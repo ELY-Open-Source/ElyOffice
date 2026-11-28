@@ -77,6 +77,8 @@ pub(super) const ROWS: &[Command] = &[
         Check::Finished,
     ),
     command("master.close", ".uno:CloseMasterView", &[], Check::Finished),
+    // With a file it asks nothing; masters keep it.
+    command("master.background", ".uno:SelectBackground", &[Arg::Text("FileName")], Check::Finished),
     // The shown slide's; no undo, and masters lose it.
     command(
         "page.fill",

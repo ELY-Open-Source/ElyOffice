@@ -38,6 +38,7 @@ fn reopened(cx: &mut TestAppContext, deck: &Entity<Deck>, path: std::path::PathB
 
 const NAVY: [u8; 3] = [0x14, 0x21, 0x3D];
 const GREEN: [u8; 3] = [0x1B, 0x43, 0x32];
+const WINE: [u8; 3] = [0x5A, 0x1A, 0x2B];
 
 /// The pixels `is` takes: left, top, right, bottom.
 fn bounds(picture: &[u8], is: impl Fn(&[u8]) -> bool) -> Option<[usize; 4]> {
@@ -114,8 +115,23 @@ fn a_logo_and_a_text_reach_every_master_and_stay_saved() {
     }
 }
 
+/// Adds a slide with `command`; the shown one after.
+fn added(cx: &mut TestAppContext, deck: &Entity<Deck>, command: &str, count: usize) -> usize {
+    update(cx, deck, |deck, cx| deck.run_active(command, &[], cx));
+    settle(cx, |app| counts(app, deck).0 == count);
+    quiet(cx, deck);
+    cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slides.current)
+}
+
+/// Every slide's ground, sorted.
+fn grounds(cx: &mut TestAppContext, deck: &Entity<Deck>, count: usize) -> Vec<[u8; 3]> {
+    let mut all: Vec<_> = (0..count).map(|part| ground(&picture(cx, deck, part))).collect();
+    all.sort();
+    all
+}
+
 #[test]
-fn one_style_reaches_every_slide_and_one_slide_can_differ() {
+fn one_style_reaches_old_and_new_slides_and_one_can_differ() {
     for format in ["odp", "pptx"] {
         let dir = tempfile::tempdir().expect("a temp dir");
         let mut cx = TestAppContext::single();
@@ -123,33 +139,51 @@ fn one_style_reaches_every_slide_and_one_slide_can_differ() {
             eprintln!("SKIP: no LOK build");
             return;
         };
-        update(&mut cx, &deck, |deck, cx| deck.style_slides(0x14213D, cx));
-        for part in 0..2 {
-            assert_eq!(ground(&picture(&mut cx, &deck, part)), NAVY, "slide {part} is styled");
-        }
-        pictures_match(&mut cx, &deck);
-        // One slide changes alone; the other keeps the style.
+        // One slide changes alone, before any style.
         let shown = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slides.current);
-        let other = 1 - shown;
-        let kept = picture(&mut cx, &deck, other);
         update(&mut cx, &deck, |deck, cx| deck.fill_slide(0x1B4332, cx));
         assert_eq!(ground(&picture(&mut cx, &deck, shown)), GREEN);
-        assert_eq!(picture(&mut cx, &deck, other), kept);
+        assert_eq!(ground(&picture(&mut cx, &deck, 1 - shown)), [255; 3]);
+        update(&mut cx, &deck, |deck, cx| deck.style_masters(0x14213D, cx));
+        settle(&cx, |app| counts(app, &deck) == (2, 2));
+        assert_eq!(grounds(&mut cx, &deck, 2), [NAVY, GREEN], "its own stays");
+        let masters = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.masters);
+        assert!(!masters, "back among the slides");
+        pictures_match(&mut cx, &deck);
         let with_marks = picture(&mut cx, &deck, shown);
         update(&mut cx, &deck, |deck, cx| deck.toggle_master_objects(cx));
         assert_ne!(picture(&mut cx, &deck, shown), with_marks, "its master's marks hide");
-        assert_eq!(picture(&mut cx, &deck, other), kept);
         update(&mut cx, &deck, |deck, cx| deck.toggle_master_objects(cx));
         assert_eq!(picture(&mut cx, &deck, shown), with_marks, "and show again");
+        let new = added(&mut cx, &deck, "slide.insert", 3);
+        assert_eq!(ground(&picture(&mut cx, &deck, new)), NAVY, "a new slide takes the style");
         pictures_match(&mut cx, &deck);
-        // A copy takes its style; a new slide does not.
-        update(&mut cx, &deck, |deck, cx| deck.run_active("slide.duplicate", &[], cx));
-        settle(&cx, |app| counts(app, &deck).0 == 3);
-        let added = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slides.current);
-        assert_eq!(ground(&picture(&mut cx, &deck, added)), GREEN, "the copy");
+        // Restyling moves every slide but the one apart.
+        update(&mut cx, &deck, |deck, cx| deck.style_masters(0x5A1A2B, cx));
+        settle(&cx, |app| counts(app, &deck) == (3, 3));
+        assert_eq!(grounds(&mut cx, &deck, 3), [GREEN, WINE, WINE]);
         reopened(&mut cx, &deck, dir.path().join(format!("style.{format}")));
-        let mut grounds: Vec<_> = (0..3).map(|part| ground(&picture(&mut cx, &deck, part))).collect();
-        grounds.sort();
-        assert_eq!(grounds, [NAVY, GREEN, GREEN], "{format}: saved");
+        assert_eq!(grounds(&mut cx, &deck, 3), [GREEN, WINE, WINE], "{format}: saved");
+        added(&mut cx, &deck, "slide.insert", 4);
+        assert_eq!(grounds(&mut cx, &deck, 4), [GREEN, WINE, WINE, WINE], "{format}: and new ones after");
     }
+}
+
+#[test]
+fn the_master_view_shows_its_style_and_new_masters_stay_plain() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    update(&mut cx, &deck, |deck, cx| deck.design_command("master.insert", &[], cx));
+    settle(&cx, |app| counts(app, &deck).0 == 2);
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.style_masters(0x14213D, cx));
+    assert_eq!(grounds(&mut cx, &deck, 2), [NAVY, NAVY], "every master");
+    let masters = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.masters);
+    assert!(masters, "still among the masters");
 }

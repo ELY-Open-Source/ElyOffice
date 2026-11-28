@@ -1,4 +1,4 @@
-//! One style for all slides; logo and text on masters.
+//! The slide master: its style, logo and text.
 
 use std::{io, path::Path};
 
@@ -106,27 +106,33 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner, slide: (i6
 }
 
 impl Deck {
-    /// Runs `each` on every slide, or every master, as shown.
-    fn on_parts(
+    /// Runs `each` on every master, from either view.
+    fn on_masters(
         &mut self,
-        masters: bool,
         each: impl Fn(&mut Worker, &Doc) -> io::Result<()> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        let Some(tab) = self.active_tab().filter(|tab| tab.extra.masters == masters) else {
+        let Some(tab) = self.active_tab() else {
             return;
         };
-        let id = tab.id;
-        let (count, shown) = (tab.extra.slides.list.len(), tab.extra.slides.current);
-        log::info!("show: changes {count} parts, masters {masters}");
+        let Some(count) = tab.extra.design.as_ref().map(|design| design.masters.len()) else {
+            return log::warn!("show: tab {} has no design read; masters unchanged", tab.id);
+        };
+        let (id, inside, shown) = (tab.id, tab.extra.masters, tab.extra.slides.current);
+        log::info!("show: changes {count} masters");
         let write = move |worker: &mut Worker, doc: &Doc| {
-            // After the master view, the kernel skips a turn.
-            doc.show_sheet(worker, shown)?;
+            if !inside {
+                worker.run(doc, "master.edit", &[])?;
+            }
             let done = (0..count).try_for_each(|part| {
                 doc.show_sheet(worker, part)?;
                 each(worker, doc)
             });
-            doc.show_sheet(worker, shown).and(done)
+            let back = match inside {
+                true => doc.show_sheet(worker, shown),
+                false => worker.run(doc, "master.close", &[]).and_then(|()| doc.show_sheet(worker, shown)),
+            };
+            done.and(back)
         };
         let then = move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
             if let Err(error) = done {
@@ -143,19 +149,28 @@ impl Deck {
         self.repaint_all(id, cx);
     }
 
-    /// One background for every slide.
-    // On a master the kernel drops it when saving.
-    pub fn style_slides(&mut self, color: u32, cx: &mut Context<Self>) {
-        let color = color.to_string();
-        self.on_parts(false, move |worker, doc| worker.run(doc, "page.fill", &[&color]), cx);
+    /// One background on every master; slides inherit it.
+    pub fn style_masters(&mut self, color: u32, cx: &mut Context<Self>) {
+        // Masters keep a fill only as a picture.
+        let picture = match swatch(color) {
+            Ok(picture) => picture,
+            Err(error) => {
+                log::warn!("show: no picture for the style: {error}");
+                return self.engine_failed(&error.to_string(), cx);
+            }
+        };
+        let fill = move |worker: &mut Worker, doc: &Doc| {
+            worker.run(doc, "master.background", &[&ely_lok::file_url(picture.path())])
+        };
+        self.on_masters(fill, cx);
     }
 
     /// A logo or a text on every master.
     pub fn stamp_masters(&mut self, mark: Mark, corner: Corner, cx: &mut Context<Self>) {
-        let Some(slide) = self.active_tab().map(|tab| tab.extra.shown_size()) else {
+        let Some(slide) = self.active_tab().filter(|tab| tab.extra.masters).map(|tab| tab.extra.shown_size()) else {
             return;
         };
-        self.on_parts(true, move |worker, doc| stamp(worker, doc, &mark, corner, slide), cx);
+        self.on_masters(move |worker, doc| stamp(worker, doc, &mark, corner, slide), cx);
     }
 
     /// Picks a logo and puts it on every master.
@@ -195,6 +210,16 @@ impl Deck {
     }
 }
 
+/// A one-color picture, gone when dropped.
+fn swatch(color: u32) -> io::Result<tempfile::NamedTempFile> {
+    let [_, red, green, blue] = color.to_be_bytes();
+    let picture = tempfile::Builder::new().prefix("ely-style-").suffix(".png").tempfile()?;
+    image::RgbImage::from_pixel(16, 9, image::Rgb([red, green, blue]))
+        .save(picture.path())
+        .map_err(io::Error::other)?;
+    Ok(picture)
+}
+
 fn pixels(path: &Path) -> Result<(u32, u32), image::ImageError> {
     image::image_dimensions(path)
 }
@@ -225,7 +250,7 @@ impl Panel {
             .on_click(move |_, _, cx| on_deck(&deck, cx, Deck::toggle_master_objects));
         DescriptionList::new()
             .stacked()
-            .item(label("show.master.style"), styles("show-all-fill", &self.deck, Deck::style_slides))
+            .item(label("show.master.style"), styles("show-all-fill", &self.deck, Deck::style_masters))
             .item(label("show.slide.background"), styles("show-slide-fill", &self.deck, Deck::fill_slide))
             .item(label("show.slide.master"), div().flex().child(hide))
             .into_any_element()
@@ -269,6 +294,7 @@ impl Panel {
         let field = Input::new(&input);
         DescriptionList::new()
             .stacked()
+            .item(label("show.master.style"), styles("show-master-fill", &self.deck, Deck::style_masters))
             .item(label("show.master.position"), div().w_full().max_w_48().child(place))
             .item(label("show.master.logo_title"), div().flex().child(logo))
             .item(
