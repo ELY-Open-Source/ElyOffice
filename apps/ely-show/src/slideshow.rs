@@ -25,6 +25,7 @@ mod media;
 mod overlays;
 pub(crate) mod presenter;
 pub(crate) mod scoreboard;
+mod skin;
 mod stage;
 pub(crate) mod start;
 pub(crate) mod steps;

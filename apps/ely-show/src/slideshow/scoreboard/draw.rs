@@ -1,13 +1,13 @@
 //! How a scoreboard looks over a slide.
 
-use ely_gpui_component::theme::ActiveTheme as _;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Div, FontWeight, IntoElement as _, ParentElement as _, Pixels, Styled as _, div,
+    AnyElement, Div, FontWeight, Hsla, IntoElement as _, ParentElement as _, Pixels, Styled as _, div,
     relative,
 };
 
 use super::{Board, Look};
+use crate::slideshow::skin::{self, color};
 
 /// The corner card's share of the slide.
 const CORNER: f32 = 0.4;
@@ -30,7 +30,7 @@ impl Board {
 }
 
 /// Slide `part`'s scoreboard, over a slide `w` by `h`.
-pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band, cx: &App) -> Option<AnyElement> {
+pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band) -> Option<AnyElement> {
     if board.look == Look::Off || !board.linked(part) {
         return None;
     }
@@ -47,7 +47,7 @@ pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band,
         Band::Aside(tall) => (h - tall, Pixels::ZERO),
     };
     let centred = |place: Div| place.top_0().left_0().size_full().pt(above).pb(below).items_center().justify_center();
-    let sized = |size| rows.map(|rows| card(rows, size, cx));
+    let sized = |size| rows.map(|rows| card(rows, size));
     let narrow = match band {
         Band::Aside(_) => w * 0.6,
         Band::None | Band::Top(_) | Band::Bottom(_) => w,
@@ -55,7 +55,7 @@ pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band,
     let room = (narrow, h - above - below);
     Some(match board.look {
         Look::Corner => place.top(h * 0.03).right(w * 0.02).children(sized((w * CORNER, h * CORNER))),
-        Look::Full => centred(place).bg(cx.theme().palette().surface).children(sized(room)),
+        Look::Full => centred(place).bg(color(skin::SURFACE)).children(sized(room)),
         Look::Center | Look::Off => centred(place).children(sized(room)),
     }
     .into_any_element())
@@ -76,29 +76,27 @@ fn side_by_side(rows: &[Vec<String>]) -> bool {
 }
 
 /// The card sized to fit a `w` by `h` box.
-fn card(rows: &[Vec<String>], size: (Pixels, Pixels), cx: &App) -> Div {
-    let palette = cx.theme().palette();
+fn card(rows: &[Vec<String>], size: (Pixels, Pixels)) -> Div {
     let body = match side_by_side(rows) {
-        true => tiles(rows, size, cx),
-        false => table(rows, size, cx),
+        true => tiles(rows, size),
+        false => table(rows, size),
     };
     body.overflow_hidden()
         .rounded(size.1 * 0.035)
-        .bg(palette.surface)
+        .bg(color(skin::SURFACE))
         .border_1()
-        .border_color(palette.border)
-        .text_color(palette.fg)
+        .border_color(color(skin::BORDER))
+        .text_color(color(skin::FG))
         .shadow_lg()
 }
 
 /// A short line, clear of the rounded corners.
-fn mark(wide: Pixels, h: Pixels, cx: &App) -> Div {
-    div().flex_none().w(wide).h(h * 0.014).rounded_full().bg(cx.theme().colors.accent)
+fn mark(wide: Pixels, h: Pixels) -> Div {
+    div().flex_none().w(wide).h(h * 0.014).rounded_full().bg(color(skin::ACCENT))
 }
 
 /// One block per team: its name over its score.
-fn tiles(rows: &[Vec<String>], (w, h): (Pixels, Pixels), cx: &App) -> Div {
-    let palette = cx.theme().palette();
+fn tiles(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
     let wide = w * (0.86 / rows.len() as f32).min(0.36);
     // Long names and figures shrink to fit their block.
     let longest = |at: usize| rows.iter().map(|row| row[at].chars().count()).max().unwrap_or_default().max(1) as f32;
@@ -114,20 +112,19 @@ fn tiles(rows: &[Vec<String>], (w, h): (Pixels, Pixels), cx: &App) -> Div {
             .flex()
             .flex_col()
             .items_center()
-            .when(at > 0, |tile| tile.border_l_1().border_color(palette.border))
+            .when(at > 0, |tile| tile.border_l_1().border_color(color(skin::BORDER)))
             .px(wide * 0.05)
             .py(h * 0.05)
             .gap(h * 0.02)
             .child(line(name, &row[0]).font_weight(FontWeight::MEDIUM))
-            .child(mark(wide * 0.3, h, cx))
+            .child(mark(wide * 0.3, h))
             .child(line(score, &row[1]).font_weight(FontWeight::BOLD))
     }))
 }
 
 /// Banded rows: names on the left, figures aligned.
-fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels), cx: &App) -> Div {
-    let palette = cx.theme().palette();
-    let accent = cx.theme().colors.accent;
+fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
+    let band = Hsla::from(color(skin::BORDER)).opacity(0.35);
     let lines = rows.len() as f32;
     // Text shrinks so every row stays on the slide.
     let text = (w * 0.042).min(h * 0.84 / (lines * 1.8));
@@ -143,8 +140,8 @@ fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels), cx: &App) -> Div {
                 .px(text * 0.8)
                 .flex()
                 .when(at > 0, |cell| cell.justify_center())
-                .when(line % 2 == 1, |cell| cell.bg(palette.border.opacity(0.35)))
-                .when(titled && line == 0, |cell| cell.text_color(accent))
+                .when(line % 2 == 1, |cell| cell.bg(band))
+                .when(titled && line == 0, |cell| cell.text_color(color(skin::ACCENT)))
                 .when(at > 0 || (titled && line == 0), |cell| cell.font_weight(FontWeight::BOLD))
                 .child(div().min_w_0().truncate().child(row[at].clone()))
         }))
@@ -158,7 +155,7 @@ fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels), cx: &App) -> Div {
         .py(h * 0.025)
         .gap(h * 0.02)
         .text_size(text)
-        .child(mark(w * 0.12, h, cx))
+        .child(mark(w * 0.12, h))
         .child(div().w_full().flex().children(columns))
 }
 
