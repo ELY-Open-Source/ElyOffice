@@ -24,6 +24,7 @@ actions!(
         InsertLink,
         InsertRemark,
         ShowRemarks,
+        SlideMaster,
         SnapToGrid,
         SnapToGuides,
         AddHorizontalGuide,
@@ -58,6 +59,8 @@ pub fn menus((grid, guides, remarks): (bool, bool, bool), cx: &App) -> [Menu; 2]
     ]);
     let insert = Menu::new(label("menu.insert")).items(insert);
     let view = Menu::new(label("menu.view")).items([
+        MenuItem::action(label("show.masters.edit"), SlideMaster),
+        MenuItem::separator(),
         MenuItem::action(label("show.view.remarks"), ShowRemarks).checked(remarks),
         MenuItem::separator(),
         MenuItem::action(label("show.view.snap_grid"), SnapToGrid).checked(grid),
@@ -117,6 +120,10 @@ pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
         .on_action(
             cx.listener(|deck, _: &InsertRemark, window, cx| deck.ask_remark(None, window, cx)),
         )
+        .on_action(cx.listener(|deck, _: &SlideMaster, _, cx| {
+            let on = deck.active_tab().is_some_and(|tab| tab.extra.masters);
+            deck.masters(!on, cx)
+        }))
         .on_action(cx.listener(|deck, _: &ShowRemarks, _, cx| deck.toggle_remarks(cx)))
         .on_action(cx.listener(|deck, _: &AddHorizontalGuide, _, cx| deck.add_guide(false, cx)))
         .on_action(cx.listener(|deck, _: &AddVerticalGuide, _, cx| deck.add_guide(true, cx)))

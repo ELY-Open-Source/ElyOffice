@@ -12,6 +12,7 @@ mod insert;
 mod keep;
 mod link;
 mod list;
+mod master;
 mod media;
 mod menu;
 mod motion;

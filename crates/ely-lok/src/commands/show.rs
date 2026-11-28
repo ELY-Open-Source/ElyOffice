@@ -77,6 +77,14 @@ pub(super) const ROWS: &[Command] = &[
         Check::Finished,
     ),
     command("master.close", ".uno:CloseMasterView", &[], Check::Finished),
+    // The shown slide's; no undo, and masters lose it.
+    command(
+        "page.fill",
+        ".uno:FillPageColor",
+        &[Arg::Int("FillColor", "long", 0, 0xFF_FFFF)],
+        Check::Finished,
+    ),
+    command("slide.master_objects", ".uno:DisplayMasterObjects", &[], Check::Finished),
     command(
         "show.chart",
         ".uno:InsertObjectChart",
