@@ -128,7 +128,15 @@ pub(crate) fn menus(undo: (bool, bool), cx: &App) -> Vec<gpui::Menu> {
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
             ely_office::zoom_items(false, cx)
                 .into_iter()
-                .chain([gpui::MenuItem::separator(), ely_ui::commands::left_panel_item(cx), ely_ui::commands::right_panel_item(cx)]),
+                .chain([
+                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]), crate::status::FitWidth),
+                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]), crate::status::FitPage),
+                    gpui::MenuItem::separator(),
+                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.goto.open", &[]), crate::status::GoToPage),
+                    gpui::MenuItem::separator(),
+                    ely_ui::commands::left_panel_item(cx),
+                    ely_ui::commands::right_panel_item(cx),
+                ]),
         ),
         crate::insert::menu(cx),
         crate::review::menu(cx),
@@ -153,6 +161,11 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         gpui::KeyBinding::new(
             secondary!("["),
             crate::navigate::GoBack,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("g"),
+            crate::status::GoToPage,
             Some(commands::CONTEXT),
         ),
     ]);

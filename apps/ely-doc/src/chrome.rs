@@ -19,20 +19,23 @@ use ely_office::prelude::*;
 use crate::docs::{Docs, Side};
 
 impl Docs {
-    /// The save state, and the kernel's word count.
+    /// The save state, page indicator, word count, and zoom controls.
     pub(crate) fn status(&self, cx: &mut Context<Self>) -> StatusBar {
-        let status = StatusBar::new().left(self.state_item("doc-state", cx));
-        let status = status.when_some(self.links_item(cx), |status, item| status.left(item));
+        let status = StatusBar::new()
+            .left(self.state_item("doc-state", cx))
+            .when_some(self.page_item(cx), |status, item| status.left(item))
+            .when_some(self.links_item(cx), |status, item| status.left(item));
         let locked = self.review.read(cx).original_view().map(|_| Self::text(cx, "doc.review.view.read_only", &[]));
         let status = status.when_some(locked, |status, said| status.left(StatusBarItem::new("doc-read-only").label(said)));
-        let zoom = self.zoom_control(cx);
-        let Some(counts) = self.active_tab().and_then(|tab| tab.extra.counts) else {
-            return status.when_some(zoom, |status, zoom| status.right(zoom));
-        };
-        // The kernel counts selected words only; none reads as none.
-        let selected = (counts.selected_words > 0).then_some(counts.selected_words);
-        let label = ely_ui::i18n::word_count(cx, counts.words, counts.characters, selected);
-        status.right(StatusBarItem::new("doc-count").label(label)).when_some(zoom, |status, zoom| status.right(zoom))
+        let count = self.active_tab().and_then(|tab| tab.extra.counts).map(|counts| {
+            // The kernel counts selected words only; none reads as none.
+            let selected = (counts.selected_words > 0).then_some(counts.selected_words);
+            let label = ely_ui::i18n::word_count(cx, counts.words, counts.characters, selected);
+            StatusBarItem::new("doc-count").label(label)
+        });
+        let status = status.when_some(count, |status, item| status.right(item));
+        let status = status.when_some(self.fit_items(cx), |status, [width, page]| status.right(width).right(page));
+        status.when_some(self.zoom_control(cx), |status, zoom| status.right(zoom))
     }
 
     pub(crate) fn body(&self, cx: &mut Context<Self>) -> AnyElement {

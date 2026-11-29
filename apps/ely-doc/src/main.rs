@@ -19,6 +19,7 @@ mod props;
 mod refs;
 mod remote;
 mod review;
+mod status;
 mod symbols;
 mod window;
 

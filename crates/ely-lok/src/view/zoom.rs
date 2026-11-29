@@ -3,6 +3,7 @@
 use gpui::{Context, EventEmitter, PinchEvent, Pixels, Point, ScrollDelta, ScrollEvent, Window};
 
 use super::LokView;
+use crate::{Rect, TWIPS_PER_PIXEL};
 
 /// The zoom changed, by key, wheel or pinch.
 pub struct Zoomed;
@@ -13,6 +14,7 @@ impl EventEmitter<Zoomed> for LokView {}
 pub const ZOOM_STEPS: [f32; 10] = [0.25, 0.5, 0.67, 0.8, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0];
 const LEAST: f32 = 0.25;
 const MOST: f32 = 4.0;
+const FIT_MARGIN: f32 = 0.94;
 
 impl LokView {
     /// The zoom now; 1.0 is the page's actual size.
@@ -33,6 +35,35 @@ impl LokView {
     /// The next step in or out from the zoom now.
     pub fn zoom_step(&mut self, larger: bool, cx: &mut Context<Self>) {
         self.zoom_at(next_step(self.geom.zoom, larger), None, cx);
+    }
+
+    /// Zero-based index of the active page, if laid out.
+    pub fn active_page(&self) -> Option<usize> {
+        let mid = self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0);
+        page_index_at(&self.pages, self.cursor, mid)
+    }
+
+    /// Zooms so the active page fits the viewport width.
+    pub fn fit_width(&mut self, cx: &mut Context<Self>) {
+        let width = self.active_page_size().0;
+        if let Some(zoom) = fit_width_zoom(self.viewport.0, width) {
+            self.set_zoom(zoom, cx);
+        }
+    }
+
+    /// Zooms so the active page fits whole in view.
+    pub fn fit_one_page(&mut self, cx: &mut Context<Self>) {
+        let size = self.active_page_size();
+        if let Some(zoom) = fit_page_zoom(self.viewport, size) {
+            self.set_zoom(zoom, cx);
+        }
+    }
+
+    /// Twip width and height of the active page.
+    fn active_page_size(&self) -> (i32, i32) {
+        self.active_page()
+            .and_then(|ix| self.pages.get(ix))
+            .map_or(self.doc_size, |page| (page.2, page.3))
     }
 
     /// Zooms keeping `at` (window pixels) still; none keeps the anchor.
@@ -127,5 +158,61 @@ fn next_step(now: f32, larger: bool) -> f32 {
     match larger {
         true => ZOOM_STEPS.into_iter().find(|step| *step > now + 0.001).unwrap_or(MOST),
         false => ZOOM_STEPS.into_iter().rev().find(|step| *step < now - 0.001).unwrap_or(LEAST.min(now)),
+    }
+}
+
+/// Page index holding the cursor, else the viewport centre.
+fn page_index_at(pages: &[Rect], cursor: Option<Rect>, mid_y: i32) -> Option<usize> {
+    if pages.is_empty() {
+        return None;
+    }
+    let y = cursor.map_or(mid_y, |rect| rect.1);
+    Some(pages.iter().rposition(|page| page.1 <= y).unwrap_or(0))
+}
+
+/// Zoom fitting `page_w` twips across `viewport_w` pixels.
+fn fit_width_zoom(viewport_w: f32, page_w: i32) -> Option<f32> {
+    if viewport_w <= 0.0 || page_w <= 0 {
+        return None;
+    }
+    let across = viewport_w * TWIPS_PER_PIXEL / page_w as f32;
+    Some((across * FIT_MARGIN).clamp(LEAST, MOST))
+}
+
+/// Zoom fitting `page` twips inside `viewport` pixels.
+fn fit_page_zoom(viewport: (f32, f32), page: (i32, i32)) -> Option<f32> {
+    if viewport.0 <= 0.0 || viewport.1 <= 0.0 || page.0 <= 0 || page.1 <= 0 {
+        return None;
+    }
+    let across = viewport.0 * TWIPS_PER_PIXEL / page.0 as f32;
+    let down = viewport.1 * TWIPS_PER_PIXEL / page.1 as f32;
+    Some((across.min(down) * FIT_MARGIN).clamp(LEAST, MOST))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn active_page_prefers_cursor_and_falls_back_to_viewport_middle() {
+        let pages = [(0, 284, 11906, 16838), (0, 17406, 11906, 16838), (0, 34528, 11906, 16838)];
+        assert_eq!(page_index_at(&[], None, 0), None);
+        assert_eq!(page_index_at(&pages, Some((100, 500, 10, 200)), 35000), Some(0));
+        assert_eq!(page_index_at(&pages, Some((100, 18000, 10, 200)), 500), Some(1));
+        assert_eq!(page_index_at(&pages, None, 35000), Some(2));
+        assert_eq!(page_index_at(&pages, Some((100, 0, 10, 200)), 0), Some(0));
+    }
+
+    #[test]
+    fn fit_width_and_fit_page_scale_and_clamp() {
+        let a4 = (11906, 16838);
+        assert_eq!(fit_width_zoom(0.0, a4.0), None);
+        assert_eq!(fit_page_zoom((800.0, 0.0), a4), None);
+        let width_zoom = fit_width_zoom(800.0, a4.0).expect("valid zoom");
+        let page_zoom = fit_page_zoom((800.0, 600.0), a4).expect("valid zoom");
+        assert!(width_zoom > page_zoom);
+        assert!((LEAST..=MOST).contains(&width_zoom));
+        assert_eq!(fit_width_zoom(10000.0, 1000), Some(MOST));
+        assert_eq!(fit_page_zoom((50.0, 50.0), (50000, 50000)), Some(LEAST));
     }
 }
