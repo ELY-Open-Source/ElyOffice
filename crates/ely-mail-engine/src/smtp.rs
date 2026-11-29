@@ -6,6 +6,7 @@ use mail_send::{
     Credentials, Error as SendError, SmtpClient,
     smtp::{AssertReply, message::Parameters},
 };
+use smtp_proto::{AUTH_CRAM_MD5, AUTH_DIGEST_MD5, AUTH_LOGIN, AUTH_PLAIN, EhloResponse};
 use tokio::io::AsyncWriteExt;
 use tokio_rustls::TlsConnector;
 
@@ -61,9 +62,7 @@ impl Smtp {
                     username: login.user.clone(),
                     secret: password.clone(),
                 };
-                within(Stage::LoggingIn, client.authenticate(&credentials, &hello))
-                    .await?
-                    .map_err(refused)?;
+                each_mechanism(&mut client, &credentials, &hello).await?;
             }
             Secret::Token(token) => {
                 if hello.auth_mechanisms & smtp_proto::AUTH_XOAUTH2 == 0 {
@@ -304,12 +303,36 @@ fn domain_ok(domain: &str) -> bool {
     })
 }
 
-fn refused(err: SendError) -> Error {
-    match err {
-        SendError::AuthenticationFailed(reply) => answered(reply.code(), reply.message()),
-        SendError::UnsupportedAuthMechanism => Error::Unsupported("a login method for these credentials"),
-        other => failed(Stage::LoggingIn)(other),
+/// Strongest first; refused only if every mechanism refuses.
+async fn each_mechanism<T>(client: &mut SmtpClient<T>, credentials: &Credentials<String>, hello: &EhloResponse<String>) -> Result<()>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let mut left = hello.auth_mechanisms & (AUTH_CRAM_MD5 | AUTH_DIGEST_MD5 | AUTH_LOGIN | AUTH_PLAIN);
+    let mut kept: Option<Error> = None;
+    while left != 0 {
+        let mechanism = 1 << (63 - left.leading_zeros());
+        left ^= mechanism;
+        // Mail-send keeps only the last answer.
+        let mut one = hello.clone();
+        one.auth_mechanisms = mechanism;
+        match within(Stage::LoggingIn, client.authenticate(credentials, &one)).await? {
+            Ok(_) => return Ok(()),
+            Err(SendError::AuthenticationFailed(reply)) => {
+                let answer = answered(reply.code(), reply.message());
+                // Any other answer outranks a refusal.
+                if kept.as_ref().is_none_or(|kept| matches!(kept, Error::Rejected(_))) {
+                    kept = Some(answer);
+                }
+                if reply.code() == 535 {
+                    break;
+                }
+            }
+            Err(SendError::UnsupportedAuthMechanism) => {}
+            Err(other) => return Err(failed(Stage::LoggingIn)(other)),
+        }
     }
+    Err(kept.unwrap_or(Error::Unsupported("a login method for these credentials")))
 }
 
 /// Mail-send's own timer names the step it ran in.
@@ -336,6 +359,5 @@ mod tests {
             other => panic!("not a timeout: {other}"),
         };
         assert_eq!(quiet(failed(Stage::StartingTls)(SendError::Timeout)), Stage::StartingTls);
-        assert_eq!(quiet(refused(SendError::Timeout)), Stage::LoggingIn);
     }
 }

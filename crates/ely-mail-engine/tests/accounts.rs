@@ -243,6 +243,44 @@ async fn a_password_refusal_is_read_by_the_same_codes() {
     }
 }
 
+#[tokio::test]
+async fn an_other_answer_from_one_mechanism_outranks_a_later_refusal() {
+    let certs = certs();
+    for (plain, login, kept) in [("454 try later", "534 too weak", false), ("534 too weak", "534 too weak", true)] {
+        let imap = vec![
+            send("* OK ready\n"),
+            expect("{tag} LOGIN \"ann@example.com\" \"pw\""),
+            send("{tag} OK in\n"),
+            expect("{tag} CAPABILITY"),
+            send("* CAPABILITY IMAP4rev1\n{tag} OK caps\n"),
+            expect("{tag} LOGOUT"),
+            send("* BYE\n{tag} OK bye\n"),
+        ];
+        let (incoming, imap) = serve(&certs, Security::Tls, imap).await;
+        // PLAIN goes first, then LOGIN.
+        let smtp = vec![
+            send("220 mx ready\n"),
+            expect("EHLO [127.0.0.1]"),
+            send("250-mx\n250 AUTH PLAIN LOGIN\n"),
+            expect(&format!("AUTH PLAIN {}", STANDARD.encode("\0ann@example.com\0pw"))),
+            send(&format!("{plain}\n")),
+            expect("AUTH LOGIN"),
+            send(&format!("334 {}\n", STANDARD.encode("Username:"))),
+            expect(&STANDARD.encode("ann@example.com")),
+            send(&format!("334 {}\n", STANDARD.encode("Password:"))),
+            expect(&STANDARD.encode("pw")),
+            send(&format!("{login}\n")),
+        ];
+        let (outgoing, smtp) = serve(&certs, Security::Tls, smtp).await;
+        let account = Account { incoming, outgoing, ..account("ann@example.com") };
+        let checked = account.check(Secret::Password("pw".into()), &certs.trusted).await;
+        assert_eq!(checked.receives_only(), kept, "{plain}, {login}: {:?}", checked.outgoing.err());
+        for script in [imap, smtp] {
+            script.await.unwrap().unwrap();
+        }
+    }
+}
+
 #[test]
 fn what_no_server_could_carry_is_refused() {
     account("ann@example.com").valid().unwrap();
