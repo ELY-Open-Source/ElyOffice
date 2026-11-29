@@ -115,4 +115,10 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.header.column", "열 {name}"),
     ("table.header.row", "행 {name}"),
     ("table.formula", "셀 내용"),
+    ("table.view.freeze_row", "첫 행 고정"),
+    ("table.view.freeze_col", "첫 열 고정"),
+    ("table.view.split", "창 나누기"),
+    ("table.view.formulas", "수식 표시"),
+    ("table.view.gridlines", "눈금선"),
+    ("table.view.headers", "머리글"),
 ];

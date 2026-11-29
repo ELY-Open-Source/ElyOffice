@@ -29,6 +29,7 @@ pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Book::text(cx, key, &[]);
     Menu::new(label("menu.page")).items([
         MenuItem::action(label("table.page.setup"), PageSetup),
+        MenuItem::action(label("table.page.print_selection"), crate::output::PrintSelection),
         MenuItem::separator(),
         MenuItem::action(label("table.page.row_break"), RowBreak),
         MenuItem::action(label("table.page.column_break"), ColumnBreak),

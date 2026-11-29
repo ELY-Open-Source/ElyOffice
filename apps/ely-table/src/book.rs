@@ -70,6 +70,8 @@ pub struct Book {
     pub r_code: Option<Entity<ely_gpui_component::forms::TextInput>>,
     /// Whether the user agreed to run the R code.
     pub r_consent: crate::macros::Consent,
+    /// Whether row and column headers are shown.
+    pub headers: bool,
 }
 
 impl Host for Book {
@@ -135,8 +137,7 @@ impl Host for Book {
 pub(crate) fn menus(undo: (bool, bool), cx: &App) -> Vec<gpui::Menu> {
     vec![
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[])).items(ely_office::undo_items(undo, cx)),
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[]))
-            .items(ely_office::zoom_items(false, cx).into_iter().chain([gpui::MenuItem::separator(), ely_ui::commands::right_panel_item(cx)])),
+        crate::view::menu(cx),
         crate::sheets::menu(cx),
         crate::cells::menu(cx),
         crate::analysis::menu(cx),
@@ -157,16 +158,9 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     };
     let book = crate::window::book(|cx| Core::new(worker, stop, work, cx), window, cx);
     cx.bind_keys([
-        KeyBinding::new(
-            secondary!("f"),
-            ely_office::FindReplace,
-            Some(commands::CONTEXT),
-        ),
-        KeyBinding::new(
-            secondary!("shift-v"),
-            crate::data::PasteValues,
-            Some(commands::CONTEXT),
-        ),
+        KeyBinding::new(secondary!("f"), ely_office::FindReplace, Some(commands::CONTEXT)),
+        KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, Some(commands::CONTEXT)),
+        KeyBinding::new(secondary!("`"), crate::view::ToggleFormulas, Some(commands::CONTEXT)),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
@@ -216,6 +210,7 @@ impl Book {
             undo_menu: (false, false),
             r_code: None,
             r_consent: crate::macros::Consent::First,
+            headers: true,
         }
     }
 
@@ -455,8 +450,9 @@ impl Render for Book {
         let root = Self::bind_zoom(crate::cells::bind(crate::sheets::bind(root, cx), cx), cx);
         let root = Self::bind_undo(root, cx);
         let root = crate::data::bind(crate::formulas::bind(root, cx), cx);
-        let root = crate::page::bind(crate::protect::bind(root, cx), cx);
+        let root = crate::page::bind(crate::protect::bind(crate::view::bind(root, cx), cx), cx);
         crate::analysis::bind(crate::rules::bind(root, cx), cx)
+            .on_action(cx.listener(Self::on_print_selection))
             .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_update_links))
             .on_action(cx.listener(Self::on_show_risk))

@@ -11,10 +11,12 @@ use ely_gpui_component::{
 use ely_lok::Pdf;
 use ely_office::{in_window, prelude::*};
 use ely_ui::commands::{Export, Print};
-use gpui::{App, Context, Entity, ParentElement as _, TaskExt as _, Window, div};
+use gpui::{App, Context, Entity, ParentElement as _, Styled as _, TaskExt as _, Window, actions, div};
 
 use crate::book::Book;
 use crate::dialog::{Dialog, edit};
+
+actions!(table, [PrintSelection]);
 
 /// What an export writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,6 +24,13 @@ pub enum Format {
     Pdf,
     Csv,
     Tsv,
+}
+
+/// Which cells a PDF export or print covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    Whole,
+    Selection,
 }
 
 const FORMATS: [(Format, &str, &str); 3] = [
@@ -42,7 +51,24 @@ pub(crate) const WHOLE: Pdf = Pdf {
     comments: false,
     changes: false,
     handouts: 0,
+    selection: false,
 };
+
+impl Scope {
+    fn pdf(self) -> Pdf {
+        Pdf {
+            selection: self == Scope::Selection,
+            ..WHOLE
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Scope::Whole => "whole",
+            Scope::Selection => "selection",
+        }
+    }
+}
 
 impl Book {
     pub(crate) fn on_export(&mut self, _: &Export, _: &mut Window, cx: &mut Context<Self>) {
@@ -52,13 +78,14 @@ impl Book {
         self.open_dialog(Dialog::Export {
             tab,
             format: Format::Pdf,
+            scope: Scope::Whole,
         });
         cx.notify();
     }
 
     /// Asks where, then writes the chosen format.
     pub(crate) fn export_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Export { tab, format }) = self.dialog.take() else {
+        let Some(Dialog::Export { tab, format, scope }) = self.dialog.take() else {
             return;
         };
         cx.notify();
@@ -83,7 +110,7 @@ impl Book {
                 Err(error) => Err(error.to_string()),
             };
             in_window(&this, cx, |book, _, cx| match chosen {
-                Ok(Some(path)) => book.export_to(tab, path, format, cx),
+                Ok(Some(path)) => book.export_scoped(tab, path, format, scope, cx),
                 Ok(None) => log::info!("table: the export panel was cancelled"),
                 Err(error) => book.panel_failed(&error, cx),
             })
@@ -91,9 +118,23 @@ impl Book {
         .detach_and_log_err(cx);
     }
 
+    #[cfg(test)]
     pub(crate) fn export_to(&mut self, tab: u64, path: PathBuf, format: Format, cx: &mut Context<Self>) {
+        self.export_scoped(tab, path, format, Scope::Whole, cx);
+    }
+
+    pub(crate) fn export_scoped(
+        &mut self,
+        tab: u64,
+        path: PathBuf,
+        format: Format,
+        scope: Scope,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |book, _, cx| book.export_to(tab, path, format, cx));
+            return self.when_settled(tab, move |book, _, cx| {
+                book.export_scoped(tab, path, format, scope, cx)
+            });
         }
         match self.holder(&path) {
             Ok(None) => {}
@@ -104,13 +145,14 @@ impl Book {
             }
             Err(error) => return self.output_failed(&error.to_string(), cx),
         }
-        log::info!("table: exports tab {tab} as {format:?}");
+        log::info!("table: exports tab {tab} as {format:?} ({scope:?})");
         let (url, name) = (ely_lok::file_url(&path), ely_office::files::file_name(&path));
         let opened = path.clone();
+        let pdf = scope.pdf();
         self.read_in(
             tab,
             move |worker, doc| match format {
-                Format::Pdf => doc.export_pdf(worker, &url, &WHOLE),
+                Format::Pdf => doc.export_pdf(worker, &url, &pdf),
                 Format::Csv => doc.export_text(worker, &url, ','),
                 Format::Tsv => doc.export_text(worker, &url, '\t'),
             },
@@ -130,22 +172,36 @@ impl Book {
         let Some(tab) = self.core.active() else {
             return self.warn_key("command.blocked.no_document", cx);
         };
-        self.print(tab, cx);
+        self.print(tab, Scope::Whole, cx);
     }
 
-    fn print(&mut self, tab: u64, cx: &mut Context<Self>) {
+    /// Prints only the selected cells through the system panel.
+    pub(crate) fn on_print_selection(
+        &mut self,
+        _: &PrintSelection,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(tab) = self.core.active() else {
+            return self.warn_key("command.blocked.no_document", cx);
+        };
+        self.print(tab, Scope::Selection, cx);
+    }
+
+    fn print(&mut self, tab: u64, scope: Scope, cx: &mut Context<Self>) {
         if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |book, _, cx| book.print(tab, cx));
+            return self.when_settled(tab, move |book, _, cx| book.print(tab, scope, cx));
         }
         let Some(source) = self.tab(tab) else {
             return;
         };
         let path = source.work.join("print.pdf");
         let url = ely_lok::file_url(&path);
-        log::info!("table: prints tab {tab}");
+        let pdf = scope.pdf();
+        log::info!("table: prints tab {tab} ({scope:?})");
         self.read_in(
             tab,
-            move |worker, doc| doc.export_pdf(worker, &url, &WHOLE),
+            move |worker, doc| doc.export_pdf(worker, &url, &pdf),
             move |book, written, _, cx| match written {
                 Ok(()) => ely_office::print_later(path, cx),
                 Err(error) => book.print_failed(&error.to_string(), cx),
@@ -163,7 +219,7 @@ impl Book {
 /// The export dialog; text formats say what they drop.
 pub fn export_dialog(
     this: Entity<Book>,
-    (format, sheet): (Format, &str),
+    (format, scope, sheet): (Format, Scope, &str),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
@@ -187,11 +243,26 @@ pub fn export_dialog(
                 }
             })
         });
+    let scoping = this.clone();
+    let scopes = (format == Format::Pdf).then(|| {
+        SegmentedControl::new("table-export-scope", scope.key())
+            .segment("whole", Book::text(cx, "table.export.whole", &[]), None)
+            .segment("selection", Book::text(cx, "table.export.selection", &[]), None)
+            .size(ControlSize::Sm)
+            .on_change(move |value, _, cx| {
+                let chosen = if value.as_ref() == "selection" { Scope::Selection } else { Scope::Whole };
+                edit(&scoping, cx, |dialog, _, _| {
+                    if let Dialog::Export { scope, .. } = dialog {
+                        *scope = chosen;
+                    }
+                })
+            })
+    });
     let loss = (format != Format::Pdf)
         .then(|| div().child(Book::text(cx, "table.export.loss", &[("sheet", sheet)])));
     let go = Book::text(cx, "table.export.go", &[]);
     Card::new("table-export", Book::text(cx, "table.export.title", &[]), dismiss)
-        .child(formats)
+        .child(div().flex().flex_col().gap_2().child(formats).children(scopes))
         .children(loss)
         .action(ely_office::cancel(cx))
         .action(move |_| {

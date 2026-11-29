@@ -44,6 +44,8 @@ pub struct Pdf {
     pub changes: bool,
     /// Slides per handout page; 0 prints the slides.
     pub handouts: u8,
+    /// Only the selected cells go out.
+    pub selection: bool,
 }
 
 /// One sheet: its name and whether it shows.
@@ -323,6 +325,7 @@ impl Doc {
             .u64(u64::from(pdf.comments))
             .u64(u64::from(pdf.changes))
             .u64(u64::from(pdf.handouts))
+            .u64(u64::from(pdf.selection))
             .bytes();
         worker.request(tag::EXPORT_PDF, &request)?;
         Ok(())

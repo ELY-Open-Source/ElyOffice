@@ -53,14 +53,18 @@ impl Book {
         );
         let theme = cx.theme();
         let (border, sunken) = (theme.colors.border, theme.colors.sunken);
-        let column_strip = self.strip(&view, &columns, true, cx);
-        let row_strip = self.strip(&view, &rows, false, cx);
-        let corner = div()
-            .w_12()
-            .h_6()
-            .border_r_1()
-            .border_b_1()
-            .border_color(border);
+        let headers = self.headers;
+        let column_strip = headers.then(|| self.strip(&view, &columns, true, cx));
+        let row_strip = headers.then(|| self.strip(&view, &rows, false, cx));
+        let top = column_strip.map(|strip| {
+            let corner = div()
+                .w_12()
+                .h_6()
+                .border_r_1()
+                .border_b_1()
+                .border_color(border);
+            div().debug_selector(|| "table-headers".into()).flex().child(corner).child(strip)
+        });
         div()
             .flex_1()
             .min_h_0()
@@ -74,9 +78,9 @@ impl Book {
                     cx.notify();
                 }
             }))
-            .child(div().flex().child(corner).child(column_strip))
+            .children(top)
             .child(
-                div().flex_1().min_h_0().flex().child(row_strip).child(
+                div().flex_1().min_h_0().flex().children(row_strip).child(
                     div()
                         .relative()
                         .flex_1()

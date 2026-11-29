@@ -23,6 +23,7 @@ mod score;
 mod sheets;
 mod template;
 mod text;
+mod view;
 
 use ely_platform::AppId;
 

@@ -115,4 +115,10 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.header.column", "Colonne {name}"),
     ("table.header.row", "Ligne {name}"),
     ("table.formula", "Contenu de la cellule"),
+    ("table.view.freeze_row", "Figer la ligne supérieure"),
+    ("table.view.freeze_col", "Figer la première colonne"),
+    ("table.view.split", "Fractionner les volets"),
+    ("table.view.formulas", "Afficher les formules"),
+    ("table.view.gridlines", "Quadrillage"),
+    ("table.view.headers", "En-têtes"),
 ];

@@ -76,4 +76,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.kept.count", "{count} gespeicherte Ergebnisse"),
     ("table.kept.show", "Gespeicherte Ergebnisse…"),
     ("table.kept.none", "Jedes Ergebnis dieser Arbeitsmappe wird berechnet."),
+    ("table.export.whole", "Gesamte Arbeitsmappe"),
+    ("table.export.selection", "Auswahl"),
+    ("table.page.print_selection", "Auswahl drucken…"),
 ];

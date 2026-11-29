@@ -114,4 +114,10 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.header.column", "Spalte {name}"),
     ("table.header.row", "Zeile {name}"),
     ("table.formula", "Zellinhalt"),
+    ("table.view.freeze_row", "Oberste Zeile fixieren"),
+    ("table.view.freeze_col", "Erste Spalte fixieren"),
+    ("table.view.split", "Fenster teilen"),
+    ("table.view.formulas", "Formeln anzeigen"),
+    ("table.view.gridlines", "Gitternetzlinien"),
+    ("table.view.headers", "Überschriften"),
 ];

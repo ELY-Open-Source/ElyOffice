@@ -115,4 +115,10 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.header.column", "{name} 列"),
     ("table.header.row", "{name} 行"),
     ("table.formula", "セルの内容"),
+    ("table.view.freeze_row", "先頭行の固定"),
+    ("table.view.freeze_col", "先頭列の固定"),
+    ("table.view.split", "ウィンドウの分割"),
+    ("table.view.formulas", "数式の表示"),
+    ("table.view.gridlines", "目盛線"),
+    ("table.view.headers", "見出し"),
 ];

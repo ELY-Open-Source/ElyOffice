@@ -101,12 +101,16 @@ pub(super) fn export_pdf(unpack: &mut Unpack) -> io::Result<()> {
     let (from, to) = (unpack.u64()?, unpack.u64()?);
     let (comments, changes) = (unpack.u64()? != 0, unpack.u64()? != 0);
     let handouts = unpack.u64()?;
+    let selection = unpack.u64()? != 0;
     let flag = |on: bool| serde_json::json!({ "type": "boolean", "value": on.to_string() });
     let mut options = serde_json::json!({
         "ExportNotes": flag(false),
         "ExportNotesInMargin": flag(comments),
         "ExportTrackedChanges": flag(changes),
     });
+    if selection {
+        options["SelectionOnly"] = flag(true);
+    }
     if handouts != 0 {
         let per = handouts.to_string();
         options["ExportHandouts"] = serde_json::json!({ "type": "long", "value": per });

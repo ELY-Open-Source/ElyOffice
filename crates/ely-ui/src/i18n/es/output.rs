@@ -100,4 +100,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.kept.count", "{count} resultados guardados"),
     ("table.kept.show", "Resultados guardados…"),
     ("table.kept.none", "Todos los resultados de este libro se calculan."),
+    ("table.export.whole", "Todo el libro"),
+    ("table.export.selection", "Selección"),
+    ("table.page.print_selection", "Imprimir selección…"),
 ];

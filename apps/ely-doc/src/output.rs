@@ -103,6 +103,7 @@ impl Docs {
                 comments: false,
                 changes: true,
                 handouts: 0,
+                selection: false,
             },
         });
         cx.notify();
