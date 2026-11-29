@@ -14,7 +14,7 @@ fail() {
 strings=$root/packaging/windows/strings.nsh
 eight='ENGLISH|SIMPCHINESE|SPANISHINTERNATIONAL|FRENCH|GERMAN|JAPANESE|KOREAN|VIETNAMESE'
 # A line of any other form fails, unread or not.
-form='^$|^;|^!insertmacro MUI_LANGUAGE "[A-Za-z]+"$|^LangString [A-Za-z][A-Za-z0-9_]* \$\{LANG_('"$eight"')\} ".*[^[:space:]"].*"$'
+form='^$|^;|^!insertmacro MUI_LANGUAGE "[A-Za-z]+"$|^LangString [A-Za-z][A-Za-z0-9_]* \$\{LANG_('"$eight"')\} "[^"]*[^[:space:]"][^"]*"$'
 odd=$(grep -nvE "$form" "$strings") && fail "strings.nsh has lines of no known form: $odd"
 [ $? -eq 1 ] || fail "strings.nsh cannot be read"
 mapfile -t langs < <(sed -n 's/^!insertmacro MUI_LANGUAGE "\(.*\)"$/\1/p' "$strings")
@@ -28,9 +28,9 @@ count=$(wc -w <<<"$keys")
 [ "$count" -gt 0 ] && [ "$texts" -eq $((count * 8)) ] && [ "$pairs" -eq "$texts" ] ||
   fail "$texts texts for $count keys: each key needs one text in each of eight languages"
 used=$(grep -ohP '\$\(\K[^)^][^)]*(?=\))' "$root"/packaging/windows/*.ns?) || fail "the setup scripts use no texts, or cannot be read"
-for key in $(sort -u <<<"$used"); do
-  grep -qx "$key" <<<"$keys" || fail "$key is used but has no text"
-done
+while IFS= read -r key; do
+  grep -Fqx -- "$key" <<<"$keys" || fail "$key is used but has no text"
+done < <(sort -u <<<"$used")
 
 command -v makensis >/dev/null || {
   echo "SKIP installer-windows: makensis is not installed"
