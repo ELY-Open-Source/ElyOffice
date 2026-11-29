@@ -1313,6 +1313,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.14 组件库换到 23d5943（main，2026-11-29T05:01Z 首次扫到）：`SimpleGrid` 跨挂载保留测得的宽度、不画子项（组件库 ely-core 的 layout/grid）；改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，用到 `SimpleGrid` 的应用跑测试
   - 扫描（05:01Z）：T 以来无新议题、新 PR、报告者留言；开着的 PR head：#150 a3b5e435、#153 ad36affd、#154 cc8298d0、#157 64ffd86f、#158 2241a934；`gpui-pre` 0.3.14 即最新
 - [ ] R27.15 组件库换到 b1c6420（main，2026-11-29T09:33Z 首次扫到；其间还见过 8f5e740，未单立）：与 R27.14 同做一次换 pin，改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，各应用跑测试；`overlays::media_button`（R27.9 用）签名须核
+  - 与 R27.14 同一次换：`Cargo.toml` 的 rev、`Cargo.lock`（只组件库各包变）、`agents.md` 的 pin、`scripts/fetch-references.sh` 改为 b1c64203。组件库 0f9d1c7..b1c6420 的公开改动只有 `navigation::Command::keys` 由 `Option` 变 `Vec`（`.keys()` 每调一次加一个组合键）与新导出的 `forms::Cancel`；ElyOffice 只经 `.keys(c.keys)` 加一个，不需改代码；`SimpleGrid` 无人用；`overlays::media_button` 签名未变。本机工作区 clippy 无告警、`agents_md.py` 141 个名字皆公开；7877：工作区全部测试（严格模式，两个 worker）2863 个过，唯一 SKIP 是只在 macOS 跑的像素核对。Omarchy：首跑因脚本漏设 `PKG_CONFIG_PATH`（`release-tests.sh` 设之）建不出 PDF worker，补上重跑后 SSH 握手即断，结果未回；勾选前须补
   - 扫描（09:33Z）：T 以来无新议题、新 PR、报告者留言；PR head：#154 cc8298d0、#158 2241a934；`gpui-pre` 0.3.14 即最新
   - 扫描（13:07Z）：新议题 #160（R27.17）；无报告者新留言；PR head：#158 2241a934；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420。本地 main 上有未过审的 R27.12（合并 8a084ebf 与其后提交），推送会一并带上，本次扫描只在本地提交，随 R27.12 过审后一起推送
   - 扫描（13:31Z）：新 PR #161（R27.19）；无报告者新留言；PR head：#158 2241a934、#161 cf621c20；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420；同上只在本地提交
