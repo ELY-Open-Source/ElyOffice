@@ -18,7 +18,7 @@ use ely_lok::{Doc, Worker, show::ShowSlide};
 use ely_office::prelude::*;
 use ely_platform::AppId;
 use gpui::{
-    AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, Entity, EntityId, IntoElement,
+    AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity, EntityId, IntoElement,
     ParentElement as _, Pixels, PlatformDisplay, Window, WindowBounds, WindowOptions,
 };
 
@@ -38,8 +38,8 @@ pub struct Starting {
     /// The copy the show plays, and its file.
     doc: Doc,
     copy: PathBuf,
-    /// The audience's screen, by place in the list.
-    audience: usize,
+    /// The audience's screen; None when none is left.
+    audience: Option<DisplayId>,
     presenter: bool,
 }
 
@@ -255,15 +255,20 @@ impl Deck {
     fn play_on_screen(&mut self, starting: Starting, window: &mut Window, cx: &mut Context<Self>) {
         self.show_starting = true;
         // With a console, this window stays by it.
-        let target = super::screen::list(cx).get(starting.audience).map(|display| display.id()).filter(|_| !starting.presenter);
+        let target = starting.audience.filter(|_| !starting.presenter);
         let moved = target.map(|display| ely_ui::move_to_display(window, display, cx));
+        let worker = self.core.worker.clone();
         cx.spawn(async move |deck, cx| {
             if let Some(moved) = moved {
                 moved.await;
             }
-            if deck.update(cx, |deck, cx| deck.open_show(starting, cx)).is_err() {
-                log::warn!("show: the window closed before the show");
-            }
+            cx.update(|cx| match deck.upgrade() {
+                Some(deck) => deck.update(cx, |deck, cx| deck.open_show(starting, cx)),
+                None => {
+                    log::warn!("show: the window closed before the show");
+                    discard(worker, starting.doc, starting.copy, cx);
+                }
+            })
         })
         .detach();
     }
@@ -272,9 +277,10 @@ impl Deck {
         self.show_starting = false;
         let worker = self.core.worker.clone();
         let displays = super::screen::list(cx);
-        let (Some(tab), Some(audience)) = (self.tab(starting.tab), displays.get(starting.audience))
+        let audience = displays.iter().find(|display| Some(display.id()) == starting.audience);
+        let (Some(tab), Some(audience)) = (self.tab(starting.tab), audience)
         else {
-            log::warn!("show: the tab or screen {} is gone", starting.audience);
+            log::warn!("show: the tab or screen {:?} is gone", starting.audience);
             let text = Deck::text(cx, "show.play.gone", &[]);
             self.toast(text, Severity::Warning, cx);
             return discard(worker, starting.doc, starting.copy, cx);
@@ -338,17 +344,19 @@ impl Deck {
         let this = cx.entity();
         let label = |key: &str| Deck::text(cx, key, &[]);
         let screens: Vec<Choice> = (super::screen::list(cx).iter().enumerate())
-            .map(|(at, display)| Choice::new(at.to_string(), super::screen::name(at, display, cx)))
+            .map(|(at, display)| Choice::new(u64::from(display.id()).to_string(), super::screen::name(at, display, cx)))
             .collect();
         let (pick, flip) = (this.clone(), this.clone());
         let screen = Select::new("show-play-screen", screens)
             .label(label("show.play.audience"))
-            .selected(starting.audience.to_string())
+            .selected(starting.audience.map_or_else(String::new, |id| u64::from(id).to_string()))
             .on_change(move |value, _, cx| {
-                let at = value.parse().expect("screens go by number");
+                let Ok(id) = value.parse().map(DisplayId::new) else {
+                    return log::error!("show: the screen list gave {value:?}, not a screen id");
+                };
                 edit(&pick, cx, |dialog, _| {
                     if let Dialog::Show(starting) = dialog {
-                        starting.audience = at;
+                        starting.audience = Some(id);
                     }
                 })
             });
@@ -384,7 +392,9 @@ impl Deck {
                     .on_click(move |_, window, cx| {
                         this.update(cx, |deck, cx| {
                             if let Some(Dialog::Show(starting)) = deck.dialog.take() {
-                                super::screen::remember(starting.audience, cx);
+                                if let Some(display) = starting.audience {
+                                    super::screen::remember(display, cx);
+                                }
                                 deck.play_on_screen(starting, window, cx);
                             }
                         })
@@ -395,102 +405,4 @@ impl Deck {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::{Bounds, WindowBounds, point, px, size};
-
-    #[test]
-    fn a_show_covers_the_display_on_every_platform() {
-        let area = Bounds::new(point(px(0.), px(0.)), size(px(1920.), px(1080.)));
-        let want = match cfg!(target_os = "macos") {
-            true => WindowBounds::Windowed(area),
-            false => WindowBounds::Fullscreen(area),
-        };
-        assert_eq!(super::bounds(area), want);
-    }
-
-    #[test]
-    fn the_kernels_copy_gives_each_slide_its_links() {
-        use ely_office::prelude::*;
-
-        use crate::slideshow::links::Goto;
-        use crate::tests::{settle, update};
-        let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = gpui::TestAppContext::single();
-        let Some(deck) = crate::tests::deck(&mut cx, dir.path()) else {
-            eprintln!("SKIP: no LOK build");
-            return;
-        };
-        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/show/links.fodp");
-        let from = dir.path().join("links.fodp");
-        std::fs::copy(&fixture, &from).expect("copies");
-        update(&mut cx, &deck, |deck, cx| deck.open_file(from.clone(), cx));
-        settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 3));
-        let path = dir.path().join("copy.odp");
-        let (slides, links) = cx.update(|app| {
-            let deck = deck.read(app);
-            let tab = deck.active_tab().expect("a tab");
-            let mut worker = deck.core.worker.lock().expect("the worker lock");
-            let (_, doc, slides, links) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
-            worker.close_doc(doc).expect("the copy closes");
-            (slides, links)
-        });
-        let goes: Vec<Vec<(i64, Goto)>> =
-            links.iter().map(|page| page.iter().map(|link| (link.bounds.1, link.to.clone())).collect()).collect();
-        assert_eq!(slides.len(), 3);
-        // A copy whose pages and slides differ never plays.
-        super::paired(&slides, &links).expect("paired");
-        let refused = super::paired(&slides, &links[..2]).expect_err("a slide without links");
-        assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData);
-        assert_eq!(refused.to_string(), "3 slides but links for 2");
-        assert!(super::paired(&slides[..2], &links).is_err(), "links without a slide");
-        assert_eq!(
-            goes,
-            vec![
-                vec![(2000, Goto::Slide(1))],
-                vec![(2000, Goto::Address("https://example.com/".into())), (8000, Goto::Broken("Gone".into()))],
-                vec![(2000, Goto::Slide(0))],
-            ]
-        );
-    }
-
-    #[test]
-    fn a_start_whose_screen_is_gone_says_so_and_drops_its_copy() {
-        use ely_office::prelude::*;
-        use gpui::AppContext as _;
-
-        use crate::tests::{settle, update};
-        let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = gpui::TestAppContext::single();
-        let Some(deck) = crate::tests::deck(&mut cx, dir.path()) else {
-            eprintln!("SKIP: no LOK build");
-            return;
-        };
-        update(&mut cx, &deck, |deck, cx| deck.new_blank(cx));
-        settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| !tab.extra.slides.list.is_empty()));
-        // The window's toasts live on its root.
-        let handle = cx.update(|app| deck.read(app).core.window).expect("a window");
-        let root = cx
-            .update_window(handle, |_, window, app| {
-                let root = ely_ui::document_root(ely_platform::AppId::Show, deck.clone().into(), &ely_ui::commands::FILE, Vec::new(), window, app);
-                deck.update(app, |deck, _| deck.core.root = root.downgrade());
-                root
-            })
-            .expect("the window lives");
-        let path = dir.path().join("copy.odp");
-        let starting = cx.update(|app| {
-            let deck = deck.read(app);
-            let tab = deck.active_tab().expect("a tab");
-            let mut worker = deck.core.worker.lock().expect("the worker lock");
-            let (_, doc, slides, links) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
-            super::Starting { tab: tab.id, slides: slides.into(), links: links.into(), first: 0, doc, copy: path.clone(), audience: 99, presenter: false }
-        });
-        update(&mut cx, &deck, |deck, cx| {
-            deck.show_starting = true;
-            deck.open_show(starting, cx);
-        });
-        settle(&cx, |_| !path.exists());
-        let (toasts, gone) = cx.update(|app| (root.read(app).toasts(app), crate::deck::Deck::text(app, "show.play.gone", &[])));
-        assert!(toasts.iter().any(|(text, _)| *text == gone), "{toasts:?}");
-        assert!(cx.update(|app| !deck.read(app).show_starting && deck.read(app).show.is_none()));
-    }
-}
+mod tests;

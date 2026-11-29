@@ -100,7 +100,7 @@ apps/ely-show/src/remarks.rs	expect_used	authors .iter() .position(|name| *name 
 apps/ely-show/src/slides.rs	expect_used	ImageBuffer::<Rgba<u8>, _>::from_raw(PICTURE.0, PICTURE.1, pixels) .expect("the worker paints the asked size")	linux,macos,windows	the worker paints the asked size
 apps/ely-show/src/slides.rs	expect_used	self.tab_mut(id).expect("the tab is open")	linux,macos,windows	the tab is open
 apps/ely-show/src/slideshow/keys.rs	expect_used	self.typed.parse().expect("typed digits only")	linux,macos,windows	typed digits only
-apps/ely-show/src/slideshow/start.rs	expect_used	value.parse().expect("screens go by number")	linux,macos,windows	screens go by number
+apps/ely-show/src/slideshow/screen.rs	expect_used	SAVING.lock().expect("the screen save lock")	linux,macos,windows	a panic while saving the screen
 apps/ely-show/src/slideshow/start.rs	expect_used	worker.lock().expect("the worker lock")	linux,macos,windows	the worker lock
 apps/ely-show/src/slideshow/start.rs	unreachable	unreachable!("the show dialog comes back")	linux,macos,windows	the show dialog comes back
 apps/ely-show/src/slideshow/steps.rs	expect_used	groups.last_mut().expect("one group")	linux,macos,windows	one group
