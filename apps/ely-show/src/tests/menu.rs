@@ -204,7 +204,8 @@ fn the_start_panel_greys_undo_and_never_undoes_the_deck_behind() {
         cx.update(|app| {
             deck.update(app, |deck, cx| {
                 deck.core.home = on;
-                cx.notify();
+                // As the window's render does.
+                deck.sync_menus(cx);
             })
         })
     };
