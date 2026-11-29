@@ -1249,7 +1249,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.4b #150 的另一半，匹配以强调色画（第 3 轮不过，照顾问 (b) 的停损从 R27.4 拆出）：只给查找单步选中的匹配上色，手动选择、视口更新、计数、替换、清空查询与关查找框各自的行为先定再做；审查第 1–3 轮的余项见 `tasks/reviews/R27.4-r1.md`–`r3.md`
 
 §4 平台与安装
-- [ ] R27.5 PR #153 Windows 安装程序随系统语言（八种，英文在先作回退）：六种新语言的文字交 writer 过一遍；本机 makensis 构建、`tests/scripts/installer-windows.sh`；真合并
+- [x] R27.5 PR #153 Windows 安装程序随系统语言（八种，英文在先作回退）：六种新语言的文字交 writer 过一遍；本机 makensis 构建、`tests/scripts/installer-windows.sh`；真合并
+  - 签名合并提交 ec5e0e2a（PR 的 ad36affd）：文字移到 `packaging/windows/strings.nsh`，English 在先（NSIS 系统语言不匹配时取第一个，原为 SimpChinese），加西、法、德、日、韩、越六种。writer 核六种新语言，改四条（c0628eec：es 的 Where、DeleteData，vi 的 Unstopped、Unwarmed）
+  - 测试（34a1b965、1197891c、67c8b005）：strings.nsh 每行只许空行、注释、`MUI_LANGUAGE`、`LangString <键> ${LANG_<八种之一>} "<一个非空白引号串到行尾>"` 四种，其余即败；行数 = 键数 × 8 且（键、语言）不重；`$(…)` 引用逐行读、字面比对键集，扫不到即败；README 加条目。七种坏写法各自败。本机 NSIS 3.13 全测试过（测试按 Linux 写，Windows 上以 `.work` 临时包装转换路径，用完已删）。未实装并切换系统语言看界面；顾问指出本测试不在 pr.yml、release-tests.sh 里，另议
+  - 第 1、2 轮 FAIL，第 2 次打回问顾问 (b)（规则只拒已知坏写法，改为只认一种写法），第 3 轮 FAIL，第 4 轮 PASS（`tasks/reviews/R27.5-r1.md`–`r4.md`）
 - [ ] R27.6 #159 Windows ARM64：照常设决定答复（理由是 2026-11-16 的决定，不是“没有机器”；Linux arm64 已于 11-14 撤下，不是随 #78 落地；不写“PRs welcome”），以 not planned 关闭；对方愿出硬件与 CI 记入 decisions 供用户重开
 
 §8 ElyDoc
