@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-29T15:01:02Z
+上次扫描：2026-11-29T16:59:00Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1325,6 +1325,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.21 PR #163（OmarGonD，2026-11-29T14:09Z，head a417b266）ElyDoc 状态栏“第 X 页，共 Y 页”与跳转页（Ctrl/Cmd+G、视图菜单、记入返回历史），缩放旁加“适合宽度”“适合整页”（`LokView::active_page`、`fit_width`、`fit_one_page`）：对照 PRD 的 Doc 状态栏与导航、PERF（界面线程不等内核）核；跳转页用组件库 `overlays::PromptDialog`；快捷键与已有绑定查冲突；文案交 writer；`crates/ely-lok/src/view/zoom.rs` 的改动配带内核测试；真合并
 - [ ] R27.22 PR #164（OmarGonD，2026-11-29T14:18Z，head ea3e49c6）ElyDoc 选中文字旁的浮动小工具栏（粗、斜、下划线、删除线、高亮、链接、批注），拖选、选中图形、原稿审阅模式与对话框、菜单、查找开着时隐藏：先查组件库有无同类浮层（通用交互回组件库），盖在页面上走 `primitives::raise`；动效规则（不超过 220 毫秒、减少动效与软件渲染下静止）、Tab 停靠与焦点环、无障碍名核；`LokView::is_dragging` 的改动配测试；按钮文案与提示交 writer；真合并
 - [ ] R27.23 PR #165（OmarGonD，2026-11-29T14:21Z，head b4005fe8）ElyTable 公式栏上方的格式工具栏（撤销重做、字体字号、粗斜下划删除线、字色填充、对齐、换行、合并、数字格式、增减小数位、格式刷、清除格式）与右侧格式面板同命令：对照 PRD 的 Table 格式一节与规则 7（禁止大框套小框）核；新命令 `.uno:NumberFormatIncDecimals`、`DecDecimals` 进 `COMMANDS` 并改命令计数；与 ElyDoc `props/bar.rs` 的工具栏能否共用先查；文案交 writer；带内核的 `bar_tests` 在 Omarchy 与 7877 跑；真合并
+- [ ] R27.24 #166 ElyMark 不渲染 LaTeX 公式（报告者 frosta233，2026-11-29T15:38Z，正文只一句，未给样例）：ElyMark 已用 RaTeX 画公式，照报告在 0.1.18 复现，逐个核 `$…$`、`$$…$$`、```` ```math ````、`\(…\)`、`\[…\]` 在可视、源码预览、导出与复制里是否成式，与 GitHub（GFM）的读法对照；画不出的按根因修并配测试，都能画则答已支持的写法；回复文案交 writer
+  - 扫描（16:59Z）：新议题 #166（R27.24）；无报告者新留言；PR head：#161 cf621c20、#162 5d33fdcd、#163 a417b266、#164 ea3e49c6、#165 b4005fe8；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420（R27.14、R27.15 正换到它）。本地 main 上有未过审的 39dab2a9（R27.14），本次扫描只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
