@@ -209,6 +209,8 @@ fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyEl
 /// The library's button for dark layers: its look is fixed.
 fn button(id: &'static str, icon: IconName, label: SharedString, act: Act, cx: &App) -> AnyElement {
     overlays::media_button((id.into(), id), label.clone(), icon, ControlSize::Lg, true, move |window, cx| act(window, cx), cx)
+        // Its ring would follow the theme; the audience's does not.
+        .focus(|style| style.border_color(skin::palette().focus))
         .tooltip(Tooltip::text(label))
         .into_any_element()
 }

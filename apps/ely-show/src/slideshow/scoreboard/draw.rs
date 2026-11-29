@@ -55,7 +55,7 @@ pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band)
     let room = (narrow, h - above - below);
     Some(match board.look {
         Look::Corner => place.top(h * 0.03).right(w * 0.02).children(sized((w * CORNER, h * CORNER))),
-        Look::Full => centred(place).bg(skin::palette().surface).children(sized(room)),
+        Look::Full => centred(place).bg(skin::palette().bg).children(sized(room)),
         Look::Center | Look::Off => centred(place).children(sized(room)),
     }
     .into_any_element())
