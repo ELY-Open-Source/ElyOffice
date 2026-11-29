@@ -1281,6 +1281,9 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - Omarchy 与 7877（严格模式，814d6547）：ely-show 170 / 169、ely-ui 126 / 123 全过；clippy 无告警。两台测试机与本机都只有一块实体屏，两块屏、不同缩放、最大化只在 gpui 测试平台上模拟，未在真机试；X11 只报一个 X screen、`wl_output` v2/v3 无标识属 gpui 限制（见 decisions）
   - 五轮用尽，标 `[!]`。未解决（第 5 轮）：演讲者对话框在点击时才读拔屏序号，上一帧的旧选项可被当成对复用编号新屏的选择，须在建选项时捕获序号并在接受前校验；对话框开着时系统暂时移除全部输出，刷新会建空的 `Select`，组件库 panic，须处理零屏（关对话框并删副本）；选无标识的屏不推进保存序号，上一块屏的后台写入此时失败仍会提示“未保存”。功能本身已合并；余项进下一节续做
 - [ ] R27.11 PR #158 合并前的核对：在 PowerPoint 里开 PR 存出的 pptx（浅色与深色样式，看是否黑字黑底）；“整份样式”以 16×9 单色 PNG 作母版背景，是绕开 `FillPageColor` 在母版上存不下来，查内核根因并修（补丁），不用 PNG
+  - 根因：母版视图下 `.uno:FillPageColor`（`DrawViewShell::SetPageProperties`）把填充作为硬属性写在母版页上，而 ODF 与 OOXML 存的是母版的背景样式表，重开即失；普通页上也不建撤销步。内核补丁 `patches/libreoffice/0186-impress-master-page-color-is-its-background-style.patch`：母版上写进背景样式表（带样式撤销步），母版不留硬填充，同页面对话框；普通页加背景撤销步。命令 `page.fill` 进 `COMMANDS`（可撤销，表计 297）；带内核测试 `crates/ely-lok/src/client/tests/backgrounds.rs`：母版色存 odp、重开、存 pptx 为纯色（非图片），单页色一步撤销、撤后跟随母版
+  - 内核重建：Omarchy（a27c643b）、7877（9fb38584）含 0186，测试与命令计数两台都过。本机内核旧（worker 起不来），未在缺 0186 的内核上跑反证
+  - PowerPoint（7877，Office16）：空白演示（`private:factory/simpress`）加母版色黑、藏青 14213D、深灰 252525、白、米色 F5EFE0 与一段粘贴文字，存 pptx 后 PowerPoint 读母版背景为纯色（Fill.Type 1，色值对），导出的图中深色底为白字、浅色底为黑字，与 ElyShow 画的一致，无黑字黑底
 - [ ] R27.12 PR #158 幻灯片母版合并：整份样式（照 R27.11 的修法）、单页背景、母版上的 logo 与文字、视图菜单的母版视图、三条新命令进 `COMMANDS`；单页背景与隐藏母版对象须有撤销步，设了背景的页能回到跟随样式；真合并
 - [ ] R27.13 #155 ElyShow 自动页码：母版上的幻灯片编号字段；查 PPTX 有无零填充（无即答不做）、内核读写 `firstSlideNum` 否（不支持即答不做，不为它加补丁）；字体是普通文字属性
 

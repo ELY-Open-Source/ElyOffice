@@ -1,0 +1,61 @@
+From: Ely Office
+Subject: Impress: a page color on a master is its background style, and a page color can be undone
+
+- .uno:FillPageColor (and the other page fill slots) put hard fill
+  attributes on the current page. On a master page those are not
+  its background: ODF and OOXML save the master's background style
+  sheet, so the color was gone after reopening (Ely PR #158).
+- On a master, the fill now goes to its background style sheet, with
+  a style undo step, and the master keeps no hard fill, as the page
+  dialog does.
+- On a slide, the change gets a background undo step.
+
+diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
+--- a/sd/source/ui/view/drviews7.cxx
++++ b/sd/source/ui/view/drviews7.cxx
+@@ -88,6 +88,9 @@
+ #include <fuconcs.hxx>
+ #include <fuformatpaintbrush.hxx>
+ #include <stlsheet.hxx>
++#include <unchss.hxx>
++#include <undoback.hxx>
++#include <svx/sdr/properties/properties.hxx>
+ 
+ using namespace ::com::sun::star;
+ using namespace ::com::sun::star::uno;
+@@ -1800,6 +1803,12 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
+     if ( ( nSlotId >= SID_ATTR_PAGE_COLOR ) && ( nSlotId <= SID_ATTR_PAGE_FILLSTYLE ) )
+     {
+         SdrPageProperties& rPageProperties = pPage->getSdrPageProperties();
++        // A master's background is its background style, which is saved
++        SdStyleSheet* pBackground = pPage->IsMasterPage()
++            ? pPage->getPresentationStyle(HID_PSEUDOSHEET_BACKGROUND) : nullptr;
++        std::unique_ptr<SdBackgroundObjUndoAction> pUndo;
++        if (!pBackground)
++            pUndo = std::make_unique<SdBackgroundObjUndoAction>(*GetDoc(), *pPage, rPageProperties.GetItemSet());
+         const SfxItemSet &aPageItemSet = rPageProperties.GetItemSet();
+         SfxItemSet aTempSet = aPageItemSet.CloneAsValue(false, &mpDrawView->GetModel().GetItemPool());
+         const SfxPoolItem* pItem = nullptr;
+@@ -1881,6 +1890,22 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
+             break;
+         }
+ 
++        if (pBackground)
++        {
++            SfxItemSetFixed<XATTR_FILL_FIRST, XATTR_FILL_LAST> aFill(GetDoc()->GetPool());
++            aFill.Put(rPageProperties.GetItemSet());
++            GetDocSh()->GetUndoManager()->AddUndoAction(
++                std::make_unique<StyleSheetUndoAction>(*GetDoc(), *pBackground, &aFill));
++            pBackground->GetItemSet().Put(aFill);
++            sdr::properties::CleanupFillProperties(pBackground->GetItemSet());
++            pBackground->Broadcast(SfxHint(SfxHintId::DataChanged));
++            // As in FuPage: a master holds no hard fill
++            rPageProperties.ClearItem();
++            GetDoc()->SetChanged();
++        }
++        else
++            GetDocSh()->GetUndoManager()->AddUndoAction(std::move(pUndo));
++
+         rReq.Done();
+     }
+     else

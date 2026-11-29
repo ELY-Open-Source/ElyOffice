@@ -77,6 +77,13 @@ pub(super) const ROWS: &[Command] = &[
         Check::Finished,
     ),
     command("master.close", ".uno:CloseMasterView", &[], Check::Finished),
+    // On a master, its background style (0186).
+    command(
+        "page.fill",
+        ".uno:FillPageColor",
+        &[Arg::Int("FillColor", "long", 0, 0xFF_FFFF)],
+        Check::Undoable,
+    ),
     command(
         "show.chart",
         ".uno:InsertObjectChart",

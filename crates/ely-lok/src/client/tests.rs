@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use super::*;
 
 mod analysis;
+mod backgrounds;
 mod markdown;
 mod chart_place;
 mod autospace;
