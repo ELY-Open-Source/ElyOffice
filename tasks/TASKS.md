@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-29T23:00:17Z
+上次扫描：2026-11-29T23:49:52Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1415,8 +1415,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.34 组件库 `layout::Dock` 的自动隐藏与靠边悬停展开（R27.19 顾问 (b) 判断：悬停展开是通用交互，回组件库；PR #161 的应用内抽屉因 Windows 离窗不发 gpui 的离开事件、键盘打不开而未收）：在组件库仓库实现，指针进出以各平台都发的事件判断（缺的补 gpui 补丁），键盘可打开并把焦点移入、Esc 关闭，减少动效下即时；改 pin 后 Ely 的右侧栏改用它；配三端的离窗测试
 - [ ] R27.35 PR #171（OmarGonD，2026-11-29T22:45Z，head c04ed9fd）ElyTable“视图”菜单的冻结首行、冻结首列、拆分窗格，显示公式（Ctrl/Cmd+~）、网格线与行列标题开关，PDF 导出与打印的“整个工作簿／所选区域”范围（`ely_lok::Pdf` 加 `selection`，`SelectionOnly`）：新命令进 `ely_lok::commands::COMMANDS` 并改命令计数，界面只经它发 UNO；Ctrl/Cmd+~ 与已有绑定查冲突；开关状态随文档与切表核对；所选区域导出与打印配带内核测试并核页数；“打印”的范围与 `ely_office::print_later` 同一份 PDF；对照常设“外观”（页面照文件原色）核网格线开关；文案（八种语言）交 writer 重写；带内核测试在 Omarchy 与 7877 跑；真合并
 - [ ] R27.36 PR #172（OmarGonD，2026-11-29T22:54Z，head c001f190）ElyTable 单元格超链接（Ctrl/Cmd+K，插入与移除）、单元格批注（插入、显示、隐藏、删除）、行列分级显示（组合 Alt+Shift+→、取消组合、展开、折叠、清除）：对照 PRD 的 Table 一节与常设“LOK：外部链接打开时显示保存的值”“只打开网页与邮件链接”（`office.link.refused`）核超链接的打开；新命令进 `ely_lok::commands::COMMANDS` 并改命令计数；快捷键与已有绑定（Ctrl/Cmd+K 在 Doc 与 Show 的用法）查冲突；批注与 ElyDoc 的 `collab` 批注组件能否复用先查；对话框走 `overlays::Dialog`；撤销一步与存 xlsx 往返配带内核测试；文案（八种语言）交 writer 重写；带内核测试在 Omarchy 与 7877 跑；真合并
+- [ ] R27.37 PR #173（OmarGonD，2026-11-29T23:01Z，head a47ddb12）ElyTable 数据透视表编辑器：目标单元格（`dest`，空即新工作表）、同一字段多种汇总、字段上下移、删除透视表（`pivot.delete`），加“套用表格格式”（Ctrl/Cmd+T，四种配色、标题行、汇总行 `=SUBTOTAL(109, …)`、自动筛选）：对照 PRD 的 Table 透视与组件映射 `tables::PivotTable` 核，透视编辑能否用组件库的 `PivotTable` 而不在应用里另建；新命令进 `ely_lok::commands::COMMANDS` 并改命令计数；Ctrl/Cmd+T 与已有绑定（新建标签等）查冲突；套用格式的配色与常设“外观”（页面照文件原色）核，一步撤销与 xlsx 往返配带内核测试；对话框走 `overlays::Dialog`；文案（八种语言）交 writer 重写；带内核测试在 Omarchy 与 7877 跑；真合并
   - 扫描（21:07Z）：新 PR #169（R27.32）、#170（R27.33）；无报告者新留言（#160 只有维护者回复并关闭）；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.18，本次扫描只在本地提交，随其过审后一起推送
   - 扫描（23:00Z）：新 PR #171（R27.35）、#172（R27.36）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.19，本次扫描只在本地提交，随其过审后一起推送
+  - 扫描（23:49Z）：新 PR #173（R27.37）；#161 已合并关闭，其后只有维护者的回复；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.20，本次扫描只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
