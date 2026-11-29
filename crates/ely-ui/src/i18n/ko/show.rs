@@ -34,6 +34,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.master.logo", "로고 삽입…"),
     ("show.master.text", "모든 슬라이드의 텍스트"),
     ("show.master.add_text", "텍스트 추가"),
+    ("show.master.add_number", "번호 추가"),
     ("show.master.bad_logo", "로고를 읽을 수 없습니다: {error}"),
     ("show.design.layout", "레이아웃"),
     ("show.design.master", "마스터"),

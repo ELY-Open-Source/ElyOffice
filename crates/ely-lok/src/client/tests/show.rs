@@ -421,3 +421,45 @@ fn an_image_pastes_on_a_slide() {
     assert_eq!(read.selection.expect("the picture").kind, "image");
     assert_eq!(read.objects.len(), 2, "one picture added");
 }
+
+/// Slide number fields saved, and masters; maybe through a pptx.
+fn numbers(dir: &std::path::Path, worker: &mut Worker, doc: &Doc, pptx: Option<&str>) -> (usize, usize) {
+    let flat = |worker: &mut Worker, doc: &Doc, name: &str| {
+        let out = dir.join(name);
+        doc.save_as(worker, &crate::file_url(&out), "fodp").expect("the deck saves");
+        let fields = std::fs::read_to_string(&out).expect("reads").matches("<text:page-number").count();
+        (fields, design(worker, doc).masters.len())
+    };
+    let Some(name) = pptx else {
+        return flat(worker, doc, "flat.fodp");
+    };
+    let pptx = dir.join(format!("{name}.pptx"));
+    doc.save_as(worker, &crate::file_url(&pptx), "pptx").expect("saves pptx");
+    let back = worker.load(&crate::file_url(&pptx)).expect("loads pptx");
+    flat(worker, &back, &format!("{name}.fodp"))
+}
+
+#[test]
+fn a_slide_number_on_a_master_is_one_step_and_survives_pptx() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    let plain = numbers(dir.path(), &mut worker, &doc, None);
+    let plain_trip = numbers(dir.path(), &mut worker, &doc, Some("plain"));
+    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    one_step(&mut worker, &doc, "slide.number", &[]);
+    assert_eq!(objects(&mut worker, &doc).selection.expect("the new box").kind, "text");
+    // Placed by the window's centre; the app moves it.
+    worker.run(&doc, "object.move", &["567", "567"]).expect("moves");
+    assert_eq!(numbers(dir.path(), &mut worker, &doc, None).0, plain.0 + 1, "one field on the master");
+    // PowerPoint's layouts come back as masters, each with the box.
+    let (fields, masters) = numbers(dir.path(), &mut worker, &doc, Some("numbered"));
+    assert_eq!((fields, masters), (plain_trip.0 + masters, plain_trip.1), "pptx keeps it");
+    // The move, then the box.
+    for _ in 0..2 {
+        worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    }
+    assert_eq!(numbers(dir.path(), &mut worker, &doc, None), plain, "undone");
+}

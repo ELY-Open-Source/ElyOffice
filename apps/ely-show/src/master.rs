@@ -43,6 +43,8 @@ pub enum Mark {
     /// The picture as PNG, and its pixels.
     Logo(Vec<u8>, (u32, u32)),
     Text(String),
+    /// Each slide's own number.
+    Number,
 }
 
 impl Corner {
@@ -98,13 +100,22 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner) -> io::Res
         Mark::Text(text) => {
             // A paste with nothing marked makes a fitted box.
             worker.paste(doc, "text/plain;charset=utf-8", text.as_bytes())?;
-            let read = show::objects(&worker.values(doc, show::OBJECTS)?)?;
-            let made = read.selection.ok_or_else(|| io::Error::other("the pasted text made no box"))?;
-            (made.rect.2, made.rect.3)
+            made(worker, doc)?
+        }
+        Mark::Number => {
+            worker.run(doc, "slide.number", &[])?;
+            made(worker, doc)?
         }
     };
     let (x, y) = corner.place(size, slide);
     worker.run(doc, "object.move", &[&twips(x).to_string(), &twips(y).to_string()])
+}
+
+/// The size of the box just made, which ends marked.
+fn made(worker: &mut Worker, doc: &Doc) -> io::Result<(i64, i64)> {
+    let read = show::objects(&worker.values(doc, show::OBJECTS)?)?;
+    let made = read.selection.ok_or_else(|| io::Error::other("the mark made no box"))?;
+    Ok((made.rect.2, made.rect.3))
 }
 
 /// Runs `each` on every master, as the kernel stands now.
@@ -344,6 +355,17 @@ impl Panel {
                     })
                 }
             });
+        let deck = self.deck.clone();
+        let number = Button::new("show-master-add-number", label("show.master.add_number"))
+            .size(ControlSize::Sm)
+            .variant(ButtonVariant::Secondary)
+            .on_click(move |_, _, cx| {
+                on_deck(&deck, cx, |deck, cx| {
+                    if let Some(id) = deck.core.active() {
+                        deck.stamp_masters(id, Mark::Number, corner, cx)
+                    }
+                })
+            });
         let field = Input::new(&input);
         DescriptionList::new()
             .stacked()
@@ -352,7 +374,13 @@ impl Panel {
             .item(label("show.master.logo_title"), div().flex().child(logo))
             .item(
                 label("show.master.text"),
-                div().flex().flex_col().gap_2().items_start().child(div().w_full().child(field)).child(words),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .items_start()
+                    .child(div().w_full().child(field))
+                    .child(div().flex().flex_wrap().gap_2().child(words).child(number)),
             )
             .into_any_element()
     }

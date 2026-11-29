@@ -34,6 +34,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("show.master.logo", "Insérer un logo…"),
     ("show.master.text", "Texte sur toutes les diapos"),
     ("show.master.add_text", "Ajouter le texte"),
+    ("show.master.add_number", "Ajouter le numéro"),
     ("show.master.bad_logo", "Impossible de lire le logo : {error}"),
     ("show.design.layout", "Disposition"),
     ("show.design.master", "Diapo maîtresse"),

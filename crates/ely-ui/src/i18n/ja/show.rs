@@ -34,6 +34,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("show.master.logo", "ロゴを挿入…"),
     ("show.master.text", "すべてのスライドのテキスト"),
     ("show.master.add_text", "テキストを追加"),
+    ("show.master.add_number", "番号を追加"),
     ("show.master.bad_logo", "ロゴを読み込めませんでした: {error}"),
     ("show.design.layout", "レイアウト"),
     ("show.design.master", "マスター"),

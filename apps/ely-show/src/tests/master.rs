@@ -94,7 +94,7 @@ fn a_logo_and_a_text_reach_every_master_and_stay_saved() {
             let before = [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)];
             let corner = match mark {
                 Mark::Logo(..) => Corner::TopRight,
-                Mark::Text(_) => Corner::BottomRight,
+                Mark::Text(_) | Mark::Number => Corner::BottomRight,
             };
             update(&mut cx, &deck, |deck, cx| {
                 let id = deck.core.active().expect("a tab");
@@ -389,4 +389,39 @@ fn a_picked_logo_reaches_every_master() {
     update(&mut cx, &deck, |deck, cx| deck.pick_logo(Corner::TopRight, cx));
     cx.simulate_path_prompt_response(move |_| Some(vec![logo]));
     settle(&cx, |app| (0..2).all(|part| bounds(&painted(app, &deck, part), orange).is_some()));
+}
+
+/// The bottom left corner, where nothing starts.
+fn left_corner(picture: &[u8]) -> Vec<u8> {
+    let at = |at: usize| (at % 320 < 96 && at / 320 > 155).then_some(at * 4);
+    (0..320 * 180).filter_map(at).map(|at| picture[at]).collect()
+}
+
+#[test]
+fn a_slide_number_shows_each_slide_its_own_and_stays_saved() {
+    for format in ["odp", "pptx"] {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some(deck) = branded(&mut cx, dir.path()) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let inked = |picture: &[u8]| left_corner(picture).iter().filter(|&&blue| blue < 128).count();
+        assert_eq!(inked(&picture(&mut cx, &deck, 0)), 0, "the corner starts empty");
+        update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+        settle(&cx, |app| counts(app, &deck) == (1, 1));
+        update(&mut cx, &deck, |deck, cx| {
+            let id = deck.core.active().expect("a tab");
+            deck.stamp_masters(id, Mark::Number, Corner::BottomLeft, cx)
+        });
+        update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+        settle(&cx, |app| counts(app, &deck) == (2, 2));
+        reopened(&mut cx, &deck, dir.path().join(format!("numbers.{format}")));
+        let slides = [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)];
+        for (part, slide) in slides.iter().enumerate() {
+            assert!(inked(slide) > 0, "{format}: slide {part} shows a number");
+        }
+        // The slides are copies; only the number differs.
+        assert_ne!(left_corner(&slides[0]), left_corner(&slides[1]), "{format}: each its own");
+    }
 }

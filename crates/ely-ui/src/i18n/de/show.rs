@@ -34,6 +34,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("show.master.logo", "Logo einfügen…"),
     ("show.master.text", "Text auf allen Folien"),
     ("show.master.add_text", "Text hinzufügen"),
+    ("show.master.add_number", "Nummer hinzufügen"),
     ("show.master.bad_logo", "Logo konnte nicht gelesen werden: {error}"),
     ("show.design.layout", "Layout"),
     ("show.design.master", "Masterfolie"),

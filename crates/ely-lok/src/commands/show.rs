@@ -93,6 +93,8 @@ pub(super) const ROWS: &[Command] = &[
     ),
     // The slide's master objects shown or hidden (0187).
     command("slide.master_objects", ".uno:DisplayMasterObjects", &[], Check::Undoable),
+    // A slide number field in a new box.
+    command("slide.number", ".uno:InsertPageField", &[], Check::Undoable),
     command(
         "show.chart",
         ".uno:InsertObjectChart",

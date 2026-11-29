@@ -34,6 +34,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.master.logo", "Insertar logo…"),
     ("show.master.text", "Texto en las diapositivas"),
     ("show.master.add_text", "Añadir texto"),
+    ("show.master.add_number", "Añadir número"),
     ("show.master.bad_logo", "No se pudo leer el logo: {error}"),
     ("show.design.layout", "Disposición"),
     ("show.design.master", "Patrón"),

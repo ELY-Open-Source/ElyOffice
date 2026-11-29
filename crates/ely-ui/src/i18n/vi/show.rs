@@ -34,6 +34,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("show.master.logo", "Chèn logo…"),
     ("show.master.text", "Chữ trên mọi trang chiếu"),
     ("show.master.add_text", "Thêm chữ"),
+    ("show.master.add_number", "Thêm số trang chiếu"),
     ("show.master.bad_logo", "Không đọc được logo: {error}"),
     ("show.design.layout", "Bố cục"),
     ("show.design.master", "Trang cái"),
