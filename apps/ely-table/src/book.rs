@@ -60,6 +60,7 @@ pub struct Book {
     pub sheet_menu: Option<(u64, gpui::Point<gpui::Pixels>)>,
     /// The grid or header menu.
     pub menu: Option<ely_ui::menu::Offer<crate::menu::What>>,
+    pub bar: Entity<crate::format::Bar>,
     pub panel: Entity<Panel>,
     pub choices: Option<crate::rules::Choices>,
     /// Read text files waiting for the import dialog.
@@ -193,6 +194,7 @@ impl Book {
     pub fn new(core: Core<Self>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let book = cx.weak_entity();
         let panel = cx.new(|cx| Panel::new(book, Arc::clone(&core.worker), window, cx));
+        let bar = cx.new(|cx| crate::format::Bar::new(panel.clone(), cx));
         // A closed dialog lets the next import ask.
         cx.observe_self(|book, cx| book.next_import(cx)).detach();
         // The window that comes to the front shows its menus.
@@ -210,6 +212,7 @@ impl Book {
             drag: None,
             sheet_menu: None,
             menu: None,
+            bar,
             panel,
             choices: None,
             imports: Default::default(),
@@ -406,6 +409,7 @@ impl Book {
             .size_full()
             .flex()
             .flex_col()
+            .child(self.bar.clone())
             .child(self.bars.render(cx))
             .child(self.grid(window, cx))
             .child(self.sheet_strip(cx))

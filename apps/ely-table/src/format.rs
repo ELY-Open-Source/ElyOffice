@@ -14,16 +14,18 @@ use ely_gpui_component::{
 use ely_lok::{Doc, LokView, Reported, Worker, sheet, show::Paint};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, Hsla, IntoElement, Menu, MenuItem,
-    ParentElement as _, Render, SharedString, Styled as _, Subscription, WeakEntity, Window,
-    div, rgb,
+    AnyElement, App, AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
+    Menu, MenuItem, ParentElement as _, Render, SharedString, Styled as _, Subscription,
+    WeakEntity, Window, div, rgb,
 };
 
 use crate::book::{Book, Spot};
 
+mod bar;
 mod borders;
 mod colors;
 mod fonts;
+pub use bar::Bar;
 pub(crate) use colors::paint;
 use borders::Line;
 use colors::{FILL, Pick, TEXT};
@@ -247,8 +249,9 @@ impl Panel {
     }
 
     /// A kernel-lit toggle for `command`.
-    fn toggle(
+    pub(super) fn toggle(
         &self,
+        prefix: &'static str,
         command: &'static str,
         icon: Option<IconName>,
         key: &str,
@@ -257,14 +260,19 @@ impl Panel {
         let uno = ely_lok::commands::find(command)
             .expect("a table command")
             .uno;
-        let on = self.state(uno, cx).as_deref() == Some("true");
-        let mut item = ToggleItem::new(command).tooltip(Book::text(cx, key, &[]));
+        let state = self.state(uno, cx);
+        let on = state.as_deref() == Some("true");
+        let off = state.as_deref() == Some("disabled");
+        let tip = if off { "table.format.why" } else { key };
+        let mut item = ToggleItem::new(command).tooltip(Book::text(cx, tip, &[]));
         item = match icon {
             Some(icon) => item.icon(icon),
             None => item.label(Book::text(cx, key, &[])),
         };
         let book = self.book.clone();
-        ToggleButton::new(SharedString::from(command), item, on)
+        let id = SharedString::from(format!("{prefix}-{command}"));
+        let button = ToggleButton::new(id, item, on)
+            .disabled(off)
             .size(ControlSize::Sm)
             .on_toggle(move |_, _, cx| {
                 let wrap = (!on).to_string();
@@ -274,7 +282,10 @@ impl Panel {
                     &[]
                 };
                 run(&book, command, values, cx);
-            })
+            });
+        div()
+            .debug_selector(move || format!("{prefix} {command}"))
+            .child(button)
             .into_any_element()
     }
 
@@ -306,6 +317,7 @@ impl Panel {
             });
         PropertyGroup::new(label("table.format.number"))
             .row(label("table.format.kind"), kinds)
+            .row(label("table.format.decimals"), self.decimals_row("table-panel", cx))
             .row(
                 label("table.format.code"),
                 Input::new(&self.code).size(ControlSize::Sm),
@@ -314,58 +326,24 @@ impl Panel {
 
     fn align_group(&self, cx: &Context<Self>) -> PropertyGroup {
         let label = |key: &str| Book::text(cx, key, &[]);
+        let p = "table-panel";
         let across = row([
-            self.toggle(
-                "align.left",
-                Some(IconName::AlignLeft),
-                "table.format.left",
-                cx,
-            ),
-            self.toggle(
-                "align.center",
-                Some(IconName::AlignCenter),
-                "table.format.center",
-                cx,
-            ),
-            self.toggle(
-                "align.right",
-                Some(IconName::AlignRight),
-                "table.format.right",
-                cx,
-            ),
-            self.toggle(
-                "align.justify",
-                Some(IconName::AlignJustify),
-                "table.format.justify",
-                cx,
-            ),
+            self.toggle(p, "align.left", Some(IconName::AlignLeft), "table.format.left", cx),
+            self.toggle(p, "align.center", Some(IconName::AlignCenter), "table.format.center", cx),
+            self.toggle(p, "align.right", Some(IconName::AlignRight), "table.format.right", cx),
+            self.toggle(p, "align.justify", Some(IconName::AlignJustify), "table.format.justify", cx),
         ]);
         let down = row([
-            self.toggle(
-                "align.top",
-                Some(IconName::AlignStartHorizontal),
-                "table.format.top",
-                cx,
-            ),
-            self.toggle(
-                "align.middle",
-                Some(IconName::AlignCenterHorizontal),
-                "table.format.middle",
-                cx,
-            ),
-            self.toggle(
-                "align.bottom",
-                Some(IconName::AlignEndHorizontal),
-                "table.format.bottom",
-                cx,
-            ),
+            self.toggle(p, "align.top", Some(IconName::AlignStartHorizontal), "table.format.top", cx),
+            self.toggle(p, "align.middle", Some(IconName::AlignCenterHorizontal), "table.format.middle", cx),
+            self.toggle(p, "align.bottom", Some(IconName::AlignEndHorizontal), "table.format.bottom", cx),
         ]);
         PropertyGroup::new(label("table.format.alignment"))
             .row(label("table.format.across"), across)
             .row(label("table.format.down"), down)
             .row(
                 label("table.format.text"),
-                self.toggle("cells.wrap", None, "table.format.wrap", cx),
+                self.toggle(p, "cells.wrap", None, "table.format.wrap", cx),
             )
     }
 
@@ -374,17 +352,18 @@ impl Panel {
         let label = |key: &str| Book::text(cx, key, &[]);
         let mut group = PropertyGroup::new(label("table.format.cell"))
             .row(label("table.format.font"), font)
-            .row(label("table.format.size"), size);
+            .row(label("table.format.size"), size)
+            .row(label("table.format.style"), self.style_row("table-panel", cx));
         for (name, control) in self.border_rows(cx) {
             group = group.row(name, control);
         }
         group
-            .row(label("table.format.fill"), self.colors(&FILL, cx))
-            .row(label("table.format.text_color"), self.colors(&TEXT, cx))
+            .row(label("table.format.fill"), self.colors("table-panel", &FILL, cx))
+            .row(label("table.format.text_color"), self.colors("table-panel", &TEXT, cx))
     }
 
     /// A cell color as a swatch; it opens the palette.
-    fn colors(&self, pick: &'static Pick, cx: &Context<Self>) -> AnyElement {
+    fn colors(&self, prefix: &'static str, pick: &'static Pick, cx: &Context<Self>) -> AnyElement {
         let paint = paint(self.state(pick.state, cx).as_deref());
         let current = match paint {
             Paint::Color(color) => Some(color),
@@ -399,16 +378,16 @@ impl Panel {
         let label = (paint == Paint::Mixed).then(|| ely_office::panel::muted(tip.clone(), cx));
         let book = self.book.clone();
         let popover = Popover::with_opener(
-            SharedString::from(format!("{}-popover", pick.id)),
+            SharedString::from(format!("{prefix}-{}-popover", pick.id)),
             move |toggle| {
-                ColorSwatch::new(SharedString::from(format!("{}-swatch", pick.id)), shown)
+                ColorSwatch::new(SharedString::from(format!("{prefix}-{}-swatch", pick.id)), shown)
                     .tooltip(tip)
                     .on_click(move |window, cx| toggle(window, cx))
             },
             move |close, _, _| {
                 let swatches = pick.colors.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
                 let picked = book.clone();
-                let mut palette = ColorPalette::new(pick.id, swatches.clone())
+                let mut palette = ColorPalette::new(SharedString::from(format!("{prefix}-{}", pick.id)), swatches.clone())
                     .columns(5)
                     .on_change({
                         let close = close.clone();
@@ -425,7 +404,7 @@ impl Panel {
                     palette = palette.selected(rgb(color));
                 }
                 let book = book.clone();
-                let clear = Button::new(SharedString::from(format!("{}-none", pick.id)), none.clone())
+                let clear = Button::new(SharedString::from(format!("{prefix}-{}-none", pick.id)), none.clone())
                     .size(ControlSize::Sm)
                     .on_click(move |_, window, cx| {
                         close(window, cx);
@@ -475,3 +454,7 @@ impl Render for Panel {
         )
     }
 }
+
+#[cfg(test)]
+#[path = "format/bar_tests.rs"]
+mod bar_tests;
