@@ -183,6 +183,7 @@ pub fn fonts(json: &str) -> io::Result<Vec<String>> {
     let list = parse(json)?;
     let fonts = list["commandValues"]
         .as_object()
+        .filter(|fonts| !fonts.is_empty())
         .ok_or_else(|| invalid("the font list has no families".into()))?;
     Ok(fonts.keys().cloned().collect())
 }
@@ -438,6 +439,7 @@ mod tests {
         assert!(super::styles(styles, "3").is_err(), "no third family");
         assert!(super::styles("{}", "2").is_err(), "a missing family fails");
         assert!(super::fonts("not json").is_err());
+        assert!(super::fonts(r#"{"commandValues":{}}"#).is_err(), "an empty list fails");
         let both = r#"{"western":"Liberation Mono","asian":""}"#;
         let fonts = super::char_fonts(both).expect("fonts");
         assert_eq!(fonts, Some(["Liberation Mono".into(), String::new()]));

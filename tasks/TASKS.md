@@ -1267,7 +1267,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [!] R27.8 #152b 键入文字后字体框变空，未键入时有名（DOC-02）：先与 #128、#83 一起看是否同为西文与中文字体槽；回归测试
   - 信息不足，未复现，未修。查实：字体框（`ely_office::panel::font_box`，组件库 Combobox 非 free）以 `.uno:CharFontName` 的状态为选中值，值不在内核自己的字体列表里即显示空文本；报告的截图是“文津宋体 第0平面”，键入“借着”后顶栏与侧栏的字体框皆空
   - 真内核探针（未入库），Omarchy 与 7877（英文 Windows，内核带 0185）：默认字体键入中文后报 Noto Serif SC，在列表里；7877 上按英文名设 Microsoft YaHei、SimSun、DengXian，键入中文后状态不变（补丁 0055 两种书写系统都设）；报告者的字体（takushun-wu/WenJinMincho v2.101 的 P0，放进 7877 内核的 share/fonts，用完已删）以 “WenJin Mincho Plane 0” 列出，设后键入中文状态不变；以 fontTools 把其 Windows 家族名全改为 “文津宋体 第0平面” 的副本（模拟中文 Windows 的本地化名）同样不变：英文 Windows 上这组探针不支持“本地化名使 0055 不中”的假设，真实中文 Windows 的行为未验证；顾问 (c)（2026-11-29）照办
-  - 补日志（本条提交）：ElyDoc 面板在字体框显示不出列表里的名字时记 `doc: the font box shows no name: …`，分无状态、空值、混合、名字不在列表四种，结果变了才再记；字体列表载入后也核一次。#152 先以 #152a 的修复答复，#152b 写明查到哪一步，议题留开
+  - 补日志（本条提交）：ElyDoc 面板在字体框显示不出列表里的名字时记 `doc: the font box shows no name: …`，分无状态、空值、混合、名字不在列表四种，结果变了才再记；字体列表载入后也核一次；内核给空的字体列表即报错（`ely_lok::commands::fonts`，三个应用与 worker 共用，原样经各自“字体列表读不出”的报错），故列表为空只表示未载入。#152 先以 #152a 的修复答复，#152b 写明查到哪一步，议题留开
 
 §10 ElyShow
 - [ ] R27.9 PR #157 放映叠层（记分板、倒计时）各系统同色：理由是“观众看到的画面不因演讲者的机器而变”，属改常规：改 `agents.md` 外观一行、`docs/standing.md`、`docs/decisions.md`，`docs/gaps.md` 记自绘按钮替 `IconButton`；定色取组件库 `Palette::dark(..)`，底色 `#252525`，不用作者主题的色值；真合并
