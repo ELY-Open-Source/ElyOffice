@@ -72,21 +72,6 @@ impl Deck {
         }
         self.force_reread(id, cx);
     }
-
-    /// Enters or leaves the master view.
-    pub(crate) fn masters(&mut self, on: bool, cx: &mut Context<Self>) {
-        let Some(tab) = self.active_tab() else {
-            return;
-        };
-        let id = tab.id;
-        self.run_in(
-            Some(id),
-            if on { "master.edit" } else { "master.close" },
-            &[],
-            cx,
-        );
-        self.force_reread(id, cx);
-    }
 }
 
 /// The right column over the active deck.
@@ -274,7 +259,7 @@ impl Panel {
             };
             Button::new("show-masters", label(key))
                 .variant(ButtonVariant::Ghost)
-                .on_click(move |_, _, cx| on_deck(&weak, cx, |deck, cx| deck.masters(!masters, cx)))
+                .on_click(move |_, _, cx| on_deck(&weak, cx, Deck::toggle_masters))
         };
         let insert = masters.then(|| {
             Button::new("show-master-new", label("show.masters.new"))

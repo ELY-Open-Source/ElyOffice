@@ -23,6 +23,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.slide.master", "마스터에서"),
     ("show.slide.master_objects", "마스터 개체 표시 또는 숨기기"),
     ("show.slide.follow", "모든 슬라이드의 스타일 따르기"),
+    ("show.slide.in_masters", "마스터 보기 중이라 적용되지 않았습니다. 닫고 슬라이드를 바꾸십시오"),
     ("show.master.style", "모든 슬라이드의 스타일"),
     ("show.master.position", "위치"),
     ("show.master.top_left", "왼쪽 위"),

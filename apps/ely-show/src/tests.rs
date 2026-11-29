@@ -227,7 +227,7 @@ fn the_master_view_comes_and_goes() {
             .active_tab()
             .is_some_and(|tab| tab.extra.masters)
     };
-    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| masters(app) && counts(app, &deck) == (1, 1));
     let shown = cx.update(|app| {
         deck.read(app)
@@ -240,7 +240,7 @@ fn the_master_view_comes_and_goes() {
             .clone()
     });
     assert_eq!(shown, "Default", "the strip lists masters");
-    update(&mut cx, &deck, |deck, cx| deck.masters(false, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| !masters(app) && counts(app, &deck) == (1, 1));
 }
 
@@ -396,7 +396,7 @@ fn branded(cx: &mut TestAppContext, dir: &Path) -> Option<Entity<Deck>> {
             .active_tab()
             .is_some_and(|tab| tab.extra.masters)
     };
-    update(cx, &deck, |deck, cx| deck.masters(true, cx));
+    update(cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(cx, |app| masters(app) && counts(app, &deck) == (1, 1));
     cx.update(|app| {
         let deck = deck.read(app);
@@ -406,7 +406,7 @@ fn branded(cx: &mut TestAppContext, dir: &Path) -> Option<Entity<Deck>> {
             .paste(&doc, "text/plain;charset=utf-8", b"MasterBrand")
             .expect("pastes");
     });
-    update(cx, &deck, |deck, cx| deck.masters(false, cx));
+    update(cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(cx, |app| !masters(app) && counts(app, &deck) == (2, 2));
     pictures_match(cx, &deck);
     Some(deck)

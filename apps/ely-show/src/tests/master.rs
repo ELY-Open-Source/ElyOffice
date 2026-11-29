@@ -82,7 +82,7 @@ fn a_logo_and_a_text_reach_every_master_and_stay_saved() {
         assert_eq!(corner_text(&picture(&mut cx, &deck, 0)), 0, "the corner starts empty");
         let logo = dir.path().join("logo.png");
         image::RgbaImage::from_pixel(80, 40, image::Rgba([255, 159, 10, 255])).save(&logo).expect("a logo");
-        update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+        update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
         settle(&cx, |app| counts(app, &deck) == (1, 1));
         update(&mut cx, &deck, |deck, cx| deck.design_command("master.insert", &[], cx));
         settle(&cx, |app| counts(app, &deck).0 == 2);
@@ -103,7 +103,7 @@ fn a_logo_and_a_text_reach_every_master_and_stay_saved() {
             }
             assert_eq!(placeholders(&mut cx, &deck), held, "the master's own boxes stay");
         }
-        update(&mut cx, &deck, |deck, cx| deck.masters(false, cx));
+        update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
         settle(&cx, |app| counts(app, &deck) == (2, 2));
         pictures_match(&mut cx, &deck);
         reopened(&mut cx, &deck, dir.path().join(format!("marks.{format}")));
@@ -180,7 +180,7 @@ fn the_master_view_shows_its_style_and_new_masters_stay_plain() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| counts(app, &deck) == (1, 1));
     update(&mut cx, &deck, |deck, cx| deck.design_command("master.insert", &[], cx));
     settle(&cx, |app| counts(app, &deck).0 == 2);
@@ -226,7 +226,7 @@ fn a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| counts(app, &deck) == (1, 1));
     // A master added, and styled before the window reads it.
     update(&mut cx, &deck, |deck, cx| {
@@ -237,7 +237,7 @@ fn a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master() {
     assert_eq!(grounds(&mut cx, &deck, 2), [NAVY, NAVY], "the new master too");
     // The view left, and styled before the window reads it.
     update(&mut cx, &deck, |deck, cx| {
-        deck.masters(false, cx);
+        deck.toggle_masters(cx);
         deck.style_masters(0x5A1A2B, cx);
     });
     settle(&cx, |app| counts(app, &deck) == (2, 2));
@@ -246,4 +246,114 @@ fn a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master() {
     quiet(&cx, &deck);
     // Had the slide been painted, it would keep wine.
     assert_eq!(ground(&picture(&mut cx, &deck, shown)), GREEN, "the slide follows its master");
+}
+
+/// The window's root, where its toasts live.
+fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely_ui::Root> {
+    in_window(cx, deck, |deck, window, cx| {
+        let this = cx.entity();
+        let root = ely_ui::document_root(ely_platform::AppId::Show, this.into(), &ely_ui::commands::FILE, Vec::new(), window, cx);
+        deck.core.root = root.downgrade();
+        root
+    })
+}
+
+fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+    cx.update(|app| {
+        let text = Deck::text(app, key, &[]);
+        root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
+    })
+}
+
+#[test]
+fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.style_masters(0x14213D, cx));
+    settle(&cx, |app| counts(app, &deck) == (2, 2));
+    let slides = [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)];
+    let changes: [fn(&mut Deck, &mut gpui::Context<Deck>); 3] =
+        [|deck, cx| deck.fill_slide(0x1B4332, cx), Deck::follow_style, Deck::toggle_master_objects];
+    for change in changes {
+        // The panel still shows slide controls when this lands.
+        update(&mut cx, &deck, |deck, cx| {
+            deck.toggle_masters(cx);
+            change(deck, cx);
+        });
+        settle(&cx, |app| counts(app, &deck) == (1, 1));
+        assert_eq!(ground(&picture(&mut cx, &deck, 0)), NAVY, "the master keeps its style");
+        update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+        settle(&cx, |app| counts(app, &deck) == (2, 2));
+    }
+    assert_eq!([picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)], slides, "no slide changed");
+    assert_eq!(said(&mut cx, &root, "show.slide.in_masters"), 3, "each refusal says so");
+}
+
+#[test]
+fn marks_land_inside_a_page_shrunk_ahead_of_them() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    let (w, h) = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.shown_size());
+    let held = placeholders(&mut cx, &deck);
+    let ink = corner_text(&picture(&mut cx, &deck, 0));
+    // A marked placeholder must not take the text.
+    update(&mut cx, &deck, |deck, cx| deck.design_command("object.select", &["0", "false"], cx));
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| {
+        deck.resize((w / 2, h / 2), cx);
+        let id = deck.core.active().expect("a tab");
+        deck.stamp_masters(id, Mark::Text("Mi iglesia".into()), Corner::BottomRight, cx);
+    });
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.size_asked.is_none()));
+    quiet(&cx, &deck);
+    // From the kernel; its lock waits for the queued write.
+    let (size, objects) = cx.update(|app| {
+        let deck = deck.read(app);
+        let doc = &deck.active_tab().expect("a tab").doc;
+        let mut worker = deck.core.worker.lock().expect("the worker lock");
+        let size = crate::design::mm100(doc.size(&mut worker).expect("the size"));
+        let read = ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS).expect("objects")).expect("parses");
+        (size, read.objects)
+    });
+    assert!((size.0 - w / 2).abs() <= 2 && (size.1 - h / 2).abs() <= 2, "the page shrank first: {size:?}");
+    // By the old size, it would fall off the page.
+    assert!(corner_text(&picture(&mut cx, &deck, 0)) > ink + 20, "the text sits in the shrunk page's corner");
+    let kept: Vec<_> = objects.iter().filter(|object| !object.placeholder.is_empty()).map(|object| object.placeholder.clone()).collect();
+    assert_eq!(kept, held.into_iter().map(|(kind, ..)| kind).collect::<Vec<_>>(), "the boxes stay boxes");
+}
+
+#[test]
+fn an_unreadable_logo_says_so_and_changes_nothing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    let before = picture(&mut cx, &deck, 0);
+    let bad = dir.path().join("logo.png");
+    std::fs::write(&bad, "not a picture").expect("writes");
+    update(&mut cx, &deck, |deck, cx| deck.pick_logo(Corner::TopRight, cx));
+    cx.simulate_path_prompt_response(move |_| Some(vec![bad]));
+    settle(&cx, |app| said_now(app, &root));
+    assert_eq!(picture(&mut cx, &deck, 0), before, "the master stays as it was");
+}
+
+fn said_now(app: &gpui::App, root: &Entity<ely_ui::Root>) -> bool {
+    let text = Deck::text(app, "show.master.bad_logo", &[("error", "")]);
+    root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
 }

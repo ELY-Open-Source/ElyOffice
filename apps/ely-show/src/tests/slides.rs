@@ -409,7 +409,7 @@ fn a_check_row_does_not_jump_among_masters() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.masters));
     update(&mut cx, &deck, |deck, cx| {
         deck.dialog = Some(crate::dialog::Dialog::Check(Vec::new()));

@@ -1,0 +1,30 @@
+From: Ely Office
+Subject: Impress: a paste with no current function takes the view's window
+
+- DrawViewShell sends .uno:Paste to View::DoPaste() with no window
+  when no function is current, as after the slide size changes.
+  For content that is not text being edited, DoPaste then asked the
+  null window for its centre and the process crashed (Ely PR #158:
+  a text pasted onto a master after resizing the slides).
+- It now takes the view shell's active window, and with none it
+  warns and pastes nothing.
+
+diff --git a/sd/source/ui/view/sdview2.cxx b/sd/source/ui/view/sdview2.cxx
+--- a/sd/source/ui/view/sdview2.cxx
++++ b/sd/source/ui/view/sdview2.cxx
+@@ -323,7 +323,14 @@ void View::DoPaste (::sd::Window* pWindow,bool /*bMergeMasterPagesOnly*/)
+     }
+     else
+     {
+-        Point aPos = pWindow->GetVisibleCenter();
++        // With no function current, the caller passes no window
++        ::sd::Window* pWin = pWindow ? pWindow : mpViewSh->GetActiveWindow();
++        if (!pWin)
++        {
++            SAL_WARN("sd", "View::DoPaste: no window to paste into");
++            return;
++        }
++        Point aPos = pWin->GetVisibleCenter();
+         DrawViewShell* pDrViewSh = static_cast<DrawViewShell*>( mpDocSh->GetViewShell() );
+ 
+         if (pDrViewSh != nullptr)

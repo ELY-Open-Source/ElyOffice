@@ -162,7 +162,7 @@ fn master_view_exports_slides_and_has_no_current() {
         return;
     };
     three_slides(&mut cx, &deck);
-    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.masters));
     let window = cx.update(|app| deck.read(app).core.window.expect("a window"));
     cx.update_window(window, |_, window, app| {

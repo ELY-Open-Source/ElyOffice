@@ -23,6 +23,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("show.slide.master", "Vom Master"),
     ("show.slide.master_objects", "Masterobjekte ein-/ausblenden"),
     ("show.slide.follow", "Stil für alle Folien übernehmen"),
+    ("show.slide.in_masters", "Keine Änderung: Folienmaster schließen, um Folie zu ändern"),
     ("show.master.style", "Stil für alle Folien"),
     ("show.master.position", "Position"),
     ("show.master.top_left", "Oben links"),

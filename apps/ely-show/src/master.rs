@@ -12,7 +12,7 @@ use ely_gpui_component::{
 use ely_lok::{Doc, Worker, show};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Hsla, IntoElement as _, ParentElement as _,
+    AnyElement, App, Context, Hsla, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, Window, div, rgb,
 };
 
@@ -83,7 +83,9 @@ fn logo_size((pixels_w, pixels_h): (u32, u32), (slide_w, slide_h): (i64, i64)) -
 }
 
 /// Puts `mark` on the page; direct, as typed keys lag.
-fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner, slide: (i64, i64)) -> io::Result<()> {
+fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner) -> io::Result<()> {
+    // The size as this master has it now.
+    let slide = crate::design::mm100(doc.size(worker)?);
     let size = match mark {
         Mark::Logo(url, pixels) => {
             worker.run(doc, "image.insert", &[url])?;
@@ -104,6 +106,27 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner, slide: (i6
     worker.run(doc, "object.move", &[&twips(x).to_string(), &twips(y).to_string()])
 }
 
+/// Runs `each` on every master, as the kernel stands now.
+fn each_master(worker: &mut Worker, doc: &Doc, each: impl Fn(&mut Worker, &Doc) -> io::Result<()>) -> io::Result<()> {
+    // Queued work may change the view or masters first.
+    let design = show::design(&worker.values(doc, show::DESIGN)?)?;
+    let (inside, count) = (design.master_view, design.masters.len());
+    let shown = doc.sheets(worker)?.current;
+    log::info!("show: changes {count} masters, in the master view {inside}");
+    if !inside {
+        worker.run(doc, "master.edit", &[])?;
+    }
+    let done = (0..count).try_for_each(|part| {
+        doc.show_sheet(worker, part)?;
+        each(worker, doc)
+    });
+    let back = match inside {
+        true => doc.show_sheet(worker, shown),
+        false => worker.run(doc, "master.close", &[]).and_then(|()| doc.show_sheet(worker, shown)),
+    };
+    done.and(back)
+}
+
 impl Deck {
     /// Runs `each` on each master of tab `id`, either view.
     fn on_masters(
@@ -112,25 +135,7 @@ impl Deck {
         each: impl Fn(&mut Worker, &Doc) -> io::Result<()> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        let write = move |worker: &mut Worker, doc: &Doc| {
-            // Queued work may change the view or masters first.
-            let design = show::design(&worker.values(doc, show::DESIGN)?)?;
-            let (inside, count) = (design.master_view, design.masters.len());
-            let shown = doc.sheets(worker)?.current;
-            log::info!("show: changes {count} masters, in the master view {inside}");
-            if !inside {
-                worker.run(doc, "master.edit", &[])?;
-            }
-            let done = (0..count).try_for_each(|part| {
-                doc.show_sheet(worker, part)?;
-                each(worker, doc)
-            });
-            let back = match inside {
-                true => doc.show_sheet(worker, shown),
-                false => worker.run(doc, "master.close", &[]).and_then(|()| doc.show_sheet(worker, shown)),
-            };
-            done.and(back)
-        };
+        let write = move |worker: &mut Worker, doc: &Doc| each_master(worker, doc, each);
         let then = move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
             if let Err(error) = done {
                 deck.engine_failed(&error.to_string(), cx);
@@ -158,67 +163,100 @@ impl Deck {
 
     /// A logo or text on every master of tab `id`.
     pub fn stamp_masters(&mut self, id: u64, mark: Mark, corner: Corner, cx: &mut Context<Self>) {
-        let Some(slide) = self.tab(id).map(|tab| tab.extra.shown_size()) else {
-            return log::warn!("show: tab {id} closed before its mark");
-        };
-        self.on_masters(id, move |worker, doc| stamp(worker, doc, &mark, corner, slide), cx);
+        self.on_masters(id, move |worker, doc| stamp(worker, doc, &mark, corner), cx);
     }
 
     /// Picks a logo and puts it on every master.
-    fn pick_logo(&mut self, corner: Corner, cx: &mut Context<Self>) {
+    pub(crate) fn pick_logo(&mut self, corner: Corner, cx: &mut Context<Self>) {
         let Some(id) = self.core.active() else {
             return;
         };
-        self.pick(false, cx, move |_, path: std::path::PathBuf, cx| {
-            // A slow or far disk never holds the window.
-            let read = cx.background_spawn(async move { pixels(&path).map(|size| (path, size)) });
-            cx.spawn(async move |deck, cx| {
-                let read = read.await;
-                let done = deck.update(cx, |deck, cx| match read {
-                    Ok((path, pixels)) => {
-                        let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
-                        deck.stamp_masters(id, mark, corner, cx)
-                    }
-                    Err(error) => {
+        self.pick(false, cx, move |deck, path: std::path::PathBuf, cx| {
+            // Queued now, so the tab stays held until done.
+            let write = move |worker: &mut Worker, doc: &Doc| -> io::Result<Result<(), image::ImageError>> {
+                let pixels = match pixels(&path) {
+                    Ok(pixels) => pixels,
+                    Err(error) => return Ok(Err(error)),
+                };
+                let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
+                each_master(worker, doc, |worker, doc| stamp(worker, doc, &mark, corner)).map(Ok)
+            };
+            let then = move |deck: &mut Self, done: io::Result<Result<(), image::ImageError>>, _: &mut Window, cx: &mut Context<Self>| {
+                match done {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => {
                         log::warn!("show: no logo from the picked file: {error}");
                         let error = error.to_string();
                         let text = Deck::text(cx, "show.master.bad_logo", &[("error", &error)]);
                         deck.toast(text, Severity::Danger, cx)
                     }
-                });
-                if let Err(error) = done {
-                    log::warn!("show: the window closed before the logo: {error}");
+                    Err(error) => deck.engine_failed(&error.to_string(), cx),
                 }
-            })
-            .detach();
+                deck.redrawn(id, cx);
+            };
+            deck.write_in(id, write, then, cx);
         });
+    }
+
+    /// Runs slide-only `command`, unless the masters show by then.
+    fn on_slide(&mut self, command: &'static str, values: Vec<String>, cx: &mut Context<Self>) {
+        let Some(id) = self.core.active() else {
+            return;
+        };
+        let write = move |worker: &mut Worker, doc: &Doc| -> io::Result<bool> {
+            if show::design(&worker.values(doc, show::DESIGN)?)?.master_view {
+                return Ok(false);
+            }
+            let values: Vec<&str> = values.iter().map(String::as_str).collect();
+            worker.run(doc, command, &values)?;
+            Ok(true)
+        };
+        let then = move |deck: &mut Self, done: io::Result<bool>, _: &mut Window, cx: &mut Context<Self>| {
+            match done {
+                Ok(true) => {}
+                Ok(false) => {
+                    log::warn!("show: {command} skipped; the master view shows");
+                    let text = Deck::text(cx, "show.slide.in_masters", &[]);
+                    deck.toast(text, Severity::Warning, cx)
+                }
+                Err(error) => deck.engine_failed(&error.to_string(), cx),
+            }
+            deck.redrawn(id, cx);
+        };
+        self.write_in(id, write, then, cx);
     }
 
     /// The shown slide's own background.
     pub fn fill_slide(&mut self, color: u32, cx: &mut Context<Self>) {
-        let Some(id) = self.core.active() else {
-            return;
-        };
-        self.run_in(Some(id), "page.fill", &[&color.to_string()], cx);
-        self.redrawn(id, cx);
+        self.on_slide("page.fill", vec![color.to_string()], cx);
     }
 
     /// The shown slide drops its own background for the style.
     pub fn follow_style(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.core.active() else {
-            return;
-        };
-        self.run_in(Some(id), "page.follow", &[], cx);
-        self.redrawn(id, cx);
+        self.on_slide("page.follow", Vec::new(), cx);
     }
 
     /// Hides, or shows, the master's objects on this slide.
     pub fn toggle_master_objects(&mut self, cx: &mut Context<Self>) {
+        self.on_slide("slide.master_objects", Vec::new(), cx);
+    }
+
+    /// Enters or leaves the masters, as the kernel stands then.
+    pub fn toggle_masters(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.core.active() else {
             return;
         };
-        self.run_in(Some(id), "slide.master_objects", &[], cx);
-        self.redrawn(id, cx);
+        let write = |worker: &mut Worker, doc: &Doc| {
+            let inside = show::design(&worker.values(doc, show::DESIGN)?)?.master_view;
+            worker.run(doc, if inside { "master.close" } else { "master.edit" }, &[])
+        };
+        let then = move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
+            if let Err(error) = done {
+                deck.engine_failed(&error.to_string(), cx);
+            }
+            deck.force_reread(id, cx);
+        };
+        self.write_in(id, write, then, cx);
     }
 }
 

@@ -391,3 +391,20 @@ fn undo_and_redo_work_inside_a_slide_text_edit() {
     worker.run(&doc, "edit.redo", &[]).expect("redo in the box");
     assert_eq!(edited(&mut worker, &doc), "FirstQ");
 }
+
+#[test]
+fn a_text_pasted_on_a_master_after_a_resize_makes_a_box() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open_deck();
+    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    let (w, h) = doc.size(&mut worker).expect("the size");
+    let half = |twips: i64| ((twips * 127 + 36) / 72 / 2).to_string();
+    worker.run(&doc, "slide.size", &[&half(w), &half(h), "true"]).expect("resizes");
+    // No function is current now; this paste crashed (0188).
+    worker.paste(&doc, "text/plain;charset=utf-8", b"Mi iglesia").expect("pastes");
+    let read = show::objects(&worker.values(&doc, show::OBJECTS).expect("objects")).expect("parses");
+    assert!(read.selection.is_some(), "the text is a new box");
+}

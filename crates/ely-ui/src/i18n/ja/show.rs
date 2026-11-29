@@ -23,6 +23,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("show.slide.master", "マスターから"),
     ("show.slide.master_objects", "マスターオブジェクトの表示切り替え"),
     ("show.slide.follow", "すべてのスライドのスタイルに従う"),
+    ("show.slide.in_masters", "マスター表示中のため未変更。閉じてからスライドを変更してください"),
     ("show.master.style", "すべてのスライドのスタイル"),
     ("show.master.position", "位置"),
     ("show.master.top_left", "左上"),

@@ -23,6 +23,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.slide.master", "Del patrón"),
     ("show.slide.master_objects", "Mostrar u ocultar objetos"),
     ("show.slide.follow", "Usar estilo de las diapositivas"),
+    ("show.slide.in_masters", "Sin cambios: salga del patrón para cambiar una diapositiva"),
     ("show.master.style", "Estilo de las diapositivas"),
     ("show.master.position", "Posición"),
     ("show.master.top_left", "Arriba izquierda"),
