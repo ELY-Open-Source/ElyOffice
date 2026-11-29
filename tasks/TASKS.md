@@ -1271,7 +1271,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 补日志过审：第 1、2 轮 FAIL，第 2 次打回问顾问 (b)（以“列表为空”兼表“未载入”），第 3 轮 PASS（`tasks/reviews/R27.8-r1.md`–`r3.md`）；本条仍为 `[!]`（#152b 信息不足，未修）。#152 先以 #152a 的修复答复，#152b 写明查到哪一步，议题留开
 
 §10 ElyShow
-- [ ] R27.9 PR #157 放映叠层（记分板、倒计时）各系统同色：理由是“观众看到的画面不因演讲者的机器而变”，属改常规：改 `agents.md` 外观一行、`docs/standing.md`、`docs/decisions.md`，`docs/gaps.md` 记自绘按钮替 `IconButton`；定色取组件库 `Palette::dark(..)`，底色 `#252525`，不用作者主题的色值；真合并
+- [x] R27.9 PR #157 放映叠层（记分板、倒计时）各系统同色：理由是“观众看到的画面不因演讲者的机器而变”，属改常规：改 `agents.md` 外观一行、`docs/standing.md`、`docs/decisions.md`，`docs/gaps.md` 记自绘按钮替 `IconButton`；定色取组件库 `Palette::dark(..)`，底色 `#252525`，不用作者主题的色值；真合并
+  - 签名合并提交 cbb73ed3（PR 的 64ffd86f）。合并后（e7406fb4、74f0f80c、7b72ef7b）：叠层的色取组件库 `Palette::dark(false)`（`slideshow/skin.rs`，LazyLock），不用作者主题的色值；全屏记分牌铺 `bg`（#252525）；倒计时按钮用组件库 `overlays::media_button`（不自绘），焦点框改为该调色板的 focus，不带悬停提示（组件库的提示随主题），无障碍名保留；激光点同取该调色板。编辑器里的预览即观众所见，同固定。agents.md、standing.md 的“外观”与 decisions.md 同改；未改组件库（本轮规矩禁止改项目目录之外）
+  - Omarchy（严格模式）ely-show 165 过，含 `slideshow::skin::tests::overlays_take_ely_s_dark_palette`；clippy 无告警。未做 Windows 上的视觉核对
+  - 第 1、2 轮 FAIL，第 2 次打回问顾问 (b)（逐个追读主题的部件；顾问核出激光点），第 3 轮 PASS（`tasks/reviews/R27.9-r1.md`–`r3.md`）
 - [ ] R27.10 PR #154 选放映的屏幕并记住，F5 直接在所选屏放映，演讲者视图改由菜单进：`vendor/gpui-pre-linux` 的改动以 `patches/gpui` 补丁与合并同一次推送（`vendor-gpui.sh` 核对）；Win32 段在 Windows 上编译并核 `DisplayId` 是否即 `HMONITOR`；两块屏、不同缩放、最大化各试，本机无第二块屏即不写成已完成；F5 改默认记 decisions 与更新日志；真合并
 - [ ] R27.11 PR #158 合并前的核对：在 PowerPoint 里开 PR 存出的 pptx（浅色与深色样式，看是否黑字黑底）；“整份样式”以 16×9 单色 PNG 作母版背景，是绕开 `FillPageColor` 在母版上存不下来，查内核根因并修（补丁），不用 PNG
 - [ ] R27.12 PR #158 幻灯片母版合并：整份样式（照 R27.11 的修法）、单页背景、母版上的 logo 与文字、视图菜单的母版视图、三条新命令进 `COMMANDS`；单页背景与隐藏母版对象须有撤销步，设了背景的页能回到跟随样式；真合并
