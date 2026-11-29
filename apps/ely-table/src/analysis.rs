@@ -18,12 +18,16 @@ actions!(table, [MakePivot, RefreshPivot, MakeChart]);
 
 pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Book::text(cx, key, &[]);
-    Menu::new(label("menu.insert")).items([
-        MenuItem::action(label("table.pivot.make"), MakePivot),
-        MenuItem::action(label("table.pivot.refresh"), RefreshPivot),
-        MenuItem::separator(),
-        MenuItem::action(label("table.chart.make"), MakeChart),
-    ])
+    Menu::new(label("menu.insert")).items(
+        [
+            MenuItem::action(label("table.pivot.make"), MakePivot),
+            MenuItem::action(label("table.pivot.refresh"), RefreshPivot),
+            MenuItem::separator(),
+            MenuItem::action(label("table.chart.make"), MakeChart),
+        ]
+        .into_iter()
+        .chain(crate::annotate::insert_items(cx)),
+    )
 }
 
 pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {

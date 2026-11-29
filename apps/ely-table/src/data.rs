@@ -27,17 +27,7 @@ pub use dialogs::{column_dialog, columns_dialog, dedupe_dialog, filter_dialog, s
 
 actions!(
     table,
-    [
-        Sort,
-        AutoFilter,
-        StandardFilter,
-        ClearFilter,
-        RemoveDuplicates,
-        TextToColumns,
-        PasteValues,
-        PasteFormulas,
-        ListKept
-    ]
+    [Sort, AutoFilter, StandardFilter, ClearFilter, RemoveDuplicates, TextToColumns, PasteValues, PasteFormulas, ListKept]
 );
 
 pub fn menu(cx: &App) -> Menu {
@@ -58,6 +48,8 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("office.risk.show"), ely_office::ShowRisk),
         MenuItem::action(label("table.data.paste_values"), PasteValues),
         MenuItem::action(label("table.data.paste_formulas"), PasteFormulas),
+        MenuItem::separator(),
+        crate::annotate::outline_menu(cx),
         MenuItem::separator(),
         MenuItem::action(label("table.rules.validation"), crate::rules::Validate),
         MenuItem::action(label("table.rules.unvalidate"), crate::rules::Unvalidate),

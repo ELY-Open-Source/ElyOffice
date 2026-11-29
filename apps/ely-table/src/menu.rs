@@ -52,6 +52,8 @@ pub enum Pick {
     Clear,
     Merge,
     Split,
+    InsertLink,
+    InsertNote,
     Format,
     RowHeight,
     ColumnWidth,
@@ -88,6 +90,9 @@ const CELL: &[Entry<Pick>] = &[
     Entry::Line,
     Entry::Row(Pick::Merge),
     Entry::Row(Pick::Split),
+    Entry::Line,
+    Entry::Row(Pick::InsertLink),
+    Entry::Row(Pick::InsertNote),
     Entry::Line,
     Entry::Row(Pick::Format),
 ];
@@ -139,6 +144,8 @@ impl menu::Pick for Pick {
             Pick::Clear => ("table.menu.clear", ".uno:ClearContents"),
             Pick::Merge => ("table.cells.merge", ".uno:MergeCells"),
             Pick::Split => ("table.cells.split", ".uno:SplitCell"),
+            Pick::InsertLink => ("table.link.insert", ".uno:SetHyperlink"),
+            Pick::InsertNote => ("table.note.insert", ".uno:InsertAnnotation"),
             Pick::Format => ("table.menu.format", ".uno:FormatCellDialog"),
             Pick::RowHeight => ("table.cells.row_height", ".uno:RowHeight"),
             Pick::ColumnWidth => ("table.cells.column_width", ".uno:ColumnWidth"),
@@ -272,6 +279,8 @@ impl Book {
         let (id, values): (&str, &[&str]) = match pick {
             Pick::Cut | Pick::Copy | Pick::Paste => return self.clipboard(pick, cx),
             Pick::Merge => return self.merge(self.core.active(), cx),
+            Pick::InsertLink => return self.ask_link(window, cx),
+            Pick::InsertNote => return self.ask_note(window, cx),
             Pick::RowHeight => return self.ask_size(false, window, cx),
             Pick::ColumnWidth => return self.ask_size(true, window, cx),
             Pick::Format => {
