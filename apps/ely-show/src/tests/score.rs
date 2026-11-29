@@ -282,3 +282,47 @@ fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
     }
     assert_eq!(cx.update(|app| refused(app)), 2, "each refusal says so");
 }
+#[test]
+fn a_scoreboard_choice_made_after_the_deck_changed_applies_nothing() {
+    use ely_office::prelude::*;
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    three_slides(&mut cx, &deck);
+    let tab = cx.update(|app| deck.read(app).core.active()).expect("a tab");
+    let view = cx.update(|app| deck.read(app).tab(tab).expect("the tab").view.clone());
+    cx.update(|app| view.update(app, |view, _| view.show_part(1)));
+    settle(&cx, |app| deck.read(app).tab(tab).expect("the tab").extra.slides.current == 1);
+    quiet(&cx, &deck);
+    // Linked to one sheet; the dialog offers another.
+    let shown = update_with(&mut cx, &deck, |deck| {
+        let extra = &mut deck.tab_mut(tab).expect("the tab").extra;
+        let name = extra.slides.list[1].name.clone();
+        extra.scoreboards.insert(name.clone(), source("First").expect("a source"));
+        name
+    });
+    update(&mut cx, &deck, |deck, cx| {
+        let asked = deck.ask_dialog();
+        deck.offer_scores((tab, asked), vec![source("Second").expect("a source")], cx)
+    });
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(crate::dialog::Dialog::Scoreboard(_))));
+    // Moved from outside while the dialog is open.
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.last", &[], cx));
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.scoreboard_picked(false, cx));
+    settle(&cx, |app| {
+        let text = crate::deck::Deck::text(app, "office.error.changed", &[]);
+        root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
+    });
+    let kept = cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.get(&shown).cloned());
+    assert_eq!(kept, source("First"), "the link stays as it was");
+}
+
+fn update_with<T>(cx: &mut TestAppContext, deck: &gpui::Entity<crate::deck::Deck>, f: impl FnOnce(&mut crate::deck::Deck) -> T) -> T {
+    cx.update(|app| deck.update(app, |deck, _| f(deck)))
+}

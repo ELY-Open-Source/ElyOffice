@@ -117,6 +117,10 @@ fn a_chart_submitted_after_another_chart_got_marked_changes_none() {
     update(&mut cx, &deck, |deck, cx| deck.ask_chart(cx));
     settle(&cx, open);
     update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    settle(&cx, |app| {
+        let objects = deck.read(app).active_tab().and_then(|tab| tab.extra.objects.clone());
+        objects.is_some_and(|objects| objects.objects.iter().any(|object| object.kind == "chart"))
+    });
     let (_, objects) = kernel(&mut cx, &deck);
     let chart = objects.objects.iter().position(|object| object.kind == "chart").expect("a chart").to_string();
     update(&mut cx, &deck, |deck, cx| deck.object_command("object.deselect", &["false"], cx));
@@ -169,4 +173,82 @@ fn a_timer_asked_behind_the_master_view_opens_nothing_and_says_so() {
     quiet(&cx, &deck);
     assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no timer dialog");
     assert_eq!(said(&mut cx, &root, "show.score.master"), 1, "said once");
+}
+/// Whether the window said the deck changed meanwhile.
+fn changed(app: &gpui::App, root: &Entity<ely_ui::Root>) -> bool {
+    let text = Deck::text(app, "office.error.changed", &[]);
+    root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
+}
+
+#[test]
+fn a_timer_set_after_the_deck_changed_applies_nothing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    in_window(&mut cx, &deck, |deck, window, cx| deck.ask_timer(window, cx));
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Timer(_))));
+    // A slide added from outside while the dialog is open.
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.insert", &[], cx));
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.timer_asked(crate::slideshow::timer::dialog::Asked::This, cx));
+    settle(&cx, |app| changed(app, &root));
+    let timers = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.timers.len());
+    assert_eq!(timers, 0, "no slide got a countdown");
+}
+
+#[test]
+fn a_timer_asked_before_its_tab_went_behind_opens_nothing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let first = cx.update(|app| deck.read(app).core.active()).expect("a tab");
+    update(&mut cx, &deck, |deck, cx| deck.new_blank(cx));
+    settle(&cx, |app| deck.read(app).core.tabs.len() == 2);
+    let second = cx.update(|app| deck.read(app).core.active()).expect("a tab");
+    update(&mut cx, &deck, |deck, cx| {
+        deck.core.set_active(Some(first));
+        cx.notify();
+    });
+    quiet(&cx, &deck);
+    // Asked behind queued input, then another deck comes forward.
+    in_window(&mut cx, &deck, |deck, window, cx| {
+        deck.run_active("slide.insert", &[], cx);
+        deck.ask_timer(window, cx);
+        deck.core.set_active(Some(second));
+        cx.notify();
+    });
+    for _ in 0..100 {
+        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no dialog on the other deck");
+}
+
+#[test]
+fn a_chart_inserted_after_its_slide_went_puts_nothing_in() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.insert", &[], cx));
+    settle(&cx, |app| counts(app, &deck).0 == 2);
+    update(&mut cx, &deck, |deck, cx| deck.ask_chart(cx));
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Chart(_))));
+    // The slide goes from outside while the dialog is open.
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.delete", &[], cx));
+    settle(&cx, |app| counts(app, &deck).0 == 1);
+    update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    settle(&cx, |app| changed(app, &root));
+    let (_, objects) = kernel(&mut cx, &deck);
+    assert!(objects.objects.iter().all(|object| object.kind != "chart"), "no chart on the slide left");
 }

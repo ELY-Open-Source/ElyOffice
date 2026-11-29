@@ -69,7 +69,11 @@ fn the_chart_dialog_inserts_edits_and_refuses_words() {
     let steps = undo_steps(&mut cx, &deck);
     type_in(&mut cx, &cell, "9");
     update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
-    settle(&cx, |app| deck.read(app).dialog.is_none());
+    // The write waits for its check against the dialog's read.
+    settle(&cx, |app| {
+        let tab = deck.read(app).active_tab().expect("a tab");
+        tab.extra.history.as_ref().is_some_and(|history| history.0.len() > steps)
+    });
     assert_eq!(undo_steps(&mut cx, &deck), steps + 1, "one step");
     let value = cx.update(|app| {
         let deck = deck.read(app);

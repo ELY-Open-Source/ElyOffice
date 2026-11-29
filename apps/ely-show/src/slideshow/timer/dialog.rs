@@ -25,6 +25,8 @@ use crate::slideshow::presenter::clock;
 /// The shown slide's countdown, as the dialog edits it.
 pub struct Setting {
     pub tab: u64,
+    /// The kernel read the slides below came from.
+    read: ely_lok::Doc,
     /// The slide's name, and its number from one.
     slide: (String, usize),
     /// Every slide, as the kernel listed them then.
@@ -53,7 +55,7 @@ const SPOTS: [(Spot, &str, &str); 4] = [
 
 /// What the dialog's buttons ask.
 #[derive(Clone, Copy)]
-enum Asked {
+pub(crate) enum Asked {
     This,
     All,
     Remove,
@@ -65,24 +67,17 @@ impl Deck {
             return;
         };
         // Queued input may turn the slide or open the masters.
-        if !self.settled(tab, cx) {
-            return self.when_settled(tab, |deck, window, cx| deck.ask_timer(window, cx));
-        }
         let asked = self.ask_dialog();
-        self.read_in(
-            tab,
+        self.read_for_dialog(
+            (tab, asked),
             |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, doc.sheets(worker)?)),
-            move |deck, read, window, cx| match read {
-                Ok(_) if !deck.dialog_due(asked, tab) => log::info!("show: a timer dialog for tab {tab} came late"),
-                Ok((masters, sheets)) => deck.offer_timer(tab, (masters, sheets), window, cx),
-                Err(error) => deck.engine_failed(&format!("the timer: {error}"), cx),
-            },
+            move |deck, (read, seen), window, cx| deck.offer_timer((tab, read), seen, window, cx),
             cx,
         );
     }
 
     /// Opens the dialog for the slide the kernel shows.
-    fn offer_timer(&mut self, tab: u64, (masters, sheets): (bool, ely_lok::Sheets), window: &mut Window, cx: &mut Context<Self>) {
+    fn offer_timer(&mut self, (tab, read): (u64, ely_lok::Doc), (masters, sheets): (bool, ely_lok::Sheets), window: &mut Window, cx: &mut Context<Self>) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
@@ -102,16 +97,16 @@ impl Deck {
         let spot = held.map_or_else(Spot::default, |timer| timer.spot);
         let at = held.and_then(|timer| timer.at);
         let alarm = held.map_or_else(Alarm::default, |timer| timer.alarm);
-        let setting = Setting { tab, slide, slides, length: field, spot, at, alarm, held: held.is_some() };
+        let setting = Setting { tab, read, slide, slides, length: field, spot, at, alarm, held: held.is_some() };
         // Refused while another dialog is open; it says so.
         let _ = self.open_dialog(Dialog::Timer(setting), cx);
     }
 
-    fn timer_asked(&mut self, asked: Asked, cx: &mut Context<Self>) {
+    pub(crate) fn timer_asked(&mut self, asked: Asked, cx: &mut Context<Self>) {
         let Some(Dialog::Timer(setting)) = self.dialog.as_ref() else {
             return;
         };
-        let (tab, place) = (setting.tab, (setting.spot, setting.at, setting.alarm));
+        let (tab, read, place) = (setting.tab, setting.read.clone(), (setting.spot, setting.at, setting.alarm));
         let names = match asked {
             Asked::All => setting.slides.clone(),
             Asked::This | Asked::Remove => vec![setting.slide.0.clone()],
@@ -124,7 +119,10 @@ impl Deck {
             return self.toast(text, Severity::Warning, cx);
         }
         self.dialog = None;
-        self.set_timer(tab, names, length.filter(|_| !matches!(asked, Asked::Remove)), place, cx);
+        cx.notify();
+        let length = length.filter(|_| !matches!(asked, Asked::Remove));
+        // Names hold only for the slides the dialog read.
+        self.if_unchanged((tab, read), move |deck, cx| deck.set_timer(tab, names, length, place, cx), cx);
     }
 
     /// Gives slides `names` one countdown, sharing one clock.

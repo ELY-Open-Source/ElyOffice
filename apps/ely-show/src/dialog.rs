@@ -97,6 +97,58 @@ impl Deck {
         self.dialog_asked == asked && self.core.active() == Some(id)
     }
 
+    /// Reads tab `tab` for dialog `asked`, once its input lands.
+    pub(crate) fn read_for_dialog<T: Send + 'static>(
+        &mut self,
+        (tab, asked): (u64, u64),
+        read: impl FnOnce(&mut ely_lok::Worker, &ely_lok::Doc) -> std::io::Result<T> + Send + 'static,
+        then: impl FnOnce(&mut Self, (ely_lok::Doc, T), &mut gpui::Window, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.dialog_due(asked, tab) {
+            return log::info!("show: dialog {asked} for tab {tab} is no longer due");
+        }
+        if !self.settled(tab, cx) {
+            return self.when_settled(tab, move |deck, _, cx| deck.read_for_dialog((tab, asked), read, then, cx));
+        }
+        self.read_in(
+            tab,
+            move |worker, doc| Ok((worker.now(doc)?, read(worker, doc)?)),
+            move |deck, done, window, cx| match done {
+                Ok(_) if !deck.dialog_due(asked, tab) => log::info!("show: dialog {asked} for tab {tab} came late"),
+                Ok(seen) => then(deck, seen, window, cx),
+                Err(error) => deck.engine_failed(&format!("a dialog's read: {error}"), cx),
+            },
+            cx,
+        );
+    }
+
+    /// Runs `then` while tab `tab` stands as dialog read `read`.
+    pub(crate) fn if_unchanged(
+        &mut self,
+        (tab, read): (u64, ely_lok::Doc),
+        then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.settled(tab, cx) {
+            return self.when_settled(tab, move |deck, _, cx| deck.if_unchanged((tab, read), then, cx));
+        }
+        self.read_in(
+            tab,
+            move |worker, doc| Ok(worker.now(doc)? == read),
+            move |deck, same, _, cx| match same {
+                Ok(true) => then(deck, cx),
+                Ok(false) => {
+                    log::warn!("show: tab {tab} changed under its dialog; nothing applied");
+                    let text = Deck::text(cx, "office.error.changed", &[]);
+                    deck.toast(text, Severity::Warning, cx)
+                }
+                Err(error) => deck.engine_failed(&format!("a dialog's check: {error}"), cx),
+            },
+            cx,
+        );
+    }
+
     /// The open dialog, drawn.
     pub fn dialog_element(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         if matches!(self.dialog, Some(Dialog::New(_))) {

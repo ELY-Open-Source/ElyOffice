@@ -41,8 +41,7 @@ impl Deck {
         cx.spawn(async move |this, cx| {
             let read = read.await;
             this.update(cx, |deck, cx| match read {
-                Ok(found) if deck.dialog_due(asked, tab) => deck.read_for_offer((tab, asked), found, cx),
-                Ok(_) => log::info!("show: a scoreboard dialog for tab {tab} came late"),
+                Ok(found) => deck.offer_scores((tab, asked), found, cx),
                 Err(error) => {
                     log::warn!("show: ElyTable did not list its sheets: {error}");
                     let text = Deck::text(cx, "show.score.no_table", &[("error", &error.to_string())]);
@@ -53,19 +52,12 @@ impl Deck {
         .detach();
     }
 
-    /// Reads the slides once queued input lands, then offers.
-    fn read_for_offer(&mut self, (tab, asked): (u64, u64), found: Vec<Source>, cx: &mut Context<Self>) {
-        if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |deck, _, cx| deck.read_for_offer((tab, asked), found, cx));
-        }
-        self.read_in(
-            tab,
-            |worker, doc| Ok((worker.now(doc)?, show::design(&worker.values(doc, show::DESIGN)?)?.master_view, doc.sheets(worker)?)),
-            move |deck, seen, _, cx| match seen {
-                Ok(_) if !deck.dialog_due(asked, tab) => log::info!("show: a scoreboard dialog for tab {tab} came late"),
-                Ok(seen) => deck.offer_scoreboard(tab, found, seen, cx),
-                Err(error) => deck.engine_failed(&format!("the scoreboard: {error}"), cx),
-            },
+    /// Offers `found` for the slide the kernel shows.
+    pub(crate) fn offer_scores(&mut self, (tab, asked): (u64, u64), found: Vec<Source>, cx: &mut Context<Self>) {
+        self.read_for_dialog(
+            (tab, asked),
+            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, doc.sheets(worker)?)),
+            move |deck, (read, (masters, sheets)), _, cx| deck.offer_scoreboard(tab, found, (read, masters, sheets), cx),
             cx,
         );
     }
@@ -97,28 +89,30 @@ impl Deck {
     }
 
     /// Keeps the pick for one slide, or for all.
-    fn scoreboard_picked(&mut self, all: bool, cx: &mut Context<Self>) {
+    pub(crate) fn scoreboard_picked(&mut self, all: bool, cx: &mut Context<Self>) {
         let Some(Dialog::Scoreboard(Picking { tab, read, slide, slides, found, picked })) = self.dialog.take() else {
             return;
         };
+        cx.notify();
         let source = picked.map(|at| found[at].clone());
-        let Some(extra) = self.tab_mut(tab).map(|tab| &mut tab.extra) else {
-            return;
-        };
         let names = match all {
             true => slides.clone(),
             false => vec![slide.0],
         };
-        match source {
-            Some(source) => self.link_scores((tab, read, slides), names, source, ask_table, cx),
+        // Names hold only for the slides the dialog read.
+        self.if_unchanged((tab, read.clone()), move |deck, cx| match source {
+            Some(source) => deck.link_scores((tab, read, slides), names, source, ask_table, cx),
             None => {
+                let Some(extra) = deck.tab_mut(tab).map(|tab| &mut tab.extra) else {
+                    return;
+                };
                 for name in names {
                     extra.scoreboards.remove(&name);
                 }
-                self.mark_unsaved(tab, cx);
+                deck.mark_unsaved(tab, cx);
                 cx.notify();
             }
-        }
+        }, cx);
     }
 
     /// Links `names` as `read` saw them; new links empty theirs.
