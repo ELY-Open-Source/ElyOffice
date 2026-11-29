@@ -169,4 +169,4 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - ElyAgent 以 Rust 依赖直接嵌入 Kigi CLI，不用 ACP。
 - 合并前：`pr.yml` 在每个 PR 与 main 的推送上跑 check.sh、deny.sh、panics.py、整个工作区的 clippy（告警即败）、官网的单测与不需引擎的测试；PR 从不上自托管机器，带引擎的全部测试是发布的门。
 - 审查：每条任务交 Lody 的 reviewer（本机变体），至多五轮；第二次打回先问 advisor；文案由 writer 写（R27 起，用户 2026-11-28 定）。
-- 定时扫描与每周发布：每两小时扫描新 PR、新议题、报告者的回复与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节；纽约时间周五 12:00 冻结该节，修完即发当前版本加 1，带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。
+- 定时扫描与每周发布：每两小时扫描新 PR、新议题、报告者的回复与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节；纽约时间周五 12:00 冻结该节，修完即发当前版本加 1（约在周六），带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。
