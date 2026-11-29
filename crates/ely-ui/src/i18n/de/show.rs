@@ -21,7 +21,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("show.masters.new", "Neue Masterfolie"),
     ("show.slide.background", "Hintergrund dieser Folie"),
     ("show.slide.master", "Vom Master"),
-    ("show.slide.master_objects", "Logo und Text ein-/ausblenden"),
+    ("show.slide.master_objects", "Masterobjekte ein-/ausblenden"),
     ("show.slide.follow", "Stil für alle Folien übernehmen"),
     ("show.master.style", "Stil für alle Folien"),
     ("show.master.position", "Position"),

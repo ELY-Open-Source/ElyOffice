@@ -21,7 +21,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("show.masters.new", "Trang cái mới"),
     ("show.slide.background", "Nền của trang chiếu này"),
     ("show.slide.master", "Từ trang cái"),
-    ("show.slide.master_objects", "Hiện hoặc ẩn logo và chữ"),
+    ("show.slide.master_objects", "Hiện hoặc ẩn đối tượng trang cái"),
     ("show.slide.follow", "Theo kiểu mọi trang chiếu"),
     ("show.master.style", "Kiểu cho mọi trang chiếu"),
     ("show.master.position", "Vị trí"),

@@ -12,7 +12,7 @@ use ely_gpui_component::{
 use ely_lok::{Doc, Worker, show};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, Context, Hsla, IntoElement as _, ParentElement as _,
+    AnyElement, App, AppContext as _, Context, Hsla, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, Window, div, rgb,
 };
 
@@ -105,21 +105,19 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner, slide: (i6
 }
 
 impl Deck {
-    /// Runs `each` on every master, from either view.
+    /// Runs `each` on each master of tab `id`, either view.
     fn on_masters(
         &mut self,
+        id: u64,
         each: impl Fn(&mut Worker, &Doc) -> io::Result<()> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        let Some(tab) = self.active_tab() else {
-            return;
-        };
-        let Some(count) = tab.extra.design.as_ref().map(|design| design.masters.len()) else {
-            return log::warn!("show: tab {} has no design read; masters unchanged", tab.id);
-        };
-        let (id, inside, shown) = (tab.id, tab.extra.masters, tab.extra.slides.current);
-        log::info!("show: changes {count} masters");
         let write = move |worker: &mut Worker, doc: &Doc| {
+            // Queued work may change the view or masters first.
+            let design = show::design(&worker.values(doc, show::DESIGN)?)?;
+            let (inside, count) = (design.master_view, design.masters.len());
+            let shown = doc.sheets(worker)?.current;
+            log::info!("show: changes {count} masters, in the master view {inside}");
             if !inside {
                 worker.run(doc, "master.edit", &[])?;
             }
@@ -150,34 +148,49 @@ impl Deck {
 
     /// One background on every master; slides inherit it.
     pub fn style_masters(&mut self, color: u32, cx: &mut Context<Self>) {
-        // A master's color is its background style (0186).
-        let fill = move |worker: &mut Worker, doc: &Doc| worker.run(doc, "page.fill", &[&color.to_string()]);
-        self.on_masters(fill, cx);
-    }
-
-    /// A logo or a text on every master.
-    pub fn stamp_masters(&mut self, mark: Mark, corner: Corner, cx: &mut Context<Self>) {
-        let Some(slide) = self.active_tab().filter(|tab| tab.extra.masters).map(|tab| tab.extra.shown_size()) else {
+        let Some(id) = self.core.active() else {
             return;
         };
-        self.on_masters(move |worker, doc| stamp(worker, doc, &mark, corner, slide), cx);
+        // A master's color is its background style (0186).
+        let fill = move |worker: &mut Worker, doc: &Doc| worker.run(doc, "page.fill", &[&color.to_string()]);
+        self.on_masters(id, fill, cx);
+    }
+
+    /// A logo or text on every master of tab `id`.
+    pub fn stamp_masters(&mut self, id: u64, mark: Mark, corner: Corner, cx: &mut Context<Self>) {
+        let Some(slide) = self.tab(id).map(|tab| tab.extra.shown_size()) else {
+            return log::warn!("show: tab {id} closed before its mark");
+        };
+        self.on_masters(id, move |worker, doc| stamp(worker, doc, &mark, corner, slide), cx);
     }
 
     /// Picks a logo and puts it on every master.
     fn pick_logo(&mut self, corner: Corner, cx: &mut Context<Self>) {
-        self.pick(false, cx, move |deck, path: std::path::PathBuf, cx| {
-            match pixels(&path) {
-                Ok(pixels) => {
-                    let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
-                    deck.stamp_masters(mark, corner, cx)
+        let Some(id) = self.core.active() else {
+            return;
+        };
+        self.pick(false, cx, move |_, path: std::path::PathBuf, cx| {
+            // A slow or far disk never holds the window.
+            let read = cx.background_spawn(async move { pixels(&path).map(|size| (path, size)) });
+            cx.spawn(async move |deck, cx| {
+                let read = read.await;
+                let done = deck.update(cx, |deck, cx| match read {
+                    Ok((path, pixels)) => {
+                        let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
+                        deck.stamp_masters(id, mark, corner, cx)
+                    }
+                    Err(error) => {
+                        log::warn!("show: no logo from the picked file: {error}");
+                        let error = error.to_string();
+                        let text = Deck::text(cx, "show.master.bad_logo", &[("error", &error)]);
+                        deck.toast(text, Severity::Danger, cx)
+                    }
+                });
+                if let Err(error) = done {
+                    log::warn!("show: the window closed before the logo: {error}");
                 }
-                Err(error) => {
-                    log::warn!("show: no logo from the picked file: {error}");
-                    let error = error.to_string();
-                    let text = Deck::text(cx, "show.master.bad_logo", &[("error", &error)]);
-                    deck.toast(text, Severity::Danger, cx)
-                }
-            }
+            })
+            .detach();
         });
     }
 
@@ -281,7 +294,11 @@ impl Panel {
             .on_click(move |_, _, cx| {
                 let text = typed.read(cx).text().trim().to_string();
                 if !text.is_empty() {
-                    on_deck(&deck, cx, |deck, cx| deck.stamp_masters(Mark::Text(text), corner, cx))
+                    on_deck(&deck, cx, |deck, cx| {
+                        if let Some(id) = deck.core.active() {
+                            deck.stamp_masters(id, Mark::Text(text), corner, cx)
+                        }
+                    })
                 }
             });
         let field = Input::new(&input);

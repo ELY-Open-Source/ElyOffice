@@ -94,7 +94,10 @@ fn a_logo_and_a_text_reach_every_master_and_stay_saved() {
                 Mark::Logo(..) => Corner::TopRight,
                 Mark::Text(_) => Corner::BottomRight,
             };
-            update(&mut cx, &deck, |deck, cx| deck.stamp_masters(mark.clone(), corner, cx));
+            update(&mut cx, &deck, |deck, cx| {
+                let id = deck.core.active().expect("a tab");
+                deck.stamp_masters(id, mark.clone(), corner, cx)
+            });
             for (part, before) in before.iter().enumerate() {
                 assert_ne!(&picture(&mut cx, &deck, part), before, "master {part} takes the mark");
             }
@@ -213,4 +216,34 @@ fn a_slide_goes_back_to_the_style_and_each_slide_change_undoes() {
     assert_ne!(picture(&mut cx, &deck, shown), with_marks, "the marks hide");
     undo(&mut cx);
     assert_eq!(picture(&mut cx, &deck, shown), with_marks, "hiding undoes");
+}
+
+#[test]
+fn a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.masters(true, cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    // A master added, and styled before the window reads it.
+    update(&mut cx, &deck, |deck, cx| {
+        deck.design_command("master.insert", &[], cx);
+        deck.style_masters(0x14213D, cx);
+    });
+    settle(&cx, |app| counts(app, &deck).0 == 2);
+    assert_eq!(grounds(&mut cx, &deck, 2), [NAVY, NAVY], "the new master too");
+    // The view left, and styled before the window reads it.
+    update(&mut cx, &deck, |deck, cx| {
+        deck.masters(false, cx);
+        deck.style_masters(0x5A1A2B, cx);
+    });
+    settle(&cx, |app| counts(app, &deck) == (2, 2));
+    let shown = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slides.current);
+    update(&mut cx, &deck, |deck, cx| deck.style_masters(0x1B4332, cx));
+    quiet(&cx, &deck);
+    // Had the slide been painted, it would keep wine.
+    assert_eq!(ground(&picture(&mut cx, &deck, shown)), GREEN, "the slide follows its master");
 }

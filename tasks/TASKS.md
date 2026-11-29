@@ -1292,7 +1292,9 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 0186 再改：页面填充样式槽只按 `XATTR_FILLSTYLE` 取值，经调度来的 `.uno:FillPageStyle` 带的是 `SID_ATTR_PAGE_FILLSTYLE`，“无”落成默认、页面留着自己的填充（实测：`page.follow` 有撤销步，存出的 pptx 仍有本页 `F5EFE0` 背景）；改为先取槽号，同页面颜色槽
   - 文案（writer）：17 个 key 八种语言原样写入（PR 的非英文为机器所写，一并换掉）；`docs/help.md` 新一节“ElyShow 的母版”
   - 测试：内核 `crates/ely-lok/src/client/tests/backgrounds.rs` 的 `a_slide_follows_its_master_again_and_hides_its_objects_in_one_step`（跟随与隐藏母版对象各一步撤销，以 pptx 的背景与 `showMasterSp` 核）；ElyShow `apps/ely-show/src/tests/master.rs` 的 `a_slide_goes_back_to_the_style_and_each_slide_change_undoes`；PR 自带的三条照跑
-  - Omarchy（严格模式，内核 e0dd3d5c，180 个补丁）：ely-lok backgrounds 4、命令计数、ely-show 176、ely-ui 126 全过；7877（Windows，内核 44e58646）：backgrounds 4、命令计数、ely-show 175、ely-ui 123 全过（Windows 少的是只在 unix 上编译的测试，如 `apps/ely-show/src/tests/output.rs` 的一条）。两台测试机与本机都只一块屏，PowerPoint 只在 7877 核过 R27.11 的样式路径；母版文字与徽标在 PowerPoint 里未开过
+  - Omarchy（严格模式，内核 e0dd3d5c，180 个补丁）：ely-lok backgrounds 4、命令计数、ely-show 176、ely-ui 126 全过；7877（Windows，内核 44e58646）：backgrounds 4、命令计数、ely-show 175、ely-ui 123 全过（Windows 少的是只在 unix 上编译的测试，如 `apps/ely-show/src/tests/output.rs` 的一条）。两台测试机与本机都只一块屏，PowerPoint 只在 7877 核过 R27.11 的样式路径；母版文字与徽标见第 1 轮后的 PowerPoint 核对
+  - 第 1 轮 FAIL 四项（`tasks/reviews/R27.12-r1.md`）已修：批量改母版改为在工作执行时向内核读视图、当前页与母版表（`show::design`），不再用界面缓存；`stamp_masters` 带标签页编号，不再只限母版视图；测试 `a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master`（新建母版与退出母版视图各在样式前排队）。徽标尺寸改在后台读，读完回到原标签页插入，窗口已关则记日志。按钮文案与帮助（writer）改为“显示或隐藏母版对象”，说明切换母版全部对象（不含背景）。PowerPoint（7877）：Omarchy 上本条代码存出藏青与米色两份 pptx（母版样式、右上徽标、右下文字），PowerPoint 读母版为纯色，幻灯片显示继承的徽标与文字，文字藏青底白字、米色底黑字，可辨
+  - Omarchy（e0dd3d5c）：backgrounds 4、ely-show 177、ely-ui 126 全过；7877（44e58646）：ely-show 176、ely-ui 123 全过
 - [ ] R27.13 #155 ElyShow 自动页码：母版上的幻灯片编号字段；查 PPTX 有无零填充（无即答不做）、内核读写 `firstSlideNum` 否（不支持即答不做，不为它加补丁）；字体是普通文字属性
 
 扫描新增（冻结前的新项插在此处，排在发布之前）

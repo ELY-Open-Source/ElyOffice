@@ -21,7 +21,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.masters.new", "Patrón nuevo"),
     ("show.slide.background", "Fondo de esta diapositiva"),
     ("show.slide.master", "Del patrón"),
-    ("show.slide.master_objects", "Mostrar u ocultar logo y texto"),
+    ("show.slide.master_objects", "Mostrar u ocultar objetos"),
     ("show.slide.follow", "Usar estilo de las diapositivas"),
     ("show.master.style", "Estilo de las diapositivas"),
     ("show.master.position", "Posición"),

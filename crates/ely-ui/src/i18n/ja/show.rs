@@ -21,7 +21,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("show.masters.new", "新しいマスター"),
     ("show.slide.background", "このスライドの背景"),
     ("show.slide.master", "マスターから"),
-    ("show.slide.master_objects", "ロゴとテキストの表示切り替え"),
+    ("show.slide.master_objects", "マスターオブジェクトの表示切り替え"),
     ("show.slide.follow", "すべてのスライドのスタイルに従う"),
     ("show.master.style", "すべてのスライドのスタイル"),
     ("show.master.position", "位置"),

@@ -21,7 +21,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.masters.new", "새 마스터"),
     ("show.slide.background", "이 슬라이드의 배경"),
     ("show.slide.master", "마스터에서"),
-    ("show.slide.master_objects", "로고와 텍스트 표시 또는 숨기기"),
+    ("show.slide.master_objects", "마스터 개체 표시 또는 숨기기"),
     ("show.slide.follow", "모든 슬라이드의 스타일 따르기"),
     ("show.master.style", "모든 슬라이드의 스타일"),
     ("show.master.position", "위치"),

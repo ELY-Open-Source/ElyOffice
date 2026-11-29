@@ -21,7 +21,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("show.masters.new", "Nouvelle diapo maîtresse"),
     ("show.slide.background", "Arrière-plan de cette diapo"),
     ("show.slide.master", "De la diapo maîtresse"),
-    ("show.slide.master_objects", "Afficher/masquer logo et texte"),
+    ("show.slide.master_objects", "Afficher ou masquer les objets"),
     ("show.slide.follow", "Suivre le style des diapos"),
     ("show.master.style", "Style de toutes les diapos"),
     ("show.master.position", "Position"),
