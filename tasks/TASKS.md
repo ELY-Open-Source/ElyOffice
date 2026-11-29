@@ -1253,7 +1253,9 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 签名合并提交 ec5e0e2a（PR 的 ad36affd）：文字移到 `packaging/windows/strings.nsh`，English 在先（NSIS 系统语言不匹配时取第一个，原为 SimpChinese），加西、法、德、日、韩、越六种。writer 核六种新语言，改四条（c0628eec：es 的 Where、DeleteData，vi 的 Unstopped、Unwarmed）
   - 测试（34a1b965、1197891c、67c8b005）：strings.nsh 每行只许空行、注释、`MUI_LANGUAGE`、`LangString <键> ${LANG_<八种之一>} "<一个非空白引号串到行尾>"` 四种，其余即败；行数 = 键数 × 8 且（键、语言）不重；`$(…)` 引用逐行读、字面比对键集，扫不到即败；README 加条目。七种坏写法各自败。本机 NSIS 3.13 全测试过（测试按 Linux 写，Windows 上以 `.work` 临时包装转换路径，用完已删）。未实装并切换系统语言看界面；顾问指出本测试不在 pr.yml、release-tests.sh 里，另议
   - 第 1、2 轮 FAIL，第 2 次打回问顾问 (b)（规则只拒已知坏写法，改为只认一种写法），第 3 轮 FAIL，第 4 轮 PASS（`tasks/reviews/R27.5-r1.md`–`r4.md`）
-- [ ] R27.6 #159 Windows ARM64：照常设决定答复（理由是 2026-11-16 的决定，不是“没有机器”；Linux arm64 已于 11-14 撤下，不是随 #78 落地；不写“PRs welcome”），以 not planned 关闭；对方愿出硬件与 CI 记入 decisions 供用户重开
+- [x] R27.6 #159 Windows ARM64：照常设决定答复（理由是 2026-11-16 的决定，不是“没有机器”；Linux arm64 已于 11-14 撤下，不是随 #78 落地；不写“PRs welcome”），以 not planned 关闭；对方愿出硬件与 CI 记入 decisions 供用户重开
+  - 答复照 2026-11-16 的决定（R20.2）：Windows 与 Linux 不出 ARM 构建，macOS 照出 arm64 与 Intel；Windows 11 ARM 提供 x64 模拟，本项目 x64 安装包在其上未测；#78 的 aarch64 源码修复在，Linux arm64 发布任务 11-14 已撤；对方的实机与 CI 提议记入 decisions（d47913b7）。以 not planned 关闭
+  - 第 1 轮 FAIL（答复把“未测”说成“能运行”，退回 writer 重写），第 2 轮 PASS（`tasks/reviews/R27.6-r1.md`、`r2.md`）
 
 §8 ElyDoc
 - [ ] R27.7 #152a 设首行缩进后，空段的插入点不在缩进处，键入后才跳过去（DOC-03）：用中文输入法复现；查插入点矩形取自内核哪次回调；内核不重报即补丁；回归测试
