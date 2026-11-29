@@ -209,7 +209,7 @@ pub trait Starting: Host {
         let remove = MenuItem::new(text(cx, "office.start.recent.remove", &[])).on_click(move |_, cx| {
             host.update(cx, |host, cx| {
                 host.core_mut().recent_offer = None;
-                host.forget_recent(&path, cx);
+                host.forget_recent(&path, |_, _, _| {}, cx);
             })
             .ok();
         });

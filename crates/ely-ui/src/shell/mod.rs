@@ -14,7 +14,7 @@ use gpui::{
     ParentElement, RenderOnce, SharedString, Styled, Window, div,
 };
 
-mod hover;
+mod edge;
 mod page;
 mod panel;
 mod root;
@@ -177,7 +177,7 @@ impl RenderOnce for Shell {
             .children(tab_row)
             .children(self.toolbar);
         let chosen = (crate::settings::panels::shown(true, cx), crate::settings::panels::shown(false, cx));
-        let peek_right = self.right.clone();
+        let hidden_right = self.right.is_some() && !chosen.1;
         let (left_view, right_view) = (self.left.filter(|_| chosen.0), self.right.filter(|_| chosen.1));
         // Panels give way so the content keeps its room.
         let (left, right) = (panel::fitted(Side::Left, window, cx), panel::fitted(Side::Right, window, cx));
@@ -187,19 +187,18 @@ impl RenderOnce for Shell {
             right_view.as_ref().map(|_| right),
         );
         let (squeezed_left, squeezed_right) = (left_view.is_some() && shown_left.is_none(), right_view.is_some() && shown_right.is_none());
+        // A hidden panel that would fit offers its way back.
+        let back = hidden_right && panel::room(window.viewport_size().width, left_view.as_ref().map(|_| left), Some(right)).1.is_some();
         let mut drawn_left = panel::slide(Side::Left, left_view.filter(|_| shown_left.is_some()), shown_left.unwrap_or(left), squeezed_left, chosen.0, window, cx);
         let mut drawn_right = panel::slide(Side::Right, right_view.filter(|_| shown_right.is_some()), shown_right.unwrap_or(right), squeezed_right, chosen.1, window, cx);
         panel::budget(&mut drawn_left, &mut drawn_right, window, cx);
-        let (hover_state, hover_right) = hover::right_layer(peek_right.filter(|_| drawn_right.is_none()), (right, chosen.1), window, cx);
         let row = div()
-            .relative()
             .flex_1()
             .min_h_0()
             .flex()
-            .on_mouse_move(move |event, window, cx| hover::track(&hover_state, event.position, window, cx))
             .child(content)
-            .child(SidePanel::new(Side::Right, drawn_right))
-            .children(hover_right);
+            .children((back && drawn_right.is_none()).then(|| edge::strip(cx)))
+            .child(SidePanel::new(Side::Right, drawn_right));
         let frame = AppShell::new()
             .title_bar(header)
             .sidebar(SidePanel::new(Side::Left, drawn_left))

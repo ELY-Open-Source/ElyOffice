@@ -258,74 +258,53 @@ fn the_left_panel_ends_where_its_grip_begins(cx: &mut TestAppContext) {
     assert!(view.right() <= grip.left(), "a bar at the panel's edge stays clear of the grip: {view:?} {grip:?}");
 }
 
-#[gpui::test]
-fn hidden_right_panel_reveals_on_right_edge_hover_and_pins(cx: &mut TestAppContext) {
-    let mut cx = both_at(cx, 1200.0);
-    let hide = cx.debug_bounds("right-panel-hide").expect("hide button");
-    cx.simulate_click(hide.center(), gpui::Modifiers::none());
-    assert!(drawn(&mut cx, "right-probe", false), "hides when clicked");
-    let hotspot = cx.debug_bounds("right-panel-hotspot").expect("hover strip");
-    let body_hidden = cx.debug_bounds("shell-body").expect("content width");
-    assert!(body_hidden.right() <= hotspot.left(), "the strip leaves the content's scrollbar: {body_hidden:?} {hotspot:?}");
-
-    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
-    for _ in 0..100 {
-        frame(&mut cx);
-        if cx.debug_bounds("right-panel-peek").is_some_and(|b| b.size.width >= gpui::px(280.0)) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert!(cx.debug_bounds("right-panel-peek").is_some_and(|b| b.size.width >= gpui::px(280.0)), "peeks full width");
-    assert!(cx.debug_bounds("right-probe").is_some(), "shows tools panel on hover");
-    let body_peeking = cx.debug_bounds("shell-body").expect("content while peeking");
-    assert_eq!(body_peeking.size.width, body_hidden.size.width, "peek overlays without squeezing");
-
-    let pin = cx.debug_bounds("right-panel-pin").expect("pin button");
-    cx.simulate_click(pin.center(), gpui::Modifiers::none());
-    assert!(drawn(&mut cx, "right-panel-hide", true), "pins back open");
-    assert!(cx.debug_bounds("right-panel-peek").is_none(), "floating drawer clears");
-}
-
 /// Hides the right panel; its strip shows.
 fn hide_right(cx: &mut VisualTestContext) -> gpui::Bounds<gpui::Pixels> {
     let hide = cx.debug_bounds("right-panel-hide").expect("hide button");
     cx.simulate_click(hide.center(), gpui::Modifiers::none());
     assert!(drawn(cx, "right-probe", false), "hides when clicked");
-    cx.debug_bounds("right-panel-hotspot").expect("hover strip")
+    cx.debug_bounds("right-panel-show").expect("the strip")
 }
 
 #[gpui::test]
-fn a_drawer_folds_when_the_pointer_leaves_the_window(cx: &mut TestAppContext) {
+fn a_hidden_right_panel_comes_back_from_its_strip(cx: &mut TestAppContext) {
     let mut cx = both_at(cx, 1200.0);
-    let hotspot = hide_right(&mut cx);
-    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
-    assert!(drawn(&mut cx, "right-panel-peek", true), "peeks on hover");
-    let last = cx.debug_bounds("right-panel-peek").expect("the drawer").center();
-    cx.simulate_event(gpui::MouseExitEvent { position: last, pressed_button: None, modifiers: gpui::Modifiers::none() });
-    cx.executor().advance_clock(std::time::Duration::from_millis(300));
-    assert!(drawn(&mut cx, "right-panel-peek", false), "folds once the pointer is gone");
-}
-
-#[gpui::test]
-fn a_pinned_panel_squeezed_into_a_drawer_offers_hide(cx: &mut TestAppContext) {
-    let mut cx = both_at(cx, 1200.0);
-    cx.simulate_resize(gpui::size(gpui::px(640.0), gpui::px(680.0)));
-    assert!(drawn(&mut cx, "right-probe", false), "no room beside the content");
-    let hotspot = cx.debug_bounds("right-panel-hotspot").expect("hover strip");
-    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
-    assert!(drawn(&mut cx, "right-panel-peek", true), "peeks on hover");
-    assert!(cx.debug_bounds("right-panel-hide").is_some(), "still pinned: it offers hide");
-    assert!(cx.debug_bounds("right-panel-pin").is_none(), "no pin that does nothing");
-}
-
-#[gpui::test]
-fn reduced_motion_shows_the_drawer_whole_at_once(cx: &mut TestAppContext) {
-    let mut cx = both_at(cx, 1200.0);
-    cx.update(|_, cx| ely_gpui_component::theme::Theme::update(cx, |theme| theme.reduced_motion = true));
-    let hotspot = hide_right(&mut cx);
-    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
+    let strip = hide_right(&mut cx);
+    let body = cx.debug_bounds("shell-body").expect("the content");
+    assert!(body.right() <= strip.left(), "the strip leaves the content's scrollbar: {body:?} {strip:?}");
+    cx.simulate_mouse_move(strip.center(), None, gpui::Modifiers::none());
     frame(&mut cx);
-    let drawer = cx.debug_bounds("right-panel-peek").expect("the drawer");
-    assert!(drawer.size.width >= gpui::px(280.0), "whole on its first frame: {drawer:?}");
+    assert!(cx.debug_bounds("right-probe").is_none(), "hovering opens nothing");
+    cx.simulate_click(strip.center(), gpui::Modifiers::none());
+    assert!(drawn(&mut cx, "right-probe", true), "a press pins it back");
+    assert!(cx.debug_bounds("right-panel-show").is_none(), "the strip goes with it");
+}
+
+#[gpui::test]
+fn the_strip_takes_the_keys_and_enter_brings_the_panel(cx: &mut TestAppContext) {
+    let mut cx = both_at(cx, 1200.0);
+    hide_right(&mut cx);
+    let os = cx.update(|_, cx| cx.platform_info().os);
+    let enter = gpui::Keystroke::parse_with_os("enter", os).expect("a key");
+    for _ in 0..20 {
+        cx.simulate_keystrokes("tab");
+        frame(&mut cx);
+        // A key's release on the focused element presses it.
+        cx.simulate_event(gpui::KeyDownEvent { keystroke: enter.clone(), is_held: false, prefer_character_input: false });
+        cx.simulate_event(gpui::KeyUpEvent { keystroke: enter.clone() });
+        frame(&mut cx);
+        if cx.debug_bounds("right-probe").is_some() {
+            return;
+        }
+    }
+    panic!("no Tab stop brought the panel back");
+}
+
+#[gpui::test]
+fn no_strip_offers_a_panel_that_would_not_fit(cx: &mut TestAppContext) {
+    let mut cx = both_at(cx, 1200.0);
+    hide_right(&mut cx);
+    cx.simulate_resize(gpui::size(gpui::px(640.0), gpui::px(680.0)));
+    frame(&mut cx);
+    assert!(cx.debug_bounds("right-panel-show").is_none(), "pinned, it would be pushed out at once");
 }

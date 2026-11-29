@@ -127,7 +127,7 @@ fn open<V: Render>(
     cx.on_window_closed(move |cx, closed| {
         log::info!("ui: a window closed, {} open", cx.windows().len());
         if crate::tray::closed(closed, cx) {
-            cx.quit();
+            crate::draining::quit(cx);
         }
     })
     .detach();

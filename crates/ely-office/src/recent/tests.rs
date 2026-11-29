@@ -180,7 +180,7 @@ fn recent_list_records_shares_forgets_and_clears(cx: &mut TestAppContext) {
     let real_b = dunce::canonicalize(&b).expect("real b");
     settle(cx, |app| second.read(app).recent_files() == vec![real_b.clone(), real_a.clone()]);
 
-    second.update(cx, |stub, cx| stub.forget_recent(&real_b, cx));
+    second.update(cx, |stub, cx| stub.forget_recent(&real_b, |_, _, _| {}, cx));
     settle(cx, |app| first.read(app).recent_files() == vec![real_a.clone()]);
 
     let missing = io::Error::new(io::ErrorKind::NotFound, "gone");
@@ -194,7 +194,10 @@ fn recent_list_records_shares_forgets_and_clears(cx: &mut TestAppContext) {
         stub.remember_recent(&b, cx);
     });
     // Quitting at once still writes both, in order.
-    cx.update(|app| app.shutdown());
+    cx.update(ely_ui::draining::quit);
+    assert_eq!(cx.quit_requests(), 0, "the quit waits for the writes");
+    cx.executor().run_until_parked();
+    assert_eq!(cx.quit_requests(), 1, "then it quits");
     assert_eq!(ely_files::recent::recent(&recent_file).expect("reads"), vec![real_b]);
 }
 
@@ -249,4 +252,24 @@ fn start_panel_creates_and_clears_from_clicks(cx: &mut TestAppContext) {
     vcx.run_until_parked();
     assert!(vcx.debug_bounds("office-recent-list").is_none(), "the list goes");
     assert!(vcx.debug_bounds("office-start-open").is_some(), "the empty state offers Open");
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_linked_text_keeps_the_name_it_was_opened_by(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        ely_ui::i18n::install_as("en-US", cx);
+    });
+    let dir = tempfile::tempdir().expect("a temp dir");
+    std::fs::write(dir.path().join("rows.dat"), b"a,b").expect("writes");
+    let link = dir.path().join("rows.csv");
+    std::os::unix::fs::symlink(dir.path().join("rows.dat"), &link).expect("links");
+    let stub = cx.new(|cx| Stub { core: Core::new(Arc::new(Mutex::new(())), None, dir.path().to_path_buf(), cx), created: 0, opened: Vec::new() });
+    stub.update(cx, |stub, cx| {
+        stub.start_recent_at(dir.path().join("recent.json"), cx);
+        stub.remember_recent(&link, cx);
+    });
+    let named = dunce::canonicalize(dir.path()).expect("the folder").join("rows.csv");
+    settle(cx, |app| stub.read(app).recent_files() == vec![named.clone()]);
 }

@@ -84,7 +84,8 @@ pub trait Opening: Host {
         // A Save As writing there owns the file already.
         if let Some(id) = crate::save::writer(&self.core().tabs, &path) {
             log::info!("{}: tab {id} is saving as the file asked; it takes focus", Self::KIND.app.slug());
-            self.core_mut().active = Some(id);
+            self.core_mut().set_active(Some(id));
+            self.focus_later(id, cx);
             return cx.notify();
         }
         let opened = self.core().shared.get_mut().sessions.open(&path, false);
@@ -310,10 +311,7 @@ pub trait Opening: Host {
             .loading
             .retain(|(loading, ..)| *loading != id);
         let asks = self.core_mut().ended(id);
-        let imported = match &source {
-            Source::Import(_, from, ..) => Some(from.clone()),
-            _ => None,
-        };
+        let imported = if let Source::Import(_, from, ..) = &source { Some(from.clone()) } else { None };
         let (path, registry, tried) = match source {
             Source::File(path, registry, password) => (path, Some(registry), !password.is_empty()),
             Source::Copy(path) | Source::Import(path, ..) => (path, None, false),
@@ -371,9 +369,11 @@ pub trait Opening: Host {
         let watching = self.watch(id, &view, cx);
         // Hidden views never draw nor ask the engine.
         let front = self.core().takes_front(id);
+        // Under the start panel it lands without the keys.
+        let shown = front && !self.core().home;
         // Keys typed while it loaded go first.
-        let held = front && crate::hold::holds(self, id, window, cx);
-        if front && !held {
+        let held = shown && crate::hold::holds(self, id, window, cx);
+        if shown && !held {
             window.focus(&Self::Engine::focus(view.read(cx)), cx);
         }
         // Tabs keep the order their loads began.
@@ -402,7 +402,7 @@ pub trait Opening: Host {
         self.tab_opened(id, cx);
         match held {
             true => crate::hold::hand_over::<Self>(id, window, cx),
-            false if front => crate::hold::replay(self, id, window, cx),
+            false if shown => crate::hold::replay(self, id, window, cx),
             false => {}
         }
         // Points from now on; a crash copy comes back unsaved.

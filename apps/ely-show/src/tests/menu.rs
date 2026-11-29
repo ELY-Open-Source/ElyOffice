@@ -219,3 +219,29 @@ fn the_start_panel_greys_undo_and_never_undoes_the_deck_behind() {
     settle(&cx, |app| deck.read(app).settled(id, app));
     assert_eq!(cx.update(|app| offered(app)), (true, false), "the shape is still there to undo");
 }
+
+#[test]
+fn a_load_landing_under_the_start_panel_stays_behind_it() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let file = dir.path().join("t.pptx");
+    std::fs::copy(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/t.pptx"), &file).expect("copies");
+    cx.update(|app| {
+        deck.update(app, |deck, cx| {
+            deck.open_file(file.clone(), cx);
+            // The user goes Home before it lands.
+            deck.core.home = true;
+        })
+    });
+    settle(&cx, |app| deck.read(app).core.tabs.len() == 2);
+    assert!(cx.update(|app| deck.read(app).core.home), "the start panel stays");
+    assert!(cx.update(|app| deck.read(app).active_tab().is_none()), "no deck in front");
+    cx.update(|app| deck.update(app, |deck, cx| deck.open_file(file.clone(), cx)));
+    assert!(cx.update(|app| !deck.read(app).core.home), "asking for it again leaves the start panel");
+    let front = cx.update(|app| deck.read(app).active_tab().map(|tab| tab.name.to_string()));
+    assert_eq!(front.as_deref(), Some("t.pptx"));
+}

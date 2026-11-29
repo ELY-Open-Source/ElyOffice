@@ -46,21 +46,24 @@ pub trait Recent: Host {
             shared.recent.file = Some(file);
             shared.recent.started = true;
         }
-        let shared = self.core().shared.clone();
+        let (drained, forced) = (self.core().shared.clone(), self.core().shared.clone());
         let slug = Self::KIND.app.slug();
         let app: &mut App = cx;
-        // Quitting right after a change still writes it.
+        // A quit waits for the last change.
+        ely_ui::draining::hold(move || drained.get_mut().recent.disk.take(), app);
+        // A system end gets the little time gpui gives.
         app.on_app_quit(move |_| {
-            let disk = shared.get_mut().recent.disk.take();
+            let disk = forced.get_mut().recent.disk.take();
             async move {
                 if let Some(disk) = disk {
+                    log::warn!("{slug}: the recent list was still writing at quit");
                     disk.await;
-                    log::info!("{slug}: the recent list is written at quit");
+                    log::info!("{slug}: the recent list's last change ended");
                 }
             }
         })
         .detach();
-        self.change_recent(ely_files::recent::recent, cx);
+        self.change_recent(ely_files::recent::recent, |_, _, _| {}, cx);
     }
 
     /// The recent paths, newest first.
@@ -76,12 +79,11 @@ pub trait Recent: Host {
     /// Puts `path` first in the recent list.
     fn remember_recent(&mut self, path: &Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
-        // One spelling per file: its real path.
-        self.change_recent(move |file| ely_files::recent::remember(file, &dunce::canonicalize(&path)?), cx);
+        self.change_recent(move |file| ely_files::recent::remember(file, &spelled(&path)?), |_, _, _| {}, cx);
     }
 
-    /// Removes `path` from the recent list.
-    fn forget_recent(&mut self, path: &Path, cx: &mut Context<Self>) {
+    /// Removes `path` from the recent list, then runs `done`.
+    fn forget_recent(&mut self, path: &Path, done: impl FnOnce(&mut Self, bool, &mut Context<Self>) + 'static, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
         let slug = Self::KIND.app.slug();
         self.change_recent(
@@ -90,6 +92,7 @@ pub trait Recent: Host {
                 log::info!("{slug}: a file left the recent list");
                 ely_files::recent::recent(file)
             },
+            done,
             cx,
         );
     }
@@ -103,6 +106,7 @@ pub trait Recent: Host {
                 log::info!("{slug}: the recent list is cleared");
                 Ok(Vec::new())
             },
+            |_, _, _| {},
             cx,
         );
     }
@@ -112,17 +116,24 @@ pub trait Recent: Host {
         if error.kind() != io::ErrorKind::NotFound || !self.has_recent(path) {
             return crate::Opening::failed_open(self, &path.display().to_string(), error, cx);
         }
-        self.forget_recent(path, cx);
-        let name = file_name(path);
-        let reason = ely_ui::i18n::error(cx, error);
-        let said = text(cx, "office.error.recent_gone", &[("name", &name), ("error", &reason)]);
-        self.toast(said, Severity::Warning, cx);
+        let (gone, why) = (path.to_path_buf(), io::Error::new(error.kind(), error.to_string()));
+        // Said once the list on disk lost it.
+        self.forget_recent(path, move |host, forgot, cx| {
+            if !forgot {
+                return crate::Opening::failed_open(host, &gone.display().to_string(), &why, cx);
+            }
+            let name = file_name(&gone);
+            let reason = ely_ui::i18n::error(cx, &why);
+            let said = text(cx, "office.error.recent_gone", &[("name", &name), ("error", &reason)]);
+            host.toast(said, Severity::Warning, cx);
+        }, cx);
     }
 
     /// Queues one recent-list read or write off the window.
     fn change_recent(
         &mut self,
         change: impl FnOnce(&Path) -> io::Result<Vec<PathBuf>> + Send + 'static,
+        done: impl FnOnce(&mut Self, bool, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
         let slug = Self::KIND.app.slug();
@@ -138,8 +149,11 @@ pub trait Recent: Host {
                 if let Some(before) = before {
                     before.await;
                 }
-                if sent.send(change(&file)).is_err() {
-                    log::info!("{slug}: a recent change landed after its windows closed");
+                // No window left to say it: the log does.
+                match sent.send(change(&file)) {
+                    Err(Err(error)) => log::error!("{slug}: the recent list was not written: {error}"),
+                    Err(Ok(_)) => log::info!("{slug}: a recent change landed after its windows closed"),
+                    Ok(()) => {}
                 }
             }));
             shared.recent.asked += 1;
@@ -155,16 +169,24 @@ pub trait Recent: Host {
             };
             let shown = heir.update(cx, |host, cx| match updated {
                 Ok(files) => {
-                    let mut shared = host.core().shared.get_mut();
-                    // An older answer never hides a newer one.
-                    if turn > shared.recent.shown {
-                        shared.recent.shown = turn;
-                        shared.recent.files = files;
-                        drop(shared);
+                    let newest = {
+                        let mut shared = host.core().shared.get_mut();
+                        // An older answer never hides a newer one.
+                        let newest = turn > shared.recent.shown;
+                        if newest {
+                            (shared.recent.shown, shared.recent.files) = (turn, files);
+                        }
+                        newest
+                    };
+                    if newest {
                         host.notify_windows(cx);
                     }
+                    done(host, true, cx);
                 }
-                Err(error) => host.recent_failed(&error, cx),
+                Err(error) => {
+                    host.recent_failed(&error, cx);
+                    done(host, false, cx);
+                }
             });
             if let Err(error) = shown {
                 log::warn!("{slug}: a recent change found no window: {error}");
@@ -182,6 +204,15 @@ pub trait Recent: Host {
 }
 
 impl<H: Host> Recent for H {}
+
+/// The folder's real path, the name as opened.
+fn spelled(path: &Path) -> io::Result<PathBuf> {
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "a recent file needs a folder and a name"));
+    };
+    // The name stays: its suffix chooses how it opens.
+    Ok(dunce::canonicalize(folder)?.join(name))
+}
 
 #[cfg(test)]
 mod tests;

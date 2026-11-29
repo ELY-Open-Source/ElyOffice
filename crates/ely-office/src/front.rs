@@ -55,8 +55,8 @@ impl<H: Host> Core<H> {
 
     /// Load `id` landed in front; a newer load still may.
     pub(crate) fn landed_front(&mut self, id: u64) {
+        // Only the user leaves the start panel.
         self.active = Some(id);
-        self.home = false;
         if self.front == Some(id) {
             self.front = None;
         }

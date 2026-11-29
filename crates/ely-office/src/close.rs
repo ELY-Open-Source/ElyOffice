@@ -265,14 +265,14 @@ impl<H: Host> Closing for H {}
 fn ask_quit<H: Host>(cx: &mut App) {
     // The asking window is busy until its action ends.
     cx.defer(|cx| {
-        let Ok(shared) = crate::shared::Handle::<H>::joined(cx) else { return cx.quit() };
+        let Ok(shared) = crate::shared::Handle::<H>::joined(cx) else { return ely_ui::draining::quit(cx) };
         let next = shared.hosts().into_iter().find_map(|host| {
             let core = host.read(cx).core();
             core.window.filter(|_| !core.tabs.is_empty()).map(|handle| (host.clone(), handle))
         });
         let Some((host, handle)) = next else {
             log::info!("{}: every window answered; quitting", H::KIND.app.slug());
-            return cx.quit();
+            return ely_ui::draining::quit(cx);
         };
         let asked = handle.update(cx, |_, window, cx| {
             // The question shows in front, with the keys.
@@ -285,7 +285,7 @@ fn ask_quit<H: Host>(cx: &mut App) {
         if let Err(error) = asked {
             // Its window is gone, and its tabs with it.
             log::error!("office: the quit was not asked: {error}");
-            cx.quit();
+            ely_ui::draining::quit(cx);
         }
     });
 }
