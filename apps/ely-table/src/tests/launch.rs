@@ -10,8 +10,10 @@ fn a_launch_csv_ends_the_start_scene_when_it_asks() {
         .args(["--exact", "tests::launch::launch_csv_alone", "--nocapture", "--include-ignored"])
         .output()
         .expect("the child runs");
-    let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    assert!(said.contains("1 passed"), "the child: {said}");
+    // A SKIP shows here as it does in other tests.
+    eprint!("{}", String::from_utf8_lossy(&out.stderr));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success() && stdout.contains("1 passed"), "the child: {stdout}");
 }
 
 #[test]
