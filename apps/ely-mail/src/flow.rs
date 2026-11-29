@@ -225,10 +225,11 @@ impl Mail {
         else {
             return;
         };
-        if !checked.passed() && !checked.receives_only() {
+        let receiving = self.adding.as_ref().is_some_and(Adding::receiving);
+        if !checked.passed() && !receiving {
             return;
         }
-        if !checked.passed() {
+        if receiving {
             log::warn!("mail: an account is kept for receiving; its outgoing server refused the login");
         }
         if let Some(words) = self.taken(account, cx) {

@@ -164,6 +164,42 @@ async fn each_server_answers_for_itself() {
     }
 }
 
+#[tokio::test]
+async fn only_a_lasting_outgoing_refusal_leaves_receiving() {
+    let certs = certs();
+    let token = STANDARD.encode("user=ann@example.com\x01auth=Bearer tok\x01\x01");
+    for (reply, kept) in [("535 Authentication unsuccessful", true), ("454 try later", false), ("421 closing", false)] {
+        let imap = vec![
+            send("* OK ready\n"),
+            expect("{tag} AUTHENTICATE XOAUTH2"),
+            send("+ \n"),
+            expect(&token),
+            send("{tag} OK in\n"),
+            expect("{tag} CAPABILITY"),
+            send("* CAPABILITY IMAP4rev1\n{tag} OK caps\n"),
+            expect("{tag} LOGOUT"),
+            send("* BYE\n{tag} OK bye\n"),
+        ];
+        let (incoming, imap) = serve(&certs, Security::Tls, imap).await;
+        let smtp = vec![
+            send("220 mx ready\n"),
+            expect("EHLO [127.0.0.1]"),
+            send("250-mx\n250 AUTH XOAUTH2\n"),
+            expect(&format!("AUTH XOAUTH2 {token}")),
+            send(&format!("{reply}\n")),
+        ];
+        let (outgoing, smtp) = serve(&certs, Security::Tls, smtp).await;
+        let account = Account { incoming, outgoing, ..account("ann@example.com") };
+        let checked = account.check(Secret::Token("tok".into()), &certs.trusted).await;
+        assert!(checked.incoming.is_ok(), "{reply}: {:?}", checked.incoming.err());
+        assert!(checked.outgoing.is_err(), "{reply}");
+        assert_eq!(checked.receives_only(), kept, "{reply}");
+        for script in [imap, smtp] {
+            script.await.unwrap().unwrap();
+        }
+    }
+}
+
 #[test]
 fn what_no_server_could_carry_is_refused() {
     account("ann@example.com").valid().unwrap();

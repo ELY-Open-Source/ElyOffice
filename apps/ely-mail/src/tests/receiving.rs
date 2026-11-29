@@ -67,7 +67,8 @@ fn only_a_refused_outgoing_login_offers_receiving() {
 #[test]
 fn an_account_refused_only_for_sending_is_kept_for_receiving() {
     let dir = tempfile::tempdir().unwrap();
-    let mut cx = TestAppContext::single();
+    let laid = Arc::new(LaidOut::default());
+    let mut cx = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, laid.clone());
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     adding(&mail, Kind::Microsoft, cx);
     // Unreachable is not refused: nothing is kept.
@@ -80,4 +81,18 @@ fn an_account_refused_only_for_sending_is_kept_for_receiving() {
     settle(cx, |app| mail.read(app).adding.is_none());
     let kept = cx.update(|_, app| mail.read(app).accounts().iter().map(|(_, a)| a.address.clone()).collect::<Vec<_>>());
     assert_eq!(kept, ["ann@outlook.com"]);
+    // Signing in again replaces a token; it never keeps half.
+    let id = cx.update(|_, app| mail.read(app).accounts()[0].0);
+    adding(&mail, Kind::Microsoft, cx);
+    cx.update(|_, app| mail.update(app, |mail, _| mail.adding.as_mut().unwrap().again = Some(id)));
+    checked(&mail, (None, Some(refused())), cx);
+    laid.clear();
+    for _ in 0..3 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    let button = cx.update(|_, app| crate::mail::text(app, "mail.add.save_receiving", &[]));
+    assert!(!laid.saw(&button), "no receiving button when signing in again");
+    cx.update(|_, app| mail.update(app, |mail, cx| mail.save(cx)));
+    assert_eq!(step_words(&mail, cx), "checked", "signing in again waits");
 }

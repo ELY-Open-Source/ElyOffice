@@ -112,7 +112,7 @@ impl Mail {
         let cancel = text(cx, "mail.cancel", &[]);
         let (go_key, go): (&str, fn(&mut Mail, &mut Context<Mail>)) = match &adding.step {
             Step::Checked { checked, .. } if checked.passed() => ("mail.add.save", Mail::save),
-            Step::Checked { checked, .. } if checked.receives_only() => ("mail.add.save_receiving", Mail::save),
+            Step::Checked { .. } if adding.receiving() => ("mail.add.save_receiving", Mail::save),
             _ if oauth => ("mail.add.sign_in", Mail::sign_in),
             _ => ("mail.add.check", Mail::check),
         };
@@ -284,7 +284,7 @@ fn status(adding: &Adding, cx: &App) -> Option<AnyElement> {
             .child(said("mail.check.incoming", &checked.incoming))
             .child(said("mail.check.outgoing", &checked.outgoing))
             .children(advice(adding.kind, checked).map(|key| line(Severity::Info, text(cx, key, &[]))))
-            .children(checked.receives_only().then(|| line(Severity::Warning, text(cx, "mail.add.receiving_only", &[]))))
+            .children(adding.receiving().then(|| line(Severity::Warning, text(cx, "mail.add.receiving_only", &[]))))
             .into_any_element(),
     })
 }

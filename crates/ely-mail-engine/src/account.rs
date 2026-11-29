@@ -88,10 +88,16 @@ impl Checked {
         self.incoming.is_ok() && self.outgoing.is_ok()
     }
 
-    /// Receiving works; the outgoing server refused the login.
+    /// Receiving works; the outgoing server refused the login for good.
     pub fn receives_only(&self) -> bool {
-        self.incoming.is_ok() && matches!(self.outgoing, Err(Error::Rejected(_)))
+        let refused = |text: &str| reply_code(text).is_some_and(|code| (500..600).contains(&code));
+        self.incoming.is_ok() && matches!(&self.outgoing, Err(Error::Rejected(text)) if refused(text))
     }
+}
+
+/// The SMTP reply code a refusal starts with.
+fn reply_code(text: &str) -> Option<u16> {
+    text.split(' ').next()?.parse().ok().filter(|code| (200..600).contains(code))
 }
 
 impl Account {
@@ -137,7 +143,6 @@ impl Account {
             self.check_incoming(&login, tls),
             check_outgoing(&self.outgoing, &login, tls)
         );
-        // The server's words; a token never appears in them.
         log::info!(
             "mail: check: incoming {}, outgoing {}",
             outcome(&incoming),
@@ -198,7 +203,23 @@ async fn check_outgoing(server: &Server, login: &Login, tls: &TlsConnector) -> R
 fn outcome(result: &Result<()>) -> String {
     match result {
         Ok(()) => "passed".into(),
-        Err(err) => format!("failed ({err})"),
+        Err(err) => format!("failed ({})", logged(err)),
+    }
+}
+
+/// Kind and reply code; server text may echo secrets.
+fn logged(err: &Error) -> String {
+    match err {
+        Error::Rejected(text) => match reply_code(text) {
+            Some(code) => format!("login refused, code {code}"),
+            None => "login refused".into(),
+        },
+        Error::Connect(err) => format!("cannot connect, {:?}", err.kind()),
+        Error::Timeout(_) | Error::Unsupported(_) | Error::Unavailable(_) => err.to_string(),
+        Error::Tls(_) => "TLS failed".into(),
+        Error::Server(_) => "server refused".into(),
+        Error::Protocol(_) => "unreadable reply".into(),
+        _ => "other failure".into(),
     }
 }
 
@@ -207,13 +228,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_check_log_keeps_the_servers_words() {
-        let refused = Err(Error::Rejected("535 Authentication unsuccessful".into()));
-        assert_eq!(outcome(&refused), "failed (login refused: 535 Authentication unsuccessful)");
+    fn a_check_log_keeps_the_code_not_the_servers_words() {
+        let echoed = Err(Error::Rejected("535 5.7.3 bad user=ann auth=Bearer SECRET".into()));
+        assert_eq!(outcome(&echoed), "failed (login refused, code 535)");
+        let imap = Err(Error::Rejected("NO [AUTHENTICATIONFAILED] SECRET".into()));
+        assert_eq!(outcome(&imap), "failed (login refused)");
+        assert_eq!(outcome(&Err(Error::Server("SECRET".into()))), "failed (server refused)");
         assert_eq!(outcome(&Ok(())), "passed");
-        let checked = |outgoing| Checked { incoming: Ok(()), outgoing };
-        assert!(checked(refused).receives_only());
-        assert!(!checked(Err(Error::Timeout(crate::Stage::LoggingIn))).receives_only());
-        assert!(!checked(Ok(())).receives_only(), "both work: not receiving only");
     }
 }
