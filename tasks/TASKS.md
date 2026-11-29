@@ -1242,7 +1242,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [x] R27.3 PR #151 查找不算编辑：搜过的文档仍为已保存；带内核测试；真合并
   - 签名合并提交 94168840（PR 的 9af1ab40）：`Input::edits` 的不算编辑列表加 `find.run`；已核其 `SearchItem.Command` 限 0–1（只找），替换（`find.replace`、`text.replace`）仍算编辑。另加真内核测试 `tests::find::a_search_leaves_a_saved_document_saved`（22efe288、002474f7）：打开已存 .fodt，搜索并跳到匹配，标签状态前后都是 `office.state.saved`
   - Omarchy（严格模式）：ely-doc 203 过；只撤 input.rs 即败（`office.state.dirty`）；clippy 无新告警；本机 check.sh、deny.sh、panics.py 过。第 1 轮 FAIL（测试未查用户看到的状态），第 2 轮 PASS（`tasks/reviews/R27.3-r1.md`、`r2.md`）
-- [ ] R27.4 PR #150 查找到的匹配靠边时居中：查逐个替换后重新计数时视图是否跳回首个匹配；ElyTable 也核；带内核测试；真合并
+- [!] R27.4 PR #150 查找到的匹配靠边时居中：查逐个替换后重新计数时视图是否跳回首个匹配；ElyTable 也核；带内核测试；真合并
+  - 签名合并提交 77132be0（PR 的 a3b5e435）。合并后：ccca457a 去掉计数后滚到首个匹配（每次替换都重新计数，视图跳回顶部；单步从插入点向后找，下一步不一定是第一个），真内核测试 `replacing_one_far_down_keeps_the_view_there`（撤即败：视图 34631 → 1555）；第 1–3 轮围绕强调色（相邻 Calc 命中、关框后仍亮、每帧扫描、视口更新清标记、计数不亮），两次问顾问 (b)，第 3 轮不过照其停损于 72a73aaf 去掉强调色，拆为 R27.4b；46aa3ee2、bbd41579 加 `view/tests/found.rs`（视口 800×600，Writer 段落与 Calc 单元格靠下沿，`show_found` 后居中于 0.4–0.6；换回 `show` 两条皆败）
+  - Omarchy（严格模式）：ely-lok view 148、ely-doc 204、ely-table 148、ely-show 164、ely-office 43 全过；clippy 无新告警
+  - 五轮用尽，标 `[!]`（`tasks/reviews/R27.4-r1.md`–`r5.md`）。未解决：Calc 测试未调 `set_geometry`，`tile_rect` 未换算，ElyTable 的坐标换算未覆盖；两条居中测试直接调 `show_found`，未走应用的单步（`Finding::found`）路径，应用若改回 `show` 测试仍过。功能本身已合并；余项进下一节续做
 - [ ] R27.4b #150 的另一半，匹配以强调色画（第 3 轮不过，照顾问 (b) 的停损从 R27.4 拆出）：只给查找单步选中的匹配上色，手动选择、视口更新、计数、替换、清空查询与关查找框各自的行为先定再做；审查第 1–3 轮的余项见 `tasks/reviews/R27.4-r1.md`–`r3.md`
 
 §4 平台与安装
