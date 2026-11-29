@@ -617,14 +617,17 @@ impl Platform for TestPlatform {
             Some(factory) => factory()?,
             None => None,
         };
-        let window = TestWindow::new(
-            handle,
-            params,
-            self.weak.clone(),
-            self.primary_display()
-                .unwrap_or_else(|| Rc::new(TestDisplay::new())),
-            renderer,
-        );
+        let asked = params.display_id.and_then(|id| {
+            self.displays
+                .borrow()
+                .iter()
+                .find(|display| display.id() == id)
+                .map(|display| Rc::new(display.clone()) as Rc<dyn PlatformDisplay>)
+        });
+        let display = asked
+            .or_else(|| self.primary_display())
+            .unwrap_or_else(|| Rc::new(TestDisplay::new()));
+        let window = TestWindow::new(handle, params, self.weak.clone(), display, renderer);
         Ok(Box::new(window))
     }
 

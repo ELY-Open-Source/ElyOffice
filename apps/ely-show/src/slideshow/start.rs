@@ -40,6 +40,8 @@ pub struct Starting {
     copy: PathBuf,
     /// The audience's screen; None when none is left.
     audience: Option<DisplayId>,
+    /// Unplugs when the audience was set.
+    seen: u64,
     presenter: bool,
 }
 
@@ -234,6 +236,7 @@ impl Deck {
                     doc,
                     copy: path,
                     audience: super::screen::chosen(cx),
+                    seen: super::screen::unplugs(cx),
                     presenter: console,
                 };
                 match console && cx.displays().len() > 1 {
@@ -281,7 +284,9 @@ impl Deck {
         self.show_starting = false;
         let worker = self.core.worker.clone();
         let displays = super::screen::list(cx);
-        let audience = displays.iter().find(|display| Some(display.id()) == starting.audience);
+        let audience = (displays.iter())
+            .find(|display| Some(display.id()) == starting.audience)
+            .filter(|display| super::screen::same(display.id(), starting.seen, cx));
         let (Some(tab), Some(audience)) = (self.tab(starting.tab), audience)
         else {
             log::warn!("show: the tab or screen {:?} is gone", starting.audience);
@@ -358,9 +363,10 @@ impl Deck {
                 let Ok(id) = value.parse().map(DisplayId::new) else {
                     return log::error!("show: the screen list gave {value:?}, not a screen id");
                 };
+                let seen = super::screen::unplugs(cx);
                 edit(&pick, cx, |dialog, _| {
                     if let Dialog::Show(starting) = dialog {
-                        starting.audience = Some(id);
+                        (starting.audience, starting.seen) = (Some(id), seen);
                     }
                 })
             });
@@ -397,8 +403,7 @@ impl Deck {
                         this.update(cx, |deck, cx| {
                             if let Some(Dialog::Show(starting)) = deck.dialog.take() {
                                 if let Some(display) = starting.audience {
-                                    let kept = super::screen::remember(display, cx);
-                                    deck.remembered_for_now(kept, cx);
+                                    deck.remember_screen(display, cx);
                                 }
                                 deck.play_on_screen(starting, window, cx);
                             }
