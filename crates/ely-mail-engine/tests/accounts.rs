@@ -168,7 +168,18 @@ async fn each_server_answers_for_itself() {
 async fn only_a_lasting_outgoing_refusal_leaves_receiving() {
     let certs = certs();
     let token = STANDARD.encode("user=ann@example.com\x01auth=Bearer tok\x01\x01");
-    for (reply, kept) in [("535 Authentication unsuccessful", true), ("454 try later", false), ("421 closing", false)] {
+    let replies = [
+        ("535 Authentication unsuccessful", true),
+        ("534 mechanism too weak", true),
+        ("501 syntax", false),
+        ("502 not implemented", false),
+        ("504 unrecognized mechanism", false),
+        ("530 authentication required", false),
+        ("538 encryption required", false),
+        ("454 try later", false),
+        ("421 closing", false),
+    ];
+    for (reply, kept) in replies {
         let imap = vec![
             send("* OK ready\n"),
             expect("{tag} AUTHENTICATE XOAUTH2"),
@@ -194,6 +205,38 @@ async fn only_a_lasting_outgoing_refusal_leaves_receiving() {
         assert!(checked.incoming.is_ok(), "{reply}: {:?}", checked.incoming.err());
         assert!(checked.outgoing.is_err(), "{reply}");
         assert_eq!(checked.receives_only(), kept, "{reply}");
+        for script in [imap, smtp] {
+            script.await.unwrap().unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_password_refusal_is_read_by_the_same_codes() {
+    let certs = certs();
+    for (reply, kept) in [("535 bad password", true), ("501 syntax", false)] {
+        let imap = vec![
+            send("* OK ready\n"),
+            expect("{tag} LOGIN \"ann@example.com\" \"pw\""),
+            send("{tag} OK in\n"),
+            expect("{tag} CAPABILITY"),
+            send("* CAPABILITY IMAP4rev1\n{tag} OK caps\n"),
+            expect("{tag} LOGOUT"),
+            send("* BYE\n{tag} OK bye\n"),
+        ];
+        let (incoming, imap) = serve(&certs, Security::Tls, imap).await;
+        let smtp = vec![
+            send("220 mx ready\n"),
+            expect("EHLO [127.0.0.1]"),
+            send("250-mx\n250 AUTH PLAIN\n"),
+            expect(&format!("AUTH PLAIN {}", STANDARD.encode("\0ann@example.com\0pw"))),
+            send(&format!("{reply}\n")),
+        ];
+        let (outgoing, smtp) = serve(&certs, Security::Tls, smtp).await;
+        let account = Account { incoming, outgoing, ..account("ann@example.com") };
+        let checked = account.check(Secret::Password("pw".into()), &certs.trusted).await;
+        assert!(checked.outgoing.is_err(), "{reply}");
+        assert_eq!(checked.receives_only(), kept, "{reply}: {:?}", checked.outgoing.err());
         for script in [imap, smtp] {
             script.await.unwrap().unwrap();
         }

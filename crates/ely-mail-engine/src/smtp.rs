@@ -67,7 +67,7 @@ impl Smtp {
             }
             Secret::Token(token) => {
                 if hello.auth_mechanisms & smtp_proto::AUTH_XOAUTH2 == 0 {
-                    return Err(Error::Rejected("the server does not offer XOAUTH2".into()));
+                    return Err(Error::Unsupported("XOAUTH2"));
                 }
                 within(Stage::LoggingIn, xoauth2(&mut client, &login.xoauth2(token))).await??;
             }
@@ -203,7 +203,15 @@ where
     }
     match reply.code() {
         235 => Ok(()),
-        code => Err(Error::Rejected(format!("{code} {}", reply.message()))),
+        code => Err(answered(code, reply.message())),
+    }
+}
+
+/// RFC 4954: 535 refuses the credentials, 534 the only mechanism.
+fn answered(code: u16, message: &str) -> Error {
+    match code {
+        534 | 535 => Error::Rejected(format!("{code} {message}")),
+        _ => Error::Server(format!("{code} {message}")),
     }
 }
 
@@ -298,12 +306,8 @@ fn domain_ok(domain: &str) -> bool {
 
 fn refused(err: SendError) -> Error {
     match err {
-        SendError::AuthenticationFailed(reply) => {
-            Error::Rejected(format!("{} {}", reply.code(), reply.message()))
-        }
-        SendError::UnsupportedAuthMechanism => {
-            Error::Rejected("the server offers no login method for these credentials".into())
-        }
+        SendError::AuthenticationFailed(reply) => answered(reply.code(), reply.message()),
+        SendError::UnsupportedAuthMechanism => Error::Unsupported("a login method for these credentials"),
         other => failed(Stage::LoggingIn)(other),
     }
 }

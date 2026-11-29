@@ -88,14 +88,13 @@ impl Checked {
         self.incoming.is_ok() && self.outgoing.is_ok()
     }
 
-    /// Receiving works; the outgoing server refused the login for good.
+    /// Receiving works; the outgoing server refused the login.
     pub fn receives_only(&self) -> bool {
-        let refused = |text: &str| reply_code(text).is_some_and(|code| (500..600).contains(&code));
-        self.incoming.is_ok() && matches!(&self.outgoing, Err(Error::Rejected(text)) if refused(text))
+        self.incoming.is_ok() && matches!(self.outgoing, Err(Error::Rejected(_)))
     }
 }
 
-/// The SMTP reply code a refusal starts with.
+/// The SMTP reply code an answer starts with.
 fn reply_code(text: &str) -> Option<u16> {
     text.split(' ').next()?.parse().ok().filter(|code| (200..600).contains(code))
 }
@@ -217,7 +216,10 @@ fn logged(err: &Error) -> String {
         Error::Connect(err) => format!("cannot connect, {:?}", err.kind()),
         Error::Timeout(_) | Error::Unsupported(_) | Error::Unavailable(_) => err.to_string(),
         Error::Tls(_) => "TLS failed".into(),
-        Error::Server(_) => "server refused".into(),
+        Error::Server(text) => match reply_code(text) {
+            Some(code) => format!("server refused, code {code}"),
+            None => "server refused".into(),
+        },
         Error::Protocol(_) => "unreadable reply".into(),
         _ => "other failure".into(),
     }
@@ -234,6 +236,7 @@ mod tests {
         let imap = Err(Error::Rejected("NO [AUTHENTICATIONFAILED] SECRET".into()));
         assert_eq!(outcome(&imap), "failed (login refused)");
         assert_eq!(outcome(&Err(Error::Server("SECRET".into()))), "failed (server refused)");
+        assert_eq!(outcome(&Err(Error::Server("501 SECRET".into()))), "failed (server refused, code 501)");
         assert_eq!(outcome(&Ok(())), "passed");
     }
 }
