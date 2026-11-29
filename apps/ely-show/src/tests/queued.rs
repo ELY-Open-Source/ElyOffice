@@ -277,3 +277,76 @@ fn a_chart_inserted_after_a_slide_switch_puts_nothing_in() {
         assert!(objects.objects.iter().all(|object| object.kind != "chart"), "no chart on slide {part}");
     }
 }
+/// The kernel's marked chart and its first value.
+fn marked_chart(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Option<Option<f64>> {
+    quiet(cx, deck);
+    cx.update(|app| {
+        let deck = deck.read(app);
+        let mut worker = deck.core.worker.lock().expect("the worker lock");
+        let read = worker.values(&deck.active_tab().expect("a tab").doc, ely_lok::sheet::CHART).expect("reads");
+        let chart = ely_lok::show::slide_chart(&read).expect("parses")?;
+        Some(chart.data.expect("a table").series[0].1[0])
+    })
+}
+
+/// Opens the chart dialog; 9 in its first cell.
+fn nine(cx: &mut TestAppContext, deck: &Entity<Deck>) -> bool {
+    update(cx, deck, |deck, cx| deck.ask_chart(cx));
+    settle(cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Chart(_))));
+    let (cell, changing) = cx.update(|app| match &deck.read(app).dialog {
+        Some(Dialog::Chart(editing)) => (editing.table.as_ref().expect("a table").series[0].1[0].clone(), editing.changing),
+        _ => unreachable!("a chart dialog"),
+    });
+    type_in(cx, &cell, "9");
+    changing
+}
+
+#[test]
+fn a_chart_edited_after_leaving_its_slide_and_coming_back_changes_none() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.insert", &[], cx));
+    settle(&cx, |app| counts(app, &deck).0 == 2);
+    quiet(&cx, &deck);
+    nine(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    settle(&cx, |app| deck.read(app).active_tab().and_then(|tab| tab.extra.objects.as_ref()).is_some_and(|o| o.objects.iter().any(|o| o.kind == "chart")));
+    let chart = kernel(&mut cx, &deck).1.objects.iter().position(|object| object.kind == "chart").expect("a chart").to_string();
+    update(&mut cx, &deck, |deck, cx| deck.object_command("object.select", &[&chart, "false"], cx));
+    let before = marked_chart(&mut cx, &deck).expect("marked");
+    assert!(nine(&mut cx, &deck), "the marked chart opens for editing");
+    // Away and back: the mark goes, the version stays.
+    let view = cx.update(|app| deck.read(app).active_tab().expect("a tab").view.clone());
+    cx.update(|app| view.update(app, |view, _| view.show_part(0)));
+    cx.update(|app| view.update(app, |view, _| view.show_part(1)));
+    update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    settle(&cx, |app| changed(app, &root));
+    let charts = kernel(&mut cx, &deck).1.objects.iter().filter(|object| object.kind == "chart").count();
+    assert_eq!(charts, 1, "no chart added");
+    update(&mut cx, &deck, |deck, cx| deck.object_command("object.select", &[&chart, "false"], cx));
+    assert_eq!(marked_chart(&mut cx, &deck), Some(before), "the chart kept its table");
+}
+
+#[test]
+fn a_chart_marked_on_a_master_opens_for_editing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    quiet(&cx, &deck);
+    // A new chart goes on the master, marked.
+    assert!(!nine(&mut cx, &deck), "nothing marked: a new chart");
+    update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    settle(&cx, |app| deck.read(app).dialog.is_none());
+    assert_eq!(marked_chart(&mut cx, &deck), Some(Some(9.0)), "the master's chart is marked");
+    assert!(nine(&mut cx, &deck), "the marked master chart opens for editing");
+}

@@ -28,11 +28,13 @@ use crate::dialog::{Dialog, edit};
 /// A new chart's table, as the kernel's sample has it.
 const SAMPLE: [[f64; 3]; 2] = [[4.3, 2.5, 3.5], [2.4, 4.4, 1.8]];
 
+/// The read, slide and marked chart that chose the mode.
+type Chosen = (ely_lok::Doc, usize, Option<String>);
+
 /// The chart dialog: look, then its table if any.
 pub struct Editing {
     pub tab: u64,
-    /// The kernel read and slide that chose insert or change.
-    read: (ely_lok::Doc, usize),
+    read: Chosen,
     /// The marked chart changes; otherwise a new one goes in.
     pub changing: bool,
     pub look: Look,
@@ -52,7 +54,7 @@ fn number(value: Option<f64>) -> String {
 }
 
 impl Editing {
-    fn new((tab, read): (u64, (ely_lok::Doc, usize)), chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
+    fn new((tab, read): (u64, Chosen), chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
         let changing = chart.is_some();
         let text = |key: &str, n: usize, cx: &App| {
             Deck::text(cx, key, &[("n", &n.to_string())]).to_string()
@@ -151,11 +153,8 @@ impl Deck {
         let read = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
             let part = doc.sheets(worker)?.current;
             let seen = marked(part, &ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS)?)?);
-            // Only a marked chart has a table to read.
-            let chart = match seen {
-                Some(_) => ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?,
-                None => None,
-            };
+            // The kernel's own pick; the object list misses masters.
+            let chart = ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?;
             Ok((part, seen, chart))
         };
         let then = move |deck: &mut Self, (at, (part, seen, chart)): (ely_lok::Doc, (usize, Option<Marked>, Option<SlideChart>)), window: &mut Window, cx: &mut Context<Self>| {
@@ -165,7 +164,8 @@ impl Deck {
                 let text = Deck::text(cx, "office.error.changed", &[]);
                 return deck.toast(text, Severity::Warning, cx);
             }
-            let editing = Editing::new((tab, (at, part)), chart, window, cx);
+            let chosen = (at, part, chart.as_ref().map(|chart| chart.name.clone()));
+            let editing = Editing::new((tab, chosen), chart, window, cx);
             // Refused while another dialog is open; it says so.
             let _ = deck.open_dialog(Dialog::Chart(Box::new(editing)), cx);
         };
@@ -192,10 +192,11 @@ impl Deck {
     }
 
     /// Writes `json` only while the deck stands as `read`.
-    fn put_chart(&mut self, (tab, (read, part)): (u64, (ely_lok::Doc, usize)), json: String, cx: &mut Context<Self>) {
+    fn put_chart(&mut self, (tab, (read, part, name)): (u64, Chosen), json: String, cx: &mut Context<Self>) {
         let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<bool> {
-            // One turn; a slide switch keeps the version.
-            if worker.now(doc)? != read || doc.sheets(worker)?.current != part {
+            // One turn; a slide switch or reselect keeps the version.
+            let marked = ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?.map(|chart| chart.name);
+            if worker.now(doc)? != read || doc.sheets(worker)?.current != part || marked != name {
                 return Ok(false);
             }
             worker.run(doc, "show.chart", &[&json])?;

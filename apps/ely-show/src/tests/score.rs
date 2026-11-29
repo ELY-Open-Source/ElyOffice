@@ -260,7 +260,7 @@ fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
         root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
     };
     // Behind the move, then after it read back.
-    for (round, read_back) in [false, true].into_iter().enumerate() {
+    for read_back in [false, true] {
         let mut before: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
         assert!(before.iter().all(|&count| count > 0), "an emptied slide would show");
         count(&mut cx, 0);
@@ -268,19 +268,20 @@ fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
             let deck = deck.read(app);
             (read_of(deck, tab), deck.tab(tab).expect("the tab").extra.slides.list[1].name.clone())
         });
+        // The last round's toast times out first.
+        settle(&cx, |app| refused(app) == 0);
         // The first goes last; unnamed slides take new names.
         update(&mut cx, &deck, |deck, cx| deck.run_active("slide.last", &[], cx));
         if read_back {
             quiet(&cx, &deck);
         }
         update(&mut cx, &deck, |deck, cx| deck.link_scores(opened, vec![second], source("First").expect("a source"), steady, cx));
-        settle(&cx, |app| refused(app) > round);
+        settle(&cx, |app| refused(app) > 0);
         let after: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
         before.rotate_left(1);
         assert_eq!(after, before, "moved, and no slide emptied");
         assert!(cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.is_empty()), "nothing linked");
     }
-    assert_eq!(cx.update(|app| refused(app)), 2, "each refusal says so");
 }
 
 #[test]
@@ -306,9 +307,16 @@ fn scoreboard_choice_after_a_move(pick: Option<usize>) -> bool {
     three_slides(&mut cx, &deck);
     let tab = cx.update(|app| deck.read(app).core.active()).expect("a tab");
     let view = cx.update(|app| deck.read(app).tab(tab).expect("the tab").view.clone());
-    cx.update(|app| view.update(app, |view, _| view.show_part(1)));
-    settle(&cx, |app| deck.read(app).tab(tab).expect("the tab").extra.slides.current == 1);
-    quiet(&cx, &deck);
+    // Slide `part`'s object count, once read.
+    let count = |cx: &mut TestAppContext, part: usize| {
+        cx.update(|app| view.update(app, |view, _| view.show_part(part)));
+        settle(cx, |app| deck.read(app).tab(tab).expect("the tab").extra.slides.current == part);
+        quiet(cx, &deck);
+        cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.objects.as_ref().expect("objects").objects.len())
+    };
+    let mut before: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
+    assert!(before.iter().all(|&count| count > 0), "an emptied slide would show");
+    count(&mut cx, 1);
     // Linked to one sheet; the dialog offers another.
     let shown = update_with(&mut cx, &deck, |deck| {
         let extra = &mut deck.tab_mut(tab).expect("the tab").extra;
@@ -336,6 +344,10 @@ fn scoreboard_choice_after_a_move(pick: Option<usize>) -> bool {
     });
     let kept = cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.get(&shown).cloned());
     assert_eq!(kept, source("First"), "{pick:?}: the link stays as it was");
+    // The second slide went last; none emptied.
+    before[1..].rotate_left(1);
+    let after: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
+    assert_eq!(after, before, "{pick:?}: every slide keeps its objects");
     true
 }
 fn update_with<T>(cx: &mut TestAppContext, deck: &gpui::Entity<crate::deck::Deck>, f: impl FnOnce(&mut crate::deck::Deck) -> T) -> T {

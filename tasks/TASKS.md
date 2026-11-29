@@ -1351,7 +1351,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
     - 切走再切回会清掉选中，版本与页不变，编辑变插入：对话框另记内核当时选中的图表（`.uno:Chart` 的名字，无则插入），写入的同一次 worker 操作里版本、页、选中图表三者都相同才写
     - 插入还是编辑按 `.uno:SlideObjects` 的对象表判断，母版视图下那张表是普通页的，母版上选中的图表判成未选：改为按 `.uno:Chart`（内核自己的选中）定模式；打开时仍以对象表核对所读选中与界面所见一致
     - 记分牌测试补每页对象数：移页前三页都有对象，拒绝后按移动后的次序逐页相同
-  - 新测试（`tests/queued.rs`）：`a_chart_edited_after_leaving_its_slide_and_coming_back_changes_none`、`a_chart_marked_on_a_master_opens_for_editing`
+  - 新测试（`tests/queued.rs`）：`a_chart_edited_after_leaving_its_slide_and_coming_back_changes_none`、`a_chart_marked_on_a_master_opens_for_editing`；`linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so` 每轮先等上一轮的提示超时消失再等本轮的（原先末尾数两条提示，前一条已超时）
+  - Omarchy：ely-show 196 全过；去掉选中图表的核对、按对象表定模式，两条新测试皆败。7877 仍握手即断
 - [ ] R27.17 #160 ElyMail 添加 Microsoft 账号时“发信服务器拒绝登录”（MAIL-01、MAIL-02，报告者 The10thHelium，2026-11-29T11:49Z，附诊断文件与截图）：OAuth 后收信成功、SMTP 认证被拒；照报告复现，查 Outlook.com SMTP 的 XOAUTH2 作用域、用户名与服务端条件（如账户未开 SMTP AUTH），按根因修或在界面说明须改的账户设置；报告者另提“收信成功即可加账号、发信失败给警示”——与 PRD“连通性检查”与 MAIL-07 发送结果核对后定，记 decisions
 - [ ] R27.18 worker 崩溃时 Linux 的原生栈不进日志：`crates/ely-ipc/src/relay.rs` 的 `frame` 只认 macOS 的“序号 库 0x地址”，glibc `backtrace_symbols_fd` 的“路径(符号+0x偏移) [0x地址]”被当作原生输出隐去（R27.12 查崩溃时实测 45 行全被隐去）；Windows 的格式一并核。加单测，用真崩溃核日志里有栈
 - [ ] R27.19 PR #161（OmarGonD，2026-11-29T13:28Z，head cf621c20）Doc、Table、Show 的起始页与最近文件，加右侧工具面板的隐藏与靠右边缘悬停展开：对照 PRD“应用偏好”（各应用独立保存最近文件，数据只在 `ely_platform::data_dir`）、PERF-01（无文件冷启动）与动效规则（每段不超过 220 毫秒、减少动效与软件渲染下静止）核；起始页与悬停抽屉属新界面，文案（八种语言）交 writer 重写；最近文件写盘在后台、跨窗口同步、失效清理各配测试；悬停展开与组件库的 `layout::Dock`、`shell` 面板能否复用先查，能复用即回组件库；真合并
