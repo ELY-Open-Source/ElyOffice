@@ -18,10 +18,12 @@ use crate::deck::Deck;
 const GRIP: f32 = 6.0;
 
 /// A guide being dragged, and where it is now.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Drag {
+    pub tab: u64,
     pub index: usize,
-    pub kind: GuideKind,
+    /// The guide as grabbed; its index must still name it.
+    pub guide: Guide,
     pub at: Point<Pixels>,
 }
 
@@ -50,7 +52,7 @@ impl Deck {
         let top_left = lok.place((0, 0));
         let bottom_right = lok.place((twips(w), twips(h)));
         let color = cx.theme().colors.accent;
-        let drag = self.guide_drag;
+        let drag = self.guide_drag.as_ref().filter(|drag| drag.tab == tab.id);
         let places: Vec<Point<Pixels>> = guides
             .iter()
             .enumerate()
@@ -96,7 +98,7 @@ impl Deck {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = SharedString::from(format!("show-guide-{index}"));
-        let kind = guide.kind;
+        let (kind, grabbed) = (guide.kind, *guide);
         let grip = div()
             .id(id)
             .absolute()
@@ -107,9 +109,13 @@ impl Deck {
                 MouseButton::Left,
                 cx.listener(move |deck, event: &gpui::MouseDownEvent, _, cx| {
                     let origin = deck.view_origin(cx);
+                    let Some(tab) = deck.core.active() else {
+                        return;
+                    };
                     deck.guide_drag = Some(Drag {
+                        tab,
                         index,
-                        kind,
+                        guide: grabbed,
                         at: event.position - origin,
                     });
                     cx.stop_propagation();
@@ -156,17 +162,24 @@ impl Deck {
     }
 
     /// Moves the guide where dropped; off the slide deletes it.
-    fn drop_guide(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn drop_guide(&mut self, cx: &mut Context<Self>) {
         let Some(drag) = self.guide_drag.take() else {
             return;
         };
-        let Some(tab) = self.active_tab() else {
-            return;
+        let Some(tab) = self.active_tab().filter(|tab| tab.id == drag.tab) else {
+            return log::info!("show: a guide drag ended off its tab");
         };
+        // A read landed mid drag may renumber the guides.
+        let guides = tab.extra.objects.as_ref().map(|objects| &objects.guides);
+        if guides.and_then(|guides| guides.get(drag.index)) != Some(&drag.guide) {
+            log::warn!("show: guide {} changed mid drag", drag.index);
+            let text = Deck::text(cx, "office.error.changed", &[]);
+            return self.toast(text, ely_gpui_component::primitives::Severity::Warning, cx);
+        }
         let (w, h) = tab.extra.shown_size();
         let (x, y) = tab.view.read(cx).twips_at(drag.at);
         let (x, y) = (mm100(x), mm100(y));
-        let off = match drag.kind {
+        let off = match drag.guide.kind {
             GuideKind::Horizontal => !(0..=h).contains(&y),
             GuideKind::Vertical => !(0..=w).contains(&x),
             GuideKind::Point => !(0..=w).contains(&x) || !(0..=h).contains(&y),
@@ -179,5 +192,13 @@ impl Deck {
             self.object_command("guide.move", &[&index, &x.to_string(), &y.to_string()], cx);
         }
         cx.notify();
+    }
+
+    /// A drag whose tab `gone` says left ends, unapplied.
+    pub(crate) fn drop_drag_if(&mut self, gone: impl Fn(u64) -> bool) {
+        if let Some(tab) = self.guide_drag.as_ref().map(|drag| drag.tab).filter(|tab| gone(*tab)) {
+            log::info!("show: tab {tab} left mid guide drag");
+            self.guide_drag = None;
+        }
     }
 }

@@ -190,7 +190,7 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
         extra.slides.current == 0 && extra.objects.as_ref().is_some_and(|objects| !objects.objects.is_empty())
     });
     let all = names.clone();
-    update(&mut cx, &deck, |deck, cx| deck.link_scores(tab, all, source("First").expect("a source"), steady, cx));
+    update(&mut cx, &deck, |deck, cx| deck.link_scores(read_of(deck, tab), all, source("First").expect("a source"), steady, cx));
     settle(&cx, |app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.len() == 3);
     for part in [1, 2, 0] {
         turn(&mut cx, part);
@@ -217,7 +217,7 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
     update(&mut cx, &deck, |deck, cx| deck.object_command("draw.text", &["true"], cx));
     shows(&cx, 0, 1);
     let first = vec![names[0].clone()];
-    update(&mut cx, &deck, |deck, cx| deck.link_scores(tab, first, source("Second").expect("a source"), steady, cx));
+    update(&mut cx, &deck, |deck, cx| deck.link_scores(read_of(deck, tab), first, source("Second").expect("a source"), steady, cx));
     settle(&cx, |app| {
         let links = &deck.read(app).tab(tab).expect("the tab").extra.scoreboards;
         links.get(&names[0]) == source("Second").as_ref()
@@ -225,8 +225,17 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
     shows(&cx, 0, 1);
 }
 
+/// Tab `tab`, its last read and the slides that read saw.
+fn read_of(deck: &crate::deck::Deck, tab: u64) -> (u64, ely_lok::Doc, Vec<String>) {
+    use ely_office::prelude::*;
+
+    let extra = &deck.tab(tab).expect("the tab").extra;
+    let slides = extra.slides.list.iter().map(|slide| slide.name.clone()).collect();
+    (tab, extra.read_at.clone().expect("a read"), slides)
+}
+
 #[test]
-fn linking_queued_behind_a_slide_move_clears_nothing_and_says_so() {
+fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
     use ely_office::prelude::*;
 
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -246,22 +255,30 @@ fn linking_queued_behind_a_slide_move_clears_nothing_and_says_so() {
         quiet(cx, &deck);
         cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.objects.as_ref().expect("objects").objects.len())
     };
-    let before: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
-    assert_ne!(before[1], before[2], "the slides tell apart");
-    count(&mut cx, 0);
-    let second = cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.slides.list[1].name.clone());
-    // The first goes last; unnamed slides take new names.
-    update(&mut cx, &deck, |deck, cx| {
-        deck.run_active("slide.last", &[], cx);
-        deck.link_scores(tab, vec![second], source("First").expect("a source"), steady, cx);
-    });
     let refused = |app: &gpui::App| {
-        let text = crate::deck::Deck::text(app, "show.score.not_cleared", &[("error", "")]);
+        let text = crate::deck::Deck::text(app, "office.error.changed", &[]);
         root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
     };
-    settle(&cx, |app| refused(app) > 0);
-    let after: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
-    assert_eq!(after, [before[1], before[2], before[0]], "moved, and no slide emptied");
-    assert_eq!(cx.update(|app| refused(app)), 1, "the refusal says so");
-    assert!(cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.is_empty()), "nothing linked");
+    // Queued right behind the move, then confirmed after it read back.
+    for (round, read_back) in [false, true].into_iter().enumerate() {
+        let mut before: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
+        assert!(before.iter().all(|&count| count > 0), "an emptied slide would show");
+        count(&mut cx, 0);
+        let (opened, second) = cx.update(|app| {
+            let deck = deck.read(app);
+            (read_of(deck, tab), deck.tab(tab).expect("the tab").extra.slides.list[1].name.clone())
+        });
+        // The first goes last; unnamed slides take new names.
+        update(&mut cx, &deck, |deck, cx| deck.run_active("slide.last", &[], cx));
+        if read_back {
+            quiet(&cx, &deck);
+        }
+        update(&mut cx, &deck, |deck, cx| deck.link_scores(opened, vec![second], source("First").expect("a source"), steady, cx));
+        settle(&cx, |app| refused(app) > round);
+        let after: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
+        before.rotate_left(1);
+        assert_eq!(after, before, "moved, and no slide emptied");
+        assert!(cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.is_empty()), "nothing linked");
+    }
+    assert_eq!(cx.update(|app| refused(app)), 2, "each refusal says so");
 }

@@ -31,7 +31,7 @@ fn a_saved_deck_brings_back_its_countdowns_and_scoreboards() {
             let tab = deck.tab_mut(id).expect("the tab");
             let names: Vec<String> = tab.extra.slides.list.iter().map(|slide| slide.name.clone()).collect();
             tab.extra.scoreboards.insert(names[2].clone(), source.clone());
-            deck.set_timer(id, Some(names[1].clone()), Some(Duration::from_secs(90)), (Spot::Corner, None, Alarm::QUIET), cx);
+            deck.set_timer(id, vec![names[1].clone()], Some(Duration::from_secs(90)), (Spot::Corner, None, Alarm::QUIET), cx);
             deck.drag_timer(id, &names[1], (0.25, 0.75), cx);
         });
         let copy = dir.path().join(format!("copy.{format}"));
@@ -124,7 +124,7 @@ fn another_programs_comment_is_kept_and_never_written_over() {
     update(&mut cx, &deck, |deck, cx| {
         let id = deck.core.active().expect("a tab");
         let first = deck.tab(id).expect("the tab").extra.slides.list[0].name.clone();
-        deck.set_timer(id, Some(first), Some(Duration::from_secs(60)), (Spot::Top, None, Alarm::QUIET), cx);
+        deck.set_timer(id, vec![first], Some(Duration::from_secs(60)), (Spot::Top, None, Alarm::QUIET), cx);
     });
     save_as(&mut cx, &again);
     assert_eq!(std::fs::read(&again).expect("still there"), kept, "theirs is never written over");

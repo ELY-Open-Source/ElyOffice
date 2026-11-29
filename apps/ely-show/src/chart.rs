@@ -32,6 +32,8 @@ const SAMPLE: [[f64; 3]; 2] = [[4.3, 2.5, 3.5], [2.4, 4.4, 1.8]];
 /// The chart dialog: look, then its table if any.
 pub struct Editing {
     pub tab: u64,
+    /// The chart marked when asked; none inserts.
+    asked: Option<Marked>,
     /// The marked chart changes; otherwise a new one goes in.
     pub changing: bool,
     pub look: Look,
@@ -51,7 +53,7 @@ fn number(value: Option<f64>) -> String {
 }
 
 impl Editing {
-    fn new(tab: u64, chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
+    fn new((tab, asked): (u64, Option<Marked>), chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
         let changing = chart.is_some();
         let text = |key: &str, n: usize, cx: &App| {
             Deck::text(cx, key, &[("n", &n.to_string())]).to_string()
@@ -75,6 +77,7 @@ impl Editing {
         };
         Editing {
             tab,
+            asked,
             changing,
             fields: LookFields::new(&look, window, cx),
             look,
@@ -180,12 +183,11 @@ impl Deck {
     ) {
         cx.spawn(async move |this, cx| {
             in_window(&this, cx, |deck, window, cx| {
-                let still = deck.core.active() == Some(tab)
-                    && asked.is_none_or(|asked| marked_chart(deck) == Some(asked));
+                let still = deck.core.active() == Some(tab) && marked_chart(deck) == asked;
                 if !still {
                     return log::info!("show: a chart dialog for tab {tab} came late");
                 }
-                let editing = Editing::new(tab, chart, window, cx);
+                let editing = Editing::new((tab, asked), chart, window, cx);
                 // Refused while another dialog is open; it says so.
                 let _ = deck.open_dialog(Dialog::Chart(Box::new(editing)), cx);
             })
@@ -202,8 +204,7 @@ impl Deck {
         match editing.data(&look.kind, cx) {
             Ok(data) => {
                 let json = ely_lok::show::chart_json(&look, data.as_ref());
-                self.run_in(Some(editing.tab), "show.chart", &[&json], cx);
-                self.force_reread(editing.tab, cx);
+                self.put_chart((editing.tab, editing.asked), json, cx);
             }
             Err(error) => {
                 editing.error = Some(error);
@@ -211,6 +212,33 @@ impl Deck {
             }
         }
         cx.notify();
+    }
+
+    /// Runs `json` only while the asked mark holds.
+    fn put_chart(&mut self, (tab, asked): (u64, Option<Marked>), json: String, cx: &mut Context<Self>) {
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<bool> {
+            // A queued click may mark another chart, or none.
+            let part = doc.sheets(worker)?.current;
+            let objects = ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS)?)?;
+            if marked(part, &objects) != asked {
+                return Ok(false);
+            }
+            worker.run(doc, "show.chart", &[&json])?;
+            Ok(true)
+        };
+        let then = move |deck: &mut Self, done: std::io::Result<bool>, _: &mut Window, cx: &mut Context<Self>| {
+            match done {
+                Ok(true) => {}
+                Ok(false) => {
+                    log::warn!("show: the chart mark changed before its write");
+                    let text = Deck::text(cx, "office.error.changed", &[]);
+                    deck.toast(text, Severity::Warning, cx)
+                }
+                Err(error) => deck.engine_failed(&error.to_string(), cx),
+            }
+            deck.force_reread(tab, cx);
+        };
+        self.write_in(tab, write, then, cx);
     }
 
     pub fn chart_dialog(&self, editing: &Editing, cx: &mut Context<Self>) -> AnyElement {

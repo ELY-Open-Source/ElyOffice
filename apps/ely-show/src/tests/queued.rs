@@ -4,7 +4,9 @@ use ely_lok::show::{GuideKind, Objects};
 
 use super::master::{rooted, said};
 use super::objects::blank;
+use super::slides::{in_window, type_in};
 use super::*;
+use crate::dialog::Dialog;
 
 /// The shown page's size and objects, from the kernel.
 fn kernel(cx: &mut TestAppContext, deck: &Entity<Deck>) -> ((i64, i64), Objects) {
@@ -56,7 +58,7 @@ fn slide_commands_queued_behind_the_master_view_change_nothing_and_say_so() {
         return;
     };
     let root = rooted(&mut cx, &deck);
-    let commands = ["slide.new", "slide.delete", "slide.hide"];
+    let commands = ["slide.insert", "slide.delete", "slide.hide"];
     // The strip still shows slides when these land.
     update(&mut cx, &deck, |deck, cx| {
         deck.toggle_masters(cx);
@@ -75,4 +77,96 @@ fn slide_commands_queued_behind_the_master_view_change_nothing_and_say_so() {
         slides.iter().filter(|slide| !slide.visible).count()
     });
     assert_eq!(hidden, 0, "no slide hid");
+}
+
+#[test]
+fn a_guide_drag_ends_when_its_tab_goes_behind() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.add_guide(true, cx));
+    let guides = kernel(&mut cx, &deck).1.guides;
+    assert_eq!(guides.len(), 1, "a guide to grab");
+    update(&mut cx, &deck, |deck, _| {
+        let tab = deck.core.active().expect("a tab");
+        let at = gpui::point(gpui::px(4.0), gpui::px(4.0));
+        deck.guide_drag = Some(crate::guides::Drag { tab, index: 0, guide: guides[0], at });
+    });
+    update(&mut cx, &deck, |deck, cx| deck.new_blank(cx));
+    settle(&cx, |app| deck.read(app).core.tabs.len() == 2);
+    update(&mut cx, &deck, |deck, cx| deck.add_guide(false, cx));
+    let (_, before) = kernel(&mut cx, &deck);
+    assert!(cx.update(|app| deck.read(app).guide_drag.is_none()), "the drag ended with its tab");
+    update(&mut cx, &deck, |deck, cx| deck.drop_guide(cx));
+    assert_eq!(kernel(&mut cx, &deck).1.guides, before.guides, "the other tab's guide stays");
+}
+
+#[test]
+fn a_chart_submitted_after_another_chart_got_marked_changes_none() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    let open = |app: &gpui::App| matches!(deck.read(app).dialog, Some(Dialog::Chart(_)));
+    update(&mut cx, &deck, |deck, cx| deck.ask_chart(cx));
+    settle(&cx, open);
+    update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    let (_, objects) = kernel(&mut cx, &deck);
+    let chart = objects.objects.iter().position(|object| object.kind == "chart").expect("a chart").to_string();
+    update(&mut cx, &deck, |deck, cx| deck.object_command("object.deselect", &["false"], cx));
+    quiet(&cx, &deck);
+    // A new chart's dialog, from a read with nothing marked.
+    update(&mut cx, &deck, |deck, cx| deck.ask_chart(cx));
+    settle(&cx, open);
+    let cell = cx.update(|app| match &deck.read(app).dialog {
+        Some(Dialog::Chart(editing)) => editing.table.as_ref().expect("a table").series[0].1[0].clone(),
+        _ => unreachable!("a chart dialog"),
+    });
+    type_in(&mut cx, &cell, "9");
+    update(&mut cx, &deck, |deck, cx| {
+        deck.object_command("object.select", &[&chart, "false"], cx);
+        deck.chart_asked(cx);
+    });
+    settle(&cx, |app| {
+        let text = Deck::text(app, "office.error.changed", &[]);
+        root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
+    });
+    let (_, objects) = kernel(&mut cx, &deck);
+    assert_eq!(objects.objects.iter().filter(|object| object.kind == "chart").count(), 1, "no chart added");
+    let first = cx.update(|app| {
+        let deck = deck.read(app);
+        let mut worker = deck.core.worker.lock().expect("the worker lock");
+        let read = worker.values(&deck.active_tab().expect("a tab").doc, ely_lok::sheet::CHART).expect("reads");
+        ely_lok::show::slide_chart(&read).expect("parses").expect("the marked chart").data.expect("a table").series[0].1[0]
+    });
+    assert_ne!(first, Some(9.0), "the marked chart kept its table");
+}
+
+#[test]
+fn a_timer_asked_behind_the_master_view_opens_nothing_and_says_so() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    // The strip still shows slides when the dialog is asked.
+    in_window(&mut cx, &deck, |deck, window, cx| {
+        deck.toggle_masters(cx);
+        deck.ask_timer(window, cx);
+    });
+    settle(&cx, |app| {
+        let text = Deck::text(app, "show.score.master", &[]);
+        root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
+    });
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no timer dialog");
+    assert_eq!(said(&mut cx, &root, "show.score.master"), 1, "said once");
 }

@@ -96,6 +96,7 @@ impl Host for Deck {
     }
 
     fn tab_shown(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.drop_drag_if(|tab| tab != id);
         if let Some(view) = self.tab(id).map(|tab| tab.view.clone()) {
             self.reread(id, &view, cx);
         }
@@ -105,6 +106,7 @@ impl Host for Deck {
     /// Its pictures stay with it; this window frees its copies.
     fn tab_leaving(&mut self, id: u64, _: &mut Context<Self>) {
         self.hand_pictures(id);
+        self.drop_drag_if(|tab| tab == id);
     }
 
     /// Its dialogs, preview and show serve the active tab.
