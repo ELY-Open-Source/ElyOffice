@@ -23,6 +23,10 @@ pub struct Said {
 
 /// How many last lines a relay keeps.
 const KEPT: usize = 20;
+/// The worker's record before its stack (`ely-lok`'s `fatal.rs`).
+const STACK_FOLLOWS: &str = "native stack follows";
+/// The most frames that worker prints.
+const FRAMES: usize = 64;
 
 impl Relay {
     /// After the worker exits: what it said last.
@@ -39,7 +43,8 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
     let last = Arc::new(Mutex::new(Said::default()));
     let kept = Arc::clone(&last);
     let thread = std::thread::spawn(move || {
-        let mut withheld = 0u64;
+        // Frames still due after the worker said a stack follows.
+        let (mut withheld, mut due) = (0u64, 0usize);
         let (mut reader, mut bytes) = (BufReader::new(stderr), Vec::new());
         loop {
             bytes.clear();
@@ -62,6 +67,9 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
                     said.error = Some(message.to_string());
                 }
             }
+            if record.is_some_and(|(_, _, message)| message == STACK_FOLLOWS) {
+                due = FRAMES;
+            }
             match (record, kernel(line)) {
                 (Some((level, target, message)), _) => {
                     log::log!(target: target, level, "{message}")
@@ -70,7 +78,10 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
                     log::log!(target: who, level, "{area} ({file}:{number}): {message}")
                 }
                 // A crash stack names code, never documents.
-                (None, None) if frame(line) => log::error!(target: who, "{line}"),
+                (None, None) if due > 0 && frame(line) => {
+                    due -= 1;
+                    log::error!(target: who, "{line}")
+                }
                 (None, None) => {
                     withheld += 1;
                     log::debug!(target: who, "native output withheld ({withheld} lines)");
@@ -135,7 +146,8 @@ fn glibc(line: &str) -> bool {
         return hex(address);
     }
     let call = head.strip_suffix(')').and_then(|head| head.rsplit_once('(')).map(|(_, call)| call);
-    call.is_some_and(|call| call.is_empty() || call.rsplit_once('+').is_some_and(|(_, offset)| hex(offset)))
+    // glibc writes `-0x` for an address before the symbol.
+    call.is_some_and(|call| call.is_empty() || call.rsplit_once(['+', '-']).is_some_and(|(_, offset)| hex(offset)))
 }
 
 #[cfg(test)]
@@ -234,10 +246,11 @@ mod tests {
     }
 
     /// Lines from a real SIGSEGV on Linux (R27.18, Omarchy).
-    const GLIBC: [&str; 4] = [
+    const GLIBC: [&str; 5] = [
         "/opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]",
         "/opt/ely/program/libmergedlo.so(+0x20f7dd2) [0x7f1d7b0f7dd2]",
         "/usr/lib/libc.so.6(__libc_start_main+0x89) [0x7f1d84e278b9]",
+        "/opt/ely/program/libmergedlo.so(_ZN3foo3barEv-0x10) [0x7f1d7c3f41db]",
         "[0x55f0a572b825]",
     ];
 
@@ -268,5 +281,19 @@ mod tests {
             "ERROR stack-test /usr/lib/libc.so.6(+0x27781) [0x7f1d84e27781]",
             "DEBUG stack-test native output withheld (1 lines)",
         ]);
+    }
+
+    #[test]
+    fn frame_shaped_text_passes_only_as_an_announced_stack() {
+        // Before any crash, and past the 64 frames after one.
+        let mut stderr = b"Budget total (note+0x12) [0x1f]\n[fatal ERROR ely_lok::worker::fatal] native stack follows\n".to_vec();
+        for at in 0..65 {
+            stderr.extend(format!("/lib/x.so(+0x{at:x}) [0x{at:x}]\n").into_bytes());
+        }
+        let heard = heard(stderr.leak(), "shape-test");
+        let frames = heard.iter().filter(|line| line.starts_with("ERROR")).count();
+        assert_eq!(frames, 64, "only the announced frames");
+        assert!(!heard.iter().any(|line| line.contains("Budget")), "{heard:?}");
+        assert_eq!(heard.last().map(String::as_str), Some("DEBUG shape-test native output withheld (2 lines)"));
     }
 }
