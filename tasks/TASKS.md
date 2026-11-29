@@ -1270,7 +1270,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.13 #155 ElyShow 自动页码：母版上的幻灯片编号字段；查 PPTX 有无零填充（无即答不做）、内核读写 `firstSlideNum` 否（不支持即答不做，不为它加补丁）；字体是普通文字属性
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
-- [ ] R27.14 组件库换到 23d5943（main，2026-11-29T05:01Z 首次扫到）：`SimpleGrid` 跨挂载保留测得的宽度、不画子项（`crates/ely-core/src/layout/grid.rs`）；改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，用到 `SimpleGrid` 的应用跑测试
+- [ ] R27.14 组件库换到 23d5943（main，2026-11-29T05:01Z 首次扫到）：`SimpleGrid` 跨挂载保留测得的宽度、不画子项（组件库 ely-core 的 layout/grid）；改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，用到 `SimpleGrid` 的应用跑测试
   - 扫描（05:01Z）：T 以来无新议题、新 PR、报告者留言；开着的 PR head：#150 a3b5e435、#153 ad36affd、#154 cc8298d0、#157 64ffd86f、#158 2241a934；`gpui-pre` 0.3.14 即最新
 
 §22 发布

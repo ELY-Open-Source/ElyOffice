@@ -15,7 +15,6 @@ const MOD1: i32 = 0x2000;
 const HOME: i32 = 1028;
 const DOWN: i32 = 1024;
 const RIGHT: i32 = 1027;
-const END: i32 = 1029;
 
 fn state<'a>(seen: &'a Events, uno: &str) -> Option<&'a str> {
     seen.states.iter().rev().find(|(name, _)| name == uno).map(|(_, value)| value.as_str())
