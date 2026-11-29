@@ -69,6 +69,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.data.columns", "Texte en colonnes…"),
     ("table.data.paste_values", "Coller les valeurs"),
     ("table.data.paste_formulas", "Coller les formules"),
+    ("table.data.paste_formats", "Coller la mise en forme"),
+    ("table.data.paste_transpose", "Transposer"),
     ("table.data.paste_foreign", "Coller les valeurs et Coller les formules prennent des cellules copiées dans ce classeur. Utilisez Coller pour d’autres contenus."),
     ("table.data.clipboard", "Le presse-papiers est illisible : {error}"),
     ("table.data.header", "La première ligne contient les en-têtes"),

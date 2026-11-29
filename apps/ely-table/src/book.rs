@@ -389,7 +389,13 @@ impl Book {
             .filter(|figures| !figures.is_empty())
             .map(|figures| crate::figures::label(figures, cx));
         let status = match figures {
-            Some(figures) => status.right(StatusBarItem::new("table-figures").label(figures)),
+            Some(figures) => {
+                let (this, copied) = (cx.entity(), figures.to_string());
+                let item = StatusBarItem::new("table-figures")
+                    .label(figures)
+                    .on_click(move |_, _, cx| this.update(cx, |book, cx| book.copy_figures(copied.clone(), cx)));
+                status.right(item)
+            }
             None => status,
         };
         status.when_some(self.zoom_control(cx), |status, zoom| status.right(zoom))

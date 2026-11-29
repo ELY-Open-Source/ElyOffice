@@ -191,6 +191,32 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command(
+        "paste.formats",
+        ".uno:InsertContents",
+        &[
+            Arg::Fixed("Flags", "string", "T"),
+            Arg::Fixed("FormulaCommand", "unsigned short", "0"),
+            Arg::Fixed("SkipEmptyCells", "boolean", "false"),
+            Arg::Fixed("Transpose", "boolean", "false"),
+            Arg::Fixed("AsLink", "boolean", "false"),
+            Arg::Fixed("MoveMode", "unsigned short", "4"),
+        ],
+        Check::Undoable,
+    ),
+    command(
+        "paste.transpose",
+        ".uno:InsertContents",
+        &[
+            Arg::Fixed("Flags", "string", "SVDFNT"),
+            Arg::Fixed("FormulaCommand", "unsigned short", "0"),
+            Arg::Fixed("SkipEmptyCells", "boolean", "false"),
+            Arg::Fixed("Transpose", "boolean", "true"),
+            Arg::Fixed("AsLink", "boolean", "false"),
+            Arg::Fixed("MoveMode", "unsigned short", "4"),
+        ],
+        Check::Undoable,
+    ),
+    command(
         "rules.validation",
         ".uno:Validation",
         &[Arg::Text("Rule")],

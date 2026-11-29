@@ -69,6 +69,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.data.columns", "Text to Columns…"),
     ("table.data.paste_values", "Paste Values"),
     ("table.data.paste_formulas", "Paste Formulas"),
+    ("table.data.paste_formats", "Paste Formatting"),
+    ("table.data.paste_transpose", "Transpose"),
     (
         "table.data.paste_foreign",
         "Paste Values and Paste Formulas take cells copied in this workbook. Use Paste for other content.",
@@ -262,6 +264,8 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.data.columns", "分列…"),
     ("table.data.paste_values", "粘贴为值"),
     ("table.data.paste_formulas", "粘贴为公式"),
+    ("table.data.paste_formats", "仅粘贴格式"),
+    ("table.data.paste_transpose", "转置"),
     (
         "table.data.paste_foreign",
         "粘贴为值和粘贴为公式只用于本工作簿复制的单元格；其他内容请用粘贴。",

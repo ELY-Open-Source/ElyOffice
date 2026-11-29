@@ -69,6 +69,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.data.columns", "텍스트 나누기…"),
     ("table.data.paste_values", "값 붙여넣기"),
     ("table.data.paste_formulas", "수식 붙여넣기"),
+    ("table.data.paste_formats", "서식만 붙여넣기"),
+    ("table.data.paste_transpose", "행/열 바꿈"),
     ("table.data.paste_foreign", "값 붙여넣기와 수식 붙여넣기는 이 통합 문서에서 복사한 셀을 받습니다. 다른 내용은 붙여넣기를 쓰십시오."),
     ("table.data.clipboard", "클립보드를 읽을 수 없습니다: {error}"),
     ("table.data.header", "첫 행은 머리글"),

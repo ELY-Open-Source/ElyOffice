@@ -1,8 +1,24 @@
 //! The kernel's status texts in the interface language (TABLE-03, 05).
 
-use gpui::{App, SharedString};
+use ely_gpui_component::primitives::Severity;
+use ely_office::prelude::*;
+use ely_platform::clipboard::{self, Clip};
+use gpui::{App, Context, SharedString};
 
 use crate::book::Book;
+
+impl Book {
+    /// Copies status-bar selection figures to the clipboard.
+    pub(crate) fn copy_figures(&self, text: String, cx: &mut Context<Self>) {
+        match clipboard::write(&Clip::Text(text)) {
+            Ok(()) => self.toast(Book::text(cx, "table.figure.copied", &[]), Severity::Info, cx),
+            Err(error) => {
+                let msg = Book::text(cx, "table.data.clipboard", &[("error", &format!("{error:#}"))]);
+                self.toast(msg, Severity::Danger, cx);
+            }
+        }
+    }
+}
 
 /// The kernel's figure names, in the order it writes them.
 const FIGURES: [(&str, &str); 7] = [

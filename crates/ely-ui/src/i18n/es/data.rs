@@ -72,6 +72,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.data.columns", "Texto en columnas…"),
     ("table.data.paste_values", "Pegar valores"),
     ("table.data.paste_formulas", "Pegar fórmulas"),
+    ("table.data.paste_formats", "Pegar formato"),
+    ("table.data.paste_transpose", "Transponer"),
     (
         "table.data.paste_foreign",
         "Pegar valores y Pegar fórmulas utilizan celdas copiadas de este libro. Use Pegar para otros contenidos.",

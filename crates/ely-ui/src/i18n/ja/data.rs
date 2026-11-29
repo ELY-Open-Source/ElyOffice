@@ -69,6 +69,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.data.columns", "区切り位置…"),
     ("table.data.paste_values", "値の貼り付け"),
     ("table.data.paste_formulas", "数式の貼り付け"),
+    ("table.data.paste_formats", "書式のみ貼り付け"),
+    ("table.data.paste_transpose", "行列を入れ替える"),
     ("table.data.paste_foreign", "値の貼り付けと数式の貼り付けは、このブックでコピーしたセルが対象です。その他の内容には貼り付けを使ってください。"),
     ("table.data.clipboard", "クリップボードを読み取れません: {error}"),
     ("table.data.header", "先頭行は見出し"),

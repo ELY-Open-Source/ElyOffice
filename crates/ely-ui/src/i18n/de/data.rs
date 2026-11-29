@@ -69,6 +69,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.data.columns", "Text in Spalten…"),
     ("table.data.paste_values", "Werte einfügen"),
     ("table.data.paste_formulas", "Formeln einfügen"),
+    ("table.data.paste_formats", "Formatierung einfügen"),
+    ("table.data.paste_transpose", "Transponieren"),
     ("table.data.paste_foreign", "Werte einfügen und Formeln einfügen nehmen Zellen, die in dieser Arbeitsmappe kopiert wurden. Für anderen Inhalt verwenden Sie Einfügen."),
     ("table.data.clipboard", "Die Zwischenablage ist nicht lesbar: {error}"),
     ("table.data.header", "Erste Zeile enthält Überschriften"),

@@ -12,7 +12,8 @@ use ely_gpui_component::{
 use ely_office::prelude::*;
 use gpui::{
     Action, AnyElement, App, AppContext as _, Context, Div, InteractiveElement as _, IntoElement,
-    Menu, MenuItem, ParentElement as _, Styled as _, Window, actions, div,
+    Menu, MenuItem, MouseButton, MouseDownEvent, ParentElement as _, Styled as _, Window, actions,
+    div,
 };
 
 use crate::book::Book;
@@ -129,6 +130,14 @@ impl Book {
         let add = IconButton::new("table-sheet-add", IconName::Plus)
             .tooltip(Book::text(cx, "table.sheet.add", &[]))
             .on_click(cx.listener(|book, _, _, cx| book.insert_sheet(cx)));
+        let tabs = div()
+            .debug_selector(|| "table-sheet-tabs".into())
+            .capture_any_mouse_down(cx.listener(|book, event: &MouseDownEvent, window, cx| {
+                if event.button == MouseButton::Left && event.click_count == 2 {
+                    book.ask_rename(window, cx);
+                }
+            }))
+            .child(tabs);
         ContextMenu::new("table-sheet-menu", popup(cx))
             .manual(self.sheet_menu)
             .child(div().flex().items_center().px_2().child(tabs).child(add))
