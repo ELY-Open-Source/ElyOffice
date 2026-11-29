@@ -209,3 +209,45 @@ fn a_search_leaves_a_saved_document_saved() {
     settled(&cx, &docs);
     assert_eq!(cx.update(|app| state(app)), "office.state.saved", "finding marked the file as edited");
 }
+
+#[test]
+fn replacing_one_far_down_keeps_the_view_there() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let filler = "<text:p>filler</text:p>".repeat(100);
+    let body = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cat</text:p>{filler}<text:p>cat</text:p>{filler}<text:p>cat</text:p></office:text></office:body></office:document>"#
+    );
+    let path = dir.path().join("far.fodt");
+    std::fs::write(&path, body).expect("the file writes");
+    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
+    settled(&cx, &docs);
+    with_window(&mut cx, &docs, |docs, window, cx| docs.on_find(&FindReplace, window, cx));
+    let query = finder(&cx, &docs, |finder| finder.query.clone());
+    cx.update(|app| query.update(app, |query, cx| query.set_text("cat", cx)));
+    settle(&cx, |app| total(app, &docs) == Some(3));
+    for at in [0, 1] {
+        cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
+        settle(&cx, |app| docs.read(app).core.finder.as_ref().is_some_and(|finder| finder.current == Some(at)));
+    }
+    let scroll = |app: &gpui::App| docs.read(app).active_tab().expect("a tab").view.read(app).scroll().1;
+    let there = cx.update(|app| scroll(app));
+    assert!(there > 20_000, "the second match is far down: {there}");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.core.finder.as_mut().expect("open").replace = Some(cx.new(|cx| TextInput::new(window, cx)));
+    });
+    let with = finder(&cx, &docs, |finder| finder.replace.clone().expect("a field"));
+    cx.update(|app| with.update(app, |with, cx| with.set_text("dog", cx)));
+    cx.update(|app| docs.update(app, |docs, cx| docs.replace(false, cx)));
+    settle(&cx, |app| total(app, &docs) == Some(2));
+    settled(&cx, &docs);
+    let after = cx.update(|app| scroll(app));
+    // The recount must not pull the view to the top.
+    assert!(after > there / 2, "the view went from {there} to {after}");
+}
