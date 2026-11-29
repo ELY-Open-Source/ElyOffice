@@ -1189,6 +1189,7 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 ## 2026-11-16 Linux 与 Windows 不出 ARM 构建（R20.2）
 
 - 用户定：#37 的 Windows arm64 与 Linux arm64 都不做。Windows 11 ARM 照常以 x64 模拟运行 x64 包。macOS 照旧出 arm64 与 Intel。
+- 2026-11-29（R27.6，#159）：@jcnowlin 再提 Windows arm64，称其 fork（github.com/jcnowlin/elyoffice）2026-10 已为 Windows ARM64 构建、在 Surface Pro X（Snapdragon SQ1）上原生运行，愿在实机上测发布候选版、愿为 release.yml 写 windows-arm64 任务。照本条答复并以 not planned 关闭；此提议记在此处，供用户重开时参考。
 
 ## 2026-11-16 不内置 S3 与 WebDAV（R20.25，#89）
 
