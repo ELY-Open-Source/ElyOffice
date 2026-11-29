@@ -1239,7 +1239,9 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 第 1、2 轮 FAIL，第 2 次打回后问顾问 (b)（外层判定太松，方向对）；第 3 轮 PASS（`tasks/reviews/R27.2-r1.md`–`r3.md`）
 
 §8 ElyDoc（查找在 `ely-lok`、`ely-office`，三个文档应用共用，DOC-12）
-- [ ] R27.3 PR #151 查找不算编辑：搜过的文档仍为已保存；带内核测试；真合并
+- [x] R27.3 PR #151 查找不算编辑：搜过的文档仍为已保存；带内核测试；真合并
+  - 签名合并提交 94168840（PR 的 9af1ab40）：`Input::edits` 的不算编辑列表加 `find.run`；已核其 `SearchItem.Command` 限 0–1（只找），替换（`find.replace`、`text.replace`）仍算编辑。另加真内核测试 `tests::find::a_search_leaves_a_saved_document_saved`（22efe288、002474f7）：打开已存 .fodt，搜索并跳到匹配，标签状态前后都是 `office.state.saved`
+  - Omarchy（严格模式）：ely-doc 203 过；只撤 input.rs 即败（`office.state.dirty`）；clippy 无新告警；本机 check.sh、deny.sh、panics.py 过。第 1 轮 FAIL（测试未查用户看到的状态），第 2 轮 PASS（`tasks/reviews/R27.3-r1.md`、`r2.md`）
 - [ ] R27.4 PR #150 查找到的匹配靠边时居中，匹配以强调色画：查逐个替换后重新计数时视图是否跳回首个匹配；ElyTable 也核；带内核测试；真合并
 
 §4 平台与安装
