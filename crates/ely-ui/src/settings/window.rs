@@ -5,13 +5,13 @@ use ely_gpui_component::{
     layout::ScrollArea,
     forms::{FontPicker, Input, InputEvent, Switch, TextInput},
     primitives::{IconName, Severity},
-    settings::{self as kit, SettingsLayout, SettingsRow, SettingsSection, ThemeSelector},
+    settings::{SettingsLayout, SettingsRow, SettingsSection},
     theme::ActiveTheme as _,
 };
 use ely_platform::{
     AppId,
     settings::{
-        ALWAYS_SCROLLBARS, APPEARANCE, AUTHOR, Appearance, CHECK_UPDATES, MOTION, Motion, OMARCHY_SYNC, Store, UI_FONT, word,
+        ALWAYS_SCROLLBARS, AUTHOR, CHECK_UPDATES, MOTION, Motion, OMARCHY_SYNC, Store, UI_FONT, word,
     },
 };
 use gpui::{
@@ -212,27 +212,13 @@ impl SettingsView {
 
     fn general(&self, cx: &gpui::App) -> SettingsSection {
         let shared = current(cx);
-        let appearance = match shared.appearance {
-            Appearance::System => kit::Appearance::System,
-            Appearance::Light => kit::Appearance::Light,
-            Appearance::Dark => kit::Appearance::Dark,
-        };
-        let theme = ThemeSelector::new("settings-appearance", appearance, |chosen, _, cx| {
-            let chosen = match chosen {
-                kit::Appearance::System => Appearance::System,
-                kit::Appearance::Light => Appearance::Light,
-                kit::Appearance::Dark => Appearance::Dark,
-            };
-            set(APPEARANCE, word(&Appearance::ALL, &chosen).into(), cx);
-        });
         let language = div().debug_selector(|| "settings-language".into()).w_full().max_w_64().child(super::picks::language(shared.language, cx));
         let motion = choices("settings-motion", &Motion::ALL, &shared.motion, |choice, cx| match choice {
             Motion::System => text(cx, "settings.motion.system", &[]),
             Motion::Reduced => text(cx, "settings.motion.reduce", &[]),
             Motion::Full => text(cx, "settings.motion.full", &[]),
         }, MOTION, cx);
-        let section = SettingsSection::new(text(cx, "settings.general", &[]))
-            .row(SettingsRow::new(text(cx, "settings.appearance", &[])).control(theme))
+        let section = super::theme_ui::rows(SettingsSection::new(text(cx, "settings.general", &[])), self.app, cx)
             .row(
                 SettingsRow::new(text(cx, "settings.language", &[]))
                     .description(text(cx, "settings.language.next", &[]))

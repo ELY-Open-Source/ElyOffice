@@ -1,34 +1,47 @@
 use ely_gpui_component::theme::{ActiveTheme as _, Mode, Theme};
-use ely_platform::settings::{Appearance, Shared, UI_TEXT_SIZES};
+use ely_platform::settings::{Appearance, Shared, ThemePreset, UI_TEXT_SIZES};
 use ely_platform::{accessibility, env, omarchy_current_dir};
 use gpui::{App, Global, SharedString, Window, WindowAppearance};
 
 pub mod omarchy;
+pub mod presets;
 mod watch;
 
 use omarchy::OmarchyTheme;
 
-/// `omarchy_sync` lets System follow Omarchy where present.
+/// Effective theme settings for this app.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ThemeSettings {
+    pub preset: ThemePreset,
     pub appearance: Appearance,
     pub omarchy_sync: bool,
 }
 
 impl ThemeSettings {
-    /// The settings, then `ELY_APPEARANCE` and `ELY_OMARCHY_SYNC` over them.
-    fn of(shared: &Shared) -> Self {
+    /// App override or shared settings, then env overrides.
+    fn of(shared: &Shared, effective: (ThemePreset, Appearance)) -> Self {
+        let preset = match env::value("ELY_THEME").as_deref() {
+            Some(word) => match ThemePreset::of(word) {
+                Some(chosen) => chosen,
+                None => {
+                    log::warn!("theme: ELY_THEME={word} is unknown, ignored");
+                    effective.0
+                }
+            },
+            None => effective.0,
+        };
         let appearance = match env::value("ELY_APPEARANCE").as_deref() {
             Some("light") => Appearance::Light,
             Some("dark") => Appearance::Dark,
             Some("system") => Appearance::System,
-            None => shared.appearance,
+            None => effective.1,
             Some(other) => {
                 log::warn!("theme: ELY_APPEARANCE={other} is not system, light or dark, ignored");
-                shared.appearance
+                effective.1
             }
         };
         Self {
+            preset,
             appearance,
             omarchy_sync: env::flag("ELY_OMARCHY_SYNC").unwrap_or(shared.omarchy_sync),
         }
@@ -54,7 +67,7 @@ pub fn install(cx: &mut App) {
     text(cx);
     motion(cx);
     scrollbars(cx);
-    cx.set_global(ThemeSettings::of(crate::settings::current(cx)));
+    cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
     cx.set_global(OmarchyState::default());
     match omarchy_current_dir() {
         Some(dir) => watch::start(dir, cx),
@@ -68,7 +81,7 @@ pub(crate) fn settings_changed(cx: &mut App) {
     text(cx);
     motion(cx);
     scrollbars(cx);
-    cx.set_global(ThemeSettings::of(crate::settings::current(cx)));
+    cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
     apply(cx, false);
 }
 
@@ -142,9 +155,11 @@ fn apply(cx: &mut App, at_once: bool) {
         }
     };
 
-    if let Some(theme) =
-        omarchy.filter(|_| settings.appearance == Appearance::System && settings.omarchy_sync)
-    {
+    if let Some(theme) = omarchy.filter(|_| {
+        settings.preset == ThemePreset::Default
+            && settings.appearance == Appearance::System
+            && settings.omarchy_sync
+    }) {
         let other = if theme.mode == Mode::Dark {
             Mode::Light
         } else {
@@ -162,8 +177,8 @@ fn apply(cx: &mut App, at_once: bool) {
         return;
     }
 
-    Theme::set_palette(Mode::Light, None, cx);
-    Theme::set_palette(Mode::Dark, None, cx);
+    Theme::set_palette(Mode::Light, presets::palette(settings.preset, Mode::Light), cx);
+    Theme::set_palette(Mode::Dark, presets::palette(settings.preset, Mode::Dark), cx);
     let mode = match settings.appearance {
         Appearance::System => {
             cx.set_window_appearance(None);
@@ -179,6 +194,7 @@ fn apply(cx: &mut App, at_once: bool) {
         }
     };
     set_mode(mode, cx);
+    log::info!("theme: preset {} applied, {:?}", settings.preset.word(), mode);
 }
 
 fn window_appearance(mode: Mode) -> WindowAppearance {
