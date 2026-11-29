@@ -12,18 +12,24 @@ fail() {
 }
 
 strings=$root/packaging/windows/strings.nsh
+eight='ENGLISH|SIMPCHINESE|SPANISHINTERNATIONAL|FRENCH|GERMAN|JAPANESE|KOREAN|VIETNAMESE'
+# A line of any other form fails, unread or not.
+form='^$|^;|^!insertmacro MUI_LANGUAGE "[A-Za-z]+"$|^LangString [A-Za-z][A-Za-z0-9_]* \$\{LANG_('"$eight"')\} ".*[^[:space:]"].*"$'
+odd=$(grep -nvE "$form" "$strings") && fail "strings.nsh has lines of no known form: $odd"
+[ $? -eq 1 ] || fail "strings.nsh cannot be read"
 mapfile -t langs < <(sed -n 's/^!insertmacro MUI_LANGUAGE "\(.*\)"$/\1/p' "$strings")
 [ "${langs[0]}" = English ] || fail "English is not first, so it is not the fallback"
 [ "${langs[*]}" = "English SimpChinese SpanishInternational French German Japanese Korean Vietnamese" ] ||
   fail "the setup's languages are not the apps' eight: ${langs[*]}"
-for key in $(awk '$1 == "LangString" { print $2 }' "$strings" | sort -u); do
-  for lang in "${langs[@]}"; do
-    [ "$(grep -c "^LangString $key \${LANG_${lang^^}} " "$strings")" -eq 1 ] || fail "$key has no single $lang text"
-    grep -q "^LangString $key \${LANG_${lang^^}} \"[^\"]" "$strings" || fail "$key has an empty $lang text"
-  done
-done
-for key in $(grep -ohP '\$\(\K\w+(?=\))' "$root"/packaging/windows/*.ns?); do
-  grep -q "^LangString $key " "$strings" || fail "$key is used but has no text"
+keys=$(sed -n 's/^LangString \([^ ]*\) .*/\1/p' "$strings" | sort -u)
+texts=$(grep -c '^LangString ' "$strings")
+pairs=$(sed -n 's/^LangString \([^ ]*\) \([^ ]*\) .*/\1 \2/p' "$strings" | sort -u | wc -l)
+count=$(wc -w <<<"$keys")
+[ "$count" -gt 0 ] && [ "$texts" -eq $((count * 8)) ] && [ "$pairs" -eq "$texts" ] ||
+  fail "$texts texts for $count keys: each key needs one text in each of eight languages"
+used=$(grep -ohP '\$\(\K[^)^][^)]*(?=\))' "$root"/packaging/windows/*.ns?) || fail "the setup scripts use no texts, or cannot be read"
+for key in $(sort -u <<<"$used"); do
+  grep -qx "$key" <<<"$keys" || fail "$key is used but has no text"
 done
 
 command -v makensis >/dev/null || {
