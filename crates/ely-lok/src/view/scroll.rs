@@ -78,10 +78,10 @@ impl LokView {
         }
     }
 
-    /// Marks whether a find box searches this view.
-    pub fn set_finding(&mut self, on: bool, cx: &mut Context<Self>) {
-        if self.finding != on {
-            self.finding = on;
+    /// Marks whether the last input was a find step.
+    pub fn set_stepped(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.stepped != on {
+            self.stepped = on;
             cx.notify();
         }
     }

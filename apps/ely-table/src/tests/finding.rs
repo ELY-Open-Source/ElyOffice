@@ -1,4 +1,4 @@
-//! Found cells paint as found while the box is open.
+//! A find step's cell paints as found until other input.
 
 use super::data::quiet;
 use super::*;
@@ -33,8 +33,19 @@ fn neighbouring_found_cells_paint_as_found_until_the_box_closes() {
     settle(&cx, |app| book.read(app).core.finder.as_ref().is_some_and(|finder| finder.all.len() == 2));
     quiet(&cx, &book);
     let found = |app: &gpui::App| book.read(app).active_tab().expect("a tab").view.read(app).selects_found();
-    // Calc selects both hits as one merged rectangle.
-    settle(&cx, |app| found(app));
+    let step = |cx: &mut TestAppContext, at: usize| {
+        update(cx, &book, |book, cx| book.step(true, cx));
+        settle(cx, |app| book.read(app).core.finder.as_ref().is_some_and(|finder| finder.current == Some(at)));
+        quiet(cx, &book);
+    };
+    assert!(!cx.update(|app| found(app)), "a count alone paints no match");
+    step(&mut cx, 0);
+    assert!(cx.update(|app| found(app)), "the stepped-to cell paints as found");
+    // Any other input makes the selection plain again.
+    update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["A1:A2"], cx));
+    quiet(&cx, &book);
+    assert!(!cx.update(|app| found(app)), "a chosen range paints as found");
+    step(&mut cx, 1);
     cx.update_window(window.into(), |_, window, app| book.update(app, |book, cx| book.close_find(window, cx)))
         .expect("the window lives");
     assert!(!cx.update(|app| found(app)), "the closed box still paints its matches");

@@ -81,9 +81,9 @@ impl LokView {
         &self.selection
     }
 
-    /// Whether an open find box's matches are what's selected.
+    /// Whether the selection is what a find step chose.
     pub fn selects_found(&self) -> bool {
-        self.finding && !self.selection.is_empty() && self.selection.iter().all(|rect| covered(*rect, &self.search.1))
+        self.stepped && !self.selection.is_empty()
     }
 
     /// The last search's count and matches.
@@ -122,31 +122,5 @@ impl LokView {
     /// Whether the clipboard `html` is this view's last copy.
     pub fn holds_copy(&self, html: &str) -> bool {
         super::clip::mark_of(html).is_some_and(|mark| self.copied.as_deref() == Some(mark))
-    }
-}
-
-/// Whether the matches fill `rect`; Calc merges neighbouring cells.
-fn covered((x, y, w, h): Rect, found: &[Rect]) -> bool {
-    // Calc leaves a twip between neighbouring cells.
-    let overlap = |&(fx, fy, fw, fh): &Rect| {
-        let wide = (x + w).min(fx + fw + 1) - x.max(fx);
-        let tall = (y + h).min(fy + fh + 1) - y.max(fy);
-        i64::from(wide.max(0)) * i64::from(tall.max(0))
-    };
-    found.iter().map(overlap).sum::<i64>() >= i64::from(w) * i64::from(h)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::covered;
-
-    #[test]
-    fn neighbouring_matches_cover_their_merged_selection() {
-        // What Calc reports for hits in A1 and A2.
-        let cells = [(0, 0, 1279, 255), (0, 256, 1279, 255)];
-        assert!(covered((0, 0, 1279, 511), &cells));
-        assert!(covered((0, 256, 1279, 255), &cells));
-        assert!(!covered((0, 0, 1279, 767), &cells), "a row past the matches");
-        assert!(!covered((0, 0, 1279, 255), &[]));
     }
 }

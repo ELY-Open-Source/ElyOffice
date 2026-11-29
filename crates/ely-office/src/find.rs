@@ -64,10 +64,8 @@ pub trait Finding: Host<Engine = crate::Lok> {
         if let Some(finder) = open.filter(|finder| finder.tab == tab.id) {
             return window.focus(&finder.query.focus_handle(cx), cx);
         }
-        let (id, seen, view) = (tab.id, tab.view.read(cx).search().0, tab.view.clone());
-        let edited = view.read(cx).edited();
-        self.end_finding(cx);
-        view.update(cx, |view, cx| view.set_finding(true, cx));
+        let (id, seen) = (tab.id, tab.view.read(cx).search().0);
+        let edited = tab.view.read(cx).edited();
         let query = cx.new(|cx| TextInput::new(window, cx));
         let subscription = cx.subscribe(&query, |host, _, event, cx| match event {
             InputEvent::Changed => host.count_matches(cx),
@@ -178,6 +176,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             finder.queued.clear();
         }
         let Some(values) = self.search_values(cx, "1", false) else {
+            self.mark_stepped(false, cx);
             if let Some(finder) = self.core_mut().finder.as_mut() {
                 finder.all.clear();
                 finder.current = None;
@@ -207,6 +206,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
                 self.search_leaves(cx);
             }
             self.run_search("find.run", values, Some(Asked::Step), cx);
+            // A step with no matches leaves the old selection.
+            let found = self.core().finder.as_ref().is_some_and(|finder| !finder.all.is_empty());
+            self.mark_stepped(found, cx);
         }
     }
 
@@ -326,16 +328,16 @@ pub trait Finding: Host<Engine = crate::Lok> {
         self.toast(text, severity, cx);
     }
 
-    /// The searched view paints its selection plainly again.
-    fn end_finding(&self, cx: &mut Context<Self>) {
+    /// Marks whether the searched view's selection is a find step's.
+    fn mark_stepped(&self, on: bool, cx: &mut Context<Self>) {
         let Some(view) = self.core().finder.as_ref().and_then(|finder| self.tab(finder.tab)).map(|tab| tab.view.clone()) else {
             return;
         };
-        view.update(cx, |view, cx| view.set_finding(false, cx));
+        view.update(cx, |view, cx| view.set_stepped(on, cx));
     }
 
     fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.end_finding(cx);
+        self.mark_stepped(false, cx);
         self.core_mut().finder = None;
         if let Some(tab) = self.active_tab() {
             window.focus(&tab.view.read(cx).focus_handle().clone(), cx);
