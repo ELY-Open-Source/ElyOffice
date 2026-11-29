@@ -1,6 +1,5 @@
 //! The shown slide at a size: transition, effects, black, laser.
 
-use ely_gpui_component::theme::ActiveTheme as _;
 use gpui::{AnyElement, App, IntoElement, ParentElement as _, Pixels, Styled as _, div, px};
 
 use super::{Show, steps};
@@ -59,7 +58,7 @@ pub fn stage(show: &Show, me: &gpui::Entity<Show>, (w, h): (Pixels, Pixels), cx:
                 .top(h * y - side / 2.0)
                 .size(side)
                 .rounded_full()
-                .bg(cx.theme().palette().danger)
+                .bg(super::skin::palette().danger)
         });
     let video = show.media_frame().map(|(frame, (x, y, vw, vh))| {
         crate::media::video(frame, (gpui::point(w * x, h * y), gpui::point(w * vw, h * vh)))
