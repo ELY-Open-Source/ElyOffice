@@ -1306,6 +1306,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 查得：PPTX 的 `a:fld type="slidenum"` 与 ODF 的 `text:page-number` 都无补零写法；内核 oox 只在记号表里有 `firstSlideNum`，导入导出都不读写。故只做页码字段，补零、起始页码与模板字符串答不做（decisions）
   - 新命令 `slide.number`（`.uno:InsertPageField`，一步撤销，命令计数 300）；母版视图“添加文字”旁加“添加页码”，与徽标、文字同走 `stamp_masters`（`Mark::Number`），按执行时各母版的页面尺寸放到所选角落。内核在没有文字编辑时把框放在窗口中心（可在页外），由应用移到角落。文案与帮助两行、#155 的回复由 writer 写
   - 测试：带内核 `a_slide_number_on_a_master_is_one_step_and_survives_pptx`（一步撤销、存 fodp 多一个字段、存 pptx 再开时每个母版各一个、撤销后复原）；`a_slide_number_shows_each_slide_its_own_and_stays_saved`（odp、pptx 存后重开，两页左下角都有字且彼此不同，实看为 1 与 2）。Omarchy（ab19f7fc）：内核 show 13、命令计数、ely-show 182、ely-ui 126 全过；7877（bb939d07）：内核 show 13、命令计数、ely-show 181、ely-ui 123 全过
+  - 第 1 轮 FAIL（`tasks/reviews/R27.13-r1.md`）：母版上的文字框正在编辑时，页码插进原框，`made` 把原框当新框移走。改法：每个标记在插入前先结束文字编辑并取消选中（`object.deselect`，补丁 0027 的 `SdrEndTextEdit`），文字粘贴同受此害一并修；`made` 要求恰好选中一个、不在编辑的框，否则报错。测试 `a_mark_queued_behind_a_text_edit_gets_its_own_box`（同一次更新里先进标题的文字编辑、再加页码：页码独占一框，占位符不动，角落有字）；去掉取消选中即失败。Omarchy：内核 show 13、命令计数、ely-show 183、ely-ui 126 全过；7877：内核 show 13、命令计数、ely-show 182、ely-ui 123 全过
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 - [ ] R27.14 组件库换到 23d5943（main，2026-11-29T05:01Z 首次扫到）：`SimpleGrid` 跨挂载保留测得的宽度、不画子项（组件库 ely-core 的 layout/grid）；改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，用到 `SimpleGrid` 的应用跑测试

@@ -88,6 +88,8 @@ fn logo_size((pixels_w, pixels_h): (u32, u32), (slide_w, slide_h): (i64, i64)) -
 fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner) -> io::Result<()> {
     // The size as this master has it now.
     let slide = crate::design::mm100(doc.size(worker)?);
+    // An open text edit would take the mark.
+    worker.run(doc, "object.deselect", &["false"])?;
     let size = match mark {
         Mark::Logo(png, pixels) => {
             // Bytes read once; the lock never waits on a disk.
@@ -111,11 +113,13 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner) -> io::Res
     worker.run(doc, "object.move", &[&twips(x).to_string(), &twips(y).to_string()])
 }
 
-/// The size of the box just made, which ends marked.
+/// The new box's size; it ends marked alone.
 fn made(worker: &mut Worker, doc: &Doc) -> io::Result<(i64, i64)> {
     let read = show::objects(&worker.values(doc, show::OBJECTS)?)?;
-    let made = read.selection.ok_or_else(|| io::Error::other("the mark made no box"))?;
-    Ok((made.rect.2, made.rect.3))
+    match read.selection {
+        Some(made) if made.count == 1 && !made.editing => Ok((made.rect.2, made.rect.3)),
+        marked => Err(io::Error::other(format!("the mark made no box of its own: {marked:?}"))),
+    }
 }
 
 /// Runs `each` on every master, as the kernel stands now.

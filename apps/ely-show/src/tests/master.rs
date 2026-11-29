@@ -425,3 +425,34 @@ fn a_slide_number_shows_each_slide_its_own_and_stays_saved() {
         assert_ne!(left_corner(&slides[0]), left_corner(&slides[1]), "{format}: each its own");
     }
 }
+
+#[test]
+fn a_mark_queued_behind_a_text_edit_gets_its_own_box() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    let held = placeholders(&mut cx, &deck);
+    let before = left_corner(&picture(&mut cx, &deck, 0));
+    update(&mut cx, &deck, |deck, cx| {
+        // The title's text opens just ahead of the number.
+        deck.design_command("object.edit", &["0", "false", "true"], cx);
+        let id = deck.core.active().expect("a tab");
+        deck.stamp_masters(id, Mark::Number, Corner::BottomLeft, cx)
+    });
+    quiet(&cx, &deck);
+    let marked = cx.update(|app| {
+        let deck = deck.read(app);
+        let doc = &deck.active_tab().expect("a tab").doc;
+        let mut worker = deck.core.worker.lock().expect("the worker lock");
+        let read = worker.values(doc, ely_lok::show::OBJECTS).expect("objects");
+        ely_lok::show::objects(&read).expect("parses").selection.expect("the number's box")
+    });
+    assert!(marked.count == 1 && !marked.editing, "{marked:?}");
+    assert_eq!(placeholders(&mut cx, &deck), held, "the title stays put");
+    assert_ne!(left_corner(&picture(&mut cx, &deck, 0)), before, "the number sits in the corner");
+}
