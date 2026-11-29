@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-29T19:00:40Z
+上次扫描：2026-11-29T19:33:30Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1347,6 +1347,11 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
     - 记分牌测试只走了“关闭”：改为两轮，“关闭”与选中另一张表（改链）各一次
   - 新测试：`tests/queued.rs` 的 `a_chart_inserted_after_a_slide_switch_puts_nothing_in`（插入对话框开着时点缩略图切页再提交：两页都没有图表、提示）；记分牌测试两轮各用一份新演示（同一份里第二轮的“显示第 2 页”不触发重读）
   - Omarchy：全部 `ely-lok`、`ely-table` 过（与 ely-show 合计 794 个，只差记分牌测试，已改）；ely-show 194 全过；去掉图表的页核对、去掉确认核对，两条新测试皆败（改链一轮单独跑亦败）。7877 仍握手即断
+  - 第 4 轮 FAIL 三项（`tasks/reviews/R27.16-r4.md`）：
+    - 切走再切回会清掉选中，版本与页不变，编辑变插入：对话框另记内核当时选中的图表（`.uno:Chart` 的名字，无则插入），写入的同一次 worker 操作里版本、页、选中图表三者都相同才写
+    - 插入还是编辑按 `.uno:SlideObjects` 的对象表判断，母版视图下那张表是普通页的，母版上选中的图表判成未选：改为按 `.uno:Chart`（内核自己的选中）定模式；打开时仍以对象表核对所读选中与界面所见一致
+    - 记分牌测试补每页对象数：移页前三页都有对象，拒绝后按移动后的次序逐页相同
+  - 新测试（`tests/queued.rs`）：`a_chart_edited_after_leaving_its_slide_and_coming_back_changes_none`、`a_chart_marked_on_a_master_opens_for_editing`
 - [ ] R27.17 #160 ElyMail 添加 Microsoft 账号时“发信服务器拒绝登录”（MAIL-01、MAIL-02，报告者 The10thHelium，2026-11-29T11:49Z，附诊断文件与截图）：OAuth 后收信成功、SMTP 认证被拒；照报告复现，查 Outlook.com SMTP 的 XOAUTH2 作用域、用户名与服务端条件（如账户未开 SMTP AUTH），按根因修或在界面说明须改的账户设置；报告者另提“收信成功即可加账号、发信失败给警示”——与 PRD“连通性检查”与 MAIL-07 发送结果核对后定，记 decisions
 - [ ] R27.18 worker 崩溃时 Linux 的原生栈不进日志：`crates/ely-ipc/src/relay.rs` 的 `frame` 只认 macOS 的“序号 库 0x地址”，glibc `backtrace_symbols_fd` 的“路径(符号+0x偏移) [0x地址]”被当作原生输出隐去（R27.12 查崩溃时实测 45 行全被隐去）；Windows 的格式一并核。加单测，用真崩溃核日志里有栈
 - [ ] R27.19 PR #161（OmarGonD，2026-11-29T13:28Z，head cf621c20）Doc、Table、Show 的起始页与最近文件，加右侧工具面板的隐藏与靠右边缘悬停展开：对照 PRD“应用偏好”（各应用独立保存最近文件，数据只在 `ely_platform::data_dir`）、PERF-01（无文件冷启动）与动效规则（每段不超过 220 毫秒、减少动效与软件渲染下静止）核；起始页与悬停抽屉属新界面，文案（八种语言）交 writer 重写；最近文件写盘在后台、跨窗口同步、失效清理各配测试；悬停展开与组件库的 `layout::Dock`、`shell` 面板能否复用先查，能复用即回组件库；真合并
@@ -1362,6 +1367,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.28 #167 标题栏几乎空白，要求可隐藏（报告者 Yalyenea，2026-11-29T18:46Z，未指明应用与平台）：窗口外壳为组件库 `shell::TitleBar`，Windows、Linux 上它画窗口按钮并承担拖动与经 `shell::guard_close` 的关窗询问，macOS 上留红绿灯；先查八个应用的标题栏实际放了什么、各平台隐藏后拖动、关窗、最大化与 Omarchy（Hyprland 无装饰）的行为，再定做法（设置开关，或把标签条并进标题栏让空白消失），取推荐项记 decisions；通用交互回组件库；设置与提示文案交 writer；三端实测
   - 扫描（19:00Z）：新议题 #167（R27.28）；无报告者新留言；PR head 未变（#161 cf621c20、#162 5d33fdcd、#163 a417b266、#164 ea3e49c6、#165 b4005fe8）；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.16，本次扫描只在本地提交，随其过审后一起推送
 - [ ] R27.29 按对象编号写的命令在切页后落到别的页（R27.16 第 3 轮查出）：`object.select`、`guide.move` 等带 `Index` 的命令经 `run_in` 绑在最新读法上，内核只核版本；缩略图切页（`Input::Part` → `SHOW_SHEET`）不涨版本，切页后、重读前发出的对象编号会指到新页的对象。不能让切页一律涨版本（按幻灯片号、工作表号写的命令会被误拒，R27.16 实测）。查做法：读法带上所示页、按页相关的参数核页，或对象命令随所示页一起核；配“切页后立即按旧编号操作”的测试，ElyShow 与 ElyTable 都核
+- [ ] R27.30 PR #168（OmarGonD，2026-11-29T19:20Z，head 826444d1）ElyTable 表格左上角“全选”按钮、活动行列表头高亮、选中多列或多行时一起拖宽并显示实时厘米标记、填充柄向上向左的预览框修正与双击填充柄自动填到相邻列数据末尾：对照 PRD 的 Table 表格操作一节与 `apps/ely-table` 现有的选区、拖宽与填充逻辑核；新命令（`columns.width_selected`、`rows.height_selected`）须在 `ely_lok::commands::COMMANDS` 里并改命令计数；拖宽与预览在界面线程不等内核（PERF），动效规则核；双击填充的“复制还是序列”与 Excel 对照配带内核测试；按钮的无障碍名与提示交 writer 重写（八种语言）；Omarchy 与 7877 跑 `ely-table`；真合并
+  - 扫描（19:33Z）：新 PR #168（R27.30）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.16，本次扫描只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
