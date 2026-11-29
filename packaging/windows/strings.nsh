@@ -10,7 +10,7 @@
 
 LangString Where ${LANG_ENGLISH} "New apps each go in their own folder inside this one; installed apps update where they are."
 LangString Where ${LANG_SIMPCHINESE} "新装的应用各放在此文件夹下自己的子文件夹里；已装的应用在原处升级。"
-LangString Where ${LANG_SPANISHINTERNATIONAL} "Cada app nueva va en su propia subcarpeta de esta carpeta; las ya instaladas se actualizan donde están."
+LangString Where ${LANG_SPANISHINTERNATIONAL} "Cada aplicación nueva va en su propia subcarpeta de esta carpeta; las ya instaladas se actualizan donde están."
 LangString Where ${LANG_FRENCH} "Chaque nouvelle application va dans son propre sous-dossier ; les applications installées sont mises à jour sur place."
 LangString Where ${LANG_GERMAN} "Neue Apps kommen jeweils in einen eigenen Unterordner; installierte Apps werden an ihrem Ort aktualisiert."
 LangString Where ${LANG_JAPANESE} "新しいアプリはこのフォルダー内のそれぞれのサブフォルダーに入り、インストール済みのアプリはその場で更新されます。"
@@ -19,7 +19,7 @@ LangString Where ${LANG_VIETNAMESE} "Mỗi ứng dụng mới nằm trong một 
 
 LangString DeleteData ${LANG_ENGLISH} "Also delete the cache, accounts and local history of the apps you remove? Your documents stay."
 LangString DeleteData ${LANG_SIMPCHINESE} "同时删除卸下的应用的缓存、账号与本地历史吗？你的文档不受影响。"
-LangString DeleteData ${LANG_SPANISHINTERNATIONAL} "¿Eliminar también la caché, las cuentas y el historial local de las apps que quita? Sus documentos se conservan."
+LangString DeleteData ${LANG_SPANISHINTERNATIONAL} "¿Eliminar también la caché, las cuentas y el historial local de las aplicaciones que quita? Sus documentos se conservan."
 LangString DeleteData ${LANG_FRENCH} "Supprimer aussi le cache, les comptes et l’historique local des applications retirées ? Vos documents sont conservés."
 LangString DeleteData ${LANG_GERMAN} "Auch Cache, Konten und lokalen Verlauf der entfernten Apps löschen? Ihre Dokumente bleiben erhalten."
 LangString DeleteData ${LANG_JAPANESE} "削除するアプリのキャッシュ、アカウント、ローカル履歴も削除しますか？ ドキュメントは残ります。"
@@ -159,7 +159,7 @@ LangString Unstopped ${LANG_FRENCH} "Impossible d’arrêter les moteurs en veil
 LangString Unstopped ${LANG_GERMAN} "Die Engines von Ely Office im Leerlauf ließen sich nicht beenden; nichts wurde geändert:"
 LangString Unstopped ${LANG_JAPANESE} "Ely Office の待機中のエンジンを停止できないため、何も変更していません："
 LangString Unstopped ${LANG_KOREAN} "Ely Office의 대기 중인 엔진을 중지할 수 없어 아무것도 변경하지 않았습니다:"
-LangString Unstopped ${LANG_VIETNAMESE} "Không thể dừng các engine đang chờ của Ely Office; chưa có gì thay đổi:"
+LangString Unstopped ${LANG_VIETNAMESE} "Không thể dừng các bộ máy đang chờ của Ely Office; chưa có gì thay đổi:"
 
 LangString Unwarmed ${LANG_ENGLISH} "Ely Office is installed, but its idle engines did not start; documents open slower:"
 LangString Unwarmed ${LANG_SIMPCHINESE} "Ely Office 已装好，但空闲引擎没起来，打开文档会慢一些："
@@ -168,7 +168,7 @@ LangString Unwarmed ${LANG_FRENCH} "Ely Office est installé, mais ses moteurs e
 LangString Unwarmed ${LANG_GERMAN} "Ely Office ist installiert, aber die Engines im Leerlauf sind nicht gestartet; Dokumente öffnen sich langsamer:"
 LangString Unwarmed ${LANG_JAPANESE} "Ely Office はインストールされましたが、待機エンジンを起動できませんでした。ドキュメントを開くのが遅くなります："
 LangString Unwarmed ${LANG_KOREAN} "Ely Office가 설치되었지만 대기 엔진이 시작되지 않아 문서가 느리게 열립니다:"
-LangString Unwarmed ${LANG_VIETNAMESE} "Đã cài Ely Office, nhưng các engine chờ không khởi động được; tài liệu sẽ mở chậm hơn:"
+LangString Unwarmed ${LANG_VIETNAMESE} "Đã cài Ely Office, nhưng các bộ máy đang chờ không khởi động được; tài liệu sẽ mở chậm hơn:"
 
 LangString Unrun ${LANG_ENGLISH} "Ely Office is installed, but its start at login could not be written or removed:"
 LangString Unrun ${LANG_SIMPCHINESE} "Ely Office 已装好，但登录后自启的登记写不进或删不掉："
