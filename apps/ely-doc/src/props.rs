@@ -57,7 +57,7 @@ pub struct Props {
     worker: Arc<Mutex<Worker>>,
     shown: Option<Shown>,
     fonts: Vec<SharedString>,
-    /// The last font the kernel named outside its list.
+    /// What the font box last showed but a listed name.
     unlisted: Option<String>,
     /// Re-read the styles once input lands.
     reload: bool,
@@ -129,15 +129,23 @@ impl Props {
         self.read_styles(cx);
     }
 
-    /// Logs a font state missing from the font list.
+    /// Logs when the font box stops showing a listed name.
     fn note_unlisted(&mut self, cx: &App) {
-        let Some(name) = self.state(".uno:CharFontName", cx) else {
+        if self.fonts.is_empty() || self.shown.is_none() {
             return;
+        }
+        let shown = match self.state(".uno:CharFontName", cx) {
+            None => Some("no font state".to_string()),
+            Some(name) if name.is_empty() => Some("an empty font state".to_string()),
+            Some(name) if name.as_ref() == ely_lok::MIXED => Some("a mixed font state".to_string()),
+            Some(name) if !self.fonts.contains(&name) => Some(format!("the font state {name:?}, not in the font list")),
+            Some(_) => None,
         };
-        let missing = !self.fonts.is_empty() && ely_office::panel::known(&name) && !self.fonts.contains(&name);
-        if missing && self.unlisted.as_deref() != Some(name.as_ref()) {
-            log::warn!("doc: the kernel's font state {name:?} is not in its font list");
-            self.unlisted = Some(name.to_string());
+        if shown != self.unlisted {
+            if let Some(shown) = &shown {
+                log::warn!("doc: the font box shows no name: {shown}");
+            }
+            self.unlisted = shown;
         }
     }
 
@@ -150,6 +158,7 @@ impl Props {
             |props: &mut Props, read, cx| match read {
                 Ok(fonts) => {
                     props.fonts = fonts.into_iter().map(Into::into).collect();
+                    props.note_unlisted(cx);
                     cx.notify();
                 }
                 Err(error) => cx.emit(LokError(format!("the font list is unreadable: {error}"))),
