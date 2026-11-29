@@ -294,43 +294,54 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
     assert_eq!(said(&mut cx, &root, "show.slide.in_masters"), 3, "each refusal says so");
 }
 
-#[test]
-fn marks_land_inside_a_page_shrunk_ahead_of_them() {
+/// A master's picture, boxes, size, and size before halving.
+type Shrunk = (Vec<u8>, Vec<String>, (i64, i64), (i64, i64));
+
+/// A master halved, text maybe queued right behind.
+fn shrunk(stamped: bool) -> Option<Shrunk> {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
-    let Some(deck) = branded(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
+    let deck = branded(&mut cx, dir.path())?;
     update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| counts(app, &deck) == (1, 1));
     let (w, h) = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.shown_size());
-    let held = placeholders(&mut cx, &deck);
-    let ink = corner_text(&picture(&mut cx, &deck, 0));
     // A marked placeholder must not take the text.
     update(&mut cx, &deck, |deck, cx| deck.design_command("object.select", &["0", "false"], cx));
     quiet(&cx, &deck);
     update(&mut cx, &deck, |deck, cx| {
-        deck.resize((w / 2, h / 2), cx);
-        let id = deck.core.active().expect("a tab");
-        deck.stamp_masters(id, Mark::Text("Mi iglesia".into()), Corner::BottomRight, cx);
+        // Raw, so the window keeps showing the old size.
+        deck.design_command("slide.size", &[&(w / 2).to_string(), &(h / 2).to_string(), "true"], cx);
+        if stamped {
+            let id = deck.core.active().expect("a tab");
+            deck.stamp_masters(id, Mark::Text("Mi iglesia".into()), Corner::BottomRight, cx);
+        }
     });
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.size_asked.is_none()));
     quiet(&cx, &deck);
     // From the kernel; its lock waits for the queued write.
-    let (size, objects) = cx.update(|app| {
+    let (size, kinds) = cx.update(|app| {
         let deck = deck.read(app);
         let doc = &deck.active_tab().expect("a tab").doc;
         let mut worker = deck.core.worker.lock().expect("the worker lock");
         let size = crate::design::mm100(doc.size(&mut worker).expect("the size"));
         let read = ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS).expect("objects")).expect("parses");
-        (size, read.objects)
+        let kinds = read.objects.into_iter().filter(|object| !object.placeholder.is_empty()).map(|object| object.placeholder);
+        (size, kinds.collect())
     });
+    Some((picture(&mut cx, &deck, 0), kinds, size, (w, h)))
+}
+
+#[test]
+fn marks_land_inside_a_page_shrunk_ahead_of_them() {
+    let (Some(plain), Some(marked)) = (shrunk(false), shrunk(true)) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (size, (w, h)) = (marked.2, marked.3);
     assert!((size.0 - w / 2).abs() <= 2 && (size.1 - h / 2).abs() <= 2, "the page shrank first: {size:?}");
     // By the old size, it would fall off the page.
-    assert!(corner_text(&picture(&mut cx, &deck, 0)) > ink + 20, "the text sits in the shrunk page's corner");
-    let kept: Vec<_> = objects.iter().filter(|object| !object.placeholder.is_empty()).map(|object| object.placeholder.clone()).collect();
-    assert_eq!(kept, held.into_iter().map(|(kind, ..)| kind).collect::<Vec<_>>(), "the boxes stay boxes");
+    let (ink, inked) = (corner_text(&plain.0), corner_text(&marked.0));
+    assert!(inked > ink + 20, "the text sits in the shrunk page's corner: {inked} against {ink}");
+    assert_eq!(marked.1, plain.1, "the boxes stay boxes");
 }
 
 #[test]

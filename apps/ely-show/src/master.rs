@@ -12,7 +12,7 @@ use ely_gpui_component::{
 use ely_lok::{Doc, Worker, show};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, Context, Hsla, IntoElement as _, ParentElement as _,
+    AnyElement, App, AppContext as _, Context, Hsla, IntoElement as _, ParentElement as _,
     SharedString, Styled as _, Window, div, rgb,
 };
 
@@ -172,29 +172,32 @@ impl Deck {
             return;
         };
         self.pick(false, cx, move |deck, path: std::path::PathBuf, cx| {
-            // Queued now, so the tab stays held until done.
-            let write = move |worker: &mut Worker, doc: &Doc| -> io::Result<Result<(), image::ImageError>> {
-                let pixels = match pixels(&path) {
-                    Ok(pixels) => pixels,
-                    Err(error) => return Ok(Err(error)),
-                };
-                let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
-                each_master(worker, doc, |worker, doc| stamp(worker, doc, &mark, corner)).map(Ok)
+            // Held till the insert is queued; the tab stays put.
+            let Some(busy) = deck.tab(id).map(|tab| std::rc::Rc::clone(&tab.busy)) else {
+                return log::warn!("show: tab {id} closed before its logo");
             };
-            let then = move |deck: &mut Self, done: io::Result<Result<(), image::ImageError>>, _: &mut Window, cx: &mut Context<Self>| {
-                match done {
-                    Ok(Ok(())) => {}
-                    Ok(Err(error)) => {
+            // Read here; other tabs never wait on a far disk.
+            let read = cx.background_spawn(async move { pixels(&path).map(|size| (path, size)) });
+            cx.spawn(async move |deck, cx| {
+                let read = read.await;
+                let done = deck.update(cx, |deck, cx| match read {
+                    Ok((path, pixels)) => {
+                        let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
+                        deck.stamp_masters(id, mark, corner, cx)
+                    }
+                    Err(error) => {
                         log::warn!("show: no logo from the picked file: {error}");
                         let error = error.to_string();
                         let text = Deck::text(cx, "show.master.bad_logo", &[("error", &error)]);
                         deck.toast(text, Severity::Danger, cx)
                     }
-                    Err(error) => deck.engine_failed(&error.to_string(), cx),
+                });
+                drop(busy);
+                if let Err(error) = done {
+                    log::warn!("show: the window closed before the logo: {error}");
                 }
-                deck.redrawn(id, cx);
-            };
-            deck.write_in(id, write, then, cx);
+            })
+            .detach();
         });
     }
 
