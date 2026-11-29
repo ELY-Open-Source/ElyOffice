@@ -7,12 +7,14 @@ use crate::master::{Corner, Mark};
 /// Slide or master `part`'s picture, once the deck rests.
 fn picture(cx: &mut TestAppContext, deck: &Entity<Deck>, part: usize) -> Vec<u8> {
     quiet(cx, deck);
-    cx.update(|app| {
-        let deck = deck.read(app);
-        let tab = deck.active_tab().expect("a tab");
-        let mut worker = deck.core.worker.lock().expect("the worker lock");
-        tab.doc.paint_part(&mut worker, (part, tab.extra.masters), (320, 180)).expect("paints")
-    })
+    cx.update(|app| painted(app, deck, part))
+}
+
+fn painted(app: &gpui::App, deck: &Entity<Deck>, part: usize) -> Vec<u8> {
+    let deck = deck.read(app);
+    let tab = deck.active_tab().expect("a tab");
+    let mut worker = deck.core.worker.lock().expect("the worker lock");
+    tab.doc.paint_part(&mut worker, (part, tab.extra.masters), (320, 180)).expect("paints")
 }
 
 /// The color left of the middle, where nothing is written.
@@ -88,7 +90,7 @@ fn a_logo_and_a_text_reach_every_master_and_stay_saved() {
         settle(&cx, |app| counts(app, &deck).0 == 2);
         let held = placeholders(&mut cx, &deck);
         assert_eq!(held.len(), 2, "a title and a body");
-        for mark in [Mark::Logo(ely_lok::file_url(&logo), (80, 40)), Mark::Text("Mi iglesia".into())] {
+        for mark in [Mark::Logo(std::fs::read(&logo).expect("reads"), (80, 40)), Mark::Text("Mi iglesia".into())] {
             let before = [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)];
             let corner = match mark {
                 Mark::Logo(..) => Corner::TopRight,
@@ -367,4 +369,24 @@ fn an_unreadable_logo_says_so_and_changes_nothing() {
 fn said_now(app: &gpui::App, root: &Entity<ely_ui::Root>) -> bool {
     let text = Deck::text(app, "show.master.bad_logo", &[("error", "")]);
     root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
+}
+
+#[test]
+fn a_picked_logo_reaches_every_master() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    settle(&cx, |app| counts(app, &deck) == (1, 1));
+    update(&mut cx, &deck, |deck, cx| deck.design_command("master.insert", &[], cx));
+    settle(&cx, |app| counts(app, &deck).0 == 2);
+    // Not a PNG: the picture is turned into one.
+    let logo = dir.path().join("logo.jpg");
+    image::RgbImage::from_pixel(80, 40, image::Rgb([255, 159, 10])).save(&logo).expect("a logo");
+    update(&mut cx, &deck, |deck, cx| deck.pick_logo(Corner::TopRight, cx));
+    cx.simulate_path_prompt_response(move |_| Some(vec![logo]));
+    settle(&cx, |app| (0..2).all(|part| bounds(&painted(app, &deck, part), orange).is_some()));
 }

@@ -40,8 +40,8 @@ const CORNERS: [Corner; 4] = [Corner::TopLeft, Corner::TopRight, Corner::BottomL
 /// What goes on every master.
 #[derive(Clone)]
 pub enum Mark {
-    /// The picture's URL and its pixels.
-    Logo(String, (u32, u32)),
+    /// The picture as PNG, and its pixels.
+    Logo(Vec<u8>, (u32, u32)),
     Text(String),
 }
 
@@ -87,8 +87,9 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner) -> io::Res
     // The size as this master has it now.
     let slide = crate::design::mm100(doc.size(worker)?);
     let size = match mark {
-        Mark::Logo(url, pixels) => {
-            worker.run(doc, "image.insert", &[url])?;
+        Mark::Logo(png, pixels) => {
+            // Bytes read once; the lock never waits on a disk.
+            worker.paste(doc, "image/png", png)?;
             let (w, h) = logo_size(*pixels, slide);
             worker.run(doc, "object.width", &[&twips(w).to_string()])?;
             worker.run(doc, "object.height", &[&twips(h).to_string()])?;
@@ -177,14 +178,11 @@ impl Deck {
                 return log::warn!("show: tab {id} closed before its logo");
             };
             // Read here; other tabs never wait on a far disk.
-            let read = cx.background_spawn(async move { pixels(&path).map(|size| (path, size)) });
+            let read = cx.background_spawn(async move { logo(&path) });
             cx.spawn(async move |deck, cx| {
                 let read = read.await;
                 let done = deck.update(cx, |deck, cx| match read {
-                    Ok((path, pixels)) => {
-                        let mark = Mark::Logo(ely_lok::file_url(&path), pixels);
-                        deck.stamp_masters(id, mark, corner, cx)
-                    }
+                    Ok((png, pixels)) => deck.stamp_masters(id, Mark::Logo(png, pixels), corner, cx),
                     Err(error) => {
                         log::warn!("show: no logo from the picked file: {error}");
                         let error = error.to_string();
@@ -263,8 +261,12 @@ impl Deck {
     }
 }
 
-fn pixels(path: &Path) -> Result<(u32, u32), image::ImageError> {
-    image::image_dimensions(path)
+/// The picture as PNG, and its pixels.
+fn logo(path: &Path) -> Result<(Vec<u8>, (u32, u32)), image::ImageError> {
+    let picture = image::ImageReader::open(path)?.with_guessed_format()?.decode()?;
+    let mut png = io::Cursor::new(Vec::new());
+    picture.write_to(&mut png, image::ImageFormat::Png)?;
+    Ok((png.into_inner(), (picture.width(), picture.height())))
 }
 
 /// The style swatches; `pick` takes the chosen color.

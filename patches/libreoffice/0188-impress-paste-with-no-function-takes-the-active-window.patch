@@ -7,7 +7,7 @@ Subject: Impress: a paste with no current function takes the view's window
   null window for its centre and the process crashed (Ely PR #158:
   a text pasted onto a master after resizing the slides).
 - It now takes the view shell's active window first, and with none
-  it warns and pastes nothing, before reading the clipboard.
+  it warns and pastes nothing; the clipboard is read through it.
 
 diff --git a/sd/source/ui/view/sdview2.cxx b/sd/source/ui/view/sdview2.cxx
 --- a/sd/source/ui/view/sdview2.cxx
@@ -23,7 +23,8 @@ diff --git a/sd/source/ui/view/sdview2.cxx b/sd/source/ui/view/sdview2.cxx
 +        SAL_WARN("sd", "View::DoPaste: no window to paste into");
 +        return;
 +    }
-     TransferableDataHelper aDataHelper( TransferableDataHelper::CreateFromSystemClipboard( mpViewSh->GetActiveWindow() ) );
+-    TransferableDataHelper aDataHelper( TransferableDataHelper::CreateFromSystemClipboard( mpViewSh->GetActiveWindow() ) );
++    TransferableDataHelper aDataHelper( TransferableDataHelper::CreateFromSystemClipboard( pWin ) );
      if( !aDataHelper.GetTransferable().is() )
          return; // empty clipboard?
 @@ -323,7 +330,7 @@ void View::DoPaste (::sd::Window* pWindow,bool /*bMergeMasterPagesOnly*/)

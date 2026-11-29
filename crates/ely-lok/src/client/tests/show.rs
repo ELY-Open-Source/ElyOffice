@@ -408,3 +408,16 @@ fn a_text_pasted_on_a_master_after_a_resize_makes_a_box() {
     let read = show::objects(&worker.values(&doc, show::OBJECTS).expect("objects")).expect("parses");
     assert!(read.selection.is_some(), "the text is a new box");
 }
+
+#[test]
+fn an_image_pastes_on_a_slide() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open_deck();
+    worker.paste(&doc, "image/png", &super::input::red_png()).expect("the image pastes");
+    let read = objects(&mut worker, &doc);
+    assert_eq!(read.selection.expect("the picture").kind, "image");
+    assert_eq!(read.objects.len(), 2, "one picture added");
+}

@@ -400,6 +400,16 @@ fn checked_payload(mime: &str, data: Vec<u8>) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
+/// Whether a pasted image ends selected.
+fn image_marked(doc: &Document) -> io::Result<bool> {
+    // Impress reports only edited text as a selection.
+    if doc.kind() != 2 {
+        return Ok(doc.selection_type() == 3);
+    }
+    let read = crate::show::objects(&doc.command_values(crate::show::OBJECTS)?)?;
+    Ok(read.selection.is_some_and(|marked| marked.count == 1 && marked.kind == "image"))
+}
+
 /// Pastes one flavor; a failed import is undone and reported.
 pub(super) fn paste(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, mime, data) = (unpack.u64()?, unpack.str()?, unpack.blob()?);
@@ -412,8 +422,7 @@ pub(super) fn paste(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         doc.set_clipboard(&mime, &data)?;
         doc.post_uno(".uno:Paste", Some(PASTE_ARGS))?;
         let steps = new_steps(&before, &undo_entries(doc)?);
-        // A pasted image ends selected.
-        let landed = steps > 0 && (mime != "image/png" || doc.selection_type() == 3);
+        let landed = steps > 0 && (mime != "image/png" || image_marked(doc)?);
         if landed {
             return Ok(());
         }
