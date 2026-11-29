@@ -131,7 +131,7 @@ pub trait Opening: Host {
         true
     }
 
-    /// Picks tab `id` as the tab strip does, once the window is free.
+    /// Picks tab `id` as the tab strip does, later.
     fn pick_later(&self, id: u64, cx: &mut Context<Self>) {
         let Some(handle) = self.core().window else {
             return log::warn!("{}: no window to pick tab {id} in", Self::KIND.app.slug());
