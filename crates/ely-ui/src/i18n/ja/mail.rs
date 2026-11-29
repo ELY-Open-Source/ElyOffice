@@ -82,6 +82,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mail.add.check", "確認"),
     ("mail.add.sign_in", "{method} でサインイン"),
     ("mail.add.save", "アカウントを追加"),
+    ("mail.add.save_receiving", "受信用に追加"),
+    ("mail.add.receiving_only", "受信用にアカウントを追加できます。送信サーバーがサインインを受け付けるまで送信は失敗します。"),
     ("mail.add.signing", "ブラウザーでサインインを完了してください。"),
     ("mail.add.checking", "両方のサーバーを確認しています…"),
     ("mail.add.saving", "保存しています…"),

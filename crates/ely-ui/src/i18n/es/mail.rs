@@ -121,6 +121,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.add.check", "Comprobar"),
     ("mail.add.sign_in", "Iniciar sesión con {method}"),
     ("mail.add.save", "Añadir cuenta"),
+    ("mail.add.save_receiving", "Añadir para recibir"),
+    ("mail.add.receiving_only", "Puede añadir la cuenta para recibir; el envío fallará hasta que el servidor de salida acepte el acceso."),
     (
         "mail.add.signing",
         "Termine de iniciar sesión en el navegador.",

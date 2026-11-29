@@ -38,6 +38,7 @@ mod outbox;
 mod panes;
 mod providers;
 mod reading;
+mod receiving;
 mod rules;
 mod notices;
 mod offline;

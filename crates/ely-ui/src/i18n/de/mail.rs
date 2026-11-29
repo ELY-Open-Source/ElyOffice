@@ -82,6 +82,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mail.add.check", "Prüfen"),
     ("mail.add.sign_in", "Mit {method} anmelden"),
     ("mail.add.save", "Konto hinzufügen"),
+    ("mail.add.save_receiving", "Für Empfang hinzufügen"),
+    ("mail.add.receiving_only", "Sie können das Konto für Empfang hinzufügen; Senden schlägt fehl, bis der Postausgangsserver die Anmeldung annimmt."),
     ("mail.add.signing", "Schließen Sie die Anmeldung im Browser ab."),
     ("mail.add.checking", "Beide Server werden geprüft…"),
     ("mail.add.saving", "Wird gespeichert…"),

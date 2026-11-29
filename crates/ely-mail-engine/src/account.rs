@@ -87,6 +87,11 @@ impl Checked {
     pub fn passed(&self) -> bool {
         self.incoming.is_ok() && self.outgoing.is_ok()
     }
+
+    /// Receiving works; the outgoing server refused the login.
+    pub fn receives_only(&self) -> bool {
+        self.incoming.is_ok() && matches!(self.outgoing, Err(Error::Rejected(_)))
+    }
 }
 
 impl Account {
@@ -132,6 +137,7 @@ impl Account {
             self.check_incoming(&login, tls),
             check_outgoing(&self.outgoing, &login, tls)
         );
+        // The server's words; a token never appears in them.
         log::info!(
             "mail: check: incoming {}, outgoing {}",
             outcome(&incoming),
@@ -189,9 +195,25 @@ async fn check_outgoing(server: &Server, login: &Login, tls: &TlsConnector) -> R
     Smtp::connect(server, login, tls).await?.quit().await
 }
 
-fn outcome(result: &Result<()>) -> &'static str {
+fn outcome(result: &Result<()>) -> String {
     match result {
-        Ok(()) => "passed",
-        Err(_) => "failed",
+        Ok(()) => "passed".into(),
+        Err(err) => format!("failed ({err})"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_check_log_keeps_the_servers_words() {
+        let refused = Err(Error::Rejected("535 Authentication unsuccessful".into()));
+        assert_eq!(outcome(&refused), "failed (login refused: 535 Authentication unsuccessful)");
+        assert_eq!(outcome(&Ok(())), "passed");
+        let checked = |outgoing| Checked { incoming: Ok(()), outgoing };
+        assert!(checked(refused).receives_only());
+        assert!(!checked(Err(Error::Timeout(crate::Stage::LoggingIn))).receives_only());
+        assert!(!checked(Ok(())).receives_only(), "both work: not receiving only");
     }
 }

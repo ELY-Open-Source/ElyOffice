@@ -225,8 +225,11 @@ impl Mail {
         else {
             return;
         };
-        if !checked.passed() {
+        if !checked.passed() && !checked.receives_only() {
             return;
+        }
+        if !checked.passed() {
+            log::warn!("mail: an account is kept for receiving; its outgoing server refused the login");
         }
         if let Some(words) = self.taken(account, cx) {
             return self.halt(words, cx);

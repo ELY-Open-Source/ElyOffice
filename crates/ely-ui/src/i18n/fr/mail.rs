@@ -82,6 +82,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("mail.add.check", "Vérifier"),
     ("mail.add.sign_in", "Se connecter avec {method}"),
     ("mail.add.save", "Ajouter le compte"),
+    ("mail.add.save_receiving", "Ajouter pour recevoir"),
+    ("mail.add.receiving_only", "Vous pouvez l’ajouter pour recevoir ; l’envoi échouera tant que le serveur sortant refuse la connexion."),
     ("mail.add.signing", "Terminez la connexion dans votre navigateur."),
     ("mail.add.checking", "Vérification des deux serveurs…"),
     ("mail.add.saving", "Enregistrement…"),

@@ -82,6 +82,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("mail.add.check", "Kiểm tra"),
     ("mail.add.sign_in", "Đăng nhập bằng {method}"),
     ("mail.add.save", "Thêm tài khoản"),
+    ("mail.add.save_receiving", "Thêm để nhận thư"),
+    ("mail.add.receiving_only", "Bạn có thể thêm tài khoản để nhận thư; việc gửi sẽ lỗi cho đến khi máy chủ thư đi chấp nhận đăng nhập."),
     ("mail.add.signing", "Hãy hoàn tất đăng nhập trong trình duyệt."),
     ("mail.add.checking", "Đang kiểm tra cả hai máy chủ…"),
     ("mail.add.saving", "Đang lưu…"),
