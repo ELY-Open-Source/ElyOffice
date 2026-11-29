@@ -76,7 +76,12 @@ fn master_ground(worker: &mut Worker, doc: &Doc, flat: &std::path::Path) -> Stri
     doc.save_as(worker, &crate::file_url(flat), "fodp").expect("saves flat");
     let xml = std::fs::read_to_string(flat).expect("reads");
     let style = &xml[xml.find("style:name=\"Default-background\"").expect("the background style")..];
-    style[..style.find("</style:style>").expect("closed")].to_string()
+    // An empty style closes itself; never read into the next.
+    let open = style.find('>').expect("the start tag");
+    match style[..open].ends_with('/') {
+        true => style[..open].to_string(),
+        false => style[..style.find("</style:style>").expect("closed")].to_string(),
+    }
 }
 
 #[test]
@@ -100,6 +105,53 @@ fn a_master_color_redoes_with_what_it_kept() {
     worker.run(&doc, "edit.undo", &[]).expect("undoes");
     let undone = master_ground(&mut worker, &doc, &flat);
     assert!(undone.contains("#ffffff") && !undone.contains("#14213d"), "{undone}");
+    worker.run(&doc, "edit.redo", &[]).expect("redoes");
+    assert_eq!(master_ground(&mut worker, &doc, &flat), set, "redo sets what the change set");
+}
+
+/// The background inherits half clarity from its master's objects style.
+const INHERITED: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:styles>
+  <style:style style:name="Default-backgroundobjects" style:family="presentation">
+   <style:graphic-properties draw:opacity="50%"/>
+  </style:style>
+  <style:style style:name="Default-background" style:family="presentation" style:parent-style-name="Default-backgroundobjects">
+   <style:graphic-properties draw:fill="solid" draw:fill-color="#ffffff"/>
+  </style:style>
+ </office:styles>
+ <office:master-styles><style:master-page style:name="Default"/></office:master-styles>
+ <office:body><office:presentation>
+ <draw:page draw:name="One" draw:master-page-name="Default"><draw:frame svg:x="2cm" svg:y="2cm" svg:width="10cm" svg:height="3cm"><draw:text-box><text:p>First</text:p></draw:text-box></draw:frame></draw:page>
+ </office:presentation></office:body>
+</office:document>"##;
+
+#[test]
+fn an_inherited_property_stays_inherited_through_redo() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let path = dir.path().join("inherited.fodp");
+    std::fs::write(&path, INHERITED).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let flat = dir.path().join("out.fodp");
+    let start = master_ground(&mut worker, &doc, &flat);
+    let inherits = |style: &str| style.contains("style:parent-style-name=\"Default-backgroundobjects\"") && !style.contains("draw:opacity");
+    assert!(inherits(&start), "the clarity is inherited, not its own: {start}");
+    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    worker.run(&doc, "page.fill", &[&0x14213D.to_string()]).expect("the master's color");
+    let set = master_ground(&mut worker, &doc, &flat);
+    assert!(set.contains("#14213d") && inherits(&set), "the color alone becomes its own: {set}");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    assert!(master_ground(&mut worker, &doc, &flat).contains("#ffffff"), "undone");
     worker.run(&doc, "edit.redo", &[]).expect("redoes");
     assert_eq!(master_ground(&mut worker, &doc, &flat), set, "redo sets what the change set");
 }

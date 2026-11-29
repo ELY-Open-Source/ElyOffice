@@ -5,9 +5,10 @@ Subject: Impress: a page color on a master is its background style, and a page c
   attributes on the current page. On a master page those are not
   its background: ODF and OOXML save the master's background style
   sheet, so the color was gone after reopening (Ely PR #158).
-- On a master, the fill is merged into its background style sheet,
-  with a style undo step that redoes the same whole set; the master
-  keeps no hard fill, as the page dialog does.
+- On a master, the fill is merged into its background style sheet's
+  own items, which the style undo step keeps and redo sets again;
+  items it inherits from its parent stay inherited. The master keeps
+  no hard fill, as the page dialog does.
 - On a slide, the change gets a background undo step.
 
 diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
@@ -42,7 +43,7 @@ diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
  
 +        if (pBackground)
 +        {
-+            // The whole result, so redo sets what this sets
++            // Its own items only, as the undo step keeps them
 +            SfxItemSet aStyle(pBackground->GetItemSet());
 +            SfxItemSetFixed<XATTR_FILL_FIRST, XATTR_FILL_LAST> aFill(GetDoc()->GetPool());
 +            aFill.Put(rPageProperties.GetItemSet());
@@ -50,7 +51,7 @@ diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
 +            sdr::properties::CleanupFillProperties(aStyle);
 +            GetDocSh()->GetUndoManager()->AddUndoAction(
 +                std::make_unique<StyleSheetUndoAction>(*GetDoc(), *pBackground, &aStyle));
-+            pBackground->GetItemSet().Set(aStyle);
++            pBackground->GetItemSet().Set(aStyle, false);
 +            pBackground->Broadcast(SfxHint(SfxHintId::DataChanged));
 +            // As in FuPage: a master holds no hard fill
 +            rPageProperties.ClearItem();
