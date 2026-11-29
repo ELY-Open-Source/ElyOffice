@@ -37,6 +37,8 @@ pub enum Step {
     Hang,
     /// Runs at this point, as if the user acted now.
     Run(Box<dyn FnOnce() + Send>),
+    /// A slow server: answers after this long.
+    Wait(std::time::Duration),
 }
 
 pub fn send(text: &str) -> Step {
@@ -213,6 +215,7 @@ async fn run(io: Box<dyn Io>, acceptor: &TlsAcceptor, steps: Vec<Step>) -> Resul
                 io = BufReader::new(Box::new(tls));
             }
             Step::Run(act) => act(),
+            Step::Wait(time) => tokio::time::sleep(time).await,
             Step::Hang => {
                 tokio::spawn(async move {
                     let _held = io;

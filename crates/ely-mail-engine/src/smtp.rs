@@ -62,7 +62,7 @@ impl Smtp {
                     username: login.user.clone(),
                     secret: password.clone(),
                 };
-                each_mechanism(&mut client, &credentials, &hello).await?;
+                within(Stage::LoggingIn, each_mechanism(&mut client, &credentials, &hello)).await??;
             }
             Secret::Token(token) => {
                 if hello.auth_mechanisms & smtp_proto::AUTH_XOAUTH2 == 0 {
@@ -316,7 +316,7 @@ where
         // Mail-send keeps only the last answer.
         let mut one = hello.clone();
         one.auth_mechanisms = mechanism;
-        match within(Stage::LoggingIn, client.authenticate(credentials, &one)).await? {
+        match client.authenticate(credentials, &one).await {
             Ok(_) => return Ok(()),
             Err(SendError::AuthenticationFailed(reply)) => {
                 let answer = answered(reply.code(), reply.message());
@@ -324,7 +324,8 @@ where
                 if kept.as_ref().is_none_or(|kept| matches!(kept, Error::Rejected(_))) {
                     kept = Some(answer);
                 }
-                if reply.code() == 535 {
+                // Refused, closing, or an exchange left open: no more AUTH.
+                if matches!(reply.code(), 535 | 421 | 334) {
                     break;
                 }
             }

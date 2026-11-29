@@ -331,3 +331,57 @@ async fn a_dot_opening_the_first_line_is_stuffed() {
     .unwrap();
     script.await.unwrap().unwrap();
 }
+
+/// EHLO with PLAIN and LOGIN, then PLAIN's answer `plain`.
+fn two_mechanisms(plain: Vec<Step>) -> Vec<Step> {
+    let mut steps = vec![
+        send("220 mx ready\n"),
+        expect("EHLO [127.0.0.1]"),
+        send("250-mx\n250 AUTH PLAIN LOGIN\n"),
+        expect(&format!("AUTH PLAIN {}", STANDARD.encode("\0ann@example.com\0pw"))),
+    ];
+    steps.extend(plain);
+    steps
+}
+
+async fn log_in(steps: Vec<Step>) -> Error {
+    let certs = certs();
+    let (server, script) = serve(&certs, Security::Tls, steps).await;
+    let err = Smtp::connect(&server, &login(Secret::Password("pw".into())), &certs.trusted)
+        .await
+        .err()
+        .unwrap();
+    // A later AUTH would break the script.
+    script.await.unwrap().unwrap();
+    err
+}
+
+#[tokio::test]
+async fn a_closing_server_gets_no_second_mechanism() {
+    let err = log_in(two_mechanisms(vec![send("421 closing\n")])).await;
+    assert!(matches!(&err, Error::Server(text) if text.starts_with("421")), "{err}");
+}
+
+#[tokio::test]
+async fn an_exchange_left_open_gets_no_second_mechanism() {
+    let challenge = || [send("334 more\n"), Step::Prefix(String::new())];
+    let open = [challenge(), challenge(), challenge()].into_iter().flatten().chain([send("334 more\n")]).collect();
+    let err = log_in(two_mechanisms(open)).await;
+    assert!(matches!(&err, Error::Server(text) if text.starts_with("334")), "{err}");
+}
+
+#[tokio::test]
+async fn every_mechanism_shares_one_login_budget() {
+    // Slow on PLAIN, silent on LOGIN.
+    let slow = vec![
+        Step::Wait(std::time::Duration::from_secs(35)),
+        send("454 try later\n"),
+        expect("AUTH LOGIN"),
+        Step::Hang,
+    ];
+    let started = std::time::Instant::now();
+    let err = log_in(two_mechanisms(slow)).await;
+    let took = started.elapsed().as_secs();
+    assert!(matches!(err, Error::Timeout(ely_mail_engine::Stage::LoggingIn)), "{err}");
+    assert!((59..80).contains(&took), "one 60 s budget, not one each: {took} s");
+}
