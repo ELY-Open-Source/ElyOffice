@@ -6,7 +6,7 @@ use std::{
 };
 
 use ely_gpui_component::primitives::Severity;
-use gpui::{AppContext as _, Context, Task};
+use gpui::{App, AppContext as _, Context, Task};
 
 use crate::{Host, Stopping as _, Tabs as _, files::file_name, text};
 
@@ -16,7 +16,11 @@ pub struct Store {
     pub files: Vec<PathBuf>,
     pub file: Option<PathBuf>,
     pub started: bool,
-    queue: Option<Task<()>>,
+    /// The last disk change, off the window; quitting waits.
+    disk: Option<Task<()>>,
+    /// Changes asked, and the newest one shown.
+    asked: u64,
+    shown: u64,
 }
 
 /// Recent-file tracking shared by every window of an app.
@@ -42,6 +46,20 @@ pub trait Recent: Host {
             shared.recent.file = Some(file);
             shared.recent.started = true;
         }
+        let shared = self.core().shared.clone();
+        let slug = Self::KIND.app.slug();
+        let app: &mut App = cx;
+        // Quitting right after a change still writes it.
+        app.on_app_quit(move |_| {
+            let disk = shared.get_mut().recent.disk.take();
+            async move {
+                if let Some(disk) = disk {
+                    disk.await;
+                    log::info!("{slug}: the recent list is written at quit");
+                }
+            }
+        })
+        .detach();
         self.change_recent(ely_files::recent::recent, cx);
     }
 
@@ -107,31 +125,52 @@ pub trait Recent: Host {
         change: impl FnOnce(&Path) -> io::Result<Vec<PathBuf>> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        let (file, before) = {
+        let slug = Self::KIND.app.slug();
+        let (sent, got) = futures::channel::oneshot::channel();
+        let turn = {
             let mut shared = self.core().shared.get_mut();
             let Some(file) = shared.recent.file.clone() else {
                 return;
             };
-            (file, shared.recent.queue.take())
+            let before = shared.recent.disk.take();
+            // Changes reach the disk in the order asked.
+            shared.recent.disk = Some(cx.background_spawn(async move {
+                if let Some(before) = before {
+                    before.await;
+                }
+                if sent.send(change(&file)).is_err() {
+                    log::info!("{slug}: a recent change landed after its windows closed");
+                }
+            }));
+            shared.recent.asked += 1;
+            shared.recent.asked
         };
         let shared = self.core().shared.clone();
-        let task = cx.spawn(async move |this, cx| {
-            if let Some(before) = before {
-                before.await;
-            }
-            let updated = cx.background_spawn(async move { change(&file) }).await;
+        cx.spawn(async move |this, cx| {
+            let Ok(updated) = got.await else {
+                return log::warn!("{slug}: a recent change was dropped before it ran");
+            };
             let Some(heir) = shared.heir(&this) else {
                 return;
             };
-            let _ = heir.update(cx, |host, cx| match updated {
+            let shown = heir.update(cx, |host, cx| match updated {
                 Ok(files) => {
-                    host.core().shared.get_mut().recent.files = files;
-                    host.notify_windows(cx);
+                    let mut shared = host.core().shared.get_mut();
+                    // An older answer never hides a newer one.
+                    if turn > shared.recent.shown {
+                        shared.recent.shown = turn;
+                        shared.recent.files = files;
+                        drop(shared);
+                        host.notify_windows(cx);
+                    }
                 }
                 Err(error) => host.recent_failed(&error, cx),
             });
-        });
-        self.core().shared.get_mut().recent.queue = Some(task);
+            if let Err(error) = shown {
+                log::warn!("{slug}: a recent change found no window: {error}");
+            }
+        })
+        .detach();
     }
 
     fn recent_failed(&self, error: &io::Error, cx: &mut Context<Self>) {

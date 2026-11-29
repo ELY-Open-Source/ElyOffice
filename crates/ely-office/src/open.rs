@@ -24,8 +24,8 @@ pub enum Source<I> {
     Copy(PathBuf),
     /// A copy that needed a password, with the one given.
     Locked(PathBuf, String),
-    /// Checked text bytes, where they go, how to read.
-    Import(PathBuf, Arc<Vec<u8>>, I),
+    /// Text bytes: copy, source file, bytes, how to read.
+    Import(PathBuf, PathBuf, Arc<Vec<u8>>, I),
 }
 
 /// A load read off the window: risk, links, session.
@@ -46,17 +46,18 @@ pub trait Opening: Host {
         }
     }
 
-    /// A new document from checked text bytes named `name`.
+    /// A new document from checked text bytes read from `from`.
     fn import_text(
         &mut self,
-        name: &str,
+        from: &Path,
         bytes: Arc<Vec<u8>>,
         how: ImportOf<Self>,
         cx: &mut Context<Self>,
     ) {
+        let name = file_name(from);
         match files::work_dir(&self.core().work(), self.core().next_id()) {
-            Ok(dir) => self.load(Source::Import(dir.join(name), bytes, how), cx),
-            Err(error) => self.failed_open(name, &error, cx),
+            Ok(dir) => self.load(Source::Import(dir.join(name.as_ref()), from.to_path_buf(), bytes, how), cx),
+            Err(error) => self.failed_open(&name, &error, cx),
         }
     }
 
@@ -189,7 +190,7 @@ pub trait Opening: Host {
             Source::File(path, registry, password) => (path.clone(), password.clone(), None, Some(*registry)),
             Source::Copy(path) => (path.clone(), String::new(), None, None),
             Source::Locked(path, password) => (path.clone(), password.clone(), None, None),
-            Source::Import(path, bytes, how) => (
+            Source::Import(path, _, bytes, how) => (
                 path.clone(),
                 String::new(),
                 Some((Arc::clone(bytes), how.clone())),
@@ -309,7 +310,10 @@ pub trait Opening: Host {
             .loading
             .retain(|(loading, ..)| *loading != id);
         let asks = self.core_mut().ended(id);
-        let imported = matches!(source, Source::Import(..));
+        let imported = match &source {
+            Source::Import(_, from, ..) => Some(from.clone()),
+            _ => None,
+        };
         let (path, registry, tried) = match source {
             Source::File(path, registry, password) => (path, Some(registry), !password.is_empty()),
             Source::Copy(path) | Source::Import(path, ..) => (path, None, false),
@@ -344,7 +348,7 @@ pub trait Opening: Host {
                 }
                 cx.notify();
                 // A locked copy asks too, and stays a copy.
-                if error.kind() == io::ErrorKind::PermissionDenied && !imported {
+                if error.kind() == io::ErrorKind::PermissionDenied && imported.is_none() {
                     return crate::Dialogs::ask_password(self, path, tried, registry.is_none(), window, cx);
                 }
                 // A stopped or crashed engine fails the load first.
@@ -354,7 +358,7 @@ pub trait Opening: Host {
         };
         let name = match registry {
             Some(_) => file_name(&path),
-            None if imported => file_name(&path),
+            None if imported.is_some() => file_name(&path),
             None => {
                 let n = {
                     let mut shared = self.core().shared.get_mut();
@@ -414,8 +418,9 @@ pub trait Opening: Host {
         );
         crate::Recovering::keep_tab(self, id, (&named, size), tried, cx);
         crate::Recovering::reopened(self, id, &path, cx);
-        if registry.is_some() {
-            crate::Recent::remember_recent(self, &path, cx);
+        // A text import is remembered by its source file.
+        if let Some(file) = imported.as_ref().or(registry.map(|_| &path)) {
+            crate::Recent::remember_recent(self, file, cx);
         }
         // Programs that asked for it are answered now.
         for ask in asks {

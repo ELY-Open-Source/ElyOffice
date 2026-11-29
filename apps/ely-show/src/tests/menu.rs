@@ -187,3 +187,34 @@ fn closing_the_last_deck_greys_undo() {
     settle(&cx, |app| offered(app) == (false, false));
     assert_eq!(cx.update(|app| offered(app)), (false, false), "no deck, nothing to undo");
 }
+
+#[test]
+fn the_start_panel_greys_undo_and_never_undoes_the_deck_behind() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    act(&mut cx, &deck, ("draw.shape", &["rectangle", "true"]), |o| {
+        o.selection.as_ref().is_some_and(|s| s.kind == "shape")
+    });
+    settle(&cx, |app| offered(app) == (true, false));
+    let home = |deck: &Entity<Deck>, on: bool, cx: &mut TestAppContext| {
+        cx.update(|app| {
+            deck.update(app, |deck, cx| {
+                deck.core.home = on;
+                cx.notify();
+            })
+        })
+    };
+    home(&deck, true, &mut cx);
+    assert!(cx.update(|app| deck.read(app).active_tab().is_none()), "no deck in front");
+    settle(&cx, |app| offered(app) == (false, false));
+    cx.update(|app| deck.update(app, |deck, cx| deck.run_active("edit.undo", &[], cx)));
+    home(&deck, false, &mut cx);
+    settle(&cx, |app| offered(app) == (true, false));
+    let id = cx.update(|app| deck.read(app).core.active().expect("the deck again"));
+    settle(&cx, |app| deck.read(app).settled(id, app));
+    assert_eq!(cx.update(|app| offered(app)), (true, false), "the shape is still there to undo");
+}

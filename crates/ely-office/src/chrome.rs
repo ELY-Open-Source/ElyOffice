@@ -73,7 +73,7 @@ pub trait Chrome: Host {
             }
             false => tabs,
         };
-        match core.active().filter(|_| !core.showing_home()) {
+        match core.active() {
             Some(id) => tabs.selected(id.to_string()),
             None => tabs,
         }

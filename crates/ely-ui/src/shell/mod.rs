@@ -190,7 +190,7 @@ impl RenderOnce for Shell {
         let mut drawn_left = panel::slide(Side::Left, left_view.filter(|_| shown_left.is_some()), shown_left.unwrap_or(left), squeezed_left, chosen.0, window, cx);
         let mut drawn_right = panel::slide(Side::Right, right_view.filter(|_| shown_right.is_some()), shown_right.unwrap_or(right), squeezed_right, chosen.1, window, cx);
         panel::budget(&mut drawn_left, &mut drawn_right, window, cx);
-        let (hover_state, hover_right) = hover::right_layer(peek_right.filter(|_| drawn_right.is_none()), right, window, cx);
+        let (hover_state, hover_right) = hover::right_layer(peek_right.filter(|_| drawn_right.is_none()), (right, chosen.1), window, cx);
         let row = div()
             .relative()
             .flex_1()

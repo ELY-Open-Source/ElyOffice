@@ -452,3 +452,27 @@ fn a_whole_column_print_area_still_applies() {
     let layout = read(&mut cx, &book, sheet::print_layout, sheet::LAYOUT);
     assert!(layout.landscape, "applied with {shown}");
 }
+
+#[test]
+fn an_imported_text_joins_recent_and_leaves_it_once_gone() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let path = dir.path().join("rows.csv");
+    std::fs::write(&path, "a,b\n1,2\n").expect("writes");
+    update(&mut cx, &book, |book, cx| {
+        book.start_recent_at(dir.path().join("recent.json"), cx);
+        book.ask_import(path.clone(), cx);
+    });
+    asked(&cx, &book, |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading));
+    update(&mut cx, &book, |book, cx| book.import_asked(cx));
+    let named = |files: Vec<std::path::PathBuf>| files.len() == 1 && files[0].ends_with("rows.csv");
+    settle(&cx, |app| named(book.read(app).recent_files()));
+    let real = cx.update(|app| book.read(app).recent_files().remove(0));
+    std::fs::remove_file(&path).expect("the file goes");
+    update(&mut cx, &book, |book, cx| book.open_recent_path(real.clone(), cx));
+    settle(&cx, |app| book.read(app).recent_files().is_empty());
+}

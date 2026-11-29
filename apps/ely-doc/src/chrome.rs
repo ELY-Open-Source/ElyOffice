@@ -80,9 +80,8 @@ impl Docs {
 
     /// The navigator column, while shown.
     pub(crate) fn left_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
-        let shown = (!self.core.showing_home())
-            .then(|| self.active_tab())
-            .flatten()
+        let shown = self
+            .active_tab()
             .map(|tab| (tab.view.clone(), tab.doc.clone()));
         // Hidden, it follows nothing: no reads on every move.
         let open = ely_ui::settings::panels::shown(true, cx);
@@ -95,9 +94,8 @@ impl Docs {
 
     /// The right column for the active tab.
     pub(crate) fn side_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
-        let shown = (!self.core.showing_home())
-            .then(|| self.active_tab())
-            .flatten()
+        let shown = self
+            .active_tab()
             .map(|tab| (tab.view.clone(), tab.doc.clone(), tab.work.clone()));
         let tab = shown.as_ref().map(|(view, doc, _)| (view, doc));
         self.props.update(cx, |props, cx| props.show(tab, cx));

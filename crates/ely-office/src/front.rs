@@ -33,9 +33,9 @@ impl<H: Host> Default for Parking<H> {
 }
 
 impl<H: Host> Core<H> {
-    /// The tab in front.
+    /// The tab in front; none under the start panel.
     pub fn active(&self) -> Option<u64> {
-        self.active
+        self.active.filter(|_| !self.home)
     }
 
     /// Whether the start panel is shown now.

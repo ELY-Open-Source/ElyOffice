@@ -286,3 +286,46 @@ fn hidden_right_panel_reveals_on_right_edge_hover_and_pins(cx: &mut TestAppConte
     assert!(drawn(&mut cx, "right-panel-hide", true), "pins back open");
     assert!(cx.debug_bounds("right-panel-peek").is_none(), "floating drawer clears");
 }
+
+/// Hides the right panel; its strip shows.
+fn hide_right(cx: &mut VisualTestContext) -> gpui::Bounds<gpui::Pixels> {
+    let hide = cx.debug_bounds("right-panel-hide").expect("hide button");
+    cx.simulate_click(hide.center(), gpui::Modifiers::none());
+    assert!(drawn(cx, "right-probe", false), "hides when clicked");
+    cx.debug_bounds("right-panel-hotspot").expect("hover strip")
+}
+
+#[gpui::test]
+fn a_drawer_folds_when_the_pointer_leaves_the_window(cx: &mut TestAppContext) {
+    let mut cx = both_at(cx, 1200.0);
+    let hotspot = hide_right(&mut cx);
+    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
+    assert!(drawn(&mut cx, "right-panel-peek", true), "peeks on hover");
+    let last = cx.debug_bounds("right-panel-peek").expect("the drawer").center();
+    cx.simulate_event(gpui::MouseExitEvent { position: last, pressed_button: None, modifiers: gpui::Modifiers::none() });
+    cx.executor().advance_clock(std::time::Duration::from_millis(300));
+    assert!(drawn(&mut cx, "right-panel-peek", false), "folds once the pointer is gone");
+}
+
+#[gpui::test]
+fn a_pinned_panel_squeezed_into_a_drawer_offers_hide(cx: &mut TestAppContext) {
+    let mut cx = both_at(cx, 1200.0);
+    cx.simulate_resize(gpui::size(gpui::px(640.0), gpui::px(680.0)));
+    assert!(drawn(&mut cx, "right-probe", false), "no room beside the content");
+    let hotspot = cx.debug_bounds("right-panel-hotspot").expect("hover strip");
+    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
+    assert!(drawn(&mut cx, "right-panel-peek", true), "peeks on hover");
+    assert!(cx.debug_bounds("right-panel-hide").is_some(), "still pinned: it offers hide");
+    assert!(cx.debug_bounds("right-panel-pin").is_none(), "no pin that does nothing");
+}
+
+#[gpui::test]
+fn reduced_motion_shows_the_drawer_whole_at_once(cx: &mut TestAppContext) {
+    let mut cx = both_at(cx, 1200.0);
+    cx.update(|_, cx| ely_gpui_component::theme::Theme::update(cx, |theme| theme.reduced_motion = true));
+    let hotspot = hide_right(&mut cx);
+    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
+    frame(&mut cx);
+    let drawer = cx.debug_bounds("right-panel-peek").expect("the drawer");
+    assert!(drawer.size.width >= gpui::px(280.0), "whole on its first frame: {drawer:?}");
+}

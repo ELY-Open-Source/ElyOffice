@@ -282,7 +282,6 @@ impl Render for Docs {
         self.sync_menus(cx);
         let title = self
             .active_tab()
-            .filter(|_| !self.core.showing_home())
             .map_or_else(|| AppId::Doc.name().into(), |tab| tab.name.clone());
         let side = self.side_view(cx);
         let shell = Shell::new(title, &self.core.focus)

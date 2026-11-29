@@ -210,7 +210,7 @@ impl Book {
                     book.imports.push_back(pending);
                     book.next_import(cx);
                 }
-                Err(error) => book.failed_open(&path.display().to_string(), &error, cx),
+                Err(error) => book.failed_path(&path, &error, cx),
             })
         })
         .detach_and_log_err(cx);
@@ -286,8 +286,7 @@ impl Book {
             how.separator,
             how.quote
         );
-        let name = ely_office::files::file_name(&pending.path);
-        self.import_text(&name, Arc::clone(&pending.bytes), pending.how.clone(), cx);
+        self.import_text(&pending.path, Arc::clone(&pending.bytes), pending.how.clone(), cx);
         cx.notify();
     }
 }

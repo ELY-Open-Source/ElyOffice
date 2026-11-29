@@ -403,7 +403,7 @@ impl Deck {
     }
 
     pub(crate) fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some(tab) = self.active_tab().filter(|_| !self.core.showing_home()) else {
+        let Some(tab) = self.active_tab() else {
             return self.start_body("show-empty", IconName::Monitor, self.start_actions(cx), cx);
         };
         if let Some(page) = self.stopped_page(cx) {
@@ -443,8 +443,8 @@ impl Render for Deck {
         // Switching or closing decks changes Undo too.
         self.sync_menus(cx);
         let home = self.core.showing_home();
-        let title = self.active_tab().filter(|_| !home).map_or_else(|| AppId::Show.name().into(), |tab| tab.name.clone());
-        let shown = !home && self.active_tab().is_some();
+        let title = self.active_tab().map_or_else(|| AppId::Show.name().into(), |tab| tab.name.clone());
+        let shown = self.active_tab().is_some();
         let status = match home {
             true => StatusBar::new(),
             false => StatusBar::new()

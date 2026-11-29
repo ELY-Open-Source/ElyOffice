@@ -401,7 +401,7 @@ impl Book {
     }
 
     fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.core.showing_home() || self.active_tab().is_none() {
+        if self.active_tab().is_none() {
             return self.start_body("table-empty", IconName::FileSpreadsheet, self.start_actions(cx), cx);
         }
         if let Some(page) = self.stopped_page(cx) {
@@ -434,7 +434,6 @@ impl Render for Book {
         self.sync_menus(cx);
         let title = self
             .active_tab()
-            .filter(|_| !self.core.showing_home())
             .map_or_else(|| AppId::Table.name().into(), |tab| tab.name.clone());
         let shell = Shell::new(title, &self.core.focus)
             .tabs_leading(self.home_button(cx))
@@ -473,7 +472,9 @@ impl Render for Book {
 impl Book {
     /// The format panel for the active workbook, while shown.
     fn side_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
-        let shown = (!self.core.showing_home()).then(|| self.active_tab()).flatten().map(|tab| (tab.view.clone(), tab.doc.clone()));
+        let shown = self
+            .active_tab()
+            .map(|tab| (tab.view.clone(), tab.doc.clone()));
         let tab = shown.as_ref().map(|(view, doc)| (view, doc));
         self.panel.update(cx, |panel, cx| panel.show(tab, cx));
         shown.is_some().then(|| self.panel.clone().into())

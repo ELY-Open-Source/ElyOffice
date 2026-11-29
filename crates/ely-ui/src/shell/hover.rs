@@ -6,12 +6,13 @@ use ely_gpui_component::{
     buttons::{ButtonVariant, IconButton},
     motion,
     primitives::IconName,
+    primitives::FocusRing as _,
     theme::{ActiveTheme as _, ControlSize},
 };
 use gpui::{
-    AnyElement, AnyView, App, Bounds, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Pixels, Point, StatefulInteractiveElement as _, Styled as _,
-    Window, canvas, div, px,
+    AnyElement, AnyView, App, Bounds, DispatchPhase, Entity, FocusHandle, InteractiveElement as _,
+    IntoElement, MouseButton, MouseExitEvent, ParentElement as _, Pixels, Point, Role,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, px,
 };
 
 use super::panel::Slide;
@@ -26,6 +27,8 @@ pub(super) struct Peek {
     active: bool,
     open: bool,
     hovered: bool,
+    /// Where the pointer left; moves replayed there are stale.
+    outside: Option<Point<Pixels>>,
     left_at: Option<Instant>,
     generation: u64,
     width: Pixels,
@@ -40,6 +43,7 @@ impl Peek {
             active: false,
             open: false,
             hovered: false,
+            outside: None,
             left_at: None,
             generation: 0,
             width: px(320.0),
@@ -50,7 +54,7 @@ impl Peek {
     }
 
     fn contains(&self, pos: Point<Pixels>) -> bool {
-        if self.bounds.size.height <= px(0.0) {
+        if self.outside.is_some() || self.bounds.size.height <= px(0.0) {
             return false;
         }
         let span = if self.open { self.width } else { px(HOTSPOT) };
@@ -86,8 +90,23 @@ pub(super) fn bar(pinned: bool, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// Aims the slide; reduced motion lands at once.
+fn aim(peek: &mut Peek, open: bool, cx: &App) {
+    let now = Instant::now();
+    match cx.theme().reduced_motion {
+        true if peek.slide.to != f32::from(u8::from(open)) => peek.slide = Slide::new(open, now),
+        true => {}
+        false => peek.slide.aim(open, now, motion::duration(motion::BASE, cx)),
+    }
+}
+
 /// Tracks pointer position across the content row.
 pub(super) fn track(state: &Entity<Peek>, pos: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    match state.read(cx).outside {
+        Some(left) if left == pos => return,
+        Some(_) => state.update(cx, |peek, _| peek.outside = None),
+        None => {}
+    }
     let inside = state.read(cx).active && state.read(cx).contains(pos);
     if inside {
         let changed = state.update(cx, |peek, cx| {
@@ -97,7 +116,7 @@ pub(super) fn track(state: &Entity<Peek>, pos: Point<Pixels>, window: &mut Windo
             if need {
                 peek.open = true;
                 peek.generation += 1;
-                peek.slide.aim(true, Instant::now(), motion::duration(motion::BASE, cx));
+                aim(peek, true, cx);
             }
             need
         });
@@ -127,7 +146,7 @@ fn schedule_leave(state: &Entity<Peek>, window: &mut Window, cx: &mut App) {
                         return false;
                     }
                     peek.open = false;
-                    peek.slide.aim(false, Instant::now(), motion::duration(motion::BASE, cx));
+                    aim(peek, false, cx);
                     true
                 });
                 if hide {
@@ -141,7 +160,7 @@ fn schedule_leave(state: &Entity<Peek>, window: &mut Window, cx: &mut App) {
 /// Right-edge hover trigger and floating drawer when hidden.
 pub(super) fn right_layer(
     view: Option<AnyView>,
-    width: Pixels,
+    (width, pinned): (Pixels, bool),
     window: &mut Window,
     cx: &mut App,
 ) -> (Entity<Peek>, Option<AnyElement>) {
@@ -173,7 +192,7 @@ pub(super) fn right_layer(
         {
             peek.open = false;
         }
-        peek.slide.aim(peek.open, now, length);
+        aim(peek, peek.open, cx);
         (peek.open, peek.slide.share(now, length), peek.slide.running(now, length), peek.focus.clone())
     });
     if running {
@@ -182,13 +201,19 @@ pub(super) fn right_layer(
     let showing = open || share > 0.0;
     let shown = (width * share).max(px(HOTSPOT));
     let colors = &cx.theme().colors;
-    let measure = state.clone();
-    let click_state = state.clone();
+    let (measure, exits) = (state.clone(), state.clone());
+    let (click_state, key_state) = (state.clone(), state.clone());
     let bounds_probe = canvas(
         move |bounds, _, cx| {
             measure.update(cx, |peek, _| peek.bounds = bounds);
         },
-        |_, _, _, _| {},
+        move |_, _, window, _| {
+            window.on_mouse_event(move |_: &MouseExitEvent, phase, window, cx| {
+                if phase == DispatchPhase::Bubble {
+                    left_window(&exits, window, cx);
+                }
+            });
+        },
     )
     .absolute()
     .size_full();
@@ -202,8 +227,13 @@ pub(super) fn right_layer(
         .child(bounds_probe)
         .on_hover(hovered(&state));
     if !showing {
+        let pin = crate::i18n::text(cx, "panel.right.pin", &[]);
         zone = zone
             .debug_selector(|| "right-panel-hotspot".into())
+            .role(Role::Button)
+            .aria_label(pin)
+            .tab_index(0)
+            .focus_ring(cx)
             .group("right-hotspot")
             .flex()
             .items_center()
@@ -211,15 +241,21 @@ pub(super) fn right_layer(
             .pr(px(3.0))
             .cursor_pointer()
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                let length = motion::duration(motion::BASE, cx);
-                click_state.update(cx, |peek, _| {
+                click_state.update(cx, |peek, cx| {
                     peek.open = true;
                     peek.hovered = true;
                     peek.left_at = None;
                     peek.generation += 1;
-                    peek.slide.aim(true, Instant::now(), length);
+                    aim(peek, true, cx);
                 });
                 window.refresh();
+            })
+            // Keys pin it; a drawer needs a pointer to stay.
+            .on_click(move |event, window, cx| {
+                if event.is_keyboard() && key_state.read(cx).active {
+                    crate::settings::panels::show(false, true, cx);
+                    window.refresh();
+                }
             })
             .child(
                 div()
@@ -253,12 +289,24 @@ pub(super) fn right_layer(
                     .flex_col()
                     .border_l_1()
                     .border_color(colors.border)
-                    .child(bar(false, cx))
+                    .child(bar(pinned, cx))
                     .child(div().flex_1().min_h_0().child(view)),
             );
         zone = zone.child(drawer);
     }
     (state, Some(zone.into_any_element()))
+}
+
+/// The pointer left the window: an open drawer folds.
+fn left_window(state: &Entity<Peek>, window: &mut Window, cx: &mut App) {
+    let at = window.mouse_position();
+    let open = state.update(cx, |peek, _| {
+        peek.outside = Some(at);
+        peek.open
+    });
+    if open {
+        schedule_leave(state, window, cx);
+    }
 }
 
 /// Opens on entry; leaves once the pointer is out.

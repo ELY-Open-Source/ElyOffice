@@ -187,12 +187,15 @@ fn recent_list_records_shares_forgets_and_clears(cx: &mut TestAppContext) {
     first.update(cx, |stub, cx| stub.failed_path(&real_a, &missing, cx));
     settle(cx, |app| first.read(app).recent_files().is_empty());
 
+    first.update(cx, |stub, cx| stub.remember_recent(&a, cx));
+    settle(cx, |app| first.read(app).recent_files() == vec![real_a.clone()]);
     first.update(cx, |stub, cx| {
-        stub.remember_recent(&a, cx);
         stub.clear_recent(cx);
+        stub.remember_recent(&b, cx);
     });
-    settle(cx, |app| first.read(app).recent_files().is_empty());
-    assert!(ely_files::recent::recent(&recent_file).expect("reads").is_empty());
+    // Quitting at once still writes both, in order.
+    cx.update(|app| app.shutdown());
+    assert_eq!(ely_files::recent::recent(&recent_file).expect("reads"), vec![real_b]);
 }
 
 #[gpui::test]
