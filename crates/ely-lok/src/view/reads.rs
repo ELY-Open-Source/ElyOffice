@@ -127,9 +127,10 @@ impl LokView {
 
 /// Whether the matches fill `rect`; Calc merges neighbouring cells.
 fn covered((x, y, w, h): Rect, found: &[Rect]) -> bool {
+    // Calc leaves a twip between neighbouring cells.
     let overlap = |&(fx, fy, fw, fh): &Rect| {
-        let wide = (x + w).min(fx + fw) - x.max(fx);
-        let tall = (y + h).min(fy + fh) - y.max(fy);
+        let wide = (x + w).min(fx + fw + 1) - x.max(fx);
+        let tall = (y + h).min(fy + fh + 1) - y.max(fy);
         i64::from(wide.max(0)) * i64::from(tall.max(0))
     };
     found.iter().map(overlap).sum::<i64>() >= i64::from(w) * i64::from(h)
@@ -141,10 +142,11 @@ mod tests {
 
     #[test]
     fn neighbouring_matches_cover_their_merged_selection() {
-        let cells = [(0, 0, 100, 50), (0, 50, 100, 50)];
-        assert!(covered((0, 0, 100, 100), &cells));
-        assert!(covered((0, 50, 100, 50), &cells));
-        assert!(!covered((0, 0, 100, 150), &cells), "a row past the matches");
-        assert!(!covered((0, 0, 100, 50), &[]));
+        // What Calc reports for hits in A1 and A2.
+        let cells = [(0, 0, 1279, 255), (0, 256, 1279, 255)];
+        assert!(covered((0, 0, 1279, 511), &cells));
+        assert!(covered((0, 256, 1279, 255), &cells));
+        assert!(!covered((0, 0, 1279, 767), &cells), "a row past the matches");
+        assert!(!covered((0, 0, 1279, 255), &[]));
     }
 }
