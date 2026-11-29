@@ -122,7 +122,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("show.play.from_start", "从头开始"),
     ("show.play.from_here", "从当前幻灯片开始"),
     ("show.play.console", "使用演讲者视图放映…"),
-    ("show.play.screen_session", "系统未提供此屏幕标识，仅本次运行记住，下次启动回到默认屏"),
+    ("show.play.screen_session", "系统未提供此屏幕标识，仅本次运行记住"),
     ("show.play.title", "放映"),
     ("show.play.audience", "观众屏"),
     ("show.play.presenter", "演讲者视图"),
