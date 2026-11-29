@@ -90,25 +90,23 @@ pub fn set(choice: Option<AppTheme>, cx: &mut App) {
         return;
     };
     let value = choice.map_or(Value::Null, AppTheme::to_value);
-    let write = cx.background_executor().spawn(async move {
+    let write = super::writes::in_turn(move || {
         let still = || turns.load(Ordering::SeqCst) == asked;
-        store.set_if(APP_THEME, value, still)
-    });
+        let written = store.set_if(APP_THEME, value, still);
+        // Logged here: the app may have gone when it ends.
+        if let Err(error) = &written {
+            log::error!("settings: app theme not saved: {error}");
+        }
+        written
+    }, cx);
     let check = Arc::clone(&cx.global::<AppThemeState>().turns);
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let written = write.await;
+        let Some(written) = write.await else { return };
         cx.update(|cx| {
             if check.load(Ordering::SeqCst) != asked {
                 return;
             }
-            super::unsaved(
-                super::APP_THEME_KEY,
-                written.err().map(|error| {
-                    log::error!("settings: app theme not saved: {error}");
-                    error.to_string().into()
-                }),
-                cx,
-            );
+            super::unsaved(super::APP_THEME_KEY, written.err().map(|error| error.to_string().into()), cx);
         });
     })
     .detach();

@@ -21,7 +21,7 @@ fn no_dark_ground_is_darker_than_ely_s() {
     let black: Hsla = rgb(0x000000).into();
     for (preset, name) in ThemePreset::ALL.into_iter().filter(|(preset, _)| *preset != ThemePreset::Default) {
         let bg = palette(preset, Mode::Dark).expect("a preset").bg;
-        // Further from black reads lighter.
-        assert!(contrast(bg, black) >= contrast(ely, black) - 0.01, "{name}: {bg:?} is darker than #252525");
+        // Further from black reads lighter; no slack.
+        assert!(contrast(bg, black) >= contrast(ely, black), "{name}: {bg:?} is darker than #252525");
     }
 }

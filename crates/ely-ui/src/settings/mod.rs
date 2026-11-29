@@ -28,12 +28,17 @@ pub(crate) mod said;
 mod tests;
 mod theme_ui;
 mod window;
+mod writes;
 
 pub use frame::{follow as follow_frame, restore as restored_frame};
 pub use storage::{AppStorage, Drawn, add_rows as add_storage_rows};
 pub use window::open;
 
 const SETTLE: Duration = Duration::from_millis(150);
+
+/// Tests writing the shared theme take turns.
+#[cfg(test)]
+pub(crate) static THEME_FILE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The settings in force, why reading failed, why saving failed.
 pub struct Current {
@@ -66,6 +71,7 @@ pub fn current(cx: &App) -> &Shared {
 #[cfg(any(test, feature = "test-support"))]
 pub fn install_defaults(cx: &mut App) {
     cx.set_global(Current { shared: Shared::default(), error: None, unsaved: BTreeMap::new(), app_error: BTreeMap::new() });
+    writes::install(cx);
     app_theme::install_defaults(cx);
     panels::install_defaults(cx);
     switches::install_defaults(cx);
@@ -73,12 +79,15 @@ pub fn install_defaults(cx: &mut App) {
 
 /// Reads the shared file and follows later writes to it.
 pub fn install(app: ely_platform::AppId, cx: &mut App) {
+    // Watched first: a write between read and watch is seen.
+    let followed = follow(cx);
     let (shared, error) = read();
     cx.set_global(Current { shared, error, unsaved: BTreeMap::new(), app_error: BTreeMap::new() });
+    writes::install(cx);
     app_theme::install(app, cx);
     panels::install(app, cx);
     switches::install(app, cx);
-    if let Err(error) = follow(cx) {
+    if let Err(error) = followed {
         log::error!("settings: changes from other apps are not followed: {error}");
     }
 }
@@ -167,12 +176,17 @@ pub(crate) type Turn = (Arc<AtomicU64>, u64);
 /// As `set`; whether written, a later turn skipping it.
 pub(crate) fn saved(key: &'static str, value: Value, turn: Option<Turn>, cx: &mut App) -> gpui::Task<bool> {
     let current = turn.clone();
-    let write = cx.background_executor().spawn(async move {
+    let write = writes::in_turn(move || {
         let still = || turn.is_none_or(|(latest, asked)| latest.load(Ordering::SeqCst) == asked);
-        Store::shared()?.set_if(key, value, still)
-    });
+        let written = Store::shared().and_then(|store| store.set_if(key, value, still));
+        // Logged here: the app may have gone when it ends.
+        if let Err(error) = &written {
+            log::error!("settings: {key} not saved: {error}");
+        }
+        written
+    }, cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let written = write.await;
+        let Some(written) = write.await else { return false };
         let read = cx.background_executor().spawn(async { read() }).await;
         cx.update(|cx| {
             changed(read, cx);
@@ -180,10 +194,7 @@ pub(crate) fn saved(key: &'static str, value: Value, turn: Option<Turn>, cx: &mu
             // Only the latest choice's outcome shows.
             if current.is_none_or(|(latest, asked)| latest.load(Ordering::SeqCst) == asked) {
                 // The reread must not hide this write's failure.
-                unsaved(key, written.err().map(|error| {
-                    log::error!("settings: {key} not saved: {error}");
-                    error.to_string().into()
-                }), cx);
+                unsaved(key, written.err().map(|error| error.to_string().into()), cx);
             }
             ok
         })

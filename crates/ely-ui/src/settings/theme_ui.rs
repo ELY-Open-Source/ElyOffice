@@ -15,7 +15,7 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
-use super::{app_theme, set};
+use super::app_theme;
 use crate::{i18n::text, theme::presets};
 
 /// Adds scope, appearance and theme swatch rows to `section`.
@@ -50,7 +50,7 @@ pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSe
         if let Some(own) = app_theme::current(cx) {
             app_theme::set(Some(AppTheme { appearance, ..own }), cx);
         } else {
-            set(APPEARANCE, word(&Appearance::ALL, &appearance).into(), cx);
+            super::picks::pick(APPEARANCE, word(&Appearance::ALL, &appearance).into(), cx);
         }
     });
 
@@ -147,7 +147,7 @@ fn swatch_card(
             if let Some(own) = app_theme::current(cx) {
                 app_theme::set(Some(AppTheme { preset, ..own }), cx);
             } else {
-                set(THEME, preset.word().into(), cx);
+                super::picks::pick(THEME, preset.word().into(), cx);
             }
         })
         .into_any_element()
@@ -166,6 +166,7 @@ mod tests {
     #[gpui::test]
     fn theme_picker_applies_to_all_apps_or_individually(cx: &mut TestAppContext) {
         let _root = ely_platform::test_root();
+        let _turn = crate::settings::THEME_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update(|cx| {
             ely_gpui_component::init_for_tests(cx);
             super::super::install_defaults(cx);
