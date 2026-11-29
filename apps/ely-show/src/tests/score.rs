@@ -225,7 +225,7 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
     shows(&cx, 0, 1);
 }
 
-/// Tab `tab`, its last read and the slides that read saw.
+/// Tab `tab`, its last read and that read's slides.
 fn read_of(deck: &crate::deck::Deck, tab: u64) -> (u64, ely_lok::Doc, Vec<String>) {
     use ely_office::prelude::*;
 
@@ -259,7 +259,7 @@ fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
         let text = crate::deck::Deck::text(app, "office.error.changed", &[]);
         root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
     };
-    // Queued right behind the move, then confirmed after it read back.
+    // Behind the move, then after it read back.
     for (round, read_back) in [false, true].into_iter().enumerate() {
         let mut before: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
         assert!(before.iter().all(|&count| count > 0), "an emptied slide would show");
