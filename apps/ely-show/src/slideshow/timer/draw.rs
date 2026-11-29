@@ -3,18 +3,18 @@
 use std::rc::Rc;
 
 use ely_gpui_component::{
-    buttons::IconButton,
-    primitives::IconName,
-    theme::{ActiveTheme as _, ControlSize},
+    primitives::{Icon, IconName, Tooltip},
+    theme::{ActiveTheme as _, ControlSize, IconSize, Radius},
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, Entity, FontWeight, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     Rgba, canvas, div, px, relative, rgb,
 };
 
 use super::{Clocks, Face, Left, Phase, Spot, Timer, drag::{Drag, Ghost}, ending};
+use crate::slideshow::skin::{self, color};
 
 /// The share of a slide's height a countdown's band takes.
 pub const BAND: f32 = 0.18;
@@ -58,7 +58,6 @@ pub struct Hand {
 
 /// The countdown over a slide; `beside` scores, it shrinks.
 pub fn face(face: &Face, hand: Hand, (w, h): (Pixels, Pixels), room: Room, cx: &App) -> AnyElement {
-    let palette = cx.theme().palette();
     // With the focus, it is large above the scores.
     let (spot, at) = match (room, face.spot) {
         (Room::Ahead, _) => (Spot::Center, None),
@@ -74,12 +73,12 @@ pub fn face(face: &Face, hand: Hand, (w, h): (Pixels, Pixels), room: Room, cx: &
         Spot::Center => (h * 0.28).min(w * 0.16),
         Spot::Top | Spot::Bottom | Spot::Corner => h * 0.1,
     };
-    let alarm = |color: Rgba| (color.into(), palette.on_media);
+    let alarm = |back: Rgba| (back, color(skin::ON_ALARM));
     let (back, ink) = match (face.phase, face.left) {
         (Phase::Over, _) | (_, Left::Tenth) => alarm(rgb(RED)),
         (_, Left::Fifth) => alarm(rgb(ORANGE)),
-        (Phase::Paused, Left::Plenty) => (palette.surface, palette.fg_muted),
-        (Phase::Ready | Phase::Running, Left::Plenty) => (palette.surface, palette.fg),
+        (Phase::Paused, Left::Plenty) => (color(skin::SURFACE), color(skin::FG_MUTED)),
+        (Phase::Ready | Phase::Running, Left::Plenty) => (color(skin::SURFACE), color(skin::FG)),
     };
     let (clocks, timer) = (hand.clocks.clone(), hand.timer);
     // Blocking hides the group's hover, which the show needs.
@@ -103,7 +102,7 @@ pub fn face(face: &Face, hand: Hand, (w, h): (Pixels, Pixels), room: Room, cx: &
         .rounded(text * 0.25)
         .bg(back)
         .border_1()
-        .border_color(palette.border)
+        .border_color(color(skin::BORDER))
         .shadow_lg()
         .text_color(ink)
         .text_size(text)
@@ -157,25 +156,20 @@ enum Side {
 
 /// Icons in a floating capsule; hidden in shows until hovered.
 fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyElement {
-    let button = |id: &'static str, icon, label| IconButton::new(id, icon).size(ControlSize::Lg).tooltip(label);
+    let button = |id, icon, label, act: Act| button(id, icon, label, act, cx);
     let icon = match phase {
         Phase::Running => IconName::Pause,
         Phase::Ready | Phase::Paused | Phase::Over => IconName::Play,
     };
     let (clocks, timer) = (hand.clocks.clone(), hand.timer);
-    let run = button("show-timer-clock-run", icon, hand.run)
-        .on_click(move |_, _, cx| clocks.update(cx, |clocks, cx| clocks.toggle(timer, cx)));
+    let toggle: Act = Rc::new(move |_, cx| clocks.update(cx, |clocks, cx| clocks.toggle(timer, cx)));
+    let run = button("show-timer-clock-run", icon, hand.run, toggle);
     let (clocks, id) = (hand.clocks, timer.id);
-    let reset = button("show-timer-clock-reset", IconName::RotateCcw, hand.reset)
-        .on_click(move |_, _, cx| clocks.update(cx, |clocks, cx| clocks.reset(id, cx)));
+    let again: Act = Rc::new(move |_, cx| clocks.update(cx, |clocks, cx| clocks.reset(id, cx)));
+    let reset = button("show-timer-clock-reset", IconName::RotateCcw, hand.reset, again);
     let hidden = hand.edit.is_none();
-    let swap = hand.swap.map(|(label, act)| {
-        button("show-timer-clock-focus", IconName::RefreshCw, label).on_click(move |_, window, cx| act(window, cx))
-    });
-    let edit = hand.edit.map(|(label, act)| {
-        button("show-timer-clock-edit", IconName::Pencil, label).on_click(move |_, window, cx| act(window, cx))
-    });
-    let palette = cx.theme().palette();
+    let swap = hand.swap.map(|(label, act)| button("show-timer-clock-focus", IconName::RefreshCw, label, act));
+    let edit = hand.edit.map(|(label, act)| button("show-timer-clock-edit", IconName::Pencil, label, act));
     let row = div()
         .id("show-timer-buttons")
         .when(!hidden, |row| row.occlude())
@@ -185,9 +179,9 @@ fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyEl
         .px_2()
         .py_0p5()
         .rounded_full()
-        .bg(palette.surface)
+        .bg(color(skin::SURFACE))
         .border_1()
-        .border_color(palette.border)
+        .border_color(color(skin::BORDER))
         .shadow_lg()
         .child(run)
         .child(reset)
@@ -209,4 +203,31 @@ fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyEl
     }
     .child(row)
     .into_any_element()
+}
+
+// IconButton takes theme colors; the slide's are fixed.
+fn button(id: &'static str, icon: IconName, label: SharedString, act: Act, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(theme.control_height(ControlSize::Lg))
+        .rounded(theme.radius(Radius::Md))
+        .border_1()
+        .border_color(gpui::transparent_black())
+        .cursor_pointer()
+        .tab_index(0)
+        .hover(|style| style.bg(color(skin::HOVER)))
+        .active(|style| style.bg(color(skin::BORDER)))
+        .focus(|style| style.border_color(color(skin::ACCENT)))
+        .tooltip(Tooltip::text(label))
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .on_click(move |_, window, cx| act(window, cx))
+        .child(Icon::new(icon).size(IconSize::Md).color(color(skin::FG)))
+        .into_any_element()
 }

@@ -22,7 +22,7 @@ pub fn overlays(board: Option<&Board>, face: Option<(Face, Hand)>, part: usize, 
         },
         _ => Band::None,
     };
-    let scores = board.and_then(|board| scoreboard::overlay(board, part, size, band, cx));
+    let scores = board.and_then(|board| scoreboard::overlay(board, part, size, band));
     let countdown = face.map(|(face, hand)| timer::face(&face, hand, size, room, cx));
     scores.into_iter().chain(countdown).collect()
 }
