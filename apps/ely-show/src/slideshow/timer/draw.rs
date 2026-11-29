@@ -3,18 +3,19 @@
 use std::rc::Rc;
 
 use ely_gpui_component::{
-    primitives::{Icon, IconName, Tooltip},
-    theme::{ActiveTheme as _, ControlSize, IconSize, Radius},
+    overlays,
+    primitives::{IconName, Tooltip},
+    theme::ControlSize,
 };
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, Entity, FontWeight, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     Rgba, canvas, div, px, relative, rgb,
 };
 
 use super::{Clocks, Face, Left, Phase, Spot, Timer, drag::{Drag, Ghost}, ending};
-use crate::slideshow::skin::{self, color};
+use crate::slideshow::skin;
 
 /// The share of a slide's height a countdown's band takes.
 pub const BAND: f32 = 0.18;
@@ -73,12 +74,12 @@ pub fn face(face: &Face, hand: Hand, (w, h): (Pixels, Pixels), room: Room, cx: &
         Spot::Center => (h * 0.28).min(w * 0.16),
         Spot::Top | Spot::Bottom | Spot::Corner => h * 0.1,
     };
-    let alarm = |back: Rgba| (back, color(skin::ON_ALARM));
+    let alarm = |back: Rgba| (back.into(), skin::palette().on_media);
     let (back, ink) = match (face.phase, face.left) {
         (Phase::Over, _) | (_, Left::Tenth) => alarm(rgb(RED)),
         (_, Left::Fifth) => alarm(rgb(ORANGE)),
-        (Phase::Paused, Left::Plenty) => (color(skin::SURFACE), color(skin::FG_MUTED)),
-        (Phase::Ready | Phase::Running, Left::Plenty) => (color(skin::SURFACE), color(skin::FG)),
+        (Phase::Paused, Left::Plenty) => (skin::palette().surface, skin::palette().fg_muted),
+        (Phase::Ready | Phase::Running, Left::Plenty) => (skin::palette().surface, skin::palette().fg),
     };
     let (clocks, timer) = (hand.clocks.clone(), hand.timer);
     // Blocking hides the group's hover, which the show needs.
@@ -102,7 +103,7 @@ pub fn face(face: &Face, hand: Hand, (w, h): (Pixels, Pixels), room: Room, cx: &
         .rounded(text * 0.25)
         .bg(back)
         .border_1()
-        .border_color(color(skin::BORDER))
+        .border_color(skin::palette().border)
         .shadow_lg()
         .text_color(ink)
         .text_size(text)
@@ -179,9 +180,9 @@ fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyEl
         .px_2()
         .py_0p5()
         .rounded_full()
-        .bg(color(skin::SURFACE))
+        .bg(skin::palette().surface)
         .border_1()
-        .border_color(color(skin::BORDER))
+        .border_color(skin::palette().border)
         .shadow_lg()
         .child(run)
         .child(reset)
@@ -205,29 +206,9 @@ fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyEl
     .into_any_element()
 }
 
-// IconButton takes theme colors; the slide's are fixed.
+/// The library's button for dark layers: its look is fixed.
 fn button(id: &'static str, icon: IconName, label: SharedString, act: Act, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    div()
-        .id(id)
-        .role(Role::Button)
-        .aria_label(label.clone())
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(theme.control_height(ControlSize::Lg))
-        .rounded(theme.radius(Radius::Md))
-        .border_1()
-        .border_color(gpui::transparent_black())
-        .cursor_pointer()
-        .tab_index(0)
-        .hover(|style| style.bg(color(skin::HOVER)))
-        .active(|style| style.bg(color(skin::BORDER)))
-        .focus(|style| style.border_color(color(skin::ACCENT)))
+    overlays::media_button((id.into(), id), label.clone(), icon, ControlSize::Lg, true, move |window, cx| act(window, cx), cx)
         .tooltip(Tooltip::text(label))
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-        .on_click(move |_, window, cx| act(window, cx))
-        .child(Icon::new(icon).size(IconSize::Md).color(color(skin::FG)))
         .into_any_element()
 }

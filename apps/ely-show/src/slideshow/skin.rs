@@ -1,17 +1,25 @@
 //! Colors of what lies over a slide.
 
-use gpui::{Rgba, rgb};
+use std::sync::LazyLock;
 
-// Fixed: a show looks alike on every system.
-pub const SURFACE: u32 = 0x252527;
-pub const HOVER: u32 = 0x2e2e30;
-pub const BORDER: u32 = 0x3f3f41;
-pub const FG: u32 = 0xf5f5f7;
-pub const FG_MUTED: u32 = 0xbfbfc1;
-pub const ACCENT: u32 = 0xff9f0a;
-/// Digits on an alarm's orange or red.
-pub const ON_ALARM: u32 = 0xffffff;
+use ely_gpui_component::theme::Palette;
 
-pub fn color(hex: u32) -> Rgba {
-    rgb(hex)
+// The audience sees one show, whatever the presenter's theme.
+static DARK: LazyLock<Palette> = LazyLock::new(|| Palette::dark(false));
+
+/// Ely's dark palette, the same on every system.
+pub fn palette() -> &'static Palette {
+    &DARK
+}
+
+#[cfg(test)]
+mod tests {
+    use ely_gpui_component::theme::Palette;
+
+    #[test]
+    fn overlays_take_ely_s_dark_palette() {
+        let (fixed, dark, light) = (super::palette(), Palette::dark(false), Palette::light(false));
+        assert_eq!((fixed.surface, fixed.fg, fixed.accent), (dark.surface, dark.fg, dark.accent));
+        assert_ne!(fixed.surface, light.surface, "a light theme keeps the dark card");
+    }
 }

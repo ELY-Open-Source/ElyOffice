@@ -2,12 +2,12 @@
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Div, FontWeight, Hsla, IntoElement as _, ParentElement as _, Pixels, Styled as _, div,
+    AnyElement, Div, FontWeight, IntoElement as _, ParentElement as _, Pixels, Styled as _, div,
     relative,
 };
 
 use super::{Board, Look};
-use crate::slideshow::skin::{self, color};
+use crate::slideshow::skin;
 
 /// The corner card's share of the slide.
 const CORNER: f32 = 0.4;
@@ -55,7 +55,7 @@ pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band)
     let room = (narrow, h - above - below);
     Some(match board.look {
         Look::Corner => place.top(h * 0.03).right(w * 0.02).children(sized((w * CORNER, h * CORNER))),
-        Look::Full => centred(place).bg(color(skin::SURFACE)).children(sized(room)),
+        Look::Full => centred(place).bg(skin::palette().surface).children(sized(room)),
         Look::Center | Look::Off => centred(place).children(sized(room)),
     }
     .into_any_element())
@@ -83,16 +83,16 @@ fn card(rows: &[Vec<String>], size: (Pixels, Pixels)) -> Div {
     };
     body.overflow_hidden()
         .rounded(size.1 * 0.035)
-        .bg(color(skin::SURFACE))
+        .bg(skin::palette().surface)
         .border_1()
-        .border_color(color(skin::BORDER))
-        .text_color(color(skin::FG))
+        .border_color(skin::palette().border)
+        .text_color(skin::palette().fg)
         .shadow_lg()
 }
 
 /// A short line, clear of the rounded corners.
 fn mark(wide: Pixels, h: Pixels) -> Div {
-    div().flex_none().w(wide).h(h * 0.014).rounded_full().bg(color(skin::ACCENT))
+    div().flex_none().w(wide).h(h * 0.014).rounded_full().bg(skin::palette().accent)
 }
 
 /// One block per team: its name over its score.
@@ -112,7 +112,7 @@ fn tiles(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
             .flex()
             .flex_col()
             .items_center()
-            .when(at > 0, |tile| tile.border_l_1().border_color(color(skin::BORDER)))
+            .when(at > 0, |tile| tile.border_l_1().border_color(skin::palette().border))
             .px(wide * 0.05)
             .py(h * 0.05)
             .gap(h * 0.02)
@@ -124,7 +124,7 @@ fn tiles(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
 
 /// Banded rows: names on the left, figures aligned.
 fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
-    let band = Hsla::from(color(skin::BORDER)).opacity(0.35);
+    let band = skin::palette().border.opacity(0.35);
     let lines = rows.len() as f32;
     // Text shrinks so every row stays on the slide.
     let text = (w * 0.042).min(h * 0.84 / (lines * 1.8));
@@ -141,7 +141,7 @@ fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
                 .flex()
                 .when(at > 0, |cell| cell.justify_center())
                 .when(line % 2 == 1, |cell| cell.bg(band))
-                .when(titled && line == 0, |cell| cell.text_color(color(skin::ACCENT)))
+                .when(titled && line == 0, |cell| cell.text_color(skin::palette().accent))
                 .when(at > 0 || (titled && line == 0), |cell| cell.font_weight(FontWeight::BOLD))
                 .child(div().min_w_0().truncate().child(row[at].clone()))
         }))
