@@ -57,6 +57,8 @@ pub struct Props {
     worker: Arc<Mutex<Worker>>,
     shown: Option<Shown>,
     fonts: Vec<SharedString>,
+    /// The last font the kernel named outside its list.
+    unlisted: Option<String>,
     /// Re-read the styles once input lands.
     reload: bool,
     /// The family a new style goes to: "1" or "2".
@@ -76,6 +78,7 @@ impl Props {
             worker,
             shown: None,
             fonts: Vec::new(),
+            unlisted: None,
             reload: false,
             naming: None,
             tab_at: 1.0,
@@ -104,6 +107,7 @@ impl Props {
             }
             props.track_pairs(cx);
             props.track_sheet(cx);
+            props.note_unlisted(cx);
             cx.notify();
         });
         let errors = cx.subscribe(view, |props, _, _: &LokError, _| {
@@ -123,6 +127,18 @@ impl Props {
             self.read_fonts(doc, cx);
         }
         self.read_styles(cx);
+    }
+
+    /// Logs a font state missing from the font list.
+    fn note_unlisted(&mut self, cx: &App) {
+        let Some(name) = self.state(".uno:CharFontName", cx) else {
+            return;
+        };
+        let missing = !self.fonts.is_empty() && ely_office::panel::known(&name) && !self.fonts.contains(&name);
+        if missing && self.unlisted.as_deref() != Some(name.as_ref()) {
+            log::warn!("doc: the kernel's font state {name:?} is not in its font list");
+            self.unlisted = Some(name.to_string());
+        }
     }
 
     /// The installed fonts, read off the window thread.

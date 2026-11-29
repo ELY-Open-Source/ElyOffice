@@ -1264,7 +1264,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 补丁 0185（616907b2）：插入点以段落自己的字体求度量（`SwFont` 只读字号），段落标记以正画的字体求。测试 `client::tests::indent::an_empty_paragraph_s_cursor_takes_the_first_line_indent`（331eee7a、fedaa2d7）：22 pt 空段，设 200 后不按键，等内核上报移动后的插入点，须等于键入“中”（组字再提交）后的行首。Omarchy（内核在 AlmaLinux 8 容器里以 178 个补丁重建，b546bfee）：过；ely-lok 446、ely-doc 204 过，clippy 无新告警。Mac mini（共享内核无 0185）：败（“stays at 1418”）。Windows 与两台 Mac 的共享引擎未带 0185，三端未验证（R27.1）
   - 审查中另修：R27.14 引了组件库路径，`records.py` 报错，main 的 pr.yml 自 94712071 起连败三次；该行改为不写路径，扫描与冻结在提交前都跑 records.py（docs/standing.md）
   - 第 1、2 轮 FAIL，第 2 次打回问顾问 (b)（检查须跑在送审的那个提交上），第 3 轮 FAIL，第 4 轮 PASS（`tasks/reviews/R27.7-r1.md`–`r4.md`）。#152 待 R27.8 一并答复关闭
-- [ ] R27.8 #152b 键入文字后字体框变空，未键入时有名（DOC-02）：先与 #128、#83 一起看是否同为西文与中文字体槽；回归测试
+- [!] R27.8 #152b 键入文字后字体框变空，未键入时有名（DOC-02）：先与 #128、#83 一起看是否同为西文与中文字体槽；回归测试
+  - 信息不足，未复现，未修。查实：字体框（`ely_office::panel::font_box`，组件库 Combobox 非 free）以 `.uno:CharFontName` 的状态为选中值，值不在内核自己的字体列表里即显示空文本；报告的截图是“文津宋体 第0平面”，键入“借着”后顶栏与侧栏的字体框皆空
+  - 真内核探针（未入库），Omarchy 与 7877（英文 Windows，内核带 0185）：默认字体键入中文后报 Noto Serif SC，在列表里；7877 上按英文名设 Microsoft YaHei、SimSun、DengXian，键入中文后状态不变（补丁 0055 两种书写系统都设）；报告者的字体（takushun-wu/WenJinMincho v2.101 的 P0，放进 7877 内核的 share/fonts，用完已删）以 “WenJin Mincho Plane 0” 列出，设后键入中文状态不变；以 fontTools 把其 Windows 家族名全改为 “文津宋体 第0平面” 的副本（模拟中文 Windows 的本地化名）同样不变。故“本地化名使 0055 不中”的假设不成立；顾问 (c)（2026-11-29）照办
+  - 补日志（本条提交）：ElyDoc 面板在内核报的字体名不在其列表里时记 `doc: the kernel's font state … is not in its font list`（同名只记一次）。#152 先以 #152a 的修复答复，#152b 写明查到哪一步，议题留开
 
 §10 ElyShow
 - [ ] R27.9 PR #157 放映叠层（记分板、倒计时）各系统同色：理由是“观众看到的画面不因演讲者的机器而变”，属改常规：改 `agents.md` 外观一行、`docs/standing.md`、`docs/decisions.md`，`docs/gaps.md` 记自绘按钮替 `IconButton`；定色取组件库 `Palette::dark(..)`，底色 `#252525`，不用作者主题的色值；真合并
