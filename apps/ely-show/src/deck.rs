@@ -144,6 +144,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         Ok(started) => started,
         Err(error) => ely_platform::startup::fail(app, &format!("{error}")),
     };
+    crate::slideshow::screen::load(cx);
     let deck = crate::window::deck(|cx| Core::new(worker, stop, work, cx), cx);
     crate::slideshow::bind_keys(cx);
     crate::insert::bind_keys(cx);

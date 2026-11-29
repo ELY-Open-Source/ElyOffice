@@ -53,6 +53,7 @@ pub(super) fn deck(cx: &mut TestAppContext, dir: &Path) -> Option<Entity<Deck>> 
     cx.update(|cx| {
         ely_ui::settings::install_defaults(cx);
         ely_ui::i18n::install_as("en-US", cx);
+        crate::slideshow::screen::load(cx);
     });
     let window = cx.add_window(|_, _| gpui::Empty);
     let deck = cx

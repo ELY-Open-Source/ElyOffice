@@ -262,13 +262,17 @@ impl Deck {
             if let Some(moved) = moved {
                 moved.await;
             }
-            cx.update(|cx| match deck.upgrade() {
-                Some(deck) => deck.update(cx, |deck, cx| deck.open_show(starting, cx)),
-                None => {
-                    log::warn!("show: the window closed before the show");
-                    discard(worker, starting.doc, starting.copy, cx);
+            // The source window may have closed while it moved.
+            let mut waiting = Some(starting);
+            let shown = ely_office::in_window(&deck, cx, |deck, _, cx| {
+                if let Some(starting) = waiting.take() {
+                    deck.open_show(starting, cx);
                 }
-            })
+            });
+            if let (Err(error), Some(starting)) = (shown, waiting) {
+                log::warn!("show: the window closed before the show: {error}");
+                cx.update(|cx| discard(worker, starting.doc, starting.copy, cx));
+            }
         })
         .detach();
     }
@@ -393,7 +397,8 @@ impl Deck {
                         this.update(cx, |deck, cx| {
                             if let Some(Dialog::Show(starting)) = deck.dialog.take() {
                                 if let Some(display) = starting.audience {
-                                    super::screen::remember(display, cx);
+                                    let kept = super::screen::remember(display, cx);
+                                    deck.remembered_for_now(kept, cx);
                                 }
                                 deck.play_on_screen(starting, window, cx);
                             }

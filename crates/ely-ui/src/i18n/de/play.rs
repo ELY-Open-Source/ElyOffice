@@ -5,6 +5,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("show.play.from_start", "Von Anfang an"),
     ("show.play.from_here", "Ab aktueller Folie"),
     ("show.play.console", "Mit Referentenansicht…"),
+    ("show.play.screen_session", "Keine Bildschirm-ID vom System; nur für diese Sitzung gemerkt"),
     ("show.play.title", "Bildschirmpräsentation"),
     ("show.play.audience", "Bildschirm für das Publikum"),
     ("show.play.presenter", "Referentenansicht"),

@@ -5,6 +5,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.play.from_start", "Desde el principio"),
     ("show.play.from_here", "Desde la diapositiva actual"),
     ("show.play.console", "Consola de presentación…"),
+    ("show.play.screen_session", "El sistema no dio ID a esta pantalla; se recuerda solo esta sesión"),
     ("show.play.title", "Pase de diapositivas"),
     ("show.play.audience", "Pantalla del público"),
     ("show.play.presenter", "Consola de presentación"),

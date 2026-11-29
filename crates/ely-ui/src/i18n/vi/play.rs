@@ -5,6 +5,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("show.play.from_start", "Từ đầu"),
     ("show.play.from_here", "Từ trang chiếu hiện tại"),
     ("show.play.console", "Chế độ người trình bày…"),
+    ("show.play.screen_session", "Hệ thống không cấp ID màn hình này; chỉ nhớ trong lần chạy này"),
     ("show.play.title", "Trình chiếu"),
     ("show.play.audience", "Màn hình khán giả"),
     ("show.play.presenter", "Chế độ người trình bày"),

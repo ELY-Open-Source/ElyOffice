@@ -5,6 +5,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.play.from_start", "처음부터"),
     ("show.play.from_here", "현재 슬라이드부터"),
     ("show.play.console", "발표자 보기로 시작…"),
+    ("show.play.screen_session", "시스템이 화면 ID를 제공하지 않아 이번 실행 동안만 기억합니다"),
     ("show.play.title", "슬라이드 쇼"),
     ("show.play.audience", "청중 화면"),
     ("show.play.presenter", "발표자 보기"),

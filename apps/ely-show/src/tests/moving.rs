@@ -21,6 +21,7 @@ fn first(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Deck>, AnyWindow
         ely_ui::install_theme(cx);
         ely_ui::i18n::install_as("en-US", cx);
         ely_ui::windows::allow_for_tests(ely_platform::AppId::Show, crate::window::more, cx);
+        crate::slideshow::screen::load(cx);
     });
     let held = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&held);
