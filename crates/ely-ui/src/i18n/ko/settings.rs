@@ -4,6 +4,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("menu.app.settings", "설정…"),
     ("menu.view.left", "왼쪽 패널"),
     ("menu.view.right", "오른쪽 패널"),
+    ("panel.right.hide", "오른쪽 패널 숨기기"),
+    ("panel.right.pin", "오른쪽 패널 고정"),
     ("settings.title", "설정"),
     ("settings.mail", "메일"),
     ("settings.notify", "새 메일 알림"),

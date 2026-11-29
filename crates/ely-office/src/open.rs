@@ -89,6 +89,7 @@ pub trait Opening: Host {
         let opened = self.core().shared.get_mut().sessions.open(&path, false);
         match opened {
             Ok(Open::Focus(registry)) => {
+                crate::Recent::remember_recent(self, &path, cx);
                 if self.show_registered(registry, cx) {
                     return;
                 }
@@ -110,7 +111,7 @@ pub trait Opening: Host {
             Ok(Open::Fresh(registry) | Open::View(registry)) => {
                 self.load(Source::File(path, registry, password), cx)
             }
-            Err(error) => self.failed_open(&path.display().to_string(), &error, cx),
+            Err(error) => crate::Recent::failed_path(self, &path, &error, cx),
         }
     }
 
@@ -270,19 +271,19 @@ pub trait Opening: Host {
             Ok(Some((loaded, _, _, kept))) => Some((loaded, kept.map(|(work, _)| work).or(scratch))),
             Ok(None) => {
                 log::info!("{slug}: closed tab {id} never took the engine");
-                forget_scratch(slug, scratch);
+                crate::forget_scratch(slug, scratch);
                 None
             }
             Err(error) => {
                 log::info!("{slug}: closed tab {id} ended its load: {error}");
-                forget_scratch(slug, scratch);
+                crate::forget_scratch(slug, scratch);
                 None
             }
         };
         let Some((loaded, work)) = loaded else {
             return self.core_mut().let_go(id);
         };
-        forget_scratch(slug, work);
+        crate::forget_scratch(slug, work);
         let worker = Arc::clone(&self.core().worker);
         // Held until the engine closes it; the watch sees that.
         let closing = cx.background_spawn(async move { ely_lok::behind(&worker, move |worker| Self::Engine::discard(worker, loaded)).await });
@@ -348,7 +349,7 @@ pub trait Opening: Host {
                 }
                 // A stopped or crashed engine fails the load first.
                 crate::Stopping::check_engine(self, cx);
-                return self.failed_open(&path.display().to_string(), &error, cx);
+                return crate::Recent::failed_path(self, &path, &error, cx);
             }
         };
         let name = match registry {
@@ -413,6 +414,9 @@ pub trait Opening: Host {
         );
         crate::Recovering::keep_tab(self, id, (&named, size), tried, cx);
         crate::Recovering::reopened(self, id, &path, cx);
+        if registry.is_some() {
+            crate::Recent::remember_recent(self, &path, cx);
+        }
         // Programs that asked for it are answered now.
         for ask in asks {
             cx.defer(move |cx| ely_ui::ask_again(Self::KIND.app, ask, cx));
@@ -488,12 +492,3 @@ pub trait Opening: Host {
 }
 
 impl<H: Host> Opening for H {}
-
-/// Removes a closed load's scratch folder.
-fn forget_scratch(slug: &str, scratch: Option<PathBuf>) {
-    let Some(scratch) = scratch else { return };
-    match std::fs::remove_dir_all(&scratch) {
-        Ok(()) => log::info!("{slug}: scratch {} removed", scratch.display()),
-        Err(error) => log::warn!("{slug}: scratch {} stays: {error}", scratch.display()),
-    }
-}

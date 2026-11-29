@@ -4,6 +4,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("menu.app.settings", "Paramètres…"),
     ("menu.view.left", "Panneau gauche"),
     ("menu.view.right", "Panneau droit"),
+    ("panel.right.hide", "Masquer le panneau droit"),
+    ("panel.right.pin", "Épingler le panneau droit"),
     ("settings.title", "Paramètres"),
     ("settings.mail", "Courrier"),
     ("settings.notify", "Notifications de nouveau courrier"),

@@ -94,6 +94,10 @@ impl Host for Book {
         self.tab(tab).and_then(|tab| tab.extra.read_at.clone())
     }
 
+    fn open_recent_path(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        self.open_asked(path, cx);
+    }
+
     fn observed(&mut self, id: u64, view: &Entity<LokView>, cx: &mut Context<Self>) {
         self.reread(id, view, cx);
         self.freeze(id, view, cx);
@@ -376,6 +380,7 @@ impl Book {
 
     /// The save state, and the kernel's statistics of the selection.
     fn status(&self, cx: &mut Context<Self>) -> StatusBar {
+        if self.core.showing_home() { return StatusBar::new(); }
         let mut status = StatusBar::new().left(self.state_item("table-state", cx));
         status = status.when_some(self.links_item(cx), |status, item| status.left(item));
         status = status.when_some(self.kept_item(cx), |status, item| status.left(item));
@@ -396,8 +401,8 @@ impl Book {
     }
 
     fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if self.active_tab().is_none() {
-            return self.empty_body("table-empty", IconName::Table, cx);
+        if self.core.showing_home() || self.active_tab().is_none() {
+            return self.start_body("table-empty", IconName::FileSpreadsheet, self.start_actions(cx), cx);
         }
         if let Some(page) = self.stopped_page(cx) {
             return page;
@@ -429,8 +434,10 @@ impl Render for Book {
         self.sync_menus(cx);
         let title = self
             .active_tab()
+            .filter(|_| !self.core.showing_home())
             .map_or_else(|| AppId::Table.name().into(), |tab| tab.name.clone());
         let shell = Shell::new(title, &self.core.focus)
+            .tabs_leading(self.home_button(cx))
             .tabs(self.tab_strip(cx))
             .right(self.side_view(cx))
             .status(self.status(cx))
@@ -466,9 +473,7 @@ impl Render for Book {
 impl Book {
     /// The format panel for the active workbook, while shown.
     fn side_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
-        let shown = self
-            .active_tab()
-            .map(|tab| (tab.view.clone(), tab.doc.clone()));
+        let shown = (!self.core.showing_home()).then(|| self.active_tab()).flatten().map(|tab| (tab.view.clone(), tab.doc.clone()));
         let tab = shown.as_ref().map(|(view, doc)| (view, doc));
         self.panel.update(cx, |panel, cx| panel.show(tab, cx));
         shown.is_some().then(|| self.panel.clone().into())

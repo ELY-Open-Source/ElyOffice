@@ -16,14 +16,14 @@ pub(super) enum Side {
 
 /// Openness of a panel; mid-flight flips never jump.
 #[derive(Clone, Copy, Debug)]
-struct Slide {
+pub(super) struct Slide {
     from: f32,
-    to: f32,
+    pub(super) to: f32,
     since: Instant,
 }
 
 impl Slide {
-    fn new(open: bool, now: Instant) -> Self {
+    pub(super) fn new(open: bool, now: Instant) -> Self {
         let share = if open { 1.0 } else { 0.0 };
         Self {
             from: share,
@@ -32,13 +32,13 @@ impl Slide {
         }
     }
 
-    fn share(&self, now: Instant, length: Duration) -> f32 {
+    pub(super) fn share(&self, now: Instant, length: Duration) -> f32 {
         let elapsed = now.saturating_duration_since(self.since).as_secs_f32();
         let t = (elapsed / length.as_secs_f32().max(f32::EPSILON)).min(1.0);
         self.from + (self.to - self.from) * motion::ease_in_out_cubic(t)
     }
 
-    fn aim(&mut self, open: bool, now: Instant, length: Duration) {
+    pub(super) fn aim(&mut self, open: bool, now: Instant, length: Duration) {
         let to = if open { 1.0 } else { 0.0 };
         if to != self.to {
             *self = Self {
@@ -49,7 +49,7 @@ impl Slide {
         }
     }
 
-    fn running(&self, now: Instant, length: Duration) -> bool {
+    pub(super) fn running(&self, now: Instant, length: Duration) -> bool {
         self.from != self.to && now.saturating_duration_since(self.since) < length
     }
 }
@@ -182,16 +182,26 @@ impl RenderOnce for SidePanel {
         let id = panel_id(self.side);
         let shown = full * share;
         let theme = cx.theme();
-        let inner = div()
-            .w(full)
-            .h_full()
-            .flex_none()
-            .border_color(theme.colors.border)
-            .child(view);
-        // A left panel's bars keep clear of the grip.
         let inner = match self.side {
-            Side::Left => inner.border_r_1().pr(theme.handle_hit().to_pixels(window.rem_size())).ml(shown - full),
-            Side::Right => inner.border_l_1(),
+            Side::Left => div()
+                .w(full)
+                .h_full()
+                .flex_none()
+                .border_r_1()
+                .border_color(theme.colors.border)
+                .pr(theme.handle_hit().to_pixels(window.rem_size()))
+                .ml(shown - full)
+                .child(view),
+            Side::Right => div()
+                .w(full)
+                .h_full()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .border_l_1()
+                .border_color(theme.colors.border)
+                .child(super::hover::bar(true, cx))
+                .child(div().flex_1().min_h_0().child(view)),
         };
         let side = self.side;
         // The inner edge drags the width.

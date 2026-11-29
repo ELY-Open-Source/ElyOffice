@@ -115,4 +115,5 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.header.column", "Colonne {name}"),
     ("table.header.row", "Ligne {name}"),
     ("table.formula", "Contenu de la cellule"),
+    ("table.new.blank", "Classeur vierge"),
 ];

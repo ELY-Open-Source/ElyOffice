@@ -55,7 +55,8 @@ pub trait Chrome: Host {
                     let id = id.parse().expect("tab ids are numbers");
                     this.update(cx, |host, cx| host.request_close(id, After::Tab, window, cx));
                 }
-            });
+            })
+            .on_empty(|window, cx| window.dispatch_action(Box::new(ely_ui::commands::New), cx));
         // Apps with more windows offer to move a tab.
         let tabs = match ely_ui::windows::allowed(cx) {
             true => {
@@ -72,7 +73,7 @@ pub trait Chrome: Host {
             }
             false => tabs,
         };
-        match core.active() {
+        match core.active().filter(|_| !core.showing_home()) {
             Some(id) => tabs.selected(id.to_string()),
             None => tabs,
         }

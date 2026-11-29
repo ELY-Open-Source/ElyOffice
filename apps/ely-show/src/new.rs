@@ -6,8 +6,9 @@ use ely_gpui_component::{
     buttons::Button,
     documents::{Template as Pick, TemplatePicker},
     overlays::Dialog as Card,
+    primitives::IconName,
 };
-use ely_office::{in_window, prelude::*};
+use ely_office::{StartAction, in_window, prelude::*};
 use gpui::{
     AnyElement, App, AppContext as _, Context, IntoElement, ParentElement as _, TaskExt as _,
     Window,
@@ -124,5 +125,78 @@ impl Deck {
                 })
             });
         Some(card.into_any_element())
+    }
+
+    /// Reads the bundled templates for the start panel.
+    pub(crate) fn find_templates(cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let found = cx.background_spawn(async { ely_lok::templates("presnt") }).await;
+            this.update(cx, |deck, cx| match found {
+                Ok(templates) => {
+                    deck.bundled_templates = templates;
+                    cx.notify();
+                }
+                Err(error) => deck.engine_failed(&error.to_string(), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Creation cards shown on the start panel.
+    pub(crate) fn start_actions(&self, cx: &mut Context<Self>) -> Vec<StartAction> {
+        let mut actions = Vec::new();
+        let this = cx.weak_entity();
+        actions.push(StartAction {
+            id: "show-start-blank".into(),
+            label: Deck::text(cx, "show.new.blank", &[]),
+            detail: Deck::text(cx, "show.new.blank_about", &[]),
+            icon: IconName::Monitor,
+            primary: true,
+            run: Box::new(move |_, cx| {
+                this.update(cx, |deck, cx| deck.new_blank(cx)).ok();
+            }),
+        });
+        for (ix, path) in self.bundled_templates.iter().take(3).enumerate() {
+            let (this, path) = (cx.weak_entity(), path.clone());
+            actions.push(StartAction {
+                id: format!("show-start-tpl-{ix}").into(),
+                label: stem(&path).into(),
+                detail: "".into(),
+                icon: IconName::Monitor,
+                primary: false,
+                run: Box::new(move |_, cx| {
+                    this.update(cx, |deck, cx| deck.new_from_file(&path, cx)).ok();
+                }),
+            });
+        }
+        if self.bundled_templates.len() > 3 {
+            let this = cx.weak_entity();
+            actions.push(StartAction {
+                id: "show-start-more".into(),
+                label: Deck::text(cx, "office.start.more_templates", &[]),
+                detail: "".into(),
+                icon: IconName::Plus,
+                primary: false,
+                run: Box::new(move |_, cx| {
+                    this.update(cx, |deck, cx| deck.ask_new(cx)).ok();
+                }),
+            });
+        }
+        let this = cx.weak_entity();
+        actions.push(StartAction {
+            id: "show-start-template-file".into(),
+            label: Deck::text(cx, "show.new.from_file", &[]),
+            detail: "".into(),
+            icon: IconName::FolderOpen,
+            primary: false,
+            run: Box::new(move |_, cx| {
+                this.update(cx, |deck, cx| {
+                    deck.pick(false, cx, |deck, path, cx| deck.new_from_file(&path, cx));
+                })
+                .ok();
+            }),
+        });
+        actions
     }
 }

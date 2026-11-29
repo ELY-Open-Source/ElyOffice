@@ -248,6 +248,7 @@ pub trait Saving: Host {
         tab.registry = Some(registry);
         tab.name = file_name(&done.path);
         tab.risk = risk;
+        crate::Recent::remember_recent(self, &done.path, cx);
         Ok(())
     }
 

@@ -22,20 +22,27 @@ pub trait Closing: Host {
     }
 
     fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
-        match self.core().active() {
+        match self.core().active().filter(|_| !self.core().home) {
             Some(id) => self.save(id, None, window, cx),
             None => self.no_document(cx),
         }
     }
 
     fn on_save_as(&mut self, _: &SaveAs, window: &mut Window, cx: &mut Context<Self>) {
-        match self.core().active() {
+        match self.core().active().filter(|_| !self.core().home) {
             Some(id) => self.save_as(id, None, window, cx),
             None => self.no_document(cx),
         }
     }
 
     fn on_close_tab(&mut self, _: &CloseTab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.core().home {
+            self.core_mut().home = false;
+            if let Some(tab) = self.active_tab() {
+                window.focus(&Self::Engine::focus(tab.view.read(cx)), cx);
+            }
+            return cx.notify();
+        }
         if let Some(id) = self.core().active() {
             self.request_close(id, After::Tab, window, cx);
         }
@@ -48,7 +55,9 @@ pub trait Closing: Host {
         // Keys that fall to the root go to the front.
         let root = self.core().focus.clone();
         cx.on_focus(&root, window, |host, window, cx| {
-            if let Some(tab) = host.active_tab() {
+            if !host.core().showing_home()
+                && let Some(tab) = host.active_tab()
+            {
                 log::info!("{}: the window had the keys; tab {} takes them", Self::KIND.app.slug(), tab.id);
                 window.focus(&Self::Engine::focus(tab.view.read(cx)), cx);
             }

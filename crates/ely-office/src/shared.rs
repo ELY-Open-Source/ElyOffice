@@ -33,6 +33,8 @@ pub struct Shared<H: Host> {
     pub untitled: u32,
     /// Each window's documents, oldest first.
     pub hosts: Vec<WeakEntity<H>>,
+    /// Recently opened and saved files.
+    pub recent: crate::recent::Store,
 }
 
 /// The app's shared state, once a window holds it.
@@ -64,6 +66,7 @@ impl<H: Host> Handle<H> {
             next: 0,
             untitled: 0,
             hosts: Vec::new(),
+            recent: Default::default(),
         };
         let shared = Rc::new(RefCell::new(shared));
         cx.set_global(Slot(Rc::clone(&shared)));

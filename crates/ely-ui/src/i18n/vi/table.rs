@@ -115,4 +115,5 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.header.column", "Cột {name}"),
     ("table.header.row", "Hàng {name}"),
     ("table.formula", "Nội dung ô"),
+    ("table.new.blank", "Sổ làm việc trống"),
 ];

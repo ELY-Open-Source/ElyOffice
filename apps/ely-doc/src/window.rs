@@ -14,6 +14,7 @@ pub(crate) fn docs(core: impl FnOnce(&mut Context<Docs>) -> Core<Docs>, cx: &mut
         let mut host = Docs::new(core(cx), cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
         ely_office::Recovering::start_recovery(&mut host, cx);
+        ely_office::Recent::start_recent(&mut host, cx);
         <Docs as ely_office::Autosaving>::start_autosave(cx);
         host
     })

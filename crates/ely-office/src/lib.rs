@@ -18,12 +18,15 @@ pub mod moving;
 mod open;
 #[cfg(windows)]
 mod preview;
+mod print;
+mod recent;
 mod recover;
 pub mod resident;
 pub mod remote;
 pub mod panel;
 mod save;
 pub mod shared;
+mod start;
 mod stopped;
 mod undo;
 mod zoom;
@@ -53,16 +56,19 @@ pub use follow::Following;
 pub use links::{Linked, Linking, Links, UpdateLinks};
 pub use lok::{Commands, Lok, start, take_engine};
 pub use open::{Opening, Source};
+pub use print::print_later;
+pub use recent::Recent;
 pub use recover::{Keeping, Recovering};
 pub use remote::Remote;
 pub use stopped::{Stopped, Stopping};
 pub use save::{Saving, folder};
+pub use start::{StartAction, Starting};
 pub use undo::{Redo, Undo, Undoing, bind_undo_keys, undo_able, undo_items};
 pub use zoom::{ActualSize, ZoomIn, ZoomOut, Zooming, bind_zoom_keys, bind_zooms, zoom_items};
 
 /// Every shared trait, for `use ely_office::prelude::*`.
 pub mod prelude {
-    pub use crate::{Chrome, Closing, Commands, Dialogs, Finding, Following, Host, Linking, Opening, Remote, Saving, Stopping, Tabs, Undoing, Zooming};
+    pub use crate::{Chrome, Closing, Commands, Dialogs, Finding, Following, Host, Linking, Opening, Recent, Remote, Saving, Starting, Stopping, Tabs, Undoing, Zooming};
 }
 
 /// What one app opens and writes.
@@ -118,6 +124,11 @@ pub trait Host: Sized + 'static {
     /// Tab `tab`'s document as last seen; reads and numbered commands.
     fn read_at(&self, _tab: u64, _cx: &App) -> Option<<Self::Engine as Engine>::Doc> {
         None
+    }
+
+    /// Opens a path picked from the recent list.
+    fn open_recent_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.open_file(path, cx);
     }
 }
 
@@ -242,6 +253,10 @@ pub struct Core<H: Host> {
     pub finder: Option<Finder>,
     /// The tab menu asked for, while it shows.
     pub tab_offer: Option<ely_ui::menu::Offer<()>>,
+    /// The start panel shows over open tabs.
+    pub home: bool,
+    /// Right-click menu on a recent file row.
+    pub recent_offer: Option<ely_ui::menu::Offer<PathBuf>>,
     /// This window owes a recovery round, once typing rests.
     pub owed: bool,
     /// Edit counts at the last beat, per tab.
@@ -293,6 +308,8 @@ impl<H: Host> Core<H> {
             queued_saves: Vec::new(),
             finder: None,
             tab_offer: None,
+            home: false,
+            recent_offer: None,
             owed: false,
             quiet: Default::default(),
             saving: Vec::new(),
@@ -328,6 +345,15 @@ pub fn fresh_work(data: &std::path::Path) -> io::Result<PathBuf> {
     Ok(work)
 }
 
+/// Removes a closed load's scratch folder.
+pub(crate) fn forget_scratch(slug: &str, scratch: Option<PathBuf>) {
+    let Some(scratch) = scratch else { return };
+    match std::fs::remove_dir_all(&scratch) {
+        Ok(()) => log::info!("{slug}: scratch {} removed", scratch.display()),
+        Err(error) => log::warn!("{slug}: scratch {} stays: {error}", scratch.display()),
+    }
+}
+
 /// Runs `f` on the host inside its window.
 pub fn in_window<H: Host, R>(
     this: &WeakEntity<H>,
@@ -340,39 +366,6 @@ pub fn in_window<H: Host, R>(
     cx.update_window(handle, |_, window, cx| {
         this.update(cx, |host, cx| f(host, window, cx))
     })?
-}
-
-/// Prints `pdf`; Windows shows its pages first.
-pub fn print_later<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
-    #[cfg(windows)]
-    preview::show(pdf, cx);
-    #[cfg(not(windows))]
-    print_now(pdf, cx);
-}
-
-/// Opens the print panel after GPUI releases the app.
-fn print_now<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
-    let sides = ely_ui::settings::current(cx).two_sided;
-    // The panel's modal loop calls back into GPUI.
-    cx.spawn(async move |this, cx| {
-        let printed = ely_platform::print::print_pdf(&pdf, sides).await;
-        // The copy may hold what a password guarded.
-        if let Err(error) = std::fs::remove_file(&pdf) {
-            log::error!("office: the print copy {} stays: {error}", pdf.display());
-        }
-        match printed {
-            Ok(printed) => log::info!("office: print done, printed {printed}"),
-            Err(error) => {
-                if this
-                    .update(cx, |host, cx| host.print_failed(&error.to_string(), cx))
-                    .is_err()
-                {
-                    log::error!("office: printing failed after its window closed: {error}");
-                }
-            }
-        }
-    })
-    .detach();
 }
 
 /// A localized message.

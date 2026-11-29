@@ -13,6 +13,7 @@ pub(crate) fn book(core: impl FnOnce(&mut Context<Book>) -> Core<Book>, window: 
         let mut host = Book::new(core(cx), window, cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
         ely_office::Recovering::start_recovery(&mut host, cx);
+        ely_office::Recent::start_recent(&mut host, cx);
         <Book as ely_office::Autosaving>::start_autosave(cx);
         host
     })

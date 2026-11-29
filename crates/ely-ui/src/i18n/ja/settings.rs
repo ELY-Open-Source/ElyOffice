@@ -4,6 +4,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("menu.app.settings", "設定…"),
     ("menu.view.left", "左パネル"),
     ("menu.view.right", "右パネル"),
+    ("panel.right.hide", "右パネルを隠す"),
+    ("panel.right.pin", "右パネルを固定"),
     ("settings.title", "設定"),
     ("settings.mail", "メール"),
     ("settings.notify", "新着メールの通知"),

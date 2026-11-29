@@ -114,4 +114,5 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.header.column", "Spalte {name}"),
     ("table.header.row", "Zeile {name}"),
     ("table.formula", "Zellinhalt"),
+    ("table.new.blank", "Leere Arbeitsmappe"),
 ];

@@ -38,9 +38,17 @@ impl<H: Host> Core<H> {
         self.active
     }
 
+    /// Whether the start panel is shown now.
+    pub fn showing_home(&self) -> bool {
+        self.home || (self.active.is_none() && self.loading.is_empty())
+    }
+
     /// Puts `tab` in front; pending loads stay behind.
     pub fn set_active(&mut self, tab: Option<u64>) {
         self.active = tab;
+        if tab.is_some() {
+            self.home = false;
+        }
         self.front = None;
         self.refresh();
     }
@@ -48,6 +56,7 @@ impl<H: Host> Core<H> {
     /// Load `id` landed in front; a newer load still may.
     pub(crate) fn landed_front(&mut self, id: u64) {
         self.active = Some(id);
+        self.home = false;
         if self.front == Some(id) {
             self.front = None;
         }
@@ -56,6 +65,7 @@ impl<H: Host> Core<H> {
 
     /// Load `id` was asked last; it lands in front.
     pub(crate) fn asked_front(&mut self, id: u64) {
+        self.home = false;
         self.front = Some(id);
         self.refresh();
     }

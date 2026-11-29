@@ -115,4 +115,5 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.header.column", "열 {name}"),
     ("table.header.row", "행 {name}"),
     ("table.formula", "셀 내용"),
+    ("table.new.blank", "빈 통합 문서"),
 ];

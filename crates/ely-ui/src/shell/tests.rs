@@ -257,3 +257,32 @@ fn the_left_panel_ends_where_its_grip_begins(cx: &mut TestAppContext) {
     assert!(grip.size.width > gpui::px(0.0), "the grip has width: {grip:?}");
     assert!(view.right() <= grip.left(), "a bar at the panel's edge stays clear of the grip: {view:?} {grip:?}");
 }
+
+#[gpui::test]
+fn hidden_right_panel_reveals_on_right_edge_hover_and_pins(cx: &mut TestAppContext) {
+    let mut cx = both_at(cx, 1200.0);
+    let hide = cx.debug_bounds("right-panel-hide").expect("hide button");
+    cx.simulate_click(hide.center(), gpui::Modifiers::none());
+    assert!(drawn(&mut cx, "right-probe", false), "hides when clicked");
+    let hotspot = cx.debug_bounds("right-panel-hotspot").expect("hover strip");
+    let body_hidden = cx.debug_bounds("shell-body").expect("content width");
+    assert!(body_hidden.right() <= hotspot.left(), "the strip leaves the content's scrollbar: {body_hidden:?} {hotspot:?}");
+
+    cx.simulate_mouse_move(hotspot.center(), None, gpui::Modifiers::none());
+    for _ in 0..100 {
+        frame(&mut cx);
+        if cx.debug_bounds("right-panel-peek").is_some_and(|b| b.size.width >= gpui::px(280.0)) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(cx.debug_bounds("right-panel-peek").is_some_and(|b| b.size.width >= gpui::px(280.0)), "peeks full width");
+    assert!(cx.debug_bounds("right-probe").is_some(), "shows tools panel on hover");
+    let body_peeking = cx.debug_bounds("shell-body").expect("content while peeking");
+    assert_eq!(body_peeking.size.width, body_hidden.size.width, "peek overlays without squeezing");
+
+    let pin = cx.debug_bounds("right-panel-pin").expect("pin button");
+    cx.simulate_click(pin.center(), gpui::Modifiers::none());
+    assert!(drawn(&mut cx, "right-panel-hide", true), "pins back open");
+    assert!(cx.debug_bounds("right-panel-peek").is_none(), "floating drawer clears");
+}

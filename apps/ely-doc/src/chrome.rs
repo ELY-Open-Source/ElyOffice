@@ -21,6 +21,9 @@ use crate::docs::{Docs, Side};
 impl Docs {
     /// The save state, and the kernel's word count.
     pub(crate) fn status(&self, cx: &mut Context<Self>) -> StatusBar {
+        if self.core.showing_home() {
+            return StatusBar::new();
+        }
         let status = StatusBar::new().left(self.state_item("doc-state", cx));
         let status = status.when_some(self.links_item(cx), |status, item| status.left(item));
         let locked = self.review.read(cx).original_view().map(|_| Self::text(cx, "doc.review.view.read_only", &[]));
@@ -38,6 +41,9 @@ impl Docs {
     pub(crate) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(page) = self.stopped_page(cx) {
             return page;
+        }
+        if self.core.showing_home() {
+            return self.start_body("doc-empty", IconName::FileText, self.start_actions(cx), cx);
         }
         if let Some(tab) = self.active_tab() {
             let view = crate::review::watch(&self.review, div())
@@ -69,13 +75,14 @@ impl Docs {
                 .child(div().flex_1().min_h_0().child(view))
                 .into_any_element();
         }
-        self.empty_body("doc-empty", IconName::FileText, cx)
+        self.start_body("doc-empty", IconName::FileText, self.start_actions(cx), cx)
     }
 
     /// The navigator column, while shown.
     pub(crate) fn left_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
-        let shown = self
-            .active_tab()
+        let shown = (!self.core.showing_home())
+            .then(|| self.active_tab())
+            .flatten()
             .map(|tab| (tab.view.clone(), tab.doc.clone()));
         // Hidden, it follows nothing: no reads on every move.
         let open = ely_ui::settings::panels::shown(true, cx);
@@ -88,8 +95,9 @@ impl Docs {
 
     /// The right column for the active tab.
     pub(crate) fn side_view(&mut self, cx: &mut Context<Self>) -> Option<AnyView> {
-        let shown = self
-            .active_tab()
+        let shown = (!self.core.showing_home())
+            .then(|| self.active_tab())
+            .flatten()
             .map(|tab| (tab.view.clone(), tab.doc.clone(), tab.work.clone()));
         let tab = shown.as_ref().map(|(view, doc, _)| (view, doc));
         self.props.update(cx, |props, cx| props.show(tab, cx));

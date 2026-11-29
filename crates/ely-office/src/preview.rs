@@ -69,7 +69,7 @@ pub(crate) fn card<H: Tabs + Dialogs>(
             drop_pages(&folder);
             this.update(cx, |host, cx| {
                 host.dialog_done(window, cx);
-                crate::print_now(pdf.clone(), cx);
+                crate::print::print_now(pdf.clone(), cx);
             });
         }
     };

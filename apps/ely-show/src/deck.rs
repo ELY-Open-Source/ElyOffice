@@ -28,6 +28,8 @@ pub struct Deck {
     pub panel: Entity<Panel>,
     /// The kernel's own blank deck, written once.
     pub blank: Option<PathBuf>,
+    /// Bundled presentation templates for the start panel.
+    pub bundled_templates: Vec<PathBuf>,
     /// The kernel's font families; read once.
     pub fonts: Vec<SharedString>,
     pub(crate) reading_fonts: bool,
@@ -184,6 +186,7 @@ impl Deck {
             }
         })
         .detach();
+        Deck::find_templates(cx);
         Deck {
             core,
             dialog: None,
@@ -191,6 +194,7 @@ impl Deck {
             panel: cx.new(|cx| Panel::new(deck.clone(), cx)),
             remarks_pane: cx.new(|_| crate::remarks::Pane { deck }),
             blank: None,
+            bundled_templates: Vec::new(),
             fonts: Vec::new(),
             reading_fonts: false,
             guide_drag: None,
@@ -399,8 +403,8 @@ impl Deck {
     }
 
     pub(crate) fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some(tab) = self.active_tab() else {
-            return self.empty_body("show-empty", IconName::Monitor, cx);
+        let Some(tab) = self.active_tab().filter(|_| !self.core.showing_home()) else {
+            return self.start_body("show-empty", IconName::Monitor, self.start_actions(cx), cx);
         };
         if let Some(page) = self.stopped_page(cx) {
             return page;
@@ -438,16 +442,19 @@ impl Render for Deck {
         self.release_pictures(window);
         // Switching or closing decks changes Undo too.
         self.sync_menus(cx);
-        let title = self
-            .active_tab()
-            .map_or_else(|| AppId::Show.name().into(), |tab| tab.name.clone());
-        let shown = self.active_tab().is_some();
-        let status = StatusBar::new()
-            .left(self.state_item("show-state", cx))
-            .when(shown, |status| status.right(crate::slideshow::present_button(cx)))
-            .when_some(crate::slideshow::screen::picker(cx).filter(|_| shown), |status, picker| status.right(picker))
-            .when_some(self.zoom_control(cx), |status, zoom| status.right(zoom));
+        let home = self.core.showing_home();
+        let title = self.active_tab().filter(|_| !home).map_or_else(|| AppId::Show.name().into(), |tab| tab.name.clone());
+        let shown = !home && self.active_tab().is_some();
+        let status = match home {
+            true => StatusBar::new(),
+            false => StatusBar::new()
+                .left(self.state_item("show-state", cx))
+                .when(shown, |status| status.right(crate::slideshow::present_button(cx)))
+                .when_some(crate::slideshow::screen::picker(cx).filter(|_| shown), |status, picker| status.right(picker))
+                .when_some(self.zoom_control(cx), |status, zoom| status.right(zoom)),
+        };
         let shell = Shell::new(title, &self.core.focus)
+            .tabs_leading(self.home_button(cx))
             .tabs(self.tab_strip(cx))
             .left(shown.then(|| self.strip.clone().into()))
             .right(shown.then(|| match self.remarks_open {
