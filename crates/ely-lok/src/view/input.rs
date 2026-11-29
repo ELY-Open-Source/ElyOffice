@@ -274,11 +274,6 @@ impl LokView {
         self.applied < self.last_edit
     }
 
-    /// How many edits reached the kernel.
-    pub fn edited(&self) -> u64 {
-        self.edited
-    }
-
     /// The sequence number of the last queued input.
     pub fn sent(&self) -> u64 {
         self.sent

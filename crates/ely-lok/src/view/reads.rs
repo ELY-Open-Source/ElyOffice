@@ -81,6 +81,11 @@ impl LokView {
         &self.selection
     }
 
+    /// How many edits reached the kernel.
+    pub fn edited(&self) -> u64 {
+        self.edited
+    }
+
     /// Whether the selection is what a find step chose.
     pub fn selects_found(&self) -> bool {
         self.stepped && !self.selection.is_empty()
