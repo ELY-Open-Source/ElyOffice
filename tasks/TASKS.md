@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-29T19:33:30Z
+上次扫描：2026-11-29T21:07:20Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1382,6 +1382,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 测试：`a_linux_crash_stack_reaches_the_app_log`（半行、开始、帧、窗内正文、帧、结束、结束后的形似帧：只两帧进日志）、`only_the_workers_own_line_opens_a_stack`（INFO 同文、别的目标同文、多一空格皆不开窗）、`a_stack_holds_at_most_its_frames`、`the_stack_bounds_never_hide_the_last_error`。换回第 2 轮的判定三条皆败。本机 ely-ipc 14 全过
   - 真崩溃：Omarchy 37 帧、Mac（mini，原检出只加本条改动，跑完即复原）35 帧，都在开始与结束记录之间全进日志；失败原因不再是标记文字
   - 第 3 轮 FAIL 一项（`tasks/reviews/R27.18-r3.md`）：标记与换行分几次 `write`，别的线程夹进来就拼成一行。改法：`STACK_BEGINS`、`STACK_ENDS` 连同前后换行作一整串常量，`fatal.rs` 的 `say(fd, text)` 一次 `write` 写出（POSIX：管道上不超过 PIPE_BUF 的写不被拆，PIPE_BUF 至少 512）；relay 比对去掉换行的整行。测试：`each_bound_is_one_atomic_write_with_its_own_line`（两串都以换行起止、不超过 512 字节）；`fatal.rs` 的 `a_bound_stays_whole_among_other_threads_writes`（8 个线程往同一管道写，7 个写不带换行的半行，1 个写 200 次开始标记：200 条都成整行）。Omarchy：该测试过；换成分三次写，200 条只 27 条成行即败；ely-ipc 15 全过；clippy 只有 `vendor/arboard` 原有的两条弃用告警；真崩溃 37 帧全进日志
+  - 第 4 轮 FAIL 一项（`tasks/reviews/R27.18-r4.md`）：栈帧与引擎共用 stderr，别的线程的半行会接在真栈帧前，整行连正文进日志。改法（栈与 stderr 分开，前几轮的 stderr 方案全撤）：worker 在 `fatal::watch` 时于自己的 profile 里建 `native-stack.txt`（`ipc::NATIVE_STACK`）并留着描述符，崩溃时 `backtrace_symbols_fd` 写进这个文件，stderr 上不再有栈；app 在 `broken` 收尾时读它（`client/stack.rs` 的 `native_stack`），每行以 `ERROR lok-worker` 记日志，读后删掉，免得下一个 worker 的失败再记一遍。relay 不再认栈帧（`frame` 与开窗、关窗、`STACK_BEGINS` 等常量都删），relay 回到第 R27.18 之前、只少了 macOS 栈帧那一支。别的线程的输出进不了栈文件，上面“残余”的第一句随之不成立
+  - 测试：`client/tests/stop.rs` 的 `a_crash_stack_comes_through_its_own_file_not_stderr`（unix：真 worker 过自检后 SIGSEGV，等它退出：栈文件超过 5 行且行行带 0x，stderr 的末行里没有一行栈；随后一次请求失败，文件被读走删掉）。Mac mini（原检出加本条改动，跑完复原）该测试过
   - 残余（顾问 (b) 点出，写明不修）：信号处理期间别的线程写出的形似栈帧行仍会在窗内放行——栈由 `backtrace_symbols_fd` 直接写 fd 2，不能逐行标记。记录形的正文本来就放行（`parse` 认任何 `[词 级别 目标] 消息`），也能伪造开窗，属 relay 原有行为，立 R27.31
 - [ ] R27.19 PR #161（OmarGonD，2026-11-29T13:28Z，head cf621c20）Doc、Table、Show 的起始页与最近文件，加右侧工具面板的隐藏与靠右边缘悬停展开：对照 PRD“应用偏好”（各应用独立保存最近文件，数据只在 `ely_platform::data_dir`）、PERF-01（无文件冷启动）与动效规则（每段不超过 220 毫秒、减少动效与软件渲染下静止）核；起始页与悬停抽屉属新界面，文案（八种语言）交 writer 重写；最近文件写盘在后台、跨窗口同步、失效清理各配测试；悬停展开与组件库的 `layout::Dock`、`shell` 面板能否复用先查，能复用即回组件库；真合并
 - [ ] R27.20 PR #162（OmarGonD，2026-11-29T13:50Z，head 5d33fdcd）六套主题（Ely、Paper、Nordic、Sage、Graphite、Indigo，各配深浅色）与全套或单个应用的作用范围（共享 `settings.json` 与各应用的 `app_theme`）：先对照常设决定“外观”（深色底 `#252525`、有 Omarchy 时随 Omarchy、Doc/Table/Show/PDF 页面照文件原色）与 PRD“应用偏好”核能否收、收多少，与常规相抵的部分改常规须用户定，取推荐项并记 decisions；调色板交给组件库 `theme::Theme` 的映射（`ely-ui` 的 `omarchy/palette.rs`），不在应用里另建；设置页文案（八种语言）交 writer 重写；跨应用实时同步与清除单个应用覆盖各配测试；真合并
@@ -1399,6 +1401,9 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.30 PR #168（OmarGonD，2026-11-29T19:20Z，head 826444d1）ElyTable 表格左上角“全选”按钮、活动行列表头高亮、选中多列或多行时一起拖宽并显示实时厘米标记、填充柄向上向左的预览框修正与双击填充柄自动填到相邻列数据末尾：对照 PRD 的 Table 表格操作一节与 `apps/ely-table` 现有的选区、拖宽与填充逻辑核；新命令（`columns.width_selected`、`rows.height_selected`）须在 `ely_lok::commands::COMMANDS` 里并改命令计数；拖宽与预览在界面线程不等内核（PERF），动效规则核；双击填充的“复制还是序列”与 Excel 对照配带内核测试；按钮的无障碍名与提示交 writer 重写（八种语言）；Omarchy 与 7877 跑 `ely-table`；真合并
   - 扫描（19:33Z）：新 PR #168（R27.30）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.16，本次扫描只在本地提交，随其过审后一起推送
 - [ ] R27.31 worker 的 stderr 里记录形的正文会进 app 日志（R27.18 顾问 (b) 查出）：`crates/ely-ipc/src/relay.rs` 的 `parse` 认任何 `[词 级别 目标] 消息` 行，内核或文档文字里带换行再接这种行，不崩溃也会以任意级别、目标进日志，也能伪造栈的开始记录。查 worker 自己的记录能否带上 relay 能核的标记（如固定的时间格式与目标前缀 `ely_lok::`、`ely_pdf::`），只放行 worker 的记录；配“正文伪造记录”的测试
+- [ ] R27.32 PR #169（OmarGonD，2026-11-29T19:51Z，head 15955269）ElyTable 公式栏：名称框下拉列出定义的名称并跳转、编辑时的取消与确认按钮、可展开的多行公式栏（Ctrl/Cmd+Shift+U）、编辑公式时在表格上点选或拖选插入单元格与区域引用（`apps/ely-table/src/bars/pick.rs`）：对照 PRD 的 Table 公式栏与名称框（缺口表“表格公式栏与名称框”在 `apps/ely-table`）核；点选引用与已有的引用标记、`LokView` 输入桥是否冲突，界面线程不等内核（PERF）；快捷键与已有绑定查冲突；名称下拉用组件库的 `overlays::Popover` 或 `menus::DropdownMenu`；动效规则；文案（八种语言）交 writer 重写；带内核测试在 Omarchy 与 7877 跑；真合并
+- [ ] R27.33 PR #170（OmarGonD，2026-11-29T20:00Z，head ec9c33d2）ElyTable 选择性粘贴（只粘格式、转置粘贴，`.uno:InsertContents`）与单元格右键的“选择性粘贴”子菜单、外部纯文本按值粘贴（`data/paste.rs` 拆成网格、开头的 `=` 转义）、右键冻结窗格、双击工作表标签改名、点状态栏的合计等数字复制：新命令进 `ely_lok::commands::COMMANDS` 并改命令计数；外部粘贴的转义与 PRD“出错就暴露”核（不悄悄改用户数据）；剪贴板走 `ely_platform::clipboard`；双击改名与单击切表的手势核；复制后的提示与菜单文案（八种语言）交 writer 重写；带内核测试在 Omarchy 与 7877 跑；真合并
+  - 扫描（21:07Z）：新 PR #169（R27.32）、#170（R27.33）；无报告者新留言（#160 只有维护者回复并关闭）；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.18，本次扫描只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
