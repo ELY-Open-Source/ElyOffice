@@ -424,6 +424,7 @@ mod edges;
 mod editing;
 mod fonts;
 mod kept;
+mod launch;
 mod links;
 mod menu;
 mod merge;

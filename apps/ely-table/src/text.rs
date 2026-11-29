@@ -202,9 +202,11 @@ impl Book {
                     std::fs::read(&reading).map(|bytes| Pending::new(reading, bytes, legacy))
                 })
                 .await;
-            in_window(&this, cx, |book, _, cx| match pending {
+            in_window(&this, cx, |book, window, cx| match pending {
                 Ok(pending) => {
                     log::info!("table: import asks for {} bytes", pending.bytes.len());
+                    ely_platform::startup::document_shown("an import is asked");
+                    window.refresh();
                     book.imports.push_back(pending);
                     book.next_import(cx);
                 }
