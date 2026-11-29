@@ -46,3 +46,60 @@ fn a_master_color_is_saved_and_a_slide_color_undoes() {
     back.save_as(&mut worker, &crate::file_url(&pptx), "pptx").expect("saves pptx");
     assert_eq!(background(&pptx, "ppt/slides/slide1.xml"), None, "undone, the slide follows its master again");
 }
+
+/// One slide on a half-transparent white master.
+const SHEER: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:styles>
+  <style:style style:name="Default-background" style:family="presentation">
+   <style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#ffffff" draw:opacity="50%"/>
+  </style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:style style:name="Mdp1" style:family="drawing-page">
+   <style:drawing-page-properties draw:fill="solid" draw:fill-color="#ffffff" draw:opacity="50%"/>
+  </style:style>
+ </office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Default" draw:style-name="Mdp1"/></office:master-styles>
+ <office:body><office:presentation>
+ <draw:page draw:name="One" draw:master-page-name="Default"><draw:frame svg:x="2cm" svg:y="2cm" svg:width="10cm" svg:height="3cm"><draw:text-box><text:p>First</text:p></draw:text-box></draw:frame></draw:page>
+ </office:presentation></office:body>
+</office:document>"##;
+
+/// The master's background style, as saved flat.
+fn master_ground(worker: &mut Worker, doc: &Doc, flat: &std::path::Path) -> String {
+    doc.save_as(worker, &crate::file_url(flat), "fodp").expect("saves flat");
+    let xml = std::fs::read_to_string(flat).expect("reads");
+    let style = &xml[xml.find("style:name=\"Default-background\"").expect("the background style")..];
+    style[..style.find("</style:style>").expect("closed")].to_string()
+}
+
+#[test]
+fn a_master_color_redoes_with_what_it_kept() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let path = dir.path().join("sheer.fodp");
+    std::fs::write(&path, SHEER).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let flat = dir.path().join("out.fodp");
+    let start = master_ground(&mut worker, &doc, &flat);
+    assert!(start.contains("draw:opacity=\"50%\""), "the master starts half clear: {start}");
+    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    worker.run(&doc, "page.fill", &[&0x14213D.to_string()]).expect("the master's color");
+    let set = master_ground(&mut worker, &doc, &flat);
+    assert!(set.contains("#14213d") && set.contains("draw:opacity=\"50%\""), "the color joins what was kept: {set}");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    let undone = master_ground(&mut worker, &doc, &flat);
+    assert!(undone.contains("#ffffff") && !undone.contains("#14213d"), "{undone}");
+    worker.run(&doc, "edit.redo", &[]).expect("redoes");
+    assert_eq!(master_ground(&mut worker, &doc, &flat), set, "redo sets what the change set");
+}

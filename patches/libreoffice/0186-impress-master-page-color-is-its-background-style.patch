@@ -5,9 +5,9 @@ Subject: Impress: a page color on a master is its background style, and a page c
   attributes on the current page. On a master page those are not
   its background: ODF and OOXML save the master's background style
   sheet, so the color was gone after reopening (Ely PR #158).
-- On a master, the fill now goes to its background style sheet, with
-  a style undo step, and the master keeps no hard fill, as the page
-  dialog does.
+- On a master, the fill is merged into its background style sheet,
+  with a style undo step that redoes the same whole set; the master
+  keeps no hard fill, as the page dialog does.
 - On a slide, the change gets a background undo step.
 
 diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
@@ -36,18 +36,21 @@ diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
          const SfxItemSet &aPageItemSet = rPageProperties.GetItemSet();
          SfxItemSet aTempSet = aPageItemSet.CloneAsValue(false, &mpDrawView->GetModel().GetItemPool());
          const SfxPoolItem* pItem = nullptr;
-@@ -1881,6 +1890,22 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
+@@ -1881,6 +1890,25 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
              break;
          }
  
 +        if (pBackground)
 +        {
++            // The whole result, so redo sets what this sets
++            SfxItemSet aStyle(pBackground->GetItemSet());
 +            SfxItemSetFixed<XATTR_FILL_FIRST, XATTR_FILL_LAST> aFill(GetDoc()->GetPool());
 +            aFill.Put(rPageProperties.GetItemSet());
++            aStyle.Put(aFill);
++            sdr::properties::CleanupFillProperties(aStyle);
 +            GetDocSh()->GetUndoManager()->AddUndoAction(
-+                std::make_unique<StyleSheetUndoAction>(*GetDoc(), *pBackground, &aFill));
-+            pBackground->GetItemSet().Put(aFill);
-+            sdr::properties::CleanupFillProperties(pBackground->GetItemSet());
++                std::make_unique<StyleSheetUndoAction>(*GetDoc(), *pBackground, &aStyle));
++            pBackground->GetItemSet().Set(aStyle);
 +            pBackground->Broadcast(SfxHint(SfxHintId::DataChanged));
 +            // As in FuPage: a master holds no hard fill
 +            rPageProperties.ClearItem();
