@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-29T05:01:19Z
+上次扫描：2026-11-29T09:33:28Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1283,6 +1283,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 扫描新增（冻结前的新项插在此处，排在发布之前）
 - [ ] R27.14 组件库换到 23d5943（main，2026-11-29T05:01Z 首次扫到）：`SimpleGrid` 跨挂载保留测得的宽度、不画子项（组件库 ely-core 的 layout/grid）；改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，用到 `SimpleGrid` 的应用跑测试
   - 扫描（05:01Z）：T 以来无新议题、新 PR、报告者留言；开着的 PR head：#150 a3b5e435、#153 ad36affd、#154 cc8298d0、#157 64ffd86f、#158 2241a934；`gpui-pre` 0.3.14 即最新
+- [ ] R27.15 组件库换到 b1c6420（main，2026-11-29T09:33Z 首次扫到；其间还见过 8f5e740，未单立）：与 R27.14 同做一次换 pin，改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，各应用跑测试；`overlays::media_button`（R27.9 用）签名须核
+  - 扫描（09:33Z）：T 以来无新议题、新 PR、报告者留言；PR head：#154 cc8298d0、#158 2241a934；`gpui-pre` 0.3.14 即最新
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
