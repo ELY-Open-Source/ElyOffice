@@ -78,6 +78,14 @@ impl LokView {
         }
     }
 
+    /// Marks whether a find box searches this view.
+    pub fn set_finding(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.finding != on {
+            self.finding = on;
+            cx.notify();
+        }
+    }
+
     /// Shows a search match, well clear of the edges.
     pub fn show_found(&mut self, rect: Rect, cx: &mut Context<Self>) {
         self.show(rect, cx);

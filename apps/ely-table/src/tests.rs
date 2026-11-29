@@ -422,6 +422,7 @@ mod aids;
 mod data;
 mod edges;
 mod editing;
+mod finding;
 mod fonts;
 mod kept;
 mod launch;

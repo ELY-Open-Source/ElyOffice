@@ -64,8 +64,10 @@ pub trait Finding: Host<Engine = crate::Lok> {
         if let Some(finder) = open.filter(|finder| finder.tab == tab.id) {
             return window.focus(&finder.query.focus_handle(cx), cx);
         }
-        let (id, seen) = (tab.id, tab.view.read(cx).search().0);
-        let edited = tab.view.read(cx).edited();
+        let (id, seen, view) = (tab.id, tab.view.read(cx).search().0, tab.view.clone());
+        let edited = view.read(cx).edited();
+        self.end_finding(cx);
+        view.update(cx, |view, cx| view.set_finding(true, cx));
         let query = cx.new(|cx| TextInput::new(window, cx));
         let subscription = cx.subscribe(&query, |host, _, event, cx| match event {
             InputEvent::Changed => host.count_matches(cx),
@@ -324,7 +326,16 @@ pub trait Finding: Host<Engine = crate::Lok> {
         self.toast(text, severity, cx);
     }
 
+    /// The searched view paints its selection plainly again.
+    fn end_finding(&self, cx: &mut Context<Self>) {
+        let Some(view) = self.core().finder.as_ref().and_then(|finder| self.tab(finder.tab)).map(|tab| tab.view.clone()) else {
+            return;
+        };
+        view.update(cx, |view, cx| view.set_finding(false, cx));
+    }
+
     fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_finding(cx);
         self.core_mut().finder = None;
         if let Some(tab) = self.active_tab() {
             window.focus(&tab.view.read(cx).focus_handle().clone(), cx);

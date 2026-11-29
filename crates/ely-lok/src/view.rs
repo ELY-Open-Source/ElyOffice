@@ -149,6 +149,8 @@ pub struct LokView {
     tips: Vec<(Rect, gpui::SharedString)>,
     /// The last search outcome: its count and matches.
     search: (u64, Vec<Rect>),
+    /// A find box searches this view.
+    finding: bool,
     /// Replace All's last report: its bump and count.
     replaced: (u64, u64),
     menu: Option<String>,
@@ -264,6 +266,7 @@ impl LokView {
             notes: Vec::new(),
             tips: Vec::new(),
             search: (0, Vec::new()),
+            finding: false,
             replaced: (0, 0),
             menu: None,
             right_at: None,
