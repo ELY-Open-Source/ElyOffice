@@ -60,7 +60,7 @@ impl Corner {
         matches!(self, Corner::TopRight | Corner::BottomRight)
     }
 
-    /// Left and top of a `w` by `h` box on the slide.
+    /// Left and top of a `w` by `h` box.
     fn place(self, (w, h): (i64, i64), (slide_w, slide_h): (i64, i64)) -> (i64, i64) {
         let margin = slide_h * 3 / 100;
         let x = if self.right() { slide_w - w - margin } else { margin };
@@ -70,7 +70,7 @@ impl Corner {
     }
 }
 
-/// A logo's size: an eighth wide, a fifth tall at most.
+/// A logo: an eighth wide, a fifth tall at most.
 fn logo_size((pixels_w, pixels_h): (u32, u32), (slide_w, slide_h): (i64, i64)) -> (i64, i64) {
     let (pw, ph) = (i64::from(pixels_w.max(1)), i64::from(pixels_h.max(1)));
     let wide = slide_w / 8;
@@ -82,8 +82,7 @@ fn logo_size((pixels_w, pixels_h): (u32, u32), (slide_w, slide_h): (i64, i64)) -
     }
 }
 
-/// Puts `mark` on the shown page.
-// All direct: typed keys land after later commands.
+/// Puts `mark` on the page; direct, as typed keys lag.
 fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner, slide: (i64, i64)) -> io::Result<()> {
     let size = match mark {
         Mark::Logo(url, pixels) => {
@@ -143,7 +142,7 @@ impl Deck {
         self.write_in(id, write, then, cx);
     }
 
-    /// Reads again; fills and masters leave no undo step.
+    /// Reads again; a master's change repaints every slide.
     fn redrawn(&mut self, id: u64, cx: &mut Context<Self>) {
         self.force_reread(id, cx);
         self.repaint_all(id, cx);
@@ -151,17 +150,8 @@ impl Deck {
 
     /// One background on every master; slides inherit it.
     pub fn style_masters(&mut self, color: u32, cx: &mut Context<Self>) {
-        // Masters keep a fill only as a picture.
-        let picture = match swatch(color) {
-            Ok(picture) => picture,
-            Err(error) => {
-                log::warn!("show: no picture for the style: {error}");
-                return self.engine_failed(&error.to_string(), cx);
-            }
-        };
-        let fill = move |worker: &mut Worker, doc: &Doc| {
-            worker.run(doc, "master.background", &[&ely_lok::file_url(picture.path())])
-        };
+        // A master's color is its background style (0186).
+        let fill = move |worker: &mut Worker, doc: &Doc| worker.run(doc, "page.fill", &[&color.to_string()]);
         self.on_masters(fill, cx);
     }
 
@@ -200,6 +190,15 @@ impl Deck {
         self.redrawn(id, cx);
     }
 
+    /// The shown slide drops its own background for the style.
+    pub fn follow_style(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.core.active() else {
+            return;
+        };
+        self.run_in(Some(id), "page.follow", &[], cx);
+        self.redrawn(id, cx);
+    }
+
     /// Hides, or shows, the master's objects on this slide.
     pub fn toggle_master_objects(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.core.active() else {
@@ -208,16 +207,6 @@ impl Deck {
         self.run_in(Some(id), "slide.master_objects", &[], cx);
         self.redrawn(id, cx);
     }
-}
-
-/// A one-color picture, gone when dropped.
-fn swatch(color: u32) -> io::Result<tempfile::NamedTempFile> {
-    let [_, red, green, blue] = color.to_be_bytes();
-    let picture = tempfile::Builder::new().prefix("ely-style-").suffix(".png").tempfile()?;
-    image::RgbImage::from_pixel(16, 9, image::Rgb([red, green, blue]))
-        .save(picture.path())
-        .map_err(io::Error::other)?;
-    Ok(picture)
 }
 
 fn pixels(path: &Path) -> Result<(u32, u32), image::ImageError> {
@@ -248,11 +237,15 @@ impl Panel {
         let hide = Button::new("show-master-objects", label("show.slide.master_objects"))
             .size(ControlSize::Sm)
             .on_click(move |_, _, cx| on_deck(&deck, cx, Deck::toggle_master_objects));
+        let deck = self.deck.clone();
+        let follow = Button::new("show-slide-follow", label("show.slide.follow"))
+            .size(ControlSize::Sm)
+            .on_click(move |_, _, cx| on_deck(&deck, cx, Deck::follow_style));
         DescriptionList::new()
             .stacked()
             .item(label("show.master.style"), styles("show-all-fill", &self.deck, Deck::style_masters))
             .item(label("show.slide.background"), styles("show-slide-fill", &self.deck, Deck::fill_slide))
-            .item(label("show.slide.master"), div().flex().child(hide))
+            .item(label("show.slide.master"), div().flex().flex_wrap().gap_2().child(hide).child(follow))
             .into_any_element()
     }
 

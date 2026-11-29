@@ -155,3 +155,42 @@ fn an_inherited_property_stays_inherited_through_redo() {
     worker.run(&doc, "edit.redo", &[]).expect("redoes");
     assert_eq!(master_ground(&mut worker, &doc, &flat), set, "redo sets what the change set");
 }
+
+/// Slide one's XML in `pptx`.
+fn first_slide(pptx: &std::path::Path) -> String {
+    let parts = super::zip::entries(&std::fs::read(pptx).expect("reads the pptx"));
+    let (_, body) = parts.into_iter().find(|(name, _)| name == "ppt/slides/slide1.xml").expect("slide one");
+    String::from_utf8(body).expect("UTF-8 XML")
+}
+
+#[test]
+fn a_slide_follows_its_master_again_and_hides_its_objects_in_one_step() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    let pptx = dir.path().join("own.pptx");
+    let saved = |worker: &mut Worker| {
+        doc.save_as(worker, &crate::file_url(&pptx), "pptx").expect("saves pptx");
+        first_slide(&pptx)
+    };
+    worker.run(&doc, "page.fill", &[&0xF5EFE0.to_string()]).expect("the slide's color");
+    assert!(saved(&mut worker).contains("F5EFE0"), "its own color");
+    let before = steps(&mut worker, &doc);
+    worker.run(&doc, "page.follow", &[]).expect("follows its master");
+    assert_eq!(steps(&mut worker, &doc), before + 1, "following is one undo step");
+    let followed = saved(&mut worker);
+    assert!(!followed.contains("<p:bg>"), "no background of its own: {followed}");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    assert!(saved(&mut worker).contains("F5EFE0"), "undone, its own color is back");
+    assert!(!saved(&mut worker).contains("showMasterSp=\"0\""), "the master's objects show");
+    let before = steps(&mut worker, &doc);
+    worker.run(&doc, "slide.master_objects", &[]).expect("hides them");
+    assert_eq!(steps(&mut worker, &doc), before + 1, "hiding is one undo step");
+    assert!(saved(&mut worker).contains("showMasterSp=\"0\""), "hidden on this slide");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    assert!(!saved(&mut worker).contains("showMasterSp=\"0\""), "undone, they show again");
+    worker.run(&doc, "edit.redo", &[]).expect("redoes");
+    assert!(saved(&mut worker).contains("showMasterSp=\"0\""), "redone, hidden again");
+}

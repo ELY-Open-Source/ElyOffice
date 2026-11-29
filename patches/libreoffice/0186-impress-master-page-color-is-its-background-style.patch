@@ -10,6 +10,10 @@ Subject: Impress: a page color on a master is its background style, and a page c
   items it inherits from its parent stay inherited. The master keeps
   no hard fill, as the page dialog does.
 - On a slide, the change gets a background undo step.
+- The page fill style slot read its value only under XATTR_FILLSTYLE,
+  but a dispatched .uno:FillPageStyle carries SID_ATTR_PAGE_FILLSTYLE,
+  so "none" fell back to the default and the slide kept its own fill.
+  It now reads the slot's id first, as the page color slot does.
 
 diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
 --- a/sd/source/ui/view/drviews7.cxx
@@ -37,7 +41,18 @@ diff --git a/sd/source/ui/view/drviews7.cxx b/sd/source/ui/view/drviews7.cxx
          const SfxItemSet &aPageItemSet = rPageProperties.GetItemSet();
          SfxItemSet aTempSet = aPageItemSet.CloneAsValue(false, &mpDrawView->GetModel().GetItemPool());
          const SfxPoolItem* pItem = nullptr;
-@@ -1881,6 +1890,25 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
+@@ -1813,7 +1822,9 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
+         {
+             case SID_ATTR_PAGE_FILLSTYLE:
+             {
+-                XFillStyleItem aFSItem( pArgs->Get( XATTR_FILLSTYLE ) );
++                // Dispatched calls carry the slot's id, as color does
++                const XFillStyleItem* pStyleItem = static_cast<const XFillStyleItem*>(pArgs->GetItem(SID_ATTR_PAGE_FILLSTYLE));
++                XFillStyleItem aFSItem( pStyleItem ? *pStyleItem : pArgs->Get( XATTR_FILLSTYLE ) );
+                 drawing::FillStyle eXFS = aFSItem.GetValue();
+ 
+                 if ( eXFS == drawing::FillStyle_NONE )
+@@ -1881,6 +1892,25 @@ void DrawViewShell::SetPageProperties (SfxRequest& rReq)
              break;
          }
  

@@ -187,3 +187,30 @@ fn the_master_view_shows_its_style_and_new_masters_stay_plain() {
     let masters = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.masters);
     assert!(masters, "still among the masters");
 }
+
+#[test]
+fn a_slide_goes_back_to_the_style_and_each_slide_change_undoes() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = branded(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let shown = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slides.current);
+    let undo = |cx: &mut TestAppContext| update(cx, &deck, |deck, cx| deck.run_active("edit.undo", &[], cx));
+    update(&mut cx, &deck, |deck, cx| deck.style_masters(0x14213D, cx));
+    settle(&cx, |app| counts(app, &deck) == (2, 2));
+    update(&mut cx, &deck, |deck, cx| deck.fill_slide(0x1B4332, cx));
+    assert_eq!(ground(&picture(&mut cx, &deck, shown)), GREEN);
+    update(&mut cx, &deck, |deck, cx| deck.follow_style(cx));
+    assert_eq!(ground(&picture(&mut cx, &deck, shown)), NAVY, "back to the style");
+    undo(&mut cx);
+    assert_eq!(ground(&picture(&mut cx, &deck, shown)), GREEN, "undone, its own again");
+    undo(&mut cx);
+    assert_eq!(ground(&picture(&mut cx, &deck, shown)), NAVY, "its own color undoes too");
+    let with_marks = picture(&mut cx, &deck, shown);
+    update(&mut cx, &deck, |deck, cx| deck.toggle_master_objects(cx));
+    assert_ne!(picture(&mut cx, &deck, shown), with_marks, "the marks hide");
+    undo(&mut cx);
+    assert_eq!(picture(&mut cx, &deck, shown), with_marks, "hiding undoes");
+}

@@ -1,0 +1,70 @@
+From: Ely Office
+Subject: Impress: showing or hiding a slide's master background or objects can be undone
+
+- .uno:DisplayMasterObjects and .uno:DisplayMasterBackground flip one
+  of the slide's shown master layers with no undo step, so the
+  change could not be taken back (Ely PR #158).
+- They now add an undo step holding the slide's whole shown layer set
+  before and after. The page dialog's ModifyPageUndoAction rebuilds
+  the set from the two layers alone, which would drop the others.
+- The document is marked changed.
+
+diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
+--- a/sd/source/ui/view/drviews2.cxx
++++ b/sd/source/ui/view/drviews2.cxx
+@@ -182,6 +182,7 @@
+ #include <sdattr.hxx>
+ #include <sdpage.hxx>
+ #include <sdresid.hxx>
++#include <sdundo.hxx>
+ #include <unokywds.hxx>
+ #include <slideshow.hxx>
+ #include <stlsheet.hxx>
+@@ -228,6 +229,28 @@ namespace sd {
+ 
+ namespace {
+ 
++/// A slide's shown master layers, before and after.
++class MasterLayersUndoAction final : public SdUndoAction
++{
++    SdPage& mrPage;
++    SdrLayerIDSet maOld;
++    SdrLayerIDSet maNew;
++
++public:
++    MasterLayersUndoAction(SdDrawDocument& rDoc, SdPage& rPage, const SdrLayerIDSet& rOld,
++                           const SdrLayerIDSet& rNew)
++        : SdUndoAction(rDoc)
++        , mrPage(rPage)
++        , maOld(rOld)
++        , maNew(rNew)
++    {
++        SetComment(SdResId(STR_UNDO_MODIFY_PAGE));
++    }
++
++    virtual void Undo() override { mrPage.TRG_SetMasterPageVisibleLayers(maOld); }
++    virtual void Redo() override { mrPage.TRG_SetMasterPageVisibleLayers(maNew); }
++};
++
+ const SvxFieldItem* findField(editeng::Section const & rSection)
+ {
+     for (SfxPoolItem const * pPool: rSection.maAttributes)
+@@ -4557,6 +4580,7 @@ void DrawViewShell::FuTemporary(SfxRequest& rReq)
+                 && GetDoc() != nullptr)
+             {
+                 SdrLayerIDSet aVisibleLayers = pPage->TRG_GetMasterPageVisibleLayers();
++                const SdrLayerIDSet aWereVisible = aVisibleLayers;
+                 SdrLayerAdmin& rLayerAdmin = GetDoc()->GetLayerAdmin();
+                 SdrLayerID aLayerId;
+                 if (nSId == SID_DISPLAY_MASTER_BACKGROUND)
+@@ -4565,6 +4589,10 @@ void DrawViewShell::FuTemporary(SfxRequest& rReq)
+                     aLayerId = rLayerAdmin.GetLayerID(sUNO_LayerName_background_objects);
+                 aVisibleLayers.Set(aLayerId, !aVisibleLayers.IsSet(aLayerId));
+                 pPage->TRG_SetMasterPageVisibleLayers(aVisibleLayers);
++                // The whole set, so other layers stay as they were
++                GetDocSh()->GetUndoManager()->AddUndoAction(std::make_unique<MasterLayersUndoAction>(
++                    *GetDoc(), *pPage, aWereVisible, aVisibleLayers));
++                GetDoc()->SetChanged();
+             }
+             Cancel();
+             rReq.Done(); // Mark task as done to auto-update the state of each buttons tdf#132816

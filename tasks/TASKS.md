@@ -1288,6 +1288,11 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 第 2 轮 FAIL 两项（`tasks/reviews/R27.11-r2.md`），第二次打回先问顾问 (b)：根因是首次写回用 `Set(aStyle)` 深取，把父样式继承来的项写成母版的直接项，而撤销步只存直接项，首次与重做两种语义；改 `Set(aStyle, false)`，`aStyle` 保留父指针供 `CleanupFillProperties` 读继承来的填充样式；不向页面对话框 FuPage 对齐（它的撤销步只存局部集，正是第 1 轮的毛病）。余差照顾问记下：渐变、位图、填充线在重做时经 `checkForUniqueItem` 改名，首次不经；`page.fill` 只发纯色，不受影响，上游 FuPage 亦然。测试 `an_inherited_property_stays_inherited_through_redo`：`Default-background` 的父样式为同母版的 `Default-backgroundobjects`（半透明），先断言改色前背景样式继承透明度、自己没有；改色后仍只继承，撤销、重做与首次逐字相同；`master_ground` 改为只取该样式元素自身（自闭合时不跨到下一个样式）。在 afcf83ab 的 0186 内核上实测失败（改色后背景样式自带 `draw:opacity="50%"`）；修后内核重建 Omarchy 98fee69b、7877 7229b9df，backgrounds 三条与命令计数两台皆过
   - 第 3 轮 PASS（`tasks/reviews/R27.11-r3.md`）
 - [ ] R27.12 PR #158 幻灯片母版合并：整份样式（照 R27.11 的修法）、单页背景、母版上的 logo 与文字、视图菜单的母版视图、三条新命令进 `COMMANDS`；单页背景与隐藏母版对象须有撤销步，设了背景的页能回到跟随样式；真合并
+  - 签名合并提交 8a084ebf（PR 头 2241a934；冲突只在命令表与计数）。合并后：整份样式改走 `page.fill`（补丁 0186），去掉 PR 的单色 PNG（`swatch`）与 `master.background` 命令，`tempfile` 回到测试依赖；新命令 `page.follow`（`.uno:FillPageStyle` 置无，可撤销）与“跟随所有幻灯片的样式”按钮；`slide.master_objects` 改为可撤销（补丁 `patches/libreoffice/0187-impress-showing-master-layers-on-a-slide-can-be-undone.patch`：存本页整组可见层，不用重建两层集、会丢其他层的 `ModifyPageUndoAction`）；命令表计 299；PR 超过十字的注释改短
+  - 0186 再改：页面填充样式槽只按 `XATTR_FILLSTYLE` 取值，经调度来的 `.uno:FillPageStyle` 带的是 `SID_ATTR_PAGE_FILLSTYLE`，“无”落成默认、页面留着自己的填充（实测：`page.follow` 有撤销步，存出的 pptx 仍有本页 `F5EFE0` 背景）；改为先取槽号，同页面颜色槽
+  - 文案（writer）：17 个 key 八种语言原样写入（PR 的非英文为机器所写，一并换掉）；`docs/help.md` 新一节“ElyShow 的母版”
+  - 测试：内核 `crates/ely-lok/src/client/tests/backgrounds.rs` 的 `a_slide_follows_its_master_again_and_hides_its_objects_in_one_step`（跟随与隐藏母版对象各一步撤销，以 pptx 的背景与 `showMasterSp` 核）；ElyShow `apps/ely-show/src/tests/master.rs` 的 `a_slide_goes_back_to_the_style_and_each_slide_change_undoes`；PR 自带的三条照跑
+  - Omarchy（严格模式，内核 e0dd3d5c，180 个补丁）：ely-lok backgrounds 4、命令计数、ely-show 176、ely-ui 126 全过；7877（Windows，内核 44e58646）：backgrounds 4、命令计数、ely-show 175、ely-ui 123 全过（Windows 少的是只在 unix 上编译的测试，如 `apps/ely-show/src/tests/output.rs` 的一条）。两台测试机与本机都只一块屏，PowerPoint 只在 7877 核过 R27.11 的样式路径；母版文字与徽标在 PowerPoint 里未开过
 - [ ] R27.13 #155 ElyShow 自动页码：母版上的幻灯片编号字段；查 PPTX 有无零填充（无即答不做）、内核读写 `firstSlideNum` 否（不支持即答不做，不为它加补丁）；字体是普通文字属性
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
