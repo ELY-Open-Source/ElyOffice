@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-29T09:33:28Z
+上次扫描：2026-11-29T13:07:55Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1295,6 +1295,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - Omarchy（严格模式，内核 e0dd3d5c，180 个补丁）：ely-lok backgrounds 4、命令计数、ely-show 176、ely-ui 126 全过；7877（Windows，内核 44e58646）：backgrounds 4、命令计数、ely-show 175、ely-ui 123 全过（Windows 少的是只在 unix 上编译的测试，如 `apps/ely-show/src/tests/output.rs` 的一条）。两台测试机与本机都只一块屏，PowerPoint 只在 7877 核过 R27.11 的样式路径；母版文字与徽标见第 1 轮后的 PowerPoint 核对
   - 第 1 轮 FAIL 四项（`tasks/reviews/R27.12-r1.md`）已修：批量改母版改为在工作执行时向内核读视图、当前页与母版表（`show::design`），不再用界面缓存；`stamp_masters` 带标签页编号，不再只限母版视图；测试 `a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master`（新建母版与退出母版视图各在样式前排队）。徽标尺寸改在后台读，读完回到原标签页插入，窗口已关则记日志。按钮文案与帮助（writer）改为“显示或隐藏母版对象”，说明切换母版全部对象（不含背景）。PowerPoint（7877）：Omarchy 上本条代码存出藏青与米色两份 pptx（母版样式、右上徽标、右下文字），PowerPoint 读母版为纯色，幻灯片显示继承的徽标与文字，文字藏青底白字、米色底黑字，可辨
   - Omarchy（e0dd3d5c）：backgrounds 4、ely-show 177、ely-ui 126 全过；7877（44e58646）：ely-show 176、ely-ui 123 全过
+  - 第 2 轮 FAIL 三项（`tasks/reviews/R27.12-r2.md`），第二次打回先问顾问 (b)：根因是界面按自己缓存的视图、页面尺寸、标签页所在窗口决定写到哪里，工作晚些才在 worker 队列里执行，其间排在前面的工作会改变这些；第 1 轮只修了点名的一处，没按这一类扫 PR 新增的路径。照顾问把 PR 新增路径一次清完：单页三件（单页色、跟随样式、显示或隐藏母版对象）在执行时读视图，已在母版视图则不做并以警告提示（新文案 `show.slide.in_masters`，writer）；进出母版视图（视图菜单与状态栏按钮）改为执行时读视图再定进或出，去掉按缓存取反的 `masters(bool)`；徽标在选完文件时整份入队（`write_in` 持有标签页保护到完成），读图在 worker 里，读不出仍出 `show.master.bad_logo`；徽标与文字按各母版执行时的页面尺寸（`doc.size`）落位。边界：只校验跨普通页与母版的决定与算位置用的尺寸；“当前是哪一页”随队列顺序走，与全应用其余命令一致，不在本条之列
 - [ ] R27.13 #155 ElyShow 自动页码：母版上的幻灯片编号字段；查 PPTX 有无零填充（无即答不做）、内核读写 `firstSlideNum` 否（不支持即答不做，不为它加补丁）；字体是普通文字属性
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
@@ -1302,6 +1303,9 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 扫描（05:01Z）：T 以来无新议题、新 PR、报告者留言；开着的 PR head：#150 a3b5e435、#153 ad36affd、#154 cc8298d0、#157 64ffd86f、#158 2241a934；`gpui-pre` 0.3.14 即最新
 - [ ] R27.15 组件库换到 b1c6420（main，2026-11-29T09:33Z 首次扫到；其间还见过 8f5e740，未单立）：与 R27.14 同做一次换 pin，改 `Cargo.toml` 的 rev 与 `agents.md` 的 pin，`cargo update -p ely-gpui-component`，各应用跑测试；`overlays::media_button`（R27.9 用）签名须核
   - 扫描（09:33Z）：T 以来无新议题、新 PR、报告者留言；PR head：#154 cc8298d0、#158 2241a934；`gpui-pre` 0.3.14 即最新
+  - 扫描（13:07Z）：新议题 #160（R27.17）；无报告者新留言；PR head：#158 2241a934；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420。本地 main 上有未过审的 R27.12（合并 8a084ebf 与其后提交），推送会一并带上，本次扫描只在本地提交，随 R27.12 过审后一起推送
+- [ ] R27.16 ElyShow 其余按界面缓存做决定的路径（R27.12 第 2 轮顾问 (b) 列出，随 0.1.18 已发，不属 PR #158）：`apps/ely-show/src/guides.rs`、`apps/ely-show/src/media.rs`、`apps/ely-show/src/insert.rs` 的插入路径、记分牌与倒计时的对话框、`apps/ely-show/src/remarks.rs`、`apps/ely-show/src/preview.rs` 按缓存的 `masters`、`shown_size`、`slides.current` 决定写到哪里；逐个核实，会因排在前面的工作写错地方的改为执行时向内核读，并各配队列顺序测试；未核前不写成无碍
+- [ ] R27.17 #160 ElyMail 添加 Microsoft 账号时“发信服务器拒绝登录”（MAIL-01、MAIL-02，报告者 The10thHelium，2026-11-29T11:49Z，附诊断文件与截图）：OAuth 后收信成功、SMTP 认证被拒；照报告复现，查 Outlook.com SMTP 的 XOAUTH2 作用域、用户名与服务端条件（如账户未开 SMTP AUTH），按根因修或在界面说明须改的账户设置；报告者另提“收信成功即可加账号、发信失败给警示”——与 PRD“连通性检查”与 MAIL-07 发送结果核对后定，记 decisions
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
