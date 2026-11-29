@@ -1,0 +1,35 @@
+From: Ely Office
+Subject: Writer: an empty paragraph's cursor takes a first-line indent in characters
+
+- An empty paragraph lays out no line, so its cursor and
+  paragraph mark take the first-line indent from the node, with no
+  font metrics; an indent in characters (ic, #76) or em then
+  resolves to 0 and the cursor sits at the margin until text is
+  typed (#152).
+- The cursor resolves it by the paragraph's own font, and the
+  paragraph mark by the font it paints with.
+
+--- a/sw/source/core/text/frmcrsr.cxx
++++ b/sw/source/core/text/frmcrsr.cxx
+@@ -216,7 +216,9 @@
+         Point aPnt1 = pFrame->getFrameArea().Pos() + pFrame->getFramePrintArea().Pos();
+         SwTextNode const*const pTextNd(GetTextNodeForParaProps());
+         short nFirstOffset;
+-        pTextNd->GetFirstLineOfsWithNum(nFirstOffset, {});
++        // Ely: font-relative indents need the paragraph's font.
++        SwFont const aFont(&pTextNd->GetSwAttrSet(), pTextNd->getIDocumentSettingAccess());
++        pTextNd->GetFirstLineOfsWithNum(nFirstOffset, aFont.GetFontUnitMetrics());
+ 
+         Point aPnt2;
+         if ( aRectFnSet.IsVert() )
+--- a/sw/source/core/text/frmpaint.cxx
++++ b/sw/source/core/text/frmpaint.cxx
+@@ -590,7 +590,7 @@
+ 
+                 if (0.0 < rFirstLine.GetTextFirstLineOffset().m_dValue)
+                 {
+-                    aPos.AdjustX(rFirstLine.ResolveTextFirstLineOffset({}));
++                    aPos.AdjustX(rFirstLine.ResolveTextFirstLineOffset(pFnt->GetFontUnitMetrics()));
+                 }
+ 
+                 std::unique_ptr<SwSaveClip, o3tl::default_delete<SwSaveClip>> xClip;

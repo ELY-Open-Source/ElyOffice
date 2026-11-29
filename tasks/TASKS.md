@@ -1231,6 +1231,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 第 3 轮 FAIL 五项、第 4 轮 FAIL 两项已修（`tasks/reviews/R27.0-r3.md`、`r4.md`）。第 5 轮 FAIL 一项（`r5.md`），五轮用尽，标 `[!]`：报告者的回复以维护者最后一条留言为界，维护者答“收到”后会把之前的有效回复判为过早。末轮后已修、未复审：标等报告者的 `[!]` 时在条目下记“请求留言 <id>”，回复以该请求为界
   - 用户 2026-11-29 补：发布约在周六；测试机 Mac（6632）、Windows（7888）、Omarchy（6688），环境查齐配齐，一律 huacnlee/cargo（见 R27.1）
 - [ ] R27.1 测试机：本机是 Windows（RaidenMei），另用 Mac（`ssh -p 6632`）、Windows（`ssh -p 7888`）、Omarchy（`ssh -p 6688`），各查 doctor.sh、huacnlee/cargo、gh、共享引擎（`ELY_SHARE`），缺即配；Mac 的共享引擎以补丁 0180–0184 重建（R25.6 记 7885 拒绝连接）：周初起，后台跑，不挡下面各条，但须在 R27.90 之前 `[x]`；建好核 `--check` 与内核编号
+  - 2026-11-29：本机即 7888（RaidenMei）；Mac mini（6632）的 arm64 共享引擎（`~/ely-share`）与 Intel（`~/ely-share-x86_64`，Rosetta）以 0180–0184 重建，`--check` 各 177 个齐，新内核编号 5834955a、798f8871；Windows 发布机 7877 已有 0180–0184 的内核；Omarchy（6688）177 个齐，`raidenmei` 原不在 docker 组，已以 sudo 加入（构建经 `sudo -u raidenmei -g docker`）。R27.7 加补丁 0185：Omarchy 已重建（b546bfee），7877 与两台 Mac 的共享引擎须在发布前再以 0185 重建。本机 `engines/lo-src` 停在 11-05 的补丁，本机重建在跑（apply-lo-patches 在 Windows 上很慢；曾有三份旧的检查并行，已停）
 
 §9 ElyTable（照顾问提前）
 - [x] R27.2 #156 Windows 双击 CSV 停在启动画面，从程序内打开正常：启动文件的 CSV 导入在“扫描完成”后不再前进；报告者的分析经顾问核实（`ask_password` 调 `document_shown` 并刷新，`ask_import` 没有）；回归测试走启动文件路径（先 `await_document`），不修即败；同查首个图块前会发问的其他路径

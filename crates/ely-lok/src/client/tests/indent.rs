@@ -15,6 +15,7 @@ const MOD1: i32 = 0x2000;
 const HOME: i32 = 1028;
 const DOWN: i32 = 1024;
 const RIGHT: i32 = 1027;
+const END: i32 = 1029;
 
 fn state<'a>(seen: &'a Events, uno: &str) -> Option<&'a str> {
     seen.states.iter().rev().find(|(name, _)| name == uno).map(|(_, value)| value.as_str())
@@ -85,4 +86,30 @@ fn a_value_sent_again_after_a_mixed_state_arrives() {
     reach(&mut worker, "edit.undo", &[], crate::MIXED);
     // The same value as before the mixed state.
     reach(&mut worker, "edit.redo", &[], "-150,ic");
+}
+
+/// One empty paragraph.
+const EMPTY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:body><office:text><text:p/></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn an_empty_paragraph_s_cursor_takes_the_first_line_indent() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(EMPTY);
+    click(&mut worker, &doc, 150, 150);
+    let (start, early) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
+    worker.run(&doc, "paragraph.first_line", &["200"]).expect("two characters");
+    poll_until(&mut worker, &doc, &early, HANG, |seen| state(seen, STATE) == Some("200,ic"));
+    // A move asks for the cursor again.
+    let (empty, _) = cursor_after(&mut worker, &doc, &[END, MOD1 | HOME]);
+    worker.post_text(&doc, false, "中").expect("types");
+    worker.post_text(&doc, true, "").expect("commits");
+    let (typed, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
+    assert!(typed > start, "typed text takes the indent: {start} then {typed}");
+    assert_eq!(empty, typed, "the empty line's cursor sits where its text starts");
 }
