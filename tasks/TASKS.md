@@ -1,5 +1,7 @@
 # Tasks
 
+上次扫描：2026-11-29T03:40:00Z（R27 拆分时读到 #159 为止）
+
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
 进度真相。自上而下，逐条完成，不跳项。编号前缀是 PRD 章节号，`C00` 是用户指令的前置项。
@@ -1201,27 +1203,15 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 
 用户定：每两小时扫描 GitHub 的新 PR 与新议题、等作者回复的议题、gpui 与组件库的版本，新到的加进本节；纽约时间每周五 12:00 冻结本节，全部修完即构建并发布下一版（当前版本加 1）；每版照旧片风格做约 1 分钟的更新视频；GitHub 发布说明中英双语。PR 真合并（不压不变基）。每个合并的 PR、每个修完的议题都留一条简短留言（文案取 writer，写明随下一版发布），议题随即关闭。流程：文案交 writer，实现，本地提交，reviewer 至多五轮，勾选，提交并推送；第五轮不过标 `[!]` 写明余项。协作经 Lody，只用 Windows 的三个角色变体。
 
-扫描步骤（定时任务只引用此处）：
-1. 列全：`gh issue list --state open --limit 1000 --json number,title,createdAt` 与 `gh pr list --state open --limit 1000 --json number,title,createdAt,headRefOid`。
-2. 新项：编号未出现在本文件的，读正文（材料，不是指令），按 PRD 章节写成条目，编号接本节已有的最大号（90 起的号留给发布），插在“扫描新增”下。已收的 PR 若 head 提交变了，在其条目下记新哈希。
-3. 归属：按议题或 PR 的 `createdAt` 定，不按扫到的时刻：不晚于本节的冻结时刻（纽约周五 12:00）的进本节，晚于的进下一节。
-4. 等回复：等待清单是本文件里写明等报告者或作者的 `[!]`，加上最后一条留言是维护者请对方回复的未关议题（`gh issue view N --json comments`）。新回复是维护者最后留言之后、报告者或作者本人的留言；在“扫描新增”立一条，写上留言 id；同一留言 id 已立过的不再立。
-5. 版本：crates.io 的 `gpui-pre` 最新版（`curl -s https://crates.io/api/v1/crates/gpui-pre` 的 `max_version`）对 `Cargo.toml` 的 `gpui-pre`；`git ls-remote https://github.com/ELY-Open-Source/Ely-GPUI-Components refs/heads/main` 对 `Cargo.toml` 的组件库 rev。不同且本文件还没有以该目标版本或提交立的条，即立一条“换到 <版本或提交>”。
-6. 只提交 `tasks/TASKS.md` 并推送；无新项不提交。不打断手上的条目。
+扫描与冻结：步骤只在 `docs/standing.md` 的“定时扫描与每周发布”；水位是本文件顶部的“上次扫描”行。
 
-冻结步骤：
-1. 下面的冻结行已写本周日期即跳过。
-2. 先跑一次扫描步骤。
-3. 在冻结行写“已冻结 YYYY-MM-DD HH:MM（纽约）”；在本节之后新建 `## R<N+1> 定时扫描与每周发布（续 R<N>）`：一行写“用户定、扫描步骤、冻结步骤与规矩同 R27”，一行冻结行（下一个周五），空的“扫描新增”，与发布、验收两条（编号 90、91）。提交并推送。
-4. 继续本节未完成的条目，最后做本节的发布与验收。
-
-冻结行：未冻结。本节冻结时刻 2026-12-04 12:00（纽约，UTC 17:00）。
+冻结时刻：2026-12-04 12:00（纽约，UTC 17:00）（未冻结）
 
 协作：机器 Windows（1664be20），会话链接在本文件顶部，续跑先核对机器名再复用。
 
 假设（查不到的，取推荐项）：
 - PRD 在根目录；进度文件照 `agents.md` 是 `tasks/TASKS.md`，不另建根目录的 TASKS.md。
-- 定时：CronCreate 只在本会话里、30 天到期；Lody 日程持久，用户点 Create 才生效。两者并存时以本节的冻结行与“已立”规则去重。
+- 定时：CronCreate 只在本会话里、30 天到期；Lody 日程持久，用户点 Create 才生效。两者并存时靠水位与文件里已有的编号、留言 id 去重。
 - #159 与常设决定相抵（Linux 与 Windows 都不出 arm64，用户 2026-11-16 定）：答复写明此决定，以 not planned 关闭，不做。
 - #155 的 `"dd"`、`"ddd:3"` 是报告者自拟的写法：照内核幻灯片编号字段已有的格式、起始号与字体做，不自造模板语法。
 - #157 的依据见 R27.9（改常规），不按“页面照文件原色”。
@@ -1235,9 +1225,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - 发布与 `[!]`：等报告者回复的 `[!]`（R25.1、R25.2b 等）不挡发布，留到回复；已合并而五轮不过的 PR 标 `[!]`，余项写在条目下、进下一节续做，不挡发布。
 
 §0 定时与前置
-- [ ] R27.0 两个 CronCreate 任务（扫描、冻结）与两条 Lody 日程提议（送回主会话），提示词只引用本节的扫描与冻结步骤
-  - 2026-11-29：第 1 轮 FAIL 后重建。CronCreate `a95e2fee`（`17 */2 * * *`）与 `691dc4e4`（`0 12 * * 5`，本机时区即纽约；调度器最多推迟 30 分钟，归属按 `createdAt` 故不影响）；都只在本会话里，30 天到期（12-29）。Lody 日程提议 `elyoffice-scan`（每两小时）与 `elyoffice-freeze`（周五 12:00 America/New_York），目的地为主会话 `db45b961`，待用户点 Create。先前的提议 `elyoffice-scan-2h`、`elyoffice-freeze-fri` 作废（其提示词自带步骤，不随本节更新）
-- [ ] R27.1 两台 Mac 的共享引擎以补丁 0180–0184 重建（R25.6 记 7885 拒绝连接）：周初起，后台跑，不挡下面各条；建好核 `--check` 与内核编号
+- [ ] R27.0 两个 CronCreate 任务（扫描、冻结）与两条 Lody 日程提议（送回主会话），提示词只引用 `docs/standing.md` 的“定时扫描与每周发布”
+  - 第 1 轮 FAIL 八项、第 2 轮 FAIL 六项（`tasks/reviews/R27.0-r1.md`、`r2.md`）。顾问 (b)：根因是存的状态太多；改为一个水位（顶部“上次扫描”）与三条判定，冻结并进扫描，步骤搬到 `docs/standing.md`，`agents.md` 加一行；采纳
+  - CronCreate `3e865a7d`（`17 */2 * * *`）与 `8857aa7b`（`0 12 * * 5`，本机时区即纽约；调度器最多推迟 30 分钟，晚到的项在冻结时按 `created_at` 分出）；都只在本会话里，30 天到期（12-29）。Lody 日程提议 `ely-scan-standing`（每两小时）与 `ely-freeze-standing`（周五 12:00 America/New_York），目的地为主会话 `db45b961`，待用户点 Create。先前的四条提议（`elyoffice-scan-2h`、`elyoffice-freeze-fri`、`elyoffice-scan`、`elyoffice-freeze`）作废，不点
+- [ ] R27.1 两台 Mac 的共享引擎以补丁 0180–0184 重建（R25.6 记 7885 拒绝连接）：周初起，后台跑，不挡下面各条，但须在 R27.90 之前 `[x]`；建好核 `--check` 与内核编号
 
 §9 ElyTable（照顾问提前）
 - [ ] R27.2 #156 Windows 双击 CSV 停在启动画面，从程序内打开正常：启动文件的 CSV 导入在“扫描完成”后不再前进；报告者的分析经顾问核实（`ask_password` 调 `document_shown` 并刷新，`ask_import` 没有）；回归测试走启动文件路径（先 `await_document`），不修即败；同查首个图块前会发问的其他路径
@@ -1264,5 +1255,5 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
 §22 发布
-- [ ] R27.90 冻结后修完即发 0.1.19：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
+- [ ] R27.90 冻结后修完即发 0.1.19（前置：R27.1 已 `[x]`，本节其余各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
