@@ -198,6 +198,8 @@ fn a_search_leaves_a_saved_document_saved() {
     with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
     settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
     settled(&cx, &docs);
+    let state = |app: &gpui::App| docs.read(app).active_tab().expect("a tab").state_key(app);
+    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "the file opens saved");
     with_window(&mut cx, &docs, |docs, window, cx| docs.on_find(&FindReplace, window, cx));
     let query = finder(&cx, &docs, |finder| finder.query.clone());
     cx.update(|app| query.update(app, |query, cx| query.set_text("cat", cx)));
@@ -205,8 +207,5 @@ fn a_search_leaves_a_saved_document_saved() {
     cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
     settle(&cx, |app| docs.read(app).core.finder.as_ref().is_some_and(|finder| finder.current == Some(0)));
     settled(&cx, &docs);
-    cx.update(|app| {
-        let view = docs.read(app).active_tab().expect("a tab").view.read(app);
-        assert!(!view.edit_pending() && !view.unconfirmed(), "finding marked the file as edited");
-    });
+    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "finding marked the file as edited");
 }
