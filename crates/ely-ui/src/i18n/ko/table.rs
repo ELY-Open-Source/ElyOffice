@@ -115,4 +115,9 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.header.column", "열 {name}"),
     ("table.header.row", "행 {name}"),
     ("table.formula", "셀 내용"),
+    ("table.formula.cancel", "취소"),
+    ("table.formula.confirm", "입력"),
+    ("table.formula.expand", "수식 입력줄 펼치기"),
+    ("table.formula.collapse", "수식 입력줄 접기"),
+    ("table.name_box.list", "정의된 이름"),
 ];

@@ -115,4 +115,9 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.header.column", "{name} 列"),
     ("table.header.row", "{name} 行"),
     ("table.formula", "セルの内容"),
+    ("table.formula.cancel", "キャンセル"),
+    ("table.formula.confirm", "確定"),
+    ("table.formula.expand", "数式バーを広げる"),
+    ("table.formula.collapse", "数式バーを折りたたむ"),
+    ("table.name_box.list", "定義済みの名前"),
 ];

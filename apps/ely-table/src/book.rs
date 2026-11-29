@@ -167,6 +167,11 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
             crate::data::PasteValues,
             Some(commands::CONTEXT),
         ),
+        KeyBinding::new(
+            secondary!("shift-u"),
+            crate::bars::ToggleFormulaBar,
+            Some(commands::CONTEXT),
+        ),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
@@ -460,6 +465,7 @@ impl Render for Book {
             .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_update_links))
             .on_action(cx.listener(Self::on_show_risk))
+            .on_action(cx.listener(|book, _: &crate::bars::ToggleFormulaBar, window, cx| book.toggle_formula_bar(window, cx)))
     }
 }
 

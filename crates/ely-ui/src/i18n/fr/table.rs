@@ -115,4 +115,9 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.header.column", "Colonne {name}"),
     ("table.header.row", "Ligne {name}"),
     ("table.formula", "Contenu de la cellule"),
+    ("table.formula.cancel", "Annuler"),
+    ("table.formula.confirm", "Valider"),
+    ("table.formula.expand", "Développer la barre de formule"),
+    ("table.formula.collapse", "Réduire la barre de formule"),
+    ("table.name_box.list", "Noms définis"),
 ];

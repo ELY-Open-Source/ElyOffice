@@ -130,6 +130,11 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.header.column", "Column {name}"),
     ("table.header.row", "Row {name}"),
     ("table.formula", "Cell content"),
+    ("table.formula.cancel", "Cancel"),
+    ("table.formula.confirm", "Enter"),
+    ("table.formula.expand", "Expand formula bar"),
+    ("table.formula.collapse", "Collapse formula bar"),
+    ("table.name_box.list", "Defined names"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -262,4 +267,9 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.header.column", "{name} 列"),
     ("table.header.row", "第 {name} 行"),
     ("table.formula", "单元格内容"),
+    ("table.formula.cancel", "取消"),
+    ("table.formula.confirm", "确认"),
+    ("table.formula.expand", "展开公式栏"),
+    ("table.formula.collapse", "收起公式栏"),
+    ("table.name_box.list", "定义的名称"),
 ];
