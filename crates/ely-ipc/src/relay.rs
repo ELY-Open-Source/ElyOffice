@@ -23,10 +23,10 @@ pub struct Said {
 
 /// How many last lines a relay keeps.
 const KEPT: usize = 20;
-/// A crashing worker's line before its native stack.
-pub const STACK_BEGINS: &str = "[fatal ERROR ely_lok::worker::fatal] native stack follows";
-/// Its line after the stack.
-pub const STACK_ENDS: &str = "[fatal ERROR ely_lok::worker::fatal] native stack ends";
+/// A crashing worker's line before its stack, written whole.
+pub const STACK_BEGINS: &str = "\n[fatal ERROR ely_lok::worker::fatal] native stack follows\n";
+/// Its line after the stack, written whole.
+pub const STACK_ENDS: &str = "\n[fatal ERROR ely_lok::worker::fatal] native stack ends\n";
 /// The most frames a worker prints.
 pub const FRAMES: usize = 64;
 
@@ -66,15 +66,15 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
                 }
                 said.lines.push_back(line.to_string());
                 // The stack's bounds are no failure reason.
-                let bound = line == STACK_BEGINS || line == STACK_ENDS;
+                let bound = line == STACK_BEGINS.trim() || line == STACK_ENDS.trim();
                 if let Some((log::Level::Error, _, message)) = record.filter(|_| !bound) {
                     said.error = Some(message.to_string());
                 }
             }
-            match line {
-                STACK_BEGINS => due = FRAMES,
-                STACK_ENDS => due = 0,
-                _ => {}
+            if line == STACK_BEGINS.trim() {
+                due = FRAMES;
+            } else if line == STACK_ENDS.trim() {
+                due = 0;
             }
             match (record, kernel(line)) {
                 (Some((level, target, message)), _) => {
@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn a_linux_crash_stack_reaches_the_app_log() {
         // A half line first; the worker ends it.
-        let lines = ["half", super::STACK_BEGINS, ONE, "Some engine text", TWO, super::STACK_ENDS, "x(+0x1) [0x1]"];
+        let lines = ["half", super::STACK_BEGINS.trim(), ONE, "Some engine text", TWO, super::STACK_ENDS.trim(), "x(+0x1) [0x1]"];
         let heard = heard(stderr(&lines), "stack-test");
         assert_eq!(heard, [
             "DEBUG stack-test native output withheld (1 lines)",
@@ -315,7 +315,7 @@ mod tests {
 
     #[test]
     fn a_stack_holds_at_most_its_frames() {
-        let mut lines = vec![super::STACK_BEGINS.to_string()];
+        let mut lines = vec![super::STACK_BEGINS.trim().to_string()];
         lines.extend((0..=super::FRAMES).map(|at| format!("/lib/x.so(+0x{at:x}) [0x{at:x}]")));
         let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
         let heard = heard(stderr(&lines), "cap-test");
@@ -323,8 +323,16 @@ mod tests {
     }
 
     #[test]
+    fn each_bound_is_one_atomic_write_with_its_own_line() {
+        for bound in [super::STACK_BEGINS, super::STACK_ENDS] {
+            // POSIX keeps pipe writes up to 512 bytes whole.
+            assert!(bound.len() <= 512 && bound.starts_with('\n') && bound.ends_with('\n'), "{bound:?}");
+        }
+    }
+
+    #[test]
     fn the_stack_bounds_never_hide_the_last_error() {
-        let lines = ["[t ERROR ely_lok::worker] the real reason", super::STACK_BEGINS, ONE, super::STACK_ENDS];
+        let lines = ["[t ERROR ely_lok::worker] the real reason", super::STACK_BEGINS.trim(), ONE, super::STACK_ENDS.trim()];
         let said = super::relay(stderr(&lines), "reason-test").said();
         assert_eq!(said.error.as_deref(), Some("the real reason"));
     }
