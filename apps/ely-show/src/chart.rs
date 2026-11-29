@@ -31,8 +31,8 @@ const SAMPLE: [[f64; 3]; 2] = [[4.3, 2.5, 3.5], [2.4, 4.4, 1.8]];
 /// The chart dialog: look, then its table if any.
 pub struct Editing {
     pub tab: u64,
-    /// The kernel read that chose insert or change.
-    read: ely_lok::Doc,
+    /// The kernel read and slide that chose insert or change.
+    read: (ely_lok::Doc, usize),
     /// The marked chart changes; otherwise a new one goes in.
     pub changing: bool,
     pub look: Look,
@@ -52,7 +52,7 @@ fn number(value: Option<f64>) -> String {
 }
 
 impl Editing {
-    fn new((tab, read): (u64, ely_lok::Doc), chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
+    fn new((tab, read): (u64, (ely_lok::Doc, usize)), chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
         let changing = chart.is_some();
         let text = |key: &str, n: usize, cx: &App| {
             Deck::text(cx, key, &[("n", &n.to_string())]).to_string()
@@ -156,16 +156,16 @@ impl Deck {
                 Some(_) => ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?,
                 None => None,
             };
-            Ok((seen, chart))
+            Ok((part, seen, chart))
         };
-        let then = move |deck: &mut Self, (at, (seen, chart)): (ely_lok::Doc, (Option<Marked>, Option<SlideChart>)), window: &mut Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self, (at, (part, seen, chart)): (ely_lok::Doc, (usize, Option<Marked>, Option<SlideChart>)), window: &mut Window, cx: &mut Context<Self>| {
             // What the read saw must be what was asked for.
             if seen != asked {
                 log::warn!("show: the chart mark changed before its read came back");
                 let text = Deck::text(cx, "office.error.changed", &[]);
                 return deck.toast(text, Severity::Warning, cx);
             }
-            let editing = Editing::new((tab, at), chart, window, cx);
+            let editing = Editing::new((tab, (at, part)), chart, window, cx);
             // Refused while another dialog is open; it says so.
             let _ = deck.open_dialog(Dialog::Chart(Box::new(editing)), cx);
         };
@@ -180,12 +180,8 @@ impl Deck {
         let look = editing.fields.read(&editing.look, cx);
         match editing.data(&look.kind, cx) {
             Ok(data) => {
-                let (tab, json) = (editing.tab, ely_lok::show::chart_json(&look, data.as_ref()));
-                // Insert or change holds only for the dialog's read.
-                self.if_unchanged((tab, editing.read), move |deck, cx| {
-                    deck.run_in(Some(tab), "show.chart", &[&json], cx);
-                    deck.force_reread(tab, cx);
-                }, cx);
+                let json = ely_lok::show::chart_json(&look, data.as_ref());
+                self.put_chart((editing.tab, editing.read), json, cx);
             }
             Err(error) => {
                 editing.error = Some(error);
@@ -194,6 +190,32 @@ impl Deck {
         }
         cx.notify();
     }
+
+    /// Writes `json` only while the deck stands as `read`.
+    fn put_chart(&mut self, (tab, (read, part)): (u64, (ely_lok::Doc, usize)), json: String, cx: &mut Context<Self>) {
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<bool> {
+            // One turn; a slide switch keeps the version.
+            if worker.now(doc)? != read || doc.sheets(worker)?.current != part {
+                return Ok(false);
+            }
+            worker.run(doc, "show.chart", &[&json])?;
+            Ok(true)
+        };
+        let then = move |deck: &mut Self, done: std::io::Result<bool>, _: &mut Window, cx: &mut Context<Self>| {
+            match done {
+                Ok(true) => {}
+                Ok(false) => {
+                    log::warn!("show: tab {tab} changed under the chart dialog; nothing written");
+                    let text = Deck::text(cx, "office.error.changed", &[]);
+                    deck.toast(text, Severity::Warning, cx)
+                }
+                Err(error) => deck.engine_failed(&error.to_string(), cx),
+            }
+            deck.force_reread(tab, cx);
+        };
+        self.write_in(tab, write, then, cx);
+    }
+
     pub fn chart_dialog(&self, editing: &Editing, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         let label = |key: &str| Deck::text(cx, key, &[]);

@@ -282,15 +282,25 @@ fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
     }
     assert_eq!(cx.update(|app| refused(app)), 2, "each refusal says so");
 }
+
 #[test]
 fn a_scoreboard_choice_made_after_the_deck_changed_applies_nothing() {
+    // Turned off, then moved to the other sheet.
+    for pick in [None, Some(0)] {
+        if !scoreboard_choice_after_a_move(pick) {
+            return eprintln!("SKIP: no LOK build");
+        }
+    }
+}
+
+/// Picks `pick` after a slide moved; false without LOK.
+fn scoreboard_choice_after_a_move(pick: Option<usize>) -> bool {
     use ely_office::prelude::*;
 
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some(deck) = blank(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
+        return false;
     };
     let root = rooted(&mut cx, &deck);
     three_slides(&mut cx, &deck);
@@ -311,6 +321,11 @@ fn a_scoreboard_choice_made_after_the_deck_changed_applies_nothing() {
         deck.offer_scores((tab, asked), vec![source("Second").expect("a source")], cx)
     });
     settle(&cx, |app| matches!(deck.read(app).dialog, Some(crate::dialog::Dialog::Scoreboard(_))));
+    update_with(&mut cx, &deck, |deck| {
+        if let Some(crate::dialog::Dialog::Scoreboard(picking)) = &mut deck.dialog {
+            picking.picked = pick;
+        }
+    });
     // Moved from outside while the dialog is open.
     update(&mut cx, &deck, |deck, cx| deck.run_active("slide.last", &[], cx));
     quiet(&cx, &deck);
@@ -320,9 +335,9 @@ fn a_scoreboard_choice_made_after_the_deck_changed_applies_nothing() {
         root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
     });
     let kept = cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.get(&shown).cloned());
-    assert_eq!(kept, source("First"), "the link stays as it was");
+    assert_eq!(kept, source("First"), "{pick:?}: the link stays as it was");
+    true
 }
-
 fn update_with<T>(cx: &mut TestAppContext, deck: &gpui::Entity<crate::deck::Deck>, f: impl FnOnce(&mut crate::deck::Deck) -> T) -> T {
     cx.update(|app| deck.update(app, |deck, _| f(deck)))
 }

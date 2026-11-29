@@ -1342,10 +1342,11 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 新测试：`tests/score.rs` 的 `a_scoreboard_choice_made_after_the_deck_changed_applies_nothing`（对话框开着时移页，再选“关闭”：链接不变、提示）；`tests/queued.rs` 的 `a_timer_set_after_the_deck_changed_applies_nothing`、`a_timer_asked_before_its_tab_went_behind_opens_nothing`、`a_chart_inserted_after_its_slide_went_puts_nothing_in`；两条旧图表测试改为等核对后的写入落地再查
   - Omarchy：命令计数、`ely-lok` 的 commands 19、charts 5、slides 7、ely-show 193 全过；去掉确认时的版本核对、落定后改取活动标签页，四条新测试皆败。7877 仍握手即断
   - 第 3 轮 FAIL 三项（`tasks/reviews/R27.16-r3.md`）：
-    - 缩略图切页走 `SHOW_SHEET`，不涨版本，对话框开着时切页后提交，图表落到另一页。根因在内核版本：`worker/revision.rs` 的 `bump` 收了翻页（`TURN`）却没收切页（`SHOW_SHEET`），带编号的命令（对象、幻灯片序号）只在读到的那一页成立，切页后旧读法仍被接受。改为 `SHOW_SHEET` 也涨版本；内核测试 `an_object_number_holds_only_on_the_slide_it_was_read_on`。ElyTable 的工作表切换同经这里，跑全部 `ely-lok`、`ely-table` 测试核
+    - 缩略图切页走 `SHOW_SHEET`，不涨版本，对话框开着时切页后提交，图表落到另一页。图表的打开读法另记当时的页，写入时版本与页都相同才写。先试过让 `SHOW_SHEET` 在 `worker/revision.rs` 里也涨版本：Omarchy 上全部 `ely-lok` 过，但 ElyShow 的 `notes_typed_before_a_slide_change_stay_on_their_slide`（切页前打的备注在切页后提交被拒、丢失）与 ElyTable 的 `a_rename_asked_before_a_delete_renames_nothing`（切表后删表被拒）失败：按幻灯片号、工作表号写的命令不随所示页变，切页不该让它们失效。弃用。按对象编号写的命令在切页后仍会落到别的页上，立 R27.29
     - 图表核对与写入分两步，中间可插入别的输入：改回一次 worker 操作（`put_chart` 经 `write_in`，先比版本再写）
     - 记分牌测试只走了“关闭”：改为两轮，“关闭”与选中另一张表（改链）各一次
-  - 新测试：`tests/queued.rs` 的 `a_chart_inserted_after_a_slide_switch_puts_nothing_in`（插入对话框开着时点缩略图切页再提交：两页都没有图表、提示）
+  - 新测试：`tests/queued.rs` 的 `a_chart_inserted_after_a_slide_switch_puts_nothing_in`（插入对话框开着时点缩略图切页再提交：两页都没有图表、提示）；记分牌测试两轮各用一份新演示（同一份里第二轮的“显示第 2 页”不触发重读）
+  - Omarchy：全部 `ely-lok`、`ely-table` 过（与 ely-show 合计 794 个，只差记分牌测试，已改）；ely-show 194 全过；去掉图表的页核对、去掉确认核对，两条新测试皆败（改链一轮单独跑亦败）。7877 仍握手即断
 - [ ] R27.17 #160 ElyMail 添加 Microsoft 账号时“发信服务器拒绝登录”（MAIL-01、MAIL-02，报告者 The10thHelium，2026-11-29T11:49Z，附诊断文件与截图）：OAuth 后收信成功、SMTP 认证被拒；照报告复现，查 Outlook.com SMTP 的 XOAUTH2 作用域、用户名与服务端条件（如账户未开 SMTP AUTH），按根因修或在界面说明须改的账户设置；报告者另提“收信成功即可加账号、发信失败给警示”——与 PRD“连通性检查”与 MAIL-07 发送结果核对后定，记 decisions
 - [ ] R27.18 worker 崩溃时 Linux 的原生栈不进日志：`crates/ely-ipc/src/relay.rs` 的 `frame` 只认 macOS 的“序号 库 0x地址”，glibc `backtrace_symbols_fd` 的“路径(符号+0x偏移) [0x地址]”被当作原生输出隐去（R27.12 查崩溃时实测 45 行全被隐去）；Windows 的格式一并核。加单测，用真崩溃核日志里有栈
 - [ ] R27.19 PR #161（OmarGonD，2026-11-29T13:28Z，head cf621c20）Doc、Table、Show 的起始页与最近文件，加右侧工具面板的隐藏与靠右边缘悬停展开：对照 PRD“应用偏好”（各应用独立保存最近文件，数据只在 `ely_platform::data_dir`）、PERF-01（无文件冷启动）与动效规则（每段不超过 220 毫秒、减少动效与软件渲染下静止）核；起始页与悬停抽屉属新界面，文案（八种语言）交 writer 重写；最近文件写盘在后台、跨窗口同步、失效清理各配测试；悬停展开与组件库的 `layout::Dock`、`shell` 面板能否复用先查，能复用即回组件库；真合并
@@ -1360,6 +1361,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.27 ElyShow 表格、链接、新建评论的对话框不核打开期间的改动（R27.16 顾问 (b) 查出）：三处与 R27.16 的图表同形，打开时不等输入落定、不向内核读，确认时落在内核当时的页或选区；对话框开着时经命令行删页或移页，会落到别的页。改走 `Deck::read_for_dialog` 与 `Deck::if_unchanged`，各配“打开后外部改动再确认”的测试
 - [ ] R27.28 #167 标题栏几乎空白，要求可隐藏（报告者 Yalyenea，2026-11-29T18:46Z，未指明应用与平台）：窗口外壳为组件库 `shell::TitleBar`，Windows、Linux 上它画窗口按钮并承担拖动与经 `shell::guard_close` 的关窗询问，macOS 上留红绿灯；先查八个应用的标题栏实际放了什么、各平台隐藏后拖动、关窗、最大化与 Omarchy（Hyprland 无装饰）的行为，再定做法（设置开关，或把标签条并进标题栏让空白消失），取推荐项记 decisions；通用交互回组件库；设置与提示文案交 writer；三端实测
   - 扫描（19:00Z）：新议题 #167（R27.28）；无报告者新留言；PR head 未变（#161 cf621c20、#162 5d33fdcd、#163 a417b266、#164 ea3e49c6、#165 b4005fe8）；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.16，本次扫描只在本地提交，随其过审后一起推送
+- [ ] R27.29 按对象编号写的命令在切页后落到别的页（R27.16 第 3 轮查出）：`object.select`、`guide.move` 等带 `Index` 的命令经 `run_in` 绑在最新读法上，内核只核版本；缩略图切页（`Input::Part` → `SHOW_SHEET`）不涨版本，切页后、重读前发出的对象编号会指到新页的对象。不能让切页一律涨版本（按幻灯片号、工作表号写的命令会被误拒，R27.16 实测）。查做法：读法带上所示页、按页相关的参数核页，或对象命令随所示页一起核；配“切页后立即按旧编号操作”的测试，ElyShow 与 ElyTable 都核
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网

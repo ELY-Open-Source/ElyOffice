@@ -252,3 +252,28 @@ fn a_chart_inserted_after_its_slide_went_puts_nothing_in() {
     let (_, objects) = kernel(&mut cx, &deck);
     assert!(objects.objects.iter().all(|object| object.kind != "chart"), "no chart on the slide left");
 }
+#[test]
+fn a_chart_inserted_after_a_slide_switch_puts_nothing_in() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.insert", &[], cx));
+    settle(&cx, |app| counts(app, &deck).0 == 2);
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.ask_chart(cx));
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Chart(_))));
+    // A thumbnail click: another slide, no edit.
+    let view = cx.update(|app| deck.read(app).active_tab().expect("a tab").view.clone());
+    cx.update(|app| view.update(app, |view, _| view.show_part(0)));
+    update(&mut cx, &deck, |deck, cx| deck.chart_asked(cx));
+    settle(&cx, |app| changed(app, &root));
+    for part in [0, 1] {
+        cx.update(|app| view.update(app, |view, _| view.show_part(part)));
+        let (_, objects) = kernel(&mut cx, &deck);
+        assert!(objects.objects.iter().all(|object| object.kind != "chart"), "no chart on slide {part}");
+    }
+}

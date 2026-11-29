@@ -24,7 +24,7 @@ pub struct Picking {
     slide: (String, usize),
     slides: Vec<String>,
     found: Vec<Source>,
-    picked: Option<usize>,
+    pub(crate) picked: Option<usize>,
 }
 
 /// The choice that shows no scoreboard.
