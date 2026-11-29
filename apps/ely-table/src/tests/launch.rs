@@ -3,8 +3,20 @@
 use super::data::asked;
 use super::*;
 
+// The scene flag is per process; other tests draw tiles.
 #[test]
 fn a_launch_csv_ends_the_start_scene_when_it_asks() {
+    let out = std::process::Command::new(std::env::current_exe().expect("this test"))
+        .args(["--exact", "tests::launch::launch_csv_alone", "--nocapture", "--include-ignored"])
+        .output()
+        .expect("the child runs");
+    let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    assert!(said.contains("1 passed"), "the child: {said}");
+}
+
+#[test]
+#[ignore = "runs alone, from a_launch_csv_ends_the_start_scene_when_it_asks"]
+fn launch_csv_alone() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((_window, book)) = book(&mut cx, dir.path()) else {
