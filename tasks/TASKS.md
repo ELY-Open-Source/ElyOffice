@@ -1259,7 +1259,11 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 第 1 轮 FAIL（答复把“未测”说成“能运行”，退回 writer 重写），第 2 轮 PASS（`tasks/reviews/R27.6-r1.md`、`r2.md`）
 
 §8 ElyDoc
-- [ ] R27.7 #152a 设首行缩进后，空段的插入点不在缩进处，键入后才跳过去（DOC-03）：用中文输入法复现；查插入点矩形取自内核哪次回调；内核不重报即补丁；回归测试
+- [x] R27.7 #152a 设首行缩进后，空段的插入点不在缩进处，键入后才跳过去（DOC-03）：用中文输入法复现；查插入点矩形取自内核哪次回调；内核不重报即补丁；回归测试
+  - 根因：空段没有排出的行，`SwTextFrame::GetCharRect` 走空段分支，以空度量 `{}` 调 `GetFirstLineOfsWithNum`；字符单位（ic，#76 的补丁 0109）与 em 的缩进在度量未初始化时解析为 0，插入点停在页边，键入后有了行才到缩进处。空段画段落标记同此。不是内核没重报：按键后仍在 1418
+  - 补丁 0185（616907b2）：插入点以段落自己的字体求度量（`SwFont` 只读字号），段落标记以正画的字体求。测试 `client::tests::indent::an_empty_paragraph_s_cursor_takes_the_first_line_indent`（331eee7a、fedaa2d7）：22 pt 空段，设 200 后不按键，等内核上报移动后的插入点，须等于键入“中”（组字再提交）后的行首。Omarchy（内核在 AlmaLinux 8 容器里以 178 个补丁重建，b546bfee）：过；ely-lok 446、ely-doc 204 过，clippy 无新告警。Mac mini（共享内核无 0185）：败（“stays at 1418”）。Windows 与两台 Mac 的共享引擎未带 0185，三端未验证（R27.1）
+  - 审查中另修：R27.14 引了组件库路径，`records.py` 报错，main 的 pr.yml 自 94712071 起连败三次；该行改为不写路径，扫描与冻结在提交前都跑 records.py（docs/standing.md）
+  - 第 1、2 轮 FAIL，第 2 次打回问顾问 (b)（检查须跑在送审的那个提交上），第 3 轮 FAIL，第 4 轮 PASS（`tasks/reviews/R27.7-r1.md`–`r4.md`）。#152 待 R27.8 一并答复关闭
 - [ ] R27.8 #152b 键入文字后字体框变空，未键入时有名（DOC-02）：先与 #128、#83 一起看是否同为西文与中文字体槽；回归测试
 
 §10 ElyShow
