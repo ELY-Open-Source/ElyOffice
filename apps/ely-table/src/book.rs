@@ -157,16 +157,9 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     };
     let book = crate::window::book(|cx| Core::new(worker, stop, work, cx), window, cx);
     cx.bind_keys([
-        KeyBinding::new(
-            secondary!("f"),
-            ely_office::FindReplace,
-            Some(commands::CONTEXT),
-        ),
-        KeyBinding::new(
-            secondary!("shift-v"),
-            crate::data::PasteValues,
-            Some(commands::CONTEXT),
-        ),
+        KeyBinding::new(secondary!("f"), ely_office::FindReplace, Some(commands::CONTEXT)),
+        KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, Some(commands::CONTEXT)),
+        KeyBinding::new(secondary!("t"), crate::table_style::FormatTable, Some(commands::CONTEXT)),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
@@ -456,7 +449,7 @@ impl Render for Book {
         let root = Self::bind_undo(root, cx);
         let root = crate::data::bind(crate::formulas::bind(root, cx), cx);
         let root = crate::page::bind(crate::protect::bind(root, cx), cx);
-        crate::analysis::bind(crate::rules::bind(root, cx), cx)
+        crate::table_style::bind(crate::analysis::bind(crate::rules::bind(root, cx), cx), cx)
             .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_update_links))
             .on_action(cx.listener(Self::on_show_risk))

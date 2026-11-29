@@ -4,7 +4,7 @@ use ely_gpui_component::forms::TextInput;
 use ely_lok::sheet::{self, Chart, Layout, Pivot, Selection};
 use ely_office::prelude::*;
 use gpui::{
-    App, Context, Div, Entity, InteractiveElement as _, Menu, MenuItem, Window,
+    App, AppContext as _, Context, Div, Entity, InteractiveElement as _, Menu, MenuItem, Window,
     actions,
 };
 
@@ -14,21 +14,25 @@ use crate::dialog::Dialog;
 mod dialogs;
 pub use dialogs::{chart_dialog, pivot_dialog};
 
-actions!(table, [MakePivot, RefreshPivot, MakeChart]);
+actions!(table, [MakePivot, RefreshPivot, DeletePivot, MakeChart]);
 
 pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Book::text(cx, key, &[]);
     Menu::new(label("menu.insert")).items([
         MenuItem::action(label("table.pivot.make"), MakePivot),
         MenuItem::action(label("table.pivot.refresh"), RefreshPivot),
+        MenuItem::action(label("table.pivot.delete"), DeletePivot),
         MenuItem::separator(),
         MenuItem::action(label("table.chart.make"), MakeChart),
+        MenuItem::separator(),
+        MenuItem::action(label("table.style_preset.menu"), crate::table_style::FormatTable),
     ])
 }
 
 pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
     root.on_action(cx.listener(|book, _: &MakePivot, _, cx| book.ask(Asked::Pivot, cx)))
         .on_action(cx.listener(|book, _: &RefreshPivot, _, cx| book.ask(Asked::Refresh, cx)))
+        .on_action(cx.listener(|book, _: &DeletePivot, _, cx| book.ask(Asked::Delete, cx)))
         .on_action(cx.listener(|book, _: &MakeChart, _, cx| book.ask(Asked::Chart, cx)))
 }
 
@@ -36,6 +40,7 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
 pub(crate) enum Asked {
     Pivot,
     Refresh,
+    Delete,
     Chart,
 }
 
@@ -79,13 +84,18 @@ impl Book {
                 (Asked::Refresh, Ok(Found::Pivot(Some(_)))) => {
                     book.run_in(Some(id), "pivot.refresh", &[], cx)
                 }
-                (Asked::Refresh, Ok(_)) => book.warn_key("table.pivot.none", cx),
+                (Asked::Delete, Ok(Found::Pivot(Some(_)))) => {
+                    book.run_in(Some(id), "pivot.delete", &[], cx)
+                }
+                (Asked::Refresh | Asked::Delete, Ok(_)) => book.warn_key("table.pivot.none", cx),
                 (_, Ok(Found::Pivot(Some(pivot)))) => {
+                    let dest = cx.new(|cx| TextInput::new(window, cx));
                     book.open_dialog(Dialog::Pivot {
                         tab: id,
                         source: pivot.source,
                         fields: pivot.fields,
                         layout: pivot.layout,
+                        dest,
                         editing: true,
                     });
                     cx.notify();
@@ -120,11 +130,18 @@ impl Book {
         if picked.top.iter().any(String::is_empty) {
             return self.warn_key("table.pivot.headers", cx);
         }
+        let hint = Book::text(cx, "table.pivot.dest_hint", &[]);
+        let dest = cx.new(|cx| {
+            TextInput::new(window, cx)
+                .label(Book::text(cx, "table.pivot.dest", &[]))
+                .placeholder(hint)
+        });
         self.open_dialog(Dialog::Pivot {
             tab: id,
             source: picked.data,
             fields: picked.top,
             layout: Layout::default(),
+            dest,
             editing: false,
         });
         cx.notify();
@@ -161,14 +178,31 @@ impl Book {
             tab,
             source,
             layout,
+            dest,
             editing,
             ..
         }) = self.dialog.take()
         else {
             return;
         };
+        let raw_dest = if editing { String::new() } else { dest.read(cx).text().trim().to_string() };
+        let dest = if raw_dest.is_empty() || raw_dest.contains('!') || raw_dest.contains('.') {
+            raw_dest
+        } else if let Some((_, sheet, _)) = self.sheet_in(tab) {
+            format!("{sheet}!{raw_dest}")
+        } else {
+            raw_dest
+        };
         let source = if editing { "" } else { source.as_str() };
-        self.run_in(Some(tab), "pivot.make", &[&layout.to_json(source, "")], cx);
+        self.run_in(Some(tab), "pivot.make", &[&layout.to_json(source, &dest)], cx);
+    }
+
+    /// Deletes the edited pivot table.
+    pub(crate) fn pivot_deleted(&mut self, cx: &mut Context<Self>) {
+        let Some(Dialog::Pivot { tab, .. }) = self.dialog.take() else {
+            return;
+        };
+        self.run_in(Some(tab), "pivot.delete", &[], cx);
     }
 
     /// Inserts or changes the chart the dialog describes.
@@ -198,5 +232,81 @@ impl Book {
             }
             None => self.run_in(Some(tab), "chart.insert", &[&range, "false", &look], cx),
         }
+    }
+}
+
+#[cfg(test)]
+mod pivot_tests {
+    use ely_lok::sheet;
+    use ely_office::prelude::*;
+    use gpui::TestAppContext;
+
+    use crate::tests::{book, settle, update};
+
+    #[test]
+    fn multi_metric_pivot_places_at_dest_and_deletes() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some((_, book)) = book(&mut cx, dir.path()) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        update(&mut cx, &book, |book, cx| book.new_blank(cx));
+        settle(&cx, |app| {
+            book.read(app)
+                .active_tab()
+                .is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
+        });
+        let sheet_name = cx.update(|app| book.read(app).active_tab().expect("open").extra.sheets.list[0].name.clone());
+        update(&mut cx, &book, |book, cx| {
+            for (cell, val) in [
+                ("A1", "Region"), ("B1", "Sales"),
+                ("A2", "North"), ("B2", "10"),
+                ("A3", "North"), ("B3", "20"),
+                ("A4", "South"), ("B4", "30"),
+            ] {
+                book.run_active("cell.goto", &[cell], cx);
+                book.run_active("cell.enter", &[val], cx);
+            }
+            book.run_active("cell.goto", &["A1"], cx);
+        });
+        settle(&cx, |app| {
+            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
+        });
+        let layout = sheet::Layout {
+            rows: vec!["Region".into()],
+            columns: Vec::new(),
+            pages: Vec::new(),
+            data: vec![("Sales".into(), "sum".into()), ("Sales".into(), "average".into())],
+        };
+        let source = format!("{sheet_name}!$A$1:$B$4");
+        let dest = format!("{sheet_name}!E1");
+        let json = layout.to_json(&source, &dest);
+        update(&mut cx, &book, |book, cx| {
+            book.run_active("pivot.make", &[&json], cx);
+            book.run_active("cell.goto", &["E2"], cx);
+        });
+        settle(&cx, |app| {
+            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
+        });
+        let found = cx.update(|app| {
+            let book = book.read(app);
+            let tab = book.active_tab().expect("open");
+            let mut worker = book.core.worker.lock().expect("worker");
+            sheet::pivot(&worker.values(&tab.doc, sheet::PIVOT).expect("pivot")).expect("parses")
+        });
+        let pivot = found.expect("pivot created at E1");
+        assert_eq!(pivot.layout.data.len(), 2, "two value aggregations on Sales");
+        update(&mut cx, &book, |book, cx| book.run_active("pivot.delete", &[], cx));
+        settle(&cx, |app| {
+            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
+        });
+        let after = cx.update(|app| {
+            let book = book.read(app);
+            let tab = book.active_tab().expect("open");
+            let mut worker = book.core.worker.lock().expect("worker");
+            sheet::pivot(&worker.values(&tab.doc, sheet::PIVOT).expect("pivot")).expect("parses")
+        });
+        assert!(after.is_none(), "pivot deleted");
     }
 }
