@@ -114,5 +114,6 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.figure.min", "Min {value}"),
     ("table.header.column", "Colonne {name}"),
     ("table.header.row", "Ligne {name}"),
+    ("table.grid.select_all", "Tout sélectionner"),
     ("table.formula", "Contenu de la cellule"),
 ];

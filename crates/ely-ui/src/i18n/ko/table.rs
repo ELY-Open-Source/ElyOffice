@@ -114,5 +114,6 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.figure.min", "최소 {value}"),
     ("table.header.column", "열 {name}"),
     ("table.header.row", "행 {name}"),
+    ("table.grid.select_all", "모두 선택"),
     ("table.formula", "셀 내용"),
 ];

@@ -129,6 +129,7 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.figure.min", "Min {value}"),
     ("table.header.column", "Column {name}"),
     ("table.header.row", "Row {name}"),
+    ("table.grid.select_all", "Select all"),
     ("table.formula", "Cell content"),
 ];
 
@@ -261,5 +262,6 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.figure.min", "最小值 {value}"),
     ("table.header.column", "{name} 列"),
     ("table.header.row", "第 {name} 行"),
+    ("table.grid.select_all", "全选"),
     ("table.formula", "单元格内容"),
 ];

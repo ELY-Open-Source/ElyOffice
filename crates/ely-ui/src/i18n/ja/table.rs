@@ -114,5 +114,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.figure.min", "最小 {value}"),
     ("table.header.column", "{name} 列"),
     ("table.header.row", "{name} 行"),
+    ("table.grid.select_all", "すべて選択"),
     ("table.formula", "セルの内容"),
 ];
