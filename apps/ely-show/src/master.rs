@@ -215,7 +215,13 @@ impl Deck {
     }
 
     /// Runs slide-only `command`, unless the masters show by then.
-    fn on_slide(&mut self, command: &'static str, values: Vec<String>, cx: &mut Context<Self>) {
+    pub(crate) fn on_slide(
+        &mut self,
+        command: &'static str,
+        values: Vec<String>,
+        after: fn(&mut Self, u64, &mut Context<Self>),
+        cx: &mut Context<Self>,
+    ) {
         let Some(id) = self.core.active() else {
             return;
         };
@@ -237,24 +243,24 @@ impl Deck {
                 }
                 Err(error) => deck.engine_failed(&error.to_string(), cx),
             }
-            deck.redrawn(id, cx);
+            after(deck, id, cx);
         };
         self.write_in(id, write, then, cx);
     }
 
     /// The shown slide's own background.
     pub fn fill_slide(&mut self, color: u32, cx: &mut Context<Self>) {
-        self.on_slide("page.fill", vec![color.to_string()], cx);
+        self.on_slide("page.fill", vec![color.to_string()], Self::redrawn, cx);
     }
 
     /// The shown slide drops its own background for the style.
     pub fn follow_style(&mut self, cx: &mut Context<Self>) {
-        self.on_slide("page.follow", Vec::new(), cx);
+        self.on_slide("page.follow", Vec::new(), Self::redrawn, cx);
     }
 
     /// Hides, or shows, the master's objects on this slide.
     pub fn toggle_master_objects(&mut self, cx: &mut Context<Self>) {
-        self.on_slide("slide.master_objects", Vec::new(), cx);
+        self.on_slide("slide.master_objects", Vec::new(), Self::redrawn, cx);
     }
 
     /// Enters or leaves the masters, as the kernel stands then.

@@ -21,6 +21,7 @@ pub(crate) mod objects;
 mod output;
 pub(crate) mod play;
 mod present;
+mod queued;
 mod play_more;
 mod play_time;
 mod remote;

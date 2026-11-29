@@ -4,9 +4,10 @@ use std::sync::Mutex;
 
 use gpui::TestAppContext;
 
+use super::master::rooted;
 use super::objects::blank;
 use super::play::{three_slides, typed};
-use super::{settle, update};
+use super::{quiet, settle, update};
 use crate::keep::Held;
 use crate::slideshow::scoreboard::{Look, Source, renamed, rows};
 
@@ -222,4 +223,45 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
         links.get(&names[0]) == source("Second").as_ref()
     });
     shows(&cx, 0, 1);
+}
+
+#[test]
+fn linking_queued_behind_a_slide_move_clears_nothing_and_says_so() {
+    use ely_office::prelude::*;
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = rooted(&mut cx, &deck);
+    three_slides(&mut cx, &deck);
+    let tab = cx.update(|app| deck.read(app).core.active()).expect("a tab");
+    // Slide `part`'s object count, once read.
+    let count = |cx: &mut TestAppContext, part: usize| {
+        let view = cx.update(|app| deck.read(app).tab(tab).expect("the tab").view.clone());
+        cx.update(|app| view.update(app, |view, _| view.show_part(part)));
+        settle(cx, |app| deck.read(app).tab(tab).expect("the tab").extra.slides.current == part);
+        quiet(cx, &deck);
+        cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.objects.as_ref().expect("objects").objects.len())
+    };
+    let before: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
+    assert_ne!(before[1], before[2], "the slides tell apart");
+    count(&mut cx, 0);
+    let second = cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.slides.list[1].name.clone());
+    // The first goes last; unnamed slides take new names.
+    update(&mut cx, &deck, |deck, cx| {
+        deck.run_active("slide.last", &[], cx);
+        deck.link_scores(tab, vec![second], source("First").expect("a source"), steady, cx);
+    });
+    let refused = |app: &gpui::App| {
+        let text = crate::deck::Deck::text(app, "show.score.not_cleared", &[("error", "")]);
+        root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
+    };
+    settle(&cx, |app| refused(app) > 0);
+    let after: Vec<usize> = (0..3).map(|part| count(&mut cx, part)).collect();
+    assert_eq!(after, [before[1], before[2], before[0]], "moved, and no slide emptied");
+    assert_eq!(cx.update(|app| refused(app)), 1, "the refusal says so");
+    assert!(cx.update(|app| deck.read(app).tab(tab).expect("the tab").extra.scoreboards.is_empty()), "nothing linked");
 }

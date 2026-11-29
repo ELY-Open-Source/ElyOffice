@@ -116,16 +116,24 @@ impl Deck {
         if fresh.is_empty() {
             return self.keep_link(tab, names, source, ask, cx);
         }
+        let Some(at) = extra.read_at.clone() else {
+            return log::warn!("show: tab {tab} has no read to link from");
+        };
         log::info!("show: linking empties {} slides", fresh.len());
         self.write_in(
             tab,
-            move |worker, doc| clear(worker, doc, &fresh),
+            move |worker, doc| clear(worker, (doc, &at), &fresh),
             move |deck, cleared, _, cx| {
                 // Cleared pictures and objects are read again.
                 deck.repaint_all(tab, cx);
                 deck.force_reread(tab, cx);
                 match cleared {
-                    Ok(()) => deck.keep_link(tab, names, source, ask, cx),
+                    Ok(true) => deck.keep_link(tab, names, source, ask, cx),
+                    Ok(false) => {
+                        log::warn!("show: linking skipped; the master view shows");
+                        let text = Deck::text(cx, "show.score.master", &[]);
+                        deck.toast(text, Severity::Warning, cx);
+                    }
                     Err(error) => {
                         log::warn!("show: linking did not clear the slides: {error}");
                         let text = Deck::text(cx, "show.score.not_cleared", &[("error", &error.to_string())]);

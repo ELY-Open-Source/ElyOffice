@@ -251,7 +251,7 @@ fn a_style_queued_behind_a_view_change_or_a_new_master_reaches_every_master() {
 }
 
 /// The window's root, where its toasts live.
-fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely_ui::Root> {
+pub(super) fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely_ui::Root> {
     in_window(cx, deck, |deck, window, cx| {
         let this = cx.entity();
         let root = ely_ui::document_root(ely_platform::AppId::Show, this.into(), &ely_ui::commands::FILE, Vec::new(), window, cx);
@@ -260,7 +260,7 @@ fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely_ui::Root> 
     })
 }
 
-fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+pub(super) fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &str) -> usize {
     cx.update(|app| {
         let text = Deck::text(app, key, &[]);
         root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()

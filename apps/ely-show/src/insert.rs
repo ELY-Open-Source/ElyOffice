@@ -160,18 +160,39 @@ impl Deck {
         cx.notify();
     }
 
+    /// Runs `command`, its values from the slide size then.
+    pub(crate) fn sized(
+        &mut self,
+        id: u64,
+        command: &'static str,
+        values: impl FnOnce((i64, i64)) -> Vec<String> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
+            // A resize may be queued ahead.
+            let values = values(crate::design::mm100(doc.size(worker)?));
+            let values: Vec<&str> = values.iter().map(String::as_str).collect();
+            worker.run(doc, command, &values)
+        };
+        let then = move |deck: &mut Self, done: std::io::Result<()>, _: &mut gpui::Window, cx: &mut Context<Self>| {
+            if let Err(error) = done {
+                deck.engine_failed(&error.to_string(), cx);
+            }
+            deck.force_reread(id, cx);
+        };
+        self.write_in(id, write, then, cx);
+    }
+
     /// A guide through the middle of the slide.
-    fn add_guide(&mut self, vertical: bool, cx: &mut Context<Self>) {
-        let Some(tab) = self.active_tab() else {
+    pub(crate) fn add_guide(&mut self, vertical: bool, cx: &mut Context<Self>) {
+        let Some(id) = self.core.active() else {
             return;
         };
-        let (w, h) = tab.extra.shown_size();
-        let (kind, x, y) = if vertical {
-            ("1", w / 2, 0)
-        } else {
-            ("0", 0, h / 2)
+        let middle = move |(w, h): (i64, i64)| match vertical {
+            true => vec!["1".into(), (w / 2).to_string(), "0".into()],
+            false => vec!["0".into(), "0".into(), (h / 2).to_string()],
         };
-        self.object_command("guide.add", &[kind, &x.to_string(), &y.to_string()], cx);
+        self.sized(id, "guide.add", middle, cx);
     }
 }
 

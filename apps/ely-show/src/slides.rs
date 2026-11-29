@@ -92,12 +92,8 @@ pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
 
 impl Deck {
     /// Runs a slide command; masters take none.
-    fn slide_command(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.active_tab().is_some_and(|tab| tab.extra.masters) {
-            let text = Deck::text(cx, "show.masters.busy", &[]);
-            return self.toast(text, ely_gpui_component::primitives::Severity::Warning, cx);
-        }
-        self.run_active(id, &[], cx);
+    pub(crate) fn slide_command(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        self.on_slide(id, Vec::new(), Self::force_reread, cx);
     }
 
     /// Paints the shown deck's next missing or stale picture.
