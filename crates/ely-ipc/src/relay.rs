@@ -111,12 +111,31 @@ fn kernel(line: &str) -> Option<(log::Level, &str, &str, &str, &str)> {
     })
 }
 
-/// `3   ely-lok-worker   0x0001 symbol + 12` from backtrace_symbols_fd.
+/// A backtrace_symbols_fd line, as macOS or glibc writes it.
 fn frame(line: &str) -> bool {
+    apple(line) || glibc(line)
+}
+
+/// `3   ely-lok-worker   0x0001 symbol + 12`.
+fn apple(line: &str) -> bool {
     let mut words = line.split_whitespace();
     words.next().is_some_and(|n| n.parse::<u32>().is_ok())
         && words.next().is_some()
         && words.next().is_some_and(|address| address.starts_with("0x"))
+}
+
+/// `/lib/x.so(symbol+0x6b) [0x7f1d]`, `x(+0x2f) [0x55f0]` or `[0x55f0]`.
+fn glibc(line: &str) -> bool {
+    let hex = |text: &str| text.strip_prefix("0x").is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    let Some((head, address)) = line.strip_suffix(']').and_then(|rest| rest.rsplit_once('[')) else {
+        return false;
+    };
+    let head = head.trim_end();
+    if !hex(address) || head.is_empty() {
+        return hex(address);
+    }
+    let call = head.strip_suffix(')').and_then(|head| head.rsplit_once('(')).map(|(_, call)| call);
+    call.is_some_and(|call| call.is_empty() || call.rsplit_once('+').is_some_and(|(_, offset)| hex(offset)))
 }
 
 #[cfg(test)]
@@ -196,22 +215,58 @@ mod tests {
         fn flush(&self) {}
     }
 
-    #[test]
-    fn a_patch_log_reaches_the_app_log_and_upstream_lines_do_not() {
+    /// The lines relayed under `who`.
+    fn heard(stderr: &'static [u8], who: &'static str) -> Vec<String> {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
             log::set_logger(&Heard).expect("no other logger here");
             log::set_max_level(log::LevelFilter::Debug);
         });
+        super::relay(stderr, who).said();
+        HEARD.lock().expect("the heard log").iter().filter(|line| line.contains(who)).cloned().collect()
+    }
+
+    #[test]
+    fn a_patch_log_reaches_the_app_log_and_upstream_lines_do_not() {
         let stderr: &[u8] = b"warn:sc.ui:1:2:sc/x.cxx:3: upstream text\r\ninfo:ely.sc.ui:1:2:sc/x.cxx:3: read 5 bytes\r\n";
-        super::relay(stderr, "patch-test").said();
-        let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("patch-test")).cloned().collect();
+        let heard = heard(stderr, "patch-test");
         assert_eq!(heard, ["DEBUG patch-test native output withheld (1 lines)", "INFO patch-test sc.ui (x.cxx:3): read 5 bytes"]);
     }
+
+    /// Lines from a real SIGSEGV on Linux (R27.18, Omarchy).
+    const GLIBC: [&str; 4] = [
+        "/opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]",
+        "/opt/ely/program/libmergedlo.so(+0x20f7dd2) [0x7f1d7b0f7dd2]",
+        "/usr/lib/libc.so.6(__libc_start_main+0x89) [0x7f1d84e278b9]",
+        "[0x55f0a572b825]",
+    ];
 
     #[test]
     fn stack_frames_pass_and_engine_text_does_not() {
         assert!(frame("3   ely-lok-worker    0x0000000104f3c960 report + 52"));
-        assert!(!frame("syntax error: unknown keyword: 'ZqxPrivate42'"));
+        for line in GLIBC {
+            assert!(frame(line), "{line}");
+        }
+        let text = [
+            "syntax error: unknown keyword: 'ZqxPrivate42'",
+            "a cell's text (see note) [0xZZ]",
+            "Budget (total+12) [0x1f]",
+            "x(y+0x) [0x1]",
+            "[]",
+        ];
+        for line in text {
+            assert!(!frame(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_linux_crash_stack_reaches_the_app_log() {
+        let stderr = b"[fatal ERROR ely_lok::worker::fatal] native stack follows\n/opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]\n/usr/lib/libc.so.6(+0x27781) [0x7f1d84e27781]\nSome engine text\n";
+        let heard = heard(stderr, "stack-test");
+        assert_eq!(heard, [
+            "ERROR stack-test /opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]",
+            "ERROR stack-test /usr/lib/libc.so.6(+0x27781) [0x7f1d84e27781]",
+            "DEBUG stack-test native output withheld (1 lines)",
+        ]);
     }
 }
