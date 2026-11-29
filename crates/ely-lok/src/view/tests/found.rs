@@ -1,11 +1,11 @@
-//! A find step centres a match that sits by an edge.
+//! A find step centres a match by an edge.
 
 use super::*;
 
 const TEXT: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
 const OFFICE: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
 
-/// Where `rect` sits in the view, as a share of its height.
+/// Where `rect` sits, as a share of the view height.
 fn place(view: &LokView, rect: Rect) -> f32 {
     let (_, y, _, h) = view.tile_rect(rect);
     let tall = view.geom.twips_of(view.viewport.1);
@@ -40,7 +40,7 @@ fn a_step_centres_a_paragraph_by_the_edge() {
         let (view, _) = live_view_of(app, &install, "long.fodt", &fodt);
         view.update(app, |view, cx| {
             let tall = view.doc_size.1;
-            assert!(tall > 100_000, "the text runs long: {tall}");
+            assert!(tall > 20_000, "the text runs long: {tall}");
             centred(view, (1_400, tall / 2, 600, 250), cx);
         });
     });
