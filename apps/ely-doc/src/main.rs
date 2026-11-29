@@ -11,6 +11,7 @@ mod insert;
 mod markdown;
 mod menu;
 mod merge;
+mod minibar;
 mod navigate;
 mod numbering;
 mod objects;

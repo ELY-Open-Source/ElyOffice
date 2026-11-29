@@ -369,14 +369,12 @@ impl LokView {
             cx.notify();
             return;
         }
-        self.dragging = event.button == MouseButton::Left;
-        self.mouse(
-            0,
-            event.position,
-            button,
-            event.click_count,
-            &event.modifiers,
-        );
+        let dragging = event.button == MouseButton::Left;
+        if self.dragging != dragging {
+            self.dragging = dragging;
+            cx.notify();
+        }
+        self.mouse(0, event.position, button, event.click_count, &event.modifiers);
     }
 
     pub(super) fn on_mouse_up(
@@ -403,15 +401,13 @@ impl LokView {
             return;
         };
         if event.button == MouseButton::Left {
+            let was = self.dragging;
             self.end_drag();
+            if was {
+                cx.notify();
+            }
         }
-        self.mouse(
-            1,
-            event.position,
-            button,
-            event.click_count,
-            &event.modifiers,
-        );
+        self.mouse(1, event.position, button, event.click_count, &event.modifiers);
     }
 
     /// Ends a drag released outside the view.
