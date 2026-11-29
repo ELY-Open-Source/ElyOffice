@@ -23,10 +23,12 @@ pub struct Said {
 
 /// How many last lines a relay keeps.
 const KEPT: usize = 20;
-/// The worker's record before its stack (`ely-lok`'s `fatal.rs`).
-const STACK_FOLLOWS: &str = "native stack follows";
-/// The most frames that worker prints.
-const FRAMES: usize = 64;
+/// A crashing worker's line before its native stack.
+pub const STACK_BEGINS: &str = "[fatal ERROR ely_lok::worker::fatal] native stack follows";
+/// Its line after the stack.
+pub const STACK_ENDS: &str = "[fatal ERROR ely_lok::worker::fatal] native stack ends";
+/// The most frames a worker prints.
+pub const FRAMES: usize = 64;
 
 impl Relay {
     /// After the worker exits: what it said last.
@@ -63,12 +65,16 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
                     said.lines.pop_front();
                 }
                 said.lines.push_back(line.to_string());
-                if let Some((log::Level::Error, _, message)) = record {
+                // The stack's bounds are no failure reason.
+                let bound = line == STACK_BEGINS || line == STACK_ENDS;
+                if let Some((log::Level::Error, _, message)) = record.filter(|_| !bound) {
                     said.error = Some(message.to_string());
                 }
             }
-            if record.is_some_and(|(_, _, message)| message == STACK_FOLLOWS) {
-                due = FRAMES;
+            match line {
+                STACK_BEGINS => due = FRAMES,
+                STACK_ENDS => due = 0,
+                _ => {}
             }
             match (record, kernel(line)) {
                 (Some((level, target, message)), _) => {
@@ -272,28 +278,54 @@ mod tests {
         }
     }
 
+    /// `lines` as a worker's stderr, one per line.
+    fn stderr(lines: &[&str]) -> &'static [u8] {
+        lines.iter().map(|line| format!("{line}\n")).collect::<String>().leak().as_bytes()
+    }
+
+    const ONE: &str = "/opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]";
+    const TWO: &str = "/usr/lib/libc.so.6(+0x27781) [0x7f1d84e27781]";
+
     #[test]
     fn a_linux_crash_stack_reaches_the_app_log() {
-        let stderr = b"[fatal ERROR ely_lok::worker::fatal] native stack follows\n/opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]\n/usr/lib/libc.so.6(+0x27781) [0x7f1d84e27781]\nSome engine text\n";
-        let heard = heard(stderr, "stack-test");
+        // A half line first; the worker ends it.
+        let lines = ["half", super::STACK_BEGINS, ONE, "Some engine text", TWO, super::STACK_ENDS, "x(+0x1) [0x1]"];
+        let heard = heard(stderr(&lines), "stack-test");
         assert_eq!(heard, [
-            "ERROR stack-test /opt/ely/program/libmergedlo.so(_ZN11Application7ExecuteEv+0x6b) [0x7f1d7c3f41eb]",
-            "ERROR stack-test /usr/lib/libc.so.6(+0x27781) [0x7f1d84e27781]",
             "DEBUG stack-test native output withheld (1 lines)",
+            &format!("ERROR stack-test {ONE}"),
+            "DEBUG stack-test native output withheld (2 lines)",
+            &format!("ERROR stack-test {TWO}"),
+            "DEBUG stack-test native output withheld (3 lines)",
         ]);
     }
 
     #[test]
-    fn frame_shaped_text_passes_only_as_an_announced_stack() {
-        // Before any crash, and past the 64 frames after one.
-        let mut stderr = b"Budget total (note+0x12) [0x1f]\n[fatal ERROR ely_lok::worker::fatal] native stack follows\n".to_vec();
-        for at in 0..65 {
-            stderr.extend(format!("/lib/x.so(+0x{at:x}) [0x{at:x}]\n").into_bytes());
-        }
-        let heard = heard(stderr.leak(), "shape-test");
-        let frames = heard.iter().filter(|line| line.starts_with("ERROR")).count();
-        assert_eq!(frames, 64, "only the announced frames");
-        assert!(!heard.iter().any(|line| line.contains("Budget")), "{heard:?}");
-        assert_eq!(heard.last().map(String::as_str), Some("DEBUG shape-test native output withheld (2 lines)"));
+    fn only_the_workers_own_line_opens_a_stack() {
+        let lines = [
+            "Budget total (note+0x12) [0x1f]",
+            "[t INFO ely_lok::worker::fatal] native stack follows",
+            "[t ERROR other] native stack follows",
+            "[fatal ERROR ely_lok::worker::fatal] native stack follows ",
+            ONE,
+        ];
+        let heard = heard(stderr(&lines), "shape-test");
+        assert!(!heard.iter().any(|line| line.starts_with("ERROR")), "{heard:?}");
+    }
+
+    #[test]
+    fn a_stack_holds_at_most_its_frames() {
+        let mut lines = vec![super::STACK_BEGINS.to_string()];
+        lines.extend((0..=super::FRAMES).map(|at| format!("/lib/x.so(+0x{at:x}) [0x{at:x}]")));
+        let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let heard = heard(stderr(&lines), "cap-test");
+        assert_eq!(heard.iter().filter(|line| line.starts_with("ERROR")).count(), super::FRAMES);
+    }
+
+    #[test]
+    fn the_stack_bounds_never_hide_the_last_error() {
+        let lines = ["[t ERROR ely_lok::worker] the real reason", super::STACK_BEGINS, ONE, super::STACK_ENDS];
+        let said = super::relay(stderr(&lines), "reason-test").said();
+        assert_eq!(said.error.as_deref(), Some("the real reason"));
     }
 }

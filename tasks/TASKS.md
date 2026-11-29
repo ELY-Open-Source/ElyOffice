@@ -1375,6 +1375,13 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 测试（`relay.rs`）：`stack_frames_pass_and_engine_text_does_not` 加 Omarchy 真崩溃抓到的 glibc 行与五种形似的正文（皆不放行）；`a_linux_crash_stack_reaches_the_app_log`（致命记录、两行栈、一行正文：两行栈以 ERROR 进日志，正文隐去）。只认 macOS 格式时两条皆败
   - 真崩溃：Omarchy 起 worker、过自检后发 SIGSEGV，接上日志器：37 行栈全以 `ERROR lok-worker` 进日志，随后 `lok: the worker failed on request 2 (signal: 11 (SIGSEGV)): native stack follows`
   - 第 1 轮 FAIL 两项（`tasks/reviews/R27.18-r1.md`）：形似栈帧的正文无须崩溃也会进日志；glibc 也写 `符号-0x偏移`。改法：worker 已在栈前写记录 `native stack follows`（`fatal.rs`），relay 只在收到这条记录后放行栈帧，至多 64 行（worker 的帧缓冲大小），其余照旧隐去，macOS 的栈同受此限；偏移认 `+0x` 与 `-0x`。测试：`frame_shaped_text_passes_only_as_an_announced_stack`（崩溃前的形似正文隐去，宣告后 65 行只放 64 行）；栈帧样例加 `-0x10`。去掉宣告判定、去掉 `-` 两条皆败。真崩溃复核：Omarchy 37 行栈仍全进日志
+  - 第 2 轮 FAIL 两项（`tasks/reviews/R27.18-r2.md`）：只比消息，任何级别、目标的同文记录都能开窗；64 只是上限，短栈后剩余名额仍放行形似正文。顾问 (b)：根因是 worker 没给栈的边界，开窗靠文字、关窗靠计数；采纳。改法：
+    - 开始、结束两整行与帧数上限作常量放在 `ely-ipc`（`STACK_BEGINS`、`STACK_ENDS`、`FRAMES`），`fatal.rs` 写的就是它们；relay 整行比对，开始即开窗，结束、满 64 行或流结束即关窗；窗内非栈行照旧隐去、不关窗（别的线程插一行不丢后半截栈）
+    - 两条边界记录不写进 `Said.error`：原先失败原因被“native stack follows”盖掉（`client.rs` 的 `broken` 拼的就是它）
+    - 开始标记前先写一个换行，接在别的线程的半行之后也能开窗
+  - 测试：`a_linux_crash_stack_reaches_the_app_log`（半行、开始、帧、窗内正文、帧、结束、结束后的形似帧：只两帧进日志）、`only_the_workers_own_line_opens_a_stack`（INFO 同文、别的目标同文、多一空格皆不开窗）、`a_stack_holds_at_most_its_frames`、`the_stack_bounds_never_hide_the_last_error`。换回第 2 轮的判定三条皆败。本机 ely-ipc 14 全过
+  - 真崩溃：Omarchy 37 帧、Mac（mini，原检出只加本条改动，跑完即复原）35 帧，都在开始与结束记录之间全进日志；失败原因不再是标记文字
+  - 残余（顾问 (b) 点出，写明不修）：信号处理期间别的线程写出的形似栈帧行仍会在窗内放行——栈由 `backtrace_symbols_fd` 直接写 fd 2，不能逐行标记。记录形的正文本来就放行（`parse` 认任何 `[词 级别 目标] 消息`），也能伪造开窗，属 relay 原有行为，立 R27.31
 - [ ] R27.19 PR #161（OmarGonD，2026-11-29T13:28Z，head cf621c20）Doc、Table、Show 的起始页与最近文件，加右侧工具面板的隐藏与靠右边缘悬停展开：对照 PRD“应用偏好”（各应用独立保存最近文件，数据只在 `ely_platform::data_dir`）、PERF-01（无文件冷启动）与动效规则（每段不超过 220 毫秒、减少动效与软件渲染下静止）核；起始页与悬停抽屉属新界面，文案（八种语言）交 writer 重写；最近文件写盘在后台、跨窗口同步、失效清理各配测试；悬停展开与组件库的 `layout::Dock`、`shell` 面板能否复用先查，能复用即回组件库；真合并
 - [ ] R27.20 PR #162（OmarGonD，2026-11-29T13:50Z，head 5d33fdcd）六套主题（Ely、Paper、Nordic、Sage、Graphite、Indigo，各配深浅色）与全套或单个应用的作用范围（共享 `settings.json` 与各应用的 `app_theme`）：先对照常设决定“外观”（深色底 `#252525`、有 Omarchy 时随 Omarchy、Doc/Table/Show/PDF 页面照文件原色）与 PRD“应用偏好”核能否收、收多少，与常规相抵的部分改常规须用户定，取推荐项并记 decisions；调色板交给组件库 `theme::Theme` 的映射（`ely-ui` 的 `omarchy/palette.rs`），不在应用里另建；设置页文案（八种语言）交 writer 重写；跨应用实时同步与清除单个应用覆盖各配测试；真合并
 - [ ] R27.21 PR #163（OmarGonD，2026-11-29T14:09Z，head a417b266）ElyDoc 状态栏“第 X 页，共 Y 页”与跳转页（Ctrl/Cmd+G、视图菜单、记入返回历史），缩放旁加“适合宽度”“适合整页”（`LokView::active_page`、`fit_width`、`fit_one_page`）：对照 PRD 的 Doc 状态栏与导航、PERF（界面线程不等内核）核；跳转页用组件库 `overlays::PromptDialog`；快捷键与已有绑定查冲突；文案交 writer；`crates/ely-lok/src/view/zoom.rs` 的改动配带内核测试；真合并
@@ -1390,6 +1397,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.29 按对象编号写的命令在切页后落到别的页（R27.16 第 3 轮查出）：`object.select`、`guide.move` 等带 `Index` 的命令经 `run_in` 绑在最新读法上，内核只核版本；缩略图切页（`Input::Part` → `SHOW_SHEET`）不涨版本，切页后、重读前发出的对象编号会指到新页的对象。不能让切页一律涨版本（按幻灯片号、工作表号写的命令会被误拒，R27.16 实测）。查做法：读法带上所示页、按页相关的参数核页，或对象命令随所示页一起核；配“切页后立即按旧编号操作”的测试，ElyShow 与 ElyTable 都核
 - [ ] R27.30 PR #168（OmarGonD，2026-11-29T19:20Z，head 826444d1）ElyTable 表格左上角“全选”按钮、活动行列表头高亮、选中多列或多行时一起拖宽并显示实时厘米标记、填充柄向上向左的预览框修正与双击填充柄自动填到相邻列数据末尾：对照 PRD 的 Table 表格操作一节与 `apps/ely-table` 现有的选区、拖宽与填充逻辑核；新命令（`columns.width_selected`、`rows.height_selected`）须在 `ely_lok::commands::COMMANDS` 里并改命令计数；拖宽与预览在界面线程不等内核（PERF），动效规则核；双击填充的“复制还是序列”与 Excel 对照配带内核测试；按钮的无障碍名与提示交 writer 重写（八种语言）；Omarchy 与 7877 跑 `ely-table`；真合并
   - 扫描（19:33Z）：新 PR #168（R27.30）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.16，本次扫描只在本地提交，随其过审后一起推送
+- [ ] R27.31 worker 的 stderr 里记录形的正文会进 app 日志（R27.18 顾问 (b) 查出）：`crates/ely-ipc/src/relay.rs` 的 `parse` 认任何 `[词 级别 目标] 消息` 行，内核或文档文字里带换行再接这种行，不崩溃也会以任意级别、目标进日志，也能伪造栈的开始记录。查 worker 自己的记录能否带上 relay 能核的标记（如固定的时间格式与目标前缀 `ely_lok::`、`ely_pdf::`），只放行 worker 的记录；配“正文伪造记录”的测试
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
