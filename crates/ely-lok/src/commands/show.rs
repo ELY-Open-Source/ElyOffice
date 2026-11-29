@@ -77,6 +77,8 @@ pub(super) const ROWS: &[Command] = &[
         Check::Finished,
     ),
     command("master.close", ".uno:CloseMasterView", &[], Check::Finished),
+    // With a file it asks nothing; masters keep it.
+    command("master.background", ".uno:SelectBackground", &[Arg::Text("FileName")], Check::Finished),
     // On a master, its background style (0186).
     command(
         "page.fill",
@@ -84,6 +86,7 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Int("FillColor", "long", 0, 0xFF_FFFF)],
         Check::Undoable,
     ),
+    command("slide.master_objects", ".uno:DisplayMasterObjects", &[], Check::Finished),
     command(
         "show.chart",
         ".uno:InsertObjectChart",

@@ -96,6 +96,8 @@ pub struct Panel {
     pub(crate) sent: HashMap<String, (i64, Option<i64>)>,
     /// The tab and read the sends belong to.
     pub(crate) seen: Option<(u64, u64)>,
+    /// Where the master view's next logo or text goes.
+    pub(crate) corner: crate::master::Corner,
     /// The effect picked in the list.
     pub(crate) effect: Option<usize>,
 }
@@ -109,6 +111,7 @@ impl Panel {
             deck,
             sent: HashMap::new(),
             seen: None,
+            corner: Default::default(),
             effect: None,
         }
     }
@@ -147,7 +150,15 @@ impl Render for Panel {
         };
         let top = match &objects.selection {
             Some(selection) => self.object_grid(selection, window, cx).into_any_element(),
-            None => self.design_view(cx),
+            None => {
+                let masters = deck.read(cx).active_tab().is_some_and(|tab| tab.extra.masters);
+                let design = self.design_view(cx);
+                let more = match masters {
+                    true => self.master_view(window, cx),
+                    false => self.own_view(cx),
+                };
+                div().flex().flex_col().child(design).child(div().px_3().child(more)).into_any_element()
+            }
         };
         let list = (!objects.objects.is_empty()).then(|| {
             div().px_3().child(DescriptionList::new().stacked().item(
@@ -278,7 +289,7 @@ impl Panel {
                 })
         });
         div()
-            .size_full()
+            .w_full()
             .p_3()
             .flex()
             .flex_col()
