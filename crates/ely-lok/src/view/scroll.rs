@@ -78,14 +78,6 @@ impl LokView {
         }
     }
 
-    /// Marks whether the last input was a find step.
-    pub fn set_stepped(&mut self, on: bool, cx: &mut Context<Self>) {
-        if self.stepped != on {
-            self.stepped = on;
-            cx.notify();
-        }
-    }
-
     /// Shows a search match, well clear of the edges.
     pub fn show_found(&mut self, rect: Rect, cx: &mut Context<Self>) {
         self.show(rect, cx);

@@ -252,7 +252,6 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
 impl LokView {
     /// Queues `input` in order; edits mark the view pending.
     pub(super) fn send(&mut self, input: Input) {
-        self.stepped = false;
         self.see_ants(&input);
         self.sent += 1;
         if input.edits() {
@@ -272,6 +271,11 @@ impl LokView {
     /// Whether a possible edit is still queued.
     pub fn edit_pending(&self) -> bool {
         self.applied < self.last_edit
+    }
+
+    /// How many edits reached the kernel.
+    pub fn edited(&self) -> u64 {
+        self.edited
     }
 
     /// The sequence number of the last queued input.

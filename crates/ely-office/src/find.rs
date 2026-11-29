@@ -176,7 +176,6 @@ pub trait Finding: Host<Engine = crate::Lok> {
             finder.queued.clear();
         }
         let Some(values) = self.search_values(cx, "1", false) else {
-            self.mark_stepped(false, cx);
             if let Some(finder) = self.core_mut().finder.as_mut() {
                 finder.all.clear();
                 finder.current = None;
@@ -206,9 +205,6 @@ pub trait Finding: Host<Engine = crate::Lok> {
                 self.search_leaves(cx);
             }
             self.run_search("find.run", values, Some(Asked::Step), cx);
-            // A step with no matches leaves the old selection.
-            let found = self.core().finder.as_ref().is_some_and(|finder| !finder.all.is_empty());
-            self.mark_stepped(found, cx);
         }
     }
 
@@ -328,16 +324,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
         self.toast(text, severity, cx);
     }
 
-    /// Marks whether the searched view's selection is a find step's.
-    fn mark_stepped(&self, on: bool, cx: &mut Context<Self>) {
-        let Some(view) = self.core().finder.as_ref().and_then(|finder| self.tab(finder.tab)).map(|tab| tab.view.clone()) else {
-            return;
-        };
-        view.update(cx, |view, cx| view.set_stepped(on, cx));
-    }
-
     fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.mark_stepped(false, cx);
         self.core_mut().finder = None;
         if let Some(tab) = self.active_tab() {
             window.focus(&tab.view.read(cx).focus_handle().clone(), cx);
