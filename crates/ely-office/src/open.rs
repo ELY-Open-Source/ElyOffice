@@ -89,6 +89,7 @@ pub trait Opening: Host {
         let opened = self.core().shared.get_mut().sessions.open(&path, false);
         match opened {
             Ok(Open::Focus(registry)) => {
+                crate::Recent::remember_recent(self, &path, cx);
                 if self.show_registered(registry, cx) {
                     return;
                 }
@@ -107,9 +108,8 @@ pub trait Opening: Host {
                     }
                 });
             }
-            Ok(Open::Fresh(registry) | Open::View(registry)) => {
-                self.load(Source::File(path, registry, password), cx)
-            }
+            Ok(Open::Fresh(registry) | Open::View(registry)) => self.load(Source::File(path, registry, password), cx),
+            Err(error) if crate::Recent::missed_recent(self, &path, &error, cx) => {}
             Err(error) => self.failed_open(&path.display().to_string(), &error, cx),
         }
     }
@@ -155,11 +155,7 @@ pub trait Opening: Host {
             None if inner.is_some_and(|inner| inner.is::<ely_lok::Damaged>()) => text(cx, "office.error.damaged", &[]).to_string(),
             None => ely_ui::i18n::error(cx, error).to_string(),
         };
-        let text = text(
-            cx,
-            "office.error.open",
-            &[("name", name), ("error", &error)],
-        );
+        let text = text(cx, "office.error.open", &[("name", name), ("error", &error)]);
         self.toast_unlogged(text, ely_gpui_component::primitives::Severity::Danger, cx);
     }
 
@@ -348,7 +344,10 @@ pub trait Opening: Host {
                 }
                 // A stopped or crashed engine fails the load first.
                 crate::Stopping::check_engine(self, cx);
-                return self.failed_open(&path.display().to_string(), &error, cx);
+                if !crate::Recent::missed_recent(self, &path, &error, cx) {
+                    self.failed_open(&path.display().to_string(), &error, cx);
+                }
+                return;
             }
         };
         let name = match registry {
@@ -413,6 +412,7 @@ pub trait Opening: Host {
         );
         crate::Recovering::keep_tab(self, id, (&named, size), tried, cx);
         crate::Recovering::reopened(self, id, &path, cx);
+        if registry.is_some() { crate::Recent::remember_recent(self, &path, cx); }
         // Programs that asked for it are answered now.
         for ask in asks {
             cx.defer(move |cx| ely_ui::ask_again(Self::KIND.app, ask, cx));

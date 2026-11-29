@@ -13,6 +13,7 @@ pub(crate) fn deck(core: impl FnOnce(&mut Context<Deck>) -> Core<Deck>, cx: &mut
         let mut host = Deck::new(core(cx), cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
         ely_office::Recovering::start_recovery(&mut host, cx);
+        ely_office::Recent::start_recent(&mut host, cx);
         <Deck as ely_office::Autosaving>::start_autosave(cx);
         host
     })
@@ -34,16 +35,12 @@ pub(crate) fn root(deck: &Entity<Deck>, window: &mut Window, cx: &mut App) -> En
     root
 }
 
-/// Another window on the same engine; blank if `fresh`.
-pub fn more(cx: &mut App, fresh: bool) -> std::io::Result<ely_ui::windows::Build> {
+/// Another window on the same engine, opening on Home.
+pub fn more(cx: &mut App, _fresh: bool) -> std::io::Result<ely_ui::windows::Build> {
     let shared = ely_office::shared::Handle::<Deck>::joined(cx)?;
     Ok(Box::new(move |window, cx| {
         let deck = deck(move |cx| Core::join(shared, cx), cx);
-        let root = root(&deck, window, cx);
-        if fresh {
-            deck.update(cx, |deck, cx| deck.new_blank(cx));
-        }
-        root
+        root(&deck, window, cx)
     }))
 }
 

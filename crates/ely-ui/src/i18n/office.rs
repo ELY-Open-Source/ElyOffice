@@ -171,6 +171,16 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("office.zoom.fit", "Fit Slide"),
     ("office.error.utf32", "the package holds UTF-32 XML, which is not read"),
     ("office.error.zip_method", "{name} in the package uses zip method {method}, which is not read"),
+    ("office.start.home", "Home"),
+    ("office.start.new", "New"),
+    ("office.start.open", "Open…"),
+    ("office.start.recent", "Recent"),
+    ("office.start.recent.none", "No recent files yet"),
+    ("office.start.recent.clear", "Clear Recent"),
+    ("office.start.recent.remove", "Remove from Recent"),
+    ("office.start.more_templates", "More Templates…"),
+    ("office.error.recent", "Recent files: {error}"),
+    ("office.error.recent_gone", "{name} could not be opened and was removed from Recent: {error}"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -311,4 +321,14 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("office.zoom.fit", "适合幻灯片"),
     ("office.error.utf32", "包里有 UTF-32 编码的 XML，不读取"),
     ("office.error.zip_method", "包里的 {name} 用了不读取的 zip 压缩方式 {method}"),
+    ("office.start.home", "首页"),
+    ("office.start.new", "新建"),
+    ("office.start.open", "打开…"),
+    ("office.start.recent", "最近打开"),
+    ("office.start.recent.none", "还没有最近打开的文件"),
+    ("office.start.recent.clear", "清除最近列表"),
+    ("office.start.recent.remove", "从最近列表移除"),
+    ("office.start.more_templates", "更多模板…"),
+    ("office.error.recent", "最近列表：{error}"),
+    ("office.error.recent_gone", "{name} 无法打开，已从最近列表移除：{error}"),
 ];

@@ -130,6 +130,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.header.column", "Column {name}"),
     ("table.header.row", "Row {name}"),
     ("table.formula", "Cell content"),
+    ("table.new.blank", "Blank Workbook"),
+    ("table.new.blank_about", "Empty spreadsheet"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -262,4 +264,6 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.header.column", "{name} 列"),
     ("table.header.row", "第 {name} 行"),
     ("table.formula", "单元格内容"),
+    ("table.new.blank", "空白工作簿"),
+    ("table.new.blank_about", "空电子表格"),
 ];

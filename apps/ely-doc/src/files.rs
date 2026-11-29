@@ -1,8 +1,11 @@
 //! The bundled templates (DOC-01).
 
+use ely_gpui_component::{i18n::I18n, primitives::IconName};
+use ely_office::{StartAction, prelude::*};
 use ely_platform::settings::Paper;
-use ely_gpui_component::i18n::I18n;
-use gpui::App;
+use gpui::{App, Context};
+
+use crate::docs::Docs;
 
 /// As Chinese Word: compressed punctuation, two-character tabs.
 const CHINESE: &str = "<office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"CharacterCompressionType\" config:type=\"short\">1</config:config-item></config:config-item-set></office:settings><office:styles><style:default-style style:family=\"paragraph\"><style:paragraph-properties style:tab-stop-distance=\"21pt\"/></style:default-style></office:styles>";
@@ -102,6 +105,44 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+impl Docs {
+    /// Creation cards shown on the start panel.
+    pub(crate) fn start_actions(&self, cx: &mut Context<Self>) -> Vec<StartAction> {
+        let mut actions: Vec<StartAction> = TEMPLATES
+            .iter()
+            .map(|&template| {
+                let this = cx.weak_entity();
+                let key = template.key();
+                StartAction {
+                    id: format!("doc-start-{key}").into(),
+                    label: Docs::text(cx, &format!("doc.template.{key}"), &[]),
+                    detail: Docs::text(cx, &format!("doc.template.{key}.about"), &[]),
+                    icon: if template == Template::Blank { IconName::FilePlus } else { IconName::FileText },
+                    primary: template == Template::Blank,
+                    run: Box::new(move |_, cx| {
+                        this.update(cx, |docs, cx| docs.new_from(template, cx)).ok();
+                    }),
+                }
+            })
+            .collect();
+        let this = cx.weak_entity();
+        actions.push(StartAction {
+            id: "doc-start-template-file".into(),
+            label: Docs::text(cx, "doc.new.from_file", &[]),
+            detail: "".into(),
+            icon: IconName::FolderOpen,
+            primary: false,
+            run: Box::new(move |_, cx| {
+                this.update(cx, |docs, cx| {
+                    docs.pick(false, cx, |docs, path, cx| docs.new_from_file(&path, cx));
+                })
+                .ok();
+            }),
+        });
+        actions
+    }
 }
 
 #[cfg(test)]

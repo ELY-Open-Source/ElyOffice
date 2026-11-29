@@ -151,4 +151,6 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.header.column", "Columna {name}"),
     ("table.header.row", "Fila {name}"),
     ("table.formula", "Contenido de celda"),
+    ("table.new.blank", "Libro en blanco"),
+    ("table.new.blank_about", "Hoja de cálculo vacía"),
 ];

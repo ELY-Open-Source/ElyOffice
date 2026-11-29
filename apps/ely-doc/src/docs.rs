@@ -160,10 +160,11 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     ely_office::bind_undo_keys(cx);
     let root = crate::window::root(&docs, window, cx);
     let launched = ely_ui::launch_files(cx);
-    docs.update(cx, |docs, cx| match launched.is_empty() {
-        true => docs.new_from(Template::Blank, cx),
-        false => launched.into_iter().for_each(|path| docs.open_file(path, cx)),
-    });
+    if !launched.is_empty() {
+        docs.update(cx, |docs, cx| {
+            launched.into_iter().for_each(|path| docs.open_file(path, cx));
+        });
+    }
     ely_ui::on_ask(cx, |ask, cx| ely_office::remote::route(ask, cx, Docs::answer_request));
     // Files go to their window, else the one in front.
     ely_ui::on_open(cx, |path, window, cx| match crate::window::front(window, cx) {
@@ -282,9 +283,11 @@ impl Render for Docs {
         self.sync_menus(cx);
         let title = self
             .active_tab()
+            .filter(|_| !self.core.showing_home())
             .map_or_else(|| AppId::Doc.name().into(), |tab| tab.name.clone());
         let side = self.side_view(cx);
         let shell = Shell::new(title, &self.core.focus)
+            .tabs_leading(self.home_button(cx))
             .tabs(self.tab_strip(cx))
             .left(self.left_view(cx))
             .right(side)

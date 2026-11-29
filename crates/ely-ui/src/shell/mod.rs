@@ -14,6 +14,7 @@ use gpui::{
     ParentElement, RenderOnce, SharedString, Styled, Window, div,
 };
 
+mod hover;
 mod page;
 mod panel;
 mod root;
@@ -33,6 +34,7 @@ pub(crate) use scene::{cloak, reveal};
 pub struct Shell {
     focus: FocusHandle,
     title: SharedString,
+    tabs_leading: Option<AnyElement>,
     tabs: Option<EditorTabs>,
     left: Option<AnyView>,
     right: Option<AnyView>,
@@ -48,6 +50,7 @@ impl Shell {
         Self {
             focus: focus.clone(),
             title: title.into(),
+            tabs_leading: None,
             tabs: None,
             left: None,
             right: None,
@@ -62,6 +65,12 @@ impl Shell {
     /// Beside the main window: no menus, no update banner.
     pub fn secondary(mut self) -> Self {
         self.main = false;
+        self
+    }
+
+    /// Control placed before the tab strip.
+    pub fn tabs_leading(mut self, leading: impl IntoElement) -> Self {
+        self.tabs_leading = Some(leading.into_any_element());
         self
     }
 
@@ -143,6 +152,16 @@ impl RenderOnce for Shell {
             }
             None => content.into_any_element(),
         };
+        let tab_row = self.tabs.map(|tabs| match self.tabs_leading {
+            Some(leading) => div()
+                .flex()
+                .items_center()
+                .bg(cx.theme().colors.sunken)
+                .child(leading)
+                .child(div().flex_1().min_w_0().child(tabs))
+                .into_any_element(),
+            None => tabs.into_any_element(),
+        });
         let header = div()
             .flex()
             .flex_col()
@@ -155,9 +174,10 @@ impl RenderOnce for Shell {
                     }),
             )
             .children(self.main.then(|| menu_bar(cx)).flatten())
-            .children(self.tabs)
+            .children(tab_row)
             .children(self.toolbar);
         let chosen = (crate::settings::panels::shown(true, cx), crate::settings::panels::shown(false, cx));
+        let peek_right = self.right.clone();
         let (left_view, right_view) = (self.left.filter(|_| chosen.0), self.right.filter(|_| chosen.1));
         // Panels give way so the content keeps its room.
         let (left, right) = (panel::fitted(Side::Left, window, cx), panel::fitted(Side::Right, window, cx));
@@ -170,7 +190,16 @@ impl RenderOnce for Shell {
         let mut drawn_left = panel::slide(Side::Left, left_view.filter(|_| shown_left.is_some()), shown_left.unwrap_or(left), squeezed_left, chosen.0, window, cx);
         let mut drawn_right = panel::slide(Side::Right, right_view.filter(|_| shown_right.is_some()), shown_right.unwrap_or(right), squeezed_right, chosen.1, window, cx);
         panel::budget(&mut drawn_left, &mut drawn_right, window, cx);
-        let row = div().flex_1().min_h_0().flex().child(content).child(SidePanel::new(Side::Right, drawn_right));
+        let (hover_state, hover_right) = hover::right_layer(peek_right.filter(|_| drawn_right.is_none()), right, window, cx);
+        let row = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .on_mouse_move(move |event, window, cx| hover::track(&hover_state, event.position, window, cx))
+            .child(content)
+            .child(SidePanel::new(Side::Right, drawn_right))
+            .children(hover_right);
         let frame = AppShell::new()
             .title_bar(header)
             .sidebar(SidePanel::new(Side::Left, drawn_left))

@@ -13,6 +13,7 @@ pub(crate) fn book(core: impl FnOnce(&mut Context<Book>) -> Core<Book>, window: 
         let mut host = Book::new(core(cx), window, cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
         ely_office::Recovering::start_recovery(&mut host, cx);
+        ely_office::Recent::start_recent(&mut host, cx);
         <Book as ely_office::Autosaving>::start_autosave(cx);
         host
     })
@@ -33,16 +34,12 @@ pub(crate) fn root(book: &Entity<Book>, window: &mut Window, cx: &mut App) -> En
     root
 }
 
-/// Another window on the same engine; blank if `fresh`.
-pub fn more(cx: &mut App, fresh: bool) -> std::io::Result<ely_ui::windows::Build> {
+/// Another window on the same engine, opening on Home.
+pub fn more(cx: &mut App, _fresh: bool) -> std::io::Result<ely_ui::windows::Build> {
     let shared = ely_office::shared::Handle::<Book>::joined(cx)?;
     Ok(Box::new(move |window, cx| {
         let book = book(move |cx| Core::join(shared, cx), window, cx);
-        let root = root(&book, window, cx);
-        if fresh {
-            book.update(cx, |book, cx| book.new_blank(cx));
-        }
-        root
+        root(&book, window, cx)
     }))
 }
 

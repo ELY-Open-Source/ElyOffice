@@ -115,4 +115,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.header.column", "{name} 列"),
     ("table.header.row", "{name} 行"),
     ("table.formula", "セルの内容"),
+    ("table.new.blank", "空白のブック"),
+    ("table.new.blank_about", "空のスプレッドシート"),
 ];

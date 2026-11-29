@@ -18,30 +18,24 @@ pub mod moving;
 mod open;
 #[cfg(windows)]
 mod preview;
+mod recent;
 mod recover;
 pub mod resident;
 pub mod remote;
 pub mod panel;
 mod save;
 pub mod shared;
+mod start;
 mod stopped;
 mod undo;
 mod zoom;
 
-use std::{
-    io,
-    path::PathBuf,
-    sync::{Arc, Mutex},
-};
-
+use std::{io, path::PathBuf, sync::{Arc, Mutex}};
 use ely_files::{SaveState, Session};
 use ely_gpui_component::primitives::Severity;
 use ely_platform::AppId;
 use ely_ui::Root;
-use gpui::{
-    App, AppContext as _, Context, Entity, FocusHandle, SharedString, TaskExt as _, WeakEntity,
-    Window,
-};
+use gpui::{App, AppContext as _, Context, Entity, FocusHandle, SharedString, TaskExt as _, WeakEntity, Window};
 
 pub use autosave::Autosaving;
 pub use chrome::{Chrome, ShowRisk};
@@ -53,16 +47,18 @@ pub use follow::Following;
 pub use links::{Linked, Linking, Links, UpdateLinks};
 pub use lok::{Commands, Lok, start, take_engine};
 pub use open::{Opening, Source};
+pub use recent::Recent;
 pub use recover::{Keeping, Recovering};
 pub use remote::Remote;
-pub use stopped::{Stopped, Stopping};
 pub use save::{Saving, folder};
+pub use start::{StartAction, Starting};
+pub use stopped::{Stopped, Stopping};
 pub use undo::{Redo, Undo, Undoing, bind_undo_keys, undo_able, undo_items};
 pub use zoom::{ActualSize, ZoomIn, ZoomOut, Zooming, bind_zoom_keys, bind_zooms, zoom_items};
 
 /// Every shared trait, for `use ely_office::prelude::*`.
 pub mod prelude {
-    pub use crate::{Chrome, Closing, Commands, Dialogs, Finding, Following, Host, Linking, Opening, Remote, Saving, Stopping, Tabs, Undoing, Zooming};
+    pub use crate::{Chrome, Closing, Commands, Dialogs, Finding, Following, Host, Linking, Opening, Recent, Remote, Saving, Starting, Stopping, Tabs, Undoing, Zooming};
 }
 
 /// What one app opens and writes.
@@ -116,9 +112,9 @@ pub trait Host: Sized + 'static {
     }
 
     /// Tab `tab`'s document as last seen; reads and numbered commands.
-    fn read_at(&self, _tab: u64, _cx: &App) -> Option<<Self::Engine as Engine>::Doc> {
-        None
-    }
+    fn read_at(&self, _tab: u64, _cx: &App) -> Option<<Self::Engine as Engine>::Doc> { None }
+    /// Opens a path picked from the recent list.
+    fn open_recent_path(&mut self, path: PathBuf, cx: &mut Context<Self>) { self.open_file(path, cx); }
 }
 
 /// Changes a save's bytes off the window.
@@ -242,6 +238,10 @@ pub struct Core<H: Host> {
     pub finder: Option<Finder>,
     /// The tab menu asked for, while it shows.
     pub tab_offer: Option<ely_ui::menu::Offer<()>>,
+    /// The start panel shows over open tabs.
+    pub home: bool,
+    /// Right-click menu on a recent file row.
+    pub recent_offer: Option<ely_ui::menu::Offer<PathBuf>>,
     /// This window owes a recovery round, once typing rests.
     pub owed: bool,
     /// Edit counts at the last beat, per tab.
@@ -293,6 +293,8 @@ impl<H: Host> Core<H> {
             queued_saves: Vec::new(),
             finder: None,
             tab_offer: None,
+            home: false,
+            recent_offer: None,
             owed: false,
             quiet: Default::default(),
             saving: Vec::new(),
@@ -329,11 +331,7 @@ pub fn fresh_work(data: &std::path::Path) -> io::Result<PathBuf> {
 }
 
 /// Runs `f` on the host inside its window.
-pub fn in_window<H: Host, R>(
-    this: &WeakEntity<H>,
-    cx: &mut gpui::AsyncApp,
-    f: impl FnOnce(&mut H, &mut Window, &mut Context<H>) -> R,
-) -> anyhow::Result<R> {
+pub fn in_window<H: Host, R>(this: &WeakEntity<H>, cx: &mut gpui::AsyncApp, f: impl FnOnce(&mut H, &mut Window, &mut Context<H>) -> R) -> anyhow::Result<R> {
     let handle = this
         .read_with(cx, |host, _| host.core().window)?
         .ok_or_else(|| anyhow::anyhow!("the documents have no window"))?;
@@ -437,11 +435,7 @@ pub trait Tabs: Host {
     }
 
     /// Runs `then` once the queued input of `id` lands.
-    fn when_settled(
-        &mut self,
-        id: u64,
-        then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
-    ) {
+    fn when_settled(&mut self, id: u64, then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static) {
         log::info!("{}: tab {id} waits for queued input", Self::KIND.app.slug());
         self.core_mut().waiting.push((id, Box::new(then)));
     }
