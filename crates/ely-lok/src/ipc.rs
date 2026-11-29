@@ -46,6 +46,8 @@ pub fn path_of_file_url(url: &str) -> std::io::Result<std::path::PathBuf> {
     Ok(std::path::PathBuf::from(text))
 }
 
+/// In the profile: a crashed worker's stack, apart from stderr.
+pub const NATIVE_STACK: &str = "native-stack.txt";
 /// The load error a missing or wrong password gives.
 pub const LOCKED: &str = "the document needs its password";
 /// The load error of a password no save can carry.

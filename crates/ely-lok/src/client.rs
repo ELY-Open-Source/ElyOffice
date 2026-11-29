@@ -24,6 +24,7 @@ mod load;
 pub use load::Damaged;
 mod process;
 pub(crate) use process::Process;
+mod stack;
 mod stop;
 mod wait;
 pub use install::{install_dir, templates};
@@ -102,6 +103,7 @@ struct Wires {
 }
 
 static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 
 /// A start error that names `path`, logged whole.
 fn at(path: &Path) -> impl FnOnce(io::Error) -> io::Error + '_ {
@@ -376,6 +378,10 @@ impl Worker {
             (_, Some(error)) => format!(": {error}"),
         };
         log::error!("lok: the worker failed on request {request} ({status}){said}");
+        match stack::native_stack(&self.start.1) {
+            Ok(frames) => frames.iter().for_each(|frame| log::error!(target: "lok-worker", "{frame}")),
+            Err(error) => log::warn!("lok: the crash stack is unreadable: {error}"),
+        }
         io::Error::new(error.kind(), format!("the lok worker failed: {error} ({status}){said}"))
     }
 

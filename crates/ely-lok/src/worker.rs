@@ -55,7 +55,7 @@ pub fn run(
     let lok = Lok::hook(Path::new(install), &profile_url)?;
     stages::step("kernel hooked", false);
     #[cfg(unix)]
-    fatal::watch();
+    fatal::watch(&profile_dir);
     log::info!("lok-worker: up, profile {}", profile_dir.display());
     serve(lok, input)
 }

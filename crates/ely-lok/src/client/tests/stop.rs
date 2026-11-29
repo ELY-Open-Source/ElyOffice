@@ -68,3 +68,31 @@ fn a_stuck_load_returns_once_its_worker_is_stopped() {
     stopper.stop().expect("a late stop does nothing");
     assert!(worker.ended().is_some(), "the worker is gone");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_crash_stack_comes_through_its_own_file_not_stderr() {
+    let Some(install) = install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let profile = dir.path().join("profile");
+    let mut worker = Worker::spawn(&install, &profile).expect("the worker spawns");
+    let pid = i32::try_from(worker.child.get().expect("the worker process").id()).expect("a process id");
+    assert_eq!(unsafe { libc::kill(pid, libc::SIGSEGV) }, 0, "{}", std::io::Error::last_os_error());
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    while worker.ended().is_none() {
+        assert!(std::time::Instant::now() < deadline, "the worker outlived its crash");
+        // Polls for the worker's exit.
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let file = profile.join(crate::ipc::NATIVE_STACK);
+    let stack = std::fs::read_to_string(&file).expect("the stack file");
+    let frames: Vec<&str> = stack.lines().collect();
+    assert!(frames.len() > 5 && frames.iter().all(|frame| frame.contains("0x")), "{frames:?}");
+    assert!(!worker.stderr.said().lines.iter().any(|line| frames.contains(&line.as_str())), "no frame on stderr");
+    // A failed request logs the stack once.
+    assert!(worker.load("file:///gone.fodt").is_err(), "a crashed worker answers nothing");
+    assert!(!file.exists(), "the stack is read and gone");
+}
