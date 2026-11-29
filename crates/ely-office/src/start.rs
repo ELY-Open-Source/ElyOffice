@@ -18,7 +18,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-use crate::{Engine, Host, Recent as _, Stopping as _, Tabs as _, files::file_name, text};
+use crate::{Chrome as _, Host, Recent as _, Stopping as _, files::file_name, text};
 
 /// Action run when a start card is pressed.
 pub type StartRun = Box<dyn Fn(&mut Window, &mut App)>;
@@ -82,14 +82,26 @@ pub trait Starting: Host {
         if self.core().tabs.is_empty() && self.core().loading.is_empty() {
             return;
         }
-        let open = !self.core().home;
-        self.core_mut().home = open;
         self.core_mut().recent_offer = None;
-        log::info!("{}: start panel {}", Self::KIND.app.slug(), if open { "shown" } else { "closed" });
-        if !open && let Some(tab) = self.active_tab() {
-            window.focus(&Self::Engine::focus(tab.view.read(cx)), cx);
+        match self.core().home {
+            true => self.leave_home(window, cx),
+            false => {
+                self.core_mut().home = true;
+                log::info!("{}: start panel shown", Self::KIND.app.slug());
+                cx.notify();
+            }
         }
-        cx.notify();
+    }
+
+    /// Back to the covered tab, as picking it does.
+    fn leave_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.core_mut().home = false;
+        log::info!("{}: start panel closed", Self::KIND.app.slug());
+        // Its keys held while it loaded come with it.
+        match self.core().active() {
+            Some(id) => self.show_tab(id, window, cx),
+            None => cx.notify(),
+        }
     }
 
     /// The start panel, or loading/stopped state when no tab shows.

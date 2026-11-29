@@ -37,11 +37,7 @@ pub trait Closing: Host {
 
     fn on_close_tab(&mut self, _: &CloseTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.core().home {
-            self.core_mut().home = false;
-            if let Some(tab) = self.active_tab() {
-                window.focus(&Self::Engine::focus(tab.view.read(cx)), cx);
-            }
-            return cx.notify();
+            return crate::Starting::leave_home(self, window, cx);
         }
         if let Some(id) = self.core().active() {
             self.request_close(id, After::Tab, window, cx);

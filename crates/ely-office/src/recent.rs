@@ -6,7 +6,7 @@ use std::{
 };
 
 use ely_gpui_component::primitives::Severity;
-use gpui::{App, AppContext as _, Context, Task};
+use gpui::{App, AppContext as _, Context};
 
 use crate::{Host, Stopping as _, Tabs as _, files::file_name, text};
 
@@ -17,7 +17,7 @@ pub struct Store {
     pub file: Option<PathBuf>,
     pub started: bool,
     /// The last disk change, off the window; quitting waits.
-    disk: Option<Task<()>>,
+    disk: Option<ely_ui::draining::Write>,
     /// Changes asked, and the newest one shown.
     asked: u64,
     shown: u64,
@@ -33,6 +33,7 @@ pub trait Recent: Host {
         match ely_platform::data_dir(Self::KIND.app) {
             Ok(dir) => self.start_recent_at(dir.join("recent.json"), cx),
             Err(error) => {
+                log::error!("{}: the recent list has no folder: {error}", Self::KIND.app.slug());
                 self.core().shared.get_mut().recent.started = true;
                 self.recent_failed(&io::Error::other(error.to_string()), cx);
             }
@@ -50,10 +51,10 @@ pub trait Recent: Host {
         let slug = Self::KIND.app.slug();
         let app: &mut App = cx;
         // A quit waits for the last change.
-        ely_ui::draining::hold(move || drained.get_mut().recent.disk.take(), app);
+        ely_ui::draining::hold(move || drained.get().recent.disk.clone(), app);
         // A system end gets the little time gpui gives.
         app.on_app_quit(move |_| {
-            let disk = forced.get_mut().recent.disk.take();
+            let disk = forced.get().recent.disk.clone().filter(|disk| disk.peek().is_none());
             async move {
                 if let Some(disk) = disk {
                     log::warn!("{slug}: the recent list was still writing at quit");
@@ -143,19 +144,21 @@ pub trait Recent: Host {
             let Some(file) = shared.recent.file.clone() else {
                 return;
             };
-            let before = shared.recent.disk.take();
+            let before = shared.recent.disk.clone();
             // Changes reach the disk in the order asked.
-            shared.recent.disk = Some(cx.background_spawn(async move {
+            shared.recent.disk = Some(ely_ui::draining::write(cx.background_spawn(async move {
                 if let Some(before) = before {
                     before.await;
                 }
-                // No window left to say it: the log does.
-                match sent.send(change(&file)) {
-                    Err(Err(error)) => log::error!("{slug}: the recent list was not written: {error}"),
-                    Err(Ok(_)) => log::info!("{slug}: a recent change landed after its windows closed"),
-                    Ok(()) => {}
+                let changed = change(&file);
+                // Logged here: no window may be left to say it.
+                if let Err(error) = &changed {
+                    log::error!("{slug}: the recent list failed: {error}");
                 }
-            }));
+                if sent.send(changed).is_err() {
+                    log::info!("{slug}: a recent change landed after its windows closed");
+                }
+            })));
             shared.recent.asked += 1;
             shared.recent.asked
         };
@@ -195,8 +198,8 @@ pub trait Recent: Host {
         .detach();
     }
 
+    /// Says a logged recent-list failure.
     fn recent_failed(&self, error: &io::Error, cx: &mut Context<Self>) {
-        log::error!("{}: recent list failed: {error}", Self::KIND.app.slug());
         let reason = ely_ui::i18n::error(cx, error);
         let said = text(cx, "office.error.recent", &[("error", &reason)]);
         self.toast(said, Severity::Danger, cx);

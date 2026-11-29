@@ -124,13 +124,7 @@ fn open<V: Render>(
     crate::tray::set_main(app, main, cx);
     crate::opening::home(app, hands, cx);
     // Settings alone would hold the lock yet open nothing.
-    cx.on_window_closed(move |cx, closed| {
-        log::info!("ui: a window closed, {} open", cx.windows().len());
-        if crate::tray::closed(closed, cx) {
-            crate::draining::quit(cx);
-        }
-    })
-    .detach();
+    crate::draining::quit_with_last_window(cx);
     if smoke == Smoke::Off {
         cx.activate(true);
     }
