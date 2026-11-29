@@ -1233,7 +1233,10 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.1 测试机：本机是 Windows（RaidenMei），另用 Mac（`ssh -p 6632`）、Windows（`ssh -p 7888`）、Omarchy（`ssh -p 6688`），各查 doctor.sh、huacnlee/cargo、gh、共享引擎（`ELY_SHARE`），缺即配；Mac 的共享引擎以补丁 0180–0184 重建（R25.6 记 7885 拒绝连接）：周初起，后台跑，不挡下面各条，但须在 R27.90 之前 `[x]`；建好核 `--check` 与内核编号
 
 §9 ElyTable（照顾问提前）
-- [ ] R27.2 #156 Windows 双击 CSV 停在启动画面，从程序内打开正常：启动文件的 CSV 导入在“扫描完成”后不再前进；报告者的分析经顾问核实（`ask_password` 调 `document_shown` 并刷新，`ask_import` 没有）；回归测试走启动文件路径（先 `await_document`），不修即败；同查首个图块前会发问的其他路径
+- [x] R27.2 #156 Windows 双击 CSV 停在启动画面，从程序内打开正常：启动文件的 CSV 导入在“扫描完成”后不再前进；报告者的分析经顾问核实（`ask_password` 调 `document_shown` 并刷新，`ask_import` 没有）；回归测试走启动文件路径（先 `await_document`），不修即败；同查首个图块前会发问的其他路径
+  - 根因：`ely_ui::run` 为带启动文件的分页应用调 `await_document()`，启动画面画到 `document_shown` 为止；它只在首个图块、打开失败、问密码时调，CSV 先走 `Book::ask_import` 弹导入框，从不调，画面盖住对话框。修复（17d9b23a）：导入框入队时 `document_shown("an import is asked")` 并刷新窗口。首个图块前的其他发问只有密码一处，已调
+  - 测试 `tests::launch::a_launch_csv_ends_the_start_scene_when_it_asks`：标志是进程级的，故在子进程里单跑内层检查，外层核退出状态与 `1 passed`，转出 SKIP（348c2f61、eb18fbde）。Omarchy：严格模式全量 148 过；撤修复即败；缺内核非严格打 SKIP、严格即败；clippy 无新告警。Windows 本机内核缺 `ely-kernel-id`，未在 Windows 跑（R27.1）
+  - 第 1、2 轮 FAIL，第 2 次打回后问顾问 (b)（外层判定太松，方向对）；第 3 轮 PASS（`tasks/reviews/R27.2-r1.md`–`r3.md`）
 
 §8 ElyDoc（查找在 `ely-lok`、`ely-office`，三个文档应用共用，DOC-12）
 - [ ] R27.3 PR #151 查找不算编辑：搜过的文档仍为已保存；带内核测试；真合并
