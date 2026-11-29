@@ -15,6 +15,7 @@ use gpui::{App, AsyncApp, Global, SharedString};
 use notify::{RecursiveMode, Watcher as _};
 use serde_json::Value;
 
+pub mod app_theme;
 pub mod switches;
 mod diagnostics;
 mod frame;
@@ -25,6 +26,7 @@ mod picks;
 pub(crate) mod said;
 #[cfg(test)]
 mod tests;
+mod theme_ui;
 mod window;
 
 pub use frame::{follow as follow_frame, restore as restored_frame};
@@ -64,6 +66,7 @@ pub fn current(cx: &App) -> &Shared {
 #[cfg(any(test, feature = "test-support"))]
 pub fn install_defaults(cx: &mut App) {
     cx.set_global(Current { shared: Shared::default(), error: None, unsaved: BTreeMap::new(), app_error: BTreeMap::new() });
+    app_theme::install_defaults(cx);
     panels::install_defaults(cx);
     switches::install_defaults(cx);
 }
@@ -72,6 +75,7 @@ pub fn install_defaults(cx: &mut App) {
 pub fn install(app: ely_platform::AppId, cx: &mut App) {
     let (shared, error) = read();
     cx.set_global(Current { shared, error, unsaved: BTreeMap::new(), app_error: BTreeMap::new() });
+    app_theme::install(app, cx);
     panels::install(app, cx);
     switches::install(app, cx);
     if let Err(error) = follow(cx) {
@@ -132,6 +136,7 @@ fn changed((shared, error): (Shared, Option<SharedString>), cx: &mut App) {
 }
 
 /// Save kinds, each with its own failure; shared keys too.
+pub(crate) const APP_THEME_KEY: &str = "app_theme";
 pub(crate) const PANELS: &str = "panels";
 pub(crate) const WINDOW: &str = "window";
 

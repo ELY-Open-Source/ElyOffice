@@ -15,6 +15,25 @@ pub enum Appearance {
     Dark,
 }
 
+/// Curated minimalist color palettes for ElyOffice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThemePreset {
+    #[default]
+    Default,
+    Paper,
+    Nordic,
+    Sage,
+    Graphite,
+    Indigo,
+}
+
+/// Per-app theme override; absent follows shared settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppTheme {
+    pub preset: ThemePreset,
+    pub appearance: Appearance,
+}
+
 /// The interface language; System follows the OS.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Language {
@@ -37,6 +56,8 @@ pub enum Motion {
 }
 
 pub const APPEARANCE: &str = "appearance";
+pub const THEME: &str = "theme";
+pub const APP_THEME: &str = "app_theme";
 pub const LANGUAGE: &str = "language";
 pub const MOTION: &str = "motion";
 pub const OMARCHY_SYNC: &str = "omarchy_sync";
@@ -121,6 +142,7 @@ impl DocZoom {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shared {
     pub appearance: Appearance,
+    pub theme: ThemePreset,
     pub language: Language,
     pub motion: Motion,
     pub omarchy_sync: bool,
@@ -143,6 +165,7 @@ impl Default for Shared {
     fn default() -> Self {
         Self {
             appearance: Appearance::System,
+            theme: ThemePreset::Default,
             language: Language::System,
             motion: Motion::System,
             omarchy_sync: true,
@@ -160,6 +183,49 @@ impl Default for Shared {
 
 impl Appearance {
     pub const ALL: [(Self, &'static str); 3] = [(Self::System, "system"), (Self::Light, "light"), (Self::Dark, "dark")];
+}
+
+impl ThemePreset {
+    pub const ALL: [(Self, &'static str); 6] = [
+        (Self::Default, "default"),
+        (Self::Paper, "paper"),
+        (Self::Nordic, "nordic"),
+        (Self::Sage, "sage"),
+        (Self::Graphite, "graphite"),
+        (Self::Indigo, "indigo"),
+    ];
+
+    /// Stored word for this preset.
+    pub fn word(self) -> &'static str {
+        word(&Self::ALL, &self)
+    }
+
+    /// Preset named `text`, if listed.
+    pub fn of(text: &str) -> Option<Self> {
+        Self::ALL.iter().find(|(_, name)| *name == text).map(|(preset, _)| *preset)
+    }
+}
+
+impl AppTheme {
+    /// Parses a per-app override; null means follow shared.
+    pub fn parse(value: Option<&Value>) -> io::Result<Option<Self>> {
+        match value {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::Object(fields)) => Ok(Some(Self {
+                preset: pick(fields, THEME, &ThemePreset::ALL)?.unwrap_or(ThemePreset::Default),
+                appearance: pick(fields, APPEARANCE, &Appearance::ALL)?.unwrap_or(Appearance::System),
+            })),
+            Some(other) => Err(wrong(APP_THEME, other)),
+        }
+    }
+
+    /// Encodes the override for `settings.json`.
+    pub fn to_value(self) -> Value {
+        serde_json::json!({
+            THEME: self.preset.word(),
+            APPEARANCE: word(&Appearance::ALL, &self.appearance),
+        })
+    }
 }
 
 impl Language {
@@ -197,6 +263,7 @@ impl Shared {
         let defaults = Self::default();
         Ok(Self {
             appearance: pick(fields, APPEARANCE, &Appearance::ALL)?.unwrap_or(defaults.appearance),
+            theme: pick(fields, THEME, &ThemePreset::ALL)?.unwrap_or(defaults.theme),
             language: match fields.get(LANGUAGE) {
                 None => defaults.language,
                 Some(value) => value.as_str().and_then(Language::of).ok_or_else(|| wrong(LANGUAGE, value))?,
