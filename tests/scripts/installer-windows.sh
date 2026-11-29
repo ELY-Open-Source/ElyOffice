@@ -19,9 +19,10 @@ mapfile -t langs < <(sed -n 's/^!insertmacro MUI_LANGUAGE "\(.*\)"$/\1/p' "$stri
 for key in $(awk '$1 == "LangString" { print $2 }' "$strings" | sort -u); do
   for lang in "${langs[@]}"; do
     [ "$(grep -c "^LangString $key \${LANG_${lang^^}} " "$strings")" -eq 1 ] || fail "$key has no single $lang text"
+    grep -q "^LangString $key \${LANG_${lang^^}} \"[^\"]" "$strings" || fail "$key has an empty $lang text"
   done
 done
-for key in $(grep -ohP '\$\(\K[A-Z]\w+(?=\))' "$root"/packaging/windows/*.ns?); do
+for key in $(grep -ohP '\$\(\K\w+(?=\))' "$root"/packaging/windows/*.ns?); do
   grep -q "^LangString $key " "$strings" || fail "$key is used but has no text"
 done
 

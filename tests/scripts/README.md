@@ -90,6 +90,7 @@ tests/scripts/show-keys.py     真窗口 ElyShow：F5 放映后右、下、空�
 tests/scripts/dock-macos.sh      dist 里第一批各 .app 与包外的 target/debug/ely-doc 各启动数次：应用自身是一个程序坞图标、观察期内不退出，子进程从未登记为程序坞应用；带内核的三个应用的 worker 在辅助包里、为 UIElement、图块照出
 tests/scripts/dock-rules.sh      dock-macos.sh 对假应用（替身 lsappinfo）：worker 类型张冠李戴、提前退出、查询失败、无用例的应用皆败（只在 macOS）
 tests/scripts/windows-setup.sh   统一安装程序对三个假应用：首装都进所选文件夹（带空格与撇号）、只一个卸载项、记下文件夹、去掉单个应用的旧卸载项；升级只装已装的、各在注册表所指处；某个被拒即退出码 2、其后的不装；卸载只列已装的、末个卸下即删卸载项与卸载程序；共用内核：两个文档应用的 `libreoffice` 是指向 `Kernel` 的联接、升级后仍是，应用的安装清单不含内核，卸下一个不伤内核，装完 `Run` 值“Ely Office”指向 `Kernel\ely-login.exe` 并预热；引擎停不下即退出码 2、不动文件，`ely-login` 的失败进其日志；没有文档应用即删内核与 `Run` 值（缺 makensis 时 SKIP；`windows-common.sh` 是三个 Windows 安装测试共用的构建与注册表复原，含 `Run` 键）
+tests/scripts/installer-windows.sh  Windows 安装程序的文字：语言恰为应用的八种、英文在先（系统语言不在其中时即用它），每个文字键在每种语言恰一条且非空，用到的键都有文字（不需 makensis）；首批七个替身应用构建出一个安装程序，卸载只删应用自己的数据目录且先问、默认否（缺 makensis 时 SKIP；按 Linux 写，Windows 上路径须转换）
 tests/scripts/windows-installer.sh  统一安装程序里的假应用：所选目录原有的文件经两次安装与卸载都在，旧版按注册表清理，文件被占用或程序在运行时什么也不改，写不进时放回旧版；0.1.16 的更新把应用自己的文件夹交给 `/D=`，装回原处（缺 makensis 时 SKIP）
 tests/scripts/types.sh         packaging/types.tsv 的文件类型与 URL 方案在 Linux 桌面项、Windows 安装程序与 macOS 的 plist 里一致，macOS 的 UTI 照 MIME 类型、级别为 Alternate，URL 方案从不被接管
 tests/scripts/windows-a11y.sh   真窗口 ElyDoc 与 ElyPDF：UI Automation 的 TextPattern 读到段落、插入点与选区（含 emoji），PDF 的页文与拖选（缺引擎时 SKIP）
