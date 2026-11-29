@@ -60,6 +60,11 @@ pub(crate) fn raised(window: AnyWindowHandle, cx: &mut App) {
 }
 
 /// A window closed: true quits; a tray keeps the app.
+/// Whether a document window is open.
+pub(crate) fn has_documents(cx: &mut App) -> bool {
+    cx.try_global::<Main>().is_some_and(|main| !main.windows.is_empty())
+}
+
 pub(crate) fn closed(window: WindowId, cx: &mut App) -> bool {
     if !cx.has_global::<Main>() {
         return false;

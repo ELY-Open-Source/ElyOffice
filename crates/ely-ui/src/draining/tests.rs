@@ -47,3 +47,17 @@ fn a_second_quit_shares_the_wait_and_later_writes_are_awaited(cx: &mut TestAppCo
     cx.run_until_parked();
     assert_eq!(cx.quit_requests(), 1, "one quit, after both");
 }
+
+#[gpui::test]
+fn work_that_came_during_the_wait_stops_the_quit(cx: &mut TestAppContext) {
+    let (pending, go) = gated(cx);
+    cx.update(|cx| {
+        hold(move || Some(pending.clone()), cx);
+        super::quit_unless(cx, |_| true);
+    });
+    go.send(()).expect("the write waits");
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 0, "a new document keeps the app");
+    cx.update(quit);
+    assert_eq!(cx.quit_requests(), 1, "a later quit is not stuck behind it");
+}

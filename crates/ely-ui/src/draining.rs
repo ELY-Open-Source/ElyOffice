@@ -35,6 +35,11 @@ fn unfinished(cx: &App) -> Vec<Write> {
 
 /// Quits once every held write has ended, later ones too.
 pub fn quit(cx: &mut App) {
+    quit_unless(cx, |_| false);
+}
+
+/// As `quit`, unless `busy` finds work come in meanwhile.
+pub fn quit_unless(cx: &mut App, busy: impl FnOnce(&mut App) -> bool + 'static) {
     if unfinished(cx).is_empty() {
         return cx.quit();
     }
@@ -52,8 +57,17 @@ pub fn quit(cx: &mut App) {
             log::info!("ui: {} writes finish before quitting", writes.len());
             futures::future::join_all(writes).await;
         }
-        log::info!("ui: the writes ended; quitting");
-        cx.update(|cx| cx.quit());
+        cx.update(|cx| {
+            cx.default_global::<Drains>().quitting = false;
+            // A document may have come while the writes ran.
+            match busy(cx) {
+                true => log::info!("ui: the writes ended, but work came in; not quitting yet"),
+                false => {
+                    log::info!("ui: the writes ended; quitting");
+                    cx.quit();
+                }
+            }
+        });
     })
     .detach();
 }
@@ -65,7 +79,7 @@ pub(crate) fn quit_with_last_window(cx: &mut App) {
     cx.on_window_closed(move |cx, closed| {
         log::info!("ui: a window closed, {} open", cx.windows().len());
         if crate::tray::closed(closed, cx) {
-            quit(cx);
+            quit_unless(cx, crate::tray::has_documents);
         }
     })
     .detach();

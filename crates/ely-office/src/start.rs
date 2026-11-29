@@ -245,7 +245,7 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let colors = &theme.colors;
     let id = action.id.clone();
-    let selector = action.id.clone();
+    let (selector, named) = (action.id.clone(), action.id.clone());
     let label = action.label.clone();
     let run = action.run;
     let border = if action.primary { colors.accent } else { colors.border };
@@ -257,6 +257,7 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
         .aria_label(label.clone())
         .tab_index(0)
         .focus_ring(cx)
+        // Long names wrap; the card grows.
         .w(px(164.0))
         .min_h(px(104.0))
         .p_4()
@@ -272,12 +273,10 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
         .child(Icon::new(action.icon).size(IconSize::Lg).color(tint))
         .child(
             div()
+                .debug_selector(move || format!("{named}-label"))
                 .text_size(theme.text_size(TextSize::Sm))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(colors.fg)
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
                 .child(label),
         );
     if !action.detail.is_empty() {
@@ -285,9 +284,6 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
             div()
                 .text_size(theme.text_size(TextSize::Xs))
                 .text_color(colors.fg_muted)
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
                 .child(action.detail),
         );
     }

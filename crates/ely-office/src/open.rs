@@ -85,7 +85,7 @@ pub trait Opening: Host {
         if let Some(id) = crate::save::writer(&self.core().tabs, &path) {
             log::info!("{}: tab {id} is saving as the file asked; it takes focus", Self::KIND.app.slug());
             self.core_mut().set_active(Some(id));
-            self.focus_later(id, cx);
+            self.pick_later(id, cx);
             return cx.notify();
         }
         let opened = self.core().shared.get_mut().sessions.open(&path, false);
@@ -126,24 +126,22 @@ pub trait Opening: Host {
             return false;
         };
         core.set_active(Some(chosen));
-        if let Some(id) = open {
-            self.focus_later(id, cx);
-        }
+        self.pick_later(chosen, cx);
         cx.notify();
         true
     }
 
-    /// Gives tab `id` the keys once the window is free.
-    fn focus_later(&self, id: u64, cx: &mut Context<Self>) {
+    /// Picks tab `id` as the tab strip does, once the window is free.
+    fn pick_later(&self, id: u64, cx: &mut Context<Self>) {
         let Some(handle) = self.core().window else {
-            return log::warn!("{}: no window to focus tab {id} in", Self::KIND.app.slug());
+            return log::warn!("{}: no window to pick tab {id} in", Self::KIND.app.slug());
         };
         let host = cx.entity().downgrade();
+        // Keys held while it loaded go first.
         cx.defer(move |cx| {
             let Some(host) = host.upgrade() else { return };
-            let Some(focus) = host.read(cx).tab(id).map(|tab| Self::Engine::focus(tab.view.read(cx))) else { return };
-            if let Err(error) = handle.update(cx, |_, window, cx| window.focus(&focus, cx)) {
-                log::warn!("{}: tab {id} kept no focus: {error}", Self::KIND.app.slug());
+            if let Err(error) = handle.update(cx, |_, window, cx| host.update(cx, |host, cx| crate::Chrome::show_tab(host, id, window, cx))) {
+                log::warn!("{}: tab {id} was not picked: {error}", Self::KIND.app.slug());
             }
         });
     }

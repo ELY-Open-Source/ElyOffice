@@ -114,8 +114,9 @@ impl Render for Stub {
         let this = cx.weak_entity();
         let actions = vec![StartAction {
             id: "stub-new-blank".into(),
-            label: "Blank".into(),
-            detail: "Empty".into(),
+            // Long, as French names are.
+            label: "Nouveau à partir d’un fichier modèle".into(),
+            detail: "Une lettre avec l’adresse, la date et la formule de politesse".into(),
             icon: IconName::FilePlus,
             primary: true,
             run: Box::new(move |_, cx| {
@@ -233,6 +234,10 @@ fn start_panel_creates_and_clears_from_clicks(cx: &mut TestAppContext) {
     assert!(vcx.debug_bounds("office-start-panel").is_some(), "start panel draws");
     assert!(vcx.debug_bounds("office-recent-list").is_some(), "recent list draws");
     let blank = vcx.debug_bounds("stub-new-blank").expect("blank card");
+    assert_eq!(blank.size.width, gpui::px(164.0), "cards keep their width");
+    let name = vcx.debug_bounds("stub-new-blank-label").expect("its name");
+    assert!(name.size.height > gpui::px(30.0), "a long name wraps onto lines: {name:?}");
+    assert!(name.right() <= blank.right(), "and stays inside the card: {name:?} {blank:?}");
     vcx.simulate_click(blank.center(), gpui::Modifiers::none());
     vcx.run_until_parked();
     assert_eq!(stub.read_with(&vcx, |stub, _| stub.created), 1);

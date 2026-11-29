@@ -268,7 +268,15 @@ fn ask_quit<H: Host>(cx: &mut App) {
         });
         let Some((host, handle)) = next else {
             log::info!("{}: every window answered; quitting", H::KIND.app.slug());
-            return ely_ui::draining::quit(cx);
+            // Tabs opened while the writes end are asked about too.
+            return ely_ui::draining::quit_unless(cx, |cx| {
+                let shared = crate::shared::Handle::<H>::joined(cx).ok();
+                let tabs = shared.is_some_and(|shared| shared.hosts().iter().any(|host| !host.read(cx).core().tabs.is_empty()));
+                if tabs {
+                    ask_quit::<H>(cx);
+                }
+                tabs
+            });
         };
         let asked = handle.update(cx, |_, window, cx| {
             // The question shows in front, with the keys.
