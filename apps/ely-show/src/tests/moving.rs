@@ -145,3 +145,29 @@ fn a_read_and_picture_in_flight_follow_their_deck() {
         })
     });
 }
+
+#[test]
+fn f5_right_after_launch_plays_on_the_saved_screen_not_a_default_one() {
+    use gpui::DisplayId;
+
+    let _disk = crate::slideshow::screen::DISK.lock().expect("the saved screen");
+    ely_platform::test_root();
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let saved = DisplayId::new(3);
+    cx.simulate_display_added(DisplayId::new(2), None);
+    cx.simulate_display_added(saved, None);
+    // Unsaved plays on 2; unasked windows open on 1.
+    crate::slideshow::screen::tests::saved_before(saved, &mut cx);
+    let Some((deck, window)) = first(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    cx.update(crate::slideshow::bind_keys);
+    opened(&mut cx, &deck);
+    cx.simulate_keystrokes(window, "f5");
+    wait(&mut cx, |app| deck.read(app).show.is_some());
+    let show = cx.update(|app| deck.read(app).show.clone().expect("playing"));
+    let shown = cx.update(|app| show.read(app).windows[0]);
+    let on = cx.update(|app| app.update_window(shown, |_, window, app| window.display(app).map(|display| display.id())));
+    assert_eq!(on.expect("the show window"), Some(saved));
+}

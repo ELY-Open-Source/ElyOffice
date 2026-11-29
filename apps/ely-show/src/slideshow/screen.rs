@@ -104,6 +104,11 @@ pub fn same(display: DisplayId, since: u64, cx: &App) -> bool {
     cx.global::<Remembered>().gone.get(&display).is_none_or(|at| *at <= since)
 }
 
+/// Whether `display` is plugged in and unchanged since `since`.
+pub fn live(display: DisplayId, since: u64, cx: &App) -> bool {
+    list(cx).iter().any(|screen| screen.id() == display) && same(display, since, cx)
+}
+
 /// The screens, numbered left to right, then down.
 pub fn list(cx: &App) -> Vec<Rc<dyn PlatformDisplay>> {
     let mut screens = cx.displays();
@@ -170,9 +175,9 @@ pub fn picker(cx: &mut Context<Deck>) -> Option<impl IntoElement + use<>> {
     let current = chosen(cx)?;
     let deck = cx.entity();
     let menu = screens.iter().enumerate().fold(Menu::new(), |menu, (at, display)| {
-        let (deck, id) = (deck.clone(), display.id());
+        let (deck, id, seen) = (deck.clone(), display.id(), unplugs(cx));
         let item = MenuItem::radio(name(at, display, cx), id == current);
-        menu.item(item.on_click(move |window, cx| deck.update(cx, |deck, cx| deck.choose_screen(id, window, cx))))
+        menu.item(item.on_click(move |window, cx| deck.update(cx, |deck, cx| deck.choose_screen(id, seen, window, cx))))
     });
     let at = screens.iter().position(|display| display.id() == current)?;
     let label = name(at, &screens[at], cx);
@@ -180,12 +185,17 @@ pub fn picker(cx: &mut Context<Deck>) -> Option<impl IntoElement + use<>> {
 }
 
 impl Deck {
-    /// Keeps `display`; says when it cannot be saved.
-    pub fn remember_screen(&mut self, display: DisplayId, cx: &mut Context<Self>) {
+    /// Keeps a live `display`; says when it is not saved.
+    pub fn remember_screen(&mut self, display: DisplayId, since: u64, cx: &mut Context<Self>) -> bool {
+        if !live(display, since, cx) {
+            log::warn!("show: screen {display:?} was unplugged; not kept");
+            return false;
+        }
         let Some((mine, uuid)) = keep(display, cx) else {
             log::warn!("show: screen {display:?} is kept for this session only");
             let text = Deck::text(cx, "show.play.screen_session", &[]);
-            return self.toast(text, Severity::Info, cx);
+            self.toast(text, Severity::Info, cx);
+            return true;
         };
         let written = cx.background_spawn(async move { write(mine, &uuid) });
         cx.spawn(async move |deck, cx| {
@@ -196,6 +206,10 @@ impl Deck {
                 }
                 Err(error) => {
                     log::error!("show: the chosen screen was not saved: {error}");
+                    // A newer pick has its own save to report.
+                    if NEWEST.load(Ordering::SeqCst) != mine {
+                        return;
+                    }
                     let text = Deck::text(cx, "settings.unsaved", &[("error", &error.to_string())]);
                     deck.toast(text, Severity::Danger, cx);
                 }
@@ -205,11 +219,14 @@ impl Deck {
             }
         })
         .detach();
+        true
     }
 
     /// Remembers `display` and takes this window there.
-    pub fn choose_screen(&mut self, display: DisplayId, window: &mut Window, cx: &mut Context<Self>) {
-        self.remember_screen(display, cx);
+    pub fn choose_screen(&mut self, display: DisplayId, since: u64, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.remember_screen(display, since, cx) {
+            return;
+        }
         ely_ui::move_to_display(window, display, cx).detach();
         cx.notify();
     }

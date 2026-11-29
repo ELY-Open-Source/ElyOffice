@@ -256,6 +256,9 @@ impl Deck {
 
     /// Takes the window to the audience's screen, then plays.
     fn play_on_screen(&mut self, starting: Starting, window: &mut Window, cx: &mut Context<Self>) {
+        if starting.audience.is_none_or(|display| !super::screen::live(display, starting.seen, cx)) {
+            return self.drop_start(starting, cx);
+        }
         self.show_starting = true;
         // With a console, this window stays by it.
         let target = starting.audience.filter(|_| !starting.presenter);
@@ -280,6 +283,15 @@ impl Deck {
         .detach();
     }
 
+    /// Says the tab or screen is gone; drops the copy.
+    fn drop_start(&mut self, starting: Starting, cx: &mut Context<Self>) {
+        self.show_starting = false;
+        log::warn!("show: the tab or screen {:?} is gone", starting.audience);
+        let text = Deck::text(cx, "show.play.gone", &[]);
+        self.toast(text, Severity::Warning, cx);
+        discard(self.core.worker.clone(), starting.doc, starting.copy, cx);
+    }
+
     fn open_show(&mut self, starting: Starting, cx: &mut Context<Self>) {
         self.show_starting = false;
         let worker = self.core.worker.clone();
@@ -289,10 +301,7 @@ impl Deck {
             .filter(|display| super::screen::same(display.id(), starting.seen, cx));
         let (Some(tab), Some(audience)) = (self.tab(starting.tab), audience)
         else {
-            log::warn!("show: the tab or screen {:?} is gone", starting.audience);
-            let text = Deck::text(cx, "show.play.gone", &[]);
-            self.toast(text, Severity::Warning, cx);
-            return discard(worker, starting.doc, starting.copy, cx);
+            return self.drop_start(starting, cx);
         };
         let presenter = (displays.iter())
             .find(|display| display.id() != audience.id())
@@ -403,7 +412,7 @@ impl Deck {
                         this.update(cx, |deck, cx| {
                             if let Some(Dialog::Show(starting)) = deck.dialog.take() {
                                 if let Some(display) = starting.audience {
-                                    deck.remember_screen(display, cx);
+                                    deck.remember_screen(display, starting.seen, cx);
                                 }
                                 deck.play_on_screen(starting, window, cx);
                             }

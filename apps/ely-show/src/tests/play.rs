@@ -213,27 +213,3 @@ fn a_start_left_for_another_tab_says_so() {
     settle(&cx, |app| root.read(app).toasts(app).iter().any(|(text, _)| *text == gone));
     assert!(cx.update(|app| !deck.read(app).show_starting && deck.read(app).show.is_none()));
 }
-
-#[test]
-fn f5_right_after_launch_plays_on_the_saved_primary_screen() {
-    use gpui::AppContext as _;
-
-    let _disk = crate::slideshow::screen::DISK.lock().expect("the saved screen");
-    ely_platform::test_root();
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let primary = gpui::DisplayId::new(1);
-    cx.simulate_display_added(gpui::DisplayId::new(2), None);
-    // Unsaved, the secondary screen plays.
-    crate::slideshow::screen::tests::saved_before(primary, &mut cx);
-    let Some(deck) = blank(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
-    update(&mut cx, &deck, |deck, cx| deck.start_show(false, cx));
-    settle(&cx, |app| deck.read(app).show.is_some());
-    let show = cx.update(|app| deck.read(app).show.clone().expect("playing"));
-    let window = cx.update(|app| show.read(app).windows[0]);
-    let on = cx.update(|app| app.update_window(window, |_, window, app| window.display(app).map(|display| display.id())));
-    assert_eq!(on.expect("the show window"), Some(primary));
-}

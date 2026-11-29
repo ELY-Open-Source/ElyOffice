@@ -93,10 +93,17 @@ fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
     // A new screen takes the unplugged one's number.
     cx.simulate_display_removed(DisplayId::new(2));
     cx.simulate_display_added(DisplayId::new(2), None);
-    update(&mut cx, &deck, |deck, cx| {
-        deck.show_starting = true;
-        deck.open_show(starting, cx);
-    });
+    // Go keeps nothing and moves nowhere..
+    let (moved, kept) = cx
+        .update_window(handle, |_, window, app| {
+            deck.update(app, |deck, cx| {
+                let kept = deck.remember_screen(DisplayId::new(2), starting.seen, cx);
+                deck.play_on_screen(starting, window, cx);
+                (deck.show_starting, kept)
+            })
+        })
+        .expect("the window lives");
+    assert!(!kept && !moved, "refused before the move, not after");
     settle(&cx, |_| !path.exists());
     let (toasts, gone) = cx.update(|app| (root.read(app).toasts(app), crate::deck::Deck::text(app, "show.play.gone", &[])));
     assert!(toasts.iter().any(|(text, _)| *text == gone), "{toasts:?}");

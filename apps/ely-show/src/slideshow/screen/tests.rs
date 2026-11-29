@@ -71,6 +71,7 @@ fn the_saved_primary_holds_from_the_start_and_every_window_follows() {
     cx.simulate_display_added(third, None);
     assert_eq!(cx.update(super::chosen), Some(second), "a new screen with the old number is not the pick");
     assert!(!cx.update(|cx| super::same(third, seen, cx)), "a start for the old screen is void");
+    assert!(!cx.update(|cx| super::live(third, seen, cx)), "nor is it kept or moved to");
     assert!(cx.update(|cx| super::same(second, seen, cx)), "other screens stay");
 }
 
