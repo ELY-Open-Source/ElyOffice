@@ -1242,7 +1242,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [x] R27.3 PR #151 查找不算编辑：搜过的文档仍为已保存；带内核测试；真合并
   - 签名合并提交 94168840（PR 的 9af1ab40）：`Input::edits` 的不算编辑列表加 `find.run`；已核其 `SearchItem.Command` 限 0–1（只找），替换（`find.replace`、`text.replace`）仍算编辑。另加真内核测试 `tests::find::a_search_leaves_a_saved_document_saved`（22efe288、002474f7）：打开已存 .fodt，搜索并跳到匹配，标签状态前后都是 `office.state.saved`
   - Omarchy（严格模式）：ely-doc 203 过；只撤 input.rs 即败（`office.state.dirty`）；clippy 无新告警；本机 check.sh、deny.sh、panics.py 过。第 1 轮 FAIL（测试未查用户看到的状态），第 2 轮 PASS（`tasks/reviews/R27.3-r1.md`、`r2.md`）
-- [ ] R27.4 PR #150 查找到的匹配靠边时居中，匹配以强调色画：查逐个替换后重新计数时视图是否跳回首个匹配；ElyTable 也核；带内核测试；真合并
+- [ ] R27.4 PR #150 查找到的匹配靠边时居中：查逐个替换后重新计数时视图是否跳回首个匹配；ElyTable 也核；带内核测试；真合并
+- [ ] R27.4b #150 的另一半，匹配以强调色画（第 3 轮不过，照顾问 (b) 的停损从 R27.4 拆出）：只给查找单步选中的匹配上色，手动选择、视口更新、计数、替换、清空查询与关查找框各自的行为先定再做；审查第 1–3 轮的余项见 `tasks/reviews/R27.4-r1.md`–`r3.md`
 
 §4 平台与安装
 - [ ] R27.5 PR #153 Windows 安装程序随系统语言（八种，英文在先作回退）：六种新语言的文字交 writer 过一遍；本机 makensis 构建、`tests/scripts/installer-windows.sh`；真合并
