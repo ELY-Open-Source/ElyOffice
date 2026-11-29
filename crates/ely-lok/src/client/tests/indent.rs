@@ -88,11 +88,14 @@ fn a_value_sent_again_after_a_mixed_state_arrives() {
     reach(&mut worker, "edit.redo", &[], "-150,ic");
 }
 
-/// One empty paragraph.
+/// One empty paragraph at 22 pt, as #152 set it.
 const EMPTY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
- <office:body><office:text><text:p/></office:text></office:body>
+ <office:automatic-styles><style:style style:name="P1" style:family="paragraph"><style:text-properties fo:font-size="22pt" style:font-size-asian="22pt"/></style:style></office:automatic-styles>
+ <office:body><office:text><text:p text:style-name="P1"/></office:text></office:body>
 </office:document>"#;
 
 #[test]
@@ -104,12 +107,13 @@ fn an_empty_paragraph_s_cursor_takes_the_first_line_indent() {
     click(&mut worker, &doc, 150, 150);
     let (start, early) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
     worker.run(&doc, "paragraph.first_line", &["200"]).expect("two characters");
-    poll_until(&mut worker, &doc, &early, HANG, |seen| state(seen, STATE) == Some("200,ic"));
-    // A move asks for the cursor again.
-    let (empty, _) = cursor_after(&mut worker, &doc, &[END, MOD1 | HOME]);
+    // The kernel itself reports the moved cursor, before any key.
+    let moved = |seen: &Events| state(seen, STATE) == Some("200,ic") && seen.cursor.is_some_and(|at| at.0 != start);
+    let set = poll_until(&mut worker, &doc, &early, HANG, moved);
+    assert!(moved(&set), "the empty line's cursor stays at {start}");
+    let empty = set.cursor.expect("a cursor").0;
     worker.post_text(&doc, false, "中").expect("types");
     worker.post_text(&doc, true, "").expect("commits");
     let (typed, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
-    assert!(typed > start, "typed text takes the indent: {start} then {typed}");
-    assert_eq!(empty, typed, "the empty line's cursor sits where its text starts");
+    assert_eq!(empty, typed, "the empty line's cursor sits where its 22 pt text starts");
 }
