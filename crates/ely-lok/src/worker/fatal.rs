@@ -7,7 +7,7 @@ unsafe extern "C" {
     fn backtrace_symbols_fd(buffer: *const *mut c_void, size: c_int, fd: c_int);
 }
 
-/// Writes `text` to `fd` in one call; safe in a signal handler.
+/// `text` to `fd` in one call; signal-safe.
 fn say(fd: c_int, text: &str) {
     unsafe { libc::write(fd, text.as_ptr().cast(), text.len()) };
 }
