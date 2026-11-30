@@ -14,7 +14,7 @@ Subject: Impress: .uno:PageSize keeps a side given as zero
 diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
 --- a/sd/source/ui/view/drviews2.cxx
 +++ b/sd/source/ui/view/drviews2.cxx
-@@ -1812,8 +1812,15 @@
+@@ -1812,8 +1812,17 @@
 
 -                Size aSize (pWidth->GetValue (), pHeight->GetValue ());
 -
@@ -26,6 +26,8 @@ diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
 +                           pHeight->GetValue() ? pHeight->GetValue() : aNow.Height());
 +                if (aSize == aNow)
 +                {
++                    // Dispatch with arguments reports success by this value.
++                    rReq.SetReturnValue(SfxBoolItem(SID_PAGESIZE, true));
 +                    rReq.Done();
 +                    break;
 +                }
