@@ -32,11 +32,13 @@ pub enum Dialog {
         ask: Ask,
         field: Entity<TextInput>,
     },
+    /// Asked over tab `tab`; another tab in front drops it.
     Link {
+        tab: u64,
         text: Entity<TextInput>,
         url: Entity<TextInput>,
-        /// The selection's text, once read.
-        selected: Option<String>,
+        /// The selection's text, as read.
+        selected: String,
     },
     Reference {
         marks: Vec<String>,

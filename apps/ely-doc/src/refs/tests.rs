@@ -64,6 +64,8 @@ fn references_go_in_through_their_dialogs() {
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_link(&InsertLink, window, cx)
     });
+    // It opens once the selection is read.
+    settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
     cx.update(|app| {
         docs.update(app, |docs, cx| {
             let Some(Dialog::Link { url, .. }) = &docs.dialog else {
@@ -73,6 +75,7 @@ fn references_go_in_through_their_dialogs() {
             docs.insert_link(cx);
         })
     });
+    settled(&cx, &docs);
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_footnote(&InsertFootnote, window, cx);
     });
@@ -203,20 +206,15 @@ fn a_late_dialog_read_never_replaces_a_newer_dialog() {
         return;
     };
     blank(&mut cx, &docs);
-    // The link dialog opens before the bookmarks come back.
+    // The later ask wins: the link, not the bookmarks.
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_bookmark(&InsertBookmark, window, cx);
         docs.on_link(&InsertLink, window, cx);
     });
+    settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
     cx.run_until_parked();
     assert!(cx.update(|app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. }))), "the link dialog stays");
-    // Opened and closed meanwhile: the old ask lapses too.
-    with_window(&mut cx, &docs, |docs, window, cx| {
-        docs.dialog = None;
-        cx.notify();
-        docs.on_bookmark(&InsertBookmark, window, cx);
-        docs.on_link(&InsertLink, window, cx);
-    });
+    // Closed: the lapsed bookmark ask stays lapsed.
     cx.update(|app| docs.update(app, |docs, cx| {
         docs.dialog = None;
         cx.notify();
@@ -254,12 +252,13 @@ fn a_link_over_a_selection_keeps_its_words() {
     cx.update(|app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("select all")));
     settle(&cx, |app| !view.read(app).selection().is_empty());
     with_window(&mut cx, &docs, |docs, window, cx| docs.on_link(&InsertLink, window, cx));
-    // The selection's words fill the text once read.
+    // It opens with the selection's words.
     let shown = |app: &gpui::App| match &docs.read(app).dialog {
-        Some(Dialog::Link { text, .. }) => text.read(app).text().to_string(),
-        _ => panic!("the link dialog is open"),
+        Some(Dialog::Link { text, .. }) => Some(text.read(app).text().to_string()),
+        _ => None,
     };
-    settle(&cx, |app| shown(app) == "Alpha");
+    settle(&cx, |app| shown(app).is_some());
+    assert_eq!(cx.update(|app| shown(app)).as_deref(), Some("Alpha"), "the words fill the text");
     cx.update(|app| {
         docs.update(app, |docs, cx| {
             let Some(Dialog::Link { url, .. }) = &docs.dialog else {
@@ -277,4 +276,51 @@ fn a_link_over_a_selection_keeps_its_words() {
     assert!(text.contains("xlink:href=\"https://example.org/\""), "the link lands");
     assert!(text.contains(">Alpha<"), "over the words: {text}");
     assert!(!text.contains(">https://example.org/<"), "the address does not replace them");
+}
+
+#[test]
+fn a_link_is_refused_once_its_selection_or_its_tab_moves() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Alpha");
+    let path = dir.path().join("saved.odt");
+    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    written(&cx, &path, None);
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let select_all = |cx: &mut TestAppContext| {
+        cx.update(|app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("select all")));
+        settle(cx, |app| !view.read(app).selection().is_empty());
+    };
+    let open = |cx: &mut TestAppContext| {
+        with_window(cx, &docs, |docs, window, cx| docs.on_link(&InsertLink, window, cx));
+        settle(cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
+    };
+    select_all(&mut cx);
+    open(&mut cx);
+    // The selection moves while the dialog is open.
+    cx.update(|app| view.update(app, |view, cx| view.reveal((1500, 1500, 0, 0), cx)));
+    settle(&cx, |app| view.read(app).selection().is_empty());
+    cx.update(|app| docs.update(app, |docs, cx| {
+        let Some(Dialog::Link { url, .. }) = &docs.dialog else {
+            panic!("the link dialog is open");
+        };
+        url.update(cx, |url, cx| url.set_text("https://example.org/", cx));
+        docs.insert_link(cx);
+    }));
+    settled(&cx, &docs);
+    let modified = cx.update(|app| docs.read(app).tab(id).expect("open").modified);
+    assert!(!modified, "a refused link leaves the file saved");
+    // Another tab in front: the dialog goes with its tab.
+    select_all(&mut cx);
+    open(&mut cx);
+    blank(&mut cx, &docs);
+    cx.update(|app| docs.update(app, |docs, cx| docs.drop_stale_dialog(cx)));
+    assert!(cx.update(|app| docs.read(app).dialog.is_none()), "the link dialog left with its tab");
+    let text = text_of(&mut cx, &docs, &path);
+    assert!(!text.contains("xlink:href"), "no link landed: {text}");
 }

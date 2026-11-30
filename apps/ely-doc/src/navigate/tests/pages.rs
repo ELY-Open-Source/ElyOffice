@@ -283,7 +283,7 @@ fn go_to_page_leaves_when_another_document_comes_to_the_front() {
     with_window(shown, &docs, |docs, _, cx| docs.open_file(other, cx));
     settle(shown, |app| docs.read(app).core.tabs.len() == 2 && docs.read(app).core.active() != Some(tab));
     // The check each render runs.
-    shown.update(|_, app| docs.update(app, |docs, cx| docs.drop_stale_goto(cx)));
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.drop_stale_dialog(cx)));
     assert!(shown.update(|_, app| docs.read(app).dialog.is_none()), "Go to Page left with its document");
     // Asked late of the tab behind, nothing moves in front.
     go(shown, &docs, tab, 3);
@@ -334,7 +334,7 @@ fn a_stopped_engine_takes_go_to_page_and_the_fits_until_it_restarts() {
     let stop = shown.update(|_, app| docs.read(app).core.shared.get().stop.clone()).expect("the engine can be stopped");
     stop().expect("the engine stops");
     crate::tests::slow::fail_a_load(shown, &docs, &path);
-    shown.update(|_, app| docs.update(app, |docs, cx| docs.drop_stale_goto(cx)));
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.drop_stale_dialog(cx)));
     shown.update(|_, app| {
         let docs = docs.read(app);
         assert!(docs.dialog.is_none(), "Go to Page left with the engine");

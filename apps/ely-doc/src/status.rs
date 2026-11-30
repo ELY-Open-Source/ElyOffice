@@ -88,16 +88,20 @@ impl Docs {
         cx.notify();
     }
 
-    /// Go to Page goes once its view leaves the front.
-    pub(crate) fn drop_stale_goto(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::GoToPage { tab, view, .. }) = &self.dialog else {
-            return;
+    /// Go to Page and Link leave with their tab.
+    pub(crate) fn drop_stale_dialog(&mut self, cx: &mut Context<Self>) {
+        let (tab, stale) = match &self.dialog {
+            Some(Dialog::GoToPage { tab, view, .. }) => {
+                let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
+                (*tab, front.as_ref() != Some(view))
+            }
+            Some(Dialog::Link { tab, .. }) => (*tab, self.core.active() != Some(*tab)),
+            _ => return,
         };
-        let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
-        if front.as_ref() == Some(view) {
+        if !stale {
             return;
         }
-        log::info!("doc: go to page for tab {tab} dropped, its view left the front");
+        log::info!("doc: a dialog for tab {tab} dropped, its tab left the front");
         self.dialog = None;
         cx.notify();
     }

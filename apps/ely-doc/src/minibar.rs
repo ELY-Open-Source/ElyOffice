@@ -21,9 +21,10 @@ use crate::refs::{InsertComment, InsertLink};
 
 /// Default yellow highlight (0xFFFF00) sent to LOK.
 const HIGHLIGHT_YELLOW: &str = "16776960";
-const BAR_WIDTH: f32 = 248.0;
-const BAR_HEIGHT: f32 = 34.0;
 const PAD: f32 = 8.0;
+/// Tools, then the two separators between their groups.
+const TOOLS: f32 = 7.0;
+const SEPARATORS: f32 = 2.0;
 
 struct Watched {
     view: Entity<LokView>,
@@ -38,8 +39,8 @@ pub struct MiniBar {
     focus: FocusHandle,
     /// The selection Escape put the bar away for.
     dismissed: Option<Vec<Rect>>,
-    /// The highlight input until the kernel reaches it.
-    highlighting: Option<u64>,
+    /// The highlight last asked for, and its selection.
+    target: Option<(bool, Vec<Rect>)>,
     _docs: Subscription,
 }
 
@@ -51,7 +52,7 @@ impl MiniBar {
             watched: None,
             focus: cx.focus_handle(),
             dismissed: None,
-            highlighting: None,
+            target: None,
             _docs,
         }
     }
@@ -64,9 +65,35 @@ impl MiniBar {
         }
         self.watched = view.map(|view| Watched {
             view: view.clone(),
-            _observe: cx.observe(view, |_, _, cx| cx.notify()),
+            _observe: cx.observe(view, |bar, view, cx| bar.seen(&view, cx)),
         });
-        (self.dismissed, self.highlighting) = (None, None);
+        (self.dismissed, self.target) = (None, None);
+        cx.notify();
+    }
+
+    /// A moved selection or landed highlight clears what waited.
+    fn seen(&mut self, view: &Entity<LokView>, cx: &mut Context<Self>) {
+        let view = view.read(cx);
+        if self.dismissed.as_deref().is_some_and(|put_away| put_away != view.selection()) {
+            self.dismissed = None;
+        }
+        if let Some((lit, at)) = &self.target {
+            let now = view.state(".uno:CharBackColor").is_some_and(|state| state.parse::<u32>().is_ok());
+            if now == *lit || at.as_slice() != view.selection() {
+                self.target = None;
+            }
+        }
+        cx.notify();
+    }
+
+    /// Flips from the last asked state, not a stale one.
+    fn flip_highlight(&mut self, (view, props): (&Entity<LokView>, &Entity<Props>), cx: &mut Context<Self>) {
+        let lit = matches!(color_state(props.read(cx), ".uno:CharBackColor", cx), Paint::Color(_));
+        let want = !self.target.as_ref().map_or(lit, |(lit, _)| *lit);
+        log::info!("doc: selection bar highlight {}", if want { "on" } else { "off" });
+        let color = if want { HIGHLIGHT_YELLOW } else { "-1" };
+        props.update(cx, |props, cx| props.run("format.highlight", &[color], cx));
+        self.target = Some((want, view.read(cx).selection().to_vec()));
         cx.notify();
     }
 
@@ -111,8 +138,13 @@ impl MiniBar {
         let bounds = union_bounds(&visible)?;
         let (vw, vh) = view.viewport();
         let viewport = Bounds::new(view.origin(), size(px(vw), px(vh)));
-        let gap = f32::from(cx.theme().float_gap().to_pixels(window.rem_size()));
-        let at = anchor_point(bounds, viewport, (BAR_WIDTH, BAR_HEIGHT), gap);
+        let rem = f32::from(window.rem_size());
+        let (gap, bar) = (f32::from(cx.theme().float_gap().to_pixels(window.rem_size())), bar_size(cx, rem));
+        // Too small a page shows none, not spilling over panels.
+        if bar.0 + 2.0 * PAD > vw || bar.1 + 2.0 * PAD > vh {
+            return None;
+        }
+        let at = anchor_point(bounds, viewport, bar, gap);
         Some((view_entity.clone(), docs.props.clone(), at))
     }
 
@@ -151,31 +183,27 @@ impl MiniBar {
         Some(raise("doc-selection-bar", place).into_any_element())
     }
 
-    /// Yellow on, off when lit; one press per report.
+    /// Yellow on, off when lit, named as the panel's icons.
     fn highlight_toggle(&self, (view, props): (&Entity<LokView>, &Entity<Props>), cx: &mut Context<Self>) -> AnyElement {
         let paint = color_state(props.read(cx), ".uno:CharBackColor", cx);
         let disabled = props.read(cx).state(".uno:CharBackColor", cx).as_deref() == Some("disabled");
-        let waiting = self.highlighting.is_some_and(|seq| !view.read(cx).reached(seq));
-        let tip = Docs::text(cx, if disabled { "doc.why.selection" } else { "doc.props.highlight" }, &[]);
-        let mut item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(tip);
-        if paint == Paint::Mixed {
-            item = item.label(Docs::text(cx, "office.props.mixed", &[]));
-        }
-        let on = matches!(paint, Paint::Color(_));
+        let action = Docs::text(cx, "doc.props.highlight", &[]);
+        let named = match (disabled, paint) {
+            (true, _) => Docs::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &Docs::text(cx, "doc.why.selection", &[]))]),
+            (false, Paint::Mixed) => Docs::text(cx, "office.props.mixed_named", &[("action", &action)]),
+            _ => action,
+        };
+        let item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(named);
+        // Shown as asked until the kernel says otherwise.
+        let on = self.target.as_ref().map_or(matches!(paint, Paint::Color(_)), |(lit, _)| *lit);
+        let mixed = paint == Paint::Mixed && self.target.is_none();
         let (this, view, props) = (cx.entity(), view.clone(), props.clone());
-        let selector = format!("doc-mini format.highlight {:?}", (paint, waiting));
+        let selector = format!("doc-mini format.highlight {paint:?} {on}");
         let toggle = ToggleButton::new("mini-highlight", item, on)
             .size(ControlSize::Sm)
-            .disabled(disabled || waiting)
-            .on_toggle(move |_, _, cx| {
-                let color = if on { "-1" } else { HIGHLIGHT_YELLOW };
-                props.update(cx, |props, cx| props.run("format.highlight", &[color], cx));
-                let seq = view.read(cx).sent();
-                this.update(cx, |bar, cx| {
-                    bar.highlighting = Some(seq);
-                    cx.notify();
-                });
-            });
+            .disabled(disabled)
+            .on_toggle(move |_, _, cx| this.update(cx, |bar, cx| bar.flip_highlight((&view, &props), cx)));
+        let toggle = crate::props::mixed_mark(toggle.into_any_element(), mixed, cx);
         div().debug_selector(move || selector).child(toggle).into_any_element()
     }
 }
@@ -201,6 +229,16 @@ fn action_button<A: gpui::Action + Clone>(
         .tooltip(Docs::text(cx, tip, &[]))
         .on_click(move |_, window, cx| window.dispatch_action(Box::new(action.clone()), cx))
         .into_any_element()
+}
+
+/// The bar's width and height, from the theme's control sizes.
+fn bar_size(cx: &App, rem: f32) -> (f32, f32) {
+    let theme = cx.theme();
+    let tool = f32::from(theme.control_height(ControlSize::Sm).to_pixels(gpui::px(rem)));
+    // Gaps and padding in rems; borders and separators one pixel.
+    let (gap, pad) = (0.125 * rem, 0.25 * rem);
+    let across = TOOLS * tool + SEPARATORS * (1.0 + 2.0 * gap) + (TOOLS + SEPARATORS - 1.0) * gap + 2.0 * pad + 2.0;
+    (across, tool + 2.0 * pad + 2.0)
 }
 
 /// Union bounding box of non-empty selection rectangles.

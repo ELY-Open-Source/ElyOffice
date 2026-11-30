@@ -60,18 +60,29 @@ pub fn toggle<P: Panel>(
     if let Some(icon) = icon {
         item = item.icon(icon);
     }
-    let shown = match state.as_deref() == Some(ely_lok::MIXED) {
-        true => format!("{label} {}", text(cx, "office.props.mixed")),
-        false => label.to_string(),
-    };
-    if !shown.trim().is_empty() {
-        item = item.label(shown.trim().to_string());
-    }
-    let disabled = state.as_deref() == Some("disabled");
-    if disabled {
-        item = item.tooltip(text(cx, why));
-    } else if !tip.is_empty() {
-        item = item.tooltip(text(cx, tip));
+    let (mixed, disabled) = (state.as_deref() == Some(ely_lok::MIXED), state.as_deref() == Some("disabled"));
+    if label.trim().is_empty() && !tip.is_empty() {
+        // An icon is named by its tip: action, then state.
+        let action = text(cx, tip);
+        let named = match (disabled, mixed) {
+            (true, _) => ely_ui::i18n::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &text(cx, why))]),
+            (false, true) => ely_ui::i18n::text(cx, "office.props.mixed_named", &[("action", &action)]),
+            (false, false) => action,
+        };
+        item = item.tooltip(named);
+    } else {
+        let shown = match mixed {
+            true => format!("{label} {}", text(cx, "office.props.mixed")),
+            false => label.to_string(),
+        };
+        if !shown.trim().is_empty() {
+            item = item.label(shown.trim().to_string());
+        }
+        if disabled {
+            item = item.tooltip(text(cx, why));
+        } else if !tip.is_empty() {
+            item = item.tooltip(text(cx, tip));
+        }
     }
     ToggleButton::new(
         SharedString::from(command),

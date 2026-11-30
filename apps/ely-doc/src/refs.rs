@@ -92,6 +92,16 @@ impl Docs {
         then: impl FnOnce(&mut Self, String, &mut Window, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
+        self.read_with(move |worker, doc| worker.values(doc, command), then, cx);
+    }
+
+    /// Reads for a dialog; a later ask voids it.
+    fn read_with<T: Send + 'static>(
+        &mut self,
+        read: impl FnOnce(&mut ely_lok::Worker, &ely_lok::Doc) -> std::io::Result<T> + Send + 'static,
+        then: impl FnOnce(&mut Self, T, &mut Window, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.active_tab() else {
             let text = Docs::text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
@@ -101,14 +111,14 @@ impl Docs {
         let asked = self.dialog_asked;
         self.ask_in(
             id,
-            move |worker, doc| worker.values(doc, command),
+            read,
             move |docs, read, window, cx| {
                 // A dialog opened since, or a later ask, wins.
                 if docs.dialog_asked != asked || docs.dialog.is_some() || docs.core.dialog.is_some() {
                     return log::info!("doc: a dialog read for tab {id} lapsed");
                 }
                 match read {
-                    Ok(json) => then(docs, json, window, cx),
+                    Ok(read) => then(docs, read, window, cx),
                     Err(error) => docs.engine_failed(&error.to_string(), cx),
                 }
             },
@@ -160,31 +170,20 @@ impl Docs {
         self.with_bookmarks(|docs, taken, window, cx| docs.ask(Ask::Bookmark(taken), "", window, cx), cx);
     }
 
-    pub fn on_link(&mut self, _: &InsertLink, window: &mut Window, cx: &mut Context<Self>) {
-        let text = cx.new(|cx| TextInput::new(window, cx));
-        let url = cx.new(|cx| TextInput::new(window, cx));
-        cx.observe(&url, |_, _, cx| cx.notify()).detach();
-        self.dialog = Some(Dialog::Link { text: text.clone(), url, selected: None });
-        cx.notify();
-        let Some(tab) = self.active_tab() else {
-            return;
-        };
-        // The link covers the selection: its words fill the text.
+    pub fn on_link(&mut self, _: &InsertLink, _: &mut Window, cx: &mut Context<Self>) {
+        // The selection first: the link covers its words.
         let read = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| doc.selection_text(worker);
-        ely_lok::read_off(&self.core.worker, &tab.doc, read, move |docs: &mut Self, read, cx| {
-            let words = match read {
-                Ok(words) => words,
-                Err(error) => return docs.engine_failed(&error.to_string(), cx),
-            };
-            let Some(Dialog::Link { text: field, selected, .. }) = docs.dialog.as_mut() else {
-                return log::info!("doc: the link dialog closed before its text came");
-            };
-            if *field != text || words.is_empty() || !field.read(cx).text().is_empty() {
+        self.read_with(read, |docs, selected: String, window, cx| {
+            let Some(tab) = docs.core.active() else {
                 return;
-            }
-            log::info!("doc: the link covers a {}-character selection", words.chars().count());
-            field.update(cx, |field, cx| field.set_text(words.trim(), cx));
-            *selected = Some(words);
+            };
+            log::info!("doc: a link over a {}-character selection", selected.chars().count());
+            let text = cx.new(|cx| TextInput::new(window, cx));
+            text.update(cx, |field, cx| field.set_text(selected.trim(), cx));
+            let url = cx.new(|cx| TextInput::new(window, cx));
+            cx.observe(&url, |_, _, cx| cx.notify()).detach();
+            docs.dialog = Some(Dialog::Link { tab, text, url, selected });
+            cx.notify();
         }, cx);
     }
 
@@ -251,22 +250,41 @@ impl Docs {
 
     /// Sends the hyperlink dialog.
     pub(crate) fn insert_link(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Link { text, url, selected }) = self.dialog.take() else {
+        let Some(Dialog::Link { tab, text, url, selected }) = self.dialog.take() else {
             return;
         };
+        cx.notify();
         let (words, address) = (
             text.read(cx).text().trim().to_string(),
             url.read(cx).text().trim().to_string(),
         );
         // The selection kept as is; no text shows the address.
-        let shown = match selected {
-            Some(selected) if selected.trim() == words => selected,
-            _ if words.is_empty() => address.clone(),
-            _ => words,
+        let shown = match words.is_empty() {
+            false if selected.trim() == words => selected.clone(),
+            false => words,
+            true => address.clone(),
         };
-        let shown = &shown;
-        self.run_active("link.insert", &[shown, &address], cx);
-        cx.notify();
+        if self.core.active() != Some(tab) {
+            log::warn!("doc: a link asked of tab {tab}, now behind");
+            let text = Docs::text(cx, "office.error.changed", &[]);
+            return self.toast(text, Severity::Warning, cx);
+        }
+        // Written only over the selection the dialog read.
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
+            if doc.selection_text(worker)? != selected {
+                return Ok(false);
+            }
+            worker.run(doc, "link.insert", &[&shown, &address]).map(|()| true)
+        };
+        self.write_in(tab, write, |docs, done, _, cx| match done {
+            Ok(true) => log::info!("doc: link inserted"),
+            Ok(false) => {
+                log::warn!("doc: the selection moved before the link");
+                let text = Docs::text(cx, "office.error.changed", &[]);
+                docs.toast(text, Severity::Warning, cx);
+            }
+            Err(error) => docs.engine_failed(&error.to_string(), cx),
+        }, cx);
     }
 
     /// Sends the cross-reference dialog.

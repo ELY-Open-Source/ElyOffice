@@ -11,13 +11,14 @@ const HALF_LIT: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
  <office:body><office:text><text:p><text:span text:style-name="Lit">Lit</text:span> plain</text:p></office:text></office:body>
 </office:document>"##;
 
-/// The page, its bar, and a menu it can open.
-struct Page(Entity<LokView>, Entity<MiniBar>, Option<(u64, Point<Pixels>)>);
+/// Page, bar, an openable menu, a right panel's width.
+struct Page(Entity<LokView>, Entity<MiniBar>, Option<(u64, Point<Pixels>)>, f32);
 
 impl Render for Page {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let menu = ContextMenu::new("test-menu", Menu::new().item(MenuItem::new("One"))).manual(self.2);
-        div().size_full().relative().child(menu.size_full().child(self.0.clone())).child(self.1.clone())
+        let page = div().size_full().pr(px(self.3)).child(menu.size_full().child(self.0.clone()));
+        div().size_full().relative().child(page).child(self.1.clone())
     }
 }
 
@@ -36,7 +37,7 @@ fn paint<'a>(
     // As each Docs render tells the panel the front tab.
     cx.update(|app| props.update(app, |props, cx| props.show(Some((&view, &doc)), cx)));
     cx.update(|app| bar.update(app, |bar, cx| bar.follow(Some(&view), cx)));
-    let (page, shown) = cx.add_window_view(|_, _| Page(view.clone(), bar.clone(), None));
+    let (page, shown) = cx.add_window_view(|_, _| Page(view.clone(), bar.clone(), None, 0.0));
     shown.simulate_resize(size(px(800.0), px(600.0)));
     shown.update(|window, app| window.focus(&view.read(app).focus_handle().clone(), app));
     frame(shown);
@@ -103,7 +104,7 @@ fn the_bar_shows_with_the_keys_and_goes_for_a_drag_a_menu_or_a_dialog() {
 }
 
 #[test]
-fn escape_on_a_tool_puts_the_bar_away_and_keeps_the_selection() {
+fn escape_on_a_tool_puts_the_bar_away_until_the_selection_moves() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some(docs) = docs(&mut cx, dir.path()) else {
@@ -123,6 +124,12 @@ fn escape_on_a_tool_puts_the_bar_away_and_keeps_the_selection() {
         (view.focus_handle().is_focused(window), !view.selection().is_empty())
     });
     assert!(page_keys && selected, "the page has the keys and the selection stays");
+    // A click drops it; the same selection again shows.
+    let (at, keys) = (point(px(400.0), px(300.0)), gpui::Modifiers::default());
+    shown.simulate_click(at, keys);
+    settle(shown, |app| view.read(app).selection().is_empty());
+    select_all(shown, &view);
+    assert!(shows(shown), "the same selection, made again, shows it");
 }
 
 #[test]
@@ -141,40 +148,68 @@ fn find_left_open_in_another_tab_leaves_this_tabs_bar() {
     assert!(shows(shown), "the second tab's selection shows the bar");
 }
 
+/// Opens the half-highlighted page and paints it.
+fn half_lit<'a>(cx: &'a mut TestAppContext, docs: &Entity<Docs>, dir: &std::path::Path) -> (Entity<LokView>, Entity<MiniBar>, Entity<Page>, &'a mut VisualTestContext) {
+    let file = dir.join("half.fodt");
+    std::fs::write(&file, HALF_LIT).expect("the file writes");
+    with_window(cx, docs, |docs, _, cx| docs.open_file(file, cx));
+    settle(cx, |app| docs.read(app).core.tabs.len() == 1);
+    settled(cx, docs);
+    paint(cx, docs)
+}
+
 #[test]
-fn a_mixed_highlight_reads_mixed_and_a_second_press_waits_for_the_first() {
+fn a_mixed_highlight_reads_mixed_and_quick_presses_flip_from_the_last_asked() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some(docs) = docs(&mut cx, dir.path()) else {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let file = dir.path().join("half.fodt");
-    std::fs::write(&file, HALF_LIT).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(file, cx));
-    settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
-    settled(&cx, &docs);
-    let (view, bar, _, shown) = paint(&mut cx, &docs);
+    let (view, bar, _, shown) = half_lit(&mut cx, &docs, dir.path());
     select_all(shown, &view);
     settle(shown, |app| view.read(app).state(".uno:CharBackColor") == Some(ely_lok::MIXED));
     frame(shown);
-    let mixed = shown.debug_bounds("doc-mini format.highlight (Mixed, false)");
+    let mixed = shown.debug_bounds("doc-mini format.highlight Mixed false");
     assert!(mixed.is_some(), "the bar reads the mixed highlight");
     let at = mixed.expect("the highlight tool").center();
-    let pressed = |shown: &mut VisualTestContext| shown.update(|_, app| bar.read(app).highlighting);
+    let asked = |shown: &mut VisualTestContext| shown.update(|_, app| bar.read(app).target.as_ref().map(|(lit, _)| *lit));
+    // Two presses before any report: yellow, then clear.
     shown.simulate_click(at, gpui::Modifiers::default());
-    let first = pressed(shown);
+    assert_eq!(asked(shown), Some(true), "the first press asks for yellow");
     shown.simulate_click(at, gpui::Modifiers::default());
-    let second = pressed(shown);
-    settle(shown, |app| view.read(app).reached(view.read(app).sent()));
-    settle(shown, |app| view.read(app).state(".uno:CharBackColor") != Some(ely_lok::MIXED));
+    assert_eq!(asked(shown), Some(false), "the second flips the first, not the stale state");
+    settle(shown, |app| bar.read(app).target.is_none());
     let lit = shown.update(|_, app| view.read(app).state(".uno:CharBackColor").and_then(|state| state.parse::<u32>().ok()));
-    assert!(first.is_some(), "the first press ran");
-    // Held: all yellow; let through after the report: cleared.
-    match first == second {
-        true => assert_eq!(lit, Some(0xFFFF00), "one press: all yellow"),
-        false => assert_eq!(lit, None, "a press after the report: cleared"),
-    }
+    assert_eq!(lit, None, "two presses leave no highlight");
+}
+
+#[test]
+fn the_bar_stays_inside_the_page_beside_a_panel_and_hides_when_it_cannot() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|app| ely_ui::i18n::install_as("de-DE", app));
+    let (view, _, page, shown) = half_lit(&mut cx, &docs, dir.path());
+    // A 300 px panel beside a 420 px page.
+    shown.update(|_, app| page.update(app, |page, cx| {
+        page.3 = 300.0;
+        cx.notify();
+    }));
+    shown.simulate_resize(size(px(720.0), px(400.0)));
+    select_all(shown, &view);
+    let card = shown.debug_bounds("doc-selection-bar").expect("the bar shows");
+    let (origin, (across, down)) = shown.update(|_, app| (view.read(app).origin(), view.read(app).viewport()));
+    let (left, top) = (f32::from(origin.x), f32::from(origin.y));
+    assert!(f32::from(card.left()) >= left && f32::from(card.right()) <= left + across, "inside the page across: {card:?}");
+    assert!(f32::from(card.top()) >= top && f32::from(card.bottom()) <= top + down, "inside the page down: {card:?}");
+    // A page narrower than the bar shows none.
+    shown.simulate_resize(size(px(440.0), px(400.0)));
+    frame(shown);
+    assert!(!shows(shown), "no room, no bar");
 }
 
 #[test]

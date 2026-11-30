@@ -307,7 +307,7 @@ impl Docs {
 impl Render for Docs {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_menus(cx);
-        self.drop_stale_goto(cx);
+        self.drop_stale_dialog(cx);
         let title = self
             .active_tab()
             .map_or_else(|| AppId::Doc.name().into(), |tab| tab.name.clone());
