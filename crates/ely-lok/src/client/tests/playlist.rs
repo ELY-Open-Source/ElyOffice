@@ -120,7 +120,8 @@ fn a_pptx_keeps_notes_motion_and_media_editable() {
     assert!(!first.media[0].missing, "{:?}", first.media[0]);
     // Still editable: effect and notes change.
     let change = serde_json::json!({ "index": 0, "duration": 3.0 }).to_string();
-    worker.run(&again, "animation.change", &[&change]).expect("changes");
+    let now = worker.now(&again).expect("the state");
+    worker.run(&now, "animation.change", &[&change]).expect("changes");
     let now = worker.now(&again).expect("the state");
     worker.run(&now, "notes.set", &["Louder", "0"]).expect("edits notes");
     let slides = show::slide_show(&worker.values(&again, show::SLIDE_SHOW).expect("reads")).expect("parses");

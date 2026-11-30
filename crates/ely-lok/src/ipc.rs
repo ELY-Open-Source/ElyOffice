@@ -58,7 +58,7 @@ pub const DAMAGED: &str = "the file is damaged";
 pub const STOPPED: &str = "the snapshot gave way to input";
 
 /// Frame layout version, sent in the hello.
-pub const WIRE: u32 = 3;
+pub const WIRE: u32 = 4;
 
 /// Request tags from the client.
 pub mod tag {
@@ -111,6 +111,8 @@ pub mod tag {
     pub const READ_ONLY: u8 = 40;
     /// A deck's normal slides' kernel ids, in any view.
     pub const SLIDE_IDS: u8 = 41;
+    /// Refuses unless the document shows a part.
+    pub const SHOWN: u8 = 42;
     pub const OK: u8 = 100;
     pub const ERR: u8 = 101;
 }

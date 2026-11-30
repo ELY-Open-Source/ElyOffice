@@ -79,7 +79,7 @@ const NUMBERED: &[&str] = &[
 ];
 
 /// Commands whose numbers count on the shown slide or sheet.
-const ON_SHOWN_PART: &[&str] = &["object.select", "object.edit"];
+const ON_SHOWN_PART: &[&str] = &["object.select", "object.edit", "animation.change"];
 
 impl Command {
     /// Numbers something on the shown part, as read.

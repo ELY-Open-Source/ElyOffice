@@ -213,6 +213,7 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         }),
         tag::EXPECT => revision::expect(unpack),
         tag::REVISION => revision::current(unpack),
+        tag::SHOWN => revision::shown(unpack),
         tag::PAINT_TILE => input::painted(unpack),
         tag::PAINT_PART => input::part_painted(unpack),
         tag::SLIDE_LAYERS => slides::slide_layers(unpack),

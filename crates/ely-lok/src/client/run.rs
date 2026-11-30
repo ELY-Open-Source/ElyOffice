@@ -13,26 +13,28 @@ impl Worker {
 
     /// Commands from one read; nothing only when none changed.
     pub fn run_all(&mut self, doc: &Doc, commands: &[(&str, &[&str])]) -> io::Result<()> {
-        let (mut addressed, mut on_part) = (false, false);
+        let mut addressed = false;
         for (id, values) in commands {
             let command = crate::commands::find(id)?;
             command.args_json(values)?;
             addressed |= command.addressed(values);
-            on_part |= command.on_shown_part(values);
         }
         // Numbers hold only in the state they were read.
         if addressed {
-            let pack = Pack::new().u64(self.doc_id(doc)?).u64(doc.rev);
-            let pack = match (on_part, doc.part) {
-                (true, Some(part)) => pack.u64(1).u64(part),
-                (true, None) => return Err(io::Error::other("numbers on a part need a read that saw the part")),
-                (false, _) => pack.u64(0),
-            };
-            self.request(tag::EXPECT, &pack.bytes())?;
+            self.request(tag::EXPECT, &Pack::new().u64(self.doc_id(doc)?).u64(doc.rev).bytes())?;
         }
         // Nothing to change stops none after it; selecting changes nothing.
         let (mut changed, mut nothing) = (false, None);
-        for (id, values) in commands {
+        for (at, (id, values)) in commands.iter().enumerate() {
+            if crate::commands::find(id)?.on_shown_part(values) {
+                let part = doc.part.ok_or_else(|| io::Error::other("numbers on a part need a read that saw the part"))?;
+                let pack = Pack::new().u64(self.doc_id(doc)?).u64(part);
+                // Later, only the batch turned it.
+                self.request(tag::SHOWN, &pack.bytes()).map_err(|error| match at {
+                    0 => error,
+                    _ => io::Error::other(format!("command {at} ({id}) follows one that turned the part: {error}")),
+                })?;
+            }
             let pack = values.iter().fold(
                 Pack::new().u64(self.doc_id(doc)?).str(id).u64(values.len() as u64),
                 |pack, value| pack.str(value),

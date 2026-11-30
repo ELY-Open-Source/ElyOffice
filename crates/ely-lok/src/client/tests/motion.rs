@@ -117,8 +117,9 @@ fn effects_add_change_move_and_go_as_single_steps() {
     add(&mut worker, "ooo-entrance-fly-in");
     let change = r#"{"index":1,"start":"after","duration":1.25,"delay":0.5}"#;
     let before = steps(&mut worker, &doc);
+    let now = worker.now(&doc).expect("the state");
     worker
-        .run(&doc, "animation.change", &[change])
+        .run(&now, "animation.change", &[change])
         .expect("changes");
     assert_eq!(steps(&mut worker, &doc), before + 1);
     let second = effects(&mut worker, &doc)[1].clone();
@@ -126,16 +127,18 @@ fn effects_add_change_move_and_go_as_single_steps() {
         (second.start.as_str(), second.duration, second.delay),
         ("after", 1.25, 0.5)
     );
+    let now = worker.now(&doc).expect("the state");
     worker
-        .run(&doc, "animation.change", &[r#"{"index":1,"move":-1}"#])
+        .run(&now, "animation.change", &[r#"{"index":1,"move":-1}"#])
         .expect("moves");
     let order: Vec<String> = effects(&mut worker, &doc)
         .into_iter()
         .map(|e| e.preset)
         .collect();
     assert_eq!(order, ["ooo-entrance-fly-in", "ooo-entrance-fade-in"]);
+    let now = worker.now(&doc).expect("the state");
     worker
-        .run(&doc, "animation.change", &[r#"{"index":0,"remove":true}"#])
+        .run(&now, "animation.change", &[r#"{"index":0,"remove":true}"#])
         .expect("removes");
     assert_eq!(effects(&mut worker, &doc).len(), 1);
     worker.run(&doc, "edit.undo", &[]).expect("undoes");
@@ -164,7 +167,8 @@ fn effects_add_change_move_and_go_as_single_steps() {
         ("animation.change", r#"{"index":0,"move":-1}"#),
         ("animation.change", r#"{"index":0,"remove":"yes"}"#),
     ] {
-        assert!(worker.run(&doc, id, &[bad]).is_err(), "{bad}");
+        let now = worker.now(&doc).expect("the state");
+        assert!(worker.run(&now, id, &[bad]).is_err(), "{bad}");
     }
     assert_eq!(steps(&mut worker, &doc), before);
 }

@@ -6,7 +6,7 @@ use super::{Rect, Tile, Worker};
 use crate::ipc::{Pack, Unpack, tag};
 
 /// One open document: its worker, number and revision read.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Doc {
     pub(super) worker: u64,
     pub(super) id: u64,
@@ -16,6 +16,13 @@ pub struct Doc {
     pub(crate) part: Option<u64>,
     /// LOK_DOCTYPE: 0 text, 1 spreadsheet, 2 presentation.
     pub(super) kind: u64,
+}
+
+// The shown part is the view's, not the document's state.
+impl PartialEq for Doc {
+    fn eq(&self, other: &Self) -> bool {
+        (self.worker, self.id, self.rev, self.kind) == (other.worker, other.id, other.rev, other.kind)
+    }
 }
 
 impl Doc {

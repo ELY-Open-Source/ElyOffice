@@ -105,3 +105,50 @@ fn a_sheet_number_holds_across_a_switch() {
     worker.run(&on_a, "sheet.rename", &["First", "1"]).expect("sheet numbers count every sheet");
     assert_eq!(doc.sheets(&mut worker).expect("the sheets").list[0].name, "First");
 }
+
+fn effects(worker: &mut Worker, doc: &Doc) -> usize {
+    show::effects(&worker.values(doc, show::ANIMATIONS).expect("reads")).expect("parses").len()
+}
+
+/// One effect on each slide, then slide one shown.
+fn animated(worker: &mut Worker, doc: &Doc) {
+    let preset = serde_json::json!({ "preset": show::EFFECTS[0] }).to_string();
+    for part in [1, 0] {
+        doc.show_sheet(worker, part).expect("shows the slide");
+        let now = worker.now(doc).expect("the state");
+        worker.run_all(&now, &[("object.select", &["0", "false"]), ("animation.add", &[&preset])]).expect("an effect");
+    }
+}
+
+#[test]
+fn an_effect_number_from_another_slide_is_refused() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    animated(&mut worker, &doc);
+    let on_one = worker.now(&doc).expect("the state");
+    doc.show_sheet(&mut worker, 1).expect("shows slide two");
+    let remove = serde_json::json!({ "index": 0, "remove": true }).to_string();
+    let refused = worker.run(&on_one, "animation.change", &[&remove]).expect_err("slide one's effect");
+    assert!(is_stale(&refused), "{refused}");
+    assert_eq!(effects(&mut worker, &doc), 1, "slide two keeps its effect");
+}
+
+#[test]
+fn a_batch_that_turns_the_slide_numbers_nothing_after() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    let on_one = worker.now(&doc).expect("the state");
+    let refused = worker
+        .run_all(&on_one, &[("slide.duplicate", &[]), ("object.select", &["0", "false"])])
+        .expect_err("the duplicate shows");
+    assert!(!is_stale(&refused), "a batch's own turn is a fault: {refused}");
+    assert!(read(&mut worker, &doc).selection.is_none(), "nothing on the copy is selected");
+}

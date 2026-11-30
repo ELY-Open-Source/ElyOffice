@@ -46,19 +46,22 @@ pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     Ok(Pack::new().u64(revision).u64(crate::events::generation(id)).u64(u64::from(blind)).u64(part).bytes())
 }
 
-/// Refuses unless at the asked revision and part.
+/// Refuses unless at the asked revision.
 pub fn expect(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, expected) = (unpack.u64()?, unpack.u64()?);
     let now = of(id)?;
     if now != expected {
         return Err(io::Error::other(format!("{}document {id} is at {now}, not {expected}", ipc::STALE)));
     }
-    // Numbers counted on a part hold only there.
-    if unpack.u64()? == 1 {
-        let (asked, shown) = (unpack.u64()?, super::with_doc(id, |doc| doc.part())?);
-        if u64::try_from(shown).ok() != Some(asked) {
-            return Err(io::Error::other(format!("{}document {id} shows part {shown}, not {asked}", ipc::STALE)));
-        }
+    Ok(Vec::new())
+}
+
+/// Refuses unless the asked part shows.
+pub fn shown(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
+    let (id, asked) = (unpack.u64()?, unpack.u64()?);
+    let shown = super::with_doc(id, |doc| doc.part())?;
+    if u64::try_from(shown).ok() != Some(asked) {
+        return Err(io::Error::other(format!("{}document {id} shows part {shown}, not {asked}", ipc::STALE)));
     }
     Ok(Vec::new())
 }
