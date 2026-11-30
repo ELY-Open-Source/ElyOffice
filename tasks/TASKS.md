@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-30T13:00:00Z
+上次扫描：2026-11-30T15:20:00Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1498,12 +1498,13 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.56 #176 报告者新留言（anteng89，2026-11-30T09:37Z）：ElyTable 里 `SUMIFS` 报错 509，并要“公式引导”（输入函数时的参数提示）：先用报告截图里的写法在内核复现 509（缺运算符；疑为中文环境下分隔符或全角符号，按 Excel A1、en-US 规则核），再查公式栏的 `editor::SignatureHelp` 是否接上；复现即修根因，配测试；与 R27.51 一并答复，文案交 writer
 - [ ] R27.57 #127 报告者新留言（anteng89，2026-11-30T10:16Z）：Windows 安装包数字签名有问题，Windows 11 默认拒绝；与 #177 同一事，随 R27.54 一并答复
 - [ ] R27.58 ElyShow 每画一页缩略图就调一次整份 `getPresentationInfo`（`crates/ely-lok/src/worker/slides.rs` 的 `slide_layers` 只为取该页 `hash`），持 worker 锁、随全稿内容增长；改用 0192 的 `.uno:ElySlideIds` 或单页读法（R27.26 顾问 (b) 查出，早于该条）
-- [ ] R27.59 PR #179（xiunlee）：繁体中文（zh-TW）作为第九种界面语言：新目录 `zh_tw` 全部 35 个模块 2,806 键；`resolve` 只对中文读脚本与地区（zh-TW、zh-HK、zh-MO、zh-Hant* 取繁体）；ElyDoc 内置样式名取 LibreOffice 26.2 的 zh-TW 译名；ElyTable 在 zh-TW 下旧 CSV 按 Big5 读；Windows 安装器 19 键；+3319/−187，49 个文件。合并前核：语言是常设决定（八种），加第九种须改 agents.md 与 standing.md 并记 decisions；文案由 writer 定（转换来的译文交 writer 审），不直接收；各应用缺键即失败；标“预览”
-- [ ] R27.60 PR #180（MagicLizi，关联 #175 / R27.50）：`ely-lok` 的输入车道合并被取代的 `Input::Visible`、悬停 `Mouse` 与 `Part`，只滚动的可见区同步移到图块之后的低优先级去抖队列；+282/−8（`view/lane.rs`、`render.rs`、`reveal.rs`、`tests/busy.rs`）。合并前核：合并不得越过点击、键入、命令与编辑的次序屏障；按 PERF-01/输入延迟实测；与 R27.50 的复现文稿一起验
+- [ ] R27.59 PR #179（xiunlee，2026-11-30T11:35Z，head 33adc4b5）：繁体中文（zh-TW）作为第九种界面语言：新目录 `zh_tw` 全部 35 个模块 2,806 键；`resolve` 只对中文读脚本与地区（zh-TW、zh-HK、zh-MO、zh-Hant* 取繁体）；ElyDoc 内置样式名取 LibreOffice 26.2 的 zh-TW 译名；ElyTable 在 zh-TW 下旧 CSV 按 Big5 读；Windows 安装器 19 键；+3319/−187，49 个文件。合并前核：语言是常设决定（八种），加第九种须改 agents.md 与 standing.md 并记 decisions；文案由 writer 定（转换来的译文交 writer 审），不直接收；各应用缺键即失败；标“预览”
+- [ ] R27.60 PR #180（MagicLizi，2026-11-30T12:26Z，head c7749f44，关联 #175 / R27.50）：`ely-lok` 的输入车道合并被取代的 `Input::Visible`、悬停 `Mouse` 与 `Part`，只滚动的可见区同步移到图块之后的低优先级去抖队列；+282/−8（`view/lane.rs`、`render.rs`、`reveal.rs`、`tests/busy.rs`）。合并前核：合并不得越过点击、键入、命令与编辑的次序屏障；按 PERF-01/输入延迟实测；与 R27.50 的复现文稿一起验
 - [ ] R27.61 #181（xiunlee）：ElyDoc 可选的 Office 式功能区（设置“界面布局”：紧凑为默认、经典为 Office 式），按 Home/Insert/Layout/References/Mailings/Review/View 及表格、图片上下文页签组织，按钮走面板已有命令，经典布局下右栏默认收起，键盘与读屏可达，窄窗折叠。属产品方向：先按 PRD 与组件库（`shell::Toolbar`、`navigation::Tabs`）评估，记 decisions 后再定做法
   - 扫描（11:00Z）：新议题 #177（R27.54）、#178（R27.55）；报告者新留言 #176（R27.56）、#127（R27.57）；#175 有非报告者 Hanb1nWang 补测（Windows 10 x64，0.1.18，约 715 KiB 双表 XLSX 打开 6–8 秒，缩小已用范围无明显加速；前 5 行冻结，初始视图移到 A6 能显示；滚动未独立复现），记入 R27.50 作材料；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 有未过审的 R27.25，本次只在本地提交，随其过审后一起推送
   - 扫描（13:00Z）：新 PR #179（R27.59）、#180（R27.60），新议题 #181（R27.61）；#127 的新留言来自维护者账号转发的邮件回复，非报告者，不另立；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 有未过审的 R27.26，本次只在本地提交，随其过审后一起推送
 - [ ] R27.62 ElyShow 评论栏的“删除”按 ID 删，可删到不在所示页的评论（R27.27 顾问查出，早于本条）：按钮靠缓存的 `shown_remark`，评论栏未更新时删的是别页的评论。改为与编辑同：删前同一步读所示页与评论，评论须在所示页，不在即提示 `office.error.changed`；配“评论栏滞后时点删除”的测试
+  - 扫描（15:20Z）：无新议题、PR 与报告者留言；补记 #179、#180 的 head；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 有未过审的 R27.28，本次只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
