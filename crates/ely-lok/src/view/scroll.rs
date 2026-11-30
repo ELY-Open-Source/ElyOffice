@@ -29,6 +29,7 @@ impl LokView {
         let extent = self.extent();
         self.scroll.0 = self.scroll.0.clamp(0, (extent.0 - vw).max(0));
         self.scroll.1 = self.scroll.1.clamp(0, (extent.1 - vh).max(0));
+        self.let_go_of_pick();
     }
 
     /// Scrolls the wheel in twips, clamped to the document (LOK-04).

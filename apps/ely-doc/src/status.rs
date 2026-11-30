@@ -109,7 +109,8 @@ impl Docs {
             let text = Self::text(cx, "office.error.changed", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
-        self.mark_place(cx);
+        // The view, not the cursor: a page jump only scrolls.
+        self.mark_view(cx);
         // The page top: a blank page has no cursor spot.
         view.update(cx, |view, cx| view.show_page(page - 1, cx));
         log::info!("doc: tab {tab} shows page {page}");

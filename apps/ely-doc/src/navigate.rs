@@ -183,10 +183,8 @@ impl Docs {
         };
         let view = tab.view.read(cx);
         // A picked page still shown: the view is the place.
-        let at = view.view_place();
-        if at.page.is_some() {
-            self.back.push((tab.id, Place::View(at)));
-            return cx.notify();
+        if view.view_place().page.is_some() {
+            return self.mark_view(cx);
         }
         let Some(cursor) = view.cursor() else {
             return;
@@ -201,6 +199,16 @@ impl Docs {
             _ => cursor,
         };
         self.back.push((tab.id, Place::Cursor(place)));
+        cx.notify();
+    }
+
+    /// Remembers the active tab's view for Back.
+    pub(crate) fn mark_view(&mut self, cx: &mut Context<Self>) {
+        let Some(tab) = self.active_tab() else {
+            return;
+        };
+        let at = tab.view.read(cx).view_place();
+        self.back.push((tab.id, Place::View(at)));
         cx.notify();
     }
 

@@ -68,6 +68,15 @@ fn go(shown: &mut VisualTestContext, docs: &Entity<Docs>, tab: u64, to: usize) {
     frame(shown);
 }
 
+fn wheel(shown: &mut VisualTestContext, lines: f32) {
+    shown.simulate_event(gpui::ScrollEvent {
+        position: point(px(400.0), px(250.0)),
+        delta: gpui::ScrollDelta::Lines(point(0.0, lines)),
+        ..Default::default()
+    });
+    frame(shown);
+}
+
 fn back(shown: &mut VisualTestContext, docs: &Entity<Docs>) {
     with_window(shown, docs, |docs, window, cx| docs.on_back(&GoBack, window, cx));
     frame(shown);
@@ -198,14 +207,63 @@ fn with_every_page_in_view_the_page_asked_stays_until_a_scroll() {
     assert!(shown.update(|_, app| whole(app, &view, 3)), "Fit Page fits page 3");
     assert_eq!(page(shown, &docs), Some(3));
     let before = shown.update(|_, app| view.read(app).scroll());
-    shown.simulate_event(gpui::ScrollEvent {
-        position: point(px(400.0), px(500.0)),
-        delta: gpui::ScrollDelta::Lines(point(0.0, 3.0)),
-        ..Default::default()
-    });
-    frame(shown);
+    wheel(shown, 3.0);
     assert_ne!(shown.update(|_, app| view.read(app).scroll()), before, "the wheel scrolled");
     assert_eq!(shown.update(|_, app| view.read(app).view_place().page), None, "a scroll lets go of the page");
+    wheel(shown, -3.0);
+    assert_eq!(shown.update(|_, app| view.read(app).scroll()), before, "scrolled back to the same spot");
+    assert_eq!(shown.update(|_, app| view.read(app).view_place().page), None, "the pick stays let go");
+}
+
+#[test]
+fn a_window_too_short_for_the_page_asked_lets_go_of_it() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 1000.0));
+    shown.update(|_, app| view.update(app, |view, cx| view.set_zoom(0.25, cx)));
+    frame(shown);
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(3));
+    shown.simulate_resize(size(px(800.0), px(300.0)));
+    frame(shown);
+    assert_eq!(shown.update(|_, app| view.read(app).scroll().1), 0, "the offset stays");
+    assert_eq!(shown.update(|_, app| view.read(app).view_place().page), None, "page 3 left the view");
+    assert_ne!(page(shown, &docs), Some(3), "the page shown is one in view");
+    shown.simulate_resize(size(px(800.0), px(1000.0)));
+    frame(shown);
+    assert_eq!(shown.update(|_, app| view.read(app).view_place().page), None, "back in view, it is not picked again");
+}
+
+#[test]
+fn back_after_a_scroll_then_a_jump_restores_that_scroll() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    let cursor = shown.update(|_, app| view.read(app).cursor());
+    // The wheel reaches page 2; the cursor stays.
+    for _ in 0..20 {
+        if page(shown, &docs) == Some(2) {
+            break;
+        }
+        wheel(shown, -8.0);
+    }
+    assert_eq!(page(shown, &docs), Some(2), "the wheel reached page 2");
+    let scrolled = shown.update(|_, app| view.read(app).scroll());
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(3));
+    back(shown, &docs);
+    let (at, now) = shown.update(|_, app| (view.read(app).scroll(), view.read(app).cursor()));
+    assert!((at.0 - scrolled.0).abs() <= 15 && (at.1 - scrolled.1).abs() <= 15, "Back restores the scroll: {at:?}, was {scrolled:?}");
+    assert_eq!(now, cursor, "the cursor did not move");
+    assert_eq!(page(shown, &docs), Some(2));
 }
 
 #[test]
