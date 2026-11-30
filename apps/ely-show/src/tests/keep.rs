@@ -128,4 +128,14 @@ fn another_programs_comment_is_kept_and_never_written_over() {
     save_as(&mut cx, &again);
     assert_eq!(std::fs::read(&again).expect("still there"), kept, "theirs is never written over");
     assert_ne!(state(&cx), Some(SaveState::Saved), "the countdown stays unsaved");
+    // Its slide goes and saves at once: nothing of ours.
+    update(&mut cx, &deck, |deck, cx| deck.go_to_finding(0, cx));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.current == 0));
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.delete", &[], cx));
+    save_as(&mut cx, &again);
+    assert!(std::fs::read(&again).expect("saved").ends_with(b"Theirs"), "theirs kept, not refused");
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.len() == 2));
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.timers.is_empty()), "nothing kept");
+    assert_eq!(state(&cx), Some(SaveState::Saved), "the delete was saved");
 }

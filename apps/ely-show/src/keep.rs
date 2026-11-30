@@ -145,6 +145,11 @@ impl Deck {
         let before = (extra.timers.len(), extra.scoreboards.len());
         extra.timers.retain(|slide, _| ids.contains(slide));
         extra.scoreboards.retain(|slide, _| ids.contains(slide));
+        // Saves write live slides only, so these held them never.
+        for (scores, timers) in [&mut extra.kept.saved, &mut extra.kept.saving] {
+            scores.retain(|slide, _| ids.contains(slide));
+            timers.retain(|slide, _| ids.contains(slide));
+        }
         if before == (extra.timers.len(), extra.scoreboards.len()) {
             return;
         }
