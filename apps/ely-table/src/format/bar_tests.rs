@@ -159,7 +159,7 @@ fn decimal_steps_refuse_mixed_formats_and_formats_without_places() {
 fn a_decimal_step_refuses_a_selection_it_did_not_show() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
-    let Some((book, _shown)) = opened(&mut cx, dir.path()) else {
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
         eprintln!("SKIP: no LOK build");
         return;
     };
@@ -171,11 +171,16 @@ fn a_decimal_step_refuses_a_selection_it_did_not_show() {
     put(&mut cx, &book, "A1", None);
     let shown_a1 = fresh(&mut cx, &book);
     put(&mut cx, &book, "B1", None);
+    let path = dir.path().join("steps.xlsx");
+    let id = cx.update(|app| book.read(app).core.tabs[0].id);
+    shown.update(|window, app| book.update(app, |book, cx| book.write_as(id, path.clone(), None, window, cx)));
+    settle(&cx, |app| !book.read(app).exporting(id) && !book.read(app).core.tabs[0].dirty(app));
     fresh(&mut cx, &book);
     let code = cx.update(|app| number_code(app, &book)).expect("read");
     update(&mut cx, &book, |book, cx| book.step_decimals(true, shown_a1, cx));
     let after = fresh(&mut cx, &book);
     assert_eq!(cx.update(|app| number_code(app, &book)).expect("read"), code, "B1 keeps its places");
+    assert!(cx.update(|app| !book.read(app).core.tabs[0].dirty(app)), "the refusal left it saved");
     // The fresh read steps; a refusal does not stick.
     update(&mut cx, &book, |book, cx| book.step_decimals(true, after, cx));
     settle(&cx, |app| number_code(app, &book).is_some_and(|now| now != code));
