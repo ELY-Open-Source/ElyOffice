@@ -114,6 +114,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.figure.min", "Tiểu {value}"),
     ("table.header.column", "Cột {name}"),
     ("table.header.row", "Hàng {name}"),
+    ("table.grid.select_all", "Chọn tất cả"),
+    ("table.size.live", "{value} cm"),
     ("table.formula", "Nội dung ô"),
     ("table.new.blank", "Sổ làm việc trống"),
 ];

@@ -150,6 +150,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.figure.min", "Mínimo {value}"),
     ("table.header.column", "Columna {name}"),
     ("table.header.row", "Fila {name}"),
+    ("table.grid.select_all", "Seleccionar todo"),
+    ("table.size.live", "{value} cm"),
     ("table.formula", "Contenido de celda"),
     ("table.new.blank", "Libro en blanco"),
 ];

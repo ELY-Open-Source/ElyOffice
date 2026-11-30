@@ -83,7 +83,7 @@ pub(crate) fn settle(cx: &TestAppContext, done: impl Fn(&gpui::App) -> bool) {
 
 /// Waits until every tab's input landed and was read.
 #[track_caller]
-fn fresh(cx: &TestAppContext, book: &Entity<Book>) {
+pub(crate) fn fresh(cx: &TestAppContext, book: &Entity<Book>) {
     settle(cx, |app| {
         let book = book.read(app);
         let mut worker = book.core.worker.lock().expect("the worker lock");

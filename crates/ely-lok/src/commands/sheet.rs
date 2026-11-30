@@ -216,4 +216,18 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("EndCell"), Arg::Bool("Copy")],
         Check::Undoable,
     ),
+    // The fill handle's double-click from "~" and the block seen.
+    command(
+        "fill.cross",
+        ".uno:AutoFill",
+        &[Arg::Read("EndCell")],
+        Check::Changed,
+    ),
+    // The corner button: ends cell input, selects the sheet.
+    command(
+        "sheet.select_all",
+        ".uno:GoToCell",
+        &[Arg::Fixed("ToPoint", "string", "~sheet")],
+        Check::Result,
+    ),
 ];

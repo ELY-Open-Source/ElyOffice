@@ -2,16 +2,17 @@
 
 use ely_gpui_component::{primitives::FocusRing as _, theme::ActiveTheme as _};
 use ely_lok::{
-    LokView, Rect,
+    LokView,
     sheet::{Axis, address, column_name},
 };
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, CursorStyle, Entity, InteractiveElement as _, IntoElement,
-    Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
-    Pixels, Point, Role, StatefulInteractiveElement as _, Styled as _, Window, div, px,
-    transparent_black,
+    AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FontWeight, InteractiveElement as _,
+    IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Window, div, px, transparent_black,
 };
+
+mod fill;
 
 use crate::book::Book;
 
@@ -52,15 +53,32 @@ impl Book {
             tab.extra.geometry.columns.clone(),
         );
         let theme = cx.theme();
-        let (border, sunken) = (theme.colors.border, theme.colors.sunken);
+        let (border, sunken, hover) = (theme.colors.border, theme.colors.sunken, theme.colors.hover);
         let column_strip = self.strip(&view, &columns, true, cx);
         let row_strip = self.strip(&view, &rows, false, cx);
         let corner = div()
+            .id("table-select-all")
+            .debug_selector(|| "table-select-all".into())
+            .role(Role::Button)
+            .aria_label(Book::text(cx, "table.grid.select_all", &[]))
             .w_12()
             .h_6()
             .border_r_1()
             .border_b_1()
-            .border_color(border);
+            .border_color(border)
+            .focus_ring(cx)
+            .tab_index(0)
+            .cursor(CursorStyle::PointingHand)
+            .hover(move |style| style.bg(hover))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|book, _, _, cx| book.select_sheet(cx)),
+            )
+            .on_click(cx.listener(|book, event: &ClickEvent, _, cx| {
+                if event.is_keyboard() {
+                    book.select_sheet(cx);
+                }
+            }));
         div()
             .flex_1()
             .min_h_0()
@@ -129,9 +147,17 @@ impl Book {
             take(index);
             index += 1;
         }
+        let (selection, cursor) = (read.selection(), read.cell().cursor);
+        let spans: Vec<(u32, f32, f32, bool)> = spans
+            .into_iter()
+            .map(|(index, start, size)| {
+                let active = fill::active_span(selection, cursor, axis, column, index);
+                (index, start, size, active)
+            })
+            .collect();
         let cells: Vec<AnyElement> = spans
             .into_iter()
-            .map(|(index, start, size)| self.header(index, start, size, column, cx))
+            .map(|(index, start, size, active)| self.header(index, start, size, column, active, cx))
             .collect();
         let strip = div()
             .id(if column {
@@ -163,21 +189,13 @@ impl Book {
         self.run_active(id, &["0", &(index + 1).to_string()], cx);
     }
 
-    /// Where a dragged edge will land, across the sheet.
+    /// Where a dragged edge will land, with its live size.
     fn guide(&self, view: &Entity<LokView>, cx: &Context<Self>) -> Option<AnyElement> {
-        let Some(Drag::Size { column, at: Some(at), .. }) = self.drag else {
+        let Some(Drag::Size { column, index, at: Some(at) }) = self.drag else {
             return None;
         };
-        let origin = view.read(cx).origin();
-        let line = div()
-            .absolute()
-            .debug_selector(|| "table-guide".into())
-            .bg(cx.theme().colors.focus);
-        let line = match column {
-            true => line.top_0().bottom_0().w(px(1.)).left(at - origin.x),
-            false => line.left_0().right_0().h(px(1.)).top(at - origin.y),
-        };
-        Some(line.into_any_element())
+        let geometry = &self.active_tab()?.extra.geometry;
+        Some(fill::guide(view, geometry, column, index, at, cx))
     }
 
     /// One row or column header with its sizing edge.
@@ -187,10 +205,15 @@ impl Book {
         start: f32,
         size: f32,
         column: bool,
+        active: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
-        let (border, text) = (theme.colors.border, theme.colors.fg_muted);
+        let (border, text) = if active {
+            (theme.colors.border, theme.colors.fg)
+        } else {
+            (theme.colors.border, theme.colors.fg_muted)
+        };
         let label = if column {
             column_name(index)
         } else {
@@ -270,7 +293,7 @@ impl Book {
                 }
             }))
             .child(label);
-        let cell = div()
+        let mut cell = div()
             .absolute()
             .overflow_hidden()
             .text_xs()
@@ -278,6 +301,11 @@ impl Book {
             .border_color(border)
             .child(button)
             .child(edge);
+        if active {
+            cell = cell
+                .bg(theme.colors.selection.alpha(theme.colors.selection.a.min(0.22)))
+                .font_weight(FontWeight::SEMIBOLD);
+        }
         let cell = if column {
             cell.top_0()
                 .left(px(start))
@@ -297,10 +325,11 @@ impl Book {
     /// The square at the selection's corner; dragging it fills.
     fn fill_handle(&self, view: &Entity<LokView>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let read = view.read(cx);
-        if read.cell_text_selected() {
+        // As Calc, several blocks have no fill handle.
+        if read.cell_text_selected() || read.selection().len() > 1 {
             return None;
         }
-        let area = span(read.selection()).or(read.cell().cursor)?;
+        let area = fill::span(read.selection()).or(read.cell().cursor)?;
         if !read.is_visible(area) {
             return None;
         }
@@ -317,16 +346,14 @@ impl Book {
                 to: Some((column, row)),
             }) => {
                 let geometry = &self.active_tab()?.extra.geometry;
-                let end = (
-                    geometry.columns.start(column + 1),
-                    geometry.rows.start(row + 1),
-                );
-                Some(outline(read.place((area.0, area.1)), read.place(end), fill))
+                let (x0, y0, x1, y1) = fill::fill_bounds(area, (*column, *row), geometry);
+                Some(fill::outline(read.place((x0, y0)), read.place((x1, y1)), fill))
             }
             _ => None,
         };
         let handle = div()
             .id("table-fill")
+            .debug_selector(|| "table-fill".into())
             .absolute()
             .left(corner.x - px(HANDLE / 2.0))
             .top(corner.y - px(HANDLE / 2.0))
@@ -338,8 +365,12 @@ impl Book {
             .block_mouse_except_scroll()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|book, _: &MouseDownEvent, _, cx| {
+                cx.listener(|book, event: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
+                    if event.click_count == 2 {
+                        book.drag = None;
+                        return book.auto_fill_down(cx);
+                    }
                     book.drag = Some(Drag::Fill { to: None });
                     cx.notify();
                 }),
@@ -363,9 +394,13 @@ impl Book {
             return;
         };
         let read = tab.view.read(cx);
+        let Some(area) = fill::span(read.selection()).or(read.cell().cursor) else {
+            return;
+        };
         let (x, y) = read.twips_at(event.position - read.origin());
         let geometry = &tab.extra.geometry;
-        let cell = (geometry.columns.at(x), geometry.rows.at(y));
+        let seen = fill::block(&read.cell().address, area, geometry);
+        let cell = fill::along(seen, (geometry.columns.at(x), geometry.rows.at(y)));
         self.drag = Some(Drag::Fill { to: Some(cell) });
         cx.notify();
     }
@@ -393,11 +428,8 @@ impl Book {
                 let (x, y) = read.twips_at(local);
                 let twips = (if column { x } else { y }) - axis.start(index);
                 let size = mm100(twips).clamp(1, 65535).to_string();
-                let id = if column {
-                    "columns.width"
-                } else {
-                    "rows.height"
-                };
+                // The kernel sizes the selection when it holds this.
+                let id = if column { "columns.width" } else { "rows.height" };
                 log::info!("table: {id} {} to {size}", index + 1);
                 self.run_active(id, &[&size, &(index + 1).to_string()], cx);
             }
@@ -408,7 +440,7 @@ impl Book {
                 let held = if cfg!(target_os = "macos") { event.modifiers.alt } else { event.modifiers.control };
                 let copy = self.active_tab().is_some_and(|tab| {
                     let cell = tab.view.read(cx).cell();
-                    copies(held, &cell.address, &cell.formula)
+                    fill::copies(held, &cell.address, &cell.formula)
                 });
                 log::info!("table: fill to {} copies {copy}", address(column, row));
                 self.run_active("fill.auto", &[&address(column, row), &copy.to_string()], cx);
@@ -432,55 +464,5 @@ impl Book {
         self.drag = Some(Drag::Headers { column, last: index, add });
         // As Shift+click: from the anchor to here.
         self.select_header(column, index, &bits(true, add), cx);
-    }
-}
-
-/// Whether a fill copies: as Excel, one plain number does.
-fn copies(held: bool, area: &str, formula: &str) -> bool {
-    let text = formula.trim();
-    let number = !text.is_empty() && text.chars().all(|c| c.is_ascii_digit() || "+-.eE".contains(c)) && text.parse::<f64>().is_ok();
-    held != (number && !area.contains(':'))
-}
-
-/// The rectangle that holds all of `rects`.
-fn span(rects: &[Rect]) -> Option<Rect> {
-    let first = *rects.first()?;
-    let (mut x0, mut y0, mut x1, mut y1) = (first.0, first.1, first.0 + first.2, first.1 + first.3);
-    for &(x, y, w, h) in &rects[1..] {
-        (x0, y0) = (x0.min(x), y0.min(y));
-        (x1, y1) = (x1.max(x + w), y1.max(y + h));
-    }
-    Some((x0, y0, x1 - x0, y1 - y0))
-}
-
-/// A frame from `from` to `to`, view-local.
-fn outline(from: Point<Pixels>, to: Point<Pixels>, color: gpui::Hsla) -> AnyElement {
-    div()
-        .absolute()
-        .left(from.x)
-        .top(from.y)
-        .w(to.x - from.x)
-        .h(to.y - from.y)
-        .border_2()
-        .border_color(color)
-        .into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::copies;
-
-    #[test]
-    fn one_plain_number_copies_and_the_toggle_swaps() {
-        for number in ["5", "-3.5", "1e3", "+2"] {
-            assert!(copies(false, "A1", number), "{number}");
-            assert!(!copies(true, "A1", number), "{number} held");
-        }
-        for other in ["=A1", "11/27/2026", "Item1", "", "inf", "50%"] {
-            assert!(!copies(false, "A1", other), "{other}");
-            assert!(copies(true, "A1", other), "{other} held");
-        }
-        assert!(!copies(false, "A1:A2", "1"), "a series fills on");
-        assert!(copies(true, "A1:A2", "1"), "held, a series copies");
     }
 }

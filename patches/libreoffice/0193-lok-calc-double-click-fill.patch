@@ -1,0 +1,133 @@
+From: Ely Office
+Subject: LOK: Calc's fill-handle double-click and corner click on request
+
+- .uno:AutoFill with EndCell "~<range>" runs the fill handle's
+  double-click only when the selection is that one block on that
+  sheet, no other sheet is grouped with it and no cell input is
+  open; otherwise it does nothing and is not done. The client says
+  which block it saw, so a selection or sheet that changed first is
+  refused, not filled. The block is a range, a cell or a name.
+  Copy or series is read from the source then:
+  one plain number copies, as in Excel.
+- That double-click fills to the end of the data in the neighbouring
+  column and never overwrites data below the block (Excel's rule);
+  Calc's own double-click keeps its overwriting fill.
+- .uno:GoToCell with ToPoint "~sheet" is the corner button: it ends
+  cell input, then selects the whole sheet, as ScCornerButton does;
+  it does nothing while a formula is being entered or when the input
+  could not end.
+
+diff --git a/sc/source/ui/inc/viewfunc.hxx b/sc/source/ui/inc/viewfunc.hxx
+--- a/sc/source/ui/inc/viewfunc.hxx
++++ b/sc/source/ui/inc/viewfunc.hxx
+@@ -271,7 +271,7 @@ public:
+     SC_DLLPUBLIC void
+                     FillAuto( FillDir eDir, SCCOL nStartCol, SCROW nStartRow,
+                                 SCCOL nEndCol, SCROW nEndRow, sal_uLong nCount );
+-    void            FillCrossDblClick();
++    void            FillCrossDblClick( bool bOverwrite = true );
+     void            ConvertFormulaToValue();
+ 
+     void            TransliterateText( TransliterationFlags nType );
+diff --git a/sc/source/ui/view/cellsh1.cxx b/sc/source/ui/view/cellsh1.cxx
+--- a/sc/source/ui/view/cellsh1.cxx
++++ b/sc/source/ui/view/cellsh1.cxx
+@@ -102,6 +102,7 @@
+ #include <com/sun/star/beans/XPropertySet.hpp>
+ #include <com/sun/star/uno/XComponentContext.hpp>
+ #include <o3tl/string_view.hxx>
++#include <rangeutl.hxx>
+ 
+ #include <memory>
+ 
+@@ -961,6 +962,40 @@ void ScCellShell::ExecuteEdit( SfxRequest& rReq )
+                             nScFillModeMouseModifier |= KEY_MOD1; // turn on
+                     }
+                 }
++                if (const SfxStringItem* pSeen = pReqArgs ? pReqArgs->GetItemIfSet(FID_FILL_AUTO) : nullptr;
++                    pSeen && pSeen->GetValue().startsWith("~"))
++                {
++                    // The fill handle's double-click, on the block seen.
++                    ScRange aSeen, aMark;
++                    const OUString aText = pSeen->GetValue().copy(1);
++                    const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
++                    // A name was selected: it names its own sheet.
++                    const bool bRead = (aSeen.ParseAny(aText, rDoc, aDetails) & ScRefFlags::VALID)
++                        || ScRangeUtil::MakeRangeFromName(aText.copy(aText.lastIndexOf('!') + 1), rDoc,
++                                                          GetViewData().GetTabNumber(), aSeen, RUTL_NAMES, aDetails);
++                    const bool bSame
++                        = bRead && GetViewData().GetSimpleArea(aMark) == SC_MARK_SIMPLE && aMark == aSeen
++                          && GetViewData().GetMarkData().GetSelectCount() == 1
++                          && !ScModule::get()->IsInputMode();
++                    if (bSame)
++                    {
++                        // As Excel: one plain number copies.
++                        const OUString aIn = rDoc.GetInputString(aSeen.aStart.Col(), aSeen.aStart.Row(), aSeen.aStart.Tab()).trim();
++                        rtl_math_ConversionStatus eStatus = rtl_math_ConversionStatus_Ok;
++                        sal_Int32 nEnd = 0;
++                        rtl::math::stringToDouble(aIn, '.', 0, &eStatus, &nEnd);
++                        const bool bNumber
++                            = !aIn.isEmpty() && nEnd == aIn.getLength() && eStatus == rtl_math_ConversionStatus_Ok
++                              && std::all_of(aIn.getStr(), aIn.getStr() + aIn.getLength(), [](sal_Unicode c)
++                                             { return rtl::isAsciiDigit(c) || std::u16string_view(u"+-.eE").find(c) != std::u16string_view::npos; });
++                        nScFillModeMouseModifier = (aSeen.aStart == aSeen.aEnd && bNumber) ? KEY_MOD1 : 0;
++                        pTabViewShell->FillCrossDblClick(false);
++                        rReq.SetReturnValue(SfxBoolItem(FID_FILL_AUTO, true));
++                        rReq.Done();
++                    }
++                    nScFillModeMouseModifier = nOrigScFillModeMouseModifier;
++                    break;
++                }
+                 if (bUseSelection) // call via mouse or if FN_PARAM_1 exists
+                 {
+                     //  not in a merged cell
+diff --git a/sc/source/ui/view/tabvwsh3.cxx b/sc/source/ui/view/tabvwsh3.cxx
+--- a/sc/source/ui/view/tabvwsh3.cxx
++++ b/sc/source/ui/view/tabvwsh3.cxx
+@@ -559,6 +559,23 @@ void ScTabViewShell::Execute( SfxRequest& rReq )
+                 const SfxPoolItem* pItem;
+                 if ( pReqArgs->GetItemState( nSlot, true, &pItem ) == SfxItemState::SET )
+                     aAddress = static_cast<const SfxStringItem*>(pItem)->GetValue();
++                if ( aAddress == "~sheet" )
++                {
++                    // The corner button: ends cell input, then selects the sheet.
++                    ScModule* pScMod = ScModule::get();
++                    if ( !pScMod->IsFormulaMode() && !pScMod->IsModalMode() )
++                    {
++                        pScMod->InputEnterHandler();
++                        // Input that did not end selects nothing.
++                        if ( !pScMod->IsInputMode() )
++                        {
++                            SelectAll( false );
++                            rReq.SetReturnValue(SfxBoolItem(nSlot, true));
++                            rReq.Done();
++                        }
++                    }
++                    break;
++                }
+                 else if ( nSlot == SID_JUMPTOMARK && pReqArgs->GetItemState(
+                                             SID_JUMPTOMARK, true, &pItem ) == SfxItemState::SET )
+                     aAddress = static_cast<const SfxStringItem*>(pItem)->GetValue();
+diff --git a/sc/source/ui/view/viewfun2.cxx b/sc/source/ui/view/viewfun2.cxx
+--- a/sc/source/ui/view/viewfun2.cxx
++++ b/sc/source/ui/view/viewfun2.cxx
+@@ -1773,7 +1773,7 @@ void ScViewFunc::FillTab( InsertDeleteFlags nFlags, ScPasteFunc nFunction, bool
+ 
+     @see #i12313#
+ */
+-void ScViewFunc::FillCrossDblClick()
++void ScViewFunc::FillCrossDblClick( bool bOverwrite )
+ {
+     ScRange aRange;
+     GetViewData().GetSimpleArea( aRange );
+@@ -1797,8 +1797,8 @@ void ScViewFunc::FillCrossDblClick()
+ 
+     // If there is data in all columns immediately below the selection then
+     // switch to overwriting fill.
+-    SCROW nOverWriteEndRow = rDoc.MaxRow();
+-    for (SCCOL nCol = nStartX; nCol <= nEndX; ++nCol)
++    SCROW nOverWriteEndRow = bOverwrite ? rDoc.MaxRow() : 0;
++    for (SCCOL nCol = nStartX; bOverwrite && nCol <= nEndX; ++nCol)
+     {
+         if (rDoc.HasData( nCol, nEndY + 1, nTab))
+         {

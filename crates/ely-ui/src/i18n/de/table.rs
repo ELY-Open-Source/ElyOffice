@@ -113,6 +113,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.figure.min", "Minimum {value}"),
     ("table.header.column", "Spalte {name}"),
     ("table.header.row", "Zeile {name}"),
+    ("table.grid.select_all", "Alles auswählen"),
+    ("table.size.live", "{value} cm"),
     ("table.formula", "Zellinhalt"),
     ("table.new.blank", "Leere Arbeitsmappe"),
 ];
