@@ -393,7 +393,11 @@ fn go_to_page_and_both_fits_show_the_page_asked() {
         return;
     };
     let tab = open_long(&mut cx, &docs, dir.path());
-    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let view = cx.update(|app| {
+        ely_gpui_component::init_for_tests(app);
+        ely_ui::install_theme(app);
+        docs.read(app).active_tab().expect("a tab").view.clone()
+    });
     let (_, shown) = cx.add_window_view(|_, _| Shown(view.clone()));
     shown.simulate_resize(gpui::size(gpui::px(800.0), gpui::px(600.0)));
     let frame = |shown: &mut gpui::VisualTestContext| {
