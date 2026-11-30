@@ -116,7 +116,6 @@ apps/ely-table/src/data.rs	expect_used	picked.area.expect("a data area")	linux,m
 apps/ely-table/src/data.rs	expect_used	rule.column.parse::<u32>().expect("columns are indexes")	linux,macos,windows	columns are indexes
 apps/ely-table/src/data/dialogs.rs	expect_used	picked.area.expect("a data area")	linux,macos,windows	a data area
 apps/ely-table/src/data/dialogs.rs	expect_used	picked.area.expect("a data area")	linux,macos,windows	a data area
-apps/ely-table/src/format.rs	expect_used	ely_lok::commands::find(command) .expect("a table command")	linux,macos,windows	a table command
 apps/ely-table/src/format.rs	expect_used	swatches .iter() .position(|(_, swatch)| *swatch == color) .expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
 apps/ely-table/src/formulas/dialogs.rs	expect_used	value.parse().expect("names are listed by index")	linux,macos,windows	names are listed by index
 apps/ely-table/src/grid.rs	expect_used	self.active_tab().expect("the grid needs a tab")	linux,macos,windows	the grid needs a tab

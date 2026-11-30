@@ -32,3 +32,67 @@ fn empty_cells_merge() {
     });
     assert!(cx.update(|app| book.read(app).dialog.is_none()), "nothing asks: no cell holds data");
 }
+
+/// Goes to `range`; waits until the view shows it.
+fn go(cx: &mut TestAppContext, book: &Entity<Book>, range: &'static str) {
+    update(cx, book, |book, cx| book.run_active("cell.goto", &[range], cx));
+    settle(cx, |app| {
+        book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && tab.view.read(app).cell().address == range)
+    });
+}
+
+/// The merges a save of the workbook shows.
+fn spans(app: &gpui::App, book: &Entity<Book>, path: &std::path::Path) -> usize {
+    let book = book.read(app);
+    let mut worker = book.core.worker.lock().expect("the worker lock");
+    book.core.tabs[0].doc.save_as(&mut worker, &ely_lok::file_url(path), "fods").expect("the save");
+    std::fs::read_to_string(path).expect("the saved file").matches("table:number-columns-spanned=\"2\"").count()
+}
+
+#[test]
+fn a_merge_refuses_a_selection_that_moved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &book);
+    let path = dir.path().join("moved.fods");
+    let tab = cx.update(|app| book.read(app).core.active().expect("a tab"));
+    // Moved before the read came back.
+    go(&mut cx, &book, "E1:F1");
+    let read = cx.update(|app| {
+        let book = book.read(app);
+        let mut worker = book.core.worker.lock().expect("the worker lock");
+        let json = worker.values(&book.core.tabs[0].doc, ely_lok::sheet::SELECTED).expect("the read");
+        ely_lok::sheet::selected_range(&json).expect("parses").expect("one range")
+    });
+    go(&mut cx, &book, "E3:F3");
+    update(&mut cx, &book, |book, cx| book.merge_read(tab, read.clone(), "false", cx));
+    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
+    assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "neither E1:F1 nor E3:F3 merges");
+    // Moved while the dialog asked.
+    for (at, text) in [("E5", "a"), ("F5", "b")] {
+        go(&mut cx, &book, at);
+        update(&mut cx, &book, |book, cx| book.run_active("cell.enter", &[text], cx));
+    }
+    go(&mut cx, &book, "E5:F5");
+    update(&mut cx, &book, |book, cx| book.merge(book.core.active(), cx));
+    settle(&cx, |app| matches!(book.read(app).dialog, Some(Dialog::Merge { .. })));
+    let asked = cx.update(|app| match &book.read(app).dialog {
+        Some(Dialog::Merge { selection, .. }) => selection.clone(),
+        _ => unreachable!("the merge dialog"),
+    });
+    go(&mut cx, &book, "E7:F7");
+    update(&mut cx, &book, |book, cx| {
+        book.dialog = None;
+        book.merge_read(tab, asked, "true", cx);
+    });
+    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
+    assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "the asked merge refuses E7:F7");
+    // Unmoved, the same read merges.
+    go(&mut cx, &book, "E1:F1");
+    update(&mut cx, &book, |book, cx| book.merge_read(tab, read, "false", cx));
+    settle(&cx, |app| spans(app, &book, &path) == 1);
+}

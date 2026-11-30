@@ -102,7 +102,7 @@ fn number_formats_alignment_and_fills_apply() {
         "the kernel refuses a broken code"
     );
     worker.run(&doc, "align.center", &[]).expect("center");
-    worker.run(&doc, "cells.wrap", &["true"]).expect("wrap");
+    worker.run(&doc, "cells.wrap", &[]).expect("wrap");
     let states = poll_until(&mut worker, &doc, &seen, HANG, |seen| {
         state(seen, ".uno:AlignHorizontalCenter") == Some("true")
             && state(seen, ".uno:WrapText") == Some("true")

@@ -6,7 +6,7 @@ use ely_gpui_component::{
     overlays::{Dialog as Card, PromptDialog},
     primitives::Severity,
 };
-use ely_lok::sheet;
+use ely_lok::sheet::{self, Selection};
 use ely_office::prelude::*;
 use gpui::{
     App, AppContext as _, Context, Div, Entity, InteractiveElement as _, Menu, MenuItem, Window,
@@ -123,12 +123,37 @@ impl Book {
             |worker, doc| sheet::selected_range(&worker.values(doc, sheet::SELECTED)?),
             move |book, read, _, cx| match read {
                 Ok(Some(selection)) if selection.filled > 1 => {
-                    book.open_dialog(Dialog::Merge { tab });
+                    book.open_dialog(Dialog::Merge { tab, selection });
                     cx.notify();
                 }
-                Ok(Some(_)) => book.run_in(id, "cells.merge", &["false"], cx),
+                Ok(Some(selection)) => book.merge_read(tab, selection, "false", cx),
                 Ok(None) => {
                     let text = Book::text(cx, "table.merge.several", &[]);
+                    book.toast(text, Severity::Warning, cx);
+                }
+                Err(error) => book.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
+    }
+
+    /// Merges `read`, refused when the selection moved since.
+    pub(crate) fn merge_read(&mut self, tab: u64, read: Selection, moves: &'static str, cx: &mut Context<Self>) {
+        self.write_in(
+            tab,
+            move |worker, doc| {
+                let now = sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?;
+                if now.as_ref() != Some(&read) {
+                    return Ok(false);
+                }
+                worker.run(doc, "cells.merge", &[moves])?;
+                Ok(true)
+            },
+            move |book, merged, _, cx| match merged {
+                Ok(true) => {}
+                Ok(false) => {
+                    log::info!("table: tab {tab}'s selection moved; no merge");
+                    let text = Book::text(cx, "office.error.changed", &[]);
                     book.toast(text, Severity::Warning, cx);
                 }
                 Err(error) => book.engine_failed(&error.to_string(), cx),
@@ -198,19 +223,19 @@ pub fn size_dialog(
 
 pub fn merge_dialog(
     this: Entity<Book>,
-    tab: u64,
+    (tab, read): (u64, &Selection),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
     let choice = |id: &'static str, key: &str, moves: &'static str, variant| {
-        let (this, label) = (this.clone(), Book::text(cx, key, &[]));
+        let (this, label, read) = (this.clone(), Book::text(cx, key, &[]), read.clone());
         move |_| {
             Button::new(id, label)
                 .variant(variant)
                 .on_click(move |_, _, cx| {
                     this.update(cx, |book, cx| {
                         book.dialog = None;
-                        book.run_in(Some(tab), "cells.merge", &[moves], cx);
+                        book.merge_read(tab, read.clone(), moves, cx);
                     })
                 })
         }

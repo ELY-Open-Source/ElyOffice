@@ -87,6 +87,8 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 | 无障碍语义、禁用状态与内部文案 | 上游待办，见 `docs/accessibility.md` |
 | PPTX 的章节 | `ely_office::files::sections` |
 | 内置样式名的各语言名字 | ElyDoc 的 `props/builtin.rs` |
+| 符号按钮的读屏名 | ElyTable 的 `format/symbol.rs` |
+| 工具栏横向滚动随键盘焦点 | ElyTable 的 `format/bar.rs` |
 
 ## gpui 规则
 

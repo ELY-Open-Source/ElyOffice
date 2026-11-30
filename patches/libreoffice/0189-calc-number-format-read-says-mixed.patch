@@ -1,0 +1,56 @@
+From: Ely Office
+Subject: Calc: the number format read says whether the selection mixes formats
+
+- .uno:NumberFormatCode reads the cursor cell only. Increase and
+  Decrease Decimal (ScViewFunc::ChangeNumFmtDecimals) build one new
+  format from the cursor cell and apply it to the whole selection,
+  so a currency cell beside a date turned the date into currency.
+- The read now adds "mixed", true when the selection's pattern has
+  no single number format (the state Calc's own toolbar disables
+  .uno:NumberFormat on), and "decimals", the format's precision.
+  Ely disables both decimal buttons on a mixed selection and at the
+  limits ChangeNumFmtDecimals keeps (0 and 20).
+
+diff --git a/sc/source/ui/unoobj/docuno.cxx b/sc/source/ui/unoobj/docuno.cxx
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -126,6 +126,7 @@
+ #include <interpre.hxx>
+ #include <linkuno.hxx>
+ #include <markdata.hxx>
++#include <patattr.hxx>
+ #include <miscuno.hxx>
+ #include <nameuno.hxx>
+ #include <notesuno.hxx>
+@@ -886,7 +887,7 @@ void lcl_Validation(tools::JsonWriter& rJson, ScDocument& rDoc, const ScAddress&
+ 
+ /// The current cell's number format code and kind.
+ void lcl_NumberFormat(tools::JsonWriter& rJson, ScDocument& rDoc, const ScAddress& rPos,
+-                      std::string_view rCommand)
++                      std::string_view rCommand, ScViewData& rViewData)
+ {
+     SvNumberFormatter* pFormatter = rDoc.GetFormatTable();
+     std::map<OUString, OUString> aMap
+@@ -914,6 +915,13 @@ void lcl_NumberFormat(tools::JsonWriter& rJson, ScDocument& rDoc, const ScAddres
+     // General opens each locale's block and reads as a number.
+     const bool bGeneral = !pEntry || nIndex % SV_COUNTRY_LANGUAGE_OFFSET == 0;
+     rJson.put("type", bGeneral ? "general" : pType != std::end(aTypes) ? pType->second : "general");
++    // Decimal steps give every cell the cursor's format.
++    const SfxItemSet& rSet = rViewData.GetViewShell()->GetSelectionPattern()->GetItemSet();
++    rJson.put("mixed", rSet.GetItemState(ATTR_VALUE_FORMAT) == SfxItemState::INVALID);
++    bool bThousand, bRed;
++    sal_uInt16 nPrecision, nLeading;
++    pFormatter->GetFormatSpecialInfo(nIndex, bThousand, bRed, nPrecision, nLeading);
++    rJson.put("decimals", static_cast<sal_Int32>(nPrecision));
+ }
+ 
+ /// The shown sheet's conditional formats.
+@@ -1191,7 +1199,7 @@ void ScModelObj::getCommandValues(tools::JsonWriter& rJsonWriter, std::string_vi
+         if (rCommand == ".uno:Validation")
+             return lcl_Validation(rJsonWriter, rDoc, aCursor);
+         if (o3tl::starts_with(rCommand, ".uno:NumberFormatCode"))
+-            return lcl_NumberFormat(rJsonWriter, rDoc, aCursor, rCommand);
++            return lcl_NumberFormat(rJsonWriter, rDoc, aCursor, rCommand, *pCurrent);
+         if (rCommand == ".uno:ConditionalFormats")
+             return lcl_ConditionalFormats(rJsonWriter, rDoc, nTab);
+         if (rCommand == ".uno:Chart")

@@ -52,6 +52,22 @@ pub fn number_format(json: &str) -> io::Result<(String, String)> {
     Ok((text(&value, "code")?, text(&value, "type")?))
 }
 
+/// Decimal step facts: mixed formats and places (0189).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Decimals {
+    pub mixed: bool,
+    pub places: u64,
+}
+
+/// Parses `.uno:NumberFormatCode`'s selection fields.
+pub fn decimals(json: &str) -> io::Result<Decimals> {
+    let value = parse(json, "number format")?;
+    let places = value["decimals"]
+        .as_u64()
+        .ok_or_else(|| io::Error::other(format!("no decimals in {value}")))?;
+    Ok(Decimals { mixed: flag(&value, "mixed")?, places })
+}
+
 /// The query for a cell's filter entries or choices.
 pub fn cell_query(base: &str, column: u32, row: u32) -> String {
     format!("{base}?col={column}&row={row}")

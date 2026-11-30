@@ -1,40 +1,109 @@
 //! The formatting toolbar above the formula bar.
 
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
 use ely_gpui_component::{
-    buttons::{Button, ButtonVariant, IconButton},
-    primitives::{IconName, Tooltip},
+    buttons::IconButton,
+    primitives::IconName,
     shell::{Toolbar, ToolbarGroup, ToolbarSeparator},
     theme::{ActiveTheme as _, ControlSize},
 };
 use ely_office::panel::{font_box, size_box};
 use gpui::{
-    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, rems,
+    AnyElement, App, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Window, canvas, div, rems,
 };
 
 use super::{
     Panel,
     colors::{FILL, TEXT},
     row, run,
+    symbol::symbol,
 };
 use crate::book::Book;
+
+/// A group of controls, each keyed for its focus.
+type Group = Vec<(&'static str, AnyElement)>;
 
 /// Excel's Home row: the panel's commands, one click away.
 pub struct Bar {
     panel: Entity<Panel>,
+    pub(super) scroll: ScrollHandle,
+    /// Each control's focus handle and its watch.
+    pub(super) kept: HashMap<&'static str, (FocusHandle, Subscription)>,
+    /// Each control's bounds at the last paint.
+    pub(super) seen: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     _panel: Subscription,
 }
 
 impl Bar {
     pub fn new(panel: Entity<Panel>, cx: &mut Context<Self>) -> Self {
         let observed = cx.observe(&panel, |_, _, cx| cx.notify());
-        Bar { panel, _panel: observed }
+        Bar { panel, scroll: ScrollHandle::new(), kept: HashMap::new(), seen: Rc::default(), _panel: observed }
+    }
+
+    /// Wraps `item` so focus onto it scrolls it into view.
+    fn keep(&mut self, key: &'static str, item: AnyElement, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if !self.kept.contains_key(key) {
+            let handle = cx.focus_handle();
+            let watch = cx.on_focus_in(&handle, window, move |bar, _, cx| bar.reveal(key, cx));
+            self.kept.insert(key, (handle, watch));
+        }
+        let seen = Rc::clone(&self.seen);
+        div()
+            .track_focus(&self.kept[key].0)
+            .relative()
+            .child(item)
+            .child(canvas(move |bounds, _, _| seen.borrow_mut().insert(key, bounds), |_, _, _, _| {}).absolute().size_full())
+            .into_any_element()
+    }
+
+    /// Scrolls sideways until control `key` shows whole (UX-03).
+    fn reveal(&mut self, key: &'static str, cx: &mut Context<Self>) {
+        let Some(item) = self.seen.borrow().get(key).copied() else {
+            return;
+        };
+        let (view, mut offset) = (self.scroll.bounds(), self.scroll.offset());
+        if item.left() < view.left() {
+            offset.x += view.left() - item.left();
+        } else if item.right() > view.right() {
+            offset.x -= item.right() - view.right();
+        } else {
+            return;
+        }
+        offset.x = offset.x.clamp(-self.scroll.max_offset().x, Pixels::ZERO);
+        self.scroll.set_offset(offset);
+        cx.notify();
     }
 }
 
 impl Render for Bar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.panel.update(cx, |panel, cx| panel.toolbar(window, cx))
+        let Some(groups) = self.panel.update(cx, |panel, cx| panel.toolbar(window, cx)) else {
+            return div().into_any_element();
+        };
+        let mut bar = Toolbar::new();
+        for (at, group) in groups.into_iter().enumerate() {
+            if at > 0 {
+                bar = bar.child(ToolbarSeparator);
+            }
+            let mut kept = ToolbarGroup::new();
+            for (key, item) in group {
+                kept = kept.child(self.keep(key, item, window, cx));
+            }
+            bar = bar.child(kept);
+        }
+        // Narrow windows scroll it sideways.
+        div()
+            .id("table-bar")
+            .debug_selector(|| "table-bar".into())
+            .track_scroll(&self.scroll)
+            .overflow_x_scroll()
+            .border_b_1()
+            .border_color(cx.theme().colors.border)
+            .child(bar)
+            .into_any_element()
     }
 }
 
@@ -53,10 +122,7 @@ impl Panel {
 
     /// Increase and decrease decimal buttons for `prefix`.
     pub(super) fn decimals_row(&self, prefix: &'static str, cx: &Context<Self>) -> AnyElement {
-        row([
-            self.text_cmd(prefix, "number.inc_decimals", ".0→", "table.format.inc_decimals", cx),
-            self.text_cmd(prefix, "number.dec_decimals", ".0←", "table.format.dec_decimals", cx),
-        ])
+        row([self.decimal_cmd(prefix, true, cx), self.decimal_cmd(prefix, false, cx)])
     }
 
     fn icon_cmd(
@@ -87,80 +153,59 @@ impl Panel {
         cx: &Context<Self>,
     ) -> AnyElement {
         let book = self.book.clone();
-        let tip = Book::text(cx, tip, &[]);
+        let press = move |_: &mut Window, cx: &mut App| run(&book, command, &[], cx);
         let id = SharedString::from(format!("{prefix}-{command}"));
-        let button = Button::new(id.clone(), label)
-            .variant(ButtonVariant::Ghost)
-            .size(ControlSize::Sm)
-            .on_click(move |_, _, cx| run(&book, command, &[], cx));
+        let button = symbol(id, (label, Book::text(cx, tip, &[])), false, press, cx);
         div()
-            .id(SharedString::from(format!("{prefix}-{command}-tip")))
             .debug_selector(move || format!("{prefix} {command}"))
-            .tooltip(Tooltip::text(tip))
             .child(button)
             .into_any_element()
     }
 
-    fn toolbar(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let Some(shown) = &self.shown else {
-            return div().into_any_element();
-        };
+    fn toolbar(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<Vec<Group>> {
+        let shown = self.shown.as_ref()?;
         let prefix = "table-bar";
         let (undo, redo) = ely_office::undo_able(shown.view.read(cx));
-        let history = ToolbarGroup::new()
-            .child(ely_office::history_button(("table-bar-undo", IconName::Undo2, "office.undo", "office.why.undo"), undo, ely_office::Undo, cx))
-            .child(ely_office::history_button(("table-bar-redo", IconName::Redo2, "office.redo", "office.why.redo"), redo, ely_office::Redo, cx));
+        let history: Group = vec![
+            ("undo", ely_office::history_button(("table-bar-undo", IconName::Undo2, "office.undo", "office.why.undo"), undo, ely_office::Undo, cx).into_any_element()),
+            ("redo", ely_office::history_button(("table-bar-redo", IconName::Redo2, "office.redo", "office.why.redo"), redo, ely_office::Redo, cx).into_any_element()),
+        ];
         let font = font_box(self, ("table-bar-font", Book::text(cx, "table.format.font", &[])), &self.fonts, window, cx);
         let size = size_box(self, ("table-bar-size", Book::text(cx, "table.format.size", &[])), window, cx);
-        let typeface = ToolbarGroup::new()
-            .child(div().w(rems(10.)).child(font))
-            .child(div().w(rems(4.5)).child(size));
-        let marks = ToolbarGroup::new()
-            .child(self.toggle(prefix, "format.bold", Some(IconName::Bold), "table.format.bold", cx))
-            .child(self.toggle(prefix, "format.italic", Some(IconName::Italic), "table.format.italic", cx))
-            .child(self.toggle(prefix, "format.underline", Some(IconName::Underline), "table.format.underline", cx))
-            .child(self.toggle(prefix, "format.strikeout", Some(IconName::Strikethrough), "table.format.strikeout", cx))
-            .child(self.colors(prefix, &TEXT, cx))
-            .child(self.colors(prefix, &FILL, cx));
-        let align = ToolbarGroup::new()
-            .child(self.toggle(prefix, "align.left", Some(IconName::AlignLeft), "table.format.left", cx))
-            .child(self.toggle(prefix, "align.center", Some(IconName::AlignCenter), "table.format.center", cx))
-            .child(self.toggle(prefix, "align.right", Some(IconName::AlignRight), "table.format.right", cx))
-            .child(self.toggle(prefix, "align.top", Some(IconName::AlignStartHorizontal), "table.format.top", cx))
-            .child(self.toggle(prefix, "align.middle", Some(IconName::AlignCenterHorizontal), "table.format.middle", cx))
-            .child(self.toggle(prefix, "align.bottom", Some(IconName::AlignEndHorizontal), "table.format.bottom", cx))
-            .child(self.toggle(prefix, "cells.wrap", None, "table.format.wrap", cx))
-            .child(merge_button(cx));
-        let numbers = ToolbarGroup::new()
-            .child(self.icon_cmd(prefix, "number.currency", IconName::DollarSign, "table.format.currency", cx))
-            .child(self.text_cmd(prefix, "number.percent", "%", "table.format.percent", cx))
-            .child(self.text_cmd(prefix, "number.decimal", "0.00", "table.format.decimal", cx))
-            .child(self.text_cmd(prefix, "number.inc_decimals", ".0→", "table.format.inc_decimals", cx))
-            .child(self.text_cmd(prefix, "number.dec_decimals", ".0←", "table.format.dec_decimals", cx));
-        let tools = ToolbarGroup::new()
-            .child(self.toggle(prefix, "format.paint", Some(IconName::Brush), "table.format.paint", cx))
-            .child(self.icon_cmd(prefix, "format.clear", IconName::Eraser, "table.format.clear", cx));
-        let bar = Toolbar::new()
-            .child(history)
-            .child(ToolbarSeparator)
-            .child(typeface)
-            .child(ToolbarSeparator)
-            .child(marks)
-            .child(ToolbarSeparator)
-            .child(align)
-            .child(ToolbarSeparator)
-            .child(numbers)
-            .child(ToolbarSeparator)
-            .child(tools);
-        // Narrow windows scroll it sideways.
-        div()
-            .id("table-bar")
-            .debug_selector(|| "table-bar".into())
-            .overflow_x_scroll()
-            .border_b_1()
-            .border_color(cx.theme().colors.border)
-            .child(bar)
-            .into_any_element()
+        let typeface: Group = vec![
+            ("font", div().w(rems(10.)).child(font).into_any_element()),
+            ("size", div().w(rems(4.5)).child(size).into_any_element()),
+        ];
+        let marks: Group = vec![
+            ("bold", self.toggle(prefix, "format.bold", Some(IconName::Bold), "table.format.bold", cx)),
+            ("italic", self.toggle(prefix, "format.italic", Some(IconName::Italic), "table.format.italic", cx)),
+            ("underline", self.toggle(prefix, "format.underline", Some(IconName::Underline), "table.format.underline", cx)),
+            ("strikeout", self.toggle(prefix, "format.strikeout", Some(IconName::Strikethrough), "table.format.strikeout", cx)),
+            ("text", self.colors(prefix, &TEXT, cx).into_any_element()),
+            ("fill", self.colors(prefix, &FILL, cx).into_any_element()),
+        ];
+        let align: Group = vec![
+            ("left", self.toggle(prefix, "align.left", Some(IconName::AlignLeft), "table.format.left", cx)),
+            ("center", self.toggle(prefix, "align.center", Some(IconName::AlignCenter), "table.format.center", cx)),
+            ("right", self.toggle(prefix, "align.right", Some(IconName::AlignRight), "table.format.right", cx)),
+            ("top", self.toggle(prefix, "align.top", Some(IconName::AlignStartHorizontal), "table.format.top", cx)),
+            ("middle", self.toggle(prefix, "align.middle", Some(IconName::AlignCenterHorizontal), "table.format.middle", cx)),
+            ("bottom", self.toggle(prefix, "align.bottom", Some(IconName::AlignEndHorizontal), "table.format.bottom", cx)),
+            ("wrap", self.toggle(prefix, "cells.wrap", None, "table.format.wrap", cx)),
+            ("merge", merge_button(cx).into_any_element()),
+        ];
+        let numbers: Group = vec![
+            ("currency", self.icon_cmd(prefix, "number.currency", IconName::DollarSign, "table.format.currency", cx)),
+            ("percent", self.text_cmd(prefix, "number.percent", "%", "table.format.percent", cx)),
+            ("decimal", self.text_cmd(prefix, "number.decimal", "0.00", "table.format.decimal", cx)),
+            ("more", self.decimal_cmd(prefix, true, cx)),
+            ("fewer", self.decimal_cmd(prefix, false, cx)),
+        ];
+        let tools: Group = vec![
+            ("paint", self.toggle(prefix, "format.paint", Some(IconName::Brush), "table.format.paint", cx)),
+            ("clear", self.icon_cmd(prefix, "format.clear", IconName::Eraser, "table.format.clear", cx)),
+        ];
+        Some(vec![history, typeface, marks, align, numbers, tools])
     }
 }
 

@@ -106,12 +106,8 @@ pub(super) const ROWS: &[Command] = &[
     command("align.top", ".uno:AlignTop", &[], Check::Undoable),
     command("align.middle", ".uno:AlignVCenter", &[], Check::Undoable),
     command("align.bottom", ".uno:AlignBottom", &[], Check::Undoable),
-    command(
-        "cells.wrap",
-        ".uno:WrapText",
-        &[Arg::Bool("WrapText")],
-        Check::Undoable,
-    ),
+    // No value: Calc flips the selection when it runs.
+    command("cells.wrap", ".uno:WrapText", &[], Check::Undoable),
     borders("cells.borders_all", true, true),
     borders("cells.borders_outer", true, false),
     borders("cells.borders_none", false, false),

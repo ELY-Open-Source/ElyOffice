@@ -55,6 +55,8 @@ pub enum Dialog {
     },
     Merge {
         tab: u64,
+        /// What the check read: the merge refuses another.
+        selection: ely_lok::sheet::Selection,
     },
     Define {
         tab: u64,
@@ -226,8 +228,8 @@ impl Book {
             Dialog::Size { column, field, .. } => {
                 crate::cells::size_dialog(this, (*column, field), dismiss, cx).into_any_element()
             }
-            Dialog::Merge { tab } => {
-                crate::cells::merge_dialog(this, *tab, dismiss, cx).into_any_element()
+            Dialog::Merge { tab, selection } => {
+                crate::cells::merge_dialog(this, (*tab, selection), dismiss, cx).into_any_element()
             }
             Dialog::Define {
                 name, range, scope, ..

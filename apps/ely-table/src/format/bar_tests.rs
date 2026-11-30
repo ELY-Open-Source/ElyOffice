@@ -2,7 +2,7 @@
 
 use ely_gpui_component::theme::Theme;
 use ely_office::prelude::*;
-use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 
 use crate::book::Book;
 use crate::tests::{book, drawn, settle, update};
@@ -37,19 +37,18 @@ fn number_code(app: &gpui::App, book: &Entity<Book>) -> Option<String> {
     book.read(app).panel.read(app).number.as_ref().map(|(code, _)| code.clone())
 }
 
-#[test]
-fn the_toolbar_styles_aligns_decimals_and_undoes() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some((_, book)) = book(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
-    update(&mut cx, &book, |book, cx| book.new_blank(cx));
-    settle(&cx, |app| {
+fn settled(app: &gpui::App, book: &Entity<Book>) -> bool {
+    book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
+}
+
+/// A blank workbook drawn with the sheet focused.
+fn opened(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(Entity<Book>, VisualTestContext)> {
+    let (_, book) = book(cx, dir)?;
+    update(cx, &book, |book, cx| book.new_blank(cx));
+    settle(cx, |app| {
         book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
     });
-    let mut shown = drawn(&mut cx, &book);
+    let mut shown = drawn(cx, &book);
     shown.update(|window, app| {
         ely_lok::init(app);
         Theme::update(app, |theme| theme.reduced_motion = true);
@@ -60,6 +59,26 @@ fn the_toolbar_styles_aligns_decimals_and_undoes() {
         });
     });
     frames(&mut shown);
+    Some((book, shown))
+}
+
+/// Goes to `range` and enters `text` there, if any.
+fn put(cx: &mut TestAppContext, book: &Entity<Book>, range: &'static str, text: Option<&'static str>) {
+    update(cx, book, |book, cx| book.run_active("cell.goto", &[range], cx));
+    if let Some(text) = text {
+        update(cx, book, |book, cx| book.run_active("cell.enter", &[text], cx));
+    }
+    settle(cx, |app| settled(app, book) && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).cell().address == range));
+}
+
+#[test]
+fn the_toolbar_styles_aligns_decimals_and_undoes() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
     assert!(shown.debug_bounds("table-bar-undo Nothing to undo").is_some(), "Undo says why it is grey");
     assert!(shown.debug_bounds("table-bar-redo Nothing to redo").is_some(), "Redo says why it is grey");
     update(&mut cx, &book, |book, cx| book.run_active("cell.enter", &["12.5"], cx));
@@ -84,4 +103,92 @@ fn the_toolbar_styles_aligns_decimals_and_undoes() {
     settle(&cx, |app| number_code(app, &book).is_some_and(|code| code.contains("0.00") && !code.contains("0.000")));
     click(&mut shown, "table-bar format.clear");
     settle(&cx, |app| state(app, &book, ".uno:Bold").as_deref() == Some("false"));
+    // Two clicks before the state comes back flip twice.
+    click(&mut shown, "table-bar cells.wrap");
+    settle(&cx, |app| settled(app, &book) && state(app, &book, ".uno:WrapText").as_deref() == Some("true"));
+    let wrap = shown.debug_bounds("table-bar cells.wrap").expect("drawn");
+    shown.simulate_click(wrap.center(), Modifiers::none());
+    shown.simulate_click(wrap.center(), Modifiers::none());
+    settle(&cx, |app| settled(app, &book) && state(app, &book, ".uno:WrapText").as_deref() == Some("true"));
+}
+
+#[test]
+fn decimal_steps_refuse_mixed_formats_and_formats_without_places() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let kind = |app: &gpui::App| book.read(app).panel.read(app).number.as_ref().map(|(_, kind)| kind.clone());
+    put(&mut cx, &book, "A1", Some("12.5"));
+    put(&mut cx, &book, "A1", None);
+    update(&mut cx, &book, |book, cx| book.run_active("number.currency", &[], cx));
+    put(&mut cx, &book, "A2", Some("45000"));
+    put(&mut cx, &book, "A2", None);
+    update(&mut cx, &book, |book, cx| book.run_active("number.date", &[], cx));
+    settle(&cx, |app| settled(app, &book) && kind(app).as_deref() == Some("date"));
+    let decimals = |app: &gpui::App| book.read(app).panel.read(app).decimals;
+    assert_eq!(cx.update(|app| decimals(app)).map(|d| d.mixed), Some(false));
+    // A date alone has no places to step.
+    update(&mut cx, &book, |book, cx| book.step_decimals(true, cx));
+    put(&mut cx, &book, "A1:A2", None);
+    settle(&cx, |app| decimals(app).is_some_and(|d| d.mixed));
+    frames(&mut shown);
+    // A currency cell would turn the date into currency.
+    update(&mut cx, &book, |book, cx| book.step_decimals(true, cx));
+    put(&mut cx, &book, "A2", None);
+    settle(&cx, |app| kind(app).as_deref() == Some("date") && decimals(app).is_some_and(|d| !d.mixed));
+    let code = cx.update(|app| number_code(app, &book)).expect("read");
+    assert!(!code.contains('$') && !code.contains(".0"), "the date keeps its format: {code}");
+}
+
+#[test]
+fn tab_keeps_the_focused_button_in_a_narrow_bar() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    shown.simulate_resize(size(px(420.0), px(600.0)));
+    frames(&mut shown);
+    let bar = cx.update(|app| book.read(app).bar.clone());
+    // The control holding focus, and whether it shows whole.
+    let focused = |shown: &mut VisualTestContext| {
+        frames(shown);
+        shown.update(|window, app| {
+            let bar = bar.read(app);
+            let view = bar.scroll.bounds();
+            bar.kept.iter().find(|(_, (handle, _))| handle.contains_focused(window, app)).map(|(key, _)| {
+                let item = bar.seen.borrow()[key];
+                (*key, item.left() >= view.left() - px(1.0) && item.right() <= view.right() + px(1.0))
+            })
+        })
+    };
+    let mut forth = Vec::new();
+    for _ in 0..80 {
+        shown.update(|window, app| window.focus_next(app));
+        if let Some(hit) = focused(&mut shown) {
+            forth.push(hit);
+        }
+        if forth.last().is_some_and(|(key, _)| *key == "clear") {
+            break;
+        }
+    }
+    assert!(forth.iter().any(|(key, _)| *key == "clear"), "Tab reaches Clear Formatting: {forth:?}");
+    assert!(forth.iter().all(|(_, whole)| *whole), "each focused control shows whole: {forth:?}");
+    let mut back = Vec::new();
+    for _ in 0..80 {
+        shown.update(|window, app| window.focus_prev(app));
+        if let Some(hit) = focused(&mut shown) {
+            back.push(hit);
+        }
+        if back.last().is_some_and(|(key, _)| *key == "font") {
+            break;
+        }
+    }
+    // Undo is grey on a new workbook.
+    assert!(back.iter().any(|(key, _)| *key == "font"), "Shift+Tab reaches the font: {back:?}");
+    assert!(back.iter().all(|(_, whole)| *whole), "each control shows whole going back: {back:?}");
 }

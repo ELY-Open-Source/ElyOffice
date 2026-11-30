@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use ely_gpui_component::{
-    buttons::{Button, ToggleButton, ToggleItem},
+    buttons::Button,
     data_display::{PropertyGrid, PropertyGroup},
     forms::{Choice, ColorPalette, ColorSwatch, Input, InputEvent, Select, TextInput},
     layout::ScrollArea,
@@ -24,7 +24,9 @@ use crate::book::{Book, Spot};
 mod bar;
 mod borders;
 mod colors;
+mod decimals;
 mod fonts;
+mod symbol;
 pub use bar::Bar;
 pub(crate) use colors::paint;
 use borders::Line;
@@ -77,6 +79,8 @@ pub struct Panel {
     reading: bool,
     /// The cell's format code and kind.
     pub(crate) number: Option<(String, String)>,
+    /// The selection's formats and places.
+    pub(crate) decimals: Option<sheet::Decimals>,
     /// The kernel's font families.
     pub(crate) fonts: Vec<SharedString>,
     /// The line the border buttons draw.
@@ -117,6 +121,7 @@ impl Panel {
             read: None,
             reading: false,
             number: None,
+            decimals: None,
             fonts: Vec::new(),
             line: Line::default(),
             drawn: None,
@@ -170,19 +175,23 @@ impl Panel {
         ely_lok::read_off(
             &self.worker,
             &shown.doc,
-            |worker, doc| sheet::number_format(&worker.values(doc, sheet::NUMBER)?),
+            |worker, doc| {
+                let json = worker.values(doc, sheet::NUMBER)?;
+                Ok((sheet::number_format(&json)?, sheet::decimals(&json)?))
+            },
             move |panel: &mut Self, read, cx| {
                 panel.reading = false;
                 if panel.shown.as_ref().map(|shown| shown.view.entity_id()) != Some(reader) {
                     return panel.reread(cx);
                 }
                 match read {
-                    Ok(number) => {
+                    Ok((number, decimals)) => {
                         if !panel.editing {
                             let code = number.0.clone();
                             panel.code.update(cx, |input, cx| input.set_text(code, cx));
                         }
                         panel.number = Some(number);
+                        panel.decimals = Some(decimals);
                     }
                     Err(error) => panel.toast(&format!("{error}"), cx),
                 }
@@ -243,12 +252,7 @@ impl Panel {
         );
     }
 
-    fn state(&self, uno: &str, cx: &App) -> Option<String> {
-        let view = self.shown.as_ref()?.view.read(cx);
-        view.state(uno).map(str::to_string)
-    }
-
-    /// A kernel-lit toggle for `command`.
+    /// A kernel-lit toggle for `command`, mixed and why shared.
     pub(super) fn toggle(
         &self,
         prefix: &'static str,
@@ -257,32 +261,11 @@ impl Panel {
         key: &str,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let uno = ely_lok::commands::find(command)
-            .expect("a table command")
-            .uno;
-        let state = self.state(uno, cx);
-        let on = state.as_deref() == Some("true");
-        let off = state.as_deref() == Some("disabled");
-        let tip = if off { "table.format.why" } else { key };
-        let mut item = ToggleItem::new(command).tooltip(Book::text(cx, tip, &[]));
-        item = match icon {
-            Some(icon) => item.icon(icon),
-            None => item.label(Book::text(cx, key, &[])),
+        let label = match icon {
+            Some(_) => SharedString::default(),
+            None => Book::text(cx, key, &[]),
         };
-        let book = self.book.clone();
-        let id = SharedString::from(format!("{prefix}-{command}"));
-        let button = ToggleButton::new(id, item, on)
-            .disabled(off)
-            .size(ControlSize::Sm)
-            .on_toggle(move |_, _, cx| {
-                let wrap = (!on).to_string();
-                let values: &[&str] = if command == "cells.wrap" {
-                    &[&wrap]
-                } else {
-                    &[]
-                };
-                run(&book, command, values, cx);
-            });
+        let button = ely_office::panel::toggle(self, command, (icon, &label), (key, "table.format.why"), cx);
         div()
             .debug_selector(move || format!("{prefix} {command}"))
             .child(button)
@@ -364,7 +347,7 @@ impl Panel {
 
     /// A cell color as a swatch; it opens the palette.
     fn colors(&self, prefix: &'static str, pick: &'static Pick, cx: &Context<Self>) -> AnyElement {
-        let paint = paint(self.state(pick.state, cx).as_deref());
+        let paint = paint(ely_office::panel::Panel::state(self, pick.state, cx).as_deref());
         let current = match paint {
             Paint::Color(color) => Some(color),
             _ => None,
