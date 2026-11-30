@@ -72,7 +72,7 @@ fn on(cx: &mut VisualTestContext, deck: &Entity<Deck>, pick: Pick) -> bool {
 }
 
 fn choose(cx: &mut VisualTestContext, deck: &Entity<Deck>, pick: Pick) {
-    cx.update(|window, app| deck.update(app, |deck, cx| deck.choose(pick, window, cx)));
+    cx.update(|_, app| deck.update(app, |deck, cx| deck.choose(pick, cx)));
 }
 
 fn table_height(objects: &Objects) -> Option<i64> {

@@ -102,6 +102,7 @@ fn the_table_dialog_inserts_a_table() {
         return;
     };
     update(&mut cx, &deck, |deck, cx| deck.ask_table(cx));
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Table { .. })));
     update(&mut cx, &deck, |deck, cx| deck.table_asked(cx));
     has(&cx, &deck, |o| {
         o.objects.iter().any(|object| object.kind == "table")
@@ -117,6 +118,7 @@ fn an_open_dialog_is_not_pushed_aside() {
         return;
     };
     update(&mut cx, &deck, |deck, cx| deck.ask_table(cx));
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Table { .. })));
     update(&mut cx, &deck, |deck, cx| deck.ask_new(cx));
     // The chart dialog opens after a background read.
     update(&mut cx, &deck, |deck, cx| deck.ask_chart(cx));
@@ -133,16 +135,8 @@ fn a_comment_lands_on_the_shown_slide() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    in_window(&mut cx, &deck, |deck, window, cx| {
-        deck.ask_remark(None, window, cx)
-    });
-    let (tab, edit) = cx.update(|app| match &deck.read(app).dialog {
-        Some(Dialog::Remark { tab, edit, .. }) => (*tab, edit.clone()),
-        _ => unreachable!("a comment dialog"),
-    });
-    update(&mut cx, &deck, |deck, cx| {
-        deck.send_remark((tab, edit), " Too much text ", cx)
-    });
+    let seen = super::seen::open_comment(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.send_remark(seen, None, " Too much text ", cx));
     let remarks = |app: &gpui::App| {
         deck.read(app)
             .active_tab()
@@ -347,10 +341,8 @@ fn a_comment_picked_on_another_slide_shows_its_slide_again() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let tab = cx.update(|app| deck.read(app).core.active()).expect("a tab");
-    update(&mut cx, &deck, |deck, cx| {
-        deck.send_remark((tab, None), "Here", cx)
-    });
+    let (tab, seen) = super::seen::open_comment(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.send_remark((tab, seen), None, "Here", cx));
     let remark = |app: &gpui::App| {
         let tab = deck.read(app).active_tab()?;
         tab.extra.remarks.first().map(|remark| remark.id.clone())

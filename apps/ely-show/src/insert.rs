@@ -116,9 +116,9 @@ pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
         .on_action(cx.listener(|deck, _: &InsertMedia, _, cx| deck.pick_media(cx)))
         .on_action(cx.listener(|deck, _: &InsertTable, _, cx| deck.ask_table(cx)))
         .on_action(cx.listener(|deck, _: &InsertChart, _, cx| deck.ask_chart(cx)))
-        .on_action(cx.listener(|deck, _: &InsertLink, window, cx| deck.ask_link(window, cx)))
+        .on_action(cx.listener(|deck, _: &InsertLink, _, cx| deck.ask_link(cx)))
         .on_action(
-            cx.listener(|deck, _: &InsertRemark, window, cx| deck.ask_remark(None, window, cx)),
+            cx.listener(|deck, _: &InsertRemark, _, cx| deck.ask_remark(None, cx)),
         )
         .on_action(cx.listener(|deck, _: &SlideMaster, _, cx| deck.toggle_masters(cx)))
         .on_action(cx.listener(|deck, _: &ShowRemarks, _, cx| deck.toggle_remarks(cx)))

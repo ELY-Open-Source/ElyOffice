@@ -6,7 +6,6 @@ use ely_gpui_component::{
     forms::{Input, TextInput},
     overlays::Dialog as Card,
 };
-use ely_office::prelude::*;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
     Styled as _, Window, div,
@@ -17,22 +16,23 @@ use crate::dialog::Dialog;
 
 impl Deck {
     /// Opens the hyperlink dialog: the words shown, and the address.
-    pub fn ask_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab) = self.core.active() else {
-            return;
-        };
+    pub fn ask_link(&mut self, cx: &mut Context<Self>) {
+        self.ask_on_slide(|deck, (tab, seen), window, cx| deck.offer_link((tab, seen), window, cx), cx);
+    }
+
+    fn offer_link(&mut self, (tab, seen): (u64, crate::dialog::Seen), window: &mut Window, cx: &mut Context<Self>) {
         let (words, address) = (Deck::text(cx, "doc.link.text", &[]), Deck::text(cx, "doc.link.url", &[]));
         let text = cx.new(|cx| TextInput::new(window, cx).label(words));
         let url = cx.new(|cx| TextInput::new(window, cx).label(address));
         // The Insert button waits for an address.
         cx.observe(&url, |_, _, cx| cx.notify()).detach();
         // Refused while another dialog is open; it says so.
-        let _ = self.open_dialog(Dialog::Link { tab, text, url }, cx);
+        let _ = self.open_dialog(Dialog::Link { tab, seen, text, url }, cx);
     }
 
     /// Sends the dialog: a link worded as asked.
     pub(crate) fn link_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Link { tab, text, url }) = self.dialog.take() else {
+        let Some(Dialog::Link { tab, seen, text, url }) = self.dialog.take() else {
             return;
         };
         let (words, address) = (
@@ -43,9 +43,8 @@ impl Deck {
             return log::warn!("show: a link asked with no address");
         }
         // No words show the address.
-        let shown = if words.is_empty() { &address } else { &words };
-        self.run_in(Some(tab), "show.link.insert", &[shown, &address], cx);
-        self.force_reread(tab, cx);
+        let shown = if words.is_empty() { address.clone() } else { words };
+        self.run_on_seen((tab, seen), "show.link.insert", vec![shown, address], cx);
         cx.notify();
     }
 

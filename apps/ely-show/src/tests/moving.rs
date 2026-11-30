@@ -110,7 +110,8 @@ fn a_deck_being_shown_or_asked_about_stays() {
     });
     assert_eq!(stays, Some("office.move.dialog"), "a show starts from it");
     let stays = deck.update(&mut cx, |deck, cx| {
-        deck.dialog = Some(crate::dialog::Dialog::Table { tab: id, columns: 2, rows: 2 });
+        let seen = (deck.tab(id).expect("the tab").doc.clone(), 0);
+        deck.dialog = Some(crate::dialog::Dialog::Table { tab: id, seen, columns: 2, rows: 2 });
         deck.move_out(id, cx).err()
     });
     assert_eq!(stays, Some("office.move.dialog"), "its table is asked");

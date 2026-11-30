@@ -12,7 +12,7 @@ use ely_lok::{
 use ely_office::menu::{self, Entry};
 use ely_ui::menu::Offer;
 use ely_office::prelude::*;
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Entity};
 
 use crate::deck::Deck;
 
@@ -253,11 +253,11 @@ impl Deck {
     }
 
     /// Runs one menu row.
-    pub(crate) fn choose(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn choose(&mut self, pick: Pick, cx: &mut Context<Self>) {
         log::info!("show: the menu picks {pick:?}");
         let id = match pick {
             Pick::Cut | Pick::Copy | Pick::Paste => return self.clipboard(pick, cx),
-            Pick::Comment => return self.ask_remark(None, window, cx),
+            Pick::Comment => return self.ask_remark(None, cx),
             Pick::Replace => return self.pick_picture(true, cx),
             Pick::Layout(index) => {
                 return self.design_command("slide.layout", &[&LAYOUTS[index].to_string()], cx);
@@ -301,7 +301,7 @@ pub(crate) fn menu_of(this: &Entity<Deck>, what: &What, cx: &App) -> Menu {
         let this = this.clone();
         MenuItem::new(Deck::text(cx, menu::Pick::row(pick).0, &[]))
             .disabled(!what.on(pick))
-            .on_click(move |window, cx| this.update(cx, |deck, cx| deck.choose(pick, window, cx)))
+            .on_click(move |_, cx| this.update(cx, |deck, cx| deck.choose(pick, cx)))
     };
     let menu = menu::clipboard(Menu::new(), CLIPBOARD, item);
     menu::entries(menu, what.kind.rows(), cx, |pick| what.on(pick), item)

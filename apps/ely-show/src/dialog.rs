@@ -6,11 +6,15 @@ use gpui::{App, Context, Entity, IntoElement as _};
 
 use crate::deck::Deck;
 
+mod seen;
+pub use seen::Seen;
+
 /// What the open dialog asks.
 pub enum Dialog {
     New(crate::new::Choosing),
     Table {
         tab: u64,
+        seen: Seen,
         columns: u16,
         rows: u16,
     },
@@ -18,12 +22,14 @@ pub enum Dialog {
     /// A new comment, or an edit of one.
     Remark {
         tab: u64,
+        seen: Seen,
         edit: Option<String>,
         field: Entity<TextInput>,
     },
     /// The words and address of a new hyperlink.
     Link {
         tab: u64,
+        seen: Seen,
         text: Entity<TextInput>,
         url: Entity<TextInput>,
     },
@@ -158,7 +164,7 @@ impl Deck {
             Dialog::New(_) => unreachable!("drawn above"),
             Dialog::Table { columns, rows, .. } => self.table_dialog((*columns, *rows), cx),
             Dialog::Chart(editing) => self.chart_dialog(editing, cx),
-            Dialog::Remark { tab, edit, field } => self.remark_dialog((*tab, edit), field, cx),
+            Dialog::Remark { tab, seen, edit, field } => self.remark_dialog((*tab, seen.clone()), edit, field, cx),
             Dialog::Link { text, url, .. } => self.link_dialog((text, url), cx),
             Dialog::Show(starting) => self.show_dialog(starting, cx),
             Dialog::Check(found) => self.check_dialog(found, cx),

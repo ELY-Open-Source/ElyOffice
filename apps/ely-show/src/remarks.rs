@@ -58,51 +58,52 @@ fn threads(remarks: &[Remark], cx: &App) -> (Vec<Thread>, Vec<(String, String)>)
 
 impl Deck {
     /// Opens the comment dialog: new, or an edit of `edit`.
-    pub fn ask_remark(
-        &mut self,
-        edit: Option<String>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(tab) = self.active_tab() else {
+    pub fn ask_remark(&mut self, edit: Option<String>, cx: &mut Context<Self>) {
+        self.ask_on_slide(move |deck, seen, window, cx| deck.offer_remark(seen, edit, window, cx), cx);
+    }
+
+    /// Opens the comment dialog over the read slide.
+    fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), edit: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
         let text = match &edit {
             None => String::new(),
-            Some(id) => match tab.extra.remarks.iter().find(|remark| &remark.id == id) {
+            Some(id) => match extra.remarks.iter().find(|remark| &remark.id == id) {
                 Some(remark) => remark.text.clone(),
                 None => return log::warn!("show: comment {id} went before its edit"),
             },
         };
-        let (tab, label) = (tab.id, Deck::text(cx, "show.remark.text", &[]));
+        let label = Deck::text(cx, "show.remark.text", &[]);
         let field = cx.new(|cx| {
             let mut input = TextInput::new(window, cx).multi_line(3, 8).label(label);
             input.set_text(text, cx);
             input
         });
         // Refused while another dialog is open; it says so.
-        let _ = self.open_dialog(Dialog::Remark { tab, edit, field }, cx);
+        let _ = self.open_dialog(Dialog::Remark { tab, seen, edit, field }, cx);
     }
 
     /// Sends the dialog's text: a new comment or an edit.
     pub(crate) fn send_remark(
         &mut self,
-        (tab, edit): (u64, Option<String>),
+        (tab, seen): (u64, crate::dialog::Seen),
+        edit: Option<String>,
         text: &str,
         cx: &mut Context<Self>,
     ) {
-        let text = text.trim();
+        let text = text.trim().to_string();
         match edit {
-            None => self.run_in(Some(tab), "comment.insert", &[text], cx),
-            Some(id) => self.run_in(Some(tab), "remark.edit", &[&id, text], cx),
+            None => self.run_on_seen((tab, seen), "comment.insert", vec![text], cx),
+            Some(id) => self.run_on_seen((tab, seen), "remark.edit", vec![id, text], cx),
         }
-        self.force_reread(tab, cx);
         cx.notify();
     }
 
     pub fn remark_dialog(
         &self,
-        (tab, edit): (u64, &Option<String>),
+        (tab, seen): (u64, crate::dialog::Seen),
+        edit: &Option<String>,
         field: &gpui::Entity<TextInput>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -128,7 +129,7 @@ impl Deck {
             })
             .on_submit(move |text, _, cx| {
                 this.update(cx, |deck, cx| {
-                    deck.send_remark((tab, edit.clone()), text, cx)
+                    deck.send_remark((tab, seen.clone()), edit.clone(), text, cx)
                 })
             })
             .into_any_element()
@@ -205,13 +206,13 @@ impl Deck {
                 "show-remark-add",
                 "show.remark.add",
                 true,
-                |deck, _, window, cx| deck.ask_remark(None, window, cx),
+                |deck, _, _, cx| deck.ask_remark(None, cx),
             ))
             .child(act(
                 "show-remark-edit",
                 "show.remark.edit",
                 some,
-                |deck, id, window, cx| deck.ask_remark(Some(id), window, cx),
+                |deck, id, _, cx| deck.ask_remark(Some(id), cx),
             ))
             .child(act(
                 "show-remark-delete",

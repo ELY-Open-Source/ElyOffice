@@ -67,12 +67,13 @@ pub(super) fn edited_text(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Strin
 
 /// Fills and sends the hyperlink dialog.
 fn insert_link(cx: &mut TestAppContext, deck: &Entity<Deck>, (words, address): (&str, &str)) {
-    in_window(cx, deck, |deck, window, cx| deck.ask_link(window, cx));
-    let fields = cx.update(|app| match &deck.read(app).dialog {
+    update(cx, deck, |deck, cx| deck.ask_link(cx));
+    let fields = |app: &gpui::App| match &deck.read(app).dialog {
         Some(Dialog::Link { text, url, .. }) => Some((text.clone(), url.clone())),
         _ => None,
-    });
-    let (text, url) = fields.expect("the link dialog");
+    };
+    settle(cx, |app| fields(app).is_some());
+    let (text, url) = cx.update(|app| fields(app)).expect("the link dialog");
     type_in(cx, &text, words);
     type_in(cx, &url, address);
     update(cx, deck, |deck, cx| deck.link_asked(cx));

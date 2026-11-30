@@ -35,6 +35,7 @@ mod score;
 mod timer;
 mod keep;
 mod sections;
+mod seen;
 mod slides;
 mod strip;
 mod turn;

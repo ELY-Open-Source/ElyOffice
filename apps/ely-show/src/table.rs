@@ -6,10 +6,7 @@ use ely_gpui_component::{
     forms::NumberInput,
     overlays::Dialog as Card,
 };
-use ely_office::{
-    panel::{button, row},
-    prelude::*,
-};
+use ely_office::panel::{button, row};
 use gpui::{
     AnyElement, App, Context, Entity, IntoElement, ParentElement as _, Styled as _, Window, div,
 };
@@ -20,19 +17,20 @@ use crate::dialog::{Dialog, edit};
 
 impl Deck {
     pub fn ask_table(&mut self, cx: &mut Context<Self>) {
-        if let Some(tab) = self.core.active() {
-            // Refused while another dialog is open; it says so.
-            let _ = self.open_dialog(Dialog::Table { tab, columns: 3, rows: 3 }, cx);
-        }
+        self.ask_on_slide(
+            |deck, (tab, seen), _, cx| {
+                // Refused while another dialog is open; it says so.
+                let _ = deck.open_dialog(Dialog::Table { tab, seen, columns: 3, rows: 3 }, cx);
+            },
+            cx,
+        );
     }
 
     pub(crate) fn table_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Table { tab, columns, rows }) = self.dialog.take() else {
+        let Some(Dialog::Table { tab, seen, columns, rows }) = self.dialog.take() else {
             return;
         };
-        let (columns, rows) = (columns.to_string(), rows.to_string());
-        self.run_in(Some(tab), "table.insert", &[&columns, &rows], cx);
-        self.force_reread(tab, cx);
+        self.run_on_seen((tab, seen), "table.insert", vec![columns.to_string(), rows.to_string()], cx);
         cx.notify();
     }
 
