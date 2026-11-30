@@ -29,6 +29,7 @@ const SEPARATORS: f32 = 2.0;
 struct Watched {
     view: Entity<LokView>,
     _observe: Subscription,
+    _failed: Subscription,
 }
 
 /// Floating selection toolbar tracking the active document view.
@@ -66,6 +67,13 @@ impl MiniBar {
         self.watched = view.map(|view| Watched {
             view: view.clone(),
             _observe: cx.observe(view, |bar, view, cx| bar.seen(&view, cx)),
+            // A refused command: the real state shows again.
+            _failed: cx.subscribe(view, |bar, _, _: &ely_lok::LokError, cx| {
+                if bar.target.take().is_some() {
+                    log::info!("doc: selection bar highlight refused");
+                    cx.notify();
+                }
+            }),
         });
         (self.dismissed, self.target) = (None, None);
         cx.notify();
@@ -77,11 +85,12 @@ impl MiniBar {
         if self.dismissed.as_deref().is_some_and(|put_away| put_away != view.selection()) {
             self.dismissed = None;
         }
-        // Done once its input and reports land; else real state.
-        if let Some((_, seq, at)) = &self.target
-            && (view.reported(*seq) || at.as_slice() != view.selection())
-        {
-            self.target = None;
+        // Done once landed and the colour shows it.
+        if let Some((want, seq, at)) = &self.target {
+            let lit = view.state(".uno:CharBackColor").is_some_and(|state| state.parse::<u32>().is_ok());
+            if (view.reported(*seq) && lit == *want) || at.as_slice() != view.selection() {
+                self.target = None;
+            }
         }
         cx.notify();
     }

@@ -255,10 +255,7 @@ impl Docs {
             return;
         };
         cx.notify();
-        let (words, address) = (
-            text.read(cx).text().trim().to_string(),
-            url.read(cx).text().trim().to_string(),
-        );
+        let (words, address) = (text.read(cx).text().trim().to_string(), url.read(cx).text().trim().to_string());
         // Unchanged words send none: Writer links them as they stand.
         let shown = match (selected.is_empty(), words.is_empty()) {
             (false, _) if words == selected.trim() => String::new(),
@@ -266,13 +263,14 @@ impl Docs {
             _ => words,
         };
         let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(tab));
-        let now = (view.read(cx).moves(), view.read(cx).selection());
-        if front.as_ref() != Some(&view) || now != (seen.0, seen.1.as_slice()) {
+        // All input reported: the lane then writes this selection.
+        let read = view.read(cx);
+        let now = (read.moves(), read.selection(), read.reported(read.sent()));
+        if front.as_ref() != Some(&view) || now != (seen.0, seen.1.as_slice(), true) {
             log::warn!("doc: a link asked of tab {tab}, its page or selection moved");
             let text = Docs::text(cx, "office.error.changed", &[]);
             return self.toast(text, Severity::Warning, cx);
         }
-        // Written only over the selection the dialog read.
         let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
             if doc.selection_text(worker)? != selected {
                 return Ok(false);

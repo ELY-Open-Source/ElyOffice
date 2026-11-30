@@ -218,6 +218,28 @@ fn the_bar_stays_inside_the_page_beside_a_panel_and_hides_when_it_cannot() {
 }
 
 #[test]
+fn a_pending_highlight_waits_for_its_colour_and_goes_on_a_refusal() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (view, bar, _, shown) = typed(&mut cx, &docs, "Alpha beta");
+    select_all(shown, &view);
+    // Landed, the colour not yet yellow: still asked.
+    shown.update(|_, app| bar.update(app, |bar, cx| {
+        bar.target = Some((true, 0, view.read(cx).selection().to_vec()));
+        bar.seen(&view, cx);
+    }));
+    assert!(shown.update(|_, app| bar.read(app).target.is_some()), "a landed input without its colour still waits");
+    // A refusal from the kernel: the real state shows.
+    shown.update(|_, app| view.update(app, |_, cx| cx.emit(ely_lok::LokError("refused".into()))));
+    frame(shown);
+    assert!(shown.update(|_, app| bar.read(app).target.is_none()), "a refusal ends the wait");
+}
+
+#[test]
 fn union_bounds_merges_multiline_selection() {
     assert_eq!(union_bounds(&[]), None);
     let a = Bounds::new(point(px(120.0), px(200.0)), size(px(180.0), px(20.0)));

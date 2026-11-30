@@ -369,3 +369,51 @@ fn a_link_over_its_words_keeps_their_spaces_and_looks() {
     assert!(text.contains(">Al<") && text.contains("pha "), "the words, their bold part and space stay: {text}");
     assert!(!text.contains(">https://example.org/<"), "the address does not replace them");
 }
+
+#[test]
+fn a_link_waits_out_queued_input_and_refuses_a_moved_cursor() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Alpha Alpha");
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let open = |cx: &mut TestAppContext| {
+        with_window(cx, &docs, |docs, window, cx| docs.on_link(&InsertLink, window, cx));
+        settle(cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
+        cx.update(|app| docs.update(app, |docs, cx| {
+            let Some(Dialog::Link { url, .. }) = &docs.dialog else {
+                panic!("the link dialog is open");
+            };
+            url.update(cx, |url, cx| url.set_text("https://example.org/", cx));
+        }));
+    };
+    let refused = |cx: &mut TestAppContext| {
+        settled(cx, &docs);
+        let path = dir.path().join("look.odt");
+        let id = cx.update(|app| docs.read(app).core.active().expect("a tab"));
+        with_window(cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+        written(cx, &path, None);
+        !text_of(cx, &docs, &path).contains("xlink:href")
+    };
+    // Input queued ahead of the confirm cannot be checked.
+    open(&mut cx);
+    cx.update(|app| docs.update(app, |docs, cx| {
+        docs.active_tab().expect("a tab").view.update(cx, |view, _| view.run("edit.select_all", &[]).expect("select all"));
+        docs.insert_link(cx);
+    }));
+    assert!(refused(&mut cx), "a link with input still queued is refused");
+    // No selection: a cursor moved since opening refuses.
+    cx.update(|app| view.update(app, |view, cx| view.reveal((1500, 1500, 0, 0), cx)));
+    settle(&cx, |app| view.read(app).selection().is_empty());
+    open(&mut cx);
+    let moves = cx.update(|app| view.read(app).moves());
+    cx.update(|app| view.update(app, |view, cx| view.reveal((3000, 1500, 0, 0), cx)));
+    settle(&cx, |app| view.read(app).moves() > moves);
+    settled(&cx, &docs);
+    cx.update(|app| docs.update(app, |docs, cx| docs.insert_link(cx)));
+    assert!(refused(&mut cx), "a link after the cursor moved is refused");
+}
