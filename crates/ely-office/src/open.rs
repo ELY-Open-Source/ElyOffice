@@ -324,11 +324,12 @@ pub trait Opening: Host {
                     (dir.to_path_buf(), Session::new_file())
                 }
             };
+            let parts = Self::Engine::parts(&loaded);
             let (doc, view) = Self::Engine::open(&self.core().worker, loaded, window, cx)?;
             log::info!("{}: tab {id} view in {} ms", Self::KIND.app.slug(), began.elapsed().as_millis());
-            Ok((doc, work, session, risk, links, view))
+            Ok((doc, work, session, risk, (links, parts), view))
         });
-        let (doc, work, session, risk, links, view) = match opened {
+        let (doc, work, session, risk, (links, parts), view) = match opened {
             Ok(opened) => opened,
             Err(error) => {
                 for ask in asks {
@@ -386,6 +387,7 @@ pub trait Opening: Host {
             modified: false,
             risk,
             links,
+            parts,
             work,
             exporting: false,
             pausing: 0,

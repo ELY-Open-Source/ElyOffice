@@ -29,6 +29,8 @@ pub struct Loaded {
     links: Vec<String>,
     /// Word links the kernel keeps as pictures.
     pictured: bool,
+    /// A deck's slide ids, read in the load's step.
+    parts: Vec<u64>,
 }
 
 impl Engine for Lok {
@@ -59,7 +61,11 @@ impl Engine for Lok {
                 (ely_lok::links::sources(&listed)?, pictured)
             }
         };
-        Ok(Loaded { doc, laid, feed: worker.feed(), waiter: worker.waiter(), links, pictured })
+        let parts = match doc.is_deck() {
+            true => doc.slide_ids(worker)?,
+            false => Vec::new(),
+        };
+        Ok(Loaded { doc, laid, feed: worker.feed(), waiter: worker.waiter(), links, pictured, parts })
     }
 
     fn open(
@@ -125,6 +131,10 @@ impl Engine for Lok {
 
     fn links(loaded: &Loaded) -> Vec<String> {
         loaded.links.clone()
+    }
+
+    fn parts(loaded: &Loaded) -> Vec<u64> {
+        loaded.parts.clone()
     }
 
     fn update_links(worker: &mut Worker, doc: &Doc) -> io::Result<Vec<String>> {

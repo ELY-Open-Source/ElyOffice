@@ -200,6 +200,5 @@ fn a_countdown_follows_its_slide_through_a_move_and_a_save() {
     reopened(&mut cx, &deck, dir.path().join("moved.odp"));
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 3));
     // Drawing places kept data; tests draw nothing.
-    update(&mut cx, &deck, |deck, _| deck.place_kept(deck.core.active().expect("a tab")));
     assert_eq!(timed(&cx, &deck), [true, false, false], "reopened, the first slide has it");
 }

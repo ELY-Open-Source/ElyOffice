@@ -176,6 +176,8 @@ pub struct Tab<E, G: Engine> {
     pub risk: Option<Risk>,
     /// Other files it reads (LOK-11).
     pub links: Links,
+    /// A deck's slide ids as it loaded.
+    pub parts: Vec<u64>,
     pub work: PathBuf,
     /// A save's export runs in the background.
     pub exporting: bool,

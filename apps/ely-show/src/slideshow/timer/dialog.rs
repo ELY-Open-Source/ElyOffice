@@ -125,7 +125,6 @@ impl Deck {
 
     /// Gives slides `names` (kernel ids) one countdown, one clock.
     pub fn set_timer(&mut self, tab: u64, names: Vec<u64>, length: Option<std::time::Duration>, (spot, at, alarm): (Spot, Option<(f32, f32)>, Alarm), cx: &mut Context<Self>) {
-        self.place_kept(tab);
         let clocks = self.clocks(tab, cx);
         let id = clocks.update(cx, |clocks, _| clocks.fresh());
         let Some(extra) = self.tab_mut(tab).map(|tab| &mut tab.extra) else {

@@ -63,12 +63,12 @@ pub(super) fn slide_ids(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     with_doc(id, |doc| {
         let info: serde_json::Value =
-            serde_json::from_str(&doc.presentation_info()?).map_err(io::Error::other)?;
-        let slides = info["slides"].as_array().ok_or_else(|| io::Error::other("the presentation info lists no slides"))?;
-        let ids = slides
+            serde_json::from_str(&doc.command_values(".uno:ElySlideIds")?).map_err(io::Error::other)?;
+        let listed = info["ids"].as_array().ok_or_else(|| io::Error::other(format!("no slide ids in {info}")))?;
+        let ids = listed
             .iter()
-            .map(|slide| slide["uniqueID"].as_u64().ok_or_else(|| io::Error::other(format!("a slide has no uniqueID: {slide}"))))
-            .collect::<io::Result<Vec<_>>>()?;
+            .map(|id| id.as_str().and_then(|id| id.parse().ok()).ok_or_else(|| io::Error::other(format!("bad slide id {id}"))))
+            .collect::<io::Result<Vec<u64>>>()?;
         Ok(ids.iter().fold(Pack::new().u64(ids.len() as u64), |pack, id| pack.u64(*id)).bytes())
     })?
 }

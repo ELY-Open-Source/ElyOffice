@@ -13,7 +13,7 @@ use crate::deck::Deck;
 use crate::slideshow::timer::{Alarm, Phase, Spot};
 
 /// Three slides, the third shown with a minute's countdown.
-fn timed_third(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(Entity<Deck>, u64)> {
+pub(super) fn timed_third(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(Entity<Deck>, u64)> {
     let deck = blank(cx, dir)?;
     three_slides(cx, &deck);
     let third = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slide_ids[2]);
@@ -25,7 +25,7 @@ fn timed_third(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(Entity
 }
 
 /// Which slides, in order, hold a countdown.
-fn timed(cx: &TestAppContext, deck: &Entity<Deck>) -> Vec<bool> {
+pub(super) fn timed(cx: &TestAppContext, deck: &Entity<Deck>) -> Vec<bool> {
     cx.update(|app| {
         let tab = deck.read(app).active_tab().expect("a tab");
         tab.extra.slide_ids.iter().map(|slide| tab.extra.timers.contains_key(slide)).collect()
@@ -55,7 +55,6 @@ fn a_save_right_after_a_move_keeps_the_countdown_on_its_slide() {
     update(&mut cx, &deck, |deck, cx| deck.open_with(path.clone(), String::new(), cx));
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.len() == 3));
     quiet(&cx, &deck);
-    update(&mut cx, &deck, |deck, _| deck.place_kept(deck.core.active().expect("a tab")));
     assert_eq!(timed(&cx, &deck), [true, false, false], "the file keeps it on the moved slide");
 }
 

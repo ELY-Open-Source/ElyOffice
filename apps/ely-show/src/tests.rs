@@ -11,6 +11,7 @@ use crate::deck::Deck;
 mod master;
 mod focus;
 mod follow;
+mod follow_hidden;
 mod carry;
 mod history;
 mod link;

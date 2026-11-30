@@ -230,9 +230,10 @@ impl Deck {
             read.caret(),
             read.graphic(),
         );
-        // Hidden decks read when shown; Replace All reports parts too.
+        let rev = read.changes().0;
+        // Hidden decks only follow their slides; the rest waits.
         if self.core.active() != Some(id) {
-            return;
+            return self.follow_ids(id, rev, cx);
         }
         let Some(tab) = self.tab_mut(id) else {
             return;
@@ -251,15 +252,18 @@ impl Deck {
             tab.extra.stale.insert(slide.name.clone());
         }
         (tab.extra.reading, tab.extra.read) = (true, Some(seen));
+        // Ids change only with edits, not the caret or page.
+        let ids = tab.extra.ids_rev != Some(rev);
+        tab.extra.ids_rev = Some(rev);
         let landed = tab.extra.transition_landed(view.read(cx));
         let sized = tab.extra.size_landed(view.read(cx));
         let doc = tab.doc.clone();
         self.read_for_tab(
             id,
             &doc,
-            |worker, doc| {
+            move |worker, doc| {
                 let at = worker.now(doc)?;
-                let slides = (doc.sheets(worker)?, doc.slide_ids(worker)?);
+                let slides = (doc.sheets(worker)?, if ids { Some(doc.slide_ids(worker)?) } else { None });
                 let design = ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?;
                 let mut steps = |command| ely_lok::history::steps(&worker.values(doc, command)?);
                 let history = (steps(".uno:Undo")?, steps(".uno:Redo")?);
@@ -331,7 +335,10 @@ impl Deck {
                         {
                             tab.extra.stale = tab.extra.thumbs.keys().cloned().collect();
                         }
-                        (tab.extra.slides, tab.extra.slide_ids, tab.extra.design) = (slides, ids, Some(design));
+                        if let Some(ids) = ids {
+                            tab.extra.slide_ids = ids;
+                        }
+                        (tab.extra.slides, tab.extra.design) = (slides, Some(design));
                         let slide = ely_lok::Slide { part: tab.extra.slides.current, size: tab.extra.shown_size(), objects: objects.clone(), at };
                         view.update(cx, |view, _| view.set_slide(Some(slide)));
                         tab.extra.objects = Some(objects);

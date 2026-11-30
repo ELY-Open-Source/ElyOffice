@@ -65,6 +65,10 @@ pub trait Engine: Sized + 'static {
     fn links(_loaded: &Self::Loaded) -> Vec<String> {
         Vec::new()
     }
+    /// A deck's slide ids as it loaded.
+    fn parts(_loaded: &Self::Loaded) -> Vec<u64> {
+        Vec::new()
+    }
     /// Reads every link again; the failed sources come back.
     fn update_links(_worker: &mut Self::Worker, _doc: &Self::Doc) -> io::Result<Vec<String>> {
         Err(io::Error::new(io::ErrorKind::Unsupported, "this engine has no links"))

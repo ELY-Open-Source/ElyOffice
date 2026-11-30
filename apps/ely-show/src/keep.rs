@@ -29,16 +29,15 @@ pub struct Held {
     pub timer: Option<Timer>,
 }
 
+/// Scoreboards and countdowns by slide id.
+type Marks = (HashMap<u64, Source>, HashMap<u64, Timer>);
+
 /// A tab's kept data, beside what its file holds.
 #[derive(Default)]
 pub struct Kept {
-    /// Read from the file; its slides are not listed yet.
-    waiting: bool,
-    /// As last seen over the normal slides.
-    latest: Vec<Held>,
-    saved: Vec<Held>,
+    saved: Marks,
     /// What the save under way writes; saved once it lands.
-    saving: Vec<Held>,
+    saving: Marks,
     /// Another program's zip comment, which saves keep.
     theirs: Option<Vec<u8>>,
 }
@@ -56,31 +55,20 @@ fn placed(ids: &[u64], scores: &HashMap<u64, Source>, timers: &HashMap<u64, Time
         .collect()
 }
 
-/// Places loaded data on slides; returns what is held.
-fn sync(extra: &mut Extra) -> &[Held] {
-    if !extra.slide_ids.is_empty() {
-        if std::mem::take(&mut extra.kept.waiting) {
-            for held in &extra.kept.latest {
-                let Some(&id) = extra.slide_ids.get(held.at) else {
-                    continue;
-                };
-                if let Some(score) = &held.score {
-                    extra.scoreboards.insert(id, score.clone());
-                }
-                if let Some(timer) = held.timer {
-                    extra.timers.insert(id, timer);
-                }
-            }
-        }
-        extra.kept.latest = placed(&extra.slide_ids, &extra.scoreboards, &extra.timers);
-    }
-    &extra.kept.latest
+/// What tab `extra` holds now.
+fn marks(extra: &Extra) -> Marks {
+    (extra.scoreboards.clone(), extra.timers.clone())
 }
 
 impl Deck {
     /// Reads what the opened file of tab `id` keeps.
     pub fn read_kept(&mut self, id: u64, cx: &mut Context<Self>) {
-        let Some(path) = self.tab(id).and_then(|tab| tab.session.path()).map(Path::to_path_buf) else {
+        let Some(tab) = self.tab_mut(id) else {
+            return;
+        };
+        // The load's own step read them: nothing moved since.
+        tab.extra.slide_ids = tab.parts.clone();
+        let Some(path) = tab.session.path().map(Path::to_path_buf) else {
             return;
         };
         // Only the file's tail is read, before any save.
@@ -106,9 +94,46 @@ impl Deck {
             let clocks = self.clocks(id, cx);
             clocks.update(cx, |clocks, _| clocks.taken(last));
         }
-        if let Some(tab) = self.tab_mut(id) {
-            tab.extra.kept = Kept { waiting: true, latest: held.clone(), saved: held, ..Kept::default() };
+        let Some(extra) = self.tab_mut(id).map(|tab| &mut tab.extra) else {
+            return;
+        };
+        for held in held {
+            let Some(&slide) = extra.slide_ids.get(held.at) else {
+                log::warn!("show: tab {id}'s file keeps data for slide {}, which it lacks", held.at + 1);
+                continue;
+            };
+            if let Some(score) = held.score {
+                extra.scoreboards.insert(slide, score);
+            }
+            if let Some(timer) = held.timer {
+                extra.timers.insert(slide, timer);
+            }
         }
+        extra.kept.saved = marks(extra);
+    }
+
+    /// A hidden tab's slide ids, read after its edits.
+    pub fn follow_ids(&mut self, id: u64, rev: u64, cx: &mut Context<Self>) {
+        let Some(tab) = self.tab_mut(id).filter(|tab| tab.extra.ids_rev != Some(rev)) else {
+            return;
+        };
+        tab.extra.ids_rev = Some(rev);
+        let doc = tab.doc.clone();
+        self.read_for_tab(
+            id,
+            &doc,
+            |worker, doc| doc.slide_ids(worker),
+            move |deck: &mut Self, read, cx| match read {
+                Ok(ids) => {
+                    if let Some(tab) = deck.tab_mut(id) {
+                        tab.extra.slide_ids = ids;
+                    }
+                    deck.forget_gone(id, cx);
+                }
+                Err(error) => deck.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
     }
 
     /// Drops what deleted slides held; their clocks stop.
@@ -148,21 +173,13 @@ impl Deck {
         clocks
     }
 
-    /// Applies what waits for tab `id`'s slides.
-    pub fn place_kept(&mut self, id: u64) {
-        if let Some(tab) = self.tab_mut(id) {
-            sync(&mut tab.extra);
-        }
-    }
-
     /// A change of ElyShow's own leaves the deck unsaved.
     pub fn mark_unsaved(&mut self, id: u64, cx: &mut Context<Self>) {
         if let Some(tab) = self.tab_mut(id) {
-            sync(&mut tab.extra);
-            // A save under way counts what it writes.
+            // By slide id: moving a slide is the kernel's edit.
             let kept = &tab.extra.kept;
             let saved = if tab.exporting { &kept.saving } else { &kept.saved };
-            if kept.latest != *saved {
+            if marks(&tab.extra) != *saved {
                 tab.session.edit();
                 cx.notify();
             }
@@ -180,31 +197,27 @@ impl Deck {
     /// What saving tab `id` adds to the bytes.
     pub fn keeping(&mut self, id: u64, format: &str, ask: Ask, cx: &mut Context<Self>) -> Option<Finish<Deck>> {
         let tab = self.tab_mut(id)?;
-        let held = sync(&mut tab.extra).to_vec();
-        tab.extra.kept.saving = held.clone();
+        let (scores, timers) = marks(&tab.extra);
+        tab.extra.kept.saving = (scores.clone(), timers.clone());
         let theirs = tab.extra.kept.theirs.clone();
-        let tab_maps = (tab.extra.scoreboards.clone(), tab.extra.timers.clone());
         if !MARKED.contains(&format) {
-            if !held.is_empty() {
+            if !scores.is_empty() || !timers.is_empty() {
                 let text = Deck::text(cx, "show.keep.format", &[("format", format)]);
                 self.toast(text, Severity::Warning, cx);
             }
             return None;
         }
-        match (held.is_empty(), theirs) {
-            (true, None) => None,
-            (true, Some(theirs)) => Some(Box::new(move |_, _, bytes| package::attach(bytes, &theirs))),
-            // Theirs is never written over: the save fails.
-            (false, Some(_)) => Some(Box::new(|_, _, _: Vec<u8>| Err(Worded::error(io::ErrorKind::InvalidData, "show.keep.theirs", &[])))),
-            (false, None) => {
-                let (scores, timers) = (tab_maps.0, tab_maps.1);
-                // The slides' order as the kernel exports them.
-                Some(Box::new(move |worker, doc, bytes| {
-                    let held = placed(&doc.slide_ids(worker)?, &scores, &timers);
-                    package::seal(bytes, &renamed(held, ask))
-                }))
+        // The slides' order as the kernel exports them.
+        Some(Box::new(move |worker, doc, bytes| {
+            let held = placed(&doc.slide_ids(worker)?, &scores, &timers);
+            match (held.is_empty(), theirs) {
+                (true, None) => Ok(bytes),
+                (true, Some(theirs)) => package::attach(bytes, &theirs),
+                // Theirs is never written over: the save fails.
+                (false, Some(_)) => Err(Worded::error(io::ErrorKind::InvalidData, "show.keep.theirs", &[])),
+                (false, None) => package::seal(bytes, &renamed(held, ask)),
             }
-        }
+        }))
     }
 
     /// Tab `id`'s save landed with what it kept.

@@ -170,7 +170,7 @@ fn a_tab_writing_its_point_stays(cx: &mut TestAppContext) {
         let view = cx.new(|_| ());
         let session = ely_files::Session::new_file();
         let (work, links) = (dir.path().to_path_buf(), Default::default());
-        let tab = crate::Tab { id: 0, view, doc: (), session, registry: None, name: "one.md".into(), modified: false, risk: None, links, work, exporting: false, pausing: 0, reopen: false, extra: (), watching: Vec::new(), busy: Default::default() };
+        let tab = crate::Tab { id: 0, view, doc: (), session, registry: None, name: "one.md".into(), modified: false, risk: None, links, parts: Vec::new(), work, exporting: false, pausing: 0, reopen: false, extra: (), watching: Vec::new(), busy: Default::default() };
         pane.core.tabs.push(tab);
     });
     cx.run_until_parked();

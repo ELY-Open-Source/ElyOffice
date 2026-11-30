@@ -47,7 +47,6 @@ fn a_saved_deck_brings_back_its_countdowns_and_scoreboards() {
         quiet(&cx, &deck);
         let id = cx.update(|app| deck.read(app).core.active()).expect("a tab");
         update(&mut cx, &deck, |deck, cx| {
-            deck.place_kept(id);
             deck.stay_unsaved(id, cx);
         });
         assert_eq!(state(&cx), Some(SaveState::Saved), "{format}: opening changes nothing");

@@ -1,0 +1,48 @@
+From: Ely Office
+Subject: LOK: Impress lists its normal slides' unique ids
+
+- .uno:ElySlideIds lists each normal slide's SdPage unique id, in
+  order, also while the master view shows masters. Ids are never
+  reused, so a client can key data on a slide that moves.
+- It reads no notes, media or animations, so it stays cheap on
+  large decks.
+
+diff --git a/sd/source/ui/unoidl/unomodel.cxx b/sd/source/ui/unoidl/unomodel.cxx
+--- a/sd/source/ui/unoidl/unomodel.cxx
++++ b/sd/source/ui/unoidl/unomodel.cxx
+@@ -2079,7 +2079,7 @@
+            || rCommand == u"SlideNotes" || rCommand == u"SlideTransition"
+            || rCommand == u"SlideAnimations" || rCommand == u"SlideMedia"
+            || rCommand == u"SlideShow" || rCommand == u"SlideCheck"
+-           || rCommand == u"ElySlides";
++           || rCommand == u"ElySlides" || rCommand == u"ElySlideIds";
+ }
+ 
+ namespace
+@@ -2432,6 +2432,14 @@
+     }
+ }
+ 
++/// Every normal slide's unique id, in any view.
++void lcl_ElySlideIds(::tools::JsonWriter& rJson, SdDrawDocument& rDoc)
++{
++    auto aList = rJson.startArray("ids");
++    for (sal_uInt16 i = 0; i < rDoc.GetSdPageCount(PageKind::Standard); ++i)
++        rJson.putSimpleValue(OUString::number(rDoc.GetSdPage(i, PageKind::Standard)->GetUniqueID()));
++}
++
+ /// The shown slide's objects, selection, guides and snapping.
+ void lcl_SlideObjects(::tools::JsonWriter& rJson, sd::DrawViewShell& rShell)
+ {
+@@ -2519,6 +2527,11 @@
+         lcl_ElySlides(rJsonWriter, *mpDoc);
+         return;
+     }
++    if (rCommand == ".uno:ElySlideIds")
++    {
++        lcl_ElySlideIds(rJsonWriter, *mpDoc);
++        return;
++    }
+     if (rCommand == ".uno:SlideCheck")
+     {
+         lcl_SlideCheck(rJsonWriter, *mpDoc);
