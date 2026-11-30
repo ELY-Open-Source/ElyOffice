@@ -186,6 +186,28 @@ fn a_comment_edit_off_the_shown_slide_opens_nothing() {
 }
 
 #[test]
+fn a_comment_edit_from_the_same_numbered_master_opens_nothing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, root, file)) = opened(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    // The comment's slide goes first: master 1 shares its number.
+    assert_eq!(ask(&mut cx, &deck, &["slide.move", &file, "2", "1"]), Ok(String::new()));
+    quiet(&cx, &deck);
+    let first = |app: &gpui::App| deck.read(app).active_tab().and_then(|tab| tab.extra.remarks.first()).map(|remark| (remark.id.clone(), remark.part));
+    settle(&cx, |app| first(app).is_some_and(|(_, part)| part == 0));
+    let key = cx.update(|app| first(app)).expect("the comment").0;
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.masters));
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.ask_remark(Some(key), cx));
+    settle(&cx, |app| changed(app, &root));
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no dialog");
+}
+
+#[test]
 fn a_comment_edit_opens_with_the_kernels_text_and_writes_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

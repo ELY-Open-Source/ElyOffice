@@ -62,21 +62,25 @@ impl Deck {
         // An edit takes the text the kernel holds now.
         let editing = edit.is_some();
         let read = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| match editing {
-            true => ely_lok::show::remarks(&worker.values(doc, ".uno:ViewAnnotations")?),
-            false => Ok(Vec::new()),
+            // Masters share slide numbers but hold no comments.
+            true => Ok((
+                ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?.master_view,
+                ely_lok::show::remarks(&worker.values(doc, ".uno:ViewAnnotations")?)?,
+            )),
+            false => Ok((false, Vec::new())),
         };
         self.ask_on_slide(read, move |deck, seen, remarks, window, cx| deck.offer_remark(seen, (edit, remarks), window, cx), cx);
     }
 
     /// Opens the comment dialog over the read slide.
-    fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), (edit, remarks): (Option<String>, Vec<Remark>), window: &mut Window, cx: &mut Context<Self>) {
+    fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), (edit, (masters, remarks)): (Option<String>, (bool, Vec<Remark>)), window: &mut Window, cx: &mut Context<Self>) {
         let text = match &edit {
             None => String::new(),
             // Only the shown slide's comment; the column may lag.
-            Some(id) => match remarks.iter().find(|remark| &remark.id == id && remark.part == seen.part) {
+            Some(id) => match remarks.iter().find(|remark| &remark.id == id && remark.part == seen.part && !masters) {
                 Some(remark) => remark.text.clone(),
                 None => {
-                    log::warn!("show: comment {id} is not on slide {}; no edit", seen.part);
+                    log::warn!("show: comment {id} is not on slide {} (masters {masters}); no edit", seen.part);
                     let text = Deck::text(cx, "office.error.changed", &[]);
                     return self.toast(text, Severity::Warning, cx);
                 }
