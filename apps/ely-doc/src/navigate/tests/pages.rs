@@ -289,3 +289,60 @@ fn go_to_page_leaves_when_another_document_comes_to_the_front() {
     go(shown, &docs, tab, 3);
     assert_eq!(page(shown, &docs), Some(1), "the front document stays");
 }
+
+#[test]
+fn a_zoom_there_and_back_lets_go_of_the_page_asked() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 1000.0));
+    shown.update(|_, app| view.update(app, |view, cx| view.set_zoom(0.25, cx)));
+    frame(shown);
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(3));
+    for larger in [true, false] {
+        shown.update(|_, app| view.update(app, |view, cx| view.zoom_step(larger, cx)));
+        frame(shown);
+    }
+    assert_eq!(shown.update(|_, app| (view.read(app).zoom(), view.read(app).scroll())), (0.25, (0, 0)), "back where it was");
+    assert_eq!(shown.update(|_, app| view.read(app).view_place().page), None, "the zoom let go of page 3");
+    assert_eq!(page(shown, &docs), Some(2), "the page mid-view");
+    with_window(shown, &docs, |docs, window, cx| docs.on_fit_page(&FitPage, window, cx));
+    frame(shown);
+    assert!(shown.update(|_, app| whole(app, &view, 2)), "Fit Page fits page 2");
+    with_window(shown, &docs, |docs, window, cx| docs.on_fit_width(&crate::status::FitWidth, window, cx));
+    frame(shown);
+    assert_eq!(page(shown, &docs), Some(2), "Fit Width keeps page 2");
+}
+
+#[test]
+fn a_stopped_engine_takes_go_to_page_and_the_fits_until_it_restarts() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let path = dir.path().join("long.fodt");
+    let (tab, _, shown) = painted(&mut cx, &docs, &path, (LONG, 3, 600.0));
+    with_window(shown, &docs, |docs, window, cx| docs.on_go_to_page(&GoToPage, window, cx));
+    let stop = shown.update(|_, app| docs.read(app).core.shared.get().stop.clone()).expect("the engine can be stopped");
+    stop().expect("the engine stops");
+    crate::tests::slow::fail_a_load(shown, &docs, &path);
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.drop_stale_goto(cx)));
+    shown.update(|_, app| {
+        let docs = docs.read(app);
+        assert!(docs.dialog.is_none(), "Go to Page left with the engine");
+        assert_eq!(docs.page_position(app), None, "no page indicator");
+        assert!(!docs.menu_now(app).1, "the page items grey");
+    });
+    let marked = shown.update(|_, app| docs.read(app).back.len());
+    go(shown, &docs, tab, 3);
+    assert_eq!(shown.update(|_, app| docs.read(app).back.len()), marked, "nothing goes to Back");
+    with_window(shown, &docs, |docs, _, cx| docs.restart_engine(cx));
+    settle(shown, |app| docs.read(app).core.shared.get().stopped.is_none() && docs.read(app).page_position(app).is_some());
+    assert!(shown.update(|_, app| docs.read(app).menu_now(app).1), "the page items return");
+}

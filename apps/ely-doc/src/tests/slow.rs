@@ -47,7 +47,7 @@ fn a_stopped_engine_shows_its_page_and_reopens() {
 }
 
 /// A load on the stopped engine fails, reporting the end.
-fn fail_a_load(cx: &mut TestAppContext, docs: &Entity<Docs>, file: &Path) {
+pub(crate) fn fail_a_load(cx: &mut TestAppContext, docs: &Entity<Docs>, file: &Path) {
     let copy = file.with_file_name(format!("again-{}.fodt", cx.update(|app| docs.read(app).core.next_id())));
     std::fs::copy(file, &copy).expect("a fresh file");
     with_window(cx, docs, |docs, _, cx| docs.open_file(copy, cx));

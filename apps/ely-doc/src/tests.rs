@@ -483,7 +483,7 @@ mod pause;
 mod plain;
 mod points;
 mod remote;
-mod slow;
+pub(crate) mod slow;
 mod sources;
 mod start;
 mod typing;

@@ -71,7 +71,7 @@ impl LokView {
         (kept && chosen.page < self.pages.len()).then_some(chosen.page)
     }
 
-    /// A scroll, or its page leaving view, drops the pick.
+    /// A scroll, zoom or cursor move drops the pick.
     pub(super) fn let_go_of_pick(&mut self) {
         let Some(chosen) = self.chosen else {
             return;
@@ -80,7 +80,8 @@ impl LokView {
             let (_, y, _, h) = self.tile_rect(page);
             y < self.scroll.1 + self.geom.twips_of(self.viewport.1) && y + h > self.scroll.1
         });
-        if chosen.scroll != self.scroll || !shows {
+        let moved = chosen.scroll != self.scroll || chosen.zoom != self.geom.zoom || chosen.moves != self.moves;
+        if moved || !shows {
             log::debug!("lok: page {} no longer picked", chosen.page + 1);
             self.chosen = None;
         }

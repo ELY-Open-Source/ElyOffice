@@ -22,6 +22,10 @@ impl Docs {
         if self.review.read(cx).original_view().is_some() {
             return None;
         }
+        // A stopped engine's page covers the document.
+        if self.core.shared.get().stopped.is_some() {
+            return None;
+        }
         Some(self.active_tab()?.view.clone())
     }
 
