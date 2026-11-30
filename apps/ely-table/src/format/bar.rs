@@ -94,10 +94,11 @@ impl Render for Bar {
             }
             bar = bar.child(kept);
         }
-        // Narrow windows scroll it sideways.
+        // Flex keeps the bar its width, so it scrolls.
         div()
             .id("table-bar")
             .debug_selector(|| "table-bar".into())
+            .flex()
             .track_scroll(&self.scroll)
             .overflow_x_scroll()
             .border_b_1()
