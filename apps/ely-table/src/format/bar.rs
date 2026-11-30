@@ -30,8 +30,8 @@ use crate::book::Book;
 /// A group of controls, each keyed for its focus.
 type Group = Vec<(&'static str, AnyElement)>;
 
-/// The focused control, the bar's width and its place within.
-type Placed = Option<(&'static str, Pixels, Pixels)>;
+/// The focused control, the bar's width, its place and width.
+type Placed = Option<(&'static str, Pixels, Pixels, Pixels)>;
 
 /// Excel's Home row: the panel's commands, one click away.
 pub struct Bar {
@@ -83,7 +83,7 @@ impl Bar {
 fn follow((key, item): (&'static str, Bounds<Pixels>), scroll: &ScrollHandle, placed: &Cell<Placed>, window: &mut Window) {
     let (view, mut offset) = (scroll.bounds(), scroll.offset());
     // A wheel scroll moves neither; it stays the user's.
-    let now = Some((key, view.size.width, item.left() - view.left() - offset.x));
+    let now = Some((key, view.size.width, item.left() - view.left() - offset.x, item.size.width));
     if placed.get() == now {
         return;
     }

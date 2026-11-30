@@ -82,7 +82,7 @@ pub struct Panel {
     /// The selection's formats and places.
     pub(crate) decimals: Option<sheet::Decimals>,
     /// What that read saw; a step refuses any other.
-    pub(crate) seen: Option<crate::cells::Seen>,
+    pub(crate) seen: Option<decimals::Shown>,
     /// The kernel's font families.
     pub(crate) fonts: Vec<SharedString>,
     /// The line the border buttons draw.
@@ -182,7 +182,7 @@ impl Panel {
             &shown.doc,
             |worker, doc| {
                 let json = worker.values(doc, sheet::NUMBER)?;
-                Ok((sheet::number_format(&json)?, sheet::decimals(&json)?, crate::cells::seen(worker, doc)?))
+                Ok((sheet::number_format(&json)?, sheet::decimals(&json)?, (worker.now(doc)?, sheet::marks(&json)?)))
             },
             move |panel: &mut Self, read, cx| {
                 panel.reading = false;

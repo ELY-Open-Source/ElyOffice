@@ -1,0 +1,42 @@
+From: Ely Office
+Subject: Calc: the number format read names the marked ranges
+
+- Ely's toolbar decides whether Increase and Decrease Decimal may
+  run from one .uno:NumberFormatCode read; a press must act on the
+  selection that read saw. .uno:SelectedRange counts the filled
+  cells and returns the first row's text, too heavy to run on every
+  cursor move, and gives nothing for a multiple selection, while a
+  sheet switch moves no revision.
+- The read now adds "marks", the marked ranges as absolute 3D
+  references (the cursor cell when nothing is marked). Ely compares
+  it, with the document revision, before stepping.
+
+diff --git a/sc/source/ui/unoobj/docuno.cxx b/sc/source/ui/unoobj/docuno.cxx
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -128,6 +128,7 @@
+ #include <markdata.hxx>
+ #include <patattr.hxx>
+ #include <miscuno.hxx>
++#include <rangelst.hxx>
+ #include <nameuno.hxx>
+ #include <notesuno.hxx>
+ #include <optuno.hxx>
+@@ -1015,5 +1016,15 @@ void lcl_NumberFormat(tools::JsonWriter& rJson, ScDocument& rDoc, const ScAddres
+     bool bThousand, bRed;
+     sal_uInt16 nPrecision, nLeading;
+     pFormatter->GetFormatSpecialInfo(nIndex, bThousand, bRed, nPrecision, nLeading);
+     rJson.put("decimals", static_cast<sal_Int32>(nPrecision));
++    // A decimal step checks the selection this read saw.
++    ScMarkData aMark(rViewData.GetMarkData());
++    aMark.MarkToMulti();
++    ScRangeList aMarks;
++    aMark.FillRangeListWithMarks(&aMarks, false);
++    if (aMarks.empty())
++        aMarks.push_back(ScRange(rPos));
++    OUString aText;
++    aMarks.Format(aText, ScRefFlags::RANGE_ABS_3D, rDoc);
++    rJson.put("marks", aText);
+ }
+
+ /// The shown sheet's conditional formats.

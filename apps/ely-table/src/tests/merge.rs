@@ -82,15 +82,22 @@ fn a_merge_refuses_a_selection_that_moved() {
     });
     settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
     assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "the asked merge refuses E7:F7");
-    // An edit inside the asked range, the selection unmoved.
-    go(&mut cx, &book, "E5:F5");
+    // A second-row edit leaves the selection's summary as it was.
+    for (at, text) in [("E6", "1"), ("F6", "2")] {
+        go(&mut cx, &book, at);
+        update(&mut cx, &book, |book, cx| book.run_active("cell.enter", &[text], cx));
+    }
+    go(&mut cx, &book, "E5:F6");
     update(&mut cx, &book, |book, cx| book.merge(book.core.active(), cx));
     let asked = dialog_read(&mut cx, &book);
     cx.update(|app| {
         let book = book.read(app);
         let mut worker = book.core.worker.lock().expect("the worker lock");
-        worker.run(&book.core.tabs[0].doc, "cell.set", &["Sheet1!F5", "9"]).expect("F5 set");
+        worker.run(&book.core.tabs[0].doc, "cell.set", &["Sheet1!F6", "3"]).expect("F6 set");
     });
+    let edited = seen(&mut cx, &book);
+    assert_eq!(edited.1, asked.1, "the summary cannot tell the edit");
+    assert!(edited.0.newer_than(&asked.0), "the revision can");
     update(&mut cx, &book, |book, cx| {
         book.dialog = None;
         book.merge_read(tab, asked, "true", cx);

@@ -8,6 +8,9 @@ use gpui::{AnyElement, App, Context, InteractiveElement as _, IntoElement, Paren
 use super::{Panel, symbol::symbol};
 use crate::book::Book;
 
+/// The revision and marked ranges a read saw.
+pub(crate) type Shown = (ely_lok::Doc, String);
+
 /// Kinds ChangeNumFmtDecimals steps (viewfunc.cxx).
 const STEPPED: [&str; 7] = ["general", "number", "currency", "percent", "scientific", "time", "datetime"];
 
@@ -75,17 +78,17 @@ enum Refused {
 
 impl Book {
     /// Steps the decimals `read` showed, where the worker agrees.
-    pub(crate) fn step_decimals(&mut self, up: bool, read: crate::cells::Seen, cx: &mut Context<Self>) {
+    pub(crate) fn step_decimals(&mut self, up: bool, read: Shown, cx: &mut Context<Self>) {
         let Some(tab) = self.core.active() else {
             return self.run_active(step(up).0, &[], cx);
         };
         self.write_in(
             tab,
             move |worker, doc| {
-                if crate::cells::seen(worker, doc)? != read {
+                let json = worker.values(doc, sheet::NUMBER)?;
+                if (worker.now(doc)?, sheet::marks(&json)?) != read {
                     return Ok(Some(Refused::Changed));
                 }
-                let json = worker.values(doc, sheet::NUMBER)?;
                 let (_, kind) = sheet::number_format(&json)?;
                 if let Some(why) = refusal(&kind, sheet::decimals(&json)?, up) {
                     return Ok(Some(Refused::Why(why)));

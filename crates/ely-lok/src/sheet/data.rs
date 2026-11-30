@@ -68,6 +68,11 @@ pub fn decimals(json: &str) -> io::Result<Decimals> {
     Ok(Decimals { mixed: flag(&value, "mixed")?, places })
 }
 
+/// The marked ranges `.uno:NumberFormatCode` saw, with their sheets (0190).
+pub fn marks(json: &str) -> io::Result<String> {
+    text(&parse(json, "number format")?, "marks")
+}
+
 /// The query for a cell's filter entries or choices.
 pub fn cell_query(base: &str, column: u32, row: u32) -> String {
     format!("{base}?col={column}&row={row}")
