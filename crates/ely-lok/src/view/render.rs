@@ -353,10 +353,21 @@ impl LokView {
             if let Some(((_, before, _, _), _)) = self.shown.filter(|&((_, y, _, _), was)| was == scale && sy != y) {
                 self.heading = (sy - before).signum();
             }
+            let grew = self.doc.is_sheet()
+                && self.shown.is_some_and(|(prev, _)| {
+                    let (right, bottom) = (visible.0.saturating_add(visible.2), visible.1.saturating_add(visible.3));
+                    let (was_right, was_bottom) = (prev.0.saturating_add(prev.2), prev.1.saturating_add(prev.3));
+                    (right > self.doc_size.0 && right > was_right) || (bottom > self.doc_size.1 && bottom > was_bottom)
+                });
+            let urgent = self.shown.is_none_or(|(_, was)| was != scale) || grew;
             self.shown = Some((visible, scale));
             self.filling.get_or_insert_with(std::time::Instant::now);
             self.failed.clear();
-            self.send(input::Input::Visible(visible, scale));
+            if urgent {
+                self.send(input::Input::Visible(visible, scale));
+            } else {
+                self.lane.queue_visible(visible, scale);
+            }
         }
         let side = px(geom.px_of(TILE_TWIPS));
         let at = |vx: i32, vy: i32| {

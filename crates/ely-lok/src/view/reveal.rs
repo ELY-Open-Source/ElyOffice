@@ -53,6 +53,9 @@ impl LokView {
         self.on_screen.clear();
         self.filling = None;
         wanted(&self.wanted).1.clear();
+        if self.lane.clear_visible() {
+            self.shown = None;
+        }
     }
 
     /// Repaints and reports, unless shown tiles are on their way.
