@@ -162,18 +162,23 @@ impl RenderOnce for Shell {
                 .into_any_element(),
             None => tabs.into_any_element(),
         });
+        // Menus share the title row; presses on them never drag.
+        let menus = self.main.then(|| menu_bar(cx)).flatten().map(|menus| {
+            div()
+                .id("title-menus")
+                .debug_selector(|| "title-menus".into())
+                .occlude()
+                .child(menus)
+        });
+        let bar = TitleBar::new("titlebar").title(self.title).children(menus);
+        let bar = match self.main.then(|| crate::updates::updater(cx)).flatten() {
+            Some(updates) => bar.action(updates),
+            None => bar,
+        };
         let header = div()
             .flex()
             .flex_col()
-            .child(
-                div()
-                    .debug_selector(|| "shell-title".into())
-                    .child(match self.main.then(|| crate::updates::updater(cx)).flatten() {
-                        Some(updates) => TitleBar::new("titlebar").title(self.title).action(updates),
-                        None => TitleBar::new("titlebar").title(self.title),
-                    }),
-            )
-            .children(self.main.then(|| menu_bar(cx)).flatten())
+            .child(div().debug_selector(|| "shell-title".into()).child(bar))
             .children(tab_row)
             .children(self.toolbar);
         let chosen = (crate::settings::panels::shown(true, cx), crate::settings::panels::shown(false, cx));

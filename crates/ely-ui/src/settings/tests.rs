@@ -347,17 +347,21 @@ fn only_the_main_window_carries_menus_and_updates(cx: &mut TestAppContext) {
         cx.set_menus(menus);
     });
     let main = cx.add_window(|_, cx| Main(cx.focus_handle()));
-    let menus = below_title(cx, main.into());
+    assert_eq!(below_title(cx, main.into()), gpui::px(0.0), "menus add no row");
+    let mut shown = gpui::VisualTestContext::from_window(main.into(), cx);
+    let title = shown.debug_bounds("shell-title").expect("a title bar");
     // macOS keeps menus in the system bar.
-    match cfg!(target_os = "macos") {
-        true => assert_eq!(menus, gpui::px(0.0), "no menu row on macOS"),
-        false => assert!(menus > gpui::px(0.0), "the main window shows the menus"),
+    let menus = shown.debug_bounds("title-menus");
+    assert_eq!(menus.is_none(), cfg!(target_os = "macos"), "menus in the title bar off macOS");
+    if let Some(menus) = menus {
+        assert!(menus.top() >= title.top() && menus.bottom() <= title.bottom(), "{menus:?} in {title:?}");
     }
     cx.update(crate::updates::offer_for_tests);
     let main = cx.add_window(|_, cx| Main(cx.focus_handle()));
-    assert_eq!(below_title(cx, main.into()), menus, "the update is no bar");
+    assert_eq!(below_title(cx, main.into()), gpui::px(0.0), "the update is no bar");
     let mut shown = gpui::VisualTestContext::from_window(main.into(), cx);
     assert!(shown.debug_bounds("update-button").is_some(), "the title bar offers the update");
+    assert!(cfg!(target_os = "macos") || shown.debug_bounds("title-menus").is_some(), "menus beside the update");
     let settings = cx.add_window(|window, cx| SettingsView::new(AppId::Mark, window, cx));
     assert_eq!(below_title(cx, settings.into()), gpui::px(0.0), "settings repeats neither");
     let mut shown = gpui::VisualTestContext::from_window(settings.into(), cx);
