@@ -54,7 +54,7 @@
 - 对照：取 LibreOffice 26.2.6.3 各语言的界面译文（`officecfg/…/UI.po`），凡 Ely 的英文标签与其 `msgid` 相同（去掉快捷键记号与省略号、不超过四个词）的，比两边的译文。不同的各条里，保存、另存为、导出、删除、撤销、重做、取消、发送一类会动数据的命令逐条看过：都是同义的不同写法（如 fr `Supprimer la ligne` 与 `Supprimer ligne`，ko `실행 취소` 与 `실행취소`），没有把一个命令译成另一个命令的。
 - 相混：英文分开的十三个命令（Save、Save As…、Save a Copy…、Export…、Don't Save、Discard、Delete、Undo、Redo、Send、Keep Mine、Reload from Disk、Rename），每种语言里译文两两不同。
 - 不一：同一个命令在不同应用里应是同一个词。查出五处并改一：ja 的“剪切”在 ElyMark 为 `カット`、别处为 `切り取り`；ko 的“剪切”“粘贴”在 ElyMark 为 `오려두기`、`붙이기`，别处为 `잘라내기`、`붙여넣기`；ja、ko 的“重命名”各有两种写法。都取 LibreOffice 与本项目别处所用的那个。
-- 两条规则由 `i18n/wording_tests.rs` 守住（七种非英文目录都查）：改回任一处即败。
+- 两条规则由 `i18n/wording_tests.rs` 守住（八种非英文目录都查）：改回任一处即败。
 - 机器核对查不出语气、搭配与整句是否自然，这要母语者。
 
 ### 整句提示的对照（R18.6 第 2 轮）

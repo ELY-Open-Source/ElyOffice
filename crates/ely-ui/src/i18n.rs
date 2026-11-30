@@ -18,6 +18,9 @@ mod spanish_tests;
 mod ja;
 #[cfg(test)]
 mod japanese_tests;
+#[cfg(test)]
+mod traditional_chinese_tests;
+mod zh_tw;
 mod calc;
 mod data;
 mod doc;
@@ -202,8 +205,15 @@ const ZH_CN: &[(&str, &str)] = &[
 
 /// The listed language of `tag`'s primary subtag; else en-US.
 pub fn resolve(tag: &str) -> &'static str {
-    let primary = |tag: &str| tag.split(['-', '_', '.', '@']).next().unwrap_or_default().to_ascii_lowercase();
-    LANGUAGES.iter().find(|(listed, _)| primary(listed) == primary(tag)).map_or("en-US", |(listed, _)| listed)
+    let mut subtags = tag.split(['-', '_', '.', '@']).map(str::to_ascii_lowercase);
+    let primary = subtags.next().unwrap_or_default();
+    if primary == "zh" {
+        // Hant, TW, HK and MO read as Traditional.
+        let rest: Vec<String> = subtags.collect();
+        let has = |names: &[&str]| rest.iter().any(|subtag| names.contains(&subtag.as_str()));
+        return if has(&["hant", "tw", "hk", "mo"]) && !has(&["hans"]) { "zh-TW" } else { "zh-CN" };
+    }
+    LANGUAGES.iter().find(|(listed, _)| listed.split('-').next() == Some(primary.as_str())).map_or("en-US", |(listed, _)| listed)
 }
 
 /// Installs the catalogs and resolves the locale.
@@ -218,7 +228,7 @@ pub fn install(cx: &mut App) {
 pub fn install_as(locale: &'static str, cx: &mut App) {
     #[cfg(target_os = "windows")]
     gpui_windows::set_text_language(locale);
-    let [en, zh, es, ja, ko, vi, fr, de] = catalogs();
+    let [en, zh, es, ja, ko, vi, fr, zh_tw, de] = catalogs();
     cx.set_global(
         I18n::new(locale)
             .catalog("en-US", &en)
@@ -228,6 +238,7 @@ pub fn install_as(locale: &'static str, cx: &mut App) {
             .catalog("ko-KR", &ko)
             .catalog("vi-VN", &vi)
             .catalog("fr-FR", &fr)
+            .catalog("zh-TW", &zh_tw)
             .catalog("de-DE", &de),
     );
 }
@@ -312,8 +323,8 @@ const ZH_MODULES: [&[(&str, &str)]; 35] = [
 ];
 
 /// Every language's catalog, every module's messages.
-fn catalogs() -> [Catalog; 8] {
-    [EN_MODULES, ZH_MODULES, es::ES, ja::JA, ko::KO, vi::VI, fr::FR, de::DE].map(|modules| modules.iter().flat_map(|module| module.iter().copied()).collect())
+fn catalogs() -> [Catalog; 9] {
+    [EN_MODULES, ZH_MODULES, es::ES, ja::JA, ko::KO, vi::VI, fr::FR, zh_tw::ZH_TW, de::DE].map(|modules| modules.iter().flat_map(|module| module.iter().copied()).collect())
 }
 
 /// `ELY_LOCALE`, then the language setting, then the system's.
@@ -453,9 +464,12 @@ mod tests {
     }
 
     #[test]
-    fn zh_variants_pick_zh_cn_others_pick_en() {
-        for tag in ["zh-CN", "zh-Hans", "zh", "ZH-TW", "zh_CN"] {
+    fn zh_variants_pick_their_script_others_pick_en() {
+        for tag in ["zh-CN", "zh-Hans", "zh", "zh_CN", "zh-SG", "zh-Hans-TW"] {
             assert_eq!(resolve(tag), "zh-CN", "{tag}");
+        }
+        for tag in ["zh-TW", "ZH-TW", "zh_TW.UTF-8", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW"] {
+            assert_eq!(resolve(tag), "zh-TW", "{tag}");
         }
         for tag in ["en", "en-US", "it", "", "x9!", "zhx"] {
             assert_eq!(resolve(tag), "en-US", "{tag}");
@@ -465,11 +479,14 @@ mod tests {
     #[gpui::test]
     fn every_listed_language_has_its_catalog(cx: &mut gpui::TestAppContext) {
         let primaries: BTreeSet<_> = LANGUAGES.iter().map(|(tag, _)| tag.split('-').next()).collect();
-        assert_eq!(primaries.len(), LANGUAGES.len(), "the system's language picks one");
+        // Chinese is listed twice; a bare zh picks Simplified.
+        assert_eq!(primaries.len(), LANGUAGES.len() - 1, "the system's language picks one");
         cx.update(|cx| {
             for (tag, _) in LANGUAGES {
                 assert_eq!(resolve(tag), tag);
-                assert_eq!(resolve(tag.split('-').next().unwrap()), tag);
+                if tag != "zh-TW" {
+                    assert_eq!(resolve(tag.split('-').next().unwrap()), tag);
+                }
                 super::install_as(tag, cx);
                 assert_eq!(cx.global::<I18n>().locale().tag, tag);
                 super::text(cx, "settings.language", &[]);

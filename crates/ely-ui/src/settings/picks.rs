@@ -86,7 +86,7 @@ pub(super) fn doc_zoom(stored: DocZoom, cx: &App) -> Select {
 }
 
 /// Languages no native speaker has proofread yet.
-const PREVIEW: [&str; 6] = ["de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "vi-VN"];
+const PREVIEW: [&str; 7] = ["de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "vi-VN", "zh-TW"];
 
 /// System, then each language in its own name.
 pub(super) fn languages(cx: &App) -> Vec<Choice> {

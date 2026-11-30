@@ -1,0 +1,28 @@
+//! Traditional Chinese mail_organize messages.
+
+pub(super) const ZH_TW: &[(&str, &str)] = &[
+    ("mail.act.read", "標為已讀"),
+    ("mail.act.unread", "標為未讀"),
+    ("mail.act.flag", "標記"),
+    ("mail.act.unflag", "取消標記"),
+    ("mail.act.archive", "封存"),
+    ("mail.act.delete", "刪除"),
+    ("mail.act.restore", "移回收件匣"),
+    ("mail.act.move", "移到"),
+    ("mail.organize.failed", "未改動：{error}"),
+    ("mail.organize.dropped", "{n} 項改動未能在伺服器上完成，已撤回：{reason}"),
+    ("mail.organize.dropped.one", "1 項改動未能在伺服器上完成，已撤回：{reason}"),
+    ("mail.organize.gone", "伺服器上已沒有這封郵件"),
+    ("mail.organize.renumbered", "伺服器重建了這個資料夾"),
+    ("mail.organize.unsupported", "伺服器不支援 {name}"),
+    ("mail.organize.unplaced", "伺服器移動了郵件，卻未告知移到何處"),
+    ("mail.organize.vanished", "伺服器上已沒有資料夾 {name}"),
+    ("mail.erase.title", "永久刪除 {n} 封郵件？"),
+    ("mail.erase.title.one", "永久刪除這封郵件？"),
+    ("mail.erase.message", "本機與伺服器上都無法恢復。"),
+    ("mail.erase.go", "永久刪除"),
+    ("mail.sync.waiting", "改動"),
+    ("mail.sync.waiting_value", "本機的 {n} 項改動等待同步到伺服器"),
+    ("mail.sync.waiting_value.one", "本機的 1 項改動等待同步到伺服器"),
+    ("mail.sync.waiting_none", "改動都已同步到伺服器"),
+];

@@ -1,0 +1,27 @@
+//! Traditional Chinese mail_migrate messages.
+
+pub(super) const ZH_TW: &[(&str, &str)] = &[
+    ("mail.boxes.imported", "{name}（本機）"),
+    ("mail.eml.save", "另存新檔 EML…"),
+    ("mail.eml.title", "郵件檔案"),
+    ("mail.eml.unread", "郵件檔案讀不出"),
+    ("mail.eml.unopened", "郵件檔案沒能開啟：{error}"),
+    ("mail.eml.unsaved", "郵件沒能儲存：{error}"),
+    ("mail.eml.saved", "已存到 {path}"),
+    ("mail.eml.incomplete", "這封郵件還沒全部下載，正在下載；下載完再另存。"),
+    ("mail.eml.pictures", "郵件檔案裡的 {n} 張網路圖片不載入。"),
+    ("mail.mbox.import", "匯入 MBOX…"),
+    ("mail.mbox.importing", "正在匯入「{name}」…"),
+    ("mail.mbox.imported", "已匯入 {n} 封郵件到本機的「{name}」"),
+    ("mail.mbox.imported.one", "已匯入 1 封郵件到本機的「{name}」"),
+    ("mail.mbox.unimported", "MBOX 檔案沒能匯入：{error}"),
+    ("mail.mbox.export", "匯出為 MBOX…"),
+    ("mail.mbox.unexported", "資料夾沒能匯出：{error}"),
+    ("mail.mbox.partial", "{n} 封郵件未匯出：只有郵件標頭、附件未下載，或含 mbox 換行會改壞的原始二進位制內容。"),
+    ("mail.mbox.partial.one", "1 封郵件未匯出：只有郵件標頭、附件未下載，或含 mbox 換行會改壞的原始二進位制內容。"),
+    ("mail.mbox.remove", "刪除匯入的資料夾…"),
+    ("mail.mbox.remove_title", "刪除「{name}」？"),
+    ("mail.mbox.remove_message", "其中的郵件從本機刪去。伺服器上沒有它們。"),
+    ("mail.mbox.remove_go", "刪除"),
+    ("mail.mbox.unremoved", "資料夾沒能刪除：{error}"),
+];

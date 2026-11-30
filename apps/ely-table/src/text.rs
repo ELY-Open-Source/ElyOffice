@@ -108,6 +108,7 @@ fn scan(bytes: &[u8], how: &Import) -> Scan {
 pub(crate) fn legacy_encoding(locale: &str) -> Encoding {
     match locale {
         "zh-CN" => Encoding::Gb18030,
+        "zh-TW" => Encoding::Big5,
         "ja-JP" => Encoding::ShiftJis,
         "ko-KR" => Encoding::Windows949,
         "vi-VN" => Encoding::Windows1258,
@@ -331,6 +332,7 @@ mod tests {
             ("ko-KR", Encoding::Windows949),
             ("vi-VN", Encoding::Windows1258),
             ("zh-CN", Encoding::Gb18030),
+            ("zh-TW", Encoding::Big5),
         ];
         let listed: Vec<_> = ely_platform::settings::LANGUAGES.iter().map(|(tag, _)| *tag).collect();
         assert_eq!(pages.map(|(tag, _)| tag).to_vec(), listed, "a new language picks its page");

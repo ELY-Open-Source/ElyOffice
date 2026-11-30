@@ -1,6 +1,7 @@
 ; English first: other system languages get it.
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
+!insertmacro MUI_LANGUAGE "TradChinese"
 !insertmacro MUI_LANGUAGE "SpanishInternational"
 !insertmacro MUI_LANGUAGE "French"
 !insertmacro MUI_LANGUAGE "German"
@@ -10,6 +11,7 @@
 
 LangString Where ${LANG_ENGLISH} "New apps each go in their own folder inside this one; installed apps update where they are."
 LangString Where ${LANG_SIMPCHINESE} "新装的应用各放在此文件夹下自己的子文件夹里；已装的应用在原处升级。"
+LangString Where ${LANG_TRADCHINESE} "新裝的應用程式各放在此資料夾下自己的子資料夾裡；已裝的應用程式在原處升級。"
 LangString Where ${LANG_SPANISHINTERNATIONAL} "Cada aplicación nueva va en su propia subcarpeta de esta carpeta; las ya instaladas se actualizan donde están."
 LangString Where ${LANG_FRENCH} "Chaque nouvelle application va dans son propre sous-dossier ; les applications installées sont mises à jour sur place."
 LangString Where ${LANG_GERMAN} "Neue Apps kommen jeweils in einen eigenen Unterordner; installierte Apps werden an ihrem Ort aktualisiert."
@@ -19,6 +21,7 @@ LangString Where ${LANG_VIETNAMESE} "Mỗi ứng dụng mới nằm trong một 
 
 LangString DeleteData ${LANG_ENGLISH} "Also delete the cache, accounts and local history of the apps you remove? Your documents stay."
 LangString DeleteData ${LANG_SIMPCHINESE} "同时删除卸下的应用的缓存、账号与本地历史吗？你的文档不受影响。"
+LangString DeleteData ${LANG_TRADCHINESE} "同時刪除卸下的應用程式的快取、帳號與本地歷史嗎？你的文件不受影響。"
 LangString DeleteData ${LANG_SPANISHINTERNATIONAL} "¿Eliminar también la caché, las cuentas y el historial local de las aplicaciones que quita? Sus documentos se conservan."
 LangString DeleteData ${LANG_FRENCH} "Supprimer aussi le cache, les comptes et l’historique local des applications retirées ? Vos documents sont conservés."
 LangString DeleteData ${LANG_GERMAN} "Auch Cache, Konten und lokalen Verlauf der entfernten Apps löschen? Ihre Dokumente bleiben erhalten."
@@ -28,6 +31,7 @@ LangString DeleteData ${LANG_VIETNAMESE} "Xóa cả bộ nhớ đệm, tài kho�
 
 LangString Busy ${LANG_ENGLISH} "A file of $AppName is in use; nothing was changed. Close $AppName and try again:"
 LangString Busy ${LANG_SIMPCHINESE} "$AppName 的文件正被占用，未作任何改动。请关闭 $AppName 后重试："
+LangString Busy ${LANG_TRADCHINESE} "$AppName 的檔案正被佔用，未作任何改動。請關閉 $AppName 後重試："
 LangString Busy ${LANG_SPANISHINTERNATIONAL} "Un archivo de $AppName está en uso; no se cambió nada. Cierre $AppName y vuelva a intentarlo:"
 LangString Busy ${LANG_FRENCH} "Un fichier de $AppName est en cours d’utilisation ; rien n’a été modifié. Fermez $AppName et réessayez :"
 LangString Busy ${LANG_GERMAN} "Eine Datei von $AppName wird verwendet; nichts wurde geändert. Schließen Sie $AppName und versuchen Sie es erneut:"
@@ -37,6 +41,7 @@ LangString Busy ${LANG_VIETNAMESE} "Một tệp của $AppName đang được s�
 
 LangString Stuck ${LANG_ENGLISH} "Could not put the old files back; they are in:"
 LangString Stuck ${LANG_SIMPCHINESE} "旧版的文件放回原处失败，留在："
+LangString Stuck ${LANG_TRADCHINESE} "舊版的檔案放回原處失敗，留在："
 LangString Stuck ${LANG_SPANISHINTERNATIONAL} "No se pudieron restaurar los archivos anteriores; están en:"
 LangString Stuck ${LANG_FRENCH} "Impossible de remettre les anciens fichiers en place ; ils se trouvent dans :"
 LangString Stuck ${LANG_GERMAN} "Die alten Dateien konnten nicht zurückgelegt werden; sie befinden sich in:"
@@ -46,6 +51,7 @@ LangString Stuck ${LANG_VIETNAMESE} "Không thể đưa các tệp cũ về ch�
 
 LangString Left ${LANG_ENGLISH} "The new version is installed; the old files could not be deleted from:"
 LangString Left ${LANG_SIMPCHINESE} "新版已装好，旧版的文件删不掉，留在："
+LangString Left ${LANG_TRADCHINESE} "新版已裝好，舊版的檔案刪不掉，留在："
 LangString Left ${LANG_SPANISHINTERNATIONAL} "La nueva versión está instalada; no se pudieron eliminar los archivos anteriores de:"
 LangString Left ${LANG_FRENCH} "La nouvelle version est installée ; les anciens fichiers n’ont pas pu être supprimés de :"
 LangString Left ${LANG_GERMAN} "Die neue Version ist installiert; die alten Dateien konnten nicht gelöscht werden aus:"
@@ -55,6 +61,7 @@ LangString Left ${LANG_VIETNAMESE} "Đã cài phiên bản mới; không thể x
 
 LangString NoList ${LANG_ENGLISH} "No install list for $AppName found; nothing was deleted:"
 LangString NoList ${LANG_SIMPCHINESE} "找不到 $AppName 的安装清单，未删除任何文件："
+LangString NoList ${LANG_TRADCHINESE} "找不到 $AppName 的安裝清單，未刪除任何檔案："
 LangString NoList ${LANG_SPANISHINTERNATIONAL} "No se encontró la lista de instalación de $AppName; no se eliminó nada:"
 LangString NoList ${LANG_FRENCH} "Liste d’installation de $AppName introuvable ; rien n’a été supprimé :"
 LangString NoList ${LANG_GERMAN} "Keine Installationsliste für $AppName gefunden; nichts wurde gelöscht:"
@@ -64,6 +71,7 @@ LangString NoList ${LANG_VIETNAMESE} "Không tìm thấy danh sách cài đặt 
 
 LangString Taken ${LANG_ENGLISH} "A file $AppName did not install is in the way; nothing was changed:"
 LangString Taken ${LANG_SIMPCHINESE} "安装位置已有不属于 $AppName 的文件，未作任何改动："
+LangString Taken ${LANG_TRADCHINESE} "安裝位置已有不屬於 $AppName 的檔案，未作任何改動："
 LangString Taken ${LANG_SPANISHINTERNATIONAL} "Un archivo que $AppName no instaló está ocupando su lugar; no se cambió nada:"
 LangString Taken ${LANG_FRENCH} "Un fichier que $AppName n’a pas installé bloque l’emplacement ; rien n’a été modifié :"
 LangString Taken ${LANG_GERMAN} "Eine Datei, die $AppName nicht installiert hat, ist im Weg; nichts wurde geändert:"
@@ -73,6 +81,7 @@ LangString Taken ${LANG_VIETNAMESE} "Có một tệp không do $AppName cài đ�
 
 LangString Types ${LANG_ENGLISH} "$AppName is installed, but its file types could not be registered; Open With will not list it:"
 LangString Types ${LANG_SIMPCHINESE} "$AppName 已装好，但文件类型登记失败，“打开方式”里没有它："
+LangString Types ${LANG_TRADCHINESE} "$AppName 已裝好，但檔案類型登記失敗，「開啟方式」裡沒有它："
 LangString Types ${LANG_SPANISHINTERNATIONAL} "$AppName está instalado, pero no se pudieron registrar sus tipos de archivo; no aparecerá en «Abrir con»:"
 LangString Types ${LANG_FRENCH} "$AppName est installé, mais ses types de fichiers n’ont pas pu être enregistrés ; il n’apparaîtra pas dans « Ouvrir avec » :"
 LangString Types ${LANG_GERMAN} "$AppName ist installiert, aber seine Dateitypen konnten nicht registriert werden; es fehlt unter „Öffnen mit“:"
@@ -82,6 +91,7 @@ LangString Types ${LANG_VIETNAMESE} "Đã cài $AppName, nhưng không thể đ�
 
 LangString Untyped ${LANG_ENGLISH} "$AppName is uninstalled, but its file type registration could not be removed from:"
 LangString Untyped ${LANG_SIMPCHINESE} "$AppName 已卸下，但文件类型的登记删不掉，仍留在："
+LangString Untyped ${LANG_TRADCHINESE} "$AppName 已卸下，但檔案類型的登記刪不掉，仍留在："
 LangString Untyped ${LANG_SPANISHINTERNATIONAL} "$AppName está desinstalado, pero no se pudo quitar el registro de sus tipos de archivo de:"
 LangString Untyped ${LANG_FRENCH} "$AppName est désinstallé, mais l’enregistrement de ses types de fichiers n’a pas pu être supprimé de :"
 LangString Untyped ${LANG_GERMAN} "$AppName ist deinstalliert, aber die Registrierung seiner Dateitypen konnte nicht entfernt werden aus:"
@@ -91,6 +101,7 @@ LangString Untyped ${LANG_VIETNAMESE} "Đã gỡ $AppName, nhưng không thể x
 
 LangString Entry ${LANG_ENGLISH} "The Ely Office uninstaller or its entry could not be written; the install stopped:"
 LangString Entry ${LANG_SIMPCHINESE} "Ely Office 的卸载程序或其登记写不进，安装已停止："
+LangString Entry ${LANG_TRADCHINESE} "Ely Office 的解除安裝程式或其登記寫不進，安裝已停止："
 LangString Entry ${LANG_SPANISHINTERNATIONAL} "No se pudo escribir el desinstalador de Ely Office o su registro; la instalación se detuvo:"
 LangString Entry ${LANG_FRENCH} "Impossible d’écrire le désinstalleur d’Ely Office ou son entrée ; l’installation s’est arrêtée :"
 LangString Entry ${LANG_GERMAN} "Das Deinstallationsprogramm von Ely Office oder sein Eintrag konnte nicht geschrieben werden; die Installation wurde abgebrochen:"
@@ -100,6 +111,7 @@ LangString Entry ${LANG_VIETNAMESE} "Không thể ghi trình gỡ cài đặt El
 
 LangString Keyed ${LANG_ENGLISH} "The files of $AppName are installed, but its shortcut or entry could not be written; the install stopped:"
 LangString Keyed ${LANG_SIMPCHINESE} "$AppName 的文件已装好，但快捷方式或登记写不进，安装已停止："
+LangString Keyed ${LANG_TRADCHINESE} "$AppName 的檔案已裝好，但捷徑或登記寫不進，安裝已停止："
 LangString Keyed ${LANG_SPANISHINTERNATIONAL} "Los archivos de $AppName están instalados, pero no se pudo escribir su acceso directo o su registro; la instalación se detuvo:"
 LangString Keyed ${LANG_FRENCH} "Les fichiers de $AppName sont installés, mais son raccourci ou son entrée n’a pas pu être écrit ; l’installation s’est arrêtée :"
 LangString Keyed ${LANG_GERMAN} "Die Dateien von $AppName sind installiert, aber die Verknüpfung oder der Eintrag konnte nicht geschrieben werden; die Installation wurde abgebrochen:"
@@ -109,6 +121,7 @@ LangString Keyed ${LANG_VIETNAMESE} "Đã cài các tệp của $AppName, nhưng
 
 LangString Unread ${LANG_ENGLISH} "The entry of $AppName cannot be read; stopped:"
 LangString Unread ${LANG_SIMPCHINESE} "$AppName 的登记读不出，已停止："
+LangString Unread ${LANG_TRADCHINESE} "$AppName 的登記讀不出，已停止："
 LangString Unread ${LANG_SPANISHINTERNATIONAL} "No se puede leer el registro de $AppName; se detuvo:"
 LangString Unread ${LANG_FRENCH} "Impossible de lire l’entrée de $AppName ; arrêt :"
 LangString Unread ${LANG_GERMAN} "Der Eintrag von $AppName kann nicht gelesen werden; abgebrochen:"
@@ -118,6 +131,7 @@ LangString Unread ${LANG_VIETNAMESE} "Không thể đọc mục đăng ký của
 
 LangString Unlinked ${LANG_ENGLISH} "The files of $AppName are installed, but it could not be linked to the shared kernel; the install stopped:"
 LangString Unlinked ${LANG_SIMPCHINESE} "$AppName 的文件已装好，但连不上共用的内核，安装已停止："
+LangString Unlinked ${LANG_TRADCHINESE} "$AppName 的檔案已裝好，但連不上共用的核心，安裝已停止："
 LangString Unlinked ${LANG_SPANISHINTERNATIONAL} "Los archivos de $AppName están instalados, pero no se pudo enlazar con el núcleo compartido; la instalación se detuvo:"
 LangString Unlinked ${LANG_FRENCH} "Les fichiers de $AppName sont installés, mais impossible de le relier au noyau partagé ; l’installation s’est arrêtée :"
 LangString Unlinked ${LANG_GERMAN} "Die Dateien von $AppName sind installiert, aber die Verbindung zum gemeinsamen Kernel ist fehlgeschlagen; die Installation wurde abgebrochen:"
@@ -127,6 +141,7 @@ LangString Unlinked ${LANG_VIETNAMESE} "Đã cài các tệp của $AppName, nh�
 
 LangString Alone ${LANG_ENGLISH} "Could not wait for another Ely Office setup to finish; nothing was changed:"
 LangString Alone ${LANG_SIMPCHINESE} "等不到另一个 Ely Office 安装程序结束，未作任何改动："
+LangString Alone ${LANG_TRADCHINESE} "等不到另一個 Ely Office 安裝程式結束，未作任何改動："
 LangString Alone ${LANG_SPANISHINTERNATIONAL} "No se pudo esperar a que termine otro instalador de Ely Office; no se cambió nada:"
 LangString Alone ${LANG_FRENCH} "Impossible d’attendre la fin d’une autre installation d’Ely Office ; rien n’a été modifié :"
 LangString Alone ${LANG_GERMAN} "Auf das Ende eines anderen Ely-Office-Setups konnte nicht gewartet werden; nichts wurde geändert:"
@@ -136,6 +151,7 @@ LangString Alone ${LANG_VIETNAMESE} "Không thể chờ trình cài đặt Ely O
 
 LangString Unkeyed ${LANG_ENGLISH} "$AppName is uninstalled, but its entry or shortcut could not be removed from:"
 LangString Unkeyed ${LANG_SIMPCHINESE} "$AppName 已卸下，但其登记或快捷方式删不掉，仍留在："
+LangString Unkeyed ${LANG_TRADCHINESE} "$AppName 已卸下，但其登記或捷徑刪不掉，仍留在："
 LangString Unkeyed ${LANG_SPANISHINTERNATIONAL} "$AppName está desinstalado, pero no se pudo quitar su registro o acceso directo de:"
 LangString Unkeyed ${LANG_FRENCH} "$AppName est désinstallé, mais son entrée ou son raccourci n’a pas pu être supprimé de :"
 LangString Unkeyed ${LANG_GERMAN} "$AppName ist deinstalliert, aber der Eintrag oder die Verknüpfung konnte nicht entfernt werden aus:"
@@ -145,6 +161,7 @@ LangString Unkeyed ${LANG_VIETNAMESE} "Đã gỡ $AppName, nhưng không thể x
 
 LangString Rooted ${LANG_ENGLISH} "Ely Office is installed elsewhere; it updates only there:"
 LangString Rooted ${LANG_SIMPCHINESE} "Ely Office 已装在别处，只能在原处更新："
+LangString Rooted ${LANG_TRADCHINESE} "Ely Office 已裝在別處，只能在原處更新："
 LangString Rooted ${LANG_SPANISHINTERNATIONAL} "Ely Office está instalado en otra carpeta y solo se actualiza allí:"
 LangString Rooted ${LANG_FRENCH} "Ely Office est installé ailleurs ; il ne peut être mis à jour qu’à cet emplacement :"
 LangString Rooted ${LANG_GERMAN} "Ely Office ist an einem anderen Ort installiert und wird nur dort aktualisiert:"
@@ -154,6 +171,7 @@ LangString Rooted ${LANG_VIETNAMESE} "Ely Office đã được cài ở nơi kh�
 
 LangString Unstopped ${LANG_ENGLISH} "The idle engines of Ely Office would not stop; nothing was changed:"
 LangString Unstopped ${LANG_SIMPCHINESE} "Ely Office 的空闲引擎停不下，未作任何改动："
+LangString Unstopped ${LANG_TRADCHINESE} "Ely Office 的空閒引擎停不下，未作任何改動："
 LangString Unstopped ${LANG_SPANISHINTERNATIONAL} "No se pudieron detener los motores en reposo de Ely Office; no se cambió nada:"
 LangString Unstopped ${LANG_FRENCH} "Impossible d’arrêter les moteurs en veille d’Ely Office ; rien n’a été modifié :"
 LangString Unstopped ${LANG_GERMAN} "Die Engines von Ely Office im Leerlauf ließen sich nicht beenden; nichts wurde geändert:"
@@ -163,6 +181,7 @@ LangString Unstopped ${LANG_VIETNAMESE} "Không thể dừng các bộ máy đan
 
 LangString Unwarmed ${LANG_ENGLISH} "Ely Office is installed, but its idle engines did not start; documents open slower:"
 LangString Unwarmed ${LANG_SIMPCHINESE} "Ely Office 已装好，但空闲引擎没起来，打开文档会慢一些："
+LangString Unwarmed ${LANG_TRADCHINESE} "Ely Office 已裝好，但空閒引擎沒起來，開啟文件會慢一些："
 LangString Unwarmed ${LANG_SPANISHINTERNATIONAL} "Ely Office está instalado, pero sus motores en reposo no arrancaron; los documentos se abrirán más lento:"
 LangString Unwarmed ${LANG_FRENCH} "Ely Office est installé, mais ses moteurs en veille n’ont pas démarré ; les documents s’ouvriront plus lentement :"
 LangString Unwarmed ${LANG_GERMAN} "Ely Office ist installiert, aber die Engines im Leerlauf sind nicht gestartet; Dokumente öffnen sich langsamer:"
@@ -172,6 +191,7 @@ LangString Unwarmed ${LANG_VIETNAMESE} "Đã cài Ely Office, nhưng các bộ m
 
 LangString Unrun ${LANG_ENGLISH} "Ely Office is installed, but its start at login could not be written or removed:"
 LangString Unrun ${LANG_SIMPCHINESE} "Ely Office 已装好，但登录后自启的登记写不进或删不掉："
+LangString Unrun ${LANG_TRADCHINESE} "Ely Office 已裝好，但登入後自動啟動的登記寫不進或刪不掉："
 LangString Unrun ${LANG_SPANISHINTERNATIONAL} "Ely Office está instalado, pero no se pudo escribir o quitar su inicio automático al iniciar sesión:"
 LangString Unrun ${LANG_FRENCH} "Ely Office est installé, mais son lancement à l’ouverture de session n’a pas pu être écrit ou supprimé :"
 LangString Unrun ${LANG_GERMAN} "Ely Office ist installiert, aber der Autostart bei der Anmeldung konnte nicht geschrieben oder entfernt werden:"

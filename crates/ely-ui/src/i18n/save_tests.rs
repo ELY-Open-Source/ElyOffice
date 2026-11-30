@@ -55,7 +55,7 @@ fn every_language_words_a_failed_save_without_paths(cx: &mut gpui::TestAppContex
     let folder = Worded::error(io::ErrorKind::PermissionDenied, "office.save.folder", &[("folder", "docs")]);
     let kinds = [io::ErrorKind::PermissionDenied, io::ErrorKind::StorageFull, io::ErrorKind::NotFound, io::ErrorKind::Other];
     cx.update(|cx| {
-        for tag in ["en-US", "zh-CN", "es-ES", "ja-JP", "ko-KR", "vi-VN", "fr-FR", "de-DE"] {
+        for tag in ["en-US", "zh-CN", "es-ES", "ja-JP", "ko-KR", "vi-VN", "fr-FR", "de-DE", "zh-TW"] {
             install_as(tag, cx);
             let mut said = vec![save_error(cx, &folder)];
             said.extend(kinds.map(|kind| save_error(cx, &io::Error::new(kind, "/home/u/docs/.tmpfOTKQT: os error"))));

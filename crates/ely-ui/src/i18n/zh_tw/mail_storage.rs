@@ -1,0 +1,27 @@
+//! Traditional Chinese mail_storage messages.
+
+pub(super) const ZH_TW: &[(&str, &str)] = &[
+    ("mail.storage.unread", "郵件的儲存讀不出：{error}"),
+    ("mail.storage.index", "郵件索引"),
+    ("mail.storage.index_hint", "帳號、資料夾、郵件標頭、草稿與寄件匣：{size}；搜尋：{search}"),
+    ("mail.storage.originals", "下載的郵件"),
+    ("mail.storage.originals_hint", "{size}。清理只放下伺服器上仍有的郵件，同步或開啟時重新下載；離線資料夾、POP3 與匯入的郵件不動。"),
+    ("mail.storage.forget", "清理…"),
+    ("mail.storage.forget_title", "清理下載的郵件？"),
+    ("mail.storage.forget_message", "IMAP 伺服器上郵件的正文與附件從本機刪去，郵件標頭留著。近期的郵件下次同步時重新下載，較早的在開啟時下載。"),
+    ("mail.storage.forget_go", "清理"),
+    ("mail.storage.forgot", "放下了 {n} 封郵件"),
+    ("mail.storage.forgot.one", "放下了 1 封郵件"),
+    ("mail.storage.unforgotten", "郵件沒能清理：{error}"),
+    ("mail.storage.cap", "下載郵件的上限"),
+    ("mail.storage.cap_none", "不限"),
+    ("mail.storage.cap_hint", "超過上限時，最早下載的郵件放回只剩郵件標頭。離線資料夾與匯入的郵件不動。"),
+    ("mail.storage.cap_unread", "存下的上限讀不出，現不設上限：{error}"),
+    ("mail.storage.cap_unsaved", "上限沒能存下：{error}"),
+    ("mail.storage.untrimmed", "下載的郵件沒能按上限清理：{error}"),
+    ("mail.storage.all", "匯出全部郵件"),
+    ("mail.storage.all_hint", "每個資料夾寫成一個 MBOX 檔案，每個帳號一個資料夾。"),
+    ("mail.storage.export", "匯出…"),
+    ("mail.storage.exported", "匯出了 {n} 個資料夾；{left} 封郵件未匯出（沒有完整下載，或含原始二進位制內容）"),
+    ("mail.storage.exported.one", "匯出了 1 個資料夾；{left} 封郵件未匯出（沒有完整下載，或含原始二進位制內容）"),
+];

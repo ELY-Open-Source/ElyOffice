@@ -27,7 +27,7 @@ fn clean(said: &str) {
 #[gpui::test]
 fn every_language_says_why_without_paths(cx: &mut TestAppContext) {
     cx.update(|cx| {
-        for tag in ["en-US", "zh-CN", "es-ES", "ja-JP", "ko-KR", "vi-VN", "fr-FR", "de-DE"] {
+        for tag in ["en-US", "zh-CN", "es-ES", "ja-JP", "ko-KR", "vi-VN", "fr-FR", "de-DE", "zh-TW"] {
             ely_ui::i18n::install_as(tag, cx);
             for error in raw() {
                 let said = crate::reason::reason(cx, &error);

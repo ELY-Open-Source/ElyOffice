@@ -1,0 +1,26 @@
+//! Traditional Chinese analysis messages.
+
+pub(super) const ZH_TW: &[(&str, &str)] = &[
+    ("table.pivot.make", "樞紐分析表…"),
+    ("table.pivot.refresh", "重新整理樞紐分析表"),
+    ("table.pivot.title", "樞紐分析表"),
+    ("table.pivot.source", "源資料：{range}"),
+    ("table.pivot.unused", "不使用"),
+    ("table.pivot.rows", "列"),
+    ("table.pivot.columns", "欄"),
+    ("table.pivot.pages", "篩選"),
+    ("table.pivot.data", "值"),
+    ("table.pivot.sum", "加總"),
+    ("table.pivot.count", "計數"),
+    ("table.pivot.average", "平均值"),
+    ("table.pivot.max", "最大值"),
+    ("table.pivot.min", "最小值"),
+    ("table.pivot.other", "其他"),
+    ("table.pivot.function_of", "{field} 彙總方式"),
+    ("table.pivot.go", "建立"),
+    ("table.pivot.apply", "套用"),
+    ("table.pivot.headers", "每一欄都需要標題才能建立樞紐分析表。"),
+    ("table.pivot.none", "游標不在樞紐分析表中。"),
+    ("table.chart.make", "圖表…"),
+    ("table.chart.range", "資料範圍"),
+];
