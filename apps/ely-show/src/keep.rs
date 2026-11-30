@@ -39,8 +39,8 @@ pub struct Kept {
     saved: Marks,
     /// What the save under way holds; saved once it lands.
     saving: Marks,
-    /// The live slides the save's step wrote.
-    wrote: Arc<OnceLock<HashSet<u64>>>,
+    /// The live slides the save's step wrote, and when.
+    wrote: Arc<OnceLock<(ely_lok::Doc, HashSet<u64>)>>,
     /// Another program's zip comment, which saves keep.
     theirs: Option<Vec<u8>>,
 }
@@ -63,6 +63,16 @@ fn marks(extra: &Extra) -> Marks {
     (extra.scoreboards.clone(), extra.timers.clone())
 }
 
+/// What live slides hold; a gone slide's waits for undo.
+fn live_marks(extra: &Extra) -> Marks {
+    let (mut scores, mut timers) = marks(extra);
+    if let Some((_, live)) = &extra.live {
+        scores.retain(|slide, _| live.contains(slide));
+        timers.retain(|slide, _| live.contains(slide));
+    }
+    (scores, timers)
+}
+
 impl Deck {
     /// Reads what the opened file of tab `id` keeps.
     pub fn read_kept(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -71,6 +81,7 @@ impl Deck {
         };
         // The load's own step read them: nothing moved since.
         tab.extra.slide_ids = tab.parts.clone();
+        tab.extra.live = Some((tab.doc.clone(), tab.parts.iter().copied().collect()));
         let Some(path) = tab.session.path().map(Path::to_path_buf) else {
             return;
         };
@@ -125,38 +136,40 @@ impl Deck {
         self.read_for_tab(
             id,
             &doc,
-            |worker, doc| doc.slide_ids(worker),
+            |worker, doc| Ok((worker.now(doc)?, doc.slide_ids(worker)?)),
+            // Only the live set moves; the list keeps its ids.
             move |deck: &mut Self, read, cx| match read {
-                // Shown meanwhile: its own read pairs ids with the list.
-                Ok(_) if deck.core.active() == Some(id) => log::info!("show: tab {id} was shown before its ids landed"),
-                Ok(ids) => {
-                    if let Some(tab) = deck.tab_mut(id) {
-                        tab.extra.slide_ids = ids;
-                    }
-                    deck.forget_gone(id, cx);
-                }
+                Ok((at, ids)) => deck.see_live(id, at, ids.into_iter().collect(), cx),
                 Err(error) => deck.engine_failed(&error.to_string(), cx),
             },
             cx,
         );
     }
 
-    /// Drops what deleted slides held; their clocks stop.
-    pub fn forget_gone(&mut self, id: u64, cx: &mut Context<Self>) {
-        let Some(extra) = self.tab_mut(id).map(|tab| &mut tab.extra).filter(|extra| !extra.slide_ids.is_empty()) else {
+    /// The list read just now names the live slides.
+    pub fn follow_read(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(extra) = self.tab(id).map(|tab| &tab.extra) else {
             return;
         };
-        let ids: HashSet<u64> = extra.slide_ids.iter().copied().collect();
-        let before = (extra.timers.len(), extra.scoreboards.len());
-        extra.timers.retain(|slide, _| ids.contains(slide));
-        extra.scoreboards.retain(|slide, _| ids.contains(slide));
-        if before == (extra.timers.len(), extra.scoreboards.len()) {
+        if let Some(at) = extra.read_at.clone() {
+            let ids = extra.slide_ids.iter().copied().collect();
+            self.see_live(id, at, ids, cx);
+        }
+    }
+
+    /// Slides `ids` live at `at`; a gone slide's clock waits.
+    pub fn see_live(&mut self, id: u64, at: ely_lok::Doc, ids: HashSet<u64>, cx: &mut Context<Self>) {
+        let Some(extra) = self.tab_mut(id).map(|tab| &mut tab.extra) else {
+            return;
+        };
+        // Reads land out of order; the newest document wins.
+        if extra.live.as_ref().is_some_and(|(seen, _)| seen.newer_than(&at)) {
             return;
         }
-        log::info!("show: tab {id} drops what deleted slides held");
-        let live: HashSet<u64> = extra.timers.values().map(|timer| timer.id).collect();
+        let gone: HashSet<u64> = (extra.timers.iter()).filter(|(slide, _)| !ids.contains(slide)).map(|(_, timer)| timer.id).collect();
+        extra.live = Some((at, ids));
         if let Some(clocks) = extra.clocks.clone() {
-            clocks.update(cx, |clocks, cx| clocks.keep(&live, cx));
+            clocks.update(cx, |clocks, cx| clocks.hold(&gone, cx));
         }
     }
 
@@ -184,7 +197,7 @@ impl Deck {
             // By slide id: moving a slide is the kernel's edit.
             let kept = &tab.extra.kept;
             let saved = if tab.exporting { &kept.saving } else { &kept.saved };
-            if marks(&tab.extra) != *saved {
+            if live_marks(&tab.extra) != *saved {
                 tab.session.edit();
                 cx.notify();
             }
@@ -216,9 +229,9 @@ impl Deck {
         }
         // The slides' order as the kernel exports them.
         Some(Box::new(move |worker, doc, bytes| {
-            let ids = doc.slide_ids(worker)?;
+            let (at, ids) = (worker.now(doc)?, doc.slide_ids(worker)?);
             let held = placed(&ids, &scores, &timers);
-            let _ = wrote.set(ids.into_iter().collect());
+            let _ = wrote.set((at, ids.into_iter().collect()));
             match (held.is_empty(), theirs) {
                 (true, None) => Ok(bytes),
                 (true, Some(theirs)) => package::attach(bytes, &theirs),
@@ -234,11 +247,19 @@ impl Deck {
         if let Some(kept) = self.tab_mut(id).map(|tab| &mut tab.extra.kept) {
             let (mut scores, mut timers) = std::mem::take(&mut kept.saving);
             // Slides gone before the step were never written.
-            if let Some(live) = kept.wrote.get() {
+            let wrote = kept.wrote.get().cloned();
+            if let Some((_, live)) = &wrote {
                 scores.retain(|slide, _| live.contains(slide));
                 timers.retain(|slide, _| live.contains(slide));
             }
             kept.saved = (scores, timers);
+            // The save's read may be newest; clocks follow later.
+            if let Some((at, live)) = wrote
+                && let Some(tab) = self.tab_mut(id)
+                && !tab.extra.live.as_ref().is_some_and(|(seen, _)| seen.newer_than(&at))
+            {
+                tab.extra.live = Some((at, live));
+            }
         }
     }
 

@@ -136,6 +136,5 @@ fn another_programs_comment_is_kept_and_never_written_over() {
     assert!(std::fs::read(&again).expect("saved").ends_with(b"Theirs"), "theirs kept, not refused");
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.len() == 2));
     quiet(&cx, &deck);
-    assert!(cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.timers.is_empty()), "nothing kept");
     assert_eq!(state(&cx), Some(SaveState::Saved), "the delete was saved");
 }

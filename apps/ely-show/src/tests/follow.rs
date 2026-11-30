@@ -95,7 +95,7 @@ fn a_show_started_from_the_masters_keeps_the_countdowns() {
 }
 
 #[test]
-fn deleting_a_timed_slide_ends_its_countdown() {
+fn deleting_a_timed_slide_holds_its_countdown() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((deck, third)) = timed_third(&mut cx, dir.path()) else {
@@ -113,6 +113,6 @@ fn deleting_a_timed_slide_ends_its_countdown() {
     update(&mut cx, &deck, |deck, cx| deck.run_active("slide.delete", &[], cx));
     quiet(&cx, &deck);
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.len() == 2));
-    assert!(cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.timers.is_empty()), "nothing kept");
-    assert_eq!(phase(&cx), Phase::Ready, "its clock stopped");
+    assert!(cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.timers.contains_key(&third)), "kept for undo");
+    assert_eq!(phase(&cx), Phase::Paused, "its clock waits");
 }

@@ -344,7 +344,7 @@ impl Deck {
                         tab.extra.size = size;
                         tab.extra.settle_size(sized);
                         tab.extra.failed.clear();
-                        deck.forget_gone(id, cx);
+                        deck.follow_read(id, cx);
                         deck.paint_next(id, cx);
                         deck.read_fonts(id, cx);
                         deck.sync_menus(cx);

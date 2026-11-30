@@ -13,6 +13,7 @@ use super::slides::in_window;
 use super::{quiet, settle, update};
 use crate::deck::Deck;
 use crate::slideshow::timer::{Alarm, Phase, Spot};
+use ely_office::After;
 
 /// Saves the active tab as `name` in `dir`.
 fn save_as(cx: &mut TestAppContext, deck: &Entity<Deck>, dir: &Path, name: &str) -> (u64, PathBuf) {
@@ -129,7 +130,7 @@ fn a_move_saved_at_once_stays_saved_after_the_slides_are_read() {
 }
 
 #[test]
-fn deleting_a_hidden_tabs_timed_slide_stops_its_clock() {
+fn deleting_a_hidden_tabs_timed_slide_pauses_its_clock() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((deck, third)) = timed_third(&mut cx, dir.path()) else {
@@ -147,9 +148,11 @@ fn deleting_a_hidden_tabs_timed_slide_stops_its_clock() {
     let file = path.display().to_string();
     assert_eq!(ask(&mut cx, &deck, &["slide.delete", &file, "3"]), Ok(String::new()));
     // The tab stays hidden throughout.
-    settle(&cx, |app| clocks.read(app).face(&timer, app.background_executor().now()).phase == Phase::Ready);
+    settle(&cx, |app| clocks.read(app).face(&timer, app.background_executor().now()).phase == Phase::Paused);
     assert_ne!(cx.update(|app| deck.read(app).core.active()), Some(id), "never shown");
-    assert!(cx.update(|app| deck.read(app).tab(id).expect("a tab").extra.timers.is_empty()), "nothing kept");
+    // The list's ids wait for the tab's own read.
+    let ids = cx.update(|app| deck.read(app).tab(id).expect("a tab").extra.slide_ids.len());
+    assert_eq!(ids, 3, "a hidden read leaves the list's ids");
 }
 
 #[test]
@@ -175,7 +178,7 @@ fn slide_ids_read_in_the_master_view_are_the_normal_slides() {
 }
 
 #[test]
-fn undoing_the_delete_of_a_saved_timed_slide_stays_unsaved() {
+fn undoing_the_delete_of_a_saved_timed_slide_brings_it_back() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((deck, _)) = timed_third(&mut cx, dir.path()) else {
@@ -183,11 +186,58 @@ fn undoing_the_delete_of_a_saved_timed_slide_stays_unsaved() {
     };
     let (id, _) = save_as(&mut cx, &deck, dir.path(), "kept.odp");
     update(&mut cx, &deck, |deck, cx| deck.run_active("slide.delete", &[], cx));
-    settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.slide_ids.len() == 2 && tab.extra.timers.is_empty()));
+    settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.slide_ids.len() == 2));
     quiet(&cx, &deck);
     update(&mut cx, &deck, |deck, cx| deck.run_active("edit.undo", &[], cx));
     settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.slide_ids.len() == 3));
     quiet(&cx, &deck);
+    assert_eq!(timed(&cx, &deck), [false, false, true], "back on its slide");
     let state = cx.update(|app| deck.read(app).tab(id).map(|tab| tab.session.state()));
-    assert_ne!(state, Some(SaveState::Saved), "the file still holds the countdown");
+    assert_eq!(state, Some(SaveState::Saved), "the deck matches its file again");
+}
+
+#[test]
+fn a_delete_undone_at_once_keeps_the_clock_running() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, third)) = timed_third(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let (timer, clocks) = cx.update(|app| {
+        let extra = &deck.read(app).active_tab().expect("a tab").extra;
+        (extra.timers[&third], extra.clocks.clone().expect("clocks"))
+    });
+    cx.update(|app| clocks.update(app, |clocks, cx| clocks.toggle(timer, cx)));
+    // Both queue before any read lands.
+    update(&mut cx, &deck, |deck, cx| {
+        deck.run_active("slide.delete", &[], cx);
+        deck.run_active("edit.undo", &[], cx);
+    });
+    quiet(&cx, &deck);
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.len() == 3));
+    assert_eq!(timed(&cx, &deck), [false, false, true], "kept on its slide");
+    let phase = cx.update(|app| clocks.read(app).face(&timer, app.background_executor().now()).phase);
+    assert_eq!(phase, Phase::Running, "as if the delete never was");
+}
+
+#[test]
+fn a_countdown_changed_while_closing_saves_asks_again() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, _)) = timed_third(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let (id, _) = save_as(&mut cx, &deck, dir.path(), "kept.odp");
+    let slides = cx.update(|app| deck.read(app).tab(id).expect("a tab").extra.slide_ids.clone());
+    let set = |deck: &mut Deck, slide: u64, cx: &mut gpui::Context<Deck>| {
+        deck.set_timer(id, vec![slide], Some(Duration::from_secs(30)), (Spot::Top, None, Alarm::QUIET), cx);
+    };
+    update(&mut cx, &deck, |deck, cx| set(deck, slides[0], cx));
+    in_window(&mut cx, &deck, |deck, window, cx| deck.save(id, Some(After::Tab), window, cx));
+    settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.exporting));
+    // Changed after the save took what it writes.
+    update(&mut cx, &deck, |deck, cx| set(deck, slides[1], cx));
+    settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| !tab.exporting));
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| deck.read(app).tab(id).is_some()), "not closed with the change unsaved");
 }

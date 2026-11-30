@@ -21,8 +21,10 @@ pub struct Extra {
     pub slides: Sheets,
     /// The normal slides' kernel ids, in order, as read.
     pub slide_ids: Vec<u64>,
-    /// The revision `slide_ids` was asked at.
+    /// The revision a hidden tab's ids were asked at.
     pub ids_rev: Option<u64>,
+    /// The newest read's live slides, and its document.
+    pub live: Option<(ely_lok::Doc, std::collections::HashSet<u64>)>,
     /// The document as the last read saw it.
     pub read_at: Option<ely_lok::Doc>,
     /// What the view showed at the last read.

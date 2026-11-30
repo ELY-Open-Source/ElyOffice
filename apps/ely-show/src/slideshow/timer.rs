@@ -14,6 +14,7 @@ pub(crate) mod dialog;
 mod drag;
 mod draw;
 mod ending;
+mod hold;
 mod sound;
 
 pub use drag::Drag;
@@ -181,6 +182,8 @@ pub struct Clocks {
     tick: Option<Task<()>>,
     /// The sound playing now, and whose it is.
     bell: Option<(u64, Player)>,
+    /// Paused while their slides are gone.
+    held: HashSet<u64>,
 }
 
 impl EventEmitter<Mute> for Clocks {}
