@@ -362,13 +362,13 @@ fn a_width_queued_behind_an_undo_keeps_the_undone_height() {
     update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 15_750)), cx));
     update(&mut cx, &deck, |deck, cx| deck.resize(Side::Height(19_050), cx));
     let ((_, h), _) = kernel(&mut cx, &deck);
-    assert!((h - 19_050).abs() <= 2, "the height took: {h}");
+    assert!((h - 19_050).abs() <= 5, "the height took: {h}");
     // The fields still show 19.05 cm when the width goes.
     update(&mut cx, &deck, |deck, cx| {
         deck.run_active("edit.undo", &[], cx);
         deck.resize(Side::Width(30_000), cx);
     });
     let ((w, h), _) = kernel(&mut cx, &deck);
-    assert!((w - 30_000).abs() <= 2, "the width took: {w}");
-    assert!((h - 15_750).abs() <= 2, "the undone height stays: {h}");
+    assert!((w - 30_000).abs() <= 5, "the width took: {w}");
+    assert!((h - 15_750).abs() <= 5, "the undone height stays: {h}");
 }

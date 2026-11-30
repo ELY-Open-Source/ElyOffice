@@ -56,12 +56,13 @@ impl Deck {
         };
         let (id, view) = (tab.id, tab.view.clone());
         let before = view.read(cx).sent();
-        tab.extra.size_asked = Some((side.on(tab.extra.shown_size()), before + 1));
+        let shown = tab.extra.shown_size();
+        tab.extra.size_asked = Some((side.on(shown), before + 1));
         // The other side is the kernel's when the write runs.
         let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
             let now = mm100(doc.size(worker)?);
-            let (w, h) = side.on(now);
-            if (now.0 - w).abs() <= 2 && (now.1 - h).abs() <= 2 {
+            let (w, h) = side.on((near(now.0, shown.0), near(now.1, shown.1)));
+            if (now.0 - w).abs() <= NEAR && (now.1 - h).abs() <= NEAR {
                 return Ok(None);
             }
             worker.run(doc, "slide.size", &[&w.to_string(), &h.to_string(), "true"])?;
@@ -77,6 +78,14 @@ impl Deck {
         };
         self.write_in(id, write, then, cx);
     }
+}
+
+/// Twips round a 1/100 mm size by this much.
+const NEAR: i64 = 5;
+
+/// The shown side when the kernel's twips round to it.
+fn near(kernel: i64, shown: i64) -> i64 {
+    if (kernel - shown).abs() <= NEAR { shown } else { kernel }
 }
 
 /// The sides a resize sets; the rest stay as found.
