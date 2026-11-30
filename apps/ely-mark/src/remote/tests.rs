@@ -207,3 +207,44 @@ fn open_loads_once_and_export_writes_a_copy(cx: &mut TestAppContext) {
     let stray = files.path().join("b.md").display().to_string();
     assert!(ask(&desk, &["export", &stray, &named], cx).is_err(), "a file not open");
 }
+
+#[test]
+fn headless_host_edits_saves_exports_and_detects_disk_conflicts() {
+    use ely_office::headless::dispatch;
+
+    ely_platform::test_root();
+    let files = tempfile::tempdir().expect("files");
+    let path = files.path().join("note.md");
+    let file = path.display().to_string();
+    let html = files.path().join("note.html").display().to_string();
+    let mut host = super::headless::MarkHost::default();
+    let batch = serde_json::json!([
+        ["new", &file],
+        ["set", &file, "# Title\n\nhello cat"],
+        ["replace", &file, "cat", "fox"],
+        ["append", &file, "next line"],
+        ["get", &file],
+        ["save", &file],
+        ["export", &file, &html],
+        ["close", &file]
+    ])
+    .to_string();
+    let (out, stop) = dispatch(&mut host, &["batch".into(), batch]);
+    assert!(!stop);
+    let results: Vec<String> = serde_json::from_str(&out.expect("batch succeeded")).expect("json");
+    assert_eq!(results[4], "# Title\n\nhello fox\nnext line");
+    assert_eq!(std::fs::read_to_string(&path).expect("saved"), "# Title\n\nhello fox\nnext line");
+    assert!(std::fs::read_to_string(&html).expect("exported").contains("hello fox"));
+    // Preserve CRLF + BOM and detect external disk changes.
+    let crlf = files.path().join("crlf.md");
+    std::fs::write(&crlf, b"\xEF\xBB\xBFone\r\ntwo\r\n").expect("crlf");
+    let cfile = crlf.display().to_string();
+    assert!(dispatch(&mut host, &["open".into(), cfile.clone()]).0.is_ok());
+    assert!(dispatch(&mut host, &["replace".into(), cfile.clone(), "two".into(), "three".into()]).0.is_ok());
+    assert!(dispatch(&mut host, &["save".into(), cfile.clone()]).0.is_ok());
+    assert_eq!(std::fs::read(&crlf).expect("read"), b"\xEF\xBB\xBFone\r\nthree\r\n");
+    std::fs::write(&crlf, b"outside change\r\n").expect("external write");
+    let conflict = dispatch(&mut host, &["save".into(), cfile.clone()]).0.expect_err("conflict");
+    assert!(conflict.contains("changed on disk"), "{conflict}");
+    assert!(dispatch(&mut host, &["close".into(), cfile]).0.is_ok());
+}

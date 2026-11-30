@@ -1,8 +1,13 @@
 //! Other programs read and edit open decks' text.
 
-use std::path::PathBuf;
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
+use ely_lok::{Doc, Rect, Worker};
 use ely_office::{
+    headless::{self, LokHost, LokSpec},
     prelude::*,
     remote::{self, Cli},
 };
@@ -16,11 +21,14 @@ mod image;
 mod slide;
 mod text;
 
-const USAGE: &str = "usage: ely-show docs
-       ely-show open FILE
-       ely-show new FILE
-       ely-show export FILE TARGET
-       ely-show save FILE
+const BLANKS: &[(&str, &[u8])] = &[("pptx", include_bytes!("../../../packaging/windows/new/new.pptx"))];
+
+const USAGE: &str = "usage: ely-show [--headless] docs
+       ely-show [--headless] open FILE
+       ely-show [--headless] new FILE
+       ely-show [--headless] export FILE TARGET
+       ely-show [--headless] save FILE
+       ely-show --headless close FILE | stop | batch JSON
        ely-show text get FILE
        ely-show text replace FILE FIND WITH
        ely-show text set FILE N title|body TEXT
@@ -33,6 +41,8 @@ const USAGE: &str = "usage: ely-show docs
        ely-show slide move FILE N TO
        ely-show image insert FILE N IMAGE [--width SIZE]
 open and new start ElyShow if needed; the rest require it running (with FILE open).
+--headless (or ELY_HEADLESS=1) runs without a window; close frees one file, stop ends the daemon.
+batch runs a JSON array of command word lists in one headless call.
 text get prints slides (form feed between; no notes/comments).
 text replace changes exact FIND; newlines in WITH start new paragraphs (1 undo per text box).
 text set: slide N title/body, line/paragraph (refuses mixed formatting; 1 undo, view stays).
@@ -52,8 +62,21 @@ pub fn command_line() -> Option<i32> {
         nouns: &[("text", request), ("notes", text::notes_request), ("slide", slide::request), ("image", image::request)],
         usage: USAGE,
         exact: &[],
-        blanks: &[("pptx", include_bytes!("../../../packaging/windows/new/new.pptx"))],
+        blanks: BLANKS,
         exports: &["pptx", "odp", "pdf"],
+        serve: serve_headless,
+    })
+}
+
+/// Runs ElyShow's headless daemon until `stop`.
+fn serve_headless() -> i32 {
+    headless::serve(AppId::Show, || {
+        LokHost::for_app(LokSpec {
+            kind: Deck::KIND,
+            blanks: BLANKS,
+            run: |worker, doc, work, words| run_on(worker, doc, work, words, None),
+            export: export_doc,
+        })
     })
 }
 
@@ -69,133 +92,106 @@ fn request(words: &[&str]) -> Result<Vec<String>, String> {
     })
 }
 
+/// Runs one ElyShow command directly against `worker` and `doc`.
+pub(super) fn run_on(
+    worker: &mut Worker,
+    doc: &Doc,
+    work: &Path,
+    words: &[String],
+    caret: Option<Rect>,
+) -> Result<String, String> {
+    let failed = |error: io::Error| error.to_string();
+    match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["get", _] => {
+            let copy = work.join("text.fodp");
+            remote::slide_text(&remote::copy::<ely_office::Lok>(worker, doc, &copy, "fodp").map_err(failed)?).map_err(failed)
+        }
+        ["replace", _, find, with] => {
+            if find.is_empty() || find.contains(['\n', '\r']) {
+                return Err(text::FIND_BREAK.into());
+            }
+            let with = text::lines(with);
+            replace_all(worker, doc, find, &with, caret).map(|()| String::new()).map_err(failed)
+        }
+        ["set", _, slide_num, box_name, content] => {
+            let content = text::lines(content);
+            let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES).map_err(failed)?).map_err(failed)?;
+            let at = text::writable(&slides, slide_num, box_name)?.to_string();
+            worker.run(doc, "slide.text", &[&at, box_name, &content]).map(|()| String::new()).map_err(failed)
+        }
+        ["notes.get", _, slide_num] => {
+            let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES).map_err(failed)?).map_err(failed)?;
+            text::slide_at(&slides, slide_num).map(|(_, found)| found.notes.clone())
+        }
+        ["notes.set", _, slide_num, content] => {
+            let content = text::lines(content);
+            let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES).map_err(failed)?).map_err(failed)?;
+            let at = text::writable(&slides, slide_num, "notes")?.to_string();
+            // The notes command holds only at a fresh read.
+            let now = worker.now(doc).map_err(failed)?;
+            worker.run(&now, "notes.set", &[&content, &at]).map(|()| String::new()).map_err(failed)
+        }
+        ["slide.list", _] => {
+            let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES).map_err(failed)?).map_err(failed)?;
+            Ok(slide::listed(&slides))
+        }
+        [verb, _, numbers @ ..] if verb.starts_with("slide.") => {
+            let sub = &verb["slide.".len()..];
+            let numbers: Vec<String> = numbers.iter().map(|s| (*s).to_owned()).collect();
+            // Numbers are checked against the deck as it stands.
+            let count = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES).map_err(failed)?)
+                .map_err(failed)?
+                .len();
+            let [verb, at, value] = slide::checked(sub, &numbers, count)?;
+            // A move onto itself changes nothing.
+            if verb == "move" && at == value {
+                return Ok(String::new());
+            }
+            worker.run(doc, "slide.at", &[&verb, &at, &value]).map(|()| String::new()).map_err(failed)
+        }
+        ["image.insert", _, slide_num, url, width, image] => {
+            let unread = image::READ.replace("{image}", image);
+            let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES).map_err(failed)?).map_err(failed)?;
+            let at = text::slide_at(&slides, slide_num)?.0.to_string();
+            worker.run(doc, "slide.image", &[&at, url, width]).map(|()| String::new()).map_err(|error| {
+                log::info!("show: another program's picture was not read: {error}");
+                unread
+            })
+        }
+        _ => Err("unknown command".into()),
+    }
+}
+
+/// Exports `doc` to `target` by extension.
+pub(super) fn export_doc(worker: &mut Worker, doc: &Doc, work: &Path, target: &Path) -> io::Result<()> {
+    let format = ely_office::files::save_as_format(&Deck::KIND, target);
+    remote::export_to(work, target, |copy| match format {
+        Some(format) => doc.save_as(worker, &ely_lok::file_url(copy), format),
+        None => crate::output::whole_pdf(worker, doc, &work.join("export.odp"), &ely_lok::file_url(copy)),
+    })
+}
+
 impl Deck {
     /// Answers a request; the kernel works off the window thread.
     pub fn answer_request(&mut self, ask: Ask, cx: &mut Context<Self>) {
         let Some((id, words, ask)) = self.asked(ask, cx) else {
             return;
         };
-        match &words[..] {
-            [verb, _] if verb == "get" => {
-                let Some(copy) = self.tab(id).map(|tab| tab.work.join("text.fodp")) else {
-                    return ask.answer(Err(format!("tab {id} closed")));
-                };
-                self.read_in(
-                    id,
-                    move |worker, doc| remote::slide_text(&remote::copy::<ely_office::Lok>(worker, doc, &copy, "fodp")?),
-                    move |_, read, _, _| ask.answer(read.map_err(|error| error.to_string())),
-                    cx,
-                );
-            }
-            [verb, _, find, with] if verb == "replace" => {
-                if find.is_empty() || find.contains(['\n', '\r']) {
-                    return ask.answer(Err(text::FIND_BREAK.into()));
-                }
-                let (find, with) = (find.clone(), text::lines(with));
-                // A box being typed in: where its caret shows.
-                let caret = self.tab(id).map(|tab| tab.view.read(cx)).filter(|view| view.caret()).and_then(|view| view.cursor());
-                self.write_in(
-                    id,
-                    move |worker, doc| replace_all(worker, doc, &find, &with, caret),
-                    move |_, done, _, _| ask.answer(done.map(|()| String::new()).map_err(|error| error.to_string())),
-                    cx,
-                );
-            }
-            [verb, _, slide, box_name, words] if verb == "set" => {
-                let (slide, box_name, words) = (slide.clone(), box_name.clone(), text::lines(words));
-                self.write_in(
-                    id,
-                    move |worker, doc| {
-                        let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?;
-                        let at = match text::writable(&slides, &slide, &box_name) {
-                            Ok(at) => at.to_string(),
-                            Err(why) => return Ok(Err(why)),
-                        };
-                        worker.run(doc, "slide.text", &[&at, &box_name, &words]).map(Ok)
-                    },
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
-                    cx,
-                );
-            }
-            [verb, _, slide] if verb == "notes.get" => {
-                let slide = slide.clone();
-                self.read_in(
-                    id,
-                    move |worker, doc| {
-                        let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?;
-                        Ok(text::slide_at(&slides, &slide).map(|(_, found)| found.notes.clone()))
-                    },
-                    move |_, read, _, _| ask.answer(read.map_err(|error| error.to_string()).and_then(|read| read)),
-                    cx,
-                );
-            }
-            [verb, _, slide, words] if verb == "notes.set" => {
-                let (slide, words) = (slide.clone(), text::lines(words));
-                self.write_in(
-                    id,
-                    move |worker, doc| {
-                        let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?;
-                        let at = match text::writable(&slides, &slide, "notes") {
-                            Ok(at) => at.to_string(),
-                            Err(why) => return Ok(Err(why)),
-                        };
-                        // The notes command holds only at a fresh read.
-                        let now = worker.now(doc)?;
-                        worker.run(&now, "notes.set", &[&words, &at]).map(Ok)
-                    },
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
-                    cx,
-                );
-            }
-            [verb, _] if verb == "slide.list" => self.read_in(
-                id,
-                move |worker, doc| Ok(slide::listed(&ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?)),
-                move |_, read, _, _| ask.answer(read.map_err(|error| error.to_string())),
-                cx,
-            ),
-            [verb, _, numbers @ ..] if verb.starts_with("slide.") => {
-                let (verb, numbers) = (verb["slide.".len()..].to_owned(), numbers.to_vec());
-                self.write_in(
-                    id,
-                    move |worker, doc| {
-                        // Numbers are checked against the deck as it stands.
-                        let count = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?.len();
-                        let [verb, at, value] = match slide::checked(&verb, &numbers, count) {
-                            Ok(sent) => sent,
-                            Err(why) => return Ok(Err(why)),
-                        };
-                        // A move onto itself changes nothing.
-                        if verb == "move" && at == value {
-                            return Ok(Ok(()));
-                        }
-                        worker.run(doc, "slide.at", &[&verb, &at, &value]).map(Ok)
-                    },
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
-                    cx,
-                );
-            }
-            [verb, _, slide, url, width, image] if verb == "image.insert" => {
-                let (slide, url, width) = (slide.clone(), url.clone(), width.clone());
-                let unread = image::READ.replace("{image}", image);
-                self.write_in(
-                    id,
-                    move |worker, doc| {
-                        let slides = ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?;
-                        let at = match text::slide_at(&slides, &slide) {
-                            Ok((at, _)) => at.to_string(),
-                            Err(why) => return Ok(Err(why)),
-                        };
-                        Ok(worker.run(doc, "slide.image", &[&at, &url, &width]).map_err(|error| {
-                            log::info!("show: another program's picture was not read: {error}");
-                            unread
-                        }))
-                    },
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
-                    cx,
-                );
-            }
-            [verb, _, target] if verb == "export" => self.export_for(id, PathBuf::from(target), ask, cx),
-            _ => ask.answer(Err("unknown command".into())),
+        let verb = words.first().map_or("", String::as_str);
+        if words.len() == 3 && verb == "export" {
+            return self.export_for(id, PathBuf::from(&words[2]), ask, cx);
+        }
+        let Some(work_dir) = self.tab(id).map(|tab| tab.work.clone()) else {
+            return ask.answer(Err(format!("tab {id} closed")));
+        };
+        // A box being typed in: where its caret shows.
+        let caret = self.tab(id).map(|tab| tab.view.read(cx)).filter(|view| view.caret()).and_then(|view| view.cursor());
+        let read = matches!(verb, "get" | "notes.get" | "slide.list");
+        let work = move |worker: &mut Worker, doc: &Doc| Ok(run_on(worker, doc, &work_dir, &words, caret));
+        if read {
+            self.read_in(id, work, move |_, done, _, _| ask.answer(done.map_err(|e| e.to_string()).and_then(|out| out)), cx);
+        } else {
+            self.write_in(id, work, move |_, done, _, _| ask.answer(done.map_err(|e| e.to_string()).and_then(|out| out)), cx);
         }
     }
 
@@ -207,16 +203,10 @@ impl Deck {
         let Some(work) = self.tab(id).map(|tab| tab.work.clone()) else {
             return ask.answer(Err(format!("tab {id} closed")));
         };
-        let format = ely_office::files::save_as_format(&Self::KIND, &target);
         let named = remote::path_json(&target.display().to_string());
         self.read_in(
             id,
-            move |worker, doc| {
-                remote::export_to(&work, &target, |copy| match format {
-                    Some(format) => doc.save_as(worker, &ely_lok::file_url(copy), format),
-                    None => crate::output::whole_pdf(worker, doc, &work.join("export.odp"), &ely_lok::file_url(copy)),
-                })
-            },
+            move |worker, doc| export_doc(worker, doc, &work, &target),
             move |_, done, _, _| ask.answer(done.map(|()| named).map_err(|error| error.to_string())),
             cx,
         );
@@ -285,5 +275,49 @@ mod tests {
         assert!(super::request(&["replace", "a.pptx", "cat"]).is_err(), "too few words");
         assert!(super::request(&["set", "a.pptx"]).is_err(), "too few words");
         assert!(super::request(&["cut", "a.pptx"]).is_err(), "no such verb");
+    }
+
+    #[test]
+    fn headless_show_creates_adds_slide_sets_notes_and_reopens() {
+        use ely_office::{
+            Host as _,
+            headless::{Handler as _, LokHost, LokSpec, Scratch, dispatch},
+        };
+
+        let Some(_install) = ely_lok::test_install() else {
+            return eprintln!("SKIP: no pinned LOK build");
+        };
+        ely_platform::test_root();
+        let dir = Scratch::new().expect("scratch");
+        let file = dir.path().join("deck.pptx").display().to_string();
+        let mut host = LokHost::with_profile(
+            LokSpec {
+                kind: crate::deck::Deck::KIND,
+                blanks: super::BLANKS,
+                run: |worker, doc, work, words| super::run_on(worker, doc, work, words, None),
+                export: super::export_doc,
+            },
+            dir.path().join("profile"),
+        );
+        let add = super::slide::request(&["add", &file, "--layout", "title-content"]).expect("add");
+        let batch = serde_json::json!([
+            ["new", &file],
+            add,
+            ["set", &file, "2", "title", "Headless Slide"],
+            ["notes.set", &file, "2", "Speaker note"],
+            ["notes.get", &file, "2"],
+            ["slide.list", &file],
+            ["save", &file],
+            ["close", &file]
+        ])
+        .to_string();
+        let (out, _) = dispatch(&mut host, &["batch".into(), batch]);
+        let results: Vec<String> = serde_json::from_str(&out.expect("batch")).expect("json");
+        assert_eq!(results[4], "Speaker note");
+        assert!(results[5].contains("Headless Slide"), "slides: {}", results[5]);
+        assert!(dispatch(&mut host, &["open".into(), file.clone()]).0.is_ok());
+        let notes = dispatch(&mut host, &["notes.get".into(), file, "2".into()]).0.expect("notes");
+        assert_eq!(notes, "Speaker note");
+        host.shutdown();
     }
 }

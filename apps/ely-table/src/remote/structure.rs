@@ -1,14 +1,10 @@
 //! `sheet`, `rows`, `columns`, `range merge`, `format` by address (#107).
 
-use ely_lok::sheet::structure::{self, Refused};
-use ely_office::{
-    prelude::*,
-    remote::{self, length},
+use ely_lok::{
+    Doc, Worker,
+    sheet::structure::{self, Refused},
 };
-use ely_ui::Ask;
-use gpui::Context;
-
-use crate::book::Book;
+use ely_office::remote::{self, length};
 
 const SHEET_MISSING: &str = "{sheet}: no such sheet";
 const SHEET_TAKEN: &str = "{name}: a sheet with this name already exists";
@@ -125,52 +121,32 @@ fn refused(why: Refused, verb: &str, address: &str, value: &str) -> String {
     }
 }
 
-impl Book {
-    /// Answers `sheet.*`, `rows.*`, `columns.*`, `range.merge|unmerge|format`.
-    pub(super) fn answer_structure(&mut self, id: u64, words: Vec<String>, ask: Ask, cx: &mut Context<Self>) {
-        match <[String; 2]>::try_from(words) {
-            Ok([verb, _]) if verb == "sheet.list" => self.sheet_list(id, ask, cx),
-            Ok(_) => ask.answer(Err("unknown command".into())),
-            Err(words) => match <[String; 4]>::try_from(words) {
-                Ok([verb, _, address, value]) => self.structure(id, verb, address, value, ask, cx),
-                Err(_) => ask.answer(Err("unknown command".into())),
-            },
-        }
-    }
+/// Lists `doc`'s sheets as a JSON array.
+pub(super) fn run_list(worker: &mut Worker, doc: &Doc) -> Result<String, String> {
+    let sheets = structure::sheets(&worker.values(doc, structure::SHEETS).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?;
+    let list: Vec<_> = sheets
+        .iter()
+        .map(|sheet| serde_json::json!({ "name": sheet.name, "used": sheet.used, "hidden": sheet.hidden }))
+        .collect();
+    Ok(serde_json::Value::from(list).to_string())
+}
 
-    fn sheet_list(&mut self, id: u64, ask: Ask, cx: &mut Context<Self>) {
-        self.read_in(
-            id,
-            move |worker, doc| structure::sheets(&worker.values(doc, structure::SHEETS)?),
-            move |_, read, _, _| {
-                let shown = |sheets: Vec<structure::Sheet>| {
-                    let list: Vec<_> = sheets.iter().map(|sheet| serde_json::json!({ "name": sheet.name, "used": sheet.used, "hidden": sheet.hidden })).collect();
-                    serde_json::Value::from(list).to_string()
-                };
-                ask.answer(read.map(shown).map_err(|error| error.to_string()));
-            },
-            cx,
-        );
-    }
-
-    fn structure(&mut self, id: u64, verb: String, address: String, value: String, ask: Ask, cx: &mut Context<Self>) {
-        let (to, given) = for_kernel(&verb, &address, &value);
-        let query = structure::check_query(&verb, &to, &given);
-        let command = if verb == "sheet.freeze" { "structure.freeze" } else { "structure" };
-        let sent_verb = verb.clone();
-        self.write_in(
-            id,
-            move |worker, doc| match structure::checked(&worker.values(doc, &query)?)? {
-                Ok(_) => worker.run(doc, command, &[&sent_verb, &to, &given]).map(Ok),
-                Err(why) => Ok(Err(why)),
-            },
-            move |_, done, _, _| {
-                let done = done.map_err(|error| error.to_string()).and_then(|done| done.map_err(|why| refused(why, &verb, &address, &value)));
-                ask.answer(done.map(|()| String::new()));
-            },
-            cx,
-        );
-    }
+/// Runs one sheet, row, column, merge or format command.
+pub(super) fn run_structure(
+    worker: &mut Worker,
+    doc: &Doc,
+    verb: &str,
+    address: &str,
+    value: &str,
+) -> Result<String, String> {
+    let (to, given) = for_kernel(verb, address, value);
+    let query = structure::check_query(verb, &to, &given);
+    let command = if verb == "sheet.freeze" { "structure.freeze" } else { "structure" };
+    structure::checked(&worker.values(doc, &query).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?
+        .map_err(|why| refused(why, verb, address, value))?;
+    worker.run(doc, command, &[verb, &to, &given]).map(|()| String::new()).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

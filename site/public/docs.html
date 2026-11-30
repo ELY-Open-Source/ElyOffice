@@ -33,14 +33,16 @@
           <li><code>new FILE</code> creates a blank file for its extension (the same on all three platforms), opens it and prints its path as a JSON string; refused if the file already exists.</li>
           <li><code>export FILE TARGET</code> writes a copy in the format of <code>TARGET</code>'s extension (such as <code>.pdf</code>) and prints the target path as a JSON string, leaving the open document untouched.</li>
           <li><code>save FILE</code> saves the file and prints its path as a JSON string once on disk. Older forms such as <code>cell docs</code> and <code>text save</code> still work.</li>
+          <li><code>--headless</code> (or <code>ELY_HEADLESS=1</code>) runs the same commands against a background daemon with no desktop window (refusing files already open in the desktop app); <code>close FILE</code> unloads one file, <code>stop</code> shuts down the daemon, and <code>batch JSON</code> runs a JSON array of command word lists in one call.</li>
         </ul>
 
         <h2>ElyDoc</h2>
-        <pre><code>ely-doc docs
-ely-doc open FILE
-ely-doc new FILE
-ely-doc export FILE TARGET
-ely-doc save FILE
+        <pre><code>ely-doc [--headless] docs
+ely-doc [--headless] open FILE
+ely-doc [--headless] new FILE
+ely-doc [--headless] export FILE TARGET
+ely-doc [--headless] save FILE
+ely-doc --headless close FILE | stop | batch JSON
 ely-doc text get FILE [--json]
 ely-doc text replace FILE FIND WITH
 ely-doc text append FILE TEXT [--style STYLE]
@@ -62,7 +64,8 @@ $ ely-doc save report.docx
 "/home/me/report.docx"</code></pre>
 
         <h2>ElyTable</h2>
-        <pre><code>ely-table docs | open FILE | new FILE | export FILE TARGET | save FILE
+        <pre><code>ely-table [--headless] docs | open FILE | new FILE | export FILE TARGET | save FILE
+ely-table --headless close FILE | stop | batch JSON
 ely-table cell get FILE ADDRESS | cell set FILE ADDRESS TEXT
 ely-table range get FILE ADDRESS | range set FILE ADDRESS DATA
 ely-table range merge|unmerge FILE ADDRESS
@@ -75,7 +78,8 @@ ely-table sheet freeze FILE ADDRESS
 ely-table rows insert|delete FILE ADDRESS
 ely-table rows height FILE ADDRESS SIZE
 ely-table columns insert|delete FILE ADDRESS
-ely-table columns width FILE ADDRESS SIZE</code></pre>
+ely-table columns width FILE ADDRESS SIZE
+ely-table calc auto FILE on|off | calc now FILE | calc all FILE</code></pre>
         <ul>
           <li><code>ADDRESS</code> always names its sheet, as in <code>Sheet1!A1</code>, <code>Sheet1!A1:C3</code>, <code>Sheet1!5:7</code> or <code>Sheet1!C:E</code>.</li>
           <li><code>cell get</code> prints JSON (<code>address</code>, <code>text</code>, <code>input</code>); <code>cell set</code> writes <code>TEXT</code> (<code>=</code> starts an Excel A1 formula; numbers use English format such as <code>3.5</code>).</li>
@@ -83,6 +87,7 @@ ely-table columns width FILE ADDRESS SIZE</code></pre>
           <li><code>range merge</code> merges the cells, keeping hidden values so <code>range unmerge</code> restores them; overlapping merges must be unmerged first.</li>
           <li><code>format</code> sets <code>bold</code>, <code>italic</code>, <code>underline</code>, <code>wrap</code> (<code>on|off</code>), <code>font</code>, <code>size</code> (<code>1</code>–<code>999</code>), <code>color</code>/<code>background</code> (<code>#RRGGBB|none</code>), <code>number</code> (en-US, e.g. <code>0.00</code>, <code>0%</code>), <code>align</code> (<code>left|center|right|justify|general</code>), <code>valign</code> (<code>top|middle|bottom|standard</code>), <code>border</code> (<code>all|outer|none</code>) and <code>border-left|top|right|bottom|inner-h|inner-v</code> (<code>none</code> or <code>style:width:#RRGGBB</code>, width in <code>pt</code>/<code>mm</code> up to <code>2mm</code>).</li>
           <li><code>sheet</code>, <code>rows</code> and <code>columns</code> manage sheets (<code>list</code> prints JSON; <code>POSITION</code> starts at 1; <code>freeze</code> locks above and left of <code>ADDRESS</code>, <code>A1</code> unfreezes), insert or delete rows and columns, and set row height or column width (<code>SIZE</code> in <code>cm</code>, <code>mm</code>, <code>in</code>, <code>pt</code> or <code>auto</code>).</li>
+          <li><code>calc</code> toggles automatic calculation (<code>auto on|off</code>) or triggers recalculation (<code>now</code> for dirty formulas, <code>all</code> for hard recalculation), useful before and after large batch writes.</li>
           <li>Each write is one undo step and keeps your cursor, selection and current sheet (deleting the shown sheet moves to a neighbour).</li>
         </ul>
         <pre><code>$ ely-table range set budget.xlsx 'Sheet1!A1' '[["Item","Total"],["Rent","=600*2"]]'
@@ -90,11 +95,12 @@ $ ely-table format budget.xlsx 'Sheet1!A1:B1' bold=on background=#FFF2CC
 $ ely-table range get budget.xlsx Sheet1</code></pre>
 
         <h2>ElyShow</h2>
-        <pre><code>ely-show docs
-ely-show open FILE
-ely-show new FILE
-ely-show export FILE TARGET
-ely-show save FILE
+        <pre><code>ely-show [--headless] docs
+ely-show [--headless] open FILE
+ely-show [--headless] new FILE
+ely-show [--headless] export FILE TARGET
+ely-show [--headless] save FILE
+ely-show --headless close FILE | stop | batch JSON
 ely-show text get FILE
 ely-show text replace FILE FIND WITH
 ely-show text set FILE N title|body TEXT
@@ -119,11 +125,12 @@ $ ely-show text set pitch.pptx 2 title "Q4 Review"
 $ ely-show image insert pitch.pptx 2 chart.png --width 12cm</code></pre>
 
         <h2>ElyMark</h2>
-        <pre><code>ely-mark docs
-ely-mark open FILE
-ely-mark new FILE
-ely-mark export FILE TARGET
-ely-mark save FILE
+        <pre><code>ely-mark [--headless] docs
+ely-mark [--headless] open FILE
+ely-mark [--headless] new FILE
+ely-mark [--headless] export FILE TARGET
+ely-mark [--headless] save FILE
+ely-mark --headless close FILE | stop | batch JSON
 ely-mark text get FILE
 ely-mark text replace FILE FIND WITH
 ely-mark text set FILE TEXT
@@ -181,14 +188,16 @@ $LASTEXITCODE</code></pre>
           <li><code>new FILE</code> 按扩展名建一份空白文件（三端相同）、打开并以 JSON 字符串输出路径；文件已存在即拒绝。</li>
           <li><code>export FILE TARGET</code> 按目标扩展名（如 <code>.pdf</code>）导出副本并以 JSON 字符串输出目标路径；原文档与会话不动。</li>
           <li><code>save FILE</code> 保存文件，写到磁盘后以 JSON 字符串输出路径；旧写法（如 <code>cell docs</code>、<code>text save</code>）照常可用。</li>
+          <li><code>--headless</code>（或环境变量 <code>ELY_HEADLESS=1</code>）走后台无头守护进程，不打开桌面窗口（若文件已在桌面窗口打开则拒绝）；<code>close FILE</code> 卸载单个文件释放内存，<code>stop</code> 关闭守护进程，<code>batch JSON</code> 一次执行多条命令词数组。</li>
         </ul>
 
         <h2>ElyDoc</h2>
-        <pre><code>ely-doc docs
-ely-doc open FILE
-ely-doc new FILE
-ely-doc export FILE TARGET
-ely-doc save FILE
+        <pre><code>ely-doc [--headless] docs
+ely-doc [--headless] open FILE
+ely-doc [--headless] new FILE
+ely-doc [--headless] export FILE TARGET
+ely-doc [--headless] save FILE
+ely-doc --headless close FILE | stop | batch JSON
 ely-doc text get FILE [--json]
 ely-doc text replace FILE FIND WITH
 ely-doc text append FILE TEXT [--style STYLE]
@@ -210,7 +219,8 @@ $ ely-doc save report.docx
 "/home/me/report.docx"</code></pre>
 
         <h2>ElyTable</h2>
-        <pre><code>ely-table docs | open FILE | new FILE | export FILE TARGET | save FILE
+        <pre><code>ely-table [--headless] docs | open FILE | new FILE | export FILE TARGET | save FILE
+ely-table --headless close FILE | stop | batch JSON
 ely-table cell get FILE ADDRESS | cell set FILE ADDRESS TEXT
 ely-table range get FILE ADDRESS | range set FILE ADDRESS DATA
 ely-table range merge|unmerge FILE ADDRESS
@@ -223,7 +233,8 @@ ely-table sheet freeze FILE ADDRESS
 ely-table rows insert|delete FILE ADDRESS
 ely-table rows height FILE ADDRESS SIZE
 ely-table columns insert|delete FILE ADDRESS
-ely-table columns width FILE ADDRESS SIZE</code></pre>
+ely-table columns width FILE ADDRESS SIZE
+ely-table calc auto FILE on|off | calc now FILE | calc all FILE</code></pre>
         <ul>
           <li><code>ADDRESS</code> 一律写明工作表，如 <code>Sheet1!A1</code>、<code>Sheet1!A1:C3</code>、<code>Sheet1!5:7</code>、<code>Sheet1!C:E</code>。</li>
           <li><code>cell get</code> 输出 JSON（<code>address</code>、<code>text</code>、<code>input</code>）；<code>cell set</code> 写入 <code>TEXT</code>（<code>=</code> 开头为 Excel A1 公式，数字照英文写法如 <code>3.5</code>）。</li>
@@ -231,6 +242,7 @@ ely-table columns width FILE ADDRESS SIZE</code></pre>
           <li><code>range merge</code> 合并区域，隐藏格内容保留以便 <code>range unmerge</code> 恢复；与已有合并块重叠时须先取消合并。</li>
           <li><code>format</code> 可设 <code>bold</code>、<code>italic</code>、<code>underline</code>、<code>wrap</code>（<code>on|off</code>）、<code>font</code>、<code>size</code>（<code>1</code>–<code>999</code>）、<code>color</code>/<code>background</code>（<code>#RRGGBB|none</code>）、<code>number</code>（en-US，如 <code>0.00</code>、<code>0%</code>）、<code>align</code>（<code>left|center|right|justify|general</code>）、<code>valign</code>（<code>top|middle|bottom|standard</code>）、<code>border</code>（<code>all|outer|none</code>）与 <code>border-left|top|right|bottom|inner-h|inner-v</code>（<code>none</code> 或 <code>线型:宽:#RRGGBB</code>，宽用 <code>pt</code>/<code>mm</code>，上限 <code>2mm</code>）。</li>
           <li><code>sheet</code>、<code>rows</code>、<code>columns</code> 管理工作表（<code>list</code> 输出 JSON；<code>POSITION</code> 从 1 起；<code>freeze</code> 冻结该格上方与左侧，<code>A1</code> 取消）、增删行列并设行高列宽（<code>SIZE</code> 用 <code>cm</code>、<code>mm</code>、<code>in</code>、<code>pt</code> 或 <code>auto</code>）。</li>
+          <li><code>calc</code> 控制自动重算（<code>auto on|off</code>）或手动触发重算（<code>now</code> 重算脏公式，<code>all</code> 全部硬重算），适合大表批量写入前后使用。</li>
           <li>每次修改是一步撤销，不动光标、选区与当前表（删掉当前表时改显相邻表）。</li>
         </ul>
         <pre><code>$ ely-table range set budget.xlsx 'Sheet1!A1' '[["项目","合计"],["房租","=600*2"]]'
@@ -238,11 +250,12 @@ $ ely-table format budget.xlsx 'Sheet1!A1:B1' bold=on background=#FFF2CC
 $ ely-table range get budget.xlsx Sheet1</code></pre>
 
         <h2>ElyShow</h2>
-        <pre><code>ely-show docs
-ely-show open FILE
-ely-show new FILE
-ely-show export FILE TARGET
-ely-show save FILE
+        <pre><code>ely-show [--headless] docs
+ely-show [--headless] open FILE
+ely-show [--headless] new FILE
+ely-show [--headless] export FILE TARGET
+ely-show [--headless] save FILE
+ely-show --headless close FILE | stop | batch JSON
 ely-show text get FILE
 ely-show text replace FILE FIND WITH
 ely-show text set FILE N title|body TEXT
@@ -267,11 +280,12 @@ $ ely-show text set pitch.pptx 2 title "季度复盘"
 $ ely-show image insert pitch.pptx 2 chart.png --width 12cm</code></pre>
 
         <h2>ElyMark</h2>
-        <pre><code>ely-mark docs
-ely-mark open FILE
-ely-mark new FILE
-ely-mark export FILE TARGET
-ely-mark save FILE
+        <pre><code>ely-mark [--headless] docs
+ely-mark [--headless] open FILE
+ely-mark [--headless] new FILE
+ely-mark [--headless] export FILE TARGET
+ely-mark [--headless] save FILE
+ely-mark --headless close FILE | stop | batch JSON
 ely-mark text get FILE
 ely-mark text replace FILE FIND WITH
 ely-mark text set FILE TEXT

@@ -19,7 +19,7 @@ const LIMIT: usize = 64 * 1024 * 1024;
 const START: Duration = Duration::from_secs(60);
 
 /// Words that are verbs, not files to open.
-const VERBS: [&str; 7] = ["docs", "open", "new", "export", "save", "help", "--help"];
+const VERBS: [&str; 10] = ["docs", "open", "new", "export", "save", "close", "stop", "batch", "help", "--help"];
 
 /// A noun's words as sent; files made absolute.
 pub type Request = fn(&[&str]) -> Result<Vec<String>, String>;
@@ -36,6 +36,8 @@ pub struct Cli {
     pub blanks: &'static [(&'static str, &'static [u8])],
     /// What `export` writes, by extension.
     pub exports: &'static [&'static str],
+    /// Runs this app's headless daemon on `--headless serve`.
+    pub serve: fn() -> i32,
 }
 
 /// Why a command ended early, and its exit code.
@@ -57,23 +59,40 @@ pub(crate) enum Plan {
     Ask(Vec<String>, bool),
     Open(String),
     New(String, &'static [u8]),
+    /// Batch JSON payload and whether it starts headless.
+    Batch(String, bool),
+}
+
+/// Whether `ELY_HEADLESS` enables headless mode by default.
+fn env_headless() -> bool {
+    std::env::var("ELY_HEADLESS")
+        .ok()
+        .is_some_and(|value| !value.is_empty() && value != "0" && !value.eq_ignore_ascii_case("false"))
 }
 
 /// `cli`'s command, or None to start as usual.
 pub fn command_line(cli: &Cli) -> Option<i32> {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let first = args.first()?.to_str()?;
-    if !cli.nouns.iter().any(|(noun, _)| *noun == first) && !VERBS.contains(&first) {
-        return None;
+    let raw: Vec<_> = std::env::args_os().skip(1).collect();
+    let flag = raw.first().and_then(|arg| arg.to_str()) == Some("--headless");
+    let args = if flag { &raw[1..] } else { &raw[..] };
+    if flag && args.len() == 1 && args[0].to_str() == Some("serve") {
+        return Some((cli.serve)());
     }
+    if !flag {
+        let first = args.first()?.to_str()?;
+        if !cli.nouns.iter().any(|(noun, _)| *noun == first) && !VERBS.contains(&first) {
+            return None;
+        }
+    }
+    let headless = flag || env_headless();
     ely_platform::startup::attach_console();
     let done = args
         .iter()
         .map(|arg| arg.to_str().map(String::from).ok_or_else(|| fail(2, "an argument is not text")))
         .collect::<Result<Vec<_>, _>>()
         .and_then(|words| with_stdin(words, read_stdin))
-        .and_then(|words| plan(cli, &words))
-        .and_then(|plan| run(cli, plan));
+        .and_then(|words| plan(cli, &words, headless))
+        .and_then(|plan| run(cli, plan, headless));
     let slug = cli.app.slug();
     Some(match done {
         Ok(printed) => {
@@ -131,13 +150,25 @@ fn extension(file: &str) -> String {
 }
 
 /// The words made a plan; nothing is sent yet.
-pub(crate) fn plan(cli: &Cli, words: &[String]) -> Result<Plan, Fail> {
+pub(crate) fn plan(cli: &Cli, words: &[String], headless: bool) -> Result<Plan, Fail> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let ask = |words: Vec<String>| Ok(Plan::Ask(words, false));
     match words[..] {
         ["help" | "--help"] => Ok(Plan::Usage),
         ["docs"] => ask(vec!["docs".into()]),
         ["save", file] => ask(vec!["save".into(), absolute(file)?]),
+        ["close", file] => match headless {
+            true => ask(vec!["close".into(), absolute(file)?]),
+            false => Err(fail(2, "close requires --headless")),
+        },
+        ["stop"] => match headless {
+            true => ask(vec!["stop".into()]),
+            false => Err(fail(2, "stop requires --headless")),
+        },
+        ["batch", data] => match headless {
+            true => plan_batch(cli, data),
+            false => Err(fail(2, "batch requires --headless")),
+        },
         ["open", file] => Ok(Plan::Open(absolute(file)?)),
         ["new", file] => {
             let ext = extension(file);
@@ -165,6 +196,35 @@ pub(crate) fn plan(cli: &Cli, words: &[String]) -> Result<Plan, Fail> {
     }
 }
 
+/// Validates and translates every command inside a JSON batch.
+fn plan_batch(cli: &Cli, data: &str) -> Result<Plan, Fail> {
+    let steps: Vec<Vec<String>> =
+        serde_json::from_str(data).map_err(|error| fail(2, format!("invalid batch JSON: {error}")))?;
+    if steps.is_empty() {
+        return Err(fail(2, "batch must contain at least one command"));
+    }
+    let mut planned = Vec::with_capacity(steps.len());
+    for (index, step) in steps.iter().enumerate() {
+        let one = plan(cli, step, true).map_err(|err| fail(err.code, format!("step {index}: {}", err.said)))?;
+        let words = match one {
+            Plan::Open(file) => vec!["open".into(), file],
+            Plan::New(file, _) => vec!["new".into(), file],
+            Plan::Ask(words, _) => words,
+            Plan::Usage => return Err(fail(2, format!("step {index}: help is not allowed in batch"))),
+            Plan::Batch(..) => return Err(fail(2, format!("step {index}: nested batch is not allowed"))),
+        };
+        planned.push(words);
+    }
+    let autostart = planned
+        .first()
+        .is_some_and(|step| matches!(step.first().map(String::as_str), Some("open" | "new")));
+    let payload = serde_json::to_string(&planned).map_err(|error| fail(1, error.to_string()))?;
+    if payload.len() > LIMIT {
+        return Err(fail(2, "batch exceeds the 64 MiB limit"));
+    }
+    Ok(Plan::Batch(payload, autostart))
+}
+
 fn listed<'a>(extensions: impl Iterator<Item = &'a str>) -> String {
     extensions.map(|ext| format!(".{ext}")).collect::<Vec<_>>().join(", ")
 }
@@ -175,19 +235,24 @@ fn same(a: &str, b: &str) -> bool {
 }
 
 /// Runs `plan`; what prints.
-fn run(cli: &Cli, plan: Plan) -> Result<String, Fail> {
+fn run(cli: &Cli, plan: Plan, headless: bool) -> Result<String, Fail> {
     match plan {
         Plan::Usage => Ok(format!("{}\n", cli.usage)),
-        Plan::Ask(words, exact) => ask(cli.app, &words).map(|answer| match exact || answer.is_empty() {
+        Plan::Ask(words, exact) => ask(cli.app, &words, headless).map(|answer| match exact || answer.is_empty() {
             true => answer,
             false => format!("{answer}\n"),
         }),
+        Plan::Open(file) if headless => open_headless(cli.app, &file),
         Plan::Open(file) => open(cli.app, &file),
         Plan::New(file, blank) => {
             write_new(&file, blank)?;
             log::info!("{}: wrote a blank for the command line", cli.app.slug());
-            open(cli.app, &file)
+            match headless {
+                true => open_headless(cli.app, &file),
+                false => open(cli.app, &file),
+            }
         }
+        Plan::Batch(payload, autostart) => batch_headless(cli.app, &payload, autostart),
     }
 }
 
@@ -196,14 +261,19 @@ fn not_running(error: &io::Error) -> bool {
     matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused)
 }
 
-fn ask(app: AppId, words: &[String]) -> Result<String, Fail> {
+fn ask(app: AppId, words: &[String], headless: bool) -> Result<String, Fail> {
     let request = serde_json::Value::from(words).to_string();
     if request.len() > LIMIT {
         return Err(fail(2, "standard input exceeds the 64 MiB limit"));
     }
-    instance::ask(app, &request).map_err(|error| match not_running(&error) {
-        true => fail(3, format!("{} is not running; use open FILE to start it", app.name())),
-        false => fail(1, error.to_string()),
+    let reply = match headless {
+        true => instance::ask_headless(app, &request),
+        false => instance::ask(app, &request),
+    };
+    reply.map_err(|error| match (not_running(&error), headless) {
+        (true, true) => fail(3, format!("{} headless is not running; use --headless open FILE to start it", app.name())),
+        (true, false) => fail(3, format!("{} is not running; use open FILE to start it", app.name())),
+        (false, _) => fail(1, error.to_string()),
     })
 }
 
@@ -216,6 +286,125 @@ pub(crate) fn write_new(file: &str, blank: &[u8]) -> Result<(), Fail> {
         Err(error) => return Err(fail(1, format!("could not open {file}: {error}"))),
     };
     out.write_all(blank).and_then(|()| out.sync_all()).map_err(|error| fail(1, format!("could not open {file}: {error}")))
+}
+
+/// Opens `file` in the headless daemon, starting it if needed.
+fn open_headless(app: AppId, file: &str) -> Result<String, Fail> {
+    let failed = |error: &dyn std::fmt::Display| fail(1, format!("could not open {file}: {error}"));
+    match Path::new(file).try_exists() {
+        Ok(true) => {}
+        Ok(false) => return Err(failed(&io::Error::from(io::ErrorKind::NotFound))),
+        Err(error) => return Err(failed(&error)),
+    }
+    ask_starting_headless(app, &["open".into(), file.into()])
+}
+
+/// Runs a headless batch, starting the daemon when `autostart`.
+fn batch_headless(app: AppId, payload: &str, autostart: bool) -> Result<String, Fail> {
+    let words = vec!["batch".into(), payload.into()];
+    match autostart {
+        true => ask_starting_headless(app, &words),
+        false => ask(app, &words, true).map(|answer| format!("{answer}\n")),
+    }
+}
+
+/// Sends `words` to headless, spawning `--headless serve` if stopped.
+fn ask_starting_headless(app: AppId, words: &[String]) -> Result<String, Fail> {
+    let request = serde_json::Value::from(words).to_string();
+    if request.len() > LIMIT {
+        return Err(fail(2, "standard input exceeds the 64 MiB limit"));
+    }
+    match instance::ask_headless(app, &request) {
+        Ok(answer) => return Ok(format!("{answer}\n")),
+        Err(error) if not_running(&error) => start_headless(app).map_err(|err| fail(1, format!("could not start headless: {err}")))?,
+        Err(error) => return Err(fail(1, error.to_string())),
+    }
+    let deadline = Instant::now() + START;
+    loop {
+        std::thread::sleep(Duration::from_millis(50));
+        match instance::ask_headless(app, &request) {
+            Ok(answer) => return Ok(format!("{answer}\n")),
+            Err(error) if not_running(&error) && Instant::now() < deadline => {}
+            Err(error) if not_running(&error) => {
+                return Err(fail(1, format!("headless did not start within {} seconds", START.as_secs())));
+            }
+            Err(error) => return Err(fail(1, error.to_string())),
+        }
+    }
+}
+
+/// Spawns `app`'s detached headless daemon (`--headless serve`).
+fn start_headless(app: AppId) -> io::Result<()> {
+    let exe = std::env::current_exe()?;
+    let pid = spawn_headless(&exe)?;
+    log::info!("{}: the command line started headless, pid {pid}", app.slug());
+    Ok(())
+}
+
+/// Spawns `--headless serve` without inheriting parent stdio pipes.
+#[cfg(windows)]
+fn spawn_headless(exe: &Path) -> io::Result<u32> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{
+            CREATE_NEW_PROCESS_GROUP, CreateProcessW, DETACHED_PROCESS, PROCESS_INFORMATION, STARTUPINFOW,
+        },
+    };
+    let app: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
+    let mut cmd: Vec<u16> = Vec::with_capacity(app.len() + 24);
+    cmd.push(b'"' as u16);
+    cmd.extend(exe.as_os_str().encode_wide());
+    cmd.extend("\" --headless serve\0".encode_utf16());
+    let mut startup: STARTUPINFOW = unsafe { std::mem::zeroed() };
+    startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
+    let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+    // Inherit no handles so parent pipes close cleanly.
+    let ok = unsafe {
+        CreateProcessW(
+            app.as_ptr(),
+            cmd.as_mut_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+            std::ptr::null(),
+            std::ptr::null(),
+            &startup,
+            &mut info,
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    unsafe {
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+    }
+    Ok(info.dwProcessId)
+}
+
+#[cfg(not(windows))]
+fn spawn_headless(exe: &Path) -> io::Result<u32> {
+    let mut command = Command::new(exe);
+    command.args(["--headless", "serve"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    detach(&mut command);
+    Ok(command.spawn()?.id())
+}
+
+/// Detaches a spawned background process from this terminal.
+fn detach(command: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS};
+        command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
+    }
 }
 
 /// Opens `file`, starting the app if need be; once loaded.
@@ -248,17 +437,7 @@ fn open(app: AppId, file: &str) -> Result<String, Fail> {
 fn start(app: AppId, file: &str) -> io::Result<()> {
     let mut command = Command::new(std::env::current_exe()?);
     command.arg(file).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        use windows_sys::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, DETACHED_PROCESS};
-        command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt as _;
-        command.process_group(0);
-    }
+    detach(&mut command);
     let child = command.spawn()?;
     log::info!("{}: the command line started it, pid {}", app.slug(), child.id());
     Ok(())

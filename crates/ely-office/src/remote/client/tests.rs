@@ -16,10 +16,15 @@ const CLI: Cli = Cli {
     exact: &["get"],
     blanks: &[("docx", b"blank")],
     exports: &["docx", "pdf"],
+    serve: || 0,
 };
 
 fn planned(words: &[&str]) -> Result<Plan, Fail> {
-    plan(&CLI, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>())
+    plan(&CLI, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>(), false)
+}
+
+fn planned_headless(words: &[&str]) -> Result<Plan, Fail> {
+    plan(&CLI, &words.iter().map(|word| word.to_string()).collect::<Vec<_>>(), true)
 }
 
 fn code(words: &[&str]) -> i32 {
@@ -85,8 +90,34 @@ fn new_writes_the_blank_and_never_over_a_file() {
 #[test]
 fn an_app_not_running_exits_three() {
     ely_platform::test_root();
-    let asked = super::ask(AppId::Agent, &["docs".into()]).expect_err("nothing runs");
+    let asked = super::ask(AppId::Agent, &["docs".into()], false).expect_err("nothing runs");
     assert_eq!(asked, Fail { code: 3, said: "ElyAgent is not running; use open FILE to start it".into() });
+    let headless = super::ask(AppId::Agent, &["docs".into()], true).expect_err("no headless");
+    assert_eq!(headless, Fail { code: 3, said: "ElyAgent headless is not running; use --headless open FILE to start it".into() });
+}
+
+#[test]
+fn headless_only_verbs_and_batches_plan_strictly() {
+    assert_eq!(planned(&["close", "a.docx"]).expect_err("needs headless").code, 2);
+    assert_eq!(planned(&["stop"]).expect_err("needs headless").code, 2);
+    assert_eq!(planned(&["batch", "[]"]).expect_err("needs headless").code, 2);
+    assert_eq!(planned_headless(&["close", "a.docx"]), Ok(Plan::Ask(vec!["close".into(), absolute("a.docx")], false)));
+    assert_eq!(planned_headless(&["stop"]), Ok(Plan::Ask(vec!["stop".into()], false)));
+    let raw = serde_json::json!([["open", "a.docx"], ["text", "get", "x"], ["save", "a.docx"]]).to_string();
+    let Plan::Batch(payload, autostart) = planned_headless(&["batch", &raw]).expect("valid batch") else {
+        panic!("expected batch plan");
+    };
+    assert!(autostart, "opening first auto-starts headless");
+    let steps: Vec<Vec<String>> = serde_json::from_str(&payload).expect("json");
+    assert_eq!(steps, vec![vec!["open", &absolute("a.docx")], vec!["get", "x"], vec!["save", &absolute("a.docx")]]);
+    let no_start = serde_json::json!([["docs"], ["stop"]]).to_string();
+    let Plan::Batch(_, autostart) = planned_headless(&["batch", &no_start]).expect("valid") else {
+        panic!("expected batch");
+    };
+    assert!(!autostart, "docs does not auto-start");
+    let nested = serde_json::json!([["batch", "[]"]]).to_string();
+    assert_eq!(planned_headless(&["batch", &nested]).expect_err("no nested").code, 2);
+    assert_eq!(planned_headless(&["batch", "[]"]).expect_err("non-empty").code, 2);
 }
 
 #[test]

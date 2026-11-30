@@ -10,6 +10,7 @@ pub mod files;
 mod find;
 pub mod follow;
 mod front;
+pub mod headless;
 mod hold;
 mod links;
 pub mod lok;

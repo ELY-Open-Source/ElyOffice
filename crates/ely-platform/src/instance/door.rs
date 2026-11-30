@@ -4,9 +4,9 @@ use std::{
     ffi::OsString,
     fs,
     io::{self, Read, Write},
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream},
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Condvar, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -26,6 +26,8 @@ const ANSWER: u8 = 7;
 const WINDOW: u8 = 8;
 /// How long a caller waits for an answer.
 const ANSWERING: Duration = Duration::from_secs(90);
+/// Headless jobs may load or recalculate large files.
+const HEADLESS_ANSWERING: Duration = Duration::from_secs(600);
 /// How long one caller may take, start to end.
 const PATIENCE: Duration = Duration::from_secs(5);
 /// The largest frame before the token is shown.
@@ -39,6 +41,46 @@ const ASKED: usize = 64 * 1024 * 1024;
 pub struct Door {
     listener: TcpListener,
     token: [u8; 32],
+}
+
+/// Tracks active request replies for clean shutdown.
+#[derive(Clone, Default)]
+pub(super) struct InFlight(Arc<(Mutex<usize>, Condvar)>);
+
+impl InFlight {
+    fn enter(&self) -> InFlightGuard {
+        let mut count = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        *count += 1;
+        InFlightGuard(self.0.clone())
+    }
+
+    pub(super) fn drain(&self, timeout: Duration) {
+        let deadline = Instant::now() + timeout;
+        let mut count = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        while *count > 0 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            let (guard, wait) = self.0.1.wait_timeout(count, left).unwrap_or_else(|e| e.into_inner());
+            count = guard;
+            if wait.timed_out() {
+                break;
+            }
+        }
+    }
+}
+
+struct InFlightGuard(Arc<(Mutex<usize>, Condvar)>);
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        let mut count = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            self.0.1.notify_all();
+        }
+    }
 }
 
 impl Door {
@@ -62,18 +104,38 @@ impl Door {
         deliver: impl Fn(Launch) -> bool + Send + Sync + 'static,
         reply: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
     ) -> io::Result<()> {
+        self.serve_with(deliver, reply, None)
+    }
+
+    /// Serves requests and tracks in-flight replies.
+    pub(super) fn serve_tracked(
+        self,
+        deliver: impl Fn(Launch) -> bool + Send + Sync + 'static,
+        reply: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
+    ) -> io::Result<InFlight> {
+        let active = InFlight::default();
+        self.serve_with(deliver, reply, Some(active.clone()))?;
+        Ok(active)
+    }
+
+    fn serve_with(
+        self,
+        deliver: impl Fn(Launch) -> bool + Send + Sync + 'static,
+        reply: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
+        active: Option<InFlight>,
+    ) -> io::Result<()> {
         let (deliver, reply) = (Arc::new(deliver), Arc::new(reply));
         thread::Builder::new()
             .name("instance door".into())
             .spawn(move || {
                 for stream in self.listener.incoming() {
-                    let (token, deliver, reply) = (self.token, deliver.clone(), reply.clone());
+                    let (token, deliver, reply, active) = (self.token, deliver.clone(), reply.clone(), active.clone());
                     // A stalled caller must not hold up the next.
                     let answered = stream.and_then(|stream| {
                         thread::Builder::new()
                             .name("instance caller".into())
                             .spawn(move || {
-                                if let Err(error) = answer(&stream, &token, &*deliver, &*reply) {
+                                if let Err(error) = answer(&stream, &token, &*deliver, &*reply, active.as_ref()) {
                                     log::warn!("instance: a hand-over failed: {error}");
                                 }
                             })
@@ -93,6 +155,7 @@ fn answer(
     token: &[u8],
     deliver: &dyn Fn(Launch) -> bool,
     reply: &dyn Fn(String) -> Result<String, String>,
+    active: Option<&InFlight>,
 ) -> io::Result<()> {
     let mut timed = Timed {
         stream,
@@ -111,12 +174,16 @@ fn answer(
     let mut launch = Launch::default();
     let mut first = Some(next(&mut timed, ASKED)?);
     if let Some((ASK, request)) = &first {
+        let _guard = active.map(InFlight::enter);
         let request = String::from_utf8(request.clone()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a request not in UTF-8"))?;
         log::info!("instance: a request came ({} bytes)", request.len());
-        return match reply(request) {
+        let written = match reply(request) {
             Ok(answer) => ely_ipc::write_frame(&mut &*stream, ANSWER, 0, answer.as_bytes()),
             Err(why) => ely_ipc::write_frame(&mut &*stream, REFUSED, 0, why.as_bytes()),
         };
+        let _ = (&*stream).flush();
+        let _ = stream.shutdown(Shutdown::Write);
+        return written;
     }
     loop {
         match first.take().map_or_else(|| next(&mut timed, LONGEST), Ok)? {
@@ -193,12 +260,21 @@ pub(super) fn hand(dir: &Path, launch: &Launch, wait: Duration) -> io::Result<()
 
 /// Sends `request` to `dir`'s door; the app's answer or refusal.
 pub(super) fn ask(dir: &Path, request: &str) -> io::Result<String> {
+    ask_within(dir, request, ANSWERING)
+}
+
+/// Sends a headless request with the longer timeout.
+pub(super) fn ask_headless(dir: &Path, request: &str) -> io::Result<String> {
+    ask_within(dir, request, HEADLESS_ANSWERING)
+}
+
+fn ask_within(dir: &Path, request: &str, timeout: Duration) -> io::Result<String> {
     let (stream, token) = knock(dir)?;
     if admit(&stream, &token)?.is_none() {
         return Err(io::Error::new(io::ErrorKind::PermissionDenied, "it refused the door's token"));
     }
     ely_ipc::write_frame(&mut &stream, ASK, 0, request.as_bytes())?;
-    stream.set_read_timeout(Some(ANSWERING))?;
+    stream.set_read_timeout(Some(timeout))?;
     let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
     match next(&mut &stream, ASKED)? {
         (ANSWER, bytes) => Ok(text(bytes)),

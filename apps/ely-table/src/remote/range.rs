@@ -1,17 +1,13 @@
 //! `range get|set`: a block of cells by address (#107).
 
-use ely_lok::sheet::range::{self, MOST, Refused};
-use ely_office::{
-    prelude::*,
-    remote::{
-        self,
-        grid::{EMPTY, grouped, rows},
-    },
+use ely_lok::{
+    Doc, Worker,
+    sheet::range::{self, MOST, Refused},
 };
-use ely_ui::Ask;
-use gpui::Context;
-
-use crate::book::Book;
+use ely_office::remote::{
+    self,
+    grid::{EMPTY, grouped, rows},
+};
 
 /// The words sent for `range ...`; DATA is checked here.
 pub(super) fn request(words: &[&str]) -> Result<Vec<String>, String> {
@@ -51,58 +47,32 @@ fn refused(why: Refused, address: &str, rows: usize, columns: usize) -> String {
     }
 }
 
-impl Book {
-    /// Answers `range.get` and `range.set`; the cursor stays.
-    pub(super) fn answer_range(&mut self, id: u64, words: Vec<String>, ask: Ask, cx: &mut Context<Self>) {
-        match <[String; 3]>::try_from(words) {
-            Ok([verb, _, address]) if verb == "range.get" => self.range_get(id, address, ask, cx),
-            Ok(_) => ask.answer(Err("unknown command".into())),
-            Err(words) => match <[String; 4]>::try_from(words) {
-                Ok([verb, _, address, rows]) if verb == "range.set" => self.range_set(id, address, rows, ask, cx),
-                _ => ask.answer(Err("unknown command".into())),
-            },
-        }
-    }
+/// Reads `address` directly from `doc` as JSON.
+pub(super) fn run_get(worker: &mut Worker, doc: &Doc, address: &str) -> Result<String, String> {
+    let query = range::read_query(address);
+    let read = range::read(&worker.values(doc, &query).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?
+        .map_err(|why| refused(why, address, 0, 0))?;
+    let rows: Vec<Vec<_>> = read
+        .rows
+        .iter()
+        .map(|row| row.iter().map(|cell| serde_json::json!({ "text": cell.text, "input": cell.input })).collect())
+        .collect();
+    Ok(serde_json::json!({ "address": read.address, "rows": rows }).to_string())
+}
 
-    fn range_get(&mut self, id: u64, address: String, ask: Ask, cx: &mut Context<Self>) {
-        let query = range::read_query(&address);
-        self.read_in(
-            id,
-            move |worker, doc| range::read(&worker.values(doc, &query)?),
-            move |_, read, _, _| {
-                let shown = read.map_err(|error| error.to_string()).and_then(|read| read.map_err(|why| refused(why, &address, 0, 0)));
-                ask.answer(shown.map(|range| {
-                    let rows: Vec<Vec<_>> = range.rows.iter().map(|row| row.iter().map(|cell| serde_json::json!({ "text": cell.text, "input": cell.input })).collect()).collect();
-                    serde_json::json!({ "address": range.address, "rows": rows }).to_string()
-                }));
-            },
-            cx,
-        );
+/// Writes JSON `rows` into `address` on `doc`.
+pub(super) fn run_set(worker: &mut Worker, doc: &Doc, address: &str, rows: &str) -> Result<String, String> {
+    let data: Vec<Vec<String>> = serde_json::from_str(rows).map_err(|error| DATA.replace("{reason}", &error.to_string()))?;
+    let (height, width) = (data.len(), data.first().map_or(0, Vec::len));
+    if width == 0 {
+        return Err(DATA.replace("{reason}", EMPTY));
     }
-
-    fn range_set(&mut self, id: u64, address: String, rows: String, ask: Ask, cx: &mut Context<Self>) {
-        let data: Vec<Vec<String>> = match serde_json::from_str(&rows) {
-            Ok(data) => data,
-            Err(error) => return ask.answer(Err(DATA.replace("{reason}", &error.to_string()))),
-        };
-        let (height, width) = (data.len(), data.first().map_or(0, Vec::len));
-        if width == 0 {
-            return ask.answer(Err(DATA.replace("{reason}", EMPTY)));
-        }
-        let query = range::target_query(&address, height, width);
-        self.write_in(
-            id,
-            move |worker, doc| match range::target(&worker.values(doc, &query)?)? {
-                Ok(to) => worker.run(doc, "range.set", &[&to, &rows]).map(Ok),
-                Err(why) => Ok(Err(why)),
-            },
-            move |_, done, _, _| {
-                let done = done.map_err(|error| error.to_string()).and_then(|done| done.map_err(|why| refused(why, &address, height, width)));
-                ask.answer(done.map(|()| String::new()));
-            },
-            cx,
-        );
-    }
+    let query = range::target_query(address, height, width);
+    let to = range::target(&worker.values(doc, &query).map_err(|error| error.to_string())?)
+        .map_err(|error| error.to_string())?
+        .map_err(|why| refused(why, address, height, width))?;
+    worker.run(doc, "range.set", &[&to, rows]).map(|()| String::new()).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
