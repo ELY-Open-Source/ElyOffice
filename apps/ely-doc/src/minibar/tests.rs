@@ -26,12 +26,15 @@ fn paint<'a>(
     cx: &'a mut TestAppContext,
     docs: &Entity<Docs>,
 ) -> (Entity<LokView>, Entity<MiniBar>, Entity<Page>, &'a mut VisualTestContext) {
-    let (view, bar) = cx.update(|app| {
+    let (view, doc, bar, props) = cx.update(|app| {
         ely_gpui_component::init_for_tests(app);
         ely_ui::install_theme(app);
         let docs = docs.read(app);
-        (docs.active_tab().expect("a tab").view.clone(), docs.minibar.clone())
+        let tab = docs.active_tab().expect("a tab");
+        (tab.view.clone(), tab.doc.clone(), docs.minibar.clone(), docs.props.clone())
     });
+    // As each Docs render tells the panel the front tab.
+    cx.update(|app| props.update(app, |props, cx| props.show(Some((&view, &doc)), cx)));
     cx.update(|app| bar.update(app, |bar, cx| bar.follow(Some(&view), cx)));
     let (page, shown) = cx.add_window_view(|_, _| Page(view.clone(), bar.clone(), None));
     shown.simulate_resize(size(px(800.0), px(600.0)));
