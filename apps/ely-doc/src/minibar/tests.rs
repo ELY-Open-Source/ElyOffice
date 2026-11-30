@@ -173,15 +173,20 @@ fn a_mixed_highlight_reads_mixed_and_quick_presses_flip_from_the_last_asked() {
     let mixed = shown.debug_bounds("doc-mini format.highlight Mixed false");
     assert!(mixed.is_some(), "the bar reads the mixed highlight");
     let at = mixed.expect("the highlight tool").center();
-    let asked = |shown: &mut VisualTestContext| shown.update(|_, app| bar.read(app).target.as_ref().map(|(lit, _)| *lit));
-    // Two presses before any report: yellow, then clear.
+    let lit = |app: &gpui::App| view.read(app).state(".uno:CharBackColor").and_then(|state| state.parse::<u32>().ok());
+    // A press lights it yellow.
     shown.simulate_click(at, gpui::Modifiers::default());
-    assert_eq!(asked(shown), Some(true), "the first press asks for yellow");
-    shown.simulate_click(at, gpui::Modifiers::default());
-    assert_eq!(asked(shown), Some(false), "the second flips the first, not the stale state");
-    settle(shown, |app| bar.read(app).target.is_none());
-    let lit = shown.update(|_, app| view.read(app).state(".uno:CharBackColor").and_then(|state| state.parse::<u32>().ok()));
-    assert_eq!(lit, None, "two presses leave no highlight");
+    settle(shown, |app| lit(app) == Some(0xFFFF00));
+    // Two presses before any report: off, then on.
+    let props = shown.update(|_, app| docs.read(app).props.clone());
+    let asked = shown.update(|_, app| bar.update(app, |bar, cx| {
+        bar.flip_highlight((&view, &props), cx);
+        let first = bar.target.as_ref().map(|(on, _)| *on);
+        bar.flip_highlight((&view, &props), cx);
+        (first, bar.target.as_ref().map(|(on, _)| *on))
+    }));
+    assert_eq!(asked, (Some(false), Some(true)), "each press flips the last asked, not the stale state");
+    settle(shown, |app| bar.read(app).target.is_none() && lit(app) == Some(0xFFFF00));
 }
 
 #[test]

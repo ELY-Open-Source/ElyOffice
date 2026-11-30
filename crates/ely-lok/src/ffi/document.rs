@@ -251,6 +251,10 @@ impl Document {
 
     /// The selection as plain text; Calc joins cells by tabs.
     pub fn selection_text(&self) -> io::Result<String> {
+        // Nothing selected is no text, not a failure.
+        if self.selection_type() == 0 {
+            return Ok(String::new());
+        }
         let class = unsafe { (*self.doc).class };
         type F = unsafe extern "C" fn(*mut Doc, *const c_char, *mut *mut c_char) -> *mut c_char;
         let mime = cstring("text/plain;charset=utf-8")?;

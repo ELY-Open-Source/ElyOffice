@@ -438,3 +438,17 @@ fn pastes_keep_working_past_the_undo_cap() {
         "every paste landed"
     );
 }
+
+#[test]
+fn no_selection_reads_as_no_text_and_a_selection_as_its_words() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let body = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>Alpha</text:p></office:text></office:body></office:document>"#;
+    let (_dir, mut worker, doc) = open(body);
+    assert_eq!(doc.selection_text(&mut worker).expect("a read"), "", "nothing selected reads empty");
+    worker.run(&doc, "edit.select_all", &[]).expect("select all");
+    assert_eq!(doc.selection_text(&mut worker).expect("a read"), "Alpha", "the words once selected");
+}
