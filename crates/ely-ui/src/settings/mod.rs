@@ -140,8 +140,8 @@ fn follow(cx: &mut App) -> std::io::Result<()> {
         while changes.next().await.is_some() {
             cx.background_executor().timer(SETTLE).await;
             while changes.try_recv().is_ok() {}
-            let asked = cx.update(ask);
-            let read = cx.background_executor().spawn(async { read() }).await;
+            let (asked, sample) = cx.update(|cx| (ask(cx), writes::in_turn(read, cx)));
+            let Some(read) = sample.await else { continue };
             cx.update(|cx| changed(asked, read, cx));
         }
     })
@@ -211,8 +211,9 @@ pub(crate) fn saved(key: &'static str, value: Value, turn: Option<Turn>, cx: &mu
     }, cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
         let Some(written) = write.await else { return false };
-        let asked = cx.update(ask);
-        let read = cx.background_executor().spawn(async { read() }).await;
+        // Sampled in the queue, in the order asked.
+        let (asked, sample) = cx.update(|cx| (ask(cx), writes::in_turn(read, cx)));
+        let Some(read) = sample.await else { return matches!(written, Ok(true)) };
         cx.update(|cx| {
             changed(asked, read, cx);
             let ok = matches!(written, Ok(true));

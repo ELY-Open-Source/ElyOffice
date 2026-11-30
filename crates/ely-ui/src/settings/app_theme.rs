@@ -113,15 +113,18 @@ pub fn set(choice: Option<AppTheme>, cx: &mut App) {
     cx.spawn(async move |cx: &mut AsyncApp| {
         let Some(written) = write.await else { return };
         cx.update(|cx| {
+            let state = cx.global_mut::<AppThemeState>();
+            // What reached the file is saved, whichever turn wrote it.
+            if matches!(written, Ok(true)) {
+                state.saved = choice;
+            }
             if check.load(Ordering::SeqCst) != asked {
                 return;
             }
-            let state = cx.global_mut::<AppThemeState>();
             state.pending = None;
-            match &written {
-                Ok(_) => state.saved = choice,
+            if written.is_err() {
                 // Back to the saved override; the theme follows.
-                Err(_) => crate::theme::settings_changed(cx),
+                crate::theme::settings_changed(cx);
             }
             super::unsaved(super::APP_THEME_KEY, written.err().map(|error| error.to_string().into()), cx);
         });
@@ -203,5 +206,33 @@ mod tests {
             assert_eq!(super::current(cx), Some(own), "back to the saved override");
             assert!(cx.global::<super::super::Current>().unsaved.contains_key(super::super::APP_THEME_KEY));
         });
+    }
+
+    #[gpui::test]
+    fn a_later_failure_falls_back_to_what_an_earlier_write_saved(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let file = dir.path().join("settings.json");
+        let (good, broken) = (Store::at(file.clone()), Store::at(dir.path().to_path_buf()));
+        let first = AppTheme { preset: ThemePreset::Sage, appearance: Appearance::Dark };
+        let second = AppTheme { preset: ThemePreset::Indigo, appearance: Appearance::Light };
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            super::super::install_defaults(cx);
+            crate::theme::install(cx);
+            cx.global_mut::<super::AppThemeState>().store = Some(good);
+            super::set(Some(first), cx);
+        });
+        // The first lands on disk before its answer is heard.
+        let landed = || Store::at(file.clone()).read().ok().and_then(|fields| AppTheme::parse(fields.get(APP_THEME)).ok().flatten());
+        while landed() != Some(first) {
+            assert!(cx.executor().tick(), "the first write never ran");
+        }
+        cx.update(|cx| {
+            assert!(cx.global::<super::AppThemeState>().pending.is_some(), "its answer is not heard yet");
+            cx.global_mut::<super::AppThemeState>().store = Some(broken);
+            super::set(Some(second), cx);
+        });
+        cx.run_until_parked();
+        cx.update(|cx| assert_eq!(super::current(cx), Some(first), "back to what the file holds"));
     }
 }

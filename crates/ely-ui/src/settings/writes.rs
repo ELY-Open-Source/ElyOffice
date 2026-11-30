@@ -37,5 +37,16 @@ pub(super) fn in_turn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'stat
     cx.background_spawn(async move { got.await.ok() })
 }
 
+/// Holds the queue until the sender says, for tests.
+#[cfg(test)]
+pub(super) fn gate(cx: &mut gpui::TestAppContext) -> oneshot::Sender<()> {
+    let (go, wait) = oneshot::channel::<()>();
+    cx.update(|cx| {
+        let held = cx.background_spawn(async move { wait.await.ok(); });
+        *cx.default_global::<Writes>().0.borrow_mut() = Some(draining::write(held));
+    });
+    go
+}
+
 #[cfg(test)]
 mod tests;

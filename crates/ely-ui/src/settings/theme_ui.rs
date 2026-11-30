@@ -211,4 +211,35 @@ mod tests {
             assert_eq!(cx.global::<crate::theme::ThemeSettings>().preset, ThemePreset::Nordic);
         });
     }
+
+    #[gpui::test]
+    fn the_scope_control_copies_picks_still_being_written(cx: &mut TestAppContext) {
+        let _root = ely_platform::test_root();
+        let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            super::super::install_defaults(cx);
+            crate::theme::install(cx);
+            crate::i18n::install_as("en-US", cx);
+        });
+        let window = cx.add_window(|window, cx| SettingsView::new(AppId::Doc, window, cx));
+        let mut shown = VisualTestContext::from_window(window.into(), cx);
+        shown.simulate_resize(gpui::size(gpui::px(760.0), gpui::px(560.0)));
+        shown.run_until_parked();
+        let go = super::super::writes::gate(&mut shown);
+        let sage = shown.debug_bounds("settings-theme-sage").expect("sage card");
+        shown.simulate_click(sage.center(), Modifiers::none());
+        shown.update(|_, cx| super::super::picks::pick(ely_platform::settings::APPEARANCE, "dark".into(), cx));
+        shown.update(|window, cx| window.draw(cx).clear(cx));
+        // The scope control's second half: only this app.
+        let scope = shown.debug_bounds("settings-theme-scope").expect("scope control");
+        let only = gpui::point(scope.left() + scope.size.width * 0.75, scope.center().y);
+        shown.simulate_click(only, Modifiers::none());
+        shown.update(|_, cx| {
+            let own = app_theme::current(cx).expect("its own theme");
+            assert_eq!((own.preset, own.appearance), (ThemePreset::Sage, Appearance::Dark), "what was picked, not the file");
+        });
+        go.send(()).expect("the gate waits");
+        shown.run_until_parked();
+    }
 }

@@ -4,19 +4,10 @@ use ely_platform::{
     AppId,
     settings::{Appearance, AppTheme, Store, THEME, ThemePreset},
 };
-use futures::channel::oneshot;
-use gpui::{AppContext as _, TestAppContext};
+use gpui::TestAppContext;
 use serde_json::Value;
 
-/// Holds the queue until the sender says.
-fn gate(cx: &mut TestAppContext) -> oneshot::Sender<()> {
-    let (go, wait) = oneshot::channel::<()>();
-    cx.update(|cx| {
-        let held = cx.background_spawn(async move { wait.await.ok(); });
-        *cx.default_global::<super::Writes>().0.borrow_mut() = Some(crate::draining::write(held));
-    });
-    go
-}
+use super::gate;
 
 fn on_disk() -> Option<Value> {
     Store::shared().expect("the store").read().expect("reads").get(THEME).cloned()
@@ -88,24 +79,17 @@ fn another_app_follows_the_shared_theme_unless_it_keeps_its_own(a: &mut TestAppC
 }
 
 #[gpui::test]
-fn going_individual_while_a_pick_waits_keeps_that_pick(cx: &mut TestAppContext) {
-    let _root = ely_platform::test_root();
-    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    cx.update(|cx| {
-        ely_gpui_component::init_for_tests(cx);
-        crate::settings::install_defaults(cx);
-        crate::theme::install(cx);
-    });
+fn work_in_the_queue_runs_in_the_order_asked(cx: &mut TestAppContext) {
+    let ran = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let go = gate(cx);
-    cx.update(|cx| {
-        crate::settings::picks::pick(THEME, ThemePreset::Sage.word().into(), cx);
-        crate::settings::picks::pick(ely_platform::settings::APPEARANCE, Value::from("dark"), cx);
-        // As the scope control does: copy what shows.
-        let (preset, appearance) = crate::settings::app_theme::shown(cx);
-        crate::settings::app_theme::set(Some(AppTheme { preset, appearance }), cx);
-        let own = crate::settings::app_theme::current(cx).expect("its own theme");
-        assert_eq!((own.preset, own.appearance), (ThemePreset::Sage, Appearance::Dark));
-    });
+    // A reread asked after a write samples after it.
+    for step in 1..=3 {
+        let ran = std::sync::Arc::clone(&ran);
+        cx.update(|cx| super::in_turn(move || ran.lock().expect("the list").push(step), cx)).detach();
+    }
+    cx.run_until_parked();
+    assert!(ran.lock().expect("the list").is_empty(), "nothing passes the held write");
     go.send(()).expect("the gate waits");
     cx.run_until_parked();
+    assert_eq!(*ran.lock().expect("the list"), [1, 2, 3]);
 }
