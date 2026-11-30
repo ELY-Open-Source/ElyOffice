@@ -16,10 +16,13 @@ use crate::docs::Docs;
 actions!(doc, [GoToPage, FitWidth, FitPage]);
 
 impl Docs {
-    /// The view on screen, including the original review view.
+    /// The editable view in front; the review original offers none.
     fn displayed_view(&self, cx: &App) -> Option<Entity<LokView>> {
-        let tab = self.active_tab()?;
-        Some(self.review.read(cx).original_view().unwrap_or_else(|| tab.view.clone()))
+        // The original keeps no Back history nor its own zoom.
+        if self.review.read(cx).original_view().is_some() {
+            return None;
+        }
+        Some(self.active_tab()?.view.clone())
     }
 
     /// Current page and total pages for the displayed view.
@@ -71,30 +74,33 @@ impl Docs {
 
     /// Opens the Go to Page prompt.
     pub fn on_go_to_page(&mut self, _: &GoToPage, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((current, _)) = self.page_position(cx) else {
-            return;
+        let (Some((current, _)), Some(tab)) = (self.page_position(cx), self.core.active()) else {
+            return log::info!("doc: go to page has no page here");
         };
         let field = cx.new(|cx| TextInput::new(window, cx));
         field.update(cx, |field, cx| field.set_text(current.to_string(), cx));
-        self.dialog = Some(Dialog::GoToPage { field });
+        self.dialog = Some(Dialog::GoToPage { field, tab });
         cx.notify();
     }
 
-    /// Jumps to a 1-based page number and closes the dialog.
-    pub(crate) fn go_to_page(&mut self, page: usize, cx: &mut Context<Self>) {
+    /// Shows 1-based `page` of tab `tab`; Back returns.
+    pub(crate) fn go_to_page(&mut self, tab: u64, page: usize, cx: &mut Context<Self>) {
         self.dialog = None;
+        cx.notify();
+        // Asked of one tab, never done to another.
+        if self.core.active() != Some(tab) {
+            return log::info!("doc: go to page was asked of tab {tab}, now behind");
+        }
         let Some(view) = self.displayed_view(cx) else {
             return;
         };
-        let Some(&(x, y, w, h)) = view.read(cx).pages().get(page.saturating_sub(1)) else {
-            return;
-        };
-        if self.review.read(cx).original_view().is_some() {
-            view.update(cx, |view, cx| view.show((x, y, w, h), cx));
-        } else {
-            self.jump((x, y, 0, 0), cx);
+        if page == 0 || page > view.read(cx).pages().len() {
+            return log::warn!("doc: page {page} is gone from tab {tab}");
         }
-        cx.notify();
+        self.mark_place(cx);
+        // The page top: a blank page has no cursor spot.
+        view.update(cx, |view, cx| view.show_page(page - 1, cx));
+        log::info!("doc: tab {tab} shows page {page}");
     }
 
     pub fn on_fit_width(&mut self, _: &FitWidth, _: &mut Window, cx: &mut Context<Self>) {
@@ -126,7 +132,7 @@ impl Docs {
 pub fn goto_dialog(
     this: Entity<Docs>,
     field: &Entity<TextInput>,
-    total: usize,
+    (tab, total): (u64, usize),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> PromptDialog {
@@ -137,7 +143,7 @@ pub fn goto_dialog(
         .check(move |value| parse_page(value, total).map(|_| ()).map_err(|_| invalid.clone()))
         .on_submit(move |value, _, cx| {
             if let Ok(page) = parse_page(value, total) {
-                this.update(cx, |docs, cx| docs.go_to_page(page, cx));
+                this.update(cx, |docs, cx| docs.go_to_page(tab, page, cx));
             }
         })
 }

@@ -37,33 +37,64 @@ impl LokView {
         self.zoom_at(next_step(self.geom.zoom, larger), None, cx);
     }
 
-    /// Zero-based index of the active page, if laid out.
+    /// Zero-based index of the page mid-view.
     pub fn active_page(&self) -> Option<usize> {
-        let mid = self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0);
-        page_index_at(&self.pages, self.cursor, mid)
+        let mid = self.print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0))).1;
+        page_index_at(&self.pages, mid)
     }
 
     /// Zooms so the active page fits the viewport width.
     pub fn fit_width(&mut self, cx: &mut Context<Self>) {
-        let width = self.active_page_size().0;
-        if let Some(zoom) = fit_width_zoom(self.viewport.0, width) {
-            self.set_zoom(zoom, cx);
+        let Some(page) = self.active_page().and_then(|ix| self.pages.get(ix).copied()) else {
+            return;
+        };
+        if let Some(zoom) = fit_width_zoom(self.viewport.0, page.2) {
+            self.fit_to(zoom, page, false, cx);
         }
     }
 
-    /// Zooms so the active page fits whole in view.
+    /// Zooms so the active page shows whole.
     pub fn fit_one_page(&mut self, cx: &mut Context<Self>) {
-        let size = self.active_page_size();
-        if let Some(zoom) = fit_page_zoom(self.viewport, size) {
-            self.set_zoom(zoom, cx);
+        let Some(page) = self.active_page().and_then(|ix| self.pages.get(ix).copied()) else {
+            return;
+        };
+        if let Some(zoom) = fit_page_zoom(self.viewport, (page.2, page.3)) {
+            self.fit_to(zoom, page, true, cx);
         }
     }
 
-    /// Twip width and height of the active page.
-    fn active_page_size(&self) -> (i32, i32) {
-        self.active_page()
-            .and_then(|ix| self.pages.get(ix))
-            .map_or(self.doc_size, |page| (page.2, page.3))
+    /// Scrolls so page `index` starts the view.
+    pub fn show_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(page) = self.pages.get(index).copied() else {
+            return log::warn!("lok: no page {index} to show");
+        };
+        let (_, y, _, _) = self.tile_rect(page);
+        self.scroll.1 = y;
+        self.clamp_scroll();
+        cx.notify();
+    }
+
+    /// Zooms to `zoom`, centring `page`; `whole` centres downward too.
+    fn fit_to(&mut self, zoom: f32, page: Rect, whole: bool, cx: &mut Context<Self>) {
+        // Fitting the width keeps the view's middle.
+        let mid = self.print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0))).1;
+        self.fit = false;
+        if (zoom - self.geom.zoom).abs() > 0.0001 {
+            self.carry_size(|view| view.geom.zoom = zoom);
+            self.retire_tiles();
+            self.failed.clear();
+        }
+        let (x, y, w, h) = self.tile_rect(page);
+        let (vw, vh) = (self.geom.twips_of(self.viewport.0), self.geom.twips_of(self.viewport.1));
+        self.scroll.0 = x + w / 2 - vw / 2;
+        self.scroll.1 = match whole {
+            true => y + h / 2 - vh / 2,
+            false => self.tile_of((page.0, mid)).1 - vh / 2,
+        };
+        self.clamp_scroll();
+        log::debug!("lok: fit to page at {zoom:.2}, whole {whole}");
+        cx.emit(Zoomed);
+        cx.notify();
     }
 
     /// Zooms keeping `at` (window pixels) still; none keeps the anchor.
@@ -161,12 +192,11 @@ fn next_step(now: f32, larger: bool) -> f32 {
     }
 }
 
-/// Page index holding the cursor, else the viewport centre.
-fn page_index_at(pages: &[Rect], cursor: Option<Rect>, mid_y: i32) -> Option<usize> {
+/// The page holding print-twips height `y`, else the first.
+fn page_index_at(pages: &[Rect], y: i32) -> Option<usize> {
     if pages.is_empty() {
         return None;
     }
-    let y = cursor.map_or(mid_y, |rect| rect.1);
     Some(pages.iter().rposition(|page| page.1 <= y).unwrap_or(0))
 }
 
@@ -176,7 +206,7 @@ fn fit_width_zoom(viewport_w: f32, page_w: i32) -> Option<f32> {
         return None;
     }
     let across = viewport_w * TWIPS_PER_PIXEL / page_w as f32;
-    Some((across * FIT_MARGIN).clamp(LEAST, MOST))
+    Some((across * FIT_MARGIN).min(MOST))
 }
 
 /// Zoom fitting `page` twips inside `viewport` pixels.
@@ -195,13 +225,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn active_page_prefers_cursor_and_falls_back_to_viewport_middle() {
+    fn the_active_page_is_the_one_in_the_middle_of_the_view() {
         let pages = [(0, 284, 11906, 16838), (0, 17406, 11906, 16838), (0, 34528, 11906, 16838)];
-        assert_eq!(page_index_at(&[], None, 0), None);
-        assert_eq!(page_index_at(&pages, Some((100, 500, 10, 200)), 35000), Some(0));
-        assert_eq!(page_index_at(&pages, Some((100, 18000, 10, 200)), 500), Some(1));
-        assert_eq!(page_index_at(&pages, None, 35000), Some(2));
-        assert_eq!(page_index_at(&pages, Some((100, 0, 10, 200)), 0), Some(0));
+        assert_eq!(page_index_at(&[], 0), None);
+        assert_eq!(page_index_at(&pages, 500), Some(0));
+        assert_eq!(page_index_at(&pages, 18000), Some(1));
+        assert_eq!(page_index_at(&pages, 35000), Some(2));
+        assert_eq!(page_index_at(&pages, 0), Some(0), "above the first page");
     }
 
     #[test]
@@ -212,8 +242,9 @@ mod tests {
         let width_zoom = fit_width_zoom(800.0, a4.0).expect("valid zoom");
         let page_zoom = fit_page_zoom((800.0, 600.0), a4).expect("valid zoom");
         assert!(width_zoom > page_zoom);
-        assert!((LEAST..=MOST).contains(&width_zoom));
+        assert!(width_zoom <= MOST);
         assert_eq!(fit_width_zoom(10000.0, 1000), Some(MOST));
+        assert!(fit_width_zoom(50.0, 50000).is_some_and(|zoom| zoom < LEAST), "a huge page still fits");
         assert!(fit_page_zoom((50.0, 50.0), (50000, 50000)).is_some_and(|zoom| zoom < LEAST), "a huge page still fits");
     }
 }

@@ -48,8 +48,10 @@ pub enum Dialog {
         all: bool,
         pdf: ely_lok::Pdf,
     },
+    /// Asked over tab `tab`; another tab in front drops it.
     GoToPage {
         field: Entity<TextInput>,
+        tab: u64,
     },
 }
 
@@ -108,9 +110,9 @@ impl Docs {
             Dialog::Table { columns, rows } => {
                 crate::insert::table_dialog(this, (*columns, *rows), dismiss, cx)
             }
-            Dialog::GoToPage { field } => {
+            Dialog::GoToPage { field, tab } => {
                 let total = self.page_position(cx).map_or(1, |(_, total)| total);
-                let prompt = crate::status::goto_dialog(this, field, total, dismiss, cx);
+                let prompt = crate::status::goto_dialog(this, field, (*tab, total), dismiss, cx);
                 return Some(prompt.into_any_element());
             }
         };
