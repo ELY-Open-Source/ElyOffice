@@ -1412,8 +1412,15 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 五轮用尽，标 `[!]`。第 5 轮未解决两项（`tasks/reviews/R27.21-r5.md`），都是测试的缺口：
     1. 缩放往返测试测不出倍率判定：样本在 50% 时已高于 1000 px 视口，放大那一步本身就滚动，去掉 `let_go_of_pick` 的倍率判定测试仍过。须换两档倍率下都整份可见的样本，每一步断言偏移不变，并核实去掉倍率判定后测试失败。`apps/ely-doc/src/navigate/tests/pages.rs`、`crates/ely-lok/src/view/zoom.rs`
     2. 停机测试只画 `LokView`，手调 `drop_stale_goto`，以 `menu_now` 的布尔值代替菜单项：删掉 `Docs::render` 里的撤框调用或菜单项的 `.disabled(!pages)` 仍会通过。须经 `Docs` 窗口实际渲染，核对停机后对话框消失、停机与恢复后安装的三个菜单项的禁用状态。`apps/ely-doc/src/navigate/tests/pages.rs`、`apps/ely-doc/src/docs.rs`
-- [ ] R27.22 PR #164（OmarGonD，2026-11-29T14:18Z，head ea3e49c6）ElyDoc 选中文字旁的浮动小工具栏（粗、斜、下划线、删除线、高亮、链接、批注），拖选、选中图形、原稿审阅模式与对话框、菜单、查找开着时隐藏：先查组件库有无同类浮层（通用交互回组件库），盖在页面上走 `primitives::raise`；动效规则（不超过 220 毫秒、减少动效与软件渲染下静止）、Tab 停靠与焦点环、无障碍名核；`LokView::is_dragging` 的改动配测试；按钮文案与提示交 writer；真合并
+- [!] R27.22 PR #164（OmarGonD，2026-11-29T14:18Z，head ea3e49c6）ElyDoc 选中文字旁的浮动小工具栏（粗、斜、下划线、删除线、高亮、链接、批注），拖选、选中图形、原稿审阅模式与对话框、菜单、查找开着时隐藏：先查组件库有无同类浮层（通用交互回组件库），盖在页面上走 `primitives::raise`；动效规则（不超过 220 毫秒、减少动效与软件渲染下静止）、Tab 停靠与焦点环、无障碍名核；`LokView::is_dragging` 的改动配测试；按钮文案与提示交 writer；真合并
   - 取舍（第 2 次打回后顾问判断）：显隐照组件库 `FloatingToolbar`，只在正文或工具持焦点时显示（组件库菜单打开时接走焦点）；macOS 原生菜单不接，记为平台行为（R27.45）；链接先读选区再开框，绑标签，提交时在 worker 里复核选区；只有图标的格式按钮读屏名为“动作名：混合/原因”，改在共享的 `ely_office::panel::toggle`，ElyShow 无提示键的图标按钮照旧（R27.46）；高亮按上一次所求翻转；宽度按主题控件尺寸算，放不下即不显示。另立：R27.44 其余对话框换标签后写进新标签，R27.45 macOS 原生菜单的开关钩子，R27.46 组件库 `ToggleButton` 混合态与读屏名
+  - 合并：签名的真合并 d2846ff3（PR head ea3e49c6），无冲突。按钮提示沿用已有文案；新文案 `office.props.mixed_named`、`office.props.disabled_named` 为 writer 原文（八种语言）；决定见 `docs/decisions.md` 的 R27.22 条。
+  - 各轮（`tasks/reviews/R27.22-r1.md`–`r5.md`）：第 1 轮 6 项，6cb0b750、e3c2d7f6 修；第 2 轮 7 项，问顾问后 40bc6b39、8d124cb4 修；第 3 轮 5 项，55d01bc9 修；第 4 轮 2 项，5ff9283b 修。
+  - 测试：Omarchy（`ELY_REQUIRE_ENGINES=1`）5ff9283b 上 ely-doc 226；8d124cb4 上 ely-lok 客户端 378、ely-show 198、ely-ui 145、ely-table 149、ely-office 46；55d01bc9 上 ely-lok 命令表 23 全过。
+  - 五轮用尽，标 `[!]`。第 5 轮未解决三项（`tasks/reviews/R27.22-r5.md`）：
+    1. 链接的提交检查用界面侧的光标移动数与选区矩形，输入回执可先于光标、选区回报到达，图块代数又不随光标移动而变，故仍可能凭旧视图状态通过，把链接写到另一处同文选区或新光标处。须在 worker 读选区时取得内核侧随按键与非悬停鼠标推进的版本，并在同一次写入操作里核对。`apps/ely-doc/src/refs.rs`
+    2. 高亮订阅视图的任何 `LokError` 都清掉当前所求，较早或无关的报错会让下一次点击按旧颜色执行。须按输入序号只回退对应请求，补测错误交错。`apps/ely-doc/src/minibar.rs`
+    3. 排队测试把空选区改成全选，旧的文字比较也会拒绝，测不出本修复；两轮共用一个输出文件。须用同文选区或空选区中的光标移动复现、每轮写独立文件，并核实撤掉修复后测试失败。`apps/ely-doc/src/refs/tests.rs`
 - [ ] R27.23 PR #165（OmarGonD，2026-11-29T14:21Z，head b4005fe8）ElyTable 公式栏上方的格式工具栏（撤销重做、字体字号、粗斜下划删除线、字色填充、对齐、换行、合并、数字格式、增减小数位、格式刷、清除格式）与右侧格式面板同命令：对照 PRD 的 Table 格式一节与规则 7（禁止大框套小框）核；新命令 `.uno:NumberFormatIncDecimals`、`DecDecimals` 进 `COMMANDS` 并改命令计数；与 ElyDoc `props/bar.rs` 的工具栏能否共用先查；文案交 writer；带内核的 `bar_tests` 在 Omarchy 与 7877 跑；真合并
 - [ ] R27.24 #166 ElyMark 不渲染 LaTeX 公式（报告者 frosta233，2026-11-29T15:38Z，正文只一句，未给样例）：ElyMark 已用 RaTeX 画公式，照报告在 0.1.18 复现，逐个核 `$…$`、`$$…$$`、```` ```math ````、`\(…\)`、`\[…\]` 在可视、源码预览、导出与复制里是否成式，与 GitHub（GFM）的读法对照；画不出的按根因修并配测试，都能画则答已支持的写法；回复文案交 writer
   - 扫描（16:59Z）：新议题 #166（R27.24）；无报告者新留言；PR head：#161 cf621c20、#162 5d33fdcd、#163 a417b266、#164 ea3e49c6、#165 b4005fe8；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420（R27.14、R27.15 正换到它）。本地 main 上有未过审的 39dab2a9（R27.14），本次扫描只在本地提交，随其过审后一起推送
