@@ -73,14 +73,16 @@ pub struct Panel {
     code: Entity<TextInput>,
     /// The code field has the user's typing.
     editing: bool,
-    /// The cell of the last read.
-    read: Option<Spot>,
+    /// The cell and revision of the last read.
+    read: Option<(Spot, u64)>,
     /// A read is on its way.
     reading: bool,
     /// The cell's format code and kind.
     pub(crate) number: Option<(String, String)>,
     /// The selection's formats and places.
     pub(crate) decimals: Option<sheet::Decimals>,
+    /// What that read saw; a step refuses any other.
+    pub(crate) seen: Option<crate::cells::Seen>,
     /// The kernel's font families.
     pub(crate) fonts: Vec<SharedString>,
     /// The line the border buttons draw.
@@ -122,6 +124,7 @@ impl Panel {
             reading: false,
             number: None,
             decimals: None,
+            seen: None,
             fonts: Vec::new(),
             line: Line::default(),
             drawn: None,
@@ -167,6 +170,8 @@ impl Panel {
         if self.drawn.as_ref().is_some_and(|(spot, _)| spot.0 != at.0 || spot.1 != at.1) {
             self.drawn = None;
         }
+        // A revision alone moves on a widened selection.
+        let at = (at, view.changes().0);
         if self.reading || !view.settled() || self.read.as_ref() == Some(&at) {
             return;
         }
@@ -177,7 +182,7 @@ impl Panel {
             &shown.doc,
             |worker, doc| {
                 let json = worker.values(doc, sheet::NUMBER)?;
-                Ok((sheet::number_format(&json)?, sheet::decimals(&json)?))
+                Ok((sheet::number_format(&json)?, sheet::decimals(&json)?, crate::cells::seen(worker, doc)?))
             },
             move |panel: &mut Self, read, cx| {
                 panel.reading = false;
@@ -185,13 +190,14 @@ impl Panel {
                     return panel.reread(cx);
                 }
                 match read {
-                    Ok((number, decimals)) => {
+                    Ok((number, decimals, seen)) => {
                         if !panel.editing {
                             let code = number.0.clone();
                             panel.code.update(cx, |input, cx| input.set_text(code, cx));
                         }
                         panel.number = Some(number);
                         panel.decimals = Some(decimals);
+                        panel.seen = Some(seen);
                     }
                     Err(error) => panel.toast(&format!("{error}"), cx),
                 }
@@ -201,6 +207,12 @@ impl Panel {
             },
             cx,
         );
+    }
+
+    /// Reads again, as a refused step's state was stale.
+    pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.read = None;
+        self.reread(cx);
     }
 
     fn toast(&self, error: &str, cx: &mut Context<Self>) {

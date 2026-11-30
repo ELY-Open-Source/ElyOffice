@@ -7,7 +7,7 @@ use ely_gpui_component::{
 };
 use ely_office::panel::{font_box, size_box, toggle};
 use gpui::{
-    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, rems,
 };
 
@@ -41,8 +41,7 @@ impl Props {
         let (undo, redo) = ely_office::undo_able(shown.view.read(cx));
         let why = "doc.why.selection";
         let mark = |props: &Self, command: &'static str, icon, tip, cx: &Context<Self>| {
-            let mixed = props.mixed(command, cx);
-            let button = mixed_mark(toggle(props, command, (Some(icon), ""), (tip, why), cx), mixed, cx);
+            let button = toggle(props, command, (Some(icon), ""), (tip, why), cx);
             div().debug_selector(move || format!("doc-bar {command}")).child(button)
         };
         let history = ToolbarGroup::new()
@@ -104,23 +103,8 @@ impl Props {
             .map(|(command, uno, icon, tip)| {
                 let state = self.state(uno, cx);
                 let button = toggle(self, command, (Some(icon), ""), (tip, "doc.why.selection"), cx);
-                let button = mixed_mark(button, self.mixed(command, cx), cx);
                 div().debug_selector(move || format!("doc-mini {command} {state:?}")).child(button).into_any_element()
             })
             .collect()
     }
-
-    /// Whether the selection holds `command`'s look in part.
-    fn mixed(&self, command: &str, cx: &App) -> bool {
-        use ely_office::panel::Panel as _;
-        let uno = ely_lok::commands::find(command).ok().map(|found| found.uno);
-        uno.and_then(|uno| self.state(uno, cx)).as_deref() == Some(ely_lok::MIXED)
-    }
-}
-
-/// A dot on a mixed icon; it takes no room.
-pub(crate) fn mixed_mark(button: AnyElement, mixed: bool, cx: &App) -> AnyElement {
-    use gpui::prelude::FluentBuilder as _;
-    let dot = div().absolute().top(rems(0.125)).right(rems(0.125)).size(rems(0.3125)).rounded_full().bg(cx.theme().colors.accent);
-    div().relative().child(button).when(mixed, |host| host.child(dot)).into_any_element()
 }

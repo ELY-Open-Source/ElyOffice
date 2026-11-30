@@ -71,6 +71,16 @@ fn put(cx: &mut TestAppContext, book: &Entity<Book>, range: &'static str, text: 
     settle(cx, |app| settled(app, book) && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).cell().address == range));
 }
 
+/// The panel's read, once it saw the current revision.
+fn fresh(cx: &mut TestAppContext, book: &Entity<Book>) -> crate::cells::Seen {
+    settle(cx, |app| {
+        let panel = book.read(app).panel.read(app);
+        let now = book.read(app).active_tab().map(|tab| tab.view.read(app).changes().0);
+        settled(app, book) && !panel.reading && panel.read.as_ref().map(|(_, rev)| *rev) == now && panel.seen.is_some()
+    });
+    cx.update(|app| book.read(app).panel.read(app).seen.clone().expect("a read"))
+}
+
 #[test]
 fn the_toolbar_styles_aligns_decimals_and_undoes() {
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -131,16 +141,89 @@ fn decimal_steps_refuse_mixed_formats_and_formats_without_places() {
     let decimals = |app: &gpui::App| book.read(app).panel.read(app).decimals;
     assert_eq!(cx.update(|app| decimals(app)).map(|d| d.mixed), Some(false));
     // A date alone has no places to step.
-    update(&mut cx, &book, |book, cx| book.step_decimals(true, cx));
+    let seen = fresh(&mut cx, &book);
+    update(&mut cx, &book, |book, cx| book.step_decimals(true, seen, cx));
     put(&mut cx, &book, "A1:A2", None);
     settle(&cx, |app| decimals(app).is_some_and(|d| d.mixed));
     frames(&mut shown);
     // A currency cell would turn the date into currency.
-    update(&mut cx, &book, |book, cx| book.step_decimals(true, cx));
+    let seen = fresh(&mut cx, &book);
+    update(&mut cx, &book, |book, cx| book.step_decimals(true, seen, cx));
     put(&mut cx, &book, "A2", None);
     settle(&cx, |app| kind(app).as_deref() == Some("date") && decimals(app).is_some_and(|d| !d.mixed));
     let code = cx.update(|app| number_code(app, &book)).expect("read");
     assert!(!code.contains('$') && !code.contains(".0"), "the date keeps its format: {code}");
+}
+
+#[test]
+fn a_decimal_step_refuses_a_selection_it_did_not_show() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, _shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    for at in ["A1", "B1"] {
+        put(&mut cx, &book, at, Some("12.5"));
+        put(&mut cx, &book, at, None);
+        update(&mut cx, &book, |book, cx| book.run_active("number.decimal", &[], cx));
+    }
+    put(&mut cx, &book, "A1", None);
+    let shown_a1 = fresh(&mut cx, &book);
+    put(&mut cx, &book, "B1", None);
+    fresh(&mut cx, &book);
+    let code = cx.update(|app| number_code(app, &book)).expect("read");
+    update(&mut cx, &book, |book, cx| book.step_decimals(true, shown_a1, cx));
+    let after = fresh(&mut cx, &book);
+    assert_eq!(cx.update(|app| number_code(app, &book)).expect("read"), code, "B1 keeps its places");
+    // The fresh read steps; a refusal does not stick.
+    update(&mut cx, &book, |book, cx| book.step_decimals(true, after, cx));
+    settle(&cx, |app| number_code(app, &book).is_some_and(|now| now != code));
+}
+
+/// The control holding focus, and whether it shows whole.
+fn focused(shown: &mut VisualTestContext, bar: &Entity<super::Bar>) -> Option<(&'static str, bool)> {
+    frames(shown);
+    shown.update(|window, app| {
+        let bar = bar.read(app);
+        let view = bar.scroll.bounds();
+        bar.kept.iter().find(|(_, (handle, _))| handle.contains_focused(window, app)).map(|(key, _)| {
+            let item = bar.seen.borrow()[key];
+            (*key, item.left() >= view.left() - px(1.0) && item.right() <= view.right() + px(1.0))
+        })
+    })
+}
+
+#[test]
+fn a_focused_button_stays_whole_as_the_bar_narrows() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|app| ely_ui::settings::panels::show(false, false, app));
+    shown.simulate_resize(size(px(1400.0), px(600.0)));
+    shown.update(|window, _| window.activate_window());
+    let bar = cx.update(|app| book.read(app).bar.clone());
+    for _ in 0..80 {
+        shown.update(|window, app| window.focus_next(app));
+        if focused(&mut shown, &bar).is_some_and(|(key, _)| key == "clear") {
+            break;
+        }
+    }
+    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "Tab reaches Clear Formatting whole");
+    // A narrower window clips it unless the bar follows.
+    shown.simulate_resize(size(px(420.0), px(600.0)));
+    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "the window narrowed");
+    shown.simulate_resize(size(px(1100.0), px(600.0)));
+    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "the window widened");
+    // The same window; the right panel takes room.
+    let width = |shown: &mut VisualTestContext| shown.update(|_, app| bar.read(app).scroll.bounds().size.width);
+    let before = width(&mut shown);
+    cx.update(|app| ely_ui::settings::panels::show(false, true, app));
+    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "the right panel opened");
+    assert!(width(&mut shown) < before - px(100.0), "the panel narrowed the bar");
 }
 
 #[test]
@@ -156,18 +239,7 @@ fn tab_keeps_the_focused_button_in_a_narrow_bar() {
     shown.update(|window, _| window.activate_window());
     frames(&mut shown);
     let bar = cx.update(|app| book.read(app).bar.clone());
-    // The control holding focus, and whether it shows whole.
-    let focused = |shown: &mut VisualTestContext| {
-        frames(shown);
-        shown.update(|window, app| {
-            let bar = bar.read(app);
-            let view = bar.scroll.bounds();
-            bar.kept.iter().find(|(_, (handle, _))| handle.contains_focused(window, app)).map(|(key, _)| {
-                let item = bar.seen.borrow()[key];
-                (*key, item.left() >= view.left() - px(1.0) && item.right() <= view.right() + px(1.0))
-            })
-        })
-    };
+    let focused = |shown: &mut VisualTestContext| focused(shown, &bar);
     let mut forth = Vec::new();
     for _ in 0..80 {
         shown.update(|window, app| window.focus_next(app));

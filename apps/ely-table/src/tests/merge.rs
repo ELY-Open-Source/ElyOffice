@@ -62,12 +62,7 @@ fn a_merge_refuses_a_selection_that_moved() {
     let tab = cx.update(|app| book.read(app).core.active().expect("a tab"));
     // Moved before the read came back.
     go(&mut cx, &book, "E1:F1");
-    let read = cx.update(|app| {
-        let book = book.read(app);
-        let mut worker = book.core.worker.lock().expect("the worker lock");
-        let json = worker.values(&book.core.tabs[0].doc, ely_lok::sheet::SELECTED).expect("the read");
-        ely_lok::sheet::selected_range(&json).expect("parses").expect("one range")
-    });
+    let read = seen(&mut cx, &book);
     go(&mut cx, &book, "E3:F3");
     update(&mut cx, &book, |book, cx| book.merge_read(tab, read.clone(), "false", cx));
     settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
@@ -79,11 +74,7 @@ fn a_merge_refuses_a_selection_that_moved() {
     }
     go(&mut cx, &book, "E5:F5");
     update(&mut cx, &book, |book, cx| book.merge(book.core.active(), cx));
-    settle(&cx, |app| matches!(book.read(app).dialog, Some(Dialog::Merge { .. })));
-    let asked = cx.update(|app| match &book.read(app).dialog {
-        Some(Dialog::Merge { selection, .. }) => selection.clone(),
-        _ => unreachable!("the merge dialog"),
-    });
+    let asked = dialog_read(&mut cx, &book);
     go(&mut cx, &book, "E7:F7");
     update(&mut cx, &book, |book, cx| {
         book.dialog = None;
@@ -91,8 +82,42 @@ fn a_merge_refuses_a_selection_that_moved() {
     });
     settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
     assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "the asked merge refuses E7:F7");
-    // Unmoved, the same read merges.
+    // An edit inside the asked range, the selection unmoved.
+    go(&mut cx, &book, "E5:F5");
+    update(&mut cx, &book, |book, cx| book.merge(book.core.active(), cx));
+    let asked = dialog_read(&mut cx, &book);
+    cx.update(|app| {
+        let book = book.read(app);
+        let mut worker = book.core.worker.lock().expect("the worker lock");
+        worker.run(&book.core.tabs[0].doc, "cell.set", &["Sheet1!F5", "9"]).expect("F5 set");
+    });
+    update(&mut cx, &book, |book, cx| {
+        book.dialog = None;
+        book.merge_read(tab, asked, "true", cx);
+    });
+    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
+    assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "the edited range does not merge");
+    // Unmoved and unedited, a fresh read merges.
     go(&mut cx, &book, "E1:F1");
+    let read = seen(&mut cx, &book);
     update(&mut cx, &book, |book, cx| book.merge_read(tab, read, "false", cx));
     settle(&cx, |app| spans(app, &book, &path) == 1);
+}
+
+/// The revision and selection the worker shows now.
+fn seen(cx: &mut TestAppContext, book: &Entity<Book>) -> crate::cells::Seen {
+    cx.update(|app| {
+        let book = book.read(app);
+        let mut worker = book.core.worker.lock().expect("the worker lock");
+        crate::cells::seen(&mut worker, &book.core.tabs[0].doc).expect("the read")
+    })
+}
+
+/// What the open merge dialog read.
+fn dialog_read(cx: &mut TestAppContext, book: &Entity<Book>) -> crate::cells::Seen {
+    settle(cx, |app| matches!(book.read(app).dialog, Some(Dialog::Merge { .. })));
+    cx.update(|app| match &book.read(app).dialog {
+        Some(Dialog::Merge { read, .. }) => read.clone(),
+        _ => unreachable!("the merge dialog"),
+    })
 }

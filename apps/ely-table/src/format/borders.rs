@@ -107,7 +107,7 @@ impl Panel {
                     .update(cx, |panel, cx| {
                         // Clearing leaves nothing to restyle.
                         panel.drawn = (!marks.contains('x'))
-                            .then(|| panel.read.clone().map(|spot| (spot, marks)))
+                            .then(|| panel.read.clone().map(|(spot, _)| (spot, marks)))
                             .flatten();
                         panel.draw(marks, cx);
                     })
@@ -258,7 +258,7 @@ mod tests {
         settle(&cx, |app| panel.read(app).read.is_some());
         cx.update(|app| {
             panel.update(app, |panel, cx| {
-                panel.drawn = panel.read.clone().map(|spot| (spot, "100000"));
+                panel.drawn = panel.read.clone().map(|(spot, _)| (spot, "100000"));
                 panel.draw("100000", cx);
             })
         });

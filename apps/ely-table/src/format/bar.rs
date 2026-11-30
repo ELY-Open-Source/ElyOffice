@@ -1,6 +1,10 @@
 //! The formatting toolbar above the formula bar.
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+};
 
 use ely_gpui_component::{
     buttons::IconButton,
@@ -26,6 +30,9 @@ use crate::book::Book;
 /// A group of controls, each keyed for its focus.
 type Group = Vec<(&'static str, AnyElement)>;
 
+/// The focused control, the bar's width and its place within.
+type Placed = Option<(&'static str, Pixels, Pixels)>;
+
 /// Excel's Home row: the panel's commands, one click away.
 pub struct Bar {
     panel: Entity<Panel>,
@@ -34,48 +41,63 @@ pub struct Bar {
     pub(super) kept: HashMap<&'static str, (FocusHandle, Subscription)>,
     /// Each control's bounds at the last paint.
     pub(super) seen: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
+    /// Where the focused control last stood.
+    placed: Rc<Cell<Placed>>,
     _panel: Subscription,
 }
 
 impl Bar {
     pub fn new(panel: Entity<Panel>, cx: &mut Context<Self>) -> Self {
         let observed = cx.observe(&panel, |_, _, cx| cx.notify());
-        Bar { panel, scroll: ScrollHandle::new(), kept: HashMap::new(), seen: Rc::default(), _panel: observed }
+        Bar { panel, scroll: ScrollHandle::new(), kept: HashMap::new(), seen: Rc::default(), placed: Rc::default(), _panel: observed }
     }
 
     /// Wraps `item` so focus onto it scrolls it into view.
     fn keep(&mut self, key: &'static str, item: AnyElement, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if !self.kept.contains_key(key) {
             let handle = cx.focus_handle();
-            let watch = cx.on_focus_in(&handle, window, move |bar, _, cx| bar.reveal(key, cx));
+            let placed = Rc::clone(&self.placed);
+            // New focus places afresh.
+            let watch = cx.on_focus_in(&handle, window, move |_, _, cx| {
+                placed.set(None);
+                cx.notify();
+            });
             self.kept.insert(key, (handle, watch));
         }
-        let seen = Rc::clone(&self.seen);
+        let (seen, placed, scroll, handle) = (Rc::clone(&self.seen), Rc::clone(&self.placed), self.scroll.clone(), self.kept[key].0.clone());
+        let paint = move |item, _, window: &mut Window, cx: &mut App| {
+            if handle.contains_focused(window, cx) {
+                follow((key, item), &scroll, &placed, window);
+            }
+        };
         div()
             .track_focus(&self.kept[key].0)
             .relative()
             .child(item)
-            .child(canvas(move |bounds, _, _| seen.borrow_mut().insert(key, bounds), |_, _, _, _| {}).absolute().size_full())
+            .child(canvas(move |bounds, _, _| seen.borrow_mut().insert(key, bounds), paint).absolute().size_full())
             .into_any_element()
     }
+}
 
-    /// Scrolls sideways until control `key` shows whole (UX-03).
-    fn reveal(&mut self, key: &'static str, cx: &mut Context<Self>) {
-        let Some(item) = self.seen.borrow().get(key).copied() else {
-            return;
-        };
-        let (view, mut offset) = (self.scroll.bounds(), self.scroll.offset());
-        if item.left() < view.left() {
-            offset.x += view.left() - item.left();
-        } else if item.right() > view.right() {
-            offset.x -= item.right() - view.right();
-        } else {
-            return;
-        }
-        offset.x = offset.x.clamp(-self.scroll.max_offset().x, Pixels::ZERO);
-        self.scroll.set_offset(offset);
-        cx.notify();
+/// Shows the focused control whole when the bar moves (UX-03).
+fn follow((key, item): (&'static str, Bounds<Pixels>), scroll: &ScrollHandle, placed: &Cell<Placed>, window: &mut Window) {
+    let (view, mut offset) = (scroll.bounds(), scroll.offset());
+    // A wheel scroll moves neither; it stays the user's.
+    let now = Some((key, view.size.width, item.left() - view.left() - offset.x));
+    if placed.get() == now {
+        return;
     }
+    placed.set(now);
+    if item.left() < view.left() {
+        offset.x += view.left() - item.left();
+    } else if item.right() > view.right() {
+        offset.x -= item.right() - view.right();
+    } else {
+        return;
+    }
+    offset.x = offset.x.clamp(-scroll.max_offset().x, Pixels::ZERO);
+    scroll.set_offset(offset);
+    window.request_animation_frame();
 }
 
 impl Render for Bar {

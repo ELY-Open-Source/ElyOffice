@@ -108,6 +108,14 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
         .on_action(cx.listener(|book, _: &ColumnWidth, window, cx| book.ask_size(true, window, cx)))
 }
 
+/// The document and selection one read saw.
+pub(crate) type Seen = (ely_lok::Doc, Option<Selection>);
+
+/// The revision and selection, in one worker turn.
+pub(crate) fn seen(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io::Result<Seen> {
+    Ok((worker.now(doc)?, sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?))
+}
+
 impl Book {
     /// Merges; asks first when more than one cell holds data.
     pub(crate) fn merge(&mut self, id: Option<u64>, cx: &mut Context<Self>) {
@@ -120,14 +128,14 @@ impl Book {
         let tab = tab.id;
         self.ask_in(
             tab,
-            |worker, doc| sheet::selected_range(&worker.values(doc, sheet::SELECTED)?),
+            seen,
             move |book, read, _, cx| match read {
-                Ok(Some(selection)) if selection.filled > 1 => {
-                    book.open_dialog(Dialog::Merge { tab, selection });
+                Ok((doc, Some(selection))) if selection.filled > 1 => {
+                    book.open_dialog(Dialog::Merge { tab, read: (doc, Some(selection)) });
                     cx.notify();
                 }
-                Ok(Some(selection)) => book.merge_read(tab, selection, "false", cx),
-                Ok(None) => {
+                Ok(read @ (_, Some(_))) => book.merge_read(tab, read, "false", cx),
+                Ok((_, None)) => {
                     let text = Book::text(cx, "table.merge.several", &[]);
                     book.toast(text, Severity::Warning, cx);
                 }
@@ -137,13 +145,12 @@ impl Book {
         );
     }
 
-    /// Merges `read`, refused when the selection moved since.
-    pub(crate) fn merge_read(&mut self, tab: u64, read: Selection, moves: &'static str, cx: &mut Context<Self>) {
+    /// Merges `read`, refused when the document or selection changed.
+    pub(crate) fn merge_read(&mut self, tab: u64, read: Seen, moves: &'static str, cx: &mut Context<Self>) {
         self.write_in(
             tab,
             move |worker, doc| {
-                let now = sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?;
-                if now.as_ref() != Some(&read) {
+                if seen(worker, doc)? != read {
                     return Ok(false);
                 }
                 worker.run(doc, "cells.merge", &[moves])?;
@@ -152,7 +159,7 @@ impl Book {
             move |book, merged, _, cx| match merged {
                 Ok(true) => {}
                 Ok(false) => {
-                    log::info!("table: tab {tab}'s selection moved; no merge");
+                    log::info!("table: tab {tab} changed since its read; no merge");
                     let text = Book::text(cx, "office.error.changed", &[]);
                     book.toast(text, Severity::Warning, cx);
                 }
@@ -223,7 +230,7 @@ pub fn size_dialog(
 
 pub fn merge_dialog(
     this: Entity<Book>,
-    (tab, read): (u64, &Selection),
+    (tab, read): (u64, &Seen),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {

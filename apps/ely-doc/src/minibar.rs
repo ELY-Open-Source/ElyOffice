@@ -215,7 +215,7 @@ impl MiniBar {
             .size(ControlSize::Sm)
             .disabled(disabled)
             .on_toggle(move |_, _, cx| this.update(cx, |bar, cx| bar.flip_highlight((&view, &props), cx)));
-        let toggle = crate::props::mixed_mark(toggle.into_any_element(), mixed, cx);
+        let toggle = ely_office::panel::mixed_mark(toggle.into_any_element(), mixed, cx);
         div().debug_selector(move || selector).child(toggle).into_any_element()
     }
 }

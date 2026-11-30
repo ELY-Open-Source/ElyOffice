@@ -340,21 +340,13 @@ fn text_files_wait_their_turn_for_the_import_dialog() {
     }
     // Another dialog is open; neither import may replace it.
     update(&mut cx, &book, |book, cx| {
-        let selection = ely_lok::sheet::Selection {
-            range: "$Sheet1.$A$1:$B$1".into(),
-            area: None,
-            data: String::new(),
-            top: Vec::new(),
-            header: false,
-            filled: 2,
-        };
-        book.dialog = Some(Dialog::Merge { tab: 0, selection });
+        book.dialog = Some(Dialog::Show { tab: 0, hidden: vec!["Sheet2".into()], chosen: "Sheet2".into() });
         for path in &paths {
             book.ask_import(path.clone(), cx);
         }
     });
     settle(&cx, |app| book.read(app).imports.len() == 2);
-    cx.update(|app| assert!(matches!(book.read(app).dialog, Some(Dialog::Merge { .. }))));
+    cx.update(|app| assert!(matches!(book.read(app).dialog, Some(Dialog::Show { .. }))));
     update(&mut cx, &book, |book, cx| {
         book.dialog = None;
         cx.notify();

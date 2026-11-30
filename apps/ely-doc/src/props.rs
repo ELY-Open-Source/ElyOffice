@@ -41,7 +41,6 @@ use gpui::{
 
 use crate::docs::Docs;
 pub use bar::Bar;
-pub(crate) use bar::mixed_mark;
 
 /// The active document the panel edits.
 struct Shown {

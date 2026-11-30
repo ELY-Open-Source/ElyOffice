@@ -47,14 +47,14 @@ impl Panel {
     /// A decimal step for `prefix`, grey with its reason.
     pub(super) fn decimal_cmd(&self, prefix: &'static str, up: bool, cx: &Context<Self>) -> AnyElement {
         let (command, glyph, key) = step(up);
-        let why = match (&self.number, self.decimals) {
-            (Some((_, kind)), Some(decimals)) => refusal(kind, decimals, up),
+        let why = match (&self.number, self.decimals, &self.seen) {
+            (Some((_, kind)), Some(decimals), Some(_)) => refusal(kind, decimals, up),
             _ => Some("table.format.why"),
         };
-        let book = self.book.clone();
+        let (book, seen) = (self.book.clone(), self.seen.clone());
         let press = move |_: &mut gpui::Window, cx: &mut App| {
-            if let Some(book) = book.upgrade() {
-                book.update(cx, |book, cx| book.step_decimals(up, cx));
+            if let (Some(book), Some(seen)) = (book.upgrade(), seen.clone()) {
+                book.update(cx, |book, cx| book.step_decimals(up, seen, cx));
             }
         };
         let id = SharedString::from(format!("{prefix}-{command}"));
@@ -66,31 +66,48 @@ impl Panel {
     }
 }
 
+/// Why a step did not run.
+enum Refused {
+    /// The document or selection moved since `read`.
+    Changed,
+    Why(&'static str),
+}
+
 impl Book {
-    /// Steps the decimals where the worker finds it safe.
-    pub(crate) fn step_decimals(&mut self, up: bool, cx: &mut Context<Self>) {
+    /// Steps the decimals `read` showed, where the worker agrees.
+    pub(crate) fn step_decimals(&mut self, up: bool, read: crate::cells::Seen, cx: &mut Context<Self>) {
         let Some(tab) = self.core.active() else {
             return self.run_active(step(up).0, &[], cx);
         };
         self.write_in(
             tab,
             move |worker, doc| {
+                if crate::cells::seen(worker, doc)? != read {
+                    return Ok(Some(Refused::Changed));
+                }
                 let json = worker.values(doc, sheet::NUMBER)?;
                 let (_, kind) = sheet::number_format(&json)?;
                 if let Some(why) = refusal(&kind, sheet::decimals(&json)?, up) {
-                    return Ok(Some(why));
+                    return Ok(Some(Refused::Why(why)));
                 }
                 worker.run(doc, step(up).0, &[])?;
                 Ok(None)
             },
-            move |book, done, _, cx| match done {
-                Ok(None) => {}
-                Ok(Some(why)) => {
-                    log::info!("table: decimal step refused: {why}");
-                    let text = named(cx, step(up).2, Some(why));
-                    book.toast(text, Severity::Warning, cx);
-                }
-                Err(error) => book.engine_failed(&error.to_string(), cx),
+            move |book, done, _, cx| {
+                let text = match done {
+                    Ok(None) => return,
+                    Ok(Some(Refused::Changed)) => {
+                        log::info!("table: tab {tab} changed since its read; no decimal step");
+                        Book::text(cx, "office.error.changed", &[])
+                    }
+                    Ok(Some(Refused::Why(why))) => {
+                        log::info!("table: decimal step refused: {why}");
+                        named(cx, step(up).2, Some(why))
+                    }
+                    Err(error) => return book.engine_failed(&error.to_string(), cx),
+                };
+                book.toast(text, Severity::Warning, cx);
+                book.panel.update(cx, |panel, cx| panel.refresh(cx));
             },
             cx,
         );

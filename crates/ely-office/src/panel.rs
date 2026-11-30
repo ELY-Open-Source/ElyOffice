@@ -11,7 +11,7 @@ use ely_lok::show::Paint;
 use gpui::{
     AnyElement, App, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    rgb,
+    prelude::FluentBuilder as _, rems, rgb,
 };
 
 mod size;
@@ -84,7 +84,7 @@ pub fn toggle<P: Panel>(
             item = item.tooltip(text(cx, tip));
         }
     }
-    ToggleButton::new(
+    let button = ToggleButton::new(
         SharedString::from(command),
         item,
         state.as_deref() == Some("true"),
@@ -92,7 +92,14 @@ pub fn toggle<P: Panel>(
     .disabled(disabled)
     .size(ControlSize::Sm)
     .on_toggle(move |_, _, cx| send(&this, command, &[], cx))
-    .into_any_element()
+    .into_any_element();
+    mixed_mark(button, mixed && icon.is_some(), cx)
+}
+
+/// A dot on a mixed icon; it takes no room.
+pub fn mixed_mark(button: AnyElement, mixed: bool, cx: &App) -> AnyElement {
+    let dot = div().absolute().top(rems(0.125)).right(rems(0.125)).size(rems(0.3125)).rounded_full().bg(cx.theme().colors.accent);
+    div().relative().child(button).when(mixed, |host| host.child(dot)).into_any_element()
 }
 
 /// A button for `command`; `why` explains it when disabled.
