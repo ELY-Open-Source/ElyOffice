@@ -1,10 +1,9 @@
 //! The toolbar above the page (GitHub #67).
 
 use ely_gpui_component::{
-    buttons::IconButton,
     primitives::IconName,
     shell::{Toolbar, ToolbarGroup, ToolbarSeparator},
-    theme::{ActiveTheme as _, ControlSize},
+    theme::ActiveTheme as _,
 };
 use ely_office::panel::{font_box, size_box, toggle};
 use gpui::{
@@ -47,8 +46,8 @@ impl Props {
             div().debug_selector(move || format!("doc-bar {command}")).child(button)
         };
         let history = ToolbarGroup::new()
-            .child(history(("doc-bar-undo", IconName::Undo2, "office.undo", "office.why.undo"), undo, ely_office::Undo, cx))
-            .child(history(("doc-bar-redo", IconName::Redo2, "office.redo", "office.why.redo"), redo, ely_office::Redo, cx));
+            .child(ely_office::history_button(("doc-bar-undo", IconName::Undo2, "office.undo", "office.why.undo"), undo, ely_office::Undo, cx))
+            .child(ely_office::history_button(("doc-bar-redo", IconName::Redo2, "office.redo", "office.why.redo"), redo, ely_office::Redo, cx));
         let name = Docs::text(cx, "doc.props.font", &[]);
         let font = font_box(self, ("doc-bar-font", name), &self.fonts, window, cx);
         let size = size_box(self, ("doc-bar-size", Docs::text(cx, "doc.props.size", &[])), window, cx);
@@ -124,21 +123,4 @@ pub(crate) fn mixed_mark(button: AnyElement, mixed: bool, cx: &App) -> AnyElemen
     use gpui::prelude::FluentBuilder as _;
     let dot = div().absolute().top(rems(0.125)).right(rems(0.125)).size(rems(0.3125)).rounded_full().bg(cx.theme().colors.accent);
     div().relative().child(button).when(mixed, |host| host.child(dot)).into_any_element()
-}
-
-/// Undo or Redo; greyed, it says why.
-fn history<A: gpui::Action + Clone>(
-    (id, icon, tip, why): (&'static str, IconName, &str, &str),
-    able: bool,
-    action: A,
-    cx: &Context<Props>,
-) -> impl IntoElement {
-    let said = Docs::text(cx, if able { tip } else { why }, &[]);
-    let selector = format!("{id} {said}");
-    let button = IconButton::new(id, icon)
-        .size(ControlSize::Sm)
-        .tooltip(said)
-        .disabled(!able)
-        .on_click(move |_, window, cx| window.dispatch_action(Box::new(action.clone()), cx));
-    div().debug_selector(move || selector).child(button)
 }

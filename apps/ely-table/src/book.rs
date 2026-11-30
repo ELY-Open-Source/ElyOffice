@@ -60,6 +60,7 @@ pub struct Book {
     pub sheet_menu: Option<(u64, gpui::Point<gpui::Pixels>)>,
     /// The grid or header menu.
     pub menu: Option<ely_ui::menu::Offer<crate::menu::What>>,
+    pub bar: Entity<crate::format::Bar>,
     pub panel: Entity<Panel>,
     pub choices: Option<crate::rules::Choices>,
     /// Read text files waiting for the import dialog.
@@ -214,6 +215,7 @@ impl Book {
             drag: None,
             sheet_menu: None,
             menu: None,
+            bar: cx.new(|cx| crate::format::Bar::new(panel.clone(), cx)),
             panel,
             choices: None,
             imports: Default::default(),
@@ -407,10 +409,8 @@ impl Book {
         if let Some(page) = self.stopped_page(cx) {
             return page;
         }
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
+        div().size_full().flex().flex_col()
+            .child(self.bar.clone())
             .child(self.bars.render(cx))
             .child(self.grid(window, cx))
             .child(self.sheet_strip(cx))

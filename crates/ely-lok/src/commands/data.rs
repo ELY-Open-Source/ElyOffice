@@ -77,6 +77,18 @@ pub(super) const ROWS: &[Command] = &[
     ),
     command("number.date", ".uno:NumberFormatDate", &[], Check::Undoable),
     command(
+        "number.inc_decimals",
+        ".uno:NumberFormatIncDecimals",
+        &[],
+        Check::Finished,
+    ),
+    command(
+        "number.dec_decimals",
+        ".uno:NumberFormatDecDecimals",
+        &[],
+        Check::Finished,
+    ),
+    command(
         "number.code",
         ".uno:NumberFormat",
         &[Arg::Text("FormatCode")],

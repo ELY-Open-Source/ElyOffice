@@ -1,9 +1,9 @@
 //! Undo and Redo: keys and the Edit menu (#15).
 
-use ely_gpui_component::secondary;
+use ely_gpui_component::{buttons::IconButton, primitives::IconName, secondary, theme::ControlSize};
 use ely_ui::commands;
 use ely_lok::LokView;
-use gpui::{App, Context, Div, InteractiveElement as _, KeyBinding, MenuItem, actions};
+use gpui::{App, Context, Div, InteractiveElement as _, IntoElement, KeyBinding, MenuItem, ParentElement as _, actions, div};
 
 use crate::{
     Host,
@@ -21,6 +21,23 @@ pub fn bind_undo_keys(cx: &mut App) {
     ]);
     #[cfg(not(target_os = "macos"))]
     cx.bind_keys([KeyBinding::new("ctrl-y", Redo, Some(commands::CONTEXT))]);
+}
+
+/// A toolbar's Undo or Redo; greyed, it says why.
+pub fn history_button<A: gpui::Action + Clone>(
+    (id, icon, tip, why): (&'static str, IconName, &str, &str),
+    able: bool,
+    action: A,
+    cx: &App,
+) -> impl IntoElement + use<A> {
+    let said = text(cx, if able { tip } else { why }, &[]);
+    let selector = format!("{id} {said}");
+    let button = IconButton::new(id, icon)
+        .size(ControlSize::Sm)
+        .tooltip(said)
+        .disabled(!able)
+        .on_click(move |_, window, cx| window.dispatch_action(Box::new(action.clone()), cx));
+    div().debug_selector(move || selector).child(button)
 }
 
 /// Undo and Redo, greyed where the kernel can't.
