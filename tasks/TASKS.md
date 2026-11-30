@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-30T01:00:19Z
+上次扫描：2026-11-30T03:00:19Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1435,10 +1435,13 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.39 ElyDoc 侧栏“页面”列表与状态栏同一个当前页（R27.21 顾问 (d)，早于 PR #163）：现取光标所在页，点击走 `reveal((x, y, 0, 0))` 移光标；改为取 `LokView::active_page`、点击走 `show_page` 并记返回；配带内核测试
 - [ ] R27.40 ElyDoc 原稿视图的缩放与返回（R27.21 顾问 (d)，早于 PR #163）：原稿时状态栏的缩放百分比与加减、缩放快捷键仍作用于被盖住的可编辑视图，返回也只走可编辑视图；改为作用于显示中的视图，或在原稿时明确禁用；配带内核测试
 - [ ] R27.41 ElyDoc 滚轮滚走后点大纲、书签，返回回到光标处而非滚到的位置（R27.21 顾问 (d)，按光标设计的原有行为）：先对照 PRD 定返回应回哪里，再定改与不改
+- [ ] R27.42 PR #174（OmarGonD，2026-11-30T01:38Z，head 81aaf7f4）应用菜单“设置…”上方加“主题”子菜单，六套主题与系统、浅色、深色一键切换，勾选随设置更新（`ely_ui::commands` 的 `theme_menu`、`bind_theme`、`sync_theme_menu`；`theme_ui`、`app_theme` 抽出 `pick_preset`、`pick_appearance` 供设置页与菜单共用）：对照 PRD 的应用偏好与 R27.20 的作用范围（所有应用或只本应用）核；写入须走 R27.20 的有序写入队列与回读（`settings/writes.rs`），不另开写路径，R27.20 第 5 轮未解决的两项（单应用覆盖的回执顺序、回读入口）不得因此扩大；菜单勾选在 macOS 原生菜单与 Windows、Linux 自绘菜单都核；复用的 `settings.theme*`、`settings.appearance.*` 文案若在菜单里语境不同，交 writer；配测试；真合并
+- [ ] R27.43 #144 报告者补充（2026-11-30T01:44Z，回 R25.1 的询问）：出问题时 ElyTable 界面为中文（`zh-CN`），Windows 显示语言 `zh-Hans-CN`、区域 `zh-CN`；保存前后日志无 `number.*` 命令；疑为界面把格式面板的本地化显示名（“常规”）当格式代码交给内核（走 `FormatCode` 而非 `NumberFormatStandard`）；给出 openpyxl 十行最小复现（A1、B1 两行，全为 General，开后直接 Ctrl+S，读 `xl/styles.xml` 的 numFmt）；脱敏原表随后上传。按此在界面语言为中文的 ElyTable 里复现（R25.1 此前只换了系统区域，界面仍为英文）；修根因后补回归测试并回复、关闭 #144
   - 扫描（21:07Z）：新 PR #169（R27.32）、#170（R27.33）；无报告者新留言（#160 只有维护者回复并关闭）；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.18，本次扫描只在本地提交，随其过审后一起推送
   - 扫描（23:00Z）：新 PR #171（R27.35）、#172（R27.36）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.19，本次扫描只在本地提交，随其过审后一起推送
   - 扫描（23:49Z）：新 PR #173（R27.37）；#161 已合并关闭，其后只有维护者的回复；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.20，本次扫描只在本地提交，随其过审后一起推送
   - 扫描（01:00Z）：无新议题与 PR；#162 已合并关闭，其后只有维护者的回复；无报告者新留言；其余 PR head 未变；`gpui-pre` 新版 0.3.15（R27.38）；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.21，本次扫描只在本地提交，随其过审后一起推送
+  - 扫描（03:00Z）：新 PR #174（R27.42）；#144 报告者有新留言（R27.43）；#163 已合并关闭，其后只有维护者的回复；其余 PR head 未变；`gpui-pre` 最新仍为 0.3.15（R27.38）；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.22，本次扫描只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
