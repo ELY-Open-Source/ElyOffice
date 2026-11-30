@@ -1,0 +1,33 @@
+From: Ely Office
+Subject: Impress: .uno:PageSize keeps a side given as zero
+
+- ElyShow's width and height fields change one side. Sending both
+  sides from the app's last read overwrote an undo queued ahead, and
+  reading the size back first does not give it exactly: the LOK
+  document size is the drawing rectangle, one unit larger on each
+  side, in twips.
+- A PageWidth or PageHeight of 0 now keeps the page's own side, as
+  the page holds it in 1/100 mm, when the command runs.
+- A size equal to the page's makes no change and no undo step.
+
+diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
+--- a/sd/source/ui/view/drviews2.cxx
++++ b/sd/source/ui/view/drviews2.cxx
+@@ -1812,8 +1812,15 @@
+
+-                Size aSize (pWidth->GetValue (), pHeight->GetValue ());
+-
+                 // The dialog's path: one undo step, orientation follows.
+                 SdPage* pPage = GetActualPage();
++                // Zero keeps that side as the page holds it.
++                const Size aNow(pPage->GetSize());
++                Size aSize(pWidth->GetValue() ? pWidth->GetValue() : aNow.Width(),
++                           pHeight->GetValue() ? pHeight->GetValue() : aNow.Height());
++                if (aSize == aNow)
++                {
++                    rReq.Ignore();
++                    break;
++                }
+                 SdPage* pMaster = pPage->IsMasterPage() ? pPage : &static_cast<SdPage&>(pPage->TRG_GetMasterPage());
+                 SetPageSizeAndBorder(GetPageKind(), aSize, -1, -1, -1, -1, pScaleAll->GetValue(),
+                                      aSize.Width() >= aSize.Height() ? Orientation::Landscape : Orientation::Portrait,

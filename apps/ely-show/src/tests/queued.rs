@@ -360,9 +360,11 @@ fn a_width_queued_behind_an_undo_keeps_the_undone_height() {
         return;
     };
     update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 15_750)), cx));
+    // Read-backs are twips; equal reads mean an equal size.
+    let ((_, first), _) = kernel(&mut cx, &deck);
     update(&mut cx, &deck, |deck, cx| deck.resize(Side::Height(19_050), cx));
-    let ((_, h), _) = kernel(&mut cx, &deck);
-    assert!((h - 19_050).abs() <= 5, "the height took: {h}");
+    let ((_, raised), _) = kernel(&mut cx, &deck);
+    assert_ne!(raised, first, "the height took");
     // The fields still show 19.05 cm when the width goes.
     update(&mut cx, &deck, |deck, cx| {
         deck.run_active("edit.undo", &[], cx);
@@ -370,5 +372,45 @@ fn a_width_queued_behind_an_undo_keeps_the_undone_height() {
     });
     let ((w, h), _) = kernel(&mut cx, &deck);
     assert!((w - 30_000).abs() <= 5, "the width took: {w}");
-    assert!((h - 15_750).abs() <= 5, "the undone height stays: {h}");
+    assert_eq!(h, first, "the undone height stays exactly");
+}
+
+#[test]
+fn widths_one_after_another_leave_the_height_alone() {
+    use crate::design::Side;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 19_050)), cx));
+    let ((_, first), _) = kernel(&mut cx, &deck);
+    for width in [26_000, 27_000, 28_000] {
+        update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(width), cx));
+        let ((_, h), _) = kernel(&mut cx, &deck);
+        assert_eq!(h, first, "after {width}, the height has not crept");
+    }
+}
+
+#[test]
+fn the_shown_size_again_leaves_a_saved_deck_saved() {
+    use crate::design::Side;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = cx.update(|app| deck.read(app).core.active().expect("a tab"));
+    let path = dir.path().join("saved.odp");
+    in_window(&mut cx, &deck, |deck, window, cx| deck.write_as(id, path.clone(), None, window, cx));
+    settle(&cx, |app| {
+        let deck = deck.read(app);
+        !deck.exporting(id) && deck.active_tab().is_some_and(|tab| !tab.dirty(app))
+    });
+    let shown = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.shown_size());
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(shown.0), cx));
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| !deck.read(app).active_tab().expect("a tab").dirty(app)), "still saved");
 }

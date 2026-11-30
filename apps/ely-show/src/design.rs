@@ -55,38 +55,30 @@ impl Deck {
             return;
         };
         let (id, view) = (tab.id, tab.view.clone());
-        let before = view.read(cx).sent();
         let shown = tab.extra.shown_size();
-        tab.extra.size_asked = Some((side.on(shown), before + 1));
-        // The other side is the kernel's when the write runs.
-        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
-            let now = mm100(doc.size(worker)?);
-            let (w, h) = side.on((near(now.0, shown.0), near(now.1, shown.1)));
-            if (now.0 - w).abs() <= NEAR && (now.1 - h).abs() <= NEAR {
-                return Ok(None);
-            }
-            worker.run(doc, "slide.size", &[&w.to_string(), &h.to_string(), "true"])?;
-            Ok(Some((w, h)))
-        };
-        let then = move |deck: &mut Self, done: std::io::Result<Option<(i64, i64)>>, _: &mut gpui::Window, cx: &mut Context<Self>| {
-            match done {
-                Ok(Some((w, h))) => log::info!("show: tab {id} resized to {w} x {h}"),
-                Ok(None) => log::info!("show: tab {id}'s slides already measure that"),
-                Err(error) => deck.engine_failed(&error.to_string(), cx),
-            }
-            deck.force_reread(id, cx);
-        };
-        self.write_in(id, write, then, cx);
+        let asked = side.on(shown);
+        // Settled, the read is the kernel's; skip a no-op.
+        let read = view.read(cx).settled() && tab.extra.size_asked.is_none();
+        if read && (asked.0 - shown.0).abs() <= NEAR && (asked.1 - shown.1).abs() <= NEAR {
+            return log::info!("show: the slides already measure {} x {}", asked.0, asked.1);
+        }
+        let before = view.read(cx).sent();
+        tab.extra.size_asked = Some((asked, before + 1));
+        // Zero keeps that side as the kernel holds it (0191).
+        let (w, h) = side.sent();
+        self.run_in(Some(id), "slide.size", &[&w.to_string(), &h.to_string(), "true"], cx);
+        // Refused before sending: run_in said so already.
+        if view.read(cx).sent() == before
+            && let Some(tab) = self.tab_mut(id)
+        {
+            tab.extra.size_asked = None;
+        }
+        self.force_reread(id, cx);
     }
 }
 
-/// Twips round a 1/100 mm size by this much.
+/// Twips round a read size by this much (1/100 mm).
 const NEAR: i64 = 5;
-
-/// The shown side when the kernel's twips round to it.
-fn near(kernel: i64, shown: i64) -> i64 {
-    if (kernel - shown).abs() <= NEAR { shown } else { kernel }
-}
 
 /// The sides a resize sets; the rest stay as found.
 #[derive(Clone, Copy, Debug)]
@@ -97,6 +89,15 @@ pub(crate) enum Side {
 }
 
 impl Side {
+    /// The sides as sent; zero keeps one.
+    fn sent(self) -> (i64, i64) {
+        match self {
+            Side::Both(size) => size,
+            Side::Width(w) => (w, 0),
+            Side::Height(h) => (0, h),
+        }
+    }
+
     /// `size` with these sides set.
     fn on(self, (w, h): (i64, i64)) -> (i64, i64) {
         match self {

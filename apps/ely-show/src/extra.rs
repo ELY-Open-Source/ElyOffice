@@ -73,12 +73,9 @@ impl Extra {
         view.reached(seq).then_some(seq)
     }
 
-    /// Forgets the asked size once read back, taken or refused.
+    /// Forgets the asked size once read after landing.
     pub fn settle_size(&mut self, landed: Option<u64>) {
-        let read = crate::design::mm100(self.size);
-        if self.size_asked.is_some_and(|((w, h), seq)| {
-            landed == Some(seq) || (w - read.0).abs() <= 50 && (h - read.1).abs() <= 50
-        }) {
+        if self.size_asked.is_some_and(|(_, seq)| landed == Some(seq)) {
             self.size_asked = None;
         }
     }

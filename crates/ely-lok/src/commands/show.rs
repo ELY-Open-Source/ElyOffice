@@ -51,8 +51,9 @@ pub(super) const ROWS: &[Command] = &[
         "slide.size",
         ".uno:PageSize",
         &[
-            Arg::Int("PageWidth", "long", 1000, 300_000),
-            Arg::Int("PageHeight", "long", 1000, 300_000),
+            // Zero keeps that side (0191).
+            Arg::Int("PageWidth", "long", 0, 300_000),
+            Arg::Int("PageHeight", "long", 0, 300_000),
             Arg::Bool("ScaleObjects"),
         ],
         Check::Undoable,
