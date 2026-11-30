@@ -4,7 +4,7 @@ use ely_files::SaveState;
 use ely_office::prelude::*;
 use gpui::{Entity, TestAppContext};
 
-use super::link::{kernel, root_for};
+use super::link::{on_title, root_for, rooted};
 use super::remote::{DECK, ask};
 use super::slides::type_in;
 use super::{quiet, settle, undo_steps, update};
@@ -119,16 +119,13 @@ fn a_comment_asked_across_a_slide_moved_from_outside_lands_nowhere() {
 fn a_link_asked_in_text_refuses_once_the_slide_was_left_and_shown_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
-    let Some((deck, root, _)) = opened(&mut cx, dir.path()) else {
+    let Some((deck, root)) = rooted(&mut cx, dir.path()) else {
         return eprintln!("SKIP: no LOK build");
     };
-    // A click puts the caret in slide 1's text.
-    kernel(&mut cx, &deck, |worker, doc| {
-        for kind in [0, 1] {
-            let click = ely_lok::Mouse { kind, x: 4000, y: 1800, count: 1, buttons: 1, modifiers: 0 };
-            worker.post_mouse(doc, click).expect("clicks");
-        }
-    });
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.insert", &[], cx));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 2));
+    turn(&mut cx, &deck, 0);
+    on_title(&mut cx, &deck, (7900, 0), "Plan ");
     let caret = |app: &gpui::App| deck.read(app).active_tab().is_some_and(|tab| tab.view.read(app).caret());
     settle(&cx, caret);
     quiet(&cx, &deck);

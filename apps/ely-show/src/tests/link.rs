@@ -42,7 +42,7 @@ pub(super) fn kernel(cx: &mut TestAppContext, deck: &Entity<Deck>, send: impl Fn
 }
 
 /// Clicks the title at `x`, then types `typed`.
-fn on_title(cx: &mut TestAppContext, deck: &Entity<Deck>, (x, modifiers): (i32, i32), typed: &str) {
+pub(super) fn on_title(cx: &mut TestAppContext, deck: &Entity<Deck>, (x, modifiers): (i32, i32), typed: &str) {
     kernel(cx, deck, |worker, doc| {
         for kind in [0, 1] {
             let click = ely_lok::Mouse { kind, x, y: 1100, count: 1, buttons: 1, modifiers };
