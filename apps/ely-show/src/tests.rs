@@ -24,6 +24,7 @@ mod output;
 pub(crate) mod play;
 mod present;
 mod queued;
+mod shown_part;
 mod play_more;
 mod play_time;
 mod remote;

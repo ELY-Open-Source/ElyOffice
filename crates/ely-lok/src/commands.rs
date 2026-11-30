@@ -78,7 +78,15 @@ const NUMBERED: &[&str] = &[
     "Index", "nTabNumber", "TabNo", "Part", "StartColumn", "StartRow", "EndColumn", "EndRow",
 ];
 
+/// Commands whose numbers count on the shown slide or sheet.
+const ON_SHOWN_PART: &[&str] = &["object.select", "object.edit"];
+
 impl Command {
+    /// Numbers something on the shown part, as read.
+    pub fn on_shown_part(&self, values: &[&str]) -> bool {
+        ON_SHOWN_PART.contains(&self.id) && self.addressed(values)
+    }
+
     /// Names something the document numbers, as read.
     pub fn addressed(&self, values: &[&str]) -> bool {
         // An index of -1 names nothing: a new tab stop.

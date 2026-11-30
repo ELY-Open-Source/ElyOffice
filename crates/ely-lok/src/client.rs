@@ -24,6 +24,7 @@ mod load;
 pub use load::Damaged;
 mod process;
 pub(crate) use process::Process;
+mod run;
 mod stack;
 mod stop;
 mod wait;
@@ -298,54 +299,6 @@ impl Worker {
             &Pack::new().u64(self.doc_id(doc)?).str(mime).blob(data).bytes(),
         )?;
         Ok(())
-    }
-
-    /// Runs a table command; the worker confirms it took (LOK-02).
-    pub fn run(&mut self, doc: &Doc, id: &str, values: &[&str]) -> io::Result<()> {
-        self.run_all(doc, &[(id, values)])
-    }
-
-    /// Commands from one read; nothing only when none changed.
-    pub fn run_all(&mut self, doc: &Doc, commands: &[(&str, &[&str])]) -> io::Result<()> {
-        let mut addressed = false;
-        for (id, values) in commands {
-            let command = crate::commands::find(id)?;
-            command.args_json(values)?;
-            addressed |= command.addressed(values);
-        }
-        // Numbers hold only in the state they were read.
-        if addressed {
-            self.request(tag::EXPECT, &Pack::new().u64(self.doc_id(doc)?).u64(doc.rev).bytes())?;
-        }
-        // Nothing to change stops none after it; selecting changes nothing.
-        let (mut changed, mut nothing) = (false, None);
-        for (id, values) in commands {
-            let pack = values.iter().fold(
-                Pack::new().u64(self.doc_id(doc)?).str(id).u64(values.len() as u64),
-                |pack, value| pack.str(value),
-            );
-            match self.request(tag::POST_UNO, &pack.bytes()) {
-                Ok(_) => changed |= crate::commands::edits(id),
-                Err(error) if is_nothing(&error) => nothing = Some(error),
-                Err(error) => return Err(error),
-            }
-        }
-        match nothing {
-            Some(error) if !changed => Err(error),
-            _ => Ok(()),
-        }
-    }
-
-    /// `doc` as of now: commands by number use this revision.
-    pub fn now(&mut self, doc: &Doc) -> io::Result<Doc> {
-        Ok(Doc { rev: self.state(doc)?.0, ..doc.clone() })
-    }
-
-    /// `doc`'s revision, tile generation, and whether the kernel is blind.
-    pub(crate) fn state(&mut self, doc: &Doc) -> io::Result<(u64, u64, bool)> {
-        let payload = self.request(tag::REVISION, &Pack::new().u64(self.doc_id(doc)?).bytes())?;
-        let mut unpack = Unpack::new(&payload);
-        Ok((unpack.u64()?, unpack.u64()?, unpack.u64()? != 0))
     }
 
     /// This worker's session; its documents carry it.

@@ -1,0 +1,107 @@
+//! R27.29: numbers counted on the shown slide hold only there.
+
+use super::*;
+use crate::show;
+
+/// Two shapes on slide one, one on slide two.
+const TWO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:body><office:presentation>
+ <draw:page draw:name="One"><draw:rect svg:x="2cm" svg:y="2cm" svg:width="4cm" svg:height="4cm"/><draw:rect svg:x="10cm" svg:y="2cm" svg:width="4cm" svg:height="4cm"/></draw:page>
+ <draw:page draw:name="Two"><draw:rect svg:x="2cm" svg:y="8cm" svg:width="4cm" svg:height="4cm"/></draw:page>
+ </office:presentation></office:body>
+</office:document>"#;
+
+fn loaded(dir: &tempfile::TempDir) -> (Worker, Doc) {
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let path = dir.path().join("two.fodp");
+    std::fs::write(&path, TWO).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    (worker, doc)
+}
+
+fn read(worker: &mut Worker, doc: &Doc) -> show::Objects {
+    show::objects(&worker.values(doc, show::OBJECTS).expect("reads")).expect("parses")
+}
+
+#[test]
+fn an_object_number_from_another_slide_is_refused() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    let on_one = worker.now(&doc).expect("the state");
+    // Switching slides moves no revision.
+    doc.show_sheet(&mut worker, 1).expect("shows slide two");
+    let refused = worker.run(&on_one, "object.select", &["0", "false"]).expect_err("slide one's number");
+    assert!(is_stale(&refused), "{refused}");
+    assert!(read(&mut worker, &doc).selection.is_none(), "nothing on slide two is selected");
+    let on_two = worker.now(&doc).expect("the state");
+    worker.run(&on_two, "object.select", &["0", "false"]).expect("slide two's own number");
+    assert!(read(&mut worker, &doc).selection.is_some(), "its shape is selected");
+}
+
+/// Guides are the view's, shared by every slide.
+#[test]
+fn a_guide_number_holds_across_a_switch() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    worker.run(&doc, "guide.add", &["0", "0", "4000"]).expect("a guide");
+    let on_one = worker.now(&doc).expect("the state");
+    doc.show_sheet(&mut worker, 1).expect("shows slide two");
+    let before = read(&mut worker, &doc).guides;
+    assert_eq!(before.len(), 1, "slide two shows the same guide");
+    worker.run(&on_one, "guide.move", &["0", "0", "6000"]).expect("the guide moves");
+    assert_ne!(read(&mut worker, &doc).guides[0].at, before[0].at, "moved");
+}
+
+#[test]
+fn a_slide_number_holds_across_a_switch() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    let on_one = worker.now(&doc).expect("the state");
+    doc.show_sheet(&mut worker, 1).expect("shows slide two");
+    worker.run(&on_one, "notes.set", &["Kept", "0"]).expect("slide numbers count every slide");
+}
+
+/// Two sheets, A and B.
+const SHEETS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body><office:spreadsheet>
+ <table:table table:name="A"><table:table-row><table:table-cell/></table:table-row></table:table>
+ <table:table table:name="B"><table:table-row><table:table-cell/></table:table-row></table:table>
+ </office:spreadsheet></office:body>
+</office:document>"#;
+
+#[test]
+fn a_sheet_number_holds_across_a_switch() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let path = dir.path().join("two.fods");
+    std::fs::write(&path, SHEETS).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let on_a = worker.now(&doc).expect("the state");
+    doc.show_sheet(&mut worker, 1).expect("shows B");
+    worker.run(&on_a, "sheet.rename", &["First", "1"]).expect("sheet numbers count every sheet");
+    assert_eq!(doc.sheets(&mut worker).expect("the sheets").list[0].name, "First");
+}

@@ -59,6 +59,6 @@ impl Worker {
         let mut reply = Unpack::new(payload);
         let (id, kind) = (reply.u64()?, reply.u64()?);
         self.feed.opened(id);
-        Ok(Doc { worker: self.session, id, rev: 0, kind })
+        Ok(Doc { worker: self.session, id, rev: 0, part: None, kind })
     }
 }

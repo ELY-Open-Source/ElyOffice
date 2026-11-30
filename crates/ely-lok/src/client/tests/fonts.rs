@@ -326,7 +326,8 @@ fn slide_typed_after(font: &str) -> String {
 /// The box selected, not edited, set in `font`.
 fn slide_box_set(font: &str) -> String {
     on_slide(|worker, doc| {
-        worker.run(doc, "object.select", &["0", "false"]).expect("selects");
+        let state = worker.now(doc).expect("the state");
+        worker.run(&state, "object.select", &["0", "false"]).expect("selects");
         worker.run(doc, "format.font", &[font]).expect("the font runs");
     })
 }

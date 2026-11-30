@@ -12,6 +12,8 @@ pub struct Doc {
     pub(super) id: u64,
     /// The document's revision when this handle was taken.
     pub(crate) rev: u64,
+    /// The part shown when this handle was read; none before.
+    pub(crate) part: Option<u64>,
     /// LOK_DOCTYPE: 0 text, 1 spreadsheet, 2 presentation.
     pub(super) kind: u64,
 }

@@ -32,7 +32,7 @@ pub fn of(id: u64) -> io::Result<u64> {
     revisions.get(&id).copied().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
 }
 
-/// The revision, tile generation and blindness now, answered.
+/// The revision, tile generation, blindness and shown part now, answered.
 pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     let revision = of(id)?;
@@ -42,17 +42,25 @@ pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         ((doc.part(), doc.edit_mode()), clip)
     })?;
     let blind = crate::events::blind(id, at, clip);
-    Ok(Pack::new().u64(revision).u64(crate::events::generation(id)).u64(u64::from(blind)).bytes())
+    let part = u64::try_from(at.0).map_err(io::Error::other)?;
+    Ok(Pack::new().u64(revision).u64(crate::events::generation(id)).u64(u64::from(blind)).u64(part).bytes())
 }
 
-/// Refuses unless the document is at the revision asked for.
+/// Refuses unless at the asked revision and part.
 pub fn expect(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, expected) = (unpack.u64()?, unpack.u64()?);
     let now = of(id)?;
-    match now == expected {
-        true => Ok(Vec::new()),
-        false => Err(io::Error::other(format!("{}document {id} is at {now}, not {expected}", ipc::STALE))),
+    if now != expected {
+        return Err(io::Error::other(format!("{}document {id} is at {now}, not {expected}", ipc::STALE)));
     }
+    // Numbers counted on a part hold only there.
+    if unpack.u64()? == 1 {
+        let (asked, shown) = (unpack.u64()?, super::with_doc(id, |doc| doc.part())?);
+        if u64::try_from(shown).ok() != Some(asked) {
+            return Err(io::Error::other(format!("{}document {id} shows part {shown}, not {asked}", ipc::STALE)));
+        }
+    }
+    Ok(Vec::new())
 }
 
 /// Before `request` runs: input and commands may change the document.
