@@ -428,9 +428,14 @@ pub trait Commands: Host<Engine = Lok> {
         let busy = std::rc::Rc::clone(&tab.busy);
         tab.view.update(cx, |view, _| {
             view.write(move |worker, doc| {
-                if done.send(write(worker, doc)).is_err() {
+                let written = write(worker, doc);
+                // A refusal is no edit; other errors go to `then`.
+                let refused = matches!(&written, Err(error) if ely_lok::is_nothing(error));
+                let landed = if refused { Err(ely_lok::nothing("the write")) } else { Ok(()) };
+                if done.send(written).is_err() {
                     log::warn!("{slug}: tab {id}'s write ended unheard");
                 }
+                landed
             })
         });
         cx.spawn(async move |this, cx| {

@@ -120,6 +120,11 @@ pub const STALE: &str = "stale: ";
 /// How a refusal for an empty undo or redo begins.
 pub const NOTHING: &str = "nothing: ";
 
+/// An error saying nothing changed, for `why`.
+pub fn nothing(why: &str) -> std::io::Error {
+    std::io::Error::other(format!("{NOTHING}{why}"))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

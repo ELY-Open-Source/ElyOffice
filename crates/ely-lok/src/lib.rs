@@ -24,6 +24,7 @@ pub use client::{
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use client::test_install;
+pub use ipc::nothing;
 #[cfg(feature = "view")]
 pub use view::{
     CONTEXT, Closed, Copy, Cut, Drawn, Dropped, Geom, bound_keys, Linked, Layout, LokError, LokView, Paste, Reported, Slide, ZOOM_STEPS, notch,

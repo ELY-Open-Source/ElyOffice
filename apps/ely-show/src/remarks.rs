@@ -59,17 +59,20 @@ fn threads(remarks: &[Remark], cx: &App) -> (Vec<Thread>, Vec<(String, String)>)
 impl Deck {
     /// Opens the comment dialog: new, or an edit of `edit`.
     pub fn ask_remark(&mut self, edit: Option<String>, cx: &mut Context<Self>) {
-        self.ask_on_slide(move |deck, seen, window, cx| deck.offer_remark(seen, edit, window, cx), cx);
+        // An edit takes the text the kernel holds now.
+        let editing = edit.is_some();
+        let read = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| match editing {
+            true => ely_lok::show::remarks(&worker.values(doc, ".uno:ViewAnnotations")?),
+            false => Ok(Vec::new()),
+        };
+        self.ask_on_slide(read, move |deck, seen, remarks, window, cx| deck.offer_remark(seen, (edit, remarks), window, cx), cx);
     }
 
     /// Opens the comment dialog over the read slide.
-    fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), edit: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
-            return;
-        };
+    fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), (edit, remarks): (Option<String>, Vec<Remark>), window: &mut Window, cx: &mut Context<Self>) {
         let text = match &edit {
             None => String::new(),
-            Some(id) => match extra.remarks.iter().find(|remark| &remark.id == id) {
+            Some(id) => match remarks.iter().find(|remark| &remark.id == id) {
                 Some(remark) => remark.text.clone(),
                 None => return log::warn!("show: comment {id} went before its edit"),
             },

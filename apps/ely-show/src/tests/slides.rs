@@ -135,7 +135,7 @@ fn a_comment_lands_on_the_shown_slide() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let seen = super::seen::open_comment(&mut cx, &deck);
+    let seen = super::seen::open_comment(&mut cx, &deck, None);
     update(&mut cx, &deck, |deck, cx| deck.send_remark(seen, None, " Too much text ", cx));
     let remarks = |app: &gpui::App| {
         deck.read(app)
@@ -341,7 +341,7 @@ fn a_comment_picked_on_another_slide_shows_its_slide_again() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let (tab, seen) = super::seen::open_comment(&mut cx, &deck);
+    let (tab, seen) = super::seen::open_comment(&mut cx, &deck, None);
     update(&mut cx, &deck, |deck, cx| deck.send_remark((tab, seen), None, "Here", cx));
     let remark = |app: &gpui::App| {
         let tab = deck.read(app).active_tab()?;

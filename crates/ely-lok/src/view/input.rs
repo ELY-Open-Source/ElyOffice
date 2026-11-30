@@ -29,8 +29,8 @@ pub fn init(cx: &mut App) {
     ]);
 }
 
-/// A write the app queues.
-pub(super) type Write = Box<dyn FnOnce(&mut Worker, &Doc) + Send>;
+/// A write the app queues; `nothing` means it wrote nothing.
+pub(super) type Write = Box<dyn FnOnce(&mut Worker, &Doc) -> io::Result<()> + Send>;
 
 /// One queued request; the queue keeps input order.
 pub(super) enum Input {
@@ -241,10 +241,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
         Input::Paste => clip::paste(worker, doc),
         // The kernel's own cells: the app checked the clipboard.
         Input::PasteOnly(id) => worker.run(doc, id, &[]),
-        Input::Write(write) => {
-            write(worker, doc);
-            Ok(())
-        }
+        Input::Write(write) => write(worker, doc),
     };
     done.map(|()| None)
 }

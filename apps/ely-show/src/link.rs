@@ -17,7 +17,7 @@ use crate::dialog::Dialog;
 impl Deck {
     /// Opens the hyperlink dialog: the words shown, and the address.
     pub fn ask_link(&mut self, cx: &mut Context<Self>) {
-        self.ask_on_slide(|deck, (tab, seen), window, cx| deck.offer_link((tab, seen), window, cx), cx);
+        self.ask_on_slide(|_, _| Ok(()), |deck, seen, (), window, cx| deck.offer_link(seen, window, cx), cx);
     }
 
     fn offer_link(&mut self, (tab, seen): (u64, crate::dialog::Seen), window: &mut Window, cx: &mut Context<Self>) {

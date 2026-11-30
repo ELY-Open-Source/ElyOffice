@@ -18,7 +18,8 @@ use crate::dialog::{Dialog, edit};
 impl Deck {
     pub fn ask_table(&mut self, cx: &mut Context<Self>) {
         self.ask_on_slide(
-            |deck, (tab, seen), _, cx| {
+            |_, _| Ok(()),
+            |deck, (tab, seen), (), _, cx| {
                 // Refused while another dialog is open; it says so.
                 let _ = deck.open_dialog(Dialog::Table { tab, seen, columns: 3, rows: 3 }, cx);
             },
