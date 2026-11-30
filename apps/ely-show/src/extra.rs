@@ -48,11 +48,11 @@ pub struct Extra {
     /// Pictures that failed; retried after the next read.
     pub failed: HashSet<String>,
     pub painting: bool,
-    /// By slide name: the countdown shows draw.
+    /// By slide id (`Sheet::hash`): the countdown shows draw.
     pub timers: HashMap<String, crate::slideshow::timer::Timer>,
     pub kept: crate::keep::Kept,
     pub clocks: Option<gpui::Entity<crate::slideshow::timer::Clocks>>,
-    /// By slide name: the ElyTable sheet shows draw.
+    /// By slide id: the ElyTable sheet shows draw.
     pub scoreboards: HashMap<String, crate::slideshow::scoreboard::Source>,
     /// The parts are masters.
     pub masters: bool,

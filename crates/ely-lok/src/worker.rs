@@ -428,7 +428,7 @@ fn sheets(doc: &Document) -> io::Result<Vec<u8>> {
         .u64(current)
         .u64(u64::try_from(count).map_err(|_| unread("part count"))?);
     for part in 0..count {
-        pack = pack.str(&doc.part_name(part)?).str(&doc.part_info(part)?);
+        pack = pack.str(&doc.part_name(part)?).str(&doc.part_info(part)?).str(&doc.part_hash(part)?);
     }
     Ok(pack.bytes())
 }

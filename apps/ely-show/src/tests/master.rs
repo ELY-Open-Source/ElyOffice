@@ -24,7 +24,7 @@ fn ground(picture: &[u8]) -> [u8; 3] {
 }
 
 /// Saves as `path`, closes, and opens it again.
-fn reopened(cx: &mut TestAppContext, deck: &Entity<Deck>, path: std::path::PathBuf) {
+pub(super) fn reopened(cx: &mut TestAppContext, deck: &Entity<Deck>, path: std::path::PathBuf) {
     quiet(cx, deck);
     let id = cx.update(|app| deck.read(app).core.active()).expect("a tab");
     let saved = path.clone();

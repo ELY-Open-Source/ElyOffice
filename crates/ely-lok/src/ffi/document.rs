@@ -317,6 +317,14 @@ impl Document {
             .ok_or_else(|| io::Error::other(format!("part {part} has no info")))
     }
 
+    /// LOK's id for part `part`; it moves with the part.
+    pub fn part_hash(&self, part: i32) -> io::Result<String> {
+        let class = unsafe { (*self.doc).class };
+        type F = unsafe extern "C" fn(*mut Doc, i32) -> *mut c_char;
+        owned(call!(class, 31, F, self.doc, part))
+            .ok_or_else(|| io::Error::other(format!("part {part} has no hash")))
+    }
+
     /// Page rectangles as "x, y, w, h; ...".
     pub fn page_rects(&self) -> io::Result<String> {
         let class = unsafe { (*self.doc).class };

@@ -307,8 +307,8 @@ impl Deck {
             .find(|display| display.id() != audience.id())
             .filter(|_| starting.presenter);
         let held = &tab.extra.scoreboards;
-        let scores: Vec<_> = tab.extra.slides.list.iter().map(|slide| held.get(&slide.name).cloned()).collect();
-        let timers: Vec<_> = tab.extra.slides.list.iter().map(|slide| tab.extra.timers.get(&slide.name).copied()).collect();
+        let scores: Vec<_> = tab.extra.slides.list.iter().map(|slide| held.get(&slide.hash).cloned()).collect();
+        let timers: Vec<_> = tab.extra.slides.list.iter().map(|slide| tab.extra.timers.get(&slide.hash).copied()).collect();
         let clocks = tab.extra.clocks.clone();
         let slide = crate::design::mm100(tab.extra.size);
         let slide = (slide.0 as f32, slide.1 as f32);

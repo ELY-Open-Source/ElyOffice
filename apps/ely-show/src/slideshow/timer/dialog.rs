@@ -27,7 +27,7 @@ pub struct Setting {
     pub tab: u64,
     /// The kernel read the slides below came from.
     read: ely_lok::Doc,
-    /// The slide's name, and its number from one.
+    /// The slide's kernel id, and its number from one.
     slide: (String, usize),
     /// Every slide, as the kernel listed them then.
     slides: Vec<String>,
@@ -87,10 +87,10 @@ impl Deck {
             let text = Deck::text(cx, "show.score.master", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
-        let held = extra.timers.get(&slide.name).copied();
+        let held = extra.timers.get(&slide.hash).copied();
         let typed = held.map_or_else(|| OFFERED.to_string(), |timer| clock(timer.length.as_secs()));
-        let slides = sheets.list.iter().map(|slide| slide.name.clone()).collect();
-        let slide = (slide.name.clone(), current + 1);
+        let slides = sheets.list.iter().map(|slide| slide.hash.clone()).collect();
+        let slide = (slide.hash.clone(), current + 1);
         let label = Deck::text(cx, "show.timer.length", &[]);
         let field = cx.new(|cx| TextInput::new(window, cx).label(label));
         field.update(cx, |field, cx| field.set_text(typed, cx));
@@ -121,11 +121,11 @@ impl Deck {
         self.dialog = None;
         cx.notify();
         let length = length.filter(|_| !matches!(asked, Asked::Remove));
-        // Names hold only for the slides the dialog read.
+        // The dialog read these slides; edits since refuse.
         self.if_unchanged((tab, read), move |deck, cx| deck.set_timer(tab, names, length, place, cx), cx);
     }
 
-    /// Gives slides `names` one countdown, sharing one clock.
+    /// Gives slides `names` (kernel ids) one countdown, one clock.
     pub fn set_timer(&mut self, tab: u64, names: Vec<String>, length: Option<std::time::Duration>, (spot, at, alarm): (Spot, Option<(f32, f32)>, Alarm), cx: &mut Context<Self>) {
         self.place_kept(tab);
         let clocks = self.clocks(tab, cx);

@@ -345,6 +345,7 @@ mod tests {
         let sheet = |name: &str, visible| Sheet {
             name: name.into(),
             visible,
+            hash: name.into(),
         };
         let hidden = Sheets {
             current: 1,

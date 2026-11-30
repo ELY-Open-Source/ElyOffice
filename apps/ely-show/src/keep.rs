@@ -45,7 +45,7 @@ const MARKED: [&str; 2] = ["pptx", "odp"];
 fn sync(extra: &mut Extra) -> &[Held] {
     // Master pages replace the slide list meanwhile.
     if !extra.masters && !extra.slides.list.is_empty() {
-        let names = extra.slides.list.iter().map(|slide| slide.name.clone());
+        let names = extra.slides.list.iter().map(|slide| slide.hash.clone());
         if std::mem::take(&mut extra.kept.waiting) {
             for (at, name) in names.clone().enumerate() {
                 let Some(held) = extra.kept.latest.iter().find(|held| held.at == at) else {

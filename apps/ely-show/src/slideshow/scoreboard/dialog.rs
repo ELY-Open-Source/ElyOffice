@@ -20,7 +20,7 @@ pub struct Picking {
     pub tab: u64,
     /// The read the slides below came from.
     read: ely_lok::Doc,
-    /// The slide's name, and its number from one.
+    /// The slide's kernel id, and its number from one.
     slide: (String, usize),
     slides: Vec<String>,
     found: Vec<Source>,
@@ -72,7 +72,7 @@ impl Deck {
             let text = Deck::text(cx, "show.score.master", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
-        let held = extra.scoreboards.get(&slide.name);
+        let held = extra.scoreboards.get(&slide.hash);
         if found.is_empty() && held.is_none() {
             let text = Deck::text(cx, "show.score.none_found", &[]);
             return self.toast(text, Severity::Warning, cx);
@@ -82,8 +82,8 @@ impl Deck {
             Some(held) => found.iter().position(|source| held.is(source)),
             None => extra.scoreboards.is_empty().then_some(0),
         };
-        let slides = sheets.list.iter().map(|slide| slide.name.clone()).collect();
-        let slide = (slide.name.clone(), current + 1);
+        let slides = sheets.list.iter().map(|slide| slide.hash.clone()).collect();
+        let slide = (slide.hash.clone(), current + 1);
         // Refused while another dialog is open; it says so.
         let _ = self.open_dialog(Dialog::Scoreboard(Picking { tab, read, slide, slides, found, picked }), cx);
     }
@@ -99,7 +99,7 @@ impl Deck {
             true => slides.clone(),
             false => vec![slide.0],
         };
-        // Names hold only for the slides the dialog read.
+        // The dialog read these slides; edits since refuse.
         self.if_unchanged((tab, read.clone()), move |deck, cx| match source {
             Some(source) => deck.link_scores((tab, read, slides), names, source, ask_table, cx),
             None => {
