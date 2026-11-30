@@ -435,9 +435,19 @@ fn the_shown_width_again_after_an_undo_sets_it_again() {
     update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 19_050)), cx));
     update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(30_000), cx));
     let ((wide, _), _) = kernel(&mut cx, &deck);
-    // The fields still show 30 cm.
+    let (id, stale) = cx.update(|app| {
+        let tab = deck.read(app).active_tab().expect("a tab");
+        (tab.id, tab.extra.size)
+    });
+    update(&mut cx, &deck, |deck, cx| deck.run_active("edit.undo", &[], cx));
+    let ((narrow, _), _) = kernel(&mut cx, &deck);
+    assert_ne!(narrow, wide, "the undo landed");
+    // The undo landed; the panel's read still says 30 cm.
     update(&mut cx, &deck, |deck, cx| {
-        deck.run_active("edit.undo", &[], cx);
+        let tab = deck.tab_mut(id).expect("the tab");
+        tab.extra.size = stale;
+        tab.extra.size_asked = None;
+        assert_eq!(tab.extra.shown_size().0, crate::design::mm100(stale).0, "30 cm shows");
         deck.resize(Side::Width(30_000), cx);
     });
     let ((w, _), _) = kernel(&mut cx, &deck);

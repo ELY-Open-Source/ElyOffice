@@ -305,7 +305,7 @@ impl Worker {
         self.run_all(doc, &[(id, values)])
     }
 
-    /// Commands made from one read; the state is checked once.
+    /// Commands from one read; nothing only when none changed.
     pub fn run_all(&mut self, doc: &Doc, commands: &[(&str, &[&str])]) -> io::Result<()> {
         let mut addressed = false;
         for (id, values) in commands {
@@ -317,14 +317,23 @@ impl Worker {
         if addressed {
             self.request(tag::EXPECT, &Pack::new().u64(self.doc_id(doc)?).u64(doc.rev).bytes())?;
         }
+        // One command with nothing to change stops none after it.
+        let (mut changed, mut nothing) = (false, None);
         for (id, values) in commands {
             let pack = values.iter().fold(
                 Pack::new().u64(self.doc_id(doc)?).str(id).u64(values.len() as u64),
                 |pack, value| pack.str(value),
             );
-            self.request(tag::POST_UNO, &pack.bytes())?;
+            match self.request(tag::POST_UNO, &pack.bytes()) {
+                Ok(_) => changed = true,
+                Err(error) if is_nothing(&error) => nothing = Some(error),
+                Err(error) => return Err(error),
+            }
         }
-        Ok(())
+        match nothing {
+            Some(error) if !changed => Err(error),
+            _ => Ok(()),
+        }
     }
 
     /// `doc` as of now: commands by number use this revision.

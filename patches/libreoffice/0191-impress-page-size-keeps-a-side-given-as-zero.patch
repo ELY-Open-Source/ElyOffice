@@ -6,31 +6,172 @@ Subject: Impress: .uno:PageSize keeps a side given as zero
   reading the size back first does not give it exactly: the LOK
   document size is the drawing rectangle, one unit larger on each
   side, in twips.
-- A PageWidth or PageHeight of 0 now keeps the page's own side, as
-  the page holds it in 1/100 mm, when the command runs.
-- A size equal to the page's makes no change and no undo step,
-  and reports success, apart from a refusal.
+- A PageWidth or PageHeight of 0 keeps each page's and master's own
+  side, as it holds it in 1/100 mm, when the command runs; a deck
+  whose masters differ in size keeps its other sides. Orientation
+  follows each page's new size.
+- When no page or master would change, the command makes no change
+  and no undo step and reports success, apart from a refusal.
+  Dispatch with arguments reports success only by a return value.
 
+diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
+--- a/sd/source/core/drawdoc.cxx
++++ b/sd/source/core/drawdoc.cxx
+@@ -458,11 +458,21 @@
+         return;
+     }
+ 
++    // A zero side keeps each page's own.
++    const bool bKeepSide((rNewSize.Width() > 0) != (rNewSize.Height() > 0));
++
+     for (i = 0; i < nMasterPageCnt; i++)
+     {
+         // first, handle all master pages
+         SdPage* pPage(GetMasterSdPage(i, ePageKind));
+ 
++        const Size aNewSize(bKeepSide ? Size(rNewSize.Width() ? rNewSize.Width() : pPage->GetSize().Width(),
++                                             rNewSize.Height() ? rNewSize.Height() : pPage->GetSize().Height())
++                                      : rNewSize);
++        const Orientation eNewOrientation(!bKeepSide ? eOrientation
++                                          : aNewSize.Width() >= aNewSize.Height() ? Orientation::Landscape
++                                                                                  : Orientation::Portrait);
++
+         if(pUndoGroup)
+         {
+             SdUndoAction* pUndo(
+@@ -475,24 +485,24 @@
+                     pPage->GetOrientation(),
+                     pPage->GetPaperBin(),
+                     pPage->IsBackgroundFullSize(),
+-                    rNewSize,
++                    aNewSize,
+                     nLeft, nRight,
+                     nUpper, nLower,
+                     bScaleAll,
+-                    eOrientation,
++                    eNewOrientation,
+                     nPaperBin,
+                     bBackgroundFullSize));
+             pUndoGroup->AddAction(pUndo);
+         }
+ 
+-        if (rNewSize.Width() > 0 || nLeft  >= 0 || nRight >= 0 || nUpper >= 0 || nLower >= 0)
++        if (aNewSize.Width() > 0 || nLeft  >= 0 || nRight >= 0 || nUpper >= 0 || nLower >= 0)
+         {
+             ::tools::Rectangle aNewBorderRect(nLeft, nUpper, nRight, nLower);
+-            pPage->ScaleObjects(rNewSize, aNewBorderRect, bScaleAll);
++            pPage->ScaleObjects(aNewSize, aNewBorderRect, bScaleAll);
+ 
+-            if (rNewSize.Width() > 0)
++            if (aNewSize.Width() > 0)
+             {
+-                pPage->SetSize(rNewSize);
++                pPage->SetSize(aNewSize);
+             }
+         }
+ 
+@@ -501,7 +511,7 @@
+             pPage->SetBorder(nLeft, nUpper, nRight, nLower);
+         }
+ 
+-        pPage->SetOrientation(eOrientation);
++        pPage->SetOrientation(eNewOrientation);
+         pPage->SetPaperBin( nPaperBin );
+         pPage->SetBackgroundFullSize( bBackgroundFullSize );
+ 
+@@ -518,6 +528,13 @@
+         // then, handle all pages
+         SdPage* pPage(GetSdPage(i, ePageKind));
+ 
++        const Size aNewSize(bKeepSide ? Size(rNewSize.Width() ? rNewSize.Width() : pPage->GetSize().Width(),
++                                             rNewSize.Height() ? rNewSize.Height() : pPage->GetSize().Height())
++                                      : rNewSize);
++        const Orientation eNewOrientation(!bKeepSide ? eOrientation
++                                          : aNewSize.Width() >= aNewSize.Height() ? Orientation::Landscape
++                                                                                  : Orientation::Portrait);
++
+         if(pUndoGroup)
+         {
+             SdUndoAction* pUndo(
+@@ -530,24 +547,24 @@
+                     pPage->GetOrientation(),
+                     pPage->GetPaperBin(),
+                     pPage->IsBackgroundFullSize(),
+-                    rNewSize,
++                    aNewSize,
+                     nLeft, nRight,
+                     nUpper, nLower,
+                     bScaleAll,
+-                    eOrientation,
++                    eNewOrientation,
+                     nPaperBin,
+                     bBackgroundFullSize));
+             pUndoGroup->AddAction(pUndo);
+         }
+ 
+-        if (rNewSize.Width() > 0 || nLeft  >= 0 || nRight >= 0 || nUpper >= 0 || nLower >= 0)
++        if (aNewSize.Width() > 0 || nLeft  >= 0 || nRight >= 0 || nUpper >= 0 || nLower >= 0)
+         {
+             ::tools::Rectangle aNewBorderRect(nLeft, nUpper, nRight, nLower);
+-            pPage->ScaleObjects(rNewSize, aNewBorderRect, bScaleAll);
++            pPage->ScaleObjects(aNewSize, aNewBorderRect, bScaleAll);
+ 
+-            if (rNewSize.Width() > 0)
++            if (aNewSize.Width() > 0)
+             {
+-                pPage->SetSize(rNewSize);
++                pPage->SetSize(aNewSize);
+             }
+         }
+ 
+@@ -556,7 +573,7 @@
+             pPage->SetBorder(nLeft, nUpper, nRight, nLower);
+         }
+ 
+-        pPage->SetOrientation(eOrientation);
++        pPage->SetOrientation(eNewOrientation);
+         pPage->SetPaperBin( nPaperBin );
+         pPage->SetBackgroundFullSize( bBackgroundFullSize );
+ 
 diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
 --- a/sd/source/ui/view/drviews2.cxx
 +++ b/sd/source/ui/view/drviews2.cxx
-@@ -1812,8 +1812,17 @@
-
+@@ -1810,13 +1810,36 @@
+                 const SfxUInt32Item* pHeight = rReq.GetArg<SfxUInt32Item>(ID_VAL_PAGEHEIGHT);
+                 const SfxBoolItem* pScaleAll = rReq.GetArg<SfxBoolItem>(ID_VAL_SCALEOBJECTS);
+ 
 -                Size aSize (pWidth->GetValue (), pHeight->GetValue ());
--
++                // Zero keeps each page's own side.
++                const Size aSize(pWidth->GetValue(), pHeight->GetValue());
+ 
                  // The dialog's path: one undo step, orientation follows.
                  SdPage* pPage = GetActualPage();
-+                // Zero keeps that side as the page holds it.
-+                const Size aNow(pPage->GetSize());
-+                Size aSize(pWidth->GetValue() ? pWidth->GetValue() : aNow.Width(),
-+                           pHeight->GetValue() ? pHeight->GetValue() : aNow.Height());
-+                if (aSize == aNow)
++                bool bChanges = false;
++                for (const bool bMasters : { true, false })
++                {
++                    const sal_uInt16 nCount = bMasters ? GetDoc()->GetMasterSdPageCount(GetPageKind())
++                                                       : GetDoc()->GetSdPageCount(GetPageKind());
++                    for (sal_uInt16 i = 0; i < nCount && !bChanges; ++i)
++                    {
++                        const Size aHas((bMasters ? GetDoc()->GetMasterSdPage(i, GetPageKind())
++                                                  : GetDoc()->GetSdPage(i, GetPageKind()))->GetSize());
++                        bChanges = (aSize.Width() && aSize.Width() != aHas.Width())
++                                   || (aSize.Height() && aSize.Height() != aHas.Height());
++                    }
++                }
++                if (!bChanges)
 +                {
 +                    // Dispatch with arguments reports success by this value.
 +                    rReq.SetReturnValue(SfxBoolItem(SID_PAGESIZE, true));
 +                    rReq.Done();
 +                    break;
 +                }
++                const Size aShown(aSize.Width() ? aSize.Width() : pPage->GetSize().Width(),
++                                  aSize.Height() ? aSize.Height() : pPage->GetSize().Height());
                  SdPage* pMaster = pPage->IsMasterPage() ? pPage : &static_cast<SdPage&>(pPage->TRG_GetMasterPage());
                  SetPageSizeAndBorder(GetPageKind(), aSize, -1, -1, -1, -1, pScaleAll->GetValue(),
-                                      aSize.Width() >= aSize.Height() ? Orientation::Landscape : Orientation::Portrait,
+-                                     aSize.Width() >= aSize.Height() ? Orientation::Landscape : Orientation::Portrait,
++                                     aShown.Width() >= aShown.Height() ? Orientation::Landscape : Orientation::Portrait,
+                                      pPage->GetPaperBin(), pMaster->IsBackgroundFullSize());
+                 rReq.Done ();
+                 break;
