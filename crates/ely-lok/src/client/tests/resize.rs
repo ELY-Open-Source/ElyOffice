@@ -33,8 +33,8 @@ const MIXED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
  office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
  <office:styles/>
  <office:automatic-styles>
-  <style:page-layout style:name="PMTall"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="19.05cm" style:print-orientation="landscape"/></style:page-layout>
-  <style:page-layout style:name="PMShort"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="15.75cm" style:print-orientation="landscape"/></style:page-layout>
+  <style:page-layout style:name="PMTall"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="19.05cm" fo:margin-left="2cm" fo:margin-right="2cm" fo:margin-top="1cm" fo:margin-bottom="1cm" style:print-orientation="landscape"/></style:page-layout>
+  <style:page-layout style:name="PMShort"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="15.75cm" fo:margin-left="2cm" fo:margin-right="2cm" fo:margin-top="1cm" fo:margin-bottom="1cm" style:print-orientation="landscape"/></style:page-layout>
  </office:automatic-styles>
  <office:master-styles>
   <style:master-page style:name="Tall" style:page-layout-name="PMTall"/>
@@ -74,6 +74,15 @@ fn a_width_keeps_each_slides_own_height() {
     worker.run(&doc, "slide.width", &["30000", "true"]).expect("a new width");
     assert_eq!(heights(&mut worker, &doc), before, "each slide kept its height");
     assert_eq!(steps(&mut worker, &doc), steps_before + 1, "one undo step");
+    // Redo writes what the step recorded, margins too.
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    worker.run(&doc, "edit.redo", &[]).expect("redoes");
+    assert_eq!(heights(&mut worker, &doc), before, "each slide kept its height again");
+    let out = dir.path().join("kept.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&out), "fodp").expect("saves");
+    let text = std::fs::read_to_string(&out).expect("reads");
+    assert_eq!(text.matches("fo:margin-left=\"2cm\"").count(), 2, "both layouts keep their margins");
+    assert!(!text.contains("margin-left=\"-"), "no margin went negative");
     let again = worker.run(&doc, "slide.width", &["30000", "true"]).expect_err("every slide has it");
     assert!(crate::is_nothing(&again), "{again}");
 }
@@ -89,7 +98,7 @@ fn a_batch_runs_past_a_command_with_nothing_to_change() {
     let batch: [(&str, &[&str]); 3] = [("slide.width", &["30000", "true"]), ("slide.width", &["30000", "true"]), ("slide.height", &["15750", "true"])];
     worker.run_all(&doc, &batch).expect("the batch changed something");
     assert_eq!(steps(&mut worker, &doc), before + 2, "both changes ran");
-    let only: [(&str, &[&str]); 1] = [("slide.height", &["15750", "true"])];
-    let nothing = worker.run_all(&doc, &only).expect_err("no change");
+    let only: [(&str, &[&str]); 2] = [("edit.select_all", &[]), ("slide.height", &["15750", "true"])];
+    let nothing = worker.run_all(&doc, &only).expect_err("selecting changes nothing");
     assert!(crate::is_nothing(&nothing), "{nothing}");
 }

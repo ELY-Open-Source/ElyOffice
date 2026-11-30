@@ -13,6 +13,8 @@ Subject: Impress: .uno:PageSize keeps a side given as zero
 - When no page or master would change, the command makes no change
   and no undo step and reports success, apart from a refusal.
   Dispatch with arguments reports success only by a return value.
+- A page format undo step records each page's own border where a
+  negative one meant keep it; its redo wrote -1 margins.
 
 diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
 --- a/sd/source/core/drawdoc.cxx
@@ -39,14 +41,19 @@ diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
          if(pUndoGroup)
          {
              SdUndoAction* pUndo(
-@@ -475,24 +485,24 @@
+@@ -475,24 +485,27 @@
                      pPage->GetOrientation(),
                      pPage->GetPaperBin(),
                      pPage->IsBackgroundFullSize(),
 -                    rNewSize,
+-                    nLeft, nRight,
+-                    nUpper, nLower,
 +                    aNewSize,
-                     nLeft, nRight,
-                     nUpper, nLower,
++                    // Redo writes these; negative kept the page's own.
++                    nLeft >= 0 ? nLeft : pPage->GetLeftBorder(),
++                    nRight >= 0 ? nRight : pPage->GetRightBorder(),
++                    nUpper >= 0 ? nUpper : pPage->GetUpperBorder(),
++                    nLower >= 0 ? nLower : pPage->GetLowerBorder(),
                      bScaleAll,
 -                    eOrientation,
 +                    eNewOrientation,
@@ -70,7 +77,7 @@ diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
              }
          }
  
-@@ -501,7 +511,7 @@
+@@ -501,7 +514,7 @@
              pPage->SetBorder(nLeft, nUpper, nRight, nLower);
          }
  
@@ -79,7 +86,7 @@ diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
          pPage->SetPaperBin( nPaperBin );
          pPage->SetBackgroundFullSize( bBackgroundFullSize );
  
-@@ -518,6 +528,13 @@
+@@ -518,6 +531,13 @@
          // then, handle all pages
          SdPage* pPage(GetSdPage(i, ePageKind));
  
@@ -93,14 +100,19 @@ diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
          if(pUndoGroup)
          {
              SdUndoAction* pUndo(
-@@ -530,24 +547,24 @@
+@@ -530,24 +550,27 @@
                      pPage->GetOrientation(),
                      pPage->GetPaperBin(),
                      pPage->IsBackgroundFullSize(),
 -                    rNewSize,
+-                    nLeft, nRight,
+-                    nUpper, nLower,
 +                    aNewSize,
-                     nLeft, nRight,
-                     nUpper, nLower,
++                    // Redo writes these; negative kept the page's own.
++                    nLeft >= 0 ? nLeft : pPage->GetLeftBorder(),
++                    nRight >= 0 ? nRight : pPage->GetRightBorder(),
++                    nUpper >= 0 ? nUpper : pPage->GetUpperBorder(),
++                    nLower >= 0 ? nLower : pPage->GetLowerBorder(),
                      bScaleAll,
 -                    eOrientation,
 +                    eNewOrientation,
@@ -124,7 +136,7 @@ diff --git a/sd/source/core/drawdoc.cxx b/sd/source/core/drawdoc.cxx
              }
          }
  
-@@ -556,7 +573,7 @@
+@@ -556,7 +579,7 @@
              pPage->SetBorder(nLeft, nUpper, nRight, nLower);
          }
  

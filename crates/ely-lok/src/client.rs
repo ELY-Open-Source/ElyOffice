@@ -317,7 +317,7 @@ impl Worker {
         if addressed {
             self.request(tag::EXPECT, &Pack::new().u64(self.doc_id(doc)?).u64(doc.rev).bytes())?;
         }
-        // One command with nothing to change stops none after it.
+        // Nothing to change stops none after it; selecting changes nothing.
         let (mut changed, mut nothing) = (false, None);
         for (id, values) in commands {
             let pack = values.iter().fold(
@@ -325,7 +325,7 @@ impl Worker {
                 |pack, value| pack.str(value),
             );
             match self.request(tag::POST_UNO, &pack.bytes()) {
-                Ok(_) => changed = true,
+                Ok(_) => changed |= crate::commands::edits(id),
                 Err(error) if is_nothing(&error) => nothing = Some(error),
                 Err(error) => return Err(error),
             }
