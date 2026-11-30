@@ -53,7 +53,7 @@ fn a_saved_deck_brings_back_its_countdowns_and_scoreboards() {
         assert_eq!(state(&cx), Some(SaveState::Saved), "{format}: opening changes nothing");
         let (name, timer, score) = cx.update(|app| {
             let extra = &deck.read(app).tab(id).expect("the tab").extra;
-            let names: Vec<&String> = extra.slides.list.iter().map(|slide| &slide.name).collect();
+            let names: Vec<&String> = extra.slides.list.iter().map(|slide| &slide.hash).collect();
             assert_eq!((extra.timers.len(), extra.scoreboards.len()), (1, 1), "{format}");
             (names[1].clone(), extra.timers[names[1]], extra.scoreboards[names[2]].clone())
         });

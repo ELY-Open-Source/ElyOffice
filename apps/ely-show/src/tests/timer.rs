@@ -60,7 +60,7 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
     let (timer, clocks) = cx.update(|app| {
         let deck = deck.read(app);
         let extra = &deck.tab(deck.core.active().expect("a tab")).expect("the tab").extra;
-        let name = &extra.slides.list[2].name;
+        let name = &extra.slides.list[2].hash;
         (extra.timers[name], extra.clocks.clone().expect("clocks"))
     });
     let shown = |cx: &TestAppContext| {
@@ -77,7 +77,7 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
     let moved = cx.update(|app| {
         let deck = deck.read(app);
         let extra = &deck.tab(deck.core.active().expect("a tab")).expect("the tab").extra;
-        extra.timers[&extra.slides.list[2].name]
+        extra.timers[&extra.slides.list[2].hash]
     });
     assert_eq!((moved.id, moved.at), (timer.id, Some((0.25, 0.75))));
     assert_eq!(shown(&cx).text, "0:03", "moving keeps the clock");
@@ -125,7 +125,7 @@ fn the_focus_swaps_in_the_editor_for_good_and_in_a_show_for_itself() {
     let kept = |cx: &TestAppContext| {
         cx.update(|app| {
             let tab = deck.read(app).active_tab().expect("a tab");
-            tab.extra.timers[&tab.extra.slides.list[0].name].ahead
+            tab.extra.timers[&tab.extra.slides.list[0].hash].ahead
         })
     };
     update(&mut cx, &deck, |deck, cx| {
@@ -198,6 +198,8 @@ fn a_countdown_follows_its_slide_through_a_move_and_a_save() {
     assert_eq!(timed(&cx, &deck), [true, false, false], "first again once the new one went");
     // Saved by place; reopened, the first slide keeps it.
     reopened(&mut cx, &deck, dir.path().join("moved.odp"));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 3 && !tab.extra.timers.is_empty()));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 3));
+    // Drawing places kept data; tests draw nothing.
+    update(&mut cx, &deck, |deck, _| deck.place_kept(deck.core.active().expect("a tab")));
     assert_eq!(timed(&cx, &deck), [true, false, false], "reopened, the first slide has it");
 }
