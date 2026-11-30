@@ -78,6 +78,7 @@ mod rules;
 mod scripted;
 mod scaled_pictures;
 mod seam;
+mod resize;
 mod sheet;
 mod trigger;
 pub(crate) mod show;

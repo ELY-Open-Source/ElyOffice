@@ -4,6 +4,7 @@ use ely_lok::show::{GuideKind, Objects};
 
 use super::master::{rooted, said};
 use super::objects::blank;
+use super::link::{no_toasts, root_for};
 use super::slides::{in_window, type_in};
 use super::*;
 use crate::dialog::Dialog;
@@ -394,7 +395,7 @@ fn widths_one_after_another_leave_the_height_alone() {
 }
 
 #[test]
-fn the_shown_size_again_leaves_a_saved_deck_saved() {
+fn the_same_width_reaches_the_kernel_and_leaves_a_saved_deck_saved() {
     use crate::design::Side;
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
@@ -402,6 +403,8 @@ fn the_shown_size_again_leaves_a_saved_deck_saved() {
         eprintln!("SKIP: no LOK build");
         return;
     };
+    let root = root_for(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 19_050)), cx));
     let id = cx.update(|app| deck.read(app).core.active().expect("a tab"));
     let path = dir.path().join("saved.odp");
     in_window(&mut cx, &deck, |deck, window, cx| deck.write_as(id, path.clone(), None, window, cx));
@@ -409,8 +412,73 @@ fn the_shown_size_again_leaves_a_saved_deck_saved() {
         let deck = deck.read(app);
         !deck.exporting(id) && deck.active_tab().is_some_and(|tab| !tab.dirty(app))
     });
-    let shown = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.shown_size());
-    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(shown.0), cx));
+    let steps = undo_steps(&mut cx, &deck);
+    let sent = cx.update(|app| deck.read(app).active_tab().expect("a tab").view.read(app).sent());
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(25_400), cx));
+    quiet(&cx, &deck);
+    let now = cx.update(|app| deck.read(app).active_tab().expect("a tab").view.read(app).sent());
+    assert_eq!(now, sent + 1, "the width went to the kernel");
+    assert!(cx.update(|app| !deck.read(app).active_tab().expect("a tab").dirty(app)), "still saved");
+    assert_eq!(undo_steps(&mut cx, &deck), steps, "no undo step");
+    no_toasts(&mut cx, &root);
+}
+
+#[test]
+fn the_shown_width_again_after_an_undo_sets_it_again() {
+    use crate::design::Side;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 19_050)), cx));
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(30_000), cx));
+    let ((wide, _), _) = kernel(&mut cx, &deck);
+    // The fields still show 30 cm.
+    update(&mut cx, &deck, |deck, cx| {
+        deck.run_active("edit.undo", &[], cx);
+        deck.resize(Side::Width(30_000), cx);
+    });
+    let ((w, _), _) = kernel(&mut cx, &deck);
+    assert_eq!(w, wide, "the width is 30 cm again");
+}
+
+#[test]
+fn a_width_four_hundredths_of_a_millimetre_off_still_changes() {
+    use crate::design::Side;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_404, 19_050)), cx));
+    let ((before, _), _) = kernel(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Width(25_400), cx));
+    let ((after, _), _) = kernel(&mut cx, &deck);
+    assert!(after < before, "25.40 cm took: {before} then {after}");
+}
+
+#[test]
+fn an_undo_with_no_history_leaves_a_saved_deck_saved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let root = root_for(&mut cx, &deck);
+    let id = cx.update(|app| deck.read(app).core.active().expect("a tab"));
+    let path = dir.path().join("saved.odp");
+    in_window(&mut cx, &deck, |deck, window, cx| deck.write_as(id, path.clone(), None, window, cx));
+    settle(&cx, |app| {
+        let deck = deck.read(app);
+        !deck.exporting(id) && deck.active_tab().is_some_and(|tab| !tab.dirty(app))
+    });
+    assert_eq!(undo_steps(&mut cx, &deck), 0, "a new deck has no history");
+    update(&mut cx, &deck, |deck, cx| deck.run_active("edit.undo", &[], cx));
     quiet(&cx, &deck);
     assert!(cx.update(|app| !deck.read(app).active_tab().expect("a tab").dirty(app)), "still saved");
+    no_toasts(&mut cx, &root);
 }

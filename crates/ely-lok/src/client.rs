@@ -90,7 +90,7 @@ pub fn is_stale(error: &io::Error) -> bool {
     error.to_string().starts_with(ipc::STALE)
 }
 
-/// Whether `error` refused an undo or redo with no history.
+/// Whether `error` says the kernel had nothing to change.
 pub fn is_nothing(error: &io::Error) -> bool {
     error.to_string().starts_with(ipc::NOTHING)
 }

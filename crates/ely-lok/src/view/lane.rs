@@ -160,8 +160,10 @@ impl LokView {
                     if switched {
                         self.invalidate(cx);
                     }
-                    self.edited += u64::from(edits);
                     let (outcome, read, picture) = outcome;
+                    // The kernel said nothing changed.
+                    let kept = matches!(&outcome, Err(error) if crate::is_nothing(error));
+                    self.edited += u64::from(edits && !kept);
                     let now = read.map(|(rev, _)| rev);
                     // Its invalidations are still on their way.
                     let ahead = read.map_or(0, |(_, generation)| generation);
@@ -170,9 +172,11 @@ impl LokView {
                     let taken = matches!(outcome, Ok(Some(Back::Completed(true))));
                     self.completion.landed(seq, if taken { now } else { None });
                     if edits {
+                        self.clock.landed(seq, picture);
+                    }
+                    if edits && !kept {
                         // Turns before it in this batch already moved `part`.
                         self.edited_parts.insert(self.part);
-                        self.clock.landed(seq, picture);
                         self.states.edited(now, self.doc.rev);
                     }
                     self.seen_revision(now.unwrap_or(0));
@@ -188,7 +192,7 @@ impl LokView {
                         }
                         Ok(Some(Back::Shown(_) | Back::Completed(_))) => {}
                         Ok(None) => {}
-                        Err(error) if crate::is_nothing(&error) => log::info!("lok: nothing to undo or redo"),
+                        Err(error) if crate::is_nothing(&error) => log::info!("lok: the kernel changed nothing"),
                         Err(error) => {
                             log::error!("lok: input failed ({:?})", error.kind());
                             cx.emit(LokError(error.to_string()));

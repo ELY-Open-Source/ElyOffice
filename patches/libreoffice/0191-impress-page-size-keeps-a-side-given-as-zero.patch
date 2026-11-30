@@ -8,7 +8,8 @@ Subject: Impress: .uno:PageSize keeps a side given as zero
   side, in twips.
 - A PageWidth or PageHeight of 0 now keeps the page's own side, as
   the page holds it in 1/100 mm, when the command runs.
-- A size equal to the page's makes no change and no undo step.
+- A size equal to the page's makes no change and no undo step,
+  and reports success, apart from a refusal.
 
 diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
 --- a/sd/source/ui/view/drviews2.cxx
@@ -25,7 +26,7 @@ diff --git a/sd/source/ui/view/drviews2.cxx b/sd/source/ui/view/drviews2.cxx
 +                           pHeight->GetValue() ? pHeight->GetValue() : aNow.Height());
 +                if (aSize == aNow)
 +                {
-+                    rReq.Ignore();
++                    rReq.Done();
 +                    break;
 +                }
                  SdPage* pMaster = pPage->IsMasterPage() ? pPage : &static_cast<SdPage&>(pPage->TRG_GetMasterPage());

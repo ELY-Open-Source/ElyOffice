@@ -51,12 +51,32 @@ pub(super) const ROWS: &[Command] = &[
         "slide.size",
         ".uno:PageSize",
         &[
-            // Zero keeps that side (0191).
-            Arg::Int("PageWidth", "long", 0, 300_000),
-            Arg::Int("PageHeight", "long", 0, 300_000),
+            Arg::Int("PageWidth", "long", 1_000, 300_000),
+            Arg::Int("PageHeight", "long", 1_000, 300_000),
             Arg::Bool("ScaleObjects"),
         ],
-        Check::Undoable,
+        Check::Changed,
+    ),
+    // Zero keeps the page's own side (0191).
+    command(
+        "slide.width",
+        ".uno:PageSize",
+        &[
+            Arg::Int("PageWidth", "long", 1_000, 300_000),
+            Arg::Fixed("PageHeight", "long", "0"),
+            Arg::Bool("ScaleObjects"),
+        ],
+        Check::Changed,
+    ),
+    command(
+        "slide.height",
+        ".uno:PageSize",
+        &[
+            Arg::Fixed("PageWidth", "long", "0"),
+            Arg::Int("PageHeight", "long", 1_000, 300_000),
+            Arg::Bool("ScaleObjects"),
+        ],
+        Check::Changed,
     ),
     command(
         "slide.master",

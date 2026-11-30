@@ -55,18 +55,14 @@ impl Deck {
             return;
         };
         let (id, view) = (tab.id, tab.view.clone());
-        let shown = tab.extra.shown_size();
-        let asked = side.on(shown);
-        // Settled, the read is the kernel's; skip a no-op.
-        let read = view.read(cx).settled() && tab.extra.size_asked.is_none();
-        if read && (asked.0 - shown.0).abs() <= NEAR && (asked.1 - shown.1).abs() <= NEAR {
-            return log::info!("show: the slides already measure {} x {}", asked.0, asked.1);
-        }
+        let asked = side.on(tab.extra.shown_size());
         let before = view.read(cx).sent();
         tab.extra.size_asked = Some((asked, before + 1));
-        // Zero keeps that side as the kernel holds it (0191).
-        let (w, h) = side.sent();
-        self.run_in(Some(id), "slide.size", &[&w.to_string(), &h.to_string(), "true"], cx);
+        // The kernel decides whether anything changes (0191).
+        let (command, mut values) = side.sent();
+        values.push("true".into());
+        let values: Vec<&str> = values.iter().map(String::as_str).collect();
+        self.run_in(Some(id), command, &values, cx);
         // Refused before sending: run_in said so already.
         if view.read(cx).sent() == before
             && let Some(tab) = self.tab_mut(id)
@@ -77,9 +73,6 @@ impl Deck {
     }
 }
 
-/// Twips round a read size by this much (1/100 mm).
-const NEAR: i64 = 5;
-
 /// The sides a resize sets; the rest stay as found.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Side {
@@ -89,12 +82,12 @@ pub(crate) enum Side {
 }
 
 impl Side {
-    /// The sides as sent; zero keeps one.
-    fn sent(self) -> (i64, i64) {
+    /// The command and its sides; one side keeps the other.
+    fn sent(self) -> (&'static str, Vec<String>) {
         match self {
-            Side::Both(size) => size,
-            Side::Width(w) => (w, 0),
-            Side::Height(h) => (0, h),
+            Side::Both((w, h)) => ("slide.size", vec![w.to_string(), h.to_string()]),
+            Side::Width(w) => ("slide.width", vec![w.to_string()]),
+            Side::Height(h) => ("slide.height", vec![h.to_string()]),
         }
     }
 

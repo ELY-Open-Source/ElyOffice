@@ -49,6 +49,8 @@ pub enum Check {
     Reports,
     /// The undo history gains a step.
     Undoable,
+    /// As `Undoable`; a success without a step changes nothing.
+    Changed,
     /// The second value's style family then lists the first.
     Listed,
     /// The selected image then reports crop mode.

@@ -222,6 +222,13 @@ fn run_checked(
             0 => refuse("the undo history did not move".into()),
             _ => Ok(()),
         },
+        Check::Changed => match new_steps(&undo_before, &undo_entries(doc)?) {
+            0 => match crate::events::take_result(id) {
+                Some((_, true)) => Err(io::Error::other(format!("{}{}: no change", ipc::NOTHING, command.id))),
+                outcome => refuse(format!("the undo history did not move; the kernel reported {outcome:?}")),
+            },
+            _ => Ok(()),
+        },
         Check::Listed => {
             let json = doc.command_values(".uno:StyleApply")?;
             let styles = crate::commands::styles(&json, values[1])?;
