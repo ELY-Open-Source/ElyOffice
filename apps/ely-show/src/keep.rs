@@ -4,6 +4,7 @@ use std::{
     collections::{HashMap, HashSet},
     io,
     path::Path,
+    sync::{Arc, OnceLock},
     time::Duration,
 };
 
@@ -36,8 +37,10 @@ type Marks = (HashMap<u64, Source>, HashMap<u64, Timer>);
 #[derive(Default)]
 pub struct Kept {
     saved: Marks,
-    /// What the save under way writes; saved once it lands.
+    /// What the save under way holds; saved once it lands.
     saving: Marks,
+    /// The live slides the save's step wrote.
+    wrote: Arc<OnceLock<HashSet<u64>>>,
     /// Another program's zip comment, which saves keep.
     theirs: Option<Vec<u8>>,
 }
@@ -124,6 +127,8 @@ impl Deck {
             &doc,
             |worker, doc| doc.slide_ids(worker),
             move |deck: &mut Self, read, cx| match read {
+                // Shown meanwhile: its own read pairs ids with the list.
+                Ok(_) if deck.core.active() == Some(id) => log::info!("show: tab {id} was shown before its ids landed"),
                 Ok(ids) => {
                     if let Some(tab) = deck.tab_mut(id) {
                         tab.extra.slide_ids = ids;
@@ -145,11 +150,6 @@ impl Deck {
         let before = (extra.timers.len(), extra.scoreboards.len());
         extra.timers.retain(|slide, _| ids.contains(slide));
         extra.scoreboards.retain(|slide, _| ids.contains(slide));
-        // Saves write live slides only, so these held them never.
-        for (scores, timers) in [&mut extra.kept.saved, &mut extra.kept.saving] {
-            scores.retain(|slide, _| ids.contains(slide));
-            timers.retain(|slide, _| ids.contains(slide));
-        }
         if before == (extra.timers.len(), extra.scoreboards.len()) {
             return;
         }
@@ -204,6 +204,8 @@ impl Deck {
         let tab = self.tab_mut(id)?;
         let (scores, timers) = marks(&tab.extra);
         tab.extra.kept.saving = (scores.clone(), timers.clone());
+        let wrote = Arc::new(OnceLock::new());
+        tab.extra.kept.wrote = Arc::clone(&wrote);
         let theirs = tab.extra.kept.theirs.clone();
         if !MARKED.contains(&format) {
             if !scores.is_empty() || !timers.is_empty() {
@@ -214,7 +216,9 @@ impl Deck {
         }
         // The slides' order as the kernel exports them.
         Some(Box::new(move |worker, doc, bytes| {
-            let held = placed(&doc.slide_ids(worker)?, &scores, &timers);
+            let ids = doc.slide_ids(worker)?;
+            let held = placed(&ids, &scores, &timers);
+            let _ = wrote.set(ids.into_iter().collect());
             match (held.is_empty(), theirs) {
                 (true, None) => Ok(bytes),
                 (true, Some(theirs)) => package::attach(bytes, &theirs),
@@ -228,7 +232,13 @@ impl Deck {
     /// Tab `id`'s save landed with what it kept.
     pub fn kept_landed(&mut self, id: u64) {
         if let Some(kept) = self.tab_mut(id).map(|tab| &mut tab.extra.kept) {
-            kept.saved = std::mem::take(&mut kept.saving);
+            let (mut scores, mut timers) = std::mem::take(&mut kept.saving);
+            // Slides gone before the step were never written.
+            if let Some(live) = kept.wrote.get() {
+                scores.retain(|slide, _| live.contains(slide));
+                timers.retain(|slide, _| live.contains(slide));
+            }
+            kept.saved = (scores, timers);
         }
     }
 

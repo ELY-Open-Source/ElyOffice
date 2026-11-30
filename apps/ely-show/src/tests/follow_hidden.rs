@@ -173,3 +173,21 @@ fn slide_ids_read_in_the_master_view_are_the_normal_slides() {
     quiet(&cx, &deck);
     assert_eq!(read(&cx), normal, "masters shown, the slides listed");
 }
+
+#[test]
+fn undoing_the_delete_of_a_saved_timed_slide_stays_unsaved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, _)) = timed_third(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let (id, _) = save_as(&mut cx, &deck, dir.path(), "kept.odp");
+    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.delete", &[], cx));
+    settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.slide_ids.len() == 2 && tab.extra.timers.is_empty()));
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.run_active("edit.undo", &[], cx));
+    settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.slide_ids.len() == 3));
+    quiet(&cx, &deck);
+    let state = cx.update(|app| deck.read(app).tab(id).map(|tab| tab.session.state()));
+    assert_ne!(state, Some(SaveState::Saved), "the file still holds the countdown");
+}
