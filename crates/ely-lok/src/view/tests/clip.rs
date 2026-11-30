@@ -142,7 +142,7 @@ fn copied_cells_keep_a_still_outline_until_an_edit_or_escape() {
     assert!(!lit(&mut cx), "a cut's paste puts it out");
 }
 
-struct Host(Entity<LokView>);
+pub(super) struct Host(pub(super) Entity<LokView>);
 
 impl gpui::Render for Host {
     fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {

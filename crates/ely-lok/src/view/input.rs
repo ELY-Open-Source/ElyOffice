@@ -369,7 +369,7 @@ impl LokView {
             cx.notify();
             return;
         }
-        self.dragging = event.button == MouseButton::Left;
+        self.press(event.button == MouseButton::Left, cx);
         self.mouse(
             0,
             event.position,
@@ -403,7 +403,7 @@ impl LokView {
             return;
         };
         if event.button == MouseButton::Left {
-            self.end_drag();
+            self.release(cx);
         }
         self.mouse(
             1,

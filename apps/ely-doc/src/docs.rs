@@ -33,6 +33,7 @@ pub struct Docs {
     pub dialog: Option<Dialog>,
     pub props: Entity<Props>,
     pub bar: Entity<crate::props::Bar>,
+    pub minibar: Entity<crate::minibar::MiniBar>,
     pub review: Entity<Review>,
     /// What the right column shows.
     pub side: Side,
@@ -194,6 +195,8 @@ impl Docs {
         let worker = Arc::clone(&core.worker);
         let props = cx.new(|_| Props::new(Arc::clone(&worker)));
         let bar = cx.new(|cx| crate::props::Bar::new(props.clone(), cx));
+        let docs_entity = cx.entity();
+        let minibar = cx.new(|cx| crate::minibar::MiniBar::new(&docs_entity, cx));
         let review = cx.new(|_| Review::new(Arc::clone(&worker)));
         let weak = cx.weak_entity();
         let merge = cx.new(|_| crate::merge::Merge::new(weak.clone()));
@@ -227,6 +230,7 @@ impl Docs {
             dialog: None,
             props,
             bar,
+            minibar,
             review,
             side: Side::Props,
             offer: None,

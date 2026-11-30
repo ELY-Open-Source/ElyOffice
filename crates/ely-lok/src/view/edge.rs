@@ -71,4 +71,20 @@ impl LokView {
         self.dragging = false;
         self.edge.at = None;
     }
+
+    /// A left press starts a drag; a change repaints.
+    pub(super) fn press(&mut self, left: bool, cx: &mut Context<Self>) {
+        if self.dragging != left {
+            self.dragging = left;
+            cx.notify();
+        }
+    }
+
+    /// A release ends the drag; an ended drag repaints.
+    pub(super) fn release(&mut self, cx: &mut Context<Self>) {
+        if self.dragging {
+            cx.notify();
+        }
+        self.end_drag();
+    }
 }

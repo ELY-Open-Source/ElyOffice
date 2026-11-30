@@ -207,7 +207,7 @@ impl Props {
     }
 
     /// Sends one table command to the shown document.
-    fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
+    pub(crate) fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
         let Some(shown) = &self.shown else {
             return;
         };

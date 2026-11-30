@@ -328,3 +328,31 @@ fn switching_slides_repaints_the_shown_tiles() {
     });
     assert_eq!(two, painted.pixels, "the corner shows slide two");
 }
+
+#[test]
+fn a_left_press_marks_a_drag_until_its_release_and_each_notifies() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let mut cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    let (view, _) = cx.update(|app| live_view(app, &install));
+    let (_, window) = cx.add_window_view(|_, _| super::clip::Host(view.clone()));
+    window.simulate_resize(size(gpui::px(800.0), gpui::px(600.0)));
+    window.run_until_parked();
+    let seen = std::rc::Rc::new(std::cell::Cell::new(0));
+    let counted = seen.clone();
+    window.update(|_, app| app.observe(&view, move |_, _| counted.set(counted.get() + 1)).detach());
+    let (at, keys) = (point(gpui::px(200.0), gpui::px(100.0)), gpui::Modifiers::default());
+    window.simulate_mouse_down(at, gpui::MouseButton::Left, keys);
+    assert!(window.update(|_, app| view.read(app).is_dragging()), "a left press starts a drag");
+    let pressed = seen.get();
+    assert!(pressed > 0, "the press notifies");
+    window.simulate_mouse_up(at, gpui::MouseButton::Left, keys);
+    assert!(!window.update(|_, app| view.read(app).is_dragging()), "the release ends it");
+    assert!(seen.get() > pressed, "the release notifies");
+    window.simulate_mouse_down(at, gpui::MouseButton::Right, keys);
+    assert!(!window.update(|_, app| view.read(app).is_dragging()), "a right press is no drag");
+    window.simulate_mouse_up(at, gpui::MouseButton::Right, keys);
+}

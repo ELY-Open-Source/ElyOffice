@@ -48,10 +48,12 @@ impl Docs {
             return self.start_body("doc-empty", IconName::FileText, self.start_actions(cx), cx);
         }
         if let Some(tab) = self.active_tab() {
+            self.minibar.update(cx, |mini, cx| mini.follow(Some(&tab.view), cx));
             let view = crate::review::watch(&self.review, div())
                 .relative()
                 .size_full()
                 .child(self.review.read(cx).original_view().unwrap_or_else(|| tab.view.clone()))
+                .child(self.minibar.clone())
                 .children(self.review.update(cx, |review, cx| review.card(cx)))
                 .children(self.find_box(cx))
                 .children(self.context_menu(cx))
