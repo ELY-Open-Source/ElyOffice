@@ -161,17 +161,10 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         Err(error) => ely_platform::startup::fail(app, &format!("{error}")),
     };
     let book = crate::window::book(|cx| Core::new(worker, stop, work, cx), window, cx);
+    let context = Some(commands::CONTEXT);
     cx.bind_keys([
-        KeyBinding::new(
-            secondary!("f"),
-            ely_office::FindReplace,
-            Some(commands::CONTEXT),
-        ),
-        KeyBinding::new(
-            secondary!("shift-v"),
-            crate::data::PasteValues,
-            Some(commands::CONTEXT),
-        ),
+        KeyBinding::new(secondary!("f"), ely_office::FindReplace, context),
+        KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, context),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
@@ -411,7 +404,7 @@ impl Book {
         }
         div().size_full().flex().flex_col()
             .child(self.bar.clone())
-            .child(self.bars.render(cx))
+            .child(self.bars.render(self.core.active(), cx))
             .child(self.grid(window, cx))
             .child(self.sheet_strip(cx))
             .into_any_element()

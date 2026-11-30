@@ -11,7 +11,7 @@ use ely_gpui_component::{
 };
 use ely_office::prelude::*;
 use gpui::{
-    Action, AnyElement, App, AppContext as _, Context, Div, InteractiveElement as _, IntoElement,
+    Action, AnyElement, App, AppContext as _, Context, Div, InteractiveElement as _, IntoElement, MouseDownEvent,
     Menu, MenuItem, ParentElement as _, Styled as _, Window, actions, div,
 };
 
@@ -74,7 +74,12 @@ fn popup(cx: &App) -> Popup {
 pub(crate) mod dialogs;
 
 pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
-    root.on_action(cx.listener(|book, _: &InsertSheet, _, cx| book.insert_sheet(cx)))
+    // These can show another sheet before the app knows.
+    root.capture_action(cx.listener(|book, _: &InsertSheet, window, cx| book.leave_formula(window, cx)))
+        .capture_action(cx.listener(|book, _: &DuplicateSheet, window, cx| book.leave_formula(window, cx)))
+        .capture_action(cx.listener(|book, _: &HideSheet, window, cx| book.leave_formula(window, cx)))
+        .capture_action(cx.listener(|book, _: &DeleteSheet, window, cx| book.leave_formula(window, cx)))
+        .on_action(cx.listener(|book, _: &InsertSheet, _, cx| book.insert_sheet(cx)))
         .on_action(cx.listener(|book, _: &RenameSheet, window, cx| book.ask_rename(window, cx)))
         .on_action(cx.listener(|book, _: &DuplicateSheet, _, cx| book.duplicate_sheet(cx)))
         .on_action(cx.listener(|book, _: &MoveSheetLeft, _, cx| book.move_sheet(false, cx)))
@@ -131,7 +136,16 @@ impl Book {
             .on_click(cx.listener(|book, _, _, cx| book.insert_sheet(cx)));
         ContextMenu::new("table-sheet-menu", popup(cx))
             .manual(self.sheet_menu)
-            .child(div().flex().items_center().px_2().child(tabs).child(add))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .px_2()
+                    // Tabs keep the input's focus: end the draft first.
+                    .capture_any_mouse_down(cx.listener(|book, _: &MouseDownEvent, window, cx| book.leave_formula(window, cx)))
+                    .child(tabs)
+                    .child(add),
+            )
             .into_any_element()
     }
 

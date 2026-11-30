@@ -118,4 +118,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.size.live", "{value}cm"),
     ("table.formula", "셀 내용"),
     ("table.new.blank", "빈 통합 문서"),
+    ("table.formula.cancel", "취소"),
+    ("table.formula.confirm", "입력"),
+    ("table.name_box.list", "정의된 이름"),
 ];

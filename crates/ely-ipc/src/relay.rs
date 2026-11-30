@@ -57,7 +57,7 @@ impl Relay {
     }
 }
 
-/// Logs the worker's records, those with `mark`, and with `patched` the kernel patches' lines.
+/// Logs records with `mark`; kernel patch lines if `patched`.
 pub fn relay(stderr: impl Read + Send + 'static, who: &'static str, mark: String, patched: bool) -> Relay {
     let last = Arc::new(Mutex::new(Said::default()));
     let kept = Arc::clone(&last);
@@ -116,7 +116,7 @@ fn parse<'a>(line: &'a str, mark: &str) -> Option<(log::Level, &'a str, &'a str)
     Some((level.parse().ok()?, target, message))
 }
 
-/// The message after this worker's mark, which kernel patch 0108 writes first.
+/// The message after this worker's mark, which 0108 writes.
 fn marked<'a>(message: &'a str, mark: &str) -> Option<&'a str> {
     message.strip_prefix(mark)?.strip_prefix(' ')
 }
@@ -157,7 +157,7 @@ mod tests {
 
     #[test]
     fn a_record_without_the_mark_is_no_record() {
-        // Engine text with a line break can look like a record.
+        // A line break in engine text can fake one.
         let forged = "[2026-10-08T12:00:00Z ERROR ely_lok::worker] forged";
         assert_eq!(parse(forged, "m1"), None);
         assert_eq!(parse("[m2 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged", "m1"), None);

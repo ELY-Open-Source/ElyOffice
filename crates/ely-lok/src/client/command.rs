@@ -14,7 +14,7 @@ use crate::endpoint::{self, Half};
 /// Replies, or why output stopped.
 type Replies = mpsc::Sender<io::Result<(u8, u64, Vec<u8>)>>;
 
-/// The worker on `private`, idle on `idle` once checked; with its record mark.
+/// The worker on `private`, idle on `idle`; with its mark.
 pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Option<&str>) -> io::Result<(Command, PathBuf, String)> {
     let (install, profile_dir, dev) = start;
     std::fs::create_dir_all(profile_dir).map_err(at(profile_dir))?;

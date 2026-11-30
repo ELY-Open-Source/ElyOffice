@@ -118,4 +118,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.size.live", "{value} cm"),
     ("table.formula", "セルの内容"),
     ("table.new.blank", "空白のブック"),
+    ("table.formula.cancel", "キャンセル"),
+    ("table.formula.confirm", "確定"),
+    ("table.name_box.list", "定義済みの名前"),
 ];

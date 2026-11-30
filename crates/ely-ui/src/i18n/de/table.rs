@@ -117,4 +117,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.size.live", "{value} cm"),
     ("table.formula", "Zellinhalt"),
     ("table.new.blank", "Leere Arbeitsmappe"),
+    ("table.formula.cancel", "Abbrechen"),
+    ("table.formula.confirm", "Eingeben"),
+    ("table.name_box.list", "Definierte Namen"),
 ];

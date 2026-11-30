@@ -112,7 +112,7 @@ pub(super) fn active_span(
 
 /// The block's first and last column and row.
 pub(super) fn block(address: &str, area: Rect, geometry: &Geometry) -> (u32, u32, u32, u32) {
-    // A name has no cells to read; the drawn area stands in.
+    // A name has no cells; the drawn area stands in.
     cells(address).unwrap_or_else(|| {
         let (c1, c2) = (geometry.columns.at(area.0), geometry.columns.at(area.0 + area.2.max(1) - 1));
         let (r1, r2) = (geometry.rows.at(area.1), geometry.rows.at(area.1 + area.3.max(1) - 1));
@@ -186,7 +186,7 @@ impl Book {
     }
 }
 
-/// The kernel's one block, a range or name; None for several.
+/// The kernel's block, range or name; None for several.
 pub(super) fn seen_block(selection: &[Rect], address: &str) -> Option<String> {
     (selection.len() <= 1 && !address.is_empty()).then(|| address.to_string())
 }
@@ -358,7 +358,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(cells(&mut worker, "B1:B5"), ["=A1*2", "kept", "", "", "kept"], "nothing was filled or overwritten");
-        // The source is read as the fill runs: one number copies.
+        // Read as the fill runs: one number copies.
         for step in [("cell.goto", "C1"), ("cell.enter", "5"), ("cell.goto", "C1")] {
             worker.run(&doc, step.0, &[step.1]).expect(step.0);
         }

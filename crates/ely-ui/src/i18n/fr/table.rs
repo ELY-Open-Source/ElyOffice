@@ -118,4 +118,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.size.live", "{value} cm"),
     ("table.formula", "Contenu de la cellule"),
     ("table.new.blank", "Classeur vierge"),
+    ("table.formula.cancel", "Annuler"),
+    ("table.formula.confirm", "Valider"),
+    ("table.name_box.list", "Noms définis"),
 ];

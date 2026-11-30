@@ -133,6 +133,9 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.size.live", "{value} cm"),
     ("table.formula", "Cell content"),
     ("table.new.blank", "Blank Workbook"),
+    ("table.formula.cancel", "Cancel"),
+    ("table.formula.confirm", "Enter"),
+    ("table.name_box.list", "Defined names"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -268,4 +271,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.size.live", "{value} 厘米"),
     ("table.formula", "单元格内容"),
     ("table.new.blank", "空白工作簿"),
+    ("table.formula.cancel", "取消"),
+    ("table.formula.confirm", "确认"),
+    ("table.name_box.list", "已定义名称"),
 ];
