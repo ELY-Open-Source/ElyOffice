@@ -130,6 +130,8 @@ impl Worker {
             ("ProductName", "LibreOffice"),
             ("ProductVersion", "26.2"),
             ("BuildId", BUILD_ID),
+            // Patch 0194: its log lines carry the worker's mark.
+            ("ElyLogMark", "1"),
         ];
         for (key, want) in fields {
             let Some(have) = version_field(&build, key) else {

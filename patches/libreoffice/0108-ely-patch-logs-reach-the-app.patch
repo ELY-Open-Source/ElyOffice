@@ -6,7 +6,9 @@ never written. include/ely/log.hxx adds ELY_INFO, ELY_WARN and
 ELY_WARN_IF. They are always compiled, take the area "ely." plus the
 given one, skip the SAL_LOG selector and go through sal_detail_log,
 which writes to stderr unless SAL_LOG_FILE (or logging.ini on Windows)
-names a file; the Ely worker passes those lines on to the app's log. Every
+names a file; the Ely worker passes those lines on to the app's log. Each
+message starts with the mark the app gave the worker (ELY_RECORD_MARK),
+so a line that only looks like one is not passed on. Every
 patch log moves to them. The pivot, chart and linked-object messages
 drop their arguments, which can hold text from the document. Only the
 twelve files that include the new header rebuild.
@@ -37,7 +39,7 @@ new file mode 100644
 index 0000000..2527019
 --- /dev/null
 +++ b/include/ely/log.hxx
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,43 @@
 +/* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- */
 +/*
 + * This file is part of the LibreOffice project.
@@ -51,13 +53,25 @@ index 0000000..2527019
 +
 +#include <sal/log.hxx>
 +
++#include <cstdlib>
++
++namespace ely
++{
++// The app's mark; text from a document cannot carry it.
++inline const char* logMark()
++{
++    static const char* const pMark = std::getenv("ELY_RECORD_MARK");
++    return pMark ? pMark : "";
++}
++}
++
 +// Ely: kept in release builds; never document text.
 +#define ELY_LOG_IF(condition, level, area, stream) \
 +    do \
 +    { \
 +        if (SAL_UNLIKELY(condition)) \
 +        { \
-+            SAL_DETAIL_LOG_STREAM_PRIVATE_(level, "ely." area, SAL_WHERE, stream) \
++            SAL_DETAIL_LOG_STREAM_PRIVATE_(level, "ely." area, SAL_WHERE, ::ely::logMark() << " " << stream) \
 +        } \
 +    } while (false)
 +

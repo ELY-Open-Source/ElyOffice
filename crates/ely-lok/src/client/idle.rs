@@ -69,7 +69,7 @@ impl Worker {
         let session = SESSIONS.fetch_add(1, Ordering::SeqCst);
         let private = endpoint::name(session)?;
         let start = (install.to_path_buf(), profile_dir.to_path_buf(), false);
-        let (mut command, bin) = command::build(&start, &private, None)?;
+        let (mut command, bin, mark) = command::build(&start, &private, None)?;
         let (ends, stderr) = process::pipes(&mut command, None)?;
         let (feed, (sender, replies)) = (Feed::default(), mpsc::channel());
         let ((wired, wiring), (started, made)) = (mpsc::channel(), mpsc::channel());
@@ -105,7 +105,7 @@ impl Worker {
         };
         std::thread::Builder::new().name("lok-take".into()).spawn(take)?;
         let wires = Wires { wiring, replies, feed };
-        let mut worker = Self::made(Process::Starting(made), stopper, wires, session, stderr, start);
+        let mut worker = Self::made(Process::Starting(made), stopper, wires, session, (stderr, mark), start);
         worker.probe = probe;
         worker.idle = Some(app.to_string());
         Ok(worker)

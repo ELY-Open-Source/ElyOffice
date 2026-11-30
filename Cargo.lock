@@ -2355,6 +2355,8 @@ dependencies = [
 name = "ely-ipc"
 version = "0.1.18"
 dependencies = [
+ "env_logger",
+ "getrandom 0.4.3",
  "libc",
  "log",
  "windows-sys 0.60.2",
@@ -2379,7 +2381,6 @@ dependencies = [
  "ely-ipc",
  "ely-platform",
  "ely-ui",
- "env_logger",
  "flate2",
  "futures",
  "gpui-pre",
@@ -2640,7 +2641,6 @@ dependencies = [
  "cc",
  "ely-ipc",
  "ely-pdf-engine",
- "env_logger",
  "log",
  "lopdf",
  "objc2 0.6.4",

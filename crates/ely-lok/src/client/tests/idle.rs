@@ -123,7 +123,7 @@ fn an_engine_whose_checker_never_connects_exits_and_frees_the_lock() {
     let (profile, app) = (dir.path().join("profile"), app("orphan"));
     let start = (install, profile.clone(), false);
     let private = endpoint::name(0).expect("a name");
-    let (mut command, _) = command::build(&start, &private, Some(&endpoint::idle_name(&app, &profile).expect("the name"))).expect("the command");
+    let (mut command, ..) = command::build(&start, &private, Some(&endpoint::idle_name(&app, &profile).expect("the name"))).expect("the command");
     let ((stdout, stdin), _) = process::pipes(&mut command, None).expect("the pipes");
     let mut child = command.spawn().expect("the engine starts");
     drop(command);

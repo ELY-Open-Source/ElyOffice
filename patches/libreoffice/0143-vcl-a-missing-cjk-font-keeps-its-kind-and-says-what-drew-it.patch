@@ -27,8 +27,9 @@ in a CJK run now adds "serif" there. One rule names the kind for
 both: IsTextCJKFontName in unotools.
 
 Every substitution is logged once per name, in the ely.vcl.fonts
-area: the name asked, the family taken, and why; every glyph
-fallback once per asked font and family taken.
+area: the family taken and why, not the name asked, which comes
+from the document; every glyph fallback once per asked font and
+family taken.
 
 diff --git a/include/unotools/fontdefs.hxx b/include/unotools/fontdefs.hxx
 --- a/include/unotools/fontdefs.hxx
@@ -154,14 +155,14 @@ diff --git a/vcl/source/font/PhysicalFontCollection.cxx b/vcl/source/font/Physic
              pFallbackData = (*mpFallbackList)[ nFallbackLevel ];
 +        if (pFallbackData
 +            && maLogged.insert(OUString(rFontSelData.GetFamilyName() + u"\n" + pFallbackData->GetSearchName())).second)
-+            ELY_INFO("vcl.fonts", "font \"" << rFontSelData.GetFamilyName() << "\" lacks glyphs: took \""
++            ELY_INFO("vcl.fonts", "a font lacks glyphs: took \""
 +                                  << pFallbackData->GetFamilyName() << "\" (fallback list)");
 +        return pFallbackData;
      }
  
 +    if (pFallbackData
 +        && maLogged.insert(OUString(rFontSelData.GetFamilyName() + u"\n" + pFallbackData->GetSearchName())).second)
-+        ELY_INFO("vcl.fonts", "font \"" << rFontSelData.GetFamilyName() << "\" lacks glyphs: took \""
++        ELY_INFO("vcl.fonts", "a font lacks glyphs: took \""
 +                              << pFallbackData->GetFamilyName() << "\" (system fallback)");
      return pFallbackData;
  }
@@ -184,7 +185,7 @@ diff --git a/vcl/source/font/PhysicalFontCollection.cxx b/vcl/source/font/Physic
 +    const OUString aAsked(GetEnglishSearchFontName(GetNextFontToken(rFSD.GetFamilyName(), nIndex)));
 +    if (pFound && pFound->GetSearchName() != aAsked && aWhy != "other name"
 +        && maLogged.insert(rFSD.GetFamilyName()).second)
-+        ELY_INFO("vcl.fonts", "font \"" << rFSD.GetFamilyName() << "\" missing: took \""
++        ELY_INFO("vcl.fonts", "a font is missing: took \""
 +                              << pFound->GetFamilyName() << "\" (" << aWhy << ")");
 +    return pFound;
 +}

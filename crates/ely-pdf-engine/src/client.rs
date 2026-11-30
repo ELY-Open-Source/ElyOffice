@@ -115,14 +115,15 @@ impl Worker {
     fn launch(bin: &Path, stopper: ely_ipc::Stopper) -> io::Result<Self> {
         // Held: a stop waits for the id it kills.
         let gate = stopper.gate();
-        let mut child = ely_ipc::windowless(&mut Command::new(bin))
+        let mark = ely_ipc::mark()?;
+        let mut child = ely_ipc::windowless(Command::new(bin).env(ely_ipc::MARK, &mark))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|error| io::Error::new(error.kind(), format!("pdf-worker spawn: {error}")))?;
         // Its records reach the app log; nothing reads them back.
-        drop(ely_ipc::relay(child.stderr.take().expect("piped stderr"), "pdf-worker"));
+        drop(ely_ipc::relay(child.stderr.take().expect("piped stderr"), "pdf-worker", mark, false));
         let stdin = BufWriter::new(child.stdin.take().expect("piped stdin"));
         let stdout = BufReader::new(child.stdout.take().expect("piped stdout"));
         let started = stopper.started(&gate, child.id());

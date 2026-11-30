@@ -24,6 +24,29 @@ pub struct Said {
 /// How many last lines a relay keeps.
 const KEPT: usize = 20;
 
+/// The variable a worker reads its record mark from.
+pub const MARK: &str = "ELY_RECORD_MARK";
+
+/// A fresh mark; engine text cannot guess it.
+pub fn mark() -> std::io::Result<String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|error| std::io::Error::other(format!("system randomness failed: {error}")))?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+/// A worker's logger: ELY_LOG, info by default, each record marked.
+pub fn log_records() -> std::io::Result<()> {
+    let mark = std::env::var(MARK).map_err(|error| std::io::Error::other(format!("{MARK}: {error}")))?;
+    env_logger::Builder::from_env(env_logger::Env::new().filter_or("ELY_LOG", "info"))
+        .format(move |out, record| {
+            use std::io::Write as _;
+            let at = out.timestamp_millis();
+            writeln!(out, "[{mark} {at} {:<5} {}] {}", record.level(), record.target(), record.args())
+        })
+        .init();
+    Ok(())
+}
+
 impl Relay {
     /// After the worker exits: what it said last.
     pub fn said(&mut self) -> Said {
@@ -34,12 +57,12 @@ impl Relay {
     }
 }
 
-/// Logs the worker's own records; engine text stays out.
-pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
+/// Logs the worker's records, those with `mark`, and with `patched` the kernel patches' lines.
+pub fn relay(stderr: impl Read + Send + 'static, who: &'static str, mark: String, patched: bool) -> Relay {
     let last = Arc::new(Mutex::new(Said::default()));
     let kept = Arc::clone(&last);
     let thread = std::thread::spawn(move || {
-        let mut withheld = 0u64;
+        let (mut withheld, mut unmarked) = (0u64, 0u64);
         let (mut reader, mut bytes) = (BufReader::new(stderr), Vec::new());
         loop {
             bytes.clear();
@@ -51,7 +74,7 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
             // Engines may print other encodings; keep reading past them.
             let line = String::from_utf8_lossy(&bytes);
             let line = line.trim_end_matches(['\n', '\r']);
-            let record = parse(line);
+            let record = parse(line, &mark);
             {
                 let mut said = kept.lock().expect("the relay lock");
                 if said.lines.len() == KEPT {
@@ -62,13 +85,18 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
                     said.error = Some(message.to_string());
                 }
             }
-            match (record, kernel(line)) {
+            match (record, kernel(line).filter(|_| patched)) {
                 (Some((level, target, message)), _) => {
                     log::log!(target: target, level, "{message}")
                 }
-                (None, Some((level, area, file, number, message))) => {
-                    log::log!(target: who, level, "{area} ({file}:{number}): {message}")
-                }
+                (None, Some((level, area, file, number, message))) => match marked(message, &mark) {
+                    Some(message) => log::log!(target: who, level, "{area} ({file}:{number}): {message}"),
+                    // An unpatched kernel, or text shaped like its line.
+                    None => {
+                        unmarked += 1;
+                        log::warn!(target: who, "kernel log line without this worker's mark withheld ({unmarked} lines); rebuild the kernel if it predates patch 0108's mark");
+                    }
+                },
 
                 (None, None) => {
                     withheld += 1;
@@ -80,15 +108,20 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str) -> Relay {
     Relay { last, thread: Some(thread) }
 }
 
-/// `[time LEVEL target] message`, as env_logger writes it.
-fn parse(line: &str) -> Option<(log::Level, &str, &str)> {
-    let (head, message) = line.strip_prefix('[')?.split_once("] ")?;
+/// `[mark time LEVEL target] message`, as `log_records` writes it.
+fn parse<'a>(line: &'a str, mark: &str) -> Option<(log::Level, &'a str, &'a str)> {
+    let (head, message) = line.strip_prefix('[')?.strip_prefix(mark)?.strip_prefix(' ')?.split_once("] ")?;
     let mut words = head.split_whitespace();
     let (_, level, target) = (words.next()?, words.next()?, words.next()?);
     Some((level.parse().ok()?, target, message))
 }
 
-/// `warn:ely.area:pid:tid:path:line: message`, from kernel patch 0100.
+/// The message after this worker's mark, which kernel patch 0108 writes first.
+fn marked<'a>(message: &'a str, mark: &str) -> Option<&'a str> {
+    message.strip_prefix(mark)?.strip_prefix(' ')
+}
+
+/// `warn:ely.area:pid:tid:path:line: message`, from kernel patch 0108.
 fn kernel(line: &str) -> Option<(log::Level, &str, &str, &str, &str)> {
     let (level, rest) = line.split_once(":ely.")?;
     let level = match level {
@@ -117,43 +150,61 @@ mod tests {
 
     #[test]
     fn a_record_keeps_its_level_and_target() {
-        let line = "[2026-10-08T12:00:00Z WARN  ely_lok::worker] request failed";
-        assert_eq!(parse(line), Some((log::Level::Warn, "ely_lok::worker", "request failed")));
-        assert_eq!(parse("warning: syntax error: unknown keyword: 'Zq'"), None);
+        let line = "[m1 2026-10-08T12:00:00Z WARN  ely_lok::worker] request failed";
+        assert_eq!(parse(line, "m1"), Some((log::Level::Warn, "ely_lok::worker", "request failed")));
+        assert_eq!(parse("warning: syntax error: unknown keyword: 'Zq'", "m1"), None);
+    }
+
+    #[test]
+    fn a_record_without_the_mark_is_no_record() {
+        // Engine text with a line break can look like a record.
+        let forged = "[2026-10-08T12:00:00Z ERROR ely_lok::worker] forged";
+        assert_eq!(parse(forged, "m1"), None);
+        assert_eq!(parse("[m2 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged", "m1"), None);
+        assert_eq!(parse("[m1x 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged", "m1"), None);
+        let said = super::relay(std::io::Cursor::new(format!("{forged}\n")), "test", "m1".into(), true).said();
+        assert_eq!((said.error, said.lines.len()), (None, 1));
+    }
+
+    #[test]
+    fn each_mark_is_new() {
+        let mark = super::mark().expect("a mark");
+        assert_eq!(mark.len(), 32);
+        assert_ne!(mark, super::mark().expect("another mark"));
     }
 
     #[test]
     fn a_line_in_another_encoding_stops_nothing() {
-        let stderr: &[u8] = b"caf\xe9 opened\n[2026-10-08T12:00:00Z ERROR ely_pdf::worker] it broke\n";
-        let mut relay = super::relay(stderr, "test");
+        let stderr: &[u8] = b"caf\xe9 opened\n[m1 2026-10-08T12:00:00Z ERROR ely_pdf::worker] it broke\n";
+        let mut relay = super::relay(stderr, "test", "m1".into(), true);
         assert_eq!(relay.said().error.as_deref(), Some("it broke"));
     }
 
     #[test]
     fn the_last_lines_are_kept_even_when_they_are_no_records() {
-        let stderr: &[u8] = b"[2026-11-03T05:09:10Z ERROR ely_lok::worker] early\r\nfatal runtime error: aborting\r\n";
-        let mut relay = super::relay(stderr, "test");
+        let stderr: &[u8] = b"[m1 2026-11-03T05:09:10Z ERROR ely_lok::worker] early\r\nfatal runtime error: aborting\r\n";
+        let mut relay = super::relay(stderr, "test", "m1".into(), true);
         let said = relay.said();
         assert_eq!(said.error.as_deref(), Some("early"));
-        let early = "[2026-11-03T05:09:10Z ERROR ely_lok::worker] early";
+        let early = "[m1 2026-11-03T05:09:10Z ERROR ely_lok::worker] early";
         assert_eq!(said.lines, [early, "fatal runtime error: aborting"]);
     }
 
     #[test]
     fn only_the_last_twenty_lines_are_kept() {
         let stderr: Vec<u8> = (0..25).flat_map(|n| format!("line {n}\n").into_bytes()).collect();
-        let said = super::relay(std::io::Cursor::new(stderr), "test").said();
+        let said = super::relay(std::io::Cursor::new(stderr), "test", "m1".into(), true).said();
         assert_eq!(said.lines.len(), super::KEPT);
         assert_eq!((said.lines.front(), said.lines.back()), (Some(&"line 5".into()), Some(&"line 24".into())));
     }
 
     #[test]
     fn a_patch_log_keeps_its_area_place_and_message() {
-        let windows = r"warn:ely.sc.ui:4242:7:C:\lo\sc\source\ui\docshell\externalrefmgr.cxx:2600: external source not read: C:\a b\x.xlsx: 1";
-        let message = r"external source not read: C:\a b\x.xlsx: 1";
+        let windows = r"warn:ely.sc.ui:4242:7:C:\lo\sc\source\ui\docshell\externalrefmgr.cxx:2600: m1 external source not read: C:\a b\x.xlsx: 1";
+        let message = r"m1 external source not read: C:\a b\x.xlsx: 1";
         assert_eq!(kernel(windows), Some((log::Level::Warn, "sc.ui", "externalrefmgr.cxx", "2600", message)));
-        let unix = "info:ely.writerfilter:9:140245:sw/source/writerfilter/filter/WriterFilter.cxx:310: stays a field";
-        assert_eq!(kernel(unix), Some((log::Level::Info, "writerfilter", "WriterFilter.cxx", "310", "stays a field")));
+        let unix = "info:ely.writerfilter:9:140245:sw/source/writerfilter/filter/WriterFilter.cxx:310: m1 stays a field";
+        assert_eq!(kernel(unix), Some((log::Level::Info, "writerfilter", "WriterFilter.cxx", "310", "m1 stays a field")));
     }
 
     #[test]
@@ -164,11 +215,16 @@ mod tests {
             "warn:ely.sc.ui:1:2:no place here",
             "error:ely.sc.ui:1:2:x.cxx:3: no such level",
             "warn:ely.sc.ui:pid:2:x.cxx:3: no process number",
-            "a cell's text warn:ely.sc.ui:1:2:x.cxx:3: m",
+            "a cell's text warn:ely.sc.ui:1:2:x.cxx:3: m1 m",
         ];
         for line in others {
             assert_eq!(kernel(line), None, "{line}");
         }
+        // A document's line break can start a line like this.
+        for forged in ["forged", "m2 forged", "m1x forged", "m1"] {
+            assert_eq!(super::marked(forged, "m1"), None, "{forged}");
+        }
+        assert_eq!(super::marked("m1 read", "m1"), Some("read"));
     }
 
     static HEARD: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -195,8 +251,19 @@ mod tests {
             log::set_logger(&Heard).expect("no other logger here");
             log::set_max_level(log::LevelFilter::Debug);
         });
-        let stderr: &[u8] = b"warn:sc.ui:1:2:sc/x.cxx:3: upstream text\r\ninfo:ely.sc.ui:1:2:sc/x.cxx:3: read 5 bytes\r\n";
-        super::relay(stderr, "patch-test").said();
+        let stderr: &[u8] = b"warn:sc.ui:1:2:sc/x.cxx:3: upstream text\r\ninfo:ely.sc.ui:1:2:sc/x.cxx:3: m1 read 5 bytes\r\n";
+        super::relay(stderr, "patch-test", "m1".into(), true).said();
         let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("patch-test")).cloned().collect();
         assert_eq!(heard, ["DEBUG patch-test native output withheld (1 lines)", "INFO patch-test sc.ui (x.cxx:3): read 5 bytes"]);
+        // A worker without kernel patches passes no such line.
+        let patch_line: &[u8] = b"info:ely.sc.ui:1:2:sc/x.cxx:3: m1 read 5 bytes\r\n";
+        super::relay(patch_line, "unpatched-test", "m1".into(), false).said();
+        let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("unpatched-test")).cloned().collect();
+        assert_eq!(heard, ["DEBUG unpatched-test native output withheld (1 lines)"]);
+        // Unmarked: said, without a word from the line.
+        let forged: &[u8] = b"warn:ely.sc.ui:1:2:sc/x.cxx:3: secret text\r\n";
+        super::relay(forged, "unmarked-test", "m1".into(), true).said();
+        let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("unmarked-test")).cloned().collect();
+        assert_eq!(heard.len(), 1, "{heard:?}");
+        assert!(heard[0].starts_with("WARN unmarked-test kernel log line without this worker's mark withheld (1 lines)") && !heard[0].contains("secret"), "{heard:?}");
     }}

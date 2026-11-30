@@ -147,13 +147,13 @@ impl Worker {
         let private = endpoint::name(session)?;
         let (public, log) = idle.unzip();
         let start = (install.to_path_buf(), profile_dir.to_path_buf(), dev);
-        let (command, bin) = command::build(&start, &private, public)?;
+        let (command, bin, mark) = command::build(&start, &private, public)?;
         let (feed, (sender, replies)) = (Feed::default(), mpsc::channel());
         let (wired, wiring) = mpsc::channel();
         let then = command::reach_then(private, install.to_path_buf(), feed.clone(), sender, wired);
         let stopper = Stopper::new();
         let (child, stderr) = Process::start(command, bin, &stopper, log, then)?;
-        Ok(Self::made(child, stopper, Wires { wiring, replies, feed }, session, stderr, start))
+        Ok(Self::made(child, stopper, Wires { wiring, replies, feed }, session, (stderr, mark), start))
     }
 
     /// A worker around a start; `stderr` relays its lines.
@@ -162,13 +162,13 @@ impl Worker {
         stopper: Stopper,
         wires: Wires,
         session: u64,
-        stderr: Option<std::io::PipeReader>,
+        (stderr, mark): (Option<std::io::PipeReader>, String),
         start: (PathBuf, PathBuf, bool),
     ) -> Self {
         let stderr = match stderr {
-            Some(stderr) => ely_ipc::relay(stderr, "lok-worker"),
+            Some(stderr) => ely_ipc::relay(stderr, "lok-worker", mark, true),
             // A log file has the engine's lines.
-            None => ely_ipc::relay(io::empty(), "lok-worker"),
+            None => ely_ipc::relay(io::empty(), "lok-worker", mark, true),
         };
         Self {
             child,

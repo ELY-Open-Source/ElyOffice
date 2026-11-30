@@ -10,7 +10,6 @@ publish.workspace = true
 ely-ipc.workspace = true
 ely-pdf-engine.workspace = true
 log.workspace = true
-env_logger.workspace = true
 
 [build-dependencies]
 cc = "1"

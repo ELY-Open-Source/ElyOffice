@@ -14,14 +14,16 @@ use crate::endpoint::{self, Half};
 /// Replies, or why output stopped.
 type Replies = mpsc::Sender<io::Result<(u8, u64, Vec<u8>)>>;
 
-/// The worker on `private`, idle on `idle` once checked.
-pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Option<&str>) -> io::Result<(Command, PathBuf)> {
+/// The worker on `private`, idle on `idle` once checked; with its record mark.
+pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Option<&str>) -> io::Result<(Command, PathBuf, String)> {
     let (install, profile_dir, dev) = start;
     std::fs::create_dir_all(profile_dir).map_err(at(profile_dir))?;
     let bin = worker_bin()?;
     log::info!("lok: worker from {}", bin.display());
     let mut command = Command::new(&bin);
+    let mark = ely_ipc::mark()?;
     ely_ipc::windowless(&mut command)
+        .env(ely_ipc::MARK, &mark)
         .arg(install)
         .arg(profile_dir)
         .arg(private)
@@ -62,7 +64,7 @@ pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Optio
     std::fs::create_dir(&temp).map_err(at(&temp))?;
     // Unix reads TMPDIR; Windows reads TMP, then TEMP.
     command.env("TMPDIR", &temp).env("TMP", &temp).env("TEMP", &temp);
-    Ok((command, bin))
+    Ok((command, bin, mark))
 }
 
 /// After the spawn: connect on `name`, then read replies.

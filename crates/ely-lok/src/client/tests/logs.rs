@@ -165,7 +165,8 @@ fn asked(dir: &std::path::Path, path: &std::path::Path) -> Option<String> {
     worker.shutdown().expect("the worker ends");
     let said = worker.stderr.said().lines;
     let why = said.iter().find_map(|line| line.strip_prefix("info:ely.vcl.print:")?.strip_suffix("; asking the spooler"));
-    why.map(|why| why.rsplit(':').next().expect("a reason").trim().to_owned())
+    // Raw lines keep the worker's mark before the message.
+    why.map(|why| why.rsplit(':').next().expect("a reason").trim().split_once(' ').expect("a marked reason").1.to_owned())
 }
 
 #[test]
@@ -243,10 +244,19 @@ fn a_missing_font_logs_what_drew_it_and_why() {
     }
     listen();
     let (_dir, _worker, _doc) = super::input::open(&chinese());
+    // The name asked comes from the document: it stays out.
+    let logged = |kind: &[&str], why: &str| {
+        HEARD.lock().expect("the heard log").iter().any(|line| {
+            line.split_once("vcl.fonts (").and_then(|(_, rest)| rest.split_once("a font is missing: took \"")).and_then(|(_, rest)| rest.split_once("\" (")).is_some_and(|(took, reason)| kind.contains(&took) && reason == format!("{why})"))
+        })
+    };
+    let deadline = std::time::Instant::now() + HANG;
     for ((asked, kind), why) in ASKED.iter().zip(KINDS).zip(WHY) {
-        let line = heard(&["vcl.fonts", &format!("font \"{asked}\" missing: took \"")]).unwrap_or_else(|| panic!("{asked}'s stand-in is not logged"));
-        let (took, reason) = line.split_once(" missing: took \"").and_then(|(_, rest)| rest.split_once("\" (")).expect("the line's shape");
-        assert!(kind.contains(&took), "{asked} logged {took:?}, not one of {kind:?}");
-        assert_eq!(reason, format!("{why})"), "{asked}: why {took} was taken");
+        while !logged(kind, why) {
+            assert!(std::time::Instant::now() < deadline, "{asked}'s stand-in, one of {kind:?} for {why}, is not logged");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
     }
+    let leaked: Vec<String> = HEARD.lock().expect("the heard log").iter().filter(|line| ASKED.iter().any(|asked| line.contains(asked))).cloned().collect();
+    assert!(leaked.is_empty(), "a font name from the document reached the app's log: {leaked:?}");
 }

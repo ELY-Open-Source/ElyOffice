@@ -1,0 +1,20 @@
+From: Ely Office
+Subject: LOK: the version info says patch log lines carry the mark
+
+Patch 0108 starts every Ely log message with the mark the app gave the
+worker (ELY_RECORD_MARK), and the app passes on only marked lines. A
+kernel built before that writes none, and its lines would be withheld.
+getVersionInfo now holds "ElyLogMark": "1", which the app's start check
+requires, so such a kernel is refused at start instead.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -7923,6 +7923,7 @@ static char* lo_getVersionInfo(SAL_UNUSED_PARAMETER LibreOfficeKit* /*pThis*/)
+         "\"ProductName\": \"%PRODUCTNAME\", "
+         "\"ProductVersion\": \"%PRODUCTVERSION\", "
+         "\"ProductExtension\": \"%PRODUCTEXTENSION\", "
++        "\"ElyLogMark\": \"1\", "
+         "\"BuildId\": \"%BUILDID\""
+ #if BUILDCONFIG_RECORDED
+         ", \"BuildConfig\": \"" BUILDCONFIG "\""

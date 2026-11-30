@@ -288,10 +288,8 @@ fn an_unpatched_build_is_rejected() {
         panic!("the unpatched build must be rejected");
     };
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{error}");
-    assert!(
-        error.to_string().contains("paints no BGRA red (unpatched"),
-        "rejected for the tile check, not {error}"
-    );
+    // The version check runs first; 0194 is missing.
+    assert!(error.to_string().contains("version misses ElyLogMark"), "rejected as unmarked, not {error}");
 }
 
 #[test]
@@ -398,11 +396,12 @@ fn a_worker_that_cannot_start_says_why() {
         .arg(dir.path().join("again"))
         .arg("lok-no-kernel")
         .env_remove("ELY_LOG")
+        .env(ely_ipc::MARK, "m1")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .spawn()
         .expect("the worker runs");
-    let said = ely_ipc::relay(run.stderr.take().expect("piped stderr"), "test").said();
+    let said = ely_ipc::relay(run.stderr.take().expect("piped stderr"), "test", "m1".into(), true).said();
     assert!(!run.wait().expect("the worker exits").success(), "the worker started without a kernel");
     assert!(said.error.as_deref().is_some_and(|reason| reason.starts_with("lok-worker:")), "{said:?}");
 }

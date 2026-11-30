@@ -444,7 +444,7 @@ impl Worker {
 }
 
 fn main() -> io::Result<()> {
-    env_logger::Builder::from_env(env_logger::Env::new().filter_or("ELY_LOG", "info")).init();
+    ely_ipc::log_records()?;
     ffi::script_font();
     // Numbers from another worker process match nothing here.
     let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(io::Error::other)?;
