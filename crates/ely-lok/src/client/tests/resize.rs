@@ -31,6 +31,7 @@ const MIXED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
  xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
  xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
  office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:styles/>
  <office:automatic-styles>
   <style:page-layout style:name="PMTall"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="19.05cm" style:print-orientation="landscape"/></style:page-layout>
   <style:page-layout style:name="PMShort"><style:page-layout-properties fo:page-width="25.4cm" fo:page-height="15.75cm" style:print-orientation="landscape"/></style:page-layout>
