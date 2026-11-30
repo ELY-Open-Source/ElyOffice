@@ -51,6 +51,9 @@ fn cover(cx: &mut TestAppContext, deck: &Entity<Deck>, dir: &Path) {
 
 /// Opens `kept` behind another deck; it waits unloaded.
 fn behind(cx: &mut TestAppContext, deck: &Entity<Deck>, dir: &Path, kept: &Path) {
+    // A waiting file's request comes back once it loads.
+    let answers = deck.clone();
+    cx.update(|app| ely_ui::on_ask(app, move |ask, cx| answers.update(cx, |deck, cx| deck.answer_request(ask, cx))));
     let other = dir.join("other.fodp");
     std::fs::write(&other, DECK).expect("writes the deck");
     update(cx, deck, |deck, cx| {
@@ -144,7 +147,7 @@ fn deleting_a_hidden_tabs_timed_slide_stops_its_clock() {
     let file = path.display().to_string();
     assert_eq!(ask(&mut cx, &deck, &["slide.delete", &file, "3"]), Ok(String::new()));
     // The tab stays hidden throughout.
-    settle(&cx, |_| phase(&cx) == Phase::Ready);
+    settle(&cx, |app| clocks.read(app).face(&timer, app.background_executor().now()).phase == Phase::Ready);
     assert_ne!(cx.update(|app| deck.read(app).core.active()), Some(id), "never shown");
     assert!(cx.update(|app| deck.read(app).tab(id).expect("a tab").extra.timers.is_empty()), "nothing kept");
 }
