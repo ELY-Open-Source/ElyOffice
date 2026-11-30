@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-30T03:00:19Z
+上次扫描：2026-11-30T09:00:10Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1466,6 +1466,8 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.47 组件库 `buttons::Button` 的读屏名先取 `name` 再取可见字（R27.23 第 1 轮）；`shell::Toolbar` 横向滚动时随键盘焦点滚动；在组件库仓库做并推上去、改 pin 后，ElyTable 去掉 `format/symbol.rs` 与 `format/bar.rs` 的焦点包装，`docs/gaps.md` 与 `agents.md` 的两条缺口一并删
 - [ ] R27.48 ElyTable 其余对话框确认时只按标签运行（R27.23 第 2 轮顾问）：行高列宽、排序、筛选、去重、数据验证、条件格式等打开后文档或选区变了仍照做；照 `cells::Seen` 在 worker 上同一轮比对版本与选区，不同即拒并提示 `office.error.changed`；与 R27.27、R27.44 同形
 - [ ] R27.49 组件库读 GitHub 的两种公式写法（R27.24 #166 查出）：`tree/mod.rs` 把 ```` ```math ```` 围栏读成 `Node::Math`（可视与只读预览都画成式，与 `blocks/import` 已有的 `BlockKind::Math` 一致）；`` $`…`$ `` 的行内公式去掉内层反引号再交 RaTeX（可视与 ElyMark 导出都经组件库的读法）；在组件库仓库做并推上去、改 pin 后 ElyMark 的 `output/html.rs` 去掉自己的 math 围栏分支
+- [ ] R27.50 #175 Windows 上 ElyTable 0.1.18 打开多工作表 XLSX、切换工作表、上下滚动时严重卡顿并黑屏（报告者 jiangyunhan-hub，2026-11-30T08:59Z，Windows 11 25H2，原文件保密未附；其合成的六表 200×12 纯数字样本在运行中的实例里约 4.2 秒出表、未见黑屏，带样式的变体未跑）：照 PERF 与“界面线程不等内核”的常设决定，在 7888 本机与 7877 Windows 上用 Office 生成的多表、带样式与条件格式的大 XLSX 复现开表、切表、滚动三处的首帧时间与黑屏；查黑屏是否为界面线程等内核、切表重绘全部图块或渲染器失效（WARP），按根因修并配帧时与输入延迟的实测；与 #79、#156 区分；不向报告者索要文件或日志；回复文案交 writer
+  - 扫描（09:00Z）：新议题 #175（R27.50）；无报告者新留言；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 上有未过审的 R27.24 提交，本次扫描只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
