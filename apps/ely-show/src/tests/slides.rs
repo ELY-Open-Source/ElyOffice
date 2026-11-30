@@ -431,7 +431,7 @@ fn a_refused_size_does_not_stay_shown() {
         return;
     };
     let before = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.size);
-    update(&mut cx, &deck, |deck, cx| deck.resize((-500, -500), cx));
+    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Both((-500, -500)), cx));
     settle(&cx, |app| {
         deck.read(app).active_tab().is_some_and(|tab| tab.extra.size_asked.is_none())
     });
@@ -452,7 +452,7 @@ fn a_size_the_kernel_does_not_take_clears_after_its_read() {
         return;
     };
     update(&mut cx, &deck, |deck, cx| {
-        deck.resize((30_000, 19_050), cx);
+        deck.resize(crate::design::Side::Both((30_000, 19_050)), cx);
         // As if the kernel refused: it keeps another size.
         let id = deck.core.active().expect("a tab");
         let tab = deck.tab_mut(id).expect("a tab");

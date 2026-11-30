@@ -350,3 +350,25 @@ fn a_chart_marked_on_a_master_opens_for_editing() {
     assert_eq!(marked_chart(&mut cx, &deck), Some(Some(9.0)), "the master's chart is marked");
     assert!(nine(&mut cx, &deck), "the marked master chart opens for editing");
 }
+#[test]
+fn a_width_queued_behind_an_undo_keeps_the_undone_height() {
+    use crate::design::Side;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Both((25_400, 15_750)), cx));
+    update(&mut cx, &deck, |deck, cx| deck.resize(Side::Height(19_050), cx));
+    let ((_, h), _) = kernel(&mut cx, &deck);
+    assert!((h - 19_050).abs() <= 2, "the height took: {h}");
+    // The fields still show 19.05 cm when the width goes.
+    update(&mut cx, &deck, |deck, cx| {
+        deck.run_active("edit.undo", &[], cx);
+        deck.resize(Side::Width(30_000), cx);
+    });
+    let ((w, h), _) = kernel(&mut cx, &deck);
+    assert!((w - 30_000).abs() <= 2, "the width took: {w}");
+    assert!((h - 15_750).abs() <= 2, "the undone height stays: {h}");
+}

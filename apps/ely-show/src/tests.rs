@@ -282,11 +282,8 @@ fn undoing_a_resize_repaints_every_slide() {
     });
     settle(&cx, |app| counts(app, &deck) == (2, 2));
     // Width then height, before either reads back.
-    update(&mut cx, &deck, |deck, cx| deck.resize((25_400, 15_750), cx));
-    update(&mut cx, &deck, |deck, cx| {
-        let (w, _) = deck.active_tab().expect("a tab").extra.shown_size();
-        deck.resize((w, 19_050), cx)
-    });
+    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Width(25_400), cx));
+    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Height(19_050), cx));
     settle(&cx, |app| {
         deck.read(app).active_tab().is_some_and(|tab| {
             let (w, h) = crate::design::mm100(tab.extra.size);
@@ -373,8 +370,9 @@ fn the_same_size_twice_is_one_step() {
     settle(&cx, |app| counts(app, &deck) == (1, 1));
     let before = undo_steps(&mut cx, &deck);
     // Enter, then the blur that follows it.
-    update(&mut cx, &deck, |deck, cx| deck.resize((30_000, 15_750), cx));
-    update(&mut cx, &deck, |deck, cx| deck.resize((30_000, 15_750), cx));
+    let both = crate::design::Side::Both((30_000, 15_750));
+    update(&mut cx, &deck, |deck, cx| deck.resize(both, cx));
+    update(&mut cx, &deck, |deck, cx| deck.resize(both, cx));
     settle(&cx, |app| {
         deck.read(app)
             .active_tab()

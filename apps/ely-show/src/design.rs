@@ -50,27 +50,51 @@ impl Deck {
     }
 
     /// Resizes the slides; the asked size shows until read back.
-    pub(crate) fn resize(&mut self, (w, h): (i64, i64), cx: &mut Context<Self>) {
+    pub(crate) fn resize(&mut self, side: Side, cx: &mut Context<Self>) {
         let Some(tab) = self.core.active().and_then(|id| self.tab_mut(id)) else {
             return;
         };
-        let (sw, sh) = tab.extra.shown_size();
-        if (sw - w).abs() <= 2 && (sh - h).abs() <= 2 {
-            log::info!("show: the slides already measure {w} x {h}");
-            return;
-        }
         let (id, view) = (tab.id, tab.view.clone());
         let before = view.read(cx).sent();
-        tab.extra.size_asked = Some(((w, h), before + 1));
-        let (sw, sh) = (w.to_string(), h.to_string());
-        self.run_in(Some(id), "slide.size", &[&sw, &sh, "true"], cx);
-        // Refused before sending: run_in said so already.
-        if view.read(cx).sent() == before
-            && let Some(tab) = self.tab_mut(id)
-        {
-            tab.extra.size_asked = None;
+        tab.extra.size_asked = Some((side.on(tab.extra.shown_size()), before + 1));
+        // The other side is the kernel's when the write runs.
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
+            let now = mm100(doc.size(worker)?);
+            let (w, h) = side.on(now);
+            if (now.0 - w).abs() <= 2 && (now.1 - h).abs() <= 2 {
+                return Ok(None);
+            }
+            worker.run(doc, "slide.size", &[&w.to_string(), &h.to_string(), "true"])?;
+            Ok(Some((w, h)))
+        };
+        let then = move |deck: &mut Self, done: std::io::Result<Option<(i64, i64)>>, _: &mut gpui::Window, cx: &mut Context<Self>| {
+            match done {
+                Ok(Some((w, h))) => log::info!("show: tab {id} resized to {w} x {h}"),
+                Ok(None) => log::info!("show: tab {id}'s slides already measure that"),
+                Err(error) => deck.engine_failed(&error.to_string(), cx),
+            }
+            deck.force_reread(id, cx);
+        };
+        self.write_in(id, write, then, cx);
+    }
+}
+
+/// The sides a resize sets; the rest stay as found.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Side {
+    Both((i64, i64)),
+    Width(i64),
+    Height(i64),
+}
+
+impl Side {
+    /// `size` with these sides set.
+    fn on(self, (w, h): (i64, i64)) -> (i64, i64) {
+        match self {
+            Side::Both(size) => size,
+            Side::Width(w) => (w, h),
+            Side::Height(h) => (w, h),
         }
-        self.force_reread(id, cx);
     }
 }
 
@@ -314,7 +338,7 @@ fn size_rows(
                 return;
             };
             let size = *size;
-            on_deck(&picking, cx, |deck, cx| deck.resize(size, cx))
+            on_deck(&picking, cx, |deck, cx| deck.resize(Side::Both(size), cx))
         });
     let (w, h) = size;
     let side = |id: &'static str, value: i64, width: bool| {
@@ -331,13 +355,8 @@ fn size_rows(
             .precision(2)
             .on_commit(move |cm, _, cx| {
                 let value = (cm * 1000.0).round() as i64;
-                // Build on a size still on its way.
-                on_deck(&weak, cx, |deck, cx| {
-                    let Some((w, h)) = deck.active_tab().map(|tab| tab.extra.shown_size()) else {
-                        return;
-                    };
-                    deck.resize(if width { (value, h) } else { (w, value) }, cx)
-                })
+                let side = if width { Side::Width(value) } else { Side::Height(value) };
+                on_deck(&weak, cx, |deck, cx| deck.resize(side, cx))
             })
     };
     rows.item(label("show.design.size"), field(presets))
