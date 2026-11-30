@@ -35,6 +35,8 @@ pub enum Dialog {
     Link {
         text: Entity<TextInput>,
         url: Entity<TextInput>,
+        /// The selection's text, once read.
+        selected: Option<String>,
     },
     Reference {
         marks: Vec<String>,
@@ -87,7 +89,7 @@ impl Docs {
                 let prompt = crate::refs::ask_dialog(this, ask, field, dismiss, cx);
                 return Some(prompt.into_any_element());
             }
-            Dialog::Link { text, url } => crate::refs::link_dialog(this, (text, url), dismiss, cx),
+            Dialog::Link { text, url, .. } => crate::refs::link_dialog(this, (text, url), dismiss, cx),
             Dialog::Reference { marks, mark, show } => {
                 crate::refs::reference_dialog(this, (marks, mark, show), dismiss, cx)
             }

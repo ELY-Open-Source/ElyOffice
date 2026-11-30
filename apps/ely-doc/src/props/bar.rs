@@ -89,6 +89,27 @@ impl Props {
     }
 }
 
+impl Props {
+    /// The selection bar's marks, lit and run as the toolbar's.
+    pub(crate) fn selection_marks(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        use ely_office::panel::Panel as _;
+        let marks = [
+            ("format.bold", ".uno:Bold", IconName::Bold, "doc.props.bold"),
+            ("format.italic", ".uno:Italic", IconName::Italic, "doc.props.italic"),
+            ("format.underline", ".uno:Underline", IconName::Underline, "doc.props.underline"),
+            ("format.strikeout", ".uno:Strikeout", IconName::Strikethrough, "doc.props.strikeout"),
+        ];
+        marks
+            .into_iter()
+            .map(|(command, uno, icon, tip)| {
+                let state = self.state(uno, cx);
+                let button = toggle(self, command, (Some(icon), ""), (tip, "doc.why.selection"), cx);
+                div().debug_selector(move || format!("doc-mini {command} {state:?}")).child(button).into_any_element()
+            })
+            .collect()
+    }
+}
+
 /// Undo or Redo; greyed, it says why.
 fn history<A: gpui::Action + Clone>(
     (id, icon, tip, why): (&'static str, IconName, &str, &str),

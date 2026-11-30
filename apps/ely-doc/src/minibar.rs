@@ -6,12 +6,13 @@ use ely_gpui_component::{
     primitives::{IconName, raise},
     theme::{ActiveTheme as _, ControlSize},
 };
-use ely_lok::LokView;
+use ely_lok::{LokView, Rect, show::Paint};
+use ely_office::panel::{Panel as _, color_state};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Point, Render, SharedString, Styled as _, Subscription,
-    WeakEntity, Window, anchored, div, point, px, size,
+    AnyElement, App, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _,
+    Subscription, WeakEntity, Window, anchored, div, point, px, size,
 };
 
 use crate::docs::Docs;
@@ -33,6 +34,12 @@ struct Watched {
 pub struct MiniBar {
     docs: WeakEntity<Docs>,
     watched: Option<Watched>,
+    /// Held while a tool has the keys.
+    focus: FocusHandle,
+    /// The selection Escape put the bar away for.
+    dismissed: Option<Vec<Rect>>,
+    /// The highlight input until the kernel reaches it.
+    highlighting: Option<u64>,
     _docs: Subscription,
 }
 
@@ -42,6 +49,9 @@ impl MiniBar {
         MiniBar {
             docs: docs.downgrade(),
             watched: None,
+            focus: cx.focus_handle(),
+            dismissed: None,
+            highlighting: None,
             _docs,
         }
     }
@@ -56,6 +66,18 @@ impl MiniBar {
             view: view.clone(),
             _observe: cx.observe(view, |_, _, cx| cx.notify()),
         });
+        (self.dismissed, self.highlighting) = (None, None);
+        cx.notify();
+    }
+
+    /// Escape hides it for this selection; keys go back.
+    fn dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = self.watched.as_ref().map(|watched| watched.view.clone()) else {
+            return;
+        };
+        log::info!("doc: selection bar put away");
+        self.dismissed = Some(view.read(cx).selection().to_vec());
+        window.focus(&view.read(cx).focus_handle().clone(), cx);
         cx.notify();
     }
 }
@@ -70,21 +92,19 @@ impl Render for MiniBar {
 }
 
 impl MiniBar {
-    fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let docs_entity = self.docs.upgrade()?;
-        let docs = docs_entity.read(cx);
-        if !can_show(docs, cx) {
-            return None;
-        }
+    /// Where the bar sits, when it shows.
+    fn anchor(&self, window: &Window, cx: &App) -> Option<(Entity<LokView>, Entity<Props>, Point<Pixels>)> {
+        let docs = self.docs.upgrade()?;
+        let docs = docs.read(cx);
         let view_entity = self.watched.as_ref()?.view.clone();
         let view = view_entity.read(cx);
-        if view.is_dragging() || view.graphic().is_some() {
+        // Like FloatingToolbar: only while page or tool has keys.
+        let keys = view.focus_handle().is_focused(window) || self.focus.contains_focused(window, cx);
+        let put_away = self.dismissed.as_deref() == Some(view.selection());
+        if !keys || put_away || !can_show(docs, cx) || view.is_dragging() || view.graphic().is_some() {
             return None;
         }
-        let visible: Vec<Bounds<Pixels>> = view
-            .selection()
-            .iter()
-            .copied()
+        let visible: Vec<Bounds<Pixels>> = (view.selection().iter().copied())
             .filter(|rect| view.is_visible(*rect))
             .map(|rect| view.screen_rect(rect))
             .collect();
@@ -93,12 +113,14 @@ impl MiniBar {
         let viewport = Bounds::new(view.origin(), size(px(vw), px(vh)));
         let gap = f32::from(cx.theme().float_gap().to_pixels(window.rem_size()));
         let at = anchor_point(bounds, viewport, (BAR_WIDTH, BAR_HEIGHT), gap);
-        let props = docs.props.clone();
-        let bold = format_toggle((&view_entity, &props), ("mini-bold", "format.bold", ".uno:Bold"), IconName::Bold, "doc.props.bold", cx);
-        let italic = format_toggle((&view_entity, &props), ("mini-italic", "format.italic", ".uno:Italic"), IconName::Italic, "doc.props.italic", cx);
-        let underline = format_toggle((&view_entity, &props), ("mini-underline", "format.underline", ".uno:Underline"), IconName::Underline, "doc.props.underline", cx);
-        let strike = format_toggle((&view_entity, &props), ("mini-strike", "format.strikeout", ".uno:Strikeout"), IconName::Strikethrough, "doc.props.strikeout", cx);
-        let highlight = highlight_toggle((&view_entity, &props), cx);
+        Some((view_entity.clone(), docs.props.clone(), at))
+    }
+
+    fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (view, props, at) = self.anchor(window, cx)?;
+        // Lit and run as the toolbar above the page.
+        let marks = props.update(cx, |props, cx| props.selection_marks(cx));
+        let highlight = self.highlight_toggle((&view, &props), cx);
         let link = action_button("mini-link", IconName::Link, "doc.menu.link", InsertLink, cx);
         let comment = action_button("mini-comment", IconName::MessageSquare, "doc.menu.comment", InsertComment, cx);
         let border = cx.theme().colors.border;
@@ -106,15 +128,20 @@ impl MiniBar {
         // The library card that FloatingToolbar draws on.
         let card = surface("doc-selection-bar", cx)
             .debug_selector(|| "doc-selection-bar".into())
+            .track_focus(&self.focus)
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_key_down(cx.listener(|bar, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    bar.dismiss(window, cx);
+                }
+            }))
             .block_mouse_except_scroll()
             .flex()
             .items_center()
             .gap_0p5()
             .p_1()
-            .child(bold)
-            .child(italic)
-            .child(underline)
-            .child(strike)
+            .children(marks)
             .child(sep())
             .child(highlight)
             .child(sep())
@@ -123,57 +150,43 @@ impl MiniBar {
         let place = anchored().position(at).snap_to_window().child(card);
         Some(raise("doc-selection-bar", place).into_any_element())
     }
+
+    /// Yellow on, off when lit; one press per report.
+    fn highlight_toggle(&self, (view, props): (&Entity<LokView>, &Entity<Props>), cx: &mut Context<Self>) -> AnyElement {
+        let paint = color_state(props.read(cx), ".uno:CharBackColor", cx);
+        let disabled = props.read(cx).state(".uno:CharBackColor", cx).as_deref() == Some("disabled");
+        let waiting = self.highlighting.is_some_and(|seq| !view.read(cx).reached(seq));
+        let tip = Docs::text(cx, if disabled { "doc.why.selection" } else { "doc.props.highlight" }, &[]);
+        let mut item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(tip);
+        if paint == Paint::Mixed {
+            item = item.label(Docs::text(cx, "office.props.mixed", &[]));
+        }
+        let on = matches!(paint, Paint::Color(_));
+        let (this, view, props) = (cx.entity(), view.clone(), props.clone());
+        let selector = format!("doc-mini format.highlight {:?}", (paint, waiting));
+        let toggle = ToggleButton::new("mini-highlight", item, on)
+            .size(ControlSize::Sm)
+            .disabled(disabled || waiting)
+            .on_toggle(move |_, _, cx| {
+                let color = if on { "-1" } else { HIGHLIGHT_YELLOW };
+                props.update(cx, |props, cx| props.run("format.highlight", &[color], cx));
+                let seq = view.read(cx).sent();
+                this.update(cx, |bar, cx| {
+                    bar.highlighting = Some(seq);
+                    cx.notify();
+                });
+            });
+        div().debug_selector(move || selector).child(toggle).into_any_element()
+    }
 }
 
-/// False while dialogs, menus, find, or read-only views show.
+/// False under dialogs, this tab's find, or the original.
 fn can_show(docs: &Docs, cx: &App) -> bool {
     docs.active_tab().is_some()
         && docs.dialog.is_none()
         && docs.core.dialog.is_none()
-        && docs.offer.is_none()
-        && docs.core.finder.is_none()
+        && docs.here().is_none()
         && docs.review.read(cx).original_view().is_none()
-}
-
-fn format_toggle(
-    (view, props): (&Entity<LokView>, &Entity<Props>),
-    (id, command, uno): (&'static str, &'static str, &'static str),
-    icon: IconName,
-    tip: &str,
-    cx: &App,
-) -> AnyElement {
-    let state = view.read(cx).state(uno);
-    let active = state == Some("true");
-    let disabled = state == Some("disabled");
-    let item = ToggleItem::new(id)
-        .icon(icon)
-        .tooltip(Docs::text(cx, tip, &[]));
-    let (target, props) = (view.clone(), props.clone());
-    ToggleButton::new(SharedString::from(id), item, active)
-        .size(ControlSize::Sm)
-        .disabled(disabled)
-        .on_toggle(move |_, window, cx| {
-            run_keep_focus((&target, &props), command, &[], window, cx);
-        })
-        .into_any_element()
-}
-
-fn highlight_toggle((view, props): (&Entity<LokView>, &Entity<Props>), cx: &App) -> AnyElement {
-    let state = view.read(cx).state(".uno:CharBackColor");
-    let active = state.and_then(|s| s.parse::<u32>().ok()).is_some();
-    let disabled = state == Some("disabled");
-    let item = ToggleItem::new("mini-highlight")
-        .icon(IconName::PenLine)
-        .tooltip(Docs::text(cx, "doc.props.highlight", &[]));
-    let (target, props) = (view.clone(), props.clone());
-    ToggleButton::new("mini-highlight", item, active)
-        .size(ControlSize::Sm)
-        .disabled(disabled)
-        .on_toggle(move |_, window, cx| {
-            let color = if active { "-1" } else { HIGHLIGHT_YELLOW };
-            run_keep_focus((&target, &props), "format.highlight", &[color], window, cx);
-        })
-        .into_any_element()
 }
 
 fn action_button<A: gpui::Action + Clone>(
@@ -188,20 +201,6 @@ fn action_button<A: gpui::Action + Clone>(
         .tooltip(Docs::text(cx, tip, &[]))
         .on_click(move |_, window, cx| window.dispatch_action(Box::new(action.clone()), cx))
         .into_any_element()
-}
-
-/// Runs `command` as the panel does; the page keeps focus.
-fn run_keep_focus(
-    (view, props): (&Entity<LokView>, &Entity<Props>),
-    command: &str,
-    values: &[&str],
-    window: &mut Window,
-    cx: &mut App,
-) {
-    log::info!("doc: selection bar runs {command}");
-    let focus = view.read(cx).focus_handle().clone();
-    props.update(cx, |props, cx| props.run(command, values, cx));
-    window.focus(&focus, cx);
 }
 
 /// Union bounding box of non-empty selection rectangles.
@@ -245,94 +244,4 @@ pub(crate) fn anchor_point(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tests::{docs, settle, settled, with_window};
-
-    /// The page with the bar over it.
-    struct Page(Entity<LokView>, Entity<MiniBar>);
-
-    impl Render for Page {
-        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().relative().child(self.0.clone()).child(self.1.clone())
-        }
-    }
-
-    #[test]
-    fn the_bar_shows_over_a_selection_and_hides_for_a_drag_or_a_dialog() {
-        let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = gpui::TestAppContext::single();
-        let Some(docs) = docs(&mut cx, dir.path()) else {
-            eprintln!("SKIP: no LOK build");
-            return;
-        };
-        let file = dir.path().join("report.fodt");
-        std::fs::write(&file, cx.update(|app| crate::files::Template::Report.fodt(app))).expect("the file writes");
-        with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(file, cx));
-        settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
-        settled(&cx, &docs);
-        let (view, bar) = cx.update(|app| {
-            ely_gpui_component::init_for_tests(app);
-            ely_ui::install_theme(app);
-            let docs = docs.read(app);
-            (docs.active_tab().expect("a tab").view.clone(), docs.minibar.clone())
-        });
-        cx.update(|app| bar.update(app, |bar, cx| bar.follow(Some(&view), cx)));
-        let (_, shown) = cx.add_window_view(|_, _| Page(view.clone(), bar.clone()));
-        shown.simulate_resize(size(px(800.0), px(600.0)));
-        let frame = |shown: &mut gpui::VisualTestContext| {
-            shown.update(|window, _| window.refresh());
-            shown.run_until_parked();
-        };
-        frame(shown);
-        assert!(shown.debug_bounds("doc-selection-bar").is_none(), "no selection, no bar");
-        let select_all = |shown: &mut gpui::VisualTestContext| {
-            shown.update(|_, app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("select all")));
-            settle(shown, |app| !view.read(app).selection().is_empty());
-            frame(shown);
-        };
-        select_all(shown);
-        assert!(shown.debug_bounds("doc-selection-bar").is_some(), "a selection shows the bar");
-        shown.simulate_mouse_down(point(px(400.0), px(300.0)), gpui::MouseButton::Left, gpui::Modifiers::default());
-        frame(shown);
-        assert!(shown.debug_bounds("doc-selection-bar").is_none(), "a drag hides it");
-        shown.simulate_mouse_up(point(px(400.0), px(300.0)), gpui::MouseButton::Left, gpui::Modifiers::default());
-        select_all(shown);
-        assert!(shown.debug_bounds("doc-selection-bar").is_some(), "selected again, it shows");
-        shown.update(|_, app| docs.update(app, |docs, cx| {
-            docs.dialog = Some(crate::actions::Dialog::Templates);
-            cx.notify();
-        }));
-        frame(shown);
-        assert!(shown.debug_bounds("doc-selection-bar").is_none(), "a dialog hides it");
-    }
-
-    #[test]
-    fn union_bounds_merges_multiline_selection() {
-        assert_eq!(union_bounds(&[]), None);
-        let a = Bounds::new(point(px(120.0), px(200.0)), size(px(180.0), px(20.0)));
-        let b = Bounds::new(point(px(80.0), px(220.0)), size(px(140.0), px(20.0)));
-        let merged = union_bounds(&[a, b]).expect("merged");
-        assert_eq!(merged.left(), px(80.0));
-        assert_eq!(merged.top(), px(200.0));
-        assert_eq!(merged.right(), px(300.0));
-        assert_eq!(merged.bottom(), px(240.0));
-    }
-
-    #[test]
-    fn anchor_places_above_flips_below_near_top_and_clamps_sides() {
-        let viewport = Bounds::new(point(px(100.0), px(80.0)), size(px(800.0), px(600.0)));
-        let mid = Bounds::new(point(px(400.0), px(300.0)), size(px(100.0), px(20.0)));
-        let above = anchor_point(mid, viewport, (200.0, 34.0), 8.0);
-        assert_eq!(above, point(px(350.0), px(258.0)));
-
-        let top = Bounds::new(point(px(110.0), px(90.0)), size(px(40.0), px(20.0)));
-        let below = anchor_point(top, viewport, (200.0, 34.0), 8.0);
-        assert_eq!(below.x, px(108.0));
-        assert_eq!(below.y, px(118.0));
-
-        let right = Bounds::new(point(px(860.0), px(300.0)), size(px(30.0), px(20.0)));
-        let clamped = anchor_point(right, viewport, (200.0, 34.0), 8.0);
-        assert_eq!(clamped.x, px(692.0));
-    }
-}
+mod tests;

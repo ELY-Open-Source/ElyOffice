@@ -239,3 +239,42 @@ fn a_late_dialog_read_never_replaces_a_newer_dialog() {
     cx.run_until_parked();
     assert!(cx.update(|app| docs.read(app).dialog.is_none()), "no bookmark prompt after the cancel");
 }
+
+#[test]
+fn a_link_over_a_selection_keeps_its_words() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Alpha");
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    cx.update(|app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("select all")));
+    settle(&cx, |app| !view.read(app).selection().is_empty());
+    with_window(&mut cx, &docs, |docs, window, cx| docs.on_link(&InsertLink, window, cx));
+    // The selection's words fill the text once read.
+    let shown = |app: &gpui::App| match &docs.read(app).dialog {
+        Some(Dialog::Link { text, .. }) => text.read(app).text().to_string(),
+        _ => panic!("the link dialog is open"),
+    };
+    settle(&cx, |app| shown(app) == "Alpha");
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            let Some(Dialog::Link { url, .. }) = &docs.dialog else {
+                panic!("the link dialog is open");
+            };
+            url.update(cx, |url, cx| url.set_text("https://example.org/", cx));
+            docs.insert_link(cx);
+        })
+    });
+    settled(&cx, &docs);
+    let path = dir.path().join("linked.odt");
+    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    assert!(text.contains("xlink:href=\"https://example.org/\""), "the link lands");
+    assert!(text.contains(">Alpha<"), "over the words: {text}");
+    assert!(!text.contains(">https://example.org/<"), "the address does not replace them");
+}
