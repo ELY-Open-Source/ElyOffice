@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-30T09:31:48Z
+上次扫描：2026-11-30T11:00:14Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1477,6 +1477,11 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
   - 扫描（09:31Z）：新议题 #176（R27.51）；无报告者新留言；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 上有未过审的 R27.25 提交，本次扫描只在本地提交，随其过审后一起推送
 - [ ] R27.52 `write_in` 被拒也记成编辑（R27.25 顾问 (b) 查出，早于本条；R27.16、R27.22、R27.23 都遇到）：`Input::Write` 在 worker 里核对不过、不写时，视图仍照发出前的 `edits()` 记编辑，已保存的文稿会被记成待确认编辑。改为由 `Input::Write` 的返回说明是否写了，未写即不计；配“已保存文稿上被拒的写入仍为已保存”的测试
 - [ ] R27.53 ElyShow 设计面板所示的幻灯片尺寸不精确（R27.25 顾问 (b) 查出）：它取自 `doc.size`（绘制矩形、各边加一、twips），会出现实宽 25404 显示 25.41 这类 0.01 cm 偏差；R27.25 去掉跳过后不再错写，只是显示差。加一个精确读（页面的 1/100 mm 宽高），面板与预设判断改用它；配“实宽 25404 显示 25.40”的测试
+- [ ] R27.54 #177 Windows 安装包无 Authenticode 签名，SmartScreen 显示“发布者未知”并默认拦截（报告者 nyf-xd，2026-11-30T10:27Z，Windows 11 x64，0.1.18）：R14.3 已记“Windows 安装程序的 Authenticode 需要代码签名证书，本机没有”，属实未签；先核 `scripts/ci.sh` 与 `packaging/windows` 的签名步骤、`release-tests.sh` 是否验签。缺证书不能由 Ely 补（需证书与费用，用户决定）；照实答复：未签名、原因、校验办法（发布页的 SHA256 与签名清单），取推荐项记 decisions；答复文案交 writer
+- [ ] R27.55 #178 ElyTable 自动筛选下拉框显示各值出现次数、按次数排序、“全部 / 重复项 / 唯一项”切换（报告者 nyf-xd，2026-11-30T10:46Z）：先查现有自动筛选下拉（组件库 `tables::FilterBuilder` 与 `apps/ely-table` 的筛选）能否拿到每值计数（内核的 `.uno:DataFilterAutoFilter` 值列表是否带次数），按 PRD 表格筛选一节定做法；不改工作表行序、不加辅助列；新文案交 writer；配带内核测试
+- [ ] R27.56 #176 报告者新留言（anteng89，2026-11-30T09:37Z）：ElyTable 里 `SUMIFS` 报错 509，并要“公式引导”（输入函数时的参数提示）：先用报告截图里的写法在内核复现 509（缺运算符；疑为中文环境下分隔符或全角符号，按 Excel A1、en-US 规则核），再查公式栏的 `editor::SignatureHelp` 是否接上；复现即修根因，配测试；与 R27.51 一并答复，文案交 writer
+- [ ] R27.57 #127 报告者新留言（anteng89，2026-11-30T10:16Z）：Windows 安装包数字签名有问题，Windows 11 默认拒绝；与 #177 同一事，随 R27.54 一并答复
+  - 扫描（11:00Z）：新议题 #177（R27.54）、#178（R27.55）；报告者新留言 #176（R27.56）、#127（R27.57）；#175 有非报告者 Hanb1nWang 补测（Windows 10 x64，0.1.18，约 715 KiB 双表 XLSX 打开 6–8 秒，缩小已用范围无明显加速；前 5 行冻结，初始视图移到 A6 能显示；滚动未独立复现），记入 R27.50 作材料；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 有未过审的 R27.25，本次只在本地提交，随其过审后一起推送
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
