@@ -129,6 +129,8 @@ impl Writer<'_, '_, '_> {
                     }
                 }
             }
+            // GitHub draws a math fence as display math.
+            Node::Code(code) if code.lang.as_deref() == Some("math") => self.math(self.line_of(node), &code.value, true),
             Node::Code(code) => self.code(code.lang.as_deref(), &code.value),
             Node::Math(math) => self.math(self.line_of(node), &math.value, true),
             Node::ThematicBreak(_) => self.push("<hr>"),

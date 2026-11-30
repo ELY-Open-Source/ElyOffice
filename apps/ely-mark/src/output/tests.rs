@@ -26,6 +26,13 @@ fn formulas_and_diagrams_draw_as_svg() {
 }
 
 #[test]
+fn a_math_fence_draws_as_display_math() {
+    let page = page(concat!("```math", "\n", r"\sqrt{y}", "\n", "```", "\n"), None, &Pictures::Inline);
+    assert!(page.html.starts_with("<div class=\"math\"><svg"), "{}", page.html);
+    assert!(page.formulas.is_empty(), "it drew");
+}
+
+#[test]
 fn what_does_not_draw_stays_as_code_at_its_own_line() {
     let text = "$$\n\\frac{\n$$\n\n$$\n\\frac{\n$$\n\nText $\\frac{a}$ more.\n\n```mermaid\nflowchart LR\n  A -->\n```\n\n```mermaid\nflowchart LR\n  A[\u{F0000}] --> B\n```\n";
     let page = page(text, None, &Pictures::Inline);
