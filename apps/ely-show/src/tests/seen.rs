@@ -186,7 +186,7 @@ fn a_comment_edit_off_the_shown_slide_opens_nothing() {
 }
 
 #[test]
-fn a_comment_edit_from_the_same_numbered_master_opens_nothing() {
+fn no_comment_dialog_opens_in_the_master_view() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((deck, root, file)) = opened(&mut cx, dir.path()) else {
@@ -201,10 +201,19 @@ fn a_comment_edit_from_the_same_numbered_master_opens_nothing() {
     update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.masters));
     quiet(&cx, &deck);
-    update(&mut cx, &deck, |deck, cx| deck.ask_remark(Some(key), cx));
-    settle(&cx, |app| changed(app, &root));
-    quiet(&cx, &deck);
-    assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no dialog");
+    let told = |app: &gpui::App| {
+        let text = Deck::text(app, "show.score.master", &[]);
+        root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
+    };
+    // Editing the same-numbered slide's comment, then a new one.
+    for edit in [Some(key), None] {
+        // Toasts leave on the test clock: this ask's own.
+        settle(&cx, |app| told(app) == 0);
+        update(&mut cx, &deck, |deck, cx| deck.ask_remark(edit, cx));
+        settle(&cx, |app| told(app) > 0);
+        quiet(&cx, &deck);
+        assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no dialog");
+    }
 }
 
 #[test]
