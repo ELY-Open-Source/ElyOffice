@@ -59,6 +59,7 @@
 - `ely-<应用> new 文件` 按扩展名建一份空白文件（三端相同）并打开；文件已存在即拒绝。
 - `ely-<应用> export 文件 目标` 按目标扩展名（如 `.pdf`）导出副本并输出目标路径；原文档与会话不动。ElyDoc 的目标可为 `.pdf`、`.docx`、`.odt`、`.rtf`、`.txt`、`.epub`、`.md`。
 - `ely-<应用> save 文件` 保存，输出保存到的路径（ElyDoc、ElyTable、ElyShow 文件在磁盘上被改过时不覆盖，在应用里询问）；旧写法（如 `cell docs`、`text save`）照常可用。
+- 无头模式：在命令前加 `--headless`（或设环境变量 `ELY_HEADLESS=1`）走后台无头守护进程，不打开桌面窗口；与桌面版相互隔离，文件已在桌面版打开时拒绝重复打开。`--headless close 文件` 卸载单个文件释放内存，`--headless stop` 关闭守护进程与引擎，`--headless batch JSON`（常写 `-` 经标准输入传入命令词二维数组）一次连续执行多步并返回结果 JSON 数组；文件在磁盘被外部修改时 `save` 拒绝覆盖。
 - 任一参数写成 `-` 即从标准输入读入文本（UTF-8，上限 64 MiB）。
 - 结构化结果输出为 JSON，错误写到 stderr；退出码：0 成功，1 应用拒绝或失败，2 用法不对，3 应用未运行。
 - 只有同一用户在本机的程序能连上。
@@ -88,6 +89,7 @@ ElyTable 开着、文件已打开时，别的程序（脚本、AI 代理）可�
 - `number` 按 en-US（`0.00`、`0%`）；`align` 取 `left|center|right|justify|general`，`valign` 取 `top|middle|bottom|standard`。
 - `border=all|outer|none`（细黑实线）；`border-left|top|right|bottom|inner-h|inner-v` 取 `none` 或 `线型:宽:#RRGGBB`（pt/mm，≤2mm）。
 - 边框线型：`solid|dotted|dashed|fine-dashed|dash-dot|dash-dot-dot|double`，如 `border-bottom=double:1.5pt:#000000`。
+- `ely-table calc auto 文件 on|off` 切换自动重算，`calc now 文件` 重算脏公式，`calc all 文件` 全部硬重算（大表批量写入前后可先关再重算）。
 
 ## ElyDoc 的工具栏与邮件合并
 

@@ -42,6 +42,66 @@ pub fn hold(app: AppId, launch: &Launch) -> io::Result<Start> {
     start(app, &dir, launch)
 }
 
+/// A held headless lock and door; drop cleans up.
+pub struct Headless {
+    door: Option<Door>,
+    dir: PathBuf,
+    _lock: File,
+}
+
+impl Headless {
+    /// Serves headless requests; keep `self` alive until shutdown.
+    pub fn serve(
+        &mut self,
+        reply: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
+    ) -> io::Result<()> {
+        let door = self.door.take().ok_or_else(|| io::Error::other("headless door already served"))?;
+        door.serve(|_| false, reply)
+    }
+}
+
+impl Drop for Headless {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.dir.join("instance.door"));
+    }
+}
+
+/// The headless daemon's folder under `app`'s data directory.
+pub fn headless_dir(app: AppId) -> io::Result<PathBuf> {
+    Ok(crate::data_dir(app).map_err(io::Error::other)?.join("headless"))
+}
+
+/// Takes `app`'s headless lock, or None if already running.
+pub fn hold_headless(app: AppId) -> io::Result<Option<Headless>> {
+    hold_headless_in(app, &headless_dir(app)?)
+}
+
+/// Takes a headless lock in `dir`, or None if held.
+pub fn hold_headless_in(app: AppId, dir: &Path) -> io::Result<Option<Headless>> {
+    std::fs::create_dir_all(dir)?;
+    let file = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(dir.join("instance.lock"))?;
+    match lock(&file)? {
+        None => Ok(Some(Headless { door: Some(Door::open(dir)?), dir: dir.to_path_buf(), _lock: file })),
+        Some(holder) => {
+            log::info!("{}: headless already running ({holder})", app.slug());
+            Ok(None)
+        }
+    }
+}
+
+/// Sends `request` to `app`'s headless daemon; its answer.
+pub fn ask_headless(app: AppId, request: &str) -> io::Result<String> {
+    ask_headless_in(app, &headless_dir(app)?, request)
+}
+
+/// Sends `request` to a headless daemon in `dir`.
+pub fn ask_headless_in(app: AppId, dir: &Path, request: &str) -> io::Result<String> {
+    if !dir.join("instance.door").try_exists()? {
+        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} headless is not running", app.name())));
+    }
+    door::ask(dir, request)
+}
+
 /// Sends `request` to the running `app`; its answer.
 pub fn ask(app: AppId, request: &str) -> io::Result<String> {
     door::ask(&running(app)?, request)
@@ -261,6 +321,20 @@ mod tests {
         let file = PathBuf::from("C:/a.xlsx");
         door::hand(dir.path(), &Launch { files: vec![file.clone()], new_window: false }, WAIT).expect("handed");
         assert_eq!(handed.recv().expect("files"), vec![file], "hand-overs still work");
+    }
+
+    #[test]
+    fn headless_door_answers_and_cleans_up_on_drop() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut held = hold_headless_in(AppId::Table, dir.path()).expect("locks").expect("first");
+        held.serve(|req| Ok(format!("echo:{req}"))).expect("served");
+        assert_eq!(ask_headless_in(AppId::Table, dir.path(), "docs").expect("answered"), "echo:docs");
+        drop(held);
+        assert!(!dir.path().join("instance.door").exists(), "door removed on drop");
+        assert_eq!(
+            ask_headless_in(AppId::Table, dir.path(), "docs").expect_err("gone").kind(),
+            io::ErrorKind::NotFound,
+        );
     }
 
     /// The first copy: holds, then reports one hand-over.

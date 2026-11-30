@@ -8,7 +8,7 @@ use std::{
 use crate::{Engine, Tab};
 
 /// The file a path names, links resolved.
-pub(super) fn identity(path: &Path) -> io::Result<PathBuf> {
+pub(crate) fn identity(path: &Path) -> io::Result<PathBuf> {
     let real = match std::fs::canonicalize(path) {
         Ok(real) => real,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {

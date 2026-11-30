@@ -18,7 +18,7 @@ mod paths;
 pub(crate) mod pause;
 pub use paths::folder;
 use landing::Target;
-use paths::identity;
+pub(crate) use paths::identity;
 pub(crate) use paths::writer;
 
 pub trait Saving: Host {
