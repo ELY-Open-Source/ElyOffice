@@ -1,9 +1,9 @@
 //! Whether the menus fit beside the title bar controls.
 
-use ely_gpui_component::menus::MenuBar;
+use ely_gpui_component::{menus::MenuBar, theme::ActiveTheme as _};
 use gpui::{
     AnyElement, App, Bounds, Entity, InteractiveElement, IntoElement, ParentElement, Pixels,
-    Styled, Window, canvas, div, px, rems,
+    Styled, Window, canvas, div, prelude::FluentBuilder as _, px, rems,
 };
 
 /// The bar's start padding before the menus (`pl_3`).
@@ -14,8 +14,10 @@ const GAPS: f32 = 1.0;
 /// Widths learned from drawn frames; none are guessed.
 #[derive(Default)]
 pub(super) struct Fit {
-    /// The menu row's own width and right edge.
-    menus: Option<(Pixels, Pixels)>,
+    /// The menu row's own width.
+    menus: Option<Pixels>,
+    /// Right edge of their room in the title bar.
+    right: Option<Pixels>,
     /// From the bar's actions to the window's right edge.
     end: Option<Pixels>,
     /// The narrowest width an overflow showed was needed.
@@ -27,7 +29,7 @@ pub(super) struct Fit {
 impl Fit {
     /// Shared only once both sides were measured.
     fn shared(&self, width: Pixels, rem: Pixels) -> bool {
-        let (Some((menus, _)), Some(end)) = (self.menus, self.end) else {
+        let (Some(menus), Some(end)) = (self.menus, self.end) else {
             return false;
         };
         let need = rems(LEAD + GAPS).to_pixels(rem) + menus + end;
@@ -35,7 +37,7 @@ impl Fit {
     }
 }
 
-/// Menus and the action slot, placed where they fit.
+/// The menus' title bar room, their row, the action slot.
 pub(super) struct Placed {
     pub title: Option<AnyElement>,
     pub row: Option<AnyElement>,
@@ -44,25 +46,37 @@ pub(super) struct Placed {
 
 pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: &mut Window, cx: &mut App) -> Placed {
     // Windows without menus need no measuring.
-    if menus.is_none() {
+    let Some(menus) = menus else {
         return Placed { title: None, row: None, action };
-    }
+    };
     let fit = window.use_keyed_state("title-fit", cx, |_, _| Fit::default());
     let (width, rem) = (window.viewport_size().width, window.rem_size());
     let shared = fit.read(cx).shared(width, rem);
-    let menus = menus.map(|menus| {
+    let height = cx.theme().titlebar_height();
+    let probe = fit.clone();
+    // One place in the tree keeps an open menu open.
+    let menus = div()
+        .id("title-menus")
+        .debug_selector(|| "title-menus".into())
+        .flex_none()
+        // Presses on the menus never drag the window.
+        .occlude()
+        .when(shared, |menus| menus.absolute().left(rems(LEAD)).bottom_0().h(height).flex().items_center())
+        .child(menus)
+        .child(measure(move |bounds, window, cx| {
+            let seen = Some(bounds.size.width);
+            learn(&probe, window, cx, |fit| std::mem::replace(&mut fit.menus, seen) != seen)
+        }));
+    let row = div().flex().when(shared, |row| row.h_0()).child(menus).into_any_element();
+    let room = fit.read(cx).menus.filter(|_| shared).map(|menus| {
         let probe = fit.clone();
         div()
-            .id("title-menus")
-            .debug_selector(|| "title-menus".into())
             .flex_none()
             .relative()
-            // Presses on the menus never drag the window.
-            .occlude()
-            .child(menus)
+            .w(menus)
             .child(measure(move |bounds, window, cx| {
-                let seen = Some((bounds.size.width, bounds.right()));
-                learn(&probe, window, cx, |fit| std::mem::replace(&mut fit.menus, seen) != seen)
+                let seen = Some(bounds.right());
+                learn(&probe, window, cx, |fit| std::mem::replace(&mut fit.right, seen) != seen)
             }))
             .into_any_element()
     });
@@ -73,16 +87,16 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
         .child(measure(move |bounds, window, cx| {
             let (width, rem) = (window.viewport_size().width, window.rem_size());
             let end = width - bounds.left();
-            learn(&probe, window, cx, |fit| match (shared, fit.menus) {
+            learn(&probe, window, cx, |fit| match (shared, fit.right) {
                 // No title left: the controls were pushed out.
-                (true, Some((_, right))) if bounds.left() <= right + rems(GAPS).to_pixels(rem) + px(0.5) => {
+                (true, Some(right)) if bounds.left() <= right + rems(GAPS).to_pixels(rem) + px(0.5) => {
                     fit.floor = width + px(1.0);
                     log::info!("title bar: menus left the title row at {width:?}");
                     true
                 }
                 (true, _) => fit.end.replace(end) != Some(end),
-                (false, menus) => {
-                    let seen = Some((menus.map(|(menus, _)| menus), end));
+                (false, _) => {
+                    let seen = Some((fit.menus, end));
                     // New content makes an old overflow's floor stale.
                     let changed = std::mem::replace(&mut fit.split, seen) != seen;
                     if changed {
@@ -94,11 +108,7 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
             })
         }))
         .into_any_element();
-    let action = Some(action);
-    match shared {
-        true => Placed { title: menus, row: None, action },
-        false => Placed { title: None, row: menus.map(|menus| div().flex().child(menus).into_any_element()), action },
-    }
+    Placed { title: room, row: Some(row), action: Some(action) }
 }
 
 /// A probe filling its parent, reporting the parent's bounds.

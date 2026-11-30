@@ -328,7 +328,7 @@ fn german_menus(cx: &mut TestAppContext) -> VisualTestContext {
         crate::settings::install_defaults(cx);
         crate::i18n::install_as("en-US", cx);
         let names = ["Datei", "Bearbeiten", "Ansicht", "Einfügen", "Bildschirmpräsentation", "Werkzeuge", "Fenster", "Hilfe"];
-        cx.set_menus(names.map(gpui::Menu::new));
+        cx.set_menus(names.map(|name| gpui::Menu::new(name).items([gpui::MenuItem::action("Neu", gpui::NoAction)])));
     });
     let window = cx.add_window(|_, cx| Menus(cx.focus_handle()));
     VisualTestContext::from_window(window.into(), cx)
@@ -348,7 +348,9 @@ fn shares_row(cx: &mut VisualTestContext) -> bool {
     let width = cx.update(|window, _| window.viewport_size().width);
     let controls = cx.debug_bounds("titlebar-controls").expect("window controls");
     assert!(controls.right() <= width, "the controls stay in the window: {controls:?} at {width:?}");
-    menus.bottom() <= title.bottom()
+    let shared = menus.bottom() <= title.bottom();
+    assert!(!shared || menus.top() >= title.top(), "drawn inside the title row: {menus:?} {title:?}");
+    shared
 }
 
 // macOS keeps menus in the system bar.
@@ -388,6 +390,19 @@ fn an_update_offer_moves_the_menus_down_and_back(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("update-button").is_some(), "the offer shows");
     cx.update(|_, cx| crate::updates::withdraw_for_tests(cx));
     assert!(shares_row(&mut cx), "the room comes back");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn an_open_menu_stays_open_as_the_menus_move(cx: &mut TestAppContext) {
+    let mut cx = german_menus(cx);
+    just_fitting(&mut cx);
+    let menus = cx.debug_bounds("title-menus").expect("the menus");
+    cx.simulate_click(menus.origin + gpui::point(gpui::px(12.0), menus.size.height / 2.0), gpui::Modifiers::none());
+    assert!(shares_row(&mut cx) && cx.debug_bounds("menu-panel-0").is_some(), "the first menu opens");
+    cx.update(|_, cx| crate::updates::offer_for_tests(cx));
+    assert!(!shares_row(&mut cx), "the offer takes the room");
+    assert!(cx.debug_bounds("menu-panel-0").is_some(), "the menu stays open");
 }
 
 #[cfg(not(target_os = "macos"))]
