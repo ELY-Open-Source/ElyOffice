@@ -4,7 +4,7 @@ use ely_files::SaveState;
 use ely_office::prelude::*;
 use gpui::{Entity, TestAppContext};
 
-use super::link::{on_title, root_for, rooted};
+use super::link::{kernel, on_title, root_for, rooted};
 use super::remote::{DECK, ask};
 use super::slides::type_in;
 use super::{quiet, settle, undo_steps, update};
@@ -12,6 +12,7 @@ use crate::deck::Deck;
 use crate::dialog::{Dialog, Seen};
 
 const ADDRESS: &str = "https://example.com/plan";
+const ESCAPE: i32 = 1281;
 
 /// Whether the window said the deck changed meanwhile.
 fn changed(app: &gpui::App, root: &Entity<ely_ui::Root>) -> bool {
@@ -137,7 +138,7 @@ fn a_link_asked_in_text_refuses_once_the_slide_was_left_and_shown_again() {
 }
 
 #[test]
-fn a_refused_table_leaves_a_saved_deck_saved() {
+fn a_refused_table_is_no_edit_of_a_saved_deck() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((deck, root, _)) = opened(&mut cx, dir.path()) else {
@@ -148,28 +149,61 @@ fn a_refused_table_leaves_a_saved_deck_saved() {
     assert_eq!(state(&cx), Some(SaveState::Saved), "opened from disk");
     update(&mut cx, &deck, |deck, cx| deck.ask_table(cx));
     settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Table { .. })));
-    turn(&mut cx, &deck, 1);
+    // Escape moves the version but is no edit.
+    kernel(&mut cx, &deck, |worker, doc| worker.post_key(doc, 0, ESCAPE).expect("presses Escape"));
+    let edits = |cx: &TestAppContext| cx.update(|app| deck.read(app).tab(id).map(|tab| (tab.view.read(app).edited(), tab.dirty(app))));
+    let before = edits(&cx);
+    assert_eq!(before.map(|(_, dirty)| dirty), Some(false), "clean before");
     refused(&mut cx, (&deck, &root), |deck, cx| deck.table_asked(cx));
     quiet(&cx, &deck);
-    assert_eq!(state(&cx), Some(SaveState::Saved), "a refusal is no edit");
+    assert_eq!(edits(&cx), before, "a refusal is no edit");
+    assert_eq!(state(&cx), Some(SaveState::Saved));
+}
+
+/// The file's comment, on slide 2; its id.
+fn the_comment(cx: &mut TestAppContext, deck: &Entity<Deck>) -> String {
+    let key = cx.update(|app| deck.read(app).active_tab().and_then(|tab| tab.extra.remarks.first()).map(|remark| (remark.id.clone(), remark.part)));
+    let (key, part) = key.expect("the file's comment");
+    assert_eq!(part, 1, "on slide 2");
+    key
 }
 
 #[test]
-fn a_comment_edit_opens_with_the_kernels_text() {
+fn a_comment_edit_off_the_shown_slide_opens_nothing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, root, _)) = opened(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let key = the_comment(&mut cx, &deck);
+    // Slide 1 shows; the edit names slide 2's comment.
+    update(&mut cx, &deck, |deck, cx| deck.ask_remark(Some(key), cx));
+    settle(&cx, |app| changed(app, &root));
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no dialog");
+    let text = cx.update(|app| deck.read(app).active_tab().map(|tab| tab.extra.remarks[0].text.clone()));
+    assert_eq!(text.as_deref(), Some("cat in a comment"));
+}
+
+#[test]
+fn a_comment_edit_opens_with_the_kernels_text_and_writes_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some((deck, _, _)) = opened(&mut cx, dir.path()) else {
         return eprintln!("SKIP: no LOK build");
     };
+    let key = the_comment(&mut cx, &deck);
+    turn(&mut cx, &deck, 1);
     let id = cx.update(|app| deck.read(app).core.active()).expect("a tab");
-    let key = cx.update(|app| deck.read(app).tab(id).and_then(|tab| tab.extra.remarks.first()).map(|remark| remark.id.clone()));
-    let key = key.expect("the file's comment");
     // The column still shows an older text.
     update(&mut cx, &deck, |deck, _| deck.tab_mut(id).expect("the tab").extra.remarks[0].text = "stale".into());
-    open_comment(&mut cx, &deck, Some(key));
+    let seen = open_comment(&mut cx, &deck, Some(key.clone()));
     let text = cx.update(|app| match &deck.read(app).dialog {
         Some(Dialog::Remark { field, .. }) => field.read(app).text().to_string(),
         _ => unreachable!("a comment dialog"),
     });
     assert_eq!(text, "cat in a comment");
+    update(&mut cx, &deck, |deck, cx| deck.send_remark(seen, Some(key), "dog", cx));
+    let text = |app: &gpui::App| deck.read(app).active_tab().and_then(|tab| tab.extra.remarks.first()).map(|remark| remark.text.clone());
+    settle(&cx, |app| text(app).as_deref() == Some("dog"));
 }

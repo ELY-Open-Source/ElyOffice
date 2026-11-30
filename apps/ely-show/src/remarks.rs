@@ -72,9 +72,14 @@ impl Deck {
     fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), (edit, remarks): (Option<String>, Vec<Remark>), window: &mut Window, cx: &mut Context<Self>) {
         let text = match &edit {
             None => String::new(),
-            Some(id) => match remarks.iter().find(|remark| &remark.id == id) {
+            // Only the shown slide's comment; the column may lag.
+            Some(id) => match remarks.iter().find(|remark| &remark.id == id && remark.part == seen.part) {
                 Some(remark) => remark.text.clone(),
-                None => return log::warn!("show: comment {id} went before its edit"),
+                None => {
+                    log::warn!("show: comment {id} is not on slide {}; no edit", seen.part);
+                    let text = Deck::text(cx, "office.error.changed", &[]);
+                    return self.toast(text, Severity::Warning, cx);
+                }
             },
         };
         let label = Deck::text(cx, "show.remark.text", &[]);
