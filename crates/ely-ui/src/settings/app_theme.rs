@@ -193,6 +193,15 @@ mod tests {
         cx.update(|cx| {
             assert_eq!(super::current(cx), Some(own), "the same choice again is written");
             assert!(!cx.global::<super::super::Current>().unsaved.contains_key(super::super::APP_THEME_KEY));
+            // Clearing fails too: the override stays, and says so.
+            cx.global_mut::<super::AppThemeState>().store = Some(Store::at(dir.path().to_path_buf()));
+            super::set(None, cx);
+            assert_eq!(super::current(cx), None, "all apps shows while it is written");
+        });
+        cx.run_until_parked();
+        cx.update(|cx| {
+            assert_eq!(super::current(cx), Some(own), "back to the saved override");
+            assert!(cx.global::<super::super::Current>().unsaved.contains_key(super::super::APP_THEME_KEY));
         });
     }
 }
