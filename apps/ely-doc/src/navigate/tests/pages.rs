@@ -328,6 +328,8 @@ fn a_stopped_engine_takes_go_to_page_and_the_fits_until_it_restarts() {
     };
     let path = dir.path().join("long.fodt");
     let (tab, _, shown) = painted(&mut cx, &docs, &path, (LONG, 3, 600.0));
+    // A restart signs as the app's author, set at start.
+    shown.update(|_, app| docs.read(app).core.worker.lock().expect("the worker").set_author("Ada").expect("signs"));
     with_window(shown, &docs, |docs, window, cx| docs.on_go_to_page(&GoToPage, window, cx));
     let stop = shown.update(|_, app| docs.read(app).core.shared.get().stop.clone()).expect("the engine can be stopped");
     stop().expect("the engine stops");
