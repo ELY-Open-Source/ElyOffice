@@ -60,7 +60,7 @@ pub fn current(cx: &App) -> Option<AppTheme> {
 }
 
 /// What the controls show: shared picks still waiting count.
-pub(super) fn shown(cx: &App) -> (ThemePreset, Appearance) {
+pub(crate) fn shown(cx: &App) -> (ThemePreset, Appearance) {
     if let Some(own) = current(cx) {
         return (own.preset, own.appearance);
     }

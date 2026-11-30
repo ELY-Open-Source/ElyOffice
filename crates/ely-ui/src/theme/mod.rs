@@ -83,6 +83,7 @@ pub(crate) fn settings_changed(cx: &mut App) {
     scrollbars(cx);
     cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
     apply(cx, false);
+    crate::commands::sync_theme_menu(cx);
 }
 
 /// The interface font and its size.
