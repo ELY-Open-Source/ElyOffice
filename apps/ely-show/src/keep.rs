@@ -4,7 +4,6 @@ use std::{
     collections::{HashMap, HashSet},
     io,
     path::Path,
-    sync::{Arc, OnceLock},
     time::Duration,
 };
 
@@ -39,8 +38,6 @@ pub struct Kept {
     saved: Marks,
     /// What the save under way holds; saved once it lands.
     saving: Marks,
-    /// The live slides the save's step wrote, and when.
-    wrote: Arc<OnceLock<(ely_lok::Doc, HashSet<u64>)>>,
     /// Another program's zip comment, which saves keep.
     theirs: Option<Vec<u8>>,
 }
@@ -61,16 +58,6 @@ fn placed(ids: &[u64], scores: &HashMap<u64, Source>, timers: &HashMap<u64, Time
 /// What tab `extra` holds now.
 fn marks(extra: &Extra) -> Marks {
     (extra.scoreboards.clone(), extra.timers.clone())
-}
-
-/// What live slides hold; a gone slide's waits for undo.
-fn live_marks(extra: &Extra) -> Marks {
-    let (mut scores, mut timers) = marks(extra);
-    if let Some((_, live)) = &extra.live {
-        scores.retain(|slide, _| live.contains(slide));
-        timers.retain(|slide, _| live.contains(slide));
-    }
-    (scores, timers)
 }
 
 impl Deck {
@@ -197,7 +184,8 @@ impl Deck {
             // By slide id: moving a slide is the kernel's edit.
             let kept = &tab.extra.kept;
             let saved = if tab.exporting { &kept.saving } else { &kept.saved };
-            if live_marks(&tab.extra) != *saved {
+            // Gone slides' entries stay; the kernel reports the delete.
+            if marks(&tab.extra) != *saved {
                 tab.session.edit();
                 cx.notify();
             }
@@ -217,8 +205,6 @@ impl Deck {
         let tab = self.tab_mut(id)?;
         let (scores, timers) = marks(&tab.extra);
         tab.extra.kept.saving = (scores.clone(), timers.clone());
-        let wrote = Arc::new(OnceLock::new());
-        tab.extra.kept.wrote = Arc::clone(&wrote);
         let theirs = tab.extra.kept.theirs.clone();
         if !MARKED.contains(&format) {
             if !scores.is_empty() || !timers.is_empty() {
@@ -229,9 +215,7 @@ impl Deck {
         }
         // The slides' order as the kernel exports them.
         Some(Box::new(move |worker, doc, bytes| {
-            let (at, ids) = (worker.now(doc)?, doc.slide_ids(worker)?);
-            let held = placed(&ids, &scores, &timers);
-            let _ = wrote.set((at, ids.into_iter().collect()));
+            let held = placed(&doc.slide_ids(worker)?, &scores, &timers);
             match (held.is_empty(), theirs) {
                 (true, None) => Ok(bytes),
                 (true, Some(theirs)) => package::attach(bytes, &theirs),
@@ -245,22 +229,13 @@ impl Deck {
     /// Tab `id`'s save landed with what it kept.
     pub fn kept_landed(&mut self, id: u64) {
         if let Some(kept) = self.tab_mut(id).map(|tab| &mut tab.extra.kept) {
-            let (mut scores, mut timers) = std::mem::take(&mut kept.saving);
-            // Slides gone before the step were never written.
-            let wrote = kept.wrote.get().cloned();
-            if let Some((_, live)) = &wrote {
-                scores.retain(|slide, _| live.contains(slide));
-                timers.retain(|slide, _| live.contains(slide));
-            }
-            kept.saved = (scores, timers);
-            // The save's read may be newest; clocks follow later.
-            if let Some((at, live)) = wrote
-                && let Some(tab) = self.tab_mut(id)
-                && !tab.extra.live.as_ref().is_some_and(|(seen, _)| seen.newer_than(&at))
-            {
-                tab.extra.live = Some((at, live));
-            }
+            kept.saved = std::mem::take(&mut kept.saving);
         }
+    }
+
+    /// A countdown or scoreboard changed after the save took them.
+    pub fn kept_changed(&self, id: u64) -> bool {
+        self.tab(id).is_some_and(|tab| marks(&tab.extra) != tab.extra.kept.saving)
     }
 
     /// [`Deck::keeping`], asking the running ElyTable.

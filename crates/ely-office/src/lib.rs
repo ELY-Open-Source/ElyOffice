@@ -96,6 +96,10 @@ pub trait Host: Sized + 'static {
     }
     /// Tab `id`'s save, as `finishing` made it, reached the disk.
     fn landed(&mut self, _id: u64) {}
+    /// The app changed tab `id` after its save began.
+    fn changed_meanwhile(&self, _id: u64) -> bool {
+        false
+    }
     /// Runs when the kernel reports on tab `id`.
     fn observed(&mut self, id: u64, view: &Entity<View<Self>>, cx: &mut Context<Self>);
     /// Runs after a loaded tab joins the window.

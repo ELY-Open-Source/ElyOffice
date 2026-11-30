@@ -224,9 +224,8 @@ fn ended<H: Saving>(
         return run(host, queued, window, cx);
     };
     // Edits after the export stay unsaved; a close asks again.
+    let own = host.changed_meanwhile(id);
     let view = tab.view.read(cx);
-    // The app's own changes count too: they mark the session.
-    let own = tab.session.state() == ely_files::SaveState::Dirty;
     let changed = H::Engine::edited(view) != landing.edited || H::Engine::edit_pending(view) || own;
     match landing.then {
         Some(after) if changed && saved.is_ok() => {

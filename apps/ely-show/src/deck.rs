@@ -97,6 +97,10 @@ impl Host for Deck {
         self.kept_landed(id);
     }
 
+    fn changed_meanwhile(&self, id: u64) -> bool {
+        self.kept_changed(id)
+    }
+
     fn tab_shown(&mut self, id: u64, cx: &mut Context<Self>) {
         self.drop_drag_if(|tab| tab != id);
         if let Some(view) = self.tab(id).map(|tab| tab.view.clone()) {
