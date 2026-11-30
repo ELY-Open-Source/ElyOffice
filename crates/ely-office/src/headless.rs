@@ -9,6 +9,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
         mpsc,
     },
+    time::Duration,
 };
 
 use ely_files::SaveError;
@@ -98,6 +99,8 @@ pub fn serve_in<H: Handler>(
             break;
         }
     }
+    drop(rx);
+    held.drain(Duration::from_secs(5));
     host.shutdown();
     drop(held);
     0
@@ -151,7 +154,16 @@ fn run_batch(host: &mut impl Handler, payload: &str) -> (Result<String, String>,
 
 /// Whether `app`'s desktop window currently holds `path`.
 pub fn gui_holds(app: AppId, path: &Path) -> io::Result<bool> {
-    let reply = match instance::ask(app, r#"["docs"]"#) {
+    let dir = ely_platform::data_dir(app).map_err(io::Error::other)?;
+    gui_holds_in(app, &dir, path)
+}
+
+/// Checks a desktop door in `dir` for `path`.
+pub(crate) fn gui_holds_in(app: AppId, dir: &Path, path: &Path) -> io::Result<bool> {
+    if !instance::is_running_in(dir)? {
+        return Ok(false);
+    }
+    let reply = match instance::ask_in(app, dir, r#"["docs"]"#) {
         Ok(reply) => reply,
         Err(error) if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused) => {
             return Ok(false);

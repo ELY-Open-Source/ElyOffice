@@ -335,12 +335,61 @@ fn ask_starting_headless(app: AppId, words: &[String]) -> Result<String, Fail> {
 
 /// Spawns `app`'s detached headless daemon (`--headless serve`).
 fn start_headless(app: AppId) -> io::Result<()> {
-    let mut command = Command::new(std::env::current_exe()?);
+    let exe = std::env::current_exe()?;
+    let pid = spawn_headless(&exe)?;
+    log::info!("{}: the command line started headless, pid {pid}", app.slug());
+    Ok(())
+}
+
+/// Spawns `--headless serve` without inheriting parent stdio pipes.
+#[cfg(windows)]
+fn spawn_headless(exe: &Path) -> io::Result<u32> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{
+            CREATE_NEW_PROCESS_GROUP, CreateProcessW, DETACHED_PROCESS, PROCESS_INFORMATION, STARTUPINFOW,
+        },
+    };
+    let app: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
+    let mut cmd: Vec<u16> = Vec::with_capacity(app.len() + 24);
+    cmd.push(b'"' as u16);
+    cmd.extend(exe.as_os_str().encode_wide());
+    cmd.extend("\" --headless serve\0".encode_utf16());
+    let mut startup: STARTUPINFOW = unsafe { std::mem::zeroed() };
+    startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
+    let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+    // Inherit no handles so parent pipes close cleanly.
+    let ok = unsafe {
+        CreateProcessW(
+            app.as_ptr(),
+            cmd.as_mut_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+            std::ptr::null(),
+            std::ptr::null(),
+            &startup,
+            &mut info,
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    unsafe {
+        CloseHandle(info.hThread);
+        CloseHandle(info.hProcess);
+    }
+    Ok(info.dwProcessId)
+}
+
+#[cfg(not(windows))]
+fn spawn_headless(exe: &Path) -> io::Result<u32> {
+    let mut command = Command::new(exe);
     command.args(["--headless", "serve"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     detach(&mut command);
-    let child = command.spawn()?;
-    log::info!("{}: the command line started headless, pid {}", app.slug(), child.id());
-    Ok(())
+    Ok(command.spawn()?.id())
 }
 
 /// Detaches a spawned background process from this terminal.

@@ -45,6 +45,7 @@ pub fn hold(app: AppId, launch: &Launch) -> io::Result<Start> {
 /// A held headless lock and door; drop cleans up.
 pub struct Headless {
     door: Option<Door>,
+    active: Option<door::InFlight>,
     dir: PathBuf,
     _lock: File,
 }
@@ -56,7 +57,15 @@ impl Headless {
         reply: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
     ) -> io::Result<()> {
         let door = self.door.take().ok_or_else(|| io::Error::other("headless door already served"))?;
-        door.serve(|_| false, reply)
+        self.active = Some(door.serve_tracked(|_| false, reply)?);
+        Ok(())
+    }
+
+    /// Waits for active request replies to finish writing.
+    pub fn drain(&self, timeout: Duration) {
+        if let Some(active) = &self.active {
+            active.drain(timeout);
+        }
     }
 }
 
@@ -81,7 +90,7 @@ pub fn hold_headless_in(app: AppId, dir: &Path) -> io::Result<Option<Headless>> 
     std::fs::create_dir_all(dir)?;
     let file = std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(dir.join("instance.lock"))?;
     match lock(&file)? {
-        None => Ok(Some(Headless { door: Some(Door::open(dir)?), dir: dir.to_path_buf(), _lock: file })),
+        None => Ok(Some(Headless { door: Some(Door::open(dir)?), active: None, dir: dir.to_path_buf(), _lock: file })),
         Some(holder) => {
             log::info!("{}: headless already running ({holder})", app.slug());
             Ok(None)
@@ -99,12 +108,36 @@ pub fn ask_headless_in(app: AppId, dir: &Path, request: &str) -> io::Result<Stri
     if !dir.join("instance.door").try_exists()? {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} headless is not running", app.name())));
     }
-    door::ask(dir, request)
+    door::ask_headless(dir, request)
 }
 
 /// Sends `request` to the running `app`; its answer.
 pub fn ask(app: AppId, request: &str) -> io::Result<String> {
     door::ask(&running(app)?, request)
+}
+
+/// Sends `request` to a running door in `dir`.
+pub fn ask_in(app: AppId, dir: &Path, request: &str) -> io::Result<String> {
+    if !dir.join("instance.door").try_exists()? {
+        return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} is not running", app.name())));
+    }
+    door::ask(dir, request)
+}
+
+/// Whether `app`'s desktop copy currently holds its lock.
+pub fn is_running(app: AppId) -> io::Result<bool> {
+    is_running_in(&crate::data_dir(app).map_err(io::Error::other)?)
+}
+
+/// Whether another process holds `dir`'s instance lock.
+pub fn is_running_in(dir: &Path) -> io::Result<bool> {
+    let path = dir.join("instance.lock");
+    let file = match std::fs::OpenOptions::new().write(true).open(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(io::Error::new(error.kind(), format!("{}: {error}", path.display()))),
+    };
+    Ok(lock(&file)?.is_some())
 }
 
 /// Hands `launch` to the running `app`, like a second start.
@@ -166,13 +199,7 @@ fn open_in(root: &Path, me: AppId) -> io::Result<Vec<AppId>> {
     let mut open = Vec::new();
     // Our own lock: probing it would drop it.
     for app in AppId::ALL.into_iter().filter(|app| *app != me) {
-        let path = root.join(app.slug()).join("instance.lock");
-        let file = match std::fs::OpenOptions::new().write(true).open(&path) {
-            Ok(file) => file,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(io::Error::new(error.kind(), format!("{}: {error}", path.display()))),
-        };
-        if lock(&file)?.is_some() {
+        if is_running_in(&root.join(app.slug()))? {
             open.push(app);
         }
     }

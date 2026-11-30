@@ -9,7 +9,7 @@ use std::{
 
 use ely_platform::{AppId, instance};
 
-use super::{Handler, dispatch, serve_in};
+use super::{Handler, dispatch, gui_holds_in, serve_in};
 
 #[derive(Default)]
 struct FakeHost {
@@ -129,4 +129,87 @@ fn serve_in_handles_requests_and_exits_cleanly_on_stop() {
     assert_eq!(ask(r#"["stop"]"#).expect("stop"), "");
     assert_eq!(daemon.join().expect("daemon joined"), 0);
     assert!(!dir.path().join("instance.door").exists(), "door removed after stop");
+}
+
+#[test]
+fn batch_ending_with_stop_delivers_large_reply_before_exit() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let serve_dir = dir.path().to_path_buf();
+    let daemon = thread::spawn(move || serve_in(AppId::Agent, Some(&serve_dir), || Ok(FakeHost::default())));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let ask = |req: &str| loop {
+        match instance::ask_headless_in(AppId::Agent, dir.path(), req) {
+            Ok(answer) => return Ok(answer),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(error) => return Err(error),
+        }
+    };
+    let big = "x".repeat(200_000);
+    let payload = serde_json::json!([
+        ["open", "/big.md"],
+        ["set", "/big.md", &big],
+        ["get", "/big.md"],
+        ["stop"]
+    ])
+    .to_string();
+    let req = serde_json::json!(["batch", payload]).to_string();
+    let raw = ask(&req).expect("batch reply arrived");
+    let results: Vec<String> = serde_json::from_str(&raw).expect("json array");
+    assert_eq!(results[2].len(), 200_000);
+    assert_eq!(daemon.join().expect("daemon joined"), 0);
+    assert!(!dir.path().join("instance.door").exists());
+}
+
+#[test]
+fn gui_holds_ignores_stale_door_and_detects_live_desktop() {
+    use std::io::BufRead as _;
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let held = dir.path().join("open.xlsx");
+    let other = dir.path().join("other.xlsx");
+    std::fs::write(&held, b"a").expect("file");
+    std::fs::write(&other, b"b").expect("file");
+
+    // Stale door pointing at an unrelated listener.
+    let unrelated = std::net::TcpListener::bind(("127.0.0.1", 0)).expect("listener");
+    let port = unrelated.local_addr().expect("addr").port();
+    std::fs::write(dir.path().join("instance.door"), format!("{port} 999999 {}\n", "aa".repeat(32))).expect("door");
+    assert!(!gui_holds_in(AppId::Table, dir.path(), &held).expect("stale ignored"));
+    drop(unrelated);
+
+    // Live desktop process holding lock and serving `docs`.
+    let mut desktop = std::process::Command::new(std::env::current_exe().expect("test exe"))
+        .args(["--exact", "headless::tests::fake_desktop_holder", "--nocapture"])
+        .env("ELY_FAKE_DESKTOP_DIR", dir.path())
+        .env("ELY_FAKE_DESKTOP_FILE", &held)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("desktop");
+    let mut lines = std::io::BufReader::new(desktop.stdout.take().expect("stdout")).lines();
+    assert!(lines.any(|line| line.expect("line").contains("DESKTOP_READY")));
+    assert!(gui_holds_in(AppId::Table, dir.path(), &held).expect("held detected"));
+    assert!(!gui_holds_in(AppId::Table, dir.path(), &other).expect("other free"));
+    drop(desktop.stdin.take());
+    assert!(desktop.wait().expect("exit").success());
+}
+
+#[test]
+fn fake_desktop_holder() {
+    let (Ok(dir), Ok(file)) = (std::env::var("ELY_FAKE_DESKTOP_DIR"), std::env::var("ELY_FAKE_DESKTOP_FILE")) else {
+        return;
+    };
+    let mut held = instance::hold_headless_in(AppId::Table, Path::new(&dir))
+        .expect("lock")
+        .expect("first holder");
+    let docs = crate::remote::files_json(&[file]);
+    held.serve(move |req| match req.as_str() {
+        r#"["docs"]"# => Ok(docs.clone()),
+        other => Err(format!("unexpected: {other}")),
+    })
+    .expect("served");
+    println!("DESKTOP_READY");
+    let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut Vec::new());
 }
