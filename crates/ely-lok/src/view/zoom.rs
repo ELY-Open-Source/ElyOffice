@@ -186,7 +186,8 @@ pub(super) fn fit_page_zoom(viewport: (f32, f32), page: (i32, i32)) -> Option<f3
     }
     let across = viewport.0 * TWIPS_PER_PIXEL / page.0 as f32;
     let down = viewport.1 * TWIPS_PER_PIXEL / page.1 as f32;
-    Some((across.min(down) * FIT_MARGIN).clamp(LEAST, MOST))
+    // A huge page fits whole; `zoom_at` limits what users set.
+    Some((across.min(down) * FIT_MARGIN).min(MOST))
 }
 
 #[cfg(test)]
@@ -213,6 +214,6 @@ mod tests {
         assert!(width_zoom > page_zoom);
         assert!((LEAST..=MOST).contains(&width_zoom));
         assert_eq!(fit_width_zoom(10000.0, 1000), Some(MOST));
-        assert_eq!(fit_page_zoom((50.0, 50.0), (50000, 50000)), Some(LEAST));
+        assert!(fit_page_zoom((50.0, 50.0), (50000, 50000)).is_some_and(|zoom| zoom < LEAST), "a huge page still fits");
     }
 }
