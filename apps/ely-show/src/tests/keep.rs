@@ -133,6 +133,8 @@ fn another_programs_comment_is_kept_and_never_written_over() {
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.current == 0));
     update(&mut cx, &deck, |deck, cx| deck.run_active("slide.delete", &[], cx));
     save_as(&mut cx, &again);
+    // The save waits for the delete before it starts.
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.session.state() == SaveState::Saved));
     assert!(std::fs::read(&again).expect("saved").ends_with(b"Theirs"), "theirs kept, not refused");
     settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.len() == 2));
     quiet(&cx, &deck);

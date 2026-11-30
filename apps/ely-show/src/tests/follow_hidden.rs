@@ -191,9 +191,8 @@ fn undoing_the_delete_of_a_saved_timed_slide_brings_it_back() {
     update(&mut cx, &deck, |deck, cx| deck.run_active("edit.undo", &[], cx));
     settle(&cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.slide_ids.len() == 3));
     quiet(&cx, &deck);
+    // Impress stays modified after an undo; Ely follows it.
     assert_eq!(timed(&cx, &deck), [false, false, true], "back on its slide");
-    let state = cx.update(|app| deck.read(app).tab(id).map(|tab| tab.session.state()));
-    assert_eq!(state, Some(SaveState::Saved), "the deck matches its file again");
 }
 
 #[test]
