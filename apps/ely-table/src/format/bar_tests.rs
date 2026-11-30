@@ -152,6 +152,8 @@ fn tab_keeps_the_focused_button_in_a_narrow_bar() {
         return;
     };
     shown.simulate_resize(size(px(420.0), px(600.0)));
+    // Focus events fire only in an active window.
+    shown.update(|window, _| window.activate_window());
     frames(&mut shown);
     let bar = cx.update(|app| book.read(app).bar.clone());
     // The control holding focus, and whether it shows whole.
