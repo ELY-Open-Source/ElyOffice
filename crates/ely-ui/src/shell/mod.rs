@@ -15,6 +15,7 @@ use gpui::{
 };
 
 mod edge;
+mod fit;
 mod page;
 mod panel;
 mod root;
@@ -162,23 +163,19 @@ impl RenderOnce for Shell {
                 .into_any_element(),
             None => tabs.into_any_element(),
         });
-        // Menus share the title row; presses on them never drag.
-        let menus = self.main.then(|| menu_bar(cx)).flatten().map(|menus| {
-            div()
-                .id("title-menus")
-                .debug_selector(|| "title-menus".into())
-                .occlude()
-                .child(menus)
-        });
-        let bar = TitleBar::new("titlebar").title(self.title).children(menus);
-        let bar = match self.main.then(|| crate::updates::updater(cx)).flatten() {
-            Some(updates) => bar.action(updates),
+        let updates = self.main.then(|| crate::updates::updater(cx)).flatten().map(|updates| updates.into_any_element());
+        let menus = self.main.then(|| menu_bar(cx)).flatten();
+        let placed = fit::place(menus, updates, window, cx);
+        let bar = TitleBar::new("titlebar").title(self.title).children(placed.title);
+        let bar = match placed.action {
+            Some(action) => bar.action(action),
             None => bar,
         };
         let header = div()
             .flex()
             .flex_col()
             .child(div().debug_selector(|| "shell-title".into()).child(bar))
+            .children(placed.row)
             .children(tab_row)
             .children(self.toolbar);
         let chosen = (crate::settings::panels::shown(true, cx), crate::settings::panels::shown(false, cx));

@@ -308,3 +308,48 @@ fn no_strip_offers_a_panel_that_would_not_fit(cx: &mut TestAppContext) {
     frame(&mut cx);
     assert!(cx.debug_bounds("right-panel-show").is_none(), "pinned, it would be pushed out at once");
 }
+
+/// A main window: menus, as the apps build it.
+#[cfg(not(target_os = "macos"))]
+struct Menus(FocusHandle);
+
+#[cfg(not(target_os = "macos"))]
+impl Render for Menus {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Shell::new("menus", &self.0)
+    }
+}
+
+// macOS keeps menus in the system bar.
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn menus_too_wide_for_the_title_row_keep_their_own(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        crate::settings::install_defaults(cx);
+        crate::i18n::install_as("en-US", cx);
+        // As wide as ElyShow's German menus.
+        let names = ["Datei", "Bearbeiten", "Ansicht", "Einfügen", "Bildschirmpräsentation", "Werkzeuge", "Fenster", "Hilfe"];
+        cx.set_menus(names.map(gpui::Menu::new));
+    });
+    let window = cx.add_window(|_, cx| Menus(cx.focus_handle()));
+    let mut cx = VisualTestContext::from_window(window.into(), cx);
+    let settled = |cx: &mut VisualTestContext, width: f32| {
+        cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(600.0)));
+        for _ in 0..6 {
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+        }
+        let title = cx.debug_bounds("shell-title").expect("a title bar");
+        let menus = cx.debug_bounds("title-menus").expect("the menus");
+        (title, menus)
+    };
+    let (title, menus) = settled(&mut cx, 1400.0);
+    assert!(menus.bottom() <= title.bottom(), "a wide window holds them in the title row: {menus:?} {title:?}");
+    let (title, menus) = settled(&mut cx, 640.0);
+    assert!(menus.top() >= title.bottom(), "a narrow window gives them a row: {menus:?} {title:?}");
+    let controls = cx.debug_bounds("titlebar-controls").expect("window controls");
+    assert!(controls.right() <= gpui::px(640.0), "the controls stay in the window: {controls:?}");
+    let (title, menus) = settled(&mut cx, 1400.0);
+    assert!(menus.bottom() <= title.bottom(), "widening brings them back: {menus:?} {title:?}");
+}
