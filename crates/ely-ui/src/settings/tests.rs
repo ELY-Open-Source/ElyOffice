@@ -5,10 +5,12 @@ use ely_platform::{
 };
 use gpui::TestAppContext;
 
-use super::{changed, window::SettingsView};
+use super::{ask, changed, window::SettingsView};
 
 /// A scratch root: gpui runs pending writes at test end.
-fn installed(cx: &mut TestAppContext) {
+fn installed(cx: &mut TestAppContext) -> std::sync::MutexGuard<'static, ()> {
+    // The shared file is one per process: tests take turns.
+    let turn = super::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let root = ely_platform::test_root();
     let shared = ely_platform::settings::Store::shared().unwrap();
     assert!(shared.path().starts_with(root), "{}", shared.path().display());
@@ -18,46 +20,47 @@ fn installed(cx: &mut TestAppContext) {
         crate::theme::install(cx);
         crate::i18n::install_as("en-US", cx);
     });
+    turn
 }
 
 #[gpui::test]
 fn a_change_on_disk_turns_the_theme_at_once(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     let dark = Shared { appearance: Appearance::Dark, ..Shared::default() };
-    cx.update(|cx| changed((dark, None), cx));
+    cx.update(|cx| changed(ask(cx), (dark, None), cx));
     cx.run_until_parked();
     cx.update(|cx| {
         assert_eq!(cx.global::<crate::theme::ThemeSettings>().appearance, Appearance::Dark);
         assert_eq!(cx.theme().mode(), Mode::Dark);
     });
     let light = Shared { appearance: Appearance::Light, ..Shared::default() };
-    cx.update(|cx| changed((light, None), cx));
+    cx.update(|cx| changed(ask(cx), (light, None), cx));
     cx.run_until_parked();
     cx.update(|cx| assert_eq!(cx.theme().mode(), Mode::Light));
 }
 
 #[gpui::test]
 fn the_interface_text_follows_the_settings(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     let own = cx.update(|cx| cx.theme().font_family.clone());
     let chosen = Shared { ui_font: "Georgia".into(), ui_text_size: 15, ..Shared::default() };
-    cx.update(|cx| changed((chosen, None), cx));
+    cx.update(|cx| changed(ask(cx), (chosen, None), cx));
     cx.update(|cx| {
         assert_eq!(cx.theme().font_family.as_ref(), "Georgia");
         assert_eq!(cx.theme().font_scale, 15.0 / 13.0);
     });
-    cx.update(|cx| changed((Shared::default(), None), cx));
+    cx.update(|cx| changed(ask(cx), (Shared::default(), None), cx));
     cx.update(|cx| assert_eq!((cx.theme().font_family.clone(), cx.theme().font_scale), (own, 1.0)));
 }
 
 #[gpui::test]
 fn scrollbars_stay_shown_when_chosen(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     cx.update(|cx| assert!(!cx.theme().scrollbars_shown, "they fade by default"));
     let shown = Shared { always_scrollbars: true, ..Shared::default() };
-    cx.update(|cx| changed((shown, None), cx));
+    cx.update(|cx| changed(ask(cx), (shown, None), cx));
     cx.update(|cx| assert!(cx.theme().scrollbars_shown));
-    cx.update(|cx| changed((Shared::default(), None), cx));
+    cx.update(|cx| changed(ask(cx), (Shared::default(), None), cx));
     cx.update(|cx| assert!(!cx.theme().scrollbars_shown));
 }
 
@@ -74,10 +77,10 @@ fn a_kept_text_size_applies_at_start(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_page_scrolls_to_its_last_row_at_the_largest_text(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     cx.update(crate::updates::offer_for_tests);
     let largest = Shared { ui_text_size: ely_platform::settings::UI_TEXT_SIZES.1, ..Shared::default() };
-    cx.update(|cx| changed((largest, None), cx));
+    cx.update(|cx| changed(ask(cx), (largest, None), cx));
     let settings = cx.add_window(|window, cx| SettingsView::new(AppId::Mark, window, cx));
     let mut shown = gpui::VisualTestContext::from_window(settings.into(), cx);
     let height = gpui::px(520.0);
@@ -128,7 +131,7 @@ fn press(shown: &mut gpui::VisualTestContext, size: u32) {
 
 #[gpui::test(iterations = 8)]
 fn the_latest_text_pick_is_kept_across_windows(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     // Only this test writes the shared file; starts bare.
     bare_shared();
     let mut shown = opened(cx);
@@ -220,7 +223,7 @@ fn choose(shown: &mut gpui::VisualTestContext, row: gpui::Bounds<gpui::Pixels>, 
 
 #[gpui::test]
 fn the_two_sided_row_picks_what_is_chosen(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     let two_sided = ely_platform::settings::TWO_SIDED;
     // Printer's, one, long, short; Mark opens on Doc's pick.
     for (app, steps, chosen) in [(AppId::Doc, 2, "long"), (AppId::Mark, 1, "short")] {
@@ -238,7 +241,7 @@ fn the_two_sided_row_picks_what_is_chosen(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn doc_and_pdf_offer_the_new_paper(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     for (app, offered) in [(AppId::Doc, true), (AppId::Pdf, true), (AppId::Table, false)] {
         let settings = cx.add_window(|window, cx| SettingsView::new(app, window, cx));
         let mut shown = gpui::VisualTestContext::from_window(settings.into(), cx);
@@ -259,7 +262,7 @@ fn doc_and_pdf_offer_the_new_paper(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_language_row_lists_each_language_to_pick(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     use ely_platform::settings::{LANGUAGE, LANGUAGES};
     // System first; each list opens on the waiting pick.
     for (tag, _) in LANGUAGES {
@@ -273,7 +276,7 @@ fn the_language_row_lists_each_language_to_pick(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn each_language_is_named_in_its_own_words(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     let mut system = Vec::new();
     // Only English and Chinese have had a native reader.
     for (locale, preview) in [("en-US", " (preview)"), ("zh-CN", "（预览）")] {
@@ -295,7 +298,7 @@ fn each_language_is_named_in_its_own_words(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn each_app_shows_its_own_sections(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     for (app, keys) in [
         (AppId::Doc, &["general", "documents", "storage", "diagnostics"][..]),
         (AppId::Pdf, &["general", "documents", "storage", "diagnostics"]),
@@ -338,7 +341,7 @@ fn below_title(cx: &mut TestAppContext, window: gpui::AnyWindowHandle) -> gpui::
 
 #[gpui::test]
 fn only_the_main_window_carries_menus_and_updates(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     cx.update(|cx| {
         let menus = crate::commands::menus(AppId::Mark, &crate::commands::OPENING, false, Vec::new(), cx);
         cx.set_menus(menus);
@@ -363,7 +366,7 @@ fn only_the_main_window_carries_menus_and_updates(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_status_names_this_version_and_the_check(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     use crate::updates::Checked;
     cx.update(|cx| {
         let line = |checked| super::window::status(AppId::Mark, &checked, cx).to_string();
@@ -385,7 +388,7 @@ fn check_button(cx: &mut TestAppContext) -> Option<gpui::Bounds<gpui::Pixels>> {
 
 #[gpui::test]
 fn only_an_installed_app_offers_a_check_and_a_click_starts_one(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     assert!(check_button(cx).is_none(), "a dev build has no check");
     // SAFETY: tests reading it want this unreachable server.
     unsafe {
@@ -428,7 +431,7 @@ fn fake_gits(dir: &std::path::Path) -> [std::path::PathBuf; 3] {
 
 #[gpui::test]
 fn a_refused_git_says_why_in_chinese_and_spanish(cx: &mut TestAppContext) {
-    installed(cx);
+    let _file = installed(cx);
     let dir = tempfile::tempdir().expect("a temp dir");
     let settings = cx.add_window(|window, cx| SettingsView::new(AppId::Tree, window, cx));
     for (locale, said) in [
@@ -456,7 +459,7 @@ fn a_refused_git_says_why_in_chinese_and_spanish(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_app_s_rows_join_the_documents_page(cx: &mut TestAppContext) {
     use gpui::{InteractiveElement as _, IntoElement as _, ParentElement as _};
-    installed(cx);
+    let _file = installed(cx);
     let row = |_: &gpui::App| vec![gpui::div().debug_selector(|| "app-row".into()).child("row").into_any_element()];
     cx.update(|cx| super::add_document_rows(std::rc::Rc::new(row), cx));
     let settings = cx.add_window(|window, cx| SettingsView::new(AppId::Mark, window, cx));
@@ -467,3 +470,16 @@ fn an_app_s_rows_join_the_documents_page(cx: &mut TestAppContext) {
     assert!(shown.debug_bounds("settings-two-sided").is_some(), "beside the shared ones");
 }
 
+
+#[gpui::test]
+fn an_older_reread_landing_last_changes_nothing(cx: &mut TestAppContext) {
+    let _file = installed(cx);
+    let paper = Shared { theme: ely_platform::settings::ThemePreset::Paper, ..Shared::default() };
+    let nordic = Shared { theme: ely_platform::settings::ThemePreset::Nordic, ..Shared::default() };
+    cx.update(|cx| {
+        let (older, newer) = (ask(cx), ask(cx));
+        changed(newer, (paper, None), cx);
+        changed(older, (nordic, None), cx);
+        assert_eq!(super::current(cx).theme, ely_platform::settings::ThemePreset::Paper, "the newer read stays");
+    });
+}

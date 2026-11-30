@@ -21,7 +21,8 @@ use crate::{i18n::text, theme::presets};
 /// Adds scope, appearance and theme swatch rows to `section`.
 pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSection {
     let own = app_theme::current(cx);
-    let (preset, appearance) = app_theme::effective(cx);
+    // Picks still being written show, and are what gets copied.
+    let (preset, appearance) = app_theme::shown(cx);
     let individual = own.is_some();
 
     let scope = SegmentedControl::new("settings-theme-scope", if individual { "app" } else { "all" })
@@ -29,7 +30,7 @@ pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSe
         .segment("app", text(cx, "settings.theme.scope.app", &[("app", app.name())]), None)
         .on_change(move |chosen, _, cx| {
             if chosen.as_ref() == "app" {
-                let (preset, appearance) = app_theme::effective(cx);
+                let (preset, appearance) = app_theme::shown(cx);
                 app_theme::set(Some(AppTheme { preset, appearance }), cx);
             } else {
                 app_theme::set(None, cx);
@@ -166,7 +167,7 @@ mod tests {
     #[gpui::test]
     fn theme_picker_applies_to_all_apps_or_individually(cx: &mut TestAppContext) {
         let _root = ely_platform::test_root();
-        let _turn = crate::settings::THEME_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update(|cx| {
             ely_gpui_component::init_for_tests(cx);
             super::super::install_defaults(cx);

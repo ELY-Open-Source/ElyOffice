@@ -25,7 +25,7 @@ fn on_disk() -> Option<Value> {
 #[gpui::test]
 fn the_last_theme_picked_is_the_one_kept_and_quitting_waits(cx: &mut TestAppContext) {
     let _root = ely_platform::test_root();
-    let _turn = crate::settings::THEME_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
@@ -65,7 +65,7 @@ fn until(a: &mut TestAppContext, b: &mut TestAppContext, done: impl Fn(&mut Test
 #[gpui::test]
 fn another_app_follows_the_shared_theme_unless_it_keeps_its_own(a: &mut TestAppContext, b: &mut TestAppContext) {
     let _root = ely_platform::test_root();
-    let _turn = crate::settings::THEME_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     for (cx, app) in [(&mut *a, AppId::Doc), (&mut *b, AppId::Table)] {
         // The file watcher runs on its own thread.
         cx.executor().allow_parking();
@@ -85,4 +85,27 @@ fn another_app_follows_the_shared_theme_unless_it_keeps_its_own(a: &mut TestAppC
     assert_eq!(shared(b), ThemePreset::Paper, "its own theme stays");
     b.update(|cx| crate::settings::app_theme::set(None, cx));
     until(a, b, |b| shared(b) == ThemePreset::Graphite);
+}
+
+#[gpui::test]
+fn going_individual_while_a_pick_waits_keeps_that_pick(cx: &mut TestAppContext) {
+    let _root = ely_platform::test_root();
+    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        crate::settings::install_defaults(cx);
+        crate::theme::install(cx);
+    });
+    let go = gate(cx);
+    cx.update(|cx| {
+        crate::settings::picks::pick(THEME, ThemePreset::Sage.word().into(), cx);
+        crate::settings::picks::pick(ely_platform::settings::APPEARANCE, Value::from("dark"), cx);
+        // As the scope control does: copy what shows.
+        let (preset, appearance) = crate::settings::app_theme::shown(cx);
+        crate::settings::app_theme::set(Some(AppTheme { preset, appearance }), cx);
+        let own = crate::settings::app_theme::current(cx).expect("its own theme");
+        assert_eq!((own.preset, own.appearance), (ThemePreset::Sage, Appearance::Dark));
+    });
+    go.send(()).expect("the gate waits");
+    cx.run_until_parked();
 }

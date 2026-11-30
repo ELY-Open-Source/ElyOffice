@@ -10,14 +10,17 @@ use std::{
 
 use ely_platform::{
     AppId,
-    settings::{APP_THEME, AppTheme, Appearance, Store, ThemePreset},
+    settings::{APP_THEME, APPEARANCE, AppTheme, Appearance, Store, THEME, ThemePreset},
 };
 use gpui::{App, AsyncApp, Global};
 use serde_json::Value;
 
 struct AppThemeState {
     store: Option<Store>,
-    choice: Option<AppTheme>,
+    /// What the file holds.
+    saved: Option<AppTheme>,
+    /// A choice not yet written; a failure drops it.
+    pending: Option<Option<AppTheme>>,
     turns: Arc<AtomicU64>,
 }
 
@@ -40,26 +43,31 @@ pub(super) fn install(app: AppId, cx: &mut App) {
             .insert(super::APP_THEME_KEY, error.to_string().into());
         None
     });
-    cx.set_global(AppThemeState {
-        store: store.ok(),
-        choice,
-        turns: Arc::default(),
-    });
+    cx.set_global(AppThemeState { store: store.ok(), saved: choice, pending: None, turns: Arc::default() });
 }
 
 /// Defaults with no override, for tests.
 #[cfg(any(test, feature = "test-support"))]
 pub(super) fn install_defaults(cx: &mut App) {
-    cx.set_global(AppThemeState {
-        store: None,
-        choice: None,
-        turns: Arc::default(),
-    });
+    cx.set_global(AppThemeState { store: None, saved: None, pending: None, turns: Arc::default() });
 }
 
-/// This app's own theme override, if any.
+/// This app's own theme override: the pending one, else saved.
 pub fn current(cx: &App) -> Option<AppTheme> {
-    cx.try_global::<AppThemeState>().and_then(|state| state.choice)
+    cx.try_global::<AppThemeState>().and_then(|state| state.pending.unwrap_or(state.saved))
+}
+
+/// What the controls show: shared picks still waiting count.
+pub(super) fn shown(cx: &App) -> (ThemePreset, Appearance) {
+    if let Some(own) = current(cx) {
+        return (own.preset, own.appearance);
+    }
+    let (theme, appearance) = effective(cx);
+    let waiting = |key| super::picks::waiting(key, cx).and_then(|word| word.as_str().map(str::to_owned));
+    (
+        waiting(THEME).and_then(|word| ThemePreset::of(&word)).unwrap_or(theme),
+        waiting(APPEARANCE).and_then(|word| Appearance::ALL.into_iter().find(|(_, name)| *name == word)).map_or(appearance, |(mode, _)| mode),
+    )
 }
 
 /// Active preset and appearance: app override, else shared.
@@ -77,16 +85,18 @@ pub fn effective(cx: &App) -> (ThemePreset, Appearance) {
 pub fn set(choice: Option<AppTheme>, cx: &mut App) {
     let (store, turns, asked) = {
         let state = cx.global_mut::<AppThemeState>();
-        if state.choice == choice {
+        if state.pending.unwrap_or(state.saved) == choice {
             return;
         }
-        state.choice = choice;
+        state.pending = Some(choice);
         let asked = state.turns.fetch_add(1, Ordering::SeqCst) + 1;
         (state.store.clone(), Arc::clone(&state.turns), asked)
     };
     crate::theme::settings_changed(cx);
     cx.refresh_windows();
     let Some(store) = store else {
+        let state = cx.global_mut::<AppThemeState>();
+        (state.saved, state.pending) = (choice, None);
         return;
     };
     let value = choice.map_or(Value::Null, AppTheme::to_value);
@@ -105,6 +115,13 @@ pub fn set(choice: Option<AppTheme>, cx: &mut App) {
         cx.update(|cx| {
             if check.load(Ordering::SeqCst) != asked {
                 return;
+            }
+            let state = cx.global_mut::<AppThemeState>();
+            state.pending = None;
+            match &written {
+                Ok(_) => state.saved = choice,
+                // Back to the saved override; the theme follows.
+                Err(_) => crate::theme::settings_changed(cx),
             }
             super::unsaved(super::APP_THEME_KEY, written.err().map(|error| error.to_string().into()), cx);
         });
@@ -148,5 +165,34 @@ mod tests {
         cx.run_until_parked();
         let fields = store.read().expect("reads cleared");
         assert_eq!(AppTheme::parse(fields.get(APP_THEME)).expect("parses null"), None);
+    }
+
+    #[gpui::test]
+    fn a_failed_override_falls_back_and_can_be_tried_again(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        // A folder where the file goes: writing fails.
+        let broken = Store::at(dir.path().to_path_buf());
+        let own = AppTheme { preset: ThemePreset::Indigo, appearance: Appearance::Light };
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            super::super::install_defaults(cx);
+            crate::theme::install(cx);
+            cx.global_mut::<super::AppThemeState>().store = Some(broken);
+            super::set(Some(own), cx);
+            assert_eq!(super::current(cx), Some(own), "shown while it is written");
+        });
+        cx.run_until_parked();
+        cx.update(|cx| {
+            assert_eq!(super::current(cx), None, "back to what the file holds");
+            assert!(cx.global::<super::super::Current>().unsaved.contains_key(super::super::APP_THEME_KEY), "the failure shows");
+            let mended = Store::at(dir.path().join("settings.json"));
+            cx.global_mut::<super::AppThemeState>().store = Some(mended);
+            super::set(Some(own), cx);
+        });
+        cx.run_until_parked();
+        cx.update(|cx| {
+            assert_eq!(super::current(cx), Some(own), "the same choice again is written");
+            assert!(!cx.global::<super::super::Current>().unsaved.contains_key(super::super::APP_THEME_KEY));
+        });
     }
 }

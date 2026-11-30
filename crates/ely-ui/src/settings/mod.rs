@@ -36,9 +36,25 @@ pub use window::open;
 
 const SETTLE: Duration = Duration::from_millis(150);
 
-/// Tests writing the shared theme take turns.
+/// Tests touching the shared settings file take turns.
 #[cfg(test)]
-pub(crate) static THEME_FILE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static SHARED_FILE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Rereads asked, and the newest one taken.
+#[derive(Default)]
+struct Rereads {
+    asked: u64,
+    taken: u64,
+}
+
+impl Global for Rereads {}
+
+/// A number for a reread begun now.
+fn ask(cx: &mut App) -> u64 {
+    let rereads = cx.default_global::<Rereads>();
+    rereads.asked += 1;
+    rereads.asked
+}
 
 /// The settings in force, why reading failed, why saving failed.
 pub struct Current {
@@ -124,15 +140,23 @@ fn follow(cx: &mut App) -> std::io::Result<()> {
         while changes.next().await.is_some() {
             cx.background_executor().timer(SETTLE).await;
             while changes.try_recv().is_ok() {}
+            let asked = cx.update(ask);
             let read = cx.background_executor().spawn(async { read() }).await;
-            cx.update(|cx| changed(read, cx));
+            cx.update(|cx| changed(asked, read, cx));
         }
     })
     .detach();
     Ok(())
 }
 
-fn changed((shared, error): (Shared, Option<SharedString>), cx: &mut App) {
+/// Takes reread `asked`, unless a newer one was taken.
+fn changed(asked: u64, (shared, error): (Shared, Option<SharedString>), cx: &mut App) {
+    let rereads = cx.default_global::<Rereads>();
+    // A read begun later saw every write before it.
+    if asked <= rereads.taken {
+        return log::info!("settings: an older reread is dropped");
+    }
+    rereads.taken = asked;
     let current = cx.global::<Current>();
     if current.shared == shared && current.error == error {
         return;
@@ -187,9 +211,10 @@ pub(crate) fn saved(key: &'static str, value: Value, turn: Option<Turn>, cx: &mu
     }, cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
         let Some(written) = write.await else { return false };
+        let asked = cx.update(ask);
         let read = cx.background_executor().spawn(async { read() }).await;
         cx.update(|cx| {
-            changed(read, cx);
+            changed(asked, read, cx);
             let ok = matches!(written, Ok(true));
             // Only the latest choice's outcome shows.
             if current.is_none_or(|(latest, asked)| latest.load(Ordering::SeqCst) == asked) {
