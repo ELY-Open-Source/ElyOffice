@@ -5,6 +5,7 @@ use super::*;
 mod analysis;
 mod backgrounds;
 mod markdown;
+mod marks;
 mod chart_place;
 mod autospace;
 mod tabs;
