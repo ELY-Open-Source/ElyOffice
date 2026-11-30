@@ -22,8 +22,8 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
     three_slides(&mut cx, &deck);
     update(&mut cx, &deck, |deck, cx| {
         let tab = deck.core.active().expect("a tab");
-        let all: Vec<String> = deck.tab(tab).expect("the tab").extra.slides.list.iter().map(|slide| slide.hash.clone()).collect();
-        let last = all[2].clone();
+        let all: Vec<u64> = deck.tab(tab).expect("the tab").extra.slide_ids.to_vec();
+        let last = all[2];
         deck.set_timer(tab, all, Some(Duration::from_secs(60)), (Spot::Top, None, Alarm::QUIET), cx);
         deck.set_timer(tab, vec![last], Some(Duration::from_secs(5)), (Spot::Corner, None, Alarm::QUIET), cx);
         deck.start_show(false, cx);
@@ -60,7 +60,7 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
     let (timer, clocks) = cx.update(|app| {
         let deck = deck.read(app);
         let extra = &deck.tab(deck.core.active().expect("a tab")).expect("the tab").extra;
-        let name = &extra.slides.list[2].hash;
+        let name = &extra.slide_ids[2];
         (extra.timers[name], extra.clocks.clone().expect("clocks"))
     });
     let shown = |cx: &TestAppContext| {
@@ -71,13 +71,13 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
     assert_eq!(shown(&cx).text, "0:03");
     update(&mut cx, &deck, |deck, cx| {
         let tab = deck.core.active().expect("a tab");
-        let name = deck.tab(tab).expect("the tab").extra.slides.list[2].hash.clone();
-        deck.drag_timer(tab, &name, (0.25, 0.75), cx);
+        let name = deck.tab(tab).expect("the tab").extra.slide_ids[2];
+        deck.drag_timer(tab, name, (0.25, 0.75), cx);
     });
     let moved = cx.update(|app| {
         let deck = deck.read(app);
         let extra = &deck.tab(deck.core.active().expect("a tab")).expect("the tab").extra;
-        extra.timers[&extra.slides.list[2].hash]
+        extra.timers[&extra.slide_ids[2]]
     });
     assert_eq!((moved.id, moved.at), (timer.id, Some((0.25, 0.75))));
     assert_eq!(shown(&cx).text, "0:03", "moving keeps the clock");
@@ -89,8 +89,8 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
         cx.update(|app| {
             deck.update(app, |deck, cx| {
                 let tab = deck.core.active().expect("a tab");
-                let name = deck.tab(tab).expect("the tab").extra.slides.list[2].hash.clone();
-                deck.set_timer(tab, vec![name.clone()], length.map(Duration::from_secs), (Spot::Corner, None, Alarm::QUIET), cx);
+                let name = deck.tab(tab).expect("the tab").extra.slide_ids[2];
+                deck.set_timer(tab, vec![name], length.map(Duration::from_secs), (Spot::Corner, None, Alarm::QUIET), cx);
                 deck.tab(tab).expect("the tab").extra.timers.get(&name).copied()
             })
         })
@@ -125,15 +125,15 @@ fn the_focus_swaps_in_the_editor_for_good_and_in_a_show_for_itself() {
     let kept = |cx: &TestAppContext| {
         cx.update(|app| {
             let tab = deck.read(app).active_tab().expect("a tab");
-            tab.extra.timers[&tab.extra.slides.list[0].hash].ahead
+            tab.extra.timers[&tab.extra.slide_ids[0]].ahead
         })
     };
     update(&mut cx, &deck, |deck, cx| {
         let tab = deck.core.active().expect("a tab");
-        let name = deck.tab(tab).expect("the tab").extra.slides.list[0].hash.clone();
+        let name = deck.tab(tab).expect("the tab").extra.slide_ids[0];
         let minute = Some(Duration::from_secs(60));
-        deck.set_timer(tab, vec![name.clone()], minute, (Spot::Top, None, Alarm::QUIET), cx);
-        deck.swap_focus(tab, &name, cx);
+        deck.set_timer(tab, vec![name], minute, (Spot::Top, None, Alarm::QUIET), cx);
+        deck.swap_focus(tab, name, cx);
         // Editing the countdown keeps its focus.
         deck.set_timer(tab, vec![name], minute, (Spot::Corner, None, Alarm::QUIET), cx);
         deck.start_show(false, cx);
@@ -160,7 +160,7 @@ fn the_focus_swaps_in_the_editor_for_good_and_in_a_show_for_itself() {
 fn timed(cx: &TestAppContext, deck: &gpui::Entity<crate::deck::Deck>) -> Vec<bool> {
     cx.update(|app| {
         let tab = deck.read(app).active_tab().expect("a tab");
-        tab.extra.slides.list.iter().map(|slide| tab.extra.timers.contains_key(&slide.hash)).collect()
+        tab.extra.slide_ids.iter().map(|slide| tab.extra.timers.contains_key(slide)).collect()
     })
 }
 
@@ -173,15 +173,15 @@ fn a_countdown_follows_its_slide_through_a_move_and_a_save() {
         return;
     };
     three_slides(&mut cx, &deck);
-    let third = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slides.list[2].hash.clone());
+    let third = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.slide_ids[2]);
     update(&mut cx, &deck, |deck, cx| {
         let tab = deck.core.active().expect("a tab");
-        deck.set_timer(tab, vec![third.clone()], Some(Duration::from_secs(60)), (Spot::Top, None, Alarm::QUIET), cx);
+        deck.set_timer(tab, vec![third], Some(Duration::from_secs(60)), (Spot::Top, None, Alarm::QUIET), cx);
         // The third slide shows; it goes first.
         deck.run_active("slide.first", &[], cx);
     });
     quiet(&cx, &deck);
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list[0].hash == third));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slide_ids.first() == Some(&third)));
     assert_eq!(timed(&cx, &deck), [true, false, false], "the countdown went first with its slide");
     // A new slide goes ahead of it, then away.
     let count = |app: &gpui::App| deck.read(app).active_tab().map_or(0, |tab| tab.extra.slides.list.len());

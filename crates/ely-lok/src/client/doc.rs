@@ -51,8 +51,6 @@ pub struct Pdf {
 pub struct Sheet {
     pub name: String,
     pub visible: bool,
-    /// The kernel's id; moves keep it, copies get new ones.
-    pub hash: String,
 }
 
 /// The sheets of a spreadsheet and the shown one.
@@ -79,10 +77,17 @@ impl Doc {
                     Some(0) => false,
                     _ => return Err(io::Error::other(format!("no visibility: {info}"))),
                 };
-                Ok(Sheet { name, visible, hash: unpack.str()? })
+                Ok(Sheet { name, visible })
             })
             .collect::<io::Result<_>>()?;
         Ok(Sheets { current, list })
+    }
+
+    /// A deck's normal slides' kernel ids; moves keep them.
+    pub fn slide_ids(&self, worker: &mut Worker) -> io::Result<Vec<u64>> {
+        let payload = worker.request(tag::SLIDE_IDS, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
+        let mut unpack = Unpack::new(&payload);
+        (0..unpack.u64()?).map(|_| unpack.u64()).collect()
     }
 
     /// Tells the kernel the shown area and the tile scale.

@@ -63,7 +63,7 @@ pub(super) fn export<H: Saving>(
             };
             let bytes = files::kernel_bytes::<H::Engine>(worker, doc, &work, format, closing)?;
             let bytes = match finish {
-                Some(finish) => finish(bytes)?,
+                Some(finish) => finish(worker, doc, bytes)?,
                 None => bytes,
             };
             Ok(Ok((bytes, H::Engine::history(worker, doc)?, lost)))

@@ -139,7 +139,7 @@ fn a_linked_slide_is_followed_while_editing_until_unlinked() {
         update(cx, &deck, |deck, cx| {
             let tab = deck.core.active().expect("a tab");
             let extra = &mut deck.tab_mut(tab).expect("the tab").extra;
-            let name = extra.slides.list[extra.slides.current].hash.clone();
+            let name = extra.slide_ids[extra.slides.current];
             match to {
                 Some(to) => extra.scoreboards.insert(name, to),
                 None => extra.scoreboards.remove(&name),
@@ -170,8 +170,7 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
     let (tab, names) = cx.update(|app| {
         let deck = deck.read(app);
         let tab = deck.core.active().expect("a tab");
-        let slides = &deck.tab(tab).expect("the tab").extra.slides.list;
-        (tab, slides.iter().map(|slide| slide.hash.clone()).collect::<Vec<_>>())
+        (tab, deck.tab(tab).expect("the tab").extra.slide_ids.clone())
     });
     // The shown slide's object count, once read.
     let shows = |cx: &TestAppContext, part: usize, count: usize| {
@@ -216,7 +215,7 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
     }
     update(&mut cx, &deck, |deck, cx| deck.object_command("draw.text", &["true"], cx));
     shows(&cx, 0, 1);
-    let first = vec![names[0].clone()];
+    let first = vec![names[0]];
     update(&mut cx, &deck, |deck, cx| deck.link_scores(read_of(deck, tab), first, source("Second").expect("a source"), steady, cx));
     settle(&cx, |app| {
         let links = &deck.read(app).tab(tab).expect("the tab").extra.scoreboards;
@@ -226,11 +225,11 @@ fn linking_empties_each_new_slide_and_keeps_later_additions() {
 }
 
 /// Tab `tab`, its last read and that read's slides.
-fn read_of(deck: &crate::deck::Deck, tab: u64) -> (u64, ely_lok::Doc, Vec<String>) {
+fn read_of(deck: &crate::deck::Deck, tab: u64) -> (u64, ely_lok::Doc, Vec<u64>) {
     use ely_office::prelude::*;
 
     let extra = &deck.tab(tab).expect("the tab").extra;
-    let slides = extra.slides.list.iter().map(|slide| slide.hash.clone()).collect();
+    let slides = extra.slide_ids.to_vec();
     (tab, extra.read_at.clone().expect("a read"), slides)
 }
 
@@ -266,7 +265,7 @@ fn linking_from_a_read_the_deck_moved_past_clears_nothing_and_says_so() {
         count(&mut cx, 0);
         let (opened, second) = cx.update(|app| {
             let deck = deck.read(app);
-            (read_of(deck, tab), deck.tab(tab).expect("the tab").extra.slides.list[1].hash.clone())
+            (read_of(deck, tab), deck.tab(tab).expect("the tab").extra.slide_ids[1])
         });
         // The last round's toast times out first.
         settle(&cx, |app| refused(app) == 0);
@@ -320,8 +319,8 @@ fn scoreboard_choice_after_a_move(pick: Option<usize>) -> bool {
     // Linked to one sheet; the dialog offers another.
     let shown = update_with(&mut cx, &deck, |deck| {
         let extra = &mut deck.tab_mut(tab).expect("the tab").extra;
-        let name = extra.slides.list[1].hash.clone();
-        extra.scoreboards.insert(name.clone(), source("First").expect("a source"));
+        let name = extra.slide_ids[1];
+        extra.scoreboards.insert(name, source("First").expect("a source"));
         name
     });
     update(&mut cx, &deck, |deck, cx| {

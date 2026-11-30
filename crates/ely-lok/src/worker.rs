@@ -217,6 +217,7 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         tag::PAINT_PART => input::part_painted(unpack),
         tag::SLIDE_LAYERS => slides::slide_layers(unpack),
         tag::SLIDE_LAYER => slides::slide_layer(unpack),
+        tag::SLIDE_IDS => slides::slide_ids(unpack),
         tag::VERIFY => unpack
             .str()
             .and_then(|url| verify(lok, &url))
@@ -428,7 +429,7 @@ fn sheets(doc: &Document) -> io::Result<Vec<u8>> {
         .u64(current)
         .u64(u64::try_from(count).map_err(|_| unread("part count"))?);
     for part in 0..count {
-        pack = pack.str(&doc.part_name(part)?).str(&doc.part_info(part)?).str(&doc.part_hash(part)?);
+        pack = pack.str(&doc.part_name(part)?).str(&doc.part_info(part)?);
     }
     Ok(pack.bytes())
 }

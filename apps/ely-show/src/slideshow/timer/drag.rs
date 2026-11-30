@@ -12,6 +12,8 @@ const SPARE: f32 = 0.015;
 /// A countdown held by the mouse.
 #[derive(Clone, Default)]
 pub struct Drag {
+    /// The kernel id of the slide the clock is on.
+    pub slide: u64,
     /// Where the clock was last drawn.
     pub drawn: Rc<Cell<Bounds<Pixels>>>,
     /// From the clock's middle to the pointer.
@@ -19,6 +21,11 @@ pub struct Drag {
 }
 
 impl Drag {
+    /// A drag of the clock on slide `slide`.
+    pub fn on(slide: u64) -> Self {
+        Drag { slide, ..Drag::default() }
+    }
+
     /// The drag starts, the pointer `offset` into the clock.
     pub fn hold(&self, offset: Point<Pixels>) {
         let Size { width, height } = self.drawn.get().size;
@@ -57,7 +64,8 @@ mod tests {
 
     #[test]
     fn a_dragged_clock_follows_its_grip_and_stays_on_the_slide() {
-        let drag = Drag::default();
+        let drag = Drag::on(7);
+        assert_eq!(drag.slide, 7, "a drag keeps its slide");
         drag.drawn.set(Bounds::new(point(px(0.0), px(0.0)), size(px(200.0), px(100.0))));
         drag.hold(point(px(150.0), px(50.0)));
         let slide = Bounds::new(point(px(10.0), px(20.0)), size(px(1000.0), px(500.0)));

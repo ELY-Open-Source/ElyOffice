@@ -21,7 +21,7 @@ impl Deck {
         let editing = self.active_tab().filter(|tab| self.show.is_none() && !tab.extra.masters);
         let slides: Vec<_> = editing.map_or_else(Vec::new, |tab| {
             let held = &tab.extra.scoreboards;
-            tab.extra.slides.list.iter().map(|slide| held.get(&slide.hash).cloned()).collect()
+            tab.extra.slide_ids.iter().map(|slide| held.get(slide).cloned()).collect()
         });
         if self.board.as_ref().is_some_and(|board| board.follows(&slides)) {
             return;
@@ -41,8 +41,8 @@ impl Deck {
         self.follow_slides(ask_table, cx);
         let tab = self.active_tab()?;
         let part = tab.extra.slides.current;
-        let slide = tab.extra.slides.list.get(part).filter(|_| !tab.extra.masters)?;
-        let timed = tab.extra.timers.get(&slide.hash).copied().zip(tab.extra.clocks.clone());
+        let slide = *tab.extra.slide_ids.get(part).filter(|_| !tab.extra.masters)?;
+        let timed = tab.extra.timers.get(&slide).copied().zip(tab.extra.clocks.clone());
         let board = self.board.as_ref().filter(|board| board.linked(part));
         if board.is_none() && timed.is_none() {
             return None;
@@ -65,22 +65,22 @@ impl Deck {
             let (reset, edit) = (Deck::text(cx, "show.timer.reset", &[]), Deck::text(cx, "show.timer.edit", &[]));
             let run = Deck::text(cx, face.phase.run_key(), &[]);
             let swap = board.map(|_| {
-                let (deck, id, name) = (cx.entity(), tab.id, slide.hash.clone());
-                let act: Act = Rc::new(move |_, cx| deck.update(cx, |deck, cx| deck.swap_focus(id, &name, cx)));
+                let (deck, id) = (cx.entity(), tab.id);
+                let act: Act = Rc::new(move |_, cx| deck.update(cx, |deck, cx| deck.swap_focus(id, slide, cx)));
                 (Deck::text(cx, face.focus_key(), &[]), act)
             });
-            (face, Hand { clocks, timer, run, reset, swap, edit: Some((edit, ask as _)) })
+            (face, Hand { clocks, timer, run, reset, swap, edit: Some((edit, ask as _, slide)) })
         });
         // Fades while an object is picked, to show it.
         let picked = tab.extra.objects.as_ref().is_some_and(|objects| objects.selection.is_some());
         let card = div().absolute().inset_0().when(picked, |card| card.opacity(PICKED)).children(overlays(board, face, part, size, cx));
-        let name = tab.extra.slides.list.get(part)?.hash.clone();
         let (id, deck) = (tab.id, cx.entity());
         let slide = div()
             .id("show-slide-overlays")
             .on_drag_move::<Drag>(move |event, _, cx| {
-                let at = event.drag(cx).middle(event.event.position, event.bounds);
-                deck.update(cx, |deck, cx| deck.drag_timer(id, &name, at, cx));
+                let drag = event.drag(cx);
+                let (slide, at) = (drag.slide, drag.middle(event.event.position, event.bounds));
+                deck.update(cx, |deck, cx| deck.drag_timer(id, slide, at, cx));
             })
             .absolute()
             .left(from.x)

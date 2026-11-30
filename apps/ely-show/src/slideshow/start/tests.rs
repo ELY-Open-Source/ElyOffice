@@ -34,8 +34,9 @@ fn the_kernels_copy_gives_each_slide_its_links() {
         let deck = deck.read(app);
         let tab = deck.active_tab().expect("a tab");
         let mut worker = deck.core.worker.lock().expect("the worker lock");
-        let (_, doc, slides, links) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
+        let (_, doc, slides, links, ids) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
         worker.close_doc(doc).expect("the copy closes");
+        assert_eq!(ids.len(), 3, "one id a slide");
         (slides, links)
     });
     let goes: Vec<Vec<(i64, Goto)>> =
@@ -86,9 +87,9 @@ fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
         let deck = deck.read(app);
         let tab = deck.active_tab().expect("a tab");
         let mut worker = deck.core.worker.lock().expect("the worker lock");
-        let (_, doc, slides, links) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
+        let (_, doc, slides, links, ids) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
         let (audience, seen) = (Some(DisplayId::new(2)), crate::slideshow::screen::unplugs(app));
-        super::Starting { tab: tab.id, slides: slides.into(), links: links.into(), first: 0, doc, copy: path.clone(), audience, seen, presenter: false }
+        super::Starting { tab: tab.id, slides: slides.into(), links: links.into(), first: 0, ids, doc, copy: path.clone(), audience, seen, presenter: false }
     });
     // A new screen takes the unplugged one's number.
     cx.simulate_display_removed(DisplayId::new(2));

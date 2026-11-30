@@ -91,7 +91,7 @@ pub trait Host: Sized + 'static {
     fn core(&self) -> &Core<Self>;
     fn core_mut(&mut self) -> &mut Core<Self>;
     /// What the app adds to a save of tab `id`.
-    fn finishing(&mut self, _id: u64, _format: &str, _: &mut Context<Self>) -> Option<Finish> {
+    fn finishing(&mut self, _id: u64, _format: &str, _: &mut Context<Self>) -> Option<Finish<Self>> {
         None
     }
     /// Tab `id`'s save, as `finishing` made it, reached the disk.
@@ -132,8 +132,8 @@ pub trait Host: Sized + 'static {
     }
 }
 
-/// Changes a save's bytes off the window.
-pub type Finish = Box<dyn FnOnce(Vec<u8>) -> std::io::Result<Vec<u8>> + Send>;
+/// Rewrites saved bytes in the export's worker step.
+pub type Finish<H> = Box<dyn FnOnce(&mut WorkerOf<H>, &DocOf<H>, Vec<u8>) -> std::io::Result<Vec<u8>> + Send>;
 
 /// The view type of host `H`'s engine.
 pub type View<H> = <<H as Host>::Engine as Engine>::View;

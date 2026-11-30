@@ -21,8 +21,8 @@ pub struct Picking {
     /// The read the slides below came from.
     read: ely_lok::Doc,
     /// The slide's kernel id, and its number from one.
-    slide: (String, usize),
-    slides: Vec<String>,
+    slide: (u64, usize),
+    slides: Vec<u64>,
     found: Vec<Source>,
     pub(crate) picked: Option<usize>,
 }
@@ -56,23 +56,22 @@ impl Deck {
     pub(crate) fn offer_scores(&mut self, (tab, asked): (u64, u64), found: Vec<Source>, cx: &mut Context<Self>) {
         self.read_for_dialog(
             (tab, asked),
-            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, doc.sheets(worker)?)),
+            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, (doc.sheets(worker)?.current, doc.slide_ids(worker)?))),
             move |deck, (read, (masters, sheets)), _, cx| deck.offer_scoreboard(tab, found, (read, masters, sheets), cx),
             cx,
         );
     }
 
-    fn offer_scoreboard(&mut self, tab: u64, found: Vec<Source>, (read, masters, sheets): (ely_lok::Doc, bool, ely_lok::Sheets), cx: &mut Context<Self>) {
+    fn offer_scoreboard(&mut self, tab: u64, found: Vec<Source>, (read, masters, (current, ids)): (ely_lok::Doc, bool, (usize, Vec<u64>)), cx: &mut Context<Self>) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
         // Masters never play.
-        let current = sheets.current;
-        let Some(slide) = sheets.list.get(current).filter(|_| !masters) else {
+        let Some(&slide) = ids.get(current).filter(|_| !masters) else {
             let text = Deck::text(cx, "show.score.master", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
-        let held = extra.scoreboards.get(&slide.hash);
+        let held = extra.scoreboards.get(&slide);
         if found.is_empty() && held.is_none() {
             let text = Deck::text(cx, "show.score.none_found", &[]);
             return self.toast(text, Severity::Warning, cx);
@@ -82,8 +81,7 @@ impl Deck {
             Some(held) => found.iter().position(|source| held.is(source)),
             None => extra.scoreboards.is_empty().then_some(0),
         };
-        let slides = sheets.list.iter().map(|slide| slide.hash.clone()).collect();
-        let slide = (slide.hash.clone(), current + 1);
+        let (slides, slide) = (ids, (slide, current + 1));
         // Refused while another dialog is open; it says so.
         let _ = self.open_dialog(Dialog::Scoreboard(Picking { tab, read, slide, slides, found, picked }), cx);
     }
@@ -116,7 +114,7 @@ impl Deck {
     }
 
     /// Links `names` as `read` saw them; new links empty theirs.
-    pub fn link_scores(&mut self, (tab, read, slides): (u64, ely_lok::Doc, Vec<String>), names: Vec<String>, source: Source, ask: Ask, cx: &mut Context<Self>) {
+    pub fn link_scores(&mut self, (tab, read, slides): (u64, ely_lok::Doc, Vec<u64>), names: Vec<u64>, source: Source, ask: Ask, cx: &mut Context<Self>) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
@@ -158,7 +156,7 @@ impl Deck {
     }
 
     /// Keeps the links, then says what the sheet gives.
-    fn keep_link(&mut self, tab: u64, names: Vec<String>, source: Source, ask: Ask, cx: &mut Context<Self>) {
+    fn keep_link(&mut self, tab: u64, names: Vec<u64>, source: Source, ask: Ask, cx: &mut Context<Self>) {
         let Some(extra) = self.tab_mut(tab).map(|tab| &mut tab.extra) else {
             return;
         };

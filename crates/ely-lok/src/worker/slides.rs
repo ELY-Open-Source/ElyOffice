@@ -58,6 +58,21 @@ pub(super) fn slide_layers(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     })?
 }
 
+/// The normal slides' unique ids, in order, in any view.
+pub(super) fn slide_ids(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
+    let id = unpack.u64()?;
+    with_doc(id, |doc| {
+        let info: serde_json::Value =
+            serde_json::from_str(&doc.presentation_info()?).map_err(io::Error::other)?;
+        let slides = info["slides"].as_array().ok_or_else(|| io::Error::other("the presentation info lists no slides"))?;
+        let ids = slides
+            .iter()
+            .map(|slide| slide["uniqueID"].as_u64().ok_or_else(|| io::Error::other(format!("a slide has no uniqueID: {slide}"))))
+            .collect::<io::Result<Vec<_>>>()?;
+        Ok(ids.iter().fold(Pack::new().u64(ids.len() as u64), |pack, id| pack.u64(*id)).bytes())
+    })?
+}
+
 /// Hands over layer `index` from byte `from`; read layers free.
 pub(super) fn slide_layer(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, index, from) = (unpack.u64()?, unpack.u64()?, unpack.u64()?);

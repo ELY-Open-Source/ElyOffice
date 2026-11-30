@@ -35,6 +35,8 @@ pub struct Starting {
     slides: Box<[ShowSlide]>,
     links: Box<[Vec<Link>]>,
     first: usize,
+    /// The source's slide ids, read with the copy.
+    ids: Vec<u64>,
     /// The copy the show plays, and its file.
     doc: Doc,
     copy: PathBuf,
@@ -58,8 +60,8 @@ pub fn discard(worker: Arc<Mutex<Worker>>, doc: Doc, copy: PathBuf, cx: &App) {
     .detach();
 }
 
-/// The current slide, the copy, its slides and links.
-type Copied = (usize, Doc, Vec<ShowSlide>, Vec<Vec<Link>>);
+/// Current slide, copy, slides, links and slide ids.
+type Copied = (usize, Doc, Vec<ShowSlide>, Vec<Vec<Link>>, Vec<u64>);
 
 /// Saves `doc` as the show's copy and reads it.
 fn copy(
@@ -67,7 +69,7 @@ fn copy(
     doc: &Doc,
     copy: &std::path::Path,
 ) -> io::Result<Copied> {
-    let current = doc.sheets(worker)?.current;
+    let (current, ids) = (doc.sheets(worker)?.current, doc.slide_ids(worker)?);
     let url = ely_lok::file_url(copy);
     doc.save_as(worker, &url, "odp")?;
     let links = links::read(copy)?;
@@ -79,7 +81,7 @@ fn copy(
         Ok(slides)
     };
     match read(worker) {
-        Ok(slides) => Ok((current, shown, slides, links)),
+        Ok(slides) => Ok((current, shown, slides, links, ids)),
         Err(error) => {
             worker.close_doc(shown)?;
             Err(error)
@@ -210,7 +212,7 @@ impl Deck {
             move |worker, doc| copy(worker, doc, &into),
             move |deck, read, window, cx| {
                 deck.show_starting = false;
-                let (current, doc, slides, links) = match read {
+                let (current, doc, slides, links, ids) = match read {
                     Ok(read) => read,
                     Err(error) => return deck.engine_failed(&format!("the show: {error}"), cx),
                 };
@@ -233,6 +235,7 @@ impl Deck {
                     slides: slides.into(),
                     links: links.into(),
                     first,
+                    ids,
                     doc,
                     copy: path,
                     audience: super::screen::chosen(cx),
@@ -307,8 +310,8 @@ impl Deck {
             .find(|display| display.id() != audience.id())
             .filter(|_| starting.presenter);
         let held = &tab.extra.scoreboards;
-        let scores: Vec<_> = tab.extra.slides.list.iter().map(|slide| held.get(&slide.hash).cloned()).collect();
-        let timers: Vec<_> = tab.extra.slides.list.iter().map(|slide| tab.extra.timers.get(&slide.hash).copied()).collect();
+        let scores: Vec<_> = starting.ids.iter().map(|slide| held.get(slide).cloned()).collect();
+        let timers: Vec<_> = starting.ids.iter().map(|slide| tab.extra.timers.get(slide).copied()).collect();
         let clocks = tab.extra.clocks.clone();
         let slide = crate::design::mm100(tab.extra.size);
         let slide = (slide.0 as f32, slide.1 as f32);

@@ -29,10 +29,10 @@ fn a_saved_deck_brings_back_its_countdowns_and_scoreboards() {
         let source = Source { book: String::new(), path: Some("/games/cup.ods".into()), name: "cup.ods".into(), sheet: "Final".into() };
         update(&mut cx, &deck, |deck, cx| {
             let tab = deck.tab_mut(id).expect("the tab");
-            let names: Vec<String> = tab.extra.slides.list.iter().map(|slide| slide.hash.clone()).collect();
-            tab.extra.scoreboards.insert(names[2].clone(), source.clone());
-            deck.set_timer(id, vec![names[1].clone()], Some(Duration::from_secs(90)), (Spot::Corner, None, Alarm::QUIET), cx);
-            deck.drag_timer(id, &names[1], (0.25, 0.75), cx);
+            let names: Vec<u64> = tab.extra.slide_ids.to_vec();
+            tab.extra.scoreboards.insert(names[2], source.clone());
+            deck.set_timer(id, vec![names[1]], Some(Duration::from_secs(90)), (Spot::Corner, None, Alarm::QUIET), cx);
+            deck.drag_timer(id, names[1], (0.25, 0.75), cx);
         });
         let copy = dir.path().join(format!("copy.{format}"));
         in_window(&mut cx, &deck, |deck, window, cx| deck.write_as(id, copy.clone(), None, window, cx));
@@ -53,14 +53,14 @@ fn a_saved_deck_brings_back_its_countdowns_and_scoreboards() {
         assert_eq!(state(&cx), Some(SaveState::Saved), "{format}: opening changes nothing");
         let (name, timer, score) = cx.update(|app| {
             let extra = &deck.read(app).tab(id).expect("the tab").extra;
-            let names: Vec<&String> = extra.slides.list.iter().map(|slide| &slide.hash).collect();
+            let names: Vec<&u64> = extra.slide_ids.iter().collect();
             assert_eq!((extra.timers.len(), extra.scoreboards.len()), (1, 1), "{format}");
-            (names[1].clone(), extra.timers[names[1]], extra.scoreboards[names[2]].clone())
+            (*names[1], extra.timers[names[1]], extra.scoreboards[names[2]].clone())
         });
         assert_eq!((timer.length.as_secs(), timer.spot, timer.at), (90, Spot::Corner, Some((0.25, 0.75))));
         assert_eq!(score, source, "{format}");
         // A move alone leaves the deck unsaved.
-        update(&mut cx, &deck, |deck, cx| deck.drag_timer(id, &name, (0.5, 0.5), cx));
+        update(&mut cx, &deck, |deck, cx| deck.drag_timer(id, name, (0.5, 0.5), cx));
         assert_eq!(state(&cx), Some(SaveState::Dirty), "{format}");
         // Until a save lands, an undo to saved stays unsaved.
         let undone = |cx: &mut TestAppContext| {
@@ -123,7 +123,7 @@ fn another_programs_comment_is_kept_and_never_written_over() {
     assert_eq!(state(&cx), Some(SaveState::Saved));
     update(&mut cx, &deck, |deck, cx| {
         let id = deck.core.active().expect("a tab");
-        let first = deck.tab(id).expect("the tab").extra.slides.list[0].hash.clone();
+        let first = deck.tab(id).expect("the tab").extra.slide_ids[0];
         deck.set_timer(id, vec![first], Some(Duration::from_secs(60)), (Spot::Top, None, Alarm::QUIET), cx);
     });
     save_as(&mut cx, &again);

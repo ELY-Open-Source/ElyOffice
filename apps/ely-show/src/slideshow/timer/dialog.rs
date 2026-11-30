@@ -28,9 +28,9 @@ pub struct Setting {
     /// The kernel read the slides below came from.
     read: ely_lok::Doc,
     /// The slide's kernel id, and its number from one.
-    slide: (String, usize),
+    slide: (u64, usize),
     /// Every slide, as the kernel listed them then.
-    slides: Vec<String>,
+    slides: Vec<u64>,
     length: Entity<TextInput>,
     spot: Spot,
     /// Where it was dragged; a picked position forgets it.
@@ -70,27 +70,25 @@ impl Deck {
         let asked = self.ask_dialog();
         self.read_for_dialog(
             (tab, asked),
-            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, doc.sheets(worker)?)),
+            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, (doc.sheets(worker)?.current, doc.slide_ids(worker)?))),
             move |deck, (read, seen), window, cx| deck.offer_timer((tab, read), seen, window, cx),
             cx,
         );
     }
 
     /// Opens the dialog for the slide the kernel shows.
-    fn offer_timer(&mut self, (tab, read): (u64, ely_lok::Doc), (masters, sheets): (bool, ely_lok::Sheets), window: &mut Window, cx: &mut Context<Self>) {
+    fn offer_timer(&mut self, (tab, read): (u64, ely_lok::Doc), (masters, (current, ids)): (bool, (usize, Vec<u64>)), window: &mut Window, cx: &mut Context<Self>) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
         // Masters never play.
-        let current = sheets.current;
-        let Some(slide) = sheets.list.get(current).filter(|_| !masters) else {
+        let Some(&slide) = ids.get(current).filter(|_| !masters) else {
             let text = Deck::text(cx, "show.score.master", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
-        let held = extra.timers.get(&slide.hash).copied();
+        let held = extra.timers.get(&slide).copied();
         let typed = held.map_or_else(|| OFFERED.to_string(), |timer| clock(timer.length.as_secs()));
-        let slides = sheets.list.iter().map(|slide| slide.hash.clone()).collect();
-        let slide = (slide.hash.clone(), current + 1);
+        let (slides, slide) = (ids, (slide, current + 1));
         let label = Deck::text(cx, "show.timer.length", &[]);
         let field = cx.new(|cx| TextInput::new(window, cx).label(label));
         field.update(cx, |field, cx| field.set_text(typed, cx));
@@ -109,7 +107,7 @@ impl Deck {
         let (tab, read, place) = (setting.tab, setting.read.clone(), (setting.spot, setting.at, setting.alarm));
         let names = match asked {
             Asked::All => setting.slides.clone(),
-            Asked::This | Asked::Remove => vec![setting.slide.0.clone()],
+            Asked::This | Asked::Remove => vec![setting.slide.0],
         };
         let typed = setting.length.read(cx).text().to_string();
         let length = length(&typed);
@@ -126,7 +124,7 @@ impl Deck {
     }
 
     /// Gives slides `names` (kernel ids) one countdown, one clock.
-    pub fn set_timer(&mut self, tab: u64, names: Vec<String>, length: Option<std::time::Duration>, (spot, at, alarm): (Spot, Option<(f32, f32)>, Alarm), cx: &mut Context<Self>) {
+    pub fn set_timer(&mut self, tab: u64, names: Vec<u64>, length: Option<std::time::Duration>, (spot, at, alarm): (Spot, Option<(f32, f32)>, Alarm), cx: &mut Context<Self>) {
         self.place_kept(tab);
         let clocks = self.clocks(tab, cx);
         let id = clocks.update(cx, |clocks, _| clocks.fresh());
@@ -148,8 +146,8 @@ impl Deck {
     }
 
     /// Moves a slide's countdown; its clock runs on.
-    pub fn drag_timer(&mut self, tab: u64, slide: &str, at: (f32, f32), cx: &mut Context<Self>) {
-        let timer = self.tab_mut(tab).and_then(|tab| tab.extra.timers.get_mut(slide));
+    pub fn drag_timer(&mut self, tab: u64, slide: u64, at: (f32, f32), cx: &mut Context<Self>) {
+        let timer = self.tab_mut(tab).and_then(|tab| tab.extra.timers.get_mut(&slide));
         if let Some(timer) = timer.filter(|timer| timer.at != Some(at)) {
             timer.at = Some(at);
             self.mark_unsaved(tab, cx);
@@ -157,8 +155,8 @@ impl Deck {
     }
 
     /// Swaps which of a slide's two has the focus.
-    pub fn swap_focus(&mut self, tab: u64, slide: &str, cx: &mut Context<Self>) {
-        if let Some(timer) = self.tab_mut(tab).and_then(|tab| tab.extra.timers.get_mut(slide)) {
+    pub fn swap_focus(&mut self, tab: u64, slide: u64, cx: &mut Context<Self>) {
+        if let Some(timer) = self.tab_mut(tab).and_then(|tab| tab.extra.timers.get_mut(&slide)) {
             timer.ahead = !timer.ahead;
             self.mark_unsaved(tab, cx);
             cx.notify();

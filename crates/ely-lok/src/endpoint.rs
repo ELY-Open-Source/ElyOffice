@@ -57,9 +57,10 @@ fn kernel_id(install: &Path) -> io::Result<String> {
     }
 }
 
-/// This build's version and `install`'s kernel id.
+/// This build's version and wire, and `install`'s kernel id.
 fn identity(install: &Path) -> io::Result<(String, String)> {
-    Ok((env!("CARGO_PKG_VERSION").to_string(), kernel_id(install)?))
+    let version = format!("{}+wire{}", env!("CARGO_PKG_VERSION"), ipc::WIRE);
+    Ok((version, kernel_id(install)?))
 }
 
 /// An endpoint name no other spawn shares.

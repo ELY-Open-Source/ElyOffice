@@ -1,6 +1,11 @@
 //! Countdowns and scoreboards travel inside the saved deck.
 
-use std::{io, path::Path, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    io,
+    path::Path,
+    time::Duration,
+};
 
 use ely_gpui_component::primitives::Severity;
 use ely_ipc::Worded;
@@ -41,32 +46,33 @@ pub struct Kept {
 /// The formats that are zip packages ElyShow can mark.
 const MARKED: [&str; 2] = ["pptx", "odp"];
 
+/// What slides `ids` hold, by their place.
+fn placed(ids: &[u64], scores: &HashMap<u64, Source>, timers: &HashMap<u64, Timer>) -> Vec<Held> {
+    (ids.iter().enumerate())
+        .filter_map(|(at, id)| {
+            let (score, timer) = (scores.get(id).cloned(), timers.get(id).copied());
+            (score.is_some() || timer.is_some()).then_some(Held { at, score, timer })
+        })
+        .collect()
+}
+
 /// Places loaded data on slides; returns what is held.
 fn sync(extra: &mut Extra) -> &[Held] {
-    // Master pages replace the slide list meanwhile.
-    if !extra.masters && !extra.slides.list.is_empty() {
-        let names = extra.slides.list.iter().map(|slide| slide.hash.clone());
+    if !extra.slide_ids.is_empty() {
         if std::mem::take(&mut extra.kept.waiting) {
-            for (at, name) in names.clone().enumerate() {
-                let Some(held) = extra.kept.latest.iter().find(|held| held.at == at) else {
+            for held in &extra.kept.latest {
+                let Some(&id) = extra.slide_ids.get(held.at) else {
                     continue;
                 };
                 if let Some(score) = &held.score {
-                    extra.scoreboards.insert(name.clone(), score.clone());
+                    extra.scoreboards.insert(id, score.clone());
                 }
                 if let Some(timer) = held.timer {
-                    extra.timers.insert(name, timer);
+                    extra.timers.insert(id, timer);
                 }
             }
         }
-        extra.kept.latest = names
-            .enumerate()
-            .filter_map(|(at, name)| {
-                let score = extra.scoreboards.get(&name).cloned();
-                let timer = extra.timers.get(&name).copied();
-                (score.is_some() || timer.is_some()).then_some(Held { at, score, timer })
-            })
-            .collect();
+        extra.kept.latest = placed(&extra.slide_ids, &extra.scoreboards, &extra.timers);
     }
     &extra.kept.latest
 }
@@ -102,6 +108,25 @@ impl Deck {
         }
         if let Some(tab) = self.tab_mut(id) {
             tab.extra.kept = Kept { waiting: true, latest: held.clone(), saved: held, ..Kept::default() };
+        }
+    }
+
+    /// Drops what deleted slides held; their clocks stop.
+    pub fn forget_gone(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(extra) = self.tab_mut(id).map(|tab| &mut tab.extra).filter(|extra| !extra.slide_ids.is_empty()) else {
+            return;
+        };
+        let ids: HashSet<u64> = extra.slide_ids.iter().copied().collect();
+        let before = (extra.timers.len(), extra.scoreboards.len());
+        extra.timers.retain(|slide, _| ids.contains(slide));
+        extra.scoreboards.retain(|slide, _| ids.contains(slide));
+        if before == (extra.timers.len(), extra.scoreboards.len()) {
+            return;
+        }
+        log::info!("show: tab {id} drops what deleted slides held");
+        let live: HashSet<u64> = extra.timers.values().map(|timer| timer.id).collect();
+        if let Some(clocks) = extra.clocks.clone() {
+            clocks.update(cx, |clocks, cx| clocks.keep(&live, cx));
         }
     }
 
@@ -153,11 +178,12 @@ impl Deck {
     }
 
     /// What saving tab `id` adds to the bytes.
-    pub fn keeping(&mut self, id: u64, format: &str, ask: Ask, cx: &mut Context<Self>) -> Option<Finish> {
+    pub fn keeping(&mut self, id: u64, format: &str, ask: Ask, cx: &mut Context<Self>) -> Option<Finish<Deck>> {
         let tab = self.tab_mut(id)?;
         let held = sync(&mut tab.extra).to_vec();
         tab.extra.kept.saving = held.clone();
         let theirs = tab.extra.kept.theirs.clone();
+        let tab_maps = (tab.extra.scoreboards.clone(), tab.extra.timers.clone());
         if !MARKED.contains(&format) {
             if !held.is_empty() {
                 let text = Deck::text(cx, "show.keep.format", &[("format", format)]);
@@ -167,10 +193,17 @@ impl Deck {
         }
         match (held.is_empty(), theirs) {
             (true, None) => None,
-            (true, Some(theirs)) => Some(Box::new(move |bytes| package::attach(bytes, &theirs))),
+            (true, Some(theirs)) => Some(Box::new(move |_, _, bytes| package::attach(bytes, &theirs))),
             // Theirs is never written over: the save fails.
-            (false, Some(_)) => Some(Box::new(|_: Vec<u8>| Err(Worded::error(io::ErrorKind::InvalidData, "show.keep.theirs", &[])))),
-            (false, None) => Some(Box::new(move |bytes| package::seal(bytes, &renamed(held, ask)))),
+            (false, Some(_)) => Some(Box::new(|_, _, _: Vec<u8>| Err(Worded::error(io::ErrorKind::InvalidData, "show.keep.theirs", &[])))),
+            (false, None) => {
+                let (scores, timers) = (tab_maps.0, tab_maps.1);
+                // The slides' order as the kernel exports them.
+                Some(Box::new(move |worker, doc, bytes| {
+                    let held = placed(&doc.slide_ids(worker)?, &scores, &timers);
+                    package::seal(bytes, &renamed(held, ask))
+                }))
+            }
         }
     }
 
@@ -182,7 +215,7 @@ impl Deck {
     }
 
     /// [`Deck::keeping`], asking the running ElyTable.
-    pub fn finish_save(&mut self, id: u64, format: &str, cx: &mut Context<Self>) -> Option<Finish> {
+    pub fn finish_save(&mut self, id: u64, format: &str, cx: &mut Context<Self>) -> Option<Finish<Deck>> {
         self.keeping(id, format, ask_table, cx)
     }
 }

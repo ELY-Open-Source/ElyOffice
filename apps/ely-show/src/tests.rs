@@ -10,6 +10,7 @@ use crate::deck::Deck;
 
 mod master;
 mod focus;
+mod follow;
 mod carry;
 mod history;
 mod link;

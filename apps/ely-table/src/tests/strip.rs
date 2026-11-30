@@ -67,7 +67,6 @@ fn a_switched_workbook_shows_its_chosen_sheet(cx: &mut TestAppContext) {
             .map(|n| Sheet {
                 name: format!("Sheet {n}"),
                 visible: true,
-                hash: n.to_string(),
             })
             .collect(),
     };

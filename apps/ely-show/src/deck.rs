@@ -89,7 +89,7 @@ impl Host for Deck {
         self.read_kept(id, cx);
     }
 
-    fn finishing(&mut self, id: u64, format: &str, cx: &mut Context<Self>) -> Option<ely_office::Finish> {
+    fn finishing(&mut self, id: u64, format: &str, cx: &mut Context<Self>) -> Option<ely_office::Finish<Self>> {
         self.finish_save(id, format, cx)
     }
 
@@ -259,7 +259,7 @@ impl Deck {
             &doc,
             |worker, doc| {
                 let at = worker.now(doc)?;
-                let slides = doc.sheets(worker)?;
+                let slides = (doc.sheets(worker)?, doc.slide_ids(worker)?);
                 let design = ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?;
                 let mut steps = |command| ely_lok::history::steps(&worker.values(doc, command)?);
                 let history = (steps(".uno:Undo")?, steps(".uno:Redo")?);
@@ -288,7 +288,7 @@ impl Deck {
                 tab.extra.reading = false;
                 let view = tab.view.clone();
                 match read {
-                    Ok(((slides, at), (design, objects, notes, remarks, (motion, media)), size, history)) => {
+                    Ok((((slides, ids), at), (design, objects, notes, remarks, (motion, media)), size, history)) => {
                         tab.extra.read_at = Some(at.clone());
                         log::info!("show: tab {id} has {} parts", slides.list.len());
                         // A queued turn or part outranks an earlier read.
@@ -331,7 +331,7 @@ impl Deck {
                         {
                             tab.extra.stale = tab.extra.thumbs.keys().cloned().collect();
                         }
-                        (tab.extra.slides, tab.extra.design) = (slides, Some(design));
+                        (tab.extra.slides, tab.extra.slide_ids, tab.extra.design) = (slides, ids, Some(design));
                         let slide = ely_lok::Slide { part: tab.extra.slides.current, size: tab.extra.shown_size(), objects: objects.clone(), at };
                         view.update(cx, |view, _| view.set_slide(Some(slide)));
                         tab.extra.objects = Some(objects);
@@ -342,6 +342,7 @@ impl Deck {
                         tab.extra.size = size;
                         tab.extra.settle_size(sized);
                         tab.extra.failed.clear();
+                        deck.forget_gone(id, cx);
                         deck.paint_next(id, cx);
                         deck.read_fonts(id, cx);
                         deck.sync_menus(cx);

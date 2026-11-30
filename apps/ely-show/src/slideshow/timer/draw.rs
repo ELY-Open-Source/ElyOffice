@@ -53,8 +53,8 @@ pub struct Hand {
     pub reset: SharedString,
     /// Gives the other one the focus, beside scores.
     pub swap: Option<(SharedString, Act)>,
-    /// The editor's edit button; the show has none.
-    pub edit: Option<(SharedString, Act)>,
+    /// The editor's edit button and slide id.
+    pub edit: Option<(SharedString, Act, u64)>,
 }
 
 /// The countdown over a slide; `beside` scores, it shrinks.
@@ -86,7 +86,8 @@ pub fn face(face: &Face, hand: Hand, (w, h): (Pixels, Pixels), room: Room, cx: &
     let editing = hand.edit.is_some();
     // The large, focused clock holds no dragged place.
     let movable = editing && !matches!(room, Room::Ahead);
-    let drag = Drag::default();
+    // A drag keeps the slide it began on.
+    let drag = Drag::on(hand.edit.as_ref().map_or(0, |(_, _, slide)| *slide));
     let drawn = drag.drawn.clone();
     let pill = div()
         .id("show-timer-clock")
@@ -170,7 +171,7 @@ fn buttons(hand: Hand, phase: Phase, above: bool, side: Side, cx: &App) -> AnyEl
     let reset = button("show-timer-clock-reset", IconName::RotateCcw, hand.reset, again);
     let hidden = hand.edit.is_none();
     let swap = hand.swap.map(|(label, act)| button("show-timer-clock-focus", IconName::RefreshCw, label, act));
-    let edit = hand.edit.map(|(label, act)| button("show-timer-clock-edit", IconName::Pencil, label, act));
+    let edit = hand.edit.map(|(label, act, _)| button("show-timer-clock-edit", IconName::Pencil, label, act));
     let row = div()
         .id("show-timer-buttons")
         .when(!hidden, |row| row.occlude())

@@ -19,6 +19,8 @@ pub type Seen = (u64, u64, bool, Option<ely_lok::Rect>);
 #[derive(Default)]
 pub struct Extra {
     pub slides: Sheets,
+    /// The normal slides' kernel ids, in order, as read.
+    pub slide_ids: Vec<u64>,
     /// The document as the last read saw it.
     pub read_at: Option<ely_lok::Doc>,
     /// What the view showed at the last read.
@@ -48,12 +50,12 @@ pub struct Extra {
     /// Pictures that failed; retried after the next read.
     pub failed: HashSet<String>,
     pub painting: bool,
-    /// By slide id (`Sheet::hash`): the countdown shows draw.
-    pub timers: HashMap<String, crate::slideshow::timer::Timer>,
+    /// By slide id: the countdown shows draw.
+    pub timers: HashMap<u64, crate::slideshow::timer::Timer>,
     pub kept: crate::keep::Kept,
     pub clocks: Option<gpui::Entity<crate::slideshow::timer::Clocks>>,
     /// By slide id: the ElyTable sheet shows draw.
-    pub scoreboards: HashMap<String, crate::slideshow::scoreboard::Source>,
+    pub scoreboards: HashMap<u64, crate::slideshow::scoreboard::Source>,
     /// The parts are masters.
     pub masters: bool,
     /// The pictures were painted with Ely's scheme.
