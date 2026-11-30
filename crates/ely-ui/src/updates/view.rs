@@ -132,3 +132,10 @@ pub(crate) fn offer_for_tests(cx: &mut gpui::App) {
     });
     cx.set_global(super::Updater(updates));
 }
+
+/// Puts the test offer off, as "Later" does.
+#[cfg(test)]
+pub(crate) fn withdraw_for_tests(cx: &mut gpui::App) {
+    let updates = super::updater(cx).expect("an offer to withdraw");
+    updates.update(cx, |updates, cx| updates.later(cx));
+}

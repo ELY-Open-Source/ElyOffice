@@ -20,6 +20,8 @@ pub(super) struct Fit {
     end: Option<Pixels>,
     /// The narrowest width an overflow showed was needed.
     floor: Pixels,
+    /// Menu width and end the last split frame measured.
+    split: Option<(Option<Pixels>, Pixels)>,
 }
 
 impl Fit {
@@ -70,20 +72,24 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
         .children(action)
         .child(measure(move |bounds, window, cx| {
             let (width, rem) = (window.viewport_size().width, window.rem_size());
-            learn(&probe, window, cx, |fit| match fit.shared(width, rem) {
-                // Pushed past the title: this width does not hold both.
-                true => match fit.menus {
-                    Some((_, right)) if bounds.left() + px(0.5) < right + rems(GAPS).to_pixels(rem) => {
-                        let short = right + rems(GAPS).to_pixels(rem) - bounds.left();
-                        fit.floor = fit.floor.max(width + short);
-                        log::info!("title bar: menus left the title row at {width:?}");
-                        true
+            let end = width - bounds.left();
+            learn(&probe, window, cx, |fit| match (shared, fit.menus) {
+                // No title left: the controls were pushed out.
+                (true, Some((_, right))) if bounds.left() <= right + rems(GAPS).to_pixels(rem) + px(0.5) => {
+                    fit.floor = width + px(1.0);
+                    log::info!("title bar: menus left the title row at {width:?}");
+                    true
+                }
+                (true, _) => fit.end.replace(end) != Some(end),
+                (false, menus) => {
+                    let seen = Some((menus.map(|(menus, _)| menus), end));
+                    // New content makes an old overflow's floor stale.
+                    let changed = std::mem::replace(&mut fit.split, seen) != seen;
+                    if changed {
+                        fit.floor = px(0.0);
+                        fit.end = Some(end);
                     }
-                    _ => false,
-                },
-                false => {
-                    let end = Some(width - bounds.left());
-                    std::mem::replace(&mut fit.end, end) != end
+                    changed
                 }
             })
         }))

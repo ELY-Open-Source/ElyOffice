@@ -320,36 +320,86 @@ impl Render for Menus {
     }
 }
 
-// macOS keeps menus in the system bar.
+/// A window with ElyShow's German menus.
 #[cfg(not(target_os = "macos"))]
-#[gpui::test]
-fn menus_too_wide_for_the_title_row_keep_their_own(cx: &mut TestAppContext) {
+fn german_menus(cx: &mut TestAppContext) -> VisualTestContext {
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
         crate::i18n::install_as("en-US", cx);
-        // As wide as ElyShow's German menus.
         let names = ["Datei", "Bearbeiten", "Ansicht", "Einfügen", "Bildschirmpräsentation", "Werkzeuge", "Fenster", "Hilfe"];
         cx.set_menus(names.map(gpui::Menu::new));
     });
     let window = cx.add_window(|_, cx| Menus(cx.focus_handle()));
-    let mut cx = VisualTestContext::from_window(window.into(), cx);
-    let settled = |cx: &mut VisualTestContext, width: f32| {
-        cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(600.0)));
-        for _ in 0..6 {
-            cx.update(|window, _| window.refresh());
-            cx.run_until_parked();
-        }
-        let title = cx.debug_bounds("shell-title").expect("a title bar");
-        let menus = cx.debug_bounds("title-menus").expect("the menus");
-        (title, menus)
-    };
-    let (title, menus) = settled(&mut cx, 1400.0);
-    assert!(menus.bottom() <= title.bottom(), "a wide window holds them in the title row: {menus:?} {title:?}");
-    let (title, menus) = settled(&mut cx, 640.0);
-    assert!(menus.top() >= title.bottom(), "a narrow window gives them a row: {menus:?} {title:?}");
+    VisualTestContext::from_window(window.into(), cx)
+}
+
+/// Whether the settled menus share the title row.
+#[cfg(not(target_os = "macos"))]
+fn shares_row(cx: &mut VisualTestContext) -> bool {
+    let mut seen = Vec::new();
+    for _ in 0..8 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        seen.push(cx.debug_bounds("title-menus").expect("the menus"));
+    }
+    assert!(seen[4..].iter().all(|menus| *menus == seen[7]), "the layout settles: {seen:?}");
+    let (title, menus) = (cx.debug_bounds("shell-title").expect("a title bar"), seen[7]);
+    let width = cx.update(|window, _| window.viewport_size().width);
     let controls = cx.debug_bounds("titlebar-controls").expect("window controls");
-    assert!(controls.right() <= gpui::px(640.0), "the controls stay in the window: {controls:?}");
-    let (title, menus) = settled(&mut cx, 1400.0);
-    assert!(menus.bottom() <= title.bottom(), "widening brings them back: {menus:?} {title:?}");
+    assert!(controls.right() <= width, "the controls stay in the window: {controls:?} at {width:?}");
+    menus.bottom() <= title.bottom()
+}
+
+// macOS keeps menus in the system bar.
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn menus_too_wide_for_the_title_row_keep_their_own(cx: &mut TestAppContext) {
+    let mut cx = german_menus(cx);
+    let resize = |cx: &mut VisualTestContext, width: f32| cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(600.0)));
+    resize(&mut cx, 1400.0);
+    assert!(shares_row(&mut cx), "a wide window holds them in the title row");
+    resize(&mut cx, 640.0);
+    assert!(!shares_row(&mut cx), "a narrow window gives them a row");
+    resize(&mut cx, 1400.0);
+    assert!(shares_row(&mut cx), "widening brings them back");
+}
+
+/// Narrows the window until the menus and controls just fit.
+#[cfg(not(target_os = "macos"))]
+fn just_fitting(cx: &mut VisualTestContext) {
+    cx.simulate_resize(gpui::size(gpui::px(1400.0), gpui::px(600.0)));
+    assert!(shares_row(cx), "a wide window shares the row");
+    let menus = cx.debug_bounds("title-menus").expect("the menus");
+    let controls = cx.debug_bounds("titlebar-controls").expect("window controls");
+    // Three gaps, plus some title.
+    let width = menus.right() + gpui::px(24.0) + (gpui::px(1400.0) - controls.left()) + gpui::px(24.0);
+    cx.simulate_resize(gpui::size(width, gpui::px(600.0)));
+    assert!(shares_row(cx), "{width:?} still holds both");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn an_update_offer_moves_the_menus_down_and_back(cx: &mut TestAppContext) {
+    let mut cx = german_menus(cx);
+    just_fitting(&mut cx);
+    cx.update(|_, cx| crate::updates::offer_for_tests(cx));
+    assert!(!shares_row(&mut cx), "the offer takes the room");
+    assert!(cx.debug_bounds("update-button").is_some(), "the offer shows");
+    cx.update(|_, cx| crate::updates::withdraw_for_tests(cx));
+    assert!(shares_row(&mut cx), "the room comes back");
+}
+
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+fn larger_text_moves_the_menus_down_and_back(cx: &mut TestAppContext) {
+    let mut cx = german_menus(cx);
+    just_fitting(&mut cx);
+    let scale = |cx: &mut VisualTestContext, scale: f32| {
+        cx.update(|_, cx| ely_gpui_component::theme::Theme::update(cx, |theme| theme.font_scale = scale))
+    };
+    scale(&mut cx, 16.0 / 13.0);
+    assert!(!shares_row(&mut cx), "wider menus take their own row");
+    scale(&mut cx, 1.0);
+    assert!(shares_row(&mut cx), "the usual size brings them back");
 }
