@@ -14,7 +14,7 @@ mod a11y;
 
 use gpui::{Pixels, RenderImage, point, prelude::FluentBuilder as _};
 
-use super::{ants, CONTEXT, LokView, TILE_TWIPS, TWIPS_PER_PIXEL, handles, input};
+use super::{ants, CONTEXT, LokView, TILE_TWIPS, handles, input};
 use crate::Rect;
 
 /// The document's first tile is on screen.
@@ -271,14 +271,9 @@ pub(super) struct Painted {
 impl LokView {
     /// The zoom that fits the page, with a margin.
     fn fit_zoom(&mut self) {
-        const MARGIN: f32 = 0.94;
-        let (w, h) = self.doc_size;
-        if w <= 0 || h <= 0 || self.viewport.0 <= 0.0 || self.viewport.1 <= 0.0 {
+        let Some(zoom) = super::zoom::fit_page_zoom(self.viewport, self.doc_size) else {
             return;
-        }
-        let across = self.viewport.0 * TWIPS_PER_PIXEL / w as f32;
-        let down = self.viewport.1 * TWIPS_PER_PIXEL / h as f32;
-        let zoom = (across.min(down) * MARGIN).min(4.0);
+        };
         if (zoom - self.geom.zoom).abs() > 0.001 {
             self.keep_scroll(|view| view.geom.zoom = zoom);
             self.retire_tiles();

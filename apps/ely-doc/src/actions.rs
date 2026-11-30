@@ -48,6 +48,9 @@ pub enum Dialog {
         all: bool,
         pdf: ely_lok::Pdf,
     },
+    GoToPage {
+        field: Entity<TextInput>,
+    },
 }
 
 impl Docs {
@@ -104,6 +107,11 @@ impl Docs {
             }
             Dialog::Table { columns, rows } => {
                 crate::insert::table_dialog(this, (*columns, *rows), dismiss, cx)
+            }
+            Dialog::GoToPage { field } => {
+                let total = self.page_position(cx).map_or(1, |(_, total)| total);
+                let prompt = crate::status::goto_dialog(this, field, total, dismiss, cx);
+                return Some(prompt.into_any_element());
             }
         };
         Some(card.into_any_element())

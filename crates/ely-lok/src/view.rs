@@ -51,7 +51,7 @@ pub use render::{Drawn, SCHEME, paper};
 mod turn;
 pub use turn::notch;
 
-pub(crate) use crate::{TILE_TWIPS, TWIPS_PER_PIXEL};
+pub(crate) use crate::TILE_TWIPS;
 /// An input request the engine refused; apps show it.
 #[derive(Clone, Debug)]
 pub struct LokError(pub String);
