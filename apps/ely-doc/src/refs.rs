@@ -174,15 +174,16 @@ impl Docs {
         // The selection first: the link covers its words.
         let read = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| doc.selection_text(worker);
         self.read_with(read, |docs, selected: String, window, cx| {
-            let Some(tab) = docs.core.active() else {
-                return;
+            let (Some(tab), Some(view)) = (docs.core.active(), docs.displayed_view(cx)) else {
+                return log::info!("doc: no page shown to link in");
             };
+            let seen = (view.read(cx).moves(), view.read(cx).selection().to_vec());
             log::info!("doc: a link over a {}-character selection", selected.chars().count());
             let text = cx.new(|cx| TextInput::new(window, cx));
             text.update(cx, |field, cx| field.set_text(selected.trim(), cx));
             let url = cx.new(|cx| TextInput::new(window, cx));
             cx.observe(&url, |_, _, cx| cx.notify()).detach();
-            docs.dialog = Some(Dialog::Link { tab, text, url, selected });
+            docs.dialog = Some(Dialog::Link { tab, view, seen, text, url, selected });
             cx.notify();
         }, cx);
     }
@@ -250,7 +251,7 @@ impl Docs {
 
     /// Sends the hyperlink dialog.
     pub(crate) fn insert_link(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Link { tab, text, url, selected }) = self.dialog.take() else {
+        let Some(Dialog::Link { tab, view, seen, text, url, selected }) = self.dialog.take() else {
             return;
         };
         cx.notify();
@@ -258,14 +259,16 @@ impl Docs {
             text.read(cx).text().trim().to_string(),
             url.read(cx).text().trim().to_string(),
         );
-        // The selection kept as is; no text shows the address.
-        let shown = match words.is_empty() {
-            false if selected.trim() == words => selected.clone(),
-            false => words,
-            true => address.clone(),
+        // Unchanged words send none: Writer links them as they stand.
+        let shown = match (selected.is_empty(), words.is_empty()) {
+            (false, _) if words == selected.trim() => String::new(),
+            (_, true) => address.clone(),
+            _ => words,
         };
-        if self.core.active() != Some(tab) {
-            log::warn!("doc: a link asked of tab {tab}, now behind");
+        let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(tab));
+        let now = (view.read(cx).moves(), view.read(cx).selection());
+        if front.as_ref() != Some(&view) || now != (seen.0, seen.1.as_slice()) {
+            log::warn!("doc: a link asked of tab {tab}, its page or selection moved");
             let text = Docs::text(cx, "office.error.changed", &[]);
             return self.toast(text, Severity::Warning, cx);
         }

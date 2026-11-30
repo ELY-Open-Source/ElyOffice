@@ -95,7 +95,10 @@ impl Docs {
                 let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
                 (*tab, front.as_ref() != Some(view))
             }
-            Some(Dialog::Link { tab, .. }) => (*tab, self.core.active() != Some(*tab)),
+            Some(Dialog::Link { tab, view, .. }) => {
+                let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
+                (*tab, front.as_ref() != Some(view))
+            }
             _ => return,
         };
         if !stale {

@@ -324,3 +324,48 @@ fn a_link_is_refused_once_its_selection_or_its_tab_moves() {
     let text = text_of(&mut cx, &docs, &path);
     assert!(!text.contains("xlink:href"), "no link landed: {text}");
 }
+
+/// Part bold, with a trailing space.
+const LOOKS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles><style:style style:name="B" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style></office:automatic-styles>
+ <office:body><office:text><text:p><text:span text:style-name="B">Al</text:span>pha </text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn a_link_over_its_words_keeps_their_spaces_and_looks() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let file = dir.path().join("looks.fodt");
+    std::fs::write(&file, LOOKS).expect("the file writes");
+    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(file, cx));
+    settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
+    settled(&cx, &docs);
+    let (id, view) = cx.update(|app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        (tab.id, tab.view.clone())
+    });
+    cx.update(|app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("select all")));
+    settle(&cx, |app| !view.read(app).selection().is_empty());
+    with_window(&mut cx, &docs, |docs, window, cx| docs.on_link(&InsertLink, window, cx));
+    settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
+    cx.update(|app| docs.update(app, |docs, cx| {
+        let Some(Dialog::Link { url, .. }) = &docs.dialog else {
+            panic!("the link dialog is open");
+        };
+        url.update(cx, |url, cx| url.set_text("https://example.org/", cx));
+        docs.insert_link(cx);
+    }));
+    settled(&cx, &docs);
+    let path = dir.path().join("looks.odt");
+    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    assert!(text.contains("xlink:href=\"https://example.org/\""), "the link lands: {text}");
+    assert!(text.contains(">Al<") && text.contains("pha "), "the words, their bold part and space stay: {text}");
+    assert!(!text.contains(">https://example.org/<"), "the address does not replace them");
+}

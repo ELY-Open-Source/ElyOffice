@@ -35,6 +35,9 @@ pub enum Dialog {
     /// Asked over tab `tab`; another tab in front drops it.
     Link {
         tab: u64,
+        /// The page shown, its cursor moves and selection then.
+        view: Entity<ely_lok::LokView>,
+        seen: (u64, Vec<ely_lok::Rect>),
         text: Entity<TextInput>,
         url: Entity<TextInput>,
         /// The selection's text, as read.

@@ -34,9 +34,14 @@ fn the_three_views_show_the_document_and_keep_every_change() {
     };
     show_as(&mut cx, "final");
     settle(&cx, |app| shows(app).as_deref() == Some("false"));
+    // A link dialog goes once the original covers its page.
+    with_window(&mut cx, &docs, |docs, window, cx| docs.on_link(&crate::refs::InsertLink, window, cx));
+    settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
     // Original: a read-only copy with every change rejected.
     show_as(&mut cx, "original");
     settle(&cx, |app| review.read(app).original.is_some());
+    cx.update(|app| docs.update(app, |docs, cx| docs.drop_stale_dialog(cx)));
+    assert!(cx.update(|app| docs.read(app).dialog.is_none()), "the link dialog left with the page it was asked of");
     let copy = cx.update(|app| review.read(app).original.as_ref().expect("the copy").doc.clone());
     let pages = |cx: &mut TestAppContext| cx.update(|app| docs.read(app).menu_now(app).1);
     assert!(!pages(&mut cx), "the original greys the page items");

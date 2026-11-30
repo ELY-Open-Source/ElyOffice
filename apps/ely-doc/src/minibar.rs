@@ -39,8 +39,8 @@ pub struct MiniBar {
     focus: FocusHandle,
     /// The selection Escape put the bar away for.
     dismissed: Option<Vec<Rect>>,
-    /// The highlight last asked for, and its selection.
-    target: Option<(bool, Vec<Rect>)>,
+    /// The highlight asked for, its input, and its selection.
+    target: Option<(bool, u64, Vec<Rect>)>,
     _docs: Subscription,
 }
 
@@ -77,11 +77,11 @@ impl MiniBar {
         if self.dismissed.as_deref().is_some_and(|put_away| put_away != view.selection()) {
             self.dismissed = None;
         }
-        if let Some((lit, at)) = &self.target {
-            let now = view.state(".uno:CharBackColor").is_some_and(|state| state.parse::<u32>().is_ok());
-            if now == *lit || at.as_slice() != view.selection() {
-                self.target = None;
-            }
+        // Done once its input and reports land; else real state.
+        if let Some((_, seq, at)) = &self.target
+            && (view.reported(*seq) || at.as_slice() != view.selection())
+        {
+            self.target = None;
         }
         cx.notify();
     }
@@ -89,11 +89,14 @@ impl MiniBar {
     /// Flips from the last asked state, not a stale one.
     fn flip_highlight(&mut self, (view, props): (&Entity<LokView>, &Entity<Props>), cx: &mut Context<Self>) {
         let lit = matches!(color_state(props.read(cx), ".uno:CharBackColor", cx), Paint::Color(_));
-        let want = !self.target.as_ref().map_or(lit, |(lit, _)| *lit);
+        let want = !self.target.as_ref().map_or(lit, |(lit, _, _)| *lit);
         log::info!("doc: selection bar highlight {}", if want { "on" } else { "off" });
         let color = if want { HIGHLIGHT_YELLOW } else { "-1" };
+        let before = view.read(cx).sent();
         props.update(cx, |props, cx| props.run("format.highlight", &[color], cx));
-        self.target = Some((want, view.read(cx).selection().to_vec()));
+        let view = view.read(cx);
+        // Not sent: the panel reported it; the real state shows.
+        self.target = (view.sent() > before).then(|| (want, view.sent(), view.selection().to_vec()));
         cx.notify();
     }
 
@@ -188,15 +191,15 @@ impl MiniBar {
         let paint = color_state(props.read(cx), ".uno:CharBackColor", cx);
         let disabled = props.read(cx).state(".uno:CharBackColor", cx).as_deref() == Some("disabled");
         let action = Docs::text(cx, "doc.props.highlight", &[]);
-        let named = match (disabled, paint) {
+        // Shown as asked until the kernel says otherwise.
+        let on = self.target.as_ref().map_or(matches!(paint, Paint::Color(_)), |(lit, _, _)| *lit);
+        let mixed = paint == Paint::Mixed && self.target.is_none();
+        let named = match (disabled, mixed) {
             (true, _) => Docs::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &Docs::text(cx, "doc.why.selection", &[]))]),
-            (false, Paint::Mixed) => Docs::text(cx, "office.props.mixed_named", &[("action", &action)]),
-            _ => action,
+            (false, true) => Docs::text(cx, "office.props.mixed_named", &[("action", &action)]),
+            (false, false) => action,
         };
         let item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(named);
-        // Shown as asked until the kernel says otherwise.
-        let on = self.target.as_ref().map_or(matches!(paint, Paint::Color(_)), |(lit, _)| *lit);
-        let mixed = paint == Paint::Mixed && self.target.is_none();
         let (this, view, props) = (cx.entity(), view.clone(), props.clone());
         let selector = format!("doc-mini format.highlight {paint:?} {on}");
         let toggle = ToggleButton::new("mini-highlight", item, on)

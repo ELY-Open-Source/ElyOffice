@@ -36,6 +36,11 @@ impl LokView {
         self.cursor_visible && self.cursor.is_some()
     }
 
+    /// Whether input `seq` landed and its reports came in.
+    pub fn reported(&self, seq: u64) -> bool {
+        self.applied >= seq && self.generation >= self.awaited
+    }
+
     /// Counts cursor moves the kernel reported.
     pub fn moves(&self) -> u64 {
         self.moves

@@ -181,9 +181,9 @@ fn a_mixed_highlight_reads_mixed_and_quick_presses_flip_from_the_last_asked() {
     let props = shown.update(|_, app| docs.read(app).props.clone());
     let asked = shown.update(|_, app| bar.update(app, |bar, cx| {
         bar.flip_highlight((&view, &props), cx);
-        let first = bar.target.as_ref().map(|(on, _)| *on);
+        let first = bar.target.as_ref().map(|(on, _, _)| *on);
         bar.flip_highlight((&view, &props), cx);
-        (first, bar.target.as_ref().map(|(on, _)| *on))
+        (first, bar.target.as_ref().map(|(on, _, _)| *on))
     }));
     assert_eq!(asked, (Some(false), Some(true)), "each press flips the last asked, not the stale state");
     settle(shown, |app| bar.read(app).target.is_none() && lit(app) == Some(0xFFFF00));

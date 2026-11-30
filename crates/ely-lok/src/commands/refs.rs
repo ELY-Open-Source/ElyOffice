@@ -16,7 +16,8 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "link.insert",
         ".uno:SetHyperlink",
-        &[Arg::Text("Hyperlink.Text"), Arg::Text("Hyperlink.URL")],
+        // No text links the selection as it stands.
+        &[Arg::Loose("Hyperlink.Text"), Arg::Text("Hyperlink.URL")],
         Check::Undoable,
     ),
     command(
