@@ -93,3 +93,14 @@ fn each_print_job_writes_its_own_file() {
     let work = std::path::Path::new("work");
     assert_ne!(super::print_copy(work), super::print_copy(work));
 }
+
+#[test]
+fn a_rich_copy_takes_a_math_fence_as_a_formula() {
+    use super::copy::{As, Copied, convert};
+    let markdown = concat!("```math", "\n", r"\sqrt{y}", "\n", "```", "\n").to_string();
+    let Copied::Rich(ely_platform::clipboard::Clip::Html { html, .. }, page) = convert(As::Rich, markdown, None).expect("converts") else {
+        panic!("not a rich clip");
+    };
+    assert!(html.starts_with("<div class=\"math\"><svg"), "{html}");
+    assert!(page.formulas.is_empty(), "it drew");
+}

@@ -383,6 +383,18 @@ mod files {
     }
 
     #[test]
+    fn a_math_fence_prints_as_a_formula() {
+        let (dir, work) = (tempfile::tempdir().expect("a dir"), tempfile::tempdir().expect("work"));
+        let out = dir.path().join("math.pdf");
+        let text = concat!("Before", "\n\n", "```math", "\n", r"\sqrt{y}", "\n", "```", "\n\n", "After", "\n");
+        let page = write(Format::Pdf, text, None, &target(&out, work.path())).expect("writes");
+        assert!(page.formulas.is_empty(), "it drew");
+        let words = words(&out);
+        assert!(words.contains("Before") && words.contains("After"), "{words:?}");
+        assert!(!words.contains("sqrt"), "no code block: {words:?}");
+    }
+
+    #[test]
     fn pdfs_at_once_keep_to_their_own_pages() {
         let (dir, work) = (
             tempfile::tempdir().expect("a dir"),
