@@ -93,3 +93,25 @@ fn work_in_the_queue_runs_in_the_order_asked(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(*ran.lock().expect("the list"), [1, 2, 3]);
 }
+
+#[gpui::test]
+fn a_reread_waits_behind_the_writes_asked_before_it(cx: &mut TestAppContext) {
+    let _root = ely_platform::test_root();
+    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        crate::settings::install_defaults(cx);
+        crate::theme::install(cx);
+    });
+    let theme = |cx: &mut TestAppContext| cx.update(|cx| crate::settings::current(cx).theme);
+    let before = theme(cx);
+    let go = gate(cx);
+    // Another app wrote; the watcher and a save reread alike.
+    Store::shared().expect("the store").set_if(THEME, Value::from("indigo"), || true).expect("writes");
+    cx.update(|cx| crate::settings::reread(cx).detach());
+    cx.run_until_parked();
+    assert_eq!(theme(cx), before, "no sample passes the held write");
+    go.send(()).expect("the gate waits");
+    cx.run_until_parked();
+    assert_eq!(theme(cx), ThemePreset::Indigo);
+}

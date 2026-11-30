@@ -140,9 +140,7 @@ fn follow(cx: &mut App) -> std::io::Result<()> {
         while changes.next().await.is_some() {
             cx.background_executor().timer(SETTLE).await;
             while changes.try_recv().is_ok() {}
-            let (asked, sample) = cx.update(|cx| (ask(cx), writes::in_turn(read, cx)));
-            let Some(read) = sample.await else { continue };
-            cx.update(|cx| changed(asked, read, cx));
+            cx.update(reread).await;
         }
     })
     .detach();
@@ -194,6 +192,17 @@ pub fn set(key: &'static str, value: Value, cx: &mut App) {
     saved(key, value, None, cx).detach();
 }
 
+/// Reads the file again, in the queue, as asked now.
+fn reread(cx: &mut App) -> gpui::Task<()> {
+    let asked = ask(cx);
+    let sample = writes::in_turn(read, cx);
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        if let Some(read) = sample.await {
+            cx.update(|cx| changed(asked, read, cx));
+        }
+    })
+}
+
 /// A field's latest commit number, and this commit's.
 pub(crate) type Turn = (Arc<AtomicU64>, u64);
 
@@ -211,11 +220,8 @@ pub(crate) fn saved(key: &'static str, value: Value, turn: Option<Turn>, cx: &mu
     }, cx);
     cx.spawn(async move |cx: &mut AsyncApp| {
         let Some(written) = write.await else { return false };
-        // Sampled in the queue, in the order asked.
-        let (asked, sample) = cx.update(|cx| (ask(cx), writes::in_turn(read, cx)));
-        let Some(read) = sample.await else { return matches!(written, Ok(true)) };
+        cx.update(reread).await;
         cx.update(|cx| {
-            changed(asked, read, cx);
             let ok = matches!(written, Ok(true));
             // Only the latest choice's outcome shows.
             if current.is_none_or(|(latest, asked)| latest.load(Ordering::SeqCst) == asked) {

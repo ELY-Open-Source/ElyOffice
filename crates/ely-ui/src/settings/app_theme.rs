@@ -21,6 +21,8 @@ struct AppThemeState {
     saved: Option<AppTheme>,
     /// A choice not yet written; a failure drops it.
     pending: Option<Option<AppTheme>>,
+    /// The turn of the write `saved` came from.
+    saved_turn: u64,
     turns: Arc<AtomicU64>,
 }
 
@@ -43,13 +45,13 @@ pub(super) fn install(app: AppId, cx: &mut App) {
             .insert(super::APP_THEME_KEY, error.to_string().into());
         None
     });
-    cx.set_global(AppThemeState { store: store.ok(), saved: choice, pending: None, turns: Arc::default() });
+    cx.set_global(AppThemeState { store: store.ok(), saved: choice, pending: None, saved_turn: 0, turns: Arc::default() });
 }
 
 /// Defaults with no override, for tests.
 #[cfg(any(test, feature = "test-support"))]
 pub(super) fn install_defaults(cx: &mut App) {
-    cx.set_global(AppThemeState { store: None, saved: None, pending: None, turns: Arc::default() });
+    cx.set_global(AppThemeState { store: None, saved: None, pending: None, saved_turn: 0, turns: Arc::default() });
 }
 
 /// This app's own theme override: the pending one, else saved.
@@ -112,24 +114,27 @@ pub fn set(choice: Option<AppTheme>, cx: &mut App) {
     let check = Arc::clone(&cx.global::<AppThemeState>().turns);
     cx.spawn(async move |cx: &mut AsyncApp| {
         let Some(written) = write.await else { return };
-        cx.update(|cx| {
-            let state = cx.global_mut::<AppThemeState>();
-            // What reached the file is saved, whichever turn wrote it.
-            if matches!(written, Ok(true)) {
-                state.saved = choice;
-            }
-            if check.load(Ordering::SeqCst) != asked {
-                return;
-            }
-            state.pending = None;
-            if written.is_err() {
-                // Back to the saved override; the theme follows.
-                crate::theme::settings_changed(cx);
-            }
-            super::unsaved(super::APP_THEME_KEY, written.err().map(|error| error.to_string().into()), cx);
-        });
+        cx.update(|cx| heard(asked, choice, written, check.load(Ordering::SeqCst), cx));
     })
     .detach();
+}
+
+/// Write `asked`'s answer, in whatever order answers come.
+fn heard(asked: u64, choice: Option<AppTheme>, written: io::Result<bool>, latest: u64, cx: &mut App) {
+    let state = cx.global_mut::<AppThemeState>();
+    // The file holds the newest write that landed.
+    if matches!(written, Ok(true)) && asked > state.saved_turn {
+        (state.saved, state.saved_turn) = (choice, asked);
+    }
+    if latest != asked {
+        return;
+    }
+    state.pending = None;
+    if written.is_err() {
+        // Back to the saved override; the theme follows.
+        crate::theme::settings_changed(cx);
+    }
+    super::unsaved(super::APP_THEME_KEY, written.err().map(|error| error.to_string().into()), cx);
 }
 
 #[cfg(test)]
@@ -234,5 +239,22 @@ mod tests {
         });
         cx.run_until_parked();
         cx.update(|cx| assert_eq!(super::current(cx), Some(first), "back to what the file holds"));
+    }
+
+    #[gpui::test]
+    fn answers_heard_out_of_order_keep_the_newest_write(cx: &mut TestAppContext) {
+        let paper = AppTheme { preset: ThemePreset::Paper, appearance: Appearance::Dark };
+        let indigo = AppTheme { preset: ThemePreset::Indigo, appearance: Appearance::Light };
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            super::super::install_defaults(cx);
+            crate::theme::install(cx);
+            // Turn 2 is heard before turn 1; both landed.
+            super::heard(2, Some(indigo), Ok(true), 2, cx);
+            super::heard(1, Some(paper), Ok(true), 2, cx);
+            assert_eq!(super::current(cx), Some(indigo), "the later write stays saved");
+            super::heard(3, Some(paper), Err(std::io::Error::other("full")), 3, cx);
+            assert_eq!(super::current(cx), Some(indigo), "a failure falls back to it");
+        });
     }
 }
