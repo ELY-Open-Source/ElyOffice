@@ -308,7 +308,7 @@ fn comfortable(start: i32, len: i32, scroll: i32, view: i32) -> i32 {
 }
 
 /// The scroll nearest `scroll` that shows `start..start + len`.
-fn least(start: i32, len: i32, scroll: i32, view: i32) -> i32 {
+pub(super) fn least(start: i32, len: i32, scroll: i32, view: i32) -> i32 {
     // A span wider than the view keeps covering it.
     let end = start + len - view;
     scroll.clamp(start.min(end), start.max(end))

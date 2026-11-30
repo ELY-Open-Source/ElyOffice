@@ -104,7 +104,7 @@ fn headings_and_pages_jump_and_back_returns() {
     });
     assert_eq!(
         cx.update(|app| docs.read(app).back.last().map(|place| place.1)),
-        Some(second),
+        Some(crate::navigate::Place::Cursor(second)),
         "a jump in flight is the place"
     );
     settle(&cx, |app| current(app) == Some(1));
@@ -143,7 +143,7 @@ fn headings_and_pages_jump_and_back_returns() {
     });
     assert_eq!(
         cx.update(|app| docs.read(app).back.last().map(|place| place.1)),
-        Some(home),
+        Some(crate::navigate::Place::Cursor(home)),
         "a landed jump is no longer the place"
     );
 }
@@ -374,74 +374,4 @@ fn a_font_found_by_its_search_name_is_not_missing() {
     assert_eq!(missing, ["Nowhere Sans"], "the lookup found DejaVu Sans");
 }
 
-/// Paints `view` in a window, so it has a viewport.
-struct Shown(Entity<ely_lok::LokView>);
-
-impl gpui::Render for Shown {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
-        use gpui::{ParentElement as _, Styled as _};
-        gpui::div().size_full().child(self.0.clone())
-    }
-}
-
-#[test]
-fn go_to_page_and_both_fits_show_the_page_asked() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some(docs) = docs(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
-    let tab = open_long(&mut cx, &docs, dir.path());
-    let view = cx.update(|app| {
-        ely_gpui_component::init_for_tests(app);
-        ely_ui::install_theme(app);
-        docs.read(app).active_tab().expect("a tab").view.clone()
-    });
-    let (_, shown) = cx.add_window_view(|_, _| Shown(view.clone()));
-    shown.simulate_resize(gpui::size(gpui::px(800.0), gpui::px(600.0)));
-    let frame = |shown: &mut gpui::VisualTestContext| {
-        shown.update(|window, _| window.refresh());
-        shown.run_until_parked();
-    };
-    frame(shown);
-    settle(shown, |app| view.read(app).pages().len() >= 3 && view.read(app).cursor().is_some());
-    let page = |app: &gpui::App| docs.read(app).page_position(app);
-    assert_eq!(shown.update(|_, app| page(app)).map(|(at, _)| at), Some(1), "the first page shows");
-    // Page 3's top leads the view; Back can return.
-    let before = shown.update(|_, app| docs.read(app).back.len());
-    shown.update(|_, app| docs.update(app, |docs, cx| docs.go_to_page(tab, 3, cx)));
-    frame(shown);
-    shown.update(|_, app| {
-        let third = view.read(app).pages()[2];
-        assert_eq!(page(app).map(|(at, _)| at), Some(3), "page 3 is the one shown");
-        assert!(view.read(app).window_point((third.0, third.1)).y <= view.read(app).origin().y + gpui::px(1.0), "its top leads the view");
-        assert_eq!(docs.read(app).back.len(), before + 1, "Back can return");
-    });
-    // A dialog asked of another tab does nothing here.
-    shown.update(|_, app| docs.update(app, |docs, cx| docs.go_to_page(tab + 99, 1, cx)));
-    assert_eq!(shown.update(|_, app| page(app)).map(|(at, _)| at), Some(3), "not done to another tab");
-    // Fit Page: page 3 whole inside the view.
-    with_window(shown, &docs, |docs, window, cx| docs.on_fit_page(&crate::status::FitPage, window, cx));
-    frame(shown);
-    shown.update(|_, app| {
-        let read = view.read(app);
-        let third = read.pages()[2];
-        let (top, bottom) = (read.window_point((third.0, third.1)), read.window_point((third.0 + third.2, third.1 + third.3)));
-        let (origin, size) = (read.origin(), read.viewport());
-        assert!(top.x >= origin.x && top.y >= origin.y, "its top left shows: {top:?}");
-        assert!(f32::from(bottom.x - origin.x) <= size.0 + 1.0 && f32::from(bottom.y - origin.y) <= size.1 + 1.0, "its bottom right shows: {bottom:?}");
-        assert_eq!(page(app).map(|(at, _)| at), Some(3), "still page 3");
-    });
-    // Fit Width: page 3 spans the view across.
-    with_window(shown, &docs, |docs, window, cx| docs.on_fit_width(&crate::status::FitWidth, window, cx));
-    frame(shown);
-    shown.update(|_, app| {
-        let read = view.read(app);
-        let third = read.pages()[2];
-        let (left, right) = (read.window_point((third.0, third.1)).x, read.window_point((third.0 + third.2, third.1)).x);
-        let across = f32::from(right - left);
-        assert!(across > read.viewport().0 * 0.85 && across <= read.viewport().0 + 1.0, "the width fits: {across}");
-        assert_eq!(page(app).map(|(at, _)| at), Some(3), "still page 3");
-    });
-}
+mod pages;

@@ -38,6 +38,8 @@ fn the_three_views_show_the_document_and_keep_every_change() {
     show_as(&mut cx, "original");
     settle(&cx, |app| review.read(app).original.is_some());
     let copy = cx.update(|app| review.read(app).original.as_ref().expect("the copy").doc.clone());
+    let pages = |cx: &mut TestAppContext| cx.update(|app| docs.read(app).menu_now(app).1);
+    assert!(!pages(&mut cx), "the original greys the page items");
     assert_eq!(body(&mut cx, &docs, &copy), ["Start"], "the copy has no insertion");
     cx.update(|app| {
         let worker = docs.read(app).core.worker.clone();
@@ -47,6 +49,7 @@ fn the_three_views_show_the_document_and_keep_every_change() {
     // Back to Markup: the copy goes, the tab shows changes.
     show_as(&mut cx, "markup");
     settle(&cx, |app| review.read(app).original.is_none() && shows(app).as_deref() == Some("true"));
+    assert!(pages(&mut cx), "back from the original, the page items return");
     assert_eq!(body(&mut cx, &docs, &doc), ["Start Alpha"], "the document keeps its words");
     assert_eq!(cx.update(|app| review.read(app).changes.len()), 1, "the change stays tracked");
     // A saved copy still carries the change.

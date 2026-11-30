@@ -1,0 +1,233 @@
+//! Go to Page, Back and fits, painted (#163).
+
+use gpui::{App, VisualTestContext, point, px, size};
+
+use super::*;
+use crate::status::{FitPage, GoToPage};
+
+/// A landscape page, then a portrait one.
+const MIXED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+  <style:style style:name="Wide" style:family="paragraph" style:master-page-name="Landscape"/>
+  <style:style style:name="Tall" style:family="paragraph" style:master-page-name="Standard"/>
+  <style:page-layout style:name="pmTall"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:print-orientation="portrait"/></style:page-layout>
+  <style:page-layout style:name="pmWide"><style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape"/></style:page-layout>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pmTall"/>
+  <style:master-page style:name="Landscape" style:page-layout-name="pmWide"/>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Wide">wide</text:p>
+  <text:p text:style-name="Tall">tall</text:p>
+ </office:text></office:body>
+</office:document>"#;
+
+/// Paints `view` in a window, so it has a viewport.
+struct Shown(Entity<ely_lok::LokView>);
+
+impl gpui::Render for Shown {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        use gpui::{ParentElement as _, Styled as _};
+        gpui::div().size_full().child(self.0.clone())
+    }
+}
+
+/// Opens `text` and paints it `high` pixels tall.
+fn painted<'a>(
+    cx: &'a mut TestAppContext,
+    docs: &Entity<Docs>,
+    path: &std::path::Path,
+    (text, pages, high): (&str, usize, f32),
+) -> (u64, Entity<LokView>, &'a mut VisualTestContext) {
+    let tab = open_text(cx, docs, path, text);
+    let view = cx.update(|app| {
+        ely_gpui_component::init_for_tests(app);
+        ely_ui::install_theme(app);
+        docs.read(app).active_tab().expect("a tab").view.clone()
+    });
+    let (_, shown) = cx.add_window_view(|_, _| Shown(view.clone()));
+    shown.simulate_resize(size(px(800.0), px(high)));
+    frame(shown);
+    settle(shown, |app| view.read(app).pages().len() >= pages && view.read(app).cursor().is_some());
+    (tab, view, shown)
+}
+
+fn frame(shown: &mut VisualTestContext) {
+    shown.update(|window, _| window.refresh());
+    shown.run_until_parked();
+}
+
+fn page(shown: &mut VisualTestContext, docs: &Entity<Docs>) -> Option<usize> {
+    shown.update(|_, app| docs.read(app).page_position(app)).map(|(at, _)| at)
+}
+
+fn go(shown: &mut VisualTestContext, docs: &Entity<Docs>, tab: u64, to: usize) {
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.go_to_page(tab, to, cx)));
+    frame(shown);
+}
+
+fn back(shown: &mut VisualTestContext, docs: &Entity<Docs>) {
+    with_window(shown, docs, |docs, window, cx| docs.on_back(&GoBack, window, cx));
+    frame(shown);
+}
+
+/// Whether 1-based page `at` starts at the view's top.
+fn leads(app: &App, view: &Entity<LokView>, at: usize) -> bool {
+    let view = view.read(app);
+    let page = view.pages()[at - 1];
+    (view.window_point((page.0, page.1)).y - view.origin().y).abs() <= px(1.0)
+}
+
+/// Whether 1-based page `at` shows whole in the view.
+fn whole(app: &App, view: &Entity<LokView>, at: usize) -> bool {
+    let view = view.read(app);
+    let page = view.pages()[at - 1];
+    let (top, bottom) = (view.window_point((page.0, page.1)), view.window_point((page.0 + page.2, page.1 + page.3)));
+    let (origin, (across, down)) = (view.origin(), view.viewport());
+    top.x >= origin.x && top.y >= origin.y && f32::from(bottom.x - origin.x) <= across + 1.0 && f32::from(bottom.y - origin.y) <= down + 1.0
+}
+
+#[test]
+fn go_to_page_and_both_fits_show_the_page_asked() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    assert_eq!(page(shown, &docs), Some(1), "the first page shows");
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(3), "page 3 is the one shown");
+    assert!(shown.update(|_, app| leads(app, &view, 3)), "its top leads the view");
+    // A dialog asked of another tab does nothing here.
+    go(shown, &docs, tab + 99, 1);
+    assert_eq!(page(shown, &docs), Some(3), "not done to another tab");
+    with_window(shown, &docs, |docs, window, cx| docs.on_fit_page(&FitPage, window, cx));
+    frame(shown);
+    assert!(shown.update(|_, app| whole(app, &view, 3)), "Fit Page shows page 3 whole");
+    assert_eq!(page(shown, &docs), Some(3), "still page 3");
+    with_window(shown, &docs, |docs, window, cx| docs.on_fit_width(&crate::status::FitWidth, window, cx));
+    frame(shown);
+    shown.update(|_, app| {
+        let read = view.read(app);
+        let third = read.pages()[2];
+        let (left, right) = (read.window_point((third.0, third.1)).x, read.window_point((third.0 + third.2, third.1)).x);
+        let across = f32::from(right - left);
+        assert!(across > read.viewport().0 * 0.85 && across <= read.viewport().0 + 1.0, "the width fits: {across}");
+    });
+    assert_eq!(page(shown, &docs), Some(3), "still page 3");
+}
+
+#[test]
+fn back_after_two_page_jumps_returns_through_each() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    // The cursor stays on page 1 through both jumps.
+    go(shown, &docs, tab, 2);
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(3));
+    back(shown, &docs);
+    assert_eq!(page(shown, &docs), Some(2), "the first Back returns to page 2");
+    assert!(shown.update(|_, app| leads(app, &view, 2)), "page 2 leads the view again");
+    back(shown, &docs);
+    settle(shown, |app| docs.read(app).page_position(app).map(|(at, _)| at) == Some(1));
+    assert!(shown.update(|_, app| docs.read(app).back.is_empty()), "each place was taken once");
+    // Back after jumping off a picked page returns there.
+    go(shown, &docs, tab, 3);
+    let first = shown.update(|_, app| view.read(app).pages()[0]);
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.jump((first.0, first.1, 0, 0), cx)));
+    settle(shown, |app| cursor_y(app, &docs).is_some_and(|y| y < view.read(app).pages()[1].1));
+    frame(shown);
+    assert_eq!(page(shown, &docs), Some(1), "the jump shows page 1");
+    back(shown, &docs);
+    assert_eq!(page(shown, &docs), Some(3), "Back returns to page 3, not the cursor's page");
+}
+
+#[test]
+fn go_to_page_shows_a_narrow_page_after_a_wide_one_scrolled_across() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("mixed.fodt"), (MIXED, 2, 600.0));
+    let (wide, narrow) = shown.update(|_, app| (view.read(app).pages()[0], view.read(app).pages()[1]));
+    assert!(wide.2 > narrow.2, "a wide page, then a narrow one: {wide:?} {narrow:?}");
+    shown.update(|_, app| view.update(app, |view, cx| view.set_zoom(0.8, cx)));
+    frame(shown);
+    // Scrolled to the wide page's right edge.
+    shown.update(|_, app| view.update(app, |view, cx| view.show((wide.0 + wide.2 - 300, wide.1, 300, 300), cx)));
+    frame(shown);
+    assert!(shown.update(|_, app| view.read(app).scroll().0 > 0), "the view scrolled across");
+    go(shown, &docs, tab, 2);
+    assert_eq!(page(shown, &docs), Some(2));
+    assert!(shown.update(|_, app| leads(app, &view, 2)), "its top leads the view");
+    shown.update(|_, app| {
+        let read = view.read(app);
+        let (left, right) = (read.window_point((narrow.0, narrow.1)).x, read.window_point((narrow.0 + narrow.2, narrow.1)).x);
+        let origin = read.origin().x;
+        assert!(left >= origin - px(1.0) && right <= origin + px(read.viewport().0 + 1.0), "the narrow page shows across: {left:?}..{right:?}");
+    });
+}
+
+#[test]
+fn with_every_page_in_view_the_page_asked_stays_until_a_scroll() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 1000.0));
+    shown.update(|_, app| view.update(app, |view, cx| view.set_zoom(0.25, cx)));
+    frame(shown);
+    assert_eq!(shown.update(|_, app| view.read(app).scroll()), (0, 0), "the whole document shows");
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(3), "the page asked, not the one mid-view");
+    with_window(shown, &docs, |docs, window, cx| docs.on_fit_page(&FitPage, window, cx));
+    frame(shown);
+    assert!(shown.update(|_, app| whole(app, &view, 3)), "Fit Page fits page 3");
+    assert_eq!(page(shown, &docs), Some(3));
+    let before = shown.update(|_, app| view.read(app).scroll());
+    shown.simulate_event(gpui::ScrollEvent {
+        position: point(px(400.0), px(500.0)),
+        delta: gpui::ScrollDelta::Lines(point(0.0, 3.0)),
+        ..Default::default()
+    });
+    frame(shown);
+    assert_ne!(shown.update(|_, app| view.read(app).scroll()), before, "the wheel scrolled");
+    assert_eq!(shown.update(|_, app| view.read(app).view_place().page), None, "a scroll lets go of the page");
+}
+
+#[test]
+fn go_to_page_leaves_when_another_document_comes_to_the_front() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (tab, _, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    with_window(shown, &docs, |docs, window, cx| docs.on_go_to_page(&GoToPage, window, cx));
+    let asked = |app: &App| matches!(docs.read(app).dialog, Some(crate::actions::Dialog::GoToPage { tab: at, .. }) if at == tab);
+    assert!(shown.update(|_, app| asked(app)), "Go to Page asks over the long document");
+    let other = dir.path().join("columns.fodt");
+    std::fs::write(&other, COLUMNS).expect("the file writes");
+    with_window(shown, &docs, |docs, _, cx| docs.open_file(other, cx));
+    settle(shown, |app| docs.read(app).core.tabs.len() == 2 && docs.read(app).core.active() != Some(tab));
+    // The check each render runs.
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.drop_stale_goto(cx)));
+    assert!(shown.update(|_, app| docs.read(app).dialog.is_none()), "Go to Page left with its document");
+    // Asked late of the tab behind, nothing moves in front.
+    go(shown, &docs, tab, 3);
+    assert_eq!(page(shown, &docs), Some(1), "the front document stays");
+}

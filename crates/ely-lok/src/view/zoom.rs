@@ -16,6 +16,24 @@ const LEAST: f32 = 0.25;
 const MOST: f32 = 4.0;
 const FIT_MARGIN: f32 = 0.94;
 
+/// A picked page, held while scroll, zoom, cursor stay.
+#[derive(Clone, Copy)]
+pub(super) struct Chosen {
+    page: usize,
+    scroll: (i32, i32),
+    zoom: f32,
+    moves: u64,
+}
+
+/// Where the view stood, for Back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ViewPlace {
+    /// The view's top left, in print twips.
+    pub at: (i32, i32),
+    /// The page picked then, if one held.
+    pub page: Option<usize>,
+}
+
 impl LokView {
     /// The zoom now; 1.0 is the page's actual size.
     pub fn zoom(&self) -> f32 {
@@ -37,46 +55,80 @@ impl LokView {
         self.zoom_at(next_step(self.geom.zoom, larger), None, cx);
     }
 
-    /// Zero-based index of the page mid-view.
+    /// Zero-based index of the page picked, else mid-view.
     pub fn active_page(&self) -> Option<usize> {
+        if let Some(page) = self.chosen_page() {
+            return Some(page);
+        }
         let mid = self.print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0))).1;
         page_index_at(&self.pages, mid)
     }
 
+    /// The picked page, while nothing has moved since.
+    fn chosen_page(&self) -> Option<usize> {
+        let chosen = self.chosen?;
+        let kept = chosen.scroll == self.scroll && chosen.zoom == self.geom.zoom && chosen.moves == self.moves;
+        (kept && chosen.page < self.pages.len()).then_some(chosen.page)
+    }
+
+    fn choose(&mut self, page: usize) {
+        let (scroll, zoom, moves) = (self.scroll, self.geom.zoom, self.moves);
+        self.chosen = Some(Chosen { page, scroll, zoom, moves });
+    }
+
+    /// Where the view stands now, for Back.
+    pub fn view_place(&self) -> ViewPlace {
+        ViewPlace { at: self.print_of(self.scroll), page: self.chosen_page() }
+    }
+
+    /// Puts the view back at `place`, as Back asks.
+    pub fn return_to(&mut self, place: ViewPlace, cx: &mut Context<Self>) {
+        self.scroll = self.tile_of(place.at);
+        self.clamp_scroll();
+        self.chosen = None;
+        if let Some(page) = place.page {
+            self.choose(page);
+        }
+        log::debug!("lok: view back at {:?}, page {:?}", place.at, place.page);
+        cx.notify();
+    }
+
     /// Zooms so the active page fits the viewport width.
     pub fn fit_width(&mut self, cx: &mut Context<Self>) {
-        let Some(page) = self.active_page().and_then(|ix| self.pages.get(ix).copied()) else {
+        let Some((index, page)) = self.active_page().and_then(|ix| Some((ix, *self.pages.get(ix)?))) else {
             return;
         };
         if let Some(zoom) = fit_width_zoom(self.viewport.0, page.2) {
-            self.fit_to(zoom, page, false, cx);
+            self.fit_to(zoom, index, false, cx);
         }
     }
 
     /// Zooms so the active page shows whole.
     pub fn fit_one_page(&mut self, cx: &mut Context<Self>) {
-        let Some(page) = self.active_page().and_then(|ix| self.pages.get(ix).copied()) else {
+        let Some((index, page)) = self.active_page().and_then(|ix| Some((ix, *self.pages.get(ix)?))) else {
             return;
         };
         if let Some(zoom) = fit_page_zoom(self.viewport, (page.2, page.3)) {
-            self.fit_to(zoom, page, true, cx);
+            self.fit_to(zoom, index, true, cx);
         }
     }
 
-    /// Scrolls so page `index` starts the view.
+    /// Shows page `index` from its top, across where it fits.
     pub fn show_page(&mut self, index: usize, cx: &mut Context<Self>) {
         let Some(page) = self.pages.get(index).copied() else {
             return log::warn!("lok: no page {index} to show");
         };
-        let (_, y, _, _) = self.tile_rect(page);
-        self.scroll.1 = y;
+        let (x, y, w, _) = self.tile_rect(page);
+        let across = self.geom.twips_of(self.viewport.0);
+        self.scroll = (super::scroll::least(x, w, self.scroll.0, across), y);
         self.clamp_scroll();
+        self.choose(index);
         cx.notify();
     }
 
-    /// Zooms to `zoom`, centring `page`; `whole` centres downward too.
-    fn fit_to(&mut self, zoom: f32, page: Rect, whole: bool, cx: &mut Context<Self>) {
-        // Fitting the width keeps the view's middle.
+    /// Zooms to `zoom`, centring page `index`; `whole` centres downward too.
+    fn fit_to(&mut self, zoom: f32, index: usize, whole: bool, cx: &mut Context<Self>) {
+        let page = self.pages[index];
         let mid = self.print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0))).1;
         self.fit = false;
         if (zoom - self.geom.zoom).abs() > 0.0001 {
@@ -87,11 +139,14 @@ impl LokView {
         let (x, y, w, h) = self.tile_rect(page);
         let (vw, vh) = (self.geom.twips_of(self.viewport.0), self.geom.twips_of(self.viewport.1));
         self.scroll.0 = x + w / 2 - vw / 2;
-        self.scroll.1 = match whole {
-            true => y + h / 2 - vh / 2,
-            false => self.tile_of((page.0, mid)).1 - vh / 2,
+        // Fitting the width keeps the view's middle on the page.
+        self.scroll.1 = match (whole, (page.1..page.1 + page.3).contains(&mid)) {
+            (true, _) => y + h / 2 - vh / 2,
+            (false, true) => self.tile_of((page.0, mid)).1 - vh / 2,
+            (false, false) => y,
         };
         self.clamp_scroll();
+        self.choose(index);
         log::debug!("lok: fit to page at {zoom:.2}, whole {whole}");
         cx.emit(Zoomed);
         cx.notify();

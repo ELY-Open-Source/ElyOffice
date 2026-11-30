@@ -38,7 +38,7 @@ pub use relay::{Closed, Dropped, Linked};
 mod render;
 mod reveal;
 mod zoom;
-pub use zoom::{ZOOM_STEPS, Zoomed};
+pub use zoom::{ViewPlace, ZOOM_STEPS, Zoomed};
 mod scroll;
 mod sheet;
 mod snap;
@@ -127,6 +127,8 @@ pub struct LokView {
     lit: bool,
     /// The zoom follows the viewport so a page fits.
     fit: bool,
+    /// A page Go to Page or a fit picked.
+    chosen: Option<zoom::Chosen>,
     /// Set when the wheel and Up, Down turn parts.
     turning: Option<turn::Turning>,
     /// The sheet shown, and the offered function chosen.
@@ -248,6 +250,7 @@ impl LokView {
             completion: formula::Completion::default(),
             lit: false,
             fit: false,
+            chosen: None,
             turning: None,
             part: 0,
             picked: 0,

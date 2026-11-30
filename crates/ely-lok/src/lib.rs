@@ -27,7 +27,7 @@ pub use client::test_install;
 #[cfg(feature = "view")]
 pub use view::{
     CONTEXT, Closed, Copy, Cut, Drawn, Dropped, Geom, bound_keys, Linked, Layout, LokError, LokView, Paste, Reported, Slide, ZOOM_STEPS, notch,
-    SCHEME, Zoomed, behind, init, layout, paper, read_off,
+    SCHEME, ViewPlace, Zoomed, behind, init, layout, paper, read_off,
 };
 #[cfg(feature = "view")]
 mod view;

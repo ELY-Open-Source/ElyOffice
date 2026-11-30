@@ -52,6 +52,7 @@ pub enum Dialog {
     GoToPage {
         field: Entity<TextInput>,
         tab: u64,
+        view: Entity<ely_lok::LokView>,
     },
 }
 
@@ -110,8 +111,8 @@ impl Docs {
             Dialog::Table { columns, rows } => {
                 crate::insert::table_dialog(this, (*columns, *rows), dismiss, cx)
             }
-            Dialog::GoToPage { field, tab } => {
-                let total = self.page_position(cx).map_or(1, |(_, total)| total);
+            Dialog::GoToPage { field, tab, view } => {
+                let total = view.read(cx).pages().len();
                 let prompt = crate::status::goto_dialog(this, field, (*tab, total), dismiss, cx);
                 return Some(prompt.into_any_element());
             }

@@ -3,7 +3,7 @@
 use ely_gpui_component::{
     forms::TextInput,
     overlays::PromptDialog,
-    primitives::IconName,
+    primitives::{IconName, Severity},
     shell::StatusBarItem,
 };
 use ely_lok::LokView;
@@ -17,7 +17,7 @@ actions!(doc, [GoToPage, FitWidth, FitPage]);
 
 impl Docs {
     /// The editable view in front; the review original offers none.
-    fn displayed_view(&self, cx: &App) -> Option<Entity<LokView>> {
+    pub(crate) fn displayed_view(&self, cx: &App) -> Option<Entity<LokView>> {
         // The original keeps no Back history nor its own zoom.
         if self.review.read(cx).original_view().is_some() {
             return None;
@@ -74,12 +74,27 @@ impl Docs {
 
     /// Opens the Go to Page prompt.
     pub fn on_go_to_page(&mut self, _: &GoToPage, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some((current, _)), Some(tab)) = (self.page_position(cx), self.core.active()) else {
+        let shown = (self.page_position(cx), self.core.active(), self.displayed_view(cx));
+        let (Some((current, _)), Some(tab), Some(view)) = shown else {
             return log::info!("doc: go to page has no page here");
         };
         let field = cx.new(|cx| TextInput::new(window, cx));
         field.update(cx, |field, cx| field.set_text(current.to_string(), cx));
-        self.dialog = Some(Dialog::GoToPage { field, tab });
+        self.dialog = Some(Dialog::GoToPage { field, tab, view });
+        cx.notify();
+    }
+
+    /// Go to Page goes once its view leaves the front.
+    pub(crate) fn drop_stale_goto(&mut self, cx: &mut Context<Self>) {
+        let Some(Dialog::GoToPage { tab, view, .. }) = &self.dialog else {
+            return;
+        };
+        let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
+        if front.as_ref() == Some(view) {
+            return;
+        }
+        log::info!("doc: go to page for tab {tab} dropped, its view left the front");
+        self.dialog = None;
         cx.notify();
     }
 
@@ -88,15 +103,12 @@ impl Docs {
         self.dialog = None;
         cx.notify();
         // Asked of one tab, never done to another.
-        if self.core.active() != Some(tab) {
-            return log::info!("doc: go to page was asked of tab {tab}, now behind");
-        }
-        let Some(view) = self.displayed_view(cx) else {
-            return;
+        let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(tab));
+        let Some(view) = front.filter(|view| (1..=view.read(cx).pages().len()).contains(&page)) else {
+            log::warn!("doc: page {page} of tab {tab} no longer shows");
+            let text = Self::text(cx, "office.error.changed", &[]);
+            return self.toast(text, Severity::Warning, cx);
         };
-        if page == 0 || page > view.read(cx).pages().len() {
-            return log::warn!("doc: page {page} is gone from tab {tab}");
-        }
         self.mark_place(cx);
         // The page top: a blank page has no cursor spot.
         view.update(cx, |view, cx| view.show_page(page - 1, cx));

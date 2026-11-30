@@ -23,6 +23,13 @@ use ely_office::prelude::*;
 
 actions!(doc, [GoBack]);
 
+/// Where Back returns: a cursor spot, or a view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    Cursor(Rect),
+    View(ely_lok::ViewPlace),
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Pane {
     Outline,
@@ -175,6 +182,12 @@ impl Docs {
             return;
         };
         let view = tab.view.read(cx);
+        // A picked page still shown: the view is the place.
+        let at = view.view_place();
+        if at.page.is_some() {
+            self.back.push((tab.id, Place::View(at)));
+            return cx.notify();
+        }
         let Some(cursor) = view.cursor() else {
             return;
         };
@@ -187,7 +200,7 @@ impl Docs {
             }
             _ => cursor,
         };
-        self.back.push((tab.id, place));
+        self.back.push((tab.id, Place::Cursor(place)));
         cx.notify();
     }
 
@@ -209,13 +222,16 @@ impl Docs {
         let Some((id, place)) = self.back.pop() else {
             return;
         };
-        if self.tab(id).is_none() {
+        let Some(view) = self.tab(id).map(|tab| tab.view.clone()) else {
             let text = Docs::text(cx, "doc.nav.gone", &[]);
             return self.toast(text, Severity::Warning, cx);
-        }
+        };
         log::info!("doc: back to tab {id}");
         self.core.set_active(Some(id));
-        self.go(place, cx);
+        match place {
+            Place::Cursor(to) => self.go(to, cx),
+            Place::View(at) => view.update(cx, |view, cx| view.return_to(at, cx)),
+        }
         cx.notify();
     }
 }

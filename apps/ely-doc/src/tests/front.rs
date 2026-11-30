@@ -46,7 +46,7 @@ fn going_back_during_a_load_keeps_the_tab_chosen() {
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.open_file(file, cx);
         assert_eq!(docs.core.tabs.len(), 1, "the load has not landed");
-        docs.back.push((typing, (0, 0, 0, 0)));
+        docs.back.push((typing, crate::navigate::Place::Cursor((0, 0, 0, 0))));
         docs.on_back(&crate::navigate::GoBack, window, cx);
     });
     // Left behind before it ran, it waits until shown.

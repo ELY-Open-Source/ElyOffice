@@ -41,15 +41,18 @@ pub struct Docs {
     pub column: Entity<crate::chrome::Column>,
     pub navigator: Entity<crate::navigate::Navigator>,
     /// Where jumps left from, latest last.
-    pub back: Vec<(u64, ely_lok::Rect)>,
+    pub back: Vec<(u64, crate::navigate::Place)>,
     /// Last jump: tab, input, prior cursor moves, target.
     pub going: Option<(u64, u64, u64, ely_lok::Rect)>,
     /// Dialog reads asked; a dialog or tab change voids older.
     pub dialog_asked: u64,
     dialog_seen: Seen,
-    /// Undo and Redo as the menus show them.
-    undo_menu: (bool, bool),
+    /// Undo, Redo and page items, as the menus show.
+    menu_state: MenuState,
 }
+
+/// Undo and Redo, then whether a shown view has pages.
+pub(crate) type MenuState = ((bool, bool), bool);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
 type Seen = (Option<std::mem::Discriminant<Dialog>>, Option<std::mem::Discriminant<ely_office::Dialog>>, Option<u64>);
@@ -122,17 +125,17 @@ impl Host for Docs {
 }
 
 /// ElyDoc's menus after File; `undo` greys Undo and Redo.
-pub(crate) fn menus(undo: (bool, bool), cx: &App) -> Vec<gpui::Menu> {
+pub(crate) fn menus((undo, pages): MenuState, cx: &App) -> Vec<gpui::Menu> {
     vec![
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[])).items(ely_office::undo_items(undo, cx)),
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
             ely_office::zoom_items(false, cx)
                 .into_iter()
                 .chain([
-                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]), crate::status::FitWidth),
-                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]), crate::status::FitPage),
+                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]), crate::status::FitWidth).disabled(!pages),
+                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]), crate::status::FitPage).disabled(!pages),
                     gpui::MenuItem::separator(),
-                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.goto.open", &[]), crate::status::GoToPage),
+                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.goto.open", &[]), crate::status::GoToPage).disabled(!pages),
                     gpui::MenuItem::separator(),
                     ely_ui::commands::left_panel_item(cx),
                     ely_ui::commands::right_panel_item(cx),
@@ -211,8 +214,8 @@ impl Docs {
         // The window that comes to the front shows its menus.
         cx.observe_global::<ely_ui::tray::Front>(|docs: &mut Docs, cx| {
             if ely_ui::tray::main(cx) == docs.core.window {
-                let able = docs.active_tab().map_or((false, false), |tab| ely_office::undo_able(tab.view.read(cx)));
-                docs.install_menus(able, cx);
+                let state = docs.menu_now(cx);
+                docs.install_menus(state, cx);
                 if let Some(id) = docs.core.active() {
                     docs.follow_deletions(id, cx);
                 }
@@ -234,7 +237,7 @@ impl Docs {
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),
-            undo_menu: (false, false),
+            menu_state: ((false, false), false),
         }
     }
 
@@ -267,24 +270,31 @@ impl Docs {
 }
 
 impl Docs {
-    /// Greys Undo and Redo as the front document's kernel says.
+    /// Undo and Redo per the kernel; page items need pages.
+    pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
+        let able = self.active_tab().map_or((false, false), |tab| ely_office::undo_able(tab.view.read(cx)));
+        let pages = self.displayed_view(cx).is_some_and(|view| !view.read(cx).pages().is_empty());
+        (able, pages)
+    }
+
+    /// Greys menu items the front document cannot take.
     fn sync_menus(&mut self, cx: &mut Context<Self>) {
         // The app has one menu: the front window's.
         if ely_ui::tray::main(cx) != self.core.window {
             return;
         }
-        let able = self.active_tab().map_or((false, false), |tab| ely_office::undo_able(tab.view.read(cx)));
-        if able != self.undo_menu {
-            self.install_menus(able, cx);
+        let state = self.menu_now(cx);
+        if state != self.menu_state {
+            self.install_menus(state, cx);
         }
     }
 
     /// Installs this window's menus, whatever was there.
-    fn install_menus(&mut self, able: (bool, bool), cx: &mut Context<Self>) {
-        self.undo_menu = able;
-        log::info!("doc: undo {}, redo {}", able.0, able.1);
+    fn install_menus(&mut self, state: MenuState, cx: &mut Context<Self>) {
+        self.menu_state = state;
+        log::info!("doc: undo {}, redo {}, page items {}", state.0.0, state.0.1, state.1);
         cx.defer(move |cx| {
-            ely_ui::set_document_menus(AppId::Doc, &ely_ui::commands::FILE, menus(able, cx), cx);
+            ely_ui::set_document_menus(AppId::Doc, &ely_ui::commands::FILE, menus(state, cx), cx);
             cx.refresh_windows();
         });
     }
@@ -293,6 +303,7 @@ impl Docs {
 impl Render for Docs {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_menus(cx);
+        self.drop_stale_goto(cx);
         let title = self
             .active_tab()
             .map_or_else(|| AppId::Doc.name().into(), |tab| tab.name.clone());
