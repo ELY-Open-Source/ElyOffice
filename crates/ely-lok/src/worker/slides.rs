@@ -4,7 +4,7 @@ use std::{
     sync::{LazyLock, Mutex, MutexGuard},
 };
 
-use super::with_doc;
+use super::{Document, with_doc};
 use crate::ipc::{Pack, Unpack};
 
 /// The most a slide's layers may take in memory.
@@ -62,15 +62,43 @@ pub(super) fn slide_layers(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 pub(super) fn slide_ids(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     with_doc(id, |doc| {
-        let info: serde_json::Value =
-            serde_json::from_str(&doc.command_values(".uno:ElySlideIds")?).map_err(io::Error::other)?;
-        let listed = info["ids"].as_array().ok_or_else(|| io::Error::other(format!("no slide ids in {info}")))?;
-        let ids = listed
-            .iter()
-            .map(|id| id.as_str().and_then(|id| id.parse().ok()).ok_or_else(|| io::Error::other(format!("bad slide id {id}"))))
-            .collect::<io::Result<Vec<u64>>>()?;
+        let ids = ids(doc)?;
         Ok(ids.iter().fold(Pack::new().u64(ids.len() as u64), |pack, id| pack.u64(*id)).bytes())
     })?
+}
+
+fn ids(doc: &Document) -> io::Result<Vec<u64>> {
+    let info: serde_json::Value = serde_json::from_str(&doc.command_values(".uno:ElySlideIds")?).map_err(io::Error::other)?;
+    let listed = info["ids"].as_array().ok_or_else(|| io::Error::other(format!("no slide ids in {info}")))?;
+    listed
+        .iter()
+        .map(|id| id.as_str().and_then(|id| id.parse().ok()).ok_or_else(|| io::Error::other(format!("bad slide id {id}"))))
+        .collect()
+}
+
+/// The shown slide's effects, all fields; masters have none.
+pub(super) fn effect_order(doc: &Document) -> io::Result<u64> {
+    if doc.kind() != 2 || doc.edit_mode() != 0 {
+        return Ok(0);
+    }
+    let effects = crate::show::effects(&doc.command_values(crate::show::ANIMATIONS)?)?;
+    let mut hasher = std::hash::DefaultHasher::new();
+    for effect in &effects {
+        let timing = (effect.duration.to_bits(), effect.delay.to_bits());
+        let what = (&effect.preset, &effect.label, &effect.class, effect.target, &effect.hash, &effect.start);
+        std::hash::Hash::hash(&(what, timing), &mut hasher);
+    }
+    Ok(std::hash::Hasher::finish(&hasher))
+}
+
+/// The shown slide's id; else the part and mode.
+pub(super) fn shown(doc: &Document) -> io::Result<u64> {
+    let (part, mode) = (doc.part(), doc.edit_mode());
+    let index = usize::try_from(part).map_err(io::Error::other)?;
+    if doc.kind() == 2 && mode == 0 {
+        return ids(doc)?.get(index).copied().ok_or_else(|| io::Error::other(format!("no slide id at part {part}")));
+    }
+    Ok((u64::try_from(mode).map_err(io::Error::other)? + 1) << 32 | index as u64)
 }
 
 /// Hands over layer `index` from byte `from`; read layers free.

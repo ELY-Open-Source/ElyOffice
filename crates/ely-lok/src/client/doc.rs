@@ -12,13 +12,13 @@ pub struct Doc {
     pub(super) id: u64,
     /// The document's revision when this handle was taken.
     pub(crate) rev: u64,
-    /// The part shown when this handle was read; none before.
-    pub(crate) part: Option<u64>,
+    /// Shown page and effect order when read; none before.
+    pub(crate) page: Option<(u64, u64)>,
     /// LOK_DOCTYPE: 0 text, 1 spreadsheet, 2 presentation.
     pub(super) kind: u64,
 }
 
-// The shown part is the view's, not the document's state.
+// The shown page is the view's, not the document's state.
 impl PartialEq for Doc {
     fn eq(&self, other: &Self) -> bool {
         (self.worker, self.id, self.rev, self.kind) == (other.worker, other.id, other.rev, other.kind)

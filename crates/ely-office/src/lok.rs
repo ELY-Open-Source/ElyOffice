@@ -390,8 +390,8 @@ pub trait Commands: Host<Engine = Lok> {
             return self.toast(text, Severity::Warning, cx);
         };
         log::info!("{}: runs {id}", Self::KIND.app.slug());
-        // Numbers hold only in the state they were read.
-        let addressed = ely_lok::commands::find(id).is_ok_and(|command| command.addressed(values));
+        // Numbers hold only where they were read.
+        let addressed = ely_lok::commands::find(id).is_ok_and(|command| command.addressed(values) || command.on_shown_page());
         let sent = match (addressed, self.read_at(tab.id, cx)) {
             (true, Some(at)) => tab.view.update(cx, |view, _| view.run_at(&at, id, values)),
             _ => tab.view.update(cx, |view, _| view.run(id, values)),

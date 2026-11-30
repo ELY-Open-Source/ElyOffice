@@ -25,6 +25,37 @@ pub fn session() -> u64 {
 
 pub fn forget(id: u64) {
     revisions().lock().expect("the revisions lock").remove(&id);
+    retimed().lock().expect("the retimed lock").remove(&id);
+}
+
+/// Per document, effect orders that timing edits carried forward.
+fn retimed() -> &'static Mutex<HashMap<u64, HashMap<u64, u64>>> {
+    static RETIMED: std::sync::OnceLock<Mutex<HashMap<u64, HashMap<u64, u64>>>> = std::sync::OnceLock::new();
+    RETIMED.get_or_init(Default::default)
+}
+
+/// Records that a timing-only edit turned order `from` into `to`.
+pub(super) fn retime(id: u64, from: u64, to: u64) {
+    if from != to {
+        retimed().lock().expect("the retimed lock").entry(id).or_default().insert(from, to);
+    }
+}
+
+/// Whether `asked` became `now` through timing-only edits alone.
+fn same_order(id: u64, asked: u64, now: u64) -> bool {
+    let retimed = retimed().lock().expect("the retimed lock");
+    let steps = retimed.get(&id);
+    let mut at = asked;
+    for _ in 0..=steps.map_or(0, HashMap::len) {
+        if at == now {
+            return true;
+        }
+        match steps.and_then(|steps| steps.get(&at)) {
+            Some(next) => at = *next,
+            None => return false,
+        }
+    }
+    false
 }
 
 pub fn of(id: u64) -> io::Result<u64> {
@@ -32,7 +63,7 @@ pub fn of(id: u64) -> io::Result<u64> {
     revisions.get(&id).copied().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
 }
 
-/// The revision, tile generation, blindness and shown part now, answered.
+/// The revision, tile generation and blindness now, answered.
 pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     let revision = of(id)?;
@@ -42,8 +73,14 @@ pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         ((doc.part(), doc.edit_mode()), clip)
     })?;
     let blind = crate::events::blind(id, at, clip);
-    let part = u64::try_from(at.0).map_err(io::Error::other)?;
-    Ok(Pack::new().u64(revision).u64(crate::events::generation(id)).u64(u64::from(blind)).u64(part).bytes())
+    Ok(Pack::new().u64(revision).u64(crate::events::generation(id)).u64(u64::from(blind)).bytes())
+}
+
+/// Revision, shown page and effect order, read together.
+pub fn page(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
+    let id = unpack.u64()?;
+    let (page, order) = super::with_doc(id, |doc| (super::slides::shown(doc), super::slides::effect_order(doc)))?;
+    Ok(Pack::new().u64(of(id)?).u64(page?).u64(order?).bytes())
 }
 
 /// Refuses unless at the asked revision.
@@ -56,12 +93,19 @@ pub fn expect(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     Ok(Vec::new())
 }
 
-/// Refuses unless the asked part shows.
+/// Refuses unless the asked page and effect order hold.
 pub fn shown(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, asked) = (unpack.u64()?, unpack.u64()?);
-    let shown = super::with_doc(id, |doc| doc.part())?;
-    if u64::try_from(shown).ok() != Some(asked) {
-        return Err(io::Error::other(format!("{}document {id} shows part {shown}, not {asked}", ipc::STALE)));
+    let order = (unpack.u64()? == 1).then(|| unpack.u64()).transpose()?;
+    let (shown, now) = super::with_doc(id, |doc| (super::slides::shown(doc), order.map(|_| super::slides::effect_order(doc))))?;
+    let shown = shown?;
+    if shown != asked {
+        return Err(io::Error::other(format!("{}document {id} shows page {shown}, not {asked}", ipc::STALE)));
+    }
+    if let (Some(asked), Some(now)) = (order, now.transpose()?)
+        && !same_order(id, asked, now)
+    {
+        return Err(io::Error::other(format!("{}document {id}'s effects moved since the read", ipc::STALE)));
     }
     Ok(Vec::new())
 }

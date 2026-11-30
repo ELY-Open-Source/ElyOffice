@@ -168,10 +168,22 @@ pub(super) fn uno(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let command = crate::commands::find(&name)?;
     let args = command.args_json(&values)?;
     with_doc(id, |doc| {
-        run_checked(id, doc, command, &values, args.as_deref())
+        // Timing edits keep earlier effect numbers valid.
+        let timing = name == "animation.change" && values.first().is_some_and(|json| retimes(json));
+        let before = timing.then(|| super::slides::effect_order(doc)).transpose()?;
+        run_checked(id, doc, command, &values, args.as_deref())?;
+        if let Some(before) = before {
+            super::revision::retime(id, before, super::slides::effect_order(doc)?);
+        }
+        io::Result::Ok(())
     })??;
     log::info!("lok-worker: ran {name}");
     Ok(Vec::new())
+}
+
+/// Whether an effect change leaves every effect in place.
+fn retimes(json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(json).is_ok_and(|edit| edit.get("move").is_none() && edit.get("remove").is_none())
 }
 
 /// Dispatches `command` and applies its check.

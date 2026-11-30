@@ -137,7 +137,7 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "animation.change",
         ".uno:ChangeAnimation",
-        &[Arg::Read("Animation")],
+        &[Arg::Text("Animation")],
         Check::Undoable,
     ),
     command(

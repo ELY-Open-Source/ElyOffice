@@ -13,26 +13,27 @@ impl Worker {
 
     /// Commands from one read; nothing only when none changed.
     pub fn run_all(&mut self, doc: &Doc, commands: &[(&str, &[&str])]) -> io::Result<()> {
-        let mut addressed = false;
+        let (mut addressed, mut on_page) = (false, false);
         for (id, values) in commands {
             let command = crate::commands::find(id)?;
             command.args_json(values)?;
             addressed |= command.addressed(values);
+            on_page |= command.on_shown_page();
         }
         // Numbers hold only in the state they were read.
         if addressed {
             self.request(tag::EXPECT, &Pack::new().u64(self.doc_id(doc)?).u64(doc.rev).bytes())?;
         }
+        if on_page {
+            self.shown(doc, commands.iter().any(|(id, _)| crate::commands::numbers_effects(id)))?;
+        }
         // Nothing to change stops none after it; selecting changes nothing.
         let (mut changed, mut nothing) = (false, None);
         for (at, (id, values)) in commands.iter().enumerate() {
-            if crate::commands::find(id)?.on_shown_part(values) {
-                let part = doc.part.ok_or_else(|| io::Error::other("numbers on a part need a read that saw the part"))?;
-                let pack = Pack::new().u64(self.doc_id(doc)?).u64(part);
-                // Later, only the batch turned it.
-                self.request(tag::SHOWN, &pack.bytes()).map_err(|error| match at {
-                    0 => error,
-                    _ => io::Error::other(format!("command {at} ({id}) follows one that turned the part: {error}")),
+            // Later, only the batch turned the page.
+            if at > 0 && crate::commands::find(id)?.on_shown_page() {
+                self.shown(doc, crate::commands::numbers_effects(id)).map_err(|error| {
+                    io::Error::other(format!("command {at} ({id}) follows one that turned the page: {error}"))
                 })?;
             }
             let pack = values.iter().fold(
@@ -51,22 +52,26 @@ impl Worker {
         }
     }
 
+    /// Refuses unless the page `doc` was read on still shows.
+    fn shown(&mut self, doc: &Doc, effects: bool) -> io::Result<()> {
+        let (page, order) = doc.page.ok_or_else(|| io::Error::other("numbers on a page need a read that saw the page"))?;
+        let pack = Pack::new().u64(self.doc_id(doc)?).u64(page);
+        let pack = if effects { pack.u64(1).u64(order) } else { pack.u64(0) };
+        self.request(tag::SHOWN, &pack.bytes()).map(drop)
+    }
+
     /// `doc` as of now: commands by number use this read.
     pub fn now(&mut self, doc: &Doc) -> io::Result<Doc> {
-        let [rev, _, _, part] = self.revision(doc)?;
-        Ok(Doc { rev, part: Some(part), ..doc.clone() })
+        let payload = self.request(tag::PAGE, &Pack::new().u64(self.doc_id(doc)?).bytes())?;
+        let mut unpack = Unpack::new(&payload);
+        Ok(Doc { rev: unpack.u64()?, page: Some((unpack.u64()?, unpack.u64()?)), ..doc.clone() })
     }
 
     /// `doc`'s revision, tile generation, and whether the kernel is blind.
+    #[cfg(feature = "view")]
     pub(crate) fn state(&mut self, doc: &Doc) -> io::Result<(u64, u64, bool)> {
-        let [rev, generation, blind, _] = self.revision(doc)?;
-        Ok((rev, generation, blind != 0))
-    }
-
-    /// Revision, tile generation, blindness and the shown part.
-    fn revision(&mut self, doc: &Doc) -> io::Result<[u64; 4]> {
         let payload = self.request(tag::REVISION, &Pack::new().u64(self.doc_id(doc)?).bytes())?;
         let mut unpack = Unpack::new(&payload);
-        Ok([unpack.u64()?, unpack.u64()?, unpack.u64()?, unpack.u64()?])
+        Ok((unpack.u64()?, unpack.u64()?, unpack.u64()? != 0))
     }
 }

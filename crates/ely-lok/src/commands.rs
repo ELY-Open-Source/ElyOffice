@@ -78,13 +78,18 @@ const NUMBERED: &[&str] = &[
     "Index", "nTabNumber", "TabNo", "Part", "StartColumn", "StartRow", "EndColumn", "EndRow",
 ];
 
-/// Commands whose numbers count on the shown slide or sheet.
-const ON_SHOWN_PART: &[&str] = &["object.select", "object.edit", "animation.change"];
+/// Commands whose numbers count on the shown page.
+const ON_SHOWN_PAGE: &[&str] = &["object.select", "object.edit", "animation.change"];
+
+/// Whether command `id` numbers the shown page's effects.
+pub fn numbers_effects(id: &str) -> bool {
+    id == "animation.change"
+}
 
 impl Command {
-    /// Numbers something on the shown part, as read.
-    pub fn on_shown_part(&self, values: &[&str]) -> bool {
-        ON_SHOWN_PART.contains(&self.id) && self.addressed(values)
+    /// Numbers something on the shown page, as read.
+    pub fn on_shown_page(&self) -> bool {
+        ON_SHOWN_PAGE.contains(&self.id)
     }
 
     /// Names something the document numbers, as read.
