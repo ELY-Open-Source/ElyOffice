@@ -1404,8 +1404,14 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
     1. 单应用覆盖：后一次写入失败的回执若先到，按当时的已存值恢复配色；前一次成功的回执迟到时只更新 `saved`，生效的配色仍停在旧值。须让失败回退采用最后一次落盘的覆盖，并在迟到的成功回执更新已存时重新套用配色；补测先收到失败、再收到成功。`crates/ely-ui/src/settings/app_theme.rs`
     2. 回读测试直接调 `reread`，测不出文件监听或保存完成的入口绕过队列；须在受控阻塞下经两个实际入口触发回读。`crates/ely-ui/src/settings/writes/tests.rs`、`crates/ely-ui/src/settings/mod.rs`
   - 沿用的限制（顾问判断，记入 decisions）：`picks` 的共享选择写失败后选择留着，分段与下拉控件点不动已选中的同一项。
-- [ ] R27.21 PR #163（OmarGonD，2026-11-29T14:09Z，head a417b266）ElyDoc 状态栏“第 X 页，共 Y 页”与跳转页（Ctrl/Cmd+G、视图菜单、记入返回历史），缩放旁加“适合宽度”“适合整页”（`LokView::active_page`、`fit_width`、`fit_one_page`）：对照 PRD 的 Doc 状态栏与导航、PERF（界面线程不等内核）核；跳转页用组件库 `overlays::PromptDialog`；快捷键与已有绑定查冲突；文案交 writer；`crates/ely-lok/src/view/zoom.rs` 的改动配带内核测试；真合并
+- [!] R27.21 PR #163（OmarGonD，2026-11-29T14:09Z，head a417b266）ElyDoc 状态栏“第 X 页，共 Y 页”与跳转页（Ctrl/Cmd+G、视图菜单、记入返回历史），缩放旁加“适合宽度”“适合整页”（`LokView::active_page`、`fit_width`、`fit_one_page`）：对照 PRD 的 Doc 状态栏与导航、PERF（界面线程不等内核）核；跳转页用组件库 `overlays::PromptDialog`；快捷键与已有绑定查冲突；文案交 writer；`crates/ely-lok/src/view/zoom.rs` 的改动配带内核测试；真合并
   - 取舍（第 2 次打回后顾问判断）：跳页与适合按目标页矩形定横纵位置，`LokView` 记“选定页”（连同设定时的滚动、缩放与光标移动数，三者有一变即失效），页号与适合优先取它；返回历史分光标与视口两种，选定页成立时记视口；跳页对话框记住标签与视图，其视图离开前台（换标签、回首页、进原稿）即撤；视图菜单的三项在无可显示的页时变灰。有意不在本条修、另立：R27.39 侧栏“页面”列表、R27.40 原稿视图的缩放与返回、R27.41 滚走后点大纲的返回
+  - 合并：签名的真合并 be41d07f（PR head a417b266），冲突只在 `apps/ely-doc/src/chrome.rs`（保留 main 的首页提前返回，加 PR 的页号）。文案为 writer 原文（八种语言）。“适合整页”与 ElyShow 已有的适合视图共用一处计算（3d27b36c 起适合可低于 25%，手动缩放仍受下限）。
+  - 各轮（`tasks/reviews/R27.21-r1.md`–`r5.md`）：第 1 轮 5 项，8d9fcba1、ba6c59ad 修；第 2 轮 4 项，问顾问后 14019c82 修；第 3 轮 2 项，e4e18baa 修；第 4 轮 2 项，f4f00652、0a44b68e 修。
+  - 测试：Omarchy（`ELY_REQUIRE_ENGINES=1`）ely-lok 602（f4f00652）；0a44b68e 上 ely-doc 214、ely-show 198、ely-office 46 全过。
+  - 五轮用尽，标 `[!]`。第 5 轮未解决两项（`tasks/reviews/R27.21-r5.md`），都是测试的缺口：
+    1. 缩放往返测试测不出倍率判定：样本在 50% 时已高于 1000 px 视口，放大那一步本身就滚动，去掉 `let_go_of_pick` 的倍率判定测试仍过。须换两档倍率下都整份可见的样本，每一步断言偏移不变，并核实去掉倍率判定后测试失败。`apps/ely-doc/src/navigate/tests/pages.rs`、`crates/ely-lok/src/view/zoom.rs`
+    2. 停机测试只画 `LokView`，手调 `drop_stale_goto`，以 `menu_now` 的布尔值代替菜单项：删掉 `Docs::render` 里的撤框调用或菜单项的 `.disabled(!pages)` 仍会通过。须经 `Docs` 窗口实际渲染，核对停机后对话框消失、停机与恢复后安装的三个菜单项的禁用状态。`apps/ely-doc/src/navigate/tests/pages.rs`、`apps/ely-doc/src/docs.rs`
 - [ ] R27.22 PR #164（OmarGonD，2026-11-29T14:18Z，head ea3e49c6）ElyDoc 选中文字旁的浮动小工具栏（粗、斜、下划线、删除线、高亮、链接、批注），拖选、选中图形、原稿审阅模式与对话框、菜单、查找开着时隐藏：先查组件库有无同类浮层（通用交互回组件库），盖在页面上走 `primitives::raise`；动效规则（不超过 220 毫秒、减少动效与软件渲染下静止）、Tab 停靠与焦点环、无障碍名核；`LokView::is_dragging` 的改动配测试；按钮文案与提示交 writer；真合并
 - [ ] R27.23 PR #165（OmarGonD，2026-11-29T14:21Z，head b4005fe8）ElyTable 公式栏上方的格式工具栏（撤销重做、字体字号、粗斜下划删除线、字色填充、对齐、换行、合并、数字格式、增减小数位、格式刷、清除格式）与右侧格式面板同命令：对照 PRD 的 Table 格式一节与规则 7（禁止大框套小框）核；新命令 `.uno:NumberFormatIncDecimals`、`DecDecimals` 进 `COMMANDS` 并改命令计数；与 ElyDoc `props/bar.rs` 的工具栏能否共用先查；文案交 writer；带内核的 `bar_tests` 在 Omarchy 与 7877 跑；真合并
 - [ ] R27.24 #166 ElyMark 不渲染 LaTeX 公式（报告者 frosta233，2026-11-29T15:38Z，正文只一句，未给样例）：ElyMark 已用 RaTeX 画公式，照报告在 0.1.18 复现，逐个核 `$…$`、`$$…$$`、```` ```math ````、`\(…\)`、`\[…\]` 在可视、源码预览、导出与复制里是否成式，与 GitHub（GFM）的读法对照；画不出的按根因修并配测试，都能画则答已支持的写法；回复文案交 writer
