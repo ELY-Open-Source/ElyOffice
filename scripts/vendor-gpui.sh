@@ -8,12 +8,12 @@ case $mode in
   check | write) ;;
   *) echo "usage: vendor-gpui.sh [check|write]" >&2; exit 2 ;;
 esac
-version=0.3.14
+version=0.3.15
 # Each crate with the hash crates.io's index gives it.
-crates="gpui-pre ab22c23c1304a0b3f34f64568f59a4ce2abbfab3727273a90c66b37924d31089
-gpui-pre-linux 9515d52d8378c5dda95b3b2536d3d05ea2431bc25d1d8bb4cdeb32f21090f4a1
-gpui-pre-macos 23eeb64494000782e17b0ae0ec2c402ba7d76e5918a6af4759e60094fc8d6dcf
-gpui-pre-windows 8badbaa4129a88e4d2fdaa1615fc61b2a59d4ebb2ac36e5de51f75598f0dd992"
+crates="gpui-pre 933811cd383807da1024c6804f7edc070075d2459c36b2f6981e159f11407086
+gpui-pre-linux e91cb845a791ee8ce6b8b150eb2214eda5ccbf23b84367cc366422e2269754cb
+gpui-pre-macos 2549aa2c7e494f6ddf9338c2773756aab7dc1770b3c13cb7e017a48c9e240d70
+gpui-pre-windows b0613af77cece0b3ed9086a77a4f799010ff9f0ce2be32766e5eea738a7c1858"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/vendor"

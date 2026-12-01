@@ -7,7 +7,7 @@ exclude = ["engines", "reference", "vendor"]
 [workspace.package]
 version = "0.1.18"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 license = "MIT"
 publish = false
 
@@ -20,10 +20,10 @@ jiff = "0.2"
 anyhow = "1"
 directories = "6"
 dunce = "1"
-ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "267441794ed7e3023a1b979dbbfafc4711b78eb2" }
+ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "c18b716abe8314c1a6622b301a7a47189c3c8ba9" }
 env_logger = "0.11"
-gpui = { package = "gpui-pre", version = "=0.3.14", default-features = false, features = ["stacker"] }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["font-kit", "wayland", "x11"] }
+gpui = { package = "gpui-pre", version = "=0.3.15", default-features = false, features = ["stacker"] }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.15", features = ["font-kit", "wayland", "x11"] }
 futures = "0.3"
 libc = "0.2"
 log = "0.4"
@@ -96,7 +96,6 @@ all = { level = "warn", priority = -1 }
 [patch.crates-io]
 arboard = { path = "vendor/arboard" }
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
-accesskit_unix = { path = "vendor/accesskit_unix" }
 gpui-pre = { path = "vendor/gpui-pre" }
 gpui-pre-linux = { path = "vendor/gpui-pre-linux" }
 gpui-pre-macos = { path = "vendor/gpui-pre-macos" }

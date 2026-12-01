@@ -51,6 +51,7 @@ pub(crate) struct TestPlatform {
     idle_sleep_prevention_count: Arc<AtomicUsize>,
     idle_sleep_prevention_delay: Cell<Duration>,
     idle_sleep_prevention_fails: Cell<bool>,
+    quit_requests: Cell<usize>,
     headless_renderer_factory:
         Option<Box<dyn Fn() -> anyhow::Result<Option<Box<dyn PlatformHeadlessRenderer>>>>>,
     weak: Weak<Self>,
@@ -124,6 +125,11 @@ pub(crate) struct TestPrompts {
 }
 
 impl TestPlatform {
+    /// How many times the app asked to quit.
+    pub(crate) fn quit_requests(&self) -> usize {
+        self.quit_requests.get()
+    }
+
     #[cfg(test)]
     pub(crate) fn cursor_style(&self) -> CursorStyle {
         *self.active_cursor.lock()
@@ -258,6 +264,7 @@ impl TestPlatform {
             idle_sleep_prevention_count: Arc::new(AtomicUsize::new(0)),
             idle_sleep_prevention_delay: Cell::new(Duration::ZERO),
             idle_sleep_prevention_fails: Cell::new(false),
+            quit_requests: Cell::new(0),
             weak: weak.clone(),
             opened_url: Default::default(),
             system_notifications: Default::default(),
@@ -531,7 +538,9 @@ impl Platform for TestPlatform {
         unimplemented!()
     }
 
-    fn quit(&self) {}
+    fn quit(&self) {
+        self.quit_requests.set(self.quit_requests.get() + 1);
+    }
 
     fn restart(&self, path: Option<PathBuf>, arguments: Vec<std::ffi::OsString>) {
         if let Some(tx) = self.expect_restart.take() {
@@ -608,14 +617,17 @@ impl Platform for TestPlatform {
             Some(factory) => factory()?,
             None => None,
         };
-        let window = TestWindow::new(
-            handle,
-            params,
-            self.weak.clone(),
-            self.primary_display()
-                .unwrap_or_else(|| Rc::new(TestDisplay::new())),
-            renderer,
-        );
+        let asked = params.display_id.and_then(|id| {
+            self.displays
+                .borrow()
+                .iter()
+                .find(|display| display.id() == id)
+                .map(|display| Rc::new(display.clone()) as Rc<dyn PlatformDisplay>)
+        });
+        let display = asked
+            .or_else(|| self.primary_display())
+            .unwrap_or_else(|| Rc::new(TestDisplay::new()));
+        let window = TestWindow::new(handle, params, self.weak.clone(), display, renderer);
         Ok(Box::new(window))
     }
 

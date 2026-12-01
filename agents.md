@@ -41,7 +41,7 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 
 ## 组件映射
 
-依赖 `ely-gpui-component`（pin 2674417，gpui 为 crates.io 的 `gpui-pre` =0.3.14，Rust 1.98.1）。名字取自与本仓库并列的组件库检出 `../Ely-GPUI-Components`（不在 `reference/`；总包 `src/lib.rs` 列出各模块在哪个 crate，gpui 用法规则见其 `AGENTS.md`）；`tests/scripts/agents_md.py` 核对下表每个名字都是组件库公开项，没有那个检出即失败。
+依赖 `ely-gpui-component`（pin c18b716，gpui 为 crates.io 的 `gpui-pre` =0.3.15，Rust 1.100.1）。名字取自与本仓库并列的组件库检出 `../Ely-GPUI-Components`（不在 `reference/`；总包 `src/lib.rs` 列出各模块在哪个 crate，gpui 用法规则见其 `AGENTS.md`）；`tests/scripts/agents_md.py` 核对下表每个名字都是组件库公开项，没有那个检出即失败。
 
 | 需要 | 用 |
 | --- | --- |
@@ -146,7 +146,7 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 
 每条只写规定；全文（实现、范围、任务编号）在 `docs/standing.md`，按日期的完整记录在 `docs/decisions.md`。新的决定追加到 decisions；改变下列常规的，同时改本节与 standing.md。
 
-- 上游：LibreOffice 26.2.6、MuPDF 1.28.5、Git 2.56.0 加 git-lfs 3.8.0、`gpui-pre` =0.3.14，以 `scripts/fetch-references.sh` 为准；组件库跟随其 main，修复在组件库仓库里做并推上去，再改 pin。
+- 上游：LibreOffice 26.2.6、MuPDF 1.28.5、Git 2.56.0 加 git-lfs 3.8.0、`gpui-pre` =0.3.15，以 `scripts/fetch-references.sh` 为准；组件库跟随其 main，修复在组件库仓库里做并推上去，再改 pin。
 - 仓库与发布：GitHub 组织 ELY-Open-Source。推 `v*` 标签即由 `release.yml` 的四个任务（macOS arm64、Intel，Windows，Linux x86_64，Linux 与 Windows 都不出 arm64，用户 2026-11-16 定）在自托管机器上以 `scripts/ci.sh` 构建并上传；cargo 不是 huacnlee/cargo 即不建；`ci.sh` 先过门（更新日志只许新功能与修复、发布记录、基准记录、该提交的 `pr.yml`、`release-tests.sh`），不过即不建；各端都上传并核对后才设为最新。新的 LibreOffice 补丁须先在各机的共享引擎（`ELY_SHARE`）上重建。
 - 构建一律用 [huacnlee/cargo](https://huacnlee.github.io/cargo/)；带内核的单测须设 `ELY_LOK_WORKER`、`ELY_PDF_WORKER`，`cargo check` 与 clippy 须设 `CARGO_CHECK_SHARED_DEPS=0`；PR 的机器（GitHub 托管）是标准 Cargo，脚本两者都得过。
 - Git：main 的历史不改写；提交签名，不写任何署名行。
@@ -170,5 +170,5 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - ElyMail：IMAP 与 POP3 由引擎自写，SMTP 用 mail-send；Microsoft 走 OAuth，客户端 ID 构建时注入（本机 `cred.txt`，CI 为组织机密）；发布构建（`scripts/ci.sh`）缺即失败，本机与 PR 构建缺时不注入，Microsoft 登录不可用；Gmail 与 iCloud 走应用专用密码，QQ 邮箱、163 邮箱、126 邮箱走授权码。网络随系统代理。
 - ElyAgent 以 Rust 依赖直接嵌入 Kigi CLI，不用 ACP。
 - 合并前：`pr.yml` 在每个 PR 与 main 的推送上跑 check.sh、deny.sh、panics.py、整个工作区的 clippy（告警即败）、官网的单测与不需引擎的测试；PR 从不上自托管机器，带引擎的全部测试是发布的门。
-- 审查：每条任务经 T3 Code 的 delegate_task 交 reviewer，至多五轮；第二次打回先问 advisor；文案由 writer 写（用户 2026-12-01 定，前为 Lody）。
+- 审查：每条任务经 T3 Code 的 delegate_task 交 reviewer，至多五轮；第二次打回先问 advisor；单条只测所动的包，同方向一组修完再合跑全盘；文案由 writer 写（用户 2026-12-01 定，前为 Lody）。
 - 定时扫描与每周发布：每四小时扫描新 PR、新议题、报告者的回复与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节；纽约时间周五 12:00 冻结该节，修完即发当前版本加 1（约在周六），带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。

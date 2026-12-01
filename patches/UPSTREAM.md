@@ -83,12 +83,11 @@ Larger changes to the filters fix real losses too, but each changes what Calc or
 | --- | --- | --- |
 | zbus 5.19.0 | `9fa71c98` | Removing a path's last interface leaves its empty ancestors on the bus. |
 | mail-parser 0.11.9 | `33f298ee` | A quoted local part before `@` falls out of the address. |
-| accesskit_atspi_common 0.19.1 | `ca4ee86b` | A dropped adapter leaves its nodes on the bus. |
-| accesskit_unix 0.22.1 | `3cf3652b` | Cache updates go out field by field; AT-SPI clients expect one struct, and a node that gains an interface is not announced again. |
+| accesskit_atspi_common 0.21.1 | `ca4ee86b`, `3cf3652b` | A dropped adapter leaves its nodes on the bus; a node that gains an interface is not announced to caching clients again. |
 
 `accesskit_atspi_common` also answers sentence queries here (`85f6faca` and after): a feature for AccessKit to judge, with a splitter that knows eight languages' punctuation, not Unicode's rules.
 
-## gpui (`patches/gpui`, against `gpui-pre` 0.3.14)
+## gpui (`patches/gpui`, against `gpui-pre` 0.3.15)
 
 `scripts/vendor-gpui.sh` rebuilds `vendor/gpui-pre*` from the crates.io release plus these patches. The defects below show in any gpui app; the fixes go to the gpui these crates repackage.
 

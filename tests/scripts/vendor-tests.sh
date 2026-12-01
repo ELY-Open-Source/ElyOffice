@@ -27,7 +27,6 @@ while read -r on crate args; do
   ran+=("$crate")
 done <<'PLAN'
 any accesskit_atspi_common
-linux accesskit_unix
 linux gpui-pre-linux --features test-support
 macos gpui-pre-macos --features test-support
 windows gpui-pre-windows --features test-support

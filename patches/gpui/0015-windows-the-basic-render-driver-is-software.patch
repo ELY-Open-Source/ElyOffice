@@ -23,7 +23,7 @@ diff --git a/vendor/gpui-pre-windows/src/directx_renderer.rs b/vendor/gpui-pre-w
          let device_name = String::from_utf16_lossy(&desc.Description)
              .trim_matches(char::from(0))
              .to_string();
-@@ -1334,6 +1334,14 @@ impl Drop for DirectXRenderer {
+@@ -1338,6 +1338,14 @@ impl Drop for DirectXRenderer {
      }
  }
  
@@ -38,8 +38,8 @@ diff --git a/vendor/gpui-pre-windows/src/directx_renderer.rs b/vendor/gpui-pre-w
  #[inline]
  fn get_comp_device(dxgi_device: &IDXGIDevice) -> Result<IDCompositionDevice> {
      Ok(unsafe { DCompositionCreateDevice(dxgi_device)? })
-@@ -2081,3 +2089,30 @@ mod dxgi {
-         ))
+@@ -1902,3 +1910,30 @@ pub(crate) mod shader_resources {
+         }
      }
  }
 +

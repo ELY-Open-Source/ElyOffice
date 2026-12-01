@@ -7,7 +7,6 @@ window keeps the output it was opened for, and its first fullscreen
 asks for that output; later toggles let the compositor choose again.
 
 diff --git a/vendor/gpui-pre-linux/src/linux/wayland/window.rs b/vendor/gpui-pre-linux/src/linux/wayland/window.rs
-index a747879c..bfb4b389 100644
 --- a/vendor/gpui-pre-linux/src/linux/wayland/window.rs
 +++ b/vendor/gpui-pre-linux/src/linux/wayland/window.rs
 @@ -145,6 +145,8 @@ pub struct WaylandWindowState {
@@ -19,7 +18,7 @@ index a747879c..bfb4b389 100644
  }
  
  pub enum WaylandSurfaceState {
-@@ -615,6 +617,7 @@ impl WaylandWindowState {
+@@ -614,6 +616,7 @@ impl WaylandWindowState {
              children: FxHashMap::default(),
              surface,
              focus: options.focus,
@@ -27,7 +26,7 @@ index a747879c..bfb4b389 100644
              app_id: options.app_id,
              kde_blur: None,
              background_effects: None,
-@@ -854,6 +857,7 @@ impl WaylandWindow {
+@@ -853,6 +856,7 @@ impl WaylandWindow {
          target_output: Option<wl_output::WlOutput>,
      ) -> anyhow::Result<(Self, ObjectId)> {
          let surface = globals.compositor.create_surface(&globals.qh, ());
@@ -35,8 +34,8 @@ index a747879c..bfb4b389 100644
          let surface_state = WaylandSurfaceState::new(
              &surface,
              &globals,
-@@ -893,6 +897,7 @@ impl WaylandWindow {
-             scheduled_frame_at: Rc::new(Cell::new(None)),
+@@ -891,6 +895,7 @@ impl WaylandWindow {
+             frame_ping,
          });
  
 +        this.0.state.borrow_mut().fullscreen_output = fullscreen_output;

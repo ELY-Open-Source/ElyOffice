@@ -855,6 +855,8 @@ pub struct Hitbox {
     pub content_mask: ContentMask<Pixels>,
     /// Flags that specify hitbox behavior.
     pub behavior: HitboxBehavior,
+    /// The draw layer; a later layer is hit first.
+    pub(crate) layer: usize,
 }
 
 impl Hitbox {
@@ -1178,9 +1180,19 @@ impl Frame {
     }
 
     pub(crate) fn hit_test(&self, position: Point<Pixels>) -> HitTest {
+        if self.hitboxes.is_sorted_by_key(|hitbox| hitbox.layer) {
+            return Self::hit_in(self.hitboxes.iter().rev(), position);
+        }
+        // Nested deferred draws prepaint after higher layers.
+        let mut order = self.hitboxes.iter().collect::<Vec<_>>();
+        order.sort_by_key(|hitbox| hitbox.layer);
+        Self::hit_in(order.into_iter().rev(), position)
+    }
+
+    fn hit_in<'a>(hitboxes: impl Iterator<Item = &'a Hitbox>, position: Point<Pixels>) -> HitTest {
         let mut set_hover_hitbox_count = false;
         let mut hit_test = HitTest::default();
-        for hitbox in self.hitboxes.iter().rev() {
+        for hitbox in hitboxes {
             let bounds = hitbox.bounds.intersect(&hitbox.content_mask.bounds);
             if bounds.contains(&position) {
                 hit_test.ids.push(hitbox.id);
@@ -1266,6 +1278,7 @@ pub struct Window {
     pub(crate) rendered_frame: Frame,
     pub(crate) next_frame: Frame,
     next_hitbox_id: HitboxId,
+    hitbox_layer: usize,
     native_views: Vec<std::rc::Weak<NativeViewState>>,
     next_native_view_id: u64,
     pub(crate) next_tooltip_id: TooltipId,
@@ -1834,7 +1847,10 @@ impl Window {
                 .spawn(async move {
                     while activation_receiver.recv().await.is_ok() {
                         handle
-                            .update(&mut async_cx, |_, window, _| window.refresh())
+                            .update(&mut async_cx, |_, window, _| {
+                                window.platform_window.a11y_update_window_bounds();
+                                window.refresh()
+                            })
                             .with_context(|| {
                                 format!(
                                     "handling accessibility activation for window {:?}",
@@ -2308,12 +2324,15 @@ impl Window {
             Box::new(move || {
                 handle
                     .update(&mut cx, |_, window, _cx| {
-                        for (area, hitbox) in &window.rendered_frame.window_control_hitboxes {
-                            if window.mouse_hit_test.ids.contains(&hitbox.id) {
-                                return Some(*area);
-                            }
-                        }
-                        None
+                        // Topmost first: a button wins over its bar.
+                        let areas = &window.rendered_frame.window_control_hitboxes;
+                        let hit = &window.mouse_hit_test;
+                        hit.ids.iter().take(hit.hover_hitbox_count).find_map(|id| {
+                            areas
+                                .iter()
+                                .find(|(_, hitbox)| hitbox.id == *id)
+                                .map(|(area, _)| *area)
+                        })
                     })
                     .with_context(|| {
                         format!(
@@ -2466,6 +2485,7 @@ impl Window {
             next_frame: Frame::new(DispatchTree::new(cx.keymap.clone(), cx.actions.clone())),
             next_frame_callbacks,
             next_hitbox_id: HitboxId(0),
+            hitbox_layer: 0,
             native_views: Vec::new(),
             next_native_view_id: 0,
             next_tooltip_id: TooltipId::default(),
@@ -3178,6 +3198,8 @@ impl Window {
         self.last_window_bounds = self.platform_window.window_bounds();
         cx.sync_window_update_entry(self);
         self.mouse_position = self.platform_window.mouse_position();
+        // X11's AT-SPI places nodes by the window's screen position.
+        self.platform_window.a11y_update_window_bounds();
 
         self.refresh();
 
@@ -4107,6 +4129,7 @@ impl Window {
     fn draw_roots(&mut self, cx: &mut App) {
         self.invalidator.set_phase(DrawPhase::Prepaint);
         self.tooltip_bounds.take();
+        self.hitbox_layer = 0;
 
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
@@ -4151,6 +4174,7 @@ impl Window {
         let inspector_element = self.prepaint_inspector(_inspector_width, cx);
 
         self.prepaint_deferred_draws(cx);
+        self.hitbox_layer = usize::MAX;
 
         let mut prompt_element = None;
         let mut active_drag_element = None;
@@ -4349,6 +4373,9 @@ impl Window {
                     )
                 };
                 self.next_frame.dispatch_tree.set_active_node(parent_node);
+                self.hitbox_layer = self.next_frame.deferred_draws[deferred_draw_ix]
+                    .priority
+                    .saturating_add(1);
 
                 let prepaint_start = self.prepaint_index();
                 if let Some(mut element) = element {
@@ -5908,6 +5935,7 @@ impl Window {
             bounds,
             content_mask,
             behavior,
+            layer: self.hitbox_layer,
         };
         self.next_frame.hitboxes.push(hitbox.clone());
         hitbox

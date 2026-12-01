@@ -18,7 +18,7 @@ ENV PATH=/opt/rh/gcc-toolset-15/root/usr/bin:/opt/cargo/bin:$PATH RUSTUP_HOME=/o
 RUN curl -fsSL -o /tmp/rustup-init https://static.rust-lang.org/rustup/archive/1.29.2/x86_64-unknown-linux-gnu/rustup-init \
   && echo "5be191e8c70a5007074254cb74d78dbfdd25cd5a61c27de7b8e5410122ec24f4  /tmp/rustup-init" | sha256sum -c - \
   && chmod +x /tmp/rustup-init \
-  && CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.98.1 -c rustfmt,clippy \
+  && CARGO_HOME=/opt/cargo /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.1 -c rustfmt,clippy \
   && rm /tmp/rustup-init \
   && chmod -R a+rX /opt/rustup /opt/cargo
 # huacnlee/cargo 0.102.0-9; its release binary needs glibc 2.34.
