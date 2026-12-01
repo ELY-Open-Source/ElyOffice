@@ -93,7 +93,7 @@ fn a_write_behind_an_undo_stays_unsaved_and_counts() {
     let write = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| worker.run(doc, "text.replace", &["a", "false", "3", "0", "0", "1", "b", "true"]);
     let written = Arc::new(Mutex::new(None));
     let landed = Arc::clone(&written);
-    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, write, move |_, done, _, _| *landed.lock().expect("the slot") = Some(done.is_ok()), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, write, std::io::Result::is_ok, move |_, done, _, _| *landed.lock().expect("the slot") = Some(done.is_ok()), cx));
     with_window(&mut cx, &docs, |docs, window, cx| docs.request_close(id, After::Tab, window, cx));
     let asked = cx.update(|app| docs.read(app).core.dialog.is_some());
     assert!(asked, "the close asks while the write is out");
@@ -126,7 +126,7 @@ fn a_write_alone_counts_and_stays_unsaved() {
     let (id, view) = cx.update(|app| (docs.read(app).core.tabs[0].id, docs.read(app).core.tabs[0].view.clone()));
     let before = cx.update(|app| view.read(app).edited());
     let write = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| worker.run(doc, "text.replace", &["a", "false", "3", "0", "0", "1", "b", "true"]);
-    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, write, |_, done, _, _| done.expect("the write lands"), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, write, std::io::Result::is_ok, |_, done, _, _| done.expect("the write lands"), cx));
     // Unsaved while queued; counted once run.
     assert!(cx.update(|app| docs.read(app).core.tabs[0].dirty(app)), "unsaved once queued");
     settle(&cx, |app| view.read(app).settled() && docs.read(app).core.tabs[0].modified);

@@ -100,6 +100,7 @@ impl Book {
                     _ => Err(error),
                 },
             },
+            ely_office::wrote_if,
             |book, done, _, cx| match done {
                 Ok(true) => {}
                 Ok(false) => {

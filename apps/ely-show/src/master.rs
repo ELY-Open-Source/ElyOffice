@@ -158,7 +158,7 @@ impl Deck {
             }
             deck.redrawn(id, cx);
         };
-        self.write_in(id, write, then, cx);
+        self.write_in(id, write, ely_office::wrote, then, cx);
     }
 
     /// Reads again; a master's change repaints every slide.
@@ -245,7 +245,7 @@ impl Deck {
             }
             after(deck, id, cx);
         };
-        self.write_in(id, write, then, cx);
+        self.write_in(id, write, ely_office::wrote_if, then, cx);
     }
 
     /// The shown slide's own background.
@@ -278,7 +278,8 @@ impl Deck {
             }
             deck.force_reread(id, cx);
         };
-        self.write_in(id, write, then, cx);
+        // A view change: the deck's content stays.
+        self.write_in(id, write, |_| false, then, cx);
     }
 }
 

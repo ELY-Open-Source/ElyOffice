@@ -180,7 +180,7 @@ impl Deck {
             }
             deck.force_reread(id, cx);
         };
-        self.write_in(id, write, then, cx);
+        self.write_in(id, write, std::io::Result::is_ok, then, cx);
     }
 
     /// A guide through the middle of the slide.

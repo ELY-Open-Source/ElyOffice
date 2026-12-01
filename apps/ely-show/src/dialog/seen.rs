@@ -65,6 +65,6 @@ impl Deck {
             }
             deck.force_reread(tab, cx);
         };
-        self.write_in(tab, write, then, cx);
+        self.write_in(tab, write, ely_office::wrote, then, cx);
     }
 }

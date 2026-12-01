@@ -164,6 +164,7 @@ impl Book {
                 Ok(_) => worker.run(doc, command, &[&sent_verb, &to, &given]).map(Ok),
                 Err(why) => Ok(Err(why)),
             },
+            ely_office::wrote_checked,
             move |_, done, _, _| {
                 let done = done.map_err(|error| error.to_string()).and_then(|done| done.map_err(|why| refused(why, &verb, &address, &value)));
                 ask.answer(done.map(|()| String::new()));

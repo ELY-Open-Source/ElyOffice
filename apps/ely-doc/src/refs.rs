@@ -277,7 +277,7 @@ impl Docs {
             }
             worker.run(doc, "link.insert", &[&shown, &address]).map(|()| true)
         };
-        self.write_in(tab, write, |docs, done, _, cx| match done {
+        self.write_in(tab, write, ely_office::wrote_if, |docs, done, _, cx| match done {
             Ok(true) => log::info!("doc: link inserted"),
             Ok(false) => {
                 log::warn!("doc: the selection moved before the link");

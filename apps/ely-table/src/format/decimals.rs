@@ -96,6 +96,7 @@ impl Book {
                 worker.run(doc, step(up).0, &[])?;
                 Ok(None)
             },
+            |done: &std::io::Result<Option<Refused>>| done.as_ref().map_or_else(|_| ely_office::wrote(done), Option::is_none),
             move |book, done, _, cx| {
                 let text = match done {
                     Ok(None) => return,

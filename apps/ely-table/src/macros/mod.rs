@@ -255,6 +255,8 @@ impl Book {
         self.write_in(
             tab,
             move |worker, _| apply(worker, &at, &batch, &stop),
+            // Every other refusal leaves the sheet as it was.
+            |done| done.as_ref().is_ok() || matches!(done.as_ref().map_err(protocol::refusal), Err(Some("table.r.unsure" | "table.r.rollback"))),
             move |book, result, _, cx| {
                 let text = match result {
                     Ok(()) => Self::text(cx, "table.r.done", &[]),

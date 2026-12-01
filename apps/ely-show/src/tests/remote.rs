@@ -163,6 +163,33 @@ fn slide_text_reads_replaces_and_saves_leaving_notes_and_the_slide() {
     assert_eq!(ask(&mut cx, &deck, &["get", &file]), Ok(after.replace(' ', "\t")), "nothing replaced");
 }
 
+#[test]
+fn refusals_moves_in_place_and_the_master_view_leave_a_saved_deck_saved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = super::deck(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let path = dir.path().join("deck.fodp");
+    std::fs::write(&path, DECK).expect("writes the deck");
+    update(&mut cx, &deck, |deck, cx| deck.open_file(path.clone(), cx));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 2));
+    quiet(&cx, &deck);
+    let dirty = |cx: &mut TestAppContext| cx.update(|app| deck.read(app).active_tab().expect("a tab").dirty(app));
+    assert!(!dirty(&mut cx), "the file opens saved");
+    let file = path.display().to_string();
+    let missing = ask(&mut cx, &deck, &["replace", &file, "zebra", "x"]);
+    assert!(missing.as_ref().is_err_and(|why| why.starts_with("nothing replaced")), "{missing:?}");
+    assert_eq!(ask(&mut cx, &deck, &["slide.move", &file, "2", "2"]), Ok(String::new()), "onto itself");
+    quiet(&cx, &deck);
+    for _ in 0..2 {
+        update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+        quiet(&cx, &deck);
+    }
+    assert!(!dirty(&mut cx), "none marked the deck as edited");
+}
+
 /// Types `text` into the shown deck as the window does.
 fn typed(cx: &mut TestAppContext, deck: &Entity<Deck>, text: &str) {
     cx.update(|app| {
@@ -246,7 +273,7 @@ fn a_replace_before_the_caret_is_told_leaves_the_box_typed_in() {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         // The caret is told after the next paint.
-        crate::remote::replace_all(&mut worker, &doc, "cell", "CELL", None).expect("replaces");
+        crate::remote::replace_all(&mut worker, &doc, "cell", "CELL", None).expect("runs").expect("replaces");
     });
     quiet(&cx, &deck);
     typed(&mut cx, &deck, "z");
@@ -295,7 +322,7 @@ fn a_replace_after_escape_leaves_the_edit_closed_though_the_view_still_shows_a_c
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         assert!(caret.is_some() && tab.view.read(app).caret(), "the view still shows the caret");
-        crate::remote::replace_all(&mut worker, &tab.doc, "cell", "CELL", caret).expect("replaces");
+        crate::remote::replace_all(&mut worker, &tab.doc, "cell", "CELL", caret).expect("runs").expect("replaces");
         assert!(!editing(&mut worker), "the replace reopened the edit Escape closed");
     });
 }

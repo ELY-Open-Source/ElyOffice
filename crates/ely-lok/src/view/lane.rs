@@ -127,8 +127,8 @@ impl Lane {
 }
 
 impl LokView {
-    /// Queues `write` behind the keys; it counts as an edit.
-    pub fn write(&mut self, write: impl FnOnce(&mut Worker, &Doc) -> std::io::Result<()> + Send + 'static) {
+    /// Queues `write`; it counts if it says it wrote.
+    pub fn write(&mut self, write: impl FnOnce(&mut Worker, &Doc) -> bool + Send + 'static) {
         self.send(Input::Write(Box::new(write)));
     }
 

@@ -111,6 +111,7 @@ impl Docs {
                 self.write_in(
                     id,
                     move |worker, doc| worker.run(doc, command, &[&find, "false", "3", "0", "0", mode, &with, "true"]),
+                    std::io::Result::is_ok,
                     move |_, done, _, _| ask.answer(done.map(|()| String::new()).map_err(|error| format!("nothing replaced: {error}"))),
                     cx,
                 );
@@ -130,6 +131,7 @@ impl Docs {
                         }
                         worker.run(doc, "text.append", &[&lines, &style]).map(Ok)
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
@@ -149,6 +151,7 @@ impl Docs {
                             nothing
                         }))
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
@@ -166,6 +169,7 @@ impl Docs {
                         }
                         done => done.map(Ok),
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
@@ -189,6 +193,7 @@ impl Docs {
                             unread
                         }))
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );

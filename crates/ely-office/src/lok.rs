@@ -417,6 +417,7 @@ pub trait Commands: Host<Engine = Lok> {
         &mut self,
         id: u64,
         write: impl FnOnce(&mut Worker, &Doc) -> io::Result<T> + Send + 'static,
+        wrote: impl FnOnce(&io::Result<T>) -> bool + Send + 'static,
         then: impl FnOnce(&mut Self, io::Result<T>, &mut Window, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
@@ -429,9 +430,7 @@ pub trait Commands: Host<Engine = Lok> {
         tab.view.update(cx, |view, _| {
             view.write(move |worker, doc| {
                 let written = write(worker, doc);
-                // A refusal is no edit; other errors go to `then`.
-                let refused = matches!(&written, Err(error) if ely_lok::is_nothing(error));
-                let landed = if refused { Err(ely_lok::nothing("the write")) } else { Ok(()) };
+                let landed = wrote(&written);
                 if done.send(written).is_err() {
                     log::warn!("{slug}: tab {id}'s write ended unheard");
                 }

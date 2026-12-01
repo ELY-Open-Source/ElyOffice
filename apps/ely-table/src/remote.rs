@@ -106,6 +106,7 @@ impl Book {
                 self.write_in(
                     id,
                     move |worker, doc| worker.run(doc, "cell.set", &[&address, &text]),
+                    std::io::Result::is_ok,
                     move |_, done, _, _| ask.answer(done.map(|()| String::new()).map_err(failed)),
                     cx,
                 );

@@ -125,6 +125,7 @@ pub trait Linking: Host<Engine = crate::Lok> {
         }
         tab.links.updating = true;
         let sources = tab.links.sources.clone();
+        let count = sources.len();
         log::info!("{slug}: tab {id} updates links to {} sources", sources.len());
         cx.notify();
         self.write_in(
@@ -134,6 +135,12 @@ pub trait Linking: Host<Engine = crate::Lok> {
                 let seen = look(&sources);
                 let dirs = folders(&seen);
                 Ok((Self::Engine::update_links(worker, doc)?, seen, dirs))
+            },
+            // Every source missing on disk: no value changed.
+            move |read: &io::Result<(Vec<String>, Vec<Seen>, _)>| {
+                read.as_ref().map_or_else(|_| crate::wrote(read), |(failed, seen, _)| {
+                    failed.len() < count || seen.len() < count || seen.iter().any(|(_, seen)| seen.is_ok())
+                })
             },
             move |host, read, _, cx| {
                 let Some(tab) = host.tab_mut(id) else {

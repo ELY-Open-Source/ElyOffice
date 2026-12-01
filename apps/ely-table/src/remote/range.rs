@@ -96,6 +96,8 @@ impl Book {
                 Ok(to) => worker.run(doc, "range.set", &[&to, &rows]).map(Ok),
                 Err(why) => Ok(Err(why)),
             },
+            // One checked command: a refusal wrote nothing.
+            |done| matches!(done, Ok(Ok(()))),
             move |_, done, _, _| {
                 let done = done.map_err(|error| error.to_string()).and_then(|done| done.map_err(|why| refused(why, &address, height, width)));
                 ask.answer(done.map(|()| String::new()));

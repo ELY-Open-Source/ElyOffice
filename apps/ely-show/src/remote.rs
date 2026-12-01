@@ -97,7 +97,8 @@ impl Deck {
                 self.write_in(
                     id,
                     move |worker, doc| replace_all(worker, doc, &find, &with, caret),
-                    move |_, done, _, _| ask.answer(done.map(|()| String::new()).map_err(|error| error.to_string())),
+                    ely_office::wrote_checked,
+                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
             }
@@ -113,6 +114,7 @@ impl Deck {
                         };
                         worker.run(doc, "slide.text", &[&at, &box_name, &words]).map(Ok)
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
@@ -143,6 +145,7 @@ impl Deck {
                         let now = worker.now(doc)?;
                         worker.run(&now, "notes.set", &[&words, &at]).map(Ok)
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
@@ -166,11 +169,12 @@ impl Deck {
                         };
                         // A move onto itself changes nothing.
                         if verb == "move" && at == value {
-                            return Ok(Ok(()));
+                            return Ok(Ok(false));
                         }
-                        worker.run(doc, "slide.at", &[&verb, &at, &value]).map(Ok)
+                        worker.run(doc, "slide.at", &[&verb, &at, &value]).map(|()| Ok(true))
                     },
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
+                    |done: &std::io::Result<Result<bool, String>>| done.as_ref().map_or_else(|_| ely_office::wrote(done), |done| done.as_ref().is_ok_and(|wrote| *wrote)),
+                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|_| String::new()))),
                     cx,
                 );
             }
@@ -190,6 +194,7 @@ impl Deck {
                             unread
                         }))
                     },
+                    ely_office::wrote_checked,
                     move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
                     cx,
                 );
@@ -224,7 +229,7 @@ impl Deck {
 }
 
 /// Impress narrows Replace All to marked objects; unmark, then restore.
-pub(crate) fn replace_all(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc, find: &str, with: &str, caret: Option<ely_lok::Rect>) -> std::io::Result<()> {
+pub(crate) fn replace_all(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc, find: &str, with: &str, caret: Option<ely_lok::Rect>) -> std::io::Result<Result<(), String>> {
     let read = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
         ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS)?)
     };
@@ -235,7 +240,7 @@ pub(crate) fn replace_all(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc, find
         before.iter().enumerate().filter(|(_, object)| object.selected).map(|(at, _)| at.to_string()).collect();
     // Marks inside a group have no index to restore.
     if shown.selection.as_ref().map_or(0, |selection| selection.count) != marked.len() {
-        return Err(std::io::Error::other("an object inside a group is selected in ElyShow; leave the group first"));
+        return Ok(Err("an object inside a group is selected in ElyShow; leave the group first".into()));
     }
     if !marked.is_empty() {
         worker.run(doc, "object.deselect", &["false"])?;
@@ -272,7 +277,8 @@ pub(crate) fn replace_all(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc, find
             _ => {}
         }
     }
-    replaced.map_err(|error| std::io::Error::other(format!("nothing replaced: {error}")))
+    // The kernel's refusal wrote nothing.
+    Ok(replaced.map_err(|error| format!("nothing replaced: {error}")))
 }
 
 #[cfg(test)]

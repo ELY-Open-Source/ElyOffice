@@ -68,3 +68,18 @@ pub trait Undoing: Host<Engine = Lok> {
 }
 
 impl<H: Host<Engine = Lok>> Undoing for H {}
+
+/// Whether a write changed the document; unknown failures count.
+pub fn wrote<T>(done: &std::io::Result<T>) -> bool {
+    !matches!(done, Err(error) if ely_lok::is_nothing(error) || ely_lok::is_stale(error))
+}
+
+/// As `wrote`; `Ok(false)` is the write's own check stopping it.
+pub fn wrote_if(done: &std::io::Result<bool>) -> bool {
+    done.as_ref().map_or_else(|_| wrote(done), |wrote| *wrote)
+}
+
+/// As `wrote`; `Ok(Err(..))` is the write's own refusal.
+pub fn wrote_checked<T, E>(done: &std::io::Result<Result<T, E>>) -> bool {
+    done.as_ref().map_or_else(|_| wrote(done), Result::is_ok)
+}

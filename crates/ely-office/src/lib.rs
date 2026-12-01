@@ -63,7 +63,7 @@ pub use remote::Remote;
 pub use stopped::{Stopped, Stopping};
 pub use save::{Saving, folder};
 pub use start::{StartAction, Starting};
-pub use undo::{Redo, Undo, Undoing, bind_undo_keys, history_button, undo_able, undo_items};
+pub use undo::{Redo, Undo, Undoing, bind_undo_keys, history_button, undo_able, undo_items, wrote, wrote_checked, wrote_if};
 pub use zoom::{ActualSize, ZoomIn, ZoomOut, Zooming, bind_zoom_keys, bind_zooms, zoom_items};
 
 /// Every shared trait, for `use ely_office::prelude::*`.

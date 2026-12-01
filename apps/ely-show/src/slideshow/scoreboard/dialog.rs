@@ -130,6 +130,7 @@ impl Deck {
         self.write_in(
             tab,
             move |worker, doc| clear(worker, (doc, &read), &fresh),
+            ely_office::wrote_if,
             move |deck, cleared, _, cx| {
                 // Cleared pictures and objects are read again.
                 deck.repaint_all(tab, cx);

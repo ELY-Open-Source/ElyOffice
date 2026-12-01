@@ -160,3 +160,25 @@ fn a_handle_drag_resizes_the_selected_image() {
     });
     assert!(resized, "the kernel resized the image");
 }
+
+#[test]
+fn a_write_counts_only_if_it_says_it_wrote() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let cx = TestAppContext::single();
+    let (view, _) = cx.update(|app| live_view(app, &install));
+    let done = |cx: &TestAppContext| settle(cx, |app| view.read(app).applied() >= view.read(app).sent());
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            // The write says it wrote nothing.
+            view.write(|_, _| false);
+        })
+    });
+    assert!(done(&cx), "the write lands");
+    assert_eq!(cx.update(|app| view.read(app).edited()), 0, "it wrote nothing");
+    cx.update(|app| view.update(app, |view, _| view.write(|worker, doc| worker.run(doc, "format.bold", &[]).is_ok())));
+    assert!(done(&cx), "the write lands");
+    assert_eq!(cx.update(|app| view.read(app).edited()), 1, "a write that changes the text counts");
+}

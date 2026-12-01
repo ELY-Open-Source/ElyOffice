@@ -251,3 +251,69 @@ fn replacing_one_far_down_keeps_the_view_there() {
     // The recount must not pull the view to the top.
     assert!(after > there / 2, "the view went from {there} to {after}");
 }
+
+#[test]
+fn a_refused_write_leaves_a_saved_document_saved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let body = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cat dog cat</text:p></office:text></office:body></office:document>"#;
+    let path = dir.path().join("saved.fodt");
+    std::fs::write(&path, body).expect("the file writes");
+    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
+    settled(&cx, &docs);
+    let state = |app: &gpui::App| docs.read(app).active_tab().expect("a tab").state_key(app);
+    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "the file opens saved");
+    let id = cx.update(|app| docs.read(app).core.tabs[0].id);
+    // A selection moves the revision past the last modified report.
+    let view = cx.update(|app| docs.read(app).core.tabs[0].view.clone());
+    cx.update(|app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("queued")));
+    settled(&cx, &docs);
+    let answers = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (replaced, checked) = (answers.clone(), answers.clone());
+    // A replace with no match: the kernel refuses it.
+    let replace = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| worker.run(doc, "text.replace", &["bird", "false", "3", "0", "0", "1", "fish", "true"]);
+    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, replace, std::io::Result::is_ok, move |_, done, _, _| replaced.lock().expect("the list").push(done.is_err()), cx));
+    // A write whose own check finds nothing to do.
+    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, |_, _| Ok(false), ely_office::wrote_if, move |_, done, _, _| checked.lock().expect("the list").push(done.is_err()), cx));
+    settle(&cx, |_| answers.lock().expect("the list").len() == 2);
+    settled(&cx, &docs);
+    assert_eq!(*answers.lock().expect("the list"), [true, false], "the replace failed, the check answered");
+    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "neither marked the file as edited");
+}
+
+#[test]
+fn a_write_that_fails_after_a_change_counts_as_an_edit() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let body = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cat dog cat</text:p></office:text></office:body></office:document>"#;
+    let path = dir.path().join("saved.fodt");
+    std::fs::write(&path, body).expect("the file writes");
+    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
+    settled(&cx, &docs);
+    let (id, view) = cx.update(|app| (docs.read(app).core.tabs[0].id, docs.read(app).core.tabs[0].view.clone()));
+    let before = cx.update(|app| view.read(app).edited());
+    // The replace lands, then a later step fails.
+    let write = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<()> {
+        worker.run(doc, "text.replace", &["cat", "false", "3", "0", "0", "1", "cow", "true"])?;
+        Err(std::io::Error::other("a later step failed"))
+    };
+    let failed = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let seen = failed.clone();
+    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, write, ely_office::wrote, move |_, done, _, _| *seen.lock().expect("the slot") = Some(done.is_err()), cx));
+    settle(&cx, |_| failed.lock().expect("the slot").is_some());
+    settled(&cx, &docs);
+    assert_eq!(*failed.lock().expect("the slot"), Some(true), "the app hears the failure");
+    assert_eq!(cx.update(|app| view.read(app).edited()), before + 1, "the change before it counts");
+}

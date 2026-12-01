@@ -99,12 +99,13 @@ pub fn marker(header: &str) -> String {
     format!("«{header}»")
 }
 
-/// Replaces every field marker in `doc` with `row`'s values.
-fn fill(worker: &mut Worker, doc: &Doc, headers: &[String], row: &[String]) -> io::Result<()> {
+/// Fills the markers; true if undo moved.
+fn fill(worker: &mut Worker, doc: &Doc, headers: &[String], row: &[String]) -> io::Result<bool> {
+    let before = worker.values(doc, ".uno:Undo")?;
     // Markers become tokens first, so values are never rescanned.
     let nonce = BuildHasher::hash_one(&RandomState::new(), 0);
     let token = |at: usize| format!("\u{e000}{nonce:x}-{at}\u{e001}");
-    let mut replace = |from: &str, to: &str| {
+    let replace = |worker: &mut Worker, from: &str, to: &str| {
         worker.run(
             doc,
             "find.replace",
@@ -112,12 +113,12 @@ fn fill(worker: &mut Worker, doc: &Doc, headers: &[String], row: &[String]) -> i
         )
     };
     for (at, header) in headers.iter().enumerate() {
-        replace(&marker(header), &token(at))?;
+        replace(worker, &marker(header), &token(at))?;
     }
     for (at, value) in row.iter().enumerate() {
-        replace(&token(at), value)?;
+        replace(worker, &token(at), value)?;
     }
-    Ok(())
+    Ok(worker.values(doc, ".uno:Undo")? != before)
 }
 
 /// Copies `from` to `to`, never over an existing file.
@@ -216,6 +217,7 @@ impl Docs {
                 docs.write_in(
                     into,
                     move |worker, doc| fill(worker, doc, &headers, &row),
+                    ely_office::wrote_if,
                     |docs, filled, _, cx| {
                         if let Err(error) = filled {
                             docs.merge_failed(&error, cx);
@@ -286,7 +288,7 @@ impl Docs {
                         let staged = template.with_file_name(format!("record.{extension}"));
                         let made = worker.load(&ely_lok::file_url(&template)).and_then(|doc| {
                             let saved = fill(&mut worker, &doc, &table.headers, row)
-                                .and_then(|()| doc.save_as(&mut worker, &ely_lok::file_url(&staged), extension));
+                                .and_then(|_| doc.save_as(&mut worker, &ely_lok::file_url(&staged), extension));
                             // Closed even when this record failed.
                             let closed = worker.close_doc(doc);
                             saved.and(closed)?;

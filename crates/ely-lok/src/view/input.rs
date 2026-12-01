@@ -29,8 +29,8 @@ pub fn init(cx: &mut App) {
     ]);
 }
 
-/// A write the app queues; `nothing` means it wrote nothing.
-pub(super) type Write = Box<dyn FnOnce(&mut Worker, &Doc) -> io::Result<()> + Send>;
+/// A write the app queues; it says whether it wrote.
+pub(super) type Write = Box<dyn FnOnce(&mut Worker, &Doc) -> bool + Send>;
 
 /// One queued request; the queue keeps input order.
 pub(super) enum Input {
@@ -243,7 +243,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
         }
         Input::Paste => clip::paste(worker, doc),
         Input::PasteOnly(id) => clip::paste_copied(worker, doc, id),
-        Input::Write(write) => write(worker, doc),
+        Input::Write(write) => if write(worker, doc) { Ok(()) } else { Err(crate::nothing("the write")) },
     };
     done.map(|()| None)
 }

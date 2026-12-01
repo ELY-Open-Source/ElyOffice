@@ -156,6 +156,7 @@ impl Book {
                 worker.run(doc, "cells.merge", &[moves])?;
                 Ok(true)
             },
+            ely_office::wrote_if,
             move |book, merged, _, cx| match merged {
                 Ok(true) => {}
                 Ok(false) => {

@@ -214,7 +214,7 @@ impl Deck {
             }
             deck.force_reread(tab, cx);
         };
-        self.write_in(tab, write, then, cx);
+        self.write_in(tab, write, ely_office::wrote_if, then, cx);
     }
 
     pub fn chart_dialog(&self, editing: &Editing, cx: &mut Context<Self>) -> AnyElement {
