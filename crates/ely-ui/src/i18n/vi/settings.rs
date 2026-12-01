@@ -6,6 +6,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("menu.view.right", "Bảng bên phải"),
     ("panel.right.hide", "Ẩn bảng bên phải"),
     ("panel.right.pin", "Ghim bảng bên phải"),
+    ("panel.right.peek", "Xem nhanh bảng bên phải"),
     ("settings.title", "Cài đặt"),
     ("settings.mail", "Thư"),
     ("settings.notify", "Thông báo thư mới"),

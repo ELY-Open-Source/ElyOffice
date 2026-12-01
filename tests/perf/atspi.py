@@ -223,6 +223,10 @@ def main():
         print(",".join(map(str, frame(pid))))
     elif command == "park":
         park(pid)
+    elif command == "hover":
+        box = settled(pid, arg).get_extents(Atspi.CoordType.SCREEN)
+        xtest(lambda x11, xtst, display: xtst.XTestFakeMotionEvent(display, -1, box.x + box.width // 2,
+                                                                     box.y + box.height // 2, 0))
     elif command == "scroll":
         notches, pace = arg.split(",")
         scroll(pid, int(notches), int(pace))

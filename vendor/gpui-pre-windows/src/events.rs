@@ -352,6 +352,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_mouse_move_msg(&self, handle: HWND, lparam: LPARAM, wparam: WPARAM) -> Option<isize> {
+        let entering = !self.state.hovered.get();
         self.start_tracking_mouse(handle, TME_LEAVE);
         self.restore_cursor_after_hide();
 
@@ -377,7 +378,8 @@ impl WindowsWindowInner {
         // repaints under the cursor (e.g. command palette opening). These are not
         // real mouse movements and should not move the editor cursor or clobber
         // selections. A real move always has a different position OR a button held.
-        if pressed_button.is_none() && new_position == self.state.mouse_position.get() {
+        // Re-entering at the pixel it left is a real move.
+        if !entering && pressed_button.is_none() && new_position == self.state.mouse_position.get() {
             return Some(1);
         }
         self.state.mouse_position.set(new_position);
@@ -407,6 +409,15 @@ impl WindowsWindowInner {
                 .callbacks
                 .hovered_status_change
                 .set(Some(callback));
+        }
+        // As on macOS and Linux: elements hear the pointer leave.
+        if let Some(mut func) = self.state.callbacks.input.take() {
+            func(PlatformInput::MouseExited(MouseExitEvent {
+                position: self.state.mouse_position.get(),
+                pressed_button: None,
+                modifiers: current_modifiers(),
+            }));
+            self.state.callbacks.input.set(Some(func));
         }
 
         Some(0)

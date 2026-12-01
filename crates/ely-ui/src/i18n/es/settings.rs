@@ -6,6 +6,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("menu.view.right", "Panel derecho"),
     ("panel.right.hide", "Ocultar panel derecho"),
     ("panel.right.pin", "Fijar panel derecho"),
+    ("panel.right.peek", "Panel derecho temporal"),
     ("settings.title", "Ajustes"),
     ("settings.mail", "Correo"),
     ("settings.notify", "Notificaciones de correo nuevo"),

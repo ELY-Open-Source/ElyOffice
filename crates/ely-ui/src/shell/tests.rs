@@ -267,21 +267,29 @@ fn hide_right(cx: &mut VisualTestContext) -> gpui::Bounds<gpui::Pixels> {
 }
 
 #[gpui::test]
-fn a_hidden_right_panel_comes_back_from_its_strip(cx: &mut TestAppContext) {
+fn a_hidden_right_panel_shows_from_its_strip_and_pins_back(cx: &mut TestAppContext) {
     let mut cx = both_at(cx, 1200.0);
     let strip = hide_right(&mut cx);
     let body = cx.debug_bounds("shell-body").expect("the content");
     assert!(body.right() <= strip.left(), "the strip leaves the content's scrollbar: {body:?} {strip:?}");
     cx.simulate_mouse_move(strip.center(), None, gpui::Modifiers::none());
     frame(&mut cx);
-    assert!(cx.debug_bounds("right-probe").is_none(), "hovering opens nothing");
-    cx.simulate_click(strip.center(), gpui::Modifiers::none());
-    assert!(drawn(&mut cx, "right-probe", true), "a press pins it back");
+    let peek = cx.debug_bounds("right-probe").expect("hovering shows it");
+    assert!(peek.left() < body.right(), "it lies over the content: {peek:?} {body:?}");
+    cx.simulate_mouse_move(gpui::point(body.left() + gpui::px(20.0), peek.center().y), None, gpui::Modifiers::none());
+    frame(&mut cx);
+    assert!(cx.debug_bounds("right-probe").is_none(), "leaving hides it");
+    cx.simulate_mouse_move(strip.center(), None, gpui::Modifiers::none());
+    frame(&mut cx);
+    let pin = cx.debug_bounds("right-panel-pin").expect("its pin");
+    cx.simulate_mouse_move(pin.center(), None, gpui::Modifiers::none());
+    cx.simulate_click(pin.center(), gpui::Modifiers::none());
+    assert!(drawn(&mut cx, "right-probe", true), "the pin keeps it");
     assert!(cx.debug_bounds("right-panel-show").is_none(), "the strip goes with it");
 }
 
 #[gpui::test]
-fn the_strip_takes_the_keys_and_enter_brings_the_panel(cx: &mut TestAppContext) {
+fn the_strip_takes_the_keys_and_enter_shows_the_panel(cx: &mut TestAppContext) {
     let mut cx = both_at(cx, 1200.0);
     hide_right(&mut cx);
     let os = cx.update(|_, cx| cx.platform_info().os);

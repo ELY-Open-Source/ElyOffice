@@ -180,6 +180,7 @@ impl RenderOnce for Shell {
             .children(self.toolbar);
         let chosen = (crate::settings::panels::shown(true, cx), crate::settings::panels::shown(false, cx));
         let hidden_right = self.right.is_some() && !chosen.1;
+        let hidden_view = self.right.clone().filter(|_| !chosen.1);
         let (left_view, right_view) = (self.left.filter(|_| chosen.0), self.right.filter(|_| chosen.1));
         // Panels give way so the content keeps its room.
         let (left, right) = (panel::fitted(Side::Left, window, cx), panel::fitted(Side::Right, window, cx));
@@ -199,7 +200,7 @@ impl RenderOnce for Shell {
             .min_h_0()
             .flex()
             .child(content)
-            .children((back && drawn_right.is_none()).then(|| edge::strip(cx)))
+            .children(hidden_view.filter(|_| back && drawn_right.is_none()).map(|view| edge::peek(view, right, window, cx)))
             .child(SidePanel::new(Side::Right, drawn_right));
         let frame = AppShell::new()
             .title_bar(header)

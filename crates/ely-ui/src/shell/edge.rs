@@ -1,17 +1,15 @@
-//! The right panel's hide button, and its way back.
+//! The right panel's hide button, and the hidden panel's peek.
 
 use ely_gpui_component::{
     buttons::{ButtonVariant, IconButton},
-    primitives::{FocusRing as _, IconName},
+    layout::{Edge, EdgePanel},
+    primitives::IconName,
     theme::{ActiveTheme as _, ControlSize},
 };
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, AnyView, App, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    Styled as _, Window, div, px, rems,
 };
-
-/// Width of the column that brings the panel back.
-const STRIP: f32 = 12.0;
 
 /// The right panel's header, with its hide button.
 pub(super) fn bar(cx: &App) -> AnyElement {
@@ -36,35 +34,37 @@ pub(super) fn bar(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// A narrow column beside the content; pressed, the panel returns.
-pub(super) fn strip(cx: &App) -> AnyElement {
+/// The hidden panel, shown on hover; its pin keeps it.
+pub(super) fn peek(view: AnyView, width: Pixels, window: &Window, cx: &App) -> AnyElement {
     let colors = &cx.theme().colors;
-    div()
-        .id("right-panel-show")
-        .debug_selector(|| "right-panel-show".into())
-        .role(Role::Button)
-        .aria_label(crate::i18n::text(cx, "panel.right.pin", &[]))
-        .tab_index(0)
-        .focus_ring(cx)
-        .group("right-panel-show")
-        .flex_none()
-        .w(px(STRIP))
-        .h_full()
-        .flex()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
+    let pin = IconButton::new("right-panel-pin", IconName::Pin)
+        .size(ControlSize::Sm)
+        .variant(ButtonVariant::Ghost)
+        .tooltip(crate::i18n::text(cx, "panel.right.pin", &[]))
         .on_click(|_, window, cx| {
             crate::settings::panels::show(false, true, cx);
             window.refresh();
-        })
-        .child(
-            div()
-                .w(px(3.0))
-                .h(px(48.0))
-                .rounded_full()
-                .bg(colors.border)
-                .group_hover("right-panel-show", |style| style.bg(colors.accent)),
-        )
+        });
+    let header = div()
+        .h(px(28.0))
+        .px_2()
+        .flex_none()
+        .flex()
+        .items_center()
+        .border_b_1()
+        .border_color(colors.border)
+        .child(div().debug_selector(|| "right-panel-pin".into()).child(pin));
+    let panel = EdgePanel::new(
+        "right-panel-peek",
+        Edge::Right,
+        crate::i18n::text(cx, "panel.right.peek", &[]),
+    )
+    .width(rems(f32::from(width) / f32::from(window.rem_size())))
+    .child(header)
+    .child(div().flex_1().min_h_0().child(view));
+    div()
+        .debug_selector(|| "right-panel-show".into())
+        .h_full()
+        .child(panel)
         .into_any_element()
 }

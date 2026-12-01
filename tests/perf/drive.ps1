@@ -162,6 +162,14 @@ switch ($Command) {
         $r = (Window).Current.BoundingRectangle
         "$([int]$r.X),$([int]$r.Y),$([int]$r.Width),$([int]$r.Height)"
     }
+    'hover' {
+        # The pointer onto a named control's centre, no press.
+        Ours
+        $element = Named $Arg
+        if (-not $element) { throw "no control named $Arg" }
+        $r = $element.Current.BoundingRectangle
+        [Input]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+    }
     'park' {
         # A pointer resting on the window feeds it moves.
         $r = (Window).Current.BoundingRectangle
