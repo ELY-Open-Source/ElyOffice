@@ -221,27 +221,35 @@ impl Book {
     }
 
     fn ask_show(&mut self, cx: &mut Context<Self>) {
-        let Some(tab) = self.active_tab() else {
+        let Some(tab) = self.core.active() else {
             return self.warn("command.blocked.no_document", cx);
         };
-        let hidden: Vec<String> = tab
-            .extra
-            .sheets
-            .list
-            .iter()
-            .filter(|sheet| !sheet.visible)
-            .map(|sheet| sheet.name.clone())
-            .collect();
-        let Some(chosen) = hidden.first().cloned() else {
-            return self.warn("table.show.none", cx);
-        };
-        let tab = tab.id;
-        self.open_dialog(Dialog::Show {
+        self.show_in(tab, cx);
+    }
+
+    /// The hidden sheets, once input lands.
+    fn show_in(&mut self, tab: u64, cx: &mut Context<Self>) {
+        if !self.settled(tab, cx) {
+            return self.when_settled(tab, move |book, _, cx| book.show_in(tab, cx));
+        }
+        self.ask_in(
             tab,
-            hidden,
-            chosen,
-        });
-        cx.notify();
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, doc.sheets(worker)?)),
+            move |book, read, _, cx| {
+                let (read, sheets) = match read {
+                    Ok(read) => read,
+                    Err(error) => return book.engine_failed(&error.to_string(), cx),
+                };
+                let hidden: Vec<String> =
+                    sheets.list.into_iter().filter(|sheet| !sheet.visible).map(|sheet| sheet.name).collect();
+                let Some(chosen) = hidden.first().cloned() else {
+                    return book.warn("table.show.none", cx);
+                };
+                book.open_dialog(Dialog::Show { tab, read, hidden, chosen });
+                cx.notify();
+            },
+            cx,
+        );
     }
 
     pub(crate) fn ask_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {

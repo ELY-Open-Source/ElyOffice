@@ -2,6 +2,22 @@
 
 use std::io;
 
+/// The marked ranges, active cell and selected sheets (0197).
+pub const MARKED: &str = ".uno:ElyMarked";
+
+/// Parses `MARKED` into one line; a missing part fails.
+pub fn marked(json: &str) -> io::Result<String> {
+    let value: serde_json::Value = serde_json::from_str(json)
+        .map_err(|error| io::Error::other(format!("bad marks: {error}")))?;
+    let bad = || io::Error::other(format!("unreadable marks: {value}"));
+    let text = |key: &str| value[key].as_str().filter(|text| !text.is_empty()).ok_or_else(bad);
+    let tabs: Vec<&str> = value["tabs"].as_array().ok_or_else(bad)?.iter().map(|tab| tab.as_str().ok_or_else(bad)).collect::<io::Result<_>>()?;
+    if tabs.is_empty() {
+        return Err(bad());
+    }
+    Ok(format!("{} at {} on {}", text("marked")?, text("cursor")?, tabs.join(",")))
+}
+
 /// The current cell's format code and kind.
 pub const NUMBER: &str = ".uno:NumberFormatCode";
 /// A filter column's entries.
@@ -303,5 +319,14 @@ mod tests {
             number_check_query("0.0 %"),
             ".uno:NumberFormatCode?code=0.0%20%25"
         );
+    }
+
+    #[test]
+    fn marks_read_with_their_sheet_and_none_is_an_error() {
+        let two = r#"{"commandName":".uno:ElyMarked","marked":"S!$A$1:$B$2,T!$C$3","cursor":"S!$B$1","tabs":["0","1"]}"#;
+        assert_eq!(marked(two).expect("marks"), "S!$A$1:$B$2,T!$C$3 at S!$B$1 on 0,1");
+        assert!(marked(r#"{"commandName":".uno:ElyMarked"}"#).is_err(), "no view");
+        assert!(marked(r#"{"marked":"","cursor":"S!$A$1","tabs":["0"]}"#).is_err(), "nothing marked");
+        assert!(marked(r#"{"marked":"S!$A$1","cursor":"S!$A$1","tabs":[]}"#).is_err(), "no sheet");
     }
 }

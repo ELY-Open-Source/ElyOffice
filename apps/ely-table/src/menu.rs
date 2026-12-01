@@ -12,7 +12,7 @@ use ely_lok::{
 use ely_office::menu::{self, Entry};
 use ely_ui::menu::Offer;
 use ely_office::prelude::*;
-use gpui::{App, Context, Entity, Pixels, Point, Window};
+use gpui::{App, Context, Entity, Pixels, Point};
 
 use crate::book::Book;
 
@@ -287,7 +287,7 @@ impl Book {
     }
 
     /// Runs one menu row.
-    pub(crate) fn choose(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn choose(&mut self, pick: Pick, cx: &mut Context<Self>) {
         log::info!("table: the menu picks {pick:?}");
         let (id, values): (&str, &[&str]) = match pick {
             Pick::Cut | Pick::Copy | Pick::Paste => return self.clipboard(pick, cx),
@@ -297,8 +297,8 @@ impl Book {
             Pick::PasteTranspose => return self.paste_only("paste.transpose", cx),
             Pick::Freeze => ("view.freeze", &[]),
             Pick::Merge => return self.merge(self.core.active(), cx),
-            Pick::RowHeight => return self.ask_size(false, window, cx),
-            Pick::ColumnWidth => return self.ask_size(true, window, cx),
+            Pick::RowHeight => return self.ask_size(false, cx),
+            Pick::ColumnWidth => return self.ask_size(true, cx),
             Pick::Format => {
                 ely_ui::settings::panels::show(false, true, cx);
                 return cx.notify();
@@ -345,7 +345,7 @@ pub(crate) fn menu_of(this: &Entity<Book>, what: &What, cx: &App) -> Menu {
         let this = this.clone();
         MenuItem::new(Book::text(cx, menu::Pick::row(pick).0, &[]))
             .disabled(!what.on(pick))
-            .on_click(move |window, cx| this.update(cx, |book, cx| book.choose(pick, window, cx)))
+            .on_click(move |_, cx| this.update(cx, |book, cx| book.choose(pick, cx)))
     };
     let menu = menu::clipboard(Menu::new(), CLIPBOARD, item);
     menu::entries(menu, what.kind.rows(), cx, |pick| what.on(pick), item)

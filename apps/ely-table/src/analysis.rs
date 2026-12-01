@@ -66,23 +66,24 @@ impl Book {
         }
         self.ask_in(
             id,
-            move |worker, doc| match asked {
-                Asked::Chart => Ok(Found::Chart(sheet::chart(
-                    &worker.values(doc, sheet::CHART)?,
-                )?)),
-                _ => Ok(Found::Pivot(sheet::pivot(
-                    &worker.values(doc, sheet::PIVOT)?,
-                )?)),
+            move |worker, doc| {
+                let read = crate::cells::seen(worker, doc)?;
+                let found = match asked {
+                    Asked::Chart => Found::Chart(sheet::chart(&worker.values(doc, sheet::CHART)?)?),
+                    _ => Found::Pivot(sheet::pivot(&worker.values(doc, sheet::PIVOT)?)?),
+                };
+                Ok((read, found))
             },
             move |book, read, window, cx| match (asked, read) {
                 (_, Err(error)) => book.engine_failed(&error.to_string(), cx),
-                (Asked::Refresh, Ok(Found::Pivot(Some(_)))) => {
+                (Asked::Refresh, Ok((_, Found::Pivot(Some(_))))) => {
                     book.run_in(Some(id), "pivot.refresh", &[], cx)
                 }
                 (Asked::Refresh, Ok(_)) => book.warn_key("table.pivot.none", cx),
-                (_, Ok(Found::Pivot(Some(pivot)))) => {
+                (_, Ok((read, Found::Pivot(Some(pivot))))) => {
                     book.open_dialog(Dialog::Pivot {
                         tab: id,
+                        read,
                         source: pivot.source,
                         fields: pivot.fields,
                         layout: pivot.layout,
@@ -90,13 +91,13 @@ impl Book {
                     });
                     cx.notify();
                 }
-                (_, Ok(Found::Chart(Some(chart)))) => {
-                    book.chart_dialog(id, Some(chart), "", window, cx)
+                (_, Ok((read, Found::Chart(Some(chart))))) => {
+                    book.chart_dialog(id, read, Some(chart), "", window, cx)
                 }
                 (_, Ok(_)) => book.data_of(
                     id,
                     true,
-                    move |book, picked, _, window, cx| book.new_dialog(id, asked, picked, window, cx),
+                    move |book, picked, (read, _), window, cx| book.new_dialog(id, asked, picked, read, window, cx),
                     cx,
                 ),
             },
@@ -110,18 +111,20 @@ impl Book {
         id: u64,
         asked: Asked,
         picked: Selection,
+        read: crate::cells::Seen,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         log::info!("table: {asked:?} from {}", picked.range);
         if let Asked::Chart = asked {
-            return self.chart_dialog(id, None, &picked.data, window, cx);
+            return self.chart_dialog(id, read, None, &picked.data, window, cx);
         }
         if picked.top.iter().any(String::is_empty) {
             return self.warn_key("table.pivot.headers", cx);
         }
         self.open_dialog(Dialog::Pivot {
             tab: id,
+            read,
             source: picked.data,
             fields: picked.top,
             layout: Layout::default(),
@@ -133,6 +136,7 @@ impl Book {
     fn chart_dialog(
         &mut self,
         id: u64,
+        read: crate::cells::Seen,
         chart: Option<Chart>,
         range: &str,
         window: &mut Window,
@@ -148,6 +152,7 @@ impl Book {
         };
         self.open_dialog(Dialog::Chart {
             tab: id,
+            read,
             chart: chart.map(Box::new),
             look: Box::new(look),
             fields: Box::new(fields),
@@ -159,6 +164,7 @@ impl Book {
     pub(crate) fn pivot_asked(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Pivot {
             tab,
+            read,
             source,
             layout,
             editing,
@@ -168,13 +174,14 @@ impl Book {
             return;
         };
         let source = if editing { "" } else { source.as_str() };
-        self.run_in(Some(tab), "pivot.make", &[&layout.to_json(source, "")], cx);
+        self.run_read(tab, read, vec![("pivot.make", vec![layout.to_json(source, "")])], cx);
     }
 
     /// Inserts or changes the chart the dialog describes.
     pub(crate) fn chart_asked(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Chart {
             tab,
+            read,
             chart,
             look,
             fields,
@@ -186,17 +193,10 @@ impl Book {
         let range = fields.range.read(cx).text().trim().to_string();
         match chart {
             Some(chart) => {
-                let headers = |on: bool| if on { "true" } else { "false" };
-                let values = [
-                    chart.name.as_str(),
-                    &range,
-                    headers(chart.col_headers),
-                    headers(chart.row_headers),
-                    &look,
-                ];
-                self.run_in(Some(tab), "chart.change", &values, cx)
+                let values = vec![chart.name, range, chart.col_headers.to_string(), chart.row_headers.to_string(), look];
+                self.run_read(tab, read, vec![("chart.change", values)], cx)
             }
-            None => self.run_in(Some(tab), "chart.insert", &[&range, "false", &look], cx),
+            None => self.run_read(tab, read, vec![("chart.insert", vec![range, "false".into(), look])], cx),
         }
     }
 }

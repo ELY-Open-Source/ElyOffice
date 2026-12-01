@@ -18,8 +18,8 @@ use gpui::{
 use crate::book::Book;
 use crate::dialog::Dialog;
 
-/// The state a selection was read in, and its sheet.
-pub(crate) type ReadState = (ely_lok::Doc, usize);
+/// What a data dialog opened on, and its sheet's number.
+pub(crate) type ReadState = (crate::cells::Seen, usize);
 
 mod dialogs;
 mod paste;
@@ -208,7 +208,7 @@ impl Book {
                     other => other,
                 }?;
                 // Numbers in the picked range hold in this state.
-                Ok((picked, (worker.now(doc)?, doc.sheets(worker)?.current)))
+                Ok((picked, (crate::cells::seen(worker, doc)?, doc.sheets(worker)?.current)))
             },
             move |book, read, window, cx| match read {
                 Ok((Some(picked), state)) if picked.area.is_some() => then(book, picked, state, window, cx),
@@ -248,6 +248,7 @@ impl Book {
                 let (first, ..) = picked.area.expect("a data area");
                 Dialog::Sort {
                     tab: id,
+                    read: state.0,
                     keys: vec![SortKey {
                         column: first.to_string().into(),
                         rising: true,
@@ -258,6 +259,7 @@ impl Book {
             }
             Asked::Filter => Dialog::Filter {
                 tab: id,
+                read: state.0,
                 rules: Vec::new(),
                 any: false,
                 picked,
@@ -279,29 +281,22 @@ impl Book {
         };
         match dialog {
             Dialog::Sort {
-                tab, keys, header, ..
-            } => {
-                let values = sort_values(header, &keys);
-                let values: Vec<&str> = values.iter().map(String::as_str).collect();
-                self.run_in(Some(tab), "data.sort", &values, cx);
-            }
+                tab, read, keys, header, ..
+            } => self.run_read(tab, read, vec![("data.sort", sort_values(header, &keys))], cx),
             Dialog::Filter {
-                tab, rules, any, ..
-            } => self.run_in(Some(tab), "data.filter", &[&query(&rules, any)], cx),
+                tab, read, rules, any, ..
+            } => self.run_read(tab, read, vec![("data.filter", vec![query(&rules, any)])], cx),
             Dialog::Dedupe {
                 tab,
                 header,
                 picked,
-                state: (at, sheet),
+                state: (read, sheet),
             } => {
                 let (c1, r1, c2, r2) = picked.area.expect("a data area");
-                let sheet = sheet.to_string();
-                let corners = [c1, r1, c2, r2].map(|n| n.to_string());
-                let header = header.to_string();
-                let mut values = vec!["true", header.as_str(), "true"];
-                values.extend(corners.iter().map(String::as_str));
-                values.push(&sheet);
-                self.run_on(tab, &at, "data.dedupe", &values, cx);
+                let mut values = vec!["true".to_string(), header.to_string(), "true".to_string()];
+                values.extend([c1, r1, c2, r2].map(|n| n.to_string()));
+                values.push(sheet.to_string());
+                self.run_read(tab, read, vec![("data.dedupe", values)], cx);
             }
             other => self.dialog = Some(other),
         }
@@ -323,7 +318,7 @@ impl Book {
         self.data_of(
             id,
             false,
-            move |book, picked, _, window, cx| {
+            move |book, picked, (read, _), window, cx| {
                 let (c1, _, c2, _) = picked.area.expect("a data area");
                 if c1 != c2 {
                     return book.warn_key("table.columns.same", cx);
@@ -331,6 +326,7 @@ impl Book {
                 let other = cx.new(|cx| TextInput::new(window, cx));
                 book.open_dialog(Dialog::Columns {
                     tab: id,
+                    read,
                     separators: vec!["9".into()],
                     other,
                 });
@@ -344,6 +340,7 @@ impl Book {
     pub(crate) fn columns_asked(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Columns {
             tab,
+            read,
             separators,
             other,
         }) = self.dialog.take()
@@ -356,7 +353,7 @@ impl Book {
         }
         // Separators, quote, UTF-8, first row.
         let options = format!("{},34,76,1", codes.join("/"));
-        self.run_in(Some(tab), "data.columns", &[&options], cx);
+        self.run_read(tab, read, vec![("data.columns", vec![options])], cx);
     }
 
     pub(crate) fn paste_only(&mut self, id: &'static str, cx: &mut Context<Self>) {
@@ -374,11 +371,12 @@ impl Book {
         self.ask_in(
             id,
             move |worker, doc| {
+                let read = crate::cells::seen(worker, doc)?;
                 let json = worker.values(doc, &sheet::cell_query(sheet::FILTER, column, row))?;
-                sheet::filter_values(&json)
+                Ok((read, sheet::filter_values(&json)?))
             },
             move |book, read, window, cx| match read {
-                Ok(filter) => {
+                Ok((read, filter)) => {
                     let search = dialogs::search_field(window, cx);
                     let picked = filter
                         .entries
@@ -388,6 +386,7 @@ impl Book {
                         .collect();
                     book.open_dialog(Dialog::Column {
                         tab: id,
+                        read,
                         column,
                         row,
                         entries: filter.entries,
@@ -406,6 +405,7 @@ impl Book {
     pub(crate) fn column_asked(&mut self, sort: Option<bool>, cx: &mut Context<Self>) {
         let Some(Dialog::Column {
             tab,
+            read,
             column,
             row,
             entries,
@@ -415,23 +415,12 @@ impl Book {
         else {
             return;
         };
+        let run = match sort {
+            Some(rising) => ("data.sort", sort_values(true, &[SortKey { column: column.to_string().into(), rising }])),
+            None => ("data.filter", vec![column_query(column, &entries, &picked)]),
+        };
         // The kernel filters the cursor's range: go to the button.
-        self.run_in(Some(tab), "cell.goto", &[&sheet::address(column, row)], cx);
-        match sort {
-            Some(rising) => {
-                let key = SortKey {
-                    column: column.to_string().into(),
-                    rising,
-                };
-                let values = sort_values(true, &[key]);
-                let values: Vec<&str> = values.iter().map(String::as_str).collect();
-                self.run_in(Some(tab), "data.sort", &values, cx);
-            }
-            None => {
-                let query = column_query(column, &entries, &picked);
-                self.run_in(Some(tab), "data.filter", &[&query], cx);
-            }
-        }
+        self.run_read(tab, read, vec![("cell.goto", vec![sheet::address(column, row)]), run], cx);
     }
 }
 

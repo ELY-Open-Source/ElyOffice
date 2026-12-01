@@ -62,7 +62,8 @@ impl Book {
             return;
         };
         cx.notify();
-        let Some(source) = self.tab(tab) else {
+        // CSV and TSV write the sheet the dialog named.
+        let (Some(source), Some((index, name, _))) = (self.tab(tab), self.sheet_in(tab)) else {
             return;
         };
         let Some(dir) = ely_office::folder(source) else {
@@ -73,6 +74,7 @@ impl Book {
             .rsplit_once('.')
             .map_or(source.name.as_ref(), |(stem, _)| stem);
         let chosen = cx.prompt_for_new_path(&dir, Some(&format!("{stem}.{}", format.extension())));
+        let sheet = (index, name);
         // The tab stays here until this ends.
         let busy = self.hold(tab);
         cx.spawn(async move |this, cx| {
@@ -83,7 +85,7 @@ impl Book {
                 Err(error) => Err(error.to_string()),
             };
             in_window(&this, cx, |book, _, cx| match chosen {
-                Ok(Some(path)) => book.export_to(tab, path, format, cx),
+                Ok(Some(path)) => book.export_to(tab, sheet.clone(), path, format, cx),
                 Ok(None) => log::info!("table: the export panel was cancelled"),
                 Err(error) => book.panel_failed(&error, cx),
             })
@@ -91,9 +93,10 @@ impl Book {
         .detach_and_log_err(cx);
     }
 
-    pub(crate) fn export_to(&mut self, tab: u64, path: PathBuf, format: Format, cx: &mut Context<Self>) {
+    /// Writes `format`; text needs `sheet` still shown.
+    pub(crate) fn export_to(&mut self, tab: u64, sheet: (usize, String), path: PathBuf, format: Format, cx: &mut Context<Self>) {
         if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |book, _, cx| book.export_to(tab, path, format, cx));
+            return self.when_settled(tab, move |book, _, cx| book.export_to(tab, sheet, path, format, cx));
         }
         match self.holder(&path) {
             Ok(None) => {}
@@ -109,13 +112,27 @@ impl Book {
         let opened = path.clone();
         self.read_in(
             tab,
-            move |worker, doc| match format {
-                Format::Pdf => doc.export_pdf(worker, &url, &WHOLE),
-                Format::Csv => doc.export_text(worker, &url, ','),
-                Format::Tsv => doc.export_text(worker, &url, '\t'),
+            move |worker, doc| {
+                if format != Format::Pdf {
+                    let now = doc.sheets(worker)?;
+                    if now.current != sheet.0 || now.list.get(now.current).is_none_or(|shown| shown.name != sheet.1) {
+                        return Ok(false);
+                    }
+                }
+                match format {
+                    Format::Pdf => doc.export_pdf(worker, &url, &WHOLE),
+                    Format::Csv => doc.export_text(worker, &url, ','),
+                    Format::Tsv => doc.export_text(worker, &url, '\t'),
+                }?;
+                Ok(true)
             },
             move |book, written, _, cx| match written {
-                Ok(()) => {
+                Ok(false) => {
+                    log::info!("table: tab {tab} shows another sheet; no export");
+                    let text = Book::text(cx, "office.error.changed", &[]);
+                    book.toast(text, Severity::Warning, cx);
+                }
+                Ok(true) => {
                     let text = Book::text(cx, "table.export.done", &[("name", &name)]);
                     book.toast_output(text, opened.clone(), cx);
                 }

@@ -37,6 +37,7 @@ pub enum Dialog {
     },
     Show {
         tab: u64,
+        read: crate::cells::Seen,
         hidden: Vec<String>,
         chosen: String,
     },
@@ -52,6 +53,8 @@ pub enum Dialog {
         tab: u64,
         column: bool,
         field: Entity<TextInput>,
+        /// What the dialog opened on: the size refuses another.
+        read: crate::cells::Seen,
     },
     Merge {
         tab: u64,
@@ -60,24 +63,28 @@ pub enum Dialog {
     },
     Define {
         tab: u64,
+        read: crate::cells::Seen,
         name: Entity<TextInput>,
         range: Entity<TextInput>,
         scope: String,
     },
     Names {
         tab: u64,
+        read: crate::cells::Seen,
         names: Vec<ely_lok::sheet::Name>,
         chosen: usize,
         range: Entity<TextInput>,
     },
     Sort {
         tab: u64,
+        read: crate::cells::Seen,
         picked: Selection,
         keys: Vec<SortKey>,
         header: bool,
     },
     Filter {
         tab: u64,
+        read: crate::cells::Seen,
         picked: Selection,
         rules: Vec<FilterRule>,
         any: bool,
@@ -90,12 +97,15 @@ pub enum Dialog {
     },
     Columns {
         tab: u64,
+        read: crate::cells::Seen,
         separators: Vec<SharedString>,
         other: Entity<TextInput>,
     },
     /// A column button's filter menu.
     Column {
         tab: u64,
+        /// What the menu opened on: a change refuses it.
+        read: crate::cells::Seen,
         column: u32,
         /// The button's row: its cell names the filtered range.
         row: u32,
@@ -106,11 +116,13 @@ pub enum Dialog {
     },
     Validation {
         tab: u64,
+        read: crate::cells::Seen,
         rule: Box<Validation>,
         fields: Box<crate::rules::Fields>,
     },
     Conditional {
         tab: u64,
+        read: crate::cells::Seen,
         kind: &'static str,
         operator: &'static str,
         style: &'static str,
@@ -120,11 +132,13 @@ pub enum Dialog {
     },
     Formats {
         tab: u64,
+        read: crate::cells::Seen,
         formats: Vec<Format>,
         chosen: usize,
     },
     Pivot {
         tab: u64,
+        read: crate::cells::Seen,
         source: String,
         fields: Vec<String>,
         layout: ely_lok::sheet::Layout,
@@ -133,6 +147,7 @@ pub enum Dialog {
     },
     Chart {
         tab: u64,
+        read: crate::cells::Seen,
         /// The selected chart; none inserts one.
         chart: Option<Box<ely_lok::sheet::Chart>>,
         look: Box<ely_lok::sheet::Look>,
@@ -146,6 +161,7 @@ pub enum Dialog {
     },
     Page {
         tab: u64,
+        read: crate::cells::Seen,
         layout: Box<ely_lok::sheet::PrintLayout>,
         landscape: bool,
         scale: ely_lok::sheet::Scale,
@@ -153,6 +169,7 @@ pub enum Dialog {
     },
     Protect {
         tab: u64,
+        read: crate::cells::Seen,
         protecting: Box<crate::protect::Protecting>,
     },
 }
@@ -219,6 +236,7 @@ impl Book {
                 tab,
                 hidden,
                 chosen,
+                ..
             } => crate::sheets::dialogs::show(this, (*tab, hidden, chosen), dismiss, cx)
                 .into_any_element(),
             Dialog::Delete {

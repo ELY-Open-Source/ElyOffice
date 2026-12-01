@@ -6,7 +6,6 @@ use ely_gpui_component::{
     overlays::{Dialog as Card, PromptDialog},
 };
 use ely_lok::sheet::References;
-use ely_office::prelude::*;
 use gpui::{App, Entity, ParentElement as _, SharedString, Window};
 
 use super::Dialog;
@@ -97,10 +96,10 @@ pub(crate) fn show(
             .variant(ButtonVariant::Primary)
             .on_click(move |_, _, cx| {
                 this.update(cx, |book, cx| {
-                    let Some(Dialog::Show { chosen, .. }) = book.dialog.take() else {
+                    let Some(Dialog::Show { read, chosen, .. }) = book.dialog.take() else {
                         return;
                     };
-                    book.run_in(Some(tab), "sheet.show", &[&chosen], cx);
+                    book.run_read(tab, read, vec![("sheet.show", vec![chosen])], cx);
                 })
             })
     })

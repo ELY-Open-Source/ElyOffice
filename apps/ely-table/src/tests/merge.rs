@@ -64,7 +64,7 @@ fn a_merge_refuses_a_selection_that_moved() {
     go(&mut cx, &book, "E1:F1");
     let read = seen(&mut cx, &book);
     go(&mut cx, &book, "E3:F3");
-    update(&mut cx, &book, |book, cx| book.merge_read(tab, read.clone(), "false", cx));
+    update(&mut cx, &book, |book, cx| book.run_read(tab, read.clone(), vec![("cells.merge", vec!["false".into()])], cx));
     settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
     assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "neither E1:F1 nor E3:F3 merges");
     // Moved while the dialog asked.
@@ -78,7 +78,7 @@ fn a_merge_refuses_a_selection_that_moved() {
     go(&mut cx, &book, "E7:F7");
     update(&mut cx, &book, |book, cx| {
         book.dialog = None;
-        book.merge_read(tab, asked, "true", cx);
+        book.run_read(tab, asked, vec![("cells.merge", vec!["true".into()])], cx);
     });
     settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
     assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "the asked merge refuses E7:F7");
@@ -100,14 +100,14 @@ fn a_merge_refuses_a_selection_that_moved() {
     assert!(edited.0.newer_than(&asked.0), "the revision can");
     update(&mut cx, &book, |book, cx| {
         book.dialog = None;
-        book.merge_read(tab, asked, "true", cx);
+        book.run_read(tab, asked, vec![("cells.merge", vec!["true".into()])], cx);
     });
     settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
     assert_eq!(cx.update(|app| spans(app, &book, &path)), 0, "the edited range does not merge");
     // Unmoved and unedited, a fresh read merges.
     go(&mut cx, &book, "E1:F1");
     let read = seen(&mut cx, &book);
-    update(&mut cx, &book, |book, cx| book.merge_read(tab, read, "false", cx));
+    update(&mut cx, &book, |book, cx| book.run_read(tab, read, vec![("cells.merge", vec!["false".into()])], cx));
     settle(&cx, |app| spans(app, &book, &path) == 1);
 }
 

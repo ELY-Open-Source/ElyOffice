@@ -131,16 +131,16 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| sheet::print_layout(&worker.values(doc, sheet::LAYOUT)?),
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::print_layout(&worker.values(doc, sheet::LAYOUT)?)?)),
             move |book, read, window, cx| match read {
-                Ok(layout) => book.page_dialog(id, layout, window, cx),
+                Ok((read, layout)) => book.page_dialog(id, read, layout, window, cx),
                 Err(error) => book.engine_failed(&error.to_string(), cx),
             },
             cx,
         );
     }
 
-    fn page_dialog(&mut self, id: u64, layout: PrintLayout, window: &mut Window, cx: &mut Context<Self>) {
+    fn page_dialog(&mut self, id: u64, read: crate::cells::Seen, layout: PrintLayout, window: &mut Window, cx: &mut Context<Self>) {
         let mut field = |text: String, hint: &str, cx: &mut Context<Self>| {
             let hint = Book::text(cx, hint, &[]);
             cx.new(|cx| {
@@ -156,6 +156,7 @@ impl Book {
         };
         self.open_dialog(Dialog::Page {
             tab: id,
+            read,
             landscape: layout.landscape,
             scale: layout.scale,
             layout: Box::new(layout),
@@ -168,6 +169,7 @@ impl Book {
     pub(crate) fn page_asked(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Page {
             tab,
+            read: seen,
             layout,
             landscape,
             scale,
@@ -185,7 +187,7 @@ impl Book {
         let (Some(area), Some(rows), Some(columns)) = read else {
             return self.warn_key("table.page.bad_reference", cx);
         };
-        let (tab, landscape, scale) = (*tab, *landscape, *scale);
+        let (tab, seen, landscape, scale) = (*tab, seen.clone(), *landscape, *scale);
         if scale == Scale::Fit(0, 0) {
             return self.warn_key("table.page.bad_fit", cx);
         }
@@ -193,12 +195,15 @@ impl Book {
         let paged = landscape != layout.landscape || scale != layout.scale;
         self.dialog = None;
         cx.notify();
+        let mut commands = Vec::new();
         if printed {
-            let (rows, columns) = (sheet::rows_ref(rows), sheet::columns_ref(columns));
-            self.run_in(Some(tab), "print.area", &[&area, &rows, &columns], cx);
+            commands.push(("print.area", vec![area, sheet::rows_ref(rows), sheet::columns_ref(columns)]));
         }
         if paged {
-            self.run_in(Some(tab), "page.setup", &[&sheet::page_json(landscape, scale)], cx);
+            commands.push(("page.setup", vec![sheet::page_json(landscape, scale)]));
+        }
+        if !commands.is_empty() {
+            self.run_read(tab, seen, commands, cx);
         }
     }
 

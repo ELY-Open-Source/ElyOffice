@@ -101,23 +101,27 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| sheet::selected_range(&worker.values(doc, sheet::SELECTED)?),
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?)),
             move |book, read, window, cx| {
-                let refers = match read {
-                    Ok(Some(picked)) => picked.range,
-                    Ok(None) => {
+                let (seen, picked) = match read {
+                    Ok(read) => read,
+                    Err(error) => return book.engine_failed(&error.to_string(), cx),
+                };
+                let refers = match picked {
+                    Some(picked) => picked.range,
+                    None => {
                         // Several ranges: the person types it.
                         let text = Book::text(cx, "table.names.unresolved", &[]);
                         book.toast(text, Severity::Info, cx);
                         String::new()
                     }
-                    Err(error) => return book.engine_failed(&error.to_string(), cx),
                 };
                 let name = cx.new(|cx| TextInput::new(window, cx));
                 let range = cx.new(|cx| TextInput::new(window, cx));
                 range.update(cx, |range, cx| range.set_text(refers, cx));
                 book.open_dialog(Dialog::Define {
                     tab: id,
+                    read: seen,
                     name,
                     range,
                     scope: String::new(),
@@ -132,6 +136,7 @@ impl Book {
     pub(crate) fn define(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Define {
             tab,
+            read: seen,
             name,
             range,
             scope,
@@ -139,22 +144,30 @@ impl Book {
         else {
             return;
         };
-        let (tab, scope) = (*tab, scope.clone());
+        let (tab, seen, scope) = (*tab, seen.clone(), scope.clone());
         let name = name.read(cx).text().trim().to_string();
         let range = range.read(cx).text().trim().to_string();
-        let asked = name.clone();
+        let (asked, opened) = (name.clone(), seen.clone());
         self.read_in(
             tab,
             move |worker, doc| {
+                if crate::cells::seen(worker, doc)? != opened {
+                    return Ok(None);
+                }
                 let names = sheet::names(&worker.values(doc, sheet::NAMES)?)?;
                 let check =
                     sheet::name_check(&worker.values(doc, &sheet::name_check_query(&asked))?)?;
-                Ok((names, check))
+                Ok(Some((names, check)))
             },
             move |book, read, _, cx| {
-                let (names, check) = match read {
+                let Some((names, check)) = (match read {
                     Ok(read) => read,
                     Err(error) => return book.engine_failed(&error.to_string(), cx),
+                }) else {
+                    log::info!("table: tab {tab} changed since the define dialog opened");
+                    book.dialog = None;
+                    let text = Book::text(cx, "office.error.changed", &[]);
+                    return book.toast(text, Severity::Warning, cx);
                 };
                 let lower = name.to_lowercase();
                 let taken = names
@@ -171,7 +184,7 @@ impl Book {
                     return book.toast(text, Severity::Warning, cx);
                 }
                 book.dialog = None;
-                book.run_in(Some(tab), "names.define", &[&name, &range, &scope], cx);
+                book.run_read(tab, seen, vec![("names.define", vec![name, range, scope])], cx);
             },
             cx,
         );
@@ -193,9 +206,9 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| sheet::names(&worker.values(doc, sheet::NAMES)?),
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::names(&worker.values(doc, sheet::NAMES)?)?)),
             move |book, read, window, cx| {
-                let names = match read {
+                let (seen, names) = match read {
                     Ok(names) => names,
                     Err(error) => return book.engine_failed(&error.to_string(), cx),
                 };
@@ -208,6 +221,7 @@ impl Book {
                 range.update(cx, |range, cx| range.set_text(formula, cx));
                 book.open_dialog(Dialog::Names {
                     tab: id,
+                    read: seen,
                     names,
                     chosen: 0,
                     range,
@@ -238,6 +252,7 @@ impl Book {
     pub(crate) fn act_on_name(&mut self, act: NameAct, cx: &mut Context<Self>) {
         let Some(Dialog::Names {
             tab,
+            read,
             names,
             chosen,
             range,
@@ -246,18 +261,20 @@ impl Book {
             return;
         };
         let name = &names[chosen];
-        let tab = Some(tab);
         match act {
             NameAct::Apply => {
                 let range = range.read(cx).text().trim().to_string();
-                self.run_in(tab, "names.define", &[&name.name, &range, &name.scope], cx);
+                let values = vec![name.name.clone(), range, name.scope.clone()];
+                self.run_read(tab, read, vec![("names.define", values)], cx);
             }
             NameAct::Go => {
                 // The jump shows its own workbook.
-                self.core.set_active(tab);
-                self.run_in(tab, "cell.goto", &[&name.range], cx);
+                self.core.set_active(Some(tab));
+                self.run_in(Some(tab), "cell.goto", &[&name.range], cx);
             }
-            NameAct::Remove => self.run_in(tab, "names.remove", &[&name.name, &name.scope], cx),
+            NameAct::Remove => {
+                self.run_read(tab, read, vec![("names.remove", vec![name.name.clone(), name.scope.clone()])], cx);
+            }
         }
         cx.notify();
     }

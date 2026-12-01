@@ -1,0 +1,58 @@
+From: Ely Office
+Subject: LOK Calc: .uno:ElyMarked reads the marked ranges, cursor and sheets
+
+.uno:SelectedRange reports one range with the first row's text, and an
+empty range for several. A dialog that checks its selection before it
+runs (Ely R27.48) needs neither the text, which a wide row of long cells
+pushes past the frame limit, nor a blank for every multi-range selection,
+which hides a sheet switch. ElyMarked lists every marked range, absolute
+with its sheet, or the cursor cell when nothing is marked; then the active
+cell, which relative references in a rule or name read from, and the
+selected sheets, which row heights and other sheet commands walk. With no
+view it has no "marked" key, so the reader fails.
+
+diff --git a/sc/source/ui/unoobj/docuno.cxx b/sc/source/ui/unoobj/docuno.cxx
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -1265,7 +1265,7 @@
+             u"ElyMacroSelection", u"ElyMacroRefusal",
+             u"ExternalLinks",    u"CellAt",             u"KeptResults",
+             u"ElyUpdateLinks",   u"RangeAt",            u"StructureAt",
+-            u"SheetsAt" };
++            u"SheetsAt",         u"ElyMarked" };
+     return std::find(std::begin(aCommands), std::end(aCommands), rCommand) != std::end(aCommands);
+ }
+ 
+@@ -1344,6 +1344,32 @@
+         if (rCommand == ".uno:SheetProtection")
+             return lcl_SheetProtection(rJsonWriter, rDoc, nTab);
+     }
++    if (pDocShell && rCommand == ".uno:ElyMarked")
++    {
++        // Every marked range with its sheet, the cursor, the sheets.
++        ScViewData* pViewData = ScDocShell::GetViewData();
++        rJsonWriter.put("commandName", ".uno:ElyMarked");
++        if (!pViewData)
++            return;
++        ScDocument& rDoc = pDocShell->GetDocument();
++        ScMarkData aMark(pViewData->GetMarkData());
++        aMark.MarkToSimple();
++        ScRangeList aList;
++        aMark.FillRangeListWithMarks(&aList, false);
++        if (aList.empty())
++            aList.push_back(ScRange(pViewData->GetCurX(), pViewData->GetCurY(), pViewData->CurrentTabForData()));
++        OUString aMarked;
++        aList.Format(aMarked, ScRefFlags::RANGE_ABS_3D, rDoc, rDoc.GetAddressConvention());
++        rJsonWriter.put("marked", aMarked);
++        // The active cell and the sheets a command walks.
++        const ScAddress aCursor(pViewData->GetCurX(), pViewData->GetCurY(), pViewData->CurrentTabForData());
++        const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
++        rJsonWriter.put("cursor", aCursor.Format(ScRefFlags::ADDR_ABS_3D, &rDoc, aDetails));
++        auto aTabs = rJsonWriter.startArray("tabs");
++        for (const SCTAB nTab : pViewData->GetMarkData())
++            rJsonWriter.putSimpleValue(OUString::number(nTab));
++        return;
++    }
+     if (pDocShell && rCommand == ".uno:SelectedRange")
+     {
+         // The one selected range, absolute; empty for several.

@@ -58,7 +58,7 @@ pub(super) fn run(cx: &mut TestAppContext, book: &Entity<Book>, id: &str, values
 }
 
 /// The column's entries the filter drops.
-fn dropped(cx: &mut TestAppContext, book: &Entity<Book>, column: u32) -> Vec<String> {
+pub(super) fn dropped(cx: &mut TestAppContext, book: &Entity<Book>, column: u32) -> Vec<String> {
     quiet(cx, book);
     cx.update(|app| {
         let book = book.read(app);
@@ -162,7 +162,7 @@ fn sort_filter_duplicates_and_columns_run_from_their_dialogs() {
 fn a_column_button_lists_validation_offers_and_formats_list() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
-    let Some((window, book)) = book(&mut cx, dir.path()) else {
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
         eprintln!("SKIP: no LOK build");
         return;
     };
@@ -226,10 +226,8 @@ fn a_column_button_lists_validation_offers_and_formats_list() {
     assert_eq!(values, ["Red", "Green"]);
 
     run(&mut cx, &book, "cell.goto", &["B2:B5"]);
-    cx.update_window(window.into(), |_, window, app| {
-        book.update(app, |book, cx| book.ask_conditional(window, cx))
-    })
-    .expect("the window lives");
+    update(&mut cx, &book, |book, cx| book.ask_conditional(cx));
+    asked(&cx, &book, |dialog| matches!(dialog, Dialog::Conditional { .. }));
     update(&mut cx, &book, |book, cx| {
         if let Some(Dialog::Conditional { value1, .. }) = &book.dialog {
             value1.update(cx, |value, cx| value.set_text("2", cx));

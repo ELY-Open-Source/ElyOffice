@@ -45,9 +45,9 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| sheet::protection(&worker.values(doc, sheet::PROTECTION)?),
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::protection(&worker.values(doc, sheet::PROTECTION)?)?)),
             move |book, read, window, cx| match read {
-                Ok(now) => {
+                Ok((read, now)) => {
                     let mut masked = |key: &str, cx: &mut Context<Self>| {
                         let name = Book::text(cx, key, &[]);
                         cx.new(|cx| TextInput::new(window, cx).masked().label(name))
@@ -60,6 +60,7 @@ impl Book {
                     };
                     book.open_dialog(Dialog::Protect {
                         tab: id,
+                        read,
                         protecting: Box::new(protecting),
                     });
                     cx.notify();
@@ -72,10 +73,10 @@ impl Book {
 
     /// Protects or unprotects as the dialog says.
     pub(crate) fn protect_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Protect { tab, protecting }) = &self.dialog else {
+        let Some(Dialog::Protect { tab, read, protecting }) = &self.dialog else {
             return;
         };
-        let (tab, password) = (*tab, protecting.password.read(cx).text().to_string());
+        let (tab, read, password) = (*tab, read.clone(), protecting.password.read(cx).text().to_string());
         if !protecting.now.protected {
             if password != protecting.confirm.read(cx).text() {
                 return self.warn_key("table.protect.mismatch", cx);
@@ -84,7 +85,7 @@ impl Book {
             log::info!("table: protects tab {tab}, allows {:?}", protecting.allow);
             self.dialog = None;
             cx.notify();
-            return self.run_in(Some(tab), "sheet.protect", &[&json], cx);
+            return self.run_read(tab, read, vec![("sheet.protect", vec![json])], cx);
         }
         self.dialog = None;
         cx.notify();
@@ -92,18 +93,29 @@ impl Book {
         let json = sheet::unprotect_json(&password);
         self.write_in(
             tab,
-            move |worker, doc| match worker.run(doc, "sheet.protect", &[&json]) {
-                Ok(()) => Ok(true),
-                // Still protected: the password was wrong.
-                Err(error) => match sheet::protection(&worker.values(doc, sheet::PROTECTION)?)? {
-                    Protection { protected: true, .. } => Ok(false),
-                    _ => Err(error),
-                },
+            move |worker, doc| {
+                let now = crate::cells::seen(worker, doc)?;
+                if now != read {
+                    return Ok(None);
+                }
+                match worker.run(&now.0, "sheet.protect", &[&json]) {
+                    Ok(()) => Ok(Some(true)),
+                    // Still protected: the password was wrong.
+                    Err(error) => match sheet::protection(&worker.values(doc, sheet::PROTECTION)?)? {
+                        Protection { protected: true, .. } => Ok(Some(false)),
+                        _ => Err(error),
+                    },
+                }
             },
-            ely_office::wrote_if,
-            |book, done, _, cx| match done {
-                Ok(true) => {}
-                Ok(false) => {
+            |done| done.as_ref().map_or_else(|_| ely_office::wrote(done), |unlocked| *unlocked == Some(true)),
+            move |book, done, _, cx| match done {
+                Ok(Some(true)) => {}
+                Ok(None) => {
+                    log::info!("table: tab {tab} changed since its read; no unprotect");
+                    let text = Book::text(cx, "office.error.changed", &[]);
+                    book.toast(text, Severity::Warning, cx);
+                }
+                Ok(Some(false)) => {
                     let text = Book::text(cx, "table.protect.wrong", &[]);
                     book.toast(text, Severity::Danger, cx);
                 }

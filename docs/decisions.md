@@ -1762,3 +1762,5 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 - 2026-12-01：R27 余项照顾问 (a) 分组排序；R27.59（zh-TW）、R27.64（无窗模式）、R27.75（阅读底色）、R27.61（功能区）与常设决定相抵，只答复、不实现，PR 留着，不挡本周发布。
 - 2026-12-01：测试按组合并（用户定）：单条只跑所动包的测试、clippy 与 check.sh；同方向一组修完后在 Windows 与 Omarchy 合跑一次全盘；审查仍逐条。
 - 2026-12-01：`vendor/accesskit_unix` 撤下（R27.38）：其修复（缓存信号以单个结构发出）已进 accesskit_unix 0.24.1，用 crates.io 原版；`accesskit_atspi_common` 换 0.21.1 重放 Ely 的修复；gpui 换 `gpui-pre` 0.3.15，Rust 1.100.1。
+
+- 2026-12-01 R27.48 第 2 轮被打回（第二次）后须先问顾问 (b)，顾问 `remote-magpie/claude/claude-fable-5-2[1m]` 三次调用都即败于 “Claude API unknown”。照“不向用户提问、取推荐做法”自行定根因与修法，不换模型；根因与修法记在该条下，交 reviewer 第 3 轮照常审。

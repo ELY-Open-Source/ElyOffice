@@ -6,7 +6,7 @@ use ely_gpui_component::{
     overlays::{Dialog as Card, PromptDialog},
     primitives::Severity,
 };
-use ely_lok::sheet::{self, Selection};
+use ely_lok::sheet;
 use ely_office::prelude::*;
 use gpui::{
     App, AppContext as _, Context, Div, Entity, InteractiveElement as _, Menu, MenuItem, Window,
@@ -104,16 +104,16 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
     let root = run!(root, cx, ShowColumns, "columns.show");
     let root = run!(root, cx, Freeze, "view.freeze");
     root.on_action(cx.listener(|book, _: &Merge, _, cx| book.merge(book.core.active(), cx)))
-        .on_action(cx.listener(|book, _: &RowHeight, window, cx| book.ask_size(false, window, cx)))
-        .on_action(cx.listener(|book, _: &ColumnWidth, window, cx| book.ask_size(true, window, cx)))
+        .on_action(cx.listener(|book, _: &RowHeight, _, cx| book.ask_size(false, cx)))
+        .on_action(cx.listener(|book, _: &ColumnWidth, _, cx| book.ask_size(true, cx)))
 }
 
-/// The document and selection one read saw.
-pub(crate) type Seen = (ely_lok::Doc, Option<Selection>);
+/// The revision and marked ranges one read saw.
+pub(crate) type Seen = (ely_lok::Doc, String);
 
 /// The revision and selection, in one worker turn.
 pub(crate) fn seen(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io::Result<Seen> {
-    Ok((worker.now(doc)?, sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?))
+    Ok((worker.now(doc)?, sheet::marked(&worker.values(doc, sheet::MARKED)?)?))
 }
 
 impl Book {
@@ -128,13 +128,13 @@ impl Book {
         let tab = tab.id;
         self.ask_in(
             tab,
-            seen,
+            |worker, doc| Ok((seen(worker, doc)?, sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?)),
             move |book, read, _, cx| match read {
-                Ok((doc, Some(selection))) if selection.filled > 1 => {
-                    book.open_dialog(Dialog::Merge { tab, read: (doc, Some(selection)) });
+                Ok((read, Some(selection))) if selection.filled > 1 => {
+                    book.open_dialog(Dialog::Merge { tab, read });
                     cx.notify();
                 }
-                Ok(read @ (_, Some(_))) => book.merge_read(tab, read, "false", cx),
+                Ok((read, Some(_))) => book.run_read(tab, read, vec![("cells.merge", vec!["false".into()])], cx),
                 Ok((_, None)) => {
                     let text = Book::text(cx, "table.merge.several", &[]);
                     book.toast(text, Severity::Warning, cx);
@@ -145,22 +145,28 @@ impl Book {
         );
     }
 
-    /// Merges `read`, refused when the document or selection changed.
-    pub(crate) fn merge_read(&mut self, tab: u64, read: Seen, moves: &'static str, cx: &mut Context<Self>) {
+    /// Runs `commands` unless the document or selection changed.
+    pub(crate) fn run_read(&mut self, tab: u64, read: Seen, commands: Vec<(&'static str, Vec<String>)>, cx: &mut Context<Self>) {
+        let id = commands.last().map_or("nothing", |(id, _)| *id);
+        log::info!("table: runs {id} at a read selection");
         self.write_in(
             tab,
             move |worker, doc| {
-                if seen(worker, doc)? != read {
+                let now = seen(worker, doc)?;
+                if now != read {
                     return Ok(false);
                 }
-                worker.run(doc, "cells.merge", &[moves])?;
+                let values: Vec<Vec<&str>> = commands.iter().map(|(_, values)| values.iter().map(String::as_str).collect()).collect();
+                let sent: Vec<(&str, &[&str])> = commands.iter().zip(&values).map(|((id, _), values)| (*id, values.as_slice())).collect();
+                // Addressed commands hold at the checked revision.
+                worker.run_all(&now.0, &sent)?;
                 Ok(true)
             },
             ely_office::wrote_if,
-            move |book, merged, _, cx| match merged {
+            move |book, ran, _, cx| match ran {
                 Ok(true) => {}
                 Ok(false) => {
-                    log::info!("table: tab {tab} changed since its read; no merge");
+                    log::info!("table: tab {tab} changed since its read; no {id}");
                     let text = Book::text(cx, "office.error.changed", &[]);
                     book.toast(text, Severity::Warning, cx);
                 }
@@ -172,7 +178,7 @@ impl Book {
 
     /// Sets the asked size, in 1/100 mm, in its workbook.
     pub(crate) fn size_asked(&mut self, size: i32, cx: &mut Context<Self>) {
-        let Some(Dialog::Size { tab, column, .. }) = self.dialog.take() else {
+        let Some(Dialog::Size { tab, column, read, .. }) = self.dialog.take() else {
             return;
         };
         let id = if column {
@@ -180,17 +186,35 @@ impl Book {
         } else {
             "rows.height_selected"
         };
-        self.run_in(Some(tab), id, &[&size.to_string()], cx);
+        self.run_read(tab, read, vec![(id, vec![size.to_string()])], cx);
     }
 
-    pub(crate) fn ask_size(&mut self, column: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ask_size(&mut self, column: bool, cx: &mut Context<Self>) {
         let Some(tab) = self.core.active() else {
             let text = Book::text(cx, "command.blocked.no_document", &[]);
-            return self.toast(text, ely_gpui_component::primitives::Severity::Warning, cx);
+            return self.toast(text, Severity::Warning, cx);
         };
-        let field = cx.new(|cx| TextInput::new(window, cx));
-        self.open_dialog(Dialog::Size { tab, column, field });
-        cx.notify();
+        self.size_in(tab, column, cx);
+    }
+
+    /// The size dialog for tab `tab`, once its input lands.
+    fn size_in(&mut self, tab: u64, column: bool, cx: &mut Context<Self>) {
+        if !self.settled(tab, cx) {
+            return self.when_settled(tab, move |book, _, cx| book.size_in(tab, column, cx));
+        }
+        self.ask_in(
+            tab,
+            seen,
+            move |book, read, window, cx| match read {
+                Ok(read) => {
+                    let field = cx.new(|cx| TextInput::new(window, cx));
+                    book.open_dialog(Dialog::Size { tab, column, field, read });
+                    cx.notify();
+                }
+                Err(error) => book.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
     }
 }
 
@@ -243,7 +267,7 @@ pub fn merge_dialog(
                 .on_click(move |_, _, cx| {
                     this.update(cx, |book, cx| {
                         book.dialog = None;
-                        book.merge_read(tab, read.clone(), moves, cx);
+                        book.run_read(tab, read.clone(), vec![("cells.merge", vec![moves.into()])], cx);
                     })
                 })
         }

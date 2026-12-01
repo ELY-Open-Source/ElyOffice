@@ -22,7 +22,7 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
     root.on_action(cx.listener(|book, _: &Validate, _, cx| book.ask_rule(cx)))
         .on_action(cx.listener(|book, _: &Unvalidate, _, cx| book.clear_rule(cx)))
         .on_action(
-            cx.listener(|book, _: &Conditional, window, cx| book.ask_conditional(window, cx)),
+            cx.listener(|book, _: &Conditional, _, cx| book.ask_conditional(cx)),
         )
         .on_action(cx.listener(|book, _: &Conditionals, _, cx| book.ask_formats(cx)))
 }
@@ -95,9 +95,9 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| sheet::validation(&worker.values(doc, sheet::VALIDATION)?),
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::validation(&worker.values(doc, sheet::VALIDATION)?)?)),
             move |book, read, window, cx| match read {
-                Ok(rule) => book.rule_dialog(id, rule, window, cx),
+                Ok((seen, rule)) => book.rule_dialog(id, seen, rule, window, cx),
                 Err(error) => book.engine_failed(&error.to_string(), cx),
             },
             cx,
@@ -107,6 +107,7 @@ impl Book {
     fn rule_dialog(
         &mut self,
         id: u64,
+        read: crate::cells::Seen,
         rule: Validation,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -145,6 +146,7 @@ impl Book {
         };
         self.open_dialog(Dialog::Validation {
             tab: id,
+            read,
             rule: Box::new(rule),
             fields: Box::new(fields),
         });
@@ -159,7 +161,7 @@ impl Book {
 
     /// Sets the validation the dialog describes.
     pub(crate) fn rule_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Validation { tab, rule, fields }) = self.dialog.take() else {
+        let Some(Dialog::Validation { tab, read, rule, fields }) = self.dialog.take() else {
             return;
         };
         let text = |field: &Entity<TextInput>| field.read(cx).text().to_string();
@@ -187,7 +189,7 @@ impl Book {
                 }
             }
         }
-        self.run_in(Some(tab), "rules.validation", &[&rule.to_json()], cx);
+        self.run_read(tab, read, vec![("rules.validation", vec![rule.to_json()])], cx);
     }
 
     /// Takes the kernel's new request on tab `id`.
@@ -268,15 +270,36 @@ impl Book {
         );
     }
 
-    pub(crate) fn ask_conditional(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ask_conditional(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.core.active() else {
             let text = Book::text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
+        self.conditional_in(id, cx);
+    }
+
+    /// The conditional format dialog, once input lands.
+    fn conditional_in(&mut self, id: u64, cx: &mut Context<Self>) {
+        if !self.settled(id, cx) {
+            return self.when_settled(id, move |book, _, cx| book.conditional_in(id, cx));
+        }
+        self.ask_in(
+            id,
+            crate::cells::seen,
+            move |book, read, window, cx| match read {
+                Ok(read) => book.conditional_dialog(id, read, window, cx),
+                Err(error) => book.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
+    }
+
+    fn conditional_dialog(&mut self, id: u64, read: crate::cells::Seen, window: &mut Window, cx: &mut Context<Self>) {
         let value1 = cx.new(|cx| TextInput::new(window, cx));
         let value2 = cx.new(|cx| TextInput::new(window, cx));
         self.open_dialog(Dialog::Conditional {
             tab: id,
+            read,
             kind: "cell",
             operator: "greater",
             style: "Good",
@@ -291,6 +314,7 @@ impl Book {
     pub(crate) fn conditional_asked(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Conditional {
             tab,
+            read,
             kind,
             operator,
             style,
@@ -312,7 +336,7 @@ impl Book {
                 "value2": value2.read(cx).text().trim(),
             }),
         };
-        self.run_in(Some(tab), "rules.conditional", &[&rule.to_string()], cx);
+        self.run_read(tab, read, vec![("rules.conditional", vec![rule.to_string()])], cx);
     }
 
     /// Lists the shown sheet's conditional formats.
@@ -331,15 +355,16 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| sheet::formats(&worker.values(doc, sheet::FORMATS)?),
+            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::formats(&worker.values(doc, sheet::FORMATS)?)?)),
             move |book, read, _, cx| match read {
-                Ok(formats) if formats.is_empty() => {
+                Ok((_, formats)) if formats.is_empty() => {
                     let text = Book::text(cx, "table.rules.no_formats", &[]);
                     book.toast(text, Severity::Info, cx);
                 }
-                Ok(formats) => {
+                Ok((read, formats)) => {
                     book.open_dialog(Dialog::Formats {
                         tab: id,
+                        read,
                         formats,
                         chosen: 0,
                     });
@@ -355,6 +380,7 @@ impl Book {
     pub(crate) fn format_removed(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::Formats {
             tab,
+            read,
             formats,
             chosen,
         }) = self.dialog.take()
@@ -362,7 +388,7 @@ impl Book {
             return;
         };
         let remove = serde_json::json!({ "remove": formats[chosen].key }).to_string();
-        self.run_in(Some(tab), "rules.conditional", &[&remove], cx);
+        self.run_read(tab, read, vec![("rules.conditional", vec![remove])], cx);
     }
 }
 

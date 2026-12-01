@@ -161,6 +161,7 @@ pub const VALUES: &[&str] = &[
     crate::sheet::GEOMETRY,
     crate::sheet::NAMES,
     crate::sheet::SELECTED,
+    crate::sheet::MARKED,
     crate::sheet::VALIDATION,
     crate::sheet::FORMATS,
     crate::sheet::NUMBER,

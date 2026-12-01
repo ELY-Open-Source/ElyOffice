@@ -72,7 +72,7 @@ fn on(cx: &mut VisualTestContext, book: &Entity<Book>, pick: Pick) -> bool {
 }
 
 fn choose(cx: &mut VisualTestContext, book: &Entity<Book>, pick: Pick) {
-    cx.update(|window, app| book.update(app, |book, cx| book.choose(pick, window, cx)));
+    cx.update(|_, app| book.update(app, |book, cx| book.choose(pick, cx)));
 }
 
 /// A column range's cells, empty ones kept.
@@ -276,6 +276,6 @@ fn format_cells_opens_a_folded_right_panel() {
     let shown = |cx: &mut TestAppContext| cx.update(|app| ely_ui::settings::panels::shown(false, app));
     cx.update(|app| ely_ui::settings::panels::show(false, false, app));
     assert!(!shown(&mut cx), "folded");
-    window.update(&mut cx, |_, window, app| book.update(app, |book, cx| book.choose(Pick::Format, window, cx))).expect("the window lives");
+    window.update(&mut cx, |_, _, app| book.update(app, |book, cx| book.choose(Pick::Format, cx))).expect("the window lives");
     assert!(shown(&mut cx), "Format Cells opens it");
 }
