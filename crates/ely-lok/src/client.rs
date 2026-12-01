@@ -308,6 +308,7 @@ impl Worker {
     }
 
     /// Notes `doc`'s copy marked `mark`; a cut holds none.
+    #[cfg(feature = "view")]
     pub(crate) fn copied_as(&mut self, doc: &Doc, mark: Option<String>) -> io::Result<()> {
         let id = self.doc_id(doc)?;
         match mark {
@@ -318,6 +319,7 @@ impl Worker {
     }
 
     /// The mark of `doc`'s copy the kernel still holds.
+    #[cfg(feature = "view")]
     pub(crate) fn copy_mark(&self, doc: &Doc) -> io::Result<Option<&str>> {
         Ok(self.copied.get(&self.doc_id(doc)?).map(String::as_str))
     }

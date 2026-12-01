@@ -1,17 +1,28 @@
 //! Each document's revision: requests that may change it count.
 
-use std::{collections::HashMap, io, sync::Mutex};
+use std::{
+    collections::HashMap,
+    io,
+    sync::{Mutex, MutexGuard, OnceLock},
+};
 
 use crate::ipc::{self, Pack, Unpack, tag};
 
-fn revisions() -> &'static Mutex<HashMap<u64, u64>> {
-    static REVISIONS: std::sync::OnceLock<Mutex<HashMap<u64, u64>>> = std::sync::OnceLock::new();
-    REVISIONS.get_or_init(Default::default)
+#[derive(Default)]
+struct State {
+    revisions: HashMap<u64, u64>,
+    /// Per document, effect orders that timing edits carried forward.
+    retimed: HashMap<u64, HashMap<u64, u64>>,
+}
+
+fn state() -> MutexGuard<'static, State> {
+    static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+    STATE.get_or_init(Default::default).lock().expect("the revision lock")
 }
 
 /// A new session number: this process's prefix, then a count.
 pub fn session() -> u64 {
-    static PREFIX: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    static PREFIX: OnceLock<u64> = OnceLock::new();
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     // Another worker's numbers match nothing here.
     let prefix = *PREFIX.get_or_init(|| {
@@ -19,32 +30,27 @@ pub fn session() -> u64 {
         (u64::from(std::process::id()) ^ u64::from(nanos)) & 0xffff_ffff
     });
     let id = (prefix << 32) | NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    revisions().lock().expect("the revisions lock").insert(id, 0);
+    state().revisions.insert(id, 0);
     id
 }
 
 pub fn forget(id: u64) {
-    revisions().lock().expect("the revisions lock").remove(&id);
-    retimed().lock().expect("the retimed lock").remove(&id);
-}
-
-/// Per document, effect orders that timing edits carried forward.
-fn retimed() -> &'static Mutex<HashMap<u64, HashMap<u64, u64>>> {
-    static RETIMED: std::sync::OnceLock<Mutex<HashMap<u64, HashMap<u64, u64>>>> = std::sync::OnceLock::new();
-    RETIMED.get_or_init(Default::default)
+    let mut state = state();
+    state.revisions.remove(&id);
+    state.retimed.remove(&id);
 }
 
 /// Records that a timing-only edit turned order `from` into `to`.
 pub(super) fn retime(id: u64, from: u64, to: u64) {
     if from != to {
-        retimed().lock().expect("the retimed lock").entry(id).or_default().insert(from, to);
+        state().retimed.entry(id).or_default().insert(from, to);
     }
 }
 
 /// Whether `asked` became `now` through timing-only edits alone.
 fn same_order(id: u64, asked: u64, now: u64) -> bool {
-    let retimed = retimed().lock().expect("the retimed lock");
-    let steps = retimed.get(&id);
+    let state = state();
+    let steps = state.retimed.get(&id);
     let mut at = asked;
     for _ in 0..=steps.map_or(0, HashMap::len) {
         if at == now {
@@ -59,8 +65,7 @@ fn same_order(id: u64, asked: u64, now: u64) -> bool {
 }
 
 pub fn of(id: u64) -> io::Result<u64> {
-    let revisions = revisions().lock().expect("the revisions lock");
-    revisions.get(&id).copied().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
+    state().revisions.get(&id).copied().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
 }
 
 /// The revision, tile generation and blindness now, answered.
@@ -127,7 +132,7 @@ pub fn bump(request: u8, payload: &[u8]) {
     if request == tag::POST_UNO && unpack.str().is_ok_and(|id| id == "view.theme") {
         return;
     }
-    if let Some(revision) = revisions().lock().expect("the revisions lock").get_mut(&id) {
+    if let Some(revision) = state().revisions.get_mut(&id) {
         *revision += 1;
     }
 }

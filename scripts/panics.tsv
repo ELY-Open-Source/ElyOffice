@@ -214,10 +214,7 @@ crates/ely-lok/src/worker/asked.rs	expect_used	GIVEN.lock().expect("the password
 crates/ely-lok/src/worker/events.rs	expect_used	OUT.get().expect("the output is set")	linux,macos,windows	the output is set
 crates/ely-lok/src/worker/events.rs	expect_used	out.lock().expect("the output lock")	linux,macos,windows	the output lock
 crates/ely-lok/src/worker/input.rs	expect_used	command.split('?').next().expect("split has a first part")	linux,macos,windows	split has a first part
-crates/ely-lok/src/worker/revision.rs	expect_used	revisions().lock().expect("the revisions lock")	linux,macos,windows	the revisions lock
-crates/ely-lok/src/worker/revision.rs	expect_used	revisions().lock().expect("the revisions lock")	linux,macos,windows	the revisions lock
-crates/ely-lok/src/worker/revision.rs	expect_used	revisions().lock().expect("the revisions lock")	linux,macos,windows	the revisions lock
-crates/ely-lok/src/worker/revision.rs	expect_used	revisions().lock().expect("the revisions lock")	linux,macos,windows	the revisions lock
+crates/ely-lok/src/worker/revision.rs	expect_used	STATE.get_or_init(Default::default).lock().expect("the revision lock")	linux,macos,windows	the revision lock
 crates/ely-lok/src/worker/slides.rs	expect_used	WAITING.lock().expect("the layers lock")	linux,macos,windows	the layers lock
 crates/ely-lok/src/worker/teardown.rs	expect_used	docs().lock().expect("the docs lock")	linux,macos,windows	the docs lock
 crates/ely-lok/src/worker/unipoll.rs	expect_used	NOTES.get().expect("the loop is served")	linux	the loop is served
