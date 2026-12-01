@@ -319,3 +319,43 @@ fn background_work_waits_while_a_front_waits() {
     front.join().expect("the front lands");
     background.join().expect("the background lands");
 }
+
+/// Scroll-only visible updates defer; zoom and re-show stay urgent.
+#[test]
+fn scrolling_inside_a_sheet_defers_visible_while_zoom_and_hide_stay_eager() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let sheet = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body><office:spreadsheet><table:table table:name="S">
+ <table:table-row><table:table-cell><text:p>top</text:p></table:table-cell></table:table-row>
+ <table:table-row table:number-rows-repeated="500"><table:table-cell/></table:table-row>
+ <table:table-row><table:table-cell><text:p>bottom</text:p></table:table-cell></table:table-row>
+ </table:table></office:spreadsheet></office:body>
+</office:document>"#;
+    let cx = gpui::TestAppContext::single();
+    cx.update(|app| {
+        let (view, _) = live_view_of(app, &install, "scroll.fods", sheet);
+        view.update(app, |view, cx| {
+            let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(400.0), px(200.0)) };
+            view.prepare(bounds);
+            let after_first = view.sent();
+            assert_eq!(after_first, 1, "the first visible area goes urgently");
+            for _ in 0..5 {
+                view.scroll_by(0.0, -40.0, cx);
+                view.prepare(bounds);
+            }
+            assert_eq!(view.sent(), after_first, "scrolling inside doc_size defers visible");
+            view.hide();
+            assert!(view.shown.is_none(), "hiding clears unsent deferred visible");
+            view.prepare(bounds);
+            assert_eq!(view.sent(), after_first + 1, "showing again syncs urgently");
+            view.set_zoom(1.25, cx);
+            view.prepare(bounds);
+            assert_eq!(view.sent(), after_first + 2, "zooming syncs urgently");
+        });
+    });
+}
