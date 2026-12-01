@@ -58,6 +58,9 @@ pub(crate) mod layout;
 mod linked;
 mod long;
 mod gone;
+// LC_ALL reliably sets the locale only here.
+#[cfg(target_os = "linux")]
+mod locale;
 mod logs;
 mod links;
 mod media;

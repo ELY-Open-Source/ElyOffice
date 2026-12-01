@@ -1,0 +1,23 @@
+From: Ely Office
+Subject: LOK: the language set at init is also the system language
+
+setLanguageAndLocale writes the locale to the profile, but the configured
+system language is set only when that string changes. On a profile that
+already holds it (every start after the first), LANGUAGE_SYSTEM fell back
+to the OS locale: on a zh-CN Windows the General format read as the
+Chinese keyword, and the XLSX export, which skips the en-US conversion
+under LOK, wrote it as the literal "常规" (Ely #144). The system language
+now follows the language LOK is given on every start.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -2806,6 +2806,8 @@
+     aLocalOptions.SetLocaleConfigString(aLangISO);
+     aLocalOptions.SetUILocaleConfigString(aLangISO);
+     aLocalOptions.Commit();
++    // Unchanged config strings skip this; LANGUAGE_SYSTEM must follow.
++    LanguageTag::setConfiguredSystemLanguage(LanguageTag(aLangISO).getLanguageType());
+ }
+ 
+ void setFormatSpecificFilterData(std::u16string_view sFormat, comphelper::SequenceAsHashMap & rFilterDataMap)
