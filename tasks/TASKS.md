@@ -1159,7 +1159,7 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
 
 流程同 R24：文案交 writer，实现，reviewer 至多五轮，勾选，提交并推送；修完即关议题并留言致谢（写明随下一版发布）。顺序：先改坏文件的两处 ElyTable 保存错（#144、#146），再 ElyDoc 审阅里批注的单条与整份操作（#145、#148，承 #123），再修订删除的即时回流（#143，承 #126），最后指定编号的右键编辑（#147，承 #130）。#94（AUR）照用户定跳过。R22.7 的验收表与顾问 (d) 终审移到本节之后。顾问 (a)（2026-11-27，原 Fable 5.2 连续五次静默 45 分钟，照用户定换 Pi 的 Gemini 4 Carbon high）：顺序可；R25.2 只在列宽与 `customHeight` 各要一个 Calc 补丁时才拆 2a、2b；先查的险：#143 若用 `ShowChangesInMargin`，删去的字在正文里成零宽点，须核 R23.6a 的悬停与逐条、R23.7 的就地卡片、R23.8a 的视图、R23.2a/b 命令行的 get 与 replace；#144 查 ElyTable 是否送出本地化的“常规”与 Calc 的区域；#145、#148 的 `CommentSidebar` 在组件库（规矩 1），删批注须连回复一步撤销；#147 先照 Word 定改单项样式是另起列表还是改同级。
 
-- [!] R25.1 #144 ElyTable 存 xlsx 把“常规”写成字面格式代码 `"常规"`：查加载与保存路径里谁把本地化名当格式代码交给内核；General 存回 `numFmtId=0` 或 `General`；回归测试以 openpyxl 式的最小 xlsx 开、删一行、存，读 `styles.xml` 无自定义 numFmt
+- [x] R25.1 #144 ElyTable 存 xlsx 把“常规”写成字面格式代码 `"常规"`：查加载与保存路径里谁把本地化名当格式代码交给内核；General 存回 `numFmtId=0` 或 `General`；回归测试以 openpyxl 式的最小 xlsx 开、删一行、存，读 `styles.xml` 无自定义 numFmt
   - 2026-11-27 探：手写只含 General 的最小 xlsx（`.work/R24/mk144.py`（本机，未入库）），经 ely-lok 载入、另存两轮：Omarchy 在 C 与 zh_CN.UTF-8、7877 在 en-US 与 Set-Culture zh-CN（测完改回 en-US）下皆写 `numFmtId=164 formatCode="General"`，未复现“常规”；ElyTable 只在格式栏代码框回车时发 `number.code`，载入与保存不发。待查：报告者 Windows 的界面语言（7877 的 UI 与系统区域都是 en-US，Set-Culture 只改格式）与 0.1.17 的路径；或请报告者给原文件
 - [x] R25.2a #146 ElyTable 存 xlsx 列宽每存一次变窄：未动的列宽存后不变，连存两次相同；回归测试照报告的表（照顾问 (a)，列宽与行高各要一个补丁，故拆）
   - 2026-11-27 复现（同一文件，引擎层，两端相同）：第 1 次存列宽照旧（20.14、52.89），存出的文件再开再存变 21.42、56.22；每行都写上 `ht="12.8"`（`customHeight="false"`）。试样无 `Normal` 单元格样式时默认字体被换成 Arial 10。补上 `<cellStyle name="Normal" builtinId="0"/>`（Excel 与 openpyxl 都写）后与报告一字不差：第 1 次存仍 20.14、52.89，默认字体留 Calibri 11；再开再存 19.41、50.98（报告 19.41、50.97）；每行写 `ht="13.8"`。第 1 次存保住原值、读回 Ely 存的文件才缩，故是导入时字符宽换 twips 与导出时换回不对称，待查 oox 的 `UnitConverter`（导入的最大数字宽取哪个字体）与 sc 导出所用字体
@@ -1558,7 +1558,7 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
   - 第 2 轮打回（`tasks/reviews/R27.43-r2.md`）：英文 Windows 与 macOS 上该测试用旧内核也过。顾问 (b)（采纳）：先查能否让 worker 请求非英文语言来触发（不依赖系统区域）——worker 的语言固定为 en-US（常设“内核界面固定英文”），无此参数、不加，此路不通；故测试只在 Linux 编译（`#[cfg(target_os = "linux")]`），记录更正为 Linux 读环境变量、macOS 只在系统区域为空时读，并写明 Windows、macOS 无自动回归及其依据
   - 第 3 轮打回（`tasks/reviews/R27.43-r3.md`）两处记录：Windows 上 `Set-Culture` 下的通过注明为第 1 轮、测试限于 Linux 之前；macOS 的说法改为先读首选语言、系统区域为空才读 `LC_ALL`
   - 第 4 轮打回（`tasks/reviews/R27.43-r4.md`）与修：测试改走 Ctrl+S 的保存路径（`Doc::save_owned`，即 `ely_office::lok` 的 `write` 所调），存回原文件再以新 worker 读；`tests.rs` 的注释改为“LC_ALL 只在此处确定地设区域”。Omarchy：该测试过，ely-lok clippy 无错；check.sh 过
-  - 第 5 轮 PASS（`tasks/reviews/R27.43-r5.md`）
+  - 第 5 轮 PASS（`tasks/reviews/R27.43-r5.md`）；#144 回复（writer，留言 7305881612）并关闭
 - [ ] R27.44 ElyDoc 其余不绑标签的对话框（插入表格、分节、符号、提示框、交叉引用）在 A 上打开后 B 到前台，确认时写进 B（R27.22 顾问 (g)，早于 PR #164）：照 R27.21 跳页与 R27.22 链接，对话框记标签，其标签离开前台即撤，确认时不符即拒绝并提示 `office.error.changed`；配带内核测试
 - [ ] R27.45 macOS 原生菜单开关时通知应用（R27.22 顾问 (b)）：gpui 只有内部、单槽的 `on_will_open_app_menu`，无关闭通知；以 `patches/gpui` 公开“将开”并加 `menuDidClose`，ElyDoc 浮动工具栏在原生菜单开着时隐藏；在 Mac 上实测
 - [ ] R27.46 组件库 `buttons::ToggleButton` 的混合态与读屏名（R27.22 顾问 (d)）：现读屏名优先取 label、`aria_toggled` 只有开关；在组件库仓库加混合态（视觉与 `aria_toggled` 的 mixed），改 pin 后 `ely_office::panel::toggle` 与 ElyDoc 的混合点改用它；ElyShow 文字面板只有图标、无提示键的格式按钮一并补名；`overlays::FloatingToolbar` 支持挂在任意选区边界上，ElyDoc 浮动工具栏改用它；ElyTable 混合时读屏仍报“未按下”、“自动换行”（无图标、有可见字）禁用时读屏名缺原因（R27.23 第 2 轮）
