@@ -74,22 +74,26 @@ fn values_and_formulas_paste_alone_from_the_views_copy() {
     let xml = saved(&view, &mut cx);
     assert_eq!(xml.matches("table:formula=").count(), 2, "C1 holds 6 alone");
     assert!(xml.contains("of:=[.C1]*3"), "D1 keeps the formula");
-    let copy = cx.update(|app| {
-        let read = clipboard::read().expect("the clipboard reads");
-        let Some(Clip::Html { html, .. }) = read else {
-            panic!("the copy lands as html");
-        };
-        view.read(app).holds_copy(&html)
-    });
-    assert!(copy, "the view knows its own copy");
-    // Copies made elsewhere carry no mark of this view.
-    let other = "<table><tr><td>6</td></tr></table>";
-    assert!(cx.update(|app| !view.read(app).holds_copy(other)));
-    let foreign = "<td>6</td><!--ely-copy:1-999-->";
-    assert!(
-        cx.update(|app| !view.read(app).holds_copy(foreign)),
-        "another copy's mark"
-    );
+    let held = |cx: &mut TestAppContext| {
+        cx.update(|app| {
+            let view = view.read(app);
+            let mut worker = view.worker.lock().expect("the worker lock");
+            super::super::clip::paste_copied(&mut worker, &view.doc, "paste.values")
+        })
+    };
+    held(&mut cx).expect("the kernel holds this view's copy");
+    // A copy made elsewhere is not the kernel's.
+    clipboard::write(&Clip::Html { html: "<td>6</td><!--ely-copy:1-999-->".into(), text: "6".into() }).expect("the clipboard writes");
+    let foreign = held(&mut cx).expect_err("another copy's mark");
+    assert!(foreign.to_string().starts_with(crate::NOT_COPIED), "{foreign}");
+    // A plain paste replaces the copy in the kernel.
+    cx.update(|app| view.update(app, |view, _| view.send(crate::view::input::Input::Copy { cut: false })));
+    flush(&cx);
+    held(&mut cx).expect("a fresh copy is held");
+    cx.update(|app| view.update(app, |view, _| view.paste()));
+    flush(&cx);
+    let pasted = held(&mut cx).expect_err("the paste replaced it");
+    assert!(pasted.to_string().starts_with(crate::NOT_COPIED), "{pasted}");
 }
 
 #[test]

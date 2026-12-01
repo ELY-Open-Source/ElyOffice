@@ -10,7 +10,6 @@ use ely_lok::{
     sheet::{self, Entry, Selection},
 };
 use ely_office::prelude::*;
-use ely_platform::clipboard::{self, Clip};
 use gpui::{
     App, AppContext as _, Context, Div, InteractiveElement as _, Menu, MenuItem, SharedString,
     Window, actions,
@@ -23,6 +22,7 @@ use crate::dialog::Dialog;
 pub(crate) type ReadState = (ely_lok::Doc, usize);
 
 mod dialogs;
+mod paste;
 pub use dialogs::{column_dialog, columns_dialog, dedupe_dialog, filter_dialog, sort_dialog};
 
 actions!(
@@ -36,6 +36,8 @@ actions!(
         TextToColumns,
         PasteValues,
         PasteFormulas,
+        PasteFormats,
+        PasteTranspose,
         ListKept
     ]
 );
@@ -58,6 +60,8 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("office.risk.show"), ely_office::ShowRisk),
         MenuItem::action(label("table.data.paste_values"), PasteValues),
         MenuItem::action(label("table.data.paste_formulas"), PasteFormulas),
+        MenuItem::action(label("table.data.paste_formats"), PasteFormats),
+        MenuItem::action(label("table.data.paste_transpose"), PasteTranspose),
         MenuItem::separator(),
         MenuItem::action(label("table.rules.validation"), crate::rules::Validate),
         MenuItem::action(label("table.rules.unvalidate"), crate::rules::Unvalidate),
@@ -81,6 +85,12 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
         .on_action(cx.listener(|book, _: &PasteValues, _, cx| book.paste_only("paste.values", cx)))
         .on_action(
             cx.listener(|book, _: &PasteFormulas, _, cx| book.paste_only("paste.formulas", cx)),
+        )
+        .on_action(
+            cx.listener(|book, _: &PasteFormats, _, cx| book.paste_only("paste.formats", cx)),
+        )
+        .on_action(
+            cx.listener(|book, _: &PasteTranspose, _, cx| book.paste_only("paste.transpose", cx)),
         )
 }
 
@@ -349,35 +359,11 @@ impl Book {
         self.run_in(Some(tab), "data.columns", &[&options], cx);
     }
 
-    fn paste_only(&mut self, id: &'static str, cx: &mut Context<Self>) {
+    pub(crate) fn paste_only(&mut self, id: &'static str, cx: &mut Context<Self>) {
         let Some(tab) = self.core.active() else {
             return self.warn_key("command.blocked.no_document", cx);
         };
-        self.paste_only_in(tab, id, cx);
-    }
-
-    /// Values or formulas alone, from cells this workbook copied.
-    pub(crate) fn paste_only_in(&mut self, tab: u64, id: &'static str, cx: &mut Context<Self>) {
-        if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |book, _, cx| book.paste_only_in(tab, id, cx));
-        }
-        let Some(view) = self.tab(tab).map(|tab| tab.view.clone()) else {
-            return;
-        };
-        let html = match clipboard::read() {
-            Ok(Some(Clip::Html { html, .. })) => Some(html),
-            Ok(_) => None,
-            Err(error) => {
-                let text = Book::text(cx, "table.data.clipboard", &[("error", &format!("{error:#}"))]);
-                return self.toast(text, Severity::Danger, cx);
-            }
-        };
-        // The kernel keeps only its own cells' values and formulas.
-        if !html.is_some_and(|html| view.read(cx).holds_copy(&html)) {
-            return self.warn_key("table.data.paste_foreign", cx);
-        }
-        log::info!("table: {id}");
-        view.update(cx, |view, _| view.paste_only(id));
+        self.paste_special_in(tab, id, cx);
     }
 
     /// The filter menu a column button asks for.

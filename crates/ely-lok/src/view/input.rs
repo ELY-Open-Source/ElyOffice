@@ -40,7 +40,7 @@ pub(super) enum Input {
     Text { text: String, ends: bool },
     Copy { cut: bool },
     Paste,
-    /// Values or formulas alone: `paste.values` or `paste.formulas`.
+    /// Paste Special from the held copy, checked as it runs.
     PasteOnly(&'static str),
     /// A function the kernel offers then, else Enter or Tab.
     Complete {
@@ -69,7 +69,7 @@ pub(super) enum Input {
 
 /// What an input gives back.
 pub(super) enum Back {
-    Copied(String),
+    Copied,
     Shown(usize),
     /// Whether a function was taken.
     Completed(bool),
@@ -229,7 +229,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
         }
         Input::Copy { cut } => {
             let copied = clip::copy_out(worker, doc, cut, |clip| clipboard::write(clip).map_err(io::Error::other));
-            return copied.map(|copied| copied.map(Back::Copied));
+            return copied.map(|copied| copied.map(|_| Back::Copied));
         }
         Input::Run { commands, at } => {
             let values: Vec<Vec<&str>> =
@@ -239,8 +239,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
             worker.run_all(at.as_ref().unwrap_or(doc), &commands)
         }
         Input::Paste => clip::paste(worker, doc),
-        // The kernel's own cells: the app checked the clipboard.
-        Input::PasteOnly(id) => worker.run(doc, id, &[]),
+        Input::PasteOnly(id) => clip::paste_copied(worker, doc, id),
         Input::Write(write) => write(worker, doc),
     };
     done.map(|()| None)

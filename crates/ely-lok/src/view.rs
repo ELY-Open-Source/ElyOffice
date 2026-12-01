@@ -108,8 +108,6 @@ pub struct LokView {
     /// Tiles the last frame showed.
     on_screen: Vec<(i32, i32)>,
     whole: Option<reveal::Whole>,
-    /// The mark of this view's last copy.
-    copied: Option<String>,
     /// The copied cells, dashed until an edit or Escape.
     ants: Option<ants::Ants>,
     /// The last copy sent was a cut.
@@ -238,7 +236,6 @@ impl LokView {
             wanted,
             on_screen: Vec::new(),
             whole: None,
-            copied: None,
             ants: None,
             cutting: false,
             cursor: None,

@@ -39,6 +39,10 @@ pub enum Pick {
     Cut,
     Copy,
     Paste,
+    PasteValues,
+    PasteFormulas,
+    PasteFormats,
+    PasteTranspose,
     RowsAbove,
     RowsBelow,
     ColumnsBefore,
@@ -52,6 +56,7 @@ pub enum Pick {
     Clear,
     Merge,
     Split,
+    Freeze,
     Format,
     RowHeight,
     ColumnWidth,
@@ -68,6 +73,15 @@ pub enum Pick {
 const CLIPBOARD: [Pick; 3] = [Pick::Cut, Pick::Copy, Pick::Paste];
 
 const CELL: &[Entry<Pick>] = &[
+    Entry::Sub(
+        "table.menu.paste_special",
+        &[
+            Pick::PasteValues,
+            Pick::PasteFormulas,
+            Pick::PasteFormats,
+            Pick::PasteTranspose,
+        ],
+    ),
     Entry::Line,
     Entry::Sub(
         "table.menu.insert",
@@ -88,6 +102,7 @@ const CELL: &[Entry<Pick>] = &[
     Entry::Line,
     Entry::Row(Pick::Merge),
     Entry::Row(Pick::Split),
+    Entry::Row(Pick::Freeze),
     Entry::Line,
     Entry::Row(Pick::Format),
 ];
@@ -126,6 +141,10 @@ impl menu::Pick for Pick {
             Pick::Cut => ("office.menu.cut", ".uno:Cut"),
             Pick::Copy => ("office.menu.copy", ".uno:Copy"),
             Pick::Paste => ("office.menu.paste", ".uno:Paste"),
+            Pick::PasteValues => ("table.data.paste_values", ".uno:PasteOnlyValue"),
+            Pick::PasteFormulas => ("table.data.paste_formulas", ".uno:PasteOnlyFormula"),
+            Pick::PasteFormats => ("table.data.paste_formats", ".uno:InsertContents"),
+            Pick::PasteTranspose => ("table.data.paste_transpose", ".uno:InsertContents"),
             Pick::RowsAbove => ("table.cells.rows_above", ".uno:InsertRowsBefore"),
             Pick::RowsBelow => ("table.cells.rows_below", ".uno:InsertRowsAfter"),
             Pick::ColumnsBefore => ("table.cells.columns_before", ".uno:InsertColumnsBefore"),
@@ -139,6 +158,7 @@ impl menu::Pick for Pick {
             Pick::Clear => ("table.menu.clear", ".uno:ClearContents"),
             Pick::Merge => ("table.cells.merge", ".uno:MergeCells"),
             Pick::Split => ("table.cells.split", ".uno:SplitCell"),
+            Pick::Freeze => ("table.cells.freeze", ".uno:FreezePanes"),
             Pick::Format => ("table.menu.format", ".uno:FormatCellDialog"),
             Pick::RowHeight => ("table.cells.row_height", ".uno:RowHeight"),
             Pick::ColumnWidth => ("table.cells.column_width", ".uno:ColumnWidth"),
@@ -271,6 +291,11 @@ impl Book {
         log::info!("table: the menu picks {pick:?}");
         let (id, values): (&str, &[&str]) = match pick {
             Pick::Cut | Pick::Copy | Pick::Paste => return self.clipboard(pick, cx),
+            Pick::PasteValues => return self.paste_only("paste.values", cx),
+            Pick::PasteFormulas => return self.paste_only("paste.formulas", cx),
+            Pick::PasteFormats => return self.paste_only("paste.formats", cx),
+            Pick::PasteTranspose => return self.paste_only("paste.transpose", cx),
+            Pick::Freeze => ("view.freeze", &[]),
             Pick::Merge => return self.merge(self.core.active(), cx),
             Pick::RowHeight => return self.ask_size(false, window, cx),
             Pick::ColumnWidth => return self.ask_size(true, window, cx),

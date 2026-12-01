@@ -94,6 +94,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.menu.delete", "삭제"),
     ("table.menu.clear", "내용 지우기"),
     ("table.menu.format", "셀 서식"),
+    ("table.menu.paste_special", "선택 붙여넣기"),
     ("table.size.row", "행 높이"),
     ("table.size.column", "열 너비"),
     ("table.size.label", "센티미터"),

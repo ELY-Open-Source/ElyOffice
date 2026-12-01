@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     io,
     path::{Path, PathBuf},
     sync::mpsc,
@@ -64,6 +65,8 @@ pub struct Worker {
     pub(crate) probe: crate::Probe,
     /// The app whose idle engine it took.
     pub(crate) idle: Option<String>,
+    /// Each document's copy mark the kernel still holds.
+    copied: HashMap<u64, String>,
 }
 
 /// One painted tile and the generation it matches (LOK-03).
@@ -183,6 +186,7 @@ impl Worker {
             stderr,
             check: Check::Pending(start.1.clone()),
             author: None,
+            copied: HashMap::new(),
             start,
             probe: crate::Probe::default(),
             idle: None,
@@ -294,11 +298,28 @@ impl Worker {
 
     /// Pastes one flavor into the document (LOK-06).
     pub fn paste(&mut self, doc: &Doc, mime: &str, data: &[u8]) -> io::Result<()> {
+        // The kernel's own copy gives way to what is pasted.
+        self.copied.remove(&self.doc_id(doc)?);
         self.request(
             tag::PASTE,
             &Pack::new().u64(self.doc_id(doc)?).str(mime).blob(data).bytes(),
         )?;
         Ok(())
+    }
+
+    /// Notes `doc`'s copy marked `mark`; a cut holds none.
+    pub(crate) fn copied_as(&mut self, doc: &Doc, mark: Option<String>) -> io::Result<()> {
+        let id = self.doc_id(doc)?;
+        match mark {
+            Some(mark) => self.copied.insert(id, mark),
+            None => self.copied.remove(&id),
+        };
+        Ok(())
+    }
+
+    /// The mark of `doc`'s copy the kernel still holds.
+    pub(crate) fn copy_mark(&self, doc: &Doc) -> io::Result<Option<&str>> {
+        Ok(self.copied.get(&self.doc_id(doc)?).map(String::as_str))
     }
 
     /// This worker's session; its documents carry it.

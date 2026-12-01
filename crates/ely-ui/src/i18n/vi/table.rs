@@ -94,6 +94,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.menu.delete", "Xóa"),
     ("table.menu.clear", "Xóa nội dung"),
     ("table.menu.format", "Định dạng ô"),
+    ("table.menu.paste_special", "Dán đặc biệt"),
     ("table.size.row", "Chiều cao hàng"),
     ("table.size.column", "Chiều rộng cột"),
     ("table.size.label", "Xentimét"),

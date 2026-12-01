@@ -1,0 +1,49 @@
+From: Ely Office
+Subject: LOK: Calc pastes special without asking
+
+Paste Special (values, formulas, formats, transposed) asked before
+replacing cells that hold content, and before pasting past a
+selection of more than one row or column that is smaller than what
+is pasted (STR_PASTE_BIGGER). Ely closes the kernel's dialogs, so
+such a paste failed. Under LOK, Paste Special now replaces without
+asking, as Excel does; the paste is one undo step. Other overwrite
+questions, as in Text to Columns, still ask. A smaller plain
+selection takes the whole block from its top left cell, as the answer
+Yes would. A smaller filtered selection is refused, as the answer No
+would: the block would land on shown rows only, or past the
+selection. A selection that fits, or whose size is a multiple, is
+pasted as before.
+
+diff --git a/sc/source/ui/view/cellsh1.cxx b/sc/source/ui/view/cellsh1.cxx
+--- a/sc/source/ui/view/cellsh1.cxx
++++ b/sc/source/ui/view/cellsh1.cxx
+@@ -1731,7 +1731,8 @@
+                             {
+                                 pTabViewShell->PasteFromClip( nFlags, pOwnClip->GetDocument(),
+                                     nFunction, bSkipEmpty, bTranspose, bAsLink,
+-                                    eMoveMode, InsertDeleteFlags::NONE, true );    // allow warning dialog
++                                    // Ely: LOK replaces without asking, as Excel.
++                                    eMoveMode, InsertDeleteFlags::NONE, !comphelper::LibreOfficeKit::isActive() );
+                             }
+                         }
+ 
+diff --git a/sc/source/ui/view/viewfun3.cxx b/sc/source/ui/view/viewfun3.cxx
+--- a/sc/source/ui/view/viewfun3.cxx
++++ b/sc/source/ui/view/viewfun3.cxx
+@@ -1092,9 +1092,13 @@
+         // as the Clipboard (then inserting is done beyond the selection)
+ 
+         //  ClipSize is not size, but difference
+-        if ( ( nBlockAddX != 0 && nBlockAddX < nDestSizeX ) ||
+-             ( nBlockAddY != 0 && nBlockAddY < nDestSizeY ) ||
+-             ( bMarkIsFiltered && nUnfilteredRows < nDestSizeY+1 ) )
++        // Ely: LOK pastes a short block, refuses a filtered one.
++        const bool bShort = ( nBlockAddX != 0 && nBlockAddX < nDestSizeX ) ||
++                            ( nBlockAddY != 0 && nBlockAddY < nDestSizeY ) ||
++                            ( bMarkIsFiltered && nUnfilteredRows < nDestSizeY+1 );
++        if ( comphelper::LibreOfficeKit::isActive() && bShort && bMarkIsFiltered )
++            return false;
++        if ( bShort && !comphelper::LibreOfficeKit::isActive() )
+         {
+             ScWaitCursorOff aWaitOff( GetFrameWin() );
+             OUString aMessage = ScResId( STR_PASTE_BIGGER );

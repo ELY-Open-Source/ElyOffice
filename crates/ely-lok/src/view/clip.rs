@@ -78,6 +78,8 @@ pub(super) fn copy_out(
     cut: bool,
     write: impl FnOnce(&Clip) -> io::Result<()>,
 ) -> io::Result<Option<String>> {
+    // A failed copy may still replace the kernel's.
+    worker.copied_as(doc, None)?;
     let Some(mut clip) = clip_of(worker.copy(doc)?) else {
         return Ok(None);
     };
@@ -94,6 +96,8 @@ pub(super) fn copy_out(
         None
     };
     write(&clip)?;
+    // Paste Special takes only a copy the kernel still holds.
+    worker.copied_as(doc, mark.clone().filter(|_| !cut))?;
     if cut {
         worker.cut(doc)?;
     }
@@ -108,6 +112,19 @@ pub(super) fn mark_of(html: &str) -> Option<&str> {
     let start = html.rfind(&format!("<!--{MARK}"))? + 4 + MARK.len();
     let end = html[start..].find("-->")?;
     Some(&html[start..start + end])
+}
+
+/// Paste Special `id`, if the clipboard is the held copy.
+pub(super) fn paste_copied(worker: &mut Worker, doc: &Doc, id: &str) -> io::Result<()> {
+    let read = clipboard::read().map_err(|error| io::Error::other(format!("{error:#}")))?;
+    let shown = match &read {
+        Some(Clip::Html { html, .. } | Clip::Pictured { html, .. }) => mark_of(html),
+        _ => None,
+    };
+    if shown.is_none() || shown != worker.copy_mark(doc)? {
+        return Err(io::Error::other(format!("{}{id}: the clipboard is not the copy the kernel holds", crate::ipc::NOT_COPIED)));
+    }
+    worker.run(doc, id, &[])
 }
 
 /// Pastes the system clipboard.

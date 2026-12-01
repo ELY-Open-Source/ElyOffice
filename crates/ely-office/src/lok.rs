@@ -228,9 +228,9 @@ impl Engine for Lok {
         failed: impl Fn(&mut H, &str, &mut Context<H>) + 'static,
     ) -> Vec<gpui::Subscription> {
         vec![
-            cx.subscribe(view, move |host, _, error: &LokError, cx| match error.0.starts_with(ely_lok::STALE) {
-                true => failed(host, &text(cx, "office.error.changed", &[]), cx),
-                false => failed(host, &error.0, cx),
+            cx.subscribe(view, move |host, _, error: &LokError, cx| {
+                let known = [(ely_lok::STALE, "office.error.changed"), (ely_lok::NOT_COPIED, "table.data.paste_foreign")].into_iter().find(|(start, _)| error.0.starts_with(start));
+                failed(host, &known.map_or_else(|| error.0.clone(), |(_, key)| text(cx, key, &[]).to_string()), cx)
             }),
             // Log the title only; the body may name user files.
             cx.subscribe(view, |host, _, closed: &ely_lok::Closed, cx| {

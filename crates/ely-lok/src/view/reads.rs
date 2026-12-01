@@ -123,9 +123,4 @@ impl LokView {
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
     }
-
-    /// Whether the clipboard `html` is this view's last copy.
-    pub fn holds_copy(&self, html: &str) -> bool {
-        super::clip::mark_of(html).is_some_and(|mark| self.copied.as_deref() == Some(mark))
-    }
 }

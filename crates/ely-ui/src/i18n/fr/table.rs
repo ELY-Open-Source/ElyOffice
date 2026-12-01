@@ -94,6 +94,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.menu.delete", "Supprimer"),
     ("table.menu.clear", "Effacer le contenu"),
     ("table.menu.format", "Formatage des cellules"),
+    ("table.menu.paste_special", "Collage spécial"),
     ("table.size.row", "Hauteur de ligne"),
     ("table.size.column", "Largeur de colonne"),
     ("table.size.label", "Centimètres"),

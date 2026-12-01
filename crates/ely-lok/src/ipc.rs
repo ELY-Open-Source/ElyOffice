@@ -121,6 +121,8 @@ pub mod tag {
 
 /// How a refusal for a changed document begins.
 pub const STALE: &str = "stale: ";
+/// How a refusal for a paste without the copy begins.
+pub const NOT_COPIED: &str = "not copied: ";
 /// How a refusal for an empty undo or redo begins.
 pub const NOTHING: &str = "nothing: ";
 

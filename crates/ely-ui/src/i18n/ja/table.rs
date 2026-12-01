@@ -94,6 +94,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.menu.delete", "削除"),
     ("table.menu.clear", "内容のクリア"),
     ("table.menu.format", "セルの書式設定"),
+    ("table.menu.paste_special", "特殊貼り付け"),
     ("table.size.row", "行の高さ"),
     ("table.size.column", "列の幅"),
     ("table.size.label", "センチメートル"),

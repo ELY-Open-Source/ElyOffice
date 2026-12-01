@@ -84,9 +84,11 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.data.columns", "Text to Columns…"),
     ("table.data.paste_values", "Paste Values"),
     ("table.data.paste_formulas", "Paste Formulas"),
+    ("table.data.paste_formats", "Paste Formatting"),
+    ("table.data.paste_transpose", "Paste Transposed"),
     (
         "table.data.paste_foreign",
-        "Paste Values and Paste Formulas take cells copied in this workbook. Use Paste for other content.",
+        "Paste Special uses cells just copied in this workbook. Copy again, or use Paste for other content.",
     ),
     (
         "table.data.clipboard",
@@ -292,9 +294,11 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.data.columns", "分列…"),
     ("table.data.paste_values", "粘贴为值"),
     ("table.data.paste_formulas", "粘贴为公式"),
+    ("table.data.paste_formats", "仅粘贴格式"),
+    ("table.data.paste_transpose", "转置粘贴"),
     (
         "table.data.paste_foreign",
-        "粘贴为值和粘贴为公式只用于本工作簿复制的单元格；其他内容请用粘贴。",
+        "选择性粘贴只用于本工作簿刚复制的单元格；需要时请重新复制，其他内容请用粘贴。",
     ),
     ("table.data.clipboard", "无法读取剪贴板：{error}"),
     ("table.data.header", "首行是标题"),
