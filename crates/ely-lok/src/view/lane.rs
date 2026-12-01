@@ -2,11 +2,8 @@
 
 use std::{
     io,
-    sync::{
-        Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::{Duration, Instant},
+    sync::{Arc, Mutex},
+    time::Instant,
 };
 
 use futures::{StreamExt, channel::mpsc, select_biased};
@@ -15,12 +12,10 @@ use gpui::Context;
 use super::clock::Picture;
 use super::input::{Back, Input};
 use super::{Geom, LokError, LokView, TILE_TWIPS};
-use crate::{Doc, Rect, Tile, Waiter, Worker};
+use crate::{Doc, Tile, Waiter, Worker};
 
 /// An input slower than this is logged as a warning.
 const SLOW_MS: u128 = 100;
-/// Scrolling settles this long before syncing visible area.
-const VISIBLE_PAUSE: Duration = Duration::from_millis(150);
 
 /// A tile to paint at `key` for `geom`.
 pub(super) struct Job {
@@ -35,80 +30,90 @@ pub(super) enum Landed {
     Tile(Job, io::Result<Tile>),
     /// Off screen or old by the time its turn came.
     Skipped((i32, i32)),
-    /// A deferred visible-area sync failed.
-    Visible(io::Error),
 }
 
-/// One deferred visible-area update tagged with its epoch.
-type Deferred = (u64, Rect, (u32, i32), Instant);
-
-/// The lane's queues.
+/// The lane's two queues.
 pub(super) struct Lane {
     inputs: mpsc::UnboundedSender<(u64, Input, Instant)>,
     pub tiles: mpsc::UnboundedSender<Job>,
-    visible: mpsc::UnboundedSender<Deferred>,
-    visible_epoch: Arc<AtomicU64>,
-    pending_visible: Option<(u64, Rect, (u32, i32))>,
-    visible_sync: Option<gpui::Task<()>>,
     /// gpui's clock: tests move it.
     clock: gpui::BackgroundExecutor,
     /// When a key last went in.
     typed: Option<Instant>,
 }
 
-/// Whether `input` is a hover move without pressed buttons.
+/// Whether `input` is a pointer move with no button held.
 fn is_hover(input: &Input) -> bool {
     matches!(input, Input::Mouse(event) if event.kind == 2 && event.buttons == 0)
 }
 
-/// Whether `input` needs the latest scroll area before running.
-fn needs_visible(input: &Input) -> bool {
-    input.edits()
-        || matches!(input, Input::Run { .. })
-        || matches!(input, Input::Key { key_code, .. } if matches!(key_code & 0x0FFF, 1030 | 1031))
+/// An area's scale, and whether it waits for tiles.
+type Area = ((u32, i32), bool);
+
+fn area(input: &Input) -> Option<Area> {
+    match input {
+        Input::Visible(_, scale) => Some((*scale, false)),
+        Input::Scrolled(_, scale) => Some((*scale, true)),
+        _ => None,
+    }
 }
 
-/// Drops superseded viewport, hover and sheet-switch inputs.
+/// Drops areas the next same-scale area replaces, and replaced hovers.
 fn coalesce(batch: Vec<(u64, Input, Instant)>) -> Vec<(u64, Input, Instant)> {
     let mut keep = vec![true; batch.len()];
-    let (mut seen_visible, mut seen_hover, mut seen_part) = (false, false, false);
+    let mut next: Option<Area> = None;
+    let mut hover = false;
     for (at, (_, input, _)) in batch.iter().enumerate().rev() {
-        if is_hover(input) {
-            keep[at] = !seen_hover;
-            seen_hover = true;
-        } else if matches!(input, Input::Visible(..)) {
-            keep[at] = !seen_visible;
-            seen_visible = true;
-        } else if matches!(input, Input::Part(_)) {
-            keep[at] = !seen_part;
-            seen_part = true;
+        if let Some((scale, waits)) = area(input) {
+            // A scroll never replaces an area sent at once.
+            keep[at] = !next.is_some_and(|(later, later_waits)| later == scale && (waits || !later_waits));
+            next = Some((scale, waits));
+        } else if is_hover(input) {
+            // A hover reads the area before it.
+            keep[at] = !hover;
+            (next, hover) = (None, true);
         } else {
-            (seen_visible, seen_hover, seen_part) = (false, false, false);
+            (next, hover) = (None, false);
         }
     }
     batch.into_iter().zip(keep).filter_map(|(item, kept)| kept.then_some(item)).collect()
 }
 
-/// Drains deferred visible updates and returns the latest one.
-fn drain_visible(queue: &mut mpsc::UnboundedReceiver<Deferred>) -> Option<Deferred> {
-    let mut latest = None;
-    while let Ok(more) = queue.try_recv() {
-        latest = Some(more);
-    }
-    latest
+/// What the lane does next.
+enum Event {
+    Input(Option<(u64, Input, Instant)>),
+    Tile(Option<Job>),
+    Slot,
 }
 
-/// Sends one deferred visible update and logs slow calls.
-fn run_visible(worker: &mut Worker, doc: &Doc, area: Rect, scale: (u32, i32), sent: Instant) -> io::Result<()> {
-    let waited = sent.elapsed().as_millis();
-    let outcome = doc.visible_area(worker, area, scale);
+/// Whether the view still wants `job`'s tile.
+fn still(wanted: &super::reveal::Wanted, job: &Job) -> bool {
+    let wanted = super::reveal::wanted(wanted);
+    wanted.0 == job.geom && wanted.1.contains(&job.key)
+}
+
+/// Paints `job`'s tile and logs its time.
+fn paint(held: &mut Worker, doc: &Doc, job: Job, started: Instant) -> Landed {
+    let waited = started.elapsed().as_millis();
+    let side = job.geom.tile_pixels();
+    let (x, y) = (job.key.0 * TILE_TWIPS, job.key.1 * TILE_TWIPS);
+    let tile = doc.paint_tile(held, (x, y, TILE_TWIPS, TILE_TWIPS), (side, side));
+    log::debug!("lok: tile {:?} in {} ms, {waited} waiting for the worker", job.key, started.elapsed().as_millis());
+    Landed::Tile(job, tile)
+}
+
+/// Runs one input and logs its wait.
+fn run_one(held: &mut Worker, doc: &Doc, (seq, input, sent): (u64, Input, Instant)) -> Landed {
+    let (waited, edits, kind) = (sent.elapsed().as_millis(), input.edits(), input.kind());
+    let switched = matches!(input, Input::Part(_));
+    let outcome = super::input::run(held, doc, input);
     let took = sent.elapsed().as_millis();
     if took > SLOW_MS {
-        log::warn!("lok: deferred visible waited {waited}, took {took} ms");
+        log::warn!("lok: input {seq} {kind} waited {waited}, took {took} ms");
     } else {
-        log::debug!("lok: deferred visible waited {waited}, took {took} ms");
+        log::debug!("lok: input {seq} {kind} waited {waited}, took {took} ms");
     }
-    outcome
+    Landed::Input(seq, edits, switched, outcome)
 }
 
 impl Lane {
@@ -117,38 +122,7 @@ impl Lane {
         if matches!(input, Input::Key { .. } | Input::Text { .. } | Input::Complete { .. } | Input::Turn { key: Some(_), .. }) {
             self.typed = Some(self.clock.now());
         }
-        if matches!(input, Input::Visible(..) | Input::Part(_)) {
-            self.clear_visible();
-        } else if needs_visible(&input)
-            && let Some((epoch, area, scale)) = self.pending_visible.take()
-        {
-            self.visible_sync = None;
-            let _ = self.visible.unbounded_send((epoch, area, scale, Instant::now()));
-        }
         self.inputs.unbounded_send((seq, input, Instant::now())).expect("the input queue lives with the view");
-    }
-
-    /// Defers a scroll-only visible update until scrolling pauses.
-    pub(super) fn queue_visible(&mut self, area: Rect, scale: (u32, i32)) {
-        let epoch = self.visible_epoch.load(Ordering::SeqCst);
-        self.pending_visible = Some((epoch, area, scale));
-        let sender = self.visible.clone();
-        let live = Arc::clone(&self.visible_epoch);
-        let clock = self.clock.clone();
-        let sent = Instant::now();
-        self.visible_sync = Some(self.clock.spawn(async move {
-            clock.timer(VISIBLE_PAUSE).await;
-            if live.load(Ordering::SeqCst) == epoch {
-                let _ = sender.unbounded_send((epoch, area, scale, sent));
-            }
-        }));
-    }
-
-    /// Cancels any unsent scroll-only visible update.
-    pub(super) fn clear_visible(&mut self) -> bool {
-        self.visible_epoch.fetch_add(1, Ordering::SeqCst);
-        self.visible_sync = None;
-        self.pending_visible.take().is_some()
     }
 }
 
@@ -172,17 +146,43 @@ impl LokView {
     pub(super) fn lane((worker, waiter): (Arc<Mutex<Worker>>, Waiter), doc: Doc, wanted: super::reveal::Wanted, cx: &mut Context<Self>) -> Lane {
         let (inputs, mut input_queue) = mpsc::unbounded::<(u64, Input, Instant)>();
         let (tiles, mut tile_queue) = mpsc::unbounded::<Job>();
-        let (visible, mut visible_queue) = mpsc::unbounded::<Deferred>();
-        let visible_epoch = Arc::new(AtomicU64::new(0));
-        let epoch_now = Arc::clone(&visible_epoch);
         let (landing, mut landed) = mpsc::unbounded::<Landed>();
         let front = super::off::Front::of(&worker);
         cx.background_executor()
             .spawn(async move {
-                let mut synced: Option<(Rect, (u32, i32))> = None;
+                // A scroll's area, run once inputs and tiles are done.
+                let mut slot: Option<(u64, Input, Instant)> = None;
                 'lane: loop {
-                    let done = select_biased! {
-                        input = input_queue.next() => {
+                    let event = match slot.is_some() {
+                        true => select_biased! {
+                            input = input_queue.next() => Event::Input(input),
+                            job = tile_queue.next() => Event::Tile(job),
+                            default => Event::Slot,
+                        },
+                        false => select_biased! {
+                            input = input_queue.next() => Event::Input(input),
+                            job = tile_queue.next() => Event::Tile(job),
+                        },
+                    };
+                    let done = match event {
+                        Event::Slot => {
+                            let mut held = front.take(|| waiter.hold(&worker));
+                            let mut done = Vec::new();
+                            // Tiles queued while it waited go first.
+                            while let Ok(job) = tile_queue.try_recv() {
+                                done.push(match still(&wanted, &job) {
+                                    true => paint(&mut held, &doc, job, Instant::now()),
+                                    false => {
+                                        log::debug!("lok: tile job {:?} skipped", job.key);
+                                        Landed::Skipped(job.key)
+                                    }
+                                });
+                            }
+                            let Some(waiting) = slot.take() else { continue };
+                            done.push(run_one(&mut held, &doc, waiting));
+                            done
+                        }
+                        Event::Input(input) => {
                             let Some(first) = input else { break };
                             let mut batch = vec![first];
                             // Queued inputs share one hold of the worker.
@@ -193,79 +193,29 @@ impl LokView {
                             // A snapshot in the way gives up the worker.
                             let mut held = front.take(|| waiter.hold(&worker));
                             let mut done = Vec::with_capacity(batch.len());
-                            for (seq, input, sent) in batch {
-                                if matches!(input, Input::Part(_)) {
-                                    drain_visible(&mut visible_queue);
-                                    synced = None;
-                                } else if needs_visible(&input)
-                                    && let Some((epoch, area, scale, at)) = drain_visible(&mut visible_queue)
-                                    && epoch == epoch_now.load(Ordering::SeqCst)
-                                    && synced != Some((area, scale))
-                                {
-                                    match run_visible(&mut held, &doc, area, scale, at) {
-                                        Ok(()) => synced = Some((area, scale)),
-                                        Err(error) => done.push(Landed::Visible(error)),
-                                    }
+                            for item in batch {
+                                if matches!(item.1, Input::Scrolled(..)) {
+                                    slot = Some(item);
+                                    continue;
                                 }
-                                let shown = match &input {
-                                    Input::Visible(area, scale) => {
-                                        drain_visible(&mut visible_queue);
-                                        Some((*area, *scale))
-                                    }
-                                    _ => None,
-                                };
-                                let (waited, edits, kind) = (sent.elapsed().as_millis(), input.edits(), input.kind());
-                                let switched = matches!(input, Input::Part(_));
-                                let outcome = super::input::run(&mut held, &doc, input);
-                                if let Some(shown) = shown && outcome.0.is_ok() {
-                                    synced = Some(shown);
+                                // What it means may hang on the area.
+                                if let Some(waiting) = slot.take() {
+                                    done.push(run_one(&mut held, &doc, waiting));
                                 }
-                                let took = sent.elapsed().as_millis();
-                                if took > SLOW_MS {
-                                    log::warn!("lok: input {seq} {kind} waited {waited}, took {took} ms");
-                                } else {
-                                    log::debug!("lok: input {seq} {kind} waited {waited}, took {took} ms");
-                                }
-                                done.push(Landed::Input(seq, edits, switched, outcome));
+                                done.push(run_one(&mut held, &doc, item));
                             }
                             done
                         }
-                        job = tile_queue.next() => {
+                        Event::Tile(job) => {
                             let Some(job) = job else { break };
-                            let still = {
-                                let wanted = super::reveal::wanted(&wanted);
-                                wanted.0 == job.geom && wanted.1.contains(&job.key)
-                            };
-                            vec![if !still {
+                            let started = Instant::now();
+                            if !still(&wanted, &job) {
                                 log::debug!("lok: tile job {:?} skipped", job.key);
-                                Landed::Skipped(job.key)
+                                vec![Landed::Skipped(job.key)]
                             } else {
-                                let started = Instant::now();
-                                let side = job.geom.tile_pixels();
-                                let (x, y) = (job.key.0 * TILE_TWIPS, job.key.1 * TILE_TWIPS);
                                 // Another tab's snapshot gives way to it too.
                                 let mut held = front.take(|| waiter.hold(&worker));
-                                let waited = started.elapsed().as_millis();
-                                let tile = doc.paint_tile(&mut held, (x, y, TILE_TWIPS, TILE_TWIPS), (side, side));
-                                drop(held);
-                                let key = job.key;
-                                log::debug!("lok: tile {key:?} in {} ms, {waited} waiting for the worker", started.elapsed().as_millis());
-                                Landed::Tile(job, tile)
-                            }]
-                        }
-                        shown = visible_queue.next() => {
-                            let Some(first) = shown else { break };
-                            let (epoch, area, scale, sent) = drain_visible(&mut visible_queue).unwrap_or(first);
-                            if epoch != epoch_now.load(Ordering::SeqCst) || synced == Some((area, scale)) {
-                                continue;
-                            }
-                            let mut held = front.take(|| waiter.hold(&worker));
-                            match run_visible(&mut held, &doc, area, scale, sent) {
-                                Ok(()) => {
-                                    synced = Some((area, scale));
-                                    continue;
-                                }
-                                Err(error) => vec![Landed::Visible(error)],
+                                vec![paint(&mut held, &doc, job, started)]
                             }
                         }
                     };
@@ -290,16 +240,7 @@ impl LokView {
             }
         })
         .detach();
-        Lane {
-            inputs,
-            tiles,
-            visible,
-            visible_epoch,
-            pending_visible: None,
-            visible_sync: None,
-            clock: cx.background_executor().clone(),
-            typed: None,
-        }
+        Lane { inputs, tiles, clock: cx.background_executor().clone(), typed: None }
     }
 
     pub(super) fn take_landed(&mut self, batch: Vec<Landed>, cx: &mut Context<Self>) {
@@ -307,7 +248,7 @@ impl LokView {
         for landed in batch {
             match landed {
                 Landed::Input(seq, edits, switched, outcome) => {
-                    self.applied = self.applied.max(seq);
+                    self.applied = seq;
                     // Same tile keys, another slide or sheet.
                     if switched {
                         self.invalidate(cx);
@@ -349,13 +290,17 @@ impl LokView {
                     }
                     reported = true;
                 }
-                Landed::Tile(job, tile) => self.finish_tile(job.key, job.geom, tile, cx),
+                Landed::Tile(job, tile) => {
+                    // Only a good tile that shows now counts.
+                    let shows = tile.is_ok() && job.geom == self.geom && self.on_screen.contains(&job.key);
+                    if let Some(since) = self.filling.filter(|_| shows && !self.landed) {
+                        self.landed = true;
+                        log::debug!("lok: first tile after the move in {} ms", since.elapsed().as_millis());
+                    }
+                    self.finish_tile(job.key, job.geom, tile, cx)
+                }
                 Landed::Skipped(key) => {
                     self.fetching.remove(&key);
-                }
-                Landed::Visible(error) => {
-                    log::error!("lok: visible sync failed ({:?})", error.kind());
-                    cx.emit(LokError(error.to_string()));
                 }
             }
         }
@@ -381,49 +326,32 @@ mod tests {
         Input::Visible((0, y, 1000, 1000), (256, 3840))
     }
 
-    #[test]
-    fn coalesce_drops_stale_visible_hover_and_part_without_reordering_barriers() {
+    fn scrolled(y: i32) -> Input {
+        Input::Scrolled((0, y, 1000, 1000), (256, 3840))
+    }
+
+    fn kept(batch: Vec<(u64, Input)>) -> Vec<u64> {
         let now = Instant::now();
-        let batch = vec![
-            (1, visible(100), now),
-            (2, hover(10), now),
-            (3, visible(200), now),
-            (4, hover(20), now),
-            (5, visible(300), now),
-            (6, click(0, 50), now),
-            (7, click(2, 60), now),
-            (8, click(2, 70), now),
-            (9, click(1, 70), now),
-            (10, Input::Part(1), now),
-            (11, hover(30), now),
-            (12, Input::Part(2), now),
-            (13, Input::Part(3), now),
-        ];
-        let kept: Vec<(u64, &str)> = coalesce(batch).into_iter().map(|(seq, input, _)| (seq, input.kind())).collect();
-        assert_eq!(
-            kept,
-            vec![
-                (4, "mouse"),
-                (5, "visible"),
-                (6, "mouse"),
-                (7, "mouse"),
-                (8, "mouse"),
-                (9, "mouse"),
-                (11, "mouse"),
-                (13, "part"),
-            ]
-        );
+        coalesce(batch.into_iter().map(|(seq, input)| (seq, input, now)).collect()).into_iter().map(|(seq, ..)| seq).collect()
     }
 
     #[test]
-    fn needs_visible_matches_edits_commands_and_page_keys_only() {
-        assert!(!needs_visible(&hover(10)));
-        assert!(!needs_visible(&click(0, 10)));
-        assert!(!needs_visible(&Input::Part(1)));
-        assert!(!needs_visible(&Input::Key { char_code: 0, key_code: 1024 }));
-        assert!(needs_visible(&Input::Key { char_code: 0, key_code: 1030 }));
-        assert!(needs_visible(&Input::Key { char_code: 0, key_code: 1031 }));
-        assert!(needs_visible(&Input::Text { text: "a".into(), ends: true }));
-        assert!(needs_visible(&Input::Run { commands: Vec::new(), at: None }));
+    fn every_input_but_a_later_area_keeps_the_area_before_it() {
+        let key = Input::Key { char_code: 0, key_code: 1031 };
+        let batch = vec![(1, scrolled(100)), (2, hover(10)), (3, scrolled(200)), (4, key), (5, scrolled(300)), (6, scrolled(400)), (7, click(0, 50)), (8, Input::Part(1)), (9, hover(20)), (10, hover(30))];
+        assert_eq!(kept(batch), [1, 2, 3, 4, 6, 7, 8, 10], "the hover reads area 1, the key area 3; only 5 and 9 are replaced");
+    }
+
+    #[test]
+    fn a_scroll_replaces_only_a_scroll() {
+        assert_eq!(kept(vec![(1, visible(100)), (2, scrolled(200))]), [1, 2], "an area sent at once stays");
+        assert_eq!(kept(vec![(1, scrolled(100)), (2, visible(200))]), [2]);
+        assert_eq!(kept(vec![(1, visible(100)), (2, visible(200))]), [2]);
+    }
+
+    #[test]
+    fn an_area_at_another_scale_is_kept() {
+        let zoomed = |scale| Input::Visible((0, 0, 1000, 1000), scale);
+        assert_eq!(kept(vec![(1, zoomed((256, 3840))), (2, zoomed((256, 1920)))]), [1, 2]);
     }
 }

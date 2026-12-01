@@ -17,6 +17,10 @@ use gpui::{Pixels, RenderImage, point, prelude::FluentBuilder as _};
 use super::{ants, CONTEXT, LokView, TILE_TWIPS, handles, input};
 use crate::Rect;
 
+/// Calc widens its range this early: ten columns, 25 rows.
+const EXTRA_COLS: i32 = 10 * 1280;
+const EXTRA_ROWS: i32 = 25 * 256;
+
 /// The document's first tile is on screen.
 pub struct Drawn;
 
@@ -348,25 +352,28 @@ impl LokView {
         };
         let (visible, scale) = self.asked();
         let (_, sy, vw, vh) = visible;
+        let mut scroll = None;
         if self.moved() {
             // Only up and down moves set the heading.
             if let Some(((_, before, _, _), _)) = self.shown.filter(|&((_, y, _, _), was)| was == scale && sy != y) {
                 self.heading = (sy - before).signum();
             }
+            // Near the kernel's extent, it widens what tiles show.
             let grew = self.doc.is_sheet()
-                && self.shown.is_some_and(|(prev, _)| {
-                    let (right, bottom) = (visible.0.saturating_add(visible.2), visible.1.saturating_add(visible.3));
-                    let (was_right, was_bottom) = (prev.0.saturating_add(prev.2), prev.1.saturating_add(prev.3));
-                    (right > self.doc_size.0 && right > was_right) || (bottom > self.doc_size.1 && bottom > was_bottom)
+                && self.shown.is_some_and(|((x, y, w, h), _)| {
+                    let (right, bottom) = (visible.0.saturating_add(vw), sy.saturating_add(vh));
+                    let near = |end: i32, span: i32, least: i32, edge: i32| end.saturating_add(span.max(least)) > edge;
+                    (near(right, vw, EXTRA_COLS, self.doc_size.0) && right > x.saturating_add(w))
+                        || (near(bottom, vh, EXTRA_ROWS, self.doc_size.1) && bottom > y.saturating_add(h))
                 });
-            let urgent = self.shown.is_none_or(|(_, was)| was != scale) || grew;
+            let scrolled = !grew && self.shown.is_some_and(|((_, _, w, h), was)| was == scale && (w, h) == (vw, vh));
             self.shown = Some((visible, scale));
             self.filling.get_or_insert_with(std::time::Instant::now);
+            self.landed = false;
             self.failed.clear();
-            if urgent {
-                self.send(input::Input::Visible(visible, scale));
-            } else {
-                self.lane.queue_visible(visible, scale);
+            match scrolled {
+                true => scroll = Some(input::Input::Scrolled(visible, scale)),
+                false => self.send(input::Input::Visible(visible, scale)),
             }
         }
         let side = px(geom.px_of(TILE_TWIPS));
@@ -391,6 +398,10 @@ impl LokView {
         self.reveal_if_whole();
         self.clock.showing();
         self.want(vh / TILE_TWIPS + 1, extent);
+        // After this frame's tiles, which do not need it.
+        if let Some(scroll) = scroll {
+            self.send(scroll);
+        }
         let ready = slots
             .into_iter()
             .filter_map(|(key, place, clip)| self.tiles.get(&key).map(|tile| (place, Arc::clone(&tile.image), clip)))

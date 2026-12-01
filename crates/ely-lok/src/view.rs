@@ -102,6 +102,8 @@ pub struct LokView {
     clock: clock::EditClock,
     /// Since when the screen has lacked tiles.
     filling: Option<std::time::Instant>,
+    /// A tile landed since the last move.
+    landed: bool,
     /// The way the view last moved: 1 down, -1 up.
     heading: i32,
     wanted: reveal::Wanted,
@@ -232,6 +234,7 @@ impl LokView {
             last_edit: 0,
             clock,
             filling: None,
+            landed: false,
             heading: 1,
             wanted,
             on_screen: Vec::new(),

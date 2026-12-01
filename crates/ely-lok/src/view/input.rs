@@ -59,6 +59,8 @@ pub(super) enum Input {
     Drag { from: (i32, i32), to: (i32, i32) },
     /// The area shown in twips, and the tile scale.
     Visible(Rect, (u32, i32)),
+    /// As `Visible`, a scroll that may wait for tiles.
+    Scrolled(Rect, (u32, i32)),
     /// Shows sheet or slide `part`, from 0.
     Part(usize),
     /// Turns `step` parts; a picked object takes the arrow `key`.
@@ -89,6 +91,7 @@ impl Input {
             Input::Run { commands, .. } => commands.first().map_or("run", |(id, _)| id),
             Input::Drag { .. } => "drag",
             Input::Visible(..) => "visible",
+            Input::Scrolled(..) => "scrolled",
             Input::Part(_) | Input::Turn { .. } => "part",
             Input::Write(_) => "write",
         }
@@ -102,7 +105,7 @@ impl Input {
             Input::Mouse(_)
             | Input::Turn { .. }
             | Input::Copy { cut: false }
-            | Input::Visible(..)
+            | Input::Visible(..) | Input::Scrolled(..)
             | Input::Part(_)
             | Input::Theme(_) => false,
             Input::Run { commands, .. } => commands.iter().any(|(id, _)| crate::commands::edits(id)),
@@ -201,7 +204,7 @@ fn lok_button(button: MouseButton) -> Option<i32> {
 
 /// Runs one input; gives its outcome, revision, generation, picture.
 pub(super) fn run(worker: &mut Worker, doc: &Doc, input: Input) -> (io::Result<Option<Back>>, Option<(u64, u64)>, Picture) {
-    let (counts, edits) = (!matches!(input, Input::Visible(..)), input.edits());
+    let (counts, edits) = (!matches!(input, Input::Visible(..) | Input::Scrolled(..)), input.edits());
     let state = |worker: &mut Worker| worker.state(doc).inspect_err(|error| log::warn!("lok: state unread: {error}")).ok();
     let before = edits.then(|| state(worker)).flatten();
     let done = apply(worker, doc, input);
@@ -217,7 +220,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
         Input::Turn { step, key } => return Ok(worker.turn(doc, step, key)?.map(Back::Shown)),
         Input::Mouse(event) => worker.post_mouse(doc, event),
         Input::Drag { from, to } => worker.drag_graphic(doc, from, to),
-        Input::Visible(area, scale) => doc.visible_area(worker, area, scale),
+        Input::Visible(area, scale) | Input::Scrolled(area, scale) => doc.visible_area(worker, area, scale),
         Input::Part(part) => doc.show_sheet(worker, part),
         Input::Complete { name, key } => {
             let taken = doc.complete_function(worker, name.as_deref(), key)?;
@@ -261,6 +264,7 @@ impl LokView {
     pub fn show_part(&mut self, part: usize) {
         log::info!("lok: shows part {part}");
         self.part = part;
+        (self.filling, self.landed) = (Some(std::time::Instant::now()), false);
         self.send(Input::Part(part));
     }
 
