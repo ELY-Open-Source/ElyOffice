@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-01T01:19:11Z
+上次扫描：2026-12-01T03:17:00Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1545,6 +1545,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.55 #178 ElyTable 自动筛选下拉框显示各值出现次数、按次数排序、“全部 / 重复项 / 唯一项”切换（报告者 nyf-xd，2026-11-30T10:46Z）：先查现有自动筛选下拉（组件库 `tables::FilterBuilder` 与 `apps/ely-table` 的筛选）能否拿到每值计数（内核的 `.uno:DataFilterAutoFilter` 值列表是否带次数），按 PRD 表格筛选一节定做法；不改工作表行序、不加辅助列；新文案交 writer；配带内核测试
 - [ ] R27.56 #176 报告者新留言（anteng89，2026-11-30T09:37Z）：ElyTable 里 `SUMIFS` 报错 509，并要“公式引导”（输入函数时的参数提示）：先用报告截图里的写法在内核复现 509（缺运算符；疑为中文环境下分隔符或全角符号，按 Excel A1、en-US 规则核），再查公式栏的 `editor::SignatureHelp` 是否接上；复现即修根因，配测试；与 R27.51 一并答复，文案交 writer
 - [ ] R27.57 #127 报告者新留言（anteng89，2026-11-30T10:16Z）：Windows 安装包数字签名有问题，Windows 11 默认拒绝；与 #177 同一事，随 R27.54 一并答复
+  - 报告者新留言 7299553963（2026-12-01T03:17Z，问签名会不会解决）；维护者已于 03:23Z 回“暂不，签名证书贵”；随 R27.54 一并答复
 - [ ] R27.58 ElyShow 每画一页缩略图就调一次整份 `getPresentationInfo`（`crates/ely-lok/src/worker/slides.rs` 的 `slide_layers` 只为取该页 `hash`），持 worker 锁、随全稿内容增长；改用 0192 的 `.uno:ElySlideIds` 或单页读法（R27.26 顾问 (b) 查出，早于该条）
 - [ ] R27.59 PR #179（xiunlee，2026-11-30T11:35Z，head 33adc4b5）：繁体中文（zh-TW）作为第九种界面语言：新目录 `zh_tw` 全部 35 个模块 2,806 键；`resolve` 只对中文读脚本与地区（zh-TW、zh-HK、zh-MO、zh-Hant* 取繁体）；ElyDoc 内置样式名取 LibreOffice 26.2 的 zh-TW 译名；ElyTable 在 zh-TW 下旧 CSV 按 Big5 读；Windows 安装器 19 键；+3319/−187，49 个文件。合并前核：语言是常设决定（八种），加第九种须改 agents.md 与 standing.md 并记 decisions；文案由 writer 定（转换来的译文交 writer 审），不直接收；各应用缺键即失败；标“预览”
   - 扫描（01:19Z）：#179 head 改为 df3a3095（原 33adc4b5）；无新议题、PR 与报告者留言；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420
@@ -1561,6 +1562,14 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.66 公式栏交给内核输入行的调查（R27.32 顾问 (b)）：Calc 的 `ScInputHandler` 本支持在公式栏编辑时点选引用；查 LOK 是否开放输入行的编辑与点选（回调、命令），要不要补丁，工作量与风险；结论与选项交用户定做不做，不先实现
 - [ ] R27.67 组件库 `forms::TextInput` 运行时改行数与 `set_text` 清撤销历史（R27.32 第 3 轮查出）：`set_text` 注明“不是撤销步”却留着旧历史，撤销会回到上一格的文字（公式栏、名称框皆然）；无运行时改单行与多行的接口，PR #169 的多行公式栏因此未合并。在组件库仓库修并推上去、改 pin，再按 PR #169 的设计补回多行展开（Ctrl/Cmd+Shift+U，文案交 writer）
 - [ ] R27.68 关掉同一引擎里的另一工作簿后，复制一直失败（R27.33 第 4 轮审查查出）：LOK 关文档时 `releaseClipboardForView(-1)` 清空整个剪贴板工厂表（`desktop/source/lib/init.cxx`、`lokclipboard.cxx`），留下的工作簿窗口仍持原剪贴板对象，Calc 复制写原对象，`getClipboard` 从工厂取新空对象，导出失败；按文档的视图只放掉该文档的剪贴板（内核补丁），配“关 B 后在 A 复制再粘贴”的带内核测试
+- [ ] R27.69 #183 Linux 上从 Windows 复制来的字体系统已识别，ElyDoc 字体列表里却没有（报告者 Blake-John，2026-12-01T02:00Z）：先查内核在 Linux 上的字体来源（fontconfig 与 `ely_lok` 启动时的字体路径、常驻引擎起时的字体缓存）；新装字体是否要重启引擎才见；复现后修根因，配带内核测试；拿不到字体名时在 #183 问字体名与安装位置（留言交 writer）
+- [ ] R27.70 #184 ElyDoc 同级编号的首行缩进与 Word 不一致（报告者 xuyili-afk，2026-12-01T02:07Z，Windows，附 test.docx）：取附件进 `tests/fixtures`（核许可），与 Word 对照编号的缩进与制表位；查是内核读 DOCX 编号缩进（`w:ind` 与列表级别的 `w:tab`）还是 Ely 的显示；修在补丁序列或 Ely，配带内核测试
+- [ ] R27.71 #185 ElyDoc“与其他版本比较”对部分文档报错（报告者 xuyili-afk，2026-12-01T02:52Z，Windows，所报版本 0.1.8，远早于现版）：截图里的错误提示对照 `apps/ely-doc` 比较的报错路径；先在 0.1.18 上以多种文档复现；复现不了即在 #185 请对方用 0.1.18 重试并附出错的两份文档（留言交 writer），标等报告者的 `[!]`
+- [ ] R27.72 #186 Linux 上 ElyDoc 对图片不能剪切与裁剪（报告者 WhatWrs，2026-12-01T02:55Z）：查选中图片时“剪切”（`.uno:Cut`）与“裁剪”（`.uno:Crop`）在 `ely_lok::commands::COMMANDS` 与 ElyDoc 图片菜单里是否有、是否被禁用；在 Omarchy 复现，Windows 对照；缺的补，命令计数同改，配带内核测试；新文案交 writer
+- [ ] R27.73 #187 ElyTable 公式报错与加密（报告者 anteng89，2026-12-01T03:17Z，macOS，0.1.17）：VLOOKUP 得 Err:504，求和与 SUMIFS 得 Err:509，文档无法加密。对照常设“ElyTable 公式为 Excel A1、数字按 en-US”：先核界面语言为中文时公式的参数分隔符与全角符号的处理（509 为缺运算符），写出可复现的公式；加密走 `ely_office` 的密码保存，在 macOS 不可用前以 Omarchy、本机复现；缺信息在 #187 要公式原文与样表（留言交 writer）；修根因后配带内核测试
+- [ ] R27.74 #188 ElyPDF 可开关的高亮刷，按钮显示激活状态，右键已有高亮可“删除此高亮”（报告者 pei-jpg，2026-12-01T03:21Z）：对照 PRD 的 PDF 批注一节与 ElyPDF 现有高亮（选文后点“高亮”）；开关用组件库 `buttons::ToggleButton`，右键菜单走 `menus::ContextMenu`；删除一步撤销；新文案交 writer；配测试
+- [ ] R27.75 #189 ElyDoc 阅读底色（文档原色、浅绿等预设与自定义），只改显示，不写入文档、不影响打印与导出（报告者 pei-jpg，2026-12-01T03:25Z）：与常设“外观：Doc、Table、Show、PDF 的页面照文件原色”相抵，改常规须用户定；取推荐项（作为显式的可选视图设置，默认文档原色）记 decisions，标明待用户确认；做法查内核的应用背景色（`DocumentBoundaries`、`AppBackground`）能否只改显示；新文案交 writer
+  - 扫描（03:17Z）：新议题 #183–#189（R27.69–R27.75）；#127 报告者新留言记在 R27.57 下；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420
 
 §22 发布
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
