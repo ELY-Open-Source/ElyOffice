@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 
 use crate::{
-    Adapter, CacheEvent, Event as EventEnum, NodeIdOrRoot, ObjectEvent, PlatformNode, PlatformRoot,
-    Property, WindowEvent,
+    Adapter, CacheEvent, DocumentEvent, Event as EventEnum, NodeIdOrRoot, ObjectEvent,
+    PlatformNode, PlatformRoot, Property, WindowEvent,
 };
 
 pub use crate::{
@@ -238,6 +238,41 @@ impl Accessible {
         }
     }
 
+    pub fn supports_document(&self) -> Result<bool> {
+        match self {
+            Self::Node(node) => node.supports_document(),
+            Self::Root(_) => Ok(false),
+        }
+    }
+
+    pub fn document_attributes(&self) -> Result<HashMap<&'static str, String>> {
+        match self {
+            Self::Node(node) => node.document_attributes(),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
+    pub fn document_attribute_value(&self, name: &str) -> Result<String> {
+        match self {
+            Self::Node(node) => node.document_attribute_value(name),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
+    pub fn supports_editable_text(&self) -> Result<bool> {
+        match self {
+            Self::Node(node) => node.supports_editable_text(),
+            Self::Root(_) => Ok(false),
+        }
+    }
+
+    pub fn set_text_contents(&self, value: &str) -> Result<bool> {
+        match self {
+            Self::Node(node) => node.set_text_contents(value),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
     pub fn supports_hyperlink(&self) -> Result<bool> {
         match self {
             Self::Node(node) => node.supports_hyperlink(),
@@ -285,6 +320,41 @@ impl Accessible {
     pub fn hyperlink_is_valid(&self) -> Result<bool> {
         match self {
             Self::Node(node) => node.hyperlink_is_valid(),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
+    pub fn supports_image(&self) -> Result<bool> {
+        match self {
+            Self::Node(node) => node.supports_image(),
+            Self::Root(_) => Ok(false),
+        }
+    }
+
+    pub fn image_description(&self) -> Result<String> {
+        match self {
+            Self::Node(node) => node.image_description(),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
+    pub fn image_extents(&self, coord_type: CoordType) -> Result<Rect> {
+        match self {
+            Self::Node(node) => node.image_extents(coord_type),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
+    pub fn image_position(&self, coord_type: CoordType) -> Result<(i32, i32)> {
+        match self {
+            Self::Node(node) => node.image_position(coord_type),
+            Self::Root(_) => Err(Error::UnsupportedInterface),
+        }
+    }
+
+    pub fn image_size(&self) -> Result<(i32, i32)> {
+        match self {
+            Self::Node(node) => node.image_size(),
             Self::Root(_) => Err(Error::UnsupportedInterface),
         }
     }
@@ -763,6 +833,18 @@ impl Event {
                     data: Some(EventData::String(name)),
                 }
             }
+            EventEnum::Document { target, event } => {
+                let kind = match event {
+                    DocumentEvent::LoadComplete => "document:load-complete",
+                };
+                Self {
+                    kind: kind.into(),
+                    source: Accessible::Node(adapter.platform_node(target)),
+                    detail1: 0,
+                    detail2: 0,
+                    data: None,
+                }
+            }
             EventEnum::Cache(cache_event) => {
                 let (kind, target) = match cache_event {
                     CacheEvent::Added(target) => ("cache:add", target),
@@ -785,9 +867,9 @@ mod tests {
     use super::{Accessible, Cache, Event as SimplifiedEvent};
     use crate::{Adapter, AdapterCallback, AppContext, Event, WindowBounds};
     use accesskit::{
-        ActionHandler, ActionRequest, Node, NodeId as LocalNodeId, Role, Tree, TreeId, TreeUpdate,
+        ActionHandler, ActionRequest, Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate,
     };
-    use accesskit_consumer::NodeId;
+    use accesskit_consumer::FullNodeId;
     use atspi_common::InterfaceSet;
     use std::sync::{Arc, Mutex};
 
@@ -801,8 +883,8 @@ mod tests {
     }
 
     impl AdapterCallback for CacheKindCallback {
-        fn register_interfaces(&self, _: &Adapter, _: NodeId, _: InterfaceSet) {}
-        fn unregister_interfaces(&self, _: &Adapter, _: NodeId, _: InterfaceSet) {}
+        fn register_interfaces(&self, _: &Adapter, _: FullNodeId, _: InterfaceSet) {}
+        fn unregister_interfaces(&self, _: &Adapter, _: FullNodeId, _: InterfaceSet) {}
         fn emit_event(&self, adapter: &Adapter, event: Event) {
             if matches!(event, Event::Cache(_)) {
                 let simplified = SimplifiedEvent::new(adapter, event);
@@ -813,12 +895,12 @@ mod tests {
 
     struct NoOpCallback;
     impl AdapterCallback for NoOpCallback {
-        fn register_interfaces(&self, _: &Adapter, _: NodeId, _: InterfaceSet) {}
-        fn unregister_interfaces(&self, _: &Adapter, _: NodeId, _: InterfaceSet) {}
+        fn register_interfaces(&self, _: &Adapter, _: FullNodeId, _: InterfaceSet) {}
+        fn unregister_interfaces(&self, _: &Adapter, _: FullNodeId, _: InterfaceSet) {}
         fn emit_event(&self, _: &Adapter, _: Event) {}
     }
 
-    fn with_children(role: Role, children: &[LocalNodeId]) -> Node {
+    fn with_children(role: Role, children: &[NodeId]) -> Node {
         let mut node = Node::new(role);
         node.set_children(children.to_vec());
         node
@@ -827,15 +909,12 @@ mod tests {
     fn initial_tree() -> TreeUpdate {
         TreeUpdate {
             nodes: vec![
-                (
-                    LocalNodeId(0),
-                    with_children(Role::Window, &[LocalNodeId(1)]),
-                ),
-                (LocalNodeId(1), Node::new(Role::Button)),
+                (NodeId(0), with_children(Role::Window, &[NodeId(1)])),
+                (NodeId(1), Node::new(Role::Button)),
             ],
-            tree: Some(Tree::new(LocalNodeId(0))),
+            tree: Some(TreeInfo::new(NodeId(0))),
             tree_id: TreeId::ROOT,
-            focus: LocalNodeId(0),
+            focus: NodeId(0),
         }
     }
 
@@ -856,23 +935,20 @@ mod tests {
         adapter.update(TreeUpdate {
             nodes: vec![
                 (
-                    LocalNodeId(0),
-                    with_children(Role::Window, &[LocalNodeId(1), LocalNodeId(2)]),
+                    NodeId(0),
+                    with_children(Role::Window, &[NodeId(1), NodeId(2)]),
                 ),
-                (LocalNodeId(2), Node::new(Role::Button)),
+                (NodeId(2), Node::new(Role::Button)),
             ],
             tree: None,
             tree_id: TreeId::ROOT,
-            focus: LocalNodeId(0),
+            focus: NodeId(0),
         });
         adapter.update(TreeUpdate {
-            nodes: vec![(
-                LocalNodeId(0),
-                with_children(Role::Window, &[LocalNodeId(1)]),
-            )],
+            nodes: vec![(NodeId(0), with_children(Role::Window, &[NodeId(1)]))],
             tree: None,
             tree_id: TreeId::ROOT,
-            focus: LocalNodeId(0),
+            focus: NodeId(0),
         });
         assert_eq!(*kinds.lock().unwrap(), vec!["cache:add", "cache:remove"]);
     }

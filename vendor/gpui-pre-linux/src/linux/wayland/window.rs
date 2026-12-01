@@ -143,10 +143,6 @@ pub struct WaylandWindowState {
     client_inset: Option<Pixels>,
     client_corner_radii: Corners<Pixels>,
     accesskit_adapter: Option<accesskit_unix::Adapter>,
-    /// `WindowParams::focus`: asks for the keyboard once mapped.
-    focus: bool,
-    /// The output asked for; the first fullscreen takes it.
-    fullscreen_output: Option<wl_output::WlOutput>,
 }
 
 pub enum WaylandSurfaceState {
@@ -555,7 +551,6 @@ pub struct WaylandWindowStatePtr {
     callbacks: Rc<RefCell<Callbacks>>,
     frame_loop: Rc<Cell<FrameLoop>>,
     frame_ping: Ping,
-    scheduled_frame_at: Rc<Cell<Option<Instant>>>,
 }
 
 impl WaylandWindowState {
@@ -616,8 +611,6 @@ impl WaylandWindowState {
             parent,
             children: FxHashMap::default(),
             surface,
-            focus: options.focus,
-            fullscreen_output: None,
             app_id: options.app_id,
             kde_blur: None,
             background_effects: None,
@@ -857,7 +850,6 @@ impl WaylandWindow {
         target_output: Option<wl_output::WlOutput>,
     ) -> anyhow::Result<(Self, ObjectId)> {
         let surface = globals.compositor.create_surface(&globals.qh, ());
-        let fullscreen_output = target_output.clone();
         let surface_state = WaylandSurfaceState::new(
             &surface,
             &globals,
@@ -894,10 +886,8 @@ impl WaylandWindow {
             callbacks: Rc::new(RefCell::new(Callbacks::default())),
             frame_loop: Rc::new(Cell::new(FrameLoop::Unconfigured)),
             frame_ping,
-            scheduled_frame_at: Rc::new(Cell::new(None)),
         });
 
-        this.0.state.borrow_mut().fullscreen_output = fullscreen_output;
         // Kick things off
         surface.commit();
 
@@ -906,38 +896,6 @@ impl WaylandWindow {
 }
 
 impl WaylandWindowStatePtr {
-    fn ask_for_keyboard(&self) {
-        let (focus, input) = {
-            let state = self.state.borrow();
-            let focus = state.focus && state.surface_state.toplevel().is_some();
-            (focus, state.client.activation_context().is_some())
-        };
-        if focus && input {
-            log::info!("wayland: a window opened by input asks for the keyboard");
-            self.activate();
-        }
-    }
-
-    fn activate(&self) {
-        let state = self.state.borrow();
-        if let (Some(activation), Some(app_id)) = (&state.globals.activation, state.app_id.clone())
-        {
-            let token = activation.get_activation_token(
-                &state.globals.qh,
-                PendingActivation::Window(state.surface.id()),
-            );
-            token.set_app_id(app_id);
-            // Unpressed, KWin and Mutter mark it urgent instead.
-            if let Some(context) = state.client.activation_context() {
-                token.set_serial(context.serial.as_raw(), &state.globals.seat);
-                token.set_surface(&context.requesting_surface);
-            } else {
-                token.set_surface(&state.surface);
-            }
-            token.commit();
-        }
-    }
-
     pub fn handle(&self) -> AnyWindowHandle {
         self.state.borrow().handle
     }
@@ -1067,8 +1025,12 @@ impl WaylandWindowStatePtr {
 
     pub fn scheduled_frame_fired(&self) {
         if self.frame_loop.get() == FrameLoop::Scheduled {
+            // Stamped when the frame turn starts rather than when it was
+            // scheduled, as display-driven signals are on other platforms:
+            // input dispatched before then isn't the frame's work. The wait
+            // from the first invalidation is journaled as the pending frame.
             self.frame(
-                self.scheduled_frame_at.take(),
+                PlatformFrameSignal::capture(Instant::now),
                 FrameRequestSource::LocalSchedule,
             );
         }
@@ -1091,8 +1053,6 @@ impl WaylandWindowStatePtr {
         match self.frame_loop.get() {
             FrameLoop::Parked => {
                 self.frame_loop.set(FrameLoop::Scheduled);
-                self.scheduled_frame_at
-                    .set(PlatformFrameSignal::capture(Instant::now));
                 self.frame_ping.ping();
             }
             FrameLoop::Ticking => {
@@ -1229,8 +1189,6 @@ impl WaylandWindowStatePtr {
             update_window(state);
             if initial_configure {
                 self.frame(None, FrameRequestSource::NativeCallback);
-                // Mapped now; a window opened by input asks for keys.
-                self.ask_for_keyboard();
             } else {
                 self.request_redraw();
             }
@@ -1933,7 +1891,25 @@ impl PlatformWindow for WaylandWindow {
     }
 
     fn activate(&self) {
-        self.0.activate();
+        let state = self.borrow();
+        if let (Some(activation), Some(app_id)) = (&state.globals.activation, state.app_id.clone())
+        {
+            let token = activation.get_activation_token(
+                &state.globals.qh,
+                PendingActivation::Window(state.surface.id()),
+            );
+            token.set_app_id(app_id);
+            // Without a recent press the compositor won't grant focus, but still request a
+            // token: KWin and Mutter mark the window as demanding attention and end their
+            // launch feedback once the token is passed to `activate`.
+            if let Some(context) = state.client.activation_context() {
+                token.set_serial(context.serial.as_raw(), &state.globals.seat);
+                token.set_surface(&context.requesting_surface);
+            } else {
+                token.set_surface(&state.surface);
+            }
+            token.commit();
+        }
     }
 
     fn request_attention(&self) {}
@@ -2006,11 +1982,10 @@ impl PlatformWindow for WaylandWindow {
     }
 
     fn toggle_fullscreen(&self) {
-        let mut state = self.borrow_mut();
-        let output = state.fullscreen_output.take();
+        let state = self.borrow();
         if let Some(toplevel) = state.surface_state.toplevel() {
             if !state.fullscreen {
-                toplevel.set_fullscreen(output.as_ref());
+                toplevel.set_fullscreen(None);
             } else {
                 toplevel.unset_fullscreen();
             }

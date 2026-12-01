@@ -28,6 +28,7 @@ pub(crate) const WM_GPUI_FORCE_UPDATE_WINDOW: u32 = WM_USER + 5;
 pub(crate) const WM_GPUI_KEYBOARD_LAYOUT_CHANGED: u32 = WM_USER + 6;
 pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_USER + 7;
 pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_USER + 10;
+pub(crate) const WM_GPUI_PRESENTABILITY_CHANGED: u32 = WM_USER + 11;
 
 const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
 
@@ -157,6 +158,7 @@ impl WindowsWindowInner {
             WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
+            WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
             WM_GPUI_CURSOR_STYLE_CHANGED
             | WM_GPUI_FORCE_UPDATE_WINDOW
             | WM_GPUI_GPU_DEVICE_LOST => self.handle_gpui_events(handle, msg, wparam, lparam),
@@ -323,10 +325,6 @@ impl WindowsWindowInner {
     }
 
     fn handle_destroy_msg(&self, handle: HWND) -> Option<isize> {
-        self.state.destroyed.set(true);
-        unsafe { windows::Win32::System::Ole::RevokeDragDrop(handle).log_err() };
-        // Its deferred report would find no window.
-        self.state.callbacks.active_status_change.take();
         let callback = { self.state.callbacks.close.take() };
         // Re-enable parent window if this was a modal dialog
         if let Some(parent_hwnd) = self.parent_hwnd {
@@ -352,7 +350,6 @@ impl WindowsWindowInner {
     }
 
     fn handle_mouse_move_msg(&self, handle: HWND, lparam: LPARAM, wparam: WPARAM) -> Option<isize> {
-        let entering = !self.state.hovered.get();
         self.start_tracking_mouse(handle, TME_LEAVE);
         self.restore_cursor_after_hide();
 
@@ -378,8 +375,7 @@ impl WindowsWindowInner {
         // repaints under the cursor (e.g. command palette opening). These are not
         // real mouse movements and should not move the editor cursor or clobber
         // selections. A real move always has a different position OR a button held.
-        // Re-entering at the pixel it left is a real move.
-        if !entering && pressed_button.is_none() && new_position == self.state.mouse_position.get() {
+        if pressed_button.is_none() && new_position == self.state.mouse_position.get() {
             return Some(1);
         }
         self.state.mouse_position.set(new_position);
@@ -409,15 +405,6 @@ impl WindowsWindowInner {
                 .callbacks
                 .hovered_status_change
                 .set(Some(callback));
-        }
-        // As on macOS and Linux: elements hear the pointer leave.
-        if let Some(mut func) = self.state.callbacks.input.take() {
-            func(PlatformInput::MouseExited(MouseExitEvent {
-                position: self.state.mouse_position.get(),
-                pressed_button: None,
-                modifiers: current_modifiers(),
-            }));
-            self.state.callbacks.input.set(Some(func));
         }
 
         Some(0)
@@ -1301,6 +1288,17 @@ impl WindowsWindowInner {
             self.draw_window(handle, false);
         }
         None
+    }
+
+    /// The vsync thread saw the window become presentable or stop being so.
+    /// Cloaking, e.g. switching virtual desktops, sends the window no message
+    /// of its own.
+    fn handle_presentability_changed(self: &Rc<Self>, wparam: WPARAM) -> Option<isize> {
+        if wparam.0 != self.validation_number {
+            return None;
+        }
+        self.report_visibility();
+        Some(0)
     }
 
     // The window procedure can run while GPUI is updating this window (e.g.

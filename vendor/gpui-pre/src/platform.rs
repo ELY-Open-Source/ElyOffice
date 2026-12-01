@@ -471,6 +471,13 @@ pub trait Platform: 'static {
         None
     }
 
+    /// Returns the factor by which text should be scaled, on top of the window's scale factor.
+    fn text_scale_factor(&self) -> f32 {
+        1.0
+    }
+
+    fn on_text_scale_factor_change(&self, _callback: Box<dyn FnMut()>) {}
+
     fn open_url(&self, url: &str);
     fn on_open_urls(&self, callback: Box<dyn FnMut(Vec<String>)>);
     fn register_url_scheme(&self, url: &str) -> Task<Result<()>>;
@@ -3494,13 +3501,14 @@ fn decode_animated_frames<'a>(
                 }
                 frames.push(frame);
             }
-            // A bad frame ends it: the decoder may never stop.
-            Err(err) => return Err(err.into()),
+            Err(err) => {
+                log::debug!("Skipping {format_name} frame due to decode error: {err}");
+            }
         }
     }
 
     if frames.is_empty() {
-        anyhow::bail!("{format_name} could not be decoded: no frames");
+        anyhow::bail!("{format_name} could not be decoded: all frames failed");
     }
 
     Ok(frames)

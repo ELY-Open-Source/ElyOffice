@@ -1347,15 +1347,15 @@ pub(super) fn gpui_view_is_focused(state: &MacWindowState) -> bool {
 /// Tells the accessibility adapter whether the GPUI view is first responder,
 /// which the window does not report correctly while that is changing.
 fn update_accessibility_focus(window_state: &Rc<Mutex<MacWindowState>>, is_first_responder: bool) {
-    let (a11y, is_focused) = {
-        let Some(lock) = window_state.try_lock() else {
+    let events = {
+        let Some(mut lock) = window_state.try_lock() else {
             return;
         };
         let is_focused = is_first_responder && lock.native_window().isKeyWindow();
-        (lock.accesskit.clone(), is_focused)
+        lock.accesskit_adapter
+            .as_mut()
+            .and_then(|adapter| adapter.update_view_focus_state(is_focused))
     };
-    let events =
-        a11y.and_then(|a11y| a11y.borrow_mut().adapter.update_view_focus_state(is_focused));
     if let Some(events) = events {
         events.raise();
     }

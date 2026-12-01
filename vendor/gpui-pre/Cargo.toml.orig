@@ -1,9 +1,8 @@
 [package]
 name = "gpui-pre"
-version = "0.3.14"
+version = "0.3.15"
 edition = { workspace = true }
-authors = ["Nathan Sobo <nathan@zed.dev>"]
-description = "Zed's GPU-accelerated UI framework (gpui-pre snapshot of zed@f126950)"
+description = "Zed's GPU-accelerated UI framework (gpui-pre snapshot of zed@a36d485)"
 repository = "https://github.com/zed-industries/zed"
 publish = true
 license = "Apache-2.0"
@@ -20,7 +19,7 @@ ignored-paths = ["src/_ownership_and_data_flow.rs", "benches/focus_cleanup.rs"]
 [package.metadata.gpui-pre]
 zed-crate = "gpui"
 zed-version = "0.2.2"
-zed-rev = "f126950f9d3b62666f97437ae5d4ccac2272c4db"
+zed-rev = "a36d4850f3c087bfef8a3552e2e15d72d97efdf4"
 
 [lib]
 path = "src/gpui.rs"
@@ -120,7 +119,7 @@ waker-fn = "1.2.0"
 lyon_path = "1.0.19"
 pin-project = "1.1.10"
 spin = { workspace = true }
-tiny-skia-path = "0.11"
+tiny-skia-path = "0.12"
 url = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }
 web-time = { workspace = true, optional = true }
