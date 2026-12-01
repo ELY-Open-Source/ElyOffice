@@ -43,8 +43,9 @@ fn case_rows_and_a_symbol_change_the_saved_text() {
     }
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_symbol(&InsertSymbol, window, cx);
-        assert!(matches!(docs.dialog, Some(Dialog::Symbols)), "the menu opens the grid");
-        docs.type_symbol('€', cx);
+        assert!(matches!(docs.dialog, Some(Dialog::Symbols { .. })), "the menu opens the grid");
+        let over = crate::status::asked::front_of(docs, cx);
+        docs.type_symbol('€', &over, cx);
         assert!(docs.dialog.is_none(), "a pick closes the grid");
     });
     settled(&cx, &docs);
@@ -82,10 +83,8 @@ fn a_symbol_without_a_document_says_so() {
     let said = cx.update(|app| Docs::text(app, "command.blocked.no_document", &[]));
     with_window(&mut cx, &docs, |docs, window, cx| docs.on_symbol(&InsertSymbol, window, cx));
     assert!(cx.update(|app| docs.read(app).dialog.is_none()), "no grid opens");
-    // A pick after the last tab closed.
-    with_window(&mut cx, &docs, |docs, _, cx| docs.type_symbol('€', cx));
     let toasts = cx.update(|app| root.read(app).toasts(app));
-    assert_eq!(toasts.iter().filter(|(text, _)| *text == said).count(), 2, "{toasts:?}");
+    assert_eq!(toasts.iter().filter(|(text, _)| *text == said).count(), 1, "{toasts:?}");
 }
 
 #[test]
@@ -137,7 +136,10 @@ fn a_watermark_goes_into_the_page_and_comes_out() {
         written(cx, &path, None);
         text_of(cx, &docs, &path)
     };
-    cx.update(|app| docs.update(app, |docs, cx| docs.answer(&Ask::Watermark, "DRAFT", cx)));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.ask(Ask::Watermark, "", window, cx);
+        docs.answer(&Ask::Watermark, "DRAFT", &crate::status::asked::front_of(docs, cx), cx)
+    });
     let marked = saved(&mut cx, "marked");
     assert!(marked.contains("PowerPlusWaterMarkObject") && marked.contains("DRAFT"), "the mark");
     assert!(marked.contains("draw:fill-color=\"#c0c0c0\""), "the mark is silver");

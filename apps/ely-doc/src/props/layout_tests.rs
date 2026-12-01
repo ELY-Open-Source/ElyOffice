@@ -94,8 +94,10 @@ fn insert_actions_and_object_size_land() {
     });
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_page_number(&InsertPageNumber, window, cx);
-        docs.insert_section(cx);
-        docs.insert_table(3.0, 2.0, cx);
+        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Section { over });
+        docs.insert_section(&over, cx);
+        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 3.0, rows: 2.0, over });
+        docs.insert_table(3.0, 2.0, &over, cx);
     });
     settle(&cx, |app| {
         props.read(app).state(".uno:DeleteTable", app).as_deref() == Some("enabled")
@@ -170,7 +172,12 @@ fn sections_footers_and_tall_images_hold_up() {
     settle(&cx, |app| {
         props.read(app).state(".uno:PageStyleName", app).is_some()
     });
-    cx.update(|app| docs.update(app, |docs, cx| docs.insert_section(cx)));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Section { over });
+            docs.insert_section(&over, cx)
+        })
+    });
     let name = cx.update(|app| Docs::text(app, "doc.section.name", &[("n", "2")]));
     settle(&cx, |app| {
         props.read(app).state(".uno:PageStyleName", app).as_deref() == Some(&*name)
@@ -284,7 +291,12 @@ fn queued_page_edits_footers_and_new_sections_show_up() {
             .as_deref()
             == Some("0")
     });
-    cx.update(|app| docs.update(app, |docs, cx| docs.insert_section(cx)));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Section { over });
+            docs.insert_section(&over, cx)
+        })
+    });
     let name = cx.update(|app| Docs::text(app, "doc.section.name", &[("n", "2")]));
     settle(&cx, |app| {
         let props = props.read(app);

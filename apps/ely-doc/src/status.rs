@@ -1,5 +1,7 @@
 //! Doc status bar: page indicator, go to page, fit zoom.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use ely_gpui_component::{
     forms::TextInput,
     overlays::PromptDialog,
@@ -10,7 +12,7 @@ use ely_lok::LokView;
 use ely_office::prelude::*;
 use gpui::{App, AppContext as _, Context, Entity, Window, actions};
 
-use crate::actions::Dialog;
+use crate::actions::{Dialog, Over};
 use crate::docs::Docs;
 
 actions!(doc, [GoToPage, FitWidth, FitPage]);
@@ -88,20 +90,49 @@ impl Docs {
         cx.notify();
     }
 
-    /// Go to Page and Link leave with their tab.
-    pub(crate) fn drop_stale_dialog(&mut self, cx: &mut Context<Self>) {
-        let (tab, stale) = match &self.dialog {
-            Some(Dialog::GoToPage { tab, view, .. }) => {
-                let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
-                (*tab, front.as_ref() != Some(view))
-            }
-            Some(Dialog::Link { tab, view, .. }) => {
-                let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(*tab));
-                (*tab, front.as_ref() != Some(view))
-            }
-            _ => return,
+    /// The tab in front and its shown view.
+    pub(crate) fn front(&self, cx: &App) -> Option<crate::actions::Over> {
+        static OPENED: AtomicU64 = AtomicU64::new(0);
+        let (tab, view, turns) = (self.core.active()?, self.displayed_view(cx)?, self.core.turns());
+        Some(crate::actions::Over { tab, view, opened: OPENED.fetch_add(1, Ordering::Relaxed), turns })
+    }
+
+    /// The open dialog, if it is the opening `opened`.
+    pub(crate) fn dialog_opened(&mut self, opened: u64) -> Option<&mut Dialog> {
+        self.dialog.as_mut().filter(|open| open.opened() == Some(opened))
+    }
+
+    /// Whether tab `tab` still shows `view` in front.
+    fn in_front(&self, tab: u64, view: &Entity<LokView>, cx: &App) -> bool {
+        self.core.active() == Some(tab) && self.displayed_view(cx).as_ref() == Some(view)
+    }
+
+    /// Closes `over`'s dialog; false, and says so, off the front.
+    pub(crate) fn asked_in_front(&mut self, over: &Over, cx: &mut Context<Self>) -> bool {
+        // Open, or just closed by its own button: not revoked.
+        let own = if self.dialog_opened(over.opened).is_some() {
+            self.dialog = None;
+            cx.notify();
+            true
+        } else {
+            self.dismissed.take() == Some(over.opened)
         };
-        if !stale {
+        if own && self.core.turns() == over.turns && self.in_front(over.tab, &over.view, cx) {
+            return true;
+        }
+        log::warn!("doc: dialog {} of tab {} was withdrawn; it runs nothing", over.opened, over.tab);
+        let text = Self::text(cx, "office.error.changed", &[]);
+        self.toast(text, Severity::Warning, cx);
+        false
+    }
+
+    /// A dialog leaves with its tab.
+    pub(crate) fn drop_stale_dialog(&mut self, cx: &mut Context<Self>) {
+        let Some((tab, view)) = self.dialog.as_ref().and_then(Dialog::over) else {
+            return;
+        };
+        let turned = self.dialog.as_ref().and_then(Dialog::asked).is_some_and(|over| over.turns != self.core.turns());
+        if !turned && self.in_front(tab, view, cx) {
             return;
         }
         log::info!("doc: a dialog for tab {tab} dropped, its tab left the front");
@@ -194,3 +225,6 @@ mod tests {
         assert_eq!(parse_page("1", 0), Err(()));
     }
 }
+
+#[cfg(test)]
+pub(crate) mod asked;

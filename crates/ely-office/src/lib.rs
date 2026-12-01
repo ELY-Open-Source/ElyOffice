@@ -26,6 +26,7 @@ pub mod remote;
 pub mod panel;
 mod save;
 pub mod shared;
+pub use shared::fresh_work;
 mod start;
 mod stopped;
 mod undo;
@@ -236,6 +237,8 @@ pub struct Core<H: Host> {
     active: Option<u64>,
     /// The tab last brought to the front.
     shown: Option<u64>,
+    /// Counts each change of the tab in front.
+    turns: u64,
     /// Loads in flight: tab id, name and session.
     pub loading: Vec<(u64, SharedString, Option<usize>)>,
     /// The newest load asked; only it takes the front.
@@ -301,6 +304,7 @@ impl<H: Host> Core<H> {
             tabs: Vec::new(),
             active: None,
             shown: None,
+            turns: 0,
             loading: Vec::new(),
             front: None,
             park: Default::default(),
@@ -339,16 +343,6 @@ impl<H: Host> Core<H> {
     pub fn next_id(&self) -> u64 {
         self.shared.get().next
     }
-}
-
-/// An emptied scratch root under an app's data folder.
-pub fn fresh_work(data: &std::path::Path) -> io::Result<PathBuf> {
-    let work = data.join("work");
-    if work.try_exists()? {
-        std::fs::remove_dir_all(&work)?;
-    }
-    std::fs::create_dir_all(&work)?;
-    Ok(work)
 }
 
 /// Removes a closed load's scratch folder.

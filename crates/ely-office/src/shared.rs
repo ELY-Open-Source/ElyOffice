@@ -113,3 +113,13 @@ impl<H: Host> Handle<H> {
 
 #[cfg(test)]
 mod tests;
+
+/// An emptied scratch root under an app's data folder.
+pub fn fresh_work(data: &std::path::Path) -> io::Result<PathBuf> {
+    let work = data.join("work");
+    if work.try_exists()? {
+        std::fs::remove_dir_all(&work)?;
+    }
+    std::fs::create_dir_all(&work)?;
+    Ok(work)
+}

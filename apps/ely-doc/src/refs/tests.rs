@@ -1,6 +1,7 @@
 use gpui::{Entity, TestAppContext};
 
 use super::*;
+use super::ask::refuse;
 use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window, written};
 
 /// The open prompt's request and field.
@@ -8,14 +9,14 @@ fn asked(cx: &TestAppContext, docs: &Entity<Docs>) -> (Ask, Entity<TextInput>) {
     // Prompts open once their kernel read comes back.
     cx.run_until_parked();
     cx.update(|app| match &docs.read(app).dialog {
-        Some(Dialog::Ask { ask, field }) => (ask.clone(), field.clone()),
+        Some(Dialog::Ask { ask, field, .. }) => (ask.clone(), field.clone()),
         _ => panic!("a prompt is open"),
     })
 }
 
 fn answer(cx: &mut TestAppContext, docs: &Entity<Docs>, text: &str) {
     let (ask, _) = asked(cx, docs);
-    cx.update(|app| docs.update(app, |docs, cx| docs.answer(&ask, text, cx)));
+    cx.update(|app| docs.update(app, |docs, cx| docs.answer(&ask, text, &crate::status::asked::front_of(docs, cx), cx)));
     settled(cx, docs);
 }
 
@@ -60,7 +61,7 @@ fn references_go_in_through_their_dialogs() {
     });
     // The bookmarks are read off the main thread first.
     settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Reference { .. })));
-    cx.update(|app| docs.update(app, |docs, cx| docs.insert_reference(cx)));
+    cx.update(|app| docs.update(app, |docs, cx| docs.insert_reference(&crate::status::asked::front_of(docs, cx), cx)));
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_link(&InsertLink, window, cx)
     });

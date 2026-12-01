@@ -393,7 +393,8 @@ fn in_a_table_the_table_group_comes_first_and_folds_stay_put() {
     shown.simulate_click(header, gpui::Modifiers::none());
     assert!(top(&mut shown, "doc-props-text").is_some(), "Text opens");
     with_window(&mut cx, &docs, |docs, _, cx| {
-        docs.insert_table(3.0, 2.0, cx)
+        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 3.0, rows: 2.0, over });
+        docs.insert_table(3.0, 2.0, &over, cx)
     });
     let in_table = |app: &gpui::App| props.read(app).state(".uno:DeleteTable", app);
     settle(&cx, |app| in_table(app).as_deref() == Some("enabled"));

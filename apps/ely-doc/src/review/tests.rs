@@ -41,7 +41,7 @@ fn comments_thread_and_changes_accept_or_reject() {
             panic!("the comment prompt is open");
         };
         let ask = ask.clone();
-        docs.answer(&ask, "First note", cx);
+        docs.answer(&ask, "First note", &crate::status::asked::front_of(docs, cx), cx);
     });
     assert_eq!(
         cx.update(|app| docs.read(app).side),
@@ -149,7 +149,10 @@ fn commented_words_in_a_table_cell_wash_and_the_picked_thread_darkens() {
     let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
     type_into(&mut cx, &docs, "Top");
     // #118: a comment on words selected in a table cell.
-    docs.update(&mut cx, |docs, cx| docs.insert_table(2.0, 2.0, cx));
+    docs.update(&mut cx, |docs, cx| {
+        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 2.0, rows: 2.0, over });
+        docs.insert_table(2.0, 2.0, &over, cx)
+    });
     type_into(&mut cx, &docs, "Cell words");
     view.update(&mut cx, |view, _| view.run("edit.select_all", &[]).expect("the cell selects"));
     settle(&cx, |app| view.read(app).settled());
@@ -159,7 +162,7 @@ fn commented_words_in_a_table_cell_wash_and_the_picked_thread_darkens() {
             panic!("the comment prompt is open");
         };
         let ask = ask.clone();
-        docs.answer(&ask, "About the cell", cx);
+        docs.answer(&ask, "About the cell", &crate::status::asked::front_of(docs, cx), cx);
     });
     settle(&cx, |app| !view.read(app).washed().is_empty());
     let first = cx.update(|app| view.read(app).washed().to_vec());
@@ -225,7 +228,7 @@ fn comments_edit_and_delete_one_undo_step_each_and_docx_keeps_them() {
             panic!("the comment prompt is open");
         };
         let ask = ask.clone();
-        docs.answer(&ask, "First note", cx);
+        docs.answer(&ask, "First note", &crate::status::asked::front_of(docs, cx), cx);
     });
     settle(&cx, |app| review.read(app).threads.len() == 1);
     let key = cx.update(|app| review.read(app).threads[0].key.clone());
@@ -302,7 +305,7 @@ fn arrows_step_through_changes_and_comments_and_hover_names_the_author() {
                 panic!("the comment prompt is open");
             };
             let ask = ask.clone();
-            docs.answer(&ask, words, cx);
+            docs.answer(&ask, words, &crate::status::asked::front_of(docs, cx), cx);
         });
     };
     type_into(&mut cx, &docs, "Hello");

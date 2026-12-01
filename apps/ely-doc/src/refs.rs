@@ -4,15 +4,16 @@ use ely_gpui_component::{
     buttons::{Button, ButtonVariant},
     data_display::DescriptionList,
     forms::{Choice, Input, Select, TextInput},
-    overlays::{Dialog as Card, PromptDialog},
+    overlays::Dialog as Card,
     primitives::Severity,
 };
 use gpui::{
-    App, AppContext as _, Context, Entity, MenuItem, ParentElement as _, SharedString, Styled as _,
+    App, AppContext as _, Context, Entity, MenuItem, ParentElement as _, Styled as _,
     Window, actions, div,
 };
 
-use crate::actions::Dialog;
+pub use ask::ask_dialog;
+use crate::actions::{Dialog, Over};
 use crate::docs::Docs;
 use ely_office::prelude::*;
 
@@ -143,9 +144,12 @@ impl Docs {
     }
 
     pub(crate) fn ask(&mut self, ask: Ask, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(over) = self.front(cx) else {
+            return self.no_document(cx);
+        };
         let field = cx.new(|cx| TextInput::new(window, cx));
         field.update(cx, |field, cx| field.set_text(text, cx));
-        self.dialog = Some(Dialog::Ask { ask, field });
+        self.dialog = Some(Dialog::Ask { ask, field, over });
         cx.notify();
     }
 
@@ -195,7 +199,10 @@ impl Docs {
                     let text = Docs::text(cx, "doc.reference.none", &[]);
                     return docs.toast(text, Severity::Warning, cx);
                 };
-                docs.dialog = Some(Dialog::Reference { marks, mark, show: "2" });
+                let Some(over) = docs.front(cx) else {
+                    return docs.no_document(cx);
+                };
+                docs.dialog = Some(Dialog::Reference { marks, mark, show: "2", over });
                 cx.notify();
             },
             cx,
@@ -289,17 +296,27 @@ impl Docs {
     }
 
     /// Sends the cross-reference dialog.
-    pub(crate) fn insert_reference(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Reference { mark, show, .. }) = self.dialog.take() else {
-            return;
+    pub(crate) fn insert_reference(&mut self, over: &Over, cx: &mut Context<Self>) {
+        // The choices as they stand now, not as last drawn.
+        let chosen = match self.dialog_opened(over.opened) {
+            Some(Dialog::Reference { mark, show, .. }) => Some((mark.clone(), *show)),
+            _ => None,
         };
-        self.run_active("reference.insert", &["13", "2", &mark, show], cx);
-        cx.notify();
+        if !self.asked_in_front(over, cx) {
+            return;
+        }
+        let Some((mark, show)) = chosen else {
+            return log::warn!("doc: cross-reference {} has no open dialog", over.opened);
+        };
+        self.run_in(Some(over.tab), "reference.insert", &["13", "2", &mark, show], cx);
     }
 
     /// Sends a prompt's answer and closes it.
-    pub(crate) fn answer(&mut self, ask: &Ask, text: &str, cx: &mut Context<Self>) {
-        self.dialog = None;
+    pub(crate) fn answer(&mut self, ask: &Ask, text: &str, over: &Over, cx: &mut Context<Self>) {
+        // In front: the active tab is the asked one.
+        if !self.asked_in_front(over, cx) {
+            return;
+        }
         match ask {
             Ask::Bookmark(_) => self.run_active("bookmark.insert", &[text], cx),
             Ask::Caption(category) => self.run_active("caption.insert", &[category, text], cx),
@@ -313,83 +330,6 @@ impl Docs {
         }
         cx.notify();
     }
-}
-
-/// The one-line prompt for `ask`.
-pub fn ask_dialog(
-    this: Entity<Docs>,
-    ask: &Ask,
-    field: &Entity<TextInput>,
-    dismiss: impl Fn(&mut Window, &mut App) + 'static,
-    cx: &App,
-) -> PromptDialog {
-    let text = |key: &str| Docs::text(cx, key, &[]);
-    let (title, label) = match ask {
-        Ask::Bookmark(_) => ("doc.bookmark.title", "doc.bookmark.name"),
-        Ask::Caption(_) => ("doc.caption.title", "doc.caption.text"),
-        Ask::Formula(true) => ("doc.formula.edit", "doc.formula.text"),
-        Ask::Formula(false) => ("doc.formula.title", "doc.formula.text"),
-        Ask::Comment => ("doc.comment.title", "doc.comment.text"),
-        Ask::Watermark => ("doc.watermark.title", "doc.watermark.text"),
-        Ask::Number => ("doc.number.title", "doc.number.value"),
-    };
-    let submit = match ask {
-        Ask::Formula(true) => text("doc.formula.apply"),
-        Ask::Number => text("doc.number.apply"),
-        _ => text("doc.insert.insert"),
-    };
-    let reasons: Vec<(&str, SharedString)> = [
-        "doc.bookmark.empty",
-        "doc.bookmark.taken",
-        "doc.caption.empty",
-        "doc.formula.empty",
-        "doc.comment.empty",
-        "doc.watermark.empty",
-        "doc.number.invalid",
-    ]
-    .into_iter()
-    .map(|key| (key, text(key)))
-    .collect();
-    let (asked, ask) = (ask.clone(), ask.clone());
-    PromptDialog::new("doc-ask", text(title), field, dismiss)
-        .label(text(label))
-        .submit(submit)
-        .check(move |value| {
-            refuse(&asked, value.trim()).map_err(|key| {
-                let (_, why) = reasons
-                    .iter()
-                    .find(|(known, _)| *known == key)
-                    .expect("a reason");
-                why.clone()
-            })
-        })
-        .on_submit(move |value, _, cx| {
-            let value = value.trim().to_string();
-            this.update(cx, |docs, cx| docs.answer(&ask, &value, cx))
-        })
-}
-
-/// Why a prompt's answer cannot go, by message key.
-fn refuse(ask: &Ask, value: &str) -> Result<(), &'static str> {
-    if let Ask::Number = ask {
-        return crate::numbering::refuse(value).map_or(Ok(()), Err);
-    }
-    if let Ask::Bookmark(taken) = ask
-        && taken.iter().any(|name| name == value)
-    {
-        return Err("doc.bookmark.taken");
-    }
-    if !value.is_empty() {
-        return Ok(());
-    }
-    Err(match ask {
-        Ask::Bookmark(_) => "doc.bookmark.empty",
-        Ask::Caption(_) => "doc.caption.empty",
-        Ask::Formula(_) => "doc.formula.empty",
-        Ask::Comment => "doc.comment.empty",
-        Ask::Watermark => "doc.watermark.empty",
-        Ask::Number => "doc.number.invalid",
-    })
 }
 
 /// The hyperlink dialog: text and address.
@@ -428,10 +368,11 @@ pub fn link_dialog(
 /// The cross-reference dialog: which bookmark, shown how.
 pub fn reference_dialog(
     this: Entity<Docs>,
-    (marks, mark, show): (&[String], &str, &'static str),
+    (marks, mark, show, over): (&[String], &str, &'static str, &Over),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
+    let opened = over.opened;
     let pick = {
         let this = this.clone();
         let choices = marks
@@ -442,7 +383,7 @@ pub fn reference_dialog(
             .selected(mark.to_string())
             .on_change(move |name, _, cx| {
                 this.update(cx, |docs, cx| {
-                    if let Some(Dialog::Reference { mark, .. }) = &mut docs.dialog {
+                    if let Some(Dialog::Reference { mark, .. }) = docs.dialog_opened(opened) {
                         *mark = name.to_string();
                     }
                     cx.notify();
@@ -463,7 +404,7 @@ pub fn reference_dialog(
                     return;
                 };
                 this.update(cx, |docs, cx| {
-                    if let Some(Dialog::Reference { show, .. }) = &mut docs.dialog {
+                    if let Some(Dialog::Reference { show, .. }) = docs.dialog_opened(opened) {
                         *show = value;
                     }
                     cx.notify();
@@ -480,8 +421,9 @@ pub fn reference_dialog(
             div().w_full().max_w_64().child(how),
         );
     let label = Docs::text(cx, "doc.insert.insert", &[]);
+    let over = over.clone();
     Card::new(
-        "doc-insert-reference",
+        gpui::SharedString::from(format!("doc-insert-reference-{opened}")),
         Docs::text(cx, "doc.reference.title", &[]),
         dismiss,
     )
@@ -490,9 +432,10 @@ pub fn reference_dialog(
     .action(move |_| {
         Button::new("doc-insert-reference-go", label)
             .variant(ButtonVariant::Primary)
-            .on_click(move |_, _, cx| this.update(cx, |docs, cx| docs.insert_reference(cx)))
+            .on_click(move |_, _, cx| this.update(cx, |docs, cx| docs.insert_reference(&over, cx)))
     })
 }
 
+mod ask;
 #[cfg(test)]
 mod tests;

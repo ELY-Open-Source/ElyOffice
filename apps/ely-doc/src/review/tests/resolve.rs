@@ -32,7 +32,7 @@ fn one_thread_resolves_in_one_undo_step_and_the_rest_stays() {
                 panic!("the comment prompt is open");
             };
             let ask = ask.clone();
-            docs.answer(&ask, note, cx);
+            docs.answer(&ask, note, &crate::status::asked::front_of(docs, cx), cx);
         });
     }
     settle(&cx, |app| review.read(app).threads.len() == 2);

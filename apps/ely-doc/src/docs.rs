@@ -31,6 +31,8 @@ pub struct Extra {
 pub struct Docs {
     pub core: Core<Docs>,
     pub dialog: Option<Dialog>,
+    /// The opening its own close just closed, for its confirm.
+    pub dismissed: Option<u64>,
     pub props: Entity<Props>,
     pub bar: Entity<crate::props::Bar>,
     pub minibar: Entity<crate::minibar::MiniBar>,
@@ -228,6 +230,7 @@ impl Docs {
         Docs {
             core,
             dialog: None,
+            dismissed: None,
             props,
             bar,
             minibar,

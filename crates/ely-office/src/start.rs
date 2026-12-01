@@ -86,7 +86,9 @@ pub trait Starting: Host {
         match self.core().home {
             true => self.leave_home(window, cx),
             false => {
+                let before = self.core().active();
                 self.core_mut().home = true;
+                self.core_mut().turned(before);
                 log::info!("{}: start panel shown", Self::KIND.app.slug());
                 cx.notify();
             }
@@ -95,7 +97,9 @@ pub trait Starting: Host {
 
     /// Back to the covered tab, as picking it does.
     fn leave_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.core().active();
         self.core_mut().home = false;
+        self.core_mut().turned(before);
         log::info!("{}: start panel closed", Self::KIND.app.slug());
         // Its keys held while it loaded come with it.
         match self.core().active() {

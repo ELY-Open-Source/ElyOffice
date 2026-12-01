@@ -46,7 +46,10 @@ fn a_numbered_item_offers_numbering_and_takes_a_value() {
     }
     assert_eq!(refuse("9999"), None);
     // The prompt's answer sets this item; the rest follow.
-    cx.update(|app| docs.update(app, |docs, cx| docs.answer(&Ask::Number, "7", cx)));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.ask(Ask::Number, "", window, cx);
+        docs.answer(&Ask::Number, "7", &crate::status::asked::front_of(docs, cx), cx)
+    });
     settle(&cx, |app| number(&docs, app).as_deref() == Some("7"));
     press(&mut cx, &docs, DOWN);
     settle(&cx, |app| number(&docs, app).as_deref() == Some("8"));

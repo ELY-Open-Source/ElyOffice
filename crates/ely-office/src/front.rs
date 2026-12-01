@@ -38,6 +38,18 @@ impl<H: Host> Core<H> {
         self.active.filter(|_| !self.home)
     }
 
+    /// Changes of the tab in front so far.
+    pub fn turns(&self) -> u64 {
+        self.turns
+    }
+
+    /// Counts a change of the tab in front since `before`.
+    pub(crate) fn turned(&mut self, before: Option<u64>) {
+        if self.active() != before {
+            self.turns += 1;
+        }
+    }
+
     /// Whether the start panel is shown now.
     pub fn showing_home(&self) -> bool {
         self.home || (self.active.is_none() && self.loading.is_empty())
@@ -45,10 +57,12 @@ impl<H: Host> Core<H> {
 
     /// Puts `tab` in front; pending loads stay behind.
     pub fn set_active(&mut self, tab: Option<u64>) {
+        let before = self.active();
         self.active = tab;
         if tab.is_some() {
             self.home = false;
         }
+        self.turned(before);
         self.front = None;
         self.refresh();
     }
@@ -56,7 +70,9 @@ impl<H: Host> Core<H> {
     /// Load `id` landed in front; a newer load still may.
     pub(crate) fn landed_front(&mut self, id: u64) {
         // Only the user leaves the start panel.
+        let before = self.active();
         self.active = Some(id);
+        self.turned(before);
         if self.front == Some(id) {
             self.front = None;
         }
@@ -65,7 +81,9 @@ impl<H: Host> Core<H> {
 
     /// Load `id` was asked last; it lands in front.
     pub(crate) fn asked_front(&mut self, id: u64) {
+        let before = self.active();
         self.home = false;
+        self.turned(before);
         self.front = Some(id);
         self.refresh();
     }
@@ -74,7 +92,9 @@ impl<H: Host> Core<H> {
     pub(crate) fn failed_front(&mut self, id: u64) -> bool {
         let chosen = self.active == Some(id);
         if chosen {
+            let before = self.active();
             self.active = self.tabs.last().map(|tab| tab.id);
+            self.turned(before);
         }
         if chosen || self.front == Some(id) {
             self.front = self.loading.last().map(|(id, ..)| *id);
@@ -86,7 +106,9 @@ impl<H: Host> Core<H> {
     /// Tab `id` closed; else the newest waiting tab comes.
     pub(crate) fn closed_front(&mut self, id: u64) {
         if self.active == Some(id) {
+            let before = self.active();
             self.active = self.tabs.last().map(|tab| tab.id);
+            self.turned(before);
         }
         if self.front == Some(id) {
             self.front = None;

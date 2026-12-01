@@ -85,7 +85,10 @@ fn a_right_click_opens_word_rows_where_it_lands() {
     assert!(on(&mut shown, Pick::Comment));
     assert!(!on(&mut shown, Pick::Link), "the kernel links a selection");
     assert!(!on(&mut shown, Pick::Cut), "nothing is selected");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.insert_table(2.0, 2.0, cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 2.0, rows: 2.0, over });
+        docs.insert_table(2.0, 2.0, &over, cx)
+    });
     settled(&cx, &docs);
     let cell = caret(&mut shown, &view);
     right_click(&mut shown, &docs, cell, Target::Table);
