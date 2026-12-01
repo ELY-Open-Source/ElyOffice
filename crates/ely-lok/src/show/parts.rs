@@ -39,8 +39,9 @@ pub fn chart_json(look: &Look, data: Option<&ChartData>) -> String {
     value.to_string()
 }
 
-fn error(what: &str, value: &Value) -> io::Error {
-    io::Error::other(format!("bad {what} in {value}"))
+/// Field `what` is bad; never the JSON, which holds text.
+fn error(what: &str) -> io::Error {
+    io::Error::other(format!("bad or missing {what}"))
 }
 
 /// Parses `.uno:Chart` on a slide; none without a chart.
@@ -53,7 +54,7 @@ pub fn slide_chart(json: &str) -> io::Result<Option<SlideChart>> {
     Ok(Some(SlideChart {
         name: name
             .as_str()
-            .ok_or_else(|| error("name", &value))?
+            .ok_or_else(|| error("name"))?
             .to_string(),
         look: crate::sheet::look(&value)?,
         data,
@@ -63,30 +64,30 @@ pub fn slide_chart(json: &str) -> io::Result<Option<SlideChart>> {
 fn chart_data(data: &Value) -> io::Result<ChartData> {
     let categories = data["categories"]
         .as_array()
-        .ok_or_else(|| error("categories", data))?
+        .ok_or_else(|| error("categories"))?
         .iter()
         .map(|item| {
             item.as_str()
                 .map(str::to_string)
-                .ok_or_else(|| error("category", item))
+                .ok_or_else(|| error("category"))
         })
         .collect::<io::Result<_>>()?;
     let series = data["series"]
         .as_array()
-        .ok_or_else(|| error("series", data))?
+        .ok_or_else(|| error("series"))?
         .iter()
         .map(|item| {
-            let name = item["name"].as_str().ok_or_else(|| error("name", item))?;
+            let name = item["name"].as_str().ok_or_else(|| error("name"))?;
             let values = item["values"]
                 .as_array()
-                .ok_or_else(|| error("values", item))?
+                .ok_or_else(|| error("values"))?
                 .iter()
                 .map(|value| match value {
                     Value::Null => Ok(None),
                     value => value
                         .as_f64()
                         .map(Some)
-                        .ok_or_else(|| error("value", value)),
+                        .ok_or_else(|| error("value")),
                 })
                 .collect::<io::Result<_>>()?;
             Ok((name.to_string(), values))
@@ -110,16 +111,16 @@ pub struct Notes {
 /// Parses `.uno:SlideNotes`.
 pub fn notes(json: &str) -> io::Result<Notes> {
     let value: Value = serde_json::from_str(json).map_err(io::Error::other)?;
-    let flag = |key| value[key].as_bool().ok_or_else(|| error(key, &value));
+    let flag = |key| value[key].as_bool().ok_or_else(|| error(key));
     let part = value["part"]
         .as_i64()
-        .ok_or_else(|| error("part", &value))?;
+        .ok_or_else(|| error("part"))?;
     Ok(Notes {
         part: usize::try_from(part).ok(),
         editable: flag("editable")?,
         text: value["text"]
             .as_str()
-            .ok_or_else(|| error("text", &value))?
+            .ok_or_else(|| error("text"))?
             .to_string(),
         rich: flag("rich")?,
     })
@@ -138,41 +139,62 @@ pub struct Remark {
     pub anchor: Rect,
 }
 
-/// Parses `.uno:ViewAnnotations` from a presentation.
+/// Parses `.uno:ViewAnnotations`: the slides' comments, not notes pages' (0198).
 pub fn remarks(json: &str) -> io::Result<Vec<Remark>> {
     let value: Value = serde_json::from_str(json).map_err(io::Error::other)?;
-    let Some(list) = value["comments"].as_object() else {
-        return Ok(Vec::new());
-    };
+    // The kernel always writes the node, empty with no comments.
+    let list = value["comments"].as_object().ok_or_else(|| error("comments"))?;
     list.values()
-        .map(|item| {
+        .enumerate()
+        .map(|(at, item)| {
+            let error = |key: &str| error(&format!("{key} of comment {at}"));
             let text = |key: &str| {
                 item[key]
                     .as_str()
                     .map(str::to_string)
-                    .ok_or_else(|| error(key, item))
+                    .ok_or_else(|| error(key))
             };
-            let id = item["id"].as_u64().ok_or_else(|| error("id", item))?;
-            let part = item["part"].as_u64().ok_or_else(|| error("part", item))?;
+            // A notes page shares its slide's place.
+            if item["notes"].as_bool().ok_or_else(|| error("notes"))? {
+                return Ok(None);
+            }
+            let id = item["id"].as_u64().ok_or_else(|| error("id"))?;
+            let part = item["part"].as_u64().ok_or_else(|| error("part"))?;
             let anchor: Vec<i32> = text("rectangle")?
                 .split(',')
                 .map(|n| {
                     n.trim()
                         .parse::<i32>()
-                        .map_err(|_| error("rectangle", item))
+                        .map_err(|_| error("rectangle"))
                 })
                 .collect::<io::Result<_>>()?;
             let [x, y, w, h] = anchor[..] else {
-                return Err(error("rectangle", item));
+                return Err(error("rectangle"));
             };
-            Ok(Remark {
+            Ok(Some(Remark {
                 id: id.to_string(),
                 author: text("author")?,
                 text: text("text")?,
                 at: text("dateTime")?,
                 part: usize::try_from(part).map_err(io::Error::other)?,
                 anchor: (x, y, w, h),
-            })
+            }))
         })
+        .filter_map(Result::transpose)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_bad_comment_is_named_without_its_text() {
+        let json = r#"{"comments":{"a":{"id":7,"notes":false,"author":"Ann","text":"secret words","dateTime":"","rectangle":"0,0,1,1"}}}"#;
+        let error = super::remarks(json).expect_err("no part").to_string();
+        assert!(error.contains("part of comment 0"), "{error}");
+        assert!(!error.contains("secret") && !error.contains("Ann"), "{error}");
+        assert!(super::remarks(r#"{"comments":{}}"#).expect("none").is_empty());
+        let notes = r#"{"comments":{"a":{"id":7,"notes":true,"part":0,"author":"","text":"","dateTime":"","rectangle":"0,0,1,1"}}}"#;
+        assert!(super::remarks(notes).expect("parses").is_empty(), "a notes page's comment is not the slide's");
+        assert!(super::remarks(r#"{"commandName":".uno:ViewAnnotations"}"#).is_err(), "no node");
+    }
 }

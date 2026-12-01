@@ -14,10 +14,10 @@ use crate::dialog::{Dialog, Seen};
 const ADDRESS: &str = "https://example.com/plan";
 const ESCAPE: i32 = 1281;
 
-/// Whether the window said the deck changed meanwhile.
-fn changed(app: &gpui::App, root: &Entity<ely_ui::Root>) -> bool {
+/// How often the window says the deck changed meanwhile.
+fn changed(app: &gpui::App, root: &Entity<ely_ui::Root>) -> usize {
     let text = Deck::text(app, "office.error.changed", &[]);
-    root.read(app).toasts(app).iter().any(|(said, _)| said.starts_with(text.as_ref()))
+    root.read(app).toasts(app).iter().filter(|(said, _)| said.starts_with(text.as_ref())).count()
 }
 
 /// The two-slide deck from disk, its window root and path.
@@ -34,9 +34,11 @@ fn opened(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(Entity<Deck
 
 /// Confirms with `send`; it must say so and write nothing.
 fn refused(cx: &mut TestAppContext, (deck, root): (&Entity<Deck>, &Entity<ely_ui::Root>), send: impl FnOnce(&mut Deck, &mut gpui::Context<Deck>)) {
+    // Earlier notices gone: the one seen next is this refusal's.
+    settle(cx, |app| changed(app, root) == 0);
     let steps = undo_steps(cx, deck);
     update(cx, deck, send);
-    settle(cx, |app| changed(app, root));
+    settle(cx, |app| changed(app, root) > 0);
     assert_eq!(undo_steps(cx, deck), steps, "nothing written");
 }
 
@@ -117,6 +119,44 @@ fn a_comment_asked_across_a_slide_moved_from_outside_lands_nowhere() {
 }
 
 #[test]
+fn a_delete_from_a_lagging_column_refuses_a_comment_on_another_slide() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, root, _)) = opened(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let remarks = |cx: &mut TestAppContext| cx.update(|app| deck.read(app).active_tab().map_or(Vec::new(), |tab| tab.extra.remarks.clone()));
+    // The comment sits on slide 2, shown and picked.
+    let id = remarks(&mut cx).first().map(|remark| remark.id.clone()).expect("the file's comment");
+    turn(&mut cx, &deck, 1);
+    update(&mut cx, &deck, |deck, cx| deck.pick_remark(&id.clone().into(), cx));
+    quiet(&cx, &deck);
+    assert!(cx.update(|app| deck.read(app).shown_remark()).is_some(), "the column offers the delete");
+    // The kernel turns; the column has not caught up.
+    refused(&mut cx, (&deck, &root), |deck, cx| {
+        deck.active_tab().expect("a tab").view.update(cx, |view, _| view.show_part(0));
+        assert!(deck.shown_remark().is_some(), "the column still offers it");
+        deck.delete_remark(&id, cx);
+    });
+    quiet(&cx, &deck);
+    assert_eq!(remarks(&mut cx).len(), 1, "the comment on slide 2 stays");
+    // Under the masters, slide 2's number shows a master: refused.
+    turn(&mut cx, &deck, 1);
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    quiet(&cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.design_command("master.insert", &[], cx));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 2));
+    turn(&mut cx, &deck, 1);
+    refused(&mut cx, (&deck, &root), |deck, cx| deck.delete_remark(&id, cx));
+    update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
+    quiet(&cx, &deck);
+    turn(&mut cx, &deck, 1);
+    // On its slide, it goes.
+    update(&mut cx, &deck, |deck, cx| deck.delete_remark(&id, cx));
+    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.remarks.is_empty()));
+}
+
+#[test]
 fn a_link_asked_in_text_refuses_once_the_slide_was_left_and_shown_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
@@ -178,7 +218,7 @@ fn a_comment_edit_off_the_shown_slide_opens_nothing() {
     let key = the_comment(&mut cx, &deck);
     // Slide 1 shows; the edit names slide 2's comment.
     update(&mut cx, &deck, |deck, cx| deck.ask_remark(Some(key), cx));
-    settle(&cx, |app| changed(app, &root));
+    settle(&cx, |app| changed(app, &root) > 0);
     quiet(&cx, &deck);
     assert!(cx.update(|app| deck.read(app).dialog.is_none()), "no dialog");
     let text = cx.update(|app| deck.read(app).active_tab().map(|tab| tab.extra.remarks[0].text.clone()));

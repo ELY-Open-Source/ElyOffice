@@ -43,12 +43,12 @@ pub struct Design {
 fn texts(value: &Value, key: &str) -> io::Result<Vec<String>> {
     value[key]
         .as_array()
-        .ok_or_else(|| io::Error::other(format!("no {key} in {value}")))?
+        .ok_or_else(|| io::Error::other(format!("no {key} in the slide design")))?
         .iter()
         .map(|item| {
             item.as_str()
                 .map(str::to_string)
-                .ok_or_else(|| io::Error::other(format!("bad {key} in {value}")))
+                .ok_or_else(|| io::Error::other(format!("bad {key} in the slide design")))
         })
         .collect()
 }
@@ -57,7 +57,7 @@ fn text(value: &Value, key: &str) -> io::Result<String> {
     value[key]
         .as_str()
         .map(str::to_string)
-        .ok_or_else(|| io::Error::other(format!("no {key} in {value}")))
+        .ok_or_else(|| io::Error::other(format!("no {key} in the slide design")))
 }
 
 /// Parses `.uno:SlideDesign`.
@@ -67,13 +67,13 @@ pub fn design(json: &str) -> io::Result<Design> {
     let layout = value["layout"]
         .as_u64()
         .and_then(|layout| u32::try_from(layout).ok())
-        .ok_or_else(|| io::Error::other(format!("no layout in {value}")))?;
+        .ok_or_else(|| io::Error::other("no layout in the slide design"))?;
     Ok(Design {
         masters: texts(&value, "masters")?,
         master: text(&value, "master")?,
         master_view: value["masterView"]
             .as_bool()
-            .ok_or_else(|| io::Error::other(format!("no masterView in {value}")))?,
+            .ok_or_else(|| io::Error::other("no masterView in the slide design"))?,
         layout,
         theme: text(&value, "theme")?,
         themes: texts(&value, "themes")?,

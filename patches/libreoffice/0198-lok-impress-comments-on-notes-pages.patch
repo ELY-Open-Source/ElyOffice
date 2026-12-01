@@ -1,0 +1,22 @@
+From: Ely Office
+Subject: LOK Impress: ViewAnnotations says which comments sit on notes pages
+
+getPostIts reports each comment's "part" as (page number - 1) / 2, which
+a slide and its notes page share. A comment imported onto a notes page
+(an ODP's presentation:notes holding an office:annotation) read as one
+on the slide, so Ely could list it beside the slide and delete it from
+there (Ely R27.62). Each comment now carries "notes": true when its page
+is a notes page.
+
+diff --git a/sd/source/ui/unoidl/unomodel.cxx b/sd/source/ui/unoidl/unomodel.cxx
+--- a/sd/source/ui/unoidl/unomodel.cxx
++++ b/sd/source/ui/unoidl/unomodel.cxx
+@@ -4901,6 +4901,8 @@
+             uno::Reference<text::XText> xText(xAnnotation->getTextRange());
+             rJsonWriter.put("text", xText->getString());
+             rJsonWriter.put("parthash", pPage->GetUniqueID());
++            // Notes pages share their slide's place; say which is which.
++            rJsonWriter.put("notes", static_cast<SdPage*>(pPage)->GetPageKind() == PageKind::Notes);
+             // The slide's place, for clients that show slides by index.
+             rJsonWriter.put("part", static_cast<sal_Int32>((pPage->GetPageNum() - 1) / 2));
+             geometry::RealPoint2D const aPoint = xAnnotation->getPosition();

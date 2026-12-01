@@ -255,12 +255,44 @@ impl Deck {
             .into_any_element()
     }
 
-    fn delete_remark(&mut self, id: &str, cx: &mut Context<Self>) {
-        if let Some(tab) = self.core.active() {
-            self.active_remark = None;
-            self.run_in(Some(tab), "remark.delete", &[id], cx);
-            self.force_reread(tab, cx);
-        }
+    /// Deletes comment `id` only on the shown slide.
+    pub(crate) fn delete_remark(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(tab) = self.core.active() else {
+            return;
+        };
+        self.active_remark = None;
+        let id = id.to_string();
+        // The column may lag: read the kernel, one step.
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<std::io::Result<()>> {
+            // Reads that fail send nothing: the inner error.
+            let shown = |worker: &mut ely_lok::Worker| -> std::io::Result<()> {
+                let part = doc.sheets(worker)?.current;
+                // Masters share slide numbers; none of their pages holds it.
+                let masters = ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?.master_view;
+                let remarks = ely_lok::show::remarks(&worker.values(doc, ".uno:ViewAnnotations")?)?;
+                if masters || !remarks.iter().any(|remark| remark.id == id && remark.part == part) {
+                    return Err(ely_lok::nothing(&format!("comment {id} is not on slide {part}")));
+                }
+                Ok(())
+            };
+            if let Err(why) = shown(worker) {
+                return Ok(Err(why));
+            }
+            worker.run(doc, "remark.delete", &[&id]).map(Ok)
+        };
+        let then = move |deck: &mut Self, done: std::io::Result<std::io::Result<()>>, _: &mut Window, cx: &mut Context<Self>| {
+            match done.and_then(|inner| inner) {
+                Ok(()) => {}
+                Err(error) if ely_lok::is_nothing(&error) => {
+                    log::warn!("show: tab {tab}: {error}; no delete");
+                    let text = Deck::text(cx, "office.error.changed", &[]);
+                    deck.toast(text, Severity::Warning, cx);
+                }
+                Err(error) => deck.engine_failed(&format!("remark.delete: {error}"), cx),
+            }
+            deck.force_reread(tab, cx);
+        };
+        self.write_in(tab, write, ely_office::wrote_checked, then, cx);
     }
 }
 

@@ -180,6 +180,32 @@ fn comments_carry_their_slide_author_edits_and_deletes() {
     assert!(remarks(&mut worker).is_empty());
 }
 
+/// One slide; its notes page holds the only comment.
+const NOTED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:body><office:presentation>
+  <draw:page draw:name="One"><presentation:notes><office:annotation svg:x="1cm" svg:y="1cm" svg:width="1cm" svg:height="1cm"><dc:creator>Ely</dc:creator><text:p>on the notes</text:p></office:annotation></presentation:notes></draw:page>
+ </office:presentation></office:body>
+</office:document>"#;
+
+#[test]
+fn a_comment_on_a_notes_page_is_not_the_slides() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let path = dir.path().join("noted.fodp");
+    std::fs::write(&path, NOTED).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let json = worker.values(&doc, ".uno:ViewAnnotations").expect("reads");
+    let marked: serde_json::Value = serde_json::from_str(&json).expect("JSON");
+    let notes: Vec<_> = marked["comments"].as_object().expect("comments").values().map(|item| item["notes"].as_bool()).collect();
+    assert_eq!(notes, [Some(true)], "the kernel marks it (0198)");
+    assert!(show::remarks(&json).expect("parses").is_empty(), "slide 1 has no comment");
+}
+
 #[test]
 fn tables_insert_and_grow_on_a_slide() {
     if install().is_none() {
