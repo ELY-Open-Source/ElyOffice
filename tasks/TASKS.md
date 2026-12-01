@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-01T03:17:00Z
+上次扫描：2026-12-01T08:04:44Z
 
 T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
 
@@ -1085,6 +1085,7 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
   - 已做：Windows 上 `ely_office::print_later`（ElyDoc、ElyTable、ElyShow、ElyPDF、ElyMark 共用）先把打印副本经 Windows 的 PDF 渲染器逐页画成 PNG（`ely_platform::print::preview_pages`，480 像素宽，放在副本旁的 `.pages` 目录），再以全窗口 `overlays::Dialog`（标题 writer 的 `office.print.preview`）装组件库新增的 `PrintPreview::laid_out`（各页按自身大小、只示页数、取消与打印，无纸张、边距、份数）；“打印”删图片后照旧开系统打印对话框，“取消”删副本与图片；另有对话框开着时不盖住它而报打印失败；macOS 的系统面板自带预览，不变；组件库改动在 `ely-documents/src/print.rs` 加 laid_out 与测试（Omarchy 592 过，clippy、rustfmt 净），过审后推组件库再改 pin；测试：7877 上 `preview_pages` 把 sizes.pdf 画成两张 Letter、480 宽的 PNG；ElyTable 真窗口里打印先见两页预览，点“打印”经文件打印机写出、副本与图片皆删；i18n 29、clippy（7877 与 Omarchy）皆过；未做：Linux 的门户打印对话框同样无预览，本机无 PDF 渲染器可用，留作缺口
 - [!] R23.9d #127 “打开大文件卡顿”：向报告者要文件与机器，对照 #111 的改动；拿到再定
   - 未决：报告者没说哪个应用、多大的文件、什么机器；2026-11-27 已在 #127 留言要文件（或大小）与电脑配置（R23.9c 之后），#127 保持打开；拿到后对照 #111 量了再定
+  - 报告者已回（7300580111，2026-12-01T04:17Z，回 2026-11-27 的询问）：多台机器都卡，ElyTable 卡、慢（Apple M1 Max 32G、macOS 27.0.1；i7 32G、Windows 11 Pro 25H2）；移进 R27 续做，见 R27.81
 
 ## R24 0.1.18 发布前又到的 PR 与议题（2026-11-27 拆，#134–#142）
 
@@ -1551,6 +1552,7 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
 - [ ] R27.41 ElyDoc 滚轮滚走后点大纲、书签，返回回到光标处而非滚到的位置（R27.21 顾问 (d)，按光标设计的原有行为）：先对照 PRD 定返回应回哪里，再定改与不改
 - [ ] R27.42 PR #174（OmarGonD，2026-11-30T01:38Z，head 81aaf7f4）应用菜单“设置…”上方加“主题”子菜单，六套主题与系统、浅色、深色一键切换，勾选随设置更新（`ely_ui::commands` 的 `theme_menu`、`bind_theme`、`sync_theme_menu`；`theme_ui`、`app_theme` 抽出 `pick_preset`、`pick_appearance` 供设置页与菜单共用）：对照 PRD 的应用偏好与 R27.20 的作用范围（所有应用或只本应用）核；写入须走 R27.20 的有序写入队列与回读（`settings/writes.rs`），不另开写路径，R27.20 第 5 轮未解决的两项（单应用覆盖的回执顺序、回读入口）不得因此扩大；菜单勾选在 macOS 原生菜单与 Windows、Linux 自绘菜单都核；复用的 `settings.theme*`、`settings.appearance.*` 文案若在菜单里语境不同，交 writer；配测试；真合并
 - [ ] R27.43 #144 报告者补充（2026-11-30T01:44Z，回 R25.1 的询问）：出问题时 ElyTable 界面为中文（`zh-CN`），Windows 显示语言 `zh-Hans-CN`、区域 `zh-CN`；保存前后日志无 `number.*` 命令；疑为界面把格式面板的本地化显示名（“常规”）当格式代码交给内核（走 `FormatCode` 而非 `NumberFormatStandard`）；给出 openpyxl 十行最小复现（A1、B1 两行，全为 General，开后直接 Ctrl+S，读 `xl/styles.xml` 的 numFmt）；脱敏原表随后上传。按此在界面语言为中文的 ElyTable 里复现（R25.1 此前只换了系统区域，界面仍为英文）；修根因后补回归测试并回复、关闭 #144
+  - 扫描（08:05Z）：非报告者 vicsonyang 在 0.1.18 上补复现（7304258614，2026-12-01T07:36Z）：中文界面、Windows 11 区域 zh-CN，openpyxl 造的样本不做任何编辑、只开再 Ctrl+S 即复现（日志 `saved revision 0`，无 `number.*`）；0.00% 的对照列存成自定义 165 但显示正常；格式面板选中 General 格时“代码”即显示“常规”，即内核报的格式代码已是本地化的
 - [ ] R27.44 ElyDoc 其余不绑标签的对话框（插入表格、分节、符号、提示框、交叉引用）在 A 上打开后 B 到前台，确认时写进 B（R27.22 顾问 (g)，早于 PR #164）：照 R27.21 跳页与 R27.22 链接，对话框记标签，其标签离开前台即撤，确认时不符即拒绝并提示 `office.error.changed`；配带内核测试
 - [ ] R27.45 macOS 原生菜单开关时通知应用（R27.22 顾问 (b)）：gpui 只有内部、单槽的 `on_will_open_app_menu`，无关闭通知；以 `patches/gpui` 公开“将开”并加 `menuDidClose`，ElyDoc 浮动工具栏在原生菜单开着时隐藏；在 Mac 上实测
 - [ ] R27.46 组件库 `buttons::ToggleButton` 的混合态与读屏名（R27.22 顾问 (d)）：现读屏名优先取 label、`aria_toggled` 只有开关；在组件库仓库加混合态（视觉与 `aria_toggled` 的 mixed），改 pin 后 `ely_office::panel::toggle` 与 ElyDoc 的混合点改用它；ElyShow 文字面板只有图标、无提示键的格式按钮一并补名；`overlays::FloatingToolbar` 支持挂在任意选区边界上，ElyDoc 浮动工具栏改用它；ElyTable 混合时读屏仍报“未按下”、“自动换行”（无图标、有可见字）禁用时读屏名缺原因（R27.23 第 2 轮）
@@ -1593,11 +1595,13 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
 - [ ] R27.69 #183 Linux 上从 Windows 复制来的字体系统已识别，ElyDoc 字体列表里却没有（报告者 Blake-John，2026-12-01T02:00Z）：先查内核在 Linux 上的字体来源（fontconfig 与 `ely_lok` 启动时的字体路径、常驻引擎起时的字体缓存）；新装字体是否要重启引擎才见；复现后修根因，配带内核测试；拿不到字体名时在 #183 问字体名与安装位置（留言交 writer）
 - [ ] R27.70 #184 ElyDoc 同级编号的首行缩进与 Word 不一致（报告者 xuyili-afk，2026-12-01T02:07Z，Windows，附 test.docx）：取附件进 `tests/fixtures`（核许可），与 Word 对照编号的缩进与制表位；查是内核读 DOCX 编号缩进（`w:ind` 与列表级别的 `w:tab`）还是 Ely 的显示；修在补丁序列或 Ely，配带内核测试
 - [ ] R27.71 #185 ElyDoc“与其他版本比较”对部分文档报错（报告者 xuyili-afk，2026-12-01T02:52Z，Windows，所报版本 0.1.8，远早于现版）：截图里的错误提示对照 `apps/ely-doc` 比较的报错路径；先在 0.1.18 上以多种文档复现；复现不了即在 #185 请对方用 0.1.18 重试并附出错的两份文档（留言交 writer），标等报告者的 `[!]`
+  - 扫描（08:05Z）：非报告者 jiangyunhan-hub 补 Windows、0.1.18 的复现与定位线索（7300099374，2026-12-01T03:49Z），作材料
 - [ ] R27.72 #186 Linux 上 ElyDoc 对图片不能剪切与裁剪（报告者 WhatWrs，2026-12-01T02:55Z）：查选中图片时“剪切”（`.uno:Cut`）与“裁剪”（`.uno:Crop`）在 `ely_lok::commands::COMMANDS` 与 ElyDoc 图片菜单里是否有、是否被禁用；在 Omarchy 复现，Windows 对照；缺的补，命令计数同改，配带内核测试；新文案交 writer
 - [ ] R27.73 #187 ElyTable 公式报错与加密（报告者 anteng89，2026-12-01T03:17Z，macOS，0.1.17）：VLOOKUP 得 Err:504，求和与 SUMIFS 得 Err:509，文档无法加密。对照常设“ElyTable 公式为 Excel A1、数字按 en-US”：先核界面语言为中文时公式的参数分隔符与全角符号的处理（509 为缺运算符），写出可复现的公式；加密走 `ely_office` 的密码保存，在 macOS 不可用前以 Omarchy、本机复现；缺信息在 #187 要公式原文与样表（留言交 writer）；修根因后配带内核测试
 - [ ] R27.74 #188 ElyPDF 可开关的高亮刷，按钮显示激活状态，右键已有高亮可“删除此高亮”（报告者 pei-jpg，2026-12-01T03:21Z）：对照 PRD 的 PDF 批注一节与 ElyPDF 现有高亮（选文后点“高亮”）；开关用组件库 `buttons::ToggleButton`，右键菜单走 `menus::ContextMenu`；删除一步撤销；新文案交 writer；配测试
 - [ ] R27.75 #189 ElyDoc 阅读底色（文档原色、浅绿等预设与自定义），只改显示，不写入文档、不影响打印与导出（报告者 pei-jpg，2026-12-01T03:25Z）：与常设“外观：Doc、Table、Show、PDF 的页面照文件原色”相抵，改常规须用户定；取推荐项（作为显式的可选视图设置，默认文档原色）记 decisions，标明待用户确认；做法查内核的应用背景色（`DocumentBoundaries`、`AppBackground`）能否只改显示；新文案交 writer
   - 扫描（03:17Z）：新议题 #183–#189（R27.69–R27.75）；#127 报告者新留言记在 R27.57 下；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420
+  - 扫描（08:05Z，T3 定时任务）：新议题 #190–#196（R27.82–R27.89，#191 一议题两条）；报告者新留言 #127（R23.9d 的续，R27.81）、#191（R27.84）；非报告者留言 #144（记在 R27.43）、#185（记在 R27.71）；开着的 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main c18b716a 即 pin
 - [ ] R27.77 Dependabot 警报 15（2026-12-01T04:48Z，critical）：`site/video/update-0.1.5/package-lock.json` 的 cross-spawn 落在 >=7.0.0 <7.1.0（Windows 上起批处理文件可注入命令），修于 7.1.0；只是旧版视频工程的开发依赖，不进安装包；更新该锁文件到修好的版本，核视频工程照常能装，关警报（顾问序 F 组，排在 R27.55 后）
 - [x] R27.78 ElyMark `blocks::menus` 四项测试在 main 上即败（R27.38 查出；Omarchy 以 main 复跑同败，Windows 同败）：`a_menu_formats_the_open_blocks_selection`、`a_menu_copies_the_open_blocks_selection`、`delete_table_from_the_menu_is_one_undo_step`、`delete_table_in_an_open_block_keeps_keyboard_undo`，都经 `choose` 在标题栏下固定一点点菜单；查是哪次提交起败（R27.28 把菜单并进标题栏、R27.34 换右侧栏），修根因，main 的测试全过（顾问序 A 组，紧接 R27.38）
   - 根因：R27.28（e8f64c52 起，fc342180 只补窄窗时另起一行）在放得下时把菜单并进标题栏一行，`choose` 仍在标题栏下一行的固定点（标题栏高加半个控件高）去点，点不到菜单。改为取菜单行画出的位置（`title-menus`，R27.28 已给的调试选择器）点它的首项，两种摆法都对；去掉不再用的主题导入。别处不再有按标题栏高算菜单位置的测试。第 1 轮（`tasks/reviews/R27.78-r1.md`）打回两处记录：起败提交改为 e8f64c52（`git show e8f64c52` 已加 `title-menus`），测试数改为 4。本机：ElyMark 243 项（带 PDF worker）全过，其中 `blocks::menus` 4 项，clippy、check.sh 过；第 2 轮 PASS（`tasks/reviews/R27.78-r2.md`）
@@ -1605,5 +1609,14 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
 - [ ] R27.80 ely-lok `client::tests::numbering::one_item_restarts_continues_and_takes_its_own_style` 在 Omarchy 带引擎全量负载下偶发（R27.38 两次全量各败一次，单跑皆过）：断言“nothing left to continue”读到 enabled；查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
 
 §22 发布
+- [ ] R27.81 #127 打开大文件卡顿（报告者 anteng89，R23.9d 的续，2026-12-01T04:17Z 回）：ElyTable 卡、慢，M1 Max 32G 的 macOS 与 i7 32G 的 Windows 11 都如此；未给文件，照常设“性能”与“复现不向报告者要数据”，以 Office 做的大表（数十万格、多表、公式、透视）在两端量打开与滚动、键入的帧时间，找出慢处修根因，量化前后；回复并关闭 #127（§20，顾问序 B 组后）
+- [ ] R27.82 #190 ElyDoc 双击页眉或页脚即进入其编辑，空的也能进，可输入文字、插图、加横线，双击正文退出（报告者 pei-jpg，2026-12-01T03:33Z）：查内核 LOK 对页眉页脚编辑的支持与已有命令；存 docx 往返不混入正文；文案交 writer；配带内核测试（§8，F 组）
+- [ ] R27.83 #191 ElyTable 改单元格格式时卡住，之后“代码”显示“常规”、大片格显示“常规”（报告者 anteng89，macOS，0.1.17，2026-12-01T03:33Z）：与 #144（R27.43）同源，格式代码在内核里已是本地化的“常规”，一经按代码写回即成字面文本；随 R27.43 的根因一并修，另查选格式时的卡住；回复并关闭 #191（§9，B 组，紧接 R27.43）
+- [ ] R27.84 #191 报告者追加（7303678453，2026-12-01T07:07Z）：ElyTable 左下角不显示平均值、计数、求和；原有透视表打开报错，标签行顺序不能调：对照 PRD 的 Table 状态栏与透视表核，分别复现修根因；回复（§9，B 组）
+- [ ] R27.85 #192 ElyDoc 修订标记列表显示每条修订的具体时间（报告者 pei-jpg，2026-12-01T03:44Z）：显示实际日期时间、最新优先排序、点击跳到正文，无时间的显示“时间未知”；关联 #122；文案交 writer；配带内核测试（§8，F 组）
+- [ ] R27.86 #193 ElyDoc 单击左侧页边距选中整行（报告者 pei-jpg，2026-12-01T03:51Z）：自动换行只选所点一行，空行也可选、删除即移除；查内核的行选；配带内核测试（§8，F 组）
+- [ ] R27.87 #194 ElyDoc 页脚页码加“当前页码 / 总页数”样式（报告者 pei-jpg，2026-12-01T03:54Z）：插入后随页数更新；文案交 writer；存 docx 往返配带内核测试（§8，F 组）
+- [ ] R27.88 #195 ElyDoc 两页文档扩到第三页后，新页与末尾文字不显示（报告者 pei-jpg，macOS，0.1.18，2026-12-01T03:57Z）：在两端复现（Mac 回来前先 Windows、Omarchy），查重新分页后视图未扩页还是图块未失效，修根因，配带内核测试；回复并关闭 #195（§8，B 组）
+- [ ] R27.89 #196 ElyPDF 滑动不流畅（报告者 bogelin，2026-12-01T04:21Z，视频未传上）：照常设“性能”，以多页大 PDF 在两端量滚动帧时间，找出掉帧处修根因，量化前后；回复并关闭 #196（§11，B 组后）
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
