@@ -1,4 +1,3 @@
-use ely_gpui_component::theme::{ActiveTheme as _, ControlSize};
 use gpui::{
     App, Entity, KeyUpEvent, Keystroke, Menu, Modifiers, TestAppContext, VisualTestContext, point,
     px,
@@ -27,13 +26,9 @@ fn choose(menu: fn(&App) -> Menu, row: usize, cx: &mut VisualTestContext) {
         window.refresh();
     });
     cx.run_until_parked();
-    let at = cx.update(|window, cx| {
-        let rem = window.rem_size();
-        let bar = cx.theme().titlebar_height().to_pixels(rem);
-        let title = cx.theme().control_height(ControlSize::Sm).to_pixels(rem);
-        point(px(12.), bar + title / 2.)
-    });
-    cx.simulate_click(at, Modifiers::none());
+    // The menus sit in the title row or below it.
+    let menus = cx.debug_bounds("title-menus").expect("the menus");
+    cx.simulate_click(point(menus.left() + px(12.), menus.center().y), Modifiers::none());
     cx.run_until_parked();
     press(&format!("{} enter", vec!["down"; row].join(" ")), cx);
     let enter = Keystroke::parse("enter").expect("a key");
