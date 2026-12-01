@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-11-30T21:36:44Z
+上次扫描：2026-12-01T01:19:11Z
 
 Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1547,6 +1547,7 @@ Lody 协作（R27 起）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067
 - [ ] R27.57 #127 报告者新留言（anteng89，2026-11-30T10:16Z）：Windows 安装包数字签名有问题，Windows 11 默认拒绝；与 #177 同一事，随 R27.54 一并答复
 - [ ] R27.58 ElyShow 每画一页缩略图就调一次整份 `getPresentationInfo`（`crates/ely-lok/src/worker/slides.rs` 的 `slide_layers` 只为取该页 `hash`），持 worker 锁、随全稿内容增长；改用 0192 的 `.uno:ElySlideIds` 或单页读法（R27.26 顾问 (b) 查出，早于该条）
 - [ ] R27.59 PR #179（xiunlee，2026-11-30T11:35Z，head 33adc4b5）：繁体中文（zh-TW）作为第九种界面语言：新目录 `zh_tw` 全部 35 个模块 2,806 键；`resolve` 只对中文读脚本与地区（zh-TW、zh-HK、zh-MO、zh-Hant* 取繁体）；ElyDoc 内置样式名取 LibreOffice 26.2 的 zh-TW 译名；ElyTable 在 zh-TW 下旧 CSV 按 Big5 读；Windows 安装器 19 键；+3319/−187，49 个文件。合并前核：语言是常设决定（八种），加第九种须改 agents.md 与 standing.md 并记 decisions；文案由 writer 定（转换来的译文交 writer 审），不直接收；各应用缺键即失败；标“预览”
+  - 扫描（01:19Z）：#179 head 改为 df3a3095（原 33adc4b5）；无新议题、PR 与报告者留言；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420
 - [ ] R27.60 PR #180（MagicLizi，2026-11-30T12:26Z，head c7749f44，关联 #175 / R27.50）：`ely-lok` 的输入车道合并被取代的 `Input::Visible`、悬停 `Mouse` 与 `Part`，只滚动的可见区同步移到图块之后的低优先级去抖队列；+282/−8（`view/lane.rs`、`render.rs`、`reveal.rs`、`tests/busy.rs`）。合并前核：合并不得越过点击、键入、命令与编辑的次序屏障；按 PERF-01/输入延迟实测；与 R27.50 的复现文稿一起验
 - [ ] R27.61 #181（xiunlee）：ElyDoc 可选的 Office 式功能区（设置“界面布局”：紧凑为默认、经典为 Office 式），按 Home/Insert/Layout/References/Mailings/Review/View 及表格、图片上下文页签组织，按钮走面板已有命令，经典布局下右栏默认收起，键盘与读屏可达，窄窗折叠。属产品方向：先按 PRD 与组件库（`shell::Toolbar`、`navigation::Tabs`）评估，记 decisions 后再定做法
   - 扫描（11:00Z）：新议题 #177（R27.54）、#178（R27.55）；报告者新留言 #176（R27.56）、#127（R27.57）；#175 有非报告者 Hanb1nWang 补测（Windows 10 x64，0.1.18，约 715 KiB 双表 XLSX 打开 6–8 秒，缩小已用范围无明显加速；前 5 行冻结，初始视图移到 A6 能显示；滚动未独立复现），记入 R27.50 作材料；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。本地 main 有未过审的 R27.25，本次只在本地提交，随其过审后一起推送
