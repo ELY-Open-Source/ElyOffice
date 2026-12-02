@@ -309,6 +309,21 @@ impl LokView {
     }
 }
 
+impl LokView {
+    /// Queues `input` in order; edits mark the view pending.
+    pub(super) fn send(&mut self, input: Input) {
+        self.see_ants(&input);
+        // An edit, key or click lets go of Back's hold.
+        self.holding &= !(input.edits() || matches!(input, Input::Key { .. } | Input::Mouse(crate::Mouse { kind: 0, .. })));
+        self.sent += 1;
+        if input.edits() {
+            self.last_edit = self.sent;
+            self.clock.sent(self.sent, input.kind());
+        }
+        self.lane.queue(self.sent, input);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

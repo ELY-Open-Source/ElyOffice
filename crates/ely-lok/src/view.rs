@@ -98,6 +98,8 @@ pub struct LokView {
     applied: u64,
     edited: u64,
     moves: u64,
+    /// Back holds the view until the user acts.
+    holding: bool,
     last_edit: u64,
     clock: clock::EditClock,
     /// Since when the screen has lacked tiles.
@@ -232,6 +234,7 @@ impl LokView {
             applied: 0,
             edited: 0,
             moves: 0,
+            holding: false,
             last_edit: 0,
             clock,
             filling: None,
@@ -412,6 +415,7 @@ impl LokView {
             // A moved cursor stays in view, but not mid-drag.
             if self.viewport.1 > 0.0
                 && !self.dragging
+                && !self.holding
                 && let Some(cursor) = batch.cursor
             {
                 self.show(cursor, cx);

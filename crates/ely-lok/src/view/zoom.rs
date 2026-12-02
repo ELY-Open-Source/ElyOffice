@@ -94,13 +94,17 @@ impl LokView {
 
     /// Where the view stands now, for Back.
     pub fn view_place(&self) -> ViewPlace {
-        ViewPlace { at: self.print_of(self.scroll), page: self.chosen_page() }
+        // The screen last drawn, not a scroll still to paint.
+        let drawn = self.drawn().0;
+        ViewPlace { at: self.print_of(drawn), page: self.chosen_page().filter(|_| drawn == self.scroll) }
     }
 
     /// Puts the view back at `place`, as Back asks.
     pub fn return_to(&mut self, place: ViewPlace, cx: &mut Context<Self>) {
         self.scroll = self.tile_of(place.at);
         self.clamp_scroll();
+        // A jump still on its way does not scroll here.
+        self.holding = true;
         self.chosen = None;
         if let Some(page) = place.page {
             self.choose(page);

@@ -170,7 +170,7 @@ impl Navigator {
 }
 
 impl Docs {
-    /// Goes to `to`; Back returns to where the cursor was.
+    /// Goes to `to`; Back returns to what was shown.
     pub(crate) fn jump(&mut self, to: Rect, cx: &mut Context<Self>) {
         self.mark_place(cx);
         self.go(to, cx);
@@ -191,10 +191,11 @@ impl Docs {
         };
         // A jump the cursor has not caught up with.
         let place = match self.going {
-            Some((id, seq, moves, to))
-                if id == tab.id && (!view.reached(seq) || view.moves() == moves) =>
-            {
-                to
+            // Unless the user scrolled since.
+            Some((id, seq, (moves, from, after), to)) if id == tab.id && view.scroll() == after && !landed(view, seq, moves, from) => to,
+            // Scrolled away from the caret: the view is the place.
+            _ if view.viewport().1 > 0.0 && !view.was_shown((cursor.0, cursor.1, cursor.2.max(1), cursor.3.max(1))) => {
+                return self.mark_view(cx);
             }
             _ => cursor,
         };
@@ -218,12 +219,12 @@ impl Docs {
             return;
         };
         let (id, view) = (tab.id, tab.view.clone());
-        let moves = view.read(cx).moves();
-        let seq = view.update(cx, |view, cx| {
+        let (moves, from) = (view.read(cx).moves(), view.read(cx).cursor());
+        let (seq, after) = view.update(cx, |view, cx| {
             view.reveal(to, cx);
-            view.sent()
+            (view.sent(), view.scroll())
         });
-        self.going = Some((id, seq, moves, to));
+        self.going = Some((id, seq, (moves, from, after), to));
     }
 
     pub fn on_back(&mut self, _: &GoBack, _: &mut Window, cx: &mut Context<Self>) {
@@ -235,6 +236,8 @@ impl Docs {
             return self.toast(text, Severity::Warning, cx);
         };
         log::info!("doc: back to tab {id}");
+        // Back abandons a jump still on its way.
+        self.going = None;
         self.core.set_active(Some(id));
         match place {
             Place::Cursor(to) => self.go(to, cx),
@@ -242,6 +245,14 @@ impl Docs {
         }
         cx.notify();
     }
+}
+
+/// Moves and cursor before a jump, and its scroll.
+pub(crate) type Before = (u64, Option<Rect>, (i32, i32));
+
+/// The jump reported: moved, or left in place.
+fn landed(view: &ely_lok::LokView, seq: u64, moves: u64, from: Option<Rect>) -> bool {
+    view.moves() > moves || (view.reported(seq) && view.cursor() == from)
 }
 
 impl Render for Navigator {

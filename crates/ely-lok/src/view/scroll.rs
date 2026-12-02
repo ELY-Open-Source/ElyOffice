@@ -200,6 +200,13 @@ impl LokView {
         rect.2 > 0 && rect.3 > 0 && self.tile_visible(seen, rect)
     }
 
+    /// Whether `rect` shows on the screen last drawn.
+    pub fn was_shown(&self, rect: Rect) -> bool {
+        let drawn = self.drawn();
+        let rect = self.tile_rect_at(drawn.1, rect);
+        rect.2 > 0 && rect.3 > 0 && self.tile_visible(drawn, rect)
+    }
+
     pub(super) fn tile_visible(&self, (scroll, geom, _): Seen, (x, y, w, h): Rect) -> bool {
         let (ax, ay) = self.axes_at(scroll, geom);
         ax.visible(x, w, geom.twips_of(self.viewport.0)) && ay.visible(y, h, geom.twips_of(self.viewport.1))

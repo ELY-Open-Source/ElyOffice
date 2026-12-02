@@ -267,6 +267,137 @@ fn back_after_a_scroll_then_a_jump_restores_that_scroll() {
 }
 
 #[test]
+fn back_after_a_scroll_then_an_outline_jump_restores_that_scroll() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (_, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    let cursor = shown.update(|_, app| view.read(app).cursor());
+    // The wheel reaches page 3; the cursor stays.
+    for _ in 0..40 {
+        if page(shown, &docs) == Some(3) {
+            break;
+        }
+        wheel(shown, -8.0);
+    }
+    assert_eq!(page(shown, &docs), Some(3), "the wheel reached page 3");
+    let scrolled = shown.update(|_, app| view.read(app).scroll());
+    let first = shown.update(|_, app| view.read(app).pages()[0]);
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.jump((first.0, first.1, 0, 0), cx)));
+    frame(shown);
+    back(shown, &docs);
+    let at = shown.update(|_, app| view.read(app).scroll());
+    assert!((at.0 - scrolled.0).abs() <= 15 && (at.1 - scrolled.1).abs() <= 15, "Back returns to what was shown: {at:?}, was {scrolled:?}");
+    assert_eq!(page(shown, &docs), Some(3));
+    assert!(cursor.is_some());
+}
+
+fn last(shown: &mut VisualTestContext, docs: &Entity<Docs>) -> Option<crate::navigate::Place> {
+    shown.update(|_, app| docs.read(app).back.last().map(|place| place.1))
+}
+
+fn jump_to_page(shown: &mut VisualTestContext, docs: &Entity<Docs>, view: &Entity<LokView>, at: usize) {
+    let page = shown.update(|_, app| view.read(app).pages()[at - 1]);
+    shown.update(|_, app| docs.update(app, |docs, cx| docs.jump((page.0, page.1, 0, 0), cx)));
+    frame(shown);
+    settle(shown, |app| view.read(app).settled());
+}
+
+#[test]
+fn a_caret_on_screen_is_what_back_returns_to() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (_, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    let cursor = shown.update(|_, app| view.read(app).cursor()).expect("a caret");
+    jump_to_page(shown, &docs, &view, 3);
+    assert_eq!(last(shown, &docs), Some(crate::navigate::Place::Cursor(cursor)), "the caret was in view");
+}
+
+#[test]
+fn a_jump_that_landed_in_place_is_no_longer_the_place() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (_, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    // The second jump leaves the caret where it was.
+    jump_to_page(shown, &docs, &view, 1);
+    jump_to_page(shown, &docs, &view, 1);
+    for _ in 0..40 {
+        if page(shown, &docs) == Some(3) {
+            break;
+        }
+        wheel(shown, -8.0);
+    }
+    assert_eq!(page(shown, &docs), Some(3), "the wheel reached page 3");
+    jump_to_page(shown, &docs, &view, 2);
+    assert!(matches!(last(shown, &docs), Some(crate::navigate::Place::View(_))), "{:?}", last(shown, &docs));
+}
+
+#[test]
+fn back_before_the_jump_reports_stays_where_it_went() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (_, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    for _ in 0..40 {
+        if page(shown, &docs) == Some(3) {
+            break;
+        }
+        wheel(shown, -8.0);
+    }
+    let scrolled = shown.update(|_, app| view.read(app).scroll());
+    // Page 2 moves the caret, so a report comes.
+    let second = shown.update(|_, app| view.read(app).pages()[1]);
+    with_window(shown, &docs, |docs, window, cx| {
+        docs.jump((second.0, second.1, 0, 0), cx);
+        docs.on_back(&GoBack, window, cx);
+    });
+    frame(shown);
+    settle(shown, |app| view.read(app).settled());
+    frame(shown);
+    let at = shown.update(|_, app| view.read(app).scroll());
+    assert!((at.0 - scrolled.0).abs() <= 15 && (at.1 - scrolled.1).abs() <= 15, "the late report does not scroll: {at:?}, was {scrolled:?}");
+}
+
+#[test]
+fn back_abandons_the_jump_it_overtook() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let (_, view, shown) = painted(&mut cx, &docs, &dir.path().join("long.fodt"), (LONG, 3, 600.0));
+    for _ in 0..40 {
+        if page(shown, &docs) == Some(3) {
+            break;
+        }
+        wheel(shown, -8.0);
+    }
+    let (first, second) = shown.update(|_, app| (view.read(app).pages()[0], view.read(app).pages()[1]));
+    // Back, then a new jump, all before page 2 reports.
+    with_window(shown, &docs, |docs, window, cx| {
+        docs.jump((second.0, second.1, 0, 0), cx);
+        docs.on_back(&GoBack, window, cx);
+        docs.jump((first.0, first.1, 0, 0), cx);
+    });
+    assert!(matches!(last(shown, &docs), Some(crate::navigate::Place::View(_))), "{:?}", last(shown, &docs));
+}
+
+#[test]
 fn go_to_page_leaves_when_another_document_comes_to_the_front() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
