@@ -218,3 +218,56 @@ fn compare_leaves_out_changes_both_files_hold() {
     assert!(left.is_empty(), "the same text and change differ nowhere: {left:?}");
     assert_eq!(std::fs::read_to_string(&older).expect("reads"), before, "the older file keeps its change");
 }
+
+#[test]
+fn a_change_across_a_table_has_its_place() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // A changed cell marks the whole table (#185).
+    let cell = |text: &str| format!("<table:table-cell>{text}</table:table-cell>");
+    let p = |text: &str| format!("<text:p>{text}</text:p>");
+    // The second starts its first cell with a hidden section.
+    let hidden = format!("<text:section text:name=\"H\" text:display=\"none\">{}</text:section>{}", p("hidden"), p("a"));
+    let mut cells: Vec<i32> = Vec::new();
+    for first in [p("a"), hidden] {
+        let table = |b: &str| format!("<table:table xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" table:name=\"T\"><table:table-column table:number-columns-repeated=\"3\"/><table:table-row>{}{}{}</table:table-row></table:table>", cell(&first), cell(&p(b)), cell(&p("c")));
+        let base = "<text:p>The cat saw a Cat and a dog. Teh cat ran wiht cats.</text:p>";
+        let (dir, mut worker, doc) = open(&TEXT.replace(base, &format!("{base}{}", table("c"))));
+        let older = dir.path().join("older.fodt");
+        std::fs::write(&older, TEXT.replace(base, &format!("{base}{}", table("b")))).expect("writes");
+        worker.run(&doc, "doc.compare", &[&crate::file_url(&older), "true"]).expect("the compare runs");
+        let changes = review::changes(&worker.values(&doc, ".uno:AcceptTrackedChanges").expect("changes")).expect("every change parses");
+        let table = changes.iter().find(|change| change.to == -1).expect("a change spans the table");
+        assert!(table.anchor.is_some(), "it has a place: {table:?}");
+        if cells.is_empty() {
+            cells = table.ranges.iter().map(|range| range.0).collect();
+            cells.sort_unstable();
+            cells.dedup();
+            assert!(cells.len() >= 3, "every cell, the middle too: {:?}", table.ranges);
+        }
+        let held = |x: i32| table.ranges.iter().any(|range| x >= range.0 && x <= range.0 + range.2);
+        assert!(cells.iter().all(|x| held(*x)), "every cell is covered: {:?}", table.ranges);
+    }
+}
+
+#[test]
+fn a_tracked_paragraph_break_keeps_its_place() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    click(&mut worker, &doc, 150, 150);
+    worker.run(&doc, "track.toggle", &[]).expect("tracking on");
+    for key in [1028, 1027, 1027, 1027, 1027] {
+        worker.post_key(&doc, 0, key).expect("a key");
+    }
+    worker.post_key(&doc, 13, 1280).expect("enter");
+    poll_until(&mut worker, &doc, &Events::default(), std::time::Duration::from_millis(800), |_| false);
+    let changes = review::changes(&worker.values(&doc, ".uno:AcceptTrackedChanges").expect("changes")).expect("changes parse");
+    let split = changes.iter().find(|change| change.kind == "Insert").expect("the break is a change");
+    // A per-paragraph range collapses to nothing clickable.
+    assert!(split.ranges.iter().any(|range| range.2 > 1), "the break can be clicked: {split:?}");
+}

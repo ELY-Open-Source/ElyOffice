@@ -1,0 +1,93 @@
+From: Ely Office
+Subject: LOK: Writer gives every tracked change its text range
+
+getTrackedChanges wrote "textRange" only when the change's end was a
+content node and the current view was a Writer view. A compare that
+changes a table cell marks the whole table, whose ends are table
+nodes, so the entry had no textRange and ElyDoc's compare failed
+(#185). The ends now move onto the text inside the change, and the
+range is drawn with this document's own shell in runs: body text is
+one run, as before, and each table cell is its own run, since layout
+skips other cells when a selection starts in one; runs start and
+end on laid-out text only. "textRange" is
+always written, empty when the change has no text or no layout, such
+as an empty cell (Ely R27.71).
+
+--- a/sw/source/uibase/uno/unotxdoc.cxx
++++ b/sw/source/uibase/uno/unotxdoc.cxx
+@@ -3549,24 +3549,62 @@
+             rRedlineTable[i]->GetRedlineData().GetTimeStamp().GetUNODateTime());
+         rJson.put("dateTime", sDateTime);
+ 
+-        SwContentNode* pContentNd = rRedlineTable[i]->GetPointContentNode();
+-        SwView* pView = dynamic_cast<SwView*>(SfxViewShell::Current());
+-        if (pView && pContentNd)
++        // A table edge holds no text: use the text inside.
++        SwPosition aStart(*pFrom);
++        SwPosition aEnd(*pTo);
++        bool bText = aStart.GetNode().IsContentNode() || SwNodes::GoNext(&aStart);
++        if (!aEnd.GetNode().IsContentNode())
+         {
+-            SwShellCursor aCursor(pView->GetWrtShell(), *(rRedlineTable[i]->Start()));
++            SwContentNode* pLast = SwNodes::GoPrevious(&aEnd, true);
++            bText = bText && pLast;
++            if (pLast)
++                aEnd.SetContent(pLast->Len());
++        }
++        SwWrtShell* pShell = m_pDocShell->GetWrtShell();
++        std::vector<OString> aRects;
++        // Layout skips other cells: one run per cell.
++        const SwNodes& rNodes = m_pDocShell->GetDoc()->GetNodes();
++        const SwNodeOffset nEnd = aEnd.GetNodeIndex();
++        for (SwNodeOffset n = aStart.GetNodeIndex(); pShell && bText && n <= nEnd;)
++        {
++            // Runs start and end on laid-out text only.
++            const SwContentNode* pFirst = rNodes[n]->GetContentNode();
++            if (!pFirst || !pFirst->getLayoutFrame(pShell->GetLayout()))
++            {
++                ++n;
++                continue;
++            }
++            const SwStartNode* pBox = pFirst->StartOfSectionNode();
++            if (pBox->GetStartNodeType() != SwTableBoxStartNode)
++                pBox = nullptr;
++            SwNodeOffset nLast = n;
++            SwNodeOffset nNext = nEnd + 1;
++            for (SwNodeOffset m = n; m <= nEnd; ++m)
++            {
++                const SwContentNode* pNode = rNodes[m]->GetContentNode();
++                if (!pNode || !pNode->getLayoutFrame(pShell->GetLayout()))
++                    continue;
++                if (pBox && pNode->StartOfSectionNode() != pBox)
++                {
++                    nNext = m;
++                    break;
++                }
++                nLast = m;
++            }
++            const SwContentNode* pLast = rNodes[nLast]->GetContentNode();
++            SwShellCursor aCursor(*pShell, n == aStart.GetNodeIndex() ? aStart : SwPosition(*pFirst, 0));
+             aCursor.SetMark();
+-            aCursor.GetMark()->Assign(*pContentNd, rRedlineTable[i]->End()->GetContentIndex());
+-
++            if (nLast == nEnd)
++                *aCursor.GetMark() = aEnd;
++            else
++                aCursor.GetMark()->Assign(*pLast, pLast->Len());
+             aCursor.FillRects();
+-
+-            SwRects* pRects(&aCursor);
+-            std::vector<OString> aRects;
+-            for (const SwRect& rNextRect : *pRects)
++            for (const SwRect& rNextRect : aCursor)
+                 aRects.push_back(rNextRect.SVRect().toString());
+-
+-            const OString sRects = comphelper::string::join("; ", aRects);
+-            rJson.put("textRange", sRects);
++            n = nNext;
+         }
++        // Always given; empty when no text.
++        rJson.put("textRange", comphelper::string::join("; ", aRects));
+     }
+ }
+ 
