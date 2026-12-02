@@ -1,0 +1,72 @@
+---
+# Refresh README star history on a dedicated branch.
+name: star-history
+
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/update-star-history.mjs
+      - tests/scripts/star-history.test.mjs
+      - .github/assets/star-history/**
+      - .github/workflows/star-history.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/update-star-history.mjs
+      - .github/assets/star-history/history.json
+      - .github/workflows/star-history.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readme-star-history
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+      - run: node --test tests/scripts/star-history.test.mjs
+      - run: >-
+          node scripts/update-star-history.mjs
+          --output "$RUNNER_TEMP/star-history-verify"
+
+  update:
+    needs: verify
+    permissions:
+      contents: write
+    if: >-
+      github.repository == 'ELY-Open-Source/ElyOffice' &&
+      github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26
+      - name: Generate and publish star history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node scripts/update-star-history.mjs
+          --refresh --publish --output "$RUNNER_TEMP/star-history"

@@ -1,29 +1,108 @@
-# Ely Office
+<p align="center">
+  <a href="https://office.elygpui.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-en-dark.webp">
+      <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-en-light.webp">
+      <img src=".github/assets/hero-en-light.webp" width="100%" alt="Ely Office — Seven desktop apps. They work offline.">
+    </picture>
+  </a>
+</p>
 
-Offline-first desktop apps in Rust and GPUI. Files stay in your folders; no account, no cloud service.
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-Download from [office.elygpui.com](https://office.elygpui.com) or the [latest release](https://github.com/ELY-Open-Source/ElyOffice/releases/latest): Windows x64, macOS (Apple silicon and Intel) and Linux x86_64 (AppImage, deb, rpm, Arch, Nix; Debian 11 and Ubuntu 20.04 or newer). The latest release, 0.1.16, has an installer for each app (macOS `.dmg`, Windows setup, Linux AppImage, deb, rpm and Arch package), an ElyOffice installer with all of them (macOS `.dmg`, Windows setup) and an `ely-office` deb, rpm and Arch package; each app updates on its own. The tree now builds one installer per platform with every app (macOS `.pkg`), updated as a set; no release is built that way yet.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3d7fe5.svg" alt="MIT Licence" /></a>
+  <a href="https://github.com/ELY-Open-Source/ElyOffice/actions/workflows/pr.yml"><img src="https://github.com/ELY-Open-Source/ElyOffice/actions/workflows/pr.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/ELY-Open-Source/ElyOffice/releases/latest"><img src="https://img.shields.io/github/v/release/ELY-Open-Source/ElyOffice?label=release&color=3d7fe5" alt="Latest Release" /></a>
+  <a href="https://office.elygpui.com"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Foffice.elygpui.com%2Frelease.json&query=%24.downloads&label=downloads&color=3d7fe5" alt="Total Downloads" /></a>
+</p>
 
-| App | Does | Engine |
+<p align="center">
+  <strong><a href="https://office.elygpui.com">Download</a></strong> &nbsp;·&nbsp; <a href="https://github.com/ELY-Open-Source/ElyOffice/releases/latest">Releases</a> &nbsp;·&nbsp; <a href="docs/help.md">Help</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+Ely Office is an **offline-first desktop office suite written in Rust and GPUI**.
+
+- **Your files stay in your folders.** No account, no cloud service, and no forced sync.
+- **Native speed, low overhead.** Document engines run in isolated worker processes so the interface stays responsive while editing, saving or scrolling.
+- **One installer, seven apps.** Documents, spreadsheets, slides, PDF, mail, Git and Markdown ship together for macOS, Windows and Linux.
+
+## At a glance
+
+| App | What it does | Engine |
 | --- | --- | --- |
-| ElyDoc | Word processing (DOCX, ODT) | LibreOfficeKit |
-| ElyTable | Spreadsheets (XLSX, ODS, CSV) | LibreOfficeKit |
-| ElyShow | Presentations (PPTX, ODP) | LibreOfficeKit, system media |
-| ElyPDF | PDF reading and editing, OCR, signatures | MuPDF, Tesseract |
-| ElyMail | Mail over IMAP, POP3 and SMTP; follows the system proxy | own IMAP and POP3, mail-send, SQLite |
-| ElyTree | Git client | Git |
-| ElyMark | Markdown | pulldown-cmark, RaTeX, mermaid-rs-renderer; MuPDF for PDF export |
-| ElyAgent | Second release | Kigi CLI |
+| **ElyDoc** | Letters, reports, books. Opens and saves DOCX and ODT files. | LibreOfficeKit |
+| **ElyTable** | Formulas, filters, pivot tables, charts. Opens and saves XLSX, ODS and CSV files. | LibreOfficeKit |
+| **ElyShow** | Slides, animation, presenter view, countdown and scoreboard. Opens PPTX and ODP files. | LibreOfficeKit, native system media |
+| **ElyPDF** | Read, annotate, sign, fill forms, and search text in scans with OCR. | MuPDF, Tesseract |
+| **ElyMail** | Gmail, Outlook, iCloud, IMAP and POP3 in one inbox. Reads and searches offline. | Own IMAP/POP3, mail-send, SQLite FTS5 |
+| **ElyTree** | Stage lines, commit, inspect blame and read the commit graph. Git without a terminal. | Git CLI |
+| **ElyMark** | Markdown as you read it. Math formulas, Mermaid diagrams and PDF export in place. | pulldown-cmark, RaTeX, mermaid-rs-renderer, MuPDF |
+| **ElyAgent** | Planned for the second release (currently on hold). | Kigi CLI |
 
-ElyMail signs in to Microsoft with OAuth, to Gmail and iCloud with an app password, and to QQ Mail, 163 and 126 with an authorization code.
+<details>
+<summary>Mail sign-in, languages and appearance</summary>
 
-## Build
+- **ElyMail sign-in:** Microsoft uses OAuth; Gmail and iCloud use an app password; QQ Mail, 163 and 126 use an authorization code. Network traffic follows the system proxy.
+- **Languages:** English and Simplified Chinese are proofread sources; Spanish, French, German, Japanese, Korean and Vietnamese ship as Preview translations.
+- **Appearance:** Six built-in themes (default `Ely`, follows Omarchy when selected) with a `#252525` dark surface. Document, sheet, slide and PDF pages keep file colours while surrounding chrome follows light or dark mode.
 
-Install Rust with [rustup](https://rustup.rs) (`rust-toolchain.toml` pins the version), then the system packages. Every system also needs Git, Python 3, curl, Node.js 22.18 or newer (the first to run the site's TypeScript tests unflagged) and pnpm (`check.sh` and the site use the last two).
+</details>
 
-- macOS: Xcode (gpui compiles its shaders when the app starts, so the separate Metal toolchain is not needed); then `brew install cmake ninja pkg-config openssl make gnu-sed bison flex gettext autoconf automake node pnpm bash` for LibreOffice, MuPDF and the checks, run from a shell with Homebrew on its `PATH` (`build-libreoffice.sh` puts Homebrew's GNU make, sed, bison, flex and gettext first; the scripts need bash 5, since macOS's own bash 3.2 exits 0 after a `set -u` abort). Apple silicon links MuPDF against Homebrew's OpenSSL, found through `pkg-config`; Intel uses `scripts/build-openssl.sh`, as Linux does. The Intel release runs under Rosetta with an x86_64 bash 5 that `scripts/build-bash.sh` builds into `~/ely-share/bash-x86_64`.
-- Windows: Visual Studio 2022 with the C++ workload (MSVC, a Windows SDK and CMake with Ninja) and clang-cl, from its "C++ Clang tools" component or LLVM in `C:\Program Files\LLVM` (LibreOffice builds Skia with it); gpui compiles its shaders with the SDK's `fxc.exe`. Git for Windows supplies bash and curl; run the scripts from its bash. MuPDF links a static OpenSSL from vcpkg in `engines/vcpkg`: `git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg`, then `engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics` and `engines/vcpkg/vcpkg install openssl:x64-windows-static`. `scripts/build-git.sh` fetches MinGit on Windows rather than building Git. LibreOffice builds under Cygwin in `C:\cygwin64` (`ELY_CYGWIN` elsewhere) with autoconf, automake and LibreOffice's GNU make in `/opt/lo/bin`, as its [Windows build guide](https://wiki.documentfoundation.org/Development/BuildingOnWindows) sets up.
-- Linux, one line per family, then pnpm. The engines build inside `packaging/linux/container.sh`, hence Docker. Ubuntu's own Node.js is too old, so Node.js 22 comes from NodeSource:
+## Local files. Native speed.
+
+- **Works with the network off.** Every app launches offline without sign-in. Document recovery points and local search stay on disk in your data folder.
+- **Isolated document engines.** LibreOfficeKit and MuPDF run in dedicated per-user worker processes over local sockets or named pipes, keeping crashes and heavy rendering off the UI thread.
+- **Command line editing.** Edit open documents in place with `ely-doc`, `ely-table`, `ely-show` and `ely-mark` — each edit is a single undo step and leaves your cursor and selection untouched. See [docs/help.md](docs/help.md).
+- **Experimental R macros.** ElyTable can run local `Rscript` macros on a selected range, including values, header formatting and column widths. See [docs/r-macros.md](docs/r-macros.md).
+
+## Download
+
+**macOS (Apple silicon & Intel) · Windows x64 · Linux x86_64**
+
+[office.elygpui.com](https://office.elygpui.com) · [GitHub Releases](https://github.com/ELY-Open-Source/ElyOffice/releases/latest)
+
+One installer per platform includes all seven apps (macOS `.pkg`, Windows setup, Linux AppImage, plus `ely-office` deb, rpm, Arch and Nix packages for Debian 11 / Ubuntu 20.04 or newer). macOS builds are signed and notarized. There is no arm64 release for Linux or Windows.
+
+<h3 align="center">Star history</h3>
+
+<p align="center">
+  <a href="https://github.com/ELY-Open-Source/ElyOffice/stargazers">
+    <picture>
+      <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/ELY-Open-Source/ElyOffice/readme-star-history/stars-dark-mobile.svg">
+      <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/ELY-Open-Source/ElyOffice/readme-star-history/stars-light-mobile.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ELY-Open-Source/ElyOffice/readme-star-history/stars-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/ELY-Open-Source/ElyOffice/readme-star-history/stars-light.svg">
+      <img src=".github/assets/star-history/stars-light.svg" width="100%" alt="Ely Office GitHub star history">
+    </picture>
+  </a>
+</p>
+<p align="center"><sub>Public aggregate counts, updated every six hours.</sub></p>
+
+---
+
+## For developers
+
+### Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `apps/` | The eight desktop application binaries |
+| `crates/` | Shared UI, platform, IPC, file handling, LOK, PDF, mail, startup and login crates |
+| `patches/` | Upstream patch series shipped with source (LibreOffice, MuPDF, GPUI) |
+| `packaging/` | macOS, Windows and Linux packaging scripts, `apps.tsv` and `types.tsv` |
+| `site/` | Website (`office.elygpui.com`) and release download worker |
+| `scripts/` | Build, check, dependency and release scripts ([scripts/README.md](scripts/README.md)) |
+| `tests/` | Script tests, engine checks, benchmarks and shared fixtures ([tests/scripts/README.md](tests/scripts/README.md)) |
+| `docs/` | Help, compatibility, QA, decisions, release records and benchmarks |
+
+### Build
+
+Install Rust with [rustup](https://rustup.rs) (`rust-toolchain.toml` pins the version), then install system dependencies. Every system also needs Git, Python 3, curl, Node.js 22.18 or newer (for unflagged TypeScript site tests) and pnpm (`check.sh` and `site/` use both).
+
+Linux packages (one line per family, then pnpm; engines build inside `packaging/linux/container.sh`, which uses Docker):
 
 ```sh
 sudo apt install build-essential pkg-config git curl python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev
@@ -33,7 +112,7 @@ sudo pacman -S --needed base-devel git curl python nodejs npm docker dbus fontco
 sudo npm install -g pnpm
 ```
 
-`scripts/doctor.sh` checks each of these for the system it runs on.
+`scripts/doctor.sh` checks every prerequisite for the current platform:
 
 ```sh
 scripts/doctor.sh                 # toolchain versions
@@ -48,50 +127,48 @@ cargo build -p ely-lok --bins -p ely-pdf-worker
 cargo run -p ely-doc              # or ely-table, ely-show, ely-pdf, ely-mail, ely-tree, ely-mark
 ```
 
-On Linux, run each script after `packaging/linux/container.sh` (as in `packaging/linux/container.sh scripts/build-mupdf.sh`, which is how `scripts/ci.sh` runs them): an AlmaLinux 8 image that keeps the binaries on glibc 2.28. Cargo runs on the host. On Windows, LibreOffice builds under Cygwin and MuPDF with MSBuild.
+<details>
+<summary>Platform build notes (macOS, Windows, Linux container and Microsoft OAuth)</summary>
 
-Microsoft sign-in in ElyMail needs a client ID at build time: put `ELY_MICROSOFT_CLIENT_ID=<id>` in `cred.txt` at the repository root (git ignores it), or set the variable. Without it ElyMail still builds and says Microsoft sign-in is not in this build; `scripts/ci.sh` refuses to build a release without it.
+- **macOS:** Install Xcode (gpui compiles Metal shaders at runtime, so the separate Metal toolchain is not needed), then run `brew install cmake ninja pkg-config openssl make gnu-sed bison flex gettext autoconf automake node pnpm bash` with Homebrew on `PATH` (scripts require bash 5). Apple silicon links MuPDF against Homebrew’s OpenSSL via `pkg-config`; Intel uses `scripts/build-openssl.sh` and builds an x86_64 bash 5 into `~/ely-share/bash-x86_64` via `scripts/build-bash.sh`.
+- **Windows:** Visual Studio 2022 with the C++ workload (MSVC, Windows SDK, CMake, Ninja) and `clang-cl` (from “C++ Clang tools” or LLVM in `C:\Program Files\LLVM`); gpui compiles shaders with `fxc.exe`. Run scripts from Git for Windows bash. MuPDF links static OpenSSL from vcpkg in `engines/vcpkg`: `git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg`, then `engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics` and `engines/vcpkg/vcpkg install openssl:x64-windows-static`. `scripts/build-git.sh` fetches MinGit on Windows. LibreOffice builds under Cygwin in `C:\cygwin64` (`ELY_CYGWIN` elsewhere) per its [Windows build guide](https://wiki.documentfoundation.org/Development/BuildingOnWindows), and MuPDF builds with MSBuild.
+- **Linux container:** Run engine build scripts inside `packaging/linux/container.sh` (for example `packaging/linux/container.sh scripts/build-mupdf.sh`), an AlmaLinux 8 image that keeps binaries on glibc 2.28. Cargo runs on the host.
+- **ElyMail Microsoft sign-in:** Needs a client ID at build time via `ELY_MICROSOFT_CLIENT_ID=<id>` in `cred.txt` (gitignored) or as an environment variable. Local builds still compile without it; `scripts/ci.sh` refuses to build a release without it.
 
-## Experimental R macros
+</details>
 
-ElyTable can run local R macros on a selected range, including values, header
-formatting and column widths. See [docs/r-macros.md](docs/r-macros.md) for
-setup, the small API and its limits. Requires R (Rscript) and a LOK engine
-built with patch 0081.
+<details>
+<summary>Tests and release process</summary>
 
-## Release
+- **Tests:** Run `cargo test --workspace`, script checks in [tests/scripts/README.md](tests/scripts/README.md), benchmarks (`tests/perf/bench.py`, `tests/perf/folder-search.rs`), first-open records (`tests/perf/firsts.py`), idle engine checks (`tests/perf/idle.py`) and load tests (`tests/perf/load.py`, `tests/perf/pdfs.py`, on Linux via `tests/perf/linux.sh`). See [docs/qa.md](docs/qa.md), [docs/test-map.md](docs/test-map.md) and [docs/compatibility.md](docs/compatibility.md#已知限制).
+- **Release:** Pushing a `v*` tag triggers `.github/workflows/release.yml` across four independent self-hosted jobs (macOS arm64, macOS Intel under Rosetta, Windows x64, Linux x86_64 in the AlmaLinux 8 container). Each job runs `scripts/ci.sh` with [huacnlee/cargo](https://huacnlee.github.io/cargo/) and checks release gates (`scripts/release-gate.py`, `tests/perf/baseline.py`, `pr.yml` status and `scripts/release-tests.sh`) before packaging, signing and uploading installers and update manifests.
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, four jobs that wait for no other, all on our own machines. Each job first checks the gates and builds nothing if one fails: the release notes hold only New and Fixes, and the release record `docs/releases/<version>.md` states how many fixes were not reviewed again and why a release comes less than seven days after the last (`scripts/release-gate.py`); `docs/perf/` holds this version's benchmark for the system and its first opens after install (and, on Windows, after reboot), with a reason for each case over 30% slower (`tests/perf/baseline.py`); `pr.yml` passed on the tagged commit; the host's cargo, and the container's on Linux, is [huacnlee/cargo](https://huacnlee.github.io/cargo/). Self-hosted runners build macOS (arm64, and Intel under Rosetta), Windows x64 and Linux x86_64 (in the AlmaLinux 8 container on an Omarchy host) with `scripts/ci.sh`; there is no arm64 release for Linux or Windows. Each job uploads its packages and update manifests; x86_64 Linux alone uploads the source archives. The Linux job also builds `ely-office`, one deb, rpm and Arch package that holds every app and one copy of the LibreOffice kernel for ElyDoc, ElyTable and ElyShow (`packaging/linux/bundle.sh`). macOS builds are signed and notarized.
+</details>
 
-## Tests
+### Documents
 
-The test report is [docs/qa.md](docs/qa.md): what proves each of PRD's QA-01 to QA-28 today, and what is missing. [docs/test-map.md](docs/test-map.md) lists each PRD item's tasks and the tests that cover it. Known limitations are in [docs/compatibility.md](docs/compatibility.md#已知限制).
-
-`cargo test --workspace`; the script tests in `tests/scripts`, listed in its README (the window tests need macOS Accessibility permission; Linux tests run in containers); the benchmarks `tests/perf/bench.py` and `tests/perf/folder-search.rs`; the first opens of the installed apps `tests/perf/firsts.py install` and `reboot` (on Windows it records Microsoft Office's beside them, ungated); the idle engines `tests/perf/idle.py` (no CPU in ten minutes, memory within a tenth of `tests/perf/idle.json`; part of `scripts/release-tests.sh`); the load tests `tests/perf/load.py` (many large documents open and edited at once, the command line editing the one being typed in) and `tests/perf/pdfs.py`, on Linux through `tests/perf/linux.sh`.
-
-## Documents
-
-| | |
+| Document | Purpose |
 | --- | --- |
-| `PRD.md` | Requirements |
-| `agents.md` | Stack, rules and commands; the single source of truth |
-| `tests/scripts/README.md` | Each test script: what it checks and what it needs |
-| `tests/fixtures/README.md` | Each shared test sample |
-| `tasks/TASKS.md` | Progress |
-| `docs/decisions.md` | Decision log, by date |
-| `docs/help.md` | Help: opening and saving, panels, recovery, offline limits, repositories, mail |
-| `patches/UPSTREAM.md` | The patches that fix upstream defects and could go upstream |
-| `docs/compatibility.md` | Compatibility list and known limitations: each app section last verified for 0.1.11; Office on the web opened 30 Ely-saved files and 18 large, odd and extreme ones at 0.1.15 |
-| `docs/qa.md` | Test report: the evidence for each of QA-01 to QA-28 |
-| `docs/test-map.md` | Each PRD item's tasks and tests (`scripts/test-map.py`) |
-| `docs/gaps.md` | What the component library lacks and where Ely builds it |
-| `scripts/README.md` | Every script: build, check, package, release |
-| `docs/accessibility.md` | Accessibility and language review |
-| `docs/perf/` | Benchmark records |
-| `docs/licenses.md` | Licences and sources |
-| `docs/acceptance.md` | Audit acceptance: each item, its task and its last review |
-| `CONTRIBUTING.md` | Opening a pull request |
+| [PRD.md](PRD.md) | Product requirements |
+| [AGENTS.md](AGENTS.md) | Stack, rules and commands; single source of truth |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Opening a pull request |
+| [docs/help.md](docs/help.md) | User help: files, panels, recovery, CLI, mail and Git |
+| [docs/compatibility.md](docs/compatibility.md) | Format compatibility and known limitations |
+| [docs/r-macros.md](docs/r-macros.md) | Experimental R macros in ElyTable |
+| [docs/qa.md](docs/qa.md) | QA report covering QA-01 to QA-28 |
+| [docs/test-map.md](docs/test-map.md) | PRD items mapped to tasks and tests |
+| [docs/accessibility.md](docs/accessibility.md) | Accessibility and language review |
+| [docs/decisions.md](docs/decisions.md) | Decision log by date |
+| [docs/gaps.md](docs/gaps.md) | Component library gaps built in-repo |
+| [docs/acceptance.md](docs/acceptance.md) | Audit acceptance record |
+| [docs/perf/](docs/perf/) | Benchmark records |
+| [docs/licenses.md](docs/licenses.md) | Licences and upstream sources |
+| [patches/UPSTREAM.md](patches/UPSTREAM.md) | Upstreamable patches |
+| [scripts/README.md](scripts/README.md) | Build, check, package and release scripts |
+| [tests/scripts/README.md](tests/scripts/README.md) | Test scripts and prerequisites |
+| [tests/fixtures/README.md](tests/fixtures/README.md) | Shared test fixtures |
+| [tasks/TASKS.md](tasks/TASKS.md) | Task progress |
 
 ## Licence
 
-MIT (`LICENSE`). Third-party components keep their own licences; see `docs/licenses.md`.
+MIT ([LICENSE](LICENSE)). Third-party components keep their own licences; see [docs/licenses.md](docs/licenses.md).

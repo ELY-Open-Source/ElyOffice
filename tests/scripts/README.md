@@ -120,6 +120,7 @@ tests/scripts/ooxml.py <用例> <文件>  不经 LibreOffice 读 DOCX、XLSX、P
 tests/office/compare.ps1 目录   本机 Microsoft Office 经 COM 写出大而复杂的 DOCX、XLSX、PPTX，Ely 内核打开、写入、另存，新引擎重开核对；Office 读回两份，比内容摘要（文字、公式与重算的值、批注、备注、域的目标、动画，Word 更新域后每页的起始），不符即失败（已知差异钉住前后值；须 ELY_LOK_DIR，只在 Windows）
 tests/scripts/deny-rules.sh    deny.sh：列着的重复组过、多余或无着落的 skip 败、去掉的旧版回来败（临时 crate）
 tests/scripts/panics-rules.sh  panics.py：调用方不设 `CARGO_CHECK_SHARED_DEPS` 也过（clippy 由它自设），编不过的代码报出编译器的错与位置，列着的过、测试模块与 build.rs 不算、新处、增多、消失、无理由皆败（临时 crate）
+tests/scripts/star-history.test.mjs  `node --test` 单测：update-star-history.mjs 的历史校验、当日覆写/追加、单调三次曲线与四张 SVG 生成
 cd site && pnpm test && pnpm e2e   官网单测（几何、道路连通；更新日志与 git 的 v* 标签一一对应，每次发布加 `site/changelog/<版本>.md` 并部署；命令行页含各应用 USAGE 的每条命令）与 Playwright 端到端（悬停、聚焦、按压、命中归属）
 cd site/video/scenes && npm run verify   发布视频：群像与离场两个渲染器在切场处屏幕角点一致，离场全程各屏播自己的录屏帧（真页面渲染）
 ```
