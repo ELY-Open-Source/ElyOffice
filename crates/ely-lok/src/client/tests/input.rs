@@ -180,6 +180,31 @@ fn the_cursor_and_selection_arrive_in_twips() {
 }
 
 #[test]
+fn closing_another_workbook_leaves_this_ones_copy_working() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = super::sheet::open_sheet();
+    let other = dir.path().join("b.fods");
+    write(&other, FODS);
+    let other = worker.load(&crate::file_url(&other)).expect("b loads");
+    worker.run(&doc, "cell.set", &["S!B1", "after b"]).expect("B1 set");
+    // A1 copied first: its clipboard stays on this view.
+    worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+    assert!(!worker.copy(&doc).expect("copy runs").is_empty(), "the first copy");
+    worker.close_doc(other).expect("b closes");
+    worker.run(&doc, "cell.goto", &["B1"]).expect("B1");
+    let flavors = worker.copy(&doc).expect("copy runs after b closed");
+    let text = flavors.iter().find(|(name, _)| name == "text/plain;charset=utf-8").map(|(_, data)| data.clone());
+    let text = text.expect("a text flavor");
+    assert_eq!(String::from_utf8_lossy(&text).trim(), "after b", "this copy, not the first");
+    worker.run(&doc, "cell.goto", &["C1"]).expect("C1");
+    worker.paste(&doc, "text/plain;charset=utf-8", &text).expect("the copy pastes");
+    assert_eq!(super::analysis::cells(&mut worker, &doc, "C1").trim(), "after b");
+}
+
+#[test]
 fn copy_gives_text_and_html_and_paste_takes_html() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");

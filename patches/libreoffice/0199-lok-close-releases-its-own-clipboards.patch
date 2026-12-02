@@ -1,0 +1,62 @@
+From: Ely Office
+Subject: LOK: closing a document releases only its own views' clipboards
+
+doc_destroy called releaseClipboardForView(-1), which empties the whole
+clipboard factory table. A document still open in the same process kept
+its view's old clipboard object: Calc's copy wrote into that object while
+getClipboard fetched a fresh, empty one from the factory, so every copy in
+the remaining document came back empty until a paste forced a new one
+(Ely R27.68). The closing document now releases the clipboards of its own
+views only, and the factory no longer reads a negative view id as "clear
+all", so destroyView(-1) cannot empty another document's clipboard either.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -2675,11 +2675,15 @@
+ 
+     SolarMutexGuard aGuard;
+ 
++    LibLODocument_Impl *pDocument = static_cast<LibLODocument_Impl*>(pThis);
+ #ifndef IOS
+-    LOKClipboardFactory::releaseClipboardForView(-1);
++    // Only this document's views: another one's keeps its clipboard.
++    std::vector<int> aViews(SfxLokHelper::getViewsCount(pDocument->mnDocumentId));
++    if (!aViews.empty() && SfxLokHelper::getViewIds(pDocument->mnDocumentId, aViews.data(), aViews.size()))
++        for (const int nView : aViews)
++            LOKClipboardFactory::releaseClipboardForView(nView);
+ #endif
+ 
+-    LibLODocument_Impl *pDocument = static_cast<LibLODocument_Impl*>(pThis);
+     delete pDocument;
+ }
+ 
+diff --git a/desktop/source/lib/lokclipboard.cxx b/desktop/source/lib/lokclipboard.cxx
+--- a/desktop/source/lib/lokclipboard.cxx
++++ b/desktop/source/lib/lokclipboard.cxx
+@@ -51,12 +51,7 @@
+     osl::MutexGuard aGuard(gMutex);
+ 
+     auto& gClipboards = getClipboards();
+-    if (nViewId < 0) // clear all
+-    {
+-        gClipboards.get()->clear();
+-        SAL_INFO("lok", "Released all clipboards on doc destroy\n");
+-    }
+-    else if (gClipboards.get())
++    if (gClipboards.get())
+     {
+         auto it = gClipboards.get()->find(nViewId);
+         if (it != gClipboards.get()->end())
+diff --git a/desktop/source/lib/lokclipboard.hxx b/desktop/source/lib/lokclipboard.hxx
+--- a/desktop/source/lib/lokclipboard.hxx
++++ b/desktop/source/lib/lokclipboard.hxx
+@@ -107,7 +107,7 @@
+     /// Fetch clipboard from the global pool.
+     static rtl::Reference<LOKClipboard> getClipboardForCurView();
+ 
+-    /// Release a clipboard before its document dies, nViewId of -1 clears all.
++    /// Release view nViewId's clipboard before the view dies.
+     static void releaseClipboardForView(int nViewId);
+ };
+ 
