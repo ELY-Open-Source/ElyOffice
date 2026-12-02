@@ -1,0 +1,65 @@
+From: Ely Office
+Subject: LOK: Impress gives one slide's hash
+
+ElyShow's slideshow and its effect and transition previews read
+getPresentationInfo before each slide's layers, which builds every
+slide's transitions, notes and animations, only to take one slide's
+hash; it held the worker and grew with the deck. Thumbnails do not
+use this path. .uno:ElySlideHash?part=N gives normal slide N's hash
+in any view, as createSlideRenderer checks it; nothing unless N is
+plain digits within the slides (Ely R27.58).
+
+--- a/sd/source/ui/unoidl/unomodel.cxx
++++ b/sd/source/ui/unoidl/unomodel.cxx
+@@ -93,6 +93,7 @@
+ #include <svx/svdoutl.hxx>
+ #include <o3tl/any.hxx>
+ #include <o3tl/safeint.hxx>
++#include <algorithm>
+ #include <o3tl/string_view.hxx>
+ #include <o3tl/test_info.hxx>
+ #include <o3tl/unit_conversion.hxx>
+@@ -2079,7 +2080,8 @@
+            || rCommand == u"SlideNotes" || rCommand == u"SlideTransition"
+            || rCommand == u"SlideAnimations" || rCommand == u"SlideMedia"
+            || rCommand == u"SlideShow" || rCommand == u"SlideCheck"
+-           || rCommand == u"ElySlides" || rCommand == u"ElySlideIds";
++           || rCommand == u"ElySlides" || rCommand == u"ElySlideIds"
++           || rCommand == u"ElySlideHash";
+ }
+ 
+ namespace
+@@ -2443,6 +2445,21 @@
+         rJson.putSimpleValue(OUString::number(rDoc.GetSdPage(i, PageKind::Standard)->GetUniqueID()));
+ }
+ 
++/// Normal slide `part`'s hash, in any view.
++void lcl_ElySlideHash(::tools::JsonWriter& rJson, SdDrawDocument& rDoc, std::string_view rCommand)
++{
++    std::string_view aPart = rCommand.substr(std::string_view(".uno:ElySlideHash?part=").size());
++    if (aPart.empty() || aPart.size() > 5
++        || !std::all_of(aPart.begin(), aPart.end(), [](char c) { return c >= '0' && c <= '9'; }))
++        return;
++    sal_Int32 nPart = o3tl::toInt32(aPart);
++    if (nPart >= rDoc.GetSdPageCount(PageKind::Standard))
++        return;
++    // Hashed as createSlideRenderer checks it.
++    SdGenericDrawPage* pSlide = rDoc.getUnoModel()->getSdDrawPages()->getDrawPageByIndex(nPart);
++    rJson.put("hash", GetInterfaceHash(cppu::getXWeak(pSlide)));
++}
++
+ /// The shown slide's objects, selection, guides and snapping.
+ void lcl_SlideObjects(::tools::JsonWriter& rJson, sd::DrawViewShell& rShell)
+ {
+@@ -2535,6 +2552,11 @@
+         lcl_ElySlideIds(rJsonWriter, *mpDoc);
+         return;
+     }
++    if (o3tl::starts_with(rCommand, ".uno:ElySlideHash?part="))
++    {
++        lcl_ElySlideHash(rJsonWriter, *mpDoc, rCommand);
++        return;
++    }
+     if (rCommand == ".uno:SlideCheck")
+     {
+         lcl_SlideCheck(rJsonWriter, *mpDoc);

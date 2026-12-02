@@ -24,13 +24,6 @@ fn owned(raw: *mut c_char) -> io::Result<String> {
 }
 
 impl Document {
-    /// The slideshow's slides, transitions and animations as JSON.
-    pub fn presentation_info(&self) -> io::Result<String> {
-        let class = unsafe { (*self.doc).class };
-        type F = unsafe extern "C" fn(*mut Doc) -> *mut c_char;
-        owned(call!(class, 74, F, self.doc))
-    }
-
     /// Slide `part`'s layers at about `pixels`; gives the size used.
     pub fn slide_layers(
         &self,

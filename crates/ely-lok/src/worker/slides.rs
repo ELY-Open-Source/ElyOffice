@@ -37,12 +37,9 @@ pub(super) fn slide_layers(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         return Err(bad("bad size"));
     };
     with_doc(id, |doc| {
-        let info: serde_json::Value =
-            serde_json::from_str(&doc.presentation_info()?).map_err(io::Error::other)?;
-        let slide = usize::try_from(part).ok().and_then(|at| info["slides"].get(at));
-        let hash = slide
-            .and_then(|slide| slide["hash"].as_str())
-            .ok_or_else(|| bad("no such slide"))?;
+        let info: serde_json::Value = serde_json::from_str(&doc.command_values(&format!(".uno:ElySlideHash?part={part}"))?)
+            .map_err(io::Error::other)?;
+        let hash = info["hash"].as_str().ok_or_else(|| bad("no such slide"))?;
         let ((width, height), layers) = doc.slide_layers((part, hash), (width, height), LAYER_MEMORY)?;
         let mut body = Pack::new()
             .u64(u64::from(width))

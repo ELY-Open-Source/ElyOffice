@@ -93,6 +93,20 @@ fn field_text_lands_where_its_placeholder_is() {
 }
 
 #[test]
+fn a_slide_draws_by_number_also_in_the_master_view() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open_fields();
+    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    let layers = doc.slide_layers(&mut worker, 1, (480, 270)).expect("slide two");
+    assert_eq!(layers.list.len(), 3, "background, then footer and number");
+    let past = doc.slide_layers(&mut worker, 3, (480, 270)).err().expect("no slide four");
+    assert!(past.to_string().contains("no such slide"), "{past}");
+}
+
+#[test]
 fn a_pptx_keeps_notes_motion_and_media_editable() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
