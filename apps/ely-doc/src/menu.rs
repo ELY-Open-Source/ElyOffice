@@ -46,6 +46,7 @@ pub enum Pick {
     Back,
     Backward,
     Caption,
+    Crop,
 }
 
 const TABLE: &[Entry<Pick>] = &[
@@ -76,6 +77,7 @@ const FRAME: &[Entry<Pick>] = &[
     Entry::Sub("office.menu.front", &[Pick::Front, Pick::Forward]),
     Entry::Sub("office.menu.back", &[Pick::Back, Pick::Backward]),
     Entry::Line,
+    Entry::Row(Pick::Crop),
     Entry::Row(Pick::Caption),
     Entry::Row(Pick::Comment),
 ];
@@ -111,6 +113,7 @@ impl menu::Pick for Pick {
             Pick::Back => ("office.menu.back", ".uno:SendToBack"),
             Pick::Backward => ("office.menu.backward", ".uno:ObjectBackOne"),
             Pick::Caption => ("doc.menu.caption", ".uno:InsertCaptionDialog"),
+            Pick::Crop => ("doc.props.crop", ".uno:Crop"),
         }
     }
 }
@@ -182,6 +185,7 @@ impl Docs {
             Pick::Forward => ("image.forward", &[]),
             Pick::Back => ("image.back", &[]),
             Pick::Backward => ("image.backward", &[]),
+            Pick::Crop => ("image.crop", &[]),
         };
         self.run_active(id, values, cx);
     }

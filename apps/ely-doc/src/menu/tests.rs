@@ -121,6 +121,47 @@ fn link_follows_the_kernel_flag() {
 }
 
 #[test]
+fn a_right_click_on_a_picture_offers_cut_and_crop() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+    });
+    blank(&mut cx, &docs);
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(300, 200, image::Rgba([0, 0, 255, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("the png encodes");
+    let image = dir.path().join("blue.png");
+    std::fs::write(&image, png).expect("the png writes");
+    let url = ely_lok::file_url(&image);
+    cx.update(|app| docs.update(app, |docs, cx| docs.run_active("image.insert", &[&url], cx)));
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    settle(&cx, |app| view.read(app).graphic().is_some());
+    let window = cx.add_window(|_, _| Host(docs.clone(), view.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    frames(&mut shown);
+    let at = shown.update(|_, app| {
+        let view = view.read(app);
+        let (x, y, w, h) = view.graphic().expect("selected");
+        view.place((x + w / 2, y + h / 2)) + view.origin()
+    });
+    right_click(&mut shown, &docs, at, Target::Frame);
+    let on = |shown: &mut VisualTestContext, pick: Pick| {
+        shown.update(|_, app| pick.on(&docs.read(app).offer.as_ref().expect("an offer").what))
+    };
+    assert!(on(&mut shown, Pick::Crop), "the picture crops");
+    assert!(on(&mut shown, Pick::Cut), "the picture cuts");
+    let rows = super::FRAME.iter().filter(|entry| matches!(entry, super::Entry::Row(Pick::Crop))).count();
+    assert_eq!(rows, 1, "the picture menu lists Crop");
+}
+
+#[test]
 fn a_misspelled_word_offers_suggestions() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

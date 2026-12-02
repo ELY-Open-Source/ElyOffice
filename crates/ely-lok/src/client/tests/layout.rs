@@ -402,3 +402,23 @@ fn a_section_keeps_its_own_page_style() {
         "the first section keeps no footer"
     );
 }
+
+#[test]
+fn a_selected_picture_copies_and_cuts() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    let blue = png(dir.path(), "blue.png", [0, 0, 255, 255]);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "image.insert", &[&blue]);
+    pause(&mut worker, &doc);
+    let flavors = worker.copy(&doc).expect("copies");
+    assert!(flavors.iter().any(|(mime, data)| mime == "image/png" && !data.is_empty()), "the picture goes out");
+    worker.cut(&doc).expect("cuts");
+    let text = saved(&dir, &mut worker, &doc, "cut.fodt");
+    assert_eq!(text.matches("<draw:frame").count(), 0, "the cut takes it");
+    let again = worker.cut(&doc).expect_err("nothing is left to cut");
+    assert!(again.to_string().contains("the cut removed nothing"), "{again}");
+}

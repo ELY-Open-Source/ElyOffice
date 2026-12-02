@@ -144,6 +144,7 @@ pub struct LokView {
     handle_size: Pixels,
     states: states::States,
     graphic: Option<Rect>,
+    cropping: bool,
     review: u64,
     /// Commented words and the wash over each.
     notes: Vec<(Rect, gpui::Hsla)>,
@@ -263,6 +264,7 @@ impl LokView {
             handle_size: px(6.0),
             states: Default::default(),
             graphic: None,
+            cropping: false,
             review: 0,
             notes: Vec::new(),
             tips: Vec::new(),
@@ -436,6 +438,10 @@ impl LokView {
         self.cell = batch.cell;
         self.completion.reported(batch.revision);
         self.graphic = batch.graphic;
+        if self.cropping != batch.cropping {
+            log::info!("lok: crop mode {}", batch.cropping);
+        }
+        self.cropping = batch.cropping;
         self.read_borders(batch.table, batch.revision);
         self.review = batch.review;
         self.search = (batch.searched, batch.found);

@@ -179,13 +179,15 @@ impl Render for LokView {
                                     BorderStyle::Solid,
                                 ));
                             }
-                            if let Some((frame, handles)) = painted.frame {
-                                window.paint_quad(outline(frame, frame_color, BorderStyle::Solid));
+                            if let Some((frame, handles, cropping)) = painted.frame {
+                                // Crop mode: dashed frame, solid handles.
+                                let style = if cropping { BorderStyle::Dashed } else { BorderStyle::Solid };
+                                window.paint_quad(outline(frame, frame_color, style));
                                 for handle in handles {
                                     window.paint_quad(quad(
                                         handle,
                                         Corners::default(),
-                                        handle_fill,
+                                        if cropping { frame_color } else { handle_fill },
                                         Edges::all(px(1.0)),
                                         frame_color,
                                         BorderStyle::Solid,
@@ -259,7 +261,7 @@ pub(super) struct Painted {
     /// A spreadsheet's cell cursor.
     pub(super) cell: Option<Bounds<Pixels>>,
     /// The selected object's frame and handle squares.
-    pub(super) frame: Option<(Bounds<Pixels>, Vec<Bounds<Pixels>>)>,
+    pub(super) frame: Option<(Bounds<Pixels>, Vec<Bounds<Pixels>>, bool)>,
     /// The references of a formula being typed.
     pub(super) marks: Vec<(Bounds<Pixels>, gpui::Hsla)>,
     /// A held table border's guide line.
@@ -421,7 +423,7 @@ impl LokView {
                     size: size(self.handle_size, self.handle_size),
                 })
                 .collect();
-            (rect(frame), squares)
+            (rect(frame), squares, self.cropping)
         });
         Painted {
             pages,

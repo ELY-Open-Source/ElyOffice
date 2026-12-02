@@ -313,14 +313,25 @@ pub fn stop_all(docs: &HashMap<u64, Document>) {
 
 /// The current generation of `id`.
 pub fn generation(id: u64) -> u64 {
-    slots().lock().expect("the events lock").get(&id).map_or(0, |slot| slot.batch.generation)
+    batch(id, |batch| batch.map_or(0, |batch| batch.generation))
 }
 
 /// Whether `id` shows a selection, object or caret.
 pub fn picked(id: u64) -> bool {
-    let slots = slots().lock().expect("the events lock");
-    let Some(batch) = slots.get(&id).map(|slot| &slot.batch) else { return false };
-    batch.graphic.is_some() || !batch.selection.is_empty() || batch.cursor_visible && batch.cursor.is_some()
+    batch(id, |batch| {
+        batch.is_some_and(|batch| {
+            batch.graphic.is_some() || !batch.selection.is_empty() || batch.cursor_visible && batch.cursor.is_some()
+        })
+    })
+}
+
+/// Whether `id` has an object selected.
+pub fn graphic(id: u64) -> bool {
+    batch(id, |batch| batch.is_some_and(|batch| batch.graphic.is_some()))
+}
+
+fn batch<T>(id: u64, read: impl FnOnce(Option<&Events>) -> T) -> T {
+    read(slots().lock().expect("the events lock").get(&id).map(|slot| &slot.batch))
 }
 
 /// Blocks until documents have unpushed events.

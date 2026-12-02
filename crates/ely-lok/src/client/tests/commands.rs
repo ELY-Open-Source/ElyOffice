@@ -158,6 +158,8 @@ fn unmapped_commands_and_lists_are_refused() {
             .is_err(),
         "the worker refuses unmapped names"
     );
+    // Cut writes the clipboard first, so never a command.
+    assert!(!crate::commands::COMMANDS.iter().flat_map(|group| group.iter()).any(|c| c.uno == ".uno:Cut"), "no command cuts");
     assert!(
         worker
             .request(tag::POST_UNO, &raw("format.size", "junk"))

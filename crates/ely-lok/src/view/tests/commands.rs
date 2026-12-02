@@ -162,6 +162,33 @@ fn a_handle_drag_resizes_the_selected_image() {
 }
 
 #[test]
+fn crop_mode_reaches_the_view() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let cx = TestAppContext::single();
+    let (view, _) = cx.update(|app| live_view(app, &install));
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(300, 200, image::Rgba([0, 0, 255, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("the png encodes");
+    let path = dir.path().join("blue.png");
+    std::fs::write(&path, png).expect("the png writes");
+    let url = crate::file_url(&path);
+    cx.update(|app| view.update(app, |view, _| view.run("image.insert", &[&url])))
+        .expect("the insert queues");
+    assert!(settle(&cx, |app| view.read(app).graphic.is_some()), "the image is selected");
+    assert!(!cx.update(|app| view.read(app).cropping), "not cropping yet");
+    // Lets the kernel settle the selection, as a person does.
+    let settled = std::time::Instant::now() + std::time::Duration::from_millis(500);
+    settle(&cx, |_| std::time::Instant::now() >= settled);
+    cx.update(|app| view.update(app, |view, _| view.run("image.crop", &[]))).expect("the crop queues");
+    assert!(settle(&cx, |app| view.read(app).cropping), "the view knows crop mode");
+}
+
+#[test]
 fn a_write_counts_only_if_it_says_it_wrote() {
     let Some(install) = crate::client::tests::install() else {
         eprintln!("SKIP: no pinned LOK build");

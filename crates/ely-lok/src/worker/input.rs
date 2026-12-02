@@ -344,7 +344,8 @@ pub(super) fn values(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 pub(super) fn copy(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     let entries = with_doc(id, |doc| {
-        if doc.selection_type() == 0 {
+        // A picture reads as no selection.
+        if doc.selection_type() == 0 && !crate::events::graphic(id) {
             return Ok(Vec::new());
         }
         doc.post_uno(".uno:Copy", None)?;
@@ -373,13 +374,22 @@ pub(super) fn copy(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         .bytes())
 }
 
-/// Cuts the selection; a selection left behind is an error.
+/// Cuts the selection; cutting nothing is an error.
 pub(super) fn cut(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     with_doc(id, |doc| {
-        doc.post_uno(".uno:Cut", None)?;
+        // Text must go; an object needs an undo step.
         if doc.selection_type() != 0 {
-            return Err(io::Error::other("the selection survived the cut"));
+            doc.post_uno(".uno:Cut", None)?;
+            if doc.selection_type() != 0 {
+                return Err(io::Error::other("the selection survived the cut"));
+            }
+            return Ok(());
+        }
+        let before = undo_entries(doc)?;
+        doc.post_uno(".uno:Cut", None)?;
+        if new_steps(&before, &undo_entries(doc)?) == 0 {
+            return Err(io::Error::other("the cut removed nothing"));
         }
         Ok(())
     })??;
