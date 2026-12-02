@@ -1,4 +1,4 @@
-//! The first-line indent counts CJK characters (#76).
+//! The first-line indent counts CJK characters (#76, #184).
 
 use super::input::{open, saved};
 use super::*;
@@ -15,6 +15,7 @@ const MOD1: i32 = 0x2000;
 const HOME: i32 = 1028;
 const DOWN: i32 = 1024;
 const RIGHT: i32 = 1027;
+const END: i32 = 1029;
 
 fn state<'a>(seen: &'a Events, uno: &str) -> Option<&'a str> {
     seen.states.iter().rev().find(|(name, _)| name == uno).map(|(_, value)| value.as_str())
@@ -85,6 +86,48 @@ fn a_value_sent_again_after_a_mixed_state_arrives() {
     reach(&mut worker, "edit.undo", &[], crate::MIXED);
     // The same value as before the mixed state.
     reach(&mut worker, "edit.redo", &[], "-150,ic");
+}
+
+#[test]
+fn a_zero_character_indent_keeps_the_list_level_s_hanging_indent() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/list-indent.docx");
+    let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
+    let flat = saved(&dir, &mut worker, &doc, "list.fodt");
+    let firsts = first_lines(&flat);
+    // Zero-count items keep no first line of their own (#184).
+    assert_eq!(firsts[1..5], [None, None, None, None], "the zero-count items");
+    // Body, level 9, is not numbered: the style's indent stays.
+    assert_eq!(firsts[5].as_deref(), Some(r#"fo:text-indent="0.2917in""#));
+    // Style numbering, base right indent: as before 0201.
+    assert_eq!(firsts[6].as_deref(), Some(r#"fo:text-indent="0.2917in""#));
+    // Equal texts: line ends differ as text starts.
+    click(&mut worker, &doc, 150, 150);
+    let mut ends = vec![cursor_after(&mut worker, &doc, &[MOD1 | HOME, END]).0];
+    for _ in 1..6 {
+        ends.push(cursor_after(&mut worker, &doc, &[DOWN, END]).0);
+    }
+    // Word's starts from the files: 420, 425, 567, 569.
+    for (name, at, want) in [("Alpha", ends[0], 149), ("Beta", ends[1], 147), ("Zero", ends[2], 5)] {
+        assert!((at - ends[5] - want).abs() <= 3, "{name} ends {} twips past Body, not {want}", at - ends[5]);
+    }
+}
+
+/// Each paragraph's own first-line indent, in order.
+fn first_lines(flat: &str) -> Vec<Option<String>> {
+    flat.split("<text:p text:style-name=\"").skip(1).map(|rest| {
+        let name = &rest[..rest.find('"').expect("the name ends")];
+        let style = flat.split("<style:style style:name=\"").find(|at| at.starts_with(&format!("{name}\""))).expect("its style");
+        if style[..=style.find('>').expect("the tag ends")].ends_with("/>") {
+            return None;
+        }
+        let props = &style[..style.find("</style:style>").expect("the style ends")];
+        props.split_whitespace().find(|part| part.starts_with("fo:text-indent=") || part.starts_with("loext:text-indent=")).map(|part| part.trim_end_matches("/>").to_string())
+    }).collect()
 }
 
 /// One empty paragraph at 22 pt, as #152 set it.

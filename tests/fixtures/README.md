@@ -23,6 +23,7 @@
 - office/alias.ttf：DejaVu Sans 截到 ASCII、改名的字体，家族名英文为 Ely Alias Sans、简体中文为“别名黑体”（DejaVu 的许可要求改过的字体换名），由同目录 make-alias.py 以 DejaVuSans.ttf 生成；Linux 的字体测试把它放进 worker 配置目录的 `user/fonts`
 - ui/gap.ttf：alias.ttf 加一个 em 的行距（hhea 与 typo 的 lineGap，去掉 USE_TYPO_METRICS），改名 Ely Gap Sans，由同目录 make-gap.py 生成；`crates/ely-ui/tests/line_gap.rs` 用它核对一行的上下伸部不含行距
 - office/word.docx：Gitea #9 的 Word EQ 域（分数、根号、`\SU`、`\CO2`、读不通的域、`\s\do` 带与不带降低量、两个带 Word 缓存结果的域）与随所在运行降低的图片，手写
+- office/list-indent.docx：照 #184 附件的编号：段落样式首行缩进两字符（`firstLineChars="200" firstLine="420"`），列表第一级 425/425、第二级 567/567，10.5 磅，兼容模式 15、默认制表位 420；各项文字皆为“Item”，依次为 Alpha、Beta、Zero、Bare、Styled、Body、Ruled（经样式 ListRight 编号，基样式带右缩进与首行缩进 420）；Alpha 照附件 1.2 带 `left=569 hangingChars=270 hanging=569`，其余只有 `firstLineChars="0"`：Beta 第二级、Zero 第一级、Bare 只给 numId、Styled 级别取自样式、Body 级别 9（不编号），由同目录 make-list-indent.py 生成（#184）
 - office/eq-cached-picture.docx：一个 EQ 分数域，separate 之后是 Word 缓存的图片（red.png），手写
 - office/eq-cached-kinds.docx：十二个 EQ 分数域，separate 之后各是一种 Word 缓存：嵌套的 PAGE、QUOTE 域，DrawingML 文本框与形状，VML 文本框与图片，OMML，换行与制表，链接的 OLE 对象，带范围的批注，脚注与尾注引用；末段另引一个真脚注、一个真尾注；由同目录 make-packages.py 生成
 - show/video.pptx：1 秒的 clip.mp4、其淡入与点击即播放暂停的触发序列（PowerPoint 的写法），由同目录 make-media.py 生成

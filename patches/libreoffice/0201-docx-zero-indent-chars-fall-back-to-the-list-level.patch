@@ -1,0 +1,115 @@
+From: Ely Office
+Subject: DOCX: a zero firstLineChars or hangingChars leaves the list level's indent
+
+A paragraph with direct w:numPr and w:ind w:firstLineChars="0" (or
+w:hangingChars="0") and no w:firstLine or w:hanging took its first-line
+indent from the paragraph style, copied as direct formatting while the
+attributes were read. That value then replaced the list level's hanging
+indent, so such items started further right than their siblings. Word
+reads a zero count as "no count" and keeps the list level's indent.
+
+The attribute handlers no longer pick a value; finishParagraph decides
+once the numbering in effect is known. With direct numbering in effect
+(its level may come from the paragraph style, a missing level is level
+0, level 9 is none) the zero count is dropped and no direct first-line
+indent is set, so the list level's indent applies and follows later level
+changes. Otherwise (no numbering, level 9, numbering via the style,
+numId 0) the inherited value is set as before, ahead of the branches
+that copy list indents, as the attribute handlers did. The copy of list indents
+for paragraph styles with a right margin now also requires direct
+numbering in effect, so a level 9 paragraph no longer takes the tenth
+level's indent (Ely R27.70, #184).
+
+--- a/sw/source/writerfilter/dmapper/DomainMapper.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper.cxx
+@@ -720,11 +720,6 @@
+                     nFallback = ConversionHelper::convertTwipToMm100_Limited(nIntValue);
+                     m_pImpl->GetTopContext()->Insert(eId, uno::Any(nFallback), /*Overwrite*/ false);
+                 }
+-                else if (nIntValue == 0)
+-                {
+-                    m_pImpl->GetAnyProperty(eId, m_pImpl->GetTopContext()) >>= nFallback;
+-                    m_pImpl->GetTopContext()->Insert(eId, uno::Any(nFallback), /*Overwrite*/ false);
+-                }
+             }
+             break;
+         case NS_ooxml::LN_CT_Ind_firstLine:
+@@ -773,11 +768,6 @@
+                     nFallback = ConversionHelper::convertTwipToMm100_Limited(nIntValue);
+                     m_pImpl->GetTopContext()->Insert(eId, uno::Any(nFallback), /*Overwrite*/ false);
+                 }
+-                else if (nIntValue == 0)
+-                {
+-                    m_pImpl->GetAnyProperty(eId, m_pImpl->GetTopContext()) >>= nFallback;
+-                    m_pImpl->GetTopContext()->Insert(eId, uno::Any(nFallback), /*Overwrite*/ false);
+-                }
+             }
+             break;
+ 
+--- a/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
+@@ -2371,6 +2371,26 @@
+     sal_Int32 nListId = pParaContext ? pParaContext->props().GetListId() : -1;
+     bool isNumberingViaStyle(false);
+     bool isNumberingViaRule = nListId > -1;
++    sal_Int16 nRuleLevel = -1;
++    // Zero *Chars: direct list level, else style (Word).
++    auto resolveZeroChars = [&]()
++    {
++        if (pParaContext && !pParaContext->isSet(PROP_PARA_FIRST_LINE_INDENT))
++        {
++            css::beans::Pair<double, sal_Int16> aChars{ -1.0, 0 };
++            if (auto oUnit = pParaContext->getProperty(PROP_PARA_FIRST_LINE_INDENT_UNIT))
++                oUnit->second >>= aChars;
++            // List indent applies and follows level changes.
++            if (aChars.First == 0.0 && nRuleLevel >= 0)
++                pParaContext->Erase(PROP_PARA_FIRST_LINE_INDENT_UNIT);
++            else if (aChars.First == 0.0)
++            {
++                sal_Int32 nFirst = 0;
++                GetAnyProperty(PROP_PARA_FIRST_LINE_INDENT, pPropertyMap) >>= nFirst;
++                pParaContext->Insert(PROP_PARA_FIRST_LINE_INDENT, uno::Any(nFirst), /*bOverwrite=*/false);
++            }
++        }
++    };
+     if (!bRemove && pEntry && pEntry->m_pProperties && pParaContext)
+     {
+         if (pEntry->m_nStyleTypeCode != StyleType::Paragraph) {
+@@ -2396,6 +2416,10 @@
+             pParaContext->Insert( PROP_NUMBERING_LEVEL, uno::Any(nListLevel), false );
+ 
+         auto const pList(GetListTable()->GetList(nListId));
++        if (isNumberingViaRule && pList && !bNoNumbering && nListLevel >= 0 && nListLevel < 9)
++            nRuleLevel = nListLevel;
++        // Before the numbering branches copy list indents.
++        resolveZeroChars();
+         if (pList && !pParaContext->isSet(PROP_NUMBERING_STYLE_NAME))
+         {
+             // ListLevel 9 means Body Level/no numbering.
+@@ -2459,7 +2483,7 @@
+         }
+         // Paragraph style based right paragraph indentation affects not paragraph style based lists in DOCX.
+         // Apply it as direct formatting, also left and first line indentation of numbering to keep them.
+-        else if (isNumberingViaRule)
++        else if (nRuleLevel >= 0)
+         {
+             uno::Any aRightMargin = GetPropertyFromParaStyleSheet(PROP_PARA_RIGHT_MARGIN);
+             if ( aRightMargin != uno::Any() )
+@@ -2494,6 +2518,17 @@
+                 pParaContext->Insert(PROP_PARA_LEFT_MARGIN, uno::Any(sal_uInt32(0)), false);
+         }
+     }
++    else if (!bRemove && pParaContext && isNumberingViaRule && !bNoNumbering
++             && GetListTable()->GetList(nListId))
++    {
++        sal_Int16 nLevel = 0;
++        if (auto oLevel = pParaContext->getProperty(PROP_NUMBERING_LEVEL))
++            oLevel->second >>= nLevel;
++        if (nLevel < 9)
++            nRuleLevel = nLevel;
++    }
++
++    resolveZeroChars();
+ 
+     // apply AutoSpacing: it has priority over all other margin settings
+     // (note that numbering with autoSpacing is handled separately later on)
