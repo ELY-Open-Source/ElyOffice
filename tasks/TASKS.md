@@ -1645,7 +1645,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.69 #183 Linux 上从 Windows 复制来的字体系统已识别，ElyDoc 字体列表里却没有（报告者 Blake-John，2026-12-01T02:00Z）：先查内核在 Linux 上的字体来源（fontconfig 与 `ely_lok` 启动时的字体路径、常驻引擎起时的字体缓存）；新装字体是否要重启引擎才见；复现后修根因，配带内核测试；拿不到字体名时在 #183 问字体名与安装位置（留言交 writer）
 - [!] R27.70 #184 ElyDoc 同级编号的首行缩进与 Word 不一致（报告者 xuyili-afk，2026-12-01T02:07Z，Windows，附 test.docx）：取附件进 `tests/fixtures`（核许可），与 Word 对照编号的缩进与制表位；查是内核读 DOCX 编号缩进（`w:ind` 与列表级别的 `w:tab`）还是 Ely 的显示；修在补丁序列或 Ely，配带内核测试
   - 根因（内核读 DOCX）：附件的 1.3、1.4 两段直接带 `numPr` 与只有 `w:ind w:firstLineChars="0"`，段落样式为 `firstLineChars="200" firstLine="420"`，列表级别为 `left=567 hanging=567`。dmapper 遇字符数为 0 时以 `GetAnyProperty` 取后备首行缩进，取到样式的 420 twip 并作直接格式写入，盖过列表级别的悬挂，编号右移约两字。Word 视零字符数为未设，取列表级别（列表级别压过样式）。`hangingChars="0"` 同一处同病
-  - 修：补丁 0201，零字符数的后备首行缩进依次取直接值、直接所用编号的列表级别、样式（`DomainMapper_Impl::GetFirstLineFallback`，两处共用）。编号来自段落样式（样式里的 `numPr`）的不在此改：该时刻上下文无编号规则，附件不是这种，未见报告
+  - 修（第 1 轮的写法，后已改，见第 2–5 轮）：补丁 0201 起初在读属性时依次取直接值、列表级别、样式；第 2 轮起改为 `finishParagraph` 在有效编号定后判断
   - 附件许可不明（报告者的文书），不入库；照其结构写最小样本 `tests/fixtures/office/list-indent.docx`（make-list-indent.py，一个编号项）。测试 `client::tests::indent::a_zero_character_indent_keeps_the_list_level_s_hanging_indent`：导入后该段首行缩进为列表级别的 `-0.3937in`，无按字符的缩进。第 1 轮曾以为直接带缩进的一项文字落在 1134 twip 处，第 2 轮查明是光标读数未定，见下
   - 本机 Windows（2026-12-01）：内核带 0201 建好，该测试过；撤 0201 只重建 `Library_sw_writerfilter`，该测试败（Beta 的样式无 `-0.3937in`）；放回后 ely-lok 全部 483 项过，clippy、check.sh、compatibility.py、records.py 过。Omarchy 与 Mac 的内核随 C 组一次重建
   - 第 1 轮（tasks/reviews/R27.70-r1.md）打回 2 项：级别取自样式时后备取了第 0 级；样本只有一级。改：后备只在 `numPr` 直接给 `numId` 与 `ilvl` 时取列表级别，否则仍取样式；样本改为两级、该项在第 1 级。重链 writerfilter 后 indent 4 项过；撤 0201 该测试败，放回即过
@@ -1654,6 +1654,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 4 轮（tasks/reviews/R27.70-r4.md）打回 2 项：样式右缩进分支把当前级缩进写成直接格式；直接 `w:left` 加样式级别时 `LN_CT_Ind_left` 抄第 0 级。两处都是上游对所有直接编号段落的既有做法，与零字符数无关，顾问 (b) 已明言不在本条动 `LN_CT_Ind_left`；不改，另立 R27.95，第 5 轮写明分歧
   - 第 5 轮（tasks/reviews/R27.70-r5.md）打回 1 项：经样式编号、基样式带右缩进时，推后的判断晚于复制列表缩进的分支，丢了继承的 420。末轮之后已改（判断提前到这些分支之前），未复审；样本加 Ruled，但撤去提前的判断该项仍过，此改未经测试证明。五轮用尽
   - 未解决：(1) 第 5 轮的路径未用样本复现；(2) 第 4 轮两项另立 R27.95（审查认为属本条）；(3) Omarchy 与 Mac 的内核未带 0201，随 C 组重建；(4) Word 未运行，位置由附件文件推出
+  - #184 已回复（writer 撰文，7333772875）并关闭
 - [ ] R27.71 #185 ElyDoc“与其他版本比较”对部分文档报错（报告者 xuyili-afk，2026-12-01T02:52Z，Windows，所报版本 0.1.8，远早于现版）：截图里的错误提示对照 `apps/ely-doc` 比较的报错路径；先在 0.1.18 上以多种文档复现；复现不了即在 #185 请对方用 0.1.18 重试并附出错的两份文档（留言交 writer），标等报告者的 `[!]`
   - 扫描（08:05Z）：非报告者 jiangyunhan-hub 补 Windows、0.1.18 的复现与定位线索（7300099374，2026-12-01T03:49Z），作材料
 - [ ] R27.72 #186 Linux 上 ElyDoc 对图片不能剪切与裁剪（报告者 WhatWrs，2026-12-01T02:55Z）：查选中图片时“剪切”（`.uno:Cut`）与“裁剪”（`.uno:Crop`）在 `ely_lok::commands::COMMANDS` 与 ElyDoc 图片菜单里是否有、是否被禁用；在 Omarchy 复现，Windows 对照；缺的补，命令计数同改，配带内核测试；新文案交 writer
