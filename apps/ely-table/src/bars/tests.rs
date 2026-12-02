@@ -34,22 +34,17 @@ fn formula_text(app: &gpui::App, book: &Entity<Book>) -> String {
     book.read(app).bars.formula.read(app).text().to_string()
 }
 
-#[test]
-fn formula_bar_confirms_cancels_and_picks_names() {
+/// A blank book in a window, the UI in `locale`.
+fn open_book(cx: &mut TestAppContext, dir: &std::path::Path, locale: &'static str) -> Option<(Entity<Book>, VisualTestContext)> {
     use gpui::AppContext as _;
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some(install) = ely_lok::test_install() else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
+    let install = ely_lok::test_install()?;
     let (worker, stop) = ely_office::lok::test_worker(&install);
-    let work = dir.path().join("work");
+    let work = dir.join("work");
     std::fs::create_dir_all(&work).expect("work dir");
     cx.update(|app| {
         ely_gpui_component::init_for_tests(app);
         ely_ui::settings::install_defaults(app);
-        ely_ui::i18n::install_as("en-US", app);
+        ely_ui::i18n::install_as(locale, app);
         ely_lok::init(app);
         Theme::update(app, |theme| theme.reduced_motion = true);
         ely_ui::set_document_menus(ely_platform::AppId::Table, &ely_ui::commands::FILE, Vec::new(), app);
@@ -66,12 +61,57 @@ fn formula_bar_confirms_cancels_and_picks_names() {
         Whole(book)
     });
     let book = handle.expect("book");
-    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    let mut shown = VisualTestContext::from_window(window.into(), cx);
     shown.update(|window, _| window.activate_window());
-    update(&mut cx, &book, |book, cx| book.new_blank(cx));
-    settle(&cx, |app| {
+    update(cx, &book, |book, cx| book.new_blank(cx));
+    settle(cx, |app| {
         book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
     });
+    Some((book, shown))
+}
+
+/// Types `text` in the formula bar for `address` and confirms.
+fn enter(cx: &mut TestAppContext, shown: &mut VisualTestContext, book: &Entity<Book>, address: &str, text: &str) {
+    update(cx, book, |book, cx| book.run_active("cell.goto", &[address], cx));
+    settle(cx, |app| {
+        book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && tab.view.read(app).cell().address == address)
+    });
+    frames(shown);
+    shown.update(|window, app| {
+        let input = book.read(app).bars.formula.clone();
+        let focus = input.read(app).focus().clone();
+        window.focus(&focus, app);
+        input.update(app, |input, cx| input.set_text(text, cx));
+    });
+    frames(shown);
+    click(shown, "table-formula-confirm");
+    settle(cx, |app| {
+        !book.read(app).bars.is_formula_active() && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
+    });
+}
+
+/// The shown value of `address`.
+fn value(cx: &mut TestAppContext, book: &Entity<Book>, address: &str) -> String {
+    update(cx, book, |book, cx| book.run_active("cell.goto", &[address], cx));
+    settle(cx, |app| {
+        book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && tab.view.read(app).cell().address == address)
+    });
+    cx.update(|app| {
+        let book = book.read(app);
+        let tab = book.active_tab().expect("open");
+        let mut worker = book.core.worker.lock().expect("worker");
+        tab.doc.selection_text(&mut worker).expect("the text").replace("\r\n", "\n")
+    })
+}
+
+#[test]
+fn formula_bar_confirms_cancels_and_picks_names() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = open_book(&mut cx, dir.path(), "en-US") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
     let sheet = cx.update(|app| book.read(app).active_tab().expect("open").extra.sheets.list[0].name.clone());
     update(&mut cx, &book, |book, cx| {
         book.run_active("names.define", &["Total", &format!("{sheet}!$B$2:$B$4"), ""], cx);
@@ -150,4 +190,35 @@ fn a_name_s_range_says_its_sheet() {
     assert!(super::on_sheet("'Q4 ''Plan'''!$B$2", "Q4 'Plan'"));
     assert!(!super::on_sheet("Sheet1!$B$2", "Sheet2"));
     assert!(!super::on_sheet("$B$2", "Sheet2"), "a range without a sheet");
+}
+
+#[test]
+fn excel_formulas_enter_through_the_bar_in_a_chinese_ui() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = open_book(&mut cx, dir.path(), "zh-CN") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    for (address, number) in [("B1", "1"), ("B2", "2"), ("B3", "3")] {
+        enter(&mut cx, &mut shown, &book, address, number);
+    }
+    // Full-width marks stay errors, never 504 or 509 (#187).
+    let forms = [
+        ("=SUM(B1:B3)", "6"),
+        ("=SUM(B1,B2)", "3"),
+        ("=SUM(B1;B2)", "3"),
+        ("=VLOOKUP(2;B1:B3;1;0)", "2"),
+        ("=VLOOKUP(2,B1:B3,1,0)", "2"),
+        ("=SUMIFS(B1:B3,B1:B3,\">1\")", "5"),
+        ("=SUM(B1，B2)", "Err:501"),
+        ("=SUM(B1：B3)", "#NAME?"),
+        ("=SUM（B1:B3）", "Err:501"),
+    ];
+    for (at, (form, _)) in forms.iter().enumerate() {
+        enter(&mut cx, &mut shown, &book, &format!("C{}", at + 1), form);
+    }
+    for (at, (form, want)) in forms.iter().enumerate() {
+        assert_eq!(value(&mut cx, &book, &format!("C{}", at + 1)), *want, "{form}");
+    }
 }
