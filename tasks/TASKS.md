@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-02T08:01:20Z
+上次扫描：2026-12-02T12:01:44Z
 
 T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
 
@@ -1696,6 +1696,8 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 扫描（2026-12-02 08:01Z，T3 定时任务）：新议题 #198（R27.97）；开着的 6 个 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main c18b716a 即 pin
 - [ ] R27.97 #198 ElyTable 在 Linux Mint 22.3 上以 Rime 输入中文搜索即闪退（报告者 OlalalalaO，2026-12-02T07:28Z，0.1.18，附 xlsx 与截图）：拼音预编辑正常，按空格上屏中文字符时崩溃，英文搜索正常；在 Omarchy 上以 IME 预编辑与上屏复现（查找框的文本提交与内核搜索调用），找根因修，配测试；回复并关闭 #198（B 组后，§ ElyTable）
 - [x] R27.98 ElyDoc、ElyTable、ElyShow 的测试程序自我繁衍，全量测试卡到 2 小时上限（R27.69 查出）：`ely_office::resident::successor` 在首次画出文档时以 `current_exe() engine` 起备用引擎；测试里 `current_exe` 是测试程序，`engine` 成了测试过滤词，跑名字含 engine 的测试，它们画出文档又起一个，链条不止（本机 2026-12-02 见 `ely_doc-*.exe engine` 层层为父子，测试被停后仍在繁衍）。此前 B 组、R27.44、R27.52 的全量 ElyDoc 运行“跑完不退出”多半即此。修：`command_line`（只有三个应用的 `main` 调）在走应用路径时记下“以应用运行”，`successor` 未记即不起；随 R27.69 第 3 轮一并送审（它的测试被此挡住）。修后本机：ely-office 48、ElyDoc props 31、ElyTable format 20、ElyShow 227 过，四个包 3 分钟跑完（此前 2 小时不止），跑完无残留测试进程；clippy 过
+  - 扫描（2026-12-02 12:01Z，T3 定时任务）：新议题 #199（R27.99）；#183 的变动是本方的回复与关闭；开着的 6 个 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main 196d0fc1 即 pin
+- [ ] R27.99 #199 ElyDoc 粘贴（报告者 xuyili-afk，2026-12-02T10:17Z，参考 Word）：(1) 粘贴菜单加“只保留文本”，只贴文字、沿用光标处格式，普通粘贴不变（现无此项：`ely_lok::commands` 只有 ElyTable 的 `paste.values` 等；内核有 `.uno:PasteUnformatted`，查 LOK 下可用否，文案交 writer，八语）；(2) ElyDoc 内复制再粘贴回 ElyDoc 多出原文没有的换行：先复现（段内文字、整段、跨段；Ely 的富剪贴板 `ely_platform::clipboard` 写回的 HTML 与纯文本谁被取用），找根因修，配带内核测试；回复并关闭 #199（§ ElyDoc 编辑，F 组）
 - [ ] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
