@@ -18,7 +18,7 @@ pub(super) const KINDS: [&[&str]; 2] = [
 
 /// Why each is taken: the language's list, or fontconfig.
 #[cfg(not(target_os = "linux"))]
-pub(super) const WHY: [&str; 2] = ["zh-CN sans list", "zh-CN text list"];
+pub(super) const WHY: [&str; 2] = ["CJK sans list", "CJK text list"];
 #[cfg(target_os = "linux")]
 pub(super) const WHY: [&str; 2] = ["system substitute", "system substitute"];
 

@@ -263,7 +263,8 @@ impl Book {
                     Err(error) if ely_lok::is_stale(&error) => Self::text(cx, "table.r.stale", &[]),
                     Err(error) if protocol::refusal(&error).is_some() => said(&error, cx).into(),
                     Err(error) => {
-                        log::warn!("table: R macro batch refused: {error}");
+                        // It may quote the sheet: shown, never logged.
+                        log::warn!("table: R macro batch failed in the kernel");
                         Self::text(cx, "table.r.refused", &[("error", &error.to_string())])
                     }
                 };
@@ -285,7 +286,7 @@ fn apply(worker: &mut ely_lok::Worker, at: &ely_lok::Doc, batch: &str, stop: &At
         // Read under this lock: no other batch interleaves.
         Err(error) if !ely_lok::is_stale(&error) => match worker.values(at, ely_lok::sheet::MACRO_REFUSAL) {
             Ok(reason) => Err(protocol::kernel_refusal(&reason, error)),
-            Err(lost) => Err(protocol::unsure(&error, &format!("no reason: {lost}"))),
+            Err(_) => Err(protocol::unsure("its reason was lost")),
         },
         done => done,
     }

@@ -1,0 +1,127 @@
+From: Ely Office
+Subject: Ely: kernel logs carry no string the document supplies
+
+Ely's rule keeps document content out of logs (R27.65). A name the
+document supplies can hold anything, so these lines no longer log one: a
+linked or external source (0108), a 3D range's sheet (0141), a sheet gone
+from an external source (0131), the font the kernel took and the language
+of the list it came from (0143). They keep what the code knows: the kind of
+event, error codes and byte counts. An R macro batch that fails logs only
+whether a UNO or a C++ exception ended it; the message goes to the app in
+the reply. The failed sources still reach the app by the update's reply.
+
+diff --git a/sc/source/ui/docshell/docsh4.cxx b/sc/source/ui/docshell/docsh4.cxx
+--- a/sc/source/ui/docshell/docsh4.cxx
++++ b/sc/source/ui/docshell/docsh4.cxx
+@@ -318,7 +318,7 @@
+             const bool bReadable = pSheet ? lcl_SheetReadable(*this, *pSheet) : lcl_AreaReadable(*this, *pArea);
+             if (!bReadable || !xLink->Update())
+             {
+-                ELY_WARN("sc.ui", "linked source not read: " << rFile);
++                ELY_WARN("sc.ui", "a linked source was not read");
+                 rFailed.push_back(rFile);
+                 continue;
+             }
+diff --git a/sc/source/ui/docshell/externalrefmgr.cxx b/sc/source/ui/docshell/externalrefmgr.cxx
+--- a/sc/source/ui/docshell/externalrefmgr.cxx
++++ b/sc/source/ui/docshell/externalrefmgr.cxx
+@@ -1962,7 +1962,7 @@
+     SCTAB nFirst, nLast;
+     if (rOldNames.end() - itr <= nSpan || !rSrcDoc.GetTable(aFirst, nFirst) || !rSrcDoc.GetTable(*(itr + nSpan), nLast))
+     {
+-        ELY_WARN("sc.ui", "3D range not placed: " << aFirst);
++        ELY_WARN("sc.ui", "a 3D range was not placed");
+         return;
+     }
+     if (nLast < nFirst)
+@@ -2652,18 +2652,18 @@
+         = utl::UcbStreamHelper::CreateStream(aFile, StreamMode::STD_READ, nullptr, false);
+     if (!pFile)
+     {
+-        ELY_WARN("sc.ui", "external source not opened: " << aFile);
++        ELY_WARN("sc.ui", "an external source was not opened");
+         return nullptr;
+     }
+     auto pBytes = std::make_unique<SvMemoryStream>();
+     pBytes->WriteStream(*pFile);
+     if (pFile->GetError() != ERRCODE_NONE || pBytes->GetError() != ERRCODE_NONE)
+     {
+-        ELY_WARN("sc.ui", "external source not read: " << aFile << ": " << pFile->GetError());
++        ELY_WARN("sc.ui", "an external source was not read: " << pFile->GetError());
+         return nullptr;
+     }
+     pFile.reset();
+-    ELY_INFO("sc.ui", "external source read into memory: " << aFile << ", " << pBytes->TellEnd() << " bytes");
++    ELY_INFO("sc.ui", "an external source read into memory, " << pBytes->TellEnd() << " bytes");
+     pBytes->Seek(0);
+     pMedium->setStreamToLoadFrom(new utl::OSeekableInputStreamWrapper(pBytes.release(), true), true);
+ 
+@@ -3127,7 +3127,7 @@
+         SCTAB nSrcTab;
+         if (!rSrcDoc.GetTable(rTabName, nSrcTab))
+         {
+-            ELY_WARN("sc.ui", "external sheet gone: " << rTabName);
++            ELY_WARN("sc.ui", "an external sheet is gone");
+             xDocShell->DoClose();
+             return false;
+         }
+diff --git a/sc/source/ui/view/cellsh3.cxx b/sc/source/ui/view/cellsh3.cxx
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -461,13 +461,13 @@
+                     }
+                     catch (const css::uno::Exception& rError)
+                     {
+-                        ELY_WARN("sc.ui", "R macro batch failed: " << rError.Message);
++                        ELY_WARN("sc.ui", "R macro batch failed: UNO exception");
+                         elymacro::lastRefusal() = { "failed", rError.Message };
+                         rReq.Ignore();
+                     }
+                     catch (const std::exception& rError)
+                     {
+-                        ELY_WARN("sc.ui", "R macro batch failed: " << rError.what());
++                        ELY_WARN("sc.ui", "R macro batch failed: C++ exception");
+                         elymacro::lastRefusal() = { "failed", OUString::fromUtf8(rError.what()) };
+                         rReq.Ignore();
+                     }
+diff --git a/vcl/source/font/PhysicalFontCollection.cxx b/vcl/source/font/PhysicalFontCollection.cxx
+--- a/vcl/source/font/PhysicalFontCollection.cxx
++++ b/vcl/source/font/PhysicalFontCollection.cxx
+@@ -324,15 +324,13 @@
+             pFallbackData = (*mpFallbackList)[ nFallbackLevel ];
+         if (pFallbackData
+             && maLogged.insert(OUString(rFontSelData.GetFamilyName() + u"\n" + pFallbackData->GetSearchName())).second)
+-            ELY_INFO("vcl.fonts", "a font lacks glyphs: took \""
+-                                  << pFallbackData->GetFamilyName() << "\" (fallback list)");
++            ELY_INFO("vcl.fonts", "a font lacks glyphs: took one from the fallback list");
+         return pFallbackData;
+     }
+ 
+     if (pFallbackData
+         && maLogged.insert(OUString(rFontSelData.GetFamilyName() + u"\n" + pFallbackData->GetSearchName())).second)
+-        ELY_INFO("vcl.fonts", "a font lacks glyphs: took \""
+-                              << pFallbackData->GetFamilyName() << "\" (system fallback)");
++        ELY_INFO("vcl.fonts", "a font lacks glyphs: took the system fallback");
+     return pFallbackData;
+ }
+ 
+@@ -1058,8 +1056,7 @@
+     const OUString aAsked(GetEnglishSearchFontName(GetNextFontToken(rFSD.GetFamilyName(), nIndex)));
+     if (pFound && pFound->GetSearchName() != aAsked && aWhy != "other name"
+         && maLogged.insert(rFSD.GetFamilyName()).second)
+-        ELY_INFO("vcl.fonts", "a font is missing: took \""
+-                              << pFound->GetFamilyName() << "\" (" << aWhy << ")");
++        ELY_INFO("vcl.fonts", "a font is missing: took another (" << aWhy << ")");
+     return pFound;
+ }
+ 
+@@ -1092,8 +1089,7 @@
+             continue;
+         if (PhysicalFontFamily* pFound = FindFontFamilyByAnyName(aName))
+         {
+-            rWhy = aTag.getBcp47()
+-                   + (bText ? std::u16string_view(u" text list") : std::u16string_view(u" sans list"));
++            rWhy = bText ? u"CJK text list"_ustr : u"CJK sans list"_ustr;
+             return pFound;
+         }
+     }

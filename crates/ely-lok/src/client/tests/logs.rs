@@ -70,15 +70,18 @@ fn a_source_read_and_a_failed_read_are_both_logged() {
     worker.run(&reader, "cell.enter", &[&formula]).expect("the link");
     assert_eq!(cells(&mut worker, &reader, "H1"), "1");
     let folder = dir.path().file_name().and_then(|name| name.to_str()).expect("a folder name");
-    let read = heard(&["INFO sc.ui (externalrefmgr.cxx:", "external source read into memory", folder, "logged-source.xlsx", " bytes"]);
+    let read = heard(&["INFO sc.ui (externalrefmgr.cxx:", "an external source read into memory", " bytes"]);
     assert!(read.is_some(), "the read is not in the app's log");
     // A linked sheet whose file is gone.
     let missing = crate::file_url(&dir.path().join("logged-missing.ods"));
     let sheet = format!(r#"<table:table-source xlink:type="simple" xlink:href="{missing}" table:filter-name="calc8" table:table-name="S1" table:mode="copy-all"/>"#);
     let (_book_dir, mut other, book) = open_book(&sheets(&sheet, r#"<table:table-cell office:value-type="float" office:value="5"/>"#));
     assert_eq!(update(&mut other, &book), [missing], "the missing source is named");
-    let failed = heard(&["WARN sc.ui (docsh4.cxx:", "linked source not read", folder, "logged-missing.ods"]);
+    let failed = heard(&["WARN sc.ui (docsh4.cxx:", "a linked source was not read"]);
     assert!(failed.is_some(), "the failed read is not in the app's log");
+    // Names the document gives stay out (0200).
+    let named: Vec<String> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("logged-source") || line.contains("logged-missing") || line.contains(folder)).cloned().collect();
+    assert!(named.is_empty(), "a source's name reached the app's log: {named:?}");
 }
 
 #[test]
@@ -238,25 +241,21 @@ fn the_start_check_reads_every_font_s_other_names() {
 }
 
 #[test]
-fn a_missing_font_logs_what_drew_it_and_why() {
+fn a_missing_font_logs_only_why_it_was_replaced() {
     if skip() {
         return;
     }
     listen();
     let (_dir, _worker, _doc) = super::input::open(&chinese());
-    // The name asked comes from the document: it stays out.
-    let logged = |kind: &[&str], why: &str| {
-        HEARD.lock().expect("the heard log").iter().any(|line| {
-            line.split_once("vcl.fonts (").and_then(|(_, rest)| rest.split_once("a font is missing: took \"")).and_then(|(_, rest)| rest.split_once("\" (")).is_some_and(|(took, reason)| kind.contains(&took) && reason == format!("{why})"))
-        })
-    };
+    // Font names come from the document: reason only.
+    let logged = |why: &str| HEARD.lock().expect("the heard log").iter().any(|line| line.contains("vcl.fonts (") && line.ends_with(&format!("a font is missing: took another ({why})")));
     let deadline = std::time::Instant::now() + HANG;
-    for ((asked, kind), why) in ASKED.iter().zip(KINDS).zip(WHY) {
-        while !logged(kind, why) {
-            assert!(std::time::Instant::now() < deadline, "{asked}'s stand-in, one of {kind:?} for {why}, is not logged");
+    for (asked, why) in ASKED.iter().zip(WHY) {
+        while !logged(why) {
+            assert!(std::time::Instant::now() < deadline, "{asked}'s stand-in for {why} is not logged");
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
     }
-    let leaked: Vec<String> = HEARD.lock().expect("the heard log").iter().filter(|line| ASKED.iter().any(|asked| line.contains(asked))).cloned().collect();
+    let leaked: Vec<String> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("vcl.fonts (") && (ASKED.iter().any(|asked| line.contains(asked)) || KINDS.iter().flat_map(|kind| kind.iter()).any(|took| line.contains(took)))).cloned().collect();
     assert!(leaked.is_empty(), "a font name from the document reached the app's log: {leaked:?}");
 }

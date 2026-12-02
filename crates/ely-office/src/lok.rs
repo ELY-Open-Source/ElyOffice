@@ -442,7 +442,8 @@ pub trait Commands: Host<Engine = Lok> {
             // A view gone with the write queued drops it.
             let written = outcome.await.unwrap_or_else(|_| Err(io::Error::other(format!("tab {id} closed before its write"))));
             if let Err(error) = &written {
-                log::warn!("{slug}: tab {id}'s write failed: {error}");
+                // Worker replies may quote the document: kind only.
+                log::warn!("{slug}: tab {id}'s write failed ({:?})", error.kind());
             }
             crate::in_window(&this, cx, |host, window, cx| then(host, written, window, cx))
         })

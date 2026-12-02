@@ -80,23 +80,24 @@ fn kernel_key(code: &str) -> Option<&'static str> {
 pub fn kernel_refusal(reason: &str, failed: io::Error) -> io::Error {
     let reason: Value = match serde_json::from_str(reason) {
         Ok(reason) => reason,
-        Err(error) => return unsure(&failed, &format!("its reason is unreadable: {error}")),
+        Err(_) => return unsure("its reason is unreadable"),
     };
     match (reason["refused"].as_str(), reason["message"].as_str()) {
         // Rolled back in the kernel: nothing changed.
         (Some("failed"), Some(message)) => io::Error::other(format!("{failed}: {message}")),
-        (Some(""), _) => unsure(&failed, "the kernel gave no reason"),
+        (Some(""), _) => unsure("the kernel gave no reason"),
         (Some(code), _) => match kernel_key(code) {
             Some(key) => refused(key),
-            None => unsure(&failed, &format!("unknown reason {code}")),
+            None => unsure("an unknown reason"),
         },
-        _ => unsure(&failed, &format!("no reason in {reason}")),
+        _ => unsure("no reason"),
     }
 }
 
 /// An apply whose outcome nobody knows; changes may have landed.
-pub fn unsure(failed: &io::Error, why: &str) -> io::Error {
-    log::warn!("table: R macro outcome unknown: {failed}; {why}");
+pub fn unsure(why: &'static str) -> io::Error {
+    // Worker replies may quote the sheet: never logged.
+    log::warn!("table: R macro outcome unknown: {why}");
     refused("table.r.unsure")
 }
 
