@@ -1,0 +1,22 @@
+From: Ely Office
+Subject: LOK: Impress's slide design gives the page size as stored
+
+ElyShow's design panel showed the slide size from the document size,
+which LOK gives in twips with a border of one on each side; a page
+25404 wide (1/100 mm) showed as 25.41 cm. .uno:SlideDesign now gives
+"width" and "height", the shown page's size in Impress's own unit,
+1/100 mm, so the panel and its preset match read the exact size (Ely
+R27.53).
+
+--- a/sd/source/ui/unoidl/unomodel.cxx
++++ b/sd/source/ui/unoidl/unomodel.cxx
+@@ -2097,6 +2097,9 @@
+     rJson.put("master", rMaster.GetName());
+     rJson.put("masterView", rShell.GetEditMode() == EditMode::MasterPage);
+     rJson.put("layout", static_cast<sal_Int32>(pPage->GetAutoLayout()));
++    // Exact page size, 1/100 mm; the document size pads twips.
++    rJson.put("width", static_cast<sal_Int64>(pPage->GetSize().Width()));
++    rJson.put("height", static_cast<sal_Int64>(pPage->GetSize().Height()));
+     const auto& pTheme = rMaster.getSdrPageProperties().getTheme();
+     const auto pSet = pTheme ? pTheme->getColorSet() : nullptr;
+     rJson.put("theme", pSet ? pSet->getName() : OUString());

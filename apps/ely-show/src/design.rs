@@ -11,8 +11,8 @@ use ely_gpui_component::{
 use ely_lok::show::LAYOUTS;
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, Context, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    WeakEntity, Window, div,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, Styled as _, WeakEntity, Window, div,
 };
 
 use crate::deck::Deck;
@@ -25,6 +25,12 @@ const SIZES: [(&str, (i64, i64)); 5] = [
     ("a4", (29_700, 21_000)),
     ("letter", (27_940, 21_590)),
 ];
+
+/// The width and height fields' centimetres for a tab.
+pub(crate) fn shown_cm(extra: &crate::deck::Extra) -> (f64, f64) {
+    let (w, h) = extra.shown_size();
+    (w as f64 / 1000.0, h as f64 / 1000.0)
+}
 
 /// Twips to 1/100 mm.
 pub fn mm100((w, h): (i64, i64)) -> (i64, i64) {
@@ -207,7 +213,7 @@ impl Panel {
         let Some(design) = tab.extra.design.clone() else {
             return div().into_any_element();
         };
-        let (masters, size) = (tab.extra.masters, tab.extra.shown_size());
+        let masters = tab.extra.masters;
         let weak = self.deck.clone();
         let theme = Select::new(
             "show-theme",
@@ -275,7 +281,7 @@ impl Panel {
         }
         rows = rows.item(label("show.design.theme"), field(theme));
         if !masters {
-            rows = size_rows(rows, &weak, size, cx);
+            rows = size_rows(rows, &weak, &tab.extra, cx);
         }
         let toggle = {
             let weak = weak.clone();
@@ -320,11 +326,11 @@ fn field(control: impl IntoElement) -> gpui::Div {
 fn size_rows(
     rows: DescriptionList,
     weak: &WeakEntity<Deck>,
-    size: (i64, i64),
+    extra: &crate::deck::Extra,
     cx: &App,
 ) -> DescriptionList {
     let label = |key: &str| Deck::text(cx, key, &[]);
-    let current = preset(size).unwrap_or("custom");
+    let current = preset(extra.shown_size()).unwrap_or("custom");
     let mut sizes: Vec<Choice> = SIZES
         .iter()
         .map(|(key, _)| Choice::new(*key, label(&format!("show.size.{key}"))))
@@ -343,15 +349,15 @@ fn size_rows(
             let size = *size;
             on_deck(&picking, cx, |deck, cx| deck.resize(Side::Both(size), cx))
         });
-    let (w, h) = size;
-    let side = |id: &'static str, value: i64, width: bool| {
+    let (w, h) = shown_cm(extra);
+    let side = |id: &'static str, value: f64, width: bool| {
         let weak = weak.clone();
         let name = label(if width {
             "show.design.width"
         } else {
             "show.design.height"
         });
-        NumberInput::new(id, value as f64 / 1000.0)
+        NumberInput::new(id, value)
             .label(name)
             .range(1.0, 300.0)
             .step(0.1)
@@ -365,7 +371,7 @@ fn size_rows(
     rows.item(label("show.design.size"), field(presets))
         .item(
             label("show.design.width"),
-            div().w_full().max_w_32().child(side("show-width", w, true)),
+            div().w_full().max_w_32().debug_selector(|| "show-width".into()).child(side("show-width", w, true)),
         )
         .item(
             label("show.design.height"),

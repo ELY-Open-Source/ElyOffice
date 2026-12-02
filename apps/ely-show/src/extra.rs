@@ -67,10 +67,13 @@ pub struct Extra {
 }
 
 impl Extra {
-    /// The size to show, in 1/100 mm: asked, else read.
+    /// The size shown, 1/100 mm: asked, else the read page.
     pub fn shown_size(&self) -> (i64, i64) {
-        self.size_asked
-            .map_or_else(|| crate::design::mm100(self.size), |(size, _)| size)
+        match (self.size_asked, &self.design) {
+            (Some((size, _)), _) => size,
+            (None, Some(design)) => design.size,
+            (None, None) => crate::design::mm100(self.size),
+        }
     }
 
     /// The size input that landed before this read began.

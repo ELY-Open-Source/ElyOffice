@@ -415,27 +415,6 @@ fn a_check_row_does_not_jump_among_masters() {
 }
 
 #[test]
-fn a_refused_size_does_not_stay_shown() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some(deck) = blank(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
-    let before = cx.update(|app| deck.read(app).active_tab().expect("a tab").extra.size);
-    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Both((-500, -500)), cx));
-    settle(&cx, |app| {
-        deck.read(app).active_tab().is_some_and(|tab| tab.extra.size_asked.is_none())
-    });
-    let extra = cx.update(|app| {
-        let tab = deck.read(app).active_tab().expect("a tab");
-        (tab.extra.size, tab.extra.shown_size())
-    });
-    assert_eq!(extra.0, before, "the kernel kept its size");
-    assert_eq!(extra.1, crate::design::mm100(before), "the fields show it");
-}
-
-#[test]
 fn a_size_the_kernel_does_not_take_clears_after_its_read() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

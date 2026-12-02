@@ -1,4 +1,4 @@
-//! A slide size: changed, the same, or refused (0191).
+//! Slide sizes: changed, same, refused (0191), read exactly (0203).
 
 use super::analysis::{skip, steps};
 use super::sheet::open_sheet;
@@ -101,4 +101,18 @@ fn a_batch_runs_past_a_command_with_nothing_to_change() {
     let only: [(&str, &[&str]); 2] = [("edit.select_all", &[]), ("slide.height", &["15750", "true"])];
     let nothing = worker.run_all(&doc, &only).expect_err("selecting changes nothing");
     assert!(crate::is_nothing(&nothing), "{nothing}");
+}
+
+#[test]
+fn the_design_reads_the_page_size_as_stored() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_deck();
+    worker.run(&doc, "slide.size", &["25404", "19050", "true"]).expect("resizes");
+    let json = worker.values(&doc, crate::show::DESIGN).expect("reads");
+    let (w, h) = crate::show::design(&json).expect("parses").size;
+    assert_eq!((w, h), (25404, 19050), "the page in 1/100 mm");
+    // ElyShow's design panel shows centimetres to two places (R27.53).
+    assert_eq!(format!("{:.2}", w as f64 / 1000.0), "25.40");
 }
