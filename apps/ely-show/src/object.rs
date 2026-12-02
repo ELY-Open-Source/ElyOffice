@@ -51,6 +51,10 @@ impl kernel::Panel for Panel {
             deck.object_command(id, values, cx)
         });
     }
+
+    fn refresh_fonts(&mut self, cx: &mut Context<Self>) {
+        on_deck(&self.deck, cx, |deck, cx| deck.reread_fonts(cx));
+    }
 }
 
 /// Sends `value` unless it is there or on its way.

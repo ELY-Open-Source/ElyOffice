@@ -144,9 +144,13 @@ pub fn all() -> impl Iterator<Item = &'static Command> {
     COMMANDS.iter().flat_map(|group| group.iter())
 }
 
+/// The font list, read after any font installed meanwhile (0202).
+pub const FONTS_NOW: &str = ".uno:ElyCharFontNames";
+
 /// Kernel lists Ely reads: fonts, styles, undo history.
 pub const VALUES: &[&str] = &[
     ".uno:CharFontName",
+    FONTS_NOW,
     ".uno:StyleApply",
     ".uno:Undo",
     ".uno:Redo",

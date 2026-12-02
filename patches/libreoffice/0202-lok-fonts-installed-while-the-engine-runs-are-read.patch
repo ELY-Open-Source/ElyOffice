@@ -1,0 +1,355 @@
+From: Ely Office
+Subject: LOK: fonts installed while the engine runs are read
+
+The engine read the system's fonts once, at start. Ely keeps an idle
+engine from login on, so a font installed after that (copied into
+~/.local/share/fonts, say) never reached ElyDoc's font list nor its
+layout, though fc-list showed it (Ely R27.69, #183). On Linux nothing
+sends SalEvent::FontChanged to the headless backend.
+
+Application::UpdateChangedSystemFonts asks the instance to reread the
+system's fonts if they changed. On Unix that compares the modification
+times, to the nanosecond, of fontconfig's files, config and font
+directories, and cache directories (fc-cache after a font file is
+overwritten in place changes only the caches) with those of the last
+read; FcConfigUptoDate counts whole seconds and misses a font copied in
+the second it last looked. A config or font path changed at or after
+the second the last read began counts as changed too, so a font that
+lands while fontconfig scans is read next time; cache directories,
+which the scan itself writes, count only when they differ. When they
+differ, fontconfig is reinitialised, fonts added at run time (embedded
+in documents) are added again, and PrintFontManager::initialize rereads
+the office's own font directory and its fc_local.conf. Only when the
+faces (file, index, family) differ from before are the font data rebuilt
+and the count of rereads raised, so a reread the timing rule asked for
+that finds nothing new tells no document. Other platforms keep the no-op
+default.
+
+Windows are not all told: Impress ends a text edit on a font change, so
+a broadcast would end edits in documents nobody touched. LOK rereads at
+each document load, which a new document's layout uses, and on
+.uno:ElyCharFontNames, which returns the font list as .uno:CharFontName
+does. That query tells the document's own frame of a font change through
+Application::NotifyFontsChanged, as SalEvent::FontChanged does, when the
+document has not yet heard of the latest reread, so its font list and
+layout follow. A plain .uno:CharFontName does neither: Ely reads it while
+a command runs. Impress rebuilds its font list on that notice too;
+SetPrinter did so only when layout follows the printer, which Impress's
+default does not.
+
+--- a/vcl/inc/salinst.hxx
++++ b/vcl/inc/salinst.hxx
+@@ -165,6 +165,8 @@
+      */
+     virtual bool           DoYield(bool bWait, bool bHandleAllCurrentEvents) = 0;
+     virtual bool           AnyInput( VclInputFlags nType ) = 0;
++    /// Rereads changed system fonts; true if the faces differ.
++    virtual bool           UpdateSystemFonts() { return false; }
+ 
+     // menus
+     virtual std::unique_ptr<SalMenu>     CreateMenu( bool bMenuBar, Menu* pMenu );
+--- a/vcl/inc/unx/geninst.h
++++ b/vcl/inc/unx/geninst.h
+@@ -67,6 +67,7 @@
+     virtual std::unique_ptr<GenPspGraphics> CreatePrintGraphics() = 0;
+ 
+     virtual OUString            getOSVersion() override;
++    virtual bool                UpdateSystemFonts() override;
+ 
+     // prolly belongs somewhere else ... just a font help
+     static void RegisterFontSubstitutors( vcl::font::PhysicalFontCollection* pFontCollection );
+--- a/vcl/unx/generic/app/geninst.cxx
++++ b/vcl/unx/generic/app/geninst.cxx
+@@ -34,6 +34,7 @@
+ #include <vcl/opengl/OpenGLContext.hxx>
+ #endif
+ #include <unx/geninst.h>
++#include <unx/fontmanager.hxx>
+ #include <o3tl/string_view.hxx>
+ 
+ // SalYieldMutex
+@@ -98,4 +99,9 @@
+     return aKernelVer;
+ }
+ 
++bool SalGenericInstance::UpdateSystemFonts()
++{
++    return psp::PrintFontManager::get().updateFontconfig();
++}
++
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+--- a/vcl/inc/unx/fontmanager.hxx
++++ b/vcl/inc/unx/fontmanager.hxx
+@@ -70,6 +70,10 @@
+     };
+ 
+     fontID                                      m_nNextFontID;
++    /// Fontconfig's files and folders as last read, to the nanosecond.
++    OString                                     m_aFontconfigTimes;
++    /// When that read began, in seconds.
++    sal_Int64                                   m_nScanStart = 0;
+     std::unordered_map< fontID, PrintFont >     m_aFonts;
+     // for speeding up findFontFileID
+     std::unordered_map< OString, o3tl::sorted_vector< fontID > >
+@@ -140,6 +144,9 @@
+     void removeFontFile( std::u16string_view rFileUrl );
+ 
+     void initialize();
++    /// Rereads if fontconfig changed; true if the faces did.
++    bool updateFontconfig();
++    static OString fontconfigTimes(sal_Int64 nSince, bool& rRecent);
+ 
+     const PrintFont* getFont( fontID nID ) const
+     {
+--- a/vcl/unx/generic/fontmanager/fontconfig.cxx
++++ b/vcl/unx/generic/fontmanager/fontconfig.cxx
+@@ -35,6 +35,7 @@
+ #include <i18nutil/unicode.hxx>
+ #include <rtl/strbuf.hxx>
+ #include <sal/log.hxx>
++#include <ely/log.hxx>
+ #include <comphelper/diagnose_ex.hxx>
+ #include <unicode/uchar.h>
+ #include <unicode/uscript.h>
+@@ -45,6 +46,8 @@
+ #include <fontconfig/fontconfig.h>
+ 
+ #include <cstdio>
++#include <ctime>
++#include <sys/stat.h>
+ 
+ #include <unotools/configmgr.hxx>
+ #include <unotools/fontdefs.hxx>
+@@ -827,6 +830,100 @@
+     rWrapper.addFontSet( FcSetApplication );
+ }
+ 
++// Nanoseconds, caches too: fc-cache may touch only those.
++OString PrintFontManager::fontconfigTimes(sal_Int64 nSince, bool& rRecent)
++{
++    const sal_Int64 nNow = time(nullptr);
++    FcConfig* pConfig = FcConfigGetCurrent();
++    OStringBuffer aTimes;
++    // The scan writes caches: those count only when different.
++    for (auto [pList, bScanned] : { std::pair(FcConfigGetConfigFiles(pConfig), true),
++                                    std::pair(FcConfigGetConfigDirs(pConfig), true),
++                                    std::pair(FcConfigGetFontDirs(pConfig), true),
++                                    std::pair(FcConfigGetCacheDirs(pConfig), false) })
++    {
++        if (!pList)
++            continue;
++        while (FcChar8* pPath = FcStrListNext(pList))
++        {
++            struct stat aStat;
++            aTimes.append(reinterpret_cast<char*>(pPath));
++            if (stat(reinterpret_cast<char*>(pPath), &aStat) == 0)
++            {
++                aTimes.append(":" + OString::number(sal_Int64(aStat.st_mtim.tv_sec)) + "."
++                              + OString::number(sal_Int64(aStat.st_mtim.tv_nsec)));
++                // Changed since the scan began: it may have missed it.
++                if (bScanned && aStat.st_mtim.tv_sec >= nSince && aStat.st_mtim.tv_sec <= nNow)
++                    rRecent = true;
++            }
++            aTimes.append('\n');
++        }
++        FcStrListDone(pList);
++    }
++    return aTimes.makeStringAndClear();
++}
++
++bool PrintFontManager::updateFontconfig()
++{
++    bool bRecent = false;
++    if (fontconfigTimes(m_nScanStart, bRecent) == m_aFontconfigTimes && !bRecent)
++        return false;
++    const sal_Int64 nStart = time(nullptr);
++    // Faces by file, index, family: a real change shows.
++    auto faces = [this]() {
++        std::vector<OString> aFaces;
++        std::vector<fontID> aIds;
++        getFontList(aIds);
++        for (fontID nId : aIds)
++            aFaces.push_back(getFontFileSysPath(nId) + ":" + OString::number(getFontFaceNumber(nId)) + ":"
++                             + OUStringToOString(getFont(nId)->m_aFontAttributes.GetFamilyName(), RTL_TEXTENCODING_UTF8));
++        std::sort(aFaces.begin(), aFaces.end());
++        return aFaces;
++    };
++    const std::vector<OString> aBefore = faces();
++
++    // Keep embedded fonts; initialize() re-adds the office's own.
++    std::vector<OString> aPrivate;
++    const OString aPath = OUStringToOString(psp::getFontPath(), osl_getThreadTextEncoding());
++    for (sal_Int32 nIndex = 0; nIndex >= 0;)
++    {
++        OString aToken = aPath.getToken(0, ';', nIndex);
++        normPath(aToken);
++        if (!aToken.isEmpty())
++            aPrivate.push_back(aToken + "/");
++    }
++    std::vector<OString> aKept;
++    if (FcFontSet* pApp = FcConfigGetFonts(FcConfigGetCurrent(), FcSetApplication))
++    {
++        for (int i = 0; i < pApp->nfont; ++i)
++        {
++            FcChar8* pFile = nullptr;
++            if (FcPatternGetString(pApp->fonts[i], FC_FILE, 0, &pFile) != FcResultMatch)
++                continue;
++            OString aFile(reinterpret_cast<char*>(pFile));
++            bool bPrivate = std::any_of(aPrivate.begin(), aPrivate.end(),
++                                        [&aFile](const OString& rDir) { return aFile.startsWith(rDir); });
++            if (!bPrivate && std::find(aKept.begin(), aKept.end(), aFile) == aKept.end())
++                aKept.push_back(aFile);
++        }
++    }
++
++    if (!FcInitReinitialize())
++    {
++        ELY_WARN("vcl.fonts", "system fonts changed, fontconfig failed to reread them");
++        return false;
++    }
++    for (const OString& rFile : aKept)
++        FcConfigAppFontAddFile(FcConfigGetCurrent(), reinterpret_cast<FcChar8 const*>(rFile.getStr()));
++    initialize();
++    m_nScanStart = nStart;
++    const bool bChanged = faces() != aBefore;
++    ELY_INFO("vcl.fonts", "fontconfig changed: reread " << m_aFonts.size() << " faces, kept "
++                              << aKept.size() << " added at run time, faces "
++                              << (bChanged ? "changed" : "the same"));
++    return bChanged;
++}
++
+ static void addtopattern(FcPattern *pPattern,
+     FontItalic eItalic, FontWeight eWeight, FontWidth eWidth, FontPitch ePitch)
+ {
+--- a/vcl/unx/generic/fontmanager/fontmanager.cxx
++++ b/vcl/unx/generic/fontmanager/fontmanager.cxx
+@@ -45,6 +45,7 @@
+ 
+ #if OSL_DEBUG_LEVEL > 1
+ #include <sys/times.h>
++#include <ctime>
+ #include <stdio.h>
+ #endif
+ 
+@@ -385,6 +386,7 @@
+     CALLGRIND_ZERO_STATS();
+     #endif
+ 
++    m_nScanStart = time(nullptr);
+     // initialize can be called more than once, e.g.
+     // gtk-fontconfig-timestamp changes to reflect new font installed and
+     // PrintFontManager::initialize called again
+@@ -425,6 +427,8 @@
+     }
+ 
+     countFontconfigFonts();
++    bool bRecent = false;
++    m_aFontconfigTimes = fontconfigTimes(0, bRecent);
+ 
+ #if OSL_DEBUG_LEVEL > 1
+     aStep1 = times( &tms );
+--- a/include/vcl/svapp.hxx
++++ b/include/vcl/svapp.hxx
+@@ -374,6 +374,12 @@
+     */
+     static void                 NotifyAllWindows( DataChangedEvent& rDCEvt );
+ 
++    /// Rereads changed system fonts; how many rereads so far.
++    static sal_uInt32           UpdateChangedSystemFonts();
++
++    /// Tells `rWindow` and its children the fonts changed.
++    static void                 NotifyFontsChanged(vcl::Window& rWindow);
++
+     ///@}
+ 
+     /** @name Command Line Processing
+--- a/vcl/source/app/svapp.cxx
++++ b/vcl/source/app/svapp.cxx
+@@ -752,6 +752,23 @@
+     }
+ }
+ 
++sal_uInt32 Application::UpdateChangedSystemFonts()
++{
++    static sal_uInt32 nRereads = 0;
++    if (ImplGetSVData()->mpDefInst->UpdateSystemFonts())
++    {
++        OutputDevice::ImplUpdateAllFontData(true);
++        ++nRereads;
++    }
++    return nRereads;
++}
++
++void Application::NotifyFontsChanged(vcl::Window& rWindow)
++{
++    DataChangedEvent aDCEvt(DataChangedEventType::FONTS);
++    rWindow.NotifyAllChildren(aDCEvt);
++}
++
+ void Application::ImplCallEventListenersApplicationDataChanged( void* pData )
+ {
+     ImplSVData* pSVData = ImplGetSVData();
+--- a/desktop/inc/lib/init.hxx
++++ b/desktop/inc/lib/init.hxx
+@@ -257,6 +257,8 @@
+         const int mnDocumentId;
+         // Ely: each missing font, and the families drawing it.
+         std::map<OUString, std::set<OUString>> maFontsMissing;
++        // Ely: the system font rereads this document was told of.
++        sal_uInt32 mnFontRereads = 0;
+ 
+         explicit LibLODocument_Impl(css::uno::Reference<css::lang::XComponent> xComponent,
+                                     int nDocumentId);
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -2835,6 +2835,8 @@
+     comphelper::ProfileZone aZone("lo_documentLoadWithOptions");
+ 
+     SolarMutexGuard aGuard;
++    // A font installed since the engine started.
++    const sal_uInt32 nFontRereads = Application::UpdateChangedSystemFonts();
+ 
+     static int nDocumentIdCounter = 0;
+ 
+@@ -3020,6 +3022,7 @@
+         assert(comphelper::LibreOfficeKit::getDocId() == ViewShellDocId(nThisDocumentId) && "incorrect docid set on document");
+ 
+         LibLODocument_Impl* pDocument = new LibLODocument_Impl(xComponent, nThisDocumentId);
++        pDocument->mnFontRereads = nFontRereads;
+ 
+         // After loading the document, its initial view is the "current" view.
+         if (pLib->mpCallback)
+@@ -6936,6 +6939,19 @@
+     {
+         return getFonts(pCommand, !gUseCompactFonts);
+     }
++    else if (aCommand == ".uno:ElyCharFontNames")
++    {
++        // Only this document hears of it: Impress ends text edits.
++        LibLODocument_Impl* pDocument = static_cast<LibLODocument_Impl*>(pThis);
++        const sal_uInt32 nRereads = Application::UpdateChangedSystemFonts();
++        SfxViewShell* pViewShell = SfxViewShell::Current();
++        if (pViewShell && pDocument->mnFontRereads != nRereads)
++        {
++            Application::NotifyFontsChanged(pViewShell->GetViewFrame().GetWindow());
++            pDocument->mnFontRereads = nRereads;
++        }
++        return getFonts(".uno:CharFontName", !gUseCompactFonts);
++    }
+     else if (aCommand == ".uno:StyleApply")
+     {
+         return getStyles(pThis, pCommand);
+--- a/sd/source/ui/view/sdwindow.cxx
++++ b/sd/source/ui/view/sdwindow.cxx
+@@ -857,7 +857,11 @@
+         {
+             DrawDocShell* pDocSh = mpViewShell->GetDocSh();
+             if( pDocSh )
++            {
+                 pDocSh->SetPrinter( pDocSh->GetPrinter( true ) );
++                // SetPrinter rebuilds it only for printer-bound layout.
++                pDocSh->UpdateFontList();
++            }
+         }
+     }
+ 

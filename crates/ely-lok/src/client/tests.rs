@@ -61,6 +61,9 @@ mod gone;
 // LC_ALL reliably sets the locale only here.
 #[cfg(target_os = "linux")]
 mod locale;
+// Fontconfig, and its XDG_DATA_HOME, only here.
+#[cfg(target_os = "linux")]
+mod installed;
 mod logs;
 mod links;
 mod media;

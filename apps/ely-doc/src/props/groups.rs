@@ -20,6 +20,12 @@ impl Panel for Props {
     fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
         Props::run(self, id, values, cx);
     }
+
+    fn refresh_fonts(&mut self, cx: &mut Context<Self>) {
+        if let Some(doc) = self.shown.as_ref().map(|shown| shown.doc.clone()) {
+            self.read_fonts(&doc, cx);
+        }
+    }
 }
 
 impl Props {

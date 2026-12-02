@@ -4,7 +4,7 @@ use std::{
     io,
     path::PathBuf,
     process::Stdio,
-    sync::Once,
+    sync::{Once, OnceLock},
     time::{Instant, SystemTime},
 };
 
@@ -16,6 +16,9 @@ const GB: u64 = 1 << 30;
 const USED: &str = "engine-used";
 const USAGE: &str = "usage: engine [stop]";
 
+/// Set when `main` runs as the app.
+static AS_APP: OnceLock<()> = OnceLock::new();
+
 /// Runs `engine` or `engine stop`; None for other arguments.
 pub fn command_line(app: AppId) -> Option<i32> {
     #[cfg(target_os = "linux")]
@@ -25,6 +28,7 @@ pub fn command_line(app: AppId) -> Option<i32> {
     }
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.first().is_none_or(|first| first != "engine") {
+        AS_APP.get_or_init(|| ());
         return None;
     }
     // The running copy owns the log; this one appends.
@@ -180,6 +184,10 @@ fn clear_shadow(app: AppId) -> io::Result<()> {
 
 /// Once per run: an idle engine for the next start.
 pub(crate) fn successor(app: AppId) {
+    // A test binary run as `engine` would rerun its tests.
+    if AS_APP.get().is_none() {
+        return;
+    }
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         if let Err(error) = start_successor(app) {

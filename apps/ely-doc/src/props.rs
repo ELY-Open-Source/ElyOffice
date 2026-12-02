@@ -154,7 +154,7 @@ impl Props {
         ely_lok::read_off(
             &self.worker,
             doc,
-            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ".uno:CharFontName")?),
+            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?),
             |props: &mut Props, read, cx| match read {
                 Ok(fonts) => {
                     props.fonts = fonts.into_iter().map(Into::into).collect();

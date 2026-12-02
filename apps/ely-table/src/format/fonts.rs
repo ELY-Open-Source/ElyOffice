@@ -16,6 +16,12 @@ impl ely_office::panel::Panel for Panel {
     fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
         run(&self.book, id, values, cx);
     }
+
+    fn refresh_fonts(&mut self, cx: &mut Context<Self>) {
+        if let Some(doc) = self.shown.as_ref().map(|shown| shown.doc.clone()) {
+            self.read_fonts(&doc, cx);
+        }
+    }
 }
 
 impl Panel {
@@ -24,7 +30,7 @@ impl Panel {
         ely_lok::read_off(
             &self.worker,
             doc,
-            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ".uno:CharFontName")?),
+            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?),
             |panel: &mut Self, read, cx| match read {
                 Ok(fonts) => {
                     panel.fonts = fonts.into_iter().map(Into::into).collect();

@@ -17,7 +17,20 @@ use crate::design::{Panel, on_deck};
 impl Deck {
     /// Reads the font families once, off the window.
     pub(crate) fn read_fonts(&mut self, id: u64, cx: &mut Context<Self>) {
-        if !self.fonts.is_empty() || self.reading_fonts {
+        if self.fonts.is_empty() {
+            self.fetch_fonts(id, cx);
+        }
+    }
+
+    /// Reads them again, for the font box opening (#183).
+    pub(crate) fn reread_fonts(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.active_tab().map(|tab| tab.id) {
+            self.fetch_fonts(id, cx);
+        }
+    }
+
+    fn fetch_fonts(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.reading_fonts {
             return;
         }
         let Some(doc) = self.tab_mut(id).map(|tab| tab.doc.clone()) else {
@@ -27,7 +40,7 @@ impl Deck {
         ely_lok::read_off(
             &self.core.worker,
             &doc,
-            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ".uno:CharFontName")?),
+            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?),
             |deck: &mut Self, read, cx| {
                 deck.reading_fonts = false;
                 match read {

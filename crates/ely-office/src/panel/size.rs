@@ -155,6 +155,8 @@ mod tests {
         fn run(&mut self, id: &str, values: &[&str], _: &mut Context<Self>) {
             self.0.push([id].iter().chain(values).map(|value| value.to_string()).collect());
         }
+
+        fn refresh_fonts(&mut self, _: &mut Context<Self>) {}
     }
 
     #[test]
@@ -217,6 +219,8 @@ mod tests {
         }
 
         fn run(&mut self, _: &str, _: &[&str], _: &mut Context<Self>) {}
+
+        fn refresh_fonts(&mut self, _: &mut Context<Self>) {}
     }
 
     impl Render for Shown {
@@ -274,6 +278,8 @@ mod tests {
         fn run(&mut self, id: &str, values: &[&str], _: &mut Context<Self>) {
             self.0.push([id].iter().chain(values).map(|value| value.to_string()).collect());
         }
+
+        fn refresh_fonts(&mut self, _: &mut Context<Self>) {}
     }
 
     impl Render for Arrows {

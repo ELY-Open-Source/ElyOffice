@@ -29,6 +29,8 @@ pub trait Panel: Sized + 'static {
     fn state(&self, uno: &str, cx: &App) -> Option<SharedString>;
     /// Runs table command `id` on the document.
     fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>);
+    /// Reads the kernel's font list again (#183).
+    fn refresh_fonts(&mut self, cx: &mut Context<Self>);
 }
 
 fn text(cx: &App, key: &str) -> SharedString {
@@ -211,11 +213,16 @@ pub fn font_box<P: Panel>(
         cx,
         TextInput::new,
     );
+    let owner = this.downgrade();
     let choices = fonts
         .iter()
         .map(|font| Choice::new(font.clone(), font.clone()));
     let mut font = Combobox::new(id, &input, choices)
         .size(ControlSize::Sm)
+        // Fonts installed since the last list (#183).
+        .on_open(move |cx| {
+            owner.update(cx, |panel, cx| panel.refresh_fonts(cx)).ok();
+        })
         .on_change(move |value, _, cx| send(&this, "format.font", &[value.as_ref()], cx));
     let name = panel.state(".uno:CharFontName", cx);
     let hint = match name.as_deref() == Some(ely_lok::MIXED) {
