@@ -145,8 +145,16 @@ pub enum Dialog {
         source: String,
         fields: Vec<String>,
         layout: ely_lok::sheet::Layout,
+        dest: Entity<TextInput>,
         /// Changes the pivot table at the cursor.
         editing: bool,
+    },
+    TableStyle {
+        tab: u64,
+        picked: Selection,
+        preset: usize,
+        header: bool,
+        total_row: bool,
     },
     Chart {
         tab: u64,
@@ -206,6 +214,7 @@ impl Dialog {
             | Dialog::Conditional { tab, .. }
             | Dialog::Formats { tab, .. }
             | Dialog::Pivot { tab, .. }
+            | Dialog::TableStyle { tab, .. }
             | Dialog::Chart { tab, .. }
             | Dialog::Export { tab, .. }
             | Dialog::Page { tab, .. }
@@ -333,10 +342,24 @@ impl Book {
                 source,
                 fields,
                 layout,
+                dest,
                 editing,
                 ..
-            } => analysis::pivot_dialog(this, (source, fields, layout, *editing), dismiss, cx)
+            } => analysis::pivot_dialog(this, (source, fields, layout, dest, *editing), dismiss, cx)
                 .into_any_element(),
+            Dialog::TableStyle {
+                picked,
+                preset,
+                header,
+                total_row,
+                ..
+            } => crate::table_style::table_style_dialog(
+                this,
+                (picked, *preset, *header, *total_row),
+                dismiss,
+                cx,
+            )
+            .into_any_element(),
             Dialog::Chart {
                 chart,
                 look,
