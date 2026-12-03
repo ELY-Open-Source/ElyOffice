@@ -92,7 +92,9 @@ fn one_item_restarts_continues_and_takes_its_own_style() {
     // Continuing a restart takes the restart away.
     seen.to(&mut worker, &doc, 7);
     worker.run(&doc, "list.join", &[]).expect("continues");
-    seen.poll(&mut worker, &doc, HANG, |seen| seen.state(NUMBER) == Some("3"));
+    // The two states come in separate reports; wait for both.
+    seen.poll(&mut worker, &doc, HANG, |seen| seen.state(NUMBER) == Some("3") && seen.state(JOIN) == Some("disabled"));
+    assert_eq!(seen.state(NUMBER), Some("3"), "the restart is taken away");
     assert_eq!(seen.state(JOIN), Some("disabled"), "nothing left to continue");
     // "two" alone becomes (2); the list counts on.
     seen.to(&mut worker, &doc, 6);
