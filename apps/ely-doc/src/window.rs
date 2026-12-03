@@ -22,7 +22,7 @@ pub(crate) fn docs(core: impl FnOnce(&mut Context<Docs>) -> Core<Docs>, cx: &mut
 
 /// The window's root, its home, and its close asking first.
 pub(crate) fn root(docs: &Entity<Docs>, window: &mut Window, cx: &mut App) -> Entity<Root> {
-    let root = ely_ui::document_root(AppId::Doc, docs.clone().into(), &ely_ui::commands::FILE, menus(((false, false), false), cx), window, cx);
+    let root = ely_ui::document_root(AppId::Doc, docs.clone().into(), &ely_ui::commands::FILE, menus(((false, false), false, false), cx), window, cx);
     docs.update(cx, |docs, cx| {
         docs.core.root = root.downgrade();
         docs.own_window(window, cx);

@@ -162,10 +162,22 @@ impl Navigator {
             .expect("the documents live");
     }
 
-    /// The page that holds the cursor.
-    fn current_page(&self, pages: &[Rect], cx: &App) -> Option<usize> {
-        let cursor = self.shown.as_ref()?.view.read(cx).cursor()?;
-        pages.iter().rposition(|page| page.1 <= cursor.1)
+    /// Shows page `at` from its top; Back returns.
+    fn show_page(docs: &WeakEntity<Docs>, at: usize, cx: &mut App) {
+        let shown = docs.update(cx, |docs, cx| {
+            let Some(view) = docs.displayed_view(cx) else {
+                return log::info!("doc: a page picked with no view shown");
+            };
+            if at >= view.read(cx).pages().len() {
+                return log::info!("doc: page {at} picked is gone");
+            }
+            // The view, not the cursor, as the status bar's jump.
+            docs.mark_view(cx);
+            view.update(cx, |view, cx| view.show_page(at, cx));
+        });
+        if let Err(error) = shown {
+            log::warn!("doc: a page picked without its window: {error}");
+        }
     }
 }
 
@@ -227,7 +239,15 @@ impl Docs {
         self.going = Some((id, seq, (moves, from, after), to));
     }
 
+    /// History left, and no original over the tab.
+    pub(crate) fn can_back(&self, cx: &App) -> bool {
+        !self.back.is_empty() && self.review.read(cx).original_view().is_none()
+    }
+
     pub fn on_back(&mut self, _: &GoBack, _: &mut Window, cx: &mut Context<Self>) {
+        if self.review.read(cx).original_view().is_some() {
+            return log::info!("doc: back waits while the original shows");
+        }
         let Some((id, place)) = self.back.pop() else {
             return;
         };
@@ -262,7 +282,7 @@ impl Render for Navigator {
         let docs = self.docs.clone();
         let back = docs
             .upgrade()
-            .is_some_and(|docs| !docs.read(cx).back.is_empty());
+            .is_some_and(|docs| docs.read(cx).can_back(cx));
         let head = Button::new("doc-nav-back", text("doc.nav.back"))
             .size(ControlSize::Sm)
             .variant(ButtonVariant::Ghost)
@@ -320,14 +340,15 @@ impl Render for Navigator {
                     .as_ref()
                     .map(|shown| shown.view.read(cx).pages().to_vec())
                     .unwrap_or_default();
-                let current = self.current_page(&pages, cx);
-                let rows = pages.iter().enumerate().map(|(at, &(x, y, _, _))| {
+                // The page the status bar names.
+                let current = self.shown.as_ref().and_then(|shown| shown.view.read(cx).active_page());
+                let rows = pages.iter().enumerate().map(|(at, _)| {
                     let docs = docs.clone();
                     let label: SharedString =
                         Docs::text(cx, "doc.nav.page", &[("n", &(at + 1).to_string())]);
                     ListItem::new(("doc-nav-page", at), label)
                         .selected(current == Some(at))
-                        .on_click(move |_, _, cx| Navigator::jump(&docs, (x, y, 0, 0), cx))
+                        .on_click(move |_, _, cx| Navigator::show_page(&docs, at, cx))
                 });
                 List::new().children(rows).into_any_element()
             }

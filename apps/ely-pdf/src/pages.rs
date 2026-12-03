@@ -236,6 +236,7 @@ impl PdfView {
             .collect();
         let this = cx.entity();
         let (down, moved, up, wheeled) = (this.clone(), this.clone(), this.clone(), this.clone());
+        let right = this.clone();
         let pages = div()
             .id("pdf-pages")
             .size_full()
@@ -261,6 +262,7 @@ impl PdfView {
                     })
                 }
             })
+            .on_mouse_down(MouseButton::Right, move |event, _, cx| right.update(cx, |view, cx| view.point_menu(event.position, cx)))
             .on_mouse_up(MouseButton::Left, move |event, _, cx| {
                 up.update(cx, |view, cx| match view.tool {
                     tool if tool.selects() => view.finish_select(event.position, cx),
@@ -300,6 +302,7 @@ impl PdfView {
             .child(zoom)
             .child(crate::flip::edge_layer(cx.entity()))
             .children(bars)
+            .children(self.annot_menu(cx))
             .into_any_element();
         (view, pages_shown)
     }

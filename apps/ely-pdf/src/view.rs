@@ -118,6 +118,7 @@ pub struct PdfView {
     pub layers: crate::content::Layers,
     pub reading_layer: bool,
     pub aim: Option<crate::content::Aim>,
+    pub offer: Option<ely_ui::menu::Offer<crate::pointed::Pointed>>,
     pub drag: Option<crate::content::Drag>,
     /// The gesture's page, its window origin and scale.
     pub grip: Option<(usize, gpui::Point<gpui::Pixels>, f32)>,
@@ -252,6 +253,7 @@ impl PdfView {
             layers: HashMap::new(),
             reading_layer: false,
             aim: None,
+            offer: None,
             drag: None,
             held: None,
             grip: None,

@@ -61,6 +61,7 @@ impl Render for LokView {
         let paper = super::paper();
         // Opaque overlays hide glyphs already painted in the tiles.
         let selection_color = colors.selection.alpha(colors.selection.a.min(0.3));
+        let found_color = colors.focus.alpha(0.35);
         let caret_color = colors.focus;
         let canvas_color = colors.sunken;
         let caret_width = cx.theme().caret_width().to_pixels(window.rem_size());
@@ -153,8 +154,9 @@ impl Render for LokView {
                             for (rect, wash) in painted.notes {
                                 window.paint_quad(fill(rect, wash));
                             }
+                            let wash = if painted.found { found_color } else { selection_color };
                             for rect in painted.selection {
-                                window.paint_quad(fill(rect, selection_color));
+                                window.paint_quad(fill(rect, wash));
                             }
                             for (mark, color) in painted.marks {
                                 window.paint_quad(quad(
@@ -255,6 +257,8 @@ pub(super) struct Painted {
     /// Each tile, its place and the pane that clips it.
     pub(super) tiles: Vec<(Bounds<Pixels>, Arc<RenderImage>, Bounds<Pixels>)>,
     pub(super) selection: Vec<Bounds<Pixels>>,
+    /// The selection is a find step's match.
+    pub(super) found: bool,
     /// Commented words, washed.
     pub(super) notes: Vec<(Bounds<Pixels>, gpui::Hsla)>,
     pub(super) caret: Option<Bounds<Pixels>>,
@@ -429,6 +433,7 @@ impl LokView {
             pages,
             tiles,
             selection: self.text_selection(),
+            found: self.selects_found(),
             notes: self.note_washes(),
             caret,
             cell: self.cell.cursor.map(rect),

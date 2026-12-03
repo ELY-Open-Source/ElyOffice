@@ -89,7 +89,9 @@ impl Docs {
             .map(|tab| (tab.view.clone(), tab.doc.clone()));
         // Hidden, it follows nothing: no reads on every move.
         let open = ely_ui::settings::panels::shown(true, cx);
-        let tab = shown.as_ref().filter(|_| open).map(|(view, doc)| (view, doc));
+        // The original covers the tab: nothing to jump in.
+        let front = self.displayed_view(cx).is_some();
+        let tab = shown.as_ref().filter(|_| open && front).map(|(view, doc)| (view, doc));
         self.navigator
             .update(cx, |navigator, cx| navigator.show(tab, cx));
         shown?;

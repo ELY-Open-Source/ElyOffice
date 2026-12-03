@@ -13,6 +13,7 @@ use crate::view::PdfView;
 use crate::viewer::Viewer;
 
 mod bars;
+mod brush;
 mod editing;
 mod epub;
 mod flip;

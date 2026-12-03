@@ -81,6 +81,11 @@ impl LokView {
         &self.pages
     }
 
+    /// Whether the selection is still the find step's match.
+    pub fn selects_found(&self) -> bool {
+        self.found.1 && self.selection == self.found.0
+    }
+
     /// The selection's rectangles in twips.
     pub fn selection(&self) -> &[Rect] {
         &self.selection

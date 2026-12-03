@@ -374,7 +374,20 @@ static void write_annot(fz_context *ctx, fz_output *out, pdf_annot *annot)
 	ely_json_string(ctx, out, pdf_annot_has_author(ctx, annot) ? pdf_annot_author(ctx, annot) : "");
 	fz_write_string(ctx, out, ",\"icon\":");
 	ely_json_string(ctx, out, pdf_annot_has_icon_name(ctx, annot) ? pdf_annot_icon_name(ctx, annot) : "");
-	fz_write_byte(ctx, out, '}');
+	/* Each marked line: a click between lines misses. */
+	fz_write_string(ctx, out, ",\"quads\":[");
+	if (pdf_annot_has_quad_points(ctx, annot))
+	{
+		int i, n = pdf_annot_quad_point_count(ctx, annot);
+		for (i = 0; i < n; i++)
+		{
+			if (i)
+				fz_write_byte(ctx, out, ',');
+			fz_quad q = pdf_annot_quad_point(ctx, annot, i);
+			fz_write_printf(ctx, out, "[%g,%g,%g,%g,%g,%g,%g,%g]", q.ul.x, q.ul.y, q.ur.x, q.ur.y, q.ll.x, q.ll.y, q.lr.x, q.lr.y);
+		}
+	}
+	fz_write_string(ctx, out, "]}");
 }
 
 /* JSON of a page's annotations and form fields. */

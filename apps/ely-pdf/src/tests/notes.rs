@@ -12,7 +12,7 @@ use crate::view::PdfView;
 use crate::viewer::Viewer;
 
 /// Two lines and a text field, actual size.
-fn marking<'a>(cx: &'a mut TestAppContext, dir: &std::path::Path) -> (Entity<Viewer>, &'a mut VisualTestContext, Entity<PdfView>) {
+pub(super) fn marking<'a>(cx: &'a mut TestAppContext, dir: &std::path::Path) -> (Entity<Viewer>, &'a mut VisualTestContext, Entity<PdfView>) {
     let path = dir.join("doc.pdf");
     let extras = Extras { fields: &[0], ..Extras::default() };
     std::fs::write(&path, pdf_with(&[(612.0, 792.0, &["Hello world", "Second line"])], &[], &extras)).expect("writes");
@@ -32,7 +32,7 @@ fn tool(cx: &mut VisualTestContext, view: &Entity<PdfView>, tool: Tool) {
 }
 
 /// Presses at `from`, moves through `through`, lets go.
-fn drag(cx: &mut VisualTestContext, view: &Entity<PdfView>, from: (f32, f32), through: &[(f32, f32)]) {
+pub(super) fn drag(cx: &mut VisualTestContext, view: &Entity<PdfView>, from: (f32, f32), through: &[(f32, f32)]) {
     // A hand presses what the last frame shows.
     frames(cx);
     let start = over(cx, view, 0, from);
@@ -50,7 +50,7 @@ fn click(cx: &mut VisualTestContext, view: &Entity<PdfView>, at: (f32, f32)) {
 }
 
 /// Page one's notes once every edit has landed.
-fn notes(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> Marks {
+pub(super) fn notes(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> Marks {
     settle(cx, |app| view.read(app).settled() && view.read(app).notes.contains_key(&0));
     cx.update(|_, app| view.read(app).notes[&0].clone())
 }
@@ -64,7 +64,7 @@ fn send(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, change: Change) {
     }));
 }
 
-fn kinds(marks: &Marks) -> Vec<String> {
+pub(super) fn kinds(marks: &Marks) -> Vec<String> {
     marks.annots.iter().map(|a| a.kind.clone()).collect()
 }
 

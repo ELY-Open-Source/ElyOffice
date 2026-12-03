@@ -21,7 +21,7 @@ pub use run::{Table, marker, read_csv};
 actions!(doc, [MailMerge]);
 
 /// ElyDoc's Tools menu.
-pub fn menu(cx: &gpui::App) -> gpui::Menu {
+pub fn menu(back: bool, cx: &gpui::App) -> gpui::Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     gpui::Menu::new(label("menu.tools")).items([
         gpui::MenuItem::action(label("office.find.open"), ely_office::FindReplace),
@@ -32,7 +32,7 @@ pub fn menu(cx: &gpui::App) -> gpui::Menu {
         gpui::MenuItem::action(label("doc.output.markdown"), crate::markdown::ExportMarkdown),
         gpui::MenuItem::separator(),
         gpui::MenuItem::action(label("doc.nav.open"), ely_ui::commands::ToggleLeftPanel),
-        gpui::MenuItem::action(label("doc.nav.back"), crate::navigate::GoBack),
+        gpui::MenuItem::action(label("doc.nav.back"), crate::navigate::GoBack).disabled(!back),
     ])
 }
 

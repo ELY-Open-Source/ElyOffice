@@ -3,7 +3,8 @@
 use ely_gpui_component::secondary;
 use ely_gpui_component::shell::{ZoomControl, ZoomStep};
 use ely_ui::commands;
-use gpui::{Action, App, Context, Div, InteractiveElement as _, KeyBinding, MenuItem, actions};
+use ely_lok::LokView;
+use gpui::{Action, App, Context, Div, Entity, InteractiveElement as _, KeyBinding, MenuItem, actions};
 
 use crate::{Host, Tabs as _, lok::Lok, text};
 
@@ -52,8 +53,13 @@ pub trait Zooming: Host<Engine = Lok> {
     /// Actual size fits a whole page instead (ElyShow).
     const FITS: bool = false;
 
+    /// The view the zoom acts on; none turns zoom off.
+    fn zoom_view(&self, _: &App) -> Option<Entity<LokView>> {
+        self.active_tab().map(|tab| tab.view.clone())
+    }
+
     fn zoom(&mut self, step: ZoomStep, cx: &mut Context<Self>) {
-        let Some(view) = self.active_tab().map(|tab| tab.view.clone()) else {
+        let Some(view) = self.zoom_view(cx) else {
             return;
         };
         view.update(cx, |view, cx| match step {
@@ -74,7 +80,7 @@ pub trait Zooming: Host<Engine = Lok> {
 
     /// Minus, the percent, plus; none without a document.
     fn zoom_control(&self, cx: &mut Context<Self>) -> Option<ZoomControl> {
-        let view = self.active_tab()?.view.clone();
+        let view = self.zoom_view(cx)?;
         let percent = (view.read(cx).zoom() * 100.0).round() as u32;
         let this = cx.entity().downgrade();
         Some(ZoomControl::new("office-zoom").owned(percent, move |step, _, cx| {

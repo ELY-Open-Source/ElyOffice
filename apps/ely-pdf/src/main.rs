@@ -26,6 +26,7 @@ mod ocr;
 mod organize;
 mod output;
 mod pages;
+mod pointed;
 mod props;
 mod reading;
 mod reason;

@@ -73,6 +73,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("pdf.text.unwritable", "La police propre au document ne peut pas écrire de nouveau texte. Choisissez une autre police."),
     ("pdf.object.replace", "Remplacer l’image…"),
     ("pdf.object.delete", "Supprimer"),
+    ("pdf.annot.delete_highlight", "Supprimer le surlignage"),
     ("pdf.object.changed", "Le document a changé entre-temps ; rien n’a été fait."),
     ("pdf.pages.changed", "Des pages sont en cours de déplacement ; rien n’a été fait. Réessayez."),
     ("pdf.tool.edit", "Modifier le texte et les images"),

@@ -73,6 +73,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("pdf.text.unwritable", "Mit der Schriftart des Dokuments lässt sich kein neuer Text schreiben. Wählen Sie eine andere Schriftart."),
     ("pdf.object.replace", "Bild ersetzen…"),
     ("pdf.object.delete", "Löschen"),
+    ("pdf.annot.delete_highlight", "Hervorhebung löschen"),
     ("pdf.object.changed", "Das Dokument hat sich inzwischen geändert; es wurde nichts getan."),
     ("pdf.pages.changed", "Seiten werden gerade verschoben; es wurde nichts getan. Versuchen Sie es erneut."),
     ("pdf.tool.edit", "Text und Bilder bearbeiten"),

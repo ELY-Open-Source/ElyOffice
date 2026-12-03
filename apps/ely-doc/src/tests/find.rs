@@ -3,6 +3,8 @@ use ely_office::{FindReplace, Finder, prelude::*};
 use gpui::{AppContext as _, Entity, TestAppContext};
 
 use crate::docs::Docs;
+mod found;
+
 use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window, written};
 
 pub(crate) fn finder<R>(cx: &TestAppContext, docs: &Entity<Docs>, read: impl Fn(&Finder) -> R) -> R {

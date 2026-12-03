@@ -55,7 +55,7 @@ pub struct Docs {
 }
 
 /// Undo and Redo, then whether a shown view has pages.
-pub(crate) type MenuState = ((bool, bool), bool);
+pub(crate) type MenuState = ((bool, bool), bool, bool);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
 type Seen = (Option<std::mem::Discriminant<Dialog>>, Option<std::mem::Discriminant<ely_office::Dialog>>, Option<u64>);
@@ -128,7 +128,7 @@ impl Host for Docs {
 }
 
 /// ElyDoc's menus after File; `undo` greys Undo and Redo.
-pub(crate) fn menus((undo, pages): MenuState, cx: &App) -> Vec<gpui::Menu> {
+pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu> {
     vec![
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[])).items(ely_office::undo_items(undo, cx)),
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
@@ -146,7 +146,7 @@ pub(crate) fn menus((undo, pages): MenuState, cx: &App) -> Vec<gpui::Menu> {
         ),
         crate::insert::menu(cx),
         crate::review::menu(cx),
-        crate::merge::menu(cx),
+        crate::merge::menu(back, cx),
     ]
 }
 
@@ -244,7 +244,7 @@ impl Docs {
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),
-            menu_state: ((false, false), false),
+            menu_state: ((false, false), false, false),
         }
     }
 
@@ -281,7 +281,7 @@ impl Docs {
     pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
         let able = self.active_tab().map_or((false, false), |tab| ely_office::undo_able(tab.view.read(cx)));
         let pages = self.displayed_view(cx).is_some_and(|view| !view.read(cx).pages().is_empty());
-        (able, pages)
+        (able, pages, self.can_back(cx))
     }
 
     /// Greys menu items the front document cannot take.
@@ -339,4 +339,13 @@ impl Render for Docs {
     }
 }
 
-impl Zooming for Docs {}
+impl Zooming for Docs {
+    /// The view on screen: the original while it shows.
+    fn zoom_view(&self, cx: &App) -> Option<Entity<LokView>> {
+        if self.core.shared.get().stopped.is_some() {
+            return None;
+        }
+        let original = self.review.read(cx).original_view();
+        original.or_else(|| self.active_tab().map(|tab| tab.view.clone()))
+    }
+}

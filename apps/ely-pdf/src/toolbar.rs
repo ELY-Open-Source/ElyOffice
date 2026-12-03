@@ -1,7 +1,7 @@
 //! Reading controls around a centered page field.
 
 use ely_gpui_component::{
-    buttons::IconButton,
+    buttons::{IconButton, ToggleButton, ToggleItem},
     forms::NumberInput,
     primitives::IconName,
     shell::{Toolbar, ZoomControl},
@@ -14,9 +14,9 @@ use crate::{keys, viewer::Viewer};
 impl Viewer {
     pub(crate) fn page_toolbar(&self, cx: &mut Context<Self>) -> Option<Toolbar> {
         let view = self.active_view()?;
-        let (current, count, percent) = {
+        let (current, count, percent, marking) = {
             let read = view.read(cx);
-            (read.current + 1, read.sizes.len(), read.percent())
+            (read.current + 1, read.sizes.len(), read.percent(), read.tool == crate::content::Tool::Highlight)
         };
         let page = NumberInput::new(("pdf-page", view.entity_id()), current as f64)
             .range(1.0, count as f64)
@@ -65,6 +65,12 @@ impl Viewer {
             Box::new(keys::FitPage),
             false,
         );
+        // Stays on: each selection is highlighted (#188).
+        let named = Self::text(cx, "pdf.tool.highlight", &[]);
+        let item = ToggleItem::new("pdf-highlighter").icon(IconName::PenLine).tooltip(named.clone()).name(named);
+        let highlighter = ToggleButton::new("pdf-highlighter", item, marking)
+            .size(ControlSize::Sm)
+            .on_toggle(|_, window, cx| window.dispatch_action(Box::new(crate::marking::Highlight), cx));
         let navigation = div()
             .debug_selector(|| "pdf-page-navigation".into())
             .flex()
@@ -100,6 +106,7 @@ impl Viewer {
             .justify_end()
             .items_center()
             .gap_1()
+            .child(div().debug_selector(move || format!("pdf-highlighter {marking}")).child(highlighter))
             .child(div().debug_selector(|| "pdf-zoom".into()).child(zoom))
             .child(div().debug_selector(|| "pdf-fit-width".into()).child(width))
             .child(div().debug_selector(|| "pdf-fit-page".into()).child(fit));

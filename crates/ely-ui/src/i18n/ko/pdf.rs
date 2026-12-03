@@ -73,6 +73,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.text.unwritable", "문서 고유의 글꼴로는 새 텍스트를 쓸 수 없습니다. 다른 글꼴을 고르십시오."),
     ("pdf.object.replace", "이미지 바꾸기…"),
     ("pdf.object.delete", "삭제"),
+    ("pdf.annot.delete_highlight", "하이라이트 삭제"),
     ("pdf.object.changed", "그사이 문서가 바뀌어 아무것도 하지 않았습니다."),
     ("pdf.pages.changed", "페이지를 옮기는 중이라 아무것도 하지 않았습니다. 다시 시도하십시오."),
     ("pdf.tool.edit", "텍스트와 이미지 편집"),

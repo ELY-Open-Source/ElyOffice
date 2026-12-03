@@ -7,7 +7,7 @@ use windows::{Data::Pdf::PdfPageRenderOptions, Graphics::Imaging::BitmapEncoder}
 
 use super::{open, rendered, winrt};
 
-/// Each picture's width in DIPs; Windows scales it by the display.
+/// Picture width in DIPs; Windows scales it.
 const WIDE: u32 = 480;
 
 /// One page to preview: its picture and size in points.

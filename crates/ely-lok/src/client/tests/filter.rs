@@ -179,3 +179,61 @@ fn a_whole_column_without_a_clear_header_filters_from_its_first_row() {
     // The whole column holds blanks too.
     assert_eq!(entries(&mut worker, &doc), ["", "a", "b"], "the first row heads");
 }
+
+#[test]
+fn each_value_counts_its_rows_case_folded_and_by_type() {
+    let row = |text: &str| match text {
+        "" => "<table:table-row><table:table-cell/></table:table-row>".to_string(),
+        "#1" => r#"<table:table-row><table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>"#.to_string(),
+        text => format!("<table:table-row><table:table-cell><text:p>{text}</text:p></table:table-cell></table:table-row>"),
+    };
+    let rows: String = ["Name", "a", "A", "b", "a", "", "c", "#1", "1"].map(row).concat();
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (_dir, mut worker, doc) = open_book(&book);
+    worker.run(&doc, "cell.goto", &["A1:A9"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+    let mut counts: Vec<(String, u32)> =
+        sheet::filter_values(&json).expect("parses").entries.into_iter().map(|e| (e.text.to_lowercase(), e.count)).collect();
+    counts.sort();
+    // Number 1 and text 1 count apart.
+    assert_eq!(counts, [("".into(), 1), ("1".into(), 1), ("1".into(), 1), ("a".into(), 3), ("b".into(), 1), ("c".into(), 1)]);
+}
+
+#[test]
+fn a_value_hidden_by_another_column_still_counts_its_rows() {
+    let row = |a: &str, b: &str| format!("<table:table-row><table:table-cell><text:p>{a}</text:p></table:table-cell><table:table-cell><text:p>{b}</text:p></table:table-cell></table:table-row>");
+    let rows: String = [("Name", "Keep"), ("red", "no"), ("red", "no"), ("blue", "yes")].map(|(a, b)| row(a, b)).concat();
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (_dir, mut worker, doc) = open_book(&book);
+    worker.run(&doc, "cell.goto", &["A1:B4"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    // Column B keeps "yes" only: both red rows hide.
+    worker.run(&doc, "cell.goto", &["B1"]).expect("into column B");
+    let keep = r#"{"column":1,"conditions":[{"op":"values","values":["yes"]}]}"#;
+    worker.run(&doc, "data.filter", &[keep]).expect("filters B");
+    let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+    let red = sheet::filter_values(&json).expect("parses").entries.into_iter().find(|e| e.text == "red").expect("red is listed");
+    assert!(red.hidden, "other columns hide red");
+    assert_eq!(red.count, 2, "both red rows count");
+}
+
+#[test]
+fn an_or_filter_counts_values_by_the_lists_own_text() {
+    let num = r#"<table:table-cell office:value-type="float" office:value="12"><text:p>12</text:p></table:table-cell>"#;
+    let row = |a: &str, b: &str| format!("<table:table-row>{a}<table:table-cell><text:p>{b}</text:p></table:table-cell></table:table-row>");
+    let head = "<table:table-cell><text:p>Price</text:p></table:table-cell>";
+    let rows: String = [(head, "Tag"), (num, "x"), (num, "y")].map(|(a, b)| row(a, b)).concat();
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (_dir, mut worker, doc) = open_book(&book);
+    // Currency: list text 12, filtering text $12.00.
+    worker.run(&doc, "cell.goto", &["A2:A3"]).expect("marks the prices");
+    worker.run(&doc, "number.currency", &[]).expect("formats as currency");
+    worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    let any = r#"{"conditions":[{"field":1,"op":"equals","value":"x","or":false},{"field":1,"op":"equals","value":"y","or":true}]}"#;
+    worker.run(&doc, "data.filter", &[any]).expect("an OR filter");
+    let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+    let counts: Vec<(String, u32)> = sheet::filter_values(&json).expect("parses").entries.into_iter().map(|e| (e.text, e.count)).collect();
+    assert!(counts.iter().any(|(_, count)| *count == 2), "both prices count: {counts:?}");
+}

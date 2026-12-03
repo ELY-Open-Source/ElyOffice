@@ -46,7 +46,7 @@ impl Sketch {
 /// Annotations and fields by page.
 pub type Notes = HashMap<usize, Marks>;
 
-fn inside(rect: &[f32; 4], (x, y): (f32, f32)) -> bool {
+pub(crate) fn inside(rect: &[f32; 4], (x, y): (f32, f32)) -> bool {
     x >= rect[0] && x <= rect[2] && y >= rect[1] && y <= rect[3]
 }
 

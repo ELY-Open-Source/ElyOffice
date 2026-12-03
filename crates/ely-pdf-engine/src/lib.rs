@@ -22,5 +22,5 @@ pub use redact::{Cleaning, Reach, Redacted, Region};
 pub use secure::Lock;
 pub use sign::{Digest, Signature, Signed, Signing};
 pub use structure::{Attachment, BookmarkChange, Link, LinkChange, Properties, Target};
-pub use marks::{Annot, Field, FieldKind, Marks, NewAnnot, NewField, Shape};
+pub use marks::{Annot, Field, FieldKind, Marks, NewAnnot, NewField, Shape, in_quad};
 pub use proto::{Bookmark, Char};

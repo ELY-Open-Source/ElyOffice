@@ -113,6 +113,9 @@ pub enum Dialog {
         picked: Vec<SharedString>,
         /// Narrows the entries shown; hidden ones keep their tick.
         search: Entity<TextInput>,
+        /// All, repeated or unique values; and the list's order.
+        show: &'static str,
+        order: &'static str,
     },
     Validation {
         tab: u64,
@@ -285,8 +288,10 @@ impl Book {
                 entries,
                 picked,
                 search,
+                show,
+                order,
                 ..
-            } => data::column_dialog(this, (*column, entries, picked, search), dismiss, cx)
+            } => data::column_dialog(this, (*column, entries, picked, search), (show, order), dismiss, cx)
                 .into_any_element(),
             Dialog::Validation { rule, fields, .. } => {
                 rules::validation_dialog(this, (rule, fields), dismiss, cx).into_any_element()

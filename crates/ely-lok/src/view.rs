@@ -123,6 +123,8 @@ pub struct LokView {
     cursor_visible: bool,
     pointer: gpui::CursorStyle,
     selection: Vec<Rect>,
+    /// The step's match, and whether it was selected.
+    found: (Vec<Rect>, bool),
     cell: crate::Cell,
     completion: formula::Completion,
     /// Whether the kernel was told Ely's scheme.
@@ -250,6 +252,7 @@ impl LokView {
             cursor_visible: true,
             pointer: gpui::CursorStyle::Arrow,
             selection: Vec::new(),
+            found: (Vec::new(), false),
             cell: crate::Cell::default(),
             completion: formula::Completion::default(),
             lit: false,
@@ -435,7 +438,7 @@ impl LokView {
         if !batch.pointer.is_empty() {
             self.pointer = render::pointer(&batch.pointer);
         }
-        self.selection = batch.selection;
+        self.take_selection(batch.selection);
         if batch.cell.functions != self.cell.functions {
             self.picked = 0;
         }

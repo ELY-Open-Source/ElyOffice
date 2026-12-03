@@ -1,7 +1,7 @@
 //! The data dialogs: sort, filter, duplicates, columns.
 
 use ely_gpui_component::{
-    buttons::{Button, ButtonVariant},
+    buttons::{Button, ButtonVariant, SegmentedControl},
     forms::{Checkbox, CheckboxGroup, Choice, Input, InputEvent, SearchInput, Switch, TextInput},
     layout::ScrollArea,
     overlays::{Close, Dialog as Card},
@@ -248,6 +248,21 @@ fn shown<'a>(entries: &'a [Entry], search: &str, empty: &str) -> Vec<&'a Entry> 
         .collect()
 }
 
+/// The shown entries narrowed by count, then ordered (#178).
+fn listed<'a>(mut seen: Vec<&'a Entry>, show: &str, order: &str) -> Vec<&'a Entry> {
+    seen.retain(|entry| match show {
+        "repeated" => entry.count > 1,
+        "unique" => entry.count == 1,
+        _ => true,
+    });
+    match order {
+        "most" => seen.sort_by_key(|entry| std::cmp::Reverse(entry.count)),
+        "fewest" => seen.sort_by_key(|entry| entry.count),
+        _ => {}
+    }
+    seen
+}
+
 /// `picked`, with only the shown entries set to `on`.
 fn merged(all: &[SharedString], shown: &[SharedString], picked: &[SharedString], on: &[SharedString]) -> Vec<SharedString> {
     all.iter()
@@ -262,18 +277,20 @@ fn merged(all: &[SharedString], shown: &[SharedString], picked: &[SharedString],
 pub fn column_dialog(
     this: Entity<Book>,
     (column, entries, picked, search): (u32, &[Entry], &[SharedString], &Entity<TextInput>),
+    (show, order): (&'static str, &'static str),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
     let empty = Book::text(cx, "table.filter.empty", &[]);
-    let seen = shown(entries, search.read(cx).text(), &empty);
+    let seen = listed(shown(entries, search.read(cx).text(), &empty), show, order);
     let all: Vec<SharedString> = entries.iter().map(|entry| entry.text.clone().into()).collect();
     let visible: Vec<SharedString> = seen.iter().map(|entry| entry.text.clone().into()).collect();
     let choices = seen.iter().map(|entry| {
-        let label = match entry.text.is_empty() {
+        let value = match entry.text.is_empty() {
             true => empty.clone(),
             false => entry.text.clone().into(),
         };
+        let label = Book::text(cx, "table.filter.count", &[("value", &value), ("n", &entry.count.to_string())]);
         Choice::new(entry.text.clone(), label)
     });
     let (checked, every_all, every_visible) = (this.clone(), all.clone(), visible.clone());
@@ -310,6 +327,25 @@ pub fn column_dialog(
                 this.update(cx, |book, cx| book.column_asked(Some(rising), cx))
             })
     };
+    let segment = |field: &'static str, id: &'static str, now: &'static str, values: [&'static str; 3]| {
+        let this = this.clone();
+        let named = Book::text(cx, &format!("table.filter.{field}"), &[]);
+        let control = values.into_iter().fold(SegmentedControl::new(id, now).size(ControlSize::Sm), |control, value| {
+            control.segment(value, Book::text(cx, &format!("table.filter.{field}.{value}"), &[]), None)
+        });
+        div().flex().items_center().gap_2().text_sm().child(named).child(control.on_change(move |value, _, cx| {
+            let Some(value) = values.into_iter().find(|v| *v == value.as_ref()) else {
+                return log::error!("table: an unknown filter segment {value}");
+            };
+            edit(&this, cx, move |dialog, _, _| {
+                if let Dialog::Column { show, order, .. } = dialog {
+                    *(if field == "show" { show } else { order }) = value;
+                }
+            })
+        }))
+    };
+    let narrow = segment("show", "table-column-show", show, ["all", "repeated", "unique"]);
+    let ordering = segment("order", "table-column-order", order, ["value", "most", "fewest"]);
     let title = Book::text(
         cx,
         "table.filter.title",
@@ -331,6 +367,8 @@ pub fn column_dialog(
                         .child(sort("table-column-down", "table.filter.down", false)),
                 )
                 .child(SearchInput::new("table-column-search", search).size(ControlSize::Sm))
+                .child(narrow)
+                .child(ordering)
                 .child(div().debug_selector(|| "table-column-all".into()).child(whole))
                 .child(
                     div().h_64().child(
@@ -356,7 +394,7 @@ mod tests {
     use super::*;
 
     fn entries(texts: &[&str]) -> Vec<Entry> {
-        texts.iter().map(|text| Entry { text: (*text).into(), hidden: false, selected: true }).collect()
+        texts.iter().map(|text| Entry { text: (*text).into(), hidden: false, selected: true, count: 1 }).collect()
     }
 
     fn strings(texts: &[&str]) -> Vec<SharedString> {
@@ -381,6 +419,21 @@ mod tests {
         assert_eq!(shown(&ligature, "OFFICE", "(Empty)").len(), 1);
         assert!(shown(&ligature, "OIFFCE", "(Empty)").is_empty(), "a misspelling");
         assert_eq!(shown(&entries(&["\u{390}"]), "\u{399}\u{308}\u{301}", "(Empty)").len(), 1);
+    }
+
+    #[test]
+    fn counts_narrow_and_order_the_list_only() {
+        let list: Vec<Entry> = [("Beijing", 39), ("Shanghai", 24), ("Shenzhen", 1), ("Wuhan", 1)]
+            .into_iter()
+            .map(|(text, count)| Entry { text: text.into(), hidden: false, selected: true, count })
+            .collect();
+        let texts = |show, order| listed(list.iter().collect(), show, order).iter().map(|e| e.text.clone()).collect::<Vec<_>>();
+        assert_eq!(texts("all", "value"), ["Beijing", "Shanghai", "Shenzhen", "Wuhan"]);
+        assert_eq!(texts("repeated", "value"), ["Beijing", "Shanghai"]);
+        assert_eq!(texts("unique", "value"), ["Shenzhen", "Wuhan"]);
+        assert_eq!(texts("all", "fewest"), ["Shenzhen", "Wuhan", "Shanghai", "Beijing"], "ties keep value order");
+        assert_eq!(texts("all", "most"), ["Beijing", "Shanghai", "Shenzhen", "Wuhan"]);
+        assert_eq!(list[3].text, "Wuhan", "the entries themselves stay in place");
     }
 
     #[test]

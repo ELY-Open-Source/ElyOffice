@@ -84,6 +84,32 @@ fn a_document_without_changes_shows_its_original_too() {
     let copy = cx.update(|app| review.read(app).original.as_ref().map(|original| original.doc.clone()));
     let copy = copy.expect("the copy opens with no changes to reject");
     assert_eq!(body(&mut cx, &docs, &copy), ["Plain"]);
+    // R27.40: zoom hits the original; Back waits.
+    let (id, view) = cx.update(|app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        (tab.id, tab.view.clone())
+    });
+    let original = cx.update(|app| review.read(app).original_view().expect("the original shows"));
+    let zoom = |cx: &mut TestAppContext| cx.update(|app| view.read(app).zoom());
+    let (before, first) = (zoom(&mut cx), cx.update(|app| original.read(app).zoom()));
+    let place: ely_lok::Rect = (0, 0, 1, 1);
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.back.push((id, crate::navigate::Place::Cursor(place)));
+            docs.zoom(ely_gpui_component::shell::ZoomStep::In, cx);
+            assert!(docs.zoom_control(cx).is_some(), "the original's zoom shows");
+        });
+    });
+    assert!(cx.update(|app| original.read(app).zoom()) > first, "zoom acts on the original");
+    assert!(!cx.update(|app| docs.read(app).menu_now(app).2), "Tools > Back greys under the original");
+    with_window(&mut cx, &docs, |docs, window, cx| docs.on_back(&crate::navigate::GoBack, window, cx));
+    assert_eq!(zoom(&mut cx), before, "the covered view keeps its zoom");
+    assert_eq!(cx.update(|app| docs.read(app).back.len()), 1, "Back keeps its history under the original");
+    // Off the original, zoom reaches the view again.
+    cx.update(|app| review.update(app, |review, cx| review.show_as("markup", cx)));
+    assert!(cx.update(|app| docs.read(app).menu_now(app).2), "Back returns with the tab");
+    cx.update(|app| docs.update(app, |docs, cx| docs.zoom(ely_gpui_component::shell::ZoomStep::In, cx)));
+    assert!(zoom(&mut cx) > before, "zoom acts on the editable view");
 }
 
 #[test]

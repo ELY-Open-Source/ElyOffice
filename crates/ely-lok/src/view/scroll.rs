@@ -95,6 +95,30 @@ impl LokView {
         }
     }
 
+    /// Marks a find step's match; empty clears it.
+    pub fn mark_found(&mut self, found: Vec<Rect>, cx: &mut Context<Self>) {
+        // Anchored on the first line; the selection gives the rest.
+        let mark = match found.first() {
+            Some(first) if self.selection.first() == Some(first) => (self.selection.clone(), true),
+            _ => (found, false),
+        };
+        if self.found != mark {
+            self.found = mark;
+            cx.notify();
+        }
+    }
+
+    /// Takes the kernel's selection; leaving a match ends its mark.
+    pub(super) fn take_selection(&mut self, selection: Vec<Rect>) {
+        let (mark, held) = &self.found;
+        if *held && selection != *mark {
+            self.found = (Vec::new(), false);
+        } else if !*held && !mark.is_empty() && selection.first() == mark.first() {
+            self.found = (selection.clone(), true);
+        }
+        self.selection = selection;
+    }
+
     /// Freezes what lies before `frozen`, in print twips.
     pub fn set_frozen(&mut self, frozen: (i32, i32), cx: &mut Context<Self>) {
         if self.frozen != frozen {

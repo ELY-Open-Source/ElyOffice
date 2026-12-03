@@ -20,6 +20,8 @@ pub struct Annot {
     pub contents: String,
     pub author: String,
     pub icon: String,
+    /// Each marked line: ul, ur, ll, lr corners.
+    pub quads: Vec<[f32; 8]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,6 +139,33 @@ fn bad(what: &str, value: &Value) -> io::Error {
     io::Error::other(format!("a bad {what} {value}"))
 }
 
+fn quad(value: &Value) -> io::Result<[f32; 8]> {
+    let list = value.as_array().filter(|list| list.len() == 8).ok_or_else(|| bad("quad", value))?;
+    let mut out = [0f32; 8];
+    for (at, corner) in list.iter().enumerate() {
+        out[at] = corner.as_f64().ok_or_else(|| bad("quad", value))? as f32;
+    }
+    Ok(out)
+}
+
+/// Whether `(x, y)` lies inside the quad.
+pub fn in_quad(quad: &[f32; 8], (x, y): (f32, f32)) -> bool {
+    // Files store either order; a crossed ring holds nothing.
+    let at = |i: usize| (quad[2 * i], quad[2 * i + 1]);
+    let side = |(ax, ay): (f32, f32), (bx, by): (f32, f32)| (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    let inside = |ring: [(f32, f32); 4]| {
+        // A ring of no area holds nothing.
+        let w = |i: usize| (f64::from(ring[i].0), f64::from(ring[i].1));
+        let area: f64 = (0..4).map(|i| w(i).0 * w((i + 1) % 4).1 - w((i + 1) % 4).0 * w(i).1).sum();
+        if area == 0.0 {
+            return false;
+        }
+        let sides: Vec<f32> = (0..4).map(|i| side(ring[i], ring[(i + 1) % 4])).collect();
+        sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0)
+    };
+    inside([at(0), at(1), at(3), at(2)]) || inside([at(0), at(1), at(2), at(3)])
+}
+
 fn rect(value: &Value) -> io::Result<[f32; 4]> {
     let list = value.as_array().filter(|list| list.len() == 4).ok_or_else(|| bad("rectangle", value))?;
     let mut out = [0f32; 4];
@@ -165,6 +194,7 @@ fn annot(value: &Value) -> io::Result<Annot> {
         contents: text(value, "contents")?,
         author: text(value, "author")?,
         icon: text(value, "icon")?,
+        quads: value["quads"].as_array().ok_or_else(|| bad("annotation", value))?.iter().map(quad).collect::<io::Result<_>>()?,
     })
 }
 
@@ -263,5 +293,29 @@ impl Worker {
         let spec = json!({ "kind": field.kind.name(), "name": field.name, "rect": field.rect, "options": field.options });
         let ask = self.on(&doc)?.u64(page as u64).str(&spec.to_string());
         Unpack::new(&self.request(tag::ADD_FIELD, &ask.bytes())?).str()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::in_quad;
+
+    #[test]
+    fn a_slanted_quad_holds_its_inside_and_not_its_box_corners() {
+        // A line of text tilted 45°: ul, ur, ll, lr.
+        let quad = [10.0, 0.0, 20.0, 10.0, 0.0, 10.0, 10.0, 20.0];
+        assert!(in_quad(&quad, (10.0, 10.0)), "the middle");
+        assert!(!in_quad(&quad, (1.0, 1.0)), "a corner of the bounding box");
+        assert!(!in_quad(&quad, (19.0, 19.0)), "the opposite corner");
+        let flat = [0.0, 10.0, 30.0, 10.0, 0.0, 0.0, 30.0, 0.0];
+        assert!(in_quad(&flat, (15.0, 5.0)), "an upright line, read the other way up");
+        // The spec's counterclockwise order: ll, lr, ur, ul.
+        let ring = [0.0, 10.0, 10.0, 20.0, 20.0, 10.0, 10.0, 0.0];
+        assert!(in_quad(&ring, (10.0, 10.0)), "the middle, counterclockwise");
+        assert!(!in_quad(&ring, (1.0, 1.0)), "a box corner, counterclockwise");
+        let point = [5.0; 8];
+        assert!(!in_quad(&point, (300.0, 400.0)), "a collapsed quad holds nothing");
+        let far = [10001.0, 10005.0, 10011.0, 10005.0, 10001.0, 10004.0, 10011.0, 10004.0];
+        assert!(in_quad(&far, (10006.0, 10004.5)), "a thin quad far out");
     }
 }

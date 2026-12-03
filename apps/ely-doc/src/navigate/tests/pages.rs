@@ -5,6 +5,8 @@ use gpui::{App, VisualTestContext, point, px, size};
 use super::*;
 use crate::status::{FitPage, GoToPage};
 
+mod listed;
+
 /// A landscape page, then a portrait one.
 const MIXED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">

@@ -73,6 +73,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.text.unwritable", "Phông chữ riêng của tài liệu không viết được văn bản mới. Hãy chọn phông khác."),
     ("pdf.object.replace", "Thay ảnh…"),
     ("pdf.object.delete", "Xóa"),
+    ("pdf.annot.delete_highlight", "Xóa tô sáng"),
     ("pdf.object.changed", "Tài liệu đã thay đổi trong lúc đó; chưa làm gì cả."),
     ("pdf.pages.changed", "Các trang đang được di chuyển; chưa làm gì cả. Hãy thử lại."),
     ("pdf.tool.edit", "Sửa văn bản và ảnh"),

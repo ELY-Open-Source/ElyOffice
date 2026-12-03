@@ -102,6 +102,8 @@ pub struct Entry {
     pub hidden: bool,
     /// The column's own filter keeps it.
     pub selected: bool,
+    /// Rows in the filter area that hold it.
+    pub count: u32,
 }
 
 /// A filter column: whether it filters, and its entries.
@@ -123,6 +125,10 @@ pub fn filter_values(json: &str) -> io::Result<Filter> {
                 text: text(entry, "text")?,
                 hidden: flag(entry, "hidden")?,
                 selected: flag(entry, "selected")?,
+                count: entry["count"]
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or_else(|| io::Error::other("an entry has no count"))?,
             })
         })
         .collect::<io::Result<_>>()?;
@@ -289,9 +295,12 @@ mod tests {
 
     #[test]
     fn kernel_reads_parse() {
-        let filter = r#"{"filtered":true,"values":[{"text":"a","hidden":false,"selected":true},{"text":"","hidden":true,"selected":false}]}"#;
+        let filter = r#"{"filtered":true,"values":[{"text":"a","hidden":false,"selected":true,"count":3},{"text":"","hidden":true,"selected":false,"count":1}]}"#;
         let filter = filter_values(filter).expect("entries");
         assert!(filter.filtered && filter.entries[1].hidden && !filter.entries[1].selected);
+        assert_eq!(filter.entries[0].count, 3);
+        let uncounted = r#"{"filtered":false,"values":[{"text":"a","hidden":false,"selected":true}]}"#;
+        assert!(filter_values(uncounted).is_err(), "a value without its count is refused");
         assert_eq!(
             list_values(r#"{"values":["Red","Green"]}"#).expect("list"),
             ["Red", "Green"]

@@ -73,6 +73,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.text.unwritable", "ドキュメント自体のフォントでは新しいテキストを書けません。別のフォントを選んでください。"),
     ("pdf.object.replace", "画像を置換…"),
     ("pdf.object.delete", "削除"),
+    ("pdf.annot.delete_highlight", "ハイライトを削除"),
     ("pdf.object.changed", "その間にドキュメントが変更されたため、何も行いませんでした。"),
     ("pdf.pages.changed", "ページを移動中のため、何も行いませんでした。もう一度お試しください。"),
     ("pdf.tool.edit", "テキストと画像の編集"),

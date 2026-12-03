@@ -392,6 +392,8 @@ impl Book {
                         entries: filter.entries,
                         picked,
                         search,
+                        show: "all",
+                        order: "value",
                     });
                     cx.notify();
                 }
@@ -458,11 +460,13 @@ mod tests {
                 text: "a".into(),
                 hidden: false,
                 selected: true,
+                count: 1,
             },
             Entry {
                 text: "b".into(),
                 hidden: false,
                 selected: true,
+                count: 1,
             },
         ];
         assert_eq!(
