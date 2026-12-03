@@ -127,6 +127,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("office.start.home", "홈"),
     ("office.start.new", "새로 만들기"),
     ("office.start.open", "열기…"),
+    ("office.start.failed.dismiss", "닫기"),
     ("office.start.recent", "최근 파일"),
     ("office.start.recent.none", "아직 연 파일 없음"),
     ("office.start.recent.clear", "항목 삭제"),

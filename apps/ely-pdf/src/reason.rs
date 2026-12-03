@@ -14,6 +14,9 @@ pub(crate) fn reason(cx: &App, error: &io::Error) -> SharedString {
     if error.get_ref().is_some_and(|inner| inner.is::<Worded>()) {
         return ely_ui::i18n::error(cx, error);
     }
+    if error.get_ref().is_some_and(|inner| inner.is::<ely_ipc::Locked>()) {
+        return ely_ui::i18n::text(cx, "pdf.error.locked", &[]);
+    }
     use io::ErrorKind::{FileTooLarge, NotFound, Other, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull};
     let key = match error.kind() {
         PermissionDenied | ReadOnlyFilesystem => "pdf.error.denied",

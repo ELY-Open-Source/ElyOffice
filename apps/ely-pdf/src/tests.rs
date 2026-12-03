@@ -16,6 +16,7 @@ mod bars;
 mod brush;
 mod editing;
 mod epub;
+mod failed_open;
 mod flip;
 mod input;
 mod moving;

@@ -1,10 +1,10 @@
 //! Start panel: create a document or open a recent file.
 
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant},
-    feedback::EmptyState,
+    feedback::{EmptyState, ErrorView},
     layout::ScrollArea,
     lists::{ListItem, SelectableList},
     menus::{ContextMenu, Menu, MenuItem},
@@ -18,7 +18,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
-use crate::{Chrome as _, Host, Recent as _, Stopping as _, files::file_name, text};
+use crate::{Chrome as _, Host, Recent as _, Stopping as _, Tabs as _, files::file_name, text};
 
 /// Action run when a start card is pressed.
 pub type StartRun = Box<dyn Fn(&mut Window, &mut App)>;
@@ -77,6 +77,62 @@ pub trait Starting: Host {
             .into_any_element()
     }
 
+    /// A failed open: logged, toasted, kept on an empty window.
+    fn failed_open(&mut self, name: &str, error: &io::Error, cx: &mut gpui::App) {
+        let text = self.failure(name, error, cx);
+        self.toast_unlogged(text, ely_gpui_component::primitives::Severity::Danger, cx);
+    }
+
+    /// Logs a failed open; an empty window shows its sentence.
+    fn failure(&mut self, name: &str, error: &io::Error, cx: &mut gpui::App) -> gpui::SharedString {
+        log::error!(
+            "{}: a file did not open: {}, os error {:?}",
+            Self::KIND.app.slug(),
+            ely_ipc::Worded::logged(error),
+            error.raw_os_error()
+        );
+        ely_platform::startup::document_shown("the file did not open");
+        cx.refresh_windows();
+        let inner = error.get_ref();
+        let error = match inner.and_then(|inner| inner.downcast_ref::<crate::files::NotPackage>()) {
+            Some(crate::files::NotPackage(ext)) => text(cx, "office.error.not_package", &[("ext", ext)]).to_string(),
+            None if inner.is_some_and(|inner| inner.is::<ely_lok::Damaged>()) => text(cx, "office.error.damaged", &[]).to_string(),
+            None => ely_ui::i18n::error(cx, error).to_string(),
+        };
+        let text = text(
+            cx,
+            "office.error.open",
+            &[("name", name), ("error", &error)],
+        );
+        // A window with a document keeps it in front.
+        if self.core().tabs.is_empty() {
+            self.core_mut().open_failed = Some(text.clone());
+        }
+        text
+    }
+
+    /// A failed open, shown where the page would be.
+    fn failed_page(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let core = self.core();
+        if !core.tabs.is_empty() || !core.loading.is_empty() {
+            return None;
+        }
+        let why = core.open_failed.clone()?;
+        let open = Button::new("office-failed-open", text(cx, "office.start.open", &[]))
+            .variant(ButtonVariant::Primary)
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(commands::Open), cx));
+        let this = cx.weak_entity();
+        let dismiss = Button::new("office-failed-dismiss", text(cx, "office.start.failed.dismiss", &[])).on_click(move |_, _, cx| {
+            this.update(cx, |host, cx| {
+                host.core_mut().open_failed = None;
+                cx.notify();
+            })
+            .ok();
+        });
+        let page = ErrorView::new("office-open-failed", IconName::CircleAlert, why).action(open).action(dismiss);
+        Some(div().debug_selector(|| "office-open-failed".into()).size_full().child(page).into_any_element())
+    }
+
     /// Switches between the start panel and the active document.
     fn toggle_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.core().tabs.is_empty() && self.core().loading.is_empty() {
@@ -117,6 +173,9 @@ pub trait Starting: Host {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         if let Some(page) = self.stopped_page(cx) {
+            return page;
+        }
+        if let Some(page) = self.failed_page(cx) {
             return page;
         }
         if !self.core().showing_home() {

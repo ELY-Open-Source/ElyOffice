@@ -115,18 +115,18 @@ pub trait Recent: Host {
     /// A failed open; a missing recent entry leaves the list.
     fn failed_path(&mut self, path: &Path, error: &io::Error, cx: &mut Context<Self>) {
         if error.kind() != io::ErrorKind::NotFound || !self.has_recent(path) {
-            return crate::Opening::failed_open(self, &path.display().to_string(), error, cx);
+            return crate::Starting::failed_open(self, &path.display().to_string(), error, cx);
         }
+        let failed = crate::Starting::failure(self, &path.display().to_string(), error, cx);
         let (gone, why) = (path.to_path_buf(), io::Error::new(error.kind(), error.to_string()));
         // Said once the list on disk lost it.
         self.forget_recent(path, move |host, forgot, cx| {
             if !forgot {
-                return crate::Opening::failed_open(host, &gone.display().to_string(), &why, cx);
+                return host.toast_unlogged(failed, Severity::Danger, cx);
             }
             let name = file_name(&gone);
             let reason = ely_ui::i18n::error(cx, &why);
-            let said = text(cx, "office.error.recent_gone", &[("name", &name), ("error", &reason)]);
-            host.toast(said, Severity::Warning, cx);
+            host.toast(text(cx, "office.error.recent_gone", &[("name", &name), ("error", &reason)]), Severity::Warning, cx);
         }, cx);
     }
 

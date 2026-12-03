@@ -286,7 +286,9 @@ impl Render for Viewer {
         let body = match (self.stopped_page(cx), self.active_view()) {
             (Some(page), _) => page,
             (None, Some(view)) => view.into_any_element(),
-            (None, None) => EmptyState::new("pdf-empty", IconName::File, Self::text(cx, "command.blocked.no_document", &[])).into_any_element(),
+            (None, None) => self.failed_page(cx).unwrap_or_else(|| {
+                EmptyState::new("pdf-empty", IconName::File, Self::text(cx, "command.blocked.no_document", &[])).into_any_element()
+            }),
         };
         let shell = Shell::new(title, &self.core.focus)
             .tabs(self.tab_strip(cx))

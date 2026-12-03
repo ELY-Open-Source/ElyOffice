@@ -127,6 +127,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("office.start.home", "ホーム"),
     ("office.start.new", "新規"),
     ("office.start.open", "開く…"),
+    ("office.start.failed.dismiss", "閉じる"),
     ("office.start.recent", "最近のファイル"),
     ("office.start.recent.none", "まだ何も開いていません"),
     ("office.start.recent.clear", "履歴を消去"),

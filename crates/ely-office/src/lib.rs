@@ -268,6 +268,8 @@ pub struct Core<H: Host> {
     pub home: bool,
     /// Right-click menu on a recent file row.
     pub recent_offer: Option<ely_ui::menu::Offer<PathBuf>>,
+    /// Why the last open failed; the start panel keeps it.
+    pub open_failed: Option<SharedString>,
     /// This window owes a recovery round, once typing rests.
     pub owed: bool,
     /// Edit counts at the last beat, per tab.
@@ -323,6 +325,7 @@ impl<H: Host> Core<H> {
             tab_offer: None,
             home: false,
             recent_offer: None,
+            open_failed: None,
             owed: false,
             quiet: Default::default(),
             saving: Vec::new(),

@@ -357,3 +357,14 @@ fn a_clear_then_a_reopen_leave_the_file_listed(cx: &mut TestAppContext) {
     }, cx);
     assert_eq!((on_disk, shown), (vec![real.clone()], vec![real]));
 }
+
+#[gpui::test]
+fn a_failed_open_shows_its_reason_where_the_page_would_be(cx: &mut TestAppContext) {
+    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (desk, cx) = start(cx, data.path());
+    open(&desk, &files.path().join("gone.md"), cx);
+    let said = desk.read_with(cx, |desk, _| desk.core.open_failed.clone()).expect("a reason");
+    assert!(said.contains("gone.md did not open"), "{said}");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("office-open-failed").is_some(), "the error page shows");
+}

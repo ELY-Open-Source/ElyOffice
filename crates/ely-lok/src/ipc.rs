@@ -49,7 +49,7 @@ pub fn path_of_file_url(url: &str) -> std::io::Result<std::path::PathBuf> {
 /// In the profile: a crashed worker's stack, apart from stderr.
 pub const NATIVE_STACK: &str = "native-stack.txt";
 /// The load error a missing or wrong password gives.
-pub const LOCKED: &str = "the document needs its password";
+pub const LOCKED: &str = ely_ipc::Locked::TEXT;
 /// The load error of a password no save can carry.
 pub const UNKEPT: &str = "a password the kernel cannot save with";
 /// The load error a broken package gives.

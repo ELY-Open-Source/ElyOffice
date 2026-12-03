@@ -58,11 +58,7 @@ impl Engine for Mark {
             Load::File(path, _) => path,
             Load::Import(_, never) => match *never {},
         };
-        // The shell reads PermissionDenied as a locked file.
-        let bytes = std::fs::read(path).map_err(|error| match error.kind() {
-            io::ErrorKind::PermissionDenied => io::Error::other(error),
-            _ => error,
-        })?;
+        let bytes = std::fs::read(path)?;
         Source::decode(bytes)
     }
 

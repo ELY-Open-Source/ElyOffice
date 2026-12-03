@@ -42,7 +42,7 @@ pub trait Opening: Host {
         });
         match copy {
             Ok(copy) => self.load(Source::Copy(copy), cx),
-            Err(error) => self.failed_open(&name, &error, cx),
+            Err(error) => crate::Starting::failed_open(self, &name, &error, cx),
         }
     }
 
@@ -57,7 +57,7 @@ pub trait Opening: Host {
         let name = file_name(from);
         match files::work_dir(&self.core().work(), self.core().next_id()) {
             Ok(dir) => self.load(Source::Import(dir.join(name.as_ref()), from.to_path_buf(), bytes, how), cx),
-            Err(error) => self.failed_open(&name, &error, cx),
+            Err(error) => crate::Starting::failed_open(self, &name, &error, cx),
         }
     }
 
@@ -70,7 +70,7 @@ pub trait Opening: Host {
         });
         match copy {
             Ok(copy) => self.load(Source::Copy(copy), cx),
-            Err(error) => self.failed_open(name, &error, cx),
+            Err(error) => crate::Starting::failed_open(self, name, &error, cx),
         }
     }
 
@@ -144,29 +144,6 @@ pub trait Opening: Host {
                 log::warn!("{}: tab {id} was not picked: {error}", Self::KIND.app.slug());
             }
         });
-    }
-
-    fn failed_open(&self, name: &str, error: &io::Error, cx: &mut gpui::App) {
-        log::error!(
-            "{}: a file did not open: {}, os error {:?}",
-            Self::KIND.app.slug(),
-            ely_ipc::Worded::logged(error),
-            error.raw_os_error()
-        );
-        ely_platform::startup::document_shown("the file did not open");
-        cx.refresh_windows();
-        let inner = error.get_ref();
-        let error = match inner.and_then(|inner| inner.downcast_ref::<files::NotPackage>()) {
-            Some(files::NotPackage(ext)) => text(cx, "office.error.not_package", &[("ext", ext)]).to_string(),
-            None if inner.is_some_and(|inner| inner.is::<ely_lok::Damaged>()) => text(cx, "office.error.damaged", &[]).to_string(),
-            None => ely_ui::i18n::error(cx, error).to_string(),
-        };
-        let text = text(
-            cx,
-            "office.error.open",
-            &[("name", name), ("error", &error)],
-        );
-        self.toast_unlogged(text, ely_gpui_component::primitives::Severity::Danger, cx);
     }
 
     /// Loads off the main thread; the tab takes focus.
@@ -350,7 +327,7 @@ pub trait Opening: Host {
                 }
                 cx.notify();
                 // A locked copy asks too, and stays a copy.
-                if error.kind() == io::ErrorKind::PermissionDenied && imported.is_none() {
+                if files::asks_password(&error) && imported.is_none() {
                     return crate::Dialogs::ask_password(self, path, tried, registry.is_none(), window, cx);
                 }
                 // A stopped or crashed engine fails the load first.
@@ -410,6 +387,7 @@ pub trait Opening: Host {
             false if shown => crate::hold::replay(self, id, window, cx),
             false => {}
         }
+        self.core_mut().open_failed = None;
         // Points from now on; a crash copy comes back unsaved.
         let tab = self.tab(id).expect("just opened");
         let (named, size) = (tab.name.clone(), tab.session.fingerprint().map(|print| print.len));

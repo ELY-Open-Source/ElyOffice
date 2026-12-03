@@ -127,6 +127,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("office.start.home", "Accueil"),
     ("office.start.new", "Nouveau"),
     ("office.start.open", "Ouvrir…"),
+    ("office.start.failed.dismiss", "Fermer"),
     ("office.start.recent", "Récents"),
     ("office.start.recent.none", "Rien d’ouvert pour l’instant"),
     ("office.start.recent.clear", "Effacer les fichiers récents"),

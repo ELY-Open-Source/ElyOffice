@@ -468,18 +468,8 @@ pub trait Commands: Host<Engine = Lok> {
 
 impl<H: Host<Engine = Lok>> Commands for H {}
 
-/// Loads `path` as a launch does; its document.
 #[cfg(feature = "test-support")]
-pub fn test_load_early(worker: &Arc<Mutex<Worker>>, path: &Path) -> Doc {
-    early::load(&mut worker.lock().expect("the worker"), path.to_path_buf());
-    early::doc().expect("the early load")
-}
-
-/// The early load's document, while one waits.
-#[cfg(feature = "test-support")]
-pub fn test_early_doc() -> Option<Doc> {
-    early::doc()
-}
+pub use early::{test_early_doc, test_load_early};
 
 /// A worker stopped, then its profile freed, at thread end.
 #[cfg(feature = "test-support")]

@@ -127,6 +127,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("office.start.home", "Trang chủ"),
     ("office.start.new", "Mới"),
     ("office.start.open", "Mở…"),
+    ("office.start.failed.dismiss", "Đóng"),
     ("office.start.recent", "Gần đây"),
     ("office.start.recent.none", "Chưa mở gì"),
     ("office.start.recent.clear", "Xóa danh sách tệp gần đây"),

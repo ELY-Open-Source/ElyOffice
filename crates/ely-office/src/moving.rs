@@ -69,6 +69,7 @@ pub trait Moving: Host {
         tab.watching = self.watch(id, &tab.view, cx);
         let at = self.core().tabs.partition_point(|open| open.id < id);
         self.core_mut().tabs.insert(at, tab);
+        self.core_mut().open_failed = None;
         self.core_mut().set_active(Some(id));
         if let Some(tab) = self.tab(id) {
             window.focus(&Self::Engine::focus(tab.view.read(cx)), cx);

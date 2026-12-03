@@ -443,10 +443,10 @@ impl Render for Desk {
                 // Digits keep one width, so columns line up.
                 .child(tabular(div().flex_1().min_h_0()).child(tab.view.clone()))
                 .into_any_element(),
-            None => {
+            None => self.failed_page(cx).unwrap_or_else(|| {
                 let none = text(cx, "command.blocked.no_document", &[]);
                 EmptyState::new("mark-empty", IconName::File, none).into_any_element()
-            }
+            }),
         };
         // Focus mode folds tabs, side and status away.
         let shell = match self.look.focus {

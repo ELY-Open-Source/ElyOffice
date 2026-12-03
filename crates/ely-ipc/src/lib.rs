@@ -5,7 +5,7 @@ mod stop;
 mod worded;
 pub use relay::{MARK, Relay, Said, filter, log_records, mark, relay, sync_line};
 pub use stop::Stopper;
-pub use worded::{Then, Worded};
+pub use worded::{Locked, Then, Worded};
 
 use std::io::{self, Read, Write};
 use std::process::Command;

@@ -74,6 +74,23 @@ impl std::fmt::Display for Worded {
 
 impl std::error::Error for Worded {}
 
+/// A load refused for want of its password.
+#[derive(Debug)]
+pub struct Locked;
+
+impl Locked {
+    /// Its words in logs and on LOK's wire.
+    pub const TEXT: &str = "the document needs its password";
+}
+
+impl std::fmt::Display for Locked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(Self::TEXT)
+    }
+}
+
+impl std::error::Error for Locked {}
+
 /// A failure, then a failed cleanup; each worded alone.
 #[derive(Debug)]
 pub struct Then {

@@ -45,7 +45,7 @@ impl Worker {
         let request = Pack::new().str(url).str(password).bytes();
         let payload = self.request(tag::LOAD, &request).map_err(|error| {
             match error.to_string().as_str() {
-                crate::ipc::LOCKED => io::Error::new(io::ErrorKind::PermissionDenied, error.to_string()),
+                crate::ipc::LOCKED => io::Error::new(io::ErrorKind::PermissionDenied, ely_ipc::Locked),
                 crate::ipc::DAMAGED => io::Error::new(io::ErrorKind::InvalidData, Damaged),
                 crate::ipc::UNKEPT => ely_ipc::Worded::error(io::ErrorKind::InvalidInput, "office.error.password_unkept", &[]),
                 _ => error,

@@ -120,6 +120,19 @@ pub(super) fn author() -> String {
     }
 }
 
+/// Loads `path` as a launch does; its document.
+#[cfg(feature = "test-support")]
+pub fn test_load_early(worker: &std::sync::Arc<Mutex<Worker>>, path: &Path) -> ely_lok::Doc {
+    load(&mut worker.lock().expect("the worker"), path.to_path_buf());
+    doc().expect("the early load")
+}
+
+/// The early load's document, while one waits.
+#[cfg(feature = "test-support")]
+pub fn test_early_doc() -> Option<ely_lok::Doc> {
+    doc()
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::Path;

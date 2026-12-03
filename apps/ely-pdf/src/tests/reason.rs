@@ -37,8 +37,8 @@ fn every_language_says_why_without_paths(cx: &mut TestAppContext) {
         }
         ely_ui::i18n::install_as("en-US", cx);
         assert_eq!(crate::reason::reason(cx, &raw()[0]), "the PDF engine could not do it");
-        let locked = ely_ipc::Worded::error(io::ErrorKind::PermissionDenied, "pdf.error.locked", &[]);
-        assert_eq!(crate::reason::reason(cx, &locked), "a password is needed", "a worded error keeps its words");
+        let locked = io::Error::new(io::ErrorKind::PermissionDenied, ely_ipc::Locked);
+        assert_eq!(crate::reason::reason(cx, &locked), "a password is needed", "a locked file says so");
     });
 }
 

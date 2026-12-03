@@ -77,7 +77,7 @@ pub struct Pdf;
 /// What a tab needs; locked or empty files fail.
 fn read(worker: &mut Worker, doc: Doc, locked: bool, password: &str) -> io::Result<Loaded> {
     if locked && !worker.unlock(doc, password)? {
-        return Err(ely_ipc::Worded::error(io::ErrorKind::PermissionDenied, "pdf.error.locked", &[]));
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, ely_ipc::Locked));
     }
     let pages = worker.pages(doc)?;
     if pages == 0 {
