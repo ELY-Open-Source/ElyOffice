@@ -147,14 +147,14 @@ fn a_set_margin_leaves_the_list_its_own_indents() {
     let flat = saved(&dir, &mut worker, &doc, "level.fodt");
     // Copied indents would freeze the level's (R27.95).
     let deep_first = Some(r#"fo:text-indent="0.139in""#.to_string());
-    let firsts = [None, None, None, Some(r#"fo:text-indent="-0.2083in""#.to_string()), None, deep_first.clone(), deep_first, None];
+    let firsts = [None, None, None, Some(r#"fo:text-indent="-0.2083in""#.to_string()), None, deep_first.clone(), deep_first.clone(), None, deep_first, None, None];
     assert_eq!(first_lines(&flat), firsts, "only the given hanging indent is the item's own");
     // Deep: the numbering style's own indents; above it, the list's.
     let deep_left = Some(r#"fo:margin-left="0.6252in""#.to_string());
-    let lefts = [None, Some(r#"fo:margin-left="0.2953in""#.to_string()), None, None, None, deep_left.clone(), deep_left, None];
-    assert_eq!(owned(&flat, &["fo:margin-left="]), lefts, "only the given left margin is the item's own");
-    // Each item sits at its own level.
-    assert_eq!(depths(&flat), [2, 2, 1, 2, 1, 1, 1, 1], "the list levels");
+    let lefts = [None, Some(r#"fo:margin-left="0.2953in""#.to_string()), None, None, None, deep_left.clone(), deep_left.clone(), None, deep_left, None, None];
+    assert_eq!(owned(&flat, &["fo:margin-left=", "loext:margin-left="]), lefts, "only the given left margin is the item's own");
+    // Each item at its level; the last follows the table.
+    assert_eq!(depths(&flat), [2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 0], "the list levels");
 }
 
 /// How deep in lists each paragraph sits, in order.

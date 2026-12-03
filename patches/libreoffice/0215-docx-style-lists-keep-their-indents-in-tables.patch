@@ -1,0 +1,42 @@
+From: Ely Office
+Subject: DOCX import: style lists keep their indents in tables, at any depth
+
+Two gaps in 0214. A table style's left and first-line indents gave way
+only to direct numbering (PROP_NUMBERING_RULES); a paragraph numbered
+through its style carries the list style name instead, so the table
+style's indents landed on it and froze its list indents again. They now
+give way to either, in twips and in character units alike. The lookup of a numbering style's own indents
+stopped after 64 styles; it now follows the chain to its end and stops
+only on a loop (Ely R27.113).
+
+--- a/sw/source/writerfilter/dmapper/DomainMapperTableHandler.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapperTableHandler.cxx
+@@ -1175,8 +1175,13 @@
+         bool bSetDirectlyInParaLevel = rParaProp.m_pPropertyMap->isSet(eId);
+         if ( !bSetDirectlyInParaLevel || isCharacterProperty(eId) )
+         {
+-            if ( (eId == PROP_PARA_LEFT_MARGIN || eId == PROP_PARA_FIRST_LINE_INDENT) &&
+-                    rParaProp.m_pPropertyMap->isSet(PROP_NUMBERING_RULES) )
++            // Ely: style numbering puts the list style on the paragraph.
++            const auto oListStyle = rParaProp.m_pPropertyMap->getProperty(PROP_NUMBERING_STYLE_NAME);
++            const bool bListed = rParaProp.m_pPropertyMap->isSet(PROP_NUMBERING_RULES)
++                || (oListStyle && !oListStyle->second.get<OUString>().isEmpty());
++            // Ely: character units set the same items.
++            if ( (eId == PROP_PARA_LEFT_MARGIN || eId == PROP_PARA_FIRST_LINE_INDENT
++                  || eId == PROP_PARA_LEFT_MARGIN_UNIT || eId == PROP_PARA_FIRST_LINE_INDENT_UNIT) && bListed )
+             {
+                 // indentation of direct numbering has bigger precedence, than table style
+                 continue;
+--- a/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
+@@ -2465,7 +2465,9 @@
+             auto styleIndent = [this, &pEntry](PropertyIds id) -> std::optional<PropertyMap::Property>
+             {
+                 StyleSheetEntryPtr pStyle = pEntry;
+-                for (int nDepth = 0; pStyle && pStyle->m_pProperties && nDepth < 64; ++nDepth)
++                // Ely: any depth; a style seen twice ends a loop.
++                std::set<const StyleSheetEntry*> aSeen;
++                while (pStyle && pStyle->m_pProperties && aSeen.insert(pStyle.get()).second)
+                 {
+                     if (auto p = pStyle->m_pProperties->getProperty(id))
+                         return p;

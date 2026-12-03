@@ -14,7 +14,8 @@ def item(style, num="", ind=""):
 
 
 # In order: RightFirst, StyleLeft, DirectRight, DirectHanging, StyleRight,
-# DeepRight, DeepPlain, AboveList.
+# DeepRight, DeepPlain, AboveList, LongRight, then TableRight in a table.
+LONG = 66
 BODY = (
     item("RightFirst", NUM.format(n=1))
     + item("Level2", ind='<w:ind w:left="425"/>')
@@ -24,6 +25,10 @@ BODY = (
     + item("Leaf", ind='<w:ind w:right="200"/>')
     + item("Leaf")
     + item("Leaf2")
+    + item("Chain0", ind='<w:ind w:right="200"/>')
+    + '<w:tbl><w:tblPr><w:tblStyle w:val="Indented"/></w:tblPr><w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid>'
+    + f'<w:tr><w:tc><w:tcPr><w:tcW w:w="5000" w:type="dxa"/></w:tcPr>{item("NumChild", ind='<w:ind w:right="200"/>')}</w:tc></w:tr></w:tbl>'
+    + "<w:p/>"
 )
 
 
@@ -46,6 +51,10 @@ STYLES = (
     + style("Top", '<w:ind w:left="900" w:firstLine="200"/>')
     + style("NumMid", '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="3"/></w:numPr>', based="Top")
     + style("Leaf2", "", based="NumMid")
+    # NumBase LONG styles up: no depth limit.
+    + "".join(style(f"Chain{n}", "", based=f"Chain{n + 1}" if n + 1 < LONG else "NumBase") for n in range(LONG))
+    # A table style's indents lose to style numbering.
+    + '<w:style w:type="table" w:styleId="Indented"><w:name w:val="Indented"/><w:pPr><w:ind w:left="900" w:hanging="200" w:leftChars="300" w:hangingChars="100"/></w:pPr></w:style>'
 )
 PSTYLE = '<w:pStyle w:val="{}"/>'
 LEVEL = (
