@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-03T12:25:00Z
+上次扫描：2026-12-03T16:14:00Z
 
 T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
 
@@ -1709,6 +1709,19 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 4 轮 FAIL 一项：评论时间解析不了时，ElyDoc（`review.rs`）与 ElyShow（`remarks.rs`）把 worker 给的 `dateTime` 原样记进日志：改为只记条数，原值仍只给界面的诊断。另：第 3 轮的表里把 `remarks.rs:193` 算作无正文，有误，本轮已改
   - 第 5 轮（`R27.94-review-r5`）PASS
 - [ ] R27.95 DOCX 导入把列表缩进写成直接格式，之后改级别缩进不随（R27.70 第 4 轮查出，与零字符数无关，另案）：`DomainMapper.cxx` 的 `LN_CT_Ind_left` 在段落直接给 `w:left` 时按 `getCurrentNumberingProperty` 抄首行缩进，无直接 `ilvl` 时取第 0 级（级别取自样式即错）；`finishParagraph` 中段落样式带右缩进时，直接编号的段落抄当前级的左缩进与首行缩进为直接格式。查 Word 在这两种情形下的行为与上游原意（tdf 号），修在补丁序列，配带内核测试（顾问序 C 组）
+  - 上游原意：右缩进分支是 tdf#131070（2020，样式右缩进漏到直接编号的项，当时把各缩进都写成直接格式）；`LN_CT_Ind_left` 抄首行缩进对应 tdf#108493（直接左缩进把编号的悬挂盖掉，“两者在 Writer 内核里不独立”）。两者都出于左、右、首行缩进同属一个项的年代；26.2 已拆为三个项，`SwTextNode::AreListLevelIndentsApplicable` 逐项判断，只有该项本身被设才不用列表的。故抄写已无用处，只把当前级（或第 0 级）的缩进冻成直接格式。Word 未运行，以上由代码与上游记录推出
+  - 改：新补丁 0214：`finishParagraph` 的两处右缩进分支（经样式编号、直接编号）只设右缩进，不再抄列表的首行与左缩进；`LN_CT_Ind_left` 只设给出的左缩进，不再抄首行缩进（原以第 0 级为后备）
+  - 测试：样本 `tests/fixtures/office/list-level.docx`（make-list-level.py：直接第二级、样式只有右缩进；级别取自样式、直接 numPr 只给 numId、直接 `w:left=900`）；`client::tests::indent::a_set_margin_leaves_the_list_its_own_indents`：两项都无自己的首行缩进，前者无自己的左缩进，后者左缩进照给。旧内核：前者得 -0.3937in（第二级）、后者得 -0.2953in（第 0 级）即败；带 0214 的内核本机与 Omarchy 皆重建，indent 5 项过
+  - 第 1 轮 FAIL 五项与修（0214 扩为同一原因的全部抄写）：① 直接 `w:right`/`w:end` 抄当前级首行与左缩进、直接 `w:hanging` 抄当前级左缩进（`DomainMapper.cxx`）：删；② `finishParagraph` 末尾“左、右、首行要么全有要么全无”的补齐（经样式编号时补列表的左与首行，或补段落样式的）撤销本条：整段删，未设的缩进按项继承；③ 同段把样式的正首行缩进写到直接编号的项上，盖过列表的悬挂（Word 文档说直接编号时编号的缩进在样式之后应用）：随②一并去掉；④ 直接 `w:left` 与列表左缩进相等即丢弃的判断以第 0 级比：`getCurrentNumberingProperty` 无直接级别即不答，只在直接给了级别时比（首行的同类判断同受益）；⑤ 样本只在样式里给 ilvl：改照 Word 多级标题的写法，样式带 ilvl、级别以 `w:pStyle` 连回样式；测试另断言各项在 FODT 里的列表层级。样本扩为五项（RightFirst、StyleLeft、DirectRight、DirectHanging、StyleRight）。旧的 0214 内核上新测试四项首行缩进不符（含 0.139in 的样式首行），新 0214 内核本机 indent 5 项过
+  - 另查得（不在本条）：只以 `w:lvl` 的 `w:pStyle` 连样式、样式不带 ilvl 时，内核把该样式的段落放在第 0 级，Word 按连接的级别；另立 R27.110
+  - 第 2 轮 FAIL 两项，第二次打回，先问顾问 (b)（采纳）：根因是删去的块各做两件事——把列表缩进冻成直接格式（该删），以及经样式编号时把样式缩进带过直接写上的编号样式（仍须）；保留的补偿只看本样式与上一级。改：
+    - 补偿改为与 Writer 同法逐项沿样式链向上取（`ndtxt.cxx` 的样式编号分支）：从段落样式起，先遇到者为准，到带编号的样式为止（含）；只取首行与左缩进，右缩进不变。有意与旧补齐不同：编号样式之上的祖先样式的缩进不再带到段落，列表的缩进生效
+    - 上游 `testTdf108493`（`ooxmlexport26.cxx`）随 0214 改为：段落首行缩进不是直接值，其编号级别的首行缩进为 -1251；左缩进 1251 照旧。读 DOCX 导出（`wrtw8nds.cxx` 约 3139–3218：直接编号、LABEL_ALIGNMENT 时不为该段写首行）推断往返后仍成立；第 3 轮后已在 Omarchy 实跑通过
+    - 逐项排除：不编号的段落——未设的缩进按项从样式继承；直接编号——内核“列表直接应用”分支让列表胜过样式缩进，旧补齐抄样式左缩进之处亦然，属有意；经样式编号——只靠上述补偿。`StyleSheetTable.cxx` 的单位调和只管 `*Chars`；`resolveZeroChars` 与 `LN_CT_Ind_firstLine` 的判断照旧（后者无直接级别即不比）
+    - 样本加三项：DeepRight、DeepPlain（缩进在两级之上的编号样式 NumBase）、AboveList（缩进在编号样式 NumMid 之上的 Top，列表胜）；NumBase、NumMid 各用自己的列表（一个级别只能以 `w:pStyle` 连一个样式，先前共用列表时内核把这些段落当作不编号）
+    - 变异：Omarchy 只重建 `Library_sw_writerfilter`：补偿限为本样式与上一级（旧做法）→ DeepRight、DeepPlain 无首行即败；补偿越过编号样式取整条链 → AboveList 得 0.139in 即败；放回 0214 即过
+  - 本机（0214 第 3 版内核）：ely-lok 494、ElyDoc 238 过；Omarchy：ely-lok 489、ElyDoc 240 过
+  - 第 3 轮 FAIL 两项（上游测试仍按被删的抄写断言）与修：以带 0214 的内核读各样本，所断言之值都在编号级别（段落只留自己给的右缩进或左缩进）；`ooxmlexport8.cxx` 的 testN766487（首行）、testN775906（首行与左）、testN778836（左与首行，右缩进照读段落）改读段落编号级别的 `FirstLineIndent`、`IndentAt`；`ooxmlexport9.cxx` 的 testTdf118812 A9：段落 `w:ind` 只有 `end=1440`、无 start 与 hanging，start 720、hanging 360 在 `numbering.xml` 该段编号的第 0 级。改入 0214，连同 testTdf108493。上游测试实跑（Omarchy，`make CppunitTest_sw_ooxmlexport{8,9,26}` 限这五项）：OK (3)、OK (1)、OK (1)，含存回再读
 - [!] R27.63 常驻引擎的日志文件是未过滤的原始 stderr（R27.31 顾问 (b) 查出）：登录项起的空闲引擎把 stderr 直接写进日志文件（`client/process.rs` 的 `pipes` 收文件），不经 relay，内核原生输出与正文形的行都在里面；先查该文件是否算受“日志不含正文”约束的日志（谁读、是否随诊断上传），算即改为经 relay 过滤，或只写 worker 的带标记记录
   - 查明：`engine.log`（`ely-office/src/resident.rs`）不随诊断导出（`ely-platform/src/diagnostics.rs` 只取 `ely.log`），但规则 4 管所有日志，算受约束。登录项放手后起它的进程即退，日志过滤只能在引擎进程内做。
   - 做法：空闲引擎（`--idle`）在载入内核前把自己的 stderr 换成管道（`endpoint/unix.rs`、`windows.rs` 的 `swap_stderr`，与 `announce` 同法），线程经新 `ely_ipc::filter` 只把带本标记的记录与带标记的内核行写回原日志文件；过滤失败即退出，免得 stderr 写满卡住引擎。
@@ -1825,6 +1838,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.99 #199 ElyDoc 粘贴（报告者 xuyili-afk，2026-12-02T10:17Z，参考 Word）：(1) 粘贴菜单加“只保留文本”，只贴文字、沿用光标处格式，普通粘贴不变（现无此项：`ely_lok::commands` 只有 ElyTable 的 `paste.values` 等；内核有 `.uno:PasteUnformatted`，查 LOK 下可用否，文案交 writer，八语）；(2) ElyDoc 内复制再粘贴回 ElyDoc 多出原文没有的换行：先复现（段内文字、整段、跨段；Ely 的富剪贴板 `ely_platform::clipboard` 写回的 HTML 与纯文本谁被取用），找根因修，配带内核测试；回复并关闭 #199（§ ElyDoc 编辑，F 组）
 - [ ] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
+- [ ] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，Word 按连接的级别（R27.95 第 1 轮查出）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
+- [ ] R27.111 #201 挂载的网盘里的文档打不开（报告者 hiwt88-dotcom，2026-12-03T14:19Z，Windows，未写版本）：阿里企业云盘开启挂载盘后，用 Ely 打开其中的 PDF，应用启动但显示“没有打开任何文档”，复制到本地实体盘即可打开；查各应用打开路径对网络或虚拟文件系统盘（`files::check_package`、`ely_files` 的路径与锁、Windows 的盘类型与云占位文件）的处理与日志，在本机复现（Windows 的网络映射盘或 WebDAV/云同步挂载），按根因修，配测试
+  - 扫描（16:14Z）：新议题 #201（R27.111）；#182、#189 的更新只是本方答复；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
 - [!] R27.107 #200 ElyMail SMTP 发信失败（报告者 Intrimrcx，2026-12-03T04:20Z，附图为账户设置）：报“SMTP 发信连接失败，unparseable smtp reply”。先读附图定服务商、端口与加密（465 隐式 TLS 还是 587 STARTTLS）；查 mail-send 何时报 unparseable reply（以明文读 TLS 握手、或读到非 SMTP 的问候）；用 `ely-mail-fake` 复现端口与加密不配的情形，修根因（端口与加密的配对、错误提示），配测试；回复并关闭 #200（§ ElyMail，F 组）
   - 扫描（08:14Z）：新议题 #200（R27.107）；#179（R27.59）与 #181（R27.61）由作者 xiunlee 于 04:38Z 自行关闭，R27.59 不再合并、R27.61 仍待用户定；#182 新留言来自维护者账号，非报告者；报告者无新回复；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
   - 扫描（12:25Z）：无新议题、新 PR 与报告者留言（只有 #171–#174 的合并）；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
