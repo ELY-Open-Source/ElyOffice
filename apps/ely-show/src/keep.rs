@@ -84,7 +84,7 @@ impl Deck {
                 return;
             }
             Err(error) => {
-                log::warn!("show: tab {id}'s countdowns and scoreboards did not read: {error}");
+                log::warn!("show: tab {id}'s countdowns and scoreboards did not read: {}", ely_lok::logged(&error));
                 let text = Deck::text(cx, "show.keep.unread", &[("error", &error.to_string())]);
                 return self.toast(text, Severity::Warning, cx);
             }

@@ -234,7 +234,7 @@ impl Engine for Lok {
             }),
             // Log the title only; the body may name user files.
             cx.subscribe(view, |host, _, closed: &ely_lok::Closed, cx| {
-                log::warn!("{}: the engine opened a dialog Ely closed: {}", H::KIND.app.slug(), closed.title);
+                log::warn!("{}: the engine opened a dialog Ely closed", H::KIND.app.slug());
                 let title = closed.title.as_str();
                 let shown = match closed.body.as_str() {
                     "" => text(cx, "office.error.dialog", &[("title", title)]),
@@ -303,7 +303,11 @@ pub fn take_engine(app: AppId, files: &[PathBuf]) {
         let ready = held.ready().and_then(|()| sign(&mut held, &Mutex::new(early::author())));
         match ready {
             Ok(()) => log::info!("{}: engine ready {} ms after the take began", app.slug(), began.elapsed().as_millis()),
-            Err(error) => ely_platform::startup::fail(app, &format!("the document engine did not start: {error}")),
+            Err(error) => ely_platform::startup::fail_shown(
+                app,
+                &format!("the document engine did not start: {}", ely_lok::logged(&error)),
+                &format!("the document engine did not start: {error}"),
+            ),
         }
         // The window opens meanwhile; its load takes this.
         if let Some(path) = first.filter(|path| crate::files::check_package(path).is_ok()) {
@@ -368,7 +372,7 @@ fn follow_author(worker: &Arc<Mutex<Worker>>, wanted: Arc<Mutex<String>>, cx: &m
                 // Any order of these tasks ends on the newest name.
                 let set = sign(&mut worker.lock().expect("the worker lock"), &wanted);
                 if let Err(error) = set {
-                    log::error!("lok: the new author name is not set: {error}");
+                    log::error!("lok: the new author name is not set: {}", ely_lok::logged(&error));
                 }
             })
             .detach();
@@ -491,7 +495,7 @@ pub fn test_worker(install: &Path) -> (Arc<Mutex<Worker>>, Option<Stop>) {
             poisoned.into_inner()
         });
         if let Err(error) = worker.shutdown() {
-            log::warn!("lok: test worker shutdown failed: {error}");
+            log::warn!("lok: test worker shutdown failed: {}", ely_lok::logged(&error));
         }
         drop(worker);
         drop(profile);

@@ -137,7 +137,7 @@ impl LokView {
         let commands: Vec<(&str, &[&str])> = steps.iter().zip(&values).map(|((id, _), v)| (*id, v.as_slice())).collect();
         let sent = self.run_all_at(&carry.at, &commands);
         if let Err(error) = sent {
-            log::error!("lok: the carried object did not drop: {error}");
+            log::error!("lok: the carried object did not drop: {}", crate::logged(&error));
         }
         true
     }

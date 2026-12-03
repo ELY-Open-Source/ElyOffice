@@ -136,12 +136,12 @@ fn pivot_tables_make_change_and_refresh() {
         ..Layout::default()
     };
     worker.run(&doc, "cell.goto", &["K1"]).expect("K1");
-    assert!(
-        worker
-            .run(&doc, "pivot.make", &[&bad.to_json(&source, &other)])
-            .is_err(),
-        "an unknown field fails"
-    );
+    let refused = worker
+        .run(&doc, "pivot.make", &[&bad.to_json(&source, &other)])
+        .expect_err("an unknown field fails");
+    // The words reach the user; the log gets their kind.
+    assert!(!refused.to_string().is_empty());
+    assert_eq!(crate::logged(&refused), "Other (words withheld)");
 }
 
 #[test]

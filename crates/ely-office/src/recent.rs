@@ -153,7 +153,7 @@ pub trait Recent: Host {
                 let changed = change(&file);
                 // Logged here: no window may be left to say it.
                 if let Err(error) = &changed {
-                    log::error!("{slug}: the recent list failed: {error}");
+                    log::error!("{slug}: the recent list failed: {}", ely_lok::logged(error));
                 }
                 if sent.send(changed).is_err() {
                     log::info!("{slug}: a recent change landed after its windows closed");

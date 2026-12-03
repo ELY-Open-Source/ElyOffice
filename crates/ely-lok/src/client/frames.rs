@@ -118,7 +118,7 @@ pub(super) fn read_frames(
             }
             Ok(None) => io::Error::new(io::ErrorKind::UnexpectedEof, "the lok worker closed its output"),
             Err(error) => {
-                log::error!("lok: the worker output is unreadable: {error}");
+                log::error!("lok: the worker output is unreadable: {}", crate::logged(&error));
                 error
             }
         };

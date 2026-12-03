@@ -243,7 +243,7 @@ impl Book {
     }
 
     fn data_dialog(&mut self, id: u64, asked: Asked, picked: Selection, state: ReadState, cx: &mut Context<Self>) {
-        log::info!("table: {asked:?} on {}", picked.range);
+        log::info!("table: {asked:?} on the picked range");
         let header = picked.header;
         self.open_dialog(match asked {
             Asked::Sort => {

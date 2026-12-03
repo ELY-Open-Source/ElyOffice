@@ -112,7 +112,7 @@ static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::ne
 /// A start error that names `path`, logged whole.
 fn at(path: &Path) -> impl FnOnce(io::Error) -> io::Error + '_ {
     move |error| {
-        log::error!("lok: the worker did not start: {}: {error}", path.display());
+        log::error!("lok: the worker did not start: {}: {}", path.display(), crate::logged(&error));
         io::Error::new(error.kind(), format!("{}: {error}", path.display()))
     }
 }
@@ -365,7 +365,7 @@ impl Worker {
         log::error!("lok: the worker failed on request {request} ({status}){said}");
         match stack::native_stack(&self.start.1) {
             Ok(frames) => frames.iter().for_each(|frame| log::error!(target: "lok-worker", "{frame}")),
-            Err(error) => log::warn!("lok: the crash stack is unreadable: {error}"),
+            Err(error) => log::warn!("lok: the crash stack is unreadable: {}", crate::logged(&error)),
         }
         io::Error::new(error.kind(), format!("the lok worker failed: {error} ({status}){said}"))
     }
@@ -388,7 +388,11 @@ impl Worker {
         }
         match reply {
             tag::OK => Ok(body),
-            tag::ERR => Err(io::Error::other(Unpack::new(&body).str()?)),
+            tag::ERR => {
+                // The words may quote the document: the request only.
+                log::warn!("lok: request {request} refused");
+                Err(io::Error::other(Unpack::new(&body).str()?))
+            }
             other => Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("unknown reply {other}"),
@@ -469,7 +473,7 @@ impl Worker {
 impl Drop for Worker {
     fn drop(&mut self) {
         if let Err(error) = self.shutdown() {
-            log::warn!("lok: shutdown failed: {error}");
+            log::warn!("lok: shutdown failed: {}", crate::logged(&error));
         }
     }
 }

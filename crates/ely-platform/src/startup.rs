@@ -18,7 +18,12 @@ pub fn message(app: AppId, reason: &str, log: &str) -> String {
 
 /// Logs and shows why `app` cannot start, then exits 1.
 pub fn fail(app: AppId, reason: &str) -> ! {
-    log::error!("{} cannot start: {reason}", app.name());
+    fail_shown(app, reason, reason)
+}
+
+/// As `fail`; the log gets `logged`, the dialog `reason`.
+pub fn fail_shown(app: AppId, logged: &str, reason: &str) -> ! {
+    log::error!("{} cannot start: {logged}", app.name());
     let log = logging::path().map_or_else(
         || "none, logging did not start".to_string(),
         |path| path.display().to_string(),

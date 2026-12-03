@@ -27,7 +27,7 @@ pub(super) fn fitting(dir: &Path, refused: Vec<(u64, PathBuf, bool, u64)>) -> Ve
         Ok(()) => Some((id, size)),
         Err(error) if error.kind() == io::ErrorKind::FileTooLarge => None,
         Err(error) => {
-            log::error!("recovery: tab {id} limits unread: {error}");
+            log::error!("recovery: tab {id} limits unread: {}", ely_lok::logged(&error));
             None
         }
     };

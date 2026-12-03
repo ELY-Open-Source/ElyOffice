@@ -58,7 +58,7 @@ impl Show {
                             cx.notify();
                         }
                         Ok(_) => log::info!("show: slide {part} is no longer wanted"),
-                        Err(error) => return show.fail(&format!("the layers of slide {part}: {error}"), cx),
+                        Err(error) => return show.fail(part, &error, cx),
                     }
                     show.fetch(cx);
                 },
@@ -68,9 +68,9 @@ impl Show {
     }
 
     /// Ends the show and says why in the deck.
-    pub(super) fn fail(&mut self, why: &str, cx: &mut Context<Self>) {
-        log::error!("show: {why}");
-        let (deck, why) = (self.deck.clone(), why.to_string());
+    pub(super) fn fail(&mut self, part: usize, error: &std::io::Error, cx: &mut Context<Self>) {
+        log::error!("show: the layers of slide {part}: {}", ely_lok::logged(error));
+        let (deck, why) = (self.deck.clone(), format!("the layers of slide {part}: {error}"));
         self.close(cx);
         cx.defer(move |cx| {
             if let Some(deck) = deck.upgrade() {

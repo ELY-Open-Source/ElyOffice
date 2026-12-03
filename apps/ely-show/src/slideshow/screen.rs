@@ -64,7 +64,7 @@ pub fn load(cx: &mut App) {
     let stored = match Store::app(AppId::Show).and_then(|store| store.read()) {
         Ok(fields) => fields.get(KEY).and_then(|value| value.as_str()).map(String::from),
         Err(error) => {
-            log::error!("show: the chosen screen is unreadable: {error}");
+            log::error!("show: the chosen screen is unreadable: {}", ely_lok::logged(&error));
             None
         }
     };
@@ -87,7 +87,7 @@ pub fn load(cx: &mut App) {
         if let Some((mine, uuid)) = cx.global_mut::<Remembered>().unsaved.take()
             && let Err(error) = write(mine, &uuid)
         {
-            log::error!("show: the chosen screen was not saved at quit: {error}");
+            log::error!("show: the chosen screen was not saved at quit: {}", ely_lok::logged(&error));
         }
         async {}
     })
@@ -205,7 +205,7 @@ impl Deck {
                     cx.global_mut::<Remembered>().unsaved.take_if(|(at, _)| *at == mine);
                 }
                 Err(error) => {
-                    log::error!("show: the chosen screen was not saved: {error}");
+                    log::error!("show: the chosen screen was not saved: {}", ely_lok::logged(&error));
                     // A newer pick has its own save to report.
                     if NEWEST.load(Ordering::SeqCst) != mine {
                         return;

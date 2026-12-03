@@ -430,8 +430,9 @@ impl Review {
     /// The kernel's lists; one bad time spares the rest.
     fn take_lists(&mut self, notes: Vec<Note>, changes: Vec<Change>) {
         let (threads, ids, unread) = threads::threads(&notes);
-        for bad in &unread {
-            log::error!("doc: a bad comment time {:?}: {}", bad.at, bad.error);
+        // The time is the file's: counted, not quoted.
+        if !unread.is_empty() {
+            log::error!("doc: {} comment times do not parse", unread.len());
         }
         log::info!("doc: review lists {} notes, {} changes", notes.len(), changes.len());
         (self.notes, self.threads, self.ids, self.unread, self.changes) = (notes, threads, ids, unread, changes);

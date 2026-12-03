@@ -127,7 +127,7 @@ impl Book {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        log::info!("table: {asked:?} from {}", picked.range);
+        log::info!("table: {asked:?} from the picked range");
         if let Asked::Chart = asked {
             return self.chart_dialog(id, read, None, &picked.data, window, cx);
         }

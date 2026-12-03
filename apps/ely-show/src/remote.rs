@@ -190,7 +190,7 @@ impl Deck {
                             Err(why) => return Ok(Err(why)),
                         };
                         Ok(worker.run(doc, "slide.image", &[&at, &url, &width]).map_err(|error| {
-                            log::info!("show: another program's picture was not read: {error}");
+                            log::info!("show: another program's picture was not read: {}", ely_lok::logged(&error));
                             unread
                         }))
                     },

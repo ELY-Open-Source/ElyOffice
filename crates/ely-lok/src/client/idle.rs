@@ -81,7 +81,7 @@ impl Worker {
                 // Our stderr end closes; the engine logs to its file.
                 drop((command, ends));
                 if let Err(error) = std::fs::remove_dir(&temp) {
-                    log::warn!("lok: unused temp {} stays: {error}", temp.display());
+                    log::warn!("lok: unused temp {} stays: {}", temp.display(), crate::logged(&error));
                 }
                 let (closed, peer) = (Arc::new(AtomicBool::new(false)), Arc::new(peer));
                 gate.adopted(Arc::clone(&peer));
@@ -93,12 +93,12 @@ impl Worker {
                 closed.store(true, Ordering::SeqCst);
             }
             Err(error) if no_idle_engine(&error) => {
-                log::info!("lok: no idle engine on {idle} ({error}); starting one");
+                log::info!("lok: no idle engine on {idle} ({}); starting one", crate::logged(&error));
                 let then = command::reach_then(private, kernel, reading, sender, wired);
                 process::spawn(command, bin, &gate, &started, ends, then);
             }
             Err(error) => {
-                log::error!("lok: the engine on {idle} is refused: {error}");
+                log::error!("lok: the engine on {idle} is refused: {}", crate::logged(&error));
                 let _ = started.send(Err(io::Error::new(error.kind(), error.to_string())));
                 command::refuse(error, &reading, &sender, &wired);
             }

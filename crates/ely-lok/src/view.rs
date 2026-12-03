@@ -379,7 +379,7 @@ impl LokView {
                     // Ely closed it with its tab.
                     Err(error) if error.kind() == io::ErrorKind::NotFound => break log::info!("lok: event watch ends: the document closed"),
                     Err(error) => {
-                        log::error!("lok: event watch ends: {error}");
+                        log::error!("lok: event watch ends: {}", crate::logged(&error));
                         let message = format!("the document engine stopped: {error}");
                         if this.update(cx, |_, cx| cx.emit(LokError(message))).is_err() {
                             log::info!("lok: the view went first");
@@ -410,7 +410,7 @@ impl LokView {
                 self.pages = pages;
                 self.clamp_scroll();
             }
-            Some(Err(error)) => log::warn!("lok: document size lost: {error}"),
+            Some(Err(error)) => log::warn!("lok: document size lost: {}", crate::logged(&error)),
             None => {}
         }
         if moved {

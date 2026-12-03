@@ -178,7 +178,7 @@ pub trait Closing: Host {
                     .update(cx, |host, cx| host.engine_failed(&error.to_string(), cx))
                     .is_err()
             {
-                log::error!("office: closing a document failed after its window: {error}");
+                log::error!("office: closing a document failed after its window: {}", ely_lok::logged(&error));
             }
         })
         .detach();
@@ -247,7 +247,7 @@ pub trait Closing: Host {
             .detach_and_log_err(cx);
         }
         if let Err(error) = std::fs::remove_dir_all(&tab.work) {
-            log::warn!("office: scratch {} stays: {error}", tab.work.display());
+            log::warn!("office: scratch {} stays: {}", tab.work.display(), ely_lok::logged(&error));
         }
         log::info!("office: closed {}, {} tabs open", tab.name, self.core().tabs.len());
         cx.notify();

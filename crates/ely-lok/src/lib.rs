@@ -10,6 +10,8 @@ pub use handshake::Probe;
 pub mod history;
 mod ipc;
 mod priority;
+mod reply;
+pub use reply::logged;
 pub mod links;
 pub mod menu;
 pub mod review;

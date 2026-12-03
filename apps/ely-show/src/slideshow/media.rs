@@ -30,7 +30,7 @@ impl Show {
 
     /// Stops the media and tells the presenter why.
     fn media_failed(&mut self, reason: &str, cx: &mut Context<Self>) {
-        log::warn!("show: media failed: {reason}");
+        log::warn!("show: media failed");
         self.drop_media();
         self.notice = Some(Deck::text(cx, "show.media.failed", &[("reason", reason)]));
         cx.notify();

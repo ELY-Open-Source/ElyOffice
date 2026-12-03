@@ -101,7 +101,7 @@ impl Docs {
                 self.show_side(Side::Review, cx);
             }
             Err(error) => {
-                log::error!("doc: comparing tab {into} failed: {error}");
+                log::error!("doc: comparing tab {into} failed: {}", ely_lok::logged(&error));
                 self.close_tab(into, cx);
                 let text = Docs::text(cx, "office.error.engine", &[("error", &error.to_string())]);
                 self.toast(text, Severity::Danger, cx);

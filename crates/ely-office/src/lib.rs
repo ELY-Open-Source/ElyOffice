@@ -353,7 +353,7 @@ pub(crate) fn forget_scratch(slug: &str, scratch: Option<PathBuf>) {
     let Some(scratch) = scratch else { return };
     match std::fs::remove_dir_all(&scratch) {
         Ok(()) => log::info!("{slug}: scratch {} removed", scratch.display()),
-        Err(error) => log::warn!("{slug}: scratch {} stays: {error}", scratch.display()),
+        Err(error) => log::warn!("{slug}: scratch {} stays: {}", scratch.display(), ely_lok::logged(&error)),
     }
 }
 
@@ -396,7 +396,8 @@ pub trait Tabs: Host {
     }
 
     fn toast(&self, text: SharedString, severity: Severity, cx: &mut App) {
-        log::warn!("{}: {text}", Self::KIND.app.slug());
+        // Its words may quote the document: severity only.
+        log::warn!("{}: a {severity:?} notice shows", Self::KIND.app.slug());
         self.toast_unlogged(text, severity, cx);
     }
 
@@ -407,7 +408,7 @@ pub trait Tabs: Host {
 
     /// A success toast with a button that opens `path`.
     fn toast_output(&self, text: SharedString, path: std::path::PathBuf, cx: &mut App) {
-        log::info!("{}: {text}", Self::KIND.app.slug());
+        log::info!("{}: an output notice shows", Self::KIND.app.slug());
         if let Some(root) = self.core().root.upgrade() {
             root.update(cx, |root, cx| root.toast_output(text, Severity::Success, path, cx));
         }

@@ -106,7 +106,7 @@ impl Keeping {
         if let Some(crash) = self.crash.take()
             && let Err(error) = crash.close()
         {
-            log::error!("recovery: the clean-quit mark failed: {error}");
+            log::error!("recovery: the clean-quit mark failed: {}", ely_lok::logged(&error));
         }
     }
 
@@ -155,7 +155,7 @@ pub trait Recovering: Host {
             match Keeping::start(Self::KIND.app) {
                 Ok(keeping) => shared.get_mut().keeping = Some(keeping),
                 Err(error) => {
-                    log::error!("recovery: off for this run: {error}");
+                    log::error!("recovery: off for this run: {}", ely_lok::logged(&error));
                     shared.get_mut().recovery_off = Some(error.to_string());
                 }
             }
@@ -167,7 +167,7 @@ pub trait Recovering: Host {
             if let Some(keeping) = shared.get().keeping.as_ref()
                 && let Err(error) = keeping.save_index()
             {
-                log::error!("recovery: the index is not saved at quit: {error}");
+                log::error!("recovery: the index is not saved at quit: {}", ely_lok::logged(&error));
             }
             // A system end skips asking: unsaved tabs keep points.
             let me = cx.entity_id();
@@ -405,7 +405,7 @@ pub trait Recovering: Host {
             keeping.folder(&slot.kept.slot)
         };
         if let Err(error) = remove(&folder) {
-            log::error!("recovery: tab {id} points stay: {error}");
+            log::error!("recovery: tab {id} points stay: {}", ely_lok::logged(&error));
         }
         self.flush_index(cx);
     }

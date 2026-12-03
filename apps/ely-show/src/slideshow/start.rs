@@ -51,10 +51,10 @@ pub struct Starting {
 pub fn discard(worker: Arc<Mutex<Worker>>, doc: Doc, copy: PathBuf, cx: &App) {
     cx.background_spawn(async move {
         if let Err(error) = worker.lock().expect("the worker lock").close_doc(doc) {
-            log::error!("show: the copy did not close: {error}");
+            log::error!("show: the copy did not close: {}", ely_lok::logged(&error));
         }
         if let Err(error) = std::fs::remove_file(&copy) {
-            log::warn!("show: {} stays: {error}", copy.display());
+            log::warn!("show: {} stays: {}", copy.display(), ely_lok::logged(&error));
         }
     })
     .detach();

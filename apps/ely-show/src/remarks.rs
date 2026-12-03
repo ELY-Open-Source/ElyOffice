@@ -189,8 +189,9 @@ impl Deck {
             .map(|tab| tab.extra.remarks.clone())
             .unwrap_or_default();
         let (threads, bad) = threads(&remarks, cx);
-        for (at, error) in &bad {
-            log::error!("show: a bad comment time {at}: {error}");
+        // The time is the file's: counted, not quoted.
+        if !bad.is_empty() {
+            log::error!("show: {} comment times do not parse", bad.len());
         }
         // One line however many: the comments below stay in view.
         let bad = bad.first().map(|(at, _)| {
@@ -284,7 +285,7 @@ impl Deck {
             match done.and_then(|inner| inner) {
                 Ok(()) => {}
                 Err(error) if ely_lok::is_nothing(&error) => {
-                    log::warn!("show: tab {tab}: {error}; no delete");
+                    log::warn!("show: tab {tab}: {}; no delete", ely_lok::logged(&error));
                     let text = Deck::text(cx, "office.error.changed", &[]);
                     deck.toast(text, Severity::Warning, cx);
                 }

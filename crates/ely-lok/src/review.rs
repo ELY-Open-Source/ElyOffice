@@ -135,7 +135,7 @@ pub fn outline(json: &str) -> io::Result<Vec<Heading>> {
                 rect: rect(&text(entry, "rect")?)?,
                 current: entry["current"]
                     .as_bool()
-                    .ok_or_else(|| invalid(format!("no current flag: {entry}")))?,
+                    .ok_or_else(|| invalid("an entry has no current flag".to_string()))?,
             })
         })
         .collect()
@@ -222,7 +222,7 @@ pub fn formula(json: &str) -> io::Result<Option<String>> {
         value => value
             .as_str()
             .map(|formula| Some(formula.to_string()))
-            .ok_or_else(|| invalid(format!("a bad formula: {value}"))),
+            .ok_or_else(|| invalid("a bad formula".to_string())),
     }
 }
 
@@ -240,19 +240,19 @@ fn text(entry: &serde_json::Value, key: &str) -> io::Result<String> {
     entry[key]
         .as_str()
         .map(str::to_string)
-        .ok_or_else(|| invalid(format!("an entry has no {key}: {entry}")))
+        .ok_or_else(|| invalid(format!("an entry has no {key}")))
 }
 
 fn number(entry: &serde_json::Value, key: &str) -> io::Result<u64> {
     entry[key]
         .as_u64()
-        .ok_or_else(|| invalid(format!("an entry has no {key}: {entry}")))
+        .ok_or_else(|| invalid(format!("an entry has no {key}")))
 }
 
 fn signed(entry: &serde_json::Value, key: &str) -> io::Result<i64> {
     entry[key]
         .as_i64()
-        .ok_or_else(|| invalid(format!("an entry has no {key}: {entry}")))
+        .ok_or_else(|| invalid(format!("an entry has no {key}")))
 }
 
 /// Rects joined by semicolons; empty for none.
@@ -352,5 +352,12 @@ mod tests {
         let counts = counts(r#"{"document":{"words":11,"characters":41,"charactersNoSpaces":31},"selection":{"words":2,"characters":7,"charactersNoSpaces":6}}"#)
             .expect("counts parse");
         assert_eq!((counts.words, counts.selected_characters), (11, 7));
+    }
+
+    #[test]
+    fn a_bad_entry_is_named_by_its_field_not_its_text() {
+        let json = r#"{"redlines":[{"index":"1","author":"Ann","type":"Insert","comment":"Q4 salary","dateTime":"","description":"Q4 salary"}]}"#;
+        let error = changes(json).expect_err("no textRange");
+        assert_eq!(error.to_string(), "an entry has no textRange");
     }
 }

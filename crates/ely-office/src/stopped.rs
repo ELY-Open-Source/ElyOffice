@@ -78,7 +78,7 @@ pub trait Stopping: Host {
         cx.spawn(async move |this, cx| {
             // The stuck load fails and frees the lock.
             if let Err(error) = cx.background_executor().spawn(async move { stop() }).await {
-                log::error!("{slug}: the held engine did not stop: {error}");
+                log::error!("{slug}: the held engine did not stop: {}", ely_lok::logged(&error));
             }
             // Any open window carries the restart on.
             let Some(heir) = shared.heir(&this) else {
@@ -169,7 +169,7 @@ pub trait Stopping: Host {
                     host.reopen_all(cx)
                 }
                 Err(error) => {
-                    log::error!("{}: the engine does not restart: {error}", Self::KIND.app.slug());
+                    log::error!("{}: the engine does not restart: {}", Self::KIND.app.slug(), ely_lok::logged(&error));
                     host.set_stopped(Some(Stopped { why: error.to_string(), restarting: false }), cx);
                 }
             });

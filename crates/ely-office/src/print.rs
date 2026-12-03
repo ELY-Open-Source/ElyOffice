@@ -27,7 +27,7 @@ pub(crate) fn print_now<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
         let printed = ely_platform::print::print_pdf(&pdf, sides).await;
         // The copy may hold what a password guarded.
         if let Err(error) = std::fs::remove_file(&pdf) {
-            log::error!("office: the print copy {} stays: {error}", pdf.display());
+            log::error!("office: the print copy {} stays: {}", pdf.display(), ely_lok::logged(&error));
         }
         match printed {
             Ok(printed) => log::info!("office: print done, printed {printed}"),

@@ -106,7 +106,14 @@ impl Worker {
             profile.display(),
             version_read(install),
         );
-        log::error!("lok: the worker did not start: {message}");
+        // Its error and stderr may quote the kernel: kind only.
+        log::error!(
+            "lok: the worker did not start: {}; install {}; profile {}; {}",
+            crate::logged(&error),
+            install.display(),
+            profile.display(),
+            version_read(install),
+        );
         io::Error::new(error.kind(), message)
     }
 

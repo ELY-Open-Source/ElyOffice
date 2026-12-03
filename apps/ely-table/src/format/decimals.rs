@@ -105,7 +105,7 @@ impl Book {
                         Book::text(cx, "office.error.changed", &[])
                     }
                     Ok(Some(Refused::Why(why))) => {
-                        log::info!("table: decimal step refused: {why}");
+                        log::info!("table: the kernel refused the decimal step");
                         named(cx, step(up).2, Some(why))
                     }
                     Err(error) => return book.engine_failed(&error.to_string(), cx),

@@ -292,7 +292,7 @@ pub(crate) fn adopt(name: &str, install: &Path, profile: &Path) -> io::Result<(H
         match join(name, &ours) {
             Err(error) if starting(&error) && idle_waits(profile)? => {
                 if !waited {
-                    log::info!("lok: the engine on {name} is starting ({error}); waiting");
+                    log::info!("lok: the engine on {name} is starting ({}); waiting", crate::logged(&error));
                     waited = true;
                 }
                 std::thread::sleep(STARTING_SLICE);

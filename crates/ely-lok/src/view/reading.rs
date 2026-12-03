@@ -97,7 +97,7 @@ impl LokView {
             return self.read_on(cx);
         }
         self.reading.body = read.unwrap_or_else(|error| {
-            log::error!("lok: the body was not read for the reader: {error}");
+            log::error!("lok: the body was not read for the reader: {}", crate::logged(&error));
             None
         });
         if let Some(next) = self.reading.next.take() {

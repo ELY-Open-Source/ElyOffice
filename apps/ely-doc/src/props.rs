@@ -142,8 +142,9 @@ impl Props {
             Some(_) => None,
         };
         if shown != self.unlisted {
-            if let Some(shown) = &shown {
-                log::warn!("doc: the font box shows no name: {shown}");
+            if shown.is_some() {
+                // The name is the document's: not logged.
+                log::warn!("doc: the font box shows a state outside its list");
             }
             self.unlisted = shown;
         }

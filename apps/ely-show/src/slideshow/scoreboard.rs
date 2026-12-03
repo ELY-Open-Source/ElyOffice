@@ -147,7 +147,7 @@ pub fn renamed(mut held: Vec<crate::keep::Held>, ask: Ask) -> Vec<crate::keep::H
     let open = match listed(ask) {
         Ok(open) => open,
         Err(error) => {
-            log::warn!("show: scoreboards keep their linked names: {error}");
+            log::warn!("show: scoreboards keep their linked names ({:?})", error.kind());
             return held;
         }
     };
@@ -337,7 +337,7 @@ impl Board {
                 };
                 let changed = scores.failed.as_ref() != Some(&why);
                 if changed {
-                    log::warn!("show: a scoreboard did not read: {error}");
+                    log::warn!("show: a scoreboard did not read ({:?})", error.kind());
                     scores.failed = Some(why);
                 }
                 changed

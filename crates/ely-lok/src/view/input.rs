@@ -205,7 +205,7 @@ fn lok_button(button: MouseButton) -> Option<i32> {
 /// Runs one input; gives its outcome, revision, generation, picture.
 pub(super) fn run(worker: &mut Worker, doc: &Doc, input: Input) -> (io::Result<Option<Back>>, Option<(u64, u64)>, Picture) {
     let (counts, edits) = (!matches!(input, Input::Visible(..) | Input::Scrolled(..)), input.edits());
-    let state = |worker: &mut Worker| worker.state(doc).inspect_err(|error| log::warn!("lok: state unread: {error}")).ok();
+    let state = |worker: &mut Worker| worker.state(doc).inspect_err(|error| log::warn!("lok: state unread: {}", crate::logged(error))).ok();
     let before = edits.then(|| state(worker)).flatten();
     let done = apply(worker, doc, input);
     // A failed input may have moved the revision too.

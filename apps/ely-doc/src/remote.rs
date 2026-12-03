@@ -148,7 +148,7 @@ impl Docs {
                         }
                         // The style exists, so a refusal means no match.
                         Ok(worker.run(doc, "text.format", &[&find, &fields]).map_err(|error| {
-                            log::info!("doc: another program's format took nothing: {error}");
+                            log::info!("doc: another program's format took nothing: {}", ely_lok::logged(&error));
                             nothing
                         }))
                     },
@@ -165,7 +165,7 @@ impl Docs {
                     move |worker, doc| match worker.run(doc, "text.table", &[&cells, &after, &header]) {
                         // DATA was checked; a refusal after FIND means no match.
                         Err(error) if !after.is_empty() => {
-                            log::info!("doc: another program's table found no place: {error}");
+                            log::info!("doc: another program's table found no place: {}", ely_lok::logged(&error));
                             Ok(Err(nothing))
                         }
                         done => done.map(Ok),
@@ -190,7 +190,7 @@ impl Docs {
                             return Ok(Err(nothing));
                         }
                         Ok(worker.run(doc, "text.image", &[&url, &after, &width]).map_err(|error| {
-                            log::info!("doc: another program's picture was not read: {error}");
+                            log::info!("doc: another program's picture was not read: {}", ely_lok::logged(&error));
                             unread
                         }))
                     },

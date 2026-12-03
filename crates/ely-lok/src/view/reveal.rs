@@ -108,7 +108,7 @@ impl LokView {
             }
             Err(error) => {
                 // Retried at the next change or move.
-                log::warn!("lok: tile {key:?} failed: {error}");
+                log::warn!("lok: tile {key:?} failed: {}", crate::logged(&error));
                 self.failed.insert((key, self.generation));
                 cx.emit(LokError(format!("a page failed to paint: {error}")));
             }

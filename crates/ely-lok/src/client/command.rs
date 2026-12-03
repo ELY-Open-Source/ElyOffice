@@ -82,7 +82,7 @@ pub(super) fn reach_then(
             serve(read, write, &feed, &sender, &wired)
         }
         Err(error) => {
-            log::error!("lok: worker {pid} did not connect: {error}");
+            log::error!("lok: worker {pid} did not connect: {}", crate::logged(&error));
             refuse(error, &feed, &sender, &wired);
         }
     }

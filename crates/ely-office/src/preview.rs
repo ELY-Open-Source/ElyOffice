@@ -93,7 +93,7 @@ pub(crate) fn card<H: Tabs + Dialogs>(
 fn drop_copy(pdf: &Path, folder: &Path) {
     // The copy may hold what a password guarded.
     if let Err(error) = std::fs::remove_file(pdf) {
-        log::error!("office: the print copy {} stays: {error}", pdf.display());
+        log::error!("office: the print copy {} stays: {}", pdf.display(), ely_lok::logged(&error));
     }
     drop_pages(folder);
 }
@@ -101,7 +101,7 @@ fn drop_copy(pdf: &Path, folder: &Path) {
 fn drop_pages(folder: &Path) {
     match std::fs::remove_dir_all(folder) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            log::error!("office: the print pictures in {} stay: {error}", folder.display())
+            log::error!("office: the print pictures in {} stay: {}", folder.display(), ely_lok::logged(&error))
         }
         _ => {}
     }

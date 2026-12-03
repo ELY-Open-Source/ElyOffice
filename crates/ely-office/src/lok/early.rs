@@ -25,7 +25,7 @@ static EARLY: Mutex<Option<Early>> = Mutex::new(None);
 pub(super) fn load(worker: &mut Worker, path: PathBuf) {
     let loaded = Lok::load(worker, Load::File(&path, ""));
     if let Err(error) = &loaded {
-        log::info!("lok: the early load failed: {error}");
+        log::info!("lok: the early load failed: {}", ely_lok::logged(error));
     }
     let session = worker.session();
     match EARLY.lock() {
@@ -95,7 +95,7 @@ fn close(worker: &mut Worker, early: io::Result<Loaded>) -> io::Result<()> {
             Ok(())
         }
         Err(error) => {
-            log::info!("lok: the early load had failed: {error}");
+            log::info!("lok: the early load had failed: {}", ely_lok::logged(&error));
             Ok(())
         }
     }
@@ -114,7 +114,7 @@ pub(super) fn author() -> String {
     match ely_platform::settings::Shared::load() {
         Ok(shared) => shared.author,
         Err(error) => {
-            log::error!("lok: settings unreadable, the login name signs: {error}");
+            log::error!("lok: settings unreadable, the login name signs: {}", ely_lok::logged(&error));
             ely_platform::settings::Shared::default().author
         }
     }

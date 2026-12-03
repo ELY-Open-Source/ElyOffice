@@ -43,7 +43,7 @@ impl Deck {
             this.update(cx, |deck, cx| match read {
                 Ok(found) => deck.offer_scores((tab, asked), found, cx),
                 Err(error) => {
-                    log::warn!("show: ElyTable did not list its sheets: {error}");
+                    log::warn!("show: ElyTable did not list its sheets ({:?})", error.kind());
                     let text = Deck::text(cx, "show.score.no_table", &[("error", &error.to_string())]);
                     deck.toast(text, Severity::Warning, cx)
                 }
@@ -143,7 +143,7 @@ impl Deck {
                         deck.toast(text, Severity::Warning, cx);
                     }
                     Err(error) => {
-                        log::warn!("show: linking did not clear the slides: {error}");
+                        log::warn!("show: linking did not clear the slides: {}", ely_lok::logged(&error));
                         let text = match ely_lok::is_stale(&error) {
                             true => Deck::text(cx, "office.error.changed", &[]),
                             false => Deck::text(cx, "show.score.not_cleared", &[("error", &error.to_string())]),

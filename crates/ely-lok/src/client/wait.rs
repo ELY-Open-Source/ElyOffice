@@ -45,7 +45,7 @@ impl Waiter {
         let note = Pack::new().u64(u64::from(waits)).bytes();
         // A dead worker fails the request that follows.
         if let Err(error) = send(&self.0, tag::WAIT, 0, &note) {
-            log::warn!("lok: the wait note did not go: {error}");
+            log::warn!("lok: the wait note did not go: {}", crate::logged(&error));
         }
     }
 }

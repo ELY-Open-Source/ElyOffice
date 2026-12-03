@@ -157,7 +157,7 @@ impl Deck {
     }
 
     fn media_refused(&mut self, path: &Path, reason: &str, cx: &mut Context<Self>) {
-        log::warn!("show: media refused: {reason}");
+        log::warn!("show: media refused");
         let text = Deck::text(
             cx,
             "show.media.refused",

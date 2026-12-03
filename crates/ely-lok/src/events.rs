@@ -273,7 +273,8 @@ fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
                 let title = title
                     .or_else(|| slot.titles.get(&window).cloned())
                     .unwrap_or_else(|| format!("window {window}"));
-                log::warn!("lok: closing kernel dialog {window} ({title})");
+                // Its title may carry document names: the window only.
+                log::warn!("lok: closing kernel dialog {window}");
                 batch.blocked.push((title, body));
                 return Some(window);
             }

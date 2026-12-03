@@ -275,7 +275,7 @@ pub trait Opening: Host {
                 None
             }
             Err(error) => {
-                log::info!("{slug}: closed tab {id} ended its load: {error}");
+                log::info!("{slug}: closed tab {id} ended its load: {}", ely_lok::logged(&error));
                 crate::forget_scratch(slug, scratch);
                 None
             }
@@ -290,7 +290,7 @@ pub trait Opening: Host {
         cx.spawn(async move |this, cx| {
             match closing.await {
                 Ok(()) => log::info!("{slug}: closed tab {id} let its document go"),
-                Err(error) => log::error!("{slug}: closed tab {id} did not let go: {error}"),
+                Err(error) => log::error!("{slug}: closed tab {id} did not let go: {}", ely_lok::logged(&error)),
             }
             this.update(cx, |host, _| host.core_mut().let_go(id))
         })

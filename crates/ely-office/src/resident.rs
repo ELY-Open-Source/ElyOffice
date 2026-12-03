@@ -51,7 +51,7 @@ pub fn command_line(app: AppId) -> Option<i32> {
     match done {
         Ok(()) => Some(0),
         Err(error) => {
-            log::error!("{}: engine: {error}", app.slug());
+            log::error!("{}: engine: {}", app.slug(), ely_lok::logged(&error));
             Some(1)
         }
     }
@@ -116,7 +116,7 @@ fn stop(app: AppId) -> io::Result<()> {
         Ok(worker) => worker,
         // None waits, or an app holds it.
         Err(error) if ely_lok::no_idle_engine(&error) => {
-            log::info!("{}: no idle engine to stop ({error})", app.slug());
+            log::info!("{}: no idle engine to stop ({})", app.slug(), ely_lok::logged(&error));
             return Ok(());
         }
         Err(error) => return Err(error),
@@ -174,11 +174,11 @@ pub(crate) fn unshadow(app: AppId) {
 fn beside(app: AppId, clear: impl FnOnce() -> io::Result<()> + Send + 'static) {
     let started = std::thread::Builder::new().name("engine-unshadow".into()).spawn(move || {
         if let Err(error) = clear() {
-            log::error!("{}: an AppImage's engine unit may hide this package's: {error}", app.slug());
+            log::error!("{}: an AppImage's engine unit may hide this package's: {}", app.slug(), ely_lok::logged(&error));
         }
     });
     if let Err(error) = started {
-        log::error!("{}: the engine unit check did not start: {error}", app.slug());
+        log::error!("{}: the engine unit check did not start: {}", app.slug(), ely_lok::logged(&error));
     }
 }
 
@@ -204,7 +204,7 @@ pub(crate) fn successor(app: AppId) {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         if let Err(error) = start_successor(app) {
-            log::error!("{}: no successor engine: {error}", app.slug());
+            log::error!("{}: no successor engine: {}", app.slug(), ely_lok::logged(&error));
         }
     });
 }
@@ -218,7 +218,7 @@ fn start_successor(app: AppId) -> io::Result<()> {
     std::thread::Builder::new().name("engine-successor".into()).spawn(move || match child.wait() {
         Ok(status) if status.success() => {}
         Ok(status) => log::error!("{}: the successor engine exited as {status}", app.slug()),
-        Err(error) => log::error!("{}: the successor engine was not reaped: {error}", app.slug()),
+        Err(error) => log::error!("{}: the successor engine was not reaped: {}", app.slug(), ely_lok::logged(&error)),
     })?;
     Ok(())
 }
