@@ -112,6 +112,7 @@ fn open<V: Render>(
     cx.on_action(|_: &crate::commands::CheckForUpdates, cx| crate::updates::check_now(cx));
     crate::commands::bind_keys(cx);
     crate::commands::bind_quit(cx);
+    crate::commands::bind_theme(cx);
     cx.on_action(move |_: &crate::commands::OpenSettings, cx| crate::settings::open(app, cx));
     if let Some(more) = more {
         crate::windows::allow(app, more, cx);

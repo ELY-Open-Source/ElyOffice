@@ -18,6 +18,24 @@ use gpui::{
 use super::app_theme;
 use crate::{i18n::text, theme::presets};
 
+/// Applies `preset` to this app or every app.
+pub(crate) fn pick_preset(preset: ThemePreset, cx: &mut App) {
+    if let Some(own) = app_theme::current(cx) {
+        app_theme::set(Some(AppTheme { preset, ..own }), cx);
+    } else {
+        super::picks::pick(THEME, preset.word().into(), cx);
+    }
+}
+
+/// Applies `appearance` to this app or every app.
+pub(crate) fn pick_appearance(appearance: Appearance, cx: &mut App) {
+    if let Some(own) = app_theme::current(cx) {
+        app_theme::set(Some(AppTheme { appearance, ..own }), cx);
+    } else {
+        super::picks::pick(APPEARANCE, word(&Appearance::ALL, &appearance).into(), cx);
+    }
+}
+
 /// Adds scope, appearance and theme swatch rows to `section`.
 pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSection {
     let own = app_theme::current(cx);
@@ -48,11 +66,7 @@ pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSe
             kit::Appearance::Light => Appearance::Light,
             kit::Appearance::Dark => Appearance::Dark,
         };
-        if let Some(own) = app_theme::current(cx) {
-            app_theme::set(Some(AppTheme { appearance, ..own }), cx);
-        } else {
-            super::picks::pick(APPEARANCE, word(&Appearance::ALL, &appearance).into(), cx);
-        }
+        pick_appearance(appearance, cx);
     });
 
     let preview_mode = match appearance {
@@ -144,13 +158,7 @@ fn swatch_card(
         .gap_1p5()
         .child(preview)
         .child(foot)
-        .on_click(move |_, _, cx| {
-            if let Some(own) = app_theme::current(cx) {
-                app_theme::set(Some(AppTheme { preset, ..own }), cx);
-            } else {
-                super::picks::pick(THEME, preset.word().into(), cx);
-            }
-        })
+        .on_click(move |_, _, cx| pick_preset(preset, cx))
         .into_any_element()
 }
 
