@@ -165,7 +165,9 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     cx.bind_keys([
         KeyBinding::new(secondary!("f"), ely_office::FindReplace, context),
         KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, context),
+        KeyBinding::new(secondary!("shift-u"), crate::bars::ToggleFormulaBar, context),
     ]);
+    crate::bars::bind_keys(cx);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
     let root = crate::window::root(&book, window, cx);
@@ -440,6 +442,7 @@ impl Render for Book {
             .track_focus(&self.core.focus)
             .on_action(cx.listener(|book, _: &commands::New, _, cx| book.new_blank(cx)))
             .on_action(cx.listener(Self::on_open_file))
+            .on_action(cx.listener(Self::on_toggle_formula_bar))
             .on_action(cx.listener(Self::on_r_macro))
             .on_action(cx.listener(Self::on_save))
             .on_action(cx.listener(Self::on_save_as))

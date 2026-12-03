@@ -121,5 +121,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.new.blank", "Sổ làm việc trống"),
     ("table.formula.cancel", "Hủy"),
     ("table.formula.confirm", "Xác nhận"),
+    ("table.formula.expand", "Mở rộng thanh công thức"),
+    ("table.formula.collapse", "Thu gọn thanh công thức"),
     ("table.name_box.list", "Tên đã đặt"),
 ];

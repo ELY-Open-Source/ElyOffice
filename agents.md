@@ -41,7 +41,7 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 
 ## 组件映射
 
-依赖 `ely-gpui-component`（pin 196d0fc，gpui 为 crates.io 的 `gpui-pre` =0.3.15，Rust 1.100.1）。名字取自与本仓库并列的组件库检出 `../Ely-GPUI-Components`（不在 `reference/`；总包 `src/lib.rs` 列出各模块在哪个 crate，gpui 用法规则见其 `AGENTS.md`）；`tests/scripts/agents_md.py` 核对下表每个名字都是组件库公开项，没有那个检出即失败。
+依赖 `ely-gpui-component`（pin 5bd1d99，gpui 为 crates.io 的 `gpui-pre` =0.3.15，Rust 1.100.1）。名字取自与本仓库并列的组件库检出 `../Ely-GPUI-Components`（不在 `reference/`；总包 `src/lib.rs` 列出各模块在哪个 crate，gpui 用法规则见其 `AGENTS.md`）；`tests/scripts/agents_md.py` 核对下表每个名字都是组件库公开项，没有那个检出即失败。
 
 | 需要 | 用 |
 | --- | --- |
@@ -87,8 +87,6 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 | 无障碍语义、禁用状态与内部文案 | 上游待办，见 `docs/accessibility.md` |
 | PPTX 的章节 | `ely_office::files::sections` |
 | 内置样式名的各语言名字 | ElyDoc 的 `props/builtin.rs` |
-| 符号按钮的读屏名 | ElyTable 的 `format/symbol.rs` |
-| 工具栏横向滚动随键盘焦点 | ElyTable 的 `format/bar.rs` |
 
 ## gpui 规则
 

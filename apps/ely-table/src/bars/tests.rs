@@ -46,6 +46,7 @@ fn open_book(cx: &mut TestAppContext, dir: &std::path::Path, locale: &'static st
         ely_ui::settings::install_defaults(app);
         ely_ui::i18n::install_as(locale, app);
         ely_lok::init(app);
+        super::bind_keys(app);
         Theme::update(app, |theme| theme.reduced_motion = true);
         ely_ui::set_document_menus(ely_platform::AppId::Table, &ely_ui::commands::FILE, Vec::new(), app);
     });
@@ -84,7 +85,8 @@ fn enter(cx: &mut TestAppContext, shown: &mut VisualTestContext, book: &Entity<B
         input.update(app, |input, cx| input.set_text(text, cx));
     });
     frames(shown);
-    click(shown, "table-formula-confirm");
+    // Enter confirms, though the field is multi-line.
+    shown.simulate_keystrokes("enter");
     settle(cx, |app| {
         !book.read(app).bars.is_formula_active() && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
     });
@@ -130,6 +132,16 @@ fn formula_bar_confirms_cancels_and_picks_names() {
     });
     frames(&mut shown);
     assert!(cx.update(|app| book.read(app).bars.is_formula_active()), "focusing formula activates bar");
+    assert_eq!(cx.update(|app| formula_text(app, &book)), "42");
+    // Expanding and back keeps the draft and the edit.
+    let rows = |cx: &mut TestAppContext| cx.update(|app| book.read(app).bars.formula.read(app).rows());
+    click(&mut shown, "table-formula-expand");
+    frames(&mut shown);
+    assert_eq!(rows(&mut cx), Some((3, 6)), "the bar shows several lines");
+    shown.dispatch_action(super::ToggleFormulaBar);
+    frames(&mut shown);
+    assert_eq!(rows(&mut cx), Some((1, 1)), "the shortcut's action returns to one row");
+    assert!(cx.update(|app| book.read(app).bars.is_formula_active()), "the edit goes on");
     assert_eq!(cx.update(|app| formula_text(app, &book)), "42");
     click(&mut shown, "table-formula-confirm");
     frames(&mut shown);

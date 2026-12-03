@@ -95,7 +95,6 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("office.untitled", "제목 없음 {n}"),
     ("office.props.automatic", "자동"),
     ("office.props.mixed", "혼합"),
-    ("office.props.mixed_named", "{action}: 혼합"),
     ("office.props.disabled_named", "{action}: {why}"),
     ("office.view.text", "문서"),
     ("office.view.sheet", "스프레드시트"),

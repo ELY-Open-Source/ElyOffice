@@ -95,7 +95,6 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("office.untitled", "Chưa đặt tên {n}"),
     ("office.props.automatic", "Tự động"),
     ("office.props.mixed", "Hỗn hợp"),
-    ("office.props.mixed_named", "{action}: hỗn hợp"),
     ("office.props.disabled_named", "{action}: {why}"),
     ("office.view.text", "Tài liệu"),
     ("office.view.sheet", "Bảng tính"),

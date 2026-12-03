@@ -136,6 +136,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.new.blank", "Blank Workbook"),
     ("table.formula.cancel", "Cancel"),
     ("table.formula.confirm", "Enter"),
+    ("table.formula.expand", "Expand Formula Bar"),
+    ("table.formula.collapse", "Collapse Formula Bar"),
     ("table.name_box.list", "Defined names"),
 ];
 
@@ -275,5 +277,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.new.blank", "空白工作簿"),
     ("table.formula.cancel", "取消"),
     ("table.formula.confirm", "确认"),
+    ("table.formula.expand", "展开公式栏"),
+    ("table.formula.collapse", "收起公式栏"),
     ("table.name_box.list", "已定义名称"),
 ];

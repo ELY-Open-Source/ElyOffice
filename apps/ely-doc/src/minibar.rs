@@ -2,8 +2,8 @@
 
 use ely_gpui_component::{
     buttons::{IconButton, ToggleButton, ToggleItem},
-    forms::surface,
-    primitives::{IconName, raise},
+    overlays::FloatingToolbar,
+    primitives::IconName,
     theme::{ActiveTheme as _, ControlSize},
 };
 use ely_lok::{LokView, Rect, show::Paint};
@@ -12,7 +12,7 @@ use ely_office::prelude::*;
 use gpui::{
     AnyElement, App, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, ParentElement as _, Pixels, Point, Render, Styled as _,
-    Subscription, WeakEntity, Window, anchored, div, point, px, size,
+    Subscription, WeakEntity, Window, div, point, px, size,
 };
 
 use crate::docs::Docs;
@@ -156,7 +156,7 @@ impl MiniBar {
         if bar.0 + 2.0 * PAD > vw || bar.1 + 2.0 * PAD > vh {
             return None;
         }
-        let at = anchor_point(bounds, viewport, bar, gap);
+        let at = FloatingToolbar::place(bounds, viewport, size(px(bar.0), px(bar.1)), px(gap));
         Some((view_entity.clone(), docs.props.clone(), at))
     }
 
@@ -169,8 +169,8 @@ impl MiniBar {
         let comment = action_button("mini-comment", IconName::MessageSquare, "doc.menu.comment", InsertComment, cx);
         let border = cx.theme().colors.border;
         let sep = || div().w(px(1.0)).h(px(16.0)).mx_0p5().bg(border);
-        // The library card that FloatingToolbar draws on.
-        let card = surface("doc-selection-bar", cx)
+        // Keys and the pointer stay with the page's selection.
+        let tools = div()
             .debug_selector(|| "doc-selection-bar".into())
             .track_focus(&self.focus)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
@@ -180,19 +180,16 @@ impl MiniBar {
                     bar.dismiss(window, cx);
                 }
             }))
-            .block_mouse_except_scroll()
             .flex()
             .items_center()
             .gap_0p5()
-            .p_1()
             .children(marks)
             .child(sep())
             .child(highlight)
             .child(sep())
             .child(link)
             .child(comment);
-        let place = anchored().position(at).snap_to_window().child(card);
-        Some(raise("doc-selection-bar", place).into_any_element())
+        Some(FloatingToolbar::at("doc-selection-bar", at).child(tools).into_any_element())
     }
 
     /// Yellow on, off when lit, named as the panel's icons.
@@ -203,19 +200,18 @@ impl MiniBar {
         // Shown as asked until the kernel says otherwise.
         let on = self.target.as_ref().map_or(matches!(paint, Paint::Color(_)), |(lit, _, _)| *lit);
         let mixed = paint == Paint::Mixed && self.target.is_none();
-        let named = match (disabled, mixed) {
-            (true, _) => Docs::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &Docs::text(cx, "doc.why.selection", &[]))]),
-            (false, true) => Docs::text(cx, "office.props.mixed_named", &[("action", &action)]),
-            (false, false) => action,
+        let named = match disabled {
+            true => Docs::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &Docs::text(cx, "doc.why.selection", &[]))]),
+            false => action,
         };
-        let item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(named);
+        let item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(named.clone()).name(named);
         let (this, view, props) = (cx.entity(), view.clone(), props.clone());
         let selector = format!("doc-mini format.highlight {paint:?} {on}");
         let toggle = ToggleButton::new("mini-highlight", item, on)
+            .mixed(mixed)
             .size(ControlSize::Sm)
             .disabled(disabled)
             .on_toggle(move |_, _, cx| this.update(cx, |bar, cx| bar.flip_highlight((&view, &props), cx)));
-        let toggle = ely_office::panel::mixed_mark(toggle.into_any_element(), mixed, cx);
         div().debug_selector(move || selector).child(toggle).into_any_element()
     }
 }
@@ -270,27 +266,6 @@ pub(crate) fn union_bounds(rects: &[Bounds<Pixels>]) -> Option<Bounds<Pixels>> {
         bottom = bottom.max(f32::from(rect.bottom()));
     }
     Some(Bounds::from_corners(point(px(left), px(top)), point(px(right), px(bottom))))
-}
-
-/// Positions the toolbar above `selection`, flipping below near the top.
-pub(crate) fn anchor_point(
-    selection: Bounds<Pixels>,
-    viewport: Bounds<Pixels>,
-    (bar_w, bar_h): (f32, f32),
-    gap: f32,
-) -> Point<Pixels> {
-    let min_x = f32::from(viewport.left()) + PAD;
-    let max_x = (f32::from(viewport.right()) - bar_w - PAD).max(min_x);
-    let x = (f32::from(selection.center().x) - bar_w / 2.0).clamp(min_x, max_x);
-    let min_y = f32::from(viewport.top()) + PAD;
-    let max_y = (f32::from(viewport.bottom()) - bar_h - PAD).max(min_y);
-    let above = f32::from(selection.top()) - bar_h - gap;
-    let y = if above >= min_y {
-        above
-    } else {
-        (f32::from(selection.bottom()) + gap).clamp(min_y, max_y)
-    };
-    point(px(x), px(y))
 }
 
 #[cfg(test)]

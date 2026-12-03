@@ -1,22 +1,15 @@
 //! The formatting toolbar above the formula bar.
 
-use std::{
-    cell::{Cell, RefCell},
-    collections::HashMap,
-    rc::Rc,
-};
-
 use ely_gpui_component::{
     buttons::IconButton,
     primitives::IconName,
-    shell::{Toolbar, ToolbarGroup, ToolbarSeparator},
+    shell::{Toolbar, ToolbarGroup, ToolbarScroll, ToolbarSeparator},
     theme::{ActiveTheme as _, ControlSize},
 };
 use ely_office::panel::{font_box, size_box};
 use gpui::{
-    AnyElement, App, Bounds, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, canvas, div, rems,
+    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, Styled as _, Subscription, Window, div, rems,
 };
 
 use super::{
@@ -30,74 +23,18 @@ use crate::book::Book;
 /// A group of controls, each keyed for its focus.
 type Group = Vec<(&'static str, AnyElement)>;
 
-/// The focused control, the bar's width, its place and width.
-type Placed = Option<(&'static str, Pixels, Pixels, Pixels)>;
-
 /// Excel's Home row: the panel's commands, one click away.
 pub struct Bar {
     panel: Entity<Panel>,
-    pub(super) scroll: ScrollHandle,
-    /// Each control's focus handle and its watch.
-    pub(super) kept: HashMap<&'static str, (FocusHandle, Subscription)>,
-    /// Each control's bounds at the last paint.
-    pub(super) seen: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
-    /// Where the focused control last stood.
-    placed: Rc<Cell<Placed>>,
+    pub(super) follow: ToolbarScroll,
     _panel: Subscription,
 }
 
 impl Bar {
     pub fn new(panel: Entity<Panel>, cx: &mut Context<Self>) -> Self {
         let observed = cx.observe(&panel, |_, _, cx| cx.notify());
-        Bar { panel, scroll: ScrollHandle::new(), kept: HashMap::new(), seen: Rc::default(), placed: Rc::default(), _panel: observed }
+        Bar { panel, follow: ToolbarScroll::new(), _panel: observed }
     }
-
-    /// Wraps `item` so focus onto it scrolls it into view.
-    fn keep(&mut self, key: &'static str, item: AnyElement, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        if !self.kept.contains_key(key) {
-            let handle = cx.focus_handle();
-            let placed = Rc::clone(&self.placed);
-            // New focus places afresh.
-            let watch = cx.on_focus_in(&handle, window, move |_, _, cx| {
-                placed.set(None);
-                cx.notify();
-            });
-            self.kept.insert(key, (handle, watch));
-        }
-        let (seen, placed, scroll, handle) = (Rc::clone(&self.seen), Rc::clone(&self.placed), self.scroll.clone(), self.kept[key].0.clone());
-        let paint = move |item, _, window: &mut Window, cx: &mut App| {
-            if handle.contains_focused(window, cx) {
-                follow((key, item), &scroll, &placed, window);
-            }
-        };
-        div()
-            .track_focus(&self.kept[key].0)
-            .relative()
-            .child(item)
-            .child(canvas(move |bounds, _, _| seen.borrow_mut().insert(key, bounds), paint).absolute().size_full())
-            .into_any_element()
-    }
-}
-
-/// Shows the focused control whole when the bar moves (UX-03).
-fn follow((key, item): (&'static str, Bounds<Pixels>), scroll: &ScrollHandle, placed: &Cell<Placed>, window: &mut Window) {
-    let (view, mut offset) = (scroll.bounds(), scroll.offset());
-    // A wheel scroll moves neither; it stays the user's.
-    let now = Some((key, view.size.width, item.left() - view.left() - offset.x, item.size.width));
-    if placed.get() == now {
-        return;
-    }
-    placed.set(now);
-    if item.left() < view.left() {
-        offset.x += view.left() - item.left();
-    } else if item.right() > view.right() {
-        offset.x -= item.right() - view.right();
-    } else {
-        return;
-    }
-    offset.x = offset.x.clamp(-scroll.max_offset().x, Pixels::ZERO);
-    scroll.set_offset(offset);
-    window.request_animation_frame();
 }
 
 impl Render for Bar {
@@ -112,20 +49,15 @@ impl Render for Bar {
             }
             let mut kept = ToolbarGroup::new();
             for (key, item) in group {
-                kept = kept.child(self.keep(key, item, window, cx));
+                kept = kept.child(self.follow.keep(key, item, window, cx));
             }
             bar = bar.child(kept);
         }
-        // Flex keeps the bar its width, so it scrolls.
-        div()
-            .id("table-bar")
+        self.follow
+            .strip("table-bar", bar)
             .debug_selector(|| "table-bar".into())
-            .flex()
-            .track_scroll(&self.scroll)
-            .overflow_x_scroll()
             .border_b_1()
             .border_color(cx.theme().colors.border)
-            .child(bar)
             .into_any_element()
     }
 }

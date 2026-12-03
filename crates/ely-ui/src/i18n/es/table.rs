@@ -157,5 +157,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.new.blank", "Libro en blanco"),
     ("table.formula.cancel", "Cancelar"),
     ("table.formula.confirm", "Confirmar"),
+    ("table.formula.expand", "Expandir la barra"),
+    ("table.formula.collapse", "Contraer la barra"),
     ("table.name_box.list", "Nombres definidos"),
 ];

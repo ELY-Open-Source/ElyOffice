@@ -121,5 +121,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.new.blank", "빈 통합 문서"),
     ("table.formula.cancel", "취소"),
     ("table.formula.confirm", "입력"),
+    ("table.formula.expand", "수식 입력줄 펼치기"),
+    ("table.formula.collapse", "수식 입력줄 접기"),
     ("table.name_box.list", "정의된 이름"),
 ];

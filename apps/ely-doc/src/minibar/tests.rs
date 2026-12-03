@@ -251,19 +251,3 @@ fn union_bounds_merges_multiline_selection() {
     assert_eq!(merged.bottom(), px(240.0));
 }
 
-#[test]
-fn anchor_places_above_flips_below_near_top_and_clamps_sides() {
-    let viewport = Bounds::new(point(px(100.0), px(80.0)), size(px(800.0), px(600.0)));
-    let mid = Bounds::new(point(px(400.0), px(300.0)), size(px(100.0), px(20.0)));
-    let above = anchor_point(mid, viewport, (200.0, 34.0), 8.0);
-    assert_eq!(above, point(px(350.0), px(258.0)));
-
-    let top = Bounds::new(point(px(110.0), px(90.0)), size(px(40.0), px(20.0)));
-    let below = anchor_point(top, viewport, (200.0, 34.0), 8.0);
-    assert_eq!(below.x, px(108.0));
-    assert_eq!(below.y, px(118.0));
-
-    let right = Bounds::new(point(px(860.0), px(300.0)), size(px(30.0), px(20.0)));
-    let clamped = anchor_point(right, viewport, (200.0, 34.0), 8.0);
-    assert_eq!(clamped.x, px(692.0));
-}

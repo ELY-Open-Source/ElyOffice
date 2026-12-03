@@ -217,14 +217,12 @@ fn a_decimal_step_refuses_another_sheet() {
 }
 
 /// The control holding focus, and whether it shows whole.
-fn focused(shown: &mut VisualTestContext, bar: &Entity<super::Bar>) -> Option<(&'static str, bool)> {
+fn focused(shown: &mut VisualTestContext, bar: &Entity<super::Bar>) -> Option<(String, bool)> {
     frames(shown);
     shown.update(|window, app| {
-        let bar = bar.read(app);
-        let view = bar.scroll.bounds();
-        bar.kept.iter().find(|(_, (handle, _))| handle.contains_focused(window, app)).map(|(key, _)| {
-            let item = bar.seen.borrow()[key];
-            (*key, item.left() >= view.left() - px(1.0) && item.right() <= view.right() + px(1.0))
+        bar.read(app).follow.focused(window, app).map(|(key, item, view)| {
+            let whole = item.left() >= view.left() - px(1.0) && item.right() <= view.right() + px(1.0);
+            (key.to_string(), whole)
         })
     })
 }
@@ -247,49 +245,18 @@ fn a_focused_button_stays_whole_as_the_bar_narrows() {
             break;
         }
     }
-    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "Tab reaches Clear Formatting whole");
+    assert_eq!(focused(&mut shown, &bar), Some(("clear".to_string(), true)), "Tab reaches Clear Formatting whole");
     // A narrower window clips it unless the bar follows.
     shown.simulate_resize(size(px(420.0), px(600.0)));
-    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "the window narrowed");
+    assert_eq!(focused(&mut shown, &bar), Some(("clear".to_string(), true)), "the window narrowed");
     shown.simulate_resize(size(px(1100.0), px(600.0)));
-    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "the window widened");
+    assert_eq!(focused(&mut shown, &bar), Some(("clear".to_string(), true)), "the window widened");
     // The same window; the right panel takes room.
-    let width = |shown: &mut VisualTestContext| shown.update(|_, app| bar.read(app).scroll.bounds().size.width);
+    let width = |shown: &mut VisualTestContext| shown.update(|window, app| bar.read(app).follow.focused(window, app).expect("a focused tool").2.size.width);
     let before = width(&mut shown);
     cx.update(|app| ely_ui::settings::panels::show(false, true, app));
-    assert_eq!(focused(&mut shown, &bar), Some(("clear", true)), "the right panel opened");
+    assert_eq!(focused(&mut shown, &bar), Some(("clear".to_string(), true)), "the right panel opened");
     assert!(width(&mut shown) < before - px(100.0), "the panel narrowed the bar");
-}
-
-#[test]
-fn a_focused_button_that_widens_stays_whole() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
-    put(&mut cx, &book, "A1", Some("x"));
-    put(&mut cx, &book, "A1", None);
-    update(&mut cx, &book, |book, cx| book.run_active("cells.wrap", &[], cx));
-    settle(&cx, |app| settled(app, &book) && state(app, &book, ".uno:WrapText").as_deref() == Some("true"));
-    shown.simulate_resize(size(px(420.0), px(600.0)));
-    shown.update(|window, _| window.activate_window());
-    let bar = cx.update(|app| book.read(app).bar.clone());
-    for _ in 0..80 {
-        shown.update(|window, app| window.focus_next(app));
-        if focused(&mut shown, &bar).is_some_and(|(key, _)| key == "wrap") {
-            break;
-        }
-    }
-    assert_eq!(focused(&mut shown, &bar), Some(("wrap", true)), "Tab reaches Wrap Text whole");
-    let width = |shown: &mut VisualTestContext| shown.update(|_, app| bar.read(app).seen.borrow()["wrap"].size.width);
-    let before = width(&mut shown);
-    // A1 wraps and A2 does not: the label adds "mixed".
-    update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["A1:A2"], cx));
-    settle(&cx, |app| settled(app, &book) && state(app, &book, ".uno:WrapText").as_deref() == Some(ely_lok::MIXED));
-    assert_eq!(focused(&mut shown, &bar), Some(("wrap", true)), "the widened button shows whole");
-    assert!(width(&mut shown) > before, "the button widened");
 }
 
 #[test]

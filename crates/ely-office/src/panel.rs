@@ -11,7 +11,7 @@ use ely_lok::show::Paint;
 use gpui::{
     AnyElement, App, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, rems, rgb,
+    rgb,
 };
 
 mod size;
@@ -63,45 +63,33 @@ pub fn toggle<P: Panel>(
         item = item.icon(icon);
     }
     let (mixed, disabled) = (state.as_deref() == Some(ely_lok::MIXED), state.as_deref() == Some("disabled"));
-    if label.trim().is_empty() && !tip.is_empty() {
-        // An icon is named by its tip: action, then state.
-        let action = text(cx, tip);
-        let named = match (disabled, mixed) {
-            (true, _) => ely_ui::i18n::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &text(cx, why))]),
-            (false, true) => ely_ui::i18n::text(cx, "office.props.mixed_named", &[("action", &action)]),
-            (false, false) => action,
-        };
-        item = item.tooltip(named);
-    } else {
-        let shown = match mixed {
-            true => format!("{label} {}", text(cx, "office.props.mixed")),
-            false => label.to_string(),
-        };
-        if !shown.trim().is_empty() {
-            item = item.label(shown.trim().to_string());
-        }
-        if disabled {
-            item = item.tooltip(text(cx, why));
-        } else if !tip.is_empty() {
-            item = item.tooltip(text(cx, tip));
-        }
+    // Named by action or label, then why off.
+    let action = match label.trim() {
+        "" => text(cx, tip),
+        label => SharedString::from(label.to_string()),
+    };
+    let name = match disabled {
+        true => ely_ui::i18n::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &text(cx, why))]),
+        false => action.clone(),
+    };
+    if !label.trim().is_empty() {
+        item = item.label(label.trim().to_string());
     }
-    let button = ToggleButton::new(
-        SharedString::from(command),
-        item,
-        state.as_deref() == Some("true"),
-    )
-    .disabled(disabled)
-    .size(ControlSize::Sm)
-    .on_toggle(move |_, _, cx| send(&this, command, &[], cx))
-    .into_any_element();
-    mixed_mark(button, mixed && icon.is_some(), cx)
-}
-
-/// A dot on a mixed icon; it takes no room.
-pub fn mixed_mark(button: AnyElement, mixed: bool, cx: &App) -> AnyElement {
-    let dot = div().absolute().top(rems(0.125)).right(rems(0.125)).size(rems(0.3125)).rounded_full().bg(cx.theme().colors.accent);
-    div().relative().child(button).when(mixed, |host| host.child(dot)).into_any_element()
+    let shown_tip = match (disabled, tip.is_empty()) {
+        (true, _) => Some(text(cx, why)),
+        (false, false) => Some(text(cx, tip)),
+        (false, true) => None,
+    };
+    if let Some(shown) = shown_tip {
+        item = item.tooltip(shown);
+    }
+    item = item.name(name);
+    ToggleButton::new(SharedString::from(command), item, state.as_deref() == Some("true"))
+        .mixed(mixed)
+        .disabled(disabled)
+        .size(ControlSize::Sm)
+        .on_toggle(move |_, _, cx| send(&this, command, &[], cx))
+        .into_any_element()
 }
 
 /// A button for `command`; `why` explains it when disabled.

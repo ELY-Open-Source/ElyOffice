@@ -121,5 +121,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.new.blank", "Classeur vierge"),
     ("table.formula.cancel", "Annuler"),
     ("table.formula.confirm", "Valider"),
+    ("table.formula.expand", "Développer la barre"),
+    ("table.formula.collapse", "Réduire la barre"),
     ("table.name_box.list", "Noms définis"),
 ];

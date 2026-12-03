@@ -17,6 +17,24 @@ use gpui::{
 
 use crate::book::Book;
 
+gpui::actions!(table, [ToggleFormulaBar]);
+
+/// The formula field's key context.
+const FORMULA: &str = "TableFormula";
+
+/// Enter confirms; Alt+Enter breaks the line.
+pub fn bind_keys(cx: &mut gpui::App) {
+    let field = format!("{FORMULA} > ElyInput");
+    cx.bind_keys([
+        gpui::KeyBinding::new("enter", ely_gpui_component::forms::Submit, Some(&field)),
+        gpui::KeyBinding::new("alt-enter", ely_gpui_component::forms::Newline, Some(&field)),
+    ]);
+}
+
+/// Rows of the collapsed and the expanded formula bar.
+const ROWS: (usize, usize) = (1, 1);
+const EXPANDED: (usize, usize) = (3, 6);
+
 pub struct Bars {
     pub name: Entity<TextInput>,
     pub formula: Entity<TextInput>,
@@ -30,6 +48,8 @@ pub struct Bars {
     defined: Option<(u64, Vec<sheet::Name>)>,
     /// Holds the formula bar, its buttons included.
     focus: FocusHandle,
+    /// The formula bar shows several lines.
+    expanded: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -45,7 +65,8 @@ impl Bars {
             Book::text(cx, "table.formula", &[]),
         );
         let name = cx.new(|cx| TextInput::new(window, cx).label(name_label));
-        let formula = cx.new(|cx| TextInput::new(window, cx).label(formula_label));
+        // Multi-line always: a cell's line breaks survive one row.
+        let formula = cx.new(|cx| TextInput::new(window, cx).multi_line(ROWS.0, ROWS.0).label(formula_label));
         for (input, bar) in [(&name, Bar::Name), (&formula, Bar::Formula)] {
             cx.subscribe_in(
                 input,
@@ -74,6 +95,7 @@ impl Bars {
             draft: None,
             defined: None,
             focus,
+            expanded: false,
         }
     }
 
@@ -99,6 +121,16 @@ impl Bars {
                 .tooltip(Book::text(cx, "table.formula.confirm", &[]))
                 .disabled(!active)
                 .on_click(cx.listener(|book, _, window, cx| book.confirm_formula(window, cx))),
+        );
+        let (icon, tip) = match self.expanded {
+            true => (IconName::ChevronUp, "table.formula.collapse"),
+            false => (IconName::ChevronDown, "table.formula.expand"),
+        };
+        let expand = div().debug_selector(|| "table-formula-expand".into()).capture_any_mouse_down(keep_focus).child(
+            IconButton::new("table-formula-expand", icon)
+                .size(ControlSize::Sm)
+                .tooltip(Book::text(cx, tip, &[]))
+                .on_click(cx.listener(|book, _, window, cx| book.on_toggle_formula_bar(&ToggleFormulaBar, window, cx))),
         );
         div()
             .flex()
@@ -129,7 +161,8 @@ impl Bars {
                     .items_start()
                     .gap_1()
                     .child(div().flex().items_center().gap_0p5().child(cancel).child(confirm))
-                    .child(div().id("table-formula").flex_1().child(Input::new(&self.formula).size(ControlSize::Sm))),
+                    .child(div().id("table-formula").key_context(FORMULA).flex_1().child(Input::new(&self.formula).size(ControlSize::Sm)))
+                    .child(expand),
             )
             .into_any_element()
     }
@@ -217,6 +250,20 @@ impl Bars {
 }
 
 impl Book {
+    /// One line or several; the draft stays.
+    pub fn on_toggle_formula_bar(&mut self, _: &ToggleFormulaBar, window: &mut Window, cx: &mut Context<Self>) {
+        self.bars.expanded = !self.bars.expanded;
+        let (min, max) = if self.bars.expanded { EXPANDED } else { ROWS };
+        log::info!("table: formula bar {}", if self.bars.expanded { "expanded" } else { "one line" });
+        self.bars.formula.update(cx, |formula, cx| formula.set_rows(min, max, cx));
+        // A draft keeps its keys after the button.
+        if self.bars.is_formula_active() {
+            let focus = self.bars.formula.read(cx).focus().clone();
+            window.focus(&focus, cx);
+        }
+        cx.notify();
+    }
+
     fn on_bar_focus(&mut self, bar: Bar, cx: &mut Context<Self>) {
         self.bars.editing = Some(bar);
         if bar == Bar::Formula {
@@ -306,7 +353,11 @@ impl Book {
             self.bars.name.update(cx, |input, cx| input.set_text(key.1.clone(), cx));
         }
         if editing != Some(Bar::Formula) {
-            self.bars.formula.update(cx, |input, cx| input.set_text(key.2.clone(), cx));
+            // A shown cell reads from its start.
+            self.bars.formula.update(cx, |input, cx| {
+                input.set_text(key.2.clone(), cx);
+                input.select(0..0, cx);
+            });
         }
         self.bars.shown = Some(key);
     }

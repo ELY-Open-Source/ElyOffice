@@ -95,7 +95,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("office.untitled", "無題 {n}"),
     ("office.props.automatic", "自動"),
     ("office.props.mixed", "混在"),
-    ("office.props.mixed_named", "{action}: 混在"),
     ("office.props.disabled_named", "{action}: {why}"),
     ("office.view.text", "ドキュメント"),
     ("office.view.sheet", "スプレッドシート"),
