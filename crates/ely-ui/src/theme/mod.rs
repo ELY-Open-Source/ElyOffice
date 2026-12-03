@@ -50,6 +50,19 @@ impl ThemeSettings {
 
 impl Global for ThemeSettings {}
 
+/// Sets the applied theme from settings and env.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn applied(cx: &mut App) {
+    cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
+}
+
+/// Whether `ELY_THEME` and `ELY_APPEARANCE` fix the theme.
+pub(crate) fn forced() -> (bool, bool) {
+    let preset = env::value("ELY_THEME").is_some_and(|word| ThemePreset::of(&word).is_some());
+    let mode = env::value("ELY_APPEARANCE").is_some_and(|word| matches!(word.as_str(), "light" | "dark" | "system"));
+    (preset, mode)
+}
+
 /// The theme Omarchy last gave us.
 #[derive(Default)]
 struct OmarchyState(Option<OmarchyTheme>);

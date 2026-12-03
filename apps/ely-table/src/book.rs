@@ -1,6 +1,5 @@
 //! ElyTable's window: workbooks over one LOK worker (§9.1).
 
-use ely_gpui_component::secondary;
 use std::sync::Arc;
 
 use ely_gpui_component::{
@@ -14,7 +13,7 @@ use ely_ui::{Root, Shell, commands};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, AnyView, App, AppContext as _, Context, Entity, InteractiveElement as _,
-    IntoElement, KeyBinding, ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window, div,
 };
 
 use crate::bars::Bars;
@@ -49,6 +48,8 @@ pub struct Extra {
     pub linked: Option<u64>,
     /// A links read is on its way.
     pub linking: bool,
+    /// Row and column headers are hidden.
+    pub bare: bool,
 }
 
 pub struct Book {
@@ -71,8 +72,6 @@ pub struct Book {
     pub r_code: Option<Entity<ely_gpui_component::forms::TextInput>>,
     /// Whether the user agreed to run the R code.
     pub r_consent: crate::macros::Consent,
-    /// Whether row and column headers are shown.
-    pub headers: bool,
 }
 
 impl Host for Book {
@@ -162,20 +161,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         Err(error) => ely_platform::startup::fail(app, &format!("{error}")),
     };
     let book = crate::window::book(|cx| Core::new(worker, stop, work, cx), window, cx);
-    let context = Some(commands::CONTEXT);
-    cx.bind_keys([
-        KeyBinding::new(secondary!("f"), ely_office::FindReplace, context),
-        KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, context),
-        KeyBinding::new(secondary!("shift-u"), crate::bars::ToggleFormulaBar, context),
-        KeyBinding::new(secondary!("`"), crate::view::ToggleFormulas, context),
-        KeyBinding::new(secondary!("k"), crate::annotate::InsertLink, context),
-        KeyBinding::new("alt-shift-right", crate::annotate::GroupOutline, context),
-        KeyBinding::new("alt-shift-left", crate::annotate::UngroupOutline, context),
-        KeyBinding::new(secondary!("t"), crate::table_style::FormatTable, context),
-    ]);
-    crate::bars::bind_keys(cx);
-    ely_office::bind_zoom_keys(cx);
-    ely_office::bind_undo_keys(cx);
+    crate::keys::bind(cx);
     let root = crate::window::root(&book, window, cx);
     let launched = ely_ui::launch_files(cx);
     book.update(cx, |book, cx| match launched.is_empty() {
@@ -223,7 +209,6 @@ impl Book {
             undo_menu: (false, false),
             r_code: None,
             r_consent: crate::macros::Consent::First,
-            headers: true,
         }
     }
 
@@ -465,7 +450,7 @@ impl Render for Book {
         let root = Self::bind_undo(root, cx);
         let root = crate::data::bind(crate::formulas::bind(root, cx), cx);
         let root = crate::page::bind(crate::protect::bind(crate::annotate::bind(crate::view::bind(root, cx), cx), cx), cx);
-        crate::table_style::bind(crate::analysis::bind(crate::rules::bind(root, cx), cx), cx)
+        crate::analysis::bind(crate::rules::bind(root, cx), cx)
             .on_action(cx.listener(Self::on_print_selection))
             .on_action(cx.listener(Self::on_find))
             .on_action(cx.listener(Self::on_update_links))

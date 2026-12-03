@@ -78,5 +78,6 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.kept.none", "Chaque résultat de ce classeur est calculé."),
     ("table.export.whole", "Classeur entier"),
     ("table.export.selection", "Sélection"),
+    ("table.scope.several", "Ely ne peut pas exporter ou imprimer plusieurs plages. Sélection conservée. Sélectionnez une seule plage et réessayez."),
     ("table.page.print_selection", "Imprimer la sélection…"),
 ];

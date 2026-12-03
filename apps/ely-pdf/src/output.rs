@@ -88,7 +88,7 @@ impl Viewer {
         let Some(tab) = self.tab(id) else {
             return;
         };
-        let printing = tab.work.join("print.pdf");
+        let printing = ely_office::print_copy(&tab.work);
         let out = printing.clone();
         log::info!("pdf: prints");
         self.read_in(

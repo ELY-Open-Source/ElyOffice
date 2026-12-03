@@ -54,7 +54,7 @@ impl Book {
         );
         let theme = cx.theme();
         let (border, sunken, hover) = (theme.colors.border, theme.colors.sunken, theme.colors.hover);
-        let headers = self.headers;
+        let headers = !self.active_tab().is_some_and(|tab| tab.extra.bare);
         let column_strip = headers.then(|| self.strip(&view, &columns, true, cx));
         let row_strip = headers.then(|| self.strip(&view, &rows, false, cx));
         let top = column_strip.map(|strip| {

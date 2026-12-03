@@ -416,6 +416,7 @@ fn a_delete_stays_with_its_workbook() {
 }
 
 mod analysis;
+mod annotate;
 mod chinese;
 mod codepage;
 mod aids;
@@ -437,7 +438,9 @@ mod protect;
 mod range;
 mod score;
 mod structure;
+mod pivot;
 mod rules;
+mod scope;
 mod sources;
 mod stale;
 mod undo;

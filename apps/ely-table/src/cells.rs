@@ -116,6 +116,13 @@ pub(crate) fn seen(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io:
     Ok((worker.now(doc)?, sheet::marked(&worker.values(doc, sheet::MARKED)?)?))
 }
 
+/// `seen` and the marked ranges as numbers, from one read.
+pub(crate) fn seen_marks(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io::Result<(Seen, sheet::Marks)> {
+    let now = worker.now(doc)?;
+    let json = worker.values(doc, sheet::MARKED)?;
+    Ok(((now, sheet::marked(&json)?), sheet::marked_ranges(&json)?))
+}
+
 impl Book {
     /// Merges; asks first when more than one cell holds data.
     pub(crate) fn merge(&mut self, id: Option<u64>, cx: &mut Context<Self>) {

@@ -250,18 +250,28 @@ pub fn right_panel_item(cx: &App) -> MenuItem {
     MenuItem::action(i18n::text(cx, "menu.view.right", &[]), ToggleRightPanel)
 }
 
-/// Wires the Theme submenu's preset and appearance actions.
+/// Wires the Theme submenu's actions the env leaves free.
 pub fn bind_theme(cx: &mut App) {
     use crate::settings::theme_ui::{pick_appearance, pick_preset};
-    cx.on_action(|_: &ThemeDefault, cx| pick_preset(ThemePreset::Default, cx));
-    cx.on_action(|_: &ThemePaper, cx| pick_preset(ThemePreset::Paper, cx));
-    cx.on_action(|_: &ThemeNordic, cx| pick_preset(ThemePreset::Nordic, cx));
-    cx.on_action(|_: &ThemeSage, cx| pick_preset(ThemePreset::Sage, cx));
-    cx.on_action(|_: &ThemeGraphite, cx| pick_preset(ThemePreset::Graphite, cx));
-    cx.on_action(|_: &ThemeIndigo, cx| pick_preset(ThemePreset::Indigo, cx));
-    cx.on_action(|_: &AppearanceSystem, cx| pick_appearance(Appearance::System, cx));
-    cx.on_action(|_: &AppearanceLight, cx| pick_appearance(Appearance::Light, cx));
-    cx.on_action(|_: &AppearanceDark, cx| pick_appearance(Appearance::Dark, cx));
+    // No handler keeps macOS from enabling a fixed item.
+    let (fixed_preset, fixed_mode) = crate::theme::forced();
+    if fixed_preset {
+        log::info!("theme: ELY_THEME fixes the preset; its menu items stay off");
+    } else {
+        cx.on_action(|_: &ThemeDefault, cx| pick_preset(ThemePreset::Default, cx));
+        cx.on_action(|_: &ThemePaper, cx| pick_preset(ThemePreset::Paper, cx));
+        cx.on_action(|_: &ThemeNordic, cx| pick_preset(ThemePreset::Nordic, cx));
+        cx.on_action(|_: &ThemeSage, cx| pick_preset(ThemePreset::Sage, cx));
+        cx.on_action(|_: &ThemeGraphite, cx| pick_preset(ThemePreset::Graphite, cx));
+        cx.on_action(|_: &ThemeIndigo, cx| pick_preset(ThemePreset::Indigo, cx));
+    }
+    if fixed_mode {
+        log::info!("theme: ELY_APPEARANCE fixes the appearance; its menu items stay off");
+    } else {
+        cx.on_action(|_: &AppearanceSystem, cx| pick_appearance(Appearance::System, cx));
+        cx.on_action(|_: &AppearanceLight, cx| pick_appearance(Appearance::Light, cx));
+        cx.on_action(|_: &AppearanceDark, cx| pick_appearance(Appearance::Dark, cx));
+    }
 }
 
 fn preset_action(preset: ThemePreset) -> Box<dyn Action> {
@@ -285,10 +295,10 @@ fn appearance_action(appearance: Appearance) -> Box<dyn Action> {
 
 /// The Theme submenu for presets and appearance.
 fn theme_menu(cx: &App) -> MenuItem {
-    let (preset, appearance) = match crate::settings::try_current(cx) {
-        Some(_) => crate::settings::app_theme::shown(cx),
-        None => (ThemePreset::Default, Appearance::System),
-    };
+    let applied = cx.global::<crate::theme::ThemeSettings>();
+    let (preset, appearance) = (applied.preset, applied.appearance);
+    // An env override fixes that group.
+    let (fixed_preset, fixed_mode) = crate::theme::forced();
     let mut items: Vec<MenuItem> = ThemePreset::ALL
         .into_iter()
         .map(|(item, key)| MenuItem::Action {
@@ -296,7 +306,7 @@ fn theme_menu(cx: &App) -> MenuItem {
             action: preset_action(item),
             os_action: None,
             checked: item == preset,
-            disabled: false,
+            disabled: fixed_preset,
         })
         .collect();
     items.push(MenuItem::separator());
@@ -305,7 +315,7 @@ fn theme_menu(cx: &App) -> MenuItem {
         action: appearance_action(mode),
         os_action: None,
         checked: mode == appearance,
-        disabled: false,
+        disabled: fixed_mode,
     }));
     MenuItem::submenu(Menu::new(i18n::text(cx, "settings.theme", &[])).items(items))
 }
@@ -369,86 +379,4 @@ pub fn run(id: &str, window: &mut Window, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use ely_platform::{
-        AppId,
-        settings::{AppTheme, Appearance, ThemePreset},
-    };
-    use gpui::{OwnedMenuItem, TestAppContext};
-
-    use super::*;
-
-    fn theme_checked(cx: &gpui::App) -> Vec<(String, bool)> {
-        let menus = cx.get_menus().expect("menus are set");
-        let submenu = menus[0]
-            .items
-            .iter()
-            .find_map(|item| match item {
-                OwnedMenuItem::Submenu(sub) if is_theme_submenu(item) => Some(sub),
-                _ => None,
-            })
-            .expect("theme submenu");
-        submenu
-            .items
-            .iter()
-            .filter_map(|item| match item {
-                OwnedMenuItem::Action { name, checked, .. } => Some((name.clone(), *checked)),
-                _ => None,
-            })
-            .collect()
-    }
-
-    #[gpui::test]
-    fn theme_menu_lists_presets_and_updates_checkmarks(cx: &mut TestAppContext) {
-        let _root = ely_platform::test_root();
-        let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        cx.update(|cx| {
-            ely_gpui_component::init_for_tests(cx);
-            crate::settings::install_defaults(cx);
-            crate::theme::install(cx);
-            crate::i18n::install_as("en-US", cx);
-            bind_theme(cx);
-            let built = menus(AppId::Doc, &FILE, true, Vec::new(), cx);
-            cx.set_menus(built);
-            let checked = theme_checked(cx);
-            assert_eq!(checked.len(), 9);
-            assert!(checked.contains(&("Ely".into(), true)));
-            assert!(checked.contains(&("System".into(), true)));
-        });
-
-        cx.update(|cx| {
-            cx.dispatch_action(&ThemeNordic);
-            cx.dispatch_action(&AppearanceDark);
-        });
-        cx.run_until_parked();
-        cx.update(|cx| {
-            assert_eq!(crate::settings::current(cx).theme, ThemePreset::Nordic);
-            assert_eq!(crate::settings::current(cx).appearance, Appearance::Dark);
-            let checked = theme_checked(cx);
-            assert!(checked.contains(&("Nordic".into(), true)));
-            assert!(checked.contains(&("Ely".into(), false)));
-            assert!(checked.contains(&("Dark".into(), true)));
-            assert!(checked.contains(&("System".into(), false)));
-        });
-
-        // Per-app override: menu updates only this app's theme.
-        cx.update(|cx| {
-            crate::settings::app_theme::set(
-                Some(AppTheme { preset: ThemePreset::Nordic, appearance: Appearance::Dark }),
-                cx,
-            );
-            cx.dispatch_action(&ThemePaper);
-        });
-        cx.run_until_parked();
-        cx.update(|cx| {
-            assert_eq!(crate::settings::current(cx).theme, ThemePreset::Nordic);
-            assert_eq!(
-                crate::settings::app_theme::current(cx),
-                Some(AppTheme { preset: ThemePreset::Paper, appearance: Appearance::Dark })
-            );
-            let checked = theme_checked(cx);
-            assert!(checked.contains(&("Paper".into(), true)));
-            assert!(checked.contains(&("Nordic".into(), false)));
-        });
-    }
-}
+mod tests;

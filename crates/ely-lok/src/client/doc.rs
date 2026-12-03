@@ -53,8 +53,8 @@ pub struct Pdf {
     pub changes: bool,
     /// Slides per handout page; 0 prints the slides.
     pub handouts: u8,
-    /// Only the selected cells go out.
-    pub selection: bool,
+    /// One Calc range: sheet, first and last column and row.
+    pub range: Option<[u32; 5]>,
 }
 
 /// One sheet: its name and whether it shows.
@@ -341,7 +341,8 @@ impl Doc {
             .u64(u64::from(pdf.comments))
             .u64(u64::from(pdf.changes))
             .u64(u64::from(pdf.handouts))
-            .u64(u64::from(pdf.selection))
+            .u64(u64::from(pdf.range.is_some()))
+            .str(&pdf.range.map(|r| r.map(|n| n.to_string()).join(",")).unwrap_or_default())
             .bytes();
         worker.request(tag::EXPORT_PDF, &request)?;
         Ok(())

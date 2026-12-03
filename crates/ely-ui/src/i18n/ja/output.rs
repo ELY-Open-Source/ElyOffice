@@ -78,5 +78,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.kept.none", "このブックの結果はすべて計算されています。"),
     ("table.export.whole", "ブック全体"),
     ("table.export.selection", "選択範囲"),
+    ("table.scope.several", "Elyは複数の範囲をエクスポートまたは印刷できません。選択範囲は保持されます。1つの範囲を選択して再試行してください。"),
     ("table.page.print_selection", "選択範囲を印刷…"),
 ];

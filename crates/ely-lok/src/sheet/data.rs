@@ -18,6 +18,46 @@ pub fn marked(json: &str) -> io::Result<String> {
     Ok(format!("{} at {} on {}", text("marked")?, text("cursor")?, tabs.join(",")))
 }
 
+/// `MARKED`'s ranges as numbers, with the sheet's bounds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marks {
+    /// Sheet, first column, first row, last column, last row.
+    pub ranges: Vec<[u32; 5]>,
+    pub max_col: u32,
+    pub max_row: u32,
+}
+
+/// Parses `MARKED`'s numbers; a missing part fails.
+pub fn marked_ranges(json: &str) -> io::Result<Marks> {
+    let value: serde_json::Value = serde_json::from_str(json)
+        .map_err(|error| io::Error::other(format!("bad marks: {error}")))?;
+    let bad = || io::Error::other(format!("unreadable marks: {value}"));
+    let number = |key: &str| value[key].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(bad);
+    let range = |item: &serde_json::Value| -> io::Result<[u32; 5]> {
+        let parts: Vec<u32> = item.as_str().ok_or_else(bad)?.split(',').map(|part| part.parse().map_err(|_| bad())).collect::<io::Result<_>>()?;
+        parts.try_into().map_err(|_| bad())
+    };
+    let ranges: Vec<[u32; 5]> = value["ranges"].as_array().ok_or_else(bad)?.iter().map(range).collect::<io::Result<_>>()?;
+    if ranges.is_empty() {
+        return Err(bad());
+    }
+    Ok(Marks { ranges, max_col: number("maxCol")?, max_row: number("maxRow")? })
+}
+
+/// Whether a sheet-qualified cell lies in a pivot table (0211).
+pub const PIVOT_AT: &str = ".uno:ElyPivotAt";
+
+/// The `PIVOT_AT` query for `cell`.
+pub fn pivot_at_query(cell: &str) -> String {
+    format!("{PIVOT_AT}?cell={}", super::encode(cell))
+}
+
+/// Parses `PIVOT_AT`; a cell the kernel could not read fails.
+pub fn pivot_at(json: &str) -> io::Result<bool> {
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|error| io::Error::other(format!("bad pivot read: {error}")))?;
+    value["pivot"].as_bool().ok_or_else(|| io::Error::other(format!("unreadable pivot read: {value}")))
+}
+
 /// The current cell's format code and kind.
 pub const NUMBER: &str = ".uno:NumberFormatCode";
 /// A filter column's entries.

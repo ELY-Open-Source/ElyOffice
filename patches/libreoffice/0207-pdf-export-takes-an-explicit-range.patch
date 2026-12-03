@@ -1,0 +1,46 @@
+From: Ely Office
+Subject: PDF export: ElyRange takes one explicit cell range
+
+LOK passes PDF options as JSON, which cannot hold the cell-range object
+the filter's "Selection" wants, so a Calc "selected area" export wrote
+the whole workbook. "ElyRange" carries "tab,c1,r1,c2,r2" and becomes
+that sheet's cell range. An explicit range, unlike the view selection,
+is neither widened over disjoint parts nor read as "whole sheets" for a
+lone cell (Ely R27.35, PR #171).
+
+--- a/filter/source/pdf/pdfexport.cxx
++++ b/filter/source/pdf/pdfexport.cxx
+@@ -56,6 +56,11 @@
+ #include <com/sun/star/document/XDocumentPropertiesSupplier.hpp>
+ #include <com/sun/star/container/XNameAccess.hpp>
+ #include <com/sun/star/view/XViewSettingsSupplier.hpp>
++#include <com/sun/star/sheet/XSpreadsheetDocument.hpp>
++#include <com/sun/star/table/XCellRange.hpp>
++#include <com/sun/star/container/XIndexAccess.hpp>
++#include <com/sun/star/lang/IllegalArgumentException.hpp>
++#include <o3tl/string_view.hxx>
+ #include <com/sun/star/task/XInteractionRequest.hpp>
+ #include <com/sun/star/task/PDFExportException.hpp>
+ #include <com/sun/star/io/IOException.hpp>
+@@ -545,6 +550,21 @@
+                 }
+                 else if ( rProp.Name == "Selection" )
+                     aSelection = rProp.Value;
++                else if ( rProp.Name == "ElyRange" )
++                {
++                    // "tab,c1,r1,c2,r2": LOK options carry no objects.
++                    const OUString aRange = rProp.Value.get< OUString >();
++                    sal_Int32 nIndex = 0;
++                    sal_Int32 aPos[5];
++                    for ( sal_Int32& rPos : aPos )
++                        rPos = o3tl::toInt32( o3tl::getToken( aRange, 0, ',', nIndex ) );
++                    if ( nIndex != -1 )
++                        throw lang::IllegalArgumentException( u"ElyRange takes five numbers"_ustr, nullptr, 0 );
++                    Reference< sheet::XSpreadsheetDocument > xBook( mxSrcDoc, UNO_QUERY_THROW );
++                    Reference< container::XIndexAccess > xSheets( xBook->getSheets(), UNO_QUERY_THROW );
++                    Reference< table::XCellRange > xSheet( xSheets->getByIndex( aPos[0] ), UNO_QUERY_THROW );
++                    aSelection <<= xSheet->getCellRangeByPosition( aPos[1], aPos[2], aPos[3], aPos[4] );
++                }
+                 else if ( rProp.Name == "UseLosslessCompression" )
+                     rProp.Value >>= mbUseLosslessCompression;
+                 else if ( rProp.Name == "Quality" )

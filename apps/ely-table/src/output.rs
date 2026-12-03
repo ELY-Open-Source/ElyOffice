@@ -51,15 +51,27 @@ pub(crate) const WHOLE: Pdf = Pdf {
     comments: false,
     changes: false,
     handouts: 0,
-    selection: false,
+    range: None,
 };
 
+/// What an export found when it ran.
+enum Outcome {
+    Written,
+    Changed,
+    Several,
+}
+
 impl Scope {
-    fn pdf(self) -> Pdf {
-        Pdf {
-            selection: self == Scope::Selection,
-            ..WHOLE
+    /// PDF options; a selection reads its one range or none.
+    fn pdf(self, worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io::Result<Option<Pdf>> {
+        if self == Scope::Whole {
+            return Ok(Some(WHOLE));
         }
+        let marks = ely_lok::sheet::marked_ranges(&worker.values(doc, ely_lok::sheet::MARKED)?)?;
+        Ok(match marks.ranges.as_slice() {
+            [one] => Some(Pdf { range: Some(*one), ..WHOLE }),
+            _ => None,
+        })
     }
 
     fn key(self) -> &'static str {
@@ -137,30 +149,33 @@ impl Book {
         log::info!("table: exports tab {tab} as {format:?} ({scope:?})");
         let (url, name) = (ely_lok::file_url(&path), ely_office::files::file_name(&path));
         let opened = path.clone();
-        let pdf = scope.pdf();
         self.read_in(
             tab,
             move |worker, doc| {
                 if format != Format::Pdf {
                     let now = doc.sheets(worker)?;
                     if now.current != sheet.0 || now.list.get(now.current).is_none_or(|shown| shown.name != sheet.1) {
-                        return Ok(false);
+                        return Ok(Outcome::Changed);
                     }
                 }
                 match format {
-                    Format::Pdf => doc.export_pdf(worker, &url, &pdf),
+                    Format::Pdf => match scope.pdf(worker, doc)? {
+                        Some(pdf) => doc.export_pdf(worker, &url, &pdf),
+                        None => return Ok(Outcome::Several),
+                    },
                     Format::Csv => doc.export_text(worker, &url, ','),
                     Format::Tsv => doc.export_text(worker, &url, '\t'),
                 }?;
-                Ok(true)
+                Ok(Outcome::Written)
             },
             move |book, written, _, cx| match written {
-                Ok(false) => {
+                Ok(Outcome::Changed) => {
                     log::info!("table: tab {tab} shows another sheet; no export");
                     let text = Book::text(cx, "office.error.changed", &[]);
                     book.toast(text, Severity::Warning, cx);
                 }
-                Ok(true) => {
+                Ok(Outcome::Several) => book.several(tab, cx),
+                Ok(Outcome::Written) => {
                     let text = Book::text(cx, "table.export.done", &[("name", &name)]);
                     book.toast_output(text, opened.clone(), cx);
                 }
@@ -191,26 +206,34 @@ impl Book {
         self.print(tab, Scope::Selection, cx);
     }
 
-    fn print(&mut self, tab: u64, scope: Scope, cx: &mut Context<Self>) {
+    pub(crate) fn print(&mut self, tab: u64, scope: Scope, cx: &mut Context<Self>) {
         if !self.settled(tab, cx) {
             return self.when_settled(tab, move |book, _, cx| book.print(tab, scope, cx));
         }
         let Some(source) = self.tab(tab) else {
             return;
         };
-        let path = source.work.join("print.pdf");
+        let path = ely_office::print_copy(&source.work);
         let url = ely_lok::file_url(&path);
-        let pdf = scope.pdf();
         log::info!("table: prints tab {tab} ({scope:?})");
         self.read_in(
             tab,
-            move |worker, doc| doc.export_pdf(worker, &url, &pdf),
+            move |worker, doc| match scope.pdf(worker, doc)? {
+                Some(pdf) => doc.export_pdf(worker, &url, &pdf).map(|()| true),
+                None => Ok(false),
+            },
             move |book, written, _, cx| match written {
-                Ok(()) => ely_office::print_later(path, cx),
+                Ok(true) => ely_office::print_later(path, cx),
+                Ok(false) => book.several(tab, cx),
                 Err(error) => book.print_failed(&error.to_string(), cx),
             },
             cx,
         );
+    }
+
+    fn several(&self, tab: u64, cx: &mut Context<Self>) {
+        log::info!("table: tab {tab} marks several ranges; nothing goes out");
+        self.toast(Book::text(cx, "table.scope.several", &[]), Severity::Warning, cx);
     }
 
     fn output_failed(&self, error: &str, cx: &mut Context<Self>) {

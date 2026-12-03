@@ -121,12 +121,14 @@ fn axis_order(
                     .gap_1()
                     .child(
                         IconButton::new((area, at * 2), IconName::ChevronUp)
+                            .tooltip(Book::text(cx, "table.pivot.field_up", &[]))
                             .size(ControlSize::Sm)
                             .disabled(at == 0)
                             .on_click(move |_, _, cx| edit(&up_book, cx, |d, _, _| step(layout_of(d), true))),
                     )
                     .child(
                         IconButton::new((area, at * 2 + 1), IconName::ChevronDown)
+                            .tooltip(Book::text(cx, "table.pivot.field_down", &[]))
                             .size(ControlSize::Sm)
                             .disabled(at + 1 >= items.len())
                             .on_click(move |_, _, cx| edit(&down_book, cx, |d, _, _| step(layout_of(d), false))),
@@ -189,6 +191,7 @@ fn values_section(
             )
             .child(
                 IconButton::new(("table-pivot-val-up", at), IconName::ChevronUp)
+                            .tooltip(Book::text(cx, "table.pivot.field_up", &[]))
                     .size(ControlSize::Sm)
                     .disabled(at == 0)
                     .on_click(move |_, _, cx| {
@@ -197,6 +200,7 @@ fn values_section(
             )
             .child(
                 IconButton::new(("table-pivot-val-down", at), IconName::ChevronDown)
+                            .tooltip(Book::text(cx, "table.pivot.field_down", &[]))
                     .size(ControlSize::Sm)
                     .disabled(at + 1 >= layout.data.len())
                     .on_click(move |_, _, cx| {
@@ -205,6 +209,7 @@ fn values_section(
             )
             .child(
                 IconButton::new(("table-pivot-val-del", at), IconName::X)
+                            .tooltip(Book::text(cx, "table.pivot.field_remove", &[]))
                     .size(ControlSize::Sm)
                     .on_click(move |_, _, cx| {
                         edit(&del_book, cx, |d, _, _| {

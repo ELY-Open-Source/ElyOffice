@@ -26,7 +26,7 @@ fn a_edge(cx: &mut VisualTestContext, book: &Entity<Book>) -> Point<Pixels> {
 }
 
 /// A book drawn in a window, its grid read.
-fn shown(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Book>, VisualTestContext)> {
+pub(super) fn shown(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Book>, VisualTestContext)> {
     let (_window, book) = super::book(cx, dir)?;
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);

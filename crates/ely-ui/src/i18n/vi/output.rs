@@ -76,7 +76,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.kept.count", "{count} kết quả đã lưu"),
     ("table.kept.show", "Kết quả đã lưu…"),
     ("table.kept.none", "Mọi kết quả trong sổ làm việc này đều được tính."),
-    ("table.export.whole", "Toàn bộ bảng tính"),
+    ("table.export.whole", "Toàn bộ sổ tính"),
     ("table.export.selection", "Vùng chọn"),
+    ("table.scope.several", "Ely không thể xuất hoặc in nhiều vùng. Vùng chọn được giữ nguyên. Chọn một vùng rồi thử lại."),
     ("table.page.print_selection", "In vùng chọn…"),
 ];

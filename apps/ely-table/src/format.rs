@@ -36,7 +36,6 @@ pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Book::text(cx, key, &[]);
     Menu::new(label("menu.format")).items([
         MenuItem::action(label("table.format.panel"), ely_ui::commands::ToggleRightPanel),
-        MenuItem::action(label("table.style_preset.menu"), crate::table_style::FormatTable),
         MenuItem::separator(),
         MenuItem::action(label("table.rules.conditional"), crate::rules::Conditional),
         MenuItem::action(

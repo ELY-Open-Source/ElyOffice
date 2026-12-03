@@ -1,0 +1,56 @@
+From: Ely Office
+Subject: LOK Calc: outline Group, Ungroup, Show and Hide Detail skip pivots
+
+In a pivot table Group and Ungroup group the pivot's items, opening a
+native dialog for dates and numbers, and Show and Hide Detail change the
+pivot's details or drill into its source. A LOK caller that names rows
+or columns asks for the sheet outline, so Group and Ungroup with that
+argument take the outline path wherever the cursor is; under LOK Show
+and Hide Detail always take it (Ely R27.36, PR #172).
+
+--- a/sc/source/ui/view/cellsh1.cxx
++++ b/sc/source/ui/view/cellsh1.cxx
+@@ -1305,7 +1305,8 @@
+         //  SID_AUTO_OUTLINE, SID_OUTLINE_DELETEALL in Execute (in docsh.idl)
+ 
+         case SID_OUTLINE_HIDE:
+-            if ( GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
++            // Ely: under LOK Hide Detail is the sheet outline's.
++            if ( !comphelper::LibreOfficeKit::isActive() && GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
+                                     GetViewData().GetCurY(), GetViewData().CurrentTabForData() ) )
+                 pTabViewShell->SetDataPilotDetails( false );
+             else
+@@ -1315,7 +1316,8 @@
+ 
+         case SID_OUTLINE_SHOW:
+             {
+-                ScDPObject* pDPObj = GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
++                // Ely: under LOK Show Detail is the sheet outline's.
++                ScDPObject* pDPObj = comphelper::LibreOfficeKit::isActive() ? nullptr : GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
+                                     GetViewData().GetCurY(), GetViewData().CurrentTabForData() );
+                 if ( pDPObj )
+                 {
+@@ -1350,8 +1352,10 @@
+             {
+                 bool bColumns = false;
+                 bool bOk = true;
++                // Ely: LOK naming rows or columns means the outline.
++                const bool bOutline = comphelper::LibreOfficeKit::isActive() && pReqArgs && pReqArgs->HasItem(SID_OUTLINE_MAKE);
+ 
+-                if ( GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
++                if ( !bOutline && GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
+                                         GetViewData().GetCurY(), GetViewData().CurrentTabForData() ) )
+                 {
+                     ScDPNumGroupInfo aNumInfo;
+@@ -1446,8 +1450,10 @@
+             {
+                 bool bColumns = false;
+                 bool bOk = true;
++                // Ely: LOK naming rows or columns means the outline.
++                const bool bOutline = comphelper::LibreOfficeKit::isActive() && pReqArgs && pReqArgs->HasItem(SID_OUTLINE_REMOVE);
+ 
+-                if ( GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
++                if ( !bOutline && GetViewData().GetDocument().GetDPAtCursor( GetViewData().GetCurX(),
+                                         GetViewData().GetCurY(), GetViewData().CurrentTabForData() ) )
+                 {
+                     pTabViewShell->UngroupDataPilot();

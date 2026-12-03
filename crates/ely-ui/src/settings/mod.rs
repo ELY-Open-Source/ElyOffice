@@ -83,11 +83,6 @@ pub fn current(cx: &App) -> &Shared {
     &cx.global::<Current>().shared
 }
 
-/// The shared settings, if installed.
-pub(crate) fn try_current(cx: &App) -> Option<&Shared> {
-    cx.try_global::<Current>().map(|current| &current.shared)
-}
-
 /// Defaults in force without reading the file, for tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn install_defaults(cx: &mut App) {
@@ -96,6 +91,8 @@ pub fn install_defaults(cx: &mut App) {
     app_theme::install_defaults(cx);
     panels::install_defaults(cx);
     switches::install_defaults(cx);
+    // The theme menu reads it, as after `theme::install`.
+    crate::theme::applied(cx);
 }
 
 /// Reads the shared file and follows later writes to it.

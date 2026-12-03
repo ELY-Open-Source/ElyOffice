@@ -103,7 +103,7 @@ impl Docs {
                 comments: false,
                 changes: true,
                 handouts: 0,
-                selection: false,
+                range: None,
             },
         });
         cx.notify();
@@ -140,7 +140,7 @@ impl Docs {
             return;
         };
         if print {
-            let path = source.work.join("print.pdf");
+            let path = ely_office::print_copy(&source.work);
             let printing = path.clone();
             return self.write_pdf(tab, path, pdf, cx, move |docs, written, cx| match written {
                 Ok(()) => ely_office::print_later(printing, cx),

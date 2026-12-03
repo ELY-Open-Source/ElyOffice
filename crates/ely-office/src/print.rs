@@ -4,6 +4,13 @@ use gpui::Context;
 
 use crate::Tabs;
 
+/// A file of its own for each print job.
+pub fn print_copy(work: &std::path::Path) -> std::path::PathBuf {
+    static JOBS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let job = JOBS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    work.join(format!("print-{job}.pdf"))
+}
+
 /// Prints `pdf`; Windows shows its pages first.
 pub fn print_later<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
     #[cfg(windows)]

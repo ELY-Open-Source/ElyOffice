@@ -198,6 +198,7 @@ pub const QUERIES: &[&str] = &[
     crate::sheet::FILTER,
     crate::sheet::LIST,
     crate::sheet::CELL,
+    crate::sheet::PIVOT_AT,
     crate::sheet::range::RANGE,
     crate::sheet::structure::CHECK,
     crate::menu::STATES,

@@ -40,6 +40,12 @@ use crate::settings::Sides;
 
 /// Shows the portal's print dialog for `pdf`; false when cancelled.
 pub async fn print_pdf(pdf: &Path, sides: Sides) -> anyhow::Result<bool> {
+    // Tests read the job saved to a file.
+    if let Some(to) = crate::env::value("ELY_PRINT_TO") {
+        std::fs::copy(pdf, &to).with_context(|| format!("the print job to {to}"))?;
+        log::info!("print: saved to ELY_PRINT_TO");
+        return Ok(true);
+    }
     let sizes = {
         let pdf = pdf.to_owned();
         super::off(move || sizes(&pdf)).await?

@@ -1,0 +1,64 @@
+From: Ely Office
+Subject: Calc: RemoveHyperlink without a point unlinks the cursor cell
+
+RemoveHyperlink on a cell only acts on a clicked pixel position, so a
+LOK call from a menu, which has no point, did nothing. Under LOK a call
+without one now opens the cursor cell, replaces each URL field with its
+text and commits, one undo step; a cell with no link is left as it
+was (Ely R27.36, PR #172).
+
+--- a/sc/source/ui/view/cellsh1.cxx
++++ b/sc/source/ui/view/cellsh1.cxx
+@@ -50,6 +50,8 @@
+ #include <svx/hlnkitem.hxx>
+ #include <basic/sbxcore.hxx>
+ #include <editeng/editview.hxx>
++#include <editeng/editeng.hxx>
++#include <editeng/flditem.hxx>
+ #include <editeng/urlfieldhelper.hxx>
+ #include <svtools/cliplistener.hxx>
+ 
+@@ -3472,6 +3474,43 @@
+                         }
+                     }
+                 }
++                // Ely: LOK without a point unlinks the cursor cell.
++                else if (nSlot == SID_REMOVE_HYPERLINK && comphelper::LibreOfficeKit::isActive())
++                {
++                    pScMod->SetInputMode(SC_INPUT_TABLE);
++                    ScInputHandler* pHdl = pScMod->GetInputHdl(pTabViewShell);
++                    EditView* pEditView = pHdl ? pHdl->GetTableView() : nullptr;
++                    if (pEditView)
++                    {
++                        EditEngine& rEngine = pEditView->getEditEngine();
++                        bool bFound = false;
++                        for (sal_Int32 nPara = rEngine.GetParagraphCount() - 1; nPara >= 0; --nPara)
++                        {
++                            const std::vector<EFieldInfo> aFields = rEngine.GetFieldInfo(nPara);
++                            for (auto it = aFields.rbegin(); it != aFields.rend(); ++it)
++                            {
++                                auto pUrl = dynamic_cast<const SvxURLField*>(it->pFieldItem->GetField());
++                                if (!pUrl)
++                                    continue;
++                                if (!bFound)
++                                    pHdl->DataChanging();
++                                bFound = true;
++                                const sal_Int32 nPos = it->aPosition.nIndex;
++                                rEngine.QuickInsertText(pUrl->GetRepresentation(),
++                                                        ESelection(nPara, nPos, nPara, nPos + 1));
++                            }
++                        }
++                        // No link: leave the cell as it was.
++                        if (bFound)
++                        {
++                            pHdl->DataChanged();
++                            pHdl->EnterHandler();
++                        }
++                        else
++                            pScMod->InputCancelHandler();
++                    }
++                    rReq.Done();
++                }
+             }
+             break;
+ 

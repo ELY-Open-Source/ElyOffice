@@ -1,0 +1,133 @@
+From: Ely Office
+Subject: LOK Calc: a new pivot never replaces one, and is one undo step
+
+MakePivotTable looks up a pivot at the destination and takes the update
+path, so a new pivot aimed inside an existing one replaced it. A new
+pivot on a new sheet added the sheet and the pivot as two undo steps.
+lcl_KitPivot now refuses a destination inside a pivot, wraps a new
+sheet and its pivot in one list action (undone when the pivot fails),
+and .uno:ElyPivotAt?cell= tells a caller whether a cell lies in a pivot.
+A new table refused for overflow, a locked or a filled area no longer
+stays registered at its destination. LOK closes the overwrite question
+with Cancel, so only Yes now overwrites a filled area (Ely R27.37, PR #173).
+
+--- a/sc/source/ui/view/cellsh2.cxx
++++ b/sc/source/ui/view/cellsh2.cxx
+@@ -595,8 +595,26 @@
+         if (!(aAt.Parse(aDest, rDoc, aDetails) & ScRefFlags::VALID))
+             return false;
+         aDestRange = ScRange(aAt);
++        // Ely: a new pivot never lands in an existing one.
++        if (rDoc.GetDPAtCursor(aAt))
++        {
++            ELY_WARN("sc.lok", "pivot destination lies in a pivot table");
++            return false;
++        }
++    }
++    const bool bNewSheet = !bEdit && aDest.isEmpty();
++    SfxUndoManager* pUndo = rData.GetDocShell()->GetUndoManager();
++    // Ely: a new sheet and its pivot undo as one.
++    if (bNewSheet)
++        pUndo->EnterListAction(ScResId(STR_UNDO_PIVOT_NEW), OUString(), 0, rData.GetViewShell()->GetViewShellId());
++    const bool bMade = rShell.MakePivotTable(aSave, aDestRange, bNewSheet, *pObj);
++    if (bNewSheet)
++    {
++        pUndo->LeaveListAction();
++        if (!bMade)
++            pUndo->Undo();
+     }
+-    return rShell.MakePivotTable(aSave, aDestRange, !bEdit && aDest.isEmpty(), *pObj);
++    return bMade;
+ }
+ }
+ 
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -1311,7 +1311,7 @@
+             u"ElyMacroSelection", u"ElyMacroRefusal",
+             u"ExternalLinks",    u"CellAt",             u"KeptResults",
+             u"ElyUpdateLinks",   u"RangeAt",            u"StructureAt",
+-            u"SheetsAt",         u"ElyMarked" };
++            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt" };
+     return std::find(std::begin(aCommands), std::end(aCommands), rCommand) != std::end(aCommands);
+ }
+ 
+@@ -1390,6 +1390,22 @@
+         if (rCommand == ".uno:SheetProtection")
+             return lcl_SheetProtection(rJsonWriter, rDoc, nTab);
+     }
++    if (pDocShell && o3tl::starts_with(rCommand, ".uno:ElyPivotAt"))
++    {
++        // Whether a sheet-qualified cell lies in a pivot table.
++        rJsonWriter.put("commandName", ".uno:ElyPivotAt");
++        const std::map<OUString, OUString> aMap = SfxLokHelper::parseCommandParameters(OUString::fromUtf8(rCommand));
++        const auto it = aMap.find(u"cell"_ustr);
++        if (it == aMap.end())
++            return;
++        ScDocument& rDoc = pDocShell->GetDocument();
++        ScAddress aAt;
++        const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
++        if (!(aAt.Parse(it->second, rDoc, aDetails) & ScRefFlags::VALID))
++            return;
++        rJsonWriter.put("pivot", rDoc.GetDPAtCursor(aAt) != nullptr);
++        return;
++    }
+     if (pDocShell && rCommand == ".uno:ElyMarked")
+     {
+         // Every marked range with its sheet, the cursor, the sheets.
+diff --git a/sc/source/ui/docshell/dbdocfun.cxx b/sc/source/ui/docshell/dbdocfun.cxx
+index 2886f2530..dbb5b64d2 100644
+--- a/sc/source/ui/docshell/dbdocfun.cxx
++++ b/sc/source/ui/docshell/dbdocfun.cxx
+@@ -1395,7 +1395,8 @@ bool ScDBDocFunc::DataPilotUpdate( ScDPObject* pOldObj, const ScDPObject* pNewOb
+                                                            VclMessageType::Question, VclButtonsType::YesNo,
+                                                            ScResId(STR_PIVOT_NOTEMPTY)));
+             xQueryBox->set_default_response(RET_YES);
+-            if (xQueryBox->run() == RET_NO)
++            // Ely: LOK closes the box with Cancel; only Yes overwrites.
++            if (xQueryBox->run() != RET_YES)
+             {
+                 //! like above (not editable)
+                 *pOldObj = aUndoDPObj;
+@@ -1567,7 +1568,8 @@ bool ScDBDocFunc::CreatePivotTable(const ScDPObject& rDPObj, bool bRecord, bool
+     {
+         if (!bApi)
+             rDocShell.ErrorMessage(STR_PIVOT_ERROR);
+-
++        // Ely: a refused table leaves no entry behind.
++        rDoc.GetDPCollection()->FreeTable(&rDestObj);
+         return false;
+     }
+ 
+@@ -1579,7 +1581,7 @@ bool ScDBDocFunc::CreatePivotTable(const ScDPObject& rDPObj, bool bRecord, bool
+             //  destination area isn't editable
+             if (!bApi)
+                 rDocShell.ErrorMessage(aTester.GetMessageId());
+-
++            rDoc.GetDPCollection()->FreeTable(&rDestObj);
+             return false;
+         }
+     }
+@@ -1597,9 +1599,11 @@ bool ScDBDocFunc::CreatePivotTable(const ScDPObject& rDPObj, bool bRecord, bool
+                                                            VclMessageType::Question, VclButtonsType::YesNo,
+                                                            ScResId(STR_PIVOT_NOTEMPTY)));
+             xQueryBox->set_default_response(RET_YES);
+-            if (xQueryBox->run() == RET_NO)
++            // Ely: LOK closes the box with Cancel; only Yes overwrites.
++            if (xQueryBox->run() != RET_YES)
+             {
+                 //! like above (not editable)
++                rDoc.GetDPCollection()->FreeTable(&rDestObj);
+                 return false;
+             }
+         }
+@@ -1674,7 +1678,8 @@ bool ScDBDocFunc::UpdatePivotTable(ScDPObject& rDPObj, bool bRecord, bool bApi)
+                                                            VclMessageType::Question, VclButtonsType::YesNo,
+                                                            ScResId(STR_PIVOT_NOTEMPTY)));
+             xQueryBox->set_default_response(RET_YES);
+-            if (xQueryBox->run() == RET_NO)
++            // Ely: LOK closes the box with Cancel; only Yes overwrites.
++            if (xQueryBox->run() != RET_YES)
+             {
+                 rDPObj = aUndoDPObj;
+                 return false;

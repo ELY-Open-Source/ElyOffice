@@ -63,8 +63,6 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command("note.delete", ".uno:DeleteNote", &[], Check::Undoable),
-    command("note.show", ".uno:ShowNote", &[], Check::Finished),
-    command("note.hide", ".uno:HideNote", &[], Check::Finished),
     command(
         "comment.reply",
         ".uno:ReplyComment",

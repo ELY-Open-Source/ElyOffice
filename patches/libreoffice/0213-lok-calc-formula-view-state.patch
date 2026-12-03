@@ -1,0 +1,17 @@
+From: Ely Office
+Subject: LOK Calc: report whether formulas are shown
+
+ToggleFormula had no state for LOK, so a client could not tell whether
+the view shows formulas or results. It now reports a boolean like
+ToggleSheetGrid (Ely R27.35, PR #171).
+
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1504,6 +1504,7 @@
+         { u"ToggleMergeCells", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"SheetRightToLeft", { PayloadType::BooleanOrDisabledPayload, true } },
+         { u"ToggleSheetGrid", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"ToggleFormula", { PayloadType::BooleanPayload, true } },
+         { u"AutomaticCalculation", { PayloadType::BooleanPayload, true } },
+         { u"EditDoc", { PayloadType::BooleanOrDisabledPayload, true } },
+ 

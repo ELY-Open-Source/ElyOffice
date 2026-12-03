@@ -78,5 +78,6 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.kept.none", "Jedes Ergebnis dieser Arbeitsmappe wird berechnet."),
     ("table.export.whole", "Gesamte Arbeitsmappe"),
     ("table.export.selection", "Auswahl"),
+    ("table.scope.several", "Ely kann mehrere Bereiche nicht exportieren oder drucken. Auswahl bleibt erhalten. Einen Bereich wählen und erneut versuchen."),
     ("table.page.print_selection", "Auswahl drucken…"),
 ];

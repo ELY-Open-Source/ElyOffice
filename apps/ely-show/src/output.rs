@@ -202,7 +202,7 @@ impl Deck {
         };
         let work = source.work.clone();
         if output.print {
-            let path = work.join("print.pdf");
+            let path = ely_office::print_copy(&work);
             let printing = path.clone();
             return self.write_pdf(&output, path, cx, move |_, cx| {
                 ely_office::print_later(printing, cx)

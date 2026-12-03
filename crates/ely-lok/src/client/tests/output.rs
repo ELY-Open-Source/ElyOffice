@@ -189,7 +189,7 @@ fn comments_and_changes_print_as_chosen() {
             comments,
             changes,
             handouts: 0,
-            selection: false,
+            range: None,
         };
         doc.export_pdf(&mut worker, &crate::file_url(&pdf), &options)
             .expect("the export works");

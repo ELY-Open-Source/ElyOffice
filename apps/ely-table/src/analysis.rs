@@ -25,8 +25,6 @@ pub fn menu(cx: &App) -> Menu {
             MenuItem::action(label("table.pivot.delete"), DeletePivot),
             MenuItem::separator(),
             MenuItem::action(label("table.chart.make"), MakeChart),
-            MenuItem::separator(),
-            MenuItem::action(label("table.style_preset.menu"), crate::table_style::FormatTable),
         ]
         .into_iter()
         .chain(crate::annotate::insert_items(cx)),
@@ -196,15 +194,51 @@ impl Book {
             return;
         };
         let raw_dest = if editing { String::new() } else { dest.read(cx).text().trim().to_string() };
-        let dest = if raw_dest.is_empty() || raw_dest.contains('!') || raw_dest.contains('.') {
+        let dest = if raw_dest.is_empty() || raw_dest.contains('!') {
             raw_dest
-        } else if let Some((_, sheet, _)) = self.sheet_in(tab) {
-            format!("{sheet}!{raw_dest}")
         } else {
-            raw_dest
+            let Some((_, sheet, _)) = self.sheet_in(tab) else {
+                log::warn!("pivot: tab {tab} has no current sheet");
+                return self.warn_key("office.error.changed", cx);
+            };
+            // Excel A1 takes any sheet name quoted.
+            format!("'{}'!{raw_dest}", sheet.replace("'", "''"))
         };
         let source = if editing { "" } else { source.as_str() };
-        self.run_read(tab, read, vec![("pivot.make", vec![layout.to_json(source, &dest)])], cx);
+        let json = layout.to_json(source, &dest);
+        log::info!("table: makes a pivot in tab {tab}");
+        self.write_in(
+            tab,
+            move |worker, doc| {
+                let now = crate::cells::seen(worker, doc)?;
+                if now != read {
+                    return Ok(Made::Changed);
+                }
+                // The kernel refuses this too (0211).
+                if !dest.is_empty() && sheet::pivot_at(&worker.values(doc, &sheet::pivot_at_query(&dest))?)? {
+                    return Ok(Made::Taken);
+                }
+                worker.run_all(&now.0, &[("pivot.make", &[json.as_str()])])?;
+                Ok(Made::Done)
+            },
+            |done: &std::io::Result<Made>| match done {
+                Ok(made) => *made == Made::Done,
+                Err(_) => ely_office::wrote(done),
+            },
+            move |book, made, _, cx| match made {
+                Ok(Made::Done) => {}
+                Ok(Made::Changed) => {
+                    log::info!("table: tab {tab} changed since its read; no pivot");
+                    book.warn_key("office.error.changed", cx);
+                }
+                Ok(Made::Taken) => {
+                    log::info!("table: the pivot destination lies in a pivot");
+                    book.warn_key("table.pivot.dest_taken", cx);
+                }
+                Err(error) => book.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
     }
 
     /// Deletes the edited pivot table.
@@ -239,78 +273,11 @@ impl Book {
     }
 }
 
-#[cfg(test)]
-mod pivot_tests {
-    use ely_lok::sheet;
-    use ely_office::prelude::*;
-    use gpui::TestAppContext;
 
-    use crate::tests::{book, settle, update};
-
-    #[test]
-    fn multi_metric_pivot_places_at_dest_and_deletes() {
-        let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = TestAppContext::single();
-        let Some((_, book)) = book(&mut cx, dir.path()) else {
-            eprintln!("SKIP: no LOK build");
-            return;
-        };
-        update(&mut cx, &book, |book, cx| book.new_blank(cx));
-        settle(&cx, |app| {
-            book.read(app)
-                .active_tab()
-                .is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
-        });
-        let sheet_name = cx.update(|app| book.read(app).active_tab().expect("open").extra.sheets.list[0].name.clone());
-        update(&mut cx, &book, |book, cx| {
-            for (cell, val) in [
-                ("A1", "Region"), ("B1", "Sales"),
-                ("A2", "North"), ("B2", "10"),
-                ("A3", "North"), ("B3", "20"),
-                ("A4", "South"), ("B4", "30"),
-            ] {
-                book.run_active("cell.goto", &[cell], cx);
-                book.run_active("cell.enter", &[val], cx);
-            }
-            book.run_active("cell.goto", &["A1"], cx);
-        });
-        settle(&cx, |app| {
-            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
-        });
-        let layout = sheet::Layout {
-            rows: vec!["Region".into()],
-            columns: Vec::new(),
-            pages: Vec::new(),
-            data: vec![("Sales".into(), "sum".into()), ("Sales".into(), "average".into())],
-        };
-        let source = format!("{sheet_name}!$A$1:$B$4");
-        let dest = format!("{sheet_name}!E1");
-        let json = layout.to_json(&source, &dest);
-        update(&mut cx, &book, |book, cx| {
-            book.run_active("pivot.make", &[&json], cx);
-            book.run_active("cell.goto", &["E2"], cx);
-        });
-        settle(&cx, |app| {
-            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
-        });
-        let found = cx.update(|app| {
-            let book = book.read(app);
-            let tab = book.active_tab().expect("open");
-            let mut worker = book.core.worker.lock().expect("worker");
-            sheet::pivot(&worker.values(&tab.doc, sheet::PIVOT).expect("pivot")).expect("parses")
-        });
-        let pivot = found.expect("pivot created at E1");
-        assert_eq!(pivot.layout.data.len(), 2, "two value aggregations on Sales");
-        update(&mut cx, &book, |book, cx| book.run_active("pivot.delete", &[], cx));
-        settle(&cx, |app| {
-            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
-        });
-        let after = cx.update(|app| {
-            let book = book.read(app);
-            let tab = book.active_tab().expect("open");
-            let mut worker = book.core.worker.lock().expect("worker");
-            sheet::pivot(&worker.values(&tab.doc, sheet::PIVOT).expect("pivot")).expect("parses")
-        });
-        assert!(after.is_none(), "pivot deleted");
-    }
+/// What a pivot request found when it ran.
+#[derive(PartialEq)]
+enum Made {
+    Done,
+    Changed,
+    Taken,
 }

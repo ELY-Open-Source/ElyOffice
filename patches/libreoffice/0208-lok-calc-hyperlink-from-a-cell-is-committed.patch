@@ -1,0 +1,21 @@
+From: Ely Office
+Subject: Calc: a hyperlink set from a cell is committed under LOK
+
+SetHyperlink on a cell opens a cell edit and inserts the link field
+into it, waiting for the user to press Enter. Under LOK nobody does,
+so the cell kept its old content and a save wrote no link. The cell
+shell only runs outside an edit, so an edit open afterwards is this
+call's own and is committed (Ely R27.36, PR #172).
+
+--- a/sc/source/ui/view/cellsh1.cxx
++++ b/sc/source/ui/view/cellsh1.cxx
+@@ -3058,6 +3058,9 @@
+                     sal_uInt16 nType = static_cast<sal_uInt16>(pHyper->GetInsertMode());
+ 
+                     pTabViewShell->InsertURL( rName, rURL, rTarget, nType );
++                    // Ely: LOK has no user to finish the cell edit.
++                    if (comphelper::LibreOfficeKit::isActive() && ScModule::get()->IsEditMode())
++                        ScModule::get()->InputEnterHandler();
+                     rReq.Done();
+                 }
+                 else

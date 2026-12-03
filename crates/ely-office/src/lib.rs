@@ -57,7 +57,7 @@ pub use follow::Following;
 pub use links::{Linked, Linking, Links, UpdateLinks};
 pub use lok::{Commands, Lok, start, take_engine};
 pub use open::{Opening, Source};
-pub use print::print_later;
+pub use print::{print_copy, print_later};
 pub use recent::Recent;
 pub use recover::{Keeping, Recovering};
 pub use remote::Remote;

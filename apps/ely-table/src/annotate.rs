@@ -22,8 +22,6 @@ actions!(
         RemoveLink,
         InsertNote,
         DeleteNote,
-        ShowNote,
-        HideNote,
         GroupOutline,
         UngroupOutline,
         ShowOutline,
@@ -39,7 +37,7 @@ pub struct LinkFields {
 }
 
 /// Insert menu entries for hyperlinks and cell notes.
-pub fn insert_items(cx: &App) -> [MenuItem; 8] {
+pub fn insert_items(cx: &App) -> [MenuItem; 6] {
     let label = |key: &str| Book::text(cx, key, &[]);
     [
         MenuItem::separator(),
@@ -47,8 +45,6 @@ pub fn insert_items(cx: &App) -> [MenuItem; 8] {
         MenuItem::action(label("table.link.remove"), RemoveLink),
         MenuItem::separator(),
         MenuItem::action(label("table.note.insert"), InsertNote),
-        MenuItem::action(label("table.note.show"), ShowNote),
-        MenuItem::action(label("table.note.hide"), HideNote),
         MenuItem::action(label("table.note.delete"), DeleteNote),
     ]
 }
@@ -72,46 +68,73 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
         .on_action(cx.listener(|book, _: &RemoveLink, _, cx| book.run_active("link.remove", &[], cx)))
         .on_action(cx.listener(|book, _: &InsertNote, window, cx| book.ask_note(window, cx)))
         .on_action(cx.listener(|book, _: &DeleteNote, _, cx| book.run_active("note.delete", &[], cx)))
-        .on_action(cx.listener(|book, _: &ShowNote, _, cx| book.run_active("note.show", &[], cx)))
-        .on_action(cx.listener(|book, _: &HideNote, _, cx| book.run_active("note.hide", &[], cx)))
-        .on_action(cx.listener(|book, _: &GroupOutline, _, cx| book.run_active("outline.group", &[], cx)))
-        .on_action(cx.listener(|book, _: &UngroupOutline, _, cx| book.run_active("outline.ungroup", &[], cx)))
+        .on_action(cx.listener(|book, _: &GroupOutline, _, cx| book.outline("outline.group", cx)))
+        .on_action(cx.listener(|book, _: &UngroupOutline, _, cx| book.outline("outline.ungroup", cx)))
         .on_action(cx.listener(|book, _: &ShowOutline, _, cx| book.run_active("outline.show", &[], cx)))
         .on_action(cx.listener(|book, _: &HideOutline, _, cx| book.run_active("outline.hide", &[], cx)))
         .on_action(cx.listener(|book, _: &ClearOutline, _, cx| book.run_active("outline.clear", &[], cx)))
 }
 
+/// Columns when every marked range spans whole columns.
+fn axis(marks: &ely_lok::sheet::Marks) -> &'static str {
+    let whole = |range: &[u32; 5]| range[2] == 0 && range[4] == marks.max_row;
+    if marks.ranges.iter().all(whole) { "C" } else { "R" }
+}
+
 impl Book {
-    /// Opens the hyperlink dialog prefilled from the active cell.
-    pub(crate) fn ask_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab) = self.active_tab() else {
+    /// Groups rows, or whole marked columns.
+    pub(crate) fn outline(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        let Some(tab) = self.core.active() else {
             return self.warn_key("command.blocked.no_document", cx);
         };
-        let id = tab.id;
-        let current = tab.view.read(cx).cell().formula.clone();
-        let text = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx)
-                .label(Book::text(cx, "table.link.text", &[]));
-            if !current.starts_with('=') {
-                input.set_text(current, cx);
-            }
-            input
-        });
-        let url = cx.new(|cx| {
-            TextInput::new(window, cx)
-                .label(Book::text(cx, "table.link.url", &[]))
-                .placeholder("https://")
-        });
-        self.open_dialog(Dialog::Link {
-            tab: id,
-            fields: Box::new(LinkFields { text, url }),
-        });
-        cx.notify();
+        self.ask_in(
+            tab,
+            crate::cells::seen_marks,
+            move |book, read, _, cx| match read {
+                Ok((read, marks)) => {
+                    let along = axis(&marks).to_string();
+                    book.run_read(tab, read, vec![(id, vec![along])], cx);
+                }
+                Err(error) => book.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
+    }
+    /// Opens the hyperlink dialog prefilled from the active cell.
+    pub(crate) fn ask_link(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.core.active() else {
+            return self.warn_key("command.blocked.no_document", cx);
+        };
+        // Only a lone cell's text names the link.
+        self.ask_in(
+            id,
+            |worker, doc| {
+                let (read, marks) = crate::cells::seen_marks(worker, doc)?;
+                let lone = matches!(marks.ranges.as_slice(), [[_, c1, r1, c2, r2]] if c1 == c2 && r1 == r2);
+                let current = if lone { doc.selection_text(worker)? } else { String::new() };
+                Ok((read, current))
+            },
+            move |book, read, window, cx| {
+                let (read, current) = match read {
+                    Ok(read) => read,
+                    Err(error) => return book.engine_failed(&error.to_string(), cx),
+                };
+                let text = cx.new(|cx| {
+                    let mut input = TextInput::new(window, cx).label(Book::text(cx, "table.link.text", &[]));
+                    input.set_text(current.trim_end_matches(['\r', '\n']), cx);
+                    input
+                });
+                let url = cx.new(|cx| TextInput::new(window, cx).label(Book::text(cx, "table.link.url", &[])).placeholder("https://"));
+                book.open_dialog(Dialog::Link { tab: id, read, fields: Box::new(LinkFields { text, url }) });
+                cx.notify();
+            },
+            cx,
+        );
     }
 
     /// Inserts the hyperlink from the open dialog.
     pub(crate) fn link_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Link { tab, fields }) = &self.dialog else {
+        let Some(Dialog::Link { tab, read, fields }) = &self.dialog else {
             return;
         };
         let url = fields.url.read(cx).text().trim().to_string();
@@ -120,10 +143,10 @@ impl Book {
         }
         let text = fields.text.read(cx).text().trim().to_string();
         let shown = if text.is_empty() { url.clone() } else { text };
-        let tab = *tab;
+        let (tab, read) = (*tab, read.clone());
         self.dialog = None;
         cx.notify();
-        self.run_in(Some(tab), "link.insert", &[&shown, &url], cx);
+        self.run_read(tab, read, vec![("link.insert", vec![shown, url])], cx);
     }
 
     /// Opens the cell note dialog.
@@ -193,60 +216,4 @@ pub fn note_dialog(
                 .variant(ButtonVariant::Primary)
                 .on_click(move |_, _, cx| this.update(cx, |book, cx| book.note_asked(cx)))
         })
-}
-
-#[cfg(test)]
-mod tests {
-    use ely_office::prelude::*;
-    use gpui::TestAppContext;
-
-    use crate::tests::{book, settle, update};
-
-    #[test]
-    fn links_notes_and_outlines_execute_in_calc() {
-        let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = TestAppContext::single();
-        let Some((_, book)) = book(&mut cx, dir.path()) else {
-            eprintln!("SKIP: no LOK build");
-            return;
-        };
-        update(&mut cx, &book, |book, cx| book.new_blank(cx));
-        settle(&cx, |app| {
-            book.read(app)
-                .active_tab()
-                .is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
-        });
-        // Hyperlink insert and remove on A1.
-        update(&mut cx, &book, |book, cx| {
-            book.run_active("cell.goto", &["A1"], cx);
-            book.run_active("link.insert", &["Ely", "https://example.com"], cx);
-        });
-        settle(&cx, |app| {
-            book.read(app).active_tab().is_some_and(|tab| {
-                let view = tab.view.read(app);
-                view.settled() && view.cell().formula.contains("Ely")
-            })
-        });
-        update(&mut cx, &book, |book, cx| book.run_active("link.remove", &[], cx));
-        // Cell note insert, show, hide, delete on B1.
-        update(&mut cx, &book, |book, cx| {
-            book.run_active("cell.goto", &["B1"], cx);
-            book.run_active("comment.insert", &["Check Q4 total"], cx);
-            book.run_active("note.show", &[], cx);
-            book.run_active("note.hide", &[], cx);
-            book.run_active("note.delete", &[], cx);
-        });
-        // Row outline group, hide, show, ungroup, clear on rows 2:4.
-        update(&mut cx, &book, |book, cx| {
-            book.run_active("cell.goto", &["2:4"], cx);
-            book.run_active("outline.group", &[], cx);
-            book.run_active("outline.hide", &[], cx);
-            book.run_active("outline.show", &[], cx);
-            book.run_active("outline.ungroup", &[], cx);
-            book.run_active("outline.clear", &[], cx);
-        });
-        settle(&cx, |app| {
-            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled())
-        });
-    }
 }

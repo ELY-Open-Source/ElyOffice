@@ -1,0 +1,30 @@
+From: Ely Office
+Subject: LOK Calc: .uno:ElyMarked also gives the ranges as numbers
+
+The "marked" string serves as a token for comparing selections, and
+parsing it back breaks on sheet names holding " at ", commas or quotes.
+A caller that needs bounds (an export range, row or column grouping)
+now reads "ranges", one "tab,c1,r1,c2,r2" per sheet of each marked
+range, and the sheet's "maxCol" and "maxRow" (Ely R27.35, R27.36).
+
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -1407,6 +1407,18 @@
+         OUString aMarked;
+         aList.Format(aMarked, ScRefFlags::RANGE_ABS_3D, rDoc, rDoc.GetAddressConvention());
+         rJsonWriter.put("marked", aMarked);
++        // Ely: the same ranges as numbers, and the sheet's bounds.
++        {
++            auto aRanges = rJsonWriter.startArray("ranges");
++            for (size_t i = 0; i < aList.size(); ++i)
++            {
++                const ScRange& r = aList[i];
++                for (SCTAB nTab = r.aStart.Tab(); nTab <= r.aEnd.Tab(); ++nTab)
++                    rJsonWriter.putSimpleValue(OUString(OUString::number(nTab) + "," + OUString::number(r.aStart.Col()) + "," + OUString::number(r.aStart.Row()) + "," + OUString::number(r.aEnd.Col()) + "," + OUString::number(r.aEnd.Row())));
++            }
++        }
++        rJsonWriter.put("maxCol", sal_Int64(rDoc.MaxCol()));
++        rJsonWriter.put("maxRow", sal_Int64(rDoc.MaxRow()));
+         // The active cell and the sheets a command walks.
+         const ScAddress aCursor(pViewData->GetCurX(), pViewData->GetCurY(), pViewData->CurrentTabForData());
+         const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
