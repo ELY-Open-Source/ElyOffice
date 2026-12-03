@@ -1841,7 +1841,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.99 #199 ElyDoc 粘贴（报告者 xuyili-afk，2026-12-02T10:17Z，参考 Word）：(1) 粘贴菜单加“只保留文本”，只贴文字、沿用光标处格式，普通粘贴不变（现无此项：`ely_lok::commands` 只有 ElyTable 的 `paste.values` 等；内核有 `.uno:PasteUnformatted`，查 LOK 下可用否，文案交 writer，八语）；(2) ElyDoc 内复制再粘贴回 ElyDoc 多出原文没有的换行：先复现（段内文字、整段、跨段；Ely 的富剪贴板 `ely_platform::clipboard` 写回的 HTML 与纯文本谁被取用），找根因修，配带内核测试；回复并关闭 #199（§ ElyDoc 编辑，F 组）
 - [ ] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
-- [ ] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，本条当时假定 Word 按连接的级别（未证实，见结论）（R27.95 第 1 轮查出）。原提议（已试并撤回，见下）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
+- [x] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，本条当时假定 Word 按连接的级别（未证实，见结论）（R27.95 第 1 轮查出）。原提议（已试并撤回，见下）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
   - 扫描（20:14Z）：无新议题、新 PR 与报告者留言；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
   - 试修（补丁 0216，未提交）：读编号时，同一列表里不带级别的样式取以 `w:pStyle` 连到它的级别；自造样本 Linked2 随之到第二级，本机与 Omarchy 的 indent、ely-lok、ElyDoc 皆过。Omarchy 实跑上游 DOCX 时，ooxmlexport16 的 `testTdf141966_chapterNumberTortureTest` 由过转败：第 7 段期望 `2nd.ii`，得 `1st.iii`；撤去 0216 即过。0216 撤回，两机内核按已提交的 208 个补丁重建，Linked2 一项删去
   - 所见（可在测试与样本里核）：样本 `tdf141966_chapterNumberTortureTest.docx` 的样式 `Heading 4` 有 `numId 1`、无 `ilvl`，abstractNum 1 的第 3 级带 `w:pStyle "Heading 4"`，第 4 段用 `Heading 4`。测试断言第 1、2、3、5、7、9–13 段，不断言第 4 段；第 3 段为 `1st.i.a.1.I`，第 7 段为 `2nd.ii`、`NumberingLevel` 1。`ooxmlexport16.cxx:330` 的注释原文：“2nd.iii in MS Word 2003.  2nd.ii in MS Word 2010/2016 where para5 is not numbered.”（关于第 7 段）
@@ -1851,6 +1851,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 1 轮 FAIL 一项：结论把一例推广到所有此类样式：改为只陈述已证实的一例与撤回 0216 的决定
   - 第 2 轮 FAIL 一项（试修一行仍以 Word 为主语泛称“这类段落”），第二次打回，先问顾问 (b)（采纳）：根因是记录对 Word 下结论而证据只是一项上游测试，每轮只改了被引的那句。改：分“所见、推断、未证实、结论”四行，除引注释与标“推断”外不以 Word 为主语；条目标题与 R27.95 下的前提改为“当时假定，未证实”
   - 第 3 轮 FAIL 一项：条目正文仍是“由 `pStyle` 定级别、修在补丁序列”的指令，与撤回相抵：标为“原提议（已试并撤回，见下）”
+  - 第 4 轮（`R27.110-review-r4`）PASS：撤回 0216、不改内核
 - [x] R27.111 #201 挂载的网盘里的文档打不开（报告者 hiwt88-dotcom，2026-12-03T14:19Z，Windows，未写版本）：阿里企业云盘开启挂载盘后，用 Ely 打开其中的 PDF，应用启动但显示“没有打开任何文档”，复制到本地实体盘即可打开；查各应用打开路径对网络或虚拟文件系统盘（`files::check_package`、`ely_files` 的路径与锁、Windows 的盘类型与云占位文件）的处理与日志，在本机复现（Windows 的网络映射盘或 WebDAV/云同步挂载），按根因修，配测试
   - 扫描（16:14Z）：新议题 #201（R27.111）；#182、#189 的更新只是本方答复；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
   - 查（本机 Windows，未装阿里企业云盘）：以路径参数启动 ElyPDF，`subst` 盘、`\localhost\C$` 的 UNC 路径、`net use` 映射的网络盘里的同一 PDF 都能打开；不存在的路径与 Explorer 的 `::{GUID}` 式外壳路径都报“文件不存在”并留空窗（toast 几秒即消，与报告的“启动后是空的，显示没有打开任何文档”相符）。打开时 `ely_files::Sessions::key` 以 `dunce::canonicalize`（`GetFinalPathNameByHandleW`）与文件号（`GetFileInformationByHandle`）认文件；不支持这两个调用的虚拟盘（据公开资料，Google Drive 的挂载盘等）会让打开失败，阿里企业云盘的挂载盘是否如此未证实。安装器以普通权限运行（`RequestExecutionLevel user`），但用户仍可能以管理员身份启动 ElyPDF，此时普通会话里映射或挂载的盘可能不可见，报告未说启动方式，此说不能排除
