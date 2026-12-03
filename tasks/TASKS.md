@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-03T16:14:00Z
+上次扫描：2026-12-03T20:14:00Z
 
 T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
 
@@ -1842,6 +1842,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
 - [ ] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，Word 按连接的级别（R27.95 第 1 轮查出）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
+  - 扫描（20:14Z）：无新议题、新 PR 与报告者留言；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
 - [x] R27.111 #201 挂载的网盘里的文档打不开（报告者 hiwt88-dotcom，2026-12-03T14:19Z，Windows，未写版本）：阿里企业云盘开启挂载盘后，用 Ely 打开其中的 PDF，应用启动但显示“没有打开任何文档”，复制到本地实体盘即可打开；查各应用打开路径对网络或虚拟文件系统盘（`files::check_package`、`ely_files` 的路径与锁、Windows 的盘类型与云占位文件）的处理与日志，在本机复现（Windows 的网络映射盘或 WebDAV/云同步挂载），按根因修，配测试
   - 扫描（16:14Z）：新议题 #201（R27.111）；#182、#189 的更新只是本方答复；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
   - 查（本机 Windows，未装阿里企业云盘）：以路径参数启动 ElyPDF，`subst` 盘、`\localhost\C$` 的 UNC 路径、`net use` 映射的网络盘里的同一 PDF 都能打开；不存在的路径与 Explorer 的 `::{GUID}` 式外壳路径都报“文件不存在”并留空窗（toast 几秒即消，与报告的“启动后是空的，显示没有打开任何文档”相符）。打开时 `ely_files::Sessions::key` 以 `dunce::canonicalize`（`GetFinalPathNameByHandleW`）与文件号（`GetFileInformationByHandle`）认文件；不支持这两个调用的虚拟盘（据公开资料，Google Drive 的挂载盘等）会让打开失败，阿里企业云盘的挂载盘是否如此未证实。安装器以普通权限运行（`RequestExecutionLevel user`），但用户仍可能以管理员身份启动 ElyPDF，此时普通会话里映射或挂载的盘可能不可见，报告未说启动方式，此说不能排除
