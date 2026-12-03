@@ -196,6 +196,7 @@ fn pdfs_export_a_range_and_locked_files_ask() {
         comments: false,
         changes: true,
         handouts: 0,
+        selection: false,
     };
     cx.update(|app| {
         docs.update(app, |docs, cx| {

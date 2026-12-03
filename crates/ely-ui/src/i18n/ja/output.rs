@@ -76,4 +76,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.kept.count", "保存された結果 {count} 件"),
     ("table.kept.show", "保存された結果…"),
     ("table.kept.none", "このブックの結果はすべて計算されています。"),
+    ("table.export.whole", "ブック全体"),
+    ("table.export.selection", "選択範囲"),
+    ("table.page.print_selection", "選択範囲を印刷…"),
 ];

@@ -160,4 +160,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.formula.expand", "Expandir la barra"),
     ("table.formula.collapse", "Contraer la barra"),
     ("table.name_box.list", "Nombres definidos"),
+    ("table.view.freeze_row", "Inmovilizar fila superior"),
+    ("table.view.freeze_col", "Inmovilizar primera columna"),
+    ("table.view.split", "Dividir o quitar división"),
+    ("table.view.formulas", "Mostrar fórmulas"),
+    ("table.view.gridlines", "Líneas de cuadrícula"),
+    ("table.view.headers", "Encabezados"),
 ];

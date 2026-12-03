@@ -124,4 +124,10 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.formula.expand", "数式バーを展開"),
     ("table.formula.collapse", "数式バーを折りたたむ"),
     ("table.name_box.list", "定義済みの名前"),
+    ("table.view.freeze_row", "先頭行の固定"),
+    ("table.view.freeze_col", "先頭列の固定"),
+    ("table.view.split", "ウィンドウの分割"),
+    ("table.view.formulas", "数式の表示"),
+    ("table.view.gridlines", "目盛線"),
+    ("table.view.headers", "見出し"),
 ];

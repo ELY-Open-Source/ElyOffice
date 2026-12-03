@@ -76,4 +76,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.kept.count", "{count} résultats enregistrés"),
     ("table.kept.show", "Résultats enregistrés…"),
     ("table.kept.none", "Chaque résultat de ce classeur est calculé."),
+    ("table.export.whole", "Classeur entier"),
+    ("table.export.selection", "Sélection"),
+    ("table.page.print_selection", "Imprimer la sélection…"),
 ];

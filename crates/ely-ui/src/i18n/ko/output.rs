@@ -76,4 +76,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.kept.count", "저장된 결과 {count}개"),
     ("table.kept.show", "저장된 결과…"),
     ("table.kept.none", "이 통합 문서의 모든 결과는 계산됩니다."),
+    ("table.export.whole", "통합 문서 전체"),
+    ("table.export.selection", "선택 영역"),
+    ("table.page.print_selection", "선택 영역 인쇄…"),
 ];

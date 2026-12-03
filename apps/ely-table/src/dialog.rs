@@ -161,6 +161,7 @@ pub enum Dialog {
     Export {
         tab: u64,
         format: crate::output::Format,
+        scope: crate::output::Scope,
     },
     Page {
         tab: u64,
@@ -336,9 +337,9 @@ impl Book {
             Dialog::Import(pending) => {
                 crate::text::import_dialog(this, pending, dismiss, cx).into_any_element()
             }
-            Dialog::Export { tab, format } => {
+            Dialog::Export { tab, format, scope } => {
                 let sheet = self.sheet_in(*tab)?.1;
-                crate::output::export_dialog(this, (*format, &sheet), dismiss, cx)
+                crate::output::export_dialog(this, (*format, *scope, &sheet), dismiss, cx)
                     .into_any_element()
             }
             Dialog::Page {

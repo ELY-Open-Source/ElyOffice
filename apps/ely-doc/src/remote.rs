@@ -48,6 +48,7 @@ const WHOLE: Pdf = Pdf {
     comments: false,
     changes: true,
     handouts: 0,
+    selection: false,
 };
 
 /// `ely-doc open|new|export|text|format|table|image ...`; its exit code.

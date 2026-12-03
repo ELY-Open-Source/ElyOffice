@@ -3,7 +3,7 @@ use ely_lok::sheet::{self, Scale, csv::Column};
 
 use super::data::{asked, cells, quiet, run};
 use super::*;
-use crate::output::Format;
+use crate::output::{Format, Scope};
 
 /// The active tab's kernel read, after its input.
 pub(super) fn read<T>(
@@ -120,13 +120,13 @@ fn exports_write_the_shown_sheet_as_text() {
         (Format::Tsv, "out.tsv", "3\ta;b"),
     ] {
         let path = dir.path().join(name);
-        update(&mut cx, &book, |book, cx| book.export_to(id, (0, "Sheet1".into()), path.clone(), format, cx));
+        update(&mut cx, &book, |book, cx| book.export_to(id, (0, "Sheet1".into()), path.clone(), format, Scope::Whole, cx));
         settle(&cx, |_| path.exists());
         quiet(&cx, &book);
         assert_eq!(std::fs::read_to_string(&path).expect("reads"), format!("{text}{end}"));
     }
     let pdf = dir.path().join("out.pdf");
-    update(&mut cx, &book, |book, cx| book.export_to(id, (0, "Sheet1".into()), pdf.clone(), Format::Pdf, cx));
+    update(&mut cx, &book, |book, cx| book.export_to(id, (0, "Sheet1".into()), pdf.clone(), Format::Pdf, Scope::Whole, cx));
     settle(&cx, |_| pdf.exists());
     quiet(&cx, &book);
     assert!(std::fs::read(&pdf).expect("reads").starts_with(b"%PDF"));
@@ -340,7 +340,7 @@ fn text_files_wait_their_turn_for_the_import_dialog() {
     }
     // Another dialog is open; neither import may replace it.
     update(&mut cx, &book, |book, cx| {
-        book.dialog = Some(Dialog::Export { tab: 0, format: Format::Pdf });
+        book.dialog = Some(Dialog::Export { tab: 0, format: Format::Pdf, scope: Scope::Whole });
         for path in &paths {
             book.ask_import(path.clone(), cx);
         }

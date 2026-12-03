@@ -150,11 +150,11 @@ fn a_csv_export_refuses_another_shown_sheet() {
     let path = dir.path().join("s.csv");
     let shown = dir.path().join("t.csv");
     update(&mut cx, &book, |book, cx| {
-        book.export_to(id, (0, "S".into()), path.clone(), crate::output::Format::Csv, cx);
+        book.export_to(id, (0, "S".into()), path.clone(), crate::output::Format::Csv, crate::output::Scope::Whole, cx);
         // T now holds the number S had: still not S.
-        book.export_to(id, (1, "S".into()), path.clone(), crate::output::Format::Csv, cx);
+        book.export_to(id, (1, "S".into()), path.clone(), crate::output::Format::Csv, crate::output::Scope::Whole, cx);
         // Queued second: its landing means the first ran.
-        book.export_to(id, (1, "T".into()), shown.clone(), crate::output::Format::Csv, cx);
+        book.export_to(id, (1, "T".into()), shown.clone(), crate::output::Format::Csv, crate::output::Scope::Whole, cx);
     });
     settle(&cx, |_| shown.exists());
     assert!(!path.exists(), "the dialog named S, T is shown");

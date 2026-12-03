@@ -139,6 +139,12 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.formula.expand", "Expand Formula Bar"),
     ("table.formula.collapse", "Collapse Formula Bar"),
     ("table.name_box.list", "Defined names"),
+    ("table.view.freeze_row", "Freeze Top Row"),
+    ("table.view.freeze_col", "Freeze First Column"),
+    ("table.view.split", "Split or Unsplit Panes"),
+    ("table.view.formulas", "Show Formulas"),
+    ("table.view.gridlines", "Gridlines"),
+    ("table.view.headers", "Headers"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -280,4 +286,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.formula.expand", "展开公式栏"),
     ("table.formula.collapse", "收起公式栏"),
     ("table.name_box.list", "已定义名称"),
+    ("table.view.freeze_row", "冻结首行"),
+    ("table.view.freeze_col", "冻结首列"),
+    ("table.view.split", "拆分或取消拆分窗格"),
+    ("table.view.formulas", "显示公式"),
+    ("table.view.gridlines", "网格线"),
+    ("table.view.headers", "行列标"),
 ];

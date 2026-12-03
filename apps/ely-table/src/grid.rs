@@ -54,31 +54,35 @@ impl Book {
         );
         let theme = cx.theme();
         let (border, sunken, hover) = (theme.colors.border, theme.colors.sunken, theme.colors.hover);
-        let column_strip = self.strip(&view, &columns, true, cx);
-        let row_strip = self.strip(&view, &rows, false, cx);
-        let corner = div()
-            .id("table-select-all")
-            .debug_selector(|| "table-select-all".into())
-            .role(Role::Button)
-            .aria_label(Book::text(cx, "table.grid.select_all", &[]))
-            .w_12()
-            .h_6()
-            .border_r_1()
-            .border_b_1()
-            .border_color(border)
-            .focus_ring(cx)
-            .tab_index(0)
-            .cursor(CursorStyle::PointingHand)
-            .hover(move |style| style.bg(hover))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|book, _, _, cx| book.select_sheet(cx)),
-            )
-            .on_click(cx.listener(|book, event: &ClickEvent, _, cx| {
-                if event.is_keyboard() {
-                    book.select_sheet(cx);
-                }
-            }));
+        let headers = self.headers;
+        let column_strip = headers.then(|| self.strip(&view, &columns, true, cx));
+        let row_strip = headers.then(|| self.strip(&view, &rows, false, cx));
+        let top = column_strip.map(|strip| {
+            let corner = div()
+                .id("table-select-all")
+                .debug_selector(|| "table-select-all".into())
+                .role(Role::Button)
+                .aria_label(Book::text(cx, "table.grid.select_all", &[]))
+                .w_12()
+                .h_6()
+                .border_r_1()
+                .border_b_1()
+                .border_color(border)
+                .focus_ring(cx)
+                .tab_index(0)
+                .cursor(CursorStyle::PointingHand)
+                .hover(move |style| style.bg(hover))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|book, _, _, cx| book.select_sheet(cx)),
+                )
+                .on_click(cx.listener(|book, event: &ClickEvent, _, cx| {
+                    if event.is_keyboard() {
+                        book.select_sheet(cx);
+                    }
+                }));
+            div().debug_selector(|| "table-headers".into()).flex().child(corner).child(strip)
+        });
         div()
             .flex_1()
             .min_h_0()
@@ -92,9 +96,9 @@ impl Book {
                     cx.notify();
                 }
             }))
-            .child(div().flex().child(corner).child(column_strip))
+            .children(top)
             .child(
-                div().flex_1().min_h_0().flex().child(row_strip).child(
+                div().flex_1().min_h_0().flex().children(row_strip).child(
                     div()
                         .relative()
                         .flex_1()
