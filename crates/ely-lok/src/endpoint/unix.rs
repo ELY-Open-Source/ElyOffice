@@ -108,6 +108,21 @@ pub(crate) fn announce(line: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Stderr becomes a pipe; returns it and the old stderr.
+pub(crate) fn swap_stderr() -> io::Result<(io::PipeReader, File)> {
+    use std::os::fd::FromRawFd;
+    let was = unsafe { libc::dup(2) };
+    if was < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let was = unsafe { File::from_raw_fd(was) };
+    let (read, write) = io::pipe()?;
+    if unsafe { libc::dup2(write.as_raw_fd(), 2) } != 2 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((read, was))
+}
+
 /// The worker's socket; the 0700 folder vouches for it.
 pub(crate) fn connect(name: &str) -> io::Result<(Half, Half)> {
     let path = path(name)?;

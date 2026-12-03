@@ -68,6 +68,10 @@ fn an_app_takes_the_checked_idle_engine_once() {
     let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
     worker.close_doc(doc).expect("the document closes");
     worker.shutdown().expect("the engine shuts down");
+    // Its log file holds marked records only, no native output.
+    let logged = std::fs::read_to_string(dir.path().join("engine.log")).expect("the log reads");
+    let stray: Vec<_> = logged.lines().filter(|line| !line.starts_with('[') && !line.contains(":ely.")).collect();
+    assert!(stray.is_empty(), "unmarked lines reached the file: {stray:?}");
 }
 
 #[test]

@@ -26,6 +26,10 @@ pub fn command_line(app: AppId) -> Option<i32> {
         eprintln!("{}: the AppImage mount stays shared: {error}", app.slug());
         return Some(1);
     }
+    // Each start drops the old raw log, if free.
+    if let Err(error) = forget_raw_log(app) {
+        eprintln!("{}: the old engine log stays: {error}", app.slug());
+    }
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.first().is_none_or(|first| first != "engine") {
         AS_APP.get_or_init(|| ());
@@ -65,6 +69,15 @@ pub(crate) fn place(app: AppId) -> io::Result<(PathBuf, PathBuf, ely_lok::Probe)
     Ok((ely_lok::install_dir()?, data.join("lok-profile"), probe))
 }
 
+/// Before R27.63 `engine.log` took raw kernel output.
+fn forget_raw_log(app: AppId) -> io::Result<()> {
+    let old = ely_platform::data_dir(app).map_err(io::Error::other)?.join("engine.log");
+    match std::fs::remove_file(old) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// Starts a checked idle engine, unless memory says not.
 fn wait(app: AppId) -> io::Result<()> {
     let slug = app.slug();
@@ -89,7 +102,7 @@ fn wait(app: AppId) -> io::Result<()> {
         return Ok(());
     }
     let data = ely_platform::data_dir(app).map_err(io::Error::other)?;
-    let log = ely_platform::logging::kept(&data.join("engine.log"))?;
+    let log = ely_platform::logging::kept(&data.join("idle.log"))?;
     let began = Instant::now();
     let pid = Worker::idle(&start, &install, probe, slug, log)?.release()?;
     log::info!("{slug}: engine {pid} waits, ready in {} ms", began.elapsed().as_millis());

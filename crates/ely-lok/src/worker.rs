@@ -480,12 +480,14 @@ fn profile_url_of(dir: &Path) -> String {
 /// Exits without LO's atexit handlers (R-01's probe does the same).
 #[cfg(unix)]
 fn quit(code: i32) -> ! {
+    crate::endpoint::drain_log();
     unsafe { libc::_exit(code) };
 }
 
 /// Exits without LO's atexit handlers, the msvcrt way.
 #[cfg(windows)]
 fn quit(code: i32) -> ! {
+    crate::endpoint::drain_log();
     unsafe extern "C" {
         fn _exit(code: i32) -> !;
     }

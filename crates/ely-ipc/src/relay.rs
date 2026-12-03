@@ -2,7 +2,7 @@
 
 use std::{
     collections::VecDeque,
-    io::{BufRead as _, BufReader, Read},
+    io::{BufRead as _, BufReader, Read, Write},
     sync::{Arc, Mutex},
     thread::JoinHandle,
 };
@@ -108,6 +108,52 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str, mark: String
     Relay { last, thread: Some(thread) }
 }
 
+/// Copies only `mark`'s records and kernel lines to `to`.
+pub fn filter(from: impl Read, to: impl Write + Send + 'static, mark: &str, synced: impl FnMut() + Send + 'static) -> std::io::Result<()> {
+    // The file may stall; the pipe is read regardless.
+    let (queue, lines) = std::sync::mpsc::sync_channel::<Option<String>>(QUEUED);
+    let writer = std::thread::Builder::new().name("log-writer".into()).spawn(move || write_kept(lines, to, synced))?;
+    let sync = sync_line(mark);
+    let (mut reader, mut bytes) = (BufReader::new(from), Vec::new());
+    while reader.read_until(b'\n', &mut bytes)? > 0 {
+        let line = String::from_utf8_lossy(&bytes);
+        let line = line.trim_end_matches(['\n', '\r']);
+        let kernel = kernel(line).is_some_and(|(_, _, _, _, message)| marked(message, mark).is_some());
+        // A sync waits for room; dropped, exit would wait.
+        if line == sync {
+            let _ = queue.send(None);
+        } else if parse(line, mark).is_some() || kernel {
+            // A full queue drops the line.
+            let _ = queue.try_send(Some(line.to_string()));
+        }
+        bytes.clear();
+    }
+    drop(queue);
+    let _ = writer.join();
+    Ok(())
+}
+
+/// Lines a stalled log may fall behind by.
+const QUEUED: usize = 1024;
+
+/// Writes kept lines; a sync answers after those before.
+fn write_kept(lines: std::sync::mpsc::Receiver<Option<String>>, mut to: impl Write, mut synced: impl FnMut()) {
+    let mut broken = false;
+    for line in lines {
+        match line {
+            None => synced(),
+            // A full or gone log stops writing, not the engine.
+            Some(line) if !broken => broken = writeln!(to, "{line}").and_then(|()| to.flush()).is_err(),
+            Some(_) => {}
+        }
+    }
+}
+
+/// The line `filter` answers once all before it is written.
+pub fn sync_line(mark: &str) -> String {
+    format!("[{mark} sync]")
+}
+
 /// `[mark time LEVEL target] message`, as `log_records` writes it.
 fn parse<'a>(line: &'a str, mark: &str) -> Option<(log::Level, &'a str, &'a str)> {
     let (head, message) = line.strip_prefix('[')?.strip_prefix(mark)?.strip_prefix(' ')?.split_once("] ")?;
@@ -164,6 +210,43 @@ mod tests {
         assert_eq!(parse("[m1x 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged", "m1"), None);
         let said = super::relay(std::io::Cursor::new(format!("{forged}\n")), "test", "m1".into(), true).said();
         assert_eq!((said.error, said.lines.len()), (None, 1));
+    }
+
+    #[test]
+    fn a_log_file_gets_only_this_marks_lines() {
+        let stderr: &[u8] = b"Body text of a document\n[m1 2026-10-08T12:00:00Z INFO  ely_lok::worker] opened\n[m2 2026-10-08T12:00:00Z INFO  x] forged\nwarn:ely.links:1:2:a.cxx:9: m1 kept\nwarn:ely.links:1:2:a.cxx:9: unmarked\n";
+        struct Shared(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+        impl std::io::Write for Shared {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().expect("the buffer").write(bytes)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        super::filter(stderr, Shared(std::sync::Arc::clone(&kept)), "m1", || {}).expect("filters");
+        let kept = String::from_utf8(kept.lock().expect("the buffer").clone()).expect("text");
+        assert_eq!(kept, "[m1 2026-10-08T12:00:00Z INFO  ely_lok::worker] opened\nwarn:ely.links:1:2:a.cxx:9: m1 kept\n");
+    }
+
+    #[test]
+    fn a_failing_log_still_drains_and_syncs() {
+        struct Full;
+        impl std::io::Write for Full {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("disk full"))
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let stderr = format!("[m1 2026-10-08T12:00:00Z INFO  x] one\n[m1 2026-10-08T12:00:00Z INFO  x] two\n{}\n", super::sync_line("m1"));
+        let synced = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = std::sync::Arc::clone(&synced);
+        let answer = move || { count.fetch_add(1, std::sync::atomic::Ordering::SeqCst); };
+        super::filter(stderr.as_bytes(), Full, "m1", answer).expect("a failing log ends nothing");
+        assert_eq!(synced.load(std::sync::atomic::Ordering::SeqCst), 1, "the sync line still answers");
     }
 
     #[test]

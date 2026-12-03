@@ -9,7 +9,7 @@ use std::{
 };
 
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, ERROR_LOCK_VIOLATION, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree},
+    Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_INVALID_PARAMETER, ERROR_LOCK_VIOLATION, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree},
     Security::{
         Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT},
         GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
@@ -32,6 +32,7 @@ pub(crate) type Half = File;
 
 unsafe extern "C" {
     fn _dup2(from: i32, to: i32) -> i32;
+    fn _open_osfhandle(handle: isize, flags: i32) -> i32;
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -157,6 +158,28 @@ pub(crate) fn announce(line: &str) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+/// Stderr becomes a pipe; returns it and the old stderr.
+pub(crate) fn swap_stderr() -> io::Result<(io::PipeReader, File)> {
+    use std::os::windows::io::IntoRawHandle;
+    let this = unsafe { GetCurrentProcess() };
+    let mut was: HANDLE = ptr::null_mut();
+    if unsafe { DuplicateHandle(this, GetStdHandle(STD_ERROR_HANDLE), this, &mut was, 0, 0, DUPLICATE_SAME_ACCESS) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let was = unsafe { File::from_raw_handle(was) };
+    let (read, write) = io::pipe()?;
+    let handle = write.into_raw_handle();
+    // Fd 2 now owns the pipe's end.
+    let fd = unsafe { _open_osfhandle(handle as isize, 0) };
+    if fd < 0 || unsafe { _dup2(fd, 2) } != 0 {
+        return Err(io::Error::other("stderr did not take the pipe"));
+    }
+    if unsafe { SetStdHandle(STD_ERROR_HANDLE, handle) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok((read, was))
 }
 
 /// The worker's pipes, refused unless this user owns them.

@@ -3,7 +3,7 @@
 mod relay;
 mod stop;
 mod worded;
-pub use relay::{MARK, Relay, Said, log_records, mark, relay};
+pub use relay::{MARK, Relay, Said, filter, log_records, mark, relay, sync_line};
 pub use stop::Stopper;
 pub use worded::{Then, Worded};
 

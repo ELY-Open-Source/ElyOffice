@@ -112,6 +112,7 @@ pub fn take_app(install: &str, profile: &str, name: &str, idle: Option<&str>) ->
     // Before the kernel loads: its threads inherit it.
     if idle.is_some() {
         crate::priority::background()?;
+        keep_marked()?;
     }
     let listener = os::Listener::bind(name, false)?;
     let checked = lifeline()?;
@@ -125,6 +126,38 @@ pub fn take_app(install: &str, profile: &str, name: &str, idle: Option<&str>) ->
     Ok((Inbound { read: BufReader::new(read), idle }, write))
 }
 
+/// An idle engine's log file gets only marked records.
+fn keep_marked() -> io::Result<()> {
+    let mark = std::env::var(ely_ipc::MARK).map_err(|error| io::Error::other(format!("{}: {error}", ely_ipc::MARK)))?;
+    let (read, log) = os::swap_stderr()?;
+    let (synced, waits) = std::sync::mpsc::channel();
+    let line = ely_ipc::sync_line(&mark);
+    std::thread::Builder::new().name("lok-log".into()).spawn(move || {
+        // An unread pipe would fill and stall the engine.
+        if ely_ipc::filter(read, log, &mark, move || { let _ = synced.send(()); }).is_err() {
+            std::process::exit(1);
+        }
+    })?;
+    let _ = SYNC.set((line, std::sync::Mutex::new(waits)));
+    Ok(())
+}
+
+/// The filter's sync line and its answers.
+static SYNC: std::sync::OnceLock<(String, std::sync::Mutex<std::sync::mpsc::Receiver<()>>)> = std::sync::OnceLock::new();
+
+/// Before exit: the filter writes what its pipe holds.
+pub fn drain_log() {
+    use std::io::Write as _;
+    let Some((line, waits)) = SYNC.get() else { return };
+    let line = line.clone();
+    // Off this thread: a stalled pipe cannot hold the exit.
+    let _ = std::thread::Builder::new().spawn(move || {
+        let mut err = io::stderr().lock();
+        let _ = writeln!(err, "{line}").and_then(|()| err.flush());
+    });
+    let _ = waits.lock().map(|waits| waits.recv_timeout(std::time::Duration::from_secs(2)));
+}
+
 /// Exits if stdin closes before the app connects.
 fn lifeline() -> io::Result<Arc<AtomicBool>> {
     let checked = Arc::new(AtomicBool::new(false));
@@ -134,6 +167,7 @@ fn lifeline() -> io::Result<Arc<AtomicBool>> {
         if !watched.load(Ordering::SeqCst) {
             // No lock is kept by an engine nobody checks.
             log::error!("lok-worker: the app left before connecting ({ended:?})");
+            drain_log();
             std::process::exit(1);
         }
     })?;

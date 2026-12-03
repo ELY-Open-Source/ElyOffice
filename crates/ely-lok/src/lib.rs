@@ -40,5 +40,5 @@ pub(crate) const TWIPS_PER_PIXEL: f32 = 15.0;
 pub use ipc::{NOT_COPIED, STALE};
 pub use ipc::file_url_of as file_url;
 pub use ipc::path_of_file_url as file_path;
-pub use endpoint::{Start, take_app as worker_endpoint};
+pub use endpoint::{Start, drain_log, take_app as worker_endpoint};
 pub use worker::run as worker_run;
