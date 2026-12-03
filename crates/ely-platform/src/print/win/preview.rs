@@ -7,7 +7,7 @@ use windows::{Data::Pdf::PdfPageRenderOptions, Graphics::Imaging::BitmapEncoder}
 
 use super::{open, rendered, winrt};
 
-/// Each picture's width, in pixels asked.
+/// Each picture's width in DIPs; Windows scales it by the display.
 const WIDE: u32 = 480;
 
 /// One page to preview: its picture and size in points.
@@ -61,7 +61,11 @@ mod tests {
             let png = std::fs::read(&sheet.picture).expect("the picture");
             assert!(png.starts_with(b"\x89PNG"), "a PNG");
             let across = u32::from_be_bytes(png[16..20].try_into().expect("four bytes"));
-            assert!(across.abs_diff(WIDE) <= 4, "{across} pixels across");
+            let down = u32::from_be_bytes(png[20..24].try_into().expect("four bytes"));
+            // At least the DIPs asked; more on a scaled display.
+            assert!(across + 4 >= WIDE, "{across} pixels across");
+            let shaped = (across as f32 * 792.0 / 612.0 - down as f32).abs();
+            assert!(shaped <= 4.0, "{across} by {down} keeps the page's shape");
         }
     }
 }
