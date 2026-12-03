@@ -147,7 +147,12 @@ pub trait Opening: Host {
     }
 
     fn failed_open(&self, name: &str, error: &io::Error, cx: &mut gpui::App) {
-        log::error!("{}: a file did not open: {}", Self::KIND.app.slug(), ely_ipc::Worded::logged(error));
+        log::error!(
+            "{}: a file did not open: {}, os error {:?}",
+            Self::KIND.app.slug(),
+            ely_ipc::Worded::logged(error),
+            error.raw_os_error()
+        );
         ely_platform::startup::document_shown("the file did not open");
         cx.refresh_windows();
         let inner = error.get_ref();

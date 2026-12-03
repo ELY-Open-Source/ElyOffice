@@ -17,6 +17,7 @@ pub struct Document {
 
 unsafe extern "C" {
     fn ely_error() -> *const c_char;
+    fn ely_error_code() -> c_int;
     fn ely_init() -> *mut Context;
     fn ely_open(ctx: *mut Context, path: *const c_char, out: *mut *mut Document) -> c_int;
     fn ely_close(ctx: *mut Context, doc: *mut Document);
@@ -69,7 +70,34 @@ pub fn script_font() {
 
 fn error() -> io::Error {
     let text = unsafe { CStr::from_ptr(ely_error()) };
-    io::Error::other(text.to_string_lossy().into_owned())
+    let code = unsafe { ely_error_code() };
+    io::Error::other(Failed { code, text: text.to_string_lossy().into_owned() })
+}
+
+/// MuPDF's error: words for replies, class for logs.
+#[derive(Debug)]
+struct Failed {
+    code: c_int,
+    text: String,
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl std::error::Error for Failed {}
+
+/// MuPDF's class of `error` (fz_error_type), for logs.
+pub(crate) fn class(error: &io::Error) -> Option<&'static str> {
+    let failed = error.get_ref()?.downcast_ref::<Failed>()?;
+    // Names in fz_error_type's order.
+    const NAMES: [&str; 12] = [
+        "none", "generic", "system", "library", "argument", "limit", "unsupported", "format", "syntax", "try later",
+        "abort", "repaired",
+    ];
+    Some(usize::try_from(failed.code).ok().and_then(|code| NAMES.get(code).copied()).unwrap_or("unknown"))
 }
 
 pub(crate) fn checked(code: c_int) -> io::Result<c_int> {
@@ -199,5 +227,54 @@ impl Mupdf {
     pub fn search(&self, doc: &Open, number: usize, needle: &str) -> io::Result<Vec<u8>> {
         let (needle, number) = (text(needle)?, page(number)?);
         self.owned(|data, len| unsafe { ely_search(self.ctx, doc.0, number, needle.as_ptr(), data, len) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Keeps `path` open with no sharing while it lives.
+    #[cfg(windows)]
+    fn unreadable(path: &std::path::Path) -> std::fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new().read(true).share_mode(0).open(path).expect("held")
+    }
+
+    /// Takes every permission from `path`; the old ones return.
+    #[cfg(unix)]
+    fn unreadable(path: &std::path::Path) -> std::fs::Permissions {
+        use std::os::unix::fs::PermissionsExt;
+        let old = std::fs::metadata(path).expect("its metadata").permissions();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).expect("no permissions");
+        old
+    }
+
+    /// MuPDF's class for opening `path`, which must fail.
+    fn refused(mupdf: &Mupdf, path: &std::path::Path) -> Option<&'static str> {
+        match mupdf.open(path.to_str().expect("utf-8")) {
+            Ok(open) => {
+                mupdf.close(open);
+                panic!("{} opened", path.display())
+            }
+            Err(error) => class(&error),
+        }
+    }
+
+    #[test]
+    fn a_read_failure_is_told_from_a_bad_file() {
+        let mupdf = Mupdf::new().expect("MuPDF");
+        let dir = tempfile::tempdir().expect("a temp dir");
+        // A file no one else may read: a system error.
+        let held = dir.path().join("held.pdf");
+        std::fs::write(&held, b"%PDF-1.7").expect("written");
+        let _guard = unreadable(&held);
+        assert_eq!(refused(&mupdf, &held), Some("system"));
+        // Bytes that read but parse as no PDF.
+        let cut = dir.path().join("cut.pdf");
+        std::fs::write(&cut, b"%PDF-1.7
+1 0 obj <<").expect("written");
+        let class = refused(&mupdf, &cut);
+        assert!(class.is_some() && class != Some("system"), "{class:?}");
     }
 }

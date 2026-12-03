@@ -111,6 +111,34 @@ fn full_name() -> io::Result<String> {
     Ok(String::from_utf16_lossy(&buffer[..size as usize]))
 }
 
+/// Whether this process runs elevated (Windows) or as root.
+#[cfg(windows)]
+pub fn elevated() -> io::Result<bool> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let mut token = std::ptr::null_mut();
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+    let mut size = 0u32;
+    let size_of = std::mem::size_of::<TOKEN_ELEVATION>() as u32;
+    let ok = unsafe { GetTokenInformation(token, TokenElevation, (&raw mut elevation).cast(), size_of, &mut size) };
+    let failed = (ok == 0).then(io::Error::last_os_error);
+    unsafe { CloseHandle(token) };
+    match failed {
+        Some(error) => Err(error),
+        None => Ok(elevation.TokenIsElevated != 0),
+    }
+}
+
+/// Whether this process runs elevated (Windows) or as root.
+#[cfg(unix)]
+pub fn elevated() -> io::Result<bool> {
+    Ok(unsafe { libc::geteuid() } == 0)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -144,5 +172,10 @@ mod tests {
         }
         let status = child.env(CHILD, "1").status().expect("the child test runs");
         assert!(status.success(), "the child failed: {status}");
+    }
+
+    #[test]
+    fn elevation_is_read() {
+        super::elevated().expect("the token answers");
     }
 }

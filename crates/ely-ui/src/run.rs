@@ -21,7 +21,17 @@ pub fn run<V: Render>(
     if env::value("ELY_PICK").is_some() {
         return crate::pick::run(app);
     }
-    let mut launch = crate::opening::launch_args().unwrap_or_else(|error| startup::fail(app, &format!("a launch argument has no place: {error}")));
+    let mut launch = crate::opening::launch_args().unwrap_or_else(|error| {
+        // No log of its own yet; the app's takes it.
+        if logging::join(app).is_ok() {
+            let elevated = ely_platform::user::elevated().map_err(|error| error.kind());
+            let count = std::env::args_os().count().saturating_sub(1);
+            log::error!("run: a launch argument has no place ({:?}), {count} arguments, elevated {elevated:?}", error.kind());
+        }
+        // The dialog shows the argument; the log keeps its kind.
+        let logged = format!("a launch argument has no place ({:?})", error.kind());
+        startup::fail_shown(app, &logged, &format!("a launch argument has no place: {error}"))
+    });
     let set_aside = more.is_none() && crate::opening::one_window(&mut launch);
     // Before any lock is taken in the old folder.
     let (moved, admitted) = ely_platform::folder::at_start().unwrap_or_else(|error| startup::fail(app, &format!("the data folder is not ready: {error}")));

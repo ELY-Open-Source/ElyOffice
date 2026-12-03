@@ -8,12 +8,12 @@
 #include "ely_shim.h"
 
 static char last_error[512];
+static int last_code;
 
 /* Takes the caught error to Rust; MuPDF counts it handled. */
 int ely_fail(fz_context *ctx)
 {
-	int code;
-	fz_strlcpy(last_error, fz_convert_error(ctx, &code), sizeof last_error);
+	fz_strlcpy(last_error, fz_convert_error(ctx, &last_code), sizeof last_error);
 	return -1;
 }
 
@@ -29,6 +29,12 @@ void ely_fail_also(fz_context *ctx, const char *what)
 const char *ely_error(void)
 {
 	return last_error;
+}
+
+/* The last error's fz_error_type; 0 when MuPDF gave none. */
+int ely_error_code(void)
+{
+	return last_code;
 }
 
 fz_context *ely_init(void)

@@ -464,7 +464,7 @@ fn main() -> io::Result<()> {
             Ok(reply) => write_frame(&mut output, tag::OK, id, &reply),
             Err(error) => {
                 // Text may quote the document: reply, never log.
-                log::warn!("pdf-worker: request {kind} failed ({:?})", error.kind());
+                log::warn!("pdf-worker: request {kind} failed ({:?}, MuPDF {:?})", error.kind(), ffi::class(&error));
                 write_frame(&mut output, tag::ERR, id, Worded::wire(&error).as_bytes())
             }
         };

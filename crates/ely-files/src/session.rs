@@ -24,7 +24,10 @@ impl Fingerprint {
                 id: file_id(path)?,
             })
         };
-        read().map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", path.display())))
+        read().map_err(|error| {
+            log::warn!("files: the fingerprint failed, os error {:?}, on a {}", error.raw_os_error(), crate::volume_kind(path));
+            io::Error::new(error.kind(), format!("{}: {error}", path.display()))
+        })
     }
 }
 

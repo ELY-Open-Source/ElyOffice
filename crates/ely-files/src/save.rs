@@ -289,15 +289,41 @@ fn capable(dir: &Path) -> io::Result<bool> {
 
 #[cfg(windows)]
 fn capable(dir: &Path) -> io::Result<bool> {
+    const DRIVE_REMOTE: u32 = 4;
+    Ok(drive_type(dir) != DRIVE_REMOTE)
+}
+
+/// Windows' type for the drive `path` is on.
+#[cfg(windows)]
+fn drive_type(path: &Path) -> u32 {
     use std::path::Component;
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
-    const DRIVE_REMOTE: u32 = 4;
-    let root = match dir.components().next() {
+    let root = match path.components().next() {
         Some(Component::Prefix(prefix)) => prefix.as_os_str().to_string_lossy().into_owned() + "\\",
         _ => "\\".to_string(),
     };
     let wide: Vec<u16> = root.encode_utf16().chain(Some(0)).collect();
-    Ok(unsafe { GetDriveTypeW(wide.as_ptr()) } != DRIVE_REMOTE)
+    unsafe { GetDriveTypeW(wide.as_ptr()) }
+}
+
+/// The kind of volume `path` is on; no names.
+#[cfg(windows)]
+pub fn volume_kind(path: &Path) -> &'static str {
+    match drive_type(path) {
+        1 => "no such root",
+        2 => "removable drive",
+        3 => "fixed drive",
+        4 => "network drive",
+        5 => "optical drive",
+        6 => "RAM disk",
+        _ => "unknown drive",
+    }
+}
+
+/// The kind of volume `path` is on; no names.
+#[cfg(not(windows))]
+pub fn volume_kind(_: &Path) -> &'static str {
+    "local path"
 }
 
 #[cfg(not(any(unix, windows)))]

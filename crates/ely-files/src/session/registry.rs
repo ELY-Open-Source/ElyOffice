@@ -64,9 +64,11 @@ pub(crate) fn file_id(path: &Path) -> io::Result<Option<(u64, u64)>> {
     }
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     let ok = unsafe { GetFileInformationByHandle(handle, &mut info) };
+    // Read before CloseHandle can overwrite it.
+    let failed = (ok == 0).then(io::Error::last_os_error);
     unsafe { CloseHandle(handle) };
-    if ok == 0 {
-        return Err(io::Error::last_os_error());
+    if let Some(error) = failed {
+        return Err(error);
     }
     Ok(Some((
         info.dwVolumeSerialNumber as u64,
@@ -89,9 +91,16 @@ impl Key {
 impl Sessions {
     /// The key of an existing file; missing fails loud.
     pub fn key(path: &Path) -> io::Result<Key> {
+        // Step, OS code and volume kind; no names.
+        let said = |step: &'static str| {
+            move |error: io::Error| {
+                log::warn!("files: {step} failed, os error {:?}, on a {}", error.raw_os_error(), crate::volume_kind(path));
+                error
+            }
+        };
         Ok(Key {
-            canonical: dunce::canonicalize(path)?,
-            id: file_id(path)?,
+            canonical: dunce::canonicalize(path).map_err(said("the real path"))?,
+            id: file_id(path).map_err(said("the file id"))?,
         })
     }
 

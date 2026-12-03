@@ -132,6 +132,9 @@ pub(crate) fn paged(app: AppId) -> bool {
 
 /// Queues `files`, then files the system or copies ask for.
 pub(crate) fn listen(app: AppId, application: &Application, files: Vec<PathBuf>, door: Door) -> io::Result<Handed> {
+    // Every failed open after this has its launch context.
+    let elevated = ely_platform::user::elevated().map_err(|error| error.kind());
+    log::info!("run: {} files at launch, elevated {elevated:?}", files.len());
     let (queue, asked) = mpsc::unbounded();
     for path in files {
         queue.unbounded_send((path, None)).ok();
