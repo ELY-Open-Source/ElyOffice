@@ -1,0 +1,311 @@
+From: Ely Office
+Subject: DOCX import: list indents stay the list's when a margin is set
+
+Several workarounds copied list indents, or the paragraph style's, onto
+a numbered paragraph as direct formatting: when a w:ind left, right or
+hanging was read (tdf#108493), when the paragraph style set a right
+margin (tdf#131070), and when finishParagraph filled the unset margins
+so that left, right and first line were "all or none". They date from
+when the three margins were one item. They are separate items now and
+Writer applies each list indent unless that very margin is set, so the
+copies only froze the indents: a later level change no longer moved the
+text, and a style's first line beat the list's hanging indent, unlike
+Word. Only the margins the file gives are set now. The check that drops
+a direct margin equal to the list's compares only with a direct level,
+not level 0. For style numbering the style's own first line and left
+margin are still put on the paragraph, since the list style lands there
+directly; they are looked up per item from the paragraph's style up to
+the numbering style, as Writer itself decides, not only one parent up.
+Upstream tests that read the copied values from the paragraph now read
+the numbering level (testTdf108493, testN766487, testN775906,
+testN778836, testTdf93919, and testTdf118812's cell A9 in
+numbering.xml); Ely runs them as noted in its task (Ely R27.95).
+
+--- a/sw/source/writerfilter/dmapper/DomainMapper.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper.cxx
+@@ -560,9 +560,7 @@
+         case NS_ooxml::LN_CT_Ind_left:
+             if (m_pImpl->GetTopContext())
+             {
+-                // Word inherits FirstLineIndent property of the numbering, even if ParaLeftMargin is set, Writer does not.
+-                // So copy it explicitly, if necessary.
+-                sal_Int32 nFirstLineIndent = m_pImpl->getCurrentNumberingProperty(u"FirstLineIndent"_ustr);
++                // Ely: first line is its own item; numbering keeps it.
+                 sal_Int32 nIndentAt = m_pImpl->getCurrentNumberingProperty(u"IndentAt"_ustr);
+ 
+                 sal_Int32 nParaLeftMargin = ConversionHelper::convertTwipToMm100_Limited(nIntValue);
+@@ -571,9 +569,6 @@
+                     // numbering.
+                     break;
+ 
+-                if (nFirstLineIndent != 0)
+-                    m_pImpl->GetTopContext()->Insert(PROP_PARA_FIRST_LINE_INDENT, uno::Any(nFirstLineIndent), /*bOverwrite=*/false);
+-
+                 m_pImpl->GetTopContext()->Insert(PROP_PARA_LEFT_MARGIN,
+                                                  uno::Any(nParaLeftMargin));
+ 
+@@ -626,16 +621,7 @@
+         case NS_ooxml::LN_CT_Ind_right:
+             if (m_pImpl->GetTopContext())
+             {
+-                // Word inherits FirstLineIndent/ParaLeftMargin property of the numbering, even if ParaRightMargin is set, Writer does not.
+-                // So copy it explicitly, if necessary.
+-                sal_Int32 nFirstLineIndent = m_pImpl->getCurrentNumberingProperty(u"FirstLineIndent"_ustr);
+-                sal_Int32 nParaLeftMargin = m_pImpl->getCurrentNumberingProperty(u"IndentAt"_ustr);
+-
+-                if (nFirstLineIndent != 0)
+-                    m_pImpl->GetTopContext()->Insert(PROP_PARA_FIRST_LINE_INDENT, uno::Any(nFirstLineIndent), /*bOverwrite=*/false);
+-                if (nParaLeftMargin != 0)
+-                    m_pImpl->GetTopContext()->Insert(PROP_PARA_LEFT_MARGIN, uno::Any(nParaLeftMargin), /*bOverwrite=*/false);
+-
++                // Ely: margins are separate items; the list keeps its indents.
+                 m_pImpl->GetTopContext()->Insert(
+                     PROP_PARA_RIGHT_MARGIN, uno::Any( ConversionHelper::convertTwipToMm100_Limited(nIntValue ) ));
+ 
+@@ -695,11 +681,6 @@
+                 m_pImpl->GetAnyProperty(eId, m_pImpl->GetTopContext()) >>= stCh;
+                 if (stCh != stZero)
+                     m_pImpl->GetTopContext()->Insert(eId, uno::Any(stCh), /*Overwrite*/ false);
+-
+-                // See above, need to inherit left margin from list style when first is set.
+-                sal_Int32 nParaLeftMargin = m_pImpl->getCurrentNumberingProperty(u"IndentAt"_ustr);
+-                if (nParaLeftMargin != 0)
+-                    m_pImpl->GetTopContext()->Insert(PROP_PARA_LEFT_MARGIN, uno::Any(nParaLeftMargin), /*bOverwrite=*/false);
+             }
+             break;
+         case NS_ooxml::LN_CT_Ind_hangingChars:
+--- a/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
+@@ -2461,23 +2461,33 @@
+                     p = parent->m_pProperties->getProperty(id);
+                 return p;
+             };
+-            if (auto oProperty = getOptProperty(PROP_PARA_FIRST_LINE_INDENT, bNumberingFromBaseStyle))
++            // Ely: per item, up to the numbering style, like Writer.
++            auto styleIndent = [this, &pEntry](PropertyIds id) -> std::optional<PropertyMap::Property>
++            {
++                StyleSheetEntryPtr pStyle = pEntry;
++                for (int nDepth = 0; pStyle && pStyle->m_pProperties && nDepth < 64; ++nDepth)
++                {
++                    if (auto p = pStyle->m_pProperties->getProperty(id))
++                        return p;
++                    if (pStyle->m_pProperties->props().GetListId() >= 0)
++                        break;
++                    const StyleSheetEntryPtr pParent = lcl_getParent(pStyle, GetStyleSheetTable());
++                    if (!pParent || pParent == pStyle)
++                        break;
++                    pStyle = pParent;
++                }
++                return std::nullopt;
++            };
++            if (auto oProperty = styleIndent(PROP_PARA_FIRST_LINE_INDENT))
+                 pParaContext->Insert(PROP_PARA_FIRST_LINE_INDENT, oProperty->second, /*bOverwrite=*/false);
+-            if (auto oProperty = getOptProperty(PROP_PARA_LEFT_MARGIN, bNumberingFromBaseStyle))
++            if (auto oProperty = styleIndent(PROP_PARA_LEFT_MARGIN))
+                 pParaContext->Insert(PROP_PARA_LEFT_MARGIN, oProperty->second, /*bOverwrite=*/false);
+ 
+             // We're inheriting properties from a numbering style. Make sure a possible right margin is inherited from the base style.
+             if (auto oProperty = getOptProperty(PROP_PARA_RIGHT_MARGIN, true);
+                 oProperty && oProperty->second.get<sal_Int32>() != 0)
+             {
+-                // If we're setting the right margin, we should set the first / left margin as well from the numbering style.
+-                const sal_Int32 nFirstLineIndent = getNumberingProperty(nListId, nListLevel, u"FirstLineIndent"_ustr);
+-                const sal_Int32 nParaLeftMargin  = getNumberingProperty(nListId, nListLevel, u"IndentAt"_ustr);
+-                if (nFirstLineIndent != 0)
+-                    pParaContext->Insert(PROP_PARA_FIRST_LINE_INDENT, uno::Any(nFirstLineIndent), /*bOverwrite=*/false);
+-                if (nParaLeftMargin != 0)
+-                    pParaContext->Insert(PROP_PARA_LEFT_MARGIN, uno::Any(nParaLeftMargin), /*bOverwrite=*/false);
+-
++                // Ely: separate margin items; the list keeps its indents.
+                 pParaContext->Insert(PROP_PARA_RIGHT_MARGIN, oProperty->second, /*bOverwrite=*/false);
+             }
+         }
+@@ -2488,14 +2498,8 @@
+             uno::Any aRightMargin = GetPropertyFromParaStyleSheet(PROP_PARA_RIGHT_MARGIN);
+             if ( aRightMargin != uno::Any() )
+             {
++                // Ely: only the right margin; list indents follow the level.
+                 pParaContext->Insert(PROP_PARA_RIGHT_MARGIN, aRightMargin, /*bOverwrite=*/false);
+-
+-                const sal_Int32 nFirstLineIndent = getNumberingProperty(nListId, nListLevel, u"FirstLineIndent"_ustr);
+-                const sal_Int32 nParaLeftMargin  = getNumberingProperty(nListId, nListLevel, u"IndentAt"_ustr);
+-                if (nFirstLineIndent != 0)
+-                    pParaContext->Insert(PROP_PARA_FIRST_LINE_INDENT, uno::Any(nFirstLineIndent), /*bOverwrite=*/false);
+-                if (nParaLeftMargin != 0)
+-                    pParaContext->Insert(PROP_PARA_LEFT_MARGIN, uno::Any(nParaLeftMargin), /*bOverwrite=*/false);
+             }
+         }
+ 
+@@ -3334,42 +3338,7 @@
+                                                          uno::Any{ stFirstCh });
+                     }
+ 
+-                    const bool bLeftSet  = pParaContext->isSet(PROP_PARA_LEFT_MARGIN);
+-                    const bool bRightSet = pParaContext->isSet(PROP_PARA_RIGHT_MARGIN);
+-                    const bool bFirstSet = pParaContext->isSet(PROP_PARA_FIRST_LINE_INDENT);
+-                    if (!bAnyChSet && (bLeftSet != bRightSet || bRightSet != bFirstSet))
+-                    {
+-                        if ( !bLeftSet )
+-                        {
+-                            uno::Any aMargin = GetPropertyFromParaStyleSheet(PROP_PARA_LEFT_MARGIN);
+-                            if ( aMargin != uno::Any() )
+-                                xParaProps->setPropertyValue(u"ParaLeftMargin"_ustr, aMargin);
+-                            else if (isNumberingViaStyle)
+-                            {
+-                                const sal_Int32 nParaLeftMargin = getNumberingProperty(nListId, GetListLevel(pEntry, pPropertyMap), u"IndentAt"_ustr);
+-                                if (nParaLeftMargin != 0)
+-                                    xParaProps->setPropertyValue(u"ParaLeftMargin"_ustr, uno::Any(nParaLeftMargin));
+-                            }
+-                        }
+-                        if ( !bRightSet )
+-                        {
+-                            uno::Any aMargin = GetPropertyFromParaStyleSheet(PROP_PARA_RIGHT_MARGIN);
+-                            if ( aMargin != uno::Any() )
+-                                xParaProps->setPropertyValue(u"ParaRightMargin"_ustr, aMargin);
+-                        }
+-                        if ( !bFirstSet )
+-                        {
+-                            uno::Any aMargin = GetPropertyFromParaStyleSheet(PROP_PARA_FIRST_LINE_INDENT);
+-                            if ( aMargin != uno::Any() )
+-                                xParaProps->setPropertyValue(u"ParaFirstLineIndent"_ustr, aMargin);
+-                            else if (isNumberingViaStyle)
+-                            {
+-                                const sal_Int32 nFirstLineIndent = getNumberingProperty(nListId, GetListLevel(pEntry, pPropertyMap), u"FirstLineIndent"_ustr);
+-                                if (nFirstLineIndent != 0)
+-                                    xParaProps->setPropertyValue(u"ParaFirstLineIndent"_ustr, uno::Any(nFirstLineIndent));
+-                            }
+-                        }
+-                    }
++                    // Ely: no all-or-none fill; unset margins inherit as items.
+                 }
+             }
+             if( !bKeepLastParagraphProperties )
+@@ -10483,10 +10452,11 @@
+     if (pProp)
+         xNumberingRules.set(pProp->second, uno::UNO_QUERY);
+     pProp = m_pTopContext->getProperty(PROP_NUMBERING_LEVEL);
+-    // Default numbering level is the first one.
++    // Ely: no direct level, no answer; styles may differ.
++    if (!pProp)
++        return nRet;
+     sal_Int32 nNumberingLevel = 0;
+-    if (pProp)
+-        pProp->second >>= nNumberingLevel;
++    pProp->second >>= nNumberingLevel;
+     if (xNumberingRules.is())
+     {
+         uno::Sequence<beans::PropertyValue> aProps;
+--- a/sw/qa/extras/ooxmlexport/ooxmlexport8.cxx
++++ b/sw/qa/extras/ooxmlexport/ooxmlexport8.cxx
+@@ -273,9 +273,10 @@
+     CPPUNIT_ASSERT_EQUAL(11.f, fValue);
+ 
+     xPropertySet.set(xParaEnum->nextElement(), uno::UNO_QUERY);
+-    sal_Int32 nValue = 0;
+-    xPropertySet->getPropertyValue(u"ParaFirstLineIndent"_ustr) >>= nValue;
+-    CPPUNIT_ASSERT_EQUAL(sal_Int32(convertTwipToMm100(-360)), nValue);
++    // Ely: the first-line indent is the numbering level's.
++    CPPUNIT_ASSERT_EQUAL(sal_Int32(convertTwipToMm100(-360)),
++        comphelper::SequenceAsHashMap(getProperty<uno::Reference<container::XIndexAccess>>(xPropertySet, u"NumberingRules"_ustr)
++        ->getByIndex(getProperty<sal_Int16>(xPropertySet, u"NumberingLevel"_ustr)))[u"FirstLineIndent"_ustr].get<sal_Int32>());
+ }
+ 
+ DECLARE_OOXMLEXPORT_TEST(testN693238, "n693238.docx")
+@@ -352,8 +353,12 @@
+      * xray oPara.ParaFirstLineIndent ' was 0
+      * xray oPara.ParaLeftMargin ' was 0
+      */
+-    CPPUNIT_ASSERT_EQUAL(sal_Int32(-635), getProperty<sal_Int32>(getParagraph(1), u"ParaFirstLineIndent"_ustr));
+-    CPPUNIT_ASSERT_EQUAL(sal_Int32(1905), getProperty<sal_Int32>(getParagraph(1), u"ParaLeftMargin"_ustr));
++    // Ely: both indents stay the numbering level's.
++    uno::Reference<beans::XPropertySet> xPara(getParagraph(1), uno::UNO_QUERY);
++    CPPUNIT_ASSERT_EQUAL(sal_Int32(-635), comphelper::SequenceAsHashMap(getProperty<uno::Reference<container::XIndexAccess>>(xPara, u"NumberingRules"_ustr)
++        ->getByIndex(getProperty<sal_Int16>(xPara, u"NumberingLevel"_ustr)))[u"FirstLineIndent"_ustr].get<sal_Int32>());
++    CPPUNIT_ASSERT_EQUAL(sal_Int32(1905), comphelper::SequenceAsHashMap(getProperty<uno::Reference<container::XIndexAccess>>(xPara, u"NumberingRules"_ustr)
++        ->getByIndex(getProperty<sal_Int16>(xPara, u"NumberingLevel"_ustr)))[u"IndentAt"_ustr].get<sal_Int32>());
+ }
+ 
+ DECLARE_OOXMLEXPORT_TEST(testTdf59699, "tdf59699.docx")
+@@ -379,8 +384,12 @@
+      * and parent paragraph styles and the result was incorrect.
+      */
+     CPPUNIT_ASSERT_EQUAL(sal_Int32(1270), getProperty<sal_Int32>(getParagraph(1), u"ParaRightMargin"_ustr));
+-    CPPUNIT_ASSERT_EQUAL(sal_Int32(3810), getProperty<sal_Int32>(getParagraph(1), u"ParaLeftMargin"_ustr));
+-    CPPUNIT_ASSERT_EQUAL(sal_Int32(-635), getProperty<sal_Int32>(getParagraph(1), u"ParaFirstLineIndent"_ustr));
++    // Ely: left and first line stay the numbering level's.
++    uno::Reference<beans::XPropertySet> xPara(getParagraph(1), uno::UNO_QUERY);
++    CPPUNIT_ASSERT_EQUAL(sal_Int32(3810), comphelper::SequenceAsHashMap(getProperty<uno::Reference<container::XIndexAccess>>(xPara, u"NumberingRules"_ustr)
++        ->getByIndex(getProperty<sal_Int16>(xPara, u"NumberingLevel"_ustr)))[u"IndentAt"_ustr].get<sal_Int32>());
++    CPPUNIT_ASSERT_EQUAL(sal_Int32(-635), comphelper::SequenceAsHashMap(getProperty<uno::Reference<container::XIndexAccess>>(xPara, u"NumberingRules"_ustr)
++        ->getByIndex(getProperty<sal_Int16>(xPara, u"NumberingLevel"_ustr)))[u"FirstLineIndent"_ustr].get<sal_Int32>());
+ }
+ 
+ DECLARE_OOXMLEXPORT_TEST(testN778828, "n778828.docx")
+--- a/sw/qa/extras/ooxmlexport/ooxmlexport9.cxx
++++ b/sw/qa/extras/ooxmlexport/ooxmlexport9.cxx
+@@ -416,10 +416,15 @@
+     assertXPath(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[8]/w:tc/w:p/w:pPr/w:ind", "hanging", u"357");
+     // cell A9
+     assertXPath(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[9]/w:tc/w:p/w:pPr/w:ind", "end", u"1440");
+-    // This was 1440
+-    assertXPath(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[9]/w:tc/w:p/w:pPr/w:ind", "start", u"720");
+-    // This was 0
+-    assertXPath(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[9]/w:tc/w:p/w:pPr/w:ind", "hanging", u"360");
++    // Ely: start and hanging are the numbering level's.
++    assertXPathNoAttribute(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[9]/w:tc/w:p/w:pPr/w:ind", "start");
++    assertXPathNoAttribute(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[9]/w:tc/w:p/w:pPr/w:ind", "hanging");
++    const OUString aNumId = getXPath(pXmlDoc, "/w:document/w:body/w:tbl/w:tr[9]/w:tc/w:p/w:pPr/w:numPr/w:numId", "val");
++    xmlDocUniquePtr pXmlNum = parseExport(u"word/numbering.xml"_ustr);
++    const OUString aAbstract = getXPath(pXmlNum, "/w:numbering/w:num[@w:numId='" + aNumId.toUtf8() + "']/w:abstractNumId", "val");
++    const OString aLevel = "/w:numbering/w:abstractNum[@w:abstractNumId='" + aAbstract.toUtf8() + "']/w:lvl[@w:ilvl='0']/w:pPr/w:ind";
++    assertXPath(pXmlNum, aLevel, "start", u"720");
++    assertXPath(pXmlNum, aLevel, "hanging", u"360");
+ }
+ 
+ CPPUNIT_TEST_FIXTURE(Test, testTdf107626)
+--- a/sw/qa/extras/ooxmlexport/ooxmlexport19.cxx
++++ b/sw/qa/extras/ooxmlexport/ooxmlexport19.cxx
+@@ -486,8 +486,13 @@
+ DECLARE_OOXMLEXPORT_TEST(testTdf93919, "tdf93919.docx")
+ {
+     // This was 0, left margin was not inherited from the list style.
++    // Ely: it stays the numbering level's, not a direct copy.
++    uno::Reference<beans::XPropertySet> xPara(getParagraph(1), uno::UNO_QUERY);
++    uno::Reference<beans::XPropertyState> xState(xPara, uno::UNO_QUERY_THROW);
++    CPPUNIT_ASSERT(beans::PropertyState_DIRECT_VALUE != xState->getPropertyState(u"ParaLeftMargin"_ustr));
+     CPPUNIT_ASSERT_EQUAL(static_cast<sal_Int32>(1270),
+-                         getProperty<sal_Int32>(getParagraph(1), u"ParaLeftMargin"_ustr));
++        comphelper::SequenceAsHashMap(getProperty<uno::Reference<container::XIndexAccess>>(xPara, u"NumberingRules"_ustr)
++            ->getByIndex(getProperty<sal_Int16>(xPara, u"NumberingLevel"_ustr)))[u"IndentAt"_ustr].get<sal_Int32>());
+ }
+ 
+ DECLARE_OOXMLEXPORT_TEST(testTdf91417, "tdf91417.docx")
+--- a/sw/qa/extras/ooxmlexport/ooxmlexport26.cxx
++++ b/sw/qa/extras/ooxmlexport/ooxmlexport26.cxx
+@@ -12,6 +12,8 @@
+ #include <com/sun/star/text/XDependentTextField.hpp>
+ #include <com/sun/star/text/XTextTablesSupplier.hpp>
+ #include <com/sun/star/text/XTextTable.hpp>
++#include <com/sun/star/beans/XPropertyState.hpp>
++#include <comphelper/sequenceashashmap.hxx>
+ 
+ class Test : public SwModelTestBase
+ {
+@@ -332,9 +334,14 @@
+     uno::Reference<beans::XPropertySet> xPara7(getParagraph(7), uno::UNO_QUERY);
+     // set in the paragraph (709 twips)
+     CPPUNIT_ASSERT_EQUAL(sal_Int32(1251), getProperty<sal_Int32>(xPara7, u"ParaLeftMargin"_ustr));
+-    // set in the numbering style (this was 0)
+-    CPPUNIT_ASSERT_EQUAL(sal_Int32(-1251),
+-                         getProperty<sal_Int32>(xPara7, u"ParaFirstLineIndent"_ustr));
++    // Ely: the hanging indent stays the numbering's.
++    uno::Reference<beans::XPropertyState> xState(xPara7, uno::UNO_QUERY_THROW);
++    CPPUNIT_ASSERT(beans::PropertyState_DIRECT_VALUE
++                   != xState->getPropertyState(u"ParaFirstLineIndent"_ustr));
++    auto xRules = getProperty<uno::Reference<container::XIndexAccess>>(xPara7, u"NumberingRules"_ustr);
++    const sal_Int16 nLevel = getProperty<sal_Int16>(xPara7, u"NumberingLevel"_ustr);
++    CPPUNIT_ASSERT_EQUAL(sal_Int32(-1251), comphelper::SequenceAsHashMap(xRules->getByIndex(nLevel))
++                                               [u"FirstLineIndent"_ustr].get<sal_Int32>());
+ }
+ 
+ DECLARE_OOXMLEXPORT_TEST(testTdf118691, "tdf118691.docx")

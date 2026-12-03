@@ -119,6 +119,11 @@ fn a_zero_character_indent_keeps_the_list_level_s_hanging_indent() {
 
 /// Each paragraph's own first-line indent, in order.
 fn first_lines(flat: &str) -> Vec<Option<String>> {
+    owned(flat, &["fo:text-indent=", "loext:text-indent="])
+}
+
+/// Each paragraph's own attribute starting so, in order.
+fn owned(flat: &str, starts: &[&str]) -> Vec<Option<String>> {
     flat.split("<text:p text:style-name=\"").skip(1).map(|rest| {
         let name = &rest[..rest.find('"').expect("the name ends")];
         let style = flat.split("<style:style style:name=\"").find(|at| at.starts_with(&format!("{name}\""))).expect("its style");
@@ -126,8 +131,49 @@ fn first_lines(flat: &str) -> Vec<Option<String>> {
             return None;
         }
         let props = &style[..style.find("</style:style>").expect("the style ends")];
-        props.split_whitespace().find(|part| part.starts_with("fo:text-indent=") || part.starts_with("loext:text-indent=")).map(|part| part.trim_end_matches("/>").to_string())
+        props.split_whitespace().find(|part| starts.iter().any(|start| part.starts_with(start))).map(|part| part.trim_end_matches("/>").to_string())
     }).collect()
+}
+
+#[test]
+fn a_set_margin_leaves_the_list_its_own_indents() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/list-level.docx");
+    let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
+    let flat = saved(&dir, &mut worker, &doc, "level.fodt");
+    // Copied indents would freeze the level's (R27.95).
+    let deep_first = Some(r#"fo:text-indent="0.139in""#.to_string());
+    let firsts = [None, None, None, Some(r#"fo:text-indent="-0.2083in""#.to_string()), None, deep_first.clone(), deep_first, None];
+    assert_eq!(first_lines(&flat), firsts, "only the given hanging indent is the item's own");
+    // Deep: the numbering style's own indents; above it, the list's.
+    let deep_left = Some(r#"fo:margin-left="0.6252in""#.to_string());
+    let lefts = [None, Some(r#"fo:margin-left="0.2953in""#.to_string()), None, None, None, deep_left.clone(), deep_left, None];
+    assert_eq!(owned(&flat, &["fo:margin-left="]), lefts, "only the given left margin is the item's own");
+    // Each item sits at its own level.
+    assert_eq!(depths(&flat), [2, 2, 1, 2, 1, 1, 1, 1], "the list levels");
+}
+
+/// How deep in lists each paragraph sits, in order.
+fn depths(flat: &str) -> Vec<usize> {
+    let mut depth = 0usize;
+    let mut found = Vec::new();
+    let mut rest = flat;
+    while let Some(at) = rest.find('<') {
+        rest = &rest[at..];
+        if rest.starts_with("<text:list ") || rest.starts_with("<text:list>") {
+            depth += 1;
+        } else if rest.starts_with("</text:list>") {
+            depth -= 1;
+        } else if rest.starts_with("<text:p ") || rest.starts_with("<text:p>") {
+            found.push(depth);
+        }
+        rest = &rest[1..];
+    }
+    found
 }
 
 /// One empty paragraph at 22 pt, as #152 set it.
