@@ -123,6 +123,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.add.save", "Añadir cuenta"),
     ("mail.add.save_receiving", "Añadir para recibir"),
     ("mail.add.receiving_only", "Puede añadir la cuenta para recibir; el envío fallará hasta que el servidor de salida acepte el acceso."),
+    ("mail.add.not_added", "No se añadió la cuenta. Los datos permanecen en este diálogo. Elija «{action}» para intentarlo de nuevo."),
+    ("mail.add.again_failed", "El inicio de sesión no se completó. La cuenta mantiene su inicio de sesión anterior. Elija “{action}” para volver a intentarlo."),
     (
         "mail.add.signing",
         "Termine de iniciar sesión en el navegador.",

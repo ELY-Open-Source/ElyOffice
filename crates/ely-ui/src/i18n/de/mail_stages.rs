@@ -5,6 +5,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mail.stage.connecting", "Verbinden"),
     ("mail.stage.proxy", "Verbinden über den Proxy"),
     ("mail.stage.greeting_wait", "Warten auf die Begrüßung des Servers"),
+    ("mail.stage.tls", "Aufbauen einer sicheren Verbindung"),
+    ("mail.error.closed", "die Verbindung wurde beim {detail} geschlossen, bevor der Server geantwortet hat. Über einen Proxy kann der Proxy den Port dieses Servers blockieren: Versuchen Sie eine andere Route oder schalten Sie den Proxy aus"),
     ("mail.stage.greeting", "Begrüßen des Servers"),
     ("mail.stage.login", "Anmelden"),
     ("mail.stage.logout", "Abmelden"),

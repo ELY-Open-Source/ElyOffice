@@ -175,7 +175,8 @@ impl Mail {
         };
         self.on_runtime(cx, work, move |mail, done, cx| {
             mail.runner.sending = None;
-            let (landing, limit) = landing(done, file);
+            // Kept and shown in the reader's language.
+            let (landing, limit) = landing(done, file, |error| crate::add_view::failure(error, cx).to_string());
             mail.land(id, from, landing, limit, round, cx);
         });
     }
@@ -300,10 +301,11 @@ pub fn copies(account: &Account, choice: Option<bool>) -> bool {
     account.protocol == Protocol::Imap && choice.unwrap_or_else(|| !account.files_sent_itself())
 }
 
-/// How a send ended, and the size limit it told.
+/// How a send ended; `words` says why.
 pub fn landing(
     done: Result<ely_mail_engine::Result<Option<u64>>, String>,
     file: bool,
+    words: impl Fn(&Error) -> String,
 ) -> (Landing, Option<Option<u64>>) {
     match done {
         Ok(Ok(limit)) => (Landing::Accepted { file }, Some(limit)),
@@ -311,11 +313,11 @@ pub fn landing(
             let error = Error::TooLarge { size, limit }.to_string();
             (Landing::Failed(error), Some(Some(limit)))
         }
-        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_)))) => {
-            (Landing::Waiting(error.to_string()), None)
+        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => {
+            (Landing::Waiting(words(&error)), None)
         }
         Ok(Err(error @ Error::Unsure(_))) => (Landing::Unsure(error.to_string()), None),
-        Ok(Err(error)) => (Landing::Failed(error.to_string()), None),
+        Ok(Err(error)) => (Landing::Failed(words(&error)), None),
         // The task itself broke: it may have gone.
         Err(error) => (Landing::Unsure(error), None),
     }
@@ -325,14 +327,14 @@ pub fn landing(
 pub fn filed(done: Result<ely_mail_engine::Result<()>, String>) -> Filed {
     match done {
         Ok(Ok(())) => Filed::Done,
-        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_)))) => Filed::Later(error.to_string()),
+        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => Filed::Later(error.to_string()),
         Ok(Err(error)) => Filed::Failed(error.to_string()),
         Err(error) => Filed::Failed(error),
     }
 }
 
 /// What a landing says; retries keep quiet offline.
-fn say(landing: &Landing, retry: bool) -> Option<(&'static str, Severity, String)> {
+pub fn say(landing: &Landing, retry: bool) -> Option<(&'static str, Severity, String)> {
     match landing {
         Landing::Accepted { .. } => Some(("mail.outbox.sent", Severity::Success, String::new())),
         Landing::Waiting(_) if retry => None,

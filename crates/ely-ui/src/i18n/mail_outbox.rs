@@ -48,8 +48,7 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("mail.outbox.sent", "The server accepted the message"),
     (
         "mail.outbox.offline",
-        "The server was not reached. The message waits in the Outbox and is tried again \
-         at the next sync, or when you choose Try Again there. It can be cancelled there.",
+        "Not sent yet: {error}. The message waits in the Outbox and is tried again at the next sync, or when you choose “Try Again” there. It can be cancelled there.",
     ),
     (
         "mail.outbox.failed_toast",
@@ -157,7 +156,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("mail.outbox.sent", "服务器已接受这封邮件"),
     (
         "mail.outbox.offline",
-        "没连上服务器。邮件留在发件箱，下次同步时或在发件箱里点“重试”时再发；也可以在那里取消。",
+        "暂未发送：{error}。邮件留在发件箱，下次同步时或在发件箱里点“重试”时再发；也可以在那里取消。",
     ),
     (
         "mail.outbox.failed_toast",

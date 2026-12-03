@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-03T08:14:00Z
+上次扫描：2026-12-03T12:25:00Z
 
 T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
 
@@ -1670,8 +1670,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.58 ElyShow 每画一页缩略图就调一次整份 `getPresentationInfo`（`crates/ely-lok/src/worker/slides.rs` 的 `slide_layers` 只为取该页 `hash`），持 worker 锁、随全稿内容增长；改用 0192 的 `.uno:ElySlideIds` 或单页读法（R27.26 顾问 (b) 查出，早于该条）
   - 做法（2026-12-02）：`.uno:ElySlideIds` 只给 SdPage 编号，不给 `createSlideRenderer` 要的接口散列；LOK 的 `getPartHash` 在母版视图里给母版的散列。新补丁 0204 加单页读法 `.uno:ElySlideHash?part=N`：任何视图下给第 N 张普通幻灯片的散列，越界或 part 不是数字即不给，worker 报 `no such slide`。`slide_layers` 改读它，不再取整份 `getPresentationInfo`；`ffi::Document::presentation_info` 随之无用，删去。新测 `a_slide_draws_by_number_also_in_the_master_view`（母版视图下画第 2 张、第 4 张被拒）。旧码在母版视图下同样能画（它取普通幻灯片列表），故此测只证正确，不证提速；提速来自不建全稿的切换、备注与动画。受益的是放映与效果、切换的预览（`preview.rs`、`slideshow/layers.rs` 经 `slide_layers`）；缩略图条走 `paint_part`，不经此路，条目原文“每画一页缩略图”有误
   - 验证（2026-12-02，本机内核带 0204 重建）：首版散列取 `XDrawPage` 接口的地址，与 `isRequestedSlideValid` 取的 `getXWeak` 地址不同，6 项 ely-lok 图层测试与 ElyShow 放映测试全败（no slide renderer）；改按渲染器的取法后 ely-lok 放映相关 28 项、ElyShow 228 项过，clippy（带与不带 `view`）过。散列取错即此组测试败，已由首版实证。Omarchy 与 Mac 随 C 组内核同批重建
-- [ ] R27.59 PR #179（xiunlee，2026-11-30T11:35Z，head 33adc4b5）：繁体中文（zh-TW）作为第九种界面语言：新目录 `zh_tw` 全部 35 个模块 2,806 键；`resolve` 只对中文读脚本与地区（zh-TW、zh-HK、zh-MO、zh-Hant* 取繁体）；ElyDoc 内置样式名取 LibreOffice 26.2 的 zh-TW 译名；ElyTable 在 zh-TW 下旧 CSV 按 Big5 读；Windows 安装器 19 键；+3319/−187，49 个文件。合并前核：语言是常设决定（八种），加第九种须改 agents.md 与 standing.md 并记 decisions；文案由 writer 定（转换来的译文交 writer 审），不直接收；各应用缺键即失败；标“预览”
+- [x] R27.59 PR #179（xiunlee，2026-11-30T11:35Z，head 33adc4b5）：繁体中文（zh-TW）作为第九种界面语言：新目录 `zh_tw` 全部 35 个模块 2,806 键；`resolve` 只对中文读脚本与地区（zh-TW、zh-HK、zh-MO、zh-Hant* 取繁体）；ElyDoc 内置样式名取 LibreOffice 26.2 的 zh-TW 译名；ElyTable 在 zh-TW 下旧 CSV 按 Big5 读；Windows 安装器 19 键；+3319/−187，49 个文件。合并前核：语言是常设决定（八种），加第九种须改 agents.md 与 standing.md 并记 decisions；文案由 writer 定（转换来的译文交 writer 审），不直接收；各应用缺键即失败；标“预览”
   - 扫描（01:19Z）：#179 head 改为 df3a3095（原 33adc4b5）；无新议题、PR 与报告者留言；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420
+  - 结束（2026-12-03）：作者 xiunlee 于 04:38Z 自行关闭 #179，不合并；界面语言仍为八种
 - [!] R27.60 PR #180（MagicLizi，2026-11-30T12:26Z，head c7749f44，关联 #175 / R27.50）：`ely-lok` 的输入车道合并被取代的 `Input::Visible`、悬停 `Mouse` 与 `Part`，只滚动的可见区同步移到图块之后的低优先级去抖队列；+282/−8（`view/lane.rs`、`render.rs`、`reveal.rs`、`tests/busy.rs`）。合并前核：合并不得越过点击、键入、命令与编辑的次序屏障；按 PERF-01/输入延迟实测；与 R27.50 的复现文稿一起验
   - 做法（2026-12-01）：读完整 diff（`lane.rs` +227、`render.rs`、`reveal.rs`、测试 `busy.rs`），不改 `build.rs`、清单与脚本；本地以合并提交并入（未推，过审后推）。同批里被取代的 `visible`、悬停移动、切表合并为最后一个；表内滚动的可见区同步推到滚动停 150 ms 后、排在图块之后，缩放、长出文档边界、重新显示与编辑、命令、翻页键前仍即时同步。同一重表实测：滚轮 30 格不再排 `visible` 输入（最长等待 1437 ms → 0），推后的同步跑两次，等 164、297 ms；切表不变。本机 ely-lok（带 view）630 项全过（含 PR 的 `scrolling_inside_a_sheet_defers_visible_while_zoom_and_hide_stay_eager` 与合并的单测），clippy、check.sh、panics.py 过
   - 第 1 轮打回（4 项，`tasks/reviews/R27.60-r1.md`）。前三项都出在 PR 的推后同步（第二条队列、纪元、150 ms 定时）：它让可见区与翻页键、切表、改窗口大小的先后乱了。修法改为只合并：同一批里被后来者取代的 `visible` 与悬停移动丢掉，其余任何输入（键、按下、切表、命令、编辑）都是界线，界线前的保留；切表不合并；不推后、不另开队列（`render.rs`、`reveal.rs` 回到 main，PR 的推后测试随之去掉；`lane.rs` 只加 `coalesce` 与其单测）。PR 仍以合并提交并入，本修另一提交在其上。第 4 项：7877 本次 SSH 横幅即断，连不上，留待 R27.1；本机（7888 即本机）以带 `frames` 特性的调试构建重量（gpui 的帧日志）：滚轮 30 格，main 排 31 个输入、最长等 1292 ms、新视野的末块图 3.17 s 到，本修 16 个、最长 48 ms、1.80 s；ely-lok（带 view）628 项全过（PR 的推后测试与其两项单测去掉、加 `coalesce` 一项）；切 S2、S1 的末块图 main 0.45、0.97 s，本修 0.47、0.86 s；两者界面帧不断（画一帧最长 17.8、18.6 ms，脏到上屏最长 32 ms，输入到下一帧 16 ms）。黑屏三候选：界面线程等内核——否，整个过程帧照常上屏、等画 ≤14 ms；切表重画全部图块——否，每次 18 块即一屏；渲染器失效（WARP、BasicRender）——本机有独显，未能触发，0.1.18 已按补丁 0015 把 BasicRender 认作软件渲染并降动效；黑屏在本机未复现，信息不足，记在此。另记：调试构建每帧约 15 ms，超过 8.3 ms；发布构建的帧时间由发布门的 PERF 基准量
@@ -1808,8 +1809,26 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.99 #199 ElyDoc 粘贴（报告者 xuyili-afk，2026-12-02T10:17Z，参考 Word）：(1) 粘贴菜单加“只保留文本”，只贴文字、沿用光标处格式，普通粘贴不变（现无此项：`ely_lok::commands` 只有 ElyTable 的 `paste.values` 等；内核有 `.uno:PasteUnformatted`，查 LOK 下可用否，文案交 writer，八语）；(2) ElyDoc 内复制再粘贴回 ElyDoc 多出原文没有的换行：先复现（段内文字、整段、跨段；Ely 的富剪贴板 `ely_platform::clipboard` 写回的 HTML 与纯文本谁被取用），找根因修，配带内核测试；回复并关闭 #199（§ ElyDoc 编辑，F 组）
 - [ ] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
-- [ ] R27.107 #200 ElyMail SMTP 发信失败（报告者 Intrimrcx，2026-12-03T04:20Z，附图为账户设置）：报“SMTP 发信连接失败，unparseable smtp reply”。先读附图定服务商、端口与加密（465 隐式 TLS 还是 587 STARTTLS）；查 mail-send 何时报 unparseable reply（以明文读 TLS 握手、或读到非 SMTP 的问候）；用 `ely-mail-fake` 复现端口与加密不配的情形，修根因（端口与加密的配对、错误提示），配测试；回复并关闭 #200（§ ElyMail，F 组）
+- [!] R27.107 #200 ElyMail SMTP 发信失败（报告者 Intrimrcx，2026-12-03T04:20Z，附图为账户设置）：报“SMTP 发信连接失败，unparseable smtp reply”。先读附图定服务商、端口与加密（465 隐式 TLS 还是 587 STARTTLS）；查 mail-send 何时报 unparseable reply（以明文读 TLS 握手、或读到非 SMTP 的问候）；用 `ely-mail-fake` 复现端口与加密不配的情形，修根因（端口与加密的配对、错误提示），配测试；回复并关闭 #200（§ ElyMail，F 组）
   - 扫描（08:14Z）：新议题 #200（R27.107）；#179（R27.59）与 #181（R27.61）由作者 xiunlee 于 04:38Z 自行关闭，R27.59 不再合并、R27.61 仍待用户定；#182 新留言来自维护者账号，非报告者；报告者无新回复；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
+  - 扫描（12:25Z）：无新议题、新 PR 与报告者留言（只有 #171–#174 的合并）；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
+  - 查得：附图为 Microsoft（OAuth）账号，收信已登录，发信报 `Unparseable SMTP reply`。mail-send 在读到连接关闭（0 字节）时也报此错，不只是回复无法解析。本机直连 smtp.office365.com:587 有正常问候；伪造令牌的 XOAUTH2（含 3388 字符的长行）得到可解析的 `535 5.7.3`。推断：报告者的连接在服务器回应前被关闭，常见于屏蔽发信端口的代理（收信 993 照常）。根因未在报告者网络上证实
+  - 改：`smtp.rs` 的 `Ends` 记下对端关闭；关闭（含 TLS 的提前 EOF）报 `Error::Closed(阶段)`，不再是“读不懂回复”；STARTTLS 由引擎自发（mail-send 的只收 `TcpStream`）。界面 `mail.error.closed` 写出阶段与代理（writer 文案，八种语言），新阶段名 `mail.stage.tls`；发件箱把 `Closed` 当作连不上，稍后重试
+  - 测试：`ely-mail-engine` 的 `a_connection_closed_before_the_greeting_says_so`、`a_connection_closed_at_xoauth2_says_so`、`a_greeting_that_is_not_smtp_is_unreadable_not_closed`；ElyMail 的 `a_closed_connection_names_its_step_and_the_proxy`。本机：ely-mail-engine 364、ely-mail 179 全过
+  - 第 1 轮 FAIL 四项：QUIT 后断开仍报读不懂（`quit` 改走 `lost`）；TLS 握手中断开报 TLS 失败（`net::tls` 与 `failed` 把提前 EOF、重置、中止都归 `Closed`，发件箱的已发送副本也稍后重试）；STARTTLS 命令与握手分两份 60 秒（合为一份）；缺加密方式不符的测试（补 STARTTLS 连隐式 TLS 等问候超时、隐式 TLS 连 STARTTLS 握手失败）。本机：ely-mail-engine 368、ely-mail 179 全过；Omarchy：695 全过
+  - 第 2 轮 FAIL 三项，第二次打回，先问顾问 (b)：两轮同类遗漏的根因是每个读点自选映射（`failed` 看不到关闭、`lost` 看得到）；改为只有一个映射 `lost`（内部 `mapped`），全部读点经它。处理：
+    - 记录补全：账号类型 Microsoft 的对话框只有地址一栏（`add_view.rs` 的 `add_fields`），服务器、端口、加密不可改，取预设 `kinds.rs:93`：smtp.office365.com:587、STARTTLS、XOAUTH2；本机探测为直连（无代理）587，STARTTLS 后 AUTH XOAUTH2
+    - DATA 结束符之后、接受回复之前断开：经 `lost` 报关闭，仍为 `Error::Unsure`（不自动重发）；结束符写出时的重置同样（`flush` 的 IO 错误）。测试 `a_connection_closed_before_acceptance_is_unsure_and_says_closed`
+    - 重发类别：MAIL、RCPT、DATA 时断开原为 `Protocol`（失败），现为 `Closed`（稍后重试）；结束符之后全为 `Unsure`，`quit` 另起且只记日志（`account.rs:165`），不会重发已发出的信。测试 `a_connection_closed_at_mail_from_is_closed_and_retried`
+    - 文案：`mail.error.closed` 是片段，用于“发信服务器：{result}”与同步失败行，不能写“保留了什么”；发件箱不显示它（发件箱的 toast 为 `mail.outbox.offline`，已写明信留在发件箱），此半条不改。对话框检查失败且不能“添加用于收信”时，新加一行 `mail.add.not_added`（writer）：账号未添加、所填留在对话框、按 {action} 重试；超时与断开同用
+    - 不宣称修好根因：报错如今说出发生了什么；代理之说仍未证实。IMAP、POP 的读不扩到 `Closed`
+  - 第 3 轮 FAIL 两项：
+    - 重新登录已有账号失败时说“账号未添加、所填保留”，不实：重新登录时改为 `mail.add.again_failed`（writer：登录未完成，账号保留之前的登录，按 {action} 重试）；测试 `an_account_refused_only_for_sending_is_kept_for_receiving` 核重新登录只见此行
+    - 登录后在 MAIL FROM 断开，发件箱 toast 仍说“没连上服务器”：`mail.outbox.offline` 由 writer 重写为“暂未发送：{error}……”，连不上、超时、断开同用；`say` 改为 pub 以测；测试 `a_connection_closed_while_sending_waits_and_says_so`
+    - 测时发现第一轮的 `mail.error.closed`、`mail.stage.tls` 在八种语言里各多了一份（第 3 轮时测试仍过，此后出现，来源未查明），已删重复，ely-ui 的 i18n 测试重新全过
+  - 本机：ely-mail-engine 370、ely-mail 180、ely-ui i18n 29 全过；Omarchy：698 全过
+  - 第 4 轮 FAIL 一项：发件箱把失败原因以引擎的英文存下，中文界面的 toast 与等待行里原因是英文。改：`outbox::landing` 收一个说明函数，应用传 `add_view::failure`（与添加账号对话框同一套译文），等待与失败的原因按界面语言存与显示；纯逻辑测试传 `Error::to_string`。测试 `a_connection_closed_while_sending_waits_and_says_so` 改为中文界面，原因为中文、无拉丁字母
+  - 第 5 轮 FAIL，五轮已满，标 [!]。未解决：(1) DATA 结束符之后、接受回复之前断开时，原因在引擎里先变成英文装进 `Error::Unsure`，中文界面的 toast 与发件箱行仍为英文（`smtp.rs` 约 165 行、`outbox.rs` 约 319 行、`outbox_list.rs` 约 53 行）；(2) 原因按当时的界面语言存进发件箱，换语言重启后旧行仍是原语言，须存错误种类与阶段、显示时再译（`store/outbox.rs` 约 225 行）。#200 未回复、未关闭：报错已改为说出断开与阶段，代理之说未证实
 - [ ] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审

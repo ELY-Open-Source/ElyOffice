@@ -84,6 +84,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("mail.add.save", "Ajouter le compte"),
     ("mail.add.save_receiving", "Ajouter pour recevoir"),
     ("mail.add.receiving_only", "Vous pouvez l’ajouter pour recevoir ; l’envoi échouera tant que le serveur sortant refuse la connexion."),
+    ("mail.add.not_added", "Le compte n’a pas été ajouté. Vos saisies restent dans cette boîte de dialogue. Choisissez « {action} » pour réessayer."),
+    ("mail.add.again_failed", "La connexion ne s’est pas terminée. Le compte conserve sa connexion précédente. Choisissez « {action} » pour réessayer."),
     ("mail.add.signing", "Terminez la connexion dans votre navigateur."),
     ("mail.add.checking", "Vérification des deux serveurs…"),
     ("mail.add.saving", "Enregistrement…"),

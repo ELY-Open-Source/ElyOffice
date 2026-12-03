@@ -5,6 +5,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mail.stage.connecting", "接続"),
     ("mail.stage.proxy", "プロキシ経由の接続"),
     ("mail.stage.greeting_wait", "あいさつの待機"),
+    ("mail.stage.tls", "安全な接続の確立"),
+    ("mail.error.closed", "{detail}中、サーバーが応答する前に接続が閉じられました。プロキシ経由の場合、プロキシがこのサーバーのポートを遮断している可能性があります。別の経路を試すか、プロキシをオフにしてください"),
     ("mail.stage.greeting", "サーバーとのあいさつ"),
     ("mail.stage.login", "ログイン"),
     ("mail.stage.logout", "ログアウト"),

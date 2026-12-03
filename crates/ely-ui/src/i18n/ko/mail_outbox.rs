@@ -27,7 +27,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("mail.outbox.forget", "제거"),
     ("mail.outbox.file_again", "사본 다시 저장"),
     ("mail.outbox.sent", "서버가 메시지를 받았습니다"),
-    ("mail.outbox.offline", "서버에 연결하지 못했습니다. 메시지는 보낼 편지함에서 기다리며 다음 동기화 때나 그곳에서 다시 시도를 고를 때 다시 시도합니다. 그곳에서 취소할 수 있습니다."),
+    ("mail.outbox.offline", "아직 전송되지 않음: {error}. 메시지는 보낼 편지함에서 대기하며 다음 동기화 시 또는 보낼 편지함에서 “다시 시도”를 선택할 때 다시 시도됩니다. 보낼 편지함에서 취소할 수 있습니다."),
     ("mail.outbox.failed_toast", "보내지 못했습니다: {error}. 메시지는 보낼 편지함에 남습니다."),
     ("mail.outbox.unsure_toast", "서버에 메시지가 있을 수 있지만 확인해 주지 않았습니다: {error}. 저절로 다시 보내지 않으니 보낼 편지함을 보십시오."),
     ("mail.outbox.unfiled_toast", "보냈지만 보낸 편지함에 사본을 저장하지 못했습니다: {error}. 사본만 다시 시도합니다."),

@@ -7,9 +7,21 @@ use crate::mail::text;
 
 /// The server went quiet during `stage`, in the reader's words.
 pub fn quiet(stage: Stage, cx: &App) -> SharedString {
-    let key = match stage {
-        // Behind a proxy this is the step that stalls.
-        Stage::StartingTls => return text(cx, "mail.error.timeout_tls", &[]),
+    // Behind a proxy this is the step that stalls.
+    if stage == Stage::StartingTls {
+        return text(cx, "mail.error.timeout_tls", &[]);
+    }
+    text(cx, "mail.error.timeout", &[("detail", &text(cx, step(stage), &[]))])
+}
+
+/// The connection closed during `stage`, in the reader's words.
+pub fn closed(stage: Stage, cx: &App) -> SharedString {
+    text(cx, "mail.error.closed", &[("detail", &text(cx, step(stage), &[]))])
+}
+
+fn step(stage: Stage) -> &'static str {
+    match stage {
+        Stage::StartingTls => "mail.stage.tls",
         Stage::Connecting => "mail.stage.connecting",
         Stage::ConnectingThroughProxy => "mail.stage.proxy",
         Stage::WaitingForGreeting => "mail.stage.greeting_wait",
@@ -42,6 +54,5 @@ pub fn quiet(stage: Stage, cx: &App) -> SharedString {
         Stage::ListingMessages => "mail.stage.list",
         Stage::FetchingMessage => "mail.stage.fetch_one",
         Stage::DeletingMessage => "mail.stage.delete_one",
-    };
-    text(cx, "mail.error.timeout", &[("detail", &text(cx, key, &[]))])
+    }
 }

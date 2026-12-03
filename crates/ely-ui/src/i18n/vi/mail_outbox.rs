@@ -27,7 +27,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("mail.outbox.forget", "Gỡ"),
     ("mail.outbox.file_again", "Lưu lại bản sao"),
     ("mail.outbox.sent", "Máy chủ đã nhận thư"),
-    ("mail.outbox.offline", "Không kết nối được máy chủ. Thư đợi trong Hộp thư đi và sẽ được thử lại ở lần đồng bộ tới, hoặc khi bạn chọn Thử lại ở đó. Có thể hủy thư ở đó."),
+    ("mail.outbox.offline", "Chưa gửi: {error}. Thư đang chờ trong Hộp thư đi và sẽ được thử gửi lại vào lần đồng bộ tiếp theo hoặc khi chọn “Thử lại” tại đó. Có thể hủy gửi tại đó."),
     ("mail.outbox.failed_toast", "Chưa gửi: {error}. Thư vẫn ở trong Hộp thư đi."),
     ("mail.outbox.unsure_toast", "Máy chủ có thể đã có thư nhưng không xác nhận: {error}. Thư không được tự gửi lại; hãy xem Hộp thư đi."),
     ("mail.outbox.unfiled_toast", "Đã gửi, nhưng bản sao chưa được lưu vào Thư đã gửi: {error}. Chỉ bản sao được thử lại."),

@@ -132,7 +132,7 @@ impl Mail {
             .children(kinds)
             .children(unavailable.map(|words| InlineMessage::new(Severity::Danger, words)))
             .children(fields)
-            .children(status(adding, cx))
+            .children(status(adding, &go_label, cx))
             .action(move |close| {
                 Button::new("mail-add-cancel", cancel)
                     .on_click(move |_, window, cx| close(window, cx))
@@ -258,7 +258,7 @@ impl Mail {
 }
 
 /// Each server's answer, or what is under way.
-fn status(adding: &Adding, cx: &App) -> Option<AnyElement> {
+fn status(adding: &Adding, action: &str, cx: &App) -> Option<AnyElement> {
     let line =
         |severity, words: SharedString| InlineMessage::new(severity, words).into_any_element();
     let said = |key: &str, result: &ely_mail_engine::Result<()>| match result {
@@ -285,6 +285,11 @@ fn status(adding: &Adding, cx: &App) -> Option<AnyElement> {
             .child(said("mail.check.outgoing", &checked.outgoing))
             .children(advice(adding.kind, checked).map(|key| line(Severity::Info, text(cx, key, &[]))))
             .children(adding.receiving().then(|| line(Severity::Warning, text(cx, "mail.add.receiving_only", &[]))))
+            // Nothing saved; entries stay or the account is unchanged.
+            .children((!checked.passed() && !adding.receiving()).then(|| {
+                let key = if adding.again.is_some() { "mail.add.again_failed" } else { "mail.add.not_added" };
+                line(Severity::Info, text(cx, key, &[("action", action)]))
+            }))
             .into_any_element(),
     })
 }
@@ -317,6 +322,7 @@ pub fn failure(error: &Error, cx: &App) -> SharedString {
         Error::Server(detail) => ("mail.error.server", detail.clone()),
         Error::Protocol(detail) => ("mail.error.protocol", detail.clone()),
         Error::Timeout(stage) => return crate::stage::quiet(*stage, cx),
+        Error::Closed(stage) => return crate::stage::closed(*stage, cx),
         Error::Vault(detail) => ("mail.error.vault", detail.clone()),
         Error::Store(detail) => ("mail.error.local", detail.clone()),
         Error::SignIn(detail) => ("mail.error.sign_in", detail.clone()),

@@ -95,6 +95,22 @@ fn a_quiet_server_is_named_in_the_readers_language() {
 }
 
 #[test]
+fn a_closed_connection_names_its_step_and_the_proxy() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (_, cx) = window(&mut cx, dir.path(), Keys::default());
+    let said = |cx: &mut gpui::VisualTestContext, stage| cx.update(|_, app| failure(&Error::Closed(stage), app));
+    let step = |cx: &mut gpui::VisualTestContext, key| cx.update(|_, app| crate::mail::text(app, key, &[]));
+    for (stage, key) in [(Stage::WaitingForGreeting, "mail.stage.greeting_wait"), (Stage::StartingTls, "mail.stage.tls")] {
+        let (words, name) = (said(cx, stage), step(cx, key));
+        assert!(words.contains(name.as_ref()) && words.contains("proxy"), "{words}");
+    }
+    cx.update(|_, app| ely_ui::i18n::install_as("zh-CN", app));
+    let words = said(cx, Stage::WaitingForGreeting);
+    assert!(words.contains("等待服务器问候") && words.contains("代理"), "{words}");
+}
+
+#[test]
 fn outlooks_held_account_says_what_to_do() {
     let dir = tempfile::tempdir().unwrap();
     let mut cx = TestAppContext::single();

@@ -42,7 +42,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mail.outbox.quit.title", "Mit nicht gesendeten E-Mails beenden?"),
     ("mail.outbox.quit.sending", "Eine wird gerade gesendet; beim Beenden kann ihr Ergebnis unbekannt bleiben."),
     ("mail.outbox.quit.go", "Beenden"),
-    ("mail.outbox.offline", "Der Server war nicht erreichbar. Die Nachricht wartet im Postausgang und wird bei der nächsten Synchronisierung erneut versucht oder wenn Sie dort „Erneut versuchen“ wählen. Dort lässt sie sich auch abbrechen."),
+    ("mail.outbox.offline", "Noch nicht gesendet: {error}. Die Nachricht wartet im Postausgang. Der Versand wird bei der nächsten Synchronisierung oder über „Erneut versuchen“ dort erneut versucht. Er kann dort abgebrochen werden."),
     ("mail.outbox.unsure_toast", "Der Server hat die Nachricht vielleicht, hat sie aber nicht bestätigt: {error}. Sie wird nicht von selbst erneut gesendet; siehe Postausgang."),
     ("mail.outbox.quit.message", "{n} Nachrichten im Postausgang sind noch nicht erledigt. ElyMail sendet sie nach dem Beenden nicht; beim nächsten Öffnen versucht es sie erneut."),
     ("mail.outbox.quit.message.one", "Eine Nachricht im Postausgang ist noch nicht erledigt. ElyMail sendet sie nach dem Beenden nicht; beim nächsten Öffnen versucht es sie erneut."),

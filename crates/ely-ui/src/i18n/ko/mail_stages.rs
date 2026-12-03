@@ -5,6 +5,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("mail.stage.connecting", "연결"),
     ("mail.stage.proxy", "프록시를 통한 연결"),
     ("mail.stage.greeting_wait", "인사말 대기"),
+    ("mail.stage.tls", "보안 연결 시작"),
+    ("mail.error.closed", "{detail} 중 서버가 응답하기 전에 연결이 닫혔습니다. 프록시를 거치는 경우 프록시가 이 서버의 포트를 차단할 수 있습니다. 다른 경로를 시도하거나 프록시를 끄세요"),
     ("mail.stage.greeting", "서버와 인사"),
     ("mail.stage.login", "로그인"),
     ("mail.stage.logout", "로그아웃"),

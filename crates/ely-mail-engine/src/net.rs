@@ -76,12 +76,21 @@ pub(crate) async fn tcp(server: &Server) -> Result<TcpStream> {
     Ok(stream)
 }
 
+/// The peer hung up: early EOF, reset or abort.
+pub(crate) fn dropped(err: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{ConnectionAborted, ConnectionReset, UnexpectedEof};
+    matches!(err.kind(), UnexpectedEof | ConnectionReset | ConnectionAborted)
+}
+
 pub(crate) async fn tls(tcp: TcpStream, server: &Server, tls: &TlsConnector) -> Result<Stream> {
     let name = ServerName::try_from(server.host.clone())
         .map_err(|err| Error::Tls(format!("{}: {err}", server.host)))?;
     let stream = within(Stage::StartingTls, tls.connect(name, tcp))
         .await?
-        .map_err(|err| Error::Tls(err.to_string()))?;
+        .map_err(|err| match dropped(&err) {
+            true => Error::Closed(Stage::StartingTls),
+            false => Error::Tls(err.to_string()),
+        })?;
     log::info!("mail: TLS with {}:{}", server.host, server.port);
     Ok(stream)
 }

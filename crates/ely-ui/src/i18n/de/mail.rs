@@ -84,6 +84,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mail.add.save", "Konto hinzufügen"),
     ("mail.add.save_receiving", "Für Empfang hinzufügen"),
     ("mail.add.receiving_only", "Sie können das Konto für Empfang hinzufügen; Senden schlägt fehl, bis der Postausgangsserver die Anmeldung annimmt."),
+    ("mail.add.not_added", "Das Konto wurde nicht hinzugefügt. Ihre Eingaben bleiben in diesem Dialog erhalten. Wählen Sie „{action}“, um es erneut zu versuchen."),
+    ("mail.add.again_failed", "Die Anmeldung wurde nicht abgeschlossen. Das Konto behält seine bisherige Anmeldung. Wählen Sie „{action}“, um es erneut zu versuchen."),
     ("mail.add.signing", "Schließen Sie die Anmeldung im Browser ab."),
     ("mail.add.checking", "Beide Server werden geprüft…"),
     ("mail.add.saving", "Wird gespeichert…"),

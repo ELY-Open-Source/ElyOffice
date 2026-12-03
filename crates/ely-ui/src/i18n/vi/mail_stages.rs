@@ -5,6 +5,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("mail.stage.connecting", "kết nối"),
     ("mail.stage.proxy", "kết nối qua proxy"),
     ("mail.stage.greeting_wait", "đợi lời chào"),
+    ("mail.stage.tls", "bắt đầu kết nối an toàn"),
+    ("mail.error.closed", "kết nối đã đóng khi {detail}, trước khi máy chủ phản hồi. Nếu đi qua proxy, proxy có thể chặn cổng của máy chủ này: thử tuyến khác hoặc tắt proxy"),
     ("mail.stage.greeting", "chào máy chủ"),
     ("mail.stage.login", "đăng nhập"),
     ("mail.stage.logout", "đăng xuất"),

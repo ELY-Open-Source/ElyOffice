@@ -84,6 +84,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("mail.add.save", "계정 추가"),
     ("mail.add.save_receiving", "수신용으로 추가"),
     ("mail.add.receiving_only", "수신용으로 계정을 추가할 수 있습니다. 보내는 서버가 로그인을 허용할 때까지 발신은 실패합니다."),
+    ("mail.add.not_added", "계정이 추가되지 않았습니다. 입력한 내용은 이 대화 상자에 유지됩니다. 다시 시도하려면 “{action}” 버튼을 선택하세요."),
+    ("mail.add.again_failed", "로그인이 완료되지 않았습니다. 계정은 이전 로그인을 유지합니다. 다시 시도하려면 “{action}” 버튼을 선택하세요."),
     ("mail.add.signing", "브라우저에서 로그인을 마치십시오."),
     ("mail.add.checking", "두 서버를 확인하는 중…"),
     ("mail.add.saving", "저장 중…"),

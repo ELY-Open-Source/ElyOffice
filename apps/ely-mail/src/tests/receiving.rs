@@ -38,13 +38,16 @@ fn only_a_refused_outgoing_login_offers_receiving() {
     let unreachable = || Error::Connect(io::Error::from(io::ErrorKind::ConnectionRefused));
     for locale in ["en-US", "zh-CN"] {
         cx.update(|_, app| ely_ui::i18n::install_as(locale, app));
-        let cases: [(Option<Error>, Option<Error>, bool); 4] = [
+        let closed = || Error::Closed(ely_mail_engine::Stage::WaitingForGreeting);
+        let cases: [(Option<Error>, Option<Error>, bool); 5] = [
             (None, Some(refused()), true),
             (None, Some(unreachable()), false),
+            (None, Some(closed()), false),
             (Some(refused()), Some(refused()), false),
             (None, None, false),
         ];
         for (incoming, outgoing, offered) in cases {
+            let failed = incoming.is_some() || outgoing.is_some();
             let case = format!("{locale} {incoming:?} {outgoing:?}");
             adding(&mail, Kind::Microsoft, cx);
             checked(&mail, (incoming, outgoing), cx);
@@ -59,6 +62,12 @@ fn only_a_refused_outgoing_login_offers_receiving() {
             };
             assert_eq!(said("mail.add.save_receiving"), offered, "{case}: the button");
             assert_eq!(said("mail.add.receiving_only"), offered, "{case}: the line");
+            // A failed check names what stays and the button.
+            let unsaved = cx.update(|_, app| {
+                let action = crate::mail::text(app, "mail.add.sign_in", &[("method", &crate::view::auth(ely_mail_engine::Auth::Microsoft, app))]);
+                crate::mail::text(app, "mail.add.not_added", &[("action", &action)])
+            });
+            assert_eq!(laid.saw(&unsaved), failed && !offered, "{case}: not added");
             cx.update(|_, app| mail.update(app, |mail, cx| mail.close_adding(cx)));
         }
     }
@@ -93,6 +102,13 @@ fn an_account_refused_only_for_sending_is_kept_for_receiving() {
     }
     let button = cx.update(|_, app| crate::mail::text(app, "mail.add.save_receiving", &[]));
     assert!(!laid.saw(&button), "no receiving button when signing in again");
+    // The old account stands; there are no entries to keep.
+    let (kept, entries) = cx.update(|_, app| {
+        let action = crate::mail::text(app, "mail.add.sign_in", &[("method", &crate::view::auth(ely_mail_engine::Auth::Microsoft, app))]);
+        let words = |key| crate::mail::text(app, key, &[("action", &action)]);
+        (words("mail.add.again_failed"), words("mail.add.not_added"))
+    });
+    assert!(laid.saw(&kept) && !laid.saw(&entries), "signing in again names the old account");
     cx.update(|_, app| mail.update(app, |mail, cx| mail.save(cx)));
     assert_eq!(step_words(&mail, cx), "checked", "signing in again waits");
 }

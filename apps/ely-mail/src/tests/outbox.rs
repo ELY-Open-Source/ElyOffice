@@ -18,7 +18,7 @@ use crate::{
     boxes::Open,
     mail::Mail,
     mail::text,
-    outbox::{copies, filed, landing, say_filed},
+    outbox::{copies, filed, landing, say, say_filed},
     outbox_list::{Act, acts, key, state},
 };
 mod steps;
@@ -225,34 +225,34 @@ fn a_message_over_the_known_limit_warns() {
 
 #[test]
 fn sends_and_copies_end_in_the_right_state() {
-    let accepted = landing(Ok(Ok(Some(5))), true);
+    let accepted = landing(Ok(Ok(Some(5))), true, Error::to_string);
     assert!(matches!(
         accepted,
         (Landing::Accepted { file: true }, Some(Some(5)))
     ));
     let offline = Error::Connect(std::io::ErrorKind::ConnectionRefused.into());
     assert!(matches!(
-        landing(Ok(Err(offline)), true).0,
+        landing(Ok(Err(offline)), true, Error::to_string).0,
         Landing::Waiting(_)
     ));
     let slow = Error::Timeout(ely_mail_engine::Stage::Connecting);
     assert!(matches!(
-        landing(Ok(Err(slow)), true).0,
+        landing(Ok(Err(slow)), true, Error::to_string).0,
         Landing::Waiting(_)
     ));
     let lost = Error::Unsure("no answer".into());
-    assert!(matches!(landing(Ok(Err(lost)), true).0, Landing::Unsure(_)));
+    assert!(matches!(landing(Ok(Err(lost)), true, Error::to_string).0, Landing::Unsure(_)));
     let refused = Error::Server("550 no".into());
     assert!(matches!(
-        landing(Ok(Err(refused)), true).0,
+        landing(Ok(Err(refused)), true, Error::to_string).0,
         Landing::Failed(_)
     ));
     let large = Error::TooLarge { size: 9, limit: 4 };
     assert!(matches!(
-        landing(Ok(Err(large)), false),
+        landing(Ok(Err(large)), false, Error::to_string),
         (Landing::Failed(_), Some(Some(4)))
     ));
-    let broke = landing(Err("a mail task failed".into()), true);
+    let broke = landing(Err("a mail task failed".into()), true, Error::to_string);
     assert!(matches!(broke.0, Landing::Unsure(_)), "it may have gone");
     assert!(matches!(filed(Ok(Ok(()))), Filed::Done));
     let offline = Error::Connect(std::io::ErrorKind::ConnectionRefused.into());
@@ -339,4 +339,22 @@ x"
         ))
     );
     assert_eq!(say_filed(&Filed::Later("refused".into()), true), None);
+}
+
+#[test]
+fn a_connection_closed_while_sending_waits_and_says_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (_, cx) = window(&mut cx, dir.path(), Keys::default());
+    cx.update(|_, app| ely_ui::i18n::install_as("zh-CN", app));
+    let closed = Error::Closed(ely_mail_engine::Stage::Sending);
+    let (waiting, shown) = cx.update(|_, app| {
+        let (waiting, _) = landing(Ok(Err(closed)), false, |error| crate::add_view::failure(error, app).to_string());
+        let (key, _, error) = say(&waiting, false).expect("the first try speaks");
+        (waiting, text(app, key, &[("error", &error)]))
+    });
+    assert!(matches!(&waiting, Landing::Waiting(_)), "a close waits for a retry");
+    // The reason reads in the reader's language too.
+    assert!(shown.contains("发送时") && !shown.chars().any(|c| c.is_ascii_alphabetic()), "{shown}");
+    assert_eq!(say(&waiting, true), None, "retries keep quiet");
 }

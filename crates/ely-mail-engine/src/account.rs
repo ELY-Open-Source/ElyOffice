@@ -214,7 +214,7 @@ fn logged(err: &Error) -> String {
             None => "login refused".into(),
         },
         Error::Connect(err) => format!("cannot connect, {:?}", err.kind()),
-        Error::Timeout(_) | Error::Unsupported(_) | Error::Unavailable(_) => err.to_string(),
+        Error::Timeout(_) | Error::Closed(_) | Error::Unsupported(_) | Error::Unavailable(_) => err.to_string(),
         Error::Tls(_) => "TLS failed".into(),
         Error::Server(text) => match reply_code(text) {
             Some(code) => format!("server refused, code {code}"),

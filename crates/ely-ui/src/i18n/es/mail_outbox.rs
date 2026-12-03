@@ -50,7 +50,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.outbox.sent", "El servidor aceptó el mensaje"),
     (
         "mail.outbox.offline",
-        "No se pudo contactar con el servidor. El mensaje espera en la Bandeja de salida y se volverá a intentar en la próxima sincronización o cuando elija Reintentar allí. Allí también puede cancelarlo.",
+        "Aún no se envió: {error}. El mensaje espera en la Bandeja de salida y se volverá a intentar en la próxima sincronización o cuando elija “Reintentar” allí. Se puede cancelar allí.",
     ),
     (
         "mail.outbox.failed_toast",

@@ -42,7 +42,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("mail.outbox.quit.sending", "Un message est en cours d’envoi ; quitter peut laisser son résultat inconnu."),
     ("mail.outbox.quit.go", "Quitter"),
     ("mail.outbox.unsure_help", "Le serveur a peut-être ce message. ElyMail ne le renvoie pas de lui-même. Vérifiez Envoyés ou demandez à un destinataire, puis retirez-le ici ou renvoyez-le."),
-    ("mail.outbox.offline", "Le serveur n’a pas été joint. Le message attend dans la boîte d’envoi et est retenté à la prochaine synchronisation, ou quand vous y choisissez Réessayer. Il peut y être annulé."),
+    ("mail.outbox.offline", "Pas encore envoyé : {error}. Le message attend dans la Boîte d’envoi. Une nouvelle tentative aura lieu à la prochaine synchronisation ou lorsque vous choisissez « Réessayer » à cet endroit. Il peut y être annulé."),
     ("mail.outbox.unsure_toast", "Le serveur a peut-être le message mais ne l’a pas confirmé : {error}. Il n’est pas renvoyé de lui-même ; voir la boîte d’envoi."),
     ("mail.outbox.quit.message", "{n} messages de la boîte d’envoi ne sont pas terminés. ElyMail ne les envoie pas après sa fermeture ; il réessaie à sa prochaine ouverture."),
     ("mail.outbox.quit.message.one", "1 message de la boîte d’envoi n’est pas terminé. ElyMail ne l’envoie pas après sa fermeture ; il réessaie à sa prochaine ouverture."),
