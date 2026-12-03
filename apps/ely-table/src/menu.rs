@@ -12,7 +12,7 @@ use ely_lok::{
 use ely_office::menu::{self, Entry};
 use ely_ui::menu::Offer;
 use ely_office::prelude::*;
-use gpui::{App, Context, Entity, Pixels, Point};
+use gpui::{App, Context, Entity, Pixels, Point, TaskExt as _};
 
 use crate::book::Book;
 
@@ -57,6 +57,8 @@ pub enum Pick {
     Merge,
     Split,
     Freeze,
+    InsertLink,
+    InsertNote,
     Format,
     RowHeight,
     ColumnWidth,
@@ -103,6 +105,9 @@ const CELL: &[Entry<Pick>] = &[
     Entry::Row(Pick::Merge),
     Entry::Row(Pick::Split),
     Entry::Row(Pick::Freeze),
+    Entry::Line,
+    Entry::Row(Pick::InsertLink),
+    Entry::Row(Pick::InsertNote),
     Entry::Line,
     Entry::Row(Pick::Format),
 ];
@@ -159,6 +164,8 @@ impl menu::Pick for Pick {
             Pick::Merge => ("table.cells.merge", ".uno:MergeCells"),
             Pick::Split => ("table.cells.split", ".uno:SplitCell"),
             Pick::Freeze => ("table.cells.freeze", ".uno:FreezePanes"),
+            Pick::InsertLink => ("table.link.insert", ".uno:SetHyperlink"),
+            Pick::InsertNote => ("table.note.insert", ".uno:InsertAnnotation"),
             Pick::Format => ("table.menu.format", ".uno:FormatCellDialog"),
             Pick::RowHeight => ("table.cells.row_height", ".uno:RowHeight"),
             Pick::ColumnWidth => ("table.cells.column_width", ".uno:ColumnWidth"),
@@ -297,6 +304,16 @@ impl Book {
             Pick::PasteTranspose => return self.paste_only("paste.transpose", cx),
             Pick::Freeze => ("view.freeze", &[]),
             Pick::Merge => return self.merge(self.core.active(), cx),
+            Pick::InsertLink | Pick::InsertNote => {
+                // The row's click has no window; the dialog needs one.
+                return cx.spawn(async move |this, cx| {
+                    ely_office::in_window(&this, cx, |book, window, cx| match pick {
+                        Pick::InsertLink => book.ask_link(window, cx),
+                        _ => book.ask_note(window, cx),
+                    })
+                })
+                .detach_and_log_err(cx);
+            }
             Pick::RowHeight => return self.ask_size(false, cx),
             Pick::ColumnWidth => return self.ask_size(true, cx),
             Pick::Format => {

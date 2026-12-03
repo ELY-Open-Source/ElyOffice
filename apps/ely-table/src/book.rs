@@ -168,6 +168,9 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, context),
         KeyBinding::new(secondary!("shift-u"), crate::bars::ToggleFormulaBar, context),
         KeyBinding::new(secondary!("`"), crate::view::ToggleFormulas, context),
+        KeyBinding::new(secondary!("k"), crate::annotate::InsertLink, context),
+        KeyBinding::new("alt-shift-right", crate::annotate::GroupOutline, context),
+        KeyBinding::new("alt-shift-left", crate::annotate::UngroupOutline, context),
     ]);
     crate::bars::bind_keys(cx);
     ely_office::bind_zoom_keys(cx);
@@ -460,7 +463,7 @@ impl Render for Book {
         let root = Self::bind_zoom(crate::cells::bind(crate::sheets::bind(root, cx), cx), cx);
         let root = Self::bind_undo(root, cx);
         let root = crate::data::bind(crate::formulas::bind(root, cx), cx);
-        let root = crate::page::bind(crate::protect::bind(crate::view::bind(root, cx), cx), cx);
+        let root = crate::page::bind(crate::protect::bind(crate::annotate::bind(crate::view::bind(root, cx), cx), cx), cx);
         crate::analysis::bind(crate::rules::bind(root, cx), cx)
             .on_action(cx.listener(Self::on_print_selection))
             .on_action(cx.listener(Self::on_find))

@@ -176,6 +176,14 @@ pub enum Dialog {
         read: crate::cells::Seen,
         protecting: Box<crate::protect::Protecting>,
     },
+    Link {
+        tab: u64,
+        fields: Box<crate::annotate::LinkFields>,
+    },
+    Note {
+        tab: u64,
+        field: Entity<TextInput>,
+    },
 }
 
 impl Dialog {
@@ -201,7 +209,9 @@ impl Dialog {
             | Dialog::Chart { tab, .. }
             | Dialog::Export { tab, .. }
             | Dialog::Page { tab, .. }
-            | Dialog::Protect { tab, .. } => Some(*tab),
+            | Dialog::Protect { tab, .. }
+            | Dialog::Link { tab, .. }
+            | Dialog::Note { tab, .. } => Some(*tab),
             Dialog::RMacro(editor) => Some(editor.tab),
             Dialog::Import(_) => None,
         }
@@ -352,6 +362,12 @@ impl Book {
                 .into_any_element(),
             Dialog::Protect { protecting, .. } => {
                 crate::protect::protect_dialog(this, protecting, dismiss, cx).into_any_element()
+            }
+            Dialog::Link { fields, .. } => {
+                crate::annotate::link_dialog(this, fields, dismiss, cx).into_any_element()
+            }
+            Dialog::Note { field, .. } => {
+                crate::annotate::note_dialog(this, field, dismiss, cx).into_any_element()
             }
         };
         Some(element)

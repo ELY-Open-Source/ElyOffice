@@ -63,6 +63,8 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("table.data.paste_formats"), PasteFormats),
         MenuItem::action(label("table.data.paste_transpose"), PasteTranspose),
         MenuItem::separator(),
+        crate::annotate::outline_menu(cx),
+        MenuItem::separator(),
         MenuItem::action(label("table.rules.validation"), crate::rules::Validate),
         MenuItem::action(label("table.rules.unvalidate"), crate::rules::Unvalidate),
     ])

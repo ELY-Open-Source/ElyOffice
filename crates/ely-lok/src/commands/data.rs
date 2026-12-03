@@ -236,4 +236,9 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Rule")],
         Check::Undoable,
     ),
+    command("outline.group", ".uno:Group", &[], Check::Undoable),
+    command("outline.ungroup", ".uno:Ungroup", &[], Check::Undoable),
+    command("outline.show", ".uno:ShowDetail", &[], Check::Finished),
+    command("outline.hide", ".uno:HideDetail", &[], Check::Finished),
+    command("outline.clear", ".uno:ClearOutline", &[], Check::Undoable),
 ];
