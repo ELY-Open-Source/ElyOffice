@@ -45,16 +45,23 @@ impl Deck {
 
     /// Runs `id` only while the tab stands as `seen`.
     pub(crate) fn run_on_seen(&mut self, (tab, seen): (u64, Seen), id: &'static str, values: Vec<String>, cx: &mut Context<Self>) {
-        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<()> {
-            // A slide switch keeps the version; leaving ends text edits.
-            if worker.now(doc)? != seen.read || place(worker, doc)? != (seen.part, seen.marked) {
-                return Err(ely_lok::nothing(&format!("{id}: the deck changed under its dialog")));
+        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<std::io::Result<()>> {
+            // Reads stay inside: a failed read sends nothing.
+            let stands = |worker: &mut ely_lok::Worker| -> std::io::Result<()> {
+                // A slide switch keeps the version; leaving ends text edits.
+                if worker.now(doc)? != seen.read || place(worker, doc)? != (seen.part, seen.marked) {
+                    return Err(ely_lok::nothing(&format!("{id}: the deck changed under its dialog")));
+                }
+                Ok(())
+            };
+            if let Err(why) = stands(worker) {
+                return Ok(Err(why));
             }
             let values: Vec<&str> = values.iter().map(String::as_str).collect();
-            worker.run(doc, id, &values)
+            worker.run(doc, id, &values).map(Ok)
         };
-        let then = move |deck: &mut Self, done: std::io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
-            match done {
+        let then = move |deck: &mut Self, done: std::io::Result<std::io::Result<()>>, _: &mut Window, cx: &mut Context<Self>| {
+            match done.and_then(|inner| inner) {
                 Ok(()) => {}
                 Err(error) if ely_lok::is_nothing(&error) => {
                     log::warn!("show: tab {tab} changed under its {id} dialog; nothing written");
@@ -65,6 +72,6 @@ impl Deck {
             }
             deck.force_reread(tab, cx);
         };
-        self.write_in(tab, write, ely_office::wrote, then, cx);
+        self.write_in(tab, write, ely_office::wrote_checked, then, cx);
     }
 }

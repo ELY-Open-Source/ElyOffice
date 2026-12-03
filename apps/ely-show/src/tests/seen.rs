@@ -200,6 +200,26 @@ fn a_refused_table_is_no_edit_of_a_saved_deck() {
     assert_eq!(state(&cx), Some(SaveState::Saved));
 }
 
+#[test]
+fn a_failed_read_before_a_table_is_no_edit_of_a_saved_deck() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, _root, _)) = opened(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let id = cx.update(|app| deck.read(app).core.active()).expect("a tab");
+    update(&mut cx, &deck, |deck, cx| deck.ask_table(cx));
+    settle(&cx, |app| matches!(deck.read(app).dialog, Some(Dialog::Table { .. })));
+    let edits = |cx: &TestAppContext| cx.update(|app| deck.read(app).tab(id).map(|tab| (tab.view.read(app).edited(), tab.dirty(app))));
+    let before = edits(&cx);
+    assert_eq!(before.map(|(_, dirty)| dirty), Some(false), "clean before");
+    // The worker drops the document: the check's read fails.
+    kernel(&mut cx, &deck, |worker, doc| worker.close_doc(doc.clone()).expect("closes"));
+    update(&mut cx, &deck, |deck, cx| deck.table_asked(cx));
+    settle(&cx, |app| deck.read(app).dialog.is_none() && deck.read(app).tab(id).is_some_and(|tab| tab.view.read(app).settled()));
+    assert_eq!(edits(&cx), before, "a failed read is no edit");
+}
+
 /// The file's comment, on slide 2; its id.
 fn the_comment(cx: &mut TestAppContext, deck: &Entity<Deck>) -> String {
     let key = cx.update(|app| deck.read(app).active_tab().and_then(|tab| tab.extra.remarks.first()).map(|remark| (remark.id.clone(), remark.part)));
