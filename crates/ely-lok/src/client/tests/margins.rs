@@ -119,3 +119,34 @@ fn a_double_click_on_a_footnote_adds_no_footer() {
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
     assert!(!xml.contains("<style:footer>"), "the footnote keeps its own double click");
 }
+
+#[test]
+fn a_margin_click_beside_no_line_selects_nothing() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (margin, body) = (284 + 500, 284 + 1134);
+    let (_dir, mut worker, doc) = open(LINES_FODT);
+    // Far below the three lines, still inside the body's height.
+    click(&mut worker, &doc, margin, body + 6000);
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    assert_eq!(doc.selection_text(&mut worker).expect("the selection"), "", "no line is taken");
+}
+
+#[test]
+fn a_ctrl_double_click_in_the_margin_adds_no_header() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // vcl KEY_MOD1.
+    let (x, top, mod1) = (284 + 1134 + 500, 284 + 500, 0x2000);
+    let (dir, mut worker, doc) = open(LINES_FODT);
+    for (kind, count) in [(0, 1), (1, 1), (0, 2), (1, 2)] {
+        let event = Mouse { kind, x, y: top, count, buttons: 1, modifiers: mod1 };
+        worker.post_mouse(&doc, event).expect("the click posts");
+    }
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    assert!(!saved(&dir, &mut worker, &doc, "out.fodt").contains("<style:header>"), "a modified click keeps Writer's meaning");
+}

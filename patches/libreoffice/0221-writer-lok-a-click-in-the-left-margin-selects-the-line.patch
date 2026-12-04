@@ -11,7 +11,7 @@ line takes the break before it instead. Other clicks are unchanged.
 
 --- a/sw/source/uibase/docvw/edtwin.cxx
 +++ b/sw/source/uibase/docvw/edtwin.cxx
-@@ -3005,6 +3005,29 @@
+@@ -3005,6 +3005,33 @@
      g_bNoInterrupt = bTmpNoInterrupt;
  }
  
@@ -27,6 +27,10 @@ line takes the break before it instead. Other clicks are unchanged.
 +        return false;
 +    const Point aLine(rBody.Left(), rDocPos.Y());
 +    rSh.CallSetCursor(&aLine, false);
++    // Beside no line, the click goes on as any other.
++    const SwRect& rCursor = rSh.GetCharRect();
++    if (rDocPos.Y() < rCursor.Top() || rDocPos.Y() > rCursor.Bottom())
++        return false;
 +    rSh.LeftMargin(false, false);
 +    rSh.RightMargin(true, false);
 +    // A last line takes the paragraph end; Delete removes it.
@@ -41,7 +45,7 @@ line takes the break before it instead. Other clicks are unchanged.
  void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
  {
      SwWrtShell &rSh = m_rView.GetWrtShell();
-@@ -3391,6 +3414,12 @@
+@@ -3391,6 +3418,12 @@
              case MOUSE_LEFT + KEY_MOD1:
              case MOUSE_LEFT + KEY_MOD2:
              {

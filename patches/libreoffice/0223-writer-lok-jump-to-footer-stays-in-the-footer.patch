@@ -1,0 +1,33 @@
+From: Ely Office
+Subject: Writer LOK: Jump to Footer stays in the footer
+
+Ely inserts "3 / 12" into the footer through .uno:JumpToFooter
+(Ely R27.87, #194). From inside the footer the command jumps out to
+the end of the page, so a client already typing in the footer sent
+its fields into the body. In LOK a cursor already in the footer now
+stays there.
+
+--- a/sw/source/uibase/shells/txtcrsr.cxx
++++ b/sw/source/uibase/shells/txtcrsr.cxx
+@@ -19,6 +19,8 @@
+ 
+ #include <sal/config.h>
+ 
++#include <comphelper/lok.hxx>
++
+ #include <memory>
+ 
+ #include <sfx2/request.hxx>
+@@ -381,7 +383,11 @@
+         case FN_TO_FOOTER:
+             rSh.MoveCursor();
+             if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
+-                rSh.EndPg();
++            {
++                // Ely: in LOK, a cursor already in the footer stays.
++                if (!comphelper::LibreOfficeKit::isActive())
++                    rSh.EndPg();
++            }
+             else
+             {
+                 bool bMoved = rSh.GotoFooterText();

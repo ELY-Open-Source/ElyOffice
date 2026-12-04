@@ -11,7 +11,7 @@ already has one takes the click as before.
 
 --- a/sw/source/uibase/docvw/edtwin.cxx
 +++ b/sw/source/uibase/docvw/edtwin.cxx
-@@ -3028,6 +3028,31 @@
+@@ -3032,6 +3032,31 @@
      return true;
  }
  
@@ -43,12 +43,12 @@ already has one takes the click as before.
  void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
  {
      SwWrtShell &rSh = m_rView.GetWrtShell();
-@@ -3574,6 +3599,12 @@
+@@ -3578,6 +3603,12 @@
                      case 2:
                      {
                          g_bFrameDrag = false;
 +                        if (comphelper::LibreOfficeKit::isActive() && !bIsViewReadOnly
-+                            && lcl_EnterHeaderFooter(rSh, aDocPos))
++                            && !aMEvt.GetModifier() && lcl_EnterHeaderFooter(rSh, aDocPos))
 +                        {
 +                            g_bHoldSelection = true;
 +                            return;

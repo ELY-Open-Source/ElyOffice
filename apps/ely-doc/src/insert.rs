@@ -189,8 +189,12 @@ impl Docs {
             return self.no_document(cx);
         };
         log::info!("doc: inserts page of count in the footer");
+        // Turning an existing footer on again replaces its content.
+        let has_footer = tab.view.read(cx).state(".uno:SwPageFooterItem") == Some("true");
         let sent = tab.view.update(cx, |view, _| {
-            view.run("footer.on", &["true"])?;
+            if !has_footer {
+                view.run("footer.on", &["true"])?;
+            }
             view.run("footer.go", &[])?;
             view.run("field.page", &[])?;
             view.insert(" / ");
