@@ -1957,5 +1957,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - Omarchy 未测：其共享内核源码（`~/Documents/Github/ElyOffice/engines/lo-src`）有 37 个文件的未入库内核改动（vcl 字体等，2026-12-03 19:22 写入），不在补丁序列里、不属本条，未动；`build-libreoffice.sh` 在应用补丁前即停（“matches no prefix”），内核未变。该批改动归属查明前，Omarchy 带 0217 的测试挪到 R27.1（发布前各机重建共享引擎）
   - 扫描（04:13Z）：新议题 #202（R27.119）；#186、#144 已关（#186 的留言记在 R27.72 下；#144 的 7400124817 为第三方 Jacinth08，不属判定）；无新 PR，#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：45f3b2c7、decab975 的 `pr` 败于 check.sh（`crates/ely-office/src/lok.rs`、`open.rs` 504 行，注释超长），a80d3ec9 起 `pr` 与 CodeQL 皆 success，HEAD 26f6cd09 为绿；失败日志的原因（两文件超 500 行、注释）在 a80d3ec9 已修，不立条
   - 扫描（05:31Z）：无新议题、新 PR 与留言；#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：T 前 24 小时内 `pr` 失败而文件未记的 11 个提交原因都已修，不立条——624bf694、5bfd9290 败于注释超长，667b87bd 起过；663fc025、65d08f1a、d017da80、b7e013d2、c3e0cab5、a7fc1204、7dd86aa8 败于文件超 500 行，a80d3ec9 起过；CodeQL 皆 success；HEAD 60accbbd 两者皆 success
+- [x] R27.123 main 的 CI 败于 6d7bb580（`pr.yml`）：`scripts/compatibility.py --check` 报 `docs/compatibility.md` 仍写补丁到 0215、208 个，0217 进来后未重写；aa4b80c8、fee1f643 同败。改：跑 `scripts/compatibility.py` 重写该页的内核行（0001–0217，209 个；本机未入库的 0216 暂移出后再写）
+  - 第 1 轮 PASS
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
