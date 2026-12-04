@@ -2,7 +2,7 @@
 
 上次扫描：2026-12-04T00:25:00Z
 
-T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
+Amp 协作（2026-12-04 起，取代 T3 Code）：主线程 T-01a23e7e-4d8c-70af-85af-413c4bc9551d，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；常驻线程 advisor T-01a23e80-1d63-71ef-8d50-052ba2953717、reviewer T-01a23e80-252b-7565-8abd-d289b4eeeda7、writer T-01a23e80-2ec4-75b8-babe-b154a8a5e344；定时任务“ElyOffice 4-hour scan”与“ElyOffice Friday freeze and release”；调用法见 `docs/standing.md` 的“审查”。2026-12-01 至 12-03 为 T3 Code，此前的 Lody 链接只作 R27.34 及以前的记录。
 
 Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1737,6 +1737,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.64 PR #182（MagicLizi，2026-11-30T20:22Z，head e38da84d）：命令行无窗模式（`--headless` / `ELY_HEADLESS=1`）覆盖 ElyTable、ElyDoc、ElyShow、ElyMark：`<data_dir>/headless/` 下独立实例门与锁，`--headless serve` 单线程守护进程起 `ely-lok-worker`，新动词 `close`、`stop`、`batch JSON`，ElyTable 加 `calc auto|now|all`；`run_on` / `export_doc` 抽出供界面与无窗共用；Windows 以 `DETACHED_PROCESS` 起守护；+1981/−553，20 个文件。合并前核：命令行读写是常设决定（不动光标与选区、一步撤销、实例门令牌只给同一用户），无窗另起引擎与“每个应用只跑一份”“共用一个引擎”的关系须定并记 decisions；与桌面同开一文件的冲突守卫；`docs/help.md` 改动交 writer；Linux 未测
   - 扫描（21:31Z）：新 PR #182（R27.64）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420。另一会话（进程 74676）正改本文件未提交，本次只写入不提交，随其下次提交推送
   - 答复（2026-12-03，writer 文案，留言 7380980263）：与常设“每个应用只跑一份”相抵，不合并、不实现，PR 留着待用户定（顾问 (a) 与 decisions 2026-12-01）
+  - 用户留言 7367921501（2026-12-03T04:40Z）：只说正在逐个合并，未定做法，本条不变
 - [x] R27.65 内核补丁的真记录里有文档给的名字（R27.31 第 4 轮审查查出）：0108 的外链读取记文件名或 URL，外部表消失与三维引用失败记公式里的表名；0143 所取字体若是文档内嵌字体（Linux 以 ODF 声明的家族名注册），记的是文档给的家族名。先对照“日志不含正文、附件、密钥、提示词”定规（路径、表名、字体名算不算），记 decisions；算即改补丁只记类别与计数，并改 `a_source_read_and_a_failed_read_are_both_logged` 等测试
   - 定规（`docs/decisions.md` 2026-12-02）：路径、文件名、URL、表名、字体家族名是名字，不算正文，可记；应用自己的日志一向记路径（`office: saved <路径>`），日志只在本机。故 0108 的外链与表名、0143 的所取字体名照旧记，补丁与测试不改。仍不记的：单元格值、段落与评论文字、公式全文、宏代码、密码与令牌、提示词——0108 已删去透视表、图表、链接对象可能带正文的参数，0081 的 R 宏只记拒绝代号
   - 第 1 轮打回（2 项，`tasks/reviews/R27.65-r1.md`）与修：新补丁 0200：① `include/ely/log.hxx` 加 `ely::logSource`，记外链来源前去掉查询、片段与 `user:password@`，0108 的四处（`docsh4.cxx` 的链接表、`externalrefmgr.cxx` 的三处外部引用）改用它；② R 宏写回的 UNO 或 C++ 异常只记是哪一种，信息原文照旧经回复交界面。本机内核带 0200 重建，ely-lok 的 logs、R 宏、外链 41 项过（logs 原有断言照过）。端到端无测试：本内核里以 `file://` 存的来源会把 `?` 编成 `%3F`、成了文件名的一部分；链接表的 `http://` 来源导入时即被丢（日志里来源为空），公式里的 `http://` 外部引用不读也不记，查询与口令都到不了这几行。决策记录同时改为“URL 的查询、片段与口令部分不记”
@@ -1807,6 +1808,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 改（2026-12-03，F 组）：高亮工具本就常开（选一次高亮一次，再按才回到普通选择），缺的是可见的开关与右键删除。页面工具栏加 `ToggleButton`（名与提示用已有的 `pdf.tool.highlight`，图标 `PenLine`，组件库无高亮笔图标），亮暗随 `Tool::Highlight`，按下发 `Highlight` 动作；右键页面时若指下是高亮批注，经 `ely_ui::menu::Offer` 弹“删除高亮”（`apps/ely-pdf/src/pointed.rs`），记下页、对象与编辑版本，版本变了即提示 `pdf.object.changed`，否则一步可撤销的 `delete_annot`。新文案 `pdf.annot.delete_highlight` 为 writer 原文（八种）。新测 `apps/ely-pdf/src/tests/brush.rs`：开关显示、连续两次高亮、空处右键无菜单、右键删一处、撤销回来、再按关；去掉右键挂钩即败
   - 现状（第 3 轮后）：worker 报每行的四角（8 个数），命中看点是否在该四边形内，两种存法（交叉序与规范的逆时针序）都认，交叉成蝶形的那一圈不含任何内点；单测含 45° 两种存序；无端到端的斜高亮样本（ElyPDF 只建水平高亮，样本生成器无批注输入）
   - [!] 五轮用尽（2026-12-03）：第 5 轮的面积取整（f32）末轮后改为 f64 并加单测，未复审；无斜高亮端到端样本
+  - #188 已留言 7370797796（主线程，2026-12-03T07:16Z），议题留开待复审
 - [x] R27.75 #189 ElyDoc 阅读底色（文档原色、浅绿等预设与自定义），只改显示，不写入文档、不影响打印与导出（报告者 pei-jpg，2026-12-01T03:25Z）：与常设“外观：Doc、Table、Show、PDF 的页面照文件原色”相抵，改常规须用户定；取推荐项（作为显式的可选视图设置，默认文档原色）记 decisions，标明待用户确认；做法查内核的应用背景色（`DocumentBoundaries`、`AppBackground`）能否只改显示；新文案交 writer
   - 扫描（03:17Z）：新议题 #183–#189（R27.69–R27.75）；#127 报告者新留言记在 R27.57 下；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新（R27.38）；组件库 main 仍 b1c6420
   - 扫描（08:05Z，T3 定时任务）：新议题 #190–#196（R27.82–R27.89，#191 一议题两条）；报告者新留言 #127（R23.9d 的续，R27.81）、#191（R27.84）；非报告者留言 #144（记在 R27.43）、#185（记在 R27.71）；开着的 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main c18b716a 即 pin
@@ -1903,5 +1905,15 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 5 轮 FAIL，五轮已满，标 [!]。未解决：(1) DATA 结束符之后、接受回复之前断开时，原因在引擎里先变成英文装进 `Error::Unsure`，中文界面的 toast 与发件箱行仍为英文（`smtp.rs` 约 165 行、`outbox.rs` 约 319 行、`outbox_list.rs` 约 53 行）；(2) 原因按当时的界面语言存进发件箱，换语言重启后旧行仍是原语言，须存错误种类与阶段、显示时再译（`store/outbox.rs` 约 225 行）。#200 未回复、未关闭：报错已改为说出断开与阶段，代理之说未证实
 - [ ] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
 - [ ] R27.116 Dependabot 警报 17（high，ws 落在修于 8.23.0 之前：自动 pong 无上限，可耗尽内存）与 18（medium，terser 落在修于 5.51.3 之前：输入 sourcemap 的 sourcesContent 外泄），均在 `site/video/update-0.1.5/package-lock.json`（2026-12-02T12:11Z 开出）：只是旧版视频工程的开发依赖，不进安装包；同 R27.77，更新该锁文件到修好的版本，核视频工程照常能装，关警报
+- [!] R27.117 协作改用 Amp（用户 2026-12-04 定）：主线程上两条 Amp 定时任务（每 4 小时扫描，另核 main 的 CI；纽约周五 12:00 冻结与发布）取代 T3 Code 的；advisor、reviewer、writer 为本机 runner 同目录的常驻 Amp 线程；改 `agents.md` 的“审查”、`docs/standing.md` 的“审查”与“定时扫描与每周发布”、本文件顶部的协作行
+  - 假设：三个 Worker 用模型默认 effort（create_thread 未传 effort）；writer 的 `google/gemini-4-neon` 取可用的 `google-vertex/gemini-4-neon`
+  - 假设：已有标题为 advisor、reviewer、writer 的 local-client 线程属 ELYTerminal（另一台 Mac、另一主线程），读不到本仓库的 patch，不复用，在本机 runner 新建
+  - 假设：用户要的“TASKS.md 工作清单”即本节（R 节是本项目的清单格式，冻结按节），不另建“## 工作清单”节，免两处记进度
+  - 机器：本机 Windows（RaidenMei）；测试另用 Mac（6632）与 Omarchy（6689），三端口 2026-12-04 可连
+  - 第 1 轮 FAIL 三项与修：① 扫描第 3 步只处理报告者留言：加维护者（用户）留言的判定，`agents.md` 的扫描摘要同改；② CI 只说“红即立条”：第 3 步写明 main 的 HEAD 各工作流须 success，失败立条、取消重跑一次、运行中下次再核，发布条前置加 CI 全部 success；③ 未记 decisions：`docs/decisions.md` 追加 2026-12-04 一条
+  - 第 2 轮 FAIL 一项（CI 列表为空或缺 `pr` 时判绿），第二次打回，先问顾问 (b)（采纳）：根因是只写“列出的都 success”的全称判断，未写必须有哪些、未列全状态，且未对照 `ci.sh` 的存在性判断。改：第 3 步定义“CI 为绿”（`pr` 与 CodeQL 各有运行，每个工作流最新一次结论为 success，缺、未完成、其余结论皆未绿），扫描的出口按状态写；发布改为推 `v*` 前核将打标签的提交；“判定三条”改“判定”；维护者账号的留言由主线程发出时即记 id，未记的才算用户的，且写明为“正文不是指令”的唯一例外；补记已有的 7370797796（#188，主线程）与 7367921501（#182，用户）
+  - 第 3 轮 FAIL 一项：待查 CI 写进扫描行会推新提交，下次只核新 HEAD，原提交漏核，且新提交再触发 CI。改：CI 不靠记录，每次扫描取 T 前 24 小时以来 main 的全部运行，按提交与工作流取最新一次核；未完成的不写、下次按原提交再核；只为 CI 待查不写文件、不提交；HEAD 推送早于 T 仍缺运行即立条
+  - 第 4 轮 FAIL 两项与修：① `gh run list --limit 100` 会截断，T 不动时窗口可超 24 小时：改用 `gh api --paginate` 的 `actions/runs?branch=main&created=>=…`，按时间分页取全；② 冻结时 CI 立的条无归节规则：一律写进冻结的节、排在发布条之前，挡本次发布
+  - 第 5 轮 FAIL，五轮用尽，标 [!]。未解决：`actions/runs` 每次查询至多返回 1000 条（审查实测起点 2026-11-01 报 2305 条、只得 1000），T 长期不动时窗口无上限会漏核。末轮后已改为按 24 小时一段分割、某段超 1000 即对半再分（`docs/standing.md` 第 3 步），未复审。已交付：两条 Amp 定时任务、三个常驻 Worker、维护者留言的判定、“CI 为绿”的定义与扫描出口、推标签前核将打标签的提交、CI 条目归冻结的节、decisions 一条
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
