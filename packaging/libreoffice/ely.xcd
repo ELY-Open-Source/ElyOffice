@@ -32,6 +32,13 @@
         <value>false</value>
       </prop>
     </node>
+    <node oor:name="Layout">
+      <node oor:name="Other">
+        <prop oor:name="StatusbarMultiFunction">
+          <value>522</value>
+        </prop>
+      </node>
+    </node>
   </oor:component-data>
   <oor:component-data oor:package="org.openoffice.Office" oor:name="UI">
     <node oor:name="ColorScheme">

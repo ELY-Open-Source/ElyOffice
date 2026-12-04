@@ -375,3 +375,19 @@ fn selection_figures_follow_the_cells_number_format() {
     let state = poll_until(&mut worker, &doc, &seen, HANG, |seen| figures(seen).is_some_and(|v| v.contains("8128.33;")));
     assert!(figures(&state).is_some_and(|v| v.contains("Average: 8128.33;")), "{:?}", figures(&state));
 }
+
+#[test]
+fn selection_figures_are_average_count_and_sum_as_in_excel() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, seen) = open();
+    enter(&mut worker, &doc, &[("H1", "1"), ("H2", "2"), ("H3", "x")]);
+    worker.run(&doc, "cell.goto", &["H1:H3"]).expect("all three");
+    let figures = |seen: &Events| {
+        seen.states.iter().rfind(|(name, _)| name == ".uno:StateTableCell").map(|(_, value)| value.clone())
+    };
+    let state = poll_until(&mut worker, &doc, &seen, HANG, |seen| figures(seen).is_some_and(|v| v.contains("CountA")));
+    assert_eq!(figures(&state).as_deref(), Some("Average: 1.5; CountA: 3; Sum: 3"));
+}
