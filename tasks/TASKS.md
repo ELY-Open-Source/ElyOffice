@@ -1830,7 +1830,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 1 轮打回（3 项）与修（组件库 fa389be）：① 公式涂掉后紧挨的裸网址不再被认作地址，其中的 `$` 被换成替身，最终解析又认出链接，地址里留下控制字节——复原替身时也复原链接、图片的地址与替代文字及行内代码、HTML；测 `an_address_after_github_math_keeps_its_dollar`；② 每认一对就全文重解析，800 段 5.4 秒——改为每遍读全部块、找出所有对再一起涂掉，只在涂掉放出新的对时再读一遍；测 `many_github_formulas_read_in_one_pass`（800 段两秒内，实测 0.03 秒）；③ `cargo update` 顺带把七个依赖的 windows-sys 降级——锁文件改由 HEAD 只换组件版本号，`cargo check --locked` 过。组件库 598 过、check.sh 过；Ely pin、`fetch-references.sh`、`agents.md` 改为 fa389be；ElyMark 245 过，工作区 clippy（--locked）、check.sh、agents_md 过
   - 第 2 轮打回（2 项）与修（组件库 ef90e59）：顾问两次未答（第二次催问后改派仍无回音），按自拟修法做。① 复原替身会把链接地址、图片替代文字里由 `&#1;` 解出的同一字节也换成 `$`——替身另须不在首次解析的正文、代码、HTML、链接地址与图片地址、替代文字里（`decoded`），此后见到的替身必是本方所换；测 `decoded_control_bytes_stay_as_written`。② 一段里许多 `` $` `` 而无 `` `$ `` 时每个开标记都扫一遍后缀——一个开标记找不到收标记，后面的也找不到，即停本段；测 `unclosed_github_opens_read_in_one_pass`（8000 个开标记 0.5 秒内）。两测在旧代码上皆败。组件库 `ely-documents` 600 过、rustfmt、clippy、panics 过；Ely pin、`fetch-references.sh`、`agents.md`、锁文件改为 ef90e59；ElyMark 245 过
   - 第 3 轮（最后一轮）不过，标 [!]：② 未闭合开标记一遍读完（8000 个约 29 ms）与 pin、锁文件过；① 仍未解决——首次解析把内层 `$` 处截断的公式误读成代码段时，代码段里的 `&#1;` 未被解码，`decoded` 看不到 U+0001，最终解析解出它后被复原成 `$`。复现：`` $`a$b`$ [go](https://example.invalid/a&#1;b) `z` ``（图片替代文字同）。第 2 轮记录“此后见到的替身必是本方所换”不成立。待办：复原改为按位置（只换本方换下的那些 `$`），不靠替身字节在别处不出现；配上述反例测试
-- [ ] R27.105 ElyTable 自动筛选框以显示文字认值（R27.55 第 2 轮查出，早于 R27.55）：文本 1 与数值 1 是两项，却共用一个勾选（对话框 `Choice` 与 `picked` 按 `entry.text`，`column_query` 送裸字符串，补丁 0017 以 `aWanted.count(rStr.GetString())` 认），勾一个即两个都选；改为带类型的标识贯穿对话框、查询与 0017；配带内核测试
+- [~] R27.105 ElyTable 自动筛选框以显示文字认值（R27.55 第 2 轮查出，早于 R27.55）：文本 1 与数值 1 是两项，却共用一个勾选（对话框 `Choice` 与 `picked` 按 `entry.text`，`column_query` 送裸字符串，补丁 0017 以 `aWanted.count(rStr.GetString())` 认），勾一个即两个都选；改为带类型的标识贯穿对话框、查询与 0017；配带内核测试
   - 查（2026-12-04 18:30Z，Windows 本机带内核）：照本条做法试过（新补丁让条目带 `number`、查询按文字加类型挑条目、选中只比同类型），带内核测得条目与勾选都已分开，但只留文本 1 或只留数值 1，两行都不隐藏：Calc 的 `ScQueryEvaluator` 在 SC_EQUAL 下 `isTextMatchOp` 为真，`isQueryByString` 对数值格也比显示文字，文本项命中数值格、数值项命中文本格（`queryevaluator.cxx` 的 `isQueryByString`、`processEntry`）。故两条分开的条目筛不开，要分开须改 Calc 的匹配本身（连带 xlsx、ods 里存的筛选的语义），超出本条。已撤回该试法
   - 做法（改）：补丁 0220（追加，不改 0017）：`.uno:AutoFilterValues` 把显示文字相同的条目列为一条：都隐藏才隐藏、任一选中即选中、计数相加；空白与“数值显示为空”仍分开。与查询的匹配一致：勾一个即两行同去留，且只有一个勾。Ely 侧不改（仍按文字）。假设：Excel 的自动筛选也按显示值列一条（本机无 Excel，未核）
   - 测：新测 `the_text_1_and_the_number_1_are_one_entry`（文本 1、数值 1、数值 2：列出 1 一条计 2；只留 1 即两行留、2 隐藏；只留 2 即两行 1 隐藏，勾选随之）；旧测 `each_value_counts_its_rows_case_folded_and_by_type` 期待两条 1，改名 `..._by_shown_text`、期待一条计 2。Windows 本机以带 0220 的内核（`ely-kernel-id` 93093109…）`ELY_REQUIRE_ENGINES=1` 跑 `ely-lok` 的 filter 测试 13 过；`docs/compatibility.md` 改为 0001–0220，213 个
@@ -1839,8 +1839,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 3 轮（`tasks/reviews/R27.105-r3.md`）不过，三轮用尽，标 [~]：列表不分大小写合并后，查询（0017 在 `cellsh2.cxx` 的 values）仍按代表项原文精确挑条目，数值 1、2 以 "x"、"X" 显示时只勾这一条会隐藏另一行。已修：0220 加一段，把查询的 `aWanted` 改为同一不分大小写的比较，列表计入的每一行都随勾选留下。回归测 `keeping_an_entry_equal_without_case_keeps_every_row_it_counts`（x、X、y：一条计 2；只留它即两数值行都留、y 隐藏）。未经复审
 - [ ] R27.106 ElyTable“套用表格格式”做成一条内核命令（R27.37 第 1 轮撤出，PR #173）：表头、隔行、汇总行（下方有内容先下移单元格）、外框与自动筛选（已有即不动）在一个撤销步里，经新的 Calc 命令；配一步撤销与 xlsx 往返的带内核测试；文案已由 writer 定（`table.style_preset.*`，随本条再写入）
 - [!] R27.101 #187 的“文档无法加密”：ElyDoc、ElyTable、ElyShow 保存时可设打开密码（Office 格式与 ODF），PRD 未列（只有 PDF-11）。假设：取推荐项——作为“另存为”里的可选项做，经内核保存的密码参数，不自写加密；先记 decisions、待用户确认后再做。[!] 外部阻塞：待用户确认是否做，不挡 0.1.19 发布；新文案交 writer
-- [ ] R27.100 ElyTable 单元格编辑中剪切选中的字：worker 的剪切报成功、文档撤销步增加，复制随后为空，但按 Enter 后该格仍为原文（R27.72 探针，Windows，新旧代码相同）。先在真窗口与 Omarchy 复现 ElyTable 实际的 Ctrl+X 路径（是否走 worker 的 `cut`），查 `.uno:Cut` 在 Calc 编辑态作用于单元格还是编辑框；修根因，配带内核测试
+- [x] R27.100 ElyTable 单元格编辑中剪切选中的字：worker 的剪切报成功、文档撤销步增加，复制随后为空，但按 Enter 后该格仍为原文（R27.72 探针，Windows，新旧代码相同）。先在真窗口与 Omarchy 复现 ElyTable 实际的 Ctrl+X 路径（是否走 worker 的 `cut`），查 `.uno:Cut` 在 Calc 编辑态作用于单元格还是编辑框；修根因，配带内核测试
   - 查（2026-12-04 18:20Z，Windows 本机带内核，临时探针未入库）：剪切本身无缺陷。① F2 进编辑、Shift+Left 两次选字、worker `cut`、Enter：A1 由 “Hello 世界” 成 “Hello ”；以输入法先键入再选、以 Ctrl+A 全选，同样剪掉。② 真窗口路径（视图上按 F2、Shift+Left 两次、Ctrl+X、Enter）：剪贴板得 “ld”，存出的 A1 为 “Hello wor”。③ R27.72 所见的复现：在 A2 直接键入 “abc”（不按 F2，Calc 的输入模式），再 Shift+Left：A2 此时已读作 “abc”，即方向键先确认了输入、选区成为单元格 A2；复制得整格、剪切清空 A2（剪后读 A2 为空），Enter 又把 “abc” 贴回。根因：Calc 的 `EnterPasteMode`（“按 Enter 粘贴并清空剪贴板”，`officecfg` 的 `Calc.xcs` 缺省 true，`gridwin.cxx` 在粘贴模式下以 Enter 调 `PasteFromClipboard`），Excel 亦然。结论：剪切按格、按字都生效，Enter 贴回是电子表格的通行行为，不改；不加测试（无行为改动）。Omarchy 未跑：两条路径（Enter 贴回、编辑框剪切）都在 Calc 的平台无关代码里
+  - 第 1 轮 PASS（`tasks/reviews/R27.100-r1.md`）
 - [!] R27.73 #187 ElyTable 公式报错与加密（报告者 anteng89，2026-12-01T03:17Z，macOS，0.1.17）：VLOOKUP 得 Err:504，求和与 SUMIFS 得 Err:509，文档无法加密。对照常设“ElyTable 公式为 Excel A1、数字按 en-US”：先核界面语言为中文时公式的参数分隔符与全角符号的处理（509 为缺运算符），写出可复现的公式；加密走 `ely_office` 的密码保存，在 macOS 不可用前以 Omarchy、本机复现；缺信息在 #187 要公式原文与样表（留言交 writer）；修根因后配带内核测试
   - 查（2026-12-02，Windows）：报告未附公式与样表。探针在本机 Windows 的当前内核上跑（不是报告者的 macOS 0.1.17 发布包）：中文区域（Set-Culture zh-CN，跑完改回）、同一配置目录第二次起，先以去掉 0196 的内核、再以带 0196 的内核各跑一次——这只单独查 0196 的影响，不等于重现 macOS 0.1.17：`=SUM(B1:B3)`、`=SUM(B1,B2)`、`=SUM(B1;B2)`、`=VLOOKUP(2,B1:B3,1,0)`、分号版、`=SUMIFS(B1:B3,B1:B3,">1")` 都算对；全角冒号、逗号、括号、引号得 Err:501 或 #NAME?，全角等号成文字，都不是 504/509。故公式部分信息不足：向报告者要公式原文与样表（留言交 writer），记 [!] 等回复，不挡发布。新测 `excel_forms_compute_after_the_profile_restarts`（第二次起仍按 Excel 语法算）。加密：`docs/help.md` 称保存已加密的文件时沿用原密码，测试只覆盖 docx、pptx、odt，xlsx 未验，没有“为文档设密码”；PRD 只对 PDF 要求输出加密（PDF-11），Doc/Table 未要求——作功能请求另立 R27.101。#187 已留言（writer 撰，2026-12-02），请求留言 7350514515、7350665995（补问加密是哪一种保存）：要公式原文与样表，议题留开；[!] 等报告者回复，不挡发布
   - 第 1 轮（`tasks/reviews/R27.73-r1.md`）：① 标 [!] 并记请求留言 id；② R27.101 改标 [!]（待用户确认，不挡 0.1.19）；③ 加密也可能是“保存已加密的文件后密码丢了”：已有测 `a_locked_document_stays_locked_when_saved` 覆盖 docx、pptx、odt；xlsx 未验——本机无 Excel，用 msoffcrypto 现做的加密 xlsx 与 docx 内核都在类型检测处失败（同一 docx 由 Word 加密的版本可开），故那工具做的文件不可作样本；补留言（writer）问报告者是哪一种保存失败；④ 记录与补留言写明测的是本机 Windows 的当前内核，不是 macOS 0.1.17
@@ -1868,21 +1869,26 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 根因（2026-12-03，F 组）：测试等到编号成 3 就读“继续编号”的状态，而内核分两次回报，负载下后者晚到。改为两项都到才往下。仅改测试；Omarchy 全量负载下的复验待合跑
 
 §22 发布
-- [ ] R27.81 #127 打开大文件卡顿（报告者 anteng89，R23.9d 的续，2026-12-01T04:17Z 回）：ElyTable 卡、慢，M1 Max 32G 的 macOS 与 i7 32G 的 Windows 11 都如此；未给文件，照常设“性能”与“复现不向报告者要数据”，以 Office 做的大表（数十万格、多表、公式、透视）在两端量打开与滚动、键入的帧时间，找出慢处修根因，量化前后；回复并关闭 #127（§20，顾问序 B 组后）
+- [!] R27.81 #127 打开大文件卡顿（报告者 anteng89，R23.9d 的续，2026-12-01T04:17Z 回）：ElyTable 卡、慢，M1 Max 32G 的 macOS 与 i7 32G 的 Windows 11 都如此；未给文件，照常设“性能”与“复现不向报告者要数据”，以 Office 做的大表（数十万格、多表、公式、透视）在两端量打开与滚动、键入的帧时间，找出慢处修根因，量化前后；回复并关闭 #127（§20，顾问序 B 组后）
   - 量（2026-12-04，本机 Windows，Ryzen 9 9950X3D，main 58f6e81f 的发行构建）：`tests/perf/bench.py --only PERF-02 PERF-04 PERF-05 --apps ely-table ely-pdf`（局部记录 `docs/perf/2026-12-04-AMD-Ryzen-9-9950X3D-16-Core-Processor-Windows-partial.md`）：ElyTable 键入到图块 P50 12、P95 20 ms，主线程忙 >100 ms 0 次；打开 sheet.xlsx（10 万值、1 万 SUM）P50 700、P95 1012 ms，spytm 四份（含 large_dataset）最慢 P50 1996、P95 2185 ms，皆在 5000 ms 目标内，内存 324–400 MB。滚动：大表滚动排队的根因（每格一个 `visible` 同步、逐个排队，30 格累到 1.4 s）已由 R27.60（PR #180 并入与其修）修掉，晚于 v0.1.18、随 0.1.19 发布，量化见 R27.60。Office 生成的样本无从取得：三台机器都无 Office（Mac `/Applications` 无 Office，本机、Omarchy 亦无），样本由脚本直接写 OOXML，与 PERF 记录同。Mac 未量：本会话驱动不了 Mac 界面（T2）。未找到新的慢处，无代码改动；回复（writer）写明 0.1.19 的滚动修复与测得的数，请报告者用 0.1.19 重试，仍慢请说是打开、滚动还是键入、表有多大；关闭 #127（签名一事在 #177 续）
   - 第 1 轮打回（`tasks/reviews/R27.81-r1.md`）：键入数取自空白工作簿；大表只量了打开，缺大表打开后的键入与滚动、缺 macOS 与含透视表的 Office 样本，不足以关闭。补量（同机同构建）：`tests/perf/load.py --docs 3 --big-every 1 --keys 60 --apps ely-table`（三份 2 万行、长依赖链、数组公式、外部引用的大工作簿同开，记录 `docs/perf/2026-12-04-AMD-Ryzen-9-9950X3D-16-Core-Processor-Windows-load-3.md`）：全开 1834 ms，空闲键入到图块 P50 12、P95 22、最长 23 ms，命令行编辑同时键入 P50 14、P95 23、最长 30 ms，主线程停顿 0；脚本末尾删临时目录时败于常驻引擎仍占配置目录的文件（`WinError 32`），量已写完，不影响数据。大表滚动的量见 R27.60。仍缺 macOS 与 Office 样本（见上）。改为：议题不关，回复（writer）写测得的数与 0.1.19 的滚动修复，请报告者用 0.1.19 重试并给出表的大小与卡在哪一步；本条标 [!] 等报告者
+  - [!] 第 3 轮（`tasks/reviews/R27.81-r3.md`）只余回复口径：1.8 秒限于前台工作簿，已交 writer 改写（`.work/B1/reply-127.md`（本机，未入库）），未复审；等报告者
+  - 待办：留言 #127（请求），议题留开
 - [ ] R27.82 #190 ElyDoc 双击页眉或页脚即进入其编辑，空的也能进，可输入文字、插图、加横线，双击正文退出（报告者 pei-jpg，2026-12-01T03:33Z）：查内核 LOK 对页眉页脚编辑的支持与已有命令；存 docx 往返不混入正文；文案交 writer；配带内核测试（§8，F 组）
-- [ ] R27.83 #191 ElyTable 改单元格格式时卡住，之后“代码”显示“常规”、大片格显示“常规”（报告者 anteng89，macOS，0.1.17，2026-12-01T03:33Z）：与 #144（R27.43）同源，格式代码在内核里已是本地化的“常规”，一经按代码写回即成字面文本；随 R27.43 的根因一并修，另查选格式时的卡住；回复并关闭 #191（§9，B 组，紧接 R27.43）
+- [!] R27.83 #191 ElyTable 改单元格格式时卡住，之后“代码”显示“常规”、大片格显示“常规”（报告者 anteng89，macOS，0.1.17，2026-12-01T03:33Z）：与 #144（R27.43）同源，格式代码在内核里已是本地化的“常规”，一经按代码写回即成字面文本；随 R27.43 的根因一并修，另查选格式时的卡住；回复并关闭 #191（§9，B 组，紧接 R27.43）
   - 查（2026-12-01）：“代码”显示“常规”、格内显示“常规”与 #144 同源：格式面板的种类下拉直接发 `.uno:NumberFormat*`（`apps/ely-table/src/format.rs` 的 `number_group`），应用不写格式代码；报告者 macOS 的系统区域为中文时，旧内核自第二次启动起把 General 读作“常规”，按代码写回即成字面量，0196（R27.43）已修。卡住：本机在 2000×52 格的选区上依次切小数、货币、常规、日期，每次命令 4–7 ms、面板读回 0.1 ms，未复现；报告者在 macOS、表未附，照“复现不向报告者要数据”与顾问序 H 组，留到 Mac 回来以大表在 macOS 上量，量不出即补日志、报信息不足
   - 量（2026-12-04 18:44Z，Mac 6632，arm64，检出 1531603e 的内核与 worker，临时探针未入库、检出已复原）：2000×52 的数值表全选，依次 `number.decimal`、`currency`、`general`、`date`、`percent`、`code @`、`general`，每条 2.0–6.7 ms，随后的查询 0.1 ms 内答；与 Windows 的 4–7 ms 同。内核侧不卡，未复现。“常规”的根因 0196 提交于 2026-12-01（def2fc8b），不在 v0.1.18 里，随 0.1.19 发布。卡住信息不足：报告者的表未附，界面侧在 0.1.17 上的停顿无日志；与 R27.84 ② 一并在 #191 请报告者用 0.1.19 重试并附表（文案交 writer），之后标等报告者
   - 第 1 轮打回（只量了 worker 命令，未走格式面板）与做：Mac 上真窗口驱动不了（T2：无桌面控制应用，shell 合成点击被禁），不写成已验。补量面板随后的读（`sheet::NUMBER`，即 `.uno:NumberFormatCode`，含整个选区的 `GetSelectionPattern` 与 marks）：Mac 上 A1:AZ2000、整列 Q:AG（报告的区）、整列 A:AZ 各四种格式，命令 2.0–9.0 ms，读 0.04–0.12 ms（临时探针，未入库，检出已复原）。内核与面板的读都不慢，卡住仍在界面侧未定位。补日志：格式面板选种类时记下种类与时刻，面板读回该种类时记 `table: number kind <种类> shown <ms> ms after the choice`；与已有的 `ely-table: runs number.*` 和 lane 的 `input … waited …, took …` 合看，可分出停在内核、排队还是界面
   - 第 2 轮打回（日志只在读回种类相符时记，读回不符即缺、计时残留，切格可误记）；顾问 (b)（采纳）：按操作关联，不按结果；不用编辑计数（无改动、被拒时不动，后来的编辑也会动它）。改为：选种类时（命令发出之后）记下种类、时刻、视图与单元格，丢掉 `read` 使下一次必读；只由选后发出的第一次读判定（选时已在途的读不算），记 `table: number kind <选> chosen, <读回> shown <ms> ms after`，读回的格不同则记“another cell's”，读失败记 warn，面板换工作簿时记一行后清掉。`Chosen` 移到 `apps/ely-table/src/format/chosen.rs`（`format.rs` 守 500 行）。每次落地的输入（含“未改动”）都触发 `Reported`，面板随之读，故读必在命令之后。本条仍是诊断，卡住未复现，结论为等报告者
   - 第 3 轮（`tasks/reviews/R27.83-r3.md`）不过，三轮用尽，标 [~]：回调只存布尔，先选货币、其读已发出，读回前再选日期，前一回调会取走日期的记录。已修：每次选择带序号，读发出时记下所判那次的序号，回调经 `chosen::own` 只取序号相符的那次；读回前又选的，旧的记一行“another choice came before its read”后换成新的。回归测 `format::chosen::tests::a_late_read_leaves_the_next_choice_waiting`（货币的读判不到日期，日期的读才取走它）。未经复审
-- [ ] R27.84 #191 报告者追加（7303678453，2026-12-01T07:07Z）：ElyTable 左下角不显示平均值、计数、求和；原有透视表打开报错，标签行顺序不能调：对照 PRD 的 Table 状态栏与透视表核，分别复现修根因；回复（§9，B 组）
+  - [!] 三轮用尽（末轮缺陷已修并有回归测试，未复审），且卡住未复现：等报告者在 #191 回复（请求留言随 R27.84 的待办记下）
+- [x] R27.84 #191 报告者追加（7303678453，2026-12-01T07:07Z）：ElyTable 左下角不显示平均值、计数、求和；原有透视表打开报错，标签行顺序不能调：对照 PRD 的 Table 状态栏与透视表核，分别复现修根因；回复（§9，B 组）
   - ① 合计（2026-12-04 18:38Z）：报告者首张截图的状态栏右下已有“平均值 0 求和 0”，缺的是计数：内核默认 `StatusbarMultiFunction` 为 514（平均、求和）。`packaging/libreoffice/ely.xcd` 设为 522（加 CountA，即 Excel 状态栏的“计数”：非空格数），标签 `table.figure.counta` 八语已有，无新文案；位置照 Excel 留在右下。新测 `selection_figures_are_average_count_and_sum_as_in_excel`（1、2、x 得 “Average: 1.5; CountA: 3; Sum: 3”），本机内核换上新 ely.xcd 并重写 `ely-kernel-id` 后过；Mac、Omarchy 的共享内核随 T23 重建
   - 第 1 轮打回与修：Calc 提交 Layout 组时写全组，已有配置目录的 `registrymodifications.xcu` 都存着 514（本机 ElyTable 的 `lok-profile` 即是），用户层盖过 ely.xcd 的默认，升级后仍无计数。改为 `oor:finalized="true"`（下层定死，用户层的值不再生效；Ely 无改合计种类的界面）。测试改为先在配置目录写入 514 再起 worker：旧 ely.xcd 下败（得 “Average: 1.5; Sum: 3”），定死后过
   - ② 旧透视表报错（截图：内核弹出 window 12、window 14 两个对话框，Ely 关掉并报错）：未复现。临时探针（未入库）以 `tests/fixtures/table` 的 10 个 pivot*.xlsx 载入并在表上多处双击，内核未弹对话框。报告未附文件，也未说是打开文件时还是操作透视表时。信息不足：在 #191 请报告者附带透视表的文件并说明操作（文案交 writer），此部分标等报告者
   - ③ 标签行顺序：透视表对话框的行、列、筛选字段上移下移由 a47ddb12（2026-11-29）加入，晚于 v0.1.18，随 0.1.19 发布；报告者用的是 0.1.17
+  - 第 2 轮 PASS（`tasks/reviews/R27.84-r2.md`）；② 的报告者回复随 R27.83 等
+  - 待办：留言 #191（writer，`.work/B1/reply-191.md`（本机，未入库），含 R27.83 与本条），议题留开
 - [ ] R27.85 #192 ElyDoc 修订标记列表显示每条修订的具体时间（报告者 pei-jpg，2026-12-01T03:44Z）：显示实际日期时间、最新优先排序、点击跳到正文，无时间的显示“时间未知”；关联 #122；文案交 writer；配带内核测试（§8，F 组）
 - [ ] R27.86 #193 ElyDoc 单击左侧页边距选中整行（报告者 pei-jpg，2026-12-01T03:51Z）：自动换行只选所点一行，空行也可选、删除即移除；查内核的行选；配带内核测试（§8，F 组）
 - [ ] R27.87 #194 ElyDoc 页脚页码加“当前页码 / 总页数”样式（报告者 pei-jpg，2026-12-01T03:54Z）：插入后随页数更新；文案交 writer；存 docx 往返配带内核测试（§8，F 组）
@@ -1891,20 +1897,25 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 查（2026-12-04 17:35Z，Windows 本机带内核，0219 内核）：临时探针以内核把两页 FODT 存成 DOCX，再以 DOCX 开进视图，末段前发 `page.break`：视图 2 页→3 页，与内核的页框一致，未复现；探针未入库。报告未附文件。Mac（6632）的检出在 1531603e0、有 `engines/lo-src` 与 worker；同一探针传上去后隧道两次中途无响应，未跑成，检出已复原为干净。下一步：隧道稳定后在 Mac 跑同一探针；仍不复现即请报告者附文件（writer 撰，标 `[!]` 等回复）
   - 查（2026-12-04 18:15Z，Mac 6632，检出 1531603e0 与其 `engines/lo-src` 内核，worker 重建）：同一 DOCX 探针，视图 2 页→3 页，内核亦 3 页，未复现；探针删去，检出复原为干净。信息不足：请报告者附出问题的文档
   - 已办：#195 留言请报告者附文件（writer 撰 `github.195.ask`，带 `<!-- ely:R27.88:ask -->`），请求留言 7420183804；[!] 等报告者回复，不挡发布
-- [ ] R27.89 #196 ElyPDF 滑动不流畅（报告者 bogelin，2026-12-01T04:21Z，视频未传上）：照常设“性能”，以多页大 PDF 在两端量滚动帧时间，找出掉帧处修根因，量化前后；回复并关闭 #196（§11，B 组后）
+- [!] R27.89 #196 ElyPDF 滑动不流畅（报告者 bogelin，2026-12-01T04:21Z，视频未传上）：照常设“性能”，以多页大 PDF 在两端量滚动帧时间，找出掉帧处修根因，量化前后；回复并关闭 #196（§11，B 组后）
   - 量（2026-12-04，本机 Windows，Ryzen 9 9950X3D，main 58f6e81f 的发行构建带 `ely-ui/frames`）：`tests/perf/pdfscroll.py`，1000 页图片、1000 页文字、300 页矢量，慢滚 60 格与快甩 150 格，上下各一次：12 段全部 0 帧丢失、0 次停顿，脏到上屏 p95 16.8–17.9 ms、最长 18.9 ms，即每帧都在 60 Hz 屏的下一次刷新上屏；记录 `docs/perf/2026-12-04-AMD-Ryzen-9-9950X3D-16-Core-Processor-Windows-pdf-scroll.md`。与 R21.37d（2026-11-25，`docs/perf/2026-11-25-r21.37d-pdf-scroll.md`）的 Mac M4、7877（WARP）、Omarchy（llvmpipe）同：ElyPDF 画一帧 2–4 ms，慢只出在无显卡的合成器节拍。未复现，无可修之处。Mac 未重量：本会话驱动不了 Mac 的界面（T2）。报告未附视频与机器；回复（writer）写明测得的结果，请对方用 0.1.19 重试并给出机器、显卡与 PDF 页数，议题照条目关闭，仍卡可回复重开
   - 第 1 轮打回（`tasks/reviews/R27.89-r1.md`）：“0 lost” 只说明帧日志无缺记录，记录里也无相邻上屏帧的间隔，不能证明滚动均匀；缺同一构建的第二端。改为：回复只说本机未复现（writer），请报告者补视频、机器与显卡、PDF 页数；议题不关，本条标 [!] 等报告者
   - 扫描（2026-12-02 04:02Z，T3 定时任务）：新议题 #197（R27.96）；#184 的变动是本方的回复与关闭；开着的 6 个 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main c18b716a 即 pin
+  - 第 2 轮 PASS（`tasks/reviews/R27.89-r2.md`），标 [!] 等报告者
+  - 待办：留言 #196（请求），议题留开
 - [x] R27.96 #197 ElyMark 正文可设“宽距展示”（报告者 i-Atom，2026-12-02T02:40Z，截图框出正文窄列）：ElyMark 已有“视图”菜单的窄正文、中正文、宽正文（`look.rs`，36、48、64，缺省中）；先回复指向“视图 › 宽正文”（留言交 writer），并问宽正文是否够；评估是否加“随窗口宽”一档（§ ElyMark，答复即关组）
   - 扫描（2026-12-02 08:01Z，T3 定时任务）：新议题 #198（R27.97）；开着的 6 个 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main c18b716a 即 pin
   - 已办：留言 #197（ask，writer 撰：指向「视图 › 宽正文」，问是否够用、是否要随窗口宽的一档）；请求留言 7413379214
   - 等报告者回复：宽正文是否够用；不加新档前不改代码
   - 报告者回复 7414614238（2026-12-04T14:37Z）：宽正文“刚刚好”；不加新档，不改代码；留言致谢（writer 撰）并关闭 #197
   - 已办：留言 #197（7416495736，done，writer 撰）、关闭 #197；无代码改动，不送审
-- [ ] R27.97 #198 ElyTable 在 Linux Mint 22.3 上以 Rime 输入中文搜索即闪退（报告者 OlalalalaO，2026-12-02T07:28Z，0.1.18，附 xlsx 与截图）：拼音预编辑正常，按空格上屏中文字符时崩溃，英文搜索正常；在 Omarchy 上以 IME 预编辑与上屏复现（查找框的文本提交与内核搜索调用），找根因修，配测试；回复并关闭 #198（B 组后，§ ElyTable）
+- [x] R27.97 #198 ElyTable 在 Linux Mint 22.3 上以 Rime 输入中文搜索即闪退（报告者 OlalalalaO，2026-12-02T07:28Z，0.1.18，附 xlsx 与截图）：拼音预编辑正常，按空格上屏中文字符时崩溃，英文搜索正常；在 Omarchy 上以 IME 预编辑与上屏复现（查找框的文本提交与内核搜索调用），找根因修，配测试；回复并关闭 #198（B 组后，§ ElyTable）
   - 根因（2026-12-04 18:35Z，读码）：X11 上 gpui 的输入法走 XIM，zed-xim 0.4.0 把每次上屏与预编辑交给 xim-ctext 0.3.0 的 `compound_text_to_utf8` 再 `expect("Encoding Error")`；xim-ctext 只认整段 UTF-8（ESC % G）或开头一段 JIS，GB2312（ESC $ ( A / ESC $ ) A）与 KS C 5601 报 `UnsupportedEncoding`，混排段不解析，UTF-8 段缺收尾即越界。ibus 的 XIM（ibus-x11，`client/x11/main.c` 以 `Xutf8TextListToTextProperty(..., XCompoundTextStyle)` 编上屏与预编辑）经 libX11 把简体字编成 GB2312：Omarchy 上以 Xvfb 与 ctypes 调该函数，“测试”在 zh_CN.UTF-8 与 en_US.UTF-8 下都得 `ESC $ ( A 2bJT`，即 0.3.0 报 `UnsupportedEncoding` 的输入；故 ibus-rime 下拼音预编辑（ASCII，不带转义）正常、上屏中文即 panic 退出。fcitx5 的 XIM（xcb-imdkit 1.0.8 `lcUTF8.c` 的 `charset_wctocs` 先取 UTF-8）发 UTF-8 段，旧解码器读得了，不经此路（第 1 轮审查指出，原记录误称两者都发 GB2312）；报告者用的框架未说，Mint 上 Rime 有 ibus-rime 与 fcitx5-rime 两种。内核不是原因：本机带内核以报告者的 xlsx 搜“快”“快递”“顺丰”等（临时探针，未入库）都得结果
   - 做法：照 vendor 惯例换入 xim-ctext（首个提交原样 2d8fa77f，其后修）：逐段解析 compound text，GL 起始 ASCII、GR 起始 Latin-1，认 ESC ( B、ESC ( J（JIS Roman：0x5C 为 ¥、0x7E 为 ‾，第 1 轮补）、ESC - A、ESC $ ( 与 ESC $ ) 的 A（GB2312，经 GBK 解 EUC 形）、B（JIS X 0208）、C（KS C 5601），与 ESC % G … ESC % @ 的 UTF-8 段；其余转义报 `UnsupportedEncoding`，坏输入报 `InvalidEncoding`，不再越界。`tests/scripts/vendor-tests.sh` 加 `any xim-ctext`，standing 的 vendor 列表加它
   - 测：xim-ctext 6 过（GB2312 的 GL 与 GR、混排段、KS C 5601、坏输入报错、原有 JIS 与韩文 UTF-8）。余项：zed-xim 对仍不支持的编码（如 ESC - B 的 Latin-2）照旧 `expect` 退出，未改；X11 + fcitx5 的端到端未跑（Omarchy 为 Wayland，其检出另有未提交改动）
+  - 批测（B1，2026-12-04）：Windows 整个工作区 `ELY_REQUIRE_ENGINES=1` 105 个测试程序全过；Omarchy（内核以全序列 0001–0220 重建）clippy `-D warnings` 过，整个工作区带引擎 103 个测试程序全过；check.sh 过
+  - 第 2 轮 PASS（`tasks/reviews/R27.97-r2.md`）
+  - 待办：留言 #198（writer，`.work/B1/reply-198.md`（本机，未入库））、关闭 #198
 - [x] R27.98 ElyDoc、ElyTable、ElyShow 的测试程序自我繁衍，全量测试卡到 2 小时上限（R27.69 查出）：`ely_office::resident::successor` 在首次画出文档时以 `current_exe() engine` 起备用引擎；测试里 `current_exe` 是测试程序，`engine` 成了测试过滤词，跑名字含 engine 的测试，它们画出文档又起一个，链条不止（本机 2026-12-02 见 `ely_doc-*.exe engine` 层层为父子，测试被停后仍在繁衍）。此前 B 组、R27.44、R27.52 的全量 ElyDoc 运行“跑完不退出”多半即此。修：`command_line`（只有三个应用的 `main` 调）在走应用路径时记下“以应用运行”，`successor` 未记即不起；随 R27.69 第 3 轮一并送审（它的测试被此挡住）。修后本机：ely-office 48、ElyDoc props 31、ElyTable format 20、ElyShow 227 过，四个包 3 分钟跑完（此前 2 小时不止），跑完无残留测试进程；clippy 过
   - 扫描（2026-12-02 12:01Z，T3 定时任务）：新议题 #199（R27.99）；#183 的变动是本方的回复与关闭；开着的 6 个 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main 196d0fc1 即 pin
 - [!] R27.99 #199 ElyDoc 粘贴（报告者 xuyili-afk，2026-12-02T10:17Z，参考 Word）：(1) 粘贴菜单加“只保留文本”，只贴文字、沿用光标处格式，普通粘贴不变（现无此项：`ely_lok::commands` 只有 ElyTable 的 `paste.values` 等；内核有 `.uno:PasteUnformatted`，查 LOK 下可用否，文案交 writer，八语）；(2) ElyDoc 内复制再粘贴回 ElyDoc 多出原文没有的换行：先复现（段内文字、整段、跨段；Ely 的富剪贴板 `ely_platform::clipboard` 写回的 HTML 与纯文本谁被取用），找根因修，配带内核测试；回复并关闭 #199（§ ElyDoc 编辑，F 组）
@@ -2091,13 +2102,13 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [!] T5 批 A1：R27.99 #199 粘贴只保留文本与多出的换行（接手 Cindy 的改动）
 - [!] T6 批 A1：R27.88 #195 第三页不显示
 - [!] T7 批 A1：R27.129 #203 ElyMark 段首退格不并段（组件库；接手 Cindy 的做法）
-- [ ] T8 批 B1：R27.100 编辑中剪切不生效
-- [ ] T9 批 B1：R27.105 自动筛选按类型认值（新补丁追加，不改 0017）
-- [ ] T10 批 B1：R27.97 #198 Rime 上屏中文搜索闪退
-- [ ] T11 批 B1：R27.84 #191 状态栏合计、旧透视表报错、标签行顺序（条目下三行分记）
-- [ ] T12 批 B1（第 6 条，由 B2 移入）：R27.83 #191 格式代码成“常规”与卡住（Mac 上量）
-- [ ] T13 批 B2：R27.81 #127 大表卡顿（两端量帧时）
-- [ ] T14 R27.89 #196 ElyPDF 滚动帧时间
+- [x] T8 批 B1：R27.100 编辑中剪切不生效
+- [~] T9 批 B1：R27.105 自动筛选按类型认值（新补丁追加，不改 0017）
+- [x] T10 批 B1：R27.97 #198 Rime 上屏中文搜索闪退
+- [x] T11 批 B1：R27.84 #191 状态栏合计、旧透视表报错、标签行顺序（条目下三行分记）
+- [!] T12 批 B1（第 6 条，由 B2 移入）：R27.83 #191 格式代码成“常规”与卡住（Mac 上量）
+- [!] T13 批 B2：R27.81 #127 大表卡顿（两端量帧时）
+- [!] T14 R27.89 #196 ElyPDF 滚动帧时间
 - [ ] T15 R27.45 macOS 原生菜单开关：Mac 上实测，缺桌面控制即标 `[!]` 待用户
 - [ ] T16 批 A2：R27.86 #193 单击页边距选中整行
 - [ ] T17 批 A2：R27.82 #190 双击页眉页脚进入编辑
@@ -2107,7 +2118,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] T21 批 C：R27.108 普通拆分窗格
 - [ ] T22 批 C：R27.109 显示与隐藏批注
 - [ ] T23 R27.1 内核补丁写齐后，四台发布机的共享内核各重建一次
-  - Omarchy（2026-12-04 19:00Z）：共享的 `engines/lo-src`（发布机 `~/ely-ci/ElyOffice/engines` 链到它）带 273 个文件的未入库改动（字体、Calc 输入行、init.cxx 等，前几个会话留下），不合补丁序列的任何前缀，`build-libreoffice.sh` 与发布门的 `apply-lo-patches.sh --check` 都会败。已备份为 Omarchy 上的 `.work/lo-src-leftover-20261204.diff` 并 `git stash push -u`（stash 名“leftover edits before B1 rebuild 2026-12-04”，可取回），树回钉住提交，经 `container.sh` 以全序列（0001–0220）重建（tmux `b1kernel`）。登录会话缺 docker 组，经 `sudo setpriv --groups 998,966` 运行
+  - Omarchy（2026-12-04 19:00Z）：共享的 `engines/lo-src`（发布机 `~/ely-ci/ElyOffice/engines` 链到它）带 273 个文件的未入库改动（字体、Calc 输入行、init.cxx 等，前几个会话留下），不合补丁序列的任何前缀，`build-libreoffice.sh` 与发布门的 `apply-lo-patches.sh --check` 都会败。已备份为 Omarchy 上的 `.work/lo-src-leftover-20261204.diff`（本机，未入库） 并 `git stash push -u`（stash 名“leftover edits before B1 rebuild 2026-12-04”，可取回），树回钉住提交，经 `container.sh` 以全序列（0001–0220）重建（tmux `b1kernel`）。登录会话缺 docker 组，经 `sudo setpriv --groups 998,966` 运行
 - [ ] T24 R27.90 发布 0.1.19
 - [ ] T25 R27.91 验收表与顾问 (d) 终审
 - [x] T26 批 A1：R27.131 新主线程、Worker 与定时任务的记录，一批至多 6 条（16:53Z 立条，随 A1 第 2 轮送审）
