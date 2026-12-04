@@ -150,7 +150,7 @@ fn a_ctrl_double_click_in_the_margin_adds_no_header() {
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     assert!(!saved(&dir, &mut worker, &doc, "out.fodt").contains("<style:header>"), "a modified click keeps Writer's meaning");
 }
-/// A one-row, two-cell table on a page with 2 cm margins.
+/// A one-row, two-cell table with 2 cm margins.
 const TABLE_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
  <office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout></office:automatic-styles>
