@@ -1,0 +1,33 @@
+From: Ely Office
+Subject: Writer: an indent in characters counts the first character's font
+
+A paragraph's left, hanging and first-line indents in characters
+(w:leftChars, w:hangingChars, w:firstLineChars; ic and em) were laid
+out with the paragraph's base font. WPS and Word documents often put
+the size on the runs only (#202: 17pt text, 12pt default), so two
+characters came out 24pt, not 34pt. The text margin now seeks to the
+first character before taking the font metrics; the automatic first
+line still takes the paragraph font, as before.
+
+--- a/sw/source/core/text/itrcrsr.cxx
++++ b/sw/source/core/text/itrcrsr.cxx
+@@ -161,6 +161,10 @@
+     GetInfo().SetFont( GetFnt() );
+     const SwTextNode *const pNode = m_pFrame->GetTextNodeForParaProps();
+ 
++    // Ely: the auto first line keeps the paragraph font.
++    tools::Long const nAutoFirst = GetFnt()->GetSize(GetFnt()->GetActual()).Height();
++    // Ely: indents in characters count the first character's font.
++    Seek(TextFrameIndex(0));
+     auto stMetrics = GetFnt()->GetFontUnitMetrics();
+ 
+     SvxFirstLineIndentItem const& rFirstLine(pNode->GetSwAttrSet().GetFirstLineIndent());
+@@ -250,7 +254,7 @@
+         tools::Long nFirstLineOfs = 0;
+         if (!pNode->GetFirstLineOfsWithNum(nFLOfst, stMetrics) && rFirstLine.IsAutoFirst())
+         {
+-            nFirstLineOfs = GetFnt()->GetSize( GetFnt()->GetActual() ).Height();
++            nFirstLineOfs = nAutoFirst;
+             LanguageType const aLang = m_pFrame->GetLangOfChar(
+                     TextFrameIndex(0), css::i18n::ScriptType::ASIAN);
+             if (aLang != LANGUAGE_KOREAN && aLang != LANGUAGE_JAPANESE)

@@ -205,3 +205,54 @@ fn an_empty_paragraph_s_cursor_takes_the_first_line_indent() {
     let (typed, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
     assert_eq!(empty, typed, "the empty line's cursor sits where its 22 pt text starts");
 }
+
+#[test]
+fn characters_count_the_text_s_own_size_not_the_default() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/char-indent.docx");
+    let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
+    click(&mut worker, &doc, 150, 150);
+    let (first, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
+    let (wrapped, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    let (left, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    let (hung, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    let (under, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    let (bare, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    // Two 17 pt characters: 680 twips, not 480 (#202).
+    assert!((first - wrapped - 680).abs() <= 5, "first line indented {} twips", first - wrapped);
+    assert!((left - bare - 680).abs() <= 5, "left indented {} twips", left - bare);
+    // Hanging adds to leftChars, as Word does (tdf#83844).
+    assert!((hung - bare - 1360).abs() <= 5, "hanging first line at {} twips", hung - bare);
+    assert!((under - bare - 2040).abs() <= 5, "hanging next line at {} twips", under - bare);
+}
+
+/// Auto first line; 17 pt text but the last character.
+const AUTO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+  <style:style style:name="P1" style:family="paragraph"><style:paragraph-properties style:auto-text-indent="true"/><style:text-properties fo:language="zh" fo:country="CN" style:language-asian="zh" style:country-asian="CN" fo:font-size="12pt" style:font-size-asian="12pt"/></style:style>
+  <style:style style:name="P2" style:family="paragraph"><style:text-properties fo:language="zh" fo:country="CN" style:language-asian="zh" style:country-asian="CN" fo:font-size="12pt" style:font-size-asian="12pt"/></style:style>
+  <style:style style:name="T1" style:family="text"><style:text-properties fo:font-size="17pt" style:font-size-asian="17pt"/></style:style>
+ </office:automatic-styles>
+ <office:body><office:text><text:p text:style-name="P1"><text:span text:style-name="T1">自动首行缩</text:span>进</text:p><text:p text:style-name="P2"><text:span text:style-name="T1">自动首行缩</text:span>进</text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn an_auto_first_line_keeps_the_paragraph_font_s_size() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(AUTO);
+    click(&mut worker, &doc, 150, 150);
+    let (auto, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
+    let (plain, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    // Twice the 12 pt paragraph font, as before 0217.
+    assert!((auto - plain - 480).abs() <= 5, "auto first line at {} twips", auto - plain);
+}
