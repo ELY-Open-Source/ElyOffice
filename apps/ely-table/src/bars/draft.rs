@@ -11,7 +11,7 @@ use super::Bar;
 use crate::book::Book;
 
 impl Book {
-    /// Sends the bar's text and caret, when they changed, for hints.
+    /// Sends a changed text and caret for hints.
     pub(super) fn draft_formula(&mut self, cx: &mut Context<Self>) {
         let (Some(tab), Some(Bar::Formula)) = (self.core.active(), self.bars.editing) else {
             return;
@@ -48,8 +48,7 @@ impl Book {
         }
     }
 
-    /// The kernel's functions, else the call's usage, under the bar;
-    /// and whether functions are on offer.
+    /// Hints under the bar, and whether functions are offered.
     pub(crate) fn formula_hints(&self, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
         let view = self.active_tab()?.view.read(cx);
         let offered = view.draft_functions();
@@ -130,8 +129,7 @@ impl Book {
     }
 }
 
-/// `text` with the word ending at byte `caret` as `name(`, and the new caret;
-/// a `(` already there is kept, not doubled.
+/// The word before `caret` as `name(`, and the new caret.
 fn with_function(text: &str, caret: usize, name: &str) -> (String, usize) {
     let start = text[..caret]
         .char_indices()

@@ -38,7 +38,7 @@ as typed and gives no hints; ElyDraft -1 ends only the draft's edit.
      void            EnterHandler2(ScEnterMode nBlockMode, bool bForget, OUString aString,
                         const OUString& aPreAutoCorrectString, bool bBeforeSavingInLOK);
      void            CancelHandler();
-+    /// Ely: the formula bar's draft, edited here only for the hints.
++    /// Ely: the formula bar's draft, edited only for hints.
 +    void            ElyDraft( const OUString& rText, sal_Int32 nCursor );
 +    /// Ely: ends the formula bar's draft, never the user's edit.
 +    void            ElyEndDraft();
@@ -141,7 +141,7 @@ as typed and gives no hints; ElyDraft -1 ends only the draft's edit.
 +                const SfxPoolItem* pDraftItem;
 +                if (pReqArgs && pReqArgs->HasItem(FN_PARAM_5, &pDraftItem))
 +                {
-+                    // Ely: the formula bar's draft for the hints; -1 ends it.
++                    // Ely: the formula bar's draft for hints; -1 ends.
 +                    ScInputHandler* pInputHandler = pScMod->GetInputHdl(pTabViewShell);
 +                    if (!pInputHandler)
 +                    {
