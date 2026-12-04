@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-03T20:14:00Z
+上次扫描：2026-12-04T00:25:00Z
 
 T3 Code 协作（2026-12-01 起，取代 Lody）：机器 Windows（RaidenMei）；advisor、reviewer、writer 的 target 与调用法见 `docs/standing.md` 的“审查”。以下 Lody 链接只作 R27.34 及以前的记录。
 
@@ -1843,6 +1843,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
 - [x] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，本条当时假定 Word 按连接的级别（未证实，见结论）（R27.95 第 1 轮查出）。原提议（已试并撤回，见下）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
   - 扫描（20:14Z）：无新议题、新 PR 与报告者留言；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
+  - 扫描（12-04 00:25Z）：无新议题、新 PR 与报告者留言；开着的 PR #182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；Dependabot 警报 17、18 未立条，立 R27.116
   - 试修（补丁 0216，未提交）：读编号时，同一列表里不带级别的样式取以 `w:pStyle` 连到它的级别；自造样本 Linked2 随之到第二级，本机与 Omarchy 的 indent、ely-lok、ElyDoc 皆过。Omarchy 实跑上游 DOCX 时，ooxmlexport16 的 `testTdf141966_chapterNumberTortureTest` 由过转败：第 7 段期望 `2nd.ii`，得 `1st.iii`；撤去 0216 即过。0216 撤回，两机内核按已提交的 208 个补丁重建，Linked2 一项删去
   - 所见（可在测试与样本里核）：样本 `tdf141966_chapterNumberTortureTest.docx` 的样式 `Heading 4` 有 `numId 1`、无 `ilvl`，abstractNum 1 的第 3 级带 `w:pStyle "Heading 4"`，第 4 段用 `Heading 4`。测试断言第 1、2、3、5、7、9–13 段，不断言第 4 段；第 3 段为 `1st.i.a.1.I`，第 7 段为 `2nd.ii`、`NumberingLevel` 1。`ooxmlexport16.cxx:330` 的注释原文：“2nd.iii in MS Word 2003.  2nd.ii in MS Word 2010/2016 where para5 is not numbered.”（关于第 7 段）
   - 推断（测试未断言）：第 3 段到第 7 段之间由 `1st` 变 `2nd`，须有一段在第 0 级；第 5 段（`Outline4`）为 `ilvl 4`，第 6 段（`ListLevel42`）为 `ilvl 1`，只剩第 4 段；0216 下得 `1st.iii` 合于第 4 段在第 3 级（第 6 段成 `1st.ii`、第 7 段 `1st.iii`）。故据该注释推断：此样本的第 4 段在 Word 2010/2016 里在第 0 级
@@ -1901,5 +1902,6 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 4 轮 FAIL 一项：发件箱把失败原因以引擎的英文存下，中文界面的 toast 与等待行里原因是英文。改：`outbox::landing` 收一个说明函数，应用传 `add_view::failure`（与添加账号对话框同一套译文），等待与失败的原因按界面语言存与显示；纯逻辑测试传 `Error::to_string`。测试 `a_connection_closed_while_sending_waits_and_says_so` 改为中文界面，原因为中文、无拉丁字母
   - 第 5 轮 FAIL，五轮已满，标 [!]。未解决：(1) DATA 结束符之后、接受回复之前断开时，原因在引擎里先变成英文装进 `Error::Unsure`，中文界面的 toast 与发件箱行仍为英文（`smtp.rs` 约 165 行、`outbox.rs` 约 319 行、`outbox_list.rs` 约 53 行）；(2) 原因按当时的界面语言存进发件箱，换语言重启后旧行仍是原语言，须存错误种类与阶段、显示时再译（`store/outbox.rs` 约 225 行）。#200 未回复、未关闭：报错已改为说出断开与阶段，代理之说未证实
 - [ ] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
+- [ ] R27.116 Dependabot 警报 17（high，ws 落在修于 8.23.0 之前：自动 pong 无上限，可耗尽内存）与 18（medium，terser 落在修于 5.51.3 之前：输入 sourcemap 的 sourcesContent 外泄），均在 `site/video/update-0.1.5/package-lock.json`（2026-12-02T12:11Z 开出）：只是旧版视频工程的开发依赖，不进安装包；同 R27.77，更新该锁文件到修好的版本，核视频工程照常能装，关警报
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
