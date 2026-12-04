@@ -2101,7 +2101,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.131 新主线程 T-01a241f4（2026-12-04 16:53Z，用户的目标指令）：前一组主线程与 Worker 已归档，定时任务 797fff23、cff41f65 已不在；建三个 Worker 与两条定时任务（扫描 e32c0c44 挂主线程，冻结 46275ac9 挂 advisor 并转发主线程，一个线程只能挂一条），一批由至多 5 条改为 6 条：改 TASKS 顶部“Worker 线程”、`docs/standing.md` 第 33–34 行、`agents.md` 的“审查”，decisions 一条
   - 第 1 轮 PASS
 - [ ] R27.90 冻结后修完即发 0.1.19（目标版本 0.1.19，冻结时写定：最新发布 v0.1.18 加 1）（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
-  - 待办：CI 8e9044a1、3ed4eb4a、f3b50ec4 的 pr.yml 未绿（扫描 2026-12-04 21:10Z）：check.sh 的“注释一行十字以内”败于 B1 新加的 `apps/ely-table/src/format.rs`、`apps/ely-table/src/format/chosen.rs` 与补丁 0220 的注释；本地 check.sh 当时只看了末行，漏了 FAIL。已在本地连同 A2 的同类注释一并改短，check.sh、panics.py、deny.sh、clippy 过；随 A2 过审后推送，推后核 CI 为绿再改“已办”
+  - 已办：CI 8e9044a1、3ed4eb4a、f3b50ec4 的 pr.yml 未绿（扫描 2026-12-04 21:10Z）：check.sh 的“注释一行十字以内”败于 B1 新加的 `apps/ely-table/src/format.rs`、`apps/ely-table/src/format/chosen.rs` 与补丁 0220 的注释；本地 check.sh 当时只看了末行，漏了 FAIL。已在本地连同 A2 的同类注释一并改短，check.sh、panics.py、deny.sh、clippy 过；因 A2 未过审，另以只含这三处注释的提交 0ea27e6c 直接建在 origin/main 上推送（本地其余提交随后变基到它之上），0ea27e6c 的 pr.yml 与 CodeQL 皆 success
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04
