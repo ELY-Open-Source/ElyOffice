@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-04T04:13:00Z
+上次扫描：2026-12-04T05:31:00Z
 
 Cindy 协作（2026-12-04 起，取代 Amp）：主线程为 Cindy 会话 a07a0a74-1afd-4d53-86ca-4d3eef51bf12，机器 Windows（RaidenMei）；Orca 团队 iallys4earej4n4uya2px265，常驻 Worker advisor g1urc7z8o3jcl4miwtlb45px、reviewer dxxlsn18lvvlxfabqbhvt4db、writer ipqhh13udtveq4dwd4txlsge；自动化“ElyOffice 4-hour scan”（6ee02f27）与“ElyOffice Friday freeze and release”（b062546a）绑定该会话；调用法见 `docs/standing.md` 的“审查”。
 
@@ -1938,5 +1938,6 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 3 轮 FAIL 一项，三轮用尽，标 [!]。已交付：冻结期不立条，阻塞一律是 90 下的待办行、有未办即不得勾；90 已勾、91 未勾时扫描不写；验收后先建新节再以原 T 扫描；`[!]` 余项随建新节搬入；审查至多三轮。未解决：冻结期第 1 步把“未绿”（含排队、运行中）直接写成挡发布的待办，而第 3 步规定未完成的不写，正常跑完 success 的运行没有改已办的分支；应只对失败或确认缺运行写待办，未完成的等下次扫描
 - [ ] R27.119 #202 ElyDoc 打开 WPS/Word 的 docx 时，按字符给的缩进（`w:firstLineChars`、`w:leftChars`、`w:hangingChars`）按文档默认字号折算，偏窄（报告者 toujijiji，2026-12-04T03:47Z，macOS，0.1.18，附 elydoc-indent-repro.docx）：正文 17pt、`firstLineChars="200"` `firstLine="680"`，Word 与 WPS 缩进 34pt，ElyDoc 24pt；查 dmapper 与 Writer 对字符单位缩进的折算（`PROP_PARA_FIRST_LINE_INDENT_UNIT`、`css::beans::Pair` 的 ch 单位，排版时取哪个字号），对照 Word 按段落字号折算，修在补丁序列，配样本与带内核测试；回复并关闭 #202（§8）
   - 扫描（04:13Z）：新议题 #202（R27.119）；#186、#144 已关（#186 的留言记在 R27.72 下；#144 的 7400124817 为第三方 Jacinth08，不属判定）；无新 PR，#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：45f3b2c7、decab975 的 `pr` 败于 check.sh（`crates/ely-office/src/lok.rs`、`open.rs` 504 行，注释超长），a80d3ec9 起 `pr` 与 CodeQL 皆 success，HEAD 26f6cd09 为绿；失败日志的原因（两文件超 500 行、注释）在 a80d3ec9 已修，不立条
+  - 扫描（05:31Z）：无新议题、新 PR 与留言；#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：T 前 24 小时内 `pr` 失败而文件未记的 11 个提交原因都已修，不立条——624bf694、5bfd9290 败于注释超长，667b87bd 起过；663fc025、65d08f1a、d017da80、b7e013d2、c3e0cab5、a7fc1204、7dd86aa8 败于文件超 500 行，a80d3ec9 起过；CodeQL 皆 success；HEAD 60accbbd 两者皆 success
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
