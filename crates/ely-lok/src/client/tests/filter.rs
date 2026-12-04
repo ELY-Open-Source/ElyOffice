@@ -181,7 +181,7 @@ fn a_whole_column_without_a_clear_header_filters_from_its_first_row() {
 }
 
 #[test]
-fn each_value_counts_its_rows_case_folded_and_by_type() {
+fn each_value_counts_its_rows_case_folded_and_by_shown_text() {
     let row = |text: &str| match text {
         "" => "<table:table-row><table:table-cell/></table:table-row>".to_string(),
         "#1" => r#"<table:table-row><table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>"#.to_string(),
@@ -196,8 +196,8 @@ fn each_value_counts_its_rows_case_folded_and_by_type() {
     let mut counts: Vec<(String, u32)> =
         sheet::filter_values(&json).expect("parses").entries.into_iter().map(|e| (e.text.to_lowercase(), e.count)).collect();
     counts.sort();
-    // Number 1 and text 1 count apart.
-    assert_eq!(counts, [("".into(), 1), ("1".into(), 1), ("1".into(), 1), ("a".into(), 3), ("b".into(), 1), ("c".into(), 1)]);
+    // Number 1 and text 1 are one entry.
+    assert_eq!(counts, [("".into(), 1), ("1".into(), 2), ("a".into(), 3), ("b".into(), 1), ("c".into(), 1)]);
 }
 
 #[test]
@@ -236,4 +236,38 @@ fn an_or_filter_counts_values_by_the_lists_own_text() {
     let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
     let counts: Vec<(String, u32)> = sheet::filter_values(&json).expect("parses").entries.into_iter().map(|e| (e.text, e.count)).collect();
     assert!(counts.iter().any(|(_, count)| *count == 2), "both prices count: {counts:?}");
+}
+
+#[test]
+fn the_text_1_and_the_number_1_are_one_entry() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let text = r#"<table:table-row><table:table-cell office:value-type="string"><text:p>1</text:p></table:table-cell></table:table-row>"#;
+    let number = r#"<table:table-row><table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>"#;
+    let other = r#"<table:table-row><table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell></table:table-row>"#;
+    let rows = format!("<table:table-row><table:table-cell><text:p>Name</text:p></table:table-cell></table:table-row>{text}{number}{other}");
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (dir, mut worker, doc) = open_book(&book);
+    worker.run(&doc, "cell.goto", &["A1:A4"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    let listed = |worker: &mut Worker| {
+        let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+        let entries = sheet::filter_values(&json).expect("parses").entries;
+        entries.into_iter().map(|e| (e.text, e.selected, e.count)).collect::<Vec<_>>()
+    };
+    assert_eq!(listed(&mut worker), [("1".into(), true, 2), ("2".into(), true, 1)], "one 1, counting both rows");
+    // Header, text 1, number 1, number 2.
+    let hides = |worker: &mut Worker, keep: &str| {
+        worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+        let query = format!(r#"{{"column":0,"conditions":[{{"op":"values","values":["{keep}"]}}]}}"#);
+        worker.run(&doc, "data.filter", &[&query]).expect("filters");
+        let xml = saved(worker, &doc, dir.path());
+        xml.split("<table:table-row").skip(1).take(4).map(|row| row.contains("table:visibility=\"filter\"")).collect::<Vec<_>>()
+    };
+    assert_eq!(hides(&mut worker, "1"), [false, false, false, true], "keeping 1 keeps both");
+    assert_eq!(listed(&mut worker), [("1".into(), true, 2), ("2".into(), false, 1)]);
+    assert_eq!(hides(&mut worker, "2"), [false, true, true, false], "dropping 1 drops both");
+    assert_eq!(listed(&mut worker), [("1".into(), false, 2), ("2".into(), true, 1)]);
 }
