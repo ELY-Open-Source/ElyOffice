@@ -15,7 +15,7 @@ line takes the break before it instead. Other clicks are unchanged.
      g_bNoInterrupt = bTmpNoInterrupt;
  }
  
-+/// Ely: a click in a page's left margin selects the line beside it, as Word does.
++/// Ely: a left-margin click selects that line, as Word does.
 +static bool lcl_SelectMarginLine(SwWrtShell& rSh, const Point& rDocPos)
 +{
 +    const SwPageFrame* pPage = rSh.GetLayout()->GetPageAtPos(rDocPos);
@@ -29,10 +29,10 @@ line takes the break before it instead. Other clicks are unchanged.
 +    rSh.CallSetCursor(&aLine, false);
 +    rSh.LeftMargin(false, false);
 +    rSh.RightMargin(true, false);
-+    // A paragraph's last line takes its end, so Delete removes an empty line.
++    // A last line takes the paragraph end; Delete removes it.
 +    if (rSh.IsEndPara() && !rSh.IsEndOfDoc())
 +        rSh.Right(SwCursorSkipMode::Chars, true, 1, false);
-+    // The document's last line, when empty, takes the break before it.
++    // An empty document end takes the break before it.
 +    else if (rSh.IsSttPara() && rSh.IsEndOfDoc() && !rSh.IsStartOfDoc())
 +        rSh.Left(SwCursorSkipMode::Chars, true, 1, false);
 +    return true;

@@ -15,14 +15,14 @@ already has one takes the click as before.
      return true;
  }
  
-+/// Ely: a double click above or below a page's body enters a header or footer it lacks, as Word does.
++/// Ely: a bare margin's double click adds header or footer.
 +static bool lcl_EnterHeaderFooter(SwWrtShell& rSh, const Point& rDocPos)
 +{
 +    const SwPageFrame* pPage = rSh.GetLayout()->GetPageAtPos(rDocPos);
 +    const SwLayoutFrame* pBody = pPage ? pPage->FindBodyCont() : nullptr;
 +    if (!pBody)
 +        return false;
-+    // Body and footnotes sit inside the margins; a header or footer would too.
++    // Body and footnotes sit inside the margins, as headers would.
 +    SwRect aInside = pPage->getFramePrintArea();
 +    aInside.Pos() += pPage->getFrameArea().Pos();
 +    if (rDocPos.Y() >= aInside.Top() && rDocPos.Y() <= aInside.Bottom())

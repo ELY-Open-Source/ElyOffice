@@ -1,4 +1,4 @@
-//! Clicks in a Writer page's margins: line selection, header and footer (#193, #190).
+//! Clicks in Writer page margins: lines, headers, footers.
 
 use super::input::{open, paragraphs, saved};
 use super::*;
@@ -19,7 +19,7 @@ fn a_click_in_the_left_margin_selects_the_line() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    // Page at the 284-twip border, body 2 cm (1134 twips) in.
+    // Page at the 284-twip border; body 1134 twips in.
     let (margin, body) = (284 + 500, 284 + 1134);
     let line = |n: i32| body + 140 + n * 276;
     let (dir, mut worker, doc) = open(LINES_FODT);
@@ -50,7 +50,7 @@ fn a_double_click_in_an_empty_margin_opens_its_header_or_footer() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    // A4 at the 284-twip border: 16838 twips tall, 2 cm (1134) margins.
+    // A4 at the 284-twip border, 16838 twips tall, 1134 margins.
     let (x, top, bottom) = (284 + 1134 + 500, 284 + 500, 284 + 16838 - 500);
     let (dir, mut worker, doc) = open(LINES_FODT);
     let settle = |worker: &mut Worker| {
@@ -111,7 +111,7 @@ fn a_double_click_on_a_footnote_adds_no_footer() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    // The footnote's line sits just above the 2 cm bottom margin.
+    // The footnote line sits just above the bottom margin.
     let (x, note) = (284 + 1134 + 300, 284 + 16838 - 1134 - 150);
     let (dir, mut worker, doc) = open(NOTE_FODT);
     double_click(&mut worker, &doc, x, note);

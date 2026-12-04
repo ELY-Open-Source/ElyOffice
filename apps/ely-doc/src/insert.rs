@@ -183,7 +183,7 @@ impl Docs {
         self.run_active("field.pages", &[], cx);
     }
 
-    /// "3 / 12" in this page's footer, turned on if off (#194).
+    /// "3 / 12" in this page's footer (#194).
     pub fn on_page_of_count(&mut self, _: &InsertPageOfCount, _: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.active_tab() else {
             return self.no_document(cx);

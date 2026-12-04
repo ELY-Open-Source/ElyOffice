@@ -8,23 +8,23 @@ use jiff::tz::TimeZone;
 
 use crate::docs::Docs;
 
-/// What the kernel reports for a change saved without a time (DOCX `w:ins` lacking `w:date`).
+/// The kernel's time for a change saved without one.
 const NO_TIME: &str = "1970-01-01";
 
-/// The time as recorded, no zone applied; none when none was. A zero time drops its `T` part.
+/// The recorded time, no zone; none when absent.
 fn read(change: &Change) -> Option<Result<DateTime, jiff::Error>> {
     (!change.at.is_empty() && change.at != NO_TIME)
         .then(|| change.at.parse::<DateTime>().or_else(|_| change.at.parse::<Date>().map(|day| day.to_datetime(Time::midnight()))))
 }
 
-/// Newest first; changes without a time last, in the kernel's order.
+/// Newest first; timeless changes last, in kernel order.
 pub(super) fn newest_first<'a>(changes: impl Iterator<Item = &'a Change>) -> Vec<&'a Change> {
     let mut changes: Vec<&Change> = changes.collect();
     changes.sort_by_key(|change| std::cmp::Reverse(read(change).and_then(Result::ok)));
     changes
 }
 
-/// The date as the interface language writes dates, then the time to the second.
+/// The interface language's date, then the time to the second.
 pub(super) fn when(change: &Change, cx: &App) -> SharedString {
     // UTC only carries the recorded day across unchanged.
     match read(change).map(|at| at.and_then(|at| Ok((at, at.to_zoned(TimeZone::UTC)?.timestamp())))) {
@@ -61,7 +61,7 @@ mod tests {
             change(7, "2026-01-02T08:00:20"),
         ];
         let order: Vec<u64> = newest_first(list.iter()).iter().map(|change| change.index).collect();
-        // No zone shifts 02:35 past 03:10, and seconds part the same minute.
+        // No zone shifts 02:35 past 03:10; seconds split a minute.
         assert_eq!(order, [4, 3, 7, 1, 6, 2, 5]);
         assert!(read(&list[4]).is_none(), "no time recorded");
         assert!(read(&list[5]).is_some_and(|at| at.is_ok()), "a midnight change reads");
