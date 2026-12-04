@@ -89,7 +89,6 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("doc.insert.page_number", "페이지 번호"),
     ("doc.insert.page_count", "페이지 수"),
     ("doc.insert.page_of_count", "X / Y 페이지"),
-    ("doc.insert.page_of_count.text", "{page} / {count} 페이지"),
     ("doc.insert.symbol", "기호…"),
     ("doc.insert.text_box", "텍스트 상자"),
     ("doc.insert.rectangle", "사각형"),

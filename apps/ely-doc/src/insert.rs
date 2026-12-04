@@ -183,21 +183,18 @@ impl Docs {
         self.run_active("field.pages", &[], cx);
     }
 
-    /// "Page 3 of 12": the language's words around two live fields (#194).
+    /// "3 / 12" in this page's footer, turned on if off (#194).
     pub fn on_page_of_count(&mut self, _: &InsertPageOfCount, _: &mut Window, cx: &mut Context<Self>) {
         let Some(tab) = self.active_tab() else {
             return self.no_document(cx);
         };
-        let pattern = Docs::text(cx, "doc.insert.page_of_count.text", &[("page", "{page}"), ("count", "{count}")]);
-        log::info!("doc: inserts page of count");
+        log::info!("doc: inserts page of count in the footer");
         let sent = tab.view.update(cx, |view, _| {
-            page_of_count(&pattern).into_iter().try_for_each(|piece| match piece {
-                Piece::Text(text) => {
-                    view.insert(text);
-                    Ok(())
-                }
-                Piece::Field(id) => view.run(id, &[]),
-            })
+            view.run("footer.on", &["true"])?;
+            view.run("footer.go", &[])?;
+            view.run("field.page", &[])?;
+            view.insert(" / ");
+            view.run("field.pages", &[])
         });
         if let Err(error) = sent {
             let text = Docs::text(cx, "office.error.engine", &[("error", &error.to_string())]);
@@ -291,42 +288,3 @@ pub fn table_dialog(
     })
 }
 
-/// Words to type, or a field command.
-#[derive(Debug, PartialEq)]
-enum Piece<'a> {
-    Text(&'a str),
-    Field(&'static str),
-}
-
-/// The pattern's words and fields in its own order.
-fn page_of_count(pattern: &str) -> Vec<Piece<'_>> {
-    let mut pieces = Vec::new();
-    let mut rest = pattern;
-    while let Some((at, token, id)) = [("{page}", "field.page"), ("{count}", "field.pages")]
-        .iter()
-        .filter_map(|(token, id)| rest.find(token).map(|at| (at, *token, *id)))
-        .min_by_key(|(at, ..)| *at)
-    {
-        if at > 0 {
-            pieces.push(Piece::Text(&rest[..at]));
-        }
-        pieces.push(Piece::Field(id));
-        rest = &rest[at + token.len()..];
-    }
-    if !rest.is_empty() {
-        pieces.push(Piece::Text(rest));
-    }
-    pieces
-}
-
-#[cfg(test)]
-mod page_tests {
-    use super::{Piece, page_of_count};
-
-    #[test]
-    fn each_language_keeps_its_own_order() {
-        assert_eq!(page_of_count("Page {page} of {count}"), [Piece::Text("Page "), Piece::Field("field.page"), Piece::Text(" of "), Piece::Field("field.pages")]);
-        assert_eq!(page_of_count("第 {page} 页，共 {count} 页"), [Piece::Text("第 "), Piece::Field("field.page"), Piece::Text(" 页，共 "), Piece::Field("field.pages"), Piece::Text(" 页")]);
-        assert_eq!(page_of_count("{count}: {page}"), [Piece::Field("field.pages"), Piece::Text(": "), Piece::Field("field.page")]);
-    }
-}

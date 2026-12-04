@@ -89,7 +89,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.insert.page_number", "ページ番号"),
     ("doc.insert.page_count", "ページ数"),
     ("doc.insert.page_of_count", "X / Y ページ"),
-    ("doc.insert.page_of_count.text", "{page} / {count} ページ"),
     ("doc.insert.symbol", "記号…"),
     ("doc.insert.text_box", "テキストボックス"),
     ("doc.insert.rectangle", "四角形"),

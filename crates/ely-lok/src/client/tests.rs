@@ -57,6 +57,7 @@ mod freed;
 mod latency;
 pub(crate) mod layout;
 mod linked;
+mod margins;
 mod long;
 mod gone;
 // LC_ALL reliably sets the locale only here.

@@ -81,6 +81,7 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Bool("SwPageFooterItem")],
         Check::Undoable,
     ),
+    command("footer.go", ".uno:JumpToFooter", &[], Check::Finished),
     command(
         "header.layout",
         ".uno:SwPageHeaderLayout",

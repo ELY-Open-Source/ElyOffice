@@ -6,11 +6,12 @@ clicked (Ely R27.86, #193). In LOK, a single plain left click whose
 document position lies in a page, left of its body and within the
 body's height, now puts the cursor on that line, selects from its
 start to its end and, on a paragraph's last line, over the paragraph
-end, so Delete removes an empty line. Other clicks are unchanged.
+end, so Delete removes an empty line; the document's empty last
+line takes the break before it instead. Other clicks are unchanged.
 
 --- a/sw/source/uibase/docvw/edtwin.cxx
 +++ b/sw/source/uibase/docvw/edtwin.cxx
-@@ -3005,6 +3005,26 @@
+@@ -3005,6 +3005,29 @@
      g_bNoInterrupt = bTmpNoInterrupt;
  }
  
@@ -31,13 +32,16 @@ end, so Delete removes an empty line. Other clicks are unchanged.
 +    // A paragraph's last line takes its end, so Delete removes an empty line.
 +    if (rSh.IsEndPara() && !rSh.IsEndOfDoc())
 +        rSh.Right(SwCursorSkipMode::Chars, true, 1, false);
++    // The document's last line, when empty, takes the break before it.
++    else if (rSh.IsSttPara() && rSh.IsEndOfDoc() && !rSh.IsStartOfDoc())
++        rSh.Left(SwCursorSkipMode::Chars, true, 1, false);
 +    return true;
 +}
 +
  void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
  {
      SwWrtShell &rSh = m_rView.GetWrtShell();
-@@ -3391,6 +3411,12 @@
+@@ -3391,6 +3414,12 @@
              case MOUSE_LEFT + KEY_MOD1:
              case MOUSE_LEFT + KEY_MOD2:
              {

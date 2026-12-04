@@ -95,7 +95,6 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.insert.page_number", "Número de página"),
     ("doc.insert.page_count", "Total de páginas"),
     ("doc.insert.page_of_count", "Página X de Y"),
-    ("doc.insert.page_of_count.text", "Página {page} de {count}"),
     ("doc.insert.symbol", "Símbolo…"),
     ("doc.insert.text_box", "Cuadro de texto"),
     ("doc.insert.rectangle", "Rectángulo"),

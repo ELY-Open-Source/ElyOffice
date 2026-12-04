@@ -424,7 +424,7 @@ fn a_selected_picture_copies_and_cuts() {
 }
 
 #[test]
-fn page_of_count_survives_a_docx_round_trip() {
+fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
         return;
@@ -432,20 +432,21 @@ fn page_of_count_survives_a_docx_round_trip() {
     let (dir, mut worker, doc) = open(FODT);
     click(&mut worker, &doc, 150, 150);
     pause(&mut worker, &doc);
-    super::roundtrip::type_in(&mut worker, &doc, "Page ");
-    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "page.break", &[]);
+    // ElyDoc's Insert > Page X of Y.
+    run(&mut worker, &doc, "footer.on", &["true"]);
+    run(&mut worker, &doc, "footer.go", &[]);
     run(&mut worker, &doc, "field.page", &[]);
-    super::roundtrip::type_in(&mut worker, &doc, " of ");
+    super::roundtrip::type_in(&mut worker, &doc, " / ");
     pause(&mut worker, &doc);
     run(&mut worker, &doc, "field.pages", &[]);
-    run(&mut worker, &doc, "page.break", &[]);
     let docx = dir.path().join("pages.docx");
     doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves docx");
     let again = worker.load(&crate::file_url(&docx)).expect("the docx loads");
     let text = saved(&dir, &mut worker, &again, "again.fodt");
-    let at = text.find("Page <text:page-number").expect("the words lead the page field");
-    let rest = &text[at..];
-    let count = rest.find("<text:page-count").expect("the count field follows");
-    assert!(rest[..count].replace("<text:s/>", " ").contains("</text:page-number> of "),"the words sit between: {}", &rest[..count + 40]);
-    assert!(rest[count..].starts_with("<text:page-count>2<"), "the count reads 2: {}", &rest[count..count + 40]);
+    let footer = &text[text.find("<style:footer>").expect("a footer")..];
+    let footer = &footer[..footer.find("</style:footer>").expect("it closes")];
+    let words = footer.replace("<text:s/>", " ");
+    let page = words.find("</text:page-number>").expect("the page field");
+    assert!(words[page..].starts_with("</text:page-number> / <text:page-count>2<"), "3 / 12 form: {footer}");
 }

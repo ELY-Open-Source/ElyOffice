@@ -3,14 +3,15 @@ Subject: Writer LOK: a double click above or below the body adds a header or foo
 
 In Word a double click in the top or bottom margin opens the page's
 header or footer, even an empty one (Ely R27.82, #190). In LOK, a
-double click on a page above its body, where the page style has no
-header, or below it, where it has no footer, turns the header or
+double click in a page's top margin, where the page style has no
+header, or in its bottom margin (below any footnotes), where it has
+no footer, turns the header or
 footer on for that page style and puts the cursor in it. A page that
 already has one takes the click as before.
 
 --- a/sw/source/uibase/docvw/edtwin.cxx
 +++ b/sw/source/uibase/docvw/edtwin.cxx
-@@ -3025,6 +3025,28 @@
+@@ -3028,6 +3028,31 @@
      return true;
  }
  
@@ -21,10 +22,13 @@ already has one takes the click as before.
 +    const SwLayoutFrame* pBody = pPage ? pPage->FindBodyCont() : nullptr;
 +    if (!pBody)
 +        return false;
-+    const SwRect aBody = pBody->getFrameArea();
-+    if (rDocPos.Y() >= aBody.Top() && rDocPos.Y() <= aBody.Bottom())
++    // Body and footnotes sit inside the margins; a header or footer would too.
++    SwRect aInside = pPage->getFramePrintArea();
++    aInside.Pos() += pPage->getFrameArea().Pos();
++    if (rDocPos.Y() >= aInside.Top() && rDocPos.Y() <= aInside.Bottom())
 +        return false;
-+    const bool bHeader = rDocPos.Y() < aBody.Top();
++    const SwRect aBody = pBody->getFrameArea();
++    const bool bHeader = rDocPos.Y() < aInside.Top();
 +    const SwFrameFormat& rMaster = pPage->GetPageDesc()->GetMaster();
 +    // An existing one takes the click as any text does.
 +    if (bHeader ? rMaster.GetHeader().IsActive() : rMaster.GetFooter().IsActive())
@@ -39,7 +43,7 @@ already has one takes the click as before.
  void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
  {
      SwWrtShell &rSh = m_rView.GetWrtShell();
-@@ -3571,6 +3593,12 @@
+@@ -3574,6 +3599,12 @@
                      case 2:
                      {
                          g_bFrameDrag = false;

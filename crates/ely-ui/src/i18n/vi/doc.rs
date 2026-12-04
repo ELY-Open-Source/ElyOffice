@@ -89,7 +89,6 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.insert.page_number", "Số trang"),
     ("doc.insert.page_count", "Tổng số trang"),
     ("doc.insert.page_of_count", "Trang X / Y"),
-    ("doc.insert.page_of_count.text", "Trang {page} / {count}"),
     ("doc.insert.symbol", "Ký hiệu…"),
     ("doc.insert.text_box", "Hộp văn bản"),
     ("doc.insert.rectangle", "Hình chữ nhật"),
