@@ -7,8 +7,8 @@ and SC_EQUAL compares a text item with a number cell and a number
 item with a text cell by their shown text, so both rows stay or go
 together (Ely R27.105). .uno:AutoFilterValues now lists entries
 with the same shown text once: hidden when all are, selected when
-any is, their counts summed. Blanks stay apart from a number shown
-as nothing.
+any is, their counts summed. A blank and a number shown as nothing
+are one entry too: a query for no text keeps or drops both.
 
 --- a/sc/source/ui/unoobj/docuno.cxx
 +++ b/sc/source/ui/unoobj/docuno.cxx
@@ -35,7 +35,7 @@ as nothing.
 +        sal_Int64 nCount;
 +    };
 +    std::vector<Shown> aShown;
-+    std::map<std::pair<OUString, bool>, size_t> aAt;
++    std::map<OUString, size_t> aAt;
      for (const ScTypedStrData& rStr : aEntries)
      {
          // The rules of ScGridWindow::LaunchAutoFilterMenu.
@@ -52,7 +52,7 @@ as nothing.
          const sal_Int64 nCount = blank(rStr) ? nRows - static_cast<sal_Int64>(aAll.size())
                                                               : aTo - aFrom;
 -        rJson.put("count", nCount);
-+        const auto [it, bNew] = aAt.try_emplace({ rStr.GetString(), blank(rStr) }, aShown.size());
++        const auto [it, bNew] = aAt.try_emplace(rStr.GetString(), aShown.size());
 +        if (bNew)
 +            aShown.push_back({ rStr.GetString(), rStr.IsHiddenByFilter(), bSelected, nCount });
 +        else

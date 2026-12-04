@@ -271,3 +271,27 @@ fn the_text_1_and_the_number_1_are_one_entry() {
     assert_eq!(hides(&mut worker, "2"), [false, true, true, false], "dropping 1 drops both");
     assert_eq!(listed(&mut worker), [("1".into(), false, 2), ("2".into(), true, 1)]);
 }
+#[test]
+fn a_blank_and_a_number_shown_as_nothing_are_one_entry() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let cell = |value: u32| format!(r#"<table:table-row><table:table-cell office:value-type="float" office:value="{value}"><text:p>{value}</text:p></table:table-cell></table:table-row>"#);
+    let blank = "<table:table-row><table:table-cell/></table:table-row>";
+    let rows = format!("<table:table-row><table:table-cell><text:p>Name</text:p></table:table-cell></table:table-row>{blank}{}{}", cell(1), cell(2));
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (dir, mut worker, doc) = open_book(&book);
+    worker.run(&doc, "cell.goto", &["A3"]).expect("the 1");
+    worker.run(&doc, "number.code", &[";;;"]).expect("shows nothing");
+    worker.run(&doc, "cell.goto", &["A1:A4"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+    let listed: Vec<(String, u32)> = sheet::filter_values(&json).expect("parses").entries.into_iter().map(|e| (e.text, e.count)).collect();
+    assert_eq!(listed, [("".into(), 2), ("2".into(), 1)], "one empty entry for both");
+    worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+    worker.run(&doc, "data.filter", &[r#"{"column":0,"conditions":[{"op":"values","values":["2"]}]}"#]).expect("filters");
+    let xml = saved(&mut worker, &doc, dir.path());
+    let hidden: Vec<bool> = xml.split("<table:table-row").skip(1).take(4).map(|row| row.contains("table:visibility=\"filter\"")).collect();
+    assert_eq!(hidden, [false, true, true, false], "dropping the empty entry drops both");
+}
