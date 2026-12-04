@@ -509,3 +509,41 @@ fn a_click_in_the_left_margin_selects_the_line() {
     settle(&mut worker);
     assert_eq!(paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt")), ["first line", "third"], "the empty line goes");
 }
+/// A double click: two presses, the second counted twice.
+fn double_click(worker: &mut Worker, doc: &Doc, x: i32, y: i32) {
+    for (kind, count) in [(0, 1), (1, 1), (0, 2), (1, 2)] {
+        let event = Mouse { kind, x, y, count, buttons: 1, modifiers: 0 };
+        worker.post_mouse(doc, event).expect("the click posts");
+    }
+}
+
+#[test]
+fn a_double_click_in_an_empty_margin_opens_its_header_or_footer() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // A4 at the 284-twip border: 16838 twips tall, 2 cm (1134) margins.
+    let (x, top, bottom) = (284 + 1134 + 500, 284 + 500, 284 + 16838 - 500);
+    let (dir, mut worker, doc) = open(LINES_FODT);
+    let settle = |worker: &mut Worker| {
+        poll_until(worker, &doc, &Events::default(), SETTLE, |_| false);
+    };
+    double_click(&mut worker, &doc, x, top);
+    settle(&mut worker);
+    super::roundtrip::type_in(&mut worker, &doc, "Head");
+    settle(&mut worker);
+    double_click(&mut worker, &doc, x, bottom);
+    settle(&mut worker);
+    super::roundtrip::type_in(&mut worker, &doc, "Foot");
+    settle(&mut worker);
+    let docx = dir.path().join("out.docx");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves docx");
+    let again = worker.load(&crate::file_url(&docx)).expect("the docx loads");
+    let xml = saved(&dir, &mut worker, &again, "out.fodt");
+    let part = |tag: &str| xml.find(&format!("<style:{tag}>")).map(|at| xml[at..at + xml[at..].find(&format!("</style:{tag}>")).expect("closes")].to_string());
+    assert!(part("header").is_some_and(|header| header.contains("Head")), "the header holds the words");
+    assert!(part("footer").is_some_and(|footer| footer.contains("Foot")), "the footer holds the words");
+    let body = &xml[xml.find("<office:body>").expect("a body")..];
+    assert_eq!(paragraphs(body), ["first line", "", "third"], "the body is untouched");
+}

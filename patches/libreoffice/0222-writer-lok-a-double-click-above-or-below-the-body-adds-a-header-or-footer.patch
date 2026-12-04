@@ -1,0 +1,54 @@
+From: Ely Office
+Subject: Writer LOK: a double click above or below the body adds a header or footer
+
+In Word a double click in the top or bottom margin opens the page's
+header or footer, even an empty one (Ely R27.82, #190). In LOK, a
+double click on a page above its body, where the page style has no
+header, or below it, where it has no footer, turns the header or
+footer on for that page style and puts the cursor in it. A page that
+already has one takes the click as before.
+
+--- a/sw/source/uibase/docvw/edtwin.cxx
++++ b/sw/source/uibase/docvw/edtwin.cxx
+@@ -3025,6 +3025,28 @@
+     return true;
+ }
+ 
++/// Ely: a double click above or below a page's body enters a header or footer it lacks, as Word does.
++static bool lcl_EnterHeaderFooter(SwWrtShell& rSh, const Point& rDocPos)
++{
++    const SwPageFrame* pPage = rSh.GetLayout()->GetPageAtPos(rDocPos);
++    const SwLayoutFrame* pBody = pPage ? pPage->FindBodyCont() : nullptr;
++    if (!pBody)
++        return false;
++    const SwRect aBody = pBody->getFrameArea();
++    if (rDocPos.Y() >= aBody.Top() && rDocPos.Y() <= aBody.Bottom())
++        return false;
++    const bool bHeader = rDocPos.Y() < aBody.Top();
++    const SwFrameFormat& rMaster = pPage->GetPageDesc()->GetMaster();
++    // An existing one takes the click as any text does.
++    if (bHeader ? rMaster.GetHeader().IsActive() : rMaster.GetFooter().IsActive())
++        return false;
++    const UIName aStyle = pPage->GetPageDesc()->GetName();
++    const Point aOnPage(aBody.Left(), aBody.Top());
++    rSh.CallSetCursor(&aOnPage, false);
++    rSh.ChangeHeaderOrFooter(aStyle, bHeader, true, false);
++    return bHeader ? rSh.GotoHeaderText() : rSh.GotoFooterText();
++}
++
+ void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
+ {
+     SwWrtShell &rSh = m_rView.GetWrtShell();
+@@ -3571,6 +3593,12 @@
+                     case 2:
+                     {
+                         g_bFrameDrag = false;
++                        if (comphelper::LibreOfficeKit::isActive() && !bIsViewReadOnly
++                            && lcl_EnterHeaderFooter(rSh, aDocPos))
++                        {
++                            g_bHoldSelection = true;
++                            return;
++                        }
+                         if (!bIsViewReadOnly && rSh.IsInsideSelectedObj(aDocPos)
+                             && (FlyProtectFlags::NONE
+                                     == rSh.IsSelObjProtected(FlyProtectFlags::Content
