@@ -382,7 +382,20 @@ fn selection_figures_are_average_count_and_sum_as_in_excel() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    let (_dir, mut worker, doc, seen) = open();
+    let install = install().expect("the pinned LOK build");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let profile = dir.path().join("profile");
+    std::fs::create_dir_all(profile.join("user")).expect("the profile");
+    // Calc wrote the old default into every existing profile.
+    std::fs::write(profile.join("user/registrymodifications.xcu"), r#"<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Calc/Layout/Other"><prop oor:name="StatusbarMultiFunction" oor:op="fuse"><value>514</value></prop></item>
+</oor:items>"#).expect("the old setting");
+    let mut worker = Worker::spawn(&install, &profile).expect("the worker");
+    let source = dir.path().join("in.fods");
+    write(&source, FODS);
+    let doc = worker.load(&crate::file_url(&source)).expect("the sheet loads");
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| seen.cell.cursor.is_some());
     enter(&mut worker, &doc, &[("H1", "1"), ("H2", "2"), ("H3", "x")]);
     worker.run(&doc, "cell.goto", &["H1:H3"]).expect("all three");
     let figures = |seen: &Events| {

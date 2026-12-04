@@ -91,6 +91,8 @@ impl fmt::Display for DecodeError {
 #[derive(Clone, Copy)]
 enum Set {
     Ascii,
+    /// JIS X 0201 Roman: yen and overline replace backslash and tilde.
+    JisRoman,
     Latin1,
     /// GB2312, JIS X 0208 or KS C 5601, read as their EUC form.
     Double(&'static encoding_rs::Encoding),
@@ -113,7 +115,8 @@ fn escape(bytes: &[u8]) -> Result<(usize, Escape), DecodeError> {
         None => Err(DecodeError::InvalidEncoding),
     };
     match bytes.get(1..3).ok_or(DecodeError::InvalidEncoding)? {
-        [b'(', b'B'] | [b'(', b'J'] => Ok((3, Escape::Gl(Set::Ascii))),
+        [b'(', b'B'] => Ok((3, Escape::Gl(Set::Ascii))),
+        [b'(', b'J'] => Ok((3, Escape::Gl(Set::JisRoman))),
         [b'-', b'A'] => Ok((3, Escape::Gr(Set::Latin1))),
         [b'$', b'('] => Ok((4, Escape::Gl(double(bytes.get(3))?))),
         [b'$', b')'] => Ok((4, Escape::Gr(double(bytes.get(3))?))),
@@ -126,6 +129,11 @@ fn escape(bytes: &[u8]) -> Result<(usize, Escape), DecodeError> {
 fn decode_run(set: Set, run: &[u8], out: &mut String) -> Result<(), DecodeError> {
     match set {
         Set::Ascii => out.extend(run.iter().map(|&b| char::from(b))),
+        Set::JisRoman => out.extend(run.iter().map(|&b| match b {
+            0x5C => '\u{A5}',
+            0x7E => '\u{203E}',
+            b => char::from(b),
+        })),
         Set::Latin1 if run.iter().all(|&b| b >= 0xA0) => out.extend(run.iter().map(|&b| char::from(b))),
         Set::Latin1 => return Err(DecodeError::InvalidEncoding),
         Set::Double(encoding) => {
@@ -214,6 +222,12 @@ mod tests {
         bytes.extend_from_slice(&[27, 36, 41, 65, 0xB2, 0xE2, b' ', 0xCA, 0xD4, b'c']);
         bytes.extend_from_slice(&[27, 37, 71, 0xEA, 0xB0, 0x80, 27, 37, 64, 27, 45, 65, 0xE9]);
         assert_eq!(crate::compound_text_to_utf8(&bytes).unwrap(), "ab 测 试c가é");
+    }
+
+    #[test]
+    fn jis_roman() {
+        const COMP: &[u8] = &[27, 40, 74, 0x5C, b'1', 0x7E, 27, 40, 66, 0x5C];
+        assert_eq!(crate::compound_text_to_utf8(COMP).unwrap(), "\u{A5}1\u{203E}\\");
     }
 
     #[test]

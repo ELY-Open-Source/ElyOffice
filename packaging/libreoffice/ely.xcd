@@ -34,7 +34,7 @@
     </node>
     <node oor:name="Layout">
       <node oor:name="Other">
-        <prop oor:name="StatusbarMultiFunction">
+        <prop oor:name="StatusbarMultiFunction" oor:finalized="true">
           <value>522</value>
         </prop>
       </node>
