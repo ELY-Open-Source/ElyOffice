@@ -6,15 +6,15 @@ Worker 线程（Amp，2026-12-04 15:19Z 起，取代 Cindy）：主线程 T-01a2
 - 假设：三个 Worker 用模型默认 effort（create_thread 不设 effort）
 - 假设：Cindy 自动化（6ee02f27、b062546a）在 Amp 内无法停，须用户在 Cindy 里暂停，否则两边重复扫描；其未提交的 R27.99 改动（09:31–09:40 写入）不动、不并入本方提交，提交只暂存本条文件
 
-Cindy 协作（2026-12-04 起，取代 Amp）：主线程为 Cindy 会话 a07a0a74-1afd-4d53-86ca-4d3eef51bf12，机器 Windows（RaidenMei）；Orca 团队 iallys4earej4n4uya2px265，常驻 Worker advisor g1urc7z8o3jcl4miwtlb45px、reviewer dxxlsn18lvvlxfabqbhvt4db、writer ipqhh13udtveq4dwd4txlsge；自动化“ElyOffice 4-hour scan”（6ee02f27）与“ElyOffice Friday freeze and release”（b062546a）绑定该会话；调用法见 `docs/standing.md` 的“审查”。
+Cindy 协作（2026-12-04 当日，取代 Amp，15:19Z 后由 Amp 取代）：主线程为 Cindy 会话 a07a0a74-1afd-4d53-86ca-4d3eef51bf12，机器 Windows（RaidenMei）；Orca 团队 iallys4earej4n4uya2px265，常驻 Worker advisor g1urc7z8o3jcl4miwtlb45px、reviewer dxxlsn18lvvlxfabqbhvt4db、writer ipqhh13udtveq4dwd4txlsge；自动化“ElyOffice 4-hour scan”（6ee02f27）与“ElyOffice Friday freeze and release”（b062546a）绑定该会话。
 
-Amp 协作（2026-12-04 当日，取代 T3 Code，后由 Cindy 取代）：主线程 T-01a23e7e-4d8c-70af-85af-413c4bc9551d，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；常驻线程 advisor T-01a23e80-1d63-71ef-8d50-052ba2953717、reviewer T-01a23e80-252b-7565-8abd-d289b4eeeda7、writer T-01a23e80-2ec4-75b8-babe-b154a8a5e344；定时任务“ElyOffice 4-hour scan”与“ElyOffice Friday freeze and release”；调用法见 `docs/standing.md` 的“审查”。2026-12-01 至 12-03 为 T3 Code，此前的 Lody 链接只作 R27.34 及以前的记录。
+Amp 协作（2026-12-04 当日，取代 T3 Code，后由 Cindy 取代）：主线程 T-01a23e7e-4d8c-70af-85af-413c4bc9551d，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；常驻线程 advisor T-01a23e80-1d63-71ef-8d50-052ba2953717、reviewer T-01a23e80-252b-7565-8abd-d289b4eeeda7、writer T-01a23e80-2ec4-75b8-babe-b154a8a5e344；定时任务“ElyOffice 4-hour scan”与“ElyOffice Friday freeze and release”（已暂停）。2026-12-01 至 12-03 为 T3 Code，此前的 Lody 链接只作 R27.34 及以前的记录。
 
 Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
 进度真相。自上而下，逐条完成，不跳项。编号前缀是 PRD 章节号，`C00` 是用户指令的前置项。
 
-每条完成后交 Lody 的 reviewer（本机变体，会话链接在上），至多五轮，第二次打回先问 advisor（R27 起，用户 2026-11-28 定；R26 及以前：`scripts/review.sh` 在 herdr 右侧分屏，Kimi K3.1 Pro，最多三轮）。有问题先修，复审通过才勾选。审查只看缺陷，不收“建议增强”。每轮结论写入 `tasks/reviews/<编号>-r<轮>.md`。
+每条完成后交顶部“Worker 线程”所记的 reviewer，至多三轮，第二次打回先问 advisor；历次协作方见顶部各协作行，轮数的沿革见 `docs/standing.md` 的“审查”（R26 及以前：`scripts/review.sh` 在 herdr 右侧分屏，Kimi K3.1 Pro，最多三轮）。有问题先修，复审通过才勾选。审查只看缺陷，不收“建议增强”。每轮结论写入 `tasks/reviews/<编号>-r<轮>.md`。
 
 状态：`[ ]` 未做　`[x]` 完成且审查通过　`[~]` 三轮用尽，末轮缺陷已修并有回归测试，未经复审　`[!]` 外部阻塞，写明原因与证据，不算完成。
 
@@ -1256,6 +1256,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 §9 ElyTable（照顾问提前）
   - 2026-12-02：Omarchy 内核以 0199–0205 本机重建（`build-libreoffice.sh`，内核编号 fbd3722d…）；ely-lok 的 motion、playlist、resize、show、tools 45 项过。Windows 本机内核已含 0205。7877 与 Mac 仍待
   - 2026-12-04：Mac 共享引擎重建败于 `apply-lo-patches.sh`“matches no prefix of the patch series”：0108、0143（347e29bf）与 0068（56ae153d）在 Mac 上次构建后原地改过，源码里仍是旧版，任一前缀皆不符。以 HEAD 加现行 0001–0184 重写 `include/ely/log.hxx`、`sw/qa/extras/ooxmlexport/ooxmlexport2.cxx`、`vcl/source/font/PhysicalFontCollection.cxx` 三个文件后重建（日志 `~/ely-share/rebuild-0217.log`）。原地改补丁即令他机源码脱节，脚本只认前缀，此缺口未修
+  - 2026-12-04 15:55Z 核机（T2）：Omarchy 现为 6689（不是 6688），huacnlee/cargo 1.102.0、gh 2.105.0、doctor.sh 各项在；其检出是游离 HEAD decab975，带 ely-mark、ely-pdf、ely-ipc 等未提交改动与三个 stash，不属本方，不动。Mac（6632）huacnlee/cargo 1.102.0、gh 2.103.3、doctor.sh 各项在；检出 1531603e，带 minibar、`vendor/gpui-pre-macos` 等未提交改动（疑 R27.45），不动；`/Applications` 无桌面控制应用（KimiCU 仍缺）。两机 `ELY_SHARE` 在非交互 shell 里皆空。两机测试须用不动他人改动的检出，待批测时定
 - [x] R27.2 #156 Windows 双击 CSV 停在启动画面，从程序内打开正常：启动文件的 CSV 导入在“扫描完成”后不再前进；报告者的分析经顾问核实（`ask_password` 调 `document_shown` 并刷新，`ask_import` 没有）；回归测试走启动文件路径（先 `await_document`），不修即败；同查首个图块前会发问的其他路径
   - 根因：`ely_ui::run` 为带启动文件的分页应用调 `await_document()`，启动画面画到 `document_shown` 为止；它只在首个图块、打开失败、问密码时调，CSV 先走 `Book::ask_import` 弹导入框，从不调，画面盖住对话框。修复（17d9b23a）：导入框入队时 `document_shown("an import is asked")` 并刷新窗口。首个图块前的其他发问只有密码一处，已调
   - 测试 `tests::launch::a_launch_csv_ends_the_start_scene_when_it_asks`：标志是进程级的，故在子进程里单跑内层检查，外层核退出状态与 `1 passed`，转出 SKIP（348c2f61、eb18fbde）。Omarchy：严格模式全量 148 过；撤修复即败；缺内核非严格打 SKIP、严格即败；clippy 无新告警。Windows 本机内核缺 `ely-kernel-id`，未在 Windows 跑（R27.1）
@@ -2016,7 +2017,10 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.128 CI：747738aa（R27.103）的 `check.sh` 注释规则不过：`view/tests/heard.rs` 一处超过十字（新文件，本地检查时未入库，同 R27.127 的漏法）。改短；此后跑 `check.sh` 前先 `git add` 新文件
 - [ ] R27.129 #203 ElyMark 编辑模式下，打开文件时已有的段落在段首按退格不能并入上一段（报告者 solanonaga，2026-12-04T10:30Z，Windows 11，0.1.18）；自己按回车分出的段落可以并回，源码模式正常。先照报告的步骤在本机复现，查组件库 `documents::MarkdownDocument` 对源文件里以空行分开的段落与新分出的段落在段首退格时走的路径有何不同（疑原文的空行分隔与编辑生成的分隔不同），修根因（在组件库仓库做并推上去、改 pin），配可视模式下的测试；修完留言（writer 撰）并关闭 #203（§ ElyMark）
   - 扫描（13:21Z）：新议题 #203（R27.129）；#202 的 7403481990 已记于 R27.119；无新 PR 与他人留言；`gpui-pre` 0.3.15 仍为最新；组件库 main 为 fa389be，即 R27.104 送审中的修复（pin 随该条改）；main 的 CI：窗口内失败的 `pr` 运行都已记（387352e5、2c2832f7 等于 R27.37 前后，663fc025—decab975 于各条，6d7bb580、aa4b80c8、fee1f643 于 R27.123，b6d02cf3 于 R27.126，4a3df8d0 于 R27.127，747738aa 于 R27.128），HEAD f862236c 的 `pr` 与 CodeQL 皆 success；T 推到 13:21Z
-- [ ] R27.130 协作改为 Amp（2026-12-04 15:19Z 起）：`docs/standing.md` 的“审查”“定时扫描与每周发布”、`agents.md` 的“审查”仍写 Cindy，改为 Amp 主线程、三个常驻线程与两条 Amp 定时任务（ID 见本文件顶部“Worker 线程”）；decisions 一条（顾问 (a) 查出）
+- [x] R27.130 协作改为 Amp（2026-12-04 15:19Z 起）：`docs/standing.md` 的“审查”“定时扫描与每周发布”、`agents.md` 的“审查”仍写 Cindy，改为 Amp 主线程、三个常驻线程与两条 Amp 定时任务（ID 见本文件顶部“Worker 线程”）；decisions 一条（顾问 (a) 查出）
+  - 第 1 轮 FAIL 两项与修：TASKS 第 17 行仍写交 Lody、五轮：改指顶部“Worker 线程”、三轮；standing 的定时任务只列与 Cindy 同名的标题：写明 ID 797fff23、cff41f65
+  - 第 2 轮 FAIL 一项，第二次打回；顾问 (b)（采纳）：第 17 行同时写现行规则与压缩的历史，历史在顶部协作行与 standing 各有归属。改：第 17 行只留现行规则、历史改为指向；Cindy 协作行补止点（15:19Z 由 Amp 取代）；顶部两处落空的“调用法见 standing”删去
+  - 第 3 轮 PASS
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
 
@@ -2030,8 +2034,8 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - 未采纳：顾问建议不留第二套复选框；用户的目标指令要求本节逐条 `- [ ] T<编号>`，照用户
 
 - [x] T1 R27.96 #197 报告者已说宽正文够用：留言致谢（writer 撰）、关闭 #197
-- [ ] T2 R27.1 核机：Mac（6632）、Omarchy（6689）的连通、doctor.sh、huacnlee/cargo、gh，Mac 的桌面控制
-- [ ] T3 R27.130 standing、agents 的协作改为 Amp（12:00 前立条）
+- [x] T2 R27.1 核机：Mac（6632）、Omarchy（6689）的连通、doctor.sh、huacnlee/cargo、gh，Mac 的桌面控制
+- [x] T3 R27.130 standing、agents 的协作改为 Amp（12:00 前立条）
 - [ ] T4 R27.125 Omarchy 干净钉住源码，全补丁与无补丁各构建一次跑该测试（后台）
 - [ ] T5 批 A1：R27.99 #199 粘贴只保留文本与多出的换行（等用户定是否接手 Cindy 的改动）
 - [ ] T6 批 A1：R27.88 #195 第三页不显示
