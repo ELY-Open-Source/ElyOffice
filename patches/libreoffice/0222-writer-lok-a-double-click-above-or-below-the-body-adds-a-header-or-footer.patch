@@ -11,7 +11,7 @@ already has one takes the click as before.
 
 --- a/sw/source/uibase/docvw/edtwin.cxx
 +++ b/sw/source/uibase/docvw/edtwin.cxx
-@@ -3032,6 +3032,31 @@
+@@ -3035,6 +3035,31 @@
      return true;
  }
  
@@ -43,7 +43,7 @@ already has one takes the click as before.
  void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
  {
      SwWrtShell &rSh = m_rView.GetWrtShell();
-@@ -3578,6 +3603,12 @@
+@@ -3581,6 +3606,12 @@
                      case 2:
                      {
                          g_bFrameDrag = false;

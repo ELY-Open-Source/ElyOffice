@@ -150,3 +150,28 @@ fn a_ctrl_double_click_in_the_margin_adds_no_header() {
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     assert!(!saved(&dir, &mut worker, &doc, "out.fodt").contains("<style:header>"), "a modified click keeps Writer's meaning");
 }
+/// A one-row, two-cell table on a page with 2 cm margins.
+const TABLE_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout></office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>
+ <office:body><office:text><table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p>left</text:p></table:table-cell><table:table-cell><text:p>right</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn a_margin_click_beside_a_table_row_stays_in_its_cell() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (margin, body) = (284 + 500, 284 + 1134);
+    let (dir, mut worker, doc) = open(TABLE_FODT);
+    click(&mut worker, &doc, margin, body + 140);
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    assert_eq!(doc.selection_text(&mut worker).expect("the selection").trim_end(), "left", "the cell's line");
+    worker.post_key(&doc, 0, 1286).expect("delete");
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+    assert_eq!(xml.matches("<table:table-cell").count(), 2, "both cells stay");
+    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["", "right", "after"], "only the words go");
+}

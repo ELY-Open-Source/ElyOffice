@@ -190,8 +190,13 @@ impl Docs {
         };
         log::info!("doc: inserts page of count in the footer");
         // Turning an existing footer on again replaces its content.
-        let has_footer = tab.view.read(cx).state(".uno:SwPageFooterItem") == Some("true");
-        let sent = tab.view.update(cx, |view, _| {
+        let view = tab.view.clone();
+        let Some(has_footer) = view.read(cx).state(".uno:SwPageFooterItem").map(|on| on == "true") else {
+            log::warn!("doc: page of count before the footer state is known");
+            let text = Docs::text(cx, "office.error.engine", &[("error", "the footer state is not known yet")]);
+            return self.toast(text, Severity::Warning, cx);
+        };
+        let sent = view.update(cx, |view, _| {
             if !has_footer {
                 view.run("footer.on", &["true"])?;
             }

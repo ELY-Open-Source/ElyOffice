@@ -8,12 +8,13 @@ use jiff::tz::TimeZone;
 
 use crate::docs::Docs;
 
-/// The kernel's time for a change saved without one.
+/// The kernel's day for a change saved without a time.
 const NO_TIME: &str = "1970-01-01";
 
 /// The recorded time, no zone; none when absent.
 fn read(change: &Change) -> Option<Result<DateTime, jiff::Error>> {
-    (!change.at.is_empty() && change.at != NO_TIME)
+    // DOCX export reads any time that day as none.
+    (!change.at.is_empty() && !change.at.starts_with(NO_TIME))
         .then(|| change.at.parse::<DateTime>().or_else(|_| change.at.parse::<Date>().map(|day| day.to_datetime(Time::midnight()))))
 }
 
@@ -64,6 +65,7 @@ mod tests {
         // No zone shifts 02:35 past 03:10; seconds split a minute.
         assert_eq!(order, [4, 3, 7, 1, 6, 2, 5]);
         assert!(read(&list[4]).is_none(), "no time recorded");
+        assert!(read(&change(8, "1970-01-01T08:00:00")).is_none(), "the whole day means none");
         assert!(read(&list[5]).is_some_and(|at| at.is_ok()), "a midnight change reads");
     }
 }
