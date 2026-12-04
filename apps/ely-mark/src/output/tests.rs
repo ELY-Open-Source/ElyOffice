@@ -32,6 +32,16 @@ fn a_math_fence_draws_as_display_math() {
     assert!(page.formulas.is_empty(), "it drew");
 }
 
+/// GitHub's `$`…`$` runs past an inner dollar (R27.104).
+#[test]
+fn a_github_formula_holds_its_inner_dollar() {
+    let page = page("Pay $`a$b`$ now, $`\\sqrt{a}`$.\n", None, &Pictures::Inline);
+    // A bare dollar is no TeX: shown as written.
+    assert!(page.html.contains("Pay <code>a$b</code> now, <span class=\"math\"><svg"), "{}", page.html);
+    assert!(!page.html.contains('`'), "{}", page.html);
+    assert_eq!(page.formulas.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [1]);
+}
+
 #[test]
 fn what_does_not_draw_stays_as_code_at_its_own_line() {
     let text = "$$\n\\frac{\n$$\n\n$$\n\\frac{\n$$\n\nText $\\frac{a}$ more.\n\n```mermaid\nflowchart LR\n  A -->\n```\n\n```mermaid\nflowchart LR\n  A[\u{F0000}] --> B\n```\n";
