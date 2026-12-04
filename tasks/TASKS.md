@@ -2,9 +2,9 @@
 
 上次扫描：2026-12-04T13:21:32Z
 
-Worker 线程（Amp，2026-12-04 15:19Z 起，取代 Cindy）：主线程 T-01a2419d-f3b4-70c7-8f67-ab1ff6d5503c，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；ElyOffice-advisor T-01a241a2-b93f-73f4-bc4a-2f03908290b7、ElyOffice-reviewer T-01a241a2-c1cb-741e-9047-118f8e701d79、ElyOffice-writer T-01a241a2-cb03-7556-967c-065932f011b6；Amp 定时任务“ElyOffice 4-hour scan”（797fff23，纽约每 4 小时第 17 分）与“ElyOffice Friday freeze and release”（cff41f65，周五 12:00）绑定主线程；先前 T-01a23e7e 上的两条 Amp 定时任务已暂停。测试机：本机 Windows；7888 即本机（主机名 RaidenMei）；另用 Mac（6632）与 Omarchy（6689），隧道只收密码。
-- 假设：三个 Worker 用模型默认 effort（create_thread 不设 effort）
-- 假设：Cindy 自动化（6ee02f27、b062546a）在 Amp 内无法停，须用户在 Cindy 里暂停，否则两边重复扫描；其未提交的 R27.99 改动（09:31–09:40 写入）不动、不并入本方提交，提交只暂存本条文件
+Worker 线程（Amp，2026-12-04 16:53Z 起）：主线程 T-01a241f4-de5a-759c-9904-7ac0dfed606f，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；ElyOffice-advisor T-01a241f9-3e57-7578-a4ff-c32733f3a1c6、ElyOffice-reviewer T-01a241f9-4682-70da-a43e-7151217f04c8、ElyOffice-writer T-01a241f9-662b-77c4-9f88-d86946757b4b；Amp 定时任务“ElyOffice 4-hour scan”（e32c0c44，纽约每 4 小时第 17 分）在主线程；“ElyOffice Friday freeze and release”（46275ac9，周五 12:00）在 advisor 线程，只把冻结指令转发主线程（一个线程只能挂一条定时任务）。前一组（主线程 T-01a2419d，Worker T-01a241a2-*，定时任务 797fff23、cff41f65）：线程已归档，定时任务已不在列表里。测试机：本机 Windows；7888 即本机（主机名 RaidenMei）；另用 Mac（6632）与 Omarchy（6689），隧道只收密码。
+- 三个 Worker 的 effort 按用户所定：advisor medium、reviewer high、writer medium
+- 一批至多 6 条（用户 2026-12-04 16:50Z 定，前为 5）
 
 Cindy 协作（2026-12-04 当日，取代 Amp，15:19Z 后由 Amp 取代）：主线程为 Cindy 会话 a07a0a74-1afd-4d53-86ca-4d3eef51bf12，机器 Windows（RaidenMei）；Orca 团队 iallys4earej4n4uya2px265，常驻 Worker advisor g1urc7z8o3jcl4miwtlb45px、reviewer dxxlsn18lvvlxfabqbhvt4db、writer ipqhh13udtveq4dwd4txlsge；自动化“ElyOffice 4-hour scan”（6ee02f27）与“ElyOffice Friday freeze and release”（b062546a）绑定该会话。
 
@@ -1880,6 +1880,12 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.98 ElyDoc、ElyTable、ElyShow 的测试程序自我繁衍，全量测试卡到 2 小时上限（R27.69 查出）：`ely_office::resident::successor` 在首次画出文档时以 `current_exe() engine` 起备用引擎；测试里 `current_exe` 是测试程序，`engine` 成了测试过滤词，跑名字含 engine 的测试，它们画出文档又起一个，链条不止（本机 2026-12-02 见 `ely_doc-*.exe engine` 层层为父子，测试被停后仍在繁衍）。此前 B 组、R27.44、R27.52 的全量 ElyDoc 运行“跑完不退出”多半即此。修：`command_line`（只有三个应用的 `main` 调）在走应用路径时记下“以应用运行”，`successor` 未记即不起；随 R27.69 第 3 轮一并送审（它的测试被此挡住）。修后本机：ely-office 48、ElyDoc props 31、ElyTable format 20、ElyShow 227 过，四个包 3 分钟跑完（此前 2 小时不止），跑完无残留测试进程；clippy 过
   - 扫描（2026-12-02 12:01Z，T3 定时任务）：新议题 #199（R27.99）；#183 的变动是本方的回复与关闭；开着的 6 个 PR head 未变；`gpui-pre` 0.3.15 即最新，组件库 main 196d0fc1 即 pin
 - [ ] R27.99 #199 ElyDoc 粘贴（报告者 xuyili-afk，2026-12-02T10:17Z，参考 Word）：(1) 粘贴菜单加“只保留文本”，只贴文字、沿用光标处格式，普通粘贴不变（现无此项：`ely_lok::commands` 只有 ElyTable 的 `paste.values` 等；内核有 `.uno:PasteUnformatted`，查 LOK 下可用否，文案交 writer，八语）；(2) ElyDoc 内复制再粘贴回 ElyDoc 多出原文没有的换行：先复现（段内文字、整段、跨段；Ely 的富剪贴板 `ely_platform::clipboard` 写回的 HTML 与纯文本谁被取用），找根因修，配带内核测试；回复并关闭 #199（§ ElyDoc 编辑，F 组）
+  - 接手（用户 2026-12-04 定，Cindy 已删）：工作区里 Cindy 未提交的改动由本方接手，逐行读过。做法：(1) 右键菜单在剪切、复制、粘贴后加 `Pick::PasteText`，视图 `paste_text` 只取剪贴板的纯文本经 `text/plain` 交内核，沿用光标处格式；(2) 多出的换行：自家复制的 HTML 再经 HTML 导入粘回即多出段落；`clip::paste` 认出剪贴板上是本文档自己的复制（`copy_mark`）即经内核 `edit.paste`（`.uno:Paste`，新命令，计数 320→321）从内核持有的复制粘贴，别的来源照旧
+  - 文案：writer 撰八语 `office.menu.paste_text`（Paste Plain Text、粘贴为纯文本等），替换 Cindy 未经 writer 的文字，原样写入
+  - 修 Cindy 留下的三处 clippy 告警（`Ok(log::info!(..))`、多余的 `mut`、`&item`）
+  - 测（Windows 本机带内核，`ELY_CLIPBOARD_TEST=1`、`ELY_REQUIRE_ENGINES=1`）：ely-lok 的 clip、`the_clipboard_moves_html_tables_and_images`、命令表 15 项过（含 `text_alone_pastes_in_the_carets_format`：粗体红字的 HTML 只粘出文字、无粗体与颜色；`insert_and_delete_chords_use_the_system_clipboard`：自家复制粘回只一段）；ElyDoc menu 4 项过；clippy 无告警
+  - 第 1 轮 FAIL 三项与修：(1) 纯文本粘贴取最富格式，图片加文字时丢文字、无文字只记日志：`clipboard::text` 只取纯文本，无文字即报错；(2) 测试证不了沿用光标处格式：先全选加粗、End 再粘，断言一段、粗体在、无 36pt 与红色；加只有图片时报错一项；(3) `Worker::copy`、`cut` 不清旧标记：两者先清该文档的标记，测试在视图外 copy 后断言 `NOT_COPIED`。重测（本机带内核，`--features view`）：clip 4 项、命令表 15 项过；clippy 无告警
+  - 第 2 轮 FAIL（第二次打回，先问顾问 (b)）：`clip.rs:140` 只在同一文档持有同一标记时绕过 HTML 导入，ElyDoc 文档 A 复制到文档 B 仍走 HTML 导入；测试只有同文档单段回贴，缺跨段与跨文档的证据
 - [ ] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
 - [x] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，本条当时假定 Word 按连接的级别（未证实，见结论）（R27.95 第 1 轮查出）。原提议（已试并撤回，见下）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
@@ -2022,11 +2028,17 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.128 CI：747738aa（R27.103）的 `check.sh` 注释规则不过：`view/tests/heard.rs` 一处超过十字（新文件，本地检查时未入库，同 R27.127 的漏法）。改短；此后跑 `check.sh` 前先 `git add` 新文件
 - [ ] R27.129 #203 ElyMark 编辑模式下，打开文件时已有的段落在段首按退格不能并入上一段（报告者 solanonaga，2026-12-04T10:30Z，Windows 11，0.1.18）；自己按回车分出的段落可以并回，源码模式正常。先照报告的步骤在本机复现，查组件库 `documents::MarkdownDocument` 对源文件里以空行分开的段落与新分出的段落在段首退格时走的路径有何不同（疑原文的空行分隔与编辑生成的分隔不同），修根因（在组件库仓库做并推上去、改 pin），配可视模式下的测试；修完留言（writer 撰）并关闭 #203（§ ElyMark）
   - 2026-12-04 16:50Z：组件库检出（`../Ely-GPUI-Components`）有他人未提交的本条做法（`document/edit.rs` 的 `join_back`、`visual.rs`、测试模块，09:24 写入，疑 Cindy），未动；同 R27.99，等用户定是否接手，先做 B1
+  - 接手（用户 2026-12-04 定）：根因：可视模式下段首退格由打开的文本框自己处理，文本框在首位删不了字，又不知上一段；按回车分出的段落尚在同一打开块里，故能并回，文件里以空行分开的是两个块，不能。修（组件库）：`MarkdownDocument::join_back` 在打开的段落光标在首位、无选区、上一块也是段落时，把本块连同空行并入上一块并在接缝处打开，与块内键入同一撤销步；`visual.rs` 以 capture 的 Backspace 先于文本框；标题等别的块不并
+  - 测（组件库，Rust 1.100.1，`--all-features`）：`document::tests` 322 过，含 join 三项；撤去 Backspace 捕获后 join 两项败（并段与撤销），恢复即过。CHANGELOG 加一行
+  - 第 1 轮 FAIL 一项与修：直接拼两段原文会改读法（`1` 与 `. item` 拼成有序列表）：`block::joins` 以现有 `check::same` 核去掉空行后读法不变，不变才并，否则发 `EditRefused`（`EditRefusal::Misread`）、不并；加 `a_join_that_would_read_as_a_list_is_refused`，撤去核对即败。重测（Rust 1.100.1，`--all-features`）：`document::tests` 323 过；clippy、fmt 过
+  - 第 2 轮 FAIL（第二次打回，先问顾问 (b)）：`edit.rs:373` 只把两段交 `block.rs:59` 重读，漏了段外的链接定义（两段 `[词]`、`[id]`，文末 `[id]: /target`：局部放行，全文并后成一个文字为“词”的链接）；`join.rs` 无此用例
   - 扫描（13:21Z）：新议题 #203（R27.129）；#202 的 7403481990 已记于 R27.119；无新 PR 与他人留言；`gpui-pre` 0.3.15 仍为最新；组件库 main 为 fa389be，即 R27.104 送审中的修复（pin 随该条改）；main 的 CI：窗口内失败的 `pr` 运行都已记（387352e5、2c2832f7 等于 R27.37 前后，663fc025—decab975 于各条，6d7bb580、aa4b80c8、fee1f643 于 R27.123，b6d02cf3 于 R27.126，4a3df8d0 于 R27.127，747738aa 于 R27.128），HEAD f862236c 的 `pr` 与 CodeQL 皆 success；T 推到 13:21Z
 - [x] R27.130 协作改为 Amp（2026-12-04 15:19Z 起）：`docs/standing.md` 的“审查”“定时扫描与每周发布”、`agents.md` 的“审查”仍写 Cindy，改为 Amp 主线程、三个常驻线程与两条 Amp 定时任务（ID 见本文件顶部“Worker 线程”）；decisions 一条（顾问 (a) 查出）
   - 第 1 轮 FAIL 两项与修：TASKS 第 17 行仍写交 Lody、五轮：改指顶部“Worker 线程”、三轮；standing 的定时任务只列与 Cindy 同名的标题：写明 ID 797fff23、cff41f65
   - 第 2 轮 FAIL 一项，第二次打回；顾问 (b)（采纳）：第 17 行同时写现行规则与压缩的历史，历史在顶部协作行与 standing 各有归属。改：第 17 行只留现行规则、历史改为指向；Cindy 协作行补止点（15:19Z 由 Amp 取代）；顶部两处落空的“调用法见 standing”删去
   - 第 3 轮 PASS
+- [x] R27.131 新主线程 T-01a241f4（2026-12-04 16:53Z，用户的目标指令）：前一组主线程与 Worker 已归档，定时任务 797fff23、cff41f65 已不在；建三个 Worker 与两条定时任务（扫描 e32c0c44 挂主线程，冻结 46275ac9 挂 advisor 并转发主线程，一个线程只能挂一条），一批由至多 5 条改为 6 条：改 TASKS 顶部“Worker 线程”、`docs/standing.md` 第 33–34 行、`agents.md` 的“审查”，decisions 一条
+  - 第 1 轮 PASS
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
 
@@ -2035,7 +2047,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 续跑以本节为准，不跳项；每条指向 R27 的原条目，细节与记录写在原条目下。顺序取顾问 (a)（2026-12-04 约 10:55 纽约）：修复先于新功能，一批至多 5 条（standing），批末统一测试与送审。
 
 - 假设：Cindy 两条自动化是否已停无法在 Amp 内核实；本方不等，提交只暂存本方文件
-- 假设：R27.99 的 Cindy 未提交改动，用户未答是否接手，取顾问的缺省：不碰这些文件；T5 与含其文件的合跑等用户定，先做其余各条
+- 用户 2026-12-04 定：Cindy 已删，其未提交改动（R27.99、R27.129）由本方接手
 - 假设：新功能（R27.82、R27.85、R27.86、R27.87、R27.106、R27.108、R27.109）未经用户同意不移出本节，排在修复之后
 - 未采纳：顾问建议不留第二套复选框；用户的目标指令要求本节逐条 `- [ ] T<编号>`，照用户
 
@@ -2043,9 +2055,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] T2 R27.1 核机：Mac（6632）、Omarchy（6689）的连通、doctor.sh、huacnlee/cargo、gh，Mac 的桌面控制
 - [x] T3 R27.130 standing、agents 的协作改为 Amp（12:00 前立条）
 - [ ] T4 R27.125 Omarchy 干净钉住源码，全补丁与无补丁各构建一次跑该测试（后台）
-- [ ] T5 批 A1：R27.99 #199 粘贴只保留文本与多出的换行（等用户定是否接手 Cindy 的改动）
+- [ ] T5 批 A1：R27.99 #199 粘贴只保留文本与多出的换行（接手 Cindy 的改动）
 - [ ] T6 批 A1：R27.88 #195 第三页不显示
-- [ ] T7 批 A1：R27.129 #203 ElyMark 段首退格不并段（组件库；有他人未提交的做法，等用户定是否接手）
+- [ ] T7 批 A1：R27.129 #203 ElyMark 段首退格不并段（组件库；接手 Cindy 的做法）
 - [ ] T8 批 B1：R27.100 编辑中剪切不生效
 - [ ] T9 批 B1：R27.105 自动筛选按类型认值（新补丁追加，不改 0017）
 - [ ] T10 批 B1：R27.97 #198 Rime 上屏中文搜索闪退
@@ -2064,3 +2076,4 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] T23 R27.1 内核补丁写齐后，四台发布机的共享内核各重建一次
 - [ ] T24 R27.90 发布 0.1.19
 - [ ] T25 R27.91 验收表与顾问 (d) 终审
+- [x] T26 批 A1：R27.131 新主线程、Worker 与定时任务的记录，一批至多 6 条（16:53Z 立条，随 A1 第 2 轮送审）
