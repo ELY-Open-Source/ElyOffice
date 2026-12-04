@@ -53,7 +53,7 @@ impl LokView {
         match input {
             Input::Copy { cut } => self.cutting = *cut,
             Input::Key { key_code, .. } if key_code & 0x0FFF == ESCAPE => self.ants = None,
-            Input::Paste | Input::PasteOnly(_) => match self.ants.as_mut() {
+            Input::Paste | Input::PasteText | Input::PasteOnly(_) => match self.ants.as_mut() {
                 Some(ants) if !ants.cut => ants.edited += 1,
                 _ => self.ants = None,
             },

@@ -73,6 +73,7 @@ mod motion;
 mod ole_links;
 mod output;
 mod packed;
+mod paste;
 mod paint;
 mod playlist;
 pub(crate) mod reading;

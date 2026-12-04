@@ -23,6 +23,7 @@ pub enum Pick {
     Cut,
     Copy,
     Paste,
+    PasteText,
     Link,
     Comment,
     ColumnLeft,
@@ -90,6 +91,7 @@ impl menu::Pick for Pick {
             Pick::Cut => ("office.menu.cut", ".uno:Cut"),
             Pick::Copy => ("office.menu.copy", ".uno:Copy"),
             Pick::Paste => ("office.menu.paste", ".uno:Paste"),
+            Pick::PasteText => ("office.menu.paste_text", ".uno:Paste"),
             Pick::Link => ("doc.menu.link", ".uno:InsertHyperlink"),
             Pick::Comment => ("doc.menu.comment", ".uno:InsertAnnotation"),
             Pick::ColumnLeft => ("doc.menu.column_left", ".uno:InsertColumnsBefore"),
@@ -161,7 +163,7 @@ impl Docs {
     pub(crate) fn choose(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         log::info!("doc: the menu picks {pick:?}");
         let (id, values): (&str, &[&str]) = match pick {
-            Pick::Cut | Pick::Copy | Pick::Paste => return self.clipboard(pick, cx),
+            Pick::Cut | Pick::Copy | Pick::Paste | Pick::PasteText => return self.clipboard(pick, cx),
             Pick::Link => return self.on_link(&InsertLink, window, cx),
             Pick::Comment => return self.on_comment(&InsertComment, window, cx),
             Pick::Caption => return self.on_caption(&InsertCaption, window, cx),
@@ -197,6 +199,7 @@ impl Docs {
         };
         view.update(cx, |view, _| match pick {
             Pick::Paste => view.paste(),
+            Pick::PasteText => view.paste_text(),
             _ => view.copy(pick == Pick::Cut),
         });
     }
@@ -232,6 +235,7 @@ pub(crate) fn menu_of(this: &Entity<Docs>, offered: &Offered, numbered: Option<N
         menu = menu.item(ignore).separator();
     }
     let mut menu = menu::clipboard(menu, [Pick::Cut, Pick::Copy, Pick::Paste], item);
+    menu = menu.item(item(Pick::PasteText));
     if offered.target == Target::Text
         && let Some(numbered) = numbered
     {

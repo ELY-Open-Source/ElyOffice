@@ -85,6 +85,10 @@ fn a_right_click_opens_word_rows_where_it_lands() {
     assert!(on(&mut shown, Pick::Comment));
     assert!(!on(&mut shown, Pick::Link), "the kernel links a selection");
     assert!(!on(&mut shown, Pick::Cut), "nothing is selected");
+    let paste = on(&mut shown, Pick::Paste);
+    assert_eq!(on(&mut shown, Pick::PasteText), paste, "text alone offers with paste (#199)");
+    let label = shown.update(|_, app| Docs::text(app, ely_office::menu::Pick::row(Pick::PasteText).0, &[]));
+    assert_eq!(label, "Paste Plain Text");
     with_window(&mut cx, &docs, |docs, _, cx| {
         let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 2.0, rows: 2.0, over });
         docs.insert_table(2.0, 2.0, &over, cx)

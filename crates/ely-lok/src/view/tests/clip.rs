@@ -3,7 +3,7 @@ use ely_platform::clipboard::{self, Clip};
 use gpui::TestAppContext;
 
 /// Both tests own the system clipboard.
-static CLIPBOARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(super) static CLIPBOARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 const BOOK: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
@@ -86,6 +86,16 @@ fn values_and_formulas_paste_alone_from_the_views_copy() {
     clipboard::write(&Clip::Html { html: "<td>6</td><!--ely-copy:1-999-->".into(), text: "6".into() }).expect("the clipboard writes");
     let foreign = held(&mut cx).expect_err("another copy's mark");
     assert!(foreign.to_string().starts_with(crate::NOT_COPIED), "{foreign}");
+    cx.update(|app| view.update(app, |view, _| view.send(crate::view::input::Input::Copy { cut: false })));
+    flush(&cx);
+    held(&mut cx).expect("a fresh copy is held");
+    // A copy outside the view leaves the kernel's copy unmarked.
+    cx.update(|app| {
+        let view = view.read(app);
+        view.worker.lock().expect("the worker lock").copy(&view.doc).expect("the kernel copies");
+    });
+    let unmarked = held(&mut cx).expect_err("the old mark is stale");
+    assert!(unmarked.to_string().starts_with(crate::NOT_COPIED), "{unmarked}");
     // A plain paste replaces the copy in the kernel.
     cx.update(|app| view.update(app, |view, _| view.send(crate::view::input::Input::Copy { cut: false })));
     flush(&cx);
@@ -220,7 +230,8 @@ fn insert_and_delete_chords_use_the_system_clipboard() {
     assert!(copied, "Ctrl+Insert copied to the system clipboard: {:?}", copied_text());
     window.simulate_keystrokes("end shift-insert");
     let twice = |text: &str| text.matches("Hello 世界").count() == 2;
-    let pasted = until(window, |cx| twice(&paragraphs(&view, cx).concat()));
+    // Its own copy adds no paragraph (#199).
+    let pasted = until(window, |cx| paragraphs(&view, cx) == ["Hello 世界Hello 世界"]);
     assert!(pasted, "Shift+Insert pasted the copy: {:?}", paragraphs(&view, window));
     before();
     select_all(window);
@@ -229,4 +240,57 @@ fn insert_and_delete_chords_use_the_system_clipboard() {
     assert!(cut, "Shift+Delete cut to the system clipboard: {:?}", copied_text());
     let gone = until(window, |cx| paragraphs(&view, cx).concat().is_empty());
     assert!(gone, "the cut text is gone: {:?}", paragraphs(&view, window));
+}
+
+#[test]
+fn text_alone_pastes_in_the_carets_format() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    if std::env::var_os("ELY_CLIPBOARD_TEST").is_none() {
+        eprintln!("SKIP: set ELY_CLIPBOARD_TEST=1; this replaces the clipboard");
+        return;
+    }
+    let _clipboard = CLIPBOARD.lock().expect("the clipboard lock");
+    let cx = TestAppContext::single();
+    let (view, _) = cx.update(|app| live_view(app, &install));
+    cx.update(|app| {
+        let view = view.read(app);
+        let mut worker = view.worker.lock().expect("the worker lock");
+        worker.run(&view.doc, "edit.select_all", &[]).expect("all selects");
+        worker.run(&view.doc, "format.bold", &[]).expect("bold sets");
+        worker.post_key(&view.doc, 0, 1029).expect("End posts");
+    });
+    let html = r##"<p><font color="#ff0000" size="7">Loud</font></p>"##;
+    clipboard::write(&Clip::Html { html: html.into(), text: "Loud".into() }).expect("the clipboard writes");
+    cx.update(|app| view.update(app, |view, _| view.paste_text()));
+    flush(&cx);
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let out = dir.path().join("out.fodt");
+    cx.update(|app| {
+        let view = view.read(app);
+        let mut worker = view.worker.lock().expect("the worker lock");
+        view.doc.save_as(&mut worker, &crate::file_url(&out), "fodt").expect("the save works");
+    });
+    let xml = std::fs::read_to_string(&out).expect("the save reads");
+    let lines = crate::client::tests::input::paragraphs(&xml);
+    assert_eq!(lines, ["Hello 世界Loud"], "one paragraph, the text alone");
+    assert!(xml.contains("Hello 世界Loud"), "one run: the caret's format, no span of its own");
+    assert!(xml.contains("fo:font-weight=\"bold\""), "the caret's bold holds");
+    assert!(!xml.contains("fo:font-size=\"36pt\""), "no size came with it");
+    assert!(!xml.contains("fo:color=\"#ff0000\""), "no color came with it");
+    // A picture without text pastes nothing and says so.
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("the png encodes");
+    clipboard::write(&Clip::Png(png)).expect("the image writes");
+    let refused = cx.update(|app| {
+        let view = view.read(app);
+        let mut worker = view.worker.lock().expect("the worker lock");
+        super::super::clip::paste_text(&mut worker, &view.doc)
+    });
+    let refused = refused.expect_err("no text is an error");
+    assert!(refused.to_string().contains("no text"), "{refused}");
 }

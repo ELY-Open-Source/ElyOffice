@@ -40,6 +40,8 @@ pub(super) enum Input {
     Text { text: String, ends: bool },
     Copy { cut: bool },
     Paste,
+    /// The clipboard's plain text, in the caret's format.
+    PasteText,
     /// Paste Special from the held copy, checked as it runs.
     PasteOnly(&'static str),
     /// A function the kernel offers then, else Enter or Tab.
@@ -85,7 +87,7 @@ impl Input {
             Input::Mouse(_) => "mouse",
             Input::Text { .. } => "text",
             Input::Copy { .. } => "copy",
-            Input::Paste | Input::PasteOnly(_) => "paste",
+            Input::Paste | Input::PasteText | Input::PasteOnly(_) => "paste",
             Input::Complete { .. } => "complete",
             Input::Theme(_) => "theme",
             Input::Run { commands, .. } => commands.first().map_or("run", |(id, _)| id),
@@ -112,6 +114,7 @@ impl Input {
             Input::Text { .. }
             | Input::Copy { cut: true }
             | Input::Paste
+            | Input::PasteText
             | Input::PasteOnly(_)
             | Input::Drag { .. }
             | Input::Complete { .. }
@@ -245,6 +248,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
             worker.run_all(at.as_ref().unwrap_or(doc), &commands)
         }
         Input::Paste => clip::paste(worker, doc),
+        Input::PasteText => clip::paste_text(worker, doc),
         Input::PasteOnly(id) => clip::paste_copied(worker, doc, id),
         Input::Write(write) => if write(worker, doc) { Ok(()) } else { Err(crate::nothing("the write")) },
     };

@@ -16,6 +16,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("office.menu.cut", "잘라내기"),
     ("office.menu.copy", "복사"),
     ("office.menu.paste", "붙여넣기"),
+    ("office.menu.paste_text", "텍스트만 붙이기"),
     ("doc.menu.link", "링크…"),
     ("doc.menu.comment", "새 메모"),
     ("doc.menu.insert", "삽입"),

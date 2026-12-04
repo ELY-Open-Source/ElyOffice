@@ -282,6 +282,8 @@ impl Worker {
 
     /// Copies the selection; one (mime, bytes) per flavor (LOK-06).
     pub fn copy(&mut self, doc: &Doc) -> io::Result<Vec<(String, Vec<u8>)>> {
+        // The kernel's copy changes: an old mark is stale.
+        self.copied.remove(&self.doc_id(doc)?);
         let payload = self.request(tag::COPY, &Pack::new().u64(self.doc_id(doc)?).bytes())?;
         let mut unpack = Unpack::new(&payload);
         let count = unpack.u64()?;
@@ -292,6 +294,7 @@ impl Worker {
 
     /// Cuts the selection after a copy went out (LOK-06).
     pub fn cut(&mut self, doc: &Doc) -> io::Result<()> {
+        self.copied.remove(&self.doc_id(doc)?);
         self.request(tag::CUT, &Pack::new().u64(self.doc_id(doc)?).bytes())?;
         Ok(())
     }

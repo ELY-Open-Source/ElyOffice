@@ -79,6 +79,11 @@ fn richest(board: &mut Clipboard) -> Result<Option<Clip>> {
     Ok(text.map(Clip::Text))
 }
 
+/// The clipboard's plain text alone, whatever else it holds.
+pub fn text() -> Result<Option<String>> {
+    with_board(|board| absent_ok(board.get_text()))
+}
+
 /// The clipboard's HTML, if any; gpui's reads omit it.
 pub fn html() -> Result<Option<String>> {
     with_board(html_of)

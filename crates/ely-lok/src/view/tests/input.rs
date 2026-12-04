@@ -215,6 +215,7 @@ fn the_clipboard_moves_html_tables_and_images() {
         eprintln!("SKIP: set ELY_CLIPBOARD_TEST=1; this replaces the clipboard");
         return;
     }
+    let _clipboard = super::clip::CLIPBOARD.lock().expect("the clipboard lock");
     let mut cx = TestAppContext::single();
     let (view, _) = cx.update(|app| live_view(app, &install));
     let primary = if cfg!(target_os = "macos") {

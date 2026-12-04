@@ -19,6 +19,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("office.menu.cut", "Cortar"),
     ("office.menu.copy", "Copiar"),
     ("office.menu.paste", "Pegar"),
+    ("office.menu.paste_text", "Pegar sin formato"),
     ("doc.menu.link", "Enlace…"),
     ("doc.menu.comment", "Nuevo comentario"),
     ("doc.menu.insert", "Insertar"),

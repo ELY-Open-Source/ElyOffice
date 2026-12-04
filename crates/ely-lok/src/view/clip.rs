@@ -135,3 +135,18 @@ pub(super) fn paste(worker: &mut Worker, doc: &Doc) -> io::Result<()> {
     let (mime, data) = flavor_of(clip);
     worker.paste(doc, mime, &data)
 }
+
+/// Pastes the clipboard's plain text; the caret's format holds.
+pub(super) fn paste_text(worker: &mut Worker, doc: &Doc) -> io::Result<()> {
+    let text = clipboard::text()
+        .map_err(|error| io::Error::other(format!("{error:#}")))?
+        .ok_or_else(|| io::Error::other("the clipboard holds no text to paste"))?;
+    worker.paste(doc, "text/plain;charset=utf-8", text.as_bytes())
+}
+
+impl super::LokView {
+    /// Pastes the clipboard's text alone.
+    pub fn paste_text(&mut self) {
+        self.send(super::input::Input::PasteText);
+    }
+}
