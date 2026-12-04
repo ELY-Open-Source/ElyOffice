@@ -1983,5 +1983,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 审查第 1 轮打回：裸名 `LoadLibraryW` 可能选中应用目录里的同名库。改为 `LoadLibraryExW` 加 `LOAD_LIBRARY_SEARCH_SYSTEM32`，与内核、Python 经 API set 落到的系统 UCRT 一致；测试同样取该模块。另补 `the_kernels_stderr_takes_the_swap` 覆盖 `swap_stderr` 的 fd 2。两测试在未修代码上皆红，修后皆绿；ely-lok 全量带引擎 497 过、0 败、2 略。
   - 审查：reviewer 第 1 轮打回（裸名取 ucrtbase）、第 2 轮通过。
 - [ ] R27.125 ooxmlexport21 的 testMsWordUlTrailSpace 在 Omarchy 带 Ely 内核 SIGABRT（R27.95 第 4 轮查出），Windows 带全补丁过（R27.112）：在 Omarchy 另取一份干净的钉住源码（不动 `~/Documents/Github/ElyOffice/engines/lo-src` 及其未入库改动），分别以全补丁与无补丁构建跑该测试，归因于 Ely 补丁或该机环境；补丁所致即修补丁
+- [x] R27.126 CI：b6d02cf3（R27.45）的 `check.sh` 注释规则不过：`minibar/tests.rs` 一处、补丁 0022 两处文档注释超过一行十字（R27.45 提交前未跑 check.sh）。改短，vendor 与补丁同改（补丁的块行数随之改），`vendor-gpui.sh` 核 22 个补丁过、`check.sh` 过
+  - 第 1 轮过审
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审

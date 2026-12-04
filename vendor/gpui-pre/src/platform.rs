@@ -543,7 +543,7 @@ pub trait Platform: 'static {
     }
     fn on_app_menu_action(&self, callback: Box<dyn FnMut(&dyn Action)>);
     fn on_will_open_app_menu(&self, callback: Box<dyn FnMut()>);
-    /// Called when a native app menu closes; only macOS has them.
+    /// A native app menu closed; macOS only.
     fn on_did_close_app_menu(&self, _callback: Box<dyn FnMut()>) {}
     fn on_validate_app_menu_command(&self, callback: Box<dyn FnMut(&dyn Action) -> bool>);
 

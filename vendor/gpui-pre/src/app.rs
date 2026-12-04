@@ -1351,8 +1351,7 @@ impl App {
         &self.keyboard_mapper
     }
 
-    /// Invokes a handler when a native app menu opens (`true`) or the last
-    /// open one closes (`false`). Only macOS has native app menus.
+    /// Native app menu opened (`true`) or all closed (`false`).
     pub fn on_app_menu<F>(&self, mut callback: F) -> Subscription
     where
         F: 'static + FnMut(bool, &mut App),

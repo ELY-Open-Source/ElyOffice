@@ -94,12 +94,11 @@ index 7efda98d..79200e13 100644
                  text_scale_factor_observers: SingleSubscriberSet::new(),
                  missing_glyph_callback: Rc::default(),
                  thermal_state_observers: SingleSubscriberSet::new(),
-@@ -1348,6 +1351,18 @@ impl App {
+@@ -1348,6 +1351,17 @@ impl App {
          &self.keyboard_mapper
      }
  
-+    /// Invokes a handler when a native app menu opens (`true`) or the last
-+    /// open one closes (`false`). Only macOS has native app menus.
++    /// Native app menu opened (`true`) or all closed (`false`).
 +    pub fn on_app_menu<F>(&self, mut callback: F) -> Subscription
 +    where
 +        F: 'static + FnMut(bool, &mut App),
@@ -137,7 +136,7 @@ index 59a90e15..1a6d35fe 100644
      }
      fn on_app_menu_action(&self, callback: Box<dyn FnMut(&dyn Action)>);
      fn on_will_open_app_menu(&self, callback: Box<dyn FnMut()>);
-+    /// Called when a native app menu closes; only macOS has them.
++    /// A native app menu closed; macOS only.
 +    fn on_did_close_app_menu(&self, _callback: Box<dyn FnMut()>) {}
      fn on_validate_app_menu_command(&self, callback: Box<dyn FnMut(&dyn Action) -> bool>);
  
