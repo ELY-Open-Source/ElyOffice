@@ -84,3 +84,24 @@ fn a_docx_with_page_references_opens_unmodified() {
     let painted = poll_until(&mut worker, &doc, &loaded, HANG, modified);
     assert!(!modified(&painted), "the first paint marked it modified");
 }
+
+#[test]
+fn a_change_saved_without_a_time_reads_as_the_epoch_day() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let document = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t>undated</w:t></w:r></w:ins><w:ins w:id="2" w:author="B" w:date="2026-03-04T09:30:00Z"><w:r><w:t> dated</w:t></w:r></w:ins></w:p></w:body></w:document>"#;
+    let types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
+    let rels = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
+    let parts = [("[Content_Types].xml", types), ("_rels/.rels", rels), ("word/document.xml", document)];
+    let entries: Vec<(String, Vec<u8>)> = parts.iter().map(|(name, body)| (name.to_string(), body.as_bytes().to_vec())).collect();
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let path = dir.path().join("changes.docx");
+    std::fs::write(&path, super::zip::stored(&entries)).expect("the docx writes");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker.load(&crate::file_url(&path)).expect("the docx loads");
+    let json = worker.values(&doc, ".uno:AcceptTrackedChanges").expect("the changes");
+    let times: Vec<(String, String)> = crate::review::changes(&json).expect("parses").into_iter().map(|change| (change.author, change.at)).collect();
+    // ElyDoc's change list shows the first as "Time unknown".
+    assert_eq!(times, [("A".into(), "1970-01-01".into()), ("B".into(), "2026-03-04T09:30:00".into())]);
+}

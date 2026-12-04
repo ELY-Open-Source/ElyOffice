@@ -7,9 +7,15 @@ use jiff::{Timestamp, civil::DateTime, tz::TimeZone};
 
 use crate::docs::Docs;
 
-/// The kernel's time; none when it recorded none.
+/// What the kernel reports for a change saved without a time (DOCX `w:ins` lacking `w:date`).
+const NO_TIME: &str = "1970-01-01";
+
+/// The kernel's time; none when it recorded none. A zero time drops its `T` part.
 fn read(change: &Change) -> Option<Result<Timestamp, jiff::Error>> {
-    (!change.at.is_empty()).then(|| change.at.parse::<DateTime>().and_then(|at| at.to_zoned(TimeZone::system())).map(|at| at.timestamp()))
+    (!change.at.is_empty() && change.at != NO_TIME).then(|| {
+        let at = change.at.parse::<DateTime>().or_else(|_| change.at.parse::<jiff::civil::Date>().map(|day| day.to_datetime(jiff::civil::Time::midnight())));
+        at.and_then(|at| at.to_zoned(TimeZone::system())).map(|at| at.timestamp())
+    })
 }
 
 /// Newest first; changes without a time last, in the kernel's order.
@@ -46,8 +52,10 @@ mod tests {
 
     #[test]
     fn the_newest_comes_first_and_the_timeless_last() {
-        let list = [change(1, "2026-01-02T08:00:00"), change(2, ""), change(3, "2026-03-04T09:30:00"), change(4, "2025-12-31T23:59:00")];
+        let list = [change(1, "2026-01-02T08:00:00"), change(2, ""), change(3, "2026-03-04T09:30:00"), change(4, "2025-12-31T23:59:00"), change(5, NO_TIME), change(6, "2026-01-02")];
         let order: Vec<u64> = newest_first(list.iter()).iter().map(|change| change.index).collect();
-        assert_eq!(order, [3, 1, 4, 2]);
+        assert_eq!(order, [3, 1, 6, 4, 2, 5]);
+        assert!(read(&list[4]).is_none(), "no time recorded");
+        assert!(read(&list[5]).is_some_and(|at| at.is_ok()), "a midnight change reads");
     }
 }
