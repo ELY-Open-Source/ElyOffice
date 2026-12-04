@@ -42,10 +42,7 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("table.style_preset.menu"), crate::table_style::FormatTable),
         MenuItem::separator(),
         MenuItem::action(label("table.rules.conditional"), crate::rules::Conditional),
-        MenuItem::action(
-            label("table.rules.conditionals"),
-            crate::rules::Conditionals,
-        ),
+        MenuItem::action(label("table.rules.conditionals"), crate::rules::Conditionals),
         MenuItem::separator(),
         MenuItem::action(label("table.protect.lock"), crate::protect::LockCells),
         MenuItem::action(label("table.protect.unlock"), crate::protect::UnlockCells),

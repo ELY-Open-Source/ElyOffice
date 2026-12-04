@@ -151,7 +151,7 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
-    // Header, bands, total row, frame and filter as one undo step.
+    // Header, bands, total, frame, filter: one undo step.
     command(
         "table.style",
         ".uno:ElyFormatAsTable",

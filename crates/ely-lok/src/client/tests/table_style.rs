@@ -19,12 +19,12 @@ fn book() -> String {
     )
 }
 
-/// The cells' text, rows joined by a newline on every platform.
+/// The cells' text, rows joined by plain newlines.
 fn lines(worker: &mut Worker, doc: &Doc, range: &str) -> String {
     cells(worker, doc, range).replace("\r\n", "\n").trim_end().to_string()
 }
 
-/// Blue header, pale bands, white header text, with a header row.
+/// Blue header, pale bands, white header text, a header row.
 const STYLE: &str = "2450411,15725567,16777215,1";
 
 #[test]

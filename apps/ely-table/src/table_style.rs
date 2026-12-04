@@ -60,7 +60,7 @@ impl Book {
         );
     }
 
-    /// Applies the chosen preset in one kernel command: one undo step.
+    /// Applies the preset as one kernel command, one undo step.
     pub(crate) fn table_style_asked(&mut self, cx: &mut Context<Self>) {
         let Some(Dialog::TableStyle { tab, picked, preset, header, total_row }) = self.dialog.take() else {
             return;

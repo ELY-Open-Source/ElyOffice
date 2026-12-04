@@ -76,7 +76,7 @@ header row has none.
  }
  }
  
-+/// Ely: header, bands, total row, outer frame and filter as one undo step.
++/// Ely: Format as Table as one undo step.
 +static bool lcl_ElyFormatAsTable(ScTabViewShell& rView, const OUString& rAddress, std::u16string_view aStyle,
 +                                 const OUString& rTotal)
 +{
