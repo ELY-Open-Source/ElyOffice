@@ -1,0 +1,52 @@
+From: Ely Office
+Subject: Writer LOK: a click in the left margin selects the line
+
+Word selects a whole line when the left page margin beside it is
+clicked (Ely R27.86, #193). In LOK, a single plain left click whose
+document position lies in a page, left of its body and within the
+body's height, now puts the cursor on that line, selects from its
+start to its end and, on a paragraph's last line, over the paragraph
+end, so Delete removes an empty line. Other clicks are unchanged.
+
+--- a/sw/source/uibase/docvw/edtwin.cxx
++++ b/sw/source/uibase/docvw/edtwin.cxx
+@@ -3005,6 +3005,26 @@
+     g_bNoInterrupt = bTmpNoInterrupt;
+ }
+ 
++/// Ely: a click in a page's left margin selects the line beside it, as Word does.
++static bool lcl_SelectMarginLine(SwWrtShell& rSh, const Point& rDocPos)
++{
++    const SwPageFrame* pPage = rSh.GetLayout()->GetPageAtPos(rDocPos);
++    const SwLayoutFrame* pBody = pPage ? pPage->FindBodyCont() : nullptr;
++    if (!pBody)
++        return false;
++    const SwRect& rBody = pBody->getFrameArea();
++    if (rDocPos.X() >= rBody.Left() || rDocPos.Y() < rBody.Top() || rDocPos.Y() > rBody.Bottom())
++        return false;
++    const Point aLine(rBody.Left(), rDocPos.Y());
++    rSh.CallSetCursor(&aLine, false);
++    rSh.LeftMargin(false, false);
++    rSh.RightMargin(true, false);
++    // A paragraph's last line takes its end, so Delete removes an empty line.
++    if (rSh.IsEndPara() && !rSh.IsEndOfDoc())
++        rSh.Right(SwCursorSkipMode::Chars, true, 1, false);
++    return true;
++}
++
+ void SwEditWin::MouseButtonDown(const MouseEvent& _rMEvt)
+ {
+     SwWrtShell &rSh = m_rView.GetWrtShell();
+@@ -3391,6 +3411,12 @@
+             case MOUSE_LEFT + KEY_MOD1:
+             case MOUSE_LEFT + KEY_MOD2:
+             {
++                if (comphelper::LibreOfficeKit::isActive() && 1 == nNumberOfClicks
++                    && !aMEvt.GetModifier() && lcl_SelectMarginLine(rSh, aDocPos))
++                {
++                    g_bHoldSelection = true;
++                    return;
++                }
+ 
+                 // fdo#79604: first, check if a link has been clicked - do not
+                 // select fly in this case!

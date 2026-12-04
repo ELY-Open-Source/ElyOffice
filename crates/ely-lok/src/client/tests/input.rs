@@ -477,3 +477,35 @@ fn no_selection_reads_as_no_text_and_a_selection_as_its_words() {
     worker.run(&doc, "edit.select_all", &[]).expect("select all");
     assert_eq!(doc.selection_text(&mut worker).expect("a read"), "Alpha", "the words once selected");
 }
+
+/// Three paragraphs on a page with 2 cm margins.
+const LINES_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout></office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>
+ <office:body><office:text><text:p>first line</text:p><text:p/><text:p>third</text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn a_click_in_the_left_margin_selects_the_line() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // Page at the 284-twip border, body 2 cm (1134 twips) in.
+    let (margin, body) = (284 + 500, 284 + 1134);
+    let line = |n: i32| body + 140 + n * 276;
+    let (dir, mut worker, doc) = open(LINES_FODT);
+    let settle = |worker: &mut Worker| {
+        poll_until(worker, &doc, &Events::default(), SETTLE, |_| false);
+    };
+    click(&mut worker, &doc, margin, line(0));
+    settle(&mut worker);
+    let text = doc.selection_text(&mut worker).expect("the selection");
+    assert_eq!(text.trim_end(), "first line", "the whole first line: {text:?}");
+    click(&mut worker, &doc, margin, line(1));
+    settle(&mut worker);
+    worker.post_key(&doc, 0, 1286).expect("delete");
+    settle(&mut worker);
+    assert_eq!(paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt")), ["first line", "third"], "the empty line goes");
+}
