@@ -151,6 +151,13 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
+    // Header, bands, total row, frame and filter as one undo step.
+    command(
+        "table.style",
+        ".uno:ElyFormatAsTable",
+        &[Arg::Text("Address"), Arg::Text("Style"), Arg::Loose("Total")],
+        Check::Undoable,
+    ),
     command(
         "data.autofilter",
         ".uno:DataFilterAutoFilter",

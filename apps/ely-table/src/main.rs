@@ -23,6 +23,7 @@ mod remote;
 mod rules;
 mod score;
 mod sheets;
+mod table_style;
 mod template;
 mod text;
 mod view;

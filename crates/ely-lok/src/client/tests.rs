@@ -90,6 +90,7 @@ mod scaled_pictures;
 mod seam;
 mod resize;
 mod sheet;
+mod table_style;
 mod trigger;
 pub(crate) mod show;
 mod slide_image;

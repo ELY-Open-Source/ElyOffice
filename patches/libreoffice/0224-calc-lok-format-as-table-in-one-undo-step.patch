@@ -1,0 +1,185 @@
+From: Ely Office
+Subject: Calc LOK: Format as Table in one undo step
+
+ElyTable's Format as Table took a dozen commands, so Undo took a
+dozen steps, a total row wrote over the cells below, and a second run
+turned an existing AutoFilter off (Ely R27.106, PR #173). The new
+slot .uno:ElyFormatAsTable (Address, Style, Total) does it in one
+undo list: header fill, text color and bold, banded rows, a bold
+total row of SUBTOTAL(109,...) sums that first shifts non-empty cells
+below down, a thin outer frame, and an AutoFilter only where the
+header row has none.
+
+--- a/sc/inc/sc.hrc
++++ b/sc/inc/sc.hrc
+@@ -526,6 +526,8 @@
+ #define SID_COPYDELETE          (SID_KEYFUNC_START + 44)
+ // Ely: sheets, rows, columns by address
+ #define SID_ELY_STRUCTURE       (SID_KEYFUNC_START + 45)
++// Ely: Format as Table in one undo step
++#define SID_ELY_TABLE_STYLE     (SID_KEYFUNC_START + 46)
+ 
+ #define SID_KEYFUNC_END         (SID_KEYFUNC_START + 50)
+ 
+--- a/sc/sdi/cellsh.sdi
++++ b/sc/sdi/cellsh.sdi
+@@ -83,6 +83,7 @@
+ 
+     SID_ENTER_STRING        [ ExecMethod = Execute; StateMethod = GetState; ]
+     SID_ELY_STRUCTURE       [ ExecMethod = Execute; ]
++    SID_ELY_TABLE_STYLE     [ ExecMethod = Execute; ]
+     SID_INSERT_MATRIX       [ ExecMethod = Execute; StateMethod = GetState; ]
+     SID_MARKAREA            [ ExecMethod = Execute; ]
+     SID_SELECT_SCENARIO     [ ExecMethod = ExecuteEdit; StateMethod = GetState; ]
+--- a/sc/sdi/scalc.sdi
++++ b/sc/sdi/scalc.sdi
+@@ -6855,6 +6855,23 @@
+     GroupId = SfxGroupId::Intern;
+ ]
+ 
++SfxVoidItem ElyFormatAsTable SID_ELY_TABLE_STYLE
++(SfxStringItem Address FN_PARAM_1,SfxStringItem Style FN_PARAM_2,SfxStringItem Total FN_PARAM_3)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = FALSE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::Intern;
++]
++
+ SfxVoidItem ElyStructure SID_ELY_STRUCTURE
+ (SfxStringItem Verb FN_PARAM_1,SfxStringItem Address FN_PARAM_2,SfxStringItem Value FN_PARAM_3)
+ [
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -62,6 +62,12 @@
+ #include <rangelst.hxx>
+ #include <boost/property_tree/json_parser.hpp>
+ 
++#include <editeng/borderline.hxx>
++#include <editeng/boxitem.hxx>
++#include <editeng/brushitem.hxx>
++#include <editeng/colritem.hxx>
++#include <editeng/wghtitem.hxx>
++#include <o3tl/string_view.hxx>
+ #include <memory>
+ #include <vector>
+ 
+@@ -306,6 +312,89 @@
+ }
+ }
+ 
++/// Ely: header, bands, total row, outer frame and filter as one undo step.
++static bool lcl_ElyFormatAsTable(ScTabViewShell& rView, const OUString& rAddress, std::u16string_view aStyle,
++                                 const OUString& rTotal)
++{
++    ScViewData& rData = rView.GetViewData();
++    ScDocument& rDoc = rData.GetDocument();
++    const SCTAB nTab = rData.CurrentTabForData();
++    ScRange aRange;
++    if (!(aRange.Parse(rAddress, rDoc) & ScRefFlags::VALID))
++        return false;
++    const SCCOL nCol0 = aRange.aStart.Col(), nCol1 = aRange.aEnd.Col();
++    const SCROW nRow0 = aRange.aStart.Row(), nRow1 = aRange.aEnd.Row();
++    // Header fill, band fill, header text, header (0 or 1).
++    sal_Int32 nAt = 0;
++    const Color aHeaderFill(ColorTransparency, o3tl::toInt32(o3tl::getToken(aStyle, 0, ',', nAt)));
++    const Color aBandFill(ColorTransparency, o3tl::toInt32(o3tl::getToken(aStyle, 0, ',', nAt)));
++    const Color aHeaderText(ColorTransparency, o3tl::toInt32(o3tl::getToken(aStyle, 0, ',', nAt)));
++    const bool bHeader = o3tl::getToken(aStyle, 0, ',', nAt) == u"1";
++    if (nAt != -1)
++        return false;
++    const auto aMark = [&](SCCOL nC0, SCROW nR0, SCCOL nC1, SCROW nR1)
++    { rView.MarkRange(ScRange(nC0, nR0, nTab, nC1, nR1, nTab), false); };
++    SfxUndoManager* pUndo = rData.GetDocShell()->GetUndoManager();
++    pUndo->EnterListAction(ScResId(STR_UNDO_AUTOFORMAT), OUString(), 0, rView.GetViewShellId());
++    const SCROW nData0 = bHeader ? nRow0 + 1 : nRow0;
++    SCROW nLast = nRow1;
++    // A total row pushes down whatever lies below.
++    if (!rTotal.isEmpty() && nData0 <= nRow1)
++    {
++        nLast = nRow1 + 1;
++        if (!rDoc.IsBlockEmpty(nCol0, nLast, nCol1, nLast, nTab))
++        {
++            aMark(nCol0, nLast, nCol1, nLast);
++            rView.InsertCells(INS_CELLSDOWN);
++        }
++        rView.EnterData(nCol0, nLast, nTab, rTotal);
++        for (SCCOL nCol = nCol0 + 1; nCol <= nCol1; ++nCol)
++        {
++            const OUString aColumn = ScColToAlpha(nCol);
++            rView.EnterData(nCol, nLast, nTab, "=SUBTOTAL(109," + aColumn + OUString::number(nData0 + 1) + ":"
++                                                   + aColumn + OUString::number(nRow1 + 1) + ")");
++        }
++        aMark(nCol0, nLast, nCol1, nLast);
++        rView.ApplyAttr(SvxWeightItem(WEIGHT_BOLD, ATTR_FONT_WEIGHT));
++    }
++    if (bHeader)
++    {
++        aMark(nCol0, nRow0, nCol1, nRow0);
++        rView.ApplyAttr(SvxBrushItem(aHeaderFill, ATTR_BACKGROUND));
++        rView.ApplyAttr(SvxColorItem(aHeaderText, ATTR_FONT_COLOR));
++        rView.ApplyAttr(SvxWeightItem(WEIGHT_BOLD, ATTR_FONT_WEIGHT));
++    }
++    for (SCROW nRow = nData0 + 1; nRow <= nRow1; nRow += 2)
++    {
++        aMark(nCol0, nRow, nCol1, nRow);
++        rView.ApplyAttr(SvxBrushItem(aBandFill, ATTR_BACKGROUND));
++    }
++    aMark(nCol0, nRow0, nCol1, nLast);
++    {
++        ::editeng::SvxBorderLine aLine(nullptr, static_cast<tools::Long>(SvxBorderLineWidth::Thin));
++        SvxBoxItem aBox(ATTR_BORDER);
++        for (SvxBoxItemLine eLine : { SvxBoxItemLine::TOP, SvxBoxItemLine::BOTTOM, SvxBoxItemLine::LEFT, SvxBoxItemLine::RIGHT })
++            aBox.SetLine(&aLine, eLine);
++        SvxBoxInfoItem aInfo(ATTR_BORDER_INNER);
++        aInfo.SetValid(SvxBoxInfoItemValidFlags::HORI | SvxBoxInfoItemValidFlags::VERT, false);
++        SfxItemSetFixed<ATTR_PATTERN_START, ATTR_PATTERN_END> aOld(*rDoc.GetPool());
++        SfxItemSetFixed<ATTR_PATTERN_START, ATTR_PATTERN_END> aNew(*rDoc.GetPool());
++        aOld.Put(rView.GetSelectionPattern()->GetItemSet().Get(ATTR_BORDER));
++        aNew.Put(aBox);
++        aNew.Put(aInfo);
++        rView.ApplyAttributes(aNew, aOld);
++    }
++    // An existing filter stays as it is.
++    if (bHeader && !rDoc.HasAttrib(nCol0, nRow0, nTab, nCol1, nRow0, nTab, HasAttrFlags::AutoFilter))
++    {
++        aMark(nCol0, nRow0, nCol1, nRow1);
++        rView.ToggleAutoFilter();
++    }
++    aMark(nCol0, nRow0, nCol1, nLast);
++    pUndo->LeaveListAction();
++    return true;
++}
++
+ void ScCellShell::Execute( SfxRequest& rReq )
+ {
+     ScTabViewShell* pTabViewShell   = GetViewData().GetViewShell();
+@@ -415,6 +504,20 @@
+             rBindings.Invalidate( SID_STATUS_SELMODE );
+             break;
+ 
++        case SID_ELY_TABLE_STYLE:
++            {
++                const SfxItemSet* pArgs = rReq.GetArgs();
++                const SfxStringItem* pAddress = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_1) : nullptr;
++                const SfxStringItem* pStyle = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_2) : nullptr;
++                const SfxStringItem* pTotal = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_3) : nullptr;
++                if (pAddress && pStyle && pTotal
++                    && lcl_ElyFormatAsTable(*pTabViewShell, pAddress->GetValue(), pStyle->GetValue(), pTotal->GetValue()))
++                    rReq.Done();
++                else
++                    rReq.Ignore();
++            }
++            break;
++
+         case SID_ELY_STRUCTURE:
+             {
+                 // Checked first by .uno:StructureAt; the view stays.

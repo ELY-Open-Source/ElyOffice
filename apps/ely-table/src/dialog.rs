@@ -149,6 +149,13 @@ pub enum Dialog {
         /// Changes the pivot table at the cursor.
         editing: bool,
     },
+    TableStyle {
+        tab: u64,
+        picked: Selection,
+        preset: usize,
+        header: bool,
+        total_row: bool,
+    },
     Chart {
         tab: u64,
         read: crate::cells::Seen,
@@ -208,6 +215,7 @@ impl Dialog {
             | Dialog::Conditional { tab, .. }
             | Dialog::Formats { tab, .. }
             | Dialog::Pivot { tab, .. }
+            | Dialog::TableStyle { tab, .. }
             | Dialog::Chart { tab, .. }
             | Dialog::Export { tab, .. }
             | Dialog::Page { tab, .. }
@@ -340,6 +348,10 @@ impl Book {
                 ..
             } => analysis::pivot_dialog(this, (source, fields, layout, dest, *editing), dismiss, cx)
                 .into_any_element(),
+            Dialog::TableStyle { picked, preset, header, total_row, .. } => {
+                crate::table_style::table_style_dialog(this, (picked, *preset, *header, *total_row), dismiss, cx)
+                    .into_any_element()
+            }
             Dialog::Chart {
                 chart,
                 look,

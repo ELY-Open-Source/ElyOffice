@@ -34,6 +34,16 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.pivot.field_up", "Move Up"),
     ("table.pivot.field_down", "Move Down"),
     ("table.pivot.field_remove", "Remove"),
+    ("table.style_preset.menu", "Format as Table…"),
+    ("table.style_preset.title", "Format as Table"),
+    ("table.style_preset.theme", "Style"),
+    ("table.style_preset.total_row", "Total row"),
+    ("table.style_preset.total", "Total"),
+    ("table.style_preset.apply", "Apply"),
+    ("table.style_preset.blue", "Blue"),
+    ("table.style_preset.green", "Green"),
+    ("table.style_preset.slate", "Slate"),
+    ("table.style_preset.amber", "Amber"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -70,4 +80,14 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.pivot.field_up", "上移"),
     ("table.pivot.field_down", "下移"),
     ("table.pivot.field_remove", "移除"),
+    ("table.style_preset.menu", "套用表格格式…"),
+    ("table.style_preset.title", "套用表格格式"),
+    ("table.style_preset.theme", "样式"),
+    ("table.style_preset.total_row", "汇总行"),
+    ("table.style_preset.total", "汇总"),
+    ("table.style_preset.apply", "应用"),
+    ("table.style_preset.blue", "蓝色"),
+    ("table.style_preset.green", "绿色"),
+    ("table.style_preset.slate", "石板灰"),
+    ("table.style_preset.amber", "琥珀黄"),
 ];
