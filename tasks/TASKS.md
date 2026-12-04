@@ -1939,7 +1939,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] R27.122 议题与 PR 成批做（用户 2026-12-04 定）：一批至多 5 个，全部改完后合跑一次测试、合送一次审查，逐条给结论；改 `docs/standing.md` 的“测试与审查按批”、`agents.md` 的“审查”、decisions 一条
   - 第 1 轮 FAIL 一项与修：standing 的“当前全部待合的 PR”与上限 5 矛盾，R27 节的 A–H 整组测试也未同步：standing 写明多于 5 个即按顺序拆批；R27 节“测试与审查”改为每批至多 5 条
   - 第 2 轮 PASS
-- [ ] R27.119 #202 ElyDoc 打开 WPS/Word 的 docx 时，按字符给的缩进（`w:firstLineChars`、`w:leftChars`、`w:hangingChars`）按文档默认字号折算，偏窄（报告者 toujijiji，2026-12-04T03:47Z，macOS，0.1.18，附 elydoc-indent-repro.docx）：正文 17pt、`firstLineChars="200"` `firstLine="680"`，Word 与 WPS 缩进 34pt，ElyDoc 24pt；查 dmapper 与 Writer 对字符单位缩进的折算（`PROP_PARA_FIRST_LINE_INDENT_UNIT`、`css::beans::Pair` 的 ch 单位，排版时取哪个字号），对照 Word 按段落字号折算，修在补丁序列，配样本与带内核测试；回复并关闭 #202（§8）
+- [x] R27.119 #202 ElyDoc 打开 WPS/Word 的 docx 时，按字符给的缩进（`w:firstLineChars`、`w:leftChars`、`w:hangingChars`）按文档默认字号折算，偏窄（报告者 toujijiji，2026-12-04T03:47Z，macOS，0.1.18，附 elydoc-indent-repro.docx）：正文 17pt、`firstLineChars="200"` `firstLine="680"`，Word 与 WPS 缩进 34pt，ElyDoc 24pt；查 dmapper 与 Writer 对字符单位缩进的折算（`PROP_PARA_FIRST_LINE_INDENT_UNIT`、`css::beans::Pair` 的 ch 单位，排版时取哪个字号），对照 Word 按段落字号折算，修在补丁序列，配样本与带内核测试；回复并关闭 #202（§8）
   - 假设：查不到 Word 与 WPS（本机与测试机都未装），以报告者所给 34pt 为 Word 的结果；取段落首字的字号（报告者的样本里字号只设在文字上）
   - 根因：`SwTextMargin::CtorInitTextMargin`（`itrcrsr.cxx`）取左、悬挂、首行缩进的字符单位时用段落的基础字体（默认 12 磅），不是文字的字体；`frmpaint.cxx` 那处只用于空段落（0185），不动
   - 改：新补丁 0217，取字体度量前 `Seek(TextFrameIndex(0))` 到首字；样本 `tests/fixtures/office/char-indent.docx`（make-char-indent.py 生成）与带内核测试 `characters_count_the_text_s_own_size_not_the_default`（首行、左缩进各为 680 缇）
@@ -1948,7 +1948,8 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 2 轮 FAIL 两项，第二次打回，先问顾问 (b)：① 自动首行测试未固定 CJK 语言，680 缇等于两倍 17 磅，且有无 0217 都是 680，未以“只留 Seek(0)”的内核验红，证明不了保护的是段落字体；② fixtures README 的段落顺序未随悬挂段更新
     - 顾问 (b)（采纳）：680 来自样本，ODF 的 span 盖全段即被并入段落属性（thints.cxx `SetAttr`），段落字体成了 17 磅；根因是两轮的测试都没先在会失败的内核上验红。改：自动首行样本的 17 磅 span 留出末字、段落固定 zh-CN，断言 480；README 改为四段。验红三格（本机）：无 0217 480（新测试另败于首行 480）；只留 Seek(0) 680，自动首行测试败；完整 0217 480，indent 组 7 项过。ely-lok 带内核全部 496 项过
   - 第 3 轮 PASS
-  - 待办：Omarchy 重建内核跑 indent 组；留言 #202、关闭 #202
+  - 已办：留言 #202（7403481990）、关闭 #202
+  - Omarchy 未测：其共享内核源码（`~/Documents/Github/ElyOffice/engines/lo-src`）有 37 个文件的未入库内核改动（vcl 字体等，2026-12-03 19:22 写入），不在补丁序列里、不属本条，未动；`build-libreoffice.sh` 在应用补丁前即停（“matches no prefix”），内核未变。该批改动归属查明前，Omarchy 带 0217 的测试挪到 R27.1（发布前各机重建共享引擎）
   - 扫描（04:13Z）：新议题 #202（R27.119）；#186、#144 已关（#186 的留言记在 R27.72 下；#144 的 7400124817 为第三方 Jacinth08，不属判定）；无新 PR，#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：45f3b2c7、decab975 的 `pr` 败于 check.sh（`crates/ely-office/src/lok.rs`、`open.rs` 504 行，注释超长），a80d3ec9 起 `pr` 与 CodeQL 皆 success，HEAD 26f6cd09 为绿；失败日志的原因（两文件超 500 行、注释）在 a80d3ec9 已修，不立条
   - 扫描（05:31Z）：无新议题、新 PR 与留言；#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：T 前 24 小时内 `pr` 失败而文件未记的 11 个提交原因都已修，不立条——624bf694、5bfd9290 败于注释超长，667b87bd 起过；663fc025、65d08f1a、d017da80、b7e013d2、c3e0cab5、a7fc1204、7dd86aa8 败于文件超 500 行，a80d3ec9 起过；CodeQL 皆 success；HEAD 60accbbd 两者皆 success
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
