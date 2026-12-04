@@ -20,6 +20,7 @@ use windows_sys::Win32::{
     },
     System::{
         Console::{GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle},
+        LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
         Pipes::{
             ConnectNamedPipe, CreateNamedPipeW, PeekNamedPipe,
             PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
@@ -30,9 +31,27 @@ use windows_sys::Win32::{
 
 pub(crate) type Half = File;
 
-unsafe extern "C" {
-    fn _dup2(from: i32, to: i32) -> i32;
-    fn _open_osfhandle(handle: isize, flags: i32) -> i32;
+/// The kernel's C runtime; ours is static.
+struct Shared {
+    dup2: unsafe extern "C" fn(i32, i32) -> i32,
+    open_osfhandle: unsafe extern "C" fn(isize, i32) -> i32,
+}
+
+impl Shared {
+    fn load() -> io::Result<Self> {
+        let module = unsafe { LoadLibraryExW(wide("ucrtbase.dll").as_ptr(), ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        if module.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        let find = |name: &std::ffi::CStr| unsafe { GetProcAddress(module, name.as_ptr().cast()) }.ok_or_else(io::Error::last_os_error);
+        let (dup2, open) = (find(c"_dup2")?, find(c"_open_osfhandle")?);
+        // Both have these C signatures in ucrtbase.
+        type Dup2 = unsafe extern "C" fn(i32, i32) -> i32;
+        type Open = unsafe extern "C" fn(isize, i32) -> i32;
+        let dup2 = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Dup2>(dup2) };
+        let open_osfhandle = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Open>(open) };
+        Ok(Self { dup2, open_osfhandle })
+    }
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -151,7 +170,7 @@ pub(crate) fn announce(line: &str) -> io::Result<()> {
     let mut out = io::stdout().lock();
     writeln!(out, "{line}")?;
     out.flush()?;
-    if unsafe { _dup2(2, 1) } != 0 {
+    if unsafe { (Shared::load()?.dup2)(2, 1) } != 0 {
         return Err(io::Error::other("stdout did not join stderr"));
     }
     if unsafe { SetStdHandle(STD_OUTPUT_HANDLE, GetStdHandle(STD_ERROR_HANDLE)) } == 0 {
@@ -172,8 +191,9 @@ pub(crate) fn swap_stderr() -> io::Result<(io::PipeReader, File)> {
     let (read, write) = io::pipe()?;
     let handle = write.into_raw_handle();
     // Fd 2 now owns the pipe's end.
-    let fd = unsafe { _open_osfhandle(handle as isize, 0) };
-    if fd < 0 || unsafe { _dup2(fd, 2) } != 0 {
+    let shared = Shared::load()?;
+    let fd = unsafe { (shared.open_osfhandle)(handle as isize, 0) };
+    if fd < 0 || unsafe { (shared.dup2)(fd, 2) } != 0 {
         return Err(io::Error::other("stderr did not take the pipe"));
     }
     if unsafe { SetStdHandle(STD_ERROR_HANDLE, handle) } == 0 {
@@ -312,4 +332,54 @@ fn pipe_owner(handle: HANDLE) -> io::Result<String> {
 
 fn refused(why: String) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, why)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::Foundation::CompareObjectHandles;
+
+    const CHILD: &str = "ELY_STDIO_CHILD";
+
+    /// Whether ucrtbase's `fd` is this process's stderr.
+    fn kernel_fd_is_stderr(fd: i32) -> bool {
+        let module = unsafe { LoadLibraryExW(wide("ucrtbase.dll").as_ptr(), ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        let found = unsafe { GetProcAddress(module, c"_get_osfhandle".as_ptr().cast()) }.expect("_get_osfhandle");
+        type Get = unsafe extern "C" fn(i32) -> isize;
+        let get = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Get>(found) };
+        unsafe { CompareObjectHandles(get(fd) as HANDLE, GetStdHandle(STD_ERROR_HANDLE)) != 0 }
+    }
+
+    /// Runs `name` again in a child whose stdio are pipes.
+    fn in_child(name: &str) {
+        let run = std::process::Command::new(std::env::current_exe().expect("test binary"))
+            .args(["--exact", name, "--nocapture", "--test-threads=1"])
+            .env(CHILD, "1")
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .output()
+            .expect("child");
+        let said = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+        assert!(run.status.success() && said.contains("1 passed"), "{said}");
+    }
+
+    /// Python in the kernel writes ucrtbase's fd 1.
+    #[test]
+    fn the_kernels_stdout_joins_stderr() {
+        if std::env::var_os(CHILD).is_none() {
+            return in_child("endpoint::windows::tests::the_kernels_stdout_joins_stderr");
+        }
+        announce("ready").expect("announce");
+        assert!(kernel_fd_is_stderr(1), "ucrtbase's fd 1 is not stderr");
+    }
+
+    /// An idle engine's kernel writes the swapped stderr.
+    #[test]
+    fn the_kernels_stderr_takes_the_swap() {
+        if std::env::var_os(CHILD).is_none() {
+            return in_child("endpoint::windows::tests::the_kernels_stderr_takes_the_swap");
+        }
+        let _ends = swap_stderr().expect("swap");
+        assert!(kernel_fd_is_stderr(2), "ucrtbase's fd 2 is not the new stderr");
+    }
 }
