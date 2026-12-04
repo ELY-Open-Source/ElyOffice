@@ -45,8 +45,8 @@ pub struct Docs {
     pub navigator: Entity<crate::navigate::Navigator>,
     /// Where jumps left from, latest last.
     pub back: Vec<(u64, crate::navigate::Place)>,
-    /// Last jump: tab, input, prior moves and cursor, target.
-    pub going: Option<(u64, u64, crate::navigate::Before, ely_lok::Rect)>,
+    /// Last jump: tab, input, scroll after, target.
+    pub going: Option<(u64, u64, (i32, i32), ely_lok::Rect)>,
     /// Dialog reads asked; a dialog or tab change voids older.
     pub dialog_asked: u64,
     dialog_seen: Seen,

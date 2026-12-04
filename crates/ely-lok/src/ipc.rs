@@ -58,7 +58,7 @@ pub const DAMAGED: &str = "the file is damaged";
 pub const STOPPED: &str = "the snapshot gave way to input";
 
 /// Frame layout version, sent in the hello.
-pub const WIRE: u32 = 7;
+pub const WIRE: u32 = 8;
 
 /// Request tags from the client.
 pub mod tag {

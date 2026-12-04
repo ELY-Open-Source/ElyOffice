@@ -68,7 +68,7 @@ pub fn of(id: u64) -> io::Result<u64> {
     state().revisions.get(&id).copied().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
 }
 
-/// The revision, tile generation and blindness now, answered.
+/// Revision, tile generation, blindness and events heard, answered.
 pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     let revision = of(id)?;
@@ -78,7 +78,10 @@ pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         ((doc.part(), doc.edit_mode()), clip)
     })?;
     let blind = crate::events::blind(id, at, clip);
-    Ok(Pack::new().u64(revision).u64(crate::events::generation(id)).u64(u64::from(blind)).bytes())
+    // Events read after the generation: they include its callbacks.
+    let generation = crate::events::generation(id);
+    let heard = crate::events::heard(id);
+    Ok(Pack::new().u64(revision).u64(generation).u64(u64::from(blind)).u64(heard).bytes())
 }
 
 /// Revision, shown page and effect order, read together.

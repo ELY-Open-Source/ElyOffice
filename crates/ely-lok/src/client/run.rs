@@ -67,11 +67,11 @@ impl Worker {
         Ok(Doc { rev: unpack.u64()?, page: Some((unpack.u64()?, unpack.u64()?)), ..doc.clone() })
     }
 
-    /// `doc`'s revision, tile generation, and whether the kernel is blind.
+    /// `doc`'s revision, tile generation, blindness and events recorded.
     #[cfg(feature = "view")]
-    pub(crate) fn state(&mut self, doc: &Doc) -> io::Result<(u64, u64, bool)> {
+    pub(crate) fn state(&mut self, doc: &Doc) -> io::Result<(u64, u64, bool, u64)> {
         let payload = self.request(tag::REVISION, &Pack::new().u64(self.doc_id(doc)?).bytes())?;
         let mut unpack = Unpack::new(&payload);
-        Ok((unpack.u64()?, unpack.u64()?, unpack.u64()? != 0))
+        Ok((unpack.u64()?, unpack.u64()?, unpack.u64()? != 0, unpack.u64()?))
     }
 }

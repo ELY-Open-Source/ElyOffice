@@ -76,6 +76,8 @@ pub struct LokView {
     unreported: bool,
     /// The generation a landed input reached; frames wait for it.
     awaited: u64,
+    /// Events the last batch carried; inputs still awaiting more.
+    heard: (u64, Vec<(u64, u64)>),
     /// Parts edits landed on, until the app takes them.
     edited_parts: HashSet<usize>,
     failed: HashSet<((i32, i32), u64)>,
@@ -222,6 +224,7 @@ impl LokView {
             fetching: HashSet::new(),
             unreported: false,
             awaited: 0,
+            heard: (0, Vec::new()),
             edited_parts: HashSet::new(),
             failed: HashSet::new(),
             shown: None,
@@ -336,11 +339,6 @@ impl LokView {
         (self.doc.rev, self.generation)
     }
 
-    /// Batches and landings arrive out of order; keep the latest.
-    fn seen_revision(&mut self, revision: u64) {
-        self.doc.rev = self.doc.rev.max(revision);
-    }
-
     /// Runs `id` against `at`, the document as it was read.
     pub fn run_at(&mut self, at: &crate::Doc, id: &str, values: &[&str]) -> io::Result<()> {
         self.run_all_at(at, &[(id, values)])
@@ -404,6 +402,8 @@ impl LokView {
         let moved = self.read_text(&mut batch);
         // What the view shows is the document at this revision.
         self.seen_revision(batch.revision);
+        self.heard.0 = self.heard.0.max(batch.seq);
+        self.heard.1.retain(|&(_, wanted)| wanted > batch.seq);
         match measured {
             Some(Ok((((width, height), pages), zoom))) => {
                 self.doc_size = self.at_scale((width as i32, height as i32), zoom);

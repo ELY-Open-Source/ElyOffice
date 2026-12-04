@@ -202,8 +202,11 @@ fn lok_button(button: MouseButton) -> Option<i32> {
     }
 }
 
-/// Runs one input; gives its outcome, revision, generation, picture.
-pub(super) fn run(worker: &mut Worker, doc: &Doc, input: Input) -> (io::Result<Option<Back>>, Option<(u64, u64)>, Picture) {
+/// Revision, tile generation and events heard after an input.
+pub(super) type Read = Option<(u64, u64, u64)>;
+
+/// Runs one input; its outcome, read and picture.
+pub(super) fn run(worker: &mut Worker, doc: &Doc, input: Input) -> (io::Result<Option<Back>>, Read, Picture) {
     let (counts, edits) = (!matches!(input, Input::Visible(..) | Input::Scrolled(..)), input.edits());
     let state = |worker: &mut Worker| worker.state(doc).inspect_err(|error| log::warn!("lok: state unread: {}", crate::logged(error))).ok();
     let before = edits.then(|| state(worker)).flatten();
@@ -211,7 +214,7 @@ pub(super) fn run(worker: &mut Worker, doc: &Doc, input: Input) -> (io::Result<O
     // A failed input may have moved the revision too.
     let now = counts.then(|| state(worker)).flatten();
     let picture = super::clock::picture(before, now, done.is_err());
-    (done, now.map(|(rev, generation, _)| (rev, generation)), picture)
+    (done, now.map(|(rev, generation, _, heard)| (rev, generation, heard)), picture)
 }
 
 fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back>> {

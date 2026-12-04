@@ -484,7 +484,7 @@ fn an_input_landing_before_its_batch_repaints_and_reports_once_its_tiles_land() 
     let (generation, rect) = cx.update(|app| view.update(app, |view, cx| {
         let (kx, ky) = view.on_screen[0];
         // The batch lags the input's invalidations.
-        let read = Some((view.doc.rev + 1, view.generation + 1));
+        let read = Some((view.doc.rev + 1, view.generation + 1, view.heard.0));
         let input = super::super::lane::Landed::Input(view.sent, true, false, (Ok(None), read, Ok(None)));
         view.take_landed(vec![input], cx);
         assert!(view.fetching.is_empty(), "no batch, so no tile asked yet");

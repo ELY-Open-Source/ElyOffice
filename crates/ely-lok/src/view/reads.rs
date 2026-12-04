@@ -38,7 +38,12 @@ impl LokView {
 
     /// Whether input `seq` landed and its reports came in.
     pub fn reported(&self, seq: u64) -> bool {
-        self.applied >= seq && self.generation >= self.awaited
+        self.applied >= seq && self.heard.1.iter().all(|&(at, _)| at > seq)
+    }
+
+    /// Batches and landings arrive out of order; keep the latest.
+    pub(super) fn seen_revision(&mut self, revision: u64) {
+        self.doc.rev = self.doc.rev.max(revision);
     }
 
     /// Counts cursor moves the kernel reported.

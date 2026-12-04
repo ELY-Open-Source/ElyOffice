@@ -113,7 +113,7 @@ fn a_failed_input_still_reports_the_revision_it_reached() {
     let (outcome, now, picture) = run(&mut worker, &doc, input);
     assert!(outcome.is_err(), "the split fails");
     let reached = worker.now(&doc).expect("the state");
-    assert_eq!(now.map(|(rev, _)| rev), Some(reached.rev), "the view learns the revision anyway");
+    assert_eq!(now.map(|(rev, ..)| rev), Some(reached.rev), "the view learns the revision anyway");
     assert!(reached.rev > doc.rev, "the request counted");
     assert_eq!(picture, Err("it failed"), "a failed edit is never timed");
 }
@@ -137,14 +137,14 @@ fn a_key_knows_its_own_picture() {
         // Nothing painted: the kernel drops every invalidation.
         let (outcome, _, picture) = run(&mut worker, &doc, key());
         outcome.expect("the key posts");
-        let (_, now, blind) = worker.state(&doc).expect("the state");
+        let (_, now, blind, _) = worker.state(&doc).expect("the state");
         assert!(blind, "{name}: an unpainted screen is blind");
         let Ok(Some(shows)) = picture else { panic!("{name}: an unseen key never timed: {picture:?}") };
         assert!(shows <= now, "{name}: the first paint shows the key");
         for n in 0..10 {
             // As the view: the dirtied screen repaints after each edit.
             doc.paint_tile(&mut worker, area, (64, 64)).expect("a tile paints");
-            let (_, before, blind) = worker.state(&doc).expect("the state");
+            let (_, before, blind, _) = worker.state(&doc).expect("the state");
             assert!(!blind, "{name} key {n}: a painted screen is seen");
             let (outcome, _, picture) = run(&mut worker, &doc, key());
             outcome.expect("the key posts");
@@ -162,4 +162,32 @@ fn a_search_is_no_edit_but_a_replace_is() {
     assert!(!run("find.run"), "finding changes nothing");
     assert!(run("find.replace"));
     assert!(run("text.replace"));
+}
+
+/// A click's caret is in the counted batches.
+#[test]
+fn a_click_s_caret_is_heard_by_the_time_its_state_is_read() {
+    use crate::client::tests::{HANG, click, poll_until};
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let lines: String = (1..=80).map(|n| format!("<text:p>Line {n}</text:p>")).collect();
+    let body = crate::client::tests::FODT.replace("<text:p>Hello 世界</text:p>", &lines);
+    let source = dir.path().join("long.fodt");
+    std::fs::write(&source, body).expect("the fixture writes");
+    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    let mut seen = poll_until(&mut worker, &doc, &crate::Events::default(), HANG, |seen| seen.cursor.is_some());
+    // The last click moves nothing.
+    for y in [9000, 4000, 4000] {
+        click(&mut worker, &doc, 2000, y);
+        let heard = worker.state(&doc).expect("the state").3;
+        let at = poll_until(&mut worker, &doc, &seen, HANG, |seen| seen.seq >= heard);
+        let cursor = at.cursor.expect("a caret");
+        assert!((cursor.1 - y).abs() < 600, "the caret {cursor:?} is at the click {y}");
+        let later = poll_until(&mut worker, &doc, &at, std::time::Duration::from_millis(500), |_| false);
+        assert_eq!(later.cursor, at.cursor, "no caret comes after the count");
+        seen = later;
+    }
 }

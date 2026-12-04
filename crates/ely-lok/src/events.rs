@@ -317,6 +317,11 @@ pub fn generation(id: u64) -> u64 {
     batch(id, |batch| batch.map_or(0, |batch| batch.generation))
 }
 
+/// The events `id` has recorded so far: its batch count.
+pub fn heard(id: u64) -> u64 {
+    batch(id, |batch| batch.map_or(0, |batch| batch.seq))
+}
+
 /// Whether `id` shows a selection, object or caret.
 pub fn picked(id: u64) -> bool {
     batch(id, |batch| {

@@ -4,15 +4,15 @@ use std::{collections::VecDeque, time::Instant};
 /// The generation showing an edit; None: no tile changed.
 pub(super) type Picture = Result<Option<u64>, &'static str>;
 
-/// Revision, tile generation, and whether the kernel drops invalidations.
-pub(super) type State = (u64, u64, bool);
+/// Revision, generation, dropped invalidations, events heard.
+pub(super) type State = (u64, u64, bool, u64);
 
 /// An edit's picture from the states read around it.
 pub(super) fn picture(before: Option<State>, after: Option<State>, failed: bool) -> Picture {
     match (before, after) {
         _ if failed => Err("it failed"),
         // A blind kernel drops its invalidations; the repaint shows it.
-        (Some((_, before, blind)), Some((_, after, _))) => Ok((after > before || blind).then_some(after)),
+        (Some((_, before, blind, _)), Some((_, after, ..))) => Ok((after > before || blind).then_some(after)),
         _ => Err("its state is unread"),
     }
 }
@@ -185,7 +185,7 @@ mod tests {
     fn a_frame_with_a_failed_tile_times_no_edit() {
         let mut clock = shown();
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((1, 1, false)), Some((2, 2, false)), false));
+        clock.landed(1, picture(Some((1, 1, false, 0)), Some((2, 2, false, 0)), false));
         clock.painted(Some(2), true);
         assert_eq!(clock.pending(), [1], "a failed frame shows nothing");
         clock.painted(Some(2), false);
@@ -196,7 +196,7 @@ mod tests {
     fn a_recovery_point_between_edit_and_tile_still_pairs_them() {
         let mut clock = shown();
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((7, 2, false)), Some((8, 3, false)), false));
+        clock.landed(1, picture(Some((7, 2, false, 0)), Some((8, 3, false, 0)), false));
         // The point's repaint stales the screen; older wholes show.
         clock.drawn(2);
         assert_eq!(clock.pending(), [1], "a screen from before the edit");
@@ -204,7 +204,7 @@ mod tests {
         assert!(clock.pending().is_empty(), "the screen after the point shows it");
         // A key that changed nothing is not timed by it.
         clock.sent(2, "key");
-        clock.landed(2, picture(Some((8, 4, false)), Some((9, 4, false)), false));
+        clock.landed(2, picture(Some((8, 4, false, 0)), Some((9, 4, false, 0)), false));
         clock.drawn(5);
         assert!(clock.pending().is_empty());
     }
@@ -214,7 +214,7 @@ mod tests {
         let mut clock = shown();
         // An EMPTY invalidation left nothing painted to invalidate.
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((3, 6, true)), Some((4, 6, false)), false));
+        clock.landed(1, picture(Some((3, 6, true, 0)), Some((4, 6, false, 0)), false));
         assert_eq!(clock.pending(), [1], "it waits, not dropped as changing nothing");
         clock.drawn(5);
         assert_eq!(clock.pending(), [1], "a screen from before the EMPTY");
@@ -260,9 +260,9 @@ mod tests {
     fn failed_and_unread_edits_never_draw() {
         let mut clock = shown();
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((1, 1, false)), Some((2, 2, false)), true));
+        clock.landed(1, picture(Some((1, 1, false, 0)), Some((2, 2, false, 0)), true));
         clock.sent(2, "text");
-        clock.landed(2, picture(None, Some((2, 2, false)), false));
+        clock.landed(2, picture(None, Some((2, 2, false, 0)), false));
         assert!(!clock.waiting());
     }
 }

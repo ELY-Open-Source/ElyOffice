@@ -26,7 +26,7 @@ pub(super) struct Job {
 /// What came back from the lane.
 pub(super) enum Landed {
     /// Sequence, whether it edits, whether it switched part, outcome.
-    Input(u64, bool, bool, (io::Result<Option<Back>>, Option<(u64, u64)>, Picture)),
+    Input(u64, bool, bool, (io::Result<Option<Back>>, super::input::Read, Picture)),
     Tile(Job, io::Result<Tile>),
     /// Off screen or old by the time its turn came.
     Skipped((i32, i32)),
@@ -257,10 +257,13 @@ impl LokView {
                     // The kernel said nothing changed, or refused a stale read.
                     let kept = matches!(&outcome, Err(error) if crate::is_nothing(error) || crate::is_stale(error));
                     self.edited += u64::from(edits && !kept);
-                    let now = read.map(|(rev, _)| rev);
-                    // Its invalidations are still on their way.
-                    let ahead = read.map_or(0, |(_, generation)| generation);
+                    let now = read.map(|(rev, ..)| rev);
+                    // Its invalidations and events are still on their way.
+                    let (ahead, heard) = read.map_or((0, 0), |(_, generation, heard)| (generation, heard));
                     self.awaited = self.awaited.max(ahead);
+                    if heard > self.heard.0 {
+                        self.heard.1.push((seq, heard));
+                    }
                     // A plain key took nothing; the menu may return.
                     let taken = matches!(outcome, Ok(Some(Back::Completed(true))));
                     // A draft's hints wait for its own report too.
