@@ -109,6 +109,28 @@ fn a_chosen_load_that_fails_hands_the_front_on() {
     assert_eq!(cx.update(|app| docs.read(app).core.active()), Some(landed));
 }
 
+#[test]
+fn a_waiting_load_handed_the_front_starts() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    let fodt = cx.update(|app| Template::Report.fodt(app));
+    let (behind, front, bad) = (dir.path().join("a.fodt"), dir.path().join("c.fodt"), dir.path().join("b.docx"));
+    std::fs::write(&behind, &fodt).expect("the file writes");
+    std::fs::write(&front, &fodt).expect("the file writes");
+    std::fs::write(&bad, b"not a package").expect("the file writes");
+    with_window(&mut cx, &docs, |docs, _, cx| [behind, front].into_iter().for_each(|file| docs.open_file(file, cx)));
+    settle(&cx, |app| landed(app, &docs, "c.fodt") && waiting(app, &docs));
+    // The last asked fails; the waiting one gets the front.
+    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(bad, cx));
+    settle(&cx, |app| landed(app, &docs, "a.fodt") || (waiting(app, &docs) && docs.read(app).core.loading.len() == 1));
+    assert!(cx.update(|app| landed(app, &docs, "a.fodt")), "the waiting load never started");
+}
+
 /// Whether a tab named `name` loaded.
 fn landed(app: &gpui::App, docs: &Entity<Docs>, name: &str) -> bool {
     docs.read(app).core.tabs.iter().any(|tab| tab.name == name)
