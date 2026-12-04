@@ -2011,6 +2011,10 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 审查第 1 轮打回：裸名 `LoadLibraryW` 可能选中应用目录里的同名库。改为 `LoadLibraryExW` 加 `LOAD_LIBRARY_SEARCH_SYSTEM32`，与内核、Python 经 API set 落到的系统 UCRT 一致；测试同样取该模块。另补 `the_kernels_stderr_takes_the_swap` 覆盖 `swap_stderr` 的 fd 2。两测试在未修代码上皆红，修后皆绿；ely-lok 全量带引擎 497 过、0 败、2 略。
   - 审查：reviewer 第 1 轮打回（裸名取 ucrtbase）、第 2 轮通过。
 - [ ] R27.125 ooxmlexport21 的 testMsWordUlTrailSpace 在 Omarchy 带 Ely 内核 SIGABRT（R27.95 第 4 轮查出），Windows 带全补丁过（R27.112）：在 Omarchy 另取一份干净的钉住源码（不动 `~/Documents/Github/ElyOffice/engines/lo-src` 及其未入库改动），分别以全补丁与无补丁构建跑该测试，归因于 Ely 补丁或该机环境；补丁所致即修补丁
+  - 查（2026-12-04 16:00Z，T4）：abort 是测试的 `SAL_NON_APPLICATION_FONT_USE=abort` 所致，原文“terminating test due to missing font: Liberation Sans”；栈为 `FontMetricData::ImplInitFlags` 对 CJK 语言的字体量 U+3001，Liberation Sans 无此字，字形回退即 abort。`instdir/share/fonts` 有 Liberation Sans；该机 locale 为 en_US。现判（未证）：文档东亚字体槽经 Ely 的 CJK 换字补丁（0124、0143）落到 Liberation Sans；Windows 无 fontconfig 的 abort 分支，故 Windows 过不能作证据
+  - 已排除：① 共享源码 12-03 19:22 的未入库改动——R27.95 第 4 轮（12-03 11:22 的提交）已记此败，早于这批改动；② fontconfig 缓存版本：以全新 `XDG_CACHE_HOME` 重跑同样 abort
+  - 共享源码与现行补丁序列（211 个）相比有 29 个文件不同（多为 12-03 19:22 的 vcl 字体、desktop、sc 改动，缺 `updateFontconfig` 等），属他人未入库改动，不动
+  - 干净构建：`engines/r27125/clean`（钉住树经 `git archive`，211 个补丁全部打得上），16:13Z 起后台构建；先跑全补丁，再依次撤 0143、0124 增量重建 vcl 后各跑一次。Omarchy 缺 gperf、meson、ninja、nasm（共享源码配置后被移除），已以 sudo 装回
 - [x] R27.126 CI：b6d02cf3（R27.45）的 `check.sh` 注释规则不过：`minibar/tests.rs` 一处、补丁 0022 两处文档注释超过一行十字（R27.45 提交前未跑 check.sh）。改短，vendor 与补丁同改（补丁的块行数随之改），`vendor-gpui.sh` 核 22 个补丁过、`check.sh` 过
   - 第 1 轮过审
 - [x] R27.127 CI：4a3df8d0（R27.102）的 `check.sh` 注释规则不过：`bars/draft.rs` 三处、补丁 0218 两处超过一行十字（`draft.rs` 本地检查时未入库，`check.sh` 只查已跟踪文件，漏过）。改短；补丁只改注释，`engines/lo-src` 同改，`git apply --reverse --check` 过，内核无需重建；`check.sh` 过
