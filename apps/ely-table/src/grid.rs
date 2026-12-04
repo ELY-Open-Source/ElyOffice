@@ -89,6 +89,8 @@ impl Book {
             .flex()
             .flex_col()
             .bg(sunken)
+            // The draft ends before the press reaches the kernel.
+            .capture_any_mouse_down(cx.listener(|book, _, _, cx| book.end_draft(cx)))
             .on_mouse_move(cx.listener(Self::on_drag_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_drag_end))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|book, _, _, cx| {

@@ -127,6 +127,8 @@ pub struct LokView {
     found: (Vec<Rect>, bool),
     cell: crate::Cell,
     completion: formula::Completion,
+    /// The bar's draft owns the hints; its last input.
+    drafting: (bool, u64),
     /// Whether the kernel was told Ely's scheme.
     lit: bool,
     /// The zoom follows the viewport so a page fits.
@@ -255,6 +257,7 @@ impl LokView {
             found: (Vec::new(), false),
             cell: crate::Cell::default(),
             completion: formula::Completion::default(),
+            drafting: (false, 0),
             lit: false,
             fit: false,
             chosen: None,

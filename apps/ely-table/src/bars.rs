@@ -17,17 +17,24 @@ use gpui::{
 
 use crate::book::Book;
 
-gpui::actions!(table, [ToggleFormulaBar]);
+mod draft;
+
+gpui::actions!(table, [ToggleFormulaBar, NextOffer, PreviousOffer, TakeOffer]);
 
 /// The formula field's key context.
 const FORMULA: &str = "TableFormula";
 
-/// Enter confirms; Alt+Enter breaks the line.
+/// Enter confirms, Alt+Enter breaks; offers take walk keys.
 pub fn bind_keys(cx: &mut gpui::App) {
     let field = format!("{FORMULA} > ElyInput");
+    let offers = format!("{FORMULA} && offering > ElyInput");
     cx.bind_keys([
         gpui::KeyBinding::new("enter", ely_gpui_component::forms::Submit, Some(&field)),
         gpui::KeyBinding::new("alt-enter", ely_gpui_component::forms::Newline, Some(&field)),
+        gpui::KeyBinding::new("down", NextOffer, Some(&offers)),
+        gpui::KeyBinding::new("up", PreviousOffer, Some(&offers)),
+        gpui::KeyBinding::new("enter", TakeOffer, Some(&offers)),
+        gpui::KeyBinding::new("tab", TakeOffer, Some(&offers)),
     ]);
 }
 
@@ -50,6 +57,10 @@ pub struct Bars {
     focus: FocusHandle,
     /// The formula bar shows several lines.
     expanded: bool,
+    /// The tab, text and caret last drafted.
+    drafted: Option<(u64, String, usize)>,
+    /// The offered function chosen.
+    picked: usize,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -85,6 +96,8 @@ impl Bars {
             )
             .detach();
         }
+        // Typing and caret moves feed the kernel's hints.
+        cx.observe(&formula, |book, _, cx| book.draft_formula(cx)).detach();
         let focus = cx.focus_handle();
         cx.on_focus_out(&focus, window, |book, _, _, cx| book.on_bar_out(Bar::Formula, cx)).detach();
         Bars {
@@ -96,6 +109,8 @@ impl Bars {
             defined: None,
             focus,
             expanded: false,
+            drafted: None,
+            picked: 0,
         }
     }
 
@@ -103,7 +118,8 @@ impl Bars {
         self.editing == Some(Bar::Formula)
     }
 
-    pub fn render(&self, tab: Option<u64>, cx: &mut Context<Book>) -> AnyElement {
+    pub fn render(&self, tab: Option<u64>, hints: Option<(AnyElement, bool)>, cx: &mut Context<Book>) -> AnyElement {
+        let (hints, offering) = hints.map_or((None, false), |(hints, offering)| (Some(hints), offering));
         let active = self.is_formula_active();
         let name_picker = self.name_picker(tab, cx);
         // Pressing keeps the input's focus; the click acts.
@@ -161,7 +177,19 @@ impl Bars {
                     .items_start()
                     .gap_1()
                     .child(div().flex().items_center().gap_0p5().child(cancel).child(confirm))
-                    .child(div().id("table-formula").key_context(FORMULA).flex_1().child(Input::new(&self.formula).size(ControlSize::Sm)))
+                    .child(
+                        div()
+                            .id("table-formula")
+                            .debug_selector(|| "table-formula".into())
+                            .key_context(if offering { "TableFormula offering" } else { FORMULA })
+                            .relative()
+                            .flex_1()
+                            .on_action(cx.listener(|book, _: &NextOffer, _, cx| book.step_offer(true, cx)))
+                            .on_action(cx.listener(|book, _: &PreviousOffer, _, cx| book.step_offer(false, cx)))
+                            .on_action(cx.listener(|book, _: &TakeOffer, window, cx| book.take_offer(window, cx)))
+                            .child(Input::new(&self.formula).size(ControlSize::Sm))
+                            .children(hints),
+                    )
                     .child(expand),
             )
             .into_any_element()
@@ -268,6 +296,8 @@ impl Book {
         self.bars.editing = Some(bar);
         if bar == Bar::Formula {
             self.bars.draft = self.shown_sheet();
+            // Text set before focus came still drafts.
+            self.draft_formula(cx);
         }
         cx.notify();
     }
@@ -277,6 +307,7 @@ impl Book {
         if self.bars.editing != Some(bar) {
             return;
         }
+        self.end_draft(cx);
         (self.bars.editing, self.bars.draft, self.bars.shown) = (None, None, None);
         self.refill(cx);
         cx.notify();
@@ -341,6 +372,7 @@ impl Book {
         // A sheet switch ends the old sheet's draft.
         if self.bars.draft.is_some() && self.bars.draft != self.shown_sheet() {
             log::info!("table: another sheet ends the formula draft");
+            self.end_draft(cx);
             (self.bars.editing, self.bars.draft, self.bars.shown) = (None, None, None);
         }
         let cell = view.read(cx).cell();
@@ -371,6 +403,8 @@ impl Book {
 
     /// Enter goes to the address or enters the content.
     fn submit(&mut self, bar: Bar, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        // The kernel's draft edit ends before the entry.
+        self.end_draft(cx);
         match bar {
             Bar::Name => self.run_active("cell.goto", &[&text], cx),
             // The shown sheet may have changed before its report.
@@ -384,6 +418,7 @@ impl Book {
 
     /// Escape or Enter hands the keys back to the grid.
     fn leave_bars(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.end_draft(cx);
         (self.bars.editing, self.bars.draft, self.bars.shown) = (None, None, None);
         self.refill(cx);
         if let Some(tab) = self.active_tab() {

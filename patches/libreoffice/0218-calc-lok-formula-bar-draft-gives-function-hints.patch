@@ -1,0 +1,163 @@
+From: Ely Office
+Subject: Calc: the formula bar's draft gives the kernel's function hints
+
+ElyTable's formula bar is a text box of its own; only Enter sends its
+text to the cell (.uno:EnterString). The function list and the call's
+usage (LOK_CALLBACK_CALC_FUNCTION_LIST, the tooltip) come from the
+input handler's cell edit, so the bar showed none (#176).
+
+.uno:EnterString takes ElyDraft (the cursor, in UTF-16 units): the
+handler opens its own cell edit, takes the text and the cursor,
+and offers functions or the usage as it does after a keystroke. The
+document is not marked modified. A cell edit the user opened is left
+as typed and gives no hints; ElyDraft -1 ends only the draft's edit.
+
+--- a/sc/sdi/scalc.sdi
++++ b/sc/sdi/scalc.sdi
+@@ -6839,7 +6839,7 @@ SfxVoidItem Ungroup SID_OUTLINE_REMOVE
+ ]
+ 
+ SfxVoidItem EnterString SID_ENTER_STRING
+-(SfxStringItem StringName SID_ENTER_STRING,SfxBoolItem DontCommit FN_PARAM_1,SfxStringItem Address FN_PARAM_2,SfxStringItem ElyMacro FN_PARAM_3,SfxStringItem Rows FN_PARAM_4)
++(SfxStringItem StringName SID_ENTER_STRING,SfxBoolItem DontCommit FN_PARAM_1,SfxStringItem Address FN_PARAM_2,SfxStringItem ElyMacro FN_PARAM_3,SfxStringItem Rows FN_PARAM_4,SfxInt32Item ElyDraft FN_PARAM_5)
+ [
+     AutoUpdate = FALSE,
+     FastCall = FALSE,
+--- a/sc/source/ui/inc/inputhdl.hxx
++++ b/sc/source/ui/inc/inputhdl.hxx
+@@ -95,6 +95,8 @@ private:
+     bool                    bModified:1;
+     bool                    bSelIsRef:1;
+     bool                    bFormulaMode:1;
++    /// Ely: the open edit is the formula bar's draft.
++    bool                    mbElyDraft = false;
+     bool                    bInRangeUpdate:1;
+     bool                    bParenthesisShown:1;
+     bool                    bCreatingFuncView:1;
+@@ -208,6 +210,10 @@ public:
+     void            EnterHandler2(ScEnterMode nBlockMode, bool bForget, OUString aString,
+                        const OUString& aPreAutoCorrectString, bool bBeforeSavingInLOK);
+     void            CancelHandler();
++    /// Ely: the formula bar's draft, edited here only for the hints.
++    void            ElyDraft( const OUString& rText, sal_Int32 nCursor );
++    /// Ely: ends the formula bar's draft, never the user's edit.
++    void            ElyEndDraft();
+     void            SetReference( const ScRange& rRef, const ScDocument& rDoc );
+     void            AddRefEntry();
+ 
+--- a/sc/source/ui/app/inputhdl.cxx
++++ b/sc/source/ui/app/inputhdl.cxx
+@@ -95,6 +95,7 @@
+ #include <gridwin.hxx>
+ #include <output.hxx>
+ #include <fillinfo.hxx>
++#include <ely/log.hxx>
+ 
+ using namespace formula;
+ 
+@@ -3153,6 +3154,7 @@ void ScInputHandler::EnterHandler( ScEnterMode nBlockMode, bool bBeforeSavingInL
+     // nested calls of EnterHandler().
+     if (bInEnterHandler) return;
+     bInEnterHandler = true;
++    mbElyDraft = false;
+     bInOwnChange = true; // disable ModifyHdl (reset below)
+     mbPartialPrefix = false;
+     // tdf#104888: Normal mode => Matrix mode should be treated as a modification of the formula
+@@ -3556,6 +3558,7 @@ void ScInputHandler::EnterHandler2(ScEnterMode nBlockMode, bool bForget, OUStrin
+ 
+ void ScInputHandler::CancelHandler()
+ {
++    mbElyDraft = false;
+     bInOwnChange = true; // Also without FormulaMode due to FunctionsAutoPilot
+ 
+     ImplCreateEditEngine();
+@@ -3618,6 +3621,60 @@ void ScInputHandler::CancelHandler()
+     }
+ }
+ 
++void ScInputHandler::ElyDraft( const OUString& rText, sal_Int32 nCursor )
++{
++    if (eMode == SC_INPUT_NONE)
++    {
++        SetMode(SC_INPUT_TABLE);
++        mbElyDraft = eMode == SC_INPUT_TABLE;
++    }
++    else if (!mbElyDraft)
++    {
++        // The user's own cell edit stays as typed.
++        ELY_WARN("sc.ui", "formula bar draft: a cell edit is open; no hints");
++        HideTip();
++        HideTipBelow();
++        return;
++    }
++    if (eMode != SC_INPUT_TABLE || !pTableView)
++    {
++        ELY_WARN("sc.ui", "formula bar draft: the cell cannot be edited");
++        return;
++    }
++    HideTip();
++    HideTipBelow();
++    DataChanging();
++    pTableView->getEditEngine().SetText(rText);
++    // The cursor's paragraph and its offset there.
++    const sal_Int32 nAt = std::clamp<sal_Int32>(nCursor, 0, rText.getLength());
++    sal_Int32 nPara = 0;
++    sal_Int32 nStart = 0;
++    for (sal_Int32 i = 0; i < nAt; ++i)
++    {
++        if (rText[i] == '\n')
++        {
++            ++nPara;
++            nStart = i + 1;
++        }
++    }
++    pTableView->SetSelection(ESelection(nPara, nAt - nStart));
++    // A draft is not an edit: the document stays unmodified.
++    DataChanged(false, false);
++    if (!bFormulaMode)
++        return;
++    if (ScModule::get()->GetAppOptions().GetAutoComplete())
++        UseFormulaData();
++    else
++        ShowTipCursor();
++}
++
++void ScInputHandler::ElyEndDraft()
++{
++    if (mbElyDraft && IsInputMode())
++        CancelHandler();
++    mbElyDraft = false;
++}
++
+ bool ScInputHandler::IsModalMode( const SfxObjectShell& rDocSh )
+ {
+     // References to unnamed document; that doesn't work
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -512,6 +512,26 @@ void ScCellShell::Execute( SfxRequest& rReq )
+                     }
+                     break;
+                 }
++                const SfxPoolItem* pDraftItem;
++                if (pReqArgs && pReqArgs->HasItem(FN_PARAM_5, &pDraftItem))
++                {
++                    // Ely: the formula bar's draft for the hints; -1 ends it.
++                    ScInputHandler* pInputHandler = pScMod->GetInputHdl(pTabViewShell);
++                    if (!pInputHandler)
++                    {
++                        ELY_WARN("sc.ui", "formula bar draft: no input handler");
++                        rReq.Ignore();
++                        break;
++                    }
++                    const sal_Int32 nCursor = static_cast<const SfxInt32Item*>(pDraftItem)->GetValue();
++                    if (nCursor >= 0)
++                        pInputHandler->ElyDraft(pReqArgs->Get(SID_ENTER_STRING).GetValue(), nCursor);
++                    else
++                        pInputHandler->ElyEndDraft();
++                    rReq.SetReturnValue(SfxBoolItem(SID_ENTER_STRING, true));
++                    rReq.Done();
++                    break;
++                }
+                 if ( pReqArgs )
+                 {
+                     // In the LOK case, we want to set the document modified state

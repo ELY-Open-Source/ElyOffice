@@ -53,6 +53,13 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Loose("StringName")],
         Check::Undoable,
     ),
+    // The formula bar's draft and cursor (UTF-16); -1 ends it.
+    command(
+        "cell.draft",
+        ".uno:EnterString",
+        &[Arg::Loose("StringName"), Arg::Int("ElyDraft", "long", -1, i32::MAX as i64)],
+        Check::Result,
+    ),
     // By address, the sheet named; the cursor stays.
     command(
         "cell.set",

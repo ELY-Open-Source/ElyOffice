@@ -196,6 +196,89 @@ fn formula_bar_confirms_cancels_and_picks_names() {
     assert!(selected.ends_with("!$B$2:$B$4"), "got {selected}");
 }
 
+/// The functions the kernel offers to the bar's draft.
+fn offered(app: &gpui::App, book: &Entity<Book>) -> Vec<String> {
+    let tab = book.read(app).active_tab().expect("open");
+    tab.view.read(app).draft_functions().iter().map(|item| item.label.to_string()).collect()
+}
+
+#[test]
+fn the_formula_bar_offers_the_kernel_s_functions_and_takes_one() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = open_book(&mut cx, dir.path(), "en-US") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["C3"], cx));
+    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && tab.view.read(app).cell().address == "C3"));
+    frames(&mut shown);
+    shown.update(|window, app| {
+        let input = book.read(app).bars.formula.clone();
+        let focus = input.read(app).focus().clone();
+        window.focus(&focus, app);
+        input.update(app, |input, cx| input.set_text("=SU", cx));
+    });
+    settle(&cx, |app| offered(app, &book).iter().any(|name| name == "SUMIF"));
+    frames(&mut shown);
+    let bar = shown.debug_bounds("table-formula").expect("the bar");
+    let hints = shown.debug_bounds("table-formula-hints").expect("the list shows");
+    assert!(hints.top() >= bar.bottom(), "the list shows under the bar");
+    let second = cx.update(|app| offered(app, &book)[1].clone());
+    shown.simulate_keystrokes("down enter");
+    frames(&mut shown);
+    assert_eq!(cx.update(|app| formula_text(app, &book)), format!("={second}("), "Enter takes the second offer");
+    assert!(cx.update(|app| book.read(app).bars.is_formula_active()), "taking one keeps the bar's edit");
+    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).draft_usage().is_some()));
+    shown.simulate_keystrokes("escape");
+    settle(&cx, |app| !book.read(app).bars.is_formula_active() && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
+    assert_eq!(value(&mut cx, &book, "C3"), "", "a cancelled draft enters nothing");
+    let draft = |shown: &mut VisualTestContext, text: &'static str| {
+        shown.update(|window, app| {
+            let input = book.read(app).bars.formula.clone();
+            let focus = input.read(app).focus().clone();
+            window.focus(&focus, app);
+            input.update(app, |input, cx| input.set_text(text, cx));
+        });
+    };
+    // A list for an older draft takes no Enter.
+    draft(&mut shown, "=SU");
+    settle(&cx, |app| offered(app, &book).iter().any(|name| name == "SUMIF"));
+    frames(&mut shown);
+    draft(&mut shown, "=1");
+    shown.simulate_keystrokes("enter");
+    settle(&cx, |app| !book.read(app).bars.is_formula_active() && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
+    assert_eq!(value(&mut cx, &book, "C3"), "1", "Enter enters the current draft");
+    // A click takes a function; an older list's takes none.
+    draft(&mut shown, "=SU");
+    settle(&cx, |app| offered(app, &book).iter().any(|name| name == "SUMIF"));
+    frames(&mut shown);
+    let (list, first) = (shown.debug_bounds("table-formula-hints").expect("the list shows"), cx.update(|app| offered(app, &book)[0].clone()));
+    shown.simulate_click(list.origin + gpui::point(gpui::px(12.0), gpui::px(12.0)), Modifiers::none());
+    assert_eq!(cx.update(|app| formula_text(app, &book)), format!("={first}("), "a click takes the first offer");
+    draft(&mut shown, "=SU");
+    settle(&cx, |app| offered(app, &book).iter().any(|name| name == "SUMIF"));
+    draft(&mut shown, "=1");
+    shown.update(|window, app| book.update(app, |book, cx| book.pick_offer(&first, window, cx)));
+    assert_eq!(cx.update(|app| formula_text(app, &book)), "=1", "the old list's pick is refused");
+    shown.simulate_keystrokes("escape");
+    settle(&cx, |app| !book.read(app).bars.is_formula_active() && book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled()));
+    // A grid click mid-draft selects the cell.
+    draft(&mut shown, "=SU");
+    settle(&cx, |app| offered(app, &book).iter().any(|name| name == "SUMIF"));
+    frames(&mut shown);
+    // A cell clear of the list.
+    let hints = shown.debug_bounds("table-formula-hints").expect("the list shows");
+    let (column, at) = (1..12)
+        .map(|column| (column, crate::tests::menu::spot(&mut shown, &book, column, 7, None)))
+        .find(|(_, at)| !hints.contains(at))
+        .expect("a cell beside the list");
+    shown.simulate_click(at, Modifiers::none());
+    let want = format!("{}8", char::from(b'A' + column as u8));
+    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && tab.view.read(app).cell().address == want));
+    assert_eq!(value(&mut cx, &book, "C3"), "1", "the draft entered nothing");
+}
+
 #[test]
 fn a_name_s_range_says_its_sheet() {
     assert!(super::on_sheet("Sheet2!$B$2:$B$4", "Sheet2"));

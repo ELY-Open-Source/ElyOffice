@@ -398,7 +398,10 @@ impl Book {
         }
         div().size_full().flex().flex_col()
             .child(self.bar.clone())
-            .child(self.bars.render(self.core.active(), cx))
+            .child({
+                let hints = self.formula_hints(cx);
+                self.bars.render(self.core.active(), hints, cx)
+            })
             .child(self.grid(window, cx))
             .child(self.sheet_strip(cx))
             .into_any_element()

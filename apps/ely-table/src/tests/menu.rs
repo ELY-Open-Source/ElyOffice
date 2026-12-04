@@ -32,7 +32,7 @@ pub(super) fn view(cx: &mut VisualTestContext, book: &Entity<Book>) -> Entity<Lo
 }
 
 /// A cell's middle or its header's, in window pixels.
-pub(super) fn spot(cx: &mut VisualTestContext, book: &Entity<Book>, column: u32, row: u32, header: Option<bool>) -> Point<Pixels> {
+pub(crate) fn spot(cx: &mut VisualTestContext, book: &Entity<Book>, column: u32, row: u32, header: Option<bool>) -> Point<Pixels> {
     frames(cx);
     let view = view(cx, book);
     cx.update(|_, app| {

@@ -54,7 +54,7 @@ impl LokView {
     /// Up and Down walk the offered functions.
     pub(super) fn walk(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
         let count = self.cell.functions.len();
-        if count == 0 || self.completion.pending() || keystroke.modifiers != Modifiers::none() {
+        if count == 0 || self.completion.pending() || self.drafting.0 || keystroke.modifiers != Modifiers::none() {
             return false;
         }
         self.picked = match keystroke.key.as_str() {
@@ -78,21 +78,75 @@ impl LokView {
 
     /// A clicked function, if the kernel still offers it then.
     fn complete_function(&mut self, name: &str) {
-        if !self.completion.pending() {
+        if !self.completion.pending() && !self.drafting.0 {
             self.take(Some(name.to_string()), None);
         }
     }
 
     /// Queues the choice in order with typing; the worker decides.
     fn take(&mut self, name: Option<String>, key: Option<(u32, i32)>) {
+        let waiting = self.completion.pending();
         self.send(Input::Complete { name, key });
-        self.completion.queued(self.sent);
+        // A plain key keeps the wait it found.
+        if !waiting {
+            self.completion.queued(self.sent);
+        }
         self.picked = 0;
+    }
+
+    /// Sends another field's draft and UTF-16 caret.
+    pub fn draft(&mut self, text: &str, caret: i64, cx: &mut Context<Self>) -> std::io::Result<()> {
+        self.run("cell.draft", &[text, &caret.to_string()])?;
+        self.hand_hints(true, cx);
+        Ok(())
+    }
+
+    /// Ends the draft; the grid's hints wait for that.
+    pub fn end_draft(&mut self, cx: &mut Context<Self>) -> std::io::Result<()> {
+        if !self.drafting.0 {
+            return Ok(());
+        }
+        self.run("cell.draft", &["", "-1"])?;
+        self.hand_hints(false, cx);
+        Ok(())
+    }
+
+    /// Hands the hints over from the last input.
+    fn hand_hints(&mut self, drafting: bool, cx: &mut Context<Self>) {
+        self.drafting = (drafting, self.sent);
+        self.completion.queued(self.sent);
+        cx.notify();
+    }
+
+    /// Whether the draft's current hints are shown.
+    fn draft_current(&self) -> bool {
+        self.drafting.0 && !self.completion.pending()
+    }
+
+    /// The functions the kernel offers for the last draft.
+    pub fn draft_functions(&self) -> Vec<CompletionItem> {
+        if !self.draft_current() {
+            return Vec::new();
+        }
+        self.offered()
+    }
+
+    /// Whether the current draft offers `name`; old lists offer nothing.
+    pub fn draft_offers(&self, name: &str) -> bool {
+        self.draft_functions().iter().any(|item| item.label.as_ref() == name)
+    }
+
+    /// The usage of the call at the last draft's cursor.
+    pub fn draft_usage(&self) -> Option<Signature> {
+        if !self.draft_current() || !self.cell.functions.is_empty() {
+            return None;
+        }
+        usage(&self.cell.usage)
     }
 
     /// The offered functions, else the call's usage, under the cell.
     pub(super) fn hints(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.completion.pending() {
+        if self.completion.pending() || self.drafting.0 {
             return None;
         }
         let cell = self.cell.cursor?;

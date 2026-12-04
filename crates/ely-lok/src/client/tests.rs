@@ -30,6 +30,7 @@ mod dde;
 mod deletions;
 mod numbering;
 mod docx;
+mod draft;
 mod opendoc;
 mod fallback;
 mod filter;

@@ -270,3 +270,47 @@ fn clicking_a_function_does_not_send_mouse_input_to_the_sheet() {
         assert_eq!(view.sent(), sent + 1, "only completion reaches the sheet");
     });
 }
+
+#[test]
+fn a_draft_s_hints_wait_for_its_own_input_and_for_its_end() {
+    let Some(install) = crate::client::tests::install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let mut cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    let (view, worker) = cx.update(|app| live_view_of(app, &install, "book.fods", crate::client::tests::input::FODS));
+    let (_, window) = cx.add_window_view(|_, _| Host(view.clone()));
+    window.run_until_parked();
+    assert!(settle(window, |app| view.read(app).cell.cursor.is_some()));
+    let offering = |window: &mut gpui::VisualTestContext| {
+        view.update(window, |view, cx| view.draft("=SU", 3, cx)).expect("the draft");
+        assert!(settle(window, |app| view.read(app).draft_offers("SUM")));
+    };
+    // The worker waits: nothing sent below lands.
+    offering(window);
+    let held = worker.lock().expect("the worker lock");
+    view.update(window, |view, cx| {
+        view.draft("=1", 2, cx).expect("the draft");
+        assert!(!view.draft_offers("SUM"), "the older draft's list offers nothing");
+    });
+    drop(held);
+    assert!(settle(window, |app| view.read(app).settled()));
+    offering(window);
+    let held = worker.lock().expect("the worker lock");
+    view.update(window, |view, cx| {
+        view.end_draft(cx).expect("the draft ends");
+        assert!(!view.cell.functions.is_empty(), "the old list is still held");
+        assert!(view.hints(cx).is_none(), "the grid never shows the draft's list");
+        // A grid key landing first cannot open the end's wait.
+        assert!(view.key_down(&Keystroke::parse("enter").expect("Enter")));
+        view.completion.landed(view.sent(), None);
+        assert!(view.completion.pending(), "the end's report still gates the hints");
+    });
+    drop(held);
+    assert!(settle(window, |app| view.read(app).settled()));
+    view.update(window, |view, cx| {
+        assert!(view.hints(cx).is_none(), "the ended draft leaves no hints");
+        assert!(!view.draft_offers("SUM"));
+    });
+}

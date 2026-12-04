@@ -263,7 +263,9 @@ impl LokView {
                     self.awaited = self.awaited.max(ahead);
                     // A plain key took nothing; the menu may return.
                     let taken = matches!(outcome, Ok(Some(Back::Completed(true))));
-                    self.completion.landed(seq, if taken { now } else { None });
+                    // A draft's hints wait for its own report too.
+                    let read_back = taken || seq == self.drafting.1;
+                    self.completion.landed(seq, if read_back { now } else { None });
                     if edits {
                         self.clock.landed(seq, picture);
                     }

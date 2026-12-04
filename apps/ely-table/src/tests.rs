@@ -427,7 +427,7 @@ mod fonts;
 mod kept;
 mod launch;
 mod links;
-mod menu;
+pub(crate) mod menu;
 mod merge;
 mod moving;
 mod names;
