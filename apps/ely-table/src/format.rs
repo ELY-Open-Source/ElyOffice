@@ -1,6 +1,7 @@
 //! The format panel: numbers, alignment, borders, fill (TABLE-07).
 
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use ely_gpui_component::{
     buttons::Button,
@@ -79,6 +80,8 @@ pub struct Panel {
     reading: bool,
     /// The cell's format code and kind.
     pub(crate) number: Option<(String, String)>,
+    /// The kind chosen and when, until a read shows it.
+    chosen: Option<(&'static str, Instant)>,
     /// The selection's formats and places.
     pub(crate) decimals: Option<sheet::Decimals>,
     /// What that read saw; a step refuses any other.
@@ -123,6 +126,7 @@ impl Panel {
             read: None,
             reading: false,
             number: None,
+            chosen: None,
             decimals: None,
             seen: None,
             fonts: Vec::new(),
@@ -194,6 +198,10 @@ impl Panel {
                         if !panel.editing {
                             let code = number.0.clone();
                             panel.code.update(cx, |input, cx| input.set_text(code, cx));
+                        }
+                        if let Some((kind, at)) = panel.chosen.filter(|(kind, _)| *kind == number.1) {
+                            log::info!("table: number kind {kind} shown {} ms after the choice", at.elapsed().as_millis());
+                            panel.chosen = None;
                         }
                         panel.number = Some(number);
                         panel.decimals = Some(decimals);
@@ -299,14 +307,17 @@ impl Panel {
             choices.push(Choice::new(kind.to_string(), label("table.format.custom")));
         }
         let book = self.book.clone();
+        let panel = cx.weak_entity();
         let kinds = Select::new("table-format-kind", choices)
             .label(label("table.format.kind"))
             .selected(kind.to_string())
             .size(ControlSize::Sm)
             .on_change(move |value, _, cx| {
-                if let Some((_, command, _, values)) =
+                if let Some((kind, command, _, values)) =
                     KINDS.iter().find(|(kind, ..)| *kind == value.as_ref())
                 {
+                    // Field logs place a stall: kernel or panel.
+                    panel.update(cx, |panel, _| panel.chosen = Some((kind, Instant::now()))).ok();
                     run(&book, command, values, cx);
                 }
             });
