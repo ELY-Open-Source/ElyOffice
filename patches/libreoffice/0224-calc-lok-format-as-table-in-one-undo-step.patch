@@ -59,10 +59,11 @@ header row has none.
  [
 --- a/sc/source/ui/view/cellsh3.cxx
 +++ b/sc/source/ui/view/cellsh3.cxx
-@@ -62,6 +62,12 @@
+@@ -62,6 +62,13 @@
  #include <rangelst.hxx>
  #include <boost/property_tree/json_parser.hpp>
  
++#include <docpool.hxx>
 +#include <editeng/borderline.hxx>
 +#include <editeng/boxitem.hxx>
 +#include <editeng/brushitem.hxx>
@@ -72,7 +73,7 @@ header row has none.
  #include <memory>
  #include <vector>
  
-@@ -306,6 +312,89 @@
+@@ -306,6 +313,89 @@
  }
  }
  
@@ -162,7 +163,7 @@ header row has none.
  void ScCellShell::Execute( SfxRequest& rReq )
  {
      ScTabViewShell* pTabViewShell   = GetViewData().GetViewShell();
-@@ -415,6 +504,20 @@
+@@ -415,6 +505,20 @@
              rBindings.Invalidate( SID_STATUS_SELMODE );
              break;
  
