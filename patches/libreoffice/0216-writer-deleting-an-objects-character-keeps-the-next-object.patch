@@ -1,0 +1,32 @@
+From: Ely Office
+Subject: Writer: deleting one object's character keeps the next object
+
+SwTextNode::DeleteAttributes erased an as-character object's dummy
+character, then went on through the hints. The next character's hints
+now start at the same position; when a character attribute sorted
+between them, the next object's FLYCNT hint matched and was deleted
+too. DOCX import hits this with MathType equations in runs with
+w:position (0049 puts the raise on each anchor character): the VML
+preview shape moves after its equation, and every equation but the
+last was lost (upstream testTdf119200, Ely R27.112). After erasing
+the dummy character or a content attribute's text it now stops.
+
+--- a/sw/source/core/txtnode/thints.cxx
++++ b/sw/source/core/txtnode/thints.cxx
+@@ -1873,12 +1873,16 @@
+                 const SwContentIndex aIdx( this, nStart );
+                 // erase the CH_TXTATR, which will also delete pTextHt
+                 EraseText( aIdx, 1 );
++                // Ely: hints now at nStart belong to the next character.
++                break;
+             }
+             else if ( pTextHt->HasContent() )
+             {
+                 const SwContentIndex aIdx( this, nStart );
+                 OSL_ENSURE( pTextHt->End() != nullptr, "<SwTextNode::DeleteAttributes(..)> - missing End() at <SwTextAttr> instance which has content" );
+                 EraseText( aIdx, *pTextHt->End() - nStart );
++                // Ely: hints now at nStart belong to the text after.
++                break;
+             }
+             else if( *pEndIdx == nEnd )
+             {
