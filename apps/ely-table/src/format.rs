@@ -24,6 +24,7 @@ use crate::book::{Book, Spot};
 
 mod bar;
 mod borders;
+mod chosen;
 mod colors;
 mod decimals;
 mod fonts;
@@ -31,6 +32,7 @@ mod symbol;
 pub use bar::Bar;
 pub(crate) use colors::paint;
 use borders::Line;
+use chosen::Chosen;
 use colors::{FILL, Pick, TEXT};
 
 pub fn menu(cx: &App) -> Menu {
@@ -80,8 +82,8 @@ pub struct Panel {
     reading: bool,
     /// The cell's format code and kind.
     pub(crate) number: Option<(String, String)>,
-    /// The kind chosen and when, until a read shows it.
-    chosen: Option<(&'static str, Instant)>,
+    /// A number kind chosen, until the first read after it.
+    chosen: Option<Chosen>,
     /// The selection's formats and places.
     pub(crate) decimals: Option<sheet::Decimals>,
     /// What that read saw; a step refuses any other.
@@ -142,6 +144,9 @@ impl Panel {
         if self.shown.as_ref().map(|shown| shown.view.entity_id()) == id {
             return;
         }
+        if let Some(chosen) = self.chosen.take() {
+            log::info!("table: number kind {} chosen; the panel left the workbook before a read", chosen.kind);
+        }
         self.shown = tab.map(|(view, doc)| Shown {
             view: view.clone(),
             doc: doc.clone(),
@@ -179,8 +184,16 @@ impl Panel {
         if self.reading || !view.settled() || self.read.as_ref() == Some(&at) {
             return;
         }
+        let cell = (at.0.0, at.0.1.clone());
         (self.read, self.reading) = (Some(at), true);
         let reader = shown.view.entity_id();
+        let judges = match self.chosen.as_mut() {
+            Some(chosen) if !chosen.issued && chosen.view == reader => {
+                chosen.issued = true;
+                true
+            }
+            _ => false,
+        };
         ely_lok::read_off(
             &self.worker,
             &shown.doc,
@@ -199,15 +212,19 @@ impl Panel {
                             let code = number.0.clone();
                             panel.code.update(cx, |input, cx| input.set_text(code, cx));
                         }
-                        if let Some((kind, at)) = panel.chosen.filter(|(kind, _)| *kind == number.1) {
-                            log::info!("table: number kind {kind} shown {} ms after the choice", at.elapsed().as_millis());
-                            panel.chosen = None;
+                        if let Some(chosen) = panel.chosen.take_if(|_| judges) {
+                            chosen.judge(&number.1, &cell);
                         }
                         panel.number = Some(number);
                         panel.decimals = Some(decimals);
                         panel.seen = Some(seen);
                     }
-                    Err(error) => panel.toast(&format!("{error}"), cx),
+                    Err(error) => {
+                        if let Some(chosen) = panel.chosen.take_if(|_| judges) {
+                            log::warn!("table: number kind {} chosen; the read after it failed", chosen.kind);
+                        }
+                        panel.toast(&format!("{error}"), cx)
+                    }
                 }
                 cx.notify();
                 // The cell may have moved meanwhile.
@@ -215,6 +232,18 @@ impl Panel {
             },
             cx,
         );
+    }
+
+    /// Marks a kind just chosen; the next read issued judges it.
+    fn choose(&mut self, kind: &'static str, cx: &App) {
+        let Some(shown) = &self.shown else {
+            return;
+        };
+        let view = shown.view.read(cx);
+        let cell = (view.cell().sheets, view.cell().address.clone());
+        let view = shown.view.entity_id();
+        self.chosen = Some(Chosen { kind, at: Instant::now(), view, cell, issued: false });
+        self.read = None;
     }
 
     /// Reads again, as a refused step's state was stale.
@@ -316,9 +345,8 @@ impl Panel {
                 if let Some((kind, command, _, values)) =
                     KINDS.iter().find(|(kind, ..)| *kind == value.as_ref())
                 {
-                    // Field logs place a stall: kernel or panel.
-                    panel.update(cx, |panel, _| panel.chosen = Some((kind, Instant::now()))).ok();
                     run(&book, command, values, cx);
+                    panel.update(cx, |panel, cx| panel.choose(kind, cx)).ok();
                 }
             });
         PropertyGroup::new(label("table.format.number"))
