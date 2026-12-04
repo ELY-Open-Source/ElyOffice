@@ -2,7 +2,10 @@
 
 上次扫描：2026-12-04T13:21:32Z
 
-Worker 线程（Amp，2026-12-04 16:53Z 起）：主线程 T-01a241f4-de5a-759c-9904-7ac0dfed606f，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；ElyOffice-advisor T-01a241f9-3e57-7578-a4ff-c32733f3a1c6、ElyOffice-reviewer T-01a241f9-4682-70da-a43e-7151217f04c8、ElyOffice-writer T-01a241f9-662b-77c4-9f88-d86946757b4b；Amp 定时任务“ElyOffice 4-hour scan”（e32c0c44，纽约每 4 小时第 17 分）在主线程；“ElyOffice Friday freeze and release”（46275ac9，周五 12:00）在 advisor 线程，只把冻结指令转发主线程（一个线程只能挂一条定时任务）。前一组（主线程 T-01a2419d，Worker T-01a241a2-*，定时任务 797fff23、cff41f65）：线程已归档，定时任务已不在列表里。测试机：本机 Windows；7888 即本机（主机名 RaidenMei）；另用 Mac（6632）与 Omarchy（6689），隧道只收密码。
+Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”与“ElyOffice Friday freeze and release”的结果投到主会话。
+- 假设：Amp 的定时任务（e32c0c44、46275ac9）在 Lody 内停不了；若再触发，以本行为准，Amp 线程不再写文件
+
+Worker 线程（Amp，2026-12-04 16:53Z 起，18:24Z 后由 Lody 取代）：主线程 T-01a241f4-de5a-759c-9904-7ac0dfed606f，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；ElyOffice-advisor T-01a241f9-3e57-7578-a4ff-c32733f3a1c6、ElyOffice-reviewer T-01a241f9-4682-70da-a43e-7151217f04c8、ElyOffice-writer T-01a241f9-662b-77c4-9f88-d86946757b4b；Amp 定时任务“ElyOffice 4-hour scan”（e32c0c44，纽约每 4 小时第 17 分）在主线程；“ElyOffice Friday freeze and release”（46275ac9，周五 12:00）在 advisor 线程，只把冻结指令转发主线程（一个线程只能挂一条定时任务）。前一组（主线程 T-01a2419d，Worker T-01a241a2-*，定时任务 797fff23、cff41f65）：线程已归档，定时任务已不在列表里。测试机：本机 Windows；7888 即本机（主机名 RaidenMei）；另用 Mac（6632）与 Omarchy（6689），隧道只收密码。
 - 三个 Worker 的 effort 按用户所定：advisor medium、reviewer high、writer medium
 - 一批至多 6 条（用户 2026-12-04 16:50Z 定，前为 5）
 
@@ -14,7 +17,7 @@ Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-
 
 进度真相。自上而下，逐条完成，不跳项。编号前缀是 PRD 章节号，`C00` 是用户指令的前置项。
 
-每条完成后交顶部“Worker 线程”所记的 reviewer，至多三轮，第二次打回先问 advisor；历次协作方见顶部各协作行，轮数的沿革见 `docs/standing.md` 的“审查”（R26 及以前：`scripts/review.sh` 在 herdr 右侧分屏，Kimi K3.1 Pro，最多三轮）。有问题先修，复审通过才勾选。审查只看缺陷，不收“建议增强”。每轮结论写入 `tasks/reviews/<编号>-r<轮>.md`。
+每条完成后交顶部“Lody 协作”所记的 reviewer，至多三轮，第二次打回先问 advisor；历次协作方见顶部各协作行，轮数的沿革见 `docs/standing.md` 的“审查”（R26 及以前：`scripts/review.sh` 在 herdr 右侧分屏，Kimi K3.1 Pro，最多三轮）。有问题先修，复审通过才勾选。审查只看缺陷，不收“建议增强”。每轮结论写入 `tasks/reviews/<编号>-r<轮>.md`。
 
 状态：`[ ]` 未做　`[x]` 完成且审查通过　`[~]` 三轮用尽，末轮缺陷已修并有回归测试，未经复审　`[!]` 外部阻塞，写明原因与证据，不算完成。
 
@@ -1828,6 +1831,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 2 轮打回（2 项）与修（组件库 ef90e59）：顾问两次未答（第二次催问后改派仍无回音），按自拟修法做。① 复原替身会把链接地址、图片替代文字里由 `&#1;` 解出的同一字节也换成 `$`——替身另须不在首次解析的正文、代码、HTML、链接地址与图片地址、替代文字里（`decoded`），此后见到的替身必是本方所换；测 `decoded_control_bytes_stay_as_written`。② 一段里许多 `` $` `` 而无 `` `$ `` 时每个开标记都扫一遍后缀——一个开标记找不到收标记，后面的也找不到，即停本段；测 `unclosed_github_opens_read_in_one_pass`（8000 个开标记 0.5 秒内）。两测在旧代码上皆败。组件库 `ely-documents` 600 过、rustfmt、clippy、panics 过；Ely pin、`fetch-references.sh`、`agents.md`、锁文件改为 ef90e59；ElyMark 245 过
   - 第 3 轮（最后一轮）不过，标 [!]：② 未闭合开标记一遍读完（8000 个约 29 ms）与 pin、锁文件过；① 仍未解决——首次解析把内层 `$` 处截断的公式误读成代码段时，代码段里的 `&#1;` 未被解码，`decoded` 看不到 U+0001，最终解析解出它后被复原成 `$`。复现：`` $`a$b`$ [go](https://example.invalid/a&#1;b) `z` ``（图片替代文字同）。第 2 轮记录“此后见到的替身必是本方所换”不成立。待办：复原改为按位置（只换本方换下的那些 `$`），不靠替身字节在别处不出现；配上述反例测试
 - [ ] R27.105 ElyTable 自动筛选框以显示文字认值（R27.55 第 2 轮查出，早于 R27.55）：文本 1 与数值 1 是两项，却共用一个勾选（对话框 `Choice` 与 `picked` 按 `entry.text`，`column_query` 送裸字符串，补丁 0017 以 `aWanted.count(rStr.GetString())` 认），勾一个即两个都选；改为带类型的标识贯穿对话框、查询与 0017；配带内核测试
+  - 查（2026-12-04 18:30Z，Windows 本机带内核）：照本条做法试过（新补丁让条目带 `number`、查询按文字加类型挑条目、选中只比同类型），带内核测得条目与勾选都已分开，但只留文本 1 或只留数值 1，两行都不隐藏：Calc 的 `ScQueryEvaluator` 在 SC_EQUAL 下 `isTextMatchOp` 为真，`isQueryByString` 对数值格也比显示文字，文本项命中数值格、数值项命中文本格（`queryevaluator.cxx` 的 `isQueryByString`、`processEntry`）。故两条分开的条目筛不开，要分开须改 Calc 的匹配本身（连带 xlsx、ods 里存的筛选的语义），超出本条。已撤回该试法
+  - 做法（改）：补丁 0220（追加，不改 0017）：`.uno:AutoFilterValues` 把显示文字相同的条目列为一条：都隐藏才隐藏、任一选中即选中、计数相加；空白与“数值显示为空”仍分开。与查询的匹配一致：勾一个即两行同去留，且只有一个勾。Ely 侧不改（仍按文字）。假设：Excel 的自动筛选也按显示值列一条（本机无 Excel，未核）
+  - 测：新测 `the_text_1_and_the_number_1_are_one_entry`（文本 1、数值 1、数值 2：列出 1 一条计 2；只留 1 即两行留、2 隐藏；只留 2 即两行 1 隐藏，勾选随之）
 - [ ] R27.106 ElyTable“套用表格格式”做成一条内核命令（R27.37 第 1 轮撤出，PR #173）：表头、隔行、汇总行（下方有内容先下移单元格）、外框与自动筛选（已有即不动）在一个撤销步里，经新的 Calc 命令；配一步撤销与 xlsx 往返的带内核测试；文案已由 writer 定（`table.style_preset.*`，随本条再写入）
 - [!] R27.101 #187 的“文档无法加密”：ElyDoc、ElyTable、ElyShow 保存时可设打开密码（Office 格式与 ODF），PRD 未列（只有 PDF-11）。假设：取推荐项——作为“另存为”里的可选项做，经内核保存的密码参数，不自写加密；先记 decisions、待用户确认后再做。[!] 外部阻塞：待用户确认是否做，不挡 0.1.19 发布；新文案交 writer
 - [ ] R27.100 ElyTable 单元格编辑中剪切选中的字：worker 的剪切报成功、文档撤销步增加，复制随后为空，但按 Enter 后该格仍为原文（R27.72 探针，Windows，新旧代码相同）。先在真窗口与 Omarchy 复现 ElyTable 实际的 Ctrl+X 路径（是否走 worker 的 `cut`），查 `.uno:Cut` 在 Calc 编辑态作用于单元格还是编辑框；修根因，配带内核测试
@@ -2086,3 +2092,4 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] T24 R27.90 发布 0.1.19
 - [ ] T25 R27.91 验收表与顾问 (d) 终审
 - [x] T26 批 A1：R27.131 新主线程、Worker 与定时任务的记录，一批至多 6 条（16:53Z 立条，随 A1 第 2 轮送审）
+- [ ] T27 R27.132 协作改回 Lody：三个会话、两条 Lody 定时任务，改 agents、standing、本文件顶部（18:24Z 立条，随批 B1 送审）
