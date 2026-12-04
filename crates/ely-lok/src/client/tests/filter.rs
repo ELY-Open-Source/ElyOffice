@@ -319,3 +319,31 @@ fn texts_equal_without_case_are_one_entry_across_types() {
     let hidden: Vec<bool> = xml.split("<table:table-row").skip(1).take(4).map(|row| row.contains("table:visibility=\"filter\"")).collect();
     assert_eq!(hidden, [false, true, true, false], "dropping the entry drops both rows");
 }
+#[test]
+fn keeping_an_entry_equal_without_case_keeps_every_row_it_counts() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let number = |v: u32| format!(r#"<table:table-row><table:table-cell office:value-type="float" office:value="{v}"><text:p>{v}</text:p></table:table-cell></table:table-row>"#);
+    let text = |t: &str| format!("<table:table-row><table:table-cell><text:p>{t}</text:p></table:table-cell></table:table-row>");
+    let rows = format!("{}{}{}{}", text("Name"), number(1), number(2), text("y"));
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (dir, mut worker, doc) = open_book(&book);
+    for (cell, code) in [("A2", r#""x""#), ("A3", r#""X""#)] {
+        worker.run(&doc, "cell.goto", &[cell]).expect("the cell");
+        worker.run(&doc, "number.code", &[code]).expect("shows a letter");
+    }
+    worker.run(&doc, "cell.goto", &["A1:A4"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+    let entries = sheet::filter_values(&json).expect("parses").entries;
+    let listed: Vec<(String, u32)> = entries.iter().map(|e| (e.text.to_lowercase(), e.count)).collect();
+    assert_eq!(listed, [("x".into(), 2), ("y".into(), 1)], "x and X are one entry");
+    let query = format!(r#"{{"column":0,"conditions":[{{"op":"values","values":["{}"]}}]}}"#, entries[0].text);
+    worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+    worker.run(&doc, "data.filter", &[&query]).expect("filters");
+    let xml = saved(&mut worker, &doc, dir.path());
+    let hidden: Vec<bool> = xml.split("<table:table-row").skip(1).take(4).map(|row| row.contains("table:visibility=\"filter\"")).collect();
+    assert_eq!(hidden, [false, false, false, true], "keeping the entry keeps both numbers");
+}

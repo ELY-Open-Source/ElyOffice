@@ -8,7 +8,8 @@ item with a text cell by their shown text, so both rows stay or go
 together (Ely R27.105). .uno:AutoFilterValues now lists entries
 with the same shown text once: hidden when all are, selected when
 any is, their counts summed, texts equal without case as one (Ely's
-values query is case-blind). A blank and a number shown as nothing
+values query is case-blind, and now picks the column's entries
+without case too, so every row an entry counts is kept). A blank and a number shown as nothing
 are one entry too: a query for no text keeps or drops both. One
 number shown in two formats stays two entries, as in stock Calc.
 
@@ -81,3 +82,18 @@ number shown in two formats stays two entries, as in stock Calc.
      }
  }
  
+--- a/sc/source/ui/view/cellsh2.cxx
++++ b/sc/source/ui/view/cellsh2.cxx
+@@ -409,7 +409,11 @@
+             else if (aOp == "values")
+             {
+                 // The column's own entries, so types match.
+-                std::set<OUString> aWanted;
++                // Ely: case-blind, as the query and the list are.
++                const auto& rFold = ScGlobal::GetTransliteration(false);
++                const auto aFolded = [&rFold](const OUString& rA, const OUString& rB)
++                { return rFold.compareString(rA, rB) < 0; };
++                std::set<OUString, decltype(aFolded)> aWanted(aFolded);
+                 if (const auto oValues = rCondition.get_child_optional("values"))
+                     for (const auto& rValue : *oValues)
+                         aWanted.insert(OUString::fromUtf8(rValue.second.data()));

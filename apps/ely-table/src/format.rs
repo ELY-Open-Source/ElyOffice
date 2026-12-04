@@ -84,6 +84,7 @@ pub struct Panel {
     pub(crate) number: Option<(String, String)>,
     /// A number kind chosen, until the first read after it.
     chosen: Option<Chosen>,
+    choices: u64,
     /// The selection's formats and places.
     pub(crate) decimals: Option<sheet::Decimals>,
     /// What that read saw; a step refuses any other.
@@ -129,6 +130,7 @@ impl Panel {
             reading: false,
             number: None,
             chosen: None,
+            choices: 0,
             decimals: None,
             seen: None,
             fonts: Vec::new(),
@@ -190,9 +192,9 @@ impl Panel {
         let judges = match self.chosen.as_mut() {
             Some(chosen) if !chosen.issued && chosen.view == reader => {
                 chosen.issued = true;
-                true
+                Some(chosen.serial)
             }
-            _ => false,
+            _ => None,
         };
         ely_lok::read_off(
             &self.worker,
@@ -212,7 +214,7 @@ impl Panel {
                             let code = number.0.clone();
                             panel.code.update(cx, |input, cx| input.set_text(code, cx));
                         }
-                        if let Some(chosen) = panel.chosen.take_if(|_| judges) {
+                        if let Some(chosen) = chosen::own(&mut panel.chosen, judges) {
                             chosen.judge(&number.1, &cell);
                         }
                         panel.number = Some(number);
@@ -220,7 +222,7 @@ impl Panel {
                         panel.seen = Some(seen);
                     }
                     Err(error) => {
-                        if let Some(chosen) = panel.chosen.take_if(|_| judges) {
+                        if let Some(chosen) = chosen::own(&mut panel.chosen, judges) {
                             log::warn!("table: number kind {} chosen; the read after it failed", chosen.kind);
                         }
                         panel.toast(&format!("{error}"), cx)
@@ -242,7 +244,11 @@ impl Panel {
         let view = shown.view.read(cx);
         let cell = (view.cell().sheets, view.cell().address.clone());
         let view = shown.view.entity_id();
-        self.chosen = Some(Chosen { kind, at: Instant::now(), view, cell, issued: false });
+        self.choices += 1;
+        if let Some(chosen) = self.chosen.take() {
+            log::info!("table: number kind {} chosen; another choice came before its read", chosen.kind);
+        }
+        self.chosen = Some(Chosen { kind, at: Instant::now(), view, cell, issued: false, serial: self.choices });
         self.read = None;
     }
 
