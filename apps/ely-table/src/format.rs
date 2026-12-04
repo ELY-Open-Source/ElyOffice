@@ -236,7 +236,7 @@ impl Panel {
         );
     }
 
-    /// Marks a kind just chosen; the next read issued judges it.
+    /// Marks a chosen kind; the next issued read judges it.
     fn choose(&mut self, kind: &'static str, cx: &App) {
         let Some(shown) = &self.shown else {
             return;

@@ -29,7 +29,7 @@ number shown in two formats stays two entries, as in stock Calc.
      std::sort(aAll.begin(), aAll.end(), aLess);
 -    rJson.put("filtered", bFiltered);
 -    auto aValues = rJson.startArray("values");
-+    // Ely: one entry per shown text, as a values query matches text.
++    // Ely: one entry per shown text, as queries match.
 +    struct Shown
 +    {
 +        OUString aText;

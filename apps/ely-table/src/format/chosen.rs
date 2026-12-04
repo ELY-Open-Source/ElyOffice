@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use gpui::EntityId;
 
-/// A chosen number kind, judged by the first read issued after it.
+/// A chosen number kind, judged by the next issued read.
 pub(super) struct Chosen {
     pub(super) kind: &'static str,
     pub(super) at: Instant,
@@ -27,7 +27,7 @@ impl Chosen {
     }
 }
 
-/// The choice a read was issued for, if it is still the one waiting.
+/// The choice a read was issued for, if still waiting.
 pub(super) fn own(slot: &mut Option<Chosen>, judges: Option<u64>) -> Option<Chosen> {
     slot.take_if(|chosen| Some(chosen.serial) == judges)
 }
