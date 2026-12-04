@@ -1,7 +1,7 @@
 # Tested apart: dev-dependencies stay out of the apps' lock.
 [workspace]
 resolver = "3"
-members = ["accesskit_atspi_common", "gpui-pre", "gpui-pre-linux", "gpui-pre-macos", "gpui-pre-windows", "mail-parser", "pulldown-cmark", "zbus"]
+members = ["accesskit_atspi_common", "gpui-pre", "gpui-pre-linux", "gpui-pre-macos", "gpui-pre-windows", "mail-parser", "pulldown-cmark", "xim-ctext", "zbus"]
 
 [patch.crates-io]
 accesskit_atspi_common = { path = "accesskit_atspi_common" }
@@ -12,3 +12,4 @@ gpui-pre-windows = { path = "gpui-pre-windows" }
 mail-parser = { path = "mail-parser" }
 pulldown-cmark = { path = "pulldown-cmark" }
 zbus = { path = "zbus" }
+xim-ctext = { path = "xim-ctext" }

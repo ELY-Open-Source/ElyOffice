@@ -103,3 +103,4 @@ gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
 mail-parser = { path = "vendor/mail-parser" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
 zbus = { path = "vendor/zbus" }
+xim-ctext = { path = "vendor/xim-ctext" }
