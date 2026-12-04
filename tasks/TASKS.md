@@ -1,8 +1,10 @@
 # Tasks
 
-上次扫描：2026-12-04T00:25:00Z
+上次扫描：2026-12-04T04:13:00Z
 
-Amp 协作（2026-12-04 起，取代 T3 Code）：主线程 T-01a23e7e-4d8c-70af-85af-413c4bc9551d，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；常驻线程 advisor T-01a23e80-1d63-71ef-8d50-052ba2953717、reviewer T-01a23e80-252b-7565-8abd-d289b4eeeda7、writer T-01a23e80-2ec4-75b8-babe-b154a8a5e344；定时任务“ElyOffice 4-hour scan”与“ElyOffice Friday freeze and release”；调用法见 `docs/standing.md` 的“审查”。2026-12-01 至 12-03 为 T3 Code，此前的 Lody 链接只作 R27.34 及以前的记录。
+Cindy 协作（2026-12-04 起，取代 Amp）：主线程为 Cindy 会话 a07a0a74-1afd-4d53-86ca-4d3eef51bf12，机器 Windows（RaidenMei）；Orca 团队 iallys4earej4n4uya2px265，常驻 Worker advisor g1urc7z8o3jcl4miwtlb45px、reviewer dxxlsn18lvvlxfabqbhvt4db、writer ipqhh13udtveq4dwd4txlsge；自动化“ElyOffice 4-hour scan”（6ee02f27）与“ElyOffice Friday freeze and release”（b062546a）绑定该会话；调用法见 `docs/standing.md` 的“审查”。
+
+Amp 协作（2026-12-04 当日，取代 T3 Code，后由 Cindy 取代）：主线程 T-01a23e7e-4d8c-70af-85af-413c4bc9551d，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；常驻线程 advisor T-01a23e80-1d63-71ef-8d50-052ba2953717、reviewer T-01a23e80-252b-7565-8abd-d289b4eeeda7、writer T-01a23e80-2ec4-75b8-babe-b154a8a5e344；定时任务“ElyOffice 4-hour scan”与“ElyOffice Friday freeze and release”；调用法见 `docs/standing.md` 的“审查”。2026-12-01 至 12-03 为 T3 Code，此前的 Lody 链接只作 R27.34 及以前的记录。
 
 Lody 协作（R27 起，至 2026-12-01）：机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067）。advisor-Windows `lody://session/dcbb73ab-2873-4c56-9e25-eecca852dd8f?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/71f403bc-8c64-4d7f-b2bf-2bebbf7f324b?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/c6535aa9-b585-428f-91db-959004b818df?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。
 
@@ -1915,5 +1917,11 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 3 轮 FAIL 一项：待查 CI 写进扫描行会推新提交，下次只核新 HEAD，原提交漏核，且新提交再触发 CI。改：CI 不靠记录，每次扫描取 T 前 24 小时以来 main 的全部运行，按提交与工作流取最新一次核；未完成的不写、下次按原提交再核；只为 CI 待查不写文件、不提交；HEAD 推送早于 T 仍缺运行即立条
   - 第 4 轮 FAIL 两项与修：① `gh run list --limit 100` 会截断，T 不动时窗口可超 24 小时：改用 `gh api --paginate` 的 `actions/runs?branch=main&created=>=…`，按时间分页取全；② 冻结时 CI 立的条无归节规则：一律写进冻结的节、排在发布条之前，挡本次发布
   - 第 5 轮 FAIL，五轮用尽，标 [!]。未解决：`actions/runs` 每次查询至多返回 1000 条（审查实测起点 2026-11-01 报 2305 条、只得 1000），T 长期不动时窗口无上限会漏核。末轮后已改为按 24 小时一段分割、某段超 1000 即对半再分（`docs/standing.md` 第 3 步），未复审。已交付：两条 Amp 定时任务、三个常驻 Worker、维护者留言的判定、“CI 为绿”的定义与扫描出口、推标签前核将打标签的提交、CI 条目归冻结的节、decisions 一条
+- [ ] R27.118 协作改用 Cindy（用户 2026-12-04 定）：两条 Cindy 自动化（每 4 小时扫描，含新 PR、新议题、报告者与维护者留言、等作者回复的条目、main 的 CI、`gpui-pre` 与组件库版本；纽约周五 12:00 冻结与发布）绑定主线程会话，取代 Amp 的定时任务；advisor、reviewer、writer 为 Cindy Orca 同目录的常驻 Worker；改 `agents.md` 的“审查”、`docs/standing.md` 的“审查”与“定时扫描与每周发布”、本文件顶部的协作行、`docs/decisions.md`
+  - 假设：原有暂停的“ElyOffice 两小时扫描”与“ElyOffice 周五冻结”两条 Cindy 自动化（绑定旧会话 80a337b6）改名、改时、改绑本会话后复用，不另建，免重复触发
+  - 假设：用户说的“等作者回复的议题每两小时扫描”取为同一次 4 小时扫描（常设为每四小时，用户 2026-12-01 定）
+  - 机器：本机 Windows（RaidenMei）；测试另用 Mac（6632）与 Omarchy（6689）
+- [ ] R27.119 #202 ElyDoc 打开 WPS/Word 的 docx 时，按字符给的缩进（`w:firstLineChars`、`w:leftChars`、`w:hangingChars`）按文档默认字号折算，偏窄（报告者 toujijiji，2026-12-04T03:47Z，macOS，0.1.18，附 elydoc-indent-repro.docx）：正文 17pt、`firstLineChars="200"` `firstLine="680"`，Word 与 WPS 缩进 34pt，ElyDoc 24pt；查 dmapper 与 Writer 对字符单位缩进的折算（`PROP_PARA_FIRST_LINE_INDENT_UNIT`、`css::beans::Pair` 的 ch 单位，排版时取哪个字号），对照 Word 按段落字号折算，修在补丁序列，配样本与带内核测试；回复并关闭 #202（§8）
+  - 扫描（04:13Z）：新议题 #202（R27.119）；#186、#144 已关，T 后的留言不处理；无新 PR，#182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；main 的 CI：45f3b2c7、decab975 的 `pr` 败于 check.sh（`crates/ely-office/src/lok.rs`、`open.rs` 504 行，注释超长），a80d3ec9 起 `pr` 与 CodeQL 皆 success，HEAD 26f6cd09 为绿，根因已修，不立条
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
