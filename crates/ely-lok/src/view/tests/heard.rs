@@ -35,7 +35,7 @@ fn an_input_is_reported_once_the_batch_holding_its_events_arrives() {
         view.take_landed(vec![landed(view, view.heard.0 + 3)], cx);
         assert!(view.reported(done), "the earlier input stays reported");
         assert!(!view.reported(view.sent), "the later one waits for its own events");
-        // A later edit's tiles on their way leave it reported too.
+        // A later edit's tiles leave it reported.
         view.sent += 1;
         view.take_landed(vec![edited(view, view.heard.0 + 4)], cx);
         assert!(view.reported(done), "another input's tiles are not this one's");
