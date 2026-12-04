@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-04T05:31:00Z
+上次扫描：2026-12-04T13:21:32Z
 
 Cindy 协作（2026-12-04 起，取代 Amp）：主线程为 Cindy 会话 a07a0a74-1afd-4d53-86ca-4d3eef51bf12，机器 Windows（RaidenMei）；Orca 团队 iallys4earej4n4uya2px265，常驻 Worker advisor g1urc7z8o3jcl4miwtlb45px、reviewer dxxlsn18lvvlxfabqbhvt4db、writer ipqhh13udtveq4dwd4txlsge；自动化“ElyOffice 4-hour scan”（6ee02f27）与“ElyOffice Friday freeze and release”（b062546a）绑定该会话；调用法见 `docs/standing.md` 的“审查”。
 
@@ -2002,5 +2002,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 1 轮过审
 - [x] R27.127 CI：4a3df8d0（R27.102）的 `check.sh` 注释规则不过：`bars/draft.rs` 三处、补丁 0218 两处超过一行十字（`draft.rs` 本地检查时未入库，`check.sh` 只查已跟踪文件，漏过）。改短；补丁只改注释，`engines/lo-src` 同改，`git apply --reverse --check` 过，内核无需重建；`check.sh` 过
 - [x] R27.128 CI：747738aa（R27.103）的 `check.sh` 注释规则不过：`view/tests/heard.rs` 一处超过十字（新文件，本地检查时未入库，同 R27.127 的漏法）。改短；此后跑 `check.sh` 前先 `git add` 新文件
+- [ ] R27.129 #203 ElyMark 编辑模式下，打开文件时已有的段落在段首按退格不能并入上一段（报告者 solanonaga，2026-12-04T10:30Z，Windows 11，0.1.18）；自己按回车分出的段落可以并回，源码模式正常。先照报告的步骤在本机复现，查组件库 `documents::MarkdownDocument` 对源文件里以空行分开的段落与新分出的段落在段首退格时走的路径有何不同（疑原文的空行分隔与编辑生成的分隔不同），修根因（在组件库仓库做并推上去、改 pin），配可视模式下的测试；修完留言（writer 撰）并关闭 #203（§ ElyMark）
+  - 扫描（13:21Z）：新议题 #203（R27.129）；#202 的 7403481990 已记于 R27.119；无新 PR 与他人留言；`gpui-pre` 0.3.15 仍为最新；组件库 main 为 fa389be，即 R27.104 送审中的修复（pin 随该条改）；main 的 CI：窗口内失败的 `pr` 运行都已记（387352e5、2c2832f7 等于 R27.37 前后，663fc025—decab975 于各条，6d7bb580、aa4b80c8、fee1f643 于 R27.123，b6d02cf3 于 R27.126，4a3df8d0 于 R27.127，747738aa 于 R27.128），HEAD f862236c 的 `pr` 与 CodeQL 皆 success；T 推到 13:21Z
 - [ ] R27.90 冻结后修完即发 0.1.19（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
 - [ ] R27.91 验收表与顾问 (d) 终审
