@@ -88,6 +88,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.insert.section_break", "セクション区切り"),
     ("doc.insert.page_number", "ページ番号"),
     ("doc.insert.page_count", "ページ数"),
+    ("doc.insert.page_of_count", "X / Y ページ"),
+    ("doc.insert.page_of_count.text", "{page} / {count} ページ"),
     ("doc.insert.symbol", "記号…"),
     ("doc.insert.text_box", "テキストボックス"),
     ("doc.insert.rectangle", "四角形"),
@@ -214,5 +216,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.review.reviser", "校閲者"),
     ("doc.review.reviser.all", "すべての校閲者（{n}）"),
     ("doc.review.reviser.each", "{author}（{n}）"),
+    ("doc.review.time_unknown", "時刻不明"),
+    ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "すべて受け入れ・却下するには「すべての校閲者」を選択してください"),
 ];

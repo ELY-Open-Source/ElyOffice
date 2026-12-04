@@ -91,6 +91,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.insert.section_break", "Section Break"),
     ("doc.insert.page_number", "Page Number"),
     ("doc.insert.page_count", "Page Count"),
+    ("doc.insert.page_of_count", "Page X of Y"),
+    ("doc.insert.page_of_count.text", "Page {page} of {count}"),
     ("doc.insert.symbol", "Symbol…"),
     ("doc.insert.text_box", "Text Box"),
     ("doc.insert.rectangle", "Rectangle"),
@@ -220,6 +222,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.review.reviser", "Reviewer"),
     ("doc.review.reviser.all", "All reviewers ({n})"),
     ("doc.review.reviser.each", "{author} ({n})"),
+    ("doc.review.time_unknown", "Time unknown"),
+    ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "Show all reviewers to accept or reject all"),
 ];
 
@@ -311,6 +315,8 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.insert.section_break", "分节符"),
     ("doc.insert.page_number", "页码"),
     ("doc.insert.page_count", "总页数"),
+    ("doc.insert.page_of_count", "页码/总页数"),
+    ("doc.insert.page_of_count.text", "第 {page} 页，共 {count} 页"),
     ("doc.insert.symbol", "符号…"),
     ("doc.insert.text_box", "文本框"),
     ("doc.insert.rectangle", "矩形"),
@@ -440,5 +446,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.review.reviser", "修订人"),
     ("doc.review.reviser.all", "全部修订人（{n}）"),
     ("doc.review.reviser.each", "{author}（{n}）"),
+    ("doc.review.time_unknown", "时间未知"),
+    ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "选择“全部修订人”后再全部接受或拒绝"),
 ];

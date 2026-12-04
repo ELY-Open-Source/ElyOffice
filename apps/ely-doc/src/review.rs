@@ -255,7 +255,7 @@ impl Review {
             Docs::text(cx, "doc.review.accept", &[]),
             Docs::text(cx, "doc.review.reject", &[]),
         );
-        let rows = authors::shown(&self.changes, self.who.as_deref()).map(|change| {
+        let rows = times::newest_first(authors::shown(&self.changes, self.who.as_deref())).into_iter().map(|change| {
             let index = change.index.to_string();
             let decide = |id: &'static str, icon, tip: &SharedString| {
                 let (this, index) = (this.clone(), index.clone());
@@ -277,7 +277,7 @@ impl Review {
                 ("doc-review-change", change.index as usize),
                 change.description.clone(),
             )
-            .description(change.author.clone())
+            .description(Docs::text(cx, "doc.review.change_meta", &[("author", &change.author), ("time", &times::when(change, cx))]))
             .trailing(actions);
             if let Some(anchor) = change.anchor {
                 let this = this.clone();
@@ -480,6 +480,7 @@ mod original;
 #[cfg(test)]
 mod tests;
 mod threads;
+mod times;
 pub(crate) use threads::delete_comments_dialog;
 mod views;
 mod washes;

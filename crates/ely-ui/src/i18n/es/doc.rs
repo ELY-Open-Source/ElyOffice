@@ -94,6 +94,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.insert.section_break", "Salto de sección"),
     ("doc.insert.page_number", "Número de página"),
     ("doc.insert.page_count", "Total de páginas"),
+    ("doc.insert.page_of_count", "Página X de Y"),
+    ("doc.insert.page_of_count.text", "Página {page} de {count}"),
     ("doc.insert.symbol", "Símbolo…"),
     ("doc.insert.text_box", "Cuadro de texto"),
     ("doc.insert.rectangle", "Rectángulo"),
@@ -232,5 +234,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.review.reviser", "Revisor"),
     ("doc.review.reviser.all", "Todos los revisores ({n})"),
     ("doc.review.reviser.each", "{author} ({n})"),
+    ("doc.review.time_unknown", "Hora desconocida"),
+    ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "Muestre todos los revisores para aceptar o rechazar todos"),
 ];

@@ -88,6 +88,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("doc.insert.section_break", "Saut de section"),
     ("doc.insert.page_number", "Numéro de page"),
     ("doc.insert.page_count", "Nombre de pages"),
+    ("doc.insert.page_of_count", "Page X sur Y"),
+    ("doc.insert.page_of_count.text", "Page {page} sur {count}"),
     ("doc.insert.symbol", "Symbole…"),
     ("doc.insert.text_box", "Zone de texte"),
     ("doc.insert.rectangle", "Rectangle"),
@@ -214,5 +216,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("doc.review.reviser", "Réviseur"),
     ("doc.review.reviser.all", "Tous les réviseurs ({n})"),
     ("doc.review.reviser.each", "{author} ({n})"),
+    ("doc.review.time_unknown", "Heure inconnue"),
+    ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "Affichez tous les réviseurs pour tout accepter ou rejeter"),
 ];

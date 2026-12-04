@@ -422,3 +422,30 @@ fn a_selected_picture_copies_and_cuts() {
     let again = worker.cut(&doc).expect_err("nothing is left to cut");
     assert!(again.to_string().contains("the cut removed nothing"), "{again}");
 }
+
+#[test]
+fn page_of_count_survives_a_docx_round_trip() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    pause(&mut worker, &doc);
+    super::roundtrip::type_in(&mut worker, &doc, "Page ");
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "field.page", &[]);
+    super::roundtrip::type_in(&mut worker, &doc, " of ");
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "field.pages", &[]);
+    run(&mut worker, &doc, "page.break", &[]);
+    let docx = dir.path().join("pages.docx");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves docx");
+    let again = worker.load(&crate::file_url(&docx)).expect("the docx loads");
+    let text = saved(&dir, &mut worker, &again, "again.fodt");
+    let at = text.find("Page <text:page-number").expect("the words lead the page field");
+    let rest = &text[at..];
+    let count = rest.find("<text:page-count").expect("the count field follows");
+    assert!(rest[..count].replace("<text:s/>", " ").contains("</text:page-number> of "),"the words sit between: {}", &rest[..count + 40]);
+    assert!(rest[count..].starts_with("<text:page-count>2<"), "the count reads 2: {}", &rest[count..count + 40]);
+}

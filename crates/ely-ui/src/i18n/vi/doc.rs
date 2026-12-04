@@ -88,6 +88,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.insert.section_break", "Ngắt phần"),
     ("doc.insert.page_number", "Số trang"),
     ("doc.insert.page_count", "Tổng số trang"),
+    ("doc.insert.page_of_count", "Trang X / Y"),
+    ("doc.insert.page_of_count.text", "Trang {page} / {count}"),
     ("doc.insert.symbol", "Ký hiệu…"),
     ("doc.insert.text_box", "Hộp văn bản"),
     ("doc.insert.rectangle", "Hình chữ nhật"),
@@ -214,5 +216,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("doc.review.reviser", "Người duyệt"),
     ("doc.review.reviser.all", "Tất cả người duyệt ({n})"),
     ("doc.review.reviser.each", "{author} ({n})"),
+    ("doc.review.time_unknown", "Không rõ giờ"),
+    ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "Hiện tất cả người duyệt để chấp nhận hoặc từ chối tất cả"),
 ];
