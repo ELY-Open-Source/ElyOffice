@@ -295,3 +295,27 @@ fn a_blank_and_a_number_shown_as_nothing_are_one_entry() {
     let hidden: Vec<bool> = xml.split("<table:table-row").skip(1).take(4).map(|row| row.contains("table:visibility=\"filter\"")).collect();
     assert_eq!(hidden, [false, true, true, false], "dropping the empty entry drops both");
 }
+#[test]
+fn texts_equal_without_case_are_one_entry_across_types() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let number = r#"<table:table-row><table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>"#;
+    let text = |t: &str| format!("<table:table-row><table:table-cell><text:p>{t}</text:p></table:table-cell></table:table-row>");
+    let rows = format!("{}{number}{}{}", text("Name"), text("X1"), text("y"));
+    let book = BLOCK.replace(&BLOCK[BLOCK.find("<table:table-row>").expect("rows")..BLOCK.find("</table:table>").expect("end")], &rows);
+    let (dir, mut worker, doc) = open_book(&book);
+    worker.run(&doc, "cell.goto", &["A2"]).expect("the 1");
+    worker.run(&doc, "number.code", &[r#""x"0"#]).expect("shows x1");
+    worker.run(&doc, "cell.goto", &["A1:A4"]).expect("marks the cells");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    let json = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the entries");
+    let listed: Vec<(String, u32)> = sheet::filter_values(&json).expect("parses").entries.into_iter().map(|e| (e.text.to_lowercase(), e.count)).collect();
+    assert_eq!(listed, [("x1".into(), 2), ("y".into(), 1)], "x1 and X1 are one entry");
+    worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+    worker.run(&doc, "data.filter", &[r#"{"column":0,"conditions":[{"op":"values","values":["y"]}]}"#]).expect("filters");
+    let xml = saved(&mut worker, &doc, dir.path());
+    let hidden: Vec<bool> = xml.split("<table:table-row").skip(1).take(4).map(|row| row.contains("table:visibility=\"filter\"")).collect();
+    assert_eq!(hidden, [false, true, true, false], "dropping the entry drops both rows");
+}

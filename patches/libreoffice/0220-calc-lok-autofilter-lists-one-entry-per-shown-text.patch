@@ -7,8 +7,10 @@ and SC_EQUAL compares a text item with a number cell and a number
 item with a text cell by their shown text, so both rows stay or go
 together (Ely R27.105). .uno:AutoFilterValues now lists entries
 with the same shown text once: hidden when all are, selected when
-any is, their counts summed. A blank and a number shown as nothing
-are one entry too: a query for no text keeps or drops both.
+any is, their counts summed, texts equal without case as one (Ely's
+values query is case-blind). A blank and a number shown as nothing
+are one entry too: a query for no text keeps or drops both. One
+number shown in two formats stays two entries, as in stock Calc.
 
 --- a/sc/source/ui/unoobj/docuno.cxx
 +++ b/sc/source/ui/unoobj/docuno.cxx
@@ -20,13 +22,13 @@ are one entry too: a query for no text keeps or drops both.
  #include <unordered_set>
  #include <conditio.hxx>
  #include <validat.hxx>
-@@ -967,8 +968,16 @@ void lcl_FilterValues(tools::JsonWriter& rJson, ScDocument& rDoc, SCCOL nCol, SC
+@@ -967,8 +968,20 @@ void lcl_FilterValues(tools::JsonWriter& rJson, ScDocument& rDoc, SCCOL nCol, SC
      };
      std::erase_if(aAll, blank);
      std::sort(aAll.begin(), aAll.end(), aLess);
 -    rJson.put("filtered", bFiltered);
 -    auto aValues = rJson.startArray("values");
-+    // Ely: one entry per shown text, as SC_EQUAL matches it.
++    // Ely: one entry per shown text, as a values query matches text.
 +    struct Shown
 +    {
 +        OUString aText;
@@ -35,11 +37,15 @@ are one entry too: a query for no text keeps or drops both.
 +        sal_Int64 nCount;
 +    };
 +    std::vector<Shown> aShown;
-+    std::map<OUString, size_t> aAt;
++    // 0017 queries without case, so the list folds it too.
++    const auto& rFold = ScGlobal::GetTransliteration(false);
++    const auto aFolded = [&rFold](const OUString& rA, const OUString& rB)
++    { return rFold.compareString(rA, rB) < 0; };
++    std::map<OUString, size_t, decltype(aFolded)> aAt(aFolded);
      for (const ScTypedStrData& rStr : aEntries)
      {
          // The rules of ScGridWindow::LaunchAutoFilterMenu.
-@@ -980,15 +989,30 @@ void lcl_FilterValues(tools::JsonWriter& rJson, ScDocument& rDoc, SCCOL nCol, SC
+@@ -980,15 +993,30 @@ void lcl_FilterValues(tools::JsonWriter& rJson, ScDocument& rDoc, SCCOL nCol, SC
                                  || aNumbers.count(rStr.GetRoundedValue())));
          else if (bNonEmpty && rStr.GetString().isEmpty())
              bSelected = false;
