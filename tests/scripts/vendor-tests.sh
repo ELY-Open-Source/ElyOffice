@@ -32,6 +32,7 @@ macos gpui-pre-macos --features test-support
 windows gpui-pre-windows --features test-support
 any mail-parser --all-features
 any pulldown-cmark
+any xim-ctext
 # zbus's e2e test needs zbus_xml, from zbus's own repository.
 linux zbus --lib --test basic --test builder_message_stream --test connection_closed --test issues
 PLAN

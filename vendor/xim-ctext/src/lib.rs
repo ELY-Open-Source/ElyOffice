@@ -87,67 +87,105 @@ impl fmt::Display for DecodeError {
     }
 }
 
-macro_rules! decode {
-    ($decoder:expr, $out:expr, $bytes:expr, $last:expr) => {
-        loop {
-            let (ret, _, _) = $decoder.decode_to_string($bytes, $out, $last);
-
-            match ret {
-                encoding_rs::CoderResult::InputEmpty => break,
-                encoding_rs::CoderResult::OutputFull => {
-                    $out.reserve(
-                        $decoder
-                            .max_utf8_buffer_length($bytes.len())
-                            .unwrap_or_default(),
-                    );
-                }
-            }
-        }
-    };
+/// A character set a compound text segment designates.
+#[derive(Clone, Copy)]
+enum Set {
+    Ascii,
+    Latin1,
+    /// GB2312, JIS X 0208 or KS C 5601, read as their EUC form.
+    Double(&'static encoding_rs::Encoding),
 }
 
-pub fn compound_text_to_utf8(bytes: &[u8]) -> Result<String, DecodeError> {
-    let mut iter = bytes.iter();
+/// What one escape sequence does.
+enum Escape {
+    Gl(Set),
+    Gr(Set),
+    Utf8,
+}
 
-    match iter.next() {
-        None => Ok(String::new()),
-        Some(0x1B) => {
-            match (iter.next(), iter.next()) {
-                // UTF-8
-                (Some(0x25), Some(0x47)) => {
-                    let left = iter.as_slice();
-                    Ok(String::from_utf8(left.split_at(left.len() - 3).0.to_vec())?)
-                }
-                // 94N
-                (Some(0x24), Some(0x28)) => match iter.next() {
-                    // JP
-                    Some(0x42) => {
-                        let left = iter.as_slice();
-                        let mut decoder =
-                            encoding_rs::ISO_2022_JP.new_decoder_without_bom_handling();
-                        let mut out = String::new();
-
-                        decode!(decoder, &mut out, &[0x1B, 0x24, 0x42], false);
-                        decode!(decoder, &mut out, left, true);
-
-                        Ok(out)
-                    }
-
-                    // CN
-                    Some(0x41) => Err(DecodeError::UnsupportedEncoding),
-
-                    // KR
-                    Some(0x43) => Err(DecodeError::UnsupportedEncoding),
-
-                    _ => Err(DecodeError::InvalidEncoding),
-                },
-                // Invalid encode
-                _ => Err(DecodeError::InvalidEncoding),
-            }
-        }
-        // unescaped string
-        Some(_) => Ok(String::from_utf8(bytes.to_vec())?),
+/// The escape at the start of `bytes` and its length.
+fn escape(bytes: &[u8]) -> Result<(usize, Escape), DecodeError> {
+    let double = |last: Option<&u8>| match last {
+        Some(b'A') => Ok(Set::Double(encoding_rs::GBK)),
+        Some(b'B') => Ok(Set::Double(encoding_rs::EUC_JP)),
+        Some(b'C') => Ok(Set::Double(encoding_rs::EUC_KR)),
+        Some(_) => Err(DecodeError::UnsupportedEncoding),
+        None => Err(DecodeError::InvalidEncoding),
+    };
+    match bytes.get(1..3).ok_or(DecodeError::InvalidEncoding)? {
+        [b'(', b'B'] | [b'(', b'J'] => Ok((3, Escape::Gl(Set::Ascii))),
+        [b'-', b'A'] => Ok((3, Escape::Gr(Set::Latin1))),
+        [b'$', b'('] => Ok((4, Escape::Gl(double(bytes.get(3))?))),
+        [b'$', b')'] => Ok((4, Escape::Gr(double(bytes.get(3))?))),
+        [b'%', b'G'] => Ok((3, Escape::Utf8)),
+        _ => Err(DecodeError::UnsupportedEncoding),
     }
+}
+
+/// Appends a run of bytes from one half, GL or GR, read in `set`.
+fn decode_run(set: Set, run: &[u8], out: &mut String) -> Result<(), DecodeError> {
+    match set {
+        Set::Ascii => out.extend(run.iter().map(|&b| char::from(b))),
+        Set::Latin1 if run.iter().all(|&b| b >= 0xA0) => out.extend(run.iter().map(|&b| char::from(b))),
+        Set::Latin1 => return Err(DecodeError::InvalidEncoding),
+        Set::Double(encoding) => {
+            let mut pending = Vec::new();
+            for &b in run {
+                // Controls and space stay single bytes.
+                if b & 0x7F <= 0x20 || b & 0x7F == 0x7F {
+                    double(encoding, &pending, out)?;
+                    pending.clear();
+                    if b >= 0x80 {
+                        return Err(DecodeError::InvalidEncoding);
+                    }
+                    out.push(char::from(b));
+                } else {
+                    pending.push(b | 0x80);
+                }
+            }
+            double(encoding, &pending, out)?;
+        }
+    }
+    Ok(())
+}
+
+fn double(encoding: &'static encoding_rs::Encoding, euc: &[u8], out: &mut String) -> Result<(), DecodeError> {
+    let text = encoding
+        .decode_without_bom_handling_and_without_replacement(euc)
+        .ok_or(DecodeError::InvalidEncoding)?;
+    out.push_str(&text);
+    Ok(())
+}
+
+/// Decodes COMPOUND_TEXT: GL starts as ASCII, GR as Latin-1.
+pub fn compound_text_to_utf8(bytes: &[u8]) -> Result<String, DecodeError> {
+    let (mut gl, mut gr) = (Set::Ascii, Set::Latin1);
+    let mut out = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    while let Some(&first) = rest.first() {
+        if first == 0x1B {
+            let (len, change) = escape(rest)?;
+            rest = &rest[len..];
+            match change {
+                Escape::Gl(set) => gl = set,
+                Escape::Gr(set) => gr = set,
+                Escape::Utf8 => {
+                    let end = rest
+                        .windows(UTF8_END.len())
+                        .position(|window| window == UTF8_END)
+                        .ok_or(DecodeError::InvalidEncoding)?;
+                    out.push_str(&String::from_utf8(rest[..end].to_vec())?);
+                    rest = &rest[end + UTF8_END.len()..];
+                }
+            }
+            continue;
+        }
+        let high = first >= 0x80;
+        let run = rest.iter().take_while(|&&b| b != 0x1B && (b >= 0x80) == high).count();
+        decode_run(if high { gr } else { gl }, &rest[..run], &mut out)?;
+        rest = &rest[run..];
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -160,6 +198,39 @@ mod tests {
         ];
         assert_eq!(crate::utf8_to_compound_text(UTF8), COMP);
         assert_eq!(crate::compound_text_to_utf8(COMP).unwrap(), UTF8);
+    }
+
+    #[test]
+    fn gb2312_in_gl_and_gr() {
+        const GL: &[u8] = &[27, 36, 40, 65, 0x32, 0x62, 0x4A, 0x54];
+        const GR: &[u8] = &[27, 36, 41, 65, 0xB2, 0xE2, 0xCA, 0xD4];
+        assert_eq!(crate::compound_text_to_utf8(GL).unwrap(), "测试");
+        assert_eq!(crate::compound_text_to_utf8(GR).unwrap(), "测试");
+    }
+
+    #[test]
+    fn segments_mix() {
+        let mut bytes = b"ab ".to_vec();
+        bytes.extend_from_slice(&[27, 36, 41, 65, 0xB2, 0xE2, b' ', 0xCA, 0xD4, b'c']);
+        bytes.extend_from_slice(&[27, 37, 71, 0xEA, 0xB0, 0x80, 27, 37, 64, 27, 45, 65, 0xE9]);
+        assert_eq!(crate::compound_text_to_utf8(&bytes).unwrap(), "ab 测 试c가é");
+    }
+
+    #[test]
+    fn ksc5601() {
+        const COMP: &[u8] = &[27, 36, 41, 67, 0xB0, 0xA1];
+        assert_eq!(crate::compound_text_to_utf8(COMP).unwrap(), "가");
+    }
+
+    #[test]
+    fn bad_input_is_an_error() {
+        use crate::DecodeError::*;
+        let decode = |bytes: &[u8]| crate::compound_text_to_utf8(bytes).unwrap_err();
+        assert!(matches!(decode(&[27, 45, 66, 0xA1]), UnsupportedEncoding));
+        assert!(matches!(decode(&[27, 37, 71, b'a']), InvalidEncoding));
+        assert!(matches!(decode(&[27, 37]), InvalidEncoding));
+        assert!(matches!(decode(&[27, 36, 41, 65, 0xB2]), InvalidEncoding));
+        assert!(matches!(decode(&[0x85]), InvalidEncoding));
     }
 
     #[test]
