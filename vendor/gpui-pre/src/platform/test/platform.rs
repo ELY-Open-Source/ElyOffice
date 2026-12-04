@@ -34,6 +34,7 @@ pub(crate) struct TestPlatform {
     pub(crate) active_window: RefCell<Option<TestWindow>>,
     displays: RefCell<Vec<TestDisplay>>,
     displays_changed_callback: RefCell<Option<Box<dyn FnMut()>>>,
+    app_menu_callbacks: [RefCell<Option<Box<dyn FnMut()>>>; 2],
     active_cursor: Mutex<CursorStyle>,
     current_clipboard_item: Mutex<Option<ClipboardItem>>,
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -200,6 +201,17 @@ impl TestPlatform {
     }
 
     #[cfg(any(test, feature = "test-support"))]
+    /// Opens (`true`) or closes a native app menu.
+    pub(crate) fn simulate_app_menu(&self, open: bool) {
+        let slot = &self.app_menu_callbacks[usize::from(!open)];
+        let callback = slot.borrow_mut().take();
+        if let Some(mut callback) = callback {
+            callback();
+            slot.borrow_mut().get_or_insert(callback);
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
     fn report_displays_changed(&self) {
         let callback = self.displays_changed_callback.borrow_mut().take();
         if let Some(mut callback) = callback {
@@ -254,6 +266,7 @@ impl TestPlatform {
             active_cursor: Default::default(),
             displays: RefCell::new(vec![TestDisplay::new()]),
             displays_changed_callback: Default::default(),
+            app_menu_callbacks: Default::default(),
             active_window: Default::default(),
             expect_restart: Default::default(),
             current_clipboard_item: Mutex::new(None),
@@ -777,7 +790,13 @@ impl Platform for TestPlatform {
 
     fn on_app_menu_action(&self, _callback: Box<dyn FnMut(&dyn crate::Action)>) {}
 
-    fn on_will_open_app_menu(&self, _callback: Box<dyn FnMut()>) {}
+    fn on_will_open_app_menu(&self, callback: Box<dyn FnMut()>) {
+        *self.app_menu_callbacks[0].borrow_mut() = Some(callback);
+    }
+
+    fn on_did_close_app_menu(&self, callback: Box<dyn FnMut()>) {
+        *self.app_menu_callbacks[1].borrow_mut() = Some(callback);
+    }
 
     fn on_validate_app_menu_command(&self, _callback: Box<dyn FnMut(&dyn crate::Action) -> bool>) {}
 

@@ -506,6 +506,11 @@ impl TestAppContext {
             .simulate_decorations_change(decorations);
     }
 
+    /// Simulates a native app menu opening (`true`) or closing.
+    pub fn simulate_app_menu(&self, open: bool) {
+        self.test_platform.simulate_app_menu(open);
+    }
+
     /// Simulates connecting a display.
     pub fn simulate_display_added(
         &self,

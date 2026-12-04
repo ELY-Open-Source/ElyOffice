@@ -132,6 +132,10 @@ unsafe fn build_classes() {
                 menu_will_open as extern "C-unwind" fn(_, Sel, *mut AnyObject),
             );
             decl.add_method(
+                sel!(menuDidClose:),
+                menu_did_close as extern "C-unwind" fn(_, Sel, *mut AnyObject),
+            );
+            decl.add_method(
                 sel!(applicationDockMenu:),
                 handle_dock_menu as extern "C-unwind" fn(_, Sel, *mut AnyObject) -> *mut AnyObject,
             );
@@ -188,6 +192,7 @@ pub(crate) struct MacPlatformState {
     menu_command: Option<Box<dyn FnMut(&dyn Action)>>,
     validate_menu_command: Option<Box<dyn FnMut(&dyn Action) -> bool>>,
     will_open_menu: Option<Box<dyn FnMut()>>,
+    did_close_menu: Option<Box<dyn FnMut()>>,
     menu_actions: Vec<Box<dyn Action>>,
     open_urls: Option<Box<dyn FnMut(Vec<String>)>>,
     finish_launching: Option<Box<dyn FnOnce()>>,
@@ -251,6 +256,7 @@ impl MacPlatform {
             menu_command: None,
             validate_menu_command: None,
             will_open_menu: None,
+            did_close_menu: None,
             menu_actions: Default::default(),
             open_urls: None,
             finish_launching: None,
@@ -1060,6 +1066,10 @@ impl Platform for MacPlatform {
         self.0.lock().will_open_menu = Some(callback);
     }
 
+    fn on_did_close_app_menu(&self, callback: Box<dyn FnMut()>) {
+        self.0.lock().did_close_menu = Some(callback);
+    }
+
     fn on_validate_app_menu_command(&self, callback: Box<dyn FnMut(&dyn Action) -> bool>) {
         self.0.lock().validate_menu_command = Some(callback);
     }
@@ -1614,6 +1624,18 @@ extern "C-unwind" fn menu_will_open(this: &AnyObject, _: Sel, _: *mut AnyObject)
             drop(lock);
             callback();
             platform.0.lock().will_open_menu.get_or_insert(callback);
+        }
+    }
+}
+
+extern "C-unwind" fn menu_did_close(this: &AnyObject, _: Sel, _: *mut AnyObject) {
+    unsafe {
+        let platform = get_mac_platform(this);
+        let mut lock = platform.0.lock();
+        if let Some(mut callback) = lock.did_close_menu.take() {
+            drop(lock);
+            callback();
+            platform.0.lock().did_close_menu.get_or_insert(callback);
         }
     }
 }

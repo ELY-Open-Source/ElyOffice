@@ -329,11 +329,34 @@ pub enum OsAction {
 }
 
 pub(crate) fn init_app_menus(platform: &dyn Platform, cx: &App) {
+    // Submenus open inside open menus; observers hear the outermost.
+    let open = std::rc::Rc::new(std::cell::Cell::new(0usize));
     platform.on_will_open_app_menu(Box::new({
+        let (cx, open) = (cx.to_async(), open.clone());
+        move || {
+            if let Some(app) = cx.app.upgrade() {
+                open.set(open.get() + 1);
+                let first = open.get() == 1;
+                app.borrow_mut().update(|cx| {
+                    cx.clear_pending_keystrokes();
+                    if first {
+                        cx.app_menu_observers.clone().retain(|callback| callback(true, cx));
+                    }
+                });
+            }
+        }
+    }));
+
+    platform.on_did_close_app_menu(Box::new({
         let cx = cx.to_async();
         move || {
             if let Some(app) = cx.app.upgrade() {
-                app.borrow_mut().update(|cx| cx.clear_pending_keystrokes());
+                open.set(open.get().saturating_sub(1));
+                if open.get() == 0 {
+                    app.borrow_mut().update(|cx| {
+                        cx.app_menu_observers.clone().retain(|callback| callback(false, cx));
+                    });
+                }
             }
         }
     }));

@@ -42,19 +42,35 @@ pub struct MiniBar {
     dismissed: Option<Vec<Rect>>,
     /// The highlight asked for, its input, and its selection.
     target: Option<(bool, u64, Vec<Rect>)>,
+    /// A native app menu is open over the page.
+    menu_open: bool,
     _docs: Subscription,
+    _menu: Subscription,
 }
 
 impl MiniBar {
     pub fn new(docs: &Entity<Docs>, cx: &mut Context<Self>) -> Self {
         let _docs = cx.observe(docs, |_, _, cx| cx.notify());
+        let bar = cx.entity().downgrade();
+        let _menu = cx.on_app_menu(move |open, cx| {
+            log::info!("doc: app menu {}", if open { "open" } else { "closed" });
+            let seen = bar.update(cx, |bar, cx| {
+                bar.menu_open = open;
+                cx.notify();
+            });
+            if let Err(error) = seen {
+                log::error!("doc: selection bar gone before its menu subscription: {error}");
+            }
+        });
         MiniBar {
             docs: docs.downgrade(),
             watched: None,
             focus: cx.focus_handle(),
             dismissed: None,
             target: None,
+            menu_open: false,
             _docs,
+            _menu,
         }
     }
 
@@ -140,7 +156,7 @@ impl MiniBar {
         // Like FloatingToolbar: only while page or tool has keys.
         let keys = view.focus_handle().is_focused(window) || self.focus.contains_focused(window, cx);
         let put_away = self.dismissed.as_deref() == Some(view.selection());
-        if !keys || put_away || !can_show(docs, cx) || view.is_dragging() || view.graphic().is_some() {
+        if !keys || put_away || self.menu_open || !can_show(docs, cx) || view.is_dragging() || view.graphic().is_some() {
             return None;
         }
         let visible: Vec<Bounds<Pixels>> = (view.selection().iter().copied())

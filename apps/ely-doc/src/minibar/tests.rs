@@ -95,6 +95,17 @@ fn the_bar_shows_with_the_keys_and_goes_for_a_drag_a_menu_or_a_dialog() {
     shown.simulate_keystrokes("escape");
     frame(shown);
     assert!(shows(shown), "the menu shut, the bar is back over the selection");
+    // A native menu and its submenu; the bar waits for both to close.
+    shown.simulate_app_menu(true);
+    shown.simulate_app_menu(true);
+    frame(shown);
+    assert!(!shows(shown), "a native menu hides it");
+    shown.simulate_app_menu(false);
+    frame(shown);
+    assert!(!shows(shown), "the submenu shut, the menu is still open");
+    shown.simulate_app_menu(false);
+    frame(shown);
+    assert!(shows(shown), "the native menu shut, the bar is back");
     shown.update(|_, app| docs.update(app, |docs, cx| {
         docs.dialog = Some(crate::actions::Dialog::Templates);
         cx.notify();
