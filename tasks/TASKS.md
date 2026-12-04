@@ -1618,12 +1618,13 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 3 轮打回（2 项，`tasks/reviews/R27.44-r3.md`）与修：① 五个对话框的根元素 ID 带打开号（`doc-insert-table-<n>` 等），按下状态不会转到另一次打开的按钮；② `asked_in_front` 只放行“槽里仍是这次打开”或“刚被自己的关闭按钮关掉”（`close_dialog` 记下 `Docs::dismissed`，确认取一次）的确认，被撤掉的即使标签回到前台也拒并提示。测试：`status::asked` 加 `a_withdrawn_dialog_stays_withdrawn_when_its_tab_returns`，去掉此核对即败；提示框一例改走 `close_dialog`；七处直调表格与分节确认的旧测试改经 `status::asked::open_over` 先开框（否则按撤销拒）。第 ① 项没有自动测试：测试里造不出跨两次打开保持的鼠标按下。ElyDoc 全量两次 228 过；clippy、check.sh、panics.py 过
   - 第 4 轮打回（2 项，`tasks/reviews/R27.44-r4.md`）与修：① `ely_office::Core` 加 `turns`，前台标签每变一次加一（`set_active`、前台载入、载入失败、关闭、起始面板开合都经 `turned`）；`Over` 记打开时的 `turns`，确认与渲染时的撤框都要求未变，前台先换走再换回也拒；`lib.rs` 守 500 行，`fresh_work` 移到 `shared.rs`（`pub use` 原名）；② `close_dialog` 记下的 `dismissed` 以 `cx.defer` 在本次事件的效果结束时清掉，组件同一事件里随后的确认仍可用，Esc 之后另一事件的确认被拒。测试：撤框一例改为先后切到 B、A 而中间不调撤框检查；加“取消后迟到的分节确认不写入”；去掉 `turns` 核对或去掉清除，各败于对应断言。另：三次全量曾败于“no section after a cancel”，系变异检查以 `Copy-Item` 还原的文件保留旧修改时间、cargo 沿用变异构建所致，重新写入后全量两次 228 过。ely-office 46 过；整个工作区 clippy、check.sh、panics.py 过
   - 第 5 轮打回（1 项，`tasks/reviews/R27.44-r5.md`），五轮用尽，标 [!]。末轮后已修、未复审：`insert_reference` 只收 `Over`，书签与显示方式在确认时从这次打开的对话框读（槽里不是它即拒），不再用渲染时捕获的值；ElyDoc 全量 228 过，clippy、check.sh、panics.py 过。余项：改选后立即确认读当前值无自动测试；元素 ID 带打开号防按下状态串框无自动测试（造不出跨两次打开保持的按下）
-- [ ] R27.45 macOS 原生菜单开关时通知应用（R27.22 顾问 (b)）：gpui 只有内部、单槽的 `on_will_open_app_menu`，无关闭通知；以 `patches/gpui` 公开“将开”并加 `menuDidClose`，ElyDoc 浮动工具栏在原生菜单开着时隐藏；在 Mac 上实测
+- [!] R27.45 macOS 原生菜单开关时通知应用（R27.22 顾问 (b)）：gpui 只有内部、单槽的 `on_will_open_app_menu`，无关闭通知；以 `patches/gpui` 公开“将开”并加 `menuDidClose`，ElyDoc 浮动工具栏在原生菜单开着时隐藏；在 Mac 上实测
   - 做：gpui 补丁 0022（`patches/gpui/0022-gpui-native-app-menus-report-open-and-closed.patch`）：平台接口加 `on_did_close_app_menu`，macOS 委托加 `menuDidClose:`；`App::on_app_menu` 在第一个原生菜单打开时报 `true`、最后一个关上时报 `false`（子菜单计数）；测试平台可 `simulate_app_menu`。ElyDoc `minibar.rs` 订阅它，菜单开着时不显示浮动工具栏
   - 测：`minibar::tests::the_bar_shows_with_the_keys_and_goes_for_a_drag_a_menu_or_a_dialog` 加原生菜单与子菜单两层开关；去掉隐藏条件即败（“a native menu hides it”），恢复即过；minibar 7 项过；`vendor-gpui.sh` 核 22 个补丁过；兼容页记 22 个 gpui 补丁
   - Mac（6632，arm64）：ely-doc 与 gpui-pre-macos 的 clippy（-D warnings）过；两包合跑 `--all-targets` 时 gpui-pre-macos 自身测试构建缺 `MetalHeadlessRenderer` 等两处错误，撤去本条改动同样出现，非本条引入；共享引擎重建到 210 个补丁后 ElyDoc 起得来。真菜单实测未做：Mac 上 Cindy 的桌面控制（KimiCU，`/Applications/KimiCU.app/Contents/MacOS/kimi-cu` 缺失）起不来，shell 合成点击被禁；待装好后补测，未验证前不写成已验证
   - 第 1 轮打回（2 项）与修：① 真菜单实测是本条要求，未做即本条不勾，记为余项（主菜单、子菜单、切换与关闭时 AppKit 两个委托的真实回调与工具栏重绘）；② 补丁 0022 把 `simulate_app_menu` 插在原有 `#[cfg(any(test, feature = "test-support"))]` 与 `report_displays_changed` 之间，前者重复两个 cfg、后者失去 cfg，只开 `bench-support` 时 dead_code 警告、`-D warnings` 下败；改为各一个 cfg，`vendor-gpui.sh` 核 22 个补丁过
   - 第 2 轮：代码过审；本条仍未勾，只余 Mac 真菜单实测（待 Mac mini 装回 KimiCU）。代码先入库，实测通过后再勾
+  - [!]（2026-12-04，T15）：复核 Mac 6632 仍无桌面控制（`/Applications` 无 KimiCU，shell 合成点击被禁），真菜单实测做不了。外部阻塞：待用户在 Mac 装好桌面控制；装好后照第 1 轮余项实测（主菜单、子菜单、切换与关闭时两个委托的回调与工具栏重绘），通过再勾
 - [x] R27.46 组件库 `buttons::ToggleButton` 的混合态与读屏名（R27.22 顾问 (d)）：现读屏名优先取 label、`aria_toggled` 只有开关；在组件库仓库加混合态（视觉与 `aria_toggled` 的 mixed），改 pin 后 `ely_office::panel::toggle` 与 ElyDoc 的混合点改用它；ElyShow 文字面板只有图标、无提示键的格式按钮一并补名；`overlays::FloatingToolbar` 支持挂在任意选区边界上，ElyDoc 浮动工具栏改用它；ElyTable 混合时读屏仍报“未按下”、“自动换行”（无图标、有可见字）禁用时读屏名缺原因（R27.23 第 2 轮）
   - 扫描（21:07Z）：新 PR #169（R27.32）、#170（R27.33）；无报告者新留言（#160 只有维护者回复并关闭）；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.18，本次扫描只在本地提交，随其过审后一起推送
   - 扫描（23:00Z）：新 PR #171（R27.35）、#172（R27.36）；无报告者新留言；其余 PR head 未变；`gpui-pre` 0.3.14 即最新；组件库 main 仍 b1c6420，与 pin 相同。本地 main 上有未过审的 R27.19，本次扫描只在本地提交，随其过审后一起推送
@@ -2109,7 +2110,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [!] T12 批 B1（第 6 条，由 B2 移入）：R27.83 #191 格式代码成“常规”与卡住（Mac 上量）
 - [!] T13 批 B2：R27.81 #127 大表卡顿（两端量帧时）
 - [!] T14 R27.89 #196 ElyPDF 滚动帧时间
-- [ ] T15 R27.45 macOS 原生菜单开关：Mac 上实测，缺桌面控制即标 `[!]` 待用户
+- [!] T15 R27.45 macOS 原生菜单开关：Mac 上实测，缺桌面控制即标 `[!]` 待用户
 - [ ] T16 批 A2：R27.86 #193 单击页边距选中整行
 - [ ] T17 批 A2：R27.82 #190 双击页眉页脚进入编辑
 - [ ] T18 批 A2：R27.87 #194 页码“当前页 / 总页数”
