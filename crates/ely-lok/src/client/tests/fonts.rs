@@ -51,8 +51,15 @@ fn typed_after(body: &str, font: &str, text: &str) -> String {
         .post_text(&doc, false, text)
         .expect("the text posts");
     worker.post_text(&doc, true, "").expect("the commit posts");
+    // Input runs in order; a selection proves the commit ran.
+    worker.post_key(&doc, 0, SHIFT | HOME).expect("the selection posts");
+    let marked = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| !seen.selection.is_empty());
+    assert!(!marked.selection.is_empty(), "the commit never ran");
     saved(&dir, &mut worker, &doc, "out.fodt")
 }
+
+const SHIFT: i32 = 0x1000;
+const HOME: i32 = 1028;
 
 /// `font` set on all of `body`.
 fn set_on_all(body: &str, font: &str) -> String {

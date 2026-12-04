@@ -1910,7 +1910,11 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 本机：ely-mail-engine 370、ely-mail 180、ely-ui i18n 29 全过；Omarchy：698 全过
   - 第 4 轮 FAIL 一项：发件箱把失败原因以引擎的英文存下，中文界面的 toast 与等待行里原因是英文。改：`outbox::landing` 收一个说明函数，应用传 `add_view::failure`（与添加账号对话框同一套译文），等待与失败的原因按界面语言存与显示；纯逻辑测试传 `Error::to_string`。测试 `a_connection_closed_while_sending_waits_and_says_so` 改为中文界面，原因为中文、无拉丁字母
   - 第 5 轮 FAIL，五轮已满，标 [!]。未解决：(1) DATA 结束符之后、接受回复之前断开时，原因在引擎里先变成英文装进 `Error::Unsure`，中文界面的 toast 与发件箱行仍为英文（`smtp.rs` 约 165 行、`outbox.rs` 约 319 行、`outbox_list.rs` 约 53 行）；(2) 原因按当时的界面语言存进发件箱，换语言重启后旧行仍是原语言，须存错误种类与阶段、显示时再译（`store/outbox.rs` 约 225 行）。#200 未回复、未关闭：报错已改为说出断开与阶段，代理之说未证实
-- [ ] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
+- [x] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
+  - 根因（2026-12-04）：`typed_after` 发出输入法文字与提交后即存盘；LOK 的 `postWindowExtTextInputEvent` 经 `SfxLokHelper::postExtTextEventAsync` 投入主循环异步执行（`desktop/source/lib/init.cxx` 的 `doc_postWindowExtTextInputEvent`），负载下存盘先于文字落地，存下的文件没有“中文”、断言即败。本机并行 12 遍（每遍 8 项、24 线程）未现，属推断，依据是该接口为异步
+  - 改：照 `cell_edit.rs` 的做法，提交后 `poll_until` 等无障碍文字含所打的字再存；仅改测试。fonts 组 8 项过
+  - 第 1 轮 FAIL 一项与修：无障碍文字在预编辑时已含新字，证明不了提交已执行（`EndExtTextInput` 另排一个事件）。改：键与输入法事件同走 `SfxLokHelper` 的 `postEventAsync`（`PostUserEvent`，先进先出），提交后再排 Shift+Home，等选区出现即证提交已执行，再存盘。fonts 组 8 项过
+  - 第 2 轮 PASS；全量负载下的原偶发原因仍属推断，留待全量测试复核
 - [x] R27.116 Dependabot 警报 17（high，ws 落在修于 8.23.0 之前：自动 pong 无上限，可耗尽内存）与 18（medium，terser 落在修于 5.51.3 之前：输入 sourcemap 的 sourcesContent 外泄），均在 `site/video/update-0.1.5/package-lock.json`（2026-12-02T12:11Z 开出）：只是旧版视频工程的开发依赖，不进安装包；同 R27.77，更新该锁文件到修好的版本，核视频工程照常能装，关警报
   - 改：`site/video/update-0.1.5/package.json` 的 overrides 加 `ws` `^8.23.1`（`@remotion/renderer` 钉死 8.21.0，照 fast-uri、zod 的先例）；锁文件 ws 8.23.1、terser 5.51.4；拷到 `.work` 以 `npm ci --ignore-scripts` 装 263 包、0 个漏洞，用完即删。警报待推送后由 GitHub 关
 - [!] R27.117 协作改用 Amp（用户 2026-12-04 定）：主线程上两条 Amp 定时任务（每 4 小时扫描，另核 main 的 CI；纽约周五 12:00 冻结与发布）取代 T3 Code 的；advisor、reviewer、writer 为本机 runner 同目录的常驻 Amp 线程；改 `agents.md` 的“审查”、`docs/standing.md` 的“审查”与“定时扫描与每周发布”、本文件顶部的协作行
