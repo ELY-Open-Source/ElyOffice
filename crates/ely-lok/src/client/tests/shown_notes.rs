@@ -1,4 +1,4 @@
-//! Show Note draws a Calc note's box in the tiles (R27.109, patch 0225).
+//! Show Note draws a note's box in tiles (R27.109).
 
 use super::analysis::skip;
 use super::rules::row;
