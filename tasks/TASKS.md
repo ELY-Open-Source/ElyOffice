@@ -1953,7 +1953,11 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 顾问 (b)（采纳）：内核剪贴板按视图，跨文档发 `.uno:Paste` 不成立；根因在 HTML 往返，先定位。定位（本机带内核实测，对照为内核自己的粘贴）：内核把段内选区导出为 `<p>…</p>`，含段落标记的选区另带一个空 `<p>`；`rebuild` 不改段落；内核 HTML 导入在插入处拆段，首段并入光标前的文字，末段以 `</p>` 收尾即留段落断（`<p>pha</p>` 贴进 “Ga|mma” 得 `Gapha`/`mma`，`pha` 与 `<span>` 得 `Gaphamma`）。修：补丁 0219（`swhtml.cxx`）：插入时末段收尾后也并入光标后的文字，同原生粘贴；含段落标记的选区靠导出的空 `<p>` 仍带一个断。撤去同文档绕行与 `edit.paste`（计数回 320）；`copy`、`cut` 清旧标记留用（Paste Special 用）。新测 `client::tests::paste`：A 文档复制、B 文档 “Ga|mma” 粘贴，段内、整段、含标记的整段、跨段四种不对称选区比整张段落表，外来 `<p>a</p><p>b</p>` 仍两段；未打补丁的内核实测为 `Gapha`/`mma`，即败。本机内核以 0219 重建（`engines/lo-build-0219.log`，EXIT=0）；共享内核随 T23 重建
   - 测（本机，0219 内核，`--features view`、`ELY_CLIPBOARD_TEST=1`、`ELY_REQUIRE_ENGINES=1`）：ely-lok 全部 662 项并行跑 654 过、6 败：剪贴板 5 项（首败 Calc 剪切的轮廓，余为锁中毒的连锁）与 `busy::queued_keys_share_one_hold_of_the_worker`（“the input never landed”）；这 6 项单线程重跑全过。负载下的超时未查根因；发布门不设 `ELY_CLIPBOARD_TEST`，剪贴板项在门里 SKIP。改：`values_and_formulas_paste_alone_from_the_views_copy` 撤去绕行的断言，复原“普通粘贴替换内核持有的复制”；clippy、check.sh 过
   - 第 3 轮 FAIL，三轮用尽，标 [!]。未解决：0219 在插入模式接合末段，外来 HTML 的普通粘贴也变（`<p>a</p><p>b</p>` 贴进段中由 `Gaa`/`b`/`mma` 变 `Gaa`/`bmma`），审查认为违背本条“普通粘贴不变”。待定：只对 Ely 自己的复制接合（须让导入认出来源），还是认可新行为（与原生粘贴一致）。已提交的含 0219 与“粘贴为纯文本”；#199 不关，writer 的答复（`github.199.done`）待本条了结再发
-- [ ] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
+- [!] R27.108 ElyTable 普通拆分窗格（R27.35 第 2 轮撤出，PR #171）：`crates/ely-lok/src/view/panes.rs` 只画冻结窗格；做普通拆分要每轴第二套滚动、四格各自取图块与命中，经 `.uno:SplitWindow`；配带内核测试（拆分后两格各自滚动）；文案交 writer
+  - 做（2026-12-05）：拆分是 Ely 视图的状态（decisions 2026-12-05）。`panes::Axis` 加第一格的文档起点 `first`，冻结时为 0；`LokView` 的 `split`（第一格的像素尺寸与图块 twips 滚动）进 `frozen_at`，取图块、命中、可见、缩放保持都经同一 `Axis`；滚轮在第一格上即滚第一格。`toggle_split` 在单元格光标的左上角拆，光标在左上角时拆在正中；冻结（非零）结束拆分。ElyTable“视图”菜单“拆分窗口”（writer 定八语 `table.view.split`），冻结时先解冻；行列标题按格各画（`panes_along`、`place_in`），格间画分隔条。测：`panes` 单测 `a_split_first_pane_scrolls_apart`；带内核视图测 `a_split_scrolls_each_pane_apart_and_a_freeze_ends_it`（两格各自滚动、点击落到所在格、冻结结束拆分）；ElyTable `split_window_splits_at_the_cursor_and_ends_a_freeze`（菜单路径、先解冻、两条分隔条画出）
+  - 第 1 轮打回（`tasks/reviews/R27.108-r1.md`）与修：① 拆分时第二格的文档起点即其滚动（冻结时仍为冻结范围加滚动），`lead` 统一 show、找到、范围、缩放与保持；拆分时两格各从原来显示处续，取消拆分时第二格的单元格不动。② 画面快照 `Seen` 带上拆分，图块未齐时点击按已画的拆分换算。③ `Split::active` 记最后点击的格，两格都见的单元格画在该格；`Axis` 带视图长，只在第一格可见的点画在第一格。测加：第二格滚回首行、两格都滚离后显示 A1、单元格画在点击的格
+  - 第 2 轮打回（`tasks/reviews/R27.108-r2.md`）；顾问 (b)（采纳）：冻结时只有一格会滚，各处默认“会滚的就是第二格”，拆分后只有滚轮问了哪一格。只加两个原语：每轴目标格一处定（show 先看是否已在某格完整可见，否则动最后点击的格；范围取两格较远者；缩放锚指针所在格，第一格的起点随比例换算）；矩形整体投影 `Axis::span`（`screen_rect` 与填充柄都经它）。滚动条只管第二格、跨两格的选区只画一格、拖选自动滚动与参考线未核，记 decisions 为已知限制。测 `a_split_moves_only_the_pane_a_target_lacks`
+  - 第 3 轮（`tasks/reviews/R27.108-r3.md`）不过，三轮用尽，标 [!]。① 整表蒙版误用单格投影、三格被裁：末轮后已修（蒙版改回跨格的 `tile_area_rect`，测断言蒙版盖满四格），未复审。未解决：② 行首在两格可见范围之前时填充柄投到上格；③ `show_found` 在命中已于上格可见时仍调下格滚动；另有 decisions 所记已知限制（滚动条只管第二格、跨格选区只画一格、拖选自动滚动与参考线未核）
 - [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
 - [x] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，本条当时假定 Word 按连接的级别（未证实，见结论）（R27.95 第 1 轮查出）。原提议（已试并撤回，见下）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
   - 扫描（20:14Z）：无新议题、新 PR 与报告者留言；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
@@ -2141,7 +2145,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [!] T18 批 A2：R27.87 #194 页码“当前页 / 总页数”
 - [!] T19 批 A2：R27.85 #192 修订列表显示时间
 - [!] T20 批 C：R27.106 套用表格格式做成内核命令
-- [ ] T21 批 C：R27.108 普通拆分窗格
+- [!] T21 批 C：R27.108 普通拆分窗格
 - [ ] T22 批 C：R27.109 显示与隐藏批注
 - [ ] T23 R27.1 内核补丁写齐后，四台发布机的共享内核各重建一次
   - Omarchy（2026-12-04 19:00Z）：共享的 `engines/lo-src`（发布机 `~/ely-ci/ElyOffice/engines` 链到它）带 273 个文件的未入库改动（字体、Calc 输入行、init.cxx 等，前几个会话留下），不合补丁序列的任何前缀，`build-libreoffice.sh` 与发布门的 `apply-lo-patches.sh --check` 都会败。已备份为 Omarchy 上的 `.work/lo-src-leftover-20261204.diff`（本机，未入库） 并 `git stash push -u`（stash 名“leftover edits before B1 rebuild 2026-12-04”，可取回），树回钉住提交，经 `container.sh` 以全序列（0001–0220）重建（tmux `b1kernel`）。登录会话缺 docker 组，经 `sudo setpriv --groups 998,966` 运行

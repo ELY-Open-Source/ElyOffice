@@ -186,38 +186,48 @@ impl LokView {
         // The offset now, not the last frame's: zooms may bunch.
         let spare = self.slack();
         let (tx, ty) = (self.geom.twips_of(ax - spare.0), self.geom.twips_of(ay - spare.1));
-        // Over frozen cells, the scrolling pane's start anchors.
-        let (fx, fy) = self.frozen_tiles();
+        // Over first panes, the second panes' start anchors.
+        let ((fx, fy), (lx, ly)) = (self.frozen_tiles(), self.lead());
         let (pin_x, pin_y) = (tx < fx, ty < fy);
         // Anchored in print twips: tile twips change with the zoom.
-        let mut under = self.print_of((self.scroll.0 + tx.max(fx), self.scroll.1 + ty.max(fy)));
+        let mut under = self.print_of((self.scroll.0 + tx.max(fx) - fx + lx, self.scroll.1 + ty.max(fy) - fy + ly));
         // A pointed sheet keeps the pointed cell's corner still.
         if let (Some(cells), Some(_)) = (self.sheet.as_ref(), at) {
             let corner = (cells.columns.start(cells.columns.at(under.0)), cells.rows.start(cells.rows.at(under.1)));
             let to = self.tile_of(corner);
             if !pin_x {
-                (ax, under.0) = (self.geom.px_of(to.0 - self.scroll.0) + spare.0, corner.0);
+                (ax, under.0) = (self.geom.px_of(to.0 - self.scroll.0 - lx + fx) + spare.0, corner.0);
             }
             if !pin_y {
-                (ay, under.1) = (self.geom.px_of(to.1 - self.scroll.1) + spare.1, corner.1);
+                (ay, under.1) = (self.geom.px_of(to.1 - self.scroll.1 - ly + fy) + spare.1, corner.1);
             }
         }
+        // First panes keep their start or the pointed cell.
+        let first = self.split.map(|split| (self.print_of(split.first), self.print_of((split.first.0 + tx, split.first.1 + ty))));
         self.fit = false;
         if (zoom - self.geom.zoom).abs() > 0.0001 {
             self.carry_size(|view| view.geom.zoom = zoom);
             self.retire_tiles();
             self.failed.clear();
         }
-        let (under, spare, (fx, fy)) = (self.tile_of(under), self.slack(), self.frozen_tiles());
+        let (under, spare, (fx, fy), (lx, ly)) = (self.tile_of(under), self.slack(), self.frozen_tiles(), self.lead());
         let x = if pin_x { fx } else { self.geom.twips_of(ax - spare.0) };
         let y = if pin_y { fy } else { self.geom.twips_of(ay - spare.1) };
-        self.scroll = (under.0 - x, under.1 - y);
+        self.scroll = (under.0 - x + fx - lx, under.1 - y + fy - ly);
+        let first = first.map(|(start, pointed)| {
+            let ((sx, sy), (px, py)) = (self.tile_of(start), self.tile_of(pointed));
+            let at = (self.geom.twips_of(ax - spare.0), self.geom.twips_of(ay - spare.1));
+            (if pin_x { px - at.0 } else { sx }, if pin_y { py - at.1 } else { sy })
+        });
+        if let (Some(split), Some(first)) = (self.split.as_mut(), first) {
+            split.first = first;
+        }
         // Keys and menus keep the page's left edge in view.
         if let (None, false, Some(page)) = (at, sheet, self.pages.first()) {
             self.scroll.0 = self.scroll.0.min(self.tile_of((page.0, page.1)).0);
         }
         self.clamp_scroll();
-        log::debug!("lok: zoom {:.0}%, view starts at {:?}", zoom * 100.0, self.print_of((fx + self.scroll.0, fy + self.scroll.1)));
+        log::debug!("lok: zoom {:.0}%, view starts at {:?}", zoom * 100.0, self.print_of((lx + self.scroll.0, ly + self.scroll.1)));
         cx.emit(Zoomed);
         cx.notify();
     }

@@ -1,10 +1,26 @@
-//! Frozen rows and columns stay; the rest scrolls (TABLE-02).
+//! Frozen or split panes; split ones scroll apart (TABLE-02).
 
-/// One axis: frozen extent and scroll past it, in twips.
+/// A split: first panes' pixel size and tile-twips scroll.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Split {
+    pub size: (f32, f32),
+    pub first: (i32, i32),
+    /// Per axis, whether the first pane was last clicked.
+    pub active: (bool, bool),
+}
+
+/// One axis: the panes' extents and starts, in twips.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct Axis {
     pub frozen: i32,
-    pub scroll: i32,
+    pub first: i32,
+    pub second: i32,
+    /// The view's length.
+    pub view: i32,
+    /// A point in both panes shows in the first.
+    pub first_active: bool,
+    /// A plain split: a span shows whole in one pane.
+    pub split: bool,
 }
 
 impl Axis {
@@ -17,41 +33,60 @@ impl Axis {
             i64::from(start),
             i64::from(start) + i64::from(length.max(1)),
         );
-        let (frozen, scroll, view) = (
+        let (frozen, first, second, view) = (
             i64::from(self.frozen),
-            i64::from(self.scroll),
+            i64::from(self.first),
+            i64::from(self.second),
             i64::from(view),
         );
-        (frozen > 0 && start < frozen.min(view) && end > 0)
-            || (frozen < view && start < scroll + view && end > scroll + frozen)
+        (frozen > 0 && start < first + frozen.min(view) && end > first)
+            || (frozen < view && start < second + view - frozen && end > second)
     }
 
     /// Where document `doc` shows, in twips from the view's start.
     pub fn show(self, doc: i32) -> i32 {
-        if doc < self.frozen {
-            doc
+        let held = doc >= self.first && doc < self.first + self.frozen;
+        let seen = doc >= self.second && doc < self.second + self.view - self.frozen;
+        if held && (self.first_active || !seen) {
+            doc - self.first
+        } else if doc >= self.second {
+            doc - self.second + self.frozen
         } else {
-            (doc - self.scroll).max(self.frozen)
+            (doc - self.first).clamp(0, self.frozen)
         }
     }
 
     /// The document point under view twips `at`.
     pub fn doc(self, at: i32) -> i32 {
         if at < self.frozen {
-            at
+            at + self.first
         } else {
-            at + self.scroll
+            at - self.frozen + self.second
         }
+    }
+
+    /// Whether a document span shows whole in one pane.
+    pub fn holds(self, start: i32, length: i32) -> bool {
+        self.panes(self.view).into_iter().any(|(from, to, _)| start >= from && start + length <= to)
+    }
+
+    /// A span's view start and end; split, in one pane.
+    pub fn span(self, start: i32, length: i32) -> (i32, i32) {
+        let from = self.show(start);
+        if !self.split {
+            return (from, self.show(start + length));
+        }
+        let end = if from < self.frozen { self.frozen } else { self.view.max(from) };
+        (from, (from + length).min(end))
     }
 
     /// Each pane: document start and end, and its view start.
     pub fn panes(self, length: i32) -> Vec<(i32, i32, i32)> {
         let mut panes = Vec::with_capacity(2);
         if self.frozen > 0 {
-            panes.push((0, self.frozen, 0));
+            panes.push((self.first, self.first + self.frozen, 0));
         }
-        let start = self.frozen + self.scroll;
-        panes.push((start, start + (length - self.frozen).max(0), self.frozen));
+        panes.push((self.second, self.second + (length - self.frozen).max(0), self.frozen));
         panes
     }
 }
@@ -64,7 +99,11 @@ mod tests {
     fn hidden_spans_do_not_become_edge_anchors() {
         let axis = Axis {
             frozen: 0,
-            scroll: 4000,
+            first: 0,
+            second: 4000,
+            view: 2000,
+            first_active: false,
+            split: false,
         };
         for (start, length, visible) in [
             (317, 0, false),
@@ -88,7 +127,11 @@ mod tests {
     fn frozen_spans_stay_visible_but_the_hidden_band_does_not() {
         let axis = Axis {
             frozen: 300,
-            scroll: 1000,
+            first: 0,
+            second: 1300,
+            view: 2000,
+            first_active: false,
+            split: false,
         };
         for (start, length, visible) in [
             (100, 0, true),
@@ -106,7 +149,11 @@ mod tests {
         }
         let axis = Axis {
             frozen: 1000,
-            scroll: 500,
+            first: 0,
+            second: 1500,
+            view: 2000,
+            first_active: false,
+            split: false,
         };
         assert!(axis.visible(200, 20, 500));
         assert!(!axis.visible(600, 20, 500));
@@ -118,7 +165,11 @@ mod tests {
     fn the_frozen_part_stays_and_the_rest_scrolls() {
         let axis = Axis {
             frozen: 300,
-            scroll: 1000,
+            first: 0,
+            second: 1300,
+            view: 2000,
+            first_active: false,
+            split: false,
         };
         assert_eq!(axis.show(100), 100, "frozen rows stay");
         assert_eq!(axis.show(1500), 500, "the rest moves by the scroll");
@@ -132,10 +183,28 @@ mod tests {
     fn without_a_freeze_one_pane_scrolls() {
         let axis = Axis {
             frozen: 0,
-            scroll: 400,
+            first: 0,
+            second: 400,
+            view: 2000,
+            first_active: false,
+            split: false,
         };
         assert_eq!(axis.show(1000), 600);
         assert_eq!(axis.doc(600), 1000);
         assert_eq!(axis.panes(2000), [(400, 2400, 0)]);
+    }
+
+    #[test]
+    fn a_split_first_pane_scrolls_apart() {
+        let axis = Axis { frozen: 1000, first: 5000, second: 0, view: 3000, first_active: false, split: true };
+        assert_eq!(axis.panes(3000), vec![(5000, 6000, 0), (0, 2000, 1000)]);
+        assert_eq!((axis.doc(10), axis.doc(1500)), (5010, 500), "each pane maps its own");
+        assert_eq!((axis.show(5500), axis.show(500)), (500, 1500), "each point shows in the pane that holds it");
+        assert!(axis.visible(5900, 50, 3000) && axis.visible(0, 50, 3000), "both panes show their spans");
+        let both = Axis { frozen: 1000, first: 0, second: 200, view: 3000, first_active: true, split: true };
+        assert_eq!(both.show(500), 500, "a point in both shows in the active first pane");
+        assert_eq!(Axis { first_active: false, ..both }.show(500), 1300, "else in the second");
+        assert_eq!(both.span(800, 400), (800, 1000), "a span ending past the line stays in its pane");
+        assert!(both.holds(0, 900) && !both.holds(2100, 400) && both.holds(1300, 400), "held whole in one pane or not");
     }
 }

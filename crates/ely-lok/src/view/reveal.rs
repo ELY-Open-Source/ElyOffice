@@ -21,8 +21,8 @@ pub(super) struct TileEntry {
 /// A tile's place, image and clipping pane.
 pub(super) type Placed = (Bounds<Pixels>, Arc<RenderImage>, Bounds<Pixels>);
 
-/// Scroll, geom and margins a screen was drawn at.
-pub(super) type Seen = ((i32, i32), Geom, (f32, f32));
+/// Scroll, geom, margins and split a screen was drawn at.
+pub(super) type Seen = ((i32, i32), Geom, (f32, f32), Option<super::panes::Split>);
 
 /// A visible area in tile twips and its tile scale.
 pub(super) type Asked = ((i32, i32, i32, i32), (u32, i32));
@@ -127,7 +127,7 @@ impl LokView {
     /// This frame's pages and tiles, or the last whole screen's.
     pub(super) fn screen(&mut self, origin: Point<Pixels>, pages: Vec<Bounds<Pixels>>, tiles: Vec<Placed>) -> (Vec<Bounds<Pixels>>, Vec<Placed>) {
         if !self.waiting() {
-            let seen = (self.scroll, self.geom, self.spare);
+            let seen = (self.scroll, self.geom, self.spare, self.split);
             self.whole = Some(Whole { origin, pages: pages.clone(), tiles: tiles.clone(), seen });
             return (pages, tiles);
         }
@@ -168,12 +168,12 @@ impl LokView {
 
     /// The screen last drawn; input maps by it.
     pub(super) fn drawn(&self) -> Seen {
-        self.whole.as_ref().map_or((self.scroll, self.geom, self.spare), |whole| whole.seen)
+        self.whole.as_ref().map_or((self.scroll, self.geom, self.spare, self.split), |whole| whole.seen)
     }
 
     /// The screen the next frame draws; drawing maps by it.
     pub(super) fn seen(&self) -> Seen {
-        let target = (self.scroll, self.geom, self.spare);
+        let target = (self.scroll, self.geom, self.spare, self.split);
         match &self.whole {
             // Read before the next paint too, as headers are.
             Some(whole) if whole.seen != target && self.lacks(&self.screen_keys()) => whole.seen,

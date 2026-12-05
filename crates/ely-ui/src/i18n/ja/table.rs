@@ -126,6 +126,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.name_box.list", "定義済みの名前"),
     ("table.view.freeze_row", "先頭行を固定"),
     ("table.view.freeze_col", "先頭列を固定"),
+    ("table.view.split", "画面を分割"),
     ("table.view.formulas", "数式を表示"),
     ("table.view.gridlines", "目盛線"),
     ("table.view.headers", "見出し"),

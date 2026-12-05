@@ -106,6 +106,7 @@ impl Book {
                         .flex_1()
                         .min_w_0()
                         .child(view.clone())
+                        .children(crate::view::split_bars(&view, cx))
                         .children(self.guide(&view, cx))
                         .children(self.fill_handle(&view, cx))
                         .children(self.cell_aids(&view, cx))
@@ -127,31 +128,21 @@ impl Book {
         let border = theme.colors.border;
         let read = view.read(cx);
         let (width, height) = read.viewport();
-        let along = |twips: i32| {
-            let at = read.place((twips, twips));
-            f32::from(if column { at.x } else { at.y })
-        };
         let length = if column { width } else { height };
-        let pick = |pair: (i32, i32)| if column { pair.0 } else { pair.1 };
-        let (frozen, first) = (pick(read.frozen()), pick(read.scrolled_start()));
+        let panes = read.panes_along(column);
         let mut spans = Vec::new();
-        let mut take = |index: u32| {
-            let (start, end) = (along(axis.start(index)), along(axis.start(index + 1)));
-            if end > start {
-                spans.push((index, start, end - start));
+        // Each pane's indexes, frozen or split first, clipped to it.
+        for (pane, (start, end)) in panes.iter().copied().enumerate() {
+            let place = |twips: i32| read.place_in(column, pane, twips);
+            let (begin, limit) = (place(start), if pane + 1 == panes.len() { length } else { place(end) });
+            let mut index = axis.at(start);
+            while index < axis.count() && place(axis.start(index)) < limit {
+                let (from, to) = (place(axis.start(index)).max(begin), place(axis.start(index + 1)).min(limit));
+                if to > from {
+                    spans.push((index, from, to - from));
+                }
+                index += 1;
             }
-        };
-        // The frozen indexes, then the scrolled ones.
-        let held = if frozen > 0 {
-            axis.at(frozen - 1) + 1
-        } else {
-            0
-        };
-        (0..held).for_each(&mut take);
-        let mut index = axis.at(first).max(held);
-        while index < axis.count() && along(axis.start(index)) < length {
-            take(index);
-            index += 1;
         }
         let (selection, cursor) = (read.selection(), read.cell().cursor);
         let spans: Vec<(u32, f32, f32, bool)> = spans
@@ -339,8 +330,9 @@ impl Book {
         if !read.is_visible(area) {
             return None;
         }
-        let corner = read.place((area.0 + area.2, area.1 + area.3));
-        let start = read.place((area.0, area.1));
+        // The area projects whole into one pane.
+        let bounds = read.screen_rect(area);
+        let (start, corner) = (bounds.origin - read.origin(), bounds.bottom_right() - read.origin());
         // Scrolled under the frozen part, the area shows nothing.
         if corner.x <= start.x || corner.y <= start.y {
             return None;

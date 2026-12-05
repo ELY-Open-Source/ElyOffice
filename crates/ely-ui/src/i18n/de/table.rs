@@ -125,6 +125,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.name_box.list", "Definierte Namen"),
     ("table.view.freeze_row", "Oberste Zeile fixieren"),
     ("table.view.freeze_col", "Erste Spalte fixieren"),
+    ("table.view.split", "Fenster teilen"),
     ("table.view.formulas", "Formeln anzeigen"),
     ("table.view.gridlines", "Gitternetzlinien"),
     ("table.view.headers", "Überschriften"),

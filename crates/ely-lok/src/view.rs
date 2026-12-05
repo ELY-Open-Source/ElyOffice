@@ -87,8 +87,9 @@ pub struct LokView {
     origin: Point<Pixels>,
     /// Pixels a small document sits in: left, top.
     spare: (f32, f32),
-    /// Frozen columns and rows, in twips from the top left.
+    /// Frozen columns and rows in twips, or a plain split.
     frozen: (i32, i32),
+    split: Option<panes::Split>,
     /// A spreadsheet's rows and columns, in print twips.
     sheet: Option<crate::sheet::Geometry>,
     /// The farthest point a jump needed; Calc grows to it.
@@ -232,6 +233,7 @@ impl LokView {
             origin: Point::default(),
             spare: (0.0, 0.0),
             frozen: (0, 0),
+            split: None,
             sheet: None,
             reach: (0, 0),
             pages,
@@ -311,12 +313,6 @@ impl LokView {
             cx.emit(Zoomed);
             cx.notify();
         }
-    }
-
-    /// The tiles painted for the current state (test evidence).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn tile_count(&self) -> usize {
-        self.tiles.values().filter(|tile| !tile.stale).count()
     }
 
     /// Runs a table command; arguments are checked now (LOK-02).

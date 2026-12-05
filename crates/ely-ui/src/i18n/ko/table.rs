@@ -126,6 +126,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.name_box.list", "정의된 이름"),
     ("table.view.freeze_row", "첫 행 고정"),
     ("table.view.freeze_col", "첫 열 고정"),
+    ("table.view.split", "창 분할"),
     ("table.view.formulas", "수식 표시"),
     ("table.view.gridlines", "눈금선"),
     ("table.view.headers", "머리글"),

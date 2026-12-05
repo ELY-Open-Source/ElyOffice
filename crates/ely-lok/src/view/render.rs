@@ -349,7 +349,7 @@ impl LokView {
         let extent = self.extent();
         self.spare = self.slack();
         let pages = if self.pages.is_empty() {
-            vec![self.tile_screen_rect(self.seen(), (0, 0, extent.0, extent.1))]
+            vec![self.tile_area_rect(self.seen(), (0, 0, extent.0, extent.1))]
         } else {
             self.pages
                 .iter()

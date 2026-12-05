@@ -133,4 +133,10 @@ impl LokView {
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
     }
+
+    /// The tiles painted for the current state (test evidence).
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn tile_count(&self) -> usize {
+        self.tiles.values().filter(|tile| !tile.stale).count()
+    }
 }

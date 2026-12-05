@@ -126,6 +126,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.name_box.list", "Tên đã đặt"),
     ("table.view.freeze_row", "Cố định hàng đầu tiên"),
     ("table.view.freeze_col", "Cố định cột đầu tiên"),
+    ("table.view.split", "Chia cửa sổ"),
     ("table.view.formulas", "Hiện công thức"),
     ("table.view.gridlines", "Đường lưới"),
     ("table.view.headers", "Tiêu đề"),
