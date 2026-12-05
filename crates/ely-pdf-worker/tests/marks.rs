@@ -272,3 +272,17 @@ fn every_field_name_is_listed_widget_or_not() {
     assert_eq!(worker.field_names(doc).expect("names"), ["field0", "Text1", "Text1.Child"]);
     assert!(worker.add_field(doc, 0, &field(FieldKind::Text, "Text1", [72.0, 300.0, 272.0, 320.0])).is_err(), "the bare parent holds it");
 }
+
+#[test]
+fn a_slanted_highlight_is_hit_inside_and_not_at_its_box_corner() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/pdf/slanted.pdf");
+    let mut worker = worker();
+    let doc = worker.open(&fixture).expect("opens").doc;
+    let read = worker.marks(doc, 0).expect("marks").annots;
+    let quads = &read.iter().find(|a| a.kind == "Highlight").expect("the highlight").quads;
+    let hit = |point| quads.iter().any(|quad| ely_pdf_engine::in_quad(quad, point));
+    let inside = [(300.0, 392.0), (356.57, 335.43), (243.43, 448.57)];
+    assert!(inside.into_iter().all(hit), "inside the turned band: {quads:?}");
+    let corners = [(225.22, 317.22), (374.78, 466.78), (300.0, 360.0)];
+    assert!(corners.into_iter().all(|at| !hit(at)), "off the band, inside its box: {quads:?}");
+}
