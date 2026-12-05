@@ -2152,17 +2152,19 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] T22 批 C：R27.109 显示与隐藏批注
 - [ ] T23 R27.1 内核补丁写齐后，四台发布机的共享内核各重建一次
   - Omarchy（2026-12-04 19:00Z）：共享的 `engines/lo-src`（发布机 `~/ely-ci/ElyOffice/engines` 链到它）带 273 个文件的未入库改动（字体、Calc 输入行、init.cxx 等，前几个会话留下），不合补丁序列的任何前缀，`build-libreoffice.sh` 与发布门的 `apply-lo-patches.sh --check` 都会败。已备份为 Omarchy 上的 `.work/lo-src-leftover-20261204.diff`（本机，未入库） 并 `git stash push -u`（stash 名“leftover edits before B1 rebuild 2026-12-04”，可取回），树回钉住提交，经 `container.sh` 以全序列（0001–0220）重建（tmux `b1kernel`）。登录会话缺 docker 组，经 `sudo setpriv --groups 998,966` 运行
-  - 2026-12-05 02:50Z（全序列 0001–0225，218 个）：Omarchy 共享树 `~/Documents/Github/ElyOffice/engines`：检出原在本地的 A2 旧提交（5 个，与 main 上重写后的同内容，已 `git bundle` 备份到其 `.work/omarchy-a2-local-20261205.bundle`）后重置到 origin/main；`lo-src` 先反打旧 0222、0221，docuno.cxx 一行注释对齐 0220 的终稿，再补 0221–0225，`--check` 过；经 `container.sh`（`sudo setpriv --groups 998,966`，`HOME` 显式传入）在 tmux `kernel0225` 重建，日志 `engines/lo-build-0225.log`。Mac（6632）共享树 `~/ely-share/engines`（`~/ely-ci/ElyOffice/engines` 链到它）：反打旧 0224、快进到 main、补新 0224 与 0225，`--check` 过，后台重建，日志 `~/ely-ci/kernel-0225.log`。本机 Windows 已带 0225 建成（ely-kernel-id 6a9bf5ab）。[!] Windows 发布机（runner `elysia-windows`，SSH 7877）拒绝连接（“Connection closed”），其共享内核未能重建；外部阻塞，待其 SSH 恢复
+  - 2026-12-05 02:50Z（全序列 0001–0225，218 个）：Omarchy 共享树 `~/Documents/Github/ElyOffice/engines`：检出原在本地的 A2 旧提交（5 个，与 main 上重写后的同内容，已 `git bundle` 备份到其 `.work/omarchy-a2-local-20261205.bundle`（本机，未入库））后重置到 origin/main；`lo-src` 先反打旧 0222、0221，docuno.cxx 一行注释对齐 0220 的终稿，再补 0221–0225，`--check` 过；经 `container.sh`（`sudo setpriv --groups 998,966`，`HOME` 显式传入）在 tmux `kernel0225` 重建，日志 `engines/lo-build-0225.log`。Mac（6632）共享树 `~/ely-share/engines`（`~/ely-ci/ElyOffice/engines` 链到它）：反打旧 0224、快进到 main、补新 0224 与 0225，`--check` 过，后台重建，日志 `~/ely-ci/kernel-0225.log`。本机 Windows 已带 0225 建成（ely-kernel-id 6a9bf5ab）。[!] Windows 发布机（runner `elysia-windows`，SSH 7877）拒绝连接（“Connection closed”），其共享内核未能重建；外部阻塞，待其 SSH 恢复
 - [ ] T24 R27.90 发布 0.1.19
 - [ ] T25 R27.91 验收表与顾问 (d) 终审
 - [x] T26 批 A1：R27.131 新主线程、Worker 与定时任务的记录，一批至多 6 条（16:53Z 立条，随 A1 第 2 轮送审）
 - [!] T27 R27.132 协作改回 Lody：三个会话、两条 Lody 定时任务，改 agents、standing、本文件顶部（18:24Z 立条，随批 B1 送审）
   - 两条 Lody 定时任务已核实启用（第 1 轮）。第 2 轮打回（`tasks/reviews/R27.132-r2.md`）；顾问 (b)（采纳）：审查要的是 Amp 定时任务的状态，本会话读不到也改不了，第 3 轮不以同一证据再送，标 [!]。外部阻塞：待用户在 Amp 里暂停 `e32c0c44`（扫描）与 `46275ac9`（周五冻结，转发到旧主线程）。风险：冻结的节里扫描第 6 步会续做各条与发布，旧线程若不守执行者规则，会在同一检出里做；“待办”行与推标签前的 `ls-remote` 核对能限损，不能除尽
 - 顾问 (a)（2026-12-05 00:07Z，采纳）：T21–T25 先做，T28–T34 在发布与验收之后，不挡发布
-- [ ] T28 审计面向智能体的文本（用户 2026-12-04 定）：盘点 agents.md、CLAUDE.md、docs/standing.md、tasks/TASKS.md 及其所指文档与字节数；逐条陈述归为“复述代码”“可机制化”“判断”；附历次会话的打开次数（433 份记录，`.work/md-reads.txt` 的统计法）；结果写 `docs/agent-text.md`
+- [!] T28 审计面向智能体的文本（用户 2026-12-04 定）：盘点 agents.md、CLAUDE.md、docs/standing.md、tasks/TASKS.md 及其所指文档与字节数；逐条陈述归为“复述代码”“可机制化”“判断”；附历次会话的 Read 次数（`scripts/agent-text.py` 递归读会话记录写出）；结果写 `docs/agent-text.md`
+  - 第 1、2 轮打回（`tasks/reviews/T28-r1.md`、`T28-r2.md`）：漏列文件、计数含 Edit、检查覆盖写宽、归类太粗；漏嵌套记录、串档。顾问 (b) 发出后逾 14 分钟无回报，自定：清单与数字改由 `scripts/agent-text.py` 生成，归类按 `agents.md` 行号覆盖 1–172 行
+  - 第 3 轮（`tasks/reviews/T28-r3.md`）不过，三轮用尽，标 [!]。末轮后已修，未复审：生成器找不到记录即失败、路径不分大小写、表下“Read 为 0”一句由生成器写出、字节数于提交前重生成；补三条漏归类与批次上限相抵（5 对 6，以 `agents.md` 为准）。本机会话记录随时间清理（902 份降到 726 份），各次重跑的样本不同
 - [ ] T29 可机制化的规则移入检查，删对应文字：应用与 crate 不用 `on_window_should_close`；每个应用的 main 经 `ely_ui::run`；`packaging/types.tsv` 不含 LibreOffice；推到 main 的提交无署名行；进 `scripts/check.sh` 或 `pr.yml`，配脚本测试
 - [ ] T30 消融的预登记：两个真实任务，一个在 ElyMail 引擎、一个在 gpui 界面（考到 gpui 规则），题面给定接口，探针只测行为，评分标准、精简规则（大集中位数不高出小集 2 分即弃大集），写进 `docs/agent-text.md` 后再跑
-- [ ] T31 消融运行：A 全文、B 只领域、C 最简根指令，每条件每任务 3 次，各在 `.work/ablation/` 以 `git archive` 导出父提交（无历史、去掉探针测试），隔开用户级 CLAUDE.md、记忆与技能，以 `claude -p` 串行跑，产物不并回主检出；记录打开了哪些文件；去掉分支、SHA、说明后由未审过原提交的独立模型与探针测试盲评
+- [ ] T31 消融运行：A 全文、B 只领域、C 最简根指令，每条件每任务 3 次，各在 `.work/ablation/`（本机，未入库）以 `git archive` 导出父提交（无历史、去掉探针测试），隔开用户级 CLAUDE.md、记忆与技能，以 `claude -p` 串行跑，产物不并回主检出；记录打开了哪些文件；去掉分支、SHA、说明后由未审过原提交的独立模型与探针测试盲评
 - [ ] T32 报告评分卡与从未打开的文档；删未过精简规则的文本；反复出现的失败转为检查或测试
 - [ ] T33 Cindy 自动化：每 4 小时扫描新 PR、新议题、用户与报告者的回复、main 的 CI、gpui 与组件库版本是否跟上游，新的进本文件最后一节，修完即回复并关闭；先退役两条 Lody 定时任务，改 docs/standing.md 的执行者行
 - [ ] T34 Cindy 自动化：纽约时间周五 12:00 冻结本节，修完即构建并发当前版本加 1，发布后续修
