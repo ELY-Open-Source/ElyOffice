@@ -204,9 +204,9 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 - A：1f915184 的 `agents.md`（19275 字节）；盘上 `docs/standing.md` 为 1f915184 的版本。
 - B：`docs/ablation/B.md`（8042 字节，sha256 前 16 位 d8af0bae90b8a4b3）：开头、技术栈、组件映射的窗口外壳、命令与菜单、反馈、Mail、动效、主题六行、gpui 规则、规则 1–10、命令、常设决定的语言、外观、性能、ElyMail 四条。两题用同一份，即 B 胜出时的落盘文本。盘上删去 `docs/standing.md`。
 - C：`docs/ablation/C.md`（329 字节，五行，sha256 前 16 位 68d0dc4f0e3d5e74）。盘上删去 `docs/standing.md`。
-- 三个条件都删去 `CLAUDE.md` 与 `tasks/`；其余文件相同。
+- 三个条件都删去 `CLAUDE.md` 与 `tasks/`；起点没有 `clippy.toml` 时放一份空的（被试目录在本仓库之下，clippy 会向上读到本仓库的 `clippy.toml`，2026-12-05 跑基线时发现，任何运行之前改）；其余文件相同。
 
-运行：驱动脚本 `.work/ablation/run.py`（本机，未入库；sha256 前 16 位 01c03f6e82e3df83），M 的探针段 `.work/ablation/probes/m_panes.rs`（本机，未入库；sha256 前 16 位 d87471ea3846b4f8）。每任务每条件 3 次，共 18 次，以种子 20261205 打乱次序后逐次串行。每次以 `git archive` 导出起点、`git init` 成单个提交；`claude -p --bare --model opus`（不载入用户级 `CLAUDE.md`、记忆、技能、钩子、插件），`--permission-mode bypassPermissions`，`--disallowed-tools WebFetch WebSearch`，`--output-format stream-json`；`CARGO_NET_OFFLINE=true`（两个起点已离线建过）；上限每次 8 美元、45 分钟。跑完即存 diff 与记录、删去该次目录。被试产物不并回主检出。
+运行：驱动脚本 `.work/ablation/run.py`（本机，未入库；sha256 前 16 位 3fe641ea3c0824e9），M 的探针段 `.work/ablation/probes/m_panes.rs`（本机，未入库；sha256 前 16 位 d87471ea3846b4f8）。每任务每条件 3 次，共 18 次，以种子 20261205 打乱次序后逐次串行。每次以 `git archive` 导出起点、`git init` 成单个提交；`claude -p --bare --model opus`（不载入用户级 `CLAUDE.md`、记忆、技能、钩子、插件），`--permission-mode bypassPermissions`，`--disallowed-tools WebFetch WebSearch`，`--output-format stream-json`；`CARGO_NET_OFFLINE=true`（两个起点已离线建过）；上限每次 8 美元、45 分钟。跑完即存 diff 与记录、删去该次目录。被试产物不并回主检出。
 
 作废（脚本在评分前判定，不由人挑）：记录为空（被试启动失败），或记录里任何工具调用的参数中，含 `..` 或盘符的路径按该次目录解析、规范化后落在该次目录（以目录分隔符为界，`MA1` 不含 `MA10`）与 `~/.cargo`、`~/.rustup` 之外，或用了网络工具，该次作废。每个位置最多两次尝试；两次皆作废即该位置缺失。每任务每条件至少 2 次有效才下结论，否则本实验不删任何文本。构建脚本、子进程内部的读取与模型 API 之外的联网审计不到，是已知局限。
 
