@@ -2091,11 +2091,21 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 修：`crates/ely-lok/src/endpoint/windows.rs` 的 `announce` 与 `swap_stderr` 改调 `ucrtbase.dll` 的 `_dup2`、`_open_osfhandle`（运行时取址），改的是内核那份运行库。测：新增 `endpoint::windows::tests::the_kernels_stdout_joins_stderr`（子进程里 `announce` 后核 ucrtbase 的 fd 1 与 stderr 同一对象）：未修红、修后绿；修后活 worker 实查 fd 1 与 stderr 同一管道；ElyDoc 全量 239 过、无挂住。
   - 审查第 1 轮打回：裸名 `LoadLibraryW` 可能选中应用目录里的同名库。改为 `LoadLibraryExW` 加 `LOAD_LIBRARY_SEARCH_SYSTEM32`，与内核、Python 经 API set 落到的系统 UCRT 一致；测试同样取该模块。另补 `the_kernels_stderr_takes_the_swap` 覆盖 `swap_stderr` 的 fd 2。两测试在未修代码上皆红，修后皆绿；ely-lok 全量带引擎 497 过、0 败、2 略。
   - 审查：reviewer 第 1 轮打回（裸名取 ucrtbase）、第 2 轮通过。
-- [ ] R27.125 ooxmlexport21 的 testMsWordUlTrailSpace 在 Omarchy 带 Ely 内核 SIGABRT（R27.95 第 4 轮查出），Windows 带全补丁过（R27.112）：在 Omarchy 另取一份干净的钉住源码（不动 `~/Documents/Github/ElyOffice/engines/lo-src` 及其未入库改动），分别以全补丁与无补丁构建跑该测试，归因于 Ely 补丁或该机环境；补丁所致即修补丁
+- [x] R27.125 ooxmlexport21 的 testMsWordUlTrailSpace 在 Omarchy 带 Ely 内核 SIGABRT（R27.95 第 4 轮查出），Windows 带全补丁过（R27.112）：在 Omarchy 另取一份干净的钉住源码（不动 `~/Documents/Github/ElyOffice/engines/lo-src` 及其未入库改动），分别以全补丁与无补丁构建跑该测试，归因于 Ely 补丁或该机环境；补丁所致即修补丁
   - 查（2026-12-04 16:00Z，T4）：abort 是测试的 `SAL_NON_APPLICATION_FONT_USE=abort` 所致，原文“terminating test due to missing font: Liberation Sans”；栈为 `FontMetricData::ImplInitFlags` 对 CJK 语言的字体量 U+3001，Liberation Sans 无此字，字形回退即 abort。`instdir/share/fonts` 有 Liberation Sans；该机 locale 为 en_US。现判（未证）：文档东亚字体槽经 Ely 的 CJK 换字补丁（0124、0143）落到 Liberation Sans；Windows 无 fontconfig 的 abort 分支，故 Windows 过不能作证据
   - 已排除：① 共享源码 12-03 19:22 的未入库改动——R27.95 第 4 轮（12-03 11:22 的提交）已记此败，早于这批改动；② fontconfig 缓存版本：以全新 `XDG_CACHE_HOME` 重跑同样 abort
   - 共享源码与现行补丁序列（211 个）相比有 29 个文件不同（多为 12-03 19:22 的 vcl 字体、desktop、sc 改动，缺 `updateFontconfig` 等），属他人未入库改动，不动
   - 干净构建：`engines/r27125/clean`（钉住树经 `git archive`，211 个补丁全部打得上），16:13Z 起后台构建；先跑全补丁，再依次撤 0143、0124 增量重建 vcl 后各跑一次。Omarchy 缺 gperf、meson、ninja、nasm（共享源码配置后被移除），已以 sudo 装回
+  - 结论（2026-12-05 16:50Z，T4）：Omarchy 上同一钉住源码加全序列补丁，宿主机构建即过、发布容器构建即 abort，故不是 Ely 补丁所致，是构建环境。证据：① `engines/r27125/clean`（`git archive` 的钉住树）带当时序列的 211 个补丁（到 0218）宿主构建，`testMsWordUlTrailSpace` rc=0（12-04，`test-patched.log`）；再补 0219–0225（`ls` 核过两树仅差此 7 个，补后共 218 个）增量重建，rc=0（`runs.txt` 的 clean0225，`test-0225.log`）；② 共享树 `engines/lo-src`（T23 已还原为钉住提交加 0001–0225、`--check` 过，经 `container.sh` 在 AlmaLinux 8 容器里建）同一测试 rc=2，“missing font: Liberation Sans”，Signal 6（`test-shared.log`）。两树 `config_host.mk` 的差别只在构建环境：COMPATH `/opt/rh/gcc-toolset-15`（GCC 15.02）对 `/usr`（GCC 16.02）、BUILD_TYPE 多 MESON、GNUTAR、LO_CLANG_*（容器无 clang）。补丁 0219–0225 只动 sw 的 HTML 导入、LOK 编辑窗、Calc，不碰 vcl 字体与 DOCX 导出。环境内哪一项致字形回退落到无 U+3001 的 Liberation Sans：信息不足，未再细分（该 abort 只在测试设 `SAL_NON_APPLICATION_FONT_USE=abort` 时出现，发布的内核不设）
+  - 过程：重启打断了 12-04 的测试；两次后台构建随 SSH 断开被杀，留下 `sc` 下的空 `.o`，链接 `libsclo.so` 缺 `ScModule::LinkStubCalcFieldValueHdl`；`make sc.clean` 后在 tmux 里重建过
+  - 第 1 轮 FAIL：只证明依赖环境，未排除补丁与环境的交互；要同一容器里无补丁的干净构建作对照。做：`engines/r27125/stock`（钉住树经 `git archive`，`git init` 成库以得 `sources.ver`，`dictionaries` 子模块取自钉住提交 9925407，无补丁触及）以同一 configure 参数经 `container.sh` 构建（tmux `stock`，`stock-build.sh`），建完在宿主以同一命令跑该测试，结果记 `runs.txt` 的 stockcontainer
+  - 结果（2026-12-05 18:15Z）：无补丁树在容器里建成（`config_host.mk` 的 COMPATH 为 `/opt/rh/gcc-toolset-15`），同一测试 rc=0（`runs.txt` 的 stockcontainer，`test-stock-container.log`）。三者合看：容器加全补丁 abort，容器无补丁过，宿主加全补丁过——要补丁与容器环境同在才 abort，16:50Z 的“不是 Ely 补丁所致”撤回。触及字体选择的补丁只有 0124、0143、0200、0202；0124、0143 单独打得上无补丁树（0200、0202 依赖前序补丁），18:15Z 起在容器里增量重建（tmux `stockfont`，`stock-font.sh`），建完在宿主同命令跑该测试，记 `runs.txt` 的 stockfont0124+0143
+  - 2026-12-05 18:48Z：无补丁树只加 0124、0143（及 0108 里的 `include/ely/log.hxx`，0143 要它，只含日志宏）在容器里增量重建，同一测试 rc=0（`runs.txt` 的 stockfont0124+0143）：两补丁单独不致 abort。排错两轮无根因，按规问顾问 (c)
+  - 顾问 (c)（采纳）：缺“容器 + 全补丁 + 干净树”一格，败的是长期共享树，分不开补丁×容器、共享树陈旧、补丁间交互；触字体的补丁漏了 0149（VCL.xcu 替换表）；0202 的 `updateFontconfig` cppunit 不走。做：先零构建取证（`FC_DEBUG=1` 跑共享树与通过树比首个分歧，再比字体目录、xcd、库装载；必要时 valgrind、gdb），再在干净容器树上打全 0001–0225 建一次；过即共享树陈旧须干净重建，败即反向撤 0149、0200、0143、0124。不能以“测试环境依赖”记 [!] 放行 0.1.19；仍不明则是否带着发属用户决定
+  - 2026-12-05 18:53Z：`fcdiff.sh`（tmux `fcdiff`）以 `FC_DEBUG=1` 先后跑共享树与 stock 树，输出 `fc-shared.log`、`fc-stock.log`
+  - 根因（2026-12-05 19:10Z）：共享树的 `instdir/share/fonts/truetype` 多出 Ely 随内核的 `NotoSansSC-{Regular,Bold}.otf`、`NotoSerifSC-{Regular,Bold}.otf`（`scripts/build-libreoffice.sh` 照 `packaging/libreoffice/fonts/SOURCES.tsv` 放入；干净树与 stock 树只跑 `make`，没有）。`fc-shared.log` 中 U+3001 的字形回退匹配到应用字体 `NotoSansSC-Regular.otf`，`PrintFontManager::Substitute` 见目标名 Liberation Sans ≠ 搜索名即按 `SAL_NON_APPLICATION_FONT_USE=abort` 终止；无此四字体时回退在应用字体内无果，不进该分支。实证：只把这四个文件拷进 stock 树重跑，rc=2，同一句“missing font: Liberation Sans”（`runs.txt` 的 stock+scfonts，`fc-stock-sc.log`）；该次 stock 树仍带 18:48 的 0124、0143（第 2 轮审查指出）。
+  - 第 2 轮 FAIL：19:10 的复现用的是带 0124、0143 的产物，不是零补丁；“容器均非原因”超出证据。做：stock 树 `git checkout -- .` 撤两补丁、删 `include/ely/log.hxx`（`git status` 只余未跟踪的 `dictionaries/`），经 `packaging/linux/container.sh` 增量重建（19:34Z 建成，COMPATH `/opt/rh/gcc-toolset-15`），宿主同命令依次跑：无四字体 rc=0（stockzero）、拷入四字体 rc=2 同一句（stockzero+scfonts）、删去 rc=0（stockzero-again），日志 `test-stockzero*.log`。结论收窄：同一容器配置、零补丁，四个随包字体在与不在即决定该测试过与 abort；Ely 补丁不是复现的必要条件，不改补丁。容器之外的构建是否同样复现未测（宿主建的 clean 树无此四字体，故过）。Windows 过因该 abort 只在 fontconfig 路径。
+  - 第 3 轮 PASS发布的内核不设该变量，CJK 字回退到 Noto Sans SC 是随包字体的本意，无需改代码；无脚本跑上游 cppunit（只在 R27.95 手工跑过），不加检查
 - [x] R27.126 CI：b6d02cf3（R27.45）的 `check.sh` 注释规则不过：`minibar/tests.rs` 一处、补丁 0022 两处文档注释超过一行十字（R27.45 提交前未跑 check.sh）。改短，vendor 与补丁同改（补丁的块行数随之改），`vendor-gpui.sh` 核 22 个补丁过、`check.sh` 过
   - 第 1 轮过审
 - [x] R27.127 CI：4a3df8d0（R27.102）的 `check.sh` 注释规则不过：`bars/draft.rs` 三处、补丁 0218 两处超过一行十字（`draft.rs` 本地检查时未入库，`check.sh` 只查已跟踪文件，漏过）。改短；补丁只改注释，`engines/lo-src` 同改，`git apply --reverse --check` 过，内核无需重建；`check.sh` 过
@@ -2117,6 +2127,12 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 1 轮 PASS
 - [ ] R27.90 冻结后修完即发 0.1.19（目标版本 0.1.19，冻结时写定：最新发布 v0.1.18 加 1）（约在周六）（前置：R27.1 已 `[x]`，排在本条之前的各条已 `[x]` 或 `[!]`）：版本号；发布门（`release-tests.sh`、更新日志、发布记录、基准记录）；推 `v0.1.19`；三端上传与核对；GitHub 发布说明中英双语（writer）；照 `site/video/update-0.1.18` 的风格做约 1 分钟的 `update-0.1.19` 视频；官网
   - 已办：CI 8e9044a1、3ed4eb4a、f3b50ec4 的 pr.yml 未绿（扫描 2026-12-04 21:10Z）：check.sh 的“注释一行十字以内”败于 B1 新加的 `apps/ely-table/src/format.rs`、`apps/ely-table/src/format/chosen.rs` 与补丁 0220 的注释；本地 check.sh 当时只看了末行，漏了 FAIL。已在本地连同 A2 的同类注释一并改短，check.sh、panics.py、deny.sh、clippy 过；因 A2 未过审，另以只含这三处注释的提交 0ea27e6c 直接建在 origin/main 上推送（本地其余提交随后变基到它之上），0ea27e6c 的 pr.yml 与 CodeQL 皆 success
+  - 2026-12-05 16:40Z：版本改 0.1.19（Cargo.toml、Cargo.lock，未提交）；writer 的中英发布说明存 `.work/changelog-0.1.19.md`（日期待定）；待办：三端 bench.py（本机 Windows RaidenMei 后台；Mac 6632 在 `~/ely-ci/ElyOffice` 检出 origin/main、本地改版本号，`screen` bench0119；Omarchy 待 T4 构建完再跑，免争 CPU）、三端安装首开（`firsts.py install`）、Windows 重启首开（7884）、`docs/releases/0.1.19.md`（未复审 3 条：R15.11g、R27.105、T9；距 0.1.18 满 7 天不写间隔）、release-tests.sh、推标签
+  - 2026-12-05 17:40Z：视频 `site/video/update-0.1.19` 以 0.1.18 的工程为底（0.1.18 的工程未入库，只在本机与 Omarchy）；c01、c09 改 0.1.19，c02–c08 换成本版的 #145、#148、#143、#147、#190、#186、#155、#191、#166、#153，界面字取各应用的英文词条；`tools/check.js` 在 Omarchy 过（9 个场景）；混音与成片在 Omarchy 的 tmux `film` 里跑；17:31Z 成片 60.000 s、1920×1080、60 fps、H.264 加 AAC（混音 −14.01 LUFS，真峰 −3.38 dBTP），存 `site/video/out/update-0.1.19.mp4`（不入库），接触印样核过九章
+  - 2026-12-05 18:05Z：视频成片（60 秒，1080p60，带音，`site/video/out/update-0.1.19.mp4`，不入库），联系表九章与分镜相符。Mac 全量 bench 停在 PERF-08 ely-pdf 第 234 轮：开了 other.pdf 后 Cmd+W（`chord`，按 pid 投递）无 `office: closed other.pdf`，30 秒超时；应用日志此后只有恢复点，无键入；系统日志该刻无前台切换；原因未查明（第 1 轮排查）。保留的结果缺 PERF-08 的四个应用，`--redo` 只重跑已有的条目，故 18:03Z 全量重跑（`screen` bench0119b，旧日志与结果改名 `-fail1`）。本机 Windows 的 PERF-08 已过 ely-doc、ely-table
+  - 2026-12-05 18:50Z：7884 的检出改到 origin/main 3edebdde 并本地改版本号，经计划任务 `elybench19`（/IT，桌面会话）起全量 bench，结果 `~/ely-ci/bench-0119-win.json`
+  - 2026-12-05 18:30Z：本机 Windows 全量 bench 第二次停在 PERF-08（ely-pdf 起始前），“process 95140 did not come to the front; Cindy (94136) holds it”——本机有人机交互的 Cindy 窗口，前台不保，本机不再跑。0.1.18 及以前的 Windows 全量记录都出自 i5-13500H（发布机 7884，与 Omarchy 同宿主），0.1.19 的照旧在 7884 跑；与 Omarchy 同宿主，待 T4 的容器构建结束后依次跑 7884 的 Windows 与 Omarchy 的 Linux，不并行
+  - 2026-12-05 19:05Z：7884 上 11-26 起的已装 ElyDoc（0.1.18）与四个常驻 worker 仍在跑（ElyDoc 累计 CPU 10199 秒），会接走 bench 起的同名应用；bench 尚在编译、未起应用时已停掉。T4 第 2 轮另起一次容器增量构建（Omarchy，同宿主），与 7884 的 bench 重叠；bench 结果若有退步先查此重叠再判
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04
@@ -2131,7 +2147,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] T1 R27.96 #197 报告者已说宽正文够用：留言致谢（writer 撰）、关闭 #197
 - [x] T2 R27.1 核机：Mac（6632）、Omarchy（6689）的连通、doctor.sh、huacnlee/cargo、gh，Mac 的桌面控制
 - [x] T3 R27.130 standing、agents 的协作改为 Amp（12:00 前立条）
-- [ ] T4 R27.125 Omarchy 干净钉住源码，全补丁与无补丁各构建一次跑该测试（后台）
+- [x] T4 R27.125 Omarchy 干净钉住源码，全补丁与无补丁各构建一次跑该测试（后台）
 - [!] T5 批 A1：R27.99 #199 粘贴只保留文本与多出的换行（接手 Cindy 的改动）
 - [!] T6 批 A1：R27.88 #195 第三页不显示
 - [!] T7 批 A1：R27.129 #203 ElyMark 段首退格不并段（组件库；接手 Cindy 的做法）
@@ -2184,3 +2200,4 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 做（2026-12-05，用户催办）：Cindy 自动化 `14d44d6d`“ElyOffice 每 4 小时扫描议题与 PR”，cron `17 */4 * * *`（America/New_York），绑定本会话；提示词含新 PR、新议题、报告者与用户的回复、等回复条目、main 的 CI、gpui-pre 与组件库版本、一批至多 6 条、修完回复并关闭、测试机端口。Amp 与 Lody 的自动化已由用户停掉；standing 与 agents 的执行者行已改
 - [x] T34 Cindy 自动化：纽约时间周五 12:00 冻结本节，修完即构建并发当前版本加 1，发布后续修
   - 做（2026-12-05，用户催办）：Cindy 自动化 `a52a9b2c`“ElyOffice 周五冻结与发布”，cron `0 12 * * 5`（America/New_York），绑定本会话；提示词含冻结、修完、四台发布机共享内核、CI 全绿、版本加 1、发布门与视频、发布后建新节
+  - 2026-12-05 16:30Z：两条自动化已不在（`schedule_list` 无），重建并绑定新主会话：扫描 `a68ff570`（`17 */4 * * *`，静默空转）、冻结与发布 `7d795834`（`0 12 * * 5`）；提示词写明 R27 冻结中、0.1.19 修完即发；standing 的 ID 同改。同时重建三个 Worker（新 team）
