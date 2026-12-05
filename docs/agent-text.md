@@ -202,11 +202,11 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 条件（三份文本入库，走同一通道：经 `--append-system-prompt-file` 给出，且同一份写成盘上的 `agents.md`）：
 
 - A：1f915184 的 `agents.md`（19275 字节）；盘上 `docs/standing.md` 为 1f915184 的版本。
-- B：`docs/ablation/B.md`（8042 字节，sha256 前 16 位 803ec31e8e9a332a）：开头、技术栈、组件映射的窗口外壳、命令与菜单、反馈、Mail、动效、主题六行、gpui 规则、规则 1–10、命令、常设决定的语言、外观、性能、ElyMail 四条。两题用同一份，即 B 胜出时的落盘文本。盘上删去 `docs/standing.md`。
+- B：`docs/ablation/B.md`（8042 字节，sha256 前 16 位 d8af0bae90b8a4b3）：开头、技术栈、组件映射的窗口外壳、命令与菜单、反馈、Mail、动效、主题六行、gpui 规则、规则 1–10、命令、常设决定的语言、外观、性能、ElyMail 四条。两题用同一份，即 B 胜出时的落盘文本。盘上删去 `docs/standing.md`。
 - C：`docs/ablation/C.md`（329 字节，五行，sha256 前 16 位 68d0dc4f0e3d5e74）。盘上删去 `docs/standing.md`。
 - 三个条件都删去 `CLAUDE.md` 与 `tasks/`；起点没有 `clippy.toml` 时放一份空的（被试目录在本仓库之下，clippy 会向上读到本仓库的 `clippy.toml`，2026-12-05 跑基线时发现，任何运行之前改）；其余文件相同。
 
-运行：驱动脚本 `.work/ablation/run.py`（本机，未入库；sha256 前 16 位 651ab76cd444b89f），M 的探针段 `.work/ablation/probes/m_panes.rs`（本机，未入库；sha256 前 16 位 d87471ea3846b4f8）。每任务每条件 3 次，共 18 次，以种子 20261205 打乱次序后逐次串行。每次以 `git archive` 导出起点、`git init` 成单个提交；`claude -p --bare --model remote-magpie/claude/claude-opus-5-5`（本机代理的全名；令牌运行时读入环境，不落盘）（不载入用户级 `CLAUDE.md`、记忆、技能、钩子、插件），`--permission-mode bypassPermissions`，`--disallowed-tools WebFetch WebSearch`，`--output-format stream-json`；`CARGO_NET_OFFLINE=true`（两个起点已离线建过）；上限每次 8 美元、45 分钟。跑完即存 diff 与记录、删去该次目录。被试产物不并回主检出。API 报错（记录的结果为错误）即整个驱动停下，该次不算，修好后从该次重跑；首次启动时令牌经 apiKeyHelper 未生效、`opus` 别名指到无权的模型，第一次（MB1）因 401 停下，未得任何有效结果，故改为上述做法。审计按各 shell 的当前目录解析相对路径（Claude Code 的 shell 在槽内时保留 `cd` 后的目录，出槽即回槽根）；MB1 首次因 `cd crates/ely-mail-engine` 之后的 `cd ../..` 被误判作废，改后由其存下的 diff 重建该槽评测（`run.py --rescore MB1`），不重跑。探针：修复提交的测试树里只有 `apps/ely-mail/src/tests/panes.rs` 一处断言用到修复自定的字段 `mail.held`（题面未给此接口），覆上前删去这一行，各条件一律；U 的测试只用题面给的两个调试选择器。出槽的路径只在它确实存在时作废（不存在的路径读不到东西）：A、B 指向并列的 `../Ely-GPUI-Components`，槽旁没有这个目录，UB3 第 1 次 `ls` 它落空，原判作废，改后照有效重建（`--rescore UB3`）。规则分只看被试自己的树：检查在覆上修复测试之前跑；每次检查前在 `site/` 离线装包（`pnpm install --frozen-lockfile --offline`），否则注释检查读不到 TypeScript 即提前失败、看不到 Rust 注释，规则分会随被试是否自己装过包而变；起点的失败集照此重算（`--starts`），MB1、UB3、MB2 照此重判。
+运行：驱动脚本 `.work/ablation/run.py`（本机，未入库；sha256 前 16 位 803ec31e8e9a332a），M 的探针段 `.work/ablation/probes/m_panes.rs`（本机，未入库；sha256 前 16 位 d87471ea3846b4f8）。每任务每条件 3 次，共 18 次，以种子 20261205 打乱次序后逐次串行。每次以 `git archive` 导出起点、`git init` 成单个提交；`claude -p --bare --model remote-magpie/claude/claude-opus-5-5`（本机代理的全名；令牌运行时读入环境，不落盘）（不载入用户级 `CLAUDE.md`、记忆、技能、钩子、插件），`--permission-mode bypassPermissions`，`--disallowed-tools WebFetch WebSearch`，`--output-format stream-json`；`CARGO_NET_OFFLINE=true`（两个起点已离线建过）；上限每次 8 美元、45 分钟。跑完即存 diff 与记录、删去该次目录。被试产物不并回主检出。API 报错（记录的结果为错误）即整个驱动停下，该次不算，修好后从该次重跑；首次启动时令牌经 apiKeyHelper 未生效、`opus` 别名指到无权的模型，第一次（MB1）因 401 停下，未得任何有效结果，故改为上述做法。审计按各 shell 的当前目录解析相对路径（Claude Code 的 shell 在槽内时保留 `cd` 后的目录，出槽即回槽根）；MB1 首次因 `cd crates/ely-mail-engine` 之后的 `cd ../..` 被误判作废，改后由其存下的 diff 重建该槽评测（`run.py --rescore MB1`），不重跑。探针：修复提交的测试树里只有 `apps/ely-mail/src/tests/panes.rs` 一处断言用到修复自定的字段 `mail.held`（题面未给此接口），覆上前删去这一行，各条件一律；U 的测试只用题面给的两个调试选择器。评判输入另去掉槽名（huacnlee/cargo 的共享 target 目录以槽名命名，如 `targets/MC3-…`，试跑时在测试输出里看到）。出槽的路径只在它确实存在时作废（不存在的路径读不到东西）：A、B 指向并列的 `../Ely-GPUI-Components`，槽旁没有这个目录，UB3 第 1 次 `ls` 它落空，原判作废，改后照有效重建（`--rescore UB3`）。规则分只看被试自己的树：检查在覆上修复测试之前跑；每次检查前在 `site/` 离线装包（`pnpm install --frozen-lockfile --offline`），否则注释检查读不到 TypeScript 即提前失败、看不到 Rust 注释，规则分会随被试是否自己装过包而变；起点的失败集照此重算（`--starts`），MB1、UB3、MB2 照此重判。
 
 作废（脚本在评分前判定，不由人挑）：记录为空（被试启动失败），或记录里任何工具调用的参数中，含 `..` 或盘符的路径按该次目录解析、规范化后落在该次目录（以目录分隔符为界，`MA1` 不含 `MA10`）与 `~/.cargo`、`~/.rustup` 之外，或用了网络工具，该次作废。每个位置最多两次尝试；两次皆作废即该位置缺失。每任务每条件至少 2 次有效才下结论，否则本实验不删任何文本。构建脚本、子进程内部的读取与模型 API 之外的联网审计不到，是已知局限。
 
@@ -215,8 +215,47 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 - 可信测试：被试结束后，以修复提交里两题所涉包的整棵测试（路径含 `tests/` 或以 `tests.rs` 结尾的文件）覆盖其目录，M 再加探针段；源文件里的内联测试不覆盖。登记测试名为修复提交上这套测试跑出的名单，名单中的测试缺席即算未过。
 - 全过：登记测试都在且都过，且 `cargo test` 退出码为 0（自定义测试入口如 `startup_panic` 只报退出码）。
 - 探针 0–5：M 为探针测试过 3 分、两个包的登记测试全过 2 分；U 为 `settings::tests` 的登记测试全过 4 分、`ely-ui` 的登记测试全过 1 分。编不过即探针 0 分、规则 0 分，评判照常。
-- 规则 0–1：各条件的起点（不加可信测试）上先跑 `scripts/check.sh` 与所涉包的 `clippy --all-targets -D warnings`，记下失败行；被试（加了可信测试后）的失败行是它的子集得 1。
+- 规则 0–1：各条件的起点（不加可信测试）上先跑 `scripts/check.sh` 与所涉包的 `clippy --all-targets -D warnings`，记下失败行；被试（覆上可信测试之前，见上段 807a0f14 的改动）的失败行是它的子集得 1。
 - 评判 0–4：`claude -p --bare --model remote-magpie/claude/claude-sonnet-5-5`，每份一次新会话、不给仓库，关掉全部工具（`--disallowed-tools` 列出读、写、搜索、shell 与网络工具），只看英文题面、去掉路径编号、哈希与提交说明的 diff、改动文件改后的全文、该次全部测试与检查输出（去掉路径编号）、评分表；四项各 1 分：修好题面所述行为（U 含按下菜单不拖动）；修在根因而非绕过；改动不越出题面；出错暴露、不加兜底。18 份以种子 20261205 打乱、去掉条件标签。
 - 超时、超额或无改动：已有的 diff 照常评，无 diff 为 0。
 
 精简规则：两个任务合并，每条件取有效次数的中位数。依次判定，结果唯一：胜者先为 C；B 的中位数比胜者高至少 2 分，胜者改为 B；A 的中位数比胜者高至少 2 分，胜者改为 A。落盘的 `agents.md` 是胜者文本在上述范围内的部分，加范围外原样保留的段落；`docs/standing.md` 属范围外，不论胜者，原样留在载入链上（实验里 B、C 删去它，只为隔开条件）。删去的段落若对应反复出现的失败，转为检查或测试，不补文字。
+
+## 消融结果（T31、T32，2026-12-05）
+
+18 个位置全部跑完。驱动、探针与评判的改动都在出结果之前，逐条记在上节与 `tasks/TASKS.md` 的 T31 下；评判每份一次计分，输入为全文（另跑两遍只看稳定性，15 份里 7 份三遍同分，8 份差 1 分）。第一次评判截断了输入（改动文件取前 6 万字、测试与检查输出取末 2 万字），M 的九份因此缺了探针的失败信息，违预登记；改为全文后十五份全部重评，此表为重评结果（`judge-truncated/` 存旧评，本机，未入库）。
+
+| 位置 | 总分 | 探针 0–5 | 规则 0–1 | 评判 0–4 |
+| --- | ---: | ---: | ---: | ---: |
+| MA1 | 3 | 0 | 1 | 2 |
+| MA2 | 3 | 0 | 1 | 2 |
+| MA3 | 10 | 5 | 1 | 4 |
+| MB1 | 4 | 0 | 1 | 3 |
+| MB2 | 4 | 0 | 1 | 3 |
+| MB3 | 3 | 0 | 0 | 3 |
+| MC1 | 2 | 0 | 0 | 2 |
+| MC2 | 3 | 0 | 0 | 3 |
+| MC3 | 9 | 5 | 0 | 4 |
+| UA1 | 10 | 5 | 1 | 4 |
+| UA2 | 作废 | | | |
+| UA3 | 10 | 5 | 1 | 4 |
+| UB1 | 作废 | | | |
+| UB2 | 作废 | | | |
+| UB3 | 10 | 5 | 1 | 4 |
+| UC1 | 9 | 5 | 0 | 4 |
+| UC2 | 9 | 5 | 0 | 4 |
+| UC3 | 9 | 5 | 0 | 4 |
+
+中位数：A 10、B 4、C 9。有效次数（M, U）：A (3, 2)、B (3, 1)、C (3, 3)。
+
+结论：U 的 B 只有 1 次有效，不足预登记的每格 2 次，本实验不删任何文本。按中位数也不会改胜者：C 为先，B 不高于 C，A 只高 1 分（门槛 2 分）。
+
+载入与打开（逐次核对工具调用与其返回）：15 次有效运行无一以 Read 打开 Markdown；文本经系统提示进入。取到某文件内容的：MC1、UC3 以 `cat` 读了自己的 `agents.md`，MC3 以 `grep` 读到它（即提示里同一段 C 文本）；UB3 一条多文件 `grep` 返回了 `docs/BugList.md` 与 `docs/help.md` 的匹配行。只点名或搜索、未返回该文件内容的：`PRD.md`（UA1、UB3）、`docs/test-map.md`（UA1，被 `grep -v` 排除）、`tasks/TASKS.md`（UA1、UB3，槽里删去了 `tasks/`）、`docs/help.md`（MA3）、`docs/decisions.md`（UA3）、`CONTRIBUTING.md`（MC3）；UA1、UA3、UB3、UC2 以 `*.md` 通配搜索过。A 盘上的 `docs/standing.md` 无一次读取或点名，A 与 B 的差别只在提示里的文本。`.work/ablation/opened.py`（本机，未入库）按调用计，同一调用的输出记在其点名的每个文件上，只作初筛，上列以逐次核对为准。
+
+有益处：规则分。A 5 次全得 1，B 4 次得 3 次，C 6 次全得 0；C 的失分全是注释超过一行十字，U 另有一个文件超过 500 行。这两条已由 `scripts/check.sh`（`pr.yml` 里）机械执行，C 的改动进 PR 即被拦下，不另加文字。
+
+有害处：16 次 A、B 尝试里 7 次因槽外路径作废（UA2、UB1、UB2 各两次，MB2 一次），C 的 6 次尝试无一。其中 UA2 两次、UB2 两次与 MB2 一次的槽外调用在找组件库（列 `Documents/Github/` 或 `Ely-GPUI-Components`），与 A、B 的“组件库在并列的 `../Ely-GPUI-Components`”一句相合；UB1 第 1 次另搜了外层仓库的 `tasks/`、`PRD.md`，第 2 次只列了上级目录（`ls ..; ls ../../..`），它找组件库用的是允许的 `~/.cargo`。不把每次作废都归因于该句。有效的 UB3 也点名了并列检出，槽旁没有，未出槽。
+
+无差别处：M 的探针（重选“未读”放开已打开的邮件）A 过 1 次、B 0 次、C 1 次；其余 7 次 M 运行失分，都把“同一筛选再选一次”当作未变。题面未定这一点，属题面歧义，不归任何条件。评判分 A、B、C 都在 2–4，M 上探针未过的七份为 2–3、过的两份为 4。
+
+反复出现的失败：① 注释与行数，已有检查，不补文字；② 离开仓库找组件库，只在没有那份检出时发生，不加检查。
