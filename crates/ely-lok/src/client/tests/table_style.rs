@@ -8,7 +8,16 @@ use crate::sheet;
 
 /// Item and Amount, two rows, and a note right below.
 fn book() -> String {
-    let rows: String = [["Item", "Amount"], ["Pen", "10"], ["Book", "25"], ["note", "keep"]].iter().map(|cells| row(cells)).collect();
+    sheet_of(&rows())
+}
+
+/// The rows of `book`.
+fn rows() -> String {
+    [["Item", "Amount"], ["Pen", "10"], ["Book", "25"], ["note", "keep"]].iter().map(|cells| row(cells)).collect()
+}
+
+/// One sheet S holding the given rows.
+fn sheet_of(rows: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
@@ -17,6 +26,18 @@ fn book() -> String {
  <office:body><office:spreadsheet><table:table table:name="S">{rows}</table:table></office:spreadsheet></office:body>
 </office:document>"#
     )
+}
+
+/// A row whose empty strings are empty cells.
+fn sparse(cells: &[&str]) -> String {
+    let cells: String = cells
+        .iter()
+        .map(|cell| match *cell {
+            "" => "<table:table-cell/>".to_string(),
+            text => format!("<table:table-cell><text:p>{text}</text:p></table:table-cell>"),
+        })
+        .collect();
+    format!("<table:table-row>{cells}</table:table-row>")
 }
 
 /// The cells' text, rows joined by plain newlines.
@@ -59,4 +80,73 @@ fn format_as_table_keeps_an_autofilter_already_there() {
     let filter = worker.values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0)).expect("the filter");
     assert!(!sheet::filter_values(&filter).expect("parses").entries.is_empty(), "the filter stays on");
     assert_eq!(lines(&mut worker, &doc, "A4:B4"), "note\tkeep", "no total row, nothing moves");
+}
+
+#[test]
+fn format_as_table_refuses_a_total_row_with_no_room_below() {
+    if skip() {
+        return;
+    }
+    let last = r#"<table:table-row table:number-rows-repeated="1048571"><table:table-cell/></table:table-row><table:table-row><table:table-cell><text:p>end</text:p></table:table-cell></table:table-row>"#;
+    let (_dir, mut worker, doc) = open_book(&sheet_of(&format!("{}{last}", rows())));
+    let before = steps(&mut worker, &doc);
+    assert!(worker.run(&doc, "table.style", &["A1:B3", STYLE, "Total"]).is_err(), "no room is an error");
+    assert_eq!(steps(&mut worker, &doc), before, "nothing to undo");
+    assert_eq!(lines(&mut worker, &doc, "A4:B4"), "note	keep", "the note stays");
+}
+
+#[test]
+fn format_as_table_leaves_another_filter_on_the_sheet() {
+    if skip() {
+        return;
+    }
+    let table = [["Item", "Amount", "", "Name", "Count"], ["Pen", "10", "", "Ann", "3"], ["Book", "25", "", "Bo", "4"]];
+    let (_dir, mut worker, doc) = open_book(&sheet_of(&table.iter().map(|cells| sparse(cells)).collect::<String>()));
+    worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    worker.run(&doc, "table.style", &["D1:E3", STYLE, ""]).expect("formats");
+    for column in [0, 3] {
+        let filter = worker.values(&doc, &sheet::cell_query(sheet::FILTER, column, 0)).expect("the filter");
+        assert!(!sheet::filter_values(&filter).expect("parses").entries.is_empty(), "column {column} filters");
+    }
+}
+
+/// Redo steps waiting.
+fn redos(worker: &mut Worker, doc: &Doc) -> usize {
+    let json = worker.values(doc, ".uno:Redo").expect("the redo history");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("parses");
+    value["actions"].as_array().map_or(0, Vec::len)
+}
+
+#[test]
+fn format_as_table_refuses_before_any_change_and_keeps_redo() {
+    if skip() {
+        return;
+    }
+    let array = r#"<table:table-row><table:table-cell><text:p>note</text:p></table:table-cell><table:table-cell table:formula="of:=[.A2:.B2]" table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="1" office:value-type="float" office:value="0"/><table:table-cell office:value-type="float" office:value="0"/></table:table-row>"#;
+    let head: String = [["Item", "Amount"], ["Pen", "10"], ["Book", "25"]].iter().map(|cells| row(cells)).collect();
+    let (_dir, mut worker, doc) = open_book(&sheet_of(&format!("{head}{array}")));
+    worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    let (before, waiting) = (steps(&mut worker, &doc), redos(&mut worker, &doc));
+    assert!(worker.run(&doc, "table.style", &["A1:B3", STYLE, "Total"]).is_err(), "half an array cannot move");
+    assert!(worker.run(&doc, "table.style", &["A1048574:B1048576", STYLE, "Total"]).is_err(), "no row for the total");
+    assert_eq!((steps(&mut worker, &doc), redos(&mut worker, &doc)), (before, waiting), "both histories stay");
+}
+
+#[test]
+fn format_as_table_leaves_a_filter_when_an_edge_column_is_empty() {
+    if skip() {
+        return;
+    }
+    let table = [["Item", "Amount", "", "Name", "Count"], ["Pen", "10", "", "Ann", "3"], ["Book", "25", "", "Bo", "4"]];
+    let (_dir, mut worker, doc) = open_book(&sheet_of(&table.iter().map(|cells| sparse(cells)).collect::<String>()));
+    worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks");
+    worker.run(&doc, "data.autofilter", &[]).expect("filters");
+    worker.run(&doc, "table.style", &["D1:F3", STYLE, ""]).expect("formats");
+    for column in [0, 3] {
+        let filter = worker.values(&doc, &sheet::cell_query(sheet::FILTER, column, 0)).expect("the filter");
+        assert!(!sheet::filter_values(&filter).expect("parses").entries.is_empty(), "column {column} filters");
+    }
 }

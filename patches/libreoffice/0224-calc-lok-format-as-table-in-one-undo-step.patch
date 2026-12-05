@@ -7,8 +7,12 @@ turned an existing AutoFilter off (Ely R27.106, PR #173). The new
 slot .uno:ElyFormatAsTable (Address, Style, Total) does it in one
 undo list: header fill, text color and bold, banded rows, a bold
 total row of SUBTOTAL(109,...) sums that first shifts non-empty cells
-below down, a thin outer frame, and an AutoFilter only where the
-header row has none.
+below down, a thin outer frame, and an AutoFilter on a named range
+TableN unless a filter already touches the cells, so another filter
+on the sheet stays. Every refusal (no row left, no room to shift,
+protected cells, a shift the kernel declines) comes before any change,
+so a failed run leaves the undo and redo stacks as they were.
+ScDBFunc::ApplyAutoFilter becomes public for this.
 
 --- a/sc/inc/sc.hrc
 +++ b/sc/inc/sc.hrc
@@ -57,12 +61,33 @@ header row has none.
  SfxVoidItem ElyStructure SID_ELY_STRUCTURE
  (SfxStringItem Verb FN_PARAM_1,SfxStringItem Address FN_PARAM_2,SfxStringItem Value FN_PARAM_3)
  [
+--- a/sc/source/ui/inc/dbfunc.hxx
++++ b/sc/source/ui/inc/dbfunc.hxx
+@@ -36,12 +36,12 @@
+ private:
+     void GetSelectedMemberList(ScDPUniqueStringSet& rEntries, tools::Long& rDimension);
+     static void ModifiedAutoFilter(ScDocShell& rDocSh);
+-    static void ApplyAutoFilter(ScDocShell& rDocSh, ScViewData& rViewData, ScDBData* pDBData,
+-                                SCROW nRow, SCTAB nTab, const ScQueryParam& aParam);
+ 
+     DECL_STATIC_LINK(ScDBFunc, InstallLOKNotifierHdl, void*, vcl::ILibreOfficeKitNotifier*);
+ 
+ public:
++    static void ApplyAutoFilter(ScDocShell& rDocSh, ScViewData& rViewData, ScDBData* pDBData,
++                                SCROW nRow, SCTAB nTab, const ScQueryParam& aParam);
+                     ScDBFunc( vcl::Window* pParent, ScDocShell& rDocSh, ScTabViewShell* pViewShell );
+     virtual         ~ScDBFunc();
+ 
 --- a/sc/source/ui/view/cellsh3.cxx
 +++ b/sc/source/ui/view/cellsh3.cxx
-@@ -62,6 +62,13 @@
+@@ -62,6 +62,17 @@
  #include <rangelst.hxx>
  #include <boost/property_tree/json_parser.hpp>
  
++#include <dbdata.hxx>
++#include <dbdocfun.hxx>
++#include <global.hxx>
++#include <queryparam.hxx>
 +#include <docpool.hxx>
 +#include <editeng/borderline.hxx>
 +#include <editeng/boxitem.hxx>
@@ -73,7 +98,7 @@ header row has none.
  #include <memory>
  #include <vector>
  
-@@ -306,6 +313,89 @@
+@@ -306,6 +317,135 @@
  }
  }
  
@@ -99,18 +124,52 @@ header row has none.
 +        return false;
 +    const auto aMark = [&](SCCOL nC0, SCROW nR0, SCCOL nC1, SCROW nR1)
 +    { rView.MarkRange(ScRange(nC0, nR0, nTab, nC1, nR1, nTab), false); };
-+    SfxUndoManager* pUndo = rData.GetDocShell()->GetUndoManager();
-+    pUndo->EnterListAction(ScResId(STR_UNDO_AUTOFORMAT), OUString(), 0, rView.GetViewShellId());
 +    const SCROW nData0 = bHeader ? nRow0 + 1 : nRow0;
-+    SCROW nLast = nRow1;
-+    // A total row pushes down whatever lies below.
-+    if (!rTotal.isEmpty() && nData0 <= nRow1)
++    const bool bTotal = !rTotal.isEmpty() && nData0 <= nRow1;
++    if (bTotal && nRow1 == rDoc.MaxRow())
 +    {
-+        nLast = nRow1 + 1;
-+        if (!rDoc.IsBlockEmpty(nCol0, nLast, nCol1, nLast, nTab))
++        SAL_WARN("sc.ui", "Ely: no row left for the total");
++        return false;
++    }
++    const SCROW nLast = bTotal ? nRow1 + 1 : nRow1;
++    const ScRange aPushed(nCol0, nLast, nTab, nCol1, nLast, nTab);
++    const bool bPush = bTotal && !rDoc.IsBlockEmpty(nCol0, nLast, nCol1, nLast, nTab);
++    if (bPush && !rDoc.CanInsertRow(aPushed))
++    {
++        SAL_WARN("sc.ui", "Ely: no room to push the cells below down");
++        return false;
++    }
++    if (!ScEditableTester::CreateAndTestBlock(rDoc, nTab, nCol0, nRow0, nCol1, nLast).IsEditable())
++    {
++        SAL_WARN("sc.ui", "Ely: the table's cells are protected");
++        return false;
++    }
++    // A filter already touching these cells stays as it is.
++    const ScRange aTable(nCol0, nRow0, nTab, nCol1, nRow1, nTab);
++    const auto aFiltered = [&aTable](const ScDBData& rDB)
++    {
++        ScRange aArea;
++        rDB.GetArea(aArea);
++        return rDB.HasAutoFilter() && aArea.Intersects(aTable);
++    };
++    ScDBCollection::NamedDBs& rNamed = rDoc.GetDBCollection()->getNamedDBs();
++    const ScDBData* pSheet = rDoc.GetAnonymousDBData(nTab);
++    bool bFilter = bHeader && !(pSheet && aFiltered(*pSheet));
++    for (const auto& pNamed : rNamed)
++        bFilter = bFilter && !aFiltered(*pNamed);
++    ScDocShell& rShell = *rData.GetDocShell();
++    SfxUndoManager* pUndo = rShell.GetUndoManager();
++    pUndo->EnterListAction(ScResId(STR_UNDO_AUTOFORMAT), OUString(), 0, rView.GetViewShellId());
++    // A total row pushes down whatever lies below.
++    if (bTotal)
++    {
++        ScMarkData aOnly(rDoc.GetSheetLimits());
++        aOnly.SelectTable(nTab, true);
++        if (bPush && !rShell.GetDocFunc().InsertCells(aPushed, &aOnly, INS_CELLSDOWN, true, true))
 +        {
-+            aMark(nCol0, nLast, nCol1, nLast);
-+            rView.InsertCells(INS_CELLSDOWN);
++            SAL_WARN("sc.ui", "Ely: the cells below did not move");
++            pUndo->LeaveListAction();
++            return false;
 +        }
 +        rView.EnterData(nCol0, nLast, nTab, rTotal);
 +        for (SCCOL nCol = nCol0 + 1; nCol <= nCol1; ++nCol)
@@ -149,11 +208,23 @@ header row has none.
 +        aNew.Put(aInfo);
 +        rView.ApplyAttributes(aNew, aOld);
 +    }
-+    // An existing filter stays as it is.
-+    if (bHeader && !rDoc.HasAttrib(nCol0, nRow0, nTab, nCol1, nRow0, nTab, HasAttrFlags::AutoFilter))
++    // Its own named range keeps the sheet's other filter.
++    if (bFilter)
 +    {
-+        aMark(nCol0, nRow0, nCol1, nRow1);
-+        rView.ToggleAutoFilter();
++        OUString aName;
++        for (sal_Int32 n = 1; aName.isEmpty(); ++n)
++            if (!rNamed.findByUpperName(ScGlobal::getCharClass().uppercase(u"Table" + OUString::number(n))))
++                aName = u"Table" + OUString::number(n);
++        if (!ScDBDocFunc(rShell).AddDBRange(aName, aTable))
++        {
++            SAL_WARN("sc.ui", "Ely: the table range was refused");
++            pUndo->LeaveListAction();
++            return false;
++        }
++        ScDBData* pTable = rNamed.findByUpperName(ScGlobal::getCharClass().uppercase(aName));
++        ScQueryParam aParam;
++        pTable->GetQueryParam(aParam);
++        ScDBFunc::ApplyAutoFilter(rShell, rData, pTable, nRow0, nTab, aParam);
 +    }
 +    aMark(nCol0, nRow0, nCol1, nLast);
 +    pUndo->LeaveListAction();
@@ -163,7 +234,7 @@ header row has none.
  void ScCellShell::Execute( SfxRequest& rReq )
  {
      ScTabViewShell* pTabViewShell   = GetViewData().GetViewShell();
-@@ -415,6 +505,20 @@
+@@ -415,6 +555,20 @@
              rBindings.Invalidate( SID_STATUS_SELMODE );
              break;
  
