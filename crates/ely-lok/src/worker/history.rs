@@ -13,7 +13,7 @@ const EDITING: &str = ".uno:InsertFieldSheet";
 const TEXT: &str = ".uno:FontDialog";
 
 /// Which of `commands` the kernel runs now (patch 0045).
-fn runs(doc: &Document, commands: &[&str]) -> io::Result<crate::menu::Runs> {
+pub(super) fn runs(doc: &Document, commands: &[&str]) -> io::Result<crate::menu::Runs> {
     let asked = doc.command_values(&format!("{}?commands={}", crate::menu::STATES, commands.join(",")))?;
     crate::menu::read_runs(&asked, commands)
 }

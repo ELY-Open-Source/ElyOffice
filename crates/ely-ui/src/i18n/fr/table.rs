@@ -139,6 +139,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("table.link.empty", "Saisissez une adresse de lien."),
     ("table.note.insert", "Note…"),
     ("table.note.delete", "Supprimer la note"),
+    ("table.note.show", "Afficher la note"),
+    ("table.note.hide", "Masquer la note"),
     ("table.note.title", "Note de cellule"),
     ("table.note.label", "Note"),
     ("table.note.apply", "Enregistrer"),

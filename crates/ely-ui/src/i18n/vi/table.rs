@@ -139,6 +139,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.link.empty", "Nhập địa chỉ liên kết."),
     ("table.note.insert", "Ghi chú…"),
     ("table.note.delete", "Xóa ghi chú"),
+    ("table.note.show", "Hiện ghi chú"),
+    ("table.note.hide", "Ẩn ghi chú"),
     ("table.note.title", "Ghi chú ô"),
     ("table.note.label", "Ghi chú"),
     ("table.note.apply", "Lưu"),

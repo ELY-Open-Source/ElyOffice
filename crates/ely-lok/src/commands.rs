@@ -51,6 +51,8 @@ pub enum Check {
     Undoable,
     /// As `Undoable`; a success without a step changes nothing.
     Changed,
+    /// As `Undoable`; one the kernel does not offer changes nothing.
+    Offered,
     /// The second value's style family then lists the first.
     Listed,
     /// The selected image then reports crop mode.

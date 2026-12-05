@@ -139,6 +139,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.link.empty", "リンクアドレスを入力してください。"),
     ("table.note.insert", "メモ…"),
     ("table.note.delete", "メモを削除"),
+    ("table.note.show", "メモを表示"),
+    ("table.note.hide", "メモを非表示"),
     ("table.note.title", "セルのメモ"),
     ("table.note.label", "メモ"),
     ("table.note.apply", "保存"),

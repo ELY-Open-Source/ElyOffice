@@ -22,6 +22,7 @@ mod dates;
 mod died;
 mod check;
 mod carry;
+mod shown_notes;
 mod shown_part;
 mod connectors;
 mod commands;

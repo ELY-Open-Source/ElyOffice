@@ -139,6 +139,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.link.empty", "링크 주소를 입력하세요."),
     ("table.note.insert", "메모…"),
     ("table.note.delete", "메모 삭제"),
+    ("table.note.show", "메모 표시"),
+    ("table.note.hide", "메모 숨기기"),
     ("table.note.title", "셀 메모"),
     ("table.note.label", "메모"),
     ("table.note.apply", "저장"),

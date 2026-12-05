@@ -203,6 +203,9 @@ fn run_checked(
     if command.check == Check::History && matches!(doc.kind(), 1 | 2) {
         return super::history::history(doc, command, args);
     }
+    if command.check == Check::Offered && !super::history::runs(doc, &[command.uno])?.allows(command.uno) {
+        return Err(io::Error::other(format!("{}{}: not offered now", ipc::NOTHING, command.id)));
+    }
     let history = format!("{}Count", command.uno);
     let before = if command.check == Check::History {
         let count = history_count(doc, &history)?;
@@ -230,7 +233,7 @@ fn run_checked(
             after if after + 1 == before => Ok(()),
             after => refuse(format!("{history} went {before} to {after}")),
         },
-        Check::Undoable => match new_steps(&undo_before, &undo_entries(doc)?) {
+        Check::Undoable | Check::Offered => match new_steps(&undo_before, &undo_entries(doc)?) {
             0 => refuse("the undo history did not move".into()),
             _ => Ok(()),
         },

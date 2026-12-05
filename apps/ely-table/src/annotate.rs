@@ -22,6 +22,8 @@ actions!(
         RemoveLink,
         InsertNote,
         DeleteNote,
+        ShowNote,
+        HideNote,
         GroupOutline,
         UngroupOutline,
         ShowOutline,
@@ -37,7 +39,7 @@ pub struct LinkFields {
 }
 
 /// Insert menu entries for hyperlinks and cell notes.
-pub fn insert_items(cx: &App) -> [MenuItem; 6] {
+pub fn insert_items(cx: &App) -> [MenuItem; 8] {
     let label = |key: &str| Book::text(cx, key, &[]);
     [
         MenuItem::separator(),
@@ -46,6 +48,8 @@ pub fn insert_items(cx: &App) -> [MenuItem; 6] {
         MenuItem::separator(),
         MenuItem::action(label("table.note.insert"), InsertNote),
         MenuItem::action(label("table.note.delete"), DeleteNote),
+        MenuItem::action(label("table.note.show"), ShowNote),
+        MenuItem::action(label("table.note.hide"), HideNote),
     ]
 }
 
@@ -68,6 +72,8 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
         .on_action(cx.listener(|book, _: &RemoveLink, _, cx| book.run_active("link.remove", &[], cx)))
         .on_action(cx.listener(|book, _: &InsertNote, window, cx| book.ask_note(window, cx)))
         .on_action(cx.listener(|book, _: &DeleteNote, _, cx| book.run_active("note.delete", &[], cx)))
+        .on_action(cx.listener(|book, _: &ShowNote, _, cx| book.run_active("note.show", &[], cx)))
+        .on_action(cx.listener(|book, _: &HideNote, _, cx| book.run_active("note.hide", &[], cx)))
         .on_action(cx.listener(|book, _: &GroupOutline, _, cx| book.outline("outline.group", cx)))
         .on_action(cx.listener(|book, _: &UngroupOutline, _, cx| book.outline("outline.ungroup", cx)))
         .on_action(cx.listener(|book, _: &ShowOutline, _, cx| book.run_active("outline.show", &[], cx)))

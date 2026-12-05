@@ -1,0 +1,22 @@
+From: Ely Office
+Subject: Calc LOK: Show Note works without tiled annotations
+
+Ely opens documents with LOK_FEATURE_NO_TILED_ANNOTATIONS and draws no
+Calc notes itself, so Show Note and Hide Note did nothing: the LOK
+guard in ScDocFunc::ShowNote returned before the caption moved (Ely
+R27.109, PR #172). The guard goes; a shown note's caption is drawn in
+the tiles as on the desktop, undo records it, and the file keeps it.
+
+--- a/sc/source/ui/docshell/docfunc.cxx
++++ b/sc/source/ui/docshell/docfunc.cxx
+@@ -1345,8 +1345,8 @@
+ {
+     ScDocument& rDoc = rDocShell.GetDocument();
+     ScPostIt* pNote = rDoc.GetNote( rPos );
+-    if( !pNote || (bShow == pNote->IsCaptionShown()) ||
+-        (comphelper::LibreOfficeKit::isActive() && !comphelper::LibreOfficeKit::isTiledAnnotations()) )
++    // Ely: shown notes draw in tiles, as on desktop.
++    if( !pNote || (bShow == pNote->IsCaptionShown()) )
+         return false;
+ 
+     // move the caption to internal or hidden layer and create undo action

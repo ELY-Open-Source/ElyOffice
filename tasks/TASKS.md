@@ -1958,7 +1958,10 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 1 轮打回（`tasks/reviews/R27.108-r1.md`）与修：① 拆分时第二格的文档起点即其滚动（冻结时仍为冻结范围加滚动），`lead` 统一 show、找到、范围、缩放与保持；拆分时两格各从原来显示处续，取消拆分时第二格的单元格不动。② 画面快照 `Seen` 带上拆分，图块未齐时点击按已画的拆分换算。③ `Split::active` 记最后点击的格，两格都见的单元格画在该格；`Axis` 带视图长，只在第一格可见的点画在第一格。测加：第二格滚回首行、两格都滚离后显示 A1、单元格画在点击的格
   - 第 2 轮打回（`tasks/reviews/R27.108-r2.md`）；顾问 (b)（采纳）：冻结时只有一格会滚，各处默认“会滚的就是第二格”，拆分后只有滚轮问了哪一格。只加两个原语：每轴目标格一处定（show 先看是否已在某格完整可见，否则动最后点击的格；范围取两格较远者；缩放锚指针所在格，第一格的起点随比例换算）；矩形整体投影 `Axis::span`（`screen_rect` 与填充柄都经它）。滚动条只管第二格、跨两格的选区只画一格、拖选自动滚动与参考线未核，记 decisions 为已知限制。测 `a_split_moves_only_the_pane_a_target_lacks`
   - 第 3 轮（`tasks/reviews/R27.108-r3.md`）不过，三轮用尽，标 [!]。① 整表蒙版误用单格投影、三格被裁：末轮后已修（蒙版改回跨格的 `tile_area_rect`，测断言蒙版盖满四格），未复审。未解决：② 行首在两格可见范围之前时填充柄投到上格；③ `show_found` 在命中已于上格可见时仍调下格滚动；另有 decisions 所记已知限制（滚动条只管第二格、跨格选区只画一格、拖选自动滚动与参考线未核）
-- [ ] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
+- [x] R27.109 ElyTable 显示与隐藏批注（R27.36 第 2 轮撤出，PR #172）：worker 关了图块批注，Calc 的 `ShowNote` 在 LOK 下即返回；要么开图块批注并画批注框，要么由 Ely 画；先定做法记 decisions，配带内核测试；文案交 writer
+  - 做（2026-12-05）：定做法（decisions 2026-12-05 R27.109）：内核补丁 0225 去掉 `ScDocFunc::ShowNote` 的 LOK 守卫，显示的批注框由 Calc 画进图块。新命令 `note.show`（`.uno:ShowNote`）、`note.hide`（`.uno:HideNote`），命令数 322→324；ElyTable“插入”菜单批注组加“显示批注”“隐藏批注”（writer 定八语 `table.note.show`、`table.note.hide`）。测：带内核 `a_shown_note_draws_its_box_and_hiding_takes_it_away`（显示后图块像素变、隐藏后复原）；ElyTable `a_note_shows_and_hides_in_one_step_and_stays_shown_in_xlsx`（一步撤销与重做、xlsx 往返仍显示、隐藏一步）；兼容文档改为 218 个补丁
+  - 第 1 轮打回（`tasks/reviews/R27.109-r1.md`）与修：新检查 `Check::Offered`：发命令前问内核此刻是否提供（`.uno:CommandStates`，补丁 0045），不提供即“未改动”（`ipc::NOTHING`，视图只记日志不报错），提供则须多一步撤销；`note.show`、`note.hide` 用它。测加：已显示再显示、已隐藏再隐藏皆为“未改动”
+  - 第 2 轮 PASS（`tasks/reviews/R27.109-r2.md`）
 - [x] R27.110 DOCX 导入：样式编号只靠 `w:lvl` 的 `w:pStyle` 连到样式（样式 numPr 不带 ilvl）时，内核把该样式的段落放在第 0 级，本条当时假定 Word 按连接的级别（未证实，见结论）（R27.95 第 1 轮查出）。原提议（已试并撤回，见下）：查 dmapper 取样式级别的路径（`GetListLevel`、列表表读 `w:pStyle`），照标准 17.9.23 由级别的 `pStyle` 定级别，修在补丁序列，配带内核测试
   - 扫描（20:14Z）：无新议题、新 PR 与报告者留言；开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
   - 扫描（12-04 00:25Z）：无新议题、新 PR 与报告者留言；开着的 PR #182 head 未变（e38da84d）；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999；Dependabot 警报 17、18 未立条，立 R27.116
@@ -2146,7 +2149,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [!] T19 批 A2：R27.85 #192 修订列表显示时间
 - [!] T20 批 C：R27.106 套用表格格式做成内核命令
 - [!] T21 批 C：R27.108 普通拆分窗格
-- [ ] T22 批 C：R27.109 显示与隐藏批注
+- [x] T22 批 C：R27.109 显示与隐藏批注
 - [ ] T23 R27.1 内核补丁写齐后，四台发布机的共享内核各重建一次
   - Omarchy（2026-12-04 19:00Z）：共享的 `engines/lo-src`（发布机 `~/ely-ci/ElyOffice/engines` 链到它）带 273 个文件的未入库改动（字体、Calc 输入行、init.cxx 等，前几个会话留下），不合补丁序列的任何前缀，`build-libreoffice.sh` 与发布门的 `apply-lo-patches.sh --check` 都会败。已备份为 Omarchy 上的 `.work/lo-src-leftover-20261204.diff`（本机，未入库） 并 `git stash push -u`（stash 名“leftover edits before B1 rebuild 2026-12-04”，可取回），树回钉住提交，经 `container.sh` 以全序列（0001–0220）重建（tmux `b1kernel`）。登录会话缺 docker 组，经 `sudo setpriv --groups 998,966` 运行
 - [ ] T24 R27.90 发布 0.1.19

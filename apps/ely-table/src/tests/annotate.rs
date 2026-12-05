@@ -93,3 +93,36 @@ fn links_notes_and_outlines_undo_once_and_survive_xlsx() {
     update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["A1"], cx));
     step(&mut cx, &book, &back, |book, cx| book.run_active("link.remove", &[], cx), HREF, false);
 }
+
+#[test]
+fn a_note_shows_and_hides_in_one_step_and_stays_shown_in_xlsx() {
+    const SHOWN: &str = "office:display=\"true\"";
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &book, |book, cx| book.new_blank(cx));
+    settle(&cx, |app| book.read(app).core.tabs.len() == 1);
+    fresh(&cx, &book);
+    let flat = dir.path().join("flat.fods");
+    update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["B1"], cx));
+    once(&mut cx, &book, &flat, |book, cx| book.run_active("comment.insert", &[NOTE], cx), NOTE);
+    update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["B1"], cx));
+    once(&mut cx, &book, &flat, |book, cx| book.run_active("note.show", &[], cx), SHOWN);
+    let xlsx = dir.path().join("shown.xlsx");
+    cx.update(|app| {
+        let book = book.read(app);
+        let mut worker = book.core.worker.lock().expect("the worker lock");
+        let tab = book.active_tab().expect("a tab");
+        tab.doc.save_as(&mut worker, &ely_lok::file_url(&xlsx), "xlsx").expect("the xlsx");
+    });
+    update(&mut cx, &book, |book, cx| book.open_asked(xlsx.clone(), cx));
+    settle(&cx, |app| book.read(app).core.tabs.len() == 2);
+    fresh(&cx, &book);
+    let back = dir.path().join("back.fods");
+    holds(&cx, &book, &back, SHOWN, true);
+    update(&mut cx, &book, |book, cx| book.run_active("cell.goto", &["B1"], cx));
+    step(&mut cx, &book, &back, |book, cx| book.run_active("note.hide", &[], cx), SHOWN, false);
+}

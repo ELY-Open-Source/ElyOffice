@@ -63,6 +63,9 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command("note.delete", ".uno:DeleteNote", &[], Check::Undoable),
+    // Calc offers each only when it would change the note.
+    command("note.show", ".uno:ShowNote", &[], Check::Offered),
+    command("note.hide", ".uno:HideNote", &[], Check::Offered),
     command(
         "comment.reply",
         ".uno:ReplyComment",

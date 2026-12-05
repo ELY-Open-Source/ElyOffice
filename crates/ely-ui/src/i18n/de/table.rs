@@ -138,6 +138,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.link.empty", "Linkadresse eingeben."),
     ("table.note.insert", "Notiz…"),
     ("table.note.delete", "Notiz löschen"),
+    ("table.note.show", "Notiz einblenden"),
+    ("table.note.hide", "Notiz ausblenden"),
     ("table.note.title", "Zellnotiz"),
     ("table.note.label", "Notiz"),
     ("table.note.apply", "Speichern"),
