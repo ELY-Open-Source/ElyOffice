@@ -27,7 +27,7 @@ packaging/source.sh dist        本提交的源码包、随包的 copyleft 上�
 scripts/mac-ready.sh 凭据名     Mac 发布前：`coreaudiod` 20 秒内答 `system_profiler SPAudioDataType`（停应时放媒体的测试会挂住），`notarytool` 读得到该公证凭据（登录钥匙串在本会话里锁着即读不到）；任一不行即说明原因与出路并失败（ci.sh 在 macOS 上构建前调）
 scripts/release-tests.sh         发布的门：建好两个 worker 并点名，严格模式跑 `cargo test --workspace`，再跑 vendor 下各 crate 自己的测试（`tests/scripts/vendor-tests.sh`，本平台的 gpui-pre 一行缺失或零测试即败；Linux 经 `dbus-run-session`）（ci.sh 打包前调）
 scripts/compatibility.py [--check]  写 docs/compatibility.md 的版本与内核两行；--check 不符即败（ci.sh、pr.yml）
-scripts/agent-text.py 会话记录的 glob  写 docs/agent-text.md 的盘点表：面向智能体的 Markdown、字节数、Claude Code 会话里 Read 的次数（递归读 jsonl）
+scripts/agent-text.py 会话记录的 glob | --check  写 docs/agent-text.md 的盘点表：入库 Markdown（去掉记录类目录）与组件库 AGENTS 三份副本、字节数、载入方式、Read 次数与点名次数（Bash、PowerShell、Grep、Glob 参数里的 .md 路径，按记录的 cwd 与真实根目录归档）；--check（check.sh 只对本仓库调用）核 agents.md 与 docs/standing.md 两张归类表的行段恰好覆盖工作区文件的每个内容行，standing 表的字节列与该行相符
 scripts/test-map.py            写 docs/test-map.md：PRD 每个编号的任务与其测试（pr.yml 核对与提交一致）
 scripts/lo-tarballs.sh lo-src     列出该 LibreOffice 构建所取的压缩包（名字、SHA-256、地址），由其 `Makefile.fetch` 得出
 packaging/macos/bundle.sh ely-doc debug    出 dist/ElyDoc.app（带图标、文档类型与该应用的 worker；worker 在辅助包 `Contents/Helpers/Ely Engine.app`，有自己的包标识；内核不在包内）

@@ -38,6 +38,7 @@ python3 "$here/tests/scripts/comments.py" "$root" || failed=1
 python3 "$here/tests/scripts/waits.py" "$root" || failed=1
 python3 "$here/tests/scripts/banners.py" "$root" || failed=1
 python3 "$here/tests/scripts/guides.py" "$root" || failed=1
+[ "$root" != "$here" ] || python3 "$here/scripts/agent-text.py" --check || failed=1
 bash "$here/tests/scripts/eol.sh" "$root" || failed=1
 [ "$failed" = 0 ] || exit 1
 echo "check: every rule holds"

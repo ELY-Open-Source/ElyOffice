@@ -11,7 +11,7 @@ fail() {
 }
 git init -q "$work"
 git -C "$work" config core.autocrlf false
-cp "$root/.gitattributes" "$work/"
+cp "$root/.gitattributes" "$root/clippy.toml" "$work/"
 lines() { mkdir -p "$(dirname "$work/$2")" && seq "$1" | sed 's/^/let a = 1; \/\/ /' >"$work/$2"; }
 check() {
   git -C "$work" add -A
@@ -83,8 +83,8 @@ origin=$loose/origin
 git init -q "$origin"
 git -C "$origin" config core.autocrlf false
 printf '// Short.\nlet a = 1;\n' >"$origin/a.rs"
-cp "$root/.gitattributes" "$origin/"
-git -C "$origin" add a.rs .gitattributes
+cp "$root/.gitattributes" "$root/clippy.toml" "$origin/"
+git -C "$origin" add a.rs .gitattributes clippy.toml
 git -C "$origin" -c user.name=test -c user.email=test@localhost -c commit.gpgsign=false commit -q -m one
 git clone -q "$origin" "$loose/clone"
 said=$(bash "$root/scripts/check.sh" "$loose/clone" 2>&1) || fail "a real clone failed: $said"
