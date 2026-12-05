@@ -16,7 +16,7 @@ Read 计自 726 份会话记录（jsonl，递归）。
 | `../Ely-GPUI-Components/AGENTS.md` | 5837 | 0 |
 | `CLAUDE.md` | 11 | 0 |
 | `PRD.md` | 79140 | 57 |
-| `agents.md` | 19604 | 10 |
+| `agents.md` | 19201 | 10 |
 | `docs/acceptance.md` | 110646 | 10 |
 | `docs/accessibility.md` | 17964 | 2 |
 | `docs/compatibility.md` | 18821 | 2 |
@@ -24,19 +24,19 @@ Read 计自 726 份会话记录（jsonl，递归）。
 | `docs/gaps.md` | 4846 | 0 |
 | `docs/help.md` | 43542 | 14 |
 | `docs/r-macros.md` | 7129 | 0 |
-| `docs/standing.md` | 37167 | 17 |
+| `docs/standing.md` | 37264 | 17 |
 | `docs/test-map.md` | 36399 | 0 |
 | `reference/Ely-GPUI-Components/AGENTS.md` | 5371 | 4 |
-| `scripts/README.md` | 12177 | 0 |
+| `scripts/README.md` | 12225 | 0 |
 | `site/video/bilibili-15s/AGENTS.md` | 6985 | 0 |
 | `site/video/bilibili-15s/CLAUDE.md` | 6985 | 0 |
 | `site/video/update-0.1.10/AGENTS.md` | 8626 | 0 |
 | `site/video/update-0.1.10/CLAUDE.md` | 8626 | 0 |
 | `site/video/update-0.1.12/AGENTS.md` | 8626 | 0 |
 | `site/video/update-0.1.12/CLAUDE.md` | 8626 | 0 |
-| `tasks/TASKS.md` | 1758840 | 163 |
+| `tasks/TASKS.md` | 1759339 | 163 |
 | `tests/fixtures/README.md` | 9833 | 0 |
-| `tests/scripts/README.md` | 37572 | 0 |
+| `tests/scripts/README.md` | 38113 | 0 |
 
 Read 为 0：`../Ely-GPUI-Components/AGENTS.md`、`CLAUDE.md`、`docs/gaps.md`、`docs/r-macros.md`、`docs/test-map.md`、`scripts/README.md`、`site/video/bilibili-15s/AGENTS.md`、`site/video/bilibili-15s/CLAUDE.md`、`site/video/update-0.1.10/AGENTS.md`、`site/video/update-0.1.10/CLAUDE.md`、`site/video/update-0.1.12/AGENTS.md`、`site/video/update-0.1.12/CLAUDE.md`、`tests/fixtures/README.md`、`tests/scripts/README.md`。
 <!-- /agent-text:inventory -->
@@ -56,7 +56,7 @@ Read 为 0：`../Ely-GPUI-Components/AGENTS.md`、`CLAUDE.md`、`docs/gaps.md`�
 | 42–62 | 组件库 pin 与“需要什么用哪个名字” | 判断；pin 复述 `Cargo.toml` | 名字由 `tests/scripts/agents_md.py` 核对（要旁边的检出，CI 不跑）；消融定 |
 | 64–89 | 组件库缺什么、在哪建 | 复述 | `docs/gaps.md`；删 |
 | 91–93 | gpui 规则的出处 | 复述 | 组件库 `AGENTS.md`；删 |
-| 95 | 启动接 `Assets`、先 `init` | 机制 | 每个应用的 `main` 经 `ely_ui::run`；转检查 |
+| 95 | 启动接 `Assets`、先 `init` | 机制 | `clippy.toml` 禁七个自起 gpui 的入口，只许 `ely-ui` 的 run.rs、pick.rs（文件选择器）与启动测试各起一处；`guides.py` 守 allow 旁路；已删 |
 | 96 | 首帧 `set_mode_now`，之后 `set_mode` | 判断 | 消融定 |
 | 97 | 根元素 `FocusScope`、`.root()`、聚焦其句柄 | 判断 | 消融定 |
 | 98 | 渲染外改状态调 `notify`；绘制中改再 `request_animation_frame`；不轮询 | 判断 | 消融定 |

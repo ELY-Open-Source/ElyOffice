@@ -1,0 +1,10 @@
+# Apps start through ely_ui::run; gated entries may be absent.
+disallowed-methods = [
+  { path = "gpui_platform::application", reason = "start through ely_ui::run" },
+  { path = "gpui_platform::headless", reason = "start through ely_ui::run" },
+  { path = "gpui_platform::linux", reason = "start through ely_ui::run", allow-invalid = true },
+  { path = "gpui_platform::application_with_web_backend", reason = "start through ely_ui::run", allow-invalid = true },
+  { path = "gpui_platform::single_threaded_web", reason = "start through ely_ui::run", allow-invalid = true },
+  { path = "gpui::Application::with_platform", reason = "start through ely_ui::run" },
+  { path = "gpui::Application::new_inaccessible", reason = "start through ely_ui::run" },
+]

@@ -14,6 +14,7 @@ fn main() {
     match std::env::var(CHILD).as_deref() {
         Ok("launch") => {
             boot();
+            #[allow(clippy::disallowed_methods)] // a renderer fault, as started
             gpui_platform::application().run(|_| panic!("fault: renderer"));
         }
         Ok("late") => {

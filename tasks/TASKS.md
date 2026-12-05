@@ -2162,9 +2162,15 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [!] T28 审计面向智能体的文本（用户 2026-12-04 定）：盘点 agents.md、CLAUDE.md、docs/standing.md、tasks/TASKS.md 及其所指文档与字节数；逐条陈述归为“复述代码”“可机制化”“判断”；附历次会话的 Read 次数（`scripts/agent-text.py` 递归读会话记录写出）；结果写 `docs/agent-text.md`
   - 第 1、2 轮打回（`tasks/reviews/T28-r1.md`、`T28-r2.md`）：漏列文件、计数含 Edit、检查覆盖写宽、归类太粗；漏嵌套记录、串档。顾问 (b) 发出后逾 14 分钟无回报，自定：清单与数字改由 `scripts/agent-text.py` 生成，归类按 `agents.md` 行号覆盖 1–172 行
   - 第 3 轮（`tasks/reviews/T28-r3.md`）不过，三轮用尽，标 [!]。末轮后已修，未复审：生成器找不到记录即失败、路径不分大小写、表下“Read 为 0”一句由生成器写出、字节数于提交前重生成；补三条漏归类与批次上限相抵（5 对 6，以 `agents.md` 为准）。本机会话记录随时间清理（902 份降到 726 份），各次重跑的样本不同
-- [ ] T29 可机制化的规则移入检查，删对应文字：应用与 crate 不用 `on_window_should_close`；每个应用的 main 经 `ely_ui::run`；`packaging/types.tsv` 不含 LibreOffice；推到 main 的提交无署名行；进 `scripts/check.sh` 或 `pr.yml`，配脚本测试
+  - 顾问 (b) 第 2 轮的判断在 [!] 之后才到（2026-12-05），未做，T30 前补：清单改按 `git ls-files '*.md'` 减去记录类目录，加组件库 AGENTS 三份副本分列；计数加“其他触及”（Grep 与 Bash 命令里出现的路径），两列皆 0 才算未打开；路径小写比对、`.work` 下副本按其内部仓库根归档；行覆盖由脚本核；`docs/standing.md` 28 条逐条归类。T32 的删文只依据补后的计数
+- [!] T29 可机制化的规则移入检查，删对应文字：应用与 crate 不用 `on_window_should_close`；每个应用的 main 经 `ely_ui::run`；`packaging/types.tsv` 不含 LibreOffice；推到 main 的提交无署名行；进 `scripts/check.sh` 或 `pr.yml`，配脚本测试
+  - 做（2026-12-05）：`tests/scripts/guides.py`（check.sh 调用）拒 `on_window_should_close`、不经 `ely_ui::run` 的应用 `main`、含 LibreOffice 的 `packaging/types.tsv`；`tests/scripts/attribution.py` 拒署名行，`pr.yml` 以比较 API 取推送或 PR 的提交喂它；`tests/scripts/guides-rules.sh` 逐条造破坏样例（进 `pr.yml` 的 Release rules）。`agents.md` 删启动与关窗两条、署名行与 LibreOffice 两句；`docs/standing.md` 两处改为指向检查
+  - 第 1、2 轮打回（`tasks/reviews/T29-r1.md`、`T29-r2.md`）：权限、分页、空输入已修；启动检查以正则取 `fn main` 体，误判合法 Rust。顾问 (b)（采纳）：规则本意是“别处不得自起 gpui 应用”，交给 lint：根 `clippy.toml` 的 `disallowed-methods` 禁 `gpui_platform` 的 application、headless、linux、application_with_web_backend、single_threaded_web 与 `gpui::Application` 的 with_platform、new_inaccessible（后三个平台门控，`allow-invalid`）；`ely-ui` 的 run.rs、pick.rs、tests/startup_panic.rs 各一处 `#[allow]`；`guides.py` 改为守 allow 只在这三处、`clippy.toml` 含七个入口。验证：在 `ely-ui` 临时加 `gpui_platform::headless()` 的调用，`cargo clippy -p ely-ui -- -D warnings` 报 “use of a disallowed method”，已复原；整个工作区 clippy 无告警
+  - 第 3 轮（`tasks/reviews/T29-r3.md`）不过，三轮用尽，标 [!]。末轮后已修，未复审：`guides.py` 以 `tomllib` 读 `clippy.toml`（注释掉的条目即缺）；三个起点文件各只许一处 `disallowed_methods`，别处一处也不许；任何文件 `allow`、`expect` 整组 `clippy::all`、`clippy::style` 即败；`docs/agent-text.md` 改写为 run.rs、pick.rs 与启动测试三处起。未验证：标准 Cargo 的 clippy 是否同样读根目录的 `clippy.toml`（本机只跑了 huacnlee/cargo）
 - [ ] T30 消融的预登记：两个真实任务，一个在 ElyMail 引擎、一个在 gpui 界面（考到 gpui 规则），题面给定接口，探针只测行为，评分标准、精简规则（大集中位数不高出小集 2 分即弃大集），写进 `docs/agent-text.md` 后再跑
 - [ ] T31 消融运行：A 全文、B 只领域、C 最简根指令，每条件每任务 3 次，各在 `.work/ablation/`（本机，未入库）以 `git archive` 导出父提交（无历史、去掉探针测试），隔开用户级 CLAUDE.md、记忆与技能，以 `claude -p` 串行跑，产物不并回主检出；记录打开了哪些文件；去掉分支、SHA、说明后由未审过原提交的独立模型与探针测试盲评
 - [ ] T32 报告评分卡与从未打开的文档；删未过精简规则的文本；反复出现的失败转为检查或测试
-- [ ] T33 Cindy 自动化：每 4 小时扫描新 PR、新议题、用户与报告者的回复、main 的 CI、gpui 与组件库版本是否跟上游，新的进本文件最后一节，修完即回复并关闭；先退役两条 Lody 定时任务，改 docs/standing.md 的执行者行
-- [ ] T34 Cindy 自动化：纽约时间周五 12:00 冻结本节，修完即构建并发当前版本加 1，发布后续修
+- [x] T33 Cindy 自动化：每 4 小时扫描新 PR、新议题、用户与报告者的回复、main 的 CI、gpui 与组件库版本是否跟上游，新的进本文件最后一节，修完即回复并关闭；先退役两条 Lody 定时任务，改 docs/standing.md 的执行者行
+  - 做（2026-12-05，用户催办）：Cindy 自动化 `14d44d6d`“ElyOffice 每 4 小时扫描议题与 PR”，cron `17 */4 * * *`（America/New_York），绑定本会话；提示词含新 PR、新议题、报告者与用户的回复、等回复条目、main 的 CI、gpui-pre 与组件库版本、一批至多 6 条、修完回复并关闭、测试机端口。Amp 与 Lody 的自动化已由用户停掉；standing 与 agents 的执行者行已改
+- [x] T34 Cindy 自动化：纽约时间周五 12:00 冻结本节，修完即构建并发当前版本加 1，发布后续修
+  - 做（2026-12-05，用户催办）：Cindy 自动化 `a52a9b2c`“ElyOffice 周五冻结与发布”，cron `0 12 * * 5`（America/New_York），绑定本会话；提示词含冻结、修完、四台发布机共享内核、CI 全绿、版本加 1、发布门与视频、发布后建新节

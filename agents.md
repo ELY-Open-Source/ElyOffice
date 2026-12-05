@@ -92,7 +92,6 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 
 取自组件库的 `AGENTS.md`、`src/lib.rs` 与 `examples/docs/hello.rs`，应用必须遵守。
 
-- 启动：`gpui_platform::application().with_assets(Assets).run(..)`，闭包里先调 `ely_gpui_component::init(cx)`。没接 `Assets` 会 panic。
 - 首帧用 `Theme::set_mode_now`。之后 `Theme::set_mode` 渐变。
 - 根元素包进 `FocusScope`，调 `.root()`，聚焦它的句柄。
 - 渲染之外改了状态，调 `cx.notify()`。绘制中改的，再调 `window.request_animation_frame()`。不用 `request_animation_frame` 轮询布局。
@@ -101,7 +100,6 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 - 可按压的元素都是 Tab 停靠点：`tab_index(0)` 加 `focus_ring`。`hover()` 需要元素 id。
 - 动效时长取 `motion::duration()`，它遵守减少动效。重复动画在减少动效下静止。动画只包住移动的部分：动画 id 传给子孙，换 id 会重建它们的焦点与拖动状态。
 - 文本框是 `forms::TextInput` 实体。文案走 `i18n::I18n`，缺键即失败。
-- 关窗前的询问经组件库 `shell::guard_close`，不直接用 `on_window_should_close`：后者只交给系统，标题栏自绘的关闭（Windows、Linux）会绕过它。
 - 可复用组件内的 id 带上属主的 id。`uniform_list` 的行设 `w_full`。盖在内容上的层按需用 `block_mouse_except_scroll`。
 
 ## 规则
@@ -147,7 +145,7 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - 上游：LibreOffice 26.2.6、MuPDF 1.28.5、Git 2.56.0 加 git-lfs 3.8.0、`gpui-pre` =0.3.15，以 `scripts/fetch-references.sh` 为准；组件库跟随其 main，修复在组件库仓库里做并推上去，再改 pin。
 - 仓库与发布：GitHub 组织 ELY-Open-Source。推 `v*` 标签即由 `release.yml` 的四个任务（macOS arm64、Intel，Windows，Linux x86_64，Linux 与 Windows 都不出 arm64，用户 2026-11-16 定）在自托管机器上以 `scripts/ci.sh` 构建并上传；cargo 不是 huacnlee/cargo 即不建；`ci.sh` 先过门（更新日志只许新功能与修复、发布记录、基准记录、该提交的 `pr.yml`、`release-tests.sh`），不过即不建；各端都上传并核对后才设为最新。新的 LibreOffice 补丁须先在各机的共享引擎（`ELY_SHARE`）上重建。
 - 构建一律用 [huacnlee/cargo](https://huacnlee.github.io/cargo/)；带内核的单测须设 `ELY_LOK_WORKER`、`ELY_PDF_WORKER`，`cargo check` 与 clippy 须设 `CARGO_CHECK_SHARED_DEPS=0`；PR 的机器（GitHub 托管）是标准 Cargo，脚本两者都得过。
-- Git：main 的历史不改写；提交签名，不写任何署名行。
+- Git：main 的历史不改写；提交签名。
 - 许可：自有代码 MIT；随包引擎照各自的许可，Linux 包的许可字段取 `packaging/apps.tsv`。
 - macOS 发布以 Developer ID 签名并公证，缺即失败，不出未公证的包。
 - 首批发布 ElyDoc、ElyTable、ElyShow、ElyPDF、ElyMail、ElyTree、ElyMark；ElyAgent 第二批，加进同一个包；用户 2026-11-19 定先不做，C15 暂缓到用户重开。
@@ -155,7 +153,7 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - 常驻引擎：登录后每个已装的文档应用常驻一个已过自检的空闲引擎，三端都做，不给开关；按物理内存少留或不留；空闲不占 CPU（Windows 上系统库的定时上报除外）；不在时应用自己起。
 - 横幅：只留 ElyDoc 的字体缺失；其余信息去状态栏、出后果时的对话框、错误页或 toast。
 - 数据只在 `ely_platform::data_dir` 给出的目录；用户文档永不碰；卸载先问；数据文件夹可在设置“存储”里换。
-- 文件类型与 URL 方案只写在 `packaging/types.tsv`，只进“打开方式”，从不设为默认。“打开方式”里不得出现 LibreOffice，任何脚本都不挂载 LibreOffice 镜像。
+- 文件类型与 URL 方案只写在 `packaging/types.tsv`，只进“打开方式”，从不设为默认。任何脚本都不挂载 LibreOffice 镜像。
 - 语言：英文、简体中文、西班牙语、法语、德语、日语、韩语、越南语，每个应用各语言都全，缺键即失败，不以英文补；英文、中文以外的六种标“预览”。内核界面固定英文，其固定文字由 Ely 按界面语言重写。ElyTable 公式为 Excel A1、数字按 en-US；拼写词典只随英文。
 - 外观：Doc、Table、Show、PDF 的页面照文件原色，只有四周的界面随深浅色；邮件正文、Mark、Agent 随深浅色。深色底 `#252525`，不用纯黑；设置可选六套主题（默认 Ely，其余深色底不深于 `#252525`），作用于所有应用或只本应用。主题为 Ely 时有 Omarchy 即随 Omarchy，选了别的主题即不随。放映时盖在幻灯片上的记分牌、倒计时与激光点（与编辑器里它们的预览）属放映画面，固定用组件库的深色调色板，不随主题与 Omarchy。
 - 性能：八个应用都不许卡顿（120 FPS 手感，potato computer 也要流畅），输入延迟与帧时间实测验收；界面线程不等内核、不持 worker 锁，空闲不做事；保存与恢复点给键入让路。
@@ -168,5 +166,5 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - ElyMail：IMAP 与 POP3 由引擎自写，SMTP 用 mail-send；Microsoft 走 OAuth，客户端 ID 构建时注入（本机 `cred.txt`，CI 为组织机密）；发布构建（`scripts/ci.sh`）缺即失败，本机与 PR 构建缺时不注入，Microsoft 登录不可用；Gmail 与 iCloud 走应用专用密码，QQ 邮箱、163 邮箱、126 邮箱走授权码。网络随系统代理。
 - ElyAgent 以 Rust 依赖直接嵌入 Kigi CLI，不用 ACP。
 - 合并前：`pr.yml` 在每个 PR 与 main 的推送上跑 check.sh、deny.sh、panics.py、整个工作区的 clippy（告警即败）、官网的单测与不需引擎的测试；PR 从不上自托管机器，带引擎的全部测试是发布的门。
-- 审查：每条任务经主会话同目录的常驻 Lody 会话 reviewer（本机变体）审，至多三轮；第二次打回先问 advisor；同类条目（同组的议题、待合的 PR，一批至多 6 个）先全部改完，再合跑一次测试、合送一次审查（审查逐条给结论）；文案由 writer 写（用户 2026-12-01 定，前为 Lody）。
+- 审查：每条任务经 Cindy 团队的常驻 Worker reviewer 审（advisor、writer 同为 Worker，项目原目录、只读；用户 2026-12-04 定，前为 Lody），至多三轮；第二次打回先问 advisor；同类条目（同组的议题、待合的 PR，一批至多 6 个）先全部改完，再合跑一次测试、合送一次审查（审查逐条给结论）；文案由 writer 写（用户 2026-12-01 定，前为 Lody）。
 - 定时扫描与每周发布：每四小时扫描新 PR、新议题、报告者与维护者的回复、main 的 CI 与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节，扫完即修；纽约时间周五 12:00 冻结该节（不再加新条，阻塞只写成发布条下的待办，CI 未绿即挡发布），本节全部修完即发当前版本加 1，发布与验收后才建新节、扫描续修，带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。

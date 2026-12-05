@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The project's rules: length, guide, comments, banners, line endings.
+# The project's rules: length, guide, comments, banners, guides, line endings.
 set -euo pipefail
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -37,6 +37,7 @@ fi
 python3 "$here/tests/scripts/comments.py" "$root" || failed=1
 python3 "$here/tests/scripts/waits.py" "$root" || failed=1
 python3 "$here/tests/scripts/banners.py" "$root" || failed=1
+python3 "$here/tests/scripts/guides.py" "$root" || failed=1
 bash "$here/tests/scripts/eol.sh" "$root" || failed=1
 [ "$failed" = 0 ] || exit 1
 echo "check: every rule holds"

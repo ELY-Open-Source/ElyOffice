@@ -62,6 +62,7 @@ pub fn run<V: Render>(
     startup::no_window_restore();
     early(app, &launch.files);
     let smoke = Smoke::from_env();
+    #[allow(clippy::disallowed_methods)] // the one start
     let application = gpui_platform::application().with_assets(Assets);
     let handed = crate::opening::listen(app, &application, launch.files, door).unwrap_or_else(|error| startup::fail(app, &format!("the door for other copies did not open: {error}")));
     // The Dock icon brings back a window the tray kept.

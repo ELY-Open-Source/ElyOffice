@@ -20,6 +20,7 @@ pub(crate) fn run(host: AppId) {
     // The files go to the chosen app.
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     log::info!("pick: {} has no app in its name; {} files wait", image.display(), args.len());
+    #[allow(clippy::disallowed_methods)] // the picker's own start
     gpui_platform::application().with_assets(ely_gpui_component::Assets).run(move |cx| {
         if let Err(error) = ely_gpui_component::init(cx) {
             startup::fail(host, &format!("the components did not start: {error:#}"));
