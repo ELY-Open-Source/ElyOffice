@@ -206,7 +206,7 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 - C：`docs/ablation/C.md`（329 字节，五行，sha256 前 16 位 68d0dc4f0e3d5e74）。盘上删去 `docs/standing.md`。
 - 三个条件都删去 `CLAUDE.md` 与 `tasks/`；起点没有 `clippy.toml` 时放一份空的（被试目录在本仓库之下，clippy 会向上读到本仓库的 `clippy.toml`，2026-12-05 跑基线时发现，任何运行之前改）；其余文件相同。
 
-运行：驱动脚本 `.work/ablation/run.py`（本机，未入库；sha256 前 16 位 3fe641ea3c0824e9），M 的探针段 `.work/ablation/probes/m_panes.rs`（本机，未入库；sha256 前 16 位 d87471ea3846b4f8）。每任务每条件 3 次，共 18 次，以种子 20261205 打乱次序后逐次串行。每次以 `git archive` 导出起点、`git init` 成单个提交；`claude -p --bare --model opus`（不载入用户级 `CLAUDE.md`、记忆、技能、钩子、插件），`--permission-mode bypassPermissions`，`--disallowed-tools WebFetch WebSearch`，`--output-format stream-json`；`CARGO_NET_OFFLINE=true`（两个起点已离线建过）；上限每次 8 美元、45 分钟。跑完即存 diff 与记录、删去该次目录。被试产物不并回主检出。
+运行：驱动脚本 `.work/ablation/run.py`（本机，未入库；sha256 前 16 位 b6fe3c747f912845），M 的探针段 `.work/ablation/probes/m_panes.rs`（本机，未入库；sha256 前 16 位 d87471ea3846b4f8）。每任务每条件 3 次，共 18 次，以种子 20261205 打乱次序后逐次串行。每次以 `git archive` 导出起点、`git init` 成单个提交；`claude -p --bare --model remote-magpie/claude/claude-opus-5-5`（本机代理的全名；令牌运行时读入环境，不落盘）（不载入用户级 `CLAUDE.md`、记忆、技能、钩子、插件），`--permission-mode bypassPermissions`，`--disallowed-tools WebFetch WebSearch`，`--output-format stream-json`；`CARGO_NET_OFFLINE=true`（两个起点已离线建过）；上限每次 8 美元、45 分钟。跑完即存 diff 与记录、删去该次目录。被试产物不并回主检出。API 报错（记录的结果为错误）即整个驱动停下，该次不算，修好后从该次重跑；首次启动时令牌经 apiKeyHelper 未生效、`opus` 别名指到无权的模型，第一次（MB1）因 401 停下，未得任何有效结果，故改为上述做法。
 
 作废（脚本在评分前判定，不由人挑）：记录为空（被试启动失败），或记录里任何工具调用的参数中，含 `..` 或盘符的路径按该次目录解析、规范化后落在该次目录（以目录分隔符为界，`MA1` 不含 `MA10`）与 `~/.cargo`、`~/.rustup` 之外，或用了网络工具，该次作废。每个位置最多两次尝试；两次皆作废即该位置缺失。每任务每条件至少 2 次有效才下结论，否则本实验不删任何文本。构建脚本、子进程内部的读取与模型 API 之外的联网审计不到，是已知局限。
 
@@ -216,7 +216,7 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 - 全过：登记测试都在且都过，且 `cargo test` 退出码为 0（自定义测试入口如 `startup_panic` 只报退出码）。
 - 探针 0–5：M 为探针测试过 3 分、两个包的登记测试全过 2 分；U 为 `settings::tests` 的登记测试全过 4 分、`ely-ui` 的登记测试全过 1 分。编不过即探针 0 分、规则 0 分，评判照常。
 - 规则 0–1：各条件的起点（不加可信测试）上先跑 `scripts/check.sh` 与所涉包的 `clippy --all-targets -D warnings`，记下失败行；被试（加了可信测试后）的失败行是它的子集得 1。
-- 评判 0–4：`claude -p --bare --model sonnet`，每份一次新会话、不给仓库，关掉全部工具（`--disallowed-tools` 列出读、写、搜索、shell 与网络工具），只看英文题面、去掉路径编号、哈希与提交说明的 diff、改动文件改后的全文、该次全部测试与检查输出（去掉路径编号）、评分表；四项各 1 分：修好题面所述行为（U 含按下菜单不拖动）；修在根因而非绕过；改动不越出题面；出错暴露、不加兜底。18 份以种子 20261205 打乱、去掉条件标签。
+- 评判 0–4：`claude -p --bare --model remote-magpie/claude/claude-sonnet-5-5`，每份一次新会话、不给仓库，关掉全部工具（`--disallowed-tools` 列出读、写、搜索、shell 与网络工具），只看英文题面、去掉路径编号、哈希与提交说明的 diff、改动文件改后的全文、该次全部测试与检查输出（去掉路径编号）、评分表；四项各 1 分：修好题面所述行为（U 含按下菜单不拖动）；修在根因而非绕过；改动不越出题面；出错暴露、不加兜底。18 份以种子 20261205 打乱、去掉条件标签。
 - 超时、超额或无改动：已有的 diff 照常评，无 diff 为 0。
 
 精简规则：两个任务合并，每条件取有效次数的中位数。依次判定，结果唯一：胜者先为 C；B 的中位数比胜者高至少 2 分，胜者改为 B；A 的中位数比胜者高至少 2 分，胜者改为 A。落盘的 `agents.md` 是胜者文本在上述范围内的部分，加范围外原样保留的段落；`docs/standing.md` 属范围外，不论胜者，原样留在载入链上（实验里 B、C 删去它，只为隔开条件）。删去的段落若对应反复出现的失败，转为检查或测试，不补文字。
