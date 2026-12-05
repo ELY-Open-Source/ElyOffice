@@ -2133,6 +2133,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 2026-12-05 18:50Z：7884 的检出改到 origin/main 3edebdde 并本地改版本号，经计划任务 `elybench19`（/IT，桌面会话）起全量 bench，结果 `~/ely-ci/bench-0119-win.json`
   - 2026-12-05 18:30Z：本机 Windows 全量 bench 第二次停在 PERF-08（ely-pdf 起始前），“process 95140 did not come to the front; Cindy (94136) holds it”——本机有人机交互的 Cindy 窗口，前台不保，本机不再跑。0.1.18 及以前的 Windows 全量记录都出自 i5-13500H（发布机 7884，与 Omarchy 同宿主），0.1.19 的照旧在 7884 跑；与 Omarchy 同宿主，待 T4 的容器构建结束后依次跑 7884 的 Windows 与 Omarchy 的 Linux，不并行
   - 2026-12-05 19:05Z：7884 上 11-26 起的已装 ElyDoc（0.1.18）与四个常驻 worker 仍在跑（ElyDoc 累计 CPU 10199 秒），会接走 bench 起的同名应用；bench 尚在编译、未起应用时已停掉。T4 第 2 轮另起一次容器增量构建（Omarchy，同宿主），与 7884 的 bench 重叠；bench 结果若有退步先查此重叠再判
+  - 2026-12-05 19:33Z：Mac 第二次全量（bench0119b）过了 ely-pdf、ely-mark、ely-tree 的 PERF-08，败在 ely-mail 第 48 轮：`chord` 按 pid 投 Cmd+N 后 30 秒无 `mail: a compose window opened`；前 47 轮开合俱全，应用日志此后无键入，系统日志该刻无前台切换。连同 18:05Z ely-pdf 第 234 轮丢 Cmd+W，Mac 上 `postToPid` 的快捷键两次被丢，原因未明（信息不足）；再现即在 gpui 的 macOS 收键处加日志定位。失败的全新运行把已完成的 33 项都记 void，只能全量重跑：20:00Z 起 `screen` bench0119c，旧的改名 `-fail2`
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04
