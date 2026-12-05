@@ -2152,6 +2152,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] T22 批 C：R27.109 显示与隐藏批注
 - [ ] T23 R27.1 内核补丁写齐后，四台发布机的共享内核各重建一次
   - Omarchy（2026-12-04 19:00Z）：共享的 `engines/lo-src`（发布机 `~/ely-ci/ElyOffice/engines` 链到它）带 273 个文件的未入库改动（字体、Calc 输入行、init.cxx 等，前几个会话留下），不合补丁序列的任何前缀，`build-libreoffice.sh` 与发布门的 `apply-lo-patches.sh --check` 都会败。已备份为 Omarchy 上的 `.work/lo-src-leftover-20261204.diff`（本机，未入库） 并 `git stash push -u`（stash 名“leftover edits before B1 rebuild 2026-12-04”，可取回），树回钉住提交，经 `container.sh` 以全序列（0001–0220）重建（tmux `b1kernel`）。登录会话缺 docker 组，经 `sudo setpriv --groups 998,966` 运行
+  - 2026-12-05 02:50Z（全序列 0001–0225，218 个）：Omarchy 共享树 `~/Documents/Github/ElyOffice/engines`：检出原在本地的 A2 旧提交（5 个，与 main 上重写后的同内容，已 `git bundle` 备份到其 `.work/omarchy-a2-local-20261205.bundle`）后重置到 origin/main；`lo-src` 先反打旧 0222、0221，docuno.cxx 一行注释对齐 0220 的终稿，再补 0221–0225，`--check` 过；经 `container.sh`（`sudo setpriv --groups 998,966`，`HOME` 显式传入）在 tmux `kernel0225` 重建，日志 `engines/lo-build-0225.log`。Mac（6632）共享树 `~/ely-share/engines`（`~/ely-ci/ElyOffice/engines` 链到它）：反打旧 0224、快进到 main、补新 0224 与 0225，`--check` 过，后台重建，日志 `~/ely-ci/kernel-0225.log`。本机 Windows 已带 0225 建成（ely-kernel-id 6a9bf5ab）。[!] Windows 发布机（runner `elysia-windows`，SSH 7877）拒绝连接（“Connection closed”），其共享内核未能重建；外部阻塞，待其 SSH 恢复
 - [ ] T24 R27.90 发布 0.1.19
 - [ ] T25 R27.91 验收表与顾问 (d) 终审
 - [x] T26 批 A1：R27.131 新主线程、Worker 与定时任务的记录，一批至多 6 条（16:53Z 立条，随 A1 第 2 轮送审）
