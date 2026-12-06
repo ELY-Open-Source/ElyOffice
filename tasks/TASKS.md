@@ -2283,3 +2283,5 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [x] T34 Cindy 自动化：纽约时间周五 12:00 冻结本节，修完即构建并发当前版本加 1，发布后续修
   - 做（2026-12-05，用户催办）：Cindy 自动化 `a52a9b2c`“ElyOffice 周五冻结与发布”，cron `0 12 * * 5`（America/New_York），绑定本会话；提示词含冻结、修完、四台发布机共享内核、CI 全绿、版本加 1、发布门与视频、发布后建新节
   - 2026-12-05 16:30Z：两条自动化已不在（`schedule_list` 无），重建并绑定新主会话：扫描 `a68ff570`（`17 */4 * * *`，静默空转）、冻结与发布 `7d795834`（`0 12 * * 5`）；提示词写明 R27 冻结中、0.1.19 修完即发；standing 的 ID 同改。同时重建三个 Worker（新 team）
+- [x] T35 单文件上限改为 1000 行（用户 2026-12-05 定）：`agents.md` 规则 5、`scripts/check.sh`、`tests/scripts/check-rules.sh`（边界 1000 过、1001 败）、`docs/agent-text.md` 同改，decisions 记一条；`check-rules.sh` 与 `check.sh` 过
+- [x] T36 清理闲置 worktree（2026-12-05）：`git worktree list` 只有主检出，`prune` 无可删；删已并入 main 的本地分支 45 个；未并入的 `r15-43-backup`、`worktree-wf_2ce1fd96-8be-5` 留着（删即丢提交）；`.work` 下 2026-12-01 前的 674 个审查副本与草稿删去，留 `ablation`、`Ely-GPUI-Components` 与 12 月的；`.work/desktop-lane/soak-tmp` 属他人、拒删，须管理员 `takeown`；`worktree-leftovers-20261204` 是旧线未入库改动的备份，留

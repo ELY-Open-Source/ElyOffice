@@ -21,10 +21,10 @@ git -C "$root" ls-files -z -- '*.rs' '*.c' '*.h' '*.sh' '*.py' '*.ts' '*.tsx' '*
   '*.swift' '*.nsi' '*.ps1' '*.html' ':(exclude,glob)**/vendor/**' ':!reference' ':!patches' >"$list"
 failed=0
 # awk counts an unterminated last line; wc -l does not.
-long=$(cd "$root" && xargs -0 awk 'FNR == 1 && NR > 1 && n > 500 {print name ": " n " lines"}
-  {name = FILENAME; n = FNR} END {if (n > 500) print name ": " n " lines"}' <"$list")
+long=$(cd "$root" && xargs -0 awk 'FNR == 1 && NR > 1 && n > 1000 {print name ": " n " lines"}
+  {name = FILENAME; n = FNR} END {if (n > 1000) print name ": " n " lines"}' <"$list")
 if [ -n "$long" ]; then
-  echo "FAIL: files over 500 lines:"
+  echo "FAIL: files over 1000 lines:"
   echo "$long"
   failed=1
 fi
