@@ -1,6 +1,7 @@
 //! The proxy the system names, for mail and web (#35).
 
-use std::{fmt, io};
+#[cfg(any(windows, test))]
+use std::io;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use tokio::{
@@ -67,10 +68,12 @@ pub(crate) fn for_host(host: &str) -> Result<Option<Route>> {
 }
 
 /// A system setting that failed to read.
-fn unread(from: &str, detail: impl fmt::Display) -> Error {
+#[cfg(any(windows, target_os = "macos", test))]
+fn unread(from: &str, detail: impl std::fmt::Display) -> Error {
     Error::Proxy(ProxyFault::Unread { from: from.into(), detail: detail.to_string() })
 }
 
+#[cfg(any(windows, target_os = "macos", test))]
 fn no_proxy(from: &str) -> Error {
     Error::Proxy(ProxyFault::NoProxy { from: from.into() })
 }
