@@ -5,8 +5,31 @@ Ely inserts "3 / 12" into the footer through .uno:JumpToFooter
 (Ely R27.87, #194). From inside the footer the command jumps out to
 the end of the page, so a client already typing in the footer sent
 its fields into the body. In LOK a cursor already in the footer now
-stays there.
+stays there. A client deciding whether to add a footer first read
+the page style's state, which can lag behind the cursor's page, so
+an existing footer was replaced or the fields went into the body.
+In LOK the command now turns on the footer of the cursor's own page
+style when it has none, then moves into it; a footer that exists is
+never touched. With PageOfCount=true the command does the whole job
+in one outer undo group: a footer it turns on, the page number,
+" / " and the page count, so one Undo takes all of it back and one
+Redo brings it all. A read-only document is refused before anything
+changes. A footer it cannot enter (protected) refuses the request:
+a footer it turned on is undone, the header/footer edit mode ends
+and the cursor returns to where it was, so the body stays as it
+was; the rollback is an Undo, so it leaves one Redo entry.
 
+--- a/sw/sdi/swriter.sdi
++++ b/sw/sdi/swriter.sdi
+@@ -3867,7 +3867,7 @@ SfxVoidItem JumpToEndOfDoc FN_END_DOC_DIRECT
+ ]
+ 
+ SfxVoidItem JumpToFooter FN_TO_FOOTER
+-()
++(SfxBoolItem PageOfCount FN_PARAM_1)
+ [
+     AutoUpdate = FALSE,
+     FastCall = TRUE,
 --- a/sw/source/uibase/shells/txtcrsr.cxx
 +++ b/sw/source/uibase/shells/txtcrsr.cxx
 @@ -19,6 +19,8 @@
@@ -18,8 +41,88 @@ stays there.
  #include <memory>
  
  #include <sfx2/request.hxx>
-@@ -381,7 +383,11 @@
+@@ -29,6 +31,11 @@
+ 
+ #include <view.hxx>
+ #include <wrtsh.hxx>
++#include <fmthdft.hxx>
++#include <frmfmt.hxx>
++#include <pagedesc.hxx>
++#include <fldmgr.hxx>
++#include <editeng/svxenum.hxx>
+ #include <textsh.hxx>
+ #include <edtwin.hxx>
+ #include <doc.hxx>
+@@ -114,6 +121,57 @@
+     rTmpEditWin.SetUseInputLanguage( false );
+ }
+ 
++namespace
++{
++// Ely: footer "3 / 12" as one undo step.
++bool PageOfCountInFooter(SwWrtShell& rSh)
++{
++    if (rSh.GetView().GetDocShell()->IsReadOnly())
++    {
++        SAL_WARN("sw.ui", "Ely: read-only document, page of count refused");
++        return false;
++    }
++    rSh.MoveCursor();
++    rSh.Push();
++    rSh.StartUndo(SwUndoId::INSERT);
++    bool bCreated = false;
++    bool bIn = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false))
++               || rSh.GotoFooterText();
++    const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
++    if (!bIn && !rDesc.GetMaster().GetFooter().IsActive())
++    {
++        rSh.ChangeHeaderOrFooter(rDesc.GetName(), false, true, false);
++        bCreated = true;
++    }
++    bIn = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false))
++          && !rSh.HasReadonlySel();
++    if (bIn)
++    {
++        SwFieldMgr aMgr(&rSh);
++        SwInsertField_Data aPage(SwFieldTypesEnum::PageNumber, 0, OUString(), OUString(),
++                                 SVX_NUM_PAGEDESC);
++        aMgr.InsertField(aPage);
++        rSh.Insert(u" / "_ustr);
++        SwInsertField_Data aCount(SwFieldTypesEnum::DocumentStatistics, 0, OUString(),
++                                  OUString(), SVX_NUM_PAGEDESC);
++        aMgr.InsertField(aCount);
++    }
++    rSh.EndUndo(SwUndoId::INSERT);
++    if (bIn)
++    {
++        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
++        return true;
++    }
++    SAL_WARN("sw.ui", "Ely: footer not entered, page of count refused");
++    if (bCreated)
++        rSh.Undo();
++    if (rSh.IsHeaderFooterEdit())
++        rSh.ToggleHeaderFooterEdit();
++    rSh.Pop(SwCursorShell::PopMode::DeleteStack);
++    return false;
++}
++}
++
+ void SwTextShell::ExecMove(SfxRequest &rReq)
+ {
+     SwWrtShell &rSh = GetShell();
+@@ -379,17 +437,38 @@
+             bSetRetVal = false;
+             break;
          case FN_TO_FOOTER:
++        {
++            const SfxBoolItem* pPageOfCount = comphelper::LibreOfficeKit::isActive()
++                ? rReq.GetArg<SfxBoolItem>(FN_PARAM_1) : nullptr;
++            if (pPageOfCount && pPageOfCount->GetValue())
++            {
++                bRet = PageOfCountInFooter(rSh);
++                break;
++            }
              rSh.MoveCursor();
              if ( FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr,false) )
 -                rSh.EndPg();
@@ -31,3 +134,20 @@ stays there.
              else
              {
                  bool bMoved = rSh.GotoFooterText();
++                // Ely: in LOK, a page without a footer gets one.
++                const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
++                if (!bMoved && comphelper::LibreOfficeKit::isActive()
++                    && !rDesc.GetMaster().GetFooter().IsActive())
++                {
++                    rSh.ChangeHeaderOrFooter(rDesc.GetName(), false, true, false);
++                    bMoved = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false));
++                }
+                 if ( !bMoved )
+                     rSh.EndPg();
+             }
+             bSetRetVal = false;
+             break;
++        }
+         case FN_FOOTNOTE_TO_ANCHOR:
+             rSh.MoveCursor();
+             if ( FrameTypeFlags::FOOTNOTE & rSh.GetFrameType(nullptr,false) )

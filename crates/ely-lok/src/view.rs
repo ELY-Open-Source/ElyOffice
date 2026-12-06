@@ -47,7 +47,7 @@ mod tips;
 mod text;
 pub use input::{CONTEXT, Copy, Cut, Paste, init};
 pub use off::{behind, read_off};
-pub use render::{Drawn, SCHEME, paper};
+pub use render::{Drawn, READING, SCHEME, paper};
 mod turn;
 pub use turn::notch;
 
@@ -134,6 +134,8 @@ pub struct LokView {
     drafting: (bool, u64),
     /// Whether the kernel was told Ely's scheme.
     lit: bool,
+    /// The reading colour, `#rrggbb`; none keeps the file's (#189).
+    tint: Option<String>,
     /// The zoom follows the viewport so a page fits.
     fit: bool,
     /// A page Go to Page or a fit picked.
@@ -264,6 +266,7 @@ impl LokView {
             completion: formula::Completion::default(),
             drafting: (false, 0),
             lit: false,
+            tint: None,
             fit: false,
             chosen: None,
             turning: None,

@@ -1,0 +1,26 @@
+From: Ely Office
+Subject: sfx: InvertBackground takes a page colour
+
+ElyDoc's reading colour (#189) tints pages on screen only. It
+switches the view to Ely's reading scheme (COLOR_SCHEME_ELY_READING
+in ely.xcd) and sets that scheme's DocColor with
+.uno:InvertBackground. NewTheme already takes "Dark" or "Light";
+it now also takes "#rrggbb", read by Color::STRtoRGB. DocColor is a
+view colour: printing and export never paint it.
+
+diff --git a/sfx2/source/appl/appserv.cxx b/sfx2/source/appl/appserv.cxx
+index 2d2205c67..1b0c79f2e 100644
+--- a/sfx2/source/appl/appserv.cxx
++++ b/sfx2/source/appl/appserv.cxx
+@@ -774,7 +774,10 @@ void SfxApplication::MiscExec_Impl( SfxRequest& rReq )
+ 
+             svtools::ColorConfigValue aValue;
+ 
+-            if(aNewTheme == "Dark")
++            // Ely: a "#rrggbb" sets the page colour itself.
++            if (aNewTheme.startsWith("#"))
++                aValue.nColor = ::Color::STRtoRGB(aNewTheme);
++            else if(aNewTheme == "Dark")
+                 aValue.nColor = aDefDarkColor;
+             else
+                 aValue.nColor = aDefLightColor;

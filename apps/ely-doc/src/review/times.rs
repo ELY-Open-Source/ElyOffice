@@ -8,13 +8,9 @@ use jiff::tz::TimeZone;
 
 use crate::docs::Docs;
 
-/// The kernel's day for a change saved without a time.
-const NO_TIME: &str = "1970-01-01";
-
-/// The recorded time, no zone; none when absent.
+/// The recorded time; none when the kernel sends none.
 fn read(change: &Change) -> Option<Result<DateTime, jiff::Error>> {
-    // DOCX export reads any time that day as none.
-    (!change.at.is_empty() && !change.at.starts_with(NO_TIME))
+    (!change.at.is_empty())
         .then(|| change.at.parse::<DateTime>().or_else(|_| change.at.parse::<Date>().map(|day| day.to_datetime(Time::midnight()))))
 }
 
@@ -57,15 +53,17 @@ mod tests {
             change(2, ""),
             change(3, "2026-03-08T02:35:00"),
             change(4, "2026-03-08T03:10:00"),
-            change(5, NO_TIME),
+            change(5, "1970-01-01T00:00:00,000000001"),
             change(6, "2026-01-02"),
             change(7, "2026-01-02T08:00:20"),
         ];
         let order: Vec<u64> = newest_first(list.iter()).iter().map(|change| change.index).collect();
         // No zone shifts 02:35 past 03:10; seconds split a minute.
-        assert_eq!(order, [4, 3, 7, 1, 6, 2, 5]);
-        assert!(read(&list[4]).is_none(), "no time recorded");
-        assert!(read(&change(8, "1970-01-01T08:00:00")).is_none(), "the whole day means none");
+        assert_eq!(order, [4, 3, 7, 1, 6, 5, 2]);
+        assert!(read(&list[1]).is_none(), "no time recorded");
+        assert!(read(&list[4]).is_some_and(|at| at.is_ok()), "any written time reads");
+        assert!(read(&change(8, "1970-01-01")).is_some_and(|at| at.is_ok()), "a real 1970 midnight reads");
+        assert!(read(&change(9, "1970-01-01T08:00:00")).is_some_and(|at| at.is_ok()), "a real time that day reads");
         assert!(read(&list[5]).is_some_and(|at| at.is_ok()), "a midnight change reads");
     }
 }

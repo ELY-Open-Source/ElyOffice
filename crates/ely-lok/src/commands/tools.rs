@@ -87,6 +87,12 @@ pub(super) const ROWS: &[Command] = &[
         Check::Finished,
     ),
     command(
+        "view.tint",
+        ".uno:InvertBackground",
+        &[Arg::Text("NewTheme")],
+        Check::Finished,
+    ),
+    command(
         "doc.compare",
         ".uno:CompareDocuments",
         &[Arg::Text("URL"), Arg::Bool("NoAcceptDialog")],

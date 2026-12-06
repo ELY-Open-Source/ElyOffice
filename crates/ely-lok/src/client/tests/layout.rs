@@ -434,12 +434,7 @@ fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
     pause(&mut worker, &doc);
     run(&mut worker, &doc, "page.break", &[]);
     // ElyDoc's Insert > Page X of Y.
-    run(&mut worker, &doc, "footer.on", &["true"]);
-    run(&mut worker, &doc, "footer.go", &[]);
-    run(&mut worker, &doc, "field.page", &[]);
-    super::roundtrip::type_in(&mut worker, &doc, " / ");
-    pause(&mut worker, &doc);
-    run(&mut worker, &doc, "field.pages", &[]);
+    run(&mut worker, &doc, "footer.page_of_count", &[]);
     let docx = dir.path().join("pages.docx");
     doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves docx");
     let again = worker.load(&crate::file_url(&docx)).expect("the docx loads");

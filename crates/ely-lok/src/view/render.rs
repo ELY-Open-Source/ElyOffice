@@ -28,6 +28,8 @@ impl gpui::EventEmitter<Drawn> for LokView {}
 
 /// Ely's kernel color scheme, from `ely.xcd`.
 pub const SCHEME: &str = "COLOR_SCHEME_ELY_LIGHT";
+/// The scheme whose page colour a reading tint sets.
+pub const READING: &str = "COLOR_SCHEME_ELY_READING";
 
 /// A page's colour, the scheme's `DocColor`.
 pub fn paper() -> gpui::Hsla {
@@ -39,9 +41,26 @@ impl LokView {
     pub(super) fn paint_light(&mut self) {
         if !self.lit {
             self.lit = true;
-            log::info!("lok: paints with {SCHEME}");
-            self.send(input::Input::Theme(SCHEME));
+            log::info!("lok: paints with {}", self.tint.as_deref().unwrap_or(SCHEME));
+            self.send(input::Input::Theme(self.tint.clone()));
         }
+    }
+
+    /// Pages show `tint` on screen; none keeps the file's.
+    pub fn set_tint(&mut self, tint: Option<String>, cx: &mut Context<Self>) {
+        if self.tint != tint {
+            self.tint = tint;
+            self.lit = false;
+            cx.notify();
+        }
+    }
+
+    /// The page colour drawn under the tiles.
+    fn page_color(&self) -> gpui::Hsla {
+        self.tint
+            .as_deref()
+            .and_then(|tint| gpui::Rgba::try_from(tint).ok())
+            .map_or_else(paper, gpui::Hsla::from)
     }
 }
 
@@ -58,7 +77,7 @@ impl Render for LokView {
         let bars = Self::bars(&this);
         let focus = self.focus.clone();
         let colors = &cx.theme().colors;
-        let paper = super::paper();
+        let paper = self.page_color();
         // Opaque overlays hide glyphs already painted in the tiles.
         let selection_color = colors.selection.alpha(colors.selection.a.min(0.3));
         let found_color = colors.focus.alpha(0.35);

@@ -6,15 +6,29 @@ clicked (Ely R27.86, #193). In LOK, a single plain left click whose
 document position lies in a page, left of its body and within the
 body's height, now puts the cursor on that line, selects from its
 start to its end and, on a paragraph's last line, over the paragraph
-end, so Delete removes an empty line; the document's empty last
-line takes the break before it instead. Other clicks are unchanged.
+end when the next paragraph is in the same cell or body, so Delete
+removes an empty line; an empty paragraph with none after it in its
+cell or body takes the break before it instead. Other clicks are
+unchanged.
 
 --- a/sw/source/uibase/docvw/edtwin.cxx
 +++ b/sw/source/uibase/docvw/edtwin.cxx
-@@ -3005,6 +3005,36 @@
+@@ -3005,6 +3005,47 @@
      g_bNoInterrupt = bTmpNoInterrupt;
  }
  
++/// Ely: a paragraph next to the cursor's, same text.
++static bool lcl_ParaBeside(SwWrtShell& rSh, sal_Int32 nStep)
++{
++    const SwNode& rNd = rSh.GetCursor()->GetPoint()->GetNode();
++    const SwNodeOffset nAt = rNd.GetIndex() + SwNodeOffset(nStep);
++    const SwNodes& rNodes = rNd.GetNodes();
++    if (nAt <= SwNodeOffset(0) || nAt >= rNodes.Count())
++        return false;
++    const SwNode& rNext = *rNodes[nAt];
++    return rNext.IsTextNode() && rNext.StartOfSectionIndex() == rNd.StartOfSectionIndex();
++}
++
 +/// Ely: a left-margin click selects that line, as Word does.
 +static bool lcl_SelectMarginLine(SwWrtShell& rSh, const Point& rDocPos)
 +{
@@ -36,11 +50,10 @@ line takes the break before it instead. Other clicks are unchanged.
 +        return false;
 +    rSh.LeftMargin(false, false);
 +    rSh.RightMargin(true, false);
-+    // A last line takes the paragraph end; Delete removes it.
-+    if (rSh.IsEndPara() && !rSh.IsEndOfDoc() && !rSh.IsCursorInTable())
++    // A last line breaks in its own cell or body.
++    if (rSh.IsEndPara() && lcl_ParaBeside(rSh, 1))
 +        rSh.Right(SwCursorSkipMode::Chars, true, 1, false);
-+    // An empty document end takes the break before it.
-+    else if (rSh.IsSttPara() && rSh.IsEndOfDoc() && !rSh.IsStartOfDoc())
++    else if (rSh.IsSttPara() && rSh.IsEndPara() && lcl_ParaBeside(rSh, -1))
 +        rSh.Left(SwCursorSkipMode::Chars, true, 1, false);
 +    return true;
 +}

@@ -60,8 +60,10 @@ fn an_html_paste_adds_only_the_breaks_it_copied() {
         let html = html.unwrap_or_else(|| panic!("{name}: an html flavor"));
         assert_eq!(pasted_into_gamma(&mut worker, &dir, &html), expected, "{name}");
     }
-    // Paragraphs from elsewhere stay apart.
-    let (dir, mut worker, _) = open(SOURCE);
-    let foreign = pasted_into_gamma(&mut worker, &dir, b"<p>a</p><p>b</p>");
-    assert_eq!(foreign, ["Gaa", "bmma"]);
+    // HTML that Writer did not write keeps its last break.
+    let word = b"<html><head><meta name=\"generator\" content=\"Microsoft Word 15\"></head><body><p>a</p><p>b</p></body></html>";
+    for html in [&b"<p>a</p><p>b</p>"[..], word] {
+        let (dir, mut worker, _) = open(SOURCE);
+        assert_eq!(pasted_into_gamma(&mut worker, &dir, html), ["Gaa", "b", "mma"]);
+    }
 }

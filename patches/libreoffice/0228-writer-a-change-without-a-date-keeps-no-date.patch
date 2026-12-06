@@ -1,0 +1,214 @@
+From: Ely Office
+Subject: Writer: a change without a date keeps no date
+
+Word may save a tracked change without w:date. The import gave it
+1970-01-01 00:00:00 (tdf#146171, which avoided losing the change on
+an ODF round trip), the same value as a change really recorded then,
+and the DOCX export dropped the date of every change made on
+1 January 1970. Any in-band value collides with some real time ODF
+can write, so a missing date is now the empty date throughout (Ely
+R27.85, #192):
+- DOCX import keeps the empty date; DOCX export omits w:date only
+  for it, so a real 1970 time round-trips.
+- ODF export writes the epoch in dc:date with loext:unknown="true";
+  ODF import reads that back as the empty date, and every other
+  dc:date as written.
+- The LOK tracked-changes list gives "dateTime": "" for it.
+
+--- a/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
++++ b/sw/source/writerfilter/dmapper/DomainMapper_Impl.cxx
+@@ -4563,14 +4563,7 @@
+         pRedlineProperties[0].Value <<= pRedline->m_sAuthor;
+         pRedlineProperties[1].Name = getPropertyName( PROP_REDLINE_DATE_TIME );
+         util::DateTime aDateTime = ConversionHelper::ConvertDateStringToDateTime( pRedline->m_sDate );
+-        // tdf#146171 import not specified w:date (or specified as zero date "0-00-00")
+-        // as Epoch time to avoid of losing change tracking data during ODF roundtrip
+-        if ( aDateTime.Year == 0 && aDateTime.Month == 0 && aDateTime.Day == 0 )
+-        {
+-            aDateTime.Year = 1970;
+-            aDateTime.Month = 1;
+-            aDateTime.Day = 1;
+-        }
++        // Ely: a missing w:date stays the empty date; ODF keeps it (#192).
+         pRedlineProperties[1].Value <<= aDateTime;
+         pRedlineProperties[2].Name = getPropertyName( PROP_REDLINE_REVERT_PROPERTIES );
+         pRedlineProperties[2].Value <<= pRedline->m_aRevertProperties;
+--- a/sw/source/filter/ww8/docxattributeoutput.cxx
++++ b/sw/source/filter/ww8/docxattributeoutput.cxx
+@@ -2269,7 +2269,7 @@
+     const OUString& rAuthor(SwModule::get()->GetRedlineAuthor(pRedlineData->GetAuthor()));
+     const DateTime& aDateTime = pRedlineData->GetTimeStamp();
+     bool bNoDate = bRemovePersonalInfo ||
+-        ( aDateTime.GetYear() == 1970 && aDateTime.GetMonth() == 1 && aDateTime.GetDay() == 1 );
++        ( aDateTime.GetYear() == 0 && aDateTime.GetMonth() == 0 && aDateTime.GetDay() == 0 );
+ 
+     rtl::Reference<sax_fastparser::FastAttributeList> pAttributeList
+         = sax_fastparser::FastSerializerHelper::createAttrList();
+@@ -4250,7 +4250,7 @@
+     const OUString& rAuthor(SwModule::get()->GetRedlineAuthor(pRedlineData->GetAuthor()));
+     const DateTime& aDateTime = pRedlineData->GetTimeStamp();
+     bool bNoDate = bRemovePersonalInfo ||
+-        ( aDateTime.GetYear() == 1970 && aDateTime.GetMonth() == 1 && aDateTime.GetDay() == 1 );
++        ( aDateTime.GetYear() == 0 && aDateTime.GetMonth() == 0 && aDateTime.GetDay() == 0 );
+ 
+     switch( pRedlineData->GetType() )
+     {
+@@ -4407,7 +4407,6 @@
+ 
+     const DateTime& aDateTime = pRedlineData->GetTimeStamp();
+     bool bNoDate = bRemovePersonalInfo ||
+-        ( aDateTime.GetYear() == 1970 && aDateTime.GetMonth() == 1 && aDateTime.GetDay() == 1 ) ||
+         // The officeotron validator does not think year 0 is valid, so just dont put anything,
+         // a zero year is not useful anyway.
+         ( aDateTime.GetYear() == 0 && aDateTime.GetMonth() == 0 && aDateTime.GetDay() == 0 );
+--- a/sw/source/filter/ww8/docxtableexport.cxx
++++ b/sw/source/filter/ww8/docxtableexport.cxx
+@@ -670,8 +670,6 @@
+         const DateTime aDateTime = aRedlineData.GetTimeStamp();
+         bool bNoDate
+             = bRemovePersonalInfo
+-              || (aDateTime.GetYear() == 1970 && aDateTime.GetMonth() == 1
+-                  && aDateTime.GetDay() == 1)
+               // The officeotron validator does not think year 0 is valid, so just dont put anything,
+               // a zero year is not useful anyway.
+               || (aDateTime.GetYear() == 0 && aDateTime.GetMonth() == 0 && aDateTime.GetDay() == 0);
+@@ -745,8 +743,6 @@
+         const DateTime aDateTime = aRedlineData.GetTimeStamp();
+         bool bNoDate
+             = bRemovePersonalInfo
+-              || (aDateTime.GetYear() == 1970 && aDateTime.GetMonth() == 1
+-                  && aDateTime.GetDay() == 1)
+               // The officeotron validator does not think year 0 is valid, so just dont put anything,
+               // a zero year is not useful anyway.
+               || (aDateTime.GetYear() == 0 && aDateTime.GetMonth() == 0 && aDateTime.GetDay() == 0);
+--- a/xmloff/source/text/XMLRedlineExport.cxx
++++ b/xmloff/source/text/XMLRedlineExport.cxx
+@@ -531,9 +531,14 @@
+     aAny >>= aDateTime;
+     {
+         OUStringBuffer sBuf;
+-        ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo
++        // Ely: the empty date is written as the epoch, marked unknown (#192).
++        const bool bUnknown = !bRemovePersonalInfo && aDateTime.Year == 0
++                              && aDateTime.Month == 0 && aDateTime.Day == 0;
++        ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo || bUnknown
+                 ? util::DateTime(0, 0, 0, 0, 1, 1, 1970, true) // Epoch time
+                 : aDateTime, nullptr, true);
++        if (bUnknown)
++            rExport.AddAttribute(XML_NAMESPACE_LO_EXT, XML_UNKNOWN, XML_TRUE);
+         SvXMLElementExport aDateElem( rExport, XML_NAMESPACE_DC,
+                                           XML_DATE, true,
+                                           false );
+@@ -583,9 +588,13 @@
+             util::DateTime aDateTime;
+             rVal.Value >>= aDateTime;
+             OUStringBuffer sBuf;
+-            ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo
++            const bool bUnknown = !bRemovePersonalInfo && aDateTime.Year == 0
++                                  && aDateTime.Month == 0 && aDateTime.Day == 0;
++            ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo || bUnknown
+                                         ? util::DateTime(0, 0, 0, 0, 1, 1, 1970, true) // Epoch time
+                                         : aDateTime, nullptr, true);
++            if (bUnknown)
++                rExport.AddAttribute(XML_NAMESPACE_LO_EXT, XML_UNKNOWN, XML_TRUE);
+             SvXMLElementExport aDateElem( rExport, XML_NAMESPACE_DC,
+                                           XML_DATE, true,
+                                           false );
+--- a/xmloff/source/text/XMLChangeInfoContext.hxx
++++ b/xmloff/source/text/XMLChangeInfoContext.hxx
+@@ -40,6 +40,7 @@
+ 
+     OUStringBuffer sAuthorBuffer;
+     OUStringBuffer sDateTimeBuffer;
++    bool m_bNoDate = false;
+     OUStringBuffer sMovedIDBuffer;
+     OUStringBuffer sCommentBuffer;
+ 
+--- a/xmloff/source/text/XMLChangeInfoContext.cxx
++++ b/xmloff/source/text/XMLChangeInfoContext.cxx
+@@ -20,6 +20,8 @@
+ #include "XMLChangeInfoContext.hxx"
+ #include "XMLChangedRegionImportContext.hxx"
+ #include <XMLStringBufferImportContext.hxx>
++#include <sax/fastattribs.hxx>
++#include <xmloff/xmltoken.hxx>
+ #include <com/sun/star/uno/Reference.h>
+ #include <xmloff/xmlnamespace.hxx>
+ #include <xmloff/xmltoken.hxx>
+@@ -48,7 +50,7 @@
+ 
+ css::uno::Reference< css::xml::sax::XFastContextHandler > XMLChangeInfoContext::createFastChildContext(
+     sal_Int32 nElement,
+-    const css::uno::Reference< css::xml::sax::XFastAttributeList >& )
++    const css::uno::Reference< css::xml::sax::XFastAttributeList >& xAttrList)
+ {
+     SvXMLImportContextRef xContext;
+ 
+@@ -58,6 +60,10 @@
+             xContext = new XMLStringBufferImportContext(GetImport(), sAuthorBuffer);
+             break;
+         case XML_ELEMENT(DC, XML_DATE):
++            // Ely: an epoch marked unknown is the empty date (#192).
++            for (auto& rAttr : sax_fastparser::castToFastAttributeList(xAttrList))
++                if (rAttr.getToken() == XML_ELEMENT(LO_EXT, XML_UNKNOWN))
++                    m_bNoDate = IsXMLToken(rAttr, XML_TRUE);
+             xContext = new XMLStringBufferImportContext(GetImport(), sDateTimeBuffer);
+             break;
+         case XML_ELEMENT(LO_EXT, XML_MOVE_ID):
+@@ -79,7 +85,7 @@
+     // set values at changed region context
+     rChangedRegion.SetChangeInfo(rType, sAuthorBuffer.makeStringAndClear(),
+                                  sCommentBuffer.makeStringAndClear(), sDateTimeBuffer,
+-                                 sMovedIDBuffer.makeStringAndClear());
++                                 sMovedIDBuffer.makeStringAndClear(), m_bNoDate);
+     sDateTimeBuffer.setLength(0);
+ }
+ 
+--- a/xmloff/source/text/XMLChangedRegionImportContext.hxx
++++ b/xmloff/source/text/XMLChangedRegionImportContext.hxx
+@@ -70,7 +70,8 @@
+                        const OUString& rAuthor,
+                        const OUString& rComment,
+                        std::u16string_view rDate,
+-                       const OUString& rMovedId);
++                       const OUString& rMovedId,
++                       bool bNoDate);
+ 
+     /// create redline XText/XTextCursor on demand and register with
+     /// XMLTextImportHelper
+--- a/xmloff/source/text/XMLChangedRegionImportContext.cxx
++++ b/xmloff/source/text/XMLChangedRegionImportContext.cxx
+@@ -153,7 +153,8 @@
+     const OUString& rAuthor,
+     const OUString& rComment,
+     std::u16string_view rDate,
+-    const OUString& rMovedID)
++    const OUString& rMovedID,
++    bool bNoDate)
+ {
+     // If the format redline has an autostyle, look up the internal 'auto name'.
+     OUString aAutoName;
+@@ -177,7 +178,7 @@
+     }
+ 
+     util::DateTime aDateTime;
+-    if (::sax::Converter::parseDateTime(aDateTime, rDate))
++    if (bNoDate || ::sax::Converter::parseDateTime(aDateTime, rDate))
+     {
+         GetImport().GetTextImport()->RedlineAdd(
+             rType, sID, rAuthor, rComment, aDateTime, rMovedID, bMergeLastPara, m_aStyleName, aAutoName);
+--- a/sw/source/uibase/uno/unotxdoc.cxx
++++ b/sw/source/uibase/uno/unotxdoc.cxx
+@@ -3545,8 +3545,10 @@
+             const OUString& rText = pText->GetText();
+             rJson.put("paragraph", rText.copy(0, std::min<sal_Int32>(rText.getLength(), 60)));
+         }
+-        OUString sDateTime = utl::toISO8601(
+-            rRedlineTable[i]->GetRedlineData().GetTimeStamp().GetUNODateTime());
++        // Ely: no date gives an empty string (#192).
++        const DateTime& rStamp = rRedlineTable[i]->GetRedlineData().GetTimeStamp();
++        OUString sDateTime = rStamp.GetYear() == 0 && rStamp.GetMonth() == 0 && rStamp.GetDay() == 0
++            ? OUString() : utl::toISO8601(rStamp.GetUNODateTime());
+         rJson.put("dateTime", sDateTime);
+ 
+         // A table edge holds no text: use the text inside.

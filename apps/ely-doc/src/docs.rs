@@ -109,7 +109,7 @@ impl Host for Docs {
     fn asks_about(&self, id: u64) -> bool {
         match &self.dialog {
             Some(Dialog::Output { tab, .. }) => *tab == id,
-            Some(Dialog::Templates) | None => false,
+            Some(Dialog::Templates | Dialog::Tint { .. }) | None => false,
             Some(_) => self.core.active() == Some(id),
         }
     }
@@ -120,6 +120,7 @@ impl Host for Docs {
 
     fn tab_opened(&mut self, id: u64, cx: &mut Context<Self>) {
         self.follow_deletions(id, cx);
+        self.tint_tab(id, cx);
     }
 
     fn tab_shown(&mut self, id: u64, cx: &mut Context<Self>) {
@@ -139,6 +140,8 @@ pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu>
                     gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]), crate::status::FitPage).disabled(!pages),
                     gpui::MenuItem::separator(),
                     gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.goto.open", &[]), crate::status::GoToPage).disabled(!pages),
+                    gpui::MenuItem::separator(),
+                    crate::tint::menu(cx),
                     gpui::MenuItem::separator(),
                     ely_ui::commands::left_panel_item(cx),
                     ely_ui::commands::right_panel_item(cx),
@@ -297,7 +300,7 @@ impl Docs {
     }
 
     /// Installs this window's menus, whatever was there.
-    fn install_menus(&mut self, state: MenuState, cx: &mut Context<Self>) {
+    pub(crate) fn install_menus(&mut self, state: MenuState, cx: &mut Context<Self>) {
         self.menu_state = state;
         log::info!("doc: undo {}, redo {}, page items {}", state.0.0, state.0.1, state.1);
         cx.defer(move |cx| {
@@ -335,7 +338,7 @@ impl Render for Docs {
             .children(self.core_dialog(cx))
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
-        Self::bind_undo(Self::bind_zoom(crate::insert::bind(root, cx), cx), cx)
+        Self::bind_undo(Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx), cx)
     }
 }
 

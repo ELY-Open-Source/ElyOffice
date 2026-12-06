@@ -79,6 +79,10 @@ pub enum Dialog {
         tab: u64,
         view: Entity<ely_lok::LokView>,
     },
+    /// The reading colour being picked (#189).
+    Tint {
+        color: gpui::Hsla,
+    },
 }
 
 impl Dialog {
@@ -117,7 +121,7 @@ impl Dialog {
             | Dialog::Symbols { over }
             | Dialog::Ask { over, .. }
             | Dialog::Reference { over, .. } => Some((over.tab, &over.view)),
-            Dialog::Templates | Dialog::DeleteComments { .. } | Dialog::Output { .. } => None,
+            Dialog::Templates | Dialog::DeleteComments { .. } | Dialog::Output { .. } | Dialog::Tint { .. } => None,
         }
     }
 }
@@ -157,6 +161,7 @@ impl Docs {
             Dialog::DeleteComments { count } => {
                 return Some(crate::review::delete_comments_dialog(this, *count, dismiss, cx).into_any_element());
             }
+            Dialog::Tint { color } => crate::tint::tint_dialog(this, *color, dismiss, cx),
             Dialog::Symbols { over } => crate::symbols::symbol_dialog(this, over, dismiss, cx),
             Dialog::Ask { ask, field, over } => {
                 let prompt = crate::refs::ask_dialog(this, (ask, field, over), dismiss, cx);

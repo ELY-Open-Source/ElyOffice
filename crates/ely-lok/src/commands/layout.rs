@@ -82,6 +82,7 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command("footer.go", ".uno:JumpToFooter", &[], Check::Finished),
+    command("footer.page_of_count", ".uno:JumpToFooter", &[Arg::Fixed("PageOfCount", "boolean", "true")], Check::Undoable),
     command(
         "header.layout",
         ".uno:SwPageHeaderLayout",

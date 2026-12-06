@@ -4,28 +4,37 @@ Subject: Writer: an HTML paste's last paragraph takes the text after it
 Pasting HTML into a paragraph split it twice and joined the first
 pasted paragraph to the text before the caret, but a paste ending
 in a closed paragraph kept its break: only the empty paragraph
-after it was removed. The kernel writes even a selection inside
-one paragraph as <p>…</p>, so copying in ElyDoc and pasting back
-added a paragraph (Ely #199). A selection holding its paragraph
-mark is written with a trailing empty <p>, so the break it carries
-still arrives. Now the last pasted paragraph joins the text after
-the caret, as a native paste does.
+after it was removed. Writer writes even a selection inside one
+paragraph as <p>…</p>, so copying in ElyDoc and pasting back added
+a paragraph (Ely #199). A selection holding its paragraph mark is
+written with a trailing empty <p>, so the break it carries still
+arrives. Now, for HTML whose generator meta names LibreOffice, the
+last pasted paragraph joins the text after the caret, as a native
+paste does. HTML from elsewhere keeps the closed paragraph's break.
 
 --- a/sw/source/filter/html/swhtml.cxx
 +++ b/sw/source/filter/html/swhtml.cxx
-@@ -816,7 +816,10 @@ void SwHTMLParser::Continue( HtmlTokenId nToken )
+@@ -311,6 +311,7 @@ SwHTMLParser::SwHTMLParser( SwDoc* pD, SwPaM& rCursor, SvStream& rIn,
+     m_bBodySeen( false ),
+     m_bReadingHeaderOrFooter( false ),
+     m_bNotifyMacroEventRead( false ),
++    m_bWriterHTML( false ),
+     m_isInTableStructure(false),
+     m_nTableDepth( 0 ),
+     m_nFloatingFrames( 0 ),
+@@ -816,7 +817,10 @@ void SwHTMLParser::Continue( HtmlTokenId nToken )
  
          // now remove the last useless paragraph
          SwPosition* pPos = m_pPam->GetPoint();
 -        if( !pPos->GetContentIndex() && !bLFStripped )
-+        // Ely: the closed last paragraph joins the tail.
++        // Ely: Writer's own last paragraph joins the tail.
 +        bool bJoinTail = false;
 +        const bool bEndsInPara = !pPos->GetContentIndex() && !bLFStripped;
 +        if( bEndsInPara )
          {
              SwTextNode* pCurrentNd;
              SwNodeOffset nNodeIdx = pPos->GetNodeIndex();
-@@ -858,6 +861,7 @@ void SwHTMLParser::Continue( HtmlTokenId nToken )
+@@ -858,6 +862,7 @@ void SwHTMLParser::Continue( HtmlTokenId nToken )
                      SwTextNode* pNextNd = pPos->GetNode().GetTextNode();
                      m_pPam->SetMark(); m_pPam->DeleteMark();
                      pNextNd->JoinPrev();
@@ -33,12 +42,41 @@ the caret, as a native paste does.
                  }
                  else if (pCurrentNd->GetText().isEmpty())
                  {
-@@ -872,7 +876,7 @@ void SwHTMLParser::Continue( HtmlTokenId nToken )
+@@ -872,7 +877,7 @@ void SwHTMLParser::Continue( HtmlTokenId nToken )
          }
  
          // annul the SplitNode from the beginning
 -        else if( !IsNewDoc() )
-+        if( !IsNewDoc() && ( !bEndsInPara || bJoinTail ) )
++        if( !IsNewDoc() && ( !bEndsInPara || ( bJoinTail && m_bWriterHTML ) ) )
          {
              if( pPos->GetContentIndex() )                 // then there was no <p> at the end
                  m_pPam->Move( fnMoveForward, GoInNode );    // therefore to the next
+@@ -5617,6 +5622,18 @@ bool SwHTMLParser::ParseMetaOptions(
+ {
+     // always call base ParseMetaOptions, it sets the encoding (#i96700#)
+     bool ret( HTMLParser::ParseMetaOptions(i_xDocProps, i_pHeader) );
++    // Ely: HTML that Writer wrote.
++    OUString aName, aContent;
++    for (const HTMLOption& rOption : GetOptions())
++    {
++        if (rOption.GetToken() == HtmlOptionId::NAME)
++            aName = rOption.GetString();
++        else if (rOption.GetToken() == HtmlOptionId::CONTENT)
++            aContent = rOption.GetString();
++    }
++    if (aName.equalsIgnoreAsciiCase(OOO_STRING_SVTOOLS_HTML_META_generator)
++        && aContent.startsWith("LibreOffice "))
++        m_bWriterHTML = true;
+     if (!ret && IsNewDoc())
+     {
+         ParseMoreMetaOptions();
+--- a/sw/source/filter/html/swhtml.hxx
++++ b/sw/source/filter/html/swhtml.hxx
+@@ -481,6 +481,7 @@ class SwHTMLParser : public SfxHTMLParser, public SvtListener
+     bool m_bBodySeen : 1;
+     bool m_bReadingHeaderOrFooter : 1;
+     bool m_bNotifyMacroEventRead : 1;
++    bool m_bWriterHTML : 1;
+     bool m_isInTableStructure;
+ 
+     int m_nTableDepth;

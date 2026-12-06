@@ -132,7 +132,7 @@ pub fn bump(request: u8, payload: &[u8]) {
         return;
     }
     // The colour scheme touches neither the document nor the selection.
-    if request == tag::POST_UNO && unpack.str().is_ok_and(|id| id == "view.theme") {
+    if request == tag::POST_UNO && unpack.str().is_ok_and(|id| id == "view.theme" || id == "view.tint") {
         return;
     }
     if let Some(revision) = state().revisions.get_mut(&id) {

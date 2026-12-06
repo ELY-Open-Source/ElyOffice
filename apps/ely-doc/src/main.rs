@@ -22,6 +22,7 @@ mod remote;
 mod review;
 mod status;
 mod symbols;
+mod tint;
 mod window;
 
 use ely_platform::AppId;

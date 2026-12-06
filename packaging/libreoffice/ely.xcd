@@ -62,6 +62,25 @@
           <node oor:name="WriterPageBreaks"><prop oor:name="Color"><value>128</value></prop></node>
           <node oor:name="DrawGrid"><prop oor:name="Color"><value>6710886</value></prop></node>
         </node>
+        <node oor:name="COLOR_SCHEME_ELY_READING" oor:op="replace">
+          <node oor:name="DocColor"><prop oor:name="Color"><value>16777215</value></prop></node>
+          <node oor:name="AppBackground"><prop oor:name="Color"><value>15987184</value></prop></node>
+          <node oor:name="FontColor"><prop oor:name="Color"><value>0</value></prop></node>
+          <node oor:name="DocBoundaries"><prop oor:name="Color"><value>12632256</value></prop></node>
+          <node oor:name="TableBoundaries"><prop oor:name="Color"><value>12632256</value></prop></node>
+          <node oor:name="CalcGrid"><prop oor:name="Color"><value>12632256</value></prop></node>
+          <node oor:name="Links"><prop oor:name="Color"><value>128</value></prop></node>
+          <node oor:name="LinksVisited"><prop oor:name="Color"><value>8388736</value></prop></node>
+          <node oor:name="Shadow"><prop oor:name="Color"><value>8421504</value></prop></node>
+          <node oor:name="WriterFieldShadings"><prop oor:name="Color"><value>12632256</value></prop></node>
+          <node oor:name="WriterIdxShadings"><prop oor:name="Color"><value>12632256</value></prop></node>
+          <node oor:name="CalcNotesBackground"><prop oor:name="Color"><value>16777152</value></prop></node>
+          <node oor:name="CalcPageBreak"><prop oor:name="Color"><value>128</value></prop></node>
+          <node oor:name="CalcHiddenColRow"><prop oor:name="Color"><value>2894633</value></prop></node>
+          <node oor:name="CalcCellFocus"><prop oor:name="Color"><value>2777241</value></prop></node>
+          <node oor:name="WriterPageBreaks"><prop oor:name="Color"><value>128</value></prop></node>
+          <node oor:name="DrawGrid"><prop oor:name="Color"><value>6710886</value></prop></node>
+        </node>
       </node>
     </node>
   </oor:component-data>

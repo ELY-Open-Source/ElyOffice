@@ -1,0 +1,72 @@
+From: Ely Office
+Subject: Calc: autofilter counts read values without colors
+
+Ely's autofilter counts (0206, #178) read the column through
+ScTable::GetFilterEntries, which also asks every cell for its text
+and background color and then scans background colors row by row
+from the last cell block to the end of the area. A small filter
+area at the top of a long empty block scanned hundreds of thousands
+of rows. ScFilterEntries gets mbTextOnly: when set, the reader keeps
+the values alone and skips both color passes. Only the counts set it;
+the autofilter list itself is unchanged.
+
+--- a/sc/inc/filterentries.hxx
++++ b/sc/inc/filterentries.hxx
+@@ -20,12 +20,15 @@ struct ScFilterEntries
+     bool                        mbHasDates;
+     bool                        mbHasHiddenEmpties;
+     bool                        mbHasUnHiddenEmpties;
++    // Ely: values alone, no colors.
++    bool                        mbTextOnly;
+     std::set<Color>             maTextColors;
+     std::set<Color>             maBackgroundColors;
+ 
+     ScFilterEntries() : mbHasDates(false),
+                         mbHasHiddenEmpties(false),
+-                        mbHasUnHiddenEmpties(false) {}
++                        mbHasUnHiddenEmpties(false),
++                        mbTextOnly(false) {}
+ 
+     std::vector<ScTypedStrData>::iterator       begin()         { return maStrData.begin(); }
+     std::vector<ScTypedStrData>::iterator       end()           { return maStrData.end(); }
+--- a/sc/source/core/data/column3.cxx
++++ b/sc/source/core/data/column3.cxx
+@@ -2590,7 +2590,8 @@ class FilterEntriesHandler
+ 
+         // Colors
+         ScAddress aPos(rColumn.GetCol(), nRow, rColumn.GetTab());
+-        if (ScTable* pTable = rColumn.GetDoc().FetchTable(rColumn.GetTab()))
++        ScTable* pTable = mrFilterEntries.mbTextOnly ? nullptr : rColumn.GetDoc().FetchTable(rColumn.GetTab());
++        if (pTable)
+         {
+             mrFilterEntries.addTextColor(pTable->GetCellTextColor(aPos));
+             mrFilterEntries.addBackgroundColor(pTable->GetCellBackgroundColor(aPos));
+--- a/sc/source/core/data/table3.cxx
++++ b/sc/source/core/data/table3.cxx
+@@ -63,6 +63,7 @@
+ #include <reordermap.hxx>
+ #include <drwlayer.hxx>
+ #include <queryevaluator.hxx>
++#include <filterentries.hxx>
+ #include <scopetools.hxx>
+ 
+ #include <svl/sharedstringpool.hxx>
+@@ -2979,7 +2980,7 @@ void ScTable::GetFilterEntries( SCCOL nCol, SCROW nRow1, SCROW nRow2, ScFilterEn
+     aCol[nCol].GetFilterEntries(aBlockPos, nRow1, nRow2, rFilterEntries, bFiltering, false /*bFilteredRow*/);
+ 
+     SCROW nLastRow = aBlockPos.miCellPos->position;
+-    if (nLastRow < nRow2)
++    if (nLastRow < nRow2 && !rFilterEntries.mbTextOnly)
+     {
+         aCol[nCol].GetBackColorFilterEntries(nLastRow, nRow2, rFilterEntries);
+     }
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -927,6 +927,7 @@
+         if (ScTable* pTable = rDoc.FetchTable(nTab))
+         {
+             ScFilterEntries aRaw;
++            aRaw.mbTextOnly = true;
+             // The list's text form; OR filters use edit text.
+             bool bAnd = true;
+             for (SCSIZE i = 0; i < aParam.GetEntryCount() && aParam.GetEntry(i).bDoQuery; ++i)

@@ -86,11 +86,11 @@ fn a_docx_with_page_references_opens_unmodified() {
 }
 
 #[test]
-fn a_change_saved_without_a_time_reads_as_the_epoch_day() {
+fn a_change_without_a_date_stays_apart_from_a_real_1970_one() {
     let Some(install) = install() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
-    let document = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t>undated</w:t></w:r></w:ins><w:ins w:id="2" w:author="B" w:date="2026-03-04T09:30:00Z"><w:r><w:t> dated</w:t></w:r></w:ins></w:p></w:body></w:document>"#;
+    let document = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t>undated</w:t></w:r></w:ins><w:ins w:id="2" w:author="B" w:date="2026-03-04T09:30:00Z"><w:r><w:t> dated</w:t></w:r></w:ins><w:ins w:id="3" w:author="C" w:date="1970-01-01T00:00:00Z"><w:r><w:t> epoch</w:t></w:r></w:ins><w:ins w:id="4" w:author="D" w:date="1970-01-01T08:00:00Z"><w:r><w:t> morning</w:t></w:r></w:ins></w:p></w:body></w:document>"#;
     let types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>"#;
     let rels = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#;
     let parts = [("[Content_Types].xml", types), ("_rels/.rels", rels), ("word/document.xml", document)];
@@ -100,8 +100,47 @@ fn a_change_saved_without_a_time_reads_as_the_epoch_day() {
     std::fs::write(&path, super::zip::stored(&entries)).expect("the docx writes");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let doc = worker.load(&crate::file_url(&path)).expect("the docx loads");
+    let times = |worker: &mut Worker, doc: &Doc| -> Vec<(String, String)> {
+        let json = worker.values(doc, ".uno:AcceptTrackedChanges").expect("the changes");
+        crate::review::changes(&json).expect("parses").into_iter().map(|change| (change.author, change.at)).collect()
+    };
+    // Only A shows "Time unknown" in ElyDoc.
+    let expected: Vec<(String, String)> = [
+        ("A", ""),
+        ("B", "2026-03-04T09:30:00"),
+        ("C", "1970-01-01"),
+        ("D", "1970-01-01T08:00:00"),
+    ]
+    .map(|(who, at)| (who.into(), at.into()))
+    .into();
+    assert_eq!(times(&mut worker, &doc), expected, "as loaded");
+    let again = dir.path().join("again.docx");
+    doc.save_as(&mut worker, &crate::file_url(&again), "docx").expect("saves docx");
+    let reloaded = worker.load(&crate::file_url(&again)).expect("the saved docx loads");
+    assert_eq!(times(&mut worker, &reloaded), expected, "after a docx save");
+    let odt = dir.path().join("again.odt");
+    reloaded.save_as(&mut worker, &crate::file_url(&odt), "odt").expect("saves odt");
+    let from_odt = worker.load(&crate::file_url(&odt)).expect("the saved odt loads");
+    assert_eq!(times(&mut worker, &from_odt), expected, "after an odt save");
+}
+
+#[test]
+fn an_odf_change_at_any_written_time_keeps_it() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let change = |id: &str, at: &str| format!(r#"<text:changed-region xml:id="{id}" text:id="{id}"><text:insertion><office:change-info><dc:creator>A</dc:creator><dc:date>{at}</dc:date></office:change-info></text:insertion></text:changed-region>"#);
+    let fodt = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:tracked-changes>{}{}</text:tracked-changes><text:p><text:change-start text:change-id="ct1"/>one<text:change-end text:change-id="ct1"/> <text:change-start text:change-id="ct2"/>two<text:change-end text:change-id="ct2"/></text:p></office:text></office:body></office:document>"#,
+        change("ct1", "1970-01-01T00:00:00.000000001"),
+        change("ct2", "1970-01-01T00:00:00"),
+    );
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let path = dir.path().join("changes.fodt");
+    std::fs::write(&path, fodt).expect("the fodt writes");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker.load(&crate::file_url(&path)).expect("the fodt loads");
     let json = worker.values(&doc, ".uno:AcceptTrackedChanges").expect("the changes");
-    let times: Vec<(String, String)> = crate::review::changes(&json).expect("parses").into_iter().map(|change| (change.author, change.at)).collect();
-    // ElyDoc's change list shows the first as "Time unknown".
-    assert_eq!(times, [("A".into(), "1970-01-01".into()), ("B".into(), "2026-03-04T09:30:00".into())]);
+    let times: Vec<String> = crate::review::changes(&json).expect("parses").into_iter().map(|change| change.at).collect();
+    assert_eq!(times, ["1970-01-01T00:00:00,000000001", "1970-01-01"], "both written times stay times");
 }

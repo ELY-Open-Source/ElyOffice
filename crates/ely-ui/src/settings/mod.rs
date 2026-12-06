@@ -17,6 +17,7 @@ use serde_json::Value;
 
 pub mod app_theme;
 pub mod switches;
+pub mod tint;
 mod diagnostics;
 mod frame;
 mod folder;
@@ -91,6 +92,7 @@ pub fn install_defaults(cx: &mut App) {
     app_theme::install_defaults(cx);
     panels::install_defaults(cx);
     switches::install_defaults(cx);
+    tint::install_defaults(cx);
     // The theme menu reads it, as after `theme::install`.
     crate::theme::applied(cx);
 }
@@ -105,6 +107,7 @@ pub fn install(app: ely_platform::AppId, cx: &mut App) {
     app_theme::install(app, cx);
     panels::install(app, cx);
     switches::install(app, cx);
+    tint::install(app, cx);
     if let Err(error) = followed {
         log::error!("settings: changes from other apps are not followed: {error}");
     }

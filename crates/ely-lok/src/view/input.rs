@@ -49,8 +49,8 @@ pub(super) enum Input {
         name: Option<String>,
         key: Option<(u32, i32)>,
     },
-    /// The kernel's color scheme; not an edit.
-    Theme(&'static str),
+    /// The kernel's color scheme, tinted for reading; not an edit.
+    Theme(Option<String>),
     /// Commands in order, from one read.
     Run {
         commands: Vec<(&'static str, Vec<String>)>,
@@ -232,7 +232,10 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
             let taken = doc.complete_function(worker, name.as_deref(), key)?;
             return Ok(Some(Back::Completed(taken)));
         }
-        Input::Theme(scheme) => worker.run(doc, "view.theme", &[scheme]),
+        Input::Theme(None) => worker.run(doc, "view.theme", &[super::SCHEME]),
+        Input::Theme(Some(tint)) => {
+            worker.run(doc, "view.theme", &[super::READING]).and_then(|()| worker.run(doc, "view.tint", &[&tint]))
+        }
         Input::Text { text, ends } => {
             worker.post_text(doc, false, &text).and_then(|()| if ends { worker.post_text(doc, true, "") } else { Ok(()) })
         }

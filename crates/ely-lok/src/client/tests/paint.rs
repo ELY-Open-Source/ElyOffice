@@ -369,3 +369,40 @@ fn ely_scheme_paints_the_page_white() {
         worker.close_doc(doc).expect("the document closes");
     }
 }
+
+/// Each channel's mean over a tile, in pixel order.
+fn channels(tile: &Tile) -> [u64; 3] {
+    let pixels = tile.pixels.as_chunks::<4>().0;
+    let count = pixels.len() as u64;
+    [0, 1, 2].map(|at| pixels.iter().map(|px| u64::from(px[at])).sum::<u64>() / count)
+}
+
+#[test]
+fn a_reading_tint_paints_the_page_and_not_the_file() {
+    let Some(install) = install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let source = dir.path().join("note.fodt");
+    write(&source, FODT);
+    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    poll_until(&mut worker, &doc, &Events::default(), QUIET, |_| false);
+    worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_READING"]).expect("the reading scheme");
+    worker.run(&doc, "view.tint", &["#c7edcc"]).expect("the tint");
+    let tile = doc.paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64)).expect("a tile");
+    // Green sits at 1 in BGRA and RGBA alike.
+    let [first, green, last] = channels(&tile);
+    assert!(green.abs_diff(0xed) <= 8, "the page is tinted green: {first} {green} {last}");
+    assert!(first.abs_diff(0xc7) <= 8 || first.abs_diff(0xcc) <= 8, "{first} {green} {last}");
+    assert!(last.abs_diff(0xc7) <= 8 || last.abs_diff(0xcc) <= 8, "{first} {green} {last}");
+    let saved = dir.path().join("saved.fodt");
+    doc.save_as(&mut worker, &crate::file_url(&saved), "fodt").expect("the copy saves");
+    let text = std::fs::read_to_string(&saved).expect("the copy reads").to_ascii_lowercase();
+    assert!(!text.contains("c7edcc"), "the tint stays out of the file");
+    worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"]).expect("the scheme");
+    let tile = doc.paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64)).expect("a tile");
+    assert!(brightness(&tile) > 240, "document colour again: {}", brightness(&tile));
+    worker.close_doc(doc).expect("the document closes");
+}

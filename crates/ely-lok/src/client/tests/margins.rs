@@ -175,3 +175,133 @@ fn a_margin_click_beside_a_table_row_stays_in_its_cell() {
     assert_eq!(xml.matches("<table:table-cell").count(), 2, "both cells stay");
     assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["", "right", "after"], "only the words go");
 }
+/// A one-cell table whose cell holds `cell`, then a paragraph.
+fn cell_fodt(cell: &str) -> String {
+    TABLE_FODT.replace(
+        "<table:table-column table:number-columns-repeated=\"2\"/><table:table-row><table:table-cell><text:p>left</text:p></table:table-cell><table:table-cell><text:p>right</text:p></table:table-cell>",
+        &format!("<table:table-column/><table:table-row><table:table-cell>{cell}</table:table-cell>"),
+    )
+}
+
+#[test]
+fn an_empty_line_in_a_cell_goes_with_delete() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (margin, body) = (284 + 500, 284 + 1134);
+    for (name, cell, line) in [("first", "<text:p/><text:p>kept</text:p>", 0), ("last", "<text:p>kept</text:p><text:p/>", 1)] {
+        let (dir, mut worker, doc) = open(&cell_fodt(cell));
+        click(&mut worker, &doc, margin, body + 140 + line * 276);
+        poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+        worker.post_key(&doc, 0, 1286).expect("delete");
+        poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+        let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+        assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["kept", "after"], "{name}");
+    }
+}
+
+/// Page one's style has a footer; page two's lacks one.
+const TWO_STYLES_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout><style:style style:name="P2" style:family="paragraph" style:master-page-name="Second"/></office:automatic-styles>
+ <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"><style:footer><text:p>Internal</text:p></style:footer></style:master-page><style:master-page style:name="Second" style:page-layout-name="pm1"/></office:master-styles>
+ <office:body><office:text><text:p>one</text:p><text:p text:style-name="P2">two</text:p></office:text></office:body>
+</office:document>"#;
+
+/// The footer of master page `name` in saved `xml`.
+fn footer_of<'a>(xml: &'a str, name: &str) -> &'a str {
+    let page = &xml[xml.find(&format!("<style:master-page style:name=\"{name}\"")).expect("the page style")..];
+    &page[..page.find("</style:master-page>").unwrap_or(page.len())]
+}
+
+#[test]
+fn jump_to_footer_adds_one_only_to_the_cursors_page() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(TWO_STYLES_FODT);
+    click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
+    worker.post_key(&doc, 0, 0x2000 | 1029).expect("ctrl end");
+    worker.run(&doc, "footer.page_of_count", &[]).expect("the fields go in");
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+    let first = footer_of(&xml, "Standard");
+    assert!(first.contains("Internal") && !first.contains("<text:page-number"), "page one's footer stays: {first}");
+    let second = footer_of(&xml, "Second");
+    assert!(second.contains("<text:page-number"), "page two gets a footer with the field: {second}");
+    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the body keeps no field");
+}
+
+#[test]
+fn page_of_count_refuses_a_footer_it_cannot_enter() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let locked = r#"<style:footer><text:section text:name="Locked" text:protected="true"><text:p>Internal</text:p></text:section></style:footer>"#;
+    let (dir, mut worker, doc) = open(&TWO_STYLES_FODT.replace("<style:footer><text:p>Internal</text:p></style:footer>", locked));
+    click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
+    let refused = worker.run(&doc, "footer.page_of_count", &[]).expect_err("the footer is locked");
+    log::info!("refused: {refused}");
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+    assert!(!xml.contains("<text:page-number"), "no field anywhere: {xml}");
+    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the body is untouched");
+}
+
+/// Saved file after page two's footer count, `then` and `typed`.
+fn page_two_after(then: &[&str], typed: bool) -> String {
+    let (dir, mut worker, doc) = open(TWO_STYLES_FODT);
+    click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
+    worker.post_key(&doc, 0, 0x2000 | 1029).expect("ctrl end");
+    worker.run(&doc, "footer.page_of_count", &[]).expect("the fields go in");
+    for id in then {
+        worker.run(&doc, id, &[]).expect("the step runs");
+    }
+    if typed {
+        worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
+    }
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    saved(&dir, &mut worker, &doc, "out.fodt")
+}
+
+#[test]
+fn one_undo_takes_back_a_new_footer_and_its_fields() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let xml = page_two_after(&["edit.undo"], true);
+    assert!(!footer_of(&xml, "Second").contains("<style:footer"), "the new footer goes: {xml}");
+    assert!(footer_of(&xml, "Standard").contains("Internal"), "page one's footer stays");
+    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "twox"], "typing goes back to the body");
+}
+
+#[test]
+fn one_redo_brings_the_footer_and_its_fields_back() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let xml = page_two_after(&["edit.undo", "edit.redo"], false);
+    let second = footer_of(&xml, "Second");
+    assert!(second.contains("<text:page-number") && second.contains("<text:page-count"), "both fields: {second}");
+}
+
+#[test]
+fn one_undo_in_an_existing_footer_takes_back_only_the_fields() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(TWO_STYLES_FODT);
+    click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
+    worker.run(&doc, "footer.page_of_count", &[]).expect("the fields go in");
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+    let first = footer_of(&xml, "Standard");
+    assert!(first.contains("Internal") && !first.contains("<text:page-number"), "the old footer, no field: {first}");
+}
