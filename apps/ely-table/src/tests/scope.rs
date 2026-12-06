@@ -54,18 +54,19 @@ fn a_selection_sends_its_one_range_on_any_sheet() {
     assert_eq!(pages(&path("cell.pdf")), 1, "a lone cell is itself, not every sheet");
     let whole = pages(&path("whole.pdf"));
     assert!(whole > 1, "every sheet prints: {whole} pages");
-    // Print Selection hands print_later the one range.
-    #[cfg(not(windows))]
+    // macOS prints only on the main thread.
+    #[cfg(target_os = "linux")]
     let printed = path("printed.pdf");
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     unsafe { std::env::set_var("ELY_PRINT_TO", &printed) };
+    #[cfg(not(target_os = "macos"))]
     update(&mut cx, &book, |book, cx| {
         book.run_active("cell.goto", &["B2:B3"], cx);
         book.print(tab, Scope::Selection, cx);
     });
     #[cfg(windows)]
     settle(&cx, |app| matches!(&book.read(app).core.dialog, Some(ely_office::Dialog::Print { pages, .. }) if pages.len() == 1));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     {
         settle(&cx, |_| printed.metadata().is_ok_and(|file| file.len() > 100));
         assert_eq!(pages(&printed), 1, "the printed job is the one range");

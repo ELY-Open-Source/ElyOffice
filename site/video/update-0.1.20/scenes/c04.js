@@ -27,7 +27,7 @@ const DOUBLE = [P.x + 500, P.y + 64];
 const IMG = { x: P.x + 60, y: 580, w: 560, h: 330 };
 const HILLS = [[0, 280], [0.3, 170], [0.55, 250], [0.8, 130], [1, 220]].map(([u, y]) => [IMG.x + u * IMG.w, IMG.y + y]);
 
-// Hills up to x; the slope is cut where it crosses.
+// Hills up to x, cut where the slope crosses.
 function hills(x) {
   const i = HILLS.findIndex((p) => p[0] > x);
   if (i < 0) return HILLS;

@@ -97,7 +97,7 @@ def lift(mix):
 
 
 def touch(mix):
-    """1.0: the pen lands; the line rises at 4.0 and 6.0."""
+    """The pen lands at 1.0; the line rises later."""
     rev = piano.note(74, 0.32, 1.2)[::-1][-int(0.9 * SR):]
     mix.add("keys", rev * np.linspace(0.2, 1, len(rev)) ** 2, 1.0 - len(rev) / SR, 0.15, -0.1, hall=0.5)
     mix.add("keys", piano.note(62, 0.36, 3.0), 1.0, 1.0, -0.05, plate=0.4, hall=0.5)

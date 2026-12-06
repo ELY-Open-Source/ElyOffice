@@ -62,7 +62,7 @@ const glyph = (g) => {
   const ids = text.map((s, i) => (s.g === g ? i + 1 : -1)).filter((i) => i > 0);
   return [before[ids[0]].start, before[ids.at(-1)].end, ids.map((i) => before[i])];
 };
-// Past the 9 and the springing 0, inside the unseen retrace.
+// Past the 9 and 0, inside the unseen retrace.
 const L16 = Math.max(before[nineAt + 1].end, after.list[nineAt + 1].end) + 30;
 const ink = after.list[text.length + 2].start;
 if (ink < L16) throw new Error(`c01: the retrace starts at ${ink.toFixed(0)}, inside ${L16.toFixed(0)}`);
