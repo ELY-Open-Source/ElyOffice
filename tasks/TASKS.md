@@ -2246,6 +2246,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 2026-12-06 13:20Z：Windows 7884 全量基准过（无作废，记录 `docs/perf/2026-12-06-13th-Gen-Intel-R-Core-TM-i5-13500H-Windows.md` 入库）。Omarchy 的作废 11 项（PERF-01 ely-doc、ely-doc blank、ely-mark，PERF-02 ely-pdf、ely-show，PERF-08 ely-doc、mail、pdf、show、table、tree）：同机容器里别的 `cargo build --release` 致换页；tmux `redo19` 等无 rustc、cargo 且负载低于 2 再 `--redo`（`.work/bench-0119-linux-redo.log`）。Mac 12:39Z 败于 PERF-06 ely-tree（Google Chrome 的窗口盖住点击处，未发点击），日志改名 `bench-0119-mac-chrome.log`，screen `bench19` 重跑全量
   - 2026-12-06 13:50Z：本机 Windows 以 09ec8130 跑 `scripts/release-tests.sh`（`ELY_REQUIRE_ENGINES=1`）过：120 组 `test result` 无失败，vendor 测试过，rc=0
   - 2026-12-06 13:46Z：Omarchy 的 `--redo` 首次败于建 PDF worker（脚本没设 `PKG_CONFIG_PATH`，找不到静态 OpenSSL；日志改名 `bench-0119-linux-redo-ssl.log`），设 `engines/openssl/lib/pkgconfig` 后重跑，构建与留存的一致，已开始计时
+  - 2026-12-06 15:26Z：Mac 全量基准（13:22–14:55Z）作废 PERF-01 ely-doc、PERF-04 sheet.xlsx 两项（换页），`--redo` 两项过，`void` 为空；记录 `docs/perf/2026-12-06-Mac16,10.md` 入库
 - [!] R27.130 #200 代理状态错误归可重试：`Error::Proxy` 中代理回的临时状态与连不上照 Connect 进 Waiting/Later，测 503 经代理发件落 Later
   - 第 3 轮（2026-12-06）FAIL，未解决：`proxy/web.rs` 一律走引擎 tunnel，而 `proxy.rs` 的 tunnel 只认 Http、Socks5、Socks5h；原经 ureq 可用的 `https://` 代理与 SOCKS4/4A 现报 Unsupported，Microsoft 令牌刷新与图片抓取回归；测试未覆盖这些协议。另立 R27.133 续修
 - [x] R27.131 #201 回退路径先按 Win32 规整，再把普通 UNC 写成 `\\?\UNC\`（与 final-path 同拼法），两种 UNC 拼法同归；测导出与 `Sessions::holders` 入口拦住（第 3 轮 PASS；已答复，留言 7452282091，议题此前已由维护者关闭）
