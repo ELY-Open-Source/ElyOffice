@@ -2261,6 +2261,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 2026-12-06 21:40Z 用户定：修完即发，不等手跑的四端 release-tests；手跑已停。`release.yml` 的 `ci.sh` 各端仍先跑 release-tests.sh 作门。037a7b19 的 pr.yml 绿后推 `v0.1.20`
   - release 47706132844 第 2 次：Linux 绿并上传；Windows 败于本机手跑残留进程占用同一 target（已杀）；Mac Intel 败于 `ely-table` 的 `a_selection_sends_its_one_range_on_any_sheet`（打印文件未出，settle 超时）；Mac arm64 败于 `ely-lok` 的 `a_batch_that_deletes_the_slide_numbers_nothing_after`（worker SIGSEGV，崩在 macOS 自动释放池的 `_NSSwiftURLComponents` 析构，11-29 有同类崩溃报告）。第 3 次重跑三端。
   - 第 3 次：Mac arm64 再败于同一 `ely-table` 测试，单跑也败。根因：12-03（92b0dee0）加的测试在 macOS 走真打印，`print_pdf` 须主线程（`MainThreadMarker`），测试线程不是，即报“printing needs the main thread”，从未在 Mac 过。改：打印一段只在非 macOS 跑，打印文件只在 Linux 查；Mac 单跑 `tests::scope` 2 过。
+  - 99ca0e13（reviewer `R27.90-pretag6` 第 2 轮 PASS；第 1 轮败于注释超长，并查出 b54af777 视频源三处注释超长致 pr.yml 红）pr.yml 绿。撤 release 47706132844（取消后旧监视又重跑一次，再取消；杀 7884 与 Mac 上取消残留的测试进程），删旧 v0.1.20 发布（只有 037a7b19 的 Linux 件），`v0.1.20` 改签在 99ca0e13 重推。
 - [!] R27.130 #200 代理状态错误归可重试：`Error::Proxy` 中代理回的临时状态与连不上照 Connect 进 Waiting/Later，测 503 经代理发件落 Later
   - 第 3 轮（2026-12-06）FAIL，未解决：`proxy/web.rs` 一律走引擎 tunnel，而 `proxy.rs` 的 tunnel 只认 Http、Socks5、Socks5h；原经 ureq 可用的 `https://` 代理与 SOCKS4/4A 现报 Unsupported，Microsoft 令牌刷新与图片抓取回归；测试未覆盖这些协议。另立 R27.133 续修
 - [x] R27.131 #201 回退路径先按 Win32 规整，再把普通 UNC 写成 `\\?\UNC\`（与 final-path 同拼法），两种 UNC 拼法同归；测导出与 `Sessions::holders` 入口拦住（第 3 轮 PASS；已答复，留言 7452282091，议题此前已由维护者关闭）
