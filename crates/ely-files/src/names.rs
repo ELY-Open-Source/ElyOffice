@@ -125,9 +125,9 @@ fn same_name_with(a: &Path, b: &Path, mut sensitive: impl FnMut(&Path) -> io::Re
         let alike = match (x, y) {
             // Drive letters, servers and shares ignore case.
             (Component::Prefix(x), Component::Prefix(y)) => folded_equal(x.as_os_str(), y.as_os_str()),
-            (Component::Normal(x), Component::Normal(y)) if x != y && !equivalent(x, y) => {
+            (Component::Normal(x), Component::Normal(y)) => {
                 // Only a case variant asks the disk.
-                folded_equal(x, y) && !sensitive(&folder)?
+                x == y || equivalent(x, y) || (folded_equal(x, y) && !sensitive(&folder)?)
             }
             (x, y) => x == y,
         };
