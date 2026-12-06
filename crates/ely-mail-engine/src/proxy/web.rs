@@ -21,6 +21,7 @@ use ureq::{
 };
 
 use rustls::{ClientConnection, StreamOwned};
+use tokio_rustls::TlsConnector;
 
 use super::{Link, Route};
 use crate::{Error, Result, Stage};
@@ -29,12 +30,15 @@ use crate::{Error, Result, Stage};
 pub(crate) fn agent(config: Config) -> Result<Agent> {
     Ok(match super::current()? {
         None => config.into(),
-        Some(route) => {
-            let route = Arc::new(route);
-            let tunneled = ().chain(Tunneled(route.clone())).chain(TcpConnector::default()).chain(RustlsConnector::default());
-            Agent::with_parts(config, tunneled, Unresolved(route))
-        }
+        Some(route) => through(config, route, crate::net::system_tls()?),
     })
+}
+
+/// An https:// proxy is checked by `tls`.
+fn through(config: Config, route: Route, tls: TlsConnector) -> Agent {
+    let route = Arc::new(route);
+    let tunneled = ().chain(Tunneled(route.clone(), tls)).chain(TcpConnector::default()).chain(RustlsConnector::default());
+    Agent::with_parts(config, tunneled, Unresolved(route))
 }
 
 /// The tunnel's own fault, or ureq's words.
@@ -45,7 +49,7 @@ pub(crate) fn fault(err: ureq::Error) -> std::result::Result<Error, ureq::Error>
     }
 }
 
-struct Tunneled(Arc<Route>);
+struct Tunneled(Arc<Route>, TlsConnector);
 
 impl fmt::Debug for Tunneled {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -64,7 +68,7 @@ impl Connector<()> for Tunneled {
         }
         let host = uri.host().ok_or(ureq::Error::HostNotFound)?;
         let port = uri.port_u16().unwrap_or(if uri.scheme_str() == Some("http") { 80 } else { 443 });
-        let stream = opened(&self.0, host, port).map_err(|err| ureq::Error::Other(Box::new(err)))?;
+        let stream = opened(&self.0, host, port, &self.1).map_err(|err| ureq::Error::Other(Box::new(err)))?;
         let buffers = LazyBuffers::new(details.config.input_buffer_size(), details.config.output_buffer_size());
         Ok(Some(Tunnel { stream, buffers }))
     }
@@ -151,12 +155,12 @@ impl Transport for Tunnel {
 }
 
 /// The tunnel on its own runtime; ureq blocks.
-fn opened(route: &Route, host: &str, port: u16) -> Result<Wire> {
+fn opened(route: &Route, host: &str, port: u16, tls: &TlsConnector) -> Result<Wire> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
                 let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(Error::Connect)?;
-                let link = runtime.block_on(crate::net::within(Stage::ConnectingThroughProxy, super::tunnel(route, host, port, &crate::net::system_tls()?)))??;
+                let link = runtime.block_on(crate::net::within(Stage::ConnectingThroughProxy, super::tunnel(route, host, port, tls)))??;
                 let blocking = |tcp: tokio::net::TcpStream| -> Result<TcpStream> {
                     let tcp = tcp.into_std().map_err(Error::Connect)?;
                     tcp.set_nonblocking(false).map_err(Error::Connect)?;
@@ -192,3 +196,6 @@ impl Resolver for Unresolved {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -121,9 +121,13 @@ impl LokView {
         if let Some(old) = self.tiles.insert(key, TileEntry { image, stale: false }) {
             self.retired.push(old.image);
         }
-        // Shown, past generation, after the switch's answer.
-        let first = !self.landed && self.switching.is_none() && self.on_screen.contains(&key);
-        if let Some(since) = self.filling.filter(|_| first) {
+        // Lands in run order: it shows the last answered part.
+        let shown = self.on_screen.contains(&key);
+        let since = match self.passed {
+            Some(_) if shown => self.passed.take(),
+            _ => self.filling.filter(|_| shown && !self.landed),
+        };
+        if let Some(since) = since {
             self.landed = true;
             log::debug!("lok: first tile after the move in {} ms", since.elapsed().as_millis());
         }

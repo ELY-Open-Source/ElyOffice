@@ -551,7 +551,7 @@ fn a_superseded_switch_s_answer_does_not_time_the_last() {
         view.show_part(part);
         view.take_landed(vec![answer(first)], cx);
         view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
-        assert!(!view.landed, "the middle part's tile is not the first");
+        assert!(view.landed && view.passed.is_none(), "the middle part's tile times its own switch");
         view.take_landed(vec![answer(view.sent)], cx);
         assert!(view.filling.is_some_and(|since| since >= asked) && !view.landed, "timed from the last ask");
         view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
@@ -674,6 +674,19 @@ fn a_same_part_ask_after_a_switch_keeps_its_timing() {
         assert!(view.filling == since && !view.landed, "the right click keeps the timing");
         view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
         assert!(view.landed, "its tile marks landed");
+        // Again, its first tile ahead of the right click's answer.
+        view.landed = true;
+        view.show_part(part);
+        let back = Ok(Some(Back::Sheet(part + 1, part)));
+        let at = super::super::lane::switched(Some(part), &back).then_some(std::time::Instant::now());
+        view.take_landed(vec![Landed::Input(view.sent, false, at, (back, None, Ok(None)))], cx);
+        assert!(view.filling.is_some() && !view.landed, "the switch back is timed");
+        view.show_part(part);
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.landed, "the tile painted before the right click's answer counts");
+        let stay = Ok(Some(Back::Sheet(part, part)));
+        view.take_landed(vec![Landed::Input(view.sent, false, None, (stay, None, Ok(None)))], cx);
+        assert!(view.landed && view.switching.is_none(), "the answer changes nothing");
     }));
 }
 

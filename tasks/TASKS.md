@@ -2244,6 +2244,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 - [ ] R27.133 #200 引擎 tunnel 补齐 ureq 原支持的代理协议（`https://` 代理先建 TLS 再 CONNECT，SOCKS4/4A）；测各协议经代理刷新令牌与抓图
 - [ ] R27.134 #175 同表回执不动已起算的计时：`filling` 已有起点时保留；测 B 回执落地后、首块前右击 B 仍计 B 首块
   - 做法：`https://` 代理由 `proxy::Link` 先以连接邮件服务器的同一 TlsConnector 建 TLS，再 CONNECT；网页路径把 TLS 会话移入阻塞的 `StreamOwned`（签入用系统信任）；SOCKS4 本地解析 IPv4，4A 交代理解析，用户名作 ID。同表回执在 `filling` 已有起点时保留并不设 `landed`。测：mail engine 373、ElyMail 190、LOK view 182 过；`tests/proxy.rs` 新测 https 代理登录 IMAP、签入以系统信任拒测试证书报 Tls、SOCKS4 与 4A 经代理登录和刷新令牌
+  - 第 1 轮（2026-12-06）FAIL：TLS 代理握手写后未 flush；`socks5://` 未像 ureq 那样本地解析；https 网页路径未测通；B 首块先于同表回执落地仍丢记。第 2 轮修法：握手写一律 `sent`（写后 flush）；`socks5://` 与 `socks4://` 本地解析，`socks5h://`、`socks4a://` 交代理；`proxy/web/tests.rs` 以测试证书走通 https 代理到阻塞读；瓦片按通道执行序归属最近一次已回执的切换（被顶替的切换由 `passed` 计其首块），不再因有在途请求而跳过；测 SOCKS4 抓图、socks5 发地址与 socks5h 发名字、首块先于同表回执仍计时。mail engine 374、ElyMail 190、LOK view 182 过
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04

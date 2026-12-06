@@ -153,13 +153,27 @@ async fn socks_proxy(login: bool) -> (u16, Asked) {
             }
             let mut ask = [0u8; 4];
             client.read_exact(&mut ask).await.unwrap();
-            assert_eq!(ask, [5, 1, 0, 3], "a CONNECT by name");
-            let name = field(&mut client).await;
+            assert_eq!(ask[..3], [5, 1, 0], "a CONNECT");
+            let host = match ask[3] {
+                1 => {
+                    let mut ip = [0u8; 4];
+                    client.read_exact(&mut ip).await.unwrap();
+                    format!("ip {}", std::net::Ipv4Addr::from(ip))
+                }
+                4 => {
+                    let mut ip = [0u8; 16];
+                    client.read_exact(&mut ip).await.unwrap();
+                    format!("ip [{}]", std::net::Ipv6Addr::from(ip))
+                }
+                _ => format!("name {}", field(&mut client).await),
+            };
             let port = client.read_u16().await.unwrap();
-            let target = format!("{name}:{port}");
+            let target = format!("{}:{port}", host.split_once(' ').unwrap().1);
+            seen.lock().unwrap().push(host);
             seen.lock().unwrap().push(target.clone());
             client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();
-            let mut server = TcpStream::connect(target).await.unwrap();
+            // localhost may resolve to ::1, which the web server skips.
+            let Ok(mut server) = TcpStream::connect(target).await else { continue };
             tokio::spawn(async move { copy_bidirectional(&mut client, &mut server).await });
         }
     });
@@ -286,13 +300,21 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     named(&format!("socks5://127.0.0.1:{port}"), None);
     let (server, logged) = log_in().await;
     logged.unwrap();
-    assert_eq!(*asked.lock().unwrap(), [format!("127.0.0.1:{server}")]);
+    assert_eq!(*asked.lock().unwrap(), ["ip 127.0.0.1".to_owned(), format!("127.0.0.1:{server}")]);
+    // socks5:// resolves here, socks5h:// leaves it to the proxy.
+    let token = web_server(ok("application/json", json)).await;
+    let _ = oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await;
+    assert!(asked.lock().unwrap()[2].starts_with("ip "), "{:?}", asked.lock().unwrap());
+    named(&format!("socks5h://127.0.0.1:{port}"), None);
+    let token = web_server(ok("application/json", json)).await;
+    oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(asked.lock().unwrap()[4], "name localhost");
 
     let (port, asked) = socks_proxy(true).await;
     named(&format!("socks5://ann:pa%3Ass@127.0.0.1:{port}"), None);
     let (server, logged) = log_in().await;
     logged.unwrap();
-    assert_eq!(*asked.lock().unwrap(), ["ann:pa:ss".to_owned(), format!("127.0.0.1:{server}")]);
+    assert_eq!(*asked.lock().unwrap(), ["ann:pa:ss".to_owned(), "ip 127.0.0.1".to_owned(), format!("127.0.0.1:{server}")]);
 
     let (port, asked) = http_proxy("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
     named(&format!("http://127.0.0.1:{port}"), None);
@@ -343,7 +365,7 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let (server, logged) = log_in_trusting(&certs).await;
     logged.unwrap();
     assert_eq!(*asked.lock().unwrap(), [format!("CONNECT 127.0.0.1:{server} HTTP/1.1")]);
-    // Sign-in checks it with the system's trust, refusing the test one.
+    // Sign-in uses the system's trust: the test one fails.
     let token = web_server(ok("application/json", json)).await;
     let err = oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.err().unwrap();
     assert!(matches!(&err, Error::Tls(_)), "{err}");
@@ -360,6 +382,10 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let token = web_server(ok("application/json", json)).await;
     oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await.unwrap();
     assert_eq!(asked.lock().unwrap()[2], format!(" localhost:{token}"));
+    let picture = web_server(ok("image/png", "png")).await;
+    let url = format!("http://localhost:{picture}/p.png");
+    let (_, bytes) = tokio::task::spawn_blocking(move || fetch::picture(&url)).await.unwrap().unwrap();
+    assert_eq!((bytes.as_slice(), asked.lock().unwrap()[3].as_str()), (&b"png"[..], format!(" localhost:{picture}").as_str()));
 
     // A machine without IPv6 cannot dial a proxy at [::1].
     match std::net::TcpListener::bind("[::1]:0") {
