@@ -1985,7 +1985,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 2 轮 FAIL 一项（试修一行仍以 Word 为主语泛称“这类段落”），第二次打回，先问顾问 (b)（采纳）：根因是记录对 Word 下结论而证据只是一项上游测试，每轮只改了被引的那句。改：分“所见、推断、未证实、结论”四行，除引注释与标“推断”外不以 Word 为主语；条目标题与 R27.95 下的前提改为“当时假定，未证实”
   - 第 3 轮 FAIL 一项：条目正文仍是“由 `pStyle` 定级别、修在补丁序列”的指令，与撤回相抵：标为“原提议（已试并撤回，见下）”
   - 第 4 轮（`R27.110-review-r4`）PASS：撤回 0216、不改内核
-- [x] R27.111 #201 挂载的网盘里的文档打不开（报告者 hiwt88-dotcom，2026-12-03T14:19Z，Windows，未写版本）：阿里企业云盘开启挂载盘后，用 Ely 打开其中的 PDF，应用启动但显示“没有打开任何文档”，复制到本地实体盘即可打开；查各应用打开路径对网络或虚拟文件系统盘（`files::check_package`、`ely_files` 的路径与锁、Windows 的盘类型与云占位文件）的处理与日志，在本机复现（Windows 的网络映射盘或 WebDAV/云同步挂载），按根因修，配测试
+- [!] R27.111 #201 挂载的网盘里的文档打不开（报告者 hiwt88-dotcom，2026-12-03T14:19Z，Windows，未写版本）：阿里企业云盘开启挂载盘后，用 Ely 打开其中的 PDF，应用启动但显示“没有打开任何文档”，复制到本地实体盘即可打开；查各应用打开路径对网络或虚拟文件系统盘（`files::check_package`、`ely_files` 的路径与锁、Windows 的盘类型与云占位文件）的处理与日志，在本机复现（Windows 的网络映射盘或 WebDAV/云同步挂载），按根因修，配测试
   - 扫描（16:14Z）：新议题 #201（R27.111）；#182、#189 的更新只是本方答复；无新 PR，开着的 PR head 未变；`gpui-pre` 0.3.15 仍为最新；组件库 main 即 pin 5bd1d999
   - 查（本机 Windows，未装阿里企业云盘）：以路径参数启动 ElyPDF，`subst` 盘、`\localhost\C$` 的 UNC 路径、`net use` 映射的网络盘里的同一 PDF 都能打开；不存在的路径与 Explorer 的 `::{GUID}` 式外壳路径都报“文件不存在”并留空窗（toast 几秒即消，与报告的“启动后是空的，显示没有打开任何文档”相符）。打开时 `ely_files::Sessions::key` 以 `dunce::canonicalize`（`GetFinalPathNameByHandleW`）与文件号（`GetFileInformationByHandle`）认文件；不支持这两个调用的虚拟盘（据公开资料，Google Drive 的挂载盘等）会让打开失败，阿里企业云盘的挂载盘是否如此未证实。安装器以普通权限运行（`RequestExecutionLevel user`），但用户仍可能以管理员身份启动 ElyPDF，此时普通会话里映射或挂载的盘可能不可见，报告未说启动方式，此说不能排除
   - 改（补日志，不改打开逻辑）：`Sessions::key` 失败时记哪一步（真实路径或文件号）、操作系统错误码与卷的种类（`ely_files::volume_kind`：固定、网络、可移动、光驱、RAM 盘、无此根；不记路径与文件名），由 `ely-files` 的 `save.rs` 与 `atomic_capable` 共用 `drive_type`。实跑：`Y:\nope\sample.pdf` 记 `files: the real path failed, os error Some(3), on a no such root`。测试 `save::tests::volume::a_volume_is_named_by_its_kind`。ely-files 119 过。根因信息不足，未修
@@ -2226,6 +2226,14 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
     - #200：引擎里自写句子的 `io::Error::other(`、手造 `Error::Connect(` 全扫一遍，只在 `proxy.rs`（设置 7 处、隧道 7 处），余下 `pop.rs`、`wire.rs`、`smtp.rs`、`net.rs` 皆系统原话。立 `Error::Proxy(ProxyFault)`/`Reason::Proxy`：`NotText`、`Port`、`Unparsed`（ureq 原话）、`Escaped`、`NoProxy`、`Unread`（系统原话）、`Host`、`Unsupported`、`Refused`（代理状态行或 SOCKS 代码）、`Password`、`Garbled`、`TooLong`；OAuth 与 SMTP 共用。writer 定八语 `mail.error.proxy.*` 12 条。测改断种类：`tests/proxy.rs`（407、坏地址、端口 65536 走 OAuth 与登录、非文本、转义）、`proxy/tests.rs`；`every_send_failure_reads_in_the_readers_language` 加 12 类，新测 `a_proxy_port_out_of_range_reads_in_the_readers_language`
     - #201：删 `disk_spelling`；回退只绝对化、去 `\\?\`、盘符大写，不列目录。`same_name` 改逐级比整条路径：前缀（盘符、UNC 服务器与共享）一律不分大小写；其后每级折叠相等时问该级父目录是否区分大小写（探测不支持即取不区分，多拦不漏拦）。`remote/client.rs` 导出同文件检查改走 `same_name`。测 `servers_shares_folders_and_names_compare_by_case`、`the_fallback_lists_no_folder`。核过不改：ElyMark `places.rs` 的 `old == real`、`restore.rs` 的 `take`、ElyPDF `history_path` 只作列表与历史的键，同一来源同一拼法，大小写不同只多一条记录，不涉覆盖；`side.rs` 搜索把文件夹条目对到已开标签用 `==`，回退盘上以另一种大小写打开的标签搜的是盘上内容，不读未存文字（界面线程不探盘，记为限制）。如实限制：UNC 同一服务器的不同叫法（主机名与 IP、DFS 别名）、回退盘上的链接与 subst，无句柄身份分不出
     - #175：`switching` 改记最后一次切换的输入序号与时刻（覆盖旧的）；回执序号小于所记即被后一次取代，不动计时；回执带切换且序号不小于所记才以所记时刻起算、清 `landed`；回执无切换即清 `switching`。切换在途时落地的图块不记首块（`land` 加 `switching.is_none()`）；`reveal.rs`、`render.rs` 其间设的 `filling` 由回执覆盖。图块不带表号，靠 lane 顺序：回执之前的图块是旧表，回执之后才画新表。定义：量“最后一次点击到所显示表的首块”。测 `a_superseded_switch_s_answer_does_not_time_the_last`
+  - 冻结批 5 第 3 轮（2026-12-06，末轮）：三条 FAIL，三轮用尽，R27.107、R27.111、R27.60/R27.50 标 [!]。未解决：
+    - #200：代理回临时 503 等状态时 `proxy.rs` 报 `Error::Proxy(Refused)`，旧版经隧道包成 `Error::Connect`；`outbox.rs` 只让 Connect、Timeout、Closed 进 Waiting/Later，SMTP 发件与 IMAP 存已发送副本落 Failed，代理恢复不再自动重试
+    - #201：final-path 不支持且无 file_id 的 UNC 盘，`\Server\Share\x` 与 `\?\UNC\Server\Share\x` 同一文件；`std::path::absolute` 保留 verbatim，`dunce::simplified` 只剥 VerbatimDisk，回退留两种前缀，`same_name` 得 false；导出检查（`remote/client.rs`）与接收端 `Sessions::holders` 漏拦，可覆盖已开原件
+    - #175：`lane.rs` 的 switched 只表示收到 `Input::Part`，不看结果；`take_landed` 拆 outcome 前就起算；SHOW_SHEET 把返回 void 的 `set_part` 当成功（`worker.rs`）。最后一次指向已删的表时 Calc 留在原表，回执仍当切成，旧表下一块记成首块；新测的回执全是成功
+    - 冻结前开的议题须修好才发布（`[!]` 不放行），三条另立 R27.130–R27.132 续修
+- [ ] R27.130 #200 代理状态错误归可重试：`Error::Proxy` 中代理回的临时状态与连不上照 Connect 进 Waiting/Later，测 503 经代理发件落 Later
+- [ ] R27.131 #201 回退路径把 `\?\UNC\` 化成 `\`，两种 UNC 拼法同归；测导出与 `Sessions::holders` 拦住
+- [ ] R27.132 #175 切表回执带结果：worker 核对 `set_part` 后的当前表，未切成回执不起算；测最后一次指向已删的表
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04
