@@ -164,7 +164,7 @@ fn slot_turn<S, O>(
     if !batch.is_empty() {
         return run_batch(state, batch, slot, run_input, send);
     }
-    // Tiles queued while waiting land one by one; inputs cut in.
+    // Waiting tiles land one by one; inputs cut in.
     while let Ok(job) = tile_queue.try_recv() {
         if !send(run_tile(state, job)) {
             return false;

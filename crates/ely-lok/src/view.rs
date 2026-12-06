@@ -109,7 +109,7 @@ pub struct LokView {
     filling: Option<std::time::Instant>,
     /// A tile landed since the last move.
     landed: bool,
-    /// When a part switch was asked, until the kernel takes it.
+    /// Part switch asked, not yet taken by the kernel.
     switching: Option<std::time::Instant>,
     /// The way the view last moved: 1 down, -1 up.
     heading: i32,
