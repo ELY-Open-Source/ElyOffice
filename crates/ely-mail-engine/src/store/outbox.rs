@@ -7,7 +7,7 @@ use super::{
     drafts::{self, Files},
     now,
 };
-use crate::{Error, Part, Result, Unsent};
+use crate::{Error, Part, Reason, Result, Unsent};
 
 const FILES: Files = ("outbox_files", "item");
 
@@ -47,7 +47,7 @@ pub struct Queued {
     pub queued: i64,
     pub tried: Option<i64>,
     /// None for a send ElyMail stopped during.
-    pub error: Option<String>,
+    pub error: Option<Reason>,
 }
 
 /// A built message: with Bcc, for the Sent copy.
@@ -71,17 +71,17 @@ pub enum Landing {
         file: bool,
     },
     /// The server was not reached; it stays queued.
-    Waiting(String),
-    Failed(String),
-    Unsure(String),
+    Waiting(Reason),
+    Failed(Reason),
+    Unsure(Reason),
 }
 
 /// How placing its Sent copy ended.
 pub enum Filed {
     Done,
     /// The server was not reached; it stays waiting.
-    Later(String),
-    Failed(String),
+    Later(Reason),
+    Failed(Reason),
 }
 
 impl Going {
@@ -222,9 +222,9 @@ impl Store {
                 return Ok(());
             }
             Landing::Accepted { file: true } => ("accepted", Some("waiting"), None),
-            Landing::Waiting(error) => ("queued", None, Some(error.as_str())),
-            Landing::Failed(error) => ("failed", None, Some(error.as_str())),
-            Landing::Unsure(error) => ("unsure", None, Some(error.as_str())),
+            Landing::Waiting(error) => ("queued", None, Some(serde_json::to_string(error)?)),
+            Landing::Failed(error) => ("failed", None, Some(serde_json::to_string(error)?)),
+            Landing::Unsure(error) => ("unsure", None, Some(serde_json::to_string(error)?)),
         };
         let changed = self.conn.execute(
             "UPDATE outbox SET state = ?2, filing = ?3, error = ?4
@@ -277,7 +277,7 @@ impl Store {
                 self.conn.execute(
                     "UPDATE outbox SET filing = ?2, error = ?3
                      WHERE id = ?1 AND state = 'accepted'",
-                    params![id.0, filing, error],
+                    params![id.0, filing, serde_json::to_string(error)?],
                 )?
             }
         };
@@ -446,7 +446,8 @@ fn queued(row: &Row) -> rusqlite::Result<Result<Queued>> {
     let filing: Option<String> = row.get(3)?;
     let body: String = row.get(5)?;
     let (id, account, message_id) = (row.get(0)?, row.get(1)?, row.get(4)?);
-    let (queued, tried, error) = (row.get(6)?, row.get(7)?, row.get(8)?);
+    let (queued, tried) = (row.get(6)?, row.get(7)?);
+    let error: Option<String> = row.get(8)?;
     Ok((|| {
         let filing = match filing.as_deref() {
             None => None,
@@ -463,7 +464,7 @@ fn queued(row: &Row) -> rusqlite::Result<Result<Queued>> {
             unsent: serde_json::from_str(&body)?,
             queued,
             tried,
-            error,
+            error: error.map(|error| serde_json::from_str(&error)).transpose()?,
         })
     })())
 }

@@ -3,7 +3,7 @@
 use std::fmt;
 
 /// The step a timeout names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Stage {
     Connecting,
     ConnectingThroughProxy,

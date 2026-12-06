@@ -4,12 +4,13 @@ use std::collections::VecDeque;
 
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
-    Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, Role, Unsent,
+    Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, Reason, Role, Unsent,
     sent, sync, without_bcc,
 };
 use gpui::{AppContext as _, Context, WeakEntity};
 
 use crate::{
+    add_view::said,
     compose::Compose,
     mail::{Mail, text},
     writing::{Outgoing, prepare},
@@ -175,8 +176,7 @@ impl Mail {
         };
         self.on_runtime(cx, work, move |mail, done, cx| {
             mail.runner.sending = None;
-            // Kept and shown in the reader's language.
-            let (landing, limit) = landing(done, file, |error| crate::add_view::failure(error, cx).to_string());
+            let (landing, limit) = landing(done, file);
             mail.land(id, from, landing, limit, round, cx);
         });
     }
@@ -205,6 +205,7 @@ impl Mail {
                 match done {
                     Ok(()) => {
                         if let Some((key, severity, error)) = told {
+                            let error = error.map(|error| said(&error, cx)).unwrap_or_default();
                             let words = text(cx, key, &[("error", &error)]);
                             mail.toast(words, severity, cx);
                         }
@@ -237,8 +238,7 @@ impl Mail {
             move |mail, read, cx| match read {
                 Ok(None) => mail.next_out(round, cx),
                 Ok(Some((_, _, None))) => {
-                    let words = text(cx, "mail.outbox.no_sent_folder", &[]).to_string();
-                    mail.filed_as(id, Filed::Failed(words), round, cx);
+                    mail.filed_as(id, Filed::Failed(Reason::NoSentFolder), round, cx);
                 }
                 Ok(Some((account, bytes, Some(mailbox)))) => {
                     mail.file_copy(id, account, bytes, mailbox, round, cx);
@@ -283,7 +283,7 @@ impl Mail {
             move |mail, done, cx| {
                 match (done, told) {
                     (Ok(()), Some((key, severity, error))) => {
-                        let words = text(cx, key, &[("error", &error)]);
+                        let words = text(cx, key, &[("error", &said(&error, cx))]);
                         mail.toast(words, severity, cx);
                     }
                     (Ok(()), None) => {}
@@ -305,21 +305,19 @@ pub fn copies(account: &Account, choice: Option<bool>) -> bool {
 pub fn landing(
     done: Result<ely_mail_engine::Result<Option<u64>>, String>,
     file: bool,
-    words: impl Fn(&Error) -> String,
 ) -> (Landing, Option<Option<u64>>) {
     match done {
         Ok(Ok(limit)) => (Landing::Accepted { file }, Some(limit)),
-        Ok(Err(Error::TooLarge { size, limit })) => {
-            let error = Error::TooLarge { size, limit }.to_string();
-            (Landing::Failed(error), Some(Some(limit)))
+        Ok(Err(error @ Error::TooLarge { limit, .. })) => {
+            (Landing::Failed(Reason::from(&error)), Some(Some(limit)))
         }
         Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => {
-            (Landing::Waiting(words(&error)), None)
+            (Landing::Waiting(Reason::from(&error)), None)
         }
-        Ok(Err(error @ Error::Unsure(_))) => (Landing::Unsure(error.to_string()), None),
-        Ok(Err(error)) => (Landing::Failed(words(&error)), None),
+        Ok(Err(error @ Error::Unsure(_))) => (Landing::Unsure(Reason::from(&error)), None),
+        Ok(Err(error)) => (Landing::Failed(Reason::from(&error)), None),
         // The task itself broke: it may have gone.
-        Err(error) => (Landing::Unsure(error), None),
+        Err(error) => (Landing::Unsure(Reason::TaskBroke(error)), None),
     }
 }
 
@@ -327,29 +325,32 @@ pub fn landing(
 pub fn filed(done: Result<ely_mail_engine::Result<()>, String>) -> Filed {
     match done {
         Ok(Ok(())) => Filed::Done,
-        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => Filed::Later(error.to_string()),
-        Ok(Err(error)) => Filed::Failed(error.to_string()),
-        Err(error) => Filed::Failed(error),
+        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => {
+            Filed::Later(Reason::from(&error))
+        }
+        Ok(Err(error)) => Filed::Failed(Reason::from(&error)),
+        // The message went; only filing broke.
+        Err(error) => Filed::Failed(Reason::Internal(error)),
     }
 }
 
 /// What a landing says; retries keep quiet offline.
-pub fn say(landing: &Landing, retry: bool) -> Option<(&'static str, Severity, String)> {
+pub fn say(landing: &Landing, retry: bool) -> Option<(&'static str, Severity, Option<Reason>)> {
     match landing {
-        Landing::Accepted { .. } => Some(("mail.outbox.sent", Severity::Success, String::new())),
+        Landing::Accepted { .. } => Some(("mail.outbox.sent", Severity::Success, None)),
         Landing::Waiting(_) if retry => None,
-        Landing::Waiting(error) => Some(("mail.outbox.offline", Severity::Info, error.clone())),
+        Landing::Waiting(error) => Some(("mail.outbox.offline", Severity::Info, Some(error.clone()))),
         Landing::Failed(error) => {
-            Some(("mail.outbox.failed_toast", Severity::Danger, error.clone()))
+            Some(("mail.outbox.failed_toast", Severity::Danger, Some(error.clone())))
         }
         Landing::Unsure(error) => {
-            Some(("mail.outbox.unsure_toast", Severity::Warning, error.clone()))
+            Some(("mail.outbox.unsure_toast", Severity::Warning, Some(error.clone())))
         }
     }
 }
 
 /// What a copy's end says; retries keep quiet offline.
-pub fn say_filed(filed: &Filed, retry: bool) -> Option<(&'static str, Severity, String)> {
+pub fn say_filed(filed: &Filed, retry: bool) -> Option<(&'static str, Severity, Reason)> {
     match filed {
         Filed::Done => None,
         Filed::Later(_) if retry => None,

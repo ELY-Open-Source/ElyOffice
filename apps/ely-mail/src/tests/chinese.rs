@@ -24,7 +24,7 @@ fn the_account_page_speaks_chinese() {
     cx.update(|_, app| I18n::set_locale("zh-CN", app));
     // The start's sync failed in English; this one is read.
     cx.update(|_, app| mail.update(app, |mail, cx| mail.sync(ann, cx)));
-    settle(cx, |app| mail.read(app).syncs.get(&ann).is_some_and(|each| each.failed.as_ref().is_some_and(|failed| failed.starts_with("系统"))));
+    settle(cx, |app| mail.read(app).syncs.get(&ann).is_some_and(|each| each.failed.as_ref().is_some_and(|failed| failed.starts_with("凭据库"))));
     // What was drawn before the page does not count.
     laid.clear();
     cx.update(|_, app| mail.update(app, |mail, cx| mail.open_box(Open::Account(ann), cx)));
@@ -39,9 +39,9 @@ fn the_account_page_speaks_chinese() {
         let said = cx.update(|_, app| crate::add_view::failure(&error, app));
         assert!(said.chars().next().is_some_and(|first| !first.is_ascii()), "{said}");
     }
-    // No secret is kept: the failure leads in Chinese.
-    assert!(laid.saw("系统的凭据库出错："), "the failure has no Chinese lead");
+    // No secret is kept: the failure reads in Chinese.
+    assert!(laid.saw("凭据库里没有这个账号的密码或令牌"), "the failure is not in Chinese");
     // The account's own words, names, the store's own words.
-    let allowed = ["ann", "example", "com", "INBOX", "Receipts", "urgent", "IMAP", "TLS", "MBOX", "no", "saved", "secret", "for", "account"];
+    let allowed = ["ann", "example", "com", "INBOX", "Receipts", "urgent", "IMAP", "TLS", "MBOX"];
     assert_eq!(laid.english(&allowed), Default::default());
 }

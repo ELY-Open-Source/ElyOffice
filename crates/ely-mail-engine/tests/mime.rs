@@ -167,7 +167,7 @@ fn a_line_break_in_a_header_never_leaves() {
     cid.attachments[0].content_id = Some("a@b>\r\nX-Evil: 1".into());
     for draft in [subject, name, file, email, cid] {
         let err = build(&draft).err().unwrap();
-        assert!(matches!(err, Error::Invalid(_)), "{err}");
+        assert!(matches!(err, Error::Invalid(_) | Error::NotAddress(_)), "{err}");
     }
 }
 

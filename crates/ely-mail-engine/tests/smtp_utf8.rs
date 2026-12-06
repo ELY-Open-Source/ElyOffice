@@ -25,7 +25,7 @@ async fn a_utf8_header_needs_smtputf8() {
         .await
         .unwrap_err();
     assert!(
-        matches!(&err, Error::Invalid(text) if text.contains("headers")),
+        matches!(&err, Error::Unsupported(ely_mail_engine::Extension::SmtpUtf8)),
         "{err}"
     );
     script.await.unwrap().unwrap();
@@ -53,7 +53,7 @@ async fn an_8bit_body_needs_8bitmime() {
         .await
         .unwrap_err();
     assert!(
-        matches!(&err, Error::Invalid(text) if text.contains("8-bit")),
+        matches!(&err, Error::Unsupported(ely_mail_engine::Extension::EightBitMime)),
         "{err}"
     );
     script.await.unwrap().unwrap();
@@ -90,7 +90,7 @@ async fn a_utf8_address_needs_smtputf8() {
         .await
         .unwrap_err();
     assert!(
-        matches!(&err, Error::Invalid(text) if text.contains("non-ASCII")),
+        matches!(&err, Error::Unsupported(ely_mail_engine::Extension::SmtpUtf8)),
         "{err}"
     );
     script.await.unwrap().unwrap();
@@ -132,7 +132,7 @@ async fn an_enclosed_utf8_header_needs_smtputf8() {
     let (mut smtp, script) = logged_in("250-mx\n250-8BITMIME\n250 AUTH PLAIN\n", vec![]).await;
     let err = smtp.send("ann@example.com", &to, &built).await.unwrap_err();
     assert!(
-        matches!(&err, Error::Invalid(text) if text.contains("headers")),
+        matches!(&err, Error::Unsupported(ely_mail_engine::Extension::SmtpUtf8)),
         "{err}"
     );
     script.await.unwrap().unwrap();

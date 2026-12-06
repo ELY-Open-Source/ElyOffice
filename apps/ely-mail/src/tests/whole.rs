@@ -105,7 +105,9 @@ fn a_refused_recipient_fails_and_is_never_sent_again() {
     retried(task, accepted);
     let [held] = cx.update(|_, app| outbox(&mail, app)).try_into().unwrap();
     assert_eq!(held.going, Going::Failed);
-    let error = held.error.unwrap();
+    let Some(ely_mail_engine::Reason::Server(error)) = held.error else {
+        panic!("a refusal is kept as one: {:?}", held.error);
+    };
     assert!(error.contains("550") && error.contains("no such user"), "{error}");
 }
 

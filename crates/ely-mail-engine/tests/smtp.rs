@@ -138,7 +138,7 @@ async fn a_server_without_starttls_is_refused() {
     .err()
     .unwrap();
     assert!(
-        matches!(&err, Error::Server(text) if text.contains("STARTTLS")),
+        matches!(&err, Error::Unsupported(ely_mail_engine::Extension::StartTls)),
         "{err}"
     );
     script.await.unwrap().unwrap();
@@ -274,7 +274,7 @@ async fn an_envelope_with_a_line_break_or_bracket_never_leaves() {
             .send(from, &[to.to_owned()], b"Subject: x\r\n\r\nx\r\n")
             .await
             .unwrap_err();
-        assert!(matches!(&err, Error::Invalid(_)), "{err}");
+        assert!(matches!(&err, Error::Invalid(_) | Error::NotAddress(_)), "{err}");
     }
     let err = smtp
         .send(

@@ -304,7 +304,7 @@ fn canonical(bytes: &[u8]) -> bool {
 fn message_id(from: &str) -> Result<String> {
     let (_, domain) = from
         .rsplit_once('@')
-        .ok_or_else(|| Error::Invalid(format!("not a mail address: {from:?}")))?;
+        .ok_or_else(|| Error::NotAddress(from.to_owned()))?;
     let mut random = [0u8; 16];
     getrandom::fill(&mut random).map_err(|err| Error::Mime(err.to_string()))?;
     let left: String = random.iter().map(|byte| format!("{byte:02x}")).collect();

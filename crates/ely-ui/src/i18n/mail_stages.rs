@@ -1,4 +1,4 @@
-//! ElyMail: what a server went quiet during.
+//! ElyMail: why a step failed, and during what.
 
 pub(super) const EN: &[(&str, &str)] = &[
     (
@@ -39,6 +39,55 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("mail.stage.list", "listing messages"),
     ("mail.stage.fetch_one", "fetching the message"),
     ("mail.stage.delete_one", "deleting the message"),
+    (
+        "mail.error.trust",
+        "The sender's picture setting was not saved: {error}",
+    ),
+    ("mail.error.connect", "cannot connect ({detail})"),
+    (
+        "mail.error.tls_failed",
+        "the secure connection failed ({detail})",
+    ),
+    (
+        "mail.error.rejected",
+        "the server refused the sign-in: {detail}",
+    ),
+    (
+        "mail.error.outlook_held",
+        "Outlook took the sign-in but would not open the mailbox ({detail}). On outlook.live.com, open Settings, Mail, Forwarding and IMAP, and turn on Let devices and apps use IMAP. If it is on, open account.live.com/activity, find this sign-in under Recent activity, choose This was me, then try again. If it still fails, ask Microsoft support",
+    ),
+    (
+        "mail.error.outlook_smtp_disabled",
+        "Microsoft has turned off SMTP sign-in for this mailbox ({detail}). A personal Outlook.com account has no switch to turn it back on, so ElyMail cannot send from it",
+    ),
+    ("mail.error.server", "the server refused: {detail}"),
+    (
+        "mail.error.protocol",
+        "the server's reply cannot be read: {detail}",
+    ),
+    ("mail.error.timeout", "no answer while {detail}"),
+    ("mail.error.vault", "the system's credential store failed: {detail}"),
+    ("mail.error.no_secret", "no saved password or token for this account; enter it again in Account settings, or sign in again"),
+    ("mail.error.local", "the mail kept on this computer could not be read or written: {detail}"),
+    ("mail.error.sign_in", "sign-in did not finish: {detail}"),
+    ("mail.error.sign_in_again", "the sign-in expired; sign in again: {detail}"),
+    ("mail.error.too_large", "the message is {size}; the server takes at most {limit}"),
+    ("mail.error.no_8bit", "the message body has bytes the server will not accept"),
+    ("mail.error.no_utf8", "an address or header has characters the server will not accept"),
+    ("mail.error.no_xoauth2", "the server does not offer this account's sign-in"),
+    ("mail.error.no_login", "none of the server's sign-in methods accept this account"),
+    ("mail.error.unsupported", "the server does not support {name}"),
+    ("mail.error.not_address", "not a valid mail address ({address})"),
+    ("mail.error.unavailable.microsoft", "Microsoft sign-in is not in this build: built without a client ID"),
+    ("mail.error.account_gone", "the sending account has been removed from ElyMail"),
+    ("mail.error.task_broke", "the send task stopped unexpectedly; the message may or may not have gone out: {detail}"),
+    ("mail.error.internal", "an ElyMail error, not the server's; please report it: {detail}"),
+    ("mail.error.earlier", "an older record, kept only in its original wording: {detail}"),
+    (
+        "mail.error.tls",
+        "Secure connections are not available: {error}",
+    ),
+    ("mail.error.store", "The mail store is not open: {error}"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -80,4 +129,38 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("mail.stage.list", "列出邮件"),
     ("mail.stage.fetch_one", "取这封邮件"),
     ("mail.stage.delete_one", "删除这封邮件"),
+    ("mail.error.trust", "发件人的图片设置未保存：{error}"),
+    ("mail.error.connect", "连不上（{detail}）"),
+    ("mail.error.tls_failed", "安全连接失败（{detail}）"),
+    ("mail.error.rejected", "服务器拒绝登录：{detail}"),
+    (
+        "mail.error.outlook_held",
+        "Outlook 接受了登录，却不肯打开邮箱（{detail}）。请在 outlook.live.com 打开设置 → 邮件 → 转发和 IMAP，开启“允许设备和应用使用 IMAP”。已开启的，打开 account.live.com/activity，在“最近的活动”里找到这次登录，选“这是我”，再试。仍不行，请联系 Microsoft 支持",
+    ),
+    (
+        "mail.error.outlook_smtp_disabled",
+        "Microsoft 关闭了这个邮箱的 SMTP 登录（{detail}）。个人 Outlook.com 账号没有开关可以重新打开，ElyMail 无法用它发信",
+    ),
+    ("mail.error.server", "服务器拒绝：{detail}"),
+    ("mail.error.protocol", "读不懂服务器的回复：{detail}"),
+    ("mail.error.timeout", "{detail}时没有回应"),
+    ("mail.error.vault", "系统的凭据库出错：{detail}"),
+    ("mail.error.no_secret", "凭据库里没有这个账号的密码或令牌，请在账号设置里重新输入或重新登录"),
+    ("mail.error.local", "本机的邮件库读写失败：{detail}"),
+    ("mail.error.sign_in", "登录没有完成：{detail}"),
+    ("mail.error.sign_in_again", "登录已失效，请重新登录：{detail}"),
+    ("mail.error.too_large", "整封信 {size}，服务器最多收 {limit}"),
+    ("mail.error.no_8bit", "正文含服务器不收的字节"),
+    ("mail.error.no_utf8", "地址或信头含服务器不收的字符"),
+    ("mail.error.no_xoauth2", "服务器没有提供这个账号的登录方式"),
+    ("mail.error.no_login", "服务器的登录方式都不能用来登录这个账号"),
+    ("mail.error.unsupported", "服务器不支持 {name}"),
+    ("mail.error.not_address", "不是有效的邮件地址（{address}）"),
+    ("mail.error.unavailable.microsoft", "本构建没有 Microsoft 登录：构建时未带客户端 ID"),
+    ("mail.error.account_gone", "发信的账号已从 ElyMail 移除"),
+    ("mail.error.task_broke", "发信任务意外中止，信可能已发出也可能没有：{detail}"),
+    ("mail.error.internal", "ElyMail 内部错误，不是服务器的问题，请报告给开发者：{detail}"),
+    ("mail.error.earlier", "升级前记下的旧原因，只有当时的原文：{detail}"),
+    ("mail.error.tls", "无法建立安全连接：{error}"),
+    ("mail.error.store", "邮件存储没有打开：{error}"),
 ];

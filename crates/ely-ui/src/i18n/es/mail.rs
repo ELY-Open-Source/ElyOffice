@@ -64,10 +64,6 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Las imágenes SVG no se muestran en el correo",
     ),
     ("mail.file.unnamed", "Adjunto sin nombre"),
-    (
-        "mail.error.trust",
-        "No se guardó el ajuste de imágenes del remitente: {error}",
-    ),
     ("mail.add.title", "Añadir cuenta"),
     ("mail.add.kind", "Tipo de cuenta"),
     ("mail.kind.gmail", "Gmail"),
@@ -170,42 +166,6 @@ pub(super) const ES: &[(&str, &str)] = &[
     (
         "mail.add.session_only",
         "El llavero del sistema rechazó la contraseña, así que solo se conserva hasta que se cierre ElyMail: {error}",
-    ),
-    ("mail.error.connect", "no se puede conectar ({detail})"),
-    (
-        "mail.error.tls_failed",
-        "falló la conexión segura ({detail})",
-    ),
-    (
-        "mail.error.rejected",
-        "el servidor rechazó el inicio de sesión: {detail}",
-    ),
-    (
-        "mail.error.outlook_held",
-        "Outlook aceptó el inicio de sesión, pero no abrió el buzón ({detail}). En outlook.live.com, abra Configuración, Correo, Reenvío e IMAP, y active Permitir que los dispositivos y las aplicaciones usen IMAP. Si ya está activado, abra account.live.com/activity, busque este inicio de sesión en Actividad reciente, elija He sido yo e inténtelo de nuevo. Si sigue fallando, consulte al soporte de Microsoft",
-    ),
-    (
-        "mail.error.outlook_smtp_disabled",
-        "Microsoft ha desactivado el inicio de sesión SMTP en este buzón ({detail}). Una cuenta personal de Outlook.com no tiene ninguna opción para volver a activarlo, así que ElyMail no puede enviar desde ella",
-    ),
-    ("mail.error.server", "el servidor lo rechazó: {detail}"),
-    (
-        "mail.error.protocol",
-        "no se puede leer la respuesta del servidor: {detail}",
-    ),
-    ("mail.error.timeout", "no hubo respuesta al {detail}"),
-    ("mail.error.vault", "falló el almacén de credenciales del sistema: {detail}"),
-    ("mail.error.local", "no se pudo leer o escribir el correo guardado en este equipo: {detail}"),
-    ("mail.error.sign_in", "no se completó el inicio de sesión: {detail}"),
-    ("mail.error.sign_in_again", "la sesión caducó; inicia sesión de nuevo: {detail}"),
-    ("mail.error.other", "{detail}"),
-    (
-        "mail.error.tls",
-        "Las conexiones seguras no están disponibles: {error}",
-    ),
-    (
-        "mail.error.store",
-        "El almacén de correo no está abierto: {error}",
     ),
     ("mail.store.unopened", "No se abrió el almacén de correo"),
     ("mail.store.unread", "No se pudieron leer las cuentas"),

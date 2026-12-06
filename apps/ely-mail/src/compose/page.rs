@@ -113,10 +113,9 @@ impl Compose {
         if self.files.is_empty() {
             return None;
         }
-        let size = |bytes| format::file_size(bytes, false);
         let alert = match self.over_limit(cx) {
             Some((sender, whole, limit)) => {
-                let (whole, limit) = (size(whole), size(limit));
+                let (whole, limit) = crate::add_view::sizes(whole, limit);
                 let args = [
                     ("size", whole.as_str()),
                     ("address", sender.address.as_str()),
@@ -130,7 +129,7 @@ impl Compose {
                 let words = text(
                     cx,
                     "mail.outbox.files_size",
-                    &[("size", &size(files.sum()))],
+                    &[("size", &format::file_size(files.sum(), false))],
                 );
                 Alert::new("mail-write-size", Severity::Info, words)
             }

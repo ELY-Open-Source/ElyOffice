@@ -119,7 +119,7 @@ impl Imap {
     /// Removes `uids` for good; only UIDPLUS names them.
     pub async fn erase(&mut self, uids: &[u32], can: Can) -> Result<()> {
         if !can.uidplus {
-            return Err(Error::Unsupported("UIDPLUS"));
+            return Err(Error::Unsupported(crate::Extension::UidPlus));
         }
         self.expunge(uids).await?;
         log::info!("mail: {} messages removed for good", uids.len());

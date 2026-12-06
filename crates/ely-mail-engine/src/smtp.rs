@@ -5,7 +5,7 @@ use std::{
     time::Duration,
 };
 
-use crate::Stage;
+use crate::{Extension, Stage};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use mail_send::{
     Credentials, Error as SendError, SmtpClient,
@@ -51,7 +51,7 @@ impl Smtp {
                     .await?
                     .map_err(lost(&plain, Stage::Greeting))?;
                 if !hello.has_capability(smtp_proto::EXT_START_TLS) {
-                    return Err(Error::Server("the server does not offer STARTTLS".into()));
+                    return Err(Error::Unsupported(crate::Extension::StartTls));
                 }
                 // One budget for the command and the handshake.
                 let upgraded = within(Stage::StartingTls, async move {
@@ -79,7 +79,7 @@ impl Smtp {
             }
             Secret::Token(token) => {
                 if hello.auth_mechanisms & smtp_proto::AUTH_XOAUTH2 == 0 {
-                    return Err(Error::Unsupported("XOAUTH2"));
+                    return Err(Error::Unsupported(Extension::XOauth2));
                 }
                 within(Stage::LoggingIn, xoauth2(&mut client, &login.xoauth2(token))).await??;
             }
@@ -127,17 +127,13 @@ impl Smtp {
             .map_or(&[][..], |at| &message[at..]);
         if !body.is_ascii() {
             if !self.eight {
-                return Err(Error::Invalid(
-                    "the server does not take 8-bit message bodies".into(),
-                ));
+                return Err(Error::Unsupported(Extension::EightBitMime));
             }
             params.add(("BODY", "8BITMIME"));
         }
         if !from.is_ascii() || to.iter().any(|to| !to.is_ascii()) || headers {
             if !self.utf8 {
-                return Err(Error::Invalid(
-                    "the server does not take non-ASCII addresses or headers".into(),
-                ));
+                return Err(Error::Unsupported(Extension::SmtpUtf8));
             }
             params.add("SMTPUTF8");
         }
@@ -158,14 +154,14 @@ impl Smtp {
         // The final dot may be out already.
         match within(Stage::Sending, self.client.stream.flush()).await {
             Ok(Ok(())) => {}
-            Ok(Err(err)) => return Err(Error::Unsure(lost(&self.client, Stage::Sending)(SendError::Io(err)).to_string())),
-            Err(err) => return Err(Error::Unsure(err.to_string())),
+            Ok(Err(err)) => return Err(Error::Unsure(Box::new(lost(&self.client, Stage::Sending)(SendError::Io(err))))),
+            Err(err) => return Err(Error::Unsure(Box::new(err))),
         }
         // The message is out; a lost answer leaves it unknown.
         let answer = match within(Stage::WaitingToAccept, self.client.read()).await {
             Ok(Ok(answer)) => answer,
-            Ok(Err(err)) => return Err(Error::Unsure(lost(&self.client, Stage::WaitingToAccept)(err).to_string())),
-            Err(err) => return Err(Error::Unsure(err.to_string())),
+            Ok(Err(err)) => return Err(Error::Unsure(Box::new(lost(&self.client, Stage::WaitingToAccept)(err)))),
+            Err(err) => return Err(Error::Unsure(Box::new(err))),
         };
         if let Err(SendError::UnexpectedReply(reply)) = answer.assert_positive_completion() {
             return Err(refusal(reply));
@@ -300,7 +296,7 @@ pub(crate) fn mailbox(email: &str) -> Result<()> {
         local && domain_ok(domain)
     });
     if !readable {
-        return Err(Error::Invalid(format!("not a mail address: {email:?}")));
+        return Err(Error::NotAddress(email.to_owned()));
     }
     Ok(())
 }
@@ -380,7 +376,7 @@ where
             Err(other) => return Err(lost(client, Stage::LoggingIn)(other)),
         }
     }
-    Err(kept.unwrap_or(Error::Unsupported("a login method for these credentials")))
+    Err(kept.unwrap_or(Error::Unsupported(Extension::Auth)))
 }
 
 /// The only mapper: it sees whether the server closed.

@@ -60,10 +60,8 @@ fn an_account_without_its_secret_says_so() {
     });
     cx.update(|_, app| {
         let failed = mail.read(app).syncs[&ann].failed.clone().unwrap();
-        assert_eq!(
-            failed,
-            "the system's credential store failed: no saved secret for account:ann@example.com"
-        );
+        let want = crate::mail::text(app, "mail.error.no_secret", &[]).to_string();
+        assert_eq!(failed, want);
     });
 }
 

@@ -2040,6 +2040,34 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 本机：ely-mail-engine 370、ely-mail 180、ely-ui i18n 29 全过；Omarchy：698 全过
   - 第 4 轮 FAIL 一项：发件箱把失败原因以引擎的英文存下，中文界面的 toast 与等待行里原因是英文。改：`outbox::landing` 收一个说明函数，应用传 `add_view::failure`（与添加账号对话框同一套译文），等待与失败的原因按界面语言存与显示；纯逻辑测试传 `Error::to_string`。测试 `a_connection_closed_while_sending_waits_and_says_so` 改为中文界面，原因为中文、无拉丁字母
   - 第 5 轮 FAIL，五轮已满，标 [!]。未解决：(1) DATA 结束符之后、接受回复之前断开时，原因在引擎里先变成英文装进 `Error::Unsure`，中文界面的 toast 与发件箱行仍为英文（`smtp.rs` 约 165 行、`outbox.rs` 约 319 行、`outbox_list.rs` 约 53 行）；(2) 原因按当时的界面语言存进发件箱，换语言重启后旧行仍是原语言，须存错误种类与阶段、显示时再译（`store/outbox.rs` 约 225 行）。#200 未回复、未关闭：报错已改为说出断开与阶段，代理之说未证实
+  - 冻结批 4 回修（2026-12-06）两项未解决：
+    - (1) `Error::Unsure` 改装内层错误（`Box<Error>`），不再在引擎里先变成英文；`smtp.rs` 的四处结束符后断开与超时都装原错误。测试 `closed.rs` 核内层为 `Closed(WaitingToAccept)`；ElyMail 的 `a_close_after_the_message_went_out_reads_in_the_readers_language` 核中文界面的 toast 无拉丁字母
+    - (2) 新增引擎类型 `Reason`（可存的失败种类：连接、TLS、拒绝、服务器、读不懂、超时与断开带阶段、凭据库、本地存储、登录、信太大、无已发送文件夹，其余为 `Other` 原文），`Landing`、`Filed` 与 `Queued.error` 都用它，`outbox.error` 存其 JSON；界面经 `add_view::said` 在显示时按当前语言译，`failure` 改为经它。schema v20 把旧行的文字包为 `Other`，照原样显示。“信太大”原为引擎英文，新键 `mail.error.too_large`（writer，八种语言）
+    - `reach` 与任务中断的原因本是应用内的英文短语，存为 `Other`，与改前同；未扩及
+    - 测试：引擎 `store::tests::reasons` 两项（v19 旧行升级后为 `Other`；`Closed(WaitingToAccept)` 存取不变）；ElyMail `a_kept_reason_follows_the_language_shown_now`（同一行先英文后中文，中文无拉丁字母）。新测试依赖新类型，在旧代码上不能编译，未做旧码变红
+    - 本机：ely-mail-engine 372、ely-mail 182、ely-ui i18n 29 全过；clippy 无告警
+  - 批 4 第 1 轮：(1) PASS；(2) FAIL：`Invalid`、`Unsupported` 落入 `Other`，SMTPUTF8、8BITMIME 不通告、XOAUTH2 不通告、无可用登录方式、地址不合法仍存英文；“信太大”两值舍入相同时看不出差。处理：
+    - 引擎：8 位正文与 UTF-8 地址或信头改报 `Unsupported("8BITMIME")`、`Unsupported("SMTPUTF8")`，无可用登录方式为 `Unsupported("AUTH")`；新增 `Error::NotAddress`（`smtp::mailbox`、`mime::message_id`）。`Reason` 加 `Unsupported`、`NotAddress`
+    - 界面：`said` 按扩展名取 `mail.error.no_8bit`、`no_utf8`、`no_xoauth2`、`no_login`，其余为 `mail.error.unsupported`（{name} 原文）；`mail.error.not_address`（{address}）。六键八种语言由 writer 写
+    - 大小舍入后相同时，两值改显示字节数
+    - 余下 `Invalid` 在发信路径上只剩内部不变量（无收件人、裸 CR/LF、多段附件缺边界或头尾、头含换行），由 ElyMail 自建的信不会触发，仍存原文 `Other`
+    - 测试：`a_server_without_an_extension_reads_in_the_readers_language`（三种扩展、中文界面无拉丁字母）、`sizes_rounded_alike_show_their_bytes`；引擎原断言 `Invalid` 的四处改为新类型
+    - 本机：ely-mail-engine 372、ely-mail 184、ely-ui i18n 29 全过；clippy 无告警
+  - 批 4 第 2 轮：(1) PASS；(2) FAIL：“信太大”比较的是排版后的字符串（9,999 B 对 10,000 B 显示 `10.0 KB` 与 `10 KB`）；缺 Microsoft 客户端 ID 的 `Unavailable` 落入 `Other` 存英文。第二次打回，先问顾问 (b)（采纳）：根因是任意文字可不经种类成为原因，口子有四：`From<&Error>` 的 `other =>`、谁都能构造的 `Other(String)`、`said` 按字符串分支后的 `_ =>`、两处各自排版的大小。处理：
+    - 引擎：`From<&Error>` 逐个写明，无兜底；`Other` 拆为 `AccountGone`、`TaskBroke`（任务中断原话）、`Internal`（发信路径到不了的错误，细节为诊断原文）、`Earlier`（只由 v20 迁移构造，旧行原文）；`Unavailable`；`Unsupported` 载荷改封闭枚举 `Extension`（8BITMIME、SMTPUTF8、XOAUTH2、AUTH、UIDPLUS），`said` 无 `_ =>`
+    - 到不了的：`Invalid`、`Mime`（ElyMail 自建的信不触发：无收件人、裸 CR/LF、缺边界、头含换行）；`Taken`、`ReadOnly`、`Fetch`、`Deleted`（不在发信路径）。界线：细节只放服务器或系统原话，引擎自写的句子必须是种类
+    - `reach` 的失败改为 `Reason`（账号已移除为 `AccountGone`，TLS 为 `Tls`），不再存应用的英文短语
+    - 大小：`add_view::sizes` 两值用上限的单位与精度排版，舍入后相等才改字节数；`mail.error.too_large` 与写信页 `mail.outbox.too_large` 都用它
+    - 新键（writer，八种语言）：`mail.error.unavailable.microsoft`、`account_gone`、`task_broke`、`internal`、`earlier`；删 `mail.error.other`
+    - 测试：`every_send_failure_reads_in_the_readers_language`（每个发信可达的 `Error` 变体一例，中文界面不含引擎英文且含汉字；`Invalid`、`Mime` 断言为 `Internal`）、`a_build_without_a_client_id_says_so`、`an_earlier_reason_keeps_its_words`、`sizes_read_in_the_limits_unit`（恰好舍入相等两组、跨舍入界一组）；引擎 `store::tests::reasons` 旧行升级为 `Earlier`
+    - 本机：ely-mail-engine 全过、ely-mail 188、ely-ui i18n 29 全过；clippy 无告警；check.sh、panics.py 过
+  - 批 4 第 3 轮：(1) PASS；(2) FAIL，三轮已满，仍标 [!]。末轮三项已改，未复审：
+    - 缺 STARTTLS 原为引擎英文装进 `Error::Server`：改 `Unsupported(Extension::StartTls)`，界面为 `mail.error.unsupported`（STARTTLS）；凭据库无该账号的密码或令牌原为 `Vault("no saved secret for …")`：新增 `Error::NoSecret`、`Reason::NoSecret`，新键 `mail.error.no_secret`（writer，八种语言）
+    - 大小：判等改比排版后的两值（原以 `round` 判等、`format!` 显示，1250 B 对 1249 B 都显示 `1.2 KB`）
+    - 存“已发送”副本的任务中断改为 `Internal`，不再说信可能没发出
+    - 文件超 500 行：发送失败的译文测试移到 `tests/outbox/reasons.rs`；八种语言的 `mail.error.*` 由各自 `mail.rs` 移到 `mail_stages.rs`
+    - 测试：`a_server_without_starttls_is_refused` 核 `Unsupported(StartTls)`；`every_send_failure_reads_in_the_readers_language` 加 STARTTLS 与 `NoSecret`；`sizes_read_in_the_limits_unit` 加 1250 对 1249；`filed` 的任务中断为 `Internal`；`an_account_without_its_secret_says_so` 与 `the_account_page_speaks_chinese` 改读新键
+    - 本机：ely-mail-engine 全过、ely-mail 188、ely-ui i18n 29 全过；clippy 无告警；check.sh、panics.py 过。#200 未回复、未关闭
 - [x] R27.92 ely-lok `client::tests::fonts::a_font_with_chinese_glyphs_sets_both_scripts` 在本机带引擎全量负载下偶发（R27.60 查出，单跑三次皆过）：与 R27.80 同类，查是等待不足还是内核状态未落定，修根因（顾问序 F 组）
   - 根因（2026-12-04）：`typed_after` 发出输入法文字与提交后即存盘；LOK 的 `postWindowExtTextInputEvent` 经 `SfxLokHelper::postExtTextEventAsync` 投入主循环异步执行（`desktop/source/lib/init.cxx` 的 `doc_postWindowExtTextInputEvent`），负载下存盘先于文字落地，存下的文件没有“中文”、断言即败。本机并行 12 遍（每遍 8 项、24 线程）未现，属推断，依据是该接口为异步
   - 改：照 `cell_edit.rs` 的做法，提交后 `poll_until` 等无障碍文字含所打的字再存；仅改测试。fonts 组 8 项过

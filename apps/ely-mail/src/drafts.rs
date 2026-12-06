@@ -2,7 +2,8 @@
 
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
-    Account, AccountId, DraftId, Left, Part, Remote, Role, Store, TlsConnector, Unsent, drafts,
+    Account, AccountId, DraftId, Left, Part, Reason, Remote, Role, Store, TlsConnector, Unsent,
+    drafts,
     sync,
 };
 use gpui::{App, Context, SharedString, WeakEntity, WindowHandle};
@@ -160,7 +161,7 @@ impl Mail {
                     &compose,
                     Severity::Warning,
                     "mail.drafts.server_failed",
-                    &error,
+                    &crate::add_view::said(&error, cx),
                     cx,
                 );
                 return self.pushed(id, cx);
@@ -224,7 +225,10 @@ impl Mail {
     pub(crate) fn take_copy(&mut self, left: Left, cx: &mut Context<Self>) {
         let (account, tls) = match self.reach(left.account) {
             Ok(reach) => reach,
-            Err(error) => return self.failed("mail.drafts.server_stale", &error, cx),
+            Err(error) => {
+                let error = crate::add_view::said(&error, cx).to_string();
+                return self.failed("mail.drafts.server_stale", &error, cx);
+            }
         };
         let vault = self.vault.clone();
         let providers = self.providers.clone();
@@ -291,14 +295,14 @@ impl Mail {
     }
 
     /// The account and TLS a server step needs.
-    pub fn reach(&self, id: AccountId) -> Result<(Account, TlsConnector), String> {
+    pub fn reach(&self, id: AccountId) -> Result<(Account, TlsConnector), Reason> {
         let account = self
             .accounts()
             .iter()
             .find(|(each, _)| *each == id)
             .map(|(_, account)| account.clone())
-            .ok_or_else(|| "the account is no longer here".to_owned())?;
-        Ok((account, self.tls.clone()?))
+            .ok_or(Reason::AccountGone)?;
+        Ok((account, self.tls.clone().map_err(Reason::Tls)?))
     }
 }
 

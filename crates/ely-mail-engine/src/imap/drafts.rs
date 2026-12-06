@@ -93,7 +93,7 @@ impl Imap {
     async fn needs_uidplus(&mut self) -> Result<()> {
         match self.has("UIDPLUS") {
             true => Ok(()),
-            false => Err(Error::Unsupported("UIDPLUS")),
+            false => Err(Error::Unsupported(crate::Extension::UidPlus)),
         }
     }
 }

@@ -348,7 +348,7 @@ fn refused<T>(done: Result<T>) -> Result<std::result::Result<T, Dropped>> {
     match done {
         Ok(value) => Ok(Ok(value)),
         Err(Error::Server(words)) => Ok(Err(Dropped::Refused(words))),
-        Err(Error::Unsupported(name)) => Ok(Err(Dropped::Unsupported(name.into()))),
+        Err(Error::Unsupported(name)) => Ok(Err(Dropped::Unsupported(name.to_string()))),
         Err(other) => Err(other),
     }
 }

@@ -39,7 +39,7 @@ pub async fn secret(
     let provider = provider.transpose()?;
     let kept = vault
         .get(&name)?
-        .ok_or_else(|| Error::Vault(format!("no saved secret for {name}")))?;
+        .ok_or(Error::NoSecret)?;
     let Some(provider) = provider else {
         return Ok(Secret::Password(kept));
     };

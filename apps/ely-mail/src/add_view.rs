@@ -8,7 +8,7 @@ use ely_gpui_component::{
     overlays::Dialog,
     primitives::Severity,
 };
-use ely_mail_engine::{Auth, Error, Security};
+use ely_mail_engine::{Auth, Error, Extension, Reason, Security};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, WeakEntity, Window, div,
@@ -309,25 +309,70 @@ const SMTP_DISABLED: &str = "SmtpClientAuthentication is disabled";
 
 /// A server's refusal in the reader's language, its words kept.
 pub fn failure(error: &Error, cx: &App) -> SharedString {
-    let (key, detail) = match error {
-        Error::Connect(err) => ("mail.error.connect", err.to_string()),
-        Error::Tls(detail) => ("mail.error.tls_failed", detail.clone()),
-        Error::Rejected(detail) if detail.contains(OUTLOOK_HELD) => {
+    said(&Reason::from(error), cx)
+}
+
+/// A kept reason in the reader's language.
+pub fn said(reason: &Reason, cx: &App) -> SharedString {
+    let (key, detail) = match reason {
+        Reason::Connect(detail) => ("mail.error.connect", detail.clone()),
+        Reason::Tls(detail) => ("mail.error.tls_failed", detail.clone()),
+        Reason::Rejected(detail) if detail.contains(OUTLOOK_HELD) => {
             ("mail.error.outlook_held", detail.clone())
         }
-        Error::Rejected(detail) if detail.contains(SMTP_DISABLED) => {
+        Reason::Rejected(detail) if detail.contains(SMTP_DISABLED) => {
             ("mail.error.outlook_smtp_disabled", detail.clone())
         }
-        Error::Rejected(detail) => ("mail.error.rejected", detail.clone()),
-        Error::Server(detail) => ("mail.error.server", detail.clone()),
-        Error::Protocol(detail) => ("mail.error.protocol", detail.clone()),
-        Error::Timeout(stage) => return crate::stage::quiet(*stage, cx),
-        Error::Closed(stage) => return crate::stage::closed(*stage, cx),
-        Error::Vault(detail) => ("mail.error.vault", detail.clone()),
-        Error::Store(detail) => ("mail.error.local", detail.clone()),
-        Error::SignIn(detail) => ("mail.error.sign_in", detail.clone()),
-        Error::SignInAgain(detail) => ("mail.error.sign_in_again", detail.clone()),
-        other => ("mail.error.other", other.to_string()),
+        Reason::Rejected(detail) => ("mail.error.rejected", detail.clone()),
+        Reason::Server(detail) => ("mail.error.server", detail.clone()),
+        Reason::Protocol(detail) => ("mail.error.protocol", detail.clone()),
+        Reason::Timeout(stage) => return crate::stage::quiet(*stage, cx),
+        Reason::Closed(stage) => return crate::stage::closed(*stage, cx),
+        Reason::Vault(detail) => ("mail.error.vault", detail.clone()),
+        Reason::NoSecret => return text(cx, "mail.error.no_secret", &[]),
+        Reason::Store(detail) => ("mail.error.local", detail.clone()),
+        Reason::SignIn(detail) => ("mail.error.sign_in", detail.clone()),
+        Reason::SignInAgain(detail) => ("mail.error.sign_in_again", detail.clone()),
+        Reason::TooLarge { size, limit } => {
+            let (size, limit) = sizes(*size, *limit);
+            let args = [("size", size.as_str()), ("limit", limit.as_str())];
+            return text(cx, "mail.error.too_large", &args);
+        }
+        Reason::Unsupported(extension) => {
+            let key = match extension {
+                Extension::EightBitMime => "mail.error.no_8bit",
+                Extension::SmtpUtf8 => "mail.error.no_utf8",
+                Extension::XOauth2 => "mail.error.no_xoauth2",
+                Extension::Auth => "mail.error.no_login",
+                Extension::StartTls | Extension::UidPlus => {
+                    let name = extension.to_string();
+                    return text(cx, "mail.error.unsupported", &[("name", &name)]);
+                }
+            };
+            return text(cx, key, &[]);
+        }
+        Reason::NotAddress(address) => return text(cx, "mail.error.not_address", &[("address", address)]),
+        Reason::Unavailable(name) => return text(cx, &format!("mail.error.unavailable.{name}"), &[]),
+        Reason::NoSentFolder => return text(cx, "mail.outbox.no_sent_folder", &[]),
+        Reason::AccountGone => return text(cx, "mail.error.account_gone", &[]),
+        Reason::TaskBroke(detail) => ("mail.error.task_broke", detail.clone()),
+        Reason::Internal(detail) => ("mail.error.internal", detail.clone()),
+        Reason::Earlier(detail) => ("mail.error.earlier", detail.clone()),
     };
     text(cx, key, &[("detail", &detail)])
+}
+
+/// Both in the limit's unit; bytes when they read alike.
+pub fn sizes(size: u64, limit: u64) -> (String, String) {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let (mut unit, mut scale) = (0, 1.0);
+    while limit as f64 / scale >= 1000.0 && unit < UNITS.len() - 1 {
+        (unit, scale) = (unit + 1, scale * 1000.0);
+    }
+    let decimals = usize::from(unit > 0 && (limit as f64 / scale) < 10.0);
+    let shown = |bytes: u64| format!("{:.*} {}", decimals, bytes as f64 / scale, UNITS[unit]);
+    if unit == 0 || shown(size) == shown(limit) {
+        return (format!("{size} B"), format!("{limit} B"));
+    }
+    (shown(size), shown(limit))
 }

@@ -130,5 +130,6 @@ async fn a_connection_closed_before_acceptance_is_unsure_and_says_closed() {
         Step::Data("Subject: Hi\n\nHello".into()),
     ];
     let err = send_one(rest).await;
-    assert!(matches!(&err, Error::Unsure(text) if text.contains("closed") && !text.contains("Unparseable")), "{err}");
+    let closed = matches!(&err, Error::Unsure(why) if matches!(**why, Error::Closed(ely_mail_engine::Stage::WaitingToAccept)));
+    assert!(closed, "{err}");
 }

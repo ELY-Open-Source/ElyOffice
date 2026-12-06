@@ -316,7 +316,7 @@ fn what_no_server_could_carry_is_refused() {
     ];
     for account in broken {
         let err = account.valid().unwrap_err();
-        assert!(matches!(err, Error::Invalid(_)), "{err}");
+        assert!(matches!(err, Error::Invalid(_) | Error::NotAddress(_)), "{err}");
     }
 }
 
