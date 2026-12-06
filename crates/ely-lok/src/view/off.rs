@@ -79,6 +79,12 @@ fn turn<W: Send + 'static>(worker: &Arc<Mutex<W>>) -> Arc<Turn> {
     turn
 }
 
+/// Whether undrawn work holds `worker`'s background work.
+#[cfg(test)]
+pub(super) fn held<W: Send + 'static>(worker: &Arc<Mutex<W>>) -> bool {
+    !turn(worker).holds().is_empty()
+}
+
 /// Tells holding views apart.
 static AHEADS: AtomicU64 = AtomicU64::new(0);
 

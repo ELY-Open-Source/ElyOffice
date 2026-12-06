@@ -321,11 +321,12 @@ mod tests {
             let got = super::real_path_with(&file, fail(code), |_| Ok(())).expect("fallback");
             assert_eq!(got, std::path::absolute(&file).expect("absolute"), "code {code}");
         }
-        // Two spellings of one file compare alike.
-        let folder = dir.path().join("Docs");
+        // Both spellings sit under the long temp path.
+        let long = dunce::canonicalize(dir.path()).expect("the long temp path");
+        let folder = long.join("Docs");
         std::fs::create_dir(&folder).expect("a folder");
         std::fs::write(folder.join("plan.docx"), b"").expect("a file");
-        let shouted = dir.path().join("DOCS").join("PLAN.DOCX");
+        let shouted = long.join("DOCS").join("PLAN.DOCX");
         let got = super::real_path_with(&shouted, fail(1), |_| Ok(())).expect("kept");
         assert_eq!(got, std::path::absolute(&shouted).expect("absolute"), "no folder is listed");
         let real = dunce::canonicalize(folder.join("plan.docx")).expect("real");

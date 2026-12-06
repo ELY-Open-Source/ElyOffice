@@ -204,6 +204,8 @@ fn background_work_waits_for_an_undrawn_edit() {
     assert!(seen.recv_timeout(Duration::from_millis(300)).is_err(), "background work ran before the edit was drawn");
     clock.landed(1, Ok(Some(7)));
     assert!(seen.recv_timeout(Duration::from_millis(300)).is_err(), "background work ran before the edit was drawn");
+    clock.painted(None, false);
+    assert!(crate::view::off::held(&worker), "a frame that shows nothing keeps the hold");
     clock.painted(Some(7), false);
     seen.recv_timeout(Duration::from_millis(300)).expect("the drawn edit lets background work go");
     // An edit that changes no tile holds nothing back.

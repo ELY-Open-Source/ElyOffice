@@ -367,10 +367,15 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
             view.commit(None, "7");
         })
     });
+    let held = || cx.update(|app| super::super::off::held(&view.read(app).worker));
+    // Background work waits for the key's screen (R15.36).
+    assert!(held(), "the sent key holds its own worker's background work");
     // The key lands; its screen comes whole, undrawn.
     let mut ready = None;
-    for _ in 0..200 {
+    let deadline = std::time::Instant::now() + crate::client::tests::HANG;
+    while std::time::Instant::now() < deadline {
         cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(5));
         ready = cx.update(|app| {
             view.update(app, |view, _| {
                 _ = view.prepare(bounds);
@@ -383,17 +388,16 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
         }
     }
     let shows = ready.expect("the key landed and its screen came whole");
-    // Background work waits for the key's screen (R15.36).
-    let (ran, seen) = std::sync::mpsc::channel();
-    let worker = cx.update(|app| Arc::clone(&view.read(app).worker));
-    std::thread::spawn(move || futures::executor::block_on(crate::behind(&worker, |_| ran.send(()).expect("the test waits"))));
-    assert!(seen.recv_timeout(std::time::Duration::from_millis(300)).is_err(), "background work ran before the key's screen");
+    assert!(held(), "the landed, undrawn key still holds");
     // A recovery point's repaint: every tile stale, no notice.
     cx.update(|app| view.update(app, |view, cx| view.invalidate(cx)));
     assert_eq!(frame(&cx), (None, true), "a stale screen times nothing");
+    assert!(held(), "a stale screen keeps the hold");
     let mut timed = false;
-    for _ in 0..200 {
+    let deadline = std::time::Instant::now() + crate::client::tests::HANG;
+    while std::time::Instant::now() < deadline {
         cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(5));
         let (drawn, waiting) = frame(&cx);
         if !waiting {
             assert!(drawn.is_some_and(|drawn| drawn >= shows), "timed by a screen at {shows} or later");
@@ -402,7 +406,7 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
         }
     }
     assert!(timed, "the fresh screen times the key");
-    seen.recv_timeout(std::time::Duration::from_millis(300)).expect("the drawn key lets background work go");
+    assert!(!held(), "the drawn key lets background work go");
 }
 
 #[test]
