@@ -17,6 +17,9 @@ const newer = (a: string, b: string) => {
 test("the changelog has every release tag, newest first, in both languages", () => {
   const tags = execFileSync("git", ["tag", "-l", "v*"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
   assert.ok(tags.length > 10, `only ${tags.length} tags`);
+  // The release gate wants this version's notes before its tag.
+  const next = `v${read("Cargo.toml").match(/^version = "(.+)"$/m)![1]}`;
+  if (!tags.includes(next)) tags.push(next);
   const all = releases(new URL("site/changelog/", root));
   assert.deepEqual(all.map((r) => `v${r.version}`), [...tags].sort(newer));
   for (const r of all) assert.ok(r.en.length && r.zh.length, `${r.version} lacks a language`);
