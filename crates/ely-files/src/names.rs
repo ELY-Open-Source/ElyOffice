@@ -67,10 +67,42 @@ fn real_path_with(
                 crate::volume_kind(path)
             );
             let full = std::path::absolute(path)?;
-            Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
+            disk_spelling(&uppercase_drive(dunce::simplified(&full).to_path_buf()))
         }
         Err(error) => Err(error),
     }
+}
+
+/// Each name as its folder lists it.
+#[cfg(windows)]
+fn disk_spelling(full: &Path) -> io::Result<PathBuf> {
+    use std::path::Component;
+    let mut spelled = PathBuf::new();
+    for part in full.components() {
+        let Component::Normal(name) = part else {
+            spelled.push(part);
+            continue;
+        };
+        let mut folded = Vec::new();
+        for entry in std::fs::read_dir(&spelled)? {
+            let listed = entry?.file_name();
+            if listed == name {
+                folded = vec![listed];
+                break;
+            }
+            if folded_equal(&listed, name) {
+                folded.push(listed);
+            }
+        }
+        let [listed] = folded.as_slice() else {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{} lists {} matches for a name", spelled.display(), folded.len()),
+            ));
+        };
+        spelled.push(listed);
+    }
+    Ok(spelled)
 }
 
 /// Whether resolved `a` and `b` name one entry.
@@ -279,9 +311,15 @@ mod tests {
         // Virtual drives fail final-path while metadata succeeds.
         for code in [1, 3, 50, 87] {
             let got = super::real_path_with(&file, fail(code), |_| Ok(())).expect("fallback");
-            let want = super::uppercase_drive(dunce::simplified(&std::path::absolute(&file).expect("abs")).to_path_buf());
-            assert_eq!(got, want, "code {code}");
+            assert_eq!(got, dunce::canonicalize(&file).expect("real"), "code {code}");
         }
+        // Two spellings of one file resolve alike.
+        let folder = dir.path().join("Docs");
+        std::fs::create_dir(&folder).expect("a folder");
+        std::fs::write(folder.join("plan.docx"), b"").expect("a file");
+        let shouted = dir.path().join("DOCS").join("PLAN.DOCX");
+        let got = super::real_path_with(&shouted, fail(1), |_| Ok(())).expect("spelled");
+        assert_eq!(got, dunce::canonicalize(folder.join("plan.docx")).expect("real"));
         // Lowercase drive letters normalize to match canonicalize.
         let lower = PathBuf::from(format!("c:{}", file.to_string_lossy().get(2..).unwrap_or("")));
         let got = super::real_path_with(&lower, fail(1), |_| Ok(())).expect("uppercase drive");

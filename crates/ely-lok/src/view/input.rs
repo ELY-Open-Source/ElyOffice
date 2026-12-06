@@ -263,7 +263,8 @@ impl LokView {
     pub fn show_part(&mut self, part: usize) {
         log::info!("lok: shows part {part}");
         self.part = part;
-        (self.filling, self.landed) = (Some(std::time::Instant::now()), false);
+        // Timed from the ask; armed once the kernel switches.
+        self.switching.get_or_insert_with(std::time::Instant::now);
         self.send(Input::Part(part));
     }
 

@@ -499,9 +499,9 @@ fn an_input_landing_before_its_batch_repaints_and_reports_once_its_tiles_land() 
     assert!(notified.get() > 0 && reported.get() > 0, "the landed tile repaints and reports: {notified:?} {reported:?}");
 }
 
-/// Stale tiles never end the move timer.
+/// An old part's tile never ends the switch timer.
 #[test]
-fn a_stale_tile_does_not_mark_the_move_landed() {
+fn an_old_part_s_tile_does_not_mark_the_switch_landed() {
     let Some(install) = crate::client::tests::install() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
@@ -509,20 +509,21 @@ fn a_stale_tile_does_not_mark_the_move_landed() {
     let (view, bounds) = long_view(&cx, &install);
     settle(&cx, &view, bounds);
     cx.update(|app| view.update(app, |view, cx| {
-        let key = view.on_screen[0];
-        let geom = view.geom;
+        use super::super::lane::{Job, Landed};
+        let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
         let side = geom.tile_pixels();
-        let pixels = vec![255u8; (side * side * 4) as usize];
-        view.invalidate(cx);
-        view.generation += 1;
-        view.filling = Some(std::time::Instant::now());
-        view.landed = false;
-        let stale = crate::Tile { pixels: pixels.clone(), generation: view.generation - 1 };
-        view.take_landed(vec![super::super::lane::Landed::Tile(super::super::lane::Job { key, geom }, Ok(stale))], cx);
-        assert!(!view.landed, "a late tile from the old sheet must not mark landed");
-        let fresh = crate::Tile { pixels, generation: view.generation };
-        view.take_landed(vec![super::super::lane::Landed::Tile(super::super::lane::Job { key, geom }, Ok(fresh))], cx);
-        assert!(view.landed, "a fresh on-screen tile marks landed");
+        let tile = |generation| crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation };
+        // The last move already logged its first tile.
+        view.landed = true;
+        let asked = std::time::Instant::now();
+        view.show_part(part);
+        // Painted before the switch, landing before its answer.
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.switching.is_some(), "the old part's tile took the switch's timer");
+        view.take_landed(vec![Landed::Input(view.sent, false, true, (Ok(None), None, Ok(None)))], cx);
+        assert!(view.filling.is_some_and(|since| since >= asked) && !view.landed, "the switch arms the timer");
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.landed, "the new part's tile marks landed");
     }));
 }
 

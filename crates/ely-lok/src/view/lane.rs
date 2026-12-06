@@ -164,17 +164,17 @@ fn slot_turn<S, O>(
     if !batch.is_empty() {
         return run_batch(state, batch, slot, run_input, send);
     }
-    // Tiles queued while waiting go first and land immediately.
+    // Tiles queued while waiting land one by one; inputs cut in.
     while let Ok(job) = tile_queue.try_recv() {
         if !send(run_tile(state, job)) {
             return false;
         }
-    }
-    while let Ok(more) = input_queue.try_recv() {
-        batch.push(more);
-    }
-    if !batch.is_empty() {
-        return run_batch(state, batch, slot, run_input, send);
+        while let Ok(more) = input_queue.try_recv() {
+            batch.push(more);
+        }
+        if !batch.is_empty() {
+            return run_batch(state, batch, slot, run_input, send);
+        }
     }
     match slot.take() {
         Some(waiting) => send(run_input(state, waiting)),
@@ -311,6 +311,8 @@ impl LokView {
                     // Same tile keys, another slide or sheet.
                     if switched {
                         self.invalidate(cx);
+                        // Old part's tiles landed first; time the new one.
+                        (self.filling, self.landed) = (self.switching.take().or(self.filling), false);
                     }
                     let (outcome, read, picture) = outcome;
                     // The kernel said nothing changed, or refused a stale read.
@@ -483,5 +485,38 @@ mod tests {
         let _ = in_tx;
         assert!(saw_tile_before_scroll.get(), "tile was held behind the slow scroll sync");
         assert_eq!(*landed.borrow(), ["tile:(0, 0)", "in:1"]);
+    }
+
+    #[test]
+    fn a_zoom_arriving_while_a_tile_paints_runs_before_the_next_tile() {
+        let (in_tx, mut in_rx) = mpsc::unbounded();
+        let (tile_tx, mut tile_rx) = mpsc::unbounded();
+        let now = Instant::now();
+        let mut slot = Some((1, scrolled(100), now));
+        let at = |x, zoom| Job { key: (x, 0), geom: Geom { zoom, dpi: 1.0 } };
+        tile_tx.unbounded_send(at(0, 1.0)).expect("sends");
+        tile_tx.unbounded_send(at(1, 1.0)).expect("sends");
+        let mut order = Vec::new();
+        assert!(slot_turn(
+            &mut (),
+            &mut in_rx,
+            &mut tile_rx,
+            &mut slot,
+            |_, (seq, ..)| format!("in:{seq}"),
+            |_, job| {
+                // The user zooms while the first tile paints.
+                if job.key == (0, 0) {
+                    in_tx.unbounded_send((2, Input::Visible((0, 0, 1000, 1000), (256, 1920)), now)).expect("sends");
+                    tile_tx.unbounded_send(at(2, 2.0)).expect("sends");
+                }
+                format!("tile:{:?}", job.key)
+            },
+            |event| {
+                order.push(event);
+                true
+            },
+        ));
+        assert_eq!(order, ["tile:(0, 0)", "in:1", "in:2"], "the zoom runs before later tiles");
+        assert_eq!(tile_rx.try_recv().expect("waits").key, (1, 0));
     }
 }
