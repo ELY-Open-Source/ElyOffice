@@ -10,7 +10,8 @@ can write, so a missing date is now the empty date throughout (Ely
 R27.85, #192):
 - DOCX import keeps the empty date; DOCX export omits w:date only
   for it, so a real 1970 time round-trips.
-- ODF export writes the epoch in dc:date with loext:unknown="true";
+- ODF export writes the epoch in dc:date with loext:unknown="true",
+  also for every date removed with personal info on saving;
   ODF import reads that back as the empty date, and every other
   dc:date as written.
 - The LOK tracked-changes list gives "dateTime": "" for it.
@@ -88,10 +89,10 @@ R27.85, #192):
      {
          OUStringBuffer sBuf;
 -        ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo
-+        // Ely: the empty date goes out as epoch, marked unknown.
-+        const bool bUnknown = !bRemovePersonalInfo && aDateTime.Year == 0
-+                              && aDateTime.Month == 0 && aDateTime.Day == 0;
-+        ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo || bUnknown
++        // Ely: empty or removed dates go out marked unknown.
++        const bool bUnknown = bRemovePersonalInfo || (aDateTime.Year == 0
++                              && aDateTime.Month == 0 && aDateTime.Day == 0);
++        ::sax::Converter::convertDateTime(sBuf, bUnknown
                  ? util::DateTime(0, 0, 0, 0, 1, 1, 1970, true) // Epoch time
                  : aDateTime, nullptr, true);
 +        if (bUnknown)
@@ -104,9 +105,9 @@ R27.85, #192):
              rVal.Value >>= aDateTime;
              OUStringBuffer sBuf;
 -            ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo
-+            const bool bUnknown = !bRemovePersonalInfo && aDateTime.Year == 0
-+                                  && aDateTime.Month == 0 && aDateTime.Day == 0;
-+            ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo || bUnknown
++            const bool bUnknown = bRemovePersonalInfo || (aDateTime.Year == 0
++                                  && aDateTime.Month == 0 && aDateTime.Day == 0);
++            ::sax::Converter::convertDateTime(sBuf, bUnknown
                                          ? util::DateTime(0, 0, 0, 0, 1, 1, 1970, true) // Epoch time
                                          : aDateTime, nullptr, true);
 +            if (bUnknown)

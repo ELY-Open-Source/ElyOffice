@@ -125,6 +125,36 @@ fn a_change_without_a_date_stays_apart_from_a_real_1970_one() {
 }
 
 #[test]
+fn an_odf_save_without_personal_info_keeps_every_time_unknown() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let change = |id: &str, at: &str| format!(r#"<text:changed-region xml:id="{id}" text:id="{id}"><text:insertion><office:change-info><dc:creator>A</dc:creator><dc:date>{at}</dc:date></office:change-info></text:insertion></text:changed-region>"#);
+    let fodt = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:tracked-changes>{}{}</text:tracked-changes><text:p><text:change-start text:change-id="ct1"/>one<text:change-end text:change-id="ct1"/> <text:change-start text:change-id="ct2"/>two<text:change-end text:change-id="ct2"/></text:p></office:text></office:body></office:document>"#,
+        change("ct1", "2026-03-04T09:30:00"),
+        change("ct2", "1970-01-01T08:00:00"),
+    );
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let profile = dir.path().join("profile");
+    std::fs::create_dir_all(profile.join("user")).expect("the profile");
+    std::fs::write(profile.join("user/registrymodifications.xcu"), r#"<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="RemovePersonalInfoOnSaving" oor:op="fuse"><value>true</value></prop></item>
+</oor:items>"#).expect("the setting");
+    let path = dir.path().join("changes.fodt");
+    std::fs::write(&path, fodt).expect("the fodt writes");
+    let mut worker = Worker::spawn(&install, &profile).expect("the worker");
+    let doc = worker.load(&crate::file_url(&path)).expect("the fodt loads");
+    let odt = dir.path().join("again.odt");
+    doc.save_as(&mut worker, &crate::file_url(&odt), "odt").expect("saves odt");
+    let from_odt = worker.load(&crate::file_url(&odt)).expect("the saved odt loads");
+    let json = worker.values(&from_odt, ".uno:AcceptTrackedChanges").expect("the changes");
+    let times: Vec<String> = crate::review::changes(&json).expect("parses").into_iter().map(|change| change.at).collect();
+    assert_eq!(times, ["", ""], "removed times read back as unknown");
+}
+
+#[test]
 fn an_odf_change_at_any_written_time_keeps_it() {
     let Some(install) = install() else {
         return eprintln!("SKIP: no pinned LOK build");

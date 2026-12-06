@@ -251,6 +251,84 @@ fn page_of_count_refuses_a_footer_it_cannot_enter() {
     assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the body is untouched");
 }
 
+/// `body` loaded where only one undo step is kept.
+fn open_one_undo(name: &str, body: &str) -> (tempfile::TempDir, Worker, Doc) {
+    let install = install().expect("the pinned LOK build");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let profile = dir.path().join("profile");
+    std::fs::create_dir_all(profile.join("user")).expect("the profile");
+    std::fs::write(profile.join("user/registrymodifications.xcu"), r#"<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+<item oor:path="/org.openoffice.Office.Common/Undo"><prop oor:name="Steps" oor:op="fuse"><value>1</value></prop></item>
+</oor:items>"#).expect("the setting");
+    let source = dir.path().join(name);
+    std::fs::write(&source, body).expect("the source writes");
+    let mut worker = Worker::spawn(&install, &profile).expect("the worker");
+    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    (dir, worker, doc)
+}
+
+#[test]
+fn a_refused_locked_footer_keeps_the_users_undo() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let locked = r#"<style:footer><text:section text:name="Locked" text:protected="true"><text:p>Internal</text:p></text:section></style:footer>"#;
+    let body = TWO_STYLES_FODT.replace("<style:footer><text:p>Internal</text:p></style:footer>", locked);
+    let (dir, mut worker, doc) = open_one_undo("in.fodt", &body);
+    click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
+    worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
+    let refused = worker.run(&doc, "footer.page_of_count", &[]).expect_err("the footer is locked");
+    log::info!("refused: {refused}");
+    worker.run(&doc, "edit.undo", &[]).expect("the x can still be undone");
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the x is undone");
+}
+
+#[test]
+fn a_footer_whose_first_line_is_hidden_takes_no_fields_into_the_body() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let hidden = r#"<style:footer><text:p><text:hidden-paragraph text:condition="ooow:TRUE" text:is-hidden="true"/>Hidden</text:p><text:p>Shown</text:p></style:footer><style:master-page style:name="Unused" style:page-layout-name="pm1">"#;
+    let body = TWO_STYLES_FODT
+        .replace("<style:footer><text:p>Internal</text:p></style:footer>", hidden)
+        .replace(r#"<style:master-page style:name="Second" style:page-layout-name="pm1"/>"#, "</style:master-page>")
+        .replace(r#"<text:p>one</text:p><text:p text:style-name="P2">two</text:p>"#, "<text:p>one</text:p>")
+        .replace(r#" office:version="1.3""#, r#" xmlns:ooow="http://openoffice.org/2004/writer" office:version="1.3""#);
+    let (dir, mut worker, doc) = open(&body);
+    match worker.run(&doc, "footer.page_of_count", &[]) {
+        Ok(()) => log::info!("the fields went in"),
+        Err(refused) => log::info!("refused: {refused}"),
+    }
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one"], "the body is untouched: {xml}");
+}
+
+#[test]
+fn a_refused_new_footer_keeps_the_users_redo() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // Web layout has no footer frames.
+    let (dir, mut worker, doc) = open_one_undo("in.html", "<html><body><p>one</p></body></html>");
+    worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
+    worker.run(&doc, "edit.undo", &[]).expect("the x goes");
+    let refused = worker.run(&doc, "footer.page_of_count", &[]).expect_err("web layout shows no footer");
+    log::info!("refused: {refused}");
+    worker.run(&doc, "edit.redo", &[]).expect("the x comes back");
+    poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let out = dir.path().join("out.html");
+    doc.save_as(&mut worker, &crate::file_url(&out), "html").expect("saves html");
+    let html = std::fs::read_to_string(&out).expect("the save reads");
+    assert!(html.contains("xone"), "the redo survives: {html}");
+}
+
 /// Saved file after page two's footer count, `then` and `typed`.
 fn page_two_after(then: &[&str], typed: bool) -> String {
     let (dir, mut worker, doc) = open(TWO_STYLES_FODT);

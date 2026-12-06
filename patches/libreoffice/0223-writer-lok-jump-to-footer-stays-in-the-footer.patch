@@ -14,10 +14,16 @@ never touched. With PageOfCount=true the command does the whole job
 in one outer undo group: a footer it turns on, the page number,
 " / " and the page count, so one Undo takes all of it back and one
 Redo brings it all. A read-only document is refused before anything
-changes. A footer it cannot enter (protected) refuses the request:
-a footer it turned on is undone, the header/footer edit mode ends
-and the cursor returns to where it was, so the body stays as it
-was; the rollback is an Undo, so it leaves one Redo entry.
+changes. Whether the footer can be entered is settled before
+anything touches the undo stack: with undo off and the view locked
+the command turns on a missing footer, tries to enter it, checks
+the cursor really is in it (GotoFooterText can report success
+while the cursor stays in the body, as when the footer's first
+paragraph is hidden) and it is not protected, steps back and turns the new footer off
+again. A footer it cannot enter (no footer frames, as in web
+layout, or a protected one) refuses the request with the document,
+Undo and Redo as they were; the undo group only wraps steps that
+passed the try.
 
 --- a/sw/sdi/swriter.sdi
 +++ b/sw/sdi/swriter.sdi
@@ -41,7 +47,7 @@ was; the rollback is an Undo, so it leaves one Redo entry.
  #include <memory>
  
  #include <sfx2/request.hxx>
-@@ -29,6 +31,11 @@
+@@ -29,12 +31,18 @@
  
  #include <view.hxx>
  #include <wrtsh.hxx>
@@ -53,12 +59,49 @@ was; the rollback is an Undo, so it leaves one Redo entry.
  #include <textsh.hxx>
  #include <edtwin.hxx>
  #include <doc.hxx>
-@@ -114,6 +121,57 @@
+ #include <docsh.hxx>
+ 
+ #include <cmdid.h>
++#include <IDocumentUndoRedo.hxx>
+ #include <globals.hrc>
+ 
+ #include <svx/svdouno.hxx>
+@@ -114,6 +122,89 @@ void SwTextShell::ExecBasicMove(SfxRequest &rReq)
      rTmpEditWin.SetUseInputLanguage( false );
  }
  
 +namespace
 +{
++// Ely: tries the footer, recording no undo, moving no view.
++bool FooterCanBeEntered(SwWrtShell& rSh)
++{
++    const SwPageDesc& rPage = rSh.GetPageDesc(rSh.GetCurPageDesc());
++    const bool bNew = !rPage.GetMaster().GetFooter().IsActive();
++    const UIName aStyle = rPage.GetName();
++    const bool bModified = rSh.IsModified();
++    const bool bLocked = rSh.IsViewLocked();
++    rSh.LockView(true);
++    bool bOk = false;
++    {
++        ::sw::UndoGuard const aGuard(rSh.GetIDocumentUndoRedo());
++        rSh.Push();
++        if (bNew)
++            rSh.ChangeHeaderOrFooter(aStyle, false, true, false);
++        bOk = rSh.GotoFooterText()
++              && bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false))
++              && !rSh.HasReadonlySel();
++        if (rSh.IsHeaderFooterEdit())
++            rSh.ToggleHeaderFooterEdit();
++        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
++        if (bNew)
++            rSh.ChangeHeaderOrFooter(aStyle, false, false, false);
++    }
++    if (bNew && !bModified)
++        rSh.ResetModified();
++    rSh.LockView(bLocked);
++    return bOk;
++}
++
 +// Ely: footer "3 / 12" as one undo step.
 +bool PageOfCountInFooter(SwWrtShell& rSh)
 +{
@@ -68,19 +111,23 @@ was; the rollback is an Undo, so it leaves one Redo entry.
 +        return false;
 +    }
 +    rSh.MoveCursor();
++    const bool bInFooter = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false));
++    if (bInFooter ? rSh.HasReadonlySel() : !FooterCanBeEntered(rSh))
++    {
++        SAL_WARN("sw.ui", "Ely: footer cannot be entered, page of count refused");
++        return false;
++    }
 +    rSh.Push();
 +    rSh.StartUndo(SwUndoId::INSERT);
-+    bool bCreated = false;
-+    bool bIn = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false))
-+               || rSh.GotoFooterText();
-+    const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
-+    if (!bIn && !rDesc.GetMaster().GetFooter().IsActive())
++    bool bIn = bInFooter;
++    if (!bIn)
 +    {
-+        rSh.ChangeHeaderOrFooter(rDesc.GetName(), false, true, false);
-+        bCreated = true;
++        const SwPageDesc& rDesc = rSh.GetPageDesc(rSh.GetCurPageDesc());
++        if (!rDesc.GetMaster().GetFooter().IsActive())
++            rSh.ChangeHeaderOrFooter(rDesc.GetName(), false, true, false);
++        bIn = rSh.GotoFooterText()
++              && bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false));
 +    }
-+    bIn = bool(FrameTypeFlags::FOOTER & rSh.GetFrameType(nullptr, false))
-+          && !rSh.HasReadonlySel();
 +    if (bIn)
 +    {
 +        SwFieldMgr aMgr(&rSh);
@@ -98,12 +145,10 @@ was; the rollback is an Undo, so it leaves one Redo entry.
 +        rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
 +        return true;
 +    }
-+    SAL_WARN("sw.ui", "Ely: footer not entered, page of count refused");
-+    if (bCreated)
-+        rSh.Undo();
++    SAL_WARN("sw.ui", "Ely: footer passed the try but was not entered");
 +    if (rSh.IsHeaderFooterEdit())
 +        rSh.ToggleHeaderFooterEdit();
-+    rSh.Pop(SwCursorShell::PopMode::DeleteStack);
++    rSh.Pop(SwCursorShell::PopMode::DeleteCurrent);
 +    return false;
 +}
 +}
@@ -111,7 +156,7 @@ was; the rollback is an Undo, so it leaves one Redo entry.
  void SwTextShell::ExecMove(SfxRequest &rReq)
  {
      SwWrtShell &rSh = GetShell();
-@@ -379,17 +437,38 @@
+@@ -379,17 +470,38 @@ void SwTextShell::ExecMoveMisc(SfxRequest &rReq)
              bSetRetVal = false;
              break;
          case FN_TO_FOOTER:
