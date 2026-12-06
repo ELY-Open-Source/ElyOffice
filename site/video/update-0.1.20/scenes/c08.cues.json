@@ -1,0 +1,52 @@
+{
+  "cues": [
+    {
+      "t": 43.0,
+      "sfx": "paper",
+      "gain": 0.6,
+      "pan": 0
+    },
+    {
+      "t": 44.5,
+      "sfx": "click",
+      "gain": 0.8,
+      "pan": 0.7
+    },
+    {
+      "t": 44.75,
+      "sfx": "whoosh",
+      "gain": 0.4,
+      "pan": 0
+    },
+    {
+      "t": 46.25,
+      "sfx": "click",
+      "gain": 0.8,
+      "pan": 0.7
+    },
+    {
+      "t": 46.5,
+      "sfx": "whoosh",
+      "gain": 0.4,
+      "pan": 0
+    },
+    {
+      "t": 48.0,
+      "sfx": "click",
+      "gain": 0.8,
+      "pan": 0.7
+    },
+    {
+      "t": 48.25,
+      "sfx": "whoosh",
+      "gain": 0.4,
+      "pan": 0
+    },
+    {
+      "t": 49.5,
+      "sfx": "whoosh",
+      "gain": 0.7,
+      "pan": 0
+    }
+  ]
+}
