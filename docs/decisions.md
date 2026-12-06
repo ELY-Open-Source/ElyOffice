@@ -1823,4 +1823,4 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 - 2026-12-05（用户定）：Windows 签名（#177）与 AUR（#94）跳过，留开、不挡发布；其余冻结前的议题都修好再发布。
 - 2026-12-05 R27.75 #189：ElyDoc 加“视图 > 阅读底色”（文档原色默认、浅绿、暖米黄、浅灰、自定义）。只改屏幕上的页面颜色：worker 换到 `ely.xcd` 的 `COLOR_SCHEME_ELY_READING`，以补丁 0227 让 `.uno:InvertBackground` 收 `#rrggbb` 设该方案的 DocColor；文件、打印、导出的 PDF 不变。存于 ElyDoc 的设置 `reading_color`，各窗口各标签都随。Table、Show、PDF 仍照文件原色。此前（2026-12-01）只回复不做，冻结前议题须全修的新规则下补做。
 - 2026-12-05（用户定）：单文件上限由 500 行改为 1000 行；`agents.md` 规则 5、`scripts/check.sh` 与 `tests/scripts/check-rules.sh` 同改
-- 2026-12-06（用户定）：0.1.19 的 macOS 不跑全量基准，沿用 0.1.16 的记录（`tests/perf/baseline.py` 的 `EARLIER_BENCH`）；装后首开照旧要。起因：Mac 6632 被同机别的会话占满（负载 20），首跑败于 ElyShow 新建，量不作数。
+- 2026-12-06（用户定）：0.1.19 只要三端全量基准，不要装后首开与 Windows 重启后首开（`tests/perf/baseline.py` 的 `NO_INSTALL`、`NO_REBOOT`），要在 4 小时内发布。同日先定 macOS 跳过全量基准，用户停掉占机的 Godot 后改回照跑。

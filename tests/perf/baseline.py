@@ -22,11 +22,11 @@ EARLIER_BENCH = {("macos", "0.1.17"): "0.1.16", ("linux", "0.1.17"): "0.1.16"}
 # The user, 2026-11-26: 0.1.18 measures installs only.
 EARLIER_BENCH.update({("macos", "0.1.18"): "0.1.16", ("linux", "0.1.18"): "0.1.16",
                       ("windows", "0.1.18"): "0.1.17"})
-# The user, 2026-12-06: macOS 0.1.19 skips its bench.
-EARLIER_BENCH[("macos", "0.1.19")] = "0.1.16"
-NO_REBOOT = {("windows", "0.1.18")}
+NO_REBOOT = {("windows", "0.1.18"), ("windows", "0.1.19")}
 # The user, 2026-11-20: Linux 0.1.17 ships with no install record.
 NO_INSTALL = {("linux", "0.1.17")}
+# The user, 2026-12-06: 0.1.19 ships with benchmarks only.
+NO_INSTALL |= {(system, "0.1.19") for system in ("linux", "macos", "windows")}
 # Stalls and starved timers: their count and times.
 COUNTED = re.compile(r"^(.+): (\d+) times$")
 
@@ -122,10 +122,10 @@ def check(folder, version, system):
                 print(f"baseline: {system} {version} has no bench record of its own and uses "
                       f"{os.path.basename(mine[-1]['path'])} ({mine[-1]['env']['version']}), as the user decided")
         if not mine and kind == "reboot" and (system, version) in NO_REBOOT:
-            print(f"baseline: {system} {version} ships with no reboot record, as the user decided on 2026-11-26")
+            print(f"baseline: {system} {version} ships with no reboot record, as the user decided")
             continue
         if not mine and kind == "install" and (system, version) in NO_INSTALL:
-            print(f"baseline: {system} {version} ships with no install record, as the user decided on 2026-11-20")
+            print(f"baseline: {system} {version} ships with no install record, as the user decided")
             continue
         if not mine:
             return f"no {kind or 'benchmark'} record of {version} on {system} in {folder}: run {tool} there and commit it"
