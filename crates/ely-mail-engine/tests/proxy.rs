@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ely_mail_engine::{Error, Imap, ProxyFault, Result, Secret, Security, Token, fetch, oauth};
+use ely_mail_engine::{Error, Imap, ProxyFault, Result, Secret, Security, Smtp, fetch, oauth};
 use fake::{certs, expect, login, send, serve};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional},
@@ -127,6 +127,14 @@ async fn log_in() -> (u16, Result<()>) {
     (server.port, logged)
 }
 
+/// One SMTP connect; the proxy answers first.
+async fn send_mail() -> Result<()> {
+    let certs = certs();
+    let (server, _) = serve(&certs, Security::Tls, vec![send("220 ready
+")]).await;
+    Smtp::connect(&server, &login(Secret::Password("pw".into())), &certs.trusted).await.map(drop)
+}
+
 /// A web server giving `reply` once, after reading the ask.
 async fn web_server(reply: String) -> u16 {
     let (listener, port) = listen().await;
@@ -202,9 +210,10 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     log_in().await.1.unwrap();
     let login = format!("Proxy-Authorization: Basic {}", STANDARD.encode("ann:pa:s@s"));
     assert_eq!(asked.lock().unwrap()[1], login);
-    let err = oauth::refresh(&provider("http://127.0.0.1:1/token".into()), "r-1").await.err().unwrap();
-    let escaped = ProxyFault::Escaped { from: "ALL_PROXY".into(), address: format!("http://127.0.0.1:{port}") };
-    assert!(matches!(&err, Error::Proxy(fault) if *fault == escaped), "{err}");
+    // Sign-in sends the same decoded login.
+    let token = web_server(ok("application/json", json)).await;
+    oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(asked.lock().unwrap()[3], login);
 
     let (port, asked) = socks_proxy(false).await;
     named(&format!("socks5://127.0.0.1:{port}"), None);
@@ -227,13 +236,24 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     named(&format!("http://127.0.0.1:{busy}"), None);
     let err = log_in().await.1.unwrap_err();
     assert!(matches!(&err, Error::Proxy(ProxyFault::Refused { again: true, .. })), "{err}");
-    // Sign-in tunnels too; the outbox retries this.
+    let err = send_mail().await.unwrap_err();
+    assert!(matches!(&err, Error::Proxy(ProxyFault::Refused { again: true, .. })) && err.passes_later(), "{err}");
+    // Sign-in tunnels too: a busy proxy passes, a refusal stays.
     let err = oauth::refresh(&provider("http://127.0.0.1:1/token".into()), "r-1").await.err().unwrap();
-    assert!(matches!(&err, Error::Token(Token::Unreachable(_))), "{err}");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::Refused { again: true, .. })), "{err}");
+    assert!(err.passes_later(), "{err}");
+    named(&format!("http://127.0.0.1:{port}"), None);
+    let err = oauth::refresh(&provider("http://127.0.0.1:1/token".into()), "r-1").await.err().unwrap();
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == refused), "{err}");
+    assert!(!err.passes_later(), "{err}");
+    let err = send_mail().await.unwrap_err();
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == refused) && !err.passes_later(), "{err}");
 
     named(&format!("http://127.0.0.1:{port}"), Some("127.0.0.1"));
     log_in().await.1.unwrap();
-    assert_eq!(asked.lock().unwrap().len(), 1, "a bypassed host goes straight");
+    let token = web_server(ok("application/json", json)).await;
+    oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(asked.lock().unwrap().len(), 3, "a bypassed host goes straight");
 
     // A setting that does not parse never means straight.
     named("http://[broken", None);

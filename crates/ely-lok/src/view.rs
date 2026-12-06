@@ -111,6 +111,8 @@ pub struct LokView {
     landed: bool,
     /// The last part switch's input and ask time, until taken.
     switching: Option<(u64, std::time::Instant)>,
+    /// An earlier switch's time while a later ask is out.
+    passed: Option<std::time::Instant>,
     /// The way the view last moved: 1 down, -1 up.
     heading: i32,
     wanted: reveal::Wanted,
@@ -253,6 +255,7 @@ impl LokView {
             filling: None,
             landed: false,
             switching: None,
+            passed: None,
             heading: 1,
             wanted,
             on_screen: Vec::new(),

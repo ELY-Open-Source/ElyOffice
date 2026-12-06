@@ -31,7 +31,6 @@ struct Named {
 pub(crate) struct Route {
     proxy: Proxy,
     login: Option<(String, String)>,
-    from: &'static str,
     /// The address without its login.
     address: String,
 }
@@ -49,22 +48,6 @@ fn current() -> Result<Option<Route>> {
     let proxy = &route.proxy;
     log::info!("net: the {:?} proxy {}:{} from {}", proxy.protocol(), proxy.host(), proxy.port(), named.from);
     Ok(Some(route))
-}
-
-/// The proxy for web requests; ureq picks per request.
-pub(crate) fn for_web() -> Result<Option<Proxy>> {
-    current()?.map(web).transpose()
-}
-
-/// ureq sends the login undecoded; escaped ones are refused.
-fn web(route: Route) -> Result<Proxy> {
-    let raw = route.proxy.username().map(|user| (user, route.proxy.password().unwrap_or_default()));
-    let login = route.login.as_ref().map(|(user, password)| (user.as_str(), password.as_str()));
-    match login == raw {
-        true => Ok(route.proxy),
-        // ureq sends it as written.
-        false => Err(Error::Proxy(ProxyFault::Escaped { from: route.from.into(), address: route.address })),
-    }
 }
 
 /// The proxy for `host`; None goes straight.
@@ -173,7 +156,7 @@ fn build(named: &Named) -> Result<Route> {
         builder = builder.no_proxy(skip);
     }
     let proxy = builder.build().map_err(unparsed)?;
-    Ok(Route { proxy, login, from: named.from, address })
+    Ok(Route { proxy, login, address })
 }
 
 #[cfg(windows)]
@@ -397,6 +380,10 @@ fn short(text: &str) -> Result<&[u8]> {
         false => Err(Error::Proxy(ProxyFault::TooLong)),
     }
 }
+
+mod web;
+
+pub(crate) use web::{agent, fault};
 
 #[cfg(test)]
 mod tests;

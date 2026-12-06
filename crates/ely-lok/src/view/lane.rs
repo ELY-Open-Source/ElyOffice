@@ -25,8 +25,8 @@ pub(super) struct Job {
 
 /// What came back from the lane.
 pub(super) enum Landed {
-    /// Sequence, whether it edits, whether it switched part, outcome.
-    Input(u64, bool, bool, (io::Result<Option<Back>>, super::input::Read, Picture)),
+    /// Sequence, edits, send time if switched, outcome.
+    Input(u64, bool, Option<Instant>, (io::Result<Option<Back>>, super::input::Read, Picture)),
     Tile(Job, io::Result<Tile>),
     /// Off screen or old by the time its turn came.
     Skipped((i32, i32)),
@@ -110,8 +110,7 @@ fn run_one(held: &mut Worker, doc: &Doc, (seq, input, sent): (u64, Input, Instan
         _ => None,
     };
     let outcome = super::input::run(held, doc, input);
-    // Switched only if the kernel shows the asked part.
-    let switched = asked.is_some_and(|part| matches!(outcome.0, Ok(Some(Back::Shown(shown))) if shown == part));
+    let switched = switched(asked, &outcome.0).then_some(sent);
     let took = sent.elapsed().as_millis();
     if took > SLOW_MS {
         log::warn!("lok: input {seq} {kind} waited {waited}, took {took} ms");
@@ -119,6 +118,11 @@ fn run_one(held: &mut Worker, doc: &Doc, (seq, input, sent): (u64, Input, Instan
         log::debug!("lok: input {seq} {kind} waited {waited}, took {took} ms");
     }
     Landed::Input(seq, edits, switched, outcome)
+}
+
+/// Whether the kernel left another part for the asked one.
+pub(super) fn switched(asked: Option<usize>, outcome: &io::Result<Option<Back>>) -> bool {
+    asked.is_some_and(|part| matches!(outcome, Ok(Some(Back::Sheet(before, shown))) if *shown == part && before != shown))
 }
 
 /// Runs coalesced inputs, holding any trailing scroll in `slot`.
@@ -314,18 +318,23 @@ impl LokView {
                 Landed::Input(seq, edits, switched, outcome) => {
                     self.applied = seq;
                     // Same tile keys, another slide or sheet.
-                    if switched {
+                    if switched.is_some() {
                         self.invalidate(cx);
                     }
                     match (self.switching, switched) {
-                        // A later switch is asked; this part is gone.
-                        (Some((asked, _)), _) if asked > seq => {}
+                        // A later ask may stay put; keep this switch's time.
+                        (Some((asked, _)), at) if asked > seq => self.passed = at.or(self.passed),
                         // Old part's tiles landed first; time the new one.
-                        (Some((_, since)), true) => (self.filling, self.landed, self.switching) = (Some(since), false, None),
-                        // The ask ran without a switch: nothing to time.
-                        (Some(_), false) => (self.filling, self.landed, self.switching) = (None, true, None),
-                        (None, true) => self.landed = false,
-                        (None, false) => {}
+                        (Some((_, since)), Some(_)) => {
+                            (self.filling, self.landed, self.switching, self.passed) = (Some(since), false, None, None);
+                        }
+                        // The last ask stayed: time the switch before it.
+                        (Some(_), None) => {
+                            let at = self.passed.take();
+                            (self.filling, self.landed, self.switching) = (at, at.is_none(), None);
+                        }
+                        (None, Some(_)) => self.landed = false,
+                        (None, None) => {}
                     }
                     let (outcome, read, picture) = outcome;
                     // The kernel said nothing changed, or refused a stale read.
@@ -354,12 +363,12 @@ impl LokView {
                     self.seen_revision(now.unwrap_or(0));
                     match outcome {
                         Ok(Some(Back::Copied)) => self.light_ants(),
-                        Ok(Some(Back::Shown(part))) if part != self.part => {
+                        Ok(Some(Back::Shown(part) | Back::Sheet(_, part))) if part != self.part => {
                             // The worker turned in order.
                             self.part = part;
                             self.invalidate(cx);
                         }
-                        Ok(Some(Back::Shown(_) | Back::Completed(_))) => {}
+                        Ok(Some(Back::Shown(_) | Back::Sheet(..) | Back::Completed(_))) => {}
                         Ok(None) => {}
                         Err(error) if crate::is_nothing(&error) => log::info!("lok: the kernel changed nothing"),
                         Err(error) => {

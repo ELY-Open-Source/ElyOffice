@@ -1,6 +1,7 @@
 //! §20: a turned page shows whole, the next one ready.
 
 use super::*;
+use super::super::input::Back;
 
 /// A border's reach follows the scale on screen.
 #[test]
@@ -485,7 +486,7 @@ fn an_input_landing_before_its_batch_repaints_and_reports_once_its_tiles_land() 
         let (kx, ky) = view.on_screen[0];
         // The batch lags the input's invalidations.
         let read = Some((view.doc.rev + 1, view.generation + 1, view.heard.0));
-        let input = super::super::lane::Landed::Input(view.sent, true, false, (Ok(None), read, Ok(None)));
+        let input = super::super::lane::Landed::Input(view.sent, true, None, (Ok(None), read, Ok(None)));
         view.take_landed(vec![input], cx);
         assert!(view.fetching.is_empty(), "no batch, so no tile asked yet");
         (view.generation + 1, (kx * TILE_TWIPS, ky * TILE_TWIPS, TILE_TWIPS, TILE_TWIPS))
@@ -520,7 +521,8 @@ fn an_old_part_s_tile_does_not_mark_the_switch_landed() {
         // Painted before the switch, landing before its answer.
         view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
         assert!(view.switching.is_some(), "the old part's tile took the switch's timer");
-        view.take_landed(vec![Landed::Input(view.sent, false, true, (Ok(None), None, Ok(None)))], cx);
+        let answer = super::super::lane::switched(Some(part), &Ok(Some(Back::Sheet(part + 1, part))));
+        view.take_landed(vec![Landed::Input(view.sent, false, answer.then_some(asked), (Ok(None), None, Ok(None)))], cx);
         assert!(view.filling.is_some_and(|since| since >= asked) && !view.landed, "the switch arms the timer");
         view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
         assert!(view.landed, "the new part's tile marks landed");
@@ -541,7 +543,7 @@ fn a_superseded_switch_s_answer_does_not_time_the_last() {
         let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
         let side = geom.tile_pixels();
         let tile = |generation| crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation };
-        let answer = |seq| Landed::Input(seq, false, true, (Ok(None), None, Ok(None)));
+        let answer = |seq| Landed::Input(seq, false, Some(std::time::Instant::now()), (Ok(None), None, Ok(None)));
         (view.filling, view.landed) = (Some(std::time::Instant::now()), false);
         view.show_part(part);
         let first = view.sent;
@@ -574,14 +576,72 @@ fn a_switch_that_did_not_happen_times_nothing() {
         (view.filling, view.landed) = (Some(std::time::Instant::now()), false);
         // A gone part: the kernel answers the kept one.
         view.show_part(part + 1);
-        let kept = Ok(Some(super::super::input::Back::Shown(part)));
-        view.take_landed(vec![Landed::Input(view.sent, false, false, (kept, None, Ok(None)))], cx);
+        let kept = Ok(Some(Back::Sheet(part, part)));
+        assert!(!super::super::lane::switched(Some(part + 1), &kept), "the kept part is no switch");
+        view.take_landed(vec![Landed::Input(view.sent, false, None, (kept, None, Ok(None)))], cx);
         assert_eq!(view.part, part, "the kept part shows");
         assert!(view.switching.is_none() && view.landed, "no timer for a part not shown");
         // The next frame refills the kept part's stale tiles.
         view.reveal_if_whole();
         view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
         assert!(view.landed, "its tile is no first tile");
+    }));
+}
+
+/// Asking the shown part again switches nothing.
+#[test]
+fn asking_the_shown_part_switches_nothing() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, cx| {
+        use super::super::lane::Landed;
+        let part = view.part;
+        view.landed = true;
+        // A right click on the shown sheet's tab.
+        view.show_part(part);
+        let back = Ok(Some(Back::Sheet(part, part)));
+        assert!(!super::super::lane::switched(Some(part), &back), "the same part is no switch");
+        let generation = view.generation;
+        view.take_landed(vec![Landed::Input(view.sent, false, None, (back, None, Ok(None)))], cx);
+        assert_eq!(view.generation, generation, "the shown tiles stay");
+        assert!(view.filling.is_none() && view.landed && view.switching.is_none(), "nothing is timed");
+    }));
+}
+
+/// A same-part ask behind a switch leaves the switch timed.
+#[test]
+fn a_same_part_ask_behind_a_switch_times_the_switch() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, cx| {
+        use super::super::lane::{Job, Landed};
+        let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
+        let side = geom.tile_pixels();
+        let tile = |generation| crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation };
+        view.landed = true;
+        let asked = std::time::Instant::now();
+        view.show_part(part + 1);
+        let first = view.sent;
+        // Right click on the new tab mid-switch.
+        view.show_part(part + 1);
+        let switch = Ok(Some(Back::Sheet(part, part + 1)));
+        let at = super::super::lane::switched(Some(part + 1), &switch).then_some(asked);
+        view.take_landed(vec![Landed::Input(first, false, at, (switch, None, Ok(None)))], cx);
+        assert!(view.switching.is_some() && view.filling.is_none(), "the right click is still out");
+        let stay = Ok(Some(Back::Sheet(part + 1, part + 1)));
+        let none = super::super::lane::switched(Some(part + 1), &stay).then_some(asked);
+        view.take_landed(vec![Landed::Input(view.sent, false, none, (stay, None, Ok(None)))], cx);
+        assert!(view.filling.is_some_and(|since| since == asked) && !view.landed, "the switch is timed");
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.landed, "its tile marks landed");
     }));
 }
 

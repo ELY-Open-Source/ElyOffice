@@ -14,11 +14,11 @@ fn an_input_is_reported_once_the_batch_holding_its_events_arrives() {
         let heard = view.heard.0;
         let landed = |view: &LokView, heard| {
             let read = Some((view.doc.rev, view.generation, heard));
-            super::super::lane::Landed::Input(view.sent, false, false, (Ok(None), read, Ok(None)))
+            super::super::lane::Landed::Input(view.sent, false, None, (Ok(None), read, Ok(None)))
         };
         let edited = |view: &LokView, heard| {
             let read = Some((view.doc.rev, view.generation + 1, heard));
-            super::super::lane::Landed::Input(view.sent, false, false, (Ok(None), read, Ok(None)))
+            super::super::lane::Landed::Input(view.sent, false, None, (Ok(None), read, Ok(None)))
         };
         // The answer comes before the batch with its caret.
         view.take_landed(vec![landed(view, heard + 2)], cx);

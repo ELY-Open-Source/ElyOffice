@@ -86,11 +86,23 @@ fn real_path_with(
                 error.raw_os_error(),
                 crate::volume_kind(path)
             );
-            // Win32 rules first, verbatim after; same_name compares case.
-            let full = verbatim_unc(&std::path::absolute(path)?);
-            Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
+            spelled(path)
         }
         Err(error) => Err(error),
+    }
+}
+
+/// `path` spelled as final-path spells it, read from no disk.
+pub(crate) fn spelled(path: &Path) -> io::Result<PathBuf> {
+    #[cfg(windows)]
+    {
+        // Win32 rules first, verbatim after; same_name compares case.
+        let full = verbatim_unc(&std::path::absolute(path)?);
+        Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
+    }
+    #[cfg(not(windows))]
+    {
+        std::path::absolute(path)
     }
 }
 

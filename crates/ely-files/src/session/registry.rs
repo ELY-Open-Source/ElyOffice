@@ -243,7 +243,7 @@ impl Sessions {
         match Self::key(path) {
             Ok(key) => self.held(&key.canonical, key.id),
             // Missing mid-replace: its recorded path still holds it.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => self.held(path, None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => self.held(&crate::names::spelled(path)?, None),
             Err(error) => Err(error),
         }
     }

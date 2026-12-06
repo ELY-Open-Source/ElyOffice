@@ -98,3 +98,31 @@ fn answered_paths_parse_back_as_json() {
     assert_eq!(named, files[1]);
     assert_eq!(crate::remote::files_json(&[]), "[]", "no file open");
 }
+
+/// `C:\...` as this machine's admin share; none without one.
+#[cfg(windows)]
+fn on_share(path: &Path, server: &str) -> Option<String> {
+    let rest = path.to_str()?.strip_prefix(r"C:\")?;
+    std::fs::metadata(format!(r"\\{server}\C$\")).ok()?;
+    Some(format!(r"\\{server}\C$\{rest}"))
+}
+
+#[cfg(windows)]
+#[test]
+fn an_export_onto_the_open_file_by_its_share_names_is_refused() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let file = dunce::canonicalize(dir.path()).expect("the real folder").join("a.docx");
+    std::fs::write(&file, b"0").expect("the file");
+    let Some(plain) = on_share(&file, "localhost") else {
+        return eprintln!(r"SKIP: no \\localhost\C$ here");
+    };
+    let verbatim = plain.replacen(r"\\", r"\\?\UNC\", 1);
+    let alias = on_share(&file, "LOCALHOST").expect("the share").replace("a.docx", "A.DOCX");
+    for (a, b) in [(&plain, &verbatim), (&verbatim, &alias), (&plain, &alias)] {
+        assert_eq!(super::same(a, b), Ok(true), "{a} and {b} are one file");
+        let refused = planned(&["export", a, b]).expect_err("onto itself");
+        assert_eq!(refused.said, "export target cannot be the same as the open file");
+    }
+    let other = verbatim.replace("a.docx", "a .docx");
+    assert_eq!(super::same(&verbatim, &other), Ok(false), "a new name is another file");
+}

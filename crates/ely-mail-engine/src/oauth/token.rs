@@ -53,8 +53,16 @@ pub(super) async fn post(
         );
         return Ok(tokens);
     }
-    let refused: Refused = serde_json::from_str(&body)
-        .map_err(|_| Error::Token(Token::Status(status)))?;
+    // Asked to come back: by status, or by OAuth code.
+    let busy = matches!(status, 408 | 429 | 500..=599);
+    let refused: Refused = serde_json::from_str(&body).map_err(|_| match busy {
+        true => Error::Token(Token::Busy(status)),
+        false => Error::Token(Token::Status(status)),
+    })?;
+    if busy || matches!(refused.error.as_str(), "temporarily_unavailable" | "server_error") {
+        log::warn!("oauth: {name} token endpoint busy ({status}, {})", refused.error);
+        return Err(Error::Token(Token::Busy(status)));
+    }
     let reason = match refused.error_description {
         Some(text) => format!("{}: {text}", refused.error),
         None => refused.error.clone(),
@@ -72,16 +80,12 @@ pub(super) async fn post(
 }
 
 fn send(url: &str, form: &[(&'static str, String)]) -> Result<(u16, String)> {
-    let agent: Agent = Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .proxy(crate::proxy::for_web()?)
-        .http_status_as_error(false)
-        .build()
-        .into();
+    let config = Agent::config_builder().timeout_global(Some(TIMEOUT)).http_status_as_error(false).build();
+    let agent = crate::proxy::agent(config)?;
     let mut response = agent
         .post(url)
         .send_form(form.iter().map(|(key, value)| (*key, value.as_str())))
-        .map_err(|err| Error::Token(Token::Unreachable(err.to_string())))?;
+        .map_err(|err| crate::proxy::fault(err).unwrap_or_else(|err| Error::Token(Token::Unreachable(err.to_string()))))?;
     let status = response.status().as_u16();
     let body = response
         .body_mut()

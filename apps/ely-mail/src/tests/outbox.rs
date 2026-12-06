@@ -264,7 +264,7 @@ fn sends_and_copies_end_in_the_right_state() {
     let denied = Error::Proxy(ely_mail_engine::ProxyFault::Refused { said: "HTTP/1.1 407".into(), again: false });
     assert!(matches!(landing(Ok(Err(denied)), true).0, Landing::Failed(_)));
     use ely_mail_engine::Token;
-    for token in [Token::Unreachable("proxy 503".into()), Token::Status(503), Token::Status(429)] {
+    for token in [Token::Unreachable("offline".into()), Token::Busy(503), Token::Busy(429)] {
         assert!(matches!(landing(Ok(Err(Error::Token(token.clone()))), true).0, Landing::Waiting(_)), "{token}");
         assert!(matches!(filed(Ok(Err(Error::Token(token.clone())))), Filed::Later(_)), "{token}");
     }

@@ -293,7 +293,10 @@ fn a_closing_save_enters_merged_hidden_and_filtered_cells_and_types_nothing_into
         assert_eq!(xml.contains(&format!(">{typed}</text:p>")), typed == held, "{cell}: typed {typed}");
     }
     // A sheet that is gone leaves the shown one.
-    assert_eq!(doc.show_sheet(&mut worker, 9).expect("answers"), 1);
+    assert_eq!(doc.show_sheet(&mut worker, 9).expect("answers"), (1, 1));
+    // The shown sheet again stays where it is.
+    assert_eq!(doc.show_sheet(&mut worker, 1).expect("answers"), (1, 1));
+    assert_eq!(doc.show_sheet(&mut worker, 0).expect("answers"), (1, 0));
 }
 
 /// A word to complete, and a list in D1:D2.

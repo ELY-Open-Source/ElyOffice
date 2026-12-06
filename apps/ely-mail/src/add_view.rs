@@ -334,7 +334,7 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
         Reason::SignIn(detail) => ("mail.error.sign_in", detail.clone()),
         Reason::SignInAgain(detail) => ("mail.error.sign_in_again", detail.clone()),
         Reason::Token(token) => match token {
-            Token::Status(status) => return text(cx, "mail.error.token.status", &[("status", &status.to_string())]),
+            Token::Status(status) | Token::Busy(status) => return text(cx, "mail.error.token.status", &[("status", &status.to_string())]),
             Token::Unreachable(detail) => ("mail.error.token.unreachable", detail.clone()),
             Token::Unreadable(detail) => ("mail.error.token.unreadable", detail.clone()),
             Token::Stopped(detail) => ("mail.error.token.stopped", detail.clone()),

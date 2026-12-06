@@ -93,6 +93,37 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+impl Error {
+    /// Whether the same step may pass later, unchanged.
+    pub fn passes_later(&self) -> bool {
+        match self {
+            Self::Connect(_) | Self::Timeout(_) | Self::Closed(_) => true,
+            Self::Token(token) => matches!(token, Token::Unreachable(_) | Token::Busy(_)),
+            Self::Proxy(fault) => matches!(fault, ProxyFault::Refused { again: true, .. }),
+            Self::Unsure(why) => why.passes_later(),
+            Self::Tls(_)
+            | Self::Rejected(_)
+            | Self::Server(_)
+            | Self::Protocol(_)
+            | Self::Invalid(_)
+            | Self::NotAddress(_)
+            | Self::Mime(_)
+            | Self::Store(_)
+            | Self::Taken(_)
+            | Self::ReadOnly(_)
+            | Self::Vault(_)
+            | Self::NoSecret
+            | Self::Unavailable(_)
+            | Self::SignIn(_)
+            | Self::SignInAgain(_)
+            | Self::Fetch(_)
+            | Self::Unsupported(_)
+            | Self::TooLarge { .. }
+            | Self::Deleted => false,
+        }
+    }
+}
+
 impl From<rusqlite::Error> for Error {
     fn from(err: rusqlite::Error) -> Self {
         Self::Store(err.to_string())
@@ -110,6 +141,8 @@ impl From<serde_json::Error> for Error {
 pub enum Token {
     /// An HTTP status with an unreadable body.
     Status(u16),
+    /// The endpoint asked to come back later.
+    Busy(u16),
     Unreachable(String),
     Unreadable(String),
     /// The request task ended early.
@@ -121,7 +154,7 @@ pub enum Token {
 impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Status(status) => write!(f, "endpoint answered {status}"),
+            Self::Status(status) | Self::Busy(status) => write!(f, "endpoint answered {status}"),
             Self::Unreachable(text) => write!(f, "endpoint unreachable: {text}"),
             Self::Unreadable(text) => write!(f, "reply unreadable: {text}"),
             Self::Stopped(text) => write!(f, "request stopped: {text}"),

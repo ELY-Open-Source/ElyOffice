@@ -1,6 +1,6 @@
 use ureq::{ProxyProtocol, http::Uri};
 
-use super::{Named, build, scutil, web, windows};
+use super::{Named, build, scutil, windows};
 use crate::{Error, ProxyFault};
 
 /// `scutil --proxy` with ClashX's settings.
@@ -92,11 +92,11 @@ fn loopback_skips_the_system_proxy_but_not_a_named_one() {
 fn credentials_are_decoded_and_bad_settings_refused() {
     let route = build(&named("http://ann:pa%3As%40s@127.0.0.1:7890", false)).unwrap();
     assert_eq!(route.login, Some(("ann".into(), "pa:s@s".into())));
-    let err = web(route).expect_err("an error");
+    let plain = build(&named("http://ann:pass@127.0.0.1:7890", false)).unwrap();
+    assert_eq!(plain.login, Some(("ann".into(), "pass".into())));
+    let err = build(&named("http://ann:%FF@127.0.0.1:7890", false)).err().expect("an error");
     let escaped = ProxyFault::Escaped { from: "test".into(), address: "http://127.0.0.1:7890".into() };
     assert!(matches!(&err, Error::Proxy(fault) if *fault == escaped), "{err}");
-    let plain = build(&named("http://ann:pass@127.0.0.1:7890", false)).unwrap();
-    assert_eq!(web(plain).unwrap().password(), Some("pass"));
     let err = build(&named("http://[broken", false)).err().expect("an error");
     assert!(matches!(&err, Error::Proxy(ProxyFault::Unparsed { from, .. }) if from == "test"), "{err}");
 }

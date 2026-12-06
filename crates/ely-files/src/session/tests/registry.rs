@@ -304,3 +304,34 @@ fn a_missing_target_is_held_across_case() {
     std::fs::remove_file(&lower).expect("the gap");
     assert_eq!(sessions.holding(&upper).expect("the holder"), folds.then_some(id));
 }
+
+/// `C:\...` as this machine's admin share; none without one.
+#[cfg(windows)]
+fn on_share(path: &Path, server: &str) -> Option<PathBuf> {
+    let rest = path.to_str()?.strip_prefix(r"C:\")?;
+    std::fs::metadata(format!(r"\\{server}\C$\")).ok()?;
+    Some(PathBuf::from(format!(r"\\{server}\C$\{rest}")))
+}
+
+#[cfg(windows)]
+#[test]
+fn share_spellings_hold_one_session() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let file = dunce::canonicalize(dir.path()).expect("the real folder").join("b.md");
+    write(&file, "0");
+    let Some(plain) = on_share(&file, "localhost") else {
+        return eprintln!(r"SKIP: no \\localhost\C$ here");
+    };
+    let verbatim = PathBuf::from(plain.to_str().expect("a path").replacen(r"\\", r"\\?\UNC\", 1));
+    let alias = on_share(&file.with_file_name("B.md"), "LOCALHOST").expect("the share");
+    let mut sessions = Sessions::default();
+    let Open::Fresh(id) = sessions.open(&plain, false).expect("the open") else {
+        panic!("a fresh session")
+    };
+    assert_eq!(sessions.open(&verbatim, false).expect("the verbatim open"), Open::Focus(id));
+    assert_eq!(sessions.open(&alias, false).expect("the alias open"), Open::Focus(id));
+    // Gone mid-replace, names alone match.
+    std::fs::remove_file(&file).expect("the gap");
+    assert_eq!(sessions.holding(&verbatim).expect("the holder"), Some(id));
+    assert_eq!(sessions.holding(&alias).expect("the holder"), Some(id));
+}

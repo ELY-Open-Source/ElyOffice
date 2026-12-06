@@ -4,8 +4,8 @@ use std::collections::VecDeque;
 
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
-    Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, ProxyFault, Reason, Role,
-    Token, Unsent,
+    Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, Reason, Role,
+    Unsent,
     sent, sync, without_bcc,
 };
 use gpui::{AppContext as _, Context, WeakEntity};
@@ -312,16 +312,8 @@ pub fn landing(
         Ok(Err(error @ Error::TooLarge { limit, .. })) => {
             (Landing::Failed(Reason::from(&error)), Some(Some(limit)))
         }
-        Ok(Err(
-            error @ (Error::Connect(_)
-            | Error::Timeout(_)
-            | Error::Closed(_)
-            | Error::Token(Token::Unreachable(_) | Token::Status(408 | 429 | 500..=599))
-            | Error::Proxy(ProxyFault::Refused { again: true, .. })),
-        )) => {
-            (Landing::Waiting(Reason::from(&error)), None)
-        }
         Ok(Err(error @ Error::Unsure(_))) => (Landing::Unsure(Reason::from(&error)), None),
+        Ok(Err(error)) if error.passes_later() => (Landing::Waiting(Reason::from(&error)), None),
         Ok(Err(error)) => (Landing::Failed(Reason::from(&error)), None),
         // The task itself broke: it may have gone.
         Err(error) => (Landing::Unsure(Reason::TaskBroke(error)), None),
@@ -332,15 +324,7 @@ pub fn landing(
 pub fn filed(done: Result<ely_mail_engine::Result<()>, String>) -> Filed {
     match done {
         Ok(Ok(())) => Filed::Done,
-        Ok(Err(
-            error @ (Error::Connect(_)
-            | Error::Timeout(_)
-            | Error::Closed(_)
-            | Error::Token(Token::Unreachable(_) | Token::Status(408 | 429 | 500..=599))
-            | Error::Proxy(ProxyFault::Refused { again: true, .. })),
-        )) => {
-            Filed::Later(Reason::from(&error))
-        }
+        Ok(Err(error)) if error.passes_later() => Filed::Later(Reason::from(&error)),
         Ok(Err(error)) => Filed::Failed(Reason::from(&error)),
         // The message went; only filing broke.
         Err(error) => Filed::Failed(Reason::Internal(error)),

@@ -136,7 +136,30 @@ async fn other_refusals_stay_sign_in_errors() {
     let (token, _) = endpoint(vec![(401, r#"{"error":"invalid_client"}"#.to_owned())]);
     let err = refresh(&provider(token), "rt-1").await.err().unwrap();
     assert!(matches!(err, Error::SignIn(text) if text == "invalid_client"));
-    let (token, _) = endpoint(vec![(502, "<html>bad gateway</html>".to_owned())]);
+    let (token, _) = endpoint(vec![(404, "<html>gone</html>".to_owned())]);
     let err = refresh(&provider(token), "rt-1").await.err().unwrap();
-    assert!(matches!(err, Error::Token(ely_mail_engine::Token::Status(502))), "{err}");
+    assert!(matches!(err, Error::Token(ely_mail_engine::Token::Status(404))), "{err}");
+    assert!(!err.passes_later());
+}
+
+#[tokio::test]
+async fn a_busy_endpoint_is_asked_again_later() {
+    let busy = [
+        (502, "<html>bad gateway</html>"),
+        (503, r#"{"error":"temporarily_unavailable"}"#),
+        (429, r#"{"error":"slow_down"}"#),
+        (400, r#"{"error":"temporarily_unavailable"}"#),
+        (400, r#"{"error":"server_error"}"#),
+    ];
+    for (status, body) in busy {
+        let (token, _) = endpoint(vec![(status, body.to_owned())]);
+        let err = refresh(&provider(token), "rt-1").await.err().unwrap();
+        assert!(matches!(err, Error::Token(ely_mail_engine::Token::Busy(said)) if said == status), "{status}: {err}");
+        assert!(err.passes_later(), "{status}: {body}");
+    }
+    let err = refresh(&provider("http://127.0.0.1:1/token".into()), "rt-1").await.err().unwrap();
+    assert!(matches!(err, Error::Token(ely_mail_engine::Token::Unreachable(_))) && err.passes_later(), "{err}");
+    let (token, _) = endpoint(vec![(400, r#"{"error":"invalid_grant"}"#.to_owned())]);
+    let err = refresh(&provider(token), "rt-1").await.err().unwrap();
+    assert!(matches!(err, Error::SignInAgain(_)) && !err.passes_later(), "{err}");
 }
