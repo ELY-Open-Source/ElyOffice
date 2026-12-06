@@ -1,6 +1,6 @@
 # Tasks
 
-上次扫描：2026-12-06T01:17:00Z
+上次扫描：2026-12-06T21:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -2216,6 +2216,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 批 3 审查：#196 第 1 轮 FAIL（捕获层同帧覆盖、热路径排版）、第 2 轮 FAIL（绕开 `forget_place`；顾问 (b)：撤捕获层，页面栈行高 40 px；内层行高还原未采纳，页面栈内无文字）、第 3 轮 PASS，勾 R27.89；#187 第 2 轮 PASS（探针挪回 R27.73，仍等报告者）。#196 已答复并关闭（留言 7449081928）
   - 扫描（2026-12-06 01:17Z，定时任务）：无新议题、无报告者新回复；PR #182 head 未变；main 的 pr.yml 自 dc9189f0 起红（`compatibility.py`：compatibility.md 已写 0.1.19，Cargo 的版本号未提交），提交 36731b6c 补上；`gpui-pre` 0.3.15 即最新，组件库 main a1de65bd 即 pin
   - 扫描（2026-12-06 05:17Z，定时任务）：无新议题与 PR；PR #182 head 未变；报告者无新回复（窗口内留言都是维护者的 #196、#192、#94、#194）；维护者已关闭 #177、#94（本轮不再跟）及 #200、#201（R27.130、R27.131 回修仍在审，审过后照常勾）；main 的 pr.yml 自 ca66aa87 起红：Linux 上 clippy 报 `proxy.rs` 的 `io` 导入与 `unread`、`no_proxy` 只在 Windows、macOS 用到，按平台加 cfg 修，Omarchy 上 `clippy -p ely-mail-engine --all-targets -D warnings` 过；`gpui-pre` 0.3.15 即最新，组件库 main a1de65bd 即 pin
+  - 扫描（2026-12-06 21:17Z，定时任务）：无新议题与 PR；PR #182 head 未变；窗口内留言都是维护者已记的答复（#196、#192、#94、#194、#201、#200、#146、#124），报告者无新回复；`gpui-pre` 0.3.15 即最新，组件库 main a1de65bd 即 pin；main 的 pr.yml 窗口内未记的失败都在之后的提交已过，不立条：3ecdbd9b、c9b22128、9ac60f6d（记录与测试图，dc233ead 起过）；2ddbb820、1baf46a8、ee6b96b1、9d5f7cc5、74d8ce0e、cb3c219e、4ec023be、696c06dd、af269f17、e5a17991、d3130eee（注释超长、记录与测试图，458b7239 起过）；46f6cad0、b89b4cda、ee841039、7d1ae814（Linux clippy 的 `io` 与 `unread`，0c1182eb 起过）；3f933940（37cf372d 起过）；c65eb4e5（compatibility，36731b6c 起过）；34b2f78e、9ad483db 未完成，下次按原提交再核
   - 批 1 审查：第 1 轮 FAIL（#188 测试、#203 两处、文档）；第 2 轮代码两项 PASS、文档 FAIL（第二次打回，顾问 (b) 采纳：规则只留 standing 一处，其余指向；批次表一行为准）；第 3 轮 PASS。勾 R27.74、R27.129、R27.102、R27.114；组件库提交 a1de65bd，pin 随改。R27.83（#191）留批 4；#176 待 R27.56（SUMIFS 509，五轮不过）随批 3 的 #187 Mac 探针一并了结，暂不关；本批关 #188、#203
   - #188 已答复并关闭（留言 7446266256）；#203 已答复并关闭（留言 7446266830）（writer 文案）
   - 冻结批 5（2026-12-06，送审 4 条）：#194（R27.87 末轮后 `117a3440` 的 `FrameTypeFlags::FOOTER` 修复与测试）、#200（R27.107 末轮后 `f9dc5090` 的 STARTTLS/`NoSecret`/大小舍入/存副本中断修复与测试）、#201（R27.111 Windows 虚拟盘 `real_path` 与 `file_id` 退化）、#175（R27.60 槽等锁调度、即时送图块、首块计时后移与测试）
