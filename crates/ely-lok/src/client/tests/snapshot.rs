@@ -136,10 +136,11 @@ fn reread(worker: &mut Worker, point: &Path, path: &Path) -> String {
 
 /// `text` less what two loads of one point differ in.
 fn comparable(text: &str) -> String {
-    // WindowState, rsids, change ids, Calc's style order.
+    // WindowState, rsids, change ids, layout's page breaks, Calc's style order.
     let drawn = ["WindowState", "Rsid", "RsidRoot"].map(|name| format!(r#"config:name="{name}""#));
     let kept = |line: &&str| !drawn.iter().any(|name| line.contains(name.as_str()));
-    let mut lines: Vec<String> = layouts_named(&unviewed(text)).lines().filter(kept).map(unnumbered).collect();
+    let unbroken = |line: &str| unnumbered(&line.replace("<text:soft-page-break/>", ""));
+    let mut lines: Vec<String> = layouts_named(&unviewed(text)).lines().filter(kept).map(unbroken).collect();
     lines.sort_unstable();
     lines.join("\n")
 }
@@ -178,6 +179,15 @@ const LAYOUTS: &str = r#"<style:page-layout style:name="pm1">
 </style:page-layout>
 <style:master-page style:name="A" style:page-layout-name="pm1"/>
 <style:master-page style:name="B" style:page-layout-name="pm2"/>"#;
+
+#[test]
+fn layout_page_breaks_are_not_content() {
+    let text = "<text:p>Paragraph 47</text:p>
+<text:p>Paragraph 48</text:p>";
+    let broken = text.replace("<text:p>Paragraph 47", "<text:p><text:soft-page-break/>Paragraph 47");
+    assert_eq!(comparable(&broken), comparable(text));
+    assert_ne!(comparable(&text.replace("47", "46")), comparable(text), "text still counts");
+}
 
 #[test]
 fn page_layouts_compare_by_what_they_are() {
