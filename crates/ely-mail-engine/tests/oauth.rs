@@ -138,5 +138,5 @@ async fn other_refusals_stay_sign_in_errors() {
     assert!(matches!(err, Error::SignIn(text) if text == "invalid_client"));
     let (token, _) = endpoint(vec![(502, "<html>bad gateway</html>".to_owned())]);
     let err = refresh(&provider(token), "rt-1").await.err().unwrap();
-    assert!(matches!(err, Error::SignIn(text) if text.contains("502")));
+    assert!(matches!(err, Error::Token(ely_mail_engine::Token::Status(502))), "{err}");
 }

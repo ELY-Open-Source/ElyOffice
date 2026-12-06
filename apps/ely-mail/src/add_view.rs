@@ -8,7 +8,7 @@ use ely_gpui_component::{
     overlays::Dialog,
     primitives::Severity,
 };
-use ely_mail_engine::{Auth, Error, Extension, Reason, Security};
+use ely_mail_engine::{Auth, Error, Extension, Reason, Security, Token};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, WeakEntity, Window, div,
@@ -333,6 +333,13 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
         Reason::Store(detail) => ("mail.error.local", detail.clone()),
         Reason::SignIn(detail) => ("mail.error.sign_in", detail.clone()),
         Reason::SignInAgain(detail) => ("mail.error.sign_in_again", detail.clone()),
+        Reason::Token(token) => match token {
+            Token::Status(status) => return text(cx, "mail.error.token.status", &[("status", &status.to_string())]),
+            Token::Unreachable(detail) => ("mail.error.token.unreachable", detail.clone()),
+            Token::Unreadable(detail) => ("mail.error.token.unreadable", detail.clone()),
+            Token::Stopped(detail) => ("mail.error.token.stopped", detail.clone()),
+            Token::IdToken => return text(cx, "mail.error.token.id_token", &[]),
+        },
         Reason::TooLarge { size, limit } => {
             let (size, limit) = sizes(*size, *limit);
             let args = [("size", size.as_str()), ("limit", limit.as_str())];

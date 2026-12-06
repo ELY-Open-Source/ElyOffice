@@ -43,6 +43,8 @@ pub enum Error {
     SignIn(String),
     /// The provider revoked the refresh token.
     SignInAgain(String),
+    /// The token request failed before the provider answered.
+    Token(Token),
     /// A remote picture did not come.
     Fetch(String),
     /// The server lacks an extension the step needs.
@@ -75,6 +77,7 @@ impl fmt::Display for Error {
             Self::Unavailable(name) => write!(f, "{name} sign-in is not in this build"),
             Self::SignIn(text) => write!(f, "sign-in failed: {text}"),
             Self::SignInAgain(text) => write!(f, "sign in again: {text}"),
+            Self::Token(token) => write!(f, "token request failed: {token}"),
             Self::Fetch(text) => write!(f, "picture not fetched: {text}"),
             Self::Unsupported(name) => write!(f, "the server does not support {name}"),
             Self::TooLarge { size, limit } => {
@@ -96,6 +99,31 @@ impl From<rusqlite::Error> for Error {
 impl From<serde_json::Error> for Error {
     fn from(err: serde_json::Error) -> Self {
         Self::Store(format!("a stored field: {err}"))
+    }
+}
+
+/// How a token request failed; details are system words.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Token {
+    /// An HTTP status with an unreadable body.
+    Status(u16),
+    Unreachable(String),
+    Unreadable(String),
+    /// The request task ended early.
+    Stopped(String),
+    /// The ID token's claims did not parse.
+    IdToken,
+}
+
+impl fmt::Display for Token {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Status(status) => write!(f, "endpoint answered {status}"),
+            Self::Unreachable(text) => write!(f, "endpoint unreachable: {text}"),
+            Self::Unreadable(text) => write!(f, "reply unreadable: {text}"),
+            Self::Stopped(text) => write!(f, "request stopped: {text}"),
+            Self::IdToken => write!(f, "ID token unreadable"),
+        }
     }
 }
 
@@ -139,6 +167,7 @@ pub enum Reason {
     Store(String),
     SignIn(String),
     SignInAgain(String),
+    Token(Token),
     TooLarge { size: u64, limit: u64 },
     Unsupported(Extension),
     NotAddress(String),
@@ -171,6 +200,7 @@ impl From<&Error> for Reason {
             Error::Store(text) => Self::Store(text.clone()),
             Error::SignIn(text) => Self::SignIn(text.clone()),
             Error::SignInAgain(text) => Self::SignInAgain(text.clone()),
+            Error::Token(token) => Self::Token(token.clone()),
             Error::TooLarge { size, limit } => Self::TooLarge { size: *size, limit: *limit },
             Error::Unsupported(extension) => Self::Unsupported(*extension),
             Error::NotAddress(text) => Self::NotAddress(text.clone()),

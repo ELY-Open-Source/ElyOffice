@@ -1917,7 +1917,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 2 轮打回（`tasks/reviews/R27.86-r2.md`：点在远离文字的页边距会吸到最近一行并选中）。顾问 (b) 未问：Lody 委托链到第 16 跳（每次往返两跳，上限 16），本会话发不出新会话消息，须待用户来信后链重计；先按自查的根因修，待能发时补问并记结论。修：放好光标后核对点击高度落在光标所在行的矩形内，否则不选、照常处理点击；测 `a_margin_click_beside_no_line_selects_nothing`
   - 顾问 (b)（2026-12-04 21:20Z，采纳；链到顶前的最后一跳送出）：根因是只凭几何决定、再信 Writer 光标落点。补：页边距里点到图片或形状（`ShouldObjectBeSelected`）交还 Writer；表格单元格里只选该行、不越过段落结束（不做 Word 的整行选择）；行距大时光标矩形可能比行矮，靠边的点击不选（无害，记于此）。测 `a_margin_click_beside_a_table_row_stays_in_its_cell`（Delete 只清字，两格仍在）
   - 第 3 轮（`tasks/reviews/R27.86-r3.md`）不过，三轮用尽，标 [!]。未解决：表格单元格内首段为空时，点其旁左边距选不中该空行（0221 对表格内段落不选段落分隔）
-- [!] R27.87 #194 ElyDoc 页脚页码加“当前页码 / 总页数”样式（报告者 pei-jpg，2026-12-01T03:54Z）：插入后随页数更新；文案交 writer；存 docx 往返配带内核测试（§8，F 组）
+- [x] R27.87 #194 ElyDoc 页脚页码加“当前页码 / 总页数”样式（报告者 pei-jpg，2026-12-01T03:54Z）：插入后随页数更新；文案交 writer；存 docx 往返配带内核测试（§8，F 组）
   - 做（2026-12-04）：插入菜单“页码/总页数”（writer 定八语）
   - 第 1 轮打回（`tasks/reviews/R27.87-r1.md`）：#194 要页脚里的 `3 / 12`，原做法插在光标处、中文为“第 3 页，共 12 页”。改：命令开该页样式的页脚、跳进页脚（新命令 `footer.go` = `.uno:JumpToFooter`，导航不算编辑），插入“页码字段 / 总页数字段”，字面即 `3 / 12`，各语言同；删去译文模板键 `doc.insert.page_of_count.text`（八语）。ElyDoc 无“页码样式列表”，入口仍为插入菜单的这一项（假设：取推荐项，不新建样式列表）。测 `page_of_count_in_the_footer_survives_a_docx_round_trip`（两页、docx 往返，页脚为 `page-number / page-count`，总页数 2）
   - 第 2 轮打回（`tasks/reviews/R27.87-r2.md`：每次都发 footer.on，会换掉已有页脚的内容）。顾问 (b) 未问：Lody 委托链到第 16 跳（每次往返两跳，上限 16），本会话发不出新会话消息，须待用户来信后链重计；先按自查的根因修，待能发时补问并记结论。修：页样式已有页脚（`.uno:SwPageFooterItem` 为 true）即不发 `footer.on`；补测时又见 `.uno:JumpToFooter` 在页脚内会跳出到页尾，字段落进正文，新补丁 0223：LOK 下光标已在页脚即留在原处（216 个补丁）。光标在正文时字段插在页脚开头，在页脚内时插在光标处。应用测 `page_of_count_keeps_the_footer_already_there`（页脚先有“Internal”，docx 存后两字段与原字都在页脚）；命令数 320→321（`footer.go`）
@@ -2211,12 +2211,17 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
     - 回修审查第 1 轮：#192 PASS；#194 FAIL：失败分支已提交非空撤销组，用户原有的 Redo 先被清掉。改：要新建页脚时先关撤销试建（`NewFooterCanBeEntered`：建、进、退、关，未改过的文档复位“已修改”），进不去即在记录任何撤销前拒绝；Undo 与 Redo 不动。审查给出造法（无页脚框）；本条用 HTML 文档（网页版式无页脚框）。新测 `a_refused_new_footer_keeps_the_users_redo`（打字、撤销、插页码被拒、重做仍在），旧内核上即败（`.uno:RedoCount is 0`）；新内核 ely-lok docx 与 margins 25 过
     - 回修审查第 2 轮：#194 FAIL：已有的受保护页脚绕过试建，先 `StartUndo` 再判定；撤销满时开组挤掉最旧一步。顾问 (b)：判定须全在碰撤销栈之前，撤销组只包必成的执行；删掉 Undo+ClearRedo 兜底（守不住、无从测试）；采纳。改：`FooterCanBeEntered`（关撤销、锁视图：缺页脚即临时建，进、查受保护、退、关临时页脚）对两种情形都在 `Push`、`StartUndo` 前判定；已在页脚内只查受保护；判定后仍进不去只记警告、返回失败。新测（撤销步数 1）：`a_refused_locked_footer_keeps_the_users_undo`（旧内核即败，`.uno:UndoCount is 0`）、`a_refused_new_footer_keeps_the_users_redo` 改为撤销步数 1。顾问提的“被拒时视图位置与编辑态不变”的测试未写：试建锁视图（`LockView`），视图位置无公开回报可断言。新内核 ely-lok docx、margins、layout 35 过
     - 回修审查第 3 轮：#194 FAIL（三轮用尽，R27.87 仍 [!]）：试建与执行把 `GotoFooterText()` 的 true 当作光标已进页脚；页脚首段隐藏时它报成功而光标留在正文，字段插进正文（审查实测）。已修：两处都再查 `FrameTypeFlags::FOOTER`，补丁说明照改。新测 `a_footer_whose_first_line_is_hidden_takes_no_fields_into_the_body`，旧内核即败（正文成 `1one`）；新内核 ely-lok docx、margins、layout 36 过。未复审，发布前须再审
+    - 冻结批 5 第 1 轮（2026-12-06）：#194 PASS（`FrameTypeFlags::FOOTER` 两处核实，隐藏首段、锁页脚 Undo、网页版式 Redo 回归皆在）；R27.87 勾 [x]，#194 答复并关闭（writer 文案，留言 7451022216）
     - #192（R27.85）回修第 1 轮 PASS，勾 [x]；已答复并关闭（留言 7449607574）
   - 批 3 审查：#196 第 1 轮 FAIL（捕获层同帧覆盖、热路径排版）、第 2 轮 FAIL（绕开 `forget_place`；顾问 (b)：撤捕获层，页面栈行高 40 px；内层行高还原未采纳，页面栈内无文字）、第 3 轮 PASS，勾 R27.89；#187 第 2 轮 PASS（探针挪回 R27.73，仍等报告者）。#196 已答复并关闭（留言 7449081928）
   - 扫描（2026-12-06 01:17Z，定时任务）：无新议题、无报告者新回复；PR #182 head 未变；main 的 pr.yml 自 dc9189f0 起红（`compatibility.py`：compatibility.md 已写 0.1.19，Cargo 的版本号未提交），提交 36731b6c 补上；`gpui-pre` 0.3.15 即最新，组件库 main a1de65bd 即 pin
   - 批 1 审查：第 1 轮 FAIL（#188 测试、#203 两处、文档）；第 2 轮代码两项 PASS、文档 FAIL（第二次打回，顾问 (b) 采纳：规则只留 standing 一处，其余指向；批次表一行为准）；第 3 轮 PASS。勾 R27.74、R27.129、R27.102、R27.114；组件库提交 a1de65bd，pin 随改。R27.83（#191）留批 4；#176 待 R27.56（SUMIFS 509，五轮不过）随批 3 的 #187 Mac 探针一并了结，暂不关；本批关 #188、#203
   - #188 已答复并关闭（留言 7446266256）；#203 已答复并关闭（留言 7446266830）（writer 文案）
   - 冻结批 5（2026-12-06，送审 4 条）：#194（R27.87 末轮后 `117a3440` 的 `FrameTypeFlags::FOOTER` 修复与测试）、#200（R27.107 末轮后 `f9dc5090` 的 STARTTLS/`NoSecret`/大小舍入/存副本中断修复与测试）、#201（R27.111 Windows 虚拟盘 `real_path` 与 `file_id` 退化）、#175（R27.60 槽等锁调度、即时送图块、首块计时后移与测试）
+  - 冻结批 5 第 1 轮（2026-12-06）：#194 PASS；#200、#201、#175 FAIL。修：
+    - #200：刷新令牌时端点回非 JSON 的 502、连不上、回复读不懂、任务中止、ID token 读不懂，原由引擎拼英文句子经 `Reason::SignIn` 显示；改为 `Error::Token(Token)`/`Reason::Token(Token)` 分类（`Status(u16)`、`Unreachable`、`Unreadable`、`Stopped`、`IdToken`，细节只留系统原话），writer 定八语 `mail.error.token.*`；测 `tests/oauth.rs` 502 断 `Token::Status(502)`、`a_gateway_error_from_the_token_endpoint_keeps_only_its_status`，各类并入 `every_send_failure_reads_in_the_readers_language`
+    - #201：虚拟盘回退路径只规范盘符、目录大小写照抄，两种拼法绕过同文件检查（导出可覆盖原文件）；改 `disk_spelling` 逐级按文件夹列出的拼法取名（逐字相同优先，否则唯一的折叠匹配，零个或多个即报错），两种拼法得同一路径；测 `real_path_keeps_absolute_when_final_path_is_unsupported` 加 `DOCS\PLAN.DOCX` 与 `Docs\plan.docx` 同归
+    - #175：① 槽内每画一块即查输入队列，画时到来的缩放先于后续图块；测 `a_zoom_arriving_while_a_tile_paints_runs_before_the_next_tile`。④ `show_part` 只记 `switching` 起点，`Input::Part` 回执落地（其前的旧表图块都已落地）才设 `filling` 并清 `landed`；测 `an_old_part_s_tile_does_not_mark_the_switch_landed`（取代手加代次的旧测）
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04

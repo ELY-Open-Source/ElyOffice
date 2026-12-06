@@ -48,7 +48,7 @@ fn chinese(shown: &str) -> bool {
 
 #[test]
 fn every_send_failure_reads_in_the_readers_language() {
-    use ely_mail_engine::Stage;
+    use ely_mail_engine::{Stage, Token};
     let dir = tempfile::tempdir().unwrap();
     let mut cx = TestAppContext::single();
     let (_, cx) = window(&mut cx, dir.path(), Keys::default());
@@ -68,6 +68,11 @@ fn every_send_failure_reads_in_the_readers_language() {
         Error::Store(said()),
         Error::SignIn(said()),
         Error::SignInAgain(said()),
+        Error::Token(Token::Status(502)),
+        Error::Token(Token::Unreachable(said())),
+        Error::Token(Token::Unreadable(said())),
+        Error::Token(Token::Stopped(said())),
+        Error::Token(Token::IdToken),
         Error::TooLarge { size: 9_000, limit: 4_000 },
         Error::Unsupported(Extension::EightBitMime),
         Error::Unsupported(Extension::SmtpUtf8),
@@ -156,4 +161,15 @@ fn sizes_rounded_alike_show_their_bytes() {
     let large = Reason::TooLarge { size: 10_000_001, limit: 10_000_000 };
     let shown = cx.update(|_, app| crate::add_view::said(&large, app));
     assert!(shown.contains("10000001 B") && shown.contains("10000000 B"), "{shown}");
+}
+
+#[test]
+fn a_gateway_error_from_the_token_endpoint_keeps_only_its_status() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (_, cx) = window(&mut cx, dir.path(), Keys::default());
+    cx.update(|_, app| ely_ui::i18n::install_as("zh-CN", app));
+    let reason = Reason::from(&Error::Token(ely_mail_engine::Token::Status(502)));
+    let shown = cx.update(|_, app| crate::add_view::said(&reason, app));
+    assert!(shown.contains("502") && !shown.chars().any(|c| c.is_ascii_alphabetic()), "{shown}");
 }

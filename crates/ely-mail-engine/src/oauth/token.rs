@@ -5,7 +5,7 @@ use serde::Deserialize;
 use ureq::Agent;
 
 use super::{Provider, Tokens};
-use crate::{Error, Result};
+use crate::{Error, Result, Token};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -44,7 +44,7 @@ pub(super) async fn post(
     let started = SystemTime::now();
     let (status, body) = tokio::task::spawn_blocking(move || send(&url, &form))
         .await
-        .map_err(|err| Error::SignIn(format!("token request stopped: {err}")))??;
+        .map_err(|err| Error::Token(Token::Stopped(err.to_string())))??;
     if status == 200 {
         let tokens = granted(&body, started)?;
         log::info!(
@@ -54,7 +54,7 @@ pub(super) async fn post(
         return Ok(tokens);
     }
     let refused: Refused = serde_json::from_str(&body)
-        .map_err(|_| Error::SignIn(format!("token endpoint answered {status}")))?;
+        .map_err(|_| Error::Token(Token::Status(status)))?;
     let reason = match refused.error_description {
         Some(text) => format!("{}: {text}", refused.error),
         None => refused.error.clone(),
@@ -81,18 +81,18 @@ fn send(url: &str, form: &[(&'static str, String)]) -> Result<(u16, String)> {
     let mut response = agent
         .post(url)
         .send_form(form.iter().map(|(key, value)| (*key, value.as_str())))
-        .map_err(|err| Error::SignIn(format!("token endpoint unreachable: {err}")))?;
+        .map_err(|err| Error::Token(Token::Unreachable(err.to_string())))?;
     let status = response.status().as_u16();
     let body = response
         .body_mut()
         .read_to_string()
-        .map_err(|err| Error::SignIn(format!("token reply unreadable: {err}")))?;
+        .map_err(|err| Error::Token(Token::Unreadable(err.to_string())))?;
     Ok((status, body))
 }
 
 fn granted(body: &str, started: SystemTime) -> Result<Tokens> {
     let granted: Granted = serde_json::from_str(body)
-        .map_err(|err| Error::SignIn(format!("token reply unreadable: {err}")))?;
+        .map_err(|err| Error::Token(Token::Unreadable(err.to_string())))?;
     let email = match &granted.id_token {
         Some(token) => email(token)?,
         None => None,
@@ -107,7 +107,7 @@ fn granted(body: &str, started: SystemTime) -> Result<Tokens> {
 
 /// The address claim; the token came straight from the endpoint.
 fn email(token: &str) -> Result<Option<String>> {
-    let unreadable = || Error::SignIn("ID token unreadable".into());
+    let unreadable = || Error::Token(Token::IdToken);
     let payload = token.split('.').nth(1).ok_or_else(unreadable)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload).map_err(|_| unreadable())?;
     let claims: Claims = serde_json::from_slice(&bytes).map_err(|_| unreadable())?;
