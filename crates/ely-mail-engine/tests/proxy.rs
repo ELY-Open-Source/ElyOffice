@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ely_mail_engine::{Error, Imap, ProxyFault, Result, Secret, Security, fetch, oauth};
+use ely_mail_engine::{Error, Imap, ProxyFault, Result, Secret, Security, Token, fetch, oauth};
 use fake::{certs, expect, login, send, serve};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional},
@@ -227,6 +227,9 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     named(&format!("http://127.0.0.1:{busy}"), None);
     let err = log_in().await.1.unwrap_err();
     assert!(matches!(&err, Error::Proxy(ProxyFault::Refused { again: true, .. })), "{err}");
+    // Sign-in tunnels too; the outbox retries this.
+    let err = oauth::refresh(&provider("http://127.0.0.1:1/token".into()), "r-1").await.err().unwrap();
+    assert!(matches!(&err, Error::Token(Token::Unreachable(_))), "{err}");
 
     named(&format!("http://127.0.0.1:{port}"), Some("127.0.0.1"));
     log_in().await.1.unwrap();

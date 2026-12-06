@@ -263,6 +263,12 @@ fn sends_and_copies_end_in_the_right_state() {
     assert!(matches!(filed(Ok(Err(busy()))), Filed::Later(_)));
     let denied = Error::Proxy(ely_mail_engine::ProxyFault::Refused { said: "HTTP/1.1 407".into(), again: false });
     assert!(matches!(landing(Ok(Err(denied)), true).0, Landing::Failed(_)));
+    use ely_mail_engine::Token;
+    for token in [Token::Unreachable("proxy 503".into()), Token::Status(503), Token::Status(429)] {
+        assert!(matches!(landing(Ok(Err(Error::Token(token.clone()))), true).0, Landing::Waiting(_)), "{token}");
+        assert!(matches!(filed(Ok(Err(Error::Token(token.clone())))), Filed::Later(_)), "{token}");
+    }
+    assert!(matches!(landing(Ok(Err(Error::Token(Token::Status(400)))), true).0, Landing::Failed(_)));
     let full = Error::Server("NO [OVERQUOTA]".into());
     assert!(matches!(filed(Ok(Err(full))), Filed::Failed(_)));
     let broke = filed(Err("panicked".into()));

@@ -323,7 +323,7 @@ impl LokView {
                         // Old part's tiles landed first; time the new one.
                         (Some((_, since)), true) => (self.filling, self.landed, self.switching) = (Some(since), false, None),
                         // The ask ran without a switch: nothing to time.
-                        (Some(_), false) => (self.filling, self.switching) = (None, None),
+                        (Some(_), false) => (self.filling, self.landed, self.switching) = (None, true, None),
                         (None, true) => self.landed = false,
                         (None, false) => {}
                     }

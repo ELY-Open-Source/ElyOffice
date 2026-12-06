@@ -570,13 +570,18 @@ fn a_switch_that_did_not_happen_times_nothing() {
         use super::super::lane::{Job, Landed};
         let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
         let side = geom.tile_pixels();
-        let tile = crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation: view.generation };
+        let tile = |generation| crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation };
         (view.filling, view.landed) = (Some(std::time::Instant::now()), false);
-        view.show_part(part);
-        view.take_landed(vec![Landed::Input(view.sent, false, false, (Ok(None), None, Ok(None)))], cx);
-        assert!(view.switching.is_none() && view.filling.is_none(), "no timer for a part not shown");
-        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile))], cx);
-        assert!(!view.landed, "the old part's tile is no first tile");
+        // A gone part: the kernel answers the kept one.
+        view.show_part(part + 1);
+        let kept = Ok(Some(super::super::input::Back::Shown(part)));
+        view.take_landed(vec![Landed::Input(view.sent, false, false, (kept, None, Ok(None)))], cx);
+        assert_eq!(view.part, part, "the kept part shows");
+        assert!(view.switching.is_none() && view.landed, "no timer for a part not shown");
+        // The next frame refills the kept part's stale tiles.
+        view.reveal_if_whole();
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.landed, "its tile is no first tile");
     }));
 }
 

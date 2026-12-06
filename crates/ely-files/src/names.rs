@@ -52,22 +52,22 @@ fn uppercase_drive(path: PathBuf) -> PathBuf {
     path
 }
 
-/// `\\?\UNC\server\share` spelled `\\server\share`.
+/// `\\server\share` spelled verbatim, as final-path spells it.
 #[cfg(windows)]
-fn plain_unc(path: &Path) -> PathBuf {
+fn verbatim_unc(path: &Path) -> PathBuf {
     use std::path::{Component, Prefix};
     let mut parts = path.components();
     let Some(Component::Prefix(prefix)) = parts.next() else {
         return path.to_path_buf();
     };
-    let Prefix::VerbatimUNC(server, share) = prefix.kind() else {
+    let Prefix::UNC(server, share) = prefix.kind() else {
         return path.to_path_buf();
     };
-    let mut plain = std::ffi::OsString::from(r"\\");
-    plain.push(server);
-    plain.push(r"\");
-    plain.push(share);
-    let mut out = PathBuf::from(plain);
+    let mut verbatim = std::ffi::OsString::from(r"\\?\UNC\");
+    verbatim.push(server);
+    verbatim.push(r"\");
+    verbatim.push(share);
+    let mut out = PathBuf::from(verbatim);
     out.extend(parts);
     out
 }
@@ -86,8 +86,8 @@ fn real_path_with(
                 error.raw_os_error(),
                 crate::volume_kind(path)
             );
-            // Spelling stays as asked; same_name compares case.
-            let full = std::path::absolute(plain_unc(path))?;
+            // Win32 rules first, verbatim after; same_name compares case.
+            let full = verbatim_unc(&std::path::absolute(path)?);
             Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
         }
         Err(error) => Err(error),
@@ -367,16 +367,25 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn verbatim_and_plain_unc_fall_back_to_one_path() {
+    fn plain_and_verbatim_unc_fall_back_as_final_path_spells_them() {
         use std::path::Path;
         let fail = |_: &Path| Err(std::io::Error::from_raw_os_error(1));
         let plain = Path::new(r"\\Server\Share\Docs\plan.xlsx");
         let verbatim = Path::new(r"\\?\UNC\Server\Share\Docs\plan.xlsx");
         let a = super::real_path_with(plain, fail, |_| Ok(())).expect("plain");
         let b = super::real_path_with(verbatim, fail, |_| Ok(())).expect("verbatim");
-        assert_eq!(a, plain);
-        assert_eq!(b, plain);
+        assert_eq!(a, verbatim);
+        assert_eq!(b, verbatim);
         assert!(same_name(&a, &b).expect("compares"));
+        // A verbatim trailing space names another file.
+        let spaced = Path::new(r"\\?\UNC\Server\Share\Docs\plan.xlsx ");
+        let c = super::real_path_with(spaced, fail, |_| Ok(())).expect("spaced");
+        assert_eq!(c, spaced);
+        assert!(!same_name(&a, &c).expect("compares"));
+        // The plain spelling drops it, as Win32 opens it.
+        let plain_spaced = Path::new(r"\\Server\Share\Docs\plan.xlsx ");
+        let d = super::real_path_with(plain_spaced, fail, |_| Ok(())).expect("plain spaced");
+        assert_eq!(d, verbatim);
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]

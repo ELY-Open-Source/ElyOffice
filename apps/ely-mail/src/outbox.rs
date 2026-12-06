@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
     Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, ProxyFault, Reason, Role,
-    Unsent,
+    Token, Unsent,
     sent, sync, without_bcc,
 };
 use gpui::{AppContext as _, Context, WeakEntity};
@@ -316,6 +316,7 @@ pub fn landing(
             error @ (Error::Connect(_)
             | Error::Timeout(_)
             | Error::Closed(_)
+            | Error::Token(Token::Unreachable(_) | Token::Status(408 | 429 | 500..=599))
             | Error::Proxy(ProxyFault::Refused { again: true, .. })),
         )) => {
             (Landing::Waiting(Reason::from(&error)), None)
@@ -335,6 +336,7 @@ pub fn filed(done: Result<ely_mail_engine::Result<()>, String>) -> Filed {
             error @ (Error::Connect(_)
             | Error::Timeout(_)
             | Error::Closed(_)
+            | Error::Token(Token::Unreachable(_) | Token::Status(408 | 429 | 500..=599))
             | Error::Proxy(ProxyFault::Refused { again: true, .. })),
         )) => {
             Filed::Later(Reason::from(&error))
