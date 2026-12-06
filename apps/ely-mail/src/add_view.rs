@@ -386,6 +386,7 @@ fn proxy_said(fault: &ProxyFault, cx: &App) -> SharedString {
         ProxyFault::Unread { from, detail } => text(cx, "mail.error.proxy.unread", &[("from", from.as_str()), ("detail", detail.as_str())]),
         ProxyFault::Host { host, detail } => text(cx, "mail.error.proxy.host", &[("host", host.as_str()), ("detail", detail.as_str())]),
         ProxyFault::Unsupported(kind) => text(cx, "mail.error.proxy.unsupported", &[("kind", kind.as_str())]),
+        ProxyFault::NoAddress { host, kind } => text(cx, "mail.error.proxy.no_address", &[("host", host.as_str()), ("kind", kind.as_str())]),
         ProxyFault::Refused { said, .. } => text(cx, "mail.error.proxy.refused", &[("said", said.as_str())]),
         ProxyFault::Password => text(cx, "mail.error.proxy.password", &[]),
         ProxyFault::Garbled => text(cx, "mail.error.proxy.garbled", &[]),

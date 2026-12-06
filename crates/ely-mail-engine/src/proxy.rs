@@ -17,7 +17,7 @@ use crate::{Error, ProxyFault, Result, Stage};
 const NAMED: [&str; 6] = ["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
 
 /// The system's own settings never take loopback.
-const LOOPBACK: [&str; 4] = ["localhost", "127.", "::1", "[::1]"];
+const LOOPBACK: [&str; 3] = ["localhost", "127.", "::1"];
 
 /// A proxy as one setting names it.
 struct Named {
@@ -157,7 +157,11 @@ fn build(named: &Named) -> Result<Route> {
     }
     let looped = if named.system { &LOOPBACK[..] } else { &[] };
     for skip in named.skips.iter().map(String::as_str).chain(looped.iter().copied()) {
-        builder = builder.no_proxy(skip);
+        // ureq matches the URI host, which brackets IPv6.
+        builder = match skip.parse::<std::net::Ipv6Addr>() {
+            Ok(_) => builder.no_proxy(&format!("[{skip}]")),
+            Err(_) => builder.no_proxy(skip),
+        };
     }
     let proxy = builder.build().map_err(unparsed)?;
     Ok(Route { proxy, login, address })
@@ -298,26 +302,65 @@ pub(crate) async fn tunnel(route: &Route, host: &str, port: u16, tls: &TlsConnec
         _ => Link::Plain(tcp),
     };
     let login = route.login.as_ref().map(|(user, password)| (user.as_str(), password.as_str()));
+    let to = Target::of(host);
     let opened = match proxy.protocol() {
-        ProxyProtocol::Http | ProxyProtocol::Https => connect(&mut stream, login, host, port).await,
+        ProxyProtocol::Http | ProxyProtocol::Https => connect(&mut stream, login, &to.shown(), port).await,
         ProxyProtocol::Socks4 => {
-            let v4 = |ip: IpAddr| match ip {
-                IpAddr::V4(ip) => Some(ip.octets()),
-                IpAddr::V6(_) => None,
-            };
-            let ip = local(host, port).await?.find_map(v4).ok_or_else(|| unresolved(host))?;
-            socks4(&mut stream, login, Some(ip), host, port).await
+            let v4 = |ip: &IpAddr| ip.is_ipv4();
+            let to = to.resolved(port, v4, "SOCKS4").await?;
+            socks4(&mut stream, login, &to, port, "SOCKS4").await
         }
-        ProxyProtocol::Socks4A => socks4(&mut stream, login, None, host, port).await,
+        ProxyProtocol::Socks4A => socks4(&mut stream, login, &to, port, "SOCKS4A").await,
         ProxyProtocol::Socks5 => {
-            let ip = local(host, port).await?.next().ok_or_else(|| unresolved(host))?;
-            socks5(&mut stream, login, Some(ip), host, port).await
+            let to = to.resolved(port, |_| true, "SOCKS5").await?;
+            socks5(&mut stream, login, &to, port).await
         }
-        ProxyProtocol::Socks5h => socks5(&mut stream, login, None, host, port).await,
+        ProxyProtocol::Socks5h => socks5(&mut stream, login, &to, port).await,
         other => Err(Error::Proxy(ProxyFault::Unsupported(format!("{other:?}")))),
     };
     opened?;
     Ok(stream)
+}
+
+/// The server; an address never reaches a resolver.
+#[derive(Debug, PartialEq)]
+enum Target {
+    Ip(IpAddr),
+    Name(String),
+}
+
+impl Target {
+    /// Brackets around an IPv6 literal are dropped.
+    fn of(host: &str) -> Self {
+        let bare = host.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')).unwrap_or(host);
+        match bare.parse() {
+            Ok(ip) => Self::Ip(ip),
+            Err(_) => Self::Name(host.to_owned()),
+        }
+    }
+
+    fn shown(&self) -> String {
+        match self {
+            Self::Ip(ip) => ip.to_string(),
+            Self::Name(name) => name.clone(),
+        }
+    }
+
+    /// socks4:// and socks5:// resolve a name here, as ureq did.
+    async fn resolved(self, port: u16, fits: impl Fn(&IpAddr) -> bool, kind: &'static str) -> Result<Self> {
+        let found = match &self {
+            Self::Ip(ip) => Some(*ip).filter(&fits),
+            Self::Name(name) => {
+                let all = tokio::net::lookup_host((name.as_str(), port)).await.map_err(Error::Connect)?;
+                all.map(|address| address.ip()).find(&fits)
+            }
+        };
+        found.map(Self::Ip).ok_or_else(|| self.unreachable(kind))
+    }
+
+    fn unreachable(&self, kind: &'static str) -> Error {
+        Error::Proxy(ProxyFault::NoAddress { host: self.shown(), kind: kind.into() })
+    }
 }
 
 /// TLS to an https:// proxy, checked like the server.
@@ -328,16 +371,6 @@ async fn secured(tcp: TcpStream, proxy: &Proxy, tls: &TlsConnector) -> Result<Tl
         true => Error::Closed(Stage::ConnectingThroughProxy),
         false => Error::Tls(err.to_string()),
     })
-}
-
-/// socks4:// and socks5:// resolve here, as ureq did.
-async fn local(host: &str, port: u16) -> Result<impl Iterator<Item = IpAddr>> {
-    let found = tokio::net::lookup_host((host, port)).await.map_err(Error::Connect)?;
-    Ok(found.map(|address| address.ip()))
-}
-
-fn unresolved(host: &str) -> Error {
-    Error::Connect(io::Error::new(io::ErrorKind::AddrNotAvailable, format!("{host}: no usable address")))
 }
 
 /// Sockets take an IPv6 literal without brackets.
@@ -373,8 +406,8 @@ async fn connect(stream: &mut Link, login: Option<(&str, &str)>, host: &str, por
     }
 }
 
-/// RFC 1928 and 1929; sends the name without an address.
-async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, ip: Option<IpAddr>, host: &str, port: u16) -> Result<()> {
+/// RFC 1928 and 1929; the proxy resolves a name.
+async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, port: u16) -> Result<()> {
     let methods: &[u8] = if login.is_some() { &[0, 2] } else { &[0] };
     sent(stream, &[&[5, methods.len() as u8], methods].concat()).await?;
     let mut chosen = [0u8; 2];
@@ -393,10 +426,10 @@ async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, ip: Option<IpAdd
         }
         _ => return Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS method {}", chosen[1]), again: false })),
     }
-    let target = match ip {
-        Some(IpAddr::V4(ip)) => [&[1][..], &ip.octets()].concat(),
-        Some(IpAddr::V6(ip)) => [&[4][..], &ip.octets()].concat(),
-        None => [&[3, short(host)?.len() as u8][..], short(host)?].concat(),
+    let target = match to {
+        Target::Ip(IpAddr::V4(ip)) => [&[1][..], &ip.octets()].concat(),
+        Target::Ip(IpAddr::V6(ip)) => [&[4][..], &ip.octets()].concat(),
+        Target::Name(name) => [&[3, short(name)?.len() as u8][..], short(name)?].concat(),
     };
     let ask = [&[5, 1, 0][..], &target, &port.to_be_bytes()].concat();
     sent(stream, &ask).await?;
@@ -418,12 +451,17 @@ async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, ip: Option<IpAdd
     Ok(())
 }
 
-/// SOCKS4, or 4A without an address; user as ID.
-async fn socks4(stream: &mut Link, login: Option<(&str, &str)>, ip: Option<[u8; 4]>, host: &str, port: u16) -> Result<()> {
+/// SOCKS4, or 4A for a name; no IPv6.
+async fn socks4(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, port: u16, kind: &'static str) -> Result<()> {
     let user = short(login.map_or("", |(user, _)| user))?;
-    let mut ask = [&[4, 1][..], &port.to_be_bytes(), &ip.unwrap_or([0, 0, 0, 1]), user, &[0]].concat();
-    if ip.is_none() {
-        ask.extend_from_slice(short(host)?);
+    let (ip, name) = match to {
+        Target::Ip(IpAddr::V4(ip)) => (ip.octets(), None),
+        Target::Ip(IpAddr::V6(_)) => return Err(to.unreachable(kind)),
+        Target::Name(name) => ([0, 0, 0, 1], Some(short(name)?)),
+    };
+    let mut ask = [&[4, 1][..], &port.to_be_bytes(), &ip, user, &[0]].concat();
+    if let Some(name) = name {
+        ask.extend_from_slice(name);
         ask.push(0);
     }
     sent(stream, &ask).await?;

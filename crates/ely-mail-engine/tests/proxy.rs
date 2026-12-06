@@ -104,7 +104,10 @@ async fn socks4_proxy() -> (u16, Asked) {
         loop {
             let (mut client, _) = listener.accept().await.unwrap();
             let mut ask = [0u8; 8];
-            client.read_exact(&mut ask).await.unwrap();
+            // A target refused before asking closes without a word.
+            if client.read_exact(&mut ask).await.is_err() {
+                continue;
+            }
             assert_eq!(ask[..2], [4, 1], "a SOCKS4 CONNECT");
             let port = u16::from_be_bytes([ask[2], ask[3]]);
             let user = until_zero(&mut client).await;
@@ -172,8 +175,9 @@ async fn socks_proxy(login: bool) -> (u16, Asked) {
             seen.lock().unwrap().push(host);
             seen.lock().unwrap().push(target.clone());
             client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await.unwrap();
-            // localhost may resolve to ::1, which the web server skips.
-            let Ok(mut server) = TcpStream::connect(target).await else { continue };
+            // Servers here listen on 127.0.0.1 only; ::1 stands for it.
+            let reached = target.replace("[::1]", "127.0.0.1").replace("localhost", "127.0.0.1");
+            let mut server = TcpStream::connect(reached).await.unwrap();
             tokio::spawn(async move { copy_bidirectional(&mut client, &mut server).await });
         }
     });
@@ -231,6 +235,11 @@ async fn web_server(reply: String) -> u16 {
         client.write_all(reply.as_bytes()).await.unwrap();
     });
     port
+}
+
+/// A picture's bytes, fetched as the app does.
+async fn picture_of(url: String) -> Vec<u8> {
+    tokio::task::spawn_blocking(move || fetch::picture(&url)).await.unwrap().unwrap().1
 }
 
 fn ok(kind: &str, body: &str) -> String {
@@ -303,12 +312,26 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     assert_eq!(*asked.lock().unwrap(), ["ip 127.0.0.1".to_owned(), format!("127.0.0.1:{server}")]);
     // socks5:// resolves here, socks5h:// leaves it to the proxy.
     let token = web_server(ok("application/json", json)).await;
-    let _ = oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await;
-    assert!(asked.lock().unwrap()[2].starts_with("ip "), "{:?}", asked.lock().unwrap());
+    let tokens = oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(tokens.access, "a-1");
+    let local = asked.lock().unwrap()[2].clone();
+    assert!(local == "ip 127.0.0.1" || local == "ip [::1]", "{local}");
+    let picture = web_server(ok("image/png", "png")).await;
+    assert_eq!(picture_of(format!("http://localhost:{picture}/p.png")).await, b"png");
+    // An IPv6 address goes as one, never to the resolver.
+    let token = web_server(ok("application/json", json)).await;
+    oauth::refresh(&provider(format!("http://[::1]:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(asked.lock().unwrap()[6], "ip [::1]");
+    let picture = web_server(ok("image/png", "png")).await;
+    assert_eq!(picture_of(format!("http://[::1]:{picture}/p.png")).await, b"png");
+    assert_eq!(asked.lock().unwrap()[8], "ip [::1]");
     named(&format!("socks5h://127.0.0.1:{port}"), None);
     let token = web_server(ok("application/json", json)).await;
     oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await.unwrap();
-    assert_eq!(asked.lock().unwrap()[4], "name localhost");
+    assert_eq!(asked.lock().unwrap()[10], "name localhost");
+    let picture = web_server(ok("image/png", "png")).await;
+    assert_eq!(picture_of(format!("http://localhost:{picture}/p.png")).await, b"png");
+    assert_eq!(asked.lock().unwrap()[12], "name localhost");
 
     let (port, asked) = socks_proxy(true).await;
     named(&format!("socks5://ann:pa%3Ass@127.0.0.1:{port}"), None);
@@ -378,14 +401,22 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let token = web_server(ok("application/json", json)).await;
     oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.unwrap();
     assert_eq!(*asked.lock().unwrap(), [format!("ann 127.0.0.1:{server}"), format!("ann 127.0.0.1:{token}")]);
+    // socks4:// resolves a name here; IPv6 has no place.
+    let picture = web_server(ok("image/png", "png")).await;
+    assert_eq!(picture_of(format!("http://localhost:{picture}/p.png")).await, b"png");
+    assert_eq!(asked.lock().unwrap()[2], format!("ann 127.0.0.1:{picture}"));
+    let err = oauth::refresh(&provider("http://[::1]:1/token".into()), "r-1").await.err().unwrap();
+    let v6 = |kind: &str| ProxyFault::NoAddress { host: "::1".into(), kind: kind.into() };
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == v6("SOCKS4")), "{err}");
     named(&format!("socks4a://127.0.0.1:{port}"), None);
     let token = web_server(ok("application/json", json)).await;
     oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await.unwrap();
-    assert_eq!(asked.lock().unwrap()[2], format!(" localhost:{token}"));
+    assert_eq!(asked.lock().unwrap()[3], format!(" localhost:{token}"));
     let picture = web_server(ok("image/png", "png")).await;
-    let url = format!("http://localhost:{picture}/p.png");
-    let (_, bytes) = tokio::task::spawn_blocking(move || fetch::picture(&url)).await.unwrap().unwrap();
-    assert_eq!((bytes.as_slice(), asked.lock().unwrap()[3].as_str()), (&b"png"[..], format!(" localhost:{picture}").as_str()));
+    assert_eq!(picture_of(format!("http://localhost:{picture}/p.png")).await, b"png");
+    assert_eq!(asked.lock().unwrap()[4], format!(" localhost:{picture}"));
+    let err = oauth::refresh(&provider("http://[::1]:1/token".into()), "r-1").await.err().unwrap();
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == v6("SOCKS4A")), "{err}");
 
     // A machine without IPv6 cannot dial a proxy at [::1].
     match std::net::TcpListener::bind("[::1]:0") {

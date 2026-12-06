@@ -150,3 +150,111 @@ fn an_ipv6_proxy_is_dialled_without_brackets() {
     let named_host = build(&named("http://proxy.example:7890", false)).unwrap().proxy;
     assert_eq!(super::socket_host(&named_host), "proxy.example");
 }
+
+#[test]
+fn a_target_is_an_address_or_a_name_once() {
+    use super::Target;
+    let v6 = Target::Ip("::1".parse().unwrap());
+    assert_eq!((Target::of("[::1]"), Target::of("::1")), (v6, Target::Ip("::1".parse().unwrap())));
+    assert_eq!(Target::of("127.0.0.1"), Target::Ip("127.0.0.1".parse().unwrap()));
+    assert_eq!(Target::of("mail.example"), Target::Name("mail.example".into()));
+}
+
+#[test]
+fn no_proxy_takes_an_ipv6_host_either_way() {
+    for skip in ["::1", "[::1]"] {
+        let proxy = build(&Named { skips: vec![skip.into()], ..named("http://127.0.0.1:7890", false) }).unwrap().proxy;
+        assert!(proxy.is_no_proxy(&"https://[::1]/".parse::<Uri>().unwrap()), "{skip}");
+    }
+}
+
+/// What one proxy was asked, in a line.
+async fn recorded(client: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin), scheme: &str) -> std::io::Result<String> {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    match scheme {
+        "http" | "https" => {
+            let mut head = Vec::new();
+            while !head.ends_with(b"\r\n\r\n") {
+                head.push(client.read_u8().await?);
+            }
+            client.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await?;
+            Ok(String::from_utf8_lossy(&head).lines().next().unwrap_or_default().to_owned())
+        }
+        "socks4" | "socks4a" => {
+            let mut ask = [0u8; 8];
+            client.read_exact(&mut ask).await?;
+            let mut rest = Vec::new();
+            while rest.iter().filter(|byte| **byte == 0).count() < 1 + usize::from(ask[4..7] == [0, 0, 0]) {
+                rest.push(client.read_u8().await?);
+            }
+            client.write_all(&[0, 0x5A, 0, 0, 0, 0, 0, 0]).await?;
+            let name = String::from_utf8_lossy(&rest).split('\0').nth(1).unwrap_or_default().to_owned();
+            Ok(format!("{} {name}", std::net::Ipv4Addr::new(ask[4], ask[5], ask[6], ask[7])).trim_end().to_owned())
+        }
+        _ => {
+            let mut hello = [0u8; 3];
+            client.read_exact(&mut hello).await?;
+            client.write_all(&[5, 0]).await?;
+            let mut ask = [0u8; 4];
+            client.read_exact(&mut ask).await?;
+            let host = match ask[3] {
+                1 => std::net::Ipv4Addr::from(client.read_u32().await?).to_string(),
+                4 => std::net::Ipv6Addr::from(client.read_u128().await?).to_string(),
+                _ => {
+                    let mut name = vec![0u8; client.read_u8().await? as usize];
+                    client.read_exact(&mut name).await?;
+                    String::from_utf8_lossy(&name).into_owned()
+                }
+            };
+            client.read_u16().await?;
+            client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+            Ok(format!("ATYP {} {host}", ask[3]))
+        }
+    }
+}
+
+/// One tunnel to `host:80`: what the proxy read.
+async fn asked(scheme: &'static str, host: &str) -> Result<String, Error> {
+    let certs = fake::certs();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let acceptor = certs.acceptor.clone();
+    let proxy = tokio::spawn(async move {
+        let (tcp, _) = listener.accept().await.unwrap();
+        match scheme {
+            "https" => recorded(&mut acceptor.accept(tcp).await.unwrap(), scheme).await,
+            _ => recorded(&mut { tcp }, scheme).await,
+        }
+    });
+    let route = build(&named(&format!("{scheme}://127.0.0.1:{port}"), false)).unwrap();
+    let tunnel = super::tunnel(&route, host, 80, &certs.trusted).await;
+    let line = proxy.await.unwrap();
+    tunnel.map(|_| line.unwrap())
+}
+
+/// Each type sends each target form as it should.
+#[tokio::test]
+async fn every_proxy_type_sends_each_target_form_exactly() {
+    let no_address = |kind: &str| Err(format!("{}", ProxyFault::NoAddress { host: "::1".into(), kind: kind.into() }));
+    let grid: [(&str, [Result<&str, String>; 3]); 6] = [
+        ("http", [Ok("CONNECT localhost:80 HTTP/1.1"), Ok("CONNECT 127.0.0.1:80 HTTP/1.1"), Ok("CONNECT [::1]:80 HTTP/1.1")]),
+        ("https", [Ok("CONNECT localhost:80 HTTP/1.1"), Ok("CONNECT 127.0.0.1:80 HTTP/1.1"), Ok("CONNECT [::1]:80 HTTP/1.1")]),
+        ("socks4", [Ok("127.0.0.1"), Ok("127.0.0.1"), no_address("SOCKS4")]),
+        ("socks4a", [Ok("0.0.0.1 localhost"), Ok("127.0.0.1"), no_address("SOCKS4A")]),
+        ("socks5", [Ok("local"), Ok("ATYP 1 127.0.0.1"), Ok("ATYP 4 ::1")]),
+        ("socks5h", [Ok("ATYP 3 localhost"), Ok("ATYP 1 127.0.0.1"), Ok("ATYP 4 ::1")]),
+    ];
+    for (scheme, wanted) in grid {
+        for (host, want) in ["localhost", "127.0.0.1", "[::1]"].into_iter().zip(wanted) {
+            let got = asked(scheme, host).await.map_err(|err| match err {
+                Error::Proxy(fault) => fault.to_string(),
+                other => panic!("{scheme} {host}: {other}"),
+            });
+            match want {
+                // socks5:// resolves localhost here: either loopback.
+                Ok("local") => assert!(matches!(got.as_deref(), Ok("ATYP 1 127.0.0.1" | "ATYP 4 ::1")), "{scheme} {host}: {got:?}"),
+                want => assert_eq!(got.as_deref().map_err(String::as_str), want.as_deref().map_err(String::as_str), "{scheme} {host}"),
+            }
+        }
+    }
+}

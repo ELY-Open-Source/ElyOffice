@@ -177,6 +177,8 @@ pub enum ProxyFault {
     /// The mail host is no URI host; ureq's words.
     Host { host: String, detail: String },
     Unsupported(String),
+    /// The target has no address this proxy type carries.
+    NoAddress { host: String, kind: String },
     /// Proxy status or SOCKS code; `again`: may pass later.
     Refused { said: String, again: bool },
     Password,
@@ -195,6 +197,7 @@ impl fmt::Display for ProxyFault {
             Self::Unread { from, detail } => write!(f, "{from} unreadable: {detail}"),
             Self::Host { host, detail } => write!(f, "{host}: {detail}"),
             Self::Unsupported(kind) => write!(f, "{kind} proxies are not supported"),
+            Self::NoAddress { host, kind } => write!(f, "{host}: no address a {kind} proxy carries"),
             Self::Refused { said, .. } => write!(f, "refused: {said}"),
             Self::Password => write!(f, "the password was refused"),
             Self::Garbled => write!(f, "an unreadable reply"),
