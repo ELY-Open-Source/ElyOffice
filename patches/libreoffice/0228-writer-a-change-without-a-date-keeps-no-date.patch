@@ -29,7 +29,7 @@ R27.85, #192):
 -            aDateTime.Month = 1;
 -            aDateTime.Day = 1;
 -        }
-+        // Ely: a missing w:date stays the empty date; ODF keeps it (#192).
++        // Ely: a missing w:date stays the empty date (#192).
          pRedlineProperties[1].Value <<= aDateTime;
          pRedlineProperties[2].Name = getPropertyName( PROP_REDLINE_REVERT_PROPERTIES );
          pRedlineProperties[2].Value <<= pRedline->m_aRevertProperties;
@@ -88,7 +88,7 @@ R27.85, #192):
      {
          OUStringBuffer sBuf;
 -        ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo
-+        // Ely: the empty date is written as the epoch, marked unknown (#192).
++        // Ely: the empty date goes out as epoch, marked unknown.
 +        const bool bUnknown = !bRemovePersonalInfo && aDateTime.Year == 0
 +                              && aDateTime.Month == 0 && aDateTime.Day == 0;
 +        ::sax::Converter::convertDateTime(sBuf, bRemovePersonalInfo || bUnknown
