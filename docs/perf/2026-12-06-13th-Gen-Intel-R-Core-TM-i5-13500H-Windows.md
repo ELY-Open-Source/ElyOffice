@@ -135,11 +135,12 @@ before: 84/419/1
 PERF-09 (Agent sessions) belongs to the second release.
 Slower than the last record by over 30%:
 
-- PERF-02 ElyTree key to frame: P50 8 → 12, P95 17 → 29 ms — 
-- PERF-03 ElyDoc doc.docx: P50 2391 → 3312, P95 2797 → 7688 ms — 
-- PERF-04 ElyTable sheet.xlsx: P50 1375 → 1562, P95 1468 → 2985 ms — 
-- PERF-04 ElyTable spytm_combo_international.xlsx: P50 1860 → 2359, P95 2047 → 3813 ms — 
-- PERF-04 ElyTable spytm_combo_large_dataset.xlsx: P50 4438 → 4985, P95 4828 → 8156 ms — 
-- PERF-07 ElyMark notes.md: P50 266 → 343, P95 297 → 422 ms — 
-- PERF-06 ElyTree history, press to first screen: P50 633 → 1059, P95 773 → 1566 ms — 
-- PERF-06 ElyTree query 'part 42', Enter to first results: P50 617 → 1078, P95 673 → 1698 ms — 
+- PERF-01 ely-doc daily start: P50 453 → 672, P95 734 → 1016 ms — not repeated: rerun of the same builds on 7884 at 12:11 (partial record, kept local) gave P50 485, P95 641 ms.
+- PERF-01 ely-table first run: P50 2859 → 3953, P95 2859 → 3953 ms — single run; rerun of the same builds on 7884 at 12:11 (partial record, kept local) gave 500 ms.
+- PERF-01 ely-pdf first run: P50 2484 → 3625, P95 2484 → 3625 ms — single run; rerun of the same builds on 7884 at 12:11 (partial record, kept local) gave 172 ms.
+- PERF-02 ElyMark key to frame: P50 7 → 11, P95 17 → 27 ms — repeated in a rerun on 7884 at 12:11 (partial record, kept local: P50 11, P95 28 ms); that rerun's ely-mark build fingerprint differs from this record's, and neither records the frames binary PERF-02 times, so the same binary is not shown; cause not located, still under the 100 ms target; carried to the next section.
+- PERF-03 ElyDoc doc.docx: P50 1750 → 3312, P95 2234 → 7688 ms — repeated (rerun of the same builds on 7884 at 12:11 (partial record, kept local): P50 2422, P95 2906 ms). Installed 0.1.18 reaches the first tile 275 ms after open, this build 1074 ms; the same nine tiles are requested again for about a second. With the deletions switch on and off (6 opens each, 1703–2578 and 2234–2797 ms; `track.hide` runs in both) the open stays slow; cause not located, carried to the next section.
+- PERF-04 ElyTable sheet.xlsx: P50 1390 → 1562, P95 1515 → 2985 ms — not repeated: rerun of the same builds on 7884 at 12:11 (partial record, kept local) gave P50 1406, P95 1578 ms.
+- PERF-04 ElyTable spytm_combo_large_dataset.xlsx: P50 5031 → 4985, P95 5859 → 8156 ms — P50 unchanged (5031 → 4985); the P95 spread comes back (rerun of the same builds on 7884 at 12:11 (partial record, kept local): P50 6453, P95 10547 ms) and is already over target in earlier records; carried to the next section.
+- PERF-06 ElyTree history, press to first screen: P50 672 → 1059, P95 1371 → 1566 ms — not repeated: rerun of the same builds on 7884 at 12:11 (partial record, kept local) gave P50 630, P95 708 ms.
+- PERF-06 ElyTree query 'part 42', Enter to first results: P50 645 → 1078, P95 1663 → 1698 ms — not repeated: rerun of the same builds on 7884 at 12:11 (partial record, kept local) gave P50 629, P95 690 ms.
