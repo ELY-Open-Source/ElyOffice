@@ -22,6 +22,8 @@ EARLIER_BENCH = {("macos", "0.1.17"): "0.1.16", ("linux", "0.1.17"): "0.1.16"}
 # The user, 2026-11-26: 0.1.18 measures installs only.
 EARLIER_BENCH.update({("macos", "0.1.18"): "0.1.16", ("linux", "0.1.18"): "0.1.16",
                       ("windows", "0.1.18"): "0.1.17"})
+# The user, 2026-12-06: macOS 0.1.19 skips its bench.
+EARLIER_BENCH[("macos", "0.1.19")] = "0.1.16"
 NO_REBOOT = {("windows", "0.1.18")}
 # The user, 2026-11-20: Linux 0.1.17 ships with no install record.
 NO_INSTALL = {("linux", "0.1.17")}

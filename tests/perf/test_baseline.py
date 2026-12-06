@@ -106,5 +106,12 @@ class Exceptions(unittest.TestCase):
             self.assertIsNone(baseline.check(folder, "0.1.18", "macos"))
 
 
+    def test_macos_019_keeps_016s_bench_but_needs_its_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kept(folder, "2000-01-01-a.md", {"machine": "Mac", "version": "0.1.16"})
+            self.assertIn("install record of 0.1.19", baseline.check(folder, "0.1.19", "macos"))
+            kept(folder, "2000-01-01-b.md", {"machine": "Mac", "version": "0.1.19", "kind": "install"})
+            self.assertIsNone(baseline.check(folder, "0.1.19", "macos"))
+
 if __name__ == "__main__":
     unittest.main()
