@@ -62,6 +62,11 @@ fn references_go_in_through_their_dialogs() {
     // The bookmarks are read off the main thread first.
     settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Reference { .. })));
     cx.update(|app| docs.update(app, |docs, cx| docs.insert_reference(&crate::status::asked::front_of(docs, cx), cx)));
+    // The reference moves the caret; a link waits for it.
+    settle(&cx, |app| {
+        let view = docs.read(app).active_tab().expect("a tab").view.read(app);
+        view.settled() && view.reported(view.sent())
+    });
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_link(&InsertLink, window, cx)
     });
