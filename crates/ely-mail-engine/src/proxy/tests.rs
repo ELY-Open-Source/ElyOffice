@@ -189,7 +189,9 @@ async fn recorded(client: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrit
             }
             client.write_all(&[0, 0x5A, 0, 0, 0, 0, 0, 0]).await?;
             let name = String::from_utf8_lossy(&rest).split('\0').nth(1).unwrap_or_default().to_owned();
-            Ok(format!("{} {name}", std::net::Ipv4Addr::new(ask[4], ask[5], ask[6], ask[7])).trim_end().to_owned())
+            let (head, port) = (&ask[..2], u16::from_be_bytes([ask[2], ask[3]]));
+            let ip = std::net::Ipv4Addr::new(ask[4], ask[5], ask[6], ask[7]);
+            Ok(format!("{head:?} :{port} {ip} {name}").trim_end().to_owned())
         }
         _ => {
             let mut hello = [0u8; 3];
@@ -206,9 +208,9 @@ async fn recorded(client: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrit
                     String::from_utf8_lossy(&name).into_owned()
                 }
             };
-            client.read_u16().await?;
+            let port = client.read_u16().await?;
             client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
-            Ok(format!("ATYP {} {host}", ask[3]))
+            Ok(format!("{hello:?} {:?} ATYP {} {host} :{port}", &ask[..3], ask[3]))
         }
     }
 }
@@ -232,6 +234,10 @@ async fn asked(scheme: &'static str, host: &str) -> Result<String, Error> {
     tunnel.map(|_| line.unwrap())
 }
 
+/// SOCKS5 hello, CONNECT head, address and port.
+const V5_V4: &str = "[5, 1, 0] [5, 1, 0] ATYP 1 127.0.0.1 :80";
+const V5_V6: &str = "[5, 1, 0] [5, 1, 0] ATYP 4 ::1 :80";
+
 /// Each type sends each target form as it should.
 #[tokio::test]
 async fn every_proxy_type_sends_each_target_form_exactly() {
@@ -239,10 +245,10 @@ async fn every_proxy_type_sends_each_target_form_exactly() {
     let grid: [(&str, [Result<&str, String>; 3]); 6] = [
         ("http", [Ok("CONNECT localhost:80 HTTP/1.1"), Ok("CONNECT 127.0.0.1:80 HTTP/1.1"), Ok("CONNECT [::1]:80 HTTP/1.1")]),
         ("https", [Ok("CONNECT localhost:80 HTTP/1.1"), Ok("CONNECT 127.0.0.1:80 HTTP/1.1"), Ok("CONNECT [::1]:80 HTTP/1.1")]),
-        ("socks4", [Ok("127.0.0.1"), Ok("127.0.0.1"), no_address("SOCKS4")]),
-        ("socks4a", [Ok("0.0.0.1 localhost"), Ok("127.0.0.1"), no_address("SOCKS4A")]),
-        ("socks5", [Ok("local"), Ok("ATYP 1 127.0.0.1"), Ok("ATYP 4 ::1")]),
-        ("socks5h", [Ok("ATYP 3 localhost"), Ok("ATYP 1 127.0.0.1"), Ok("ATYP 4 ::1")]),
+        ("socks4", [Ok("[4, 1] :80 127.0.0.1"), Ok("[4, 1] :80 127.0.0.1"), no_address("SOCKS4")]),
+        ("socks4a", [Ok("[4, 1] :80 0.0.0.1 localhost"), Ok("[4, 1] :80 127.0.0.1"), no_address("SOCKS4A")]),
+        ("socks5", [Ok("local"), Ok(V5_V4), Ok(V5_V6)]),
+        ("socks5h", [Ok("[5, 1, 0] [5, 1, 0] ATYP 3 localhost :80"), Ok(V5_V4), Ok(V5_V6)]),
     ];
     for (scheme, wanted) in grid {
         for (host, want) in ["localhost", "127.0.0.1", "[::1]"].into_iter().zip(wanted) {
@@ -252,7 +258,7 @@ async fn every_proxy_type_sends_each_target_form_exactly() {
             });
             match want {
                 // socks5:// resolves localhost here: either loopback.
-                Ok("local") => assert!(matches!(got.as_deref(), Ok("ATYP 1 127.0.0.1" | "ATYP 4 ::1")), "{scheme} {host}: {got:?}"),
+                Ok("local") => assert!(matches!(got.as_deref(), Ok(V5_V4 | V5_V6)), "{scheme} {host}: {got:?}"),
                 want => assert_eq!(got.as_deref().map_err(String::as_str), want.as_deref().map_err(String::as_str), "{scheme} {host}"),
             }
         }

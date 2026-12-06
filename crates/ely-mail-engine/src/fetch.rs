@@ -16,7 +16,12 @@ pub fn picture(url: &str) -> Result<(String, Vec<u8>)> {
     if !lower.starts_with("http://") && !lower.starts_with("https://") {
         return Err(Error::Fetch("only web pictures are fetched".into()));
     }
-    let agent = crate::proxy::agent(Agent::config_builder().timeout_global(Some(TIMEOUT)).build())?;
+    let agent = crate::proxy::agent(Agent::config_builder().timeout_global(Some(TIMEOUT)))?;
+    fetched(&agent, url)
+}
+
+/// The picture at `url` through `agent`.
+pub(crate) fn fetched(agent: &Agent, url: &str) -> Result<(String, Vec<u8>)> {
     let mut response = agent
         .get(url)
         .call()

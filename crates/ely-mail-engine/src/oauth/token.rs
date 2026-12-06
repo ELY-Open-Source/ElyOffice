@@ -45,8 +45,13 @@ pub(super) async fn post(
     let (status, body) = tokio::task::spawn_blocking(move || send(&url, &form))
         .await
         .map_err(|err| Error::Token(Token::Stopped(err.to_string())))??;
+    answered(name, status, &body, started, refreshing)
+}
+
+/// The token endpoint's answer read.
+pub(crate) fn answered(name: &str, status: u16, body: &str, started: SystemTime, refreshing: bool) -> Result<Tokens> {
     if status == 200 {
-        let tokens = granted(&body, started)?;
+        let tokens = granted(body, started)?;
         log::info!(
             "oauth: {name} token granted, refresh {}",
             tokens.refresh.is_some()
@@ -55,7 +60,7 @@ pub(super) async fn post(
     }
     // Asked to come back: by status, or by OAuth code.
     let busy = matches!(status, 408 | 429 | 500..=599);
-    let refused: Refused = serde_json::from_str(&body).map_err(|_| match busy {
+    let refused: Refused = serde_json::from_str(body).map_err(|_| match busy {
         true => Error::Token(Token::Busy(status)),
         false => Error::Token(Token::Status(status)),
     })?;
@@ -80,8 +85,12 @@ pub(super) async fn post(
 }
 
 fn send(url: &str, form: &[(&'static str, String)]) -> Result<(u16, String)> {
-    let config = Agent::config_builder().timeout_global(Some(TIMEOUT)).http_status_as_error(false).build();
-    let agent = crate::proxy::agent(config)?;
+    let config = Agent::config_builder().timeout_global(Some(TIMEOUT)).http_status_as_error(false);
+    sent(&crate::proxy::agent(config)?, url, form)
+}
+
+/// The form posted through `agent`: status and body.
+pub(crate) fn sent(agent: &Agent, url: &str, form: &[(&'static str, String)]) -> Result<(u16, String)> {
     let mut response = agent
         .post(url)
         .send_form(form.iter().map(|(key, value)| (*key, value.as_str())))

@@ -222,7 +222,11 @@ async fn send_mail() -> Result<()> {
 
 /// A web server giving `reply` once, after reading the ask.
 async fn web_server(reply: String) -> u16 {
-    let (listener, port) = listen().await;
+    web_server_on("127.0.0.1:0", reply).await
+}
+
+async fn web_server_on(address: &str, reply: String) -> u16 {
+    let (listener, port) = listen_on(address).await;
     tokio::spawn(async move {
         let (mut client, _) = listener.accept().await.unwrap();
         let asked = head(&mut client).await;
@@ -427,6 +431,15 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
             let (server, logged) = log_in().await;
             logged.unwrap();
             assert_eq!(*asked.lock().unwrap(), [format!("CONNECT 127.0.0.1:{server} HTTP/1.1")]);
+            // NO_PROXY ::1 sends [::1] straight, past ureq's own reading.
+            named(&format!("http://[::1]:{port}"), Some("::1"));
+            let json = r#"{"access_token":"a-2","expires_in":60}"#;
+            let token = web_server_on("[::1]:0", ok("application/json", json)).await;
+            let tokens = oauth::refresh(&provider(format!("http://[::1]:{token}/token")), "r-1").await.unwrap();
+            assert_eq!(tokens.access, "a-2");
+            let picture = web_server_on("[::1]:0", ok("image/png", "png")).await;
+            assert_eq!(picture_of(format!("http://[::1]:{picture}/p.png")).await, b"png");
+            assert_eq!(asked.lock().unwrap().len(), 1, "a bypassed host goes straight");
         }
     }
 

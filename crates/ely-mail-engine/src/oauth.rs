@@ -7,7 +7,7 @@ use tokio::net::TcpListener;
 use crate::{Error, Result};
 
 mod loopback;
-mod token;
+pub(crate) mod token;
 
 /// One OAuth authorization server and this app's client.
 pub struct Provider {
