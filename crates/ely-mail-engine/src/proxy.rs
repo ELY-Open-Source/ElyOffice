@@ -1,6 +1,8 @@
 //! The proxy the system names, for mail and web (#35).
 
-use std::{io, net::IpAddr};
+#[cfg(any(windows, test))]
+use std::io;
+use std::net::IpAddr;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use tokio::{
