@@ -30,12 +30,14 @@ fn a_failed_open_stays_on_the_start_panel_until_a_file_opens(cx: &mut TestAppCon
 #[gpui::test]
 fn a_missing_recent_file_ends_the_scene_and_never_comes_back(cx: &mut TestAppContext) {
     use ely_office::{Closing as _, Recent as _};
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let (viewer, cx) = windowed(cx, dir.path(), &[], true);
-    let gone = file(dir.path(), "gone.pdf", &[(200.0, 200.0, &["G"])]);
+    let temp = tempfile::tempdir().expect("a temp dir");
+    // The list holds real spellings; Windows temp may be 8.3.
+    let dir = ely_files::real_path(temp.path()).expect("the temp dir's real path");
+    let (viewer, cx) = windowed(cx, &dir, &[], true);
+    let gone = file(&dir, "gone.pdf", &[(200.0, 200.0, &["G"])]);
     cx.update(|_, app| {
         viewer.update(app, |viewer, cx| {
-            viewer.start_recent_at(dir.path().join("recent.json"), cx);
+            viewer.start_recent_at(dir.join("recent.json"), cx);
             viewer.remember_recent(&gone, cx);
         })
     });
@@ -49,7 +51,7 @@ fn a_missing_recent_file_ends_the_scene_and_never_comes_back(cx: &mut TestAppCon
     super::frames(cx);
     assert!(cx.debug_bounds("office-open-failed").is_some(), "the error page shows");
     // A valid file opens before the list changes.
-    let good = file(dir.path(), "a.pdf", &[(200.0, 200.0, &["A"])]);
+    let good = file(&dir, "a.pdf", &[(200.0, 200.0, &["A"])]);
     cx.update(|_, app| viewer.update(app, |viewer, cx| viewer.open_file(good.clone(), cx)));
     settle(cx, |app| viewer.read(app).core.tabs.len() == 1 && !viewer.read(app).has_recent(&gone));
     let id = cx.update(|_, app| viewer.read(app).core.tabs[0].id);
