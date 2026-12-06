@@ -48,7 +48,7 @@ fn chinese(shown: &str) -> bool {
 
 #[test]
 fn every_send_failure_reads_in_the_readers_language() {
-    use ely_mail_engine::{Stage, Token};
+    use ely_mail_engine::{ProxyFault, Stage, Token};
     let dir = tempfile::tempdir().unwrap();
     let mut cx = TestAppContext::single();
     let (_, cx) = window(&mut cx, dir.path(), Keys::default());
@@ -73,6 +73,18 @@ fn every_send_failure_reads_in_the_readers_language() {
         Error::Token(Token::Unreadable(said())),
         Error::Token(Token::Stopped(said())),
         Error::Token(Token::IdToken),
+        Error::Proxy(ProxyFault::NotText { from: "ALL_PROXY".into() }),
+        Error::Proxy(ProxyFault::Port { from: "ALL_PROXY".into(), address: "http://127.0.0.1:65536".into() }),
+        Error::Proxy(ProxyFault::Unparsed { from: "ALL_PROXY".into(), address: "http://[x".into(), detail: said() }),
+        Error::Proxy(ProxyFault::Escaped { from: "ALL_PROXY".into(), address: "http://127.0.0.1:1".into() }),
+        Error::Proxy(ProxyFault::NoProxy { from: "ProxyServer".into() }),
+        Error::Proxy(ProxyFault::Unread { from: "ProxyEnable".into(), detail: said() }),
+        Error::Proxy(ProxyFault::Host { host: "mail.example".into(), detail: said() }),
+        Error::Proxy(ProxyFault::Unsupported("Socks4".into())),
+        Error::Proxy(ProxyFault::Refused("HTTP/1.1 407".into())),
+        Error::Proxy(ProxyFault::Password),
+        Error::Proxy(ProxyFault::Garbled),
+        Error::Proxy(ProxyFault::TooLong),
         Error::TooLarge { size: 9_000, limit: 4_000 },
         Error::Unsupported(Extension::EightBitMime),
         Error::Unsupported(Extension::SmtpUtf8),
@@ -172,4 +184,15 @@ fn a_gateway_error_from_the_token_endpoint_keeps_only_its_status() {
     let reason = Reason::from(&Error::Token(ely_mail_engine::Token::Status(502)));
     let shown = cx.update(|_, app| crate::add_view::said(&reason, app));
     assert!(shown.contains("502") && !shown.chars().any(|c| c.is_ascii_alphabetic()), "{shown}");
+}
+
+#[test]
+fn a_proxy_port_out_of_range_reads_in_the_readers_language() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (_, cx) = window(&mut cx, dir.path(), Keys::default());
+    cx.update(|_, app| ely_ui::i18n::install_as("zh-CN", app));
+    let fault = ely_mail_engine::ProxyFault::Port { from: "ALL_PROXY".into(), address: "http://127.0.0.1:65536".into() };
+    let shown = cx.update(|_, app| crate::add_view::said(&Reason::from(&Error::Proxy(fault)), app));
+    assert_eq!(shown, "ALL_PROXY 里的 http://127.0.0.1:65536 端口超出范围");
 }

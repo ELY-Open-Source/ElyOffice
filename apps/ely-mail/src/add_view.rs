@@ -8,7 +8,7 @@ use ely_gpui_component::{
     overlays::Dialog,
     primitives::Severity,
 };
-use ely_mail_engine::{Auth, Error, Extension, Reason, Security, Token};
+use ely_mail_engine::{Auth, Error, Extension, ProxyFault, Reason, Security, Token};
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, Styled as _, WeakEntity, Window, div,
@@ -340,6 +340,7 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
             Token::Stopped(detail) => ("mail.error.token.stopped", detail.clone()),
             Token::IdToken => return text(cx, "mail.error.token.id_token", &[]),
         },
+        Reason::Proxy(fault) => return proxy_said(fault, cx),
         Reason::TooLarge { size, limit } => {
             let (size, limit) = sizes(*size, *limit);
             let args = [("size", size.as_str()), ("limit", limit.as_str())];
@@ -367,6 +368,29 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
         Reason::Earlier(detail) => ("mail.error.earlier", detail.clone()),
     };
     text(cx, key, &[("detail", &detail)])
+}
+
+/// A proxy fault in the reader's language.
+fn proxy_said(fault: &ProxyFault, cx: &App) -> SharedString {
+    match fault {
+        ProxyFault::NotText { from } => text(cx, "mail.error.proxy.not_text", &[("from", from.as_str())]),
+        ProxyFault::Port { from, address } => text(cx, "mail.error.proxy.port", &[("from", from.as_str()), ("address", address.as_str())]),
+        ProxyFault::Unparsed { from, address, detail } => {
+            let args = [("from", from.as_str()), ("address", address.as_str()), ("detail", detail.as_str())];
+            text(cx, "mail.error.proxy.unparsed", &args)
+        }
+        ProxyFault::Escaped { from, address } => {
+            text(cx, "mail.error.proxy.escaped", &[("from", from.as_str()), ("address", address.as_str())])
+        }
+        ProxyFault::NoProxy { from } => text(cx, "mail.error.proxy.no_proxy", &[("from", from.as_str())]),
+        ProxyFault::Unread { from, detail } => text(cx, "mail.error.proxy.unread", &[("from", from.as_str()), ("detail", detail.as_str())]),
+        ProxyFault::Host { host, detail } => text(cx, "mail.error.proxy.host", &[("host", host.as_str()), ("detail", detail.as_str())]),
+        ProxyFault::Unsupported(kind) => text(cx, "mail.error.proxy.unsupported", &[("kind", kind.as_str())]),
+        ProxyFault::Refused(said) => text(cx, "mail.error.proxy.refused", &[("said", said.as_str())]),
+        ProxyFault::Password => text(cx, "mail.error.proxy.password", &[]),
+        ProxyFault::Garbled => text(cx, "mail.error.proxy.garbled", &[]),
+        ProxyFault::TooLong => text(cx, "mail.error.proxy.too_long", &[]),
+    }
 }
 
 /// Both in the limit's unit; bytes when they read alike.

@@ -311,8 +311,16 @@ impl LokView {
                     // Same tile keys, another slide or sheet.
                     if switched {
                         self.invalidate(cx);
+                    }
+                    match (self.switching, switched) {
+                        // A later switch is asked; this part is gone.
+                        (Some((asked, _)), _) if asked > seq => {}
                         // Old part's tiles landed first; time the new one.
-                        (self.filling, self.landed) = (self.switching.take().or(self.filling), false);
+                        (Some((_, since)), true) => (self.filling, self.landed, self.switching) = (Some(since), false, None),
+                        // The ask ran without a switch.
+                        (Some(_), false) => self.switching = None,
+                        (None, true) => self.landed = false,
+                        (None, false) => {}
                     }
                     let (outcome, read, picture) = outcome;
                     // The kernel said nothing changed, or refused a stale read.

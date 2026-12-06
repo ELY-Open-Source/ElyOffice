@@ -45,6 +45,8 @@ pub enum Error {
     SignInAgain(String),
     /// The token request failed before the provider answered.
     Token(Token),
+    /// A proxy setting or the proxy failed.
+    Proxy(ProxyFault),
     /// A remote picture did not come.
     Fetch(String),
     /// The server lacks an extension the step needs.
@@ -78,6 +80,7 @@ impl fmt::Display for Error {
             Self::SignIn(text) => write!(f, "sign-in failed: {text}"),
             Self::SignInAgain(text) => write!(f, "sign in again: {text}"),
             Self::Token(token) => write!(f, "token request failed: {token}"),
+            Self::Proxy(fault) => write!(f, "proxy failed: {fault}"),
             Self::Fetch(text) => write!(f, "picture not fetched: {text}"),
             Self::Unsupported(name) => write!(f, "the server does not support {name}"),
             Self::TooLarge { size, limit } => {
@@ -127,6 +130,46 @@ impl fmt::Display for Token {
     }
 }
 
+/// What a proxy setting or the proxy got wrong.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ProxyFault {
+    NotText { from: String },
+    Port { from: String, address: String },
+    /// `detail` is ureq's words.
+    Unparsed { from: String, address: String, detail: String },
+    Escaped { from: String, address: String },
+    NoProxy { from: String },
+    /// `detail` is the system's words.
+    Unread { from: String, detail: String },
+    /// The mail host is no URI host; ureq's words.
+    Host { host: String, detail: String },
+    Unsupported(String),
+    /// The proxy's status line or SOCKS code.
+    Refused(String),
+    Password,
+    Garbled,
+    TooLong,
+}
+
+impl fmt::Display for ProxyFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotText { from } => write!(f, "{from} is not text"),
+            Self::Port { from, address } => write!(f, "{from} {address}: the port is out of range"),
+            Self::Unparsed { from, address, detail } => write!(f, "{from} {address}: {detail}"),
+            Self::Escaped { from, address } => write!(f, "{from} {address}: a login with escapes"),
+            Self::NoProxy { from } => write!(f, "{from} names no proxy"),
+            Self::Unread { from, detail } => write!(f, "{from} unreadable: {detail}"),
+            Self::Host { host, detail } => write!(f, "{host}: {detail}"),
+            Self::Unsupported(kind) => write!(f, "{kind} proxies are not supported"),
+            Self::Refused(said) => write!(f, "refused: {said}"),
+            Self::Password => write!(f, "the password was refused"),
+            Self::Garbled => write!(f, "an unreadable reply"),
+            Self::TooLong => write!(f, "a SOCKS field over 255 bytes"),
+        }
+    }
+}
+
 /// A protocol extension a step needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Extension {
@@ -168,6 +211,7 @@ pub enum Reason {
     SignIn(String),
     SignInAgain(String),
     Token(Token),
+    Proxy(ProxyFault),
     TooLarge { size: u64, limit: u64 },
     Unsupported(Extension),
     NotAddress(String),
@@ -201,6 +245,7 @@ impl From<&Error> for Reason {
             Error::SignIn(text) => Self::SignIn(text.clone()),
             Error::SignInAgain(text) => Self::SignInAgain(text.clone()),
             Error::Token(token) => Self::Token(token.clone()),
+            Error::Proxy(fault) => Self::Proxy(fault.clone()),
             Error::TooLarge { size, limit } => Self::TooLarge { size: *size, limit: *limit },
             Error::Unsupported(extension) => Self::Unsupported(*extension),
             Error::NotAddress(text) => Self::NotAddress(text.clone()),

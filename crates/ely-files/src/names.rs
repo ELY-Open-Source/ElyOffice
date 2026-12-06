@@ -66,43 +66,12 @@ fn real_path_with(
                 error.raw_os_error(),
                 crate::volume_kind(path)
             );
+            // Spelling stays as asked; same_name compares case.
             let full = std::path::absolute(path)?;
-            disk_spelling(&uppercase_drive(dunce::simplified(&full).to_path_buf()))
+            Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
         }
         Err(error) => Err(error),
     }
-}
-
-/// Each name as its folder lists it.
-#[cfg(windows)]
-fn disk_spelling(full: &Path) -> io::Result<PathBuf> {
-    use std::path::Component;
-    let mut spelled = PathBuf::new();
-    for part in full.components() {
-        let Component::Normal(name) = part else {
-            spelled.push(part);
-            continue;
-        };
-        let mut folded = Vec::new();
-        for entry in std::fs::read_dir(&spelled)? {
-            let listed = entry?.file_name();
-            if listed == name {
-                folded = vec![listed];
-                break;
-            }
-            if folded_equal(&listed, name) {
-                folded.push(listed);
-            }
-        }
-        let [listed] = folded.as_slice() else {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("{} lists {} matches for a name", spelled.display(), folded.len()),
-            ));
-        };
-        spelled.push(listed);
-    }
-    Ok(spelled)
 }
 
 /// Whether resolved `a` and `b` name one entry.
@@ -111,24 +80,31 @@ pub fn same_name(a: &Path, b: &Path) -> io::Result<bool> {
 }
 
 /// As `same_name`, the volume's case probe handed in.
-fn same_name_with(a: &Path, b: &Path, sensitive: impl FnOnce(&Path) -> io::Result<bool>) -> io::Result<bool> {
+fn same_name_with(a: &Path, b: &Path, mut sensitive: impl FnMut(&Path) -> io::Result<bool>) -> io::Result<bool> {
+    use std::path::Component;
     if a == b {
         return Ok(true);
     }
-    let (Some(folder), Some(x), Some(y)) = (a.parent(), a.file_name(), b.file_name()) else {
-        return Ok(false);
-    };
-    if b.parent() != Some(folder) {
+    if a.components().count() != b.components().count() {
         return Ok(false);
     }
-    if equivalent(x, y) {
-        return Ok(true);
+    let mut folder = PathBuf::new();
+    for (x, y) in a.components().zip(b.components()) {
+        let alike = match (x, y) {
+            // Drive letters, servers and shares ignore case.
+            (Component::Prefix(x), Component::Prefix(y)) => folded_equal(x.as_os_str(), y.as_os_str()),
+            (Component::Normal(x), Component::Normal(y)) if x != y && !equivalent(x, y) => {
+                // Only a case variant asks the disk.
+                folded_equal(x, y) && !sensitive(&folder)?
+            }
+            (x, y) => x == y,
+        };
+        if !alike {
+            return Ok(false);
+        }
+        folder.push(x);
     }
-    if !folded_equal(x, y) {
-        return Ok(false);
-    }
-    // Only a case variant asks the disk.
-    Ok(!sensitive(folder)?)
+    Ok(true)
 }
 
 /// Equal as NTFS matches names.
@@ -311,15 +287,17 @@ mod tests {
         // Virtual drives fail final-path while metadata succeeds.
         for code in [1, 3, 50, 87] {
             let got = super::real_path_with(&file, fail(code), |_| Ok(())).expect("fallback");
-            assert_eq!(got, dunce::canonicalize(&file).expect("real"), "code {code}");
+            assert_eq!(got, std::path::absolute(&file).expect("absolute"), "code {code}");
         }
-        // Two spellings of one file resolve alike.
+        // Two spellings of one file compare alike.
         let folder = dir.path().join("Docs");
         std::fs::create_dir(&folder).expect("a folder");
         std::fs::write(folder.join("plan.docx"), b"").expect("a file");
         let shouted = dir.path().join("DOCS").join("PLAN.DOCX");
-        let got = super::real_path_with(&shouted, fail(1), |_| Ok(())).expect("spelled");
-        assert_eq!(got, dunce::canonicalize(folder.join("plan.docx")).expect("real"));
+        let got = super::real_path_with(&shouted, fail(1), |_| Ok(())).expect("kept");
+        assert_eq!(got, std::path::absolute(&shouted).expect("absolute"), "no folder is listed");
+        let real = dunce::canonicalize(folder.join("plan.docx")).expect("real");
+        assert!(same_name(&got, &real).expect("compares"));
         // Lowercase drive letters normalize to match canonicalize.
         let lower = PathBuf::from(format!("c:{}", file.to_string_lossy().get(2..).unwrap_or("")));
         let got = super::real_path_with(&lower, fail(1), |_| Ok(())).expect("uppercase drive");
@@ -330,6 +308,41 @@ mod tests {
         // Permission denied never falls back.
         let denied = super::real_path_with(&file, fail(5), |_| Ok(()));
         assert_eq!(denied.expect_err("denied").raw_os_error(), Some(5));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn servers_shares_folders_and_names_compare_by_case() {
+        use std::path::Path;
+        let a = Path::new(r"\\Server\Share\Docs\plan.docx");
+        let variants = [
+            r"\\SERVER\Share\Docs\plan.docx",
+            r"\\Server\SHARE\Docs\plan.docx",
+            r"\\Server\Share\DOCS\plan.docx",
+            r"\\Server\Share\Docs\PLAN.DOCX",
+        ];
+        for b in variants {
+            assert!(same_name_with(a, Path::new(b), |_| Ok(false)).expect("compares"), "{b}");
+        }
+        // Server, share and drive fold without asking the disk.
+        let asked = |_: &Path| -> std::io::Result<bool> { panic!("no folder to ask") };
+        assert!(same_name_with(a, Path::new(variants[0]), asked).expect("compares"));
+        assert!(same_name_with(Path::new(r"c:\x.md"), Path::new(r"C:\x.md"), asked).expect("compares"));
+        // A case-sensitive parent keeps the variants apart.
+        let parent = |folder: &Path| Ok(folder == Path::new(r"\\Server\Share\"));
+        assert!(!same_name_with(a, Path::new(variants[2]), parent).expect("compares"));
+        assert!(!same_name_with(a, Path::new(r"\\Other\Share\Docs\plan.docx"), asked).expect("compares"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_fallback_lists_no_folder() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        // A folder that cannot be listed: here, none at all.
+        let unlisted = dir.path().join("Unlisted").join("plan.docx");
+        let fail = |_: &std::path::Path| Err(std::io::Error::from_raw_os_error(1));
+        let got = super::real_path_with(&unlisted, fail, |_| Ok(())).expect("opens");
+        assert_eq!(got, std::path::absolute(&unlisted).expect("absolute"));
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]

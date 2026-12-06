@@ -27,7 +27,7 @@ mod vault;
 mod wire;
 
 pub use account::{Account, Auth, Checked, Protocol};
-pub use error::{Error, Extension, Reason, Result, Token};
+pub use error::{Error, Extension, ProxyFault, Reason, Result, Token};
 pub use stage::Stage;
 pub use imap::{Folder, Got, Imap, Opened, Role};
 pub use mime::{Built, Draft, Mail, Mailbox, Part, Shown, build, read, without_bcc};

@@ -1,6 +1,7 @@
 use ureq::{ProxyProtocol, http::Uri};
 
 use super::{Named, build, scutil, web, windows};
+use crate::{Error, ProxyFault};
 
 /// `scutil --proxy` with ClashX's settings.
 const CLASH: &str = "<dictionary> {
@@ -53,7 +54,7 @@ fn none_on_or_only_a_pac_file_goes_straight() {
 #[test]
 fn a_proxy_on_without_a_port_is_an_error() {
     let err = scutil("<dictionary> {\n  HTTPSEnable : 1\n  HTTPSProxy : 127.0.0.1\n}\n").err().expect("an error");
-    assert!(err.to_string().contains("HTTPS has no port"), "{err}");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::NoProxy { from }) if from == "scutil"), "{err}");
 }
 
 #[test]
@@ -66,8 +67,8 @@ fn windows_reads_one_proxy_or_one_per_scheme() {
     assert_eq!((each.protocol(), each.host(), each.port()), (ProxyProtocol::Http, "s", 3));
     let socks = build(&windows("socks=k:4", "").unwrap()).unwrap().proxy;
     assert_eq!((socks.protocol(), socks.host(), socks.port()), (ProxyProtocol::Socks5, "k", 4));
-    let err = windows("ftp=ann:secret@f:1", "").err().expect("an error").to_string();
-    assert!(err.contains("names no proxy") && !err.contains("secret"), "{err}");
+    let err = windows("ftp=ann:secret@f:1", "").err().expect("an error");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::NoProxy { from }) if from == "ProxyServer"), "{err}");
 }
 
 #[test]
@@ -91,21 +92,24 @@ fn loopback_skips_the_system_proxy_but_not_a_named_one() {
 fn credentials_are_decoded_and_bad_settings_refused() {
     let route = build(&named("http://ann:pa%3As%40s@127.0.0.1:7890", false)).unwrap();
     assert_eq!(route.login, Some(("ann".into(), "pa:s@s".into())));
-    let err = web(route).expect_err("an error").to_string();
-    assert!(err.contains("a proxy login with escapes"), "{err}");
+    let err = web(route).expect_err("an error");
+    let escaped = ProxyFault::Escaped { from: "test".into(), address: "http://127.0.0.1:7890".into() };
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == escaped), "{err}");
     let plain = build(&named("http://ann:pass@127.0.0.1:7890", false)).unwrap();
     assert_eq!(web(plain).unwrap().password(), Some("pass"));
-    let err = build(&named("http://[broken", false)).err().expect("an error").to_string();
-    assert!(err.contains("proxy settings unreadable: test"), "{err}");
+    let err = build(&named("http://[broken", false)).err().expect("an error");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::Unparsed { from, .. }) if from == "test"), "{err}");
 }
 
 #[test]
 fn errors_carry_no_login_and_ports_must_fit() {
-    let err = build(&named("http://ann:secret@[broken", false)).err().expect("an error").to_string();
-    assert!(err.contains("\"http://[broken\"") && !err.contains("secret"), "{err}");
+    let err = build(&named("http://ann:secret@[broken", false)).err().expect("an error");
+    let Error::Proxy(ProxyFault::Unparsed { address, .. }) = &err else { panic!("{err}") };
+    assert_eq!(address, "http://[broken");
     for address in ["http://127.0.0.1:99999", "http://ann:secret@[::1]:70000", "127.0.0.1:65536"] {
-        let err = build(&named(address, false)).err().expect("an error").to_string();
-        assert!(err.contains("the port is out of range") && !err.contains("secret"), "{err}");
+        let err = build(&named(address, false)).err().expect("an error");
+        let Error::Proxy(ProxyFault::Port { address, .. }) = &err else { panic!("{err}") };
+        assert!(!address.contains("secret"), "{address}");
     }
     assert_eq!(build(&named("http://[::1]:7890", false)).unwrap().proxy.port(), 7890);
 }
@@ -129,13 +133,14 @@ fn registry_values_missing_are_unset_and_unreadable_ones_errors() {
     let named = super::registry(read(Ok(1), Ok("*.corp.example".into()))).unwrap().expect("a proxy");
     assert!(skipped(&build(&named).unwrap().proxy, "mail.corp.example"));
     let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
-    let err = super::registry(read(Err(denied), missing())).err().expect("an error").to_string();
-    assert!(err.contains("ProxyEnable"), "{err}");
+    let err = super::registry(read(Err(denied), missing())).err().expect("an error");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::Unread { from, .. }) if from == "ProxyEnable"), "{err}");
     let mistyped = std::io::Error::from(std::io::ErrorKind::InvalidData);
-    let err = super::registry(read(Ok(1), Err(mistyped))).err().expect("an error").to_string();
-    assert!(err.contains("ProxyOverride"), "{err}");
+    let err = super::registry(read(Ok(1), Err(mistyped))).err().expect("an error");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::Unread { from, .. }) if from == "ProxyOverride"), "{err}");
     let gone = super::Registry { enable: Ok(1), server: missing(), skips: missing(), pac: missing() };
-    assert!(super::registry(gone).err().expect("an error").to_string().contains("ProxyServer is missing"));
+    let err = super::registry(gone).err().expect("an error");
+    assert!(matches!(&err, Error::Proxy(ProxyFault::NoProxy { from }) if from == "ProxyServer"), "{err}");
 }
 
 #[test]

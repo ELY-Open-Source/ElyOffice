@@ -122,7 +122,9 @@ impl LokView {
             self.retired.push(old.image);
         }
         // Only a tile that passed generation and shows counts.
-        if let Some(since) = self.filling.filter(|_| !self.landed && self.on_screen.contains(&key)) {
+        // A tile before the switch's answer is the old part's.
+        let first = !self.landed && self.switching.is_none() && self.on_screen.contains(&key);
+        if let Some(since) = self.filling.filter(|_| first) {
             self.landed = true;
             log::debug!("lok: first tile after the move in {} ms", since.elapsed().as_millis());
         }

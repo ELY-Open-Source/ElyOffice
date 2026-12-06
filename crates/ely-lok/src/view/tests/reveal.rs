@@ -527,6 +527,36 @@ fn an_old_part_s_tile_does_not_mark_the_switch_landed() {
     }));
 }
 
+/// Two quick switches: only the last one's answer times.
+#[test]
+fn a_superseded_switch_s_answer_does_not_time_the_last() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, cx| {
+        use super::super::lane::{Job, Landed};
+        let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
+        let side = geom.tile_pixels();
+        let tile = |generation| crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation };
+        let answer = |seq| Landed::Input(seq, false, true, (Ok(None), None, Ok(None)));
+        (view.filling, view.landed) = (Some(std::time::Instant::now()), false);
+        view.show_part(part);
+        let first = view.sent;
+        let asked = std::time::Instant::now();
+        view.show_part(part);
+        view.take_landed(vec![answer(first)], cx);
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(!view.landed, "the middle part's tile is not the first");
+        view.take_landed(vec![answer(view.sent)], cx);
+        assert!(view.filling.is_some_and(|since| since >= asked) && !view.landed, "timed from the last ask");
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.landed, "the last part's tile marks landed");
+    }));
+}
+
 /// Re-showing at the same place resends visible.
 #[test]
 fn reshowing_at_the_same_place_resends_visible() {

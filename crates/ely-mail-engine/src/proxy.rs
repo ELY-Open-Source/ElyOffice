@@ -1,6 +1,6 @@
 //! The proxy the system names, for mail and web (#35).
 
-use std::io;
+use std::{fmt, io};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use tokio::{
@@ -9,7 +9,7 @@ use tokio::{
 };
 use ureq::{Proxy, ProxyProtocol, http::Uri};
 
-use crate::{Error, Result};
+use crate::{Error, ProxyFault, Result};
 
 /// Proxy variables, read in curl's order.
 const NAMED: [&str; 6] = ["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
@@ -31,6 +31,9 @@ struct Named {
 pub(crate) struct Route {
     proxy: Proxy,
     login: Option<(String, String)>,
+    from: &'static str,
+    /// The address without its login.
+    address: String,
 }
 
 /// The proxy and its login; None when none is set.
@@ -59,7 +62,8 @@ fn web(route: Route) -> Result<Proxy> {
     let login = route.login.as_ref().map(|(user, password)| (user.as_str(), password.as_str()));
     match login == raw {
         true => Ok(route.proxy),
-        false => Err(unreadable("a proxy login with escapes; web requests send it as written".into())),
+        // ureq sends it as written.
+        false => Err(Error::Proxy(ProxyFault::Escaped { from: route.from.into(), address: route.address })),
     }
 }
 
@@ -71,7 +75,7 @@ pub(crate) fn for_host(host: &str) -> Result<Option<Route>> {
     let proxy = &route.proxy;
     let uri: Uri = format!("http://{}/", authority(host, 1))
         .parse()
-        .map_err(|err| unreadable(format!("{host}: {err}")))?;
+        .map_err(|err: ureq::http::uri::InvalidUri| Error::Proxy(ProxyFault::Host { host: host.into(), detail: err.to_string() }))?;
     if proxy.is_no_proxy(&uri) {
         log::info!("net: {host} is bypassed; straight");
         return Ok(None);
@@ -79,8 +83,13 @@ pub(crate) fn for_host(host: &str) -> Result<Option<Route>> {
     Ok(Some(route))
 }
 
-fn unreadable(why: String) -> Error {
-    Error::Connect(io::Error::other(format!("proxy settings unreadable: {why}")))
+/// A system setting that failed to read.
+fn unread(from: &str, detail: impl fmt::Display) -> Error {
+    Error::Proxy(ProxyFault::Unread { from: from.into(), detail: detail.to_string() })
+}
+
+fn no_proxy(from: &str) -> Error {
+    Error::Proxy(ProxyFault::NoProxy { from: from.into() })
 }
 
 fn authority(host: &str, port: u16) -> String {
@@ -96,7 +105,9 @@ fn variable(names: &[&'static str]) -> Result<Option<(&'static str, String)>> {
         match std::env::var(name) {
             Ok(value) if !value.trim().is_empty() => return Ok(Some((name, value))),
             Ok(_) | Err(std::env::VarError::NotPresent) => {}
-            Err(std::env::VarError::NotUnicode(_)) => return Err(unreadable(format!("{name} is not text"))),
+            Err(std::env::VarError::NotUnicode(_)) => {
+                return Err(Error::Proxy(ProxyFault::NotText { from: (*name).into() }));
+            }
         }
     }
     Ok(None)
@@ -132,16 +143,19 @@ fn port_fits(address: &str) -> bool {
 
 /// The login decoded once; a bad setting is an error.
 fn build(named: &Named) -> Result<Route> {
-    let bad = |why: String| unreadable(format!("{} {:?}: {why}", named.from, shown(&named.address)));
+    let (from, address) = (named.from.to_owned(), shown(&named.address));
     if !port_fits(&named.address) {
-        return Err(bad("the port is out of range".into()));
+        return Err(Error::Proxy(ProxyFault::Port { from, address }));
     }
-    let parsed = Proxy::new(&named.address).map_err(|err| bad(err.to_string()))?;
+    let unparsed = |err: ureq::Error| {
+        Error::Proxy(ProxyFault::Unparsed { from: from.clone(), address: address.clone(), detail: err.to_string() })
+    };
+    let parsed = Proxy::new(&named.address).map_err(unparsed)?;
     let decoded = |text: &str| {
         percent_encoding::percent_decode_str(text)
             .decode_utf8()
             .map(|text| text.into_owned())
-            .map_err(|err| bad(err.to_string()))
+            .map_err(|_| Error::Proxy(ProxyFault::Escaped { from: from.clone(), address: address.clone() }))
     };
     let login = match parsed.username() {
         Some(user) => Some((decoded(user)?, decoded(parsed.password().unwrap_or_default())?)),
@@ -158,8 +172,8 @@ fn build(named: &Named) -> Result<Route> {
     for skip in named.skips.iter().map(String::as_str).chain(looped.iter().copied()) {
         builder = builder.no_proxy(skip);
     }
-    let proxy = builder.build().map_err(|err| bad(err.to_string()))?;
-    Ok(Route { proxy, login })
+    let proxy = builder.build().map_err(unparsed)?;
+    Ok(Route { proxy, login, from: named.from, address })
 }
 
 #[cfg(windows)]
@@ -169,7 +183,7 @@ fn system() -> Result<Option<Named>> {
     let key = match RegKey::predef(HKEY_CURRENT_USER).open_subkey(path) {
         Ok(key) => key,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => return Err(unreadable(format!("Internet Settings: {err}"))),
+        Err(err) => return Err(unread("Internet Settings", err)),
     };
     registry(Registry {
         enable: key.get_value("ProxyEnable"),
@@ -194,7 +208,7 @@ fn given<T>(name: &str, value: io::Result<T>) -> Result<Option<T>> {
     match value {
         Ok(value) => Ok(Some(value)),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(unreadable(format!("{name}: {err}"))),
+        Err(err) => Err(unread(name, err)),
     }
 }
 
@@ -208,7 +222,7 @@ fn registry(read: Registry) -> Result<Option<Named>> {
         }
         return Ok(None);
     }
-    let server = given("ProxyServer", read.server)?.ok_or_else(|| unreadable("ProxyServer is missing".into()))?;
+    let server = given("ProxyServer", read.server)?.ok_or_else(|| no_proxy("ProxyServer"))?;
     let skips = given("ProxyOverride", read.skips)?.unwrap_or_default();
     windows(&server, &skips).map(Some)
 }
@@ -223,7 +237,7 @@ fn windows(server: &str, skips: &str) -> Result<Named> {
             let chosen = [("https=", "http"), ("http=", "http"), ("socks=", "socks5")]
                 .into_iter()
                 .find_map(|(kind, scheme)| Some(format!("{scheme}://{}", entry(kind)?)));
-            chosen.ok_or_else(|| unreadable("ProxyServer names no proxy".into()))?
+            chosen.ok_or_else(|| no_proxy("ProxyServer"))?
         }
     };
     // `<local>` is hosts without a dot; mail hosts have one.
@@ -241,8 +255,8 @@ fn system() -> Result<Option<Named>> {
     let read = std::process::Command::new("/usr/sbin/scutil").arg("--proxy").output();
     match read {
         Ok(out) if out.status.success() => scutil(&String::from_utf8_lossy(&out.stdout)),
-        Ok(out) => Err(unreadable(format!("scutil exited {}", out.status))),
-        Err(err) => Err(unreadable(format!("scutil: {err}"))),
+        Ok(out) => Err(unread("scutil", out.status)),
+        Err(err) => Err(unread("scutil", err)),
     }
 }
 
@@ -270,10 +284,10 @@ fn scutil(text: &str) -> Result<Option<Named>> {
         }
         return Ok(None);
     };
-    let host = value(&format!("{prefix}Proxy")).ok_or_else(|| unreadable(format!("{prefix} has no host")))?;
+    let host = value(&format!("{prefix}Proxy")).ok_or_else(|| no_proxy("scutil"))?;
     let port = value(&format!("{prefix}Port"))
         .and_then(|port| port.parse().ok())
-        .ok_or_else(|| unreadable(format!("{prefix} has no port")))?;
+        .ok_or_else(|| no_proxy("scutil"))?;
     let mut skips = Vec::new();
     let mut listing = false;
     for line in text.lines().map(str::trim) {
@@ -296,9 +310,9 @@ pub(crate) async fn tunnel(route: &Route, host: &str, port: u16) -> Result<TcpSt
     let opened = match proxy.protocol() {
         ProxyProtocol::Http => connect(&mut stream, login, host, port).await,
         ProxyProtocol::Socks5 | ProxyProtocol::Socks5h => socks5(&mut stream, login, host, port).await,
-        other => Err(io::Error::other(format!("{other:?} proxies are not supported"))),
+        other => Err(Error::Proxy(ProxyFault::Unsupported(format!("{other:?}")))),
     };
-    opened.map_err(Error::Connect)?;
+    opened?;
     Ok(stream)
 }
 
@@ -308,7 +322,7 @@ fn socket_host(proxy: &Proxy) -> &str {
 }
 
 /// HTTP CONNECT; byte by byte, leaving the server's bytes unread.
-async fn connect(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str, port: u16) -> io::Result<()> {
+async fn connect(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
     let target = authority(host, port);
     let mut ask = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n");
     if let Some((user, password)) = login {
@@ -316,66 +330,66 @@ async fn connect(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str
         ask.push_str(&format!("Proxy-Authorization: Basic {}\r\n", STANDARD.encode(pair)));
     }
     ask.push_str("\r\n");
-    stream.write_all(ask.as_bytes()).await?;
+    stream.write_all(ask.as_bytes()).await.map_err(Error::Connect)?;
     let mut head = Vec::new();
     while !head.ends_with(b"\r\n\r\n") {
         if head.len() >= 8192 {
-            return Err(io::Error::other("the proxy's reply has no end"));
+            return Err(Error::Proxy(ProxyFault::Garbled));
         }
-        head.push(stream.read_u8().await?);
+        head.push(stream.read_u8().await.map_err(Error::Connect)?);
     }
     let text = String::from_utf8_lossy(&head);
     let status = text.lines().next().unwrap_or_default();
     match status.split(' ').nth(1) {
         Some("200") => Ok(()),
-        _ => Err(io::Error::other(format!("the proxy refused: {status}"))),
+        _ => Err(Error::Proxy(ProxyFault::Refused(status.into()))),
     }
 }
 
 /// RFC 1928, with RFC 1929's password when given.
-async fn socks5(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str, port: u16) -> io::Result<()> {
+async fn socks5(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
     let methods: &[u8] = if login.is_some() { &[0, 2] } else { &[0] };
-    stream.write_all(&[&[5, methods.len() as u8], methods].concat()).await?;
+    stream.write_all(&[&[5, methods.len() as u8], methods].concat()).await.map_err(Error::Connect)?;
     let mut chosen = [0u8; 2];
-    stream.read_exact(&mut chosen).await?;
+    stream.read_exact(&mut chosen).await.map_err(Error::Connect)?;
     match (chosen, login) {
         ([5, 0], _) => {}
         ([5, 2], Some((user, password))) => {
             let (user, password) = (short(user)?, short(password)?);
             let ask = [&[1, user.len() as u8], user, &[password.len() as u8], password].concat();
-            stream.write_all(&ask).await?;
+            stream.write_all(&ask).await.map_err(Error::Connect)?;
             let mut answer = [0u8; 2];
-            stream.read_exact(&mut answer).await?;
+            stream.read_exact(&mut answer).await.map_err(Error::Connect)?;
             if answer[1] != 0 {
-                return Err(io::Error::other("the proxy refused the password"));
+                return Err(Error::Proxy(ProxyFault::Password));
             }
         }
-        _ => return Err(io::Error::other("the proxy takes no method offered")),
+        _ => return Err(Error::Proxy(ProxyFault::Refused(format!("SOCKS method {}", chosen[1])))),
     }
     let name = short(host)?;
     let ask = [&[5, 1, 0, 3, name.len() as u8], name, &port.to_be_bytes()].concat();
-    stream.write_all(&ask).await?;
+    stream.write_all(&ask).await.map_err(Error::Connect)?;
     let mut reply = [0u8; 4];
-    stream.read_exact(&mut reply).await?;
+    stream.read_exact(&mut reply).await.map_err(Error::Connect)?;
     if reply[1] != 0 {
-        return Err(io::Error::other(format!("the proxy refused: SOCKS reply {}", reply[1])));
+        return Err(Error::Proxy(ProxyFault::Refused(format!("SOCKS {}", reply[1]))));
     }
     let bound = match reply[3] {
         1 => 4,
         4 => 16,
-        3 => stream.read_u8().await? as usize,
-        other => return Err(io::Error::other(format!("a SOCKS address of type {other}"))),
+        3 => stream.read_u8().await.map_err(Error::Connect)? as usize,
+        _ => return Err(Error::Proxy(ProxyFault::Garbled)),
     };
     let mut rest = vec![0u8; bound + 2];
-    stream.read_exact(&mut rest).await?;
+    stream.read_exact(&mut rest).await.map_err(Error::Connect)?;
     Ok(())
 }
 
 /// SOCKS fields carry at most 255 bytes.
-fn short(text: &str) -> io::Result<&[u8]> {
+fn short(text: &str) -> Result<&[u8]> {
     match text.len() <= 255 {
         true => Ok(text.as_bytes()),
-        false => Err(io::Error::other("a SOCKS field longer than 255 bytes")),
+        false => Err(Error::Proxy(ProxyFault::TooLong)),
     }
 }
 

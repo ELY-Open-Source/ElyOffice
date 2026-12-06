@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ely_mail_engine::{Imap, Result, Secret, Security, fetch, oauth};
+use ely_mail_engine::{Error, Imap, ProxyFault, Result, Secret, Security, fetch, oauth};
 use fake::{certs, expect, login, send, serve};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional},
@@ -203,7 +203,8 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let login = format!("Proxy-Authorization: Basic {}", STANDARD.encode("ann:pa:s@s"));
     assert_eq!(asked.lock().unwrap()[1], login);
     let err = oauth::refresh(&provider("http://127.0.0.1:1/token".into()), "r-1").await.err().unwrap();
-    assert!(err.to_string().contains("a proxy login with escapes"), "{err}");
+    let escaped = ProxyFault::Escaped { from: "ALL_PROXY".into(), address: format!("http://127.0.0.1:{port}") };
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == escaped), "{err}");
 
     let (port, asked) = socks_proxy(false).await;
     named(&format!("socks5://127.0.0.1:{port}"), None);
@@ -219,8 +220,9 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
 
     let (port, asked) = http_proxy("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
     named(&format!("http://127.0.0.1:{port}"), None);
-    let err = log_in().await.1.unwrap_err().to_string();
-    assert!(err.contains("407 Proxy Authentication Required"), "{err}");
+    let err = log_in().await.1.unwrap_err();
+    let refused = ProxyFault::Refused("HTTP/1.1 407 Proxy Authentication Required".into());
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == refused), "{err}");
 
     named(&format!("http://127.0.0.1:{port}"), Some("127.0.0.1"));
     log_in().await.1.unwrap();
@@ -230,9 +232,15 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     named("http://[broken", None);
     let token = web_server(ok("application/json", json)).await;
     let err = oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.err().unwrap();
-    assert!(err.to_string().contains("proxy settings unreadable: ALL_PROXY"), "{err}");
-    let err = log_in().await.1.unwrap_err().to_string();
-    assert!(err.contains("proxy settings unreadable: ALL_PROXY"), "{err}");
+    let unparsed = |err: &Error| matches!(err, Error::Proxy(ProxyFault::Unparsed { from, .. }) if from == "ALL_PROXY");
+    assert!(unparsed(&err), "{err}");
+    let err = log_in().await.1.unwrap_err();
+    assert!(unparsed(&err), "{err}");
+    named("http://127.0.0.1:65536", None);
+    let err = oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.err().unwrap();
+    let port = ProxyFault::Port { from: "ALL_PROXY".into(), address: "http://127.0.0.1:65536".into() };
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == port), "{err}");
+    assert!(matches!(log_in().await.1.unwrap_err(), Error::Proxy(fault) if fault == port));
 
     // A machine without IPv6 cannot dial a proxy at [::1].
     match std::net::TcpListener::bind("[::1]:0") {
@@ -252,6 +260,7 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let garbled = <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(vec![0xff]);
     // SAFETY: this binary's only test; no reader meanwhile.
     unsafe { std::env::set_var("ALL_PROXY", garbled) };
-    let err = log_in().await.1.unwrap_err().to_string();
-    assert!(err.contains("ALL_PROXY is not text"), "{err}");
+    let err = log_in().await.1.unwrap_err();
+    let not_text = ProxyFault::NotText { from: "ALL_PROXY".into() };
+    assert!(matches!(&err, Error::Proxy(fault) if *fault == not_text), "{err}");
 }

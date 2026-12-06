@@ -263,9 +263,9 @@ impl LokView {
     pub fn show_part(&mut self, part: usize) {
         log::info!("lok: shows part {part}");
         self.part = part;
-        // Timed from the ask; armed once the kernel switches.
-        self.switching.get_or_insert_with(std::time::Instant::now);
         self.send(Input::Part(part));
+        // Timed from the last ask; armed by its own answer.
+        self.switching = Some((self.sent, std::time::Instant::now()));
     }
 
     /// Whether a possible edit is still queued.

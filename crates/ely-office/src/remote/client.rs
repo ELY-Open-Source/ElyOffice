@@ -148,7 +148,7 @@ pub(crate) fn plan(cli: &Cli, words: &[String]) -> Result<Plan, Fail> {
         }
         ["export", file, target] => {
             let (file, to) = (absolute(file)?, absolute(target)?);
-            if same(&file, &to) {
+            if same(&file, &to)? {
                 return Err(fail(2, "export target cannot be the same as the open file"));
             }
             if !cli.exports.contains(&extension(&to).as_str()) {
@@ -170,8 +170,15 @@ fn listed<'a>(extensions: impl Iterator<Item = &'a str>) -> String {
 }
 
 /// One file under two names, as the disk tells.
-fn same(a: &str, b: &str) -> bool {
-    a == b || matches!((ely_files::real_path(Path::new(a)), ely_files::real_path(Path::new(b))), (Ok(a), Ok(b)) if a == b)
+fn same(a: &str, b: &str) -> Result<bool, Fail> {
+    if a == b {
+        return Ok(true);
+    }
+    // A target not yet written is not the open file.
+    let (Ok(a), Ok(b)) = (ely_files::real_path(Path::new(a)), ely_files::real_path(Path::new(b))) else {
+        return Ok(false);
+    };
+    ely_files::same_name(&a, &b).map_err(|why| fail(1, why.to_string()))
 }
 
 /// Runs `plan`; what prints.
