@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     Context, DispatchPhase, Entity, HitboxBehavior, IntoElement, Pixels, ScrollDelta, ScrollEvent,
-    Styled as _, TouchPhase, canvas,
+    Styled as _, TouchPhase, canvas, px,
 };
 
 use crate::layout::{GAP, Mode, pair};
@@ -14,8 +14,8 @@ use crate::view::PdfView;
 const PUSH: f32 = 120.0;
 /// A pause this long ends a swipe and its momentum.
 const QUIET: Duration = Duration::from_millis(180);
-/// Pixels an arrow key scrolls.
-const ARROW: f32 = 40.0;
+/// Pixels an arrow key or wheel line scrolls, as ElyDoc.
+pub const LINE: f32 = 40.0;
 
 /// A swipe's push past a single page's edge.
 #[derive(Default)]
@@ -101,7 +101,7 @@ impl PdfView {
         };
         let room = if way.on { high - at } else { at - low };
         if room > 0.5 {
-            let step = ARROW.min(room) * if way.on { 1.0 } else { -1.0 };
+            let step = LINE.min(room) * if way.on { 1.0 } else { -1.0 };
             self.forget_place();
             self.go_to = Some(if way.across { (x + step, y) } else { (x, y + step) });
             return cx.notify();
@@ -141,7 +141,7 @@ pub fn edge_layer(view: Entity<PdfView>) -> impl IntoElement {
         move |_, hitbox, window, _| {
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture && !event.modifiers.secondary(cx) && hitbox.should_handle_scroll(window) {
-                    let line = window.line_height();
+                    let line = px(LINE);
                     if view.update(cx, |view, cx| view.wheel_turn(event, line, cx)) {
                         cx.stop_propagation();
                     }

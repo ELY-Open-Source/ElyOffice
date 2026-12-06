@@ -240,6 +240,8 @@ impl PdfView {
         let pages = div()
             .id("pdf-pages")
             .size_full()
+            // A wheel line, as ElyDoc; the pages hold no text.
+            .line_height(px(crate::flip::LINE))
             .overflow_scroll()
             .track_scroll(&self.scroll)
             .bg(sunken)

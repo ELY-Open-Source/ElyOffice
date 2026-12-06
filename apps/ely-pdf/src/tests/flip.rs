@@ -132,3 +132,64 @@ fn arrows_scroll_and_turn_in_every_view() {
     assert_eq!(current(cx, &view), page, "right keeps the wide page");
     assert!(near(offset(cx, &view).0, before.0 + 40.0), "right scrolls across: {before:?}");
 }
+
+#[test]
+fn a_wheel_notch_scrolls_as_far_as_in_documents() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (view, cx) = opened(&mut cx, dir.path());
+    set(cx, &view, Mode::Continuous, Zoom::Width);
+    let at = cx.update(|_, app| view.read(app).room.center());
+    let notch = |y| ScrollEvent { position: at, delta: ScrollDelta::Lines(point(0.0, y)), ..Default::default() };
+    // Three lines a notch, 40 pixels each, as ElyDoc.
+    for (y, expected) in [(3.0, 0.0), (-3.0, 120.0), (-3.0, 240.0), (3.0, 120.0), (6.0, 0.0)] {
+        cx.simulate_event(notch(y));
+        frames(cx);
+        let got = offset(cx, &view).1;
+        assert!(near(got, expected), "a notch scrolls 120 pixels: {got}, not {expected}");
+    }
+    // A notch and trackpad pixels in one frame add up.
+    cx.simulate_event(notch(-3.0));
+    cx.simulate_event(ScrollEvent { position: at, delta: ScrollDelta::Pixels(point(px(0.0), px(-30.0))), ..Default::default() });
+    frames(cx);
+    let both = offset(cx, &view).1;
+    assert!(near(both, 150.0), "both moves count: {both}");
+    // The scroll's own end, as a trackpad stops at.
+    let bottom = f32::from(cx.update(|_, app| view.read(app).scroll.max_offset()).y);
+    for _ in 0..1000 {
+        cx.simulate_event(notch(-3.0));
+    }
+    frames(cx);
+    let got = offset(cx, &view).1;
+    assert!(near(got, bottom), "the wheel stops at the end: {got}, not {bottom}");
+}
+
+#[test]
+fn a_wheel_forgets_the_place_a_resize_or_restore_would_bring_back() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (view, cx) = opened(&mut cx, dir.path());
+    set(cx, &view, Mode::Continuous, Zoom::Width);
+    let at = cx.update(|_, app| view.read(app).room.center());
+    let notch = ScrollEvent { position: at, delta: ScrollDelta::Lines(point(0.0, -3.0)), ..Default::default() };
+    cx.update(|_, app| view.update(app, |v, cx| v.restore_reading(crate::history::Reading::at_page(1), cx)));
+    frames(cx);
+    assert!(cx.update(|_, app| view.read(app).layout_anchor.is_some()), "a restore holds its place");
+    for _ in 0..20 {
+        cx.simulate_event(notch.clone());
+    }
+    frames(cx);
+    assert!(cx.update(|_, app| view.read(app).layout_anchor.is_none()), "the wheel forgets it");
+    let (page, scrolled) = (current(cx, &view), offset(cx, &view).1);
+    let viewport = cx.update(|window, _| window.viewport_size());
+    cx.simulate_resize(gpui::size(viewport.width + px(100.0), viewport.height));
+    frames(cx);
+    assert_eq!(current(cx, &view), page, "a resize keeps the wheel's page");
+    // A restore still pending loses to the wheel.
+    cx.update(|_, app| view.update(app, |v, _| v.restore_view = Some(crate::history::Reading::at_page(0))));
+    let before = offset(cx, &view).1;
+    cx.simulate_event(notch);
+    frames(cx);
+    assert!(cx.update(|_, app| view.read(app).restore_view.is_none()), "the wheel drops the restore");
+    assert!(offset(cx, &view).1 > before, "the wheel's move stands: {scrolled}");
+}
