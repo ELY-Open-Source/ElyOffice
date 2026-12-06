@@ -136,6 +136,11 @@ fn every_toc_entry_has_its_heading() {
     }
 }
 
+/// This thread's CPU time; other tests' load does not count.
+fn ran() -> std::time::Duration {
+    ely_platform::cpu::thread_time().expect("the thread's CPU time")
+}
+
 /// Each one's quickest, timed in turns: load slows both.
 fn quickest(
     mut small: impl FnMut() -> std::time::Duration,
@@ -153,9 +158,9 @@ fn a_long_html_block_writes_in_linear_time() {
     let timed = |count: usize| {
         let source = format!("<div>{}</div>\n", "<b>x</b> ".repeat(count));
         move || {
-            let start = std::time::Instant::now();
+            let start = ran();
             html(&source);
-            start.elapsed()
+            ran() - start
         }
     };
     let (small, large) = quickest(timed(8_000), timed(32_000));
@@ -177,9 +182,9 @@ fn notes_under_deep_marks_write_in_linear_time() {
         let tree = markdown_tree(&source);
         move || {
             let mut placed = Placed::new(None, &Pictures::Inline);
-            let start = std::time::Instant::now();
+            let start = ran();
             write(&tree, &source, &mut placed, &mut Page::default()).expect("written");
-            start.elapsed()
+            ran() - start
         }
     };
     // Parsing grows squared upstream; untimed.
@@ -333,9 +338,9 @@ fn formulas_far_down_a_page_write_in_linear_time() {
         let tree = markdown_tree(&source);
         move || {
             let mut placed = Placed::new(None, &Pictures::Inline);
-            let start = std::time::Instant::now();
+            let start = ran();
             write(&tree, &source, &mut placed, &mut Page::default()).expect("written");
-            start.elapsed()
+            ran() - start
         }
     };
     let (small, large) = quickest(timed(1_000), timed(4_000));
