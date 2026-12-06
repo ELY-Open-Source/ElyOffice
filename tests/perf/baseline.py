@@ -22,11 +22,14 @@ EARLIER_BENCH = {("macos", "0.1.17"): "0.1.16", ("linux", "0.1.17"): "0.1.16"}
 # The user, 2026-11-26: 0.1.18 measures installs only.
 EARLIER_BENCH.update({("macos", "0.1.18"): "0.1.16", ("linux", "0.1.18"): "0.1.16",
                       ("windows", "0.1.18"): "0.1.17"})
-NO_REBOOT = {("windows", "0.1.18"), ("windows", "0.1.19")}
+NO_REBOOT = {("windows", "0.1.18"), ("windows", "0.1.19"), ("windows", "0.1.20")}
 # The user, 2026-11-20: Linux 0.1.17 ships with no install record.
 NO_INSTALL = {("linux", "0.1.17")}
 # The user, 2026-12-06: 0.1.19 ships with benchmarks only.
 NO_INSTALL |= {(system, "0.1.19") for system in ("linux", "macos", "windows")}
+# Lead, 2026-12-06: 0.1.20 is 0.1.19 plus the macOS names fix.
+EARLIER_BENCH.update({(system, "0.1.20"): "0.1.19" for system in ("linux", "macos", "windows")})
+NO_INSTALL |= {(system, "0.1.20") for system in ("linux", "macos", "windows")}
 # Stalls and starved timers: their count and times.
 COUNTED = re.compile(r"^(.+): (\d+) times$")
 

@@ -1824,3 +1824,5 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 - 2026-12-05 R27.75 #189：ElyDoc 加“视图 > 阅读底色”（文档原色默认、浅绿、暖米黄、浅灰、自定义）。只改屏幕上的页面颜色：worker 换到 `ely.xcd` 的 `COLOR_SCHEME_ELY_READING`，以补丁 0227 让 `.uno:InvertBackground` 收 `#rrggbb` 设该方案的 DocColor；文件、打印、导出的 PDF 不变。存于 ElyDoc 的设置 `reading_color`，各窗口各标签都随。Table、Show、PDF 仍照文件原色。此前（2026-12-01）只回复不做，冻结前议题须全修的新规则下补做。
 - 2026-12-05（用户定）：单文件上限由 500 行改为 1000 行；`agents.md` 规则 5、`scripts/check.sh` 与 `tests/scripts/check-rules.sh` 同改
 - 2026-12-06（用户定）：0.1.19 只要三端全量基准，不要装后首开与 Windows 重启后首开（`tests/perf/baseline.py` 的 `NO_INSTALL`、`NO_REBOOT`），要在 4 小时内发布。同日先定 macOS 跳过全量基准，用户停掉占机的 Godot 后改回照跑。
+- 2026-12-06（Lead，用户定全程不问、取推荐项）：v0.1.19 标签所指的 2515780d 过不了 macOS 的 release-tests（16f857cd 把组合与分解的同名判为两名），不移标签，改发 0.1.20（e0ee1a40 修复加版本号）；0.1.19 留预发布、注明被 0.1.20 取代、不删。顾问 (c) 荐停下由用户定，未采纳（用户定不停下问）。0.1.20 沿用 0.1.19 的三端基准记录，不要装后首开与重启后首开（`tests/perf/baseline.py`）。
+- 2026-12-06（Lead，顾问 (c)）：推 `v*` 标签前，将打标签的提交须先在各发布端（macOS arm64、Rosetta 下 Intel、Windows、Linux）跑过 `release-tests.sh`，结果记在 90 下；标签所指的提交在某端必败时不移标签，另发下一版。
