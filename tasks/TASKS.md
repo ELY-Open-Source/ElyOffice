@@ -2243,6 +2243,7 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 第 3 轮（2026-12-06）FAIL，未解决：B 的回执已落、首块未到时在 B 上右击，同表回执以空的 `passed` 覆盖 `filling` 并设 `landed`（`view/lane.rs` 同表分支），B 的首块不再计时；测试只排在 B 回执之前。另立 R27.134 续修
 - [ ] R27.133 #200 引擎 tunnel 补齐 ureq 原支持的代理协议（`https://` 代理先建 TLS 再 CONNECT，SOCKS4/4A）；测各协议经代理刷新令牌与抓图
 - [ ] R27.134 #175 同表回执不动已起算的计时：`filling` 已有起点时保留；测 B 回执落地后、首块前右击 B 仍计 B 首块
+  - 做法：`https://` 代理由 `proxy::Link` 先以连接邮件服务器的同一 TlsConnector 建 TLS，再 CONNECT；网页路径把 TLS 会话移入阻塞的 `StreamOwned`（签入用系统信任）；SOCKS4 本地解析 IPv4，4A 交代理解析，用户名作 ID。同表回执在 `filling` 已有起点时保留并不设 `landed`。测：mail engine 373、ElyMail 190、LOK view 182 过；`tests/proxy.rs` 新测 https 代理登录 IMAP、签入以系统信任拒测试证书报 Tls、SOCKS4 与 4A 经代理登录和刷新令牌
 - [ ] R27.91 验收表与顾问 (d) 终审
 
 ## 工作清单 2026-12-04

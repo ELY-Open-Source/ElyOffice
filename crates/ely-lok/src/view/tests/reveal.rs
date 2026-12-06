@@ -645,6 +645,38 @@ fn a_same_part_ask_behind_a_switch_times_the_switch() {
     }));
 }
 
+/// A same-part ask after a switch landed keeps its timing.
+#[test]
+fn a_same_part_ask_after_a_switch_keeps_its_timing() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, cx| {
+        use super::super::lane::{Job, Landed};
+        let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
+        let side = geom.tile_pixels();
+        let tile = |generation| crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation };
+        view.landed = true;
+        let asked = std::time::Instant::now();
+        view.show_part(part + 1);
+        let switch = Ok(Some(Back::Sheet(part, part + 1)));
+        let at = super::super::lane::switched(Some(part + 1), &switch).then_some(asked);
+        view.take_landed(vec![Landed::Input(view.sent, false, at, (switch, None, Ok(None)))], cx);
+        let since = view.filling;
+        assert!(since.is_some() && !view.landed, "the switch is timed");
+        // Right click on the new tab before its first tile.
+        view.show_part(part + 1);
+        let stay = Ok(Some(Back::Sheet(part + 1, part + 1)));
+        view.take_landed(vec![Landed::Input(view.sent, false, None, (stay, None, Ok(None)))], cx);
+        assert!(view.filling == since && !view.landed, "the right click keeps the timing");
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile(view.generation)))], cx);
+        assert!(view.landed, "its tile marks landed");
+    }));
+}
+
 /// Re-showing at the same place resends visible.
 #[test]
 fn reshowing_at_the_same_place_resends_visible() {

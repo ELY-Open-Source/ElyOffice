@@ -328,10 +328,15 @@ impl LokView {
                         (Some((_, since)), Some(_)) => {
                             (self.filling, self.landed, self.switching, self.passed) = (Some(since), false, None, None);
                         }
-                        // The last ask stayed: time the switch before it.
+                        // Stayed: time a displaced switch; a miss times nothing.
                         (Some(_), None) => {
-                            let at = self.passed.take();
-                            (self.filling, self.landed, self.switching) = (at, at.is_none(), None);
+                            let missed = matches!(&outcome.0, Ok(Some(Back::Shown(shown) | Back::Sheet(_, shown))) if *shown != self.part);
+                            match self.passed.take() {
+                                Some(at) => (self.filling, self.landed) = (Some(at), false),
+                                None if missed => (self.filling, self.landed) = (None, true),
+                                None => {}
+                            }
+                            self.switching = None;
                         }
                         (None, Some(_)) => self.landed = false,
                         (None, None) => {}

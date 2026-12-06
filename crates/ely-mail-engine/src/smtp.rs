@@ -37,7 +37,7 @@ pub struct Smtp {
 
 impl Smtp {
     pub async fn connect(server: &Server, login: &Login, tls: &TlsConnector) -> Result<Self> {
-        let tcp = net::tcp(server).await?;
+        let tcp = net::tcp(server, tls).await?;
         let mut client = match server.security {
             Security::Tls => {
                 let mut client = smtp(net::tls(tcp, server, tls).await?);

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ely_mail_engine::{Error, Imap, ProxyFault, Result, Secret, Security, Smtp, fetch, oauth};
-use fake::{certs, expect, login, send, serve};
+use fake::{Certs, certs, expect, login, send, serve};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt, copy_bidirectional},
     net::{TcpListener, TcpStream},
@@ -59,6 +59,69 @@ async fn http_proxy_on(address: &str, answer: &'static str) -> (u16, Asked) {
     (port, asked)
 }
 
+/// A CONNECT proxy behind TLS with the test certificate.
+async fn tls_proxy(certs: &Certs) -> (u16, Asked) {
+    let (listener, port) = listen().await;
+    let asked = Asked::default();
+    let seen = asked.clone();
+    let acceptor = certs.acceptor.clone();
+    tokio::spawn(async move {
+        loop {
+            let (tcp, _) = listener.accept().await.unwrap();
+            let Ok(mut client) = acceptor.accept(tcp).await else { continue };
+            let mut head = Vec::new();
+            while !head.ends_with(b"\r\n\r\n") {
+                head.push(client.read_u8().await.unwrap());
+            }
+            let line = String::from_utf8(head).unwrap().lines().next().unwrap().to_owned();
+            let target = line.split(' ').nth(1).unwrap().to_owned();
+            seen.lock().unwrap().push(line);
+            client.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n").await.unwrap();
+            let mut server = TcpStream::connect(target).await.unwrap();
+            tokio::spawn(async move { copy_bidirectional(&mut client, &mut server).await });
+        }
+    });
+    (port, asked)
+}
+
+/// Bytes up to a zero.
+async fn until_zero(client: &mut TcpStream) -> String {
+    let mut text = Vec::new();
+    loop {
+        match client.read_u8().await.unwrap() {
+            0 => return String::from_utf8(text).unwrap(),
+            byte => text.push(byte),
+        }
+    }
+}
+
+/// A SOCKS4 proxy, taking 4A names; keeps "user target".
+async fn socks4_proxy() -> (u16, Asked) {
+    let (listener, port) = listen().await;
+    let asked = Asked::default();
+    let seen = asked.clone();
+    tokio::spawn(async move {
+        loop {
+            let (mut client, _) = listener.accept().await.unwrap();
+            let mut ask = [0u8; 8];
+            client.read_exact(&mut ask).await.unwrap();
+            assert_eq!(ask[..2], [4, 1], "a SOCKS4 CONNECT");
+            let port = u16::from_be_bytes([ask[2], ask[3]]);
+            let user = until_zero(&mut client).await;
+            let host = match ask[4..7] {
+                [0, 0, 0] => until_zero(&mut client).await,
+                _ => std::net::Ipv4Addr::new(ask[4], ask[5], ask[6], ask[7]).to_string(),
+            };
+            let target = format!("{host}:{port}");
+            seen.lock().unwrap().push(format!("{user} {target}"));
+            client.write_all(&[0, 0x5A, 0, 0, 0, 0, 0, 0]).await.unwrap();
+            let mut server = TcpStream::connect(target).await.unwrap();
+            tokio::spawn(async move { copy_bidirectional(&mut client, &mut server).await });
+        }
+    });
+    (port, asked)
+}
+
 async fn field(client: &mut TcpStream) -> String {
     let length = client.read_u8().await.unwrap() as usize;
     let mut text = vec![0u8; length];
@@ -105,9 +168,13 @@ async fn socks_proxy(login: bool) -> (u16, Asked) {
 
 /// One IMAP login and logout; the server's port.
 async fn log_in() -> (u16, Result<()>) {
-    let certs = certs();
+    log_in_trusting(&certs()).await
+}
+
+/// As `log_in`, trusting `certs` for server and proxy.
+async fn log_in_trusting(certs: &Certs) -> (u16, Result<()>) {
     let (server, _) = serve(
-        &certs,
+        certs,
         Security::Tls,
         vec![
             send("* OK ready\n"),
@@ -268,6 +335,31 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let port = ProxyFault::Port { from: "ALL_PROXY".into(), address: "http://127.0.0.1:65536".into() };
     assert!(matches!(&err, Error::Proxy(fault) if *fault == port), "{err}");
     assert!(matches!(log_in().await.1.unwrap_err(), Error::Proxy(fault) if fault == port));
+
+    // An https:// proxy: TLS first, checked as the server is.
+    let certs = certs();
+    let (port, asked) = tls_proxy(&certs).await;
+    named(&format!("https://127.0.0.1:{port}"), None);
+    let (server, logged) = log_in_trusting(&certs).await;
+    logged.unwrap();
+    assert_eq!(*asked.lock().unwrap(), [format!("CONNECT 127.0.0.1:{server} HTTP/1.1")]);
+    // Sign-in checks it with the system's trust, refusing the test one.
+    let token = web_server(ok("application/json", json)).await;
+    let err = oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.err().unwrap();
+    assert!(matches!(&err, Error::Tls(_)), "{err}");
+
+    // SOCKS4 sends the address; 4A lets the proxy resolve.
+    let (port, asked) = socks4_proxy().await;
+    named(&format!("socks4://ann@127.0.0.1:{port}"), None);
+    let (server, logged) = log_in().await;
+    logged.unwrap();
+    let token = web_server(ok("application/json", json)).await;
+    oauth::refresh(&provider(format!("http://127.0.0.1:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(*asked.lock().unwrap(), [format!("ann 127.0.0.1:{server}"), format!("ann 127.0.0.1:{token}")]);
+    named(&format!("socks4a://127.0.0.1:{port}"), None);
+    let token = web_server(ok("application/json", json)).await;
+    oauth::refresh(&provider(format!("http://localhost:{token}/token")), "r-1").await.unwrap();
+    assert_eq!(asked.lock().unwrap()[2], format!(" localhost:{token}"));
 
     // A machine without IPv6 cannot dial a proxy at [::1].
     match std::net::TcpListener::bind("[::1]:0") {

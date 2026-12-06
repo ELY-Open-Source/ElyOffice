@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use tokio::net::TcpStream;
 use tokio_rustls::{TlsConnector, client::TlsStream};
 
-use crate::{Error, Result};
+use crate::{Error, Result, proxy::Link};
 
-pub(crate) type Stream = TlsStream<TcpStream>;
+pub(crate) type Stream = TlsStream<Link>;
 
 const WAIT: Duration = Duration::from_secs(60);
 
@@ -64,13 +64,15 @@ pub(crate) async fn within<T>(step: Stage, work: impl Future<Output = T>) -> Res
         .map_err(|_| Error::Timeout(step))
 }
 
-pub(crate) async fn tcp(server: &Server) -> Result<TcpStream> {
+pub(crate) async fn tcp(server: &Server, tls: &TlsConnector) -> Result<Link> {
     let host = server.host.as_str();
     let stream = match crate::proxy::for_host(host)? {
-        Some(route) => within(Stage::ConnectingThroughProxy, crate::proxy::tunnel(&route, host, server.port)).await??,
-        None => within(Stage::Connecting, TcpStream::connect((host, server.port)))
-            .await?
-            .map_err(Error::Connect)?,
+        Some(route) => within(Stage::ConnectingThroughProxy, crate::proxy::tunnel(&route, host, server.port, tls)).await??,
+        None => Link::Plain(
+            within(Stage::Connecting, TcpStream::connect((host, server.port)))
+                .await?
+                .map_err(Error::Connect)?,
+        ),
     };
     log::info!("mail: connected to {}:{}", server.host, server.port);
     Ok(stream)
@@ -82,7 +84,7 @@ pub(crate) fn dropped(err: &std::io::Error) -> bool {
     matches!(err.kind(), UnexpectedEof | ConnectionReset | ConnectionAborted)
 }
 
-pub(crate) async fn tls(tcp: TcpStream, server: &Server, tls: &TlsConnector) -> Result<Stream> {
+pub(crate) async fn tls(tcp: Link, server: &Server, tls: &TlsConnector) -> Result<Stream> {
     let name = ServerName::try_from(server.host.clone())
         .map_err(|err| Error::Tls(format!("{}: {err}", server.host)))?;
     let stream = within(Stage::StartingTls, tls.connect(name, tcp))

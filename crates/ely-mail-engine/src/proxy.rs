@@ -1,6 +1,5 @@
 //! The proxy the system names, for mail and web (#35).
 
-#[cfg(any(windows, test))]
 use std::io;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -8,9 +7,11 @@ use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::TcpStream,
 };
+use rustls::pki_types::ServerName;
+use tokio_rustls::{TlsConnector, client::TlsStream};
 use ureq::{Proxy, ProxyProtocol, http::Uri};
 
-use crate::{Error, ProxyFault, Result};
+use crate::{Error, ProxyFault, Result, Stage};
 
 /// Proxy variables, read in curl's order.
 const NAMED: [&str; 6] = ["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
@@ -289,17 +290,45 @@ fn scutil(text: &str) -> Result<Option<Named>> {
 }
 
 /// A stream to `host:port` through the route's proxy.
-pub(crate) async fn tunnel(route: &Route, host: &str, port: u16) -> Result<TcpStream> {
+pub(crate) async fn tunnel(route: &Route, host: &str, port: u16, tls: &TlsConnector) -> Result<Link> {
     let proxy = &route.proxy;
-    let mut stream = TcpStream::connect((socket_host(proxy), proxy.port())).await.map_err(Error::Connect)?;
+    let tcp = TcpStream::connect((socket_host(proxy), proxy.port())).await.map_err(Error::Connect)?;
+    let mut stream = match proxy.protocol() {
+        ProxyProtocol::Https => Link::Secured(Box::new(secured(tcp, proxy, tls).await?)),
+        _ => Link::Plain(tcp),
+    };
     let login = route.login.as_ref().map(|(user, password)| (user.as_str(), password.as_str()));
     let opened = match proxy.protocol() {
-        ProxyProtocol::Http => connect(&mut stream, login, host, port).await,
+        ProxyProtocol::Http | ProxyProtocol::Https => connect(&mut stream, login, host, port).await,
+        ProxyProtocol::Socks4 => socks4(&mut stream, login, Some(v4(host, port).await?), host, port).await,
+        ProxyProtocol::Socks4A => socks4(&mut stream, login, None, host, port).await,
         ProxyProtocol::Socks5 | ProxyProtocol::Socks5h => socks5(&mut stream, login, host, port).await,
         other => Err(Error::Proxy(ProxyFault::Unsupported(format!("{other:?}")))),
     };
     opened?;
     Ok(stream)
+}
+
+/// TLS to an https:// proxy, checked as the mail server is.
+async fn secured(tcp: TcpStream, proxy: &Proxy, tls: &TlsConnector) -> Result<TlsStream<TcpStream>> {
+    let host = socket_host(proxy).to_owned();
+    let name = ServerName::try_from(host.clone()).map_err(|err| Error::Tls(format!("{host}: {err}")))?;
+    tls.connect(name, tcp).await.map_err(|err| match crate::net::dropped(&err) {
+        true => Error::Closed(Stage::ConnectingThroughProxy),
+        false => Error::Tls(err.to_string()),
+    })
+}
+
+/// SOCKS4 takes an IPv4 address, resolved here.
+async fn v4(host: &str, port: u16) -> Result<[u8; 4]> {
+    let found = tokio::net::lookup_host((host, port)).await.map_err(Error::Connect)?;
+    found
+        .filter_map(|address| match address.ip() {
+            std::net::IpAddr::V4(ip) => Some(ip.octets()),
+            std::net::IpAddr::V6(_) => None,
+        })
+        .next()
+        .ok_or_else(|| Error::Connect(io::Error::new(io::ErrorKind::AddrNotAvailable, format!("{host}: no IPv4 address"))))
 }
 
 /// Sockets take an IPv6 literal without brackets.
@@ -308,7 +337,7 @@ fn socket_host(proxy: &Proxy) -> &str {
 }
 
 /// HTTP CONNECT; byte by byte, leaving the server's bytes unread.
-async fn connect(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
+async fn connect(stream: &mut Link, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
     let target = authority(host, port);
     let mut ask = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n");
     if let Some((user, password)) = login {
@@ -336,7 +365,7 @@ async fn connect(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str
 }
 
 /// RFC 1928, with RFC 1929's password when given.
-async fn socks5(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
+async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
     let methods: &[u8] = if login.is_some() { &[0, 2] } else { &[0] };
     stream.write_all(&[&[5, methods.len() as u8], methods].concat()).await.map_err(Error::Connect)?;
     let mut chosen = [0u8; 2];
@@ -376,6 +405,23 @@ async fn socks5(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str,
     Ok(())
 }
 
+/// SOCKS4, or 4A when no address is given; the user is the ID.
+async fn socks4(stream: &mut Link, login: Option<(&str, &str)>, ip: Option<[u8; 4]>, host: &str, port: u16) -> Result<()> {
+    let user = short(login.map_or("", |(user, _)| user))?;
+    let mut ask = [&[4, 1][..], &port.to_be_bytes(), &ip.unwrap_or([0, 0, 0, 1]), user, &[0]].concat();
+    if ip.is_none() {
+        ask.extend_from_slice(short(host)?);
+        ask.push(0);
+    }
+    stream.write_all(&ask).await.map_err(Error::Connect)?;
+    let mut reply = [0u8; 8];
+    stream.read_exact(&mut reply).await.map_err(Error::Connect)?;
+    match reply[1] {
+        0x5A => Ok(()),
+        code => Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS4 {code:#x}"), again: false })),
+    }
+}
+
 /// SOCKS fields carry at most 255 bytes.
 fn short(text: &str) -> Result<&[u8]> {
     match text.len() <= 255 {
@@ -384,7 +430,10 @@ fn short(text: &str) -> Result<&[u8]> {
     }
 }
 
+mod link;
 mod web;
+
+pub(crate) use link::Link;
 
 pub(crate) use web::{agent, fault};
 

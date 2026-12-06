@@ -17,7 +17,7 @@ pub struct Pop {
 
 impl Pop {
     pub async fn connect(server: &Server, login: &Login, tls: &TlsConnector) -> Result<Self> {
-        let tcp = net::tcp(server).await?;
+        let tcp = net::tcp(server, tls).await?;
         let stream = match server.security {
             Security::Tls => net::tls(tcp, server, tls).await?,
             Security::StartTls => {

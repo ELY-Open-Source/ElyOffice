@@ -2,7 +2,7 @@
 
 use std::{
     fmt,
-    io::{self, Read as _, Write as _},
+    io::{self, Read, Write},
     net::TcpStream,
     sync::Arc,
 };
@@ -20,7 +20,9 @@ use ureq::{
     },
 };
 
-use super::Route;
+use rustls::{ClientConnection, StreamOwned};
+
+use super::{Link, Route};
 use crate::{Error, Result, Stage};
 
 /// An agent whose proxy, per request, is the engine's tunnel.
@@ -71,8 +73,49 @@ impl Connector<()> for Tunneled {
 /// A tunneled socket, one request long.
 #[derive(Debug)]
 pub(crate) struct Tunnel {
-    stream: TcpStream,
+    stream: Wire,
     buffers: LazyBuffers,
+}
+
+/// The tunnel, blocking; TLS stays for an https:// proxy.
+#[derive(Debug)]
+enum Wire {
+    Plain(TcpStream),
+    Secured(Box<StreamOwned<ClientConnection, TcpStream>>),
+}
+
+impl Wire {
+    fn socket(&self) -> &TcpStream {
+        match self {
+            Wire::Plain(stream) => stream,
+            Wire::Secured(stream) => &stream.sock,
+        }
+    }
+}
+
+impl Read for Wire {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Wire::Plain(stream) => stream.read(buf),
+            Wire::Secured(stream) => stream.read(buf),
+        }
+    }
+}
+
+impl Write for Wire {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            Wire::Plain(stream) => stream.write(buf),
+            Wire::Secured(stream) => stream.write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Wire::Plain(stream) => stream.flush(),
+            Wire::Secured(stream) => stream.flush(),
+        }
+    }
 }
 
 /// A socket timeout as ureq's own timeout.
@@ -89,12 +132,13 @@ impl Transport for Tunnel {
     }
 
     fn transmit_output(&mut self, amount: usize, timeout: NextTimeout) -> std::result::Result<(), ureq::Error> {
-        self.stream.set_write_timeout(timeout.not_zero().map(|after| *after))?;
-        self.stream.write_all(&self.buffers.output()[..amount]).map_err(|err| timed(err, timeout))
+        self.stream.socket().set_write_timeout(timeout.not_zero().map(|after| *after))?;
+        self.stream.write_all(&self.buffers.output()[..amount]).map_err(|err| timed(err, timeout))?;
+        self.stream.flush().map_err(|err| timed(err, timeout))
     }
 
     fn await_input(&mut self, timeout: NextTimeout) -> std::result::Result<bool, ureq::Error> {
-        self.stream.set_read_timeout(timeout.not_zero().map(|after| *after))?;
+        self.stream.socket().set_read_timeout(timeout.not_zero().map(|after| *after))?;
         let amount = self.stream.read(self.buffers.input_append_buf()).map_err(|err| timed(err, timeout))?;
         self.buffers.input_appended(amount);
         Ok(amount > 0)
@@ -107,15 +151,24 @@ impl Transport for Tunnel {
 }
 
 /// The tunnel on its own runtime; ureq blocks.
-fn opened(route: &Route, host: &str, port: u16) -> Result<TcpStream> {
+fn opened(route: &Route, host: &str, port: u16) -> Result<Wire> {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
                 let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(Error::Connect)?;
-                let stream = runtime.block_on(crate::net::within(Stage::ConnectingThroughProxy, super::tunnel(route, host, port)))??;
-                let stream = stream.into_std().map_err(Error::Connect)?;
-                stream.set_nonblocking(false).map_err(Error::Connect)?;
-                Ok(stream)
+                let link = runtime.block_on(crate::net::within(Stage::ConnectingThroughProxy, super::tunnel(route, host, port, &crate::net::system_tls()?)))??;
+                let blocking = |tcp: tokio::net::TcpStream| -> Result<TcpStream> {
+                    let tcp = tcp.into_std().map_err(Error::Connect)?;
+                    tcp.set_nonblocking(false).map_err(Error::Connect)?;
+                    Ok(tcp)
+                };
+                Ok(match link {
+                    Link::Plain(tcp) => Wire::Plain(blocking(tcp)?),
+                    Link::Secured(tls) => {
+                        let (tcp, session) = tls.into_inner();
+                        Wire::Secured(Box::new(StreamOwned::new(session, blocking(tcp)?)))
+                    }
+                })
             })
             .join()
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic))

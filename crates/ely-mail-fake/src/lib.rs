@@ -53,7 +53,8 @@ trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 
 pub struct Certs {
-    acceptor: TlsAcceptor,
+    /// Serves this test certificate; a TLS proxy uses it too.
+    pub acceptor: TlsAcceptor,
     /// Trusts only this test certificate.
     pub trusted: TlsConnector,
 }
