@@ -29,7 +29,7 @@ use crate::{Error, Result, Stage};
 
 /// An agent whose proxy, per request, is the engine's tunnel.
 pub(crate) fn agent(config: ConfigBuilder<AgentScope>) -> Result<Agent> {
-    // ureq reads no proxy of its own; the engine alone decides.
+    // Only the engine picks the proxy, never ureq.
     let config = config.proxy(None).build();
     Ok(match super::current()? {
         None => config.into(),

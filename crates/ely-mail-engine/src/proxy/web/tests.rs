@@ -16,7 +16,7 @@ async fn head(stream: &mut (impl tokio::io::AsyncRead + Unpin)) -> String {
     String::from_utf8(head).unwrap()
 }
 
-/// A web server giving `reply` once, after the ask and its body.
+/// A server answering `reply` once, after reading the ask..
 async fn web_server(reply: &'static str) -> u16 {
     let web = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = web.local_addr().unwrap().port();
