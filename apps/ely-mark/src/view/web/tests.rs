@@ -37,6 +37,8 @@ fn server() -> (String, Arc<AtomicUsize>) {
             while reader.read_line(&mut line).expect("a header") > 2 {
                 line.clear();
             }
+            // Counted before the reply: the client may finish first.
+            count.fetch_add(1, Ordering::SeqCst);
             let picture = first.contains("/a.png ") || first.contains("/b.png ");
             let (kind, body) = match picture {
                 true => ("image/png", png.clone()),
@@ -49,7 +51,6 @@ fn server() -> (String, Arc<AtomicUsize>) {
             let mut stream = stream;
             stream.write_all(head.as_bytes()).expect("a head");
             stream.write_all(&body).expect("a body");
-            count.fetch_add(1, Ordering::SeqCst);
         }
     });
     (format!("http://127.0.0.1:{port}"), served)
