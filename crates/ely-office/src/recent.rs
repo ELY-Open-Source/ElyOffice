@@ -214,7 +214,7 @@ fn spelled(path: &Path) -> io::Result<PathBuf> {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "a recent file needs a folder and a name"));
     };
     // The name stays: its suffix chooses how it opens.
-    Ok(dunce::canonicalize(folder)?.join(name))
+    Ok(ely_files::real_path(folder)?.join(name))
 }
 
 #[cfg(test)]

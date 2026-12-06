@@ -9,14 +9,16 @@ use crate::{Engine, Tab};
 
 /// The file a path names, links resolved.
 pub(super) fn identity(path: &Path) -> io::Result<PathBuf> {
-    let real = match std::fs::canonicalize(path) {
+    let real = match std::fs::canonicalize(path).or_else(|_| ely_files::real_path(path)) {
         Ok(real) => real,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             let parent = path.parent().unwrap_or(Path::new("."));
             let name = path
                 .file_name()
                 .ok_or_else(|| io::Error::other("no file name"))?;
-            std::fs::canonicalize(parent)?.join(name)
+            std::fs::canonicalize(parent)
+                .or_else(|_| ely_files::real_path(parent))?
+                .join(name)
         }
         Err(error) => return Err(error),
     };

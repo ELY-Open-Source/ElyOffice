@@ -14,7 +14,7 @@ mod turns;
 
 pub use crash::{Crash, Marker, alive};
 pub use key::{Backend, RecoveryKey};
-pub use names::same_name;
+pub use names::{real_path, same_name};
 pub use policy::{Action, DEBOUNCE, Policy, PolicyEngine};
 pub use recovery::{Recovery, RecoveryPoint, TooBig, restore_copy};
 pub use rename::rename_new;

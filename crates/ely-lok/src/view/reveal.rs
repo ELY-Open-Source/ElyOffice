@@ -121,6 +121,11 @@ impl LokView {
         if let Some(old) = self.tiles.insert(key, TileEntry { image, stale: false }) {
             self.retired.push(old.image);
         }
+        // Only a tile that passed generation and shows counts.
+        if let Some(since) = self.filling.filter(|_| !self.landed && self.on_screen.contains(&key)) {
+            self.landed = true;
+            log::debug!("lok: first tile after the move in {} ms", since.elapsed().as_millis());
+        }
         self.reveal_if_whole();
     }
 

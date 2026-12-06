@@ -19,7 +19,7 @@ pub(crate) const RETRY: Duration = Duration::from_secs(30);
 
 /// Puts `path` first; drops `old` once gone. Off the window.
 pub(crate) fn record(file: &Path, path: &Path, old: Option<PathBuf>) -> io::Result<(PathBuf, Option<Vec<PathBuf>>)> {
-    let real = dunce::canonicalize(path)?;
+    let real = ely_files::real_path(path)?;
     if old.as_ref() == Some(&real) {
         return Ok((real, None));
     }
@@ -56,7 +56,7 @@ impl Desk {
             let files = cx
                 .background_executor()
                 .spawn(async move {
-                    let real = dunce::canonicalize(&listed)?;
+                    let real = ely_files::real_path(&listed)?;
                     Ok::<_, std::io::Error>((markdown_under(&real)?, real))
                 })
                 .await;
@@ -94,7 +94,7 @@ impl Desk {
     pub fn remember(&mut self, path: &Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
         // One spelling per file: its real path.
-        self.change_recent(move |file| ely_files::recent::remember(file, &dunce::canonicalize(&path)?), cx);
+        self.change_recent(move |file| ely_files::recent::remember(file, &ely_files::real_path(&path)?), cx);
     }
 
     /// Changes the list off the window, in the order asked.

@@ -96,7 +96,7 @@ impl Keeping {
                 Marker::Clean | Marker::Discarded => None,
             };
             if let Some(path) = &kept.path {
-                match dunce::canonicalize(path) {
+                match ely_files::real_path(path) {
                     // The file reopens as it is on disk.
                     Ok(real) => waiting.push(Waiting {
                         kept: Kept {
@@ -220,7 +220,7 @@ impl Desk {
         let real = tab
             .session
             .path()
-            .and_then(|path| dunce::canonicalize(path).ok());
+            .and_then(|path| ely_files::real_path(path).ok());
         let Some(Waiting {
             kept, text: back, ..
         }) = self.keeping.take(real.as_ref(), id)

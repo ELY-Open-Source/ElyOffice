@@ -498,3 +498,49 @@ fn an_input_landing_before_its_batch_repaints_and_reports_once_its_tiles_land() 
     landed(&cx, &view);
     assert!(notified.get() > 0 && reported.get() > 0, "the landed tile repaints and reports: {notified:?} {reported:?}");
 }
+
+/// Stale tiles never end the move timer.
+#[test]
+fn a_stale_tile_does_not_mark_the_move_landed() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, cx| {
+        let key = view.on_screen[0];
+        let geom = view.geom;
+        let side = geom.tile_pixels();
+        let pixels = vec![255u8; (side * side * 4) as usize];
+        view.invalidate(cx);
+        view.generation += 1;
+        view.filling = Some(std::time::Instant::now());
+        view.landed = false;
+        let stale = crate::Tile { pixels: pixels.clone(), generation: view.generation - 1 };
+        view.take_landed(vec![super::super::lane::Landed::Tile(super::super::lane::Job { key, geom }, Ok(stale))], cx);
+        assert!(!view.landed, "a late tile from the old sheet must not mark landed");
+        let fresh = crate::Tile { pixels, generation: view.generation };
+        view.take_landed(vec![super::super::lane::Landed::Tile(super::super::lane::Job { key, geom }, Ok(fresh))], cx);
+        assert!(view.landed, "a fresh on-screen tile marks landed");
+    }));
+}
+
+/// Re-showing at the same place resends visible.
+#[test]
+fn reshowing_at_the_same_place_resends_visible() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, _| {
+        let before = view.sent;
+        view.hide();
+        assert!(view.shown.is_none(), "hiding clears the shown area");
+        view.prepare(bounds);
+        assert!(view.shown.is_some(), "reshowing records the visible area");
+        assert_eq!(view.sent, before + 1, "reshowing sends one eager visible area");
+    }));
+}

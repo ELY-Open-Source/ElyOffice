@@ -40,6 +40,49 @@ pub(crate) fn file_id(path: &Path) -> io::Result<Option<(u64, u64)>> {
 }
 
 #[cfg(windows)]
+fn unsupported_file_id(error: &io::Error) -> bool {
+    use windows_sys::Win32::Foundation::{
+        ERROR_GEN_FAILURE, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+    };
+    matches!(
+        error.raw_os_error().map(|code| code as u32),
+        Some(
+            ERROR_INVALID_FUNCTION
+                | ERROR_NOT_SUPPORTED
+                | ERROR_INVALID_PARAMETER
+                | ERROR_GEN_FAILURE
+        )
+    )
+}
+
+#[cfg(windows)]
+fn finish_file_id(
+    failed: Option<io::Error>,
+    volume: u32,
+    high: u32,
+    low: u32,
+    path: &Path,
+) -> io::Result<Option<(u64, u64)>> {
+    if let Some(error) = failed {
+        if unsupported_file_id(&error) {
+            log::info!(
+                "files: file id unsupported, os error {:?}, on a {}",
+                error.raw_os_error(),
+                crate::volume_kind(path)
+            );
+            return Ok(None);
+        }
+        return Err(error);
+    }
+    let index = ((high as u64) << 32) | low as u64;
+    // Zero index means the drive gives no identity.
+    if index == 0 {
+        return Ok(None);
+    }
+    Ok(Some((volume as u64, index)))
+}
+
+#[cfg(windows)]
 pub(crate) fn file_id(path: &Path) -> io::Result<Option<(u64, u64)>> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
@@ -60,20 +103,23 @@ pub(crate) fn file_id(path: &Path) -> io::Result<Option<(u64, u64)>> {
         )
     };
     if handle == INVALID_HANDLE_VALUE {
-        return Err(io::Error::last_os_error());
+        let error = io::Error::last_os_error();
+        if unsupported_file_id(&error) && std::fs::metadata(path).is_ok() {
+            log::info!(
+                "files: file id handle unsupported, os error {:?}, on a {}",
+                error.raw_os_error(),
+                crate::volume_kind(path)
+            );
+            return Ok(None);
+        }
+        return Err(error);
     }
     let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
     let ok = unsafe { GetFileInformationByHandle(handle, &mut info) };
     // Read before CloseHandle can overwrite it.
     let failed = (ok == 0).then(io::Error::last_os_error);
     unsafe { CloseHandle(handle) };
-    if let Some(error) = failed {
-        return Err(error);
-    }
-    Ok(Some((
-        info.dwVolumeSerialNumber as u64,
-        ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64,
-    )))
+    finish_file_id(failed, info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow, path)
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -99,7 +145,7 @@ impl Sessions {
             }
         };
         Ok(Key {
-            canonical: dunce::canonicalize(path).map_err(said("the real path"))?,
+            canonical: crate::real_path(path).map_err(said("the real path"))?,
             id: file_id(path).map_err(said("the file id"))?,
         })
     }
@@ -107,6 +153,10 @@ impl Sessions {
     /// A match by path, identity, or a moved file's.
     fn matches(have: &Path, had: Option<FileId>, key: &Key) -> io::Result<bool> {
         if *have == key.canonical {
+            return Ok(true);
+        }
+        // Drives without file ids still match case variants.
+        if key.id.is_none() && crate::same_name(have, &key.canonical)? {
             return Ok(true);
         }
         match file_id(have) {
@@ -301,5 +351,25 @@ mod tests {
         sessions.track(id, Sessions::key(&a).expect("the key")).expect("compares").expect("tracks");
         std::fs::rename(&a, &b).expect("renames");
         assert_eq!(sessions.open(&b, false).expect("opens"), Open::Focus(id));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn virtual_drive_file_ids_degrade_without_colliding() {
+        use std::{io, path::Path};
+        let probe = Path::new("X:\\docs\\a.pdf");
+        // Unsupported OS codes yield None instead of failing open.
+        for code in [1, 31, 50, 87] {
+            let err = Some(io::Error::from_raw_os_error(code));
+            assert_eq!(super::finish_file_id(err, 0, 0, 0, probe).expect("none"), None, "code {code}");
+        }
+        // Zero-filled file indices yield None so files never collide.
+        assert_eq!(super::finish_file_id(None, 0, 0, 0, probe).expect("zero"), None);
+        assert_eq!(super::finish_file_id(None, 7, 0, 0, probe).expect("zero index"), None);
+        // Real non-zero indices are kept.
+        assert_eq!(super::finish_file_id(None, 7, 1, 2, probe).expect("real"), Some((7, (1u64 << 32) | 2)));
+        // Permission denied fails loud.
+        let denied = super::finish_file_id(Some(io::Error::from_raw_os_error(5)), 0, 0, 0, probe);
+        assert_eq!(denied.expect_err("denied").raw_os_error(), Some(5));
     }
 }

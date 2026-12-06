@@ -1,6 +1,77 @@
 //! File names compared as their folder compares them (§6.1).
 
-use std::{ffi::OsStr, io, path::Path};
+use std::{
+    ffi::OsStr,
+    io,
+    path::{Path, PathBuf},
+};
+
+/// Real path; virtual drives without final-path keep absolute.
+pub fn real_path(path: &Path) -> io::Result<PathBuf> {
+    #[cfg(windows)]
+    {
+        real_path_with(path, |path| dunce::canonicalize(path), |path| std::fs::metadata(path).map(|_| ()))
+    }
+    #[cfg(not(windows))]
+    {
+        dunce::canonicalize(path)
+    }
+}
+
+#[cfg(windows)]
+fn unsupported_final_path(error: &io::Error) -> bool {
+    use windows_sys::Win32::Foundation::{
+        ERROR_BAD_NET_NAME, ERROR_BAD_NETPATH, ERROR_FILE_NOT_FOUND, ERROR_GEN_FAILURE,
+        ERROR_INVALID_FUNCTION, ERROR_INVALID_NAME, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+        ERROR_PATH_NOT_FOUND,
+    };
+    matches!(
+        error.raw_os_error().map(|code| code as u32),
+        Some(
+            ERROR_INVALID_FUNCTION
+                | ERROR_FILE_NOT_FOUND
+                | ERROR_PATH_NOT_FOUND
+                | ERROR_GEN_FAILURE
+                | ERROR_NOT_SUPPORTED
+                | ERROR_BAD_NETPATH
+                | ERROR_BAD_NET_NAME
+                | ERROR_INVALID_PARAMETER
+                | ERROR_INVALID_NAME
+        )
+    )
+}
+
+#[cfg(windows)]
+fn uppercase_drive(path: PathBuf) -> PathBuf {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if wide.len() >= 2 && wide[1] == u16::from(b':') && (u16::from(b'a')..=u16::from(b'z')).contains(&wide[0]) {
+        wide[0] -= u16::from(b'a' - b'A');
+        return PathBuf::from(std::ffi::OsString::from_wide(&wide));
+    }
+    path
+}
+
+#[cfg(windows)]
+fn real_path_with(
+    path: &Path,
+    canonicalize: impl FnOnce(&Path) -> io::Result<PathBuf>,
+    exists: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<PathBuf> {
+    match canonicalize(path) {
+        Ok(real) => Ok(real),
+        Err(error) if unsupported_final_path(&error) && exists(path).is_ok() => {
+            log::info!(
+                "files: real path unsupported, os error {:?}, on a {}",
+                error.raw_os_error(),
+                crate::volume_kind(path)
+            );
+            let full = std::path::absolute(path)?;
+            Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
+        }
+        Err(error) => Err(error),
+    }
+}
 
 /// Whether resolved `a` and `b` name one entry.
 pub fn same_name(a: &Path, b: &Path) -> io::Result<bool> {
@@ -194,6 +265,33 @@ mod tests {
         assert!(!same_name(&lower, &folder.join("x").join("B.md")).expect("compares"));
         // Two Save As targets, neither written yet.
         assert_eq!(crate::same_file(&lower, &upper).expect("compares"), folds);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn real_path_keeps_absolute_when_final_path_is_unsupported() {
+        use std::io;
+        use std::path::{Path, PathBuf};
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let file = dir.path().join("report.pdf");
+        std::fs::write(&file, b"%PDF").expect("a file");
+        let fail = |code| move |_: &Path| Err(io::Error::from_raw_os_error(code));
+        // Virtual drives fail final-path while metadata succeeds.
+        for code in [1, 3, 50, 87] {
+            let got = super::real_path_with(&file, fail(code), |_| Ok(())).expect("fallback");
+            let want = super::uppercase_drive(dunce::simplified(&std::path::absolute(&file).expect("abs")).to_path_buf());
+            assert_eq!(got, want, "code {code}");
+        }
+        // Lowercase drive letters normalize to match canonicalize.
+        let lower = PathBuf::from(format!("c:{}", file.to_string_lossy().get(2..).unwrap_or("")));
+        let got = super::real_path_with(&lower, fail(1), |_| Ok(())).expect("uppercase drive");
+        assert!(got.to_string_lossy().starts_with("C:"), "{got:?}");
+        // Missing files still fail loud.
+        let missing = super::real_path_with(&file, fail(3), |_| Err(io::Error::from_raw_os_error(3)));
+        assert_eq!(missing.expect_err("missing").raw_os_error(), Some(3));
+        // Permission denied never falls back.
+        let denied = super::real_path_with(&file, fail(5), |_| Ok(()));
+        assert_eq!(denied.expect_err("denied").raw_os_error(), Some(5));
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]

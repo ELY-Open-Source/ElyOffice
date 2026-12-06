@@ -116,6 +116,72 @@ fn run_one(held: &mut Worker, doc: &Doc, (seq, input, sent): (u64, Input, Instan
     Landed::Input(seq, edits, switched, outcome)
 }
 
+/// Runs coalesced inputs, holding any trailing scroll in `slot`.
+fn run_batch<S, O>(
+    state: &mut S,
+    batch: Vec<(u64, Input, Instant)>,
+    slot: &mut Option<(u64, Input, Instant)>,
+    mut run: impl FnMut(&mut S, (u64, Input, Instant)) -> O,
+    mut send: impl FnMut(O) -> bool,
+) -> bool {
+    let mut full = Vec::with_capacity(batch.len() + usize::from(slot.is_some()));
+    if let Some(waiting) = slot.take() {
+        full.push(waiting);
+    }
+    full.extend(batch);
+    for item in coalesce(full) {
+        if matches!(item.1, Input::Scrolled(..)) {
+            *slot = Some(item);
+            continue;
+        }
+        // What it means may hang on the area.
+        if let Some(waiting) = slot.take()
+            && !send(run(state, waiting))
+        {
+            return false;
+        }
+        if !send(run(state, item)) {
+            return false;
+        }
+    }
+    true
+}
+
+/// Slot turn: queued inputs, then tiles, then slot.
+fn slot_turn<S, O>(
+    state: &mut S,
+    input_queue: &mut mpsc::UnboundedReceiver<(u64, Input, Instant)>,
+    tile_queue: &mut mpsc::UnboundedReceiver<Job>,
+    slot: &mut Option<(u64, Input, Instant)>,
+    mut run_input: impl FnMut(&mut S, (u64, Input, Instant)) -> O,
+    mut run_tile: impl FnMut(&mut S, Job) -> O,
+    mut send: impl FnMut(O) -> bool,
+) -> bool {
+    let mut batch = Vec::new();
+    while let Ok(more) = input_queue.try_recv() {
+        batch.push(more);
+    }
+    if !batch.is_empty() {
+        return run_batch(state, batch, slot, run_input, send);
+    }
+    // Tiles queued while waiting go first and land immediately.
+    while let Ok(job) = tile_queue.try_recv() {
+        if !send(run_tile(state, job)) {
+            return false;
+        }
+    }
+    while let Ok(more) = input_queue.try_recv() {
+        batch.push(more);
+    }
+    if !batch.is_empty() {
+        return run_batch(state, batch, slot, run_input, send);
+    }
+    match slot.take() {
+        Some(waiting) => send(run_input(state, waiting)),
+        None => true,
+    }
+}
+
 impl Lane {
     /// Queues input `seq`; keys mark the typing time.
     pub(super) fn queue(&mut self, seq: u64, input: Input) {
@@ -164,23 +230,24 @@ impl LokView {
                             job = tile_queue.next() => Event::Tile(job),
                         },
                     };
-                    let done = match event {
+                    let open = match event {
                         Event::Slot => {
                             let mut held = front.take(|| waiter.hold(&worker));
-                            let mut done = Vec::new();
-                            // Tiles queued while it waited go first.
-                            while let Ok(job) = tile_queue.try_recv() {
-                                done.push(match still(&wanted, &job) {
-                                    true => paint(&mut held, &doc, job, Instant::now()),
+                            slot_turn(
+                                &mut *held,
+                                &mut input_queue,
+                                &mut tile_queue,
+                                &mut slot,
+                                |held, item| run_one(held, &doc, item),
+                                |held, job| match still(&wanted, &job) {
+                                    true => paint(held, &doc, job, Instant::now()),
                                     false => {
                                         log::debug!("lok: tile job {:?} skipped", job.key);
                                         Landed::Skipped(job.key)
                                     }
-                                });
-                            }
-                            let Some(waiting) = slot.take() else { continue };
-                            done.push(run_one(&mut held, &doc, waiting));
-                            done
+                                },
+                                |item| landing.unbounded_send(item).is_ok(),
+                            )
                         }
                         Event::Input(input) => {
                             let Some(first) = input else { break };
@@ -189,40 +256,32 @@ impl LokView {
                             while let Ok(more) = input_queue.try_recv() {
                                 batch.push(more);
                             }
-                            let batch = coalesce(batch);
                             // A snapshot in the way gives up the worker.
                             let mut held = front.take(|| waiter.hold(&worker));
-                            let mut done = Vec::with_capacity(batch.len());
-                            for item in batch {
-                                if matches!(item.1, Input::Scrolled(..)) {
-                                    slot = Some(item);
-                                    continue;
-                                }
-                                // What it means may hang on the area.
-                                if let Some(waiting) = slot.take() {
-                                    done.push(run_one(&mut held, &doc, waiting));
-                                }
-                                done.push(run_one(&mut held, &doc, item));
-                            }
-                            done
+                            run_batch(
+                                &mut *held,
+                                batch,
+                                &mut slot,
+                                |held, item| run_one(held, &doc, item),
+                                |item| landing.unbounded_send(item).is_ok(),
+                            )
                         }
                         Event::Tile(job) => {
                             let Some(job) = job else { break };
                             let started = Instant::now();
-                            if !still(&wanted, &job) {
+                            let item = if !still(&wanted, &job) {
                                 log::debug!("lok: tile job {:?} skipped", job.key);
-                                vec![Landed::Skipped(job.key)]
+                                Landed::Skipped(job.key)
                             } else {
                                 // Another tab's snapshot gives way to it too.
                                 let mut held = front.take(|| waiter.hold(&worker));
-                                vec![paint(&mut held, &doc, job, started)]
-                            }
+                                paint(&mut held, &doc, job, started)
+                            };
+                            landing.unbounded_send(item).is_ok()
                         }
                     };
-                    for done in done {
-                        if landing.unbounded_send(done).is_err() {
-                            break 'lane;
-                        }
+                    if !open {
+                        break 'lane;
                     }
                 }
             })
@@ -296,12 +355,6 @@ impl LokView {
                     reported = true;
                 }
                 Landed::Tile(job, tile) => {
-                    // Only a good tile that shows now counts.
-                    let shows = tile.is_ok() && job.geom == self.geom && self.on_screen.contains(&job.key);
-                    if let Some(since) = self.filling.filter(|_| shows && !self.landed) {
-                        self.landed = true;
-                        log::debug!("lok: first tile after the move in {} ms", since.elapsed().as_millis());
-                    }
                     self.finish_tile(job.key, job.geom, tile, cx)
                 }
                 Landed::Skipped(key) => {
@@ -373,5 +426,62 @@ mod tests {
     fn an_area_at_another_scale_is_kept() {
         let zoomed = |scale| Input::Visible((0, 0, 1000, 1000), scale);
         assert_eq!(kept(vec![(1, zoomed((256, 3840))), (2, zoomed((256, 1920)))]), [1, 2]);
+    }
+
+    #[test]
+    fn a_zoom_queued_while_the_slot_waited_runs_before_tiles() {
+        let (in_tx, mut in_rx) = mpsc::unbounded();
+        let (tile_tx, mut tile_rx) = mpsc::unbounded();
+        let now = Instant::now();
+        let mut slot = Some((1, scrolled(100), now));
+        // Zoom and tile arrived while waiting for lock.
+        in_tx.unbounded_send((2, Input::Visible((0, 0, 1000, 1000), (256, 1920)), now)).expect("sends");
+        tile_tx.unbounded_send(Job { key: (0, 0), geom: Geom { zoom: 2.0, dpi: 1.0 } }).expect("sends");
+        let mut order = Vec::new();
+        assert!(slot_turn(
+            &mut (),
+            &mut in_rx,
+            &mut tile_rx,
+            &mut slot,
+            |_, (seq, ..)| format!("in:{seq}"),
+            |_, job| format!("tile:{:?}", job.key),
+            |event| {
+                order.push(event);
+                true
+            },
+        ));
+        assert_eq!(order, ["in:1", "in:2"], "queued inputs run before any new-scale tiles");
+        assert!(tile_rx.try_recv().is_ok(), "the new-scale tile waits for the next turn");
+        assert!(slot.is_none());
+    }
+
+    #[test]
+    fn tiles_queued_while_the_slot_waited_land_before_the_scroll_runs() {
+        let (in_tx, mut in_rx) = mpsc::unbounded();
+        let (tile_tx, mut tile_rx) = mpsc::unbounded();
+        let now = Instant::now();
+        let mut slot = Some((1, scrolled(100), now));
+        tile_tx.unbounded_send(Job { key: (0, 0), geom: Geom { zoom: 1.0, dpi: 1.0 } }).expect("sends");
+        let landed = std::cell::RefCell::new(Vec::<String>::new());
+        let saw_tile_before_scroll = std::cell::Cell::new(false);
+        assert!(slot_turn(
+            &mut (),
+            &mut in_rx,
+            &mut tile_rx,
+            &mut slot,
+            |_, (seq, ..)| {
+                // Tiles must already be delivered before slow sync starts.
+                saw_tile_before_scroll.set(landed.borrow().iter().any(|item| item == "tile:(0, 0)"));
+                format!("in:{seq}")
+            },
+            |_, job| format!("tile:{:?}", job.key),
+            |event| {
+                landed.borrow_mut().push(event);
+                true
+            },
+        ));
+        let _ = in_tx;
+        assert!(saw_tile_before_scroll.get(), "tile was held behind the slow scroll sync");
+        assert_eq!(*landed.borrow(), ["tile:(0, 0)", "in:1"]);
     }
 }

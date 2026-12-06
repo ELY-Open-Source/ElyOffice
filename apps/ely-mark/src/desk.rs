@@ -244,7 +244,7 @@ pub(crate) fn open_in(
         if asked.is_empty() {
             for path in kept {
                 // A restored tab does not rejoin the recent list.
-                let (id, real) = (desk.core.next_id(), dunce::canonicalize(&path).ok());
+                let (id, real) = (desk.core.next_id(), ely_files::real_path(&path).ok());
                 desk.open_path(path, cx);
                 if let Some(real) = real.filter(|_| desk.core.next_id() > id) {
                     desk.remembered.insert(id, real);

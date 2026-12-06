@@ -115,8 +115,13 @@ fn read(file: &Path) -> io::Result<Pages> {
     Ok(pages)
 }
 
+fn history_path(path: &Path) -> io::Result<PathBuf> {
+    // Keep verbatim keys on NTFS; virtual drives use real_path.
+    std::fs::canonicalize(path).or_else(|_| ely_files::real_path(path))
+}
+
 fn page(file: &Path, path: &Path) -> io::Result<Option<Reading>> {
-    let path = std::fs::canonicalize(path)?;
+    let path = history_path(path)?;
     Ok(read(file)?
         .into_iter()
         .find(|(known, _)| *known == path)
@@ -130,7 +135,7 @@ fn remember(file: &Path, path: &Path, reading: Reading) -> io::Result<()> {
             "invalid reading view",
         ));
     }
-    let path = std::fs::canonicalize(path)?;
+    let path = history_path(path)?;
     let mut pages = read(file)?;
     pages.retain(|(known, _)| *known != path);
     pages.insert(0, (path, reading));

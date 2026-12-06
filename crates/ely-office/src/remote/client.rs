@@ -171,7 +171,7 @@ fn listed<'a>(extensions: impl Iterator<Item = &'a str>) -> String {
 
 /// One file under two names, as the disk tells.
 fn same(a: &str, b: &str) -> bool {
-    a == b || matches!((dunce::canonicalize(a), dunce::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+    a == b || matches!((ely_files::real_path(Path::new(a)), ely_files::real_path(Path::new(b))), (Ok(a), Ok(b)) if a == b)
 }
 
 /// Runs `plan`; what prints.
