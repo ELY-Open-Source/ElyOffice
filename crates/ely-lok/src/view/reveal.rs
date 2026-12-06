@@ -121,8 +121,7 @@ impl LokView {
         if let Some(old) = self.tiles.insert(key, TileEntry { image, stale: false }) {
             self.retired.push(old.image);
         }
-        // Only a tile that passed generation and shows counts.
-        // A tile before the switch's answer is the old part's.
+        // Shown, past generation, after the switch's answer.
         let first = !self.landed && self.switching.is_none() && self.on_screen.contains(&key);
         if let Some(since) = self.filling.filter(|_| first) {
             self.landed = true;
