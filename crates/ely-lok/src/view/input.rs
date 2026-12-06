@@ -227,7 +227,7 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
         Input::Mouse(event) => worker.post_mouse(doc, event),
         Input::Drag { from, to } => worker.drag_graphic(doc, from, to),
         Input::Visible(area, scale) | Input::Scrolled(area, scale) => doc.visible_area(worker, area, scale),
-        Input::Part(part) => doc.show_sheet(worker, part),
+        Input::Part(part) => return Ok(Some(Back::Shown(doc.show_sheet(worker, part)?))),
         Input::Complete { name, key } => {
             let taken = doc.complete_function(worker, name.as_deref(), key)?;
             return Ok(Some(Back::Completed(taken)));

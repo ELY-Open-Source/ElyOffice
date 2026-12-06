@@ -2231,6 +2231,8 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
     - #201：final-path 不支持且无 file_id 的 UNC 盘，`\Server\Share\x` 与 `\?\UNC\Server\Share\x` 同一文件；`std::path::absolute` 保留 verbatim，`dunce::simplified` 只剥 VerbatimDisk，回退留两种前缀，`same_name` 得 false；导出检查（`remote/client.rs`）与接收端 `Sessions::holders` 漏拦，可覆盖已开原件
     - #175：`lane.rs` 的 switched 只表示收到 `Input::Part`，不看结果；`take_landed` 拆 outcome 前就起算；SHOW_SHEET 把返回 void 的 `set_part` 当成功（`worker.rs`）。最后一次指向已删的表时 Calc 留在原表，回执仍当切成，旧表下一块记成首块；新测的回执全是成功
     - 冻结前开的议题须修好才发布（`[!]` 不放行），三条另立 R27.130–R27.132 续修
+  - 2026-12-06 用户定：在等报告者回复的议题不挡发版，随新一节续跟（写进 standing 发布条前置）
+  - R27.130–132 实现（送审一批）：#200 `ProxyFault::Refused` 带 `again`（HTTP 408、429、5xx，SOCKS 1、3、4、5、6），`outbox.rs` 的 `landing`、`filed` 把 `again` 的拒绝归 Waiting/Later；测 `tests/proxy.rs` 503 得 `again`，`sends_and_copies_end_in_the_right_state` 加 503 Waiting/Later、407 Failed。#201 回退先把 `\?\UNC\` 化成 `\`（`plain_unc`），测 `verbatim_and_plain_unc_fall_back_to_one_path`；导出与 `Sessions::holders` 都比 `real_path` 结果，随之拦住。#175 SHOW_SHEET 回执带 `doc.part()`，`show_sheet` 返回所显示的表，`Input::Part` 回 `Back::Shown`；`run_one` 只在所显示即所求时记 switched；回执未切成清 `filling` 与 `switching`；测 `a_switch_that_did_not_happen_times_nothing`、`cell_edit` 末尾求第 9 表得 1。ElyShow `master.rs` 的回位丢弃表号。本机：ely-lok view 172、cell_edit 13、ely-show master 24、ely-files、ely-office、ely-mail-engine、ely-mail 全过；工作区 clippy 无告警；check.sh、panics.py 过
 - [ ] R27.130 #200 代理状态错误归可重试：`Error::Proxy` 中代理回的临时状态与连不上照 Connect 进 Waiting/Later，测 503 经代理发件落 Later
 - [ ] R27.131 #201 回退路径把 `\?\UNC\` 化成 `\`，两种 UNC 拼法同归；测导出与 `Sessions::holders` 拦住
 - [ ] R27.132 #175 切表回执带结果：worker 核对 `set_part` 后的当前表，未切成回执不起算；测最后一次指向已删的表

@@ -221,8 +221,12 @@ async fn mail_and_sign_in_go_through_the_named_proxy() {
     let (port, asked) = http_proxy("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n").await;
     named(&format!("http://127.0.0.1:{port}"), None);
     let err = log_in().await.1.unwrap_err();
-    let refused = ProxyFault::Refused("HTTP/1.1 407 Proxy Authentication Required".into());
+    let refused = ProxyFault::Refused { said: "HTTP/1.1 407 Proxy Authentication Required".into(), again: false };
     assert!(matches!(&err, Error::Proxy(fault) if *fault == refused), "{err}");
+    let (busy, _) = http_proxy("HTTP/1.1 503 Service Unavailable\r\n\r\n").await;
+    named(&format!("http://127.0.0.1:{busy}"), None);
+    let err = log_in().await.1.unwrap_err();
+    assert!(matches!(&err, Error::Proxy(ProxyFault::Refused { again: true, .. })), "{err}");
 
     named(&format!("http://127.0.0.1:{port}"), Some("127.0.0.1"));
     log_in().await.1.unwrap();

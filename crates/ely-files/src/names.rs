@@ -52,6 +52,26 @@ fn uppercase_drive(path: PathBuf) -> PathBuf {
     path
 }
 
+/// `\\?\UNC\server\share` spelled `\\server\share`.
+#[cfg(windows)]
+fn plain_unc(path: &Path) -> PathBuf {
+    use std::path::{Component, Prefix};
+    let mut parts = path.components();
+    let Some(Component::Prefix(prefix)) = parts.next() else {
+        return path.to_path_buf();
+    };
+    let Prefix::VerbatimUNC(server, share) = prefix.kind() else {
+        return path.to_path_buf();
+    };
+    let mut plain = std::ffi::OsString::from(r"\\");
+    plain.push(server);
+    plain.push(r"\");
+    plain.push(share);
+    let mut out = PathBuf::from(plain);
+    out.extend(parts);
+    out
+}
+
 #[cfg(windows)]
 fn real_path_with(
     path: &Path,
@@ -67,7 +87,7 @@ fn real_path_with(
                 crate::volume_kind(path)
             );
             // Spelling stays as asked; same_name compares case.
-            let full = std::path::absolute(path)?;
+            let full = std::path::absolute(plain_unc(path))?;
             Ok(uppercase_drive(dunce::simplified(&full).to_path_buf()))
         }
         Err(error) => Err(error),
@@ -343,6 +363,20 @@ mod tests {
         let fail = |_: &std::path::Path| Err(std::io::Error::from_raw_os_error(1));
         let got = super::real_path_with(&unlisted, fail, |_| Ok(())).expect("opens");
         assert_eq!(got, std::path::absolute(&unlisted).expect("absolute"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn verbatim_and_plain_unc_fall_back_to_one_path() {
+        use std::path::Path;
+        let fail = |_: &Path| Err(std::io::Error::from_raw_os_error(1));
+        let plain = Path::new(r"\\Server\Share\Docs\plan.xlsx");
+        let verbatim = Path::new(r"\\?\UNC\Server\Share\Docs\plan.xlsx");
+        let a = super::real_path_with(plain, fail, |_| Ok(())).expect("plain");
+        let b = super::real_path_with(verbatim, fail, |_| Ok(())).expect("verbatim");
+        assert_eq!(a, plain);
+        assert_eq!(b, plain);
+        assert!(same_name(&a, &b).expect("compares"));
     }
 
     #[cfg(not(any(windows, target_os = "macos")))]

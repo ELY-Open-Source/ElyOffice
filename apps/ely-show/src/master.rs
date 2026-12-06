@@ -137,8 +137,8 @@ fn each_master(worker: &mut Worker, doc: &Doc, each: impl Fn(&mut Worker, &Doc) 
         each(worker, doc)
     });
     let back = match inside {
-        true => doc.show_sheet(worker, shown),
-        false => worker.run(doc, "master.close", &[]).and_then(|()| doc.show_sheet(worker, shown)),
+        true => doc.show_sheet(worker, shown).map(drop),
+        false => worker.run(doc, "master.close", &[]).and_then(|()| doc.show_sheet(worker, shown).map(drop)),
     };
     done.and(back)
 }

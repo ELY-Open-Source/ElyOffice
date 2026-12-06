@@ -292,6 +292,8 @@ fn a_closing_save_enters_merged_hidden_and_filtered_cells_and_types_nothing_into
         assert!(xml.contains(&format!(">{held}</text:p>")), "{cell}: holds {held}");
         assert_eq!(xml.contains(&format!(">{typed}</text:p>")), typed == held, "{cell}: typed {typed}");
     }
+    // A sheet that is gone leaves the shown one.
+    assert_eq!(doc.show_sheet(&mut worker, 9).expect("answers"), 1);
 }
 
 /// A word to complete, and a list in D1:D2.

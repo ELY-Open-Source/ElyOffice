@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
-    Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, Reason, Role, Unsent,
+    Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, ProxyFault, Reason, Role,
+    Unsent,
     sent, sync, without_bcc,
 };
 use gpui::{AppContext as _, Context, WeakEntity};
@@ -311,7 +312,12 @@ pub fn landing(
         Ok(Err(error @ Error::TooLarge { limit, .. })) => {
             (Landing::Failed(Reason::from(&error)), Some(Some(limit)))
         }
-        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => {
+        Ok(Err(
+            error @ (Error::Connect(_)
+            | Error::Timeout(_)
+            | Error::Closed(_)
+            | Error::Proxy(ProxyFault::Refused { again: true, .. })),
+        )) => {
             (Landing::Waiting(Reason::from(&error)), None)
         }
         Ok(Err(error @ Error::Unsure(_))) => (Landing::Unsure(Reason::from(&error)), None),
@@ -325,7 +331,12 @@ pub fn landing(
 pub fn filed(done: Result<ely_mail_engine::Result<()>, String>) -> Filed {
     match done {
         Ok(Ok(())) => Filed::Done,
-        Ok(Err(error @ (Error::Connect(_) | Error::Timeout(_) | Error::Closed(_)))) => {
+        Ok(Err(
+            error @ (Error::Connect(_)
+            | Error::Timeout(_)
+            | Error::Closed(_)
+            | Error::Proxy(ProxyFault::Refused { again: true, .. })),
+        )) => {
             Filed::Later(Reason::from(&error))
         }
         Ok(Err(error)) => Filed::Failed(Reason::from(&error)),

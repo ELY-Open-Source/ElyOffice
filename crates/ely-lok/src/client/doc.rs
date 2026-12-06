@@ -150,11 +150,11 @@ impl Doc {
         Ok(Unpack::new(&reply).u64()? == 1)
     }
 
-    /// Shows sheet `part`, from 0.
-    pub fn show_sheet(&self, worker: &mut Worker, part: usize) -> io::Result<()> {
+    /// Shows sheet `part`, from 0; the part shown after.
+    pub fn show_sheet(&self, worker: &mut Worker, part: usize) -> io::Result<usize> {
         let request = Pack::new().u64(worker.doc_id(self)?).u64(part as u64).bytes();
-        worker.request(tag::SHOW_SHEET, &request)?;
-        Ok(())
+        let reply = worker.request(tag::SHOW_SHEET, &request)?;
+        usize::try_from(Unpack::new(&reply).i64()?).map_err(io::Error::other)
     }
 
     /// Page count or area in LOK twips.

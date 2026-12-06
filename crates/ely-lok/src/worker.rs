@@ -255,9 +255,13 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
             .and_then(|id| Ok((id, unpack.u64()?)))
             .and_then(|(id, part)| {
                 let part = i32::try_from(part).map_err(io::Error::other)?;
-                with_doc(id, |doc| doc.set_part(part))
+                with_doc(id, |doc| {
+                    doc.set_part(part);
+                    // Calc stays put when the sheet is gone.
+                    doc.part()
+                })
             })
-            .map(|()| Vec::new()),
+            .map(|shown| Pack::new().i64(i64::from(shown)).bytes()),
         tag::VISIBLE_AREA => unpack
             .u64()
             .and_then(|id| {

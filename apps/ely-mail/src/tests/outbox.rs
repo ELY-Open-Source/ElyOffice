@@ -258,6 +258,11 @@ fn sends_and_copies_end_in_the_right_state() {
     assert!(matches!(filed(Ok(Ok(()))), Filed::Done));
     let offline = Error::Connect(std::io::ErrorKind::ConnectionRefused.into());
     assert!(matches!(filed(Ok(Err(offline))), Filed::Later(_)));
+    let busy = || Error::Proxy(ely_mail_engine::ProxyFault::Refused { said: "HTTP/1.1 503".into(), again: true });
+    assert!(matches!(landing(Ok(Err(busy())), true).0, Landing::Waiting(_)));
+    assert!(matches!(filed(Ok(Err(busy()))), Filed::Later(_)));
+    let denied = Error::Proxy(ely_mail_engine::ProxyFault::Refused { said: "HTTP/1.1 407".into(), again: false });
+    assert!(matches!(landing(Ok(Err(denied)), true).0, Landing::Failed(_)));
     let full = Error::Server("NO [OVERQUOTA]".into());
     assert!(matches!(filed(Ok(Err(full))), Filed::Failed(_)));
     let broke = filed(Err("panicked".into()));

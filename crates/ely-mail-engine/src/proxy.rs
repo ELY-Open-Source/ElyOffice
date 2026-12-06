@@ -342,7 +342,10 @@ async fn connect(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str
     let status = text.lines().next().unwrap_or_default();
     match status.split(' ').nth(1) {
         Some("200") => Ok(()),
-        _ => Err(Error::Proxy(ProxyFault::Refused(status.into()))),
+        code => {
+            let again = matches!(code, Some("408" | "429")) || code.is_some_and(|c| c.len() == 3 && c.starts_with('5'));
+            Err(Error::Proxy(ProxyFault::Refused { said: status.into(), again }))
+        }
     }
 }
 
@@ -364,7 +367,7 @@ async fn socks5(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str,
                 return Err(Error::Proxy(ProxyFault::Password));
             }
         }
-        _ => return Err(Error::Proxy(ProxyFault::Refused(format!("SOCKS method {}", chosen[1])))),
+        _ => return Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS method {}", chosen[1]), again: false })),
     }
     let name = short(host)?;
     let ask = [&[5, 1, 0, 3, name.len() as u8], name, &port.to_be_bytes()].concat();
@@ -372,7 +375,9 @@ async fn socks5(stream: &mut TcpStream, login: Option<(&str, &str)>, host: &str,
     let mut reply = [0u8; 4];
     stream.read_exact(&mut reply).await.map_err(Error::Connect)?;
     if reply[1] != 0 {
-        return Err(Error::Proxy(ProxyFault::Refused(format!("SOCKS {}", reply[1]))));
+        // RFC 1928: failure, unreachable network or host, refused, TTL.
+        let again = matches!(reply[1], 1 | 3 | 4 | 5 | 6);
+        return Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS {}", reply[1]), again }));
     }
     let bound = match reply[3] {
         1 => 4,

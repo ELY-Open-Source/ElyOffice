@@ -81,7 +81,7 @@ fn every_send_failure_reads_in_the_readers_language() {
         Error::Proxy(ProxyFault::Unread { from: "ProxyEnable".into(), detail: said() }),
         Error::Proxy(ProxyFault::Host { host: "mail.example".into(), detail: said() }),
         Error::Proxy(ProxyFault::Unsupported("Socks4".into())),
-        Error::Proxy(ProxyFault::Refused("HTTP/1.1 407".into())),
+        Error::Proxy(ProxyFault::Refused { said: "HTTP/1.1 407".into(), again: false }),
         Error::Proxy(ProxyFault::Password),
         Error::Proxy(ProxyFault::Garbled),
         Error::Proxy(ProxyFault::TooLong),

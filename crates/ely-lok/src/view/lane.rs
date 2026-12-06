@@ -105,8 +105,13 @@ fn paint(held: &mut Worker, doc: &Doc, job: Job, started: Instant) -> Landed {
 /// Runs one input and logs its wait.
 fn run_one(held: &mut Worker, doc: &Doc, (seq, input, sent): (u64, Input, Instant)) -> Landed {
     let (waited, edits, kind) = (sent.elapsed().as_millis(), input.edits(), input.kind());
-    let switched = matches!(input, Input::Part(_));
+    let asked = match input {
+        Input::Part(part) => Some(part),
+        _ => None,
+    };
     let outcome = super::input::run(held, doc, input);
+    // Switched only if the kernel shows the asked part.
+    let switched = asked.is_some_and(|part| matches!(outcome.0, Ok(Some(Back::Shown(shown))) if shown == part));
     let took = sent.elapsed().as_millis();
     if took > SLOW_MS {
         log::warn!("lok: input {seq} {kind} waited {waited}, took {took} ms");
@@ -317,8 +322,8 @@ impl LokView {
                         (Some((asked, _)), _) if asked > seq => {}
                         // Old part's tiles landed first; time the new one.
                         (Some((_, since)), true) => (self.filling, self.landed, self.switching) = (Some(since), false, None),
-                        // The ask ran without a switch.
-                        (Some(_), false) => self.switching = None,
+                        // The ask ran without a switch: nothing to time.
+                        (Some(_), false) => (self.filling, self.switching) = (None, None),
                         (None, true) => self.landed = false,
                         (None, false) => {}
                     }

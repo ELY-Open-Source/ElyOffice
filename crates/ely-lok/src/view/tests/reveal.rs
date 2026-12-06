@@ -557,6 +557,29 @@ fn a_superseded_switch_s_answer_does_not_time_the_last() {
     }));
 }
 
+/// A switch the kernel did not make times nothing.
+#[test]
+fn a_switch_that_did_not_happen_times_nothing() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    settle(&cx, &view, bounds);
+    cx.update(|app| view.update(app, |view, cx| {
+        use super::super::lane::{Job, Landed};
+        let (key, geom, part) = (view.on_screen[0], view.geom, view.part);
+        let side = geom.tile_pixels();
+        let tile = crate::Tile { pixels: vec![255u8; (side * side * 4) as usize], generation: view.generation };
+        (view.filling, view.landed) = (Some(std::time::Instant::now()), false);
+        view.show_part(part);
+        view.take_landed(vec![Landed::Input(view.sent, false, false, (Ok(None), None, Ok(None)))], cx);
+        assert!(view.switching.is_none() && view.filling.is_none(), "no timer for a part not shown");
+        view.take_landed(vec![Landed::Tile(Job { key, geom }, Ok(tile))], cx);
+        assert!(!view.landed, "the old part's tile is no first tile");
+    }));
+}
+
 /// Re-showing at the same place resends visible.
 #[test]
 fn reshowing_at_the_same_place_resends_visible() {
