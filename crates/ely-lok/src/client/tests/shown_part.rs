@@ -170,6 +170,54 @@ fn a_batch_that_deletes_the_slide_numbers_nothing_after() {
     assert!(read(&mut worker, &doc).selection.is_none(), "slide two's shape is not selected");
 }
 
+/// R28.6: a read before the queued switch.
+#[test]
+fn objects_read_right_after_deleting_the_shown_slide() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    for round in 0..20 {
+        doc.show_sheet(&mut worker, 0).expect("shows slide one");
+        worker.run(&doc, "slide.delete", &[]).expect("deletes slide one");
+        let shown = read(&mut worker, &doc);
+        assert_eq!(shown.objects.len(), 1, "round {round}: slide two's one shape");
+        worker.run(&doc, "edit.undo", &[]).expect("slide one is back");
+    }
+}
+
+/// R28.6 round 2: a deck read leaves the switch queued.
+#[test]
+fn a_deck_read_right_after_deleting_the_shown_slide() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    // Rounds read with no page shown, and still none after.
+    let (mut pageless, mut kept) = (0, 0);
+    for round in 0..20 {
+        doc.show_sheet(&mut worker, 0).expect("shows slide one");
+        worker.run(&doc, "slide.delete", &[]).expect("deletes slide one");
+        // No page shown reads as size zero.
+        let before = doc.size(&mut worker).expect("the size");
+        let deck = show::slides(&worker.values(&doc, show::SLIDES).expect("reads")).expect("parses");
+        let names: Vec<&str> = deck.iter().map(|slide| slide.name.as_str()).collect();
+        assert_eq!(names, ["Two"], "round {round}");
+        if before == (0, 0) {
+            pageless += 1;
+            kept += usize::from(doc.size(&mut worker).expect("the size") == (0, 0));
+        }
+        assert_eq!(read(&mut worker, &doc).objects.len(), 1, "round {round}: slide two shows");
+        worker.run(&doc, "edit.undo", &[]).expect("slide one is back");
+    }
+    // The queued switch may land between reads; never every time.
+    assert!(pageless == 0 || kept > 0, "deck reads switched all {pageless} pageless rounds");
+}
+
 /// R27.29 round 2: an early switch stops the batch.
 #[test]
 fn a_batch_read_on_another_slide_runs_nothing() {
