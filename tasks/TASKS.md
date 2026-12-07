@@ -2383,15 +2383,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - `tasks/TASKS.md` 只由 lead 写；dev 与 reviewer 的结论由 lead 串行落盘
 - 未采纳（计划审查第 1 项）：三轮未过而余项都是“待修”时照常合并并合成后续任务，是用户 2026-12-06 的原话，照用户
 
-- [>] R28.1 verify 最小版（门禁）：一条 Python 命令，直接调用仓库已有、现在就过的 Python 检查（`tests/scripts/` 的 comments、waits、banners、guides、records 与 `scripts/agent-text.py --check`），不经 bash，只读 git 跟踪的文件（不扫 `.cindy-worktrees/`），可在多个 worktree 同时跑；命令写进“门禁”
+- [x] R28.1 verify 最小版（门禁）：一条 Python 命令，直接调用仓库已有、现在就过的 Python 检查（`tests/scripts/` 的 comments、waits、banners、guides、records 与 `scripts/agent-text.py --check`），不经 bash，只读 git 跟踪的文件（不扫 `.cindy-worktrees/`），可在多个 worktree 同时跑；命令写进“门禁”
   - 2026-12-07 派发：dev-1 bk1ckc8ic31z3f14yjumgaf5，分支 cindy/swift-galileo
   - 完成标准：门禁所写的命令在本机 main 检出、本机一个 `.cindy-worktrees/` 下的 worktree、Mac（6632）、Omarchy（6689）上退出码都是 0，四段输出附在回报里；`git grep -c '第一条任务确定后写在这里' -- AGENTS.md agents.md` 无输出
   - 依赖：无。文件：`scripts/` 下新的 verify 脚本、`agents.md`、`docs/agent-text.md`、`scripts/README.md`、`.worktreeinclude`
   - dev-1 回报 5c687699：门禁命令是 python3 跑 `scripts/` 下新的 verify 脚本（先在 site/ 装 pnpm 依赖，再跑六项 Python 检查），本机 worktree、Mac、Omarchy 皆退出 0；送审第 1 轮
   - 第 1 轮 FAIL（5c687699）：阻断 2：verify 每次都装 site 依赖（写未跟踪目录、缺 pnpm 即败）；缺主检出的输出。前者发回 dev-1；后者改完成标准：主检出那一段由 lead 在合并时跑（合并后的 verify 即是）
-- [ ] R28.2 `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现行文档里的引用同改；记录类文件里的旧名照 `records.py` 的办法处理
+  - 第 2 轮 PASS（bfc4448b：verify 只检查不安装）；合入 main，主检出上 `python3 scripts/verify.py` 六项皆过、退出 0（2026-12-07）
+- [>] R28.2 `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现行文档里的引用同改；记录类文件里的旧名照 `records.py` 的办法处理
   - 完成标准：Omarchy 的检出上 `git ls-files AGENTS.md` 有输出、`git ls-files agents.md` 无输出；verify 退出码 0
   - 依赖：R28.1。文件：`agents.md`、`scripts/check.sh`、`scripts/agent-text.py`、`scripts/review.sh`、`tests/scripts/` 下引用它的、`.gitattributes`、`docs/agent-text.md`、`scripts/README.md`、`tests/scripts/README.md`
+  - 2026-12-07 派发：dev-1
 - [>] R28.3 #204 ElyMail 在 Windows 点正文里的链接不开浏览器：先写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
   - 2026-12-07 派发：dev-2 qobycjwg3jekdnj7h52w1ku5，分支 cindy/silly-galileo
   - 完成标准：回报附新测试在修复前的失败输出与修复后 `cargo test -p ely-mail@0.1 <测试名>` 的通过输出；`gh issue view 204 --json state` 为 CLOSED，留言带 `<!-- ely:R28.3:done -->`
