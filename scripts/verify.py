@@ -17,6 +17,7 @@ STEPS = (
     ("guides", ["tests/scripts/guides.py", str(root)]),
     ("records", ["tests/scripts/records.py"]),
     ("agent-text", ["scripts/agent-text.py", "--check"]),
+    ("verify-env", ["tests/scripts/verify-env.py"]),
 )
 
 
@@ -97,8 +98,20 @@ def executables(version: str, package: str, env: dict[str, str]) -> dict[str, st
     return {m["target"]["name"]: m["executable"] for m in messages if m.get("reason") == "compiler-artifact" and m.get("executable")}
 
 
+def worker(version: str, package: str, binary: str, env: dict[str, str]) -> str | None:
+    """The caller's worker, else the one cargo reports building."""
+    variable = "ELY_LOK_WORKER" if package == "ely-lok" else "ELY_PDF_WORKER"
+    if os.environ.get(variable):
+        return os.environ[variable]
+    built = executables(version, package, env)
+    if built is None or binary not in built:
+        print(f"verify: test: {package} did not build {binary}; see cargo above", flush=True)
+        return None
+    return built[binary]
+
+
 def tested() -> bool:
-    """Workspace tests; each engine's group runs when it is here."""
+    """Workspace tests; the kernel group only with a kernel."""
     try:
         version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
         rows = [line.split() for line in (root / "tests/engine-crates.txt").read_text(encoding="utf-8").splitlines()]
@@ -112,33 +125,34 @@ def tested() -> bool:
                 print(f"verify: tests/engine-crates.txt: want `<package> kernel|pdf`, got {' '.join(row)!r}")
                 return False
             groups[row[1]].append(row[0])
-    git = shutil.which("git")
-    if git is None:
-        print("verify: test needs git on PATH for ely-tree")
-        return False
-    threads = os.environ.get("RUST_TEST_THREADS", str(min(19, os.cpu_count() or 1)))
-    env = {"ELY_REQUIRE_ENGINES": "1", "RUST_TEST_THREADS": threads, "ELY_GIT": git}
+    # The caller's values win; these fill the gaps.
+    env = {"ELY_REQUIRE_ENGINES": "1", "RUST_TEST_THREADS": str(min(19, os.cpu_count() or 1))}
     if sys.platform.startswith("linux"):
         env["PKG_CONFIG_PATH"] = str(root / "engines/openssl/lib/pkgconfig")
+    bundled = root / "engines/git" / ("cmd/git.exe" if os.name == "nt" else "bin/git")
+    if not os.environ.get("ELY_GIT") and not bundled.is_file():
+        git = shutil.which("git")
+        if git is None:
+            print(f"verify: test needs ELY_GIT, {bundled.relative_to(root)} or git on PATH for ely-tree")
+            return False
+        env["ELY_GIT"] = git
+    env = {key: value for key, value in env.items() if not os.environ.get(key)}
+    pdf = worker(version, "ely-pdf-worker", "ely-pdf-worker", env)
+    if pdf is None:
+        return False
+    env["ELY_PDF_WORKER"] = pdf
+    print(f"verify: test with the PDF worker ({pdf}): runs {', '.join(groups['pdf'])}", flush=True)
     excluded = []
-    pdf = executables(version, "ely-pdf-worker", env)
-    if pdf is None or "ely-pdf-worker" not in pdf:
-        print(f"verify: test without the PDF worker (ely-pdf-worker did not build): skips {', '.join(groups['pdf'])}", flush=True)
-        excluded += groups["pdf"]
-    else:
-        print(f"verify: test with the PDF worker (built at {pdf['ely-pdf-worker']}): runs {', '.join(groups['pdf'])}", flush=True)
-        env["ELY_PDF_WORKER"] = pdf["ely-pdf-worker"]
     reason = kernel()
     if reason is None:
         print(f"verify: test without the LOK kernel (no ELY_LOK_DIR, no engines/lo-src kernel library): skips {', '.join(groups['kernel'])}", flush=True)
-        excluded += groups["kernel"]
+        excluded = groups["kernel"]
     else:
-        lok = executables(version, "ely-lok", env)
-        if lok is None or "ely-lok-worker" not in lok:
-            print("verify: test has the LOK kernel but ely-lok-worker did not build")
+        lok = worker(version, "ely-lok", "ely-lok-worker", env)
+        if lok is None:
             return False
-        print(f"verify: test with the LOK kernel ({reason}; worker {lok['ely-lok-worker']}): runs {', '.join(groups['kernel'])}", flush=True)
-        env["ELY_LOK_WORKER"] = lok["ely-lok-worker"]
+        env["ELY_LOK_WORKER"] = lok
+        print(f"verify: test with the LOK kernel ({reason}; worker {lok}): runs {', '.join(groups['kernel'])}", flush=True)
     print("verify: test sets ELY_REQUIRE_ENGINES=1: a missing engine in a run group fails", flush=True)
     return cargo_ran("test", ["test", "--workspace", "--no-fail-fast", *[arg for name in excluded for arg in ("--exclude", name)]], **env)
 
@@ -161,17 +175,23 @@ def perf_tested() -> bool:
     return subprocess.run(command, cwd=root / "tests/perf").returncode == 0
 
 
-failed = []
-steps = (("format", formatted), ("clippy", linted), ("build", built), ("test", tested), ("site", site_tested), ("perf", perf_tested))
-for name, step in steps:
-    print(f"verify: {name}", flush=True)
-    if not step():
-        failed.append(name)
-for name, (script, *args) in STEPS:
-    print(f"verify: {name}", flush=True)
-    if subprocess.run([sys.executable, str(root / script), *args], cwd=root).returncode != 0:
-        failed.append(name)
-if failed:
-    print(f"verify: FAIL: {', '.join(failed)}")
-    sys.exit(1)
-print("verify: every check passed")
+def main() -> None:
+    """Every step; exits 1 if any failed."""
+    failed = []
+    steps = (("format", formatted), ("clippy", linted), ("build", built), ("test", tested), ("site", site_tested), ("perf", perf_tested))
+    for name, step in steps:
+        print(f"verify: {name}", flush=True)
+        if not step():
+            failed.append(name)
+    for name, (script, *args) in STEPS:
+        print(f"verify: {name}", flush=True)
+        if subprocess.run([sys.executable, str(root / script), *args], cwd=root).returncode != 0:
+            failed.append(name)
+    if failed:
+        print(f"verify: FAIL: {', '.join(failed)}")
+        sys.exit(1)
+    print("verify: every check passed")
+
+
+if __name__ == "__main__":
+    main()
