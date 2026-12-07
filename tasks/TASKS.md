@@ -2394,10 +2394,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：Omarchy 的检出上 `git ls-files AGENTS.md` 有输出、`git ls-files agents.md` 无输出；verify 退出码 0
   - 依赖：R28.1。文件：`agents.md`、`scripts/check.sh`、`scripts/agent-text.py`、`scripts/review.sh`、`tests/scripts/` 下引用它的、`.gitattributes`、`docs/agent-text.md`、`scripts/README.md`、`tests/scripts/README.md`
   - 2026-12-07 派发：dev-1
+  - dev-1 回报 87c2643d，送审第 1 轮。登记（改动之前就有）：`tests/scripts/agent-text-rules.sh` 在检出目录名不含“ElyOffice”时失败
 - [>] R28.3 #204 ElyMail 在 Windows 点正文里的链接不开浏览器：先写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
   - 2026-12-07 派发：dev-2 qobycjwg3jekdnj7h52w1ku5，分支 cindy/silly-galileo
   - 完成标准：回报附新测试在修复前的失败输出与修复后 `cargo test -p ely-mail@0.1 <测试名>` 的通过输出；`gh issue view 204 --json state` 为 CLOSED，留言带 `<!-- ely:R28.3:done -->`
   - 依赖：R28.1（可先开工）。文件：`apps/ely-mail/src/` 下读信与链接处理、`crates/ely-platform`（若打开链接在此）
+  - dev-2 回报 0908bb40（合入 main 后 dfcdc09d）：根因在随仓库的 gpui：链接的松开监听只在按下后的下一帧才注册，松开先到即丢这次点击；gpui 补丁 0023。第 1 轮 FAIL：阻断 1（同帧右键也会开浏览器），发回。登记：Windows 上打开失败的日志含完整地址（gpui 平台层，未被本条改动）
 - [x] R28.4 #206 `yay -S ely-office` 校验值不符：先查 AUR 上 `ely-office` 与 `ely-office-bin` 各由谁维护、各自的 PKGBUILD 指向什么（`packaging/aur.sh` 只生成并推 `ely-office-bin`）；是本方的包就修到对上 v0.1.20 的资产，并让发布流程每版自动更新；不是本方的就在议题里说明并指向本方的包
   - 2026-12-07 派发：dev-3 e3di177brdw4hok1kgr6cxbl，分支 cindy/quirky-dijkstra
   - 2026-12-07 dev-3 回报（无改动，38edef4f）：AUR 上没有 `ely-office`，yay 解析到 `ely-office-bin`，由社区成员 xihale 维护（非本方；本方 `packaging/aur.sh` 从未推送过）。其 0.1.20-1 的 sha256 ce8f4af1… 取自首次上传的 Linux 包（run 47706132844，22:30Z），之后标签移到 99ca0e13、发布重建，同名包换了内容（现为 f7992eba…，`gh release view v0.1.20` 的 digest 与下载实算一致）。根因在本方：同一版本号替换了已发布的资产
@@ -2415,6 +2417,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-5 rfjo7259rbbdtoosn3fs7o7g，分支 cindy/pensive-bohr
   - 完成标准：回报附修复前的失败或崩溃输出；修复后 Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok a_batch_that_deletes_the_slide_numbers_nothing_after` 连跑 20 次全过，并附 worker 的 `ely-kernel-id`。复现不了即回报 BLOCKED 并附所试
   - 依赖：R28.1（可先开工）。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的该测试
+  - dev-5 进度（09a1e9e6，合入 main 后 430428b6）：Mac 上复现，根因是删掉显示中的页后页视图即刻置空而切页只是排队，其间到达的读值解引用空页视图；新测试与补丁 0229 已提交，Mac 上内核重建中，未验证
 - [>] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
   - 2026-12-07 派发：dev-4 rjlf0hefnkegj96delxvia83，分支 cindy/swift-goldberg
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
@@ -2451,14 +2454,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.17 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify；写清三端的图形会话与应用依赖（Linux 无头显示、Windows 与 macOS 的托管机器能否起窗口，起不了的那一步在该端如何处置须回报由 lead 记）
   - 完成标准：对合入后的 main 头 SHA，`gh run list --commit <SHA> --workflow pr --json databaseId,conclusion` 为 success，`gh run view <ID> --json jobs` 有三个系统的 verify 任务且各自 success
   - 依赖：R28.16。文件：`.github/workflows/pr.yml`
-- [>] R28.19 R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 换 R27.90（R27.90 有同编号前缀的审查文件）
+- [x] R28.19 R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 换 R27.90（R27.90 有同编号前缀的审查文件）
   - 完成标准：清单里每个编号在 `git ls-files tasks/reviews` 中都没有以它为前缀的文件，且已勾而无此类文件的 R27 条目都在清单里
   - 依赖：无。文件：`docs/acceptance.md`
-  - 2026-12-07 lead 改记录，送审
+  - 2026-12-07 lead 改记录（7a494c54），第 1 轮 PASS
 - [>] R28.18 发布流程拒绝替换已发布版本的同名资产（R28.4 的根因）：标签的发布里已有同名而摘要不同的资产即失败、不覆盖；远端标签所指不是本次提交即失败
   - 完成标准：`bash tests/scripts/ci-upload.sh` 与 `bash tests/scripts/release-gate.sh` 通过，新用例修复前失败的输出在回报里
   - 依赖：R28.1（可先开工）。文件：`scripts/ci.sh`、`tests/scripts/ci-upload.sh`
   - 2026-12-07 派发：dev-3（同上）
+  - dev-3 回报 3889d99f，第 1 轮 FAIL：阻断 3（短名回查可能命中同名分支；依旧快照删资产；上传前未再核标签、建发布未绑定提交），待修 1（两个拒绝用例未覆盖时序），发回
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
