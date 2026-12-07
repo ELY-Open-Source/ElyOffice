@@ -25,6 +25,7 @@ cat >"$work/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url=${!#}
 case "$* " in *" -X DELETE "*) method=DELETE ;; *" -d "*) method=POST ;; *) method=GET ;; esac
+echo "$method $url" >>"$STATE.log"
 case $method:$url in
   GET:*/actions/workflows/pr.yml/runs\?head_sha=*\&status=success) echo "{\"total_count\": ${PR_PASSED:-1}}" ;;
   GET:*/git/ref/tags/v*)
@@ -32,13 +33,14 @@ case $method:$url in
     echo '{"object": {"type": "tag", "sha": "a1a1"}}' ;;
   GET:*/git/tags/a1a1)
     at=$(git rev-parse HEAD)
-    [ "$(cat "$STATE.asked")" -le "${TAG_MOVES_AFTER:-99}" ] || at=0123456789abcdef0123456789abcdef01234567
+    [ "$(cat "$STATE.asked")" -le "${TAG_MOVES_AFTER:-99}" ] && [ ! -e "$STATE.moved" ] || at=0123456789abcdef0123456789abcdef01234567
     echo "{\"object\": {\"type\": \"commit\", \"sha\": \"$at\"}}" ;;
   GET:*/releases/tags/*) [ -s "$STATE.made" ] || exit 22; echo '{"id": 1}' ;;
   POST:*/releases)
     for arg; do [ "${prev:-}" != -d ] || echo "$arg" >>"$STATE.made"; prev=$arg; done ;;
   GET:*/releases/1/assets\?per_page=100\&page=1)
     python3 -c 'import json, sys; print(json.dumps([{"id": int(f[0]), "name": f[1], "digest": None if f[3] == "-" else "sha256:" + f[3], "state": f[4]} for f in (l.split() for l in open(sys.argv[1])) if f]))' "$STATE"
+    [ -z "${TAG_MOVES_ON_LIST:-}" ] || : >"$STATE.moved"
     # $FINISHES ends that upload after this listing.
     [ -z "${FINISHES:-}" ] || { awk -v n="$FINISHES" '$2 == n { $5 = "uploaded" } 1' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"; } ;;
   GET:*/releases/assets/*)
@@ -98,12 +100,26 @@ clone() { # os
   write packaging/linux/package.sh :
   write packaging/linux/bundle.sh "mkdir -p dist; touch dist/ely-office-$1.deb dist/ElyOffice-$1.AppImage dist/ely-office-$1.json dist/ely-doc-$1.json"' && [ -z "${BUILT_AS:-}" ] || echo "$BUILT_AS" >dist/ely-office-linux.deb'
 }
-go() { # os
-  rm -f "$STATE.asked"
+go() { # os; every write and the success follow a tag check
+  local status=0
+  rm -f "$STATE.asked" "$STATE.moved"
+  : >"$STATE.log"
   CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
     ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused \
     ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
-    "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
+    "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1 || status=$?
+  python3 - "$STATE.log" "$status" <<'P' || fail "$1: $(cat "$STATE.log")"
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+checked = lambda i: i > 0 and "/git/tags/" in lines[i - 1]
+for i, line in enumerate(lines):
+    if line.startswith(("POST ", "DELETE ")) or "uploads.github.com" in line:
+        if not checked(i):
+            sys.exit(f"no tag check just before: {line}")
+if sys.argv[2] == "0" and not checked(len(lines)):
+    sys.exit("success without a tag check last")
+P
+  return "$status"
 }
 run() { # os
   clone "$1"
@@ -234,18 +250,38 @@ old=$(python3 -c 'import hashlib; print(hashlib.sha256(b"").hexdigest())')
 grep -q "ely-office-linux.deb is uploaded as sha256:$old; this build is sha256:$new" "$work/linux.out" ||
   fail "the refusal says: $(cat "$work/linux.out")"
 [ "$(cat "$STATE")" = "$before" ] || fail "a refused rerun changed the release: $(cat "$STATE")"
-# The tag leaves before build, upload or listing: nothing ships.
+# The tag leaves during the listing: no delete, no success.
 mv "$STATE.made" "$STATE.kept"
-for after in 0 1 2; do
+rm -rf "$work/linux"
+run linux
+full=$(cat "$STATE")
+rm -rf "$work/linux"
+clone linux
+! TAG_MOVES_ON_LIST=1 go linux || fail "nothing to upload, the tag moved, and success"
+! grep -q "uploaded to" "$work/linux.out" || fail "success after the tag left: $(cat "$work/linux.out")"
+[ "$(cat "$STATE")" = "$full" ] || fail "the release changed after the tag left: $(cat "$STATE")"
+unfinished starter
+base=$(cat "$STATE")
+rm -rf "$work/linux"
+clone linux
+! TAG_MOVES_ON_LIST=1 go linux || fail "a tag moved during the listing still shipped"
+! grep -q '^DELETE ' "$STATE.log" || fail "a starter was deleted after the tag left: $(cat "$STATE.log")"
+[ "$(cat "$STATE")" = "$base" ] || fail "the release changed after the tag left: $(cat "$STATE")"
+rm -rf "$work/linux" "$STATE.made"
+run linux
+checks=$(grep -c '/git/tags/' "$STATE.log")
+# The tag leaves after any check: that run stops there.
+for ((after = 0; after < checks; after++)); do
+  printf '%s\n' "$base" >"$STATE"
   rm -rf "$work/linux" "$STATE.made"
   clone linux
   : >"$CARGO_LOG"
   ! TAG_MOVES_AFTER=$after go linux || fail "linux released a commit the tag left after check $after"
-  [ "$after" = 2 ] || [ ! -e "$STATE.made" ] || fail "a release was made after the tag left at check $after"
   grep -q "tag v$version is at 0123456789abcdef0123456789abcdef01234567, not $(git -C "$work/linux" rev-parse HEAD)" "$work/linux.out" ||
     fail "the tag refusal after check $after says: $(cat "$work/linux.out")"
+  [ "$(grep -c '/git/tags/' "$STATE.log")" -eq $((after + 1)) ] || fail "linux went on after the tag left at check $after"
   [ "$after" != 0 ] || [ ! -s "$CARGO_LOG" ] || fail "linux built a commit the tag left: $(cat "$CARGO_LOG")"
-  [ "$(cat "$STATE")" = "$before" ] || fail "linux uploaded after the tag left at check $after: $(cat "$STATE")"
 done
+printf '%s\n' "$full" >"$STATE"
 mv "$STATE.kept" "$STATE.made"
 echo "ci-upload: strict gate first; x86_64 Linux alone uploads source; uploaded files never change; the tag's commit only"

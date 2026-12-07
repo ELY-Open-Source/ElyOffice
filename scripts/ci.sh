@@ -171,13 +171,12 @@ for manifest in "$dist"/*.json; do
 done
 [ ${#manifests[@]} = 0 ] || ${inside[@]+"${inside[@]}"} packaging/sign.sh "${manifests[@]}"
 
-# Still the tag's commit after the build.
-on_tag
 # A pre-release, made by whichever platform comes first.
 release_id() { curl -fsS "${auth[@]}" "$api/releases/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r'; }
 if ! id=$(release_id 2>/dev/null); then
   body="{\"tag_name\": \"$tag\", \"target_commitish\": \"$sha\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
   # Another platform may make it first (422); the read decides.
+  on_tag
   curl -fsS "${auth[@]}" -H "Content-Type: application/json" -d "$body" "$api/releases" >/dev/null || true
   id=$(release_id)
 fi
@@ -239,12 +238,14 @@ for name in ${send[@]+"${send[@]}"}; do
       exit 1
     }
     echo "ci.sh: replacing the unfinished $name"
+    on_tag
     curl -fsS "${auth[@]}" -X DELETE "$api/releases/assets/$old" >/dev/null
   done
-  # The tag may move while files upload.
-  on_tag
   echo "ci.sh: uploading $name"
+  on_tag
   curl -fsS "${auth[@]}" -H "Content-Type: application/octet-stream" --data-binary "@$name" \
     "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" >/dev/null
 done
+# Each write, and this success, follows a tag check.
+on_tag
 echo "ci.sh: $os uploaded to $tag"
