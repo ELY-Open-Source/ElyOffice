@@ -3,7 +3,10 @@
 use std::sync::atomic::Ordering;
 
 use ely_mail_engine::{Fetched, Key, Role, Store};
-use gpui::{ClipboardItem, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
+use gpui::{
+    ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
+    VisualTestContext, point, px,
+};
 
 use ely_gpui_component::primitives::Severity;
 
@@ -31,10 +34,14 @@ fn seeded(dir: &std::path::Path, picture: &str, web: Option<&str>) {
          Content-Transfer-Encoding: base64\r\n\r\n{picture}\r\n--r--\r\n"
     )
     .into_bytes();
+    stored(dir, &bytes);
+}
+
+fn stored(dir: &std::path::Path, bytes: &[u8]) {
     let mut store = Store::open(dir).unwrap();
     let ann = store.add_account(&account("bo@example.com")).unwrap();
     let [inbox] = store.set_folders(ann, &[("INBOX", Some(Role::Inbox))]).unwrap().try_into().unwrap();
-    let text = Fetched::Text { bytes: &bytes, missing: &[] };
+    let text = Fetched::Text { bytes, missing: &[] };
     store.put(inbox, &Key::Imap { uidvalidity: 1, uid: 1 }, &[], text).unwrap();
 }
 
@@ -149,4 +156,33 @@ fn an_inline_picture_copies_as_an_image() {
     };
     assert_eq!(png.get(1..4), Some(&b"PNG"[..]), "an image, not its address");
     assert_eq!(png[0], 0x89, "the PNG signature");
+}
+
+#[test]
+fn a_link_in_the_body_opens_in_the_browser() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = "From: Ann <ann@example.com>
+To: Bo <bo@example.com>
+Subject: site
+                 Date: 3 Jan 2024 10:00:00 +0000
+Content-Type: text/html
+
+                 <p><a href=\"https://example.com/page?q=1\">site</a> and more</p>
+";
+    stored(dir.path(), bytes.as_bytes());
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    let named = shown(&mail, cx);
+    let body = cx.debug_bounds(named).expect("the body is drawn");
+    let at = body.origin + point(px(2.0), px(4.0));
+    let (left, modifiers) = (MouseButton::Left, Modifiers::none());
+    let down = MouseDownEvent { position: at, modifiers, button: left, click_count: 1, first_mouse: false };
+    let up = MouseUpEvent { position: at, modifiers, button: left, click_count: 1 };
+    // Windows may send the release before the next frame.
+    cx.update(|window, app| {
+        window.dispatch_event(PlatformInput::MouseDown(down), app);
+        window.dispatch_event(PlatformInput::MouseUp(up), app);
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/page?q=1"));
 }
