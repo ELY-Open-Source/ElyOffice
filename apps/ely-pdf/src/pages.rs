@@ -516,23 +516,31 @@ impl PdfView {
                     Err(error) if ely_pdf_engine::is_stale(&error) => {
                         log::info!("pdf: a tile from before an edit is dropped")
                     }
-                    Err(error) => {
-                        if keys.len() > 1 {
-                            view.solo.extend(keys);
-                        } else if let Some(&key) = keys.first() {
-                            view.solo.remove(&key);
-                            let first_err = view.failed.is_empty();
-                            view.failed.insert(key);
-                            if first_err {
-                                view.fail("pdf.doing.page", &error, cx);
-                            }
-                        }
-                    }
+                    Err(error) => view.record_paint_error(&keys, &error, cx),
                 }
                 cx.notify();
             },
             cx,
         );
+    }
+
+    /// Splits a failed batch into solo tiles; marks solo failures.
+    pub(crate) fn record_paint_error(
+        &mut self,
+        keys: &[TileKey],
+        error: &std::io::Error,
+        cx: &mut Context<Self>,
+    ) {
+        if keys.len() > 1 {
+            self.solo.extend(keys.iter().copied());
+        } else if let Some(&key) = keys.first() {
+            self.solo.remove(&key);
+            let first_err = self.failed.is_empty();
+            self.failed.insert(key);
+            if first_err {
+                self.fail("pdf.doing.page", error, cx);
+            }
+        }
     }
 }
 

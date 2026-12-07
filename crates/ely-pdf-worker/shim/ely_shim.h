@@ -10,8 +10,8 @@ const char *ely_error(void);
 int ely_error_code(void);
 int ely_render(fz_context *ctx, fz_document *doc, int number, float scale, int rotate, const int tile[4],
 	unsigned char *bgra);
-int ely_page_list(fz_context *ctx, fz_document *doc, int number, fz_display_list **out, float bounds[4],
-	size_t *cost);
+int ely_page_list(fz_context *ctx, fz_document *doc, int number, size_t max_bytes, fz_display_list **out,
+	float bounds[4], size_t *cost);
 void ely_drop_list(fz_context *ctx, fz_display_list *list);
 int ely_render_list(fz_context *ctx, fz_display_list *list, const float bounds[4], float scale, int rotate,
 	const int tile[4], unsigned char *bgra);

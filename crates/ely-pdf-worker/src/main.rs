@@ -74,11 +74,9 @@ impl Doc {
             let last = self.lists.len() - 1;
             return Ok(Some(&self.lists[last].1));
         }
-        let list = mupdf.page_list(&self.open, page)?;
-        if list.cost > MAX_LIST_BYTES {
-            mupdf.drop_list(list);
+        let Some(list) = mupdf.page_list(&self.open, page, MAX_LIST_BYTES)? else {
             return Ok(None);
-        }
+        };
         while !self.lists.is_empty()
             && (self.lists.len() >= CACHED_LISTS || self.list_bytes + list.cost > LIST_BUDGET)
         {

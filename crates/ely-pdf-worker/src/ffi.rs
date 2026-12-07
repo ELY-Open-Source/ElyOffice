@@ -44,6 +44,7 @@ unsafe extern "C" {
         ctx: *mut Context,
         doc: *mut Document,
         page: c_int,
+        max_bytes: usize,
         out: *mut *mut DisplayList,
         bounds: *mut f32,
         cost: *mut usize,
@@ -249,19 +250,25 @@ impl Mupdf {
         Ok(pixels)
     }
 
-    pub fn page_list(&self, doc: &Open, number: usize) -> io::Result<PageList> {
+    pub fn page_list(
+        &self,
+        doc: &Open,
+        number: usize,
+        max_bytes: usize,
+    ) -> io::Result<Option<PageList>> {
         let (mut ptr, mut bounds, mut cost) = (ptr::null_mut(), [0f32; 4], usize::MAX);
         checked(unsafe {
             ely_page_list(
                 self.ctx,
                 doc.0,
                 page(number)?,
+                max_bytes,
                 &mut ptr,
                 bounds.as_mut_ptr(),
                 &mut cost,
             )
         })?;
-        Ok(PageList { ptr, bounds, cost })
+        Ok((!ptr.is_null()).then_some(PageList { ptr, bounds, cost }))
     }
 
     pub fn drop_list(&self, list: PageList) {

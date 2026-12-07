@@ -500,3 +500,85 @@ fn tiled_image_page_matches_whole_render_and_reuses_decoded_image() {
         "bottom tiles should reuse cached decode (first={first_ms}ms, tail={tail_ms}ms)"
     );
 }
+
+/// Builds a PDF with an indexed-color image above 32 MP.
+fn indexed_image_pdf(w: usize, h: usize) -> Vec<u8> {
+    let row_bytes = w.div_ceil(8);
+    let mut comp = Vec::new();
+    for y in 0..h {
+        let fill = if (y / 64) % 2 == 0 { 0x00u8 } else { 0xffu8 };
+        let mut left = row_bytes;
+        while left > 0 {
+            let run = left.min(128);
+            comp.push((257 - run) as u8);
+            comp.push(fill);
+            left -= run;
+        }
+    }
+    comp.push(128);
+    let mut img = format!(
+        "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace [/Indexed /DeviceRGB 1 <102030e0d0c0>] /BitsPerComponent 1 /Filter /RunLengthDecode /Length {} >>\nstream\n",
+        comp.len()
+    )
+    .into_bytes();
+    img.extend_from_slice(&comp);
+    img.extend_from_slice(b"\nendstream");
+    let cont = b"q 612 0 0 792 0 0 cm /Im0 Do Q\n";
+    let mut cobj = format!("<< /Length {} >>\nstream\n", cont.len()).into_bytes();
+    cobj.extend_from_slice(cont);
+    cobj.extend_from_slice(b"\nendstream");
+    let objs: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [5 0 R] /Count 1 >>".to_vec(),
+        img,
+        cobj,
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 3 0 R >> >> /Contents 4 0 R >>".to_vec(),
+    ];
+    let mut pdf = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in objs.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        pdf.extend_from_slice(body);
+        pdf.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = pdf.len();
+    pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for off in offsets {
+        pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
+    pdf
+}
+
+#[test]
+fn indexed_image_above_decode_cap_renders_tiles_accurately() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = opened(dir.path(), &indexed_image_pdf(6000, 6000));
+    let (scale, w, h) = (0.5f32, 306i32, 396i32);
+    let whole = worker
+        .render(doc, 0, (scale, 0), [0, 0, w, h])
+        .expect("whole indexed page")
+        .bgra;
+    for (tx, ty, tw, th) in [(0, 0, 153, 198), (153, 198, 153, 198)] {
+        let tile = worker
+            .render(doc, 0, (scale, 0), [tx, ty, tw, th])
+            .expect("indexed tile")
+            .bgra;
+        for row in 0..th {
+            let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
+            let b = row as usize * tw as usize * 4;
+            assert_eq!(
+                &tile[b..b + tw as usize * 4],
+                &whole[a..a + tw as usize * 4],
+                "indexed tile ({tx},{ty}) row {row}"
+            );
+        }
+    }
+}

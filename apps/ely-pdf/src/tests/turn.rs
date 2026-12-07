@@ -406,3 +406,38 @@ fn thumbnails_wait_while_screen_tiles_are_missing() {
         view.read(app).screen_ready(sf) && view.read(app).picture(0).is_some()
     });
 }
+
+#[test]
+fn a_failed_batch_falls_back_to_solo_tiles() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (cx, view) = opened(&mut cx, dir.path());
+    let sf = cx.update(|window, _| window.scale_factor());
+    settle(cx, |app| view.read(app).screen_ready(sf));
+    let keys: Vec<_> = cx.update(|_, app| view.read(app).tiles.keys().copied().collect());
+    assert!(keys.len() > 1, "page spans multiple tiles");
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            view.retire_tiles();
+            view.record_paint_error(&keys, &std::io::Error::other("injected batch error"), cx);
+            assert!(view.failed.is_empty(), "batch failure marks no tile failed");
+            assert_eq!(view.solo.len(), keys.len(), "batch tiles fall back to solo");
+            cx.notify();
+        })
+    });
+    settle(cx, |app| {
+        let view = view.read(app);
+        !view.painting && view.solo.is_empty() && view.screen_ready(sf)
+    });
+    cx.update(|_, app| {
+        let view = view.read(app);
+        assert!(
+            view.failed.is_empty(),
+            "healthy tiles recover without error"
+        );
+        assert!(
+            keys.iter().all(|key| view.tiles.contains_key(key)),
+            "every healthy tile renders solo after batch failure"
+        );
+    });
+}

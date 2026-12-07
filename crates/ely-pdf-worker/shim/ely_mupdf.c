@@ -72,9 +72,60 @@ static void tune_image_decode(void *arg, int w, int h, int l2factor, fz_irect *s
 		subarea->y1 = h;
 }
 
+/* Tracks live MuPDF heap bytes with 16-byte alignment. */
+#define ALLOC_HDR 16u
+
+static size_t alloc_live;
+
+static void *alloc_malloc(void *user, size_t size)
+{
+	(void)user;
+	if (size > SIZE_MAX - ALLOC_HDR)
+		return NULL;
+	unsigned char *raw = malloc(size + ALLOC_HDR);
+	if (!raw)
+		return NULL;
+	*(size_t *)raw = size;
+	alloc_live += size;
+	return raw + ALLOC_HDR;
+}
+
+static void alloc_free(void *user, void *ptr)
+{
+	(void)user;
+	if (!ptr)
+		return;
+	unsigned char *raw = (unsigned char *)ptr - ALLOC_HDR;
+	alloc_live -= *(size_t *)raw;
+	free(raw);
+}
+
+static void *alloc_realloc(void *user, void *ptr, size_t size)
+{
+	if (!ptr)
+		return alloc_malloc(user, size);
+	if (size == 0)
+	{
+		alloc_free(user, ptr);
+		return NULL;
+	}
+	if (size > SIZE_MAX - ALLOC_HDR)
+		return NULL;
+	unsigned char *old = (unsigned char *)ptr - ALLOC_HDR;
+	size_t prev = *(size_t *)old;
+	unsigned char *raw = realloc(old, size + ALLOC_HDR);
+	if (!raw)
+		return NULL;
+	*(size_t *)raw = size;
+	alloc_live = alloc_live - prev + size;
+	return raw + ALLOC_HDR;
+}
+
+static fz_alloc_context ely_alloc = { NULL, alloc_malloc, alloc_realloc, alloc_free };
+
 fz_context *ely_init(void)
 {
-	fz_context *ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
+	fz_context *ctx = fz_new_context(&ely_alloc, NULL, FZ_STORE_DEFAULT);
 	if (!ctx)
 	{
 		fz_strlcpy(last_error, "no MuPDF context", sizeof last_error);
@@ -364,23 +415,39 @@ static size_t page_cost(fz_context *ctx, fz_document *doc, int number)
 	return total;
 }
 
-/* Builds one page's display list, bounds, and retained byte estimate. */
-int ely_page_list(fz_context *ctx, fz_document *doc, int number, fz_display_list **out, float bounds[4],
-	size_t *cost)
+/* Builds one page's display list if within max_bytes. */
+int ely_page_list(fz_context *ctx, fz_document *doc, int number, size_t max_bytes, fz_display_list **out,
+	float bounds[4], size_t *cost)
 {
+	*out = NULL;
+	*cost = SIZE_MAX;
 	fz_page *page = NULL;
 	fz_display_list *list = NULL;
 	fz_var(page);
 	fz_var(list);
 	fz_try(ctx)
 	{
-		*cost = page_cost(ctx, doc, number);
-		page = fz_load_page(ctx, doc, number);
-		fz_rect box = fz_bound_page(ctx, page);
-		list = fz_new_display_list_from_page(ctx, page);
-		bounds[0] = box.x0; bounds[1] = box.y0; bounds[2] = box.x1; bounds[3] = box.y1;
-		*out = list;
-		list = NULL;
+		size_t est = page_cost(ctx, doc, number);
+		if (est <= max_bytes)
+		{
+			size_t before = alloc_live;
+			page = fz_load_page(ctx, doc, number);
+			fz_rect box = fz_bound_page(ctx, page);
+			list = fz_new_display_list_from_page(ctx, page);
+			fz_drop_page(ctx, page);
+			page = NULL;
+			size_t retained = alloc_live > before ? alloc_live - before : 0;
+			size_t actual = retained > est ? retained : est;
+			*cost = actual;
+			if (actual <= max_bytes)
+			{
+				bounds[0] = box.x0; bounds[1] = box.y0; bounds[2] = box.x1; bounds[3] = box.y1;
+				*out = list;
+				list = NULL;
+			}
+		}
+		else
+			*cost = est;
 	}
 	fz_always(ctx)
 	{
