@@ -2498,6 +2498,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.31。文件：verify 脚本、所选应用的测试入口
   - 2026-12-07 派发：dev-1
+  - dev-1 交 fb3da682（选 ElyPDF；`ELY_SMOKE=document`；verify 新步 `run`；未设时置 `CARGO_SHARE_WORKSPACE_UNITS=0`）。第 1 轮 FAIL：阻断 1（缺全量 verify 退出码 0 的证据）、待修 1（调用方 `ELY_LOG=warn` 时 run 步误判）。第 2 轮 PASS（9e72b338；单跑全量退出码 0）。lead 定：并行标准收窄为“run 步在两个 worktree 并行时皆过”，整条 verify 并行皆过移交 R28.34
+  - 合入 main 后 verify 败于 clippy（huacnlee/cargo 共享目标目录的指纹写入失败，另一 worktree 同时在跑 verify；只见于带 `CARGO_SHARE_WORKSPACE_UNITS=0` 的运行），合并已撤销、未推送。发回 dev-1 查根因并给出多 worktree 并发的正解，修后重审
 - [ ] R28.16 verify 的其余机械规则不经 shell：`check.sh` 里只在 bash 里的各项（1000 行、本文件字节数、行尾）改由 verify 直接查，`check.sh` 改为调 verify
   - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
   - 依赖：R28.15。文件：verify 脚本、`scripts/check.sh`、`tests/scripts/check-rules.sh`、`tests/scripts/eol.sh`
