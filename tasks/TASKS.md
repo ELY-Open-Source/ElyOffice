@@ -2577,6 +2577,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（head e73a5812）：阻断 1（不走缓存的路径先建整份显示列表再丢掉，估值在建之前已有）、待修 2（32 MiB 预算界定不了实际留住的内存；测试未覆盖索引色上限与批失败后的恢复）；第 1 轮两条阻断已解决。lead 读 diff 核过阻断属实。答复已发到 PR（带 `<!-- ely:R28.27:review-2 -->`），等作者；余一轮
   - 用户 2026-12-07 定：余下的问题由我们自己改，改好再答复作者。派发：dev-4（把 PR 头 e73a5812 原样合入自己的分支，保留作者的提交，在其上修第 2 轮的三条；审过后合入 main，PR 随之记为已合并，再留言）
   - 作者随即自推修复（新头 43115688），dev-4 叫停，送 reviewer 第 3 轮。用户 2026-12-07 定：这一轮没过也不再退回作者，由我们接过其提交修好余项、审过后合并，再留言
+  - 第 3 轮 FAIL（head 43115688）：阻断 1（估值未超而实测超限的页仍建完整份列表再丢，且不记住该决定，每个图块重演；录制中分配失败到不了直接渲染）、待修 2（净堆增量量不出列表钉住的已载资源；索引色测试先画整页，恢复旧回调仍通过）。照用户所定不再退回作者：dev-4 接过 43115688（保留作者提交）修这三条，方向由 lead 定，修好重审后合并，再留言
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh` 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
