@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -26,21 +27,39 @@ def formatted() -> bool:
     return subprocess.run([shutil.which("cargo"), "fmt", "--check"], cwd=root).returncode == 0
 
 
-def linted() -> bool:
-    """Workspace clippy; any warning fails."""
+def cargo_ran(step: str, args: list[str], **env: str) -> bool:
+    """Cargo with `args`; a missing cargo fails the step."""
     cargo = shutil.which("cargo")
     if cargo is None:
-        print("verify: clippy needs cargo on PATH")
+        print(f"verify: {step} needs cargo on PATH")
         return False
-    env = dict(os.environ, CARGO_CHECK_SHARED_DEPS="0")
+    env = dict(os.environ, **env)
     # Unset jobs: at most 19, not every core.
     env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
-    command = [cargo, "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
-    return subprocess.run(command, cwd=root, env=env).returncode == 0
+    return subprocess.run([cargo, *args], cwd=root, env=env).returncode == 0
+
+
+def linted() -> bool:
+    """Workspace clippy; any warning fails."""
+    args = ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+    return cargo_ran("clippy", args, CARGO_CHECK_SHARED_DEPS="0")
+
+
+def built() -> bool:
+    """The two workers and every app in packaging/apps.tsv."""
+    try:
+        version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        apps = [line.split("\t")[0] for line in (root / "packaging/apps.tsv").read_text(encoding="utf-8").splitlines() if line]
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError) as error:
+        print(f"verify: build cannot read Cargo.toml or packaging/apps.tsv: {type(error).__name__}: {error}")
+        return False
+    # Versioned: some names clash with the library's.
+    packages = [arg for name in ["ely-lok", "ely-pdf-worker", *apps] for arg in ("-p", f"{name}@{version}")]
+    return cargo_ran("build", ["build", "--bins", *packages])
 
 
 failed = []
-for name, step in (("format", formatted), ("clippy", linted)):
+for name, step in (("format", formatted), ("clippy", linted), ("build", built)):
     print(f"verify: {name}", flush=True)
     if not step():
         failed.append(name)
