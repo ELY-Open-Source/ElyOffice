@@ -2557,9 +2557,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
   - 2026-12-07 送审：reviewer
-- [>] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
+- [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh` 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.14 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
+  - 2026-12-07 派发：dev-3
+  - dev-3 回报 BLOCKED（第一次，无提交）：组件库 a1de65b 写死 `gpui-pre` 等 =0.3.15，且 0.3.16 把 `App::open_window` 改成异步（组件库 20 处、本仓库 20 处调用要改）；Windows 渲染器拆出新 crate `gpui-pre-d3d11`（换入的 crate 由四个变五个）；23 个补丁在草稿里都已移到 0.3.16（15 个原样、2 个自动合并、6 个重做，无一可删）。lead 判根因：依赖顺序，组件库须先行；改为依赖 R28.29，做完再续。本条与 R28.29 不挡 0.1.21，冻结时未完即搬入下一节
+- [>] R28.29 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三处 pin、它自己换入的 gpui 两个包、`open_window` 异步化的 20 处调用；在组件库仓库里做，推分支并开 PR，经 reviewer 审后合入其 main
+  - 完成标准：组件库 PR 已合并，其 main 头在 0.3.16 上 `cargo check --workspace --all-targets` 与 `cargo test --workspace` 通过（回报附输出与 PR 链接、合入的提交）
+  - 依赖：无。文件：组件库仓库（克隆放在 dev 的 worktree 的 `.work/` 下，不动本机并列的那份检出）
   - 2026-12-07 派发：dev-3
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
