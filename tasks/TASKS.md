@@ -2427,6 +2427,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 发布前各发布机的共享引擎须带 0229 重建
   - dev-5 回报 430428b6：Mac arm64 自建内核（kernel-id 74e8e90a）上原测试与新测试各连跑 20 次全过，原测试 4 路并行各 25 次全过；送审第 1 轮。Windows、Linux 的内核未带 0229 重建
   - 第 1 轮 FAIL：待修 1（同步切页扩大到所有 Impress 读值，只遍历模型的读值也会切页并发 SET_PART，无回归覆盖），发回
+  - dev-5 交 b146b030（同步恢复只限读所示幻灯片的值，新回归 20 次全过，Mac kernel-id 03623911），送审第 2 轮
 - [x] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
   - 2026-12-07 派发：dev-4 rjlf0hefnkegj96delxvia83，分支 cindy/swift-goldberg
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
@@ -2457,6 +2458,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-1；格式差异若落在在途条目（R28.20、R28.6）的文件上，先回报再提交
   - dev-1 回报 BLOCKED（第一次）：main 从未过 rustfmt，`cargo fmt` 会改 1242 个文件（约多 6 万行，只是排版），其中 99 个在 R28.6 在改的目录里；格式化后 `apps/ely-doc/src/props/builtin.rs` 与 `crates/ely-lok/src/view/tests/reveal.rs` 超 1000 行；没有哪组 rustfmt 设置贴合现有排版
   - 处置（不问用户，取推荐项）：全仓按 rustfmt 默认值格式化一次，不加配置文件。分两段：先拆那两个文件（不带格式化，送审）；R28.6 合入后再做只含格式化的提交与加检查的提交。后果：此后所有开着的分支与 PR（含 #182）都会在所动文件上冲突，各自重跑 `cargo fmt` 再合
+  - dev-1 第一段 1ab83b71：两个文件已拆（表行与测试逐字节搬动，带内核的 view 测试 114 过），未带格式化；等 R28.6 合入后做第二段，三个提交一并送审（拆分的提交单独可审）
 - [ ] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
