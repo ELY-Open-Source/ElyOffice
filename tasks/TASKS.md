@@ -2482,6 +2482,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.13。文件：verify 脚本
   - 2026-12-07 派发：dev-1
   - dev-1 回报 a21108f3，送审第 1 轮：有内核即带引擎跑全部（3188 过，约 21 分钟），否则照 `pr.yml` 排除 8 个包（1155 过，约 8 分钟）；另跑官网单测与 `tests/perf`。排除名单存 `tests/engine-crates.txt`，`pr.yml` 暂另有一份，R28.17 改为读它。后果：此后本机每次合并后的 verify 约 21 分钟、19 线程
+  - 第 1 轮 FAIL：阻断 3（只有 MuPDF 无内核时跳过了能跑的 PDF 测试；空的内核目录被当成有内核；设了目标三元组时 worker 路径取错），发回
+  - 第 2 轮 FAIL（cfa706b1）：阻断 2（test 步覆盖调用方的 `PKG_CONFIG_PATH`，PDF worker 建不出被当成没有而仍报全绿；覆盖显式 `ELY_GIT`）。lead 读 diff 判根因为一：test 步覆盖调用方环境并把“建不出”当“没有”；定法已发回 dev-1（不覆盖已设的值；PDF worker 建不出即失败，pdf 组恒跑），第 3 轮为末轮。登记：指定目标三元组时 doctest 偶发 E0462（共享依赖）；ely-lok 的 `version.ini` BuildId 偶发读成 development（与 decisions 已记的症状一致）
 - [ ] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.14。文件：verify 脚本、所选应用的测试入口
@@ -2549,10 +2551,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-4 交 d800db9d（只改 24 行的表达式一列，291 行的文件、种类、平台、理由与行序不变），第 1 轮 PASS（reviewer 以失败的 Linux CI 日志还原 289 个位置，与新清单逐项相符），已合入 main，合入后 verify 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾本条与 R28.24
   - 已办：e7221419 及其后各提交（至 193e7871）的 `pr` 与 CodeQL 皆 success，本条与 R28.24 勾
   - 自进化：`pr.yml` 里有而 verify 里没有的检查使 main 变红已两次（R28.24 的 compatibility、本条的 panics）；R28.16 把 `pr.yml` checks 任务的各项机械检查都搬进 verify，不止 `check.sh` 的三项
-- [>] R28.26 #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 csv 才行）；打开 ElyTable 后点历史里的文件也一直加载。报告者即维护者。先复现并写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
+- [x] R28.26 #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 csv 才行）；打开 ElyTable 后点历史里的文件也一直加载。报告者即维护者。先复现并写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
   - 完成标准：回报附新测试修复前的失败输出与修复后的通过输出；Windows 上以冷启动（无已开文档）直接开 csv 与从历史开文件各实测一次能打开；`gh issue view 207 --json state` 为 CLOSED，留言带 `<!-- ely:R28.26:done -->`
   - 依赖：无。文件：`apps/ely-table/`、`crates/ely-office/`（以根因所在为准）
   - 2026-12-07 派发：dev-2
+  - dev-2 回报 5ec38386：一因两症——冷启动的提前加载以普通加载开 csv，内核弹出无人能关的文本导入对话框，持着 worker 锁永不返回，其后该实例里的每次打开都排在后面；修在 ElyTable（文本文件不提前加载，走导入对话框）。第 1 轮 FAIL：阻断 1（回归失败时清理要等同一把锁，耗时 800 秒）、待修 1（回归没经过生产启动入口），发回。登记：裸启动后点历史的独立卡死未复现，已让 dev 按用户的最近文件类型再试
+  - dev-2 交 a097b65e（失败在 60 秒期限处结束；回归经生产启动入口 `LAUNCH`），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 头的 `pr` 与 CodeQL 皆 success。登记：裸启动后点历史的独立卡死按用户最近文件的类型（本地 xlsx、含空格路径的 csv）与缺失、UNC 路径各试过，未复现；开 UNC 条目会多记一条 `\\?\UNC\` 形式的历史
+  - 关闭留言已发（评论 7474301660，带 `<!-- ely:R28.26:done -->`），#207 已关闭
 - [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
@@ -2567,6 +2572,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：组件库 PR 已合并，其 main 头在 0.3.16 上 `cargo check --workspace --all-targets` 与 `cargo test --workspace` 通过（回报附输出与 PR 链接、合入的提交）
   - 依赖：无。文件：组件库仓库（克隆放在 dev 的 worktree 的 `.work/` 下，不动本机并列的那份检出）
   - 2026-12-07 派发：dev-3
+- [>] R28.30 内核层的同类隐患（R28.26 查出，不挡 0.1.21）：过滤器带选项界面而加载没给选项时（Calc 文本过滤器、Writer 的 “Text (encoded)”），内核在加载中弹出模态对话框，没有文档可供 Ely 关它，worker 挂住而不是报错。新补丁让 LOK 的交互处理对过滤器选项请求不回落到标准处理器（中止并报加载错误），追加不改旧序号；各机共享引擎随之重建
+  - 完成标准：新回归（不给选项直接加载 csv）在补丁前挂住或超时、补丁后得到加载错误；各机 `apply-lo-patches.sh --check` 带全序列
+  - 依赖：R28.26。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的测试、`docs/compatibility.md`
+  - 2026-12-07 派发：dev-2
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR

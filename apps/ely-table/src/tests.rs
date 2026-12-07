@@ -61,6 +61,16 @@ pub(crate) fn book(
     let (worker, stop) = ely_office::lok::test_worker(&install);
     let work = dir.join("work");
     std::fs::create_dir_all(&work).expect("the work dir");
+    Some(book_on(cx, worker, stop, work))
+}
+
+/// An unrendered Book over `worker`.
+pub(crate) fn book_on(
+    cx: &mut TestAppContext,
+    worker: std::sync::Arc<std::sync::Mutex<ely_lok::Worker>>,
+    stop: Option<ely_office::Stop>,
+    work: std::path::PathBuf,
+) -> (WindowHandle<Blank>, Entity<Book>) {
     cx.update(|cx| {
         ely_ui::settings::install_defaults(cx);
         ely_ui::i18n::install_as("en-US", cx);
@@ -77,7 +87,7 @@ pub(crate) fn book(
             book
         })
         .expect("the window lives");
-    Some((window, book))
+    (window, book)
 }
 
 /// Steps the scheduler until `done` or a minute passes.

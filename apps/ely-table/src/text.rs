@@ -31,6 +31,19 @@ fn is_text(path: &Path) -> bool {
     TEXT.contains(&ext.to_ascii_lowercase().as_str())
 }
 
+/// Launch files the engine may load early.
+pub(crate) fn loaded_early(files: &[PathBuf]) -> &[PathBuf] {
+    match files.first() {
+        Some(first) if is_text(first) => &[],
+        _ => files,
+    }
+}
+
+/// Takes the engine; a text file waits to import.
+pub(crate) fn take_engine(app: ely_platform::AppId, files: &[PathBuf]) {
+    ely_office::take_engine(app, loaded_early(files));
+}
+
 /// A text file waiting for its import choices.
 pub struct Pending {
     pub path: PathBuf,
