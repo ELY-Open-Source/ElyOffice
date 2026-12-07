@@ -133,19 +133,6 @@ pub fn test_load_early(worker: &std::sync::Arc<Mutex<Worker>>, path: &Path) -> e
     doc().expect("the early load")
 }
 
-/// Loads `path` early, as a launch does.
-#[cfg(feature = "test-support")]
-pub fn test_take_early(worker: &std::sync::Arc<Mutex<Worker>>, path: PathBuf) {
-    let (locked, held) = std::sync::mpsc::channel();
-    let worker = std::sync::Arc::clone(worker);
-    std::thread::spawn(move || {
-        let mut worker = worker.lock().expect("the worker lock");
-        locked.send(()).expect("the test waits for the lock");
-        load(&mut worker, path);
-    });
-    held.recv().expect("the take holds the worker");
-}
-
 /// The early load's document, while one waits.
 #[cfg(feature = "test-support")]
 pub fn test_early_doc() -> Option<ely_lok::Doc> {
