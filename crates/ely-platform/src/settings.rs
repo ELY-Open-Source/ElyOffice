@@ -104,7 +104,7 @@ impl Store {
     }
 }
 
-/// A new file only its user reads.
+/// A new file; 0600 on Unix, inherited ACL on Windows.
 pub fn private_file(path: &Path) -> io::Result<std::fs::File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
