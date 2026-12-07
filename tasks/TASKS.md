@@ -2634,6 +2634,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 用户的未跟踪文件 `OPTIMIZATION.md` 与 `site/video/update-*` 不动
   - 依赖：无（R28.28 排其后）。文件：`Cargo.toml`、`Cargo.lock`、`vendor/gpui-pre*`、`AGENTS.md`、`scripts/`、`docs/`
   - 2026-12-07 派发：dev-5
+  - dev-5 核对（分支头 6c758fbc，本方 main 6eeba8dd）：首个提交与本方 vendor 的原版逐文件相同。gpui-pre 36/36（分支头与本方全同）、gpui-pre-linux 13/13、gpui-pre-windows 23 段含 22、改写 1（`events.rs` 的 `handle_mouse_move_msg`：保留 `!entering`，比较对象由 `mouse_position` 换成离开即清的 `last_move`，行为应同）、gpui-pre-macos 17 段含 8、改写 9（全是 AccessKit：本方的视图 ivar 加 `Adapter` 被换成 zed#65186 的做法，状态放进 `MacWindowState`；窗口锁被占时查询退回 NSView 默认答案，重入的更新丢弃并记错误而不 panic，无二次初始化断言，随 `MacWindow::drop` 释放）。照用户的话停下未切换，已报用户定：接受改写，或把本方的写法放回该分支
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
