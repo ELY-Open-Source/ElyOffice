@@ -39,7 +39,7 @@ fn main() {
     }
     ely_ui::run(
         AppId::Table,
-        ely_office::take_engine,
+        text::take_engine,
         book::open,
         Some(window::more),
     );

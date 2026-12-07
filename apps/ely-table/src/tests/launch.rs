@@ -1,6 +1,6 @@
 //! A launch file that asks first ends the start scene.
 
-use super::data::asked;
+use super::data::{asked, cells};
 use super::*;
 
 // The scene flag is per process; other tests draw tiles.
@@ -43,4 +43,52 @@ fn launch_csv_alone() {
         !ely_platform::startup::awaiting(),
         "the start scene still covers the import dialog"
     );
+}
+
+#[test]
+fn a_launch_csv_and_a_recent_file_open_after_the_engine_is_taken() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let path = dir.path().join("fruit.csv");
+    std::fs::write(&path, b"name,qty\napple,3\npear,5\n").expect("writes");
+    let worker = cx.update(|app| book.read(app).core.worker.clone());
+    // As `take_engine` does before the window opens.
+    let launch = [path.clone()];
+    if let Some(early) = crate::text::loaded_early(&launch).first() {
+        ely_office::lok::test_take_early(&worker, early.clone());
+    }
+    update(&mut cx, &book, |book, cx| book.open_asked(path.clone(), cx));
+    asked(
+        &cx,
+        &book,
+        |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading),
+    );
+    update(&mut cx, &book, |book, cx| book.import_asked(cx));
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "fruit.csv")
+    });
+    assert_eq!(cells(&mut cx, &book, "A2"), "apple");
+    let recent = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/t.xlsx");
+    update(&mut cx, &book, |book, cx| book.open_recent_path(recent, cx));
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "t.xlsx")
+    });
+}
+
+#[test]
+fn only_a_text_launch_file_skips_the_early_load() {
+    let book = [std::path::PathBuf::from("q3.xlsx")];
+    assert_eq!(crate::text::loaded_early(&book), &book);
+    for text in ["a.csv", "a.TSV", "a.tab", "a.txt"] {
+        let launch = [std::path::PathBuf::from(text)];
+        assert!(crate::text::loaded_early(&launch).is_empty(), "{text}");
+    }
 }
