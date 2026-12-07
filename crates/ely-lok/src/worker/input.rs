@@ -368,10 +368,11 @@ pub(super) fn values(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 /// Deletes the shown slide, then reads; no turn between.
 pub(super) fn delete_read(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, command) = (unpack.u64()?, unpack.str()?);
-    if !crate::commands::VALUES.contains(&command.as_str()) {
-        return Err(invalid(&format!("{command} is not a readable list")));
+    if ![crate::show::SLIDES, crate::show::OBJECTS].contains(&command.as_str()) {
+        return Err(invalid(&format!("{command} is not a probe read")));
     }
     let delete = crate::commands::find("slide.delete")?;
+    super::revision::changed(id);
     let (json, before, after) = with_doc(id, |doc| {
         run_checked(id, doc, delete, &[], None)?;
         // No page shown reads as size zero.

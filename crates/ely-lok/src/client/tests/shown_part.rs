@@ -339,15 +339,45 @@ fn a_production_worker_refuses_delete_read() {
     }
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, doc) = loaded(&dir);
+    let read = worker.now(&doc).expect("the state");
     let refused = worker
         .delete_read(&doc, show::SLIDES)
         .expect_err("a dev-only probe");
     assert!(refused.to_string().contains("dev-only"), "{refused}");
+    untouched(&mut worker, &doc, &read);
+}
+
+/// Two slides still, and the revision read before.
+fn untouched(worker: &mut Worker, doc: &Doc, read: &Doc) {
     assert_eq!(
-        doc.sheets(&mut worker).expect("the slides").list.len(),
+        doc.sheets(worker).expect("the slides").list.len(),
         2,
         "nothing was deleted"
     );
+    assert_eq!(
+        worker.now(doc).expect("the state").rev,
+        read.rev,
+        "the revision holds"
+    );
+}
+
+#[test]
+fn the_probe_refuses_other_reads_before_deleting() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = dev_loaded(&dir);
+    let read = worker.now(&doc).expect("the state");
+    let refused = worker
+        .delete_read(&doc, crate::sheet::KEPT)
+        .expect_err("a sheet's read");
+    assert!(
+        refused.to_string().contains("not a probe read"),
+        "{refused}"
+    );
+    untouched(&mut worker, &doc, &read);
 }
 
 /// R27.29 round 2: an early switch stops the batch.

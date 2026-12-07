@@ -163,7 +163,6 @@ pub fn bump(request: u8, payload: &[u8]) {
             | tag::PASTE
             | tag::CUT
             | tag::COMPLETE_FUNCTION
-            | tag::DELETE_READ
     );
     let mut unpack = Unpack::new(payload);
     let Ok(id) = unpack.u64() else {
@@ -180,6 +179,11 @@ pub fn bump(request: u8, payload: &[u8]) {
     {
         return;
     }
+    changed(id);
+}
+
+/// Counts a change to document `id`.
+pub(super) fn changed(id: u64) {
     if let Some(revision) = state().revisions.get_mut(&id) {
         *revision += 1;
     }
