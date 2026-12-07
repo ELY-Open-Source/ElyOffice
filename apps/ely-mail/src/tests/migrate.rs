@@ -26,13 +26,21 @@ fn waited(path: &std::path::Path, cx: &mut VisualTestContext) {
 }
 
 fn eml_windows(cx: &mut VisualTestContext) -> Vec<WindowHandle<Eml>> {
-    cx.update(|_, app| app.windows().into_iter().filter_map(|each| each.downcast::<Eml>()).collect())
+    cx.update(|_, app| {
+        app.windows()
+            .into_iter()
+            .filter_map(|each| each.downcast::<Eml>())
+            .collect()
+    })
 }
 
 #[test]
 fn a_message_file_opens_to_read_and_others_go_into_a_draft() {
     let dir = tempfile::tempdir().unwrap();
-    Store::open(dir.path()).unwrap().add_account(&account("bo@example.com")).unwrap();
+    Store::open(dir.path())
+        .unwrap()
+        .add_account(&account("bo@example.com"))
+        .unwrap();
     let (eml, pdf) = (dir.path().join("Plan.EML"), dir.path().join("plan.pdf"));
     std::fs::write(&eml, EML).unwrap();
     std::fs::write(&pdf, b"%PDF").unwrap();
@@ -40,7 +48,11 @@ fn a_message_file_opens_to_read_and_others_go_into_a_draft() {
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     cx.update(|_, app| mail.update(app, |mail, cx| mail.take_files(vec![eml, pdf], cx)));
     settle(cx, |app| {
-        let read = app.windows().into_iter().filter_map(|each| each.downcast::<Eml>()).next();
+        let read = app
+            .windows()
+            .into_iter()
+            .filter_map(|each| each.downcast::<Eml>())
+            .next();
         read.is_some_and(|window| window.read(app).is_ok_and(|eml| eml.shown.is_some()))
     });
     let windows = eml_windows(cx);
@@ -48,15 +60,35 @@ fn a_message_file_opens_to_read_and_others_go_into_a_draft() {
     let (subject, files) = cx.update(|_, app| {
         let eml = windows[0].read(app).unwrap();
         let shown = eml.shown.as_ref().unwrap().as_ref().unwrap();
-        (shown.subject.clone(), shown.files.iter().map(|file| file.name.clone().unwrap()).collect::<Vec<_>>())
+        (
+            shown.subject.clone(),
+            shown
+                .files
+                .iter()
+                .map(|file| file.name.clone().unwrap())
+                .collect::<Vec<_>>(),
+        )
     });
-    assert_eq!((subject.as_deref(), files), (Some("plan"), vec!["plan.pdf".to_owned()]));
-    settle(cx, |app| app.windows().into_iter().any(|each| each.downcast::<crate::compose::Compose>().is_some()));
+    assert_eq!(
+        (subject.as_deref(), files),
+        (Some("plan"), vec!["plan.pdf".to_owned()])
+    );
+    settle(cx, |app| {
+        app.windows()
+            .into_iter()
+            .any(|each| each.downcast::<crate::compose::Compose>().is_some())
+    });
     let drafts = composing(cx);
     let attached = cx.update(|_, app| drafts[0].read(app).unwrap().files.len());
-    assert_eq!((drafts.len(), attached), (1, 1), "the PDF went into one draft");
+    assert_eq!(
+        (drafts.len(), attached),
+        (1, 1),
+        "the PDF went into one draft"
+    );
     let target = dir.path().join("kept.pdf");
-    windows[0].update(cx, |eml, _, cx| eml.save_file(0, cx)).unwrap();
+    windows[0]
+        .update(cx, |eml, _, cx| eml.save_file(0, cx))
+        .unwrap();
     cx.run_until_parked();
     let chosen = target.clone();
     cx.simulate_new_path_selection(move |_| Some(chosen));
@@ -69,7 +101,9 @@ fn an_mbox_file_comes_in_and_goes_out_on_this_computer_only() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(dir.path()).unwrap();
     let ann = store.add_account(&account("ann@example.com")).unwrap();
-    store.set_folders(ann, &[("INBOX", Some(Role::Inbox))]).unwrap();
+    store
+        .set_folders(ann, &[("INBOX", Some(Role::Inbox))])
+        .unwrap();
     drop(store);
     let file = dir.path().join("Old mail.mbox");
     std::fs::write(&file, MBOX).unwrap();
@@ -77,18 +111,48 @@ fn an_mbox_file_comes_in_and_goes_out_on_this_computer_only() {
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     cx.simulate_resize(size(px(1100.), px(1400.)));
     cx.update(|_, app| mail.update(app, |mail, cx| mail.open_box(Open::Account(ann), cx)));
-    settle(cx, |app| mail.read(app).syncs.get(&ann).is_some_and(|each| !each.folders.is_empty()));
-    let at = cx.debug_bounds("mail-mbox-import").expect("the import button is laid out");
+    settle(cx, |app| {
+        mail.read(app)
+            .syncs
+            .get(&ann)
+            .is_some_and(|each| !each.folders.is_empty())
+    });
+    let at = cx
+        .debug_bounds("mail-mbox-import")
+        .expect("the import button is laid out");
     cx.simulate_click(at.center(), Modifiers::none());
     cx.run_until_parked();
     let picked = file.clone();
     cx.simulate_path_prompt_response(move |_| Some(vec![picked]));
-    settle(cx, |app| mail.read(app).syncs[&ann].folders.iter().any(|folder| folder.local));
-    let folder = cx.update(|_, app| mail.read(app).syncs[&ann].folders.iter().find(|each| each.local).cloned().unwrap());
+    settle(cx, |app| {
+        mail.read(app).syncs[&ann]
+            .folders
+            .iter()
+            .any(|folder| folder.local)
+    });
+    let folder = cx.update(|_, app| {
+        mail.read(app).syncs[&ann]
+            .folders
+            .iter()
+            .find(|each| each.local)
+            .cloned()
+            .unwrap()
+    });
     assert_eq!(folder.name, "Old mail");
-    let messages = Store::open(dir.path()).unwrap().list(ely_mail_engine::Scope::Mailbox(folder.id), Default::default(), &[]);
+    let messages = Store::open(dir.path()).unwrap().list(
+        ely_mail_engine::Scope::Mailbox(folder.id),
+        Default::default(),
+        &[],
+    );
     assert_eq!(messages.unwrap().len(), 2);
-    assert_eq!(Store::open(dir.path()).unwrap().changes_waiting(ann).unwrap(), 0, "no server work");
+    assert_eq!(
+        Store::open(dir.path())
+            .unwrap()
+            .changes_waiting(ann)
+            .unwrap(),
+        0,
+        "no server work"
+    );
     let out = dir.path().join("out.mbox");
     cx.update(|_, app| mail.update(app, |mail, cx| mail.export_mbox(folder.id, "Old mail", cx)));
     cx.run_until_parked();
@@ -98,9 +162,18 @@ fn an_mbox_file_comes_in_and_goes_out_on_this_computer_only() {
     let written = std::fs::read_to_string(&out).unwrap();
     assert_eq!(written.matches("\nSubject: old ").count(), 2, "{written}");
     let name = "Old mail".into();
-    cx.update(|_, app| mail.update(app, |mail, cx| mail.ask_remove_imported(ann, folder.id, name, cx)));
+    cx.update(|_, app| {
+        mail.update(app, |mail, cx| {
+            mail.ask_remove_imported(ann, folder.id, name, cx)
+        })
+    });
     press_confirm(&mail, cx);
-    settle(cx, |app| !mail.read(app).syncs[&ann].folders.iter().any(|each| each.local));
+    settle(cx, |app| {
+        !mail.read(app).syncs[&ann]
+            .folders
+            .iter()
+            .any(|each| each.local)
+    });
 }
 
 #[test]

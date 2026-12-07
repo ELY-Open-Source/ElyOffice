@@ -23,7 +23,9 @@ pub fn parse(link: &str) -> Result<Asked, String> {
     let mut asked = Asked::default();
     add(&mut asked.to, &decoded(to)?)?;
     for field in fields.split('&').filter(|field| !field.is_empty()) {
-        let (name, value) = field.split_once('=').ok_or_else(|| format!("the field {field} has no value"))?;
+        let (name, value) = field
+            .split_once('=')
+            .ok_or_else(|| format!("the field {field} has no value"))?;
         let value = decoded(value)?;
         match decoded(name)?.to_ascii_lowercase().as_str() {
             "to" => add(&mut asked.to, &value)?,
@@ -57,7 +59,11 @@ fn add(list: &mut Vec<String>, addresses: &str) -> Result<(), String> {
         return Err(format!("an open quote in {addresses}"));
     }
     parts.push(&addresses[start..]);
-    for address in parts.into_iter().map(str::trim).filter(|address| !address.is_empty()) {
+    for address in parts
+        .into_iter()
+        .map(str::trim)
+        .filter(|address| !address.is_empty())
+    {
         list.push(ascii_domain(address)?);
     }
     Ok(())
@@ -81,7 +87,9 @@ fn subject(value: &str) -> Result<String, String> {
     one_line(value)?;
     let header = format!("Subject: {value}\r\n\r\n");
     let parsed = MessageParser::default().parse_headers(header.as_bytes());
-    let read = parsed.and_then(|message| message.subject().map(str::to_owned)).unwrap_or_default();
+    let read = parsed
+        .and_then(|message| message.subject().map(str::to_owned))
+        .unwrap_or_default();
     // Encoded words can carry them too.
     one_line(&read)?;
     Ok(read)
@@ -98,7 +106,9 @@ fn decoded(text: &str) -> Result<String, String> {
         }
         let value = match [raw.next(), raw.next()] {
             [Some(high), Some(low)] if high.is_ascii_hexdigit() && low.is_ascii_hexdigit() => {
-                std::str::from_utf8(&[high, low]).ok().and_then(|hex| u8::from_str_radix(hex, 16).ok())
+                std::str::from_utf8(&[high, low])
+                    .ok()
+                    .and_then(|hex| u8::from_str_radix(hex, 16).ok())
             }
             _ => None,
         };
@@ -129,12 +139,15 @@ mod tests {
 
     #[test]
     fn the_rfc_examples_read_as_meant() {
-        let quoted = parse("mailto:%22last%2Cfirst%22@example.org,b@c.d?cc=%22x%5C%22%2Cy%22@e.f").expect("quoted");
+        let quoted = parse("mailto:%22last%2Cfirst%22@example.org,b@c.d?cc=%22x%5C%22%2Cy%22@e.f")
+            .expect("quoted");
         assert_eq!(quoted.to, ["\"last,first\"@example.org", "b@c.d"]);
         assert_eq!(quoted.cc, ["\"x\\\",y\"@e.f"]);
-        let natto = parse("mailto:user@%E7%B4%8D%E8%B1%86.example.org?subject=Test&body=NATTO").expect("natto");
+        let natto = parse("mailto:user@%E7%B4%8D%E8%B1%86.example.org?subject=Test&body=NATTO")
+            .expect("natto");
         assert_eq!(natto.to, ["user@xn--99zt52a.example.org"]);
-        let cafe = parse("mailto:user@example.org?subject=%3D%3Futf-8%3FQ%3Fcaf%3DC3%3DA9%3F%3D").expect("café");
+        let cafe = parse("mailto:user@example.org?subject=%3D%3Futf-8%3FQ%3Fcaf%3DC3%3DA9%3F%3D")
+            .expect("café");
         assert_eq!(cafe.subject, "café");
     }
 

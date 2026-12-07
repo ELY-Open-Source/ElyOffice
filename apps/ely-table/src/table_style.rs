@@ -8,7 +8,9 @@ use ely_gpui_component::{
 };
 use ely_lok::sheet::{Selection, address};
 use ely_office::prelude::*;
-use gpui::{App, Context, Div, Entity, InteractiveElement as _, ParentElement as _, Window, actions};
+use gpui::{
+    App, Context, Div, Entity, InteractiveElement as _, ParentElement as _, Window, actions,
+};
 
 use crate::book::Book;
 use crate::dialog::{Dialog, edit};
@@ -62,17 +64,38 @@ impl Book {
 
     /// Applies the preset as one kernel command, one undo step.
     pub(crate) fn table_style_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::TableStyle { tab, picked, preset, header, total_row }) = self.dialog.take() else {
+        let Some(Dialog::TableStyle {
+            tab,
+            picked,
+            preset,
+            header,
+            total_row,
+        }) = self.dialog.take()
+        else {
             return;
         };
         let Some((c0, r0, c1, r1)) = picked.area else {
             return;
         };
         let (_, header_fill, band_fill, header_text) = PRESETS[preset];
-        let style = format!("{header_fill},{band_fill},{header_text},{}", u8::from(header));
-        let total = if total_row { Book::text(cx, "table.style_preset.total", &[]).to_string() } else { String::new() };
-        log::info!("table: format as table, preset {preset}, header {header}, total row {total_row}");
-        self.run_in(Some(tab), "table.style", &[&span_ref(c0, r0, c1, r1), &style, &total], cx);
+        let style = format!(
+            "{header_fill},{band_fill},{header_text},{}",
+            u8::from(header)
+        );
+        let total = if total_row {
+            Book::text(cx, "table.style_preset.total", &[]).to_string()
+        } else {
+            String::new()
+        };
+        log::info!(
+            "table: format as table, preset {preset}, header {header}, total row {total_row}"
+        );
+        self.run_in(
+            Some(tab),
+            "table.style",
+            &[&span_ref(c0, r0, c1, r1), &style, &total],
+            cx,
+        );
     }
 }
 
@@ -127,7 +150,11 @@ pub fn table_style_dialog(
         .item(label("table.style_preset.total_row"), total_switch);
     let go = label("table.style_preset.apply");
     Card::new("table-style", label("table.style_preset.title"), dismiss)
-        .detail(Book::text(cx, "table.pivot.source", &[("range", &picked.range)]))
+        .detail(Book::text(
+            cx,
+            "table.pivot.source",
+            &[("range", &picked.range)],
+        ))
         .child(rows)
         .action(ely_office::cancel(cx))
         .action(move |_| {
@@ -162,9 +189,9 @@ mod tests {
         };
         update(&mut cx, &book, |book, cx| book.new_blank(cx));
         settle(&cx, |app| {
-            book.read(app)
-                .active_tab()
-                .is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
+            book.read(app).active_tab().is_some_and(|tab| {
+                tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty()
+            })
         });
         update(&mut cx, &book, |book, cx| {
             book.run_active("cell.goto", &["A1"], cx);
@@ -182,12 +209,14 @@ mod tests {
             book.run_active("cell.goto", &["A1"], cx);
         });
         settle(&cx, |app| {
-            book.read(app)
-                .active_tab()
-                .is_some_and(|tab| tab.view.read(app).settled() && tab.view.read(app).cell().address == "A1")
+            book.read(app).active_tab().is_some_and(|tab| {
+                tab.view.read(app).settled() && tab.view.read(app).cell().address == "A1"
+            })
         });
         update(&mut cx, &book, |book, cx| book.ask_table_style(cx));
-        settle(&cx, |app| matches!(book.read(app).dialog, Some(Dialog::TableStyle { .. })));
+        settle(&cx, |app| {
+            matches!(book.read(app).dialog, Some(Dialog::TableStyle { .. }))
+        });
         update(&mut cx, &book, |book, cx| {
             if let Some(Dialog::TableStyle { total_row, .. }) = &mut book.dialog {
                 *total_row = true;
@@ -200,7 +229,11 @@ mod tests {
                 let view = tab.view.read(app);
                 view.settled()
                     && view.cell().address == "B4"
-                    && view.cell().formula.to_ascii_uppercase().contains("SUBTOTAL(109")
+                    && view
+                        .cell()
+                        .formula
+                        .to_ascii_uppercase()
+                        .contains("SUBTOTAL(109")
             })
         });
         update(&mut cx, &book, |book, cx| {

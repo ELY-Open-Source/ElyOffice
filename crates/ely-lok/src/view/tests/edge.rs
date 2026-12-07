@@ -25,10 +25,15 @@ fn a_drag_held_past_the_edge_scrolls_and_grows_the_range() {
     let json = cx.update(|app| {
         let read = view.read(app);
         let mut worker = worker.lock().expect("the worker lock");
-        worker.values(&read.doc, crate::sheet::GEOMETRY).expect("geometry")
+        worker
+            .values(&read.doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
     });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(800.0), px(600.0)) };
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(800.0), px(600.0)),
+    };
     cx.update(|app| {
         view.update(app, |view, cx| {
             view.set_geometry(geometry.clone(), cx);
@@ -66,8 +71,15 @@ fn a_drag_held_past_the_edge_scrolls_and_grows_the_range() {
         cx.executor().tick();
         address = cx.update(|app| view.read(app).cell().address.clone());
     }
-    let end = address.split(':').nth(1).expect("a range").trim_end_matches(char::is_numeric);
-    let end = (end.bytes().fold(0, |at, b| at * 26 + u32::from(b - b'A' + 1))) - 1;
+    let end = address
+        .split(':')
+        .nth(1)
+        .expect("a range")
+        .trim_end_matches(char::is_numeric);
+    let end = (end
+        .bytes()
+        .fold(0, |at, b| at * 26 + u32::from(b - b'A' + 1)))
+        - 1;
     assert!(end > last, "{address} ends past column {last}");
 }
 
@@ -82,10 +94,15 @@ fn the_wheel_scrolls_past_the_used_columns() {
     let json = cx.update(|app| {
         let read = view.read(app);
         let mut worker = worker.lock().expect("the worker lock");
-        worker.values(&read.doc, crate::sheet::GEOMETRY).expect("geometry")
+        worker
+            .values(&read.doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
     });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(800.0), px(600.0)) };
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(800.0), px(600.0)),
+    };
     cx.update(|app| {
         view.update(app, |view, cx| {
             view.set_geometry(geometry.clone(), cx);
@@ -103,7 +120,11 @@ fn the_wheel_scrolls_past_the_used_columns() {
             })
         });
     }
-    let column = cx.update(|app| geometry.columns.at(view.read(app).doc_point(point(px(0.0), px(10.0))).0));
+    let column = cx.update(|app| {
+        geometry
+            .columns
+            .at(view.read(app).doc_point(point(px(0.0), px(10.0))).0)
+    });
     assert!(column > 200, "the left edge reached column {column}");
 }
 
@@ -111,7 +132,11 @@ fn the_wheel_scrolls_past_the_used_columns() {
 struct Small(Entity<LokView>);
 
 impl gpui::Render for Small {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement, Styled};
         gpui::div().w(px(600.0)).h(px(300.0)).child(self.0.clone())
     }
@@ -129,15 +154,22 @@ fn a_wide_sheet_has_a_bar_that_scrolls_it() {
     let json = cx.update(|app| {
         let read = view.read(app);
         let mut worker = worker.lock().expect("the worker lock");
-        worker.values(&read.doc, crate::sheet::GEOMETRY).expect("geometry")
+        worker
+            .values(&read.doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
     });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
     cx.update(|app| view.update(app, |view, cx| view.set_geometry(geometry, cx)));
     let (_, vcx) = cx.add_window_view(|_, _| Small(view.clone()));
     vcx.run_until_parked();
     // The selector finds the first thumb, the vertical one.
-    let thumb = vcx.debug_bounds("scrollbar-thumb").expect("a vertical thumb");
-    assert!(thumb.size.height > thumb.size.width, "the first thumb stands: {thumb:?}");
+    let thumb = vcx
+        .debug_bounds("scrollbar-thumb")
+        .expect("a vertical thumb");
+    assert!(
+        thumb.size.height > thumb.size.width,
+        "the first thumb stands: {thumb:?}"
+    );
     // The bottom thumb starts left, atop a two-thickness track.
     let grip = point(px(20.0), px(300.0) - thumb.size.width * 1.5);
     vcx.simulate_mouse_move(grip, None, gpui::Modifiers::default());
@@ -151,5 +183,8 @@ fn a_wide_sheet_has_a_bar_that_scrolls_it() {
     vcx.simulate_mouse_up(end, gpui::MouseButton::Left, gpui::Modifiers::default());
     vcx.run_until_parked();
     let scrolled = vcx.update(|_, app| view.read(app).scroll());
-    assert!(scrolled.0 > 0 && scrolled.1 == 0, "the bar scrolled the sheet across: {scrolled:?}");
+    assert!(
+        scrolled.0 > 0 && scrolled.1 == 0,
+        "the bar scrolled the sheet across: {scrolled:?}"
+    );
 }

@@ -18,7 +18,11 @@ use crate::folder::{Folder, markdown_under};
 pub(crate) const RETRY: Duration = Duration::from_secs(30);
 
 /// Puts `path` first; drops `old` once gone. Off the window.
-pub(crate) fn record(file: &Path, path: &Path, old: Option<PathBuf>) -> io::Result<(PathBuf, Option<Vec<PathBuf>>)> {
+pub(crate) fn record(
+    file: &Path,
+    path: &Path,
+    old: Option<PathBuf>,
+) -> io::Result<(PathBuf, Option<Vec<PathBuf>>)> {
     let real = ely_files::real_path(path)?;
     if old.as_ref() == Some(&real) {
         return Ok((real, None));
@@ -40,7 +44,13 @@ impl Desk {
             return self.open_folder(path, cx);
         }
         // A shown file only takes focus; the list still learns.
-        let shown = self.core.shared.get().sessions.is_open(&path).unwrap_or(false);
+        let shown = self
+            .core
+            .shared
+            .get()
+            .sessions
+            .is_open(&path)
+            .unwrap_or(false);
         self.open_file(path.clone(), cx);
         if shown {
             self.remember(&path, cx);
@@ -94,7 +104,10 @@ impl Desk {
     pub fn remember(&mut self, path: &Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
         // One spelling per file: its real path.
-        self.change_recent(move |file| ely_files::recent::remember(file, &ely_files::real_path(&path)?), cx);
+        self.change_recent(
+            move |file| ely_files::recent::remember(file, &ely_files::real_path(&path)?),
+            cx,
+        );
     }
 
     /// Changes the list off the window, in the order asked.
@@ -120,13 +133,14 @@ impl Desk {
         change: impl FnOnce(&Path) -> io::Result<Vec<PathBuf>> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        let done = |desk: &mut Self, list: io::Result<Vec<PathBuf>>, cx: &mut Context<Self>| match list {
-            Ok(list) => {
-                desk.recent = list;
-                cx.notify();
-            }
-            Err(error) => desk.unlisted(&error, cx),
-        };
+        let done =
+            |desk: &mut Self, list: io::Result<Vec<PathBuf>>, cx: &mut Context<Self>| match list {
+                Ok(list) => {
+                    desk.recent = list;
+                    cx.notify();
+                }
+                Err(error) => desk.unlisted(&error, cx),
+            };
         self.in_turn(change, done, cx);
     }
 
@@ -139,18 +153,32 @@ impl Desk {
     /// Tab `id` shows `path`; the list follows off the window.
     pub fn track_recent(&mut self, id: u64, path: &Path, cx: &mut Context<Self>) {
         let old = self.remembered.get(&id).cloned();
-        let Some(tab) = self.tab_mut(id).filter(|tab| tab.extra.tracked.as_deref() != Some(path)) else {
+        let Some(tab) = self
+            .tab_mut(id)
+            .filter(|tab| tab.extra.tracked.as_deref() != Some(path))
+        else {
             return;
         };
         // One attempt per tab; a failure waits `RETRY`.
         tab.extra.tracked = Some(path.to_path_buf());
         let (path, seeking) = (path.to_path_buf(), path.to_path_buf());
-        let done = move |desk: &mut Self, listed, cx: &mut Context<Self>| desk.listed(id, path, listed, cx);
+        let done = move |desk: &mut Self, listed, cx: &mut Context<Self>| {
+            desk.listed(id, path, listed, cx)
+        };
         self.in_turn(move |file| record(file, &seeking, old), done, cx);
     }
 
-    fn listed(&mut self, id: u64, path: PathBuf, listed: io::Result<(PathBuf, Option<Vec<PathBuf>>)>, cx: &mut Context<Self>) {
-        if self.tab(id).is_none_or(|tab| tab.extra.tracked.as_ref() != Some(&path)) {
+    fn listed(
+        &mut self,
+        id: u64,
+        path: PathBuf,
+        listed: io::Result<(PathBuf, Option<Vec<PathBuf>>)>,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .tab(id)
+            .is_none_or(|tab| tab.extra.tracked.as_ref() != Some(&path))
+        {
             return log::info!("mark: tab {id} moved on; its recent entry lapsed");
         }
         match listed {
@@ -170,7 +198,10 @@ impl Desk {
         cx.spawn(async move |desk, cx| {
             cx.background_executor().timer(RETRY).await;
             desk.update(cx, |desk, _| {
-                if let Some(tab) = desk.tab_mut(id).filter(|tab| tab.extra.tracked.as_ref() == Some(&path)) {
+                if let Some(tab) = desk
+                    .tab_mut(id)
+                    .filter(|tab| tab.extra.tracked.as_ref() == Some(&path))
+                {
                     tab.extra.tracked = None;
                 }
             })
@@ -225,7 +256,9 @@ impl Desk {
             return cx.notify();
         }
         // A load in flight takes the line when it lands.
-        if let Some(id) = held.filter(|id| self.core.loading.iter().any(|(loading, ..)| loading == id)) {
+        if let Some(id) =
+            held.filter(|id| self.core.loading.iter().any(|(loading, ..)| loading == id))
+        {
             self.going = Some((id, at));
             return;
         }

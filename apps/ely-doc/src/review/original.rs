@@ -17,11 +17,17 @@ pub(super) fn prepare(worker: &mut Worker, doc: &Doc, work: &Path) -> io::Result
     let copy = work.join("original.odt");
     doc.save_as(worker, &ely_lok::file_url(&copy), "odt")?;
     let original = worker.load(&ely_lok::file_url(&copy))?;
-    let ready = reject_and_lock(worker, &original).and_then(|()| ely_lok::layout(worker, &original));
+    let ready =
+        reject_and_lock(worker, &original).and_then(|()| ely_lok::layout(worker, &original));
     match ready {
         Ok(laid) => {
             log::info!("doc: the original view is ready");
-            Ok(Prepared { doc: original, laid, feed: worker.feed(), waiter: worker.waiter() })
+            Ok(Prepared {
+                doc: original,
+                laid,
+                feed: worker.feed(),
+                waiter: worker.waiter(),
+            })
         }
         Err(error) => {
             worker.close_doc(original)?;

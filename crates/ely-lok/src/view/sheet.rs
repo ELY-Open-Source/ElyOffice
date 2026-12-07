@@ -35,7 +35,10 @@ impl LokView {
     /// A print-twips point in tile twips at `geom`.
     pub(super) fn tile_at(&self, geom: Geom, (x, y): (i32, i32)) -> (i32, i32) {
         match &self.sheet {
-            Some(sheet) => (sheet.columns.tile(x, geom.ppt()), sheet.rows.tile(y, geom.ppt())),
+            Some(sheet) => (
+                sheet.columns.tile(x, geom.ppt()),
+                sheet.rows.tile(y, geom.ppt()),
+            ),
             None => (x, y),
         }
     }
@@ -48,7 +51,10 @@ impl LokView {
     /// A tile-twips point at `geom` in print twips.
     pub(super) fn print_at(&self, geom: Geom, (x, y): (i32, i32)) -> (i32, i32) {
         match &self.sheet {
-            Some(sheet) => (sheet.columns.print(x, geom.ppt()), sheet.rows.print(y, geom.ppt())),
+            Some(sheet) => (
+                sheet.columns.print(x, geom.ppt()),
+                sheet.rows.print(y, geom.ppt()),
+            ),
             None => (x, y),
         }
     }
@@ -60,7 +66,9 @@ impl LokView {
 
     /// A print-twips rect in tile twips at `geom`.
     pub(super) fn tile_rect_at(&self, geom: Geom, rect: Rect) -> Rect {
-        self.sheet.as_ref().map_or(rect, |sheet| sheet.text_rect(rect, None, geom.ppt()))
+        self.sheet
+            .as_ref()
+            .map_or(rect, |sheet| sheet.text_rect(rect, None, geom.ppt()))
     }
 
     /// The first panes' extent in tile twips.
@@ -118,7 +126,10 @@ impl LokView {
             return size;
         };
         let theirs = f64::from(pixels) / f64::from(twips);
-        let print = (sheet.columns.print(size.0, theirs), sheet.rows.print(size.1, theirs));
+        let print = (
+            sheet.columns.print(size.0, theirs),
+            sheet.rows.print(size.1, theirs),
+        );
         self.tile_of(print)
     }
 

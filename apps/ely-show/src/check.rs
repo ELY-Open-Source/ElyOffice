@@ -38,12 +38,27 @@ pub struct Finding {
 
 /// Every page's checks: slides by index, masters by name.
 fn pages(check: &Check) -> impl Iterator<Item = (Result<usize, &str>, &PageCheck)> {
-    let slides = check.slides.iter().enumerate().map(|(at, page)| (Ok(at), page));
-    slides.chain(check.masters.iter().map(|(name, page)| (Err(name.as_str()), page)))
+    let slides = check
+        .slides
+        .iter()
+        .enumerate()
+        .map(|(at, page)| (Ok(at), page));
+    slides.chain(
+        check
+            .masters
+            .iter()
+            .map(|(name, page)| (Err(name.as_str()), page)),
+    )
 }
 
-fn add(found: &mut Vec<Finding>, (problem, name, missing): (Problem, &str, bool), at: Result<usize, &str>) {
-    let index = found.iter().position(|f| f.problem == problem && f.name == name);
+fn add(
+    found: &mut Vec<Finding>,
+    (problem, name, missing): (Problem, &str, bool),
+    at: Result<usize, &str>,
+) {
+    let index = found
+        .iter()
+        .position(|f| f.problem == problem && f.name == name);
     let finding = match index {
         Some(index) => &mut found[index],
         None => {
@@ -68,7 +83,11 @@ fn add(found: &mut Vec<Finding>, (problem, name, missing): (Problem, &str, bool)
 }
 
 /// Missing fonts, missing media, links, then broken objects.
-pub fn findings(check: &Check, slides: &[ShowSlide], missing_fonts: &[(String, Vec<String>)]) -> Vec<Finding> {
+pub fn findings(
+    check: &Check,
+    slides: &[ShowSlide],
+    missing_fonts: &[(String, Vec<String>)],
+) -> Vec<Finding> {
     let mut found = Vec::new();
     for (font, instead) in missing_fonts {
         let fonts = (Problem::Font, font.as_str(), true);
@@ -77,7 +96,10 @@ pub fn findings(check: &Check, slides: &[ShowSlide], missing_fonts: &[(String, V
             add(&mut found, fonts, at);
             placed = true;
         }
-        if let Some(finding) = found.iter_mut().find(|f| f.problem == Problem::Font && f.name == *font) {
+        if let Some(finding) = found
+            .iter_mut()
+            .find(|f| f.problem == Problem::Font && f.name == *font)
+        {
             finding.instead = instead.clone();
         }
         // Missing, yet no slide text asks for it.
@@ -143,7 +165,8 @@ impl Deck {
             id,
             |worker, doc| {
                 let check = ely_lok::show::check(&worker.values(doc, ely_lok::show::SLIDE_CHECK)?)?;
-                let slides = ely_lok::show::slide_show(&worker.values(doc, ely_lok::show::SLIDE_SHOW)?)?;
+                let slides =
+                    ely_lok::show::slide_show(&worker.values(doc, ely_lok::show::SLIDE_SHOW)?)?;
                 Ok((check, slides))
             },
             move |deck, read, _, cx| match read {
@@ -173,7 +196,9 @@ impl Deck {
         };
         let card = Card::new("show-check", text("show.check.title"), dismiss);
         if found.is_empty() {
-            return card.child(div().child(text("show.check.clear"))).into_any_element();
+            return card
+                .child(div().child(text("show.check.clear")))
+                .into_any_element();
         }
         let mut list = SelectableList::new("show-check-list").label(text("show.check.title"));
         for (at, finding) in found.iter().enumerate() {
@@ -185,15 +210,28 @@ impl Deck {
                 (Problem::Object, _) => "show.check.object",
             };
             let mut places: Vec<String> = (finding.slides.iter())
-                .map(|slide| Deck::text(cx, "show.check.slide", &[("n", &(slide + 1).to_string())]).to_string())
+                .map(|slide| {
+                    Deck::text(cx, "show.check.slide", &[("n", &(slide + 1).to_string())])
+                        .to_string()
+                })
                 .collect();
-            places.extend(finding.masters.iter().map(|name| {
-                Deck::text(cx, "show.check.master", &[("name", name)]).to_string()
-            }));
+            places.extend(
+                finding
+                    .masters
+                    .iter()
+                    .map(|name| Deck::text(cx, "show.check.master", &[("name", name)]).to_string()),
+            );
             let name = match (finding.name.is_empty(), finding.instead.is_empty()) {
                 (true, _) => text("show.check.unnamed"),
                 (false, true) => SharedString::from(finding.name.clone()),
-                (false, false) => Deck::text(cx, "fonts.instead", &[("font", &finding.name), ("used", &finding.instead.join(", "))]),
+                (false, false) => Deck::text(
+                    cx,
+                    "fonts.instead",
+                    &[
+                        ("font", &finding.name),
+                        ("used", &finding.instead.join(", ")),
+                    ],
+                ),
             };
             let place = match places.is_empty() {
                 true => text("show.check.nowhere").to_string(),
@@ -205,7 +243,10 @@ impl Deck {
         }
         let firsts: Vec<Option<usize>> = found.iter().map(|f| f.slides.first().copied()).collect();
         let list = list.on_change(move |keys, _, cx| {
-            let first = keys.first().and_then(|key| key.parse::<usize>().ok()).and_then(|at| firsts[at]);
+            let first = keys
+                .first()
+                .and_then(|key| key.parse::<usize>().ok())
+                .and_then(|at| firsts[at]);
             if let Some(part) = first {
                 this.update(cx, |deck, cx| deck.go_to_finding(part, cx));
             }
@@ -258,15 +299,31 @@ mod tests {
                 page(&["Lost", "Inter"], &[("file:///a.png", true)], &[]),
                 page(&["Lost"], &[], &["Chart 1"]),
             ],
-            masters: vec![("Plain".into(), page(&["Lost"], &[("file:///a.png", true)], &[]))],
+            masters: vec![(
+                "Plain".into(),
+                page(&["Lost"], &[("file:///a.png", true)], &[]),
+            )],
         };
-        let slides = [slide(vec![media("file:///clip.mp4", false, true)]), slide(vec![media("file:///b.mp3", true, false)])];
-        let missing = [("Lost".to_string(), vec!["Inter".to_string()]), ("Gone".to_string(), vec![])];
+        let slides = [
+            slide(vec![media("file:///clip.mp4", false, true)]),
+            slide(vec![media("file:///b.mp3", true, false)]),
+        ];
+        let missing = [
+            ("Lost".to_string(), vec!["Inter".to_string()]),
+            ("Gone".to_string(), vec![]),
+        ];
         let found = findings(&check, &slides, &missing);
         assert_eq!(found[0].instead, ["Inter"], "the stand-in rides along");
         let short: Vec<(Problem, &str, Vec<usize>, Vec<String>)> = found
             .iter()
-            .map(|f| (f.problem, f.name.as_str(), f.slides.clone(), f.masters.clone()))
+            .map(|f| {
+                (
+                    f.problem,
+                    f.name.as_str(),
+                    f.slides.clone(),
+                    f.masters.clone(),
+                )
+            })
             .collect();
         assert_eq!(
             short,
@@ -275,7 +332,12 @@ mod tests {
                 (Problem::Font, "Gone", vec![], vec![]),
                 (Problem::Media, "file:///clip.mp4", vec![0], vec![]),
                 (Problem::Link, "file:///b.mp3", vec![1], vec![]),
-                (Problem::Link, "file:///a.png", vec![0], vec!["Plain".to_string()]),
+                (
+                    Problem::Link,
+                    "file:///a.png",
+                    vec![0],
+                    vec!["Plain".to_string()]
+                ),
                 (Problem::Object, "Chart 1", vec![1], vec![]),
             ]
         );

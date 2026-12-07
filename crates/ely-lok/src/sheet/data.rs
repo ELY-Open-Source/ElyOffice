@@ -10,12 +10,27 @@ pub fn marked(json: &str) -> io::Result<String> {
     let value: serde_json::Value = serde_json::from_str(json)
         .map_err(|error| io::Error::other(format!("bad marks: {error}")))?;
     let bad = || io::Error::other(format!("unreadable marks: {value}"));
-    let text = |key: &str| value[key].as_str().filter(|text| !text.is_empty()).ok_or_else(bad);
-    let tabs: Vec<&str> = value["tabs"].as_array().ok_or_else(bad)?.iter().map(|tab| tab.as_str().ok_or_else(bad)).collect::<io::Result<_>>()?;
+    let text = |key: &str| {
+        value[key]
+            .as_str()
+            .filter(|text| !text.is_empty())
+            .ok_or_else(bad)
+    };
+    let tabs: Vec<&str> = value["tabs"]
+        .as_array()
+        .ok_or_else(bad)?
+        .iter()
+        .map(|tab| tab.as_str().ok_or_else(bad))
+        .collect::<io::Result<_>>()?;
     if tabs.is_empty() {
         return Err(bad());
     }
-    Ok(format!("{} at {} on {}", text("marked")?, text("cursor")?, tabs.join(",")))
+    Ok(format!(
+        "{} at {} on {}",
+        text("marked")?,
+        text("cursor")?,
+        tabs.join(",")
+    ))
 }
 
 /// `MARKED`'s ranges as numbers, with the sheet's bounds.
@@ -32,16 +47,35 @@ pub fn marked_ranges(json: &str) -> io::Result<Marks> {
     let value: serde_json::Value = serde_json::from_str(json)
         .map_err(|error| io::Error::other(format!("bad marks: {error}")))?;
     let bad = || io::Error::other(format!("unreadable marks: {value}"));
-    let number = |key: &str| value[key].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(bad);
+    let number = |key: &str| {
+        value[key]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(bad)
+    };
     let range = |item: &serde_json::Value| -> io::Result<[u32; 5]> {
-        let parts: Vec<u32> = item.as_str().ok_or_else(bad)?.split(',').map(|part| part.parse().map_err(|_| bad())).collect::<io::Result<_>>()?;
+        let parts: Vec<u32> = item
+            .as_str()
+            .ok_or_else(bad)?
+            .split(',')
+            .map(|part| part.parse().map_err(|_| bad()))
+            .collect::<io::Result<_>>()?;
         parts.try_into().map_err(|_| bad())
     };
-    let ranges: Vec<[u32; 5]> = value["ranges"].as_array().ok_or_else(bad)?.iter().map(range).collect::<io::Result<_>>()?;
+    let ranges: Vec<[u32; 5]> = value["ranges"]
+        .as_array()
+        .ok_or_else(bad)?
+        .iter()
+        .map(range)
+        .collect::<io::Result<_>>()?;
     if ranges.is_empty() {
         return Err(bad());
     }
-    Ok(Marks { ranges, max_col: number("maxCol")?, max_row: number("maxRow")? })
+    Ok(Marks {
+        ranges,
+        max_col: number("maxCol")?,
+        max_row: number("maxRow")?,
+    })
 }
 
 /// Whether a sheet-qualified cell lies in a pivot table (0211).
@@ -54,8 +88,11 @@ pub fn pivot_at_query(cell: &str) -> String {
 
 /// Parses `PIVOT_AT`; a cell the kernel could not read fails.
 pub fn pivot_at(json: &str) -> io::Result<bool> {
-    let value: serde_json::Value = serde_json::from_str(json).map_err(|error| io::Error::other(format!("bad pivot read: {error}")))?;
-    value["pivot"].as_bool().ok_or_else(|| io::Error::other(format!("unreadable pivot read: {value}")))
+    let value: serde_json::Value = serde_json::from_str(json)
+        .map_err(|error| io::Error::other(format!("bad pivot read: {error}")))?;
+    value["pivot"]
+        .as_bool()
+        .ok_or_else(|| io::Error::other(format!("unreadable pivot read: {value}")))
 }
 
 /// The current cell's format code and kind.
@@ -121,7 +158,10 @@ pub fn decimals(json: &str) -> io::Result<Decimals> {
     let places = value["decimals"]
         .as_u64()
         .ok_or_else(|| io::Error::other(format!("no decimals in {value}")))?;
-    Ok(Decimals { mixed: flag(&value, "mixed")?, places })
+    Ok(Decimals {
+        mixed: flag(&value, "mixed")?,
+        places,
+    })
 }
 
 /// The marked ranges `.uno:NumberFormatCode` saw, with their sheets (0190).
@@ -339,8 +379,12 @@ mod tests {
         let filter = filter_values(filter).expect("entries");
         assert!(filter.filtered && filter.entries[1].hidden && !filter.entries[1].selected);
         assert_eq!(filter.entries[0].count, 3);
-        let uncounted = r#"{"filtered":false,"values":[{"text":"a","hidden":false,"selected":true}]}"#;
-        assert!(filter_values(uncounted).is_err(), "a value without its count is refused");
+        let uncounted =
+            r#"{"filtered":false,"values":[{"text":"a","hidden":false,"selected":true}]}"#;
+        assert!(
+            filter_values(uncounted).is_err(),
+            "a value without its count is refused"
+        );
         assert_eq!(
             list_values(r#"{"values":["Red","Green"]}"#).expect("list"),
             ["Red", "Green"]
@@ -373,9 +417,21 @@ mod tests {
     #[test]
     fn marks_read_with_their_sheet_and_none_is_an_error() {
         let two = r#"{"commandName":".uno:ElyMarked","marked":"S!$A$1:$B$2,T!$C$3","cursor":"S!$B$1","tabs":["0","1"]}"#;
-        assert_eq!(marked(two).expect("marks"), "S!$A$1:$B$2,T!$C$3 at S!$B$1 on 0,1");
-        assert!(marked(r#"{"commandName":".uno:ElyMarked"}"#).is_err(), "no view");
-        assert!(marked(r#"{"marked":"","cursor":"S!$A$1","tabs":["0"]}"#).is_err(), "nothing marked");
-        assert!(marked(r#"{"marked":"S!$A$1","cursor":"S!$A$1","tabs":[]}"#).is_err(), "no sheet");
+        assert_eq!(
+            marked(two).expect("marks"),
+            "S!$A$1:$B$2,T!$C$3 at S!$B$1 on 0,1"
+        );
+        assert!(
+            marked(r#"{"commandName":".uno:ElyMarked"}"#).is_err(),
+            "no view"
+        );
+        assert!(
+            marked(r#"{"marked":"","cursor":"S!$A$1","tabs":["0"]}"#).is_err(),
+            "nothing marked"
+        );
+        assert!(
+            marked(r#"{"marked":"S!$A$1","cursor":"S!$A$1","tabs":[]}"#).is_err(),
+            "no sheet"
+        );
     }
 }

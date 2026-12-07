@@ -41,7 +41,11 @@ pub trait Autosaving: Host {
             .map(|tab| (tab.id, Self::Engine::edited(tab.view.read(cx))))
             .collect();
         let quiet = &self.core().quiet;
-        let rested = edits.iter().filter(|(id, edited)| quiet.get(id) == Some(edited)).map(|(id, _)| *id).collect();
+        let rested = edits
+            .iter()
+            .filter(|(id, edited)| quiet.get(id) == Some(edited))
+            .map(|(id, _)| *id)
+            .collect();
         self.core_mut().quiet = edits.into_iter().collect();
         rested
     }
@@ -57,10 +61,20 @@ pub trait Autosaving: Host {
             .into_iter()
             .filter(|id| {
                 self.tab(*id).is_some_and(|tab| {
-                    let ours = tab.session.path().and_then(|path| path.extension()).and_then(|ext| ext.to_str()).is_some_and(
-                        |ext| Self::KIND.save_as.iter().any(|format| format.eq_ignore_ascii_case(ext)),
-                    );
-                    ours && tab.risk.is_none() && !tab.exporting && tab.session.state() == SaveState::Dirty
+                    let ours = tab
+                        .session
+                        .path()
+                        .and_then(|path| path.extension())
+                        .and_then(|ext| ext.to_str())
+                        .is_some_and(|ext| {
+                            Self::KIND
+                                .save_as
+                                .iter()
+                                .any(|format| format.eq_ignore_ascii_case(ext))
+                        });
+                    ours && tab.risk.is_none()
+                        && !tab.exporting
+                        && tab.session.state() == SaveState::Dirty
                 })
             })
             .collect();

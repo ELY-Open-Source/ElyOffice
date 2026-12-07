@@ -72,9 +72,15 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.format.paint", "Copy Formatting"),
     ("table.format.clear", "Clear Formatting"),
     ("table.format.why", "Not available right now"),
-    ("table.format.why_mixed", "Selection has mixed number formats"),
+    (
+        "table.format.why_mixed",
+        "Selection has mixed number formats",
+    ),
     ("table.format.why_kind", "This format has no decimal places"),
-    ("table.format.why_most", "Maximum of 20 decimal places reached"),
+    (
+        "table.format.why_most",
+        "Maximum of 20 decimal places reached",
+    ),
     ("table.format.why_fewest", "Already at zero decimal places"),
     ("table.data.sort", "Sort…"),
     ("table.data.autofilter", "AutoFilter"),

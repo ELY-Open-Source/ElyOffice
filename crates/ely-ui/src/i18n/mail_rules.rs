@@ -12,7 +12,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("mail.rules.move", "move it to {name}"),
     ("mail.rules.add", "Add Rule"),
     ("mail.rules.remove", "Remove rule"),
-    ("mail.rules.said", "New mail whose {field} has “{words}”: {action}"),
+    (
+        "mail.rules.said",
+        "New mail whose {field} has “{words}”: {action}",
+    ),
     ("mail.rules.unsaved", "The rule was not saved: {error}"),
     ("mail.rules.unread", "The rules could not be read: {error}"),
     ("mail.rules.refused", "A rule could not act: {error}"),

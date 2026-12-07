@@ -9,9 +9,8 @@ use ely_gpui_component::{
 };
 use ely_platform::diagnostics::{self, Part, Redact};
 use gpui::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _,
-    WeakEntity, div,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, WeakEntity, div,
 };
 
 use super::window::SettingsView;
@@ -30,9 +29,13 @@ impl SettingsView {
     /// Lists the parts off the window thread.
     pub(super) fn read_diagnostics(&mut self, cx: &mut Context<Self>) {
         let app = self.app;
-        let read = cx.background_executor().spawn(async move { diagnostics::gather(app) });
+        let read = cx
+            .background_executor()
+            .spawn(async move { diagnostics::gather(app) });
         cx.spawn(async move |this, cx| {
-            let parts = read.await.map_err(|error| SharedString::from(error.to_string()));
+            let parts = read
+                .await
+                .map_err(|error| SharedString::from(error.to_string()));
             this.update(cx, |this, cx| {
                 this.diagnostics.parts = Some(parts);
                 cx.notify();
@@ -52,19 +55,22 @@ impl SettingsView {
         let (toggle, export) = (this.clone(), this);
         let mut section = SettingsSection::new(text(cx, "settings.diagnostics", &[]))
             .row(
-                SettingsRow::new(text(cx, "settings.diagnostics.included", &[]))
-                    .control(
-                        div()
-                            .id("settings-parts")
-                            .role(Role::List)
-                            .aria_label(text(cx, "settings.diagnostics.included", &[]))
-                            .flex()
-                            .flex_col()
-                            .text_size(cx.theme().text_size(TextSize::Sm))
-                            .children(found.into_iter().enumerate().map(|(at, said)| {
-                                div().id(("settings-part", at)).role(Role::ListItem).aria_label(said.clone()).child(said)
-                            })),
-                    ),
+                SettingsRow::new(text(cx, "settings.diagnostics.included", &[])).control(
+                    div()
+                        .id("settings-parts")
+                        .role(Role::List)
+                        .aria_label(text(cx, "settings.diagnostics.included", &[]))
+                        .flex()
+                        .flex_col()
+                        .text_size(cx.theme().text_size(TextSize::Sm))
+                        .children(found.into_iter().enumerate().map(|(at, said)| {
+                            div()
+                                .id(("settings-part", at))
+                                .role(Role::ListItem)
+                                .aria_label(said.clone())
+                                .child(said)
+                        })),
+                ),
             )
             .row(
                 SettingsRow::new(text(cx, "settings.diagnostics.redact", &[])).control(
@@ -82,15 +88,25 @@ impl SettingsView {
             )
             .row(
                 SettingsRow::new(text(cx, "settings.diagnostics.export", &[])).control(
-                    Button::new("settings-export", text(cx, "settings.diagnostics.export", &[]))
-                        .disabled(!some)
-                        .on_click(move |_, _, cx| {
-                            export.update(cx, |this, cx| this.export_diagnostics(cx)).ok();
-                        }),
+                    Button::new(
+                        "settings-export",
+                        text(cx, "settings.diagnostics.export", &[]),
+                    )
+                    .disabled(!some)
+                    .on_click(move |_, _, cx| {
+                        export
+                            .update(cx, |this, cx| this.export_diagnostics(cx))
+                            .ok();
+                    }),
                 ),
             );
         if let Some((severity, said)) = self.diagnostics.status.clone() {
-            section = section.row(super::said::line("settings-export-status", severity, said, cx));
+            section = section.row(super::said::line(
+                "settings-export-status",
+                severity,
+                said,
+                cx,
+            ));
         }
         section.into_any_element()
     }
@@ -128,9 +144,19 @@ impl SettingsView {
                 this.diagnostics.status = Some(match written {
                     Ok(()) => {
                         log::info!("settings: diagnostics exported, redacted {redact}");
-                        (Severity::Success, text(cx, "settings.diagnostics.saved", &[("path", &shown)]))
+                        (
+                            Severity::Success,
+                            text(cx, "settings.diagnostics.saved", &[("path", &shown)]),
+                        )
                     }
-                    Err(error) => (Severity::Danger, text(cx, "settings.diagnostics.failed", &[("error", &error.to_string())])),
+                    Err(error) => (
+                        Severity::Danger,
+                        text(
+                            cx,
+                            "settings.diagnostics.failed",
+                            &[("error", &error.to_string())],
+                        ),
+                    ),
                 });
                 cx.notify();
             })
@@ -142,11 +168,19 @@ impl SettingsView {
 
 /// `ely.log · 120 KB` or a crash report's file name.
 fn line(part: &Part, cx: &App) -> SharedString {
-    let file = part.path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+    let file = part
+        .path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let name = match file.as_str() {
         "ely.log" => text(cx, "settings.diagnostics.log", &[]).to_string(),
         _ => text(cx, "settings.diagnostics.crash", &[("name", &file)]).to_string(),
     };
     let size = format!("{} KB", part.bytes.div_ceil(1024));
-    text(cx, "settings.diagnostics.size", &[("name", &name), ("size", &size)])
+    text(
+        cx,
+        "settings.diagnostics.size",
+        &[("name", &name), ("size", &size)],
+    )
 }

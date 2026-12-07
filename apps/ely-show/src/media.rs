@@ -5,15 +5,17 @@ use std::{
     time::{Duration, Instant},
 };
 
+use ely_gpui_component::primitives::Retired;
 use ely_gpui_component::{
     buttons::Button, data_display::PropertyGroup, feedback::InlineMessage, primitives::Severity,
     theme::ControlSize,
 };
 use ely_lok::{LokView, show::Media};
 use ely_office::prelude::*;
-use ely_gpui_component::primitives::Retired;
 use ely_platform::media::{Frame, Player, State};
-use gpui::{AnyElement, App, Context, Entity, ParentElement as _, Styled as _, TaskExt as _, Window, div};
+use gpui::{
+    AnyElement, App, Context, Entity, ParentElement as _, Styled as _, TaskExt as _, Window, div,
+};
 
 use crate::deck::Deck;
 use crate::design::{Panel, on_deck};
@@ -79,7 +81,9 @@ fn framed(video: Option<(u32, u32)>, slide: (i64, i64)) -> (i64, i64) {
         return SOUND;
     };
     let (w, h) = (i64::from(w) * 2540 / 96, i64::from(h) * 2540 / 96);
-    let fit = (slide.0 as f64 * 0.8 / w as f64).min(slide.1 as f64 * 0.8 / h as f64).min(1.0);
+    let fit = (slide.0 as f64 * 0.8 / w as f64)
+        .min(slide.1 as f64 * 0.8 / h as f64)
+        .min(1.0);
     ((w as f64 * fit) as i64, (h as f64 * fit) as i64)
 }
 
@@ -146,7 +150,12 @@ impl Deck {
     }
 
     /// Inserts checked media, sized to `tab`'s slide then.
-    pub(crate) fn insert_media(&mut self, (tab, path): (u64, &Path), video: Option<(u32, u32)>, cx: &mut Context<Self>) {
+    pub(crate) fn insert_media(
+        &mut self,
+        (tab, path): (u64, &Path),
+        video: Option<(u32, u32)>,
+        cx: &mut Context<Self>,
+    ) {
         let url = ely_lok::file_url(path);
         let values = move |slide: (i64, i64)| {
             let (w, h) = framed(video, slide);
@@ -295,13 +304,25 @@ impl Deck {
 }
 
 /// A video picture over its object.
-pub(crate) fn video(frame: Picture, (at, size): (gpui::Point<gpui::Pixels>, gpui::Point<gpui::Pixels>)) -> AnyElement {
+pub(crate) fn video(
+    frame: Picture,
+    (at, size): (gpui::Point<gpui::Pixels>, gpui::Point<gpui::Pixels>),
+) -> AnyElement {
     use gpui::IntoElement as _;
     #[cfg(target_os = "macos")]
     let shown = gpui::surface(frame);
     #[cfg(not(target_os = "macos"))]
-    let shown = gpui::StyledImage::object_fit(gpui::img(gpui::ImageSource::Render(frame)), gpui::ObjectFit::Fill);
-    shown.absolute().left(at.x).top(at.y).w(size.x).h(size.y).into_any_element()
+    let shown = gpui::StyledImage::object_fit(
+        gpui::img(gpui::ImageSource::Render(frame)),
+        gpui::ObjectFit::Fill,
+    );
+    shown
+        .absolute()
+        .left(at.x)
+        .top(at.y)
+        .w(size.x)
+        .h(size.y)
+        .into_any_element()
 }
 
 impl Panel {

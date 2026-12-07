@@ -11,8 +11,8 @@ use ely_gpui_component::{
 use ely_office::Tabs as _;
 use ely_pdf_engine::Writing;
 use gpui::{
-    AppContext as _, Context, Entity, Hsla, IntoElement, ParentElement as _, Render, RenderImage, SharedString,
-    Styled as _, WeakEntity, Window, div, rgb,
+    AppContext as _, Context, Entity, Hsla, IntoElement, ParentElement as _, Render, RenderImage,
+    SharedString, Styled as _, WeakEntity, Window, div, rgb,
 };
 
 use crate::content::Aim;
@@ -57,7 +57,16 @@ pub struct EditPanel {
 
 impl EditPanel {
     pub fn new(viewer: WeakEntity<Viewer>) -> Self {
-        EditPanel { viewer, shown: None, field: None, font: "original".into(), size: 12.0, rgb: 0, width: 200.0, note: None }
+        EditPanel {
+            viewer,
+            shown: None,
+            field: None,
+            font: "original".into(),
+            size: 12.0,
+            rgb: 0,
+            width: 200.0,
+            note: None,
+        }
     }
 
     /// Fills the fields for what the view aims at now.
@@ -73,32 +82,68 @@ impl EditPanel {
         };
         let view = view.read(cx);
         let (text, font, size, rgb, width) = match aimed.2 {
-            Aim::Text { page, index } => match view.layers.get(&page).and_then(|layer| layer.blocks.get(index)) {
-                Some(b) => (b.text.clone(), "original", b.size, b.rgb, b.rect[2] - b.rect[0]),
+            Aim::Text { page, index } => match view
+                .layers
+                .get(&page)
+                .and_then(|layer| layer.blocks.get(index))
+            {
+                Some(b) => (
+                    b.text.clone(),
+                    "original",
+                    b.size,
+                    b.rgb,
+                    b.rect[2] - b.rect[0],
+                ),
                 None => return,
             },
-            Aim::New { page, at } => (String::new(), "helvetica", 12.0, 0, (view.sizes[page].0 - at.0 - 36.0).max(72.0)),
+            Aim::New { page, at } => (
+                String::new(),
+                "helvetica",
+                12.0,
+                0,
+                (view.sizes[page].0 - at.0 - 36.0).max(72.0),
+            ),
             Aim::Object { .. } => (String::new(), "original", 12.0, 0, 200.0),
             Aim::Note(_) => return,
         };
-        (self.shown, self.font, self.size, self.rgb, self.width, self.note) = (Some(aimed), font.into(), size, rgb, width, None);
+        (
+            self.shown, self.font, self.size, self.rgb, self.width, self.note,
+        ) = (Some(aimed), font.into(), size, rgb, width, None);
         if let Some(field) = &self.field {
             field.update(cx, |field, cx| field.set_text(&text, cx));
         }
     }
 
     /// The text to write for `aim` on `view`.
-    pub fn writing(&self, view: &crate::view::PdfView, aim: Aim, cx: &gpui::App) -> Option<(usize, Writing)> {
+    pub fn writing(
+        &self,
+        view: &crate::view::PdfView,
+        aim: Aim,
+        cx: &gpui::App,
+    ) -> Option<(usize, Writing)> {
         let text = self.field.as_ref()?.read(cx).text().to_string();
         let (page, block, expected, bx) = match aim {
             Aim::Text { page, index } => {
                 let b = view.layers.get(&page)?.blocks.get(index)?;
-                (page, Some(index), b.text.clone(), [b.rect[0], b.rect[1], self.width])
+                (
+                    page,
+                    Some(index),
+                    b.text.clone(),
+                    [b.rect[0], b.rect[1], self.width],
+                )
             }
             Aim::New { page, at } => (page, None, String::new(), [at.0, at.1, self.width]),
             Aim::Object { .. } | Aim::Note(_) => return None,
         };
-        let writing = Writing { block, expected, text, font: self.font.to_string(), size: self.size, rgb: self.rgb, bx };
+        let writing = Writing {
+            block,
+            expected,
+            text,
+            font: self.font.to_string(),
+            size: self.size,
+            rgb: self.rgb,
+            bx,
+        };
         Some((page, writing))
     }
 }
@@ -116,7 +161,11 @@ impl Render for EditPanel {
         let Some(viewer) = self.viewer.upgrade() else {
             return div();
         };
-        let Some((tab, view)) = viewer.read(cx).active_tab().map(|tab| (tab.id, tab.view.clone())) else {
+        let Some((tab, view)) = viewer
+            .read(cx)
+            .active_tab()
+            .map(|tab| (tab.id, tab.view.clone()))
+        else {
             return div();
         };
         let Some(aim) = view.read(cx).aim else {
@@ -154,13 +203,21 @@ impl Render for EditPanel {
 }
 
 impl EditPanel {
-    fn text_rows(&self, this: &Entity<Self>, viewer: &Entity<Viewer>, aim: Aim, cx: &mut Context<Self>) -> gpui::AnyElement {
+    fn text_rows(
+        &self,
+        this: &Entity<Self>,
+        viewer: &Entity<Viewer>,
+        aim: Aim,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         let set = |this: &Entity<Self>, change: fn(&mut EditPanel, f64)| {
             let this = this.clone();
-            move |value: f64, _: &mut Window, cx: &mut gpui::App| this.update(cx, |panel, cx| {
-                change(panel, value);
-                cx.notify();
-            })
+            move |value: f64, _: &mut Window, cx: &mut gpui::App| {
+                this.update(cx, |panel, cx| {
+                    change(panel, value);
+                    cx.notify();
+                })
+            }
         };
         let fonts = FONTS
             .iter()
@@ -170,10 +227,12 @@ impl EditPanel {
         let font = Select::new("pdf-text-font", fonts.collect::<Vec<_>>())
             .selected(self.font.clone())
             .label(label(cx, "pdf.text.font"))
-            .on_change(move |value, _, cx| picked.update(cx, |panel, cx| {
-                (panel.font, panel.note) = (value.clone(), None);
-                cx.notify();
-            }));
+            .on_change(move |value, _, cx| {
+                picked.update(cx, |panel, cx| {
+                    (panel.font, panel.note) = (value.clone(), None);
+                    cx.notify();
+                })
+            });
         let size = NumberInput::new("pdf-text-size", f64::from(self.size))
             .range(1.0, 400.0)
             .label(label(cx, "pdf.text.size"))
@@ -183,15 +242,21 @@ impl EditPanel {
             .suffix("pt")
             .label(label(cx, "pdf.text.width"))
             .on_commit(set(this, |panel, value| panel.width = value as f32));
-        let swatches = ely_office::panel::COLORS.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
+        let swatches = ely_office::panel::COLORS
+            .map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
         let painted = this.clone();
-        let mut color = ColorPalette::new("pdf-text-color", swatches.clone()).columns(5).on_change(move |color, _, cx| {
-            let at = swatches.iter().position(|(_, swatch)| *swatch == color).expect("the palette hands back its own colors");
-            painted.update(cx, |panel, cx| {
-                panel.rgb = ely_office::panel::COLORS[at];
-                cx.notify();
-            })
-        });
+        let mut color = ColorPalette::new("pdf-text-color", swatches.clone())
+            .columns(5)
+            .on_change(move |color, _, cx| {
+                let at = swatches
+                    .iter()
+                    .position(|(_, swatch)| *swatch == color)
+                    .expect("the palette hands back its own colors");
+                painted.update(cx, |panel, cx| {
+                    panel.rgb = ely_office::panel::COLORS[at];
+                    cx.notify();
+                })
+            });
         if ely_office::panel::COLORS.contains(&self.rgb) {
             color = color.selected(rgb(self.rgb));
         }
@@ -206,7 +271,9 @@ impl EditPanel {
                 .size(ControlSize::Sm)
                 .variant(ButtonVariant::Primary)
                 .on_click(move |_, _, cx| {
-                    apply.update(cx, |viewer, cx| viewer.write_text(false, cx)).ok();
+                    apply
+                        .update(cx, |viewer, cx| viewer.write_text(false, cx))
+                        .ok();
                 }),
         );
         if matches!(aim, Aim::Text { .. }) {
@@ -215,7 +282,9 @@ impl EditPanel {
                     .size(ControlSize::Sm)
                     .variant(ButtonVariant::Danger)
                     .on_click(move |_, _, cx| {
-                        erase.update(cx, |viewer, cx| viewer.write_text(true, cx)).ok();
+                        erase
+                            .update(cx, |viewer, cx| viewer.write_text(true, cx))
+                            .ok();
                     }),
             );
         }

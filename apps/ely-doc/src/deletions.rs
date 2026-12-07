@@ -8,7 +8,11 @@ use crate::docs::Docs;
 
 /// What `.uno:HideTrackedDeletions` should report.
 pub(crate) fn wanted(cx: &App) -> &'static str {
-    if switches::on(STRUCK, cx) { "false" } else { "true" }
+    if switches::on(STRUCK, cx) {
+        "false"
+    } else {
+        "true"
+    }
 }
 
 impl Docs {

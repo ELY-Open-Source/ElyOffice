@@ -23,9 +23,7 @@ async fn trace_logs_keep_no_token() {
     let body =
         format!(r#"{{"access_token":"{ROTATED}","expires_in":60,"refresh_token":"{ROTATED}"}}"#);
     let (token, _) = endpoint(vec![(200, body)]);
-    refresh(&provider(token), CODE_TOKEN)
-        .await
-        .unwrap();
+    refresh(&provider(token), CODE_TOKEN).await.unwrap();
 
     log::logger().flush();
     let logged = std::fs::read_to_string(dir.path().join("ely.log")).unwrap();

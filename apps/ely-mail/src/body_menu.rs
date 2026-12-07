@@ -35,12 +35,22 @@ fn picture_name(url: &str, format: ImageFormat, unnamed: &str) -> String {
 
 impl Mail {
     /// A menu where the press fell, if it found anything.
-    pub(crate) fn body_pressed(&mut self, id: MessageId, press: RightPress, cx: &mut Context<Self>) {
+    pub(crate) fn body_pressed(
+        &mut self,
+        id: MessageId,
+        press: RightPress,
+        cx: &mut Context<Self>,
+    ) {
         if press.selected.is_none() && press.link.is_none() && press.image.is_none() {
             return log::info!("mail: a right press in a body found nothing to offer");
         }
         let at = press.position;
-        self.body_asked = Some(Offer::new(self.body_asked.as_ref(), 0, Asked { id, press }, at));
+        self.body_asked = Some(Offer::new(
+            self.body_asked.as_ref(),
+            0,
+            Asked { id, press },
+            at,
+        ));
         cx.notify();
     }
 
@@ -61,10 +71,12 @@ impl Mail {
             let Some(copied) = copied.clone() else {
                 continue;
             };
-            let item = MenuItem::new(text(cx, key, &[])).icon(icon).on_click(move |_, cx| {
-                log::info!("mail: {key} from a body");
-                cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
-            });
+            let item = MenuItem::new(text(cx, key, &[]))
+                .icon(icon)
+                .on_click(move |_, cx| {
+                    log::info!("mail: {key} from a body");
+                    cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+                });
             (menu, offered) = (menu.item(item), true);
         }
         let Some(url) = asked.press.image.clone() else {
@@ -82,11 +94,13 @@ impl Mail {
         };
         let (this, kept) = (cx.weak_entity(), held.clone());
         let copy = copy.on_click(move |_, cx| {
-            this.update(cx, |mail, cx| mail.copy_picture(&kept, cx)).ok();
+            this.update(cx, |mail, cx| mail.copy_picture(&kept, cx))
+                .ok();
         });
         let this = cx.weak_entity();
         let save = save.on_click(move |_, cx| {
-            this.update(cx, |mail, cx| mail.save_picture(&held, &url, cx)).ok();
+            this.update(cx, |mail, cx| mail.save_picture(&held, &url, cx))
+                .ok();
         });
         if offered {
             menu = menu.separator();
@@ -96,7 +110,14 @@ impl Mail {
 
     /// The picture `url` names in message `id`.
     fn held_picture(&self, id: MessageId, url: &str) -> Option<Result<HeldPicture, SharedString>> {
-        let thread = self.reading.shown.as_ref()?.thread.as_ref()?.as_ref().ok()?;
+        let thread = self
+            .reading
+            .shown
+            .as_ref()?
+            .thread
+            .as_ref()?
+            .as_ref()
+            .ok()?;
         let each = thread.letters.iter().find(|each| each.stored.id == id)?;
         each.open.as_ref().ok()?.pictures.get(url).cloned()
     }
@@ -125,7 +146,11 @@ mod tests {
     fn a_picture_takes_its_name_from_its_address() {
         let named = |url| picture_name(url, ImageFormat::Png, "picture");
         assert_eq!(named("https://example.com/a/cat.png?size=2"), "cat.png");
-        assert_eq!(named("https://example.com/photo.jpg"), "photo.png", "a PNG served as .jpg");
+        assert_eq!(
+            named("https://example.com/photo.jpg"),
+            "photo.png",
+            "a PNG served as .jpg"
+        );
         assert_eq!(named("https://example.com/logo#top"), "logo.png");
         assert_eq!(named("ely-inline:0"), "picture.png");
         assert_eq!(named("https://example.com/"), "picture.png");

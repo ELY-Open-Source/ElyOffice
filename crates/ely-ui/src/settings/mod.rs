@@ -16,18 +16,18 @@ use notify::{RecursiveMode, Watcher as _};
 use serde_json::Value;
 
 pub mod app_theme;
-pub mod switches;
-pub mod tint;
 mod diagnostics;
-mod frame;
 mod folder;
-mod storage;
+mod frame;
 pub mod panels;
 mod picks;
 pub(crate) mod said;
+mod storage;
+pub mod switches;
 #[cfg(test)]
 mod tests;
 pub(crate) mod theme_ui;
+pub mod tint;
 mod window;
 mod writes;
 
@@ -87,7 +87,12 @@ pub fn current(cx: &App) -> &Shared {
 /// Defaults in force without reading the file, for tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn install_defaults(cx: &mut App) {
-    cx.set_global(Current { shared: Shared::default(), error: None, unsaved: BTreeMap::new(), app_error: BTreeMap::new() });
+    cx.set_global(Current {
+        shared: Shared::default(),
+        error: None,
+        unsaved: BTreeMap::new(),
+        app_error: BTreeMap::new(),
+    });
     writes::install(cx);
     app_theme::install_defaults(cx);
     panels::install_defaults(cx);
@@ -102,7 +107,12 @@ pub fn install(app: ely_platform::AppId, cx: &mut App) {
     // Watched first: a write between read and watch is seen.
     let followed = follow(cx);
     let (shared, error) = read();
-    cx.set_global(Current { shared, error, unsaved: BTreeMap::new(), app_error: BTreeMap::new() });
+    cx.set_global(Current {
+        shared,
+        error,
+        unsaved: BTreeMap::new(),
+        app_error: BTreeMap::new(),
+    });
     writes::install(cx);
     app_theme::install(app, cx);
     panels::install(app, cx);
@@ -129,17 +139,25 @@ fn follow(cx: &mut App) -> std::io::Result<()> {
     let dir = path.parent().expect("the settings folder").to_path_buf();
     std::fs::create_dir_all(&dir)?;
     let (sender, mut changes) = mpsc::unbounded();
-    let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| match event {
-        // Reads, ours included, are no change.
-        Ok(event) if crate::watching::only_read(&event.kind) => {}
-        Ok(event) if event.paths.iter().any(|changed| changed.file_name() == path.file_name()) => {
-            let _ = sender.unbounded_send(());
-        }
-        Ok(_) => {}
-        Err(error) => log::warn!("settings: watching failed: {error}"),
-    })
-    .map_err(std::io::Error::other)?;
-    watcher.watch(&dir, RecursiveMode::NonRecursive).map_err(std::io::Error::other)?;
+    let mut watcher =
+        notify::recommended_watcher(move |event: notify::Result<notify::Event>| match event {
+            // Reads, ours included, are no change.
+            Ok(event) if crate::watching::only_read(&event.kind) => {}
+            Ok(event)
+                if event
+                    .paths
+                    .iter()
+                    .any(|changed| changed.file_name() == path.file_name()) =>
+            {
+                let _ = sender.unbounded_send(());
+            }
+            Ok(_) => {}
+            Err(error) => log::warn!("settings: watching failed: {error}"),
+        })
+        .map_err(std::io::Error::other)?;
+    watcher
+        .watch(&dir, RecursiveMode::NonRecursive)
+        .map_err(std::io::Error::other)?;
     cx.spawn(async move |cx: &mut AsyncApp| {
         let _watcher = watcher;
         while changes.next().await.is_some() {
@@ -166,7 +184,12 @@ fn changed(asked: u64, (shared, error): (Shared, Option<SharedString>), cx: &mut
     }
     log::info!("settings: changed on disk");
     let (unsaved, app_error) = (current.unsaved.clone(), current.app_error.clone());
-    cx.set_global(Current { shared, error, unsaved, app_error });
+    cx.set_global(Current {
+        shared,
+        error,
+        unsaved,
+        app_error,
+    });
     crate::theme::settings_changed(cx);
     cx.refresh_windows();
 }
@@ -212,19 +235,30 @@ fn reread(cx: &mut App) -> gpui::Task<()> {
 pub(crate) type Turn = (Arc<AtomicU64>, u64);
 
 /// As `set`; whether written, a later turn skipping it.
-pub(crate) fn saved(key: &'static str, value: Value, turn: Option<Turn>, cx: &mut App) -> gpui::Task<bool> {
+pub(crate) fn saved(
+    key: &'static str,
+    value: Value,
+    turn: Option<Turn>,
+    cx: &mut App,
+) -> gpui::Task<bool> {
     let current = turn.clone();
-    let write = writes::in_turn(move || {
-        let still = || turn.is_none_or(|(latest, asked)| latest.load(Ordering::SeqCst) == asked);
-        let written = Store::shared().and_then(|store| store.set_if(key, value, still));
-        // Logged here: the app may have gone when it ends.
-        if let Err(error) = &written {
-            log::error!("settings: {key} not saved: {error}");
-        }
-        written
-    }, cx);
+    let write = writes::in_turn(
+        move || {
+            let still =
+                || turn.is_none_or(|(latest, asked)| latest.load(Ordering::SeqCst) == asked);
+            let written = Store::shared().and_then(|store| store.set_if(key, value, still));
+            // Logged here: the app may have gone when it ends.
+            if let Err(error) = &written {
+                log::error!("settings: {key} not saved: {error}");
+            }
+            written
+        },
+        cx,
+    );
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let Some(written) = write.await else { return false };
+        let Some(written) = write.await else {
+            return false;
+        };
         cx.update(reread).await;
         cx.update(|cx| {
             let ok = matches!(written, Ok(true));

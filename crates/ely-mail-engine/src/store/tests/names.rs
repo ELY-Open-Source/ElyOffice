@@ -12,10 +12,25 @@ fn an_old_name_that_does_not_decode_still_goes() {
     assert!(err.contains("caf\u{e9}"), "{err}");
     store.open_mailbox(inbox, 7).unwrap();
     store.open_mailbox(old, 7).unwrap();
-    let key = Key::Imap { uidvalidity: 7, uid: 1 };
-    let message = store.put(inbox, &key, &[], Fetched::Whole(b"From: a@example.com\r\n\r\nhi\r\n")).unwrap();
+    let key = Key::Imap {
+        uidvalidity: 7,
+        uid: 1,
+    };
+    let message = store
+        .put(
+            inbox,
+            &key,
+            &[],
+            Fetched::Whole(b"From: a@example.com\r\n\r\nhi\r\n"),
+        )
+        .unwrap();
     store.change(&[message], Change::Move(old)).unwrap();
-    store.set_folders(ann, &[("INBOX", Some(Role::Inbox))]).unwrap();
-    assert_eq!(store.take_dropped(ann).unwrap(), [Dropped::Vanished("caf\u{e9}".into())]);
+    store
+        .set_folders(ann, &[("INBOX", Some(Role::Inbox))])
+        .unwrap();
+    assert_eq!(
+        store.take_dropped(ann).unwrap(),
+        [Dropped::Vanished("caf\u{e9}".into())]
+    );
     assert_eq!(store.folders(ann).unwrap().len(), 1);
 }

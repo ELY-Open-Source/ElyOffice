@@ -35,7 +35,12 @@ pub enum Corner {
     BottomRight,
 }
 
-const CORNERS: [Corner; 4] = [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight];
+const CORNERS: [Corner; 4] = [
+    Corner::TopLeft,
+    Corner::TopRight,
+    Corner::BottomLeft,
+    Corner::BottomRight,
+];
 
 /// What goes on every master.
 #[derive(Clone)]
@@ -65,7 +70,11 @@ impl Corner {
     /// Left and top of a `w` by `h` box.
     fn place(self, (w, h): (i64, i64), (slide_w, slide_h): (i64, i64)) -> (i64, i64) {
         let margin = slide_h * 3 / 100;
-        let x = if self.right() { slide_w - w - margin } else { margin };
+        let x = if self.right() {
+            slide_w - w - margin
+        } else {
+            margin
+        };
         let top = matches!(self, Corner::TopLeft | Corner::TopRight);
         let y = if top { margin } else { slide_h - h - margin };
         (x, y)
@@ -110,7 +119,11 @@ fn stamp(worker: &mut Worker, doc: &Doc, mark: &Mark, corner: Corner) -> io::Res
         }
     };
     let (x, y) = corner.place(size, slide);
-    worker.run(doc, "object.move", &[&twips(x).to_string(), &twips(y).to_string()])
+    worker.run(
+        doc,
+        "object.move",
+        &[&twips(x).to_string(), &twips(y).to_string()],
+    )
 }
 
 /// The new box's size; it ends marked alone.
@@ -118,12 +131,18 @@ fn made(worker: &mut Worker, doc: &Doc) -> io::Result<(i64, i64)> {
     let read = show::objects(&worker.values(doc, show::OBJECTS)?)?;
     match read.selection {
         Some(made) if made.count == 1 && !made.editing => Ok((made.rect.2, made.rect.3)),
-        marked => Err(io::Error::other(format!("the mark made no box of its own: {marked:?}"))),
+        marked => Err(io::Error::other(format!(
+            "the mark made no box of its own: {marked:?}"
+        ))),
     }
 }
 
 /// Runs `each` on every master, as the kernel stands now.
-fn each_master(worker: &mut Worker, doc: &Doc, each: impl Fn(&mut Worker, &Doc) -> io::Result<()>) -> io::Result<()> {
+fn each_master(
+    worker: &mut Worker,
+    doc: &Doc,
+    each: impl Fn(&mut Worker, &Doc) -> io::Result<()>,
+) -> io::Result<()> {
     // Queued work may change the view or masters first.
     let design = show::design(&worker.values(doc, show::DESIGN)?)?;
     let (inside, count) = (design.master_view, design.masters.len());
@@ -138,7 +157,9 @@ fn each_master(worker: &mut Worker, doc: &Doc, each: impl Fn(&mut Worker, &Doc) 
     });
     let back = match inside {
         true => doc.show_sheet(worker, shown).map(drop),
-        false => worker.run(doc, "master.close", &[]).and_then(|()| doc.show_sheet(worker, shown).map(drop)),
+        false => worker
+            .run(doc, "master.close", &[])
+            .and_then(|()| doc.show_sheet(worker, shown).map(drop)),
     };
     done.and(back)
 }
@@ -152,12 +173,13 @@ impl Deck {
         cx: &mut Context<Self>,
     ) {
         let write = move |worker: &mut Worker, doc: &Doc| each_master(worker, doc, each);
-        let then = move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
-            if let Err(error) = done {
-                deck.engine_failed(&error.to_string(), cx);
-            }
-            deck.redrawn(id, cx);
-        };
+        let then =
+            move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
+                if let Err(error) = done {
+                    deck.engine_failed(&error.to_string(), cx);
+                }
+                deck.redrawn(id, cx);
+            };
         self.write_in(id, write, ely_office::wrote, then, cx);
     }
 
@@ -173,7 +195,9 @@ impl Deck {
             return;
         };
         // A master's color is its background style (0186).
-        let fill = move |worker: &mut Worker, doc: &Doc| worker.run(doc, "page.fill", &[&color.to_string()]);
+        let fill = move |worker: &mut Worker, doc: &Doc| {
+            worker.run(doc, "page.fill", &[&color.to_string()])
+        };
         self.on_masters(id, fill, cx);
     }
 
@@ -197,7 +221,9 @@ impl Deck {
             cx.spawn(async move |deck, cx| {
                 let read = read.await;
                 let done = deck.update(cx, |deck, cx| match read {
-                    Ok((png, pixels)) => deck.stamp_masters(id, Mark::Logo(png, pixels), corner, cx),
+                    Ok((png, pixels)) => {
+                        deck.stamp_masters(id, Mark::Logo(png, pixels), corner, cx)
+                    }
                     Err(error) => {
                         log::warn!("show: no logo from the picked file: {error}");
                         let error = error.to_string();
@@ -233,7 +259,10 @@ impl Deck {
             worker.run(doc, command, &values)?;
             Ok(true)
         };
-        let then = move |deck: &mut Self, done: io::Result<bool>, _: &mut Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self,
+                         done: io::Result<bool>,
+                         _: &mut Window,
+                         cx: &mut Context<Self>| {
             match done {
                 Ok(true) => {}
                 Ok(false) => {
@@ -270,14 +299,23 @@ impl Deck {
         };
         let write = |worker: &mut Worker, doc: &Doc| {
             let inside = show::design(&worker.values(doc, show::DESIGN)?)?.master_view;
-            worker.run(doc, if inside { "master.close" } else { "master.edit" }, &[])
+            worker.run(
+                doc,
+                if inside {
+                    "master.close"
+                } else {
+                    "master.edit"
+                },
+                &[],
+            )
         };
-        let then = move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
-            if let Err(error) = done {
-                deck.engine_failed(&error.to_string(), cx);
-            }
-            deck.force_reread(id, cx);
-        };
+        let then =
+            move |deck: &mut Self, done: io::Result<()>, _: &mut Window, cx: &mut Context<Self>| {
+                if let Err(error) = done {
+                    deck.engine_failed(&error.to_string(), cx);
+                }
+                deck.force_reread(id, cx);
+            };
         // A view change: the deck's content stays.
         self.write_in(id, write, |_| false, then, cx);
     }
@@ -285,7 +323,9 @@ impl Deck {
 
 /// The picture as PNG, and its pixels.
 fn logo(path: &Path) -> Result<(Vec<u8>, (u32, u32)), image::ImageError> {
-    let picture = image::ImageReader::open(path)?.with_guessed_format()?.decode()?;
+    let picture = image::ImageReader::open(path)?
+        .with_guessed_format()?
+        .decode()?;
     let mut png = io::Cursor::new(Vec::new());
     picture.write_to(&mut png, image::ImageFormat::Png)?;
     Ok((png.into_inner(), (picture.width(), picture.height())))
@@ -299,12 +339,14 @@ fn styles(
 ) -> ColorPalette {
     let swatches = STYLES.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
     let deck = deck.clone();
-    ColorPalette::new(id, swatches.clone()).columns(8).on_change(move |color, _, cx| {
-        match swatches.iter().position(|(_, swatch)| *swatch == color) {
-            Some(at) => on_deck(&deck, cx, |deck, cx| pick(deck, STYLES[at], cx)),
-            None => log::error!("show: the palette gave a color it lacks"),
-        }
-    })
+    ColorPalette::new(id, swatches.clone())
+        .columns(8)
+        .on_change(move |color, _, cx| {
+            match swatches.iter().position(|(_, swatch)| *swatch == color) {
+                Some(at) => on_deck(&deck, cx, |deck, cx| pick(deck, STYLES[at], cx)),
+                None => log::error!("show: the palette gave a color it lacks"),
+            }
+        })
 }
 
 impl Panel {
@@ -321,9 +363,18 @@ impl Panel {
             .on_click(move |_, _, cx| on_deck(&deck, cx, Deck::follow_style));
         DescriptionList::new()
             .stacked()
-            .item(label("show.master.style"), styles("show-all-fill", &self.deck, Deck::style_masters))
-            .item(label("show.slide.background"), styles("show-slide-fill", &self.deck, Deck::fill_slide))
-            .item(label("show.slide.master"), div().flex().flex_wrap().gap_2().child(hide).child(follow))
+            .item(
+                label("show.master.style"),
+                styles("show-all-fill", &self.deck, Deck::style_masters),
+            )
+            .item(
+                label("show.slide.background"),
+                styles("show-slide-fill", &self.deck, Deck::fill_slide),
+            )
+            .item(
+                label("show.slide.master"),
+                div().flex().flex_wrap().gap_2().child(hide).child(follow),
+            )
             .into_any_element()
     }
 
@@ -331,9 +382,11 @@ impl Panel {
     pub(crate) fn master_view(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let name = Deck::text(cx, "show.master.text", &[]);
         let key = SharedString::from("show-master-text");
-        let input = window.use_keyed_state(key, cx, |window, cx| TextInput::new(window, cx).label(name));
+        let input =
+            window.use_keyed_state(key, cx, |window, cx| TextInput::new(window, cx).label(name));
         let label = |key: &str| Deck::text(cx, key, &[]);
-        let corners = CORNERS.map(|at| Choice::new(at.word(), label(&format!("show.master.{}", at.word()))));
+        let corners =
+            CORNERS.map(|at| Choice::new(at.word(), label(&format!("show.master.{}", at.word()))));
         let panel = cx.weak_entity();
         let place = Select::new("show-master-corner", corners)
             .label(label("show.master.position"))
@@ -380,8 +433,14 @@ impl Panel {
         let field = Input::new(&input);
         DescriptionList::new()
             .stacked()
-            .item(label("show.master.style"), styles("show-master-fill", &self.deck, Deck::style_masters))
-            .item(label("show.master.position"), div().w_full().max_w_48().child(place))
+            .item(
+                label("show.master.style"),
+                styles("show-master-fill", &self.deck, Deck::style_masters),
+            )
+            .item(
+                label("show.master.position"),
+                div().w_full().max_w_48().child(place),
+            )
             .item(label("show.master.logo_title"), div().flex().child(logo))
             .item(
                 label("show.master.text"),
@@ -405,7 +464,10 @@ mod tests {
     fn marks_stay_inside_their_corner() {
         let slide = (28_000, 15_750);
         assert_eq!(Corner::TopLeft.place((1000, 500), slide), (472, 472));
-        assert_eq!(Corner::BottomRight.place((1000, 500), slide), (26_528, 14_778));
+        assert_eq!(
+            Corner::BottomRight.place((1000, 500), slide),
+            (26_528, 14_778)
+        );
     }
 
     #[test]

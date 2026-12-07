@@ -41,7 +41,11 @@ impl Show {
         let Some(part) = self.part() else {
             return;
         };
-        if let Some(playing) = self.media.as_ref().filter(|p| (p.part, p.index) == (part, at)) {
+        if let Some(playing) = self
+            .media
+            .as_ref()
+            .filter(|p| (p.part, p.index) == (part, at))
+        {
             match (playing.player.playing(), playing.player.ended()) {
                 (true, _) => playing.player.pause(),
                 (false, true) => {
@@ -81,7 +85,10 @@ impl Show {
         };
         let repeat = self.slides[playing.part].media[playing.index].repeat;
         let ticked = playing.player.tick(repeat);
-        let old = playing.player.frame().and_then(|frame| playing.frame.replace(picture(frame)));
+        let old = playing
+            .player
+            .frame()
+            .and_then(|frame| playing.frame.replace(picture(frame)));
         if let Some(old) = old {
             self.retire(old);
         }
@@ -116,7 +123,12 @@ impl Show {
         let playing = self.media.as_ref()?;
         let (left, top, width, height) = self.slides[playing.part].media[playing.index].bounds;
         let (w, h) = self.slide;
-        let share = (left as f32 / w, top as f32 / h, width as f32 / w, height as f32 / h);
+        let share = (
+            left as f32 / w,
+            top as f32 / h,
+            width as f32 / w,
+            height as f32 / h,
+        );
         Some((playing.frame.clone()?, share))
     }
 }

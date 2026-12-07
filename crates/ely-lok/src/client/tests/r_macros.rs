@@ -213,14 +213,22 @@ fn r_batches_keep_precise_numbers_and_scientific_notation() {
 
 /// The kernel's reason for the last refused batch.
 fn reason(worker: &mut Worker, doc: &Doc) -> Value {
-    serde_json::from_str(&worker.values(doc, crate::sheet::MACRO_REFUSAL).expect("the reason"))
-        .expect("JSON")
+    serde_json::from_str(
+        &worker
+            .values(doc, crate::sheet::MACRO_REFUSAL)
+            .expect("the reason"),
+    )
+    .expect("JSON")
 }
 
 /// Refused `batch`: the kernel's code for it.
 fn refused(worker: &mut Worker, doc: &Doc, batch: &Value) -> Value {
     let at = worker.now(doc).expect("revision");
-    assert!(worker.run(&at, "macro.apply", &[&batch.to_string()]).is_err());
+    assert!(
+        worker
+            .run(&at, "macro.apply", &[&batch.to_string()])
+            .is_err()
+    );
     reason(worker, doc)["refused"].clone()
 }
 
@@ -235,29 +243,56 @@ fn r_refusals_say_why_once() {
         return;
     }
     let (_dir, mut worker, doc) = super::sheet::open_book(super::input::FODS);
-    worker.run(&doc, "cell.goto", &["A1:A10001"]).expect("a tall selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:A10001"])
+        .expect("a tall selection");
     assert_eq!(snapshot(&mut worker, &doc)["refused"], "cells");
-    worker.run(&doc, "cell.goto", &["A1:B2"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B2"])
+        .expect("selection");
     let before = snapshot(&mut worker, &doc);
     // Calc holds no empty text; ElyTable sends a clear.
-    assert_eq!(refused(&mut worker, &doc, &one_write(&before, "text", json!(""))), "invalid");
-    assert_eq!(reason(&mut worker, &doc)["refused"], "", "a reason is read once");
+    assert_eq!(
+        refused(&mut worker, &doc, &one_write(&before, "text", json!(""))),
+        "invalid"
+    );
+    assert_eq!(
+        reason(&mut worker, &doc)["refused"],
+        "",
+        "a reason is read once"
+    );
     let moved = json!({"snapshot": before, "writes": [], "bold": true, "autofit": false});
-    worker.run(&doc, "cell.goto", &["A1:B3"]).expect("another selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B3"])
+        .expect("another selection");
     assert_eq!(refused(&mut worker, &doc, &moved), "changed");
-    worker.run(&doc, "cell.goto", &["A1:B2"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B2"])
+        .expect("selection");
     let locked = crate::sheet::protect_json("", &[]);
-    worker.run(&doc, "sheet.protect", &[&locked]).expect("protected");
-    assert_eq!(refused(&mut worker, &doc, &one_write(&before, "text", json!("x"))), "locked");
+    worker
+        .run(&doc, "sheet.protect", &[&locked])
+        .expect("protected");
+    assert_eq!(
+        refused(&mut worker, &doc, &one_write(&before, "text", json!("x"))),
+        "locked"
+    );
     let bold = json!({"snapshot": before, "writes": [], "bold": true, "autofit": false});
     assert_eq!(refused(&mut worker, &doc, &bold), "protected");
     let open = crate::sheet::unprotect_json("");
-    worker.run(&doc, "sheet.protect", &[&open]).expect("unprotected");
+    worker
+        .run(&doc, "sheet.protect", &[&open])
+        .expect("unprotected");
     worker.run(&doc, "cell.goto", &["A2:B2"]).expect("a row");
     worker.run(&doc, "cells.merge", &["false"]).expect("merged");
-    worker.run(&doc, "cell.goto", &["A1:B2"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B2"])
+        .expect("selection");
     let merged = snapshot(&mut worker, &doc);
-    assert_eq!(refused(&mut worker, &doc, &one_write(&merged, "text", json!("x"))), "merged");
+    assert_eq!(
+        refused(&mut worker, &doc, &one_write(&merged, "text", json!("x"))),
+        "merged"
+    );
 }
 
 #[test]
@@ -270,9 +305,13 @@ fn r_selection_past_4_mib_is_refused_before_it_is_copied() {
     // Each cell is legal; together they pass 4 MiB.
     let long = "a".repeat(32767);
     for row in 1..=130 {
-        worker.run(&doc, "cell.set", &[&format!("S!C{row}"), &long]).expect("long text");
+        worker
+            .run(&doc, "cell.set", &[&format!("S!C{row}"), &long])
+            .expect("long text");
     }
-    worker.run(&doc, "cell.goto", &["C1:C130"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["C1:C130"])
+        .expect("selection");
     let reply = worker.values(&doc, crate::sheet::MACRO).expect("reply");
     assert!(reply.len() < 1024, "{} bytes came back", reply.len());
     let reply: Value = serde_json::from_str(&reply).expect("JSON");
@@ -280,12 +319,19 @@ fn r_selection_past_4_mib_is_refused_before_it_is_copied() {
     // Fits as text, not once JSON escapes each backslash.
     let slashes = "\\".repeat(32767);
     for row in 1..=127 {
-        worker.run(&doc, "cell.set", &[&format!("S!D{row}"), &slashes]).expect("long text");
+        worker
+            .run(&doc, "cell.set", &[&format!("S!D{row}"), &slashes])
+            .expect("long text");
     }
-    worker.run(&doc, "cell.goto", &["D1:D127"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["D1:D127"])
+        .expect("selection");
     let reply = worker.values(&doc, crate::sheet::MACRO).expect("reply");
     assert!(reply.len() < 1024, "{} bytes came back", reply.len());
-    assert_eq!(serde_json::from_str::<Value>(&reply).expect("JSON")["refused"], "too_big");
+    assert_eq!(
+        serde_json::from_str::<Value>(&reply).expect("JSON")["refused"],
+        "too_big"
+    );
 }
 
 #[test]
@@ -296,22 +342,41 @@ fn a_refusal_mid_batch_undoes_its_writes_and_leaves_no_redo() {
     }
     let (_dir, mut worker, doc) = super::sheet::open_book(super::input::FODS);
     worker.run(&doc, "cell.goto", &["B2"]).expect("B2");
-    worker.run(&doc, "cells.lock", &["false"]).expect("B2 unlocked");
-    worker.run(&doc, "cell.goto", &["A1:B2"]).expect("selection");
+    worker
+        .run(&doc, "cells.lock", &["false"])
+        .expect("B2 unlocked");
+    worker
+        .run(&doc, "cell.goto", &["A1:B2"])
+        .expect("selection");
     let before = snapshot(&mut worker, &doc);
     let allow = ["selectLocked".to_string(), "selectUnlocked".to_string()];
-    worker.run(&doc, "sheet.protect", &[&crate::sheet::protect_json("", &allow)]).expect("protected");
+    worker
+        .run(
+            &doc,
+            "sheet.protect",
+            &[&crate::sheet::protect_json("", &allow)],
+        )
+        .expect("protected");
     let undo = worker.values(&doc, ".uno:Undo").expect("undo history");
     // B2 is written, then Calc refuses the locked A1.
     let writes = json!([{"index": 3, "kind": "text", "value": "landed"}, {"index": 0, "kind": "text", "value": "refused"}]);
     let batch = json!({"snapshot": before, "writes": writes, "bold": null, "autofit": false});
     assert_eq!(refused(&mut worker, &doc, &batch), "locked");
     // Calc's Undo selects what it restored.
-    worker.run(&doc, "cell.goto", &["A1:B2"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B2"])
+        .expect("selection");
     assert_eq!(snapshot(&mut worker, &doc), before, "B2 is undone");
-    assert_eq!(worker.values(&doc, ".uno:Undo").expect("undo history"), undo);
-    let redo = crate::history::steps(&worker.values(&doc, ".uno:Redo").expect("redo history")).expect("steps");
-    assert!(redo.is_empty(), "the refused prefix waits in Redo: {redo:?}");
+    assert_eq!(
+        worker.values(&doc, ".uno:Undo").expect("undo history"),
+        undo
+    );
+    let redo = crate::history::steps(&worker.values(&doc, ".uno:Redo").expect("redo history"))
+        .expect("steps");
+    assert!(
+        redo.is_empty(),
+        "the refused prefix waits in Redo: {redo:?}"
+    );
 }
 
 /// Saved “open read-only”: Ely still loads it editable.
@@ -344,12 +409,18 @@ fn r_batches_edit_what_typing_edits() {
     std::fs::set_permissions(&locked, mode.clone()).expect("read-only on disk");
     for source in [&marked, &locked] {
         let doc = worker.load(&crate::file_url(source)).expect("document");
-        worker.run(&doc, "cell.set", &["S!B1", "typed"]).expect("typing edits");
-        worker.run(&doc, "cell.goto", &["A1:B1"]).expect("selection");
+        worker
+            .run(&doc, "cell.set", &["S!B1", "typed"])
+            .expect("typing edits");
+        worker
+            .run(&doc, "cell.goto", &["A1:B1"])
+            .expect("selection");
         let before = snapshot(&mut worker, &doc);
         let at = worker.now(&doc).expect("revision");
         let batch = one_write(&before, "text", json!("from R")).to_string();
-        worker.run(&at, "macro.apply", &[&batch]).expect("R edits too");
+        worker
+            .run(&at, "macro.apply", &[&batch])
+            .expect("R edits too");
         assert_eq!(snapshot(&mut worker, &doc)["cells"][0]["value"], "from R");
         worker.close_doc(doc).expect("closed");
     }
@@ -365,8 +436,12 @@ fn r_batches_keep_subnormals_and_bold_every_script() {
         return;
     }
     let (dir, mut worker, doc) = super::sheet::open_book(super::input::FODS);
-    worker.run(&doc, "cell.set", &["S!C1", "שלום"]).expect("complex script");
-    worker.run(&doc, "cell.goto", &["A1:C2"]).expect("selection");
+    worker
+        .run(&doc, "cell.set", &["S!C1", "שלום"])
+        .expect("complex script");
+    worker
+        .run(&doc, "cell.goto", &["A1:C2"])
+        .expect("selection");
     let before = snapshot(&mut worker, &doc);
     let numbers = ["5e-324", "1e-310"];
     let writes: Vec<_> = numbers
@@ -376,16 +451,30 @@ fn r_batches_keep_subnormals_and_bold_every_script() {
         .collect();
     let batch = json!({"snapshot": before, "writes": writes, "bold": true, "autofit": false});
     let at = worker.now(&doc).expect("revision");
-    worker.run(&at, "macro.apply", &[&batch.to_string()]).expect("subnormals apply");
+    worker
+        .run(&at, "macro.apply", &[&batch.to_string()])
+        .expect("subnormals apply");
     let after = snapshot(&mut worker, &doc);
     for (at, expected) in numbers.iter().enumerate() {
-        let value: f64 = after["cells"][3 + at]["value"].as_str().expect("decimal").parse().expect("number");
-        assert_eq!(value.to_bits(), expected.parse::<f64>().expect("expected").to_bits());
+        let value: f64 = after["cells"][3 + at]["value"]
+            .as_str()
+            .expect("decimal")
+            .parse()
+            .expect("number");
+        assert_eq!(
+            value.to_bits(),
+            expected.parse::<f64>().expect("expected").to_bits()
+        );
     }
     let saved = dir.path().join("bold.fods");
-    doc.save_as(&mut worker, &crate::file_url(&saved), "fods").expect("saved");
+    doc.save_as(&mut worker, &crate::file_url(&saved), "fods")
+        .expect("saved");
     let xml = std::fs::read_to_string(&saved).expect("XML");
-    for weight in ["fo:font-weight=\"bold\"", "style:font-weight-asian=\"bold\"", "style:font-weight-complex=\"bold\""] {
+    for weight in [
+        "fo:font-weight=\"bold\"",
+        "style:font-weight-asian=\"bold\"",
+        "style:font-weight-complex=\"bold\"",
+    ] {
         assert!(xml.contains(weight), "{weight} is missing");
     }
 }
@@ -397,12 +486,18 @@ fn a_theme_change_while_r_runs_keeps_the_batch() {
         return;
     }
     let (_dir, mut worker, doc) = super::sheet::open_book(super::input::FODS);
-    worker.run(&doc, "cell.goto", &["A1:B2"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B2"])
+        .expect("selection");
     let before = snapshot(&mut worker, &doc);
     let at = worker.now(&doc).expect("revision");
-    worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_DARK"]).expect("the scheme");
+    worker
+        .run(&doc, "view.theme", &["COLOR_SCHEME_ELY_DARK"])
+        .expect("the scheme");
     let batch = one_write(&before, "text", json!("from R")).to_string();
-    worker.run(&at, "macro.apply", &[&batch]).expect("still current");
+    worker
+        .run(&at, "macro.apply", &[&batch])
+        .expect("still current");
     assert_eq!(snapshot(&mut worker, &doc)["cells"][0]["value"], "from R");
 }
 
@@ -422,17 +517,25 @@ fn format_only_batches_cover_part_of_an_array() {
     }
     let (dir, mut worker, doc) = super::sheet::open_book(ARRAY);
     // A1:B1 cuts the array C1 still belongs to.
-    worker.run(&doc, "cell.goto", &["A1:B1"]).expect("selection");
+    worker
+        .run(&doc, "cell.goto", &["A1:B1"])
+        .expect("selection");
     for (bold, autofit) in [(json!(true), false), (json!(null), true)] {
         let before = snapshot(&mut worker, &doc);
         let batch = json!({"snapshot": before, "writes": [], "bold": bold, "autofit": autofit});
         let at = worker.now(&doc).expect("revision");
-        worker.run(&at, "macro.apply", &[&batch.to_string()]).expect("formatting is allowed");
+        worker
+            .run(&at, "macro.apply", &[&batch.to_string()])
+            .expect("formatting is allowed");
     }
     let saved = dir.path().join("array.fods");
-    doc.save_as(&mut worker, &crate::file_url(&saved), "fods").expect("saved");
+    doc.save_as(&mut worker, &crate::file_url(&saved), "fods")
+        .expect("saved");
     let xml = std::fs::read_to_string(&saved).expect("XML");
-    assert!(xml.contains("fo:font-weight=\"bold\""), "the header is bold");
+    assert!(
+        xml.contains("fo:font-weight=\"bold\""),
+        "the header is bold"
+    );
 }
 
 #[test]
@@ -444,19 +547,28 @@ fn a_selection_of_exactly_4_mib_reads_and_one_byte_more_does_not() {
     let (_dir, mut worker, doc) = super::sheet::open_book(super::input::FODS);
     let long = "a".repeat(32767);
     for row in 1..=127 {
-        worker.run(&doc, "cell.set", &[&format!("S!E{row}"), &long]).expect("long text");
+        worker
+            .run(&doc, "cell.set", &[&format!("S!E{row}"), &long])
+            .expect("long text");
     }
     // Each text cell is 30 bytes plus its text.
     let frame = r#"{ "range": "0:4:0:4:127", "rows": 128, "columns": 1, "cells": [ ]}"#.len();
     let cell = |text: usize| 30 + text;
     let last = 4 * 1024 * 1024 - frame - 127 * cell(32767) - cell(0) - 2 * 127;
     for (text, fits) in [(last, true), (last + 1, false)] {
-        worker.run(&doc, "cell.set", &["S!E128", &"a".repeat(text)]).expect("last cell");
-        worker.run(&doc, "cell.goto", &["E1:E128"]).expect("selection");
+        worker
+            .run(&doc, "cell.set", &["S!E128", &"a".repeat(text)])
+            .expect("last cell");
+        worker
+            .run(&doc, "cell.goto", &["E1:E128"])
+            .expect("selection");
         let reply = worker.values(&doc, crate::sheet::MACRO).expect("reply");
         let json: Value = serde_json::from_str(&reply).expect("JSON");
         match fits {
-            true => assert_eq!((reply.len(), json["rows"].as_u64()), (4 * 1024 * 1024, Some(128))),
+            true => assert_eq!(
+                (reply.len(), json["rows"].as_u64()),
+                (4 * 1024 * 1024, Some(128))
+            ),
             false => assert_eq!(json["refused"], "too_big", "{} bytes", reply.len()),
         }
     }

@@ -93,7 +93,9 @@ impl Axis {
     pub fn tile(&self, print: i32, ppt: f64) -> i32 {
         let end = self.start(self.count());
         if print >= end {
-            return clamp(twips_of(self.tile_start(self.count(), ppt), ppt) + i64::from(print - end));
+            return clamp(
+                twips_of(self.tile_start(self.count(), ppt), ppt) + i64::from(print - end),
+            );
         }
         let index = self.at(print);
         let (from, size) = (self.start(index), self.size(index));
@@ -377,12 +379,25 @@ pub fn cell_at_query(address: &str) -> String {
 
 /// The cell read; an address naming no cell is refused.
 pub fn cell_at(json: &str) -> io::Result<CellAt> {
-    let value: serde_json::Value = serde_json::from_str(json).map_err(|error| io::Error::other(format!("bad cell: {error}")))?;
+    let value: serde_json::Value = serde_json::from_str(json)
+        .map_err(|error| io::Error::other(format!("bad cell: {error}")))?;
     if value["error"] == "address" {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "the address names no cell on a sheet"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the address names no cell on a sheet",
+        ));
     }
-    let field = |key: &str| value[key].as_str().map(str::to_owned).ok_or_else(|| io::Error::other(format!("unreadable cell: {value}")));
-    Ok(CellAt { address: field("address")?, text: field("text")?, input: field("input")? })
+    let field = |key: &str| {
+        value[key]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| io::Error::other(format!("unreadable cell: {value}")))
+    };
+    Ok(CellAt {
+        address: field("address")?,
+        text: field("text")?,
+        input: field("input")?,
+    })
 }
 
 /// `text` percent-encoded for a query value.
@@ -471,25 +486,40 @@ mod tests {
     #[test]
     fn tiles_round_each_row_to_whole_pixels() {
         // 293 twips at 2/15 px per twip truncate to 39.
-        let rows = Axis { runs: vec![(9999, 293)] };
+        let rows = Axis {
+            runs: vec![(9999, 293)],
+        };
         let ppt = 2.0 / 15.0;
         assert_eq!(to_pixels(293, ppt), 39);
         let row = 4997u32;
         let print = rows.start(row);
         let tile = rows.tile(print, ppt);
-        assert_eq!(tile, (f64::from(39 * row) / ppt).round() as i32, "row tops line up");
+        assert_eq!(
+            tile,
+            (f64::from(39 * row) / ppt).round() as i32,
+            "row tops line up"
+        );
         assert_eq!(rows.print(tile, ppt), print, "and come back");
         let mid = rows.tile(print + 146, ppt);
-        assert_eq!(rows.at(rows.print(mid, ppt)), row, "a point inside stays in its row");
+        assert_eq!(
+            rows.at(rows.print(mid, ppt)),
+            row,
+            "a point inside stays in its row"
+        );
         assert!(tile < print, "rounding down pulls far rows up");
     }
 
     #[test]
     fn hidden_rows_take_no_tile_space_and_tiny_rows_take_a_pixel() {
-        let rows = Axis { runs: vec![(1, 300), (3, 0), (4, 3)] };
+        let rows = Axis {
+            runs: vec![(1, 300), (3, 0), (4, 3)],
+        };
         let ppt = 1.0 / 15.0;
-        assert_eq!(rows.tile(rows.start(4), ppt), rows.tile(rows.start(2), ppt), "hidden rows fold");
+        assert_eq!(
+            rows.tile(rows.start(4), ppt),
+            rows.tile(rows.start(2), ppt),
+            "hidden rows fold"
+        );
         assert_eq!(to_pixels(3, ppt), 1, "never 0 for a shown row");
     }
-
 }

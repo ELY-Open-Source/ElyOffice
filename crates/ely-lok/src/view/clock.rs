@@ -12,7 +12,9 @@ pub(super) fn picture(before: Option<State>, after: Option<State>, failed: bool)
     match (before, after) {
         _ if failed => Err("it failed"),
         // A blind kernel drops its invalidations; the repaint shows it.
-        (Some((_, before, blind, _)), Some((_, after, ..))) => Ok((after > before || blind).then_some(after)),
+        (Some((_, before, blind, _)), Some((_, after, ..))) => {
+            Ok((after > before || blind).then_some(after))
+        }
         _ => Err("its state is unread"),
     }
 }
@@ -43,7 +45,10 @@ pub(super) struct EditClock {
 impl EditClock {
     /// A clock that holds `ahead`'s background work for its edits.
     pub(super) fn ahead_of(ahead: super::off::Ahead) -> Self {
-        let mut clock = EditClock { ahead: Some(ahead), ..EditClock::default() };
+        let mut clock = EditClock {
+            ahead: Some(ahead),
+            ..EditClock::default()
+        };
         clock.await_first();
         clock
     }
@@ -71,7 +76,12 @@ impl EditClock {
             log::debug!("lok: edit {seq} {kind} never drawn: the view is hidden");
             return;
         }
-        self.edits.push_back(Edit { seq, kind, at: Instant::now(), shows: None });
+        self.edits.push_back(Edit {
+            seq,
+            kind,
+            at: Instant::now(),
+            shows: None,
+        });
         self.hold();
     }
 
@@ -103,7 +113,12 @@ impl EditClock {
         self.edits.retain(|edit| {
             let shown = edit.shows.is_some_and(|shows| shows <= generation);
             if shown {
-                log::debug!("lok: edit {} {} to tile {} ms", edit.seq, edit.kind, edit.at.elapsed().as_millis());
+                log::debug!(
+                    "lok: edit {} {} to tile {} ms",
+                    edit.seq,
+                    edit.kind,
+                    edit.at.elapsed().as_millis()
+                );
             }
             !shown
         });
@@ -178,14 +193,20 @@ mod tests {
         clock.showing();
         clock.first_drawn();
         clock.showing();
-        assert!(clock.first.is_none() && clock.drew(), "later screens hold nothing");
+        assert!(
+            clock.first.is_none() && clock.drew(),
+            "later screens hold nothing"
+        );
     }
 
     #[test]
     fn a_frame_with_a_failed_tile_times_no_edit() {
         let mut clock = shown();
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((1, 1, false, 0)), Some((2, 2, false, 0)), false));
+        clock.landed(
+            1,
+            picture(Some((1, 1, false, 0)), Some((2, 2, false, 0)), false),
+        );
         clock.painted(Some(2), true);
         assert_eq!(clock.pending(), [1], "a failed frame shows nothing");
         clock.painted(Some(2), false);
@@ -196,15 +217,24 @@ mod tests {
     fn a_recovery_point_between_edit_and_tile_still_pairs_them() {
         let mut clock = shown();
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((7, 2, false, 0)), Some((8, 3, false, 0)), false));
+        clock.landed(
+            1,
+            picture(Some((7, 2, false, 0)), Some((8, 3, false, 0)), false),
+        );
         // The point's repaint stales the screen; older wholes show.
         clock.drawn(2);
         assert_eq!(clock.pending(), [1], "a screen from before the edit");
         clock.drawn(4);
-        assert!(clock.pending().is_empty(), "the screen after the point shows it");
+        assert!(
+            clock.pending().is_empty(),
+            "the screen after the point shows it"
+        );
         // A key that changed nothing is not timed by it.
         clock.sent(2, "key");
-        clock.landed(2, picture(Some((8, 4, false, 0)), Some((9, 4, false, 0)), false));
+        clock.landed(
+            2,
+            picture(Some((8, 4, false, 0)), Some((9, 4, false, 0)), false),
+        );
         clock.drawn(5);
         assert!(clock.pending().is_empty());
     }
@@ -214,8 +244,15 @@ mod tests {
         let mut clock = shown();
         // An EMPTY invalidation left nothing painted to invalidate.
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((3, 6, true, 0)), Some((4, 6, false, 0)), false));
-        assert_eq!(clock.pending(), [1], "it waits, not dropped as changing nothing");
+        clock.landed(
+            1,
+            picture(Some((3, 6, true, 0)), Some((4, 6, false, 0)), false),
+        );
+        assert_eq!(
+            clock.pending(),
+            [1],
+            "it waits, not dropped as changing nothing"
+        );
         clock.drawn(5);
         assert_eq!(clock.pending(), [1], "a screen from before the EMPTY");
         clock.drawn(6);
@@ -260,7 +297,10 @@ mod tests {
     fn failed_and_unread_edits_never_draw() {
         let mut clock = shown();
         clock.sent(1, "text");
-        clock.landed(1, picture(Some((1, 1, false, 0)), Some((2, 2, false, 0)), true));
+        clock.landed(
+            1,
+            picture(Some((1, 1, false, 0)), Some((2, 2, false, 0)), true),
+        );
         clock.sent(2, "text");
         clock.landed(2, picture(None, Some((2, 2, false, 0)), false));
         assert!(!clock.waiting());

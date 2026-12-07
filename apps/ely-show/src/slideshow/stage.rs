@@ -19,7 +19,12 @@ fn black((w, h): (Pixels, Pixels)) -> AnyElement {
 }
 
 /// The show's slide now, as the audience sees it.
-pub fn stage(show: &Show, me: &gpui::Entity<Show>, (w, h): (Pixels, Pixels), cx: &App) -> AnyElement {
+pub fn stage(
+    show: &Show,
+    me: &gpui::Entity<Show>,
+    (w, h): (Pixels, Pixels),
+    cx: &App,
+) -> AnyElement {
     let Some(part) = show.part().filter(|_| !show.black) else {
         return black((w, h));
     };
@@ -36,7 +41,20 @@ pub fn stage(show: &Show, me: &gpui::Entity<Show>, (w, h): (Pixels, Pixels), cx:
             div()
                 .bg(gpui::black())
                 .size_full()
-                .child(compose::transition((Some(compose::left((&leaving.stack, &leaving.runs), (show.slide, leaving.at), (w, h), paper)), stack), &frame, (w, h), paper))
+                .child(compose::transition(
+                    (
+                        Some(compose::left(
+                            (&leaving.stack, &leaving.runs),
+                            (show.slide, leaving.at),
+                            (w, h),
+                            paper,
+                        )),
+                        stack,
+                    ),
+                    &frame,
+                    (w, h),
+                    paper,
+                ))
                 .into_any_element()
         }
         _ => {
@@ -48,32 +66,48 @@ pub fn stage(show: &Show, me: &gpui::Entity<Show>, (w, h): (Pixels, Pixels), cx:
                 .into_any_element()
         }
     };
-    let dot = (show.pointer)
-        .filter(|_| show.laser)
-        .map(|(x, y)| {
-            let side = w * DOT;
-            div()
-                .absolute()
-                .left(w * x - side / 2.0)
-                .top(h * y - side / 2.0)
-                .size(side)
-                .rounded_full()
-                .bg(super::skin::palette().danger)
-        });
+    let dot = (show.pointer).filter(|_| show.laser).map(|(x, y)| {
+        let side = w * DOT;
+        div()
+            .absolute()
+            .left(w * x - side / 2.0)
+            .top(h * y - side / 2.0)
+            .size(side)
+            .rounded_full()
+            .bg(super::skin::palette().danger)
+    });
     let video = show.media_frame().map(|(frame, (x, y, vw, vh))| {
-        crate::media::video(frame, (gpui::point(w * x, h * y), gpui::point(w * vw, h * vh)))
+        crate::media::video(
+            frame,
+            (gpui::point(w * x, h * y), gpui::point(w * vw, h * vh)),
+        )
     });
-    let countdown = show.countdown(part, cx).zip(show.timer(part)).map(|(face, (timer, clocks))| {
-        let words = |key| crate::deck::Deck::text(cx, key, &[]);
-        let (run, reset) = (words(face.phase.run_key()), words("show.timer.reset"));
-        let linked = show.board.as_ref().is_some_and(|board| board.linked(part));
-        let swap = linked.then(|| {
-            let (show, label) = (me.clone(), words(face.focus_key()));
-            let act: super::timer::Act = std::rc::Rc::new(move |_, cx| show.update(cx, |show, cx| show.swap_focus(cx)));
-            (label, act)
-        });
-        (face, super::timer::Hand { clocks: clocks.clone(), timer, run, reset, swap, edit: None })
-    });
+    let countdown =
+        show.countdown(part, cx)
+            .zip(show.timer(part))
+            .map(|(face, (timer, clocks))| {
+                let words = |key| crate::deck::Deck::text(cx, key, &[]);
+                let (run, reset) = (words(face.phase.run_key()), words("show.timer.reset"));
+                let linked = show.board.as_ref().is_some_and(|board| board.linked(part));
+                let swap = linked.then(|| {
+                    let (show, label) = (me.clone(), words(face.focus_key()));
+                    let act: super::timer::Act = std::rc::Rc::new(move |_, cx| {
+                        show.update(cx, |show, cx| show.swap_focus(cx))
+                    });
+                    (label, act)
+                });
+                (
+                    face,
+                    super::timer::Hand {
+                        clocks: clocks.clone(),
+                        timer,
+                        run,
+                        reset,
+                        swap,
+                        edit: None,
+                    },
+                )
+            });
     let over = super::overlays(show.board.as_ref(), countdown, part, (w, h), cx);
     div()
         .relative()
@@ -90,8 +124,9 @@ pub fn stage(show: &Show, me: &gpui::Entity<Show>, (w, h): (Pixels, Pixels), cx:
 /// A slide as it first shows, still.
 pub fn still(show: &Show, part: usize, size: (Pixels, Pixels)) -> AnyElement {
     match show.stack(part) {
-        Some(stack) => compose::slide(stack, |visible| visible, size, ely_lok::paper())
-            .into_any_element(),
+        Some(stack) => {
+            compose::slide(stack, |visible| visible, size, ely_lok::paper()).into_any_element()
+        }
         None => black(size),
     }
 }

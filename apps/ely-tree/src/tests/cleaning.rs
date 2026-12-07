@@ -91,7 +91,6 @@ fn the_clean_dialog_previews_then_cleans() {
     assert!(root.join("late.txt").exists());
 }
 
-
 #[test]
 fn a_shown_file_now_a_folder_stops_the_clean() {
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -208,7 +207,9 @@ fn an_expired_older_move_leaves_the_pick_where_it_was() {
 
 /// Indices in `again` that pass for `picked`.
 fn matches(again: &[recover::Moved], picked: &recover::Moved) -> Vec<usize> {
-    (0..again.len()).filter(|ix| again[*ix].same(picked)).collect()
+    (0..again.len())
+        .filter(|ix| again[*ix].same(picked))
+        .collect()
 }
 
 #[test]
@@ -233,10 +234,20 @@ fn an_unreachable_older_twin_expired_is_no_longer_picked() {
     twins_to(&root, &b);
     let moves = recover::reflog(&git(), &root).expect("reads");
     let picked = moves[1].clone();
-    let expire = ["reflog", "expire", "--expire=never", "--expire-unreachable=2031-01-01", "HEAD"];
+    let expire = [
+        "reflog",
+        "expire",
+        "--expire=never",
+        "--expire-unreachable=2031-01-01",
+        "HEAD",
+    ];
     sh(&root, &expire);
     let again = recover::reflog(&git(), &root).expect("reads");
-    assert_eq!(again.iter().filter(|m| m.at == picked.at).count(), 1, "one twin left");
+    assert_eq!(
+        again.iter().filter(|m| m.at == picked.at).count(),
+        1,
+        "one twin left"
+    );
     assert!(matches(&again, &picked).is_empty(), "the pick is gone");
 }
 
@@ -257,7 +268,13 @@ fn a_shown_file_deleted_since_says_it_changed() {
         .get_ref()
         .and_then(|inner| inner.downcast_ref::<ely_ipc::Worded>())
         .expect("worded");
-    assert_eq!((said.key, said.args.as_slice()), ("tree.error.clean_stale", &[("path".to_string(), "gone.txt".to_string())][..]));
+    assert_eq!(
+        (said.key, said.args.as_slice()),
+        (
+            "tree.error.clean_stale",
+            &[("path".to_string(), "gone.txt".to_string())][..]
+        )
+    );
 }
 
 #[test]

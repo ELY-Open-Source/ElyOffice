@@ -19,16 +19,43 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Un cambio no se aplicó en el servidor y se ha deshecho: {reason}",
     ),
     ("mail.organize.gone", "el mensaje ya no está en el servidor"),
-    ("mail.organize.renumbered", "la carpeta se reconstruyó en el servidor"),
+    (
+        "mail.organize.renumbered",
+        "la carpeta se reconstruyó en el servidor",
+    ),
     ("mail.organize.unsupported", "el servidor no admite {name}"),
-    ("mail.organize.unplaced", "el servidor movió el mensaje sin indicar adónde"),
-    ("mail.organize.vanished", "la carpeta {name} ya no está en el servidor"),
-    ("mail.erase.title", "¿Eliminar {n} mensajes definitivamente?"),
-    ("mail.erase.title.one", "¿Eliminar este mensaje definitivamente?"),
-    ("mail.erase.message", "No se podrán restaurar, ni aquí ni en el servidor."),
+    (
+        "mail.organize.unplaced",
+        "el servidor movió el mensaje sin indicar adónde",
+    ),
+    (
+        "mail.organize.vanished",
+        "la carpeta {name} ya no está en el servidor",
+    ),
+    (
+        "mail.erase.title",
+        "¿Eliminar {n} mensajes definitivamente?",
+    ),
+    (
+        "mail.erase.title.one",
+        "¿Eliminar este mensaje definitivamente?",
+    ),
+    (
+        "mail.erase.message",
+        "No se podrán restaurar, ni aquí ni en el servidor.",
+    ),
     ("mail.erase.go", "Eliminar definitivamente"),
     ("mail.sync.waiting", "Cambios"),
-    ("mail.sync.waiting_value", "{n} cambios hechos aquí esperan al servidor"),
-    ("mail.sync.waiting_value.one", "1 cambio hecho aquí espera al servidor"),
-    ("mail.sync.waiting_none", "Todos los cambios están en el servidor"),
+    (
+        "mail.sync.waiting_value",
+        "{n} cambios hechos aquí esperan al servidor",
+    ),
+    (
+        "mail.sync.waiting_value.one",
+        "1 cambio hecho aquí espera al servidor",
+    ),
+    (
+        "mail.sync.waiting_none",
+        "Todos los cambios están en el servidor",
+    ),
 ];

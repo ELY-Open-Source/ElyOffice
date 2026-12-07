@@ -11,7 +11,9 @@ use ely_gpui_component::{
 use ely_lok::Pdf;
 use ely_office::{in_window, prelude::*};
 use ely_ui::commands::{Export, Print};
-use gpui::{App, Context, Entity, ParentElement as _, Styled as _, TaskExt as _, Window, actions, div};
+use gpui::{
+    App, Context, Entity, ParentElement as _, Styled as _, TaskExt as _, Window, actions, div,
+};
 
 use crate::book::Book;
 use crate::dialog::{Dialog, edit};
@@ -41,7 +43,11 @@ const FORMATS: [(Format, &str, &str); 3] = [
 
 impl Format {
     fn extension(self) -> &'static str {
-        FORMATS.iter().find(|(each, ..)| *each == self).expect("listed").1
+        FORMATS
+            .iter()
+            .find(|(each, ..)| *each == self)
+            .expect("listed")
+            .1
     }
 }
 
@@ -69,7 +75,10 @@ impl Scope {
         }
         let marks = ely_lok::sheet::marked_ranges(&worker.values(doc, ely_lok::sheet::MARKED)?)?;
         Ok(match marks.ranges.as_slice() {
-            [one] => Some(Pdf { range: Some(*one), ..WHOLE }),
+            [one] => Some(Pdf {
+                range: Some(*one),
+                ..WHOLE
+            }),
             _ => None,
         })
     }
@@ -133,9 +142,19 @@ impl Book {
     }
 
     /// Writes `format` of `scope`; text needs `sheet` shown.
-    pub(crate) fn export_to(&mut self, tab: u64, sheet: (usize, String), path: PathBuf, format: Format, scope: Scope, cx: &mut Context<Self>) {
+    pub(crate) fn export_to(
+        &mut self,
+        tab: u64,
+        sheet: (usize, String),
+        path: PathBuf,
+        format: Format,
+        scope: Scope,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |book, _, cx| book.export_to(tab, sheet, path, format, scope, cx));
+            return self.when_settled(tab, move |book, _, cx| {
+                book.export_to(tab, sheet, path, format, scope, cx)
+            });
         }
         match self.holder(&path) {
             Ok(None) => {}
@@ -147,14 +166,22 @@ impl Book {
             Err(error) => return self.output_failed(&error.to_string(), cx),
         }
         log::info!("table: exports tab {tab} as {format:?} ({scope:?})");
-        let (url, name) = (ely_lok::file_url(&path), ely_office::files::file_name(&path));
+        let (url, name) = (
+            ely_lok::file_url(&path),
+            ely_office::files::file_name(&path),
+        );
         let opened = path.clone();
         self.read_in(
             tab,
             move |worker, doc| {
                 if format != Format::Pdf {
                     let now = doc.sheets(worker)?;
-                    if now.current != sheet.0 || now.list.get(now.current).is_none_or(|shown| shown.name != sheet.1) {
+                    if now.current != sheet.0
+                        || now
+                            .list
+                            .get(now.current)
+                            .is_none_or(|shown| shown.name != sheet.1)
+                    {
                         return Ok(Outcome::Changed);
                     }
                 }
@@ -233,7 +260,11 @@ impl Book {
 
     fn several(&self, tab: u64, cx: &mut Context<Self>) {
         log::info!("table: tab {tab} marks several ranges; nothing goes out");
-        self.toast(Book::text(cx, "table.scope.several", &[]), Severity::Warning, cx);
+        self.toast(
+            Book::text(cx, "table.scope.several", &[]),
+            Severity::Warning,
+            cx,
+        );
     }
 
     fn output_failed(&self, error: &str, cx: &mut Context<Self>) {
@@ -273,10 +304,18 @@ pub fn export_dialog(
     let scopes = (format == Format::Pdf).then(|| {
         SegmentedControl::new("table-export-scope", scope.key())
             .segment("whole", Book::text(cx, "table.export.whole", &[]), None)
-            .segment("selection", Book::text(cx, "table.export.selection", &[]), None)
+            .segment(
+                "selection",
+                Book::text(cx, "table.export.selection", &[]),
+                None,
+            )
             .size(ControlSize::Sm)
             .on_change(move |value, _, cx| {
-                let chosen = if value.as_ref() == "selection" { Scope::Selection } else { Scope::Whole };
+                let chosen = if value.as_ref() == "selection" {
+                    Scope::Selection
+                } else {
+                    Scope::Whole
+                };
                 edit(&scoping, cx, |dialog, _, _| {
                     if let Dialog::Export { scope, .. } = dialog {
                         *scope = chosen;
@@ -287,13 +326,24 @@ pub fn export_dialog(
     let loss = (format != Format::Pdf)
         .then(|| div().child(Book::text(cx, "table.export.loss", &[("sheet", sheet)])));
     let go = Book::text(cx, "table.export.go", &[]);
-    Card::new("table-export", Book::text(cx, "table.export.title", &[]), dismiss)
-        .child(div().flex().flex_col().gap_2().child(formats).children(scopes))
-        .children(loss)
-        .action(ely_office::cancel(cx))
-        .action(move |_| {
-            Button::new("table-export-go", go)
-                .variant(ButtonVariant::Primary)
-                .on_click(move |_, _, cx| this.update(cx, |book, cx| book.export_asked(cx)))
-        })
+    Card::new(
+        "table-export",
+        Book::text(cx, "table.export.title", &[]),
+        dismiss,
+    )
+    .child(
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(formats)
+            .children(scopes),
+    )
+    .children(loss)
+    .action(ely_office::cancel(cx))
+    .action(move |_| {
+        Button::new("table-export-go", go)
+            .variant(ButtonVariant::Primary)
+            .on_click(move |_, _, cx| this.update(cx, |book, cx| book.export_asked(cx)))
+    })
 }

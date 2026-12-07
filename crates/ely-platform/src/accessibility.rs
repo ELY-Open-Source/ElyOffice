@@ -2,11 +2,21 @@ use crate::{env, settings::Motion};
 
 /// Whether to reduce motion, and the one line saying why.
 pub fn reduce_motion(setting: Motion, software: bool) -> (bool, &'static str) {
-    reduce_motion_from(env::flag("ELY_REDUCE_MOTION"), setting, os_reduce_motion(), software)
+    reduce_motion_from(
+        env::flag("ELY_REDUCE_MOTION"),
+        setting,
+        os_reduce_motion(),
+        software,
+    )
 }
 
 /// Env, Ely's explicit choice, then system or software reduces.
-fn reduce_motion_from(env: Option<bool>, setting: Motion, system: Option<bool>, software: bool) -> (bool, &'static str) {
+fn reduce_motion_from(
+    env: Option<bool>,
+    setting: Motion,
+    system: Option<bool>,
+    software: bool,
+) -> (bool, &'static str) {
     let set = match setting {
         Motion::System => None,
         Motion::Reduced => Some(true),
@@ -83,18 +93,42 @@ mod tests {
 
     #[test]
     fn the_env_wins_then_the_setting_then_the_os_then_full_motion() {
-        assert_eq!(reduce_motion_from(Some(true), Motion::Full, Some(false), false), (true, "on, by ELY_REDUCE_MOTION"));
-        assert_eq!(reduce_motion_from(Some(false), Motion::Reduced, Some(true), false), (false, "off, by ELY_REDUCE_MOTION"));
-        assert_eq!(reduce_motion_from(None, Motion::Reduced, Some(false), false), (true, "on, by the user setting"));
-        assert_eq!(reduce_motion_from(None, Motion::Full, Some(true), false), (false, "off, by the user setting"));
-        assert_eq!(reduce_motion_from(None, Motion::System, Some(true), false), (true, "on, by the system setting"));
-        assert_eq!(reduce_motion_from(None, Motion::System, None, false), (false, "off, no setting found"));
+        assert_eq!(
+            reduce_motion_from(Some(true), Motion::Full, Some(false), false),
+            (true, "on, by ELY_REDUCE_MOTION")
+        );
+        assert_eq!(
+            reduce_motion_from(Some(false), Motion::Reduced, Some(true), false),
+            (false, "off, by ELY_REDUCE_MOTION")
+        );
+        assert_eq!(
+            reduce_motion_from(None, Motion::Reduced, Some(false), false),
+            (true, "on, by the user setting")
+        );
+        assert_eq!(
+            reduce_motion_from(None, Motion::Full, Some(true), false),
+            (false, "off, by the user setting")
+        );
+        assert_eq!(
+            reduce_motion_from(None, Motion::System, Some(true), false),
+            (true, "on, by the system setting")
+        );
+        assert_eq!(
+            reduce_motion_from(None, Motion::System, None, false),
+            (false, "off, no setting found")
+        );
     }
 
     #[test]
     fn the_system_animations_on_default_and_a_software_renderer_reduce_motion() {
-        assert_eq!(reduce_motion_from(None, Motion::System, Some(false), true), (true, "on, by a software renderer"));
-        assert_eq!(reduce_motion_from(None, Motion::Full, Some(false), true), (false, "off, by the user setting"));
+        assert_eq!(
+            reduce_motion_from(None, Motion::System, Some(false), true),
+            (true, "on, by a software renderer")
+        );
+        assert_eq!(
+            reduce_motion_from(None, Motion::Full, Some(false), true),
+            (false, "off, by the user setting")
+        );
     }
 
     #[test]
@@ -106,12 +140,18 @@ mod tests {
 
     #[test]
     fn a_hardware_renderer_with_the_system_setting_off_animates() {
-        assert_eq!(reduce_motion_from(None, Motion::System, Some(false), false), (false, "off, by the system setting"));
+        assert_eq!(
+            reduce_motion_from(None, Motion::System, Some(false), false),
+            (false, "off, by the system setting")
+        );
     }
 
     #[test]
     fn full_motion_chosen_in_ely_animates_on_a_software_renderer() {
-        assert_eq!(reduce_motion_from(None, Motion::Full, Some(false), true), (false, "off, by the user setting"));
+        assert_eq!(
+            reduce_motion_from(None, Motion::Full, Some(false), true),
+            (false, "off, by the user setting")
+        );
     }
 
     #[test]

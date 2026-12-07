@@ -18,14 +18,23 @@ use ely_lok::{
     review::{Change, Note},
 };
 use gpui::{
-    prelude::FluentBuilder as _,
-    App, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, Menu, StatefulInteractiveElement as _, MenuItem, ParentElement as _, Render,
-    SharedString, Styled as _, Subscription, Window, actions, div,
+    App, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, Menu, MenuItem,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window, actions, div, prelude::FluentBuilder as _,
 };
 
 use crate::docs::{Docs, Side};
 
-actions!(doc, [TrackChanges, AcceptAll, RejectAll, ShowReview, DeleteComments]);
+actions!(
+    doc,
+    [
+        TrackChanges,
+        AcceptAll,
+        RejectAll,
+        ShowReview,
+        DeleteComments
+    ]
+);
 
 /// ElyDoc's Review menu.
 pub fn menu(cx: &App) -> Menu {
@@ -255,38 +264,47 @@ impl Review {
             Docs::text(cx, "doc.review.accept", &[]),
             Docs::text(cx, "doc.review.reject", &[]),
         );
-        let rows = times::newest_first(authors::shown(&self.changes, self.who.as_deref())).into_iter().map(|change| {
-            let index = change.index.to_string();
-            let decide = |id: &'static str, icon, tip: &SharedString| {
-                let (this, index) = (this.clone(), index.clone());
-                IconButton::new((id, change.index as usize), icon)
-                    .size(ControlSize::Sm)
-                    .variant(ButtonVariant::Ghost)
-                    .tooltip(tip.clone())
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        this.update(cx, |review, cx| review.run(id, &[&index], cx))
-                    })
-            };
-            let actions = div()
-                .flex()
-                .gap_1()
-                .child(decide("track.accept", IconName::Check, &accept))
-                .child(decide("track.reject", IconName::X, &reject));
-            let mut item = ListItem::new(
-                ("doc-review-change", change.index as usize),
-                change.description.clone(),
-            )
-            .description(Docs::text(cx, "doc.review.change_meta", &[("author", &change.author), ("time", &times::when(change, cx))]))
-            .trailing(actions);
-            if let Some(anchor) = change.anchor {
-                let this = this.clone();
-                item = item.on_click(move |_, _, cx| {
-                    this.update(cx, |review, cx| review.reveal(anchor, cx))
-                });
-            }
-            item
-        });
+        let rows = times::newest_first(authors::shown(&self.changes, self.who.as_deref()))
+            .into_iter()
+            .map(|change| {
+                let index = change.index.to_string();
+                let decide = |id: &'static str, icon, tip: &SharedString| {
+                    let (this, index) = (this.clone(), index.clone());
+                    IconButton::new((id, change.index as usize), icon)
+                        .size(ControlSize::Sm)
+                        .variant(ButtonVariant::Ghost)
+                        .tooltip(tip.clone())
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            this.update(cx, |review, cx| review.run(id, &[&index], cx))
+                        })
+                };
+                let actions = div()
+                    .flex()
+                    .gap_1()
+                    .child(decide("track.accept", IconName::Check, &accept))
+                    .child(decide("track.reject", IconName::X, &reject));
+                let mut item = ListItem::new(
+                    ("doc-review-change", change.index as usize),
+                    change.description.clone(),
+                )
+                .description(Docs::text(
+                    cx,
+                    "doc.review.change_meta",
+                    &[
+                        ("author", &change.author),
+                        ("time", &times::when(change, cx)),
+                    ],
+                ))
+                .trailing(actions);
+                if let Some(anchor) = change.anchor {
+                    let this = this.clone();
+                    item = item.on_click(move |_, _, cx| {
+                        this.update(cx, |review, cx| review.reveal(anchor, cx))
+                    });
+                }
+                item
+            });
         List::new().divided().children(rows).into_any_element()
     }
 }
@@ -312,7 +330,9 @@ impl Render for Review {
                 .on_click(move |_, _, cx| this.update(cx, |review, cx| review.run(id, &[], cx)));
             div()
                 .id(gpui::ElementId::Name(format!("{id}.why").into()))
-                .when(filtered, |it| it.tooltip(ely_gpui_component::primitives::Tooltip::text(why.clone())))
+                .when(filtered, |it| {
+                    it.tooltip(ely_gpui_component::primitives::Tooltip::text(why.clone()))
+                })
                 .child(button)
         };
         let head = div()
@@ -376,16 +396,27 @@ impl Render for Review {
                 .gap_2()
                 .child(self.views(cx))
                 .when(!self.changes.is_empty(), |it| it.child(self.revisers(cx)))
-                .child(ScrollArea::new("doc-review-scroll").vertical().size_full().child(match self.only {
-                    true => self.only_list(cx),
-                    false => self.changes_list(cx).into_any_element(),
-                }))
+                .child(
+                    ScrollArea::new("doc-review-scroll")
+                        .vertical()
+                        .size_full()
+                        .child(match self.only {
+                            true => self.only_list(cx),
+                            false => self.changes_list(cx).into_any_element(),
+                        }),
+                )
                 .into_any_element(),
             Pane::Comments => {
                 let field = window.use_keyed_state("doc-review-reply", cx, |window, cx| {
                     TextInput::new(window, cx)
                 });
-                let (pick, send, edit, delete, resolve) = (this.clone(), this.clone(), this.clone(), this.clone(), this.clone());
+                let (pick, send, edit, delete, resolve) = (
+                    this.clone(),
+                    this.clone(),
+                    this.clone(),
+                    this.clone(),
+                    this.clone(),
+                );
                 let sidebar = CommentSidebar::new("doc-review-comments", self.threads.clone())
                     .active(self.active.clone(), move |key, _, cx| {
                         pick.update(cx, |review, cx| review.select(key, cx))
@@ -395,11 +426,24 @@ impl Render for Review {
                         send.update(cx, |review, cx| review.reply(&text, cx));
                         field.update(cx, |field, cx| field.set_text("", cx));
                     })
-                    .on_edit(move |key, ix, text, _, cx| edit.update(cx, |review, cx| review.edit(key, ix, text, cx)))
-                    .on_delete(move |key, ix, _, cx| delete.update(cx, |review, cx| review.delete(key, ix, cx)))
-                    .on_resolve(move |key, on, _, cx| resolve.update(cx, |review, cx| review.resolve(key, on, cx)));
+                    .on_edit(move |key, ix, text, _, cx| {
+                        edit.update(cx, |review, cx| review.edit(key, ix, text, cx))
+                    })
+                    .on_delete(move |key, ix, _, cx| {
+                        delete.update(cx, |review, cx| review.delete(key, ix, cx))
+                    })
+                    .on_resolve(move |key, on, _, cx| {
+                        resolve.update(cx, |review, cx| review.resolve(key, on, cx))
+                    });
                 let rest = div().flex_1().min_h_0().child(sidebar);
-                div().size_full().flex().flex_col().gap_2().child(self.delete_all(cx)).child(rest).into_any_element()
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(self.delete_all(cx))
+                    .child(rest)
+                    .into_any_element()
             }
         };
         div()
@@ -409,10 +453,23 @@ impl Render for Review {
             .gap_2()
             .p_2()
             .child(head)
-            .child(div().flex().items_center().justify_between().gap_2().child(pane).child(self.steps(cx)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(pane)
+                    .child(self.steps(cx)),
+            )
             // Many bad notes scroll; the lists stay in reach.
             .children(self.unread_alert(cx).map(|alert| {
-                ScrollArea::new("doc-review-unread-scroll").vertical().w_full().max_h(gpui::rems(6.)).flex_none().child(alert)
+                ScrollArea::new("doc-review-unread-scroll")
+                    .vertical()
+                    .w_full()
+                    .max_h(gpui::rems(6.))
+                    .flex_none()
+                    .child(alert)
             }))
             .child(div().flex_1().min_h_0().child(body))
     }
@@ -434,8 +491,18 @@ impl Review {
         if !unread.is_empty() {
             log::error!("doc: {} comment times do not parse", unread.len());
         }
-        log::info!("doc: review lists {} notes, {} changes", notes.len(), changes.len());
-        (self.notes, self.threads, self.ids, self.unread, self.changes) = (notes, threads, ids, unread, changes);
+        log::info!(
+            "doc: review lists {} notes, {} changes",
+            notes.len(),
+            changes.len()
+        );
+        (
+            self.notes,
+            self.threads,
+            self.ids,
+            self.unread,
+            self.changes,
+        ) = (notes, threads, ids, unread, changes);
         if let Some(who) = &self.who
             && !self.changes.iter().any(|change| change.author == *who)
         {
@@ -448,7 +515,15 @@ impl Review {
     /// Each unreadable note, by its author and the reason.
     fn unread_lines(&self, cx: &App) -> Vec<SharedString> {
         let line = |bad: &Unread| {
-            Docs::text(cx, "doc.review.unread", &[("author", &bad.author), ("at", &bad.at), ("error", &bad.error)])
+            Docs::text(
+                cx,
+                "doc.review.unread",
+                &[
+                    ("author", &bad.author),
+                    ("at", &bad.at),
+                    ("error", &bad.error),
+                ],
+            )
         };
         self.unread.iter().map(line).collect()
     }
@@ -465,7 +540,11 @@ impl Review {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .children(lines.into_iter().map(|line| InlineMessage::new(Severity::Danger, line)))
+                .children(
+                    lines
+                        .into_iter()
+                        .map(|line| InlineMessage::new(Severity::Danger, line)),
+                )
                 .into_any_element()
         })
     }

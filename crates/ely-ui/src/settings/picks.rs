@@ -13,7 +13,8 @@ use ely_gpui_component::{
     forms::{Choice, Select},
 };
 use ely_platform::settings::{
-    DOC_ZOOM, DOC_ZOOMS, DocZoom, LANGUAGE, LANGUAGES, Language, PAPER, Paper, Sides, TWO_SIDED, UI_TEXT_SIZE, UI_TEXT_SIZES, word,
+    DOC_ZOOM, DOC_ZOOMS, DocZoom, LANGUAGE, LANGUAGES, Language, PAPER, Paper, Sides, TWO_SIDED,
+    UI_TEXT_SIZE, UI_TEXT_SIZES, word,
 };
 use gpui::{App, AsyncApp, Global};
 use serde_json::Value;
@@ -58,13 +59,22 @@ pub(super) fn waiting(key: &'static str, cx: &App) -> Option<Value> {
 
 /// One segment per size; a waiting pick shows.
 pub(super) fn text_size(stored: u32, cx: &App) -> SegmentedControl {
-    let shown = waiting(UI_TEXT_SIZE, cx).and_then(|size| size.as_u64()).map_or(stored, |size| size as u32);
+    let shown = waiting(UI_TEXT_SIZE, cx)
+        .and_then(|size| size.as_u64())
+        .map_or(stored, |size| size as u32);
     let (least, most, _) = UI_TEXT_SIZES;
     (least..=most)
-        .fold(SegmentedControl::new("settings-ui-size", shown.to_string()), |control, size| {
-            control.segment(size.to_string(), format!("{size} px"), None)
+        .fold(
+            SegmentedControl::new("settings-ui-size", shown.to_string()),
+            |control, size| control.segment(size.to_string(), format!("{size} px"), None),
+        )
+        .on_change(|picked, _, cx| {
+            pick(
+                UI_TEXT_SIZE,
+                Value::from(picked.parse::<u32>().expect("a size segment")),
+                cx,
+            )
         })
-        .on_change(|picked, _, cx| pick(UI_TEXT_SIZE, Value::from(picked.parse::<u32>().expect("a size segment")), cx))
 }
 
 /// Automatic or a percent, for documents opened next.
@@ -76,13 +86,15 @@ pub(super) fn doc_zoom(stored: DocZoom, cx: &App) -> Select {
     let choices = std::iter::once(Choice::new("auto", text(cx, "settings.zoom.auto", &[])))
         .chain(DOC_ZOOMS.map(|percent| Choice::new(percent.to_string(), format!("{percent}%"))));
     Select::new("settings-doc-zoom", choices)
-        .label(text(cx, "settings.zoom", &[])).selected(shown).on_change(|picked, _, cx| {
-        let zoom = match picked.as_ref() {
-            "auto" => DocZoom::Auto,
-            percent => DocZoom::Percent(percent.parse().expect("a zoom choice")),
-        };
-        pick(DOC_ZOOM, zoom.value(), cx)
-    })
+        .label(text(cx, "settings.zoom", &[]))
+        .selected(shown)
+        .on_change(|picked, _, cx| {
+            let zoom = match picked.as_ref() {
+                "auto" => DocZoom::Auto,
+                percent => DocZoom::Percent(percent.parse().expect("a zoom choice")),
+            };
+            pick(DOC_ZOOM, zoom.value(), cx)
+        })
 }
 
 /// Languages no native speaker has proofread yet.
@@ -91,12 +103,18 @@ const PREVIEW: [&str; 6] = ["de-DE", "es-ES", "fr-FR", "ja-JP", "ko-KR", "vi-VN"
 /// System, then each language in its own name.
 pub(super) fn languages(cx: &App) -> Vec<Choice> {
     let named = |(tag, name): (&'static str, &'static str)| match PREVIEW.contains(&tag) {
-        true => Choice::new(tag, text(cx, "settings.language.preview", &[("name", name)])),
+        true => Choice::new(
+            tag,
+            text(cx, "settings.language.preview", &[("name", name)]),
+        ),
         false => Choice::new(tag, name),
     };
-    std::iter::once(Choice::new(Language::System.word(), text(cx, "settings.language.system", &[])))
-        .chain(LANGUAGES.map(named))
-        .collect()
+    std::iter::once(Choice::new(
+        Language::System.word(),
+        text(cx, "settings.language.system", &[]),
+    ))
+    .chain(LANGUAGES.map(named))
+    .collect()
 }
 
 /// The interface language apps start in.
@@ -117,7 +135,8 @@ pub(super) fn paper(stored: Paper, cx: &App) -> Select {
         Some(Value::String(stored)) => stored,
         _ => word(&Paper::ALL, &stored).to_string(),
     };
-    let choices = Paper::ALL.map(|(_, stored)| Choice::new(stored, text(cx, &format!("settings.paper.{stored}"), &[])));
+    let choices = Paper::ALL
+        .map(|(_, stored)| Choice::new(stored, text(cx, &format!("settings.paper.{stored}"), &[])));
     Select::new("settings-paper", choices)
         .label(text(cx, "settings.paper", &[]))
         .selected(shown)
@@ -130,7 +149,12 @@ pub(super) fn two_sided(stored: Sides, cx: &App) -> Select {
         Some(Value::String(stored)) => stored,
         _ => word(&Sides::ALL, &stored).to_string(),
     };
-    let choices = Sides::ALL.map(|(_, stored)| Choice::new(stored, text(cx, &format!("settings.two_sided.{stored}"), &[])));
+    let choices = Sides::ALL.map(|(_, stored)| {
+        Choice::new(
+            stored,
+            text(cx, &format!("settings.two_sided.{stored}"), &[]),
+        )
+    });
     Select::new("settings-two-sided", choices)
         .label(text(cx, "settings.two_sided", &[]))
         .selected(shown)

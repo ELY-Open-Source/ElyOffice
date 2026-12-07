@@ -263,7 +263,12 @@ fn a_git_am_stopped_on_a_conflict_says_so() {
     let (root, _) = conflicted(dir.path());
     let patch = sh(&root, &["format-patch", "-1", "side", "--stdout"]);
     std::fs::write(dir.path().join("p.patch"), patch).expect("writes");
-    let patch_at = dir.path().join("p.patch").to_str().expect("utf-8").to_owned();
+    let patch_at = dir
+        .path()
+        .join("p.patch")
+        .to_str()
+        .expect("utf-8")
+        .to_owned();
     // `git am` stops on the conflict, as in a terminal.
     let stopped = super::git().run(&root, &["am", "--3way", patch_at.as_str()]);
     assert!(stopped.is_err(), "the patch conflicts");
@@ -283,7 +288,11 @@ fn a_git_am_stopped_on_a_conflict_says_so() {
     // Skip, then abort a second stop: each asks first.
     for skip in [true, false] {
         if !skip {
-            assert!(super::git().run(&root, &["am", "--3way", patch_at.as_str()]).is_err());
+            assert!(
+                super::git()
+                    .run(&root, &["am", "--3way", patch_at.as_str()])
+                    .is_err()
+            );
             settle(cx, |app| op(app).is_some());
         }
         cx.update(|_, app| {
@@ -357,7 +366,10 @@ fn a_stop_that_does_not_read_says_why() {
     };
     settle(cx, |app| unread(app).is_some());
     let error = cx.update(|_, app| unread(app)).expect("an error");
-    assert!(error.contains("bad object MERGE_HEAD"), "Git's own words: {error}");
+    assert!(
+        error.contains("bad object MERGE_HEAD"),
+        "Git's own words: {error}"
+    );
     let alert = cx.update(|_, app| tree.update(app, |tree, cx| tree.op_alert(cx).is_some()));
     assert!(alert, "the failure shows above the work tree");
 }
@@ -373,7 +385,10 @@ fn a_git_am_skipped_onto_the_next_conflict_stops_without_a_dialog() {
         sh(&root, &["commit", "-qam", text]);
     }
     sh(&root, &["checkout", "-q", &main]);
-    let patches = sh(&root, &["format-patch", &format!("{main}..side"), "--stdout"]);
+    let patches = sh(
+        &root,
+        &["format-patch", &format!("{main}..side"), "--stdout"],
+    );
     let at = dir.path().join("p.mbox");
     std::fs::write(&at, patches).expect("writes");
     let stopped = super::git().run(&root, &["am", "--3way", at.to_str().expect("utf-8")]);
@@ -397,7 +412,9 @@ fn a_git_am_skipped_onto_the_next_conflict_stops_without_a_dialog() {
             tree.write(1, write, cx)
         })
     });
-    settle(cx, |app| theirs(app).as_deref() == Some("2/3") && conflicts(tree.read(app)) == 1);
+    settle(cx, |app| {
+        theirs(app).as_deref() == Some("2/3") && conflicts(tree.read(app)) == 1
+    });
     let failed = cx.update(|_, app| matches!(tree.read(app).ask, Some(Ask::Failed { .. })));
     assert!(!failed, "a stop on the next patch is no failure");
 }

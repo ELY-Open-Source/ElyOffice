@@ -149,10 +149,7 @@ impl Host for Desk {
                 view.update(cx, |view, cx| view.moved(folder.to_path_buf(), cx));
             }
             self.track_recent(id, &path, cx);
-            if self
-                .going
-                .as_ref()
-                .is_some_and(|(tab, _)| *tab == id)
+            if self.going.as_ref().is_some_and(|(tab, _)| *tab == id)
                 && let Some((_, at)) = self.going.take()
             {
                 self.reveal_later(view.clone(), at, cx);
@@ -197,7 +194,12 @@ pub(crate) fn open_in(
         let this = cx.entity();
         let side = cx.new(|cx| crate::side::Side::new(&this, window, cx));
         Desk {
-            core: Core::new(Arc::new(Mutex::new(())), <Mark as ely_office::Engine>::stopper(&()), work, cx),
+            core: Core::new(
+                Arc::new(Mutex::new(())),
+                <Mark as ely_office::Engine>::stopper(&()),
+                work,
+                cx,
+            ),
             naming: None,
             exporting: None,
             folder: None,
@@ -386,7 +388,11 @@ impl Desk {
         let view = self.active_view()?;
         let (line, column) = view.read(cx).document().read(cx).caret(cx);
         let (line, column) = ((line + 1).to_string(), (column + 1).to_string());
-        Some(text(cx, "mark.caret", &[("line", &line), ("column", &column)]))
+        Some(text(
+            cx,
+            "mark.caret",
+            &[("line", &line), ("column", &column)],
+        ))
     }
 
     fn status(&self, cx: &mut Context<Self>) -> StatusBar {
@@ -426,7 +432,8 @@ impl Desk {
             Some(count) => bar.right(count),
             None => bar,
         };
-        bar.right(StatusBarItem::new("mark-caret").label(caret)).right(modes)
+        bar.right(StatusBarItem::new("mark-caret").label(caret))
+            .right(modes)
     }
 }
 

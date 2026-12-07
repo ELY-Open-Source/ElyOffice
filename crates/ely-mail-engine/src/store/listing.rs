@@ -154,14 +154,20 @@ impl Store {
         );
         match owner {
             Ok(owner) => Ok(AccountId(owner)),
-            Err(rusqlite::Error::QueryReturnedNoRows) => Err(Error::Store(format!("no message {}", message.0))),
+            Err(rusqlite::Error::QueryReturnedNoRows) => {
+                Err(Error::Store(format!("no message {}", message.0)))
+            }
             Err(error) => Err(error.into()),
         }
     }
 
     /// The latest message stored; later ones have greater ids.
     pub fn newest(&self) -> Result<MessageId> {
-        let id = self.conn.query_row("SELECT coalesce(max(id), 0) FROM messages", [], |row| row.get(0))?;
+        let id = self
+            .conn
+            .query_row("SELECT coalesce(max(id), 0) FROM messages", [], |row| {
+                row.get(0)
+            })?;
         Ok(MessageId(id))
     }
 

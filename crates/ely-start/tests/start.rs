@@ -10,7 +10,11 @@ use std::{
 /// The launcher, an icon and `app` as `probe.exe`, if given.
 fn folder(app: Option<&Path>) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temp dir");
-    std::fs::copy(env!("CARGO_BIN_EXE_ely-start"), dir.path().join("ely-start.exe")).expect("the launcher copies");
+    std::fs::copy(
+        env!("CARGO_BIN_EXE_ely-start"),
+        dir.path().join("ely-start.exe"),
+    )
+    .expect("the launcher copies");
     let icon = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/icons/ely-doc.ico");
     std::fs::copy(icon, dir.path().join("probe.ico")).expect("the icon copies");
     if let Some(app) = app {
@@ -47,8 +51,15 @@ fn a_missing_app_is_named_and_fails() {
     let mut launcher = launch(dir.path(), &[]);
     assert_eq!(ended(&mut launcher).code(), Some(1));
     let mut said = String::new();
-    std::io::Read::read_to_string(&mut launcher.stderr.take().expect("stderr is piped"), &mut said).expect("stderr reads");
-    assert!(said.contains("Probe could not start") && said.contains("probe.exe"), "{said}");
+    std::io::Read::read_to_string(
+        &mut launcher.stderr.take().expect("stderr is piped"),
+        &mut said,
+    )
+    .expect("stderr reads");
+    assert!(
+        said.contains("Probe could not start") && said.contains("probe.exe"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -63,12 +74,21 @@ fn the_app_closes_the_splash_and_keeps_running() {
     let me = std::env::current_exe().expect("the test exe");
     let dir = folder(Some(&me));
     let mut launcher = Command::new(dir.path().join("ely-start.exe"))
-        .args(["probe", "Probe", "child_closes_the_splash", "--exact", "--nocapture"])
+        .args([
+            "probe",
+            "Probe",
+            "child_closes_the_splash",
+            "--exact",
+            "--nocapture",
+        ])
         .env("ELY_START_PROBE", dir.path())
         .spawn()
         .expect("the launcher starts");
     assert_eq!(ended(&mut launcher).code(), Some(0));
-    assert!(dir.path().join("closed").exists(), "the app asked the splash to close");
+    assert!(
+        dir.path().join("closed").exists(),
+        "the app asked the splash to close"
+    );
     assert!(!dir.path().join("left").exists(), "the app still runs");
     std::fs::write(dir.path().join("done"), "").expect("the app is told to go");
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -85,7 +105,10 @@ fn child_closes_the_splash() {
         return;
     };
     let dir = Path::new(&dir);
-    assert!(std::env::var_os("ELY_SPLASH").is_some(), "the launcher names its splash");
+    assert!(
+        std::env::var_os("ELY_SPLASH").is_some(),
+        "the launcher names its splash"
+    );
     ely_platform::startup::close_splash();
     std::fs::write(dir.join("closed"), "").expect("the mark writes");
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -113,11 +136,25 @@ fn late_launch(child: &str, after: u64) -> (tempfile::TempDir, Child) {
 }
 
 fn failed_with_its_reason(mut launcher: Child) {
-    assert_eq!(ended(&mut launcher).code(), Some(3), "the app's exit code passes on");
+    assert_eq!(
+        ended(&mut launcher).code(),
+        Some(3),
+        "the app's exit code passes on"
+    );
     let mut said = String::new();
-    std::io::Read::read_to_string(&mut launcher.stderr.take().expect("stderr is piped"), &mut said).expect("stderr reads");
-    assert!(said.contains("the engine did not start"), "the app's own reason: {said}");
-    assert!(said.contains("Probe could not start") && said.contains("before its window showed"), "{said}");
+    std::io::Read::read_to_string(
+        &mut launcher.stderr.take().expect("stderr is piped"),
+        &mut said,
+    )
+    .expect("stderr reads");
+    assert!(
+        said.contains("the engine did not start"),
+        "the app's own reason: {said}"
+    );
+    assert!(
+        said.contains("Probe could not start") && said.contains("before its window showed"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -130,7 +167,10 @@ fn an_app_that_fails_after_the_splash_hid_still_fails_the_launcher() {
     let began = Instant::now();
     let (_dir, launcher) = late_launch("child_fails", LATE);
     failed_with_its_reason(launcher);
-    assert!(began.elapsed() >= Duration::from_millis(LATE), "the launcher waited for the app");
+    assert!(
+        began.elapsed() >= Duration::from_millis(LATE),
+        "the launcher waited for the app"
+    );
 }
 
 #[test]
@@ -138,13 +178,18 @@ fn an_app_that_shows_after_the_splash_hid_passes() {
     let began = Instant::now();
     let (_dir, mut launcher) = late_launch("child_shows", LATE);
     assert_eq!(ended(&mut launcher).code(), Some(0));
-    assert!(began.elapsed() >= Duration::from_millis(LATE), "the launcher waited for the first frame");
+    assert!(
+        began.elapsed() >= Duration::from_millis(LATE),
+        "the launcher waited for the first frame"
+    );
 }
 
 /// The app's wait, if the launcher set one.
 fn after() -> Option<Duration> {
     let ms = std::env::var("ELY_START_AFTER").ok()?;
-    Some(Duration::from_millis(ms.parse().expect("ELY_START_AFTER is ms")))
+    Some(Duration::from_millis(
+        ms.parse().expect("ELY_START_AFTER is ms"),
+    ))
 }
 
 /// The app's side: it fails before its first frame.

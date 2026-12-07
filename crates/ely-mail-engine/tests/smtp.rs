@@ -138,7 +138,10 @@ async fn a_server_without_starttls_is_refused() {
     .err()
     .unwrap();
     assert!(
-        matches!(&err, Error::Unsupported(ely_mail_engine::Extension::StartTls)),
+        matches!(
+            &err,
+            Error::Unsupported(ely_mail_engine::Extension::StartTls)
+        ),
         "{err}"
     );
     script.await.unwrap().unwrap();
@@ -274,7 +277,10 @@ async fn an_envelope_with_a_line_break_or_bracket_never_leaves() {
             .send(from, &[to.to_owned()], b"Subject: x\r\n\r\nx\r\n")
             .await
             .unwrap_err();
-        assert!(matches!(&err, Error::Invalid(_) | Error::NotAddress(_)), "{err}");
+        assert!(
+            matches!(&err, Error::Invalid(_) | Error::NotAddress(_)),
+            "{err}"
+        );
     }
     let err = smtp
         .send(
@@ -338,7 +344,10 @@ fn two_mechanisms(plain: Vec<Step>) -> Vec<Step> {
         send("220 mx ready\n"),
         expect("EHLO [127.0.0.1]"),
         send("250-mx\n250 AUTH PLAIN LOGIN\n"),
-        expect(&format!("AUTH PLAIN {}", STANDARD.encode("\0ann@example.com\0pw"))),
+        expect(&format!(
+            "AUTH PLAIN {}",
+            STANDARD.encode("\0ann@example.com\0pw")
+        )),
     ];
     steps.extend(plain);
     steps
@@ -347,10 +356,14 @@ fn two_mechanisms(plain: Vec<Step>) -> Vec<Step> {
 async fn log_in(steps: Vec<Step>) -> Error {
     let certs = certs();
     let (server, script) = serve(&certs, Security::Tls, steps).await;
-    let err = Smtp::connect(&server, &login(Secret::Password("pw".into())), &certs.trusted)
-        .await
-        .err()
-        .unwrap();
+    let err = Smtp::connect(
+        &server,
+        &login(Secret::Password("pw".into())),
+        &certs.trusted,
+    )
+    .await
+    .err()
+    .unwrap();
     // A later AUTH would break the script.
     script.await.unwrap().unwrap();
     err
@@ -359,15 +372,25 @@ async fn log_in(steps: Vec<Step>) -> Error {
 #[tokio::test]
 async fn a_closing_server_gets_no_second_mechanism() {
     let err = log_in(two_mechanisms(vec![send("421 closing\n")])).await;
-    assert!(matches!(&err, Error::Server(text) if text.starts_with("421")), "{err}");
+    assert!(
+        matches!(&err, Error::Server(text) if text.starts_with("421")),
+        "{err}"
+    );
 }
 
 #[tokio::test]
 async fn an_exchange_left_open_gets_no_second_mechanism() {
     let challenge = || [send("334 more\n"), Step::Prefix(String::new())];
-    let open = [challenge(), challenge(), challenge()].into_iter().flatten().chain([send("334 more\n")]).collect();
+    let open = [challenge(), challenge(), challenge()]
+        .into_iter()
+        .flatten()
+        .chain([send("334 more\n")])
+        .collect();
     let err = log_in(two_mechanisms(open)).await;
-    assert!(matches!(&err, Error::Server(text) if text.starts_with("334")), "{err}");
+    assert!(
+        matches!(&err, Error::Server(text) if text.starts_with("334")),
+        "{err}"
+    );
 }
 
 #[tokio::test]
@@ -382,6 +405,12 @@ async fn every_mechanism_shares_one_login_budget() {
     let started = std::time::Instant::now();
     let err = log_in(two_mechanisms(slow)).await;
     let took = started.elapsed().as_secs();
-    assert!(matches!(err, Error::Timeout(ely_mail_engine::Stage::LoggingIn)), "{err}");
-    assert!((59..80).contains(&took), "one 60 s budget, not one each: {took} s");
+    assert!(
+        matches!(err, Error::Timeout(ely_mail_engine::Stage::LoggingIn)),
+        "{err}"
+    );
+    assert!(
+        (59..80).contains(&took),
+        "one 60 s budget, not one each: {took} s"
+    );
 }

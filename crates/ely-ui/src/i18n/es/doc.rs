@@ -202,8 +202,14 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.review.next_change", "Cambio siguiente"),
     ("doc.review.prev_comment", "Comentario anterior"),
     ("doc.review.next_comment", "Comentario siguiente"),
-    ("doc.why.no_changes", "No hay cambios registrados en este documento"),
-    ("doc.why.no_comments", "No hay comentarios en este documento"),
+    (
+        "doc.why.no_changes",
+        "No hay cambios registrados en este documento",
+    ),
+    (
+        "doc.why.no_comments",
+        "No hay comentarios en este documento",
+    ),
     ("doc.review.by.insert", "Insertado por {author}"),
     ("doc.review.by.delete", "Eliminado por {author}"),
     ("doc.review.by.format", "Formato cambiado por {author}"),
@@ -215,8 +221,14 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.review.view.markup", "Marcas"),
     ("doc.review.view.original", "Original"),
     ("doc.review.view.final", "Final"),
-    ("doc.review.view.read_only", "Original es de solo lectura; cambie a Marcas o Final para editar"),
-    ("doc.review.view.failed", "No se pudo preparar la vista Original: {error}"),
+    (
+        "doc.review.view.read_only",
+        "Original es de solo lectura; cambie a Marcas o Final para editar",
+    ),
+    (
+        "doc.review.view.failed",
+        "No se pudo preparar la vista Original: {error}",
+    ),
     ("doc.review.view.changes", "Solo cambios"),
     ("doc.review.view.inline", "Ver eliminaciones en el texto"),
     ("doc.menu.numbering", "Numeración"),
@@ -227,7 +239,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.number.title", "Establecer valor de número"),
     ("doc.number.value", "Empezar en"),
     ("doc.number.apply", "Aplicar"),
-    ("doc.number.invalid", "Escriba un número entero entre 1 y 9999"),
+    (
+        "doc.number.invalid",
+        "Escriba un número entero entre 1 y 9999",
+    ),
     ("doc.review.only.replaced", "{old} → {new}"),
     ("doc.review.only.context", "En: {text}"),
     ("doc.review.reviser", "Revisor"),
@@ -235,5 +250,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.review.reviser.each", "{author} ({n})"),
     ("doc.review.time_unknown", "Hora desconocida"),
     ("doc.review.change_meta", "{author} · {time}"),
-    ("doc.why.filtered", "Muestre todos los revisores para aceptar o rechazar todos"),
+    (
+        "doc.why.filtered",
+        "Muestre todos los revisores para aceptar o rechazar todos",
+    ),
 ];

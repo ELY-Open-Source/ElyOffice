@@ -10,7 +10,10 @@ fn worker() -> Worker {
 
 /// Rectangles equal to a hundredth of a point.
 fn near(got: [f32; 4], want: [f32; 4]) {
-    assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.01), "{got:?} is not {want:?}");
+    assert!(
+        got.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.01),
+        "{got:?} is not {want:?}"
+    );
 }
 
 /// A rewrite of block `block` as `text` in `font`.
@@ -34,7 +37,16 @@ const COLUMNS: &str = "BT /F1 9 Tf 72 700 Td (Left line one) Tj ET BT /F1 9 Tf 7
 fn page(dir: &Path, content: &str) -> (Worker, Doc) {
     let font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string();
     let path = dir.join("columns.pdf");
-    std::fs::write(&path, one_page("", " /Resources << /Font << /F1 5 0 R >> >>", content, &[font])).expect("writes");
+    std::fs::write(
+        &path,
+        one_page(
+            "",
+            " /Resources << /Font << /F1 5 0 R >> >>",
+            content,
+            &[font],
+        ),
+    )
+    .expect("writes");
     let mut worker = worker();
     let doc = worker.open(&path).expect("opens").doc;
     (worker, doc)
@@ -46,10 +58,17 @@ fn past_the_box(content: &str, text: &str) -> (Vec<char>, String) {
     let (mut worker, mut doc) = page(dir.path(), content);
     let writing = rewrite(&mut worker, doc, 0, text, "helvetica");
     let right = writing.bx[0] + writing.bx[2];
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     let after = worker.text(doc, 0).expect("reads");
-    let past = after.iter().filter(|ch| ch.rect[2] > right + 0.5).map(|ch| ch.c).collect();
+    let past = after
+        .iter()
+        .filter(|ch| ch.rect[2] > right + 0.5)
+        .map(|ch| ch.c)
+        .collect();
     (past, after.iter().map(|ch| ch.c).collect())
 }
 
@@ -59,17 +78,34 @@ fn an_edit_that_keeps_the_lines_keeps_each_where_it_was() {
     let (mut worker, mut doc) = page(dir.path(), COLUMNS);
     let before = worker.text(doc, 0).expect("reads");
     let blocks = worker.text_blocks(doc, 0).expect("blocks");
-    assert_eq!(blocks[0].text, "Left line one\nLeft line two\nPages 2", "one block");
-    let writing = rewrite(&mut worker, doc, 0, "Left line one\nLeft line two\nPages 4", "helvetica");
+    assert_eq!(
+        blocks[0].text, "Left line one\nLeft line two\nPages 2",
+        "one block"
+    );
+    let writing = rewrite(
+        &mut worker,
+        doc,
+        0,
+        "Left line one\nLeft line two\nPages 4",
+        "helvetica",
+    );
     let Wrote::Done(_) = worker.put_text(doc, 0, &writing, 0.0).expect("writes") else {
         panic!("an unchanged layout needs no preview");
     };
     doc = worker.now(doc).expect("the state");
     let after = worker.text(doc, 0).expect("reads");
-    let at = |chars: &[ely_pdf_engine::Char], c: char| chars.iter().find(|ch| ch.c == c).expect("the char").rect;
+    let at = |chars: &[ely_pdf_engine::Char], c: char| {
+        chars.iter().find(|ch| ch.c == c).expect("the char").rect
+    };
     near(at(&after, '4'), at(&before, '2'));
     near(at(&after, 'P'), at(&before, 'P'));
-    let firsts = |chars: &[ely_pdf_engine::Char]| chars.iter().filter(|ch| ch.c == 'L').map(|ch| ch.rect).collect::<Vec<_>>();
+    let firsts = |chars: &[ely_pdf_engine::Char]| {
+        chars
+            .iter()
+            .filter(|ch| ch.c == 'L')
+            .map(|ch| ch.rect)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(firsts(&after).len(), 2);
     for (now, was) in firsts(&after).into_iter().zip(firsts(&before)) {
         near(now, was);
@@ -79,7 +115,10 @@ fn an_edit_that_keeps_the_lines_keeps_each_where_it_was() {
 #[test]
 fn a_longer_line_in_a_kept_layout_still_wraps_in_its_box() {
     // Same lines, size and width; one line now overflows.
-    let (past, words) = past_the_box(COLUMNS, "Left line one\nLeft line two\nPages 2 and many more words now");
+    let (past, words) = past_the_box(
+        COLUMNS,
+        "Left line one\nLeft line two\nPages 2 and many more words now",
+    );
     assert!(past.is_empty(), "{past:?} past the box");
     assert!(words.contains("now"), "{words}");
 }
@@ -88,7 +127,10 @@ fn a_longer_line_in_a_kept_layout_still_wraps_in_its_box() {
 fn an_indented_first_line_wraps_inside_the_box() {
     // First line indented past the second: still one block.
     let content = "BT /F1 9 Tf 560 700 Td (Left line one) Tj ET BT /F1 9 Tf 500 689 Td (Left line two extra text) Tj ET";
-    let (past, words) = past_the_box(content, "Left line one and more words now\nLeft line two extra text");
+    let (past, words) = past_the_box(
+        content,
+        "Left line one and more words now\nLeft line two extra text",
+    );
     assert!(past.is_empty(), "{past:?} past the box");
     assert!(words.contains("now") && words.contains("extra"), "{words}");
 }

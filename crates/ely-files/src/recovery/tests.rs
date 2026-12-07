@@ -290,11 +290,18 @@ fn a_torn_lock_counts_as_a_crash() {
     ];
     for torn in torn {
         std::fs::write(dir.path().join("session.lock"), torn).expect("writes");
-        assert_eq!(Crash::check(dir.path(), |_| true).expect("reads"), Marker::Crashed, "{torn:?}");
+        assert_eq!(
+            Crash::check(dir.path(), |_| true).expect("reads"),
+            Marker::Crashed,
+            "{torn:?}"
+        );
     }
     // Opening again rewrites it whole.
     Crash::open(dir.path(), 7).expect("opens");
-    assert_eq!(Crash::check(dir.path(), |pid| pid == 7).expect("reads"), Marker::Clean);
+    assert_eq!(
+        Crash::check(dir.path(), |pid| pid == 7).expect("reads"),
+        Marker::Clean
+    );
 }
 
 #[test]
@@ -331,7 +338,10 @@ fn the_lock_is_rewritten_while_a_check_reads_it() {
     lock.discard().expect("the discard lands");
     Crash::open(dir.path(), 7).expect("the lock reopens");
     drop(reading);
-    assert_eq!(Crash::check(dir.path(), |pid| pid == 7).expect("the check"), Marker::Clean);
+    assert_eq!(
+        Crash::check(dir.path(), |pid| pid == 7).expect("the check"),
+        Marker::Clean
+    );
 }
 
 #[cfg(unix)]
@@ -340,7 +350,10 @@ fn the_lock_stays_private_to_its_user() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().expect("a temp dir");
     Crash::open(dir.path(), 7).expect("the lock opens");
-    let mode = std::fs::metadata(dir.path().join("session.lock")).expect("the lock").permissions().mode();
+    let mode = std::fs::metadata(dir.path().join("session.lock"))
+        .expect("the lock")
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o600, "{mode:o}");
 }
 
@@ -453,7 +466,9 @@ fn keeping_sealed_points_opens_none_of_them() {
     old.write_once(b"one", Some("1:1"), at(100)).expect("lands");
     // Another run's key cannot open the older points.
     let mut now = Recovery::sensitive(dir.path().to_path_buf(), [9u8; 32]).with_limits(2, u64::MAX);
-    now.write_once(b"two", Some("2:2"), at(200)).expect("pruning reads names only");
-    now.write_once(b"three", None, at(300)).expect("and drops the oldest unread");
+    now.write_once(b"two", Some("2:2"), at(200))
+        .expect("pruning reads names only");
+    now.write_once(b"three", None, at(300))
+        .expect("and drops the oldest unread");
     assert_eq!(now.stamps().expect("names").len(), 2);
 }

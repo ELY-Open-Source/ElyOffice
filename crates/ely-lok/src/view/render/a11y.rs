@@ -29,19 +29,29 @@ fn char_index(text: &str, at: usize) -> usize {
 fn ends(a11y: &A11y) -> Option<(usize, usize)> {
     let caret = a11y.caret?;
     let (anchor, focus) = a11y.selection.unwrap_or((caret, caret));
-    Some((char_index(&a11y.text, anchor), char_index(&a11y.text, focus)))
+    Some((
+        char_index(&a11y.text, anchor),
+        char_index(&a11y.text, focus),
+    ))
 }
 
 /// A text run of `text`, one length per char.
 fn run(text: String) -> Node {
     let mut run = Node::new(Role::TextRun);
-    run.set_character_lengths(text.chars().map(|ch| ch.len_utf8() as u8).collect::<Vec<_>>());
+    run.set_character_lengths(
+        text.chars()
+            .map(|ch| ch.len_utf8() as u8)
+            .collect::<Vec<_>>(),
+    );
     run.set_value(text);
     run
 }
 
 /// A run for each paragraph; the caret in its own.
-pub(super) fn paragraphs(a11y: &A11y, body: Option<(&[String], usize)>) -> impl FnOnce(&mut A11ySubtreeBuilder) + 'static {
+pub(super) fn paragraphs(
+    a11y: &A11y,
+    body: Option<(&[String], usize)>,
+) -> impl FnOnce(&mut A11ySubtreeBuilder) + 'static {
     let ((texts, caret), ends) = (lines(&a11y.text, body), ends(a11y));
     move |builder| {
         let mut held = None;
@@ -55,7 +65,10 @@ pub(super) fn paragraphs(a11y: &A11y, body: Option<(&[String], usize)>) -> impl 
             }
         }
         if let (Some(node), Some((anchor, focus))) = (held, ends) {
-            let at = |character_index| TextPosition { node, character_index };
+            let at = |character_index| TextPosition {
+                node,
+                character_index,
+            };
             builder.parent_node().set_text_selection(TextSelection {
                 anchor: at(anchor),
                 focus: at(focus),
@@ -71,8 +84,22 @@ fn lines(caret: &str, body: Option<(&[String], usize)>) -> (Vec<String>, usize) 
     };
     let last = paragraphs.len().saturating_sub(1);
     // The kernel's own event has the caret's paragraph as typed.
-    let texts = paragraphs.iter().enumerate().map(|(index, text)| (index, if index == at { caret } else { text }));
-    (texts.map(|(index, text)| if index < last { format!("{text}\n") } else { text.to_string() }).collect(), at)
+    let texts = paragraphs
+        .iter()
+        .enumerate()
+        .map(|(index, text)| (index, if index == at { caret } else { text }));
+    (
+        texts
+            .map(|(index, text)| {
+                if index < last {
+                    format!("{text}\n")
+                } else {
+                    text.to_string()
+                }
+            })
+            .collect(),
+        at,
+    )
 }
 
 #[cfg(test)]
@@ -92,15 +119,40 @@ mod tests {
 
     #[test]
     fn the_body_reads_line_by_line_around_the_caret_s_paragraph() {
-        assert_eq!(lines("only", None), (vec!["only".to_string()], 0), "no body: the paragraph alone, exact");
-        let body = ["one".to_string(), "stale".to_string(), String::new(), "last".to_string()];
+        assert_eq!(
+            lines("only", None),
+            (vec!["only".to_string()], 0),
+            "no body: the paragraph alone, exact"
+        );
+        let body = [
+            "one".to_string(),
+            "stale".to_string(),
+            String::new(),
+            "last".to_string(),
+        ];
         let (texts, caret) = lines("typed", Some((&body, 1)));
-        assert_eq!((texts, caret), (vec!["one\n".to_string(), "typed\n".into(), "\n".into(), "last".into()], 1));
+        assert_eq!(
+            (texts, caret),
+            (
+                vec![
+                    "one\n".to_string(),
+                    "typed\n".into(),
+                    "\n".into(),
+                    "last".into()
+                ],
+                1
+            )
+        );
     }
 
     #[test]
     fn the_selection_keeps_its_direction() {
-        let a11y = |caret, selection| A11y { text: "a😀bc".into(), caret, selection, focused: 0 };
+        let a11y = |caret, selection| A11y {
+            text: "a😀bc".into(),
+            caret,
+            selection,
+            focused: 0,
+        };
         assert_eq!(ends(&a11y(None, None)), None);
         assert_eq!(ends(&a11y(Some(3), None)), Some((2, 2)));
         // LOK sends the anchor first, the caret side last.

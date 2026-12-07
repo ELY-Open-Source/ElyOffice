@@ -30,10 +30,14 @@ fn keys(worker: &mut Worker, doc: &Doc, keys: &[i32]) {
 fn pasted_into_gamma(worker: &mut Worker, dir: &tempfile::TempDir, html: &[u8]) -> Vec<String> {
     let path = dir.path().join("gamma.fodt");
     std::fs::write(&path, TARGET).expect("the target writes");
-    let gamma = worker.load(&crate::file_url(&path)).expect("the target loads");
+    let gamma = worker
+        .load(&crate::file_url(&path))
+        .expect("the target loads");
     click(worker, &gamma, 150, 150);
     keys(worker, &gamma, &[MOD1 | HOME, RIGHT, RIGHT]);
-    worker.paste(&gamma, "text/html", html).expect("the html pastes");
+    worker
+        .paste(&gamma, "text/html", html)
+        .expect("the html pastes");
     paragraphs(&saved(dir, worker, &gamma, "gamma-out.fodt"))
 }
 
@@ -45,10 +49,22 @@ fn an_html_paste_adds_only_the_breaks_it_copied() {
     }
     let shift = |count: usize| vec![SHIFT | RIGHT; count];
     let cases: [(&str, Vec<i32>, &[&str]); 4] = [
-        ("inside", [vec![RIGHT, RIGHT], shift(3)].concat(), &["Gaphamma"]),
+        (
+            "inside",
+            [vec![RIGHT, RIGHT], shift(3)].concat(),
+            &["Gaphamma"],
+        ),
         ("whole", vec![SHIFT | END], &["GaAlpha onemma"]),
-        ("whole with its mark", vec![SHIFT | END, SHIFT | RIGHT], &["GaAlpha one", "mma"]),
-        ("across", [vec![RIGHT, RIGHT], shift(10)].concat(), &["Gapha one", "Bemma"]),
+        (
+            "whole with its mark",
+            vec![SHIFT | END, SHIFT | RIGHT],
+            &["GaAlpha one", "mma"],
+        ),
+        (
+            "across",
+            [vec![RIGHT, RIGHT], shift(10)].concat(),
+            &["Gapha one", "Bemma"],
+        ),
     ];
     for (name, selection, expected) in cases {
         let (dir, mut worker, doc) = open(SOURCE);
@@ -56,14 +72,24 @@ fn an_html_paste_adds_only_the_breaks_it_copied() {
         keys(&mut worker, &doc, &[MOD1 | HOME]);
         keys(&mut worker, &doc, &selection);
         let flavors = worker.copy(&doc).expect("the copy runs");
-        let html = flavors.iter().find(|(mime, _)| mime == "text/html").map(|(_, html)| html.clone());
+        let html = flavors
+            .iter()
+            .find(|(mime, _)| mime == "text/html")
+            .map(|(_, html)| html.clone());
         let html = html.unwrap_or_else(|| panic!("{name}: an html flavor"));
-        assert_eq!(pasted_into_gamma(&mut worker, &dir, &html), expected, "{name}");
+        assert_eq!(
+            pasted_into_gamma(&mut worker, &dir, &html),
+            expected,
+            "{name}"
+        );
     }
     // HTML that Writer did not write keeps its last break.
     let word = b"<html><head><meta name=\"generator\" content=\"Microsoft Word 15\"></head><body><p>a</p><p>b</p></body></html>";
     for html in [&b"<p>a</p><p>b</p>"[..], word] {
         let (dir, mut worker, _) = open(SOURCE);
-        assert_eq!(pasted_into_gamma(&mut worker, &dir, html), ["Gaa", "b", "mma"]);
+        assert_eq!(
+            pasted_into_gamma(&mut worker, &dir, html),
+            ["Gaa", "b", "mma"]
+        );
     }
 }

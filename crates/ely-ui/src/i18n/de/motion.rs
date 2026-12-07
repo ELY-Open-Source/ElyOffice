@@ -32,7 +32,10 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("show.effect.entrance-wipe", "Hineinwischen"),
     ("show.effect.entrance-zoom", "Hineinzoomen"),
     ("show.effect.entrance-float", "Hineinschwimmen"),
-    ("show.effect.emphasis-grow-and-shrink", "Vergrößern und Verkleinern"),
+    (
+        "show.effect.emphasis-grow-and-shrink",
+        "Vergrößern und Verkleinern",
+    ),
     ("show.effect.emphasis-blink", "Blinken"),
     ("show.effect.exit-disappear", "Verschwinden"),
     ("show.effect.exit-fade-out", "Weiches Abblenden"),
@@ -47,8 +50,20 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("show.media.file", "Datei"),
     ("show.media.play", "Abspielen"),
     ("show.media.pause", "Pause"),
-    ("show.media.missing", "Die Mediendatei ist nicht vorhanden: {path}"),
-    ("show.media.failed", "Sie lässt sich nicht abspielen: {reason}"),
-    ("show.link.broken", "Der Link führt zu einer Folie, die es nicht gibt: {name}"),
-    ("show.media.refused", "{name} lässt sich nicht einfügen: {reason}"),
+    (
+        "show.media.missing",
+        "Die Mediendatei ist nicht vorhanden: {path}",
+    ),
+    (
+        "show.media.failed",
+        "Sie lässt sich nicht abspielen: {reason}",
+    ),
+    (
+        "show.link.broken",
+        "Der Link führt zu einer Folie, die es nicht gibt: {name}",
+    ),
+    (
+        "show.media.refused",
+        "{name} lässt sich nicht einfügen: {reason}",
+    ),
 ];

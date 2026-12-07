@@ -44,9 +44,12 @@ fn size_row(size: u32, desk: WeakEntity<Desk>, cx: &App) -> AnyElement {
             let set = set.clone();
             move |value, _, cx| set(value.round() as u32, cx)
         });
-    let reset = Button::new("mark-settings-size-reset", ely_ui::i18n::text(cx, "mark.look.actual", &[]))
-        .disabled(size == 100)
-        .on_click(move |_, _, cx| set(100, cx));
+    let reset = Button::new(
+        "mark-settings-size-reset",
+        ely_ui::i18n::text(cx, "mark.look.actual", &[]),
+    )
+    .disabled(size == 100)
+    .on_click(move |_, _, cx| set(100, cx));
     let control = div()
         .flex()
         .items_center()
@@ -66,13 +69,19 @@ fn web_row(on: bool, desk: WeakEntity<Desk>, cx: &App) -> AnyElement {
     let switch = Switch::new("mark-settings-web-pictures", on)
         .label(label.clone())
         .on_change(move |on, _, cx| {
-            let set = desk.update(cx, |desk, cx| desk.relook(|look| look.web_pictures = on, cx));
+            let set = desk.update(cx, |desk, cx| {
+                desk.relook(|look| look.web_pictures = on, cx)
+            });
             if set.is_err() {
                 log::error!("mark: the web picture setting has no window to take it");
             }
         });
     SettingsRow::new(label)
-        .description(ely_ui::i18n::text(cx, "mark.settings.web_pictures.hint", &[]))
+        .description(ely_ui::i18n::text(
+            cx,
+            "mark.settings.web_pictures.hint",
+            &[],
+        ))
         .control(switch)
         .into_any_element()
 }
@@ -90,17 +99,28 @@ mod tests {
     struct Page(Rc<Cell<usize>>);
 
     impl Render for Page {
-        fn render(&mut self, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            cx: &mut gpui::Context<Self>,
+        ) -> impl IntoElement {
             self.0.set(self.0.get() + 1);
             let rows = (cx.global::<ely_ui::settings::DocumentRows>().0)(cx);
-            let section = rows.into_iter().fold(SettingsSection::new("Documents"), |section, row| section.row(row));
+            let section = rows
+                .into_iter()
+                .fold(SettingsSection::new("Documents"), |section, row| {
+                    section.row(row)
+                });
             div().w(px(720.)).child(section)
         }
     }
 
     #[gpui::test]
     fn the_drawn_slider_sets_the_size_and_follows_the_menu(cx: &mut gpui::TestAppContext) {
-        let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+        let (data, files) = (
+            tempfile::tempdir().expect("data"),
+            tempfile::tempdir().expect("files"),
+        );
         let path = files.path().join("a.md");
         std::fs::write(&path, "a\n").expect("a file");
         let (desk, cx) = start(cx, data.path());
@@ -114,7 +134,8 @@ mod tests {
         shown.update(|window, cx| window.draw(cx).clear(cx));
         let track = shown.debug_bounds("slider-root").expect("the slider shows");
         assert!(track.size.width > px(100.), "a usable track: {track:?}");
-        let size = |shown: &mut gpui::VisualTestContext| shown.update(|_, cx| desk.read(cx).look.size);
+        let size =
+            |shown: &mut gpui::VisualTestContext| shown.update(|_, cx| desk.read(cx).look.size);
         let y = track.center().y;
         // The track runs half a thumb in from each side.
         shown.simulate_click(point(track.right() - px(9.), y), Modifiers::none());
@@ -135,28 +156,50 @@ mod tests {
 
     #[gpui::test]
     fn the_web_setting_reaches_every_tab_and_is_kept(cx: &mut gpui::TestAppContext) {
-        let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+        let (data, files) = (
+            tempfile::tempdir().expect("data"),
+            tempfile::tempdir().expect("files"),
+        );
         let (first, second) = (files.path().join("a.md"), files.path().join("b.md"));
-        std::fs::write(&first, "a
-").expect("a file");
-        std::fs::write(&second, "b
-").expect("a file");
+        std::fs::write(
+            &first, "a
+",
+        )
+        .expect("a file");
+        std::fs::write(
+            &second, "b
+",
+        )
+        .expect("a file");
         let (desk, cx) = start(cx, data.path());
         open(&desk, &first, cx);
         let auto = |desk: &gpui::Entity<crate::desk::Desk>, cx: &mut gpui::VisualTestContext| {
-            desk.read_with(cx, |desk, cx| desk.active_view().expect("a tab").read(cx).web_auto())
+            desk.read_with(cx, |desk, cx| {
+                desk.active_view().expect("a tab").read(cx).web_auto()
+            })
         };
-        assert!(!desk.read_with(cx, |desk, _| desk.look.web_pictures), "off by default");
+        assert!(
+            !desk.read_with(cx, |desk, _| desk.look.web_pictures),
+            "off by default"
+        );
         assert!(!auto(&desk, cx));
-        desk.update(cx, |desk, cx| desk.relook(|look| look.web_pictures = true, cx));
+        desk.update(cx, |desk, cx| {
+            desk.relook(|look| look.web_pictures = true, cx)
+        });
         assert!(auto(&desk, cx), "an open tab takes it");
         open(&desk, &second, cx);
         assert!(auto(&desk, cx), "a new tab takes it");
         let kept = crate::look::load(&data.path().join("look.json")).expect("kept");
         assert!(kept.web_pictures, "kept across launches");
         let old = data.path().join("old.json");
-        std::fs::write(&old, r#"{"focus":false,"typewriter":false,"width":"medium","font":"sans","size":100}"#)
-            .expect("an older look");
-        assert!(!crate::look::load(&old).expect("reads").web_pictures, "older files read it as off");
+        std::fs::write(
+            &old,
+            r#"{"focus":false,"typewriter":false,"width":"medium","font":"sans","size":100}"#,
+        )
+        .expect("an older look");
+        assert!(
+            !crate::look::load(&old).expect("reads").web_pictures,
+            "older files read it as off"
+        );
     }
 }

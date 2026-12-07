@@ -64,7 +64,10 @@ impl PlatformTextSystem for LaidOut {
         NoopTextSystem.glyph_for_char(font_id, ch)
     }
 
-    fn glyph_raster_bounds(&self, params: &RenderGlyphParams) -> gpui::Result<Bounds<DevicePixels>> {
+    fn glyph_raster_bounds(
+        &self,
+        params: &RenderGlyphParams,
+    ) -> gpui::Result<Bounds<DevicePixels>> {
         NoopTextSystem.glyph_raster_bounds(params)
     }
 
@@ -77,7 +80,10 @@ impl PlatformTextSystem for LaidOut {
     }
 
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
-        self.0.lock().expect("the laid-out texts").push(text.to_string());
+        self.0
+            .lock()
+            .expect("the laid-out texts")
+            .push(text.to_string());
         NoopTextSystem.layout_line(text, font_size, runs)
     }
 

@@ -62,18 +62,31 @@ impl Deck {
         // An edit takes the text the kernel holds now.
         let editing = edit.is_some();
         let read = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
-            let masters = ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?.master_view;
+            let masters =
+                ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?.master_view;
             let remarks = match editing {
                 true => ely_lok::show::remarks(&worker.values(doc, ".uno:ViewAnnotations")?)?,
                 false => Vec::new(),
             };
             Ok((masters, remarks))
         };
-        self.ask_on_slide(read, move |deck, seen, remarks, window, cx| deck.offer_remark(seen, (edit, remarks), window, cx), cx);
+        self.ask_on_slide(
+            read,
+            move |deck, seen, remarks, window, cx| {
+                deck.offer_remark(seen, (edit, remarks), window, cx)
+            },
+            cx,
+        );
     }
 
     /// Opens the comment dialog over the read slide.
-    fn offer_remark(&mut self, (tab, seen): (u64, crate::dialog::Seen), (edit, (masters, remarks)): (Option<String>, (bool, Vec<Remark>)), window: &mut Window, cx: &mut Context<Self>) {
+    fn offer_remark(
+        &mut self,
+        (tab, seen): (u64, crate::dialog::Seen),
+        (edit, (masters, remarks)): (Option<String>, (bool, Vec<Remark>)),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         // Masters share slide numbers; comments there go unlisted.
         if masters {
             log::warn!("show: no comment dialog in the master view");
@@ -83,7 +96,10 @@ impl Deck {
         let text = match &edit {
             None => String::new(),
             // Only the shown slide's comment; the column may lag.
-            Some(id) => match remarks.iter().find(|remark| &remark.id == id && remark.part == seen.part) {
+            Some(id) => match remarks
+                .iter()
+                .find(|remark| &remark.id == id && remark.part == seen.part)
+            {
                 Some(remark) => remark.text.clone(),
                 None => {
                     log::warn!("show: comment {id} is not on slide {}; no edit", seen.part);
@@ -99,7 +115,15 @@ impl Deck {
             input
         });
         // Refused while another dialog is open; it says so.
-        let _ = self.open_dialog(Dialog::Remark { tab, seen, edit, field }, cx);
+        let _ = self.open_dialog(
+            Dialog::Remark {
+                tab,
+                seen,
+                edit,
+                field,
+            },
+            cx,
+        );
     }
 
     /// Sends the dialog's text: a new comment or an edit.
@@ -196,7 +220,10 @@ impl Deck {
         // One line however many: the comments below stay in view.
         let bad = bad.first().map(|(at, _)| {
             let n = bad.len().to_string();
-            InlineMessage::new(Severity::Danger, Deck::text(cx, "show.remark.bad", &[("n", &n), ("at", at)]))
+            InlineMessage::new(
+                Severity::Danger,
+                Deck::text(cx, "show.remark.bad", &[("n", &n), ("at", at)]),
+            )
         });
         let active = self.shown_remark();
         let act = |id: &'static str,
@@ -264,15 +291,24 @@ impl Deck {
         self.active_remark = None;
         let id = id.to_string();
         // The column may lag: read the kernel, one step.
-        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<std::io::Result<()>> {
+        let write = move |worker: &mut ely_lok::Worker,
+                          doc: &ely_lok::Doc|
+              -> std::io::Result<std::io::Result<()>> {
             // Reads that fail send nothing: the inner error.
             let shown = |worker: &mut ely_lok::Worker| -> std::io::Result<()> {
                 let part = doc.sheets(worker)?.current;
                 // Masters share slide numbers; none of their pages holds it.
-                let masters = ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?.master_view;
+                let masters =
+                    ely_lok::show::design(&worker.values(doc, ely_lok::show::DESIGN)?)?.master_view;
                 let remarks = ely_lok::show::remarks(&worker.values(doc, ".uno:ViewAnnotations")?)?;
-                if masters || !remarks.iter().any(|remark| remark.id == id && remark.part == part) {
-                    return Err(ely_lok::nothing(&format!("comment {id} is not on slide {part}")));
+                if masters
+                    || !remarks
+                        .iter()
+                        .any(|remark| remark.id == id && remark.part == part)
+                {
+                    return Err(ely_lok::nothing(&format!(
+                        "comment {id} is not on slide {part}"
+                    )));
                 }
                 Ok(())
             };
@@ -281,7 +317,10 @@ impl Deck {
             }
             worker.run(doc, "remark.delete", &[&id]).map(Ok)
         };
-        let then = move |deck: &mut Self, done: std::io::Result<std::io::Result<()>>, _: &mut Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self,
+                         done: std::io::Result<std::io::Result<()>>,
+                         _: &mut Window,
+                         cx: &mut Context<Self>| {
             match done.and_then(|inner| inner) {
                 Ok(()) => {}
                 Err(error) if ely_lok::is_nothing(&error) => {
@@ -367,7 +406,11 @@ mod tests {
             anchor: (0, 0, 0, 0),
         };
         // The kernel writes an empty date as 0-00-00.
-        let remarks = [remark("1", "2025-03-01"), remark("2", "0-00-00"), remark("3", "2025-03-01T10:15:00")];
+        let remarks = [
+            remark("1", "2025-03-01"),
+            remark("2", "0-00-00"),
+            remark("3", "2025-03-01T10:15:00"),
+        ];
         let (good, bad) = cx.update(|cx| threads(&remarks, cx));
         let keys: Vec<_> = good.iter().map(|thread| thread.key.to_string()).collect();
         assert_eq!(keys, ["1", "3"]);

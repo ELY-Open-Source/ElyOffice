@@ -8,7 +8,11 @@ use super::*;
 struct Host(Entity<Review>, Entity<ely_lok::LokView>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
         let card = self.0.update(cx, |review, cx| review.card(cx));
         let page = gpui::div().relative().size_full().child(self.1.clone());
@@ -48,7 +52,9 @@ fn a_click_on_the_changes_own_caret_opens_its_card_again_after_escape() {
     let review = cx.update(|app| docs.read(app).review.clone());
     cx.update(|app| docs.update(app, |docs, cx| docs.side_view(cx)));
     type_into(&mut cx, &docs, "Start");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_track(&TrackChanges, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_track(&TrackChanges, window, cx)
+    });
     type_into(&mut cx, &docs, " Alpha Beta");
     settle(&cx, |app| review.read(app).changes.len() == 1);
     let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());

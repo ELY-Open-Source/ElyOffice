@@ -30,34 +30,82 @@ fn a_click_after_an_insert_picks_and_draws_nothing() {
         return;
     }
     // Insert alone, twice, or then moved.
-    for (kind, times, moved) in [("rectangle", 1, false), ("ellipse", 1, false), ("rectangle", 2, false), ("rectangle", 1, true)] {
+    for (kind, times, moved) in [
+        ("rectangle", 1, false),
+        ("ellipse", 1, false),
+        ("rectangle", 2, false),
+        ("rectangle", 1, true),
+    ] {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+        let mut worker =
+            Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
         let path = dir.path().join("one.fodp");
         std::fs::write(&path, ONE).expect("writes");
         let doc = worker.load(&crate::file_url(&path)).expect("loads");
         for _ in 0..times {
-            worker.run(&doc, "draw.shape", &[kind, "true"]).expect("inserts");
+            worker
+                .run(&doc, "draw.shape", &[kind, "true"])
+                .expect("inserts");
         }
         if moved {
-            worker.run(&doc, "object.move", &[&twips(15000).to_string(), &twips(2000).to_string()]).expect("moves");
+            worker
+                .run(
+                    &doc,
+                    "object.move",
+                    &[&twips(15000).to_string(), &twips(2000).to_string()],
+                )
+                .expect("moves");
         }
         let inserted = read(&mut worker, &doc);
-        assert_eq!(inserted.objects.len(), 1 + times, "{kind} x{times}: inserted");
+        assert_eq!(
+            inserted.objects.len(),
+            1 + times,
+            "{kind} x{times}: inserted"
+        );
         let (x, y, w, h) = inserted.objects[0].rect;
         let at = (x + w / 2, y + h / 2);
-        let clear = |&(l, t, w, h): &(i64, i64, i64, i64)| at.0 < l || at.0 > l + w || at.1 < t || at.1 > t + h;
-        assert!(inserted.objects[1..].iter().map(|o| o.rect).all(|r| clear(&r)), "{kind}: the click lands on the old shape only");
-        let framed = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| seen.graphic.is_some());
+        let clear = |&(l, t, w, h): &(i64, i64, i64, i64)| {
+            at.0 < l || at.0 > l + w || at.1 < t || at.1 > t + h
+        };
+        assert!(
+            inserted.objects[1..]
+                .iter()
+                .map(|o| o.rect)
+                .all(|r| clear(&r)),
+            "{kind}: the click lands on the old shape only"
+        );
+        let framed = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+            seen.graphic.is_some()
+        });
         for press in [0, 1] {
-            let click = Mouse { kind: press, x: twips(at.0), y: twips(at.1), count: 1, buttons: 1, modifiers: 0 };
+            let click = Mouse {
+                kind: press,
+                x: twips(at.0),
+                y: twips(at.1),
+                count: 1,
+                buttons: 1,
+                modifiers: 0,
+            };
             worker.post_mouse(&doc, click).expect("the click posts");
         }
         let left = twips(x);
-        poll_until(&mut worker, &doc, &framed, HANG, |seen| seen.graphic.is_some_and(|r| (r.0 - left).abs() < 60));
+        poll_until(&mut worker, &doc, &framed, HANG, |seen| {
+            seen.graphic.is_some_and(|r| (r.0 - left).abs() < 60)
+        });
         let after = read(&mut worker, &doc);
-        assert_eq!(after.objects.len(), 1 + times, "{kind} x{times}: the click drew no shape");
-        let picked: Vec<usize> = (after.objects.iter().enumerate()).filter(|(_, o)| o.selected).map(|(i, _)| i).collect();
-        assert_eq!(picked, [0], "{kind} x{times}: the clicked shape is selected");
+        assert_eq!(
+            after.objects.len(),
+            1 + times,
+            "{kind} x{times}: the click drew no shape"
+        );
+        let picked: Vec<usize> = (after.objects.iter().enumerate())
+            .filter(|(_, o)| o.selected)
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(
+            picked,
+            [0],
+            "{kind} x{times}: the clicked shape is selected"
+        );
     }
 }

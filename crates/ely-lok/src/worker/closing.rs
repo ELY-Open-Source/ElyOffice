@@ -76,7 +76,11 @@ mod run_loop {
     unsafe extern "C" {
         static kCFRunLoopCommonModes: *const c_void;
         fn CFRunLoopGetMain() -> *mut c_void;
-        fn CFRunLoopSourceCreate(allocator: *const c_void, order: isize, context: *mut Context) -> *mut c_void;
+        fn CFRunLoopSourceCreate(
+            allocator: *const c_void,
+            order: isize,
+            context: *mut Context,
+        ) -> *mut c_void;
         fn CFRunLoopAddSource(run_loop: *mut c_void, source: *mut c_void, mode: *const c_void);
         fn CFRunLoopSourceSignal(source: *mut c_void);
         fn CFRunLoopWakeUp(run_loop: *mut c_void);

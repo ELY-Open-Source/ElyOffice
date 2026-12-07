@@ -36,13 +36,23 @@ impl Mail {
     pub fn read_rules(&mut self, account: AccountId, cx: &mut Context<Self>) {
         self.asked += 1;
         let read = self.asked;
-        self.ruling = Some(Ruling { account, read, rules: None, field: Match::From, action: "flag".into() });
-        self.with_store(cx, move |store| store.rules(account), move |mail, rules, cx| {
-            if let Some(ruling) = mail.ruling.as_mut().filter(|each| each.read == read) {
-                ruling.rules = Some(rules);
-            }
-            mail.notify(cx);
+        self.ruling = Some(Ruling {
+            account,
+            read,
+            rules: None,
+            field: Match::From,
+            action: "flag".into(),
         });
+        self.with_store(
+            cx,
+            move |store| store.rules(account),
+            move |mail, rules, cx| {
+                if let Some(ruling) = mail.ruling.as_mut().filter(|each| each.read == read) {
+                    ruling.rules = Some(rules);
+                }
+                mail.notify(cx);
+            },
+        );
     }
 
     /// The rule the controls name, or why it cannot be.
@@ -62,25 +72,37 @@ impl Mail {
         let Some(action) = Self::chosen_action(ruling) else {
             return log::error!("mail: a rule's action is not one offered");
         };
-        self.with_store(cx, move |store| store.add_rule(account, field, &words, action), move |mail, added, cx| match added {
-            Ok(_) => mail.reread_rules(account, cx),
-            Err(error) => mail.failed("mail.rules.unsaved", &error, cx),
-        });
+        self.with_store(
+            cx,
+            move |store| store.add_rule(account, field, &words, action),
+            move |mail, added, cx| match added {
+                Ok(_) => mail.reread_rules(account, cx),
+                Err(error) => mail.failed("mail.rules.unsaved", &error, cx),
+            },
+        );
     }
 
     fn remove_rule(&mut self, id: RuleId, cx: &mut Context<Self>) {
         let Some(account) = self.ruling.as_ref().map(|ruling| ruling.account) else {
             return;
         };
-        self.with_store(cx, move |store| store.remove_rule(id), move |mail, removed, cx| match removed {
-            Ok(()) => mail.reread_rules(account, cx),
-            Err(error) => mail.failed("mail.rules.unsaved", &error, cx),
-        });
+        self.with_store(
+            cx,
+            move |store| store.remove_rule(id),
+            move |mail, removed, cx| match removed {
+                Ok(()) => mail.reread_rules(account, cx),
+                Err(error) => mail.failed("mail.rules.unsaved", &error, cx),
+            },
+        );
     }
 
     /// Only while the page still shows `account`.
     fn reread_rules(&mut self, account: AccountId, cx: &mut Context<Self>) {
-        match self.ruling.as_ref().is_some_and(|ruling| ruling.account == account) {
+        match self
+            .ruling
+            .as_ref()
+            .is_some_and(|ruling| ruling.account == account)
+        {
             true => self.read_rules(account, cx),
             false => log::info!("mail: rules saved for an account no longer shown"),
         }
@@ -94,37 +116,55 @@ impl Mail {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let ruling = self.ruling.as_ref().filter(|each| each.account == account)?;
+        let ruling = self
+            .ruling
+            .as_ref()
+            .filter(|each| each.account == account)?;
         let rules = match ruling.rules.as_ref()? {
             Ok(rules) => rules,
             Err(error) => {
                 let words = text(cx, "mail.rules.unread", &[("error", error)]);
-                return Some(Alert::new("mail-rules-unread", Severity::Danger, words).into_any_element());
+                return Some(
+                    Alert::new("mail-rules-unread", Severity::Danger, words).into_any_element(),
+                );
             }
         };
-        let folders = self.syncs.get(&account).map(|syncing| syncing.folders.as_slice()).unwrap_or_default();
+        let folders = self
+            .syncs
+            .get(&account)
+            .map(|syncing| syncing.folders.as_slice())
+            .unwrap_or_default();
         let this = cx.weak_entity();
-        let rows: Vec<_> = rules.iter().map(|rule| {
-            let said = said(rule, cx);
-            let (id, this) = (rule.id, this.clone());
-            let remove = IconButton::new(("mail-rule-remove", rule.id.0 as u64), IconName::X)
-                .variant(ButtonVariant::Ghost)
-                .size(ControlSize::Sm)
-                .tooltip(text(cx, "mail.rules.remove", &[]))
-                .on_click(move |_, _, cx| {
-                    this.update(cx, |mail, cx| mail.remove_rule(id, cx)).ok();
-                });
-            div()
-                .debug_selector(move || format!("mail-rule-{}", id.0))
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(div().flex_1().min_w_0().child(said))
-                .child(div().debug_selector(move || format!("mail-rule-remove-{}", id.0)).child(remove))
-        }).collect();
+        let rows: Vec<_> = rules
+            .iter()
+            .map(|rule| {
+                let said = said(rule, cx);
+                let (id, this) = (rule.id, this.clone());
+                let remove = IconButton::new(("mail-rule-remove", rule.id.0 as u64), IconName::X)
+                    .variant(ButtonVariant::Ghost)
+                    .size(ControlSize::Sm)
+                    .tooltip(text(cx, "mail.rules.remove", &[]))
+                    .on_click(move |_, _, cx| {
+                        this.update(cx, |mail, cx| mail.remove_rule(id, cx)).ok();
+                    });
+                div()
+                    .debug_selector(move || format!("mail-rule-{}", id.0))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().child(said))
+                    .child(
+                        div()
+                            .debug_selector(move || format!("mail-rule-remove-{}", id.0))
+                            .child(remove),
+                    )
+            })
+            .collect();
         let words = window.use_keyed_state(("mail-rule-words", ruling.read), cx, |window, cx| {
             let hint = text(cx, "mail.rules.words", &[]);
-            TextInput::new(window, cx).placeholder(hint.clone()).label(hint)
+            TextInput::new(window, cx)
+                .placeholder(hint.clone())
+                .label(hint)
         });
         Some(
             div()
@@ -148,7 +188,10 @@ impl Mail {
     ) -> AnyElement {
         let this = cx.weak_entity();
         let fields = FIELDS.map(|(key, words, _)| Choice::new(key, text(cx, words, &[])));
-        let picked = FIELDS.iter().find(|(_, _, field)| *field == ruling.field).map_or("from", |(key, ..)| key);
+        let picked = FIELDS
+            .iter()
+            .find(|(_, _, field)| *field == ruling.field)
+            .map_or("from", |(key, ..)| key);
         let field = Select::new("mail-rule-field", fields)
             .label(text(cx, "mail.rules.field", &[]))
             .selected(picked.to_owned())
@@ -156,7 +199,9 @@ impl Mail {
             .on_change({
                 let this = this.clone();
                 move |value, _, cx| {
-                    let Some((_, _, field)) = FIELDS.iter().find(|(key, ..)| *key == value.as_ref()) else {
+                    let Some((_, _, field)) =
+                        FIELDS.iter().find(|(key, ..)| *key == value.as_ref())
+                    else {
                         return log::error!("mail: no rule field {value}");
                     };
                     this.update(cx, |mail, cx| {
@@ -197,7 +242,12 @@ impl Mail {
             .items_center()
             .gap_2()
             .child(field)
-            .child(div().debug_selector(|| "mail-rule-words".into()).w_40().child(Input::new(words)))
+            .child(
+                div()
+                    .debug_selector(|| "mail-rule-words".into())
+                    .w_40()
+                    .child(Input::new(words)),
+            )
             .child(action)
             .child(div().debug_selector(|| "mail-rule-add".into()).child(add))
             .into_any_element()
@@ -206,30 +256,52 @@ impl Mail {
 
 /// "From has “shop”: move to Receipts".
 pub(crate) fn said(rule: &Rule, cx: &App) -> SharedString {
-    let (_, field, _) = FIELDS.iter().find(|(_, _, field)| *field == rule.field).expect("every field is listed");
+    let (_, field, _) = FIELDS
+        .iter()
+        .find(|(_, _, field)| *field == rule.field)
+        .expect("every field is listed");
     let action = match (rule.action, &rule.folder) {
         (Action::Flag, _) => text(cx, "mail.rules.flag", &[]),
         (Action::Archive, _) => text(cx, "mail.rules.archive", &[]),
         (Action::Move(_), Some(name)) => text(cx, "mail.rules.move", &[("name", name)]),
-        (Action::Move(target), None) => unreachable!("the store joins rule {} to folder {}", rule.id.0, target.0),
+        (Action::Move(target), None) => {
+            unreachable!("the store joins rule {} to folder {}", rule.id.0, target.0)
+        }
     };
     let field = text(cx, field, &[]);
-    text(cx, "mail.rules.said", &[("field", &field), ("words", &rule.words), ("action", &action)])
+    text(
+        cx,
+        "mail.rules.said",
+        &[
+            ("field", &field),
+            ("words", &rule.words),
+            ("action", &action),
+        ],
+    )
 }
 
 /// A rule flags; on IMAP it also archives or moves.
-pub(crate) fn rule_actions(protocol: Protocol, folders: &[ely_mail_engine::LocalFolder], cx: &App) -> Vec<Choice> {
+pub(crate) fn rule_actions(
+    protocol: Protocol,
+    folders: &[ely_mail_engine::LocalFolder],
+    cx: &App,
+) -> Vec<Choice> {
     let mut actions = vec![Choice::new("flag", text(cx, "mail.rules.flag", &[]))];
     // POP3 keeps one folder: it can only flag.
     if protocol == Protocol::Imap {
         // Archiving needs an Archive or All Mail folder.
-        let archives = |folder: &ely_mail_engine::LocalFolder| !folder.local && matches!(folder.role, Some(Role::Archive | Role::All));
+        let archives = |folder: &ely_mail_engine::LocalFolder| {
+            !folder.local && matches!(folder.role, Some(Role::Archive | Role::All))
+        };
         if folders.iter().any(archives) {
             actions.push(Choice::new("archive", text(cx, "mail.rules.archive", &[])));
         }
         // An imported folder is not on the server.
         actions.extend(folders.iter().filter(|folder| !folder.local).map(|folder| {
-            Choice::new(folder.id.0.to_string(), text(cx, "mail.rules.move", &[("name", &folder.shown)]))
+            Choice::new(
+                folder.id.0.to_string(),
+                text(cx, "mail.rules.move", &[("name", &folder.shown)]),
+            )
         }));
     }
     actions

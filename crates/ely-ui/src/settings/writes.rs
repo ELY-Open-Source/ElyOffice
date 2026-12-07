@@ -20,7 +20,10 @@ pub(super) fn install(cx: &mut App) {
 }
 
 /// Runs `work` off the window after the writes before it.
-pub(super) fn in_turn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, cx: &mut App) -> Task<Option<T>> {
+pub(super) fn in_turn<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+    cx: &mut App,
+) -> Task<Option<T>> {
     let (sent, got) = oneshot::channel();
     let last = Rc::clone(&cx.default_global::<Writes>().0);
     let before = last.borrow().clone();
@@ -42,7 +45,9 @@ pub(super) fn in_turn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'stat
 pub(super) fn gate(cx: &mut gpui::TestAppContext) -> oneshot::Sender<()> {
     let (go, wait) = oneshot::channel::<()>();
     cx.update(|cx| {
-        let held = cx.background_spawn(async move { wait.await.ok(); });
+        let held = cx.background_spawn(async move {
+            wait.await.ok();
+        });
         *cx.default_global::<Writes>().0.borrow_mut() = Some(draining::write(held));
     });
     go

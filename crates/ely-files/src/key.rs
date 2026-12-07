@@ -68,7 +68,10 @@ impl RecoveryKey {
             Ok(key) => Self { key, lasting: true },
             Err(error) => {
                 log::warn!("recovery: no system key store, this session's key only: {error}");
-                Self { key: *session_key(), lasting: false }
+                Self {
+                    key: *session_key(),
+                    lasting: false,
+                }
             }
         }
     }

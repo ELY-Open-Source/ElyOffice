@@ -48,9 +48,18 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.error.no_value", "Error: tipo de valor incorrecto"),
     ("table.error.no_ref", "Error: la referencia no es válida"),
     ("table.error.no_name", "Error: nombre desconocido"),
-    ("table.error.number", "Error: el valor numérico no es válido"),
-    ("table.error.not_available", "Error: el valor no está disponible"),
-    ("table.error.no_addin", "Error: no se ha encontrado el complemento"),
+    (
+        "table.error.number",
+        "Error: el valor numérico no es válido",
+    ),
+    (
+        "table.error.not_available",
+        "Error: el valor no está disponible",
+    ),
+    (
+        "table.error.no_addin",
+        "Error: no se ha encontrado el complemento",
+    ),
     ("table.error.no_macro", "Error: no se encontró la macro"),
     ("table.error.syntax", "Error: fórmula ilegible"),
     ("table.error.no_code", "Error: no hay intersección"),
@@ -60,8 +69,14 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.error.brackets", "Error: paréntesis sin pareja"),
     ("table.error.operator", "Error: falta un operador"),
     ("table.error.variable", "Error: falta un operando"),
-    ("table.error.formula_overflow", "Error: fórmula demasiado extensa"),
-    ("table.error.string_overflow", "Error: cadena demasiado extensa"),
+    (
+        "table.error.formula_overflow",
+        "Error: fórmula demasiado extensa",
+    ),
+    (
+        "table.error.string_overflow",
+        "Error: cadena demasiado extensa",
+    ),
     (
         "table.error.internal_overflow",
         "Error: fórmula con demasiados niveles",
@@ -70,6 +85,12 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.error.circular", "Error: referencia circular"),
     ("table.error.converge", "Error: la iteración no converge"),
     ("table.error.nested_array", "Error: matrices anidadas"),
-    ("table.error.array_content", "Error: no se admite el contenido de la matriz"),
-    ("table.error.external", "Error: se desactivó el contenido externo"),
+    (
+        "table.error.array_content",
+        "Error: no se admite el contenido de la matriz",
+    ),
+    (
+        "table.error.external",
+        "Error: se desactivó el contenido externo",
+    ),
 ];

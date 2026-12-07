@@ -1,38 +1,34 @@
 use ely_gpui_component::i18n::I18n;
 
 mod analysis;
+mod calc;
+mod data;
 mod de;
-#[cfg(test)]
-mod german_tests;
-#[cfg(test)]
-mod save_tests;
+mod doc;
 mod es;
-mod ko;
-#[cfg(test)]
-mod korean_tests;
 mod fr;
 #[cfg(test)]
 mod french_tests;
 #[cfg(test)]
-mod spanish_tests;
+mod german_tests;
 mod ja;
 #[cfg(test)]
 mod japanese_tests;
-mod calc;
-mod data;
-mod doc;
+mod ko;
+#[cfg(test)]
+mod korean_tests;
 mod mail;
-mod mail_drafts;
-mod mail_organize;
+mod mail_body;
 mod mail_contacts;
+mod mail_drafts;
 mod mail_migrate;
 mod mail_notify;
-mod mail_storage;
-mod mail_body;
+mod mail_organize;
+mod mail_outbox;
 mod mail_rules;
 mod mail_search;
 mod mail_stages;
-mod mail_outbox;
+mod mail_storage;
 mod mail_write;
 mod mark;
 mod mark_menus;
@@ -43,9 +39,13 @@ mod pdf;
 mod pdf_steps;
 mod play;
 mod refs;
+#[cfg(test)]
+mod save_tests;
 mod secure;
 mod settings;
 mod show;
+#[cfg(test)]
+mod spanish_tests;
 mod table;
 mod tools;
 mod tree;
@@ -66,10 +66,19 @@ const EN: &[(&str, &str)] = &[
     ("updates.failed", "The update did not finish: {error}"),
     ("updates.latest", "{app} {version} is the latest version."),
     ("menu.app.updates", "Check for Updates…"),
-    ("updates.package", "{app} {version} is out. Download its package from the release page, then run: {command}"),
+    (
+        "updates.package",
+        "{app} {version} is out. Download its package from the release page, then run: {command}",
+    ),
     ("updates.button", "Update Available"),
-    ("updates.close", "Close {apps} first. The update replaces every Ely app."),
-    ("updates.nix", "Ely Office {version} is out. Nix installed it: update the flake that provides it."),
+    (
+        "updates.close",
+        "Close {apps} first. The update replaces every Ely app.",
+    ),
+    (
+        "updates.nix",
+        "Ely Office {version} is out. Nix installed it: update the flake that provides it.",
+    ),
     ("menu.app.switch", "Open Ely App"),
     ("toast.open", "Open"),
     ("toast.open_failed", "The file did not open: {error}"),
@@ -127,7 +136,10 @@ const EN: &[(&str, &str)] = &[
     ("error.closed", "the document closed"),
     ("error.open_there", "an open document is there"),
     ("error.no_pixels", "the picture has no pixels"),
-    ("error.then", "{error}; removing the files already written failed too: {left}"),
+    (
+        "error.then",
+        "{error}; removing the files already written failed too: {left}",
+    ),
     ("error.no_key", "the recovery key is not in the key store"),
     ("error.not_installed", "{app} is not installed"),
     ("pick.title", "Choose an app to open."),
@@ -139,10 +151,16 @@ const ZH_CN: &[(&str, &str)] = &[
     ("updates.failed", "更新没有完成：{error}"),
     ("updates.latest", "{app} {version} 已是最新版本。"),
     ("menu.app.updates", "检查更新…"),
-    ("updates.package", "{app} {version} 已发布。从发布页下载其安装包后运行：{command}"),
+    (
+        "updates.package",
+        "{app} {version} 已发布。从发布页下载其安装包后运行：{command}",
+    ),
     ("updates.button", "有更新"),
     ("updates.close", "先关掉 {apps}。更新会换掉所有 Ely 应用。"),
-    ("updates.nix", "Ely Office {version} 已发布。它由 Nix 安装：更新提供它的 flake。"),
+    (
+        "updates.nix",
+        "Ely Office {version} 已发布。它由 Nix 安装：更新提供它的 flake。",
+    ),
     ("menu.app.switch", "打开 Ely 应用"),
     ("toast.open", "打开"),
     ("toast.open_failed", "文件没能打开：{error}"),
@@ -202,8 +220,16 @@ const ZH_CN: &[(&str, &str)] = &[
 
 /// The listed language of `tag`'s primary subtag; else en-US.
 pub fn resolve(tag: &str) -> &'static str {
-    let primary = |tag: &str| tag.split(['-', '_', '.', '@']).next().unwrap_or_default().to_ascii_lowercase();
-    LANGUAGES.iter().find(|(listed, _)| primary(listed) == primary(tag)).map_or("en-US", |(listed, _)| listed)
+    let primary = |tag: &str| {
+        tag.split(['-', '_', '.', '@'])
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    };
+    LANGUAGES
+        .iter()
+        .find(|(listed, _)| primary(listed) == primary(tag))
+        .map_or("en-US", |(listed, _)| listed)
 }
 
 /// Installs the catalogs and resolves the locale.
@@ -313,7 +339,22 @@ const ZH_MODULES: [&[(&str, &str)]; 35] = [
 
 /// Every language's catalog, every module's messages.
 fn catalogs() -> [Catalog; 8] {
-    [EN_MODULES, ZH_MODULES, es::ES, ja::JA, ko::KO, vi::VI, fr::FR, de::DE].map(|modules| modules.iter().flat_map(|module| module.iter().copied()).collect())
+    [
+        EN_MODULES,
+        ZH_MODULES,
+        es::ES,
+        ja::JA,
+        ko::KO,
+        vi::VI,
+        fr::FR,
+        de::DE,
+    ]
+    .map(|modules| {
+        modules
+            .iter()
+            .flat_map(|module| module.iter().copied())
+            .collect()
+    })
 }
 
 /// `ELY_LOCALE`, then the language setting, then the system's.
@@ -331,21 +372,36 @@ pub fn text(cx: &App, key: &str, args: &[(&str, &str)]) -> SharedString {
 
 /// `error` in the window's language when Ely worded it.
 pub fn error(cx: &App, error: &std::io::Error) -> SharedString {
-    if let Some(then) = error.get_ref().and_then(|inner| inner.downcast_ref::<Then>()) {
+    if let Some(then) = error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Then>())
+    {
         let (first, left) = (self::error(cx, &then.error), self::error(cx, &then.left));
         return text(cx, "error.then", &[("error", &first), ("left", &left)]);
     }
-    let Some(said) = error.get_ref().and_then(|inner| inner.downcast_ref::<Worded>()) else {
+    let Some(said) = error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Worded>())
+    else {
         return error.to_string().into();
     };
-    let args: Vec<_> = said.args.iter().map(|(name, value)| (name.as_str(), value.as_str())).collect();
+    let args: Vec<_> = said
+        .args
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
     text(cx, said.key, &args)
 }
 
 /// A failed save in words: no paths, no system text.
 pub fn save_error(cx: &App, error: &std::io::Error) -> SharedString {
-    use std::io::ErrorKind::{FileTooLarge, Other, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull};
-    if let Some(then) = error.get_ref().and_then(|inner| inner.downcast_ref::<Then>()) {
+    use std::io::ErrorKind::{
+        FileTooLarge, Other, PermissionDenied, QuotaExceeded, ReadOnlyFilesystem, StorageFull,
+    };
+    if let Some(then) = error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<Then>())
+    {
         let (first, left) = (save_error(cx, &then.error), save_error(cx, &then.left));
         return text(cx, "error.then", &[("error", &first), ("left", &left)]);
     }
@@ -371,11 +427,24 @@ pub fn counted(cx: &App, key: &str, n: u64, args: &[(&str, &str)]) -> SharedStri
 pub fn word_count(cx: &App, words: u64, characters: u64, selected: Option<u64>) -> SharedString {
     let count = |key, n: u64| counted(cx, key, n, &[("n", &n.to_string())]);
     let Some(selected) = selected else {
-        let (words, characters) = (count("count.word", words), count("count.character", characters));
-        return text(cx, "count.words", &[("words", &words), ("characters", &characters)]);
+        let (words, characters) = (
+            count("count.word", words),
+            count("count.character", characters),
+        );
+        return text(
+            cx,
+            "count.words",
+            &[("words", &words), ("characters", &characters)],
+        );
     };
-    let args = [("selected", selected.to_string()), ("words", words.to_string())];
-    let args: Vec<_> = args.iter().map(|(key, value)| (*key, value.as_str())).collect();
+    let args = [
+        ("selected", selected.to_string()),
+        ("words", words.to_string()),
+    ];
+    let args: Vec<_> = args
+        .iter()
+        .map(|(key, value)| (*key, value.as_str()))
+        .collect();
     counted(cx, "count.selected", words, &args)
 }
 
@@ -403,10 +472,18 @@ mod tests {
     fn counted_reads_one_and_many_in_both_languages(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             super::install_as("en-US", cx);
-            let said = |n: u64, cx: &gpui::App| super::counted(cx, "tree.changed", n, &[("n", &n.to_string())]);
-            assert_eq!((said(1, cx), said(2, cx)), ("1 file changed".into(), "2 files changed".into()));
+            let said = |n: u64, cx: &gpui::App| {
+                super::counted(cx, "tree.changed", n, &[("n", &n.to_string())])
+            };
+            assert_eq!(
+                (said(1, cx), said(2, cx)),
+                ("1 file changed".into(), "2 files changed".into())
+            );
             super::install_as("zh-CN", cx);
-            assert_eq!((said(1, cx), said(2, cx)), ("1 个文件有改动".into(), "2 个文件有改动".into()));
+            assert_eq!(
+                (said(1, cx), said(2, cx)),
+                ("1 个文件有改动".into(), "2 个文件有改动".into())
+            );
         });
     }
 
@@ -426,26 +503,47 @@ mod tests {
                 assert_eq!(super::error(cx, &io::Error::other("the system's")), "the system's", "{tag}");
             }
         });
-        assert_eq!((locked.to_string(), then.to_string()), ("error.no_key".into(), "error.then".into()), "logs name the key");
+        assert_eq!(
+            (locked.to_string(), then.to_string()),
+            ("error.no_key".into(), "error.then".into()),
+            "logs name the key"
+        );
     }
 
     #[test]
     fn every_english_singular_reads_unlike_its_plural_at_one() {
         let [en, ..] = catalogs();
-        let text = |key: &str| en.iter().find(|(k, _)| *k == key).map(|(_, v)| *v).expect("the key");
+        let text = |key: &str| {
+            en.iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, v)| *v)
+                .expect("the key")
+        };
         for (key, one) in en.iter().filter(|(key, _)| key.ends_with(".one")) {
-            let many = text(key.trim_end_matches(".one")).replace("{n}", "1").replace("{count}", "1");
+            let many = text(key.trim_end_matches(".one"))
+                .replace("{n}", "1")
+                .replace("{count}", "1");
             assert_ne!(*one, many, "{key} reads like its plural");
-            assert!(!one.contains("{n}") && !one.contains("{count}"), "{key} names its one");
+            assert!(
+                !one.contains("{n}") && !one.contains("{count}"),
+                "{key} names its one"
+            );
         }
     }
 
     #[test]
     fn every_catalog_holds_the_same_keys_and_singulars() {
-        let keys = |list: &[(&str, &str)]| list.iter().map(|(key, _)| key.to_string()).collect::<BTreeSet<_>>();
+        let keys = |list: &[(&str, &str)]| {
+            list.iter()
+                .map(|(key, _)| key.to_string())
+                .collect::<BTreeSet<_>>()
+        };
         let [en, others @ ..] = catalogs().map(|catalog| keys(&catalog));
         for other in others {
-            assert_eq!(en.symmetric_difference(&other).collect::<Vec<_>>(), Vec::<&String>::new());
+            assert_eq!(
+                en.symmetric_difference(&other).collect::<Vec<_>>(),
+                Vec::<&String>::new()
+            );
         }
         for key in en.iter().filter_map(|key| key.strip_suffix(".one")) {
             assert!(en.contains(key), "{key}.one has no plural");
@@ -464,8 +562,15 @@ mod tests {
 
     #[gpui::test]
     fn every_listed_language_has_its_catalog(cx: &mut gpui::TestAppContext) {
-        let primaries: BTreeSet<_> = LANGUAGES.iter().map(|(tag, _)| tag.split('-').next()).collect();
-        assert_eq!(primaries.len(), LANGUAGES.len(), "the system's language picks one");
+        let primaries: BTreeSet<_> = LANGUAGES
+            .iter()
+            .map(|(tag, _)| tag.split('-').next())
+            .collect();
+        assert_eq!(
+            primaries.len(),
+            LANGUAGES.len(),
+            "the system's language picks one"
+        );
         cx.update(|cx| {
             for (tag, _) in LANGUAGES {
                 assert_eq!(resolve(tag), tag);

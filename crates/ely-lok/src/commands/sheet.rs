@@ -57,7 +57,10 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "cell.draft",
         ".uno:EnterString",
-        &[Arg::Loose("StringName"), Arg::Int("ElyDraft", "long", -1, i32::MAX as i64)],
+        &[
+            Arg::Loose("StringName"),
+            Arg::Int("ElyDraft", "long", -1, i32::MAX as i64),
+        ],
         Check::Result,
     ),
     // By address, the sheet named; the cursor stays.
@@ -137,10 +140,25 @@ pub(super) const ROWS: &[Command] = &[
     command("cells.split", ".uno:SplitCell", &[], Check::Undoable),
     command("cells.clear", ".uno:ClearContents", &[], Check::Undoable),
     command("view.freeze", ".uno:FreezePanes", &[], Check::Finished),
-    command("view.freeze_row", ".uno:FreezePanesRow", &[], Check::Finished),
-    command("view.freeze_col", ".uno:FreezePanesColumn", &[], Check::Finished),
+    command(
+        "view.freeze_row",
+        ".uno:FreezePanesRow",
+        &[],
+        Check::Finished,
+    ),
+    command(
+        "view.freeze_col",
+        ".uno:FreezePanesColumn",
+        &[],
+        Check::Finished,
+    ),
     command("view.formulas", ".uno:ToggleFormula", &[], Check::Finished),
-    command("view.gridlines", ".uno:ToggleSheetGrid", &[], Check::Finished),
+    command(
+        "view.gridlines",
+        ".uno:ToggleSheetGrid",
+        &[],
+        Check::Finished,
+    ),
     command("rows.hide", ".uno:HideRow", &[], Check::Undoable),
     command("rows.show", ".uno:ShowRow", &[], Check::Undoable),
     command("columns.hide", ".uno:HideColumn", &[], Check::Undoable),

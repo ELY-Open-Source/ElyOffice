@@ -35,7 +35,12 @@ impl Mail {
     }
 
     /// Tells of `arrived`, unless muted or the window is front.
-    pub(crate) fn announce(&mut self, id: AccountId, arrived: Vec<Summary>, cx: &mut Context<Self>) {
+    pub(crate) fn announce(
+        &mut self,
+        id: AccountId,
+        arrived: Vec<Summary>,
+        cx: &mut Context<Self>,
+    ) {
         let count = arrived.len();
         if count == 0 {
             return;
@@ -53,7 +58,12 @@ impl Mail {
                 senders.push(name);
             }
         }
-        let mut named = senders.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
+        let mut named = senders
+            .iter()
+            .take(NAMED)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
         if senders.len() > NAMED {
             named = text(cx, "mail.notify.more", &[("senders", &named)]).to_string();
         }

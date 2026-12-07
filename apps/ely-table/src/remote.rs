@@ -58,7 +58,10 @@ pub fn command_line() -> Option<i32> {
         ],
         usage: USAGE,
         exact: &[],
-        blanks: &[("xlsx", include_bytes!("../../../packaging/windows/new/new.xlsx"))],
+        blanks: &[(
+            "xlsx",
+            include_bytes!("../../../packaging/windows/new/new.xlsx"),
+        )],
         exports: &["xlsx", "ods", "pdf", "csv", "tsv"],
     })
 }
@@ -68,7 +71,12 @@ fn request(words: &[&str]) -> Result<Vec<String>, String> {
     Ok(match *words {
         ["docs"] => vec!["docs".into()],
         ["get", path, address] => vec!["get".into(), remote::absolute(path)?, address.into()],
-        ["set", path, address, text] => vec!["set".into(), remote::absolute(path)?, address.into(), text.into()],
+        ["set", path, address, text] => vec![
+            "set".into(),
+            remote::absolute(path)?,
+            address.into(),
+            text.into(),
+        ],
         ["save", path] => vec!["save".into(), remote::absolute(path)?],
         _ => return Err("unknown command".into()),
     })
@@ -81,7 +89,11 @@ impl Book {
             return;
         };
         let verb = words.first().map_or("", String::as_str);
-        if ["sheet.", "rows.", "columns."].iter().any(|noun| verb.starts_with(noun)) || ["range.merge", "range.unmerge", "range.format"].contains(&verb) {
+        if ["sheet.", "rows.", "columns."]
+            .iter()
+            .any(|noun| verb.starts_with(noun))
+            || ["range.merge", "range.unmerge", "range.format"].contains(&verb)
+        {
             return self.answer_structure(id, words, ask, cx);
         }
         if verb.starts_with("range.") {
@@ -113,7 +125,9 @@ impl Book {
             }
             // A waiting file has loaded by now.
             [verb, _] if verb == "score.load" => ask.answer(Ok(String::new())),
-            [verb, _, target] if verb == "export" => self.export_for(id, PathBuf::from(target), ask, cx),
+            [verb, _, target] if verb == "export" => {
+                self.export_for(id, PathBuf::from(target), ask, cx)
+            }
             _ => ask.answer(Err("unknown command".into())),
         }
     }
@@ -127,7 +141,10 @@ impl Book {
             return ask.answer(Err(format!("tab {id} closed")));
         };
         let format = ely_office::files::save_as_format(&Self::KIND, &target);
-        let ext = target.extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let ext = target
+            .extension()
+            .map(|ext| ext.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
         let named = remote::path_json(&target.display().to_string());
         self.read_in(
             id,
@@ -142,7 +159,9 @@ impl Book {
                     }
                 })
             },
-            move |_, done, _, _| ask.answer(done.map(|()| named).map_err(|error| error.to_string())),
+            move |_, done, _, _| {
+                ask.answer(done.map(|()| named).map_err(|error| error.to_string()))
+            },
             cx,
         );
     }

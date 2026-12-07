@@ -9,13 +9,45 @@ use crate::ffi::{Context, Document, Mupdf, Open, checked, page, text};
 
 unsafe extern "C" {
     fn ely_outline_edit(ctx: *mut Context, doc: *mut Document, json: *const c_char) -> c_int;
-    fn ely_links(ctx: *mut Context, doc: *mut Document, page: c_int, data: *mut *mut u8, len: *mut usize) -> c_int;
-    fn ely_link_edit(ctx: *mut Context, doc: *mut Document, page: c_int, json: *const c_char) -> c_int;
-    fn ely_metadata(ctx: *mut Context, doc: *mut Document, data: *mut *mut u8, len: *mut usize) -> c_int;
+    fn ely_links(
+        ctx: *mut Context,
+        doc: *mut Document,
+        page: c_int,
+        data: *mut *mut u8,
+        len: *mut usize,
+    ) -> c_int;
+    fn ely_link_edit(
+        ctx: *mut Context,
+        doc: *mut Document,
+        page: c_int,
+        json: *const c_char,
+    ) -> c_int;
+    fn ely_metadata(
+        ctx: *mut Context,
+        doc: *mut Document,
+        data: *mut *mut u8,
+        len: *mut usize,
+    ) -> c_int;
     fn ely_set_metadata(ctx: *mut Context, doc: *mut Document, json: *const c_char) -> c_int;
-    fn ely_attachments(ctx: *mut Context, doc: *mut Document, data: *mut *mut u8, len: *mut usize) -> c_int;
-    fn ely_attachment(ctx: *mut Context, doc: *mut Document, name: *const c_char, data: *mut *mut u8, len: *mut usize) -> c_int;
-    fn ely_attach(ctx: *mut Context, doc: *mut Document, name: *const c_char, path: *const c_char) -> c_int;
+    fn ely_attachments(
+        ctx: *mut Context,
+        doc: *mut Document,
+        data: *mut *mut u8,
+        len: *mut usize,
+    ) -> c_int;
+    fn ely_attachment(
+        ctx: *mut Context,
+        doc: *mut Document,
+        name: *const c_char,
+        data: *mut *mut u8,
+        len: *mut usize,
+    ) -> c_int;
+    fn ely_attach(
+        ctx: *mut Context,
+        doc: *mut Document,
+        name: *const c_char,
+        path: *const c_char,
+    ) -> c_int;
     fn ely_detach(ctx: *mut Context, doc: *mut Document, name: *const c_char) -> c_int;
 }
 

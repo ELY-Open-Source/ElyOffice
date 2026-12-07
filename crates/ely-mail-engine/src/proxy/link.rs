@@ -19,7 +19,11 @@ pub(crate) enum Link {
 }
 
 impl AsyncRead for Link {
-    fn poll_read(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
         match self.get_mut() {
             Link::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
             Link::Secured(stream) => Pin::new(&mut **stream).poll_read(cx, buf),
@@ -28,7 +32,11 @@ impl AsyncRead for Link {
 }
 
 impl AsyncWrite for Link {
-    fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
         match self.get_mut() {
             Link::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
             Link::Secured(stream) => Pin::new(&mut **stream).poll_write(cx, buf),

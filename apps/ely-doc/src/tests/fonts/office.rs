@@ -6,14 +6,19 @@ use gpui::TestAppContext;
 use crate::tests::{docs, settle, settled, with_window};
 
 /// Office font, and the family that draws it when missing.
-const STAND_INS: [(&str, &str); 3] =
-    [("Aptos", "Source Sans 3"), ("Aptos Display", "Source Sans 3"), ("Arial Nova", "Liberation Sans")];
+const STAND_INS: [(&str, &str); 3] = [
+    ("Aptos", "Source Sans 3"),
+    ("Aptos Display", "Source Sans 3"),
+    ("Arial Nova", "Liberation Sans"),
+];
 
 /// A span in each font.
 fn document() -> String {
     let (mut faces, mut styles, mut spans) = (String::new(), String::new(), String::new());
     for (at, (font, _)) in STAND_INS.iter().enumerate() {
-        faces += &format!("<style:font-face style:name=\"{font}\" svg:font-family=\"&apos;{font}&apos;\"/>");
+        faces += &format!(
+            "<style:font-face style:name=\"{font}\" svg:font-family=\"&apos;{font}&apos;\"/>"
+        );
         styles += &format!(
             "<style:style style:name=\"T{at}\" style:family=\"text\"><style:text-properties style:font-name=\"{font}\"/></style:style>"
         );
@@ -35,13 +40,23 @@ fn missing_office_fonts_draw_as_a_sans_of_like_width() {
     };
     let path = dir.path().join("office.fodt");
     std::fs::write(&path, document()).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab();
         tab.is_some_and(|tab| !tab.view.read(app).missing_fonts().is_empty())
     });
     settled(&cx, &docs);
-    let missing = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.read(app).missing_fonts().to_vec());
+    let missing = cx.update(|app| {
+        docs.read(app)
+            .active_tab()
+            .expect("a tab")
+            .view
+            .read(app)
+            .missing_fonts()
+            .to_vec()
+    });
     // An installed original is not reported.
     let mut checked = 0;
     for (font, used) in STAND_INS {

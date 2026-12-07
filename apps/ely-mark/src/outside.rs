@@ -173,8 +173,12 @@ impl Desk {
     fn look_at(&mut self, ids: Vec<u64>, cx: &mut Context<Self>) {
         let mut asked = Vec::new();
         for id in ids {
-            let Some(tab) = self.tab_mut(id) else { continue };
-            let Some(path) = tab.session.path().map(Path::to_path_buf) else { continue };
+            let Some(tab) = self.tab_mut(id) else {
+                continue;
+            };
+            let Some(path) = tab.session.path().map(Path::to_path_buf) else {
+                continue;
+            };
             if tab.exporting || tab.session.state() == SaveState::Saving {
                 tab.extra.recheck = true;
                 continue;
@@ -217,7 +221,10 @@ impl Desk {
             return log::info!("mark: a look at tab {id} lapsed");
         };
         // A save began or landed meanwhile: look again.
-        if tab.session.fingerprint() != ours || tab.exporting || tab.session.state() == SaveState::Saving {
+        if tab.session.fingerprint() != ours
+            || tab.exporting
+            || tab.session.state() == SaveState::Saving
+        {
             return self.look(id, cx);
         }
         match now {
@@ -229,8 +236,14 @@ impl Desk {
                 }
             }
             Ok(_) => self.read_disk(id, path, cx),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => self.missing(id, path, ours, cx),
-            Err(error) => self.set_outside(id, Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()), cx),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.missing(id, path, ours, cx)
+            }
+            Err(error) => self.set_outside(
+                id,
+                Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()),
+                cx,
+            ),
         }
     }
 
@@ -263,7 +276,11 @@ impl Desk {
         // A conflict stopped autosave, maybe mid-write; it resumes.
         tab.extra.restart_autosave();
         if let Some(registry) = tab.registry {
-            self.core.shared.get_mut().sessions.replaced(registry, fingerprint.id);
+            self.core
+                .shared
+                .get_mut()
+                .sessions
+                .replaced(registry, fingerprint.id);
         }
         self.set_outside(id, Outside::Clear, cx);
         self.save_after_pause(id, cx);
@@ -279,7 +296,11 @@ impl Desk {
     ) -> Option<gpui::Entity<crate::view::MarkView>> {
         let tab = self.tab_mut(id)?;
         if let Err(error) = tab.session.reload_at(fingerprint) {
-            self.set_outside(id, Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()), cx);
+            self.set_outside(
+                id,
+                Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()),
+                cx,
+            );
             return None;
         }
         tab.extra.base = disk.text.clone();
@@ -291,7 +312,11 @@ impl Desk {
         let (view, registry) = (tab.view.clone(), tab.registry);
         // An atomic replace is a new file underneath.
         if let Some(registry) = registry {
-            self.core.shared.get_mut().sessions.replaced(registry, fingerprint.id);
+            self.core
+                .shared
+                .get_mut()
+                .sessions
+                .replaced(registry, fingerprint.id);
         }
         self.set_outside(id, Outside::Clear, cx);
         view.update(cx, |view, cx| view.saved(&saved, cx));
@@ -301,7 +326,11 @@ impl Desk {
     /// Tab `id`'s file state; checks begun before it lapse.
     pub fn set_outside(&mut self, id: u64, outside: Outside, cx: &mut Context<Self>) {
         let Some(tab) = self.tab_mut(id) else { return };
-        let asked = tab.extra.asked.take().is_some_and(|asked| tab.session.path() == Some(asked.as_path()));
+        let asked = tab
+            .extra
+            .asked
+            .take()
+            .is_some_and(|asked| tab.session.path() == Some(asked.as_path()));
         let told = matches!(tab.extra.outside, Outside::Unread(_)) && !asked;
         tab.extra.outside = outside;
         tab.extra.stamp += 1;
@@ -312,15 +341,26 @@ impl Desk {
             let said = text(cx, "mark.outside.unread", &[("name", &name), ("why", why)]);
             self.toast(said, Severity::Danger, cx);
         }
-        if !matches!(self.tab(id).map(|tab| &tab.extra.outside), Some(Outside::Changed(..))) && self.clash == Some(id) {
+        if !matches!(
+            self.tab(id).map(|tab| &tab.extra.outside),
+            Some(Outside::Changed(..))
+        ) && self.clash == Some(id)
+        {
             self.clash = None;
         }
         cx.notify();
     }
 
     /// Tab `id`, if a check begun at `stamp` holds.
-    fn checked(&self, id: u64, path: &Path, stamp: u64) -> Option<&ely_office::Tab<Extra, crate::engine::Mark>> {
-        let tab = self.tab(id).filter(|tab| tab.session.path() == Some(path))?;
+    fn checked(
+        &self,
+        id: u64,
+        path: &Path,
+        stamp: u64,
+    ) -> Option<&ely_office::Tab<Extra, crate::engine::Mark>> {
+        let tab = self
+            .tab(id)
+            .filter(|tab| tab.session.path() == Some(path))?;
         (tab.extra.stamp == stamp).then_some(tab)
     }
 
@@ -330,22 +370,42 @@ impl Desk {
         let (id, name) = (tab.id, tab.name.to_string());
         let (key, why, action, icon) = match &tab.extra.outside {
             Outside::Clear => return None,
-            Outside::Changed(..) => ("mark.outside.changed", "", "mark.outside.compare", IconName::TriangleAlert),
-            Outside::Deleted => ("mark.outside.deleted", "", "mark.outside.save_as", IconName::TriangleAlert),
-            Outside::Unread(why) => ("mark.outside.unread", why.as_str(), "mark.outside.refresh", IconName::CircleAlert),
+            Outside::Changed(..) => (
+                "mark.outside.changed",
+                "",
+                "mark.outside.compare",
+                IconName::TriangleAlert,
+            ),
+            Outside::Deleted => (
+                "mark.outside.deleted",
+                "",
+                "mark.outside.save_as",
+                IconName::TriangleAlert,
+            ),
+            Outside::Unread(why) => (
+                "mark.outside.unread",
+                why.as_str(),
+                "mark.outside.refresh",
+                IconName::CircleAlert,
+            ),
         };
         let said = text(cx, key, &[("name", &name), ("why", why)]);
         let this = cx.entity();
-        let item = StatusBarItem::new("mark-outside").icon(icon).label(text(cx, action, &[])).tooltip(said);
+        let item = StatusBarItem::new("mark-outside")
+            .icon(icon)
+            .label(text(cx, action, &[]))
+            .tooltip(said);
         Some(item.on_click(move |_, window, cx| {
-            this.update(cx, |desk, cx| match desk.tab(id).map(|tab| &tab.extra.outside) {
-                Some(Outside::Changed(..)) => desk.compare(id, cx),
-                Some(Outside::Deleted) => desk.save_as(id, None, window, cx),
-                _ => {
-                    if let Some(tab) = desk.tab_mut(id) {
-                        tab.extra.asked = tab.session.path().map(Path::to_path_buf);
+            this.update(cx, |desk, cx| {
+                match desk.tab(id).map(|tab| &tab.extra.outside) {
+                    Some(Outside::Changed(..)) => desk.compare(id, cx),
+                    Some(Outside::Deleted) => desk.save_as(id, None, window, cx),
+                    _ => {
+                        if let Some(tab) = desk.tab_mut(id) {
+                            tab.extra.asked = tab.session.path().map(Path::to_path_buf);
+                        }
+                        desk.look(id, cx)
                     }
-                    desk.look(id, cx)
                 }
             })
         }))

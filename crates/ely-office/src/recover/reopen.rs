@@ -22,10 +22,17 @@ pub(super) fn restore_off<H: Recovering>(
 ) {
     let jobs: Vec<(u64, PathBuf, Kept, String)> = {
         let mut shared = host.core().shared.get_mut();
-        let Some(keeping) = shared.keeping.as_mut() else { return };
+        let Some(keeping) = shared.keeping.as_mut() else {
+            return;
+        };
         // Held meanwhile: a crash now still finds them.
-        keeping.held.extend(slots.iter().map(|(kept, _)| kept.clone()));
-        let folders: Vec<PathBuf> = slots.iter().map(|(kept, _)| keeping.folder(&kept.slot)).collect();
+        keeping
+            .held
+            .extend(slots.iter().map(|(kept, _)| kept.clone()));
+        let folders: Vec<PathBuf> = slots
+            .iter()
+            .map(|(kept, _)| keeping.folder(&kept.slot))
+            .collect();
         slots
             .into_iter()
             .zip(folders)
@@ -56,7 +63,9 @@ pub(super) fn restore_off<H: Recovering>(
         this.update(cx, |host, cx| {
             let shared = host.core().shared.clone();
             match shared.get_mut().keeping.as_mut() {
-                Some(keeping) => keeping.held.retain(|held| !done.iter().any(|(_, kept, ..)| kept.slot == held.slot)),
+                Some(keeping) => keeping
+                    .held
+                    .retain(|held| !done.iter().any(|(_, kept, ..)| kept.slot == held.slot)),
                 None => return,
             }
             let mut said = Vec::new();
@@ -64,14 +73,26 @@ pub(super) fn restore_off<H: Recovering>(
                 let opened = match restored {
                     Ok(Some((copy, at))) => {
                         log::info!("recovery: reopening a {}", kept.format);
-                        shared.get_mut().keeping.as_mut().expect("keeping").reopening.push((copy.clone(), at, kept));
+                        shared
+                            .get_mut()
+                            .keeping
+                            .as_mut()
+                            .expect("keeping")
+                            .reopening
+                            .push((copy.clone(), at, kept));
                         host.load_into(id, Source::Copy(copy), cx);
                         Ok(true)
                     }
                     Ok(None) => Ok(false),
                     Err(error) => {
                         // Its points stay for a later start.
-                        shared.get_mut().keeping.as_mut().expect("keeping").held.push(kept);
+                        shared
+                            .get_mut()
+                            .keeping
+                            .as_mut()
+                            .expect("keeping")
+                            .held
+                            .push(kept);
                         Err(error)
                     }
                 };
@@ -86,13 +107,23 @@ pub(super) fn restore_off<H: Recovering>(
 }
 
 /// The newest point copied to the work folder, and when.
-fn restore(kept: &Kept, folder: &Path, work: &Path, next: u64, this_run: bool) -> io::Result<Option<(PathBuf, SystemTime)>> {
+fn restore(
+    kept: &Kept,
+    folder: &Path,
+    work: &Path,
+    next: u64,
+    this_run: bool,
+) -> io::Result<Option<(PathBuf, SystemTime)>> {
     let recovery = match kept.sealed {
         true => {
             let key = RecoveryKey::load();
             // This run's points open with this run's key.
             if !key.lasting && !this_run {
-                return Err(ely_ipc::Worded::error(io::ErrorKind::PermissionDenied, "error.no_key", &[]));
+                return Err(ely_ipc::Worded::error(
+                    io::ErrorKind::PermissionDenied,
+                    "error.no_key",
+                    &[],
+                ));
             }
             Recovery::sensitive(folder.to_path_buf(), key.key)
         }
@@ -106,4 +137,3 @@ fn restore(kept: &Kept, folder: &Path, work: &Path, next: u64, this_run: bool) -
     recovery.restore(&point, &copy)?;
     Ok(Some((copy, point.at)))
 }
-

@@ -1,8 +1,8 @@
 //! Ctrl (Cmd on macOS) and the wheel step a zoom.
 
 use gpui::{
-    App, DispatchPhase, HitboxBehavior, IntoElement, ScrollDelta, ScrollEvent, Styled as _,
-    Window, canvas,
+    App, DispatchPhase, HitboxBehavior, IntoElement, ScrollDelta, ScrollEvent, Styled as _, Window,
+    canvas,
 };
 
 /// Trackpad pixels one step takes.
@@ -25,9 +25,7 @@ pub fn steps(event: &ScrollEvent, carry: &mut f32) -> i32 {
 }
 
 /// Takes a zooming wheel before the parent scrolls.
-pub fn zoom_layer(
-    on: impl Fn(&ScrollEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
+pub fn zoom_layer(on: impl Fn(&ScrollEvent, &mut Window, &mut App) + 'static) -> impl IntoElement {
     canvas(
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {

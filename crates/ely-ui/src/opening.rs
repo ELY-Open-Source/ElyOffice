@@ -7,7 +7,10 @@ use std::{
     time::Duration,
 };
 
-use ely_platform::{AppId, instance::{Door, Launch}};
+use ely_platform::{
+    AppId,
+    instance::{Door, Launch},
+};
 use futures::{StreamExt, channel::mpsc};
 use gpui::{AnyWindowHandle, App, Application, Global};
 
@@ -30,8 +33,13 @@ impl Global for Queue {}
 
 /// Hands `path` to `on_open` for `window`, as a drop does.
 pub(crate) fn queue(path: PathBuf, window: Option<AnyWindowHandle>, cx: &App) -> io::Result<()> {
-    let queue = cx.try_global::<Queue>().ok_or_else(|| io::Error::other("the app takes no files yet"))?;
-    queue.0.unbounded_send((path, window)).map_err(|_| io::Error::other("the app takes no more files"))
+    let queue = cx
+        .try_global::<Queue>()
+        .ok_or_else(|| io::Error::other("the app takes no files yet"))?;
+    queue
+        .0
+        .unbounded_send((path, window))
+        .map_err(|_| io::Error::other("the app takes no more files"))
 }
 
 /// A second copy's ask; `taken` answers once queued.
@@ -57,7 +65,13 @@ impl Ask {
     /// A request and where its answer lands, for tests.
     pub fn for_tests(request: &str) -> (Self, std::sync::mpsc::Receiver<Result<String, String>>) {
         let (answer, answered) = std::sync::mpsc::channel();
-        (Self { request: request.into(), answer }, answered)
+        (
+            Self {
+                request: request.into(),
+                answer,
+            },
+            answered,
+        )
     }
 }
 
@@ -109,15 +123,19 @@ pub(crate) fn one_window(launch: &mut Launch) -> bool {
 fn launch_arg(arg: OsString) -> io::Result<PathBuf> {
     match arg.to_str() {
         Some(link) if is_mail_link(link) => Ok(PathBuf::from(link)),
-        Some(url) if url.starts_with("file://") => {
-            file_path(url).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("an unreadable file URL: {url}")))
-        }
+        Some(url) if url.starts_with("file://") => file_path(url).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("an unreadable file URL: {url}"),
+            )
+        }),
         _ => std::path::absolute(arg),
     }
 }
 
 fn is_mail_link(text: &str) -> bool {
-    text.get(..7).is_some_and(|scheme| scheme.eq_ignore_ascii_case("mailto:"))
+    text.get(..7)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("mailto:"))
 }
 
 /// The `mailto:` link an opened item is, if any.
@@ -131,10 +149,18 @@ pub(crate) fn paged(app: AppId) -> bool {
 }
 
 /// Queues `files`, then files the system or copies ask for.
-pub(crate) fn listen(app: AppId, application: &Application, files: Vec<PathBuf>, door: Door) -> io::Result<Handed> {
+pub(crate) fn listen(
+    app: AppId,
+    application: &Application,
+    files: Vec<PathBuf>,
+    door: Door,
+) -> io::Result<Handed> {
     // Every failed open after this has its launch context.
     let elevated = ely_platform::user::elevated().map_err(|error| error.kind());
-    log::info!("run: {} files at launch, elevated {elevated:?}", files.len());
+    log::info!(
+        "run: {} files at launch, elevated {elevated:?}",
+        files.len()
+    );
     let (queue, asked) = mpsc::unbounded();
     for path in files {
         queue.unbounded_send((path, None)).ok();
@@ -147,8 +173,12 @@ pub(crate) fn listen(app: AppId, application: &Application, files: Vec<PathBuf>,
     };
     door.serve(deliver, move |request| {
         let (answer, answered) = std::sync::mpsc::channel();
-        asker.unbounded_send(Ask { request, answer }).map_err(|_| "the app is quitting".to_string())?;
-        answered.recv_timeout(ANSWERING).map_err(|_| "the app gave no answer".to_string())?
+        asker
+            .unbounded_send(Ask { request, answer })
+            .map_err(|_| "the app is quitting".to_string())?;
+        answered
+            .recv_timeout(ANSWERING)
+            .map_err(|_| "the app gave no answer".to_string())?
     })?;
     let system = queue.clone();
     application.on_open_urls(move |urls| {
@@ -171,7 +201,10 @@ pub(crate) fn listen(app: AppId, application: &Application, files: Vec<PathBuf>,
             }
         }
     });
-    Ok(Handed { asked, hands: Hands { hands, queue, asks } })
+    Ok(Handed {
+        asked,
+        hands: Hands { hands, queue, asks },
+    })
 }
 
 /// Keeps the files for `on_open`; the hand-overs go to `home`.
@@ -193,11 +226,16 @@ pub fn install_no_launch_files(cx: &mut App) {
 pub fn launch_files(cx: &mut App) -> Vec<PathBuf> {
     let asked = cx.global_mut::<Asked>().0.as_mut();
     let asked = asked.expect("launch_files comes before on_open");
-    std::iter::from_fn(|| asked.try_recv().ok()).map(|(path, _)| path).collect()
+    std::iter::from_fn(|| asked.try_recv().ok())
+        .map(|(path, _)| path)
+        .collect()
 }
 
 /// Hands each later file, and its window, to `open`.
-pub fn on_open(cx: &mut App, mut open: impl FnMut(PathBuf, Option<AnyWindowHandle>, &mut App) + 'static) {
+pub fn on_open(
+    cx: &mut App,
+    mut open: impl FnMut(PathBuf, Option<AnyWindowHandle>, &mut App) + 'static,
+) {
     let mut asked = cx
         .global_mut::<Asked>()
         .0
@@ -226,7 +264,11 @@ pub fn ask_again(app: ely_platform::AppId, ask: Ask, cx: &mut App) {
 
 /// Each hand-over: the main window forward, then its files queued.
 pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
-    let Hands { mut hands, queue, mut asks } = hands;
+    let Hands {
+        mut hands,
+        queue,
+        mut asks,
+    } = hands;
     cx.spawn(async move |cx| {
         while let Some(ask) = asks.next().await {
             cx.update(|cx| ask_again(app, ask, cx));
@@ -237,7 +279,9 @@ pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
         while let Some(hand) = hands.next().await {
             // No answer: the other copy says the files went untaken.
             let shown = cx.update(|cx| match hand.launch.new_window {
-                true => crate::windows::open(hand.launch.files.is_empty(), cx).inspect_err(|error| log::error!("run: a new window did not open: {error:#}")).ok(),
+                true => crate::windows::open(hand.launch.files.is_empty(), cx)
+                    .inspect_err(|error| log::error!("run: a new window did not open: {error:#}"))
+                    .ok(),
                 false => crate::tray::show_main(cx),
             });
             let Some(shown) = shown else {
@@ -291,9 +335,18 @@ mod tests {
 
     #[test]
     fn file_urls_decode_and_others_do_not() {
-        assert_eq!(file_path("file:///Users/a/b%20c%23.md"), Some(PathBuf::from("/Users/a/b c#.md")));
-        assert_eq!(file_path("file://localhost/tmp/x"), Some(PathBuf::from("/tmp/x")));
-        assert_eq!(file_path("file:///a/%E4%BD%A0.md"), Some(PathBuf::from("/a/你.md")));
+        assert_eq!(
+            file_path("file:///Users/a/b%20c%23.md"),
+            Some(PathBuf::from("/Users/a/b c#.md"))
+        );
+        assert_eq!(
+            file_path("file://localhost/tmp/x"),
+            Some(PathBuf::from("/tmp/x"))
+        );
+        assert_eq!(
+            file_path("file:///a/%E4%BD%A0.md"),
+            Some(PathBuf::from("/a/你.md"))
+        );
         assert_eq!(file_path("https://example.com/a"), None);
         assert_eq!(file_path("file:///a/%zz"), None);
         assert_eq!(file_path("file:///a/%4"), None);
@@ -307,34 +360,52 @@ mod launch_tests {
 
     #[test]
     fn a_one_window_app_keeps_the_files_and_drops_the_flag() {
-        let mut launch = launch_from(["a.md", "--new-window"].into_iter().map(Into::into)).expect("read");
+        let mut launch =
+            launch_from(["a.md", "--new-window"].into_iter().map(Into::into)).expect("read");
         assert!(one_window(&mut launch), "the flag was there");
         assert!(!launch.new_window, "so a hand-over asks for no new window");
-        assert!(launch.files.len() == 1 && launch.files[0].ends_with("a.md"), "the file stays");
+        assert!(
+            launch.files.len() == 1 && launch.files[0].ends_with("a.md"),
+            "the file stays"
+        );
         assert!(!one_window(&mut launch), "and is gone");
     }
 
     #[test]
     fn new_window_is_a_flag_not_a_file() {
-        let launch = launch_from(["a.xlsx", "--new-window"].into_iter().map(Into::into)).expect("read");
+        let launch =
+            launch_from(["a.xlsx", "--new-window"].into_iter().map(Into::into)).expect("read");
         assert!(launch.new_window);
         assert_eq!(launch.files.len(), 1);
         assert!(launch.files[0].ends_with("a.xlsx"));
-        assert!(!launch_from(["b.pdf"].into_iter().map(Into::into)).expect("read").new_window);
+        assert!(
+            !launch_from(["b.pdf"].into_iter().map(Into::into))
+                .expect("read")
+                .new_window
+        );
     }
 
     #[test]
     fn mail_links_stay_whole_and_file_urls_become_paths() {
         let link = "mailto:a@b.c?subject=x%20y";
-        assert_eq!(launch_arg(link.into()).expect("a link"), PathBuf::from(link));
+        assert_eq!(
+            launch_arg(link.into()).expect("a link"),
+            PathBuf::from(link)
+        );
         assert_eq!(mail_link(Path::new("MAILTO:a@b.c")), Some("MAILTO:a@b.c"));
         assert_eq!(mail_link(Path::new("mailto.md")), None);
         #[cfg(windows)]
         let (url, path) = ("file:///C:/a%20b.eml", "C:/a b.eml");
         #[cfg(unix)]
         let (url, path) = ("file:///tmp/a%20b.eml", "/tmp/a b.eml");
-        assert_eq!(launch_arg(url.into()).expect("a file URL"), PathBuf::from(path));
-        assert!(launch_arg("file:///a/%zz".into()).is_err(), "a broken URL is refused");
+        assert_eq!(
+            launch_arg(url.into()).expect("a file URL"),
+            PathBuf::from(path)
+        );
+        assert!(
+            launch_arg("file:///a/%zz".into()).is_err(),
+            "a broken URL is refused"
+        );
         assert!(launch_arg("a.eml".into()).expect("a path").is_absolute());
     }
 }
@@ -357,7 +428,11 @@ mod home_tests {
     fn homed(
         main: AnyWindowHandle,
         cx: &mut TestAppContext,
-    ) -> (mpsc::UnboundedSender<Hand>, mpsc::UnboundedReceiver<Opened>, mpsc::UnboundedSender<Ask>) {
+    ) -> (
+        mpsc::UnboundedSender<Hand>,
+        mpsc::UnboundedReceiver<Opened>,
+        mpsc::UnboundedSender<Ask>,
+    ) {
         let (sender, hands) = mpsc::unbounded();
         let (queue, asked) = mpsc::unbounded();
         let (asker, asks) = mpsc::unbounded();
@@ -368,9 +443,17 @@ mod home_tests {
         (sender, asked, asker)
     }
 
-    fn ask(asker: &mpsc::UnboundedSender<Ask>, request: &str) -> std::sync::mpsc::Receiver<Result<String, String>> {
+    fn ask(
+        asker: &mpsc::UnboundedSender<Ask>,
+        request: &str,
+    ) -> std::sync::mpsc::Receiver<Result<String, String>> {
         let (answer, answered) = std::sync::mpsc::channel();
-        asker.unbounded_send(Ask { request: request.into(), answer }).expect("sent");
+        asker
+            .unbounded_send(Ask {
+                request: request.into(),
+                answer,
+            })
+            .expect("sent");
         answered
     }
 
@@ -380,11 +463,16 @@ mod home_tests {
         let (_, _, asker) = homed(main, cx);
         let refused = ask(&asker, "docs");
         cx.run_until_parked();
-        assert_eq!(refused.try_recv(), Ok(Err("ElyMark takes no requests".into())));
-        cx.update(|cx| on_ask(cx, |ask, _| {
-            let echo = ask.request.to_uppercase();
-            ask.answer(Ok(echo))
-        }));
+        assert_eq!(
+            refused.try_recv(),
+            Ok(Err("ElyMark takes no requests".into()))
+        );
+        cx.update(|cx| {
+            on_ask(cx, |ask, _| {
+                let echo = ask.request.to_uppercase();
+                ask.answer(Ok(echo))
+            })
+        });
         let answered = ask(&asker, "docs");
         cx.run_until_parked();
         assert_eq!(answered.try_recv(), Ok(Ok("DOCS".into())));
@@ -392,7 +480,10 @@ mod home_tests {
 
     fn handed(sender: &mpsc::UnboundedSender<Hand>) -> std::sync::mpsc::Receiver<()> {
         let (taken, took) = std::sync::mpsc::channel();
-        let launch = Launch { files: vec![PathBuf::from("x.md")], new_window: false };
+        let launch = Launch {
+            files: vec![PathBuf::from("x.md")],
+            new_window: false,
+        };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         took
     }
@@ -402,11 +493,18 @@ mod home_tests {
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
         let _settings = cx.add_window(|_, _| Blank);
         let (sender, mut asked, _) = homed(main, cx);
-        assert_ne!(cx.update(|cx| cx.active_window()), Some(main), "another window is in front");
+        assert_ne!(
+            cx.update(|cx| cx.active_window()),
+            Some(main),
+            "another window is in front"
+        );
         let took = handed(&sender);
         cx.run_until_parked();
         assert_eq!(cx.update(|cx| cx.active_window()), Some(main));
-        assert_eq!(asked.try_recv().ok(), Some((PathBuf::from("x.md"), Some(main))));
+        assert_eq!(
+            asked.try_recv().ok(),
+            Some((PathBuf::from("x.md"), Some(main)))
+        );
         assert!(took.try_recv().is_ok(), "the other copy hears it was taken");
     }
 
@@ -421,28 +519,51 @@ mod home_tests {
         let more = |_: &mut App, _: bool| -> io::Result<crate::windows::Build> {
             Ok(Box::new(|window, cx| {
                 let blank = cx.new(|_| Blank);
-                crate::tool_root(ely_platform::AppId::Mark, blank.into(), Vec::new(), window, cx)
+                crate::tool_root(
+                    ely_platform::AppId::Mark,
+                    blank.into(),
+                    Vec::new(),
+                    window,
+                    cx,
+                )
             }))
         };
         cx.update(|cx| crate::windows::allow(ely_platform::AppId::Mark, more, cx));
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
         let (sender, mut asked, _) = homed(main, cx);
         let (taken, took) = std::sync::mpsc::channel();
-        let launch = Launch { files: vec![PathBuf::from("x.md")], new_window: true };
+        let launch = Launch {
+            files: vec![PathBuf::from("x.md")],
+            new_window: true,
+        };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         cx.run_until_parked();
         assert_eq!(cx.update(|cx| cx.windows().len()), 2, "a window of its own");
-        let first = cx.update(|cx| crate::tray::main(cx)).expect("the new window");
+        let first = cx
+            .update(|cx| crate::tray::main(cx))
+            .expect("the new window");
         assert_ne!(first, main, "the new window is in front");
         // A second ask before the first file opens.
         let (taken, took_too) = std::sync::mpsc::channel();
-        let launch = Launch { files: vec![PathBuf::from("y.md")], new_window: true };
+        let launch = Launch {
+            files: vec![PathBuf::from("y.md")],
+            new_window: true,
+        };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         cx.run_until_parked();
-        let second = cx.update(|cx| crate::tray::main(cx)).expect("another window");
+        let second = cx
+            .update(|cx| crate::tray::main(cx))
+            .expect("another window");
         assert_ne!(second, first);
-        assert_eq!(asked.try_recv().ok(), Some((PathBuf::from("x.md"), Some(first))), "each file keeps its window");
-        assert_eq!(asked.try_recv().ok(), Some((PathBuf::from("y.md"), Some(second))));
+        assert_eq!(
+            asked.try_recv().ok(),
+            Some((PathBuf::from("x.md"), Some(first))),
+            "each file keeps its window"
+        );
+        assert_eq!(
+            asked.try_recv().ok(),
+            Some((PathBuf::from("y.md"), Some(second)))
+        );
         assert!(took.try_recv().is_ok() && took_too.try_recv().is_ok());
     }
 
@@ -451,11 +572,18 @@ mod home_tests {
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
         let _settings = cx.add_window(|_, _| Blank);
         let (sender, mut asked, _) = homed(main, cx);
-        main.update(cx, |_, window, _| window.remove_window()).expect("closed");
+        main.update(cx, |_, window, _| window.remove_window())
+            .expect("closed");
         cx.run_until_parked();
         let took = handed(&sender);
         cx.run_until_parked();
-        assert!(took.try_recv().is_err(), "no answer, so the other copy reports it");
-        assert!(asked.try_recv().is_err(), "nothing queued for a gone window");
+        assert!(
+            took.try_recv().is_err(),
+            "no answer, so the other copy reports it"
+        );
+        assert!(
+            asked.try_recv().is_err(),
+            "nothing queued for a gone window"
+        );
     }
 }

@@ -44,14 +44,20 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Git se niega si {name} tiene commits que ninguna otra rama contiene.",
     ),
     ("tree.delete_branch.go", "Eliminar"),
-    ("tree.force_delete.title", "¿Forzar la eliminación de la rama {name}?"),
+    (
+        "tree.force_delete.title",
+        "¿Forzar la eliminación de la rama {name}?",
+    ),
     (
         "tree.force_delete.message",
         "{name} se elimina aunque sus commits no estén en ningún otro sitio; podrían perderse.",
     ),
     ("tree.force_delete.go", "Forzar eliminación"),
     ("tree.delete_tag.title", "¿Eliminar la etiqueta {name}?"),
-    ("tree.delete_tag.message", "La etiqueta se elimina de este repositorio; las copias ya empujadas se conservan."),
+    (
+        "tree.delete_tag.message",
+        "La etiqueta se elimina de este repositorio; las copias ya empujadas se conservan.",
+    ),
     ("tree.delete_tag.go", "Eliminar"),
     ("tree.abort.title", "¿Abortar {name}?"),
     (
@@ -70,10 +76,19 @@ pub(super) const ES: &[(&str, &str)] = &[
         "tree.op.rebasing",
         "Haciendo rebase sobre {ours}, aplicando {theirs}",
     ),
-    ("tree.op.picking", "Haciendo cherry-pick de {theirs} sobre {ours}"),
+    (
+        "tree.op.picking",
+        "Haciendo cherry-pick de {theirs} sobre {ours}",
+    ),
     ("tree.op.reverting", "Revirtiendo {theirs} en {ours}"),
-    ("tree.op.applying", "Aplicando el parche {theirs} sobre {ours}"),
-    ("tree.op.unread", "No se pudo leer qué está haciendo Git: {error}"),
+    (
+        "tree.op.applying",
+        "Aplicando el parche {theirs} sobre {ours}",
+    ),
+    (
+        "tree.op.unread",
+        "No se pudo leer qué está haciendo Git: {error}",
+    ),
     (
         "tree.op.next",
         "Resuelva los conflictos, marque cada archivo como resuelto y continúe.",
@@ -117,13 +132,19 @@ pub(super) const ES: &[(&str, &str)] = &[
         "tree.conflict.kept",
         "El archivo cambió en el disco; se conserva su resultado sin guardar.",
     ),
-    ("tree.conflict.marked.title", "¿Marcar {name} como resuelto?"),
+    (
+        "tree.conflict.marked.title",
+        "¿Marcar {name} como resuelto?",
+    ),
     (
         "tree.conflict.marked.message",
         "{name} aún tiene marcadores de conflicto.",
     ),
     ("tree.conflict.marked.go", "Marcar como resuelto"),
-    ("tree.conflict.delete.title", "¿Resolver {name} como eliminado?"),
+    (
+        "tree.conflict.delete.title",
+        "¿Resolver {name} como eliminado?",
+    ),
     (
         "tree.conflict.delete.message",
         "{name} se elimina del árbol de trabajo y del índice.",

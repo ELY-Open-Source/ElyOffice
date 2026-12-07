@@ -21,7 +21,14 @@ fn right(worker: &mut Worker, doc: &Doc, seen: &mut Events, (x, y): (i32, i32)) 
 /// Right-clicks without moving the selection first.
 fn press(worker: &mut Worker, doc: &Doc, seen: &mut Events, (x, y): (i32, i32)) -> menu::Offered {
     for kind in [0, 1] {
-        let event = Mouse { kind, x, y, count: 1, buttons: 4, modifiers: 0 };
+        let event = Mouse {
+            kind,
+            x,
+            y,
+            count: 1,
+            buttons: 4,
+            modifiers: 0,
+        };
         worker.post_mouse(doc, event).expect("the click posts");
     }
     *seen = poll_until(worker, doc, seen, HANG, |seen| seen.menu.is_some());
@@ -68,15 +75,27 @@ fn a_right_click_names_its_target() {
     let at = find(&mut worker, &doc, &mut seen, "after");
     click(&mut worker, &doc, at.0, at.1);
     let blue = png(dir.path(), "blue.png", [0, 0, 255, 255]);
-    worker.run(&doc, "image.insert", &[&blue]).expect("the image lands");
-    seen = poll_until(&mut worker, &doc, &seen, HANG, |seen| seen.graphic.is_some());
+    worker
+        .run(&doc, "image.insert", &[&blue])
+        .expect("the image lands");
+    seen = poll_until(&mut worker, &doc, &seen, HANG, |seen| {
+        seen.graphic.is_some()
+    });
     let (x, y, w, h) = seen.graphic.expect("the image is selected");
     let frame = right(&mut worker, &doc, &mut seen, (x + w / 2, y + h / 2));
     assert_eq!(frame.target, Target::Frame);
-    for uno in [".uno:Copy", ".uno:WrapOn", ".uno:BringToFront", ".uno:InsertCaptionDialog"] {
+    for uno in [
+        ".uno:Copy",
+        ".uno:WrapOn",
+        ".uno:BringToFront",
+        ".uno:InsertCaptionDialog",
+    ] {
         assert!(frame.allows(uno), "{uno} runs on an image");
     }
-    assert!(!frame.allows(".uno:InsertAnnotation"), "no comment on an image");
+    assert!(
+        !frame.allows(".uno:InsertAnnotation"),
+        "no comment on an image"
+    );
 }
 
 const LOCKED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -106,9 +125,16 @@ fn protected_text_offers_no_link() {
         let at = find(&mut worker, &doc, &mut seen, word);
         let offered = press(&mut worker, &doc, &mut seen, at);
         assert_eq!(offered.target, target, "{word}");
-        assert_eq!(offered.allows(".uno:InsertHyperlink"), link, "{word} selected");
+        assert_eq!(
+            offered.allows(".uno:InsertHyperlink"),
+            link,
+            "{word} selected"
+        );
     }
     let at = find(&mut worker, &doc, &mut seen, "open");
     let caret = right(&mut worker, &doc, &mut seen, at);
-    assert!(!caret.allows(".uno:InsertHyperlink"), "the kernel links a selection");
+    assert!(
+        !caret.allows(".uno:InsertHyperlink"),
+        "the kernel links a selection"
+    );
 }

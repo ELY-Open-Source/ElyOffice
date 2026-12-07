@@ -1,7 +1,7 @@
 //! The recovery index on disk, written one at a time.
 
-use gpui::{AppContext as _, AsyncApp, Context, WeakEntity};
 use ely_gpui_component::primitives::Severity;
+use gpui::{AppContext as _, AsyncApp, Context, WeakEntity};
 
 use super::{Recovering, write_index};
 use crate::{Tabs as _, text};
@@ -10,7 +10,9 @@ use crate::{Tabs as _, text};
 pub(super) fn flush<H: Recovering>(host: &mut H, cx: &mut Context<H>) {
     let shared = host.core().shared.clone();
     let mut held = shared.get_mut();
-    let Some(keeping) = held.keeping.as_mut() else { return };
+    let Some(keeping) = held.keeping.as_mut() else {
+        return;
+    };
     if keeping.flushing {
         return keeping.flush_again = true;
     }
@@ -31,7 +33,9 @@ pub(super) fn flush<H: Recovering>(host: &mut H, cx: &mut Context<H>) {
         // The record ends it, not the writing window.
         let again = {
             let mut held = shared.get_mut();
-            let Some(keeping) = held.keeping.as_mut() else { return };
+            let Some(keeping) = held.keeping.as_mut() else {
+                return;
+            };
             keeping.flushing = false;
             if let Some(Ok(())) = written {
                 keeping.behind = None;
@@ -63,12 +67,18 @@ pub(super) fn flush<H: Recovering>(host: &mut H, cx: &mut Context<H>) {
 pub(super) fn failed<H: Recovering>(host: &mut H, error: String, cx: &mut Context<H>) {
     {
         let mut shared = host.core().shared.get_mut();
-        let Some(keeping) = shared.keeping.as_mut() else { return };
+        let Some(keeping) = shared.keeping.as_mut() else {
+            return;
+        };
         if keeping.behind.as_ref() == Some(&error) {
             return;
         }
         log::error!("recovery: the index is not saved: {error}");
         keeping.behind = Some(error.clone());
     }
-    host.toast_unlogged(text(cx, "office.recovery.index", &[("error", &error)]), Severity::Danger, cx);
+    host.toast_unlogged(
+        text(cx, "office.recovery.index", &[("error", &error)]),
+        Severity::Danger,
+        cx,
+    );
 }

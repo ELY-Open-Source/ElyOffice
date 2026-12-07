@@ -33,6 +33,8 @@ mod leaving;
 mod links;
 mod markup;
 mod migrate;
+mod notices;
+mod offline;
 mod organize;
 mod outbox;
 mod panes;
@@ -40,8 +42,6 @@ mod providers;
 mod reading;
 mod receiving;
 mod rules;
-mod notices;
-mod offline;
 mod search;
 mod side;
 mod storage;
@@ -91,7 +91,11 @@ pub(crate) fn settle(cx: &mut VisualTestContext, done: impl Fn(&App) -> bool) {
 
 /// As `settle`, failing past `wait`.
 #[track_caller]
-pub(crate) fn settle_within(cx: &mut VisualTestContext, wait: Duration, done: impl Fn(&App) -> bool) {
+pub(crate) fn settle_within(
+    cx: &mut VisualTestContext,
+    wait: Duration,
+    done: impl Fn(&App) -> bool,
+) {
     let deadline = Instant::now() + wait;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
@@ -166,7 +170,8 @@ pub(crate) fn window_of<'a>(
 }
 
 /// Files the windows opened, in place of their apps.
-pub(crate) static OPENED: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+pub(crate) static OPENED: std::sync::Mutex<Vec<std::path::PathBuf>> =
+    std::sync::Mutex::new(Vec::new());
 
 /// A port nothing listens on.
 pub(crate) fn closed_port() -> u16 {

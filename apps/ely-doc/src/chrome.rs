@@ -27,16 +27,27 @@ impl Docs {
         let status = StatusBar::new().left(self.state_item("doc-state", cx));
         let status = status.when_some(self.page_item(cx), |status, item| status.left(item));
         let status = status.when_some(self.links_item(cx), |status, item| status.left(item));
-        let locked = self.review.read(cx).original_view().map(|_| Self::text(cx, "doc.review.view.read_only", &[]));
-        let status = status.when_some(locked, |status, said| status.left(StatusBarItem::new("doc-read-only").label(said)));
-        let count = self.active_tab().and_then(|tab| tab.extra.counts).map(|counts| {
-            // The kernel counts selected words only; none reads as none.
-            let selected = (counts.selected_words > 0).then_some(counts.selected_words);
-            let label = ely_ui::i18n::word_count(cx, counts.words, counts.characters, selected);
-            StatusBarItem::new("doc-count").label(label)
+        let locked = self
+            .review
+            .read(cx)
+            .original_view()
+            .map(|_| Self::text(cx, "doc.review.view.read_only", &[]));
+        let status = status.when_some(locked, |status, said| {
+            status.left(StatusBarItem::new("doc-read-only").label(said))
         });
+        let count = self
+            .active_tab()
+            .and_then(|tab| tab.extra.counts)
+            .map(|counts| {
+                // The kernel counts selected words only; none reads as none.
+                let selected = (counts.selected_words > 0).then_some(counts.selected_words);
+                let label = ely_ui::i18n::word_count(cx, counts.words, counts.characters, selected);
+                StatusBarItem::new("doc-count").label(label)
+            });
         let status = status.when_some(count, |status, item| status.right(item));
-        let status = status.when_some(self.fit_items(cx), |status, [width, page]| status.right(width).right(page));
+        let status = status.when_some(self.fit_items(cx), |status, [width, page]| {
+            status.right(width).right(page)
+        });
         status.when_some(self.zoom_control(cx), |status, zoom| status.right(zoom))
     }
 
@@ -48,11 +59,17 @@ impl Docs {
             return self.start_body("doc-empty", IconName::FileText, self.start_actions(cx), cx);
         }
         if let Some(tab) = self.active_tab() {
-            self.minibar.update(cx, |mini, cx| mini.follow(Some(&tab.view), cx));
+            self.minibar
+                .update(cx, |mini, cx| mini.follow(Some(&tab.view), cx));
             let view = crate::review::watch(&self.review, div())
                 .relative()
                 .size_full()
-                .child(self.review.read(cx).original_view().unwrap_or_else(|| tab.view.clone()))
+                .child(
+                    self.review
+                        .read(cx)
+                        .original_view()
+                        .unwrap_or_else(|| tab.view.clone()),
+                )
                 .child(self.minibar.clone())
                 .children(self.review.update(cx, |review, cx| review.card(cx)))
                 .children(self.find_box(cx))
@@ -62,7 +79,12 @@ impl Docs {
             let fonts: Vec<String> = (tab.view.read(cx).missing_fonts().iter())
                 .map(|(font, used)| match used.is_empty() {
                     true => font.clone(),
-                    false => Self::text(cx, "fonts.instead", &[("font", font), ("used", &used.join(", "))]).to_string(),
+                    false => Self::text(
+                        cx,
+                        "fonts.instead",
+                        &[("font", font), ("used", &used.join(", "))],
+                    )
+                    .to_string(),
                 })
                 .collect();
             let fonts = fonts.join(", ");
@@ -91,7 +113,10 @@ impl Docs {
         let open = ely_ui::settings::panels::shown(true, cx);
         // The original covers the tab: nothing to jump in.
         let front = self.displayed_view(cx).is_some();
-        let tab = shown.as_ref().filter(|_| open && front).map(|(view, doc)| (view, doc));
+        let tab = shown
+            .as_ref()
+            .filter(|_| open && front)
+            .map(|(view, doc)| (view, doc));
         self.navigator
             .update(cx, |navigator, cx| navigator.show(tab, cx));
         shown?;
@@ -105,7 +130,9 @@ impl Docs {
             .map(|tab| (tab.view.clone(), tab.doc.clone(), tab.work.clone()));
         let tab = shown.as_ref().map(|(view, doc, _)| (view, doc));
         self.props.update(cx, |props, cx| props.show(tab, cx));
-        let tab = shown.as_ref().map(|(view, doc, work)| (view, doc, work.as_path()));
+        let tab = shown
+            .as_ref()
+            .map(|(view, doc, work)| (view, doc, work.as_path()));
         self.review.update(cx, |review, cx| review.show(tab, cx));
         shown.as_ref()?;
         Some(self.column.clone().into())
@@ -142,7 +169,12 @@ impl Docs {
     }
 
     /// Tab `id`'s count landed; asks again if its status moved.
-    fn counted(&mut self, id: u64, read: std::io::Result<ely_lok::review::Counts>, cx: &mut Context<Self>) {
+    fn counted(
+        &mut self,
+        id: u64,
+        read: std::io::Result<ely_lok::review::Counts>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tab_mut(id) else {
             return;
         };
@@ -191,16 +223,18 @@ impl Render for Column {
             .size_full()
             .flex()
             .flex_col()
-            .child(TabStrip::new("doc-side", tabs, chosen).on_change(move |value, _, cx| {
-                let side = match value.as_ref() {
-                    "review" => Side::Review,
-                    "merge" => Side::Merge,
-                    _ => Side::Props,
-                };
-                if let Some(docs) = this.upgrade() {
-                    docs.update(cx, |docs, cx| docs.show_side(side, cx));
-                }
-            }))
+            .child(
+                TabStrip::new("doc-side", tabs, chosen).on_change(move |value, _, cx| {
+                    let side = match value.as_ref() {
+                        "review" => Side::Review,
+                        "merge" => Side::Merge,
+                        _ => Side::Props,
+                    };
+                    if let Some(docs) = this.upgrade() {
+                        docs.update(cx, |docs, cx| docs.show_side(side, cx));
+                    }
+                }),
+            )
             .child(div().flex_1().min_h_0().child(panel))
             .into_any_element()
     }

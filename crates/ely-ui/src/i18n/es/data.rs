@@ -75,9 +75,15 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.format.paint", "Copiar formato"),
     ("table.format.clear", "Borrar formato"),
     ("table.format.why", "No disponible ahora"),
-    ("table.format.why_mixed", "La selección usa formatos distintos"),
+    (
+        "table.format.why_mixed",
+        "La selección usa formatos distintos",
+    ),
     ("table.format.why_kind", "Este formato no tiene decimales"),
-    ("table.format.why_most", "Se alcanzó el máximo de 20 decimales"),
+    (
+        "table.format.why_most",
+        "Se alcanzó el máximo de 20 decimales",
+    ),
     ("table.format.why_fewest", "Ya no tiene decimales"),
     ("table.data.sort", "Ordenar…"),
     ("table.data.autofilter", "Filtro automático"),

@@ -46,15 +46,36 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mark.refused.code", "コードの中では使えません"),
     ("mark.refused.math", "数式の中では使えません"),
     ("mark.refused.html", "HTML の中では使えません"),
-    ("mark.refused.front_matter", "フロントマターの中では使えません"),
-    ("mark.refused.outside", "先にキャレットを段落、見出し、またはセルに置いてください"),
+    (
+        "mark.refused.front_matter",
+        "フロントマターの中では使えません",
+    ),
+    (
+        "mark.refused.outside",
+        "先にキャレットを段落、見出し、またはセルに置いてください",
+    ),
     ("mark.refused.table", "表の中では使えません"),
-    ("mark.refused.present", "ファイルにはすでにフロントマターがあります"),
-    ("mark.refused.across", "選択範囲がブロック、リンク、または別の書式にまたがっています"),
-    ("mark.refused.too_long", "ファイルが長すぎて読み取れません。ソースコードとして編集してください"),
+    (
+        "mark.refused.present",
+        "ファイルにはすでにフロントマターがあります",
+    ),
+    (
+        "mark.refused.across",
+        "選択範囲がブロック、リンク、または別の書式にまたがっています",
+    ),
+    (
+        "mark.refused.too_long",
+        "ファイルが長すぎて読み取れません。ソースコードとして編集してください",
+    ),
     ("mark.refused.busy", "直前の編集をまだ読み取っています"),
-    ("mark.refused.changed", "編集の準備ができる前にテキストが変わりました。もう一度お試しください"),
-    ("mark.refused.misread", "テキストの読まれ方が変わってしまうため、何も変更しませんでした"),
+    (
+        "mark.refused.changed",
+        "編集の準備ができる前にテキストが変わりました。もう一度お試しください",
+    ),
+    (
+        "mark.refused.misread",
+        "テキストの読まれ方が変わってしまうため、何も変更しませんでした",
+    ),
     ("mark.edit.cut", "切り取り"),
     ("mark.edit.copy", "コピー"),
     ("mark.edit.paste", "貼り付け"),
@@ -69,7 +90,10 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mark.image.location", "画像の場所を開く"),
     ("mark.image.browser", "画像をブラウザで開く"),
     ("mark.image.delete", "画像を削除"),
-    ("mark.image.no_file", "この画像には、ここで表示できるファイルがありません"),
+    (
+        "mark.image.no_file",
+        "この画像には、ここで表示できるファイルがありません",
+    ),
     ("mark.block.edit", "編集"),
     ("mark.block.delete", "{block}を削除"),
     ("mark.insert.image", "画像"),
@@ -78,5 +102,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mark.kind.list", "リスト"),
     ("mark.kind.alert", "アラート"),
     ("mark.kind.html", "HTMLブロック"),
-    ("mark.refused.no_image", "先にキャレットを画像の上に置いてください"),
+    (
+        "mark.refused.no_image",
+        "先にキャレットを画像の上に置いてください",
+    ),
 ];

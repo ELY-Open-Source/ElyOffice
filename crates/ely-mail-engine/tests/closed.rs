@@ -6,7 +6,10 @@ use fake::{Step, certs, expect, login, send, serve};
 async fn connect(security: Security, steps: Vec<Step>, secret: Secret) -> Error {
     let certs = certs();
     let (server, script) = serve(&certs, security, steps).await;
-    let err = Smtp::connect(&server, &login(secret), &certs.trusted).await.err().unwrap();
+    let err = Smtp::connect(&server, &login(secret), &certs.trusted)
+        .await
+        .err()
+        .unwrap();
     script.await.unwrap().unwrap();
     err
 }
@@ -15,7 +18,13 @@ async fn connect(security: Security, steps: Vec<Step>, secret: Secret) -> Error 
 async fn a_connection_closed_before_the_greeting_says_so() {
     // As a proxy that drops SMTP ports.
     let err = connect(Security::StartTls, vec![], Secret::Password("pw".into())).await;
-    assert!(matches!(err, Error::Closed(ely_mail_engine::Stage::WaitingForGreeting)), "{err}");
+    assert!(
+        matches!(
+            err,
+            Error::Closed(ely_mail_engine::Stage::WaitingForGreeting)
+        ),
+        "{err}"
+    );
 }
 
 #[tokio::test]
@@ -27,7 +36,10 @@ async fn a_connection_closed_at_xoauth2_says_so() {
         Step::Prefix("AUTH XOAUTH2 ".into()),
     ];
     let err = connect(Security::Tls, steps, Secret::Token("tok".into())).await;
-    assert!(matches!(err, Error::Closed(ely_mail_engine::Stage::LoggingIn)), "{err}");
+    assert!(
+        matches!(err, Error::Closed(ely_mail_engine::Stage::LoggingIn)),
+        "{err}"
+    );
 }
 
 #[tokio::test]
@@ -49,10 +61,15 @@ async fn a_connection_closed_after_quit_says_so() {
         expect("QUIT"),
     ];
     let (server, script) = serve(&certs, Security::Tls, steps).await;
-    let smtp = Smtp::connect(&server, &login(Secret::Token("tok".into())), &certs.trusted).await.unwrap();
+    let smtp = Smtp::connect(&server, &login(Secret::Token("tok".into())), &certs.trusted)
+        .await
+        .unwrap();
     let err = smtp.quit().await.err().unwrap();
     script.await.unwrap().unwrap();
-    assert!(matches!(err, Error::Closed(ely_mail_engine::Stage::LoggingOut)), "{err}");
+    assert!(
+        matches!(err, Error::Closed(ely_mail_engine::Stage::LoggingOut)),
+        "{err}"
+    );
 }
 
 #[tokio::test]
@@ -65,7 +82,10 @@ async fn a_connection_closed_in_the_tls_handshake_says_so() {
         send("220 go\n"),
     ];
     let err = connect(Security::StartTls, steps, Secret::Password("pw".into())).await;
-    assert!(matches!(err, Error::Closed(ely_mail_engine::Stage::StartingTls)), "{err}");
+    assert!(
+        matches!(err, Error::Closed(ely_mail_engine::Stage::StartingTls)),
+        "{err}"
+    );
 }
 
 #[tokio::test]
@@ -74,17 +94,42 @@ async fn starttls_against_implicit_tls_waits_for_a_greeting() {
     let certs = certs();
     let (mut server, script) = serve(&certs, Security::Tls, vec![Step::Hang]).await;
     server.security = Security::StartTls;
-    let err = Smtp::connect(&server, &login(Secret::Password("pw".into())), &certs.trusted).await.err().unwrap();
-    assert!(matches!(err, Error::Timeout(ely_mail_engine::Stage::WaitingForGreeting)), "{err}");
+    let err = Smtp::connect(
+        &server,
+        &login(Secret::Password("pw".into())),
+        &certs.trusted,
+    )
+    .await
+    .err()
+    .unwrap();
+    assert!(
+        matches!(
+            err,
+            Error::Timeout(ely_mail_engine::Stage::WaitingForGreeting)
+        ),
+        "{err}"
+    );
     script.abort();
 }
 
 #[tokio::test]
 async fn implicit_tls_against_starttls_fails_the_handshake() {
     let certs = certs();
-    let (mut server, script) = serve(&certs, Security::StartTls, vec![send("220 mx ready\n"), Step::Hang]).await;
+    let (mut server, script) = serve(
+        &certs,
+        Security::StartTls,
+        vec![send("220 mx ready\n"), Step::Hang],
+    )
+    .await;
     server.security = Security::Tls;
-    let err = Smtp::connect(&server, &login(Secret::Password("pw".into())), &certs.trusted).await.err().unwrap();
+    let err = Smtp::connect(
+        &server,
+        &login(Secret::Password("pw".into())),
+        &certs.trusted,
+    )
+    .await
+    .err()
+    .unwrap();
     assert!(matches!(err, Error::Tls(_)), "{err}");
     script.abort();
 }
@@ -105,9 +150,15 @@ fn token_session(rest: Vec<Step>) -> Vec<Step> {
 async fn send_one(rest: Vec<Step>) -> Error {
     let certs = certs();
     let (server, script) = serve(&certs, Security::Tls, token_session(rest)).await;
-    let mut smtp = Smtp::connect(&server, &login(Secret::Token("tok".into())), &certs.trusted).await.unwrap();
+    let mut smtp = Smtp::connect(&server, &login(Secret::Token("tok".into())), &certs.trusted)
+        .await
+        .unwrap();
     let to = ["bo@example.com".to_owned()];
-    let err = smtp.send("ann@example.com", &to, b"Subject: Hi\r\n\r\nHello\r\n").await.err().unwrap();
+    let err = smtp
+        .send("ann@example.com", &to, b"Subject: Hi\r\n\r\nHello\r\n")
+        .await
+        .err()
+        .unwrap();
     script.await.unwrap().unwrap();
     err
 }
@@ -115,7 +166,10 @@ async fn send_one(rest: Vec<Step>) -> Error {
 #[tokio::test]
 async fn a_connection_closed_at_mail_from_is_closed_and_retried() {
     let err = send_one(vec![expect("MAIL FROM:<ann@example.com>")]).await;
-    assert!(matches!(err, Error::Closed(ely_mail_engine::Stage::Sending)), "{err}");
+    assert!(
+        matches!(err, Error::Closed(ely_mail_engine::Stage::Sending)),
+        "{err}"
+    );
 }
 
 #[tokio::test]

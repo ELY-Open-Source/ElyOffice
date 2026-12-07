@@ -10,7 +10,11 @@ use crate::deck::Deck;
 struct Host(Entity<LokView>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
         gpui::div().size_full().child(self.0.clone())
     }
@@ -19,14 +23,23 @@ impl gpui::Render for Host {
 /// The current slide once every turn landed.
 fn current(shown: &mut VisualTestContext, deck: &Entity<Deck>) -> usize {
     quiet(shown, deck);
-    shown.update(|_, app| deck.read(app).active_tab().map(|tab| tab.extra.slides.current).expect("a tab"))
+    shown.update(|_, app| {
+        deck.read(app)
+            .active_tab()
+            .map(|tab| tab.extra.slides.current)
+            .expect("a tab")
+    })
 }
 
 /// Whole notches, in this platform's lines.
 fn wheel(shown: &mut VisualTestContext, notches: f32) {
     let middle = shown.update(|window, _| window.viewport_size()).center();
     let delta = ScrollDelta::Lines(point(0.0, notches * ely_lok::notch()));
-    shown.simulate_event(ScrollEvent { position: middle, delta, ..Default::default() });
+    shown.simulate_event(ScrollEvent {
+        position: middle,
+        delta,
+        ..Default::default()
+    });
 }
 
 #[test]
@@ -37,7 +50,9 @@ fn the_wheel_up_down_and_page_keys_turn_slides() {
         return eprintln!("SKIP: no LOK build");
     };
     for n in 2..=3 {
-        update(&mut cx, &deck, |deck, cx| deck.object_command("slide.insert", &[], cx));
+        update(&mut cx, &deck, |deck, cx| {
+            deck.object_command("slide.insert", &[], cx)
+        });
         settle(&cx, |app| counts(app, &deck).0 == n);
     }
     let view = cx.update(|app| deck.read(app).active_tab().expect("a tab").view.clone());
@@ -47,7 +62,11 @@ fn the_wheel_up_down_and_page_keys_turn_slides() {
     shown.run_until_parked();
     assert_eq!(current(&mut shown, &deck), 0);
     wheel(&mut shown, -2.0);
-    assert_eq!(current(&mut shown, &deck), 2, "two notches in one event turn two");
+    assert_eq!(
+        current(&mut shown, &deck),
+        2,
+        "two notches in one event turn two"
+    );
     wheel(&mut shown, 1.0);
     wheel(&mut shown, 1.0);
     assert_eq!(current(&mut shown, &deck), 0, "rapid notches each turn");
@@ -64,17 +83,31 @@ fn the_wheel_up_down_and_page_keys_turn_slides() {
     shown.simulate_keystrokes("up");
     assert_eq!(current(&mut shown, &deck), 1, "Up turns back");
     shown.simulate_keystrokes("pagedown");
-    assert_eq!(current(&mut shown, &deck), 2, "Page Down turns, as in PowerPoint");
+    assert_eq!(
+        current(&mut shown, &deck),
+        2,
+        "Page Down turns, as in PowerPoint"
+    );
     shown.simulate_keystrokes("pageup");
     assert_eq!(current(&mut shown, &deck), 1, "Page Up turns back");
     wheel(&mut shown, 1.0);
     assert_eq!(current(&mut shown, &deck), 0, "the wheel turns up");
     // Down queued behind Tab moves the object Tab picks.
     shown.simulate_keystrokes("tab down");
-    assert_eq!(current(&mut shown, &deck), 0, "Down after Tab moves, not turns");
-    assert!(shown.update(|_, app| selection(app, &deck)).is_some(), "Tab picked an object");
+    assert_eq!(
+        current(&mut shown, &deck),
+        0,
+        "Down after Tab moves, not turns"
+    );
+    assert!(
+        shown.update(|_, app| selection(app, &deck)).is_some(),
+        "Tab picked an object"
+    );
     // A turn lands before the keys queued after it.
     shown.simulate_keystrokes("escape down tab down");
     assert_eq!(current(&mut shown, &deck), 1, "Down turns, then moves");
-    assert!(shown.update(|_, app| selection(app, &deck)).is_some(), "Tab picked on the new slide");
+    assert!(
+        shown.update(|_, app| selection(app, &deck)).is_some(),
+        "Tab picked on the new slide"
+    );
 }

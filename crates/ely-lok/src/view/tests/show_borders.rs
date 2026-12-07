@@ -10,8 +10,12 @@ type Place = fn(&Table) -> i32;
 fn table_in(view: &mut LokView, (columns, rows): (&str, &str)) -> Table {
     let doc = view.doc.clone();
     let mut worker = view.worker.lock().expect("the worker lock");
-    worker.run(&doc, "table.insert", &[columns, rows]).expect("a table");
-    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| seen.table.is_some());
+    worker
+        .run(&doc, "table.insert", &[columns, rows])
+        .expect("a table");
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        seen.table.is_some()
+    });
     assert!(seen.faults.is_empty(), "{:?}", seen.faults);
     let table = seen.table.expect("the selected table");
     view.doc = worker.now(&doc).expect("the revision");
@@ -24,7 +28,9 @@ fn table_in(view: &mut LokView, (columns, rows): (&str, &str)) -> Table {
 fn moved(view: &mut LokView, place: Place, from: i32) -> Table {
     let mut worker = view.worker.lock().expect("the worker lock");
     let seen = poll_until(&mut worker, &view.doc, &Events::default(), HANG, |seen| {
-        seen.table.as_ref().is_some_and(|table| place(table) != from)
+        seen.table
+            .as_ref()
+            .is_some_and(|table| place(table) != from)
     });
     let table = seen.table.expect("still the table");
     view.doc = worker.now(&view.doc).expect("the revision");
@@ -34,7 +40,12 @@ fn moved(view: &mut LokView, place: Place, from: i32) -> Table {
 }
 
 /// The last drag's place: before, guide, landed, undone.
-fn drag(size: (&str, &str), place: Place, upright: bool, bys: &[Point<Pixels>]) -> Option<[i32; 4]> {
+fn drag(
+    size: (&str, &str),
+    place: Place,
+    upright: bool,
+    bys: &[Point<Pixels>],
+) -> Option<[i32; 4]> {
     let install = crate::client::tests::install()?;
     let cx = TestAppContext::single();
     let (view, _) = cx.update(|app| live_view_of(app, &install, "deck.fodp", DECK));
@@ -63,7 +74,11 @@ fn drag(size: (&str, &str), place: Place, upright: bool, bys: &[Point<Pixels>]) 
     }
     let undone = cx.update(|app| {
         view.update(app, |view, _| {
-            view.worker.lock().expect("the worker lock").run(&view.doc, "edit.undo", &[]).expect("undoes");
+            view.worker
+                .lock()
+                .expect("the worker lock")
+                .run(&view.doc, "edit.undo", &[])
+                .expect("undoes");
             place(&moved(view, place, last[2]))
         })
     });
@@ -73,8 +88,14 @@ fn drag(size: (&str, &str), place: Place, upright: bool, bys: &[Point<Pixels>]) 
 /// Lands at its guide; one undo puts it back.
 #[track_caller]
 fn lands([before, guide, landed, undone]: [i32; 4]) {
-    assert!((landed - guide).abs() <= 2, "{before} to the guide {guide}, landed {landed}");
-    assert!((undone - before).abs() <= 1, "one undo: {undone} vs {before}");
+    assert!(
+        (landed - guide).abs() <= 2,
+        "{before} to the guide {guide}, landed {landed}"
+    );
+    assert!(
+        (undone - before).abs() <= 1,
+        "one undo: {undone} vs {before}"
+    );
 }
 
 #[test]
@@ -110,10 +131,21 @@ fn a_one_row_bottom_grows() {
 #[test]
 fn a_grown_bottom_stops_at_the_last_rows_minimum() {
     let place: Place = |t| t.rows.offset + t.rows.right;
-    let Some(moved) = drag(("2", "2"), place, false, &[gpui::point(px(0.0), px(60.0)), gpui::point(px(0.0), px(-200.0))]) else {
+    let Some(moved) = drag(
+        ("2", "2"),
+        place,
+        false,
+        &[
+            gpui::point(px(0.0), px(60.0)),
+            gpui::point(px(0.0), px(-200.0)),
+        ],
+    ) else {
         return eprintln!("SKIP: no pinned LOK build");
     };
-    assert!(moved[1] < moved[0] && moved[1] > moved[0] - 3000, "the guide stops at the minimum: {moved:?}");
+    assert!(
+        moved[1] < moved[0] && moved[1] > moved[0] - 3000,
+        "the guide stops at the minimum: {moved:?}"
+    );
     lands(moved);
 }
 
@@ -123,7 +155,10 @@ fn a_one_column_right_edge_stops_at_the_columns_minimum() {
     let Some(moved) = drag(("1", "2"), place, true, &[gpui::point(px(-600.0), px(0.0))]) else {
         return eprintln!("SKIP: no pinned LOK build");
     };
-    assert!(moved[1] > moved[0] - 9000, "the guide stops at the minimum: {moved:?}");
+    assert!(
+        moved[1] > moved[0] - 9000,
+        "the guide stops at the minimum: {moved:?}"
+    );
     lands(moved);
 }
 
@@ -155,7 +190,11 @@ fn a_still_press_beside_a_minimum_column_sends_nothing() {
     let sent = cx.update(|app| {
         view.update(app, |view, cx| {
             let line = table.columns.inner[0];
-            assert_eq!(i64::from(line.position), line.max, "the right column is at its minimum");
+            assert_eq!(
+                i64::from(line.position),
+                line.max,
+                "the right column is at its minimum"
+            );
             let on = view.window_point((table.columns.offset + line.position, quarter(&table)));
             let sent = view.sent();
             assert!(view.hold_border(on));
@@ -166,5 +205,9 @@ fn a_still_press_beside_a_minimum_column_sends_nothing() {
     for _ in 0..80 {
         cx.executor().tick();
     }
-    assert_eq!(cx.update(|app| view.read(app).sent()), sent, "a still press sends no command");
+    assert_eq!(
+        cx.update(|app| view.read(app).sent()),
+        sent,
+        "a still press sends no command"
+    );
 }

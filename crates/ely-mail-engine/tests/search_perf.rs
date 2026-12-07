@@ -1,6 +1,5 @@
 //! PERF-06 (`--release --ignored`, ELY_MAILS); ELY_SEED seeds frame timing.
 
-
 use std::time::Instant;
 
 use ely_mail_engine::{Fetched, Field, Key, MailboxId, Role, Search, Store};
@@ -11,8 +10,21 @@ const LATIN: &[&str] = &[
     "quarter", "release",
 ];
 const HAN: &[&str] = &[
-    "会议", "报告", "预算", "项目", "发票", "合同", "客户", "设计", "计划", "通知", "季度",
-    "团队", "办公室", "出差", "审核",
+    "会议",
+    "报告",
+    "预算",
+    "项目",
+    "发票",
+    "合同",
+    "客户",
+    "设计",
+    "计划",
+    "通知",
+    "季度",
+    "团队",
+    "办公室",
+    "出差",
+    "审核",
 ];
 
 /// A fixed sequence, the same on every run.
@@ -20,7 +32,10 @@ struct Seq(u64);
 
 impl Seq {
     fn next(&mut self, below: usize) -> usize {
-        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
         ((self.0 >> 33) % below as u64) as usize
     }
 }
@@ -56,7 +71,9 @@ fn fill(store: &mut Store, inbox: MailboxId, count: u32) {
             uidvalidity: 1,
             uid,
         };
-        store.put(inbox, &key, &[], Fetched::Whole(bytes.as_bytes())).unwrap();
+        store
+            .put(inbox, &key, &[], Fetched::Whole(bytes.as_bytes()))
+            .unwrap();
     }
 }
 
@@ -66,7 +83,9 @@ fn a_hundred_thousand_messages_search_within_a_second() {
     let count: u32 = std::env::var("ELY_MAILS").map_or(100_000, |n| n.parse().unwrap());
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(dir.path()).unwrap();
-    let id = store.add_account(&fake::account("ann@example.com")).unwrap();
+    let id = store
+        .add_account(&fake::account("ann@example.com"))
+        .unwrap();
     let [inbox] = store
         .set_folders(id, &[("INBOX", Some(Role::Inbox))])
         .unwrap()
@@ -100,7 +119,10 @@ fn a_hundred_thousand_messages_search_within_a_second() {
             times.push(at.elapsed().as_secs_f64());
         }
         times.sort_by(f64::total_cmp);
-        eprintln!("perf: {name:12} {matched:6} found, median {:.3} s, max {:.3} s", times[2], times[4]);
+        eprintln!(
+            "perf: {name:12} {matched:6} found, median {:.3} s, max {:.3} s",
+            times[2], times[4]
+        );
         worst = worst.max(times[4]);
     }
     assert!(worst < 1.0, "a search took {worst:.3} s");
@@ -115,7 +137,9 @@ fn seeds_a_data_root_for_frame_timing() {
     let count: u32 = std::env::var("ELY_MAILS").map_or(20_000, |n| n.parse().unwrap());
     let mut store = Store::open(&std::path::Path::new(&root).join("ely-mail")).unwrap();
     // Nothing listens on its ports: syncs fail at once.
-    let id = store.add_account(&fake::account("bench@example.com")).unwrap();
+    let id = store
+        .add_account(&fake::account("bench@example.com"))
+        .unwrap();
     let [inbox] = store
         .set_folders(id, &[("INBOX", Some(Role::Inbox))])
         .unwrap()

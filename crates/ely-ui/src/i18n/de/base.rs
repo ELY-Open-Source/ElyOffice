@@ -3,17 +3,35 @@
 pub(super) const DE: &[(&str, &str)] = &[
     ("menu.app.quit", "{app} beenden"),
     ("tray.open", "{app} öffnen"),
-    ("updates.failed", "Die Aktualisierung wurde nicht abgeschlossen: {error}"),
+    (
+        "updates.failed",
+        "Die Aktualisierung wurde nicht abgeschlossen: {error}",
+    ),
     ("updates.latest", "{app} {version} ist die neueste Version."),
     ("menu.app.updates", "Nach Updates suchen…"),
-    ("updates.package", "{app} {version} ist erschienen. Laden Sie das Paket von der Release-Seite herunter und führen Sie dann aus: {command}"),
+    (
+        "updates.package",
+        "{app} {version} ist erschienen. Laden Sie das Paket von der Release-Seite herunter und führen Sie dann aus: {command}",
+    ),
     ("updates.button", "Update verfügbar"),
-    ("updates.close", "Schließen Sie zuerst {apps}. Die Aktualisierung ersetzt alle Ely-Apps."),
-    ("updates.nix", "Ely Office {version} ist erschienen. Nix hat es installiert: Aktualisieren Sie den Flake, der es bereitstellt."),
+    (
+        "updates.close",
+        "Schließen Sie zuerst {apps}. Die Aktualisierung ersetzt alle Ely-Apps.",
+    ),
+    (
+        "updates.nix",
+        "Ely Office {version} ist erschienen. Nix hat es installiert: Aktualisieren Sie den Flake, der es bereitstellt.",
+    ),
     ("menu.app.switch", "Ely-App öffnen"),
     ("toast.open", "Öffnen"),
-    ("toast.open_failed", "Die Datei wurde nicht geöffnet: {error}"),
-    ("menu.app.switch_failed", "{app} wurde nicht geöffnet: {error}"),
+    (
+        "toast.open_failed",
+        "Die Datei wurde nicht geöffnet: {error}",
+    ),
+    (
+        "menu.app.switch_failed",
+        "{app} wurde nicht geöffnet: {error}",
+    ),
     ("menu.file", "Datei"),
     ("menu.edit", "Bearbeiten"),
     ("menu.view", "Ansicht"),
@@ -51,9 +69,15 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("gallery.rename.submit", "Umbenennen"),
     ("gallery.rename.empty", "Eine Seite braucht einen Namen"),
     ("gallery.rename.placeholder", "Seitenname"),
-    ("gallery.rename.failed", "Der Datenträger ist voll; der Name wurde nicht gespeichert"),
+    (
+        "gallery.rename.failed",
+        "Der Datenträger ist voll; der Name wurde nicht gespeichert",
+    ),
     ("gallery.delete.title", "{title} löschen?"),
-    ("gallery.delete.message", "{title} und sein Inhalt werden endgültig gelöscht."),
+    (
+        "gallery.delete.message",
+        "{title} und sein Inhalt werden endgültig gelöscht.",
+    ),
     ("gallery.delete.confirm", "Seite löschen"),
     ("error.no_documents", "es gibt keinen Ordner „Dokumente“"),
     ("error.no_home", "es gibt keinen Benutzerordner"),
@@ -61,8 +85,14 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("error.closed", "das Dokument wurde geschlossen"),
     ("error.open_there", "dort ist ein Dokument geöffnet"),
     ("error.no_pixels", "das Bild hat keine Pixel"),
-    ("error.then", "{error}; auch das Entfernen der bereits geschriebenen Dateien ist fehlgeschlagen: {left}"),
-    ("error.no_key", "der Wiederherstellungsschlüssel ist nicht im Schlüsselspeicher"),
+    (
+        "error.then",
+        "{error}; auch das Entfernen der bereits geschriebenen Dateien ist fehlgeschlagen: {left}",
+    ),
+    (
+        "error.no_key",
+        "der Wiederherstellungsschlüssel ist nicht im Schlüsselspeicher",
+    ),
     ("error.not_installed", "{app} ist nicht installiert"),
     ("pick.title", "Wählen Sie eine App zum Öffnen."),
 ];

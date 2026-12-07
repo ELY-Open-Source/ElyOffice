@@ -17,6 +17,9 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Correo nuevo cuyo campo {field} contiene «{words}»: {action}",
     ),
     ("mail.rules.unsaved", "No se guardó la regla: {error}"),
-    ("mail.rules.unread", "No se pudieron leer las reglas: {error}"),
+    (
+        "mail.rules.unread",
+        "No se pudieron leer las reglas: {error}",
+    ),
     ("mail.rules.refused", "Una regla no pudo actuar: {error}"),
 ];

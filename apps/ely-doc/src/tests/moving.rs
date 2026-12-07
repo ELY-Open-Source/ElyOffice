@@ -50,21 +50,49 @@ fn wait(cx: &mut TestAppContext, done: impl Fn(&gpui::App) -> bool) {
         if cx.update(|app| done(app)) {
             return;
         }
-        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(20));
     }
     let kept = ely_ui::logs::kept();
-    let tail: Vec<_> = kept.iter().filter(|line| ["leaves", "arrives", "stays", "it closes", "is gone", "no window"].iter().any(|word| line.contains(word))).collect();
-    let tail = tail[tail.len().saturating_sub(12)..].iter().map(|line| line.as_str()).collect::<Vec<_>>();
-    panic!("the windows never showed it; the log ends:\n{}", tail.join("\n"));
+    let tail: Vec<_> = kept
+        .iter()
+        .filter(|line| {
+            [
+                "leaves",
+                "arrives",
+                "stays",
+                "it closes",
+                "is gone",
+                "no window",
+            ]
+            .iter()
+            .any(|word| line.contains(word))
+        })
+        .collect();
+    let tail = tail[tail.len().saturating_sub(12)..]
+        .iter()
+        .map(|line| line.as_str())
+        .collect::<Vec<_>>();
+    panic!(
+        "the windows never showed it; the log ends:\n{}",
+        tail.join("\n")
+    );
 }
 
 /// A blank document in `home`, its tab id.
 fn opened(cx: &mut TestAppContext, docs: &Entity<Docs>, home: AnyWindowHandle) -> u64 {
     let before = cx.update(|app| docs.read(app).core.tabs.len());
-    home.update(cx, |_, _, app| docs.update(app, |docs, cx| docs.new_from(Template::Blank, cx))).expect("home is open");
+    home.update(cx, |_, _, app| {
+        docs.update(app, |docs, cx| docs.new_from(Template::Blank, cx))
+    })
+    .expect("home is open");
     wait(cx, |app| docs.read(app).core.tabs.len() > before);
     let id = cx.update(|app| docs.read(app).core.tabs.last().expect("a tab").id);
-    wait(cx, |app| docs.read(app).tab(id).is_some_and(|tab| tab.view.read(app).settled()));
+    wait(cx, |app| {
+        docs.read(app)
+            .tab(id)
+            .is_some_and(|tab| tab.view.read(app).settled())
+    });
     id
 }
 
@@ -81,7 +109,9 @@ fn an_edited_document_moves_and_keeps_its_undo() {
     let doc = cx.update(|app| docs.read(app).tab(id).expect("the tab").doc.clone());
     cx.update(|app| ely_office::moving::to_new_window(docs.clone(), id, app));
     wait(&mut cx, |app| docs.read(app).tab(id).is_none());
-    let other = cx.update(|app| crate::window::front(None, app)).expect("a front window");
+    let other = cx
+        .update(|app| crate::window::front(None, app))
+        .expect("a front window");
     assert_ne!(other, docs, "a new window is in front");
     cx.update(|app| {
         let tab = other.read(app).tab(id).expect("the moved tab");
@@ -90,9 +120,16 @@ fn an_edited_document_moves_and_keeps_its_undo() {
         assert_eq!(other.read(app).core.tabs.len(), 1, "no blank added");
     });
     other.update(&mut cx, |other, cx| other.run_active("edit.undo", &[], cx));
-    wait(&mut cx, |app| other.read(app).tab(id).is_some_and(|tab| ely_office::undo_able(tab.view.read(app)).1));
+    wait(&mut cx, |app| {
+        other
+            .read(app)
+            .tab(id)
+            .is_some_and(|tab| ely_office::undo_able(tab.view.read(app)).1)
+    });
     // The last tab leaves: its window closes.
-    let last = cx.update(|app| docs.read(app).core.active()).expect("the other tab");
+    let last = cx
+        .update(|app| docs.read(app).core.active())
+        .expect("the other tab");
     cx.update(|app| ely_office::moving::to_new_window(docs.clone(), last, app));
     wait(&mut cx, |app| !app.windows().contains(&home));
 }
@@ -106,16 +143,31 @@ fn an_export_panel_keeps_its_tab() {
     };
     let id = opened(&mut cx, &docs, home);
     docs.update(&mut cx, |docs, cx| {
-        docs.dialog = Some(crate::actions::Dialog::Output { tab: id, print: false, format: Default::default(), all: true, pdf: Default::default() });
-        assert_eq!(docs.move_out(id, cx).err(), Some("office.move.dialog"), "its dialog is open");
+        docs.dialog = Some(crate::actions::Dialog::Output {
+            tab: id,
+            print: false,
+            format: Default::default(),
+            all: true,
+            pdf: Default::default(),
+        });
+        assert_eq!(
+            docs.move_out(id, cx).err(),
+            Some("office.move.dialog"),
+            "its dialog is open"
+        );
         docs.output(cx);
     });
     assert!(cx.did_prompt_for_new_path(), "the export panel is open");
     let stays = docs.update(&mut cx, |docs, cx| docs.move_out(id, cx).err());
     assert_eq!(stays, Some("office.move.busy"), "the export lands here");
     cx.simulate_new_path_selection(|_| None);
-    wait(&mut cx, |app| std::rc::Rc::strong_count(&docs.read(app).tab(id).expect("the tab").busy) == 1);
-    assert!(docs.update(&mut cx, |docs, cx| docs.move_out(id, cx).is_ok()), "then it may move");
+    wait(&mut cx, |app| {
+        std::rc::Rc::strong_count(&docs.read(app).tab(id).expect("the tab").busy) == 1
+    });
+    assert!(
+        docs.update(&mut cx, |docs, cx| docs.move_out(id, cx).is_ok()),
+        "then it may move"
+    );
 }
 
 #[test]
@@ -134,11 +186,21 @@ fn a_word_count_in_flight_follows_its_tab() {
             let extra = &mut docs.tab_mut(id).expect("the tab").extra;
             (extra.counted, extra.counts) = (None, None);
             docs.count(id, &view, cx);
-            assert!(docs.tab(id).expect("the tab").extra.counting, "the count is asked");
+            assert!(
+                docs.tab(id).expect("the tab").extra.counting,
+                "the count is asked"
+            );
         });
         ely_office::moving::to_new_window(docs.clone(), id, app);
     });
     wait(&mut cx, |app| docs.read(app).tab(id).is_none());
-    let other = cx.update(|app| crate::window::front(None, app)).expect("a front window");
-    wait(&mut cx, |app| other.read(app).tab(id).is_some_and(|tab| !tab.extra.counting && tab.extra.counts.is_some()));
+    let other = cx
+        .update(|app| crate::window::front(None, app))
+        .expect("a front window");
+    wait(&mut cx, |app| {
+        other
+            .read(app)
+            .tab(id)
+            .is_some_and(|tab| !tab.extra.counting && tab.extra.counts.is_some())
+    });
 }

@@ -16,16 +16,27 @@ fn a_french_excel_csv_opens_in_its_code_page() {
     std::fs::write(&path, b"Plat;Prix\nCr\xe8me br\xfbl\xe9e;4,5\n").expect("writes");
     cx.update(|app| ely_gpui_component::i18n::I18n::set_locale("fr-FR", app));
     update(&mut cx, &book, |book, cx| book.ask_import(path.clone(), cx));
-    asked(&cx, &book, |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading));
+    asked(
+        &cx,
+        &book,
+        |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading),
+    );
     cx.update(|app| match book.read(app).dialog.as_ref() {
         Some(Dialog::Import(pending)) => {
-            assert_eq!(pending.how.encoding, ely_lok::sheet::csv::Encoding::Windows1252);
+            assert_eq!(
+                pending.how.encoding,
+                ely_lok::sheet::csv::Encoding::Windows1252
+            );
             assert_eq!(pending.how.separator, ';');
         }
         _ => unreachable!("an import dialog"),
     });
     update(&mut cx, &book, |book, cx| book.import_asked(cx));
-    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.name == "menu.csv"));
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "menu.csv")
+    });
     assert_eq!(cells(&mut cx, &book, "A2"), "Crème brûlée");
 }
 
@@ -42,16 +53,27 @@ fn a_german_excel_csv_opens_in_its_code_page() {
     std::fs::write(&path, b"Ort;Preis\nGr\xfc\xdfe aus K\xf6ln;4,5\n").expect("writes");
     cx.update(|app| ely_gpui_component::i18n::I18n::set_locale("de-DE", app));
     update(&mut cx, &book, |book, cx| book.ask_import(path.clone(), cx));
-    asked(&cx, &book, |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading));
+    asked(
+        &cx,
+        &book,
+        |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading),
+    );
     cx.update(|app| match book.read(app).dialog.as_ref() {
         Some(Dialog::Import(pending)) => {
-            assert_eq!(pending.how.encoding, ely_lok::sheet::csv::Encoding::Windows1252);
+            assert_eq!(
+                pending.how.encoding,
+                ely_lok::sheet::csv::Encoding::Windows1252
+            );
             assert_eq!(pending.how.separator, ';');
         }
         _ => unreachable!("an import dialog"),
     });
     update(&mut cx, &book, |book, cx| book.import_asked(cx));
-    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.name == "orte.csv"));
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "orte.csv")
+    });
     assert_eq!(cells(&mut cx, &book, "A2"), "Grüße aus Köln");
 }
 
@@ -106,10 +128,20 @@ fn a_korean_windows_csv_imports_beyond_euc_kr() {
     };
     let path = dir.path().join("ko.csv");
     // 똠방각하 in Windows-949; 똠 is outside EUC-KR.
-    std::fs::write(&path, [0x8C, 0x63, 0xB9, 0xE6, 0xB0, 0xA2, 0xC7, 0xCF, b',', b'1', b'\n']).expect("writes");
+    std::fs::write(
+        &path,
+        [
+            0x8C, 0x63, 0xB9, 0xE6, 0xB0, 0xA2, 0xC7, 0xCF, b',', b'1', b'\n',
+        ],
+    )
+    .expect("writes");
     cx.update(|app| I18n::set_locale("ko-KR", app));
     update(&mut cx, &book, |book, cx| book.ask_import(path.clone(), cx));
-    asked(&cx, &book, |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading));
+    asked(
+        &cx,
+        &book,
+        |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading),
+    );
     cx.update(|app| match book.read(app).dialog.as_ref() {
         Some(Dialog::Import(pending)) => {
             assert_eq!(pending.how.encoding, Encoding::Windows949);
@@ -118,6 +150,14 @@ fn a_korean_windows_csv_imports_beyond_euc_kr() {
         _ => unreachable!("an import dialog"),
     });
     update(&mut cx, &book, |book, cx| book.import_asked(cx));
-    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.name == "ko.csv"));
-    assert_eq!(cells(&mut cx, &book, "A1"), "똠방각하", "the kernel reads Windows-949");
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "ko.csv")
+    });
+    assert_eq!(
+        cells(&mut cx, &book, "A1"),
+        "똠방각하",
+        "the kernel reads Windows-949"
+    );
 }

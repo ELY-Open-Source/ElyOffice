@@ -33,19 +33,35 @@ fn fading_first(cx: &mut TestAppContext, deck: &Entity<Deck>) {
         let tab = deck.read(app).active_tab();
         tab.is_some_and(|t| t.extra.slides.current == 0 && t.extra.objects.is_some())
     });
-    act(cx, deck, ("draw.shape", &["rectangle", "true"]), |o| o.objects.len() == 3);
-    act(cx, deck, ("object.select", &["2", "false"]), |o| o.selection.is_some());
+    act(cx, deck, ("draw.shape", &["rectangle", "true"]), |o| {
+        o.objects.len() == 3
+    });
+    act(cx, deck, ("object.select", &["2", "false"]), |o| {
+        o.selection.is_some()
+    });
     let add = serde_json::json!({ "preset": "ooo-entrance-fade-in" }).to_string();
-    update(cx, deck, |deck, cx| deck.design_command("animation.add", &[&add], cx));
+    update(cx, deck, |deck, cx| {
+        deck.design_command("animation.add", &[&add], cx)
+    });
     let effects = |app: &gpui::App| {
         let tab = deck.read(app).active_tab();
-        tab.and_then(|t| t.extra.motion.clone()).map(|(_, e)| e).unwrap_or_default()
+        tab.and_then(|t| t.extra.motion.clone())
+            .map(|(_, e)| e)
+            .unwrap_or_default()
     };
     settle(cx, |app| effects(app).len() == 1);
     update(cx, deck, |deck, cx| {
-        deck.send_effect(0, serde_json::json!({ "start": "with", "duration": 10.0 }), cx)
+        deck.send_effect(
+            0,
+            serde_json::json!({ "start": "with", "duration": 10.0 }),
+            cx,
+        )
     });
-    settle(cx, |app| effects(app).first().is_some_and(|e| e.start == "with" && e.duration == 10.0));
+    settle(cx, |app| {
+        effects(app)
+            .first()
+            .is_some_and(|e| e.start == "with" && e.duration == 10.0)
+    });
 }
 
 #[test]
@@ -60,13 +76,19 @@ fn back_shows_a_slide_fully_built_even_without_clicks() {
     fading_first(&mut cx, &deck);
     let show = started(&mut cx, &deck);
     typed(&mut cx, &show, "right left");
-    assert_eq!(place(&mut cx, &show), steps::Place::Slide { part: 0, clicks: 0 });
+    assert_eq!(
+        place(&mut cx, &show),
+        steps::Place::Slide { part: 0, clicks: 0 }
+    );
     let (look, moving) = cx.update(|app| {
         let show = show.read(app);
         let effect = &show.slides[0].effects[0];
         let runs = steps::runs(&show.slides[0].effects, &show.clicks);
         let t = show.entered.elapsed().as_secs_f64();
-        (object_look(&runs, &effect.hash, false, t, 0.5), show.moving())
+        (
+            object_look(&runs, &effect.hash, false, t, 0.5),
+            show.moving(),
+        )
     });
     assert_eq!((look, moving), (Look::SHOWN, false), "nothing replays");
 }
@@ -100,7 +122,10 @@ fn a_slide_starts_its_clock_when_its_layers_come() {
         (show.waiting, show.entered.elapsed())
     });
     assert!(!waiting);
-    assert!(since < Duration::from_millis(300), "the clock began late: {since:?}");
+    assert!(
+        since < Duration::from_millis(300),
+        "the clock began late: {since:?}"
+    );
 }
 
 #[test]
@@ -113,10 +138,13 @@ fn a_finished_transition_lets_the_left_slide_go() {
     };
     three_slides(&mut cx, &deck);
     let fade = r#"{"preset":"fade-smoothly","duration":0.1,"advance":"click","time":0,"all":true}"#;
-    update(&mut cx, &deck, |deck, cx| deck.design_command("slide.transition", &[fade], cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.design_command("slide.transition", &[fade], cx)
+    });
     settle(&cx, |app| {
         let tab = deck.read(app).active_tab();
-        tab.and_then(|t| t.extra.motion.as_ref()).is_some_and(|(t, _)| t.duration == 0.1)
+        tab.and_then(|t| t.extra.motion.as_ref())
+            .is_some_and(|(t, _)| t.duration == 0.1)
     });
     let show = started(&mut cx, &deck);
     typed(&mut cx, &show, "right");

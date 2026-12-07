@@ -8,13 +8,20 @@ use ely_gpui_component::{
 };
 use ely_office::{Closing as _, Tabs as _};
 use ely_pdf_engine::Properties;
-use gpui::{AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div};
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
+    SharedString, Styled as _, Window, div,
+};
 
 use crate::viewer::Viewer;
 
 /// The keys a person may change, with their label keys.
-const EDITABLE: [(&str, &str); 4] =
-    [("Title", "pdf.props.title"), ("Author", "pdf.props.author"), ("Subject", "pdf.props.subject"), ("Keywords", "pdf.props.keywords")];
+const EDITABLE: [(&str, &str); 4] = [
+    ("Title", "pdf.props.title"),
+    ("Author", "pdf.props.author"),
+    ("Subject", "pdf.props.subject"),
+    ("Keywords", "pdf.props.keywords"),
+];
 
 /// The properties as read, and their fields.
 pub struct Props {
@@ -30,12 +37,21 @@ pub fn date(raw: &str) -> String {
     if digits.len() < 12 {
         return raw.to_string();
     }
-    let shown = format!("{}-{}-{} {}:{}", &digits[0..4], &digits[4..6], &digits[6..8], &digits[8..10], &digits[10..12]);
+    let shown = format!(
+        "{}-{}-{} {}:{}",
+        &digits[0..4],
+        &digits[4..6],
+        &digits[6..8],
+        &digits[8..10],
+        &digits[10..12]
+    );
     let zone = &body[digits.len()..];
     let hours: String = zone.chars().skip(1).filter(char::is_ascii_digit).collect();
     match zone.chars().next() {
         Some('Z') => format!("{shown} UTC"),
-        Some(sign @ ('+' | '-')) if hours.len() == 4 => format!("{shown} {sign}{}:{}", &hours[0..2], &hours[2..4]),
+        Some(sign @ ('+' | '-')) if hours.len() == 4 => {
+            format!("{shown} {sign}{}:{}", &hours[0..2], &hours[2..4])
+        }
         _ => shown,
     }
 }
@@ -86,14 +102,21 @@ impl Viewer {
             .map(|((key, _), field)| (*key, field.read(cx).text().to_string()))
             .filter(|(key, typed)| now(&read, key).unwrap_or_default() != *typed)
             .collect();
-        let Some(view) = self.tab(tab).map(|tab| tab.view.clone()).filter(|_| !changed.is_empty()) else {
+        let Some(view) = self
+            .tab(tab)
+            .map(|tab| tab.view.clone())
+            .filter(|_| !changed.is_empty())
+        else {
             return log::info!("pdf: the properties are as they were");
         };
         view.update(cx, |view, cx| {
             view.edit(
                 "pdf.doing.properties",
                 move |worker, doc| {
-                    let pairs: Vec<(&str, &str)> = changed.iter().map(|(key, value)| (*key, value.as_str())).collect();
+                    let pairs: Vec<(&str, &str)> = changed
+                        .iter()
+                        .map(|(key, value)| (*key, value.as_str()))
+                        .collect();
                     worker.set_properties(doc, &pairs)
                 },
                 cx,
@@ -131,11 +154,16 @@ impl Viewer {
             })
         };
         let go = label("pdf.text.apply");
-        let card = Card::new("pdf-props", label("pdf.props.heading"), dismiss).child(rows).action(ely_office::cancel(cx)).action(move |_| {
-            Button::new("pdf-props-go", go)
-                .variant(ButtonVariant::Primary)
-                .on_click(move |_, _, cx| this.update(cx, |viewer, cx| viewer.set_properties(cx)))
-        });
+        let card = Card::new("pdf-props", label("pdf.props.heading"), dismiss)
+            .child(rows)
+            .action(ely_office::cancel(cx))
+            .action(move |_| {
+                Button::new("pdf-props-go", go)
+                    .variant(ButtonVariant::Primary)
+                    .on_click(move |_, _, cx| {
+                        this.update(cx, |viewer, cx| viewer.set_properties(cx))
+                    })
+            });
         Some(card.into_any_element())
     }
 }
@@ -144,9 +172,20 @@ impl Viewer {
 mod tests {
     #[test]
     fn pdf_dates_read_as_day_and_minute() {
-        assert_eq!(super::date("D:20261006153000+08'00'"), "2026-10-06 15:30 +08:00");
+        assert_eq!(
+            super::date("D:20261006153000+08'00'"),
+            "2026-10-06 15:30 +08:00"
+        );
         assert_eq!(super::date("D:20261006225959Z"), "2026-10-06 22:59 UTC");
-        assert_eq!(super::date("D:202610061530"), "2026-10-06 15:30", "no zone given");
-        assert_eq!(super::date("yesterday"), "yesterday", "as written when not a date");
+        assert_eq!(
+            super::date("D:202610061530"),
+            "2026-10-06 15:30",
+            "no zone given"
+        );
+        assert_eq!(
+            super::date("yesterday"),
+            "yesterday",
+            "as written when not a date"
+        );
     }
 }

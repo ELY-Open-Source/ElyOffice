@@ -4,8 +4,8 @@ use std::{f32::consts::TAU, time::Duration};
 
 use ely_gpui_component::motion;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, Div, IntoElement as _, ParentElement as _, Pixels,
-    Styled as _, div, px, rgb,
+    Animation, AnimationExt as _, AnyElement, App, Div, IntoElement as _, ParentElement as _,
+    Pixels, Styled as _, div, px, rgb,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -48,10 +48,25 @@ pub fn over(ending: Ending, (w, h): (Pixels, Pixels), cx: &App) -> Option<AnyEle
         Ending::Balloons => ("show-timer-balloons", balloons),
     };
     // Clicks pass through: nothing here takes them.
-    let still = draw(div().absolute().top_0().left_0().w(w).h(h).overflow_hidden(), STILL, w, h);
+    let still = draw(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .w(w)
+            .h(h)
+            .overflow_hidden(),
+        STILL,
+        w,
+        h,
+    );
     // Fades in, then holds still.
     let come = Animation::new(motion::duration(motion::BASE, cx));
-    Some(still.with_animation(id, come, |still, t| still.opacity(t)).into_any_element())
+    Some(
+        still
+            .with_animation(id, come, |still, t| still.opacity(t))
+            .into_any_element(),
+    )
 }
 
 fn flash(cover: Div, t: f32, _: Pixels, _: Pixels) -> Div {
@@ -86,8 +101,17 @@ fn confetti(cover: Div, t: f32, w: Pixels, h: Pixels) -> Div {
         let sway = (down * TAU * 2.0 + n as f32).sin() * 0.015;
         // Strips seem to tumble as they widen and thin.
         let wide = size * (0.35 + 0.65 * (down * TAU * 3.0 + n as f32).cos().abs());
-        let piece = div().absolute().left(w * (share(n, ACROSS) + sway)).top((h + size * 2.0) * down - size);
-        Some(piece.w(wide).h(size).rounded(px(2.0)).bg(rgb(PARTY[n % PARTY.len()])))
+        let piece = div()
+            .absolute()
+            .left(w * (share(n, ACROSS) + sway))
+            .top((h + size * 2.0) * down - size);
+        Some(
+            piece
+                .w(wide)
+                .h(size)
+                .rounded(px(2.0))
+                .bg(rgb(PARTY[n % PARTY.len()])),
+        )
     }))
 }
 
@@ -99,10 +123,30 @@ fn balloons(cover: Div, t: f32, w: Pixels, h: Pixels) -> Div {
         let tall = wide + string;
         let sway = (up * TAU * 1.5 + n as f32).sin() * 0.012;
         let color = rgb(PARTY[n % PARTY.len()]);
-        let balloon = div().absolute().left(w * (share(n, ACROSS) * 0.94 + sway)).top(h - (h + tall) * up);
-        let shine = div().absolute().top(wide * 0.18).left(wide * 0.2).size(wide * 0.2).rounded_full();
-        let round = div().relative().size(wide).rounded_full().bg(color).child(shine.bg(rgb(0xffffff)).opacity(0.55));
-        Some(balloon.flex().flex_col().items_center().child(round).child(div().w(px(2.0)).h(string).bg(color)))
+        let balloon = div()
+            .absolute()
+            .left(w * (share(n, ACROSS) * 0.94 + sway))
+            .top(h - (h + tall) * up);
+        let shine = div()
+            .absolute()
+            .top(wide * 0.18)
+            .left(wide * 0.2)
+            .size(wide * 0.2)
+            .rounded_full();
+        let round = div()
+            .relative()
+            .size(wide)
+            .rounded_full()
+            .bg(color)
+            .child(shine.bg(rgb(0xffffff)).opacity(0.55));
+        Some(
+            balloon
+                .flex()
+                .flex_col()
+                .items_center()
+                .child(round)
+                .child(div().w(px(2.0)).h(string).bg(color)),
+        )
     }))
 }
 
@@ -112,9 +156,16 @@ mod tests {
 
     #[test]
     fn the_still_moment_shows_each_effect() {
-        let shown = |pieces, speed, late, passes| (0..pieces).filter(|&n| pass(n, STILL, speed, late, passes).is_some()).count();
+        let shown = |pieces, speed, late, passes| {
+            (0..pieces)
+                .filter(|&n| pass(n, STILL, speed, late, passes).is_some())
+                .count()
+        };
         assert!(shown(90, 4.0, 0.8, 3.0) > 45, "most confetti is in the air");
         assert!(shown(16, 2.4, 0.4, 2.0) > 8, "most balloons are rising");
-        assert!((STILL * FLASHES * TAU / 2.0).sin().abs() > 0.5, "the flash is lit");
+        assert!(
+            (STILL * FLASHES * TAU / 2.0).sin().abs() > 0.5,
+            "the flash is lit"
+        );
     }
 }

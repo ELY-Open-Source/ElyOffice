@@ -5,18 +5,25 @@ use std::io;
 use std::net::IpAddr;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use rustls::pki_types::ServerName;
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::TcpStream,
 };
-use rustls::pki_types::ServerName;
 use tokio_rustls::{TlsConnector, client::TlsStream};
 use ureq::{Proxy, ProxyProtocol, http::Uri};
 
 use crate::{Error, ProxyFault, Result, Stage};
 
 /// Proxy variables, read in curl's order.
-const NAMED: [&str; 6] = ["ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
+const NAMED: [&str; 6] = [
+    "ALL_PROXY",
+    "all_proxy",
+    "HTTPS_PROXY",
+    "https_proxy",
+    "HTTP_PROXY",
+    "http_proxy",
+];
 
 /// The system's own settings never take loopback.
 const LOOPBACK: [&str; 3] = ["localhost", "127.", "::1"];
@@ -50,7 +57,13 @@ fn current() -> Result<Option<Route>> {
     };
     let route = build(&named)?;
     let proxy = &route.proxy;
-    log::info!("net: the {:?} proxy {}:{} from {}", proxy.protocol(), proxy.host(), proxy.port(), named.from);
+    log::info!(
+        "net: the {:?} proxy {}:{} from {}",
+        proxy.protocol(),
+        proxy.host(),
+        proxy.port(),
+        named.from
+    );
     Ok(Some(route))
 }
 
@@ -60,9 +73,14 @@ pub(crate) fn for_host(host: &str) -> Result<Option<Route>> {
         return Ok(None);
     };
     let proxy = &route.proxy;
-    let uri: Uri = format!("http://{}/", authority(host, 1))
-        .parse()
-        .map_err(|err: ureq::http::uri::InvalidUri| Error::Proxy(ProxyFault::Host { host: host.into(), detail: err.to_string() }))?;
+    let uri: Uri = format!("http://{}/", authority(host, 1)).parse().map_err(
+        |err: ureq::http::uri::InvalidUri| {
+            Error::Proxy(ProxyFault::Host {
+                host: host.into(),
+                detail: err.to_string(),
+            })
+        },
+    )?;
     if proxy.is_no_proxy(&uri) {
         log::info!("net: {host} is bypassed; straight");
         return Ok(None);
@@ -73,7 +91,10 @@ pub(crate) fn for_host(host: &str) -> Result<Option<Route>> {
 /// A system setting that failed to read.
 #[cfg(any(windows, target_os = "macos", test))]
 fn unread(from: &str, detail: impl std::fmt::Display) -> Error {
-    Error::Proxy(ProxyFault::Unread { from: from.into(), detail: detail.to_string() })
+    Error::Proxy(ProxyFault::Unread {
+        from: from.into(),
+        detail: detail.to_string(),
+    })
 }
 
 #[cfg(any(windows, target_os = "macos", test))]
@@ -95,7 +116,9 @@ fn variable(names: &[&'static str]) -> Result<Option<(&'static str, String)>> {
             Ok(value) if !value.trim().is_empty() => return Ok(Some((name, value))),
             Ok(_) | Err(std::env::VarError::NotPresent) => {}
             Err(std::env::VarError::NotUnicode(_)) => {
-                return Err(Error::Proxy(ProxyFault::NotText { from: (*name).into() }));
+                return Err(Error::Proxy(ProxyFault::NotText {
+                    from: (*name).into(),
+                }));
             }
         }
     }
@@ -106,9 +129,21 @@ fn env() -> Result<Option<Named>> {
     let Some((from, address)) = variable(&NAMED)? else {
         return Ok(None);
     };
-    let skips = variable(&["NO_PROXY", "no_proxy"])?.map(|(_, list)| list).unwrap_or_default();
-    let skips = skips.split(',').map(str::trim).filter(|skip| !skip.is_empty()).map(str::to_owned).collect();
-    Ok(Some(Named { from, address, skips, system: false }))
+    let skips = variable(&["NO_PROXY", "no_proxy"])?
+        .map(|(_, list)| list)
+        .unwrap_or_default();
+    let skips = skips
+        .split(',')
+        .map(str::trim)
+        .filter(|skip| !skip.is_empty())
+        .map(str::to_owned)
+        .collect();
+    Ok(Some(Named {
+        from,
+        address,
+        skips,
+        system: false,
+    }))
 }
 
 /// The address without its login, for errors.
@@ -127,7 +162,8 @@ fn port_fits(address: &str) -> bool {
     let rest = rest.split('/').next().unwrap_or_default();
     let host = rest.rsplit_once('@').map_or(rest, |(_, host)| host);
     let tail = host.rfind(']').map_or(host, |end| &host[end + 1..]);
-    tail.rsplit_once(':').is_none_or(|(_, port)| port.parse::<u16>().is_ok())
+    tail.rsplit_once(':')
+        .is_none_or(|(_, port)| port.parse::<u16>().is_ok())
 }
 
 /// The login decoded once; a bad setting is an error.
@@ -137,20 +173,34 @@ fn build(named: &Named) -> Result<Route> {
         return Err(Error::Proxy(ProxyFault::Port { from, address }));
     }
     let unparsed = |err: ureq::Error| {
-        Error::Proxy(ProxyFault::Unparsed { from: from.clone(), address: address.clone(), detail: err.to_string() })
+        Error::Proxy(ProxyFault::Unparsed {
+            from: from.clone(),
+            address: address.clone(),
+            detail: err.to_string(),
+        })
     };
     let parsed = Proxy::new(&named.address).map_err(unparsed)?;
     let decoded = |text: &str| {
         percent_encoding::percent_decode_str(text)
             .decode_utf8()
             .map(|text| text.into_owned())
-            .map_err(|_| Error::Proxy(ProxyFault::Escaped { from: from.clone(), address: address.clone() }))
+            .map_err(|_| {
+                Error::Proxy(ProxyFault::Escaped {
+                    from: from.clone(),
+                    address: address.clone(),
+                })
+            })
     };
     let login = match parsed.username() {
-        Some(user) => Some((decoded(user)?, decoded(parsed.password().unwrap_or_default())?)),
+        Some(user) => Some((
+            decoded(user)?,
+            decoded(parsed.password().unwrap_or_default())?,
+        )),
         None => None,
     };
-    let mut builder = Proxy::builder(parsed.protocol()).host(parsed.host()).port(parsed.port());
+    let mut builder = Proxy::builder(parsed.protocol())
+        .host(parsed.host())
+        .port(parsed.port());
     if let Some(user) = parsed.username() {
         builder = builder.username(user);
     }
@@ -158,7 +208,12 @@ fn build(named: &Named) -> Result<Route> {
         builder = builder.password(password);
     }
     let looped = if named.system { &LOOPBACK[..] } else { &[] };
-    for skip in named.skips.iter().map(String::as_str).chain(looped.iter().copied()) {
+    for skip in named
+        .skips
+        .iter()
+        .map(String::as_str)
+        .chain(looped.iter().copied())
+    {
         // ureq matches the URI host, which brackets IPv6.
         builder = match skip.parse::<std::net::Ipv6Addr>() {
             Ok(_) => builder.no_proxy(&format!("[{skip}]")),
@@ -166,7 +221,11 @@ fn build(named: &Named) -> Result<Route> {
         };
     }
     let proxy = builder.build().map_err(unparsed)?;
-    Ok(Route { proxy, login, address })
+    Ok(Route {
+        proxy,
+        login,
+        address,
+    })
 }
 
 #[cfg(windows)]
@@ -226,7 +285,11 @@ fn windows(server: &str, skips: &str) -> Result<Named> {
     let address = match server.contains('=') {
         false => format!("http://{}", server.trim()),
         true => {
-            let entry = |kind: &str| server.split(';').find_map(|part| part.trim().strip_prefix(kind));
+            let entry = |kind: &str| {
+                server
+                    .split(';')
+                    .find_map(|part| part.trim().strip_prefix(kind))
+            };
             let chosen = [("https=", "http"), ("http=", "http"), ("socks=", "socks5")]
                 .into_iter()
                 .find_map(|(kind, scheme)| Some(format!("{scheme}://{}", entry(kind)?)));
@@ -240,12 +303,19 @@ fn windows(server: &str, skips: &str) -> Result<Named> {
         .filter(|skip| !skip.is_empty() && *skip != "<local>")
         .map(str::to_owned)
         .collect();
-    Ok(Named { from: "ProxyServer", address, skips, system: true })
+    Ok(Named {
+        from: "ProxyServer",
+        address,
+        skips,
+        system: true,
+    })
 }
 
 #[cfg(target_os = "macos")]
 fn system() -> Result<Option<Named>> {
-    let read = std::process::Command::new("/usr/sbin/scutil").arg("--proxy").output();
+    let read = std::process::Command::new("/usr/sbin/scutil")
+        .arg("--proxy")
+        .output();
     match read {
         Ok(out) if out.status.success() => scutil(&String::from_utf8_lossy(&out.stdout)),
         Ok(out) => Err(unread("scutil", out.status)),
@@ -266,7 +336,12 @@ fn scutil(text: &str) -> Result<Option<Named>> {
         .lines()
         .filter_map(|line| line.trim().split_once(" : "))
         .collect();
-    let value = |key: &str| lines.iter().find(|(name, _)| *name == key).map(|(_, value)| *value);
+    let value = |key: &str| {
+        lines
+            .iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| *value)
+    };
     let on = |key: &str| value(key) == Some("1");
     let chosen = [("HTTPS", "http"), ("SOCKS", "socks5"), ("HTTP", "http")]
         .into_iter()
@@ -292,21 +367,38 @@ fn scutil(text: &str) -> Result<Option<Named>> {
         }
     }
     let address = format!("{scheme}://{}", authority(host, port));
-    Ok(Some(Named { from: "scutil", address, skips, system: true }))
+    Ok(Some(Named {
+        from: "scutil",
+        address,
+        skips,
+        system: true,
+    }))
 }
 
 /// A stream to `host:port` through the route's proxy.
-pub(crate) async fn tunnel(route: &Route, host: &str, port: u16, tls: &TlsConnector) -> Result<Link> {
+pub(crate) async fn tunnel(
+    route: &Route,
+    host: &str,
+    port: u16,
+    tls: &TlsConnector,
+) -> Result<Link> {
     let proxy = &route.proxy;
-    let tcp = TcpStream::connect((socket_host(proxy), proxy.port())).await.map_err(Error::Connect)?;
+    let tcp = TcpStream::connect((socket_host(proxy), proxy.port()))
+        .await
+        .map_err(Error::Connect)?;
     let mut stream = match proxy.protocol() {
         ProxyProtocol::Https => Link::Secured(Box::new(secured(tcp, proxy, tls).await?)),
         _ => Link::Plain(tcp),
     };
-    let login = route.login.as_ref().map(|(user, password)| (user.as_str(), password.as_str()));
+    let login = route
+        .login
+        .as_ref()
+        .map(|(user, password)| (user.as_str(), password.as_str()));
     let to = Target::of(host);
     let opened = match proxy.protocol() {
-        ProxyProtocol::Http | ProxyProtocol::Https => connect(&mut stream, login, &to.shown(), port).await,
+        ProxyProtocol::Http | ProxyProtocol::Https => {
+            connect(&mut stream, login, &to.shown(), port).await
+        }
         ProxyProtocol::Socks4 => {
             let v4 = |ip: &IpAddr| ip.is_ipv4();
             let to = to.resolved(port, v4, "SOCKS4").await?;
@@ -334,7 +426,10 @@ enum Target {
 impl Target {
     /// Brackets around an IPv6 literal are dropped.
     fn of(host: &str) -> Self {
-        let bare = host.strip_prefix('[').and_then(|inner| inner.strip_suffix(']')).unwrap_or(host);
+        let bare = host
+            .strip_prefix('[')
+            .and_then(|inner| inner.strip_suffix(']'))
+            .unwrap_or(host);
         match bare.parse() {
             Ok(ip) => Self::Ip(ip),
             Err(_) => Self::Name(host.to_owned()),
@@ -349,11 +444,18 @@ impl Target {
     }
 
     /// socks4:// and socks5:// resolve a name here, as ureq did.
-    async fn resolved(self, port: u16, fits: impl Fn(&IpAddr) -> bool, kind: &'static str) -> Result<Self> {
+    async fn resolved(
+        self,
+        port: u16,
+        fits: impl Fn(&IpAddr) -> bool,
+        kind: &'static str,
+    ) -> Result<Self> {
         let found = match &self {
             Self::Ip(ip) => Some(*ip).filter(&fits),
             Self::Name(name) => {
-                let all = tokio::net::lookup_host((name.as_str(), port)).await.map_err(Error::Connect)?;
+                let all = tokio::net::lookup_host((name.as_str(), port))
+                    .await
+                    .map_err(Error::Connect)?;
                 all.map(|address| address.ip()).find(&fits)
             }
         };
@@ -361,18 +463,28 @@ impl Target {
     }
 
     fn unreachable(&self, kind: &'static str) -> Error {
-        Error::Proxy(ProxyFault::NoAddress { host: self.shown(), kind: kind.into() })
+        Error::Proxy(ProxyFault::NoAddress {
+            host: self.shown(),
+            kind: kind.into(),
+        })
     }
 }
 
 /// TLS to an https:// proxy, checked like the server.
-async fn secured(tcp: TcpStream, proxy: &Proxy, tls: &TlsConnector) -> Result<TlsStream<TcpStream>> {
+async fn secured(
+    tcp: TcpStream,
+    proxy: &Proxy,
+    tls: &TlsConnector,
+) -> Result<TlsStream<TcpStream>> {
     let host = socket_host(proxy).to_owned();
-    let name = ServerName::try_from(host.clone()).map_err(|err| Error::Tls(format!("{host}: {err}")))?;
-    tls.connect(name, tcp).await.map_err(|err| match crate::net::dropped(&err) {
-        true => Error::Closed(Stage::ConnectingThroughProxy),
-        false => Error::Tls(err.to_string()),
-    })
+    let name =
+        ServerName::try_from(host.clone()).map_err(|err| Error::Tls(format!("{host}: {err}")))?;
+    tls.connect(name, tcp)
+        .await
+        .map_err(|err| match crate::net::dropped(&err) {
+            true => Error::Closed(Stage::ConnectingThroughProxy),
+            false => Error::Tls(err.to_string()),
+        })
 }
 
 /// Sockets take an IPv6 literal without brackets.
@@ -381,12 +493,20 @@ fn socket_host(proxy: &Proxy) -> &str {
 }
 
 /// HTTP CONNECT; byte by byte, leaving the server's bytes unread.
-async fn connect(stream: &mut Link, login: Option<(&str, &str)>, host: &str, port: u16) -> Result<()> {
+async fn connect(
+    stream: &mut Link,
+    login: Option<(&str, &str)>,
+    host: &str,
+    port: u16,
+) -> Result<()> {
     let target = authority(host, port);
     let mut ask = format!("CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n");
     if let Some((user, password)) = login {
         let pair = format!("{user}:{password}");
-        ask.push_str(&format!("Proxy-Authorization: Basic {}\r\n", STANDARD.encode(pair)));
+        ask.push_str(&format!(
+            "Proxy-Authorization: Basic {}\r\n",
+            STANDARD.encode(pair)
+        ));
     }
     ask.push_str("\r\n");
     sent(stream, ask.as_bytes()).await?;
@@ -402,31 +522,57 @@ async fn connect(stream: &mut Link, login: Option<(&str, &str)>, host: &str, por
     match status.split(' ').nth(1) {
         Some("200") => Ok(()),
         code => {
-            let again = matches!(code, Some("408" | "429")) || code.is_some_and(|c| c.len() == 3 && c.starts_with('5'));
-            Err(Error::Proxy(ProxyFault::Refused { said: status.into(), again }))
+            let again = matches!(code, Some("408" | "429"))
+                || code.is_some_and(|c| c.len() == 3 && c.starts_with('5'));
+            Err(Error::Proxy(ProxyFault::Refused {
+                said: status.into(),
+                again,
+            }))
         }
     }
 }
 
 /// RFC 1928 and 1929; the proxy resolves a name.
-async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, port: u16) -> Result<()> {
+async fn socks5(
+    stream: &mut Link,
+    login: Option<(&str, &str)>,
+    to: &Target,
+    port: u16,
+) -> Result<()> {
     let methods: &[u8] = if login.is_some() { &[0, 2] } else { &[0] };
     sent(stream, &[&[5, methods.len() as u8], methods].concat()).await?;
     let mut chosen = [0u8; 2];
-    stream.read_exact(&mut chosen).await.map_err(Error::Connect)?;
+    stream
+        .read_exact(&mut chosen)
+        .await
+        .map_err(Error::Connect)?;
     match (chosen, login) {
         ([5, 0], _) => {}
         ([5, 2], Some((user, password))) => {
             let (user, password) = (short(user)?, short(password)?);
-            let ask = [&[1, user.len() as u8], user, &[password.len() as u8], password].concat();
+            let ask = [
+                &[1, user.len() as u8],
+                user,
+                &[password.len() as u8],
+                password,
+            ]
+            .concat();
             sent(stream, &ask).await?;
             let mut answer = [0u8; 2];
-            stream.read_exact(&mut answer).await.map_err(Error::Connect)?;
+            stream
+                .read_exact(&mut answer)
+                .await
+                .map_err(Error::Connect)?;
             if answer[1] != 0 {
                 return Err(Error::Proxy(ProxyFault::Password));
             }
         }
-        _ => return Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS method {}", chosen[1]), again: false })),
+        _ => {
+            return Err(Error::Proxy(ProxyFault::Refused {
+                said: format!("SOCKS method {}", chosen[1]),
+                again: false,
+            }));
+        }
     }
     let target = match to {
         Target::Ip(IpAddr::V4(ip)) => [&[1][..], &ip.octets()].concat(),
@@ -436,11 +582,17 @@ async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, por
     let ask = [&[5, 1, 0][..], &target, &port.to_be_bytes()].concat();
     sent(stream, &ask).await?;
     let mut reply = [0u8; 4];
-    stream.read_exact(&mut reply).await.map_err(Error::Connect)?;
+    stream
+        .read_exact(&mut reply)
+        .await
+        .map_err(Error::Connect)?;
     if reply[1] != 0 {
         // RFC 1928: failure, unreachable network or host, refused, TTL.
         let again = matches!(reply[1], 1 | 3 | 4 | 5 | 6);
-        return Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS {}", reply[1]), again }));
+        return Err(Error::Proxy(ProxyFault::Refused {
+            said: format!("SOCKS {}", reply[1]),
+            again,
+        }));
     }
     let bound = match reply[3] {
         1 => 4,
@@ -454,7 +606,13 @@ async fn socks5(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, por
 }
 
 /// SOCKS4, or 4A for a name; no IPv6.
-async fn socks4(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, port: u16, kind: &'static str) -> Result<()> {
+async fn socks4(
+    stream: &mut Link,
+    login: Option<(&str, &str)>,
+    to: &Target,
+    port: u16,
+    kind: &'static str,
+) -> Result<()> {
     let user = short(login.map_or("", |(user, _)| user))?;
     let (ip, name) = match to {
         Target::Ip(IpAddr::V4(ip)) => (ip.octets(), None),
@@ -468,10 +626,16 @@ async fn socks4(stream: &mut Link, login: Option<(&str, &str)>, to: &Target, por
     }
     sent(stream, &ask).await?;
     let mut reply = [0u8; 8];
-    stream.read_exact(&mut reply).await.map_err(Error::Connect)?;
+    stream
+        .read_exact(&mut reply)
+        .await
+        .map_err(Error::Connect)?;
     match reply[1] {
         0x5A => Ok(()),
-        code => Err(Error::Proxy(ProxyFault::Refused { said: format!("SOCKS4 {code:#x}"), again: false })),
+        code => Err(Error::Proxy(ProxyFault::Refused {
+            said: format!("SOCKS4 {code:#x}"),
+            again: false,
+        })),
     }
 }
 

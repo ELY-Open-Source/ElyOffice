@@ -1,9 +1,15 @@
 //! Japanese ElyPDF passwords, permissions and signatures.
 
 pub(super) const JA: &[(&str, &str)] = &[
-    ("pdf.restricted", "このドキュメントでは{what}が許可されていません。制限を解除するには所有者パスワードを入力してください。"),
+    (
+        "pdf.restricted",
+        "このドキュメントでは{what}が許可されていません。制限を解除するには所有者パスワードを入力してください。",
+    ),
     ("pdf.may.print", "印刷"),
-    ("pdf.epub.read_only", "EPUB の本は、読む、検索する、コピーするために開きます。変更、保存、印刷はできません。"),
+    (
+        "pdf.epub.read_only",
+        "EPUB の本は、読む、検索する、コピーするために開きます。変更、保存、印刷はできません。",
+    ),
     ("pdf.may.copy", "テキストとページのコピー"),
     ("pdf.may.edit", "内容の変更"),
     ("pdf.may.annotate", "注釈の追加"),
@@ -16,7 +22,10 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.owner.go", "ロック解除"),
     ("pdf.owner.done", "{name} の制限を解除しました。"),
     ("pdf.owner.wrong", "所有者パスワードではありません。"),
-    ("pdf.owner.already", "このドキュメントには解除する制限がありません。"),
+    (
+        "pdf.owner.already",
+        "このドキュメントには解除する制限がありません。",
+    ),
     ("pdf.protect.open", "パスワードと権限…"),
     ("pdf.protect.title", "{name} の保護"),
     ("pdf.protect.on", "パスワードで保護する"),
@@ -28,8 +37,14 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.protect.annotate", "注釈の追加"),
     ("pdf.protect.fill", "フォームへの入力"),
     ("pdf.protect.assemble", "ページとしおりの変更"),
-    ("pdf.protect.detail", "AES-256 で新しいファイルに書き出します。開くためのパスワードを空にすると、尋ねられずに開きますが、制限は残ります。保護しない場合、新しいファイルにはパスワードがありません。"),
-    ("pdf.protect.needs_owner", "所有者パスワードが必要で、開くためのパスワードとは別にする必要があります。"),
+    (
+        "pdf.protect.detail",
+        "AES-256 で新しいファイルに書き出します。開くためのパスワードを空にすると、尋ねられずに開きますが、制限は残ります。保護しない場合、新しいファイルにはパスワードがありません。",
+    ),
+    (
+        "pdf.protect.needs_owner",
+        "所有者パスワードが必要で、開くためのパスワードとは別にする必要があります。",
+    ),
     ("pdf.protect.tail", "保護済み"),
     ("pdf.protect.bare", "保護なし"),
     ("pdf.protect.done", "{name} を保存しました。"),
@@ -44,18 +59,33 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.sign.none", "署名フィールドはありません"),
     ("pdf.sign.empty", "未署名"),
     ("pdf.sign.intact", "署名後に変更されていません"),
-    ("pdf.sign.later", "署名された部分は変更されておらず、後の更新は署名が許可しているものです"),
-    ("pdf.sign.broken", "署名後に、許可されていない方法で変更されています"),
+    (
+        "pdf.sign.later",
+        "署名された部分は変更されておらず、後の更新は署名が許可しているものです",
+    ),
+    (
+        "pdf.sign.broken",
+        "署名後に、許可されていない方法で変更されています",
+    ),
     ("pdf.sign.changed", "署名された内容が変更されています"),
     ("pdf.sign.unreadable", "署名を読み取れません: {why}"),
     ("pdf.sign.trusted", "このシステムが信頼する証明書です"),
-    ("pdf.sign.untrusted", "このシステムが信頼しない証明書です: {why}"),
-    ("pdf.sign.unchecked", "証明書の信頼性は確認していません: {why}"),
+    (
+        "pdf.sign.untrusted",
+        "このシステムが信頼しない証明書です: {why}",
+    ),
+    (
+        "pdf.sign.unchecked",
+        "証明書の信頼性は確認していません: {why}",
+    ),
     ("pdf.sign.no_certificate", "署名に証明書がありません"),
     ("pdf.sign.revocation", "失効は確認していません"),
     ("pdf.sign.open", "証明書で署名…"),
     ("pdf.sign.title", "証明書で署名"),
-    ("pdf.sign.detail", "このファイルのバイト列への更新として署名済みのコピーを書き出します。このドキュメントはそのまま残ります。"),
+    (
+        "pdf.sign.detail",
+        "このファイルのバイト列への更新として署名済みのコピーを書き出します。このドキュメントはそのまま残ります。",
+    ),
     ("pdf.sign.certificate", "証明書"),
     ("pdf.sign.no_file", "未選択 (.p12 または .pfx)"),
     ("pdf.sign.choose", "選択…"),
@@ -63,11 +93,20 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.sign.reason", "理由"),
     ("pdf.sign.location", "場所"),
     ("pdf.sign.tail", "署名済み"),
-    ("pdf.sign.done", "{name} を保存しました。署名して確認しました。"),
-    ("pdf.sign.save_first", "先に文書を保存してください。署名は保存したファイルに付けます。"),
+    (
+        "pdf.sign.done",
+        "{name} を保存しました。署名して確認しました。",
+    ),
+    (
+        "pdf.sign.save_first",
+        "先に文書を保存してください。署名は保存したファイルに付けます。",
+    ),
     ("pdf.visible.open", "見える署名を追加…"),
     ("pdf.visible.title", "見える署名"),
-    ("pdf.visible.detail", "ページ上の署名の画像です。デジタル署名ではなく、誰が署名したかを証明するものではありません。"),
+    (
+        "pdf.visible.detail",
+        "ページ上の署名の画像です。デジタル署名ではなく、誰が署名したかを証明するものではありません。",
+    ),
     ("pdf.visible.draw", "手書き"),
     ("pdf.visible.type", "入力"),
     ("pdf.visible.picture", "画像"),
@@ -77,8 +116,14 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.font.script", "筆記体"),
     ("pdf.repair.title", "{name} の修復レポート"),
     ("pdf.repair.open", "修復レポート…"),
-    ("pdf.repair.none", "MuPDF はこのファイルを修復していません。"),
-    ("pdf.repair.detail", "ファイルを読み込むときに MuPDF が見つけた破損です。開いているのは修復したコピーで、ファイル自体は変更されていません。"),
+    (
+        "pdf.repair.none",
+        "MuPDF はこのファイルを修復していません。",
+    ),
+    (
+        "pdf.repair.detail",
+        "ファイルを読み込むときに MuPDF が見つけた破損です。開いているのは修復したコピーで、ファイル自体は変更されていません。",
+    ),
     ("pdf.export.title", "エクスポート"),
     ("pdf.export.images", "ページ画像"),
     ("pdf.export.text", "テキスト"),
@@ -98,7 +143,16 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.export.go", "エクスポート…"),
     ("pdf.export.tail", "最適化済み"),
     ("pdf.export.done", "{name} を保存しました。"),
-    ("pdf.export.images_done", "{count} 枚のページ画像を保存しました。"),
-    ("pdf.export.images_done.one", "1 枚のページ画像を保存しました。"),
-    ("pdf.export.optimized_done", "{name} を保存しました: {before} → {after}。"),
+    (
+        "pdf.export.images_done",
+        "{count} 枚のページ画像を保存しました。",
+    ),
+    (
+        "pdf.export.images_done.one",
+        "1 枚のページ画像を保存しました。",
+    ),
+    (
+        "pdf.export.optimized_done",
+        "{name} を保存しました: {before} → {after}。",
+    ),
 ];

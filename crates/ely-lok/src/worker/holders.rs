@@ -4,7 +4,8 @@ use std::{os::windows::ffi::OsStrExt as _, path::Path};
 
 use windows_sys::Win32::Foundation::ERROR_MORE_DATA;
 use windows_sys::Win32::System::RestartManager::{
-    CCH_RM_SESSION_KEY, RM_PROCESS_INFO, RmEndSession, RmGetList, RmRegisterResources, RmStartSession,
+    CCH_RM_SESSION_KEY, RM_PROCESS_INFO, RmEndSession, RmGetList, RmRegisterResources,
+    RmStartSession,
 };
 
 /// The processes holding `path`, named with their ids.
@@ -29,7 +30,15 @@ fn listed(session: u32, path: &Path) -> Result<Vec<String>, u32> {
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     let files = [wide.as_ptr()];
     let registered = unsafe {
-        RmRegisterResources(session, 1, files.as_ptr(), 0, std::ptr::null(), 0, std::ptr::null())
+        RmRegisterResources(
+            session,
+            1,
+            files.as_ptr(),
+            0,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+        )
     };
     if registered != 0 {
         return Err(registered);
@@ -38,7 +47,15 @@ fn listed(session: u32, path: &Path) -> Result<Vec<String>, u32> {
     let mut infos = Vec::new();
     for _ in 0..8 {
         let (mut needed, mut count, mut reasons) = (0u32, infos.len() as u32, 0u32);
-        let got = unsafe { RmGetList(session, &mut needed, &mut count, infos.as_mut_ptr(), &mut reasons) };
+        let got = unsafe {
+            RmGetList(
+                session,
+                &mut needed,
+                &mut count,
+                infos.as_mut_ptr(),
+                &mut reasons,
+            )
+        };
         if got == 0 {
             infos.truncate(count as usize);
             return Ok(infos.iter().map(named).collect());
@@ -54,7 +71,11 @@ fn listed(session: u32, path: &Path) -> Result<Vec<String>, u32> {
 
 /// `name (pid)`; this process is marked.
 fn named(info: &RM_PROCESS_INFO) -> String {
-    let end = info.strAppName.iter().position(|&unit| unit == 0).unwrap_or(info.strAppName.len());
+    let end = info
+        .strAppName
+        .iter()
+        .position(|&unit| unit == 0)
+        .unwrap_or(info.strAppName.len());
     let name = String::from_utf16_lossy(&info.strAppName[..end]);
     let pid = info.Process.dwProcessId;
     match pid == std::process::id() {
@@ -73,10 +94,22 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temp dir");
         let path = dir.path().join("lu1.tmp");
         std::fs::write(&path, "x").expect("written");
-        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&path).expect("held");
-        assert_eq!(std::fs::remove_file(&path).expect_err("held").raw_os_error(), Some(32));
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .expect("held");
+        assert_eq!(
+            std::fs::remove_file(&path)
+                .expect_err("held")
+                .raw_os_error(),
+            Some(32)
+        );
         let named = super::holders(&path);
-        assert!(named.contains(&format!("({}, this worker)", std::process::id())), "{named}");
+        assert!(
+            named.contains(&format!("({}, this worker)", std::process::id())),
+            "{named}"
+        );
         drop(held);
         assert_eq!(super::holders(&path), "no process holds it now");
     }

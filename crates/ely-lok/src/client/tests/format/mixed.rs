@@ -21,8 +21,12 @@ const TAIL: &str = "</office:text></office:body></office:document>";
 /// `uno` with all text selected.
 fn selected(body: &str, uno: &str) -> Option<String> {
     let (_dir, mut worker, doc) = open(&format!("{HEAD}{body}{TAIL}"));
-    worker.run(&doc, "edit.select_all", &[]).expect("select all");
-    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| state(seen, uno).is_some());
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, uno).is_some()
+    });
     state(&seen, uno).map(str::to_string)
 }
 
@@ -64,19 +68,41 @@ fn a_list_over_some_paragraphs_reads_mixed() {
         return;
     }
     let listed = |style: &str, rest: &str| {
-        format!(r#"<text:list text:style-name="{style}"><text:list-item><text:p>Alpha</text:p></text:list-item></text:list>{rest}"#)
+        format!(
+            r#"<text:list text:style-name="{style}"><text:list-item><text:p>Alpha</text:p></text:list-item></text:list>{rest}"#
+        )
     };
     let plain = "<text:p>Beta</text:p>";
-    assert_eq!(selected(&listed("Dots", plain), ".uno:DefaultBullet"), mixed());
-    assert_eq!(selected(&listed("Count", plain), ".uno:DefaultNumbering"), mixed());
-    assert_eq!(selected(&listed("Dots", ""), ".uno:DefaultBullet").as_deref(), Some("true"));
-    assert_eq!(selected("<text:p>Alpha</text:p><text:p>Beta</text:p>", ".uno:DefaultBullet").as_deref(), Some("false"));
+    assert_eq!(
+        selected(&listed("Dots", plain), ".uno:DefaultBullet"),
+        mixed()
+    );
+    assert_eq!(
+        selected(&listed("Count", plain), ".uno:DefaultNumbering"),
+        mixed()
+    );
+    assert_eq!(
+        selected(&listed("Dots", ""), ".uno:DefaultBullet").as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        selected(
+            "<text:p>Alpha</text:p><text:p>Beta</text:p>",
+            ".uno:DefaultBullet"
+        )
+        .as_deref(),
+        Some("false")
+    );
 }
 
 /// #112: 10pt then 10.5pt, Asian sizes optional.
 fn two_sizes(asian: bool) -> String {
     let size = |pt: &str| {
-        let east = if asian { format!(r#" style:font-size-asian="{pt}pt""#) } else { String::new() };
+        let east = if asian {
+            format!(r#" style:font-size-asian="{pt}pt""#)
+        } else {
+            String::new()
+        };
         format!(r#"<style:text-properties fo:font-size="{pt}pt"{east}/>"#)
     };
     format!(
@@ -95,14 +121,34 @@ fn select_line(worker: &mut Worker, doc: &Doc, line: Rect, drag: bool, backward:
     const HOME: i32 = 1028;
     const END: i32 = 1029;
     if !drag {
-        worker.post_key(doc, 0, if backward { END } else { HOME }).expect("a key");
-        worker.post_key(doc, 0, if backward { HOME | SHIFT } else { END | SHIFT }).expect("a key");
+        worker
+            .post_key(doc, 0, if backward { END } else { HOME })
+            .expect("a key");
+        worker
+            .post_key(doc, 0, if backward { HOME | SHIFT } else { END | SHIFT })
+            .expect("a key");
         return;
     }
     let (left, right, y) = (line.0 + 2, line.0 + line.2 - 2, line.1 + line.3 / 2);
-    let (from, to) = if backward { (right, left) } else { (left, right) };
+    let (from, to) = if backward {
+        (right, left)
+    } else {
+        (left, right)
+    };
     let mut mouse = |kind, x| {
-        worker.post_mouse(doc, Mouse { kind, x, y, count: 1, buttons: 1, modifiers: 0 }).expect("a mouse event");
+        worker
+            .post_mouse(
+                doc,
+                Mouse {
+                    kind,
+                    x,
+                    y,
+                    count: 1,
+                    buttons: 1,
+                    modifiers: 0,
+                },
+            )
+            .expect("a mouse event");
     };
     mouse(0, from);
     for step in 1..=8 {
@@ -120,17 +166,27 @@ fn a_line_of_two_sizes_reads_mixed_from_either_end() {
     for asian in [false, true] {
         for (drag, backward) in [(false, false), (false, true), (true, false), (true, true)] {
             let (_dir, mut worker, doc) = open(&two_sizes(asian));
-            worker.run(&doc, "edit.select_all", &[]).expect("select all");
-            let all = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| !seen.selection.is_empty());
+            worker
+                .run(&doc, "edit.select_all", &[])
+                .expect("select all");
+            let all = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+                !seen.selection.is_empty()
+            });
             let line = all.selection[0];
             worker.post_key(&doc, 0, 1028).expect("home");
             let one = poll_until(&mut worker, &doc, &all, HANG, |seen| {
                 state(seen, ".uno:FontHeight").is_some_and(|size| size != crate::MIXED)
             });
             select_line(&mut worker, &doc, line, drag, backward);
-            let seen = poll_until(&mut worker, &doc, &one, HANG, |seen| state(seen, ".uno:FontHeight") == Some(crate::MIXED));
+            let seen = poll_until(&mut worker, &doc, &one, HANG, |seen| {
+                state(seen, ".uno:FontHeight") == Some(crate::MIXED)
+            });
             let case = format!("asian sizes {asian}, drag {drag}, backward {backward}");
-            assert_eq!(state(&seen, ".uno:FontHeight"), Some(crate::MIXED), "{case}");
+            assert_eq!(
+                state(&seen, ".uno:FontHeight"),
+                Some(crate::MIXED),
+                "{case}"
+            );
         }
     }
 }

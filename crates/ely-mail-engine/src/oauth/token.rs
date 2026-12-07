@@ -49,7 +49,13 @@ pub(super) async fn post(
 }
 
 /// The token endpoint's answer read.
-pub(crate) fn answered(name: &str, status: u16, body: &str, started: SystemTime, refreshing: bool) -> Result<Tokens> {
+pub(crate) fn answered(
+    name: &str,
+    status: u16,
+    body: &str,
+    started: SystemTime,
+    refreshing: bool,
+) -> Result<Tokens> {
     if status == 200 {
         let tokens = granted(body, started)?;
         log::info!(
@@ -64,8 +70,16 @@ pub(crate) fn answered(name: &str, status: u16, body: &str, started: SystemTime,
         true => Error::Token(Token::Busy(status)),
         false => Error::Token(Token::Status(status)),
     })?;
-    if busy || matches!(refused.error.as_str(), "temporarily_unavailable" | "server_error") {
-        log::warn!("oauth: {name} token endpoint busy ({status}, {})", refused.error);
+    if busy
+        || matches!(
+            refused.error.as_str(),
+            "temporarily_unavailable" | "server_error"
+        )
+    {
+        log::warn!(
+            "oauth: {name} token endpoint busy ({status}, {})",
+            refused.error
+        );
         return Err(Error::Token(Token::Busy(status)));
     }
     let reason = match refused.error_description {
@@ -85,16 +99,25 @@ pub(crate) fn answered(name: &str, status: u16, body: &str, started: SystemTime,
 }
 
 fn send(url: &str, form: &[(&'static str, String)]) -> Result<(u16, String)> {
-    let config = Agent::config_builder().timeout_global(Some(TIMEOUT)).http_status_as_error(false);
+    let config = Agent::config_builder()
+        .timeout_global(Some(TIMEOUT))
+        .http_status_as_error(false);
     sent(&crate::proxy::agent(config)?, url, form)
 }
 
 /// The form posted through `agent`: status and body.
-pub(crate) fn sent(agent: &Agent, url: &str, form: &[(&'static str, String)]) -> Result<(u16, String)> {
+pub(crate) fn sent(
+    agent: &Agent,
+    url: &str,
+    form: &[(&'static str, String)],
+) -> Result<(u16, String)> {
     let mut response = agent
         .post(url)
         .send_form(form.iter().map(|(key, value)| (*key, value.as_str())))
-        .map_err(|err| crate::proxy::fault(err).unwrap_or_else(|err| Error::Token(Token::Unreachable(err.to_string()))))?;
+        .map_err(|err| {
+            crate::proxy::fault(err)
+                .unwrap_or_else(|err| Error::Token(Token::Unreachable(err.to_string())))
+        })?;
     let status = response.status().as_u16();
     let body = response
         .body_mut()

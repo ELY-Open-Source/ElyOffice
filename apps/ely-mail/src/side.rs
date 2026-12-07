@@ -82,7 +82,8 @@ impl Side {
         let export = MenuItem::new(text(cx, "mail.mbox.export", &[]))
             .icon(IconName::Upload)
             .on_click(move |_, cx| {
-                this.update(cx, |mail, cx| mail.export_mbox(mailbox, &name, cx)).ok();
+                this.update(cx, |mail, cx| mail.export_mbox(mailbox, &name, cx))
+                    .ok();
             });
         let mut menu = Menu::new().item(item).item(export);
         if asked.local {
@@ -90,7 +91,10 @@ impl Side {
             let remove = MenuItem::new(text(cx, "mail.mbox.remove", &[]))
                 .icon(IconName::Trash2)
                 .on_click(move |_, cx| {
-                    this.update(cx, |mail, cx| mail.ask_remove_imported(account, mailbox, name.clone(), cx)).ok();
+                    this.update(cx, |mail, cx| {
+                        mail.ask_remove_imported(account, mailbox, name.clone(), cx)
+                    })
+                    .ok();
                 });
             menu = menu.item(remove);
         }
@@ -158,8 +162,16 @@ impl Render for Side {
             }
             // A failed sync marks the account's row.
             let failed = mail.syncs.get(id).is_some_and(|each| each.failed.is_some());
-            let mark = if failed { IconName::CloudAlert } else { IconName::Settings };
-            boxes.push(Mailbox::new(Open::Account(*id).key(), text(cx, "mail.boxes.settings", &[]), mark));
+            let mark = if failed {
+                IconName::CloudAlert
+            } else {
+                IconName::Settings
+            };
+            boxes.push(Mailbox::new(
+                Open::Account(*id).key(),
+                text(cx, "mail.boxes.settings", &[]),
+                mark,
+            ));
             accounts.push((mail.title(account), boxes));
         }
         let folded = mail
@@ -169,7 +181,9 @@ impl Render for Side {
         let folded: Vec<String> = folded.map(|(_, account)| mail.title(account)).collect();
         let mut list = MailboxList::new("mail-boxes").fixed_section(
             text(cx, "mail.boxes.unified", &[]),
-            [inboxes, drafts, outbox, contacts].into_iter().chain(pinned),
+            [inboxes, drafts, outbox, contacts]
+                .into_iter()
+                .chain(pinned),
         );
         for (title, boxes) in accounts {
             list = list.section(title, boxes);
@@ -202,9 +216,7 @@ impl Render for Side {
             Some(offer) => offer.host("mail-side-menu", self.menu(&offer.what, cx)),
             None => ContextMenu::new("mail-side-menu", Menu::new()).manual(None),
         };
-        host.size_full()
-            .child(scroll)
-            .into_any_element()
+        host.size_full().child(scroll).into_any_element()
     }
 }
 

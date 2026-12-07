@@ -196,7 +196,12 @@ impl Deck {
 
     /// A drag whose tab `gone` says left ends, unapplied.
     pub(crate) fn drop_drag_if(&mut self, gone: impl Fn(u64) -> bool) {
-        if let Some(tab) = self.guide_drag.as_ref().map(|drag| drag.tab).filter(|tab| gone(*tab)) {
+        if let Some(tab) = self
+            .guide_drag
+            .as_ref()
+            .map(|drag| drag.tab)
+            .filter(|tab| gone(*tab))
+        {
             log::info!("show: tab {tab} left mid guide drag");
             self.guide_drag = None;
         }

@@ -161,7 +161,10 @@ impl Props {
                 palette(
                     &cx.entity(),
                     "paragraph.shading",
-                    (color_state(self, ".uno:BackgroundColor", cx), "office.props.automatic"),
+                    (
+                        color_state(self, ".uno:BackgroundColor", cx),
+                        "office.props.automatic",
+                    ),
                     Some(("doc.props.no_highlight", "paragraph.shading", "-1")),
                     cx,
                 ),
@@ -178,9 +181,18 @@ impl Props {
         }
         // No count the field can show: it stays empty.
         let (characters, hint) = match held {
-            Some(FirstLine::Characters(characters)) if FIRST_LINE_RANGE.contains(&characters) => (characters, None),
+            Some(FirstLine::Characters(characters)) if FIRST_LINE_RANGE.contains(&characters) => {
+                (characters, None)
+            }
             Some(FirstLine::Characters(characters)) => (0.0, Some(format!("{characters}").into())),
-            Some(FirstLine::Centimeters(cm)) if cm != 0.0 => (0.0, Some(Docs::text(cx, "doc.props.cm", &[("n", &format!("{cm:.2}"))]))),
+            Some(FirstLine::Centimeters(cm)) if cm != 0.0 => (
+                0.0,
+                Some(Docs::text(
+                    cx,
+                    "doc.props.cm",
+                    &[("n", &format!("{cm:.2}"))],
+                )),
+            ),
             Some(FirstLine::Ems(ems)) => (0.0, Some(format!("{ems} em").into())),
             Some(FirstLine::Centimeters(_)) => (0.0, None),
             None => (0.0, Some(Docs::text(cx, "office.props.mixed", &[]))),
@@ -200,7 +212,9 @@ impl Props {
                     return;
                 }
                 let wanted = hundredths(wanted).to_string();
-                this.update(cx, |props, cx| props.run("paragraph.first_line", &[&wanted], cx))
+                this.update(cx, |props, cx| {
+                    props.run("paragraph.first_line", &[&wanted], cx)
+                })
             });
         let field = match hint {
             Some(hint) => field.blank(hint),
@@ -223,7 +237,15 @@ impl Props {
             false => ("doc-props-above", upper),
         };
         let field = NumberInput::new(id, f64::from(mine) * 72.0 / 2540.0)
-            .label(Docs::text(cx, if below { "doc.props.below" } else { "doc.props.above" }, &[]))
+            .label(Docs::text(
+                cx,
+                if below {
+                    "doc.props.below"
+                } else {
+                    "doc.props.above"
+                },
+                &[],
+            ))
             .range(0.0, 283.0)
             .step(1.0)
             .precision(1)
@@ -246,7 +268,12 @@ impl Props {
         });
         let chips: Vec<AnyElement> = shown
             .into_iter()
-            .flat_map(|(stops, read)| stops.into_iter().enumerate().map(move |(at, mm100)| (at, mm100, read.clone())))
+            .flat_map(|(stops, read)| {
+                stops
+                    .into_iter()
+                    .enumerate()
+                    .map(move |(at, mm100)| (at, mm100, read.clone()))
+            })
             .map(|(at, mm100, read)| {
                 let this = this.clone();
                 let cm = format!("{:.2}", f64::from(mm100) / 1000.0);
@@ -257,7 +284,9 @@ impl Props {
                     .on_click(move |_, _, cx| {
                         // The kernel removes it only if still there.
                         let (at, mm100) = (at.to_string(), mm100.to_string());
-                        this.update(cx, |props, cx| props.run_at(&read, "paragraph.untab", &[&at, &mm100], cx))
+                        this.update(cx, |props, cx| {
+                            props.run_at(&read, "paragraph.untab", &[&at, &mm100], cx)
+                        })
                     })
                     .into_any_element()
             })

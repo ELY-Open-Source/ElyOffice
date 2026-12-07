@@ -17,7 +17,9 @@ pub use text::{body_paragraphs, body_text, slide_text};
 
 /// `file` made absolute, as the running copy reads it.
 pub fn absolute(file: &str) -> Result<String, String> {
-    std::path::absolute(file).map(|file| file.display().to_string()).map_err(|error| format!("{file}: {error}"))
+    std::path::absolute(file)
+        .map(|file| file.display().to_string())
+        .map_err(|error| format!("{file}: {error}"))
 }
 
 /// Files as a JSON array; paths may hold newlines.
@@ -34,8 +36,15 @@ pub fn path_json(path: &str) -> String {
 const EXPORT_OPEN: &str = "{target}: cannot export over an open file; close it first";
 
 /// `write` fills a copy in `work`, then moved to `target`.
-pub fn export_to(work: &Path, target: &Path, write: impl FnOnce(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
-    let ext = target.extension().map(|ext| ext.to_string_lossy().to_lowercase()).unwrap_or_default();
+pub fn export_to(
+    work: &Path,
+    target: &Path,
+    write: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let ext = target
+        .extension()
+        .map(|ext| ext.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
     let copy = work.join(format!("export.{ext}"));
     write(&copy)?;
     std::fs::copy(&copy, target)?;
@@ -43,7 +52,12 @@ pub fn export_to(work: &Path, target: &Path, write: impl FnOnce(&Path) -> std::i
 }
 
 /// A copy of `doc` as `format` via `path`; `doc` stays.
-pub fn copy<G: Engine>(worker: &mut G::Worker, doc: &G::Doc, path: &Path, format: &str) -> std::io::Result<Vec<u8>> {
+pub fn copy<G: Engine>(
+    worker: &mut G::Worker,
+    doc: &G::Doc,
+    path: &Path,
+    format: &str,
+) -> std::io::Result<Vec<u8>> {
     G::snapshot(worker, doc, path, format)?;
     let bytes = std::fs::read(path)?;
     std::fs::remove_file(path)?;
@@ -62,8 +76,13 @@ pub fn route<H: Remote>(ask: Ask, cx: &mut App, answer: fn(&mut H, Ask, &mut Con
         let files: Vec<String> = hosts.iter().flat_map(|host| host.read(cx).docs()).collect();
         return ask.answer(Ok(files_json(&files)));
     }
-    let holder = words.get(1).and_then(|file| hosts.iter().find(|host| host.read(cx).tab_of(file).is_ok()));
-    let Some(host) = holder.cloned().or_else(|| crate::shared::Handle::<H>::joined(cx).ok()?.front(None, cx)) else {
+    let holder = words
+        .get(1)
+        .and_then(|file| hosts.iter().find(|host| host.read(cx).tab_of(file).is_ok()));
+    let Some(host) = holder
+        .cloned()
+        .or_else(|| crate::shared::Handle::<H>::joined(cx).ok()?.front(None, cx))
+    else {
         return ask.answer(Err(format!("{} has no window open", H::KIND.app.name())));
     };
     host.update(cx, |host, cx| answer(host, ask, cx));
@@ -81,7 +100,10 @@ pub trait Remote: Saving {
             }
         };
         let slug = Self::KIND.app.slug();
-        log::info!("{slug}: another program asks {}", words.first().map_or("nothing", String::as_str));
+        log::info!(
+            "{slug}: another program asks {}",
+            words.first().map_or("nothing", String::as_str)
+        );
         if words.len() == 1 && words[0] == "docs" {
             ask.answer(Ok(files_json(&self.docs())));
             return None;
@@ -129,13 +151,19 @@ pub trait Remote: Saving {
             return Some((id, words, ask));
         }
         if self.tab(id).is_some_and(|tab| tab.risk.is_some()) {
-            ask.answer(Err(format!("{} must be saved under another name in {}", words[1], Self::KIND.app.name())));
+            ask.answer(Err(format!(
+                "{} must be saved under another name in {}",
+                words[1],
+                Self::KIND.app.name()
+            )));
             return None;
         }
         let busy = self.hold(id);
         cx.spawn(async move |this, cx| {
             let _busy = busy;
-            in_window(&this, cx, |host, window, cx| host.save_for(id, ask, window, cx))
+            in_window(&this, cx, |host, window, cx| {
+                host.save_for(id, ask, window, cx)
+            })
         })
         .detach_and_log_err(cx);
         None
@@ -143,19 +171,32 @@ pub trait Remote: Saving {
 
     /// This window's files, open or waiting.
     fn docs(&self) -> Vec<String> {
-        let open = self.core().tabs.iter().filter_map(|tab| tab.session.path()).map(Path::new);
-        open.chain(self.core().parked_files()).map(|path| path.display().to_string()).collect()
+        let open = self
+            .core()
+            .tabs
+            .iter()
+            .filter_map(|tab| tab.session.path())
+            .map(Path::new);
+        open.chain(self.core().parked_files())
+            .map(|path| path.display().to_string())
+            .collect()
     }
 
     /// The tab showing `file`; only saved files are named.
     fn tab_of(&self, file: &str) -> Result<u64, String> {
         // A tab whose file went keeps its own name.
-        let named = self.core().tabs.iter().find(|tab| tab.session.path().is_some_and(|path| Path::new(path) == Path::new(file)));
+        let named = self.core().tabs.iter().find(|tab| {
+            tab.session
+                .path()
+                .is_some_and(|path| Path::new(path) == Path::new(file))
+        });
         if let Some(tab) = named {
             return Ok(tab.id);
         }
         // Matched in memory; only `file` is read.
-        let held = self.holder(Path::new(file)).map_err(|error| format!("{file}: {error}"))?;
+        let held = self
+            .holder(Path::new(file))
+            .map_err(|error| format!("{file}: {error}"))?;
         let loading = |id: &u64| self.core().loading.iter().any(|(of, ..)| of == id);
         held.filter(|id| self.tab(*id).is_some() || loading(id))
             .ok_or_else(|| format!("{file} is not open in {}", Self::KIND.app.name()))
@@ -166,9 +207,22 @@ pub trait Remote: Saving {
         let waiting = self.core().asked.iter().any(|(tab, _)| *tab == id);
         self.core_mut().asked.push((id, ask));
         if waiting {
-            return log::info!("{}: tab {id}'s program save joins the one waiting", Self::KIND.app.slug());
+            return log::info!(
+                "{}: tab {id}'s program save joins the one waiting",
+                Self::KIND.app.slug()
+            );
         }
-        crate::save::pause::at_pause(self, id, Box::new(move |host: &mut Self, window: &mut Window, cx: &mut Context<Self>| host.save_asked(id, window, cx)), window, cx);
+        crate::save::pause::at_pause(
+            self,
+            id,
+            Box::new(
+                move |host: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                    host.save_asked(id, window, cx)
+                },
+            ),
+            window,
+            cx,
+        );
     }
 
     /// The waiting asks of tab `id` get their own save.
@@ -183,7 +237,9 @@ pub trait Remote: Saving {
         if self.tab(id).is_none() {
             return;
         }
-        let (asks, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.core_mut().asked).into_iter().partition(|(tab, _)| *tab == id);
+        let (asks, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.core_mut().asked)
+            .into_iter()
+            .partition(|(tab, _)| *tab == id);
         self.core_mut().asked = rest;
         // Only this save's end answers them.
         self.core_mut().saving.extend(asks);
@@ -197,10 +253,16 @@ impl<H: Host> Core<H> {
     /// Answers every program whose save of tab `id` ended.
     pub(crate) fn answer_saves(&mut self, id: u64, saved: Result<&Path, String>) {
         // Each asked while no export ran: this one began after.
-        let (ended, rest) = std::mem::take(&mut self.saving).into_iter().partition(|(tab, _)| *tab == id);
+        let (ended, rest) = std::mem::take(&mut self.saving)
+            .into_iter()
+            .partition(|(tab, _)| *tab == id);
         self.saving = rest;
         for (_, ask) in ended {
-            ask.answer(saved.clone().map(|path| path_json(&path.display().to_string())));
+            ask.answer(
+                saved
+                    .clone()
+                    .map(|path| path_json(&path.display().to_string())),
+            );
         }
     }
 }

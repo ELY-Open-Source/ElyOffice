@@ -125,30 +125,26 @@ pub fn places(tree: &Entity<Tree>, cx: &mut Context<Changes>) -> AnyElement {
             Box::new(|t, _, cx| t.ask_force(cx)),
         ),
     ]);
-    let local = div()
-        .flex()
-        .flex_wrap()
-        .gap_1()
-        .children([
-            button(
-                tree,
-                "tree-terminal",
-                label("tree.tool.terminal"),
-                Box::new(|t, _, cx| t.open_terminal(cx)),
-            ),
-            button(
-                tree,
-                "tree-reveal",
-                label(crate::tools::REVEAL),
-                Box::new(|t, _, cx| t.reveal(cx)),
-            ),
-            button(
-                tree,
-                "tree-clean",
-                label("tree.clean.open"),
-                Box::new(|t, _, cx| t.ask_clean(cx)),
-            ),
-        ]);
+    let local = div().flex().flex_wrap().gap_1().children([
+        button(
+            tree,
+            "tree-terminal",
+            label("tree.tool.terminal"),
+            Box::new(|t, _, cx| t.open_terminal(cx)),
+        ),
+        button(
+            tree,
+            "tree-reveal",
+            label(crate::tools::REVEAL),
+            Box::new(|t, _, cx| t.reveal(cx)),
+        ),
+        button(
+            tree,
+            "tree-clean",
+            label("tree.clean.open"),
+            Box::new(|t, _, cx| t.ask_clean(cx)),
+        ),
+    ]);
     let mut out: Vec<AnyElement> = vec![net.into_any_element(), local.into_any_element()];
     out.push(heading(
         label("tree.places.stashes"),

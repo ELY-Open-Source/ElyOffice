@@ -80,13 +80,15 @@ impl Mail {
             .on_open_file({
                 let this = cx.weak_entity();
                 move |key, index, _, cx| {
-                    this.update(cx, |mail, cx| mail.open_file(key, index, cx)).ok();
+                    this.update(cx, |mail, cx| mail.open_file(key, index, cx))
+                        .ok();
                 }
             })
             .on_download({
                 let this = cx.weak_entity();
                 move |key, index, _, cx| {
-                    this.update(cx, |mail, cx| mail.file_button(key, index, cx)).ok();
+                    this.update(cx, |mail, cx| mail.file_button(key, index, cx))
+                        .ok();
                 }
             });
         for each in &thread.letters {
@@ -103,7 +105,10 @@ impl Mail {
             .vertical()
             .size_full()
             .child(column.children(older).child(view));
-        self.body_menu_host(cx).size_full().child(scroll).into_any_element()
+        self.body_menu_host(cx)
+            .size_full()
+            .child(scroll)
+            .into_any_element()
     }
 
     /// One letter's words, notices and headers.
@@ -130,11 +135,14 @@ impl Mail {
             let key = format!("mail-headers-only-{}", id.0);
             let name = format!("mail-download-{}", id.0);
             let this = cx.weak_entity();
-            let download = Button::new(SharedString::from(name.clone()), text(cx, "mail.reader.download", &[]))
-                .disabled(self.downloading.contains(&id))
-                .on_click(move |_, _, cx| {
-                    this.update(cx, |mail, cx| mail.download(id, cx)).ok();
-                });
+            let download = Button::new(
+                SharedString::from(name.clone()),
+                text(cx, "mail.reader.download", &[]),
+            )
+            .disabled(self.downloading.contains(&id))
+            .on_click(move |_, _, cx| {
+                this.update(cx, |mail, cx| mail.download(id, cx)).ok();
+            });
             return part
                 .child(Alert::new(SharedString::from(key), Severity::Info, only))
                 .child(div().debug_selector(move || name.clone()).child(download))
@@ -152,13 +160,15 @@ impl Mail {
                 Err(notice) => {
                     log::info!("mail: a link was refused");
                     let words = text(cx, notice, &[]);
-                    mail.update(cx, |mail, cx| mail.toast(words, Severity::Danger, cx)).ok();
+                    mail.update(cx, |mail, cx| mail.toast(words, Severity::Danger, cx))
+                        .ok();
                 }
             })
             .selectable({
                 let this = cx.weak_entity();
                 move |press, _, cx| {
-                    this.update(cx, |mail, cx| mail.body_pressed(id, press, cx)).ok();
+                    this.update(cx, |mail, cx| mail.body_pressed(id, press, cx))
+                        .ok();
                 }
             });
         part.children(self.pictures_notice(each, open, body, cx))

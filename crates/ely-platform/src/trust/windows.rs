@@ -3,13 +3,14 @@
 use std::{io, ptr};
 
 use windows_sys::Win32::Security::Cryptography::{
-    CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL, CERT_CHAIN_CONTEXT, CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE,
-    CERT_CHAIN_ENGINE_CONFIG, CERT_CHAIN_PARA, CERT_CHAIN_POLICY_BASE, CERT_CHAIN_POLICY_PARA,
-    CERT_CHAIN_POLICY_STATUS, CERT_CONTEXT, CERT_STORE_ADD_ALWAYS, CERT_STORE_PROV_MEMORY,
-    CertAddEncodedCertificateToStore, CertCloseStore, CertCreateCertificateChainEngine,
-    CertCreateCertificateContext, CertFreeCertificateChain, CertFreeCertificateChainEngine,
-    CertFreeCertificateContext, CertGetCertificateChain, CertOpenStore, CertVerifyCertificateChainPolicy,
-    HCERTCHAINENGINE, HCERTSTORE, PKCS_7_ASN_ENCODING, X509_ASN_ENCODING,
+    CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL, CERT_CHAIN_CONTEXT,
+    CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE, CERT_CHAIN_ENGINE_CONFIG, CERT_CHAIN_PARA,
+    CERT_CHAIN_POLICY_BASE, CERT_CHAIN_POLICY_PARA, CERT_CHAIN_POLICY_STATUS, CERT_CONTEXT,
+    CERT_STORE_ADD_ALWAYS, CERT_STORE_PROV_MEMORY, CertAddEncodedCertificateToStore,
+    CertCloseStore, CertCreateCertificateChainEngine, CertCreateCertificateContext,
+    CertFreeCertificateChain, CertFreeCertificateChainEngine, CertFreeCertificateContext,
+    CertGetCertificateChain, CertOpenStore, CertVerifyCertificateChainPolicy, HCERTCHAINENGINE,
+    HCERTSTORE, PKCS_7_ASN_ENCODING, X509_ASN_ENCODING,
 };
 
 use super::Trust;
@@ -23,23 +24,47 @@ pub fn check(chain: &[Vec<u8>], anchors: Option<&[Vec<u8>]>) -> io::Result<Trust
     };
     let leaf = Cert::new(leaf)?;
     let others = Store::holding(rest)?;
-    let engine = anchors.map(|anchors| Engine::rooted(Store::holding(anchors)?)).transpose()?;
-    let para = CERT_CHAIN_PARA { cbSize: size_of::<CERT_CHAIN_PARA>() as u32, ..Default::default() };
+    let engine = anchors
+        .map(|anchors| Engine::rooted(Store::holding(anchors)?))
+        .transpose()?;
+    let para = CERT_CHAIN_PARA {
+        cbSize: size_of::<CERT_CHAIN_PARA>() as u32,
+        ..Default::default()
+    };
     // No network: revocation is never checked.
     let flags = CERT_CHAIN_CACHE_ONLY_URL_RETRIEVAL | CERT_CHAIN_DISABLE_AUTH_ROOT_AUTO_UPDATE;
     let mut built = ptr::null_mut();
-    let engine_handle = engine.as_ref().map_or(ptr::null_mut(), |engine| engine.handle);
+    let engine_handle = engine
+        .as_ref()
+        .map_or(ptr::null_mut(), |engine| engine.handle);
     if unsafe {
-        CertGetCertificateChain(engine_handle, leaf.0, ptr::null(), others.0, &para, flags, ptr::null(), &mut built)
+        CertGetCertificateChain(
+            engine_handle,
+            leaf.0,
+            ptr::null(),
+            others.0,
+            &para,
+            flags,
+            ptr::null(),
+            &mut built,
+        )
     } == 0
     {
         return Err(io::Error::last_os_error());
     }
     let built = Chain(built);
-    let policy = CERT_CHAIN_POLICY_PARA { cbSize: size_of::<CERT_CHAIN_POLICY_PARA>() as u32, ..Default::default() };
-    let mut status =
-        CERT_CHAIN_POLICY_STATUS { cbSize: size_of::<CERT_CHAIN_POLICY_STATUS>() as u32, ..Default::default() };
-    if unsafe { CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_BASE, built.0, &policy, &mut status) } == 0 {
+    let policy = CERT_CHAIN_POLICY_PARA {
+        cbSize: size_of::<CERT_CHAIN_POLICY_PARA>() as u32,
+        ..Default::default()
+    };
+    let mut status = CERT_CHAIN_POLICY_STATUS {
+        cbSize: size_of::<CERT_CHAIN_POLICY_STATUS>() as u32,
+        ..Default::default()
+    };
+    if unsafe {
+        CertVerifyCertificateChainPolicy(CERT_CHAIN_POLICY_BASE, built.0, &policy, &mut status)
+    } == 0
+    {
         return Err(io::Error::last_os_error());
     }
     Ok(match status.dwError {
@@ -52,7 +77,8 @@ struct Cert(*const CERT_CONTEXT);
 
 impl Cert {
     fn new(der: &[u8]) -> io::Result<Self> {
-        let context = unsafe { CertCreateCertificateContext(ENCODING, der.as_ptr(), der.len() as u32) };
+        let context =
+            unsafe { CertCreateCertificateContext(ENCODING, der.as_ptr(), der.len() as u32) };
         match context.is_null() {
             true => Err(io::Error::last_os_error()),
             false => Ok(Self(context)),
@@ -118,7 +144,10 @@ impl Engine {
         if unsafe { CertCreateCertificateChainEngine(&config, &mut handle) } == 0 {
             return Err(io::Error::last_os_error());
         }
-        Ok(Self { handle, _roots: roots })
+        Ok(Self {
+            handle,
+            _roots: roots,
+        })
     }
 }
 
@@ -143,17 +172,28 @@ mod tests {
 
     #[test]
     fn a_self_signed_signer_is_not_trusted_by_the_system() {
-        assert!(matches!(check(&[signer()], None).expect("checks"), Trust::Untrusted(why) if !why.is_empty()));
+        assert!(
+            matches!(check(&[signer()], None).expect("checks"), Trust::Untrusted(why) if !why.is_empty())
+        );
     }
 
     #[test]
     fn a_chain_to_a_trusted_root_is_trusted() {
-        assert_eq!(check(&[leaf()], Some(&[root()])).expect("checks"), Trust::Trusted);
-        assert_eq!(check(&[signer()], Some(&[signer()])).expect("checks"), Trust::Trusted);
+        assert_eq!(
+            check(&[leaf()], Some(&[root()])).expect("checks"),
+            Trust::Trusted
+        );
+        assert_eq!(
+            check(&[signer()], Some(&[signer()])).expect("checks"),
+            Trust::Trusted
+        );
     }
 
     #[test]
     fn a_chain_to_another_root_is_not() {
-        assert!(matches!(check(&[leaf()], Some(&[signer()])).expect("checks"), Trust::Untrusted(_)));
+        assert!(matches!(
+            check(&[leaf()], Some(&[signer()])).expect("checks"),
+            Trust::Untrusted(_)
+        ));
     }
 }

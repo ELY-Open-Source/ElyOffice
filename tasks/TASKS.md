@@ -2453,19 +2453,25 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 65115761，第 2 轮 FAIL：阻断 1（上界按记录的最后更新时刻定，迟到的补扫会漏 12:00 前的 PR 更新或纳入 12:00 后的提交）。lead 判根因：两轮同一处，应按每件事自己的发生时刻定上界，定不出 12:00 时 head 的 PR 记待办留给下一节；发回，第 3 轮为末轮
   - dev-1 交 cd63189b，第 3 轮 FAIL，阻断 1：定不出截止时 head 的 PR 记成 90 下的待办，而 90 有未办待办不得勾、90 与 91 勾后才建下一节，成了死循环（这一处是 lead 第 2 轮后给的做法，错在 lead）。三轮已满，记 `[!]`，末提交存为分支 failed/R28.10，未合入
   - 处置（不问用户，取推荐项）：照规则依赖它的 R28.11–R28.17 与 R28.90 应记 `[~]`，那样本周不发版、verify 也补不全，与目标相抵。改为另立 R28.21 重做（设计先定：延期的 PR 记在本节的“延期到下一节”清单，不在 90 下，建新节时逐条转入），R28.11 与 R28.90 的依赖改指 R28.21。这等于给同一件事第四次送审，超出“至多三轮”，用户可否决
-- [>] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
+- [x] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
   - 完成标准：verify 退出码 0 且输出列出格式一步；改乱一处缩进时 verify 非 0
   - 依赖：R28.21。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
   - 2026-12-07 派发：dev-1；格式差异若落在在途条目（R28.20、R28.6）的文件上，先回报再提交
   - dev-1 回报 BLOCKED（第一次）：main 从未过 rustfmt，`cargo fmt` 会改 1242 个文件（约多 6 万行，只是排版），其中 99 个在 R28.6 在改的目录里；格式化后 `apps/ely-doc/src/props/builtin.rs` 与 `crates/ely-lok/src/view/tests/reveal.rs` 超 1000 行；没有哪组 rustfmt 设置贴合现有排版
   - 处置（不问用户，取推荐项）：全仓按 rustfmt 默认值格式化一次，不加配置文件。分两段：先拆那两个文件（不带格式化，送审）；R28.6 合入后再做只含格式化的提交与加检查的提交。后果：此后所有开着的分支与 PR（含 #182）都会在所动文件上冲突，各自重跑 `cargo fmt` 再合
   - dev-1 第一段 1ab83b71：两个文件已拆（表行与测试逐字节搬动，带内核的 view 测试 114 过），未带格式化；等 R28.6 合入后做第二段，三个提交一并送审（拆分的提交单独可审）
-- [ ] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
+  - dev-1 交 5da8fcf8（格式化提交 fd07af2b：1245 文件，须跑两遍 `cargo fmt` 才稳定；verify 首步为 format，改乱缩进即败），送审第 1 轮。登记（改动之前就有）：不给引擎时 187 个测试 panic 而不是打 SKIP（ely-pdf 178、ely-mark 3、ely-lok 6），与“不设时打 SKIP 后通过”不符
+  - 第 1 轮 PASS（5da8fcf8，reviewer 在隔离检出重跑两遍 `cargo fmt` 得同一树哈希），已合入 main，合入后 verify 七步通过退出码 0。合并前 main 的 `pr` 运行自 3267ceb9 起为 failure，与本条无关，见 R28.24
+- [x] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
-- [ ] R28.13 verify 加构建（两个 worker 与八个应用）
+  - 2026-12-07 派发：dev-1
+  - dev-1 回报 d2b299d4，送审第 1 轮。clippy 要 `engines/` 里的 MuPDF 与静态 OpenSSL，dev 的 worktree 没有即明确失败。lead 定：各 worktree 以指向主检出 `engines/` 的链接取得（Windows 目录联接，其余符号链接），只读用，删时只删链接、不递归删；不复制、不改 build.rs
+  - 第 1 轮 FAIL：待修 1（说明未写 Unix 上静态 OpenSSL 的来源），dev-1 交 82f3885d，第 2 轮 PASS，已合入 main，合入后 verify 八步通过退出码 0。合并时 main 最近跑完的 `pr` 运行（887fc086）仍为 failure，是 R28.24 修的那一处，修后的 6734153d 尚在跑
+- [>] R28.13 verify 加构建（两个 worker 与八个应用）
   - 完成标准：verify 退出码 0 且输出列出构建一步；两个 worktree 同时跑都过
   - 依赖：R28.12。文件：verify 脚本
+  - 2026-12-07 派发：dev-1
 - [ ] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
   - 依赖：R28.13。文件：verify 脚本
@@ -2510,11 +2516,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.6。文件：无（只动各机 `engines/` 与共享引擎，不入库）；编不过须改补丁时另立条
   - 2026-12-07 派发：dev-5
   - 进度：Mac arm64（kernel-id e9d8a8b0）与 Linux（kernel-id fe3fa68e，`shown_part` 3 次各 14 过）已重建；Mac 上 `shown_part` 有一条测试不稳，见 R28.23
+  - 进度：Mac x86_64 已重建（kernel-id 2c4df947）；本机在建。dev-5 指出 Windows 发布作业跑在发布机 `elysia-windows`（端口 7884，用户 raidenmei，昨天的发布日志为 221 个补丁），不是本机；已加进本条
+  - 进度：本机已重建（kernel-id 94244a49，`shown_part` 3 次各 14 过）；发布机 7884 可连，构建已起。登记：本机这次增量构建 make 实为 -j32（约 11 分钟），并行数取自 `PARALLELISM` 而不是 OMP_NUM_THREADS，以后在本机建内核设 `PARALLELISM=19`
 - [>] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
   - 2026-12-07 派发：dev-2
   - dev-2 回报 BLOCKED（第一次）：只改测试做不到确定——Mac 上每个请求各是一个主队列块，排队的切页可落在任意两次请求之间；切页回调的次数在新旧补丁下相同。lead 定：worker 加一个只在开发模式可用的探针，在同一个块里删页、读值并记前后有无页；现有测试收成只查崩溃。文件范围扩为 `crates/ely-lok/` 里探针所需的
+- [>] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
+  - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
+  - 依赖：无。文件：`docs/compatibility.md`
+  - 2026-12-07 派发：dev-4。运行 47741293367（3267ceb9）、其后 75dbc416、0f9fa46b 同败
+  - dev-4 交 bc780259，第 1 轮 PASS，已合入 main，合入后 verify 与 `compatibility.py --check` 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾
+  - 登记：这一步（`compatibility.py --check`、`test-map.py`）只在 `pr.yml` 里、不在 verify 里，合入内核补丁时本地查不出；并入 R28.16 一并搬进 verify
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR

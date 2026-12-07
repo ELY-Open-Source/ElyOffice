@@ -28,10 +28,40 @@ pub(crate) const CHINESE: u8 = 15;
 /// Each scheme's label key and repeating levels; `#` numbers.
 pub(super) const SCHEMES: [(&str, &[(u8, &str)]); 5] = [
     ("doc.props.levels.decimal", &[]),
-    ("doc.props.levels.paren", &[(ARABIC, "#."), (ARABIC, "(#)"), (CIRCLED, "#"), (LOWER_LETTER, "#)"), (LOWER_ROMAN, "#.")]),
-    ("doc.props.levels.chinese", &[(CHINESE, "#、"), (CHINESE, "（#）"), (ARABIC, "#."), (ARABIC, "（#）"), (CIRCLED, "#")]),
-    ("doc.props.levels.letters", &[(ARABIC, "#."), (LOWER_LETTER, "#."), (LOWER_ROMAN, "#.")]),
-    ("doc.props.levels.outline", &[(UPPER_ROMAN, "#."), (UPPER_LETTER, "#."), (ARABIC, "#."), (LOWER_LETTER, "#."), (LOWER_ROMAN, "#.")]),
+    (
+        "doc.props.levels.paren",
+        &[
+            (ARABIC, "#."),
+            (ARABIC, "(#)"),
+            (CIRCLED, "#"),
+            (LOWER_LETTER, "#)"),
+            (LOWER_ROMAN, "#."),
+        ],
+    ),
+    (
+        "doc.props.levels.chinese",
+        &[
+            (CHINESE, "#、"),
+            (CHINESE, "（#）"),
+            (ARABIC, "#."),
+            (ARABIC, "（#）"),
+            (CIRCLED, "#"),
+        ],
+    ),
+    (
+        "doc.props.levels.letters",
+        &[(ARABIC, "#."), (LOWER_LETTER, "#."), (LOWER_ROMAN, "#.")],
+    ),
+    (
+        "doc.props.levels.outline",
+        &[
+            (UPPER_ROMAN, "#."),
+            (UPPER_LETTER, "#."),
+            (ARABIC, "#."),
+            (LOWER_LETTER, "#."),
+            (LOWER_ROMAN, "#."),
+        ],
+    ),
 ];
 
 /// The scheme's ten levels as the command takes them.
@@ -55,7 +85,10 @@ pub(super) fn levels(cycle: &[(u8, &str)]) -> String {
 
 /// The label key of the scheme that made `state`.
 pub(super) fn scheme_of(state: &str) -> Option<&'static str> {
-    SCHEMES.iter().find(|(_, cycle)| levels(cycle) == state).map(|(key, _)| *key)
+    SCHEMES
+        .iter()
+        .find(|(_, cycle)| levels(cycle) == state)
+        .map(|(key, _)| *key)
 }
 
 impl Props {
@@ -83,7 +116,9 @@ impl Props {
                 let Some((_, cycle)) = SCHEMES.iter().find(|(it, _)| *it == key.as_ref()) else {
                     return;
                 };
-                this.update(cx, |props, cx| props.run("list.levels", &[&levels(cycle)], cx));
+                this.update(cx, |props, cx| {
+                    props.run("list.levels", &[&levels(cycle)], cx)
+                });
             });
         if let Some(key) = current {
             menu = menu.selected(SharedString::from(key));

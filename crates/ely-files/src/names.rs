@@ -10,7 +10,11 @@ use std::{
 pub fn real_path(path: &Path) -> io::Result<PathBuf> {
     #[cfg(windows)]
     {
-        real_path_with(path, |path| dunce::canonicalize(path), |path| std::fs::metadata(path).map(|_| ()))
+        real_path_with(
+            path,
+            |path| dunce::canonicalize(path),
+            |path| std::fs::metadata(path).map(|_| ()),
+        )
     }
     #[cfg(not(windows))]
     {
@@ -45,7 +49,10 @@ fn unsupported_final_path(error: &io::Error) -> bool {
 fn uppercase_drive(path: PathBuf) -> PathBuf {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
-    if wide.len() >= 2 && wide[1] == u16::from(b':') && (u16::from(b'a')..=u16::from(b'z')).contains(&wide[0]) {
+    if wide.len() >= 2
+        && wide[1] == u16::from(b':')
+        && (u16::from(b'a')..=u16::from(b'z')).contains(&wide[0])
+    {
         wide[0] -= u16::from(b'a' - b'A');
         return PathBuf::from(std::ffi::OsString::from_wide(&wide));
     }
@@ -112,7 +119,11 @@ pub fn same_name(a: &Path, b: &Path) -> io::Result<bool> {
 }
 
 /// As `same_name`, the volume's case probe handed in.
-fn same_name_with(a: &Path, b: &Path, mut sensitive: impl FnMut(&Path) -> io::Result<bool>) -> io::Result<bool> {
+fn same_name_with(
+    a: &Path,
+    b: &Path,
+    mut sensitive: impl FnMut(&Path) -> io::Result<bool>,
+) -> io::Result<bool> {
     use std::path::Component;
     if a == b {
         return Ok(true);
@@ -124,7 +135,9 @@ fn same_name_with(a: &Path, b: &Path, mut sensitive: impl FnMut(&Path) -> io::Re
     for (x, y) in a.components().zip(b.components()) {
         let alike = match (x, y) {
             // Drive letters, servers and shares ignore case.
-            (Component::Prefix(x), Component::Prefix(y)) => folded_equal(x.as_os_str(), y.as_os_str()),
+            (Component::Prefix(x), Component::Prefix(y)) => {
+                folded_equal(x.as_os_str(), y.as_os_str())
+            }
             (Component::Normal(x), Component::Normal(y)) => {
                 // Only a case variant asks the disk.
                 x == y || equivalent(x, y) || (folded_equal(x, y) && !sensitive(&folder)?)
@@ -155,10 +168,12 @@ fn folded_equal(x: &OsStr, y: &OsStr) -> bool {
 #[cfg(windows)]
 fn case_sensitive(folder: &Path) -> io::Result<bool> {
     use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
-    use windows_sys::Win32::Foundation::{ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED};
+    use windows_sys::Win32::Foundation::{
+        ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+    };
     use windows_sys::Win32::Storage::FileSystem::{
-        FILE_CASE_SENSITIVE_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FileCaseSensitiveInfo,
-        GetFileInformationByHandleEx,
+        FILE_CASE_SENSITIVE_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES,
+        FileCaseSensitiveInfo, GetFileInformationByHandleEx,
     };
     use windows_sys::Win32::System::SystemServices::FILE_CS_FLAG_CASE_SENSITIVE_DIR;
     let dir = std::fs::OpenOptions::new()
@@ -168,13 +183,20 @@ fn case_sensitive(folder: &Path) -> io::Result<bool> {
     let mut info = FILE_CASE_SENSITIVE_INFO { Flags: 0 };
     let size = std::mem::size_of::<FILE_CASE_SENSITIVE_INFO>() as u32;
     let read = unsafe {
-        GetFileInformationByHandleEx(dir.as_raw_handle(), FileCaseSensitiveInfo, (&raw mut info).cast(), size)
+        GetFileInformationByHandleEx(
+            dir.as_raw_handle(),
+            FileCaseSensitiveInfo,
+            (&raw mut info).cast(),
+            size,
+        )
     };
     if read == 0 {
         let error = io::Error::last_os_error();
         // FAT and the like have no such flag.
         return match error.raw_os_error().map(|code| code as u32) {
-            Some(ERROR_INVALID_PARAMETER | ERROR_NOT_SUPPORTED | ERROR_INVALID_FUNCTION) => Ok(false),
+            Some(ERROR_INVALID_PARAMETER | ERROR_NOT_SUPPORTED | ERROR_INVALID_FUNCTION) => {
+                Ok(false)
+            }
             _ => Err(error),
         };
     }
@@ -184,14 +206,22 @@ fn case_sensitive(folder: &Path) -> io::Result<bool> {
 /// One name on APFS and HFS+, whatever the case mode.
 #[cfg(target_os = "macos")]
 fn equivalent(x: &OsStr, y: &OsStr) -> bool {
-    compared(x, y, objc2_core_foundation::CFStringCompareFlags::CompareNonliteral)
+    compared(
+        x,
+        y,
+        objc2_core_foundation::CFStringCompareFlags::CompareNonliteral,
+    )
 }
 
 /// Equal as case-insensitive APFS and HFS+ match names.
 #[cfg(target_os = "macos")]
 fn folded_equal(x: &OsStr, y: &OsStr) -> bool {
     use objc2_core_foundation::CFStringCompareFlags;
-    compared(x, y, CFStringCompareFlags::CompareCaseInsensitive | CFStringCompareFlags::CompareNonliteral)
+    compared(
+        x,
+        y,
+        CFStringCompareFlags::CompareCaseInsensitive | CFStringCompareFlags::CompareNonliteral,
+    )
 }
 
 #[cfg(target_os = "macos")]
@@ -200,7 +230,8 @@ fn compared(x: &OsStr, y: &OsStr, flags: objc2_core_foundation::CFStringCompareF
     let (Some(x), Some(y)) = (x.to_str(), y.to_str()) else {
         return false;
     };
-    CFString::from_str(x).compare(Some(&CFString::from_str(y)), flags) == CFComparisonResult::CompareEqualTo
+    CFString::from_str(x).compare(Some(&CFString::from_str(y)), flags)
+        == CFComparisonResult::CompareEqualTo
 }
 
 #[cfg(target_os = "macos")]
@@ -246,12 +277,17 @@ fn case_sensitive(folder: &Path) -> io::Result<bool> {
         }
         return Ok(!opens);
     }
-    Err(io::Error::other(format!("no name in {} tells whether case folds", folder.display())))
+    Err(io::Error::other(format!(
+        "no name in {} tells whether case folds",
+        folder.display()
+    )))
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
 fn listed(folder: &Path) -> io::Result<Vec<std::ffi::OsString>> {
-    std::fs::read_dir(folder)?.map(|entry| Ok(entry?.file_name())).collect()
+    std::fs::read_dir(folder)?
+        .map(|entry| Ok(entry?.file_name()))
+        .collect()
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -319,7 +355,11 @@ mod tests {
         // Virtual drives fail final-path while metadata succeeds.
         for code in [1, 3, 50, 87] {
             let got = super::real_path_with(&file, fail(code), |_| Ok(())).expect("fallback");
-            assert_eq!(got, std::path::absolute(&file).expect("absolute"), "code {code}");
+            assert_eq!(
+                got,
+                std::path::absolute(&file).expect("absolute"),
+                "code {code}"
+            );
         }
         // Both spellings sit under the long temp path.
         let long = dunce::canonicalize(dir.path()).expect("the long temp path");
@@ -328,15 +368,23 @@ mod tests {
         std::fs::write(folder.join("plan.docx"), b"").expect("a file");
         let shouted = long.join("DOCS").join("PLAN.DOCX");
         let got = super::real_path_with(&shouted, fail(1), |_| Ok(())).expect("kept");
-        assert_eq!(got, std::path::absolute(&shouted).expect("absolute"), "no folder is listed");
+        assert_eq!(
+            got,
+            std::path::absolute(&shouted).expect("absolute"),
+            "no folder is listed"
+        );
         let real = dunce::canonicalize(folder.join("plan.docx")).expect("real");
         assert!(same_name(&got, &real).expect("compares"));
         // Lowercase drive letters normalize to match canonicalize.
-        let lower = PathBuf::from(format!("c:{}", file.to_string_lossy().get(2..).unwrap_or("")));
+        let lower = PathBuf::from(format!(
+            "c:{}",
+            file.to_string_lossy().get(2..).unwrap_or("")
+        ));
         let got = super::real_path_with(&lower, fail(1), |_| Ok(())).expect("uppercase drive");
         assert!(got.to_string_lossy().starts_with("C:"), "{got:?}");
         // Missing files still fail loud.
-        let missing = super::real_path_with(&file, fail(3), |_| Err(io::Error::from_raw_os_error(3)));
+        let missing =
+            super::real_path_with(&file, fail(3), |_| Err(io::Error::from_raw_os_error(3)));
         assert_eq!(missing.expect_err("missing").raw_os_error(), Some(3));
         // Permission denied never falls back.
         let denied = super::real_path_with(&file, fail(5), |_| Ok(()));
@@ -355,16 +403,24 @@ mod tests {
             r"\\Server\Share\Docs\PLAN.DOCX",
         ];
         for b in variants {
-            assert!(same_name_with(a, Path::new(b), |_| Ok(false)).expect("compares"), "{b}");
+            assert!(
+                same_name_with(a, Path::new(b), |_| Ok(false)).expect("compares"),
+                "{b}"
+            );
         }
         // Server, share and drive fold without asking the disk.
         let asked = |_: &Path| -> std::io::Result<bool> { panic!("no folder to ask") };
         assert!(same_name_with(a, Path::new(variants[0]), asked).expect("compares"));
-        assert!(same_name_with(Path::new(r"c:\x.md"), Path::new(r"C:\x.md"), asked).expect("compares"));
+        assert!(
+            same_name_with(Path::new(r"c:\x.md"), Path::new(r"C:\x.md"), asked).expect("compares")
+        );
         // A case-sensitive parent keeps the variants apart.
         let parent = |folder: &Path| Ok(folder == Path::new(r"\\Server\Share\"));
         assert!(!same_name_with(a, Path::new(variants[2]), parent).expect("compares"));
-        assert!(!same_name_with(a, Path::new(r"\\Other\Share\Docs\plan.docx"), asked).expect("compares"));
+        assert!(
+            !same_name_with(a, Path::new(r"\\Other\Share\Docs\plan.docx"), asked)
+                .expect("compares")
+        );
     }
 
     #[cfg(windows)]

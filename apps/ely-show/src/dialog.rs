@@ -44,7 +44,9 @@ impl Dialog {
     /// Whether it serves tab `id`, in front if `active`.
     pub(crate) fn about(&self, id: u64, active: bool) -> bool {
         match self {
-            Dialog::Table { tab, .. } | Dialog::Remark { tab, .. } | Dialog::Link { tab, .. } => *tab == id,
+            Dialog::Table { tab, .. } | Dialog::Remark { tab, .. } | Dialog::Link { tab, .. } => {
+                *tab == id
+            }
             Dialog::Output(output) => output.tab == id,
             Dialog::Chart(editing) => editing.tab == id,
             Dialog::Scoreboard(picking) => picking.tab == id,
@@ -72,7 +74,11 @@ pub(crate) fn edit(
 
 impl Deck {
     /// Opens `dialog`, or hands it back while another is open.
-    pub(crate) fn open_dialog(&mut self, dialog: Dialog, cx: &mut Context<Self>) -> Result<(), Box<Dialog>> {
+    pub(crate) fn open_dialog(
+        &mut self,
+        dialog: Dialog,
+        cx: &mut Context<Self>,
+    ) -> Result<(), Box<Dialog>> {
         if self.dialog.is_some() {
             let text = Deck::text(cx, "show.dialog.busy", &[]);
             self.toast(text, Severity::Warning, cx);
@@ -91,7 +97,10 @@ impl Deck {
 
     /// A dialog or tab change ends earlier asks.
     pub(crate) fn watch_dialogs(&mut self) {
-        let now = (self.dialog.as_ref().map(std::mem::discriminant), self.core.active());
+        let now = (
+            self.dialog.as_ref().map(std::mem::discriminant),
+            self.core.active(),
+        );
         if self.dialog_seen != now {
             self.dialog_seen = now;
             self.dialog_asked += 1;
@@ -115,13 +124,17 @@ impl Deck {
             return log::info!("show: dialog {asked} for tab {tab} is no longer due");
         }
         if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |deck, _, cx| deck.read_for_dialog((tab, asked), read, then, cx));
+            return self.when_settled(tab, move |deck, _, cx| {
+                deck.read_for_dialog((tab, asked), read, then, cx)
+            });
         }
         self.read_in(
             tab,
             move |worker, doc| Ok((worker.now(doc)?, read(worker, doc)?)),
             move |deck, done, window, cx| match done {
-                Ok(_) if !deck.dialog_due(asked, tab) => log::info!("show: dialog {asked} for tab {tab} came late"),
+                Ok(_) if !deck.dialog_due(asked, tab) => {
+                    log::info!("show: dialog {asked} for tab {tab} came late")
+                }
                 Ok(seen) => then(deck, seen, window, cx),
                 Err(error) => deck.engine_failed(&format!("a dialog's read: {error}"), cx),
             },
@@ -137,7 +150,9 @@ impl Deck {
         cx: &mut Context<Self>,
     ) {
         if !self.settled(tab, cx) {
-            return self.when_settled(tab, move |deck, _, cx| deck.if_unchanged((tab, read), then, cx));
+            return self.when_settled(tab, move |deck, _, cx| {
+                deck.if_unchanged((tab, read), then, cx)
+            });
         }
         self.read_in(
             tab,
@@ -164,7 +179,12 @@ impl Deck {
             Dialog::New(_) => unreachable!("drawn above"),
             Dialog::Table { columns, rows, .. } => self.table_dialog((*columns, *rows), cx),
             Dialog::Chart(editing) => self.chart_dialog(editing, cx),
-            Dialog::Remark { tab, seen, edit, field } => self.remark_dialog((*tab, seen.clone()), edit, field, cx),
+            Dialog::Remark {
+                tab,
+                seen,
+                edit,
+                field,
+            } => self.remark_dialog((*tab, seen.clone()), edit, field, cx),
             Dialog::Link { text, url, .. } => self.link_dialog((text, url), cx),
             Dialog::Show(starting) => self.show_dialog(starting, cx),
             Dialog::Check(found) => self.check_dialog(found, cx),

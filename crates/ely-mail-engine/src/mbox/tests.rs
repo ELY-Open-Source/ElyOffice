@@ -18,7 +18,8 @@ fn messages_split_on_from_lines_and_unquote() {
     assert_eq!(
         all(text).unwrap(),
         [
-            b"Subject: one\r\n\r\nhi\r\nFrom the start\r\n>From deep\r\nFrom-less line\r\n".to_vec(),
+            b"Subject: one\r\n\r\nhi\r\nFrom the start\r\n>From deep\r\nFrom-less line\r\n"
+                .to_vec(),
             b"Subject: two\r\n\r\nbye\r\n".to_vec(),
         ]
     );
@@ -34,14 +35,22 @@ fn an_empty_file_has_none_and_text_alone_is_refused() {
 
 #[test]
 fn written_messages_read_back_whole() {
-    let messages: [&[u8]; 2] =
-        [b"Subject: one\r\n\r\nFrom here\r\n>From there\r\n", b"Subject: two\r\n\r\nend\r\n"];
+    let messages: [&[u8]; 2] = [
+        b"Subject: one\r\n\r\nFrom here\r\n>From there\r\n",
+        b"Subject: two\r\n\r\nend\r\n",
+    ];
     let mut out = Vec::new();
     write(&mut out, "ann@example.com", 1_704_189_600, messages[0]).unwrap();
     write(&mut out, "", 1_704_189_600, messages[1]).unwrap();
     let text = String::from_utf8(out.clone()).unwrap();
-    assert!(text.starts_with("From ann@example.com Tue Jan  2 10:00:00 2024\n"), "{text}");
+    assert!(
+        text.starts_with("From ann@example.com Tue Jan  2 10:00:00 2024\n"),
+        "{text}"
+    );
     assert!(text.contains("\n>From here\n>>From there\n"), "{text}");
-    assert!(text.contains("\nFrom MAILER-DAEMON Tue Jan  2 10:00:00 2024\n"), "{text}");
+    assert!(
+        text.contains("\nFrom MAILER-DAEMON Tue Jan  2 10:00:00 2024\n"),
+        "{text}"
+    );
     assert_eq!(all(&out).unwrap(), messages.map(<[u8]>::to_vec));
 }

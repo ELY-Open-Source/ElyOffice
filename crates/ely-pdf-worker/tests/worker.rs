@@ -8,7 +8,6 @@ fn worker() -> Worker {
     Worker::spawn_from(Path::new(env!("CARGO_BIN_EXE_ely-pdf-worker"))).expect("the worker")
 }
 
-
 fn opened(dir: &Path, bytes: &[u8]) -> (Worker, Doc) {
     let path = dir.join("doc.pdf");
     std::fs::write(&path, bytes).expect("writes");
@@ -37,16 +36,18 @@ fn pages_measure_render_and_read_their_text() {
     // Page one's top left, twice its size: text is dark.
     let tile = worker
         .render(doc, 0, (2.0, 0), [0, 0, 600, 300])
-        .expect("renders").bgra;
+        .expect("renders")
+        .bgra;
     assert_eq!(tile.len(), 600 * 300 * 4);
-    let dark = tile.as_chunks::<4>().0.iter().filter(|p| p[0] < 128).count();
+    let dark = tile
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| p[0] < 128)
+        .count();
     assert!(dark > 100, "text shows: {dark}");
     // A quarter turn makes the page tall side wide.
-    assert!(
-        worker
-            .render(doc, 1, (1.0, 90), [0, 0, 595, 842])
-            .is_ok()
-    );
+    assert!(worker.render(doc, 1, (1.0, 90), [0, 0, 595, 842]).is_ok());
     let text: String = worker
         .text(doc, 0)
         .expect("reads")
@@ -127,9 +128,14 @@ fn a_thousand_pages_show_the_first_in_time() {
     assert_eq!(worker.pages(doc).expect("counts"), 1000);
     // What the viewer asks before its first frame.
     worker.bounds(doc, 0, 100).expect("the first sizes");
-    worker.render(doc, 0, (2.0, 0), [0, 0, 512, 512]).expect("the first tile");
+    worker
+        .render(doc, 0, (2.0, 0), [0, 0, 512, 512])
+        .expect("the first tile");
     let took = started.elapsed();
-    assert!(took < std::time::Duration::from_secs(3), "PERF-05: {took:?}");
+    assert!(
+        took < std::time::Duration::from_secs(3),
+        "PERF-05: {took:?}"
+    );
 }
 
 #[test]
@@ -137,9 +143,14 @@ fn every_hit_counts_once_however_many_or_however_split() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let busy = ["alpha "; 12].concat();
     let many: Vec<&str> = (0..50).map(|_| busy.as_str()).collect();
-    let pages: &[(f32, f32, &[&str])] = &[(1000.0, 1400.0, &many), (612.0, 792.0, &["hello", "world"])];
+    let pages: &[(f32, f32, &[&str])] =
+        &[(1000.0, 1400.0, &many), (612.0, 792.0, &["hello", "world"])];
     let (mut worker, doc) = opened(dir.path(), &pdf(pages, &[]));
-    assert_eq!(worker.search(doc, 0, "alpha").expect("searches").len(), 600, "no cap on hits");
+    assert_eq!(
+        worker.search(doc, 0, "alpha").expect("searches").len(),
+        600,
+        "no cap on hits"
+    );
     let split = worker.search(doc, 1, "hello world").expect("searches");
     assert_eq!(split.len(), 1, "one phrase over two lines");
     assert_eq!(split[0].len(), 2, "with a quad on each line");
@@ -158,7 +169,8 @@ fn a_worker_from_other_sources_is_refused() {
 #[test]
 fn a_reply_to_another_request_is_refused() {
     // Answers HELLO under the next request's id.
-    let crossed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/pdf/crossed-worker");
+    let crossed =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/pdf/crossed-worker");
     let refused = Worker::spawn_from(&crossed).err().expect("refused");
     assert!(refused.to_string().contains("not 1"), "{refused}");
 }
@@ -171,14 +183,23 @@ fn big_png(path: &Path, side: u32) {
         for byte in bytes {
             crc ^= u32::from(*byte);
             for _ in 0..8 {
-                crc = if crc & 1 == 1 { 0xedb8_8320 ^ (crc >> 1) } else { crc >> 1 };
+                crc = if crc & 1 == 1 {
+                    0xedb8_8320 ^ (crc >> 1)
+                } else {
+                    crc >> 1
+                };
             }
         }
         !crc
     };
     let chunk = |kind: &[u8], data: &[u8]| {
         let body = [kind, data].concat();
-        [&(data.len() as u32).to_be_bytes()[..], &body, &crc(&body).to_be_bytes()].concat()
+        [
+            &(data.len() as u32).to_be_bytes()[..],
+            &body,
+            &crc(&body).to_be_bytes(),
+        ]
+        .concat()
     };
     let mut raw = Vec::new();
     let mut seed = 7u32;
@@ -206,8 +227,19 @@ fn big_png(path: &Path, side: u32) {
         b = (b + a) % 65_521;
     }
     zlib.extend_from_slice(&((b << 16) | a).to_be_bytes());
-    let header = [&side.to_be_bytes()[..], &side.to_be_bytes(), &[8, 2, 0, 0, 0]].concat();
-    let png = [&b"\x89PNG\r\n\x1a\n"[..], &chunk(b"IHDR", &header), &chunk(b"IDAT", &zlib), &chunk(b"IEND", &[])].concat();
+    let header = [
+        &side.to_be_bytes()[..],
+        &side.to_be_bytes(),
+        &[8, 2, 0, 0, 0],
+    ]
+    .concat();
+    let png = [
+        &b"\x89PNG\r\n\x1a\n"[..],
+        &chunk(b"IHDR", &header),
+        &chunk(b"IDAT", &zlib),
+        &chunk(b"IEND", &[]),
+    ]
+    .concat();
     std::fs::write(path, png).expect("writes");
 }
 
@@ -220,8 +252,14 @@ fn a_failed_open_keeps_no_memory() {
     big_png(&png, 1200);
     let mut worker = Worker::spawn().expect("a worker");
     let rss = |pid: u32| -> u64 {
-        let out = std::process::Command::new("ps").args(["-o", "rss=", "-p", &pid.to_string()]).output().expect("ps");
-        String::from_utf8_lossy(&out.stdout).trim().parse().expect("kilobytes")
+        let out = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &pid.to_string()])
+            .output()
+            .expect("ps");
+        String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse()
+            .expect("kilobytes")
     };
     // MuPDF's 256 MB store fills first; then nothing grows.
     for _ in 0..70 {
@@ -233,7 +271,10 @@ fn a_failed_open_keeps_no_memory() {
         assert!(worker.open(&png).is_err(), "neither a PDF nor an EPUB");
     }
     let grown = rss(worker.pid()).saturating_sub(before);
-    assert!(grown < 40_000, "50 more failed opens of a 4 MB image kept {grown} KiB");
+    assert!(
+        grown < 40_000,
+        "50 more failed opens of a 4 MB image kept {grown} KiB"
+    );
 }
 
 #[test]
@@ -244,23 +285,42 @@ fn a_document_belongs_to_its_worker() {
     let second = tempfile::tempdir().expect("a temp dir");
     let (mut worker, doc) = opened(second.path(), &pdf(&[(300.0, 500.0, &["B"])], &[]));
     // An old worker's handle never reaches this one's documents.
-    assert!(worker.close(old).is_err(), "another worker's document closed");
-    assert!(worker.pages(old).is_err(), "another worker's document answered");
+    assert!(
+        worker.close(old).is_err(),
+        "another worker's document closed"
+    );
+    assert!(
+        worker.pages(old).is_err(),
+        "another worker's document answered"
+    );
     assert_eq!(worker.pages(doc).expect("its own document"), 1);
 }
 
 #[test]
 fn an_edit_made_for_an_older_state_is_refused() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let pages: &[(f32, f32, &[&str])] = &[(300.0, 500.0, &["A"]), (300.0, 500.0, &["B"]), (300.0, 500.0, &["C"])];
+    let pages: &[(f32, f32, &[&str])] = &[
+        (300.0, 500.0, &["A"]),
+        (300.0, 500.0, &["B"]),
+        (300.0, 500.0, &["C"]),
+    ];
     let (mut worker, before) = opened(dir.path(), &pdf(pages, &[]));
     let mark = worker.delete_pages(before, &[0]).expect("deletes A");
     let after = before.at(&mark).expect("the new state");
     // Page 1 was B, now C; the old aim fails.
-    let stale = worker.rotate_pages(before, &[1], 90).expect_err("an older state");
+    let stale = worker
+        .rotate_pages(before, &[1], 90)
+        .expect_err("an older state");
     assert!(ely_pdf_engine::is_stale(&stale), "{stale}");
-    assert!(worker.bounds(before, 0, 1).is_err(), "a read for an older state");
-    assert_eq!(worker.bounds(after, 1, 1).expect("C")[0], [0.0, 0.0, 300.0, 500.0], "C stayed upright");
+    assert!(
+        worker.bounds(before, 0, 1).is_err(),
+        "a read for an older state"
+    );
+    assert_eq!(
+        worker.bounds(after, 1, 1).expect("C")[0],
+        [0.0, 0.0, 300.0, 500.0],
+        "C stayed upright"
+    );
     worker.rotate_pages(after, &[1], 90).expect("rotates C");
     // Whole-document requests take any state.
     assert_eq!(worker.pages(before).expect("pages"), 2);

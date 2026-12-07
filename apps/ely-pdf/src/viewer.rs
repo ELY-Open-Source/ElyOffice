@@ -2,11 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use ely_gpui_component::{
-    feedback::EmptyState,
-    primitives::IconName,
-    shell::StatusBar,
-};
+use ely_gpui_component::{feedback::EmptyState, primitives::IconName, shell::StatusBar};
 use ely_office::{Core, Host, Kind, prelude::*};
 use ely_platform::AppId;
 use ely_ui::{Root, Shell, commands};
@@ -97,9 +93,16 @@ impl Host for Viewer {
 
     /// Its panels and dialogs serve the active tab.
     fn asks_about(&self, id: u64) -> bool {
-        let open = self.ask.is_some() || self.naming.is_some() || self.props.is_some() || self.ocr.is_some();
+        let open = self.ask.is_some()
+            || self.naming.is_some()
+            || self.props.is_some()
+            || self.ocr.is_some();
         let open = open || self.removal.is_some() || self.secure.is_some() || self.signer.is_some();
-        let open = open || self.making.is_some() || self.exporting.is_some() || self.signs_open || self.repair_open;
+        let open = open
+            || self.making.is_some()
+            || self.exporting.is_some()
+            || self.signs_open
+            || self.repair_open;
         open && self.core.active() == Some(id)
     }
 
@@ -118,11 +121,19 @@ impl Host for Viewer {
         }
         // Words found before an edit are searched again.
         let version = view.read(cx).version;
-        if self.find.as_ref().is_some_and(|find| find.tab == id && find.version != version) {
+        if self
+            .find
+            .as_ref()
+            .is_some_and(|find| find.tab == id && find.version != version)
+        {
             self.search(cx);
         }
         // A preview from before an edit is void.
-        if self.preview.as_ref().is_some_and(|preview| preview.tab == id && preview.version != version) {
+        if self
+            .preview
+            .as_ref()
+            .is_some_and(|preview| preview.tab == id && preview.version != version)
+        {
             self.end_preview();
         }
         crate::keys::tick_cover(self, false, cx);
@@ -154,9 +165,14 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         viewer.update(cx, |viewer, cx| viewer.open_file(path, cx));
     }
     // Files go to their window, else the one in front.
-    ely_ui::on_open(cx, |path, window, cx| match ely_office::shared::Handle::<Viewer>::joined(cx).ok().and_then(|shared| shared.front(window, cx)) {
-        Some(front) => front.update(cx, |viewer, cx| viewer.open_file(path, cx)),
-        None => log::error!("pdf: a file came with no window open"),
+    ely_ui::on_open(cx, |path, window, cx| {
+        match ely_office::shared::Handle::<Viewer>::joined(cx)
+            .ok()
+            .and_then(|shared| shared.front(window, cx))
+        {
+            Some(front) => front.update(cx, |viewer, cx| viewer.open_file(path, cx)),
+            None => log::error!("pdf: a file came with no window open"),
+        }
     });
     root
 }
@@ -171,7 +187,10 @@ pub fn more(cx: &mut App, _: bool) -> std::io::Result<ely_ui::windows::Build> {
 }
 
 /// A viewer over `core` that keeps points and saves.
-pub(crate) fn viewer(core: impl FnOnce(&mut Context<Viewer>) -> Core<Viewer>, cx: &mut App) -> Entity<Viewer> {
+pub(crate) fn viewer(
+    core: impl FnOnce(&mut Context<Viewer>) -> Core<Viewer>,
+    cx: &mut App,
+) -> Entity<Viewer> {
     cx.new(|cx| {
         let mut host = Viewer::new(core(cx), cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
@@ -183,7 +202,14 @@ pub(crate) fn viewer(core: impl FnOnce(&mut Context<Viewer>) -> Core<Viewer>, cx
 
 /// The window's root, its home, and its close asking first.
 pub(crate) fn root(viewer: &Entity<Viewer>, window: &mut Window, cx: &mut App) -> Entity<Root> {
-    let root = ely_ui::document_root(AppId::Pdf, viewer.clone().into(), &commands::FILE, crate::keys::menus(false, cx), window, cx);
+    let root = ely_ui::document_root(
+        AppId::Pdf,
+        viewer.clone().into(),
+        &commands::FILE,
+        crate::keys::menus(false, cx),
+        window,
+        cx,
+    );
     viewer.update(cx, |viewer, cx| {
         viewer.core.root = root.downgrade();
         viewer.own_window(window, cx);
@@ -263,7 +289,9 @@ impl Viewer {
                 Err(error) => Err(error.to_string()),
             };
             let done = this.update(cx, |viewer, cx| match picked {
-                Ok(Some(paths)) => paths.into_iter().for_each(|path| viewer.open_file(path, cx)),
+                Ok(Some(paths)) => paths
+                    .into_iter()
+                    .for_each(|path| viewer.open_file(path, cx)),
                 Ok(None) => log::info!("pdf: the open panel was cancelled"),
                 Err(error) => viewer.panel_failed(&error, cx),
             });
@@ -282,27 +310,40 @@ impl Viewer {
 impl Render for Viewer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.retired.release(window);
-        let title = self.active_tab().map_or_else(|| AppId::Pdf.name().into(), |tab| tab.name.clone());
+        let title = self
+            .active_tab()
+            .map_or_else(|| AppId::Pdf.name().into(), |tab| tab.name.clone());
         let body = match (self.stopped_page(cx), self.active_view()) {
             (Some(page), _) => page,
             (None, Some(view)) => view.into_any_element(),
             (None, None) => self.failed_page(cx).unwrap_or_else(|| {
-                EmptyState::new("pdf-empty", IconName::File, Self::text(cx, "command.blocked.no_document", &[])).into_any_element()
+                EmptyState::new(
+                    "pdf-empty",
+                    IconName::File,
+                    Self::text(cx, "command.blocked.no_document", &[]),
+                )
+                .into_any_element()
             }),
         };
         let shell = Shell::new(title, &self.core.focus)
             .tabs(self.tab_strip(cx))
             .toolbar(self.page_toolbar(cx))
             .left(self.active_view().map(|_| self.side.clone().into()))
-            .right(self.active_view().and_then(|view| view.read(cx).panel_aim()).map(|aim| match aim {
-                crate::content::Aim::Note(_) => self.note_panel.clone().into(),
-                _ => self.edit_panel.clone().into(),
-            }))
+            .right(
+                self.active_view()
+                    .and_then(|view| view.read(cx).panel_aim())
+                    .map(|aim| match aim {
+                        crate::content::Aim::Note(_) => self.note_panel.clone().into(),
+                        _ => self.edit_panel.clone().into(),
+                    }),
+            )
             .status(self.status(cx))
             .children(self.find_bar(cx))
             .child(body);
         // Esc leaves a tool from pages and panel alike.
-        let editing = self.active_view().is_some_and(|view| view.read(cx).tool != crate::content::Tool::Read);
+        let editing = self
+            .active_view()
+            .is_some_and(|view| view.read(cx).tool != crate::content::Tool::Read);
         let context = match editing {
             true => format!("{} {}", commands::CONTEXT, crate::writes::EDITING),
             false => commands::CONTEXT.to_string(),

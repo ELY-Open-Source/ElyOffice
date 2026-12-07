@@ -12,7 +12,9 @@ impl Volume {
         let dir = tempfile::tempdir().expect("a temp dir");
         let image = dir.path().join("full.dmg");
         let made = Command::new("hdiutil")
-            .args(["create", "-quiet", "-size", "4m", "-fs", "HFS+", "-volname", "elyfull"])
+            .args([
+                "create", "-quiet", "-size", "4m", "-fs", "HFS+", "-volname", "elyfull",
+            ])
             .arg(&image)
             .status();
         if !made.is_ok_and(|status| status.success()) {
@@ -37,7 +39,10 @@ impl Volume {
 
 impl Drop for Volume {
     fn drop(&mut self) {
-        let detached = Command::new("hdiutil").args(["detach", "-quiet", "-force"]).arg(self.root()).status();
+        let detached = Command::new("hdiutil")
+            .args(["detach", "-quiet", "-force"])
+            .arg(self.root())
+            .status();
         if !detached.is_ok_and(|status| status.success()) {
             eprintln!("the test image stays attached at {}", self.root().display());
         }
@@ -62,6 +67,10 @@ fn a_full_disk_refuses_the_save_and_keeps_the_original() {
     let failed = save_atomic(&target, &vec![b'x'; 256 * 1024], 1).expect_err("no room");
     assert_eq!(failed.kind(), std::io::ErrorKind::StorageFull, "{failed}");
     assert_eq!(std::fs::read_to_string(&target).expect("reads"), "original");
-    let left: Vec<_> = std::fs::read_dir(volume.root()).expect("lists").flatten().map(|entry| entry.file_name()).collect();
+    let left: Vec<_> = std::fs::read_dir(volume.root())
+        .expect("lists")
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
     assert_eq!(left.len(), 2, "no half-written file stays: {left:?}");
 }

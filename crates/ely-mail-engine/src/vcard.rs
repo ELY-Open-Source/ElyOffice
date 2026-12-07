@@ -28,7 +28,13 @@ pub fn read(text: &str) -> Result<Vec<Card>> {
         let bound = line.value.trim();
         match (property, card.as_mut()) {
             ("BEGIN", None) if bound.eq_ignore_ascii_case("VCARD") => {
-                card = Some((Card { name: None, emails: Vec::new() }, None));
+                card = Some((
+                    Card {
+                        name: None,
+                        emails: Vec::new(),
+                    },
+                    None,
+                ));
             }
             ("BEGIN", Some(_)) => return Err(bad(line.number, "a card inside a card")),
             ("END", Some(_)) if bound.eq_ignore_ascii_case("VCARD") => {
@@ -40,10 +46,12 @@ pub fn read(text: &str) -> Result<Vec<Card>> {
             ("END", Some(_)) => return Err(bad(line.number, &format!("an END of {bound}"))),
             (_, None) => return Err(bad(line.number, "outside any card")),
             ("FN", Some((card, _))) => {
-                card.name = named(unescape(&decoded(&line)?).map_err(|what| bad(line.number, &what))?)
+                card.name =
+                    named(unescape(&decoded(&line)?).map_err(|what| bad(line.number, &what))?)
             }
             ("N", Some((_, structured))) => {
-                *structured = named(person(&decoded(&line)?).map_err(|what| bad(line.number, &what))?)
+                *structured =
+                    named(person(&decoded(&line)?).map_err(|what| bad(line.number, &what))?)
             }
             ("EMAIL", Some((card, _))) => {
                 let email = unescape(&decoded(&line)?).map_err(|what| bad(line.number, &what))?;
@@ -99,7 +107,9 @@ fn lines(text: &str) -> Result<Vec<Line>> {
             _ => raw.push((index + 1, physical.to_owned())),
         }
     }
-    raw.into_iter().map(|(number, text)| parse(number, &text)).collect()
+    raw.into_iter()
+        .map(|(number, text)| parse(number, &text))
+        .collect()
 }
 
 fn soft_break(line: &str) -> bool {
@@ -127,12 +137,20 @@ fn parse(number: usize, text: &str) -> Result<Line> {
     let property = name.rsplit('.').next().expect("rsplit yields one part");
     let params = parts
         .map(|param| match param.split_once('=') {
-            Some((key, value)) => (key.trim().to_ascii_uppercase(), value.trim_matches('"').to_owned()),
+            Some((key, value)) => (
+                key.trim().to_ascii_uppercase(),
+                value.trim_matches('"').to_owned(),
+            ),
             // 2.1 writes a bare `QUOTED-PRINTABLE` or `INTERNET`.
             None => (bare_key(param), param.trim().to_owned()),
         })
         .collect();
-    Ok(Line { number, property: property.trim().to_ascii_uppercase(), params, value: value.to_owned() })
+    Ok(Line {
+        number,
+        property: property.trim().to_ascii_uppercase(),
+        params,
+        value: value.to_owned(),
+    })
 }
 
 fn bare_key(param: &str) -> String {
@@ -161,7 +179,12 @@ fn split_unquoted(text: &str, by: char) -> Vec<&str> {
 /// The value decoded, still escaped; other charsets fail.
 fn decoded(line: &Line) -> Result<String> {
     let bad = |what: String| Error::Invalid(format!("vCard line {}: {what}", line.number));
-    let param = |key: &str| line.params.iter().find(|(each, _)| each == key).map(|(_, value)| value);
+    let param = |key: &str| {
+        line.params
+            .iter()
+            .find(|(each, _)| each == key)
+            .map(|(_, value)| value)
+    };
     if let Some(charset) = param("CHARSET")
         && !["UTF-8", "US-ASCII"].contains(&charset.to_ascii_uppercase().as_str())
     {
@@ -170,7 +193,8 @@ fn decoded(line: &Line) -> Result<String> {
     let raw = match param("ENCODING").map(|each| each.to_ascii_uppercase()) {
         None => line.value.clone(),
         Some(encoding) if encoding == "QUOTED-PRINTABLE" => {
-            let bytes = quoted_printable(&line.value).ok_or_else(|| bad("bad quoted-printable".into()))?;
+            let bytes =
+                quoted_printable(&line.value).ok_or_else(|| bad("bad quoted-printable".into()))?;
             String::from_utf8(bytes).map_err(|_| bad("text that is not UTF-8".into()))?
         }
         Some(encoding) if encoding == "8BIT" || encoding == "7BIT" => line.value.clone(),
@@ -234,9 +258,17 @@ fn person(value: &str) -> std::result::Result<String, String> {
     if parts.len() > 5 {
         return Err(format!("N has {} parts", parts.len()));
     }
-    let at = |index: usize| parts.get(index).map_or(Ok(String::new()), |part| unescape(part.trim()));
+    let at = |index: usize| {
+        parts
+            .get(index)
+            .map_or(Ok(String::new()), |part| unescape(part.trim()))
+    };
     let order = [at(3)?, at(1)?, at(2)?, at(0)?, at(4)?];
-    Ok(order.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" "))
+    Ok(order
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" "))
 }
 
 fn named(text: String) -> Option<String> {
@@ -245,7 +277,10 @@ fn named(text: String) -> Option<String> {
 }
 
 fn escape(text: &str) -> String {
-    text.replace('\\', "\\\\").replace(',', "\\,").replace(';', "\\;").replace('\n', "\\n")
+    text.replace('\\', "\\\\")
+        .replace(',', "\\,")
+        .replace(';', "\\;")
+        .replace('\n', "\\n")
 }
 
 /// RFC 6350 §3.2: lines of at most 75 octets.

@@ -10,7 +10,6 @@ use ely_ipc::{Pack, Unpack, check_reply, read_frame, write_frame};
 
 use crate::proto::{self, Bookmark, Char, tag};
 
-
 /// The PDF worker process.
 pub struct Worker {
     child: Child,
@@ -37,7 +36,9 @@ pub struct Doc {
 impl Doc {
     /// This document as of history `mark`, which an edit answered.
     pub fn at(self, mark: &str) -> io::Result<Doc> {
-        let mark = mark.parse().map_err(|_| io::Error::other(format!("a history mark that is not a number: {mark}")))?;
+        let mark = mark.parse().map_err(|_| {
+            io::Error::other(format!("a history mark that is not a number: {mark}"))
+        })?;
         Ok(Doc { mark, ..self })
     }
 }
@@ -123,7 +124,12 @@ impl Worker {
             .spawn()
             .map_err(|error| io::Error::new(error.kind(), format!("pdf-worker spawn: {error}")))?;
         // Its records reach the app log; nothing reads them back.
-        drop(ely_ipc::relay(child.stderr.take().expect("piped stderr"), "pdf-worker", mark, false));
+        drop(ely_ipc::relay(
+            child.stderr.take().expect("piped stderr"),
+            "pdf-worker",
+            mark,
+            false,
+        ));
         let stdin = BufWriter::new(child.stdin.take().expect("piped stdin"));
         let stdout = BufReader::new(child.stdout.take().expect("piped stdout"));
         let started = stopper.started(&gate, child.id());
@@ -208,7 +214,10 @@ impl Worker {
     fn doc_id(&self, doc: &Doc) -> io::Result<u64> {
         match doc.worker == self.session {
             true => Ok(doc.id),
-            false => Err(io::Error::new(io::ErrorKind::NotFound, "a document of another pdf worker")),
+            false => Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "a document of another pdf worker",
+            )),
         }
     }
 
@@ -221,8 +230,12 @@ impl Worker {
         }
         match frame {
             Some((tag::OK, _, reply)) => Ok(reply),
-            Some((tag::ERR, _, reply)) => Err(refusal(String::from_utf8_lossy(&reply).into_owned())),
-            Some((other, _, _)) => Err(io::Error::other(format!("pdf-worker answered tag {other}"))),
+            Some((tag::ERR, _, reply)) => {
+                Err(refusal(String::from_utf8_lossy(&reply).into_owned()))
+            }
+            Some((other, _, _)) => {
+                Err(io::Error::other(format!("pdf-worker answered tag {other}")))
+            }
             None => Err(io::Error::other(match self.reap() {
                 Ok(Some(status)) => format!("the pdf worker exited: {status}"),
                 _ => "the pdf worker closed its pipe".to_string(),
@@ -238,7 +251,11 @@ impl Worker {
         let reply = self.request(tag::OPEN, &Pack::new().str(path).bytes())?;
         let mut reply = Unpack::new(&reply);
         Ok(Opened {
-            doc: Doc { worker: self.session, id: reply.u64()?, mark: 0 },
+            doc: Doc {
+                worker: self.session,
+                id: reply.u64()?,
+                mark: 0,
+            },
             locked: reply.u64()? != 0,
         })
     }
@@ -256,10 +273,7 @@ impl Worker {
 
     /// Page boxes in points, `count` from `first`.
     pub fn bounds(&mut self, doc: Doc, first: usize, count: usize) -> io::Result<Vec<[f32; 4]>> {
-        let ask = self.on(&doc)?
-            .u64(first as u64)
-            .u64(count as u64)
-            .bytes();
+        let ask = self.on(&doc)?.u64(first as u64).u64(count as u64).bytes();
         proto::boxes(&self.request(tag::BOUNDS, &ask)?, count)
     }
 
@@ -271,7 +285,8 @@ impl Worker {
         (scale, rotate): (f32, i32),
         tile: [i32; 4],
     ) -> io::Result<Tile> {
-        let mut ask = self.on(&doc)?
+        let mut ask = self
+            .on(&doc)?
             .u64(page as u64)
             .u64(u64::from(scale.to_bits()))
             .i64(i64::from(rotate));
@@ -292,7 +307,12 @@ impl Worker {
     }
 
     /// Where `needle` is on a page: each hit's quads.
-    pub fn search(&mut self, doc: Doc, page: usize, needle: &str) -> io::Result<Vec<Vec<[f32; 8]>>> {
+    pub fn search(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        needle: &str,
+    ) -> io::Result<Vec<Vec<[f32; 8]>>> {
         let ask = self.on(&doc)?.u64(page as u64).str(needle).bytes();
         proto::hits(&self.request(tag::SEARCH, &ask)?)
     }
@@ -337,7 +357,10 @@ impl std::error::Error for Refused {}
 
 /// What a permission refusal needs; none for other errors.
 pub fn refused(error: &io::Error) -> Option<&'static str> {
-    error.get_ref()?.downcast_ref::<Refused>().map(|refused| refused.0)
+    error
+        .get_ref()?
+        .downcast_ref::<Refused>()
+        .map(|refused| refused.0)
 }
 
 /// A worker error; a refusal names a permission it knows.
@@ -347,7 +370,11 @@ fn refusal(text: String) -> io::Error {
     }
     let named = text
         .strip_prefix(crate::proto::may::REFUSED)
-        .and_then(|needed| crate::proto::may::NAMES.iter().find(|(_, name)| *name == needed));
+        .and_then(|needed| {
+            crate::proto::may::NAMES
+                .iter()
+                .find(|(_, name)| *name == needed)
+        });
     match named {
         Some((_, name)) => io::Error::other(Refused(name)),
         None => io::Error::other(text),
@@ -380,7 +407,9 @@ mod tests {
         if !early {
             stopper.stop().expect("the stop");
         }
-        let start = ended.recv_timeout(Duration::from_secs(30)).expect("the stuck start ended");
+        let start = ended
+            .recv_timeout(Duration::from_secs(30))
+            .expect("the stuck start ended");
         assert!(start.is_err(), "a stopped start fails");
         stopper.stop().expect("a reaped worker is left alone");
     }

@@ -22,7 +22,12 @@ impl log::Log for Kept {
     }
 
     fn log(&self, record: &log::Record) {
-        kept().lock().unwrap().push(format!("{} {} {}", record.level(), record.target(), record.args()));
+        kept().lock().unwrap().push(format!(
+            "{} {} {}",
+            record.level(),
+            record.target(),
+            record.args()
+        ));
     }
 
     fn flush(&self) {}
@@ -45,20 +50,52 @@ fn a_broken_stream_keeps_its_text_out_of_the_log() {
     // A refused address holds a credential, unquoted.
     let secret = Target::Web("ftp://ana:ZqxPrivate42@files.example/document".into());
     let at = worker.now(opened.doc).unwrap();
-    assert!(worker.change_link(at, 0, &LinkChange::Add { rect: [72.0, 300.0, 200.0, 320.0], to: secret }).is_err());
+    assert!(
+        worker
+            .change_link(
+                at,
+                0,
+                &LinkChange::Add {
+                    rect: [72.0, 300.0, 200.0, 320.0],
+                    to: secret
+                }
+            )
+            .is_err()
+    );
     worker.close(opened.doc).unwrap();
     // A book's missing picture: MuPDF's warning names it.
     let book = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/epub/sample.epub");
     let book = worker.open(&book).unwrap();
-    worker.render(book.doc, 0, (1.0, 0), [0, 0, 100, 100]).unwrap();
+    worker
+        .render(book.doc, 0, (1.0, 0), [0, 0, 100, 100])
+        .unwrap();
     worker.close(book.doc).unwrap();
     drop(worker);
     // The dead worker's last output arrives.
     std::thread::sleep(Duration::from_millis(500));
     let records = kept().lock().unwrap().clone();
-    assert!(records.iter().any(|r| r.contains("native output withheld")), "MuPDF spoke: {records:#?}");
-    assert!(records.iter().any(|r| r.contains("ely_pdf_worker") || r.contains("pdf-worker")), "the worker's own records pass");
-    assert!(records.iter().any(|r| r.contains("warned while laying out")), "the book's warning is counted: {records:#?}");
-    let leaked: Vec<_> = records.iter().filter(|r| r.contains("ZqxPrivate42") || r.contains("ely-private-picture")).collect();
-    assert!(leaked.is_empty(), "document text reached the log: {leaked:#?}");
+    assert!(
+        records.iter().any(|r| r.contains("native output withheld")),
+        "MuPDF spoke: {records:#?}"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|r| r.contains("ely_pdf_worker") || r.contains("pdf-worker")),
+        "the worker's own records pass"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|r| r.contains("warned while laying out")),
+        "the book's warning is counted: {records:#?}"
+    );
+    let leaked: Vec<_> = records
+        .iter()
+        .filter(|r| r.contains("ZqxPrivate42") || r.contains("ely-private-picture"))
+        .collect();
+    assert!(
+        leaked.is_empty(),
+        "document text reached the log: {leaked:#?}"
+    );
 }

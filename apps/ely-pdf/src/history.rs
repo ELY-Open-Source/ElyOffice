@@ -103,10 +103,7 @@ fn read(file: &Path) -> io::Result<Pages> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
     };
-    if pages
-        .iter()
-        .any(|(_, reading)| !reading.valid())
-    {
+    if pages.iter().any(|(_, reading)| !reading.valid()) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "invalid reading view",

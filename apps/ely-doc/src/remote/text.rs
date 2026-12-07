@@ -3,14 +3,19 @@
 /// Why a FIND is refused.
 pub(super) const FIND_PARAGRAPH: &str = "FIND must be non-empty text within one paragraph";
 /// Why WITH with breaks cannot be written as asked.
-pub(super) const WITH_BACKSLASH: &str = "WITH with newlines cannot contain literal \\n or \\ before a newline; use two replaces";
+pub(super) const WITH_BACKSLASH: &str =
+    "WITH with newlines cannot contain literal \\n or \\ before a newline; use two replaces";
 /// Why an append is refused.
 pub(super) const APPEND_EMPTY: &str = "TEXT must not be empty";
 /// A `--style` the document lacks.
 pub(super) const STYLE_MISSING: &str = "{style}: no such paragraph style in this document";
 
 /// Why `style` cannot be used; None when it can.
-pub(super) fn style_missing(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc, style: &str) -> std::io::Result<Option<String>> {
+pub(super) fn style_missing(
+    worker: &mut ely_lok::Worker,
+    doc: &ely_lok::Doc,
+    style: &str,
+) -> std::io::Result<Option<String>> {
     if style.is_empty() {
         return Ok(None);
     }
@@ -67,15 +72,25 @@ mod tests {
     #[test]
     fn without_a_break_the_plain_replace_stays() {
         assert_eq!(breaks("cat", "dog"), Ok(None));
-        assert_eq!(breaks("cat", "a \\n & $1 b"), Ok(None), "no break: nothing to escape");
+        assert_eq!(
+            breaks("cat", "a \\n & $1 b"),
+            Ok(None),
+            "no break: nothing to escape"
+        );
         assert_eq!(breaks("", "x"), Err(FIND_PARAGRAPH));
         assert_eq!(breaks("a\nb", "x"), Err(FIND_PARAGRAPH));
-        assert_eq!(breaks("a\r\nb", "x"), Err(FIND_PARAGRAPH), "a Windows break too");
+        assert_eq!(
+            breaks("a\r\nb", "x"),
+            Err(FIND_PARAGRAPH),
+            "a Windows break too"
+        );
     }
 
     #[test]
     fn a_break_quotes_find_and_escapes_with() {
-        let (find, with) = breaks("a.b (c)$", "one & $1\\ two\r\nthree").expect("fine").expect("breaks");
+        let (find, with) = breaks("a.b (c)$", "one & $1\\ two\r\nthree")
+            .expect("fine")
+            .expect("breaks");
         assert_eq!(find, "\\Qa.b (c)$\\E");
         assert_eq!(with, "one \\& \\$1\\\\ two\\nthree");
         let (find, _) = breaks("x\\Ey", "a\nb").expect("fine").expect("breaks");
@@ -86,7 +101,10 @@ mod tests {
     fn a_backslash_writer_would_read_as_a_break_is_refused() {
         assert_eq!(breaks("x", "a\\nb\nc"), Err(WITH_BACKSLASH));
         assert_eq!(breaks("x", "a\\\nb"), Err(WITH_BACKSLASH));
-        assert!(breaks("x", "a\\tb\nc").is_ok(), "other backslashes are fine");
+        assert!(
+            breaks("x", "a\\tb\nc").is_ok(),
+            "other backslashes are fine"
+        );
     }
 
     #[test]

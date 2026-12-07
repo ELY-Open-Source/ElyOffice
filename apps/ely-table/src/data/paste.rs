@@ -37,10 +37,18 @@ mod tests {
         }
         update(&mut cx, &book, |book, cx| book.new_blank(cx));
         settle(&cx, |app| {
-            book.read(app).active_tab().is_some_and(|tab| tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty())
+            book.read(app).active_tab().is_some_and(|tab| {
+                tab.view.read(app).settled() && !tab.extra.sheets.list.is_empty()
+            })
         });
         update(&mut cx, &book, |book, cx| {
-            for (cell, value) in [("A1", "10"), ("B1", "20"), ("C1", "30"), ("A3", "old"), ("A4", "old")] {
+            for (cell, value) in [
+                ("A1", "10"),
+                ("B1", "20"),
+                ("C1", "30"),
+                ("A3", "old"),
+                ("A4", "old"),
+            ] {
                 book.run_active("cell.goto", &[cell], cx);
                 book.run_active("cell.enter", &[value], cx);
             }
@@ -50,7 +58,9 @@ mod tests {
         settle(&cx, |app| {
             book.read(app).active_tab().is_some_and(|tab| {
                 let view = tab.view.read(app);
-                view.settled() && view.cell().address == "A1" && view.state(".uno:Bold") == Some("true")
+                view.settled()
+                    && view.cell().address == "A1"
+                    && view.state(".uno:Bold") == Some("true")
             })
         });
         // Copy A1 and paste only formatting onto B1.
@@ -64,7 +74,10 @@ mod tests {
         settle(&cx, |app| {
             book.read(app).active_tab().is_some_and(|tab| {
                 let view = tab.view.read(app);
-                view.settled() && view.cell().address == "B1" && view.cell().formula == "20" && view.state(".uno:Bold") == Some("true")
+                view.settled()
+                    && view.cell().address == "B1"
+                    && view.cell().formula == "20"
+                    && view.state(".uno:Bold") == Some("true")
             })
         });
         // Transpose A1:B1 onto A3:A4, which hold text: no question, overwritten.

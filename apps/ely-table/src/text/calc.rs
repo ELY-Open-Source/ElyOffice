@@ -36,7 +36,10 @@ fn lines(text: &str) -> Vec<&str> {
         at += 1;
         if byte == b'\n' || byte == b'\r' {
             found.push(&text[start..at - 1]);
-            if bytes.get(at).is_some_and(|next| matches!(next, b'\n' | b'\r') && *next != byte) {
+            if bytes
+                .get(at)
+                .is_some_and(|next| matches!(next, b'\n' | b'\r') && *next != byte)
+            {
                 at += 1;
             }
             start = at;
@@ -64,7 +67,9 @@ fn ends_field(record: &[char], mut at: usize, separator: char) -> bool {
     while record.get(at + 1) == Some(&' ') {
         at += 1;
     }
-    record.get(at + 1).is_none_or(|next| *next == separator || *next == '\0')
+    record
+        .get(at + 1)
+        .is_none_or(|next| *next == separator || *next == '\0')
 }
 
 /// After a blank or separator a field may start.
@@ -73,7 +78,13 @@ fn starts(start: bool, c: char, separator: char) -> bool {
 }
 
 /// ReadCsvLine: lines join while a quoted field stays open.
-fn join(lines: &[Cow<str>], mut next: usize, record: &mut Vec<char>, quote: char, separator: char) -> usize {
+fn join(
+    lines: &[Cow<str>],
+    mut next: usize,
+    record: &mut Vec<char>,
+    quote: char,
+    separator: char,
+) -> usize {
     let (mut kept, mut back) = (record.len(), next);
     let (mut quotes, mut state, mut start, mut from) = (0u32, Quote::End, true, 0);
     loop {
@@ -148,7 +159,13 @@ fn field(record: &[char], mut at: usize, quote: Option<char>, separator: char) -
 }
 
 /// lcl_ScanString: past the closing quote, or `start` if none.
-fn quoted(record: &[char], start: usize, quote: char, separator: char, value: &mut String) -> usize {
+fn quoted(
+    record: &[char],
+    start: usize,
+    quote: char,
+    separator: char,
+    value: &mut String,
+) -> usize {
     let (mut text, mut from, mut at) = (String::new(), start + 1, start + 1);
     loop {
         let Some(&c) = record.get(at) else {

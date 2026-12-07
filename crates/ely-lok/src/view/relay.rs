@@ -26,16 +26,26 @@ impl EventEmitter<Linked> for LokView {}
 impl EventEmitter<Dropped> for LokView {}
 
 /// Picture types the kernel reads.
-const PICTURES: [&str; 9] = ["png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "tif", "tiff"];
+const PICTURES: [&str; 9] = [
+    "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "tif", "tiff",
+];
 const ESCAPE: i32 = 1281;
 
 fn picture(path: &Path) -> bool {
-    let ext = path.extension().and_then(|ext| ext.to_str()).map(str::to_ascii_lowercase);
+    let ext = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase);
     ext.is_some_and(|ext| PICTURES.contains(&ext.as_str()))
 }
 
 impl LokView {
-    pub(super) fn relay(&mut self, blocked: Vec<(String, String)>, links: Vec<String>, cx: &mut Context<Self>) {
+    pub(super) fn relay(
+        &mut self,
+        blocked: Vec<(String, String)>,
+        links: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
         for (title, body) in blocked {
             cx.emit(Closed { title, body });
         }
@@ -45,8 +55,17 @@ impl LokView {
     }
 
     /// Pictures go in where they fall; other files go on.
-    pub(super) fn on_drop(&mut self, dropped: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
-        let (pictures, rest): (Vec<PathBuf>, Vec<PathBuf>) = dropped.paths().iter().cloned().partition(|path| picture(path));
+    pub(super) fn on_drop(
+        &mut self,
+        dropped: &ExternalPaths,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (pictures, rest): (Vec<PathBuf>, Vec<PathBuf>) = dropped
+            .paths()
+            .iter()
+            .cloned()
+            .partition(|path| picture(path));
         if !rest.is_empty() {
             cx.emit(Dropped(rest));
         }
@@ -62,9 +81,14 @@ impl LokView {
         }
         for path in pictures {
             // A selected picture would be replaced, not joined.
-            self.send(Input::Key { char_code: 0, key_code: ESCAPE });
+            self.send(Input::Key {
+                char_code: 0,
+                key_code: ESCAPE,
+            });
             if let Err(error) = self.run("image.insert", &[&crate::file_url(&path)]) {
-                cx.emit(super::LokError(format!("a dropped picture did not go in: {error}")));
+                cx.emit(super::LokError(format!(
+                    "a dropped picture did not go in: {error}"
+                )));
             }
         }
     }

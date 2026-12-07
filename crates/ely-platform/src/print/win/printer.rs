@@ -6,10 +6,13 @@ use windows::{
         Foundation::{GlobalFree, HGLOBAL, POINT},
         Graphics::{
             Gdi::{
-                DEVMODE_DUPLEX, DEVMODEW, DM_DUPLEX, DM_IN_BUFFER, DM_ORIENTATION, DM_OUT_BUFFER, DM_PAPERLENGTH, DM_PAPERSIZE,
-                DM_PAPERWIDTH, DMDUP_HORIZONTAL, DMDUP_SIMPLEX, DMDUP_VERTICAL, DMORIENT_LANDSCAPE, DMORIENT_PORTRAIT, DMPAPER_USER,
+                DEVMODE_DUPLEX, DEVMODEW, DM_DUPLEX, DM_IN_BUFFER, DM_ORIENTATION, DM_OUT_BUFFER,
+                DM_PAPERLENGTH, DM_PAPERSIZE, DM_PAPERWIDTH, DMDUP_HORIZONTAL, DMDUP_SIMPLEX,
+                DMDUP_VERTICAL, DMORIENT_LANDSCAPE, DMORIENT_PORTRAIT, DMPAPER_USER,
             },
-            Printing::{ClosePrinter, DocumentPropertiesW, GetDefaultPrinterW, OpenPrinterW, PRINTER_HANDLE},
+            Printing::{
+                ClosePrinter, DocumentPropertiesW, GetDefaultPrinterW, OpenPrinterW, PRINTER_HANDLE,
+            },
         },
         Storage::Xps::{DC_PAPERS, DC_PAPERSIZE, DeviceCapabilitiesW},
         System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
@@ -22,15 +25,37 @@ use super::wide;
 use crate::settings::Sides;
 
 /// `printer`'s settings, set to the document's paper and sides.
-pub(super) fn settings(printer: &[u16], (width, height): (f64, f64), sides: Sides) -> anyhow::Result<Devmode> {
+pub(super) fn settings(
+    printer: &[u16],
+    (width, height): (f64, f64),
+    sides: Sides,
+) -> anyhow::Result<Devmode> {
     let name = PCWSTR(printer.as_ptr());
     let mut handle = PRINTER_HANDLE::default();
-    unsafe { OpenPrinterW(name, &mut handle, None) }
-        .with_context(|| format!("the printer {} cannot be opened", String::from_utf16_lossy(&printer[..printer.len() - 1])))?;
+    unsafe { OpenPrinterW(name, &mut handle, None) }.with_context(|| {
+        format!(
+            "the printer {} cannot be opened",
+            String::from_utf16_lossy(&printer[..printer.len() - 1])
+        )
+    })?;
     let set = || -> anyhow::Result<Devmode> {
         let bytes = unsafe { DocumentPropertiesW(None, handle, name, None, None, 0) };
-        let mut settings = Devmode::zeroed(usize::try_from(bytes).ok().filter(|&b| b >= size_of::<DEVMODEW>()).context("the printer gives no settings")?);
-        answered(unsafe { DocumentPropertiesW(None, handle, name, Some(settings.as_mut_ptr()), None, DM_OUT_BUFFER.0) })?;
+        let mut settings = Devmode::zeroed(
+            usize::try_from(bytes)
+                .ok()
+                .filter(|&b| b >= size_of::<DEVMODEW>())
+                .context("the printer gives no settings")?,
+        );
+        answered(unsafe {
+            DocumentPropertiesW(
+                None,
+                handle,
+                name,
+                Some(settings.as_mut_ptr()),
+                None,
+                DM_OUT_BUFFER.0,
+            )
+        })?;
         // Forms stand upright, in tenths of a millimetre.
         let tenths = |points: f64| (points * 254.0 / 72.0).round();
         let (short, long) = (tenths(width.min(height)), tenths(width.max(height)));
@@ -39,14 +64,17 @@ pub(super) fn settings(printer: &[u16], (width, height): (f64, f64), sides: Side
         }
         let points = |tenths: i32| f64::from(tenths) * 72.0 / 254.0;
         let page = (width.min(height), width.max(height));
-        let form = forms(name, &settings)?.into_iter().find(|&(_, across, down)| crate::print::holds((points(across), points(down)), page));
+        let form = forms(name, &settings)?
+            .into_iter()
+            .find(|&(_, across, down)| crate::print::holds((points(across), points(down)), page));
         let fields = settings.fields();
         unsafe {
             let paper = &mut fields.Anonymous1.Anonymous1;
             match form {
                 Some((id, ..)) => {
                     paper.dmPaperSize = id as i16;
-                    fields.dmFields = (fields.dmFields | DM_PAPERSIZE) & !(DM_PAPERWIDTH | DM_PAPERLENGTH);
+                    fields.dmFields =
+                        (fields.dmFields | DM_PAPERSIZE) & !(DM_PAPERWIDTH | DM_PAPERLENGTH);
                 }
                 None => {
                     paper.dmPaperSize = DMPAPER_USER as i16;
@@ -55,7 +83,11 @@ pub(super) fn settings(printer: &[u16], (width, height): (f64, f64), sides: Side
                     fields.dmFields |= DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
                 }
             }
-            paper.dmOrientation = if width > height { DMORIENT_LANDSCAPE } else { DMORIENT_PORTRAIT } as i16;
+            paper.dmOrientation = if width > height {
+                DMORIENT_LANDSCAPE
+            } else {
+                DMORIENT_PORTRAIT
+            } as i16;
         }
         fields.dmFields |= DM_ORIENTATION;
         if let Some(duplex) = duplex(sides) {
@@ -65,9 +97,19 @@ pub(super) fn settings(printer: &[u16], (width, height): (f64, f64), sides: Side
         // The driver settles what it cannot do.
         let asked = settings.clone();
         answered(unsafe {
-            DocumentPropertiesW(None, handle, name, Some(settings.as_mut_ptr()), Some(asked.as_ptr()), DM_IN_BUFFER.0 | DM_OUT_BUFFER.0)
+            DocumentPropertiesW(
+                None,
+                handle,
+                name,
+                Some(settings.as_mut_ptr()),
+                Some(asked.as_ptr()),
+                DM_IN_BUFFER.0 | DM_OUT_BUFFER.0,
+            )
         })?;
-        log::info!("print: sides {sides:?}, the driver keeps duplex {}", settings.fields().dmDuplex.0);
+        log::info!(
+            "print: sides {sides:?}, the driver keeps duplex {}",
+            settings.fields().dmDuplex.0
+        );
         Ok(settings)
     };
     let settings = set();
@@ -87,18 +129,46 @@ fn duplex(sides: Sides) -> Option<DEVMODE_DUPLEX> {
 
 /// The printer's forms: id, then size in tenth millimetres.
 fn forms(printer: PCWSTR, settings: &Devmode) -> anyhow::Result<Vec<(u16, i32, i32)>> {
-    let count = unsafe { DeviceCapabilitiesW(printer, PCWSTR::null(), DC_PAPERS, None, Some(settings.as_ptr())) };
+    let count = unsafe {
+        DeviceCapabilitiesW(
+            printer,
+            PCWSTR::null(),
+            DC_PAPERS,
+            None,
+            Some(settings.as_ptr()),
+        )
+    };
     let count = usize::try_from(count).context("the printer lists no forms")?;
     let mut ids = vec![0u16; count];
     let mut sizes = vec![POINT::default(); count];
     let listed = [
-        unsafe { DeviceCapabilitiesW(printer, PCWSTR::null(), DC_PAPERS, Some(PWSTR(ids.as_mut_ptr())), Some(settings.as_ptr())) },
-        unsafe { DeviceCapabilitiesW(printer, PCWSTR::null(), DC_PAPERSIZE, Some(PWSTR(sizes.as_mut_ptr().cast())), Some(settings.as_ptr())) },
+        unsafe {
+            DeviceCapabilitiesW(
+                printer,
+                PCWSTR::null(),
+                DC_PAPERS,
+                Some(PWSTR(ids.as_mut_ptr())),
+                Some(settings.as_ptr()),
+            )
+        },
+        unsafe {
+            DeviceCapabilitiesW(
+                printer,
+                PCWSTR::null(),
+                DC_PAPERSIZE,
+                Some(PWSTR(sizes.as_mut_ptr().cast())),
+                Some(settings.as_ptr()),
+            )
+        },
     ];
     if listed != [count as i32; 2] {
         bail!("the printer's forms changed while read");
     }
-    Ok(ids.into_iter().zip(sizes).map(|(id, size)| (id, size.x, size.y)).collect())
+    Ok(ids
+        .into_iter()
+        .zip(sizes)
+        .map(|(id, size)| (id, size.x, size.y))
+        .collect())
 }
 
 /// The default printer's name, ending in a nul.
@@ -111,7 +181,10 @@ pub(super) fn default_printer() -> anyhow::Result<Vec<u16>> {
     }
     let mut name = vec![0u16; length as usize];
     if !unsafe { GetDefaultPrinterW(Some(PWSTR(name.as_mut_ptr())), &mut length) }.as_bool() {
-        bail!("the default printer cannot be read: {}", std::io::Error::last_os_error());
+        bail!(
+            "the default printer cannot be read: {}",
+            std::io::Error::last_os_error()
+        );
     }
     Ok(name)
 }
@@ -120,8 +193,17 @@ pub(super) fn default_printer() -> anyhow::Result<Vec<u16>> {
 pub(super) fn names(printer: &[u16]) -> Vec<u8> {
     let driver = wide("winspool");
     let header = (size_of::<DEVNAMES>() / 2) as u16;
-    let offsets = [header, header + driver.len() as u16, header + (driver.len() + printer.len()) as u16, 0];
-    let words = offsets.into_iter().chain(driver).chain(printer.iter().copied()).chain([0]);
+    let offsets = [
+        header,
+        header + driver.len() as u16,
+        header + (driver.len() + printer.len()) as u16,
+        0,
+    ];
+    let words = offsets
+        .into_iter()
+        .chain(driver)
+        .chain(printer.iter().copied())
+        .chain([0]);
     words.flat_map(u16::to_le_bytes).collect()
 }
 
@@ -145,7 +227,10 @@ pub(super) struct Devmode {
 
 impl Devmode {
     fn zeroed(bytes: usize) -> Self {
-        Self { words: vec![0; bytes.div_ceil(8)], bytes }
+        Self {
+            words: vec![0; bytes.div_ceil(8)],
+            bytes,
+        }
     }
 
     /// A copy of the DEVMODE in `block`.
@@ -156,7 +241,13 @@ impl Devmode {
         }
         let mut settings = Self::zeroed(bytes);
         let source = lock(block)?;
-        unsafe { std::ptr::copy_nonoverlapping(source.cast::<u8>(), settings.words.as_mut_ptr().cast(), bytes) };
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                source.cast::<u8>(),
+                settings.words.as_mut_ptr().cast(),
+                bytes,
+            )
+        };
         unlock(block);
         Ok(settings)
     }
@@ -190,7 +281,10 @@ pub(super) fn global(bytes: &[u8]) -> anyhow::Result<HGLOBAL> {
 fn lock(block: HGLOBAL) -> anyhow::Result<*mut core::ffi::c_void> {
     let pointer = unsafe { GlobalLock(block) };
     if pointer.is_null() {
-        bail!("a printer block cannot be read: {}", std::io::Error::last_os_error());
+        bail!(
+            "a printer block cannot be read: {}",
+            std::io::Error::last_os_error()
+        );
     }
     Ok(pointer)
 }
@@ -212,7 +306,10 @@ pub(super) fn free(block: HGLOBAL) -> anyhow::Result<()> {
     match unsafe { GlobalFree(Some(block)) } {
         Err(error) if error.code().is_ok() => Ok(()),
         Err(error) => Err(error.into()),
-        Ok(_) => bail!("a printer block cannot be freed: {}", std::io::Error::last_os_error()),
+        Ok(_) => bail!(
+            "a printer block cannot be freed: {}",
+            std::io::Error::last_os_error()
+        ),
     }
 }
 
@@ -230,7 +327,9 @@ mod tests {
         Win32::{
             Graphics::{
                 Gdi::{DMDUP_HORIZONTAL, DMDUP_SIMPLEX, DMDUP_VERTICAL},
-                Printing::{EnumPrintersW, PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_INFO_4W},
+                Printing::{
+                    EnumPrintersW, PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_INFO_4W,
+                },
             },
             Storage::Xps::{DC_DUPLEX, DeviceCapabilitiesW},
         },
@@ -247,12 +346,43 @@ mod tests {
         // Asked with no buffer, it fails and gives the size.
         let _ = unsafe { EnumPrintersW(flags, PCWSTR::null(), 4, None, &mut needed, &mut count) };
         let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
-        let bytes = unsafe { std::slice::from_raw_parts_mut(buffer.as_mut_ptr().cast::<u8>(), needed as usize) };
-        unsafe { EnumPrintersW(flags, PCWSTR::null(), 4, Some(bytes), &mut needed, &mut count) }.expect("printers listed");
-        let infos = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<PRINTER_INFO_4W>(), count as usize) };
-        infos.iter().map(|info| unsafe { info.pPrinterName.as_wide() }.iter().copied().chain([0]).collect::<Vec<u16>>()).find(|name| {
-            1 == unsafe { DeviceCapabilitiesW(PCWSTR(name.as_ptr()), PCWSTR::null(), DC_DUPLEX, None, None) }
-        })
+        let bytes = unsafe {
+            std::slice::from_raw_parts_mut(buffer.as_mut_ptr().cast::<u8>(), needed as usize)
+        };
+        unsafe {
+            EnumPrintersW(
+                flags,
+                PCWSTR::null(),
+                4,
+                Some(bytes),
+                &mut needed,
+                &mut count,
+            )
+        }
+        .expect("printers listed");
+        let infos = unsafe {
+            std::slice::from_raw_parts(buffer.as_ptr().cast::<PRINTER_INFO_4W>(), count as usize)
+        };
+        infos
+            .iter()
+            .map(|info| {
+                unsafe { info.pPrinterName.as_wide() }
+                    .iter()
+                    .copied()
+                    .chain([0])
+                    .collect::<Vec<u16>>()
+            })
+            .find(|name| {
+                1 == unsafe {
+                    DeviceCapabilitiesW(
+                        PCWSTR(name.as_ptr()),
+                        PCWSTR::null(),
+                        DC_DUPLEX,
+                        None,
+                        None,
+                    )
+                }
+            })
     }
 
     #[test]
@@ -261,8 +391,19 @@ mod tests {
             return eprintln!("SKIP: no printer here prints both sides");
         };
         let a4 = (595.0, 842.0);
-        for (sides, duplex) in [(Sides::Long, DMDUP_VERTICAL), (Sides::Short, DMDUP_HORIZONTAL), (Sides::One, DMDUP_SIMPLEX)] {
-            assert_eq!(settings(&printer, a4, sides).expect("settings").fields().dmDuplex, duplex, "{sides:?}");
+        for (sides, duplex) in [
+            (Sides::Long, DMDUP_VERTICAL),
+            (Sides::Short, DMDUP_HORIZONTAL),
+            (Sides::One, DMDUP_SIMPLEX),
+        ] {
+            assert_eq!(
+                settings(&printer, a4, sides)
+                    .expect("settings")
+                    .fields()
+                    .dmDuplex,
+                duplex,
+                "{sides:?}"
+            );
         }
         assert_eq!(duplex(Sides::Printer), None, "the printer's own stays");
     }

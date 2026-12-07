@@ -2,21 +2,18 @@
 
 mod view;
 
-use std::{
-    io,
-    path::PathBuf,
-    process::Stdio,
-    sync::atomic::AtomicBool,
-};
+use std::{io, path::PathBuf, process::Stdio, sync::atomic::AtomicBool};
 
+use ely_gpui_component::shell::{Hosted, UpdateDialog};
 use ely_platform::{
     AppId,
     install::Installed,
     update::{self, Check, Release},
 };
 use futures::{StreamExt as _, channel::mpsc};
-use ely_gpui_component::shell::{Hosted, UpdateDialog};
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription, WindowHandle};
+use gpui::{
+    App, AppContext as _, Context, Entity, EventEmitter, Global, Subscription, WindowHandle,
+};
 
 /// Where releases live; GitHub redirects, no API.
 const GITHUB: &str = "https://github.com/ELY-Open-Source/ElyOffice/releases";
@@ -96,7 +93,9 @@ pub fn quit_stopped(cx: &mut App) {
 
 /// Where a failed install leaves its reason.
 fn note_path(app: AppId) -> io::Result<PathBuf> {
-    Ok(ely_platform::data_dir(app).map_err(io::Error::other)?.join("updates/failed.txt"))
+    Ok(ely_platform::data_dir(app)
+        .map_err(io::Error::other)?
+        .join("updates/failed.txt"))
 }
 
 /// An installed app's updater; checks at launch if chosen.
@@ -143,18 +142,25 @@ fn manifest() -> anyhow::Result<(Vec<String>, String)> {
     let Ok(url) = std::env::var("ELY_UPDATE_MANIFEST") else {
         return Ok((latest().to_vec(), update::KEY.to_string()));
     };
-    let key = std::env::var("ELY_UPDATE_PUBLIC_KEY").map_err(|_| anyhow::anyhow!("ELY_UPDATE_MANIFEST needs ELY_UPDATE_PUBLIC_KEY"))?;
+    let key = std::env::var("ELY_UPDATE_PUBLIC_KEY")
+        .map_err(|_| anyhow::anyhow!("ELY_UPDATE_MANIFEST needs ELY_UPDATE_PUBLIC_KEY"))?;
     Ok((vec![url], key))
 }
 
 /// The newest manifest: GitHub's, then the relay's.
 fn latest() -> [String; 2] {
-    [GITHUB, MIRROR].map(|home| format!("{home}/latest/download/ely-office-{}.json", update::platform()))
+    [GITHUB, MIRROR].map(|home| {
+        format!(
+            "{home}/latest/download/ely-office-{}.json",
+            update::platform()
+        )
+    })
 }
 
 /// A GitHub release file's address on the relay.
 fn mirrored(url: &str) -> Option<String> {
-    url.strip_prefix(GITHUB).map(|file| format!("{MIRROR}{file}"))
+    url.strip_prefix(GITHUB)
+        .map(|file| format!("{MIRROR}{file}"))
 }
 
 impl Updates {
@@ -186,10 +192,13 @@ impl Updates {
         let current =
             semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("the build's version");
         // The lookup is a request too: off the window's thread.
-        let checked = cx.background_spawn(async move { manifest().and_then(|(urls, key)| update::check_any(&current, &urls, &key)) });
+        let checked = cx.background_spawn(async move {
+            manifest().and_then(|(urls, key)| update::check_any(&current, &urls, &key))
+        });
         cx.spawn(async move |this, cx| {
             let checked = checked.await;
-            this.update(cx, |this, cx| this.checked(checked, asked, cx)).ok();
+            this.update(cx, |this, cx| this.checked(checked, asked, cx))
+                .ok();
         })
         .detach();
     }
@@ -259,9 +268,16 @@ impl Updates {
                 sender.unbounded_send(part).ok();
             };
             let mirror = mirrored(&fetching.url);
-            let file = update::download_any(&fetching, mirror.as_deref(), &dir, &cancel, update::IDLE_TIMEOUT, &mut tell)
-                .map_err(|error| format!("{error:#}"))?
-                .ok_or("the download stopped")?;
+            let file = update::download_any(
+                &fetching,
+                mirror.as_deref(),
+                &dir,
+                &cancel,
+                update::IDLE_TIMEOUT,
+                &mut tell,
+            )
+            .map_err(|error| format!("{error:#}"))?
+            .ok_or("the download stopped")?;
             update::verify_file(&file, &fetching.sha256).map_err(|error| format!("{error:#}"))?;
             Ok::<PathBuf, String>(file)
         });
@@ -319,7 +335,11 @@ impl Updates {
                 log::info!("update: waits for {open:?} to close");
                 return cx.emit(UpdateNews::Open(open));
             }
-            Err(error) => return cx.emit(UpdateNews::Failed(format!("which Ely apps are open is unknown: {error}"))),
+            Err(error) => {
+                return cx.emit(UpdateNews::Failed(format!(
+                    "which Ely apps are open is unknown: {error}"
+                )));
+            }
         }
         self.pending = Some(file.clone());
         crate::commands::quit(cx);
@@ -338,7 +358,13 @@ impl Updates {
                 Some(file) => Stdio::from(file?),
                 None => Stdio::null(),
             };
-            ely_platform::install::after_quit(&file, &self.installed, std::process::id(), &note, said)
+            ely_platform::install::after_quit(
+                &file,
+                &self.installed,
+                std::process::id(),
+                &note,
+                said,
+            )
         });
         match started {
             Ok(_) => log::info!("update: installs after this quit"),

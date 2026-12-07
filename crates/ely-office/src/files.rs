@@ -53,14 +53,17 @@ pub fn kernel_bytes<G: Engine>(
     let copy = work.join(format!("save.{format}"));
     G::write(worker, doc, &copy, format, closing)?;
     let bytes = std::fs::read(&copy)?;
-    log::info!("office: the kernel wrote {} bytes of {format}, closing {closing}", bytes.len());
+    log::info!(
+        "office: the kernel wrote {} bytes of {format}, closing {closing}",
+        bytes.len()
+    );
     Ok(bytes)
 }
 
 /// Formats stored as zip packages, encrypted ones as OLE.
 const PACKAGED: &[&str] = &[
-    "docx", "docm", "dotx", "dotm", "xlsx", "xlsm", "xltx", "xltm", "pptx", "pptm", "potx", "potm", "ppsx", "ppsm", "odt", "ott",
-    "ods", "ots", "odp", "otp",
+    "docx", "docm", "dotx", "dotm", "xlsx", "xlsm", "xltx", "xltm", "pptx", "pptm", "potx", "potm",
+    "ppsx", "ppsm", "odt", "ott", "ods", "ots", "odp", "otp",
 ];
 
 /// Named as a package, but its bytes are not one.
@@ -69,7 +72,11 @@ pub struct NotPackage(pub String);
 
 impl std::fmt::Display for NotPackage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "the file is not a .{} document: its content is not an Office package", self.0)
+        write!(
+            f,
+            "the file is not a .{} document: its content is not an Office package",
+            self.0
+        )
     }
 }
 
@@ -93,7 +100,9 @@ pub fn check_package(path: &Path) -> io::Result<()> {
 
 /// Only an engine's locked refusal asks for a password.
 pub(crate) fn asks_password(error: &io::Error) -> bool {
-    error.get_ref().is_some_and(|inner| inner.is::<ely_ipc::Locked>())
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.is::<ely_ipc::Locked>())
 }
 
 /// Whether `path` carries macros Ely will not round-trip (LOK-11).
@@ -146,7 +155,8 @@ fn flat_odf_root(text: &[u8]) -> bool {
     loop {
         match reader.read_resolved_event_into(&mut buf) {
             Ok((bound, Event::Start(tag) | Event::Empty(tag))) => {
-                return bound == ResolveResult::Bound(Namespace(OFFICE)) && tag.local_name().as_ref() == b"document";
+                return bound == ResolveResult::Bound(Namespace(OFFICE))
+                    && tag.local_name().as_ref() == b"document";
             }
             Ok((_, Event::Eof)) | Err(_) => return false,
             Ok(_) => buf.clear(),
@@ -162,21 +172,39 @@ fn utf32(bytes: &[u8]) -> Option<Vec<u8>> {
         [0x3C, 0, 0, 0, ..] | [0, 0, 0, 0x3C, ..] => (bytes, bytes[0] == 0),
         _ => return None,
     };
-    let unit = |c: &[u8]| c.try_into().ok().and_then(|c: [u8; 4]| char::from_u32(if big { u32::from_be_bytes(c) } else { u32::from_le_bytes(c) }));
-    rest.chunks(4).map(unit).collect::<Option<String>>().map(String::into_bytes)
+    let unit = |c: &[u8]| {
+        c.try_into().ok().and_then(|c: [u8; 4]| {
+            char::from_u32(if big {
+                u32::from_be_bytes(c)
+            } else {
+                u32::from_le_bytes(c)
+            })
+        })
+    };
+    rest.chunks(4)
+        .map(unit)
+        .collect::<Option<String>>()
+        .map(String::into_bytes)
 }
 
 /// XML bytes in an ASCII-compatible form; UTF-16 decoded.
 fn utf8(bytes: &[u8]) -> io::Result<Cow<'_, [u8]>> {
     let utf16 = |encoding: &'static encoding_rs::Encoding, rest: &[u8]| {
         let text = encoding.decode_without_bom_handling_and_without_replacement(rest);
-        let text = text.ok_or_else(|| ely_ipc::Worded::error(io::ErrorKind::InvalidData, "office.error.damaged", &[]))?;
+        let text = text.ok_or_else(|| {
+            ely_ipc::Worded::error(io::ErrorKind::InvalidData, "office.error.damaged", &[])
+        })?;
         Ok(Cow::Owned(text.into_owned().into_bytes()))
     };
     match bytes {
-        [0xFF, 0xFE, 0, 0, ..] | [0, 0, 0xFE, 0xFF, ..] | [0x3C, 0, 0, 0, ..] | [0, 0, 0, 0x3C, ..] => {
-            Err(ely_ipc::Worded::error(io::ErrorKind::InvalidData, "office.error.utf32", &[]))
-        }
+        [0xFF, 0xFE, 0, 0, ..]
+        | [0, 0, 0xFE, 0xFF, ..]
+        | [0x3C, 0, 0, 0, ..]
+        | [0, 0, 0, 0x3C, ..] => Err(ely_ipc::Worded::error(
+            io::ErrorKind::InvalidData,
+            "office.error.utf32",
+            &[],
+        )),
         [0xEF, 0xBB, 0xBF, rest @ ..] => Ok(Cow::Borrowed(rest)),
         [0xFF, 0xFE, rest @ ..] => utf16(encoding_rs::UTF_16LE, rest),
         [0xFE, 0xFF, rest @ ..] => utf16(encoding_rs::UTF_16BE, rest),
@@ -237,16 +265,17 @@ pub fn section_risk(kind: &Kind, path: &Path) -> io::Result<Option<crate::Risk>>
 
 /// Whether an OLE file has a stream entry `name`.
 fn ole_has(bytes: &[u8], name: &str) -> bool {
-    let name: Vec<u8> = name
-        .encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .collect();
+    let name: Vec<u8> = name.encode_utf16().flat_map(u16::to_le_bytes).collect();
     // 128-byte entries: name, byte length, type 2.
-    bytes[512.min(bytes.len())..].as_chunks::<128>().0.iter().any(|entry| {
-        entry.starts_with(&name)
-            && u16::from_le_bytes([entry[64], entry[65]]) as usize == name.len() + 2
-            && entry[66] == 2
-    })
+    bytes[512.min(bytes.len())..]
+        .as_chunks::<128>()
+        .0
+        .iter()
+        .any(|entry| {
+            entry.starts_with(&name)
+                && u16::from_le_bytes([entry[64], entry[65]]) as usize == name.len() + 2
+                && entry[66] == 2
+        })
 }
 
 /// A path's file name for tab titles.

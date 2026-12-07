@@ -39,7 +39,13 @@ pub fn command_line() -> Option<i32> {
         nouns: &[("text", request)],
         usage: USAGE,
         exact: &["get"],
-        blanks: &[("md", include_bytes!("../../../packaging/windows/new/new.md")), ("markdown", b"")],
+        blanks: &[
+            (
+                "md",
+                include_bytes!("../../../packaging/windows/new/new.md"),
+            ),
+            ("markdown", b""),
+        ],
         exports: &["html", "pdf", "txt"],
     })
 }
@@ -49,7 +55,12 @@ fn request(words: &[&str]) -> Result<Vec<String>, String> {
     Ok(match *words {
         ["docs"] => vec!["docs".into()],
         ["get", path] => vec!["get".into(), remote::absolute(path)?],
-        ["replace", path, find, with] => vec!["replace".into(), remote::absolute(path)?, find.into(), with.into()],
+        ["replace", path, find, with] => vec![
+            "replace".into(),
+            remote::absolute(path)?,
+            find.into(),
+            with.into(),
+        ],
         ["save", path] => vec!["save".into(), remote::absolute(path)?],
         ["set", path, text] => vec!["set".into(), remote::absolute(path)?, text.into()],
         ["append", _, ""] => return Err(APPEND_EMPTY.into()),
@@ -61,7 +72,9 @@ fn request(words: &[&str]) -> Result<Vec<String>, String> {
 /// Requests from other programs reach `desk`.
 pub fn listen(desk: &Entity<Desk>, cx: &mut App) {
     let asked = desk.clone();
-    ely_ui::on_ask(cx, move |ask, cx| asked.update(cx, |desk, cx| desk.answer_request(ask, cx)));
+    ely_ui::on_ask(cx, move |ask, cx| {
+        asked.update(cx, |desk, cx| desk.answer_request(ask, cx))
+    });
 }
 
 impl Desk {
@@ -108,7 +121,9 @@ impl Desk {
                 log::info!("mark: another program's {verb} changed the text");
                 ask.answer(Ok(String::new()));
             }
-            [verb, _, target] if verb == "export" => self.export_for(id, PathBuf::from(target), ask, cx),
+            [verb, _, target] if verb == "export" => {
+                self.export_for(id, PathBuf::from(target), ask, cx)
+            }
             _ => ask.answer(Err("unknown command".into())),
         }
     }
@@ -121,7 +136,11 @@ impl Desk {
         let (Some(source), Some(markdown)) = (self.tab(id), self.text_of(id)) else {
             return ask.answer(Err(format!("tab {id} closed")));
         };
-        let format = match target.extension().map(|ext| ext.to_string_lossy().to_lowercase()).as_deref() {
+        let format = match target
+            .extension()
+            .map(|ext| ext.to_string_lossy().to_lowercase())
+            .as_deref()
+        {
             Some("pdf") => Format::Pdf,
             Some("txt") => Format::Text,
             _ => Format::Page,

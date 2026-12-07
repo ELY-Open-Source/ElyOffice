@@ -14,9 +14,19 @@ fn asked(cx: &mut TestAppContext, book: &Entity<Book>, dest: &str) {
         book.dialog = None;
         book.ask(Asked::Pivot, cx)
     });
-    settle(cx, |app| matches!(book.read(app).dialog, Some(Dialog::Pivot { editing: false, .. })));
+    settle(cx, |app| {
+        matches!(
+            book.read(app).dialog,
+            Some(Dialog::Pivot { editing: false, .. })
+        )
+    });
     update(cx, book, |book, cx| {
-        let Some(Dialog::Pivot { layout, dest: field, .. }) = &mut book.dialog else {
+        let Some(Dialog::Pivot {
+            layout,
+            dest: field,
+            ..
+        }) = &mut book.dialog
+        else {
             unreachable!("a pivot dialog")
         };
         layout.rows.push("City".into());
@@ -60,13 +70,21 @@ fn a_pivot_lands_on_a_quoted_sheet_refuses_a_pivot_and_undoes_once() {
     asked(&mut cx, &book, "E2");
     settle(&cx, |app| book.read(app).dialog.is_none());
     quiet(&cx, &book);
-    assert_eq!(pivot_at(&mut cx, &book, "E2").map(|pivot| pivot.layout), Some(made.layout.clone()), "the old pivot stays");
+    assert_eq!(
+        pivot_at(&mut cx, &book, "E2").map(|pivot| pivot.layout),
+        Some(made.layout.clone()),
+        "the old pivot stays"
+    );
     // One whose output would spill onto it is refused (0211).
     asked(&mut cx, &book, "D1");
     settle(&cx, |app| book.read(app).dialog.is_none());
     quiet(&cx, &book);
     assert!(pivot_at(&mut cx, &book, "D2").is_none(), "no pivot at D1");
-    assert_eq!(pivot_at(&mut cx, &book, "E2").map(|pivot| pivot.layout), Some(made.layout.clone()), "the old pivot is not written over");
+    assert_eq!(
+        pivot_at(&mut cx, &book, "E2").map(|pivot| pivot.layout),
+        Some(made.layout.clone()),
+        "the old pivot is not written over"
+    );
     // Outline commands in it take the sheet's rows (0212).
     let flat = dir.path().join("flat.fods");
     run(&mut cx, &book, "cell.goto", &["E3:E4"]);
@@ -75,7 +93,11 @@ fn a_pivot_lands_on_a_quoted_sheet_refuses_a_pivot_and_undoes_once() {
     run(&mut cx, &book, "cell.goto", &["E3:E4"]);
     run(&mut cx, &book, "outline.hide", &[]);
     holds(&cx, &book, &flat, "table:visibility=\"collapse\"", true);
-    assert_eq!(pivot_at(&mut cx, &book, "E2").map(|pivot| pivot.layout), Some(made.layout.clone()), "the pivot keeps its details");
+    assert_eq!(
+        pivot_at(&mut cx, &book, "E2").map(|pivot| pivot.layout),
+        Some(made.layout.clone()),
+        "the pivot keeps its details"
+    );
     run(&mut cx, &book, "cell.goto", &["E3:E4"]);
     run(&mut cx, &book, "outline.show", &[]);
     holds(&cx, &book, &flat, "table:visibility=\"collapse\"", false);
@@ -92,10 +114,14 @@ fn a_pivot_lands_on_a_quoted_sheet_refuses_a_pivot_and_undoes_once() {
         let book = book.read(app);
         let mut worker = book.core.worker.lock().expect("the worker lock");
         let tab = book.active_tab().expect("a tab");
-        tab.doc.save_as(&mut worker, &ely_lok::file_url(&xlsx), "xlsx").expect("the xlsx");
+        tab.doc
+            .save_as(&mut worker, &ely_lok::file_url(&xlsx), "xlsx")
+            .expect("the xlsx");
     });
     update(&mut cx, &book, |book, cx| book.open_asked(xlsx.clone(), cx));
-    settle(&cx, |app| book.read(app).core.tabs.len() == 2 && sheet_names(app, &book).len() == 2);
+    settle(&cx, |app| {
+        book.read(app).core.tabs.len() == 2 && sheet_names(app, &book).len() == 2
+    });
     update(&mut cx, &book, |book, cx| book.show_sheet(0, cx));
     quiet(&cx, &book);
     let kept = pivot_at(&mut cx, &book, "E2").expect("the pivot reopens");

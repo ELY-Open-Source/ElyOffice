@@ -8,7 +8,11 @@ use super::{Write, hold, quit, quit_with_last_window, write};
 /// A write that ends when its sender says.
 fn gated(cx: &mut TestAppContext) -> (Write, oneshot::Sender<()>) {
     let (go, wait) = oneshot::channel();
-    let task = cx.update(|cx| cx.background_spawn(async move { wait.await.ok(); }));
+    let task = cx.update(|cx| {
+        cx.background_spawn(async move {
+            wait.await.ok();
+        })
+    });
     (write(task), go)
 }
 
@@ -21,7 +25,9 @@ fn closing_the_last_window_quits_only_after_the_writes(cx: &mut TestAppContext) 
     });
     let window = cx.add_window(|_, _| Empty);
     cx.update(|cx| crate::tray::testing::opened(ely_platform::AppId::Doc, window.into(), cx));
-    window.update(cx, |_, window, _| window.remove_window()).expect("the window lives");
+    window
+        .update(cx, |_, window, _| window.remove_window())
+        .expect("the window lives");
     cx.run_until_parked();
     assert_eq!(cx.quit_requests(), 0, "the write still runs");
     go.send(()).expect("the write waits");

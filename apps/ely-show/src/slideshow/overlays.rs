@@ -6,7 +6,13 @@ use super::scoreboard::{self, Band, Board};
 use super::timer::{self, Face, Hand, Room, Spot};
 
 /// Slide `part`'s overlays on a slide `w` by `h`.
-pub fn overlays(board: Option<&Board>, face: Option<(Face, Hand)>, part: usize, size: (Pixels, Pixels), cx: &App) -> Vec<AnyElement> {
+pub fn overlays(
+    board: Option<&Board>,
+    face: Option<(Face, Hand)>,
+    part: usize,
+    size: (Pixels, Pixels),
+    cx: &App,
+) -> Vec<AnyElement> {
     let linked = board.is_some_and(|board| board.linked(part));
     let room = match face.as_ref() {
         Some((face, _)) if linked && face.ahead => Room::Ahead,

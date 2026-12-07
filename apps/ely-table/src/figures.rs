@@ -60,16 +60,28 @@ pub fn label(status: &str, cx: &App) -> SharedString {
     }
     let Some(parts) = fields(status) else {
         // Values may hold the document's text; none is logged.
-        log::warn!("table: a kernel status of {} chars names no figure", status.chars().count());
+        log::warn!(
+            "table: a kernel status of {} chars names no figure",
+            status.chars().count()
+        );
         return status.to_string().into();
     };
-    let parts: Vec<String> = parts.into_iter().map(|(key, value)| Book::text(cx, key, &[("value", value.trim())]).to_string()).collect();
+    let parts: Vec<String> = parts
+        .into_iter()
+        .map(|(key, value)| Book::text(cx, key, &[("value", value.trim())]).to_string())
+        .collect();
     parts.join("  ").into()
 }
 
 /// The figure from `from` on that `rest` opens.
 fn named(rest: &str, from: usize) -> Option<(usize, &'static str, &str)> {
-    FIGURES.iter().enumerate().skip(from).find_map(|(at, (name, key))| Some((at, *key, rest.strip_prefix(name)?.strip_prefix(": ")?)))
+    FIGURES
+        .iter()
+        .enumerate()
+        .skip(from)
+        .find_map(|(at, (name, key))| {
+            Some((at, *key, rest.strip_prefix(name)?.strip_prefix(": ")?))
+        })
 }
 
 /// The figures; a value runs to a later name.
@@ -77,7 +89,9 @@ fn fields(status: &str) -> Option<Vec<(&'static str, &str)>> {
     let (mut at, mut key, mut value) = named(status, 0)?;
     let mut out = Vec::new();
     loop {
-        let next = value.match_indices("; ").find_map(|(cut, _)| Some((cut, named(&value[cut + 2..], at + 1)?)));
+        let next = value
+            .match_indices("; ")
+            .find_map(|(cut, _)| Some((cut, named(&value[cut + 2..], at + 1)?)));
         let Some((cut, found)) = next else {
             out.push((key, value));
             return Some(out);
@@ -93,7 +107,10 @@ mod tests {
     fn spanish_status_translates_labels_without_changing_values(cx: &mut gpui::TestAppContext) {
         cx.update(|app| {
             ely_ui::i18n::install_as("es-ES", app);
-            assert_eq!(super::label("Average: 21; Sum: 42", app), "Promedio 21  Suma 42");
+            assert_eq!(
+                super::label("Average: 21; Sum: 42", app),
+                "Promedio 21  Suma 42"
+            );
             assert_eq!(super::label("Sum: $1,234.50", app), "Suma $1,234.50");
             for (english, key) in super::ERRORS {
                 assert_eq!(super::label(english, app), super::Book::text(app, key, &[]));
@@ -105,8 +122,14 @@ mod tests {
     fn vietnamese_status_takes_libreoffice_words(cx: &mut gpui::TestAppContext) {
         cx.update(|app| {
             ely_ui::i18n::install_as("vi-VN", app);
-            assert_eq!(super::label("Average: 21; Max: 30; Sum: 42", app), "Trung bình 21  Đại 30  Tổng 42");
-            assert_eq!(super::label("Error: Division by zero", app), "Lỗi: chia cho không");
+            assert_eq!(
+                super::label("Average: 21; Max: 30; Sum: 42", app),
+                "Trung bình 21  Đại 30  Tổng 42"
+            );
+            assert_eq!(
+                super::label("Error: Division by zero", app),
+                "Lỗi: chia cho không"
+            );
         });
     }
 
@@ -123,18 +146,46 @@ mod tests {
                 super::Book::text(app, "table.figure.sum", &[("value", "42")])
             );
             assert_eq!(label.as_ref(), expect, "known names relabel");
-            assert_eq!(super::label("Odd: 1", app).as_ref(), "Odd: 1", "an unknown status stays");
+            assert_eq!(
+                super::label("Odd: 1", app).as_ref(),
+                "Odd: 1",
+                "an unknown status stays"
+            );
             // The kernel's formatted values pass through untouched.
             ely_ui::i18n::install_as("en-US", app);
             let custom = super::label("Average: 8128.00 kg; net; Sum: 16256.00 kg; net", app);
-            assert_eq!(custom.as_ref(), "Average 8128.00 kg; net  Sum 16256.00 kg; net", "a format's own semicolons stay");
+            assert_eq!(
+                custom.as_ref(),
+                "Average 8128.00 kg; net  Sum 16256.00 kg; net",
+                "a format's own semicolons stay"
+            );
             // A literal shaped like a field is still the value.
-            let named = super::label("Average: 8128.00 kg; Net: ok; Sum: 16256.00 kg; Net: ok", app);
-            assert_eq!(named.as_ref(), "Average 8128.00 kg; Net: ok  Sum 16256.00 kg; Net: ok", "only figure names start a field");
+            let named = super::label(
+                "Average: 8128.00 kg; Net: ok; Sum: 16256.00 kg; Net: ok",
+                app,
+            );
+            assert_eq!(
+                named.as_ref(),
+                "Average 8128.00 kg; Net: ok  Sum 16256.00 kg; Net: ok",
+                "only figure names start a field"
+            );
             let earlier = super::label("Sum: 1 x; Average: 2; Max: 3", app);
-            assert_eq!(earlier.as_ref(), "Sum 1 x; Average: 2; Max: 3", "an earlier figure's name is the value's text");
-            for value in ["8128.00", "8128.33333333333", "0.0000000001", "1234567890.25", "$1,234.50"] {
-                assert_eq!(super::label(&format!("Sum: {value}"), app).as_ref(), format!("Sum {value}"));
+            assert_eq!(
+                earlier.as_ref(),
+                "Sum 1 x; Average: 2; Max: 3",
+                "an earlier figure's name is the value's text"
+            );
+            for value in [
+                "8128.00",
+                "8128.33333333333",
+                "0.0000000001",
+                "1234567890.25",
+                "$1,234.50",
+            ] {
+                assert_eq!(
+                    super::label(&format!("Sum: {value}"), app).as_ref(),
+                    format!("Sum {value}")
+                );
             }
             for (english, key) in super::ERRORS {
                 assert_eq!(super::label(english, app), super::Book::text(app, key, &[]));

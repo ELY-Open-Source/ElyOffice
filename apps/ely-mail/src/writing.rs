@@ -78,7 +78,10 @@ pub struct Outgoing {
 pub fn prepare(out: &Outgoing) -> Result<Letter> {
     let bodies = compose::bodies(&Writing {
         words: &out.words,
-        html: out.markdown.then(|| crate::markup::html(&out.words)).as_deref(),
+        html: out
+            .markdown
+            .then(|| crate::markup::html(&out.words))
+            .as_deref(),
         signature: &out.signature,
         earlier: out.before.as_ref(),
     });
@@ -188,7 +191,9 @@ pub fn guard_leaving(mail: WeakEntity<Mail>, window: &mut Window, cx: &mut App) 
         }
     });
     // A kept window closes to the tray; only quitting asks.
-    ely_gpui_component::shell::guard_close(window, cx, move |_, cx| ely_ui::tray::kept(cx) || may_leave(&mail, cx));
+    ely_gpui_component::shell::guard_close(window, cx, move |_, cx| {
+        ely_ui::tray::kept(cx) || may_leave(&mail, cx)
+    });
 }
 
 /// True when every message, then the Outbox, lets it go.
@@ -227,7 +232,12 @@ impl Mail {
         self.write(Vec::new(), Some(asked), cx);
     }
 
-    fn write(&mut self, files: Vec<PathBuf>, asked: Option<ely_mail_engine::mailto::Asked>, cx: &mut Context<Self>) {
+    fn write(
+        &mut self,
+        files: Vec<PathBuf>,
+        asked: Option<ely_mail_engine::mailto::Asked>,
+        cx: &mut Context<Self>,
+    ) {
         let preferred = self.open.account();
         self.with_store(
             cx,
@@ -255,7 +265,9 @@ impl Mail {
                         cx,
                     );
                     if let Some(window) = opened.filter(|_| !files.is_empty()) {
-                        window.update(cx, |compose, _, cx| compose.attach(files, cx)).ok();
+                        window
+                            .update(cx, |compose, _, cx| compose.attach(files, cx))
+                            .ok();
                     }
                 }
                 Err(error) => mail.failed("mail.write.unread", &error, cx),
@@ -277,7 +289,11 @@ impl Mail {
         );
     }
 
-    pub fn open_compose(&mut self, opening: Opening, cx: &mut Context<Self>) -> Option<WindowHandle<Compose>> {
+    pub fn open_compose(
+        &mut self,
+        opening: Opening,
+        cx: &mut Context<Self>,
+    ) -> Option<WindowHandle<Compose>> {
         let mut options = ely_ui::window_options(AppId::Mail, size(px(760.0), px(680.0)), cx);
         let subject = match (&opening.draft, &opening.answered) {
             (Some(draft), _) => Some(&draft.unsent.subject),

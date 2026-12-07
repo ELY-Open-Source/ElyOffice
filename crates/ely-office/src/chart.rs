@@ -86,7 +86,10 @@ pub fn look_rows(
         .on_change(move |on, _, cx| on_legend(on, cx));
     let input = |field| div().w_full().max_w_48().child(Input::new(field));
     let mut rows = rows
-        .item(label("office.chart.kind"), div().w_full().max_w_48().child(kind))
+        .item(
+            label("office.chart.kind"),
+            div().w_full().max_w_48().child(kind),
+        )
         .item(label("office.chart.heading"), input(&fields.title));
     // A pie has no axes.
     if look.kind != "pie" {

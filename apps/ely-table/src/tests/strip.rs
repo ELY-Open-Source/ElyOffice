@@ -3,7 +3,7 @@
 use ely_lok::{Sheet, Sheets};
 use gpui::{
     Bounds, Context, IntoElement, Modifiers, ParentElement as _, Pixels, Render, RenderOnce as _,
-    ScrollDelta, ScrollHandle, ScrollEvent, Styled as _, TestAppContext, TouchPhase,
+    ScrollDelta, ScrollEvent, ScrollHandle, Styled as _, TestAppContext, TouchPhase,
     VisualTestContext, Window, div, point, px,
 };
 

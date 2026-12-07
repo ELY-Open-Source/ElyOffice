@@ -55,10 +55,18 @@ const WHOLE: Pdf = Pdf {
 pub fn command_line() -> Option<i32> {
     remote::command_line(&Cli {
         app: AppId::Doc,
-        nouns: &[("text", request), ("format", format::request), ("table", table::request), ("image", image::request)],
+        nouns: &[
+            ("text", request),
+            ("format", format::request),
+            ("table", table::request),
+            ("image", image::request),
+        ],
         usage: USAGE,
         exact: &[],
-        blanks: &[("docx", include_bytes!("../../../packaging/windows/new/new.docx"))],
+        blanks: &[(
+            "docx",
+            include_bytes!("../../../packaging/windows/new/new.docx"),
+        )],
         exports: &crate::output::EXTENSIONS,
     })
 }
@@ -69,9 +77,24 @@ fn request(words: &[&str]) -> Result<Vec<String>, String> {
         ["docs"] => vec!["docs".into()],
         ["get", path] => vec!["get".into(), remote::absolute(path)?],
         ["get", path, "--json"] => vec!["get".into(), remote::absolute(path)?, "--json".into()],
-        ["replace", path, find, with] => vec!["replace".into(), remote::absolute(path)?, find.into(), with.into()],
-        ["append", path, text] => vec!["append".into(), remote::absolute(path)?, text.into(), String::new()],
-        ["append", path, text, "--style", style] => vec!["append".into(), remote::absolute(path)?, text.into(), style.into()],
+        ["replace", path, find, with] => vec![
+            "replace".into(),
+            remote::absolute(path)?,
+            find.into(),
+            with.into(),
+        ],
+        ["append", path, text] => vec![
+            "append".into(),
+            remote::absolute(path)?,
+            text.into(),
+            String::new(),
+        ],
+        ["append", path, text, "--style", style] => vec![
+            "append".into(),
+            remote::absolute(path)?,
+            text.into(),
+            style.into(),
+        ],
         ["save", path] => vec!["save".into(), remote::absolute(path)?],
         _ => return Err("unknown command".into()),
     })
@@ -96,7 +119,10 @@ impl Docs {
                         if !json {
                             return Ok(joined(&paragraphs));
                         }
-                        let listed: Vec<_> = paragraphs.iter().map(|it| serde_json::json!({ "style": it.style, "text": it.text })).collect();
+                        let listed: Vec<_> = paragraphs
+                            .iter()
+                            .map(|it| serde_json::json!({ "style": it.style, "text": it.text }))
+                            .collect();
                         Ok(serde_json::Value::from(listed).to_string())
                     },
                     move |_, read, _, _| ask.answer(read.map_err(|error| error.to_string())),
@@ -111,9 +137,20 @@ impl Docs {
                 };
                 self.write_in(
                     id,
-                    move |worker, doc| worker.run(doc, command, &[&find, "false", "3", "0", "0", mode, &with, "true"]),
+                    move |worker, doc| {
+                        worker.run(
+                            doc,
+                            command,
+                            &[&find, "false", "3", "0", "0", mode, &with, "true"],
+                        )
+                    },
                     std::io::Result::is_ok,
-                    move |_, done, _, _| ask.answer(done.map(|()| String::new()).map_err(|error| format!("nothing replaced: {error}"))),
+                    move |_, done, _, _| {
+                        ask.answer(
+                            done.map(|()| String::new())
+                                .map_err(|error| format!("nothing replaced: {error}")),
+                        )
+                    },
                     cx,
                 );
             }
@@ -133,45 +170,77 @@ impl Docs {
                         worker.run(doc, "text.append", &[&lines, &style]).map(Ok)
                     },
                     ely_office::wrote_checked,
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
+                    move |_, done, _, _| {
+                        ask.answer(
+                            done.map_err(|error| error.to_string())
+                                .and_then(|done| done.map(|()| String::new())),
+                        )
+                    },
                     cx,
                 );
             }
             [verb, file, find, fields] if verb == "format" => {
-                let nothing = format::NOTHING.replace("{file}", file).replace("{find}", find);
+                let nothing = format::NOTHING
+                    .replace("{file}", file)
+                    .replace("{find}", find);
                 let (find, fields) = (find.clone(), fields.clone());
                 self.write_in(
                     id,
                     move |worker, doc| {
-                        if let Some(why) = text::style_missing(worker, doc, format::style(&fields))? {
+                        if let Some(why) = text::style_missing(worker, doc, format::style(&fields))?
+                        {
                             return Ok(Err(why));
                         }
                         // The style exists, so a refusal means no match.
-                        Ok(worker.run(doc, "text.format", &[&find, &fields]).map_err(|error| {
-                            log::info!("doc: another program's format took nothing: {}", ely_lok::logged(&error));
-                            nothing
-                        }))
+                        Ok(worker
+                            .run(doc, "text.format", &[&find, &fields])
+                            .map_err(|error| {
+                                log::info!(
+                                    "doc: another program's format took nothing: {}",
+                                    ely_lok::logged(&error)
+                                );
+                                nothing
+                            }))
                     },
                     ely_office::wrote_checked,
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
+                    move |_, done, _, _| {
+                        ask.answer(
+                            done.map_err(|error| error.to_string())
+                                .and_then(|done| done.map(|()| String::new())),
+                        )
+                    },
                     cx,
                 );
             }
             [verb, file, cells, after, header] if verb == "table.insert" => {
-                let nothing = format::NOTHING.replace("{file}", file).replace("{find}", after);
+                let nothing = format::NOTHING
+                    .replace("{file}", file)
+                    .replace("{find}", after);
                 let (cells, after, header) = (cells.clone(), after.clone(), header.clone());
                 self.write_in(
                     id,
-                    move |worker, doc| match worker.run(doc, "text.table", &[&cells, &after, &header]) {
+                    move |worker, doc| match worker.run(
+                        doc,
+                        "text.table",
+                        &[&cells, &after, &header],
+                    ) {
                         // DATA was checked; a refusal after FIND means no match.
                         Err(error) if !after.is_empty() => {
-                            log::info!("doc: another program's table found no place: {}", ely_lok::logged(&error));
+                            log::info!(
+                                "doc: another program's table found no place: {}",
+                                ely_lok::logged(&error)
+                            );
                             Ok(Err(nothing))
                         }
                         done => done.map(Ok),
                     },
                     ely_office::wrote_checked,
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
+                    move |_, done, _, _| {
+                        ask.answer(
+                            done.map_err(|error| error.to_string())
+                                .and_then(|done| done.map(|()| String::new())),
+                        )
+                    },
                     cx,
                 );
             }
@@ -179,7 +248,9 @@ impl Docs {
                 if self.tab(id).is_none() {
                     return ask.answer(Err(format!("tab {id} closed")));
                 }
-                let nothing = format::NOTHING.replace("{file}", file).replace("{find}", after);
+                let nothing = format::NOTHING
+                    .replace("{file}", file)
+                    .replace("{find}", after);
                 let unread = image::READ.replace("{image}", image);
                 let (url, after, width) = (url.clone(), after.clone(), width.clone());
                 self.write_in(
@@ -189,17 +260,29 @@ impl Docs {
                         if !after.is_empty() && !joined(&body(worker, doc)?).contains(&after) {
                             return Ok(Err(nothing));
                         }
-                        Ok(worker.run(doc, "text.image", &[&url, &after, &width]).map_err(|error| {
-                            log::info!("doc: another program's picture was not read: {}", ely_lok::logged(&error));
-                            unread
-                        }))
+                        Ok(worker
+                            .run(doc, "text.image", &[&url, &after, &width])
+                            .map_err(|error| {
+                                log::info!(
+                                    "doc: another program's picture was not read: {}",
+                                    ely_lok::logged(&error)
+                                );
+                                unread
+                            }))
                     },
                     ely_office::wrote_checked,
-                    move |_, done, _, _| ask.answer(done.map_err(|error| error.to_string()).and_then(|done| done.map(|()| String::new()))),
+                    move |_, done, _, _| {
+                        ask.answer(
+                            done.map_err(|error| error.to_string())
+                                .and_then(|done| done.map(|()| String::new())),
+                        )
+                    },
                     cx,
                 );
             }
-            [verb, _, target] if verb == "export" => self.export_for(id, PathBuf::from(target), ask, cx),
+            [verb, _, target] if verb == "export" => {
+                self.export_for(id, PathBuf::from(target), ask, cx)
+            }
             _ => ask.answer(Err("unknown command".into())),
         }
     }
@@ -212,9 +295,15 @@ impl Docs {
         let Some(work) = self.tab(id).map(|tab| tab.work.clone()) else {
             return ask.answer(Err(format!("tab {id} closed")));
         };
-        let ext = target.extension().and_then(|ext| ext.to_str()).unwrap_or_default();
+        let ext = target
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or_default();
         let Some(format) = Format::of(ext) else {
-            return ask.answer(Err(format!("{}: cannot export to this type", target.display())));
+            return ask.answer(Err(format!(
+                "{}: cannot export to this type",
+                target.display()
+            )));
         };
         let named = remote::path_json(&target.display().to_string());
         self.read_in(
@@ -231,20 +320,29 @@ impl Docs {
                     }
                 })
             },
-            move |_, done, _, _| ask.answer(done.map(|()| named).map_err(|error| error.to_string())),
+            move |_, done, _, _| {
+                ask.answer(done.map(|()| named).map_err(|error| error.to_string()))
+            },
             cx,
         );
     }
 }
 
 /// The body as the kernel holds it; nothing exported.
-fn body(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io::Result<Vec<review::Paragraph>> {
+fn body(
+    worker: &mut ely_lok::Worker,
+    doc: &ely_lok::Doc,
+) -> std::io::Result<Vec<review::Paragraph>> {
     review::body(&worker.values(doc, review::BODY)?)
 }
 
 /// One paragraph a line.
 fn joined(paragraphs: &[review::Paragraph]) -> String {
-    paragraphs.iter().map(|it| it.text.as_str()).collect::<Vec<_>>().join("\n")
+    paragraphs
+        .iter()
+        .map(|it| it.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
@@ -252,9 +350,15 @@ mod tests {
     #[test]
     fn the_words_carry_the_file_made_absolute() {
         let sent = super::request(&["replace", "a.docx", "cat", "dog"]).expect("a request");
-        assert_eq!((sent[0].as_str(), sent[2].as_str(), sent[3].as_str()), ("replace", "cat", "dog"));
+        assert_eq!(
+            (sent[0].as_str(), sent[2].as_str(), sent[3].as_str()),
+            ("replace", "cat", "dog")
+        );
         assert!(std::path::Path::new(&sent[1]).is_absolute(), "{sent:?}");
-        assert!(super::request(&["replace", "a.docx", "cat"]).is_err(), "too few words");
+        assert!(
+            super::request(&["replace", "a.docx", "cat"]).is_err(),
+            "too few words"
+        );
         assert!(super::request(&["set", "a.docx"]).is_err(), "no such verb");
     }
 }

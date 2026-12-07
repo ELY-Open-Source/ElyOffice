@@ -12,7 +12,10 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("mail.rules.move", "{name}(으)로 이동"),
     ("mail.rules.add", "규칙 추가"),
     ("mail.rules.remove", "규칙 제거"),
-    ("mail.rules.said", "{field}에 “{words}”이(가) 있는 새 메일: {action}"),
+    (
+        "mail.rules.said",
+        "{field}에 “{words}”이(가) 있는 새 메일: {action}",
+    ),
     ("mail.rules.unsaved", "규칙을 저장하지 못했습니다: {error}"),
     ("mail.rules.unread", "규칙을 읽을 수 없습니다: {error}"),
     ("mail.rules.refused", "규칙을 실행하지 못했습니다: {error}"),

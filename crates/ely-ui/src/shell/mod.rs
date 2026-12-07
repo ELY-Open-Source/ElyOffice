@@ -163,10 +163,16 @@ impl RenderOnce for Shell {
                 .into_any_element(),
             None => tabs.into_any_element(),
         });
-        let updates = self.main.then(|| crate::updates::updater(cx)).flatten().map(|updates| updates.into_any_element());
+        let updates = self
+            .main
+            .then(|| crate::updates::updater(cx))
+            .flatten()
+            .map(|updates| updates.into_any_element());
         let menus = self.main.then(|| menu_bar(cx)).flatten();
         let placed = fit::place(menus, updates, window, cx);
-        let bar = TitleBar::new("titlebar").title(self.title).children(placed.title);
+        let bar = TitleBar::new("titlebar")
+            .title(self.title)
+            .children(placed.title);
         let bar = match placed.action {
             Some(action) => bar.action(action),
             None => bar,
@@ -178,29 +184,68 @@ impl RenderOnce for Shell {
             .children(placed.row)
             .children(tab_row)
             .children(self.toolbar);
-        let chosen = (crate::settings::panels::shown(true, cx), crate::settings::panels::shown(false, cx));
+        let chosen = (
+            crate::settings::panels::shown(true, cx),
+            crate::settings::panels::shown(false, cx),
+        );
         let hidden_right = self.right.is_some() && !chosen.1;
         let hidden_view = self.right.clone().filter(|_| !chosen.1);
-        let (left_view, right_view) = (self.left.filter(|_| chosen.0), self.right.filter(|_| chosen.1));
+        let (left_view, right_view) = (
+            self.left.filter(|_| chosen.0),
+            self.right.filter(|_| chosen.1),
+        );
         // Panels give way so the content keeps its room.
-        let (left, right) = (panel::fitted(Side::Left, window, cx), panel::fitted(Side::Right, window, cx));
+        let (left, right) = (
+            panel::fitted(Side::Left, window, cx),
+            panel::fitted(Side::Right, window, cx),
+        );
         let (shown_left, shown_right) = panel::room(
             window.viewport_size().width,
             left_view.as_ref().map(|_| left),
             right_view.as_ref().map(|_| right),
         );
-        let (squeezed_left, squeezed_right) = (left_view.is_some() && shown_left.is_none(), right_view.is_some() && shown_right.is_none());
+        let (squeezed_left, squeezed_right) = (
+            left_view.is_some() && shown_left.is_none(),
+            right_view.is_some() && shown_right.is_none(),
+        );
         // A hidden panel that would fit offers its way back.
-        let back = hidden_right && panel::room(window.viewport_size().width, left_view.as_ref().map(|_| left), Some(right)).1.is_some();
-        let mut drawn_left = panel::slide(Side::Left, left_view.filter(|_| shown_left.is_some()), shown_left.unwrap_or(left), squeezed_left, chosen.0, window, cx);
-        let mut drawn_right = panel::slide(Side::Right, right_view.filter(|_| shown_right.is_some()), shown_right.unwrap_or(right), squeezed_right, chosen.1, window, cx);
+        let back = hidden_right
+            && panel::room(
+                window.viewport_size().width,
+                left_view.as_ref().map(|_| left),
+                Some(right),
+            )
+            .1
+            .is_some();
+        let mut drawn_left = panel::slide(
+            Side::Left,
+            left_view.filter(|_| shown_left.is_some()),
+            shown_left.unwrap_or(left),
+            squeezed_left,
+            chosen.0,
+            window,
+            cx,
+        );
+        let mut drawn_right = panel::slide(
+            Side::Right,
+            right_view.filter(|_| shown_right.is_some()),
+            shown_right.unwrap_or(right),
+            squeezed_right,
+            chosen.1,
+            window,
+            cx,
+        );
         panel::budget(&mut drawn_left, &mut drawn_right, window, cx);
         let row = div()
             .flex_1()
             .min_h_0()
             .flex()
             .child(content)
-            .children(hidden_view.filter(|_| back && drawn_right.is_none()).map(|view| edge::peek(view, right, window, cx)))
+            .children(
+                hidden_view
+                    .filter(|_| back && drawn_right.is_none())
+                    .map(|view| edge::peek(view, right, window, cx)),
+            )
             .child(SidePanel::new(Side::Right, drawn_right));
         let frame = AppShell::new()
             .title_bar(header)

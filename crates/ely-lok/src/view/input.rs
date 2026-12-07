@@ -34,11 +34,19 @@ pub(super) type Write = Box<dyn FnOnce(&mut Worker, &Doc) -> bool + Send>;
 
 /// One queued request; the queue keeps input order.
 pub(super) enum Input {
-    Key { char_code: u32, key_code: i32 },
+    Key {
+        char_code: u32,
+        key_code: i32,
+    },
     Mouse(Mouse),
     /// The composition becomes `text`; `ends` commits it.
-    Text { text: String, ends: bool },
-    Copy { cut: bool },
+    Text {
+        text: String,
+        ends: bool,
+    },
+    Copy {
+        cut: bool,
+    },
     Paste,
     /// The clipboard's plain text, in the caret's format.
     PasteText,
@@ -58,7 +66,10 @@ pub(super) enum Input {
         at: Option<crate::Doc>,
     },
     /// A handle of the selected object, moved.
-    Drag { from: (i32, i32), to: (i32, i32) },
+    Drag {
+        from: (i32, i32),
+        to: (i32, i32),
+    },
     /// The area shown in twips, and the tile scale.
     Visible(Rect, (u32, i32)),
     /// As `Visible`, a scroll that may wait for tiles.
@@ -66,7 +77,10 @@ pub(super) enum Input {
     /// Shows sheet or slide `part`, from 0.
     Part(usize),
     /// Turns `step` parts; a picked object takes the arrow `key`.
-    Turn { step: i32, key: Option<(u32, i32)> },
+    Turn {
+        step: i32,
+        key: Option<(u32, i32)>,
+    },
     /// A write the app made; its caller gets the outcome.
     Write(Write),
 }
@@ -109,10 +123,13 @@ impl Input {
             Input::Mouse(_)
             | Input::Turn { .. }
             | Input::Copy { cut: false }
-            | Input::Visible(..) | Input::Scrolled(..)
+            | Input::Visible(..)
+            | Input::Scrolled(..)
             | Input::Part(_)
             | Input::Theme(_) => false,
-            Input::Run { commands, .. } => commands.iter().any(|(id, _)| crate::commands::edits(id)),
+            Input::Run { commands, .. } => {
+                commands.iter().any(|(id, _)| crate::commands::edits(id))
+            }
             Input::Text { .. }
             | Input::Copy { cut: true }
             | Input::Paste
@@ -211,24 +228,45 @@ fn lok_button(button: MouseButton) -> Option<i32> {
 pub(super) type Read = Option<(u64, u64, u64)>;
 
 /// Runs one input; its outcome, read and picture.
-pub(super) fn run(worker: &mut Worker, doc: &Doc, input: Input) -> (io::Result<Option<Back>>, Read, Picture) {
-    let (counts, edits) = (!matches!(input, Input::Visible(..) | Input::Scrolled(..)), input.edits());
-    let state = |worker: &mut Worker| worker.state(doc).inspect_err(|error| log::warn!("lok: state unread: {}", crate::logged(error))).ok();
+pub(super) fn run(
+    worker: &mut Worker,
+    doc: &Doc,
+    input: Input,
+) -> (io::Result<Option<Back>>, Read, Picture) {
+    let (counts, edits) = (
+        !matches!(input, Input::Visible(..) | Input::Scrolled(..)),
+        input.edits(),
+    );
+    let state = |worker: &mut Worker| {
+        worker
+            .state(doc)
+            .inspect_err(|error| log::warn!("lok: state unread: {}", crate::logged(error)))
+            .ok()
+    };
     let before = edits.then(|| state(worker)).flatten();
     let done = apply(worker, doc, input);
     // A failed input may have moved the revision too.
     let now = counts.then(|| state(worker)).flatten();
     let picture = super::clock::picture(before, now, done.is_err());
-    (done, now.map(|(rev, generation, _, heard)| (rev, generation, heard)), picture)
+    (
+        done,
+        now.map(|(rev, generation, _, heard)| (rev, generation, heard)),
+        picture,
+    )
 }
 
 fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back>> {
     let done = match input {
-        Input::Key { char_code, key_code } => worker.post_key(doc, char_code, key_code),
+        Input::Key {
+            char_code,
+            key_code,
+        } => worker.post_key(doc, char_code, key_code),
         Input::Turn { step, key } => return Ok(worker.turn(doc, step, key)?.map(Back::Shown)),
         Input::Mouse(event) => worker.post_mouse(doc, event),
         Input::Drag { from, to } => worker.drag_graphic(doc, from, to),
-        Input::Visible(area, scale) | Input::Scrolled(area, scale) => doc.visible_area(worker, area, scale),
+        Input::Visible(area, scale) | Input::Scrolled(area, scale) => {
+            doc.visible_area(worker, area, scale)
+        }
         Input::Part(part) => {
             let (before, shown) = doc.show_sheet(worker, part)?;
             return Ok(Some(Back::Sheet(before, shown)));
@@ -238,27 +276,44 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
             return Ok(Some(Back::Completed(taken)));
         }
         Input::Theme(None) => worker.run(doc, "view.theme", &[super::SCHEME]),
-        Input::Theme(Some(tint)) => {
-            worker.run(doc, "view.theme", &[super::READING]).and_then(|()| worker.run(doc, "view.tint", &[&tint]))
-        }
-        Input::Text { text, ends } => {
-            worker.post_text(doc, false, &text).and_then(|()| if ends { worker.post_text(doc, true, "") } else { Ok(()) })
-        }
+        Input::Theme(Some(tint)) => worker
+            .run(doc, "view.theme", &[super::READING])
+            .and_then(|()| worker.run(doc, "view.tint", &[&tint])),
+        Input::Text { text, ends } => worker.post_text(doc, false, &text).and_then(|()| {
+            if ends {
+                worker.post_text(doc, true, "")
+            } else {
+                Ok(())
+            }
+        }),
         Input::Copy { cut } => {
-            let copied = clip::copy_out(worker, doc, cut, |clip| clipboard::write(clip).map_err(io::Error::other));
+            let copied = clip::copy_out(worker, doc, cut, |clip| {
+                clipboard::write(clip).map_err(io::Error::other)
+            });
             return copied.map(|copied| copied.map(|_| Back::Copied));
         }
         Input::Run { commands, at } => {
-            let values: Vec<Vec<&str>> =
-                commands.iter().map(|(_, values)| values.iter().map(String::as_str).collect()).collect();
-            let commands: Vec<(&str, &[&str])> =
-                commands.iter().zip(&values).map(|((id, _), values)| (*id, values.as_slice())).collect();
+            let values: Vec<Vec<&str>> = commands
+                .iter()
+                .map(|(_, values)| values.iter().map(String::as_str).collect())
+                .collect();
+            let commands: Vec<(&str, &[&str])> = commands
+                .iter()
+                .zip(&values)
+                .map(|((id, _), values)| (*id, values.as_slice()))
+                .collect();
             worker.run_all(at.as_ref().unwrap_or(doc), &commands)
         }
         Input::Paste => clip::paste(worker, doc),
         Input::PasteText => clip::paste_text(worker, doc),
         Input::PasteOnly(id) => clip::paste_copied(worker, doc, id),
-        Input::Write(write) => if write(worker, doc) { Ok(()) } else { Err(crate::nothing("the write")) },
+        Input::Write(write) => {
+            if write(worker, doc) {
+                Ok(())
+            } else {
+                Err(crate::nothing("the write"))
+            }
+        }
     };
     done.map(|()| None)
 }
@@ -340,7 +395,12 @@ impl LokView {
         }));
     }
 
-    pub(super) fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_key_down(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(action) = clip::chord(&event.keystroke) {
             log::info!("lok: clipboard key {} as its action", event.keystroke.key);
             window.dispatch_action(action, cx);
@@ -371,7 +431,11 @@ impl LokView {
         window.focus(&self.focus, cx);
         self.activate_pane(event.position);
         self.right_at = (event.button == MouseButton::Right).then_some(event.position);
-        if event.button == MouseButton::Left && (self.grab(event.position) || self.hold_border(event.position) || self.pick(event.position, event.click_count, &event.modifiers)) {
+        if event.button == MouseButton::Left
+            && (self.grab(event.position)
+                || self.hold_border(event.position)
+                || self.pick(event.position, event.click_count, &event.modifiers))
+        {
             cx.notify();
             return;
         }
@@ -391,7 +455,9 @@ impl LokView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.drop_border(event.position, cx) || self.drop_carry(event.position, event.click_count, &event.modifiers) {
+        if self.drop_border(event.position, cx)
+            || self.drop_carry(event.position, event.click_count, &event.modifiers)
+        {
             cx.notify();
             return;
         }

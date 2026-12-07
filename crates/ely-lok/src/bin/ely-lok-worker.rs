@@ -7,7 +7,9 @@ fn main() {
     }
     let args: Vec<String> = std::env::args().collect();
     let Some(((install, profile), endpoint)) = args.get(1).zip(args.get(2)).zip(args.get(3)) else {
-        log::error!("usage: ely-lok-worker <install-path> <profile-dir> <endpoint> [--idle <name>] [--dev]");
+        log::error!(
+            "usage: ely-lok-worker <install-path> <profile-dir> <endpoint> [--idle <name>] [--dev]"
+        );
         std::process::exit(2);
     };
     let idle = match args.iter().position(|arg| arg == "--idle") {
@@ -20,8 +22,10 @@ fn main() {
         },
         None => None,
     };
-    let ran = ely_lok::worker_endpoint(install, profile, endpoint, idle)
-        .and_then(|(input, output)| ely_lok::worker_run(install, profile, input, io::BufWriter::new(output)));
+    let ran =
+        ely_lok::worker_endpoint(install, profile, endpoint, idle).and_then(|(input, output)| {
+            ely_lok::worker_run(install, profile, input, io::BufWriter::new(output))
+        });
     if let Err(error) = ran {
         // A record, so the app's relay passes it on.
         log::error!("lok-worker: {error}");

@@ -14,9 +14,7 @@ fn keys_never_wait_behind_the_event_watch() {
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).unwrap();
     let source = dir.path().join("in.fods");
     write(&source, FODS);
-    let doc = worker
-        .load(&crate::file_url(&source))
-        .unwrap();
+    let doc = worker.load(&crate::file_url(&source)).unwrap();
     let feed = worker.feed();
     let shared = std::sync::Arc::new(std::sync::Mutex::new(worker));
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));

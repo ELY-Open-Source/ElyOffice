@@ -32,9 +32,19 @@ impl Worker {
 
     /// Writes `out` with `lock`, or with no protection.
     pub fn protect(&mut self, doc: Doc, out: &Path, lock: Option<&Lock>) -> io::Result<()> {
-        let out = out.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
-        let (user, owner, allow) = lock.map_or(("", "", 0), |lock| (lock.user.as_str(), lock.owner.as_str(), lock.allow));
-        let ask = self.whole(&doc)?.str(out).u64(u64::from(lock.is_some())).str(user).str(owner).u64(u64::from(allow));
+        let out = out
+            .to_str()
+            .ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
+        let (user, owner, allow) = lock.map_or(("", "", 0), |lock| {
+            (lock.user.as_str(), lock.owner.as_str(), lock.allow)
+        });
+        let ask = self
+            .whole(&doc)?
+            .str(out)
+            .u64(u64::from(lock.is_some()))
+            .str(user)
+            .str(owner)
+            .u64(u64::from(allow));
         self.request(tag::PROTECT, &ask.bytes()).map(|_| ())
     }
 }

@@ -6,9 +6,9 @@ use gpui::TestAppContext;
 
 use ely_office::prelude::*;
 
-use crate::tests::{blank, docs, settle, settled, type_into, with_window};
-use crate::actions::Dialog;
 use super::{Format, suggested};
+use crate::actions::Dialog;
+use crate::tests::{blank, docs, settle, settled, type_into, with_window};
 
 /// The words typed before each export.
 const TYPED: &str = "Exported año ñandú 中文";
@@ -26,10 +26,16 @@ fn each_format_writes_a_copy_and_the_tab_stays() {
     let id = blank(&mut cx, &docs);
     type_into(&mut cx, &docs, TYPED);
     settled(&cx, &docs);
-    let named = |cx: &mut TestAppContext| cx.update(|app| {
-        let tab = docs.read(app).tab(id).expect("the tab");
-        (tab.name.clone(), tab.session.path().map(std::path::Path::to_path_buf), tab.dirty(app))
-    });
+    let named = |cx: &mut TestAppContext| {
+        cx.update(|app| {
+            let tab = docs.read(app).tab(id).expect("the tab");
+            (
+                tab.name.clone(),
+                tab.session.path().map(std::path::Path::to_path_buf),
+                tab.dirty(app),
+            )
+        })
+    };
     let before = named(&mut cx);
     // Each format and how its bytes start.
     let cases: [(Format, &[u8]); 7] = [
@@ -45,14 +51,20 @@ fn each_format_writes_a_copy_and_the_tab_stays() {
         let out = dir.path().join(format!("out.{}", chosen.ext()));
         with_window(&mut cx, &docs, |docs, _, cx| {
             docs.ask_output(false, cx);
-            let Some(Dialog::Output { format, .. }) = &mut docs.dialog else { panic!("the export dialog") };
+            let Some(Dialog::Output { format, .. }) = &mut docs.dialog else {
+                panic!("the export dialog")
+            };
             *format = chosen;
             docs.output(cx);
         });
         assert!(cx.did_prompt_for_new_path(), "{chosen:?} asks where");
         cx.simulate_new_path_selection(|_| Some(out.clone()));
-        settle(&cx, |_| std::fs::read(&out).is_ok_and(|bytes| bytes.starts_with(start)));
-        settle(&cx, |app| std::rc::Rc::strong_count(&docs.read(app).tab(id).expect("the tab").busy) == 1);
+        settle(&cx, |_| {
+            std::fs::read(&out).is_ok_and(|bytes| bytes.starts_with(start))
+        });
+        settle(&cx, |app| {
+            std::rc::Rc::strong_count(&docs.read(app).tab(id).expect("the tab").busy) == 1
+        });
     }
     assert_eq!(named(&mut cx), before, "an export is a copy");
     // Each copy reads back with the typed words.
@@ -66,11 +78,17 @@ fn each_format_writes_a_copy_and_the_tab_stays() {
 }
 
 /// A copy's words; None for a PDF without pdftotext.
-fn read_back(worker: &Mutex<ely_lok::Worker>, out: &Path, format: Format, dir: &Path) -> Option<String> {
+fn read_back(
+    worker: &Mutex<ely_lok::Worker>,
+    out: &Path,
+    format: Format,
+    dir: &Path,
+) -> Option<String> {
     Some(match format {
         Format::Txt | Format::Markdown => std::fs::read_to_string(out).expect("the text reads"),
         Format::Epub => {
-            let mut book = zip::ZipArchive::new(std::fs::File::open(out).expect("the book opens")).expect("the book unzips");
+            let mut book = zip::ZipArchive::new(std::fs::File::open(out).expect("the book opens"))
+                .expect("the book unzips");
             let mut pages = String::new();
             for at in 0..book.len() {
                 let mut entry = book.by_index(at).expect("an entry");
@@ -82,9 +100,17 @@ fn read_back(worker: &Mutex<ely_lok::Worker>, out: &Path, format: Format, dir: &
         }
         Format::Pdf => {
             let bytes = std::fs::read(out).expect("the PDF reads");
-            assert!(bytes.trim_ascii_end().ends_with(b"%%EOF"), "the PDF is whole");
+            assert!(
+                bytes.trim_ascii_end().ends_with(b"%%EOF"),
+                "the PDF is whole"
+            );
             // Windows' pdftotext writes the code page otherwise.
-            let Ok(read) = std::process::Command::new("pdftotext").args(["-enc", "UTF-8"]).arg(out).arg("-").output() else {
+            let Ok(read) = std::process::Command::new("pdftotext")
+                .args(["-enc", "UTF-8"])
+                .arg(out)
+                .arg("-")
+                .output()
+            else {
                 eprintln!("SKIP: no pdftotext to read the PDF back");
                 return None;
             };
@@ -93,8 +119,16 @@ fn read_back(worker: &Mutex<ely_lok::Worker>, out: &Path, format: Format, dir: &
         }
         Format::Docx | Format::Odt | Format::Rtf => {
             let mut worker = worker.lock().expect("the worker");
-            let doc = worker.load(&ely_lok::file_url(out)).expect("the copy loads");
-            let flat = ely_office::remote::copy::<ely_office::Lok>(&mut worker, &doc, &dir.join("back.fodt"), "fodt").expect("a flat copy");
+            let doc = worker
+                .load(&ely_lok::file_url(out))
+                .expect("the copy loads");
+            let flat = ely_office::remote::copy::<ely_office::Lok>(
+                &mut worker,
+                &doc,
+                &dir.join("back.fodt"),
+                "fodt",
+            )
+            .expect("a flat copy");
             worker.close_doc(doc).expect("the copy closes");
             ely_office::remote::body_text(&flat).expect("its body text")
         }

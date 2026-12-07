@@ -18,7 +18,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.transition.none", "Ninguna"),
     ("show.transition.other", "Otra (del archivo)"),
     ("show.transition.fade-smoothly", "Desvanecer"),
-    ("show.transition.fade-through-black", "Desvanecer con corte en negro"),
+    (
+        "show.transition.fade-through-black",
+        "Desvanecer con corte en negro",
+    ),
     ("show.transition.push-left", "Empuje hacia la izquierda"),
     ("show.transition.push-up", "Empuje hacia arriba"),
     ("show.transition.cover-left", "Cubrir hacia la izquierda"),
@@ -47,8 +50,17 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.media.file", "Archivo"),
     ("show.media.play", "Reproducir"),
     ("show.media.pause", "Pausa"),
-    ("show.media.missing", "No se encuentra el archivo multimedia: {path}"),
+    (
+        "show.media.missing",
+        "No se encuentra el archivo multimedia: {path}",
+    ),
     ("show.media.failed", "No se puede reproducir: {reason}"),
-    ("show.link.broken", "El enlace va a una diapositiva que no existe: {name}"),
-    ("show.media.refused", "No se puede insertar {name}: {reason}"),
+    (
+        "show.link.broken",
+        "El enlace va a una diapositiva que no existe: {name}",
+    ),
+    (
+        "show.media.refused",
+        "No se puede insertar {name}: {reason}",
+    ),
 ];

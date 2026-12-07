@@ -67,7 +67,8 @@ impl Mail {
             Ok(tls) => tls,
             Err(error) => {
                 log::warn!("mail: account {} cannot sync without TLS", id.0);
-                let tls_failure = crate::mail::text(cx, "mail.error.tls", &[("error", &error)]).to_string();
+                let tls_failure =
+                    crate::mail::text(cx, "mail.error.tls", &[("error", &error)]).to_string();
                 let syncing = self.syncs.entry(id).or_default();
                 syncing.failed = Some(tls_failure);
                 syncing.signed_out = false;
@@ -125,7 +126,8 @@ impl Mail {
             // Let go changes are told whatever broke after.
             mail.tell_dropped(id, cx);
             // Gmail's OAuth is gone; Microsoft signs in again.
-            let signed_out = auth == Auth::Microsoft && matches!(done, Ok(Err(Error::SignInAgain(_))));
+            let signed_out =
+                auth == Auth::Microsoft && matches!(done, Ok(Err(Error::SignInAgain(_))));
             let failed = match done {
                 Ok(Ok(None)) => None,
                 Ok(Ok(Some(arrivals))) => {

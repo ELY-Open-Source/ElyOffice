@@ -14,7 +14,10 @@ fn a11y_follows_calc_cells() {
     let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |seen| {
         seen.a11y.text == "Hello 世界"
     });
-    assert_eq!(base.a11y.text, "Hello 世界", "the cell text bridges on open");
+    assert_eq!(
+        base.a11y.text, "Hello 世界",
+        "the cell text bridges on open"
+    );
     worker.post_key(&doc, 0, 1027).expect("Right to B1");
     let b1 = poll_until(&mut worker, &doc, &base, SETTLE, |_| false);
     worker.post_key(&doc, 0, 1026).expect("Left to A1");
@@ -117,24 +120,38 @@ fn nothing_to_undo_in_calc_answers_at_once() {
         let start = std::time::Instant::now();
         let error = worker.run(doc, id, &[]).expect_err(case);
         assert!(crate::is_nothing(&error), "{case}: {error}");
-        assert!(start.elapsed() < std::time::Duration::from_millis(500), "{case}: {:?}", start.elapsed());
+        assert!(
+            start.elapsed() < std::time::Duration::from_millis(500),
+            "{case}: {:?}",
+            start.elapsed()
+        );
     };
     for with_history in [false, true] {
         let (_dir, mut worker, doc) = open_sheet();
         let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
         if with_history {
-            worker.run(&doc, "format.bold", &[]).expect("a document step");
+            worker
+                .run(&doc, "format.bold", &[])
+                .expect("a document step");
         } else {
             quiet(&mut worker, &doc, "edit.undo", "a fresh sheet");
         }
         worker.post_key(&doc, 0, 769).expect("F2 edits A1");
         quiet(&mut worker, &doc, "edit.undo", "F2 without typing");
-        worker.post_key(&doc, 'Z' as u32, 537 | 0x1000).expect("Z types");
-        let typed = poll_until(&mut worker, &doc, &base, HANG, |seen| seen.a11y.text == "Hello 世界Z");
+        worker
+            .post_key(&doc, 'Z' as u32, 537 | 0x1000)
+            .expect("Z types");
+        let typed = poll_until(&mut worker, &doc, &base, HANG, |seen| {
+            seen.a11y.text == "Hello 世界Z"
+        });
         assert_eq!(typed.a11y.text, "Hello 世界Z");
-        worker.run(&doc, "edit.undo", &[]).expect("undo in the edit");
+        worker
+            .run(&doc, "edit.undo", &[])
+            .expect("undo in the edit");
         quiet(&mut worker, &doc, "edit.undo", "a second undo");
-        worker.run(&doc, "edit.redo", &[]).expect("redo in the edit");
+        worker
+            .run(&doc, "edit.redo", &[])
+            .expect("redo in the edit");
         quiet(&mut worker, &doc, "edit.redo", "a second redo");
         let redone = poll_until(&mut worker, &doc, &typed, SETTLE, |_| false);
         assert_eq!(redone.a11y.text, "Hello 世界Z", "history {with_history}");
@@ -149,22 +166,38 @@ fn a_format_step_in_a_cell_edit_undoes_and_redoes_at_once() {
     }
     let quick = |worker: &mut Worker, doc: &Doc, id: &str| {
         let start = std::time::Instant::now();
-        worker.run(doc, id, &[]).unwrap_or_else(|error| panic!("{id}: {error}"));
-        assert!(start.elapsed() < std::time::Duration::from_millis(500), "{id}: {:?}", start.elapsed());
+        worker
+            .run(doc, id, &[])
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
+        assert!(
+            start.elapsed() < std::time::Duration::from_millis(500),
+            "{id}: {:?}",
+            start.elapsed()
+        );
     };
     let (_dir, mut worker, doc) = open_sheet();
     let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     worker.post_key(&doc, 0, 769).expect("F2 edits A1");
-    worker.post_key(&doc, 'Z' as u32, 537 | 0x1000).expect("Z types");
-    let typed = poll_until(&mut worker, &doc, &base, HANG, |seen| seen.a11y.text == "Hello 世界Z");
-    worker.post_key(&doc, 0, 1026 | 0x1000).expect("select the Z");
-    worker.run(&doc, "format.bold", &[]).expect("bold in the edit");
+    worker
+        .post_key(&doc, 'Z' as u32, 537 | 0x1000)
+        .expect("Z types");
+    let typed = poll_until(&mut worker, &doc, &base, HANG, |seen| {
+        seen.a11y.text == "Hello 世界Z"
+    });
+    worker
+        .post_key(&doc, 0, 1026 | 0x1000)
+        .expect("select the Z");
+    worker
+        .run(&doc, "format.bold", &[])
+        .expect("bold in the edit");
     quick(&mut worker, &doc, "edit.undo");
     quick(&mut worker, &doc, "edit.redo");
     quick(&mut worker, &doc, "edit.undo");
     // The bold step went; the next undo takes the Z.
     quick(&mut worker, &doc, "edit.undo");
-    let undone = poll_until(&mut worker, &doc, &typed, HANG, |seen| seen.a11y.text == "Hello 世界");
+    let undone = poll_until(&mut worker, &doc, &typed, HANG, |seen| {
+        seen.a11y.text == "Hello 世界"
+    });
     assert_eq!(undone.a11y.text, "Hello 世界");
 }
 
@@ -252,7 +285,9 @@ fn the_scheme_is_no_edit() {
         return;
     }
     let (_dir, mut worker, doc) = open_book(FODS);
-    worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"]).expect("the scheme runs");
+    worker
+        .run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"])
+        .expect("the scheme runs");
     let undo = worker.values(&doc, ".uno:Undo").expect("the undo stack");
     let undo: serde_json::Value = serde_json::from_str(&undo).expect("undo JSON");
     assert_eq!(undo["actions"], "", "the scheme left undo steps");
@@ -266,7 +301,14 @@ fn the_pointer_is_text_only_while_a_cell_edits() {
     }
     let (_dir, mut worker, doc) = open_book(FODS);
     let hover = |worker: &mut Worker, x| {
-        let at = Mouse { kind: 2, x, y: 120, count: 1, buttons: 0, modifiers: 0 };
+        let at = Mouse {
+            kind: 2,
+            x,
+            y: 120,
+            count: 1,
+            buttons: 0,
+            modifiers: 0,
+        };
         worker.post_mouse(&doc, at).expect("hovers");
     };
     hover(&mut worker, 400);
@@ -279,7 +321,10 @@ fn the_pointer_is_text_only_while_a_cell_edits() {
     let editing = poll_until(&mut worker, &doc, &reading, HANG, |seen| {
         seen.pointer == "text"
     });
-    assert_eq!(editing.pointer, "text", "the edited cell shows the text pointer");
+    assert_eq!(
+        editing.pointer, "text",
+        "the edited cell shows the text pointer"
+    );
 }
 
 #[test]
@@ -291,7 +336,9 @@ fn pasted_lines_of_tabbed_text_fill_cells_without_a_dialog() {
     let (_dir, mut worker, doc) = open_sheet();
     for row in 3..=8 {
         for column in ["A", "B", "C"] {
-            worker.run(&doc, "cell.set", &[&format!("S!{column}{row}"), "old"]).expect("old content");
+            worker
+                .run(&doc, "cell.set", &[&format!("S!{column}{row}"), "old"])
+                .expect("old content");
         }
     }
     let mut seen = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
@@ -305,14 +352,26 @@ fn pasted_lines_of_tabbed_text_fill_cells_without_a_dialog() {
         worker.run(&doc, "cell.goto", &[at]).expect("the target");
         let pasted = worker.paste(&doc, "text/plain;charset=utf-8", text.as_bytes());
         seen = poll_until(&mut worker, &doc, &seen, SETTLE, |_| false);
-        assert!(seen.blocked.is_empty(), "no dialog opens: {:?}", seen.blocked);
+        assert!(
+            seen.blocked.is_empty(),
+            "no dialog opens: {:?}",
+            seen.blocked
+        );
         pasted.expect("the text pastes");
     }
     let mut cell = |address: &str| {
-        let json = worker.values(&doc, &crate::sheet::cell_at_query(&format!("S!{address}"))).expect("a cell");
+        let json = worker
+            .values(&doc, &crate::sheet::cell_at_query(&format!("S!{address}")))
+            .expect("a cell");
         crate::sheet::cell_at(&json).expect("readable").text
     };
-    let rows: Vec<Vec<String>> = (3..=8).map(|row| ["A", "B", "C"].map(|column| cell(&format!("{column}{row}"))).to_vec()).collect();
+    let rows: Vec<Vec<String>> = (3..=8)
+        .map(|row| {
+            ["A", "B", "C"]
+                .map(|column| cell(&format!("{column}{row}")))
+                .to_vec()
+        })
+        .collect();
     assert_eq!(
         rows,
         [
@@ -333,13 +392,23 @@ fn a_skipped_trailing_column_keeps_its_cell() {
         return;
     }
     let (_dir, mut worker, doc) = open_sheet();
-    worker.run(&doc, "cell.set", &["S!A3", "one\ttwo\t"]).expect("A3");
+    worker
+        .run(&doc, "cell.set", &["S!A3", "one\ttwo\t"])
+        .expect("A3");
     worker.run(&doc, "cell.set", &["S!C3", "old"]).expect("C3");
     worker.run(&doc, "cell.goto", &["A3"]).expect("A3");
     // Text to Columns by tab, the third column skipped
-    worker.run(&doc, "data.columns", &["9,34,76,1,3/9,0,false,true,false,false,false,0,false"]).expect("the split");
+    worker
+        .run(
+            &doc,
+            "data.columns",
+            &["9,34,76,1,3/9,0,false,true,false,false,false,0,false"],
+        )
+        .expect("the split");
     let mut cell = |address: &str| {
-        let json = worker.values(&doc, &crate::sheet::cell_at_query(&format!("S!{address}"))).expect("a cell");
+        let json = worker
+            .values(&doc, &crate::sheet::cell_at_query(&format!("S!{address}")))
+            .expect("a cell");
         crate::sheet::cell_at(&json).expect("readable").text
     };
     assert_eq!(["A3", "B3", "C3"].map(&mut cell), ["one", "two", "old"]);
@@ -362,26 +431,58 @@ fn undo_and_redo_work_inside_a_shape_text_edit() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     write(&dir.path().join("in.fods"), BOXED);
-    let doc = worker.load(&crate::file_url(&dir.path().join("in.fods"))).expect("the sheet loads");
+    let doc = worker
+        .load(&crate::file_url(&dir.path().join("in.fods")))
+        .expect("the sheet loads");
     // The box's middle, in twips.
     for (kind, count) in [(0, 1), (1, 1), (0, 2), (1, 2)] {
-        let press = Mouse { kind, x: 1701, y: 1134, count, buttons: 1, modifiers: 0 };
-        worker.post_mouse(&doc, press).expect("the double click posts");
+        let press = Mouse {
+            kind,
+            x: 1701,
+            y: 1134,
+            count,
+            buttons: 1,
+            modifiers: 0,
+        };
+        worker
+            .post_mouse(&doc, press)
+            .expect("the double click posts");
     }
     // Input lands late; the caret must enter the box first.
-    let inside = |seen: &Events| seen.cursor_visible && seen.cursor.is_some_and(|at| (450..2950).contains(&at.0) && (450..1820).contains(&at.1));
+    let inside = |seen: &Events| {
+        seen.cursor_visible
+            && seen
+                .cursor
+                .is_some_and(|at| (450..2950).contains(&at.0) && (450..1820).contains(&at.1))
+    };
     let editing = poll_until(&mut worker, &doc, &Events::default(), SETTLE, inside);
-    assert!(inside(&editing), "the double click opens the box's text: {:?}", editing.cursor);
+    assert!(
+        inside(&editing),
+        "the double click opens the box's text: {:?}",
+        editing.cursor
+    );
     let before = editing.cursor.expect("a caret").0;
-    worker.post_key(&doc, 'Q' as u32, 528 | 0x1000).expect("Q types");
-    let typed = poll_until(&mut worker, &doc, &editing, SETTLE, |seen| seen.cursor.is_some_and(|at| at.0 > before));
-    assert!(typed.cursor.is_some_and(|at| at.0 > before), "Q moves the caret: {:?}", typed.cursor);
+    worker
+        .post_key(&doc, 'Q' as u32, 528 | 0x1000)
+        .expect("Q types");
+    let typed = poll_until(&mut worker, &doc, &editing, SETTLE, |seen| {
+        seen.cursor.is_some_and(|at| at.0 > before)
+    });
+    assert!(
+        typed.cursor.is_some_and(|at| at.0 > before),
+        "Q moves the caret: {:?}",
+        typed.cursor
+    );
     let text = |worker: &mut Worker| {
         let out = dir.path().join("out.fods");
-        doc.save_as(worker, &crate::file_url(&out), "fods").expect("the sheet saves");
+        doc.save_as(worker, &crate::file_url(&out), "fods")
+            .expect("the sheet saves");
         std::fs::read_to_string(&out).expect("the save reads")
     };
-    assert!(text(&mut worker).contains(">QBox<"), "Q went outside the box");
+    assert!(
+        text(&mut worker).contains(">QBox<"),
+        "Q went outside the box"
+    );
     worker.run(&doc, "edit.undo", &[]).expect("undo in the box");
     let undone = text(&mut worker);
     assert!(undone.contains(">Box<"), "undo kept Q");

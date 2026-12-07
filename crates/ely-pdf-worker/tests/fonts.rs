@@ -9,7 +9,12 @@ fn worker() -> Worker {
 }
 
 fn page_text(worker: &mut Worker, doc: Doc) -> String {
-    worker.text(doc, 0).expect("reads").iter().map(|c| c.c).collect()
+    worker
+        .text(doc, 0)
+        .expect("reads")
+        .iter()
+        .map(|c| c.c)
+        .collect()
 }
 
 /// A rewrite of block `block` as `text` in `font`.
@@ -46,8 +51,13 @@ fn page_with(fonts: &str, content: &str, font: &[String]) -> Vec<u8> {
     let mut objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font {fonts} >> /Contents 4 0 R >>"),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font {fonts} >> /Contents 4 0 R >>"
+        ),
+        format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        ),
     ];
     objects.extend_from_slice(font);
     let mut pdf = b"%PDF-1.7\n".to_vec();
@@ -61,7 +71,13 @@ fn page_with(fonts: &str, content: &str, font: &[String]) -> Vec<u8> {
     for offset in offsets {
         pdf.extend(format!("{offset:010} 00000 n \n").bytes());
     }
-    pdf.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).bytes());
+    pdf.extend(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .bytes(),
+    );
     pdf
 }
 
@@ -74,23 +90,35 @@ fn a_font_whose_codes_ely_cannot_write_says_so() {
     let doc = worker.open(&path).expect("opens").doc;
     assert_eq!(page_text(&mut worker, doc), "Hi");
     let writing = rewrite(&mut worker, doc, 0, "Yo", "original");
-    assert_eq!(worker.put_text(doc, 0, &writing, 2.0).expect("answers"), Wrote::Unwritable);
+    assert_eq!(
+        worker.put_text(doc, 0, &writing, 2.0).expect("answers"),
+        Wrote::Unwritable
+    );
     assert_eq!(page_text(&mut worker, doc), "Hi", "nothing changed");
     let helvetica = rewrite(&mut worker, doc, 0, "Yo", "helvetica");
-    assert!(matches!(worker.put_text(doc, 0, &helvetica, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &helvetica, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
 }
 
 #[test]
 fn a_ligature_block_edits_like_any_other() {
     // Code 1 is one ligature glyph, in either Unicode form.
-    let mut forms = vec![("00660069".to_string(), "find".to_string()), ("FB01".into(), "find".into()), ("FB03".into(), "ffind".into())];
+    let mut forms = vec![
+        ("00660069".to_string(), "find".to_string()),
+        ("FB01".into(), "find".into()),
+        ("FB03".into(), "ffind".into()),
+    ];
     // Long mappings, to MuPDF's cap of 256: none cut short.
     forms.push(("0066".repeat(48), format!("{}nd", "f".repeat(48))));
     forms.push(("FB03".repeat(256), format!("{}nd", "ffi".repeat(256))));
     for (unicode, text) in forms {
         let dir = tempfile::tempdir().expect("a temp dir");
         let path = dir.path().join("lig.pdf");
-        let cmap = format!("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Lig def 1 begincodespacerange <00> <FF> endcodespacerange 3 beginbfchar <01> <{unicode}> <6E> <006E> <64> <0064> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end");
+        let cmap = format!(
+            "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Lig def 1 begincodespacerange <00> <FF> endcodespacerange 3 beginbfchar <01> <{unicode}> <6E> <006E> <64> <0064> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end"
+        );
         let content = "BT /F1 24 Tf 72 700 Td <016E64> Tj ET";
         let pdf = one_font_page(content, &[
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding << /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [1 /fi] >> /ToUnicode 6 0 R >>".to_string(),
@@ -99,7 +127,12 @@ fn a_ligature_block_edits_like_any_other() {
         std::fs::write(&path, pdf).expect("writes");
         let mut worker = worker();
         let doc = worker.open(&path).expect("opens").doc;
-        let block = worker.text_blocks(doc, 0).expect("blocks").into_iter().next().expect("a block");
+        let block = worker
+            .text_blocks(doc, 0)
+            .expect("blocks")
+            .into_iter()
+            .next()
+            .expect("a block");
         assert_eq!(block.text, text);
         assert!(block.editable, "{unicode}: {block:?}");
         let writing = rewrite(&mut worker, doc, 0, "Yo", "helvetica");
@@ -134,14 +167,21 @@ fn a_font_name_with_a_stray_byte_still_reads() {
     let path = dir.path().join("name.pdf");
     // #E9 alone is not UTF-8.
     let content = "BT /F1 24 Tf 72 700 Td (ABC) Tj ET";
-    let pdf = one_font_page(content, &[
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Review#E9Font /Encoding /WinAnsiEncoding >>".to_string(),
-    ]);
+    let pdf = one_font_page(
+        content,
+        &[
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Review#E9Font /Encoding /WinAnsiEncoding >>"
+                .to_string(),
+        ],
+    );
     std::fs::write(&path, pdf).expect("writes");
     let mut worker = worker();
     let doc = worker.open(&path).expect("opens").doc;
     let blocks = worker.text_blocks(doc, 0).expect("the blocks parse");
-    assert_eq!((blocks[0].text.as_str(), blocks[0].font.as_str()), ("ABC", "Review\u{FFFD}Font"));
+    assert_eq!(
+        (blocks[0].text.as_str(), blocks[0].font.as_str()),
+        ("ABC", "Review\u{FFFD}Font")
+    );
 }
 
 #[test]
@@ -150,9 +190,14 @@ fn a_font_name_in_surrogate_halves_still_reads() {
     let content = "BT /F1 24 Tf 72 700 Td (ABC) Tj ET";
     let mut worker = worker();
     // A pair joins; a lone half is no character.
-    for (base, want) in [("Review#ED#A0#BD#ED#B8#80Font", "Review\u{1F600}Font"), ("Lone#ED#A0#BDFont", "Lone\u{FFFD}Font")] {
+    for (base, want) in [
+        ("Review#ED#A0#BD#ED#B8#80Font", "Review\u{1F600}Font"),
+        ("Lone#ED#A0#BDFont", "Lone\u{FFFD}Font"),
+    ] {
         let path = dir.path().join(format!("{want}.pdf"));
-        let font = format!("<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>");
+        let font = format!(
+            "<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>"
+        );
         std::fs::write(&path, one_font_page(content, &[font])).expect("writes");
         let doc = worker.open(&path).expect("opens").doc;
         let blocks = worker.text_blocks(doc, 0).expect("the blocks parse");
@@ -174,7 +219,13 @@ fn a_font_written_into_the_page_says_it_cannot_write() {
     let mut worker = worker();
     let doc = worker.open(&path).expect("opens").doc;
     let writing = rewrite(&mut worker, doc, 0, "Yo", "original");
-    assert_eq!(worker.put_text(doc, 0, &writing, 2.0).expect("answers"), Wrote::Unwritable);
+    assert_eq!(
+        worker.put_text(doc, 0, &writing, 2.0).expect("answers"),
+        Wrote::Unwritable
+    );
     let helvetica = rewrite(&mut worker, doc, 0, "Yo", "helvetica");
-    assert!(matches!(worker.put_text(doc, 0, &helvetica, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &helvetica, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
 }

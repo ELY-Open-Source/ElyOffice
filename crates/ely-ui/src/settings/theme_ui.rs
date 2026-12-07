@@ -43,17 +43,24 @@ pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSe
     let (preset, appearance) = app_theme::shown(cx);
     let individual = own.is_some();
 
-    let scope = SegmentedControl::new("settings-theme-scope", if individual { "app" } else { "all" })
-        .segment("all", text(cx, "settings.theme.scope.all", &[]), None)
-        .segment("app", text(cx, "settings.theme.scope.app", &[("app", app.name())]), None)
-        .on_change(move |chosen, _, cx| {
-            if chosen.as_ref() == "app" {
-                let (preset, appearance) = app_theme::shown(cx);
-                app_theme::set(Some(AppTheme { preset, appearance }), cx);
-            } else {
-                app_theme::set(None, cx);
-            }
-        });
+    let scope = SegmentedControl::new(
+        "settings-theme-scope",
+        if individual { "app" } else { "all" },
+    )
+    .segment("all", text(cx, "settings.theme.scope.all", &[]), None)
+    .segment(
+        "app",
+        text(cx, "settings.theme.scope.app", &[("app", app.name())]),
+        None,
+    )
+    .on_change(move |chosen, _, cx| {
+        if chosen.as_ref() == "app" {
+            let (preset, appearance) = app_theme::shown(cx);
+            app_theme::set(Some(AppTheme { preset, appearance }), cx);
+        } else {
+            app_theme::set(None, cx);
+        }
+    });
 
     let kit_mode = match appearance {
         Appearance::System => kit::Appearance::System,
@@ -88,8 +95,11 @@ pub(super) fn rows(section: SettingsSection, app: AppId, cx: &App) -> SettingsSe
 
     section
         .row(
-            SettingsRow::new(text(cx, "settings.theme.scope", &[]))
-                .control(div().debug_selector(|| "settings-theme-scope".into()).child(scope)),
+            SettingsRow::new(text(cx, "settings.theme.scope", &[])).control(
+                div()
+                    .debug_selector(|| "settings-theme-scope".into())
+                    .child(scope),
+            ),
         )
         .row(SettingsRow::new(text(cx, "settings.appearance", &[])).control(mode_picker))
         .row(SettingsRow::new(text(cx, "settings.theme", &[])).control(grid))
@@ -119,22 +129,28 @@ fn swatch_card(
         .flex()
         .items_center()
         .justify_between()
-        .child(div().w(px(26.0)).h_full().bg(surface).border_r_1().border_color(colors.border))
-        .child(div().mr_1p5().size(px(10.0)).rounded_full().bg(accent));
-    let mut foot = div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap_1()
         .child(
             div()
-                .text_size(theme.text_size(TextSize::Xs))
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .text_color(colors.fg)
-                .child(label.clone()),
-        );
+                .w(px(26.0))
+                .h_full()
+                .bg(surface)
+                .border_r_1()
+                .border_color(colors.border),
+        )
+        .child(div().mr_1p5().size(px(10.0)).rounded_full().bg(accent));
+    let mut foot = div().flex().items_center().justify_between().gap_1().child(
+        div()
+            .text_size(theme.text_size(TextSize::Xs))
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .text_color(colors.fg)
+            .child(label.clone()),
+    );
     if selected {
-        foot = foot.child(Icon::new(IconName::Check).size(IconSize::Xs).color(colors.accent));
+        foot = foot.child(
+            Icon::new(IconName::Check)
+                .size(IconSize::Xs)
+                .color(colors.accent),
+        );
     }
     div()
         .id(id)
@@ -149,7 +165,11 @@ fn swatch_card(
         .p_2()
         .rounded_md()
         .border_1()
-        .border_color(if selected { colors.accent } else { colors.border })
+        .border_color(if selected {
+            colors.accent
+        } else {
+            colors.border
+        })
         .bg(colors.surface)
         .hover(|style| style.bg(colors.hover))
         .cursor_pointer()
@@ -175,7 +195,9 @@ mod tests {
     #[gpui::test]
     fn theme_picker_applies_to_all_apps_or_individually(cx: &mut TestAppContext) {
         let _root = ely_platform::test_root();
-        let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = crate::settings::SHARED_FILE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update(|cx| {
             ely_gpui_component::init_for_tests(cx);
             super::super::install_defaults(cx);
@@ -188,27 +210,46 @@ mod tests {
         shown.run_until_parked();
 
         // Shared scope: picking Nordic sets shared theme for every app.
-        let nordic = shown.debug_bounds("settings-theme-nordic").expect("nordic card");
+        let nordic = shown
+            .debug_bounds("settings-theme-nordic")
+            .expect("nordic card");
         shown.simulate_click(nordic.center(), Modifiers::none());
         shown.run_until_parked();
         shown.update(|_, cx| {
             assert_eq!(super::super::current(cx).theme, ThemePreset::Nordic);
             assert_eq!(app_theme::current(cx), None);
-            assert_eq!(cx.global::<crate::theme::ThemeSettings>().preset, ThemePreset::Nordic);
+            assert_eq!(
+                cx.global::<crate::theme::ThemeSettings>().preset,
+                ThemePreset::Nordic
+            );
         });
 
         // Switch to individual scope and pick Paper: shared stays Nordic.
         shown.update(|_, cx| {
-            app_theme::set(Some(AppTheme { preset: ThemePreset::Nordic, appearance: Appearance::System }), cx);
+            app_theme::set(
+                Some(AppTheme {
+                    preset: ThemePreset::Nordic,
+                    appearance: Appearance::System,
+                }),
+                cx,
+            );
         });
         shown.run_until_parked();
-        let paper = shown.debug_bounds("settings-theme-paper").expect("paper card");
+        let paper = shown
+            .debug_bounds("settings-theme-paper")
+            .expect("paper card");
         shown.simulate_click(paper.center(), Modifiers::none());
         shown.run_until_parked();
         shown.update(|_, cx| {
             assert_eq!(super::super::current(cx).theme, ThemePreset::Nordic);
-            assert_eq!(app_theme::current(cx).map(|own| own.preset), Some(ThemePreset::Paper));
-            assert_eq!(cx.global::<crate::theme::ThemeSettings>().preset, ThemePreset::Paper);
+            assert_eq!(
+                app_theme::current(cx).map(|own| own.preset),
+                Some(ThemePreset::Paper)
+            );
+            assert_eq!(
+                cx.global::<crate::theme::ThemeSettings>().preset,
+                ThemePreset::Paper
+            );
         });
 
         // Returning to all-apps scope clears override and restores Nordic.
@@ -216,14 +257,19 @@ mod tests {
         shown.run_until_parked();
         shown.update(|_, cx| {
             assert_eq!(app_theme::current(cx), None);
-            assert_eq!(cx.global::<crate::theme::ThemeSettings>().preset, ThemePreset::Nordic);
+            assert_eq!(
+                cx.global::<crate::theme::ThemeSettings>().preset,
+                ThemePreset::Nordic
+            );
         });
     }
 
     #[gpui::test]
     fn the_scope_control_copies_picks_still_being_written(cx: &mut TestAppContext) {
         let _root = ely_platform::test_root();
-        let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _turn = crate::settings::SHARED_FILE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         cx.update(|cx| {
             ely_gpui_component::init_for_tests(cx);
             super::super::install_defaults(cx);
@@ -235,17 +281,27 @@ mod tests {
         shown.simulate_resize(gpui::size(gpui::px(760.0), gpui::px(560.0)));
         shown.run_until_parked();
         let go = super::super::writes::gate(&mut shown);
-        let sage = shown.debug_bounds("settings-theme-sage").expect("sage card");
+        let sage = shown
+            .debug_bounds("settings-theme-sage")
+            .expect("sage card");
         shown.simulate_click(sage.center(), Modifiers::none());
-        shown.update(|_, cx| super::super::picks::pick(ely_platform::settings::APPEARANCE, "dark".into(), cx));
+        shown.update(|_, cx| {
+            super::super::picks::pick(ely_platform::settings::APPEARANCE, "dark".into(), cx)
+        });
         shown.update(|window, cx| window.draw(cx).clear(cx));
         // The scope control's second half: only this app.
-        let scope = shown.debug_bounds("settings-theme-scope").expect("scope control");
+        let scope = shown
+            .debug_bounds("settings-theme-scope")
+            .expect("scope control");
         let only = gpui::point(scope.left() + scope.size.width * 0.75, scope.center().y);
         shown.simulate_click(only, Modifiers::none());
         shown.update(|_, cx| {
             let own = app_theme::current(cx).expect("its own theme");
-            assert_eq!((own.preset, own.appearance), (ThemePreset::Sage, Appearance::Dark), "what was picked, not the file");
+            assert_eq!(
+                (own.preset, own.appearance),
+                (ThemePreset::Sage, Appearance::Dark),
+                "what was picked, not the file"
+            );
         });
         go.send(()).expect("the gate waits");
         shown.run_until_parked();

@@ -1,9 +1,12 @@
 //! Increase and Decrease Decimal, refused where Calc misapplies them.
 
+use ely_gpui_component::primitives::Severity;
 use ely_lok::sheet::{self, Decimals};
 use ely_office::prelude::*;
-use ely_gpui_component::primitives::Severity;
-use gpui::{AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, div};
+use gpui::{
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, div,
+};
 
 use super::{Panel, symbol::symbol};
 use crate::book::Book;
@@ -12,7 +15,15 @@ use crate::book::Book;
 pub(crate) type Shown = (ely_lok::Doc, String);
 
 /// Kinds ChangeNumFmtDecimals steps (viewfunc.cxx).
-const STEPPED: [&str; 7] = ["general", "number", "currency", "percent", "scientific", "time", "datetime"];
+const STEPPED: [&str; 7] = [
+    "general",
+    "number",
+    "currency",
+    "percent",
+    "scientific",
+    "time",
+    "datetime",
+];
 
 /// Why a step `up` is refused, as a text key.
 pub(super) fn refusal(kind: &str, decimals: Decimals, up: bool) -> Option<&'static str> {
@@ -41,14 +52,23 @@ fn step(up: bool) -> (&'static str, &'static str, &'static str) {
 fn named(cx: &App, key: &str, why: Option<&str>) -> SharedString {
     let action = Book::text(cx, key, &[]);
     match why {
-        Some(why) => Book::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &Book::text(cx, why, &[]))]),
+        Some(why) => Book::text(
+            cx,
+            "office.props.disabled_named",
+            &[("action", &action), ("why", &Book::text(cx, why, &[]))],
+        ),
         None => action,
     }
 }
 
 impl Panel {
     /// A decimal step for `prefix`, grey with its reason.
-    pub(super) fn decimal_cmd(&self, prefix: &'static str, up: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn decimal_cmd(
+        &self,
+        prefix: &'static str,
+        up: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let (command, glyph, key) = step(up);
         let why = match (&self.number, self.decimals, &self.seen) {
             (Some((_, kind)), Some(decimals), Some(_)) => refusal(kind, decimals, up),
@@ -96,7 +116,10 @@ impl Book {
                 worker.run(doc, step(up).0, &[])?;
                 Ok(None)
             },
-            |done: &std::io::Result<Option<Refused>>| done.as_ref().map_or_else(|_| ely_office::wrote(done), Option::is_none),
+            |done: &std::io::Result<Option<Refused>>| {
+                done.as_ref()
+                    .map_or_else(|_| ely_office::wrote(done), Option::is_none)
+            },
             move |book, done, _, cx| {
                 let text = match done {
                     Ok(None) => return,
@@ -122,17 +145,40 @@ impl Book {
 mod tests {
     use super::*;
 
-    const ONE: Decimals = Decimals { mixed: false, places: 2 };
+    const ONE: Decimals = Decimals {
+        mixed: false,
+        places: 2,
+    };
 
     #[test]
     fn steps_follow_calc_and_refuse_with_a_reason() {
-        assert_eq!(refusal("currency", Decimals { mixed: true, ..ONE }, true), Some("table.format.why_mixed"));
+        assert_eq!(
+            refusal("currency", Decimals { mixed: true, ..ONE }, true),
+            Some("table.format.why_mixed")
+        );
         assert_eq!(refusal("date", ONE, true), Some("table.format.why_kind"));
         assert_eq!(refusal("text", ONE, false), Some("table.format.why_kind"));
-        assert_eq!(refusal("number", Decimals { places: 20, ..ONE }, true), Some("table.format.why_most"));
-        assert_eq!(refusal("number", Decimals { places: 20, ..ONE }, false), None);
-        assert_eq!(refusal("percent", Decimals { places: 0, ..ONE }, false), Some("table.format.why_fewest"));
-        assert_eq!(refusal("general", Decimals { places: 0, ..ONE }, false), None, "the value decides");
-        assert_eq!(refusal("datetime", ONE, true), None, "seconds take decimals");
+        assert_eq!(
+            refusal("number", Decimals { places: 20, ..ONE }, true),
+            Some("table.format.why_most")
+        );
+        assert_eq!(
+            refusal("number", Decimals { places: 20, ..ONE }, false),
+            None
+        );
+        assert_eq!(
+            refusal("percent", Decimals { places: 0, ..ONE }, false),
+            Some("table.format.why_fewest")
+        );
+        assert_eq!(
+            refusal("general", Decimals { places: 0, ..ONE }, false),
+            None,
+            "the value decides"
+        );
+        assert_eq!(
+            refusal("datetime", ONE, true),
+            None,
+            "seconds take decimals"
+        );
     }
 }

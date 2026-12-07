@@ -8,7 +8,9 @@ use ely_gpui_component::{
     theme::ControlSize,
 };
 use ely_lok::review::Change;
-use gpui::{AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, div};
+use gpui::{
+    AnyElement, Context, IntoElement as _, ParentElement as _, SharedString, Styled as _, div,
+};
 
 use super::{Review, authors, nav};
 use crate::docs::Docs;
@@ -27,7 +29,10 @@ pub(super) fn rows<'a>(changes: impl IntoIterator<Item = &'a Change>) -> Vec<Row
     let mut rows = Vec::new();
     let mut at = 0;
     while let Some(&first) = sorted.get(at) {
-        let then = sorted.get(at + 1).copied().filter(|next| pairs(first, next));
+        let then = sorted
+            .get(at + 1)
+            .copied()
+            .filter(|next| pairs(first, next));
         at += 1 + usize::from(then.is_some());
         rows.push(Row { first, then });
     }
@@ -45,7 +50,11 @@ impl Row<'_> {
     /// The deleted and inserted words of a pair.
     pub(super) fn replaced(&self) -> Option<(&str, &str)> {
         let then = self.then?;
-        let (old, new) = if self.first.kind == "Delete" { (self.first, then) } else { (then, self.first) };
+        let (old, new) = if self.first.kind == "Delete" {
+            (self.first, then)
+        } else {
+            (then, self.first)
+        };
         Some((old.words.as_str(), new.words.as_str()))
     }
 }
@@ -56,14 +65,22 @@ impl Review {
         let rows = rows(authors::shown(&self.changes, self.who.as_deref()));
         if rows.is_empty() {
             let none = Docs::text(cx, "doc.review.none", &[]);
-            return EmptyState::new("doc-review-only-none", IconName::Check, none).into_any_element();
+            return EmptyState::new("doc-review-only-none", IconName::Check, none)
+                .into_any_element();
         }
         let this = cx.entity();
-        let (accept, reject) = (Docs::text(cx, "doc.review.accept", &[]), Docs::text(cx, "doc.review.reject", &[]));
+        let (accept, reject) = (
+            Docs::text(cx, "doc.review.accept", &[]),
+            Docs::text(cx, "doc.review.reject", &[]),
+        );
         let items = rows.iter().map(|row| {
             let id = row.first.index as usize;
             // A pair is decided whole.
-            let indexes: Vec<String> = [Some(row.first), row.then].into_iter().flatten().map(|c| c.index.to_string()).collect();
+            let indexes: Vec<String> = [Some(row.first), row.then]
+                .into_iter()
+                .flatten()
+                .map(|c| c.index.to_string())
+                .collect();
             let decide = |command: &'static str, icon, tip: &SharedString| {
                 let (this, indexes) = (this.clone(), indexes.clone());
                 IconButton::new((command, id), icon)
@@ -80,18 +97,39 @@ impl Review {
                     })
             };
             let title = match row.replaced() {
-                Some((old, new)) => Docs::text(cx, "doc.review.only.replaced", &[("old", old), ("new", new)]),
+                Some((old, new)) => Docs::text(
+                    cx,
+                    "doc.review.only.replaced",
+                    &[("old", old), ("new", new)],
+                ),
                 None => row.first.words.clone().into(),
             };
-            let said = row.first.paragraph.as_deref().map(context).filter(|text| !text.is_empty());
-            let said = said.map(|text| Docs::text(cx, "doc.review.only.context", &[("text", &text)]));
-            let lines = [Some(nav::tip(row.first, cx)), said].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-            let actions =
-                div().flex().gap_1().child(decide("track.accept", IconName::Check, &accept)).child(decide("track.reject", IconName::X, &reject));
-            let mut item = ListItem::new(("doc-review-only", id), title).description(lines).trailing(actions);
+            let said = row
+                .first
+                .paragraph
+                .as_deref()
+                .map(context)
+                .filter(|text| !text.is_empty());
+            let said =
+                said.map(|text| Docs::text(cx, "doc.review.only.context", &[("text", &text)]));
+            let lines = [Some(nav::tip(row.first, cx)), said]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · ");
+            let actions = div()
+                .flex()
+                .gap_1()
+                .child(decide("track.accept", IconName::Check, &accept))
+                .child(decide("track.reject", IconName::X, &reject));
+            let mut item = ListItem::new(("doc-review-only", id), title)
+                .description(lines)
+                .trailing(actions);
             if let Some(anchor) = row.first.anchor {
                 let this = this.clone();
-                item = item.on_click(move |_, _, cx| this.update(cx, |review, cx| review.reveal(anchor, cx)));
+                item = item.on_click(move |_, _, cx| {
+                    this.update(cx, |review, cx| review.reveal(anchor, cx))
+                });
             }
             item
         });
@@ -101,7 +139,12 @@ impl Review {
 
 /// The paragraph's start, kernel marks left out.
 pub(super) fn context(paragraph: &str) -> String {
-    paragraph.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string()
+    paragraph
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .to_string()
 }
 
 #[cfg(test)]
@@ -144,13 +187,19 @@ mod tests {
 
     #[test]
     fn an_insert_before_its_delete_still_reads_old_to_new() {
-        let changes = [change(1, "Insert", (2, 0, 2), "10"), change(2, "Delete", (2, 2, 3), "5")];
+        let changes = [
+            change(1, "Insert", (2, 0, 2), "10"),
+            change(2, "Delete", (2, 2, 3), "5"),
+        ];
         assert_eq!(rows(&changes)[0].replaced(), Some(("5", "10")));
     }
 
     #[test]
     fn a_change_across_paragraphs_pairs_with_nothing() {
-        let changes = [change(1, "Delete", (2, 3, -1), "two lines"), change(2, "Insert", (3, 0, 1), "x")];
+        let changes = [
+            change(1, "Delete", (2, 3, -1), "two lines"),
+            change(2, "Insert", (3, 0, 1), "x"),
+        ];
         assert!(rows(&changes).iter().all(|row| row.then.is_none()));
         assert_eq!(context("\u{1}Clause 27 reads"), "Clause 27 reads");
     }

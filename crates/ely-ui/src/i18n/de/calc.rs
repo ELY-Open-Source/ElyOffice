@@ -19,12 +19,27 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.names.goto", "Gehe zu"),
     ("table.names.remove", "Löschen"),
     ("table.names.entry", "{name} ({scope})  {formula}"),
-    ("table.names.entry_broken", "{name} ({scope})  {formula}  Ungültiger Bezug"),
+    (
+        "table.names.entry_broken",
+        "{name} ({scope})  {formula}  Ungültiger Bezug",
+    ),
     ("table.names.none", "Diese Arbeitsmappe hat keine Namen."),
-    ("table.names.unresolved", "Mehrere Bereiche sind ausgewählt; geben Sie ein, worauf sich der Name bezieht."),
-    ("table.names.taken", "{name} benennt in diesem Bereich bereits einen Zellbereich."),
-    ("table.names.address", "Ein Name darf nicht wie eine Zelladresse lauten."),
-    ("table.names.characters", "Ein Name beginnt mit einem Buchstaben oder Unterstrich und enthält keine Leerzeichen oder Symbole."),
+    (
+        "table.names.unresolved",
+        "Mehrere Bereiche sind ausgewählt; geben Sie ein, worauf sich der Name bezieht.",
+    ),
+    (
+        "table.names.taken",
+        "{name} benennt in diesem Bereich bereits einen Zellbereich.",
+    ),
+    (
+        "table.names.address",
+        "Ein Name darf nicht wie eine Zelladresse lauten.",
+    ),
+    (
+        "table.names.characters",
+        "Ein Name beginnt mit einem Buchstaben oder Unterstrich und enthält keine Leerzeichen oder Symbole.",
+    ),
     ("table.trace.error", "Spur zum Fehler"),
     ("table.trace.precedents", "Spur zum Vorgänger"),
     ("table.trace.dependents", "Spur zum Nachfolger"),
@@ -38,7 +53,10 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.error.no_addin", "Fehler: Plug-in nicht gefunden"),
     ("table.error.no_macro", "Fehler: Makro nicht gefunden"),
     ("table.error.syntax", "Interner Syntaxfehler"),
-    ("table.error.no_code", "Fehler: Kein Code oder Überschneidung"),
+    (
+        "table.error.no_code",
+        "Fehler: Kein Code oder Überschneidung",
+    ),
     ("table.error.argument", "Fehler: Ungültiges Argument"),
     ("table.error.parameters", "Fehler in der Parameterliste"),
     ("table.error.character", "Fehler: Ungültiges Zeichen"),
@@ -46,12 +64,24 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.error.operator", "Fehler: Fehlender Operator"),
     ("table.error.variable", "Fehler: Fehlende Variable"),
     ("table.error.formula_overflow", "Fehler: Formel zu lang"),
-    ("table.error.string_overflow", "Fehler: Zeichenfolge zu lang"),
+    (
+        "table.error.string_overflow",
+        "Fehler: Zeichenfolge zu lang",
+    ),
     ("table.error.internal_overflow", "Fehler: Interner Überlauf"),
     ("table.error.array_size", "Fehler: Matrix oder Matrixgröße"),
     ("table.error.circular", "Fehler: Zirkulärer Bezug"),
-    ("table.error.converge", "Fehler: Rechenverfahren konvergiert nicht"),
-    ("table.error.nested_array", "Verschachtelte Matrizen werden nicht unterstützt."),
-    ("table.error.array_content", "Nicht unterstützter Inline-Matrixinhalt."),
+    (
+        "table.error.converge",
+        "Fehler: Rechenverfahren konvergiert nicht",
+    ),
+    (
+        "table.error.nested_array",
+        "Verschachtelte Matrizen werden nicht unterstützt.",
+    ),
+    (
+        "table.error.array_content",
+        "Nicht unterstützter Inline-Matrixinhalt.",
+    ),
     ("table.error.external", "Deaktivierter externer Inhalt."),
 ];

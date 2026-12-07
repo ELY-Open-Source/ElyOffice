@@ -24,35 +24,53 @@ fn the_kernels_copy_gives_each_slide_its_links() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/show/links.fodp");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/show/links.fodp");
     let from = dir.path().join("links.fodp");
     std::fs::copy(&fixture, &from).expect("copies");
     update(&mut cx, &deck, |deck, cx| deck.open_file(from.clone(), cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 3));
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.slides.list.len() == 3)
+    });
     let path = dir.path().join("copy.odp");
     let (slides, links) = cx.update(|app| {
         let deck = deck.read(app);
         let tab = deck.active_tab().expect("a tab");
         let mut worker = deck.core.worker.lock().expect("the worker lock");
-        let (_, doc, slides, links, ids) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
+        let (_, doc, slides, links, ids) =
+            super::copy(&mut worker, &tab.doc, &path).expect("a copy");
         worker.close_doc(doc).expect("the copy closes");
         assert_eq!(ids.len(), 3, "one id a slide");
         (slides, links)
     });
-    let goes: Vec<Vec<(i64, Goto)>> =
-        links.iter().map(|page| page.iter().map(|link| (link.bounds.1, link.to.clone())).collect()).collect();
+    let goes: Vec<Vec<(i64, Goto)>> = links
+        .iter()
+        .map(|page| {
+            page.iter()
+                .map(|link| (link.bounds.1, link.to.clone()))
+                .collect()
+        })
+        .collect();
     assert_eq!(slides.len(), 3);
     // A copy whose pages and slides differ never plays.
     super::paired(&slides, &links).expect("paired");
     let refused = super::paired(&slides, &links[..2]).expect_err("a slide without links");
     assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData);
     assert_eq!(refused.to_string(), "3 slides but links for 2");
-    assert!(super::paired(&slides[..2], &links).is_err(), "links without a slide");
+    assert!(
+        super::paired(&slides[..2], &links).is_err(),
+        "links without a slide"
+    );
     assert_eq!(
         goes,
         vec![
             vec![(2000, Goto::Slide(1))],
-            vec![(2000, Goto::Address("https://example.com/".into())), (8000, Goto::Broken("Gone".into()))],
+            vec![
+                (2000, Goto::Address("https://example.com/".into())),
+                (8000, Goto::Broken("Gone".into()))
+            ],
             vec![(2000, Goto::Slide(0))],
         ]
     );
@@ -72,12 +90,25 @@ fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
         return;
     };
     update(&mut cx, &deck, |deck, cx| deck.new_blank(cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| !tab.extra.slides.list.is_empty()));
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| !tab.extra.slides.list.is_empty())
+    });
     // The window's toasts live on its root.
-    let handle = cx.update(|app| deck.read(app).core.window).expect("a window");
+    let handle = cx
+        .update(|app| deck.read(app).core.window)
+        .expect("a window");
     let root = cx
         .update_window(handle, |_, window, app| {
-            let root = ely_ui::document_root(ely_platform::AppId::Show, deck.clone().into(), &ely_ui::commands::FILE, Vec::new(), window, app);
+            let root = ely_ui::document_root(
+                ely_platform::AppId::Show,
+                deck.clone().into(),
+                &ely_ui::commands::FILE,
+                Vec::new(),
+                window,
+                app,
+            );
             deck.update(app, |deck, _| deck.core.root = root.downgrade());
             root
         })
@@ -87,9 +118,24 @@ fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
         let deck = deck.read(app);
         let tab = deck.active_tab().expect("a tab");
         let mut worker = deck.core.worker.lock().expect("the worker lock");
-        let (_, doc, slides, links, ids) = super::copy(&mut worker, &tab.doc, &path).expect("a copy");
-        let (audience, seen) = (Some(DisplayId::new(2)), crate::slideshow::screen::unplugs(app));
-        super::Starting { tab: tab.id, slides: slides.into(), links: links.into(), first: 0, ids, doc, copy: path.clone(), audience, seen, presenter: false }
+        let (_, doc, slides, links, ids) =
+            super::copy(&mut worker, &tab.doc, &path).expect("a copy");
+        let (audience, seen) = (
+            Some(DisplayId::new(2)),
+            crate::slideshow::screen::unplugs(app),
+        );
+        super::Starting {
+            tab: tab.id,
+            slides: slides.into(),
+            links: links.into(),
+            first: 0,
+            ids,
+            doc,
+            copy: path.clone(),
+            audience,
+            seen,
+            presenter: false,
+        }
     });
     // A new screen takes the unplugged one's number.
     cx.simulate_display_removed(DisplayId::new(2));
@@ -106,7 +152,12 @@ fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
         .expect("the window lives");
     assert!(!kept && !moved, "refused before the move, not after");
     settle(&cx, |_| !path.exists());
-    let (toasts, gone) = cx.update(|app| (root.read(app).toasts(app), crate::deck::Deck::text(app, "show.play.gone", &[])));
+    let (toasts, gone) = cx.update(|app| {
+        (
+            root.read(app).toasts(app),
+            crate::deck::Deck::text(app, "show.play.gone", &[]),
+        )
+    });
     assert!(toasts.iter().any(|(text, _)| *text == gone), "{toasts:?}");
     assert!(cx.update(|app| !deck.read(app).show_starting && deck.read(app).show.is_none()));
 }

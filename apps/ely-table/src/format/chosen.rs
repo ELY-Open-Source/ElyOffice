@@ -20,9 +20,15 @@ impl Chosen {
     pub(super) fn judge(self, shown: &str, cell: &(u64, String)) {
         let ms = self.at.elapsed().as_millis();
         if *cell == self.cell {
-            log::info!("table: number kind {} chosen, {shown} shown {ms} ms after", self.kind);
+            log::info!(
+                "table: number kind {} chosen, {shown} shown {ms} ms after",
+                self.kind
+            );
         } else {
-            log::info!("table: number kind {} chosen; the read {ms} ms after is another cell's", self.kind);
+            log::info!(
+                "table: number kind {} chosen; the read {ms} ms after is another cell's",
+                self.kind
+            );
         }
     }
 }
@@ -38,15 +44,28 @@ mod tests {
 
     fn chosen(kind: &'static str, serial: u64) -> Chosen {
         let view = EntityId::from(1u64);
-        Chosen { kind, at: Instant::now(), view, cell: (0, "A1".into()), issued: true, serial }
+        Chosen {
+            kind,
+            at: Instant::now(),
+            view,
+            cell: (0, "A1".into()),
+            issued: true,
+            serial,
+        }
     }
 
     #[test]
     fn a_late_read_leaves_the_next_choice_waiting() {
         // Currency's read is out when date is chosen.
         let mut slot = Some(chosen("date", 2));
-        assert!(own(&mut slot, Some(1)).is_none(), "currency's read judges nothing");
-        assert_eq!(own(&mut slot, Some(2)).map(|chosen| chosen.kind), Some("date"));
+        assert!(
+            own(&mut slot, Some(1)).is_none(),
+            "currency's read judges nothing"
+        );
+        assert_eq!(
+            own(&mut slot, Some(2)).map(|chosen| chosen.kind),
+            Some("date")
+        );
         assert!(slot.is_none());
     }
 }

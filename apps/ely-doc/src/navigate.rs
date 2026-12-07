@@ -204,9 +204,15 @@ impl Docs {
         // A jump the cursor has not caught up with.
         let place = match self.going {
             // Unless the user scrolled since.
-            Some((id, seq, after, to)) if id == tab.id && view.scroll() == after && !view.reported(seq) => to,
+            Some((id, seq, after, to))
+                if id == tab.id && view.scroll() == after && !view.reported(seq) =>
+            {
+                to
+            }
             // Scrolled away from the caret: the view is the place.
-            _ if view.viewport().1 > 0.0 && !view.was_shown((cursor.0, cursor.1, cursor.2.max(1), cursor.3.max(1))) => {
+            _ if view.viewport().1 > 0.0
+                && !view.was_shown((cursor.0, cursor.1, cursor.2.max(1), cursor.3.max(1))) =>
+            {
                 return self.mark_view(cx);
             }
             _ => cursor,
@@ -332,7 +338,10 @@ impl Render for Navigator {
                     .map(|shown| shown.view.read(cx).pages().to_vec())
                     .unwrap_or_default();
                 // The page the status bar names.
-                let current = self.shown.as_ref().and_then(|shown| shown.view.read(cx).active_page());
+                let current = self
+                    .shown
+                    .as_ref()
+                    .and_then(|shown| shown.view.read(cx).active_page());
                 let rows = pages.iter().enumerate().map(|(at, _)| {
                     let docs = docs.clone();
                     let label: SharedString =
@@ -362,7 +371,8 @@ impl Render for Navigator {
             .child(head)
             .child(pane)
             .child(
-                ScrollArea::new("doc-nav-scroll").vertical()
+                ScrollArea::new("doc-nav-scroll")
+                    .vertical()
                     .flex_1()
                     .min_h_0()
                     .child(body),

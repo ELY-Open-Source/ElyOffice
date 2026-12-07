@@ -3,8 +3,8 @@
 use ely_gpui_component::{buttons::Button, forms::Switch};
 use ely_mail_engine::{AccountId, LocalFolder, Protocol};
 use gpui::{
-    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString, Styled as _,
-    div,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, Styled as _, div,
 };
 
 use crate::mail::{Mail, text};
@@ -49,7 +49,13 @@ impl Mail {
             return None;
         }
         // Imported folders have no server to sync.
-        let folders: Vec<_> = self.syncs.get(&id)?.folders.iter().filter(|folder| !folder.local).collect();
+        let folders: Vec<_> = self
+            .syncs
+            .get(&id)?
+            .folders
+            .iter()
+            .filter(|folder| !folder.local)
+            .collect();
         if folders.is_empty() {
             return None;
         }

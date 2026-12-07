@@ -11,7 +11,9 @@ pub const SHADOW: &str = "ely-engine@.service";
 /// AppRun's own line: `/usr/bin/env "<image>.AppImage" %i engine`.
 pub fn appimage_written(unit: &str) -> bool {
     unit.lines().any(|line| {
-        let quoted = line.strip_prefix("ExecStart=/usr/bin/env \"").and_then(|rest| rest.strip_suffix("\" %i engine"));
+        let quoted = line
+            .strip_prefix("ExecStart=/usr/bin/env \"")
+            .and_then(|rest| rest.strip_suffix("\" %i engine"));
         quoted.is_some_and(|image| image.ends_with(".AppImage"))
     })
 }
@@ -20,7 +22,10 @@ pub fn appimage_written(unit: &str) -> bool {
 pub fn home_units() -> io::Result<PathBuf> {
     let config = match crate::env::value("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty()) {
         Some(dir) => PathBuf::from(dir),
-        None => PathBuf::from(crate::env::value("HOME").ok_or_else(|| io::Error::other("there is no HOME"))?).join(".config"),
+        None => PathBuf::from(
+            crate::env::value("HOME").ok_or_else(|| io::Error::other("there is no HOME"))?,
+        )
+        .join(".config"),
     };
     Ok(config.join("systemd").join("user"))
 }
@@ -45,23 +50,40 @@ pub fn unshadow(units: &Path, reload: impl FnOnce() -> io::Result<()>) -> io::Re
             log::info!("engine: no {} hides the package's unit", shadow.display());
             return Ok(Found::Nothing);
         }
-        Err(error) => return Err(io::Error::new(error.kind(), format!("{}: {error}", shadow.display()))),
+        Err(error) => {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", shadow.display()),
+            ));
+        }
     };
     if !appimage_written(&text) {
-        log::warn!("engine: {} hides the package's unit but no AppImage wrote it; kept", shadow.display());
+        log::warn!(
+            "engine: {} hides the package's unit but no AppImage wrote it; kept",
+            shadow.display()
+        );
         return Ok(Found::Kept);
     }
     clear(units, shadow, reload).map(Found::Cleared)
 }
 
 /// Seen at the start: reloads even if another removed all.
-fn clear(units: &Path, shadow: PathBuf, reload: impl FnOnce() -> io::Result<()>) -> io::Result<Vec<PathBuf>> {
+fn clear(
+    units: &Path,
+    shadow: PathBuf,
+    reload: impl FnOnce() -> io::Result<()>,
+) -> io::Result<Vec<PathBuf>> {
     let mut removed = Vec::new();
     let wants = units.join("graphical-session.target.wants");
     let entries = match std::fs::read_dir(&wants) {
         Ok(entries) => entries.collect::<io::Result<Vec<_>>>()?,
         Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
-        Err(error) => return Err(io::Error::new(error.kind(), format!("{}: {error}", wants.display()))),
+        Err(error) => {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", wants.display()),
+            ));
+        }
     };
     for link in entries.into_iter().map(|entry| entry.path()) {
         if std::fs::read_link(&link).is_ok_and(|to| to == shadow) && remove(&link)? {
@@ -79,14 +101,23 @@ fn clear(units: &Path, shadow: PathBuf, reload: impl FnOnce() -> io::Result<()>)
 fn remove(path: &Path) -> io::Result<bool> {
     match std::fs::remove_file(path) {
         Ok(()) => {
-            log::info!("engine: removed {}, an AppImage's unit hiding the package's", path.display());
+            log::info!(
+                "engine: removed {}, an AppImage's unit hiding the package's",
+                path.display()
+            );
             Ok(true)
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            log::info!("engine: {} was already removed by another start", path.display());
+            log::info!(
+                "engine: {} was already removed by another start",
+                path.display()
+            );
             Ok(false)
         }
-        Err(error) => Err(io::Error::new(error.kind(), format!("{}: {error}", path.display()))),
+        Err(error) => Err(io::Error::new(
+            error.kind(),
+            format!("{}: {error}", path.display()),
+        )),
     }
 }
 

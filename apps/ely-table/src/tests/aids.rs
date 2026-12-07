@@ -46,11 +46,20 @@ fn ctrl_and_the_wheel_over_the_fill_handle_zoom() {
         let view = book.read(app).active_tab().expect("a tab").view.clone();
         let read = view.read(app);
         let (x, y, w, h) = read.cell().cursor.expect("the cell cursor");
-        (view.clone(), read.origin() + read.place((x + w, y + h)) - point(px(1.0), px(1.0)))
+        (
+            view.clone(),
+            read.origin() + read.place((x + w, y + h)) - point(px(1.0), px(1.0)),
+        )
     });
     let secondary = match cfg!(target_os = "macos") {
-        true => Modifiers { platform: true, ..Default::default() },
-        false => Modifiers { control: true, ..Default::default() },
+        true => Modifiers {
+            platform: true,
+            ..Default::default()
+        },
+        false => Modifiers {
+            control: true,
+            ..Default::default()
+        },
     };
     shown.simulate_event(gpui::ScrollEvent {
         position: handle,
@@ -59,7 +68,11 @@ fn ctrl_and_the_wheel_over_the_fill_handle_zoom() {
         ..Default::default()
     });
     frames(&mut shown);
-    assert_eq!(shown.update(|_, app| view.read(app).zoom()), 1.25, "the handle let the wheel through");
+    assert_eq!(
+        shown.update(|_, app| view.read(app).zoom()),
+        1.25,
+        "the handle let the wheel through"
+    );
 }
 
 #[test]
@@ -201,7 +214,11 @@ fn validation_aids_hide_outside_the_view_and_remain_in_frozen_rows() {
     let until = |shown: &mut VisualTestContext, want: usize, why: &str| {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while count(shown) != want {
-            assert!(std::time::Instant::now() < deadline, "{why}: {} aids", count(shown));
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{why}: {} aids",
+                count(shown)
+            );
             frames(shown);
         }
     };

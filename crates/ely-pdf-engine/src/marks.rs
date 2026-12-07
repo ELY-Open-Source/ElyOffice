@@ -94,7 +94,9 @@ pub struct NewField {
 impl Field {
     /// The last part of the name, which a rename sets.
     pub fn leaf(&self) -> &str {
-        self.name.rfind('.').map_or(self.name.as_str(), |dot| &self.name[dot + 1..])
+        self.name
+            .rfind('.')
+            .map_or(self.name.as_str(), |dot| &self.name[dot + 1..])
     }
 }
 
@@ -122,7 +124,10 @@ fn spec(annot: &NewAnnot) -> Value {
         Shape::Circle(rect) => ("circle", json!({ "rect": rect })),
         Shape::Line(line) => ("line", json!({ "line": line })),
         Shape::Ink(strokes) => {
-            let flat: Vec<Vec<f32>> = strokes.iter().map(|s| s.iter().flat_map(|p| [p.0, p.1]).collect()).collect();
+            let flat: Vec<Vec<f32>> = strokes
+                .iter()
+                .map(|s| s.iter().flat_map(|p| [p.0, p.1]).collect())
+                .collect();
             ("ink", json!({ "strokes": flat }))
         }
         Shape::Stamp(rect, icon) => ("stamp", json!({ "rect": rect, "icon": icon })),
@@ -131,7 +136,9 @@ fn spec(annot: &NewAnnot) -> Value {
     if let Some(rgb) = annot.rgb {
         spec["color"] = json!(rgb);
     }
-    spec.as_object_mut().expect("an object").extend(geometry.as_object().expect("an object").clone());
+    spec.as_object_mut()
+        .expect("an object")
+        .extend(geometry.as_object().expect("an object").clone());
     spec
 }
 
@@ -140,7 +147,10 @@ fn bad(what: &str, value: &Value) -> io::Error {
 }
 
 fn quad(value: &Value) -> io::Result<[f32; 8]> {
-    let list = value.as_array().filter(|list| list.len() == 8).ok_or_else(|| bad("quad", value))?;
+    let list = value
+        .as_array()
+        .filter(|list| list.len() == 8)
+        .ok_or_else(|| bad("quad", value))?;
     let mut out = [0f32; 8];
     for (at, corner) in list.iter().enumerate() {
         out[at] = corner.as_f64().ok_or_else(|| bad("quad", value))? as f32;
@@ -152,11 +162,14 @@ fn quad(value: &Value) -> io::Result<[f32; 8]> {
 pub fn in_quad(quad: &[f32; 8], (x, y): (f32, f32)) -> bool {
     // Files store either order; a crossed ring holds nothing.
     let at = |i: usize| (quad[2 * i], quad[2 * i + 1]);
-    let side = |(ax, ay): (f32, f32), (bx, by): (f32, f32)| (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    let side =
+        |(ax, ay): (f32, f32), (bx, by): (f32, f32)| (bx - ax) * (y - ay) - (by - ay) * (x - ax);
     let inside = |ring: [(f32, f32); 4]| {
         // A ring of no area holds nothing.
         let w = |i: usize| (f64::from(ring[i].0), f64::from(ring[i].1));
-        let area: f64 = (0..4).map(|i| w(i).0 * w((i + 1) % 4).1 - w((i + 1) % 4).0 * w(i).1).sum();
+        let area: f64 = (0..4)
+            .map(|i| w(i).0 * w((i + 1) % 4).1 - w((i + 1) % 4).0 * w(i).1)
+            .sum();
         if area == 0.0 {
             return false;
         }
@@ -167,7 +180,10 @@ pub fn in_quad(quad: &[f32; 8], (x, y): (f32, f32)) -> bool {
 }
 
 fn rect(value: &Value) -> io::Result<[f32; 4]> {
-    let list = value.as_array().filter(|list| list.len() == 4).ok_or_else(|| bad("rectangle", value))?;
+    let list = value
+        .as_array()
+        .filter(|list| list.len() == 4)
+        .ok_or_else(|| bad("rectangle", value))?;
     let mut out = [0f32; 4];
     for (at, side) in list.iter().enumerate() {
         out[at] = side.as_f64().ok_or_else(|| bad("rectangle", value))? as f32;
@@ -176,25 +192,43 @@ fn rect(value: &Value) -> io::Result<[f32; 4]> {
 }
 
 fn text(value: &Value, key: &str) -> io::Result<String> {
-    value[key].as_str().map(str::to_string).ok_or_else(|| bad(key, value))
+    value[key]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| bad(key, value))
 }
 
 fn texts(value: &Value, key: &str) -> io::Result<Vec<String>> {
     let list = value[key].as_array().ok_or_else(|| bad(key, value))?;
-    list.iter().map(|item| item.as_str().map(str::to_string).ok_or_else(|| bad(key, value))).collect()
+    list.iter()
+        .map(|item| {
+            item.as_str()
+                .map(str::to_string)
+                .ok_or_else(|| bad(key, value))
+        })
+        .collect()
 }
 
 fn annot(value: &Value) -> io::Result<Annot> {
-    let color = value["color"].as_i64().ok_or_else(|| bad("annotation", value))?;
+    let color = value["color"]
+        .as_i64()
+        .ok_or_else(|| bad("annotation", value))?;
     Ok(Annot {
-        id: value["id"].as_u64().ok_or_else(|| bad("annotation", value))?,
+        id: value["id"]
+            .as_u64()
+            .ok_or_else(|| bad("annotation", value))?,
         kind: text(value, "kind")?,
         rect: rect(&value["rect"])?,
         rgb: u32::try_from(color).ok(),
         contents: text(value, "contents")?,
         author: text(value, "author")?,
         icon: text(value, "icon")?,
-        quads: value["quads"].as_array().ok_or_else(|| bad("annotation", value))?.iter().map(quad).collect::<io::Result<_>>()?,
+        quads: value["quads"]
+            .as_array()
+            .ok_or_else(|| bad("annotation", value))?
+            .iter()
+            .map(quad)
+            .collect::<io::Result<_>>()?,
     })
 }
 
@@ -230,8 +264,14 @@ impl Worker {
         let value: Value = serde_json::from_slice(&reply).map_err(io::Error::other)?;
         let list = |key: &str| value[key].as_array().ok_or_else(|| bad(key, &value));
         Ok(Marks {
-            annots: list("annots")?.iter().map(annot).collect::<io::Result<_>>()?,
-            fields: list("fields")?.iter().map(field).collect::<io::Result<_>>()?,
+            annots: list("annots")?
+                .iter()
+                .map(annot)
+                .collect::<io::Result<_>>()?,
+            fields: list("fields")?
+                .iter()
+                .map(field)
+                .collect::<io::Result<_>>()?,
         })
     }
 
@@ -240,21 +280,45 @@ impl Worker {
         let reply = self.request(tag::FIELD_NAMES, &self.whole(&doc)?.bytes())?;
         let value: Value = serde_json::from_slice(&reply).map_err(io::Error::other)?;
         let list = value.as_array().ok_or_else(|| bad("name list", &value))?;
-        list.iter().map(|name| name.as_str().map(str::to_string).ok_or_else(|| bad("field name", name))).collect()
+        list.iter()
+            .map(|name| {
+                name.as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| bad("field name", name))
+            })
+            .collect()
     }
 
     /// Adds `annots` as one step; the mark.
     pub fn annotate(&mut self, doc: Doc, annots: &[NewAnnot]) -> io::Result<String> {
         let specs = Value::Array(annots.iter().map(spec).collect());
-        Unpack::new(&self.request(tag::ANNOTATE, &self.on(&doc)?.str(&specs.to_string()).bytes())?).str()
+        Unpack::new(&self.request(
+            tag::ANNOTATE,
+            &self.on(&doc)?.str(&specs.to_string()).bytes(),
+        )?)
+        .str()
     }
 
-    fn on_object(&mut self, kind: u8, doc: Doc, page: usize, id: u64, value: &str) -> io::Result<String> {
+    fn on_object(
+        &mut self,
+        kind: u8,
+        doc: Doc,
+        page: usize,
+        id: u64,
+        value: &str,
+    ) -> io::Result<String> {
         let ask = self.on(&doc)?.u64(page as u64).u64(id).str(value);
         Unpack::new(&self.request(kind, &ask.bytes())?).str()
     }
 
-    pub fn change_annot(&mut self, doc: Doc, page: usize, id: u64, rgb: Option<u32>, contents: Option<&str>) -> io::Result<String> {
+    pub fn change_annot(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        id: u64,
+        rgb: Option<u32>,
+        contents: Option<&str>,
+    ) -> io::Result<String> {
         let mut change = json!({});
         if let Some(rgb) = rgb {
             change["color"] = json!(rgb);
@@ -278,7 +342,14 @@ impl Worker {
         self.on_object(tag::FILL, doc, page, id, value)
     }
 
-    pub fn change_field(&mut self, doc: Doc, page: usize, id: u64, name: Option<&str>, options: Option<&[String]>) -> io::Result<String> {
+    pub fn change_field(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        id: u64,
+        name: Option<&str>,
+        options: Option<&[String]>,
+    ) -> io::Result<String> {
         let mut change = json!({});
         if let Some(name) = name {
             change["name"] = json!(name);
@@ -308,14 +379,25 @@ mod tests {
         assert!(!in_quad(&quad, (1.0, 1.0)), "a corner of the bounding box");
         assert!(!in_quad(&quad, (19.0, 19.0)), "the opposite corner");
         let flat = [0.0, 10.0, 30.0, 10.0, 0.0, 0.0, 30.0, 0.0];
-        assert!(in_quad(&flat, (15.0, 5.0)), "an upright line, read the other way up");
+        assert!(
+            in_quad(&flat, (15.0, 5.0)),
+            "an upright line, read the other way up"
+        );
         // The spec's counterclockwise order: ll, lr, ur, ul.
         let ring = [0.0, 10.0, 10.0, 20.0, 20.0, 10.0, 10.0, 0.0];
         assert!(in_quad(&ring, (10.0, 10.0)), "the middle, counterclockwise");
-        assert!(!in_quad(&ring, (1.0, 1.0)), "a box corner, counterclockwise");
+        assert!(
+            !in_quad(&ring, (1.0, 1.0)),
+            "a box corner, counterclockwise"
+        );
         let point = [5.0; 8];
-        assert!(!in_quad(&point, (300.0, 400.0)), "a collapsed quad holds nothing");
-        let far = [10001.0, 10005.0, 10011.0, 10005.0, 10001.0, 10004.0, 10011.0, 10004.0];
+        assert!(
+            !in_quad(&point, (300.0, 400.0)),
+            "a collapsed quad holds nothing"
+        );
+        let far = [
+            10001.0, 10005.0, 10011.0, 10005.0, 10001.0, 10004.0, 10011.0, 10004.0,
+        ];
         assert!(in_quad(&far, (10006.0, 10004.5)), "a thin quad far out");
     }
 }

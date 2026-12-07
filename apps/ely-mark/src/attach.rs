@@ -36,7 +36,8 @@ impl MarkView {
         let rest;
         let attached = match attached {
             Attachment::Files(paths) => {
-                let (opened, kept): (Vec<PathBuf>, Vec<PathBuf>) = paths.iter().cloned().partition(|path| opens(path));
+                let (opened, kept): (Vec<PathBuf>, Vec<PathBuf>) =
+                    paths.iter().cloned().partition(|path| opens(path));
                 if !opened.is_empty() {
                     ely_ui::open_dropped(ely_platform::AppId::Mark, &opened, None, cx);
                 }
@@ -281,8 +282,15 @@ mod tests {
 
     #[gpui::test]
     fn a_dropped_markdown_file_opens_in_a_tab_beside_its_picture(cx: &mut TestAppContext) {
-        let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
-        let (first, other, shot) = (files.path().join("a.md"), files.path().join("other.md"), files.path().join("shot.png"));
+        let (data, files) = (
+            tempfile::tempdir().expect("data"),
+            tempfile::tempdir().expect("files"),
+        );
+        let (first, other, shot) = (
+            files.path().join("a.md"),
+            files.path().join("other.md"),
+            files.path().join("shot.png"),
+        );
         std::fs::write(&first, "a\n").expect("a file");
         std::fs::write(&other, "other\n").expect("a file");
         std::fs::write(&shot, "png").expect("a picture");
@@ -290,9 +298,20 @@ mod tests {
         open(&desk, &first, cx);
         let view = desk.read_with(cx, |desk: &Desk, _| desk.active_view().expect("a tab"));
         attach(&view, Attachment::Files(vec![other, shot]), cx);
-        assert!(current(&view, cx).contains("![shot](assets/shot.png)"), "the picture attaches: {}", current(&view, cx));
-        assert!(!current(&view, cx).contains("other"), "the Markdown file is no attachment");
-        assert_eq!(desk.read_with(cx, |desk, _| desk.core.tabs.len()), 2, "the Markdown file has its own tab");
+        assert!(
+            current(&view, cx).contains("![shot](assets/shot.png)"),
+            "the picture attaches: {}",
+            current(&view, cx)
+        );
+        assert!(
+            !current(&view, cx).contains("other"),
+            "the Markdown file is no attachment"
+        );
+        assert_eq!(
+            desk.read_with(cx, |desk, _| desk.core.tabs.len()),
+            2,
+            "the Markdown file has its own tab"
+        );
     }
 
     #[gpui::test]

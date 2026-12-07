@@ -14,9 +14,14 @@ pub(super) type Pipe = Arc<Mutex<Option<BufWriter<Half>>>>;
 
 /// Writes one frame; a poisoned pipe is a broken one.
 pub(super) fn send(pipe: &Pipe, request: u8, id: u64, payload: &[u8]) -> io::Result<()> {
-    let mut pipe = pipe.lock().map_err(|_| io::Error::other("a frame write panicked"))?;
+    let mut pipe = pipe
+        .lock()
+        .map_err(|_| io::Error::other("a frame write panicked"))?;
     let Some(pipe) = pipe.as_mut() else {
-        return Err(io::Error::new(io::ErrorKind::NotConnected, "the lok worker is not connected"));
+        return Err(io::Error::new(
+            io::ErrorKind::NotConnected,
+            "the lok worker is not connected",
+        ));
     };
     ipc::write_frame(pipe, request, id, payload)
 }
@@ -64,7 +69,10 @@ impl Worker {
         let write = wiring
             .recv()
             .map_err(|_| io::Error::other("the lok worker's spawn ended before it connected"))??;
-        let mut requests = self.requests.lock().map_err(|_| io::Error::other("a frame write panicked"))?;
+        let mut requests = self
+            .requests
+            .lock()
+            .map_err(|_| io::Error::other("a frame write panicked"))?;
         *requests = Some(io::BufWriter::new(write));
         Ok(())
     }

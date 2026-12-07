@@ -1,6 +1,8 @@
 use std::{io::Cursor, sync::Mutex};
 
-use ely_mail_engine::{Account, Change, Fetched, Key, Role, Secret, Security, Store, push::Dropped, sync};
+use ely_mail_engine::{
+    Account, Change, Fetched, Key, Role, Secret, Security, Store, push::Dropped, sync,
+};
 use fake::{certs, expect, send, serve};
 
 /// 草稿箱, as 163 lists it.
@@ -10,7 +12,9 @@ const MAIL: &[u8] = b"From: a@example.com\r\nSubject: Hi\r\n\r\nhello\r\n";
 fn opened() -> (tempfile::TempDir, Store, ely_mail_engine::AccountId) {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();
-    let id = store.add_account(&fake::account("ann@example.com")).unwrap();
+    let id = store
+        .add_account(&fake::account("ann@example.com"))
+        .unwrap();
     (dir, store, id)
 }
 
@@ -38,9 +42,17 @@ async fn a_folder_reads_in_chinese_and_is_asked_for_as_listed() {
         ..fake::account("ann@example.com")
     };
     let secret = Secret::Password("pw".into());
-    sync::imap(&account, id, secret, &certs.trusted, &store, 1_792_411_200, &|| {})
-        .await
-        .unwrap();
+    sync::imap(
+        &account,
+        id,
+        secret,
+        &certs.trusted,
+        &store,
+        1_792_411_200,
+        &|| {},
+    )
+    .await
+    .unwrap();
     task.await.unwrap().unwrap();
     let folders = store.lock().unwrap().folders(id).unwrap();
     let folder = &folders[0];
@@ -63,15 +75,22 @@ fn a_vanished_folder_is_named_as_people_read_it() {
     };
     let message = store.put(inbox, &key, &[], Fetched::Whole(MAIL)).unwrap();
     store.change(&[message], Change::Move(drafts)).unwrap();
-    store.set_folders(id, &[("INBOX", Some(Role::Inbox))]).unwrap();
-    assert_eq!(store.take_dropped(id).unwrap(), [Dropped::Vanished("草稿箱".into())]);
+    store
+        .set_folders(id, &[("INBOX", Some(Role::Inbox))])
+        .unwrap();
+    assert_eq!(
+        store.take_dropped(id).unwrap(),
+        [Dropped::Vanished("草稿箱".into())]
+    );
 }
 
 #[test]
 fn an_imported_folder_keeps_its_name() {
     let (_dir, mut store, id) = opened();
     let mbox = "From a@example.com Mon Jan  5 10:00:00 2026\nSubject: Hi\n\nhello\n";
-    store.import_mbox(id, "旧邮件 & more", Cursor::new(mbox)).unwrap();
+    store
+        .import_mbox(id, "旧邮件 & more", Cursor::new(mbox))
+        .unwrap();
     let folders = store.folders(id).unwrap();
     assert_eq!(folders[0].shown, "旧邮件 & more");
 }
@@ -79,12 +98,23 @@ fn an_imported_folder_keeps_its_name() {
 #[test]
 fn a_listing_in_no_modified_utf7_changes_nothing() {
     let (_dir, mut store, id) = opened();
-    store.set_folders(id, &[("INBOX", Some(Role::Inbox)), ("Work", None)]).unwrap();
+    store
+        .set_folders(id, &[("INBOX", Some(Role::Inbox)), ("Work", None)])
+        .unwrap();
     let bad = [("INBOX", Some(Role::Inbox)), ("caf\u{e9}", None)];
     let err = store.set_folders(id, &bad).unwrap_err().to_string();
     assert!(err.contains("caf\u{e9}"), "{err}");
-    let names = |store: &Store| -> Vec<String> { store.folders(id).unwrap().into_iter().map(|it| it.shown).collect() };
+    let names = |store: &Store| -> Vec<String> {
+        store
+            .folders(id)
+            .unwrap()
+            .into_iter()
+            .map(|it| it.shown)
+            .collect()
+    };
     assert_eq!(names(&store), ["INBOX", "Work"]);
-    store.set_folders(id, &[("INBOX", Some(Role::Inbox))]).unwrap();
+    store
+        .set_folders(id, &[("INBOX", Some(Role::Inbox))])
+        .unwrap();
     assert_eq!(names(&store), ["INBOX"]);
 }

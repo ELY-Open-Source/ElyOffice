@@ -22,7 +22,11 @@ pub(super) fn panel(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Entity<Prop
     // The lists come from a background read.
     settle(cx, |app| {
         let props = props.read(app);
-        !props.fonts.is_empty() && props.shown.as_ref().is_some_and(|shown| !shown.paragraph.is_empty())
+        !props.fonts.is_empty()
+            && props
+                .shown
+                .as_ref()
+                .is_some_and(|shown| !shown.paragraph.is_empty())
     });
     props
 }
@@ -77,13 +81,23 @@ fn the_panel_formats_text_paragraphs_and_styles() {
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab().expect("a tab");
         let view = tab.view.read(app);
-        view.settled() && view.tabs().0.len() == 1 && view.state(".uno:FontColor") == Some("16711680")
+        view.settled()
+            && view.tabs().0.len() == 1
+            && view.state(".uno:FontColor") == Some("16711680")
     });
     // The shown stop, removed at the revision that read it.
     cx.update(|app| {
-        let (stops, read) = docs.read(app).active_tab().expect("a tab").view.read(app).tabs();
+        let (stops, read) = docs
+            .read(app)
+            .active_tab()
+            .expect("a tab")
+            .view
+            .read(app)
+            .tabs();
         let at = stops[0].to_string();
-        props.update(app, |props, cx| props.run_at(&read, "paragraph.untab", &["0", &at], cx))
+        props.update(app, |props, cx| {
+            props.run_at(&read, "paragraph.untab", &["0", &at], cx)
+        })
     });
     settle(&cx, |app| {
         let view = docs.read(app).active_tab().expect("a tab").view.read(app);
@@ -306,7 +320,11 @@ fn quick_spacing_edits_keep_each_other() {
 fn a_first_line_state_reads_in_its_own_unit() {
     use super::paragraph::{FirstLine, first_line};
     assert_eq!(first_line("200,ic"), Some(FirstLine::Characters(2.0)));
-    assert_eq!(first_line("-150,ic"), Some(FirstLine::Characters(-1.5)), "a hanging line");
+    assert_eq!(
+        first_line("-150,ic"),
+        Some(FirstLine::Characters(-1.5)),
+        "a hanging line"
+    );
     assert_eq!(first_line("56700,twip"), Some(FirstLine::Centimeters(1.0)));
     assert_eq!(first_line("200,em"), Some(FirstLine::Ems(2.0)));
     assert_eq!(first_line("0,twip"), Some(FirstLine::Centimeters(0.0)));
@@ -327,15 +345,30 @@ fn two_characters_set_from_the_panel_reach_the_file() {
     let id = blank(&mut cx, &docs);
     type_into(&mut cx, &docs, "首行缩进");
     let props = panel(&mut cx, &docs);
-    let held = |app: &gpui::App| props.read(app).state(FIRST_LINE, app).as_deref().and_then(first_line);
+    let held = |app: &gpui::App| {
+        props
+            .read(app)
+            .state(FIRST_LINE, app)
+            .as_deref()
+            .and_then(first_line)
+    };
     settle(&cx, |app| held(app) == Some(FirstLine::Centimeters(0.0)));
-    cx.update(|app| props.update(app, |props, cx| props.run("paragraph.first_line", &["200"], cx)));
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.run("paragraph.first_line", &["200"], cx)
+        })
+    });
     settle(&cx, |app| held(app) == Some(FirstLine::Characters(2.0)));
     settled(&cx, &docs);
     let path = dir.path().join("indent.docx");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
     written(&cx, &path, None);
-    assert!(text_of(&mut cx, &docs, &path).contains(r#"loext:text-indent="2ic""#), "the saved DOCX holds two characters");
+    assert!(
+        text_of(&mut cx, &docs, &path).contains(r#"loext:text-indent="2ic""#),
+        "the saved DOCX holds two characters"
+    );
 }
 
 /// A window root that shows the panel.
@@ -393,7 +426,12 @@ fn in_a_table_the_table_group_comes_first_and_folds_stay_put() {
     shown.simulate_click(header, gpui::Modifiers::none());
     assert!(top(&mut shown, "doc-props-text").is_some(), "Text opens");
     with_window(&mut cx, &docs, |docs, _, cx| {
-        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 3.0, rows: 2.0, over });
+        let over =
+            crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table {
+                columns: 3.0,
+                rows: 2.0,
+                over,
+            });
         docs.insert_table(3.0, 2.0, &over, cx)
     });
     let in_table = |app: &gpui::App| props.read(app).state(".uno:DeleteTable", app);
@@ -446,7 +484,9 @@ fn a_line_of_two_sizes_reads_mixed_either_way() {
     settle(&cx, |app| size(app).as_deref() == Some("10.5"));
     for (start, select) in [(HOME, END | SHIFT), (END, HOME | SHIFT)] {
         keys(&mut cx, &docs, &[start]);
-        settle(&cx, |app| size(app).is_some_and(|size| size != ely_lok::MIXED));
+        settle(&cx, |app| {
+            size(app).is_some_and(|size| size != ely_lok::MIXED)
+        });
         keys(&mut cx, &docs, &[select]);
         settle(&cx, |app| size(app).as_deref() == Some(ely_lok::MIXED));
     }

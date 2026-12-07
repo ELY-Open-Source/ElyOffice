@@ -9,7 +9,10 @@ use crate::docs::{Docs, menus};
 use crate::files::Template;
 
 /// Docs over `core` that keep points and saves.
-pub(crate) fn docs(core: impl FnOnce(&mut Context<Docs>) -> Core<Docs>, cx: &mut App) -> Entity<Docs> {
+pub(crate) fn docs(
+    core: impl FnOnce(&mut Context<Docs>) -> Core<Docs>,
+    cx: &mut App,
+) -> Entity<Docs> {
     cx.new(|cx| {
         let mut host = Docs::new(core(cx), cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
@@ -22,7 +25,14 @@ pub(crate) fn docs(core: impl FnOnce(&mut Context<Docs>) -> Core<Docs>, cx: &mut
 
 /// The window's root, its home, and its close asking first.
 pub(crate) fn root(docs: &Entity<Docs>, window: &mut Window, cx: &mut App) -> Entity<Root> {
-    let root = ely_ui::document_root(AppId::Doc, docs.clone().into(), &ely_ui::commands::FILE, menus(((false, false), false, false), cx), window, cx);
+    let root = ely_ui::document_root(
+        AppId::Doc,
+        docs.clone().into(),
+        &ely_ui::commands::FILE,
+        menus(((false, false), false, false), cx),
+        window,
+        cx,
+    );
     docs.update(cx, |docs, cx| {
         docs.core.root = root.downgrade();
         docs.own_window(window, cx);
@@ -50,5 +60,7 @@ pub fn more(cx: &mut App, fresh: bool) -> std::io::Result<ely_ui::windows::Build
 
 /// The docs in `window`, else in the front window.
 pub(crate) fn front(window: Option<gpui::AnyWindowHandle>, cx: &App) -> Option<Entity<Docs>> {
-    ely_office::shared::Handle::<Docs>::joined(cx).ok()?.front(window, cx)
+    ely_office::shared::Handle::<Docs>::joined(cx)
+        .ok()?
+        .front(window, cx)
 }

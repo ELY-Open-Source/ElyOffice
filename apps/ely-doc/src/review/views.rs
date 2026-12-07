@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use ely_gpui_component::{buttons::SegmentedControl, forms::Switch, theme::ControlSize};
 use ely_lok::{Doc, LokError, LokView};
-use gpui::{AnyElement, App, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, div, prelude::FluentBuilder as _};
+use gpui::{
+    AnyElement, App, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, div,
+    prelude::FluentBuilder as _,
+};
 
 use super::{Review, original};
 use crate::docs::Docs;
@@ -29,7 +32,10 @@ impl Review {
         if self.only {
             return "changes";
         }
-        let state = self.shown.as_ref().and_then(|shown| shown.view.read(cx).state(".uno:ShowTrackedChanges"));
+        let state = self
+            .shown
+            .as_ref()
+            .and_then(|shown| shown.view.read(cx).state(".uno:ShowTrackedChanges"));
         match state {
             Some("false") => "final",
             _ => "markup",
@@ -41,10 +47,22 @@ impl Review {
         let this = cx.entity();
         let picker = SegmentedControl::new("doc-review-view", self.showing(cx))
             .size(ControlSize::Sm)
-            .segment("markup", Docs::text(cx, "doc.review.view.markup", &[]), None)
-            .segment("original", Docs::text(cx, "doc.review.view.original", &[]), None)
+            .segment(
+                "markup",
+                Docs::text(cx, "doc.review.view.markup", &[]),
+                None,
+            )
+            .segment(
+                "original",
+                Docs::text(cx, "doc.review.view.original", &[]),
+                None,
+            )
             .segment("final", Docs::text(cx, "doc.review.view.final", &[]), None)
-            .segment("changes", Docs::text(cx, "doc.review.view.changes", &[]), None)
+            .segment(
+                "changes",
+                Docs::text(cx, "doc.review.view.changes", &[]),
+                None,
+            )
             .on_change({
                 let this = this.clone();
                 move |value, _, cx| this.update(cx, |review, cx| review.show_as(value.as_ref(), cx))
@@ -56,7 +74,10 @@ impl Review {
             .child(Docs::text(cx, "doc.review.view", &[]))
             .child(picker);
         // Deletions leave the text unless struck in place (#143).
-        let hide = self.shown.as_ref().and_then(|shown| shown.view.read(cx).state(".uno:HideTrackedDeletions"));
+        let hide = self
+            .shown
+            .as_ref()
+            .and_then(|shown| shown.view.read(cx).state(".uno:HideTrackedDeletions"));
         let inline = Switch::new("doc-review-inline", hide == Some("false"))
             .disabled(hide.is_none())
             .label(Docs::text(cx, "doc.review.view.inline", &[]))
@@ -82,7 +103,10 @@ impl Review {
         }
         self.drop_original(cx);
         let want = if how == "final" { "false" } else { "true" };
-        let state = self.shown.as_ref().and_then(|shown| shown.view.read(cx).state(".uno:ShowTrackedChanges"));
+        let state = self
+            .shown
+            .as_ref()
+            .and_then(|shown| shown.view.read(cx).state(".uno:ShowTrackedChanges"));
         if state != Some(want) {
             self.run("track.shown", &[want], cx);
         }
@@ -110,17 +134,33 @@ impl Review {
             move |worker, doc| original::prepare(worker, doc, &work),
             move |review: &mut Self, prepared, cx| {
                 let wanted = std::mem::take(&mut review.preparing);
-                let current = review.shown.as_ref().map(|shown| shown.view.entity_id()) == Some(reader);
+                let current =
+                    review.shown.as_ref().map(|shown| shown.view.entity_id()) == Some(reader);
                 match prepared {
                     Ok(ready) if wanted && current => {
-                        let original::Prepared { doc, laid, feed, waiter } = ready;
-                        let view = LokView::open(Arc::clone(&review.worker), doc.clone(), laid, (feed, waiter), cx);
+                        let original::Prepared {
+                            doc,
+                            laid,
+                            feed,
+                            waiter,
+                        } = ready;
+                        let view = LokView::open(
+                            Arc::clone(&review.worker),
+                            doc.clone(),
+                            laid,
+                            (feed, waiter),
+                            cx,
+                        );
                         review.original = Some(Original { view, doc });
                     }
                     // Switched away while it opened.
                     Ok(ready) => review.close_copy(ready.doc, cx),
                     Err(error) => {
-                        let said = Docs::text(cx, "doc.review.view.failed", &[("error", &error.to_string())]);
+                        let said = Docs::text(
+                            cx,
+                            "doc.review.view.failed",
+                            &[("error", &error.to_string())],
+                        );
                         cx.emit(LokError(said.to_string()));
                     }
                 }
@@ -147,7 +187,9 @@ impl Review {
             |worker, doc| worker.close_doc(doc.clone()),
             |_: &mut Self, closed, cx| {
                 if let Err(error) = closed {
-                    cx.emit(LokError(format!("the original copy did not close: {error}")));
+                    cx.emit(LokError(format!(
+                        "the original copy did not close: {error}"
+                    )));
                 }
             },
             cx,

@@ -37,7 +37,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "mail.write.reading",
         "Leyendo {n} archivos; Enviar espera a que terminen",
     ),
-    ("mail.write.no_account", "Añada una cuenta antes de escribir"),
+    (
+        "mail.write.no_account",
+        "Añada una cuenta antes de escribir",
+    ),
     (
         "mail.write.link",
         "No se puede abrir este enlace de correo: {error}",

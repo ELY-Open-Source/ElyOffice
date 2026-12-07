@@ -42,15 +42,13 @@ impl Render for Audience {
         }
         let shown = stage::stage(show, &self.show, size, cx);
         // Alone, the audience screen says what failed.
-        let notice = (show.warning())
-            .filter(|_| !show.presenter)
-            .map(|why| {
-                div()
-                    .absolute()
-                    .bottom_4()
-                    .left_4()
-                    .child(InlineMessage::new(Severity::Danger, why))
-            });
+        let notice = (show.warning()).filter(|_| !show.presenter).map(|why| {
+            div()
+                .absolute()
+                .bottom_4()
+                .left_4()
+                .child(InlineMessage::new(Severity::Danger, why))
+        });
         let (keys, click, back, moved) = (
             self.show.clone(),
             self.show.clone(),
@@ -79,10 +77,15 @@ impl Render for Audience {
                         .on_mouse_down(MouseButton::Left, move |event, _, cx| {
                             let x = (event.position.x - origin.0) / size.0;
                             let y = (event.position.y - origin.1) / size.1;
-                            click.update(cx, |show, cx| match (show.media_at((x, y)), show.link_at((x, y), f32::from(size.0))) {
-                                (Some(at), _) => show.toggle_media(at, cx),
-                                (None, Some(to)) => show.follow(to, cx),
-                                (None, None) => show.next(cx),
+                            click.update(cx, |show, cx| {
+                                match (
+                                    show.media_at((x, y)),
+                                    show.link_at((x, y), f32::from(size.0)),
+                                ) {
+                                    (Some(at), _) => show.toggle_media(at, cx),
+                                    (None, Some(to)) => show.follow(to, cx),
+                                    (None, None) => show.next(cx),
+                                }
                             })
                         })
                         .on_mouse_down(MouseButton::Right, move |_, _, cx| {

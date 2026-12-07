@@ -27,8 +27,16 @@ fn formulas_and_diagrams_draw_as_svg() {
 
 #[test]
 fn a_math_fence_draws_as_display_math() {
-    let page = page(concat!("```math", "\n", r"\sqrt{y}", "\n", "```", "\n"), None, &Pictures::Inline);
-    assert!(page.html.starts_with("<div class=\"math\"><svg"), "{}", page.html);
+    let page = page(
+        concat!("```math", "\n", r"\sqrt{y}", "\n", "```", "\n"),
+        None,
+        &Pictures::Inline,
+    );
+    assert!(
+        page.html.starts_with("<div class=\"math\"><svg"),
+        "{}",
+        page.html
+    );
     assert!(page.formulas.is_empty(), "it drew");
 }
 
@@ -37,9 +45,20 @@ fn a_math_fence_draws_as_display_math() {
 fn a_github_formula_holds_its_inner_dollar() {
     let page = page("Pay $`a$b`$ now, $`\\sqrt{a}`$.\n", None, &Pictures::Inline);
     // A bare dollar is no TeX: shown as written.
-    assert!(page.html.contains("Pay <code>a$b</code> now, <span class=\"math\"><svg"), "{}", page.html);
+    assert!(
+        page.html
+            .contains("Pay <code>a$b</code> now, <span class=\"math\"><svg"),
+        "{}",
+        page.html
+    );
     assert!(!page.html.contains('`'), "{}", page.html);
-    assert_eq!(page.formulas.iter().map(|(line, _)| *line).collect::<Vec<_>>(), [1]);
+    assert_eq!(
+        page.formulas
+            .iter()
+            .map(|(line, _)| *line)
+            .collect::<Vec<_>>(),
+        [1]
+    );
 }
 
 #[test]
@@ -56,7 +75,11 @@ fn what_does_not_draw_stays_as_code_at_its_own_line() {
         "{}",
         page.html
     );
-    assert!(page.html.contains("<code>\\frac{a}</code>"), "{}", page.html);
+    assert!(
+        page.html.contains("<code>\\frac{a}</code>"),
+        "{}",
+        page.html
+    );
     assert!(
         page.html
             .contains("<pre><code class=\"language-mermaid\">flowchart LR"),

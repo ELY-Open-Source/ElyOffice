@@ -22,7 +22,12 @@ pub fn open_dropped(app: AppId, paths: &[PathBuf], window: Option<AnyWindowHandl
 }
 
 /// Another app's files go through `open`, in drop order.
-fn hand(app: AppId, (paths, window): (&[PathBuf], Option<AnyWindowHandle>), open: impl Fn(&Path) -> io::Result<()> + Send + 'static, cx: &mut App) {
+fn hand(
+    app: AppId,
+    (paths, window): (&[PathBuf], Option<AnyWindowHandle>),
+    open: impl Fn(&Path) -> io::Result<()> + Send + 'static,
+    cx: &mut App,
+) {
     let mut away = Vec::new();
     for path in paths {
         match elsewhere(app, path) {
@@ -43,15 +48,26 @@ fn hand(app: AppId, (paths, window): (&[PathBuf], Option<AnyWindowHandle>), open
     }
     // One task: each file waits for the one before.
     cx.spawn(async move |cx| {
-        let failed: Vec<io::Error> = cx.background_spawn(async move { away.iter().filter_map(|path| open(path).err()).collect() }).await;
-        cx.update(|cx| failed.into_iter().for_each(|error| report(error, window, cx)));
+        let failed: Vec<io::Error> = cx
+            .background_spawn(
+                async move { away.iter().filter_map(|path| open(path).err()).collect() },
+            )
+            .await;
+        cx.update(|cx| {
+            failed
+                .into_iter()
+                .for_each(|error| report(error, window, cx))
+        });
     })
     .detach();
 }
 
 /// Logs the failure; shows it in the drop's window.
 fn report(error: io::Error, window: Option<AnyWindowHandle>, cx: &mut App) {
-    log::error!("drop: a file did not open: {}", ely_ipc::Worded::logged(&error));
+    log::error!(
+        "drop: a file did not open: {}",
+        ely_ipc::Worded::logged(&error)
+    );
     let Some(main) = window.or_else(|| crate::tray::main(cx)) else {
         return;
     };
@@ -76,24 +92,52 @@ mod tests {
     };
 
     use ely_platform::AppId;
-    use gpui::{ExternalPaths, FileDropEvent, IntoElement, Render, TestAppContext, VisualTestContext, div, point, px};
+    use gpui::{
+        ExternalPaths, FileDropEvent, IntoElement, Render, TestAppContext, VisualTestContext, div,
+        point, px,
+    };
 
     use super::elsewhere;
 
     #[test]
     fn a_type_names_its_other_app_and_no_other() {
-        assert_eq!(elsewhere(AppId::Doc, Path::new("/a/book.xlsx")), Some(AppId::Table));
-        assert_eq!(elsewhere(AppId::Doc, Path::new("/a/DECK.PPTX")), Some(AppId::Show));
-        assert_eq!(elsewhere(AppId::Doc, Path::new("/a/letter.docx")), None, "its own type");
-        assert_eq!(elsewhere(AppId::Doc, Path::new("/a/photo.png")), None, "no Ely app's type");
-        assert_eq!(elsewhere(AppId::Tree, Path::new("/a/folder")), None, "no extension");
-        assert_eq!(elsewhere(AppId::Pdf, Path::new("/a/notes.md")), Some(AppId::Mark));
+        assert_eq!(
+            elsewhere(AppId::Doc, Path::new("/a/book.xlsx")),
+            Some(AppId::Table)
+        );
+        assert_eq!(
+            elsewhere(AppId::Doc, Path::new("/a/DECK.PPTX")),
+            Some(AppId::Show)
+        );
+        assert_eq!(
+            elsewhere(AppId::Doc, Path::new("/a/letter.docx")),
+            None,
+            "its own type"
+        );
+        assert_eq!(
+            elsewhere(AppId::Doc, Path::new("/a/photo.png")),
+            None,
+            "no Ely app's type"
+        );
+        assert_eq!(
+            elsewhere(AppId::Tree, Path::new("/a/folder")),
+            None,
+            "no extension"
+        );
+        assert_eq!(
+            elsewhere(AppId::Pdf, Path::new("/a/notes.md")),
+            Some(AppId::Mark)
+        );
     }
 
     #[gpui::test(iterations = 20)]
     fn files_for_another_app_go_in_drop_order(cx: &mut TestAppContext) {
         let seen = Arc::new(Mutex::new(Vec::new()));
-        let dropped = [PathBuf::from("/a/first.xlsx"), PathBuf::from("/a/second.xlsx"), PathBuf::from("/a/third.pptx")];
+        let dropped = [
+            PathBuf::from("/a/first.xlsx"),
+            PathBuf::from("/a/second.xlsx"),
+            PathBuf::from("/a/third.pptx"),
+        ];
         let record = {
             let seen = Arc::clone(&seen);
             move |path: &Path| {
@@ -103,13 +147,21 @@ mod tests {
         };
         cx.update(|cx| super::hand(AppId::Doc, (&dropped, None), record, cx));
         cx.run_until_parked();
-        assert_eq!(*seen.lock().expect("the record"), dropped, "each waits for the one before");
+        assert_eq!(
+            *seen.lock().expect("the record"),
+            dropped,
+            "each waits for the one before"
+        );
     }
 
     struct Page;
 
     impl Render for Page {
-        fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl IntoElement {
             div()
         }
     }
@@ -146,16 +198,39 @@ mod tests {
         cx.run_until_parked();
         let at = point(px(200.0), px(200.0));
         // Its own type, a foreign type, a folder.
-        let dropped = [PathBuf::from("/a/letter.docx"), PathBuf::from("/a/photo.png"), PathBuf::from("/a/folder")];
-        cx.simulate_event(FileDropEvent::Entered { position: at, paths: ExternalPaths(dropped.to_vec().into()) });
+        let dropped = [
+            PathBuf::from("/a/letter.docx"),
+            PathBuf::from("/a/photo.png"),
+            PathBuf::from("/a/folder"),
+        ];
+        cx.simulate_event(FileDropEvent::Entered {
+            position: at,
+            paths: ExternalPaths(dropped.to_vec().into()),
+        });
         cx.simulate_event(FileDropEvent::Submit { position: at });
         let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let record = std::rc::Rc::clone(&seen);
-        cx.update(|_, cx| crate::on_open(cx, move |path, window, _| record.borrow_mut().push((path, window))));
+        cx.update(|_, cx| {
+            crate::on_open(cx, move |path, window, _| {
+                record.borrow_mut().push((path, window))
+            })
+        });
         cx.run_until_parked();
         let into: gpui::AnyWindowHandle = window.into();
-        let expected: Vec<_> = dropped.iter().cloned().map(|path| (path, Some(into))).collect();
-        assert_eq!(*seen.borrow(), expected, "each opens in the window it fell on");
-        assert_eq!(cx.update(|_, cx| crate::tray::main(cx)), Some(front), "the drop raised nothing");
+        let expected: Vec<_> = dropped
+            .iter()
+            .cloned()
+            .map(|path| (path, Some(into)))
+            .collect();
+        assert_eq!(
+            *seen.borrow(),
+            expected,
+            "each opens in the window it fell on"
+        );
+        assert_eq!(
+            cx.update(|_, cx| crate::tray::main(cx)),
+            Some(front),
+            "the drop raised nothing"
+        );
     }
 }

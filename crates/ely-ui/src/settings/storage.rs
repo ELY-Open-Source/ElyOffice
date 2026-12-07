@@ -74,7 +74,10 @@ impl SettingsView {
         let app = self.app;
         let read = cx.background_executor().spawn(async move {
             let usage = storage::usage(app).and_then(|usage| {
-                usage.into_iter().map(|(kind, bytes)| Ok((kind, bytes, storage::clearing(app, kind)?))).collect()
+                usage
+                    .into_iter()
+                    .map(|(kind, bytes)| Ok((kind, bytes, storage::clearing(app, kind)?)))
+                    .collect()
             });
             (usage, storage::limits(app), folder::state())
         });
@@ -100,7 +103,14 @@ impl SettingsView {
         }
         match &self.storage.usage {
             None => {}
-            Some(Err(error)) => section = section.row(super::said::line("storage-unread", Severity::Danger, error.clone(), cx)),
+            Some(Err(error)) => {
+                section = section.row(super::said::line(
+                    "storage-unread",
+                    Severity::Danger,
+                    error.clone(),
+                    cx,
+                ))
+            }
             Some(Ok(usage)) => {
                 for (kind, bytes, clearing) in usage {
                     section = section.row(row(*kind, *bytes, *clearing, this.clone(), cx));
@@ -109,27 +119,58 @@ impl SettingsView {
         }
         match &self.storage.limits {
             None => {}
-            Some(Err(error)) => section = section.row(super::said::line("storage-limits", Severity::Danger, error.clone(), cx)),
+            Some(Err(error)) => {
+                section = section.row(super::said::line(
+                    "storage-limits",
+                    Severity::Danger,
+                    error.clone(),
+                    cx,
+                ))
+            }
             Some(Ok(limits)) => {
-                let keep = choices("storage-keep", &[10, 20, 50], limits.keep as u64, this.clone(), |limits, n| Limits {
-                    keep: n as usize,
-                    ..limits
-                });
-                let space = choices("storage-space", &[32, 64, 256], limits.megabytes, this, |limits, n| Limits {
-                    megabytes: n,
-                    ..limits
-                });
+                let keep = choices(
+                    "storage-keep",
+                    &[10, 20, 50],
+                    limits.keep as u64,
+                    this.clone(),
+                    |limits, n| Limits {
+                        keep: n as usize,
+                        ..limits
+                    },
+                );
+                let space = choices(
+                    "storage-space",
+                    &[32, 64, 256],
+                    limits.megabytes,
+                    this,
+                    |limits, n| Limits {
+                        megabytes: n,
+                        ..limits
+                    },
+                );
                 section = section
                     .row(SettingsRow::new(text(cx, "settings.storage.keep", &[])).control(keep))
                     .row(SettingsRow::new(text(cx, "settings.storage.space", &[])).control(space));
             }
         }
-        let unsaved = cx.try_global::<Limiting>().and_then(|limiting| limiting.failed.clone());
+        let unsaved = cx
+            .try_global::<Limiting>()
+            .and_then(|limiting| limiting.failed.clone());
         if let Some(failed) = unsaved {
-            section = section.row(super::said::line("storage-unsaved", Severity::Danger, failed, cx));
+            section = section.row(super::said::line(
+                "storage-unsaved",
+                Severity::Danger,
+                failed,
+                cx,
+            ));
         }
         if let Some(failed) = self.storage.failed.clone() {
-            section = section.row(super::said::line("storage-failed", Severity::Danger, failed, cx));
+            section = section.row(super::said::line(
+                "storage-failed",
+                Severity::Danger,
+                failed,
+                cx,
+            ));
         }
         if let Some(own) = cx.try_global::<AppStorage>() {
             for row in (own.rows)(cx) {
@@ -142,7 +183,9 @@ impl SettingsView {
     /// The yes-or-no before data is deleted (§4.2).
     pub(super) fn storage_dialog(&self, this: WeakEntity<Self>, cx: &App) -> Option<AnyElement> {
         let Some(kind) = self.storage.confirming else {
-            return cx.try_global::<AppStorage>().and_then(|own| (own.dialog)(cx));
+            return cx
+                .try_global::<AppStorage>()
+                .and_then(|own| (own.dialog)(cx));
         };
         let what = name(kind, cx);
         let message = match kind.at_next_start() {
@@ -150,24 +193,33 @@ impl SettingsView {
             false => text(cx, "settings.storage.ask_now", &[("what", &what)]),
         };
         let close = this.clone();
-        let dialog = ConfirmDialog::new("storage-ask", text(cx, "settings.storage.ask_title", &[("what", &what)]), message, move |_, cx| {
-            close.update(cx, |this, cx| {
-                this.storage.confirming = None;
-                cx.notify();
-            })
-            .ok();
-        })
+        let dialog = ConfirmDialog::new(
+            "storage-ask",
+            text(cx, "settings.storage.ask_title", &[("what", &what)]),
+            message,
+            move |_, cx| {
+                close
+                    .update(cx, |this, cx| {
+                        this.storage.confirming = None;
+                        cx.notify();
+                    })
+                    .ok();
+            },
+        )
         .confirm(text(cx, "settings.storage.delete", &[]))
         .destructive()
         .on_confirm(move |_, cx| {
-            this.update(cx, |this, cx| this.clear_storage(kind, cx)).ok();
+            this.update(cx, |this, cx| this.clear_storage(kind, cx))
+                .ok();
         });
         Some(dialog.into_any_element())
     }
 
     fn clear_storage(&mut self, kind: Kind, cx: &mut Context<Self>) {
         let app = self.app;
-        let cleared = cx.background_executor().spawn(async move { storage::clear(app, kind) });
+        let cleared = cx
+            .background_executor()
+            .spawn(async move { storage::clear(app, kind) });
         cx.spawn(async move |this, cx| {
             let done = cleared.await;
             this.update(cx, |this, cx| this.storage_done(done.map(|_| ()), cx))
@@ -176,7 +228,13 @@ impl SettingsView {
     }
 
     fn storage_done(&mut self, done: std::io::Result<()>, cx: &mut Context<Self>) {
-        self.storage.failed = done.err().map(|error| text(cx, "settings.storage.failed", &[("error", &error.to_string())]));
+        self.storage.failed = done.err().map(|error| {
+            text(
+                cx,
+                "settings.storage.failed",
+                &[("error", &error.to_string())],
+            )
+        });
         self.read_storage(cx);
     }
 
@@ -191,14 +249,20 @@ impl SettingsView {
         limiting.pending = Some(wanted);
         let asked = limiting.asked.fetch_add(1, Ordering::SeqCst) + 1;
         let (app, latest) = (self.app, Arc::clone(&limiting.asked));
-        let kept = cx
-            .background_executor()
-            .spawn(async move { storage::set_limits(app, wanted, || latest.load(Ordering::SeqCst) == asked) });
+        let kept = cx.background_executor().spawn(async move {
+            storage::set_limits(app, wanted, || latest.load(Ordering::SeqCst) == asked)
+        });
         // The global settles even when this window has closed.
         cx.spawn(async move |this, cx| {
             let done = kept.await;
             let latest = cx.update(|cx| {
-                let failed = done.as_ref().err().map(|error| text(cx, "settings.storage.failed", &[("error", &error.to_string())]));
+                let failed = done.as_ref().err().map(|error| {
+                    text(
+                        cx,
+                        "settings.storage.failed",
+                        &[("error", &error.to_string())],
+                    )
+                });
                 let limiting = cx.global_mut::<Limiting>();
                 let latest = limiting.asked.load(Ordering::SeqCst) == asked;
                 if latest {
@@ -226,11 +290,24 @@ fn name(kind: Kind, cx: &App) -> SharedString {
 }
 
 /// One kind: its size, cleared after a yes.
-fn row(kind: Kind, bytes: u64, clearing: bool, this: WeakEntity<SettingsView>, cx: &App) -> AnyElement {
-    let size = text(cx, "settings.storage.size", &[("size", &bytes.div_ceil(1024).to_string())]);
+fn row(
+    kind: Kind,
+    bytes: u64,
+    clearing: bool,
+    this: WeakEntity<SettingsView>,
+    cx: &App,
+) -> AnyElement {
+    let size = text(
+        cx,
+        "settings.storage.size",
+        &[("size", &bytes.div_ceil(1024).to_string())],
+    );
     let row = SettingsRow::new(name(kind, cx)).description(size);
     if clearing {
-        let waiting = Button::new(SharedString::from(format!("storage-waiting-{kind:?}")), text(cx, "settings.storage.next_start", &[]));
+        let waiting = Button::new(
+            SharedString::from(format!("storage-waiting-{kind:?}")),
+            text(cx, "settings.storage.next_start", &[]),
+        );
         return row.control(waiting.disabled(true)).into_any_element();
     }
     let label = match kind.at_next_start() {
@@ -259,13 +336,17 @@ fn choices(
 ) -> SegmentedControl {
     options
         .iter()
-        .fold(SegmentedControl::new(id, chosen.to_string()), |control, n| {
-            control.segment(n.to_string(), n.to_string(), None)
-        })
+        .fold(
+            SegmentedControl::new(id, chosen.to_string()),
+            |control, n| control.segment(n.to_string(), n.to_string(), None),
+        )
         .on_change(move |picked, _, cx| {
             let Ok(n) = picked.parse::<u64>() else {
                 return log::error!("settings: {id} offered {picked}");
             };
-            this.update(cx, |this, cx| this.pick_limits(|limits| change(limits, n), cx)).ok();
+            this.update(cx, |this, cx| {
+                this.pick_limits(|limits| change(limits, n), cx)
+            })
+            .ok();
         })
 }

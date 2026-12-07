@@ -70,7 +70,11 @@ pub fn design(json: &str) -> io::Result<Design> {
         .as_u64()
         .and_then(|layout| u32::try_from(layout).ok())
         .ok_or_else(|| io::Error::other("no layout in the slide design"))?;
-    let side = |key: &str| value[key].as_i64().ok_or_else(|| io::Error::other(format!("no {key} in the slide design")));
+    let side = |key: &str| {
+        value[key]
+            .as_i64()
+            .ok_or_else(|| io::Error::other(format!("no {key} in the slide design")))
+    };
     Ok(Design {
         masters: texts(&value, "masters")?,
         master: text(&value, "master")?,
@@ -90,7 +94,10 @@ mod tests {
     fn designs_parse_and_fail_on_gaps() {
         let json = r#"{"masters":["A","B"],"master":"B","masterView":false,"layout":1,"width":25404,"height":19050,"theme":"","themes":["LibreOffice"]}"#;
         let design = super::design(json).unwrap();
-        assert_eq!((design.master.as_str(), design.layout, design.size), ("B", 1, (25404, 19050)));
+        assert_eq!(
+            (design.master.as_str(), design.layout, design.size),
+            ("B", 1, (25404, 19050))
+        );
         assert!(super::design(&json.replace(r#""layout":1,"#, "")).is_err());
         assert!(super::design(&json.replace(r#""width":25404,"#, "")).is_err());
     }

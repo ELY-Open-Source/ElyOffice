@@ -31,7 +31,10 @@ pub fn refused(key: &'static str) -> io::Error {
 
 /// The key `error` carries, if ElyTable words it.
 pub fn refusal(error: &io::Error) -> Option<&'static str> {
-    error.get_ref()?.downcast_ref::<Refusal>().map(|refusal| refusal.0)
+    error
+        .get_ref()?
+        .downcast_ref::<Refusal>()
+        .map(|refusal| refusal.0)
 }
 
 /// The kernel's reason the selection cannot be read.
@@ -116,7 +119,8 @@ impl Snapshot {
                 refused,
             ));
         }
-        let rows = usize::try_from(json["rows"].as_u64().ok_or_else(unread)?).map_err(|_| unread())?;
+        let rows =
+            usize::try_from(json["rows"].as_u64().ok_or_else(unread)?).map_err(|_| unread())?;
         let columns =
             usize::try_from(json["columns"].as_u64().ok_or_else(unread)?).map_err(|_| unread())?;
         let count = rows
@@ -193,7 +197,11 @@ impl Snapshot {
                     }
                     let text = unhex(encoded)?;
                     // Calc holds no empty text: "" clears, as in Excel.
-                    let kind = if *kind == "text" && text.is_empty() { "empty" } else { *kind };
+                    let kind = if *kind == "text" && text.is_empty() {
+                        "empty"
+                    } else {
+                        *kind
+                    };
                     let value = match kind {
                         "text" => Value::String(text),
                         "empty" if text.is_empty() => Value::Null,
@@ -376,20 +384,40 @@ mod tests {
     fn selection_failures_are_not_blamed_on_r() {
         // Each cell is valid; together they pass 4 MiB.
         let big = "a".repeat(32767);
-        let cells: Vec<_> = (0..130).map(|_| json!({"kind": "text", "value": big})).collect();
-        let source = json!({"range": "S!A1:A130", "rows": 130, "columns": 1, "cells": cells}).to_string();
-        assert_eq!(refusal(&Snapshot::parse(&source).expect_err("too big")), Some("table.r.too_big"));
+        let cells: Vec<_> = (0..130)
+            .map(|_| json!({"kind": "text", "value": big}))
+            .collect();
+        let source =
+            json!({"range": "S!A1:A130", "rows": 130, "columns": 1, "cells": cells}).to_string();
+        assert_eq!(
+            refusal(&Snapshot::parse(&source).expect_err("too big")),
+            Some("table.r.too_big")
+        );
         let odd = r#"{"range":"S!A1","rows":1,"columns":1,"cells":[{"kind":"date","value":"1"}]}"#;
         for broken in ["{", odd] {
-            assert_eq!(refusal(&Snapshot::parse(broken).expect_err(broken)), Some("table.r.unreadable"));
+            assert_eq!(
+                refusal(&Snapshot::parse(broken).expect_err(broken)),
+                Some("table.r.unreadable")
+            );
         }
     }
 
     #[test]
     fn kernel_refusals_keep_their_own_words() {
         let codes = [
-            "range", "cells", "too_big", "batch_too_big", "unreadable", "undo_off", "busy", "changed",
-            "protected", "locked", "merged", "invalid", "rollback",
+            "range",
+            "cells",
+            "too_big",
+            "batch_too_big",
+            "unreadable",
+            "undo_off",
+            "busy",
+            "changed",
+            "protected",
+            "locked",
+            "merged",
+            "invalid",
+            "rollback",
         ];
         let keys: std::collections::HashSet<_> = codes
             .iter()
@@ -400,37 +428,66 @@ mod tests {
             })
             .collect();
         assert_eq!(keys.len(), codes.len(), "no two causes share words");
-        assert!(!keys.contains("table.r.refused"), "none is the generic failure");
+        assert!(
+            !keys.contains("table.r.refused"),
+            "none is the generic failure"
+        );
         let failed = json!({"refused": "failed", "message": "kernel said"}).to_string();
         let error = kernel_refusal(&failed, io::Error::other("macro.apply"));
         assert_eq!(refusal(&error), None);
         assert!(error.to_string().ends_with("kernel said"), "{error}");
         // No known reason: the batch may have landed.
-        for unknown in [json!({"refused": "", "message": ""}).to_string(), json!({"refused": "odd"}).to_string(), json!({}).to_string(), "{".into()] {
+        for unknown in [
+            json!({"refused": "", "message": ""}).to_string(),
+            json!({"refused": "odd"}).to_string(),
+            json!({}).to_string(),
+            "{".into(),
+        ] {
             let error = kernel_refusal(&unknown, io::Error::other("macro.apply"));
             assert_eq!(refusal(&error), Some("table.r.unsure"), "{unknown}");
         }
         let selection = json!({"refused": "cells"}).to_string();
-        assert_eq!(refusal(&Snapshot::parse(&selection).expect_err("refused")), Some("table.r.cells"));
+        assert_eq!(
+            refusal(&Snapshot::parse(&selection).expect_err("refused")),
+            Some("table.r.cells")
+        );
     }
 
     #[test]
     fn a_batch_over_the_limit_is_not_blamed_on_r() {
-        let sizes: Vec<usize> = (0..64).map(|i| if i == 63 { 32477 } else { 32767 }).collect();
-        let cells: Vec<_> = sizes.iter().map(|n| json!({"kind": "text", "value": "a".repeat(*n)})).collect();
-        let source = json!({"range": "S!A1:A64", "rows": 64, "columns": 1, "cells": cells}).to_string();
+        let sizes: Vec<usize> = (0..64)
+            .map(|i| if i == 63 { 32477 } else { 32767 })
+            .collect();
+        let cells: Vec<_> = sizes
+            .iter()
+            .map(|n| json!({"kind": "text", "value": "a".repeat(*n)}))
+            .collect();
+        let source =
+            json!({"range": "S!A1:A64", "rows": 64, "columns": 1, "cells": cells}).to_string();
         let snapshot = Snapshot::parse(&source).expect("the selection fits");
-        assert!(snapshot.input().expect("input").len() as u64 <= BYTES, "R's input fits");
-        let mut output = String::from("ELY_R_1
-");
+        assert!(
+            snapshot.input().expect("input").len() as u64 <= BYTES,
+            "R's input fits"
+        );
+        let mut output = String::from(
+            "ELY_R_1
+",
+        );
         for (index, n) in sizes.iter().enumerate() {
-            output.push_str(&format!("W	{index}	text	{}
-", hex(&"b".repeat(*n))));
+            output.push_str(&format!(
+                "W	{index}	text	{}
+",
+                hex(&"b".repeat(*n))
+            ));
         }
-        output.push_str("DONE
-");
+        output.push_str(
+            "DONE
+",
+        );
         assert!(output.len() as u64 <= BYTES, "R's output fits");
-        let error = snapshot.instructions(&output).expect_err("the batch does not");
+        let error = snapshot
+            .instructions(&output)
+            .expect_err("the batch does not");
         assert_eq!(refusal(&error), Some("table.r.batch_too_big"));
     }
 }

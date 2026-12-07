@@ -81,7 +81,9 @@ impl LokView {
             return;
         }
         self.reading.busy = true;
-        let read = |worker: &mut crate::Worker, doc: &crate::Doc| crate::review::reading(&worker.values(doc, crate::review::READING)?);
+        let read = |worker: &mut crate::Worker, doc: &crate::Doc| {
+            crate::review::reading(&worker.values(doc, crate::review::READING)?)
+        };
         super::read_off(&self.worker, &self.doc, read, Self::landed, cx);
     }
 
@@ -97,7 +99,10 @@ impl LokView {
             return self.read_on(cx);
         }
         self.reading.body = read.unwrap_or_else(|error| {
-            log::error!("lok: the body was not read for the reader: {}", crate::logged(&error));
+            log::error!(
+                "lok: the body was not read for the reader: {}",
+                crate::logged(&error)
+            );
             None
         });
         if let Some(next) = self.reading.next.take() {
@@ -120,7 +125,9 @@ mod tests {
     fn moved(view: &LokView, key: i32, text: &str) -> Events {
         let mut worker = view.worker.lock().expect("the worker lock");
         worker.post_key(&view.doc, 0, key).expect("the key posts");
-        poll_until(&mut worker, &view.doc, &Events::default(), HANG, |seen| seen.a11y.text.starts_with(text))
+        poll_until(&mut worker, &view.doc, &Events::default(), HANG, |seen| {
+            seen.a11y.text.starts_with(text)
+        })
     }
 
     #[test]
@@ -131,11 +138,28 @@ mod tests {
         let cx = TestAppContext::single();
         cx.executor().allow_parking();
         let (view, _) = cx.update(|app| live_view_of(app, &install, "three.fodt", THREE));
-        let shown = || cx.update(|app| view.read(app).body().map(|(body, caret)| (body.to_vec(), caret, view.read(app).a11y.text.clone())));
+        let shown = || {
+            cx.update(|app| {
+                view.read(app)
+                    .body()
+                    .map(|(body, caret)| (body.to_vec(), caret, view.read(app).a11y.text.clone()))
+            })
+        };
         // No reader listens: a move asks the kernel nothing.
-        cx.update(|app| view.update(app, |view, cx| view.apply_batch(moved(view, 1024, "two"), None, cx)));
-        assert!(!cx.update(|app| view.read(app).reading.busy), "nothing is read for no one");
-        assert_eq!(cx.update(|app| view.read(app).a11y.text.clone()), "two 二1", "the paragraph alone follows at once");
+        cx.update(|app| {
+            view.update(app, |view, cx| {
+                view.apply_batch(moved(view, 1024, "two"), None, cx)
+            })
+        });
+        assert!(
+            !cx.update(|app| view.read(app).reading.busy),
+            "nothing is read for no one"
+        );
+        assert_eq!(
+            cx.update(|app| view.read(app).a11y.text.clone()),
+            "two 二1",
+            "the paragraph alone follows at once"
+        );
         cx.update(|app| {
             view.update(app, |view, cx| {
                 view.reading.heard = true;
@@ -144,10 +168,27 @@ mod tests {
                 assert_eq!(view.a11y.text, "two 二1");
             })
         });
-        let body = ["one".to_string(), "two 二1".to_string(), "three".to_string()];
-        assert!(until(&cx, || shown() == Some((body.to_vec(), 0, "one".into()))), "at the first paragraph: {:?}", shown());
-        cx.update(|app| view.update(app, |view, cx| view.apply_batch(moved(view, 1024, "two"), None, cx)));
-        assert!(until(&cx, || shown() == Some((body.to_vec(), 1, "two 二1".into()))), "at the second: {:?}", shown());
+        let body = [
+            "one".to_string(),
+            "two 二1".to_string(),
+            "three".to_string(),
+        ];
+        assert!(
+            until(&cx, || shown() == Some((body.to_vec(), 0, "one".into()))),
+            "at the first paragraph: {:?}",
+            shown()
+        );
+        cx.update(|app| {
+            view.update(app, |view, cx| {
+                view.apply_batch(moved(view, 1024, "two"), None, cx)
+            })
+        });
+        assert!(
+            until(&cx, || shown()
+                == Some((body.to_vec(), 1, "two 二1".into()))),
+            "at the second: {:?}",
+            shown()
+        );
     }
 
     #[test]
@@ -164,20 +205,41 @@ mod tests {
                 view.apply_batch(moved(view, 1024, "two"), None, cx);
                 view.listened(true, cx);
                 view.apply_batch(moved(view, 1025, "one"), None, cx);
-                assert_eq!(view.a11y.text, "two 二1", "the first paragraph waits for its body");
+                assert_eq!(
+                    view.a11y.text, "two 二1",
+                    "the first paragraph waits for its body"
+                );
                 view.listened(false, cx);
                 assert_eq!(view.a11y.text, "one", "no body is coming: it shows now");
                 view.apply_batch(moved(view, 1024, "two"), None, cx);
             })
         });
-        assert_eq!(text(), "two 二1", "no one listens: the paragraph follows at once");
-        assert!(until(&cx, || !cx.update(|app| view.read(app).reading.busy)), "the read never landed");
-        assert_eq!(text(), "two 二1", "the late body brought the old paragraph back");
-        assert!(cx.update(|app| view.read(app).body().is_none()), "a body was kept for no one");
+        assert_eq!(
+            text(),
+            "two 二1",
+            "no one listens: the paragraph follows at once"
+        );
+        assert!(
+            until(&cx, || !cx.update(|app| view.read(app).reading.busy)),
+            "the read never landed"
+        );
+        assert_eq!(
+            text(),
+            "two 二1",
+            "the late body brought the old paragraph back"
+        );
+        assert!(
+            cx.update(|app| view.read(app).body().is_none()),
+            "a body was kept for no one"
+        );
         // The reader returns: the body is read anew.
         cx.update(|app| view.update(app, |view, cx| view.listened(true, cx)));
         let body = || cx.update(|app| view.read(app).body().map(|(_, caret)| caret));
-        assert!(until(&cx, || body() == Some(1)), "the returning reader's body: {:?}", body());
+        assert!(
+            until(&cx, || body() == Some(1)),
+            "the returning reader's body: {:?}",
+            body()
+        );
     }
 
     #[test]
@@ -187,9 +249,14 @@ mod tests {
         };
         let cx = TestAppContext::single();
         cx.executor().allow_parking();
-        let (view, _) = cx.update(|app| live_view_of(app, &install, "deck.fodp", crate::client::tests::show::DECK));
+        let (view, _) = cx.update(|app| {
+            live_view_of(app, &install, "deck.fodp", crate::client::tests::show::DECK)
+        });
         cx.update(|app| view.update(app, |view, cx| view.listened(true, cx)));
         // Impress has no such list: asking logged an error.
-        assert!(!cx.update(|app| view.read(app).reading.busy), "a deck was asked for a text body");
+        assert!(
+            !cx.update(|app| view.read(app).reading.busy),
+            "a deck was asked for a text body"
+        );
     }
 }

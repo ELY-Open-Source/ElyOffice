@@ -3,12 +3,17 @@ use super::*;
 /// Queued background work lets a view's input go after one.
 #[test]
 fn input_waits_for_one_background_request_not_all() {
-    use std::{sync::atomic::{AtomicUsize, Ordering}, time::Duration};
+    use std::{
+        sync::atomic::{AtomicUsize, Ordering},
+        time::Duration,
+    };
     let Some(install) = crate::client::tests::install() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
     let dir = tempfile::tempdir().expect("a temp dir");
-    let shared = Arc::new(Mutex::new(crate::Worker::spawn(&install, &dir.path().join("profile")).expect("the worker")));
+    let shared = Arc::new(Mutex::new(
+        crate::Worker::spawn(&install, &dir.path().join("profile")).expect("the worker"),
+    ));
     let ran = Arc::new(AtomicUsize::new(0));
     let held = shared.lock().expect("the worker lock");
     let queued: Vec<_> = (0..12)
@@ -38,9 +43,14 @@ fn input_waits_for_one_background_request_not_all() {
     std::thread::sleep(Duration::from_millis(300));
     drop(held);
     let before = input.join().expect("the input lands");
-    queued.into_iter().for_each(|read| read.join().expect("each read lands"));
+    queued
+        .into_iter()
+        .for_each(|read| read.join().expect("each read lands"));
     assert_eq!(ran.load(Ordering::SeqCst), 12, "every read ran");
-    assert!(before <= 2, "the input waited for {before} of 12 background reads");
+    assert!(
+        before <= 2,
+        "the input waited for {before} of 12 background reads"
+    );
 }
 
 /// Work waiting for its turn holds no thread.
@@ -68,10 +78,14 @@ fn waiting_for_the_turn_parks_no_thread() {
         let waiting: Vec<_> = (0..8)
             .map(|_| {
                 let worker = Arc::clone(&worker);
-                spawner.spawn_local_with_handle(async move { crate::behind(&worker, |_| ()).await }).expect("spawns")
+                spawner
+                    .spawn_local_with_handle(async move { crate::behind(&worker, |_| ()).await })
+                    .expect("spawns")
             })
             .collect();
-        spawner.spawn_local(async move { ran.send(()).expect("the test waits") }).expect("spawns");
+        spawner
+            .spawn_local(async move { ran.send(()).expect("the test waits") })
+            .expect("spawns");
         pool.run_until(futures::future::join_all(waiting));
     });
     let free = seen.recv_timeout(Duration::from_secs(2)).is_ok();
@@ -95,7 +109,11 @@ fn each_worker_has_its_own_turn() {
     });
     held.1.recv().expect("the turn is held");
     let (ran, seen) = channel();
-    let waiter = std::thread::spawn(move || futures::executor::block_on(crate::behind(&other, |_| ran.send(()).expect("the test waits"))));
+    let waiter = std::thread::spawn(move || {
+        futures::executor::block_on(crate::behind(&other, |_| {
+            ran.send(()).expect("the test waits")
+        }))
+    });
     let free = seen.recv_timeout(Duration::from_secs(2)).is_ok();
     release.0.send(()).expect("the holder lets go");
     holder.join().expect("the holder ends");
@@ -110,10 +128,13 @@ fn a_view_opens_while_the_engine_is_busy() {
         return eprintln!("SKIP: no pinned LOK build");
     };
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = crate::Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let mut worker =
+        crate::Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let source = dir.path().join("note.fodt");
     std::fs::write(&source, crate::client::tests::FODT).expect("the fixture writes");
-    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the document loads");
     let laid = super::super::layout(&mut worker, &doc).expect("the layout reads");
     let feed = (worker.feed(), worker.waiter());
     let shared = Arc::new(Mutex::new(worker));
@@ -134,7 +155,10 @@ fn a_view_opens_while_the_engine_is_busy() {
     let took = began.elapsed();
     release.0.send(()).expect("the holder lets go");
     holder.join().expect("the holder ends");
-    assert!(took < std::time::Duration::from_secs(1), "opening waited {took:?} for the engine");
+    assert!(
+        took < std::time::Duration::from_secs(1),
+        "opening waited {took:?} for the engine"
+    );
 }
 
 /// Queued keys share one hold of the worker.
@@ -149,13 +173,28 @@ fn queued_keys_share_one_hold_of_the_worker() {
     let settle = || {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         while !cx.update(|app| view.read(app).settled()) {
-            assert!(std::time::Instant::now() < deadline, "the input never landed");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the input never landed"
+            );
             cx.executor().tick();
         }
     };
     settle();
-    let (worker, doc) = cx.update(|app| (Arc::clone(&view.read(app).worker), view.read(app).doc.clone()));
-    let rev = || worker.lock().expect("the worker lock").now(&doc).expect("the state").rev;
+    let (worker, doc) = cx.update(|app| {
+        (
+            Arc::clone(&view.read(app).worker),
+            view.read(app).doc.clone(),
+        )
+    });
+    let rev = || {
+        worker
+            .lock()
+            .expect("the worker lock")
+            .now(&doc)
+            .expect("the state")
+            .rev
+    };
     let start = rev();
     let stop = Arc::new(AtomicBool::new(false));
     // Background work, always waiting for the worker.
@@ -165,7 +204,14 @@ fn queued_keys_share_one_hold_of_the_worker() {
             std::thread::spawn(move || {
                 let mut seen = Vec::new();
                 while !stop.load(Ordering::SeqCst) {
-                    seen.push(worker.lock().expect("the worker lock").now(&doc).expect("the state").rev);
+                    seen.push(
+                        worker
+                            .lock()
+                            .expect("the worker lock")
+                            .now(&doc)
+                            .expect("the state")
+                            .rev,
+                    );
                 }
                 seen
             })
@@ -175,10 +221,19 @@ fn queued_keys_share_one_hold_of_the_worker() {
     settle();
     stop.store(true, Ordering::SeqCst);
     let end = rev();
-    let seen: Vec<u64> = others.into_iter().flat_map(|other| other.join().expect("the reader ends")).collect();
+    let seen: Vec<u64> = others
+        .into_iter()
+        .flat_map(|other| other.join().expect("the reader ends"))
+        .collect();
     assert!(end > start, "the keys edited");
-    let between: Vec<_> = seen.iter().filter(|at| **at > start && **at < end).collect();
-    assert!(between.is_empty(), "other work ran between queued keys at {between:?}, from {start} to {end}");
+    let between: Vec<_> = seen
+        .iter()
+        .filter(|at| **at > start && **at < end)
+        .collect();
+    assert!(
+        between.is_empty(),
+        "other work ran between queued keys at {between:?}, from {start} to {end}"
+    );
 }
 
 /// Background work waits while an edit is off screen.
@@ -191,31 +246,53 @@ fn background_work_waits_for_an_undrawn_edit() {
     let run = |worker: &Arc<Mutex<()>>| {
         let (ran, seen) = channel();
         let worker = Arc::clone(worker);
-        std::thread::spawn(move || futures::executor::block_on(crate::behind(&worker, |_| ran.send(()).expect("the test waits"))));
+        std::thread::spawn(move || {
+            futures::executor::block_on(crate::behind(&worker, |_| {
+                ran.send(()).expect("the test waits")
+            }))
+        });
         seen
     };
     // The first screen holds background work too.
     let seen = run(&worker);
-    assert!(seen.recv_timeout(Duration::from_millis(300)).is_err(), "background work ran before the first screen");
+    assert!(
+        seen.recv_timeout(Duration::from_millis(300)).is_err(),
+        "background work ran before the first screen"
+    );
     clock.first_drawn();
-    seen.recv_timeout(Duration::from_millis(300)).expect("the first screen lets background work go");
+    seen.recv_timeout(Duration::from_millis(300))
+        .expect("the first screen lets background work go");
     clock.sent(1, "text");
     let seen = run(&worker);
-    assert!(seen.recv_timeout(Duration::from_millis(300)).is_err(), "background work ran before the edit was drawn");
+    assert!(
+        seen.recv_timeout(Duration::from_millis(300)).is_err(),
+        "background work ran before the edit was drawn"
+    );
     clock.landed(1, Ok(Some(7)));
-    assert!(seen.recv_timeout(Duration::from_millis(300)).is_err(), "background work ran before the edit was drawn");
+    assert!(
+        seen.recv_timeout(Duration::from_millis(300)).is_err(),
+        "background work ran before the edit was drawn"
+    );
     clock.painted(None, false);
-    assert!(crate::view::off::held(&worker), "a frame that shows nothing keeps the hold");
+    assert!(
+        crate::view::off::held(&worker),
+        "a frame that shows nothing keeps the hold"
+    );
     clock.painted(Some(7), false);
-    seen.recv_timeout(Duration::from_millis(300)).expect("the drawn edit lets background work go");
+    seen.recv_timeout(Duration::from_millis(300))
+        .expect("the drawn edit lets background work go");
     // An edit that changes no tile holds nothing back.
     clock.sent(2, "text");
     clock.landed(2, Ok(None));
-    run(&worker).recv_timeout(Duration::from_millis(300)).expect("an unseen edit holds nothing back");
+    run(&worker)
+        .recv_timeout(Duration::from_millis(300))
+        .expect("an unseen edit holds nothing back");
     // A hidden view's edits never draw.
     clock.sent(3, "text");
     clock.hidden();
-    run(&worker).recv_timeout(Duration::from_millis(300)).expect("a hidden view holds nothing back");
+    run(&worker)
+        .recv_timeout(Duration::from_millis(300))
+        .expect("a hidden view holds nothing back");
 }
 
 /// An edit that never draws holds background work one second.
@@ -229,7 +306,10 @@ fn an_edit_holds_background_work_one_second_at_most() {
     let began = Instant::now();
     futures::executor::block_on(crate::behind(&worker, |_| ()));
     let waited = began.elapsed();
-    assert!(waited >= Duration::from_millis(900) && waited < Duration::from_secs(3), "waited {waited:?}");
+    assert!(
+        waited >= Duration::from_millis(900) && waited < Duration::from_secs(3),
+        "waited {waited:?}"
+    );
 }
 
 /// A stuck edit costs later requests one second in all.
@@ -248,7 +328,10 @@ fn a_stuck_edit_holds_later_requests_one_second_in_all() {
         futures::executor::block_on(crate::behind(&worker, |_| ()));
     }
     let waited = began.elapsed();
-    assert!(waited >= Duration::from_millis(900) && waited < Duration::from_millis(1800), "three requests waited {waited:?}");
+    assert!(
+        waited >= Duration::from_millis(900) && waited < Duration::from_millis(1800),
+        "three requests waited {waited:?}"
+    );
 }
 
 /// A measurement more than a proof: timing varies by machine.
@@ -264,7 +347,11 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let point = crate::file_url(&dir.path().join("point.pptx"));
     // The other tab: a deck slow to snapshot.
-    let (deck, whole) = crate::client::tests::snapshot::slow_deck(&mut worker.lock().expect("the worker lock"), dir.path(), &point);
+    let (deck, whole) = crate::client::tests::snapshot::slow_deck(
+        &mut worker.lock().expect("the worker lock"),
+        dir.path(),
+        &point,
+    );
     let (taken, held) = channel();
     let snapshot = {
         let (worker, point) = (Arc::clone(&worker), point.clone());
@@ -284,13 +371,26 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
             view.request_tile((0, 0));
         })
     });
-    assert!(until(&cx, || cx.update(|app| view.read(app).tiles.contains_key(&(0, 0)))), "the tile never landed");
+    assert!(
+        until(&cx, || cx
+            .update(|app| view.read(app).tiles.contains_key(&(0, 0)))),
+        "the tile never landed"
+    );
     let waited = began.elapsed();
     let stopped = snapshot.join().expect("the snapshot thread");
-    eprintln!("a tile {:?} into a {whole:?} snapshot waited {waited:?}", whole / 4);
+    eprintln!(
+        "a tile {:?} into a {whole:?} snapshot waited {waited:?}",
+        whole / 4
+    );
     // Unstopped, it would wait three quarters of `whole`.
-    assert!(waited < whole / 2, "the tile waited {waited:?} behind a {whole:?} snapshot");
-    assert_eq!(stopped.expect_err("the tile stopped the snapshot").kind(), ErrorKind::Interrupted);
+    assert!(
+        waited < whole / 2,
+        "the tile waited {waited:?} behind a {whole:?} snapshot"
+    );
+    assert_eq!(
+        stopped.expect_err("the tile stopped the snapshot").kind(),
+        ErrorKind::Interrupted
+    );
 }
 
 /// Background work waits while a front waits.
@@ -313,11 +413,19 @@ fn background_work_waits_while_a_front_waits() {
     let (ran, seen) = channel();
     let background = {
         let worker = Arc::clone(&worker);
-        std::thread::spawn(move || futures::executor::block_on(crate::behind(&worker, |_| ran.send(()).expect("the test waits"))))
+        std::thread::spawn(move || {
+            futures::executor::block_on(crate::behind(&worker, |_| {
+                ran.send(()).expect("the test waits")
+            }))
+        })
     };
-    assert!(seen.recv_timeout(Duration::from_millis(300)).is_err(), "background work ran past a waiting front");
+    assert!(
+        seen.recv_timeout(Duration::from_millis(300)).is_err(),
+        "background work ran past a waiting front"
+    );
     release.send(()).expect("the front goes");
-    seen.recv_timeout(Duration::from_secs(2)).expect("background work goes after the front");
+    seen.recv_timeout(Duration::from_secs(2))
+        .expect("background work goes after the front");
     front.join().expect("the front lands");
     background.join().expect("the background lands");
 }

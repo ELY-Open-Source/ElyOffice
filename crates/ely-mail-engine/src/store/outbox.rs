@@ -464,7 +464,9 @@ fn queued(row: &Row) -> rusqlite::Result<Result<Queued>> {
             unsent: serde_json::from_str(&body)?,
             queued,
             tried,
-            error: error.map(|error| serde_json::from_str(&error)).transpose()?,
+            error: error
+                .map(|error| serde_json::from_str(&error))
+                .transpose()?,
         })
     })())
 }

@@ -13,18 +13,18 @@ mod cell;
 mod kinds;
 mod painted;
 mod parse;
-mod text;
 #[cfg(test)]
 mod tests;
-pub use text::TextAnchors;
-pub use painted::{blind, painted, shown};
+mod text;
 pub use cell::{Cell, Function, Mark, Request, offered};
 use cell::{functions_of, marks_of, request_of, usage_of};
+pub use painted::{blind, painted, shown};
 pub use parse::A11y;
 use parse::{
-    Dialog, Unreadable, a11y_update, dialog_of, fonts_of, formula_text, found_of, rect_of,
-    replaced_of, result_of, state_of, tabs_of, link_of,
+    Dialog, Unreadable, a11y_update, dialog_of, fonts_of, formula_text, found_of, link_of, rect_of,
+    replaced_of, result_of, state_of, tabs_of,
 };
+pub use text::TextAnchors;
 
 use kinds::*;
 
@@ -130,7 +130,6 @@ fn signal() -> &'static Condvar {
     SIGNAL.get_or_init(Condvar::new)
 }
 
-
 unsafe extern "C" fn on_event(kind: i32, payload: *const c_char, data: *mut c_void) {
     if !KINDS.contains(&kind) || data.is_null() {
         return;
@@ -145,7 +144,9 @@ unsafe extern "C" fn on_event(kind: i32, payload: *const c_char, data: *mut c_vo
     };
     let close = {
         let mut slots = slots().lock().expect("the events lock");
-        let Some(slot) = slots.get_mut(&id) else { return };
+        let Some(slot) = slots.get_mut(&id) else {
+            return;
+        };
         let close = record(slot, kind, &text);
         slot.batch.seq += 1;
         close
@@ -216,7 +217,10 @@ fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
                 .push(format!("an unreadable search result: {text}")),
         },
         MENU => batch.menu = Some(text.to_string()),
-        TABLE => crate::table::read(text).map_or_else(|fault| batch.faults.push(fault), |table| batch.table = table),
+        TABLE => crate::table::read(text).map_or_else(
+            |fault| batch.faults.push(fault),
+            |table| batch.table = table,
+        ),
         CELL_CURSOR => batch.cell.cursor = rect_in(batch, "cell cursor", text),
         CELL_FORMULA => batch.cell.formula = text.to_string(),
         CELL_ADDRESS => batch.cell.address = text.to_string(),
@@ -260,13 +264,19 @@ fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
             batch.a11y.text = formula_text(text).expect("checked above");
         }
         WINDOW | JSDIALOG => match dialog_of(kind == JSDIALOG, text)? {
-            Dialog::Titled { window, title } => { slot.titles.insert(window, title); }
+            Dialog::Titled { window, title } => {
+                slot.titles.insert(window, title);
+            }
             Dialog::Gone { window } if slot.closed.contains(&window) => {
                 log::info!("lok: kernel dialog {window} ended");
                 batch.dismissed += 1;
             }
             Dialog::Gone { .. } => {}
-            Dialog::Opened { window, title, body } => {
+            Dialog::Opened {
+                window,
+                title,
+                body,
+            } => {
                 if !slot.closed.insert(window) {
                     return None;
                 }
@@ -326,18 +336,28 @@ pub fn heard(id: u64) -> u64 {
 pub fn picked(id: u64) -> bool {
     batch(id, |batch| {
         batch.is_some_and(|batch| {
-            batch.graphic.is_some() || !batch.selection.is_empty() || batch.cursor_visible && batch.cursor.is_some()
+            batch.graphic.is_some()
+                || !batch.selection.is_empty()
+                || batch.cursor_visible && batch.cursor.is_some()
         })
     })
 }
 
 /// Whether `id` has an object selected.
 pub fn graphic(id: u64) -> bool {
-    batch(id, |batch| batch.is_some_and(|batch| batch.graphic.is_some()))
+    batch(id, |batch| {
+        batch.is_some_and(|batch| batch.graphic.is_some())
+    })
 }
 
 fn batch<T>(id: u64, read: impl FnOnce(Option<&Events>) -> T) -> T {
-    read(slots().lock().expect("the events lock").get(&id).map(|slot| &slot.batch))
+    read(
+        slots()
+            .lock()
+            .expect("the events lock")
+            .get(&id)
+            .map(|slot| &slot.batch),
+    )
 }
 
 /// Blocks until documents have unpushed events.
@@ -370,7 +390,12 @@ pub fn clear_result(id: u64) {
 
 /// The completion the last dispatch reported.
 pub fn take_result(id: u64) -> Option<(String, bool)> {
-    slots().lock().expect("the events lock").get_mut(&id)?.result.take()
+    slots()
+        .lock()
+        .expect("the events lock")
+        .get_mut(&id)?
+        .result
+        .take()
 }
 
 /// Waits for `uno` to read `want`; returns the last state.
@@ -409,7 +434,11 @@ pub fn wait_cropping(id: u64, timeout: Duration) -> bool {
 
 /// The client zoom last set on `id`, in tile units.
 pub fn zoom(id: u64) -> (i32, i32) {
-    slots().lock().expect("the events lock").get(&id).map_or((0, 0), |slot| slot.zoom)
+    slots()
+        .lock()
+        .expect("the events lock")
+        .get(&id)
+        .map_or((0, 0), |slot| slot.zoom)
 }
 
 /// A new client zoom resizes the document unannounced (Calc).

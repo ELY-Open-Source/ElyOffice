@@ -29,7 +29,14 @@ fn unpack_pushed(body: &[u8]) -> io::Result<(u64, Events)> {
         .map(|_| unpack.str())
         .collect::<io::Result<_>>()?;
     let fonts = (0..unpack.u64()?)
-        .map(|_| Ok((unpack.str()?, (0..unpack.u64()?).map(|_| unpack.str()).collect::<io::Result<_>>()?)))
+        .map(|_| {
+            Ok((
+                unpack.str()?,
+                (0..unpack.u64()?)
+                    .map(|_| unpack.str())
+                    .collect::<io::Result<_>>()?,
+            ))
+        })
         .collect::<io::Result<_>>()?;
     let states = (0..unpack.u64()?)
         .map(|_| Ok((unpack.str()?, unpack.str()?)))
@@ -116,9 +123,15 @@ pub(super) fn read_frames(
                 }
                 continue;
             }
-            Ok(None) => io::Error::new(io::ErrorKind::UnexpectedEof, "the lok worker closed its output"),
+            Ok(None) => io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "the lok worker closed its output",
+            ),
             Err(error) => {
-                log::error!("lok: the worker output is unreadable: {}", crate::logged(&error));
+                log::error!(
+                    "lok: the worker output is unreadable: {}",
+                    crate::logged(&error)
+                );
                 error
             }
         };

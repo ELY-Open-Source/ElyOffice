@@ -34,20 +34,27 @@ impl Mail {
                     this.update(cx, |mail, cx| mail.set_paused(false, cx)).ok();
                 });
         }
-        let failed = self.syncs.iter().find_map(|(id, each)| Some((*id, each.failed.as_ref()?)));
+        let failed = self
+            .syncs
+            .iter()
+            .find_map(|(id, each)| Some((*id, each.failed.as_ref()?)));
         if let Some((id, error)) = failed {
             return item
                 .icon(IconName::CloudAlert)
                 .label(text(cx, "mail.status.failed", &[]))
                 .tooltip(text(cx, "mail.sync.failed", &[("error", error)]))
                 .on_click(move |_, _, cx| {
-                    this.update(cx, |mail, cx| mail.open_box(Open::Account(id), cx)).ok();
+                    this.update(cx, |mail, cx| mail.open_box(Open::Account(id), cx))
+                        .ok();
                 });
         }
         if self.syncs.values().any(|each| each.task.is_some()) {
-            return item.icon(IconName::RefreshCw).label(text(cx, "mail.sync.running", &[]));
+            return item
+                .icon(IconName::RefreshCw)
+                .label(text(cx, "mail.sync.running", &[]));
         }
-        item.icon(IconName::CloudCheck).label(text(cx, "mail.status.synced", &[]))
+        item.icon(IconName::CloudCheck)
+            .label(text(cx, "mail.status.synced", &[]))
     }
 
     fn read_only_item(&self, cx: &mut Context<Self>) -> Option<StatusBarItem> {

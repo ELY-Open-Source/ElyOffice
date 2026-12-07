@@ -32,7 +32,10 @@ impl Book {
         let chosen = if save {
             let picked = cx.prompt_for_new_path(&folder, Some("macro.R"));
             cx.background_executor().spawn(async move {
-                picked.await.map_err(io::Error::other)?.map_err(io::Error::other)
+                picked
+                    .await
+                    .map_err(io::Error::other)?
+                    .map_err(io::Error::other)
             })
         } else {
             let picked = cx.prompt_for_paths(PathPromptOptions {
@@ -42,7 +45,10 @@ impl Book {
                 prompt: None,
             });
             cx.background_executor().spawn(async move {
-                let paths = picked.await.map_err(io::Error::other)?.map_err(io::Error::other)?;
+                let paths = picked
+                    .await
+                    .map_err(io::Error::other)?
+                    .map_err(io::Error::other)?;
                 Ok(paths.and_then(|mut paths| paths.pop()))
             })
         };
@@ -58,13 +64,21 @@ impl Book {
                     }
                 })
                 .await;
-            in_window(&this, cx, |book, _, cx| book.r_filed(ask, &text, result, cx))
+            in_window(&this, cx, |book, _, cx| {
+                book.r_filed(ask, &text, result, cx)
+            })
         })
         .detach_and_log_err(cx);
     }
 
     /// Lands request `ask` only in the editor that made it.
-    fn r_filed(&mut self, ask: u64, typed: &str, result: io::Result<Option<String>>, cx: &mut Context<Self>) {
+    fn r_filed(
+        &mut self,
+        ask: u64,
+        typed: &str,
+        result: io::Result<Option<String>>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(Dialog::RMacro(editor)) = &mut self.dialog else {
             return log::info!("table: R file result dropped: the editor closed");
         };
@@ -84,15 +98,23 @@ impl Book {
             Err(error) => Some(super::said(&error, cx)),
         };
         if let Some(note) = note {
-            self.r_note(&format!("
-{note}"), cx);
+            self.r_note(
+                &format!(
+                    "
+{note}"
+                ),
+                cx,
+            );
         }
         cx.notify();
     }
 }
 
 fn file(path: PathBuf, save: bool, text: String) -> io::Result<Option<String>> {
-    if path.extension().is_none_or(|e| !e.eq_ignore_ascii_case("R")) {
+    if path
+        .extension()
+        .is_none_or(|e| !e.eq_ignore_ascii_case("R"))
+    {
         return Err(refused("table.r.not_r_file"));
     }
     if save {
@@ -110,10 +132,17 @@ fn file(path: PathBuf, save: bool, text: String) -> io::Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::{
-        super::{RunRMacro, protocol::{BYTES, refusal}},
+        super::{
+            RunRMacro,
+            protocol::{BYTES, refusal},
+        },
         file,
     };
-    use crate::{book::Book, dialog::Dialog, tests::{book, settle, update}};
+    use crate::{
+        book::Book,
+        dialog::Dialog,
+        tests::{book, settle, update},
+    };
     use ely_office::prelude::*;
     use gpui::{AppContext as _, TestAppContext};
 
@@ -125,11 +154,21 @@ mod tests {
         assert_eq!(refusal(&error), Some("table.r.not_r_file"));
         assert!(!text.exists(), "nothing written");
         let source = dir.path().join("trim.r");
-        assert!(file(source.clone(), true, "x <- 1".into()).expect("saved").is_none());
-        assert_eq!(file(source, false, String::new()).expect("read").as_deref(), Some("x <- 1"));
+        assert!(
+            file(source.clone(), true, "x <- 1".into())
+                .expect("saved")
+                .is_none()
+        );
+        assert_eq!(
+            file(source, false, String::new()).expect("read").as_deref(),
+            Some("x <- 1")
+        );
         let big = dir.path().join("big.R");
         std::fs::write(&big, vec![b'#'; BYTES as usize + 1]).expect("big file");
-        assert_eq!(refusal(&file(big, false, String::new()).expect_err("too big")), Some("table.r.too_big"));
+        assert_eq!(
+            refusal(&file(big, false, String::new()).expect_err("too big")),
+            Some("table.r.too_big")
+        );
     }
 
     /// Endless, yet its size reads as zero.
@@ -158,7 +197,10 @@ mod tests {
         let saved = file(source.clone(), true, "new <- 2".into());
         std::fs::set_permissions(dir.path(), mode(0o755)).expect("unlocked");
         assert!(saved.is_err(), "nothing can be staged");
-        assert_eq!(std::fs::read_to_string(&source).expect("source"), "old <- 1");
+        assert_eq!(
+            std::fs::read_to_string(&source).expect("source"),
+            "old <- 1"
+        );
     }
 
     fn code(cx: &mut TestAppContext, book: &gpui::Entity<Book>) -> String {
@@ -195,7 +237,9 @@ mod tests {
         opened(&mut cx);
         let typed = code(&mut cx, &book);
         let land = |cx: &mut TestAppContext, at: u64, typed: &str, text: &str| {
-            update(cx, &book, |book, cx| book.r_filed(at, typed, Ok(Some(text.into())), cx));
+            update(cx, &book, |book, cx| {
+                book.r_filed(at, typed, Ok(Some(text.into())), cx)
+            });
         };
         // Two opens; the first answers last.
         ask(&mut cx, &book, 1);
@@ -232,24 +276,43 @@ mod tests {
         cx.update(ely_gpui_component::init_for_tests);
         update(&mut cx, &book, |book, cx| book.new_blank(cx));
         settle(&cx, |app| book.read(app).active_tab().is_some());
-        cx.update_window(window.into(), |_, window, app| book.update(app, |book, cx| book.on_r_macro(&RunRMacro, window, cx)))
-            .expect("the window lives");
+        cx.update_window(window.into(), |_, window, app| {
+            book.update(app, |book, cx| book.on_r_macro(&RunRMacro, window, cx))
+        })
+        .expect("the window lives");
         // Warning shown, R started or said why not, consent.
         let state = |cx: &mut TestAppContext| {
             cx.update(|app| match &book.read(app).dialog {
-                Some(Dialog::RMacro(editor)) => (editor.warned, editor.running.is_some() || !editor.output.is_empty(), book.read(app).r_consent),
+                Some(Dialog::RMacro(editor)) => (
+                    editor.warned,
+                    editor.running.is_some() || !editor.output.is_empty(),
+                    book.read(app).r_consent,
+                ),
                 _ => panic!("the R editor is open"),
             })
         };
         let press = |cx: &mut TestAppContext| update(cx, &book, |book, cx| book.execute_r(cx));
-        let answer = |cx: &mut TestAppContext, yes| update(cx, &book, |book, cx| book.answer_r(yes, cx));
+        let answer =
+            |cx: &mut TestAppContext, yes| update(cx, &book, |book, cx| book.answer_r(yes, cx));
         press(&mut cx);
-        assert_eq!(state(&mut cx), (Some(Consent::First), false, Consent::First), "the session's first run asks");
+        assert_eq!(
+            state(&mut cx),
+            (Some(Consent::First), false, Consent::First),
+            "the session's first run asks"
+        );
         answer(&mut cx, false);
-        assert_eq!(state(&mut cx), (None, false, Consent::First), "a no runs nothing and keeps asking");
+        assert_eq!(
+            state(&mut cx),
+            (None, false, Consent::First),
+            "a no runs nothing and keeps asking"
+        );
         press(&mut cx);
         answer(&mut cx, true);
-        assert_eq!(state(&mut cx), (None, true, Consent::Given), "a yes goes on to run");
+        assert_eq!(
+            state(&mut cx),
+            (None, true, Consent::Given),
+            "a yes goes on to run"
+        );
         // A file's code lands: the yes is spent.
         update(&mut cx, &book, |book, _| {
             if let Some(Dialog::RMacro(editor)) = &mut book.dialog {
@@ -259,10 +322,20 @@ mod tests {
         });
         let typed = code(&mut cx, &book);
         ask(&mut cx, &book, 1);
-        update(&mut cx, &book, |book, cx| book.r_filed(1, &typed, Ok(Some("from_a_file <- 1".into())), cx));
+        update(&mut cx, &book, |book, cx| {
+            book.r_filed(1, &typed, Ok(Some("from_a_file <- 1".into())), cx)
+        });
         press(&mut cx);
-        assert_eq!(state(&mut cx), (Some(Consent::File), false, Consent::File), "a file's code asks before it runs");
+        assert_eq!(
+            state(&mut cx),
+            (Some(Consent::File), false, Consent::File),
+            "a file's code asks before it runs"
+        );
         answer(&mut cx, false);
-        assert_eq!(state(&mut cx), (None, false, Consent::File), "and stays unrun after a no");
+        assert_eq!(
+            state(&mut cx),
+            (None, false, Consent::File),
+            "and stays unrun after a no"
+        );
     }
 }

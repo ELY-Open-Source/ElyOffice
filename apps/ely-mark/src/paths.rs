@@ -43,7 +43,12 @@ impl Desk {
     }
 
     fn ask_tab(&mut self, id: u64, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let path = self.core.tabs.iter().find(|tab| tab.id == id).and_then(|tab| tab.session.path());
+        let path = self
+            .core
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)
+            .and_then(|tab| tab.session.path());
         let Some(path) = path.map(PathBuf::from) else {
             return log::info!("mark: tab {id} has no file to copy");
         };

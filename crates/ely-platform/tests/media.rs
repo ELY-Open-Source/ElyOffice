@@ -61,7 +61,10 @@ fn main() {
         let player = Player::open(&path).expect("opens the file");
         pump(&|| player.state() != State::Loading);
         let state = player.state();
-        assert!(matches!(&state, State::Failed(reason) if !reason.is_empty()), "odd {track}: {state:?}");
+        assert!(
+            matches!(&state, State::Failed(reason) if !reason.is_empty()),
+            "odd {track}: {state:?}"
+        );
     }
     println!("media: plays, shows frames, and fails with reasons");
 }

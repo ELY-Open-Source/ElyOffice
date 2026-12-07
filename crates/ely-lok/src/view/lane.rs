@@ -26,7 +26,12 @@ pub(super) struct Job {
 /// What came back from the lane.
 pub(super) enum Landed {
     /// Sequence, edits, send time if switched, outcome.
-    Input(u64, bool, Option<Instant>, (io::Result<Option<Back>>, super::input::Read, Picture)),
+    Input(
+        u64,
+        bool,
+        Option<Instant>,
+        (io::Result<Option<Back>>, super::input::Read, Picture),
+    ),
     Tile(Job, io::Result<Tile>),
     /// Off screen or old by the time its turn came.
     Skipped((i32, i32)),
@@ -66,7 +71,8 @@ fn coalesce(batch: Vec<(u64, Input, Instant)>) -> Vec<(u64, Input, Instant)> {
     for (at, (_, input, _)) in batch.iter().enumerate().rev() {
         if let Some((scale, waits)) = area(input) {
             // A scroll never replaces an area sent at once.
-            keep[at] = !next.is_some_and(|(later, later_waits)| later == scale && (waits || !later_waits));
+            keep[at] =
+                !next.is_some_and(|(later, later_waits)| later == scale && (waits || !later_waits));
             next = Some((scale, waits));
         } else if is_hover(input) {
             // A hover reads the area before it.
@@ -76,7 +82,11 @@ fn coalesce(batch: Vec<(u64, Input, Instant)>) -> Vec<(u64, Input, Instant)> {
             (next, hover) = (None, false);
         }
     }
-    batch.into_iter().zip(keep).filter_map(|(item, kept)| kept.then_some(item)).collect()
+    batch
+        .into_iter()
+        .zip(keep)
+        .filter_map(|(item, kept)| kept.then_some(item))
+        .collect()
 }
 
 /// What the lane does next.
@@ -98,7 +108,11 @@ fn paint(held: &mut Worker, doc: &Doc, job: Job, started: Instant) -> Landed {
     let side = job.geom.tile_pixels();
     let (x, y) = (job.key.0 * TILE_TWIPS, job.key.1 * TILE_TWIPS);
     let tile = doc.paint_tile(held, (x, y, TILE_TWIPS, TILE_TWIPS), (side, side));
-    log::debug!("lok: tile {:?} in {} ms, {waited} waiting for the worker", job.key, started.elapsed().as_millis());
+    log::debug!(
+        "lok: tile {:?} in {} ms, {waited} waiting for the worker",
+        job.key,
+        started.elapsed().as_millis()
+    );
     Landed::Tile(job, tile)
 }
 
@@ -194,10 +208,18 @@ fn slot_turn<S, O>(
 impl Lane {
     /// Queues input `seq`; keys mark the typing time.
     pub(super) fn queue(&mut self, seq: u64, input: Input) {
-        if matches!(input, Input::Key { .. } | Input::Text { .. } | Input::Complete { .. } | Input::Turn { key: Some(_), .. }) {
+        if matches!(
+            input,
+            Input::Key { .. }
+                | Input::Text { .. }
+                | Input::Complete { .. }
+                | Input::Turn { key: Some(_), .. }
+        ) {
             self.typed = Some(self.clock.now());
         }
-        self.inputs.unbounded_send((seq, input, Instant::now())).expect("the input queue lives with the view");
+        self.inputs
+            .unbounded_send((seq, input, Instant::now()))
+            .expect("the input queue lives with the view");
     }
 }
 
@@ -218,7 +240,12 @@ impl LokView {
     }
 
     /// Starts the lane; it ends with the view.
-    pub(super) fn lane((worker, waiter): (Arc<Mutex<Worker>>, Waiter), doc: Doc, wanted: super::reveal::Wanted, cx: &mut Context<Self>) -> Lane {
+    pub(super) fn lane(
+        (worker, waiter): (Arc<Mutex<Worker>>, Waiter),
+        doc: Doc,
+        wanted: super::reveal::Wanted,
+        cx: &mut Context<Self>,
+    ) -> Lane {
         let (inputs, mut input_queue) = mpsc::unbounded::<(u64, Input, Instant)>();
         let (tiles, mut tile_queue) = mpsc::unbounded::<Job>();
         let (landing, mut landed) = mpsc::unbounded::<Landed>();
@@ -308,7 +335,12 @@ impl LokView {
             }
         })
         .detach();
-        Lane { inputs, tiles, clock: cx.background_executor().clone(), typed: None }
+        Lane {
+            inputs,
+            tiles,
+            clock: cx.background_executor().clone(),
+            typed: None,
+        }
     }
 
     pub(super) fn take_landed(&mut self, batch: Vec<Landed>, cx: &mut Context<Self>) {
@@ -326,7 +358,8 @@ impl LokView {
                         (Some((asked, _)), at) if asked > seq => self.passed = at.or(self.passed),
                         // Old part's tiles landed first; time the new one.
                         (Some((_, since)), Some(_)) => {
-                            (self.filling, self.landed, self.switching, self.passed) = (Some(since), false, None, None);
+                            (self.filling, self.landed, self.switching, self.passed) =
+                                (Some(since), false, None, None);
                         }
                         // Stayed: time a displaced switch; a miss times nothing.
                         (Some(_), None) => {
@@ -347,7 +380,8 @@ impl LokView {
                     self.edited += u64::from(edits && !kept);
                     let now = read.map(|(rev, ..)| rev);
                     // Its invalidations and events are still on their way.
-                    let (ahead, heard) = read.map_or((0, 0), |(_, generation, heard)| (generation, heard));
+                    let (ahead, heard) =
+                        read.map_or((0, 0), |(_, generation, heard)| (generation, heard));
                     self.awaited = self.awaited.max(ahead);
                     if heard > self.heard.0 {
                         self.heard.1.push((seq, heard));
@@ -356,7 +390,8 @@ impl LokView {
                     let taken = matches!(outcome, Ok(Some(Back::Completed(true))));
                     // A draft's hints wait for its own report too.
                     let read_back = taken || seq == self.drafting.1;
-                    self.completion.landed(seq, if read_back { now } else { None });
+                    self.completion
+                        .landed(seq, if read_back { now } else { None });
                     if edits {
                         self.clock.landed(seq, picture);
                     }
@@ -375,7 +410,9 @@ impl LokView {
                         }
                         Ok(Some(Back::Shown(_) | Back::Sheet(..) | Back::Completed(_))) => {}
                         Ok(None) => {}
-                        Err(error) if crate::is_nothing(&error) => log::info!("lok: the kernel changed nothing"),
+                        Err(error) if crate::is_nothing(&error) => {
+                            log::info!("lok: the kernel changed nothing")
+                        }
                         Err(error) => {
                             log::error!("lok: input failed ({:?})", error.kind());
                             cx.emit(LokError(error.to_string()));
@@ -383,9 +420,7 @@ impl LokView {
                     }
                     reported = true;
                 }
-                Landed::Tile(job, tile) => {
-                    self.finish_tile(job.key, job.geom, tile, cx)
-                }
+                Landed::Tile(job, tile) => self.finish_tile(job.key, job.geom, tile, cx),
                 Landed::Skipped(key) => {
                     self.fetching.remove(&key);
                 }
@@ -401,7 +436,11 @@ impl LokView {
     pub(super) fn send(&mut self, input: Input) {
         self.see_ants(&input);
         // An edit, key or click lets go of Back's hold.
-        self.holding &= !(input.edits() || matches!(input, Input::Key { .. } | Input::Mouse(crate::Mouse { kind: 0, .. })));
+        self.holding &= !(input.edits()
+            || matches!(
+                input,
+                Input::Key { .. } | Input::Mouse(crate::Mouse { kind: 0, .. })
+            ));
         self.sent += 1;
         if input.edits() {
             self.last_edit = self.sent;
@@ -417,11 +456,25 @@ mod tests {
     use crate::Mouse;
 
     fn hover(x: i32) -> Input {
-        Input::Mouse(Mouse { kind: 2, x, y: 0, count: 1, buttons: 0, modifiers: 0 })
+        Input::Mouse(Mouse {
+            kind: 2,
+            x,
+            y: 0,
+            count: 1,
+            buttons: 0,
+            modifiers: 0,
+        })
     }
 
     fn click(kind: i32, x: i32) -> Input {
-        Input::Mouse(Mouse { kind, x, y: 0, count: 1, buttons: 1, modifiers: 0 })
+        Input::Mouse(Mouse {
+            kind,
+            x,
+            y: 0,
+            count: 1,
+            buttons: 1,
+            modifiers: 0,
+        })
     }
 
     fn visible(y: i32) -> Input {
@@ -434,19 +487,49 @@ mod tests {
 
     fn kept(batch: Vec<(u64, Input)>) -> Vec<u64> {
         let now = Instant::now();
-        coalesce(batch.into_iter().map(|(seq, input)| (seq, input, now)).collect()).into_iter().map(|(seq, ..)| seq).collect()
+        coalesce(
+            batch
+                .into_iter()
+                .map(|(seq, input)| (seq, input, now))
+                .collect(),
+        )
+        .into_iter()
+        .map(|(seq, ..)| seq)
+        .collect()
     }
 
     #[test]
     fn every_input_but_a_later_area_keeps_the_area_before_it() {
-        let key = Input::Key { char_code: 0, key_code: 1031 };
-        let batch = vec![(1, scrolled(100)), (2, hover(10)), (3, scrolled(200)), (4, key), (5, scrolled(300)), (6, scrolled(400)), (7, click(0, 50)), (8, Input::Part(1)), (9, hover(20)), (10, hover(30))];
-        assert_eq!(kept(batch), [1, 2, 3, 4, 6, 7, 8, 10], "the hover reads area 1, the key area 3; only 5 and 9 are replaced");
+        let key = Input::Key {
+            char_code: 0,
+            key_code: 1031,
+        };
+        let batch = vec![
+            (1, scrolled(100)),
+            (2, hover(10)),
+            (3, scrolled(200)),
+            (4, key),
+            (5, scrolled(300)),
+            (6, scrolled(400)),
+            (7, click(0, 50)),
+            (8, Input::Part(1)),
+            (9, hover(20)),
+            (10, hover(30)),
+        ];
+        assert_eq!(
+            kept(batch),
+            [1, 2, 3, 4, 6, 7, 8, 10],
+            "the hover reads area 1, the key area 3; only 5 and 9 are replaced"
+        );
     }
 
     #[test]
     fn a_scroll_replaces_only_a_scroll() {
-        assert_eq!(kept(vec![(1, visible(100)), (2, scrolled(200))]), [1, 2], "an area sent at once stays");
+        assert_eq!(
+            kept(vec![(1, visible(100)), (2, scrolled(200))]),
+            [1, 2],
+            "an area sent at once stays"
+        );
         assert_eq!(kept(vec![(1, scrolled(100)), (2, visible(200))]), [2]);
         assert_eq!(kept(vec![(1, visible(100)), (2, visible(200))]), [2]);
     }
@@ -454,7 +537,10 @@ mod tests {
     #[test]
     fn an_area_at_another_scale_is_kept() {
         let zoomed = |scale| Input::Visible((0, 0, 1000, 1000), scale);
-        assert_eq!(kept(vec![(1, zoomed((256, 3840))), (2, zoomed((256, 1920)))]), [1, 2]);
+        assert_eq!(
+            kept(vec![(1, zoomed((256, 3840))), (2, zoomed((256, 1920)))]),
+            [1, 2]
+        );
     }
 
     #[test]
@@ -464,8 +550,18 @@ mod tests {
         let now = Instant::now();
         let mut slot = Some((1, scrolled(100), now));
         // Zoom and tile arrived while waiting for lock.
-        in_tx.unbounded_send((2, Input::Visible((0, 0, 1000, 1000), (256, 1920)), now)).expect("sends");
-        tile_tx.unbounded_send(Job { key: (0, 0), geom: Geom { zoom: 2.0, dpi: 1.0 } }).expect("sends");
+        in_tx
+            .unbounded_send((2, Input::Visible((0, 0, 1000, 1000), (256, 1920)), now))
+            .expect("sends");
+        tile_tx
+            .unbounded_send(Job {
+                key: (0, 0),
+                geom: Geom {
+                    zoom: 2.0,
+                    dpi: 1.0,
+                },
+            })
+            .expect("sends");
         let mut order = Vec::new();
         assert!(slot_turn(
             &mut (),
@@ -479,8 +575,15 @@ mod tests {
                 true
             },
         ));
-        assert_eq!(order, ["in:1", "in:2"], "queued inputs run before any new-scale tiles");
-        assert!(tile_rx.try_recv().is_ok(), "the new-scale tile waits for the next turn");
+        assert_eq!(
+            order,
+            ["in:1", "in:2"],
+            "queued inputs run before any new-scale tiles"
+        );
+        assert!(
+            tile_rx.try_recv().is_ok(),
+            "the new-scale tile waits for the next turn"
+        );
         assert!(slot.is_none());
     }
 
@@ -490,7 +593,15 @@ mod tests {
         let (tile_tx, mut tile_rx) = mpsc::unbounded();
         let now = Instant::now();
         let mut slot = Some((1, scrolled(100), now));
-        tile_tx.unbounded_send(Job { key: (0, 0), geom: Geom { zoom: 1.0, dpi: 1.0 } }).expect("sends");
+        tile_tx
+            .unbounded_send(Job {
+                key: (0, 0),
+                geom: Geom {
+                    zoom: 1.0,
+                    dpi: 1.0,
+                },
+            })
+            .expect("sends");
         let landed = std::cell::RefCell::new(Vec::<String>::new());
         let saw_tile_before_scroll = std::cell::Cell::new(false);
         assert!(slot_turn(
@@ -500,7 +611,8 @@ mod tests {
             &mut slot,
             |_, (seq, ..)| {
                 // Tiles must already be delivered before slow sync starts.
-                saw_tile_before_scroll.set(landed.borrow().iter().any(|item| item == "tile:(0, 0)"));
+                saw_tile_before_scroll
+                    .set(landed.borrow().iter().any(|item| item == "tile:(0, 0)"));
                 format!("in:{seq}")
             },
             |_, job| format!("tile:{:?}", job.key),
@@ -510,7 +622,10 @@ mod tests {
             },
         ));
         let _ = in_tx;
-        assert!(saw_tile_before_scroll.get(), "tile was held behind the slow scroll sync");
+        assert!(
+            saw_tile_before_scroll.get(),
+            "tile was held behind the slow scroll sync"
+        );
         assert_eq!(*landed.borrow(), ["tile:(0, 0)", "in:1"]);
     }
 
@@ -520,7 +635,10 @@ mod tests {
         let (tile_tx, mut tile_rx) = mpsc::unbounded();
         let now = Instant::now();
         let mut slot = Some((1, scrolled(100), now));
-        let at = |x, zoom| Job { key: (x, 0), geom: Geom { zoom, dpi: 1.0 } };
+        let at = |x, zoom| Job {
+            key: (x, 0),
+            geom: Geom { zoom, dpi: 1.0 },
+        };
         tile_tx.unbounded_send(at(0, 1.0)).expect("sends");
         tile_tx.unbounded_send(at(1, 1.0)).expect("sends");
         let mut order = Vec::new();
@@ -533,7 +651,9 @@ mod tests {
             |_, job| {
                 // The user zooms while the first tile paints.
                 if job.key == (0, 0) {
-                    in_tx.unbounded_send((2, Input::Visible((0, 0, 1000, 1000), (256, 1920)), now)).expect("sends");
+                    in_tx
+                        .unbounded_send((2, Input::Visible((0, 0, 1000, 1000), (256, 1920)), now))
+                        .expect("sends");
                     tile_tx.unbounded_send(at(2, 2.0)).expect("sends");
                 }
                 format!("tile:{:?}", job.key)
@@ -543,7 +663,11 @@ mod tests {
                 true
             },
         ));
-        assert_eq!(order, ["tile:(0, 0)", "in:1", "in:2"], "the zoom runs before later tiles");
+        assert_eq!(
+            order,
+            ["tile:(0, 0)", "in:1", "in:2"],
+            "the zoom runs before later tiles"
+        );
         assert_eq!(tile_rx.try_recv().expect("waits").key, (1, 0));
     }
 }

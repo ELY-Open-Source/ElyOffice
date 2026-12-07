@@ -12,7 +12,9 @@ const LINE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 /// Columns `cols` of the image's first `rows` rows.
 fn cut(pixels: &[u8], width: usize, cols: std::ops::Range<usize>, rows: usize) -> Vec<u8> {
     (0..rows)
-        .flat_map(|row| pixels[(row * width + cols.start) * 4..(row * width + cols.end) * 4].to_vec())
+        .flat_map(|row| {
+            pixels[(row * width + cols.start) * 4..(row * width + cols.end) * 4].to_vec()
+        })
         .collect()
 }
 
@@ -26,15 +28,31 @@ fn two_tiles_match_one_tile_over_both() {
     let source = dir.path().join("line.fodt");
     write(&source, LINE);
     let doc = worker.load(&crate::file_url(&source)).expect("loads");
-    let wide = doc.paint_tile(&mut worker, (0, 0, 7680, 3840), (512, 256)).expect("the wide tile");
+    let wide = doc
+        .paint_tile(&mut worker, (0, 0, 7680, 3840), (512, 256))
+        .expect("the wide tile");
     for (n, x) in [0, 3840].into_iter().enumerate() {
-        let tile = doc.paint_tile(&mut worker, (x, 0, 3840, 3840), (256, 256)).expect("a tile");
+        let tile = doc
+            .paint_tile(&mut worker, (x, 0, 3840, 3840), (256, 256))
+            .expect("a tile");
         let part = cut(&wide.pixels, 512, n * 256..n * 256 + 256, 256);
-        let inked = part.as_chunks::<4>().0.iter().filter(|px| px[0] < 128).count();
+        let inked = part
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] < 128)
+            .count();
         assert!(inked > 0, "tile {n} holds text");
-        let off = part.iter().zip(&tile.pixels).filter(|(a, b)| a.abs_diff(**b) > 48).count();
+        let off = part
+            .iter()
+            .zip(&tile.pixels)
+            .filter(|(a, b)| a.abs_diff(**b) > 48)
+            .count();
         // Antialiasing may differ; misplaced text differs in thousands.
-        assert!(off < 200, "tile {n} differs from its half of the wide tile in {off} bytes");
+        assert!(
+            off < 200,
+            "tile {n} differs from its half of the wide tile in {off} bytes"
+        );
     }
     worker.close_doc(doc).expect("closes");
 }

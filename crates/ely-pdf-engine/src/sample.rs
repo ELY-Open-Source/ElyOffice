@@ -50,10 +50,16 @@ pub fn pdf_with(pages: &[(f32, f32, &[&str])], marks: &[Mark], extras: &Extras) 
     // Links, then fields, after the outline objects.
     let outline_objs: usize = marks.iter().map(|(_, _, down)| 1 + down.len()).sum();
     let first_extra = 4 + pages.len() * 2 + 1 + outline_objs;
-    let field_ids: Vec<usize> = (0..extras.fields.len()).map(|n| first_extra + extras.links.len() + n).collect();
+    let field_ids: Vec<usize> = (0..extras.fields.len())
+        .map(|n| first_extra + extras.links.len() + n)
+        .collect();
     let mut catalog = String::from("<< /Type /Catalog /Pages 2 0 R /Outlines 3 0 R");
     // The parent field comes last of all.
-    let parent_id = first_extra + extras.links.len() + extras.fields.len() + usize::from(extras.stamp.is_some()) + usize::from(extras.picture);
+    let parent_id = first_extra
+        + extras.links.len()
+        + extras.fields.len()
+        + usize::from(extras.stamp.is_some())
+        + usize::from(extras.picture);
     let bare_id = parent_id + usize::from(extras.parent.is_some());
     let attach_id = bare_id + 2 * usize::from(extras.bare.is_some());
     if !field_ids.is_empty() || extras.bare.is_some() {
@@ -63,12 +69,23 @@ pub fn pdf_with(pages: &[(f32, f32, &[&str])], marks: &[Mark], extras: &Extras) 
         };
         refs.extend(extras.bare.map(|_| format!("{bare_id} 0 R")));
         let font = 4 + pages.len() * 2;
-        let look = extras.look.map_or_else(String::new, |(key, token)| format!(" /DA (/{token} 24 Tf 1 0 0 rg) /DR << /Font << /{key} {font} 0 R >> >>"));
-        let align = extras.align.map_or_else(String::new, |q| format!(" /Q {q}"));
-        catalog.push_str(&format!(" /AcroForm << /Fields [{}]{look}{align} >>", refs.join(" ")));
+        let look = extras.look.map_or_else(String::new, |(key, token)| {
+            format!(" /DA (/{token} 24 Tf 1 0 0 rg) /DR << /Font << /{key} {font} 0 R >> >>")
+        });
+        let align = extras
+            .align
+            .map_or_else(String::new, |q| format!(" /Q {q}"));
+        catalog.push_str(&format!(
+            " /AcroForm << /Fields [{}]{look}{align} >>",
+            refs.join(" ")
+        ));
     }
     if !extras.labels.is_empty() {
-        let nums: Vec<String> = extras.labels.iter().map(|(at, style)| format!("{at} << /S /{style} >>")).collect();
+        let nums: Vec<String> = extras
+            .labels
+            .iter()
+            .map(|(at, style)| format!("{at} << /S /{style} >>"))
+            .collect();
         catalog.push_str(&format!(" /PageLabels << /Nums [{}] >>", nums.join(" ")));
     }
     objs.push(format!("{catalog} >>").into_bytes());
@@ -116,14 +133,25 @@ pub fn pdf_with(pages: &[(f32, f32, &[&str])], marks: &[Mark], extras: &Extras) 
         stream.push_str("ET");
         let font = 4 + pages.len() * 2;
         let (drawn, xobjects) = match n {
-            0 => xobjects(extras, first_extra + extras.links.len() + extras.fields.len()),
+            0 => xobjects(
+                extras,
+                first_extra + extras.links.len() + extras.fields.len(),
+            ),
             _ => (String::new(), String::new()),
         };
         stream.push_str(&drawn);
-        let links = (extras.links.iter().enumerate()).filter(|(_, (from, _))| *from == n).map(|(at, _)| first_extra + at);
-        let fields = (extras.fields.iter().enumerate()).filter(|(_, page)| **page == n).map(|(at, _)| field_ids[at]);
+        let links = (extras.links.iter().enumerate())
+            .filter(|(_, (from, _))| *from == n)
+            .map(|(at, _)| first_extra + at);
+        let fields = (extras.fields.iter().enumerate())
+            .filter(|(_, page)| **page == n)
+            .map(|(at, _)| field_ids[at]);
         let attached = extras.attached.filter(|_| n == 0).map(|_| attach_id);
-        let annots: Vec<String> = links.chain(fields).chain(attached).map(|id| format!("{id} 0 R")).collect();
+        let annots: Vec<String> = links
+            .chain(fields)
+            .chain(attached)
+            .map(|id| format!("{id} 0 R"))
+            .collect();
         objs.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}]{on_page} /Contents {} 0 R /Resources << /Font << /F1 {font} 0 R >>{xobjects} >> /Annots [{}] >>", page_ids[n] + 1, annots.join(" ")).into_bytes());
         objs.push(
             format!(
@@ -174,9 +202,15 @@ pub fn pdf_with(pages: &[(f32, f32, &[&str])], marks: &[Mark], extras: &Extras) 
         objs.push(format!("<< /Type /Annot /Subtype /Link /Rect [72 72 200 100] /Border [0 0 0] /Dest [{} 0 R /Fit] >>", page_ids[*to]).into_bytes());
     }
     for (n, page) in extras.fields.iter().enumerate() {
-        let owner = if extras.loose { String::new() } else { format!(" /P {} 0 R", page_ids[*page]) };
+        let owner = if extras.loose {
+            String::new()
+        } else {
+            format!(" /P {} 0 R", page_ids[*page])
+        };
         let name = extras.prefix.unwrap_or("field");
-        let parent = extras.parent.map_or_else(String::new, |_| format!(" /Parent {parent_id} 0 R"));
+        let parent = extras
+            .parent
+            .map_or_else(String::new, |_| format!(" /Parent {parent_id} 0 R"));
         objs.push(format!("<< /Type /Annot /Subtype /Widget /FT /Tx /T ({name}{n}) /V (value{n}) /Rect [72 120 300 140]{owner}{parent} >>").into_bytes());
     }
     if let Some(text) = extras.stamp {
@@ -196,12 +230,30 @@ pub fn pdf_with(pages: &[(f32, f32, &[&str])], marks: &[Mark], extras: &Extras) 
     }
     if let Some((parent, child)) = extras.bare {
         objs.push(format!("<< /T ({parent}) /Kids [{} 0 R] >>", bare_id + 1).into_bytes());
-        objs.push(format!("<< /T ({child}) /FT /Tx /V (Alice) /Parent {bare_id} 0 R >>").into_bytes());
+        objs.push(
+            format!("<< /T ({child}) /FT /Tx /V (Alice) /Parent {bare_id} 0 R >>").into_bytes(),
+        );
     }
     if let Some((name, bytes)) = extras.attached {
-        objs.push(format!("<< /Type /Annot /Subtype /FileAttachment /Rect [72 72 90 90] /FS {} 0 R >>", attach_id + 1).into_bytes());
-        objs.push(format!("<< /Type /Filespec /F ({name}) /UF ({name}) /EF << /F {} 0 R >> >>", attach_id + 2).into_bytes());
-        let mut file = format!("<< /Type /EmbeddedFile /Length {} >>\nstream\n", bytes.len()).into_bytes();
+        objs.push(
+            format!(
+                "<< /Type /Annot /Subtype /FileAttachment /Rect [72 72 90 90] /FS {} 0 R >>",
+                attach_id + 1
+            )
+            .into_bytes(),
+        );
+        objs.push(
+            format!(
+                "<< /Type /Filespec /F ({name}) /UF ({name}) /EF << /F {} 0 R >> >>",
+                attach_id + 2
+            )
+            .into_bytes(),
+        );
+        let mut file = format!(
+            "<< /Type /EmbeddedFile /Length {} >>\nstream\n",
+            bytes.len()
+        )
+        .into_bytes();
         file.extend_from_slice(bytes);
         file.extend_from_slice(b"\nendstream");
         objs.push(file);
@@ -258,7 +310,13 @@ fn file(objs: &[Vec<u8>]) -> Vec<u8> {
     for offset in offsets {
         body.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
     }
-    body.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    body.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
     body
 }
 
@@ -267,8 +325,13 @@ pub fn one_page(catalog: &str, page: &str, content: &str, objects: &[String]) ->
     let mut objs: Vec<Vec<u8>> = vec![
         format!("<< /Type /Catalog /Pages 2 0 R{catalog} >>").into_bytes(),
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
-        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R{page} >>").into_bytes(),
-        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()).into_bytes(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R{page} >>")
+            .into_bytes(),
+        format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        )
+        .into_bytes(),
     ];
     objs.extend(objects.iter().map(|obj| obj.clone().into_bytes()));
     file(&objs)

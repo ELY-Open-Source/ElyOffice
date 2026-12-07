@@ -101,7 +101,12 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?)),
+            |worker, doc| {
+                Ok((
+                    crate::cells::seen(worker, doc)?,
+                    sheet::selected_range(&worker.values(doc, sheet::SELECTED)?)?,
+                ))
+            },
             move |book, read, window, cx| {
                 let (seen, picked) = match read {
                     Ok(read) => read,
@@ -184,7 +189,12 @@ impl Book {
                     return book.toast(text, Severity::Warning, cx);
                 }
                 book.dialog = None;
-                book.run_read(tab, seen, vec![("names.define", vec![name, range, scope])], cx);
+                book.run_read(
+                    tab,
+                    seen,
+                    vec![("names.define", vec![name, range, scope])],
+                    cx,
+                );
             },
             cx,
         );
@@ -206,7 +216,12 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::names(&worker.values(doc, sheet::NAMES)?)?)),
+            |worker, doc| {
+                Ok((
+                    crate::cells::seen(worker, doc)?,
+                    sheet::names(&worker.values(doc, sheet::NAMES)?)?,
+                ))
+            },
             move |book, read, window, cx| {
                 let (seen, names) = match read {
                     Ok(names) => names,
@@ -273,7 +288,12 @@ impl Book {
                 self.run_in(Some(tab), "cell.goto", &[&name.range], cx);
             }
             NameAct::Remove => {
-                self.run_read(tab, read, vec![("names.remove", vec![name.name.clone(), name.scope.clone()])], cx);
+                self.run_read(
+                    tab,
+                    read,
+                    vec![("names.remove", vec![name.name.clone(), name.scope.clone()])],
+                    cx,
+                );
             }
         }
         cx.notify();

@@ -5,7 +5,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{SaveError, Saved, atomic_capable, resolved, same_file, save_atomic, save_with_backup, with_path};
+use super::{
+    SaveError, Saved, atomic_capable, resolved, same_file, save_atomic, save_with_backup, with_path,
+};
 use crate::{Fingerprint, SaveState, SaveTicket, Session, Stamp};
 
 /// What the disk must still hold before the write.
@@ -43,7 +45,9 @@ fn session_path(session: &Session) -> Result<PathBuf, SaveError> {
 fn current(session: &Session, stamp: Stamp) -> Result<(), SaveError> {
     if session.stamp().generation != stamp.generation {
         log::warn!("files: the session reloaded during the export; nothing is written");
-        return Err(SaveError::Io(io::Error::other("the file reloaded while the save was prepared")));
+        return Err(SaveError::Io(io::Error::other(
+            "the file reloaded while the save was prepared",
+        )));
     }
     Ok(())
 }
@@ -59,7 +63,11 @@ impl Write {
             SaveState::ExternalModified => SaveError::Conflict,
             state => SaveError::Refused(state),
         })?;
-        Ok(Write { ticket: ticket.of(stamp), path, check: Check::Seen(seen) })
+        Ok(Write {
+            ticket: ticket.of(stamp),
+            path,
+            check: Check::Seen(seen),
+        })
     }
 
     /// Save As to `path`; its own file stays checked.
@@ -73,7 +81,11 @@ impl Write {
         };
         let ticket = ticket.map_err(SaveError::Refused)?;
         session.write_to(path);
-        Ok(Write { ticket: ticket.of(stamp), path: path.to_path_buf(), check: Check::Own(own, seen) })
+        Ok(Write {
+            ticket: ticket.of(stamp),
+            path: path.to_path_buf(),
+            check: Check::Own(own, seen),
+        })
     }
 
     /// Keep Mine over a gone file; one made meanwhile conflicts.
@@ -81,7 +93,11 @@ impl Write {
         current(session, stamp)?;
         let path = session_path(session)?;
         let ticket = session.begin_save_overwrite().map_err(SaveError::Refused)?;
-        Ok(Write { ticket: ticket.of(stamp), path, check: Check::Gone })
+        Ok(Write {
+            ticket: ticket.of(stamp),
+            path,
+            check: Check::Gone,
+        })
     }
 
     /// Checks the disk, then writes `bytes`; off the UI thread.
@@ -92,10 +108,17 @@ impl Write {
     /// As `run`, the volume probe handed in (§6.1).
     pub fn run_with(self, bytes: &[u8], probe: impl FnOnce(&Path) -> io::Result<bool>) -> Done {
         let saved = self.write(bytes, probe);
-        Done { ticket: self.ticket, saved }
+        Done {
+            ticket: self.ticket,
+            saved,
+        }
     }
 
-    fn write(&self, bytes: &[u8], probe: impl FnOnce(&Path) -> io::Result<bool>) -> Result<Saved, SaveError> {
+    fn write(
+        &self,
+        bytes: &[u8],
+        probe: impl FnOnce(&Path) -> io::Result<bool>,
+    ) -> Result<Saved, SaveError> {
         let target = resolved(&self.path).map_err(SaveError::Io)?;
         let Check::Gone = self.check else {
             return self.put(&target, None, bytes, probe);
@@ -126,7 +149,9 @@ impl Write {
         let held = match &self.check {
             Check::Gone => claimed.map(|claimed| (target.clone(), claimed)),
             Check::Seen(seen) => seen.map(|seen| (self.path.clone(), seen)),
-            Check::Own(Some(own), Some(seen)) if is_own(own, &target)? => Some((own.clone(), *seen)),
+            Check::Own(Some(own), Some(seen)) if is_own(own, &target)? => {
+                Some((own.clone(), *seen))
+            }
             Check::Own(..) => {
                 log::info!("files: save as {}", target.display());
                 None
@@ -135,7 +160,10 @@ impl Write {
         if let Some((path, seen)) = held
             && Fingerprint::of(&path).map_err(SaveError::Io)? != seen
         {
-            log::warn!("files: save to {} meets an external change", target.display());
+            log::warn!(
+                "files: save to {} meets an external change",
+                target.display()
+            );
             return Err(SaveError::Conflict);
         }
         // An empty claim of ours needs no copy kept.
@@ -151,16 +179,27 @@ impl Write {
         .map_err(SaveError::Io)?;
         // Writes keep `\\?\`; the session shows plain.
         let path = dunce::simplified(&target).to_path_buf();
-        Ok(Saved { path, written, backup })
+        Ok(Saved {
+            path,
+            written,
+            backup,
+        })
     }
 }
 
 /// Takes a gone file's name; every volume honours create-new.
 fn claim(target: &Path) -> Result<Fingerprint, SaveError> {
-    match std::fs::OpenOptions::new().write(true).create_new(true).open(target) {
+    match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)
+    {
         Ok(_) => Fingerprint::of(target).map_err(SaveError::Io),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            log::warn!("files: {} appeared before keep mine wrote", target.display());
+            log::warn!(
+                "files: {} appeared before keep mine wrote",
+                target.display()
+            );
             Err(SaveError::Conflict)
         }
         Err(error) => Err(SaveError::Io(with_path(target, error))),
@@ -170,7 +209,10 @@ fn claim(target: &Path) -> Result<Fingerprint, SaveError> {
 /// Whether Save As writes over the session's own file.
 fn is_own(own: &Path, target: &Path) -> Result<bool, SaveError> {
     // A file moved or deleted outside is written anew.
-    match own.try_exists().map_err(|error| SaveError::Io(with_path(own, error)))? {
+    match own
+        .try_exists()
+        .map_err(|error| SaveError::Io(with_path(own, error)))?
+    {
         true => same_file(own, target).map_err(SaveError::Io),
         false => Ok(false),
     }
@@ -181,9 +223,14 @@ impl Done {
     pub fn land(self, session: &mut Session) -> Result<Saved, SaveError> {
         match self.saved {
             Ok(saved) => {
-                session.finish_save(self.ticket, saved.path.clone(), saved.written).map_err(|_| {
-                    SaveError::Io(io::Error::new(io::ErrorKind::InvalidData, "stale save ticket"))
-                })?;
+                session
+                    .finish_save(self.ticket, saved.path.clone(), saved.written)
+                    .map_err(|_| {
+                        SaveError::Io(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "stale save ticket",
+                        ))
+                    })?;
                 Ok(saved)
             }
             Err(SaveError::Conflict) => {
@@ -205,10 +252,18 @@ impl Done {
 /// A save begun, written and landed at once.
 #[cfg(test)]
 pub(crate) fn save(session: &mut Session, bytes: &[u8]) -> Result<Saved, SaveError> {
-    Write::save(session.stamp(), session)?.run(bytes).land(session)
+    Write::save(session.stamp(), session)?
+        .run(bytes)
+        .land(session)
 }
 
 #[cfg(test)]
-pub(crate) fn save_as(session: &mut Session, path: &Path, bytes: &[u8]) -> Result<Saved, SaveError> {
-    Write::save_as(session.stamp(), session, path)?.run(bytes).land(session)
+pub(crate) fn save_as(
+    session: &mut Session,
+    path: &Path,
+    bytes: &[u8],
+) -> Result<Saved, SaveError> {
+    Write::save_as(session.stamp(), session, path)?
+        .run(bytes)
+        .land(session)
 }

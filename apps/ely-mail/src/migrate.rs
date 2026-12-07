@@ -10,8 +10,8 @@ use ely_gpui_component::{
 };
 use ely_mail_engine::{AccountId, Error, MailboxId, MessageId};
 use gpui::{
-    AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions,
-    SharedString, Window, div,
+    AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
+    ParentElement as _, PathPromptOptions, SharedString, Window, div,
 };
 
 use crate::{
@@ -45,8 +45,16 @@ pub(crate) fn file_stem(words: Option<&str>, fallback: &str) -> String {
         .take(80)
         .collect();
     let cleaned = cleaned.trim().trim_end_matches('.');
-    let base = cleaned.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
-    let numbered = matches!(base.as_bytes(), [b'C', b'O', b'M', b'1'..=b'9'] | [b'L', b'P', b'T', b'1'..=b'9']);
+    let base = cleaned
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
+    let numbered = matches!(
+        base.as_bytes(),
+        [b'C', b'O', b'M', b'1'..=b'9'] | [b'L', b'P', b'T', b'1'..=b'9']
+    );
     let device = numbered || ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str());
     match (cleaned.is_empty(), device) {
         (true, _) => fallback.to_owned(),
@@ -90,7 +98,9 @@ impl Mail {
             };
             let name = file_name(subject.as_deref(), "message", "eml");
             mail.save_new(name, "mail.eml.unsaved", cx, move |path| {
-                ely_files::export(path, None, &bytes, 0).map(|_| 0).map_err(|err| err.to_string())
+                ely_files::export(path, None, &bytes, 0)
+                    .map(|_| 0)
+                    .map_err(|err| err.to_string())
             });
         });
     }
@@ -122,7 +132,12 @@ impl Mail {
                     mail.saved_file(path, cx);
                     if left > 0 {
                         let n = left as u64;
-                        let words = ely_ui::i18n::counted(cx, "mail.mbox.partial", n, &[("n", &n.to_string())]);
+                        let words = ely_ui::i18n::counted(
+                            cx,
+                            "mail.mbox.partial",
+                            n,
+                            &[("n", &n.to_string())],
+                        );
                         mail.toast(words, Severity::Warning, cx);
                     }
                 }
@@ -134,7 +149,12 @@ impl Mail {
     }
 
     pub fn pick_mbox(&mut self, account: AccountId, cx: &mut Context<Self>) {
-        let options = PathPromptOptions { files: true, directories: false, multiple: false, prompt: None };
+        let options = PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        };
         let picked = cx.prompt_for_paths(options);
         cx.spawn(async move |this, cx| {
             let path = match picked.await {
@@ -143,25 +163,36 @@ impl Mail {
                 Ok(Err(error)) => return log::error!("mail: the import panel failed: {error}"),
                 Err(error) => return log::error!("mail: the import panel went away: {error}"),
             };
-            this.update(cx, |mail, cx| mail.import_mbox(account, path, cx)).ok();
+            this.update(cx, |mail, cx| mail.import_mbox(account, path, cx))
+                .ok();
         })
         .detach();
     }
 
     /// A new folder named for the file; never a server.
     pub fn import_mbox(&mut self, account: AccountId, path: PathBuf, cx: &mut Context<Self>) {
-        let name = path.file_stem().map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
-        self.toast(text(cx, "mail.mbox.importing", &[("name", &name)]), Severity::Info, cx);
+        let name = path
+            .file_stem()
+            .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+        self.toast(
+            text(cx, "mail.mbox.importing", &[("name", &name)]),
+            Severity::Info,
+            cx,
+        );
         let shown = name.clone();
         let work = move |store: &mut ely_mail_engine::Store| {
-            let file = File::open(&path).map_err(|err| Error::Store(format!("{}: {err}", path.display())))?;
+            let file = File::open(&path)
+                .map_err(|err| Error::Store(format!("{}: {err}", path.display())))?;
             store.import_mbox(account, &name, BufReader::new(file))
         };
         self.with_store(cx, work, move |mail, done, cx| match done {
             Ok(unpacked) => {
                 let n = unpacked.messages as u64;
                 let args = [("n", n.to_string()), ("name", shown)];
-                let args: Vec<(&str, &str)> = args.iter().map(|(key, value)| (*key, value.as_str())).collect();
+                let args: Vec<(&str, &str)> = args
+                    .iter()
+                    .map(|(key, value)| (*key, value.as_str()))
+                    .collect();
                 let words = ely_ui::i18n::counted(cx, "mail.mbox.imported", n, &args);
                 mail.toast(words, Severity::Success, cx);
                 mail.read_synced(account, cx);
@@ -172,7 +203,11 @@ impl Mail {
 
     pub fn export_mbox(&mut self, mailbox: MailboxId, name: &str, cx: &mut Context<Self>) {
         let Ok(store) = self.store.clone() else {
-            return self.failed("mail.mbox.unexported", &ely_ui::i18n::text(cx, "error.no_store", &[]), cx);
+            return self.failed(
+                "mail.mbox.unexported",
+                &ely_ui::i18n::text(cx, "error.no_store", &[]),
+                cx,
+            );
         };
         let file = file_name(Some(name), "mail", "mbox");
         self.save_new(file, "mail.mbox.unexported", cx, move |path| {
@@ -183,21 +218,35 @@ impl Mail {
         });
     }
 
-    pub fn ask_remove_imported(&mut self, account: AccountId, mailbox: MailboxId, name: SharedString, cx: &mut Context<Self>) {
-        self.unimporting = Some(Unimporting { account, mailbox, name });
+    pub fn ask_remove_imported(
+        &mut self,
+        account: AccountId,
+        mailbox: MailboxId,
+        name: SharedString,
+        cx: &mut Context<Self>,
+    ) {
+        self.unimporting = Some(Unimporting {
+            account,
+            mailbox,
+            name,
+        });
         cx.notify();
     }
 
     fn remove_imported(&mut self, gone: Unimporting, cx: &mut Context<Self>) {
-        self.with_store(cx, move |store| store.remove_imported(gone.mailbox), move |mail, done, cx| match done {
-            Ok(()) => {
-                if mail.open == Open::Mailbox(gone.account, gone.mailbox) {
-                    mail.open_box(Open::Inboxes, cx);
+        self.with_store(
+            cx,
+            move |store| store.remove_imported(gone.mailbox),
+            move |mail, done, cx| match done {
+                Ok(()) => {
+                    if mail.open == Open::Mailbox(gone.account, gone.mailbox) {
+                        mail.open_box(Open::Inboxes, cx);
+                    }
+                    mail.read_synced(gone.account, cx);
                 }
-                mail.read_synced(gone.account, cx);
-            }
-            Err(error) => mail.failed("mail.mbox.unremoved", &error, cx),
-        });
+                Err(error) => mail.failed("mail.mbox.unremoved", &error, cx),
+            },
+        );
     }
 
     pub fn unimport_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -224,7 +273,8 @@ impl Mail {
         .destructive()
         .on_confirm(move |_, cx| {
             let gone = gone.clone();
-            this.update(cx, |mail, cx| mail.remove_imported(gone, cx)).ok();
+            this.update(cx, |mail, cx| mail.remove_imported(gone, cx))
+                .ok();
         });
         Some(dialog.into_any_element())
     }
@@ -238,6 +288,9 @@ impl Mail {
             .on_click(move |_, _, cx| {
                 this.update(cx, |mail, cx| mail.pick_mbox(account, cx)).ok();
             });
-        div().debug_selector(|| "mail-mbox-import".into()).child(button).into_any_element()
+        div()
+            .debug_selector(|| "mail-mbox-import".into())
+            .child(button)
+            .into_any_element()
     }
 }

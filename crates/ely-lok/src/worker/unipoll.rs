@@ -82,7 +82,9 @@ extern "C" fn poll(_: *mut c_void, timeout_us: i32) -> i32 {
     let notes = &NOTES.get().expect("the loop is served").1;
     let notes = notes.lock().expect("the notes lock");
     let note = match timeout_us {
-        0 => notes.try_recv().map_err(|error| error == TryRecvError::Disconnected),
+        0 => notes
+            .try_recv()
+            .map_err(|error| error == TryRecvError::Disconnected),
         wait if wait < 0 => notes.recv().map_err(|_| true),
         wait => notes
             .recv_timeout(Duration::from_micros(wait as u64))
