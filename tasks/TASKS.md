@@ -2588,6 +2588,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-3
   - dev-3 回报 BLOCKED（第一次，无提交）：组件库 a1de65b 写死 `gpui-pre` 等 =0.3.15，且 0.3.16 把 `App::open_window` 改成异步（组件库 20 处、本仓库 20 处调用要改）；Windows 渲染器拆出新 crate `gpui-pre-d3d11`（换入的 crate 由四个变五个）；23 个补丁在草稿里都已移到 0.3.16（15 个原样、2 个自动合并、6 个重做，无一可删）。lead 判根因：依赖顺序，组件库须先行；改为依赖 R28.29，做完再续。本条与 R28.29 不挡 0.1.21，冻结时未完即搬入下一节
   - 2026-12-07 ELYTerminal 的 lead 会话来信（称奉所有者之命）：ely-gpui-pre 的 0.3.16 分支已推，头 e1251682（底 c8edea1 为 crates.io 原版；其上 65 个提交照搬、9 个重做），需组件库钉 0.3.16 的 rev（其 `gpui-0.3.16` 分支 4683da6）。当时只在 Windows 上建过，Mac、Omarchy 的构建、测试与审查未完。本条做法随 R28.37 改定：四条 `[patch.crates-io]` 换成该分支的同一 rev，不再经 vendor 与补丁。缺两条本方补丁：0007（macOS AccessKit，用对方的写法，R28.37 已接受）；0015（Basic Render Driver 即软件渲染）被丢，其代码去了第五个 crate gpui-pre-d3d11——“软件渲染时减少动效”的常设决定靠它，已回信要求带上并给新 rev。等：R28.29、对方的最终 rev（含 0015）
+  - 并入 R28.37（用户定 0.1.21 直接上 0.3.16），不单独派发；R28.37 `[x]` 时本条同记 `[x]`
 - [>] R28.29 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三处 pin、它自己换入的 gpui 两个包、`open_window` 异步化的 20 处调用；在组件库仓库里做，推分支并开 PR，经 reviewer 审后合入其 main
   - 完成标准：组件库 PR 已合并，其 main 头在 0.3.16 上 `cargo check --workspace --all-targets` 与 `cargo test --workspace` 通过（回报附输出与 PR 链接、合入的提交）
   - 依赖：无。文件：组件库仓库（克隆放在 dev 的 worktree 的 `.work/` 下，不动本机并列的那份检出）
@@ -2638,6 +2639,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 核对（分支头 6c758fbc，本方 main 6eeba8dd）：首个提交与本方 vendor 的原版逐文件相同。gpui-pre 36/36（分支头与本方全同）、gpui-pre-linux 13/13、gpui-pre-windows 23 段含 22、改写 1（`events.rs` 的 `handle_mouse_move_msg`：保留 `!entering`，比较对象由 `mouse_position` 换成离开即清的 `last_move`，行为应同）、gpui-pre-macos 17 段含 8、改写 9（全是 AccessKit：本方的视图 ivar 加 `Adapter` 被换成 zed#65186 的做法，状态放进 `MacWindowState`；窗口锁被占时查询退回 NSView 默认答案，重入的更新丢弃并记错误而不 panic，无二次初始化断言，随 `MacWindow::drop` 释放）。照用户的话停下未切换，已报用户定：接受改写，或把本方的写法放回该分支。用户同日定：接受改写；dev-5 接着切换，Mac 上加验无障碍（锁被占时的默认答案、重入不 panic、关窗口不崩）
   - dev-5 问两件，lead 定（不问用户，取推荐项，用户可否决）：一，`scripts/vendor-gpui.sh`（已移除）与 `patches/gpui` 随 vendor 的 gpui 一并删，本文件的引用由 lead 标注；二，`tests/scripts/vendor-tests.sh` 里跑各端 gpui-pre 测试的三行与“零个 gpui 测试即失败”一并去掉——这是删检查，照规则该由人定；因 vendor 下已无 gpui、用户定 gpui 的修复只在 ely-gpui-pre 做，判为不再适用而删。缺口：ely-gpui-pre 的 0.3.15 分支没有 CI，gpui 自己的测试此后无处自动跑，已报用户
   - 分支头前移到 e6ae09bc（多 fc07c6bb、e6ae09bc，只动 gpui-pre-windows 的 `events.rs`，缩放变化后的 still-move）：dev-5 改用新 rev，三机 verify 以新 rev 重跑；此后再动不追
+  - 用户 2026-12-07 再定：0.1.21 直接上 0.3.16（0015 对方已在补）。本条改道：来源取 ely-gpui-pre 的 0.3.16 分支（当时头 63253805，仍在动），R28.28 并入本条由 dev-5 一并做（版本要求、`open_window` 等 API 适配、各处版本行）；组件库 rev 暂用其 PR 29 的头 4683da64，合入其 main 后换最终 rev。0.3.15 的三机 verify 停掉。若仓库带第五个 crate gpui-pre-d3d11，则五条同一 rev。依赖改为：R28.29、对方含 0015 的最终 rev
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
