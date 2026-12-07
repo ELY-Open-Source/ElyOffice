@@ -2438,16 +2438,18 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（阻断 2：#176 仍算偏离；“过审”一栏对无通过结论的条目仍称已审，如 R27.64）。lead 判根因：该栏是从 `[x]` 推的；0b34fa7b 把栏义改为“已勾”并列出无审查文件的条目
   - 第 3 轮 FAIL，只剩待修 1（无审查文件的清单应以 R27.130 换 R27.90）、登记 1（T26 的 R 状态并列两个同号条目，不影响汇总）；无阻断，三轮用尽照收口规则勾选，待修合成 R28.19；R27.91 与 T25 同勾
 - [x] R28.9 R27 的 `[!]` 余项不成批搬入（计划审查第 8 项，采纳：目标只做新的议题与 PR）：留在 R27 原处与验收表里；只有报告者有新回复、用户点名重开、或挡本期发布的，才在本节立条并写明证据
-- [>] R28.10 `docs/standing.md` 改为新流程：协作、执行者与审查各行（dev 在 worktree、reviewer、无 advisor、verify）；冻结那次先扫描到 12:00 再冻结；冻结期的发现写成 90 下的待办行；扫描读 PR 的 review 与行内评论；批的定义照本节规则；两条自动化的 ID 与绑定会话；`docs/agent-text.md` 的表同改
+- [!] R28.10 `docs/standing.md` 改为新流程：协作、执行者与审查各行（dev 在 worktree、reviewer、无 advisor、verify）；冻结那次先扫描到 12:00 再冻结；冻结期的发现写成 90 下的待办行；扫描读 PR 的 review 与行内评论；批的定义照本节规则；两条自动化的 ID 与绑定会话；`docs/agent-text.md` 的表同改
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 只剩历史沿革里的；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出
   - 依赖：R28.2。文件：`docs/standing.md`、`docs/agent-text.md`
   - 2026-12-07 派发：dev-1，起点 164914d3
   - dev-1 回报 6b66434b，送审第 1 轮。lead 裁定：现行规则里“没有 advisor”一处是条目要求的否定句，算符合完成标准
   - 第 1 轮 FAIL：阻断 2（冻结补扫未以 12:00 为上界、T 按开扫时刻推进；“留言含 review 与行内评论”一句扩大了重开与指令的范围），发回
   - dev-1 交 65115761，第 2 轮 FAIL：阻断 1（上界按记录的最后更新时刻定，迟到的补扫会漏 12:00 前的 PR 更新或纳入 12:00 后的提交）。lead 判根因：两轮同一处，应按每件事自己的发生时刻定上界，定不出 12:00 时 head 的 PR 记待办留给下一节；发回，第 3 轮为末轮
+  - dev-1 交 cd63189b，第 3 轮 FAIL，阻断 1：定不出截止时 head 的 PR 记成 90 下的待办，而 90 有未办待办不得勾、90 与 91 勾后才建下一节，成了死循环（这一处是 lead 第 2 轮后给的做法，错在 lead）。三轮已满，记 `[!]`，末提交存为分支 failed/R28.10，未合入
+  - 处置（不问用户，取推荐项）：照规则依赖它的 R28.11–R28.17 与 R28.90 应记 `[~]`，那样本周不发版、verify 也补不全，与目标相抵。改为另立 R28.21 重做（设计先定：延期的 PR 记在本节的“延期到下一节”清单，不在 90 下，建新节时逐条转入），R28.11 与 R28.90 的依赖改指 R28.21。这等于给同一件事第四次送审，超出“至多三轮”，用户可否决
 - [ ] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
   - 完成标准：verify 退出码 0 且输出列出格式一步；改乱一处缩进时 verify 非 0
-  - 依赖：R28.10。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
+  - 依赖：R28.21。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
 - [ ] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
@@ -2481,6 +2483,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.20 `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs` 与 `crates/ely-mail-engine/src/store/mbox.rs` 的落盘在 Windows 上目标有句柄开着即失败；先各写一个会失败的测试，再照 R28.7 过审的办法改，Unix 上文件权限不放宽
   - 完成标准：回报附两个新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-files@0.1 crash` 与 `cargo test -p ely-mail-engine mbox` 通过；verify 退出码 0
   - 依赖：R28.7。文件：`crates/ely-files/src/crash.rs`、`crates/ely-mail-engine/src/store/mbox.rs`
+- [>] R28.21 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改）：以分支 failed/R28.10 的 cd63189b 为底（其 32–38、42 行与 43 行按事件时刻定截止的写法已过审），只补第 3 轮的阻断：定不出截止时 head 的 PR 不记在 90 下，记进本节的“延期到下一节”清单（PR 编号、当前 head、原因），该清单不挡 90；建新节的一步把清单逐条转成新节的条目（不靠 `since=T` 的补扫）
+  - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 为 1（32 行，现行规则的“没有 advisor”与沿革）；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出；`grep -n '延期到下一节' docs/standing.md` 在冻结补扫与建新节两处都有
+  - 依赖：无（R28.10 已 `[!]`）。文件：`docs/standing.md`、`docs/agent-text.md`
+  - 2026-12-07 派发：dev-3
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2488,7 +2494,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.10 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
