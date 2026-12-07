@@ -2460,6 +2460,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 回报 BLOCKED（第一次）：main 从未过 rustfmt，`cargo fmt` 会改 1242 个文件（约多 6 万行，只是排版），其中 99 个在 R28.6 在改的目录里；格式化后 `apps/ely-doc/src/props/builtin.rs` 与 `crates/ely-lok/src/view/tests/reveal.rs` 超 1000 行；没有哪组 rustfmt 设置贴合现有排版
   - 处置（不问用户，取推荐项）：全仓按 rustfmt 默认值格式化一次，不加配置文件。分两段：先拆那两个文件（不带格式化，送审）；R28.6 合入后再做只含格式化的提交与加检查的提交。后果：此后所有开着的分支与 PR（含 #182）都会在所动文件上冲突，各自重跑 `cargo fmt` 再合
   - dev-1 第一段 1ab83b71：两个文件已拆（表行与测试逐字节搬动，带内核的 view 测试 114 过），未带格式化；等 R28.6 合入后做第二段，三个提交一并送审（拆分的提交单独可审）
+  - dev-1 交 5da8fcf8（格式化提交 fd07af2b：1245 文件，须跑两遍 `cargo fmt` 才稳定；verify 首步为 format，改乱缩进即败），送审第 1 轮。登记（改动之前就有）：不给引擎时 187 个测试 panic 而不是打 SKIP（ely-pdf 178、ely-mark 3、ely-lok 6），与“不设时打 SKIP 后通过”不符
 - [ ] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
