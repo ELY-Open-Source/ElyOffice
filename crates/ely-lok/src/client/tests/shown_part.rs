@@ -232,7 +232,7 @@ fn a_deck_read_in_the_deleting_turn_shows_no_slide() {
     assert!(!after, "a deck read shows no slide");
 }
 
-/// R28.23: in the deleting turn, a slide read shows the next.
+/// R28.23: in the deleting turn, slide reads show the next.
 #[test]
 fn a_slide_read_in_the_deleting_turn_shows_the_next_slide() {
     if install().is_none() {
