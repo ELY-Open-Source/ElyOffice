@@ -2536,6 +2536,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`python3 scripts/panics.py`（照 `pr.yml` 设 `PANICS_BASE`）退出码 0；清单的条数与各条理由和改前一致（回报给出核对办法与结果）；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`scripts/panics.tsv`（若根因在比对办法而不在清单，回报方案由 lead 定，不自行改 `scripts/panics.py`）
   - 2026-12-07 派发：dev-4。运行 47744597818（6734153d）
+  - dev-4 交 d800db9d（只改 24 行的表达式一列，291 行的文件、种类、平台、理由与行序不变），第 1 轮 PASS（reviewer 以失败的 Linux CI 日志还原 289 个位置，与新清单逐项相符），已合入 main，合入后 verify 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾本条与 R28.24
   - 自进化：`pr.yml` 里有而 verify 里没有的检查使 main 变红已两次（R28.24 的 compatibility、本条的 panics）；R28.16 把 `pr.yml` checks 任务的各项机械检查都搬进 verify，不止 `check.sh` 的三项
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
@@ -2550,5 +2551,6 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.90。文件：`docs/acceptance.md`
 
 提案（只记不做，待用户定）：
+- `scripts/panics.py` 按表达式原文比对，格式一动即败（R28.25，dev-4 提）：维持现状，rustfmt 换版时手工刷新清单；或加一个只重配表达式、保留理由与条数的刷新命令
 - R28.18 重开：换设计再做一条——发布脚本从不自动删资产（半传的也只报错，由人删），标签以一次请求解到提交。0.1.21 不重打标签即不受影响
 - #205：ElyPDF 导出为 Word、PPT、Excel
