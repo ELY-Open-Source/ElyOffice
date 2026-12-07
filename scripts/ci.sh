@@ -49,9 +49,17 @@ fi
 [ "$(uname -s)" != Darwin ] || PATH=$(dirname "$BASH"):$PATH
 cd "$root"
 # A moved tag's old commit never ships.
+object() { python3 -c 'import json, sys; o = json.load(sys.stdin)["object"]; print(o["type"], o["sha"])' | tr -d '\r'; }
 on_tag() {
   local at
-  at=$(curl -fsS "${auth[@]}" "$api/commits/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])' | tr -d '\r')
+  at=$(curl -fsS "${auth[@]}" "$api/git/ref/tags/$tag" | object)
+  # An annotated tag names its commit.
+  [ "${at% *}" != tag ] || at=$(curl -fsS "${auth[@]}" "$api/git/tags/${at#* }" | object)
+  [ "${at% *}" = commit ] || {
+    echo "ci.sh: tag $tag names a ${at% *}, not a commit" >&2
+    exit 1
+  }
+  at=${at#* }
   [ "$at" = "$sha" ] || {
     echo "ci.sh: tag $tag is at $at, not $sha; nothing ships" >&2
     exit 1
@@ -168,7 +176,7 @@ on_tag
 # A pre-release, made by whichever platform comes first.
 release_id() { curl -fsS "${auth[@]}" "$api/releases/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r'; }
 if ! id=$(release_id 2>/dev/null); then
-  body="{\"tag_name\": \"$tag\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
+  body="{\"tag_name\": \"$tag\", \"target_commitish\": \"$sha\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
   # Another platform may make it first (422); the read decides.
   curl -fsS "${auth[@]}" -H "Content-Type: application/json" -d "$body" "$api/releases" >/dev/null || true
   id=$(release_id)
@@ -205,8 +213,12 @@ with open(sys.argv[1], "rb") as f:
 print("sha256:" + h.hexdigest())' "$name" | tr -d '\r')
   done=
   while IFS=$'\t' read -r _ _ old state; do
-    [ "$state" = uploaded ] || continue
-    if [ "$old" = "$digest" ]; then
+    # A failed upload leaves a starter to delete.
+    [ "$state" != starter ] || continue
+    if [ "$state" != uploaded ]; then
+      echo "ci.sh: $name is $state on the release" >&2
+      refused=1
+    elif [ "$old" = "$digest" ]; then
       done=1
     else
       echo "ci.sh: $name is uploaded as $old; this build is $digest" >&2
@@ -216,15 +228,21 @@ print("sha256:" + h.hexdigest())' "$name" | tr -d '\r')
   if [ -n "$done" ]; then echo "ci.sh: $name is already uploaded"; else send+=("$name"); fi
 done
 [ -z "$refused" ] || {
-  echo "ci.sh: a new version ships a rebuild; nothing uploaded" >&2
+  echo "ci.sh: nothing uploaded; a rebuild ships as a new version" >&2
   exit 1
 }
 for name in ${send[@]+"${send[@]}"}; do
-  # Only an upload that never finished is replaced.
-  for old in $(awk -F'\t' -v name="$name" '$2 == name && $4 != "uploaded" { print $1 }' <<<"$have"); do
+  for old in $(awk -F'\t' -v name="$name" '$2 == name && $4 == "starter" { print $1 }' <<<"$have"); do
+    now=$(curl -fsS "${auth[@]}" "$api/releases/assets/$old" | python3 -c 'import json, sys; print(json.load(sys.stdin)["state"])' | tr -d '\r')
+    [ "$now" = starter ] || {
+      echo "ci.sh: $name is $now now; rerun to compare it" >&2
+      exit 1
+    }
     echo "ci.sh: replacing the unfinished $name"
     curl -fsS "${auth[@]}" -X DELETE "$api/releases/assets/$old" >/dev/null
   done
+  # The tag may move while files upload.
+  on_tag
   echo "ci.sh: uploading $name"
   curl -fsS "${auth[@]}" -H "Content-Type: application/octet-stream" --data-binary "@$name" \
     "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" >/dev/null

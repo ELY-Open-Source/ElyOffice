@@ -17,7 +17,7 @@ mkdir -p "$share/engines/openssl/lib/pkgconfig"
 version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
 # pr.yml passed, the tag is here; ci-upload.sh tests both.
 mkdir -p "$work/bin"
-printf '#!/usr/bin/env bash\necho "{\\"total_count\\": 1, \\"sha\\": \\"$(git rev-parse HEAD)\\"}"\n' >"$work/bin/curl"
+printf '#!/usr/bin/env bash\necho "{\\"total_count\\": 1, \\"object\\": {\\"type\\": \\"commit\\", \\"sha\\": \\"$(git rev-parse HEAD 2>/dev/null)\\"}}"\n' >"$work/bin/curl"
 chmod +x "$work/bin/curl"
 # The release check wants huacnlee/cargo; ci-upload.sh tests it.
 printf '#!/usr/bin/env bash\necho "cargo 1.101.0 (huacnlee/cargo 0.102.0-9)"\n' >"$work/bin/cargo"
