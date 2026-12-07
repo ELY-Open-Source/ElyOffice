@@ -159,7 +159,7 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 
 ## 门禁
 
-完成的唯一证据是 verify 通过。命令：`<第一条任务确定后写在这里>`
+完成的唯一证据是 verify 通过。命令：`python3 scripts/verify.py`
 
 verify 在 Windows、macOS、Linux 上是同一条命令：用项目自己的语言或任务运行器写，不用 shell 脚本，不写死路径分隔符和系统命令。CI 在这三个系统上各跑一遍 verify。
 
