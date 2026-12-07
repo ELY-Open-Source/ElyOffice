@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci.sh uploads: Linux alone sends source; reruns replace their own.
+# ci.sh uploads: Linux alone sends source; uploaded files never change.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -20,18 +20,19 @@ mkdir -p "$work/share/engines/openssl/lib/pkgconfig" "$work/share/reference" "$w
 export STATE=$work/uploads
 : >"$STATE"
 
-# Fake release API: $STATE holds "id name os" assets.
+# Fake release API: $STATE holds "id name os digest state".
 cat >"$work/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url=${!#}
 case "$* " in *" -X DELETE "*) method=DELETE ;; *" -d "*) method=POST ;; *) method=GET ;; esac
 case $method:$url in
   GET:*/actions/workflows/pr.yml/runs\?head_sha=*\&status=success) echo "{\"total_count\": ${PR_PASSED:-1}}" ;;
+  GET:*/commits/v*) echo "{\"sha\": \"${TAGGED_AT:-$(git rev-parse HEAD)}\"}" ;;
   GET:*/releases/tags/*) [ -s "$STATE.made" ] || exit 22; echo '{"id": 1}' ;;
   POST:*/releases)
     for arg; do [ "${prev:-}" != -d ] || echo "$arg" >>"$STATE.made"; prev=$arg; done ;;
   GET:*/releases/1/assets\?per_page=100\&page=1)
-    python3 -c 'import json, sys; print(json.dumps([{"id": int(l.split()[0]), "name": l.split()[1]} for l in open(sys.argv[1]) if l.strip()]))' "$STATE" ;;
+    python3 -c 'import json, sys; print(json.dumps([{"id": int(f[0]), "name": f[1], "digest": None if f[3] == "-" else "sha256:" + f[3], "state": f[4]} for f in (l.split() for l in open(sys.argv[1])) if f]))' "$STATE" ;;
   GET:*/releases/1/assets\?per_page=100\&page=*) echo '[]' ;;
   DELETE:*/releases/assets/*)
     id=${url##*/}
@@ -39,7 +40,8 @@ case $method:$url in
     grep -v "^$id " "$STATE" >"$STATE.new" || true
     mv "$STATE.new" "$STATE" ;;
   GET:https://uploads.github.com/*/releases/1/assets\?name=*)
-    echo "$(($(wc -l <"$STATE") + RANDOM * 100)) ${url##*name=} $CI_OS" >>"$STATE" ;;
+    sum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "${url##*name=}")
+    echo "$(($(wc -l <"$STATE") + RANDOM * 100)) ${url##*name=} $CI_OS $sum uploaded" >>"$STATE" ;;
   *) echo "curl stub: unexpected $method $url" >&2; exit 22 ;;
 esac
 EOF
@@ -84,7 +86,7 @@ clone() { # os
   # The container's Cargo may differ from the host's.
   write packaging/linux/container.sh 'CARGO_IS=${INSIDE_IS:-${CARGO_IS:-}} exec "$@"'
   write packaging/linux/package.sh :
-  write packaging/linux/bundle.sh "mkdir -p dist; touch dist/ely-office-$1.deb dist/ElyOffice-$1.AppImage dist/ely-office-$1.json dist/ely-doc-$1.json"
+  write packaging/linux/bundle.sh "mkdir -p dist; touch dist/ely-office-$1.deb dist/ElyOffice-$1.AppImage dist/ely-office-$1.json dist/ely-doc-$1.json"' && [ -z "${BUILT_AS:-}" ] || echo "$BUILT_AS" >dist/ely-office-linux.deb'
 }
 go() { # os
   CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
@@ -174,15 +176,37 @@ run linux
 [ "$(uploads 'ely-office-linux.deb' linux)" -eq 1 ] || fail "Linux uploaded no suite package: $(cat "$STATE")"
 [ "$(uploads 'ElyOffice-linux.AppImage' linux)" -eq 1 ] || fail "Linux uploaded no AppImage: $(cat "$STATE")"
 [ "$(uploads 'ely-office-linux.json.sig' linux)" -eq 1 ] || fail "Linux left its manifest unsigned: $(cat "$STATE")"
-# A rerun replaces its own files once and keeps macOS's.
-mac=$(grep ' macos$' "$STATE")
-ids=$(awk '$3 == "linux" { print $1 }' "$STATE" | sort)
+# Rerunning the same files changes no upload.
+before=$(cat "$STATE")
 rm -rf "$work/linux"
 run linux
-grep -q "replacing ElyOffice-V-c0ffee-source.tar.gz" "$work/linux.out" || fail "rerun: $(cat "$work/linux.out")"
-[ "$(awk '{ print $2 }' "$STATE" | sort | uniq -d)" = "" ] || fail "a name twice: $(cat "$STATE")"
-[ "$(grep ' macos$' "$STATE")" = "$mac" ] || fail "the rerun touched macOS: $(cat "$STATE")"
-[ "$(uploads '-source.tar' linux)" -eq 3 ] || fail "the rerun lost the source: $(cat "$STATE")"
-[ -z "$(comm -12 <(echo "$ids") <(awk '$3 == "linux" { print $1 }' "$STATE" | sort))" ] ||
-  fail "an old upload stayed: $(cat "$STATE")"
-echo "ci-upload: strict gate first; x86_64 Linux alone uploads source; reruns replace their own"
+grep -q "ElyOffice-V-c0ffee-source.tar.gz is already uploaded" "$work/linux.out" || fail "rerun: $(cat "$work/linux.out")"
+[ "$(cat "$STATE")" = "$before" ] || fail "a rerun of the same files changed the release: $(cat "$STATE")"
+# An unfinished upload is replaced.
+awk '$2 == "ely-office-linux.deb" { $4 = "-"; $5 = "open" } 1' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
+kept=$(grep -v ' ely-office-linux.deb ' "$STATE")
+rm -rf "$work/linux"
+run linux
+grep -q "replacing the unfinished ely-office-linux.deb" "$work/linux.out" || fail "unfinished: $(cat "$work/linux.out")"
+[ "$(grep -v ' ely-office-linux.deb ' "$STATE")" = "$kept" ] || fail "the retry touched finished files: $(cat "$STATE")"
+[ "$(grep -c ' ely-office-linux.deb linux [0-9a-f]* uploaded$' "$STATE")" -eq 1 ] || fail "the unfinished file stayed: $(cat "$STATE")"
+# A rebuilt file under an uploaded name fails.
+before=$(cat "$STATE")
+rm -rf "$work/linux"
+clone linux
+! BUILT_AS=rebuilt go linux || fail "a changed ely-office-linux.deb replaced the uploaded one"
+new=$(printf 'rebuilt\n' | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')
+old=$(python3 -c 'import hashlib; print(hashlib.sha256(b"").hexdigest())')
+grep -q "ely-office-linux.deb is uploaded as sha256:$old; this build is sha256:$new" "$work/linux.out" ||
+  fail "the refusal says: $(cat "$work/linux.out")"
+[ "$(cat "$STATE")" = "$before" ] || fail "a refused rerun changed the release: $(cat "$STATE")"
+# The tag moved off this commit: nothing builds or uploads.
+rm -rf "$work/linux"
+clone linux
+: >"$CARGO_LOG"
+! TAGGED_AT=0123456789abcdef0123456789abcdef01234567 go linux || fail "linux released a commit the tag left"
+grep -q "tag v$version is at 0123456789abcdef0123456789abcdef01234567, not $(git -C "$work/linux" rev-parse HEAD)" "$work/linux.out" ||
+  fail "the tag refusal says: $(cat "$work/linux.out")"
+[ ! -s "$CARGO_LOG" ] || fail "linux built a commit the tag left: $(cat "$CARGO_LOG")"
+[ "$(cat "$STATE")" = "$before" ] || fail "linux uploaded a commit the tag left: $(cat "$STATE")"
+echo "ci-upload: strict gate first; x86_64 Linux alone uploads source; uploaded files never change; the tag's commit only"

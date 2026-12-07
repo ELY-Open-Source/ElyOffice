@@ -48,6 +48,16 @@ fi
 # Its scripts run this bash, not Homebrew's arm64 one.
 [ "$(uname -s)" != Darwin ] || PATH=$(dirname "$BASH"):$PATH
 cd "$root"
+# A moved tag's old commit never ships.
+on_tag() {
+  local at
+  at=$(curl -fsS "${auth[@]}" "$api/commits/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])' | tr -d '\r')
+  [ "$at" = "$sha" ] || {
+    echo "ci.sh: tag $tag is at $at, not $sha; nothing ships" >&2
+    exit 1
+  }
+}
+on_tag
 # Linux builds and packages in the AlmaLinux 8 container.
 inside=()
 case $os in
@@ -153,6 +163,8 @@ for manifest in "$dist"/*.json; do
 done
 [ ${#manifests[@]} = 0 ] || ${inside[@]+"${inside[@]}"} packaging/sign.sh "${manifests[@]}"
 
+# Still the tag's commit after the build.
+on_tag
 # A pre-release, made by whichever platform comes first.
 release_id() { curl -fsS "${auth[@]}" "$api/releases/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r'; }
 if ! id=$(release_id 2>/dev/null); then
@@ -172,19 +184,45 @@ for file in "$dist"/*; do
   fi
   names+=("$name")
 done
-# Asset ids and names, 100 per page; strip CRLF.
+# Assets with digest and state, 100 per page.
 have=
 for ((page = 1; ; page++)); do
   got=$(curl -fsS "${auth[@]}" "$api/releases/$id/assets?per_page=100&page=$page" |
-    python3 -c 'import json, sys; print("\n".join("%s\t%s" % (a["id"], a["name"]) for a in json.load(sys.stdin)))' | tr -d '\r')
+    python3 -c 'import json, sys; print("\n".join("%s\t%s\t%s\t%s" % (a["id"], a["name"], a["digest"] or "-", a["state"]) for a in json.load(sys.stdin)))' | tr -d '\r')
   [ -n "$got" ] || break
   have+=$got$'\n'
 done
-# A rerun replaces its own uploads, keeps others'.
 cd "$dist"
+# An uploaded file never changes; the same bytes are done.
+send=() refused=
 for name in "${names[@]}"; do
-  for old in $(awk -F'\t' -v name="$name" '$2 == name { print $1 }' <<<"$have"); do
-    echo "ci.sh: replacing $name"
+  digest=$(python3 -c '
+import hashlib, sys
+h = hashlib.sha256()
+with open(sys.argv[1], "rb") as f:
+    for block in iter(lambda: f.read(1 << 20), b""):
+        h.update(block)
+print("sha256:" + h.hexdigest())' "$name" | tr -d '\r')
+  done=
+  while IFS=$'\t' read -r _ _ old state; do
+    [ "$state" = uploaded ] || continue
+    if [ "$old" = "$digest" ]; then
+      done=1
+    else
+      echo "ci.sh: $name is uploaded as $old; this build is $digest" >&2
+      refused=1
+    fi
+  done < <(awk -F'\t' -v name="$name" '$2 == name' <<<"$have")
+  if [ -n "$done" ]; then echo "ci.sh: $name is already uploaded"; else send+=("$name"); fi
+done
+[ -z "$refused" ] || {
+  echo "ci.sh: a new version ships a rebuild; nothing uploaded" >&2
+  exit 1
+}
+for name in ${send[@]+"${send[@]}"}; do
+  # Only an upload that never finished is replaced.
+  for old in $(awk -F'\t' -v name="$name" '$2 == name && $4 != "uploaded" { print $1 }' <<<"$have"); do
+    echo "ci.sh: replacing the unfinished $name"
     curl -fsS "${auth[@]}" -X DELETE "$api/releases/assets/$old" >/dev/null
   done
   echo "ci.sh: uploading $name"
