@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The gate: runs every check, fails if any did."""
+import os
 import shutil
 import subprocess
 import sys
@@ -25,10 +26,24 @@ def formatted() -> bool:
     return subprocess.run([shutil.which("cargo"), "fmt", "--check"], cwd=root).returncode == 0
 
 
+def linted() -> bool:
+    """Workspace clippy; any warning fails."""
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        print("verify: clippy needs cargo on PATH")
+        return False
+    env = dict(os.environ, CARGO_CHECK_SHARED_DEPS="0")
+    # Unset jobs: at most 19, not every core.
+    env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
+    command = [cargo, "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]
+    return subprocess.run(command, cwd=root, env=env).returncode == 0
+
+
 failed = []
-print("verify: format", flush=True)
-if not formatted():
-    failed.append("format")
+for name, step in (("format", formatted), ("clippy", linted)):
+    print(f"verify: {name}", flush=True)
+    if not step():
+        failed.append(name)
 for name, (script, *args) in STEPS:
     print(f"verify: {name}", flush=True)
     if subprocess.run([sys.executable, str(root / script), *args], cwd=root).returncode != 0:
