@@ -2524,13 +2524,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进度：本机已重建（kernel-id 94244a49，`shown_part` 3 次各 14 过）；发布机 7884 可连，构建已起。登记：本机这次增量构建 make 实为 -j32（约 11 分钟），并行数取自 `PARALLELISM` 而不是 OMP_NUM_THREADS，以后在本机建内核设 `PARALLELISM=19`
   - dev-5 总回报：五棵共享引擎树都带 0229 重建，`--check` 皆 “holds all 222 patches”。kernel-id：Mac arm64 e9d8a8b0、Mac x86_64 2c4df947、Linux fe3fa68e、Windows 发布机 c9e61a28、本机 94244a49。`shown_part`：Linux、发布机、本机各 3 次全过（14 项）；Mac 两种架构上只有 R28.23 那条测试偶发败（arm64 6 次败 3，x86_64 3 次败 1）。不入库的工作，无受审哈希
   - 待办：R28.23 合入后在 Mac 两种架构上重跑 `shown_part` 全过再勾；其后通知 dev-5 删各机的 `~/ely-dev5`
-- [>] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
+- [x] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
   - 2026-12-07 派发：dev-2
   - dev-2 回报 BLOCKED（第一次）：只改测试做不到确定——Mac 上每个请求各是一个主队列块，排队的切页可落在任意两次请求之间；切页回调的次数在新旧补丁下相同。lead 定：worker 加一个只在开发模式可用的探针，在同一个块里删页、读值并记前后有无页；现有测试收成只查崩溃。文件范围扩为 `crates/ely-lok/` 里探针所需的
   - dev-2 交 aaad3706（开发模式探针 DELETE_READ 与三条新测试；Mac arm64 整组 30/30 过，Linux 3/3；旧 0229 内核上新测试 3/3 败），送审第 1 轮
   - 第 1 轮 FAIL：阻断 1（普通 worker 在拒绝探针前已推进修订号）、待修 1（探针接受演示文稿不支持的读值，先删页再报错），发回
+  - dev-2 交 55f3890b（探针过了门禁与参数检查才推进修订，只接受两个读值；Mac arm64 整组 30/30，每次 18 项），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0
 - [>] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
   - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`docs/compatibility.md`
