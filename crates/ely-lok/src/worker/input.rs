@@ -343,6 +343,23 @@ pub(super) fn values(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     Ok(Pack::new().str(&json).bytes())
 }
 
+/// Deletes the shown slide, then reads; no turn between.
+pub(super) fn delete_read(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
+    let (id, command) = (unpack.u64()?, unpack.str()?);
+    if !crate::commands::VALUES.contains(&command.as_str()) {
+        return Err(invalid(&format!("{command} is not a readable list")));
+    }
+    let delete = crate::commands::find("slide.delete")?;
+    let (json, before, after) = with_doc(id, |doc| {
+        run_checked(id, doc, delete, &[], None)?;
+        // No page shown reads as size zero.
+        let before = doc.size() != (0, 0);
+        let json = doc.command_values(&command)?;
+        io::Result::Ok((json, before, doc.size() != (0, 0)))
+    })??;
+    Ok(Pack::new().str(&json).u64(u64::from(before)).u64(u64::from(after)).bytes())
+}
+
 /// Copies the selection; its flavors come back (LOK-06).
 pub(super) fn copy(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;

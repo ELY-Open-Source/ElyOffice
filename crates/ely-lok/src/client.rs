@@ -219,6 +219,13 @@ impl Worker {
         Ok(Unpack::new(&payload).u64()? as i32)
     }
 
+    /// Dev probe: deletes the shown slide, reads; pages before, after.
+    pub fn delete_read(&mut self, doc: &Doc, command: &str) -> io::Result<(String, bool, bool)> {
+        let payload = self.request(tag::DELETE_READ, &Pack::new().u64(self.doc_id(doc)?).str(command).bytes())?;
+        let mut unpack = Unpack::new(&payload);
+        Ok((unpack.str()?, unpack.u64()? == 1, unpack.u64()? == 1))
+    }
+
     /// Posts a key press and release (LOK-06).
     pub fn post_key(&mut self, doc: &Doc, char_code: u32, key_code: i32) -> io::Result<()> {
         self.request(

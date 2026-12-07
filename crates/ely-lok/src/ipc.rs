@@ -115,6 +115,8 @@ pub mod tag {
     pub const SHOWN: u8 = 42;
     /// The revision, the shown page and its effects' order.
     pub const PAGE: u8 = 43;
+    /// Dev only: deletes the shown slide and reads, in one turn.
+    pub const DELETE_READ: u8 = 44;
     pub const OK: u8 = 100;
     pub const ERR: u8 = 101;
 }

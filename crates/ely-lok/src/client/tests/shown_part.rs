@@ -17,7 +17,10 @@ const TWO: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </office:document>"#;
 
 fn loaded(dir: &tempfile::TempDir) -> (Worker, Doc) {
-    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    opened(Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up"), dir)
+}
+
+fn opened(mut worker: Worker, dir: &tempfile::TempDir) -> (Worker, Doc) {
     let path = dir.path().join("two.fodp");
     std::fs::write(&path, TWO).expect("writes");
     let doc = worker.load(&crate::file_url(&path)).expect("loads");
@@ -188,7 +191,7 @@ fn objects_read_right_after_deleting_the_shown_slide() {
     }
 }
 
-/// R28.6 round 2: a deck read leaves the switch queued.
+/// R28.6 round 2: deck reads right after a deletion live.
 #[test]
 fn a_deck_read_right_after_deleting_the_shown_slide() {
     if install().is_none() {
@@ -197,25 +200,64 @@ fn a_deck_read_right_after_deleting_the_shown_slide() {
     }
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, doc) = loaded(&dir);
-    // Rounds read with no page shown, and still none after.
-    let (mut pageless, mut kept) = (0, 0);
     for round in 0..20 {
         doc.show_sheet(&mut worker, 0).expect("shows slide one");
         worker.run(&doc, "slide.delete", &[]).expect("deletes slide one");
-        // No page shown reads as size zero.
-        let before = doc.size(&mut worker).expect("the size");
         let deck = show::slides(&worker.values(&doc, show::SLIDES).expect("reads")).expect("parses");
         let names: Vec<&str> = deck.iter().map(|slide| slide.name.as_str()).collect();
         assert_eq!(names, ["Two"], "round {round}");
-        if before == (0, 0) {
-            pageless += 1;
-            kept += usize::from(doc.size(&mut worker).expect("the size") == (0, 0));
-        }
         assert_eq!(read(&mut worker, &doc).objects.len(), 1, "round {round}: slide two shows");
         worker.run(&doc, "edit.undo", &[]).expect("slide one is back");
     }
-    // The queued switch may land between reads; never every time.
-    assert!(pageless == 0 || kept > 0, "deck reads switched all {pageless} pageless rounds");
+}
+
+fn dev_loaded(dir: &tempfile::TempDir) -> (Worker, Doc) {
+    opened(Worker::spawn_dev(&install().expect("LOK"), &dir.path().join("p")).expect("up"), dir)
+}
+
+/// R28.23: in the deleting turn, a deck read switches nothing.
+#[test]
+fn a_deck_read_in_the_deleting_turn_shows_no_slide() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = dev_loaded(&dir);
+    let (json, before, after) = worker.delete_read(&doc, show::SLIDES).expect("the probe");
+    assert!(!before, "the deletion queues its switch: no page shows before the read");
+    let deck = show::slides(&json).expect("parses");
+    let names: Vec<&str> = deck.iter().map(|slide| slide.name.as_str()).collect();
+    assert_eq!(names, ["Two"]);
+    assert!(!after, "a deck read shows no slide");
+}
+
+/// R28.23: in the deleting turn, a slide read shows the next.
+#[test]
+fn a_slide_read_in_the_deleting_turn_shows_the_next_slide() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = dev_loaded(&dir);
+    let (json, before, after) = worker.delete_read(&doc, show::OBJECTS).expect("the probe");
+    assert!(!before, "the deletion queues its switch: no page shows before the read");
+    assert!(after, "a read of the shown slide shows slide two first");
+    assert_eq!(show::objects(&json).expect("parses").objects.len(), 1, "slide two's one shape");
+}
+
+#[test]
+fn a_production_worker_refuses_delete_read() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    let refused = worker.delete_read(&doc, show::SLIDES).expect_err("a dev-only probe");
+    assert!(refused.to_string().contains("dev-only"), "{refused}");
+    assert_eq!(doc.sheets(&mut worker).expect("the slides").list.len(), 2, "nothing was deleted");
 }
 
 /// R27.29 round 2: an early switch stops the batch.
