@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""verify's test step keeps the caller's values and fails on a bad PDF worker."""
+"""verify's test step: caller's values, strict engines, failing PDF worker."""
 import contextlib
 import importlib.util
 import io
@@ -10,11 +10,15 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# Only these reach the log.
+LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER")
+# Each case sets these itself.
+OWN = ("ELY_GIT", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "ELY_LOK_DIR", "ELY_REQUIRE_ENGINES")
 CARGO = r'''
 import json, os, sys
 args = sys.argv[1:]
 with open(os.environ["FAKE_LOG"], "a", encoding="utf-8") as log:
-    log.write(json.dumps({"args": args, "env": dict(os.environ)}) + "\n")
+    log.write(json.dumps({"args": args, "env": {key: os.environ.get(key) for key in LOGGED}}) + "\n")
 if args[0] == "build":
     package = args[args.index("-p") + 1].split("@")[0]
     if package == os.environ.get("FAKE_FAIL"):
@@ -29,7 +33,7 @@ else:
 def stand_in(bin_dir: Path) -> None:
     """A cargo on PATH that logs each call."""
     script = bin_dir / "cargo.py"
-    script.write_text(CARGO, encoding="utf-8")
+    script.write_text(f"LOGGED = {LOGGED!r}\n{CARGO}", encoding="utf-8")
     if os.name == "nt":
         (bin_dir / "cargo.cmd").write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
     else:
@@ -45,7 +49,9 @@ def run(bin_dir: Path, log: Path, **env: str) -> tuple[bool, list[dict], str]:
     spec.loader.exec_module(verify)
     log.write_text("", encoding="utf-8")
     saved = dict(os.environ)
-    os.environ.update(env, PATH=str(bin_dir), FAKE_LOG=str(log))
+    for key in OWN:
+        os.environ.pop(key, None)
+    os.environ.update({"ELY_GIT": str(bin_dir / "git"), **env, "PATH": str(bin_dir), "FAKE_LOG": str(log)})
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
@@ -62,7 +68,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as temp:
         bin_dir, log = Path(temp), Path(temp) / "calls.jsonl"
         stand_in(bin_dir)
-        kept = {"PKG_CONFIG_PATH": str(bin_dir / "pc"), "ELY_GIT": str(bin_dir / "git"), "RUST_TEST_THREADS": "3"}
+        kept = {"PKG_CONFIG_PATH": str(bin_dir / "pc"), "ELY_GIT": str(bin_dir / "own-git"), "RUST_TEST_THREADS": "3"}
         passed, calls, said = run(bin_dir, log, **kept)
         tests = [call for call in calls if call["args"][0] == "test"]
         if not passed or len(tests) != 1:
@@ -71,6 +77,10 @@ def main() -> int:
             for key, value in kept.items():
                 if call["env"].get(key) != value:
                     faults.append(f"cargo {call['args'][0]} got {key}={call['env'].get(key)!r}, not the caller's {value!r}")
+        passed, calls, said = run(bin_dir, log, ELY_REQUIRE_ENGINES="0")
+        strict = [call["env"]["ELY_REQUIRE_ENGINES"] for call in calls if call["args"][0] == "test"]
+        if not passed or strict != ["1"]:
+            faults.append(f"a caller's ELY_REQUIRE_ENGINES=0 gave cargo test {strict}, not ['1']: {said}")
         passed, calls, said = run(bin_dir, log, FAKE_FAIL="ely-pdf-worker")
         if passed or any(call["args"][0] == "test" for call in calls):
             faults.append(f"a PDF worker that did not build still passed or tested: {said}")
@@ -79,7 +89,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step keeps the caller's values; a PDF worker that does not build fails it")
+        print("PASS: the test step keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, fails without a PDF worker")
     return 1 if faults else 0
 
 

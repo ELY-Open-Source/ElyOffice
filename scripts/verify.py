@@ -126,7 +126,7 @@ def tested() -> bool:
                 return False
             groups[row[1]].append(row[0])
     # The caller's values win; these fill the gaps.
-    env = {"ELY_REQUIRE_ENGINES": "1", "RUST_TEST_THREADS": str(min(19, os.cpu_count() or 1))}
+    env = {"RUST_TEST_THREADS": str(min(19, os.cpu_count() or 1))}
     if sys.platform.startswith("linux"):
         env["PKG_CONFIG_PATH"] = str(root / "engines/openssl/lib/pkgconfig")
     bundled = root / "engines/git" / ("cmd/git.exe" if os.name == "nt" else "bin/git")
@@ -137,6 +137,7 @@ def tested() -> bool:
             return False
         env["ELY_GIT"] = git
     env = {key: value for key, value in env.items() if not os.environ.get(key)}
+    env["ELY_REQUIRE_ENGINES"] = "1"
     pdf = worker(version, "ely-pdf-worker", "ely-pdf-worker", env)
     if pdf is None:
         return False
