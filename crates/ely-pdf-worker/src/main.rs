@@ -21,6 +21,9 @@ mod structure;
 
 use ffi::{Mupdf, Open};
 
+/// Display lists kept per open document.
+const CACHED_LISTS: usize = 8;
+
 /// An open document, its password and undo steps.
 struct Doc {
     open: Open,
@@ -41,9 +44,35 @@ struct Doc {
     steps: Vec<Option<u64>>,
     /// Steps done, as MuPDF counts them.
     at: usize,
+    /// Recently drawn pages, oldest first.
+    lists: Vec<(usize, ffi::PageList)>,
 }
 
 impl Doc {
+    /// Drops cached display lists before edits or close.
+    pub(crate) fn clear_lists(&mut self, mupdf: &Mupdf) {
+        for (_, list) in self.lists.drain(..) {
+            mupdf.drop_list(list);
+        }
+    }
+
+    /// Cached display list for `page`, built on miss.
+    pub(crate) fn page_list(&mut self, mupdf: &Mupdf, page: usize) -> io::Result<&ffi::PageList> {
+        if let Some(pos) = self.lists.iter().position(|(num, _)| *num == page) {
+            let entry = self.lists.remove(pos);
+            self.lists.push(entry);
+        } else {
+            let list = mupdf.page_list(&self.open, page)?;
+            if self.lists.len() >= CACHED_LISTS {
+                let (_, old) = self.lists.remove(0);
+                mupdf.drop_list(old);
+            }
+            self.lists.push((page, list));
+        }
+        let last = self.lists.len() - 1;
+        Ok(&self.lists[last].1)
+    }
+
     /// Equal marks, equal documents.
     fn mark(&self) -> String {
         self.steps[..self.at].iter().rev().flatten().next().map_or_else(|| "0".into(), u64::to_string)
@@ -71,6 +100,7 @@ impl Doc {
         if !able {
             return Err(io::Error::other(format!("nothing to {}", if redo { "redo" } else { "undo" })));
         }
+        self.clear_lists(mupdf);
         loop {
             if let Err(error) = mupdf.undo(&self.open, redo) {
                 // MuPDF may have moved part way; follow it.
@@ -122,6 +152,7 @@ impl Worker {
     /// Runs one edit on `id`; it becomes the next step.
     fn edited(&mut self, id: u64, edit: impl FnOnce(&Mupdf, &Open) -> io::Result<()>) -> io::Result<String> {
         let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        doc.clear_lists(&self.mupdf);
         if let Err(error) = edit(&self.mupdf, &doc.open) {
             // A failed edit may have dropped MuPDF's redo steps.
             doc.sync(&self.mupdf, None)?;
@@ -354,7 +385,19 @@ impl Worker {
                 let id = self.next;
                 self.next += 1;
                 let warnings = output::open_warnings();
-                let doc = Doc { open, password: String::new(), owner, pdf, warnings, repair: None, found: false, copy: None, steps: Vec::new(), at: 0 };
+                let doc = Doc {
+                    open,
+                    password: String::new(),
+                    owner,
+                    pdf,
+                    warnings,
+                    repair: None,
+                    found: false,
+                    copy: None,
+                    steps: Vec::new(),
+                    at: 0,
+                    lists: Vec::new(),
+                };
                 self.docs.insert(id, doc);
                 if pdf && !locked && let Err(error) = self.repair(id) {
                     self.forget(id)?;
@@ -368,6 +411,7 @@ impl Worker {
                 let access = self.mupdf.unlock(self.doc(id)?, &password)?;
                 if access != 0 {
                     let doc = self.docs.get_mut(&id).expect("just read");
+                    doc.clear_lists(&self.mupdf);
                     (doc.password, doc.owner) = (password, access & 4 != 0);
                     self.repair(id)?;
                 }
@@ -433,7 +477,8 @@ impl Worker {
 
     /// Releases document `id` and its repaired copy.
     fn forget(&mut self, id: u64) -> io::Result<()> {
-        let doc = self.docs.remove(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        let mut doc = self.docs.remove(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        doc.clear_lists(&self.mupdf);
         self.mupdf.close(doc.open);
         if let Some(copy) = doc.copy {
             std::fs::remove_file(copy)?;

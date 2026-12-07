@@ -108,7 +108,11 @@ impl crate::Worker {
     /// A tile, and whether drawing it met damage.
     pub(crate) fn drawn(&mut self, id: u64, page: usize, view: (f32, i32), tile: [i32; 4]) -> io::Result<Vec<u8>> {
         unsafe { ely_watch_begin(self.mupdf.ctx) };
-        let pixels = self.mupdf.render(self.doc(id)?, page, view, tile);
+        let pixels = (|| {
+            let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+            let list = doc.page_list(&self.mupdf, page)?;
+            self.mupdf.render_list(list, view, tile)
+        })();
         let warned = unsafe { ely_watch_end(self.mupdf.ctx) } != 0 && self.note_damage(id)?;
         let pixels = pixels?;
         let damaged = warned | self.found(id)?;
@@ -162,6 +166,7 @@ impl crate::Worker {
                 return Err(error);
             }
         };
+        doc.clear_lists(&self.mupdf);
         let broken = std::mem::replace(&mut doc.open, fresh);
         self.mupdf.close(broken);
         doc.repair = Some(std::mem::take(&mut doc.warnings));

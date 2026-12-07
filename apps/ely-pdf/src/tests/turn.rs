@@ -240,3 +240,38 @@ fn a_tile_that_left_unshown_does_not_show_on_return() {
         })
     });
 }
+
+#[test]
+fn a_tall_single_page_paints_the_next_screen_ahead() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let path = file(dir.path(), "tall.pdf", &[(612.0, 2400.0, &["tall single page"])]);
+    let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
+    let view = shown(cx, &viewer);
+    let sf = cx.update(|window, _| window.scale_factor());
+    settle(cx, |app| {
+        let view = view.read(app);
+        !view.painting && whole(view, &view.showing(sf)) && whole(view, &view.ahead(sf))
+    });
+    let step = cx.update(|_, app| f32::from(view.read(app).room.size.height));
+    assert!(step > 100.0, "measured viewport");
+    cx.update(|_, app| view.update(app, |view, _| view.scroll.set_offset(gpui::point(gpui::px(0.0), gpui::px(-step)))));
+    let ready = cx.update(|_, app| whole(view.read(app), &view.read(app).showing(sf)));
+    assert!(ready, "scrolling one screen down lands with every tile painted");
+}
+
+#[test]
+fn thumbnails_wait_while_screen_tiles_are_missing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (cx, view) = opened(&mut cx, dir.path());
+    let sf = cx.update(|window, _| window.scale_factor());
+    settle(cx, |app| view.read(app).screen_ready(sf));
+    cx.update(|_, app| {
+        view.update(app, |view, _| {
+            view.retire_tiles();
+            assert!(!view.screen_ready(sf), "unpainted screen blocks thumbnails");
+        })
+    });
+    settle(cx, |app| view.read(app).screen_ready(sf) && view.read(app).picture(0).is_some());
+}

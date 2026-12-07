@@ -158,7 +158,7 @@ impl PdfView {
 
     /// Asks for the first missing picture in `rows`.
     fn ask_thumb(&mut self, rows: Range<usize>, sf: f32, cx: &mut Context<Self>) {
-        if self.thumbing {
+        if self.thumbing || !self.screen_ready(sf) {
             return;
         }
         let due = |page: &usize| !self.thumbs.contains_key(page) || self.thumbs_stale.contains(page);

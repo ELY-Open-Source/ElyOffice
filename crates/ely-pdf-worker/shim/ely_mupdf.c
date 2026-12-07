@@ -37,6 +37,45 @@ int ely_error_code(void)
 	return last_code;
 }
 
+/* Whole-image decode up to 32M pixels avoids per-tile re-decoding. */
+static void tune_image_decode(void *arg, int w, int h, int l2factor, fz_irect *subarea)
+{
+	(void)arg;
+	if (w <= 0 || h <= 0 || subarea->x1 <= subarea->x0 || subarea->y1 <= subarea->y0)
+		return;
+	if (l2factor >= 0 && l2factor <= 6)
+	{
+		size_t sw = (size_t)((w + (1 << l2factor) - 1) >> l2factor);
+		size_t sh = (size_t)((h + (1 << l2factor) - 1) >> l2factor);
+		if (sw > 0 && sh <= (32u * 1024u * 1024u) / sw)
+		{
+			subarea->x0 = 0;
+			subarea->y0 = 0;
+			subarea->x1 = w;
+			subarea->y1 = h;
+			return;
+		}
+	}
+	if ((size_t)(subarea->x1 - subarea->x0) * (size_t)(subarea->y1 - subarea->y0) >= ((size_t)w * (size_t)h / 10u) * 9u)
+	{
+		subarea->x0 = 0;
+		subarea->y0 = 0;
+		subarea->x1 = w;
+		subarea->y1 = h;
+		return;
+	}
+	int w1 = w / 100;
+	int h1 = h / 100;
+	if (subarea->x0 <= w1)
+		subarea->x0 = 0;
+	if (subarea->y0 <= h1)
+		subarea->y0 = 0;
+	if (subarea->x1 >= w - w1)
+		subarea->x1 = w;
+	if (subarea->y1 >= h - h1)
+		subarea->y1 = h;
+}
+
 fz_context *ely_init(void)
 {
 	fz_context *ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
@@ -46,7 +85,10 @@ fz_context *ely_init(void)
 		return NULL;
 	}
 	fz_try(ctx)
+	{
 		fz_register_document_handlers(ctx);
+		fz_tune_image_decode(ctx, tune_image_decode, NULL);
+	}
 	fz_catch(ctx)
 	{
 		ely_fail(ctx);
@@ -249,6 +291,83 @@ static fz_matrix placed(fz_rect box, float scale, int rotate)
 	return fz_concat(ctm, fz_translate(-turned.x0, -turned.y0));
 }
 
+/* Copies BGR pixmap rows into packed BGRA pixels. */
+static void copy_bgra(fz_context *ctx, fz_pixmap *pix, int w, int h, unsigned char *bgra)
+{
+	int stride = (int)fz_pixmap_stride(ctx, pix);
+	unsigned char *rows = fz_pixmap_samples(ctx, pix);
+	for (int y = 0; y < h; y++)
+	{
+		const unsigned char *from = rows + (size_t)y * (size_t)stride;
+		unsigned char *to = bgra + (size_t)y * (size_t)w * 4;
+		for (int x = 0; x < w; x++, from += 3, to += 4)
+		{
+			to[0] = from[0]; to[1] = from[1]; to[2] = from[2]; to[3] = 0xff;
+		}
+	}
+}
+
+/* Builds one page's display list and bounds. */
+int ely_page_list(fz_context *ctx, fz_document *doc, int number, fz_display_list **out, float bounds[4])
+{
+	fz_page *page = NULL;
+	fz_display_list *list = NULL;
+	fz_var(page);
+	fz_var(list);
+	fz_try(ctx)
+	{
+		page = fz_load_page(ctx, doc, number);
+		fz_rect box = fz_bound_page(ctx, page);
+		list = fz_new_display_list_from_page(ctx, page);
+		bounds[0] = box.x0; bounds[1] = box.y0; bounds[2] = box.x1; bounds[3] = box.y1;
+		*out = list;
+		list = NULL;
+	}
+	fz_always(ctx)
+	{
+		fz_drop_display_list(ctx, list);
+		fz_drop_page(ctx, page);
+	}
+	fz_catch(ctx)
+		return ely_fail(ctx);
+	return 0;
+}
+
+void ely_drop_list(fz_context *ctx, fz_display_list *list)
+{
+	fz_drop_display_list(ctx, list);
+}
+
+/* Paints device pixels x, y, w, h from a list. */
+int ely_render_list(fz_context *ctx, fz_display_list *list, const float bounds[4], float scale, int rotate,
+	const int tile[4], unsigned char *bgra)
+{
+	fz_pixmap *pix = NULL;
+	fz_device *dev = NULL;
+	fz_var(pix);
+	fz_var(dev);
+	fz_try(ctx)
+	{
+		fz_rect box = fz_make_rect(bounds[0], bounds[1], bounds[2], bounds[3]);
+		fz_matrix ctm = placed(box, scale, rotate);
+		fz_irect area = fz_make_irect(tile[0], tile[1], tile[0] + tile[2], tile[1] + tile[3]);
+		pix = fz_new_pixmap_with_bbox(ctx, fz_device_bgr(ctx), area, NULL, 0);
+		fz_clear_pixmap_with_value(ctx, pix, 0xff);
+		dev = fz_new_draw_device(ctx, fz_identity, pix);
+		fz_run_display_list(ctx, list, dev, ctm, fz_rect_from_irect(area), NULL);
+		fz_close_device(ctx, dev);
+		copy_bgra(ctx, pix, tile[2], tile[3], bgra);
+	}
+	fz_always(ctx)
+	{
+		fz_drop_device(ctx, dev);
+		fz_drop_pixmap(ctx, pix);
+	}
+	fz_catch(ctx)
+		return ely_fail(ctx);
+	return 0;
+}
+
 /* Paints device pixels x, y, w, h as BGRA. */
 int ely_render(fz_context *ctx, fz_document *doc, int number, float scale, int rotate,
 	const int tile[4], unsigned char *bgra)
@@ -269,15 +388,7 @@ int ely_render(fz_context *ctx, fz_document *doc, int number, float scale, int r
 		dev = fz_new_draw_device(ctx, fz_identity, pix);
 		fz_run_page(ctx, page, dev, ctm, NULL);
 		fz_close_device(ctx, dev);
-		int stride = (int)fz_pixmap_stride(ctx, pix);
-		unsigned char *rows = fz_pixmap_samples(ctx, pix);
-		for (int y = 0; y < tile[3]; y++)
-			for (int x = 0; x < tile[2]; x++)
-			{
-				const unsigned char *from = rows + y * stride + x * 3;
-				unsigned char *to = bgra + ((size_t)y * tile[2] + x) * 4;
-				to[0] = from[0]; to[1] = from[1]; to[2] = from[2]; to[3] = 0xff;
-			}
+		copy_bgra(ctx, pix, tile[2], tile[3], bgra);
 	}
 	fz_always(ctx)
 	{

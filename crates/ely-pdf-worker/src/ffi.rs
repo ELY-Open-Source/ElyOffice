@@ -15,6 +15,11 @@ pub struct Document {
     _private: [u8; 0],
 }
 
+#[repr(C)]
+pub struct DisplayList {
+    _private: [u8; 0],
+}
+
 unsafe extern "C" {
     fn ely_error() -> *const c_char;
     fn ely_error_code() -> c_int;
@@ -26,10 +31,18 @@ unsafe extern "C" {
     fn ely_authenticate(ctx: *mut Context, doc: *mut Document, password: *const c_char) -> c_int;
     fn ely_count_pages(ctx: *mut Context, doc: *mut Document, out: *mut c_int) -> c_int;
     fn ely_page_bounds(ctx: *mut Context, doc: *mut Document, page: c_int, out: *mut f32) -> c_int;
-    fn ely_render(
+    fn ely_page_list(
         ctx: *mut Context,
         doc: *mut Document,
         page: c_int,
+        out: *mut *mut DisplayList,
+        bounds: *mut f32,
+    ) -> c_int;
+    fn ely_drop_list(ctx: *mut Context, list: *mut DisplayList);
+    fn ely_render_list(
+        ctx: *mut Context,
+        list: *mut DisplayList,
+        bounds: *const f32,
         scale: f32,
         rotate: c_int,
         tile: *const c_int,
@@ -123,6 +136,12 @@ pub struct Mupdf {
 /// An open document, closed by `Mupdf::close`.
 pub struct Open(pub(crate) *mut Document);
 
+/// A cached page display list, dropped by `Mupdf::drop_list`.
+pub struct PageList {
+    ptr: *mut DisplayList,
+    bounds: [f32; 4],
+}
+
 impl Mupdf {
     pub fn new() -> io::Result<Self> {
         let ctx = unsafe { ely_init() };
@@ -170,23 +189,35 @@ impl Mupdf {
         Ok(out)
     }
 
-    pub fn render(
+    pub fn page_list(&self, doc: &Open, number: usize) -> io::Result<PageList> {
+        let (mut ptr, mut bounds) = (ptr::null_mut(), [0f32; 4]);
+        checked(unsafe { ely_page_list(self.ctx, doc.0, page(number)?, &mut ptr, bounds.as_mut_ptr()) })?;
+        Ok(PageList { ptr, bounds })
+    }
+
+    pub fn drop_list(&self, list: PageList) {
+        unsafe { ely_drop_list(self.ctx, list.ptr) }
+    }
+
+    pub fn render_list(
         &self,
-        doc: &Open,
-        number: usize,
+        list: &PageList,
         (scale, rotate): (f32, i32),
         tile: [i32; 4],
     ) -> io::Result<Vec<u8>> {
-        let (w, h) = (usize::try_from(tile[2]), usize::try_from(tile[3]));
-        let (Ok(w), Ok(h)) = (w, h) else {
+        let (Ok(w), Ok(h)) = (usize::try_from(tile[2]), usize::try_from(tile[3])) else {
             return Err(io::Error::other("a tile of negative size"));
         };
-        let mut pixels = vec![0u8; w * h * 4];
+        let bytes = w
+            .checked_mul(h)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or_else(|| io::Error::other("a tile too large"))?;
+        let mut pixels = vec![0u8; bytes];
         let code = unsafe {
-            ely_render(
+            ely_render_list(
                 self.ctx,
-                doc.0,
-                page(number)?,
+                list.ptr,
+                list.bounds.as_ptr(),
                 scale,
                 rotate,
                 tile.as_ptr(),

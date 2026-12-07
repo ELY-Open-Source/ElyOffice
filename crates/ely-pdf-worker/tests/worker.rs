@@ -265,3 +265,37 @@ fn an_edit_made_for_an_older_state_is_refused() {
     // Whole-document requests take any state.
     assert_eq!(worker.pages(before).expect("pages"), 2);
 }
+
+#[test]
+fn cached_display_lists_match_whole_page_and_refresh_after_edits() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let pages: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["Top line of text", "Second line"])];
+    let (mut worker, doc) = opened(dir.path(), &pdf(pages, &[]));
+    let (scale, w, h) = (2.0f32, 1224i32, 1584i32);
+    let whole = worker.render(doc, 0, (scale, 0), [0, 0, w, h]).expect("whole page").bgra;
+    for ty in (0..h).step_by(512) {
+        for tx in (0..w).step_by(512) {
+            let (tw, th) = (512.min(w - tx), 512.min(h - ty));
+            let tile = worker.render(doc, 0, (scale, 0), [tx, ty, tw, th]).expect("tile").bgra;
+            for row in 0..th {
+                let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
+                let b = row as usize * tw as usize * 4;
+                assert_eq!(&tile[b..b + tw as usize * 4], &whole[a..a + tw as usize * 4], "tile ({tx},{ty}) row {row}");
+            }
+        }
+    }
+    let mark = worker.rotate_pages(doc, &[0], 90).expect("rotates");
+    let turned = doc.at(&mark).expect("turned state");
+    let after = worker.render(turned, 0, (scale, 0), [0, 0, 512, 512]).expect("rotated tile").bgra;
+    let first = worker.render(doc, 0, (scale, 0), [0, 0, 512, 512]);
+    assert!(first.is_err(), "old state refused");
+    let orig_tile: Vec<u8> = (0..512usize)
+        .flat_map(|row| &whole[row * w as usize * 4..row * w as usize * 4 + 512 * 4])
+        .copied()
+        .collect();
+    assert_ne!(after, orig_tile, "display list cache cleared on edit");
+    let undone_mark = worker.undo(turned, false).expect("undoes");
+    let undone = doc.at(&undone_mark).expect("undone state");
+    let back = worker.render(undone, 0, (scale, 0), [0, 0, 512, 512]).expect("undone tile").bgra;
+    assert_eq!(back, orig_tile, "display list cache cleared on undo");
+}
