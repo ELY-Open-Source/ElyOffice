@@ -68,6 +68,10 @@ pub fn run<V: Render>(
     startup::no_window_restore();
     early(app, &launch.files);
     let smoke = Smoke::from_env();
+    // Nothing would draw, so nothing would quit.
+    if smoke == Smoke::Document && !startup::awaiting() {
+        startup::fail(app, "ELY_SMOKE=document needs a launch file in a paged app");
+    }
     #[allow(clippy::disallowed_methods)] // the one start
     let application = gpui_platform::application().with_assets(Assets);
     let handed =
@@ -90,6 +94,8 @@ pub(crate) enum Smoke {
     Off,
     Once,
     Hold,
+    /// Quits once the launch document has drawn.
+    Document,
 }
 
 impl Smoke {
@@ -102,8 +108,9 @@ impl Smoke {
             None => Smoke::Off,
             Some("1") => Smoke::Once,
             Some("hold") => Smoke::Hold,
+            Some("document") => Smoke::Document,
             Some(other) => {
-                log::warn!("run: ELY_SMOKE={other} is not 1 or hold, ignored");
+                log::warn!("run: ELY_SMOKE={other} is not 1, hold or document, ignored");
                 Smoke::Off
             }
         }
@@ -147,12 +154,25 @@ fn open<V: Render>(
         crate::windows::allow(app, more, cx);
     }
     crate::shell::want_scene();
+    let shown = (smoke == Smoke::Document).then(|| {
+        let (sent, got) = futures::channel::oneshot::channel();
+        startup::when_document_shown(move |why| {
+            if sent.send(why.to_string()).is_err() {
+                log::warn!("run: the document showed after the smoke run ended");
+            }
+        });
+        got
+    });
     let opening = crate::tray::open_main(app, main_window(app, smoke, root, cx), cx);
     cx.spawn(async move |cx| {
-        if let Err(error) = opening.await {
-            startup::fail(app, &format!("the window did not open: {error}"));
-        }
+        let main = match opening.await {
+            Ok(window) => window,
+            Err(error) => startup::fail(app, &format!("the window did not open: {error}")),
+        };
         cx.update(|cx| {
+            if let Some(shown) = shown {
+                quit_when_shown(app, main, shown, cx);
+            }
             crate::opening::home(app, hands, cx);
             // Settings alone would hold the lock yet open nothing.
             crate::draining::quit_with_last_window(cx);
@@ -168,6 +188,31 @@ fn open<V: Render>(
             }
         });
         log::info!("{} window open", app.name());
+    })
+    .detach();
+}
+
+/// Quits after the frame that showed the document.
+fn quit_when_shown(
+    app: AppId,
+    main: AnyWindowHandle,
+    shown: futures::channel::oneshot::Receiver<String>,
+    cx: &mut App,
+) {
+    cx.spawn(async move |cx| {
+        let Ok(why) = shown.await else {
+            return log::warn!("run: the smoke run heard no document");
+        };
+        let updated = main.update(cx, |_, window, _| {
+            window.on_next_frame(move |_, cx| {
+                println!("document {}: {why}", app.name());
+                cx.quit();
+            });
+            window.refresh();
+        });
+        if let Err(error) = updated {
+            log::error!("run: the smoke run lost its window: {error:#}");
+        }
     })
     .detach();
 }
@@ -266,9 +311,10 @@ mod tests {
     use super::Smoke;
 
     #[test]
-    fn only_one_and_hold_start_a_smoke_run() {
+    fn only_one_hold_and_document_start_a_smoke_run() {
         assert!(Smoke::from_value(Some("1")) == Smoke::Once);
         assert!(Smoke::from_value(Some("hold")) == Smoke::Hold);
+        assert!(Smoke::from_value(Some("document")) == Smoke::Document);
         for other in [None, Some("0"), Some(""), Some("true")] {
             assert!(Smoke::from_value(other) == Smoke::Off, "{other:?}");
         }
