@@ -2509,6 +2509,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报带全序列；各机设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 通过，并记各机的 `ely-kernel-id`；0229 在 Windows 或 Linux 编不过即回报
   - 依赖：R28.6。文件：无（只动各机 `engines/` 与共享引擎，不入库）；编不过须改补丁时另立条
   - 2026-12-07 派发：dev-5
+  - 进度：Mac arm64（kernel-id e9d8a8b0）与 Linux（kernel-id fe3fa68e，`shown_part` 3 次各 14 过）已重建；Mac 上 `shown_part` 有一条测试不稳，见 R28.23
+- [>] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
+  - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
+  - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
+  - 2026-12-07 派发：dev-2
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2516,7 +2521,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
