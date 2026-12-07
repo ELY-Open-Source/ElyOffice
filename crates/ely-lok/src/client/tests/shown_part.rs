@@ -200,9 +200,12 @@ fn a_deck_read_right_after_deleting_the_shown_slide() {
     for round in 0..20 {
         doc.show_sheet(&mut worker, 0).expect("shows slide one");
         worker.run(&doc, "slide.delete", &[]).expect("deletes slide one");
+        // No page shown reads as size zero.
+        let before = doc.size(&mut worker).expect("the size");
         let deck = show::slides(&worker.values(&doc, show::SLIDES).expect("reads")).expect("parses");
         let names: Vec<&str> = deck.iter().map(|slide| slide.name.as_str()).collect();
         assert_eq!(names, ["Two"], "round {round}");
+        assert_eq!(doc.size(&mut worker).expect("the size"), before, "round {round}: the deck read switched nothing");
         assert_eq!(read(&mut worker, &doc).objects.len(), 1, "round {round}: slide two shows");
         worker.run(&doc, "edit.undo", &[]).expect("slide one is back");
     }
