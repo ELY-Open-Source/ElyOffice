@@ -2477,16 +2477,21 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 回报 f9f4c1fe（应用名取 `packaging/apps.tsv`，含 ElyAgent；两个检出同时跑都过），第 1 轮 FAIL：待修 1（`Cargo.toml` 解析出错时 build 一步抛异常，其余检查与汇总不跑），发回
   - dev-1 交 be1d2064，送审第 2 轮
   - 第 2 轮 PASS（be1d2064），已合入 main，合入后 verify 九步通过退出码 0。合并时 main 最近跑完的 `pr` 运行仍为 failure（R28.24、R28.25 修的两处），修后的 e7221419 的运行 47747808141 尚在跑
-- [>] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
+- [!] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
   - 依赖：R28.13。文件：verify 脚本
   - 2026-12-07 派发：dev-1
   - dev-1 回报 a21108f3，送审第 1 轮：有内核即带引擎跑全部（3188 过，约 21 分钟），否则照 `pr.yml` 排除 8 个包（1155 过，约 8 分钟）；另跑官网单测与 `tests/perf`。排除名单存 `tests/engine-crates.txt`，`pr.yml` 暂另有一份，R28.17 改为读它。后果：此后本机每次合并后的 verify 约 21 分钟、19 线程
   - 第 1 轮 FAIL：阻断 3（只有 MuPDF 无内核时跳过了能跑的 PDF 测试；空的内核目录被当成有内核；设了目标三元组时 worker 路径取错），发回
   - 第 2 轮 FAIL（cfa706b1）：阻断 2（test 步覆盖调用方的 `PKG_CONFIG_PATH`，PDF worker 建不出被当成没有而仍报全绿；覆盖显式 `ELY_GIT`）。lead 读 diff 判根因为一：test 步覆盖调用方环境并把“建不出”当“没有”；定法已发回 dev-1（不覆盖已设的值；PDF worker 建不出即失败，pdf 组恒跑），第 3 轮为末轮。登记：指定目标三元组时 doctest 偶发 E0462（共享依赖）；ely-lok 的 `version.ini` BuildId 偶发读成 development（与 decisions 已记的症状一致）
+  - 第 3 轮 FAIL（5770834e）：阻断 3（调用方传 `ELY_REQUIRE_ENGINES=0` 可把引擎测试降为非严格；新检查 `verify-env.py` 在只有 PATH 的 Git、或已设 `ELY_PDF_WORKER` 时误判失败；替身 cargo 把全部环境变量写进磁盘日志）。三轮用尽，记失败，分支存 failed/R28.14（5770834e）；重做见 R28.31，R28.15 的依赖改指 R28.31
+- [>] R28.31 重做 R28.14：以分支 failed/R28.14 的 5770834e 为底，只修第 3 轮的三条阻断，设计不再改——(1) 合并环境之后把 `ELY_REQUIRE_ENGINES` 强制为 1；(2) `verify-env.py` 的每个用例自备 Git 设置并清掉 `ELY_PDF_WORKER`、`ELY_LOK_WORKER`，不依赖调用方环境；(3) 替身 cargo 只记断言要用的白名单字段。超出三轮之规，lead 定（先例 R28.21），用户可否决
+  - 完成标准：同 R28.14；另 `ELY_REQUIRE_ENGINES=0 python3 scripts/verify.py` 下 cargo 收到的值为 1；`verify-env.py` 在“只有 PATH 的 Git”与“已设 `ELY_PDF_WORKER`”两种环境下皆 PASS；日志文件里无白名单外的变量
+  - 依赖：无。文件：同 R28.14
+  - 2026-12-07 派发：dev-1
 - [ ] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
-  - 依赖：R28.14。文件：verify 脚本、所选应用的测试入口
+  - 依赖：R28.31。文件：verify 脚本、所选应用的测试入口
 - [ ] R28.16 verify 的其余机械规则不经 shell：`check.sh` 里只在 bash 里的各项（1000 行、本文件字节数、行尾）改由 verify 直接查，`check.sh` 改为调 verify
   - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
   - 依赖：R28.15。文件：verify 脚本、`scripts/check.sh`、`tests/scripts/check-rules.sh`、`tests/scripts/eol.sh`
@@ -2565,7 +2570,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（head 2e7c5917）：阻断 2（索引色图像可绕过 32 MP 上限整幅解码；一批失败即把批内好的图块永久记为失败）、待修 3（页面缓存无内存预算；切图块时仍持 worker 锁；新测试未覆盖图像解码与缩略图调度）。已在 PR 上答复（留言 7472827101，writer 撰），并请作者合入 main 后跑 `cargo fmt`。等作者：扫描时查 head 是否变了
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh` 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
-  - 依赖：无（`AGENTS.md` 的版本号一行等 R28.14 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
+  - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
   - 2026-12-07 派发：dev-3
   - dev-3 回报 BLOCKED（第一次，无提交）：组件库 a1de65b 写死 `gpui-pre` 等 =0.3.15，且 0.3.16 把 `App::open_window` 改成异步（组件库 20 处、本仓库 20 处调用要改）；Windows 渲染器拆出新 crate `gpui-pre-d3d11`（换入的 crate 由四个变五个）；23 个补丁在草稿里都已移到 0.3.16（15 个原样、2 个自动合并、6 个重做，无一可删）。lead 判根因：依赖顺序，组件库须先行；改为依赖 R28.29，做完再续。本条与 R28.29 不挡 0.1.21，冻结时未完即搬入下一节
 - [>] R28.29 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三处 pin、它自己换入的 gpui 两个包、`open_window` 异步化的 20 处调用；在组件库仓库里做，推分支并开 PR，经 reviewer 审后合入其 main
