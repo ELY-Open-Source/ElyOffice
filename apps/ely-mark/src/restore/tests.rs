@@ -452,10 +452,16 @@ mod window {
             tempfile::tempdir().expect("files"),
         );
         let (a, b) = (files.path().join("a.md"), files.path().join("b.md"));
-        std::fs::write(&a, "A
-").expect("a");
-        std::fs::write(&b, "B
-").expect("b");
+        std::fs::write(
+            &a, "A
+",
+        )
+        .expect("a");
+        std::fs::write(
+            &b, "B
+",
+        )
+        .expect("b");
         let (desk, cx) = start(first, data.path());
         open(&desk, &a, cx);
         let button = cx.debug_bounds("mark-clear-recent").expect("the button");

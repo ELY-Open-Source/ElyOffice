@@ -71,7 +71,10 @@ pub fn script_font() {
 fn error() -> io::Error {
     let text = unsafe { CStr::from_ptr(ely_error()) };
     let code = unsafe { ely_error_code() };
-    io::Error::other(Failed { code, text: text.to_string_lossy().into_owned() })
+    io::Error::other(Failed {
+        code,
+        text: text.to_string_lossy().into_owned(),
+    })
 }
 
 /// MuPDF's error: words for replies, class for logs.
@@ -94,10 +97,25 @@ pub(crate) fn class(error: &io::Error) -> Option<&'static str> {
     let failed = error.get_ref()?.downcast_ref::<Failed>()?;
     // Names in fz_error_type's order.
     const NAMES: [&str; 12] = [
-        "none", "generic", "system", "library", "argument", "limit", "unsupported", "format", "syntax", "try later",
-        "abort", "repaired",
+        "none",
+        "generic",
+        "system",
+        "library",
+        "argument",
+        "limit",
+        "unsupported",
+        "format",
+        "syntax",
+        "try later",
+        "abort",
+        "repaired",
     ];
-    Some(usize::try_from(failed.code).ok().and_then(|code| NAMES.get(code).copied()).unwrap_or("unknown"))
+    Some(
+        usize::try_from(failed.code)
+            .ok()
+            .and_then(|code| NAMES.get(code).copied())
+            .unwrap_or("unknown"),
+    )
 }
 
 pub(crate) fn checked(code: c_int) -> io::Result<c_int> {
@@ -155,7 +173,8 @@ impl Mupdf {
     /// MuPDF's access bits; 0 is refused, 4 the owner.
     pub fn unlock(&self, doc: &Open, password: &str) -> io::Result<u32> {
         let password = text(password)?;
-        checked(unsafe { ely_authenticate(self.ctx, doc.0, password.as_ptr()) }).map(|access| access as u32)
+        checked(unsafe { ely_authenticate(self.ctx, doc.0, password.as_ptr()) })
+            .map(|access| access as u32)
     }
 
     pub fn pages(&self, doc: &Open) -> io::Result<usize> {
@@ -203,7 +222,10 @@ impl Mupdf {
     }
 
     /// Takes a buffer the shim made, then frees it.
-    pub(crate) fn owned(&self, call: impl FnOnce(*mut *mut u8, *mut usize) -> c_int) -> io::Result<Vec<u8>> {
+    pub(crate) fn owned(
+        &self,
+        call: impl FnOnce(*mut *mut u8, *mut usize) -> c_int,
+    ) -> io::Result<Vec<u8>> {
         let (mut data, mut len) = (ptr::null_mut(), 0usize);
         checked(call(&mut data, &mut len))?;
         let bytes = match data.is_null() {
@@ -226,7 +248,9 @@ impl Mupdf {
     /// Each hit as its quad count, then its quads.
     pub fn search(&self, doc: &Open, number: usize, needle: &str) -> io::Result<Vec<u8>> {
         let (needle, number) = (text(needle)?, page(number)?);
-        self.owned(|data, len| unsafe { ely_search(self.ctx, doc.0, number, needle.as_ptr(), data, len) })
+        self.owned(|data, len| unsafe {
+            ely_search(self.ctx, doc.0, number, needle.as_ptr(), data, len)
+        })
     }
 }
 
@@ -238,7 +262,11 @@ mod tests {
     #[cfg(windows)]
     fn unreadable(path: &std::path::Path) -> std::fs::File {
         use std::os::windows::fs::OpenOptionsExt;
-        std::fs::OpenOptions::new().read(true).share_mode(0).open(path).expect("held")
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .expect("held")
     }
 
     /// Takes every permission from `path`; the old ones return.
@@ -246,7 +274,8 @@ mod tests {
     fn unreadable(path: &std::path::Path) -> std::fs::Permissions {
         use std::os::unix::fs::PermissionsExt;
         let old = std::fs::metadata(path).expect("its metadata").permissions();
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).expect("no permissions");
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000))
+            .expect("no permissions");
         old
     }
 
@@ -272,8 +301,12 @@ mod tests {
         assert_eq!(refused(&mupdf, &held), Some("system"));
         // Bytes that read but parse as no PDF.
         let cut = dir.path().join("cut.pdf");
-        std::fs::write(&cut, b"%PDF-1.7
-1 0 obj <<").expect("written");
+        std::fs::write(
+            &cut,
+            b"%PDF-1.7
+1 0 obj <<",
+        )
+        .expect("written");
         let class = refused(&mupdf, &cut);
         assert!(class.is_some() && class != Some("system"), "{class:?}");
     }

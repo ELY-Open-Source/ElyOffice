@@ -88,7 +88,9 @@ pub(super) fn key(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, char_code, key_code) = (unpack.u64()?, unpack.i64()?, unpack.i64()?);
     // Mod1 with W, F4 or Q closes our document.
     if key_code & 0x2000 != 0 && CLOSING.contains(&(key_code & 0x0fff)) {
-        return Err(io::Error::other(format!("key {key_code} closes the kernel's frame")));
+        return Err(io::Error::other(format!(
+            "key {key_code} closes the kernel's frame"
+        )));
     }
     with_doc(id, |doc| {
         doc.post_key(0, char_code as i32, key_code as i32);
@@ -99,7 +101,8 @@ pub(super) fn key(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 
 /// Turns `step` parts in order, or posts the arrow (-1).
 pub(super) fn turn(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
-    let (id, step, char_code, key_code) = (unpack.u64()?, unpack.i64()?, unpack.i64()?, unpack.i64()?);
+    let (id, step, char_code, key_code) =
+        (unpack.u64()?, unpack.i64()?, unpack.i64()?, unpack.i64()?);
     // Earlier input's callbacks already landed here.
     if key_code != 0 && crate::events::picked(id) {
         with_doc(id, |doc| {
@@ -170,7 +173,9 @@ pub(super) fn uno(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     with_doc(id, |doc| {
         // Timing edits keep earlier effect numbers valid.
         let timing = name == "animation.change" && values.first().is_some_and(|json| retimes(json));
-        let before = timing.then(|| super::slides::effect_order(doc)).transpose()?;
+        let before = timing
+            .then(|| super::slides::effect_order(doc))
+            .transpose()?;
         run_checked(id, doc, command, &values, args.as_deref())?;
         if let Some(before) = before {
             super::revision::retime(id, before, super::slides::effect_order(doc)?);
@@ -183,7 +188,8 @@ pub(super) fn uno(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 
 /// Whether an effect change leaves every effect in place.
 fn retimes(json: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(json).is_ok_and(|edit| edit.get("move").is_none() && edit.get("remove").is_none())
+    serde_json::from_str::<serde_json::Value>(json)
+        .is_ok_and(|edit| edit.get("move").is_none() && edit.get("remove").is_none())
 }
 
 /// Dispatches `command` and applies its check.
@@ -203,14 +209,24 @@ fn run_checked(
     if command.check == Check::History && matches!(doc.kind(), 1 | 2) {
         return super::history::history(doc, command, args);
     }
-    if command.check == Check::Offered && !super::history::runs(doc, &[command.uno])?.allows(command.uno) {
-        return Err(io::Error::other(format!("{}{}: not offered now", ipc::NOTHING, command.id)));
+    if command.check == Check::Offered
+        && !super::history::runs(doc, &[command.uno])?.allows(command.uno)
+    {
+        return Err(io::Error::other(format!(
+            "{}{}: not offered now",
+            ipc::NOTHING,
+            command.id
+        )));
     }
     let history = format!("{}Count", command.uno);
     let before = if command.check == Check::History {
         let count = history_count(doc, &history)?;
         if count == 0 {
-            return Err(io::Error::other(format!("{}{}: {history} is 0", ipc::NOTHING, command.id)));
+            return Err(io::Error::other(format!(
+                "{}{}: {history} is 0",
+                ipc::NOTHING,
+                command.id
+            )));
         }
         count
     } else {
@@ -239,8 +255,14 @@ fn run_checked(
         },
         Check::Changed => match new_steps(&undo_before, &undo_entries(doc)?) {
             0 => match crate::events::take_result(id) {
-                Some((_, true)) => Err(io::Error::other(format!("{}{}: no change", ipc::NOTHING, command.id))),
-                outcome => refuse(format!("the undo history did not move; the kernel reported {outcome:?}")),
+                Some((_, true)) => Err(io::Error::other(format!(
+                    "{}{}: no change",
+                    ipc::NOTHING,
+                    command.id
+                ))),
+                outcome => refuse(format!(
+                    "the undo history did not move; the kernel reported {outcome:?}"
+                )),
             },
             _ => Ok(()),
         },
@@ -439,7 +461,9 @@ fn image_marked(doc: &Document) -> io::Result<bool> {
         return Ok(doc.selection_type() == 3);
     }
     let read = crate::show::objects(&doc.command_values(crate::show::OBJECTS)?)?;
-    Ok(read.selection.is_some_and(|marked| marked.count == 1 && marked.kind == "image"))
+    Ok(read
+        .selection
+        .is_some_and(|marked| marked.count == 1 && marked.kind == "image"))
 }
 
 /// Pastes one flavor; a failed import is undone and reported.
@@ -489,7 +513,8 @@ mod tests {
     fn html_reaches_the_engine_rebuilt() {
         let bad = r#"<img src="data:image/png;base64,dGhpcyBpcyBub3QgYSBwbmc=">"#;
         assert!(checked_payload("text/html", bad.into()).is_err());
-        let plain = checked_payload("text/html", b"<b>a &amp; b</b><!-- x -->".to_vec()).expect("plain HTML");
+        let plain = checked_payload("text/html", b"<b>a &amp; b</b><!-- x -->".to_vec())
+            .expect("plain HTML");
         assert_eq!(plain, b"<b>a &amp; b</b>");
         assert!(checked_payload("text/html", Vec::new()).is_err());
     }

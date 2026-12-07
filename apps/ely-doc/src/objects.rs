@@ -4,7 +4,15 @@ use gpui::{Context, Div, InteractiveElement as _, MenuItem, Window, actions};
 
 use crate::docs::Docs;
 
-actions!(doc, [InsertTextBox, InsertRectangle, InsertEllipse, InsertTriangle]);
+actions!(
+    doc,
+    [
+        InsertTextBox,
+        InsertRectangle,
+        InsertEllipse,
+        InsertTriangle
+    ]
+);
 
 /// The Insert menu's drawing rows.
 pub fn items(cx: &gpui::App) -> Vec<MenuItem> {
@@ -26,11 +34,21 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
 }
 
 impl Docs {
-    pub(crate) fn on_text_box(&mut self, _: &InsertTextBox, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn on_text_box(
+        &mut self,
+        _: &InsertTextBox,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.run_active("draw.text_box", &["true"], cx);
     }
 
-    pub(crate) fn on_rectangle(&mut self, _: &InsertRectangle, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn on_rectangle(
+        &mut self,
+        _: &InsertRectangle,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.run_active("draw.shape", &["rectangle", "true"], cx);
     }
 
@@ -38,7 +56,12 @@ impl Docs {
         self.run_active("draw.shape", &["ellipse", "true"], cx);
     }
 
-    pub(crate) fn on_triangle(&mut self, _: &InsertTriangle, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn on_triangle(
+        &mut self,
+        _: &InsertTriangle,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.run_active("draw.shape", &["isosceles-triangle", "true"], cx);
     }
 }

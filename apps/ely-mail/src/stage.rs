@@ -11,12 +11,20 @@ pub fn quiet(stage: Stage, cx: &App) -> SharedString {
     if stage == Stage::StartingTls {
         return text(cx, "mail.error.timeout_tls", &[]);
     }
-    text(cx, "mail.error.timeout", &[("detail", &text(cx, step(stage), &[]))])
+    text(
+        cx,
+        "mail.error.timeout",
+        &[("detail", &text(cx, step(stage), &[]))],
+    )
 }
 
 /// The connection closed during `stage`, in the reader's words.
 pub fn closed(stage: Stage, cx: &App) -> SharedString {
-    text(cx, "mail.error.closed", &[("detail", &text(cx, step(stage), &[]))])
+    text(
+        cx,
+        "mail.error.closed",
+        &[("detail", &text(cx, step(stage), &[]))],
+    )
 }
 
 fn step(stage: Stage) -> &'static str {

@@ -1,6 +1,6 @@
 use ely_mail_engine::{
-    Draft, DraftId, Error, Filed, Filing, Going, Landing, Left, Letter, Mailbox, OutboxId, Reason, Remote,
-    Store, Unsent, build, compose::attachment, read, without_bcc,
+    Draft, DraftId, Error, Filed, Filing, Going, Landing, Left, Letter, Mailbox, OutboxId, Reason,
+    Remote, Store, Unsent, build, compose::attachment, read, without_bcc,
 };
 use fake::account;
 
@@ -100,7 +100,9 @@ fn a_queued_message_is_sent_once_then_filed() {
     );
     assert_eq!(store.to_file().unwrap(), [id]);
     assert_eq!(store.filing(id).unwrap().unwrap().1, b"bytes");
-    store.filed(id, Filed::Later(Reason::Server("offline".into()))).unwrap();
+    store
+        .filed(id, Filed::Later(Reason::Server("offline".into())))
+        .unwrap();
     assert_eq!(store.to_file().unwrap(), [id], "unreached, it waits");
     store.retry(id).unwrap();
     assert_eq!(
@@ -108,7 +110,9 @@ fn a_queued_message_is_sent_once_then_filed() {
         (Going::Accepted, Some(Filing::Waiting), None),
         "tried again now, the reason clears"
     );
-    store.filed(id, Filed::Failed(Reason::Server("no room".into()))).unwrap();
+    store
+        .filed(id, Filed::Failed(Reason::Server("no room".into())))
+        .unwrap();
     let (state, filing, error) = going(&store, id);
     assert_eq!((state, filing), (Going::Accepted, Some(Filing::Failed)));
     assert_eq!(error, Some(Reason::Server("no room".into())));
@@ -163,7 +167,10 @@ fn an_unreached_server_waits_for_a_retry_round() {
         .landed(id, Landing::Waiting(Reason::Server("offline".into())))
         .unwrap();
     let (state, _, error) = going(&store, id);
-    assert_eq!((state, error), (Going::Queued, Some(Reason::Server("offline".into()))));
+    assert_eq!(
+        (state, error),
+        (Going::Queued, Some(Reason::Server("offline".into())))
+    );
     assert!(
         store.to_send(false).unwrap().is_empty(),
         "not again at once"
@@ -192,7 +199,9 @@ fn cancelled_or_failed_goes_back_to_a_draft_with_its_files() {
         matches!(store.unqueue(id), Err(Error::Invalid(_))),
         "sending"
     );
-    store.landed(id, Landing::Failed(Reason::Server("550 no".into()))).unwrap();
+    store
+        .landed(id, Landing::Failed(Reason::Server("550 no".into())))
+        .unwrap();
     let draft = store.unqueue(id).unwrap();
     assert!(store.outbox().unwrap().is_empty());
     assert_eq!(store.draft(draft).unwrap().unwrap().unsent, unsent());
@@ -206,7 +215,9 @@ fn an_unknown_send_is_removed_only_when_asked() {
     let mut store = Store::open(dir.path()).unwrap();
     let id = queue(&mut store);
     store.take_queued(id).unwrap().unwrap();
-    store.landed(id, Landing::Unsure(Reason::Server("lost".into()))).unwrap();
+    store
+        .landed(id, Landing::Unsure(Reason::Server("lost".into())))
+        .unwrap();
     assert!(matches!(store.cancel(id), Err(Error::Invalid(_))));
     store.forget(id).unwrap();
     assert!(store.outbox().unwrap().is_empty());

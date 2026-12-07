@@ -63,17 +63,26 @@ pub fn installed(app: AppId) -> bool {
 /// The `.app` a macOS binary sits in.
 fn bundle_of(binary: &Path) -> Option<&Path> {
     let bundle = binary.parent()?.parent()?.parent()?;
-    (cfg!(target_os = "macos") && bundle.extension().is_some_and(|ext| ext == "app")).then_some(bundle)
+    (cfg!(target_os = "macos") && bundle.extension().is_some_and(|ext| ext == "app"))
+        .then_some(bundle)
 }
 
 /// Starts `app` with `files`; a running one takes them.
 pub fn open(app: AppId, files: &[PathBuf]) -> io::Result<()> {
     let found = find(app)?.ok_or_else(|| {
-        ely_ipc::Worded::error(io::ErrorKind::NotFound, "error.not_installed", &[("app", app.name())])
+        ely_ipc::Worded::error(
+            io::ErrorKind::NotFound,
+            "error.not_installed",
+            &[("app", app.name())],
+        )
     })?;
     // Launch Services hands files to a running app.
     if let Some(bundle) = bundle_of(&found) {
-        let out = Command::new("open").arg("-a").arg(bundle).args(files).output()?;
+        let out = Command::new("open")
+            .arg("-a")
+            .arg(bundle)
+            .args(files)
+            .output()?;
         if !out.status.success() {
             let said = String::from_utf8_lossy(&out.stderr).trim().to_owned();
             return Err(io::Error::other(format!("{}: {said}", app.name())));
@@ -111,7 +120,10 @@ pub fn hold_mount_alone() -> io::Result<()> {
     // The runtime's pipe and mount handle lack CLOEXEC.
     for entry in std::fs::read_dir("/proc/self/fd")? {
         let name = entry?.file_name();
-        let fd: libc::c_int = name.to_string_lossy().parse().map_err(|_| io::Error::other(format!("/proc/self/fd holds {name:?}")))?;
+        let fd: libc::c_int = name
+            .to_string_lossy()
+            .parse()
+            .map_err(|_| io::Error::other(format!("/proc/self/fd holds {name:?}")))?;
         if fd < 3 {
             continue;
         }
@@ -154,7 +166,11 @@ pub fn runs_code(path: &Path) -> bool {
     let Some(ext) = path.extension() else {
         return false;
     };
-    let kind: Vec<u16> = ".".encode_utf16().chain(ext.to_string_lossy().encode_utf16()).chain([0]).collect();
+    let kind: Vec<u16> = "."
+        .encode_utf16()
+        .chain(ext.to_string_lossy().encode_utf16())
+        .chain([0])
+        .collect();
     unsafe { windows_sys::Win32::UI::Shell::AssocIsDangerous(kind.as_ptr()) != 0 }
 }
 
@@ -177,8 +193,14 @@ pub fn from_internet(path: &Path) -> io::Result<()> {
     use objc2_foundation::{NSDictionary, NSString, NSURL, NSURLQuarantinePropertiesKey};
     let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
     // LaunchServices' quarantine keys, by their string values.
-    let keys = [NSString::from_str("LSQuarantineAgentName"), NSString::from_str("LSQuarantineType")];
-    let values = [NSString::from_str("ElyMail"), NSString::from_str("LSQuarantineTypeEmailAttachment")];
+    let keys = [
+        NSString::from_str("LSQuarantineAgentName"),
+        NSString::from_str("LSQuarantineType"),
+    ];
+    let values = [
+        NSString::from_str("ElyMail"),
+        NSString::from_str("LSQuarantineTypeEmailAttachment"),
+    ];
     let marks = NSDictionary::from_retained_objects(&[&*keys[0], &*keys[1]], &values);
     unsafe { url.setResourceValue_forKey_error(Some(&marks), NSURLQuarantinePropertiesKey) }
         .map_err(|error| io::Error::other(error.localizedDescription().to_string()))
@@ -245,7 +267,9 @@ mod tests {
     #[test]
     fn a_file_name_is_never_a_command() {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let marker = std::env::current_dir().expect("a folder").join("ely-open-probe");
+        let marker = std::env::current_dir()
+            .expect("a folder")
+            .join("ely-open-probe");
         // No spaces: unquoted, cmd would run the rest.
         let named = dir.path().join("missing&mkdir,ely-open-probe&rem");
         let opened = super::open_default(&named);
@@ -265,7 +289,8 @@ mod tests {
         super::from_internet(&file).expect("marked");
         let path = std::ffi::CString::new(file.as_os_str().as_bytes()).expect("a C path");
         let name = c"com.apple.quarantine";
-        let size = unsafe { libc::getxattr(path.as_ptr(), name.as_ptr(), std::ptr::null_mut(), 0, 0, 0) };
+        let size =
+            unsafe { libc::getxattr(path.as_ptr(), name.as_ptr(), std::ptr::null_mut(), 0, 0, 0) };
         assert!(size > 0, "no quarantine mark");
     }
 
@@ -306,7 +331,10 @@ mod tests {
         assert!(places.contains(&PathBuf::from(format!(
             "/Ely Office/ElyMark/ely-mark{suffix}"
         ))));
-        let places = super::beside(Path::new("/opt/ely-office/ely-tree/bin/ely-tree"), AppId::Mark);
+        let places = super::beside(
+            Path::new("/opt/ely-office/ely-tree/bin/ely-tree"),
+            AppId::Mark,
+        );
         assert!(places.contains(&PathBuf::from(format!(
             "/opt/ely-office/ely-mark/bin/ely-mark{suffix}"
         ))));

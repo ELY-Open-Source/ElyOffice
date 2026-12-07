@@ -18,8 +18,11 @@ fn a_short_path_reads_plain() {
 fn a_trailing_space_name_stays_verbatim() {
     let root = tempfile::tempdir().expect("a temp dir");
     let real = std::fs::canonicalize(root.path()).expect("real");
-    let spaced = identity(&PathBuf::from(format!("{} ", real.join("guard.md").display())))
-        .expect("a target");
+    let spaced = identity(&PathBuf::from(format!(
+        "{} ",
+        real.join("guard.md").display()
+    )))
+    .expect("a target");
     assert!(verbatim(&spaced), "{}", spaced.display());
     assert!(spaced.to_string_lossy().ends_with("guard.md "));
 }

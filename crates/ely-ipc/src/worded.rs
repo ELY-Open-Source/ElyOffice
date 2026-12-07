@@ -17,7 +17,10 @@ pub struct Worded {
 impl Worded {
     /// An io error of `kind` the window words by `key`.
     pub fn error(kind: io::ErrorKind, key: &'static str, args: &[(&str, &str)]) -> io::Error {
-        let args = args.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect();
+        let args = args
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect();
         io::Error::new(kind, Self { key, args })
     }
 
@@ -36,7 +39,10 @@ impl Worded {
 
     /// `error` as reply text; a worded one keeps its key.
     pub fn wire(error: &io::Error) -> String {
-        let Some(worded) = error.get_ref().and_then(|inner| inner.downcast_ref::<Self>()) else {
+        let Some(worded) = error
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<Self>())
+        else {
             return error.to_string();
         };
         let mut text = format!("{WIRE}{}{UNIT}", worded.key);
@@ -60,7 +66,10 @@ impl Worded {
         if !fields.len().is_multiple_of(2) {
             return None;
         }
-        let args = fields.chunks(2).map(|pair| (pair[0].clone(), pair[1].clone())).collect();
+        let args = fields
+            .chunks(2)
+            .map(|pair| (pair[0].clone(), pair[1].clone()))
+            .collect();
         Some(io::Error::other(Self { key, args }))
     }
 }
@@ -114,24 +123,69 @@ mod tests {
 
     #[test]
     fn a_worded_reply_reads_back_and_others_stay_text() {
-        let sent = Worded::error(io::ErrorKind::InvalidData, "pdf.error.kind", &[("name", "a: b")]);
+        let sent = Worded::error(
+            io::ErrorKind::InvalidData,
+            "pdf.error.kind",
+            &[("name", "a: b")],
+        );
         let wire = Worded::wire(&sent);
         let back = Worded::read(&wire, &["pdf.error.kind"]).expect("a known key");
-        let worded = back.get_ref().and_then(|inner| inner.downcast_ref::<Worded>()).expect("worded");
-        assert_eq!((worded.key, worded.args.as_slice()), ("pdf.error.kind", &[("name".to_string(), "a: b".to_string())][..]));
-        assert!(Worded::read("worded:pdf.error.kind\u{1f}4:name", &["pdf.error.kind"]).is_none(), "a cut pair stays text");
-        assert!(Worded::read("worded:pdf.error.kind\u{1f}9:name", &["pdf.error.kind"]).is_none(), "a long count stays text");
-        let odd = [("report", "before\u{1f}after"), ("note", "3:x:"), ("中", "é")];
-        let back = Worded::read(&Worded::wire(&Worded::error(io::ErrorKind::Other, "pdf.error.kind", &odd)), &["pdf.error.kind"]);
-        let worded = back.as_ref().and_then(|back| back.get_ref()).and_then(|inner| inner.downcast_ref::<Worded>()).expect("separators survive");
-        let given: Vec<_> = odd.iter().map(|(name, value)| (name.to_string(), value.to_string())).collect();
+        let worded = back
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<Worded>())
+            .expect("worded");
+        assert_eq!(
+            (worded.key, worded.args.as_slice()),
+            (
+                "pdf.error.kind",
+                &[("name".to_string(), "a: b".to_string())][..]
+            )
+        );
+        assert!(
+            Worded::read("worded:pdf.error.kind\u{1f}4:name", &["pdf.error.kind"]).is_none(),
+            "a cut pair stays text"
+        );
+        assert!(
+            Worded::read("worded:pdf.error.kind\u{1f}9:name", &["pdf.error.kind"]).is_none(),
+            "a long count stays text"
+        );
+        let odd = [
+            ("report", "before\u{1f}after"),
+            ("note", "3:x:"),
+            ("中", "é"),
+        ];
+        let back = Worded::read(
+            &Worded::wire(&Worded::error(io::ErrorKind::Other, "pdf.error.kind", &odd)),
+            &["pdf.error.kind"],
+        );
+        let worded = back
+            .as_ref()
+            .and_then(|back| back.get_ref())
+            .and_then(|inner| inner.downcast_ref::<Worded>())
+            .expect("separators survive");
+        let given: Vec<_> = odd
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect();
         assert_eq!(worded.args, given);
-        assert!(Worded::read(&wire, &["pdf.error.other"]).is_none(), "an unknown key stays text");
+        assert!(
+            Worded::read(&wire, &["pdf.error.other"]).is_none(),
+            "an unknown key stays text"
+        );
         assert_eq!(Worded::wire(&io::Error::other("plain")), "plain");
         assert!(Worded::read("plain", &["pdf.error.kind"]).is_none());
         assert_eq!(sent.to_string(), "pdf.error.kind", "logs name the key");
         let then = Worded::then(io::Error::other("C:\\a"), io::Error::other("C:\\b"));
-        let logged = [&sent, &then, &io::Error::new(io::ErrorKind::NotFound, "C:\\private\\a.csv")].map(Worded::logged);
-        assert_eq!(logged, ["pdf.error.kind", "error.then", "NotFound"], "no path, no text");
+        let logged = [
+            &sent,
+            &then,
+            &io::Error::new(io::ErrorKind::NotFound, "C:\\private\\a.csv"),
+        ]
+        .map(Worded::logged);
+        assert_eq!(
+            logged,
+            ["pdf.error.kind", "error.then", "NotFound"],
+            "no path, no text"
+        );
     }
 }

@@ -21,9 +21,13 @@ actions!(table, [ProtectSheet, LockCells, UnlockCells]);
 
 pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
     root.on_action(cx.listener(|book, _: &ProtectSheet, _, cx| book.ask_protect(cx)))
-        .on_action(cx.listener(|book, _: &LockCells, _, cx| book.run_active("cells.lock", &["true"], cx)))
         .on_action(
-            cx.listener(|book, _: &UnlockCells, _, cx| book.run_active("cells.lock", &["false"], cx)),
+            cx.listener(|book, _: &LockCells, _, cx| book.run_active("cells.lock", &["true"], cx)),
+        )
+        .on_action(
+            cx.listener(|book, _: &UnlockCells, _, cx| {
+                book.run_active("cells.lock", &["false"], cx)
+            }),
         )
 }
 
@@ -45,7 +49,12 @@ impl Book {
         }
         self.ask_in(
             id,
-            |worker, doc| Ok((crate::cells::seen(worker, doc)?, sheet::protection(&worker.values(doc, sheet::PROTECTION)?)?)),
+            |worker, doc| {
+                Ok((
+                    crate::cells::seen(worker, doc)?,
+                    sheet::protection(&worker.values(doc, sheet::PROTECTION)?)?,
+                ))
+            },
             move |book, read, window, cx| match read {
                 Ok((read, now)) => {
                     let mut masked = |key: &str, cx: &mut Context<Self>| {
@@ -73,10 +82,19 @@ impl Book {
 
     /// Protects or unprotects as the dialog says.
     pub(crate) fn protect_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Protect { tab, read, protecting }) = &self.dialog else {
+        let Some(Dialog::Protect {
+            tab,
+            read,
+            protecting,
+        }) = &self.dialog
+        else {
             return;
         };
-        let (tab, read, password) = (*tab, read.clone(), protecting.password.read(cx).text().to_string());
+        let (tab, read, password) = (
+            *tab,
+            read.clone(),
+            protecting.password.read(cx).text().to_string(),
+        );
         if !protecting.now.protected {
             if password != protecting.confirm.read(cx).text() {
                 return self.warn_key("table.protect.mismatch", cx);
@@ -101,13 +119,21 @@ impl Book {
                 match worker.run(&now.0, "sheet.protect", &[&json]) {
                     Ok(()) => Ok(Some(true)),
                     // Still protected: the password was wrong.
-                    Err(error) => match sheet::protection(&worker.values(doc, sheet::PROTECTION)?)? {
-                        Protection { protected: true, .. } => Ok(Some(false)),
+                    Err(error) => match sheet::protection(&worker.values(doc, sheet::PROTECTION)?)?
+                    {
+                        Protection {
+                            protected: true, ..
+                        } => Ok(Some(false)),
                         _ => Err(error),
                     },
                 }
             },
-            |done| done.as_ref().map_or_else(|_| ely_office::wrote(done), |unlocked| *unlocked == Some(true)),
+            |done| {
+                done.as_ref().map_or_else(
+                    |_| ely_office::wrote(done),
+                    |unlocked| *unlocked == Some(true),
+                )
+            },
             move |book, done, _, cx| match done {
                 Ok(Some(true)) => {}
                 Ok(None) => {
@@ -167,7 +193,8 @@ pub fn protect_dialog(
             .child(div().flex().flex_col().gap_2().children(switches));
     } else if protecting.now.password {
         card = card.child(
-            DescriptionList::new().item(label("table.protect.password"), input(&protecting.password)),
+            DescriptionList::new()
+                .item(label("table.protect.password"), input(&protecting.password)),
         );
     }
     let go = label(go);

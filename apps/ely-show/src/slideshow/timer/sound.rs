@@ -34,10 +34,20 @@ impl Sound {
         match self {
             Sound::None => Vec::new(),
             // Three strikes that ring out.
-            Sound::Bell => [0.0, 0.55, 1.1].iter().map(|&at| (at, 1.6, 1318.5, 3.0)).collect(),
+            Sound::Bell => [0.0, 0.55, 1.1]
+                .iter()
+                .map(|&at| (at, 1.6, 1318.5, 3.0))
+                .collect(),
             // Soft two-tone beeps, never harsh.
             Sound::Alarm => (0..10)
-                .map(|n| (n as f32 * 0.24, 0.18, if n % 2 == 0 { 880.0 } else { 660.0 }, 1.0))
+                .map(|n| {
+                    (
+                        n as f32 * 0.24,
+                        0.18,
+                        if n % 2 == 0 { 880.0 } else { 660.0 },
+                        1.0,
+                    )
+                })
                 .collect(),
             // A rising C chord, its top held.
             Sound::Fanfare => vec![
@@ -54,7 +64,10 @@ impl Sound {
     /// The sound as a mono 16-bit WAV file.
     fn wav(self) -> Vec<u8> {
         let notes = self.notes();
-        let seconds = notes.iter().map(|(at, length, ..)| at + length).fold(0.0, f32::max);
+        let seconds = notes
+            .iter()
+            .map(|(at, length, ..)| at + length)
+            .fold(0.0, f32::max);
         let mut mix = vec![0.0_f32; (seconds * RATE as f32) as usize];
         for (at, length, pitch, fading) in notes {
             let first = (at * RATE as f32) as usize;
@@ -70,7 +83,9 @@ impl Sound {
                 *sample += wave * ramp * (-t * fading).exp();
             }
         }
-        let loudest = mix.iter().fold(f32::EPSILON, |most, sample| most.max(sample.abs()));
+        let loudest = mix
+            .iter()
+            .fold(f32::EPSILON, |most, sample| most.max(sample.abs()));
         let bytes = mix.len() as u32 * 2;
         let mut file = Vec::with_capacity(44 + bytes as usize);
         file.extend_from_slice(b"RIFF");
@@ -95,11 +110,16 @@ impl Sound {
 
     /// Starts the sound; `None` for silence.
     pub fn play(self) -> Result<Option<Player>, String> {
-        let Some((_, word, _)) = SOUNDS.iter().find(|(sound, ..)| *sound == self && self != Sound::None) else {
+        let Some((_, word, _)) = SOUNDS
+            .iter()
+            .find(|(sound, ..)| *sound == self && self != Sound::None)
+        else {
             return Ok(None);
         };
         let said = |error: &dyn std::fmt::Display| format!("{error:#}");
-        let folder = ely_platform::data_dir(AppId::Show).map_err(|error| said(&error))?.join("sounds");
+        let folder = ely_platform::data_dir(AppId::Show)
+            .map_err(|error| said(&error))?
+            .join("sounds");
         std::fs::create_dir_all(&folder).map_err(|error| said(&error))?;
         let path = folder.join(format!("{word}.wav"));
         std::fs::write(&path, self.wav()).map_err(|error| said(&error))?;
@@ -118,13 +138,29 @@ mod tests {
     fn each_sound_is_a_short_audible_wav() {
         for (sound, word, _) in SOUNDS {
             let file = sound.wav();
-            assert_eq!((&file[..4], &file[8..16]), (&b"RIFF"[..], &b"WAVEfmt "[..]), "{word}");
-            let samples: Vec<i16> = file[44..].as_chunks::<2>().0.iter().map(|pair| i16::from_le_bytes(*pair)).collect();
+            assert_eq!(
+                (&file[..4], &file[8..16]),
+                (&b"RIFF"[..], &b"WAVEfmt "[..]),
+                "{word}"
+            );
+            let samples: Vec<i16> = file[44..]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| i16::from_le_bytes(*pair))
+                .collect();
             let seconds = samples.len() as f32 / RATE as f32;
-            let loudest = samples.iter().map(|sample| sample.unsigned_abs()).max().unwrap_or(0);
+            let loudest = samples
+                .iter()
+                .map(|sample| sample.unsigned_abs())
+                .max()
+                .unwrap_or(0);
             match sound {
                 Sound::None => assert!(samples.is_empty()),
-                _ => assert!((1.5..4.0).contains(&seconds) && loudest > 20_000, "{word}: {seconds}s, {loudest}"),
+                _ => assert!(
+                    (1.5..4.0).contains(&seconds) && loudest > 20_000,
+                    "{word}: {seconds}s, {loudest}"
+                ),
             }
         }
     }

@@ -9,8 +9,8 @@ use std::{
 };
 
 use ely_gpui_component::primitives::Severity;
-use ely_lok::{Doc, Worker};
 use ely_ipc::Worded;
+use ely_lok::{Doc, Worker};
 use gpui::{AppContext as _, Context, SharedString, TaskExt as _};
 
 use ely_office::files::{self, file_name};
@@ -34,7 +34,11 @@ const SHEETS: [&str; 3] = ["xlsx", "xls", "ods"];
 pub fn is_sheet(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| SHEETS.iter().any(|sheet| sheet.eq_ignore_ascii_case(extension)))
+        .is_some_and(|extension| {
+            SHEETS
+                .iter()
+                .any(|sheet| sheet.eq_ignore_ascii_case(extension))
+        })
 }
 
 /// Reads the shown sheet as CSV via a private folder.
@@ -48,14 +52,19 @@ pub fn read_sheet(worker: &Mutex<Worker>, path: &Path, work: &Path) -> io::Resul
 /// Reads the shown sheet, writing only inside `folder`.
 pub(super) fn read_in(worker: &Mutex<Worker>, path: &Path, folder: &Path) -> io::Result<Table> {
     let csv = folder.join("data.csv");
-    let mut held = worker.lock().map_err(|_| io::Error::other("the worker lock is poisoned"))?;
+    let mut held = worker
+        .lock()
+        .map_err(|_| io::Error::other("the worker lock is poisoned"))?;
     let doc = held.load(&ely_lok::file_url(path))?;
     let written = doc.export_text(&mut held, &ely_lok::file_url(&csv), ',');
     // Closed even when the export failed.
     let closed = held.close_doc(doc);
     drop(held);
     written.and(closed)?;
-    Ok(Table { name: file_name(path), ..read_csv(&csv)? })
+    Ok(Table {
+        name: file_name(path),
+        ..read_csv(&csv)?
+    })
 }
 
 /// Reads a UTF-8 CSV whose first row names the columns.
@@ -68,15 +77,27 @@ pub fn read_csv(path: &Path) -> io::Result<Table> {
         .map(|header| header.trim().to_string())
         .collect();
     if let Some(at) = headers.iter().position(String::is_empty) {
-        return Err(Worded::error(io::ErrorKind::InvalidData, "doc.merge.unnamed", &[("n", &(at + 1).to_string())]));
+        return Err(Worded::error(
+            io::ErrorKind::InvalidData,
+            "doc.merge.unnamed",
+            &[("n", &(at + 1).to_string())],
+        ));
     }
     // A name with a guillemet would blur the marker bounds.
     if let Some(header) = headers.iter().find(|header| header.contains(['«', '»'])) {
-        return Err(Worded::error(io::ErrorKind::InvalidData, "doc.merge.guillemet", &[("name", header)]));
+        return Err(Worded::error(
+            io::ErrorKind::InvalidData,
+            "doc.merge.guillemet",
+            &[("name", header)],
+        ));
     }
     for (at, header) in headers.iter().enumerate() {
         if headers[..at].contains(header) {
-            return Err(Worded::error(io::ErrorKind::InvalidData, "doc.merge.twice", &[("name", header)]));
+            return Err(Worded::error(
+                io::ErrorKind::InvalidData,
+                "doc.merge.twice",
+                &[("name", header)],
+            ));
         }
     }
     let rows = reader
@@ -85,7 +106,11 @@ pub fn read_csv(path: &Path) -> io::Result<Table> {
         .collect::<Result<Vec<Vec<String>>, _>>()
         .map_err(io::Error::other)?;
     if rows.is_empty() {
-        return Err(Worded::error(io::ErrorKind::InvalidData, "doc.merge.no_rows", &[]));
+        return Err(Worded::error(
+            io::ErrorKind::InvalidData,
+            "doc.merge.no_rows",
+            &[],
+        ));
     }
     Ok(Table {
         name: file_name(path),
@@ -141,7 +166,10 @@ impl Docs {
         then: impl FnOnce(&mut Self, SharedString, PathBuf, &mut Context<Self>) + 'static,
     ) {
         let Some(name) = self.tab(source).map(|tab| tab.name.clone()) else {
-            return self.merge_failed(&Worded::error(io::ErrorKind::NotFound, "error.closed", &[]), cx);
+            return self.merge_failed(
+                &Worded::error(io::ErrorKind::NotFound, "error.closed", &[]),
+                cx,
+            );
         };
         let copy = match files::work_dir(&self.core.work(), into) {
             Ok(dir) => dir.join("merge.odt"),
@@ -167,7 +195,11 @@ impl Docs {
     /// Logs `error` itself; only the toast reads its words.
     fn merge_failed(&self, error: &io::Error, cx: &mut Context<Self>) {
         log::warn!("doc: the merge failed: {}", Worded::logged(error));
-        let text = Docs::text(cx, "office.error.engine", &[("error", &ely_ui::i18n::error(cx, error))]);
+        let text = Docs::text(
+            cx,
+            "office.error.engine",
+            &[("error", &ely_ui::i18n::error(cx, error))],
+        );
         self.toast_unlogged(text, Severity::Danger, cx);
     }
 
@@ -203,7 +235,8 @@ impl Docs {
         cx: &mut Context<Self>,
     ) {
         log::info!("doc: previewing merge record {}", at + 1);
-        self.merge.update(cx, |merge, _| merge.previews.insert(into));
+        self.merge
+            .update(cx, |merge, _| merge.previews.insert(into));
         self.load_into(into, Source::Copy(copy), cx);
         self.core.waiting.push((
             into,
@@ -244,7 +277,10 @@ impl Docs {
             });
         }
         let Some(name) = self.tab(source).map(|tab| tab.name.clone()) else {
-            return self.merge_failed(&Worded::error(io::ErrorKind::NotFound, "error.closed", &[]), cx);
+            return self.merge_failed(
+                &Worded::error(io::ErrorKind::NotFound, "error.closed", &[]),
+                cx,
+            );
         };
         let stem = Path::new(name.as_ref()).file_stem().map_or_else(
             || name.to_string(),
@@ -287,8 +323,10 @@ impl Docs {
                         let mut worker = worker.lock().expect("the worker lock");
                         let staged = template.with_file_name(format!("record.{extension}"));
                         let made = worker.load(&ely_lok::file_url(&template)).and_then(|doc| {
-                            let saved = fill(&mut worker, &doc, &table.headers, row)
-                                .and_then(|_| doc.save_as(&mut worker, &ely_lok::file_url(&staged), extension));
+                            let saved =
+                                fill(&mut worker, &doc, &table.headers, row).and_then(|_| {
+                                    doc.save_as(&mut worker, &ely_lok::file_url(&staged), extension)
+                                });
                             // Closed even when this record failed.
                             let closed = worker.close_doc(doc);
                             saved.and(closed)?;
@@ -299,7 +337,9 @@ impl Docs {
                     Ok(targets.len())
                 })
                 .await;
-            let dropped = cx.background_spawn(async move { drop_scratch(&scratch) }).await;
+            let dropped = cx
+                .background_spawn(async move { drop_scratch(&scratch) })
+                .await;
             in_window(&this, cx, |docs, _, cx| {
                 if let Err(error) = dropped {
                     docs.merge_failed(&error, cx);
@@ -308,7 +348,12 @@ impl Docs {
                 let text = match written {
                     Ok(count) => {
                         let n = count.to_string();
-                        let text = ely_ui::i18n::counted(cx, "doc.merge.done", count as u64, &[("n", &n), ("folder", &folder)]);
+                        let text = ely_ui::i18n::counted(
+                            cx,
+                            "doc.merge.done",
+                            count as u64,
+                            &[("n", &n), ("folder", &folder)],
+                        );
                         return docs.toast(text, Severity::Success, cx);
                     }
                     Err((n, error)) => Docs::text(
@@ -326,7 +371,9 @@ impl Docs {
 
 /// Removes a run's scratch folder: a copy and filled records.
 fn drop_scratch(template: &Path) -> io::Result<()> {
-    let dir = template.parent().ok_or_else(|| io::Error::other("a merge template has no folder"))?;
+    let dir = template
+        .parent()
+        .ok_or_else(|| io::Error::other("a merge template has no folder"))?;
     log::info!("doc: the merge scratch folder goes");
     std::fs::remove_dir_all(dir)
 }

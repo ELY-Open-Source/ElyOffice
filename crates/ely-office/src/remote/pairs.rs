@@ -11,7 +11,10 @@ const SIZE: &str = "size: invalid value \"{value}\" (must be a number from 1 to 
 const COLOR: &str = "{property}: invalid color \"{value}\" (expected #RRGGBB or none)";
 
 /// Each known property once, with a value on one line.
-pub fn parse<'a>(pairs: &[&'a str], known: impl Fn(&str) -> bool) -> Result<BTreeMap<&'a str, &'a str>, String> {
+pub fn parse<'a>(
+    pairs: &[&'a str],
+    known: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<&'a str, &'a str>, String> {
     if pairs.is_empty() {
         return Err(NONE.into());
     }
@@ -34,7 +37,9 @@ pub fn parse<'a>(pairs: &[&'a str], known: impl Fn(&str) -> bool) -> Result<BTre
 
 /// `template` filled with `key` and `value`.
 pub fn said(template: &str, key: &str, value: &str) -> String {
-    template.replace("{property}", key).replace("{value}", value)
+    template
+        .replace("{property}", key)
+        .replace("{value}", value)
 }
 
 /// `on` or `off`.
@@ -60,8 +65,12 @@ pub fn rgb(key: &str, value: &str) -> Result<Option<u32>, String> {
     if value == "none" {
         return Ok(None);
     }
-    let hex = value.strip_prefix('#').filter(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
-    hex.and_then(|hex| u32::from_str_radix(hex, 16).ok()).map(Some).ok_or_else(|| said(COLOR, key, value))
+    let hex = value
+        .strip_prefix('#')
+        .filter(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+    hex.and_then(|hex| u32::from_str_radix(hex, 16).ok())
+        .map(Some)
+        .ok_or_else(|| said(COLOR, key, value))
 }
 
 #[cfg(test)]
@@ -72,27 +81,51 @@ mod tests {
     fn pairs_are_known_single_and_on_one_line() {
         let known = |key: &str| ["bold", "font"].contains(&key);
         let got = parse(&["bold=on", "font=Noto Sans=x"], known).expect("fine");
-        assert_eq!(got.into_iter().collect::<Vec<_>>(), [("bold", "on"), ("font", "Noto Sans=x")]);
+        assert_eq!(
+            got.into_iter().collect::<Vec<_>>(),
+            [("bold", "on"), ("font", "Noto Sans=x")]
+        );
         assert_eq!(parse(&[], known), Err(NONE.into()));
-        assert_eq!(parse(&["bold"], known), Err("bold: expected PROPERTY=VALUE".into()));
-        assert_eq!(parse(&["bold="], known), Err("bold=: expected PROPERTY=VALUE".into()));
-        assert_eq!(parse(&["font=a\tb"], known), Err("font=a\tb: expected PROPERTY=VALUE".into()));
-        assert_eq!(parse(&["wrap=on"], known), Err("wrap: unknown format property".into()));
-        assert_eq!(parse(&["bold=on", "bold=off"], known), Err("bold: property given more than once".into()));
+        assert_eq!(
+            parse(&["bold"], known),
+            Err("bold: expected PROPERTY=VALUE".into())
+        );
+        assert_eq!(
+            parse(&["bold="], known),
+            Err("bold=: expected PROPERTY=VALUE".into())
+        );
+        assert_eq!(
+            parse(&["font=a\tb"], known),
+            Err("font=a\tb: expected PROPERTY=VALUE".into())
+        );
+        assert_eq!(
+            parse(&["wrap=on"], known),
+            Err("wrap: unknown format property".into())
+        );
+        assert_eq!(
+            parse(&["bold=on", "bold=off"], known),
+            Err("bold: property given more than once".into())
+        );
     }
 
     #[test]
     fn values_convert_or_say_why_not() {
         assert_eq!(switch("bold", "on"), Ok(true));
         assert_eq!(switch("bold", "off"), Ok(false));
-        assert_eq!(switch("bold", "yes"), Err("bold: invalid value \"yes\" (expected on or off)".into()));
+        assert_eq!(
+            switch("bold", "yes"),
+            Err("bold: invalid value \"yes\" (expected on or off)".into())
+        );
         assert_eq!(twips("12"), Ok(240));
         assert_eq!(twips("10.5"), Ok(210));
         assert_eq!((twips("1"), twips("999")), (Ok(20), Ok(19980)), "both ends");
         assert!(twips("0.5").is_err() && twips("1000").is_err() && twips("big").is_err());
         assert_eq!(rgb("color", "#B00020"), Ok(Some(0xB00020)));
         assert_eq!(rgb("color", "none"), Ok(None));
-        assert_eq!(rgb("color", "red"), Err("color: invalid color \"red\" (expected #RRGGBB or none)".into()));
+        assert_eq!(
+            rgb("color", "red"),
+            Err("color: invalid color \"red\" (expected #RRGGBB or none)".into())
+        );
         assert!(rgb("color", "#12345").is_err() && rgb("color", "#12345G").is_err());
     }
 }

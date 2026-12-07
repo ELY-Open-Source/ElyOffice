@@ -13,7 +13,9 @@ use ely_gpui_component::{
     primitives::Severity,
 };
 use ely_office::{Closing as _, Saving as _, Tabs as _, in_window};
-use gpui::{AnyElement, App, Context, Entity, IntoElement, ParentElement as _, TaskExt as _, Window};
+use gpui::{
+    AnyElement, App, Context, Entity, IntoElement, ParentElement as _, TaskExt as _, Window,
+};
 
 use crate::viewer::Viewer;
 
@@ -23,14 +25,21 @@ const MM: f32 = 72.0 / 25.4;
 /// The viewer's own dialogs.
 pub enum Ask {
     /// Pages to crop, margins in mm: top, right, bottom, left.
-    Crop { tab: u64, pages: Vec<usize>, margins: [f32; 4] },
+    Crop {
+        tab: u64,
+        pages: Vec<usize>,
+        margins: [f32; 4],
+    },
     /// Pages in each file.
     Split { tab: u64, every: usize },
 }
 
 /// Files of `every` pages from `count`: (first, last) each.
 pub fn parts(count: usize, every: usize) -> Vec<(usize, usize)> {
-    (0..count).step_by(every.max(1)).map(|first| (first, (first + every).min(count) - 1)).collect()
+    (0..count)
+        .step_by(every.max(1))
+        .map(|first| (first, (first + every).min(count) - 1))
+        .collect()
 }
 
 /// Margins as seen through a view turned `rotate` degrees, unturned.
@@ -50,7 +59,11 @@ impl Viewer {
             return self.no_document(cx);
         };
         let pages = view.read(cx).chosen_pages();
-        self.ask = Some(Ask::Crop { tab, pages, margins: [0.0; 4] });
+        self.ask = Some(Ask::Crop {
+            tab,
+            pages,
+            margins: [0.0; 4],
+        });
         cx.notify();
     }
 
@@ -63,7 +76,12 @@ impl Viewer {
     }
 
     pub(crate) fn crop(&mut self, cx: &mut Context<Self>) {
-        let Some(Ask::Crop { tab, pages, margins }) = self.ask.take() else {
+        let Some(Ask::Crop {
+            tab,
+            pages,
+            margins,
+        }) = self.ask.take()
+        else {
             return;
         };
         let Some(view) = self.tab(tab).map(|tab| tab.view.clone()) else {
@@ -72,7 +90,11 @@ impl Viewer {
         let turned = unturn(margins, view.read(cx).rotate);
         let points = turned.map(|side| side * MM);
         view.update(cx, |view, cx| {
-            view.edit_pages("pdf.doing.crop", move |worker, doc| worker.crop_pages(doc, &pages, points), cx)
+            view.edit_pages(
+                "pdf.doing.crop",
+                move |worker, doc| worker.crop_pages(doc, &pages, points),
+                cx,
+            )
         });
         cx.notify();
     }
@@ -107,9 +129,17 @@ impl Viewer {
     }
 
     /// Writes `pages` to `target` once tab `id` settles.
-    pub(crate) fn write_pages(&mut self, id: u64, pages: Vec<usize>, target: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn write_pages(
+        &mut self,
+        id: u64,
+        pages: Vec<usize>,
+        target: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settled(id, cx) {
-            return self.when_settled(id, move |viewer, _, cx| viewer.write_pages(id, pages, target, cx));
+            return self.when_settled(id, move |viewer, _, cx| {
+                viewer.write_pages(id, pages, target, cx)
+            });
         }
         let Some(tab) = self.tab(id) else {
             return;
@@ -117,10 +147,20 @@ impl Viewer {
         let (name, opened) = (ely_office::files::file_name(&target), target.clone());
         match self.holder(&target) {
             Ok(None) => {}
-            Ok(Some(_)) => return self.toast(Self::text(cx, "pdf.extract.taken", &[("name", &name)]), Severity::Danger, cx),
+            Ok(Some(_)) => {
+                return self.toast(
+                    Self::text(cx, "pdf.extract.taken", &[("name", &name)]),
+                    Severity::Danger,
+                    cx,
+                );
+            }
             Err(error) => return self.failed_write(&name, &error, cx),
         }
-        let (work, open, revision) = (tab.work.join("extract.pdf"), tab.session.path().map(PathBuf::from), tab.session.revision());
+        let (work, open, revision) = (
+            tab.work.join("extract.pdf"),
+            tab.session.path().map(PathBuf::from),
+            tab.session.revision(),
+        );
         log::info!("pdf: extracts {} pages", pages.len());
         self.read_in(
             id,
@@ -131,7 +171,11 @@ impl Viewer {
                 ely_files::export(&target, open.as_deref(), &bytes, revision).map(|_| ())
             },
             move |viewer, done, _, cx| match done {
-                Ok(()) => viewer.toast_output(Self::text(cx, "pdf.extract.done", &[("name", &name)]), opened.clone(), cx),
+                Ok(()) => viewer.toast_output(
+                    Self::text(cx, "pdf.extract.done", &[("name", &name)]),
+                    opened.clone(),
+                    cx,
+                ),
                 Err(error) => viewer.failed_write(&name, &error, cx),
             },
             cx,
@@ -144,7 +188,14 @@ impl Viewer {
         }
         // Engine text may quote the document: the user sees it.
         log::error!("pdf: a write failed ({:?})", error.kind());
-        let text = Self::text(cx, "office.error.save", &[("name", name), ("error", &ely_ui::i18n::save_error(cx, error))]);
+        let text = Self::text(
+            cx,
+            "office.error.save",
+            &[
+                ("name", name),
+                ("error", &ely_ui::i18n::save_error(cx, error)),
+            ],
+        );
         self.toast_unlogged(text, Severity::Danger, cx);
     }
 
@@ -154,19 +205,32 @@ impl Viewer {
             return;
         };
         cx.notify();
-        self.pick(true, cx, move |viewer, folder, cx| viewer.write_parts(tab, every, folder, cx));
+        self.pick(true, cx, move |viewer, folder, cx| {
+            viewer.write_parts(tab, every, folder, cx)
+        });
     }
 
-    pub(crate) fn write_parts(&mut self, id: u64, every: usize, folder: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn write_parts(
+        &mut self,
+        id: u64,
+        every: usize,
+        folder: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settled(id, cx) {
-            return self.when_settled(id, move |viewer, _, cx| viewer.write_parts(id, every, folder, cx));
+            return self.when_settled(id, move |viewer, _, cx| {
+                viewer.write_parts(id, every, folder, cx)
+            });
         }
-        let (Some(tab), Some(view)) = (self.tab(id), self.tab(id).map(|tab| tab.view.clone())) else {
+        let (Some(tab), Some(view)) = (self.tab(id), self.tab(id).map(|tab| tab.view.clone()))
+        else {
             return;
         };
         let parts = parts(view.read(cx).sizes.len(), every);
         let stem = stem(&tab.name).to_string();
-        let targets: Vec<PathBuf> = (1..=parts.len()).map(|n| folder.join(format!("{stem}-{n}.pdf"))).collect();
+        let targets: Vec<PathBuf> = (1..=parts.len())
+            .map(|n| folder.join(format!("{stem}-{n}.pdf")))
+            .collect();
         let opened = folder.clone();
         let work = tab.work.join("part.pdf");
         log::info!("pdf: splits into {} files", parts.len());
@@ -180,14 +244,25 @@ impl Viewer {
                     copy_into(&work, file)
                 });
                 // A failure leaves none of this run's files.
-                written.map_err(|error| match targets.iter().try_for_each(std::fs::remove_file) {
-                    Ok(()) => error,
-                    Err(left) => ely_ipc::Worded::then(error, left),
+                written.map_err(|error| {
+                    match targets.iter().try_for_each(std::fs::remove_file) {
+                        Ok(()) => error,
+                        Err(left) => ely_ipc::Worded::then(error, left),
+                    }
                 })?;
                 Ok(targets.len())
             },
             move |viewer, done, _, cx| match done {
-                Ok(count) => viewer.toast_output(ely_ui::i18n::counted(cx, "pdf.split.done", count as u64, &[("count", &count.to_string())]), opened.clone(), cx),
+                Ok(count) => viewer.toast_output(
+                    ely_ui::i18n::counted(
+                        cx,
+                        "pdf.split.done",
+                        count as u64,
+                        &[("count", &count.to_string())],
+                    ),
+                    opened.clone(),
+                    cx,
+                ),
                 Err(error) => viewer.failed_write(&stem, &error, cx),
             },
             cx,
@@ -209,18 +284,30 @@ impl Viewer {
         };
         let card = match self.ask.as_ref()? {
             Ask::Crop { pages, margins, .. } => {
-                let title = ely_ui::i18n::counted(cx, "pdf.crop.title", pages.len() as u64, &[("count", &pages.len().to_string())]);
+                let title = ely_ui::i18n::counted(
+                    cx,
+                    "pdf.crop.title",
+                    pages.len() as u64,
+                    &[("count", &pages.len().to_string())],
+                );
                 let sides = ["top", "right", "bottom", "left"];
-                let rows = sides.iter().enumerate().fold(DescriptionList::new(), |rows, (at, side)| {
-                    let name = label(&format!("pdf.crop.{side}"));
-                    rows.item(name.clone(), margin(&this, at, margins[at], name))
-                });
+                let rows =
+                    sides
+                        .iter()
+                        .enumerate()
+                        .fold(DescriptionList::new(), |rows, (at, side)| {
+                            let name = label(&format!("pdf.crop.{side}"));
+                            rows.item(name.clone(), margin(&this, at, margins[at], name))
+                        });
                 let go = label("pdf.crop.go");
-                Card::new("pdf-crop", title, dismiss).child(rows).action(ely_office::cancel(cx)).action(move |_| {
-                    Button::new("pdf-crop-go", go)
-                        .variant(ButtonVariant::Primary)
-                        .on_click(move |_, _, cx| this.update(cx, |viewer, cx| viewer.crop(cx)))
-                })
+                Card::new("pdf-crop", title, dismiss)
+                    .child(rows)
+                    .action(ely_office::cancel(cx))
+                    .action(move |_| {
+                        Button::new("pdf-crop-go", go)
+                            .variant(ButtonVariant::Primary)
+                            .on_click(move |_, _, cx| this.update(cx, |viewer, cx| viewer.crop(cx)))
+                    })
             }
             Ask::Split { every, .. } => {
                 let changed = this.clone();
@@ -236,11 +323,16 @@ impl Viewer {
                     });
                 let rows = DescriptionList::new().item(label("pdf.split.every"), field);
                 let go = label("pdf.split.go");
-                Card::new("pdf-split", label("pdf.split.title"), dismiss).child(rows).action(ely_office::cancel(cx)).action(move |_| {
-                    Button::new("pdf-split-go", go)
-                        .variant(ButtonVariant::Primary)
-                        .on_click(move |_, _, cx| this.update(cx, |viewer, cx| viewer.split(cx)))
-                })
+                Card::new("pdf-split", label("pdf.split.title"), dismiss)
+                    .child(rows)
+                    .action(ely_office::cancel(cx))
+                    .action(move |_| {
+                        Button::new("pdf-split-go", go)
+                            .variant(ButtonVariant::Primary)
+                            .on_click(move |_, _, cx| {
+                                this.update(cx, |viewer, cx| viewer.split(cx))
+                            })
+                    })
             }
         };
         Some(card.into_any_element())
@@ -282,8 +374,14 @@ mod tests {
     #[test]
     fn a_turned_view_crops_the_side_it_shows() {
         // Turned right, the page's left side shows on top.
-        assert_eq!(super::unturn([1.0, 2.0, 3.0, 4.0], 90), [2.0, 3.0, 4.0, 1.0]);
+        assert_eq!(
+            super::unturn([1.0, 2.0, 3.0, 4.0], 90),
+            [2.0, 3.0, 4.0, 1.0]
+        );
         assert_eq!(super::unturn([1.0, 2.0, 3.0, 4.0], 0), [1.0, 2.0, 3.0, 4.0]);
-        assert_eq!(super::unturn([1.0, 2.0, 3.0, 4.0], 270), [4.0, 1.0, 2.0, 3.0]);
+        assert_eq!(
+            super::unturn([1.0, 2.0, 3.0, 4.0], 270),
+            [4.0, 1.0, 2.0, 3.0]
+        );
     }
 }

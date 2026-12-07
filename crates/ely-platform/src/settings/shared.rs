@@ -44,7 +44,16 @@ pub enum Language {
 }
 
 /// Each interface language: its locale tag and own name.
-pub const LANGUAGES: [(&str, &str); 8] = [("de-DE", "Deutsch"), ("en-US", "English"), ("es-ES", "Español"), ("fr-FR", "Français"), ("ja-JP", "日本語"), ("ko-KR", "한국어"), ("vi-VN", "Tiếng Việt"), ("zh-CN", "简体中文")];
+pub const LANGUAGES: [(&str, &str); 8] = [
+    ("de-DE", "Deutsch"),
+    ("en-US", "English"),
+    ("es-ES", "Español"),
+    ("fr-FR", "Français"),
+    ("ja-JP", "日本語"),
+    ("ko-KR", "한국어"),
+    ("vi-VN", "Tiếng Việt"),
+    ("zh-CN", "简体中文"),
+];
 
 /// Interface motion; System follows the OS setting.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -109,10 +118,16 @@ pub enum Paper {
 }
 
 impl Paper {
-    pub const ALL: [(Self, &'static str); 3] = [(Self::Region, "region"), (Self::A4, "a4"), (Self::Letter, "letter")];
+    pub const ALL: [(Self, &'static str); 3] = [
+        (Self::Region, "region"),
+        (Self::A4, "a4"),
+        (Self::Letter, "letter"),
+    ];
 
     /// LibreOffice's Letter regions (i18nutil paper.cxx).
-    const LETTER_REGIONS: [&'static str; 14] = ["US", "PR", "CA", "VE", "CL", "MX", "CO", "PH", "BZ", "CR", "GT", "NI", "PA", "SV"];
+    const LETTER_REGIONS: [&'static str; 14] = [
+        "US", "PR", "CA", "VE", "CL", "MX", "CO", "PH", "BZ", "CR", "GT", "NI", "PA", "SV",
+    ];
 
     /// Letter in `region`; an unnamed one gets A4.
     pub fn letter(self, region: Option<&str>) -> bool {
@@ -125,7 +140,12 @@ impl Paper {
 }
 
 impl Sides {
-    pub const ALL: [(Self, &'static str); 4] = [(Self::Printer, "printer"), (Self::One, "one"), (Self::Long, "long"), (Self::Short, "short")];
+    pub const ALL: [(Self, &'static str); 4] = [
+        (Self::Printer, "printer"),
+        (Self::One, "one"),
+        (Self::Long, "long"),
+        (Self::Short, "short"),
+    ];
 }
 
 impl DocZoom {
@@ -182,7 +202,11 @@ impl Default for Shared {
 }
 
 impl Appearance {
-    pub const ALL: [(Self, &'static str); 3] = [(Self::System, "system"), (Self::Light, "light"), (Self::Dark, "dark")];
+    pub const ALL: [(Self, &'static str); 3] = [
+        (Self::System, "system"),
+        (Self::Light, "light"),
+        (Self::Dark, "dark"),
+    ];
 }
 
 impl ThemePreset {
@@ -202,7 +226,10 @@ impl ThemePreset {
 
     /// Preset named `text`, if listed.
     pub fn of(text: &str) -> Option<Self> {
-        Self::ALL.iter().find(|(_, name)| *name == text).map(|(preset, _)| *preset)
+        Self::ALL
+            .iter()
+            .find(|(_, name)| *name == text)
+            .map(|(preset, _)| *preset)
     }
 }
 
@@ -213,7 +240,8 @@ impl AppTheme {
             None | Some(Value::Null) => Ok(None),
             Some(Value::Object(fields)) => Ok(Some(Self {
                 preset: pick(fields, THEME, &ThemePreset::ALL)?.unwrap_or(ThemePreset::Default),
-                appearance: pick(fields, APPEARANCE, &Appearance::ALL)?.unwrap_or(Appearance::System),
+                appearance: pick(fields, APPEARANCE, &Appearance::ALL)?
+                    .unwrap_or(Appearance::System),
             })),
             Some(other) => Err(wrong(APP_THEME, other)),
         }
@@ -239,17 +267,26 @@ impl Language {
 
     /// The language stored as `word`, if any.
     fn of(word: &str) -> Option<Self> {
-        std::iter::once(Self::System).chain(LANGUAGES.map(|(tag, _)| Self::Listed(tag))).find(|language| language.word() == word)
+        std::iter::once(Self::System)
+            .chain(LANGUAGES.map(|(tag, _)| Self::Listed(tag)))
+            .find(|language| language.word() == word)
     }
 }
 
 impl Motion {
-    pub const ALL: [(Self, &'static str); 3] = [(Self::System, "system"), (Self::Reduced, "reduce"), (Self::Full, "full")];
+    pub const ALL: [(Self, &'static str); 3] = [
+        (Self::System, "system"),
+        (Self::Reduced, "reduce"),
+        (Self::Full, "full"),
+    ];
 }
 
 /// The stored word for `choice` among `all`.
 pub fn word<T: PartialEq>(all: &[(T, &'static str)], choice: &T) -> &'static str {
-    all.iter().find(|(each, _)| each == choice).map(|(_, word)| *word).expect("every choice has a word")
+    all.iter()
+        .find(|(each, _)| each == choice)
+        .map(|(_, word)| *word)
+        .expect("every choice has a word")
 }
 
 impl Shared {
@@ -266,7 +303,10 @@ impl Shared {
             theme: pick(fields, THEME, &ThemePreset::ALL)?.unwrap_or(defaults.theme),
             language: match fields.get(LANGUAGE) {
                 None => defaults.language,
-                Some(value) => value.as_str().and_then(Language::of).ok_or_else(|| wrong(LANGUAGE, value))?,
+                Some(value) => value
+                    .as_str()
+                    .and_then(Language::of)
+                    .ok_or_else(|| wrong(LANGUAGE, value))?,
             },
             motion: pick(fields, MOTION, &Motion::ALL)?.unwrap_or(defaults.motion),
             check_updates: match fields.get(CHECK_UPDATES) {
@@ -299,14 +339,19 @@ impl Shared {
                 Some(value) => value
                     .as_u64()
                     .filter(|size| (UI_TEXT_SIZES.0 as u64..=UI_TEXT_SIZES.1 as u64).contains(size))
-                    .ok_or_else(|| wrong(UI_TEXT_SIZE, value))? as u32,
+                    .ok_or_else(|| wrong(UI_TEXT_SIZE, value))?
+                    as u32,
             },
             doc_zoom: match fields.get(DOC_ZOOM) {
                 None => defaults.doc_zoom,
                 Some(Value::String(word)) if word == "auto" => DocZoom::Auto,
                 Some(value) => value
                     .as_u64()
-                    .and_then(|percent| DOC_ZOOMS.into_iter().find(|listed| *listed as u64 == percent))
+                    .and_then(|percent| {
+                        DOC_ZOOMS
+                            .into_iter()
+                            .find(|listed| *listed as u64 == percent)
+                    })
                     .map(DocZoom::Percent)
                     .ok_or_else(|| wrong(DOC_ZOOM, value))?,
             },
@@ -316,7 +361,11 @@ impl Shared {
     }
 }
 
-fn pick<T: Copy>(fields: &Map<String, Value>, key: &str, all: &[(T, &'static str)]) -> io::Result<Option<T>> {
+fn pick<T: Copy>(
+    fields: &Map<String, Value>,
+    key: &str,
+    all: &[(T, &'static str)],
+) -> io::Result<Option<T>> {
     match fields.get(key) {
         None => Ok(None),
         Some(Value::String(word)) => match all.iter().find(|(_, each)| each == word) {
@@ -328,5 +377,8 @@ fn pick<T: Copy>(fields: &Map<String, Value>, key: &str, all: &[(T, &'static str
 }
 
 fn wrong(key: &str, value: &Value) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("settings: {key} cannot be {value}"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("settings: {key} cannot be {value}"),
+    )
 }

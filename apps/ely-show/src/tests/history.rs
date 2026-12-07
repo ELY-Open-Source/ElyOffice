@@ -18,7 +18,9 @@ fn past_the_undo_cap_an_edit_repaints_its_slide_alone() {
     };
     update(&mut cx, &deck, |deck, cx| deck.new_blank(cx));
     settle(&cx, |app| counts(app, &deck) == (1, 1));
-    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.duplicate", &[], cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.run_active("slide.duplicate", &[], cx)
+    });
     settle(&cx, |app| counts(app, &deck) == (2, 2));
     // Hide and show until the kernel keeps 100 steps.
     update(&mut cx, &deck, |deck, cx| {
@@ -36,11 +38,16 @@ fn past_the_undo_cap_an_edit_repaints_its_slide_alone() {
     };
     let (reads, steps, before) = cx.update(|app| read(app));
     assert_eq!(steps, 100, "the undo list is full");
-    update(&mut cx, &deck, |deck, cx| deck.run_active("slide.hide", &[], cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.run_active("slide.hide", &[], cx)
+    });
     settle(&cx, |app| read(app).0 > reads);
     quiet(&cx, &deck);
     let (_, _, after) = cx.update(|app| read(app));
-    assert!(Arc::ptr_eq(&before, &after), "the other slide keeps its picture");
+    assert!(
+        Arc::ptr_eq(&before, &after),
+        "the other slide keeps its picture"
+    );
 }
 
 /// Presses `keys` in the window, as typing does.
@@ -67,11 +74,22 @@ fn type_at_end(cx: &mut TestAppContext, deck: &Entity<Deck>, typed: &str) {
     const END: i32 = 1029;
     kernel(cx, deck, |worker, doc| {
         for kind in [0, 1] {
-            let click = ely_lok::Mouse { kind, x: 2500, y: 1500, count: 1, buttons: 1, modifiers: 0 };
+            let click = ely_lok::Mouse {
+                kind,
+                x: 2500,
+                y: 1500,
+                count: 1,
+                buttons: 1,
+                modifiers: 0,
+            };
             worker.post_mouse(doc, click).expect("clicks");
         }
     });
-    settle(cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.view.read(app).caret()));
+    settle(cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.view.read(app).caret())
+    });
     kernel(cx, deck, |worker, doc| {
         worker.post_key(doc, 0, END).expect("End");
         for c in typed.chars() {
@@ -92,19 +110,33 @@ fn the_undo_keys_step_through_typing_inside_a_text_box() {
     };
     let path = dir.path().join("plan.fodp");
     std::fs::write(&path, PLAN).expect("writes");
-    update(&mut cx, &deck, |deck, cx| deck.open_with(path.clone(), String::new(), cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| !tab.extra.slides.list.is_empty()));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.open_with(path.clone(), String::new(), cx)
+    });
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| !tab.extra.slides.list.is_empty())
+    });
     let root = root_for(&mut cx, &deck);
     // As the app binds them; else Ctrl+Z goes raw.
     cx.update(ely_office::bind_undo_keys);
     let window = cx.add_window(|_, _| Front(deck.clone()));
     let mut shown = VisualTestContext::from_window(window.into(), &cx);
     shown.update(|window, _| window.activate_window());
-    shown.update(|window, app| deck.update(app, |deck, cx| {
-        deck.own_window(window, cx);
-        let focus = deck.active_tab().expect("a tab").view.read(cx).focus_handle().clone();
-        window.focus(&focus, cx);
-    }));
+    shown.update(|window, app| {
+        deck.update(app, |deck, cx| {
+            deck.own_window(window, cx);
+            let focus = deck
+                .active_tab()
+                .expect("a tab")
+                .view
+                .read(cx)
+                .focus_handle()
+                .clone();
+            window.focus(&focus, cx);
+        })
+    });
     frames(&mut shown);
     quiet(&cx, &deck);
     // An empty deck history first, then one step.
@@ -113,13 +145,27 @@ fn the_undo_keys_step_through_typing_inside_a_text_box() {
         let after = format!("{before}{typed}");
         assert_eq!(edited_text(&mut cx, &deck), after);
         press(&mut shown, &cx, &deck, "secondary-z");
-        assert_eq!(edited_text(&mut cx, &deck), before, "Ctrl+Z took {typed:?} back");
+        assert_eq!(
+            edited_text(&mut cx, &deck),
+            before,
+            "Ctrl+Z took {typed:?} back"
+        );
         no_toasts(&mut cx, &root);
         press(&mut shown, &cx, &deck, "secondary-shift-z");
-        assert_eq!(edited_text(&mut cx, &deck), after, "the redo key typed {typed:?} again");
+        assert_eq!(
+            edited_text(&mut cx, &deck),
+            after,
+            "the redo key typed {typed:?} again"
+        );
         no_toasts(&mut cx, &root);
-        kernel(&mut cx, &deck, |worker, doc| worker.post_key(doc, 0, ESCAPE).expect("leaves the text"));
-        settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| !tab.view.read(app).caret()));
+        kernel(&mut cx, &deck, |worker, doc| {
+            worker.post_key(doc, 0, ESCAPE).expect("leaves the text")
+        });
+        settle(&cx, |app| {
+            deck.read(app)
+                .active_tab()
+                .is_some_and(|tab| !tab.view.read(app).caret())
+        });
     }
     assert_eq!(undo_steps(&mut cx, &deck), 2, "each edit is one deck step");
 }

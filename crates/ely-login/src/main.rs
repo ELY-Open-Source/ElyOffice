@@ -52,7 +52,10 @@ fn installed(app: ely_platform::AppId) -> std::io::Result<Option<std::path::Path
         return Ok(None);
     }
     // 0.1.16 has no helper and no `engine`.
-    if !bundle.join("Contents/Helpers/Ely Engine.app").try_exists()? {
+    if !bundle
+        .join("Contents/Helpers/Ely Engine.app")
+        .try_exists()?
+    {
         log::info!("{}: no engine helper; an old layout", app.slug());
         return Ok(None);
     }

@@ -29,14 +29,14 @@ mod run;
 mod stack;
 mod stop;
 mod wait;
-pub use install::{install_dir, templates};
-pub use stop::Stopper;
-pub use wait::Waiter;
+pub use doc::{Doc, Pdf, Sheet, Sheets};
+pub use feed::Feed;
 #[cfg(any(test, feature = "test-support"))]
 pub use install::test_install;
 use install::worker_bin;
-pub use doc::{Doc, Pdf, Sheet, Sheets};
-pub use feed::Feed;
+pub use install::{install_dir, templates};
+pub use stop::Stopper;
+pub use wait::Waiter;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -108,11 +108,14 @@ struct Wires {
 
 static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-
 /// A start error that names `path`, logged whole.
 fn at(path: &Path) -> impl FnOnce(io::Error) -> io::Error + '_ {
     move |error| {
-        log::error!("lok: the worker did not start: {}: {}", path.display(), crate::logged(&error));
+        log::error!(
+            "lok: the worker did not start: {}: {}",
+            path.display(),
+            crate::logged(&error)
+        );
         io::Error::new(error.kind(), format!("{}: {error}", path.display()))
     }
 }
@@ -156,7 +159,18 @@ impl Worker {
         let then = command::reach_then(private, install.to_path_buf(), feed.clone(), sender, wired);
         let stopper = Stopper::new();
         let (child, stderr) = Process::start(command, bin, &stopper, log, then)?;
-        Ok(Self::made(child, stopper, Wires { wiring, replies, feed }, session, (stderr, mark), start))
+        Ok(Self::made(
+            child,
+            stopper,
+            Wires {
+                wiring,
+                replies,
+                feed,
+            },
+            session,
+            (stderr, mark),
+            start,
+        ))
     }
 
     /// A worker around a start; `stderr` relays its lines.
@@ -233,10 +247,20 @@ impl Worker {
     }
 
     /// Turns `step` parts, or posts `key` if something is picked.
-    pub fn turn(&mut self, doc: &Doc, step: i32, key: Option<(u32, i32)>) -> io::Result<Option<usize>> {
+    pub fn turn(
+        &mut self,
+        doc: &Doc,
+        step: i32,
+        key: Option<(u32, i32)>,
+    ) -> io::Result<Option<usize>> {
         let (char_code, key_code) = key.unwrap_or_default();
         let doc_id = self.doc_id(doc)?;
-        let payload = Pack::new().u64(doc_id).i64(step.into()).i64(char_code.into()).i64(key_code.into()).bytes();
+        let payload = Pack::new()
+            .u64(doc_id)
+            .i64(step.into())
+            .i64(char_code.into())
+            .i64(key_code.into())
+            .bytes();
         let shown = Unpack::new(&self.request(tag::TURN, &payload)?).i64()?;
         Ok(usize::try_from(shown).ok())
     }
@@ -275,7 +299,11 @@ impl Worker {
         let kind = if commit { 2 } else { 0 };
         self.request(
             tag::POST_TEXT,
-            &Pack::new().u64(self.doc_id(doc)?).i64(kind).str(text).bytes(),
+            &Pack::new()
+                .u64(self.doc_id(doc)?)
+                .i64(kind)
+                .str(text)
+                .bytes(),
         )?;
         Ok(())
     }
@@ -305,7 +333,11 @@ impl Worker {
         self.copied.remove(&self.doc_id(doc)?);
         self.request(
             tag::PASTE,
-            &Pack::new().u64(self.doc_id(doc)?).str(mime).blob(data).bytes(),
+            &Pack::new()
+                .u64(self.doc_id(doc)?)
+                .str(mime)
+                .blob(data)
+                .bytes(),
         )?;
         Ok(())
     }
@@ -336,13 +368,19 @@ impl Worker {
     pub(crate) fn doc_id(&self, doc: &Doc) -> io::Result<u64> {
         match doc.worker == self.session {
             true => Ok(doc.id),
-            false => Err(io::Error::new(io::ErrorKind::NotFound, "a document of another lok worker")),
+            false => Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "a document of another lok worker",
+            )),
         }
     }
 
     /// The kernel's JSON list for `command`: fonts or styles (LOK-05).
     pub fn values(&mut self, doc: &Doc, command: &str) -> io::Result<String> {
-        let payload = self.request(tag::VALUES, &Pack::new().u64(self.doc_id(doc)?).str(command).bytes())?;
+        let payload = self.request(
+            tag::VALUES,
+            &Pack::new().u64(self.doc_id(doc)?).str(command).bytes(),
+        )?;
         Unpack::new(&payload).str()
     }
 
@@ -367,10 +405,18 @@ impl Worker {
         };
         log::error!("lok: the worker failed on request {request} ({status}){said}");
         match stack::native_stack(&self.start.1) {
-            Ok(frames) => frames.iter().for_each(|frame| log::error!(target: "lok-worker", "{frame}")),
-            Err(error) => log::warn!("lok: the crash stack is unreadable: {}", crate::logged(&error)),
+            Ok(frames) => frames
+                .iter()
+                .for_each(|frame| log::error!(target: "lok-worker", "{frame}")),
+            Err(error) => log::warn!(
+                "lok: the crash stack is unreadable: {}",
+                crate::logged(&error)
+            ),
         }
-        io::Error::new(error.kind(), format!("the lok worker failed: {error} ({status}){said}"))
+        io::Error::new(
+            error.kind(),
+            format!("the lok worker failed: {error} ({status}){said}"),
+        )
     }
 
     /// One round trip per request.
@@ -378,13 +424,18 @@ impl Worker {
         // Nothing reaches a worker that has not passed its checks.
         self.ready()?;
         self.asked += 1;
-        if let Err(error) = self.wire().and_then(|()| wait::send(&self.requests, request, self.asked, payload)) {
+        if let Err(error) = self
+            .wire()
+            .and_then(|()| wait::send(&self.requests, request, self.asked, payload))
+        {
             return Err(self.broken(request, error));
         }
         let (reply, id, body) = match self.replies.recv() {
             Ok(Ok(frame)) => frame,
             Ok(Err(error)) => return Err(self.broken(request, error)),
-            Err(_) => return Err(self.broken(request, io::Error::other("the reply reader stopped"))),
+            Err(_) => {
+                return Err(self.broken(request, io::Error::other("the reply reader stopped")));
+            }
         };
         if let Err(error) = ipc::check_reply(self.asked, id) {
             return Err(self.broken(request, error));
@@ -459,7 +510,11 @@ impl Worker {
         let reply = match self.replies.recv() {
             Ok(Ok(frame)) => frame,
             Ok(Err(error)) => return Err(self.broken(tag::SHUTDOWN, error)),
-            Err(_) => return Err(self.broken(tag::SHUTDOWN, io::Error::other("the reply reader stopped"))),
+            Err(_) => {
+                return Err(
+                    self.broken(tag::SHUTDOWN, io::Error::other("the reply reader stopped"))
+                );
+            }
         };
         ipc::check_reply(self.asked, reply.1)?;
         match reply {

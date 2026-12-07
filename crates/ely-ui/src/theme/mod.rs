@@ -53,13 +53,17 @@ impl Global for ThemeSettings {}
 /// Sets the applied theme from settings and env.
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) fn applied(cx: &mut App) {
-    cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
+    cx.set_global(ThemeSettings::of(
+        crate::settings::current(cx),
+        crate::settings::app_theme::effective(cx),
+    ));
 }
 
 /// Whether `ELY_THEME` and `ELY_APPEARANCE` fix the theme.
 pub(crate) fn forced() -> (bool, bool) {
     let preset = env::value("ELY_THEME").is_some_and(|word| ThemePreset::of(&word).is_some());
-    let mode = env::value("ELY_APPEARANCE").is_some_and(|word| matches!(word.as_str(), "light" | "dark" | "system"));
+    let mode = env::value("ELY_APPEARANCE")
+        .is_some_and(|word| matches!(word.as_str(), "light" | "dark" | "system"));
     (preset, mode)
 }
 
@@ -80,7 +84,10 @@ pub fn install(cx: &mut App) {
     text(cx);
     motion(cx);
     scrollbars(cx);
-    cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
+    cx.set_global(ThemeSettings::of(
+        crate::settings::current(cx),
+        crate::settings::app_theme::effective(cx),
+    ));
     cx.set_global(OmarchyState::default());
     match omarchy_current_dir() {
         Some(dir) => watch::start(dir, cx),
@@ -94,7 +101,10 @@ pub(crate) fn settings_changed(cx: &mut App) {
     text(cx);
     motion(cx);
     scrollbars(cx);
-    cx.set_global(ThemeSettings::of(crate::settings::current(cx), crate::settings::app_theme::effective(cx)));
+    cx.set_global(ThemeSettings::of(
+        crate::settings::current(cx),
+        crate::settings::app_theme::effective(cx),
+    ));
     apply(cx, false);
     crate::commands::sync_theme_menu(cx);
 }
@@ -108,7 +118,13 @@ fn text(cx: &mut App) {
     };
     let size = shared.ui_text_size;
     // Listing fonts is slow; only a chosen family needs it.
-    if !shared.ui_font.is_empty() && !cx.text_system().all_font_names().iter().any(|name| *name == *family) {
+    if !shared.ui_font.is_empty()
+        && !cx
+            .text_system()
+            .all_font_names()
+            .iter()
+            .any(|name| *name == *family)
+    {
         log::warn!("theme: no font family {family} on this system; text falls back");
     }
     Theme::update(cx, |theme| {
@@ -119,8 +135,11 @@ fn text(cx: &mut App) {
 }
 
 fn motion(cx: &mut App) {
-    let software = cx.try_global::<Software>().is_some_and(|software| software.0);
-    let (reduce, said) = accessibility::reduce_motion(crate::settings::current(cx).motion, software);
+    let software = cx
+        .try_global::<Software>()
+        .is_some_and(|software| software.0);
+    let (reduce, said) =
+        accessibility::reduce_motion(crate::settings::current(cx).motion, software);
     cx.set_reduce_motion(reduce);
     Theme::update(cx, |theme| theme.reduced_motion = reduce);
     // The decision's only log line.
@@ -138,8 +157,12 @@ pub fn follow_renderer(window: &Window, cx: &mut App) {
         return;
     }
     let specs = window.gpu_specs();
-    let software = specs.as_ref().is_some_and(|specs| specs.is_software_emulated);
-    let name = specs.as_ref().map_or("unknown", |specs| specs.device_name.as_str());
+    let software = specs
+        .as_ref()
+        .is_some_and(|specs| specs.is_software_emulated);
+    let name = specs
+        .as_ref()
+        .map_or("unknown", |specs| specs.device_name.as_str());
     log::info!("theme: renderer {name}, software {software}");
     cx.set_global(Software(software));
     motion(cx);
@@ -148,7 +171,10 @@ pub fn follow_renderer(window: &Window, cx: &mut App) {
 fn scrollbars(cx: &mut App) {
     let shown = crate::settings::current(cx).always_scrollbars;
     Theme::update(cx, |theme| theme.scrollbars_shown = shown);
-    log::info!("theme: scrollbars {}", if shown { "always shown" } else { "fade" });
+    log::info!(
+        "theme: scrollbars {}",
+        if shown { "always shown" } else { "fade" }
+    );
 }
 
 /// Re-applies the theme when the system appearance changes.
@@ -191,8 +217,16 @@ fn apply(cx: &mut App, at_once: bool) {
         return;
     }
 
-    Theme::set_palette(Mode::Light, presets::palette(settings.preset, Mode::Light), cx);
-    Theme::set_palette(Mode::Dark, presets::palette(settings.preset, Mode::Dark), cx);
+    Theme::set_palette(
+        Mode::Light,
+        presets::palette(settings.preset, Mode::Light),
+        cx,
+    );
+    Theme::set_palette(
+        Mode::Dark,
+        presets::palette(settings.preset, Mode::Dark),
+        cx,
+    );
     let mode = match settings.appearance {
         Appearance::System => {
             cx.set_window_appearance(None);
@@ -208,7 +242,11 @@ fn apply(cx: &mut App, at_once: bool) {
         }
     };
     set_mode(mode, cx);
-    log::info!("theme: preset {} applied, {:?}", settings.preset.word(), mode);
+    log::info!(
+        "theme: preset {} applied, {:?}",
+        settings.preset.word(),
+        mode
+    );
 }
 
 fn window_appearance(mode: Mode) -> WindowAppearance {

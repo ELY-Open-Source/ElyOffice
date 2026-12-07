@@ -40,25 +40,53 @@ fn a_book_reads_its_source_only_when_asked() {
     rates(&source, 1);
     let formula = format!("='{}/[source.fods]S1'!A1", dir.path().display());
     worker.run(&reader, "cell.goto", &["H1"]).expect("H1");
-    worker.run(&reader, "cell.enter", &[&formula]).expect("the link");
+    worker
+        .run(&reader, "cell.enter", &[&formula])
+        .expect("the link");
     assert_eq!(cells(&mut worker, &reader, "H1"), "1");
     let saved = dir.path().join("reader.xlsx");
-    reader.save_as(&mut worker, &crate::file_url(&saved), "xlsx").expect("saves");
+    reader
+        .save_as(&mut worker, &crate::file_url(&saved), "xlsx")
+        .expect("saves");
     rates(&source, 2);
     // The linking book stays open with its own copy.
     let book = worker.load(&crate::file_url(&saved)).expect("reloads");
-    assert_eq!(cells(&mut worker, &book, "H1"), "1", "opening shows the saved value");
+    assert_eq!(
+        cells(&mut worker, &book, "H1"),
+        "1",
+        "opening shows the saved value"
+    );
     let named = links::sources(&worker.values(&book, links::LIST).expect("reads")).expect("parses");
     assert_eq!(named, [crate::file_url(&source)]);
     assert_eq!(update(&mut worker, &book), Vec::<String>::new());
-    assert_eq!(cells(&mut worker, &book, "H1"), "2", "an update reads the source");
+    assert_eq!(
+        cells(&mut worker, &book, "H1"),
+        "2",
+        "an update reads the source"
+    );
     rates(&source, 3);
-    assert_eq!(cells(&mut worker, &book, "H1"), "2", "a later save waits for the user");
+    assert_eq!(
+        cells(&mut worker, &book, "H1"),
+        "2",
+        "a later save waits for the user"
+    );
     assert_eq!(update(&mut worker, &book), Vec::<String>::new());
-    assert_eq!(cells(&mut worker, &book, "H1"), "3", "a second update reads it again");
+    assert_eq!(
+        cells(&mut worker, &book, "H1"),
+        "3",
+        "a second update reads it again"
+    );
     std::fs::remove_file(&source).expect("the source goes");
-    assert_eq!(update(&mut worker, &book), [crate::file_url(&source)], "the failed source is named");
-    assert_eq!(cells(&mut worker, &book, "H1"), "3", "a missing source keeps the value");
+    assert_eq!(
+        update(&mut worker, &book),
+        [crate::file_url(&source)],
+        "the failed source is named"
+    );
+    assert_eq!(
+        cells(&mut worker, &book, "H1"),
+        "3",
+        "a missing source keeps the value"
+    );
 }
 
 /// A book whose `S` is `sheet` and holds `cells`.
@@ -82,10 +110,20 @@ fn missing_stays(book: &str, missing: &str, cell: &str) {
     let base = poll_until(&mut worker, &doc, &Events::default(), quiet, |_| false);
     let named = links::sources(&worker.values(&doc, links::LIST).expect("reads")).expect("parses");
     assert_eq!(named, [missing], "{book}");
-    assert_eq!(update(&mut worker, &doc), [missing], "the missing source is named");
-    assert_eq!(cells(&mut worker, &doc, "A1"), before, "the saved value stays");
+    assert_eq!(
+        update(&mut worker, &doc),
+        [missing],
+        "the missing source is named"
+    );
+    assert_eq!(
+        cells(&mut worker, &doc, "A1"),
+        before,
+        "the saved value stays"
+    );
     assert_eq!(before, cell);
-    let after = poll_until(&mut worker, &doc, &base, quiet, |seen| !seen.blocked.is_empty());
+    let after = poll_until(&mut worker, &doc, &base, quiet, |seen| {
+        !seen.blocked.is_empty()
+    });
     assert!(after.blocked.is_empty(), "no dialog: {:?}", after.blocked);
 }
 
@@ -95,7 +133,9 @@ fn a_linked_sheet_keeps_its_cells_when_its_file_is_missing() {
         return;
     }
     let missing = crate::file_url(&std::env::temp_dir().join("ely-nope").join("missing.ods"));
-    let sheet = format!(r#"<table:table-source xlink:type="simple" xlink:href="{missing}" table:filter-name="calc8" table:mode="copy-all"/>"#);
+    let sheet = format!(
+        r#"<table:table-source xlink:type="simple" xlink:href="{missing}" table:filter-name="calc8" table:mode="copy-all"/>"#
+    );
     let cell = r#"<table:table-cell office:value-type="float" office:value="5"/>"#;
     missing_stays(&sheets(&sheet, cell), &missing, "5");
 }
@@ -157,7 +197,11 @@ fn a_linked_sheet_in_its_file_reads_it() {
     let cell = r#"<table:table-cell office:value-type="float" office:value="5"/>"#;
     let (_dir, mut worker, doc) = open_book(&sheets(&sheet, cell));
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
-    assert_eq!(cells(&mut worker, &doc, "A1"), "1", "the sheet reads its file");
+    assert_eq!(
+        cells(&mut worker, &doc, "A1"),
+        "1",
+        "the sheet reads its file"
+    );
 }
 
 #[test]
@@ -181,13 +225,27 @@ fn a_dde_link_to_no_server_is_named_without_a_dialog() {
     let (_dir, mut worker, doc) = open_book(book);
     let quiet = std::time::Duration::from_secs(3);
     let base = poll_until(&mut worker, &doc, &Events::default(), quiet, |_| false);
-    assert_eq!(cells(&mut worker, &doc, "B1"), "42", "the saved value shows");
+    assert_eq!(
+        cells(&mut worker, &doc, "B1"),
+        "42",
+        "the saved value shows"
+    );
     let named = links::sources(&worker.values(&doc, links::LIST).expect("reads")).expect("parses");
     assert_eq!(named, ["elynosuchapp|nofile"]);
-    assert_eq!(update(&mut worker, &doc), ["elynosuchapp|nofile"], "the failed server is named");
-    let after = poll_until(&mut worker, &doc, &base, quiet, |seen| !seen.blocked.is_empty());
+    assert_eq!(
+        update(&mut worker, &doc),
+        ["elynosuchapp|nofile"],
+        "the failed server is named"
+    );
+    let after = poll_until(&mut worker, &doc, &base, quiet, |seen| {
+        !seen.blocked.is_empty()
+    });
     assert!(after.blocked.is_empty(), "no dialog: {:?}", after.blocked);
-    assert_eq!(cells(&mut worker, &doc, "B1"), "42", "the saved value stays");
+    assert_eq!(
+        cells(&mut worker, &doc, "B1"),
+        "42",
+        "the saved value stays"
+    );
 }
 
 #[test]
@@ -196,7 +254,11 @@ fn a_writer_dde_field_to_no_server_is_named_and_keeps_its_text() {
         return;
     }
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = Worker::spawn(&install().expect("the pinned LOK build"), &dir.path().join("profile")).expect("the worker");
+    let mut worker = Worker::spawn(
+        &install().expect("the pinned LOK build"),
+        &dir.path().join("profile"),
+    )
+    .expect("the worker");
     let source = dir.path().join("dde.fodt");
     std::fs::write(
         &source,
@@ -213,8 +275,16 @@ fn a_writer_dde_field_to_no_server_is_named_and_keeps_its_text() {
     let doc = worker.load(&crate::file_url(&source)).expect("loads");
     let named = links::sources(&worker.values(&doc, links::LIST).expect("reads")).expect("parses");
     assert_eq!(named, ["elynosuchapp|nofile"]);
-    assert_eq!(update(&mut worker, &doc), ["elynosuchapp|nofile"], "the failed server is named");
-    assert_eq!(paragraphs(&saved(&dir, &mut worker, &doc, "after.fodt")), ["Saved 42"], "the saved text stays");
+    assert_eq!(
+        update(&mut worker, &doc),
+        ["elynosuchapp|nofile"],
+        "the failed server is named"
+    );
+    assert_eq!(
+        paragraphs(&saved(&dir, &mut worker, &doc, "after.fodt")),
+        ["Saved 42"],
+        "the saved text stays"
+    );
 }
 
 #[test]
@@ -243,7 +313,13 @@ fn every_second(source: &Path, area: &str) -> String {
 
 /// Lets the kernel's timers run for five seconds.
 fn later(worker: &mut Worker, doc: &Doc) {
-    poll_until(worker, doc, &Events::default(), std::time::Duration::from_secs(5), |_| false);
+    poll_until(
+        worker,
+        doc,
+        &Events::default(),
+        std::time::Duration::from_secs(5),
+        |_| false,
+    );
 }
 
 #[test]
@@ -256,12 +332,20 @@ fn a_refresh_interval_waits_for_the_user() {
     rates(&source, 1);
     let (_dir, mut worker, doc) = open_book(&every_second(&source, "Rates"));
     later(&mut worker, &doc);
-    assert_eq!(cells(&mut worker, &doc, "A1"), "7", "no timer reads before the user asks");
+    assert_eq!(
+        cells(&mut worker, &doc, "A1"),
+        "7",
+        "no timer reads before the user asks"
+    );
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
     assert_eq!(cells(&mut worker, &doc, "A1"), "1");
     rates(&source, 2);
     later(&mut worker, &doc);
-    assert_eq!(cells(&mut worker, &doc, "A1"), "1", "a later save waits for the user");
+    assert_eq!(
+        cells(&mut worker, &doc, "A1"),
+        "1",
+        "a later save waits for the user"
+    );
 }
 
 #[test]
@@ -275,7 +359,11 @@ fn a_refresh_interval_keeps_an_unread_source_unread() {
     let (_dir, mut worker, doc) = open_book(&every_second(&source, "S1.A1"));
     assert_eq!(update(&mut worker, &doc), [crate::file_url(&source)]);
     later(&mut worker, &doc);
-    assert_eq!(cells(&mut worker, &doc, "A1"), "7", "no timer overwrites the saved value");
+    assert_eq!(
+        cells(&mut worker, &doc, "A1"),
+        "7",
+        "no timer overwrites the saved value"
+    );
 }
 
 /// A document whose section links `include`, holding `cached`.
@@ -320,24 +408,46 @@ fn a_linked_section_reads_its_file_only_when_asked() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let install = install().expect("the pinned LOK build");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let (main, include) = (dir.path().join("main.fodt"), dir.path().join("include.fodt"));
+    let (main, include) = (
+        dir.path().join("main.fodt"),
+        dir.path().join("include.fodt"),
+    );
     linking(&main, &include, "<text:p>Cached</text:p>");
     included(&include, "One");
     let doc = worker.load(&crate::file_url(&main)).expect("loads");
-    assert_eq!(text(&dir, &mut worker, &doc), ["Before", "Cached", "After"], "opening shows the saved text");
+    assert_eq!(
+        text(&dir, &mut worker, &doc),
+        ["Before", "Cached", "After"],
+        "opening shows the saved text"
+    );
     let named = links::sources(&worker.values(&doc, links::LIST).expect("reads")).expect("parses");
     assert_eq!(named, [crate::file_url(&include)]);
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
-    assert_eq!(text(&dir, &mut worker, &doc), ["Before", "One", "After"], "an update reads the file");
+    assert_eq!(
+        text(&dir, &mut worker, &doc),
+        ["Before", "One", "After"],
+        "an update reads the file"
+    );
     included(&include, "Two");
-    assert_eq!(text(&dir, &mut worker, &doc), ["Before", "One", "After"], "a later save waits for the user");
+    assert_eq!(
+        text(&dir, &mut worker, &doc),
+        ["Before", "One", "After"],
+        "a later save waits for the user"
+    );
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
     assert_eq!(text(&dir, &mut worker, &doc), ["Before", "Two", "After"]);
     std::fs::remove_file(&include).expect("the file goes");
-    assert_eq!(update(&mut worker, &doc), [crate::file_url(&include)], "the failed file is named");
-    assert_eq!(text(&dir, &mut worker, &doc), ["Before", "Two", "After"], "a missing file keeps the text");
+    assert_eq!(
+        update(&mut worker, &doc),
+        [crate::file_url(&include)],
+        "the failed file is named"
+    );
+    assert_eq!(
+        text(&dir, &mut worker, &doc),
+        ["Before", "Two", "After"],
+        "a missing file keeps the text"
+    );
 }
-
 
 #[test]
 fn includetext_is_a_linked_section_and_saves_as_one() {
@@ -347,41 +457,87 @@ fn includetext_is_a_linked_section_and_saves_as_one() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let install = install().expect("the pinned LOK build");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/includetext.docx");
-    let (main, flat, include) = (dir.path().join("main.docx"), dir.path().join("inc.fodt"), dir.path().join("include.docx"));
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/includetext.docx");
+    let (main, flat, include) = (
+        dir.path().join("main.docx"),
+        dir.path().join("inc.fodt"),
+        dir.path().join("include.docx"),
+    );
     std::fs::copy(fixture, &main).expect("copies");
     // Word's file, as Writer writes DOCX.
     included(&flat, "Included after");
     let made = worker.load(&crate::file_url(&flat)).expect("loads");
-    made.save_as(&mut worker, &crate::file_url(&include), "docx").expect("the source");
+    made.save_as(&mut worker, &crate::file_url(&include), "docx")
+        .expect("the source");
     worker.close_doc(made).expect("closes");
     let doc = worker.load(&crate::file_url(&main)).expect("loads");
-    let loaded = poll_until(&mut worker, &doc, &Events::default(), HANG, super::docx::modified);
-    assert!(!super::docx::modified(&loaded), "the section made at load marked it modified");
+    let loaded = poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        HANG,
+        super::docx::modified,
+    );
+    assert!(
+        !super::docx::modified(&loaded),
+        "the section made at load marked it modified"
+    );
     let shown = text(&dir, &mut worker, &doc);
-    assert_eq!(shown[..2], ["Before", "Included before"], "opening shows the saved text: {shown:?}");
-    assert!(shown.iter().any(|p| p == "Line one") && shown.iter().any(|p| p == "Line two"), "{shown:?}");
+    assert_eq!(
+        shown[..2],
+        ["Before", "Included before"],
+        "opening shows the saved text: {shown:?}"
+    );
+    assert!(
+        shown.iter().any(|p| p == "Line one") && shown.iter().any(|p| p == "Line two"),
+        "{shown:?}"
+    );
     let named = links::sources(&worker.values(&doc, links::LIST).expect("reads")).expect("parses");
     assert_eq!(named, [crate::file_url(&include)]);
     let cached = dir.path().join("cached.docx");
-    doc.save_as(&mut worker, &crate::file_url(&cached), "docx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&cached), "docx")
+        .expect("saves");
     super::independent::read_with("ooxml_word.py", &cached, "included-cached");
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
     let shown = text(&dir, &mut worker, &doc);
-    assert_eq!(shown[..2], ["Before", "Included after"], "the update reads the DOCX: {shown:?}");
-    assert_eq!(shown.iter().filter(|p| *p == "Included after").count(), 2, "both sections read: {shown:?}");
+    assert_eq!(
+        shown[..2],
+        ["Before", "Included after"],
+        "the update reads the DOCX: {shown:?}"
+    );
+    assert_eq!(
+        shown.iter().filter(|p| *p == "Included after").count(),
+        2,
+        "both sections read: {shown:?}"
+    );
     let out = dir.path().join("out.docx");
-    doc.save_as(&mut worker, &crate::file_url(&out), "docx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&out), "docx")
+        .expect("saves");
     super::independent::read_with("ooxml_word.py", &out, "included");
     let again = worker.load(&crate::file_url(&out)).expect("reloads");
-    let named = links::sources(&worker.values(&again, links::LIST).expect("reads")).expect("parses");
-    assert_eq!(named, [crate::file_url(&include)], "Ely's own file links again");
+    let named =
+        links::sources(&worker.values(&again, links::LIST).expect("reads")).expect("parses");
+    assert_eq!(
+        named,
+        [crate::file_url(&include)],
+        "Ely's own file links again"
+    );
 }
 
 /// The INCLUDETEXT fixture beside an `include.docx` of `body`.
-pub(super) fn includes(dir: &tempfile::TempDir, worker: &mut Worker, body: &str) -> (std::path::PathBuf, std::path::PathBuf) {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/includetext.docx");
-    let (main, flat, include) = (dir.path().join("main.docx"), dir.path().join("inc.fodt"), dir.path().join("include.docx"));
+pub(super) fn includes(
+    dir: &tempfile::TempDir,
+    worker: &mut Worker,
+    body: &str,
+) -> (std::path::PathBuf, std::path::PathBuf) {
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/includetext.docx");
+    let (main, flat, include) = (
+        dir.path().join("main.docx"),
+        dir.path().join("inc.fodt"),
+        dir.path().join("include.docx"),
+    );
     std::fs::copy(fixture, &main).expect("copies");
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -393,7 +549,8 @@ pub(super) fn includes(dir: &tempfile::TempDir, worker: &mut Worker, body: &str)
     );
     std::fs::write(&flat, xml).expect("writes the source");
     let made = worker.load(&crate::file_url(&flat)).expect("loads");
-    made.save_as(worker, &crate::file_url(&include), "docx").expect("the source");
+    made.save_as(worker, &crate::file_url(&include), "docx")
+        .expect("the source");
     worker.close_doc(made).expect("closes");
     (main, include)
 }
@@ -411,11 +568,17 @@ fn a_source_opening_with_a_table_stays_includetext() {
     let doc = worker.load(&crate::file_url(&main)).expect("loads");
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
     let out = dir.path().join("out.docx");
-    doc.save_as(&mut worker, &crate::file_url(&out), "docx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&out), "docx")
+        .expect("saves");
     super::independent::read_with("ooxml_word.py", &out, "included-table");
     let again = worker.load(&crate::file_url(&out)).expect("reloads");
-    let named = links::sources(&worker.values(&again, links::LIST).expect("reads")).expect("parses");
-    assert_eq!(named, [crate::file_url(&include)], "the links survive the save");
+    let named =
+        links::sources(&worker.values(&again, links::LIST).expect("reads")).expect("parses");
+    assert_eq!(
+        named,
+        [crate::file_url(&include)],
+        "the links survive the save"
+    );
 }
 
 #[test]
@@ -426,22 +589,37 @@ fn a_linked_section_edged_by_tables_saves_as_includetext() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let install = install().expect("the pinned LOK build");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let (mut source, include) = (dir.path().join("main.fodt"), dir.path().join("include.docx"));
+    let (mut source, include) = (
+        dir.path().join("main.fodt"),
+        dir.path().join("include.docx"),
+    );
     let table = |said: &str| {
-        format!(r#"<table:table table:name="{said}"><table:table-column/><table:table-row><table:table-cell><text:p>{said}</text:p></table:table-cell></table:table-row></table:table>"#)
+        format!(
+            r#"<table:table table:name="{said}"><table:table-column/><table:table-row><table:table-cell><text:p>{said}</text:p></table:table-cell></table:table-row></table:table>"#
+        )
     };
-    linking(&source, &include, &format!("{}<text:p>Middle</text:p>{}", table("Cell"), table("Last")));
+    linking(
+        &source,
+        &include,
+        &format!("{}<text:p>Middle</text:p>{}", table("Cell"), table("Last")),
+    );
     // Saved twice, never updated: the second save reads the first.
     for round in 0..2 {
         let doc = worker.load(&crate::file_url(&source)).expect("loads");
         source = dir.path().join(format!("round{round}.docx"));
-        doc.save_as(&mut worker, &crate::file_url(&source), "docx").expect("saves");
+        doc.save_as(&mut worker, &crate::file_url(&source), "docx")
+            .expect("saves");
         worker.close_doc(doc).expect("closes");
         super::independent::read_with("ooxml_word.py", &source, "included-edges");
     }
     let again = worker.load(&crate::file_url(&source)).expect("reloads");
-    let named = links::sources(&worker.values(&again, links::LIST).expect("reads")).expect("parses");
-    assert_eq!(named, [crate::file_url(&include)], "the link survives both saves");
+    let named =
+        links::sources(&worker.values(&again, links::LIST).expect("reads")).expect("parses");
+    assert_eq!(
+        named,
+        [crate::file_url(&include)],
+        "the link survives both saves"
+    );
 }
 
 #[test]
@@ -458,8 +636,12 @@ fn a_linked_section_saved_as_doc_keeps_its_paragraphs() {
         let doc = worker.load(&crate::file_url(&source)).expect("loads");
         seen.push(text(&dir, &mut worker, &doc));
         source = dir.path().join(format!("round{round}.doc"));
-        doc.save_as(&mut worker, &crate::file_url(&source), "doc").expect("saves");
+        doc.save_as(&mut worker, &crate::file_url(&source), "doc")
+            .expect("saves");
         worker.close_doc(doc).expect("closes");
     }
-    assert!(seen.windows(2).skip(1).all(|pair| pair[0] == pair[1]), "each .doc save reads back the same: {seen:?}");
+    assert!(
+        seen.windows(2).skip(1).all(|pair| pair[0] == pair[1]),
+        "each .doc save reads back the same: {seen:?}"
+    );
 }

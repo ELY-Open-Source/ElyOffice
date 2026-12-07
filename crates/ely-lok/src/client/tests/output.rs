@@ -73,19 +73,39 @@ fn a_locked_document_stays_locked_when_saved() {
     }
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
     let locked = [
-        (fixtures.join("office/ole-link-other-locked.docx"), "ely", "docx"),
+        (
+            fixtures.join("office/ole-link-other-locked.docx"),
+            "ely",
+            "docx",
+        ),
         (fixtures.join("show/sections-locked.pptx"), "ely", "pptx"),
-        (std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/client/tests/locked.odt"), "secret", "odt"),
+        (
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/client/tests/locked.odt"),
+            "secret",
+            "odt",
+        ),
     ];
     for (source, password, format) in locked {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut worker = Worker::spawn(&install().expect("lok"), &dir.path().join("profile")).expect("the worker");
-        let doc = worker.unlock(&crate::file_url(&source), password).expect("the password opens it");
+        let mut worker = Worker::spawn(&install().expect("lok"), &dir.path().join("profile"))
+            .expect("the worker");
+        let doc = worker
+            .unlock(&crate::file_url(&source), password)
+            .expect("the password opens it");
         let out = dir.path().join(format!("saved.{format}"));
-        doc.save_owned(&mut worker, &crate::file_url(&out), format).expect("saves");
-        let error = worker.load(&crate::file_url(&out)).expect_err("the saved copy asks for a password");
-        assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied, "{format}: {error}");
-        worker.unlock(&crate::file_url(&out), password).expect("the same password opens the copy");
+        doc.save_owned(&mut worker, &crate::file_url(&out), format)
+            .expect("saves");
+        let error = worker
+            .load(&crate::file_url(&out))
+            .expect_err("the saved copy asks for a password");
+        assert_eq!(
+            error.kind(),
+            std::io::ErrorKind::PermissionDenied,
+            "{format}: {error}"
+        );
+        worker
+            .unlock(&crate::file_url(&out), password)
+            .expect("the same password opens the copy");
     }
 }
 
@@ -96,13 +116,28 @@ fn a_password_the_save_would_split_is_refused_at_load() {
         return;
     }
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = Worker::spawn(&install().expect("lok"), &dir.path().join("profile")).expect("the worker");
-    let locked = crate::file_url(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/client/tests/locked.odt"));
-    for password in [",Watermark=xWATERMARKEND", "secret,Watermark=xWATERMARKEND", "a,FullSheetPreview=b", "a,Password=b", "aPASSWORDEND"] {
+    let mut worker =
+        Worker::spawn(&install().expect("lok"), &dir.path().join("profile")).expect("the worker");
+    let locked = crate::file_url(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/client/tests/locked.odt"),
+    );
+    for password in [
+        ",Watermark=xWATERMARKEND",
+        "secret,Watermark=xWATERMARKEND",
+        "a,FullSheetPreview=b",
+        "a,Password=b",
+        "aPASSWORDEND",
+    ] {
         let error = worker.unlock(&locked, password).expect_err("refused");
-        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput, "{password}: {error}");
+        assert_eq!(
+            error.kind(),
+            std::io::ErrorKind::InvalidInput,
+            "{password}: {error}"
+        );
     }
-    worker.unlock(&locked, "secret").expect("the plain password still opens it");
+    worker
+        .unlock(&locked, "secret")
+        .expect("the plain password still opens it");
 }
 
 #[test]
@@ -112,13 +147,9 @@ fn pdfs_take_pages_and_the_outline_has_places() {
         return;
     }
     let (dir, mut worker, doc) = open(LONG);
-    let seen = poll_until(
-        &mut worker,
-        &doc,
-        &Events::default(),
-        HANG,
-        |seen| !seen.fonts.is_empty(),
-    );
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        !seen.fonts.is_empty()
+    });
     let mut fonts: Vec<String> = seen.fonts.iter().map(|(name, _)| name.clone()).collect();
     fonts.sort();
     assert_eq!(

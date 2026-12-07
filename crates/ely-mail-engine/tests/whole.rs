@@ -13,7 +13,12 @@ fn partial() -> String {
 }
 
 /// A store with INBOX message 9, its part 2 missing.
-fn kept() -> (tempfile::TempDir, Mutex<Store>, ely_mail_engine::AccountId, MessageId) {
+fn kept() -> (
+    tempfile::TempDir,
+    Mutex<Store>,
+    ely_mail_engine::AccountId,
+    MessageId,
+) {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(dir.path()).unwrap();
     let id = store.add_account(&account("ann@example.com")).unwrap();
@@ -22,18 +27,32 @@ fn kept() -> (tempfile::TempDir, Mutex<Store>, ely_mail_engine::AccountId, Messa
         .unwrap()
         .try_into()
         .unwrap();
-    let key = Key::Imap { uidvalidity: 7, uid: 9 };
+    let key = Key::Imap {
+        uidvalidity: 7,
+        uid: 9,
+    };
     let bytes = partial().replace('\n', "\r\n");
     let missing = ["2".to_owned()];
     let message = store
-        .put(inbox, &key, &[], Fetched::Text { bytes: bytes.as_bytes(), missing: &missing })
+        .put(
+            inbox,
+            &key,
+            &[],
+            Fetched::Text {
+                bytes: bytes.as_bytes(),
+                missing: &missing,
+            },
+        )
         .unwrap();
     (dir, Mutex::new(store), id, message)
 }
 
 fn literal(text: &str) -> String {
     let crlf = text.replace('\n', "\r\n");
-    format!("* 3 FETCH (UID 9 FLAGS (\\Seen) BODY[] {{{}}}\n{text})\n", crlf.len())
+    format!(
+        "* 3 FETCH (UID 9 FLAGS (\\Seen) BODY[] {{{}}}\n{text})\n",
+        crlf.len()
+    )
 }
 
 #[tokio::test]
@@ -56,9 +75,14 @@ async fn a_left_out_file_comes_down_with_its_message() {
         send("* BYE\n{tag} OK bye\n"),
     ];
     let (incoming, task) = serve(&certs, ely_mail_engine::Security::Tls, script).await;
-    let account = ely_mail_engine::Account { incoming, ..account("ann@example.com") };
+    let account = ely_mail_engine::Account {
+        incoming,
+        ..account("ann@example.com")
+    };
     let secret = Secret::Password("pw".into());
-    whole(&account, id, secret, &certs.trusted, &store, message).await.unwrap();
+    whole(&account, id, secret, &certs.trusted, &store, message)
+        .await
+        .unwrap();
     task.await.unwrap().unwrap();
     let store = store.lock().unwrap();
     let stored = store.get(message).unwrap();
@@ -82,10 +106,16 @@ async fn a_changed_folder_keeps_the_message_as_it_was() {
         send("* 3 EXISTS\n* OK [UIDVALIDITY 8] v\n{tag} OK in\n"),
     ];
     let (incoming, _task) = serve(&certs, ely_mail_engine::Security::Tls, script).await;
-    let account = ely_mail_engine::Account { incoming, ..account("ann@example.com") };
+    let account = ely_mail_engine::Account {
+        incoming,
+        ..account("ann@example.com")
+    };
     let secret = Secret::Password("pw".into());
     let failed = whole(&account, id, secret, &certs.trusted, &store, message).await;
-    assert!(matches!(failed, Err(Error::Server(ref said)) if said.contains("changed")), "{failed:?}");
+    assert!(
+        matches!(failed, Err(Error::Server(ref said)) if said.contains("changed")),
+        "{failed:?}"
+    );
     assert_eq!(store.lock().unwrap().get(message).unwrap().missing, ["2"]);
 }
 
@@ -105,18 +135,30 @@ async fn changed_during(change: fn(&mut Store, MessageId)) -> (Result<(), Error>
         expect("{tag} EXAMINE \"INBOX\""),
         send("* 3 EXISTS\n* OK [UIDVALIDITY 7] v\n{tag} OK in\n"),
         expect("{tag} UID FETCH 9 (UID FLAGS BODY.PEEK[])"),
-        fake::Step::Run(Box::new(move || change(&mut during.lock().unwrap(), message))),
+        fake::Step::Run(Box::new(move || {
+            change(&mut during.lock().unwrap(), message)
+        })),
         send(&literal(WHOLE)),
         send("{tag} OK bodies\n"),
         expect("{tag} LOGOUT"),
         send("* BYE\n{tag} OK bye\n"),
     ];
     let (incoming, task) = serve(&certs, ely_mail_engine::Security::Tls, script).await;
-    let account = ely_mail_engine::Account { incoming, ..account("ann@example.com") };
+    let account = ely_mail_engine::Account {
+        incoming,
+        ..account("ann@example.com")
+    };
     let secret = Secret::Password("pw".into());
     let done = whole(&account, id, secret, &certs.trusted, &store, message).await;
     task.await.unwrap().unwrap();
-    let left = store.lock().unwrap().open_mailbox(inbox, 7).unwrap().values().map(|held| held.id).collect();
+    let left = store
+        .lock()
+        .unwrap()
+        .open_mailbox(inbox, 7)
+        .unwrap()
+        .values()
+        .map(|held| held.id)
+        .collect();
     (done, left)
 }
 

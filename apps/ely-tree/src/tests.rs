@@ -14,19 +14,19 @@ use crate::{
 
 mod boxes;
 mod branching;
+mod cleaning;
+mod detail_resize;
 mod diffs;
 mod flows;
 mod head;
-mod selection;
 mod history;
 mod history_layout;
-mod detail_resize;
-mod place_flows;
-mod places;
-mod cleaning;
 mod narrow;
 mod paging;
+mod place_flows;
+mod places;
 mod recovery;
+mod selection;
 mod window;
 
 pub(crate) fn git() -> Git {
@@ -69,7 +69,10 @@ pub(crate) fn connected(silent: &std::net::TcpListener) -> std::net::TcpStream {
         match silent.accept() {
             Ok((stream, _)) => return stream,
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                assert!(start.elapsed() < std::time::Duration::from_secs(60), "Git never connected");
+                assert!(
+                    start.elapsed() < std::time::Duration::from_secs(60),
+                    "Git never connected"
+                );
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
             Err(error) => panic!("accept: {error}"),
@@ -366,9 +369,16 @@ fn a_linked_file_keeps_its_own_name() {
     let outside = tempfile::tempdir().expect("another dir");
     std::fs::write(outside.path().join("far.md"), "b").expect("a far file");
     std::os::unix::fs::symlink("../real.md", root.join("docs/link.md")).expect("a link");
-    std::os::unix::fs::symlink(outside.path().join("far.md"), root.join("far.md")).expect("an outside link");
+    std::os::unix::fs::symlink(outside.path().join("far.md"), root.join("far.md"))
+        .expect("an outside link");
     // Git tracks the link, not what it points at.
-    assert_eq!(crate::tree::inside(&root, &root.join("docs/link.md")).expect("inside"), "docs/link.md");
-    assert_eq!(crate::tree::inside(&root, &root.join("far.md")).expect("inside"), "far.md");
+    assert_eq!(
+        crate::tree::inside(&root, &root.join("docs/link.md")).expect("inside"),
+        "docs/link.md"
+    );
+    assert_eq!(
+        crate::tree::inside(&root, &root.join("far.md")).expect("inside"),
+        "far.md"
+    );
     assert!(crate::tree::inside(&root, &outside.path().join("far.md")).is_err());
 }

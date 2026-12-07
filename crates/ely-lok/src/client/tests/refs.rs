@@ -183,7 +183,10 @@ fn an_inline_formula_keeps_its_spacing_and_alignment() {
     for x in (1500..4000).step_by(100) {
         click(&mut worker, &doc, x, 1600);
         // Each click answers with a frame or a fresh cursor.
-        let before = Events { cursor: None, ..seen };
+        let before = Events {
+            cursor: None,
+            ..seen
+        };
         seen = poll_until(&mut worker, &doc, &before, HANG, |seen| {
             seen.graphic.is_some() || seen.cursor.is_some()
         });

@@ -22,6 +22,9 @@ impl LokView {
     }
 
     pub(super) fn note_washes(&self) -> Vec<(Bounds<Pixels>, Hsla)> {
-        self.notes.iter().map(|&(rect, wash)| (self.screen_rect(rect), wash)).collect()
+        self.notes
+            .iter()
+            .map(|&(rect, wash)| (self.screen_rect(rect), wash))
+            .collect()
     }
 }

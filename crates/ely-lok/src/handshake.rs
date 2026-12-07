@@ -58,7 +58,10 @@ impl Probe {
         };
         // A font no system has: the check reads other names.
         let fonts = "<office:font-face-decls><style:font-face style:name=\"Absent\" svg:font-family=\"Ely Probe Absent\"/></office:font-face-decls>";
-        (name, format!("{HEAD}{kind}\">{fonts}{body}</office:document>"))
+        (
+            name,
+            format!("{HEAD}{kind}\">{fonts}{body}</office:document>"),
+        )
     }
 }
 
@@ -68,7 +71,11 @@ impl Worker {
         let profile = match &self.check {
             // The checks' own requests pass through here.
             Check::Passed | Check::Checking => return Ok(()),
-            Check::Failed(why) => return Err(io::Error::other(format!("the worker failed its check: {why}"))),
+            Check::Failed(why) => {
+                return Err(io::Error::other(format!(
+                    "the worker failed its check: {why}"
+                )));
+            }
             Check::Pending(profile) => profile.clone(),
         };
         // Its starter checked it on this kernel id.
@@ -78,7 +85,9 @@ impl Worker {
             return Ok(());
         }
         self.check = Check::Checking;
-        let checked = self.version_checked().and_then(|build| self.verify(&build, &profile).map(|()| build));
+        let checked = self
+            .version_checked()
+            .and_then(|build| self.verify(&build, &profile).map(|()| build));
         match checked {
             Ok(build) => {
                 self.check = Check::Passed;
@@ -325,11 +334,21 @@ mod tests {
         let install = dir.path().join("program");
         let file = install.join(VERSION_FILE);
         let gone = version_read(&install);
-        assert!(gone.starts_with(&format!("{} now gives ", file.display())), "{gone}");
+        assert!(
+            gone.starts_with(&format!("{} now gives ", file.display())),
+            "{gone}"
+        );
         assert!(!gone.contains("buildid"), "{gone}");
         std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folder is made");
-        std::fs::write(&file, "[Version]\r\nAllLanguages=en-US\r\nbuildid=abc123\r\n").expect("written");
-        assert_eq!(version_read(&install), format!("{} now gives buildid abc123", file.display()));
+        std::fs::write(
+            &file,
+            "[Version]\r\nAllLanguages=en-US\r\nbuildid=abc123\r\n",
+        )
+        .expect("written");
+        assert_eq!(
+            version_read(&install),
+            format!("{} now gives buildid abc123", file.display())
+        );
         std::fs::write(&file, "[Version]\r\n").expect("written");
         assert!(version_read(&install).ends_with("now gives no buildid"));
     }

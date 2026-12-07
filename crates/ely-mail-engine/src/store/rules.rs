@@ -78,7 +78,9 @@ impl New {
     fn holds(&self, field: Match, words: &str) -> bool {
         let has = |text: &str| text.to_lowercase().contains(words);
         let named = |people: &[Mailbox]| {
-            people.iter().any(|one| has(&one.email) || one.name.as_deref().is_some_and(has))
+            people
+                .iter()
+                .any(|one| has(&one.email) || one.name.as_deref().is_some_and(has))
         };
         match field {
             Match::From => named(&self.from),
@@ -116,16 +118,30 @@ impl Store {
                 ("move", Some(target)) => Action::Move(MailboxId(target)),
                 ("flag", None) => Action::Flag,
                 ("archive", None) => Action::Archive,
-                (action, _) => return Err(Error::Store(format!("an unknown rule action {action:?}"))),
+                (action, _) => {
+                    return Err(Error::Store(format!("an unknown rule action {action:?}")));
+                }
             };
             let folder = folder.as_deref().map(utf7::decode).transpose()?;
-            Ok(Rule { id: RuleId(id), field: Match::named(&field)?, words, action, folder })
+            Ok(Rule {
+                id: RuleId(id),
+                field: Match::named(&field)?,
+                words,
+                action,
+                folder,
+            })
         })
         .collect()
     }
 
     /// Adds a rule; a move names the account's own folder.
-    pub fn add_rule(&mut self, account: AccountId, field: Match, words: &str, action: Action) -> Result<RuleId> {
+    pub fn add_rule(
+        &mut self,
+        account: AccountId,
+        field: Match,
+        words: &str,
+        action: Action,
+    ) -> Result<RuleId> {
         self.writable()?;
         let words = words.trim().to_lowercase();
         if words.is_empty() {
@@ -141,20 +157,34 @@ impl Store {
         let pop = matches!(pop, crate::Protocol::Pop { .. });
         // POP3 keeps one folder: it can only flag.
         if pop && action != Action::Flag {
-            return Err(Error::Invalid("a POP3 account's rules can only flag".into()));
+            return Err(Error::Invalid(
+                "a POP3 account's rules can only flag".into(),
+            ));
         }
         let (name, target) = match action {
             Action::Move(target) => {
                 // An imported folder is not on the server.
-                if !self.folders(account)?.iter().any(|folder| folder.id == target && !folder.local) {
-                    return Err(Error::Invalid("a rule moves only to its account's server folders".into()));
+                if !self
+                    .folders(account)?
+                    .iter()
+                    .any(|folder| folder.id == target && !folder.local)
+                {
+                    return Err(Error::Invalid(
+                        "a rule moves only to its account's server folders".into(),
+                    ));
                 }
                 ("move", Some(target.0))
             }
             Action::Flag => ("flag", None),
             Action::Archive => {
-                let archives = |folder: &crate::LocalFolder| matches!(folder.role, Some(Role::Archive | Role::All));
-                if !self.folders(account)?.iter().any(|folder| !folder.local && archives(folder)) {
+                let archives = |folder: &crate::LocalFolder| {
+                    matches!(folder.role, Some(Role::Archive | Role::All))
+                };
+                if !self
+                    .folders(account)?
+                    .iter()
+                    .any(|folder| !folder.local && archives(folder))
+                {
                     return Err(Error::Invalid("the server has no Archive folder".into()));
                 }
                 ("archive", None)
@@ -171,7 +201,10 @@ impl Store {
 
     pub fn remove_rule(&mut self, id: RuleId) -> Result<()> {
         self.writable()?;
-        match self.conn.execute("DELETE FROM rules WHERE id = ?1", [id.0])? {
+        match self
+            .conn
+            .execute("DELETE FROM rules WHERE id = ?1", [id.0])?
+        {
             1 => {
                 log::info!("mail: rule {} removed", id.0);
                 Ok(())
@@ -182,12 +215,20 @@ impl Store {
 
     /// After a full sync: rules, then news, past `handled`.
     pub fn handle_arrivals(&mut self, account: AccountId) -> Result<Arrivals> {
-        let after = MessageId(self.conn.query_row("SELECT handled FROM accounts WHERE id = ?1", [account.0], |row| row.get(0))?);
+        let after = MessageId(self.conn.query_row(
+            "SELECT handled FROM accounts WHERE id = ?1",
+            [account.0],
+            |row| row.get(0),
+        )?);
         let newest = self.newest()?;
         let (ruled, refused) = self.apply_rules(account, after)?;
         let arrived = self.arrived(account, after)?;
         self.set_handled(account, newest)?;
-        Ok(Arrivals { arrived, ruled, refused })
+        Ok(Arrivals {
+            arrived,
+            ruled,
+            refused,
+        })
     }
 
     /// The first sync brings old mail, none of it news.
@@ -199,7 +240,10 @@ impl Store {
     fn set_handled(&mut self, account: AccountId, newest: MessageId) -> Result<()> {
         self.writable()?;
         let tx = self.conn.transaction()?;
-        let changed = tx.execute("UPDATE accounts SET handled = ?2 WHERE id = ?1", params![account.0, newest.0])?;
+        let changed = tx.execute(
+            "UPDATE accounts SET handled = ?2 WHERE id = ?1",
+            params![account.0, newest.0],
+        )?;
         if changed != 1 {
             return Err(Error::Store(format!("no account {}", account.0)));
         }
@@ -212,7 +256,11 @@ impl Store {
     }
 
     /// Rules on inbox mail past `after`: acted count, refusals.
-    fn apply_rules(&mut self, account: AccountId, after: MessageId) -> Result<(usize, Vec<String>)> {
+    fn apply_rules(
+        &mut self,
+        account: AccountId,
+        after: MessageId,
+    ) -> Result<(usize, Vec<String>)> {
         let rules = self.rules(account)?;
         if rules.is_empty() {
             return Ok((0, Vec::new()));
@@ -221,7 +269,10 @@ impl Store {
         let mut acting: Vec<(Action, Vec<MessageId>)> = Vec::new();
         for message in &new {
             // The first rule that matches decides.
-            let Some(rule) = rules.iter().find(|rule| message.holds(rule.field, &rule.words)) else {
+            let Some(rule) = rules
+                .iter()
+                .find(|rule| message.holds(rule.field, &rule.words))
+            else {
                 continue;
             };
             match acting.iter_mut().find(|(action, _)| *action == rule.action) {
@@ -240,7 +291,10 @@ impl Store {
             match self.change(&ids, change) {
                 Ok(_) => count += ids.len(),
                 Err(Error::Invalid(reason)) => {
-                    log::warn!("mail: a rule could not act on {} messages: {reason}", ids.len());
+                    log::warn!(
+                        "mail: a rule could not act on {} messages: {reason}",
+                        ids.len()
+                    );
                     refused.push(reason);
                 }
                 Err(error) => return Err(error),
@@ -271,7 +325,12 @@ impl Store {
             let (id, from, to, cc, subject) = row?;
             let mut to: Vec<Mailbox> = serde_json::from_str(&to)?;
             to.extend(serde_json::from_str::<Vec<Mailbox>>(&cc)?);
-            Ok(New { id: MessageId(id), from: serde_json::from_str(&from)?, to, subject: subject.unwrap_or_default() })
+            Ok(New {
+                id: MessageId(id),
+                from: serde_json::from_str(&from)?,
+                to,
+                subject: subject.unwrap_or_default(),
+            })
         })
         .collect()
     }

@@ -70,10 +70,13 @@ pub trait Finding: Host<Engine = crate::Lok> {
         self.set_aside();
         // A closed find's late answers are void.
         let left = &mut self.core_mut().find_left;
-        let dead = left.iter().position(|(tab, ..)| *tab == id).map_or(0, |at| {
-            let (_, then, asks) = left.remove(at);
-            asks.saturating_sub(seen - then)
-        });
+        let dead = left
+            .iter()
+            .position(|(tab, ..)| *tab == id)
+            .map_or(0, |at| {
+                let (_, then, asks) = left.remove(at);
+                asks.saturating_sub(seen - then)
+            });
         let query = cx.new(|cx| TextInput::new(window, cx));
         let subscription = cx.subscribe(&query, |host, _, event, cx| match event {
             InputEvent::Changed => host.count_matches(cx),
@@ -337,14 +340,23 @@ pub trait Finding: Host<Engine = crate::Lok> {
         log::info!("{}: replace all changed {count}", Self::KIND.app.slug());
         let (text, severity) = match count {
             0 => (text(cx, "office.find.replaced_none", &[]), Severity::Info),
-            n => (counted(cx, "office.find.replaced", n, &[("n", &n.to_string())]), Severity::Success),
+            n => (
+                counted(cx, "office.find.replaced", n, &[("n", &n.to_string())]),
+                Severity::Success,
+            ),
         };
         self.toast(text, severity, cx);
     }
 
     /// Marks the searched view's step match; empty clears it.
     fn mark_found(&self, found: Vec<Rect>, cx: &mut Context<Self>) {
-        let Some(view) = self.core().finder.as_ref().and_then(|finder| self.tab(finder.tab)).map(|tab| tab.view.clone()) else {
+        let Some(view) = self
+            .core()
+            .finder
+            .as_ref()
+            .and_then(|finder| self.tab(finder.tab))
+            .map(|tab| tab.view.clone())
+        else {
             return;
         };
         view.update(cx, |view, cx| view.mark_found(found, cx));
@@ -366,7 +378,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
         };
         // Counted from the last answer it took.
         if !finder.pending.is_empty() {
-            self.core_mut().find_left.push((finder.tab, finder.seen, finder.pending.len() as u64));
+            self.core_mut()
+                .find_left
+                .push((finder.tab, finder.seen, finder.pending.len() as u64));
         }
     }
 

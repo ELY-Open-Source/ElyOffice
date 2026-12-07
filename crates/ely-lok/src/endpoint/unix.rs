@@ -20,9 +20,18 @@ pub(crate) type Half = UnixStream;
 fn base() -> io::Result<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
     let mut buffer = vec![0u8; 1024];
-    let len = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, buffer.as_mut_ptr().cast(), buffer.len()) };
+    let len = unsafe {
+        libc::confstr(
+            libc::_CS_DARWIN_USER_TEMP_DIR,
+            buffer.as_mut_ptr().cast(),
+            buffer.len(),
+        )
+    };
     if len == 0 || len > buffer.len() {
-        return Err(io::Error::other(format!("no user temp folder: {}", io::Error::last_os_error())));
+        return Err(io::Error::other(format!(
+            "no user temp folder: {}",
+            io::Error::last_os_error()
+        )));
     }
     buffer.truncate(len - 1);
     Ok(PathBuf::from(std::ffi::OsString::from_vec(buffer)))
@@ -44,7 +53,9 @@ fn named(error: io::Error, path: &Path) -> io::Error {
 fn folder() -> io::Result<PathBuf> {
     let dir = base()?.join("ely-office");
     match DirBuilder::new().mode(0o700).create(&dir) {
-        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(named(error, &dir)),
+        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => {
+            return Err(named(error, &dir));
+        }
         _ => {}
     }
     let meta = fs::symlink_metadata(&dir).map_err(|error| named(error, &dir))?;
@@ -80,7 +91,8 @@ impl Listener {
             }
         }
         let socket = UnixListener::bind(&path).map_err(|error| named(error, &path))?;
-        fs::set_permissions(&path, Permissions::from_mode(0o600)).map_err(|error| named(error, &path))?;
+        fs::set_permissions(&path, Permissions::from_mode(0o600))
+            .map_err(|error| named(error, &path))?;
         log::info!("lok-worker: listening on {}", path.display());
         Ok(Self { socket, path })
     }
@@ -150,14 +162,20 @@ impl Peer {
 
 /// A whole-file write lock for `path`, or AlreadyExists.
 pub(crate) fn hold(path: &Path) -> io::Result<File> {
-    let file = File::options().write(true).create(true).truncate(false).open(path).map_err(|error| named(error, path))?;
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|error| named(error, path))?;
     let mut lock = whole();
     if unsafe { libc::fcntl(file.as_raw_fd(), libc::F_SETLK, &mut lock) } == -1 {
         let error = io::Error::last_os_error();
         return match error.raw_os_error() {
-            Some(libc::EAGAIN | libc::EACCES) => {
-                Err(io::Error::new(io::ErrorKind::AlreadyExists, "another idle engine waits for this app"))
-            }
+            Some(libc::EAGAIN | libc::EACCES) => Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "another idle engine waits for this app",
+            )),
             _ => Err(named(error, path)),
         };
     }

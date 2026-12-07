@@ -86,10 +86,16 @@ pub(super) const EN: &[(&str, &str)] = &[
     ),
     ("mail.icloud.open", "Open Apple Account"),
     ("mail.icloud.password", "App-specific password"),
-    ("mail.qq.steps", "QQ Mail needs an authorization code: in QQ Mail on the web, open Settings, then Account, turn on the IMAP/SMTP service, make an authorization code and paste it below. Your QQ password does not work here."),
+    (
+        "mail.qq.steps",
+        "QQ Mail needs an authorization code: in QQ Mail on the web, open Settings, then Account, turn on the IMAP/SMTP service, make an authorization code and paste it below. Your QQ password does not work here.",
+    ),
     ("mail.qq.open", "Open QQ Mail"),
     ("mail.qq.password", "Authorization code"),
-    ("mail.netease.steps", "NetEase Mail needs an authorization code: in 163 or 126 Mail on the web, open Settings, then POP3/SMTP/IMAP, turn on the IMAP/SMTP service, make an authorization code and paste it below. Your mail password does not work here."),
+    (
+        "mail.netease.steps",
+        "NetEase Mail needs an authorization code: in 163 or 126 Mail on the web, open Settings, then POP3/SMTP/IMAP, turn on the IMAP/SMTP service, make an authorization code and paste it below. Your mail password does not work here.",
+    ),
     ("mail.netease.open", "Open NetEase Mail"),
     ("mail.netease.password", "Authorization code"),
     (
@@ -106,9 +112,18 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("mail.add.sign_in", "Sign In with {method}"),
     ("mail.add.save", "Add Account"),
     ("mail.add.save_receiving", "Add for Receiving"),
-    ("mail.add.receiving_only", "You can add it to receive mail; sending fails until the outgoing server accepts sign-in."),
-    ("mail.add.not_added", "The account was not added. Your entries stay in this dialog. Choose “{action}” to try again."),
-    ("mail.add.again_failed", "Sign-in did not finish. The account keeps its previous sign-in. Choose “{action}” to try again."),
+    (
+        "mail.add.receiving_only",
+        "You can add it to receive mail; sending fails until the outgoing server accepts sign-in.",
+    ),
+    (
+        "mail.add.not_added",
+        "The account was not added. Your entries stay in this dialog. Choose “{action}” to try again.",
+    ),
+    (
+        "mail.add.again_failed",
+        "Sign-in did not finish. The account keeps its previous sign-in. Choose “{action}” to try again.",
+    ),
     ("mail.add.signing", "Finish signing in in your browser."),
     ("mail.add.checking", "Checking both servers…"),
     ("mail.add.saving", "Saving…"),
@@ -224,7 +239,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ),
     ("mail.again.go", "Sign In Again"),
     ("mail.again.title", "Sign In to {address} Again"),
-    ("mail.again.other", "You signed in as {signed}. Sign in as {address}."),
+    (
+        "mail.again.other",
+        "You signed in as {signed}. Sign in as {address}.",
+    ),
     ("mail.again.done", "Signed in to {address} again."),
     ("mail.again.gone", "This account was removed."),
 ];
@@ -303,10 +321,16 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ),
     ("mail.icloud.open", "打开 Apple 账户"),
     ("mail.icloud.password", "应用专用密码"),
-    ("mail.qq.steps", "QQ 邮箱须用授权码：在网页版 QQ 邮箱打开“设置”里的“账号”，开启 IMAP/SMTP 服务，按提示生成授权码，粘贴到下面。QQ 密码在这里不能用。"),
+    (
+        "mail.qq.steps",
+        "QQ 邮箱须用授权码：在网页版 QQ 邮箱打开“设置”里的“账号”，开启 IMAP/SMTP 服务，按提示生成授权码，粘贴到下面。QQ 密码在这里不能用。",
+    ),
     ("mail.qq.open", "打开 QQ 邮箱"),
     ("mail.qq.password", "授权码"),
-    ("mail.netease.steps", "网易邮箱须用授权码：在网页版 163 或 126 邮箱打开“设置”里的“POP3/SMTP/IMAP”，开启 IMAP/SMTP 服务，按提示生成授权码，粘贴到下面。邮箱密码在这里不能用。"),
+    (
+        "mail.netease.steps",
+        "网易邮箱须用授权码：在网页版 163 或 126 邮箱打开“设置”里的“POP3/SMTP/IMAP”，开启 IMAP/SMTP 服务，按提示生成授权码，粘贴到下面。邮箱密码在这里不能用。",
+    ),
     ("mail.netease.open", "打开网易邮箱"),
     ("mail.netease.password", "授权码"),
     (
@@ -323,9 +347,18 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("mail.add.sign_in", "以 {method} 登录"),
     ("mail.add.save", "添加账号"),
     ("mail.add.save_receiving", "添加用于收信"),
-    ("mail.add.receiving_only", "可以先添加账号收信；在发信服务器接受登录之前，用此账号发信会失败。"),
-    ("mail.add.not_added", "账号未添加。已填内容保留在对话框中，选择“{action}”重试。"),
-    ("mail.add.again_failed", "登录未完成。账号仍保留之前的登录，选择“{action}”重试。"),
+    (
+        "mail.add.receiving_only",
+        "可以先添加账号收信；在发信服务器接受登录之前，用此账号发信会失败。",
+    ),
+    (
+        "mail.add.not_added",
+        "账号未添加。已填内容保留在对话框中，选择“{action}”重试。",
+    ),
+    (
+        "mail.add.again_failed",
+        "登录未完成。账号仍保留之前的登录，选择“{action}”重试。",
+    ),
     ("mail.add.signing", "请在浏览器中完成登录。"),
     ("mail.add.checking", "正在检查收发两个服务器…"),
     ("mail.add.saving", "正在保存…"),
@@ -417,7 +450,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("mail.sync.offline_failed", "文件夹设置未存下：{error}"),
     ("mail.again.go", "重新登录"),
     ("mail.again.title", "重新登录 {address}"),
-    ("mail.again.other", "你登录的是 {signed}。请以 {address} 登录。"),
+    (
+        "mail.again.other",
+        "你登录的是 {signed}。请以 {address} 登录。",
+    ),
     ("mail.again.done", "已重新登录 {address}。"),
     ("mail.again.gone", "这个账号已删除。"),
 ];

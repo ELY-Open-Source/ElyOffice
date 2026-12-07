@@ -23,22 +23,41 @@ fn after(worker: &mut Worker, doc: &Doc, from: &Events, keys: &[i32]) -> (i32, E
         worker.post_key(doc, 0, *key).expect("a key");
     }
     // The cursor settles within a few frames.
-    let seen = poll_until(worker, doc, from, std::time::Duration::from_millis(800), |_| false);
+    let seen = poll_until(
+        worker,
+        doc,
+        from,
+        std::time::Duration::from_millis(800),
+        |_| false,
+    );
     (seen.cursor.expect("a cursor").0, seen)
 }
 
 fn state<'a>(seen: &'a Events, name: &str) -> Option<&'a str> {
-    seen.states.iter().rev().find(|(said, _)| said == name).map(|(_, value)| value.as_str())
+    seen.states
+        .iter()
+        .rev()
+        .find(|(said, _)| said == name)
+        .map(|(_, value)| value.as_str())
 }
 
 /// Runs `id` and waits for `name` to report `want`.
-fn set(worker: &mut Worker, doc: &Doc, from: &Events, (id, name, want): (&str, &str, &str)) -> Events {
+fn set(
+    worker: &mut Worker,
+    doc: &Doc,
+    from: &Events,
+    (id, name, want): (&str, &str, &str),
+) -> Events {
     worker.run(doc, id, &[want]).expect(id);
-    poll_until(worker, doc, from, HANG, |seen| state(seen, name) == Some(want))
+    poll_until(worker, doc, from, HANG, |seen| {
+        state(seen, name) == Some(want)
+    })
 }
 
 fn changes(worker: &mut Worker, doc: &Doc) -> usize {
-    let json = worker.values(doc, ".uno:AcceptTrackedChanges").expect("the changes read");
+    let json = worker
+        .values(doc, ".uno:AcceptTrackedChanges")
+        .expect("the changes read");
     review::changes(&json).expect("the changes parse").len()
 }
 
@@ -48,8 +67,14 @@ fn tracked_deletions_reflow_unless_struck_in_place() {
         return eprintln!("SKIP: no pinned LOK build");
     }
     let (dir, mut worker, doc) = open(BODY);
-    let loaded = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| state(seen, HIDE).is_some());
-    assert_eq!(state(&loaded, HIDE), Some("false"), "the kernel strikes in place");
+    let loaded = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, HIDE).is_some()
+    });
+    assert_eq!(
+        state(&loaded, HIDE),
+        Some("false"),
+        "the kernel strikes in place"
+    );
     let hidden = set(&mut worker, &doc, &loaded, ("track.hide", HIDE, "true"));
     // Reported again only if it changed.
     let shown = state(&hidden, SHOWN).or(state(&loaded, SHOWN));
@@ -57,13 +82,19 @@ fn tracked_deletions_reflow_unless_struck_in_place() {
     click(&mut worker, &doc, 150, 150);
     worker.run(&doc, "track.toggle", &[]).expect("tracking on");
     let (start, seen) = after(&mut worker, &doc, &hidden, &[END]);
-    let (_, seen) = after(&mut worker, &doc, &seen, &[HOME, RIGHT, DELETE, DELETE, DELETE]);
+    let (_, seen) = after(
+        &mut worker,
+        &doc,
+        &seen,
+        &[HOME, RIGHT, DELETE, DELETE, DELETE],
+    );
     let (reflowed, seen) = after(&mut worker, &doc, &seen, &[END]);
     assert!(reflowed < start, "the line closes up: {reflowed} < {start}");
     assert_eq!(changes(&mut worker, &doc), 1, "one deletion, listed");
     // A save keeps the file in Markup.
     let saved = dir.path().join("saved.fodt");
-    doc.save_as(&mut worker, &crate::file_url(&saved), "fodt").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&saved), "fodt")
+        .expect("saves");
     let xml = std::fs::read_to_string(&saved).expect("the save reads");
     let shown = r#"config:name="ShowRedlineChanges" config:type="boolean">true<"#;
     assert!(xml.contains(shown), "saved as shown changes");

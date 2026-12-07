@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use ely_gpui_component::theme::ActiveTheme as _;
 use ely_pdf_engine::Char;
-use gpui::{AnyElement, App, ClipboardItem, Context, IntoElement, Pixels, Point, Styled as _, div, px};
+use gpui::{
+    AnyElement, App, ClipboardItem, Context, IntoElement, Pixels, Point, Styled as _, div, px,
+};
 
 use crate::layout::Placed;
 use crate::pages::rect_on;
@@ -34,7 +36,10 @@ impl Selection {
         }
         let end = |(page, point): (usize, (f32, f32))| Some((page, nearest(text(page)?, point)?));
         let (a, b) = (end(self.anchor)?, end(self.head)?);
-        Some(Span { from: a.min(b), to: a.max(b) })
+        Some(Span {
+            from: a.min(b),
+            to: a.max(b),
+        })
     }
 }
 
@@ -105,7 +110,11 @@ impl PdfView {
     }
 
     /// The page point under `at`; its text is asked for.
-    fn point_at(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) -> Option<(usize, (f32, f32))> {
+    fn point_at(
+        &mut self,
+        at: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> Option<(usize, (f32, f32))> {
         let (page, point) = self.page_at(at)?;
         self.page_text(page, cx);
         Some((page, point))
@@ -113,7 +122,10 @@ impl PdfView {
 
     pub fn select_from(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         (self.marking, self.pressed) = (None, Some(at));
-        self.selection = self.point_at(at, cx).map(|end| Selection { anchor: end, head: end });
+        self.selection = self.point_at(at, cx).map(|end| Selection {
+            anchor: end,
+            head: end,
+        });
         cx.notify();
     }
 
@@ -131,11 +143,14 @@ impl PdfView {
 
     /// A box for each picked line of `page`.
     pub fn picked_lines(&self, page: usize) -> Vec<[f32; 4]> {
-        let span = self.selection.and_then(|selection| selection.span(|page| self.text.get(&page).map(|chars| chars.as_slice())));
+        let span = self.selection.and_then(|selection| {
+            selection.span(|page| self.text.get(&page).map(|chars| chars.as_slice()))
+        });
         let (Some(span), Some(chars)) = (span, self.text.get(&page)) else {
             return Vec::new();
         };
-        span.on(page, chars.len()).map_or_else(Vec::new, |range| crate::annotate::line_boxes(&chars[range]))
+        span.on(page, chars.len())
+            .map_or_else(Vec::new, |range| crate::annotate::line_boxes(&chars[range]))
     }
 
     /// Found words drawn over a page.
@@ -144,10 +159,22 @@ impl PdfView {
         let size = self.sizes[place.page];
         let mark = |rect: [f32; 4], color| {
             let (x, y, w, h) = rect_on(rect, size, self.rotate, scale);
-            div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).bg(color).into_any_element()
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(w))
+                .h(px(h))
+                .bg(color)
+                .into_any_element()
         };
         let mut marks = Vec::new();
-        for (at, (_, quads)) in self.found.iter().enumerate().filter(|(_, (page, _))| *page == place.page) {
+        for (at, (_, quads)) in self
+            .found
+            .iter()
+            .enumerate()
+            .filter(|(_, (page, _))| *page == place.page)
+        {
             let color = match self.chosen == Some(at) {
                 true => colors.warning.opacity(0.5),
                 false => colors.warning.opacity(0.25),
@@ -163,9 +190,14 @@ impl PdfView {
             return;
         };
         if self.allowed & ely_pdf_engine::proto::may::COPY == 0 {
-            return cx.emit(crate::view::Failed(crate::view::restricted("copy", cx).to_string()));
+            return cx.emit(crate::view::Failed(
+                crate::view::restricted("copy", cx).to_string(),
+            ));
         }
-        let (first, last) = (selection.anchor.0.min(selection.head.0), selection.anchor.0.max(selection.head.0));
+        let (first, last) = (
+            selection.anchor.0.min(selection.head.0),
+            selection.anchor.0.max(selection.head.0),
+        );
         let (doc, have) = (self.doc, self.text.clone());
         self.read(
             move |worker| {
@@ -178,7 +210,9 @@ impl PdfView {
             },
             move |view, read, cx| match read {
                 Ok(pages) => {
-                    let Some(span) = selection.span(|page| pages.get(page.checked_sub(first)?).map(Vec::as_slice)) else {
+                    let Some(span) = selection
+                        .span(|page| pages.get(page.checked_sub(first)?).map(Vec::as_slice))
+                    else {
                         return log::info!("pdf: nothing picked to copy");
                     };
                     let parts: Vec<String> = (pages.iter().enumerate())
@@ -203,7 +237,11 @@ mod tests {
 
     fn line(line: i32, text: &str, y: f32) -> Vec<Char> {
         (text.chars().enumerate())
-            .map(|(at, c)| Char { line, c, rect: [at as f32 * 10.0, y, at as f32 * 10.0 + 10.0, y + 12.0] })
+            .map(|(at, c)| Char {
+                line,
+                c,
+                rect: [at as f32 * 10.0, y, at as f32 * 10.0 + 10.0, y + 12.0],
+            })
             .collect()
     }
 
@@ -212,16 +250,43 @@ mod tests {
         let mut chars = line(0, "Hello", 0.0);
         chars.extend(line(1, "World", 20.0));
         assert_eq!(nearest(&chars, (25.0, 5.0)), Some(2), "inside the third");
-        assert_eq!(nearest(&chars, (500.0, 25.0)), Some(9), "past the end of line two");
+        assert_eq!(
+            nearest(&chars, (500.0, 25.0)),
+            Some(9),
+            "past the end of line two"
+        );
         let text = |page: usize| (page == 0).then_some(chars.as_slice());
-        let backwards = Selection { anchor: (0, (25.0, 25.0)), head: (0, (25.0, 5.0)) };
+        let backwards = Selection {
+            anchor: (0, (25.0, 25.0)),
+            head: (0, (25.0, 5.0)),
+        };
         let span = backwards.span(text).expect("both ends read");
-        assert_eq!(as_text(&chars[span.on(0, chars.len()).expect("on page zero")]), "llo\nWor");
-        let still = Selection { anchor: (0, (25.0, 5.0)), head: (0, (25.0, 5.0)) };
+        assert_eq!(
+            as_text(&chars[span.on(0, chars.len()).expect("on page zero")]),
+            "llo\nWor"
+        );
+        let still = Selection {
+            anchor: (0, (25.0, 5.0)),
+            head: (0, (25.0, 5.0)),
+        };
         assert_eq!(still.span(text), None, "a click picks nothing");
-        let unread = Selection { anchor: (0, (25.0, 5.0)), head: (1, (5.0, 5.0)) };
+        let unread = Selection {
+            anchor: (0, (25.0, 5.0)),
+            head: (1, (5.0, 5.0)),
+        };
         assert_eq!(unread.span(text), None, "page two is not read yet");
-        let across = Span { from: (1, 3), to: (3, 1) };
-        assert_eq!((across.on(1, 5), across.on(2, 5), across.on(3, 5), across.on(4, 5)), (Some(3..5), Some(0..5), Some(0..2), None));
+        let across = Span {
+            from: (1, 3),
+            to: (3, 1),
+        };
+        assert_eq!(
+            (
+                across.on(1, 5),
+                across.on(2, 5),
+                across.on(3, 5),
+                across.on(4, 5)
+            ),
+            (Some(3..5), Some(0..5), Some(0..2), None)
+        );
     }
 }

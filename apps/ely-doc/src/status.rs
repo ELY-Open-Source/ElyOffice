@@ -46,7 +46,10 @@ impl Docs {
         let label = Self::text(
             cx,
             "doc.status.page",
-            &[("current", &current.to_string()), ("total", &total.to_string())],
+            &[
+                ("current", &current.to_string()),
+                ("total", &total.to_string()),
+            ],
         );
         let tip = Self::text(cx, "doc.goto.open", &[]);
         Some(
@@ -80,7 +83,11 @@ impl Docs {
 
     /// Opens the Go to Page prompt.
     pub fn on_go_to_page(&mut self, _: &GoToPage, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = (self.page_position(cx), self.core.active(), self.displayed_view(cx));
+        let shown = (
+            self.page_position(cx),
+            self.core.active(),
+            self.displayed_view(cx),
+        );
         let (Some((current, _)), Some(tab), Some(view)) = shown else {
             return log::info!("doc: go to page has no page here");
         };
@@ -93,13 +100,24 @@ impl Docs {
     /// The tab in front and its shown view.
     pub(crate) fn front(&self, cx: &App) -> Option<crate::actions::Over> {
         static OPENED: AtomicU64 = AtomicU64::new(0);
-        let (tab, view, turns) = (self.core.active()?, self.displayed_view(cx)?, self.core.turns());
-        Some(crate::actions::Over { tab, view, opened: OPENED.fetch_add(1, Ordering::Relaxed), turns })
+        let (tab, view, turns) = (
+            self.core.active()?,
+            self.displayed_view(cx)?,
+            self.core.turns(),
+        );
+        Some(crate::actions::Over {
+            tab,
+            view,
+            opened: OPENED.fetch_add(1, Ordering::Relaxed),
+            turns,
+        })
     }
 
     /// The open dialog, if it is the opening `opened`.
     pub(crate) fn dialog_opened(&mut self, opened: u64) -> Option<&mut Dialog> {
-        self.dialog.as_mut().filter(|open| open.opened() == Some(opened))
+        self.dialog
+            .as_mut()
+            .filter(|open| open.opened() == Some(opened))
     }
 
     /// Whether tab `tab` still shows `view` in front.
@@ -120,7 +138,11 @@ impl Docs {
         if own && self.core.turns() == over.turns && self.in_front(over.tab, &over.view, cx) {
             return true;
         }
-        log::warn!("doc: dialog {} of tab {} was withdrawn; it runs nothing", over.opened, over.tab);
+        log::warn!(
+            "doc: dialog {} of tab {} was withdrawn; it runs nothing",
+            over.opened,
+            over.tab
+        );
         let text = Self::text(cx, "office.error.changed", &[]);
         self.toast(text, Severity::Warning, cx);
         false
@@ -131,7 +153,11 @@ impl Docs {
         let Some((tab, view)) = self.dialog.as_ref().and_then(Dialog::over) else {
             return;
         };
-        let turned = self.dialog.as_ref().and_then(Dialog::asked).is_some_and(|over| over.turns != self.core.turns());
+        let turned = self
+            .dialog
+            .as_ref()
+            .and_then(Dialog::asked)
+            .is_some_and(|over| over.turns != self.core.turns());
         if !turned && self.in_front(tab, view, cx) {
             return;
         }
@@ -145,8 +171,11 @@ impl Docs {
         self.dialog = None;
         cx.notify();
         // Asked of one tab, never done to another.
-        let front = self.displayed_view(cx).filter(|_| self.core.active() == Some(tab));
-        let Some(view) = front.filter(|view| (1..=view.read(cx).pages().len()).contains(&page)) else {
+        let front = self
+            .displayed_view(cx)
+            .filter(|_| self.core.active() == Some(tab));
+        let Some(view) = front.filter(|view| (1..=view.read(cx).pages().len()).contains(&page))
+        else {
             log::warn!("doc: page {page} of tab {tab} no longer shows");
             let text = Self::text(cx, "office.error.changed", &[]);
             return self.toast(text, Severity::Warning, cx);
@@ -192,21 +221,34 @@ pub fn goto_dialog(
     cx: &App,
 ) -> PromptDialog {
     let invalid = Docs::text(cx, "doc.goto.invalid", &[("total", &total.to_string())]);
-    PromptDialog::new("doc-goto", Docs::text(cx, "doc.goto.title", &[]), field, dismiss)
-        .label(Docs::text(cx, "doc.goto.label", &[]))
-        .submit(Docs::text(cx, "doc.goto.go", &[]))
-        .check(move |value| parse_page(value, total).map(|_| ()).map_err(|_| invalid.clone()))
-        .on_submit(move |value, _, cx| {
-            if let Ok(page) = parse_page(value, total) {
-                this.update(cx, |docs, cx| docs.go_to_page(tab, page, cx));
-            }
-        })
+    PromptDialog::new(
+        "doc-goto",
+        Docs::text(cx, "doc.goto.title", &[]),
+        field,
+        dismiss,
+    )
+    .label(Docs::text(cx, "doc.goto.label", &[]))
+    .submit(Docs::text(cx, "doc.goto.go", &[]))
+    .check(move |value| {
+        parse_page(value, total)
+            .map(|_| ())
+            .map_err(|_| invalid.clone())
+    })
+    .on_submit(move |value, _, cx| {
+        if let Ok(page) = parse_page(value, total) {
+            this.update(cx, |docs, cx| docs.go_to_page(tab, page, cx));
+        }
+    })
 }
 
 /// Parses a 1-based page number within `1..=total`.
 pub(crate) fn parse_page(raw: &str, total: usize) -> Result<usize, ()> {
     let page = raw.trim().parse::<usize>().map_err(|_| ())?;
-    if page >= 1 && page <= total { Ok(page) } else { Err(()) }
+    if page >= 1 && page <= total {
+        Ok(page)
+    } else {
+        Err(())
+    }
 }
 
 #[cfg(test)]

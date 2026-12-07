@@ -4,7 +4,9 @@ use std::collections::HashMap;
 
 use ely_gpui_component::theme::ActiveTheme as _;
 use ely_pdf_engine::{FieldKind, Marks, NewAnnot, Shape};
-use gpui::{AnyElement, App, Context, IntoElement, Pixels, Point, Styled as _, canvas, div, point, px};
+use gpui::{
+    AnyElement, App, Context, IntoElement, Pixels, Point, Styled as _, canvas, div, point, px,
+};
 
 use crate::content::{Aim, Tool};
 use crate::layout::Placed;
@@ -19,13 +21,35 @@ const BATCH: usize = 20;
 /// What the note panel works on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Pick {
-    Annot { page: usize, id: u64 },
-    Field { page: usize, id: u64 },
-    NewNote { page: usize, at: (f32, f32) },
-    NewStamp { page: usize, at: (f32, f32) },
-    NewField { page: usize, rect: [f32; 4], kind: FieldKind },
-    Link { page: usize, index: usize },
-    NewLink { page: usize, rect: [f32; 4] },
+    Annot {
+        page: usize,
+        id: u64,
+    },
+    Field {
+        page: usize,
+        id: u64,
+    },
+    NewNote {
+        page: usize,
+        at: (f32, f32),
+    },
+    NewStamp {
+        page: usize,
+        at: (f32, f32),
+    },
+    NewField {
+        page: usize,
+        rect: [f32; 4],
+        kind: FieldKind,
+    },
+    Link {
+        page: usize,
+        index: usize,
+    },
+    NewLink {
+        page: usize,
+        rect: [f32; 4],
+    },
 }
 
 /// A shape being drawn, in page points.
@@ -63,7 +87,12 @@ pub fn line_boxes(chars: &[ely_pdf_engine::Char]) -> Vec<[f32; 4]> {
     for c in chars {
         match boxes.last_mut() {
             Some((line, b)) if *line == c.line => {
-                *b = [b[0].min(c.rect[0]), b[1].min(c.rect[1]), b[2].max(c.rect[2]), b[3].max(c.rect[3])];
+                *b = [
+                    b[0].min(c.rect[0]),
+                    b[1].min(c.rect[1]),
+                    b[2].max(c.rect[2]),
+                    b[3].max(c.rect[3]),
+                ];
             }
             _ => boxes.push((c.line, c.rect)),
         }
@@ -78,7 +107,9 @@ impl PdfView {
             return;
         }
         let wanted: Vec<usize> = (pages.into_iter())
-            .filter(|page| !self.notes.contains_key(page) && !self.unread.contains(&Unread::Notes(*page)))
+            .filter(|page| {
+                !self.notes.contains_key(page) && !self.unread.contains(&Unread::Notes(*page))
+            })
             .take(BATCH)
             .collect();
         if wanted.is_empty() {
@@ -91,7 +122,14 @@ impl PdfView {
             // Page by page: one bad page spares the rest.
             move |worker| {
                 let read = (wanted.into_iter())
-                    .map(|page| (page, worker.marks(doc, page).and_then(|marks| Ok((marks, worker.links(doc, page)?)))))
+                    .map(|page| {
+                        (
+                            page,
+                            worker
+                                .marks(doc, page)
+                                .and_then(|marks| Ok((marks, worker.links(doc, page)?))),
+                        )
+                    })
                     .collect::<Vec<_>>();
                 Ok(read)
             },
@@ -103,7 +141,10 @@ impl PdfView {
                 // No worker at all: every page asked failed.
                 let read = read.unwrap_or_else(|error| {
                     let why = error.to_string();
-                    asked.into_iter().map(|page| (page, Err(std::io::Error::other(why.clone())))).collect()
+                    asked
+                        .into_iter()
+                        .map(|page| (page, Err(std::io::Error::other(why.clone()))))
+                        .collect()
                 });
                 let mut first = None;
                 for (page, page_read) in read {
@@ -161,7 +202,10 @@ impl PdfView {
             return;
         };
         // A hand that shakes a little still clicks.
-        let moved = self.pressed.take().map(|from| f32::from((at.x - from.x).abs() + (at.y - from.y).abs()));
+        let moved = self
+            .pressed
+            .take()
+            .map(|from| f32::from((at.x - from.x).abs() + (at.y - from.y).abs()));
         let still = moved.is_some_and(|moved| moved < CLICK);
         match self.tool {
             Tool::Read if still => {
@@ -181,23 +225,45 @@ impl PdfView {
         let Some(marks) = self.notes.get(&page) else {
             return;
         };
-        let field = marks.fields.iter().rev().find(|f| inside(&f.rect, at) && !f.readonly).cloned();
-        let annot = marks.annots.iter().rev().find(|a| inside(&a.rect, at)).map(|a| a.id);
+        let field = marks
+            .fields
+            .iter()
+            .rev()
+            .find(|f| inside(&f.rect, at) && !f.readonly)
+            .cloned();
+        let annot = marks
+            .annots
+            .iter()
+            .rev()
+            .find(|a| inside(&a.rect, at))
+            .map(|a| a.id);
         self.aim = match (field, annot) {
             (Some(field), _) => match field.kind {
                 FieldKind::Checkbox | FieldKind::Radio => {
-                    let value = if field.checked && field.kind == FieldKind::Checkbox { "Off".to_string() } else { field.on };
+                    let value = if field.checked && field.kind == FieldKind::Checkbox {
+                        "Off".to_string()
+                    } else {
+                        field.on
+                    };
                     if !(field.checked && field.kind == FieldKind::Radio) {
-                        self.settled_edit("pdf.doing.fill", cx, move |worker, doc| worker.fill(doc, page, field.id, &value));
+                        self.settled_edit("pdf.doing.fill", cx, move |worker, doc| {
+                            worker.fill(doc, page, field.id, &value)
+                        });
                     }
                     None
                 }
-                FieldKind::Text | FieldKind::Choice | FieldKind::List => Some(Aim::Note(Pick::Field { page, id: field.id })),
+                FieldKind::Text | FieldKind::Choice | FieldKind::List => {
+                    Some(Aim::Note(Pick::Field { page, id: field.id }))
+                }
                 FieldKind::Signature | FieldKind::Button => None,
             },
             (None, Some(id)) => Some(Aim::Note(Pick::Annot { page, id })),
             (None, None) => {
-                let link = self.links.get(&page).and_then(|links| links.iter().rev().find(|l| inside(&l.rect, at))).cloned();
+                let link = self
+                    .links
+                    .get(&page)
+                    .and_then(|links| links.iter().rev().find(|l| inside(&l.rect, at)))
+                    .cloned();
                 if let Some(link) = link {
                     self.follow(&link, cx);
                 }
@@ -213,7 +279,9 @@ impl PdfView {
         &mut self,
         what: &'static str,
         cx: &mut Context<Self>,
-        op: impl FnOnce(&mut ely_pdf_engine::Worker, ely_pdf_engine::Doc) -> std::io::Result<String> + Send + 'static,
+        op: impl FnOnce(&mut ely_pdf_engine::Worker, ely_pdf_engine::Doc) -> std::io::Result<String>
+        + Send
+        + 'static,
     ) {
         // A queued edit may move what the press meant.
         if !self.settled() {
@@ -229,8 +297,13 @@ impl PdfView {
         let Some(selection) = self.marking else {
             return;
         };
-        let (first, last) = (selection.anchor.0.min(selection.head.0), selection.anchor.0.max(selection.head.0));
-        let missing: Vec<usize> = (first..=last).filter(|page| !self.text.contains_key(page)).collect();
+        let (first, last) = (
+            selection.anchor.0.min(selection.head.0),
+            selection.anchor.0.max(selection.head.0),
+        );
+        let missing: Vec<usize> = (first..=last)
+            .filter(|page| !self.text.contains_key(page))
+            .collect();
         if !missing.is_empty() {
             for page in missing {
                 self.page_text(page, cx);
@@ -243,7 +316,8 @@ impl PdfView {
 
     /// The picked text becomes a highlight, underline or strike.
     fn mark_selection(&mut self, selection: crate::select::Selection, cx: &mut Context<Self>) {
-        let Some(span) = selection.span(|page| self.text.get(&page).map(|chars| chars.as_slice())) else {
+        let Some(span) = selection.span(|page| self.text.get(&page).map(|chars| chars.as_slice()))
+        else {
             return;
         };
         let mut annots = Vec::new();
@@ -264,23 +338,40 @@ impl PdfView {
                 Tool::Underline => Shape::Underline(boxes),
                 _ => Shape::StrikeOut(boxes),
             };
-            annots.push(NewAnnot { page, shape, rgb: None, contents: String::new(), author: String::new() });
+            annots.push(NewAnnot {
+                page,
+                shape,
+                rgb: None,
+                contents: String::new(),
+                author: String::new(),
+            });
         }
         self.selection = None;
         self.annotate("pdf.doing.mark_text", annots, cx);
     }
 
     /// Adds `annots` signed by the account's name.
-    pub fn annotate(&mut self, what: &'static str, mut annots: Vec<NewAnnot>, cx: &mut Context<Self>) {
+    pub fn annotate(
+        &mut self,
+        what: &'static str,
+        mut annots: Vec<NewAnnot>,
+        cx: &mut Context<Self>,
+    ) {
         if annots.is_empty() {
             return;
         }
         let author = ely_ui::settings::current(cx).author.clone();
-        self.edit_at(what, move |worker, doc| {
-            let name = ely_platform::user::named(&author)?;
-            annots.iter_mut().for_each(|annot| annot.author = name.clone());
-            worker.annotate(doc, &annots)
-        }, cx);
+        self.edit_at(
+            what,
+            move |worker, doc| {
+                let name = ely_platform::user::named(&author)?;
+                annots
+                    .iter_mut()
+                    .for_each(|annot| annot.author = name.clone());
+                worker.annotate(doc, &annots)
+            },
+            cx,
+        );
     }
 
     /// A press with a drawing or form tool.
@@ -290,20 +381,41 @@ impl PdfView {
         };
         self.held = self.aim;
         self.grip(page);
-        let hit = self.notes.get(&page).and_then(|marks| marks.fields.iter().rev().find(|f| inside(&f.rect, point)));
+        let hit = self
+            .notes
+            .get(&page)
+            .and_then(|marks| marks.fields.iter().rev().find(|f| inside(&f.rect, point)));
         (self.aim, self.sketch) = match (self.tool, hit) {
             (Tool::Note, _) => (Some(Aim::Note(Pick::NewNote { page, at: point })), None),
             (Tool::Stamp, _) => (Some(Aim::Note(Pick::NewStamp { page, at: point })), None),
-            (Tool::Field(_), Some(field)) => (Some(Aim::Note(Pick::Field { page, id: field.id })), None),
+            (Tool::Field(_), Some(field)) => {
+                (Some(Aim::Note(Pick::Field { page, id: field.id })), None)
+            }
             (Tool::Sign, Some(field)) if field.kind == FieldKind::Signature => {
                 let object = u32::try_from(field.id).ok();
-                self.sign_at = Some(crate::sign::SignAt { page, object, rect: field.rect, version: self.version });
+                self.sign_at = Some(crate::sign::SignAt {
+                    page,
+                    object,
+                    rect: field.rect,
+                    version: self.version,
+                });
                 (None, None)
             }
-            (Tool::Link, _) if let Some(index) = self.links.get(&page).and_then(|l| l.iter().rposition(|l| inside(&l.rect, point))) => {
+            (Tool::Link, _)
+                if let Some(index) = self
+                    .links
+                    .get(&page)
+                    .and_then(|l| l.iter().rposition(|l| inside(&l.rect, point))) =>
+            {
                 (Some(Aim::Note(Pick::Link { page, index })), None)
             }
-            _ => (None, Some(Sketch { page, points: vec![point] })),
+            _ => (
+                None,
+                Some(Sketch {
+                    page,
+                    points: vec![point],
+                }),
+            ),
         };
         self.open_note_panel(cx);
         cx.notify();
@@ -341,16 +453,34 @@ impl PdfView {
             Tool::Ink if sketch.points.len() > 1 => Shape::Ink(vec![sketch.points]),
             Tool::RedactArea => {
                 let click = small.then_some(first);
-                return self.mark_regions(page, if small { Vec::new() } else { vec![rect] }, click, cx);
+                return self.mark_regions(
+                    page,
+                    if small { Vec::new() } else { vec![rect] },
+                    click,
+                    cx,
+                );
             }
             Tool::PlaceSignature => return self.place_stamp(page, rect, small, cx),
             Tool::Sign => {
-                let rect = if small { [first.0, first.1, first.0 + 200.0, first.1 + 60.0] } else { rect };
-                self.sign_at = Some(crate::sign::SignAt { page, object: None, rect, version: self.version });
+                let rect = if small {
+                    [first.0, first.1, first.0 + 200.0, first.1 + 60.0]
+                } else {
+                    rect
+                };
+                self.sign_at = Some(crate::sign::SignAt {
+                    page,
+                    object: None,
+                    rect,
+                    version: self.version,
+                });
                 return cx.notify();
             }
             Tool::Link => {
-                let rect = if small { [first.0, first.1, first.0 + 120.0, first.1 + 20.0] } else { rect };
+                let rect = if small {
+                    [first.0, first.1, first.0 + 120.0, first.1 + 20.0]
+                } else {
+                    rect
+                };
                 self.aim = Some(Aim::Note(Pick::NewLink { page, rect }));
                 self.open_note_panel(cx);
                 return cx.notify();
@@ -358,7 +488,9 @@ impl PdfView {
             Tool::Field(kind) => {
                 let rect = match (small, kind) {
                     (false, _) => rect,
-                    (true, FieldKind::Checkbox | FieldKind::Radio) => [first.0, first.1, first.0 + 14.0, first.1 + 14.0],
+                    (true, FieldKind::Checkbox | FieldKind::Radio) => {
+                        [first.0, first.1, first.0 + 14.0, first.1 + 14.0]
+                    }
                     (true, _) => [first.0, first.1, first.0 + 150.0, first.1 + 20.0],
                 };
                 self.aim = Some(Aim::Note(Pick::NewField { page, rect, kind }));
@@ -367,7 +499,13 @@ impl PdfView {
             }
             _ => return cx.notify(),
         };
-        let annot = NewAnnot { page, shape, rgb: None, contents: String::new(), author: String::new() };
+        let annot = NewAnnot {
+            page,
+            shape,
+            rgb: None,
+            contents: String::new(),
+            author: String::new(),
+        };
         self.annotate("pdf.doing.draw", vec![annot], cx);
     }
 
@@ -377,28 +515,53 @@ impl PdfView {
         let size = self.sizes[place.page];
         let outline = |rect: [f32; 4]| {
             let (x, y, w, h) = rect_on(rect, size, self.rotate, scale);
-            div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).border_1().border_color(color)
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(w))
+                .h(px(h))
+                .border_1()
+                .border_color(color)
         };
         let mut marks = Vec::new();
-        let aimed = match self.aim {
-            Some(Aim::Note(Pick::Annot { page, id })) if page == place.page => {
-                self.notes.get(&page).and_then(|m| m.annots.iter().find(|a| a.id == id)).map(|a| a.rect)
-            }
-            Some(Aim::Note(Pick::Field { page, id })) if page == place.page => {
-                self.notes.get(&page).and_then(|m| m.fields.iter().find(|f| f.id == id)).map(|f| f.rect)
-            }
-            Some(Aim::Note(Pick::NewField { page, rect, .. } | Pick::NewLink { page, rect })) if page == place.page => Some(rect),
-            Some(Aim::Note(Pick::Link { page, index })) if page == place.page => {
-                self.links.get(&page).and_then(|links| links.get(index)).map(|l| l.rect)
-            }
-            _ => None,
-        };
+        let aimed =
+            match self.aim {
+                Some(Aim::Note(Pick::Annot { page, id })) if page == place.page => self
+                    .notes
+                    .get(&page)
+                    .and_then(|m| m.annots.iter().find(|a| a.id == id))
+                    .map(|a| a.rect),
+                Some(Aim::Note(Pick::Field { page, id })) if page == place.page => self
+                    .notes
+                    .get(&page)
+                    .and_then(|m| m.fields.iter().find(|f| f.id == id))
+                    .map(|f| f.rect),
+                Some(Aim::Note(
+                    Pick::NewField { page, rect, .. } | Pick::NewLink { page, rect },
+                )) if page == place.page => Some(rect),
+                Some(Aim::Note(Pick::Link { page, index })) if page == place.page => self
+                    .links
+                    .get(&page)
+                    .and_then(|links| links.get(index))
+                    .map(|l| l.rect),
+                _ => None,
+            };
         marks.extend(aimed.map(|rect| outline(rect).into_any_element()));
-        let Some(sketch) = self.sketch.as_ref().filter(|sketch| sketch.page == place.page) else {
+        let Some(sketch) = self
+            .sketch
+            .as_ref()
+            .filter(|sketch| sketch.page == place.page)
+        else {
             return marks;
         };
         match self.tool {
-            Tool::Square | Tool::Field(_) | Tool::Link | Tool::RedactArea | Tool::Sign | Tool::PlaceSignature => marks.push(outline(sketch.rect()).into_any_element()),
+            Tool::Square
+            | Tool::Field(_)
+            | Tool::Link
+            | Tool::RedactArea
+            | Tool::Sign
+            | Tool::PlaceSignature => marks.push(outline(sketch.rect()).into_any_element()),
             Tool::Circle => marks.push(outline(sketch.rect()).rounded_full().into_any_element()),
             _ => {
                 let points: Vec<Point<Pixels>> = (sketch.points.iter())
@@ -420,7 +583,11 @@ fn stroke(points: Vec<Point<Pixels>>, color: gpui::Hsla) -> impl IntoElement {
             let mut path = gpui::PathBuilder::stroke(px(2.0));
             for (at, p) in points.iter().enumerate() {
                 let p = bounds.origin + *p;
-                if at == 0 { path.move_to(p) } else { path.line_to(p) }
+                if at == 0 {
+                    path.move_to(p)
+                } else {
+                    path.line_to(p)
+                }
             }
             match path.build() {
                 Ok(path) => window.paint_path(path, color),
@@ -441,10 +608,23 @@ mod tests {
 
     #[test]
     fn picked_text_marks_one_box_a_line_and_boxes_stay_on_the_page() {
-        let c = |line, x: f32, y: f32| Char { line, c: 'a', rect: [x, y, x + 10.0, y + 12.0] };
+        let c = |line, x: f32, y: f32| Char {
+            line,
+            c: 'a',
+            rect: [x, y, x + 10.0, y + 12.0],
+        };
         let chars = [c(0, 0.0, 0.0), c(0, 10.0, 1.0), c(1, 0.0, 20.0)];
-        assert_eq!(line_boxes(&chars), [[0.0, 0.0, 20.0, 13.0], [0.0, 20.0, 10.0, 32.0]]);
-        assert_eq!(around((5.0, 5.0), (20.0, 10.0), (100.0, 100.0)), [0.0, 0.0, 20.0, 10.0]);
-        assert_eq!(around((50.0, 50.0), (20.0, 10.0), (100.0, 100.0)), [40.0, 45.0, 60.0, 55.0]);
+        assert_eq!(
+            line_boxes(&chars),
+            [[0.0, 0.0, 20.0, 13.0], [0.0, 20.0, 10.0, 32.0]]
+        );
+        assert_eq!(
+            around((5.0, 5.0), (20.0, 10.0), (100.0, 100.0)),
+            [0.0, 0.0, 20.0, 10.0]
+        );
+        assert_eq!(
+            around((50.0, 50.0), (20.0, 10.0), (100.0, 100.0)),
+            [40.0, 45.0, 60.0, 55.0]
+        );
     }
 }

@@ -22,18 +22,27 @@ pub(super) fn descendants(root: u32, born: u64, all: &[Listed]) -> (Vec<(u32, bo
             if found.iter().any(|&(seen, ..)| seen == listed.pid) || unread.contains(&listed.pid) {
                 continue;
             }
-            let Some(&(_, _, parent)) = found.iter().find(|&&(seen, ..)| seen == listed.parent) else {
+            let Some(&(_, _, parent)) = found.iter().find(|&&(seen, ..)| seen == listed.parent)
+            else {
                 continue;
             };
             match (listed.created, parent) {
-                (Some(child), Some(parent)) if child >= parent => found.push((listed.pid, listed.host, Some(child))),
+                (Some(child), Some(parent)) if child >= parent => {
+                    found.push((listed.pid, listed.host, Some(child)))
+                }
                 // Older than its parent: a reused id.
                 (Some(_), Some(_)) => {}
                 _ => unread.push(listed.pid),
             }
         }
         if found.len() == before {
-            return (found.into_iter().map(|(pid, host, _)| (pid, host)).collect(), unread);
+            return (
+                found
+                    .into_iter()
+                    .map(|(pid, host, _)| (pid, host))
+                    .collect(),
+                unread,
+            );
         }
     }
 }
@@ -43,7 +52,12 @@ mod tests {
     use super::{Listed, descendants};
 
     fn listed(pid: u32, parent: u32, created: Option<u64>) -> Listed {
-        Listed { pid, parent, created, host: false }
+        Listed {
+            pid,
+            parent,
+            created,
+            host: false,
+        }
     }
 
     fn pids(found: &[(u32, bool)]) -> Vec<u32> {
@@ -61,7 +75,12 @@ mod tests {
             listed(4000, 6128, Some(100)),
             listed(5100, 5000, Some(1_200)),
             listed(5000, 6128, Some(1_100)),
-            Listed { pid: 5001, parent: 6128, created: Some(1_000), host: true },
+            Listed {
+                pid: 5001,
+                parent: 6128,
+                created: Some(1_000),
+                host: true,
+            },
             listed(6128, 900, Some(1_000)),
         ]
     }
@@ -70,7 +89,10 @@ mod tests {
     fn git_given_explorer_s_stale_parent_id_never_takes_explorer() {
         let (found, unread) = descendants(6128, 1_000, &incident());
         assert_eq!(pids(&found), [5000, 5001, 5100, 6128]);
-        assert!(found.contains(&(5001, true)), "the console host is marked: {found:?}");
+        assert!(
+            found.contains(&(5001, true)),
+            "the console host is marked: {found:?}"
+        );
         assert!(unread.is_empty(), "{unread:?}");
     }
 
@@ -93,7 +115,10 @@ mod tests {
     #[test]
     fn git_gone_from_the_listing_still_judges_its_helpers() {
         // Git exited first; its time came through its handle.
-        let all: Vec<Listed> = incident().into_iter().filter(|listed| listed.pid != 6128).collect();
+        let all: Vec<Listed> = incident()
+            .into_iter()
+            .filter(|listed| listed.pid != 6128)
+            .collect();
         let (found, unread) = descendants(6128, 1_000, &all);
         assert_eq!(pids(&found), [5000, 5001, 5100, 6128]);
         assert!(unread.is_empty(), "{unread:?}");

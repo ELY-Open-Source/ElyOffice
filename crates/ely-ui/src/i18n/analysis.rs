@@ -29,7 +29,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.pivot.delete", "Delete Pivot Table"),
     ("table.pivot.dest", "Destination"),
     ("table.pivot.dest_hint", "New sheet, or a cell like E1"),
-    ("table.pivot.dest_taken", "Ely won’t overwrite a pivot table. Choose an empty cell or leave blank for a new sheet."),
+    (
+        "table.pivot.dest_taken",
+        "Ely won’t overwrite a pivot table. Choose an empty cell or leave blank for a new sheet.",
+    ),
     ("table.pivot.add_value", "Add Value Field…"),
     ("table.pivot.field_up", "Move Up"),
     ("table.pivot.field_down", "Move Down"),
@@ -75,7 +78,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.pivot.delete", "删除数据透视表"),
     ("table.pivot.dest", "目标位置"),
     ("table.pivot.dest_hint", "新建工作表，或单元格如 E1"),
-    ("table.pivot.dest_taken", "Ely 不会覆盖现有数据透视表。请选择空单元格，或留空以新建工作表。"),
+    (
+        "table.pivot.dest_taken",
+        "Ely 不会覆盖现有数据透视表。请选择空单元格，或留空以新建工作表。",
+    ),
     ("table.pivot.add_value", "添加值字段…"),
     ("table.pivot.field_up", "上移"),
     ("table.pivot.field_down", "下移"),

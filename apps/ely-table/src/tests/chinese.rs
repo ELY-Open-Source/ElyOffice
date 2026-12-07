@@ -18,7 +18,11 @@ use super::*;
 struct Shown(Entity<Book>);
 
 impl gpui::Render for Shown {
-    fn render(&mut self, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
         let dialog = self.0.update(cx, |book, cx| book.dialog_element(cx));
         gpui::div().size_full().children(dialog)
@@ -42,8 +46,16 @@ fn sort_and_filter_speak_chinese() {
     open(&mut cx, &book);
     run(&mut cx, &book, "cell.goto", &["A1"]);
     for (asked_for, is, title) in [
-        (crate::data::Asked::Sort, (|dialog: &Dialog| matches!(dialog, Dialog::Sort { .. })) as fn(&Dialog) -> bool, "table.data.sort_title"),
-        (crate::data::Asked::Filter, |dialog: &Dialog| matches!(dialog, Dialog::Filter { .. }), "table.data.filter_title"),
+        (
+            crate::data::Asked::Sort,
+            (|dialog: &Dialog| matches!(dialog, Dialog::Sort { .. })) as fn(&Dialog) -> bool,
+            "table.data.sort_title",
+        ),
+        (
+            crate::data::Asked::Filter,
+            |dialog: &Dialog| matches!(dialog, Dialog::Filter { .. }),
+            "table.data.filter_title",
+        ),
     ] {
         update(&mut cx, &book, |book, cx| book.ask_data(asked_for, cx));
         asked(&cx, &book, is);
@@ -66,6 +78,10 @@ fn sort_and_filter_speak_chinese() {
         assert!(laid.saw(&title), "{asked_for:?} drew {title}");
         // The sheet's own headers are its content.
         assert!(laid.saw("Name"), "{asked_for:?} drew its columns");
-        assert_eq!(laid.english(&["Name", "Qty", "City"]), Default::default(), "{asked_for:?}");
+        assert_eq!(
+            laid.english(&["Name", "Qty", "City"]),
+            Default::default(),
+            "{asked_for:?}"
+        );
     }
 }

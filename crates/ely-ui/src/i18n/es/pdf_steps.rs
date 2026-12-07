@@ -26,7 +26,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("pdf.doing.change_link", "cambiar un enlace"),
     ("pdf.doing.change_marks", "cambiar los marcadores"),
     ("pdf.doing.change_annot", "cambiar una anotación"),
-    ("pdf.doing.colour_annot", "cambiar el color de una anotación"),
+    (
+        "pdf.doing.colour_annot",
+        "cambiar el color de una anotación",
+    ),
     ("pdf.doing.crop", "recortar las páginas"),
     ("pdf.doing.delete_mark", "eliminar un marcador"),
     ("pdf.doing.delete_field", "eliminar un campo"),
@@ -36,7 +39,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("pdf.doing.draw", "dibujar a mano alzada"),
     ("pdf.doing.fill", "rellenar un campo"),
     ("pdf.doing.insert_page", "insertar una página en blanco"),
-    ("pdf.doing.insert_pages", "insertar páginas desde un archivo"),
+    (
+        "pdf.doing.insert_pages",
+        "insertar páginas desde un archivo",
+    ),
     ("pdf.doing.mark_text", "marcar el texto"),
     ("pdf.doing.move_object", "mover un objeto"),
     ("pdf.doing.scale_object", "escalar un objeto"),
@@ -55,6 +61,9 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("pdf.doing.print", "imprimir"),
     ("pdf.doing.ocr", "reconocer el texto"),
     ("pdf.doing.read_properties", "leer las propiedades"),
-    ("pdf.doing.unlock", "desbloquear con la contraseña de propietario"),
+    (
+        "pdf.doing.unlock",
+        "desbloquear con la contraseña de propietario",
+    ),
     ("pdf.doing.clean_scan", "comprobar qué se puede limpiar"),
 ];

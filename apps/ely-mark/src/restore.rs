@@ -277,7 +277,8 @@ impl Desk {
         let task = cx.background_spawn(async move { turns.write(turn, || save(&file, &json)) });
         cx.spawn(async move |desk, cx| {
             if let Some(wrote) = task.await {
-                desk.update(cx, |desk, cx| desk.session_written(wrote, cx)).ok();
+                desk.update(cx, |desk, cx| desk.session_written(wrote, cx))
+                    .ok();
             }
         })
         .detach();
@@ -328,7 +329,11 @@ impl Desk {
         }
         // Closed or discarded tabs' points go (§6.2).
         let waiting = self.keeping.waiting.iter().map(|waiting| &waiting.kept);
-        let live = kept.iter().chain(waiting).map(|kept| kept.slot.clone()).collect();
+        let live = kept
+            .iter()
+            .chain(waiting)
+            .map(|kept| kept.slot.clone())
+            .collect();
         (live, kept)
     }
 

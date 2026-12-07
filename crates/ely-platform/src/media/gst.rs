@@ -97,7 +97,13 @@ fn open(name: &str) -> Result<*mut c_void, String> {
     let handle = unsafe { libc::dlopen(c.as_ptr(), libc::RTLD_NOW | libc::RTLD_GLOBAL) };
     if handle.is_null() {
         let raw = unsafe { libc::dlerror() };
-        let why = if raw.is_null() { "not found".into() } else { unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned() };
+        let why = if raw.is_null() {
+            "not found".into()
+        } else {
+            unsafe { CStr::from_ptr(raw) }
+                .to_string_lossy()
+                .into_owned()
+        };
         return Err(format!("GStreamer is not installed: {why}"));
     }
     Ok(handle)
@@ -161,7 +167,9 @@ impl Api {
         if error.is_null() {
             return "GStreamer gave no reason".into();
         }
-        let text = unsafe { CStr::from_ptr((*error).message) }.to_string_lossy().into_owned();
+        let text = unsafe { CStr::from_ptr((*error).message) }
+            .to_string_lossy()
+            .into_owned();
         unsafe { (self.error_free)(error) };
         text
     }
@@ -206,12 +214,37 @@ impl Player {
             }
             let caps = (api.caps_from_string)(name("video/x-raw,format=BGRA").as_ptr());
             // The newest picture only; older ones drop.
-            (api.set)(sink, name("caps").as_ptr(), caps, name("max-buffers").as_ptr(), 1 as c_uint, name("drop").as_ptr(), 1 as Gboolean, std::ptr::null::<c_char>());
+            (api.set)(
+                sink,
+                name("caps").as_ptr(),
+                caps,
+                name("max-buffers").as_ptr(),
+                1 as c_uint,
+                name("drop").as_ptr(),
+                1 as Gboolean,
+                std::ptr::null::<c_char>(),
+            );
             (api.unref_mini)(caps);
-            (api.set)(playbin, name("uri").as_ptr(), uri, name("video-sink").as_ptr(), sink, std::ptr::null::<c_char>());
+            (api.set)(
+                playbin,
+                name("uri").as_ptr(),
+                uri,
+                name("video-sink").as_ptr(),
+                sink,
+                std::ptr::null::<c_char>(),
+            );
             (api.free)(uri.cast());
             let bus = (api.get_bus)(playbin);
-            let player = Player { api, playbin, sink, bus, wanted: Cell::new(false), ended: Cell::new(false), latest: Cell::new(std::ptr::null_mut()), failed: Default::default() };
+            let player = Player {
+                api,
+                playbin,
+                sink,
+                bus,
+                wanted: Cell::new(false),
+                ended: Cell::new(false),
+                latest: Cell::new(std::ptr::null_mut()),
+                failed: Default::default(),
+            };
             if (api.set_state)(playbin, STATE_PAUSED) == CHANGE_FAILURE {
                 player.read_bus();
                 if player.failed.borrow().is_none() {
@@ -225,7 +258,9 @@ impl Player {
     /// Takes errors, missing plugins and end of stream.
     fn read_bus(&self) {
         loop {
-            let message = unsafe { (self.api.pop_filtered)(self.bus, MESSAGE_EOS | MESSAGE_ERROR | MESSAGE_ELEMENT) };
+            let message = unsafe {
+                (self.api.pop_filtered)(self.bus, MESSAGE_EOS | MESSAGE_ERROR | MESSAGE_ELEMENT)
+            };
             if message.is_null() {
                 return;
             }
@@ -233,10 +268,14 @@ impl Player {
             if kind == MESSAGE_ELEMENT {
                 if unsafe { (self.api.is_missing)(message) } != 0 {
                     let raw = unsafe { (self.api.missing_text)(message) };
-                    let what = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
+                    let what = unsafe { CStr::from_ptr(raw) }
+                        .to_string_lossy()
+                        .into_owned();
                     unsafe { (self.api.free)(raw.cast()) };
                     log::warn!("media: GStreamer lacks a plugin: {what}");
-                    self.failed.borrow_mut().get_or_insert(format!("GStreamer lacks a plugin: {what}"));
+                    self.failed
+                        .borrow_mut()
+                        .get_or_insert(format!("GStreamer lacks a plugin: {what}"));
                 }
             } else if kind == MESSAGE_ERROR {
                 let (mut error, mut debug) = (std::ptr::null_mut(), std::ptr::null_mut());
@@ -269,17 +308,28 @@ impl Player {
             return State::Loading;
         }
         let mut nanos = 0;
-        let seconds = match unsafe { (self.api.query_duration)(self.playbin, FORMAT_TIME, &mut nanos) } {
-            0 => 0.0,
-            _ => nanos as f64 / 1e9,
-        };
-        State::Ready { seconds, video: self.size() }
+        let seconds =
+            match unsafe { (self.api.query_duration)(self.playbin, FORMAT_TIME, &mut nanos) } {
+                0 => 0.0,
+                _ => nanos as f64 / 1e9,
+            };
+        State::Ready {
+            seconds,
+            video: self.size(),
+        }
     }
 
     /// The negotiated picture size; none for sound.
     fn size(&self) -> Option<(u32, u32)> {
         let mut videos: c_int = 0;
-        unsafe { (self.api.get)(self.playbin, name("n-video").as_ptr(), &mut videos, std::ptr::null::<c_char>()) };
+        unsafe {
+            (self.api.get)(
+                self.playbin,
+                name("n-video").as_ptr(),
+                &mut videos,
+                std::ptr::null::<c_char>(),
+            )
+        };
         if videos == 0 {
             return None;
         }
@@ -350,7 +400,15 @@ impl Player {
 
     pub fn seek(&self, to: f64) {
         self.ended.set(false);
-        if unsafe { (self.api.seek_simple)(self.playbin, FORMAT_TIME, SEEK_FLUSH_ACCURATE, (to * 1e9) as i64) } == 0 {
+        if unsafe {
+            (self.api.seek_simple)(
+                self.playbin,
+                FORMAT_TIME,
+                SEEK_FLUSH_ACCURATE,
+                (to * 1e9) as i64,
+            )
+        } == 0
+        {
             log::warn!("media: GStreamer refused a seek to {to}");
         }
     }
@@ -363,21 +421,29 @@ impl Player {
         }
         let frame = unsafe { self.copy(sample) };
         unsafe { (self.api.unref_mini)(sample) };
-        frame.inspect_err(|error| log::warn!("media: a picture did not copy out: {error}")).ok()
+        frame
+            .inspect_err(|error| log::warn!("media: a picture did not copy out: {error}"))
+            .ok()
     }
 
     unsafe fn copy(&self, sample: Object) -> Result<Frame, String> {
-        let (width, height) = unsafe { self.caps_size((self.api.sample_caps)(sample)) }.ok_or("a picture without a size")?;
+        let (width, height) = unsafe { self.caps_size((self.api.sample_caps)(sample)) }
+            .ok_or("a picture without a size")?;
         let buffer = unsafe { (self.api.sample_buffer)(sample) };
         let mut info: MapInfo = unsafe { std::mem::zeroed() };
         if unsafe { (self.api.map)(buffer, &mut info, MAP_READ) } == 0 {
             return Err("the picture would not map".into());
         }
         let want = width as usize * height as usize * 4;
-        let copied = (info.size >= want).then(|| unsafe { std::slice::from_raw_parts(info.data, want) }.to_vec());
+        let copied = (info.size >= want)
+            .then(|| unsafe { std::slice::from_raw_parts(info.data, want) }.to_vec());
         unsafe { (self.api.unmap)(buffer, &mut info) };
-        let bgra = copied.ok_or_else(|| format!("{} bytes for a {width}x{height} picture", info.size))?;
-        Ok(Frame { size: (width, height), bgra })
+        let bgra =
+            copied.ok_or_else(|| format!("{} bytes for a {width}x{height} picture", info.size))?;
+        Ok(Frame {
+            size: (width, height),
+            bgra,
+        })
     }
 }
 

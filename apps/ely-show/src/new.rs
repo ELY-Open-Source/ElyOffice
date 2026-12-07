@@ -47,7 +47,10 @@ impl Deck {
         if let Some(blank) = self.blank.clone() {
             return self.new_from_file(&blank, cx);
         }
-        let (worker, path) = (self.core.worker.clone(), self.core.work().join("blank.fodp"));
+        let (worker, path) = (
+            self.core.worker.clone(),
+            self.core.work().join("blank.fodp"),
+        );
         let writing = path.clone();
         cx.spawn(async move |this, cx| {
             let written = cx
@@ -130,7 +133,9 @@ impl Deck {
     /// Reads the bundled templates for the start panel.
     pub(crate) fn find_templates(cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let found = cx.background_spawn(async { ely_lok::templates("presnt") }).await;
+            let found = cx
+                .background_spawn(async { ely_lok::templates("presnt") })
+                .await;
             this.update(cx, |deck, cx| match found {
                 Ok(templates) => {
                     deck.bundled_templates = templates;
@@ -166,7 +171,8 @@ impl Deck {
                 icon: IconName::Monitor,
                 primary: false,
                 run: Box::new(move |_, cx| {
-                    this.update(cx, |deck, cx| deck.new_from_file(&path, cx)).ok();
+                    this.update(cx, |deck, cx| deck.new_from_file(&path, cx))
+                        .ok();
                 }),
             });
         }

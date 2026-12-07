@@ -49,7 +49,8 @@ impl Show {
                     show.asking.remove(&part);
                     match read {
                         Ok(layers) if show.wanted().contains(&part) => {
-                            if let Some(old) = show.layers.insert(part, Arc::new(pictures(layers))) {
+                            if let Some(old) = show.layers.insert(part, Arc::new(pictures(layers)))
+                            {
                                 show.gone.push(old);
                             }
                             if show.part() == Some(part) {
@@ -69,8 +70,14 @@ impl Show {
 
     /// Ends the show and says why in the deck.
     pub(super) fn fail(&mut self, part: usize, error: &std::io::Error, cx: &mut Context<Self>) {
-        log::error!("show: the layers of slide {part}: {}", ely_lok::logged(error));
-        let (deck, why) = (self.deck.clone(), format!("the layers of slide {part}: {error}"));
+        log::error!(
+            "show: the layers of slide {part}: {}",
+            ely_lok::logged(error)
+        );
+        let (deck, why) = (
+            self.deck.clone(),
+            format!("the layers of slide {part}: {error}"),
+        );
         self.close(cx);
         cx.defer(move |cx| {
             if let Some(deck) = deck.upgrade() {
@@ -84,7 +91,10 @@ impl Show {
     /// Frees, in window `which`, layers nothing draws any more.
     pub(super) fn free(&mut self, which: usize, window: &mut gpui::Window) {
         // A stack the leaving slide still holds waits.
-        let (free, held): (Vec<_>, Vec<_>) = self.gone.drain(..).partition(|stack| Arc::strong_count(stack) == 1);
+        let (free, held): (Vec<_>, Vec<_>) = self
+            .gone
+            .drain(..)
+            .partition(|stack| Arc::strong_count(stack) == 1);
         self.gone = held;
         for stack in free {
             for (_, image) in stack.iter() {

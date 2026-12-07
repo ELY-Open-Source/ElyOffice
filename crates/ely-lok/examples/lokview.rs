@@ -20,31 +20,38 @@ const TEXT_LEFT: i32 = 1420;
 const PAST_END: i32 = 8000;
 
 fn main() {
-    ely_ui::run(AppId::Doc, |_, _| {}, |app, window, cx| {
-        ely_lok::init(cx);
-        let install =
-            PathBuf::from(std::env::var("ELY_LOK_DIR").expect("ELY_LOK_DIR names the LOK build"));
-        let dir = tempfile::tempdir().expect("a temp dir").keep();
-        let mut worker = Worker::spawn(&install, &dir.join("profile")).expect("the worker spawns");
-        let source = dir.join("probe.fodt");
-        std::fs::write(&source, FODT).expect("the fodt writes");
-        let doc = worker
-            .load(&format!("file://{}", source.display()))
-            .expect("the document loads");
-        let feed = (worker.feed(), worker.waiter());
-        let worker = Arc::new(Mutex::new(worker));
-        let laid = ely_lok::layout(&mut worker.lock().expect("the worker lock"), &doc)
-            .expect("the layout reads");
-        let view = LokView::open(Arc::clone(&worker), doc.clone(), laid, feed, cx);
-        let probe = Probe {
-            view: view.clone(),
-            worker,
-            doc,
-            dir,
-        };
-        window.on_next_frame(move |window, cx| probe.step(0, 0, window, cx));
-        ely_ui::root(app, Some(view.into()), window, cx)
-    }, None);
+    ely_ui::run(
+        AppId::Doc,
+        |_, _| {},
+        |app, window, cx| {
+            ely_lok::init(cx);
+            let install = PathBuf::from(
+                std::env::var("ELY_LOK_DIR").expect("ELY_LOK_DIR names the LOK build"),
+            );
+            let dir = tempfile::tempdir().expect("a temp dir").keep();
+            let mut worker =
+                Worker::spawn(&install, &dir.join("profile")).expect("the worker spawns");
+            let source = dir.join("probe.fodt");
+            std::fs::write(&source, FODT).expect("the fodt writes");
+            let doc = worker
+                .load(&format!("file://{}", source.display()))
+                .expect("the document loads");
+            let feed = (worker.feed(), worker.waiter());
+            let worker = Arc::new(Mutex::new(worker));
+            let laid = ely_lok::layout(&mut worker.lock().expect("the worker lock"), &doc)
+                .expect("the layout reads");
+            let view = LokView::open(Arc::clone(&worker), doc.clone(), laid, feed, cx);
+            let probe = Probe {
+                view: view.clone(),
+                worker,
+                doc,
+                dir,
+            };
+            window.on_next_frame(move |window, cx| probe.step(0, 0, window, cx));
+            ely_ui::root(app, Some(view.into()), window, cx)
+        },
+        None,
+    );
 }
 
 const FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>

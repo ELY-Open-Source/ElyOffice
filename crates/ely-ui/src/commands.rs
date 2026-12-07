@@ -6,7 +6,8 @@ use ely_platform::{
 use std::rc::Rc;
 
 use gpui::{
-    Action, App, Global, KeyBinding, Menu, MenuItem, OwnedMenu, OwnedMenuItem, SharedString, Window, actions,
+    Action, App, Global, KeyBinding, Menu, MenuItem, OwnedMenu, OwnedMenuItem, SharedString,
+    Window, actions,
 };
 
 use crate::i18n;
@@ -34,7 +35,16 @@ actions!(
 
 actions!(
     apps,
-    [OpenElyDoc, OpenElyTable, OpenElyShow, OpenElyPdf, OpenElyMail, OpenElyTree, OpenElyMark, OpenElyAgent]
+    [
+        OpenElyDoc,
+        OpenElyTable,
+        OpenElyShow,
+        OpenElyPdf,
+        OpenElyMail,
+        OpenElyTree,
+        OpenElyMark,
+        OpenElyAgent
+    ]
 );
 
 actions!(
@@ -69,7 +79,10 @@ pub fn bind_quit(cx: &mut App) {
 
 /// Quits through the main window's route, if one is set.
 pub fn quit(cx: &mut App) {
-    match cx.try_global::<QuitRoute>().map(|route| Rc::clone(&route.0)) {
+    match cx
+        .try_global::<QuitRoute>()
+        .map(|route| Rc::clone(&route.0))
+    {
         Some(route) => route(cx),
         None => crate::draining::quit(cx),
     }
@@ -176,7 +189,9 @@ pub fn menus(
     cx: &App,
 ) -> Vec<Menu> {
     let windows = crate::windows::allowed(cx).then_some(&NEW_WINDOW);
-    let file = file.iter().flat_map(|command| std::iter::once(*command).chain(windows.filter(|_| command.id == NEW.id)));
+    let file = file.iter().flat_map(|command| {
+        std::iter::once(*command).chain(windows.filter(|_| command.id == NEW.id))
+    });
     let items = file.map(|command| {
         let off = blocked(command.id, document, cx).is_some();
         MenuItem::Action {
@@ -201,17 +216,28 @@ pub fn menus(
         .collect();
     let mut first = Vec::new();
     if !others.is_empty() {
-        first.push(MenuItem::submenu(Menu::new(i18n::text(cx, "menu.app.switch", &[])).items(others)));
+        first.push(MenuItem::submenu(
+            Menu::new(i18n::text(cx, "menu.app.switch", &[])).items(others),
+        ));
         first.push(MenuItem::separator());
     }
     first.push(theme_menu(cx));
-    first.push(MenuItem::action(i18n::text(cx, "menu.app.settings", &[]), OpenSettings));
+    first.push(MenuItem::action(
+        i18n::text(cx, "menu.app.settings", &[]),
+        OpenSettings,
+    ));
     // Only an installed app can update itself.
     if crate::updates::updater(cx).is_some() {
-        first.push(MenuItem::action(i18n::text(cx, "menu.app.updates", &[]), CheckForUpdates));
+        first.push(MenuItem::action(
+            i18n::text(cx, "menu.app.updates", &[]),
+            CheckForUpdates,
+        ));
     }
     first.push(MenuItem::separator());
-    first.push(MenuItem::action(i18n::text(cx, "menu.app.quit", &[("app", app.name())]), Quit));
+    first.push(MenuItem::action(
+        i18n::text(cx, "menu.app.quit", &[("app", app.name())]),
+        Quit,
+    ));
     let mut menus = vec![
         Menu::new(app.name()).items(first),
         Menu::new(i18n::text(cx, "menu.file", &[])).items(items.collect::<Vec<_>>()),
@@ -310,13 +336,17 @@ fn theme_menu(cx: &App) -> MenuItem {
         })
         .collect();
     items.push(MenuItem::separator());
-    items.extend(Appearance::ALL.into_iter().map(|(mode, key)| MenuItem::Action {
-        name: i18n::text(cx, &format!("settings.appearance.{key}"), &[]),
-        action: appearance_action(mode),
-        os_action: None,
-        checked: mode == appearance,
-        disabled: fixed_mode,
-    }));
+    items.extend(
+        Appearance::ALL
+            .into_iter()
+            .map(|(mode, key)| MenuItem::Action {
+                name: i18n::text(cx, &format!("settings.appearance.{key}"), &[]),
+                action: appearance_action(mode),
+                os_action: None,
+                checked: mode == appearance,
+                disabled: fixed_mode,
+            }),
+    );
     MenuItem::submenu(Menu::new(i18n::text(cx, "settings.theme", &[])).items(items))
 }
 
@@ -350,7 +380,9 @@ pub(crate) fn sync_theme_menu(cx: &mut App) {
 }
 
 fn is_theme_submenu(item: &OwnedMenuItem) -> bool {
-    let OwnedMenuItem::Submenu(submenu) = item else { return false };
+    let OwnedMenuItem::Submenu(submenu) = item else {
+        return false;
+    };
     submenu.items.iter().any(|entry| {
         matches!(entry, OwnedMenuItem::Action { action, .. } if action.name() == ThemeDefault.name())
     })
@@ -365,9 +397,19 @@ fn owned_item_to_menu(item: OwnedMenuItem) -> MenuItem {
         OwnedMenuItem::Separator => MenuItem::separator(),
         OwnedMenuItem::Submenu(submenu) => MenuItem::submenu(owned_menu_to_menu(submenu)),
         OwnedMenuItem::SystemMenu(system) => MenuItem::os_submenu(system.name, system.menu_type),
-        OwnedMenuItem::Action { name, action, os_action, checked, disabled } => {
-            MenuItem::Action { name: name.into(), action, os_action, checked, disabled }
-        }
+        OwnedMenuItem::Action {
+            name,
+            action,
+            os_action,
+            checked,
+            disabled,
+        } => MenuItem::Action {
+            name: name.into(),
+            action,
+            os_action,
+            checked,
+            disabled,
+        },
     }
 }
 

@@ -54,7 +54,11 @@ pub trait Closing: Host {
             if !host.core().showing_home()
                 && let Some(tab) = host.active_tab()
             {
-                log::info!("{}: the window had the keys; tab {} takes them", Self::KIND.app.slug(), tab.id);
+                log::info!(
+                    "{}: the window had the keys; tab {} takes them",
+                    Self::KIND.app.slug(),
+                    tab.id
+                );
                 window.focus(&Self::Engine::focus(tab.view.read(cx)), cx);
             }
         })
@@ -171,14 +175,19 @@ pub trait Closing: Host {
         let worker = std::sync::Arc::clone(&self.core().worker);
         cx.spawn(async move |this, cx| {
             let closed = cx
-                .background_spawn(async move { ely_lok::behind(&worker, |worker| Self::Engine::close(worker, doc)).await })
+                .background_spawn(async move {
+                    ely_lok::behind(&worker, |worker| Self::Engine::close(worker, doc)).await
+                })
                 .await;
             if let Err(error) = closed
                 && this
                     .update(cx, |host, cx| host.engine_failed(&error.to_string(), cx))
                     .is_err()
             {
-                log::error!("office: closing a document failed after its window: {}", ely_lok::logged(&error));
+                log::error!(
+                    "office: closing a document failed after its window: {}",
+                    ely_lok::logged(&error)
+                );
             }
         })
         .detach();
@@ -201,7 +210,11 @@ pub trait Closing: Host {
         if let Some(registry) = registry {
             core.shared.get_mut().sessions.close(registry);
         }
-        log::info!("office: closed loading tab {id}, {} tabs open, {} waiting", core.tabs.len(), core.loading.len());
+        log::info!(
+            "office: closed loading tab {id}, {} tabs open, {} waiting",
+            core.tabs.len(),
+            core.loading.len()
+        );
         cx.notify();
     }
 
@@ -226,7 +239,9 @@ pub trait Closing: Host {
         crate::hold::forget(self, id, cx);
         let core = self.core_mut();
         core.waiting.retain(|(waiting, _)| *waiting != id);
-        let (asks, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut core.asked).into_iter().partition(|(tab, _)| *tab == id);
+        let (asks, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut core.asked)
+            .into_iter()
+            .partition(|(tab, _)| *tab == id);
         core.asked = rest;
         for (_, ask) in asks {
             ask.answer(Err(format!("tab {id} closed before its save")));
@@ -239,17 +254,27 @@ pub trait Closing: Host {
             log::info!("office: tab {id}'s question closes with it");
             core.dialog = None;
             // A locked file waiting behind it asks now.
-            cx.spawn(async move |this, cx| in_window(&this, cx, |host, window, cx| {
-                if host.core().dialog.is_none() {
-                    crate::Dialogs::dialog_done(host, window, cx);
-                }
-            }))
+            cx.spawn(async move |this, cx| {
+                in_window(&this, cx, |host, window, cx| {
+                    if host.core().dialog.is_none() {
+                        crate::Dialogs::dialog_done(host, window, cx);
+                    }
+                })
+            })
             .detach_and_log_err(cx);
         }
         if let Err(error) = std::fs::remove_dir_all(&tab.work) {
-            log::warn!("office: scratch {} stays: {}", tab.work.display(), ely_lok::logged(&error));
+            log::warn!(
+                "office: scratch {} stays: {}",
+                tab.work.display(),
+                ely_lok::logged(&error)
+            );
         }
-        log::info!("office: closed {}, {} tabs open", tab.name, self.core().tabs.len());
+        log::info!(
+            "office: closed {}, {} tabs open",
+            tab.name,
+            self.core().tabs.len()
+        );
         cx.notify();
         Some(tab.doc)
     }
@@ -261,17 +286,26 @@ impl<H: Host> Closing for H {}
 fn ask_quit<H: Host>(cx: &mut App) {
     // The asking window is busy until its action ends.
     cx.defer(|cx| {
-        let Ok(shared) = crate::shared::Handle::<H>::joined(cx) else { return ely_ui::draining::quit(cx) };
+        let Ok(shared) = crate::shared::Handle::<H>::joined(cx) else {
+            return ely_ui::draining::quit(cx);
+        };
         let next = shared.hosts().into_iter().find_map(|host| {
             let core = host.read(cx).core();
-            core.window.filter(|_| !core.tabs.is_empty()).map(|handle| (host.clone(), handle))
+            core.window
+                .filter(|_| !core.tabs.is_empty())
+                .map(|handle| (host.clone(), handle))
         });
         let Some((host, handle)) = next else {
             log::info!("{}: every window answered; quitting", H::KIND.app.slug());
             // Tabs opened while the writes end are asked about too.
             return ely_ui::draining::quit_unless(cx, |cx| {
                 let shared = crate::shared::Handle::<H>::joined(cx).ok();
-                let tabs = shared.is_some_and(|shared| shared.hosts().iter().any(|host| !host.read(cx).core().tabs.is_empty()));
+                let tabs = shared.is_some_and(|shared| {
+                    shared
+                        .hosts()
+                        .iter()
+                        .any(|host| !host.read(cx).core().tabs.is_empty())
+                });
                 if tabs {
                     ask_quit::<H>(cx);
                 }

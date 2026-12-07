@@ -18,7 +18,11 @@ pub struct A11y {
 /// A kernel window event that matters to the guard.
 pub enum Dialog {
     /// A dialog is up; close it.
-    Opened { window: u32, title: Option<String>, body: String },
+    Opened {
+        window: u32,
+        title: Option<String>,
+        body: String,
+    },
     /// A window got its title.
     Titled { window: u32, title: String },
     /// A tunneled window ended.
@@ -104,12 +108,24 @@ pub fn found_of(text: &str) -> Option<Vec<Rect>> {
 /// Each missing family and what drew it (patch 0128).
 pub fn fonts_of(text: &str) -> Option<Vec<(String, Vec<String>)>> {
     let json: Value = serde_json::from_str(text).ok()?;
-    let strings = |list: &Value| -> Option<Vec<String>> { list.as_array()?.iter().map(|font| font.as_str().map(str::to_string)).collect() };
-    let (missing, used) = (strings(&json["fontsmissing"])?, json["fontsused"].as_array()?);
+    let strings = |list: &Value| -> Option<Vec<String>> {
+        list.as_array()?
+            .iter()
+            .map(|font| font.as_str().map(str::to_string))
+            .collect()
+    };
+    let (missing, used) = (
+        strings(&json["fontsmissing"])?,
+        json["fontsused"].as_array()?,
+    );
     if missing.len() != used.len() {
         return None;
     }
-    missing.into_iter().zip(used).map(|(font, used)| Some((font, strings(used)?))).collect()
+    missing
+        .into_iter()
+        .zip(used)
+        .map(|(font, used)| Some((font, strings(used)?)))
+        .collect()
 }
 
 /// A STATE_CHANGED payload: ".uno:X=v" or JSON with commandName.
@@ -212,7 +228,11 @@ pub fn dialog_of(jsdialog: bool, text: &str) -> Option<Dialog> {
         // A tooltip is no dialog.
         action == "created" && json["type"] != "tooltip"
     };
-    opens.then_some(Dialog::Opened { window, title, body: said(&json) })
+    opens.then_some(Dialog::Opened {
+        window,
+        title,
+        body: said(&json),
+    })
 }
 
 /// A clicked link; only Calc appends the click position.
@@ -230,7 +250,9 @@ fn said(json: &Value) -> String {
         if !shown {
             return;
         }
-        if node["type"] == "multilineedit" && let Some(text) = node["text"].as_str().filter(|text| !text.is_empty()) {
+        if node["type"] == "multilineedit"
+            && let Some(text) = node["text"].as_str().filter(|text| !text.is_empty())
+        {
             out.push(text.to_string());
         }
         for child in node["children"].as_array().into_iter().flatten() {
@@ -372,9 +394,23 @@ mod tests {
     fn a_missing_font_comes_with_what_drew_it() {
         let both = r#"{ "fontsmissing": [ "Nowhere Sans", "Gone" ], "fontsused": [ [ "DejaVu Sans" ], [ ] ] }"#;
         let read = fonts_of(both).expect("reads");
-        assert_eq!(read, [("Nowhere Sans".to_string(), vec!["DejaVu Sans".to_string()]), ("Gone".to_string(), vec![])]);
-        assert_eq!(fonts_of(r#"{ "fontsmissing": [ "Nowhere Sans" ] }"#), None, "an old kernel's list is refused");
-        assert_eq!(fonts_of(r#"{ "fontsmissing": [ "A" ], "fontsused": [ ] }"#), None, "lists must pair");
+        assert_eq!(
+            read,
+            [
+                ("Nowhere Sans".to_string(), vec!["DejaVu Sans".to_string()]),
+                ("Gone".to_string(), vec![])
+            ]
+        );
+        assert_eq!(
+            fonts_of(r#"{ "fontsmissing": [ "Nowhere Sans" ] }"#),
+            None,
+            "an old kernel's list is refused"
+        );
+        assert_eq!(
+            fonts_of(r#"{ "fontsmissing": [ "A" ], "fontsused": [ ] }"#),
+            None,
+            "lists must pair"
+        );
     }
 
     #[test]
@@ -432,7 +468,10 @@ mod tests {
     #[test]
     fn a_link_loses_only_the_click_position() {
         let mail = "mailto:a@example.com?body=The coordinates: 1, 2";
-        assert_eq!(link_of(true, &format!("{mail} coordinates: 10, 20, 30, 40, 5.5, 6")), mail);
+        assert_eq!(
+            link_of(true, &format!("{mail} coordinates: 10, 20, 30, 40, 5.5, 6")),
+            mail
+        );
         assert_eq!(link_of(false, mail), mail, "Writer and Impress add nothing");
     }
 
@@ -471,7 +510,11 @@ mod tests {
         };
         assert_eq!(a11y, want);
         a11y_update(&mut a11y, 63, r#"{"position":"5"}"#);
-        assert_eq!((a11y.caret, a11y.focused), (Some(5), 1), "a caret move is no new paragraph");
+        assert_eq!(
+            (a11y.caret, a11y.focused),
+            (Some(5), 1),
+            "a caret move is no new paragraph"
+        );
         a11y_update(&mut a11y, 64, r#"{"start":"-1","end":"-1"}"#);
         assert_eq!(a11y.selection, None, "-1 clears the selection");
         let cell = r#"{"paragraph":{"content":"B1","position":"0"}}"#;

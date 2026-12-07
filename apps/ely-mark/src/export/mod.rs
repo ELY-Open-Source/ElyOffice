@@ -113,7 +113,10 @@ impl Desk {
             return;
         };
         let Some(dir) = ely_office::folder(source) else {
-            return self.export_failed(&ely_ipc::Worded::error(std::io::ErrorKind::NotFound, "error.no_documents", &[]), cx);
+            return self.export_failed(
+                &ely_ipc::Worded::error(std::io::ErrorKind::NotFound, "error.no_documents", &[]),
+                cx,
+            );
         };
         let stem = source
             .name
@@ -151,7 +154,16 @@ impl Desk {
         };
         match self.holder(&path) {
             Ok(None) => {}
-            Ok(Some(_)) => return self.export_failed(&ely_ipc::Worded::error(std::io::ErrorKind::AlreadyExists, "error.open_there", &[]), cx),
+            Ok(Some(_)) => {
+                return self.export_failed(
+                    &ely_ipc::Worded::error(
+                        std::io::ErrorKind::AlreadyExists,
+                        "error.open_there",
+                        &[],
+                    ),
+                    cx,
+                );
+            }
             Err(error) => return self.export_failed(&error, cx),
         }
         let session = source.session.path().map(PathBuf::from);
@@ -230,8 +242,15 @@ impl Desk {
 
     /// Logs `error` itself; only the toast reads its words.
     fn export_failed(&self, error: &std::io::Error, cx: &mut Context<Self>) {
-        log::warn!("mark: the export failed: {}", ely_ipc::Worded::logged(error));
-        let said = text(cx, "mark.export.failed", &[("error", &ely_ui::i18n::error(cx, error))]);
+        log::warn!(
+            "mark: the export failed: {}",
+            ely_ipc::Worded::logged(error)
+        );
+        let said = text(
+            cx,
+            "mark.export.failed",
+            &[("error", &ely_ui::i18n::error(cx, error))],
+        );
         self.toast_unlogged(said, Severity::Danger, cx);
     }
 
@@ -279,7 +298,6 @@ impl Desk {
         .detach_and_log_err(cx);
     }
 }
-
 
 #[cfg(test)]
 mod tests;

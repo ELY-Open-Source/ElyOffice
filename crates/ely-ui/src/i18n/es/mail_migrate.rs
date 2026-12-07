@@ -5,7 +5,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.eml.save", "Guardar como EML…"),
     ("mail.eml.title", "Archivo de mensaje"),
     ("mail.eml.unread", "No se pudo leer el archivo de mensaje"),
-    ("mail.eml.unopened", "No se abrió el archivo de mensaje: {error}"),
+    (
+        "mail.eml.unopened",
+        "No se abrió el archivo de mensaje: {error}",
+    ),
     ("mail.eml.unsaved", "No se guardó el mensaje: {error}"),
     ("mail.eml.saved", "Guardado en {path}"),
     (
@@ -26,7 +29,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "mail.mbox.imported.one",
         "Se importó 1 mensaje en «{name}» en este equipo",
     ),
-    ("mail.mbox.unimported", "No se importó el archivo mbox: {error}"),
+    (
+        "mail.mbox.unimported",
+        "No se importó el archivo mbox: {error}",
+    ),
     ("mail.mbox.export", "Exportar como MBOX…"),
     ("mail.mbox.unexported", "No se exportó la carpeta: {error}"),
     (

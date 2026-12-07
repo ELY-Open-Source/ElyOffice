@@ -94,9 +94,16 @@ fn insert_actions_and_object_size_land() {
     });
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_page_number(&InsertPageNumber, window, cx);
-        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Section { over });
+        let over = crate::status::asked::open_over(docs, cx, |over| {
+            crate::actions::Dialog::Section { over }
+        });
         docs.insert_section(&over, cx);
-        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 3.0, rows: 2.0, over });
+        let over =
+            crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table {
+                columns: 3.0,
+                rows: 2.0,
+                over,
+            });
         docs.insert_table(3.0, 2.0, &over, cx);
     });
     settle(&cx, |app| {
@@ -174,7 +181,9 @@ fn sections_footers_and_tall_images_hold_up() {
     });
     cx.update(|app| {
         docs.update(app, |docs, cx| {
-            let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Section { over });
+            let over = crate::status::asked::open_over(docs, cx, |over| {
+                crate::actions::Dialog::Section { over }
+            });
             docs.insert_section(&over, cx)
         })
     });
@@ -293,7 +302,9 @@ fn queued_page_edits_footers_and_new_sections_show_up() {
     });
     cx.update(|app| {
         docs.update(app, |docs, cx| {
-            let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Section { over });
+            let over = crate::status::asked::open_over(docs, cx, |over| {
+                crate::actions::Dialog::Section { over }
+            });
             docs.insert_section(&over, cx)
         })
     });
@@ -345,18 +356,34 @@ fn page_of_count_keeps_the_footer_already_there() {
     type_into(&mut cx, &docs, "Body");
     let props = panel(&mut cx, &docs);
     cx.update(|app| props.update(app, |props, cx| props.run("footer.on", &["true"], cx)));
-    settle(&cx, |app| props.read(app).state(".uno:SwPageFooterItem", app).as_deref() == Some("true"));
+    settle(&cx, |app| {
+        props
+            .read(app)
+            .state(".uno:SwPageFooterItem", app)
+            .as_deref()
+            == Some("true")
+    });
     cx.update(|app| props.update(app, |props, cx| props.run("footer.go", &[], cx)));
     settled(&cx, &docs);
     type_into(&mut cx, &docs, "Internal ");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_page_of_count(&InsertPageOfCount, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_page_of_count(&InsertPageOfCount, window, cx)
+    });
     settled(&cx, &docs);
     let path = dir.path().join("footer.docx");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
     written(&cx, &path, None);
     let text = text_of(&mut cx, &docs, &path);
     let footer = &text[text.find("<style:footer>").expect("a footer")..];
     let footer = &footer[..footer.find("</style:footer>").expect("it closes")];
-    assert!(footer.contains("Internal"), "the footer's words stay: {footer}");
-    assert!(footer.contains("<text:page-number") && footer.contains("<text:page-count"), "the fields join them: {footer}");
+    assert!(
+        footer.contains("Internal"),
+        "the footer's words stay: {footer}"
+    );
+    assert!(
+        footer.contains("<text:page-number") && footer.contains("<text:page-count"),
+        "the fields join them: {footer}"
+    );
 }

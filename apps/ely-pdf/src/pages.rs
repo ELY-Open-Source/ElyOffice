@@ -64,10 +64,21 @@ pub(crate) fn span(from: f32, to: f32, sf: f32, side: i32) -> std::ops::RangeInc
 }
 
 /// Draws `image`, logging failure and first success (PERF-05).
-fn drawn_tile(image: Arc<RenderImage>, page: usize, view: gpui::Entity<PdfView>) -> gpui::Canvas<()> {
+fn drawn_tile(
+    image: Arc<RenderImage>,
+    page: usize,
+    view: gpui::Entity<PdfView>,
+) -> gpui::Canvas<()> {
     canvas(
         |_, _, _| {},
-        move |bounds, _, window, cx| match window.paint_image(bounds, bounds, Default::default(), image.clone(), 0, false) {
+        move |bounds, _, window, cx| match window.paint_image(
+            bounds,
+            bounds,
+            Default::default(),
+            image.clone(),
+            0,
+            false,
+        ) {
             Ok(()) => view.update(cx, |view, _| {
                 if !view.drawn && bounds.size.width > px(0.0) && bounds.size.height > px(0.0) {
                     log::info!("pdf: first tile drawn, page {page}");
@@ -91,8 +102,17 @@ pub(crate) fn picture((w, h): (u32, u32), bgra: Vec<u8>) -> Option<Arc<RenderIma
 impl PdfView {
     /// The layout in the room last painted.
     pub fn laid_out(&self) -> Layout {
-        let room = (f32::from(self.room.size.width), f32::from(self.room.size.height));
-        layout(&self.sizes, self.rotate, (self.mode, self.zoom), room, self.current)
+        let room = (
+            f32::from(self.room.size.width),
+            f32::from(self.room.size.height),
+        );
+        layout(
+            &self.sizes,
+            self.rotate,
+            (self.mode, self.zoom),
+            room,
+            self.current,
+        )
     }
 
     /// Percent of actual size, as the default zoom.
@@ -106,16 +126,25 @@ impl PdfView {
         let offset = self.scroll.offset();
         let x = f32::from(at.x - self.room.origin.x - offset.x);
         let y = f32::from(at.y - self.room.origin.y - offset.y);
-        let place = laid.placed.iter().find(|p| x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h)?;
+        let place = laid
+            .placed
+            .iter()
+            .find(|p| x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h)?;
         let local = ((x - place.x) / laid.scale, (y - place.y) / laid.scale);
-        Some((place.page, from_view(local, self.sizes[place.page], self.rotate)))
+        Some((
+            place.page,
+            from_view(local, self.sizes[place.page], self.rotate),
+        ))
     }
 
     /// Freezes `page`'s place in the window for a gesture.
     pub fn grip(&mut self, page: usize) {
         let (laid, offset) = (self.laid_out(), self.scroll.offset());
         self.grip = laid.placed.iter().find(|p| p.page == page).map(|place| {
-            let origin = point(self.room.origin.x + offset.x + px(place.x), self.room.origin.y + offset.y + px(place.y));
+            let origin = point(
+                self.room.origin.x + offset.x + px(place.x),
+                self.room.origin.y + offset.y + px(place.y),
+            );
             (page, origin, laid.scale)
         });
     }
@@ -123,12 +152,19 @@ impl PdfView {
     /// A window point on the gripped page, as pressed.
     pub fn held_at(&self, at: Point<Pixels>) -> Option<(usize, (f32, f32))> {
         let (page, origin, scale) = self.grip?;
-        let local = (f32::from(at.x - origin.x) / scale, f32::from(at.y - origin.y) / scale);
+        let local = (
+            f32::from(at.x - origin.x) / scale,
+            f32::from(at.y - origin.y) / scale,
+        );
         Some((page, from_view(local, self.sizes[page], self.rotate)))
     }
 
     /// Pages in view, and which; missing tiles asked.
-    pub fn page_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> (AnyElement, Vec<usize>) {
+    pub fn page_view(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (AnyElement, Vec<usize>) {
         if self.measured == self.sizes.len()
             && self.room.size.width > px(0.0)
             && self.room.size.height > px(0.0)
@@ -143,14 +179,20 @@ impl PdfView {
         if let Some((x, y)) = self.go_to.take() {
             self.scroll.set_offset(point(px(-x), px(-y)));
         }
-        let (left, top) = (-f32::from(self.scroll.offset().x), -f32::from(self.scroll.offset().y));
+        let (left, top) = (
+            -f32::from(self.scroll.offset().x),
+            -f32::from(self.scroll.offset().y),
+        );
         let showing = self.showing(sf);
         // Half a page past a jump's lead counts.
         let ahead = |p: &Placed| match self.mode {
             Mode::Horizontal => p.x + p.w > left + (GAP * 3.0).min(GAP + p.w / 2.0),
             _ => p.y + p.h > top + (GAP * 3.0).min(GAP * 2.0 + p.h / 2.0),
         };
-        let room = (f32::from(self.room.size.width), f32::from(self.room.size.height));
+        let room = (
+            f32::from(self.room.size.width),
+            f32::from(self.room.size.height),
+        );
         // Pages past the end never reach the edge.
         let ended = match self.mode {
             Mode::Horizontal => left + room.0 >= laid.size.0 - 0.5,
@@ -162,8 +204,18 @@ impl PdfView {
             let now = match self.mode {
                 Mode::Single => self.current,
                 // Either page of a pair in view may be current.
-                Mode::Two | Mode::Book if held && pair(self.mode, first.page) == pair(self.mode, self.current) => self.current,
-                _ if ended && showing.iter().any(|s| s.place.page == self.current && ahead(&s.place)) => self.current,
+                Mode::Two | Mode::Book
+                    if held && pair(self.mode, first.page) == pair(self.mode, self.current) =>
+                {
+                    self.current
+                }
+                _ if ended
+                    && showing
+                        .iter()
+                        .any(|s| s.place.page == self.current && ahead(&s.place)) =>
+                {
+                    self.current
+                }
                 _ => first.page,
             };
             if now != self.current {
@@ -173,7 +225,8 @@ impl PdfView {
         }
         let missing = |screen: &[crate::backdrop::Showing]| -> Vec<(TileKey, [i32; 4])> {
             let keys = screen.iter().flat_map(|s| s.keys.iter().copied());
-            keys.filter(|(key, _)| !self.tiles.contains_key(key) && !self.failed.contains(key)).collect()
+            keys.filter(|(key, _)| !self.tiles.contains_key(key) && !self.failed.contains(key))
+                .collect()
         };
         let ahead = self.ahead(sf);
         let mut wanted = missing(&showing);
@@ -264,7 +317,9 @@ impl PdfView {
                     })
                 }
             })
-            .on_mouse_down(MouseButton::Right, move |event, _, cx| right.update(cx, |view, cx| view.point_menu(event.position, cx)))
+            .on_mouse_down(MouseButton::Right, move |event, _, cx| {
+                right.update(cx, |view, cx| view.point_menu(event.position, cx))
+            })
             .on_mouse_up(MouseButton::Left, move |event, _, cx| {
                 up.update(cx, |view, cx| match view.tool {
                     tool if tool.selects() => view.finish_select(event.position, cx),
@@ -276,7 +331,13 @@ impl PdfView {
                 view.forget_place();
                 cx.notify();
             }))
-            .child(div().relative().w(px(laid.size.0)).h(px(laid.size.1)).children(pages));
+            .child(
+                div()
+                    .relative()
+                    .w(px(laid.size.0))
+                    .h(px(laid.size.1))
+                    .children(pages),
+            );
         // Measures the view itself, which does not scroll.
         let measure = canvas(
             move |bounds, _, cx| {
@@ -341,7 +402,9 @@ impl PdfView {
                         }
                     }
                     Ok(None) => log::error!("pdf: a tile came back the wrong size"),
-                    Err(error) if ely_pdf_engine::is_stale(&error) => log::info!("pdf: a tile from before an edit is dropped"),
+                    Err(error) if ely_pdf_engine::is_stale(&error) => {
+                        log::info!("pdf: a tile from before an edit is dropped")
+                    }
                     Err(error) => {
                         // A failed tile is not asked again; once said.
                         let first = view.failed.is_empty();
@@ -370,8 +433,15 @@ mod tests {
             let there = to_view(point, size, rotate);
             assert_eq!(from_view(there, size, rotate), point, "{rotate}");
         }
-        assert_eq!(to_view((0.0, 0.0), size, 90), (792.0, 0.0), "the top left goes to the right");
-        assert_eq!(rect_on([0.0, 0.0, 10.0, 20.0], size, 90, 2.0), (1544.0, 0.0, 40.0, 20.0));
+        assert_eq!(
+            to_view((0.0, 0.0), size, 90),
+            (792.0, 0.0),
+            "the top left goes to the right"
+        );
+        assert_eq!(
+            rect_on([0.0, 0.0, 10.0, 20.0], size, 90, 2.0),
+            (1544.0, 0.0, 40.0, 20.0)
+        );
     }
 
     #[test]

@@ -3,7 +3,12 @@ use crate::store::{Fetched, Key, Letter, Store, Unsent, open, schema::STEPS};
 use crate::{Imported, Role, vcard};
 
 fn people(store: &Store) -> Vec<(Option<String>, String, u32)> {
-    store.contacts().unwrap().into_iter().map(|each| (each.name, each.address, each.sent)).collect()
+    store
+        .contacts()
+        .unwrap()
+        .into_iter()
+        .map(|each| (each.name, each.address, each.sent))
+        .collect()
 }
 
 fn named(name: &str, address: &str, sent: u32) -> (Option<String>, String, u32) {
@@ -32,21 +37,37 @@ fn sent_to(to: &[&str], cc: &[&str], bcc: &[&str]) -> Unsent {
 }
 
 fn letter() -> Letter {
-    Letter { envelope: vec!["x@example.com".into()], message_id: "m@example.com".into(), bytes: b"b".to_vec() }
+    Letter {
+        envelope: vec!["x@example.com".into()],
+        message_id: "m@example.com".into(),
+        bytes: b"b".to_vec(),
+    }
 }
 
 #[test]
 fn contacts_are_added_named_and_removed() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(dir.path()).unwrap();
-    let ann = store.add_contact(" Ann Ross ", " ann@example.com ").unwrap();
+    let ann = store
+        .add_contact(" Ann Ross ", " ann@example.com ")
+        .unwrap();
     store.add_contact("", "bo@example.com").unwrap();
-    assert_eq!(store.add_contact("Ann R.", "ANN@example.com").unwrap(), ann, "one per address");
+    assert_eq!(
+        store.add_contact("Ann R.", "ANN@example.com").unwrap(),
+        ann,
+        "one per address"
+    );
     store.add_contact("", "Ann@Example.com").unwrap();
-    store.add_contact("cy@example.com", "cy@example.com").unwrap();
+    store
+        .add_contact("cy@example.com", "cy@example.com")
+        .unwrap();
     assert_eq!(
         people(&store),
-        [named("Ann R.", "ann@example.com", 0), bare("bo@example.com", 0), bare("cy@example.com", 0)]
+        [
+            named("Ann R.", "ann@example.com", 0),
+            bare("bo@example.com", 0),
+            bare("cy@example.com", 0)
+        ]
     );
     assert!(store.add_contact("x", "not an address").is_err());
     assert!(store.add_contact("two\nlines", "d@example.com").is_err());
@@ -61,12 +82,28 @@ fn sending_counts_every_recipient() {
     let mut store = Store::open(dir.path()).unwrap();
     let id = store.add_account(&account("me@example.com")).unwrap();
     store.add_contact("Bo", "bo@example.com").unwrap();
-    let first = sent_to(&["BO@example.com"], &["cy@example.com"], &["dee@example.com"]);
+    let first = sent_to(
+        &["BO@example.com"],
+        &["cy@example.com"],
+        &["dee@example.com"],
+    );
     store.enqueue(id, None, &first, &[], &letter()).unwrap();
-    store.enqueue(id, None, &sent_to(&["cy@example.com"], &[], &[]), &[], &letter()).unwrap();
+    store
+        .enqueue(
+            id,
+            None,
+            &sent_to(&["cy@example.com"], &[], &[]),
+            &[],
+            &letter(),
+        )
+        .unwrap();
     assert_eq!(
         people(&store),
-        [bare("cy@example.com", 2), named("Bo", "bo@example.com", 1), bare("dee@example.com", 1)]
+        [
+            bare("cy@example.com", 2),
+            named("Bo", "bo@example.com", 1),
+            bare("dee@example.com", 1)
+        ]
     );
 }
 
@@ -75,7 +112,11 @@ fn one_message_counts_an_address_once() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(dir.path()).unwrap();
     let id = store.add_account(&account("me@example.com")).unwrap();
-    let twice = sent_to(&["ann@example.com", "Ann@example.com"], &["ANN@example.com"], &["ann@example.com"]);
+    let twice = sent_to(
+        &["ann@example.com", "Ann@example.com"],
+        &["ANN@example.com"],
+        &["ann@example.com"],
+    );
     store.enqueue(id, None, &twice, &[], &letter()).unwrap();
     assert_eq!(people(&store), [bare("ann@example.com", 1)]);
 }
@@ -92,16 +133,36 @@ fn an_import_is_all_or_nothing_and_exports_back() {
     )
     .unwrap();
     let imported = store.import_contacts(&cards).unwrap();
-    assert_eq!(imported, Imported { added: 1, renamed: 1, unchanged: 1, without_address: 1 });
+    assert_eq!(
+        imported,
+        Imported {
+            added: 1,
+            renamed: 1,
+            unchanged: 1,
+            without_address: 1
+        }
+    );
     let bad = vcard::read("BEGIN:VCARD\nEMAIL:new@example.com\nEMAIL:broken\nEND:VCARD\n").unwrap();
-    assert!(store.import_contacts(&bad).unwrap_err().to_string().contains("broken"));
+    assert!(
+        store
+            .import_contacts(&bad)
+            .unwrap_err()
+            .to_string()
+            .contains("broken")
+    );
     let kept = people(&store);
     assert_eq!(
         kept,
-        [named("Ann Ross", "ann@example.com", 0), named("Ann Ross", "ann@work.example", 0), named("Bo", "bo@example.com", 0)]
+        [
+            named("Ann Ross", "ann@example.com", 0),
+            named("Ann Ross", "ann@work.example", 0),
+            named("Bo", "bo@example.com", 0)
+        ]
     );
     let back = Store::open(tempfile::tempdir().unwrap().path()).map(|mut other| {
-        other.import_contacts(&vcard::read(&store.export_contacts().unwrap()).unwrap()).unwrap();
+        other
+            .import_contacts(&vcard::read(&store.export_contacts().unwrap()).unwrap())
+            .unwrap();
         people(&other)
     });
     assert_eq!(back.unwrap(), kept);
@@ -112,21 +173,41 @@ fn upgrading_seeds_contacts_from_sent_folders() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = open(dir.path(), &STEPS[..14]).unwrap();
     let id = super::old_account(&store, "me@example.com");
-    let [inbox, sent] = super::old_folders(&store, id, &[("INBOX", Some(Role::Inbox)), ("Sent", Some(Role::Sent))])
-        .try_into()
-        .unwrap();
+    let [inbox, sent] = super::old_folders(
+        &store,
+        id,
+        &[("INBOX", Some(Role::Inbox)), ("Sent", Some(Role::Sent))],
+    )
+    .try_into()
+    .unwrap();
     let mut put = |mailbox, uid, headers: &str| {
-        let bytes = format!("{headers}Subject: s\r\nDate: Tue, 2 Jan 2024 10:00:00 +0000\r\n\r\nhi\r\n");
-        let key = Key::Imap { uidvalidity: 1, uid };
+        let bytes =
+            format!("{headers}Subject: s\r\nDate: Tue, 2 Jan 2024 10:00:00 +0000\r\n\r\nhi\r\n");
+        let key = Key::Imap {
+            uidvalidity: 1,
+            uid,
+        };
         super::old_put(&mut store, mailbox, &key, Fetched::Whole(bytes.as_bytes()));
     };
-    put(sent, 1, "From: me@example.com\r\nTo: Bo Lee <bo@example.com>\r\nCc: cy@example.com\r\n");
+    put(
+        sent,
+        1,
+        "From: me@example.com\r\nTo: Bo Lee <bo@example.com>\r\nCc: cy@example.com\r\n",
+    );
     put(sent, 2, "From: me@example.com\r\nTo: BO@example.com\r\n");
     put(inbox, 3, "From: dee@example.com\r\nTo: me@example.com\r\n");
     drop(store);
     let store = open(dir.path(), STEPS).unwrap();
     assert_eq!(store.read_only(), None);
     let mut seeded = people(&store);
-    seeded.iter_mut().for_each(|(_, address, _)| address.make_ascii_lowercase());
-    assert_eq!(seeded, [named("Bo Lee", "bo@example.com", 2), bare("cy@example.com", 1)]);
+    seeded
+        .iter_mut()
+        .for_each(|(_, address, _)| address.make_ascii_lowercase());
+    assert_eq!(
+        seeded,
+        [
+            named("Bo Lee", "bo@example.com", 2),
+            bare("cy@example.com", 1)
+        ]
+    );
 }

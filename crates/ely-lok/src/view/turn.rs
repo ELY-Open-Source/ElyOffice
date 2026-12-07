@@ -16,7 +16,9 @@ const PAUSE: Duration = Duration::from_millis(200);
 pub fn notch() -> f32 {
     #[cfg(windows)]
     {
-        use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETWHEELSCROLLLINES, SystemParametersInfoW};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SPI_GETWHEELSCROLLLINES, SystemParametersInfoW,
+        };
         let mut lines = 3u32;
         // Same setting gpui scales the wheel by.
         unsafe { SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, (&raw mut lines).cast(), 0) };
@@ -49,12 +51,20 @@ pub(super) struct Turning {
 
 impl Turning {
     /// The turn a wheel event makes; 0 for none.
-    pub(super) fn wheel(&mut self, delta: ScrollDelta, phase: TouchPhase, now: Instant, notch: f32) -> i32 {
+    pub(super) fn wheel(
+        &mut self,
+        delta: ScrollDelta,
+        phase: TouchPhase,
+        now: Instant,
+        notch: f32,
+    ) -> i32 {
         // Sideways lines (Shift+wheel) turn nothing and leave the run.
         if matches!(delta, ScrollDelta::Lines(lines) if lines.y == 0.0) {
             return 0;
         }
-        let paused = self.last.is_none_or(|last| now.duration_since(last) >= PAUSE);
+        let paused = self
+            .last
+            .is_none_or(|last| now.duration_since(last) >= PAUSE);
         self.last = Some(now);
         // X11 lines mix wheels and touchpads; they carry no phase.
         let (travel, phase) = match delta {
@@ -113,7 +123,10 @@ impl LokView {
         let Some(key) = vcl_key(keystroke) else {
             return false;
         };
-        self.send(Input::Turn { step, key: Some(key) });
+        self.send(Input::Turn {
+            step,
+            key: Some(key),
+        });
         true
     }
 
@@ -155,7 +168,11 @@ mod tests {
     fn each_notch_with_a_pause_turns_once() {
         let (mut turning, now) = (Turning::default(), std::time::Instant::now());
         let mut wheel = |y, at| turning.wheel(lines(y), TouchPhase::Moved, at, NOTCH);
-        assert_eq!(wheel(-3.0, now), 1, "Windows and Linux scroll three lines a notch");
+        assert_eq!(
+            wheel(-3.0, now),
+            1,
+            "Windows and Linux scroll three lines a notch"
+        );
         assert_eq!(wheel(-3.0, now + PAUSE), 1);
         assert_eq!(wheel(3.0, now + PAUSE * 2), -1);
         assert_eq!(wheel(-6.0, now + PAUSE * 3), 2, "two notches in one event");
@@ -163,7 +180,11 @@ mod tests {
         assert_eq!(wheel(-3.0, now + PAUSE * 3), 1);
         assert_eq!(wheel(-1.0, now + PAUSE * 4), 0, "a third of a notch");
         let mut mac = Turning::default();
-        assert_eq!(mac.wheel(lines(-1.0), TouchPhase::Moved, now, 1.0), 1, "macOS scrolls a line a notch");
+        assert_eq!(
+            mac.wheel(lines(-1.0), TouchPhase::Moved, now, 1.0),
+            1,
+            "macOS scrolls a line a notch"
+        );
     }
 
     #[test]
@@ -172,9 +193,17 @@ mod tests {
         let sideways = ScrollDelta::Lines(point(3.0, 0.0));
         assert_eq!(turning.wheel(sideways, TouchPhase::Moved, now, NOTCH), 0);
         assert_eq!(turning.wheel(lines(-3.0), TouchPhase::Moved, now, NOTCH), 1);
-        assert_eq!(turning.wheel(lines(-3.0), TouchPhase::Moved, now, NOTCH), 1, "rapid notches each turn");
+        assert_eq!(
+            turning.wheel(lines(-3.0), TouchPhase::Moved, now, NOTCH),
+            1,
+            "rapid notches each turn"
+        );
         assert_eq!(turning.wheel(sideways, TouchPhase::Moved, now, NOTCH), 0);
-        assert_eq!(turning.wheel(lines(-6.0), TouchPhase::Moved, now, NOTCH), 2, "two notches in one event");
+        assert_eq!(
+            turning.wheel(lines(-6.0), TouchPhase::Moved, now, NOTCH),
+            2,
+            "two notches in one event"
+        );
     }
 
     #[test]
@@ -182,12 +211,21 @@ mod tests {
         let (mut turning, now) = (Turning::default(), std::time::Instant::now());
         // A whole step, then fractions: no more turns once smooth.
         let stream = [-3.0, -0.4, -0.4, -0.4, -0.4, -0.4, -0.4, -0.4, -0.4, -3.0];
-        let turned: i32 = stream.iter().map(|&y| turning.wheel(lines(y), TouchPhase::Moved, now, NOTCH)).sum();
+        let turned: i32 = stream
+            .iter()
+            .map(|&y| turning.wheel(lines(y), TouchPhase::Moved, now, NOTCH))
+            .sum();
         assert_eq!(turned, 1, "one swipe turns once");
         let mut turning = Turning::default();
-        let turned: i32 = (0..30).map(|_| turning.wheel(lines(-0.4), TouchPhase::Moved, now, NOTCH)).sum();
+        let turned: i32 = (0..30)
+            .map(|_| turning.wheel(lines(-0.4), TouchPhase::Moved, now, NOTCH))
+            .sum();
         assert_eq!(turned, 1, "fractions add up once");
-        assert_eq!(turning.wheel(lines(-3.0), TouchPhase::Moved, now + PAUSE, NOTCH), 1, "a pause ends it");
+        assert_eq!(
+            turning.wheel(lines(-3.0), TouchPhase::Moved, now + PAUSE, NOTCH),
+            1,
+            "a pause ends it"
+        );
     }
 
     #[test]

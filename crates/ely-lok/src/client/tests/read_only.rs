@@ -19,7 +19,8 @@ fn a_read_only_view_takes_no_keys_until_released() {
     worker.post_key(&doc, 0, DELETE).expect("delete posts");
     let locked = paragraphs(&saved(&dir, &mut worker, &doc, "locked.fodt"));
     assert_eq!(locked, ["Hello 世界"], "typing and deleting are refused");
-    doc.set_read_only(&mut worker, false).expect("read-only off");
+    doc.set_read_only(&mut worker, false)
+        .expect("read-only off");
     worker.post_key(&doc, 'b' as u32, 512).expect("b posts");
     let open_again = paragraphs(&saved(&dir, &mut worker, &doc, "open.fodt"));
     assert_eq!(open_again, ["bHello 世界"], "typing lands again");

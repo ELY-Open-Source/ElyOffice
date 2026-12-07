@@ -10,7 +10,9 @@ const ONE: &str = r#"<table:table-cell office:value-type="float" office:value="1
 /// S holds A1:C5; `other` adds sheets after it.
 fn book(rtl: bool, other: &str) -> String {
     let direction = if rtl { "rl-tb" } else { "lr-tb" };
-    let rows = format!(r#"<table:table-row table:number-rows-repeated="5">{ONE}{ONE}{ONE}</table:table-row>"#);
+    let rows = format!(
+        r#"<table:table-row table:number-rows-repeated="5">{ONE}{ONE}{ONE}</table:table-row>"#
+    );
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
@@ -26,28 +28,57 @@ fn book(rtl: bool, other: &str) -> String {
 
 /// The cell's rect, once the cursor shows it.
 fn cell(worker: &mut Worker, doc: &Doc, name: &str) -> Rect {
-    let before = poll_until(worker, doc, &Events::default(), std::time::Duration::ZERO, |_| true);
+    let before = poll_until(
+        worker,
+        doc,
+        &Events::default(),
+        std::time::Duration::ZERO,
+        |_| true,
+    );
     worker.run(doc, "cell.goto", &[name]).expect("the cell");
-    let seen = poll_until(worker, doc, &before, HANG, |seen| seen.cell.cursor.is_some() && seen.cell.cursor != before.cell.cursor);
+    let seen = poll_until(worker, doc, &before, HANG, |seen| {
+        seen.cell.cursor.is_some() && seen.cell.cursor != before.cell.cursor
+    });
     seen.cell.cursor.expect("the cell's rect")
 }
 
 fn source(worker: &mut Worker, doc: &Doc) -> String {
-    worker.run(doc, "cell.goto", &["S!A1:C5"]).expect("the source");
+    worker
+        .run(doc, "cell.goto", &["S!A1:C5"])
+        .expect("the source");
     let read = worker.values(doc, sheet::SELECTED).expect("the selection");
-    sheet::selected_range(&read).expect("parses").expect("one range").range
+    sheet::selected_range(&read)
+        .expect("parses")
+        .expect("one range")
+        .range
 }
 
 fn column() -> String {
-    Look { kind: "column".into(), ..Look::default() }.to_json()
+    Look {
+        kind: "column".into(),
+        ..Look::default()
+    }
+    .to_json()
 }
 
 /// Inserts at `stand`; the new chart's rect.
 fn insert(worker: &mut Worker, doc: &Doc, data: &str, stand: &str) -> Rect {
     cell(worker, doc, stand);
-    let before = poll_until(worker, doc, &Events::default(), std::time::Duration::ZERO, |_| true);
-    worker.run(doc, "chart.insert", &[data, "false", &column()]).expect("inserts");
-    poll_until(worker, doc, &before, HANG, |seen| seen.graphic.is_some() && seen.graphic != before.graphic).graphic.expect("the chart")
+    let before = poll_until(
+        worker,
+        doc,
+        &Events::default(),
+        std::time::Duration::ZERO,
+        |_| true,
+    );
+    worker
+        .run(doc, "chart.insert", &[data, "false", &column()])
+        .expect("inserts");
+    poll_until(worker, doc, &before, HANG, |seen| {
+        seen.graphic.is_some() && seen.graphic != before.graphic
+    })
+    .graphic
+    .expect("the chart")
 }
 
 fn apart(a: Rect, b: Rect) -> bool {
@@ -63,8 +94,16 @@ fn a_right_to_left_chart_clears_its_data() {
     let (first, last) = (cell(&mut worker, &doc, "A1"), cell(&mut worker, &doc, "C5"));
     let data = source(&mut worker, &doc);
     let chart = insert(&mut worker, &doc, &data, "A1");
-    let block = (first.0.min(last.0), first.1, (first.0 + first.2).max(last.0 + last.2) - first.0.min(last.0), last.1 + last.3 - first.1);
-    assert!(apart(chart, block) && chart.0 >= 0, "the chart {chart:?} covers {block:?} or leaves the sheet");
+    let block = (
+        first.0.min(last.0),
+        first.1,
+        (first.0 + first.2).max(last.0 + last.2) - first.0.min(last.0),
+        last.1 + last.3 - first.1,
+    );
+    assert!(
+        apart(chart, block) && chart.0 >= 0,
+        "the chart {chart:?} covers {block:?} or leaves the sheet"
+    );
 }
 
 #[test]
@@ -95,13 +134,23 @@ fn a_chart_finds_a_gap_that_starts_off_its_grid() {
         return;
     }
     let (_dir, mut worker, doc) = open_book(&book(false, GAPPED));
-    let (first, last) = (cell(&mut worker, &doc, "T!CW11"), cell(&mut worker, &doc, "T!GR35"));
+    let (first, last) = (
+        cell(&mut worker, &doc, "T!CW11"),
+        cell(&mut worker, &doc, "T!GR35"),
+    );
     let data = source(&mut worker, &doc);
     let started = std::time::Instant::now();
     let chart = insert(&mut worker, &doc, &data, "T!A1");
     // A cell-sized step took 27 s here.
-    assert!(started.elapsed() < std::time::Duration::from_secs(5), "the search took {:?}", started.elapsed());
-    let inside = chart.0 >= first.0 && chart.1 >= first.1 && chart.0 + chart.2 <= last.0 + last.2 && chart.1 + chart.3 <= last.1 + last.3;
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "the search took {:?}",
+        started.elapsed()
+    );
+    let inside = chart.0 >= first.0
+        && chart.1 >= first.1
+        && chart.0 + chart.2 <= last.0 + last.2
+        && chart.1 + chart.3 <= last.1 + last.3;
     assert!(inside, "the chart {chart:?} is not in CW11:GR35");
 }
 
@@ -121,26 +170,67 @@ fn no_room_refuses_the_chart_and_leaves_the_book() {
     cell(&mut worker, &doc, "T!A1");
     let undo = worker.values(&doc, ".uno:Undo").expect("the history");
     let started = std::time::Instant::now();
-    assert!(worker.run(&doc, "chart.insert", &[&data, "false", &column()]).is_err(), "a chart went on full cells");
+    assert!(
+        worker
+            .run(&doc, "chart.insert", &[&data, "false", &column()])
+            .is_err(),
+        "a chart went on full cells"
+    );
     // A band-by-band search took 73 s here.
-    assert!(started.elapsed() < std::time::Duration::from_secs(5), "the refusal took {:?}", started.elapsed());
-    assert_eq!(worker.values(&doc, ".uno:Undo").expect("the worker answers"), undo, "the history moved");
-    let seen = poll_until(&mut worker, &doc, &Events::default(), std::time::Duration::ZERO, |_| true);
-    assert!(seen.graphic.is_none(), "a chart is selected: {:?}", seen.graphic);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "the refusal took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(
+        worker
+            .values(&doc, ".uno:Undo")
+            .expect("the worker answers"),
+        undo,
+        "the history moved"
+    );
+    let seen = poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        std::time::Duration::ZERO,
+        |_| true,
+    );
+    assert!(
+        seen.graphic.is_none(),
+        "a chart is selected: {:?}",
+        seen.graphic
+    );
 }
 
 /// T: full but CW11:GR60, whose rows 11–21 hold `filled`.
 fn gap_under(filled: &str, hide: bool) -> String {
     let span = |n: usize, rows: usize| {
-        format!(r#"<table:table-cell table:number-columns-spanned="{n}" table:number-rows-spanned="{rows}"><text:p>X</text:p></table:table-cell><table:covered-table-cell table:number-columns-repeated="{}"/>"#, n - 1)
+        format!(
+            r#"<table:table-cell table:number-columns-spanned="{n}" table:number-rows-spanned="{rows}"><text:p>X</text:p></table:table-cell><table:covered-table-cell table:number-columns-repeated="{}"/>"#,
+            n - 1
+        )
     };
-    let covered = |n: usize| format!(r#"<table:covered-table-cell table:number-columns-repeated="{n}"/>"#);
+    let covered =
+        |n: usize| format!(r#"<table:covered-table-cell table:number-columns-repeated="{n}"/>"#);
     let middle: String = (0..50)
         .map(|row| {
             // Row 21 hidden, if asked.
-            let hidden = if hide && row == 10 { r#" table:visibility="collapse""# } else { "" };
-            let (left, right) = if row == 0 { (span(100, 50), span(16184, 50)) } else { (covered(100), covered(16184)) };
-            let gap = if row <= 10 { filled.repeat(100) } else { r#"<table:table-cell table:number-columns-repeated="100"/>"#.into() };
+            let hidden = if hide && row == 10 {
+                r#" table:visibility="collapse""#
+            } else {
+                ""
+            };
+            let (left, right) = if row == 0 {
+                (span(100, 50), span(16184, 50))
+            } else {
+                (covered(100), covered(16184))
+            };
+            let gap = if row <= 10 {
+                filled.repeat(100)
+            } else {
+                r#"<table:table-cell table:number-columns-repeated="100"/>"#.into()
+            };
             format!("<table:table-row{hidden}>{left}{gap}{right}</table:table-row>")
         })
         .collect();
@@ -162,10 +252,19 @@ fn hidden_rows_and_lone_comments_hide_no_room() {
     // Data-area navigation once jumped these to the sheet's end.
     for (filled, hide) in [(ONE, true), (note, false)] {
         let (_dir, mut worker, doc) = open_book(&book(false, &gap_under(filled, hide)));
-        let (first, last) = (cell(&mut worker, &doc, "T!CW22"), cell(&mut worker, &doc, "T!GR60"));
+        let (first, last) = (
+            cell(&mut worker, &doc, "T!CW22"),
+            cell(&mut worker, &doc, "T!GR60"),
+        );
         let data = source(&mut worker, &doc);
         let chart = insert(&mut worker, &doc, &data, "T!A1");
-        let inside = chart.0 >= first.0 && chart.1 >= first.1 && chart.0 + chart.2 <= last.0 + last.2 && chart.1 + chart.3 <= last.1 + last.3;
-        assert!(inside, "hidden {hide}: the chart {chart:?} is not in CW22:GR60");
+        let inside = chart.0 >= first.0
+            && chart.1 >= first.1
+            && chart.0 + chart.2 <= last.0 + last.2
+            && chart.1 + chart.3 <= last.1 + last.3;
+        assert!(
+            inside,
+            "hidden {hide}: the chart {chart:?} is not in CW22:GR60"
+        );
     }
 }

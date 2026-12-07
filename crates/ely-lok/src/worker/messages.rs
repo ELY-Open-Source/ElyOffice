@@ -53,7 +53,8 @@ pub(super) fn unaware() -> io::Result<()> {
         DPI_AWARENESS_CONTEXT_UNAWARE, DPI_AWARENESS_UNAWARE, GetAwarenessFromDpiAwarenessContext,
         GetThreadDpiAwarenessContext, SetThreadDpiAwarenessContext,
     };
-    let awareness = || unsafe { GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) };
+    let awareness =
+        || unsafe { GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) };
     let was = awareness();
     if was == DPI_AWARENESS_UNAWARE {
         return Ok(());
@@ -67,7 +68,9 @@ pub(super) fn unaware() -> io::Result<()> {
     }
     let now = awareness();
     if now != DPI_AWARENESS_UNAWARE {
-        return Err(io::Error::other(format!("this worker's thread is DPI-aware ({now}) after it set itself unaware")));
+        return Err(io::Error::other(format!(
+            "this worker's thread is DPI-aware ({now}) after it set itself unaware"
+        )));
     }
     log::info!("lok-worker: the process started DPI-aware ({was}); the kernel's thread is unaware");
     Ok(())
@@ -128,7 +131,10 @@ fn reader(mut input: Inbound) {
         };
         let window = WINDOW.load(Ordering::SeqCst);
         if unsafe { PostMessageW(window, message, 0, request as LPARAM) } == 0 {
-            log::error!("lok-worker: a request did not post: {}", io::Error::last_os_error());
+            log::error!(
+                "lok-worker: a request did not post: {}",
+                io::Error::last_os_error()
+            );
             quit(1);
         }
         if message == CLOSED {
@@ -140,7 +146,10 @@ fn reader(mut input: Inbound) {
 /// Asks the loop to close the due dialogs.
 pub(super) fn nudge() {
     if unsafe { PostMessageW(WINDOW.load(Ordering::SeqCst), DUE, 0, 0) } == 0 {
-        log::error!("lok-worker: a dialog close did not post: {}", io::Error::last_os_error());
+        log::error!(
+            "lok-worker: a dialog close did not post: {}",
+            io::Error::last_os_error()
+        );
     }
 }
 
@@ -175,17 +184,24 @@ unsafe extern "system" fn procedure(
 #[cfg(test)]
 mod tests {
     use windows_sys::Win32::UI::HiDpi::{
-        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_UNAWARE, GetAwarenessFromDpiAwarenessContext,
-        GetThreadDpiAwarenessContext, SetThreadDpiAwarenessContext,
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, DPI_AWARENESS_UNAWARE,
+        GetAwarenessFromDpiAwarenessContext, GetThreadDpiAwarenessContext,
+        SetThreadDpiAwarenessContext,
     };
 
     /// An aware start leaves the kernel's thread unaware.
     #[test]
     fn an_aware_thread_turns_unaware() {
         std::thread::spawn(|| {
-            assert!(!unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }.is_null());
+            assert!(
+                !unsafe {
+                    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+                }
+                .is_null()
+            );
             super::unaware().expect("the thread turns unaware");
-            let now = unsafe { GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) };
+            let now =
+                unsafe { GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext()) };
             assert_eq!(now, DPI_AWARENESS_UNAWARE);
         })
         .join()

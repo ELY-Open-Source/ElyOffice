@@ -12,7 +12,12 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Bookmark")],
         Check::Undoable,
     ),
-    command("link.jump", ".uno:JumpToMark", &[Arg::Text("Bookmark")], Check::Finished),
+    command(
+        "link.jump",
+        ".uno:JumpToMark",
+        &[Arg::Text("Bookmark")],
+        Check::Finished,
+    ),
     command(
         "link.insert",
         ".uno:SetHyperlink",
@@ -78,7 +83,12 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Id"), Arg::Text("Text")],
         Check::Undoable,
     ),
-    command("comment.delete", ".uno:DeleteComment", &[Arg::Text("Id")], Check::Undoable),
+    command(
+        "comment.delete",
+        ".uno:DeleteComment",
+        &[Arg::Text("Id")],
+        Check::Undoable,
+    ),
     command(
         "comment.delete_thread",
         ".uno:DeleteCommentThread",
@@ -91,7 +101,12 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Id")],
         Check::Undoable,
     ),
-    command("comment.delete_all", ".uno:DeleteAllNotes", &[], Check::Undoable),
+    command(
+        "comment.delete_all",
+        ".uno:DeleteAllNotes",
+        &[],
+        Check::Undoable,
+    ),
     command("track.toggle", ".uno:TrackChanges", &[], Check::Result),
     command(
         "track.hide",

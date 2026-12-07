@@ -155,7 +155,11 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "table.style",
         ".uno:ElyFormatAsTable",
-        &[Arg::Text("Address"), Arg::Text("Style"), Arg::Loose("Total")],
+        &[
+            Arg::Text("Address"),
+            Arg::Text("Style"),
+            Arg::Loose("Total"),
+        ],
         Check::Undoable,
     ),
     command(
@@ -243,8 +247,18 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Rule")],
         Check::Undoable,
     ),
-    command("outline.group", ".uno:Group", &[Arg::Text("RowOrCol")], Check::Undoable),
-    command("outline.ungroup", ".uno:Ungroup", &[Arg::Text("RowOrCol")], Check::Undoable),
+    command(
+        "outline.group",
+        ".uno:Group",
+        &[Arg::Text("RowOrCol")],
+        Check::Undoable,
+    ),
+    command(
+        "outline.ungroup",
+        ".uno:Ungroup",
+        &[Arg::Text("RowOrCol")],
+        Check::Undoable,
+    ),
     command("outline.show", ".uno:ShowDetail", &[], Check::Finished),
     command("outline.hide", ".uno:HideDetail", &[], Check::Finished),
     command("outline.clear", ".uno:ClearOutline", &[], Check::Undoable),

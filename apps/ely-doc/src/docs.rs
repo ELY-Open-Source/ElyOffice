@@ -58,7 +58,11 @@ pub struct Docs {
 pub(crate) type MenuState = ((bool, bool), bool, bool);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
-type Seen = (Option<std::mem::Discriminant<Dialog>>, Option<std::mem::Discriminant<ely_office::Dialog>>, Option<u64>);
+type Seen = (
+    Option<std::mem::Discriminant<Dialog>>,
+    Option<std::mem::Discriminant<ely_office::Dialog>>,
+    Option<u64>,
+);
 
 /// The right column's panels.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,7 +102,11 @@ impl Host for Docs {
     }
 
     /// A dialog about a closed tab goes with it.
-    fn tab_closed(&mut self, tab: &ely_office::Tab<Extra, ely_office::Lok>, cx: &mut Context<Self>) {
+    fn tab_closed(
+        &mut self,
+        tab: &ely_office::Tab<Extra, ely_office::Lok>,
+        cx: &mut Context<Self>,
+    ) {
         if matches!(self.dialog, Some(Dialog::Output { tab: of, .. }) if of == tab.id) {
             self.dialog = None;
             cx.notify();
@@ -131,21 +139,32 @@ impl Host for Docs {
 /// ElyDoc's menus after File; `undo` greys Undo and Redo.
 pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu> {
     vec![
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[])).items(ely_office::undo_items(undo, cx)),
+        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[]))
+            .items(ely_office::undo_items(undo, cx)),
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
-            ely_office::zoom_items(false, cx)
-                .into_iter()
-                .chain([
-                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]), crate::status::FitWidth).disabled(!pages),
-                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]), crate::status::FitPage).disabled(!pages),
-                    gpui::MenuItem::separator(),
-                    gpui::MenuItem::action(ely_ui::i18n::text(cx, "doc.goto.open", &[]), crate::status::GoToPage).disabled(!pages),
-                    gpui::MenuItem::separator(),
-                    crate::tint::menu(cx),
-                    gpui::MenuItem::separator(),
-                    ely_ui::commands::left_panel_item(cx),
-                    ely_ui::commands::right_panel_item(cx),
-                ]),
+            ely_office::zoom_items(false, cx).into_iter().chain([
+                gpui::MenuItem::action(
+                    ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]),
+                    crate::status::FitWidth,
+                )
+                .disabled(!pages),
+                gpui::MenuItem::action(
+                    ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]),
+                    crate::status::FitPage,
+                )
+                .disabled(!pages),
+                gpui::MenuItem::separator(),
+                gpui::MenuItem::action(
+                    ely_ui::i18n::text(cx, "doc.goto.open", &[]),
+                    crate::status::GoToPage,
+                )
+                .disabled(!pages),
+                gpui::MenuItem::separator(),
+                crate::tint::menu(cx),
+                gpui::MenuItem::separator(),
+                ely_ui::commands::left_panel_item(cx),
+                ely_ui::commands::right_panel_item(cx),
+            ]),
         ),
         crate::insert::menu(cx),
         crate::review::menu(cx),
@@ -184,13 +203,19 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     let launched = ely_ui::launch_files(cx);
     docs.update(cx, |docs, cx| match launched.is_empty() {
         true => docs.new_from(Template::Blank, cx),
-        false => launched.into_iter().for_each(|path| docs.open_file(path, cx)),
+        false => launched
+            .into_iter()
+            .for_each(|path| docs.open_file(path, cx)),
     });
-    ely_ui::on_ask(cx, |ask, cx| ely_office::remote::route(ask, cx, Docs::answer_request));
+    ely_ui::on_ask(cx, |ask, cx| {
+        ely_office::remote::route(ask, cx, Docs::answer_request)
+    });
     // Files go to their window, else the one in front.
-    ely_ui::on_open(cx, |path, window, cx| match crate::window::front(window, cx) {
-        Some(front) => front.update(cx, |docs, cx| docs.open_file(path, cx)),
-        None => log::error!("doc: a file came with no window open"),
+    ely_ui::on_open(cx, |path, window, cx| {
+        match crate::window::front(window, cx) {
+            Some(front) => front.update(cx, |docs, cx| docs.open_file(path, cx)),
+            None => log::error!("doc: a file came with no window open"),
+        }
     });
     root
 }
@@ -261,7 +286,11 @@ impl Docs {
     /// A dialog or tab change ends earlier dialog reads.
     fn watch_dialogs(&mut self) {
         let ely = self.dialog.as_ref().map(std::mem::discriminant);
-        let now = (ely, self.core.dialog.as_ref().map(std::mem::discriminant), self.core.active());
+        let now = (
+            ely,
+            self.core.dialog.as_ref().map(std::mem::discriminant),
+            self.core.active(),
+        );
         if self.dialog_seen != now {
             self.dialog_seen = now;
             self.dialog_asked += 1;
@@ -282,8 +311,12 @@ impl Docs {
 impl Docs {
     /// Undo and Redo per the kernel; page items need pages.
     pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
-        let able = self.active_tab().map_or((false, false), |tab| ely_office::undo_able(tab.view.read(cx)));
-        let pages = self.displayed_view(cx).is_some_and(|view| !view.read(cx).pages().is_empty());
+        let able = self.active_tab().map_or((false, false), |tab| {
+            ely_office::undo_able(tab.view.read(cx))
+        });
+        let pages = self
+            .displayed_view(cx)
+            .is_some_and(|view| !view.read(cx).pages().is_empty());
         (able, pages, self.can_back(cx))
     }
 
@@ -302,7 +335,12 @@ impl Docs {
     /// Installs this window's menus, whatever was there.
     pub(crate) fn install_menus(&mut self, state: MenuState, cx: &mut Context<Self>) {
         self.menu_state = state;
-        log::info!("doc: undo {}, redo {}, page items {}", state.0.0, state.0.1, state.1);
+        log::info!(
+            "doc: undo {}, redo {}, page items {}",
+            state.0.0,
+            state.0.1,
+            state.1
+        );
         cx.defer(move |cx| {
             ely_ui::set_document_menus(AppId::Doc, &ely_ui::commands::FILE, menus(state, cx), cx);
             cx.refresh_windows();
@@ -338,7 +376,10 @@ impl Render for Docs {
             .children(self.core_dialog(cx))
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
-        Self::bind_undo(Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx), cx)
+        Self::bind_undo(
+            Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+            cx,
+        )
     }
 }
 

@@ -53,7 +53,9 @@ pub trait Chrome: Host {
                 let this = this.clone();
                 move |id, window, cx| {
                     let id = id.parse().expect("tab ids are numbers");
-                    this.update(cx, |host, cx| host.request_close(id, After::Tab, window, cx));
+                    this.update(cx, |host, cx| {
+                        host.request_close(id, After::Tab, window, cx)
+                    });
                 }
             })
             .on_empty(|window, cx| window.dispatch_action(Box::new(ely_ui::commands::New), cx));
@@ -62,10 +64,13 @@ pub trait Chrome: Host {
             true => {
                 let this = this.downgrade();
                 tabs.on_context(move |id, at, _, cx| {
-                    let Ok(id) = id.parse() else { return log::error!("office: tab {id} is no number") };
+                    let Ok(id) = id.parse() else {
+                        return log::error!("office: tab {id} is no number");
+                    };
                     this.update(cx, |host, cx| {
                         let last = host.core().tab_offer.as_ref();
-                        host.core_mut().tab_offer = Some(ely_ui::menu::Offer::new(last, id, (), at));
+                        host.core_mut().tab_offer =
+                            Some(ely_ui::menu::Offer::new(last, id, (), at));
                         cx.notify();
                     })
                     .ok();
@@ -99,8 +104,13 @@ pub trait Chrome: Host {
                 crate::hold::replay(self, id, window, cx);
             }
             None if Self::Engine::PARKS => {
-                log::info!("{}: tab {id} picked while it loads; its keys wait", Self::KIND.app.slug());
-                self.core().hold.update(cx, |hold, cx| hold.take_keys(id, window, cx));
+                log::info!(
+                    "{}: tab {id} picked while it loads; its keys wait",
+                    Self::KIND.app.slug()
+                );
+                self.core()
+                    .hold
+                    .update(cx, |hold, cx| hold.take_keys(id, window, cx));
             }
             None => log::info!("{}: tab {id} picked while it loads", Self::KIND.app.slug()),
         }
@@ -126,7 +136,10 @@ pub trait Chrome: Host {
     /// Asks before tab `id` is saved over its file.
     fn warn_risk(&mut self, id: u64, then: Option<After>, cx: &mut Context<Self>) {
         if self.core().dialog.is_some() {
-            log::warn!("{}: tab {id}'s risk is not shown behind a dialog", Self::KIND.app.slug());
+            log::warn!(
+                "{}: tab {id}'s risk is not shown behind a dialog",
+                Self::KIND.app.slug()
+            );
             if then.is_some() {
                 self.close_stopped(cx);
             }
@@ -136,23 +149,42 @@ pub trait Chrome: Host {
             return log::error!("{}: tab {id} has no risk to show", Self::KIND.app.slug());
         };
         log::info!("{}: tab {id}'s risk is shown", Self::KIND.app.slug());
-        self.core_mut().dialog = Some(crate::Dialog::Risk { tab: id, then, said });
+        self.core_mut().dialog = Some(crate::Dialog::Risk {
+            tab: id,
+            then,
+            said,
+        });
         cx.notify();
     }
 
     /// The menu's risk warning, on the active tab.
     fn on_show_risk(&mut self, _: &ShowRisk, _: &mut Window, cx: &mut Context<Self>) {
-        match self.active_tab().map(|tab| (tab.id, tab.risk.is_some(), tab.name.clone())) {
+        match self
+            .active_tab()
+            .map(|tab| (tab.id, tab.risk.is_some(), tab.name.clone()))
+        {
             Some((id, true, _)) => self.warn_risk(id, None, cx),
-            Some((_, false, name)) => self.toast(text(cx, "office.risk.none", &[("name", &name)]), Severity::Info, cx),
-            None => self.toast(text(cx, "command.blocked.no_document", &[]), Severity::Warning, cx),
+            Some((_, false, name)) => self.toast(
+                text(cx, "office.risk.none", &[("name", &name)]),
+                Severity::Info,
+                cx,
+            ),
+            None => self.toast(
+                text(cx, "command.blocked.no_document", &[]),
+                Severity::Warning,
+                cx,
+            ),
         }
     }
 
     /// The save state; a risky tab's opens its warning.
     fn state_item(&self, id: &'static str, cx: &mut Context<Self>) -> StatusBarItem {
         let item = StatusBarItem::new(id).label(self.save_state(cx));
-        let Some(tab) = self.active_tab().filter(|tab| tab.risk.is_some()).map(|tab| tab.id) else {
+        let Some(tab) = self
+            .active_tab()
+            .filter(|tab| tab.risk.is_some())
+            .map(|tab| tab.id)
+        else {
             return item;
         };
         let this = cx.entity();

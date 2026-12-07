@@ -16,7 +16,10 @@ fn before(a: Rect, b: Rect) -> bool {
 /// Whether `caret` sits in one of `ranges`, edges included.
 pub(super) fn holds(ranges: &[Rect], caret: Rect) -> bool {
     ranges.iter().any(|r| {
-        caret.0 >= r.0 && caret.0 <= r.0 + r.2 && caret.1 < r.1 + r.3 && r.1 < caret.1 + caret.3.max(1)
+        caret.0 >= r.0
+            && caret.0 <= r.0 + r.2
+            && caret.1 < r.1 + r.3
+            && r.1 < caret.1 + caret.3.max(1)
     })
 }
 
@@ -27,7 +30,11 @@ pub(super) fn step(spots: &[(Rect, bool)], caret: Option<Rect>, forward: bool) -
         return None;
     }
     if let Some(at) = spots.iter().position(|(_, current)| *current) {
-        return Some(if forward { (at + 1) % count } else { (at + count - 1) % count });
+        return Some(if forward {
+            (at + 1) % count
+        } else {
+            (at + count - 1) % count
+        });
     }
     let Some(caret) = caret else {
         return Some(if forward { 0 } else { count - 1 });
@@ -82,7 +89,11 @@ impl Review {
             return;
         };
         let caret = shown.view.read(cx).cursor();
-        let mut roots: Vec<_> = self.notes.iter().filter(|note| note.parent == "0").collect();
+        let mut roots: Vec<_> = self
+            .notes
+            .iter()
+            .filter(|note| note.parent == "0")
+            .collect();
         roots.sort_by(|a, b| {
             if before(a.anchor, b.anchor) {
                 std::cmp::Ordering::Less
@@ -93,7 +104,10 @@ impl Review {
             }
         });
         let active = self.active.as_deref();
-        let spots: Vec<(Rect, bool)> = roots.iter().map(|note| (note.anchor, Some(note.id.as_str()) == active)).collect();
+        let spots: Vec<(Rect, bool)> = roots
+            .iter()
+            .map(|note| (note.anchor, Some(note.id.as_str()) == active))
+            .collect();
         if let Some(at) = step(&spots, caret, forward) {
             let key = SharedString::from(roots[at].id.clone());
             self.select(&key, cx);
@@ -110,8 +124,12 @@ impl Review {
             .changes
             .iter()
             .flat_map(|change| {
-                let words: SharedString = format!("{}
-{hint}", tip(change, cx)).into();
+                let words: SharedString = format!(
+                    "{}
+{hint}",
+                    tip(change, cx)
+                )
+                .into();
                 change.ranges.iter().map(move |rect| (*rect, words.clone()))
             })
             .collect();
@@ -122,12 +140,26 @@ impl Review {
 impl Review {
     /// Previous and next buttons for the pane shown.
     pub(super) fn steps(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        use ely_gpui_component::{buttons::{ButtonVariant, IconButton}, primitives::IconName, theme::ControlSize};
+        use ely_gpui_component::{
+            buttons::{ButtonVariant, IconButton},
+            primitives::IconName,
+            theme::ControlSize,
+        };
         use gpui::{IntoElement as _, ParentElement as _, Styled as _, div};
         let changes = self.pane == super::Pane::Changes;
         let (prev, next, why, none) = match changes {
-            true => ("doc.review.prev_change", "doc.review.next_change", "doc.why.no_changes", self.changes.is_empty()),
-            false => ("doc.review.prev_comment", "doc.review.next_comment", "doc.why.no_comments", self.threads.is_empty()),
+            true => (
+                "doc.review.prev_change",
+                "doc.review.next_change",
+                "doc.why.no_changes",
+                self.changes.is_empty(),
+            ),
+            false => (
+                "doc.review.prev_comment",
+                "doc.review.next_comment",
+                "doc.why.no_comments",
+                self.threads.is_empty(),
+            ),
         };
         let this = cx.entity();
         let button = |id: &'static str, icon, key: &str, forward: bool| {
@@ -148,8 +180,18 @@ impl Review {
         div()
             .flex()
             .gap_1()
-            .child(button("doc-review-prev", IconName::ChevronLeft, prev, false))
-            .child(button("doc-review-next", IconName::ChevronRight, next, true))
+            .child(button(
+                "doc-review-prev",
+                IconName::ChevronLeft,
+                prev,
+                false,
+            ))
+            .child(button(
+                "doc-review-next",
+                IconName::ChevronRight,
+                next,
+                true,
+            ))
             .into_any_element()
     }
 }
@@ -163,14 +205,27 @@ mod tests {
         let (a, b, c) = ((0, 0, 10, 10), (20, 0, 10, 10), (0, 20, 10, 10));
         let none = [(a, false), (b, false), (c, false)];
         assert_eq!(step(&[], None, true), None, "nothing to go to");
-        assert_eq!((step(&none, None, true), step(&none, None, false)), (Some(0), Some(2)));
+        assert_eq!(
+            (step(&none, None, true), step(&none, None, false)),
+            (Some(0), Some(2))
+        );
         // A caret between a and b on one line.
         let caret = Some((15, 2, 0, 8));
-        assert_eq!((step(&none, caret, true), step(&none, caret, false)), (Some(1), Some(0)));
+        assert_eq!(
+            (step(&none, caret, true), step(&none, caret, false)),
+            (Some(1), Some(0))
+        );
         // Past the last one, forward wraps to the first.
         assert_eq!(step(&none, Some((50, 30, 0, 8)), true), Some(0));
-        assert_eq!(step(&none, Some((0, 0, 0, 0)), false), Some(2), "before the first wraps back");
+        assert_eq!(
+            step(&none, Some((0, 0, 0, 0)), false),
+            Some(2),
+            "before the first wraps back"
+        );
         let at_last = [(a, false), (b, false), (c, true)];
-        assert_eq!((step(&at_last, caret, true), step(&at_last, caret, false)), (Some(0), Some(1)));
+        assert_eq!(
+            (step(&at_last, caret, true), step(&at_last, caret, false)),
+            (Some(0), Some(1))
+        );
     }
 }

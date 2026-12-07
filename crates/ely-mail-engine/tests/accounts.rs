@@ -200,9 +200,19 @@ async fn only_a_lasting_outgoing_refusal_leaves_receiving() {
             send(&format!("{reply}\n")),
         ];
         let (outgoing, smtp) = serve(&certs, Security::Tls, smtp).await;
-        let account = Account { incoming, outgoing, ..account("ann@example.com") };
-        let checked = account.check(Secret::Token("tok".into()), &certs.trusted).await;
-        assert!(checked.incoming.is_ok(), "{reply}: {:?}", checked.incoming.err());
+        let account = Account {
+            incoming,
+            outgoing,
+            ..account("ann@example.com")
+        };
+        let checked = account
+            .check(Secret::Token("tok".into()), &certs.trusted)
+            .await;
+        assert!(
+            checked.incoming.is_ok(),
+            "{reply}: {:?}",
+            checked.incoming.err()
+        );
         assert!(checked.outgoing.is_err(), "{reply}");
         assert_eq!(checked.receives_only(), kept, "{reply}");
         for script in [imap, smtp] {
@@ -229,14 +239,28 @@ async fn a_password_refusal_is_read_by_the_same_codes() {
             send("220 mx ready\n"),
             expect("EHLO [127.0.0.1]"),
             send("250-mx\n250 AUTH PLAIN\n"),
-            expect(&format!("AUTH PLAIN {}", STANDARD.encode("\0ann@example.com\0pw"))),
+            expect(&format!(
+                "AUTH PLAIN {}",
+                STANDARD.encode("\0ann@example.com\0pw")
+            )),
             send(&format!("{reply}\n")),
         ];
         let (outgoing, smtp) = serve(&certs, Security::Tls, smtp).await;
-        let account = Account { incoming, outgoing, ..account("ann@example.com") };
-        let checked = account.check(Secret::Password("pw".into()), &certs.trusted).await;
+        let account = Account {
+            incoming,
+            outgoing,
+            ..account("ann@example.com")
+        };
+        let checked = account
+            .check(Secret::Password("pw".into()), &certs.trusted)
+            .await;
         assert!(checked.outgoing.is_err(), "{reply}");
-        assert_eq!(checked.receives_only(), kept, "{reply}: {:?}", checked.outgoing.err());
+        assert_eq!(
+            checked.receives_only(),
+            kept,
+            "{reply}: {:?}",
+            checked.outgoing.err()
+        );
         for script in [imap, smtp] {
             script.await.unwrap().unwrap();
         }
@@ -246,7 +270,10 @@ async fn a_password_refusal_is_read_by_the_same_codes() {
 #[tokio::test]
 async fn an_other_answer_from_one_mechanism_outranks_a_later_refusal() {
     let certs = certs();
-    for (plain, login, kept) in [("454 try later", "534 too weak", false), ("534 too weak", "534 too weak", true)] {
+    for (plain, login, kept) in [
+        ("454 try later", "534 too weak", false),
+        ("534 too weak", "534 too weak", true),
+    ] {
         let imap = vec![
             send("* OK ready\n"),
             expect("{tag} LOGIN \"ann@example.com\" \"pw\""),
@@ -262,7 +289,10 @@ async fn an_other_answer_from_one_mechanism_outranks_a_later_refusal() {
             send("220 mx ready\n"),
             expect("EHLO [127.0.0.1]"),
             send("250-mx\n250 AUTH PLAIN LOGIN\n"),
-            expect(&format!("AUTH PLAIN {}", STANDARD.encode("\0ann@example.com\0pw"))),
+            expect(&format!(
+                "AUTH PLAIN {}",
+                STANDARD.encode("\0ann@example.com\0pw")
+            )),
             send(&format!("{plain}\n")),
             expect("AUTH LOGIN"),
             send(&format!("334 {}\n", STANDARD.encode("Username:"))),
@@ -272,9 +302,20 @@ async fn an_other_answer_from_one_mechanism_outranks_a_later_refusal() {
             send(&format!("{login}\n")),
         ];
         let (outgoing, smtp) = serve(&certs, Security::Tls, smtp).await;
-        let account = Account { incoming, outgoing, ..account("ann@example.com") };
-        let checked = account.check(Secret::Password("pw".into()), &certs.trusted).await;
-        assert_eq!(checked.receives_only(), kept, "{plain}, {login}: {:?}", checked.outgoing.err());
+        let account = Account {
+            incoming,
+            outgoing,
+            ..account("ann@example.com")
+        };
+        let checked = account
+            .check(Secret::Password("pw".into()), &certs.trusted)
+            .await;
+        assert_eq!(
+            checked.receives_only(),
+            kept,
+            "{plain}, {login}: {:?}",
+            checked.outgoing.err()
+        );
         for script in [imap, smtp] {
             script.await.unwrap().unwrap();
         }
@@ -316,7 +357,10 @@ fn what_no_server_could_carry_is_refused() {
     ];
     for account in broken {
         let err = account.valid().unwrap_err();
-        assert!(matches!(err, Error::Invalid(_) | Error::NotAddress(_)), "{err}");
+        assert!(
+            matches!(err, Error::Invalid(_) | Error::NotAddress(_)),
+            "{err}"
+        );
     }
 }
 
@@ -350,10 +394,14 @@ async fn a_gmail_account_from_oauth_loads_and_asks_to_be_added_again() {
     // A kept token, none (session only), and a locked keychain.
     for answer in [Ok(Some("refresh-1".into())), Ok(None), Err("locked".into())] {
         let vault = ely_mail_engine::Vault::new(Box::new(Kept(answer.clone())));
-        let err = ely_mail_engine::sync::secret(&kept[0].1, kept[0].1.auth.provider(), &vault).await.err().unwrap();
+        let err = ely_mail_engine::sync::secret(&kept[0].1, kept[0].1.auth.provider(), &vault)
+            .await
+            .err()
+            .unwrap();
         assert!(matches!(err, Error::SignInAgain(_)), "{answer:?}: {err}");
         assert!(
-            err.to_string().contains("app password; remove this account and add it again"),
+            err.to_string()
+                .contains("app password; remove this account and add it again"),
             "{answer:?}: {err}"
         );
     }

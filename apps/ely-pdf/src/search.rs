@@ -65,7 +65,15 @@ impl Viewer {
         window.focus(&query.focus_handle(cx), cx);
         self.finds += 1;
         let id = self.finds;
-        self.find = Some(Find { id, tab, query, done: 0, round: 0, version: 0, _query: subscription });
+        self.find = Some(Find {
+            id,
+            tab,
+            query,
+            done: 0,
+            round: 0,
+            version: 0,
+            _query: subscription,
+        });
         cx.notify();
     }
 
@@ -113,12 +121,22 @@ impl Viewer {
             view.read(
                 move |worker| {
                     (from..to)
-                        .map(|page| Ok(worker.search(doc, page, &needle)?.into_iter().map(move |quad| (page, quad))))
+                        .map(|page| {
+                            Ok(worker
+                                .search(doc, page, &needle)?
+                                .into_iter()
+                                .map(move |quad| (page, quad)))
+                        })
                         .collect::<std::io::Result<Vec<_>>>()
                         .map(|pages| pages.into_iter().flatten().collect::<Vec<_>>())
                 },
                 move |view, found, cx| {
-                    let live = move |viewer: &Viewer| viewer.find.as_ref().is_some_and(|find| (find.id, find.round) == (finder, round));
+                    let live = move |viewer: &Viewer| {
+                        viewer
+                            .find
+                            .as_ref()
+                            .is_some_and(|find| (find.id, find.round) == (finder, round))
+                    };
                     if !this.upgrade().is_some_and(|viewer| live(viewer.read(cx))) {
                         return;
                     }
@@ -181,7 +199,10 @@ impl Viewer {
 
     /// The find box over the pages, while open.
     pub fn find_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let find = self.find.as_ref().filter(|find| Some(find.tab) == self.core.active())?;
+        let find = self
+            .find
+            .as_ref()
+            .filter(|find| Some(find.tab) == self.core.active())?;
         let view = self.view_of(find.tab)?;
         let (chosen, count) = (view.read(cx).chosen, view.read(cx).found.len());
         let (step, close) = (cx.entity(), cx.entity());
@@ -194,7 +215,15 @@ impl Viewer {
                     cx.notify();
                 })
             });
-        Some(div().flex().justify_end().px_3().py_1().child(widget).into_any_element())
+        Some(
+            div()
+                .flex()
+                .justify_end()
+                .px_3()
+                .py_1()
+                .child(widget)
+                .into_any_element(),
+        )
     }
 }
 

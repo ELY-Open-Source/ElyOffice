@@ -4,9 +4,13 @@ use std::io;
 
 use rustls_pki_types::{CertificateDer, UnixTime};
 use unicode_normalization::UnicodeNormalization as _;
-use webpki::{ALL_VERIFICATION_ALGS, EndEntityCert, ExtendedKeyUsageValidator, KeyPurposeIdIter, anchor_from_trusted_cert};
+use webpki::{
+    ALL_VERIFICATION_ALGS, EndEntityCert, ExtendedKeyUsageValidator, KeyPurposeIdIter,
+    anchor_from_trusted_cert,
+};
 use x509_parser::prelude::{
-    AttributeTypeAndValue, ParsedExtension, X509Certificate, X509Extension, X509Name, parse_x509_certificate,
+    AttributeTypeAndValue, ParsedExtension, X509Certificate, X509Extension, X509Name,
+    parse_x509_certificate,
 };
 
 use super::Trust;
@@ -26,7 +30,10 @@ pub fn check(chain: &[Vec<u8>], anchors: Option<&[Vec<u8>]>) -> io::Result<Trust
         return Err(io::Error::other("a signature with no certificate"));
     };
     let roots = match anchors {
-        Some(anchors) => anchors.iter().map(|der| CertificateDer::from(der.clone())).collect(),
+        Some(anchors) => anchors
+            .iter()
+            .map(|der| CertificateDer::from(der.clone()))
+            .collect(),
         None => system()?,
     };
     // webpki takes neither a root nor a CA as signer.
@@ -41,20 +48,37 @@ pub fn check(chain: &[Vec<u8>], anchors: Option<&[Vec<u8>]>) -> io::Result<Trust
         }
     }
     let leaf = CertificateDer::from(leaf.as_slice());
-    let leaf = EndEntityCert::try_from(&leaf).map_err(|error| io::Error::other(format!("the signer's certificate: {error}")))?;
-    let pool: Vec<CertificateDer> = rest.iter().map(|der| CertificateDer::from(der.as_slice())).collect();
-    Ok(match leaf.verify_for_usage(ALL_VERIFICATION_ALGS, &anchors, &pool, UnixTime::now(), AnyUsage, None, None) {
-        Ok(_) => Trust::Trusted,
-        Err(webpki::Error::CaUsedAsEndEntity) => base(&chain[0], rest, &roots),
-        Err(why) => Trust::Untrusted(why.to_string()),
-    })
+    let leaf = EndEntityCert::try_from(&leaf)
+        .map_err(|error| io::Error::other(format!("the signer's certificate: {error}")))?;
+    let pool: Vec<CertificateDer> = rest
+        .iter()
+        .map(|der| CertificateDer::from(der.as_slice()))
+        .collect();
+    Ok(
+        match leaf.verify_for_usage(
+            ALL_VERIFICATION_ALGS,
+            &anchors,
+            &pool,
+            UnixTime::now(),
+            AnyUsage,
+            None,
+            None,
+        ) {
+            Ok(_) => Trust::Trusted,
+            Err(webpki::Error::CaUsedAsEndEntity) => base(&chain[0], rest, &roots),
+            Err(why) => Trust::Untrusted(why.to_string()),
+        },
+    )
 }
 
 /// The basic X.509 policy, as Windows and macOS apply it.
 fn base(leaf: &[u8], rest: &[Vec<u8>], roots: &[CertificateDer]) -> Trust {
     let checked = (|| {
         let signer = parse(leaf).map_err(|error| format!("the signer's certificate: {error}"))?;
-        let pool = rest.iter().map(|der| parse(der)).collect::<Result<Vec<_>, _>>()?;
+        let pool = rest
+            .iter()
+            .map(|der| parse(der))
+            .collect::<Result<Vec<_>, _>>()?;
         let mut anchors = Vec::with_capacity(roots.len());
         for root in roots {
             match parse(root) {
@@ -72,7 +96,9 @@ fn base(leaf: &[u8], rest: &[Vec<u8>], roots: &[CertificateDer]) -> Trust {
 
 /// One DER certificate, parsed.
 fn parse(der: &[u8]) -> Result<X509Certificate<'_>, String> {
-    parse_x509_certificate(der).map(|(_, cert)| cert).map_err(|error| error.to_string())
+    parse_x509_certificate(der)
+        .map(|(_, cert)| cert)
+        .map_err(|error| error.to_string())
 }
 
 /// Whether `cert` chains to an anchor; `below` counts path-length CAs.
@@ -91,10 +117,17 @@ fn reaches(
         enforced(ext).map_err(|why| format!("{name} {why}"))?;
     }
     // Fails closed: name constraints are not evaluated.
-    if cert.name_constraints().map_err(|error| error.to_string())?.is_some() {
+    if cert
+        .name_constraints()
+        .map_err(|error| error.to_string())?
+        .is_some()
+    {
         return Err(format!("{name} has name constraints"));
     }
-    if anchors.iter().any(|anchor| anchor.as_raw() == cert.as_raw()) {
+    if anchors
+        .iter()
+        .any(|anchor| anchor.as_raw() == cert.as_raw())
+    {
         return Ok(());
     }
     if depth > MAX_DEPTH {
@@ -107,7 +140,9 @@ fn reaches(
         }
         // Self-issued CAs do not count (RFC 5280, 4.2.1.9).
         let counted = below + u32::from(!same_name(issuer.subject(), issuer.issuer()));
-        match issues(issuer, cert, below).and_then(|()| reaches(issuer, pool, anchors, counted, depth + 1)) {
+        match issues(issuer, cert, below)
+            .and_then(|()| reaches(issuer, pool, anchors, counted, depth + 1))
+        {
             Ok(()) => return Ok(()),
             Err(error) => why = error,
         }
@@ -123,7 +158,10 @@ fn same_name(a: &X509Name, b: &X509Name) -> bool {
     let rdns = |name: &X509Name| -> Vec<Vec<Attr>> {
         name.iter()
             .map(|rdn| {
-                let mut attrs: Vec<_> = rdn.iter().map(|attr| (attr.attr_type().to_id_string(), folded(attr))).collect();
+                let mut attrs: Vec<_> = rdn
+                    .iter()
+                    .map(|attr| (attr.attr_type().to_id_string(), folded(attr)))
+                    .collect();
                 attrs.sort();
                 attrs
             })
@@ -138,11 +176,19 @@ fn folded(attr: &AttributeTypeAndValue) -> Result<String, (u32, Vec<u8>)> {
     let (tag, bytes) = (value.tag().0, attr.as_slice());
     // RFC 4518 2.1: each string type to Unicode first.
     let text = match tag {
-        BMP => wide(bytes, 2).and_then(|units| char::decode_utf16(units.map(|unit| unit as u16)).collect::<Result<String, _>>().ok()),
-        UNIVERSAL => wide(bytes, 4).and_then(|units| units.map(char::from_u32).collect::<Option<String>>()),
+        BMP => wide(bytes, 2).and_then(|units| {
+            char::decode_utf16(units.map(|unit| unit as u16))
+                .collect::<Result<String, _>>()
+                .ok()
+        }),
+        UNIVERSAL => {
+            wide(bytes, 4).and_then(|units| units.map(char::from_u32).collect::<Option<String>>())
+        }
         _ => attr.as_str().ok().map(str::to_string),
     };
-    text.as_deref().and_then(prepared).ok_or_else(|| (tag, bytes.to_vec()))
+    text.as_deref()
+        .and_then(prepared)
+        .ok_or_else(|| (tag, bytes.to_vec()))
 }
 
 /// The ASN.1 tags of BMPString and UniversalString.
@@ -151,7 +197,11 @@ const UNIVERSAL: u32 = 28;
 
 /// Big-endian units of `size` bytes; None on a ragged end.
 fn wide(bytes: &[u8], size: usize) -> Option<impl Iterator<Item = u32> + '_> {
-    bytes.len().is_multiple_of(size).then(|| bytes.chunks(size).map(|unit| unit.iter().fold(0, |sum, byte| sum << 8 | u32::from(*byte))))
+    bytes.len().is_multiple_of(size).then(|| {
+        bytes
+            .chunks(size)
+            .map(|unit| unit.iter().fold(0, |sum, byte| sum << 8 | u32::from(*byte)))
+    })
 }
 
 /// RFC 4518, 2.2 to 2.6, for case-ignore matching.
@@ -266,10 +316,17 @@ fn mapped_to_nothing(c: char) -> bool {
 /// Refuses an unreadable extension, or a critical one left unchecked.
 fn enforced(ext: &X509Extension) -> Result<(), String> {
     match ext.parsed_extension() {
-        ParsedExtension::ParseError { error } => Err(format!("has an unreadable extension {}: {error}", ext.oid)),
+        ParsedExtension::ParseError { error } => {
+            Err(format!("has an unreadable extension {}: {error}", ext.oid))
+        }
         // Any usage is accepted, as on macOS and Windows.
-        ParsedExtension::BasicConstraints(_) | ParsedExtension::KeyUsage(_) | ParsedExtension::ExtendedKeyUsage(_) => Ok(()),
-        _ if ext.critical => Err(format!("has a critical extension Ely does not check: {}", ext.oid)),
+        ParsedExtension::BasicConstraints(_)
+        | ParsedExtension::KeyUsage(_)
+        | ParsedExtension::ExtendedKeyUsage(_) => Ok(()),
+        _ if ext.critical => Err(format!(
+            "has a critical extension Ely does not check: {}",
+            ext.oid
+        )),
         _ => Ok(()),
     }
 }
@@ -280,14 +337,24 @@ const MAX_DEPTH: u32 = 8;
 /// Whether `issuer` may sign certificates and signed `cert`.
 fn issues(issuer: &X509Certificate, cert: &X509Certificate, below: u32) -> Result<(), String> {
     let name = issuer.subject();
-    let basic = issuer.basic_constraints().map_err(|error| error.to_string())?;
+    let basic = issuer
+        .basic_constraints()
+        .map_err(|error| error.to_string())?;
     let Some(basic) = basic.filter(|basic| basic.value.ca) else {
         return Err(format!("{name} is not a CA"));
     };
-    if basic.value.path_len_constraint.is_some_and(|max| below > max) {
+    if basic
+        .value
+        .path_len_constraint
+        .is_some_and(|max| below > max)
+    {
         return Err(format!("{name} allows a shorter chain"));
     }
-    if issuer.key_usage().map_err(|error| error.to_string())?.is_some_and(|usage| !usage.value.key_cert_sign()) {
+    if issuer
+        .key_usage()
+        .map_err(|error| error.to_string())?
+        .is_some_and(|usage| !usage.value.key_cert_sign())
+    {
         return Err(format!("{name} may not sign certificates"));
     }
     cert.verify_signature(Some(issuer.public_key()))
@@ -314,17 +381,28 @@ mod tests {
 
     #[test]
     fn a_self_signed_signer_is_not_trusted_by_the_system() {
-        assert!(matches!(check(&[signer()], None).expect("checks"), Trust::Untrusted(why) if !why.is_empty()));
+        assert!(
+            matches!(check(&[signer()], None).expect("checks"), Trust::Untrusted(why) if !why.is_empty())
+        );
     }
 
     #[test]
     fn a_chain_to_a_trusted_root_is_trusted() {
-        assert_eq!(check(&[leaf()], Some(&[root()])).expect("checks"), Trust::Trusted);
-        assert_eq!(check(&[signer()], Some(&[signer()])).expect("checks"), Trust::Trusted);
+        assert_eq!(
+            check(&[leaf()], Some(&[root()])).expect("checks"),
+            Trust::Trusted
+        );
+        assert_eq!(
+            check(&[signer()], Some(&[signer()])).expect("checks"),
+            Trust::Trusted
+        );
     }
 
     #[test]
     fn a_chain_to_another_root_is_not() {
-        assert!(matches!(check(&[leaf()], Some(&[signer()])).expect("checks"), Trust::Untrusted(_)));
+        assert!(matches!(
+            check(&[leaf()], Some(&[signer()])).expect("checks"),
+            Trust::Untrusted(_)
+        ));
     }
 }

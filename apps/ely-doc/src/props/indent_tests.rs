@@ -37,7 +37,11 @@ fn two(indent: &str) -> String {
 }
 
 /// The panel on a document whose first paragraph has `indent`.
-fn opened(cx: &mut TestAppContext, dir: &std::path::Path, indent: &str) -> Option<(Entity<Docs>, Entity<Props>)> {
+fn opened(
+    cx: &mut TestAppContext,
+    dir: &std::path::Path,
+    indent: &str,
+) -> Option<(Entity<Docs>, Entity<Props>)> {
     let docs = docs(cx, dir)?;
     cx.update(ely_gpui_component::init_for_tests);
     let path = dir.join("indent.fodt");
@@ -68,10 +72,25 @@ fn leaving_the_field_untyped_keeps_the_indent_and_its_unit() {
     // The indent, its state, a key, the state after it.
     let cases = [
         (r#"fo:text-indent="1cm""#, "56700,twip", "3", "300,ic"),
-        (r#"fo:text-indent="0cm" loext:text-indent="2em""#, "200,em", "3", "300,ic"),
-        (r#"fo:text-indent="0cm" loext:text-indent="1.25ic""#, "125,ic", "backspace", "120,ic"),
+        (
+            r#"fo:text-indent="0cm" loext:text-indent="2em""#,
+            "200,em",
+            "3",
+            "300,ic",
+        ),
+        (
+            r#"fo:text-indent="0cm" loext:text-indent="1.25ic""#,
+            "125,ic",
+            "backspace",
+            "120,ic",
+        ),
         // Past what the field takes: shown as a hint, kept.
-        (r#"fo:text-indent="0cm" loext:text-indent="25ic""#, "2500,ic", "3", "300,ic"),
+        (
+            r#"fo:text-indent="0cm" loext:text-indent="25ic""#,
+            "2500,ic",
+            "3",
+            "300,ic",
+        ),
     ];
     for (indent, held, key, after) in cases {
         let dir = tempfile::tempdir().expect("a temp dir");
@@ -91,7 +110,11 @@ fn leaving_the_field_untyped_keeps_the_indent_and_its_unit() {
         // One step back: the file's own indent.
         cx.update(|app| props.update(app, |props, cx| props.run("edit.undo", &[], cx)));
         settle(&cx, |app| state(app).as_deref() != Some(after));
-        assert_eq!(cx.update(|app| state(app)).as_deref(), Some(held), "{indent}: the visit alone changed it too");
+        assert_eq!(
+            cx.update(|app| state(app)).as_deref(),
+            Some(held),
+            "{indent}: the visit alone changed it too"
+        );
     }
 }
 
@@ -99,10 +122,16 @@ fn leaving_the_field_untyped_keeps_the_indent_and_its_unit() {
 fn a_redo_out_of_a_mixed_selection_shows_the_indent_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
-    let Some((docs, props)) = opened(&mut cx, dir.path(), r#"fo:text-indent="0cm" loext:text-indent="2ic""#) else {
+    let Some((docs, props)) = opened(
+        &mut cx,
+        dir.path(),
+        r#"fo:text-indent="0cm" loext:text-indent="2ic""#,
+    ) else {
         return eprintln!("SKIP: no LOK build");
     };
-    let run = |cx: &mut TestAppContext, id: &str, values: &[&str]| cx.update(|app| props.update(app, |props, cx| props.run(id, values, cx)));
+    let run = |cx: &mut TestAppContext, id: &str, values: &[&str]| {
+        cx.update(|app| props.update(app, |props, cx| props.run(id, values, cx)))
+    };
     let state = |app: &gpui::App, uno: &str| props.read(app).state(uno, app);
     let indent = |app: &gpui::App| state(app, FIRST_LINE);
     settle(&cx, |app| indent(app).as_deref() == Some("200,ic"));
@@ -117,8 +146,14 @@ fn a_redo_out_of_a_mixed_selection_shows_the_indent_again() {
     settle(&cx, |app| indent(app).as_deref() == Some("-150,ic"));
     let id = cx.update(|app| docs.read(app).core.active().expect("a tab"));
     let saved = dir.path().join("redo.odt");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, saved.clone(), None, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, saved.clone(), None, window, cx)
+    });
     written(&cx, &saved, None);
     let flat = text_of(&mut cx, &docs, &saved);
-    assert!(flat.contains(r#"loext:text-indent="-1.5ic""#) && !flat.contains(r#"loext:text-indent="2ic""#), "the redo did not reach the file");
+    assert!(
+        flat.contains(r#"loext:text-indent="-1.5ic""#)
+            && !flat.contains(r#"loext:text-indent="2ic""#),
+        "the redo did not reach the file"
+    );
 }

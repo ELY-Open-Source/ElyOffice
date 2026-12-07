@@ -5,7 +5,10 @@ use ely_gpui_component::{
     primitives::raise,
 };
 use ely_office::prelude::*;
-use gpui::{AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, Window, div};
+use gpui::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _,
+    Window, div,
+};
 
 use super::Bar;
 use crate::book::Book;
@@ -18,7 +21,12 @@ impl Book {
         };
         let input = self.bars.formula.read(cx);
         let (text, caret) = (input.text().to_string(), input.cursor());
-        if self.bars.drafted.as_ref().is_some_and(|(at, drafted, sent)| *at == tab && *drafted == text && *sent == caret) {
+        if self
+            .bars
+            .drafted
+            .as_ref()
+            .is_some_and(|(at, drafted, sent)| *at == tab && *drafted == text && *sent == caret)
+        {
             return;
         }
         let Some(view) = self.tab(tab).map(|open| open.view.clone()) else {
@@ -72,19 +80,30 @@ impl Book {
             .left_0()
             .block_mouse_except_scroll()
             .child(hint);
-        Some((raise("table-formula-hints", place).into_any_element(), offering))
+        Some((
+            raise("table-formula-hints", place).into_any_element(),
+            offering,
+        ))
     }
 
     /// The functions on offer to the current draft.
     fn draft_offers(&self, cx: &Context<Self>) -> Vec<String> {
         self.active_tab().map_or_else(Vec::new, |tab| {
-            tab.view.read(cx).draft_functions().iter().map(|item| item.label.to_string()).collect()
+            tab.view
+                .read(cx)
+                .draft_functions()
+                .iter()
+                .map(|item| item.label.to_string())
+                .collect()
         })
     }
 
     /// A clicked function, if the current draft still offers it.
     pub(super) fn pick_offer(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.active_tab().is_some_and(|tab| tab.view.read(cx).draft_offers(name)) {
+        if self
+            .active_tab()
+            .is_some_and(|tab| tab.view.read(cx).draft_offers(name))
+        {
             self.take_function(name, window, cx);
         }
     }
@@ -138,7 +157,11 @@ fn with_function(text: &str, caret: usize, name: &str) -> (String, usize) {
         .last()
         .map_or(caret, |(at, _)| at);
     let rest = &text[caret..];
-    let call = if rest.starts_with('(') { name.to_string() } else { format!("{name}(") };
+    let call = if rest.starts_with('(') {
+        name.to_string()
+    } else {
+        format!("{name}(")
+    };
     let taken = format!("{}{call}{rest}", &text[..start]);
     // The caret goes inside the call.
     (taken, start + name.len() + 1)
@@ -151,9 +174,19 @@ mod tests {
     #[test]
     fn a_taken_function_replaces_the_word_before_the_caret() {
         assert_eq!(with_function("=su", 3, "SUM"), ("=SUM(".to_string(), 5));
-        assert_eq!(with_function("=1+cou+2", 6, "COUNT"), ("=1+COUNT(+2".to_string(), 9));
+        assert_eq!(
+            with_function("=1+cou+2", 6, "COUNT"),
+            ("=1+COUNT(+2".to_string(), 9)
+        );
         assert_eq!(with_function("=A1*", 4, "PI"), ("=A1*PI(".to_string(), 7));
-        assert_eq!(with_function("=数值+su", 10, "SUM"), ("=数值+SUM(".to_string(), 12));
-        assert_eq!(with_function("=SU(A1)", 3, "SUM"), ("=SUM(A1)".to_string(), 5), "the arguments stay");
+        assert_eq!(
+            with_function("=数值+su", 10, "SUM"),
+            ("=数值+SUM(".to_string(), 12)
+        );
+        assert_eq!(
+            with_function("=SU(A1)", 3, "SUM"),
+            ("=SUM(A1)".to_string(), 5),
+            "the arguments stay"
+        );
     }
 }

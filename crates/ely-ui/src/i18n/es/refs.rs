@@ -20,7 +20,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.insert.remove_watermark", "Quitar marca de agua"),
     ("doc.watermark.title", "Insertar marca de agua"),
     ("doc.watermark.text", "Texto"),
-    ("doc.watermark.empty", "Escribe el texto de la marca de agua"),
+    (
+        "doc.watermark.empty",
+        "Escribe el texto de la marca de agua",
+    ),
     ("doc.bookmark.title", "Insertar marcador"),
     ("doc.bookmark.name", "Nombre"),
     ("doc.bookmark.empty", "Asigne un nombre al marcador."),
@@ -64,8 +67,14 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.review.accept_all", "Aceptar todos"),
     ("doc.review.reject_all", "Rechazar todos"),
     ("doc.review.delete_comments", "Eliminar los comentarios…"),
-    ("doc.review.delete_comments.title", "¿Eliminar todos los comentarios?"),
-    ("doc.review.delete_comments.body", "Elimina todos los comentarios y respuestas ({count}). El texto y los cambios siguen igual; Deshacer los restaura."),
+    (
+        "doc.review.delete_comments.title",
+        "¿Eliminar todos los comentarios?",
+    ),
+    (
+        "doc.review.delete_comments.body",
+        "Elimina todos los comentarios y respuestas ({count}). El texto y los cambios siguen igual; Deshacer los restaura.",
+    ),
     ("doc.review.delete_comments.confirm", "Eliminar todos"),
     ("doc.review.panel", "Comentarios y cambios"),
     (

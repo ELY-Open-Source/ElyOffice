@@ -29,7 +29,9 @@ pub fn slide_show(json: &str) -> io::Result<Vec<ShowSlide>> {
     list.iter()
         .map(|item| {
             Ok(ShowSlide {
-                hidden: item["hidden"].as_bool().ok_or_else(|| bad("hidden", item))?,
+                hidden: item["hidden"]
+                    .as_bool()
+                    .ok_or_else(|| bad("hidden", item))?,
                 notes: (item["notes"].as_str().map(str::to_string))
                     .ok_or_else(|| bad("notes", item))?,
                 transition: transition_of(&item["transition"])?,

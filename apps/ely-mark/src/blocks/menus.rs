@@ -28,7 +28,10 @@ fn choose(menu: fn(&App) -> Menu, row: usize, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     // The menus sit in the title row or below it.
     let menus = cx.debug_bounds("title-menus").expect("the menus");
-    cx.simulate_click(point(menus.left() + px(12.), menus.center().y), Modifiers::none());
+    cx.simulate_click(
+        point(menus.left() + px(12.), menus.center().y),
+        Modifiers::none(),
+    );
     cx.run_until_parked();
     press(&format!("{} enter", vec!["down"; row].join(" ")), cx);
     let enter = Keystroke::parse("enter").expect("a key");

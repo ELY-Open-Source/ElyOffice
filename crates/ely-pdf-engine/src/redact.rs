@@ -52,12 +52,17 @@ pub struct Cleaning {
 
 impl Cleaning {
     fn mask(self) -> u64 {
-        u64::from(self.meta) | u64::from(self.annots) << 1 | u64::from(self.files) << 2 | u64::from(self.hidden) << 3
+        u64::from(self.meta)
+            | u64::from(self.annots) << 1
+            | u64::from(self.files) << 2
+            | u64::from(self.hidden) << 3
     }
 }
 
 fn count(value: &Value, key: &str) -> io::Result<usize> {
-    let n = value[key].as_u64().ok_or_else(|| io::Error::other(format!("a bad {key} in {value}")))?;
+    let n = value[key]
+        .as_u64()
+        .ok_or_else(|| io::Error::other(format!("a bad {key} in {value}")))?;
     usize::try_from(n).map_err(io::Error::other)
 }
 
@@ -74,15 +79,23 @@ fn reach(bytes: &[u8]) -> io::Result<Reach> {
 }
 
 fn utf8(path: &Path) -> io::Result<&str> {
-    path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))
+    path.to_str()
+        .ok_or_else(|| io::Error::other("a path that is not UTF-8"))
 }
 
 impl Worker {
     /// Writes `out` without `regions`; an unclean result is an error.
     pub fn redact(&mut self, doc: Doc, regions: &[Region], out: &Path) -> io::Result<Redacted> {
-        let spec: Vec<Value> = regions.iter().map(|r| json!({ "page": r.page, "rect": r.rect })).collect();
-        let ask = self.on(&doc)?.str(&Value::Array(spec).to_string()).str(utf8(out)?);
-        let value: Value = serde_json::from_slice(&self.request(tag::REDACT, &ask.bytes())?).map_err(io::Error::other)?;
+        let spec: Vec<Value> = regions
+            .iter()
+            .map(|r| json!({ "page": r.page, "rect": r.rect }))
+            .collect();
+        let ask = self
+            .on(&doc)?
+            .str(&Value::Array(spec).to_string())
+            .str(utf8(out)?);
+        let value: Value = serde_json::from_slice(&self.request(tag::REDACT, &ask.bytes())?)
+            .map_err(io::Error::other)?;
         Ok(Redacted {
             regions: count(&value, "regions")?,
             text: count(&value, "text")?,
@@ -94,7 +107,10 @@ impl Worker {
 
     /// Counts what cleaning reaches; `scratch` holds a passing copy.
     pub fn clean_scan(&mut self, doc: Doc, scratch: &Path) -> io::Result<Reach> {
-        reach(&self.request(tag::CLEAN_SCAN, &self.whole(&doc)?.str(utf8(scratch)?).bytes())?)
+        reach(&self.request(
+            tag::CLEAN_SCAN,
+            &self.whole(&doc)?.str(utf8(scratch)?).bytes(),
+        )?)
     }
 
     /// Writes `out` cleaned; what is left in it.

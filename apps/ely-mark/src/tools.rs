@@ -1,7 +1,7 @@
 //! The table menu's work on the shown file (MARK-06).
 
-use ely_gpui_component::secondary;
 use ely_gpui_component::documents::TableEdit;
+use ely_gpui_component::secondary;
 use ely_ui::{commands, i18n::text};
 use gpui::{Action, App, Context, InteractiveElement as _, KeyBinding, Menu, MenuItem, actions};
 

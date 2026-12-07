@@ -67,7 +67,13 @@ pub(crate) async fn within<T>(step: Stage, work: impl Future<Output = T>) -> Res
 pub(crate) async fn tcp(server: &Server, tls: &TlsConnector) -> Result<Link> {
     let host = server.host.as_str();
     let stream = match crate::proxy::for_host(host)? {
-        Some(route) => within(Stage::ConnectingThroughProxy, crate::proxy::tunnel(&route, host, server.port, tls)).await??,
+        Some(route) => {
+            within(
+                Stage::ConnectingThroughProxy,
+                crate::proxy::tunnel(&route, host, server.port, tls),
+            )
+            .await??
+        }
         None => Link::Plain(
             within(Stage::Connecting, TcpStream::connect((host, server.port)))
                 .await?
@@ -81,7 +87,10 @@ pub(crate) async fn tcp(server: &Server, tls: &TlsConnector) -> Result<Link> {
 /// The peer hung up: early EOF, reset or abort.
 pub(crate) fn dropped(err: &std::io::Error) -> bool {
     use std::io::ErrorKind::{ConnectionAborted, ConnectionReset, UnexpectedEof};
-    matches!(err.kind(), UnexpectedEof | ConnectionReset | ConnectionAborted)
+    matches!(
+        err.kind(),
+        UnexpectedEof | ConnectionReset | ConnectionAborted
+    )
 }
 
 pub(crate) async fn tls(tcp: Link, server: &Server, tls: &TlsConnector) -> Result<Stream> {

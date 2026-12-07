@@ -11,32 +11,63 @@ fn a_held_screen_keeps_its_border_reach() {
         let cx = gpui::TestAppContext::single();
         let (view, bounds) = long_view(&cx, &install);
         let top = cx.update(|app| view.read(app).scroll.1) + 1500;
-        let columns = crate::table::Lines { left: 0, right: 240, offset: 1500, inner: vec![], ends: None };
-        let rows = crate::table::Lines { left: 0, right: 3000, offset: top, inner: vec![], ends: None };
+        let columns = crate::table::Lines {
+            left: 0,
+            right: 240,
+            offset: 1500,
+            inner: vec![],
+            ends: None,
+        };
+        let rows = crate::table::Lines {
+            left: 0,
+            right: 3000,
+            offset: top,
+            inner: vec![],
+            ends: None,
+        };
         let table = crate::table::Table { columns, rows };
-        let position = cx.update(|app| view.update(app, |view, _| {
-            view.read_borders(Some(table), u64::MAX);
-            view.handle_size = px(6.0);
-            view.window_point((1500, top + 1500)) + point(px(offset), px(0.0))
-        }));
-        let before = cx.update(|app| view.update(app, |view, cx| {
-            let hit = view.hold_border(position);
-            if hit { assert!(view.drop_border(position, cx)); }
-            hit
-        }));
+        let position = cx.update(|app| {
+            view.update(app, |view, _| {
+                view.read_borders(Some(table), u64::MAX);
+                view.handle_size = px(6.0);
+                view.window_point((1500, top + 1500)) + point(px(offset), px(0.0))
+            })
+        });
+        let before = cx.update(|app| {
+            view.update(app, |view, cx| {
+                let hit = view.hold_border(position);
+                if hit {
+                    assert!(view.drop_border(position, cx));
+                }
+                hit
+            })
+        });
         let old = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
         cx.update(|app| view.update(app, |view, cx| view.set_zoom(zoom, cx)));
         let waiting = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
-        assert_eq!(drawn(&old), drawn(&waiting), "the same old screen remains visible");
+        assert_eq!(
+            drawn(&old),
+            drawn(&waiting),
+            "the same old screen remains visible"
+        );
         landed(&cx, &view);
-        let after = cx.update(|app| view.update(app, |view, _| {
-            assert_eq!(view.drawn().1.zoom, 1.0, "the old scale still shows");
-            assert_eq!(view.seen().1.zoom, zoom, "the target is ready, not yet drawn");
-            view.hold_border(position)
-        }));
+        let after = cx.update(|app| {
+            view.update(app, |view, _| {
+                assert_eq!(view.drawn().1.zoom, 1.0, "the old scale still shows");
+                assert_eq!(
+                    view.seen().1.zoom,
+                    zoom,
+                    "the target is ready, not yet drawn"
+                );
+                view.hold_border(position)
+            })
+        });
         results.push((zoom, offset, before, after));
     }
-    assert!(results.iter().all(|(_, _, before, after)| before == after), "{results:?}");
+    assert!(
+        results.iter().all(|(_, _, before, after)| before == after),
+        "{results:?}"
+    );
 }
 
 /// Prepares frames until one asks for nothing.
@@ -54,7 +85,10 @@ pub(super) fn settle(cx: &gpui::TestAppContext, view: &Entity<LokView>, bounds: 
 }
 
 /// A long document laid out at 800 by 600.
-pub(super) fn long_view(cx: &gpui::TestAppContext, install: &std::path::Path) -> (Entity<LokView>, Bounds<Pixels>) {
+pub(super) fn long_view(
+    cx: &gpui::TestAppContext,
+    install: &std::path::Path,
+) -> (Entity<LokView>, Bounds<Pixels>) {
     let view = cx.update(|app| live_view(app, install).0);
     cx.update(|app| {
         view.update(app, |view, cx| {
@@ -65,11 +99,22 @@ pub(super) fn long_view(cx: &gpui::TestAppContext, install: &std::path::Path) ->
                 }
             }
             let measured = super::super::measure(&view.worker, &view.doc);
-            view.apply_batch(crate::Events { generation: 1, all: true, ..crate::Events::default() }, Some(measured), cx);
+            view.apply_batch(
+                crate::Events {
+                    generation: 1,
+                    all: true,
+                    ..crate::Events::default()
+                },
+                Some(measured),
+                cx,
+            );
             view.viewport = (800.0, 600.0);
         })
     });
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(800.0), px(600.0)) };
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(800.0), px(600.0)),
+    };
     settle(cx, &view, bounds);
     (view, bounds)
 }
@@ -82,7 +127,9 @@ pub(super) fn landed(cx: &gpui::TestAppContext, view: &Entity<LokView>) {
         std::thread::sleep(std::time::Duration::from_millis(5));
         let whole = cx.update(|app| {
             let view = view.read(app);
-            view.on_screen.iter().all(|key| view.tiles.get(key).is_some_and(|tile| !tile.stale))
+            view.on_screen
+                .iter()
+                .all(|key| view.tiles.get(key).is_some_and(|tile| !tile.stale))
         });
         if whole {
             return;
@@ -102,14 +149,21 @@ pub(super) fn counted(cx: &gpui::TestAppContext, view: &Entity<LokView>, what: &
     let deadline = std::time::Instant::now() + crate::client::tests::HANG;
     // Polls the kernel's count; gpui stays unticked.
     while worker.state(&doc).expect("the state reads").1 <= seen {
-        assert!(std::time::Instant::now() < deadline, "{what}: the kernel never counted the change");
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{what}: the kernel never counted the change"
+        );
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 }
 
 /// Each drawn tile's place and image address.
 fn drawn(painted: &super::super::render::Painted) -> Vec<(Bounds<Pixels>, usize)> {
-    painted.tiles.iter().map(|(place, image, _)| (*place, Arc::as_ptr(image) as usize)).collect()
+    painted
+        .tiles
+        .iter()
+        .map(|(place, image, _)| (*place, Arc::as_ptr(image) as usize))
+        .collect()
 }
 
 #[test]
@@ -119,7 +173,11 @@ fn a_jump_keeps_the_whole_old_screen_until_the_new_one_is_whole() {
     };
     let cx = gpui::TestAppContext::single();
     let (view, bounds) = long_view(&cx, &install);
-    cx.update(|app| view.update(app, |view, _| view.selection = vec![(1500, view.scroll.1 + 3000, 3000, 300)]));
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            view.selection = vec![(1500, view.scroll.1 + 3000, 3000, 300)]
+        })
+    });
     let before = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
     assert!(!before.tiles.is_empty(), "a whole first screen");
     assert!(!before.selection.is_empty(), "the selection shows on it");
@@ -131,23 +189,57 @@ fn a_jump_keeps_the_whole_old_screen_until_the_new_one_is_whole() {
     // A selected object and a table on the old screen.
     let top = cx.update(|app| view.read(app).scroll.1) + 1500;
     let frame = (1500, top, 3000, 1500);
-    let line = |at: i32| crate::table::Line { position: at, min: 0, max: 6000, hidden: false };
-    let span = |offset, inner| crate::table::Lines { left: 0, right: 6000, offset, inner, ends: None };
-    let table = crate::table::Table { columns: span(1500, vec![line(3000)]), rows: span(top + 3000, vec![]) };
+    let line = |at: i32| crate::table::Line {
+        position: at,
+        min: 0,
+        max: 6000,
+        hidden: false,
+    };
+    let span = |offset, inner| crate::table::Lines {
+        left: 0,
+        right: 6000,
+        offset,
+        inner,
+        ends: None,
+    };
+    let table = crate::table::Table {
+        columns: span(1500, vec![line(3000)]),
+        rows: span(top + 3000, vec![]),
+    };
     cx.update(|app| view.update(app, |view, _| view.read_borders(Some(table), u64::MAX)));
     let corner = cx.update(|app| view.read(app).window_point((4500, top + 1500)));
     let border = cx.update(|app| view.read(app).window_point((4500, top + 4500)));
     cx.update(|app| view.update(app, |view, _| view.scroll.1 = view.extent().1 / 2));
-    assert_eq!(under(&cx), old, "read before the next paint, it maps the same");
+    assert_eq!(
+        under(&cx),
+        old,
+        "read before the next paint, it maps the same"
+    );
     let waiting = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
-    assert_eq!(drawn(&waiting), drawn(&before), "the old screen stays, every tile in place");
+    assert_eq!(
+        drawn(&waiting),
+        drawn(&before),
+        "the old screen stays, every tile in place"
+    );
     assert_eq!(waiting.pages, before.pages, "its pages stay with it");
     assert_eq!(under(&cx), old, "a click lands on the screen it sees");
-    assert_eq!(cx.update(|app| view.read(app).cursor_bounds()), caret, "the caret stays with it");
+    assert_eq!(
+        cx.update(|app| view.read(app).cursor_bounds()),
+        caret,
+        "the caret stays with it"
+    );
     assert_eq!(waiting.selection, before.selection, "so does the selection");
     landed(&cx, &view);
-    assert_eq!(under(&cx), old, "every tile in, not yet drawn: clicks keep the old screen");
-    assert_eq!(cx.update(|app| view.read(app).cursor_bounds()), caret, "so does the caret");
+    assert_eq!(
+        under(&cx),
+        old,
+        "every tile in, not yet drawn: clicks keep the old screen"
+    );
+    assert_eq!(
+        cx.update(|app| view.read(app).cursor_bounds()),
+        caret,
+        "so does the caret"
+    );
     cx.update(|app| {
         view.update(app, |view, _| {
             // Any kernel batch replaces the graphic.
@@ -158,15 +250,29 @@ fn a_jump_keeps_the_whole_old_screen_until_the_new_one_is_whole() {
         })
     });
     let after = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
-    assert_ne!(drawn(&after), drawn(&before), "the next frame shows the new screen");
+    assert_ne!(
+        drawn(&after),
+        drawn(&before),
+        "the next frame shows the new screen"
+    );
     let next = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
-    assert_eq!((&after.pages, drawn(&after)), (&next.pages, drawn(&next)), "the first new frame is already the new screen");
+    assert_eq!(
+        (&after.pages, drawn(&after)),
+        (&next.pages, drawn(&next)),
+        "the first new frame is already the new screen"
+    );
     let shown = cx.update(|app| view.read(app).on_screen.len());
     assert_eq!(after.tiles.len(), shown, "the new screen comes whole");
     assert_ne!(under(&cx), old, "then clicks land on the new one");
-    assert!(after.selection.is_empty(), "the old screen's selection lies off it");
+    assert!(
+        after.selection.is_empty(),
+        "the old screen's selection lies off it"
+    );
     let old: HashSet<usize> = drawn(&before).into_iter().map(|(_, at)| at).collect();
-    assert!(drawn(&after).iter().all(|(_, at)| !old.contains(at)), "and none of the old screen");
+    assert!(
+        drawn(&after).iter().all(|(_, at)| !old.contains(at)),
+        "and none of the old screen"
+    );
 }
 
 #[test]
@@ -176,8 +282,15 @@ fn a_zoomed_sheet_maps_by_the_screen_it_holds() {
     };
     let mut cx = gpui::TestAppContext::single();
     let (view, geometry) = super::large::far_down(&mut cx, &install);
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(800.0), px(600.0)) };
-    cx.update(|app| view.update(app, |view, cx| view.set_frozen((0, geometry.rows.start(5)), cx)));
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(800.0), px(600.0)),
+    };
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_frozen((0, geometry.rows.start(5)), cx)
+        })
+    });
     settle(&cx, &view, bounds);
     let mid = point(px(400.0), px(300.0));
     let row = cx.update(|app| geometry.rows.at(view.read(app).doc_point(mid).1));
@@ -185,24 +298,43 @@ fn a_zoomed_sheet_maps_by_the_screen_it_holds() {
     let centre = (x + w / 2, y + h / 2);
     // Either side of the frozen rows' edge.
     let edge = cx.update(|app| view.read(app).window_point((x, geometry.rows.start(5))));
-    let (above, below) = (edge - point(px(0.0), px(0.5)), edge + point(px(0.0), px(0.5)));
+    let (above, below) = (
+        edge - point(px(0.0), px(0.5)),
+        edge + point(px(0.0), px(0.5)),
+    );
     let shown = |cx: &gpui::TestAppContext| {
         cx.update(|app| {
             let view = view.read(app);
             let rows = |at| geometry.rows.at(view.doc_point(at).1);
-            (view.window_point(centre), view.is_visible((x, y, w, h)), rows(mid), (rows(above), rows(below)), view.scrolled_start())
+            (
+                view.window_point(centre),
+                view.is_visible((x, y, w, h)),
+                rows(mid),
+                (rows(above), rows(below)),
+                view.scrolled_start(),
+            )
         })
     };
     cx.update(|app| view.update(app, |view, _| view.selection = vec![(x, y, w, h)]));
     let before = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
     let seen = shown(&cx);
-    assert!(seen.1 && seen.3.0 == 4 && seen.3.1 > 4 && !before.selection.is_empty(), "the selected cell shows below the frozen rows");
+    assert!(
+        seen.1 && seen.3.0 == 4 && seen.3.1 > 4 && !before.selection.is_empty(),
+        "the selected cell shows below the frozen rows"
+    );
     cx.update(|app| view.update(app, |view, cx| view.set_zoom(0.8, cx)));
     assert_eq!(shown(&cx), seen, "headers read before the canvas prepares");
     let waiting = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
     assert_eq!(drawn(&waiting), drawn(&before), "the old screen stays");
-    assert_eq!(shown(&cx), seen, "cells, clicks, panes and headers map by it");
-    assert_eq!(waiting.selection, before.selection, "the selection stays on its cell");
+    assert_eq!(
+        shown(&cx),
+        seen,
+        "cells, clicks, panes and headers map by it"
+    );
+    assert_eq!(
+        waiting.selection, before.selection,
+        "the selection stays on its cell"
+    );
     let scroll = cx.update(|app| {
         view.update(app, |view, _| {
             let scroll = view.scroll().1;
@@ -210,7 +342,10 @@ fn a_zoomed_sheet_maps_by_the_screen_it_holds() {
             (scroll, view.scroll().1)
         })
     });
-    assert!(scroll.0.abs_diff(scroll.1) < 100, "a rescale keeps the view's own start: {scroll:?}");
+    assert!(
+        scroll.0.abs_diff(scroll.1) < 100,
+        "a rescale keeps the view's own start: {scroll:?}"
+    );
     cx.update(|app| {
         view.update(app, |view, _| {
             for kind in [0, 1] {
@@ -219,7 +354,11 @@ fn a_zoomed_sheet_maps_by_the_screen_it_holds() {
         })
     });
     let want = format!("B{}", row + 1);
-    assert_eq!(super::large::selected(&view, &mut cx, &want), want, "a click picks the cell it shows");
+    assert_eq!(
+        super::large::selected(&view, &mut cx, &want),
+        want,
+        "a click picks the cell it shows"
+    );
 }
 
 #[test]
@@ -231,7 +370,15 @@ fn a_move_retries_a_failed_tile_and_holds_for_every_reader() {
     let (view, bounds) = long_view(&cx, &install);
     cx.update(|app| view.update(app, |view, _| view.scroll.1 = 12 * TILE_TWIPS));
     settle(&cx, &view, bounds);
-    let keys = |cx: &gpui::TestAppContext| cx.update(|app| view.read(app).on_screen.iter().copied().collect::<HashSet<_>>());
+    let keys = |cx: &gpui::TestAppContext| {
+        cx.update(|app| {
+            view.read(app)
+                .on_screen
+                .iter()
+                .copied()
+                .collect::<HashSet<_>>()
+        })
+    };
     let screen = keys(&cx);
     // A shown tile failed to repaint and stays stale.
     cx.update(|app| {
@@ -242,16 +389,32 @@ fn a_move_retries_a_failed_tile_and_holds_for_every_reader() {
         })
     });
     let before = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
-    assert_eq!(before.tiles.len(), screen.len(), "the stale tile still shows");
+    assert_eq!(
+        before.tiles.len(),
+        screen.len(),
+        "the stale tile still shows"
+    );
     let spot = (1500, 12 * TILE_TWIPS + 3000);
     let at = |cx: &gpui::TestAppContext| cx.update(|app| view.read(app).window_point(spot));
     let old = at(&cx);
     cx.update(|app| view.update(app, |view, _| view.scroll.1 += 300));
-    assert_eq!(at(&cx), old, "read before the canvas, the move waits for the retry");
+    assert_eq!(
+        at(&cx),
+        old,
+        "read before the canvas, the move waits for the retry"
+    );
     let waiting = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
-    assert_eq!(cx.update(|app| view.read(app).scroll().1), 12 * TILE_TWIPS + 300, "the view moved");
+    assert_eq!(
+        cx.update(|app| view.read(app).scroll().1),
+        12 * TILE_TWIPS + 300,
+        "the view moved"
+    );
     assert_eq!(keys(&cx), screen, "the same tiles cover the moved screen");
-    assert_eq!(drawn(&waiting), drawn(&before), "the canvas holds the old screen");
+    assert_eq!(
+        drawn(&waiting),
+        drawn(&before),
+        "the canvas holds the old screen"
+    );
     assert_eq!(at(&cx), old, "and maps by it");
 }
 
@@ -266,7 +429,10 @@ fn the_heading_follows_up_and_down_moves_only() {
         cx.update(|app| {
             view.update(app, |view, _| {
                 view.scroll.1 = y;
-                let bounds = Bounds { size: size(px(width), bounds.size.height), ..bounds };
+                let bounds = Bounds {
+                    size: size(px(width), bounds.size.height),
+                    ..bounds
+                };
                 _ = view.prepare(bounds);
                 view.heading
             })
@@ -288,17 +454,31 @@ fn the_next_screen_paints_ahead_and_old_jobs_are_skipped() {
     let (view, bounds) = long_view(&cx, &install);
     cx.update(|app| {
         let view = view.read(app);
-        let bottom = view.on_screen.iter().map(|key| key.1).max().expect("a screen");
-        assert!(view.tiles.contains_key(&(0, bottom + 1)), "the next screen is painted ahead");
+        let bottom = view
+            .on_screen
+            .iter()
+            .map(|key| key.1)
+            .max()
+            .expect("a screen");
+        assert!(
+            view.tiles.contains_key(&(0, bottom + 1)),
+            "the next screen is painted ahead"
+        );
     });
     cx.update(|app| view.update(app, |view, _| _ = view.prepare(bounds)));
-    assert!(cx.update(|app| view.read(app).fetching.is_empty()), "a whole screen with its next one asks nothing");
+    assert!(
+        cx.update(|app| view.read(app).fetching.is_empty()),
+        "a whole screen with its next one asks nothing"
+    );
     let far = (0, 400);
     cx.update(|app| view.update(app, |view, _| view.request_tile(far)));
     cx.run_until_parked();
     cx.update(|app| {
         let view = view.read(app);
-        assert!(!view.tiles.contains_key(&far) && view.fetching.is_empty(), "a job nobody waits for is skipped");
+        assert!(
+            !view.tiles.contains_key(&far) && view.fetching.is_empty(),
+            "a job nobody waits for is skipped"
+        );
     });
 }
 
@@ -321,12 +501,18 @@ fn a_hidden_view_drops_its_queued_screen() {
     cx.run_until_parked();
     cx.update(|app| {
         let view = view.read(app);
-        assert!(view.fetching.is_empty() && view.tiles.values().all(|tile| tile.stale), "nothing paints behind");
+        assert!(
+            view.fetching.is_empty() && view.tiles.values().all(|tile| tile.stale),
+            "nothing paints behind"
+        );
     });
     settle(&cx, &view, bounds);
     cx.update(|app| {
         let view = view.read(app);
-        let fresh = view.on_screen.iter().all(|key| view.tiles.get(key).is_some_and(|tile| !tile.stale));
+        let fresh = view
+            .on_screen
+            .iter()
+            .all(|key| view.tiles.get(key).is_some_and(|tile| !tile.stale));
         assert!(fresh, "shown again, the screen paints");
     });
 }
@@ -352,23 +538,44 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
         })
     };
     let generation = cx.update(|app| view.read(app).generation);
-    assert_eq!(frame(&cx).0, Some(generation), "a settled screen shows its generation");
+    assert_eq!(
+        frame(&cx).0,
+        Some(generation),
+        "a settled screen shows its generation"
+    );
     cx.update(|app| {
         view.update(app, |view, _| {
-            let far = view.tiles.keys().copied().find(|key| !view.on_screen.contains(key)).expect("a tile ahead");
+            let far = view
+                .tiles
+                .keys()
+                .copied()
+                .find(|key| !view.on_screen.contains(key))
+                .expect("a tile ahead");
             view.tiles.get_mut(&far).expect("the tile").stale = true;
         })
     });
-    assert_eq!(frame(&cx).0, Some(generation), "an off-screen stale tile leaves the screen whole");
+    assert_eq!(
+        frame(&cx).0,
+        Some(generation),
+        "an off-screen stale tile leaves the screen whole"
+    );
     cx.update(|app| {
         view.update(app, |view, _| {
-            crate::client::tests::click(&mut view.worker.lock().expect("the worker lock"), &view.doc, 1500, 1500);
+            crate::client::tests::click(
+                &mut view.worker.lock().expect("the worker lock"),
+                &view.doc,
+                1500,
+                1500,
+            );
             view.commit(None, "7");
         })
     });
     let held = || cx.update(|app| super::super::off::held(&view.read(app).worker));
     // Background work waits for the key's screen (R15.36).
-    assert!(held(), "the sent key holds its own worker's background work");
+    assert!(
+        held(),
+        "the sent key holds its own worker's background work"
+    );
     // The key lands; its screen comes whole, undrawn.
     let mut ready = None;
     let deadline = std::time::Instant::now() + crate::client::tests::HANG;
@@ -378,8 +585,16 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
         ready = cx.update(|app| {
             view.update(app, |view, _| {
                 _ = view.prepare(bounds);
-                let whole = view.on_screen.iter().all(|key| view.tiles.get(key).is_some_and(|tile| !tile.stale));
-                view.clock.awaited().first().copied().flatten().filter(|_| whole && view.fetching.is_empty())
+                let whole = view
+                    .on_screen
+                    .iter()
+                    .all(|key| view.tiles.get(key).is_some_and(|tile| !tile.stale));
+                view.clock
+                    .awaited()
+                    .first()
+                    .copied()
+                    .flatten()
+                    .filter(|_| whole && view.fetching.is_empty())
             })
         });
         if ready.is_some() {
@@ -399,7 +614,10 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
         std::thread::sleep(std::time::Duration::from_millis(5));
         let (drawn, waiting) = frame(&cx);
         if !waiting {
-            assert!(drawn.is_some_and(|drawn| drawn >= shows), "timed by a screen at {shows} or later");
+            assert!(
+                drawn.is_some_and(|drawn| drawn >= shows),
+                "timed by a screen at {shows} or later"
+            );
             timed = true;
             break;
         }
@@ -416,12 +634,18 @@ fn a_whole_screen_wider_than_the_page_is_seen() {
     let cx = gpui::TestAppContext::single();
     let (view, _) = long_view(&cx, &install);
     // The shown area runs past the page.
-    let wide = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(2000.0), px(1200.0)) };
+    let wide = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(2000.0), px(1200.0)),
+    };
     settle(&cx, &view, wide);
     landed(&cx, &view);
     let blind = cx.update(|app| {
         let view = view.read(app);
-        assert!(view.geom.twips_of(2000.0) > view.extent().0, "the window is wider than the page");
+        assert!(
+            view.geom.twips_of(2000.0) > view.extent().0,
+            "the window is wider than the page"
+        );
         let mut worker = view.worker.lock().expect("the worker lock");
         worker.state(&view.doc).expect("the state").2
     });
@@ -438,10 +662,16 @@ fn page_keys_turn_parts_like_up_and_down() {
         let (view, _) = live_view(app, &install);
         view.update(app, |view, _| {
             let key = |name: &'static str| gpui::Keystroke::parse(name).expect("a keystroke");
-            assert!(!view.turn_key(&key("pagedown")), "a text document keeps its keys");
+            assert!(
+                !view.turn_key(&key("pagedown")),
+                "a text document keeps its keys"
+            );
             view.turn_parts();
             for name in ["pagedown", "pageup", "down", "up"] {
-                assert!(view.turn_key(&key(name)), "{name} turns, not the kernel's key");
+                assert!(
+                    view.turn_key(&key(name)),
+                    "{name} turns, not the kernel's key"
+                );
             }
         });
     });

@@ -14,8 +14,14 @@ pub(super) const ES: &[(&str, &str)] = &[
         "{app} {version} está disponible. Descargue su paquete desde la página de versiones y ejecute: {command}",
     ),
     ("updates.button", "Actualización disponible"),
-    ("updates.close", "Cierre primero {apps}. La actualización reemplaza todas las aplicaciones Ely."),
-    ("updates.nix", "Ely Office {version} está disponible. Lo instaló Nix: actualice el flake que lo proporciona."),
+    (
+        "updates.close",
+        "Cierre primero {apps}. La actualización reemplaza todas las aplicaciones Ely.",
+    ),
+    (
+        "updates.nix",
+        "Ely Office {version} está disponible. Lo instaló Nix: actualice el flake que lo proporciona.",
+    ),
     ("menu.app.switch", "Abrir aplicación Ely"),
     ("toast.open", "Abrir"),
     ("toast.open_failed", "No se pudo abrir el archivo: {error}"),
@@ -71,10 +77,19 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("error.no_home", "no hay ninguna carpeta personal"),
     ("error.no_store", "el almacén de correo no está abierto"),
     ("error.closed", "el documento se cerró"),
-    ("error.open_there", "hay un documento abierto en esa ubicación"),
+    (
+        "error.open_there",
+        "hay un documento abierto en esa ubicación",
+    ),
     ("error.no_pixels", "la imagen no tiene píxeles"),
-    ("error.then", "{error}; tampoco se pudieron eliminar los archivos ya escritos: {left}"),
-    ("error.no_key", "la clave de recuperación no está en el almacén de claves"),
+    (
+        "error.then",
+        "{error}; tampoco se pudieron eliminar los archivos ya escritos: {left}",
+    ),
+    (
+        "error.no_key",
+        "la clave de recuperación no está en el almacén de claves",
+    ),
     ("error.not_installed", "{app} no está instalado"),
     ("pick.title", "Elige una app para abrir."),
 ];

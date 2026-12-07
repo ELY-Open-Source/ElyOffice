@@ -99,9 +99,15 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("table.kept.count", "{count} resultados guardados"),
     ("table.kept.show", "Resultados guardados…"),
-    ("table.kept.none", "Todos los resultados de este libro se calculan."),
+    (
+        "table.kept.none",
+        "Todos los resultados de este libro se calculan.",
+    ),
     ("table.export.whole", "Todo el libro"),
     ("table.export.selection", "Selección"),
-    ("table.scope.several", "Ely no puede exportar ni imprimir varios rangos. Selección conservada. Seleccione un rango e inténtelo de nuevo."),
+    (
+        "table.scope.several",
+        "Ely no puede exportar ni imprimir varios rangos. Selección conservada. Seleccione un rango e inténtelo de nuevo.",
+    ),
     ("table.page.print_selection", "Imprimir selección…"),
 ];

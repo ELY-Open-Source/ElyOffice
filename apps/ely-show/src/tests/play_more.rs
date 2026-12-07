@@ -19,7 +19,10 @@ pub(super) fn started(cx: &mut TestAppContext, deck: &Entity<Deck>, here: bool) 
 fn bytes(cx: &mut TestAppContext, show: &Entity<Show>, part: usize) -> Vec<u8> {
     cx.update(|app| {
         let stack = show.read(app).stack(part).expect("read").clone();
-        stack.iter().flat_map(|(_, image)| image.as_bytes(0).expect("a frame").to_vec()).collect()
+        stack
+            .iter()
+            .flat_map(|(_, image)| image.as_bytes(0).expect("a frame").to_vec())
+            .collect()
     })
 }
 
@@ -42,7 +45,11 @@ fn both_windows_take_keys_and_a_second_start_waits() {
     for _ in 0..50 {
         cx.run_until_parked();
     }
-    assert_eq!(cx.update(|app| app.windows().len()), before, "one start, one window");
+    assert_eq!(
+        cx.update(|app| app.windows().len()),
+        before,
+        "one start, one window"
+    );
     // A presenter window beside the audience, as on two screens.
     let presenter = cx.update(|app| {
         let display = app.primary_display().expect("a screen");
@@ -86,7 +93,9 @@ fn edits_during_a_show_stay_out_of_it() {
     let show = started(&mut cx, &deck, true);
     settle(&cx, |app| show.read(app).stack(2).is_some());
     let first = bytes(&mut cx, &show, 2);
-    act(&mut cx, &deck, ("draw.shape", &["ellipse", "true"]), |o| !o.objects.is_empty());
+    act(&mut cx, &deck, ("draw.shape", &["ellipse", "true"]), |o| {
+        !o.objects.is_empty()
+    });
     typed(&mut cx, &show, "1 enter");
     settle(&cx, |app| show.read(app).stack(2).is_none());
     typed(&mut cx, &show, "3 enter");
@@ -111,7 +120,8 @@ fn late_layers_and_jumps_leave_no_trace() {
     });
     settle(&cx, |app| {
         let tab = deck.read(app).active_tab();
-        tab.and_then(|t| t.extra.motion.as_ref()).is_some_and(|(t, _)| t.duration == 10.0)
+        tab.and_then(|t| t.extra.motion.as_ref())
+            .is_some_and(|(t, _)| t.duration == 10.0)
     });
     let show = started(&mut cx, &deck, false);
     settle(&cx, |app| {
@@ -119,9 +129,15 @@ fn late_layers_and_jumps_leave_no_trace() {
         show.stack(0).is_some() && show.stack(1).is_some()
     });
     typed(&mut cx, &show, "right");
-    assert!(cx.update(|app| show.read(app).leaving.is_some()), "it fades in");
+    assert!(
+        cx.update(|app| show.read(app).leaving.is_some()),
+        "it fades in"
+    );
     typed(&mut cx, &show, "2 enter");
-    assert!(cx.update(|app| show.read(app).leaving.is_none()), "a jump has no transition");
+    assert!(
+        cx.update(|app| show.read(app).leaving.is_none()),
+        "a jump has no transition"
+    );
     typed(&mut cx, &show, "3 enter 1 enter");
     settle(&cx, |app| {
         let show = show.read(app);
@@ -130,7 +146,10 @@ fn late_layers_and_jumps_leave_no_trace() {
     for _ in 0..100 {
         cx.run_until_parked();
     }
-    assert!(cx.update(|app| show.read(app).stack(2).is_none()), "slide three came late");
+    assert!(
+        cx.update(|app| show.read(app).stack(2).is_none()),
+        "slide three came late"
+    );
 }
 
 #[test]
@@ -143,7 +162,9 @@ fn a_finished_exit_stays_gone_as_the_slide_leaves() {
     };
     three_slides(&mut cx, &deck);
     let cover = r#"{"preset":"cover-left","duration":5,"advance":"click","time":0,"all":true}"#;
-    update(&mut cx, &deck, |deck, cx| deck.design_command("slide.transition", &[cover], cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.design_command("slide.transition", &[cover], cx)
+    });
     update(&mut cx, &deck, |deck, cx| {
         let view = deck.active_tab().expect("a tab").view.clone();
         view.update(cx, |view, _| view.show_part(0));
@@ -152,15 +173,23 @@ fn a_finished_exit_stays_gone_as_the_slide_leaves() {
         let tab = deck.read(app).active_tab();
         tab.is_some_and(|t| t.extra.slides.current == 0 && t.extra.objects.is_some())
     });
-    act(&mut cx, &deck, ("draw.shape", &["rectangle", "true"]), |o| o.objects.len() == 3);
+    act(
+        &mut cx,
+        &deck,
+        ("draw.shape", &["rectangle", "true"]),
+        |o| o.objects.len() == 3,
+    );
     act(&mut cx, &deck, ("object.select", &["2", "false"]), |o| {
         o.selection.is_some()
     });
     let exit = serde_json::json!({ "preset": "ooo-exit-disappear" }).to_string();
-    update(&mut cx, &deck, |deck, cx| deck.design_command("animation.add", &[&exit], cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.design_command("animation.add", &[&exit], cx)
+    });
     settle(&cx, |app| {
         let tab = deck.read(app).active_tab();
-        tab.and_then(|t| t.extra.motion.as_ref()).is_some_and(|(_, e)| e.len() == 1)
+        tab.and_then(|t| t.extra.motion.as_ref())
+            .is_some_and(|(_, e)| e.len() == 1)
     });
     let show = started(&mut cx, &deck, false);
     settle(&cx, |app| show.read(app).stack(0).is_some());
@@ -172,7 +201,10 @@ fn a_finished_exit_stays_gone_as_the_slide_leaves() {
         let show = show.read(app);
         let hash = show.slides[0].effects[0].hash.clone();
         let leaving = show.leaving.as_ref().expect("covered");
-        (object_look(&leaving.runs, &hash, true, leaving.at, 0.5), hash)
+        (
+            object_look(&leaving.runs, &hash, true, leaving.at, 0.5),
+            hash,
+        )
     });
     assert!(!hash.is_empty());
     assert_eq!(look, Look::HIDDEN, "the exit holds through the transition");
@@ -193,15 +225,21 @@ fn media_that_cannot_play_says_why_and_the_show_goes_on() {
         deck.design_command("media.insert", &[&url, "false", "8000", "4500"], cx)
     });
     settle(&cx, |app| {
-        deck.read(app).active_tab().is_some_and(|tab| tab.extra.media.len() == 1)
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.media.len() == 1)
     });
     let show = started(&mut cx, &deck, true);
     // The show's own media file, gone, fails on every platform.
     let file = cx.update(|app| show.read(app).slides[0].media[0].file.clone());
-    std::fs::remove_file(ely_lok::file_path(&file).expect("a file URL")).expect("removes the media");
+    std::fs::remove_file(ely_lok::file_path(&file).expect("a file URL"))
+        .expect("removes the media");
     cx.update(|app| show.update(app, |show, cx| show.toggle_media(0, cx)));
     assert!(cx.update(|app| show.read(app).notice.is_some()));
-    assert!(cx.update(|app| deck.read(app).show.is_some()), "the show goes on");
+    assert!(
+        cx.update(|app| deck.read(app).show.is_some()),
+        "the show goes on"
+    );
     // A later failure says why the same way.
     cx.update(|app| show.update(app, |show, _| show.notice = None));
     let seen = cx.update(|app| show.update(app, |show, cx| show.media_seen(Ok(true), cx)));
@@ -210,5 +248,8 @@ fn media_that_cannot_play_says_why_and_the_show_goes_on() {
     let seen = cx.update(|app| show.update(app, |show, cx| show.media_seen(failed, cx)));
     let notice = cx.update(|app| show.read(app).notice.clone());
     assert!(!seen && notice.is_some_and(|n| n.contains("Cannot Open")));
-    assert!(cx.update(|app| deck.read(app).show.is_some()), "the show goes on");
+    assert!(
+        cx.update(|app| deck.read(app).show.is_some()),
+        "the show goes on"
+    );
 }

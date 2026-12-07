@@ -11,8 +11,8 @@ use ely_gpui_component::{
 };
 use ely_mail_engine::{Contact, ContactId, Error, vcard};
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions,
-    Styled as _, Window, WindowHandle, div, uniform_list,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    PathPromptOptions, Styled as _, Window, WindowHandle, div, uniform_list,
 };
 
 use crate::{
@@ -32,40 +32,63 @@ impl Mail {
         self.asked += 1;
         let read = self.asked;
         self.people = Some(People { read, list: None });
-        self.with_store(cx, |store| store.contacts(), move |mail, list, cx| {
-            if let Some(people) = mail.people.as_mut().filter(|each| each.read == read) {
-                people.list = Some(list);
-            }
-            mail.notify(cx);
-        });
+        self.with_store(
+            cx,
+            |store| store.contacts(),
+            move |mail, list, cx| {
+                if let Some(people) = mail.people.as_mut().filter(|each| each.read == read) {
+                    people.list = Some(list);
+                }
+                mail.notify(cx);
+            },
+        );
     }
 
     /// The contacts a new message offers as addresses.
     pub fn offer_contacts(&self, window: WindowHandle<Compose>, cx: &mut Context<Self>) {
-        self.with_store(cx, |store| store.contacts(), move |mail, list, cx| match list {
-            Ok(list) => {
-                window.update(cx, |compose, _, cx| compose.offer(list, cx)).ok();
-            }
-            Err(error) => mail.failed("mail.contacts.unread", &error, cx),
-        });
+        self.with_store(
+            cx,
+            |store| store.contacts(),
+            move |mail, list, cx| match list {
+                Ok(list) => {
+                    window
+                        .update(cx, |compose, _, cx| compose.offer(list, cx))
+                        .ok();
+                }
+                Err(error) => mail.failed("mail.contacts.unread", &error, cx),
+            },
+        );
     }
 
     fn add_contact(&mut self, name: String, address: String, cx: &mut Context<Self>) {
-        self.with_store(cx, move |store| store.add_contact(&name, &address), |mail, added, cx| match added {
-            Ok(_) => mail.read_contacts(cx),
-            Err(error) => mail.failed("mail.contacts.unsaved", &error, cx),
-        });
+        self.with_store(
+            cx,
+            move |store| store.add_contact(&name, &address),
+            |mail, added, cx| match added {
+                Ok(_) => mail.read_contacts(cx),
+                Err(error) => mail.failed("mail.contacts.unsaved", &error, cx),
+            },
+        );
     }
 
     fn remove_contact(&mut self, id: ContactId, cx: &mut Context<Self>) {
-        self.with_store(cx, move |store| store.remove_contact(id), |mail, removed, cx| match removed {
-            Ok(()) => mail.read_contacts(cx),
-            Err(error) => mail.failed("mail.contacts.unsaved", &error, cx),
-        });
+        self.with_store(
+            cx,
+            move |store| store.remove_contact(id),
+            |mail, removed, cx| match removed {
+                Ok(()) => mail.read_contacts(cx),
+                Err(error) => mail.failed("mail.contacts.unsaved", &error, cx),
+            },
+        );
     }
 
     fn import_contacts(&mut self, cx: &mut Context<Self>) {
-        let options = PathPromptOptions { files: true, directories: false, multiple: false, prompt: None };
+        let options = PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        };
         let picked = cx.prompt_for_paths(options);
         cx.spawn(async move |this, cx| {
             let path = match picked.await {
@@ -82,7 +105,8 @@ impl Mail {
     fn import_from(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let work = move |store: &mut ely_mail_engine::Store| {
             let bytes = std::fs::read(&path).map_err(|err| Error::Store(err.to_string()))?;
-            let text = String::from_utf8(bytes).map_err(|_| Error::Invalid("the file is not UTF-8".into()))?;
+            let text = String::from_utf8(bytes)
+                .map_err(|_| Error::Invalid("the file is not UTF-8".into()))?;
             let cards = vcard::read(text.strip_prefix('\u{feff}').unwrap_or(&text))?;
             store.import_contacts(&cards)
         };
@@ -94,8 +118,15 @@ impl Mail {
                     ("unchanged", done.unchanged.to_string()),
                     ("skipped", done.without_address.to_string()),
                 ];
-                let counts: Vec<(&str, &str)> = counts.iter().map(|(key, value)| (*key, value.as_str())).collect();
-                mail.toast(text(cx, "mail.contacts.imported", &counts), Severity::Success, cx);
+                let counts: Vec<(&str, &str)> = counts
+                    .iter()
+                    .map(|(key, value)| (*key, value.as_str()))
+                    .collect();
+                mail.toast(
+                    text(cx, "mail.contacts.imported", &counts),
+                    Severity::Success,
+                    cx,
+                );
                 mail.read_contacts(cx);
             }
             Err(error) => mail.failed("mail.contacts.unimported", &error, cx),
@@ -104,7 +135,11 @@ impl Mail {
 
     fn export_contacts(&mut self, cx: &mut Context<Self>) {
         let Some(dirs) = directories::UserDirs::new() else {
-            return self.failed("mail.contacts.unexported", &ely_ui::i18n::text(cx, "error.no_home", &[]), cx);
+            return self.failed(
+                "mail.contacts.unexported",
+                &ely_ui::i18n::text(cx, "error.no_home", &[]),
+                cx,
+            );
         };
         let dir = dirs.document_dir().unwrap_or(dirs.home_dir()).to_path_buf();
         let chosen = cx.prompt_for_new_path(&dir, Some("contacts.vcf"));
@@ -124,7 +159,8 @@ impl Mail {
         let target = path.clone();
         let work = move |store: &mut ely_mail_engine::Store| {
             let cards = store.export_contacts()?;
-            ely_files::export(&target, None, cards.as_bytes(), 0).map_err(|err| Error::Store(err.to_string()))?;
+            ely_files::export(&target, None, cards.as_bytes(), 0)
+                .map_err(|err| Error::Store(err.to_string()))?;
             Ok(())
         };
         self.with_store(cx, work, move |mail, written, cx| match written {
@@ -141,15 +177,21 @@ impl Mail {
             None => return div().into_any_element(),
             Some(Err(error)) => {
                 let words = text(cx, "mail.contacts.unread", &[("error", error)]);
-                return Alert::new("mail-contacts-unread", Severity::Danger, words).into_any_element();
+                return Alert::new("mail-contacts-unread", Severity::Danger, words)
+                    .into_any_element();
             }
             Some(Ok(list)) => list,
         };
         let read = people.read;
-        let field = |key: &'static str, label: &'static str, window: &mut Window, cx: &mut Context<Self>| {
+        let field = |key: &'static str,
+                     label: &'static str,
+                     window: &mut Window,
+                     cx: &mut Context<Self>| {
             window.use_keyed_state((key, read), cx, |window, cx| {
                 let hint = text(cx, label, &[]);
-                TextInput::new(window, cx).placeholder(hint.clone()).label(hint)
+                TextInput::new(window, cx)
+                    .placeholder(hint.clone())
+                    .label(hint)
             })
         };
         let name = field("mail-contact-name", "mail.contacts.name", window, cx);
@@ -163,10 +205,14 @@ impl Mail {
                 move |_, _, cx| {
                     let name = typed_name.read(cx).text().to_owned();
                     let address = typed_address.read(cx).text().to_owned();
-                    this.update(cx, |mail, cx| mail.add_contact(name, address, cx)).ok();
+                    this.update(cx, |mail, cx| mail.add_contact(name, address, cx))
+                        .ok();
                 }
             });
-        let button = |id: &'static str, key: &str, act: fn(&mut Mail, &mut Context<Mail>), cx: &mut Context<Self>| {
+        let button = |id: &'static str,
+                      key: &str,
+                      act: fn(&mut Mail, &mut Context<Mail>),
+                      cx: &mut Context<Self>| {
             let this = this.clone();
             Button::new(id, text(cx, key, &[]))
                 .variant(ButtonVariant::Ghost)
@@ -175,19 +221,51 @@ impl Mail {
                     this.update(cx, act).ok();
                 })
         };
-        let import = button("mail-contacts-import", "mail.contacts.import", Mail::import_contacts, cx);
-        let export = button("mail-contacts-export", "mail.contacts.export", Mail::export_contacts, cx);
+        let import = button(
+            "mail-contacts-import",
+            "mail.contacts.import",
+            Mail::import_contacts,
+            cx,
+        );
+        let export = button(
+            "mail-contacts-export",
+            "mail.contacts.export",
+            Mail::export_contacts,
+            cx,
+        );
         let controls = div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap_2()
-            .child(div().debug_selector(|| "mail-contact-name".into()).w_48().child(Input::new(&name)))
-            .child(div().debug_selector(|| "mail-contact-address".into()).w_64().child(Input::new(&address)))
-            .child(div().debug_selector(|| "mail-contact-add".into()).child(add))
+            .child(
+                div()
+                    .debug_selector(|| "mail-contact-name".into())
+                    .w_48()
+                    .child(Input::new(&name)),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "mail-contact-address".into())
+                    .w_64()
+                    .child(Input::new(&address)),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "mail-contact-add".into())
+                    .child(add),
+            )
             .child(div().flex_1())
-            .child(div().debug_selector(|| "mail-contacts-import".into()).child(import))
-            .child(div().debug_selector(|| "mail-contacts-export".into()).child(export));
+            .child(
+                div()
+                    .debug_selector(|| "mail-contacts-import".into())
+                    .child(import),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "mail-contacts-export".into())
+                    .child(export),
+            );
         let rows: AnyElement = match list.is_empty() {
             true => {
                 let words = text(cx, "mail.contacts.empty", &[]);
@@ -209,7 +287,10 @@ impl Mail {
 
     /// Only the rows in view are drawn.
     fn contact_rows(&self, list: Rc<Vec<Contact>>, cx: &mut Context<Self>) -> AnyElement {
-        let (muted, remove) = (cx.theme().colors.fg_muted, text(cx, "mail.contacts.remove", &[]));
+        let (muted, remove) = (
+            cx.theme().colors.fg_muted,
+            text(cx, "mail.contacts.remove", &[]),
+        );
         let this = cx.weak_entity();
         uniform_list("mail-contact-rows", list.len(), move |range, _, _| {
             range
@@ -230,9 +311,26 @@ impl Mail {
                         .items_center()
                         .gap_2()
                         .py_1()
-                        .child(div().flex_1().min_w_0().truncate().children(contact.name.clone()))
-                        .child(div().flex_1().min_w_0().truncate().text_color(muted).child(contact.address.clone()))
-                        .child(div().debug_selector(move || format!("mail-contact-remove-{}", id.0)).child(drop))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .children(contact.name.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_color(muted)
+                                .child(contact.address.clone()),
+                        )
+                        .child(
+                            div()
+                                .debug_selector(move || format!("mail-contact-remove-{}", id.0))
+                                .child(drop),
+                        )
                 })
                 .collect()
         })

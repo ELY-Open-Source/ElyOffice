@@ -12,10 +12,18 @@ use ely_office::{FindReplace, prelude::*};
 struct Host(Entity<Docs>, Entity<LokView>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
         let menu = self.0.update(cx, |docs, cx| docs.context_menu(cx));
-        gpui::div().relative().size_full().child(self.1.clone()).children(menu)
+        gpui::div()
+            .relative()
+            .size_full()
+            .child(self.1.clone())
+            .children(menu)
     }
 }
 
@@ -73,7 +81,9 @@ fn a_right_click_opens_word_rows_where_it_lands() {
     let mut shown = VisualTestContext::from_window(window.into(), &cx);
     let text = caret(&mut shown, &view) - gpui::point(gpui::px(8.0), gpui::px(0.0));
     right_click(&mut shown, &docs, text, Target::Text);
-    let cut = shown.debug_bounds("menu-button-0-0").expect("the clipboard row");
+    let cut = shown
+        .debug_bounds("menu-button-0-0")
+        .expect("the clipboard row");
     let off = cut.origin - text;
     assert!(
         off.x >= gpui::px(0.0) && off.x < gpui::px(40.0) && off.y < gpui::px(40.0),
@@ -86,11 +96,21 @@ fn a_right_click_opens_word_rows_where_it_lands() {
     assert!(!on(&mut shown, Pick::Link), "the kernel links a selection");
     assert!(!on(&mut shown, Pick::Cut), "nothing is selected");
     let paste = on(&mut shown, Pick::Paste);
-    assert_eq!(on(&mut shown, Pick::PasteText), paste, "text alone offers with paste (#199)");
-    let label = shown.update(|_, app| Docs::text(app, ely_office::menu::Pick::row(Pick::PasteText).0, &[]));
+    assert_eq!(
+        on(&mut shown, Pick::PasteText),
+        paste,
+        "text alone offers with paste (#199)"
+    );
+    let label =
+        shown.update(|_, app| Docs::text(app, ely_office::menu::Pick::row(Pick::PasteText).0, &[]));
     assert_eq!(label, "Paste Plain Text");
     with_window(&mut cx, &docs, |docs, _, cx| {
-        let over = crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table { columns: 2.0, rows: 2.0, over });
+        let over =
+            crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table {
+                columns: 2.0,
+                rows: 2.0,
+                over,
+            });
         docs.insert_table(2.0, 2.0, &over, cx)
     });
     settled(&cx, &docs);
@@ -99,7 +119,9 @@ fn a_right_click_opens_word_rows_where_it_lands() {
     assert!(on(&mut shown, Pick::RowBelow) && on(&mut shown, Pick::SplitRows));
     assert!(!on(&mut shown, Pick::Merge), "one cell does not merge");
     for pick in [Pick::RowBelow, Pick::ColumnRight] {
-        with_window(&mut cx, &docs, |docs, window, cx| docs.choose(pick, window, cx));
+        with_window(&mut cx, &docs, |docs, window, cx| {
+            docs.choose(pick, window, cx)
+        });
         settled(&cx, &docs);
     }
     let path = dir.path().join("grown.odt");
@@ -109,7 +131,11 @@ fn a_right_click_opens_word_rows_where_it_lands() {
     written(&cx, &path, None);
     let flat = text_of(&mut cx, &docs, &path);
     assert_eq!(flat.matches("<table:table-row").count(), 3, "a row below");
-    assert_eq!(flat.matches("<table:table-cell").count(), 9, "and a column right");
+    assert_eq!(
+        flat.matches("<table:table-cell").count(),
+        9,
+        "and a column right"
+    );
 }
 
 #[test]
@@ -161,7 +187,10 @@ fn a_right_click_on_a_picture_offers_cut_and_crop() {
     };
     assert!(on(&mut shown, Pick::Crop), "the picture crops");
     assert!(on(&mut shown, Pick::Cut), "the picture cuts");
-    let rows = super::FRAME.iter().filter(|entry| matches!(entry, super::Entry::Row(Pick::Crop))).count();
+    let rows = super::FRAME
+        .iter()
+        .filter(|entry| matches!(entry, super::Entry::Row(Pick::Crop)))
+        .count();
     assert_eq!(rows, 1, "the picture menu lists Crop");
 }
 
@@ -199,7 +228,12 @@ fn a_misspelled_word_offers_suggestions() {
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     loop {
         right_click(&mut shown, &docs, at, Target::Text);
-        let marked = cx.update(|app| docs.read(app).offer.as_ref().is_some_and(|offer| offer.what.spelling.is_some()));
+        let marked = cx.update(|app| {
+            docs.read(app)
+                .offer
+                .as_ref()
+                .is_some_and(|offer| offer.what.spelling.is_some())
+        });
         if marked || std::time::Instant::now() > until {
             break;
         }

@@ -230,7 +230,9 @@ impl Mail {
             return;
         }
         if receiving {
-            log::warn!("mail: an account is kept for receiving; its outgoing server refused the login");
+            log::warn!(
+                "mail: an account is kept for receiving; its outgoing server refused the login"
+            );
         }
         if let Some(words) = self.taken(account, cx) {
             return self.halt(words, cx);

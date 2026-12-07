@@ -61,14 +61,23 @@ impl Store {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Map::new()),
             Err(error) => return Err(error),
         };
-        let invalid = |why: String| io::Error::new(io::ErrorKind::InvalidData, format!("{}: {why}", self.path.display()));
-        let Value::Object(fields) = serde_json::from_slice(&bytes).map_err(|error| invalid(error.to_string()))? else {
+        let invalid = |why: String| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {why}", self.path.display()),
+            )
+        };
+        let Value::Object(fields) =
+            serde_json::from_slice(&bytes).map_err(|error| invalid(error.to_string()))?
+        else {
             return Err(invalid("not a JSON object".into()));
         };
         match fields.get("version") {
             None => Ok(fields),
             Some(Value::Number(n)) if n.as_u64().is_some_and(|n| n <= VERSION) => Ok(fields),
-            Some(Value::Number(n)) => Err(invalid(format!("version {n} is newer than this Ely reads"))),
+            Some(Value::Number(n)) => {
+                Err(invalid(format!("version {n} is newer than this Ely reads")))
+            }
             Some(_) => Err(invalid("the version is not a number".into())),
         }
     }
@@ -79,8 +88,16 @@ impl Store {
     }
 
     /// Sets `key` if `still` holds once locked.
-    pub fn set_if(&self, key: &str, value: Value, still: impl FnOnce() -> bool) -> io::Result<bool> {
-        let dir = self.path.parent().ok_or_else(|| io::Error::other("settings have no folder"))?;
+    pub fn set_if(
+        &self,
+        key: &str,
+        value: Value,
+        still: impl FnOnce() -> bool,
+    ) -> io::Result<bool> {
+        let dir = self
+            .path
+            .parent()
+            .ok_or_else(|| io::Error::other("settings have no folder"))?;
         std::fs::create_dir_all(dir)?;
         let _held = FileLock::take(&dir.join(LOCK))?;
         // A newer choice made while we waited wins.

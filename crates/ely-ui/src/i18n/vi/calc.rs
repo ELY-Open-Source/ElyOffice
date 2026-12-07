@@ -19,12 +19,27 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.names.goto", "Đi đến"),
     ("table.names.remove", "Xóa"),
     ("table.names.entry", "{name} ({scope})  {formula}"),
-    ("table.names.entry_broken", "{name} ({scope})  {formula}  Tham chiếu không hợp lệ"),
+    (
+        "table.names.entry_broken",
+        "{name} ({scope})  {formula}  Tham chiếu không hợp lệ",
+    ),
     ("table.names.none", "Sổ làm việc này không có tên nào."),
-    ("table.names.unresolved", "Nhiều vùng đang được chọn; hãy gõ nội dung mà tên tham chiếu đến."),
-    ("table.names.taken", "{name} đã là tên của một vùng trong phạm vi này."),
-    ("table.names.address", "Tên không được trông giống địa chỉ ô."),
-    ("table.names.characters", "Tên bắt đầu bằng một chữ cái hoặc dấu gạch dưới và không có khoảng trắng hay ký hiệu."),
+    (
+        "table.names.unresolved",
+        "Nhiều vùng đang được chọn; hãy gõ nội dung mà tên tham chiếu đến.",
+    ),
+    (
+        "table.names.taken",
+        "{name} đã là tên của một vùng trong phạm vi này.",
+    ),
+    (
+        "table.names.address",
+        "Tên không được trông giống địa chỉ ô.",
+    ),
+    (
+        "table.names.characters",
+        "Tên bắt đầu bằng một chữ cái hoặc dấu gạch dưới và không có khoảng trắng hay ký hiệu.",
+    ),
     ("table.trace.error", "Tìm vết lỗi"),
     ("table.trace.precedents", "Tìm vết tiền lệ"),
     ("table.trace.dependents", "Tìm vết phụ thuộc"),
@@ -47,11 +62,20 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.error.variable", "Lỗi: thiếu toán hạng"),
     ("table.error.formula_overflow", "Lỗi: tràn công thức"),
     ("table.error.string_overflow", "Lỗi: tràn chuỗi"),
-    ("table.error.internal_overflow", "Lỗi: công thức lồng nhau quá sâu"),
+    (
+        "table.error.internal_overflow",
+        "Lỗi: công thức lồng nhau quá sâu",
+    ),
     ("table.error.array_size", "Lỗi: kích thước mảng và ma trận"),
     ("table.error.circular", "Lỗi: tham chiếu vòng"),
-    ("table.error.converge", "Lỗi: kết quả tính toán không hội tụ"),
+    (
+        "table.error.converge",
+        "Lỗi: kết quả tính toán không hội tụ",
+    ),
     ("table.error.nested_array", "Lỗi: mảng lồng nhau"),
-    ("table.error.array_content", "Lỗi: nội dung mảng không được hỗ trợ"),
+    (
+        "table.error.array_content",
+        "Lỗi: nội dung mảng không được hỗ trợ",
+    ),
     ("table.error.external", "Lỗi: nội dung bên ngoài đã bị tắt"),
 ];

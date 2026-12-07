@@ -19,7 +19,12 @@ impl<W> Offer<W> {
     /// The next menu after `last`.
     pub fn new(last: Option<&Offer<W>>, tab: u64, what: W, at: Point<Pixels>) -> Self {
         let number = last.map_or(1, |last| last.request.0 + 1);
-        Offer { tab, what, request: (number, at), served: Cell::new(false) }
+        Offer {
+            tab,
+            what,
+            request: (number, at),
+            served: Cell::new(false),
+        }
     }
 
     /// Its host; only the first render opens it.

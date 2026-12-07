@@ -5,14 +5,22 @@ use windows::{
         Foundation::{RECT, RPC_E_CHANGED_MODE, S_OK},
         Graphics::{
             Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
-            Imaging::{CLSID_WICImagingFactory, GUID_WICPixelFormat32bppBGRA, IWICBitmap, IWICImagingFactory, WICBitmapCacheOnLoad, WICBitmapLockRead, WICRect},
+            Imaging::{
+                CLSID_WICImagingFactory, GUID_WICPixelFormat32bppBGRA, IWICBitmap,
+                IWICImagingFactory, WICBitmapCacheOnLoad, WICBitmapLockRead, WICRect,
+            },
         },
         Media::MediaFoundation::{
-            CLSID_MFMediaEngineClassFactory, IMFAttributes, IMFMediaEngine, IMFMediaEngineClassFactory, IMFMediaEngineEx, IMFMediaEngineNotify,
-            IMFMediaEngineNotify_Impl, MF_MEDIA_ENGINE_CALLBACK, MF_MEDIA_ENGINE_READY_HAVE_METADATA, MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
-            MF_ACCESSMODE_READ, MF_FILEFLAGS_NONE, MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_VERSION, MFCreateAttributes, MFCreateFile, MFSTARTUP_FULL, MFStartup,
+            CLSID_MFMediaEngineClassFactory, IMFAttributes, IMFMediaEngine,
+            IMFMediaEngineClassFactory, IMFMediaEngineEx, IMFMediaEngineNotify,
+            IMFMediaEngineNotify_Impl, MF_ACCESSMODE_READ, MF_FILEFLAGS_NONE,
+            MF_MEDIA_ENGINE_CALLBACK, MF_MEDIA_ENGINE_READY_HAVE_METADATA,
+            MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_VERSION,
+            MFCreateAttributes, MFCreateFile, MFSTARTUP_FULL, MFStartup,
         },
-        System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
+        System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+        },
     },
     core::{BSTR, Interface, implement},
 };
@@ -52,43 +60,75 @@ impl Player {
     pub fn open(path: &Path) -> anyhow::Result<Self> {
         com()?;
         unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }?;
-        let factory: IMFMediaEngineClassFactory = unsafe { CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER) }?;
+        let factory: IMFMediaEngineClassFactory = unsafe {
+            CoCreateInstance(&CLSID_MFMediaEngineClassFactory, None, CLSCTX_INPROC_SERVER)
+        }?;
         let mut attributes: Option<IMFAttributes> = None;
         unsafe { MFCreateAttributes(&mut attributes, 2) }?;
-        let attributes = attributes.ok_or_else(|| anyhow::anyhow!("Media Foundation made no attributes"))?;
+        let attributes =
+            attributes.ok_or_else(|| anyhow::anyhow!("Media Foundation made no attributes"))?;
         let notify: IMFMediaEngineNotify = Quiet.into();
         unsafe {
             attributes.SetUnknown(&MF_MEDIA_ENGINE_CALLBACK, &notify)?;
             // Frames come out on request, not to a window.
-            attributes.SetUINT32(&MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32)?;
+            attributes.SetUINT32(
+                &MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT,
+                DXGI_FORMAT_B8G8R8A8_UNORM.0 as u32,
+            )?;
         }
         let engine = unsafe { factory.CreateInstance(0, &attributes) }?;
         let path = dunce::canonicalize(path)?;
         let name = windows::core::HSTRING::from(path.as_os_str());
         // Bytes need no URL; the name hints the format.
-        let stream = unsafe { MFCreateFile(MF_ACCESSMODE_READ, MF_OPENMODE_FAIL_IF_NOT_EXIST, MF_FILEFLAGS_NONE, &name) }?;
+        let stream = unsafe {
+            MFCreateFile(
+                MF_ACCESSMODE_READ,
+                MF_OPENMODE_FAIL_IF_NOT_EXIST,
+                MF_FILEFLAGS_NONE,
+                &name,
+            )
+        }?;
         let engine_ex: IMFMediaEngineEx = engine.cast()?;
-        unsafe { engine_ex.SetSourceFromByteStream(&stream, &BSTR::from(path.to_string_lossy().as_ref())) }?;
-        let imaging = unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }?;
-        Ok(Player { engine, imaging, latest: Cell::new(None), shown: Cell::new(None), canvas: Default::default() })
+        unsafe {
+            engine_ex.SetSourceFromByteStream(&stream, &BSTR::from(path.to_string_lossy().as_ref()))
+        }?;
+        let imaging =
+            unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER) }?;
+        Ok(Player {
+            engine,
+            imaging,
+            latest: Cell::new(None),
+            shown: Cell::new(None),
+            canvas: Default::default(),
+        })
     }
 
     pub fn state(&self) -> State {
         match unsafe { self.engine.GetError() } {
             Ok(error) => {
-                let reason = unsafe { error.GetExtendedErrorCode() }.err().map(|error| error.message());
+                let reason = unsafe { error.GetExtendedErrorCode() }
+                    .err()
+                    .map(|error| error.message());
                 let code = unsafe { error.GetErrorCode() };
-                return State::Failed(reason.filter(|reason| !reason.is_empty()).unwrap_or_else(|| format!("Media Foundation error {code}")));
+                return State::Failed(
+                    reason
+                        .filter(|reason| !reason.is_empty())
+                        .unwrap_or_else(|| format!("Media Foundation error {code}")),
+                );
             }
             // No error object comes back as an empty pointer.
             Err(error) if error.code().is_ok() => {}
             Err(error) => return State::Failed(error.message()),
         }
-        if i32::from(unsafe { self.engine.GetReadyState() }) < MF_MEDIA_ENGINE_READY_HAVE_METADATA.0 {
+        if i32::from(unsafe { self.engine.GetReadyState() }) < MF_MEDIA_ENGINE_READY_HAVE_METADATA.0
+        {
             return State::Loading;
         }
         let duration = unsafe { self.engine.GetDuration() };
-        State::Ready { seconds: if duration.is_finite() { duration } else { 0.0 }, video: self.size() }
+        State::Ready {
+            seconds: if duration.is_finite() { duration } else { 0.0 },
+            video: self.size(),
+        }
     }
 
     fn size(&self) -> Option<(u32, u32)> {
@@ -96,7 +136,11 @@ impl Player {
             return None;
         }
         let (mut width, mut height) = (0, 0);
-        unsafe { self.engine.GetNativeVideoSize(Some(&mut width), Some(&mut height)) }.ok()?;
+        unsafe {
+            self.engine
+                .GetNativeVideoSize(Some(&mut width), Some(&mut height))
+        }
+        .ok()?;
         (width > 0 && height > 0).then_some((width, height))
     }
 
@@ -119,7 +163,9 @@ impl Player {
         }
         let mut stamp = 0;
         // S_FALSE, no new picture, must not read as one.
-        let hr = unsafe { (Interface::vtable(&self.engine).OnVideoStreamTick)(self.engine.as_raw(), &mut stamp) };
+        let hr = unsafe {
+            (Interface::vtable(&self.engine).OnVideoStreamTick)(self.engine.as_raw(), &mut stamp)
+        };
         if hr == S_OK {
             self.latest.set(Some(stamp));
         } else if hr.is_err() {
@@ -164,21 +210,52 @@ impl Player {
     /// The engine's current picture as BGRA rows.
     fn copy(&self, (width, height): (u32, u32)) -> windows::core::Result<Frame> {
         let mut canvas = self.canvas.borrow_mut();
-        if !canvas.as_ref().is_some_and(|(_, w, h)| (*w, *h) == (width, height)) {
-            let bitmap = unsafe { self.imaging.CreateBitmap(width, height, &GUID_WICPixelFormat32bppBGRA, WICBitmapCacheOnLoad) }?;
+        if !canvas
+            .as_ref()
+            .is_some_and(|(_, w, h)| (*w, *h) == (width, height))
+        {
+            let bitmap = unsafe {
+                self.imaging.CreateBitmap(
+                    width,
+                    height,
+                    &GUID_WICPixelFormat32bppBGRA,
+                    WICBitmapCacheOnLoad,
+                )
+            }?;
             *canvas = Some((bitmap, width, height));
         }
         let (bitmap, ..) = canvas.as_ref().expect("made above");
-        let whole = RECT { left: 0, top: 0, right: width as i32, bottom: height as i32 };
+        let whole = RECT {
+            left: 0,
+            top: 0,
+            right: width as i32,
+            bottom: height as i32,
+        };
         unsafe { self.engine.TransferVideoFrame(bitmap, None, &whole, None) }?;
-        let lock = unsafe { bitmap.Lock(&WICRect { X: 0, Y: 0, Width: width as i32, Height: height as i32 }, WICBitmapLockRead.0 as u32) }?;
+        let lock = unsafe {
+            bitmap.Lock(
+                &WICRect {
+                    X: 0,
+                    Y: 0,
+                    Width: width as i32,
+                    Height: height as i32,
+                },
+                WICBitmapLockRead.0 as u32,
+            )
+        }?;
         let stride = unsafe { lock.GetStride() }? as usize;
         let (mut length, mut data) = (0, std::ptr::null_mut());
         unsafe { lock.GetDataPointer(&mut length, &mut data) }?;
         let rows = unsafe { std::slice::from_raw_parts(data, length as usize) };
         let row = width as usize * 4;
-        let bgra = (0..height as usize).flat_map(|y| &rows[y * stride..y * stride + row]).copied().collect();
-        Ok(Frame { size: (width, height), bgra })
+        let bgra = (0..height as usize)
+            .flat_map(|y| &rows[y * stride..y * stride + row])
+            .copied()
+            .collect();
+        Ok(Frame {
+            size: (width, height),
+            bgra,
+        })
     }
 }
 

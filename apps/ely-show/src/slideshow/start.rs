@@ -18,11 +18,17 @@ use ely_lok::{Doc, Worker, show::ShowSlide};
 use ely_office::prelude::*;
 use ely_platform::AppId;
 use gpui::{
-    AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity, EntityId, IntoElement,
-    ParentElement as _, Pixels, PlatformDisplay, Window, WindowBounds, WindowOptions,
+    AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity,
+    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Window, WindowBounds,
+    WindowOptions,
 };
 
-use super::{Show, audience::Audience, links::{self, Link}, presenter::Presenter};
+use super::{
+    Show,
+    audience::Audience,
+    links::{self, Link},
+    presenter::Presenter,
+};
 use crate::deck::Deck;
 use crate::dialog::{Dialog, edit};
 
@@ -54,7 +60,11 @@ pub fn discard(worker: Arc<Mutex<Worker>>, doc: Doc, copy: PathBuf, cx: &App) {
             log::error!("show: the copy did not close: {}", ely_lok::logged(&error));
         }
         if let Err(error) = std::fs::remove_file(&copy) {
-            log::warn!("show: {} stays: {}", copy.display(), ely_lok::logged(&error));
+            log::warn!(
+                "show: {} stays: {}",
+                copy.display(),
+                ely_lok::logged(&error)
+            );
         }
     })
     .detach();
@@ -64,11 +74,7 @@ pub fn discard(worker: Arc<Mutex<Worker>>, doc: Doc, copy: PathBuf, cx: &App) {
 type Copied = (usize, Doc, Vec<ShowSlide>, Vec<Vec<Link>>, Vec<u64>);
 
 /// Saves `doc` as the show's copy and reads it.
-fn copy(
-    worker: &mut Worker,
-    doc: &Doc,
-    copy: &std::path::Path,
-) -> io::Result<Copied> {
+fn copy(worker: &mut Worker, doc: &Doc, copy: &std::path::Path) -> io::Result<Copied> {
     let (current, ids) = (doc.sheets(worker)?.current, doc.slide_ids(worker)?);
     let url = ely_lok::file_url(copy);
     doc.save_as(worker, &url, "odp")?;
@@ -133,7 +139,11 @@ fn cover(window: &mut Window) {
 fn log_keys<V: 'static>(view: &Entity<V>, name: &'static str, window: &mut Window, cx: &mut App) {
     view.update(cx, |_, cx| {
         cx.observe_window_activation(window, move |_, window, _| {
-            let has = if window.is_window_active() { "has" } else { "lost" };
+            let has = if window.is_window_active() {
+                "has"
+            } else {
+                "lost"
+            };
             log::info!("show: the {name} window {has} the keyboard");
         })
         .detach();
@@ -259,7 +269,10 @@ impl Deck {
 
     /// Takes the window to the audience's screen, then plays.
     fn play_on_screen(&mut self, starting: Starting, window: &mut Window, cx: &mut Context<Self>) {
-        if starting.audience.is_none_or(|display| !super::screen::live(display, starting.seen, cx)) {
+        if starting
+            .audience
+            .is_none_or(|display| !super::screen::live(display, starting.seen, cx))
+        {
             return self.drop_start(starting, cx);
         }
         self.show_starting = true;
@@ -302,16 +315,23 @@ impl Deck {
         let audience = (displays.iter())
             .find(|display| Some(display.id()) == starting.audience)
             .filter(|display| super::screen::same(display.id(), starting.seen, cx));
-        let (Some(tab), Some(audience)) = (self.tab(starting.tab), audience)
-        else {
+        let (Some(tab), Some(audience)) = (self.tab(starting.tab), audience) else {
             return self.drop_start(starting, cx);
         };
         let presenter = (displays.iter())
             .find(|display| display.id() != audience.id())
             .filter(|_| starting.presenter);
         let held = &tab.extra.scoreboards;
-        let scores: Vec<_> = starting.ids.iter().map(|slide| held.get(slide).cloned()).collect();
-        let timers: Vec<_> = starting.ids.iter().map(|slide| tab.extra.timers.get(slide).copied()).collect();
+        let scores: Vec<_> = starting
+            .ids
+            .iter()
+            .map(|slide| held.get(slide).cloned())
+            .collect();
+        let timers: Vec<_> = starting
+            .ids
+            .iter()
+            .map(|slide| tab.extra.timers.get(slide).copied())
+            .collect();
         let clocks = tab.extra.clocks.clone();
         let slide = crate::design::mm100(tab.extra.size);
         let slide = (slide.0 as f32, slide.1 as f32);
@@ -322,11 +342,24 @@ impl Deck {
         let deck = cx.weak_entity();
         let played = (worker, starting.doc, starting.copy);
         let show = cx.new(|cx| {
-            Show::new(deck, played, (starting.slides.into_vec(), starting.links.into_vec(), starting.first), (slide, pixels), cx)
+            Show::new(
+                deck,
+                played,
+                (
+                    starting.slides.into_vec(),
+                    starting.links.into_vec(),
+                    starting.first,
+                ),
+                (slide, pixels),
+                cx,
+            )
         });
         let mut windows = Vec::new();
         // The audience window opens last, so it is in front.
-        let screens = presenter.map(|d| (d, true)).into_iter().chain([(audience, false)]);
+        let screens = presenter
+            .map(|d| (d, true))
+            .into_iter()
+            .chain([(audience, false)]);
         for (display, presenter) in screens {
             match show_window(&show, display, presenter, cx) {
                 Ok(handle) => windows.push(handle),
@@ -344,7 +377,9 @@ impl Deck {
             show.presenter = windows.len() > 1;
             show.windows = windows;
         });
-        show.update(cx, |show, cx| show.follow_scores(scores, super::scoreboard::ask_table, cx));
+        show.update(cx, |show, cx| {
+            show.follow_scores(scores, super::scoreboard::ask_table, cx)
+        });
         if let Some(clocks) = clocks {
             show.update(cx, |show, cx| show.time_slides(timers, clocks, cx));
         }
@@ -354,7 +389,11 @@ impl Deck {
 
     /// Show `id` closed its windows.
     pub fn show_ended(&mut self, id: EntityId, cx: &mut Context<Self>) {
-        if self.show.as_ref().is_some_and(|show| show.entity_id() == id) {
+        if self
+            .show
+            .as_ref()
+            .is_some_and(|show| show.entity_id() == id)
+        {
             self.show = None;
             cx.notify();
         }
@@ -365,12 +404,21 @@ impl Deck {
         let this = cx.entity();
         let label = |key: &str| Deck::text(cx, key, &[]);
         let screens: Vec<Choice> = (super::screen::list(cx).iter().enumerate())
-            .map(|(at, display)| Choice::new(u64::from(display.id()).to_string(), super::screen::name(at, display, cx)))
+            .map(|(at, display)| {
+                Choice::new(
+                    u64::from(display.id()).to_string(),
+                    super::screen::name(at, display, cx),
+                )
+            })
             .collect();
         let (pick, flip) = (this.clone(), this.clone());
         let screen = Select::new("show-play-screen", screens)
             .label(label("show.play.audience"))
-            .selected(starting.audience.map_or_else(String::new, |id| u64::from(id).to_string()))
+            .selected(
+                starting
+                    .audience
+                    .map_or_else(String::new, |id| u64::from(id).to_string()),
+            )
             .on_change(move |value, _, cx| {
                 let Ok(id) = value.parse().map(DisplayId::new) else {
                     return log::error!("show: the screen list gave {value:?}, not a screen id");

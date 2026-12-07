@@ -67,7 +67,12 @@ fn headings_and_pages_jump_and_back_returns() {
     open_long(&mut cx, &docs, dir.path());
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab().expect("a tab");
-        tab.view.read(app).missing_fonts().iter().map(|(name, _)| name.as_str()).eq(["Nowhere Sans"])
+        tab.view
+            .read(app)
+            .missing_fonts()
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .eq(["Nowhere Sans"])
             && tab.view.read(app).cursor().is_some()
     });
     let navigator = cx.update(|app| docs.read(app).navigator.clone());
@@ -256,13 +261,28 @@ fn pdfs_export_a_range_and_locked_files_ask() {
     let worker = cx.update(|app| docs.read(app).core.worker.clone());
     let mut worker = worker.lock().expect("the worker lock");
     let url = ely_lok::file_url(&out);
-    let refused = worker.load(&url).expect_err("the saved copy keeps its password");
-    assert_eq!(refused.kind(), std::io::ErrorKind::PermissionDenied, "{refused}");
-    let again = worker.unlock(&url, "secret").expect("the password opens the copy");
+    let refused = worker
+        .load(&url)
+        .expect_err("the saved copy keeps its password");
+    assert_eq!(
+        refused.kind(),
+        std::io::ErrorKind::PermissionDenied,
+        "{refused}"
+    );
+    let again = worker
+        .unlock(&url, "secret")
+        .expect("the password opens the copy");
     let flat = dir.path().join("opened.fodt");
-    again.save_as(&mut worker, &ely_lok::file_url(&flat), "fodt").expect("flattens");
+    again
+        .save_as(&mut worker, &ely_lok::file_url(&flat), "fodt")
+        .expect("flattens");
     worker.close_doc(again).expect("closes");
-    assert!(std::fs::read_to_string(&flat).expect("reads").contains("Teh cat"), "the locked text opens");
+    assert!(
+        std::fs::read_to_string(&flat)
+            .expect("reads")
+            .contains("Teh cat"),
+        "the locked text opens"
+    );
 }
 
 #[test]
@@ -274,10 +294,14 @@ fn a_hidden_navigator_reads_nothing() {
         return;
     };
     crate::tests::blank(&mut cx, &docs);
-    let follows = |cx: &mut TestAppContext| cx.update(|app| docs.read(app).navigator.read(app).shown.is_some());
+    let follows = |cx: &mut TestAppContext| {
+        cx.update(|app| docs.read(app).navigator.read(app).shown.is_some())
+    };
     // Tools › Navigator and View › Left Panel send this.
     let fold = |cx: &mut TestAppContext| {
-        with_window(cx, &docs, |_, window, cx| window.dispatch_action(Box::new(ely_ui::commands::ToggleLeftPanel), cx));
+        with_window(cx, &docs, |_, window, cx| {
+            window.dispatch_action(Box::new(ely_ui::commands::ToggleLeftPanel), cx)
+        });
         cx.update(|app| docs.update(app, |docs, cx| docs.left_view(cx)));
     };
     cx.update(|app| docs.update(app, |docs, cx| docs.left_view(cx)));
@@ -292,7 +316,11 @@ fn a_hidden_navigator_reads_nothing() {
 struct Host(Entity<Navigator>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         gpui::div().size_full().child(self.0.clone())
     }
 }
@@ -308,13 +336,22 @@ fn an_outline_click_goes_where_its_row_was_drawn() {
     cx.update(ely_gpui_component::init_for_tests);
     crate::tests::blank(&mut cx, &docs);
     let navigator = cx.update(|app| docs.read(app).navigator.clone());
-    let heading = |n: i32| ely_lok::review::Heading { text: format!("Part {n}"), level: 0, rect: (0, n * 100, 10, 10), current: false };
-    cx.update(|app| navigator.update(app, |navigator, cx| {
-        navigator.outline = vec![heading(1), heading(2), heading(3)];
-        cx.notify();
-    }));
+    let heading = |n: i32| ely_lok::review::Heading {
+        text: format!("Part {n}"),
+        level: 0,
+        rect: (0, n * 100, 10, 10),
+        current: false,
+    };
+    cx.update(|app| {
+        navigator.update(app, |navigator, cx| {
+            navigator.outline = vec![heading(1), heading(2), heading(3)];
+            cx.notify();
+        })
+    });
     let (_, vcx) = cx.add_window_view(|_, _| Host(navigator.clone()));
-    let target = |vcx: &mut gpui::VisualTestContext| vcx.update(|_, app| docs.read(app).going.map(|going| going.3));
+    let target = |vcx: &mut gpui::VisualTestContext| {
+        vcx.update(|_, app| docs.read(app).going.map(|going| going.3))
+    };
     // Find where the drawn third row sits.
     let third = (0..120)
         .map(|step| gpui::point(gpui::px(40.), gpui::px(step as f32 * 4.)))
@@ -330,13 +367,29 @@ fn an_outline_click_goes_where_its_row_was_drawn() {
             navigator.outline.truncate(1);
             cx.notify();
         });
-        let (position, modifiers, button) = (third, gpui::Modifiers::none(), gpui::MouseButton::Left);
-        let down = gpui::MouseDownEvent { position, modifiers, button, click_count: 1, first_mouse: false };
+        let (position, modifiers, button) =
+            (third, gpui::Modifiers::none(), gpui::MouseButton::Left);
+        let down = gpui::MouseDownEvent {
+            position,
+            modifiers,
+            button,
+            click_count: 1,
+            first_mouse: false,
+        };
         window.dispatch_event(gpui::PlatformInput::MouseDown(down), app);
-        let up = gpui::MouseUpEvent { position, modifiers, button, click_count: 1 };
+        let up = gpui::MouseUpEvent {
+            position,
+            modifiers,
+            button,
+            click_count: 1,
+        };
         window.dispatch_event(gpui::PlatformInput::MouseUp(up), app);
     });
-    assert_eq!(target(vcx), Some((0, 300, 10, 10)), "the click goes where its row was");
+    assert_eq!(
+        target(vcx),
+        Some((0, 300, 10, 10)),
+        "the click goes where its row was"
+    );
 }
 
 /// A bundled font spelled otherwise, and one nowhere.
@@ -370,7 +423,12 @@ fn a_font_found_by_its_search_name_is_not_missing() {
     });
     let missing = cx.update(|app| {
         let tab = docs.read(app).active_tab().expect("a tab");
-        tab.view.read(app).missing_fonts().iter().map(|(name, _)| name.clone()).collect::<Vec<_>>()
+        tab.view
+            .read(app)
+            .missing_fonts()
+            .iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>()
     });
     assert_eq!(missing, ["Nowhere Sans"], "the lookup found DejaVu Sans");
 }

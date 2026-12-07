@@ -14,16 +14,17 @@ use windows::{
     Win32::{
         Foundation::ERROR_CANCELLED,
         Graphics::Gdi::{
-            BITMAPINFO, CreateDCW, DIB_RGB_COLORS, DeleteDC, GM_ADVANCED, GetDeviceCaps, HDC, LOGPIXELSX, LOGPIXELSY,
-            PHYSICALHEIGHT, PHYSICALOFFSETX, PHYSICALOFFSETY, PHYSICALWIDTH, SRCCOPY, SetGraphicsMode, SetWorldTransform,
-            StretchDIBits, XFORM,
+            BITMAPINFO, CreateDCW, DIB_RGB_COLORS, DeleteDC, GM_ADVANCED, GetDeviceCaps, HDC,
+            LOGPIXELSX, LOGPIXELSY, PHYSICALHEIGHT, PHYSICALOFFSETX, PHYSICALOFFSETY,
+            PHYSICALWIDTH, SRCCOPY, SetGraphicsMode, SetWorldTransform, StretchDIBits, XFORM,
         },
         Storage::Xps::{AbortDoc, DOCINFOW, EndDoc, EndPage, StartDocW, StartPage},
         System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize},
         UI::{
             Controls::Dialogs::{
-                PD_NOCURRENTPAGE, PD_NOSELECTION, PD_PAGENUMS, PD_PRINTTOFILE, PD_RESULT_PRINT, PD_USEDEVMODECOPIESANDCOLLATE,
-                PRINTDLGEX_FLAGS, PRINTDLGEXW, PRINTPAGERANGE, PrintDlgExW, START_PAGE_GENERAL,
+                PD_NOCURRENTPAGE, PD_NOSELECTION, PD_PAGENUMS, PD_PRINTTOFILE, PD_RESULT_PRINT,
+                PD_USEDEVMODECOPIESANDCOLLATE, PRINTDLGEX_FLAGS, PRINTDLGEXW, PRINTPAGERANGE,
+                PrintDlgExW, START_PAGE_GENERAL,
             },
             Input::KeyboardAndMouse::GetActiveWindow,
         },
@@ -54,7 +55,8 @@ pub async fn print_pdf(pdf: &Path, sides: Sides) -> anyhow::Result<bool> {
         let pdf = pdf.clone();
         super::off(move || winrt(|| sizes(&open(&pdf)?))).await?
     };
-    let paper = super::paper_for(&sizes).ok_or_else(|| anyhow!("{} has no pages", pdf.display()))?;
+    let paper =
+        super::paper_for(&sizes).ok_or_else(|| anyhow!("{} has no pages", pdf.display()))?;
     log::info!("print: paper {}x{} points", paper.0, paper.1);
     let every = (0..sizes.len() as u32).collect();
     // Tests read the real job: written by the file printer.
@@ -62,7 +64,12 @@ pub async fn print_pdf(pdf: &Path, sides: Sides) -> anyhow::Result<bool> {
         Some(to) => {
             let printer = wide(TO_FILE);
             let settings = settings(&printer, paper, sides)?;
-            Job { printer, settings, pages: every, output: Some(wide(&to)) }
+            Job {
+                printer,
+                settings,
+                pages: every,
+                output: Some(wide(&to)),
+            }
         }
         None => match ask(every, paper, sides)? {
             Some(job) => job,
@@ -89,9 +96,19 @@ impl Job {
     /// Draws the chosen pages; false when its save prompt cancels.
     fn print(self, pdf: &Path) -> anyhow::Result<bool> {
         let document = open(pdf)?;
-        let dc = unsafe { CreateDCW(PCWSTR::null(), PCWSTR(self.printer.as_ptr()), PCWSTR::null(), Some(self.settings.as_ptr())) };
+        let dc = unsafe {
+            CreateDCW(
+                PCWSTR::null(),
+                PCWSTR(self.printer.as_ptr()),
+                PCWSTR::null(),
+                Some(self.settings.as_ptr()),
+            )
+        };
         if dc.is_invalid() {
-            bail!("the printer cannot be opened: {}", std::io::Error::last_os_error());
+            bail!(
+                "the printer cannot be opened: {}",
+                std::io::Error::last_os_error()
+            );
         }
         let printed = self.draw(&document, dc);
         if !unsafe { DeleteDC(dc) }.as_bool() {
@@ -120,7 +137,10 @@ impl Job {
         let info = DOCINFOW {
             cbSize: size_of::<DOCINFOW>() as i32,
             lpszDocName: PCWSTR(name.as_ptr()),
-            lpszOutput: self.output.as_ref().map_or(PCWSTR::null(), |output| PCWSTR(output.as_ptr())),
+            lpszOutput: self
+                .output
+                .as_ref()
+                .map_or(PCWSTR::null(), |output| PCWSTR(output.as_ptr())),
             ..Default::default()
         };
         if unsafe { StartDocW(dc, &info) } <= 0 {
@@ -130,13 +150,20 @@ impl Job {
             }
             bail!("the printer refused the job: {error}");
         }
-        let drawn = scale(document).and_then(|scale| self.pages.iter().try_for_each(|&n| page(document, n, dc, &paper, scale)));
+        let drawn = scale(document).and_then(|scale| {
+            self.pages
+                .iter()
+                .try_for_each(|&n| page(document, n, dc, &paper, scale))
+        });
         if let Err(error) = drawn {
             unsafe { AbortDoc(dc) };
             return Err(error);
         }
         if unsafe { EndDoc(dc) } <= 0 {
-            bail!("the printer did not finish the job: {}", std::io::Error::last_os_error());
+            bail!(
+                "the printer did not finish the job: {}",
+                std::io::Error::last_os_error()
+            );
         }
         Ok(true)
     }
@@ -170,8 +197,17 @@ fn ask(every: Vec<u32>, paper: (f64, f64), sides: Sides) -> anyhow::Result<Optio
         if dialog.dwResultAction != PD_RESULT_PRINT {
             return Ok(None);
         }
-        let (pages, output) = chosen(dialog.Flags, &ranges[..dialog.nPageRanges as usize], every.len() as u32);
-        Ok(Some(Job { printer: device(dialog.hDevNames)?, settings: Devmode::copied(dialog.hDevMode)?, pages, output }))
+        let (pages, output) = chosen(
+            dialog.Flags,
+            &ranges[..dialog.nPageRanges as usize],
+            every.len() as u32,
+        );
+        Ok(Some(Job {
+            printer: device(dialog.hDevNames)?,
+            settings: Devmode::copied(dialog.hDevMode)?,
+            pages,
+            output,
+        }))
     });
     // The dialog may replace either block; we free both.
     free(dialog.hDevMode)?;
@@ -180,9 +216,16 @@ fn ask(every: Vec<u32>, paper: (f64, f64), sides: Sides) -> anyhow::Result<Optio
 }
 
 /// The pages and output the dialog's answer chose.
-fn chosen(flags: PRINTDLGEX_FLAGS, ranges: &[PRINTPAGERANGE], count: u32) -> (Vec<u32>, Option<Vec<u16>>) {
+fn chosen(
+    flags: PRINTDLGEX_FLAGS,
+    ranges: &[PRINTPAGERANGE],
+    count: u32,
+) -> (Vec<u32>, Option<Vec<u16>>) {
     let pages = match flags.contains(PD_PAGENUMS) {
-        true => ranges.iter().flat_map(|range| range.nFromPage.max(1) - 1..range.nToPage.min(count)).collect(),
+        true => ranges
+            .iter()
+            .flat_map(|range| range.nFromPage.max(1) - 1..range.nToPage.min(count))
+            .collect(),
         false => (0..count).collect(),
     };
     // "FILE:" makes the spooler ask for the file's name.
@@ -212,13 +255,16 @@ impl Paper {
         let ((dpi_x, dpi_y), (paper_x, paper_y)) = (self.dpi, self.size);
         let pixels = |dips: f32, dpi: i32| (f64::from(dips) * f64::from(dpi) / 96.0).round() as i32;
         // A page fits upright or turned, within rounding.
-        let fits = |pixels: i32, paper: i32, dpi: i32| f64::from(pixels - paper) <= f64::from(dpi) * super::ROUNDING / 72.0;
+        let fits = |pixels: i32, paper: i32, dpi: i32| {
+            f64::from(pixels - paper) <= f64::from(dpi) * super::ROUNDING / 72.0
+        };
         let (across, down) = (pixels(size.Width, dpi_x), pixels(size.Height, dpi_y));
         if fits(across, paper_x, dpi_x) && fits(down, paper_y, dpi_y) {
             return Some(((across, down), false));
         }
         let (across, down) = (pixels(size.Width, dpi_y), pixels(size.Height, dpi_x));
-        (fits(across, paper_y, dpi_y) && fits(down, paper_x, dpi_x)).then_some(((across, down), true))
+        (fits(across, paper_y, dpi_y) && fits(down, paper_x, dpi_x))
+            .then_some(((across, down), true))
     }
 
     fn millimetres(&self) -> (f64, f64) {
@@ -232,7 +278,12 @@ fn scale(document: &PdfDocument) -> anyhow::Result<f64> {
     let options = PdfPageRenderOptions::new()?;
     options.SetDestinationWidth(PROBE)?;
     options.SetDestinationHeight(PROBE)?;
-    let (across, _) = bitmap(&rendered(&document.GetPage(0)?, &options, BitmapEncoder::BmpEncoderId()?)?)?.size;
+    let (across, _) = bitmap(&rendered(
+        &document.GetPage(0)?,
+        &options,
+        BitmapEncoder::BmpEncoderId()?,
+    )?)?
+    .size;
     log::info!("print: the renderer gives {across} pixels per {PROBE} asked");
     Ok(f64::from(across) / f64::from(PROBE))
 }
@@ -241,18 +292,40 @@ fn scale(document: &PdfDocument) -> anyhow::Result<f64> {
 fn page(document: &PdfDocument, n: u32, dc: HDC, paper: &Paper, scale: f64) -> anyhow::Result<()> {
     let page = document.GetPage(n)?;
     let size = page.Size()?;
-    let ((width, height), turned) = paper.fit(size).with_context(|| format!("page {} does not fit the paper", n + 1))?;
+    let ((width, height), turned) = paper
+        .fit(size)
+        .with_context(|| format!("page {} does not fit the paper", n + 1))?;
     let (offset_x, offset_y) = paper.offset;
     if unsafe { StartPage(dc) } <= 0 {
-        bail!("the printer refused page {}: {}", n + 1, std::io::Error::last_os_error());
+        bail!(
+            "the printer refused page {}: {}",
+            n + 1,
+            std::io::Error::last_os_error()
+        );
     }
     // Device pixels start at the printable area, not the paper.
     let place = match turned {
         // A turned page's top runs up its left edge.
-        true => XFORM { eM11: 0.0, eM12: -1.0, eM21: 1.0, eM22: 0.0, eDx: -offset_x as f32, eDy: (width - offset_y) as f32 },
-        false => XFORM { eM11: 1.0, eM12: 0.0, eM21: 0.0, eM22: 1.0, eDx: -offset_x as f32, eDy: -offset_y as f32 },
+        true => XFORM {
+            eM11: 0.0,
+            eM12: -1.0,
+            eM21: 1.0,
+            eM22: 0.0,
+            eDx: -offset_x as f32,
+            eDy: (width - offset_y) as f32,
+        },
+        false => XFORM {
+            eM11: 1.0,
+            eM12: 0.0,
+            eM21: 0.0,
+            eM22: 1.0,
+            eDx: -offset_x as f32,
+            eDy: -offset_y as f32,
+        },
     };
-    if unsafe { SetGraphicsMode(dc, GM_ADVANCED) } == 0 || !unsafe { SetWorldTransform(dc, &place) }.as_bool() {
+    if unsafe { SetGraphicsMode(dc, GM_ADVANCED) } == 0
+        || !unsafe { SetWorldTransform(dc, &place) }.as_bool()
+    {
         bail!("the printer cannot place page {}", n + 1);
     }
     let rows = (BAND / (width.max(1) as usize * 4)).max(1) as i32;
@@ -264,13 +337,23 @@ fn page(document: &PdfDocument, n: u32, dc: HDC, paper: &Paper, scale: f64) -> a
         top += band;
     }
     if unsafe { EndPage(dc) } <= 0 {
-        bail!("the printer did not take page {}: {}", n + 1, std::io::Error::last_os_error());
+        bail!(
+            "the printer did not take page {}: {}",
+            n + 1,
+            std::io::Error::last_os_error()
+        );
     }
     Ok(())
 }
 
 /// The page's band from row `top`, as a BMP file.
-fn render(page: &PdfPage, size: Size, (width, height): (i32, i32), (top, rows): (i32, i32), scale: f64) -> anyhow::Result<Vec<u8>> {
+fn render(
+    page: &PdfPage,
+    size: Size,
+    (width, height): (i32, i32),
+    (top, rows): (i32, i32),
+    scale: f64,
+) -> anyhow::Result<Vec<u8>> {
     let options = PdfPageRenderOptions::new()?;
     let row = f64::from(size.Height) / f64::from(height);
     options.SetSourceRect(Rect {
@@ -286,10 +369,15 @@ fn render(page: &PdfPage, size: Size, (width, height): (i32, i32), (top, rows): 
 }
 
 /// The page as `options` asks, encoded by `encoder`.
-fn rendered(page: &PdfPage, options: &PdfPageRenderOptions, encoder: GUID) -> anyhow::Result<Vec<u8>> {
+fn rendered(
+    page: &PdfPage,
+    options: &PdfPageRenderOptions,
+    encoder: GUID,
+) -> anyhow::Result<Vec<u8>> {
     options.SetBitmapEncoderId(encoder)?;
     let stream = InMemoryRandomAccessStream::new()?;
-    page.RenderWithOptionsToStreamAsync(&stream, options)?.join()?;
+    page.RenderWithOptionsToStreamAsync(&stream, options)?
+        .join()?;
     let length = u32::try_from(stream.Size()?)?;
     let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
     reader.LoadAsync(length)?.join()?;
@@ -305,7 +393,10 @@ struct Bitmap {
 }
 
 fn bitmap(bmp: &[u8]) -> anyhow::Result<Bitmap> {
-    let word = |at: usize| bmp.get(at..at + 4).map(|bytes| u32::from_le_bytes(bytes.try_into().expect("four bytes")));
+    let word = |at: usize| {
+        bmp.get(at..at + 4)
+            .map(|bytes| u32::from_le_bytes(bytes.try_into().expect("four bytes")))
+    };
     let (Some(start), Some(across), Some(down)) = (word(10), word(18), word(22)) else {
         bail!("the renderer gave no bitmap");
     };
@@ -313,21 +404,46 @@ fn bitmap(bmp: &[u8]) -> anyhow::Result<Bitmap> {
         bail!("the renderer gave a broken bitmap");
     }
     // Rows run up the file when its height is positive.
-    Ok(Bitmap { size: (across as i32, (down as i32).abs()), start: start as usize })
+    Ok(Bitmap {
+        size: (across as i32, (down as i32).abs()),
+        start: start as usize,
+    })
 }
 
 /// Stretches one BMP band over `width` by `rows` at `top`.
 fn draw(dc: HDC, bmp: &[u8], top: i32, width: i32, rows: i32) -> anyhow::Result<()> {
-    let Bitmap { size: (across, down), start } = bitmap(bmp)?;
+    let Bitmap {
+        size: (across, down),
+        start,
+    } = bitmap(bmp)?;
     // Asking in DIPs rounds; a few pixels off is that.
     if (across - width).abs() > 4 || (down - rows).abs() > 4 {
         bail!("the renderer gave a {across}x{down} bitmap for {width}x{rows}");
     }
     let info = bmp[14..].as_ptr().cast::<BITMAPINFO>();
     let bits = bmp[start..].as_ptr().cast();
-    let copied = unsafe { StretchDIBits(dc, 0, top, width, rows, 0, 0, across, down, Some(bits), info, DIB_RGB_COLORS, SRCCOPY) };
+    let copied = unsafe {
+        StretchDIBits(
+            dc,
+            0,
+            top,
+            width,
+            rows,
+            0,
+            0,
+            across,
+            down,
+            Some(bits),
+            info,
+            DIB_RGB_COLORS,
+            SRCCOPY,
+        )
+    };
     if copied <= 0 {
-        bail!("the printer took none of the page: {}", std::io::Error::last_os_error());
+        bail!(
+            "the printer took none of the page: {}",
+            std::io::Error::last_os_error()
+        );
     }
     Ok(())
 }
@@ -337,7 +453,9 @@ fn open(pdf: &Path) -> anyhow::Result<PdfDocument> {
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(pdf))?
         .join()
         .with_context(|| format!("{} cannot be opened", pdf.display()))?;
-    PdfDocument::LoadFromFileAsync(&file)?.join().with_context(|| format!("{} is no readable PDF", pdf.display()))
+    PdfDocument::LoadFromFileAsync(&file)?
+        .join()
+        .with_context(|| format!("{} is no readable PDF", pdf.display()))
 }
 
 /// Each page's size in points, as it shows.
@@ -365,16 +483,33 @@ fn wide(text: &str) -> Vec<u16> {
 
 #[cfg(test)]
 mod tests {
-    use windows::Win32::UI::Controls::Dialogs::{PD_PAGENUMS, PD_PRINTTOFILE, PRINTDLGEX_FLAGS, PRINTPAGERANGE};
+    use windows::Win32::UI::Controls::Dialogs::{
+        PD_PAGENUMS, PD_PRINTTOFILE, PRINTDLGEX_FLAGS, PRINTPAGERANGE,
+    };
 
     use super::{chosen, wide};
 
     #[test]
     fn the_dialog_answer_picks_pages_and_output() {
-        let ranges = [PRINTPAGERANGE { nFromPage: 2, nToPage: 3 }, PRINTPAGERANGE { nFromPage: 5, nToPage: 9 }];
-        assert_eq!(chosen(PRINTDLGEX_FLAGS(0), &ranges, 3), (vec![0, 1, 2], None));
+        let ranges = [
+            PRINTPAGERANGE {
+                nFromPage: 2,
+                nToPage: 3,
+            },
+            PRINTPAGERANGE {
+                nFromPage: 5,
+                nToPage: 9,
+            },
+        ];
+        assert_eq!(
+            chosen(PRINTDLGEX_FLAGS(0), &ranges, 3),
+            (vec![0, 1, 2], None)
+        );
         assert_eq!(chosen(PD_PAGENUMS, &ranges, 6), (vec![1, 2, 4, 5], None));
         // Print to file: the spooler asks where.
-        assert_eq!(chosen(PD_PAGENUMS | PD_PRINTTOFILE, &ranges[..1], 6), (vec![1, 2], Some(wide("FILE:"))));
+        assert_eq!(
+            chosen(PD_PAGENUMS | PD_PRINTTOFILE, &ranges[..1], 6),
+            (vec![1, 2], Some(wide("FILE:")))
+        );
     }
 }

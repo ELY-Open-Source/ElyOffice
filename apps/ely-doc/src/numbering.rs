@@ -5,7 +5,9 @@ use ely_office::prelude::*;
 use gpui::{App, Entity, Window};
 
 use crate::docs::Docs;
-use crate::props::levels::{ARABIC, CHINESE, CIRCLED, LOWER_LETTER, LOWER_ROMAN, UPPER_LETTER, UPPER_ROMAN};
+use crate::props::levels::{
+    ARABIC, CHINESE, CIRCLED, LOWER_LETTER, LOWER_ROMAN, UPPER_LETTER, UPPER_ROMAN,
+};
 use crate::refs::Ask;
 
 /// The item's own number; empty off a numbered item.
@@ -57,13 +59,23 @@ impl Docs {
     /// The active tab's numbered item under the cursor.
     pub(crate) fn numbered(&self, cx: &App) -> Option<Numbered> {
         let view = self.active_tab()?.view.read(cx);
-        let number = view.state(NUMBER).filter(|number| !number.is_empty())?.to_string();
-        Some(Numbered { number, joins: view.state(JOIN) == Some("enabled") })
+        let number = view
+            .state(NUMBER)
+            .filter(|number| !number.is_empty())?
+            .to_string();
+        Some(Numbered {
+            number,
+            joins: view.state(JOIN) == Some("enabled"),
+        })
     }
 }
 
 /// The submenu for a numbered item.
-pub(crate) fn submenu(this: &Entity<Docs>, Numbered { number, joins }: Numbered, cx: &App) -> MenuItem {
+pub(crate) fn submenu(
+    this: &Entity<Docs>,
+    Numbered { number, joins }: Numbered,
+    cx: &App,
+) -> MenuItem {
     let text = |key: &str| Docs::text(cx, key, &[]);
     let run = |id: &'static str, value: Option<String>| {
         let this = this.clone();
@@ -77,7 +89,10 @@ pub(crate) fn submenu(this: &Entity<Docs>, Numbered { number, joins }: Numbered,
     };
     let styles = FORMATS.into_iter().fold(Menu::new(), |menu, format| {
         let (kind, pattern) = format;
-        menu.item(MenuItem::new(sample(format)).on_click(run("list.number_format", Some(format!("{kind}|{pattern}")))))
+        menu.item(
+            MenuItem::new(sample(format))
+                .on_click(run("list.number_format", Some(format!("{kind}|{pattern}")))),
+        )
     });
     let ask = {
         let this = this.clone();
@@ -86,8 +101,15 @@ pub(crate) fn submenu(this: &Entity<Docs>, Numbered { number, joins }: Numbered,
         }
     };
     let rows = Menu::new()
-        .item(MenuItem::new(text("doc.menu.numbering.restart")).on_click(run("list.number_from", Some("1".into()))))
-        .item(MenuItem::new(text("doc.menu.numbering.continue")).disabled(!joins).on_click(run("list.join", None)))
+        .item(
+            MenuItem::new(text("doc.menu.numbering.restart"))
+                .on_click(run("list.number_from", Some("1".into()))),
+        )
+        .item(
+            MenuItem::new(text("doc.menu.numbering.continue"))
+                .disabled(!joins)
+                .on_click(run("list.join", None)),
+        )
         .item(MenuItem::new(text("doc.menu.numbering.set_value")).on_click(ask))
         .item(MenuItem::submenu(text("doc.menu.numbering.style"), styles));
     MenuItem::submenu(text("doc.menu.numbering"), rows)

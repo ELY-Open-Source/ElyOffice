@@ -63,7 +63,15 @@ pub trait Starting: Host {
             .border_color(colors.border)
             .bg(if on { colors.bg } else { colors.sunken })
             .when(on, |el| {
-                el.child(div().absolute().top_0().left_0().right_0().h(theme.tab_indicator()).bg(colors.accent))
+                el.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(theme.tab_indicator())
+                        .bg(colors.accent),
+                )
             })
             .when(!on, |el| el.hover(|style| style.text_color(colors.fg)))
             .text_size(theme.text_size(TextSize::Sm))
@@ -72,7 +80,8 @@ pub trait Starting: Host {
             .child(Icon::new(IconName::House).size(IconSize::Sm).color(fg))
             .child(label)
             .on_click(move |_, window, cx| {
-                this.update(cx, |host, cx| host.toggle_home(window, cx)).ok();
+                this.update(cx, |host, cx| host.toggle_home(window, cx))
+                    .ok();
             })
             .into_any_element()
     }
@@ -95,8 +104,12 @@ pub trait Starting: Host {
         cx.refresh_windows();
         let inner = error.get_ref();
         let error = match inner.and_then(|inner| inner.downcast_ref::<crate::files::NotPackage>()) {
-            Some(crate::files::NotPackage(ext)) => text(cx, "office.error.not_package", &[("ext", ext)]).to_string(),
-            None if inner.is_some_and(|inner| inner.is::<ely_lok::Damaged>()) => text(cx, "office.error.damaged", &[]).to_string(),
+            Some(crate::files::NotPackage(ext)) => {
+                text(cx, "office.error.not_package", &[("ext", ext)]).to_string()
+            }
+            None if inner.is_some_and(|inner| inner.is::<ely_lok::Damaged>()) => {
+                text(cx, "office.error.damaged", &[]).to_string()
+            }
             None => ely_ui::i18n::error(cx, error).to_string(),
         };
         let text = text(
@@ -122,15 +135,27 @@ pub trait Starting: Host {
             .variant(ButtonVariant::Primary)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(commands::Open), cx));
         let this = cx.weak_entity();
-        let dismiss = Button::new("office-failed-dismiss", text(cx, "office.start.failed.dismiss", &[])).on_click(move |_, _, cx| {
+        let dismiss = Button::new(
+            "office-failed-dismiss",
+            text(cx, "office.start.failed.dismiss", &[]),
+        )
+        .on_click(move |_, _, cx| {
             this.update(cx, |host, cx| {
                 host.core_mut().open_failed = None;
                 cx.notify();
             })
             .ok();
         });
-        let page = ErrorView::new("office-open-failed", IconName::CircleAlert, why).action(open).action(dismiss);
-        Some(div().debug_selector(|| "office-open-failed".into()).size_full().child(page).into_any_element())
+        let page = ErrorView::new("office-open-failed", IconName::CircleAlert, why)
+            .action(open)
+            .action(dismiss);
+        Some(
+            div()
+                .debug_selector(|| "office-open-failed".into())
+                .size_full()
+                .child(page)
+                .into_any_element(),
+        )
     }
 
     /// Switches between the start panel and the active document.
@@ -220,15 +245,20 @@ pub trait Starting: Host {
         );
         if files.is_empty() {
             let none = text(cx, "office.start.recent.none", &[]);
-            return EmptyState::new("office-no-recent", IconName::History, none).action(open).into_any_element();
+            return EmptyState::new("office-no-recent", IconName::History, none)
+                .action(open)
+                .into_any_element();
         }
         let clearer = cx.weak_entity();
-        let clear = Button::new("office-clear-recent", text(cx, "office.start.recent.clear", &[]))
-            .variant(ButtonVariant::Ghost)
-            .size(ControlSize::Sm)
-            .on_click(move |_, _, cx| {
-                clearer.update(cx, |host, cx| host.clear_recent(cx)).ok();
-            });
+        let clear = Button::new(
+            "office-clear-recent",
+            text(cx, "office.start.recent.clear", &[]),
+        )
+        .variant(ButtonVariant::Ghost)
+        .size(ControlSize::Sm)
+        .on_click(move |_, _, cx| {
+            clearer.update(cx, |host, cx| host.clear_recent(cx)).ok();
+        });
         let head = div()
             .flex()
             .items_center()
@@ -239,7 +269,11 @@ pub trait Starting: Host {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(div().debug_selector(|| "office-clear-recent".into()).child(clear))
+                    .child(
+                        div()
+                            .debug_selector(|| "office-clear-recent".into())
+                            .child(clear),
+                    )
                     .child(open),
             );
         let muted = cx.theme().colors.fg_muted;
@@ -250,7 +284,10 @@ pub trait Starting: Host {
                 SelectableList::new("office-recent").label(text(cx, "office.start.recent", &[])),
                 |list, path| {
                     let key: SharedString = path.to_string_lossy().into_owned().into();
-                    let dir = path.parent().map(|dir| dir.display().to_string()).unwrap_or_default();
+                    let dir = path
+                        .parent()
+                        .map(|dir| dir.display().to_string())
+                        .unwrap_or_default();
                     let (asker, file) = (asker.clone(), path.clone());
                     let item = ListItem::new(key.clone(), file_name(path))
                         .leading(Icon::new(icon).size(IconSize::Sm).color(muted))
@@ -259,7 +296,8 @@ pub trait Starting: Host {
                             asker
                                 .update(cx, |host, cx| {
                                     let last = host.core().recent_offer.as_ref();
-                                    host.core_mut().recent_offer = Some(Offer::new(last, 0, file.clone(), at));
+                                    host.core_mut().recent_offer =
+                                        Some(Offer::new(last, 0, file.clone(), at));
                                     cx.notify();
                                 })
                                 .ok();
@@ -269,10 +307,20 @@ pub trait Starting: Host {
             )
             .on_activate(move |key, _, cx| {
                 let path = PathBuf::from(key.as_ref());
-                opener.update(cx, |host, cx| host.open_recent_path(path, cx)).ok();
+                opener
+                    .update(cx, |host, cx| host.open_recent_path(path, cx))
+                    .ok();
             });
-        let body = div().debug_selector(|| "office-recent-list".into()).child(self.recent_menu(cx).child(list));
-        div().flex().flex_col().gap_2p5().child(head).child(body).into_any_element()
+        let body = div()
+            .debug_selector(|| "office-recent-list".into())
+            .child(self.recent_menu(cx).child(list));
+        div()
+            .flex()
+            .flex_col()
+            .gap_2p5()
+            .child(head)
+            .child(body)
+            .into_any_element()
     }
 
     /// Right-click menu for a recent file row.
@@ -281,13 +329,14 @@ pub trait Starting: Host {
             return ContextMenu::new("office-recent-menu", Menu::new()).manual(None);
         };
         let (host, path) = (cx.weak_entity(), offer.what.clone());
-        let remove = MenuItem::new(text(cx, "office.start.recent.remove", &[])).on_click(move |_, cx| {
-            host.update(cx, |host, cx| {
-                host.core_mut().recent_offer = None;
-                host.forget_recent(&path, |_, _, _| {}, cx);
-            })
-            .ok();
-        });
+        let remove =
+            MenuItem::new(text(cx, "office.start.recent.remove", &[])).on_click(move |_, cx| {
+                host.update(cx, |host, cx| {
+                    host.core_mut().recent_offer = None;
+                    host.forget_recent(&path, |_, _, _| {}, cx);
+                })
+                .ok();
+            });
         offer.host("office-recent-menu", Menu::new().item(remove))
     }
 }
@@ -311,8 +360,16 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
     let (selector, named) = (action.id.clone(), action.id.clone());
     let label = action.label.clone();
     let run = action.run;
-    let border = if action.primary { colors.accent } else { colors.border };
-    let tint = if action.primary { colors.accent } else { colors.fg_muted };
+    let border = if action.primary {
+        colors.accent
+    } else {
+        colors.border
+    };
+    let tint = if action.primary {
+        colors.accent
+    } else {
+        colors.fg_muted
+    };
     let mut tile = div()
         .id(id)
         .debug_selector(move || selector.to_string())
@@ -350,5 +407,6 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
                 .child(action.detail),
         );
     }
-    tile.on_click(move |_, window, cx| run(window, cx)).into_any_element()
+    tile.on_click(move |_, window, cx| run(window, cx))
+        .into_any_element()
 }

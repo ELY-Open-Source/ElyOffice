@@ -22,7 +22,11 @@ const OCR: &str = "pdf.doing.ocr";
 /// Pixels an inch Tesseract reads at.
 const DPI: f32 = 300.0;
 /// The languages, by Tesseract name and label key.
-const LANGS: [(&str, &str); 3] = [("eng", "pdf.ocr.eng"), ("chi_sim", "pdf.ocr.sim"), ("chi_tra", "pdf.ocr.tra")];
+const LANGS: [(&str, &str); 3] = [
+    ("eng", "pdf.ocr.eng"),
+    ("chi_sim", "pdf.ocr.sim"),
+    ("chi_tra", "pdf.ocr.tra"),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -71,7 +75,15 @@ impl Viewer {
         };
         let count = view.read(cx).sizes.len();
         let langs = vec!["eng".into(), "chi_sim".into()];
-        self.ocr = Some(Ocr { tab, scope: Scope::All, from: 1, to: count, langs, replace: false, run: None });
+        self.ocr = Some(Ocr {
+            tab,
+            scope: Scope::All,
+            from: 1,
+            to: count,
+            langs,
+            replace: false,
+            run: None,
+        });
         cx.notify();
     }
 
@@ -79,7 +91,13 @@ impl Viewer {
         let Some(ocr) = self.ocr.as_mut() else {
             return;
         };
-        let Some(view) = self.core.tabs.iter().find(|tab| tab.id == ocr.tab).map(|tab| tab.view.clone()) else {
+        let Some(view) = self
+            .core
+            .tabs
+            .iter()
+            .find(|tab| tab.id == ocr.tab)
+            .map(|tab| tab.view.clone())
+        else {
             return;
         };
         let data = match ely_pdf_engine::tessdata() {
@@ -87,19 +105,44 @@ impl Viewer {
             Err(error) => return self.failed(OCR, &error, cx),
         };
         let read = view.read(cx);
-        let pages = pages(ocr.scope, read.current, (ocr.from, ocr.to), read.sizes.len());
+        let pages = pages(
+            ocr.scope,
+            read.current,
+            (ocr.from, ocr.to),
+            read.sizes.len(),
+        );
         if pages.is_empty() || ocr.langs.is_empty() {
             return;
         }
-        log::info!("pdf: OCR of {} pages in {} from {}", pages.len(), ocr.langs.join("+"), data.display());
+        log::info!(
+            "pdf: OCR of {} pages in {} from {}",
+            pages.len(),
+            ocr.langs.join("+"),
+            data.display()
+        );
         self.ocr_runs += 1;
-        ocr.run = Some(Run { id: self.ocr_runs, version: read.version, pages, at: 0, read: Vec::new(), skipped: 0, data });
+        ocr.run = Some(Run {
+            id: self.ocr_runs,
+            version: read.version,
+            pages,
+            at: 0,
+            read: Vec::new(),
+            skipped: 0,
+            data,
+        });
         self.ocr_step(cx);
     }
 
     /// Reads the next page, or lays what was read.
     fn ocr_step(&mut self, cx: &mut Context<Self>) {
-        let Some(Ocr { tab, langs, replace, run: Some(run), .. }) = self.ocr.as_ref() else {
+        let Some(Ocr {
+            tab,
+            langs,
+            replace,
+            run: Some(run),
+            ..
+        }) = self.ocr.as_ref()
+        else {
             return;
         };
         let Some(view) = self.tab(*tab).map(|tab| tab.view.clone()) else {
@@ -114,7 +157,8 @@ impl Viewer {
         let Some(page) = run.pages.get(run.at).copied() else {
             return self.lay_text(cx);
         };
-        let (langs, replace, data, tab, id) = (langs.join("+"), *replace, run.data.clone(), *tab, run.id);
+        let (langs, replace, data, tab, id) =
+            (langs.join("+"), *replace, run.data.clone(), *tab, run.id);
         let (viewer, busy) = (cx.weak_entity(), self.hold(tab));
         view.update(cx, |view, cx| {
             let doc = view.doc;
@@ -127,7 +171,9 @@ impl Viewer {
                     cx.defer(move |cx| {
                         let _busy = busy;
                         if let Some(viewer) = viewer.upgrade() {
-                            viewer.update(cx, |viewer, cx| viewer.ocr_read((tab, id, page), read, cx));
+                            viewer.update(cx, |viewer, cx| {
+                                viewer.ocr_read((tab, id, page), read, cx)
+                            });
                         }
                     })
                 },
@@ -138,8 +184,18 @@ impl Viewer {
     }
 
     /// One page back; a cancelled or other run drops it.
-    pub(crate) fn ocr_read(&mut self, (tab, id, page): (u64, u64, usize), read: std::io::Result<Option<Vec<OcrLine>>>, cx: &mut Context<Self>) {
-        let Some(run) = self.ocr.as_mut().filter(|ocr| ocr.tab == tab).and_then(|ocr| ocr.run.as_mut()) else {
+    pub(crate) fn ocr_read(
+        &mut self,
+        (tab, id, page): (u64, u64, usize),
+        read: std::io::Result<Option<Vec<OcrLine>>>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(run) = self
+            .ocr
+            .as_mut()
+            .filter(|ocr| ocr.tab == tab)
+            .and_then(|ocr| ocr.run.as_mut())
+        else {
             return log::info!("pdf: an OCR page came back after its run");
         };
         if run.id != id || run.pages.get(run.at) != Some(&page) {
@@ -159,18 +215,41 @@ impl Viewer {
 
     /// Lays every page read in hidden text, one step.
     fn lay_text(&mut self, cx: &mut Context<Self>) {
-        let Some(Ocr { tab, replace, run: Some(run), .. }) = self.ocr.take() else {
+        let Some(Ocr {
+            tab,
+            replace,
+            run: Some(run),
+            ..
+        }) = self.ocr.take()
+        else {
             return;
         };
         cx.notify();
-        let pages: Vec<(usize, Vec<OcrLine>)> = run.read.into_iter().filter(|(_, lines)| replace || !lines.is_empty()).collect();
+        let pages: Vec<(usize, Vec<OcrLine>)> = run
+            .read
+            .into_iter()
+            .filter(|(_, lines)| replace || !lines.is_empty())
+            .collect();
         let (read, skipped) = (pages.len().to_string(), run.skipped.to_string());
-        let summary = ely_ui::i18n::counted(cx, "pdf.ocr.done", pages.len() as u64, &[("read", &read), ("skipped", &skipped)]);
-        let Some(view) = self.tab(tab).map(|tab| tab.view.clone()).filter(|_| !pages.is_empty()) else {
+        let summary = ely_ui::i18n::counted(
+            cx,
+            "pdf.ocr.done",
+            pages.len() as u64,
+            &[("read", &read), ("skipped", &skipped)],
+        );
+        let Some(view) = self
+            .tab(tab)
+            .map(|tab| tab.view.clone())
+            .filter(|_| !pages.is_empty())
+        else {
             return self.toast(summary, Severity::Info, cx);
         };
         let laid = self.on_same(&view, run.version, cx, |view, cx| {
-            view.edit("pdf.doing.add_ocr", move |worker, doc| worker.text_layer(doc, &pages, replace), cx)
+            view.edit(
+                "pdf.doing.add_ocr",
+                move |worker, doc| worker.text_layer(doc, &pages, replace),
+                cx,
+            )
         });
         if laid {
             self.toast(summary, Severity::Success, cx);
@@ -191,9 +270,19 @@ impl Viewer {
         };
         let card = Card::new("pdf-ocr", label("pdf.ocr.title"), dismiss);
         if let Some(run) = &ocr.run {
-            let (n, count) = ((run.at + 1).min(run.pages.len()).to_string(), run.pages.len().to_string());
-            let progress = ProgressBar::new("pdf-ocr-progress", run.at as f32 / run.pages.len() as f32);
-            let card = card.detail(Self::text(cx, "pdf.ocr.reading", &[("n", &n), ("count", &count)])).child(progress);
+            let (n, count) = (
+                (run.at + 1).min(run.pages.len()).to_string(),
+                run.pages.len().to_string(),
+            );
+            let progress =
+                ProgressBar::new("pdf-ocr-progress", run.at as f32 / run.pages.len() as f32);
+            let card = card
+                .detail(Self::text(
+                    cx,
+                    "pdf.ocr.reading",
+                    &[("n", &n), ("count", &count)],
+                ))
+                .child(progress);
             return Some(card.action(ely_office::cancel(cx)).into_any_element());
         }
         let go = label("pdf.ocr.go");
@@ -205,7 +294,9 @@ impl Viewer {
                     Button::new("pdf-ocr-go", go)
                         .variant(ButtonVariant::Primary)
                         .disabled(!ready)
-                        .on_click(move |_, _, cx| this.update(cx, |viewer, cx| viewer.start_ocr(cx)))
+                        .on_click(move |_, _, cx| {
+                            this.update(cx, |viewer, cx| viewer.start_ocr(cx))
+                        })
                 })
                 .into_any_element(),
         )
@@ -240,40 +331,57 @@ impl Viewer {
                     _ => Scope::All,
                 }
             }));
-        let langs = CheckboxGroup::new("pdf-ocr-langs", LANGS.map(|(value, key)| Choice::new(value, label(key))))
-            .selected(ocr.langs.clone())
-            .on_change({
-                let this = this.clone();
-                move |values: &[SharedString], _: &mut Window, cx: &mut App| {
-                    this.update(cx, |viewer, cx| {
-                        if let Some(ocr) = viewer.ocr.as_mut() {
-                            ocr.langs = values.to_vec();
-                        }
-                        cx.notify();
-                    })
-                }
-            });
-        let policy = RadioGroup::new("pdf-ocr-policy", [Choice::new("skip", label("pdf.ocr.skip")), Choice::new("replace", label("pdf.ocr.replace"))])
-            .selected(if ocr.replace { "replace" } else { "skip" })
-            .on_change(change(this, |ocr, value| ocr.replace = value == "replace"));
+        let langs = CheckboxGroup::new(
+            "pdf-ocr-langs",
+            LANGS.map(|(value, key)| Choice::new(value, label(key))),
+        )
+        .selected(ocr.langs.clone())
+        .on_change({
+            let this = this.clone();
+            move |values: &[SharedString], _: &mut Window, cx: &mut App| {
+                this.update(cx, |viewer, cx| {
+                    if let Some(ocr) = viewer.ocr.as_mut() {
+                        ocr.langs = values.to_vec();
+                    }
+                    cx.notify();
+                })
+            }
+        });
+        let policy = RadioGroup::new(
+            "pdf-ocr-policy",
+            [
+                Choice::new("skip", label("pdf.ocr.skip")),
+                Choice::new("replace", label("pdf.ocr.replace")),
+            ],
+        )
+        .selected(if ocr.replace { "replace" } else { "skip" })
+        .on_change(change(this, |ocr, value| ocr.replace = value == "replace"));
         let mut rows = DescriptionList::new().item(label("pdf.ocr.pages"), scopes);
         if ocr.scope == Scope::Range {
             let bound = |id: &'static str, value: usize, set: fn(&mut Ocr, usize)| {
                 let this = this.clone();
-                NumberInput::new(id, value as f64).range(1.0, 100_000.0).on_change(move |value, _, cx| {
-                    this.update(cx, |viewer, cx| {
-                        if let Some(ocr) = viewer.ocr.as_mut() {
-                            set(ocr, value.round() as usize);
-                        }
-                        cx.notify();
+                NumberInput::new(id, value as f64)
+                    .range(1.0, 100_000.0)
+                    .on_change(move |value, _, cx| {
+                        this.update(cx, |viewer, cx| {
+                            if let Some(ocr) = viewer.ocr.as_mut() {
+                                set(ocr, value.round() as usize);
+                            }
+                            cx.notify();
+                        })
                     })
-                })
             };
-            let from = bound("pdf-ocr-from", ocr.from, |ocr, value| ocr.from = value).label(label("pdf.ocr.from"));
-            let to = bound("pdf-ocr-to", ocr.to, |ocr, value| ocr.to = value).label(label("pdf.ocr.to"));
-            rows = rows.item(label("pdf.ocr.from"), from).item(label("pdf.ocr.to"), to);
+            let from = bound("pdf-ocr-from", ocr.from, |ocr, value| ocr.from = value)
+                .label(label("pdf.ocr.from"));
+            let to =
+                bound("pdf-ocr-to", ocr.to, |ocr, value| ocr.to = value).label(label("pdf.ocr.to"));
+            rows = rows
+                .item(label("pdf.ocr.from"), from)
+                .item(label("pdf.ocr.to"), to);
         }
-        let rows = rows.item(label("pdf.ocr.langs"), langs).item(label("pdf.ocr.policy"), policy);
+        let rows = rows
+            .item(label("pdf.ocr.langs"), langs)
+            .item(label("pdf.ocr.policy"), policy);
         div().child(rows).into_any_element()
     }
 }
@@ -286,7 +394,11 @@ mod tests {
     fn a_scope_names_its_pages() {
         assert_eq!(pages(Scope::All, 1, (1, 1), 3), [0, 1, 2]);
         assert_eq!(pages(Scope::Current, 1, (1, 1), 3), [1]);
-        assert_eq!(pages(Scope::Range, 0, (2, 9), 4), [1, 2, 3], "the end stops at the last page");
+        assert_eq!(
+            pages(Scope::Range, 0, (2, 9), 4),
+            [1, 2, 3],
+            "the end stops at the last page"
+        );
         assert!(pages(Scope::Range, 0, (3, 2), 4).is_empty());
     }
 }

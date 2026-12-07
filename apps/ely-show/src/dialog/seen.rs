@@ -17,7 +17,10 @@ pub struct Seen {
 }
 
 /// The shown slide and the kernel's mark on it.
-fn place(worker: &mut ely_lok::Worker, doc: &ely_lok::Doc) -> std::io::Result<(usize, Option<Selection>)> {
+fn place(
+    worker: &mut ely_lok::Worker,
+    doc: &ely_lok::Doc,
+) -> std::io::Result<(usize, Option<Selection>)> {
     let part = doc.sheets(worker)?.current;
     let objects = ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS)?)?;
     Ok((part, objects.selection))
@@ -38,19 +41,32 @@ impl Deck {
         self.read_for_dialog(
             (tab, asked),
             |worker, doc| Ok((place(worker, doc)?, more(worker, doc)?)),
-            move |deck, (read, ((part, marked), more)), window, cx| open(deck, (tab, Seen { read, part, marked }), more, window, cx),
+            move |deck, (read, ((part, marked), more)), window, cx| {
+                open(deck, (tab, Seen { read, part, marked }), more, window, cx)
+            },
             cx,
         );
     }
 
     /// Runs `id` only while the tab stands as `seen`.
-    pub(crate) fn run_on_seen(&mut self, (tab, seen): (u64, Seen), id: &'static str, values: Vec<String>, cx: &mut Context<Self>) {
-        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<std::io::Result<()>> {
+    pub(crate) fn run_on_seen(
+        &mut self,
+        (tab, seen): (u64, Seen),
+        id: &'static str,
+        values: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let write = move |worker: &mut ely_lok::Worker,
+                          doc: &ely_lok::Doc|
+              -> std::io::Result<std::io::Result<()>> {
             // Reads stay inside: a failed read sends nothing.
             let stands = |worker: &mut ely_lok::Worker| -> std::io::Result<()> {
                 // A slide switch keeps the version; leaving ends text edits.
-                if worker.now(doc)? != seen.read || place(worker, doc)? != (seen.part, seen.marked) {
-                    return Err(ely_lok::nothing(&format!("{id}: the deck changed under its dialog")));
+                if worker.now(doc)? != seen.read || place(worker, doc)? != (seen.part, seen.marked)
+                {
+                    return Err(ely_lok::nothing(&format!(
+                        "{id}: the deck changed under its dialog"
+                    )));
                 }
                 Ok(())
             };
@@ -60,7 +76,10 @@ impl Deck {
             let values: Vec<&str> = values.iter().map(String::as_str).collect();
             worker.run(doc, id, &values).map(Ok)
         };
-        let then = move |deck: &mut Self, done: std::io::Result<std::io::Result<()>>, _: &mut Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self,
+                         done: std::io::Result<std::io::Result<()>>,
+                         _: &mut Window,
+                         cx: &mut Context<Self>| {
             match done.and_then(|inner| inner) {
                 Ok(()) => {}
                 Err(error) if ely_lok::is_nothing(&error) => {

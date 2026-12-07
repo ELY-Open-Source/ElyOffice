@@ -57,7 +57,10 @@ pub enum Wrote {
 
 fn rect(value: &Value) -> io::Result<[f32; 4]> {
     let bad = || io::Error::other(format!("a bad rectangle {value}"));
-    let list = value.as_array().filter(|list| list.len() == 4).ok_or_else(bad)?;
+    let list = value
+        .as_array()
+        .filter(|list| list.len() == 4)
+        .ok_or_else(bad)?;
     let mut out = [0f32; 4];
     for (at, side) in list.iter().enumerate() {
         out[at] = side.as_f64().ok_or_else(bad)? as f32;
@@ -85,7 +88,9 @@ fn block(value: &Value) -> io::Result<TextBlock> {
 }
 
 fn floats(ask: Pack, values: &[f32]) -> Pack {
-    values.iter().fold(ask, |ask, value| ask.u64(u64::from(value.to_bits())))
+    values
+        .iter()
+        .fold(ask, |ask, value| ask.u64(u64::from(value.to_bits())))
 }
 
 impl Worker {
@@ -98,22 +103,44 @@ impl Worker {
         let reply = self.request(tag::OBJECTS, &self.on(&doc)?.u64(page as u64).bytes())?;
         list(&reply)?
             .iter()
-            .map(|value| Ok(Drawn { form: value["kind"] == "form", rect: rect(&value["rect"])? }))
+            .map(|value| {
+                Ok(Drawn {
+                    form: value["kind"] == "form",
+                    rect: rect(&value["rect"])?,
+                })
+            })
             .collect()
     }
 
     /// Writes `w` on `page`; a `scale` above zero only previews.
-    pub fn put_text(&mut self, doc: Doc, page: usize, w: &Writing, scale: f32) -> io::Result<Wrote> {
+    pub fn put_text(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        w: &Writing,
+        scale: f32,
+    ) -> io::Result<Wrote> {
         let block = w.block.map_or(-1, |block| block as i64);
-        let ask = self.on(&doc)?.u64(page as u64).i64(block).str(&w.expected).str(&w.text).str(&w.font);
-        let ask = floats(ask.u64(u64::from(w.size.to_bits())).u64(u64::from(w.rgb)), &w.bx);
+        let ask = self
+            .on(&doc)?
+            .u64(page as u64)
+            .i64(block)
+            .str(&w.expected)
+            .str(&w.text)
+            .str(&w.font);
+        let ask = floats(
+            ask.u64(u64::from(w.size.to_bits())).u64(u64::from(w.rgb)),
+            &w.bx,
+        );
         let reply = self.request(tag::PUT_TEXT, &ask.u64(u64::from(scale.to_bits())).bytes())?;
         let mut reply = Unpack::new(&reply);
         match reply.u64()? {
             0 => Ok(Wrote::Done(reply.str()?)),
             2 => {
                 let code = u32::try_from(reply.u64()?).map_err(io::Error::other)?;
-                Ok(Wrote::Missing(char::from_u32(code).ok_or_else(|| io::Error::other("a bad missing glyph"))?))
+                Ok(Wrote::Missing(
+                    char::from_u32(code).ok_or_else(|| io::Error::other("a bad missing glyph"))?,
+                ))
             }
             1 => {
                 let size = (reply.u64()? as u32, reply.u64()? as u32);
@@ -126,7 +153,13 @@ impl Worker {
     }
 
     /// Moves or scales draw `index` by page-space `t`; the mark.
-    pub fn place(&mut self, doc: Doc, page: usize, index: usize, t: [f32; 6]) -> io::Result<String> {
+    pub fn place(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        index: usize,
+        t: [f32; 6],
+    ) -> io::Result<String> {
         self.placing(doc, page, index, t, false, "")
     }
 
@@ -135,26 +168,69 @@ impl Worker {
     }
 
     /// Swaps image `index` for `path`, fitted in its box.
-    pub fn replace_image(&mut self, doc: Doc, page: usize, index: usize, path: &Path) -> io::Result<String> {
-        let path = path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
-        self.placing(doc, page, index, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0], false, path)
+    pub fn replace_image(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        index: usize,
+        path: &Path,
+    ) -> io::Result<String> {
+        let path = path
+            .to_str()
+            .ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
+        self.placing(
+            doc,
+            page,
+            index,
+            [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+            false,
+            path,
+        )
     }
 
-    fn placing(&mut self, doc: Doc, page: usize, index: usize, t: [f32; 6], drop: bool, swap: &str) -> io::Result<String> {
+    fn placing(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        index: usize,
+        t: [f32; 6],
+        drop: bool,
+        swap: &str,
+    ) -> io::Result<String> {
         let ask = floats(self.on(&doc)?.u64(page as u64).u64(index as u64), &t);
         let reply = self.request(tag::PLACE, &ask.u64(u64::from(drop)).str(swap).bytes())?;
         Unpack::new(&reply).str()
     }
 
     /// Moves text block `block` by `by`, as drawn; the mark.
-    pub fn move_text(&mut self, doc: Doc, page: usize, (block, expected): (usize, &str), by: (f32, f32)) -> io::Result<String> {
-        let ask = floats(self.on(&doc)?.u64(page as u64).u64(block as u64).str(expected), &[by.0, by.1]);
+    pub fn move_text(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        (block, expected): (usize, &str),
+        by: (f32, f32),
+    ) -> io::Result<String> {
+        let ask = floats(
+            self.on(&doc)?
+                .u64(page as u64)
+                .u64(block as u64)
+                .str(expected),
+            &[by.0, by.1],
+        );
         Unpack::new(&self.request(tag::MOVE_TEXT, &ask.bytes())?).str()
     }
 
     /// Draws the image at `path` into page-space `rect`; the mark.
-    pub fn add_image(&mut self, doc: Doc, page: usize, path: &Path, rect: [f32; 4]) -> io::Result<String> {
-        let path = path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
+    pub fn add_image(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        path: &Path,
+        rect: [f32; 4],
+    ) -> io::Result<String> {
+        let path = path
+            .to_str()
+            .ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
         let ask = floats(self.on(&doc)?.u64(page as u64).str(path), &rect);
         Unpack::new(&self.request(tag::ADD_IMAGE, &ask.bytes())?).str()
     }

@@ -62,14 +62,21 @@ pub fn toggle<P: Panel>(
     if let Some(icon) = icon {
         item = item.icon(icon);
     }
-    let (mixed, disabled) = (state.as_deref() == Some(ely_lok::MIXED), state.as_deref() == Some("disabled"));
+    let (mixed, disabled) = (
+        state.as_deref() == Some(ely_lok::MIXED),
+        state.as_deref() == Some("disabled"),
+    );
     // Named by action or label, then why off.
     let action = match label.trim() {
         "" => text(cx, tip),
         label => SharedString::from(label.to_string()),
     };
     let name = match disabled {
-        true => ely_ui::i18n::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &text(cx, why))]),
+        true => ely_ui::i18n::text(
+            cx,
+            "office.props.disabled_named",
+            &[("action", &action), ("why", &text(cx, why))],
+        ),
         false => action.clone(),
     };
     if !label.trim().is_empty() {
@@ -84,12 +91,16 @@ pub fn toggle<P: Panel>(
         item = item.tooltip(shown);
     }
     item = item.name(name);
-    ToggleButton::new(SharedString::from(command), item, state.as_deref() == Some("true"))
-        .mixed(mixed)
-        .disabled(disabled)
-        .size(ControlSize::Sm)
-        .on_toggle(move |_, _, cx| send(&this, command, &[], cx))
-        .into_any_element()
+    ToggleButton::new(
+        SharedString::from(command),
+        item,
+        state.as_deref() == Some("true"),
+    )
+    .mixed(mixed)
+    .disabled(disabled)
+    .size(ControlSize::Sm)
+    .on_toggle(move |_, _, cx| send(&this, command, &[], cx))
+    .into_any_element()
 }
 
 /// A button for `command`; `why` explains it when disabled.

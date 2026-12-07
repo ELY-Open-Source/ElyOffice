@@ -58,7 +58,9 @@ impl Player {
         match unsafe { self.item.status() } {
             AVPlayerItemStatus::ReadyToPlay => {
                 if let Some(track) = self.unplayable() {
-                    return State::Failed(format!("its {track} track is in a format this system cannot play"));
+                    return State::Failed(format!(
+                        "its {track} track is in a format this system cannot play"
+                    ));
                 }
                 let size = unsafe { self.item.presentationSize() };
                 let video = (size.width > 0.0 && size.height > 0.0)

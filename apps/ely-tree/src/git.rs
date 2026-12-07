@@ -23,7 +23,11 @@ impl Git {
                 let said = format!("no Git at {shown} (run scripts/build-git.sh)");
                 return Err(io::Error::new(io::ErrorKind::NotFound, said));
             }
-            return Err(ely_ipc::Worded::error(io::ErrorKind::NotFound, "tree.error.git_gone", &[("path", &shown)]));
+            return Err(ely_ipc::Worded::error(
+                io::ErrorKind::NotFound,
+                "tree.error.git_gone",
+                &[("path", &shown)],
+            ));
         }
         let version = match bundled {
             true => bundled_version(&path)?,
@@ -72,7 +76,10 @@ impl Git {
 
     /// HEAD names a commit; a new repository has none yet.
     pub fn born(&self, dir: &Path) -> io::Result<bool> {
-        if !self.run_or_one(dir, &["rev-parse", "--verify", "-q", "HEAD"])?.is_empty() {
+        if !self
+            .run_or_one(dir, &["rev-parse", "--verify", "-q", "HEAD"])?
+            .is_empty()
+        {
             return Ok(true);
         }
         // Unborn: HEAD names a branch with no ref at all.
@@ -80,9 +87,14 @@ impl Git {
             .map_err(|_| io::Error::other("HEAD names a ref that is not UTF-8"))?;
         // Only Git's line end goes; a name keeps every byte.
         let branch = branch.strip_suffix('\n').unwrap_or(&branch).to_owned();
-        let found = self.command(dir, &["for-each-ref", "--format=%(refname)", &branch]).output()?;
+        let found = self
+            .command(dir, &["for-each-ref", "--format=%(refname)", &branch])
+            .output()?;
         // The pattern also matches refs below it.
-        let held = found.stdout.split(|&byte| byte == b'\n').any(|name| name == branch.as_bytes());
+        let held = found
+            .stdout
+            .split(|&byte| byte == b'\n')
+            .any(|name| name == branch.as_bytes());
         let unborn = branch.starts_with("refs/heads/") && found.status.success();
         if unborn && !held && found.stderr.is_empty() {
             return Ok(false);

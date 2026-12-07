@@ -69,11 +69,23 @@ pub(super) fn export<H: Saving>(
             Ok(Ok((bytes, H::Engine::history(worker, doc)?, lost)))
         },
         move |host, read, window, cx| {
-            let landing = Landing { then, edited, stamp, history: None, lost: None };
+            let landing = Landing {
+                then,
+                edited,
+                stamp,
+                history: None,
+                lost: None,
+            };
             match read {
-                _ if host.tab(id).is_none() => ended(host, id, Err(closed(id)), landing, window, cx),
+                _ if host.tab(id).is_none() => {
+                    ended(host, id, Err(closed(id)), landing, window, cx)
+                }
                 Ok(Ok((bytes, history, lost))) => {
-                    let landing = Landing { history: Some(history), lost, ..landing };
+                    let landing = Landing {
+                        history: Some(history),
+                        lost,
+                        ..landing
+                    };
                     write(host, id, bytes, target, landing, window, cx);
                 }
                 Ok(Err(risk)) => risky(host, id, risk, then, window, cx),
@@ -103,7 +115,11 @@ fn write<H: Saving>(
         match host.holder(path) {
             Ok(Some(other)) if other != id => {
                 let name = file_name(path);
-                let taken = ely_ipc::Worded::error(io::ErrorKind::Other, "office.error.taken", &[("name", &name)]);
+                let taken = ely_ipc::Worded::error(
+                    io::ErrorKind::Other,
+                    "office.error.taken",
+                    &[("name", &name)],
+                );
                 return ended(host, id, Err(SaveError::Io(taken)), landing, window, cx);
             }
             Err(error) => return ended(host, id, Err(SaveError::Io(error)), landing, window, cx),
@@ -122,17 +138,27 @@ fn write<H: Saving>(
         Ok(write) => write,
         Err(error) => return ended(host, id, Err(error), landing, window, cx),
     };
-    log::info!("office: tab {id} writes {} bytes off the window", bytes.len());
+    log::info!(
+        "office: tab {id} writes {} bytes off the window",
+        bytes.len()
+    );
     let moving = matches!(target, Target::As(..));
     let task = cx.background_spawn(async move {
         let done = write.run(&bytes);
         // A new file's macros are read here.
-        let risk = done.saved.as_ref().ok().filter(|_| moving).map(|saved| files::macro_risk(&H::KIND, &saved.path));
+        let risk = done
+            .saved
+            .as_ref()
+            .ok()
+            .filter(|_| moving)
+            .map(|saved| files::macro_risk(&H::KIND, &saved.path));
         (done, risk)
     });
     cx.spawn(async move |this, cx| {
         let (done, risk) = task.await;
-        in_window(&this, cx, |host, window, cx| landed(host, id, (done, risk), target, landing, window, cx))
+        in_window(&this, cx, |host, window, cx| {
+            landed(host, id, (done, risk), target, landing, window, cx)
+        })
     })
     .detach_and_log_err(cx);
 }
@@ -169,7 +195,9 @@ fn landed<H: Saving>(
         }
         // Moved or deleted outside: ask where instead.
         (Err(SaveError::Io(error)), Target::Own, _) if error.kind() == io::ErrorKind::NotFound => {
-            let path = host.tab(id).and_then(|tab| tab.session.path().map(PathBuf::from));
+            let path = host
+                .tab(id)
+                .and_then(|tab| tab.session.path().map(PathBuf::from));
             let queued = settle(host, id);
             match path {
                 Some(path) => gone::gone(host, id, &path, landing.then, window, cx),
@@ -183,7 +211,14 @@ fn landed<H: Saving>(
 }
 
 /// Found at the last moment: write elsewhere instead.
-fn risky<H: Saving>(host: &mut H, id: u64, risk: Risk, then: Option<After>, window: &mut Window, cx: &mut Context<H>) {
+fn risky<H: Saving>(
+    host: &mut H,
+    id: u64,
+    risk: Risk,
+    then: Option<After>,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     log::warn!("office: tab {id} is {risk:?}; its save becomes Save As");
     let queued = settle(host, id);
     let Some(tab) = host.tab_mut(id) else {
@@ -191,11 +226,17 @@ fn risky<H: Saving>(host: &mut H, id: u64, risk: Risk, then: Option<After>, wind
         return host.closed_first(id, then, window, cx);
     };
     tab.risk = Some(risk);
-    let named = tab.session.path().map_or_else(|| tab.name.to_string(), |path| path.display().to_string());
+    let named = tab
+        .session
+        .path()
+        .map_or_else(|| tab.name.to_string(), |path| path.display().to_string());
     cx.notify();
     // A program hears at once; a person picks a place.
     if host.core().saving.iter().any(|(tab, _)| *tab == id) {
-        let why = format!("{named} must be saved under another name in {}", H::KIND.app.name());
+        let why = format!(
+            "{named} must be saved under another name in {}",
+            H::KIND.app.name()
+        );
         host.core_mut().answer_saves(id, Err(why));
         return run(host, queued, window, cx);
     }
@@ -242,8 +283,11 @@ fn settle<H: Saving>(host: &mut H, id: u64) -> Vec<Waiting<H>> {
     if let Some(tab) = host.tab_mut(id) {
         tab.exporting = false;
     }
-    let (queued, rest): (Vec<_>, Vec<_>) =
-        host.core_mut().queued_saves.drain(..).partition(|(tab, _)| *tab == id);
+    let (queued, rest): (Vec<_>, Vec<_>) = host
+        .core_mut()
+        .queued_saves
+        .drain(..)
+        .partition(|(tab, _)| *tab == id);
     host.core_mut().queued_saves = rest;
     queued.into_iter().map(|(_, save)| save).collect()
 }

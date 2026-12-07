@@ -50,12 +50,21 @@ fn the_show_reads_every_slide_with_notes_and_hidden() {
     }
     let (_dir, mut worker, doc) = open_fields();
     let now = worker.now(&doc).expect("the state");
-    worker.run(&now, "notes.set", &["Say hello", "1"]).expect("sets");
+    worker
+        .run(&now, "notes.set", &["Say hello", "1"])
+        .expect("sets");
     let json = worker.values(&doc, show::SLIDE_SHOW).expect("reads");
     let slides = show::slide_show(&json).expect("parses");
-    let seen: Vec<(bool, &str)> = slides.iter().map(|s| (s.hidden, s.notes.as_str())).collect();
+    let seen: Vec<(bool, &str)> = slides
+        .iter()
+        .map(|s| (s.hidden, s.notes.as_str()))
+        .collect();
     assert_eq!(seen, [(false, ""), (false, "Say hello"), (true, "")]);
-    assert!(slides.iter().all(|s| s.effects.is_empty() && s.media.is_empty()));
+    assert!(
+        slides
+            .iter()
+            .all(|s| s.effects.is_empty() && s.media.is_empty())
+    );
     assert_eq!(slides[0].transition.preset, "");
 }
 
@@ -86,10 +95,16 @@ fn field_text_lands_where_its_placeholder_is() {
     let shown = inked_rows(1, &mut worker);
     assert_eq!(shown.len(), 3, "background, then footer and number");
     assert!(
-        shown[1..].iter().all(|rows| !rows.is_empty() && rows.iter().all(|y| *y > 230)),
+        shown[1..]
+            .iter()
+            .all(|rows| !rows.is_empty() && rows.iter().all(|y| *y > 230)),
         "both sit at the bottom: {shown:?}"
     );
-    assert_eq!(inked_rows(2, &mut worker).len(), 1, "fields off, none drawn");
+    assert_eq!(
+        inked_rows(2, &mut worker).len(),
+        1,
+        "fields off, none drawn"
+    );
 }
 
 #[test]
@@ -99,10 +114,17 @@ fn a_slide_draws_by_number_also_in_the_master_view() {
         return;
     }
     let (_dir, mut worker, doc) = open_fields();
-    worker.run(&doc, "master.edit", &[]).expect("the master view");
-    let layers = doc.slide_layers(&mut worker, 1, (480, 270)).expect("slide two");
+    worker
+        .run(&doc, "master.edit", &[])
+        .expect("the master view");
+    let layers = doc
+        .slide_layers(&mut worker, 1, (480, 270))
+        .expect("slide two");
     assert_eq!(layers.list.len(), 3, "background, then footer and number");
-    let past = doc.slide_layers(&mut worker, 3, (480, 270)).err().expect("no slide four");
+    let past = doc
+        .slide_layers(&mut worker, 3, (480, 270))
+        .err()
+        .expect("no slide four");
     assert!(past.to_string().contains("no such slide"), "{past}");
 }
 
@@ -113,31 +135,63 @@ fn a_pptx_keeps_notes_motion_and_media_editable() {
         return;
     }
     let (dir, mut worker, doc) = super::show::open_deck();
-    let fade = r#"{"preset":"fade-smoothly","duration":1.5,"advance":"click","time":0,"all":false}"#;
-    worker.run(&doc, "slide.transition", &[fade]).expect("a transition");
-    worker.run(&doc, "draw.shape", &["rectangle", "true"]).expect("a shape");
+    let fade =
+        r#"{"preset":"fade-smoothly","duration":1.5,"advance":"click","time":0,"all":false}"#;
+    worker
+        .run(&doc, "slide.transition", &[fade])
+        .expect("a transition");
+    worker
+        .run(&doc, "draw.shape", &["rectangle", "true"])
+        .expect("a shape");
     let add = serde_json::json!({ "preset": "ooo-entrance-fly-in" }).to_string();
-    worker.run(&doc, "animation.add", &[&add]).expect("an effect");
+    worker
+        .run(&doc, "animation.add", &[&add])
+        .expect("an effect");
     let now = worker.now(&doc).expect("the state");
-    worker.run(&now, "notes.set", &["Speak slowly", "0"]).expect("notes");
-    let clip = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/media/clip.mp4");
+    worker
+        .run(&now, "notes.set", &["Speak slowly", "0"])
+        .expect("notes");
+    let clip = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/media/clip.mp4");
     let url = crate::file_url(&clip);
-    worker.run(&doc, "media.insert", &[&url, "false", "8000", "4500"]).expect("media");
+    worker
+        .run(&doc, "media.insert", &[&url, "false", "8000", "4500"])
+        .expect("media");
     let out = dir.path().join("kept.pptx");
-    doc.save_as(&mut worker, &crate::file_url(&out), "pptx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&out), "pptx")
+        .expect("saves");
     let again = worker.load(&crate::file_url(&out)).expect("loads");
-    let slides = show::slide_show(&worker.values(&again, show::SLIDE_SHOW).expect("reads")).expect("parses");
+    let slides =
+        show::slide_show(&worker.values(&again, show::SLIDE_SHOW).expect("reads")).expect("parses");
     let first = &slides[0];
-    assert_eq!((first.transition.preset.as_str(), first.notes.as_str()), ("fade-smoothly", "Speak slowly"));
-    assert_eq!(first.effects.iter().map(|e| e.preset.as_str()).collect::<Vec<_>>(), ["ooo-entrance-fly-in"]);
+    assert_eq!(
+        (first.transition.preset.as_str(), first.notes.as_str()),
+        ("fade-smoothly", "Speak slowly")
+    );
+    assert_eq!(
+        first
+            .effects
+            .iter()
+            .map(|e| e.preset.as_str())
+            .collect::<Vec<_>>(),
+        ["ooo-entrance-fly-in"]
+    );
     assert_eq!(first.media.len(), 1);
     assert!(!first.media[0].missing, "{:?}", first.media[0]);
     // Still editable: effect and notes change.
     let change = serde_json::json!({ "index": 0, "duration": 3.0 }).to_string();
     let now = worker.now(&again).expect("the state");
-    worker.run(&now, "animation.change", &[&change]).expect("changes");
+    worker
+        .run(&now, "animation.change", &[&change])
+        .expect("changes");
     let now = worker.now(&again).expect("the state");
-    worker.run(&now, "notes.set", &["Louder", "0"]).expect("edits notes");
-    let slides = show::slide_show(&worker.values(&again, show::SLIDE_SHOW).expect("reads")).expect("parses");
-    assert_eq!((slides[0].effects[0].duration, slides[0].notes.as_str()), (3.0, "Louder"));
+    worker
+        .run(&now, "notes.set", &["Louder", "0"])
+        .expect("edits notes");
+    let slides =
+        show::slide_show(&worker.values(&again, show::SLIDE_SHOW).expect("reads")).expect("parses");
+    assert_eq!(
+        (slides[0].effects[0].duration, slides[0].notes.as_str()),
+        (3.0, "Louder")
+    );
 }

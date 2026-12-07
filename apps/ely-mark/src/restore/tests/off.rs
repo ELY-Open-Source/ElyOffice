@@ -7,7 +7,10 @@ use crate::view::Mode;
 
 #[gpui::test]
 fn a_tick_writes_the_list_off_the_window_thread(cx: &mut TestAppContext) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let (a, b) = (files.path().join("a.md"), files.path().join("b.md"));
     std::fs::write(&a, "A\n").expect("a");
     std::fs::write(&b, "B\n").expect("b");
@@ -19,7 +22,10 @@ fn a_tick_writes_the_list_off_the_window_thread(cx: &mut TestAppContext) {
     let read = || std::fs::read_to_string(&session).expect("the list");
     open(&desk, &b, cx);
     let before = read();
-    assert!(before.contains("a.md") && !before.contains("b.md"), "{before}");
+    assert!(
+        before.contains("a.md") && !before.contains("b.md"),
+        "{before}"
+    );
     desk.update(cx, |desk, cx| desk.keep(cx));
     assert_eq!(read(), before, "the tick wrote on the window's thread");
     cx.run_until_parked();
@@ -28,7 +34,10 @@ fn a_tick_writes_the_list_off_the_window_thread(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_quit_writes_the_list_at_once(cx: &mut TestAppContext) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let a = files.path().join("a.md");
     std::fs::write(&a, "A\n").expect("a");
     let (desk, cx) = start(cx, data.path());
@@ -36,13 +45,17 @@ fn a_quit_writes_the_list_at_once(cx: &mut TestAppContext) {
     // The same list queues; the quit still writes.
     desk.update(cx, |desk, cx| desk.keep(cx));
     desk.update(cx, |desk, cx| desk.leave(cx));
-    let kept = std::fs::read_to_string(data.path().join("session.json")).expect("written before exit");
+    let kept =
+        std::fs::read_to_string(data.path().join("session.json")).expect("written before exit");
     assert!(kept.contains("a.md"), "{kept}");
 }
 
 #[gpui::test]
 fn a_quit_lands_over_a_queued_list_it_repeats(cx: &mut TestAppContext) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let a = files.path().join("a.md");
     std::fs::write(&a, "A\n").expect("a");
     let (desk, cx) = start(cx, data.path());
@@ -64,12 +77,18 @@ fn a_quit_lands_over_a_queued_list_it_repeats(cx: &mut TestAppContext) {
     desk.update(cx, |desk, cx| desk.leave(cx));
     cx.run_until_parked();
     let kept = read();
-    assert!(kept.contains("\"visual\"") && !kept.contains("\"source\""), "{kept}");
+    assert!(
+        kept.contains("\"visual\"") && !kept.contains("\"source\""),
+        "{kept}"
+    );
 }
 
 #[gpui::test]
 fn a_tick_never_removes_points(cx: &mut TestAppContext) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let a = files.path().join("a.md");
     std::fs::write(&a, "A\n").expect("a");
     let (desk, cx) = start(cx, data.path());

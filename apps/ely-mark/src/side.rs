@@ -175,7 +175,10 @@ impl Side {
                 if side.runs == run {
                     let (hits, missed) = hits;
                     side.hits = hits;
-                    side.missed = missed.into_iter().map(|(path, error)| (path, ely_ui::i18n::error(cx, &error).to_string())).collect();
+                    side.missed = missed
+                        .into_iter()
+                        .map(|(path, error)| (path, ely_ui::i18n::error(cx, &error).to_string()))
+                        .collect();
                     cx.notify();
                 }
             })
@@ -228,7 +231,8 @@ impl Side {
                         .unwrap_or_default(),
                 )
                 .on_secondary(move |at, _, cx| {
-                    side.update(cx, |side, cx| side.ask(file.clone(), at, cx)).ok();
+                    side.update(cx, |side, cx| side.ask(file.clone(), at, cx))
+                        .ok();
                 });
             (key, item)
         });
@@ -274,14 +278,16 @@ impl Side {
     /// A file row's copies; a recent row's removal too.
     fn file_menu(&self, desk: &Entity<Desk>, cx: &mut Context<Self>) -> ContextMenu {
         let Some(offer) = &self.asked else {
-            return ContextMenu::new("mark-file-menu", Menu::new()).manual(None).size_full();
+            return ContextMenu::new("mark-file-menu", Menu::new())
+                .manual(None)
+                .size_full();
         };
         let menu = match desk.read(cx).folder.is_some() {
             true => Menu::new(),
             false => {
                 let (desk, path) = (desk.downgrade(), offer.what.clone());
-                let remove = MenuItem::new(text(cx, "mark.recent.remove", &[]))
-                    .on_click(move |_, cx| {
+                let remove =
+                    MenuItem::new(text(cx, "mark.recent.remove", &[])).on_click(move |_, cx| {
                         desk.update(cx, |desk, cx| desk.forget(&path, cx)).ok();
                     });
                 Menu::new().item(remove)

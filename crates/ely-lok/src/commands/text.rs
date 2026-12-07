@@ -44,7 +44,11 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "text.table",
         ".uno:ElyInsertTable",
-        &[Arg::Loose("Cells"), Arg::Loose("After"), Arg::Text("Header")],
+        &[
+            Arg::Loose("Cells"),
+            Arg::Loose("After"),
+            Arg::Text("Header"),
+        ],
         Check::Undoable,
     ),
     command(
@@ -56,13 +60,38 @@ pub(super) const ROWS: &[Command] = &[
     command("format.superscript", ".uno:SuperScript", &[], Check::Result),
     command("format.subscript", ".uno:SubScript", &[], Check::Result),
     command("format.clear", ".uno:ResetAttributes", &[], Check::Result),
-    command("format.paint", ".uno:FormatPaintbrush", &[], Check::Finished),
+    command(
+        "format.paint",
+        ".uno:FormatPaintbrush",
+        &[],
+        Check::Finished,
+    ),
     command("format.grow", ".uno:Grow", &[], Check::Result),
     command("format.shrink", ".uno:Shrink", &[], Check::Result),
-    command("format.case_upper", ".uno:ChangeCaseToUpper", &[], Check::Result),
-    command("format.case_lower", ".uno:ChangeCaseToLower", &[], Check::Result),
-    command("format.case_title", ".uno:ChangeCaseToTitleCase", &[], Check::Result),
-    command("format.case_sentence", ".uno:ChangeCaseToSentenceCase", &[], Check::Result),
+    command(
+        "format.case_upper",
+        ".uno:ChangeCaseToUpper",
+        &[],
+        Check::Result,
+    ),
+    command(
+        "format.case_lower",
+        ".uno:ChangeCaseToLower",
+        &[],
+        Check::Result,
+    ),
+    command(
+        "format.case_title",
+        ".uno:ChangeCaseToTitleCase",
+        &[],
+        Check::Result,
+    ),
+    command(
+        "format.case_sentence",
+        ".uno:ChangeCaseToSentenceCase",
+        &[],
+        Check::Result,
+    ),
     command(
         "format.color",
         ".uno:FontColor",
@@ -124,14 +153,22 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "paragraph.tab",
         ".uno:ChangeTabStop",
-        &[Arg::Fixed("Index", "long", "-1"), Arg::Int("Position", "long", 0, 31_680), Arg::Fixed("Remove", "boolean", "false")],
+        &[
+            Arg::Fixed("Index", "long", "-1"),
+            Arg::Int("Position", "long", 0, 31_680),
+            Arg::Fixed("Remove", "boolean", "false"),
+        ],
         Check::Undoable,
     ),
     // The ruler's stop, at its signed 1/100 mm.
     command(
         "paragraph.untab",
         ".uno:ChangeTabStop",
-        &[Arg::Int("Index", "long", 0, 99), Arg::Int("Position", "long", -55_880, 55_880), Arg::Fixed("Remove", "boolean", "true")],
+        &[
+            Arg::Int("Index", "long", 0, 99),
+            Arg::Int("Position", "long", -55_880, 55_880),
+            Arg::Fixed("Remove", "boolean", "true"),
+        ],
         Check::Undoable,
     ),
     command("list.bullets", ".uno:DefaultBullet", &[], Check::Result),

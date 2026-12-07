@@ -274,7 +274,8 @@ impl Tree {
                     ));
                 }
                 let acts = self.acts(acts, cx);
-                self.card(tree.path.display().to_string(), rows, acts, cx).into_any_element()
+                self.card(tree.path.display().to_string(), rows, acts, cx)
+                    .into_any_element()
             }
             Place::Submodule(path) => {
                 let Some(sub) = found(read, |read| &read.submodules, |s| &s.path == path) else {
@@ -306,7 +307,8 @@ impl Tree {
                     ));
                 }
                 let acts = self.acts(acts, cx);
-                self.card(sub.path.clone(), rows, acts, cx).into_any_element()
+                self.card(sub.path.clone(), rows, acts, cx)
+                    .into_any_element()
             }
             // Gone from the reflog, the event shows nothing.
             Place::Reflog(was)

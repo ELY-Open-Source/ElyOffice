@@ -36,7 +36,8 @@ pub async fn print_pdf(pdf: &Path, sides: Sides) -> anyhow::Result<bool> {
             }
         })
         .collect();
-    let (width, height) = super::paper_for(&sizes).ok_or_else(|| anyhow::anyhow!("{} has no pages", pdf.display()))?;
+    let (width, height) = super::paper_for(&sizes)
+        .ok_or_else(|| anyhow::anyhow!("{} has no pages", pdf.display()))?;
     let paper = NSSize::new(width, height);
     if let Some(scale) = crate::env::value("ELY_PRINT_SHARED_SCALE") {
         // Tests start from a shared scale the copy must undo.
@@ -108,7 +109,10 @@ mod tests {
     /// PrintCore's answer, then the mode read.
     fn duplex(info: &NSPrintInfo) -> (i32, u32) {
         let mut duplex = 0;
-        (unsafe { PMGetDuplex(info.PMPrintSettings().as_ptr(), &mut duplex) }, duplex)
+        (
+            unsafe { PMGetDuplex(info.PMPrintSettings().as_ptr(), &mut duplex) },
+            duplex,
+        )
     }
 
     #[test]

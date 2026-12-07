@@ -30,7 +30,13 @@ fn fractional() -> Vec<u8> {
     for offset in offsets {
         pdf.extend(format!("{offset:010} 00000 n \n").bytes());
     }
-    pdf.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).bytes());
+    pdf.extend(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .bytes(),
+    );
     pdf
 }
 
@@ -43,18 +49,37 @@ fn fractions_and_control_characters_read_as_json() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let path = dir.path().join("fractional.pdf");
     std::fs::write(&path, fractional()).expect("writes");
-    let mut worker = Worker::spawn_from(Path::new(env!("CARGO_BIN_EXE_ely-pdf-worker"))).expect("the worker");
+    let mut worker =
+        Worker::spawn_from(Path::new(env!("CARGO_BIN_EXE_ely-pdf-worker"))).expect("the worker");
     let doc = worker.open(&path).expect("opens").doc;
     let marks = worker.outline(doc).expect("the outline reads");
-    assert_eq!((marks[0].title.as_str(), marks[0].page), ("Slide\u{1}1", Some(0)));
+    assert_eq!(
+        (marks[0].title.as_str(), marks[0].page),
+        ("Slide\u{1}1", Some(0))
+    );
     assert!(near(marks[0].y, 0.5), "bookmark y {}", marks[0].y);
-    assert_eq!((marks[1].title.as_str(), marks[1].y), ("Whole", 0.0), "no position is the top");
+    assert_eq!(
+        (marks[1].title.as_str(), marks[1].y),
+        ("Whole", 0.0),
+        "no position is the top"
+    );
     let links = worker.links(doc, 0).expect("the links read");
-    assert!(near(links[0].rect[0], 0.25) && near(links[0].y, 0.25), "link {:?}", links[0]);
-    assert_eq!((links[1].page, links[1].y), (Some(0), 0.0), "no position is the top");
+    assert!(
+        near(links[0].rect[0], 0.25) && near(links[0].y, 0.25),
+        "link {:?}",
+        links[0]
+    );
+    assert_eq!(
+        (links[1].page, links[1].y),
+        (Some(0), 0.0),
+        "no position is the top"
+    );
     let drawn = worker.marks(doc, 0).expect("the annotations read");
-    assert!(drawn.annots.iter().any(|mark| near(mark.rect[0], 0.5)), "square {:?}", drawn.annots);
+    assert!(
+        drawn.annots.iter().any(|mark| near(mark.rect[0], 0.5)),
+        "square {:?}",
+        drawn.annots
+    );
     let blocks = worker.text_blocks(doc, 0).expect("the text reads");
     assert!(near(blocks[0].size, 0.5), "text size {}", blocks[0].size);
 }
-

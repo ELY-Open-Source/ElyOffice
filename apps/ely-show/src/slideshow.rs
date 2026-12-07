@@ -24,8 +24,8 @@ mod links;
 mod media;
 mod overlays;
 pub(crate) mod presenter;
-pub(crate) mod screen;
 pub(crate) mod scoreboard;
+pub(crate) mod screen;
 mod skin;
 mod stage;
 pub(crate) mod start;
@@ -184,15 +184,13 @@ impl Show {
             (_, Place::Slide { part, clicks }) => {
                 let transition = &self.slides[part].transition;
                 let moving = how == How::Enter && !transition.preset.is_empty();
-                self.leaving = (self.part())
-                    .filter(|_| moving)
-                    .and_then(|from| {
-                        Some(Leaving {
-                            stack: self.layers.get(&from)?.clone(),
-                            runs: steps::runs(&self.slides[from].effects, &self.clicks),
-                            at: now,
-                        })
-                    });
+                self.leaving = (self.part()).filter(|_| moving).and_then(|from| {
+                    Some(Leaving {
+                        stack: self.layers.get(&from)?.clone(),
+                        runs: steps::runs(&self.slides[from].effects, &self.clicks),
+                        at: now,
+                    })
+                });
                 let lead = match self.leaving {
                     Some(_) => transition.duration,
                     None => 0.0,
@@ -337,8 +335,8 @@ impl Show {
         if !transition.auto || self.waiting {
             return;
         }
-        let wait = (self.settled_at() - self.entered.elapsed().as_secs_f64()).max(0.0)
-            + transition.time;
+        let wait =
+            (self.settled_at() - self.entered.elapsed().as_secs_f64()).max(0.0) + transition.time;
         self.advance = Some(cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_secs_f64(wait))
@@ -358,7 +356,11 @@ impl Show {
         (self.advance, self.release, self.board) = (None, None, None);
         self.timers = None;
         self.drop_media();
-        let (windows, deck, me) = (std::mem::take(&mut self.windows), self.deck.clone(), cx.entity_id());
+        let (windows, deck, me) = (
+            std::mem::take(&mut self.windows),
+            self.deck.clone(),
+            cx.entity_id(),
+        );
         start::discard(self.worker.clone(), self.doc.clone(), self.copy.clone(), cx);
         // A key may come from a window being closed.
         cx.defer(move |cx| {

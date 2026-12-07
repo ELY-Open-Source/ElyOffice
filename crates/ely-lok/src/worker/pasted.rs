@@ -5,7 +5,9 @@ use std::io;
 
 use base64::Engine;
 use html5ever::tokenizer::states::RawKind;
-use html5ever::tokenizer::{BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts};
+use html5ever::tokenizer::{
+    BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+};
 
 use super::input::invalid;
 
@@ -76,10 +78,14 @@ impl TokenSink for Rebuilt {
         match token {
             Token::DoctypeToken(_) => self.out.borrow_mut().push_str("<!DOCTYPE html>"),
             Token::TagToken(tag) if !plain_name(&tag.name) => {}
-            Token::TagToken(tag) if tag.kind == TagKind::StartTag => return self.start(&tag.name, &tag.attrs),
+            Token::TagToken(tag) if tag.kind == TagKind::StartTag => {
+                return self.start(&tag.name, &tag.attrs);
+            }
             Token::TagToken(tag) => {
                 self.close_raw();
-                self.out.borrow_mut().push_str(&format!("</{}>", &*tag.name));
+                self.out
+                    .borrow_mut()
+                    .push_str(&format!("</{}>", &*tag.name));
             }
             Token::CharacterTokens(text) => match &mut *self.raw.borrow_mut() {
                 Some((_, raw)) => {
@@ -113,7 +119,9 @@ pub(super) fn rebuild(html: &str) -> io::Result<String> {
 fn plain_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|first| first.is_ascii_lowercase())
-        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, ':' | '_' | '.' | '-'))
+        && chars.all(|c| {
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, ':' | '_' | '.' | '-')
+        })
 }
 
 fn escape(text: &str, quoted: bool) -> String {
@@ -136,7 +144,10 @@ fn attribute(tag: &str, key: &str, value: &str) -> io::Result<String> {
         check_css(value)?;
     }
     // The engine drops spaces, line breaks and escaping backslashes.
-    let bare: String = value.chars().filter(|c| !c.is_whitespace() && !c.is_control() && *c != '\\').collect();
+    let bare: String = value
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control() && *c != '\\')
+        .collect();
     let Some(uri) = data_uri(&bare) else {
         return Ok(value.to_owned());
     };
@@ -148,22 +159,37 @@ fn attribute(tag: &str, key: &str, value: &str) -> io::Result<String> {
 }
 
 fn data_uri(text: &str) -> Option<&str> {
-    text.get(..5).filter(|scheme| scheme.eq_ignore_ascii_case("data:")).map(|_| &text[5..])
+    text.get(..5)
+        .filter(|scheme| scheme.eq_ignore_ascii_case("data:"))
+        .map(|_| &text[5..])
 }
 
 /// `uri` after `data:` as a decoded image, written plainly.
 fn image_uri(uri: &str) -> io::Result<String> {
-    let (meta, body) = uri.split_once(',').ok_or_else(|| invalid("an inline image has no data"))?;
-    let base64 = meta.len().checked_sub(7).and_then(|at| meta.get(at..)).is_some_and(|end| end.eq_ignore_ascii_case(";base64"));
+    let (meta, body) = uri
+        .split_once(',')
+        .ok_or_else(|| invalid("an inline image has no data"))?;
+    let base64 = meta
+        .len()
+        .checked_sub(7)
+        .and_then(|at| meta.get(at..))
+        .is_some_and(|end| end.eq_ignore_ascii_case(";base64"));
     if !base64 {
         return Err(invalid("an inline image is not base64"));
     }
     let engine = base64::engine::general_purpose::STANDARD;
-    let bytes = engine.decode(body).map_err(|error| invalid(&format!("an inline image is bad base64: {error}")))?;
-    let format = image::guess_format(&bytes).map_err(|error| invalid(&format!("an inline image has no format: {error}")))?;
+    let bytes = engine
+        .decode(body)
+        .map_err(|error| invalid(&format!("an inline image is bad base64: {error}")))?;
+    let format = image::guess_format(&bytes)
+        .map_err(|error| invalid(&format!("an inline image has no format: {error}")))?;
     image::load_from_memory_with_format(&bytes, format)
         .map_err(|error| invalid(&format!("an inline image does not decode: {error}")))?;
-    Ok(format!("data:{};base64,{}", format.to_mime_type(), engine.encode(&bytes)))
+    Ok(format!(
+        "data:{};base64,{}",
+        format.to_mime_type(),
+        engine.encode(&bytes)
+    ))
 }
 
 /// Images in style text must decode; escaped ones are refused.
@@ -174,7 +200,9 @@ fn check_css(css: &str) -> io::Result<()> {
     let lower = css.to_ascii_lowercase();
     for (at, _) in lower.match_indices("data:") {
         let rest = &css[at + 5..];
-        let end = rest.find(|c: char| matches!(c, ')' | '"' | '\'') || c.is_whitespace()).unwrap_or(rest.len());
+        let end = rest
+            .find(|c: char| matches!(c, ')' | '"' | '\'') || c.is_whitespace())
+            .unwrap_or(rest.len());
         image_uri(&rest[..end])?;
     }
     Ok(())
@@ -198,7 +226,12 @@ fn unescape_css(css: &str) -> String {
             continue;
         }
         chars.next_if(|next| next.is_ascii_whitespace());
-        out.push(u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32).unwrap_or('\u{FFFD}'));
+        out.push(
+            u32::from_str_radix(&hex, 16)
+                .ok()
+                .and_then(char::from_u32)
+                .unwrap_or('\u{FFFD}'),
+        );
     }
     out
 }

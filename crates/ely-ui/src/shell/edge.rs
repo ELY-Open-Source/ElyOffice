@@ -30,7 +30,11 @@ pub(super) fn bar(cx: &App) -> AnyElement {
         .items_center()
         .border_b_1()
         .border_color(colors.border)
-        .child(div().debug_selector(|| "right-panel-hide".into()).child(hide))
+        .child(
+            div()
+                .debug_selector(|| "right-panel-hide".into())
+                .child(hide),
+        )
         .into_any_element()
 }
 

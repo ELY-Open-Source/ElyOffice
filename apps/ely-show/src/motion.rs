@@ -202,7 +202,10 @@ impl Panel {
             .on_change(move |on, _, cx| flip(cx, &|t| t.auto = on));
         let mut rows = DescriptionList::new()
             .item(label("show.motion.transition"), kind)
-            .item(label("show.motion.duration"), div().w_full().max_w_32().child(duration))
+            .item(
+                label("show.motion.duration"),
+                div().w_full().max_w_32().child(duration),
+            )
             .item(label("show.motion.auto"), auto);
         if now.auto {
             let time = number(
@@ -217,7 +220,10 @@ impl Panel {
                 now.time,
                 |deck, n, cx| deck.send_transition(|t| t.time = n, false, cx),
             ));
-            rows = rows.item(label("show.motion.time"), div().w_full().max_w_32().child(time));
+            rows = rows.item(
+                label("show.motion.time"),
+                div().w_full().max_w_32().child(time),
+            );
         }
         let (everyone, preview) = (self.deck.clone(), self.deck.clone());
         let buttons = div()
@@ -425,8 +431,14 @@ impl Panel {
                     }),
             );
         rows.item(label("show.motion.start"), start)
-            .item(label("show.motion.duration"), div().w_full().max_w_32().child(duration))
-            .item(label("show.motion.delay"), div().w_full().max_w_32().child(delay))
+            .item(
+                label("show.motion.duration"),
+                div().w_full().max_w_32().child(duration),
+            )
+            .item(
+                label("show.motion.delay"),
+                div().w_full().max_w_32().child(delay),
+            )
             .item(SharedString::default(), buttons)
     }
 }

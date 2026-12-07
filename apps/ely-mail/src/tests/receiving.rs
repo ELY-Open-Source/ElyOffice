@@ -14,7 +14,11 @@ fn refused() -> Error {
 }
 
 /// The check landed with these two answers.
-fn checked(mail: &Entity<Mail>, (incoming, outgoing): (Option<Error>, Option<Error>), cx: &mut VisualTestContext) {
+fn checked(
+    mail: &Entity<Mail>,
+    (incoming, outgoing): (Option<Error>, Option<Error>),
+    cx: &mut VisualTestContext,
+) {
     cx.update(|_, app| {
         mail.update(app, |mail, _| {
             mail.adding.as_mut().unwrap().step = Step::Checked {
@@ -60,11 +64,22 @@ fn only_a_refused_outgoing_login_offers_receiving() {
                 let words = cx.update(|_, app| crate::mail::text(app, key, &[]));
                 laid.saw(&words)
             };
-            assert_eq!(said("mail.add.save_receiving"), offered, "{case}: the button");
+            assert_eq!(
+                said("mail.add.save_receiving"),
+                offered,
+                "{case}: the button"
+            );
             assert_eq!(said("mail.add.receiving_only"), offered, "{case}: the line");
             // A failed check names what stays and the button.
             let unsaved = cx.update(|_, app| {
-                let action = crate::mail::text(app, "mail.add.sign_in", &[("method", &crate::view::auth(ely_mail_engine::Auth::Microsoft, app))]);
+                let action = crate::mail::text(
+                    app,
+                    "mail.add.sign_in",
+                    &[(
+                        "method",
+                        &crate::view::auth(ely_mail_engine::Auth::Microsoft, app),
+                    )],
+                );
                 crate::mail::text(app, "mail.add.not_added", &[("action", &action)])
             });
             assert_eq!(laid.saw(&unsaved), failed && !offered, "{case}: not added");
@@ -88,12 +103,22 @@ fn an_account_refused_only_for_sending_is_kept_for_receiving() {
     checked(&mail, (None, Some(refused())), cx);
     cx.update(|_, app| mail.update(app, |mail, cx| mail.save(cx)));
     settle(cx, |app| mail.read(app).adding.is_none());
-    let kept = cx.update(|_, app| mail.read(app).accounts().iter().map(|(_, a)| a.address.clone()).collect::<Vec<_>>());
+    let kept = cx.update(|_, app| {
+        mail.read(app)
+            .accounts()
+            .iter()
+            .map(|(_, a)| a.address.clone())
+            .collect::<Vec<_>>()
+    });
     assert_eq!(kept, ["ann@outlook.com"]);
     // Signing in again replaces a token; it never keeps half.
     let id = cx.update(|_, app| mail.read(app).accounts()[0].0);
     adding(&mail, Kind::Microsoft, cx);
-    cx.update(|_, app| mail.update(app, |mail, _| mail.adding.as_mut().unwrap().again = Some(id)));
+    cx.update(|_, app| {
+        mail.update(app, |mail, _| {
+            mail.adding.as_mut().unwrap().again = Some(id)
+        })
+    });
     checked(&mail, (None, Some(refused())), cx);
     laid.clear();
     for _ in 0..3 {
@@ -101,14 +126,27 @@ fn an_account_refused_only_for_sending_is_kept_for_receiving() {
         cx.run_until_parked();
     }
     let button = cx.update(|_, app| crate::mail::text(app, "mail.add.save_receiving", &[]));
-    assert!(!laid.saw(&button), "no receiving button when signing in again");
+    assert!(
+        !laid.saw(&button),
+        "no receiving button when signing in again"
+    );
     // The old account stands; there are no entries to keep.
     let (kept, entries) = cx.update(|_, app| {
-        let action = crate::mail::text(app, "mail.add.sign_in", &[("method", &crate::view::auth(ely_mail_engine::Auth::Microsoft, app))]);
+        let action = crate::mail::text(
+            app,
+            "mail.add.sign_in",
+            &[(
+                "method",
+                &crate::view::auth(ely_mail_engine::Auth::Microsoft, app),
+            )],
+        );
         let words = |key| crate::mail::text(app, key, &[("action", &action)]);
         (words("mail.add.again_failed"), words("mail.add.not_added"))
     });
-    assert!(laid.saw(&kept) && !laid.saw(&entries), "signing in again names the old account");
+    assert!(
+        laid.saw(&kept) && !laid.saw(&entries),
+        "signing in again names the old account"
+    );
     cx.update(|_, app| mail.update(app, |mail, cx| mail.save(cx)));
     assert_eq!(step_words(&mail, cx), "checked", "signing in again waits");
 }

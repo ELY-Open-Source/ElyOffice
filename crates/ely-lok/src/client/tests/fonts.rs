@@ -47,13 +47,15 @@ fn typed_after(body: &str, font: &str, text: &str) -> String {
     worker
         .run(&doc, "format.font", &[font])
         .expect("the font runs");
-    worker
-        .post_text(&doc, false, text)
-        .expect("the text posts");
+    worker.post_text(&doc, false, text).expect("the text posts");
     worker.post_text(&doc, true, "").expect("the commit posts");
     // Input runs in order; a selection proves the commit ran.
-    worker.post_key(&doc, 0, SHIFT | HOME).expect("the selection posts");
-    let marked = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| !seen.selection.is_empty());
+    worker
+        .post_key(&doc, 0, SHIFT | HOME)
+        .expect("the selection posts");
+    let marked = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        !seen.selection.is_empty()
+    });
     assert!(!marked.selection.is_empty(), "the commit never ran");
     saved(&dir, &mut worker, &doc, "out.fodt")
 }
@@ -165,7 +167,8 @@ fn a_selection_past_the_kernel_lookup_still_takes_the_font() {
 
 /// Many lines in `font`: monospaced if present, else a fallback.
 fn in_font(font: &str) -> String {
-    let line = "<text:p>The quick brown fox jumps over the lazy dog, then naps in the warm sun.</text:p>";
+    let line =
+        "<text:p>The quick brown fox jumps over the lazy dog, then naps in the warm sun.</text:p>";
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
@@ -181,9 +184,13 @@ fn in_font(font: &str) -> String {
 fn laid_out(font: &str) -> (usize, Vec<(String, Vec<String>)>) {
     let (_dir, mut worker, doc) = open(&in_font(font));
     // Missing fonts are reported soon after the load.
-    let seen = poll_until(&mut worker, &doc, &Events::default(), std::time::Duration::from_secs(5), |seen| {
-        !seen.fonts.is_empty()
-    });
+    let seen = poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        std::time::Duration::from_secs(5),
+        |seen| !seen.fonts.is_empty(),
+    );
     let pages = doc.pages(&mut worker).expect("the pages").len();
     (pages, seen.fonts)
 }
@@ -198,10 +205,15 @@ fn a_missing_font_is_named_and_its_pages_counted_apart() {
     assert!(none.is_empty(), "a bundled font is not missing: {none:?}");
     // "Mono" picks a stand-in; macOS's Menlo has DejaVu's widths.
     let (gone, missing) = laid_out("Nowhere Sans");
-    let [(name, used)] = missing.as_slice() else { panic!("one lost font: {missing:?}") };
+    let [(name, used)] = missing.as_slice() else {
+        panic!("one lost font: {missing:?}")
+    };
     assert_eq!(name, "Nowhere Sans", "the lost font is named");
     // The stand-in shows too (PRD §19.2).
-    assert!(!used.is_empty() && !used.contains(name), "what drew it: {used:?}");
+    assert!(
+        !used.is_empty() && !used.contains(name),
+        "what drew it: {used:?}"
+    );
     eprintln!("Nowhere Sans drawn in {used:?}");
     eprintln!("pages: {here} with the font, {gone} without");
     assert!(here > 1 && gone > 1, "both lay out pages: {here}, {gone}");
@@ -236,8 +248,14 @@ fn spans(fonts: &[String]) -> String {
         .iter()
         .enumerate()
         .map(|(n, list)| {
-            let family: Vec<String> = list.split(';').map(|name| format!("&apos;{name}&apos;")).collect();
-            format!(r#"<style:font-face style:name="F{n}" svg:font-family="{}"/>"#, family.join(", "))
+            let family: Vec<String> = list
+                .split(';')
+                .map(|name| format!("&apos;{name}&apos;"))
+                .collect();
+            format!(
+                r#"<style:font-face style:name="F{n}" svg:font-family="{}"/>"#,
+                family.join(", ")
+            )
         })
         .collect();
     let styles: String = (0..fonts.len())
@@ -267,13 +285,16 @@ fn with_the_font(body: &str) -> (tempfile::TempDir, Worker, Doc) {
     if cfg!(target_os = "linux") {
         let fonts = profile.join("user").join("fonts");
         std::fs::create_dir_all(&fonts).expect("the font folder");
-        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/alias.ttf");
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/fixtures/office/alias.ttf");
         std::fs::copy(fixture, fonts.join("alias.ttf")).expect("the font copies");
     }
     let mut worker = Worker::spawn(&install, &profile).expect("the worker");
     let source = dir.path().join("in.fodt");
     write(&source, body);
-    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the document loads");
     (dir, worker, doc)
 }
 
@@ -283,11 +304,19 @@ fn a_font_is_found_by_its_name_in_another_language() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    let fonts = [BOTH_NAMES[0].to_string(), BOTH_NAMES[1].to_string(), "Nowhere Sans".to_string()];
+    let fonts = [
+        BOTH_NAMES[0].to_string(),
+        BOTH_NAMES[1].to_string(),
+        "Nowhere Sans".to_string(),
+    ];
     let (_dir, mut worker, doc) = with_the_font(&spans(&fonts));
-    let seen = poll_until(&mut worker, &doc, &Events::default(), std::time::Duration::from_secs(5), |seen| {
-        !seen.fonts.is_empty()
-    });
+    let seen = poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        std::time::Duration::from_secs(5),
+        |seen| !seen.fonts.is_empty(),
+    );
     let names: Vec<&str> = seen.fonts.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["Nowhere Sans"], "{BOTH_NAMES:?} name one font");
 }
@@ -300,13 +329,24 @@ fn a_font_in_another_language_comes_before_the_next_in_its_list() {
     }
     // A script suffix is stripped before the lookup.
     let suffixed = BOTH_NAMES.map(|name| format!("{name} CYR"));
-    for name in BOTH_NAMES.into_iter().chain(suffixed.iter().map(String::as_str)) {
+    for name in BOTH_NAMES
+        .into_iter()
+        .chain(suffixed.iter().map(String::as_str))
+    {
         let (dir, mut worker, doc) = with_the_font(&spans(&[format!("{name};{}", NEXT[0])]));
         let pdf = dir.path().join("out.pdf");
-        doc.save_as(&mut worker, &crate::file_url(&pdf), "pdf").expect("the PDF exports");
+        doc.save_as(&mut worker, &crate::file_url(&pdf), "pdf")
+            .expect("the PDF exports");
         let bytes = std::fs::read(&pdf).expect("the PDF reads");
-        let names = |font: &str| bytes.windows(font.len()).any(|window| window == font.as_bytes());
-        assert!(names(POSTSCRIPT) && !names(NEXT[1]), "{name} drew in another font");
+        let names = |font: &str| {
+            bytes
+                .windows(font.len())
+                .any(|window| window == font.as_bytes())
+        };
+        assert!(
+            names(POSTSCRIPT) && !names(NEXT[1]),
+            "{name} drew in another font"
+        );
     }
 }
 
@@ -315,7 +355,8 @@ fn on_slide(edit: impl FnOnce(&mut Worker, &Doc)) -> String {
     let (dir, mut worker, doc) = super::show::open_deck();
     edit(&mut worker, &doc);
     let out = dir.path().join("out.fodp");
-    doc.save_as(&mut worker, &crate::file_url(&out), "fodp").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&out), "fodp")
+        .expect("saves");
     std::fs::read_to_string(&out).expect("reads")
 }
 
@@ -324,8 +365,12 @@ fn slide_typed_after(font: &str) -> String {
     on_slide(|worker, doc| {
         click(worker, doc, 2500, 1500);
         worker.post_key(doc, 0, 1029).expect("End");
-        worker.run(doc, "format.font", &[font]).expect("the font runs");
-        worker.post_text(doc, false, "实施").expect("the text posts");
+        worker
+            .run(doc, "format.font", &[font])
+            .expect("the font runs");
+        worker
+            .post_text(doc, false, "实施")
+            .expect("the text posts");
         worker.post_text(doc, true, "").expect("the commit posts");
     })
 }
@@ -334,16 +379,27 @@ fn slide_typed_after(font: &str) -> String {
 fn slide_box_set(font: &str) -> String {
     on_slide(|worker, doc| {
         let state = worker.now(doc).expect("the state");
-        worker.run(&state, "object.select", &["0", "false"]).expect("selects");
-        worker.run(doc, "format.font", &[font]).expect("the font runs");
+        worker
+            .run(&state, "object.select", &["0", "false"])
+            .expect("selects");
+        worker
+            .run(doc, "format.font", &[font])
+            .expect("the font runs");
     })
 }
 
 /// The text properties of the style nearest before `text`.
 fn applied<'a>(xml: &'a str, text: &str) -> &'a str {
     let at = xml.find(text).expect("the text is there");
-    let name = xml[..at].rsplit("text:style-name=\"").next().and_then(|rest| rest.split('"').next()).expect("a style");
-    let style = xml.split(&format!("style:name=\"{name}\"")).nth(1).expect("the style");
+    let name = xml[..at]
+        .rsplit("text:style-name=\"")
+        .next()
+        .and_then(|rest| rest.split('"').next())
+        .expect("a style");
+    let style = xml
+        .split(&format!("style:name=\"{name}\""))
+        .nth(1)
+        .expect("the style");
     &style[..style.find("</style:style>").expect("its end")]
 }
 
@@ -357,7 +413,10 @@ fn a_slide_font_with_chinese_glyphs_sets_both_scripts() {
         eprintln!("SKIP: no font with Chinese glyphs here");
         return;
     };
-    for (xml, text) in [(slide_typed_after(&font), "实施"), (slide_box_set(&font), "First")] {
+    for (xml, text) in [
+        (slide_typed_after(&font), "实施"),
+        (slide_box_set(&font), "First"),
+    ] {
         let style = applied(&xml, text);
         assert!(western(style, &font) && chinese(style, &font), "{style}");
     }
@@ -369,9 +428,18 @@ fn a_latin_only_slide_font_keeps_the_chinese_font() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    for (xml, text) in [(slide_typed_after("Liberation Mono"), "实施"), (slide_box_set("Liberation Mono"), "First")] {
+    for (xml, text) in [
+        (slide_typed_after("Liberation Mono"), "实施"),
+        (slide_box_set("Liberation Mono"), "First"),
+    ] {
         let style = applied(&xml, text);
-        assert!(western(style, "Liberation Mono"), "the Western font: {style}");
-        assert!(!chinese(style, "Liberation Mono"), "took the Chinese text: {style}");
+        assert!(
+            western(style, "Liberation Mono"),
+            "the Western font: {style}"
+        );
+        assert!(
+            !chinese(style, "Liberation Mono"),
+            "took the Chinese text: {style}"
+        );
     }
 }

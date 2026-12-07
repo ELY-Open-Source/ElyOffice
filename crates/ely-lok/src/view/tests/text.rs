@@ -155,7 +155,10 @@ fn formula_caret_paint_and_ime_follow_the_same_scrolled_cell() {
                 None,
                 cx,
             );
-            assert_eq!(view.text_caret(view.seen()), Some(view.screen_rect((20, 30, 0, 300))));
+            assert_eq!(
+                view.text_caret(view.seen()),
+                Some(view.screen_rect((20, 30, 0, 300)))
+            );
             assert!(
                 view.text_selection().is_empty(),
                 "a cleared selection loses its anchor"

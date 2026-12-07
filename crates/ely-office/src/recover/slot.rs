@@ -1,6 +1,9 @@
 //! One tab's points: what was written, what failed.
 
-use std::{io, time::{Instant, SystemTime}};
+use std::{
+    io,
+    time::{Instant, SystemTime},
+};
 
 use super::Kept;
 

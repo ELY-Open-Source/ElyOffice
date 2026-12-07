@@ -58,7 +58,10 @@ fn open_books(cx: &App) -> io::Result<Vec<Open>> {
             open.push(Open {
                 key: format!("{}:{}", std::process::id(), tab.id),
                 name: tab.name.to_string(),
-                path: tab.session.path().map(|path| std::path::Path::new(path).display().to_string()),
+                path: tab
+                    .session
+                    .path()
+                    .map(|path| std::path::Path::new(path).display().to_string()),
                 doc: book.read_at(tab.id, cx).unwrap_or_else(|| tab.doc.clone()),
                 mark: {
                     let (revision, redraws) = tab.view.read(cx).changes();
@@ -117,14 +120,21 @@ fn hold(ask: Ask, key: &str, sheet: String, seen: String, cx: &mut App) {
     let held = cx.default_global::<Held>();
     held.serial += 1;
     let serial = held.serial;
-    held.waits.push(Wait { serial, ask, key: key.to_owned(), sheet, seen });
+    held.waits.push(Wait {
+        serial,
+        ask,
+        key: key.to_owned(),
+        sheet,
+        seen,
+    });
     cx.spawn(async move |cx| {
         cx.background_executor().timer(HOLD).await;
         cx.update(|cx| {
             let waits = &mut cx.default_global::<Held>().waits;
             if let Some(at) = waits.iter().position(|wait| wait.serial == serial) {
                 let wait = waits.remove(at);
-                wait.ask.answer(Ok(serde_json::json!({ "mark": wait.seen }).to_string()));
+                wait.ask
+                    .answer(Ok(serde_json::json!({ "mark": wait.seen }).to_string()));
             }
         });
     })
@@ -133,16 +143,26 @@ fn hold(ask: Ask, key: &str, sheet: String, seen: String, cx: &mut App) {
 
 /// Reads for the waits whose book moved or closed.
 pub(crate) fn changed(cx: &mut App) {
-    if cx.try_global::<Held>().is_none_or(|held| held.waits.is_empty()) {
+    if cx
+        .try_global::<Held>()
+        .is_none_or(|held| held.waits.is_empty())
+    {
         return;
     }
     let waits = std::mem::take(&mut cx.default_global::<Held>().waits);
     let marks: Vec<(String, String)> = match open_books(cx) {
         Ok(open) => open.into_iter().map(|open| (open.key, open.mark)).collect(),
-        Err(error) => return waits.into_iter().for_each(|wait| wait.ask.answer(Err(error.to_string()))),
+        Err(error) => {
+            return waits
+                .into_iter()
+                .for_each(|wait| wait.ask.answer(Err(error.to_string())));
+        }
     };
     for wait in waits {
-        if marks.iter().any(|(key, mark)| *key == wait.key && *mark == wait.seen) {
+        if marks
+            .iter()
+            .any(|(key, mark)| *key == wait.key && *mark == wait.seen)
+        {
             cx.default_global::<Held>().waits.push(wait);
         } else {
             read(wait.ask, &wait.key, wait.sheet, cx);
@@ -153,7 +173,13 @@ pub(crate) fn changed(cx: &mut App) {
 /// Answers the book's mark and the sheet's table.
 fn read(ask: Ask, key: &str, name: String, cx: &mut App) {
     let found = open_books(cx).map(|open| open.into_iter().find(|open| open.key == key));
-    let Open { doc, mark, worker, busy, .. } = match found {
+    let Open {
+        doc,
+        mark,
+        worker,
+        busy,
+        ..
+    } = match found {
         Ok(Some(open)) => open,
         Ok(None) => return ask.answer(Err(GONE.into())),
         Err(error) => return ask.answer(Err(error.to_string())),
@@ -169,7 +195,9 @@ fn read(ask: Ask, key: &str, name: String, cx: &mut App) {
     });
     cx.spawn(async move |_| {
         let _busy = busy;
-        let answer = read.await.map(|rows| serde_json::json!({ "mark": mark, "rows": rows }).to_string());
+        let answer = read
+            .await
+            .map(|rows| serde_json::json!({ "mark": mark, "rows": rows }).to_string());
         ask.answer(answer.map_err(|error| error.to_string()));
     })
     .detach();
@@ -185,7 +213,8 @@ fn address(sheet: &str, column: usize, row: usize) -> String {
 fn table(mut cell: impl FnMut(usize, usize) -> io::Result<String>) -> io::Result<Vec<Vec<String>>> {
     let mut shown = |column, row| cell(column, row).map(|text| text.trim().to_owned());
     let too_big = || {
-        let why = format!("the scoreboard takes at most {MOST_ROWS} rows and {MOST_COLUMNS} columns");
+        let why =
+            format!("the scoreboard takes at most {MOST_ROWS} rows and {MOST_COLUMNS} columns");
         io::Error::new(io::ErrorKind::InvalidData, why)
     };
     let mut first = Vec::new();
@@ -238,8 +267,14 @@ mod tests {
             }
             .to_owned())
         };
-        assert_eq!(table(cells).expect("rows"), [["Team", "Points"], ["Lions", "3"], ["Eagles", ""]]);
-        assert!(table(|_, _| Ok("x".into())).is_err(), "too big is refused, not cut");
+        assert_eq!(
+            table(cells).expect("rows"),
+            [["Team", "Points"], ["Lions", "3"], ["Eagles", ""]]
+        );
+        assert!(
+            table(|_, _| Ok("x".into())).is_err(),
+            "too big is refused, not cut"
+        );
         assert!(table(|_, _| Ok(String::new())).expect("blank").is_empty());
         assert_eq!(address("It's", 1, 2), "'It''s'!B3");
     }

@@ -11,7 +11,9 @@ fn the_write_runs_on_another_thread_and_lands() {
     session.edit();
     let begun = Write::save(session.stamp(), &mut session).expect("the save starts");
     assert_eq!(session.state(), SaveState::Saving);
-    let done = std::thread::spawn(move || begun.run(b"edited")).join().expect("the writer ends");
+    let done = std::thread::spawn(move || begun.run(b"edited"))
+        .join()
+        .expect("the writer ends");
     assert_eq!(read(&target), "edited", "on disk before the session hears");
     assert_eq!(session.state(), SaveState::Saving);
     let saved = done.land(&mut session).expect("the save lands");
@@ -33,10 +35,20 @@ fn a_change_after_the_ticket_conflicts_at_the_write() {
     assert!(matches!(done.land(&mut session), Err(SaveError::Conflict)));
     assert_eq!(read(&target), "outside, longer", "the outside change stays");
     assert_eq!(session.state(), SaveState::ExternalModified);
-    assert!(matches!(Write::save(session.stamp(), &mut session), Err(SaveError::Conflict)), "a plain save asks first");
+    assert!(
+        matches!(
+            Write::save(session.stamp(), &mut session),
+            Err(SaveError::Conflict)
+        ),
+        "a plain save asks first"
+    );
     // Keep Mine: the disk is seen, then saved over.
     session.rebase(Fingerprint::of(&target).expect("the fingerprint"));
-    Write::save(session.stamp(), &mut session).expect("keep mine starts").run(b"local").land(&mut session).expect("lands");
+    Write::save(session.stamp(), &mut session)
+        .expect("keep mine starts")
+        .run(b"local")
+        .land(&mut session)
+        .expect("lands");
     assert_eq!(read(&target), "local");
 }
 
@@ -51,7 +63,10 @@ fn a_reload_during_the_write_keeps_the_reloaded_file() {
     let done = begun.run(b"written");
     let seen = Fingerprint::of(&target).expect("the fingerprint");
     session.reload_at(seen).expect("reloads");
-    assert!(done.land(&mut session).is_err(), "a stale ticket never lands");
+    assert!(
+        done.land(&mut session).is_err(),
+        "a stale ticket never lands"
+    );
     assert_eq!(session.fingerprint(), Some(seen));
     assert_eq!(session.state(), SaveState::Saved);
 }
@@ -67,9 +82,20 @@ fn an_edit_during_the_export_stays_unsaved() {
     // Typed after the export took its bytes.
     session.edit();
     let begun = Write::save(exported, &mut session).expect("the save starts");
-    begun.run(b"one edit").land(&mut session).expect("the save lands");
-    assert_eq!(session.saved_revision(), 1, "the ticket claims what was exported");
-    assert_eq!(session.state(), SaveState::Dirty, "the later edit still needs a save");
+    begun
+        .run(b"one edit")
+        .land(&mut session)
+        .expect("the save lands");
+    assert_eq!(
+        session.saved_revision(),
+        1,
+        "the ticket claims what was exported"
+    );
+    assert_eq!(
+        session.state(),
+        SaveState::Dirty,
+        "the later edit still needs a save"
+    );
 }
 
 #[test]
@@ -82,7 +108,10 @@ fn a_reload_during_the_export_writes_nothing() {
     let exported = session.stamp();
     write(&target, "outside, longer");
     session.reload().expect("reloads");
-    assert!(Write::save(exported, &mut session).is_err(), "old bytes never land");
+    assert!(
+        Write::save(exported, &mut session).is_err(),
+        "old bytes never land"
+    );
     assert_eq!(read(&target), "outside, longer");
     assert_eq!(session.state(), SaveState::Saved);
 }
@@ -99,12 +128,19 @@ fn keep_mine_over_a_gone_file_never_replaces_a_new_one() {
     // Made outside between the look and the write.
     write(&target, "theirs");
     let done = begun.run(b"mine");
-    assert!(matches!(done.saved, Err(SaveError::Conflict)), "the new file conflicts");
+    assert!(
+        matches!(done.saved, Err(SaveError::Conflict)),
+        "the new file conflicts"
+    );
     assert!(matches!(done.land(&mut session), Err(SaveError::Conflict)));
     assert_eq!(read(&target), "theirs", "the new file stays");
     assert_eq!(session.state(), SaveState::ExternalModified);
     std::fs::remove_file(&target).expect("deleted again");
-    Write::anew(session.stamp(), &mut session).expect("keep mine starts").run(b"mine").land(&mut session).expect("lands");
+    Write::anew(session.stamp(), &mut session)
+        .expect("keep mine starts")
+        .run(b"mine")
+        .land(&mut session)
+        .expect("lands");
     assert_eq!(read(&target), "mine", "still gone: written anew");
 }
 

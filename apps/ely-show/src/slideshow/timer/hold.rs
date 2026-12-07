@@ -26,7 +26,11 @@ impl Clocks {
         for id in &stilled {
             self.hush(*id);
         }
-        log::info!("show: {} countdowns wait for their slides; {} held", stilled.len(), self.held.len());
+        log::info!(
+            "show: {} countdowns wait for their slides; {} held",
+            stilled.len(),
+            self.held.len()
+        );
         self.keep_ticking(cx);
         cx.notify();
     }

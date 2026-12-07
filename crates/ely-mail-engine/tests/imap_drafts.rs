@@ -52,7 +52,10 @@ async fn a_draft_lands_where_the_server_says() {
 async fn without_uidplus_nothing_is_saved() {
     run(logged_in("IMAP4rev1"), async |imap| {
         let err = imap.put_draft("Drafts", MESSAGE).await.unwrap_err();
-        assert!(matches!(err, Error::Unsupported(ely_mail_engine::Extension::UidPlus)), "{err}");
+        assert!(
+            matches!(err, Error::Unsupported(ely_mail_engine::Extension::UidPlus)),
+            "{err}"
+        );
     })
     .await;
 }

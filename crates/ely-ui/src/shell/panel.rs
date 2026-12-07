@@ -4,8 +4,9 @@ use std::{cell::Cell, ops::Not as _, rc::Rc};
 
 use ely_gpui_component::{layout::resize_edge, motion, theme::ActiveTheme};
 use gpui::{
-    AnyView, App, AppContext as _, Axis, DragMoveEvent, ElementId, EmptyView, InteractiveElement as _, IntoElement,
-    ParentElement, Pixels, RenderOnce, StatefulInteractiveElement as _, Styled, Window, div, px,
+    AnyView, App, AppContext as _, Axis, DragMoveEvent, ElementId, EmptyView,
+    InteractiveElement as _, IntoElement, ParentElement, Pixels, RenderOnce,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,15 +87,33 @@ fn panel_id(side: Side) -> ElementId {
 }
 
 /// Moves `side` toward `view`; only a `chosen` flip slides.
-pub(super) fn slide(side: Side, view: Option<AnyView>, width: Pixels, squeezed: bool, chosen: bool, window: &mut Window, cx: &mut App) -> Option<Drawn> {
+pub(super) fn slide(
+    side: Side,
+    view: Option<AnyView>,
+    width: Pixels,
+    squeezed: bool,
+    chosen: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Drawn> {
     let open = view.is_some();
     let length = motion::duration(motion::BASE, cx);
     let now = Instant::now();
-    let slot = window.use_keyed_state(panel_id(side), cx, |_, _| Slot { slide: Slide::new(open, now), view: None, full: width, chosen });
+    let slot = window.use_keyed_state(panel_id(side), cx, |_, _| Slot {
+        slide: Slide::new(open, now),
+        view: None,
+        full: width,
+        chosen,
+    });
     slot.update(cx, |slot, _| {
         // Its room went: it may not slide over the content.
         if squeezed {
-            *slot = Slot { slide: Slide::new(false, now), view: None, full: width, chosen };
+            *slot = Slot {
+                slide: Slide::new(false, now),
+                view: None,
+                full: width,
+                chosen,
+            };
         }
         if slot.chosen != chosen {
             slot.slide.aim(open, now, length);
@@ -106,11 +125,20 @@ pub(super) fn slide(side: Side, view: Option<AnyView>, width: Pixels, squeezed: 
         if open {
             (slot.view, slot.full) = (view, width);
         }
-        let (share, running) = (slot.slide.share(now, length), slot.slide.running(now, length));
+        let (share, running) = (
+            slot.slide.share(now, length),
+            slot.slide.running(now, length),
+        );
         if !open && !running {
             slot.view = None;
         }
-        slot.view.clone().map(|view| Drawn { view, full: slot.full, share, running, open })
+        slot.view.clone().map(|view| Drawn {
+            view,
+            full: slot.full,
+            share,
+            running,
+            open,
+        })
     })
 }
 
@@ -124,8 +152,15 @@ fn need(side: Side, drawn: &Option<Drawn>) -> Pixels {
 
 /// Closes `side` at once, its slide dropped.
 fn shut(side: Side, drawn: &mut Option<Drawn>, window: &mut Window, cx: &mut App) {
-    let slot = window.use_keyed_state(panel_id(side), cx, |_, _| Slot { slide: Slide::new(false, Instant::now()), view: None, full: px(0.0), chosen: false });
-    slot.update(cx, |slot, _| (slot.slide, slot.view) = (Slide::new(false, Instant::now()), None));
+    let slot = window.use_keyed_state(panel_id(side), cx, |_, _| Slot {
+        slide: Slide::new(false, Instant::now()),
+        view: None,
+        full: px(0.0),
+        chosen: false,
+    });
+    slot.update(cx, |slot, _| {
+        (slot.slide, slot.view) = (Slide::new(false, Instant::now()), None)
+    });
     *drawn = None;
 }
 
@@ -138,21 +173,39 @@ fn wait(open: &mut Option<Drawn>, other: &Option<Drawn>, spare: Pixels) {
 }
 
 /// Fits this frame's panels beside the content; keeps drawn widths.
-pub(super) fn budget(left: &mut Option<Drawn>, right: &mut Option<Drawn>, window: &mut Window, cx: &mut App) {
+pub(super) fn budget(
+    left: &mut Option<Drawn>,
+    right: &mut Option<Drawn>,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let spare = window.viewport_size().width - px(CONTENT_LEAST);
     // A closing panel that no longer fits goes, right first.
-    if right.as_ref().is_some_and(|drawn| !drawn.open) && need(Side::Right, right) + need(Side::Left, left) > spare {
+    if right.as_ref().is_some_and(|drawn| !drawn.open)
+        && need(Side::Right, right) + need(Side::Left, left) > spare
+    {
         shut(Side::Right, right, window, cx);
     }
-    if left.as_ref().is_some_and(|drawn| !drawn.open) && need(Side::Left, left) + need(Side::Right, right) > spare {
+    if left.as_ref().is_some_and(|drawn| !drawn.open)
+        && need(Side::Left, left) + need(Side::Right, right) > spare
+    {
         shut(Side::Left, left, window, cx);
     }
     wait(left, right, spare);
     wait(right, left, spare);
     for (side, drawn) in [(Side::Left, &*left), (Side::Right, &*right)] {
-        if let Some(full) = drawn.as_ref().filter(|drawn| drawn.open).map(|drawn| drawn.full) {
+        if let Some(full) = drawn
+            .as_ref()
+            .filter(|drawn| drawn.open)
+            .map(|drawn| drawn.full)
+        {
             // A fold starts from the width drawn.
-            let slot = window.use_keyed_state(panel_id(side), cx, |_, _| Slot { slide: Slide::new(true, Instant::now()), view: None, full, chosen: true });
+            let slot = window.use_keyed_state(panel_id(side), cx, |_, _| Slot {
+                slide: Slide::new(true, Instant::now()),
+                view: None,
+                full,
+                chosen: true,
+            });
             slot.update(cx, |slot, _| slot.full = full);
         }
     }
@@ -173,7 +226,14 @@ impl SidePanel {
 
 impl RenderOnce for SidePanel {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let Some(Drawn { view, full, share, running, .. }) = self.drawn else {
+        let Some(Drawn {
+            view,
+            full,
+            share,
+            running,
+            ..
+        }) = self.drawn
+        else {
             return div().into_any_element();
         };
         if running {
@@ -189,7 +249,11 @@ impl RenderOnce for SidePanel {
             .border_color(theme.colors.border);
         // A left panel's bars keep clear of the grip.
         let inner = match self.side {
-            Side::Left => inner.border_r_1().pr(theme.handle_hit().to_pixels(window.rem_size())).ml(shown - full).child(view),
+            Side::Left => inner
+                .border_r_1()
+                .pr(theme.handle_hit().to_pixels(window.rem_size()))
+                .ml(shown - full)
+                .child(view),
             Side::Right => inner
                 .border_l_1()
                 .flex()
@@ -207,9 +271,14 @@ impl RenderOnce for SidePanel {
             .absolute()
             .top_0()
             .bottom_0()
-            .on_drag(Grab { side: self.side, start: full, anchor: Rc::new(Cell::new(None)) }, |_, _, _, cx| {
-                cx.new(|_| EmptyView)
-            });
+            .on_drag(
+                Grab {
+                    side: self.side,
+                    start: full,
+                    anchor: Rc::new(Cell::new(None)),
+                },
+                |_, _, _, cx| cx.new(|_| EmptyView),
+            );
         let grip = match self.side {
             Side::Left => grip.right_0().justify_end(),
             Side::Right => grip.left_0().justify_start(),
@@ -232,7 +301,11 @@ impl RenderOnce for SidePanel {
                     grab.anchor.set(Some(at));
                     at
                 });
-                let moved = if side == Side::Left { at - anchor } else { anchor - at };
+                let moved = if side == Side::Left {
+                    at - anchor
+                } else {
+                    anchor - at
+                };
                 let wanted = clamp(side, grab.start + moved, window);
                 crate::settings::panels::set_width(side == Side::Left, wanted, cx);
                 window.refresh();
@@ -283,7 +356,11 @@ fn clamp(side: Side, wanted: Pixels, window: &Window) -> Pixels {
 const CONTENT_LEAST: f32 = 360.0;
 
 /// Shown widths: shrink both, then hide right, then left.
-pub(super) fn room(window: Pixels, left: Option<Pixels>, right: Option<Pixels>) -> (Option<Pixels>, Option<Pixels>) {
+pub(super) fn room(
+    window: Pixels,
+    left: Option<Pixels>,
+    right: Option<Pixels>,
+) -> (Option<Pixels>, Option<Pixels>) {
     let spare = window - px(CONTENT_LEAST);
     if let (Some(l), Some(r)) = (left, right) {
         let r = r.min((spare - l).max(least(Side::Right)));
@@ -293,7 +370,10 @@ pub(super) fn room(window: Pixels, left: Option<Pixels>, right: Option<Pixels>) 
         }
         return (alone(Side::Left, l.max(left.unwrap_or(l)), spare), None);
     }
-    (left.and_then(|l| alone(Side::Left, l, spare)), right.and_then(|r| alone(Side::Right, r, spare)))
+    (
+        left.and_then(|l| alone(Side::Left, l, spare)),
+        right.and_then(|r| alone(Side::Right, r, spare)),
+    )
 }
 
 /// One panel in `spare`, if its least fits.
@@ -388,13 +468,23 @@ mod tests {
     #[test]
     fn panels_give_way_so_the_content_keeps_its_room() {
         let (left, right) = (Some(px(220.0)), Some(px(320.0)));
-        assert_eq!(room(px(1100.0), left, right), (left, right), "wide: as chosen");
+        assert_eq!(
+            room(px(1100.0), left, right),
+            (left, right),
+            "wide: as chosen"
+        );
         // 800 leaves 440: both shrink to their least.
-        assert_eq!(room(px(800.0), left, right), (Some(px(160.0)), Some(px(280.0))));
+        assert_eq!(
+            room(px(800.0), left, right),
+            (Some(px(160.0)), Some(px(280.0)))
+        );
         // 640 leaves 280: the right goes, the left stays.
         assert_eq!(room(px(640.0), left, right), (left, None));
         // A wider left alone shrinks to the spare room.
-        assert_eq!(room(px(640.0), Some(px(400.0)), None), (Some(px(280.0)), None));
+        assert_eq!(
+            room(px(640.0), Some(px(400.0)), None),
+            (Some(px(280.0)), None)
+        );
         // Too narrow for even the least: hidden.
         assert_eq!(room(px(500.0), left, None), (None, None));
         assert_eq!(room(px(640.0), None, right), (None, Some(px(280.0))));

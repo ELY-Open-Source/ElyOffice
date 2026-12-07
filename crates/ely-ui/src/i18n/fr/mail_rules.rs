@@ -12,8 +12,17 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("mail.rules.move", "le déplacer vers {name}"),
     ("mail.rules.add", "Ajouter une règle"),
     ("mail.rules.remove", "Supprimer la règle"),
-    ("mail.rules.said", "Nouveau courrier dont le champ {field} contient « {words} » : {action}"),
-    ("mail.rules.unsaved", "La règle n’a pas été enregistrée : {error}"),
-    ("mail.rules.unread", "Les règles n’ont pas pu être lues : {error}"),
+    (
+        "mail.rules.said",
+        "Nouveau courrier dont le champ {field} contient « {words} » : {action}",
+    ),
+    (
+        "mail.rules.unsaved",
+        "La règle n’a pas été enregistrée : {error}",
+    ),
+    (
+        "mail.rules.unread",
+        "Les règles n’ont pas pu être lues : {error}",
+    ),
     ("mail.rules.refused", "Une règle n’a pas pu agir : {error}"),
 ];

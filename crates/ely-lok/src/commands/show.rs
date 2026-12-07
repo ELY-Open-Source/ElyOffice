@@ -28,17 +28,30 @@ pub(super) const ROWS: &[Command] = &[
         ],
         Check::Undoable,
     ),
-    command("slide.clear", ".uno:ElyClearSlides", &[Arg::Read("Slides")], Check::Result),
+    command(
+        "slide.clear",
+        ".uno:ElyClearSlides",
+        &[Arg::Read("Slides")],
+        Check::Result,
+    ),
     command(
         "slide.text",
         ".uno:ElySlideText",
-        &[Arg::Int("Slide", "long", 0, 65_534), Arg::Text("Box"), Arg::Loose("Text")],
+        &[
+            Arg::Int("Slide", "long", 0, 65_534),
+            Arg::Text("Box"),
+            Arg::Loose("Text"),
+        ],
         Check::Undoable,
     ),
     command(
         "slide.image",
         ".uno:ElySlideImage",
-        &[Arg::Int("Slide", "long", 0, 65_534), Arg::Text("Url"), Arg::Loose("Width")],
+        &[
+            Arg::Int("Slide", "long", 0, 65_534),
+            Arg::Text("Url"),
+            Arg::Loose("Width"),
+        ],
         Check::Undoable,
     ),
     command(
@@ -113,7 +126,12 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     // The slide's master objects shown or hidden (0187).
-    command("slide.master_objects", ".uno:DisplayMasterObjects", &[], Check::Undoable),
+    command(
+        "slide.master_objects",
+        ".uno:DisplayMasterObjects",
+        &[],
+        Check::Undoable,
+    ),
     // A slide number field in a new box.
     command("slide.number", ".uno:InsertPageField", &[], Check::Undoable),
     command(

@@ -6,12 +6,17 @@ use super::{Worded, install_as, save_error, text};
 
 /// What `save_atomic` gave before: a path and the system's text.
 fn denied() -> io::Error {
-    io::Error::new(io::ErrorKind::PermissionDenied, "/home/u/docs/a.docx: Permission denied (os error 13) at path \"/home/u/docs/.tmpfOTKQT\"")
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "/home/u/docs/a.docx: Permission denied (os error 13) at path \"/home/u/docs/.tmpfOTKQT\"",
+    )
 }
 
 /// What LOK's doc_saveAs reports when the store throws.
 fn lok() -> io::Error {
-    io::Error::other("saveAs failed: exception: SfxBaseModel::impl_store <file:///home/u/.local/share/ElyOffice/ely-doc/work/doc-1/a.docx> failed: 0xc10(Error Area:Io Class:Write Code:16)")
+    io::Error::other(
+        "saveAs failed: exception: SfxBaseModel::impl_store <file:///home/u/.local/share/ElyOffice/ely-doc/work/doc-1/a.docx> failed: 0xc10(Error Area:Io Class:Write Code:16)",
+    )
 }
 
 /// What MuPDF throws when its output will not open.
@@ -21,9 +26,19 @@ fn mupdf() -> io::Error {
 
 #[gpui::test]
 fn a_failed_save_says_why_and_what_to_do_without_paths(cx: &mut gpui::TestAppContext) {
-    let folder = Worded::error(io::ErrorKind::PermissionDenied, "office.save.folder", &[("folder", "docs")]);
-    let full = io::Error::new(io::ErrorKind::StorageFull, "/home/u/docs/a.docx: No space left on device (os error 28)");
-    let gone = io::Error::new(io::ErrorKind::NotFound, "/home/u/docs/a.docx: No such file or directory (os error 2)");
+    let folder = Worded::error(
+        io::ErrorKind::PermissionDenied,
+        "office.save.folder",
+        &[("folder", "docs")],
+    );
+    let full = io::Error::new(
+        io::ErrorKind::StorageFull,
+        "/home/u/docs/a.docx: No space left on device (os error 28)",
+    );
+    let gone = io::Error::new(
+        io::ErrorKind::NotFound,
+        "/home/u/docs/a.docx: No such file or directory (os error 2)",
+    );
     cx.update(|cx| {
         install_as("en-US", cx);
         let toast = |error: &io::Error, cx: &gpui::App| text(cx, "office.error.save", &[("name", "a.docx"), ("error", &save_error(cx, error))]);
@@ -52,16 +67,41 @@ fn a_failed_save_says_why_and_what_to_do_without_paths(cx: &mut gpui::TestAppCon
 
 #[gpui::test]
 fn every_language_words_a_failed_save_without_paths(cx: &mut gpui::TestAppContext) {
-    let folder = Worded::error(io::ErrorKind::PermissionDenied, "office.save.folder", &[("folder", "docs")]);
-    let kinds = [io::ErrorKind::PermissionDenied, io::ErrorKind::StorageFull, io::ErrorKind::NotFound, io::ErrorKind::Other];
+    let folder = Worded::error(
+        io::ErrorKind::PermissionDenied,
+        "office.save.folder",
+        &[("folder", "docs")],
+    );
+    let kinds = [
+        io::ErrorKind::PermissionDenied,
+        io::ErrorKind::StorageFull,
+        io::ErrorKind::NotFound,
+        io::ErrorKind::Other,
+    ];
     cx.update(|cx| {
-        for tag in ["en-US", "zh-CN", "es-ES", "ja-JP", "ko-KR", "vi-VN", "fr-FR", "de-DE"] {
+        for tag in [
+            "en-US", "zh-CN", "es-ES", "ja-JP", "ko-KR", "vi-VN", "fr-FR", "de-DE",
+        ] {
             install_as(tag, cx);
             let mut said = vec![save_error(cx, &folder)];
-            said.extend(kinds.map(|kind| save_error(cx, &io::Error::new(kind, "/home/u/docs/.tmpfOTKQT: os error"))));
-            assert!(said[0].contains("docs"), "{tag}: the folder is named: {}", said[0]);
+            said.extend(kinds.map(|kind| {
+                save_error(
+                    cx,
+                    &io::Error::new(kind, "/home/u/docs/.tmpfOTKQT: os error"),
+                )
+            }));
+            assert!(
+                said[0].contains("docs"),
+                "{tag}: the folder is named: {}",
+                said[0]
+            );
             for words in &said {
-                assert!(!words.contains('/') && !words.contains(".tmp") && !words.contains("office.save"), "{tag}: {words}");
+                assert!(
+                    !words.contains('/')
+                        && !words.contains(".tmp")
+                        && !words.contains("office.save"),
+                    "{tag}: {words}"
+                );
             }
         }
     });

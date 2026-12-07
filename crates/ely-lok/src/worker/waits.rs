@@ -17,7 +17,9 @@ pub(super) fn noted(asked: u8, payload: &[u8]) -> bool {
             WAITS.fetch_add(1, Ordering::SeqCst);
         }
         Ok(0) => {
-            let left = WAITS.try_update(Ordering::SeqCst, Ordering::SeqCst, |waits| waits.checked_sub(1));
+            let left = WAITS.try_update(Ordering::SeqCst, Ordering::SeqCst, |waits| {
+                waits.checked_sub(1)
+            });
             if left.is_err() {
                 log::error!("lok-worker: a wait ended that never began");
             }

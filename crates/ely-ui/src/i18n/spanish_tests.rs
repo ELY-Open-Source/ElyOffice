@@ -52,7 +52,10 @@ fn spanish_catalog_renders_menus_counts_and_errors(cx: &mut gpui::TestAppContext
         assert_eq!(super::text(cx, "menu.edit", &[]), "Editar");
         assert_eq!(super::text(cx, "menu.view", &[]), "Ver");
         assert_eq!(super::text(cx, "table.sheet.insert", &[]), "Insertar hoja");
-        assert_eq!(super::text(cx, "settings.paper.letter", &[]), super::text(cx, "doc.paper.letter", &[]));
+        assert_eq!(
+            super::text(cx, "settings.paper.letter", &[]),
+            super::text(cx, "doc.paper.letter", &[])
+        );
         assert_eq!(super::text(cx, "doc.paper.legal", &[]), "Legal");
         assert_eq!(super::word_count(cx, 1, 1, None), "1 palabra, 1 carácter");
         assert_eq!(super::word_count(cx, 2, 3, Some(1)), "1 de 2 palabras");

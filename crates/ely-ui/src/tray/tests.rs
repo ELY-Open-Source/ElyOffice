@@ -2,7 +2,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use ely_platform::AppId;
-use gpui::{AnyWindowHandle, AppContext as _, Context, IntoElement, Render, TestAppContext, Window};
+use gpui::{
+    AnyWindowHandle, AppContext as _, Context, IntoElement, Render, TestAppContext, Window,
+};
 
 #[cfg(not(target_os = "macos"))]
 const PNG: &[u8] = include_bytes!("../../../../assets/icons/ely-mail.png");
@@ -33,24 +35,39 @@ fn installed(cx: &mut TestAppContext) {
 
 fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
     let window = cx
-        .update(|cx| crate::run::main_window(APP, crate::run::Smoke::Off, |_, window, cx| root(window, cx), cx))
+        .update(|cx| {
+            crate::run::main_window(
+                APP,
+                crate::run::Smoke::Off,
+                |_, window, cx| root(window, cx),
+                cx,
+            )
+        })
         .expect("a window");
     cx.update(|cx| super::set_main(APP, window, cx));
     window
 }
 
 fn close(window: AnyWindowHandle, cx: &mut TestAppContext) {
-    window.update(cx, |_, window, _| window.remove_window()).expect("closed");
+    window
+        .update(cx, |_, window, _| window.remove_window())
+        .expect("closed");
     cx.run_until_parked();
 }
 
 #[cfg(not(target_os = "macos"))]
 fn keep(reopened: Rc<Cell<usize>>, cx: &mut TestAppContext) -> anyhow::Result<()> {
     cx.update(|cx| {
-        super::keep(APP, PNG, "envelope", move |window, cx| {
-            reopened.set(reopened.get() + 1);
-            root(window, cx)
-        }, cx)
+        super::keep(
+            APP,
+            PNG,
+            "envelope",
+            move |window, cx| {
+                reopened.set(reopened.get() + 1);
+                root(window, cx)
+            },
+            cx,
+        )
     })
 }
 
@@ -59,9 +76,15 @@ fn keep(reopened: Rc<Cell<usize>>, cx: &mut TestAppContext) -> anyhow::Result<()
 fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
     installed(cx);
     let first = open(cx);
-    assert!(cx.update(|cx| super::closed(first.window_id(), cx)), "with no tray, closing quits");
+    assert!(
+        cx.update(|cx| super::closed(first.window_id(), cx)),
+        "with no tray, closing quits"
+    );
     close(first, cx);
-    assert_eq!(cx.quit_requests(), usize::from(cfg!(not(target_os = "macos"))));
+    assert_eq!(
+        cx.quit_requests(),
+        usize::from(cfg!(not(target_os = "macos")))
+    );
 }
 
 // AppKit's status item needs the main thread.
@@ -77,7 +100,10 @@ fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
     keep(reopened.clone(), cx).expect("the tray shows");
     close(first, cx);
     assert_eq!(cx.quit_requests(), 0, "the tray keeps gpui from quitting");
-    assert!(!cx.update(|cx| super::closed(first.window_id(), cx)), "the tray keeps the app");
+    assert!(
+        !cx.update(|cx| super::closed(first.window_id(), cx)),
+        "the tray keeps the app"
+    );
     assert!(cx.update(|cx| cx.windows().is_empty()));
     // The tray's first item.
     cx.update(|cx| super::picked(0, cx));
@@ -85,7 +111,11 @@ fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
     assert_eq!((again.len(), reopened.get()), (1, 1));
     assert_ne!(again[0].window_id(), first.window_id());
     cx.update(|cx| super::picked(0, cx));
-    assert_eq!((cx.update(|cx| cx.windows().len()), reopened.get()), (1, 1), "an open window is only raised");
+    assert_eq!(
+        (cx.update(|cx| cx.windows().len()), reopened.get()),
+        (1, 1),
+        "an open window is only raised"
+    );
 }
 
 /// No tray host: the app closes as any other.
@@ -98,7 +128,10 @@ fn without_a_tray_host_closing_quits(cx: &mut TestAppContext) {
     };
     let first = open(cx);
     let refused = keep(Rc::new(Cell::new(0)), cx).expect_err("no host, no tray");
-    assert!(format!("{refused:#}").contains("no tray host"), "{refused:#}");
+    assert!(
+        format!("{refused:#}").contains("no tray host"),
+        "{refused:#}"
+    );
     assert!(cx.update(|cx| super::closed(first.window_id(), cx)));
     close(first, cx);
     assert_eq!(cx.quit_requests(), 1);

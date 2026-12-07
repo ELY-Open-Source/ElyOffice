@@ -19,12 +19,27 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.names.goto", "이동"),
     ("table.names.remove", "삭제"),
     ("table.names.entry", "{name} ({scope})  {formula}"),
-    ("table.names.entry_broken", "{name} ({scope})  {formula}  유효하지 않은 참조"),
+    (
+        "table.names.entry_broken",
+        "{name} ({scope})  {formula}  유효하지 않은 참조",
+    ),
     ("table.names.none", "이 통합 문서에는 이름이 없습니다."),
-    ("table.names.unresolved", "범위가 여러 개 선택되었습니다. 이름이 참조할 대상을 입력하십시오."),
-    ("table.names.taken", "{name}은(는) 이 범위에서 이미 다른 영역의 이름입니다."),
-    ("table.names.address", "이름은 셀 주소처럼 읽혀서는 안 됩니다."),
-    ("table.names.characters", "이름은 문자나 밑줄로 시작하며 공백이나 기호가 없어야 합니다."),
+    (
+        "table.names.unresolved",
+        "범위가 여러 개 선택되었습니다. 이름이 참조할 대상을 입력하십시오.",
+    ),
+    (
+        "table.names.taken",
+        "{name}은(는) 이 범위에서 이미 다른 영역의 이름입니다.",
+    ),
+    (
+        "table.names.address",
+        "이름은 셀 주소처럼 읽혀서는 안 됩니다.",
+    ),
+    (
+        "table.names.characters",
+        "이름은 문자나 밑줄로 시작하며 공백이나 기호가 없어야 합니다.",
+    ),
     ("table.trace.error", "오류 추적"),
     ("table.trace.precedents", "참조되는 셀 추적"),
     ("table.trace.dependents", "참조하는 셀 추적"),
@@ -51,7 +66,13 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.error.array_size", "오류: 배열 또는 행렬 크기"),
     ("table.error.circular", "오류: 순환 참조"),
     ("table.error.converge", "오류: 계산법을 수렴하지 않습니다"),
-    ("table.error.nested_array", "중첩 어레이는 지원되지 않습니다"),
-    ("table.error.array_content", "지원하지 않는 인라인 배열 내용"),
+    (
+        "table.error.nested_array",
+        "중첩 어레이는 지원되지 않습니다",
+    ),
+    (
+        "table.error.array_content",
+        "지원하지 않는 인라인 배열 내용",
+    ),
     ("table.error.external", "오류: 외부 콘텐츠가 비활성화됨"),
 ];

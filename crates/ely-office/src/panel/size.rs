@@ -6,7 +6,10 @@ use ely_gpui_component::{
     forms::{Choice, Combobox, InputEvent, TextInput},
     theme::ControlSize,
 };
-use gpui::{AnyElement, App, AppContext as _, Context, Entity, Focusable as _, IntoElement, SharedString, Subscription, Window};
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, IntoElement, SharedString,
+    Subscription, Window,
+};
 
 use super::{Panel, known, ordered, send, text};
 
@@ -31,21 +34,31 @@ struct Field {
 impl Field {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| TextInput::new(window, cx));
-        let events = cx.subscribe_in(&input, window, |field: &mut Self, input, event: &InputEvent, _, cx| match event {
-            InputEvent::Focus => field.sent = None,
-            InputEvent::Submit | InputEvent::Blur => {
-                let typed = SharedString::from(input.read(cx).text().trim().to_string());
-                if typed.is_empty() || field.sent.as_ref() == Some(&typed) {
-                    return;
+        let events = cx.subscribe_in(
+            &input,
+            window,
+            |field: &mut Self, input, event: &InputEvent, _, cx| match event {
+                InputEvent::Focus => field.sent = None,
+                InputEvent::Submit | InputEvent::Blur => {
+                    let typed = SharedString::from(input.read(cx).text().trim().to_string());
+                    if typed.is_empty() || field.sent.as_ref() == Some(&typed) {
+                        return;
+                    }
+                    field.sent = Some(typed.clone());
+                    if let Some(commit) = field.commit.clone() {
+                        commit(&typed, cx);
+                    }
                 }
-                field.sent = Some(typed.clone());
-                if let Some(commit) = field.commit.clone() {
-                    commit(&typed, cx);
-                }
-            }
-            _ => {}
-        });
-        Self { input, sent: None, reported: None, commit: None, _events: events }
+                _ => {}
+            },
+        );
+        Self {
+            input,
+            sent: None,
+            reported: None,
+            commit: None,
+            _events: events,
+        }
     }
 }
 
@@ -63,7 +76,11 @@ fn follow(field: &Entity<Field>, reported: Option<SharedString>, window: &Window
 }
 
 /// Sends a typed size; a refused one reverts.
-fn commit_for<P: Panel>(this: &Entity<P>, input: &Entity<TextInput>, shown: Option<SharedString>) -> Commit {
+fn commit_for<P: Panel>(
+    this: &Entity<P>,
+    input: &Entity<TextInput>,
+    shown: Option<SharedString>,
+) -> Commit {
     let (this, input) = (this.clone(), input.clone());
     Rc::new(move |typed, cx| {
         if shown.as_deref() == Some(typed) {
@@ -71,7 +88,9 @@ fn commit_for<P: Panel>(this: &Entity<P>, input: &Entity<TextInput>, shown: Opti
         }
         log::info!("office: a typed font size goes to the kernel");
         send(&this, "format.size", &[typed], cx);
-        let refused = ely_lok::commands::find("format.size").and_then(|size| size.args_json(&[typed])).is_err();
+        let refused = ely_lok::commands::find("format.size")
+            .and_then(|size| size.args_json(&[typed]))
+            .is_err();
         if refused {
             let back = shown.as_deref().unwrap_or_default().to_string();
             input.update(cx, |input, cx| input.set_text(back, cx));
@@ -108,7 +127,9 @@ pub fn size_box<P: Panel>(
     if let Some(size) = size.clone().filter(|size| !sizes.contains(size)) {
         sizes.push(size);
     }
-    let choices = ordered(sizes).into_iter().map(|size| Choice::new(size.clone(), size));
+    let choices = ordered(sizes)
+        .into_iter()
+        .map(|size| Choice::new(size.clone(), size));
     let mut sized = Combobox::new(id, &input, choices)
         .free()
         .size(ControlSize::Sm)
@@ -126,7 +147,11 @@ pub fn size_box<P: Panel>(
 
 /// A size a point off; None if not a number.
 fn stepped(from: &str, by: f64) -> Option<String> {
-    let size = from.trim().parse::<f64>().ok().filter(|size| size.is_finite())?;
+    let size = from
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|size| size.is_finite())?;
     Some(format!("{}", (size + by).clamp(1.0, 409.0)))
 }
 
@@ -153,7 +178,12 @@ mod tests {
         }
 
         fn run(&mut self, id: &str, values: &[&str], _: &mut Context<Self>) {
-            self.0.push([id].iter().chain(values).map(|value| value.to_string()).collect());
+            self.0.push(
+                [id].iter()
+                    .chain(values)
+                    .map(|value| value.to_string())
+                    .collect(),
+            );
         }
 
         fn refresh_fonts(&mut self, _: &mut Context<Self>) {}
@@ -206,8 +236,16 @@ mod tests {
         typed(&mut cx, "7.5", InputEvent::Blur);
         assert_eq!(ran(&mut cx)[1], ["format.size", "7.5"], "any size goes");
         typed(&mut cx, "big", InputEvent::Submit);
-        assert_eq!(ran(&mut cx)[2], ["format.size", "big"], "the kernel's table refuses it");
-        assert_eq!(cx.update(|app| input.read(app).text().to_string()), "12", "the box shows 12 again");
+        assert_eq!(
+            ran(&mut cx)[2],
+            ["format.size", "big"],
+            "the kernel's table refuses it"
+        );
+        assert_eq!(
+            cx.update(|app| input.read(app).text().to_string()),
+            "12",
+            "the box shows 12 again"
+        );
     }
 
     /// Draws the real size box for a reported size.
@@ -256,15 +294,26 @@ mod tests {
                 .update(cx, |shown, _, cx| {
                     let input = shown.1.clone().expect("the box drew");
                     let input = input.read(cx);
-                    (input.text().to_string(), input.placeholder_text().to_string())
+                    (
+                        input.text().to_string(),
+                        input.placeholder_text().to_string(),
+                    )
                 })
                 .expect("the window lives")
         };
         let pair = |text: &str, hint: &str| (text.to_string(), hint.to_string());
         assert_eq!(shown(&mut cx, Some("17"), false), pair("17", ""));
-        assert_eq!(shown(&mut cx, Some(ely_lok::MIXED), false), pair("", "Mixed"), "the hint shows");
+        assert_eq!(
+            shown(&mut cx, Some(ely_lok::MIXED), false),
+            pair("", "Mixed"),
+            "the hint shows"
+        );
         assert_eq!(shown(&mut cx, Some("11"), false), pair("11", ""));
-        assert_eq!(shown(&mut cx, Some(ely_lok::MIXED), true).0, "11", "a size being typed stays");
+        assert_eq!(
+            shown(&mut cx, Some(ely_lok::MIXED), true).0,
+            "11",
+            "a size being typed stays"
+        );
     }
 
     /// The real size box at 12 pt, keeping its commands.
@@ -276,7 +325,12 @@ mod tests {
         }
 
         fn run(&mut self, id: &str, values: &[&str], _: &mut Context<Self>) {
-            self.0.push([id].iter().chain(values).map(|value| value.to_string()).collect());
+            self.0.push(
+                [id].iter()
+                    .chain(values)
+                    .map(|value| value.to_string())
+                    .collect(),
+            );
         }
 
         fn refresh_fonts(&mut self, _: &mut Context<Self>) {}
@@ -285,7 +339,9 @@ mod tests {
     impl Render for Arrows {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             use gpui::{ParentElement as _, Styled as _};
-            gpui::div().w(gpui::px(160.)).child(size_box(self, ("size", "Size".into()), window, cx))
+            gpui::div()
+                .w(gpui::px(160.))
+                .child(size_box(self, ("size", "Size".into()), window, cx))
         }
     }
 
@@ -299,13 +355,29 @@ mod tests {
         let window = cx.add_window(|_, _| Arrows(Vec::new()));
         let mut cx = VisualTestContext::from_window(window.into(), &cx);
         cx.run_until_parked();
-        for half in ["combobox-step-up", "combobox-step-down", "combobox-step-down"] {
-            let at = cx.debug_bounds(half).unwrap_or_else(|| panic!("{half} is drawn")).center();
+        for half in [
+            "combobox-step-up",
+            "combobox-step-down",
+            "combobox-step-down",
+        ] {
+            let at = cx
+                .debug_bounds(half)
+                .unwrap_or_else(|| panic!("{half} is drawn"))
+                .center();
             cx.simulate_mouse_move(at, None, gpui::Modifiers::none());
             cx.simulate_click(at, gpui::Modifiers::none());
             cx.run_until_parked();
         }
-        let ran = window.update(&mut cx, |arrows, _, _| arrows.0.clone()).expect("the window lives");
-        assert_eq!(ran, [["format.size", "13"], ["format.size", "12"], ["format.size", "11"]]);
+        let ran = window
+            .update(&mut cx, |arrows, _, _| arrows.0.clone())
+            .expect("the window lives");
+        assert_eq!(
+            ran,
+            [
+                ["format.size", "13"],
+                ["format.size", "12"],
+                ["format.size", "11"]
+            ]
+        );
     }
 }

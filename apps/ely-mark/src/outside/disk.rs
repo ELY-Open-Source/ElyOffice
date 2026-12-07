@@ -48,21 +48,37 @@ fn read_still(path: &Path) -> io::Result<(Fingerprint, Source)> {
             return Ok((before, Source::decode(bytes)?));
         }
     }
-    Err(ely_ipc::Worded::error(io::ErrorKind::Other, "mark.error.unsettled", &[]))
+    Err(ely_ipc::Worded::error(
+        io::ErrorKind::Other,
+        "mark.error.unsettled",
+        &[],
+    ))
 }
 
 impl Desk {
     /// Gone: an atomic replace, a rename, or a delete.
-    pub(super) fn missing(&mut self, id: u64, path: PathBuf, ours: Option<Fingerprint>, cx: &mut Context<Self>) {
+    pub(super) fn missing(
+        &mut self,
+        id: u64,
+        path: PathBuf,
+        ours: Option<Fingerprint>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tab(id) else { return };
         let began = (ours, tab.extra.stamp);
-        let had = tab.registry.and_then(|registry| self.core.shared.get().sessions.identity_of(registry));
+        let had = tab
+            .registry
+            .and_then(|registry| self.core.shared.get().sessions.identity_of(registry));
         cx.spawn(async move |desk, cx| {
             cx.background_executor().timer(GAP).await;
             let looking = path.clone();
-            let found = cx.background_spawn(async move { gone_to(&looking, had) }).await;
-            desk.update(cx, |desk, cx| desk.still_missing(id, path, began, found, cx))
-                .ok();
+            let found = cx
+                .background_spawn(async move { gone_to(&looking, had) })
+                .await;
+            desk.update(cx, |desk, cx| {
+                desk.still_missing(id, path, began, found, cx)
+            })
+            .ok();
         })
         .detach();
     }
@@ -95,7 +111,11 @@ impl Desk {
                 log::warn!("mark: {} was deleted outside", path.display());
                 self.set_outside(id, Outside::Deleted, cx);
             }
-            Err(error) => self.set_outside(id, Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()), cx),
+            Err(error) => self.set_outside(
+                id,
+                Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()),
+                cx,
+            ),
         }
     }
 
@@ -108,7 +128,9 @@ impl Desk {
         let number = (tab.extra.reads, tab.extra.stamp);
         let reading = path.clone();
         cx.spawn(async move |desk, cx| {
-            let read = cx.background_spawn(async move { read_still(&reading) }).await;
+            let read = cx
+                .background_spawn(async move { read_still(&reading) })
+                .await;
             desk.update(cx, |desk, cx| desk.disk_read(id, path, number, read, cx))
                 .ok();
         })
@@ -129,11 +151,19 @@ impl Desk {
         }
         let read = match read {
             Ok(read) => read,
-            Err(error) => return self.set_outside(id, Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()), cx),
+            Err(error) => {
+                return self.set_outside(
+                    id,
+                    Outside::Unread(ely_ui::i18n::error(cx, &error).to_string()),
+                    cx,
+                );
+            }
         };
         let seeing = path.clone();
         cx.spawn(async move |desk, cx| {
-            let now = cx.background_spawn(async move { Fingerprint::of(&seeing).ok() }).await;
+            let now = cx
+                .background_spawn(async move { Fingerprint::of(&seeing).ok() })
+                .await;
             desk.update(cx, |desk, cx| {
                 if !desk.reading(id, &path, number) {
                     return;
@@ -164,7 +194,13 @@ impl Desk {
     }
 
     /// The disk's text meets the tab's: follow, keep, or ask.
-    fn take_read(&mut self, id: u64, path: &Path, (fingerprint, disk): (Fingerprint, Source), cx: &mut Context<Self>) {
+    fn take_read(
+        &mut self,
+        id: u64,
+        path: &Path,
+        (fingerprint, disk): (Fingerprint, Source),
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tab_mut(id) else { return };
         let ask = std::mem::take(&mut tab.extra.ask);
         let current = tab.doc.lock().expect("the text lock").current.clone();

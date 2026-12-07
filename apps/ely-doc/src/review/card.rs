@@ -7,7 +7,8 @@ use ely_gpui_component::{
 };
 use ely_lok::Rect;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _, Styled as _, anchored, div,
+    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    Styled as _, anchored, div,
 };
 
 use super::{Review, nav};
@@ -27,7 +28,10 @@ pub(super) struct Card {
 impl Review {
     /// A click, move key or arrow may open it.
     pub(crate) fn arm_card(&mut self, cx: &Context<Self>) {
-        let caret = self.shown.as_ref().and_then(|shown| shown.view.read(cx).cursor());
+        let caret = self
+            .shown
+            .as_ref()
+            .and_then(|shown| shown.view.read(cx).cursor());
         self.card.armed = Some(caret);
     }
 
@@ -46,7 +50,10 @@ impl Review {
         let up = shown.view.read(cx).doc_point(up);
         let under = |(x, y): (i32, i32)| {
             let spot = (x, y, 0, 1);
-            self.changes.iter().find(|change| nav::holds(&change.ranges, spot)).map(|change| change.index)
+            self.changes
+                .iter()
+                .find(|change| nav::holds(&change.ranges, spot))
+                .map(|change| change.index)
         };
         // A drag across changes opens nothing.
         let Some(index) = under(down).filter(|&index| under(up) == Some(index)) else {
@@ -77,7 +84,11 @@ impl Review {
 
     /// An armed move opens it; leaving its change closes it.
     pub(super) fn follow_card(&mut self, caret: Option<Rect>, cx: &mut Context<Self>) {
-        let at = caret.and_then(|caret| self.changes.iter().find(|change| nav::holds(&change.ranges, caret)));
+        let at = caret.and_then(|caret| {
+            self.changes
+                .iter()
+                .find(|change| nav::holds(&change.ranges, caret))
+        });
         let at = at.map(|change| change.index);
         let was = self.card.open;
         match self.card.armed {
@@ -91,7 +102,14 @@ impl Review {
             None => {}
         }
         if self.card.open != was {
-            log::info!("doc: the change card {}", if self.card.open.is_some() { "opens" } else { "closes" });
+            log::info!(
+                "doc: the change card {}",
+                if self.card.open.is_some() {
+                    "opens"
+                } else {
+                    "closes"
+                }
+            );
             cx.notify();
         }
     }
@@ -147,7 +165,11 @@ impl Review {
             .shadow(theme.elevation(Elevation::Floating))
             .text_size(theme.text_size(TextSize::Sm))
             .child(nav::tip(change, cx))
-            .child(div().text_color(colors.fg_subtle).child(change.words.clone()))
+            .child(
+                div()
+                    .text_color(colors.fg_subtle)
+                    .child(change.words.clone()),
+            )
             .child(
                 div()
                     .flex()
@@ -161,7 +183,9 @@ impl Review {
 }
 
 /// Keys that move the caret without typing.
-const MOVES: [&str; 8] = ["left", "right", "up", "down", "home", "end", "pageup", "pagedown"];
+const MOVES: [&str; 8] = [
+    "left", "right", "up", "down", "home", "end", "pageup", "pagedown",
+];
 
 /// Watches the page's clicks and keys for the card.
 pub(crate) fn watch(review: &gpui::Entity<Review>, page: gpui::Div) -> gpui::Div {
@@ -186,8 +210,10 @@ pub(crate) fn watch(review: &gpui::Entity<Review>, page: gpui::Div) -> gpui::Div
             if event.button == gpui::MouseButton::Left {
                 clicks.update(cx, |review, cx| {
                     review.arm_card(cx);
-                    review.card.pressed =
-                        review.shown.as_ref().map(|shown| shown.view.read(cx).doc_point(event.position));
+                    review.card.pressed = review
+                        .shown
+                        .as_ref()
+                        .map(|shown| shown.view.read(cx).doc_point(event.position));
                 });
             }
         }

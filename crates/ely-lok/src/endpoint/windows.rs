@@ -9,23 +9,34 @@ use std::{
 };
 
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_INVALID_PARAMETER, ERROR_LOCK_VIOLATION, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE, GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree},
+    Foundation::{
+        CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, ERROR_INVALID_PARAMETER,
+        ERROR_LOCK_VIOLATION, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE,
+        GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
+    },
     Security::{
-        Authorization::{ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT},
-        GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+        Authorization::{
+            ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
+            GetSecurityInfo, SDDL_REVISION_1, SE_KERNEL_OBJECT,
+        },
+        GetTokenInformation, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+        SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
     },
     Storage::FileSystem::{
-        CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_READ_ATTRIBUTES, OPEN_EXISTING, PIPE_ACCESS_INBOUND,
-        PIPE_ACCESS_OUTBOUND, SECURITY_IDENTIFICATION, SECURITY_SQOS_PRESENT,
+        CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_READ_ATTRIBUTES, OPEN_EXISTING,
+        PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND, SECURITY_IDENTIFICATION, SECURITY_SQOS_PRESENT,
     },
     System::{
         Console::{GetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle},
         LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
         Pipes::{
-            ConnectNamedPipe, CreateNamedPipeW, PeekNamedPipe,
-            PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+            ConnectNamedPipe, CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS,
+            PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, PeekNamedPipe,
         },
-        Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess},
+        Threading::{
+            GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+            PROCESS_TERMINATE, TerminateProcess,
+        },
     },
 };
 
@@ -39,18 +50,32 @@ struct Shared {
 
 impl Shared {
     fn load() -> io::Result<Self> {
-        let module = unsafe { LoadLibraryExW(wide("ucrtbase.dll").as_ptr(), ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        let module = unsafe {
+            LoadLibraryExW(
+                wide("ucrtbase.dll").as_ptr(),
+                ptr::null_mut(),
+                LOAD_LIBRARY_SEARCH_SYSTEM32,
+            )
+        };
         if module.is_null() {
             return Err(io::Error::last_os_error());
         }
-        let find = |name: &std::ffi::CStr| unsafe { GetProcAddress(module, name.as_ptr().cast()) }.ok_or_else(io::Error::last_os_error);
+        let find = |name: &std::ffi::CStr| {
+            unsafe { GetProcAddress(module, name.as_ptr().cast()) }
+                .ok_or_else(io::Error::last_os_error)
+        };
         let (dup2, open) = (find(c"_dup2")?, find(c"_open_osfhandle")?);
         // Both have these C signatures in ucrtbase.
         type Dup2 = unsafe extern "C" fn(i32, i32) -> i32;
         type Open = unsafe extern "C" fn(isize, i32) -> i32;
-        let dup2 = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Dup2>(dup2) };
-        let open_osfhandle = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Open>(open) };
-        Ok(Self { dup2, open_osfhandle })
+        let dup2 =
+            unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Dup2>(dup2) };
+        let open_osfhandle =
+            unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Open>(open) };
+        Ok(Self {
+            dup2,
+            open_osfhandle,
+        })
     }
 }
 
@@ -71,7 +96,15 @@ fn user_sid(process: HANDLE) -> io::Result<String> {
     let mut size = 0u32;
     unsafe { GetTokenInformation(token, TokenUser, ptr::null_mut(), 0, &mut size) };
     let mut buffer = vec![0u64; (size as usize).div_ceil(8)];
-    let read = unsafe { GetTokenInformation(token, TokenUser, buffer.as_mut_ptr().cast(), size, &mut size) };
+    let read = unsafe {
+        GetTokenInformation(
+            token,
+            TokenUser,
+            buffer.as_mut_ptr().cast(),
+            size,
+            &mut size,
+        )
+    };
     let failed = io::Error::last_os_error();
     unsafe { CloseHandle(token) };
     if read == 0 {
@@ -86,7 +119,9 @@ fn sid_text(sid: PSID) -> io::Result<String> {
     if unsafe { ConvertSidToStringSidW(sid, &mut text) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let len = (0..).take_while(|&at| unsafe { *text.add(at) } != 0).count();
+    let len = (0..)
+        .take_while(|&at| unsafe { *text.add(at) } != 0)
+        .count();
     let sid = String::from_utf16_lossy(unsafe { std::slice::from_raw_parts(text, len) });
     unsafe { LocalFree(text.cast()) };
     Ok(sid)
@@ -111,7 +146,12 @@ impl Listener {
         // The owner is named: clients check it, not a pid.
         let rule = wide(&format!("O:{sid}D:P(A;;GA;;;{sid})"));
         let made = unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(rule.as_ptr(), SDDL_REVISION_1, &mut descriptor, ptr::null_mut())
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                rule.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor,
+                ptr::null_mut(),
+            )
         };
         if made == 0 {
             return Err(io::Error::last_os_error());
@@ -121,8 +161,19 @@ impl Listener {
             lpSecurityDescriptor: descriptor,
             bInheritHandle: 0,
         };
-        let pipes = create(&path(&sid, name, "in"), PIPE_ACCESS_INBOUND, &only_me, idle)
-            .and_then(|input| Ok((input, create(&path(&sid, name, "out"), PIPE_ACCESS_OUTBOUND, &only_me, idle)?)));
+        let pipes = create(&path(&sid, name, "in"), PIPE_ACCESS_INBOUND, &only_me, idle).and_then(
+            |input| {
+                Ok((
+                    input,
+                    create(
+                        &path(&sid, name, "out"),
+                        PIPE_ACCESS_OUTBOUND,
+                        &only_me,
+                        idle,
+                    )?,
+                ))
+            },
+        );
         unsafe { LocalFree(descriptor) };
         let (input, output) = pipes?;
         log::info!("lok-worker: listening on {}", path(&sid, name, "*"));
@@ -148,7 +199,18 @@ fn create(path: &str, access: u32, only_me: &SECURITY_ATTRIBUTES, idle: bool) ->
         true => (access, PIPE_UNLIMITED_INSTANCES),
         false => (access | FILE_FLAG_FIRST_PIPE_INSTANCE, 1),
     };
-    let handle = unsafe { CreateNamedPipeW(wide(path).as_ptr(), flags, mode, instances, 1 << 16, 1 << 16, 0, only_me) };
+    let handle = unsafe {
+        CreateNamedPipeW(
+            wide(path).as_ptr(),
+            flags,
+            mode,
+            instances,
+            1 << 16,
+            1 << 16,
+            0,
+            only_me,
+        )
+    };
     if handle == INVALID_HANDLE_VALUE {
         return Err(named(io::Error::last_os_error(), path));
     }
@@ -184,7 +246,18 @@ pub(crate) fn swap_stderr() -> io::Result<(io::PipeReader, File)> {
     use std::os::windows::io::IntoRawHandle;
     let this = unsafe { GetCurrentProcess() };
     let mut was: HANDLE = ptr::null_mut();
-    if unsafe { DuplicateHandle(this, GetStdHandle(STD_ERROR_HANDLE), this, &mut was, 0, 0, DUPLICATE_SAME_ACCESS) } == 0 {
+    if unsafe {
+        DuplicateHandle(
+            this,
+            GetStdHandle(STD_ERROR_HANDLE),
+            this,
+            &mut was,
+            0,
+            0,
+            DUPLICATE_SAME_ACCESS,
+        )
+    } == 0
+    {
         return Err(io::Error::last_os_error());
     }
     let was = unsafe { File::from_raw_handle(was) };
@@ -205,7 +278,11 @@ pub(crate) fn swap_stderr() -> io::Result<(io::PipeReader, File)> {
 /// The worker's pipes, refused unless this user owns them.
 pub(crate) fn connect(name: &str) -> io::Result<(Half, Half)> {
     let sid = user_sid(unsafe { GetCurrentProcess() })?;
-    let input = open(&path(&sid, name, "in"), GENERIC_WRITE | FILE_READ_ATTRIBUTES, &sid)?;
+    let input = open(
+        &path(&sid, name, "in"),
+        GENERIC_WRITE | FILE_READ_ATTRIBUTES,
+        &sid,
+    )?;
     let output = open(&path(&sid, name, "out"), GENERIC_READ, &sid)?;
     Ok((output, input))
 }
@@ -219,7 +296,13 @@ impl Peer {
     /// The pid it gave; held while connected, so never reused.
     pub(crate) fn of(pid: u32, pipe: &File) -> io::Result<Self> {
         // Windows names the pipe's first creator, not the speaker.
-        let handle = unsafe { OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+        let handle = unsafe {
+            OpenProcess(
+                PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
+                0,
+                pid,
+            )
+        };
         if handle.is_null() {
             let error = io::Error::last_os_error();
             // An exited pid opens as an invalid parameter.
@@ -234,9 +317,21 @@ impl Peer {
         if user != ours {
             return Err(refused(format!("engine {pid} runs as another user")));
         }
-        let peeked = unsafe { PeekNamedPipe(pipe.as_raw_handle() as HANDLE, ptr::null_mut(), 0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut()) };
+        let peeked = unsafe {
+            PeekNamedPipe(
+                pipe.as_raw_handle() as HANDLE,
+                ptr::null_mut(),
+                0,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        };
         if peeked == 0 {
-            return Err(io::Error::new(io::ErrorKind::ConnectionReset, format!("engine {pid} left: {}", io::Error::last_os_error())));
+            return Err(io::Error::new(
+                io::ErrorKind::ConnectionReset,
+                format!("engine {pid} left: {}", io::Error::last_os_error()),
+            ));
         }
         Ok(Self { process })
     }
@@ -252,12 +347,20 @@ impl Peer {
 
 /// Locks `path` for this process, without truncating it.
 pub(crate) fn hold(path: &Path) -> io::Result<File> {
-    let file = File::options().read(true).write(true).create(true).truncate(false).open(path).map_err(|error| at(error, path))?;
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .map_err(|error| at(error, path))?;
     // An empty file has no range to probe.
     if file.metadata().map_err(|error| at(error, path))?.len() == 0 {
         match (&file).write_all(&[0]) {
             Ok(()) => {}
-            Err(error) if error.raw_os_error() == Some(ERROR_LOCK_VIOLATION as i32) => return Err(busy()),
+            Err(error) if error.raw_os_error() == Some(ERROR_LOCK_VIOLATION as i32) => {
+                return Err(busy());
+            }
             Err(error) => return Err(at(error, path)),
         }
     }
@@ -283,7 +386,10 @@ pub(crate) fn held(path: &Path) -> io::Result<bool> {
 }
 
 fn busy() -> io::Error {
-    io::Error::new(io::ErrorKind::AlreadyExists, "another idle engine waits for this app")
+    io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "another idle engine waits for this app",
+    )
 }
 
 fn at(error: io::Error, path: &Path) -> io::Error {
@@ -299,12 +405,25 @@ pub(crate) fn hang_up(half: Half) -> io::Result<()> {
 fn open(path: &str, access: u32, sid: &str) -> io::Result<File> {
     // The server may identify us, never act as us.
     let flags = SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
-    let handle = unsafe { CreateFileW(wide(path).as_ptr(), access, 0, ptr::null(), OPEN_EXISTING, flags, ptr::null_mut()) };
+    let handle = unsafe {
+        CreateFileW(
+            wide(path).as_ptr(),
+            access,
+            0,
+            ptr::null(),
+            OPEN_EXISTING,
+            flags,
+            ptr::null_mut(),
+        )
+    };
     if handle == INVALID_HANDLE_VALUE {
         let error = io::Error::last_os_error();
         // Another app holds it; the caller asks the lock.
         if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) {
-            return Err(io::Error::new(io::ErrorKind::ResourceBusy, format!("{path} is taken: {error}")));
+            return Err(io::Error::new(
+                io::ErrorKind::ResourceBusy,
+                format!("{path} is taken: {error}"),
+            ));
         }
         return Err(named(error, path));
     }
@@ -318,9 +437,19 @@ fn open(path: &str, access: u32, sid: &str) -> io::Result<File> {
 
 /// The SID that owns the pipe.
 fn pipe_owner(handle: HANDLE) -> io::Result<String> {
-    let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) = (ptr::null_mut(), ptr::null_mut());
+    let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) =
+        (ptr::null_mut(), ptr::null_mut());
     let code = unsafe {
-        GetSecurityInfo(handle, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &mut owner, ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), &mut descriptor)
+        GetSecurityInfo(
+            handle,
+            SE_KERNEL_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            &mut owner,
+            ptr::null_mut(),
+            ptr::null_mut(),
+            ptr::null_mut(),
+            &mut descriptor,
+        )
     };
     if code != 0 {
         return Err(io::Error::from_raw_os_error(code as i32));
@@ -343,10 +472,18 @@ mod tests {
 
     /// Whether ucrtbase's `fd` is this process's stderr.
     fn kernel_fd_is_stderr(fd: i32) -> bool {
-        let module = unsafe { LoadLibraryExW(wide("ucrtbase.dll").as_ptr(), ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
-        let found = unsafe { GetProcAddress(module, c"_get_osfhandle".as_ptr().cast()) }.expect("_get_osfhandle");
+        let module = unsafe {
+            LoadLibraryExW(
+                wide("ucrtbase.dll").as_ptr(),
+                ptr::null_mut(),
+                LOAD_LIBRARY_SEARCH_SYSTEM32,
+            )
+        };
+        let found = unsafe { GetProcAddress(module, c"_get_osfhandle".as_ptr().cast()) }
+            .expect("_get_osfhandle");
         type Get = unsafe extern "C" fn(i32) -> isize;
-        let get = unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Get>(found) };
+        let get =
+            unsafe { std::mem::transmute::<unsafe extern "system" fn() -> isize, Get>(found) };
         unsafe { CompareObjectHandles(get(fd) as HANDLE, GetStdHandle(STD_ERROR_HANDLE)) != 0 }
     }
 
@@ -359,7 +496,11 @@ mod tests {
             .stderr(std::process::Stdio::piped())
             .output()
             .expect("child");
-        let said = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&run.stdout),
+            String::from_utf8_lossy(&run.stderr)
+        );
         assert!(run.status.success() && said.contains("1 passed"), "{said}");
     }
 
@@ -380,6 +521,9 @@ mod tests {
             return in_child("endpoint::windows::tests::the_kernels_stderr_takes_the_swap");
         }
         let _ends = swap_stderr().expect("swap");
-        assert!(kernel_fd_is_stderr(2), "ucrtbase's fd 2 is not the new stderr");
+        assert!(
+            kernel_fd_is_stderr(2),
+            "ucrtbase's fd 2 is not the new stderr"
+        );
     }
 }

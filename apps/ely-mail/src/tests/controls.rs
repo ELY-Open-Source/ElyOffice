@@ -5,9 +5,7 @@ use std::{
 };
 
 use ely_mail_engine::{AccountId, LocalFolder, MailboxId, Role, Store};
-use gpui::{
-    Entity, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size,
-};
+use gpui::{Entity, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
 
 use super::{Keys, account, settle, window};
 use crate::{boxes::Open, mail::Mail, syncing::EVERY, view::imap_range};

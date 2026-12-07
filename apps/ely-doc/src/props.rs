@@ -7,13 +7,13 @@ mod builtin;
 #[cfg(test)]
 mod chinese;
 mod groups;
-pub(crate) mod levels;
 #[cfg(test)]
 mod indent_tests;
 #[cfg(test)]
-mod levels_tests;
-#[cfg(test)]
 mod layout_tests;
+pub(crate) mod levels;
+#[cfg(test)]
+mod levels_tests;
 mod object;
 mod page;
 mod pairs;
@@ -138,7 +138,9 @@ impl Props {
             None => Some("no font state".to_string()),
             Some(name) if name.is_empty() => Some("an empty font state".to_string()),
             Some(name) if name.as_ref() == ely_lok::MIXED => Some("a mixed font state".to_string()),
-            Some(name) if !self.fonts.contains(&name) => Some(format!("the font state {name:?}, not in the font list")),
+            Some(name) if !self.fonts.contains(&name) => {
+                Some(format!("the font state {name:?}, not in the font list"))
+            }
             Some(_) => None,
         };
         if shown != self.unlisted {
@@ -155,7 +157,9 @@ impl Props {
         ely_lok::read_off(
             &self.worker,
             doc,
-            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?),
+            |worker, doc| {
+                ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?)
+            },
             |props: &mut Props, read, cx| match read {
                 Ok(fonts) => {
                     props.fonts = fonts.into_iter().map(Into::into).collect();
@@ -187,15 +191,22 @@ impl Props {
             },
             move |props: &mut Props, read, cx| {
                 // Another tab shown since: its own read follows.
-                let Some(shown) = props.shown.as_mut().filter(|shown| shown.view.entity_id() == view) else {
+                let Some(shown) = props
+                    .shown
+                    .as_mut()
+                    .filter(|shown| shown.view.entity_id() == view)
+                else {
                     return;
                 };
                 match read {
                     Ok((paragraph, character, pages)) => {
-                        (shown.paragraph, shown.character, shown.pages) = (paragraph, character, pages);
+                        (shown.paragraph, shown.character, shown.pages) =
+                            (paragraph, character, pages);
                         cx.notify();
                     }
-                    Err(error) => cx.emit(LokError(format!("the style list is unreadable: {error}"))),
+                    Err(error) => {
+                        cx.emit(LokError(format!("the style list is unreadable: {error}")))
+                    }
                 }
             },
             cx,
@@ -308,7 +319,12 @@ impl Render for Props {
         };
         div()
             .size_full()
-            .child(ScrollArea::new("doc-props-scroll").vertical().size_full().child(grid))
+            .child(
+                ScrollArea::new("doc-props-scroll")
+                    .vertical()
+                    .size_full()
+                    .child(grid),
+            )
             .children(self.prompt(window, cx))
     }
 }

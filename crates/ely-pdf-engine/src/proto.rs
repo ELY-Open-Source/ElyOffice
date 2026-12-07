@@ -135,8 +135,13 @@ pub const SIDES: std::ops::RangeInclusive<f32> = 1.0..=15_000_000.0 * 72.0;
 pub fn page_box(one: [f32; 4]) -> io::Result<()> {
     let [x0, y0, x1, y1] = one;
     // Layout divides by and sums these.
-    if !one.iter().all(|value| value.is_finite()) || !SIDES.contains(&(x1 - x0)) || !SIDES.contains(&(y1 - y0)) {
-        return Err(io::Error::other(format!("a page box {one:?} outside the page sizes")));
+    if !one.iter().all(|value| value.is_finite())
+        || !SIDES.contains(&(x1 - x0))
+        || !SIDES.contains(&(y1 - y0))
+    {
+        return Err(io::Error::other(format!(
+            "a page box {one:?} outside the page sizes"
+        )));
     }
     Ok(())
 }
@@ -248,30 +253,57 @@ pub const ANY: u64 = u64::MAX;
 /// How a refusal for a changed document begins.
 pub const STALE: &str = "stale: ";
 /// Catalog keys the worker words its errors by.
-pub const WORDED: &[&str] = &["pdf.error.not_pdf", "pdf.error.password_changed", "pdf.error.repaired_password", "pdf.error.not_whole"];
+pub const WORDED: &[&str] = &[
+    "pdf.error.not_pdf",
+    "pdf.error.password_changed",
+    "pdf.error.repaired_password",
+    "pdf.error.not_whole",
+];
 
 #[cfg(test)]
 mod tests {
     fn reply(boxes: &[[f32; 4]]) -> Vec<u8> {
-        let pack = boxes.iter().flatten().fold(ely_ipc::Pack::new(), |pack, value| pack.u64(u64::from(value.to_bits())));
+        let pack = boxes
+            .iter()
+            .flatten()
+            .fold(ely_ipc::Pack::new(), |pack, value| {
+                pack.u64(u64::from(value.to_bits()))
+            });
         pack.bytes()
     }
 
     #[test]
     fn page_boxes_keep_to_the_page_sizes() {
         let letter = [0.0, 0.0, 612.0, 792.0];
-        assert_eq!(super::boxes(&reply(&[letter]), 1).expect("a page"), [letter]);
+        assert_eq!(
+            super::boxes(&reply(&[letter]), 1).expect("a page"),
+            [letter]
+        );
         let wide = [0.0, 0.0, f32::INFINITY, 792.0];
         let unread = [0.0, 0.0, f32::NAN, 792.0];
         let largest = [0.0, 0.0, *super::SIDES.end(), *super::SIDES.end()];
-        assert_eq!(super::boxes(&reply(&[largest]), 1).expect("the largest page"), [largest]);
+        assert_eq!(
+            super::boxes(&reply(&[largest]), 1).expect("the largest page"),
+            [largest]
+        );
         // Finite ends, an endless width; then finite and too large.
         let spread = [-f32::MAX, 0.0, f32::MAX, 792.0];
         let huge = [0.0, 0.0, 8.1e37, 8.1e37];
         let thin = [0.0, 0.0, 0.5, 792.0];
-        for bad in [wide, unread, spread, huge, thin, [0.0, 0.0, 0.0, 792.0], [0.0, 10.0, 612.0, 10.0]] {
+        for bad in [
+            wide,
+            unread,
+            spread,
+            huge,
+            thin,
+            [0.0, 0.0, 0.0, 792.0],
+            [0.0, 10.0, 612.0, 10.0],
+        ] {
             let said = super::boxes(&reply(&[letter, bad]), 2).expect_err("refused");
-            assert!(said.to_string().contains("outside the page sizes"), "{said}");
+            assert!(
+                said.to_string().contains("outside the page sizes"),
+                "{said}"
+            );
         }
     }
 }

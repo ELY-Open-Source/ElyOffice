@@ -25,15 +25,21 @@ pub fn move_to_display(window: &Window, display: DisplayId, cx: &App) -> Task<()
     };
     let (window, monitor) = (handle.hwnd.get(), u64::from(display) as usize);
     // Moving sends messages that gpui takes outside updates.
-    cx.foreground_executor().spawn(async move { win32::place(window as _, monitor as _) })
+    cx.foreground_executor()
+        .spawn(async move { win32::place(window as _, monitor as _) })
 }
 
 #[cfg(windows)]
 mod win32 {
     use windows_sys::Win32::{
         Foundation::{HWND, RECT},
-        Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
-        UI::WindowsAndMessaging::{GetWindowRect, IsZoomed, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow},
+        Graphics::Gdi::{
+            GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+        },
+        UI::WindowsAndMessaging::{
+            GetWindowRect, IsZoomed, SW_MAXIMIZE, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER,
+            SetWindowPos, ShowWindow,
+        },
     };
 
     /// Centres the window there; a maximized one stays so.
@@ -43,7 +49,10 @@ mod win32 {
             if MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == monitor {
                 return;
             }
-            let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..std::mem::zeroed() };
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..std::mem::zeroed()
+            };
             if GetMonitorInfoW(monitor, &mut info) == 0 {
                 return log::error!("screen: the target screen is gone");
             }
@@ -60,8 +69,20 @@ mod win32 {
             let height = (rect.bottom - rect.top).min(work.bottom - work.top);
             let x = work.left + (work.right - work.left - width) / 2;
             let y = work.top + (work.bottom - work.top - height) / 2;
-            if SetWindowPos(window, std::ptr::null_mut(), x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE) == 0 {
-                log::error!("screen: the window did not move: {}", std::io::Error::last_os_error());
+            if SetWindowPos(
+                window,
+                std::ptr::null_mut(),
+                x,
+                y,
+                width,
+                height,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            ) == 0
+            {
+                log::error!(
+                    "screen: the window did not move: {}",
+                    std::io::Error::last_os_error()
+                );
             }
             if maximized {
                 ShowWindow(window, SW_MAXIMIZE);

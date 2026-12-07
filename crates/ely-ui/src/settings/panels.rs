@@ -27,16 +27,29 @@ impl Global for Panels {}
 /// Reads `app`'s widths; a bad entry is reported, not guessed.
 pub(super) fn install(app: AppId, cx: &mut App) {
     let store = Store::app(app);
-    let read = store.as_ref().map_err(|error| io::Error::new(error.kind(), error.to_string())).and_then(|store| {
-        let fields = store.read()?;
-        parse(fields.get(KEY))
-    });
+    let read = store
+        .as_ref()
+        .map_err(|error| io::Error::new(error.kind(), error.to_string()))
+        .and_then(|store| {
+            let fields = store.read()?;
+            parse(fields.get(KEY))
+        });
     let ((left, right), hidden, split) = read.unwrap_or_else(|error| {
         log::error!("settings: panels unreadable: {error}");
-        cx.global_mut::<super::Current>().app_error.insert(super::PANELS, error.to_string().into());
+        cx.global_mut::<super::Current>()
+            .app_error
+            .insert(super::PANELS, error.to_string().into());
         ((None, None), (false, false), None)
     });
-    cx.set_global(Panels { store: store.ok(), left, right, hidden, split, moves: 0, saved: 0 });
+    cx.set_global(Panels {
+        store: store.ok(),
+        left,
+        right,
+        hidden,
+        split,
+        moves: 0,
+        saved: 0,
+    });
     bind(cx);
     // Quitting right after a drag still keeps the width.
     cx.on_app_quit(|cx| {
@@ -50,7 +63,12 @@ type Widths = (Option<Pixels>, Option<Pixels>);
 
 /// Absent or null is default; else a positive width.
 fn parse(saved: Option<&Value>) -> io::Result<(Widths, (bool, bool), Option<f32>)> {
-    let invalid = |why: String| io::Error::new(io::ErrorKind::InvalidData, format!("settings: panels {why}"));
+    let invalid = |why: String| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("settings: panels {why}"),
+        )
+    };
     let fields = match saved {
         None | Some(Value::Null) => return Ok(((None, None), (false, false), None)),
         Some(Value::Object(fields)) => fields,
@@ -70,16 +88,30 @@ fn parse(saved: Option<&Value>) -> io::Result<(Widths, (bool, bool), Option<f32>
     };
     let split = match fields.get("split") {
         None | Some(Value::Null) => None,
-        Some(Value::Number(n)) if n.as_f64().is_some_and(|n| n > 0.0 && n < 1.0) => n.as_f64().map(|n| n as f32),
+        Some(Value::Number(n)) if n.as_f64().is_some_and(|n| n > 0.0 && n < 1.0) => {
+            n.as_f64().map(|n| n as f32)
+        }
         Some(other) => return Err(invalid(format!("split cannot be {other}"))),
     };
-    Ok(((width("left")?, width("right")?), (hidden("left_hidden")?, hidden("right_hidden")?), split))
+    Ok((
+        (width("left")?, width("right")?),
+        (hidden("left_hidden")?, hidden("right_hidden")?),
+        split,
+    ))
 }
 
 /// Defaults in force, nothing kept: for tests.
 #[cfg(any(test, feature = "test-support"))]
 pub(super) fn install_defaults(cx: &mut App) {
-    cx.set_global(Panels { store: None, left: None, right: None, hidden: (false, false), split: None, moves: 0, saved: 0 });
+    cx.set_global(Panels {
+        store: None,
+        left: None,
+        right: None,
+        hidden: (false, false),
+        split: None,
+        moves: 0,
+        saved: 0,
+    });
     bind(cx);
 }
 
@@ -103,7 +135,11 @@ pub fn show(left: bool, shown: bool, cx: &mut App) {
         return;
     }
     *side = !shown;
-    log::info!("settings: {} panel {}", if left { "left" } else { "right" }, if shown { "shown" } else { "folded" });
+    log::info!(
+        "settings: {} panel {}",
+        if left { "left" } else { "right" },
+        if shown { "shown" } else { "folded" }
+    );
     changed(cx);
     cx.refresh_windows();
 }
@@ -117,7 +153,11 @@ pub(crate) fn width(left: bool, cx: &App) -> Option<Pixels> {
 /// Takes a dragged width; saved once dragging rests.
 pub(crate) fn set_width(left: bool, width: Pixels, cx: &mut App) {
     let panels = cx.global_mut::<Panels>();
-    *(if left { &mut panels.left } else { &mut panels.right }) = Some(width);
+    *(if left {
+        &mut panels.left
+    } else {
+        &mut panels.right
+    }) = Some(width);
     changed(cx);
 }
 
@@ -139,10 +179,15 @@ fn changed(cx: &mut App) {
     let moves = panels.moves;
     cx.spawn(async move |cx: &mut AsyncApp| {
         cx.background_executor().timer(SETTLE).await;
-        let Some((store, saved)) = cx.update(|cx| pending(cx).filter(|_| cx.global::<Panels>().moves == moves)) else {
+        let Some((store, saved)) =
+            cx.update(|cx| pending(cx).filter(|_| cx.global::<Panels>().moves == moves))
+        else {
             return;
         };
-        let written = cx.background_executor().spawn(async move { store.set(KEY, saved) }).await;
+        let written = cx
+            .background_executor()
+            .spawn(async move { store.set(KEY, saved) })
+            .await;
         cx.update(|cx| settled(moves, written, cx));
     })
     .detach();
@@ -151,11 +196,17 @@ fn changed(cx: &mut App) {
 /// What to write while the last drag is unkept.
 fn pending(cx: &App) -> Option<(Store, Value)> {
     let panels = cx.global::<Panels>();
-    let store = panels.store.clone().filter(|_| panels.moves != panels.saved)?;
+    let store = panels
+        .store
+        .clone()
+        .filter(|_| panels.moves != panels.saved)?;
     let n = |w: Option<Pixels>| w.map(|w| f64::from(f32::from(w)));
     let (left_hidden, right_hidden) = panels.hidden;
     let split = panels.split.map(f64::from);
-    Some((store, json!({ "left": n(panels.left), "right": n(panels.right), "left_hidden": left_hidden, "right_hidden": right_hidden, "split": split })))
+    Some((
+        store,
+        json!({ "left": n(panels.left), "right": n(panels.right), "left_hidden": left_hidden, "right_hidden": right_hidden, "split": split }),
+    ))
 }
 
 /// Records a write; failures show and retry later.
@@ -199,7 +250,10 @@ mod tests {
         cx.executor().advance_clock(super::SETTLE);
         cx.run_until_parked();
         let kept = store.read().unwrap();
-        assert_eq!(super::parse(kept.get(super::KEY)).unwrap(), ((None, None), (true, false), None));
+        assert_eq!(
+            super::parse(kept.get(super::KEY)).unwrap(),
+            ((None, None), (true, false), None)
+        );
     }
 
     #[gpui::test]
@@ -215,16 +269,35 @@ mod tests {
         cx.executor().advance_clock(super::SETTLE);
         cx.run_until_parked();
         let kept = store.read().unwrap();
-        assert_eq!(super::parse(kept.get(super::KEY)).unwrap(), ((None, None), (false, false), Some(0.25)));
+        assert_eq!(
+            super::parse(kept.get(super::KEY)).unwrap(),
+            ((None, None), (false, false), Some(0.25))
+        );
     }
 
     #[test]
     fn widths_and_folds_read_strictly() {
-        assert_eq!(super::parse(None).unwrap(), ((None, None), (false, false), None));
-        assert_eq!(super::parse(Some(&json!({"left": 300, "right": null}))).unwrap(), ((Some(px(300.0)), None), (false, false), None));
+        assert_eq!(
+            super::parse(None).unwrap(),
+            ((None, None), (false, false), None)
+        );
+        assert_eq!(
+            super::parse(Some(&json!({"left": 300, "right": null}))).unwrap(),
+            ((Some(px(300.0)), None), (false, false), None)
+        );
         let folded = json!({"left": null, "right": null, "left_hidden": true, "right_hidden": false, "split": 0.4});
-        assert_eq!(super::parse(Some(&folded)).unwrap(), ((None, None), (true, false), Some(0.4)));
-        let bad = [json!({"left": "broken", "right": 320}), json!({"left": -4}), json!([1]), json!({"left_hidden": 1}), json!({"split": 1}), json!({"split": "half"})];
+        assert_eq!(
+            super::parse(Some(&folded)).unwrap(),
+            ((None, None), (true, false), Some(0.4))
+        );
+        let bad = [
+            json!({"left": "broken", "right": 320}),
+            json!({"left": -4}),
+            json!([1]),
+            json!({"left_hidden": 1}),
+            json!({"split": 1}),
+            json!({"split": "half"}),
+        ];
         for bad in bad {
             assert!(super::parse(Some(&bad)).is_err(), "{bad}");
         }

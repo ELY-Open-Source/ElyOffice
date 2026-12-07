@@ -51,7 +51,10 @@ pub struct Deck {
     /// Reads that end in a dialog; only the last opens.
     pub dialog_asked: u64,
     /// Dialog kind and tab last seen; a change ends asks.
-    pub dialog_seen: (Option<std::mem::Discriminant<crate::dialog::Dialog>>, Option<u64>),
+    pub dialog_seen: (
+        Option<std::mem::Discriminant<crate::dialog::Dialog>>,
+        Option<u64>,
+    ),
     pub active_remark: Option<SharedString>,
     pub remarks_pane: Entity<crate::remarks::Pane>,
     /// What the menus last showed: grid, guides, comments; undo, redo.
@@ -80,7 +83,11 @@ impl Host for Deck {
         &mut self.core
     }
 
-    fn tab_closed(&mut self, tab: &ely_office::Tab<Extra, ely_office::Lok>, cx: &mut Context<Self>) {
+    fn tab_closed(
+        &mut self,
+        tab: &ely_office::Tab<Extra, ely_office::Lok>,
+        cx: &mut Context<Self>,
+    ) {
         self.retire_tab(tab);
         self.sync_menus(cx);
     }
@@ -89,7 +96,12 @@ impl Host for Deck {
         self.read_kept(id, cx);
     }
 
-    fn finishing(&mut self, id: u64, format: &str, cx: &mut Context<Self>) -> Option<ely_office::Finish<Self>> {
+    fn finishing(
+        &mut self,
+        id: u64,
+        format: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<ely_office::Finish<Self>> {
         self.finish_save(id, format, cx)
     }
 
@@ -118,8 +130,12 @@ impl Host for Deck {
     /// Its dialogs, preview and show serve the active tab.
     fn asks_about(&self, id: u64) -> bool {
         let active = self.core.active() == Some(id);
-        let showing = (self.preview.is_some() || self.show.is_some() || self.show_starting) && active;
-        self.dialog.as_ref().is_some_and(|dialog| dialog.about(id, active)) || showing
+        let showing =
+            (self.preview.is_some() || self.show.is_some() || self.show_starting) && active;
+        self.dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.about(id, active))
+            || showing
     }
 
     fn read_at(&self, tab: u64, _: &gpui::App) -> Option<ely_lok::Doc> {
@@ -162,13 +178,19 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     let launched = ely_ui::launch_files(cx);
     deck.update(cx, |deck, cx| match launched.is_empty() {
         true => deck.new_blank(cx),
-        false => launched.into_iter().for_each(|path| deck.open_file(path, cx)),
+        false => launched
+            .into_iter()
+            .for_each(|path| deck.open_file(path, cx)),
     });
-    ely_ui::on_ask(cx, |ask, cx| ely_office::remote::route(ask, cx, Deck::answer_request));
+    ely_ui::on_ask(cx, |ask, cx| {
+        ely_office::remote::route(ask, cx, Deck::answer_request)
+    });
     // Files go to their window, else the one in front.
-    ely_ui::on_open(cx, |path, window, cx| match crate::window::front(window, cx) {
-        Some(front) => front.update(cx, |deck, cx| deck.open_file(path, cx)),
-        None => log::error!("show: a file came with no window open"),
+    ely_ui::on_open(cx, |path, window, cx| {
+        match crate::window::front(window, cx) {
+            Some(front) => front.update(cx, |deck, cx| deck.open_file(path, cx)),
+            None => log::error!("show: a file came with no window open"),
+        }
     });
     root
 }
@@ -243,16 +265,27 @@ impl Deck {
             return;
         };
         // Numbered commands need the objects read at the latest revision.
-        let behind = tab.extra.read_at.as_ref().is_some_and(|at| view.read(cx).read_at().newer_than(at));
+        let behind = tab
+            .extra
+            .read_at
+            .as_ref()
+            .is_some_and(|at| view.read(cx).read_at().newer_than(at));
         if tab.extra.reading || tab.extra.read == Some(seen) && !behind {
             return;
         }
         // Edits dirty their slides; leaving text edit, the read one.
         let mut edited = view.update(cx, |view, _| view.take_edited_parts());
-        if tab.extra.read.is_some_and(|(_, _, caret, _)| caret && !seen.2) {
+        if tab
+            .extra
+            .read
+            .is_some_and(|(_, _, caret, _)| caret && !seen.2)
+        {
             edited.insert(tab.extra.slides.current);
         }
-        for slide in edited.into_iter().filter_map(|part| tab.extra.slides.list.get(part)) {
+        for slide in edited
+            .into_iter()
+            .filter_map(|part| tab.extra.slides.list.get(part))
+        {
             tab.extra.stale.insert(slide.name.clone());
         }
         (tab.extra.reading, tab.extra.read) = (true, Some(seen));
@@ -294,7 +327,12 @@ impl Deck {
                 tab.extra.reading = false;
                 let view = tab.view.clone();
                 match read {
-                    Ok((((slides, ids), at), (design, objects, notes, remarks, (motion, media)), size, history)) => {
+                    Ok((
+                        ((slides, ids), at),
+                        (design, objects, notes, remarks, (motion, media)),
+                        size,
+                        history,
+                    )) => {
                         tab.extra.read_at = Some(at.clone());
                         log::info!("show: tab {id} has {} parts", slides.list.len());
                         // A queued turn or part outranks an earlier read.
@@ -317,7 +355,11 @@ impl Deck {
                         let global =
                             |design: &Design| (design.theme.clone(), design.masters.clone());
                         // Undo and redo may reach any slide.
-                        let undone = tab.extra.history.as_ref().is_some_and(|before| crate::extra::undid(before, &history));
+                        let undone = tab
+                            .extra
+                            .history
+                            .as_ref()
+                            .is_some_and(|before| crate::extra::undid(before, &history));
                         if undone {
                             log::info!("show: tab {id} undid or redid; repainting all");
                         }
@@ -337,8 +379,14 @@ impl Deck {
                         {
                             tab.extra.stale = tab.extra.thumbs.keys().cloned().collect();
                         }
-                        (tab.extra.slides, tab.extra.slide_ids, tab.extra.design) = (slides, ids, Some(design));
-                        let slide = ely_lok::Slide { part: tab.extra.slides.current, size: tab.extra.shown_size(), objects: objects.clone(), at };
+                        (tab.extra.slides, tab.extra.slide_ids, tab.extra.design) =
+                            (slides, ids, Some(design));
+                        let slide = ely_lok::Slide {
+                            part: tab.extra.slides.current,
+                            size: tab.extra.shown_size(),
+                            objects: objects.clone(),
+                            at,
+                        };
                         view.update(cx, |view, _| view.set_slide(Some(slide)));
                         tab.extra.objects = Some(objects);
                         (tab.extra.notes, tab.extra.remarks) = (Some(notes), remarks);
@@ -396,7 +444,12 @@ impl Deck {
         let on = shown.0;
         if self.snap_menus != Some(shown) {
             self.snap_menus = Some(shown);
-            ely_ui::set_document_menus(AppId::Show, &ely_ui::commands::FILE, crate::window::menus(on, shown.1, cx), cx);
+            ely_ui::set_document_menus(
+                AppId::Show,
+                &ely_ui::commands::FILE,
+                crate::window::menus(on, shown.1, cx),
+                cx,
+            );
         }
     }
 
@@ -450,14 +503,21 @@ impl Render for Deck {
         // Switching or closing decks changes Undo too.
         self.sync_menus(cx);
         let home = self.core.showing_home();
-        let title = self.active_tab().map_or_else(|| AppId::Show.name().into(), |tab| tab.name.clone());
+        let title = self
+            .active_tab()
+            .map_or_else(|| AppId::Show.name().into(), |tab| tab.name.clone());
         let shown = self.active_tab().is_some();
         let status = match home {
             true => StatusBar::new(),
             false => StatusBar::new()
                 .left(self.state_item("show-state", cx))
-                .when(shown, |status| status.right(crate::slideshow::present_button(cx)))
-                .when_some(crate::slideshow::screen::picker(cx).filter(|_| shown), |status, picker| status.right(picker))
+                .when(shown, |status| {
+                    status.right(crate::slideshow::present_button(cx))
+                })
+                .when_some(
+                    crate::slideshow::screen::picker(cx).filter(|_| shown),
+                    |status, picker| status.right(picker),
+                )
                 .when_some(self.zoom_control(cx), |status, zoom| status.right(zoom)),
         };
         let shell = Shell::new(title, &self.core.focus)
@@ -487,7 +547,8 @@ impl Render for Deck {
             .children(self.dialog_element(cx))
             .children(self.context_menu(cx))
             .children(self.tab_menu(cx));
-        let root = crate::slideshow::bind(crate::insert::bind(crate::slides::bind(root, cx), cx), cx);
+        let root =
+            crate::slideshow::bind(crate::insert::bind(crate::slides::bind(root, cx), cx), cx);
         Self::bind_undo(Self::bind_zoom(root, cx), cx)
     }
 }

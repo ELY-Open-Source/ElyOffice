@@ -3,7 +3,10 @@
 use ely_platform::AppId;
 use gpui::TestAppContext;
 
-use super::{Keys, settle, window, writing::{NOTE, seeded}};
+use super::{
+    Keys, settle, window,
+    writing::{NOTE, seeded},
+};
 
 /// Unshipped: its saved window place is no one's.
 const APP: AppId = AppId::Agent;
@@ -19,7 +22,13 @@ fn a_quit_from_the_tray_opens_the_window_to_ask() {
     // A reopened main window needs the theme.
     cx.update(|_, app| ely_ui::install_theme(app));
     let tray = cx.update(|_, app| {
-        ely_ui::tray::keep(APP, PNG, "envelope", move |window, cx| crate::mail::attach(APP, &kept, true, window, cx), app)
+        ely_ui::tray::keep(
+            APP,
+            PNG,
+            "envelope",
+            move |window, cx| crate::mail::attach(APP, &kept, true, window, cx),
+            app,
+        )
     });
     if let Err(error) = tray {
         return eprintln!("SKIP: no tray host: {error:#}");

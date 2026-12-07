@@ -10,7 +10,13 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("mail.search.body", "Nội dung"),
     ("mail.search.files", "Tên tệp đính kèm"),
     ("mail.search.any_time", "Mọi ngày"),
-    ("mail.search.local", "Đã tìm trong thư lưu trên máy tính này, ở mọi tài khoản."),
-    ("mail.search.headers", "Đã tìm trong thư lưu trên máy tính này, ở mọi tài khoản. {count} thư chỉ có phần đầu ở đây, nên nội dung của chúng chưa được tìm."),
+    (
+        "mail.search.local",
+        "Đã tìm trong thư lưu trên máy tính này, ở mọi tài khoản.",
+    ),
+    (
+        "mail.search.headers",
+        "Đã tìm trong thư lưu trên máy tính này, ở mọi tài khoản. {count} thư chỉ có phần đầu ở đây, nên nội dung của chúng chưa được tìm.",
+    ),
     ("mail.search.none", "Không có thư nào khớp"),
 ];

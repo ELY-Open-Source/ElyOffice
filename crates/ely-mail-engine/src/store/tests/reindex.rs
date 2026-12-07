@@ -19,7 +19,13 @@ fn at_v11(dir: &std::path::Path, body: &[u8]) -> MessageId {
     let [inbox] = super::old_folders(&store, id, &[("INBOX", Some(Role::Inbox))])
         .try_into()
         .unwrap();
-    store.conn.execute("UPDATE mailboxes SET uidvalidity = 1 WHERE id = ?1", [inbox.0]).unwrap();
+    store
+        .conn
+        .execute(
+            "UPDATE mailboxes SET uidvalidity = 1 WHERE id = ?1",
+            [inbox.0],
+        )
+        .unwrap();
     let key = Key::Imap {
         uidvalidity: 1,
         uid: 1,

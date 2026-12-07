@@ -11,17 +11,34 @@ fn a_size_change_a_same_size_and_a_refusal_land_apart() {
         return;
     }
     let (_dir, mut worker, doc) = open_deck();
-    worker.run(&doc, "slide.size", &["25400", "19050", "true"]).expect("resizes");
+    worker
+        .run(&doc, "slide.size", &["25400", "19050", "true"])
+        .expect("resizes");
     let before = steps(&mut worker, &doc);
-    let same = worker.run(&doc, "slide.width", &["25400", "true"]).expect_err("no change");
-    assert!(crate::is_nothing(&same), "the same width changes nothing: {same}");
+    let same = worker
+        .run(&doc, "slide.width", &["25400", "true"])
+        .expect_err("no change");
+    assert!(
+        crate::is_nothing(&same),
+        "the same width changes nothing: {same}"
+    );
     assert_eq!(steps(&mut worker, &doc), before, "no undo step");
-    worker.run(&doc, "slide.height", &["15750", "true"]).expect("a new height");
+    worker
+        .run(&doc, "slide.height", &["15750", "true"])
+        .expect("a new height");
     assert_eq!(steps(&mut worker, &doc), before + 1, "one undo step");
-    assert!(worker.run(&doc, "slide.width", &["999", "true"]).is_err(), "under 1 cm");
+    assert!(
+        worker.run(&doc, "slide.width", &["999", "true"]).is_err(),
+        "under 1 cm"
+    );
     let (_sheet_dir, mut sheets, book) = open_sheet();
-    let refused = sheets.run(&book, "slide.width", &["30000", "true"]).expect_err("no slides");
-    assert!(!crate::is_nothing(&refused), "a refusal stays an error: {refused}");
+    let refused = sheets
+        .run(&book, "slide.width", &["30000", "true"])
+        .expect_err("no slides");
+    assert!(
+        !crate::is_nothing(&refused),
+        "a refusal stays an error: {refused}"
+    );
 }
 
 /// Two slides on masters of different heights.
@@ -71,19 +88,36 @@ fn a_width_keeps_each_slides_own_height() {
     let before = heights(&mut worker, &doc);
     assert_ne!(before[0], before[1], "the slides differ in height");
     let steps_before = steps(&mut worker, &doc);
-    worker.run(&doc, "slide.width", &["30000", "true"]).expect("a new width");
-    assert_eq!(heights(&mut worker, &doc), before, "each slide kept its height");
+    worker
+        .run(&doc, "slide.width", &["30000", "true"])
+        .expect("a new width");
+    assert_eq!(
+        heights(&mut worker, &doc),
+        before,
+        "each slide kept its height"
+    );
     assert_eq!(steps(&mut worker, &doc), steps_before + 1, "one undo step");
     // Redo writes what the step recorded, margins too.
     worker.run(&doc, "edit.undo", &[]).expect("undoes");
     worker.run(&doc, "edit.redo", &[]).expect("redoes");
-    assert_eq!(heights(&mut worker, &doc), before, "each slide kept its height again");
+    assert_eq!(
+        heights(&mut worker, &doc),
+        before,
+        "each slide kept its height again"
+    );
     let out = dir.path().join("kept.fodp");
-    doc.save_as(&mut worker, &crate::file_url(&out), "fodp").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&out), "fodp")
+        .expect("saves");
     let text = std::fs::read_to_string(&out).expect("reads");
-    assert_eq!(text.matches("fo:margin-left=\"2cm\"").count(), 2, "both layouts keep their margins");
+    assert_eq!(
+        text.matches("fo:margin-left=\"2cm\"").count(),
+        2,
+        "both layouts keep their margins"
+    );
     assert!(!text.contains("margin-left=\"-"), "no margin went negative");
-    let again = worker.run(&doc, "slide.width", &["30000", "true"]).expect_err("every slide has it");
+    let again = worker
+        .run(&doc, "slide.width", &["30000", "true"])
+        .expect_err("every slide has it");
     assert!(crate::is_nothing(&again), "{again}");
 }
 
@@ -93,13 +127,26 @@ fn a_batch_runs_past_a_command_with_nothing_to_change() {
         return;
     }
     let (_dir, mut worker, doc) = open_deck();
-    worker.run(&doc, "slide.size", &["25400", "19050", "true"]).expect("resizes");
+    worker
+        .run(&doc, "slide.size", &["25400", "19050", "true"])
+        .expect("resizes");
     let before = steps(&mut worker, &doc);
-    let batch: [(&str, &[&str]); 3] = [("slide.width", &["30000", "true"]), ("slide.width", &["30000", "true"]), ("slide.height", &["15750", "true"])];
-    worker.run_all(&doc, &batch).expect("the batch changed something");
+    let batch: [(&str, &[&str]); 3] = [
+        ("slide.width", &["30000", "true"]),
+        ("slide.width", &["30000", "true"]),
+        ("slide.height", &["15750", "true"]),
+    ];
+    worker
+        .run_all(&doc, &batch)
+        .expect("the batch changed something");
     assert_eq!(steps(&mut worker, &doc), before + 2, "both changes ran");
-    let only: [(&str, &[&str]); 2] = [("edit.select_all", &[]), ("slide.height", &["15750", "true"])];
-    let nothing = worker.run_all(&doc, &only).expect_err("selecting changes nothing");
+    let only: [(&str, &[&str]); 2] = [
+        ("edit.select_all", &[]),
+        ("slide.height", &["15750", "true"]),
+    ];
+    let nothing = worker
+        .run_all(&doc, &only)
+        .expect_err("selecting changes nothing");
     assert!(crate::is_nothing(&nothing), "{nothing}");
 }
 
@@ -109,7 +156,9 @@ fn the_design_reads_the_page_size_as_stored() {
         return;
     }
     let (_dir, mut worker, doc) = open_deck();
-    worker.run(&doc, "slide.size", &["25404", "19050", "true"]).expect("resizes");
+    worker
+        .run(&doc, "slide.size", &["25404", "19050", "true"])
+        .expect("resizes");
     let json = worker.values(&doc, crate::show::DESIGN).expect("reads");
     let (w, h) = crate::show::design(&json).expect("parses").size;
     assert_eq!((w, h), (25404, 19050), "the page in 1/100 mm");

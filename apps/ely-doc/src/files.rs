@@ -97,7 +97,11 @@ fn page(paper: Paper) -> (&'static str, &'static str) {
     let region = ely_platform::locale::region();
     let letter = paper.letter(region.as_deref());
     log::info!("doc: new page {paper:?}, region {region:?}, letter {letter}");
-    if letter { ("8.5in", "11in") } else { ("21cm", "29.7cm") }
+    if letter {
+        ("8.5in", "11in")
+    } else {
+        ("21cm", "29.7cm")
+    }
 }
 
 /// XML-escapes template text.
@@ -119,7 +123,11 @@ impl Docs {
                     id: format!("doc-start-{key}").into(),
                     label: Docs::text(cx, &format!("doc.template.{key}"), &[]),
                     detail: Docs::text(cx, &format!("doc.template.{key}.about"), &[]),
-                    icon: if template == Template::Blank { IconName::FilePlus } else { IconName::FileText },
+                    icon: if template == Template::Blank {
+                        IconName::FilePlus
+                    } else {
+                        IconName::FileText
+                    },
                     primary: template == Template::Blank,
                     run: Box::new(move |_, cx| {
                         this.update(cx, |docs, cx| docs.new_from(template, cx)).ok();

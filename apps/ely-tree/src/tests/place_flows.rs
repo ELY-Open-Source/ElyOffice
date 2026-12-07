@@ -170,7 +170,10 @@ fn a_stopped_clone_leaves_no_folder() {
     cx.update(|_, app| tree.update(app, |tree, cx| tree.stop_clone(cx)));
     settle_within(cx, GRACE, |app| tree.read(app).cloning.is_none());
     assert!(!into.exists(), "Git removed the clone it began");
-    assert!(cx.update(|_, app| tree.read(app).ask.is_none()), "a stop is no failure");
+    assert!(
+        cx.update(|_, app| tree.read(app).ask.is_none()),
+        "a stop is no failure"
+    );
 }
 
 #[test]
@@ -183,7 +186,13 @@ fn a_clone_into_a_full_folder_says_so_in_chinese_and_spanish() {
     let (tree, cx) = window(&mut cx, dir.path());
     // The window's toasts live on its root.
     let shell = cx.update(|window, app| {
-        let shell = ely_ui::tool_root(ely_platform::AppId::Tree, tree.clone().into(), Vec::new(), window, app);
+        let shell = ely_ui::tool_root(
+            ely_platform::AppId::Tree,
+            tree.clone().into(),
+            Vec::new(),
+            window,
+            app,
+        );
         tree.update(app, |tree, _| tree.root = shell.downgrade());
         shell
     });
@@ -192,9 +201,15 @@ fn a_clone_into_a_full_folder_says_so_in_chinese_and_spanish() {
         let url = "https://example.invalid/none.git".to_string();
         cx.update(|_, app| tree.update(app, |tree, cx| tree.start_clone(url, into.clone(), cx)));
         let toasts = cx.update(|_, app| shell.read(app).toasts(app));
-        assert!(toasts.iter().any(|(text, _)| text.contains(said)), "{locale}: {toasts:?}");
+        assert!(
+            toasts.iter().any(|(text, _)| text.contains(said)),
+            "{locale}: {toasts:?}"
+        );
     }
-    assert!(cx.update(|_, app| tree.read(app).cloning.is_none()), "no clone began");
+    assert!(
+        cx.update(|_, app| tree.read(app).cloning.is_none()),
+        "no clone began"
+    );
 }
 
 #[test]
@@ -208,7 +223,13 @@ fn a_refused_clone_logs_its_key_never_its_folder_or_words() {
     let (tree, cx) = window(&mut cx, dir.path());
     // The window's toasts live on its root.
     let shell = cx.update(|window, app| {
-        let shell = ely_ui::tool_root(ely_platform::AppId::Tree, tree.clone().into(), Vec::new(), window, app);
+        let shell = ely_ui::tool_root(
+            ely_platform::AppId::Tree,
+            tree.clone().into(),
+            Vec::new(),
+            window,
+            app,
+        );
         tree.update(app, |tree, _| tree.root = shell.downgrade());
         shell
     });
@@ -216,10 +237,24 @@ fn a_refused_clone_logs_its_key_never_its_folder_or_words() {
     let url = "https://example.invalid/none.git".to_string();
     cx.update(|_, app| tree.update(app, |tree, cx| tree.start_clone(url, into.clone(), cx)));
     let toasts = cx.update(|_, app| shell.read(app).toasts(app));
-    assert!(toasts.iter().any(|(text, _)| text.contains("ZqxFolder42 不是空文件夹")), "{toasts:?}");
+    assert!(
+        toasts
+            .iter()
+            .any(|(text, _)| text.contains("ZqxFolder42 不是空文件夹")),
+        "{toasts:?}"
+    );
     let kept = ely_ui::logs::kept();
-    assert!(kept.iter().any(|line| line.ends_with("tree: tree.error.clone: tree.error.not_empty")), "{kept:?}");
-    assert!(!kept.iter().any(|line| line.contains("ZqxFolder42") || line.contains("不是空文件夹")), "{kept:?}");
+    assert!(
+        kept.iter()
+            .any(|line| line.ends_with("tree: tree.error.clone: tree.error.not_empty")),
+        "{kept:?}"
+    );
+    assert!(
+        !kept
+            .iter()
+            .any(|line| line.contains("ZqxFolder42") || line.contains("不是空文件夹")),
+        "{kept:?}"
+    );
 }
 
 #[test]
@@ -227,21 +262,45 @@ fn a_bare_repository_logs_its_key_never_its_path() {
     ely_ui::logs::keep();
     let dir = tempfile::tempdir().expect("a temp dir");
     let bare = dir.path().join("ZqxRecords42.git");
-    sh(dir.path(), &["init", "-q", "--bare", bare.to_str().expect("utf-8")]);
+    sh(
+        dir.path(),
+        &["init", "-q", "--bare", bare.to_str().expect("utf-8")],
+    );
     let mut cx = TestAppContext::single();
     let (tree, cx) = window(&mut cx, dir.path());
     // The window's toasts live on its root.
     let shell = cx.update(|window, app| {
-        let shell = ely_ui::tool_root(ely_platform::AppId::Tree, tree.clone().into(), Vec::new(), window, app);
+        let shell = ely_ui::tool_root(
+            ely_platform::AppId::Tree,
+            tree.clone().into(),
+            Vec::new(),
+            window,
+            app,
+        );
         tree.update(app, |tree, _| tree.root = shell.downgrade());
         shell
     });
     cx.update(|_, app| ely_ui::i18n::install_as("zh-CN", app));
     cx.update(|_, app| tree.update(app, |tree, cx| tree.open_path(bare.clone(), cx)));
-    settle(cx, |app| shell.read(app).toasts(app).iter().any(|(text, _)| text.contains("ZqxRecords42.git 是裸仓库")));
+    settle(cx, |app| {
+        shell
+            .read(app)
+            .toasts(app)
+            .iter()
+            .any(|(text, _)| text.contains("ZqxRecords42.git 是裸仓库"))
+    });
     let kept = ely_ui::logs::kept();
-    assert!(kept.iter().any(|line| line.ends_with("tree: a repository did not open: tree.error.bare")), "{kept:?}");
-    assert!(!kept.iter().any(|line| line.contains("ZqxRecords42") || line.contains("裸仓库")), "{kept:?}");
+    assert!(
+        kept.iter()
+            .any(|line| line.ends_with("tree: a repository did not open: tree.error.bare")),
+        "{kept:?}"
+    );
+    assert!(
+        !kept
+            .iter()
+            .any(|line| line.contains("ZqxRecords42") || line.contains("裸仓库")),
+        "{kept:?}"
+    );
 }
 
 #[test]
@@ -256,17 +315,29 @@ fn opening_in_a_missing_elymark_says_so_in_chinese_and_spanish() {
     let (tree, cx) = window(&mut cx, dir.path());
     // The window's toasts live on its root.
     let shell = cx.update(|window, app| {
-        let shell = ely_ui::tool_root(ely_platform::AppId::Tree, tree.clone().into(), Vec::new(), window, app);
+        let shell = ely_ui::tool_root(
+            ely_platform::AppId::Tree,
+            tree.clone().into(),
+            Vec::new(),
+            window,
+            app,
+        );
         tree.update(app, |tree, _| tree.root = shell.downgrade());
         shell
     });
     cx.update(|_, app| tree.update(app, |tree, cx| tree.open_path(root.clone(), cx)));
     settle(cx, |app| branch(tree.read(app)).is_some());
-    for (locale, said) in [("zh-CN", "ElyMark 没有安装"), ("es-ES", "ElyMark no está instalado")] {
+    for (locale, said) in [
+        ("zh-CN", "ElyMark 没有安装"),
+        ("es-ES", "ElyMark no está instalado"),
+    ] {
         cx.update(|_, app| ely_ui::i18n::install_as(locale, app));
         cx.update(|_, app| tree.update(app, |tree, cx| tree.open_in_mark("a.txt", cx)));
         let toasts = cx.update(|_, app| shell.read(app).toasts(app));
-        assert!(toasts.iter().any(|(text, _)| text.contains(said)), "{locale}: {toasts:?}");
+        assert!(
+            toasts.iter().any(|(text, _)| text.contains(said)),
+            "{locale}: {toasts:?}"
+        );
     }
 }
 
@@ -295,8 +366,13 @@ fn a_stop_that_fails_names_git_not_the_clone() {
     let (tree, cx) = window(&mut cx, dir.path());
     // The window's toasts live on its root.
     let shell = cx.update(|window, app| {
-        let shell =
-            ely_ui::tool_root(ely_platform::AppId::Tree, tree.clone().into(), Vec::new(), window, app);
+        let shell = ely_ui::tool_root(
+            ely_platform::AppId::Tree,
+            tree.clone().into(),
+            Vec::new(),
+            window,
+            app,
+        );
         tree.update(app, |tree, _| tree.root = shell.downgrade());
         shell
     });
@@ -309,21 +385,36 @@ fn a_stop_that_fails_names_git_not_the_clone() {
     let stop = crate::running::Stop::over(unstoppable());
     cx.update(|_, app| {
         tree.update(app, |tree, cx| {
-            let net = tree.opened_mut(id).and_then(|opened| opened.net.as_mut()).expect("a run");
+            let net = tree
+                .opened_mut(id)
+                .and_then(|opened| opened.net.as_mut())
+                .expect("a run");
             let real = std::mem::replace(&mut net.stop, stop.clone());
             tree.stop_remote(id, cx);
-            tree.opened_mut(id).and_then(|opened| opened.net.as_mut()).expect("a run").stop = real;
+            tree.opened_mut(id)
+                .and_then(|opened| opened.net.as_mut())
+                .expect("a run")
+                .stop = real;
         })
     });
-    let said = cx.update(|_, app| ely_ui::i18n::text(app, "tree.error.stop_remote", &[("error", "")]));
+    let said =
+        cx.update(|_, app| ely_ui::i18n::text(app, "tree.error.stop_remote", &[("error", "")]));
     let toasts = cx.update(|_, app| shell.read(app).toasts(app));
-    assert!(toasts.iter().any(|(text, _)| text.starts_with(said.as_ref())), "{toasts:?}");
+    assert!(
+        toasts
+            .iter()
+            .any(|(text, _)| text.starts_with(said.as_ref())),
+        "{toasts:?}"
+    );
     drop(held);
     settle(cx, |app| !running(&tree, app));
     // The fetch's own failure still shows; no stop is claimed.
     let stopped = cx.update(|_, app| ely_ui::i18n::text(app, "tree.net.stopped", &[]));
     let toasts = cx.update(|_, app| shell.read(app).toasts(app));
-    assert!(toasts.iter().all(|(text, _)| *text != stopped), "{toasts:?}");
+    assert!(
+        toasts.iter().all(|(text, _)| *text != stopped),
+        "{toasts:?}"
+    );
     assert!(
         cx.update(|_, app| matches!(tree.read(app).ask, Some(Ask::Failed { .. }))),
         "the fetch says why it failed"

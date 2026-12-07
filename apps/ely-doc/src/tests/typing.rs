@@ -43,16 +43,24 @@ fn case_rows_and_a_symbol_change_the_saved_text() {
     }
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_symbol(&InsertSymbol, window, cx);
-        assert!(matches!(docs.dialog, Some(Dialog::Symbols { .. })), "the menu opens the grid");
+        assert!(
+            matches!(docs.dialog, Some(Dialog::Symbols { .. })),
+            "the menu opens the grid"
+        );
         let over = crate::status::asked::front_of(docs, cx);
         docs.type_symbol('€', &over, cx);
         assert!(docs.dialog.is_none(), "a pick closes the grid");
     });
     settled(&cx, &docs);
     let path = dir.path().join("symbol.docx");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
     written(&cx, &path, None);
-    assert!(text_of(&mut cx, &docs, &path).contains('€'), "the symbol is in the file");
+    assert!(
+        text_of(&mut cx, &docs, &path).contains('€'),
+        "the symbol is in the file"
+    );
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_rectangle(&InsertRectangle, window, cx);
         docs.on_ellipse(&InsertEllipse, window, cx);
@@ -61,7 +69,9 @@ fn case_rows_and_a_symbol_change_the_saved_text() {
     });
     settled(&cx, &docs);
     let path = dir.path().join("objects.odt");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
     written(&cx, &path, None);
     let flat = text_of(&mut cx, &docs, &path);
     for kind in ["rectangle", "ellipse", "isosceles-triangle"] {
@@ -81,10 +91,19 @@ fn a_symbol_without_a_document_says_so() {
     };
     let root = rooted(&mut cx, &docs);
     let said = cx.update(|app| Docs::text(app, "command.blocked.no_document", &[]));
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_symbol(&InsertSymbol, window, cx));
-    assert!(cx.update(|app| docs.read(app).dialog.is_none()), "no grid opens");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_symbol(&InsertSymbol, window, cx)
+    });
+    assert!(
+        cx.update(|app| docs.read(app).dialog.is_none()),
+        "no grid opens"
+    );
     let toasts = cx.update(|app| root.read(app).toasts(app));
-    assert_eq!(toasts.iter().filter(|(text, _)| *text == said).count(), 1, "{toasts:?}");
+    assert_eq!(
+        toasts.iter().filter(|(text, _)| *text == said).count(),
+        1,
+        "{toasts:?}"
+    );
 }
 
 #[test]
@@ -106,17 +125,32 @@ fn a_paragraph_takes_shading() {
         });
         settled(cx, &docs);
         let path = dir.path().join(format!("{name}.odt"));
-        with_window(cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+        with_window(cx, &docs, |docs, window, cx| {
+            docs.write_as(id, path.clone(), None, window, cx)
+        });
         written(cx, &path, None);
         text_of(cx, &docs, &path)
     };
     let red = flat(&mut cx, "red", "16711680");
     let carry = |xml: &str, tag: &str, mark: &str| {
-        xml.split(tag).skip(1).any(|it| it.split('>').next().is_some_and(|props| props.contains(mark)))
+        xml.split(tag).skip(1).any(|it| {
+            it.split('>')
+                .next()
+                .is_some_and(|props| props.contains(mark))
+        })
     };
-    assert!(carry(&red, "<style:paragraph-properties", "#ff0000"), "the paragraph is shaded");
-    assert!(!carry(&red, "<style:text-properties", "background-color"), "no letters are highlighted");
-    assert!(!flat(&mut cx, "none", "-1").contains("#ff0000"), "the shading is gone");
+    assert!(
+        carry(&red, "<style:paragraph-properties", "#ff0000"),
+        "the paragraph is shaded"
+    );
+    assert!(
+        !carry(&red, "<style:text-properties", "background-color"),
+        "no letters are highlighted"
+    );
+    assert!(
+        !flat(&mut cx, "none", "-1").contains("#ff0000"),
+        "the shading is gone"
+    );
 }
 
 #[test]
@@ -132,17 +166,35 @@ fn a_watermark_goes_into_the_page_and_comes_out() {
     let saved = |cx: &mut TestAppContext, name: &str| {
         settled(cx, &docs);
         let path = dir.path().join(format!("{name}.odt"));
-        with_window(cx, &docs, |docs, window, cx| docs.write_as(id, path.clone(), None, window, cx));
+        with_window(cx, &docs, |docs, window, cx| {
+            docs.write_as(id, path.clone(), None, window, cx)
+        });
         written(cx, &path, None);
         text_of(cx, &docs, &path)
     };
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.ask(Ask::Watermark, "", window, cx);
-        docs.answer(&Ask::Watermark, "DRAFT", &crate::status::asked::front_of(docs, cx), cx)
+        docs.answer(
+            &Ask::Watermark,
+            "DRAFT",
+            &crate::status::asked::front_of(docs, cx),
+            cx,
+        )
     });
     let marked = saved(&mut cx, "marked");
-    assert!(marked.contains("PowerPlusWaterMarkObject") && marked.contains("DRAFT"), "the mark");
-    assert!(marked.contains("draw:fill-color=\"#c0c0c0\""), "the mark is silver");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_remove_watermark(&RemoveWatermark, window, cx));
-    assert!(!saved(&mut cx, "clean").contains("PowerPlusWaterMarkObject"), "the mark is gone");
+    assert!(
+        marked.contains("PowerPlusWaterMarkObject") && marked.contains("DRAFT"),
+        "the mark"
+    );
+    assert!(
+        marked.contains("draw:fill-color=\"#c0c0c0\""),
+        "the mark is silver"
+    );
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_remove_watermark(&RemoveWatermark, window, cx)
+    });
+    assert!(
+        !saved(&mut cx, "clean").contains("PowerPlusWaterMarkObject"),
+        "the mark is gone"
+    );
 }

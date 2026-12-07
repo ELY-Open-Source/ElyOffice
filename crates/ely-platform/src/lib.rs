@@ -25,7 +25,7 @@ pub mod update;
 pub mod user;
 
 pub use app_id::AppId;
-pub use dirs::{data_dir, omarchy_current_dir, root};
-pub use settings::private_file;
 #[cfg(any(test, feature = "test-support"))]
 pub use dirs::test_root;
+pub use dirs::{data_dir, omarchy_current_dir, root};
+pub use settings::private_file;

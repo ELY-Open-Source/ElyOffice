@@ -30,7 +30,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("settings.theme.graphite", "Grafito"),
     ("settings.theme.indigo", "Índigo"),
     ("settings.omarchy", "Seguir Omarchy"),
-    ("settings.scrollbars", "Mostrar siempre las barras de desplazamiento"),
+    (
+        "settings.scrollbars",
+        "Mostrar siempre las barras de desplazamiento",
+    ),
     ("settings.updates", "Buscar actualizaciones al iniciar"),
     ("settings.check", "Actualizaciones"),
     ("settings.check.now", "Buscar ahora"),
@@ -85,7 +88,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("settings.zoom.auto", "Automática"),
     ("settings.paper", "Papel predeterminado"),
-    ("settings.paper.hint", "Los documentos nuevos empiezan con él"),
+    (
+        "settings.paper.hint",
+        "Los documentos nuevos empiezan con él",
+    ),
     ("settings.paper.region", "Según la región del sistema"),
     ("settings.paper.a4", "A4"),
     ("settings.paper.letter", "Carta"),
@@ -179,9 +185,21 @@ pub(super) const ES: &[(&str, &str)] = &[
         "settings.app_unreadable",
         "No se pueden leer los ajustes de esta aplicación; se usan los valores predeterminados: {error}",
     ),
-    ("settings.storage.inside", "{path} está dentro de la carpeta de datos"),
-    ("settings.storage.not_ely", "{path} contiene archivos que no son de Ely"),
+    (
+        "settings.storage.inside",
+        "{path} está dentro de la carpeta de datos",
+    ),
+    (
+        "settings.storage.not_ely",
+        "{path} contiene archivos que no son de Ely",
+    ),
     ("settings.git.not_git", "{path} no es Git; responde {said}"),
-    ("settings.git.old", "{version} en {path} es anterior a {least}"),
-    ("settings.git.failed", "{path} --version falló ({status}): {said}"),
+    (
+        "settings.git.old",
+        "{version} en {path} es anterior a {least}",
+    ),
+    (
+        "settings.git.failed",
+        "{path} --version falló ({status}): {said}",
+    ),
 ];

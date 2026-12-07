@@ -13,14 +13,21 @@ use ely_start::scene;
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
     Graphics::Gdi::{
-        BeginPaint, CreateFontW, CreateSolidBrush, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW,
-        EndPaint, FillRect, InvalidateRect, PAINTSTRUCT, SelectObject, SetBkMode, SetTextColor, TRANSPARENT, UpdateWindow,
+        BeginPaint, CreateFontW, CreateSolidBrush, DT_CENTER, DT_SINGLELINE, DT_VCENTER,
+        DeleteObject, DrawTextW, EndPaint, FillRect, InvalidateRect, PAINTSTRUCT, SelectObject,
+        SetBkMode, SetTextColor, TRANSPARENT, UpdateWindow,
     },
     System::{
         LibraryLoader::GetModuleHandleW,
         Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW},
     },
-    UI::{HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetProcessDpiAwarenessContext}, WindowsAndMessaging::*},
+    UI::{
+        HiDpi::{
+            DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem,
+            SetProcessDpiAwarenessContext,
+        },
+        WindowsAndMessaging::*,
+    },
 };
 
 /// The spawn returned.
@@ -76,19 +83,50 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 /// Splash until the app shows or exits; returns its exit.
-pub fn run(name: &str, icon: &Path, mut command: Command, began: Instant) -> io::Result<Option<ExitStatus>> {
+pub fn run(
+    name: &str,
+    icon: &Path,
+    mut command: Command,
+    began: Instant,
+) -> io::Result<Option<ExitStatus>> {
     // SAFETY: plain Win32 calls on this thread's own window.
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let scale = GetDpiForSystem() as i32;
         let side = (scene::ICON * scale as f32 / 96.0).round() as i32;
         let path = wide(&icon.to_string_lossy());
-        let handle = LoadImageW(std::ptr::null_mut(), path.as_ptr(), IMAGE_ICON, side, side, LR_LOADFROMFILE);
+        let handle = LoadImageW(
+            std::ptr::null_mut(),
+            path.as_ptr(),
+            IMAGE_ICON,
+            side,
+            side,
+            LR_LOADFROMFILE,
+        );
         if handle.is_null() {
-            return Err(io::Error::other(format!("no icon at {}: {}", icon.display(), io::Error::last_os_error())));
+            return Err(io::Error::other(format!(
+                "no icon at {}: {}",
+                icon.display(),
+                io::Error::last_os_error()
+            )));
         }
         let still = still();
-        let mut shown = Shown { name: wide(name), icon: handle, scale, dark: dark(), still, entered: still, began, leaving: None, spawner: None, child: None, failed: None, ended: None, outlasted: false, hidden: false };
+        let mut shown = Shown {
+            name: wide(name),
+            icon: handle,
+            scale,
+            dark: dark(),
+            still,
+            entered: still,
+            began,
+            leaving: None,
+            spawner: None,
+            child: None,
+            failed: None,
+            ended: None,
+            outlasted: false,
+            hidden: false,
+        };
         let module = GetModuleHandleW(std::ptr::null());
         let class = wide("ElySplash");
         let kind = WNDCLASSEXW {
@@ -154,21 +192,31 @@ pub fn run(name: &str, icon: &Path, mut command: Command, began: Instant) -> io:
 }
 
 fn joined(spawner: JoinHandle<io::Result<Child>>) -> io::Result<Child> {
-    spawner.join().map_err(|_| io::Error::other("the start thread panicked"))?
+    spawner
+        .join()
+        .map_err(|_| io::Error::other("the start thread panicked"))?
 }
 
 /// Windows' "animation effects" off: reduced motion.
 fn still() -> bool {
     let mut on = 1i32;
     // SAFETY: `on` holds the BOOL the call writes.
-    let read = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) };
+    let read =
+        unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) };
     read != 0 && on == 0
 }
 
 /// The whole window at `opacity`.
 fn fade(window: HWND, opacity: f32) {
     // SAFETY: a layered window of this thread.
-    unsafe { SetLayeredWindowAttributes(window, 0, (opacity.clamp(0.0, 1.0) * 255.0) as u8, LWA_ALPHA) };
+    unsafe {
+        SetLayeredWindowAttributes(
+            window,
+            0,
+            (opacity.clamp(0.0, 1.0) * 255.0) as u8,
+            LWA_ALPHA,
+        )
+    };
 }
 
 /// Windows' app mode: dark unless apps use light.
@@ -179,7 +227,15 @@ fn dark() -> bool {
     let mut size = size_of::<u32>() as u32;
     // SAFETY: `light` holds the DWORD the size names.
     let read = unsafe {
-        RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(), (&raw mut light).cast(), &mut size)
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            key.as_ptr(),
+            value.as_ptr(),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&raw mut light).cast(),
+            &mut size,
+        )
     };
     read == 0 && light == 0
 }
@@ -190,7 +246,12 @@ unsafe fn state<'a>(window: HWND) -> Option<&'a mut Shown> {
     unsafe { (GetWindowLongPtrW(window, GWLP_USERDATA) as *mut Shown).as_mut() }
 }
 
-unsafe extern "system" fn proc_(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+unsafe extern "system" fn proc_(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     // SAFETY: window thread; no borrow spans DestroyWindow.
     unsafe {
         match message {
@@ -206,7 +267,9 @@ unsafe extern "system" fn proc_(window: HWND, message: u32, wparam: WPARAM, lpar
                 0
             }
             SPAWNED => {
-                let failed = match state(window).and_then(|shown| shown.spawner.take().map(|spawner| (shown, joined(spawner)))) {
+                let failed = match state(window)
+                    .and_then(|shown| shown.spawner.take().map(|spawner| (shown, joined(spawner))))
+                {
                     Some((shown, Ok(child))) => {
                         shown.child = Some(child);
                         false
@@ -224,7 +287,9 @@ unsafe extern "system" fn proc_(window: HWND, message: u32, wparam: WPARAM, lpar
             }
             WM_CLOSE => {
                 match state(window) {
-                    Some(shown) if !shown.still && !shown.outlasted && shown.leaving.is_none() => shown.leaving = Some(Instant::now()),
+                    Some(shown) if !shown.still && !shown.outlasted && shown.leaving.is_none() => {
+                        shown.leaving = Some(Instant::now())
+                    }
                     _ => {
                         DestroyWindow(window);
                     }
@@ -322,7 +387,14 @@ unsafe fn tick(window: HWND, shown: &mut Shown) {
     // Past the entrance only the bar moves.
     let only = shown.entered.then(|| track(shown, &whole));
     // SAFETY: this thread's window; null repaints it all.
-    unsafe { InvalidateRect(window, only.as_ref().map_or(std::ptr::null(), |rect| rect as *const RECT), 0) };
+    unsafe {
+        InvalidateRect(
+            window,
+            only.as_ref()
+                .map_or(std::ptr::null(), |rect| rect as *const RECT),
+            0,
+        )
+    };
 }
 
 /// The bar's lane.
@@ -330,7 +402,12 @@ fn track(shown: &Shown, whole: &RECT) -> RECT {
     let (_, _, top) = shown.rows(whole.bottom);
     let width = shown.px(scene::TRACK);
     let left = (whole.right - width) / 2;
-    RECT { left, top, right: left + width, bottom: top + shown.px(scene::THICK).max(1) }
+    RECT {
+        left,
+        top,
+        right: left + width,
+        bottom: top + shown.px(scene::THICK).max(1),
+    }
 }
 
 /// Background, icon, name and bar.
@@ -359,14 +436,50 @@ unsafe fn paint(window: HWND, shown: &Shown) {
             let (_, scale) = scene::enter(ms, shown.still);
             let (side, size) = (shown.px(scene::ICON), shown.px(scene::ICON * scale));
             let (x, y) = ((whole.right - size) / 2, top + (side - size) / 2);
-            DrawIconEx(dc, x, y, shown.icon, size, size, 0, std::ptr::null_mut(), DI_NORMAL);
+            DrawIconEx(
+                dc,
+                x,
+                y,
+                shown.icon,
+                size,
+                size,
+                0,
+                std::ptr::null_mut(),
+                DI_NORMAL,
+            );
             let face = wide("Segoe UI Semibold");
-            let font = CreateFontW(-shown.px(scene::NAME), 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, face.as_ptr());
+            let font = CreateFontW(
+                -shown.px(scene::NAME),
+                0,
+                0,
+                0,
+                600,
+                0,
+                0,
+                0,
+                1,
+                0,
+                0,
+                5,
+                0,
+                face.as_ptr(),
+            );
             let old = SelectObject(dc, font);
             SetBkMode(dc, TRANSPARENT as i32);
             SetTextColor(dc, ink);
-            let mut line = RECT { left: 0, top: name, right: whole.right, bottom: name + shown.px(scene::NAME * 1.4) };
-            DrawTextW(dc, shown.name.as_ptr(), shown.name.len() as i32 - 1, &mut line, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+            let mut line = RECT {
+                left: 0,
+                top: name,
+                right: whole.right,
+                bottom: name + shown.px(scene::NAME * 1.4),
+            };
+            DrawTextW(
+                dc,
+                shown.name.as_ptr(),
+                shown.name.len() as i32 - 1,
+                &mut line,
+                DT_CENTER | DT_SINGLELINE | DT_VCENTER,
+            );
             SelectObject(dc, old);
             DeleteObject(font);
         }
@@ -390,5 +503,12 @@ unsafe fn paint(window: HWND, shown: &Shown) {
 pub fn alert(title: &str, text: &str) {
     let (title, text) = (wide(title), wide(text));
     // SAFETY: both strings end in NUL and outlive the call.
-    unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_ICONERROR | MB_OK) };
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_ICONERROR | MB_OK,
+        )
+    };
 }

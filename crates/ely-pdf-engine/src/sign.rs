@@ -68,12 +68,21 @@ fn bad(what: &str, value: &Value) -> io::Error {
 }
 
 fn text(value: &Value, key: &str) -> io::Result<String> {
-    value[key].as_str().map(str::to_string).ok_or_else(|| bad(key, value))
+    value[key]
+        .as_str()
+        .map(str::to_string)
+        .ok_or_else(|| bad(key, value))
 }
 
 fn hex(value: &Value) -> io::Result<Vec<u8>> {
-    let digits = value.as_str().filter(|s| s.len() % 2 == 0).ok_or_else(|| bad("certificate", value))?;
-    (0..digits.len()).step_by(2).map(|at| u8::from_str_radix(&digits[at..at + 2], 16).map_err(io::Error::other)).collect()
+    let digits = value
+        .as_str()
+        .filter(|s| s.len() % 2 == 0)
+        .ok_or_else(|| bad("certificate", value))?;
+    (0..digits.len())
+        .step_by(2)
+        .map(|at| u8::from_str_radix(&digits[at..at + 2], 16).map_err(io::Error::other))
+        .collect()
 }
 
 fn signed(value: &Value) -> io::Result<Signed> {
@@ -84,13 +93,25 @@ fn signed(value: &Value) -> io::Result<Signed> {
         _ => return Err(bad("digest", value)),
     };
     if let Some(error) = value["error"].as_str() {
-        return Ok(Signed { digest, error: Some(error.into()), ..Signed::default() });
+        return Ok(Signed {
+            digest,
+            error: Some(error.into()),
+            ..Signed::default()
+        });
     }
-    let certs = value["certs"].as_array().ok_or_else(|| bad("certs", value))?.iter().map(hex).collect::<io::Result<_>>()?;
+    let certs = value["certs"]
+        .as_array()
+        .ok_or_else(|| bad("certs", value))?
+        .iter()
+        .map(hex)
+        .collect::<io::Result<_>>()?;
     Ok(Signed {
         digest,
         later: value["later"].as_i64().ok_or_else(|| bad("later", value))? != 0,
-        broken: value["broken"].as_i64().ok_or_else(|| bad("broken", value))? != 0,
+        broken: value["broken"]
+            .as_i64()
+            .ok_or_else(|| bad("broken", value))?
+            != 0,
         signer: text(value, "signer")?,
         common: text(value, "common")?,
         date: text(value, "date")?,
@@ -102,17 +123,26 @@ fn signed(value: &Value) -> io::Result<Signed> {
 }
 
 fn signature(value: &Value) -> io::Result<Signature> {
-    let rect = value["rect"].as_array().filter(|r| r.len() == 4).ok_or_else(|| bad("rect", value))?;
+    let rect = value["rect"]
+        .as_array()
+        .filter(|r| r.len() == 4)
+        .ok_or_else(|| bad("rect", value))?;
     let mut out = [0f32; 4];
     for (at, side) in rect.iter().enumerate() {
         out[at] = side.as_f64().ok_or_else(|| bad("rect", value))? as f32;
     }
     Ok(Signature {
         page: usize::try_from(value["page"].as_i64().ok_or_else(|| bad("page", value))?).ok(),
-        object: value["object"].as_u64().and_then(|n| u32::try_from(n).ok()).ok_or_else(|| bad("object", value))?,
+        object: value["object"]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| bad("object", value))?,
         rect: out,
         name: text(value, "name")?,
-        signed: match value["signed"].as_bool().ok_or_else(|| bad("signed", value))? {
+        signed: match value["signed"]
+            .as_bool()
+            .ok_or_else(|| bad("signed", value))?
+        {
             true => Some(signed(value)?),
             false => None,
         },
@@ -122,10 +152,17 @@ fn signature(value: &Value) -> io::Result<Signature> {
 impl Worker {
     /// Every signature field in the file at `path`, checked.
     pub fn signatures(&mut self, doc: Doc, path: &Path) -> io::Result<Vec<Signature>> {
-        let path = path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
+        let path = path
+            .to_str()
+            .ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
         let reply = self.request(tag::SIGNATURES, &self.whole(&doc)?.str(path).bytes())?;
         let value: Value = serde_json::from_slice(&reply).map_err(io::Error::other)?;
-        value.as_array().ok_or_else(|| bad("list", &value))?.iter().map(signature).collect()
+        value
+            .as_array()
+            .ok_or_else(|| bad("list", &value))?
+            .iter()
+            .map(signature)
+            .collect()
     }
 
     /// Fields holding a signature, counted without checking.
@@ -136,13 +173,20 @@ impl Worker {
 
     /// Writes `out` signed by an update; `doc` is untouched.
     pub fn sign(&mut self, doc: Doc, out: &Path, how: &Signing) -> io::Result<()> {
-        let out = out.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
+        let out = out
+            .to_str()
+            .ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
         let object = how.object.map_or(-1, i64::from);
         let mut ask = self.on(&doc)?.str(out).u64(how.page as u64).i64(object);
         for side in how.rect {
             ask = ask.u64(u64::from(side.to_bits()));
         }
-        let ask = ask.str(&how.name).str(&how.pfx).str(&how.pfx_password).str(&how.reason).str(&how.location);
+        let ask = ask
+            .str(&how.name)
+            .str(&how.pfx)
+            .str(&how.pfx_password)
+            .str(&how.reason)
+            .str(&how.location);
         self.request(tag::SIGN, &ask.bytes()).map(|_| ())
     }
 }

@@ -98,12 +98,18 @@ impl MiniBar {
     /// A moved selection or landed highlight clears what waited.
     fn seen(&mut self, view: &Entity<LokView>, cx: &mut Context<Self>) {
         let view = view.read(cx);
-        if self.dismissed.as_deref().is_some_and(|put_away| put_away != view.selection()) {
+        if self
+            .dismissed
+            .as_deref()
+            .is_some_and(|put_away| put_away != view.selection())
+        {
             self.dismissed = None;
         }
         // Done once landed and the colour shows it.
         if let Some((want, seq, at)) = &self.target {
-            let lit = view.state(".uno:CharBackColor").is_some_and(|state| state.parse::<u32>().is_ok());
+            let lit = view
+                .state(".uno:CharBackColor")
+                .is_some_and(|state| state.parse::<u32>().is_ok());
             if (view.reported(*seq) && lit == *want) || at.as_slice() != view.selection() {
                 self.target = None;
             }
@@ -112,16 +118,27 @@ impl MiniBar {
     }
 
     /// Flips from the last asked state, not a stale one.
-    fn flip_highlight(&mut self, (view, props): (&Entity<LokView>, &Entity<Props>), cx: &mut Context<Self>) {
-        let lit = matches!(color_state(props.read(cx), ".uno:CharBackColor", cx), Paint::Color(_));
+    fn flip_highlight(
+        &mut self,
+        (view, props): (&Entity<LokView>, &Entity<Props>),
+        cx: &mut Context<Self>,
+    ) {
+        let lit = matches!(
+            color_state(props.read(cx), ".uno:CharBackColor", cx),
+            Paint::Color(_)
+        );
         let want = !self.target.as_ref().map_or(lit, |(lit, _, _)| *lit);
-        log::info!("doc: selection bar highlight {}", if want { "on" } else { "off" });
+        log::info!(
+            "doc: selection bar highlight {}",
+            if want { "on" } else { "off" }
+        );
         let color = if want { HIGHLIGHT_YELLOW } else { "-1" };
         let before = view.read(cx).sent();
         props.update(cx, |props, cx| props.run("format.highlight", &[color], cx));
         let view = view.read(cx);
         // Not sent: the panel reported it; the real state shows.
-        self.target = (view.sent() > before).then(|| (want, view.sent(), view.selection().to_vec()));
+        self.target =
+            (view.sent() > before).then(|| (want, view.sent(), view.selection().to_vec()));
         cx.notify();
     }
 
@@ -148,15 +165,26 @@ impl Render for MiniBar {
 
 impl MiniBar {
     /// Where the bar sits, when it shows.
-    fn anchor(&self, window: &Window, cx: &App) -> Option<(Entity<LokView>, Entity<Props>, Point<Pixels>)> {
+    fn anchor(
+        &self,
+        window: &Window,
+        cx: &App,
+    ) -> Option<(Entity<LokView>, Entity<Props>, Point<Pixels>)> {
         let docs = self.docs.upgrade()?;
         let docs = docs.read(cx);
         let view_entity = self.watched.as_ref()?.view.clone();
         let view = view_entity.read(cx);
         // Like FloatingToolbar: only while page or tool has keys.
-        let keys = view.focus_handle().is_focused(window) || self.focus.contains_focused(window, cx);
+        let keys =
+            view.focus_handle().is_focused(window) || self.focus.contains_focused(window, cx);
         let put_away = self.dismissed.as_deref() == Some(view.selection());
-        if !keys || put_away || self.menu_open || !can_show(docs, cx) || view.is_dragging() || view.graphic().is_some() {
+        if !keys
+            || put_away
+            || self.menu_open
+            || !can_show(docs, cx)
+            || view.is_dragging()
+            || view.graphic().is_some()
+        {
             return None;
         }
         let visible: Vec<Bounds<Pixels>> = (view.selection().iter().copied())
@@ -167,7 +195,10 @@ impl MiniBar {
         let (vw, vh) = view.viewport();
         let viewport = Bounds::new(view.origin(), size(px(vw), px(vh)));
         let rem = f32::from(window.rem_size());
-        let (gap, bar) = (f32::from(cx.theme().float_gap().to_pixels(window.rem_size())), bar_size(cx, rem));
+        let (gap, bar) = (
+            f32::from(cx.theme().float_gap().to_pixels(window.rem_size())),
+            bar_size(cx, rem),
+        );
         // Too small a page shows none, not spilling over panels.
         if bar.0 + 2.0 * PAD > vw || bar.1 + 2.0 * PAD > vh {
             return None;
@@ -182,7 +213,13 @@ impl MiniBar {
         let marks = props.update(cx, |props, cx| props.selection_marks(cx));
         let highlight = self.highlight_toggle((&view, &props), cx);
         let link = action_button("mini-link", IconName::Link, "doc.menu.link", InsertLink, cx);
-        let comment = action_button("mini-comment", IconName::MessageSquare, "doc.menu.comment", InsertComment, cx);
+        let comment = action_button(
+            "mini-comment",
+            IconName::MessageSquare,
+            "doc.menu.comment",
+            InsertComment,
+            cx,
+        );
         let border = cx.theme().colors.border;
         let sep = || div().w(px(1.0)).h(px(16.0)).mx_0p5().bg(border);
         // Keys and the pointer stay with the page's selection.
@@ -205,30 +242,57 @@ impl MiniBar {
             .child(sep())
             .child(link)
             .child(comment);
-        Some(FloatingToolbar::at("doc-selection-bar", at).child(tools).into_any_element())
+        Some(
+            FloatingToolbar::at("doc-selection-bar", at)
+                .child(tools)
+                .into_any_element(),
+        )
     }
 
     /// Yellow on, off when lit, named as the panel's icons.
-    fn highlight_toggle(&self, (view, props): (&Entity<LokView>, &Entity<Props>), cx: &mut Context<Self>) -> AnyElement {
+    fn highlight_toggle(
+        &self,
+        (view, props): (&Entity<LokView>, &Entity<Props>),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let paint = color_state(props.read(cx), ".uno:CharBackColor", cx);
-        let disabled = props.read(cx).state(".uno:CharBackColor", cx).as_deref() == Some("disabled");
+        let disabled =
+            props.read(cx).state(".uno:CharBackColor", cx).as_deref() == Some("disabled");
         let action = Docs::text(cx, "doc.props.highlight", &[]);
         // Shown as asked until the kernel says otherwise.
-        let on = self.target.as_ref().map_or(matches!(paint, Paint::Color(_)), |(lit, _, _)| *lit);
+        let on = self
+            .target
+            .as_ref()
+            .map_or(matches!(paint, Paint::Color(_)), |(lit, _, _)| *lit);
         let mixed = paint == Paint::Mixed && self.target.is_none();
         let named = match disabled {
-            true => Docs::text(cx, "office.props.disabled_named", &[("action", &action), ("why", &Docs::text(cx, "doc.why.selection", &[]))]),
+            true => Docs::text(
+                cx,
+                "office.props.disabled_named",
+                &[
+                    ("action", &action),
+                    ("why", &Docs::text(cx, "doc.why.selection", &[])),
+                ],
+            ),
             false => action,
         };
-        let item = ToggleItem::new("mini-highlight").icon(IconName::PenLine).tooltip(named.clone()).name(named);
+        let item = ToggleItem::new("mini-highlight")
+            .icon(IconName::PenLine)
+            .tooltip(named.clone())
+            .name(named);
         let (this, view, props) = (cx.entity(), view.clone(), props.clone());
         let selector = format!("doc-mini format.highlight {paint:?} {on}");
         let toggle = ToggleButton::new("mini-highlight", item, on)
             .mixed(mixed)
             .size(ControlSize::Sm)
             .disabled(disabled)
-            .on_toggle(move |_, _, cx| this.update(cx, |bar, cx| bar.flip_highlight((&view, &props), cx)));
-        div().debug_selector(move || selector).child(toggle).into_any_element()
+            .on_toggle(move |_, _, cx| {
+                this.update(cx, |bar, cx| bar.flip_highlight((&view, &props), cx))
+            });
+        div()
+            .debug_selector(move || selector)
+            .child(toggle)
+            .into_any_element()
     }
 }
 
@@ -258,10 +322,18 @@ fn action_button<A: gpui::Action + Clone>(
 /// The bar's width and height, from the theme's control sizes.
 fn bar_size(cx: &App, rem: f32) -> (f32, f32) {
     let theme = cx.theme();
-    let tool = f32::from(theme.control_height(ControlSize::Sm).to_pixels(gpui::px(rem)));
+    let tool = f32::from(
+        theme
+            .control_height(ControlSize::Sm)
+            .to_pixels(gpui::px(rem)),
+    );
     // Gaps and padding in rems; borders and separators one pixel.
     let (gap, pad) = (0.125 * rem, 0.25 * rem);
-    let across = TOOLS * tool + SEPARATORS * (1.0 + 2.0 * gap) + (TOOLS + SEPARATORS - 1.0) * gap + 2.0 * pad + 2.0;
+    let across = TOOLS * tool
+        + SEPARATORS * (1.0 + 2.0 * gap)
+        + (TOOLS + SEPARATORS - 1.0) * gap
+        + 2.0 * pad
+        + 2.0;
     (across, tool + 2.0 * pad + 2.0)
 }
 
@@ -281,7 +353,10 @@ pub(crate) fn union_bounds(rects: &[Bounds<Pixels>]) -> Option<Bounds<Pixels>> {
         right = right.max(f32::from(rect.right()));
         bottom = bottom.max(f32::from(rect.bottom()));
     }
-    Some(Bounds::from_corners(point(px(left), px(top)), point(px(right), px(bottom))))
+    Some(Bounds::from_corners(
+        point(px(left), px(top)),
+        point(px(right), px(bottom)),
+    ))
 }
 
 #[cfg(test)]

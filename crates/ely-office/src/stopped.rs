@@ -29,13 +29,21 @@ pub trait Stopping: Host {
         let worker = Arc::clone(&self.core().worker);
         cx.spawn(async move |this, cx| {
             let ended = cx
-                .background_spawn(async move { Self::Engine::ended(&mut worker.lock().expect("the worker lock")) })
+                .background_spawn(async move {
+                    Self::Engine::ended(&mut worker.lock().expect("the worker lock"))
+                })
                 .await;
             let Some(why) = ended else { return };
             let noted = this.update(cx, |host, cx| {
                 if host.core().shared.get().stopped.is_none() {
                     log::error!("{}: the engine ended ({why})", Self::KIND.app.slug());
-                    host.set_stopped(Some(Stopped { why, restarting: false }), cx);
+                    host.set_stopped(
+                        Some(Stopped {
+                            why,
+                            restarting: false,
+                        }),
+                        cx,
+                    );
                 }
             });
             if noted.is_err() {
@@ -69,16 +77,30 @@ pub trait Stopping: Host {
             return log::warn!("{slug}: closed tab {id} still loads; this engine cannot stop");
         };
         if stopped {
-            return log::info!("{slug}: closed tab {id} still loads; the engine is already restarting");
+            return log::info!(
+                "{slug}: closed tab {id} still loads; the engine is already restarting"
+            );
         }
-        log::warn!("{slug}: closed tab {id} holds the engine after {} s; a new engine takes over", LET_GO.as_secs());
+        log::warn!(
+            "{slug}: closed tab {id} holds the engine after {} s; a new engine takes over",
+            LET_GO.as_secs()
+        );
         let why = text(cx, "office.stopped.held", &[]).to_string();
-        self.set_stopped(Some(Stopped { why, restarting: true }), cx);
+        self.set_stopped(
+            Some(Stopped {
+                why,
+                restarting: true,
+            }),
+            cx,
+        );
         let shared = self.core().shared.clone();
         cx.spawn(async move |this, cx| {
             // The stuck load fails and frees the lock.
             if let Err(error) = cx.background_executor().spawn(async move { stop() }).await {
-                log::error!("{slug}: the held engine did not stop: {}", ely_lok::logged(&error));
+                log::error!(
+                    "{slug}: the held engine did not stop: {}",
+                    ely_lok::logged(&error)
+                );
             }
             // Any open window carries the restart on.
             let Some(heir) = shared.heir(&this) else {
@@ -94,12 +116,17 @@ pub trait Stopping: Host {
     fn empty_body(&self, id: &'static str, icon: IconName, cx: &mut Context<Self>) -> AnyElement {
         let core = self.core();
         // A picked tab still loading takes the keys.
-        let picked = core.loading.iter().find(|(of, ..)| Some(*of) == core.active());
+        let picked = core
+            .loading
+            .iter()
+            .find(|(of, ..)| Some(*of) == core.active());
         let title = match picked.or(core.loading.first()) {
             Some((_, name, _)) => text(cx, "office.loading", &[("name", name)]),
             None => text(cx, "command.blocked.no_document", &[]),
         };
-        let body = self.stopped_page(cx).unwrap_or_else(|| EmptyState::new(id, icon, title).into_any_element());
+        let body = self
+            .stopped_page(cx)
+            .unwrap_or_else(|| EmptyState::new(id, icon, title).into_any_element());
         match picked {
             Some(_) => crate::hold::around(&self.core().hold, body, cx),
             None => body,
@@ -111,21 +138,33 @@ pub trait Stopping: Host {
         let (why, restarting, last) = {
             let shared = self.core().shared.get();
             let stopped = shared.stopped.as_ref()?;
-            (stopped.why.clone(), stopped.restarting, shared.keeping.as_ref().and_then(|keeping| keeping.last))
+            (
+                stopped.why.clone(),
+                stopped.restarting,
+                shared.keeping.as_ref().and_then(|keeping| keeping.last),
+            )
         };
         let at = match last {
             Some(at) => clock(at),
             None => text(cx, "office.stopped.never", &[]).to_string(),
         };
         let said = text(cx, "office.stopped", &[("why", &why), ("at", &at)]);
-        let page = ErrorView::new("office-stopped", IconName::CircleAlert, text(cx, "office.stopped.title", &[])).body(said);
+        let page = ErrorView::new(
+            "office-stopped",
+            IconName::CircleAlert,
+            text(cx, "office.stopped.title", &[]),
+        )
+        .body(said);
         if restarting {
             return Some(page.into_any_element());
         }
         let this = cx.entity();
-        let reopen = Button::new("office-stopped-reopen", text(cx, "office.stopped.reopen", &[]))
-            .variant(ButtonVariant::Primary)
-            .on_click(move |_, _, cx| this.update(cx, |host, cx| host.restart_engine(cx)));
+        let reopen = Button::new(
+            "office-stopped-reopen",
+            text(cx, "office.stopped.reopen", &[]),
+        )
+        .variant(ButtonVariant::Primary)
+        .on_click(move |_, _, cx| this.update(cx, |host, cx| host.restart_engine(cx)));
         Some(page.action(reopen).into_any_element())
     }
 
@@ -134,7 +173,13 @@ pub trait Stopping: Host {
         {
             let mut shared = self.core().shared.get_mut();
             // Another window's click restarts it already.
-            let Some(stopped) = shared.stopped.as_mut().filter(|stopped| !stopped.restarting) else { return };
+            let Some(stopped) = shared
+                .stopped
+                .as_mut()
+                .filter(|stopped| !stopped.restarting)
+            else {
+                return;
+            };
             stopped.restarting = true;
         }
         self.notify_windows(cx);
@@ -149,7 +194,8 @@ pub trait Stopping: Host {
             let restarted = cx
                 .background_spawn(async move {
                     let mut worker = worker.lock().expect("the worker lock");
-                    Self::Engine::restart(Self::KIND.app, &mut worker).map(|()| Self::Engine::stopper(&worker))
+                    Self::Engine::restart(Self::KIND.app, &mut worker)
+                        .map(|()| Self::Engine::stopper(&worker))
                 })
                 .await;
             let Some(heir) = shared.heir(&this) else {
@@ -169,8 +215,18 @@ pub trait Stopping: Host {
                     host.reopen_all(cx)
                 }
                 Err(error) => {
-                    log::error!("{}: the engine does not restart: {}", Self::KIND.app.slug(), ely_lok::logged(&error));
-                    host.set_stopped(Some(Stopped { why: error.to_string(), restarting: false }), cx);
+                    log::error!(
+                        "{}: the engine does not restart: {}",
+                        Self::KIND.app.slug(),
+                        ely_lok::logged(&error)
+                    );
+                    host.set_stopped(
+                        Some(Stopped {
+                            why: error.to_string(),
+                            restarting: false,
+                        }),
+                        cx,
+                    );
                 }
             });
             if reopened.is_err() {
@@ -200,7 +256,14 @@ pub trait Stopping: Host {
             .core()
             .tabs
             .iter()
-            .map(|tab| (tab.id, tab.name.to_string(), tab.session.path().map(PathBuf::from), tab.dirty(cx)))
+            .map(|tab| {
+                (
+                    tab.id,
+                    tab.name.to_string(),
+                    tab.session.path().map(PathBuf::from),
+                    tab.dirty(cx),
+                )
+            })
             .collect();
         let (mut taken, mut lost) = (Vec::new(), Vec::new());
         for (id, name, path, dirty) in tabs {

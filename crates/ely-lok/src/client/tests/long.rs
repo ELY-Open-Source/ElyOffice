@@ -10,7 +10,9 @@ const SETTLED: Duration = Duration::from_secs(2);
 /// Flowing text over hundreds of pages, no page breaks.
 fn long_fodt() -> String {
     let line = "Ely lays out the first page now, the rest while idle. ".repeat(8);
-    let body: String = (0..4000).map(|n| format!("<text:p>{n} {line}</text:p>")).collect();
+    let body: String = (0..4000)
+        .map(|n| format!("<text:p>{n} {line}</text:p>"))
+        .collect();
     FODT.replace("<text:p>Hello 世界</text:p>", &body)
 }
 
@@ -23,14 +25,18 @@ fn a_long_document_loads_before_its_layout_ends() {
     let path = dir.path().join("long.fodt");
     write(&path, &long_fodt());
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let doc = worker.load(&crate::file_url(&path)).expect("the document loads");
+    let doc = worker
+        .load(&crate::file_url(&path))
+        .expect("the document loads");
     let early = doc.pages(&mut worker).expect("pages at load").len();
     let deadline = Instant::now() + HANG;
     let mut seen = Events::default();
     let mut resized_at = Instant::now();
     while resized_at.elapsed() < SETTLED {
         assert!(Instant::now() < deadline, "the idle layout never settles");
-        let batch = worker.poll_events(&doc, seen.seq, 250).expect("the poll returns");
+        let batch = worker
+            .poll_events(&doc, seen.seq, 250)
+            .expect("the poll returns");
         if batch.resized != seen.resized {
             resized_at = Instant::now();
         }
@@ -38,5 +44,8 @@ fn a_long_document_loads_before_its_layout_ends() {
     }
     let laid = doc.pages(&mut worker).expect("pages once idle").len();
     assert!(laid > 100, "the idle layout reached {laid} pages");
-    assert!(early * 10 < laid, "the load laid out {early} of {laid} pages");
+    assert!(
+        early * 10 < laid,
+        "the load laid out {early} of {laid} pages"
+    );
 }

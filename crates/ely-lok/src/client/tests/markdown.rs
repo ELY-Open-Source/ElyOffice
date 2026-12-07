@@ -25,9 +25,16 @@ fn a_document_saves_as_markdown() {
     }
     let (dir, mut worker, doc) = open(NOTES);
     let out = dir.path().join("out.md");
-    doc.save_as(&mut worker, &crate::file_url(&out), "md").expect("saves as Markdown");
+    doc.save_as(&mut worker, &crate::file_url(&out), "md")
+        .expect("saves as Markdown");
     let text = std::fs::read_to_string(&out).expect("reads");
-    for line in ["# Plan", "one **strong** word", "- first", "- second", "| a | b |"] {
+    for line in [
+        "# Plan",
+        "one **strong** word",
+        "- first",
+        "- second",
+        "| a | b |",
+    ] {
         assert!(text.contains(line), "{line} in {text}");
     }
 }

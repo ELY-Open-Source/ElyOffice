@@ -71,7 +71,9 @@ pub(crate) fn place(app: AppId) -> io::Result<(PathBuf, PathBuf, ely_lok::Probe)
 
 /// Before R27.63 `engine.log` took raw kernel output.
 fn forget_raw_log(app: AppId) -> io::Result<()> {
-    let old = ely_platform::data_dir(app).map_err(io::Error::other)?.join("engine.log");
+    let old = ely_platform::data_dir(app)
+        .map_err(io::Error::other)?
+        .join("engine.log");
     match std::fs::remove_file(old) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
@@ -105,7 +107,10 @@ fn wait(app: AppId) -> io::Result<()> {
     let log = ely_platform::logging::kept(&data.join("idle.log"))?;
     let began = Instant::now();
     let pid = Worker::idle(&start, &install, probe, slug, log)?.release()?;
-    log::info!("{slug}: engine {pid} waits, ready in {} ms", began.elapsed().as_millis());
+    log::info!(
+        "{slug}: engine {pid} waits, ready in {} ms",
+        began.elapsed().as_millis()
+    );
     Ok(())
 }
 
@@ -116,7 +121,11 @@ fn stop(app: AppId) -> io::Result<()> {
         Ok(worker) => worker,
         // None waits, or an app holds it.
         Err(error) if ely_lok::no_idle_engine(&error) => {
-            log::info!("{}: no idle engine to stop ({})", app.slug(), ely_lok::logged(&error));
+            log::info!(
+                "{}: no idle engine to stop ({})",
+                app.slug(),
+                ely_lok::logged(&error)
+            );
             return Ok(());
         }
         Err(error) => return Err(error),
@@ -142,11 +151,18 @@ fn held_back(app: AppId, memory: u64) -> io::Result<Option<String>> {
 fn last_used() -> io::Result<Option<AppId>> {
     let mut newest: Option<(SystemTime, AppId)> = None;
     for app in AppId::DOCUMENTS {
-        let stamp = ely_platform::data_dir(app).map_err(io::Error::other)?.join(USED);
+        let stamp = ely_platform::data_dir(app)
+            .map_err(io::Error::other)?
+            .join(USED);
         let at = match std::fs::metadata(&stamp).and_then(|meta| meta.modified()) {
             Ok(at) => at,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(io::Error::new(error.kind(), format!("{}: {error}", stamp.display()))),
+            Err(error) => {
+                return Err(io::Error::new(
+                    error.kind(),
+                    format!("{}: {error}", stamp.display()),
+                ));
+            }
         };
         if newest.is_none_or(|(time, _)| at > time) {
             newest = Some((at, app));
@@ -159,7 +175,8 @@ fn last_used() -> io::Result<Option<AppId>> {
 pub(crate) fn used(app: AppId) -> io::Result<()> {
     let dir = ely_platform::data_dir(app).map_err(io::Error::other)?;
     let stamp = dir.join(USED);
-    std::fs::write(&stamp, []).map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", stamp.display())))
+    std::fs::write(&stamp, [])
+        .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", stamp.display())))
 }
 
 /// Linux, once a run, off the start: clears AppImage units.
@@ -172,13 +189,23 @@ pub(crate) fn unshadow(app: AppId) {
 /// Runs `clear` on its own thread; the start never waits.
 #[cfg(target_os = "linux")]
 fn beside(app: AppId, clear: impl FnOnce() -> io::Result<()> + Send + 'static) {
-    let started = std::thread::Builder::new().name("engine-unshadow".into()).spawn(move || {
-        if let Err(error) = clear() {
-            log::error!("{}: an AppImage's engine unit may hide this package's: {}", app.slug(), ely_lok::logged(&error));
-        }
-    });
+    let started = std::thread::Builder::new()
+        .name("engine-unshadow".into())
+        .spawn(move || {
+            if let Err(error) = clear() {
+                log::error!(
+                    "{}: an AppImage's engine unit may hide this package's: {}",
+                    app.slug(),
+                    ely_lok::logged(&error)
+                );
+            }
+        });
     if let Err(error) = started {
-        log::error!("{}: the engine unit check did not start: {}", app.slug(), ely_lok::logged(&error));
+        log::error!(
+            "{}: the engine unit check did not start: {}",
+            app.slug(),
+            ely_lok::logged(&error)
+        );
     }
 }
 
@@ -188,9 +215,14 @@ fn clear_shadow(app: AppId) -> io::Result<()> {
     if !matches!(running(app.slug())?, Some(Installed::Package(..))) {
         return Ok(());
     }
-    let reload = || match std::process::Command::new("systemctl").args(["--user", "daemon-reload"]).status()? {
+    let reload = || match std::process::Command::new("systemctl")
+        .args(["--user", "daemon-reload"])
+        .status()?
+    {
         status if status.success() => Ok(()),
-        status => Err(io::Error::other(format!("systemctl --user daemon-reload exited {status}"))),
+        status => Err(io::Error::other(format!(
+            "systemctl --user daemon-reload exited {status}"
+        ))),
     };
     units::unshadow(&units::home_units()?, reload).map(drop)
 }
@@ -204,22 +236,36 @@ pub(crate) fn successor(app: AppId) {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         if let Err(error) = start_successor(app) {
-            log::error!("{}: no successor engine: {}", app.slug(), ely_lok::logged(&error));
+            log::error!(
+                "{}: no successor engine: {}",
+                app.slug(),
+                ely_lok::logged(&error)
+            );
         }
     });
 }
 
 fn start_successor(app: AppId) -> io::Result<()> {
     let mut command = ely_platform::apps::starter(app, &std::env::current_exe()?);
-    ely_ipc::windowless(&mut command).arg("engine").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    ely_ipc::windowless(&mut command)
+        .arg("engine")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     let mut child = command.spawn()?;
     log::info!("{}: successor engine started as {}", app.slug(), child.id());
     // Reaped, so no zombie stays.
-    std::thread::Builder::new().name("engine-successor".into()).spawn(move || match child.wait() {
-        Ok(status) if status.success() => {}
-        Ok(status) => log::error!("{}: the successor engine exited as {status}", app.slug()),
-        Err(error) => log::error!("{}: the successor engine was not reaped: {}", app.slug(), ely_lok::logged(&error)),
-    })?;
+    std::thread::Builder::new()
+        .name("engine-successor".into())
+        .spawn(move || match child.wait() {
+            Ok(status) if status.success() => {}
+            Ok(status) => log::error!("{}: the successor engine exited as {status}", app.slug()),
+            Err(error) => log::error!(
+                "{}: the successor engine was not reaped: {}",
+                app.slug(),
+                ely_lok::logged(&error)
+            ),
+        })?;
     Ok(())
 }
 

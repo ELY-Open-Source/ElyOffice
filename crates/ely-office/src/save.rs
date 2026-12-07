@@ -16,8 +16,8 @@ mod gone;
 mod landing;
 mod paths;
 pub(crate) mod pause;
-pub use paths::folder;
 use landing::Target;
+pub use paths::folder;
 use paths::identity;
 pub(crate) use paths::writer;
 
@@ -29,10 +29,21 @@ pub trait Saving: Host {
         let held = self.core().shared.get().sessions.holding(&target)?;
         if let Some(registry) = held {
             let core = self.core();
-            let tab = core.tabs.iter().find(|tab| tab.registry == Some(registry)).map(|tab| tab.id);
+            let tab = core
+                .tabs
+                .iter()
+                .find(|tab| tab.registry == Some(registry))
+                .map(|tab| tab.id);
             // A load in flight holds its file too.
-            let load = || core.loading.iter().find(|(.., held)| *held == Some(registry)).map(|(id, ..)| *id);
-            let holder = tab.or_else(load).ok_or_else(|| io::Error::other("a registered file has no tab"))?;
+            let load = || {
+                core.loading
+                    .iter()
+                    .find(|(.., held)| *held == Some(registry))
+                    .map(|(id, ..)| *id)
+            };
+            let holder = tab
+                .or_else(load)
+                .ok_or_else(|| io::Error::other("a registered file has no tab"))?;
             return Ok(Some(holder));
         }
         // A running Save As holds its target already.
@@ -40,7 +51,13 @@ pub trait Saving: Host {
     }
 
     /// A save as refused unwritten; logs `why`, never the words.
-    fn refuse_save(&mut self, then: &Option<After>, why: &str, words: gpui::SharedString, cx: &mut Context<Self>) {
+    fn refuse_save(
+        &mut self,
+        then: &Option<After>,
+        why: &str,
+        words: gpui::SharedString,
+        cx: &mut Context<Self>,
+    ) {
         log::warn!("{}: save as refused: {why}", Self::KIND.app.slug());
         self.toast_unlogged(words, Severity::Danger, cx);
         if then.is_some() {
@@ -49,7 +66,13 @@ pub trait Saving: Host {
     }
 
     /// Tab `id` went before its save; its close goes on.
-    fn closed_first(&mut self, id: u64, then: Option<After>, window: &mut Window, cx: &mut Context<Self>) {
+    fn closed_first(
+        &mut self,
+        id: u64,
+        then: Option<After>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         log::info!("office: tab {id} closed before its save");
         if let Some(after) = then {
             self.proceed(after, window, cx);
@@ -59,20 +82,35 @@ pub trait Saving: Host {
     /// Saves in place at the next typing pause (R15.37).
     fn save(&mut self, id: u64, then: Option<After>, window: &mut Window, cx: &mut Context<Self>) {
         // Save As asks first; nothing waits on typing.
-        if !self.tab(id).is_some_and(|tab| tab.session.path().is_some() && tab.risk.is_none()) {
+        if !self
+            .tab(id)
+            .is_some_and(|tab| tab.session.path().is_some() && tab.risk.is_none())
+        {
             return self.save_paused(id, then, window, cx);
         }
-        let paused = move |host: &mut Self, window: &mut Window, cx: &mut Context<Self>| host.save_paused(id, then, window, cx);
+        let paused = move |host: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            host.save_paused(id, then, window, cx)
+        };
         pause::at_pause(self, id, Box::new(paused), window, cx);
     }
 
     /// Saves in place in its own format.
-    fn save_paused(&mut self, id: u64, then: Option<After>, window: &mut Window, cx: &mut Context<Self>) {
+    fn save_paused(
+        &mut self,
+        id: u64,
+        then: Option<After>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settled(id, cx) {
-            return self.when_settled(id, move |host, window, cx| host.save_paused(id, then, window, cx));
+            return self.when_settled(id, move |host, window, cx| {
+                host.save_paused(id, then, window, cx)
+            });
         }
         if self.exporting(id) {
-            return self.after_export(id, move |host, window, cx| host.save_paused(id, then, window, cx));
+            return self.after_export(id, move |host, window, cx| {
+                host.save_paused(id, then, window, cx)
+            });
         }
         let Some(tab) = self.tab(id) else {
             return self.closed_first(id, then, window, cx);
@@ -108,7 +146,13 @@ pub trait Saving: Host {
     }
 
     /// Asks where, then writes the default format there.
-    fn save_as(&mut self, id: u64, then: Option<After>, window: &mut Window, cx: &mut Context<Self>) {
+    fn save_as(
+        &mut self,
+        id: u64,
+        then: Option<After>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tab(id) else {
             return self.closed_first(id, then, window, cx);
         };
@@ -174,11 +218,25 @@ pub trait Saving: Host {
         };
         let name = tab.name.clone();
         let unsaved = |error: io::Error, cx: &mut Context<Self>| {
-            text(cx, "office.error.save", &[("name", &name), ("error", &ely_ui::i18n::save_error(cx, &error))])
+            text(
+                cx,
+                "office.error.save",
+                &[
+                    ("name", &name),
+                    ("error", &ely_ui::i18n::save_error(cx, &error)),
+                ],
+            )
         };
         let target = match identity(&path) {
             Ok(target) => target,
-            Err(error) => return self.refuse_save(&then, &ely_ipc::Worded::logged(&error), unsaved(error, cx), cx),
+            Err(error) => {
+                return self.refuse_save(
+                    &then,
+                    &ely_ipc::Worded::logged(&error),
+                    unsaved(error, cx),
+                    cx,
+                );
+            }
         };
         let Some(format) = files::save_as_format(&Self::KIND, &target) else {
             let formats = Self::KIND.save_as.join(", .");
@@ -187,7 +245,14 @@ pub trait Saving: Host {
         };
         let holder = match self.holder(&target) {
             Ok(holder) => holder,
-            Err(error) => return self.refuse_save(&then, &ely_ipc::Worded::logged(&error), unsaved(error, cx), cx),
+            Err(error) => {
+                return self.refuse_save(
+                    &then,
+                    &ely_ipc::Worded::logged(&error),
+                    unsaved(error, cx),
+                    cx,
+                );
+            }
         };
         if holder.is_some_and(|other| other != id) {
             let text = text(cx, "office.error.taken", &[("name", &file_name(&target))]);
@@ -208,7 +273,13 @@ pub trait Saving: Host {
     }
 
     /// The tab now names the saved file: registry, title, risk.
-    fn moved(&mut self, id: u64, done: &Saved, macros: io::Result<bool>, cx: &mut Context<Self>) -> io::Result<()> {
+    fn moved(
+        &mut self,
+        id: u64,
+        done: &Saved,
+        macros: io::Result<bool>,
+        cx: &mut Context<Self>,
+    ) -> io::Result<()> {
         let tab = self.tab(id).expect("the tab is open");
         if let Some(old) = tab.registry {
             self.core().shared.get_mut().sessions.close(old);
@@ -220,10 +291,17 @@ pub trait Saving: Host {
             Ok(Open::Focus(other)) => {
                 log::error!("office: tab {id} saved onto session {other}'s file");
                 let name = file_name(&done.path);
-                Err(ely_ipc::Worded::error(io::ErrorKind::Other, "office.error.taken", &[("name", &name)]))
+                Err(ely_ipc::Worded::error(
+                    io::ErrorKind::Other,
+                    "office.error.taken",
+                    &[("name", &name)],
+                ))
             }
             Err(error) => {
-                log::error!("office: tab {id}'s saved file cannot be matched: {}", ely_ipc::Worded::logged(&error));
+                log::error!(
+                    "office: tab {id}'s saved file cannot be matched: {}",
+                    ely_ipc::Worded::logged(&error)
+                );
                 Err(error)
             }
         };
@@ -273,20 +351,27 @@ pub trait Saving: Host {
         let Some(tab) = self.tab(id) else {
             return self.closed_first(id, then, window, cx);
         };
-        let path = tab.session.path().map(PathBuf::from).ok_or_else(|| io::Error::other("no path"));
-        let (format, path) = match path.and_then(|path| Ok((files::kept_format(&Self::KIND, &path)?, path))) {
-            Ok(kept) => kept,
-            Err(error) => {
-                return self.finish(id, Err(SaveError::Io(error)), None, then, window, cx);
-            }
-        };
+        let path = tab
+            .session
+            .path()
+            .map(PathBuf::from)
+            .ok_or_else(|| io::Error::other("no path"));
+        let (format, path) =
+            match path.and_then(|path| Ok((files::kept_format(&Self::KIND, &path)?, path))) {
+                Ok(kept) => kept,
+                Err(error) => {
+                    return self.finish(id, Err(SaveError::Io(error)), None, then, window, cx);
+                }
+            };
         // The disk is seen off the window, then kept against.
         let seen = cx.background_spawn(async move { (ely_files::Fingerprint::of(&path), path) });
         let busy = self.hold(id);
         cx.spawn(async move |this, cx| {
             let _busy = busy;
             let seen = seen.await;
-            in_window(&this, cx, |host, window, cx| host.keep_seen(id, format, seen, then, window, cx))
+            in_window(&this, cx, |host, window, cx| {
+                host.keep_seen(id, format, seen, then, window, cx)
+            })
         })
         .detach_and_log_err(cx);
     }
@@ -367,7 +452,9 @@ pub trait Saving: Host {
     ) {
         let ended = match &saved {
             Ok(done) => Ok(done.path.as_path()),
-            Err(SaveError::Conflict) => Err("the file changed on disk since it was opened".to_string()),
+            Err(SaveError::Conflict) => {
+                Err("the file changed on disk since it was opened".to_string())
+            }
             Err(SaveError::Refused(state)) => Err(format!("the save was refused: {state:?}")),
             Err(SaveError::Io(error)) => Err(error.to_string()),
         };
@@ -383,7 +470,12 @@ pub trait Saving: Host {
                 if let (Some(history), Some(tab)) = (history, self.tab_mut(id)) {
                     Self::Engine::saved(&tab.view, &history, cx);
                 }
-                self.core().shared.get_mut().keeping.iter_mut().for_each(|keeping| keeping.saved(id, done.written.len));
+                self.core()
+                    .shared
+                    .get_mut()
+                    .keeping
+                    .iter_mut()
+                    .for_each(|keeping| keeping.saved(id, done.written.len));
                 self.landed(id);
                 self.reopen_if_saved(id, cx);
                 cx.notify();
@@ -419,7 +511,11 @@ pub trait Saving: Host {
                 state.to_string()
             }
             Err(SaveError::Io(error)) => {
-                log::warn!("{}: tab {id} save failed: {}", Self::KIND.app.slug(), ely_ipc::Worded::logged(&error));
+                log::warn!(
+                    "{}: tab {id} save failed: {}",
+                    Self::KIND.app.slug(),
+                    ely_ipc::Worded::logged(&error)
+                );
                 ely_ui::i18n::save_error(cx, &error).to_string()
             }
             Err(SaveError::Conflict) => {

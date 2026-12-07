@@ -42,11 +42,31 @@ unsafe extern "C" {
 
 impl Mupdf {
     /// Writes `out` with `json`'s regions removed; the check.
-    pub fn redact(&self, doc: &Open, json: &str, out: &Path, password: &str) -> io::Result<Vec<u8>> {
+    pub fn redact(
+        &self,
+        doc: &Open,
+        json: &str,
+        out: &Path,
+        password: &str,
+    ) -> io::Result<Vec<u8>> {
         let scratch = raw(out);
-        let (json, raw_c, out_c, password) = (text(json)?, text(utf8(&scratch)?)?, text(utf8(out)?)?, text(password)?);
+        let (json, raw_c, out_c, password) = (
+            text(json)?,
+            text(utf8(&scratch)?)?,
+            text(utf8(out)?)?,
+            text(password)?,
+        );
         let done = self.owned(|data, len| unsafe {
-            ely_redact(self.ctx, doc.0, json.as_ptr(), raw_c.as_ptr(), out_c.as_ptr(), password.as_ptr(), data, len)
+            ely_redact(
+                self.ctx,
+                doc.0,
+                json.as_ptr(),
+                raw_c.as_ptr(),
+                out_c.as_ptr(),
+                password.as_ptr(),
+                data,
+                len,
+            )
         });
         clean(&scratch);
         // A file that failed its check is not left behind.
@@ -59,7 +79,16 @@ impl Mupdf {
     /// Counts on a copy written to `scratch`, then removed.
     pub fn clean_scan(&self, doc: &Open, scratch: &Path, password: &str) -> io::Result<Vec<u8>> {
         let (raw_c, password) = (text(utf8(scratch)?)?, text(password)?);
-        let done = self.owned(|data, len| unsafe { ely_clean_scan(self.ctx, doc.0, raw_c.as_ptr(), password.as_ptr(), data, len) });
+        let done = self.owned(|data, len| unsafe {
+            ely_clean_scan(
+                self.ctx,
+                doc.0,
+                raw_c.as_ptr(),
+                password.as_ptr(),
+                data,
+                len,
+            )
+        });
         clean(scratch);
         done
     }
@@ -70,7 +99,16 @@ impl Mupdf {
         let scratch = raw(out);
         let (raw_c, out_c, password) = (text(utf8(&scratch)?)?, text(utf8(out)?)?, text(password)?);
         let done = self.owned(|data, len| unsafe {
-            ely_clean(self.ctx, doc.0, mask, raw_c.as_ptr(), out_c.as_ptr(), password.as_ptr(), data, len)
+            ely_clean(
+                self.ctx,
+                doc.0,
+                mask,
+                raw_c.as_ptr(),
+                out_c.as_ptr(),
+                password.as_ptr(),
+                data,
+                len,
+            )
         });
         clean(&scratch);
         if done.is_err() {

@@ -21,10 +21,23 @@ pub trait Moving: Host {
             return Err("office.move.loading");
         };
         let ours = |of: &u64| *of == id;
-        let waits = core.queued_saves.iter().chain(&core.waiting).any(|(of, _)| ours(of));
-        let asks = core.saving.iter().chain(&core.asked).any(|(of, _)| ours(of));
+        let waits = core
+            .queued_saves
+            .iter()
+            .chain(&core.waiting)
+            .any(|(of, _)| ours(of));
+        let asks = core
+            .saving
+            .iter()
+            .chain(&core.asked)
+            .any(|(of, _)| ours(of));
         let tab = &core.tabs[at];
-        let point = core.shared.get().keeping.as_ref().is_some_and(|keeping| keeping.writes(id));
+        let point = core
+            .shared
+            .get()
+            .keeping
+            .as_ref()
+            .is_some_and(|keeping| keeping.writes(id));
         if tab.exporting || tab.pausing > 0 || waits || asks || point {
             log::info!("{slug}: tab {id} is saving; it stays");
             return Err("office.move.saving");
@@ -57,7 +70,10 @@ pub trait Moving: Host {
             }
         })
         .detach();
-        log::info!("{slug}: tab {id} leaves, {} tabs left", self.core().tabs.len());
+        log::info!(
+            "{slug}: tab {id} leaves, {} tabs left",
+            self.core().tabs.len()
+        );
         cx.notify();
         Ok(Moved(tab))
     }
@@ -78,7 +94,11 @@ pub trait Moving: Host {
         }
         // Shown, not opened: it keeps its place and state.
         self.tab_shown(id, cx);
-        log::info!("{}: tab {id} arrives, {} tabs open", Self::KIND.app.slug(), self.core().tabs.len());
+        log::info!(
+            "{}: tab {id} arrives, {} tabs open",
+            Self::KIND.app.slug(),
+            self.core().tabs.len()
+        );
         cx.notify();
     }
 }
@@ -91,52 +111,94 @@ pub fn to_new_window<H: Moving>(host: gpui::Entity<H>, id: u64, cx: &mut gpui::A
     cx.defer(move |cx| {
         let moved = match host.update(cx, |host, cx| host.move_out(id, cx)) {
             Ok(moved) => moved,
-            Err(stays) => return host.update(cx, |host, cx| host.toast(crate::text(cx, stays, &[]), Severity::Warning, cx)),
+            Err(stays) => {
+                return host.update(cx, |host, cx| {
+                    host.toast(crate::text(cx, stays, &[]), Severity::Warning, cx)
+                });
+            }
         };
         let source = host.read(cx).core().window;
         let opened = ely_ui::windows::open(false, cx).map_err(|error| error.to_string());
-        let target = opened.as_ref().ok().and_then(|window| crate::shared::Handle::<H>::joined(cx).ok()?.front(Some(*window), cx));
+        let target = opened.as_ref().ok().and_then(|window| {
+            crate::shared::Handle::<H>::joined(cx)
+                .ok()?
+                .front(Some(*window), cx)
+        });
         let (window, home) = match (opened, target) {
             (Ok(window), Some(target)) => (window, target),
             (opened, _) => {
-                let why = opened.err().unwrap_or_else(|| "the new window holds no documents".into());
-                log::error!("{}: tab {id} stays; no new window: {why}", H::KIND.app.slug());
+                let why = opened
+                    .err()
+                    .unwrap_or_else(|| "the new window holds no documents".into());
+                log::error!(
+                    "{}: tab {id} stays; no new window: {why}",
+                    H::KIND.app.slug()
+                );
                 let Some(window) = source else {
-                    return log::error!("{}: tab {id} has no window to go back to", H::KIND.app.slug());
+                    return log::error!(
+                        "{}: tab {id} has no window to go back to",
+                        H::KIND.app.slug()
+                    );
                 };
                 return back(window, host, moved, &why, cx);
             }
         };
-        let landed = window.update(cx, |_, window, cx| home.update(cx, |home, cx| home.move_in(moved, window, cx)));
+        let landed = window.update(cx, |_, window, cx| {
+            home.update(cx, |home, cx| home.move_in(moved, window, cx))
+        });
         if let Err(error) = landed {
-            return log::error!("{}: the new window closed before tab {id} arrived: {error}", H::KIND.app.slug());
+            return log::error!(
+                "{}: the new window closed before tab {id} arrived: {error}",
+                H::KIND.app.slug()
+            );
         }
         let Some(source) = source else { return };
         let core = host.read(cx).core();
         if core.tabs.is_empty() && core.loading.is_empty() {
-            log::info!("{}: the window tab {id} left is empty; it closes", H::KIND.app.slug());
-            source.update(cx, |_, window, _| window.remove_window()).ok();
+            log::info!(
+                "{}: the window tab {id} left is empty; it closes",
+                H::KIND.app.slug()
+            );
+            source
+                .update(cx, |_, window, _| window.remove_window())
+                .ok();
             return;
         }
         // The tab left in front takes the keys.
         let focused = source.update(cx, |_, window, cx| {
-            let focus = host.read(cx).active_tab().map(|tab| H::Engine::focus(tab.view.read(cx)));
+            let focus = host
+                .read(cx)
+                .active_tab()
+                .map(|tab| H::Engine::focus(tab.view.read(cx)));
             if let Some(focus) = focus {
                 window.focus(&focus, cx);
             }
         });
         if let Err(error) = focused {
-            log::warn!("{}: the window tab {id} left is gone: {error}", H::KIND.app.slug());
+            log::warn!(
+                "{}: the window tab {id} left is gone: {error}",
+                H::KIND.app.slug()
+            );
         }
     });
 }
 
 /// The tab goes back; the failure shows there.
-fn back<H: Moving>(window: gpui::AnyWindowHandle, host: gpui::Entity<H>, moved: Moved<H>, why: &str, cx: &mut gpui::App) {
+fn back<H: Moving>(
+    window: gpui::AnyWindowHandle,
+    host: gpui::Entity<H>,
+    moved: Moved<H>,
+    why: &str,
+    cx: &mut gpui::App,
+) {
     let returned = window.update(cx, |_, window, cx| {
         host.update(cx, |host, cx| {
             host.move_in(moved, window, cx);
-            host.toast(crate::text(cx, "office.move.failed", &[("error", why)]), Severity::Danger, cx);
+            host.toast(
+                crate::text(cx, "office.move.failed", &[("error", why)]),
+                Severity::Danger,
+                cx,
+            );
         })
     });
     if let Err(error) = returned {

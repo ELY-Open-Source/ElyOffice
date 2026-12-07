@@ -42,7 +42,10 @@ fn a_wrong_password_leaves_the_sheet_protected() {
     type_in(&mut cx, &book, password, "pw");
     type_in(&mut cx, &book, confirm, "px");
     update(&mut cx, &book, |book, cx| book.protect_asked(cx));
-    assert!(cx.update(|app| book.read(app).dialog.is_some()), "a mismatch stays");
+    assert!(
+        cx.update(|app| book.read(app).dialog.is_some()),
+        "a mismatch stays"
+    );
     type_in(&mut cx, &book, confirm, "pw");
     update(&mut cx, &book, |book, cx| book.protect_asked(cx));
     assert!(protected(&mut cx, &book));

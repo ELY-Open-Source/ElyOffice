@@ -54,7 +54,8 @@ impl Stopper {
 
 #[cfg(unix)]
 fn kill(pid: u32) -> io::Result<()> {
-    let pid = i32::try_from(pid).map_err(|_| io::Error::other(format!("process id {pid} is out of range")))?;
+    let pid = i32::try_from(pid)
+        .map_err(|_| io::Error::other(format!("process id {pid} is out of range")))?;
     if unsafe { libc::kill(pid, libc::SIGKILL) } != 0 {
         return Err(io::Error::last_os_error());
     }

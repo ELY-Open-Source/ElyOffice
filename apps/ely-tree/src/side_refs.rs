@@ -71,7 +71,8 @@ pub fn branches(tree: &Entity<Tree>, cx: &mut Context<Changes>) -> AnyElement {
         let this = tree.downgrade();
         move |name: &gpui::SharedString, _: &mut gpui::Window, cx: &mut gpui::App| {
             let name = name.to_string();
-            this.update(cx, |tree, cx| tree.pick_ref(kind, name, cx)).ok();
+            this.update(cx, |tree, cx| tree.pick_ref(kind, name, cx))
+                .ok();
         }
     };
     let switch = |kind: Kind| {

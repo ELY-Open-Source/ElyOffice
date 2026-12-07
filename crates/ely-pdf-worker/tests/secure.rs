@@ -14,7 +14,11 @@ fn worker() -> Worker {
 
 fn plain(dir: &Path) -> (Worker, Doc) {
     let path = dir.join("doc.pdf");
-    std::fs::write(&path, pdf_with(&[(612.0, 792.0, &["Hello world"])], &[], &Extras::default())).expect("writes");
+    std::fs::write(
+        &path,
+        pdf_with(&[(612.0, 792.0, &["Hello world"])], &[], &Extras::default()),
+    )
+    .expect("writes");
     let mut worker = worker();
     let doc = worker.open(&path).expect("opens").doc;
     (worker, doc)
@@ -24,7 +28,11 @@ fn plain(dir: &Path) -> (Worker, Doc) {
 fn locked(dir: &Path, allow: u32) -> std::path::PathBuf {
     let (mut worker, doc) = plain(dir);
     let out = dir.join("locked.pdf");
-    let lock = Lock { user: "user".into(), owner: "owner".into(), allow };
+    let lock = Lock {
+        user: "user".into(),
+        owner: "owner".into(),
+        allow,
+    };
     worker.protect(doc, &out, Some(&lock)).expect("protects");
     out
 }
@@ -41,10 +49,20 @@ fn a_protected_copy_asks_and_holds_its_limits() {
     assert!(!worker.unlock(opened.doc, "wrong").expect("tries"));
     assert!(worker.unlock(opened.doc, "user").expect("tries"));
     let allowed = worker.permissions(opened.doc).expect("reads");
-    assert_eq!(allowed & (may::PRINT | may::COPY | may::EDIT | may::OWNER), may::PRINT);
-    let refused = worker.rotate_pages(opened.doc, &[0], 90).expect_err("refused");
+    assert_eq!(
+        allowed & (may::PRINT | may::COPY | may::EDIT | may::OWNER),
+        may::PRINT
+    );
+    let refused = worker
+        .rotate_pages(opened.doc, &[0], 90)
+        .expect_err("refused");
     assert_eq!(ely_pdf_engine::refused(&refused), Some("assemble"));
-    let text: String = worker.text(opened.doc, 0).expect("still reads").iter().map(|c| c.c).collect();
+    let text: String = worker
+        .text(opened.doc, 0)
+        .expect("still reads")
+        .iter()
+        .map(|c| c.c)
+        .collect();
     assert!(text.contains("Hello"));
 }
 
@@ -72,7 +90,10 @@ fn changing_protection_needs_the_owner() {
     worker.unlock(doc, "user").expect("unlocks");
     let bare = dir.path().join("bare.pdf");
     let refused = worker.protect(doc, &bare, None).expect_err("refused");
-    assert!(ely_pdf_engine::refused(&refused).is_some(), "refused: {refused}");
+    assert!(
+        ely_pdf_engine::refused(&refused).is_some(),
+        "refused: {refused}"
+    );
     assert!(!bare.exists());
     worker.owner(doc, "owner").expect("tries");
     worker.protect(doc, &bare, None).expect("unprotects");
@@ -86,8 +107,15 @@ fn an_owner_password_is_needed_and_must_differ() {
     let (mut worker, doc) = plain(dir.path());
     let out = dir.path().join("out.pdf");
     for (user, owner) in [("a", ""), ("same", "same")] {
-        let lock = Lock { user: user.into(), owner: owner.into(), allow: 0 };
-        assert!(worker.protect(doc, &out, Some(&lock)).is_err(), "{user}/{owner}");
+        let lock = Lock {
+            user: user.into(),
+            owner: owner.into(),
+            allow: 0,
+        };
+        assert!(
+            worker.protect(doc, &out, Some(&lock)).is_err(),
+            "{user}/{owner}"
+        );
         assert!(!out.exists());
     }
 }
@@ -97,7 +125,11 @@ fn a_file_with_no_open_password_still_holds_limits() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, doc) = plain(dir.path());
     let out = dir.path().join("out.pdf");
-    let lock = Lock { user: String::new(), owner: "owner".into(), allow: may::PRINT };
+    let lock = Lock {
+        user: String::new(),
+        owner: "owner".into(),
+        allow: may::PRINT,
+    };
     worker.protect(doc, &out, Some(&lock)).expect("protects");
     let mut other = self::worker();
     let opened = other.open(&out).expect("opens");
@@ -113,7 +145,12 @@ fn a_wrong_owner_try_on_aes_128_keeps_the_text_readable() {
     let doc = worker.open(&fixture).expect("opens").doc;
     assert!(worker.unlock(doc, "user").expect("tries"));
     assert!(!worker.owner(doc, "nope").expect("tries"));
-    let text: String = worker.text(doc, 0).expect("reads").iter().map(|c| c.c).collect();
+    let text: String = worker
+        .text(doc, 0)
+        .expect("reads")
+        .iter()
+        .map(|c| c.c)
+        .collect();
     assert_eq!(text.trim(), "Hello");
 }
 
@@ -125,12 +162,23 @@ fn a_file_now_under_another_password_says_so_by_key() {
     std::fs::create_dir(&other).expect("a folder");
     let (mut maker, made) = plain(&other);
     let swapped = other.join("swapped.pdf");
-    let lock = Lock { user: "other".into(), owner: "owner".into(), allow: may::PRINT };
-    maker.protect(made, &swapped, Some(&lock)).expect("protects");
+    let lock = Lock {
+        user: "other".into(),
+        owner: "owner".into(),
+        allow: may::PRINT,
+    };
+    maker
+        .protect(made, &swapped, Some(&lock))
+        .expect("protects");
     let mut worker = worker();
     let doc = worker.open(&out).expect("opens").doc;
     assert!(worker.unlock(doc, "user").expect("tries"));
-    let refused = worker.signatures(doc, &swapped).expect_err("another password");
-    let worded = refused.get_ref().and_then(|inner| inner.downcast_ref::<ely_ipc::Worded>()).expect("worded across the pipe");
+    let refused = worker
+        .signatures(doc, &swapped)
+        .expect_err("another password");
+    let worded = refused
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<ely_ipc::Worded>())
+        .expect("worded across the pipe");
     assert_eq!(worded.key, "pdf.error.password_changed");
 }

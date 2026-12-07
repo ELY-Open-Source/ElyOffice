@@ -155,16 +155,21 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
 
 /// `file` as Git names it; a symlink stays itself.
 pub(crate) fn inside(root: &Path, file: &Path) -> io::Result<String> {
-    let name = file.file_name().ok_or_else(|| io::Error::other("a path without a name"))?;
+    let name = file
+        .file_name()
+        .ok_or_else(|| io::Error::other("a path without a name"))?;
     let dir = dunce::canonicalize(file.parent().unwrap_or(Path::new(".")))?;
     let rel = dir.join(name);
     let rel = rel.strip_prefix(root).map_err(io::Error::other)?;
-    rel.to_str().map(str::to_owned).ok_or_else(|| io::Error::other("a path that is not UTF-8"))
+    rel.to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| io::Error::other("a path that is not UTF-8"))
 }
 
 impl Tree {
     pub(crate) fn new(recent_file: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let git = Git::find().inspect_err(|error| log::error!("tree: no Git: {}", ely_ipc::Worded::logged(error)));
+        let git = Git::find()
+            .inspect_err(|error| log::error!("tree: no Git: {}", ely_ipc::Worded::logged(error)));
         let (recent, unread) = match ely_files::recent::recent(&recent_file) {
             Ok(list) => (list, None),
             Err(error) => (Vec::new(), Some(error)),
@@ -280,11 +285,16 @@ impl Tree {
         let Some(git) = self.git(cx) else { return };
         let task = cx.background_spawn(async move {
             let file = path.is_file().then(|| path.clone());
-            let dir = file.as_ref().and_then(|file| file.parent()).unwrap_or(&path);
+            let dir = file
+                .as_ref()
+                .and_then(|file| file.parent())
+                .unwrap_or(&path);
             let opened = repo::open(&git, dir).map_err(|error| (path.clone(), error));
             // The file as Git names it, from the repository's top.
             let inside = match (&opened, file) {
-                (Ok(repo), Some(file)) => Some(inside(&repo.root, &file).map_err(|error| (file, error))),
+                (Ok(repo), Some(file)) => {
+                    Some(inside(&repo.root, &file).map_err(|error| (file, error)))
+                }
                 _ => None,
             };
             (opened, inside)
@@ -297,8 +307,18 @@ impl Tree {
                     Some(Ok(rel)) => tree.file_log(&rel, cx),
                     Some(Err((file, error))) => {
                         let shown = file.display().to_string();
-                        log::warn!("tree: a file did not open: {}", ely_ipc::Worded::logged(&error));
-                        let words = text(cx, "tree.error.open", &[("path", &shown), ("error", &ely_ui::i18n::error(cx, &error))]);
+                        log::warn!(
+                            "tree: a file did not open: {}",
+                            ely_ipc::Worded::logged(&error)
+                        );
+                        let words = text(
+                            cx,
+                            "tree.error.open",
+                            &[
+                                ("path", &shown),
+                                ("error", &ely_ui::i18n::error(cx, &error)),
+                            ],
+                        );
                         tree.toast_unlogged(words, Severity::Danger, cx);
                     }
                     None => {}
@@ -381,7 +401,10 @@ impl Tree {
     /// A recent entry that no longer opens leaves the list.
     fn not_opened(&mut self, path: &Path, error: &io::Error, cx: &mut Context<Self>) {
         // The path stays in the toast, out of the log.
-        log::warn!("tree: a repository did not open: {}", ely_ipc::Worded::logged(error));
+        log::warn!(
+            "tree: a repository did not open: {}",
+            ely_ipc::Worded::logged(error)
+        );
         let shown = path.display().to_string();
         if self.recent.iter().any(|known| known == path) {
             self.recent.retain(|known| known != path);
@@ -483,7 +506,11 @@ impl Tree {
         if self.look.as_ref().is_some_and(|look| look.repo() == id) {
             self.look = None;
         }
-        log::info!("tree: closed {}, {} repositories open", closed.repo.root.display(), self.repos.len());
+        log::info!(
+            "tree: closed {}, {} repositories open",
+            closed.repo.root.display(),
+            self.repos.len()
+        );
         if self.active == Some(id) {
             // The closed box goes with its repository.
             self.active = None;

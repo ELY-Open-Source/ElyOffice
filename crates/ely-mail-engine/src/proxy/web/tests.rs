@@ -23,7 +23,10 @@ async fn web_server(reply: &'static str) -> u16 {
     tokio::spawn(async move {
         let (mut client, _) = web.accept().await.unwrap();
         let asked = head(&mut client).await.to_ascii_lowercase();
-        let length = asked.lines().find_map(|line| line.strip_prefix("content-length: ")).map_or(0, |n| n.parse().unwrap());
+        let length = asked
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length: "))
+            .map_or(0, |n| n.parse().unwrap());
         client.read_exact(&mut vec![0u8; length]).await.unwrap();
         client.write_all(reply.as_bytes()).await.unwrap();
     });
@@ -47,23 +50,44 @@ async fn sign_in_and_pictures_pass_an_https_proxy() {
             let asked = head(&mut client).await;
             let target = asked.split(' ').nth(1).unwrap().to_owned();
             assert!(asked.starts_with("CONNECT 127.0.0.1:"), "{asked}");
-            client.write_all(b"HTTP/1.1 200 Connection established\r\n\r\n").await.unwrap();
+            client
+                .write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                .await
+                .unwrap();
             let mut server = TcpStream::connect(target).await.unwrap();
             tokio::spawn(async move { copy_bidirectional(&mut client, &mut server).await });
         }
     });
     let address = format!("https://127.0.0.1:{proxy_port}");
-    let route = || build(&Named { from: "test", address: address.clone(), skips: Vec::new(), system: false }).unwrap();
-    let config = ureq::Agent::config_builder().proxy(None).http_status_as_error(false).build();
+    let route = || {
+        build(&Named {
+            from: "test",
+            address: address.clone(),
+            skips: Vec::new(),
+            system: false,
+        })
+        .unwrap()
+    };
+    let config = ureq::Agent::config_builder()
+        .proxy(None)
+        .http_status_as_error(false)
+        .build();
     let signing = through(config.clone(), route(), certs.trusted.clone());
     let fetching = through(config, route(), certs.trusted);
     let done = tokio::task::spawn_blocking(move || {
         let url = format!("http://127.0.0.1:{token}/token");
-        let (status, body) = crate::oauth::token::sent(&signing, &url, &[("grant_type", "refresh_token".into())]).unwrap();
-        let tokens = crate::oauth::token::answered("test", status, &body, SystemTime::now(), true).unwrap();
-        let fetched = crate::fetch::fetched(&fetching, &format!("http://127.0.0.1:{picture}/p.png")).unwrap();
+        let (status, body) =
+            crate::oauth::token::sent(&signing, &url, &[("grant_type", "refresh_token".into())])
+                .unwrap();
+        let tokens =
+            crate::oauth::token::answered("test", status, &body, SystemTime::now(), true).unwrap();
+        let fetched =
+            crate::fetch::fetched(&fetching, &format!("http://127.0.0.1:{picture}/p.png")).unwrap();
         (tokens.access, fetched)
     });
     let (access, (kind, bytes)) = done.await.unwrap();
-    assert_eq!((access.as_str(), kind.as_str(), bytes.as_slice()), ("a-1", "image/png", &b"png"[..]));
+    assert_eq!(
+        (access.as_str(), kind.as_str(), bytes.as_slice()),
+        ("a-1", "image/png", &b"png"[..])
+    );
 }

@@ -7,8 +7,8 @@ use std::{
     time::Instant,
 };
 
-use ely_lok::{Doc, LokError, LokView, Reported, Worker, sheet::csv::Import};
 use ely_gpui_component::primitives::Severity;
+use ely_lok::{Doc, LokError, LokView, Reported, Worker, sheet::csv::Import};
 use ely_platform::AppId;
 use gpui::{App, Context, Entity, FocusHandle, Keystroke, TaskExt as _, Window};
 
@@ -65,7 +65,15 @@ impl Engine for Lok {
             true => doc.slide_ids(worker)?,
             false => Vec::new(),
         };
-        Ok(Loaded { doc, laid, feed: worker.feed(), waiter: worker.waiter(), links, pictured, parts })
+        Ok(Loaded {
+            doc,
+            laid,
+            feed: worker.feed(),
+            waiter: worker.waiter(),
+            links,
+            pictured,
+            parts,
+        })
     }
 
     fn open(
@@ -74,7 +82,13 @@ impl Engine for Lok {
         _: &mut Window,
         cx: &mut App,
     ) -> io::Result<(Doc, Entity<LokView>)> {
-        let Loaded { doc, laid, feed, waiter, .. } = loaded;
+        let Loaded {
+            doc,
+            laid,
+            feed,
+            waiter,
+            ..
+        } = loaded;
         let view = LokView::open(Arc::clone(worker), doc.clone(), laid, (feed, waiter), cx);
         let (zoom, deck) = (ely_ui::settings::current(cx).doc_zoom, doc.is_deck());
         let kind = match (doc.is_sheet(), deck) {
@@ -90,7 +104,9 @@ impl Engine for Lok {
                 view.turn_parts();
             }
             match zoom {
-                ely_platform::settings::DocZoom::Percent(percent) => view.set_zoom(percent as f32 / 100.0, cx),
+                ely_platform::settings::DocZoom::Percent(percent) => {
+                    view.set_zoom(percent as f32 / 100.0, cx)
+                }
                 ely_platform::settings::DocZoom::Auto if deck => view.fit_page(cx),
                 ely_platform::settings::DocZoom::Auto => {}
             }
@@ -124,7 +140,10 @@ impl Engine for Lok {
         }
         let unkept = ely_lok::links::unkept(&worker.values(doc, ely_lok::links::LIST)?)?;
         Ok((!unkept.is_empty()).then(|| {
-            log::warn!("office: {} linked sections DOCX keeps only as text", unkept.len());
+            log::warn!(
+                "office: {} linked sections DOCX keeps only as text",
+                unkept.len()
+            );
             crate::Risk::Unkept
         }))
     }
@@ -146,7 +165,13 @@ impl Engine for Lok {
     }
 
     /// Only a save before a close enters a cell edit.
-    fn write(worker: &mut Worker, doc: &Doc, path: &Path, format: &str, closing: bool) -> io::Result<()> {
+    fn write(
+        worker: &mut Worker,
+        doc: &Doc,
+        path: &Path,
+        format: &str,
+        closing: bool,
+    ) -> io::Result<()> {
         match closing {
             true => doc.save_closing(worker, &ely_lok::file_url(path), format),
             false => doc.save_owned(worker, &ely_lok::file_url(path), format),
@@ -229,24 +254,49 @@ impl Engine for Lok {
     ) -> Vec<gpui::Subscription> {
         vec![
             cx.subscribe(view, move |host, _, error: &LokError, cx| {
-                let known = [(ely_lok::STALE, "office.error.changed"), (ely_lok::NOT_COPIED, "table.data.paste_foreign")].into_iter().find(|(start, _)| error.0.starts_with(start));
-                failed(host, &known.map_or_else(|| error.0.clone(), |(_, key)| text(cx, key, &[]).to_string()), cx)
+                let known = [
+                    (ely_lok::STALE, "office.error.changed"),
+                    (ely_lok::NOT_COPIED, "table.data.paste_foreign"),
+                ]
+                .into_iter()
+                .find(|(start, _)| error.0.starts_with(start));
+                failed(
+                    host,
+                    &known.map_or_else(
+                        || error.0.clone(),
+                        |(_, key)| text(cx, key, &[]).to_string(),
+                    ),
+                    cx,
+                )
             }),
             // Log the title only; the body may name user files.
             cx.subscribe(view, |host, _, closed: &ely_lok::Closed, cx| {
-                log::warn!("{}: the engine opened a dialog Ely closed", H::KIND.app.slug());
+                log::warn!(
+                    "{}: the engine opened a dialog Ely closed",
+                    H::KIND.app.slug()
+                );
                 let title = closed.title.as_str();
                 let shown = match closed.body.as_str() {
                     "" => text(cx, "office.error.dialog", &[("title", title)]),
-                    body => text(cx, "office.error.dialog_said", &[("title", title), ("body", body)]),
+                    body => text(
+                        cx,
+                        "office.error.dialog_said",
+                        &[("title", title), ("body", body)],
+                    ),
                 };
                 host.toast_unlogged(shown, Severity::Danger, cx);
             }),
-            cx.subscribe(view, move |host, view, linked: &ely_lok::Linked, cx| follow(host, view, &linked.0, cx)),
+            cx.subscribe(view, move |host, view, linked: &ely_lok::Linked, cx| {
+                follow(host, view, &linked.0, cx)
+            }),
             // Dropped files that are no pictures open as files do.
-            cx.subscribe(view, |host, _, dropped: &ely_lok::Dropped, cx| ely_ui::open_dropped(H::KIND.app, &dropped.0, host.core().window, cx)),
+            cx.subscribe(view, |host, _, dropped: &ely_lok::Dropped, cx| {
+                ely_ui::open_dropped(H::KIND.app, &dropped.0, host.core().window, cx)
+            }),
             // The next start finds an engine waiting.
-            cx.subscribe(view, |_, _, _: &ely_lok::Drawn, _| crate::resident::successor(H::KIND.app)),
+            cx.subscribe(view, |_, _, _: &ely_lok::Drawn, _| {
+                crate::resident::successor(H::KIND.app)
+            }),
             // The status shows the zoom.
             cx.subscribe(view, |_, _, _: &ely_lok::Zoomed, cx| cx.notify()),
             cx.subscribe(view, move |host, view, _: &Reported, cx| {
@@ -258,7 +308,12 @@ impl Engine for Lok {
 }
 
 /// Follows a link: a document place, or web and mail.
-fn follow<H: Host<Engine = Lok>>(host: &mut H, view: Entity<LokView>, link: &str, cx: &mut Context<H>) {
+fn follow<H: Host<Engine = Lok>>(
+    host: &mut H,
+    view: Entity<LokView>,
+    link: &str,
+    cx: &mut Context<H>,
+) {
     let slug = H::KIND.app.slug();
     if let Some(mark) = link.strip_prefix('#') {
         log::info!("{slug}: jumping to a place in the document");
@@ -288,33 +343,52 @@ pub fn take_engine(app: AppId, files: &[PathBuf]) {
     let launched = spawn(app).unwrap_or_else(|error| {
         ely_platform::startup::fail(app, &format!("the document engine did not start: {error}"))
     });
-    log::info!("{}: engine taken in {} ms", app.slug(), began.elapsed().as_millis());
+    log::info!(
+        "{}: engine taken in {} ms",
+        app.slug(),
+        began.elapsed().as_millis()
+    );
     let stop = Lok::stopper(&launched);
     let worker = Arc::new(Mutex::new(launched));
     let (locked, held_now) = mpsc::channel();
     let shared = Arc::clone(&worker);
     let first = files.first().cloned();
-    let thread = std::thread::Builder::new().name("engine-take".into()).spawn(move || {
-        // Locked before any load: the author signs first.
-        let mut held = worker.lock().expect("the worker lock");
-        if locked.send(()).is_err() {
-            return log::error!("{}: the take stopped waiting for the lock", app.slug());
-        }
-        let ready = held.ready().and_then(|()| sign(&mut held, &Mutex::new(early::author())));
-        match ready {
-            Ok(()) => log::info!("{}: engine ready {} ms after the take began", app.slug(), began.elapsed().as_millis()),
-            Err(error) => ely_platform::startup::fail_shown(
-                app,
-                &format!("the document engine did not start: {}", ely_lok::logged(&error)),
-                &format!("the document engine did not start: {error}"),
-            ),
-        }
-        // The window opens meanwhile; its load takes this.
-        if let Some(path) = first.filter(|path| crate::files::check_package(path).is_ok()) {
-            early::load(&mut held, path);
-            log::info!("{}: launch file loaded early, {} ms after the take began", app.slug(), began.elapsed().as_millis());
-        }
-    });
+    let thread = std::thread::Builder::new()
+        .name("engine-take".into())
+        .spawn(move || {
+            // Locked before any load: the author signs first.
+            let mut held = worker.lock().expect("the worker lock");
+            if locked.send(()).is_err() {
+                return log::error!("{}: the take stopped waiting for the lock", app.slug());
+            }
+            let ready = held
+                .ready()
+                .and_then(|()| sign(&mut held, &Mutex::new(early::author())));
+            match ready {
+                Ok(()) => log::info!(
+                    "{}: engine ready {} ms after the take began",
+                    app.slug(),
+                    began.elapsed().as_millis()
+                ),
+                Err(error) => ely_platform::startup::fail_shown(
+                    app,
+                    &format!(
+                        "the document engine did not start: {}",
+                        ely_lok::logged(&error)
+                    ),
+                    &format!("the document engine did not start: {error}"),
+                ),
+            }
+            // The window opens meanwhile; its load takes this.
+            if let Some(path) = first.filter(|path| crate::files::check_package(path).is_ok()) {
+                early::load(&mut held, path);
+                log::info!(
+                    "{}: launch file loaded early, {} ms after the take began",
+                    app.slug(),
+                    began.elapsed().as_millis()
+                );
+            }
+        });
     if let Err(error) = thread {
         ely_platform::startup::fail(app, &format!("the engine thread did not start: {error}"));
     }
@@ -331,7 +405,10 @@ pub fn take_engine(app: AppId, files: &[PathBuf]) {
 pub fn start(app: AppId, cx: &mut App) -> io::Result<(Arc<Mutex<Worker>>, Option<Stop>, PathBuf)> {
     let data = ely_platform::data_dir(app).map_err(io::Error::other)?;
     let work = crate::fresh_work(&data)?;
-    let taken = TAKEN.lock().map_err(|_| io::Error::other("the engine slot is poisoned"))?.take();
+    let taken = TAKEN
+        .lock()
+        .map_err(|_| io::Error::other("the engine slot is poisoned"))?
+        .take();
     let taken = taken.ok_or_else(|| io::Error::other("no engine was taken before the window"))?;
     let (worker, stop) = taken;
     // The take signed the launch settings' name.
@@ -353,7 +430,11 @@ fn spawn(app: AppId) -> io::Result<Worker> {
     let worker = Worker::take(&install, &profile, app.slug(), probe)?;
     #[cfg(target_os = "linux")]
     crate::resident::unshadow(app);
-    log::info!("{}: worker from {}, start check {probe:?}", app.slug(), install.display());
+    log::info!(
+        "{}: worker from {}, start check {probe:?}",
+        app.slug(),
+        install.display()
+    );
     Ok(worker)
 }
 
@@ -372,7 +453,10 @@ fn follow_author(worker: &Arc<Mutex<Worker>>, wanted: Arc<Mutex<String>>, cx: &m
                 // Any order of these tasks ends on the newest name.
                 let set = sign(&mut worker.lock().expect("the worker lock"), &wanted);
                 if let Err(error) = set {
-                    log::error!("lok: the new author name is not set: {}", ely_lok::logged(&error));
+                    log::error!(
+                        "lok: the new author name is not set: {}",
+                        ely_lok::logged(&error)
+                    );
                 }
             })
             .detach();
@@ -395,7 +479,8 @@ pub trait Commands: Host<Engine = Lok> {
         };
         log::info!("{}: runs {id}", Self::KIND.app.slug());
         // Numbers hold only where they were read.
-        let addressed = ely_lok::commands::find(id).is_ok_and(|command| command.addressed(values) || command.on_shown_page());
+        let addressed = ely_lok::commands::find(id)
+            .is_ok_and(|command| command.addressed(values) || command.on_shown_page());
         let sent = match (addressed, self.read_at(tab.id, cx)) {
             (true, Some(at)) => tab.view.update(cx, |view, _| view.run_at(&at, id, values)),
             _ => tab.view.update(cx, |view, _| view.run(id, values)),
@@ -408,10 +493,20 @@ pub trait Commands: Host<Engine = Lok> {
     /// Runs `commands` made from tab `tab`'s last read, as one.
     fn run_all_in(&mut self, tab: u64, commands: &[(&str, &[&str])], cx: &mut Context<Self>) {
         let (Some(open), Some(at)) = (self.tab(tab), self.read_at(tab, cx)) else {
-            return log::warn!("{}: tab {tab} has no read to run from", Self::KIND.app.slug());
+            return log::warn!(
+                "{}: tab {tab} has no read to run from",
+                Self::KIND.app.slug()
+            );
         };
-        log::info!("{}: runs {} commands from one read", Self::KIND.app.slug(), commands.len());
-        if let Err(error) = open.view.update(cx, |view, _| view.run_all_at(&at, commands)) {
+        log::info!(
+            "{}: runs {} commands from one read",
+            Self::KIND.app.slug(),
+            commands.len()
+        );
+        if let Err(error) = open
+            .view
+            .update(cx, |view, _| view.run_all_at(&at, commands))
+        {
             self.engine_failed(&error.to_string(), cx);
         }
     }
@@ -444,12 +539,18 @@ pub trait Commands: Host<Engine = Lok> {
         cx.spawn(async move |this, cx| {
             let _busy = busy;
             // A view gone with the write queued drops it.
-            let written = outcome.await.unwrap_or_else(|_| Err(io::Error::other(format!("tab {id} closed before its write"))));
+            let written = outcome.await.unwrap_or_else(|_| {
+                Err(io::Error::other(format!(
+                    "tab {id} closed before its write"
+                )))
+            });
             if let Err(error) = &written {
                 // Worker replies may quote the document: kind only.
                 log::warn!("{slug}: tab {id}'s write failed ({:?})", error.kind());
             }
-            crate::in_window(&this, cx, |host, window, cx| then(host, written, window, cx))
+            crate::in_window(&this, cx, |host, window, cx| {
+                then(host, written, window, cx)
+            })
         })
         .detach_and_log_err(cx);
     }
@@ -485,7 +586,10 @@ pub fn test_worker(install: &Path) -> (Arc<Mutex<Worker>>, Option<Stop>) {
             poisoned.into_inner()
         });
         if let Err(error) = worker.shutdown() {
-            log::warn!("lok: test worker shutdown failed: {}", ely_lok::logged(&error));
+            log::warn!(
+                "lok: test worker shutdown failed: {}",
+                ely_lok::logged(&error)
+            );
         }
         drop(worker);
         drop(profile);

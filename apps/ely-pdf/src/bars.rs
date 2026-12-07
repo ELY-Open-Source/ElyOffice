@@ -17,7 +17,11 @@ impl ScrollModel for Bar {
             Axis::Vertical => (view.height, max.y, -offset.y),
             Axis::Horizontal => (view.width, max.x, -offset.x),
         };
-        (reach > Pixels::ZERO).then(|| ScrollPlace { span, shown: span / (span + reach), passed: (scrolled / reach).clamp(0.0, 1.0) })
+        (reach > Pixels::ZERO).then(|| ScrollPlace {
+            span,
+            shown: span / (span + reach),
+            passed: (scrolled / reach).clamp(0.0, 1.0),
+        })
     }
 
     fn set(&self, axis: Axis, ratio: f32, cx: &mut App) {
@@ -41,7 +45,11 @@ impl ScrollModel for Bar {
 pub(crate) fn bars(view: &Entity<PdfView>) -> [Scrollbar; 2] {
     let kept: Rc<dyn ScrollModel> = Rc::new(Bar(view.clone()));
     [
-        Scrollbar::new("pdf-bar-x", ScrollSource::Model(kept.clone()), Axis::Horizontal),
+        Scrollbar::new(
+            "pdf-bar-x",
+            ScrollSource::Model(kept.clone()),
+            Axis::Horizontal,
+        ),
         Scrollbar::new("pdf-bar-y", ScrollSource::Model(kept), Axis::Vertical),
     ]
 }

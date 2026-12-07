@@ -112,7 +112,9 @@ pub fn no_window_restore() {}
 /// A command-line run prints to the terminal that started it.
 #[cfg(windows)]
 pub fn attach_console() {
-    use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
+    use windows_sys::Win32::System::Console::{
+        ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE,
+    };
     // Redirected output already has somewhere to go.
     if unsafe { GetStdHandle(STD_OUTPUT_HANDLE) }.is_null() {
         unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
@@ -140,7 +142,10 @@ pub fn launched() {
     };
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     match (at.parse::<u128>(), now) {
-        (Ok(at), Ok(now)) => log::info!("startup: {} ms after the splash launcher", now.as_millis().saturating_sub(at)),
+        (Ok(at), Ok(now)) => log::info!(
+            "startup: {} ms after the splash launcher",
+            now.as_millis().saturating_sub(at)
+        ),
         (Err(error), _) => log::warn!("startup: ELY_START={at} is not a time: {error}"),
         (_, Err(error)) => log::warn!("startup: the clock is before 1970: {error}"),
     }
@@ -166,9 +171,13 @@ pub fn document_shown(why: &str) {
 
 /// Milliseconds since the launcher, or else this process, began.
 pub fn since_start() -> u64 {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |now| now.as_millis());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |now| now.as_millis());
     let at = *BEGAN.get_or_init(|| {
-        crate::env::value("ELY_START").and_then(|at| at.parse().ok()).unwrap_or(now)
+        crate::env::value("ELY_START")
+            .and_then(|at| at.parse().ok())
+            .unwrap_or(now)
     });
     u64::try_from(now.saturating_sub(at)).unwrap_or(u64::MAX)
 }
@@ -198,7 +207,10 @@ pub fn close_splash() {
     }
     // SAFETY: the handle names a live splash window.
     if unsafe { PostMessageW(window, WM_CLOSE, 0, 0) } == 0 {
-        log::warn!("startup: the splash did not close: {}", std::io::Error::last_os_error());
+        log::warn!(
+            "startup: the splash did not close: {}",
+            std::io::Error::last_os_error()
+        );
         return;
     }
     log::info!("startup: splash closed");

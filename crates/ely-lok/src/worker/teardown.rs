@@ -33,14 +33,26 @@ pub(super) fn teardown_work() -> io::Result<()> {
     let temp = match dunce::canonicalize(std::env::temp_dir()) {
         Ok(temp) => temp,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(io::Error::new(error.kind(), format!("temp dir unreadable: {error}"))),
+        Err(error) => {
+            return Err(io::Error::new(
+                error.kind(),
+                format!("temp dir unreadable: {error}"),
+            ));
+        }
     };
     // Never the system's temp folder.
     if !temp.starts_with(profile.join("tmp")) {
-        return Err(io::Error::other(format!("temp dir {} is not the profile's", temp.display())));
+        return Err(io::Error::other(format!(
+            "temp dir {} is not the profile's",
+            temp.display()
+        )));
     }
-    let entries = std::fs::read_dir(&temp)
-        .map_err(|error| io::Error::new(error.kind(), format!("temp dir {} unreadable: {error}", temp.display())))?;
+    let entries = std::fs::read_dir(&temp).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("temp dir {} unreadable: {error}", temp.display()),
+        )
+    })?;
     for entry in entries {
         let path = entry?.path();
         unprotect(&path);
@@ -51,11 +63,18 @@ pub(super) fn teardown_work() -> io::Result<()> {
         };
         gone.map_err(|error| {
             let held = held(&path, &error);
-            io::Error::new(error.kind(), format!("temp {} stays: {error}{held}", path.display()))
+            io::Error::new(
+                error.kind(),
+                format!("temp {} stays: {error}{held}", path.display()),
+            )
         })?;
     }
-    std::fs::remove_dir(&temp)
-        .map_err(|error| io::Error::new(error.kind(), format!("temp dir {} stays: {error}", temp.display())))?;
+    std::fs::remove_dir(&temp).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("temp dir {} stays: {error}", temp.display()),
+        )
+    })?;
     log::info!("lok-worker: torn down");
     Ok(())
 }
@@ -74,11 +93,16 @@ const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// A hung teardown still ends the engine.
 pub(super) fn deadline() {
-    let spawned = std::thread::Builder::new().name("lok-deadline".into()).spawn(|| {
-        std::thread::sleep(CLOSE_GRACE);
-        log::warn!("lok-worker: teardown passed {} s; quitting", CLOSE_GRACE.as_secs());
-        quit(1);
-    });
+    let spawned = std::thread::Builder::new()
+        .name("lok-deadline".into())
+        .spawn(|| {
+            std::thread::sleep(CLOSE_GRACE);
+            log::warn!(
+                "lok-worker: teardown passed {} s; quitting",
+                CLOSE_GRACE.as_secs()
+            );
+            quit(1);
+        });
     // No thread, no wait: quit now.
     if let Err(error) = spawned {
         log::warn!("lok-worker: no deadline thread: {error}");

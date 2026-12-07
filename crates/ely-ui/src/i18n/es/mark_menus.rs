@@ -35,7 +35,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mark.format.clear", "Borrar formato"),
     ("mark.table.move_row_up", "Mover fila arriba"),
     ("mark.table.move_row_down", "Mover fila abajo"),
-    ("mark.table.move_column_left", "Mover columna a la izquierda"),
+    (
+        "mark.table.move_column_left",
+        "Mover columna a la izquierda",
+    ),
     ("mark.table.move_column_right", "Mover columna a la derecha"),
     ("mark.table.tidy", "Embellecer código fuente"),
     (
@@ -47,7 +50,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mark.paste.plain", "Pegar como texto sin formato"),
     ("mark.paste.none", "El portapapeles no contiene texto"),
     ("mark.refused.code", "Esto no funciona dentro del código"),
-    ("mark.refused.math", "Esto no funciona dentro de una ecuación"),
+    (
+        "mark.refused.math",
+        "Esto no funciona dentro de una ecuación",
+    ),
     ("mark.refused.html", "Esto no funciona dentro de HTML"),
     (
         "mark.refused.front_matter",
@@ -67,7 +73,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "mark.refused.too_long",
         "El archivo es demasiado largo para leerlo; edítelo como código fuente",
     ),
-    ("mark.refused.busy", "La última edición todavía se está leyendo"),
+    (
+        "mark.refused.busy",
+        "La última edición todavía se está leyendo",
+    ),
     (
         "mark.refused.changed",
         "El texto cambió antes de que la edición estuviera lista; inténtelo de nuevo",
@@ -102,5 +111,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mark.kind.list", "Lista"),
     ("mark.kind.alert", "Alerta"),
     ("mark.kind.html", "Bloque HTML"),
-    ("mark.refused.no_image", "Coloque primero el cursor sobre una imagen"),
+    (
+        "mark.refused.no_image",
+        "Coloque primero el cursor sobre una imagen",
+    ),
 ];

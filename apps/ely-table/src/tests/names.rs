@@ -216,7 +216,8 @@ fn the_names_list_stays_with_its_workbook_and_scope() {
     let landed = |app: &gpui::App, part: usize, cells: &[&str], name: &str| {
         let tab = &book.read(app).core.tabs[0];
         let address = tab.view.read(app).cell().address.clone();
-        tab.extra.sheets.current == part && (cells.contains(&address.as_str()) || address.starts_with(name))
+        tab.extra.sheets.current == part
+            && (cells.contains(&address.as_str()) || address.starts_with(name))
     };
     pick(&mut cx, "Local", "Other");
     settle(&cx, |app| landed(app, 1, &["B2"], "Local"));

@@ -17,7 +17,11 @@ pub fn import_attachment(source: &Path, dir: &Path) -> io::Result<PathBuf> {
     })?;
     let mut from = std::fs::File::open(source).map_err(|e| with_path(source, e))?;
     let target = attach(dir, Path::new(name), |to| io::copy(&mut from, to).map(drop))?;
-    log::info!("files: imported {} to {}", source.display(), target.display());
+    log::info!(
+        "files: imported {} to {}",
+        source.display(),
+        target.display()
+    );
     Ok(target)
 }
 
@@ -31,18 +35,29 @@ pub fn write_attachment(name: &str, bytes: &[u8], dir: &Path) -> io::Result<Path
 /// One file name that stays inside its folder.
 fn plain_name(name: &Path) -> bool {
     let mut parts = name.components();
-    let single = matches!((parts.next(), parts.next()), (Some(std::path::Component::Normal(_)), None));
+    let single = matches!(
+        (parts.next(), parts.next()),
+        (Some(std::path::Component::Normal(_)), None)
+    );
     single && !(cfg!(windows) && windows_special(&name.to_string_lossy()))
 }
 
 /// A stream suffix or a device name on Windows.
 fn windows_special(name: &str) -> bool {
-    let base = name.split('.').next().unwrap_or_default().trim_end().to_ascii_uppercase();
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end()
+        .to_ascii_uppercase();
     let numbered = |prefix: &str| {
         base.strip_prefix(prefix)
             .is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit() && n != "0")
     };
-    name.contains(':') || ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) || numbered("COM") || numbered("LPT")
+    name.contains(':')
+        || ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str())
+        || numbered("COM")
+        || numbered("LPT")
 }
 
 /// Claims a free name like `name`, then fills it.
@@ -58,7 +73,11 @@ fn attach(
         ));
     }
     std::fs::create_dir_all(dir).map_err(|e| with_path(dir, e))?;
-    let stem = name.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let stem = name
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
     let ext = name
         .extension()
         .map(|ext| ext.to_string_lossy().into_owned())

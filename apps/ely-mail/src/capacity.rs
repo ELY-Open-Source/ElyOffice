@@ -46,7 +46,10 @@ impl Mail {
     pub(crate) fn read_cap(&mut self, cx: &mut Context<Self>) {
         let settings = Settings::at(self.settings.clone());
         let read = cx.background_executor().spawn(async move {
-            settings.read().map_err(|error| error.to_string()).and_then(|saved| parse(saved.get(KEY)))
+            settings
+                .read()
+                .map_err(|error| error.to_string())
+                .and_then(|saved| parse(saved.get(KEY)))
         });
         cx.spawn(async move |this, cx| {
             let gb = read.await;
@@ -78,9 +81,9 @@ impl Mail {
         let (latest, settings) = (self.cap.turn.clone(), Settings::at(self.settings.clone()));
         let value = gb.map_or(Value::Null, Value::from);
         // Only the latest choice is written.
-        let written = cx
-            .background_executor()
-            .spawn(async move { settings.set_if(KEY, value, || latest.load(Ordering::SeqCst) == turn) });
+        let written = cx.background_executor().spawn(async move {
+            settings.set_if(KEY, value, || latest.load(Ordering::SeqCst) == turn)
+        });
         let latest = self.cap.turn.clone();
         cx.spawn(async move |this, cx| {
             let written = written.await;
@@ -138,7 +141,9 @@ impl Mail {
                 let gb = value.parse::<u64>().ok();
                 this.update(cx, |mail, cx| mail.set_cap(gb, cx)).ok();
             });
-        row.description(text(cx, "mail.storage.cap_hint", &[])).control(select).into_any_element()
+        row.description(text(cx, "mail.storage.cap_hint", &[]))
+            .control(select)
+            .into_any_element()
     }
 }
 

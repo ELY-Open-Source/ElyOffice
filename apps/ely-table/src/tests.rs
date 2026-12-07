@@ -22,7 +22,11 @@ impl gpui::Render for Blank {
 pub(crate) struct Whole(pub(crate) Entity<Book>);
 
 impl gpui::Render for Whole {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         self.0.clone()
     }
 }
@@ -31,7 +35,12 @@ impl gpui::Render for Whole {
 pub(crate) fn drawn(cx: &mut TestAppContext, book: &Entity<Book>) -> gpui::VisualTestContext {
     cx.update(|app| {
         ely_gpui_component::init_for_tests(app);
-        ely_ui::set_document_menus(ely_platform::AppId::Table, &ely_ui::commands::FILE, Vec::new(), app);
+        ely_ui::set_document_menus(
+            ely_platform::AppId::Table,
+            &ely_ui::commands::FILE,
+            Vec::new(),
+            app,
+        );
     });
     let window = cx.add_window(|_, _| Whole(book.clone()));
     gpui::VisualTestContext::from_window(window.into(), cx)
@@ -44,7 +53,10 @@ pub(crate) fn name_box(shown: &mut gpui::VisualTestContext, book: &Entity<Book>)
 }
 
 /// An unrendered Book over a fresh worker, if LOK exists.
-pub(crate) fn book(cx: &mut TestAppContext, dir: &Path) -> Option<(WindowHandle<Blank>, Entity<Book>)> {
+pub(crate) fn book(
+    cx: &mut TestAppContext,
+    dir: &Path,
+) -> Option<(WindowHandle<Blank>, Entity<Book>)> {
     let install = ely_lok::test_install()?;
     let (worker, stop) = ely_office::lok::test_worker(&install);
     let work = dir.join("work");
@@ -56,8 +68,11 @@ pub(crate) fn book(cx: &mut TestAppContext, dir: &Path) -> Option<(WindowHandle<
     let window = cx.add_window(|_, _| Blank);
     let book = cx
         .update_window(window.into(), |_, window, app| {
-            let book = app.new(|cx| Book::new(ely_office::Core::new(worker, stop, work, cx), window, cx));
-            book.update(app, |book, _| book.core.window = Some(window.window_handle()));
+            let book =
+                app.new(|cx| Book::new(ely_office::Core::new(worker, stop, work, cx), window, cx));
+            book.update(app, |book, _| {
+                book.core.window = Some(window.window_handle())
+            });
             ely_ui::tray::testing::opened(ely_platform::AppId::Table, window.window_handle(), app);
             book
         })
@@ -89,7 +104,8 @@ pub(crate) fn fresh(cx: &TestAppContext, book: &Entity<Book>) {
         let mut worker = book.core.worker.lock().expect("the worker lock");
         book.core.tabs.iter().all(|tab| {
             tab.view.read(app).settled()
-                && tab.extra.read_at.is_some() && tab.extra.read_at.as_ref() == worker.now(&tab.doc).ok().as_ref()
+                && tab.extra.read_at.is_some()
+                && tab.extra.read_at.as_ref() == worker.now(&tab.doc).ok().as_ref()
         })
     });
 }
@@ -128,9 +144,13 @@ fn a_new_workbook_saves_xlsx_and_keeps_its_sheets() {
         return;
     };
     blank(&mut cx, &book);
-    update(&mut cx, &book, |book, cx| book.run_active("cell.enter", &["42"], cx));
+    update(&mut cx, &book, |book, cx| {
+        book.run_active("cell.enter", &["42"], cx)
+    });
     fresh(&cx, &book);
-    update(&mut cx, &book, |book, cx| book.run_active("sheet.insert", &["Plan", "2"], cx));
+    update(&mut cx, &book, |book, cx| {
+        book.run_active("sheet.insert", &["Plan", "2"], cx)
+    });
     let first = cx.update(|app| sheet_names(app, &book)[0].clone());
     settle(&cx, |app| {
         sheet_names(app, &book) == [first.as_str(), "Plan"]
@@ -415,11 +435,11 @@ fn a_delete_stays_with_its_workbook() {
     );
 }
 
+mod aids;
 mod analysis;
 mod annotate;
 mod chinese;
 mod codepage;
-mod aids;
 mod data;
 mod edges;
 mod editing;
@@ -432,15 +452,15 @@ mod merge;
 mod moving;
 mod names;
 mod numbers;
-mod remote;
 mod output;
+mod pivot;
 mod protect;
 mod range;
-mod score;
-mod structure;
-mod pivot;
+mod remote;
 mod rules;
 mod scope;
+mod score;
 mod sources;
 mod stale;
+mod structure;
 mod undo;

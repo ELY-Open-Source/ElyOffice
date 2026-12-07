@@ -145,7 +145,9 @@ fn guides_add_move_and_go() {
     });
     // Snapping starts on; the command flips it.
     let snapped = cx.update(|app| objects(app, &deck).expect("a read").snap_guides);
-    act(&mut cx, &deck, ("view.snap_guides", &[]), move |o| o.snap_guides != snapped);
+    act(&mut cx, &deck, ("view.snap_guides", &[]), move |o| {
+        o.snap_guides != snapped
+    });
     act(&mut cx, &deck, ("guide.delete", &["0", "true"]), |o| {
         o.guides.is_empty()
     });

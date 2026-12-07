@@ -1,7 +1,7 @@
 //! The shell document apps share (§6), over any engine.
 
-pub mod chart;
 mod autosave;
+pub mod chart;
 mod chrome;
 mod close;
 mod dialogs;
@@ -16,14 +16,14 @@ pub mod lok;
 pub mod menu;
 pub mod moving;
 mod open;
+pub mod panel;
 #[cfg(windows)]
 mod preview;
 mod print;
 mod recent;
 mod recover;
-pub mod resident;
 pub mod remote;
-pub mod panel;
+pub mod resident;
 mod save;
 pub mod shared;
 pub use shared::fresh_work;
@@ -61,15 +61,21 @@ pub use print::{print_copy, print_later};
 pub use recent::Recent;
 pub use recover::{Keeping, Recovering};
 pub use remote::Remote;
-pub use stopped::{Stopped, Stopping};
 pub use save::{Saving, folder};
 pub use start::{StartAction, Starting};
-pub use undo::{Redo, Undo, Undoing, bind_undo_keys, history_button, undo_able, undo_items, wrote, wrote_checked, wrote_if};
+pub use stopped::{Stopped, Stopping};
+pub use undo::{
+    Redo, Undo, Undoing, bind_undo_keys, history_button, undo_able, undo_items, wrote,
+    wrote_checked, wrote_if,
+};
 pub use zoom::{ActualSize, ZoomIn, ZoomOut, Zooming, bind_zoom_keys, bind_zooms, zoom_items};
 
 /// Every shared trait, for `use ely_office::prelude::*`.
 pub mod prelude {
-    pub use crate::{Chrome, Closing, Commands, Dialogs, Finding, Following, Host, Linking, Opening, Recent, Remote, Saving, Starting, Stopping, Tabs, Undoing, Zooming};
+    pub use crate::{
+        Chrome, Closing, Commands, Dialogs, Finding, Following, Host, Linking, Opening, Recent,
+        Remote, Saving, Starting, Stopping, Tabs, Undoing, Zooming,
+    };
 }
 
 /// What one app opens and writes.
@@ -92,7 +98,12 @@ pub trait Host: Sized + 'static {
     fn core(&self) -> &Core<Self>;
     fn core_mut(&mut self) -> &mut Core<Self>;
     /// What the app adds to a save of tab `id`.
-    fn finishing(&mut self, _id: u64, _format: &str, _: &mut Context<Self>) -> Option<Finish<Self>> {
+    fn finishing(
+        &mut self,
+        _id: u64,
+        _format: &str,
+        _: &mut Context<Self>,
+    ) -> Option<Finish<Self>> {
         None
     }
     /// Tab `id`'s save, as `finishing` made it, reached the disk.
@@ -138,7 +149,8 @@ pub trait Host: Sized + 'static {
 }
 
 /// Rewrites saved bytes in the export's worker step.
-pub type Finish<H> = Box<dyn FnOnce(&mut WorkerOf<H>, &DocOf<H>, Vec<u8>) -> std::io::Result<Vec<u8>> + Send>;
+pub type Finish<H> =
+    Box<dyn FnOnce(&mut WorkerOf<H>, &DocOf<H>, Vec<u8>) -> std::io::Result<Vec<u8>> + Send>;
 
 /// The view type of host `H`'s engine.
 pub type View<H> = <<H as Host>::Engine as Engine>::View;
@@ -282,7 +294,12 @@ pub struct Core<H: Host> {
 
 impl<H: Host> Core<H> {
     /// The app's first window; `stop` comes before sharing.
-    pub fn new(worker: Arc<Mutex<WorkerOf<H>>>, stop: Option<Stop>, work: PathBuf, cx: &mut Context<H>) -> Self {
+    pub fn new(
+        worker: Arc<Mutex<WorkerOf<H>>>,
+        stop: Option<Stop>,
+        work: PathBuf,
+        cx: &mut Context<H>,
+    ) -> Self {
         let shared = shared::Handle::first(Arc::clone(&worker), stop, work, cx);
         Self::with(worker, shared, cx)
     }
@@ -299,7 +316,11 @@ impl<H: Host> Core<H> {
     }
 
     /// Never locks the worker.
-    fn with(worker: Arc<Mutex<WorkerOf<H>>>, shared: shared::Handle<H>, cx: &mut Context<H>) -> Self {
+    fn with(
+        worker: Arc<Mutex<WorkerOf<H>>>,
+        shared: shared::Handle<H>,
+        cx: &mut Context<H>,
+    ) -> Self {
         cx.observe_self(chrome::follow_front).detach();
         shared.get_mut().hosts.push(cx.weak_entity());
         Core {
@@ -356,7 +377,11 @@ pub(crate) fn forget_scratch(slug: &str, scratch: Option<PathBuf>) {
     let Some(scratch) = scratch else { return };
     match std::fs::remove_dir_all(&scratch) {
         Ok(()) => log::info!("{slug}: scratch {} removed", scratch.display()),
-        Err(error) => log::warn!("{slug}: scratch {} stays: {}", scratch.display(), ely_lok::logged(&error)),
+        Err(error) => log::warn!(
+            "{slug}: scratch {} stays: {}",
+            scratch.display(),
+            ely_lok::logged(&error)
+        ),
     }
 }
 
@@ -413,7 +438,9 @@ pub trait Tabs: Host {
     fn toast_output(&self, text: SharedString, path: std::path::PathBuf, cx: &mut App) {
         log::info!("{}: an output notice shows", Self::KIND.app.slug());
         if let Some(root) = self.core().root.upgrade() {
-            root.update(cx, |root, cx| root.toast_output(text, Severity::Success, path, cx));
+            root.update(cx, |root, cx| {
+                root.toast_output(text, Severity::Success, path, cx)
+            });
         }
     }
 
@@ -464,7 +491,9 @@ pub trait Tabs: Host {
             let _busy = busy;
             let read = cx
                 .background_executor()
-                .spawn(async move { ely_lok::behind(&worker, move |worker| read(worker, &doc)).await })
+                .spawn(
+                    async move { ely_lok::behind(&worker, move |worker| read(worker, &doc)).await },
+                )
                 .await;
             in_window(&this, cx, |host, window, cx| then(host, read, window, cx))
         })

@@ -36,11 +36,15 @@ fn runtime() -> Runtime {
 /// What a code exchange grants `email`.
 fn granted(email: &str) -> String {
     let id = oauth::id_token(&format!(r#"{{"email":"{email}"}}"#));
-    format!(r#"{{"access_token":"at-2","expires_in":3600,"refresh_token":"rt-2","id_token":"{id}"}}"#)
+    format!(
+        r#"{{"access_token":"at-2","expires_in":3600,"refresh_token":"rt-2","id_token":"{id}"}}"#
+    )
 }
 
 fn bearer(token: &str) -> String {
-    STANDARD.encode(format!("user=ann@outlook.com\x01auth=Bearer {token}\x01\x01"))
+    STANDARD.encode(format!(
+        "user=ann@outlook.com\x01auth=Bearer {token}\x01\x01"
+    ))
 }
 
 /// Logs in to IMAP with `token`, then `rest`.
@@ -62,15 +66,16 @@ fn imap(token: &str, rest: Vec<Step>) -> Vec<Step> {
 
 /// A sync with no folders, as `token`.
 fn listed(token: &str) -> Vec<Step> {
-    let rest = vec![
-        expect("{tag} LIST \"\" *"),
-        send("{tag} OK listed\n"),
-    ];
+    let rest = vec![expect("{tag} LIST \"\" *"), send("{tag} OK listed\n")];
     imap(token, rest)
 }
 
 /// IMAP serving `scripts`; SMTP passing the check with `at-2`.
-fn servers(rt: &Runtime, certs: &fake::Certs, scripts: Vec<Vec<Step>>) -> (Server, Server, [Script; 2]) {
+fn servers(
+    rt: &Runtime,
+    certs: &fake::Certs,
+    scripts: Vec<Vec<Step>>,
+) -> (Server, Server, [Script; 2]) {
     let (incoming, reading) = rt.block_on(fake::serve_each(certs, Security::Tls, scripts, None));
     let smtp = vec![
         send("220 mx ready\n"),
@@ -100,7 +105,10 @@ fn ann(dir: &std::path::Path, incoming: u16, outgoing: u16) -> (AccountId, Keys)
     account.outgoing.port = outgoing;
     let id = Store::open(dir).unwrap().add_account(&account).unwrap();
     let keys = Keys::default();
-    keys.kept.lock().unwrap().insert("account:ann@outlook.com".into(), "rt-1".into());
+    keys.kept
+        .lock()
+        .unwrap()
+        .insert("account:ann@outlook.com".into(), "rt-1".into());
     (id, keys)
 }
 
@@ -119,15 +127,23 @@ fn refused<'a>(
     });
     let (mail, cx) = window_of(cx, dir, keys, Ok(tls.trusted.clone()), providers);
     settle(cx, |app| {
-        mail.read(app).syncs.get(&id).is_some_and(|each| each.task.is_none() && each.failed.is_some())
+        mail.read(app)
+            .syncs
+            .get(&id)
+            .is_some_and(|each| each.task.is_none() && each.failed.is_some())
     });
     let failed = cx.update(|_, app| mail.read(app).syncs[&id].failed.clone().unwrap());
     assert!(failed.contains("invalid_grant"), "{failed}");
     cx.update(|_, app| mail.update(app, |mail, cx| mail.open_box(Open::Account(id), cx)));
     settle(cx, |_| true);
-    let again = cx.debug_bounds("mail-sign-in-again").expect("the failure offers to sign in again");
+    let again = cx
+        .debug_bounds("mail-sign-in-again")
+        .expect("the failure offers to sign in again");
     cx.simulate_click(again.center(), Modifiers::none());
-    assert_eq!(cx.update(|_, app| mail.read(app).adding.as_ref().map(|adding| adding.again)), Some(Some(id)));
+    assert_eq!(
+        cx.update(|_, app| mail.read(app).adding.as_ref().map(|adding| adding.again)),
+        Some(Some(id))
+    );
     cx.update(|_, app| mail.update(app, |mail, cx| mail.sign_in(cx)));
     let deadline = Instant::now() + Duration::from_secs(60);
     while cx.opened_url().is_none() {
@@ -147,11 +163,16 @@ fn synced(mail: &Entity<Mail>, id: AccountId, cx: &mut VisualTestContext) {
     settle(cx, |app| {
         let mail = mail.read(app);
         let syncing = &mail.syncs[&id];
-        mail.adding.is_none() && syncing.task.is_none() && syncing.synced.is_some_and(|synced| synced.at.is_some())
+        mail.adding.is_none()
+            && syncing.task.is_none()
+            && syncing.synced.is_some_and(|synced| synced.at.is_some())
     });
     cx.update(|_, app| {
         let syncing = &mail.read(app).syncs[&id];
-        assert_eq!((syncing.failed.as_deref(), syncing.signed_out), (None, false));
+        assert_eq!(
+            (syncing.failed.as_deref(), syncing.signed_out),
+            (None, false)
+        );
     });
 }
 
@@ -159,20 +180,38 @@ fn synced(mail: &Entity<Mail>, id: AccountId, cx: &mut VisualTestContext) {
 fn a_refused_token_signs_in_again_and_syncs() {
     let rt = runtime();
     let certs = fake::certs();
-    let answers = vec![(400, EXPIRED.into()), (200, granted("ann@outlook.com")), (200, FRESH.into())];
+    let answers = vec![
+        (400, EXPIRED.into()),
+        (200, granted("ann@outlook.com")),
+        (200, FRESH.into()),
+    ];
     let (token, asked) = oauth::endpoint(answers);
-    let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![imap("at-2", vec![]), listed("at-3")]);
+    let (incoming, outgoing, scripts) =
+        servers(&rt, &certs, vec![imap("at-2", vec![]), listed("at-3")]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), incoming.port, outgoing.port);
     let kept = keys.kept.clone();
     let mut cx = TestAppContext::single();
-    let (mail, cx) = refused(&mut cx, dir.path(), id, keys, &certs, Arc::new(Mutex::new(token)));
+    let (mail, cx) = refused(
+        &mut cx,
+        dir.path(),
+        id,
+        keys,
+        &certs,
+        Arc::new(Mutex::new(token)),
+    );
     let browser = oauth::approve(&cx.opened_url().unwrap());
     assert!(browser.join().unwrap().starts_with("HTTP/1.1 200"));
     synced(&mail, id, cx);
     assert_eq!(kept.lock().unwrap()["account:ann@outlook.com"], "rt-3");
     let sent = forms(&asked, 3);
-    assert_eq!((sent[0]["grant_type"].as_str(), sent[0]["refresh_token"].as_str()), ("refresh_token", "rt-1"));
+    assert_eq!(
+        (
+            sent[0]["grant_type"].as_str(),
+            sent[0]["refresh_token"].as_str()
+        ),
+        ("refresh_token", "rt-1")
+    );
     assert_eq!(sent[1]["grant_type"], "authorization_code");
     assert_eq!(sent[2]["refresh_token"], "rt-2");
     ended(&rt, scripts);
@@ -181,18 +220,34 @@ fn a_refused_token_signs_in_again_and_syncs() {
 #[test]
 fn another_address_keeps_the_old_token() {
     let certs = fake::certs();
-    let (token, _) = oauth::endpoint(vec![(400, EXPIRED.into()), (200, granted("bo@outlook.com"))]);
+    let (token, _) = oauth::endpoint(vec![
+        (400, EXPIRED.into()),
+        (200, granted("bo@outlook.com")),
+    ]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), closed_port(), closed_port());
     let kept = keys.kept.clone();
     let mut cx = TestAppContext::single();
-    let (mail, cx) = refused(&mut cx, dir.path(), id, keys, &certs, Arc::new(Mutex::new(token)));
+    let (mail, cx) = refused(
+        &mut cx,
+        dir.path(),
+        id,
+        keys,
+        &certs,
+        Arc::new(Mutex::new(token)),
+    );
     let browser = oauth::approve(&cx.opened_url().unwrap());
     browser.join().unwrap();
     settle(cx, |app| {
-        matches!(mail.read(app).adding.as_ref().map(|adding| &adding.step), Some(crate::adding::Step::Failed(_)))
+        matches!(
+            mail.read(app).adding.as_ref().map(|adding| &adding.step),
+            Some(crate::adding::Step::Failed(_))
+        )
     });
-    assert_eq!(step_words(&mail, cx), "You signed in as bo@outlook.com. Sign in as ann@outlook.com.");
+    assert_eq!(
+        step_words(&mail, cx),
+        "You signed in as bo@outlook.com. Sign in as ann@outlook.com."
+    );
     assert_eq!(kept.lock().unwrap()["account:ann@outlook.com"], "rt-1");
 }
 
@@ -200,19 +255,32 @@ fn another_address_keeps_the_old_token() {
 fn a_sign_in_while_paused_clears_the_refusal() {
     let rt = runtime();
     let certs = fake::certs();
-    let (token, _) = oauth::endpoint(vec![(400, EXPIRED.into()), (200, granted("ann@outlook.com"))]);
+    let (token, _) = oauth::endpoint(vec![
+        (400, EXPIRED.into()),
+        (200, granted("ann@outlook.com")),
+    ]);
     let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![imap("at-2", vec![])]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), incoming.port, outgoing.port);
     let kept = keys.kept.clone();
     let mut cx = TestAppContext::single();
-    let (mail, cx) = refused(&mut cx, dir.path(), id, keys, &certs, Arc::new(Mutex::new(token)));
+    let (mail, cx) = refused(
+        &mut cx,
+        dir.path(),
+        id,
+        keys,
+        &certs,
+        Arc::new(Mutex::new(token)),
+    );
     cx.update(|_, app| mail.update(app, |mail, cx| mail.set_paused(true, cx)));
     oauth::approve(&cx.opened_url().unwrap()).join().unwrap();
     settle(cx, |app| mail.read(app).adding.is_none());
     cx.update(|_, app| {
         let syncing = &mail.read(app).syncs[&id];
-        assert_eq!((syncing.failed.as_deref(), syncing.signed_out), (None, false));
+        assert_eq!(
+            (syncing.failed.as_deref(), syncing.signed_out),
+            (None, false)
+        );
         assert!(syncing.task.is_none(), "paused, nothing syncs");
     });
     settle(cx, |_| true);
@@ -262,8 +330,12 @@ fn heard(told: &Receiver<()>, cx: &mut VisualTestContext) {
 fn a_sign_in_during_a_sync_starts_over_on_the_new_token() {
     let rt = runtime();
     let certs = fake::certs();
-    let (token, asked) = oauth::endpoint(vec![(400, EXPIRED.into()), (200, granted("ann@outlook.com"))]);
-    let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![imap("at-2", vec![]), listed("at-3")]);
+    let (token, asked) = oauth::endpoint(vec![
+        (400, EXPIRED.into()),
+        (200, granted("ann@outlook.com")),
+    ]);
+    let (incoming, outgoing, scripts) =
+        servers(&rt, &certs, vec![imap("at-2", vec![]), listed("at-3")]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), incoming.port, outgoing.port);
     let kept = keys.kept.clone();
@@ -283,14 +355,22 @@ fn a_sign_in_during_a_sync_starts_over_on_the_new_token() {
         settle(cx, |_| true);
         let syncing = cx.update(|_, app| {
             let syncing = &mail.read(app).syncs[&id];
-            (syncing.task.is_some(), syncing.signed_out, syncing.failed.clone())
+            (
+                syncing.task.is_some(),
+                syncing.signed_out,
+                syncing.failed.clone(),
+            )
         });
         (syncing, cx.debug_bounds("mail-sign-in-again").is_some())
     };
     // Half a second the refusal must stay gone.
     for _ in 0..10 {
         std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(shown(cx), ((true, false, None), false), "the old refusal stays gone");
+        assert_eq!(
+            shown(cx),
+            ((true, false, None), false),
+            "the old refusal stays gone"
+        );
     }
     release_new.send(()).unwrap();
     synced(&mail, id, cx);

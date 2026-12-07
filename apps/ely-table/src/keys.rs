@@ -11,7 +11,11 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new(secondary!("f"), ely_office::FindReplace, context),
         KeyBinding::new(secondary!("t"), crate::table_style::FormatTable, context),
         KeyBinding::new(secondary!("shift-v"), crate::data::PasteValues, context),
-        KeyBinding::new(secondary!("shift-u"), crate::bars::ToggleFormulaBar, context),
+        KeyBinding::new(
+            secondary!("shift-u"),
+            crate::bars::ToggleFormulaBar,
+            context,
+        ),
         KeyBinding::new(secondary!("`"), crate::view::ToggleFormulas, context),
         // Windows reports Ctrl+Shift+` as "~".
         KeyBinding::new(secondary!("~"), crate::view::ToggleFormulas, context),

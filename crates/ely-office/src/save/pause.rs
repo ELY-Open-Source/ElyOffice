@@ -14,16 +14,25 @@ const CAP: Duration = Duration::from_secs(2);
 /// How long a save asked at `asked` still waits.
 fn wait(typed: Option<Instant>, asked: Instant, now: Instant) -> Option<Duration> {
     let due = (typed? + PAUSE).min(asked + CAP);
-    due.checked_duration_since(now).filter(|wait| !wait.is_zero())
+    due.checked_duration_since(now)
+        .filter(|wait| !wait.is_zero())
 }
 
 fn due<H: Tabs>(host: &H, id: u64, asked: Instant, cx: &App) -> Option<Duration> {
-    let typed = host.tab(id).and_then(|tab| H::Engine::typed_at(tab.view.read(cx)));
+    let typed = host
+        .tab(id)
+        .and_then(|tab| H::Engine::typed_at(tab.view.read(cx)));
     wait(typed, asked, cx.background_executor().now())
 }
 
 /// Runs `then` once tab `id`'s typing pauses, `CAP` at most.
-pub(crate) fn at_pause<H: Tabs>(host: &mut H, id: u64, then: Waiting<H>, window: &mut Window, cx: &mut Context<H>) {
+pub(crate) fn at_pause<H: Tabs>(
+    host: &mut H,
+    id: u64,
+    then: Waiting<H>,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     let asked = cx.background_executor().now();
     let Some(wait) = due(host, id, asked, cx) else {
         return then(host, window, cx);
@@ -44,8 +53,15 @@ fn after<H: Tabs>(id: u64, asked: Instant, wait: Duration, then: Waiting<H>, cx:
                 return after(id, asked, wait, then, cx);
             }
             let waited = cx.background_executor().now() - asked;
-            let why = if waited >= CAP { "typing went on" } else { "typing paused" };
-            log::info!("office: tab {id}'s save starts {} ms after it was asked: {why}", waited.as_millis());
+            let why = if waited >= CAP {
+                "typing went on"
+            } else {
+                "typing paused"
+            };
+            log::info!(
+                "office: tab {id}'s save starts {} ms after it was asked: {why}",
+                waited.as_millis()
+            );
             if let Some(tab) = host.tab_mut(id) {
                 tab.pausing -= 1;
             }
@@ -66,10 +82,26 @@ mod tests {
         let asked = Instant::now();
         let ms = Duration::from_millis;
         assert_eq!(wait(None, asked, asked), None, "nothing typed: at once");
-        assert_eq!(wait(Some(asked - PAUSE), asked, asked), None, "already paused");
-        assert_eq!(wait(Some(asked - ms(100)), asked, asked), Some(PAUSE - ms(100)), "the rest of the pause");
+        assert_eq!(
+            wait(Some(asked - PAUSE), asked, asked),
+            None,
+            "already paused"
+        );
+        assert_eq!(
+            wait(Some(asked - ms(100)), asked, asked),
+            Some(PAUSE - ms(100)),
+            "the rest of the pause"
+        );
         let late = asked + ms(1900);
-        assert_eq!(wait(Some(late), asked, late), Some(ms(100)), "typing on: the cap");
-        assert_eq!(wait(Some(asked + CAP), asked, asked + CAP), None, "the cap reached");
+        assert_eq!(
+            wait(Some(late), asked, late),
+            Some(ms(100)),
+            "typing on: the cap"
+        );
+        assert_eq!(
+            wait(Some(asked + CAP), asked, asked + CAP),
+            None,
+            "the cap reached"
+        );
     }
 }
