@@ -2584,6 +2584,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 用户 2026-12-07 定：余下的问题由我们自己改，改好再答复作者。派发：dev-4（把 PR 头 e73a5812 原样合入自己的分支，保留作者的提交，在其上修第 2 轮的三条；审过后合入 main，PR 随之记为已合并，再留言）
   - 作者随即自推修复（新头 43115688），dev-4 叫停，送 reviewer 第 3 轮。用户 2026-12-07 定：这一轮没过也不再退回作者，由我们接过其提交修好余项、审过后合并，再留言
   - 第 3 轮 FAIL（head 43115688）：阻断 1（估值未超而实测超限的页仍建完整份列表再丢，且不记住该决定，每个图块重演；录制中分配失败到不了直接渲染）、待修 2（净堆增量量不出列表钉住的已载资源；索引色测试先画整页，恢复旧回调仍通过）。照用户所定不再退回作者：dev-4 接过 43115688（保留作者提交）修这三条，方向由 lead 定，修好重审后合并，再留言
+  - dev-4 的四次 verify 各败于别的包的偶发测试（ElyShow master、smtp 中断、ElyMail OAuth），ElyPDF 的测试皆过、单跑皆过；lead 判与改动无关，令其提交送审，合入后在 main 上的 verify 为门
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2612,6 +2613,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：两个 worktree 并行各跑一次带引擎 verify 皆退出码 0；回报列出每条改了什么、仍守住什么
   - 依赖：R28.15（同改 verify 时免冲突）。文件：`crates/ely-lok/` 与相关应用的测试
   - 另见（dev-1，两次）：ely-show `tests::master::a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so`（`master.rs:447`，提示计数 0 应为 3）在负载下失败
+  - 另见（dev-4，R28.27 的四次 verify）：ElyMail `tests::again::a_refused_token_signs_in_again_and_syncs`（`again.rs:136`，假 OAuth 服务“the request ended early”，os error 10054）；`tests\smtp.rs` 那次 cargo test 无任何输出即非 0 结束，`verify.py` 的 `cargo_ran` 不打印 cargo 的退出码，须补上
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
