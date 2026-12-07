@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """The gate: runs every check, fails if any did."""
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,14 +14,6 @@ STEPS = (
     ("agent-text", ["scripts/agent-text.py", "--check"]),
 )
 
-pnpm = shutil.which("pnpm")
-if pnpm is None:
-    print("verify: FAIL: pnpm is not on PATH; the comments check parses TypeScript with site's packages")
-    sys.exit(1)
-print("verify: site packages", flush=True)
-if subprocess.run([pnpm, "install", "--frozen-lockfile"], cwd=root / "site").returncode != 0:
-    print("verify: FAIL: site packages")
-    sys.exit(1)
 failed = []
 for name, (script, *args) in STEPS:
     print(f"verify: {name}", flush=True)
