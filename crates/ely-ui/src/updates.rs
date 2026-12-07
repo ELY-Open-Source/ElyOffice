@@ -374,7 +374,9 @@ impl Updates {
 }
 
 #[cfg(test)]
-pub(crate) use view::{offer_for_tests, withdraw_for_tests};
+pub(crate) use view::offer_for_tests;
+#[cfg(all(test, not(target_os = "macos")))]
+pub(crate) use view::withdraw_for_tests;
 
 #[cfg(test)]
 mod tests;
