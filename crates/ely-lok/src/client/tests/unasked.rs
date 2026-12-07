@@ -4,30 +4,28 @@ use std::time::Duration;
 
 use super::*;
 
-/// Loads a new `name` holding `text`; past 60 s it fails.
+/// Loads a new `name`, then a docx; past 60 s it fails.
 fn refused(install: &std::path::Path, name: &str, text: &str) -> std::io::Error {
     let dir = tempfile::tempdir().expect("a temp dir");
     let file = dir.path().join(name);
     std::fs::write(&file, text).expect("the file");
+    let after = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office/backslash.docx");
     let mut worker = Worker::spawn(install, &dir.path().join("profile")).expect("the worker");
     worker.ready().expect("the worker passes its checks");
     let pid = worker.child.get().expect("the worker process").id();
     let (done, wait) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        let loaded = worker.load(&crate::file_url(&file));
-        done.send((loaded.map(|_| ()), worker))
-            .expect("the test waits");
+        let loaded = worker.load(&crate::file_url(&file)).map(|_| ());
+        let next = worker.load(&crate::file_url(&after)).map(|_| ());
+        done.send((loaded, next, worker)).expect("the test waits");
     });
-    let Ok((loaded, mut worker)) = wait.recv_timeout(Duration::from_secs(60)) else {
+    let Ok((loaded, next, _worker)) = wait.recv_timeout(Duration::from_secs(60)) else {
         kill(pid);
-        panic!("{name} still loading after 60 s");
+        panic!("{name} and the docx still loading after 60 s");
     };
     let error = loaded.expect_err("a load without options opened");
-    let after = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/fixtures/office/backslash.docx");
-    worker
-        .load(&crate::file_url(&after))
-        .expect("the worker loads after the refusal");
+    next.expect("the worker loads after the refusal");
     error
 }
 
