@@ -2585,6 +2585,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 作者随即自推修复（新头 43115688），dev-4 叫停，送 reviewer 第 3 轮。用户 2026-12-07 定：这一轮没过也不再退回作者，由我们接过其提交修好余项、审过后合并，再留言
   - 第 3 轮 FAIL（head 43115688）：阻断 1（估值未超而实测超限的页仍建完整份列表再丢，且不记住该决定，每个图块重演；录制中分配失败到不了直接渲染）、待修 2（净堆增量量不出列表钉住的已载资源；索引色测试先画整页，恢复旧回调仍通过）。照用户所定不再退回作者：dev-4 接过 43115688（保留作者提交）修这三条，方向由 lead 定，修好重审后合并，再留言
   - dev-4 的四次 verify 各败于别的包的偶发测试（ElyShow master、smtp 中断、ElyMail OAuth），ElyPDF 的测试皆过、单跑皆过；lead 判与改动无关，令其提交送审，合入后在 main 上的 verify 为门
+  - dev-4 交 a64fd762（作者三个提交之上的修复）。我方修复第 1 轮 FAIL：阻断 2（预算在分配成功后才生效，列表扩容与 Type 3 字形可越过 16 MiB；进程内 MuPDF 测试并行读写 shim 的 C 全局状态）、待修 1（缓存账漏掉列表钉住的颜色空间与 ICC profile），原样发回 dev-4。用户定过“没过也自己修好”，继续修，不发回作者
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
