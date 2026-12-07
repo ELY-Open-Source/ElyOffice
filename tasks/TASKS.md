@@ -2615,11 +2615,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`Cargo.lock`
   - 2026-12-07 派发：dev-4。交 7661f0fa（serde_json → 1.0.157，其余不变），第 1 轮 PASS
   - 已合入 main；合入后 `scripts/deny.sh` 四项皆 ok，verify 退出码 0（3195 过、0 败，`RUST_TEST_THREADS=8`）。main 头的 `pr` 结果下次扫描核
-- [ ] R28.34 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of_the_worker`、`busy::a_shown_tab_s_tile_stops_another_tab_s_snapshot`、`reveal::an_edit_is_timed_by_the_first_whole_fresh_screen`、`snapshot::a_waiting_key_stops_a_snapshot`、`latency::keys_never_wait_behind_the_event_watch`、`sheet::nothing_to_undo_in_calc_answers_at_once`、ely-show `timer::all_slides_share_a_countdown…`、ely-table `aids::validation_choices_close…`），verify 带上测试后会随机打红。同类已过两次（自进化）：查清各条量的是什么，改成不随机器负载而变的断言（比次序、比相对量或单独串行跑），不放宽所守的性质、不加重试
+- [>] R28.34 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of_the_worker`、`busy::a_shown_tab_s_tile_stops_another_tab_s_snapshot`、`reveal::an_edit_is_timed_by_the_first_whole_fresh_screen`、`snapshot::a_waiting_key_stops_a_snapshot`、`latency::keys_never_wait_behind_the_event_watch`、`sheet::nothing_to_undo_in_calc_answers_at_once`、ely-show `timer::all_slides_share_a_countdown…`、ely-table `aids::validation_choices_close…`），verify 带上测试后会随机打红。同类已过两次（自进化）：查清各条量的是什么，改成不随机器负载而变的断言（比次序、比相对量或单独串行跑），不放宽所守的性质、不加重试
   - 完成标准：两个 worktree 并行各跑一次带引擎 verify 皆退出码 0；回报列出每条改了什么、仍守住什么
   - 依赖：R28.15（同改 verify 时免冲突）。文件：`crates/ely-lok/` 与相关应用的测试
   - 另见（dev-1，两次）：ely-show `tests::master::a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so`（`master.rs:447`，提示计数 0 应为 3）在负载下失败
   - 另见（dev-4，R28.27 的四次 verify）：ElyMail `tests::again::a_refused_token_signs_in_again_and_syncs`（`again.rs:136`，假 OAuth 服务“the request ended early”，os error 10054）；`tests\smtp.rs` 那次 cargo test 无任何输出即非 0 结束，`verify.py` 的 `cargo_ran` 不打印 cargo 的退出码，须补上
+  - 2026-12-07 派发：dev-1（另含 ely-doc `refs::tests::references_go_in_through_their_dialogs`；`cargo_ran` 打印 cargo 的退出码）
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
@@ -2629,6 +2630,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：复现用的测试修前失败、修后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.30（可能动 `patches/libreoffice/` 与 `docs/compatibility.md`）。文件：`crates/ely-lok/src/handshake.rs`、`crates/ely-lok/` 的 worker 启动、`patches/libreoffice/`（若根因在 0062）
   - 2026-12-07 派发：dev-2
+  - 2026-12-07 R28.15 合入后放行重建主检出的内核（带 0231），已知会 dev-4、dev-5 其间带内核的测试会受影响
 - [ ] R28.36 组件库 main 的 deny 红（heapless 0.9.3、url 2.5.8、cookie 0.18.2、serde_json 1.0.151 的公告与 pin-project-lite 0.2.17 被撤回）：在组件库里升到各公告的修复版，不加忽略项，开 PR、审过后合并
   - 完成标准：组件库 main 头的 deny 任务 success
   - 依赖：R28.29（同改组件库的 `Cargo.lock`）。文件：组件库仓库的 `Cargo.lock`
