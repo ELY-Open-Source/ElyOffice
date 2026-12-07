@@ -2419,7 +2419,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：writer fsgi01eu5h1cvje8dpuc71qe 撰答复；已留言并以 not planned 关闭（https://github.com/ELY-Open-Source/ElyOffice/issues/205#issuecomment-7469471395）
   - 完成标准：`gh issue view 205 --json state,stateReason` 为 CLOSED、NOT_PLANNED，留言带 `<!-- ely:R28.5:done -->`
   - 依赖：无。文件：无（记录由 lead 写）
-- [>] R28.6 Mac arm64 上 LOK worker 在删幻灯片后读值时崩（`lcl_SlideObjects`，补丁 0027，R27.90 带入）：在 Mac（6632）以 `ELY_REQUIRE_ENGINES=1` 复现，先有稳定失败的回归（或崩溃栈），定位根因并修，新补丁追加不改旧序号
+- [x] R28.6 Mac arm64 上 LOK worker 在删幻灯片后读值时崩（`lcl_SlideObjects`，补丁 0027，R27.90 带入）：在 Mac（6632）以 `ELY_REQUIRE_ENGINES=1` 复现，先有稳定失败的回归（或崩溃栈），定位根因并修，新补丁追加不改旧序号
   - 2026-12-07 派发：dev-5 rfjo7259rbbdtoosn3fs7o7g，分支 cindy/pensive-bohr
   - 完成标准：回报附修复前的失败或崩溃输出；修复后 Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok a_batch_that_deletes_the_slide_numbers_nothing_after` 连跑 20 次全过，并附 worker 的 `ely-kernel-id`。复现不了即回报 BLOCKED 并附所试
   - 依赖：R28.1（可先开工）。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的该测试
@@ -2428,6 +2428,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 回报 430428b6：Mac arm64 自建内核（kernel-id 74e8e90a）上原测试与新测试各连跑 20 次全过，原测试 4 路并行各 25 次全过；送审第 1 轮。Windows、Linux 的内核未带 0229 重建
   - 第 1 轮 FAIL：待修 1（同步切页扩大到所有 Impress 读值，只遍历模型的读值也会切页并发 SET_PART，无回归覆盖），发回
   - dev-5 交 b146b030（同步恢复只限读所示幻灯片的值，新回归 20 次全过，Mac kernel-id 03623911），送审第 2 轮
+  - 第 2 轮 PASS（b146b030），已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（f600ca8c）为 success。0229 未在 Windows、Linux 内核上编译，见 R28.22
 - [x] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
   - 2026-12-07 派发：dev-4 rjlf0hefnkegj96delxvia83，分支 cindy/swift-goldberg
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
@@ -2504,6 +2505,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：待修 1（延期的 PR 已有未完条目时会在下一节排两次，应并入已有条目），发回
   - dev-3 交 86bb138f，送审第 2 轮
   - 第 2 轮 PASS（86bb138f），已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（b63a5f79）为 success
+- [>] R28.22 各发布机的共享引擎（`ELY_SHARE`）带补丁 0229 重建并验证：Mac arm64、Mac Intel（有该机时）、Windows（本机）、Linux（Omarchy）；常设决定“新的 LibreOffice 补丁须先在各机的共享引擎上重建”
+  - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报带全序列；各机设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 通过，并记各机的 `ely-kernel-id`；0229 在 Windows 或 Linux 编不过即回报
+  - 依赖：R28.6。文件：无（只动各机 `engines/` 与共享引擎，不入库）；编不过须改补丁时另立条
+  - 2026-12-07 派发：dev-5
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2511,7 +2516,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
