@@ -170,6 +170,24 @@ fn a_batch_that_deletes_the_slide_numbers_nothing_after() {
     assert!(read(&mut worker, &doc).selection.is_none(), "slide two's shape is not selected");
 }
 
+/// R28.6: a read before the queued switch.
+#[test]
+fn objects_read_right_after_deleting_the_shown_slide() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = loaded(&dir);
+    for round in 0..20 {
+        doc.show_sheet(&mut worker, 0).expect("shows slide one");
+        worker.run(&doc, "slide.delete", &[]).expect("deletes slide one");
+        let shown = read(&mut worker, &doc);
+        assert_eq!(shown.objects.len(), 1, "round {round}: slide two's one shape");
+        worker.run(&doc, "edit.undo", &[]).expect("slide one is back");
+    }
+}
+
 /// R27.29 round 2: an early switch stops the batch.
 #[test]
 fn a_batch_read_on_another_slide_runs_nothing() {
