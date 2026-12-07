@@ -2483,6 +2483,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-1
   - dev-1 回报 a21108f3，送审第 1 轮：有内核即带引擎跑全部（3188 过，约 21 分钟），否则照 `pr.yml` 排除 8 个包（1155 过，约 8 分钟）；另跑官网单测与 `tests/perf`。排除名单存 `tests/engine-crates.txt`，`pr.yml` 暂另有一份，R28.17 改为读它。后果：此后本机每次合并后的 verify 约 21 分钟、19 线程
   - 第 1 轮 FAIL：阻断 3（只有 MuPDF 无内核时跳过了能跑的 PDF 测试；空的内核目录被当成有内核；设了目标三元组时 worker 路径取错），发回
+  - 第 2 轮 FAIL（cfa706b1）：阻断 2（test 步覆盖调用方的 `PKG_CONFIG_PATH`，PDF worker 建不出被当成没有而仍报全绿；覆盖显式 `ELY_GIT`）。lead 读 diff 判根因为一：test 步覆盖调用方环境并把“建不出”当“没有”；定法已发回 dev-1（不覆盖已设的值；PDF worker 建不出即失败，pdf 组恒跑），第 3 轮为末轮。登记：指定目标三元组时 doctest 偶发 E0462（共享依赖）；ely-lok 的 `version.ini` BuildId 偶发读成 development（与 decisions 已记的症状一致）
 - [ ] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.14。文件：verify 脚本、所选应用的测试入口
