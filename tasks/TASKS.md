@@ -2376,6 +2376,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-07T05:17Z（T 改为此刻）：新议题 #207（ElyTable 单独开 csv 与从历史开文件卡在加载，立 R28.26）；新外部 PR #208（ElyPDF 大图，立 R28.27）；#204、#205、#206 已关，末条皆本方留言；等报告者的各条无新回复；PR #182 head e38da84d 未变、无新 review；`gpui-pre` 0.3.16 已发布（钉 0.3.15，立 R28.28），组件库 main a1de65bd 即 pin；main 193e7871 的 `pr` 与 CodeQL 皆 success（de192856 及之前因 R28.24、R28.25 两处为 failure，已修）
+
 本节规则（胜过两条自动化的提示词；计划审查 2026-12-07 后写定）：
 - 批：议题与 PR 的条目至多 6 条为一批；每条各自送审（审的是该条的末端哈希），PASS 后逐条合入并跑 verify；一批合完后在本机、Mac、Omarchy 各跑一次带引擎的全部测试，结果记在批末一行，红的立条
 - 冻结：周五 12:00 的那次先扫描到 12:00 为止并立条，再写“已冻结”；冻结后整体审查的发现与红的 CI 写成 90 下的待办行，发布与验收后在下一节立条
@@ -2532,19 +2534,32 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 交 aaad3706（开发模式探针 DELETE_READ 与三条新测试；Mac arm64 整组 30/30 过，Linux 3/3；旧 0229 内核上新测试 3/3 败），送审第 1 轮
   - 第 1 轮 FAIL：阻断 1（普通 worker 在拒绝探针前已推进修订号）、待修 1（探针接受演示文稿不支持的读值，先删页再报错），发回
   - dev-2 交 55f3890b（探针过了门禁与参数检查才推进修订，只接受两个读值；Mac arm64 整组 30/30，每次 18 项），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0
-- [>] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
+- [x] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
   - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`docs/compatibility.md`
   - 2026-12-07 派发：dev-4。运行 47741293367（3267ceb9）、其后 75dbc416、0f9fa46b 同败
   - dev-4 交 bc780259，第 1 轮 PASS，已合入 main，合入后 verify 与 `compatibility.py --check` 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾
   - 登记：这一步（`compatibility.py --check`、`test-map.py`）只在 `pr.yml` 里、不在 verify 里，合入内核补丁时本地查不出；并入 R28.16 一并搬进 verify
   - 运行 47744597818（6734153d）：`compatibility.py --check` 那一步已过，checks 任务另败于 `panics.py`，见 R28.25；本条等 R28.25 后 checks 转绿再勾
-- [>] R28.25（优先，main 的 CI 红）`pr.yml` 的“Panics listed with reasons”自 R28.11 的全仓格式化起败：`scripts/panics.tsv` 按表达式原文记，rustfmt 把这些表达式折行后原文对不上（每处报一条 new、一条 gone，个数未变）。让清单与格式化后的源码重新相符，各条的理由原样保留，不借机增删条目
+- [x] R28.25（优先，main 的 CI 红）`pr.yml` 的“Panics listed with reasons”自 R28.11 的全仓格式化起败：`scripts/panics.tsv` 按表达式原文记，rustfmt 把这些表达式折行后原文对不上（每处报一条 new、一条 gone，个数未变）。让清单与格式化后的源码重新相符，各条的理由原样保留，不借机增删条目
   - 完成标准：`python3 scripts/panics.py`（照 `pr.yml` 设 `PANICS_BASE`）退出码 0；清单的条数与各条理由和改前一致（回报给出核对办法与结果）；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`scripts/panics.tsv`（若根因在比对办法而不在清单，回报方案由 lead 定，不自行改 `scripts/panics.py`）
   - 2026-12-07 派发：dev-4。运行 47744597818（6734153d）
   - dev-4 交 d800db9d（只改 24 行的表达式一列，291 行的文件、种类、平台、理由与行序不变），第 1 轮 PASS（reviewer 以失败的 Linux CI 日志还原 289 个位置，与新清单逐项相符），已合入 main，合入后 verify 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾本条与 R28.24
+  - 已办：e7221419 及其后各提交（至 193e7871）的 `pr` 与 CodeQL 皆 success，本条与 R28.24 勾
   - 自进化：`pr.yml` 里有而 verify 里没有的检查使 main 变红已两次（R28.24 的 compatibility、本条的 panics）；R28.16 把 `pr.yml` checks 任务的各项机械检查都搬进 verify，不止 `check.sh` 的三项
+- [>] R28.26 #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 csv 才行）；打开 ElyTable 后点历史里的文件也一直加载。报告者即维护者。先复现并写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
+  - 完成标准：回报附新测试修复前的失败输出与修复后的通过输出；Windows 上以冷启动（无已开文档）直接开 csv 与从历史开文件各实测一次能打开；`gh issue view 207 --json state` 为 CLOSED，留言带 `<!-- ely:R28.26:done -->`
+  - 依赖：无。文件：`apps/ely-table/`、`crates/ely-office/`（以根因所在为准）
+  - 2026-12-07 派发：dev-2
+- [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
+  - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
+  - 依赖：无。文件：见 PR
+  - 2026-12-07 送审：reviewer
+- [>] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
+  - 完成标准：`bash scripts/vendor-gpui.sh` 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
+  - 依赖：无（`AGENTS.md` 的版本号一行等 R28.14 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
+  - 2026-12-07 派发：dev-3
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
