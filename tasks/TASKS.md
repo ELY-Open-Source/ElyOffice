@@ -2497,7 +2497,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：同 R28.14
   - 2026-12-07 派发：dev-1
   - dev-1 交 40712749，第 1 轮 PASS，已合入 main；合入后带引擎 verify 退出码 0（3194 过、0 败）；合并前 main 头 6585ff22 的 `pr` 与 CodeQL 皆 success。此后带引擎的 verify 在本机约 20 分钟，只改 `tasks/TASKS.md` 的提交不再各跑一遍
-- [>] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
+- [x] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.31。文件：verify 脚本、所选应用的测试入口
   - 2026-12-07 派发：dev-1
@@ -2505,6 +2505,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 合入 main 后 verify 败于 clippy（huacnlee/cargo 共享目标目录的指纹写入失败，另一 worktree 同时在跑 verify；只见于带 `CARGO_SHARE_WORKSPACE_UNITS=0` 的运行），合并已撤销、未推送。发回 dev-1 查根因并给出多 worktree 并发的正解，修后重审
   - dev-1 查出合入后 verify 失败的根因：huacnlee/cargo 每次构建后的清理（build.gc）把全项目共用的构建目录当一个池子，超过上限就按最久未用删，删到别的 worktree 正在用的产物（设 `CARGO_SHARE_WORKSPACE_UNITS=0` 后目录约 32 GB，必超）。6c6e30f0（整个关掉清理）反被别处的清理删了产物，弃；36fd2ad7 改为 verify 在调用方未设时设 `CARGO_BUILD_GC_MAX_SIZE=none`（只关按大小删），verify-env 加一条检查。复跑中。余险：不经 verify 的 cargo 仍按大小删，根治须在本机 `~/.cargo/config.toml` 设 `[build.gc] max-size = "none"`，在项目目录外，记为提案
   - dev-1 交 c116598b 并报 BLOCKED：并发两轮四路全过；单跑全量 3195 过 0 败、run 步过，三个包的 doctest 因别处不带此修复的 cargo 的清理而缺产物。lead 定：不写项目目录外的本机配置（提案在文末，待用户定），c116598b 送 reviewer，合入后在 main 上的 verify 为门
+  - 第 1 轮（c116598b）FAIL，待修 1（verify-env 须锁住“清理仍开、调用方的值原样传下”）；第 2 轮 PASS（a9c076aa）。已合入本地 main，合入后的 verify 在跑
+  - 合入后 verify：首次 3194 过 1 败（ely-office `merge::tests::compare_opens_a_marked_copy_and_keeps_both_files` 报 `version BuildId is development`，即 R28.32 的偶发），run 步过；原样重跑退出码 0（3195 过、0 败；run 步 4150 ms）。已推
 - [ ] R28.16 verify 的其余机械规则不经 shell：`check.sh` 里只在 bash 里的各项（1000 行、本文件字节数、行尾）改由 verify 直接查，`check.sh` 改为调 verify
   - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
   - 依赖：R28.15。文件：verify 脚本、`scripts/check.sh`、`tests/scripts/check-rules.sh`、`tests/scripts/eol.sh`
@@ -2587,6 +2589,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮 FAIL（head 43115688）：阻断 1（估值未超而实测超限的页仍建完整份列表再丢，且不记住该决定，每个图块重演；录制中分配失败到不了直接渲染）、待修 2（净堆增量量不出列表钉住的已载资源；索引色测试先画整页，恢复旧回调仍通过）。照用户所定不再退回作者：dev-4 接过 43115688（保留作者提交）修这三条，方向由 lead 定，修好重审后合并，再留言
   - dev-4 的四次 verify 各败于别的包的偶发测试（ElyShow master、smtp 中断、ElyMail OAuth），ElyPDF 的测试皆过、单跑皆过；lead 判与改动无关，令其提交送审，合入后在 main 上的 verify 为门
   - dev-4 交 a64fd762（作者三个提交之上的修复）。我方修复第 1 轮 FAIL：阻断 2（预算在分配成功后才生效，列表扩容与 Type 3 字形可越过 16 MiB；进程内 MuPDF 测试并行读写 shim 的 C 全局状态）、待修 1（缓存账漏掉列表钉住的颜色空间与 ICC profile），原样发回 dev-4。用户定过“没过也自己修好”，继续修，不发回作者
+  - dev-4 交 992a89bf（分配前查预算、shim 的状态改线程局部、钉住的 ICC 等计为无限大而走直接绘制；verify 退出码 0，3213 过），送第 2 轮
+  - 第 2 轮 FAIL：阻断 1（预算拒绝发生在 Type 3 字形准备时，半份字形列表留在文档里并随页累积）、待修 1（软遮罩的传递函数未计）。lead 读 diff 判根因：账是逐类列举列表钉住的资源，每轮都再漏一类，且在 MuPDF 内部半途拒绝会留半成品。定改法：计数设备改白名单（未证明可计量的回调一律记无限大）、带 Type 3 字体的页不录制、一份文档发生过一次拒绝即此后全走直接绘制。发回 dev-4，剩一轮
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2648,6 +2652,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 分支头前移到 e6ae09bc（多 fc07c6bb、e6ae09bc，只动 gpui-pre-windows 的 `events.rs`，缩放变化后的 still-move）：dev-5 改用新 rev，三机 verify 以新 rev 重跑；此后再动不追
   - 用户 2026-12-07 再定：0.1.21 直接上 0.3.16（0015 对方已在补）。本条改道：来源取 ely-gpui-pre 的 0.3.16 分支（当时头 63253805，仍在动），R28.28 并入本条由 dev-5 一并做（版本要求、`open_window` 等 API 适配、各处版本行）；组件库 rev 暂用其 PR 29 的头 4683da64，合入其 main 后换最终 rev。0.3.15 的三机 verify 停掉。若仓库带第五个 crate gpui-pre-d3d11，则五条同一 rev。依赖改为：R28.29、对方含 0015 的最终 rev
   - dev-5 的工作中提交 95e9460a（已适配 0.3.16）。63253805 在 Omarchy 上编不过（X11 剪贴板缺 `HashMap` 导入），对方 6204f4dd 修。其后 ELYTerminal 的 lead 给出最终 rev：0.3.16 分支 95b1ddd314480b73d5e002a3918aef30c941d9cd（称已过审，此后只前移；此前历史重建过两次），带第五个 crate gpui-pre-d3d11（0015 在其中重做，605d970），五条同一 rev；其仓库的 CI 是对方的 T328，未做。dev-5 改用此 rev，重核本方补丁（细看 0008 与无障碍调试时间），三机完整 verify。只差组件库的最终 rev（R28.29）
+  - dev-5 交 fe1d1734（gpui 五个 crate 同钉 95b1ddd3；组件库暂 4683da64）：本方补丁 0001–0023 的行为在该 rev 上逐条核过；三机完整 verify 皆退出码 0（本机第二次才过，首次败于 ely-doc `refs` 的负载抖动与构建缓存被清）。未验证：命中顺序无专门测试、gpui 自己的 Linux 剪贴板与拖放、AccessKit 改写的三点、真实 WARP。第 1 轮 FAIL：阻断 3（`open_window` 变异步后——移到新窗时未保存的标签在等开窗期间失去归属；设置窗、更新窗、托盘重开主窗可重复开；放映开窗中关编辑窗遗留放映窗口）、待修 1（历史文档里的旧路径未标已移除）；锁文件与来源核过无异议。发回 dev-5
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
