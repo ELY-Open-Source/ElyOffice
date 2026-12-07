@@ -2504,6 +2504,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 fb3da682（选 ElyPDF；`ELY_SMOKE=document`；verify 新步 `run`；未设时置 `CARGO_SHARE_WORKSPACE_UNITS=0`）。第 1 轮 FAIL：阻断 1（缺全量 verify 退出码 0 的证据）、待修 1（调用方 `ELY_LOG=warn` 时 run 步误判）。第 2 轮 PASS（9e72b338；单跑全量退出码 0）。lead 定：并行标准收窄为“run 步在两个 worktree 并行时皆过”，整条 verify 并行皆过移交 R28.34
   - 合入 main 后 verify 败于 clippy（huacnlee/cargo 共享目标目录的指纹写入失败，另一 worktree 同时在跑 verify；只见于带 `CARGO_SHARE_WORKSPACE_UNITS=0` 的运行），合并已撤销、未推送。发回 dev-1 查根因并给出多 worktree 并发的正解，修后重审
   - dev-1 查出合入后 verify 失败的根因：huacnlee/cargo 每次构建后的清理（build.gc）把全项目共用的构建目录当一个池子，超过上限就按最久未用删，删到别的 worktree 正在用的产物（设 `CARGO_SHARE_WORKSPACE_UNITS=0` 后目录约 32 GB，必超）。6c6e30f0（整个关掉清理）反被别处的清理删了产物，弃；36fd2ad7 改为 verify 在调用方未设时设 `CARGO_BUILD_GC_MAX_SIZE=none`（只关按大小删），verify-env 加一条检查。复跑中。余险：不经 verify 的 cargo 仍按大小删，根治须在本机 `~/.cargo/config.toml` 设 `[build.gc] max-size = "none"`，在项目目录外，记为提案
+  - dev-1 交 c116598b 并报 BLOCKED：并发两轮四路全过；单跑全量 3195 过 0 败、run 步过，三个包的 doctest 因别处不带此修复的 cargo 的清理而缺产物。lead 定：不写项目目录外的本机配置（提案在文末，待用户定），c116598b 送 reviewer，合入后在 main 上的 verify 为门
 - [ ] R28.16 verify 的其余机械规则不经 shell：`check.sh` 里只在 bash 里的各项（1000 行、本文件字节数、行尾）改由 verify 直接查，`check.sh` 改为调 verify
   - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
   - 依赖：R28.15。文件：verify 脚本、`scripts/check.sh`、`tests/scripts/check-rules.sh`、`tests/scripts/eol.sh`
