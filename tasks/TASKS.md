@@ -2514,6 +2514,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
   - 2026-12-07 派发：dev-2
+  - dev-2 回报 BLOCKED（第一次）：只改测试做不到确定——Mac 上每个请求各是一个主队列块，排队的切页可落在任意两次请求之间；切页回调的次数在新旧补丁下相同。lead 定：worker 加一个只在开发模式可用的探针，在同一个块里删页、读值并记前后有无页；现有测试收成只查崩溃。文件范围扩为 `crates/ely-lok/` 里探针所需的
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
