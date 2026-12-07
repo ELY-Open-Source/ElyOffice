@@ -1,6 +1,5 @@
 #![cfg(windows)]
 
-
 use std::{fs::File, os::windows::fs::OpenOptionsExt, path::Path};
 
 use ely_mail_engine::{Fetched, Key, MailboxId, Store};

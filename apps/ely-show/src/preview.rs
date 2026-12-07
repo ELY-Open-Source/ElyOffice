@@ -200,7 +200,12 @@ impl Deck {
         };
         let pictures: Vec<&Arc<RenderImage>> = match &preview.playing {
             Playing::Effects { layers, .. } => layers.iter().map(|(_, image)| image).collect(),
-            Playing::Transition { from, to, .. } => from.iter().flatten().chain(to).map(|(_, image)| image).collect(),
+            Playing::Transition { from, to, .. } => from
+                .iter()
+                .flatten()
+                .chain(to)
+                .map(|(_, image)| image)
+                .collect(),
         };
         for picture in pictures {
             self.retired.push(picture.clone());
@@ -270,12 +275,7 @@ impl Deck {
                 // Exits are not read; the old slide shows everything.
                 let from = (from.as_deref())
                     .map(|from| compose::slide(from, |_| true, frame, paper).into_any_element());
-                compose::transition(
-                    (from, to),
-                    &transition::frame(preset, p),
-                    frame,
-                    paper,
-                )
+                compose::transition((from, to), &transition::frame(preset, p), frame, paper)
             }
         };
         Some(

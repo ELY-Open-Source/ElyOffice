@@ -3,7 +3,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[test]
 fn french_regions_and_posix_tags_select_french() {
-    for tag in ["fr", "fr-FR", "fr_CA.UTF-8", "FR-be", "fr_CH@euro", "fr.UTF-8"] {
+    for tag in [
+        "fr",
+        "fr-FR",
+        "fr_CA.UTF-8",
+        "FR-be",
+        "fr_CH@euro",
+        "fr.UTF-8",
+    ] {
         assert_eq!(resolve(tag), "fr-FR", "{tag}");
     }
     for tag in ["fra", "frx-FR", "fy-NL"] {
@@ -41,16 +48,31 @@ fn french_catalog_renders_menus_counts_and_kernel_text(cx: &mut gpui::TestAppCon
         super::install_as("fr-FR", cx);
         assert_eq!(super::text(cx, "command.file.save", &[]), "Enregistrer");
         assert_eq!(super::text(cx, "menu.edit", &[]), "Édition");
-        assert_eq!(super::text(cx, "table.sheet.insert", &[]), "Insérer une feuille");
-        assert_eq!(super::text(cx, "settings.paper.letter", &[]), super::text(cx, "doc.paper.letter", &[]));
+        assert_eq!(
+            super::text(cx, "table.sheet.insert", &[]),
+            "Insérer une feuille"
+        );
+        assert_eq!(
+            super::text(cx, "settings.paper.letter", &[]),
+            super::text(cx, "doc.paper.letter", &[])
+        );
         assert_eq!(super::text(cx, "doc.paper.legal", &[]), "Légal");
         assert_eq!(super::word_count(cx, 1, 1, None), "1 mot, 1 caractère");
         assert_eq!(super::word_count(cx, 2, 3, Some(1)), "1 sur 2 mots");
-        assert_eq!(super::text(cx, "table.error.div_zero", &[]), "Erreur : division par zéro");
+        assert_eq!(
+            super::text(cx, "table.error.div_zero", &[]),
+            "Erreur : division par zéro"
+        );
         assert_eq!(super::text(cx, "table.style.good", &[]), "Correct");
         assert_eq!(super::text(cx, "show.layout.0", &[]), "Diapo de titre");
         assert_eq!(super::text(cx, "tree.net.push", &[]), "Pousser");
-        assert_eq!(ely_gpui_component::i18n::text(cx, "find.replace_all", &[]), "Tout remplacer");
-        assert_eq!(ely_gpui_component::i18n::text(cx, "dialog.cancel", &[]), "Annuler");
+        assert_eq!(
+            ely_gpui_component::i18n::text(cx, "find.replace_all", &[]),
+            "Tout remplacer"
+        );
+        assert_eq!(
+            ely_gpui_component::i18n::text(cx, "dialog.cancel", &[]),
+            "Annuler"
+        );
     });
 }

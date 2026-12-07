@@ -194,7 +194,10 @@ impl Mail {
         let (read, open, filter) = (self.listing.read, self.open, self.filter);
         let held = self.held.clone();
         let scope = open.scope();
-        let search = match scope.map(|_| self.seeking.search(filter, &held, cx)).transpose() {
+        let search = match scope
+            .map(|_| self.seeking.search(filter, &held, cx))
+            .transpose()
+        {
             Ok(search) => search.flatten(),
             Err(error) => {
                 log::warn!("mail: a search's dates failed: {error}");
@@ -259,7 +262,9 @@ impl Mail {
                         };
                         mail.queued = queued;
                         let shown = rows.as_ref().map_or(0, |rows| rows.rows.len());
-                        log::info!("mail: list read {read} shows {shown} messages, searched {searched}");
+                        log::info!(
+                            "mail: list read {read} shows {shown} messages, searched {searched}"
+                        );
                         mail.listing.show(rows.map(Ok));
                     }
                     Err(error) => {

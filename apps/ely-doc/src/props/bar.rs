@@ -23,7 +23,10 @@ pub struct Bar {
 impl Bar {
     pub fn new(props: Entity<Props>, cx: &mut Context<Self>) -> Self {
         let observed = cx.observe(&props, |_, _, cx| cx.notify());
-        Bar { props, _props: observed }
+        Bar {
+            props,
+            _props: observed,
+        }
     }
 }
 
@@ -42,30 +45,117 @@ impl Props {
         let why = "doc.why.selection";
         let mark = |props: &Self, command: &'static str, icon, tip, cx: &Context<Self>| {
             let button = toggle(props, command, (Some(icon), ""), (tip, why), cx);
-            div().debug_selector(move || format!("doc-bar {command}")).child(button)
+            div()
+                .debug_selector(move || format!("doc-bar {command}"))
+                .child(button)
         };
         let history = ToolbarGroup::new()
-            .child(ely_office::history_button(("doc-bar-undo", IconName::Undo2, "office.undo", "office.why.undo"), undo, ely_office::Undo, cx))
-            .child(ely_office::history_button(("doc-bar-redo", IconName::Redo2, "office.redo", "office.why.redo"), redo, ely_office::Redo, cx));
+            .child(ely_office::history_button(
+                (
+                    "doc-bar-undo",
+                    IconName::Undo2,
+                    "office.undo",
+                    "office.why.undo",
+                ),
+                undo,
+                ely_office::Undo,
+                cx,
+            ))
+            .child(ely_office::history_button(
+                (
+                    "doc-bar-redo",
+                    IconName::Redo2,
+                    "office.redo",
+                    "office.why.redo",
+                ),
+                redo,
+                ely_office::Redo,
+                cx,
+            ));
         let name = Docs::text(cx, "doc.props.font", &[]);
         let font = font_box(self, ("doc-bar-font", name), &self.fonts, window, cx);
-        let size = size_box(self, ("doc-bar-size", Docs::text(cx, "doc.props.size", &[])), window, cx);
+        let size = size_box(
+            self,
+            ("doc-bar-size", Docs::text(cx, "doc.props.size", &[])),
+            window,
+            cx,
+        );
         let text = ToolbarGroup::new()
             .child(div().w(rems(10.)).child(font))
             .child(div().w(rems(4.5)).child(size));
         let marks = ToolbarGroup::new()
-            .child(mark(self, "format.bold", IconName::Bold, "doc.props.bold", cx))
-            .child(mark(self, "format.italic", IconName::Italic, "doc.props.italic", cx))
-            .child(mark(self, "format.underline", IconName::Underline, "doc.props.underline", cx))
-            .child(mark(self, "format.strikeout", IconName::Strikethrough, "doc.props.strikeout", cx));
+            .child(mark(
+                self,
+                "format.bold",
+                IconName::Bold,
+                "doc.props.bold",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "format.italic",
+                IconName::Italic,
+                "doc.props.italic",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "format.underline",
+                IconName::Underline,
+                "doc.props.underline",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "format.strikeout",
+                IconName::Strikethrough,
+                "doc.props.strikeout",
+                cx,
+            ));
         let align = ToolbarGroup::new()
-            .child(mark(self, "paragraph.left", IconName::AlignLeft, "doc.props.left", cx))
-            .child(mark(self, "paragraph.center", IconName::AlignCenter, "doc.props.center", cx))
-            .child(mark(self, "paragraph.right", IconName::AlignRight, "doc.props.right", cx))
-            .child(mark(self, "paragraph.justify", IconName::AlignJustify, "doc.props.justify", cx));
+            .child(mark(
+                self,
+                "paragraph.left",
+                IconName::AlignLeft,
+                "doc.props.left",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "paragraph.center",
+                IconName::AlignCenter,
+                "doc.props.center",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "paragraph.right",
+                IconName::AlignRight,
+                "doc.props.right",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "paragraph.justify",
+                IconName::AlignJustify,
+                "doc.props.justify",
+                cx,
+            ));
         let lists = ToolbarGroup::new()
-            .child(mark(self, "list.bullets", IconName::List, "doc.props.bullets", cx))
-            .child(mark(self, "list.numbering", IconName::ListOrdered, "doc.props.numbering", cx));
+            .child(mark(
+                self,
+                "list.bullets",
+                IconName::List,
+                "doc.props.bullets",
+                cx,
+            ))
+            .child(mark(
+                self,
+                "list.numbering",
+                IconName::ListOrdered,
+                "doc.props.numbering",
+                cx,
+            ));
         let bar = Toolbar::new()
             .child(history)
             .child(ToolbarSeparator)
@@ -94,16 +184,40 @@ impl Props {
         use ely_office::panel::Panel as _;
         let marks = [
             ("format.bold", ".uno:Bold", IconName::Bold, "doc.props.bold"),
-            ("format.italic", ".uno:Italic", IconName::Italic, "doc.props.italic"),
-            ("format.underline", ".uno:Underline", IconName::Underline, "doc.props.underline"),
-            ("format.strikeout", ".uno:Strikeout", IconName::Strikethrough, "doc.props.strikeout"),
+            (
+                "format.italic",
+                ".uno:Italic",
+                IconName::Italic,
+                "doc.props.italic",
+            ),
+            (
+                "format.underline",
+                ".uno:Underline",
+                IconName::Underline,
+                "doc.props.underline",
+            ),
+            (
+                "format.strikeout",
+                ".uno:Strikeout",
+                IconName::Strikethrough,
+                "doc.props.strikeout",
+            ),
         ];
         marks
             .into_iter()
             .map(|(command, uno, icon, tip)| {
                 let state = self.state(uno, cx);
-                let button = toggle(self, command, (Some(icon), ""), (tip, "doc.why.selection"), cx);
-                div().debug_selector(move || format!("doc-mini {command} {state:?}")).child(button).into_any_element()
+                let button = toggle(
+                    self,
+                    command,
+                    (Some(icon), ""),
+                    (tip, "doc.why.selection"),
+                    cx,
+                );
+                div()
+                    .debug_selector(move || format!("doc-mini {command} {state:?}"))
+                    .child(button)
+                    .into_any_element()
             })
             .collect()
     }

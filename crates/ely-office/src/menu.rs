@@ -17,7 +17,11 @@ pub fn take(view: &Entity<LokView>, cx: &mut App) -> Option<io::Result<(Offered,
         Err(error) => return Some(Err(error)),
     };
     // Without a click it opens at the caret.
-    let caret = || view.read(cx).cursor_bounds().map(|caret| caret.bottom_left());
+    let caret = || {
+        view.read(cx)
+            .cursor_bounds()
+            .map(|caret| caret.bottom_left())
+    };
     let Some(at) = at.or_else(caret) else {
         log::warn!("office: a menu with no click and no caret");
         return None;
@@ -41,7 +45,10 @@ pub enum Entry<P: 'static> {
 /// Cut, copy and paste as one row of icons.
 pub fn clipboard<P: Pick>(menu: Menu, picks: [P; 3], item: impl Fn(P) -> MenuItem) -> Menu {
     let icons = [IconName::Scissors, IconName::Copy, IconName::Clipboard];
-    let row = picks.into_iter().zip(icons).map(|(pick, icon)| item(pick).icon(icon));
+    let row = picks
+        .into_iter()
+        .zip(icons)
+        .map(|(pick, icon)| item(pick).icon(icon));
     menu.buttons(row)
 }
 
@@ -56,7 +63,9 @@ pub fn entries<P: Pick>(
     entries.iter().fold(menu, |menu, entry| match entry {
         Entry::Row(pick) => menu.item(item(*pick)),
         Entry::Sub(key, picks) => {
-            let sub = picks.iter().fold(Menu::new(), |sub, pick| sub.item(item(*pick)));
+            let sub = picks
+                .iter()
+                .fold(Menu::new(), |sub, pick| sub.item(item(*pick)));
             let any = picks.iter().any(|pick| on(*pick));
             menu.item(MenuItem::submenu(crate::text(cx, key, &[]), sub).disabled(!any))
         }

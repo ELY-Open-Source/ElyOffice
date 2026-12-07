@@ -154,7 +154,11 @@ fn apply(tx: &Transaction, aside: &mut Aside, here: &Here, change: Change) -> Re
             match theirs {
                 Some((account, false)) if account == here.account.0 => {}
                 // The server has no imported folder.
-                Some((_, true)) => return Err(Error::Invalid("mail is not moved into an imported folder".into())),
+                Some((_, true)) => {
+                    return Err(Error::Invalid(
+                        "mail is not moved into an imported folder".into(),
+                    ));
+                }
                 _ => return Err(Error::Invalid("mail moves within its own account".into())),
             }
             relocate(tx, here, target)

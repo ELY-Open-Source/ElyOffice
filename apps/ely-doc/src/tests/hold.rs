@@ -28,7 +28,11 @@ pub(crate) fn hold<W: Send + 'static>(worker: &Arc<Mutex<W>>) -> Held {
         }
     });
     holding.recv().expect("the lock is held");
-    Held { release, gave_up, holder }
+    Held {
+        release,
+        gave_up,
+        holder,
+    }
 }
 
 impl Held {

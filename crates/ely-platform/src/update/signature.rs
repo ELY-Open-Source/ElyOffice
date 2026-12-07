@@ -14,7 +14,9 @@ fn message(name: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// Signs `bytes`, named `name`, with a base64 seed.
 pub fn sign(seed: &str, name: &str, bytes: &[u8]) -> Result<String> {
-    let seed = STANDARD.decode(seed.trim()).context("the signing key is not base64")?;
+    let seed = STANDARD
+        .decode(seed.trim())
+        .context("the signing key is not base64")?;
     let pair = Ed25519KeyPair::from_seed_unchecked(&seed)
         .map_err(|error| anyhow!("the signing key is no ed25519 seed: {error}"))?;
     Ok(STANDARD.encode(pair.sign(&message(name, bytes))))
@@ -22,7 +24,9 @@ pub fn sign(seed: &str, name: &str, bytes: &[u8]) -> Result<String> {
 
 /// Passes only what `key` signed under this name.
 pub(super) fn verify(key: &str, name: &str, bytes: &[u8], signature: &str) -> Result<()> {
-    let key = STANDARD.decode(key.trim()).context("the release key is not base64")?;
+    let key = STANDARD
+        .decode(key.trim())
+        .context("the release key is not base64")?;
     let signature = STANDARD
         .decode(signature.trim())
         .with_context(|| format!("{name}'s signature is not base64"))?;
@@ -50,11 +54,24 @@ mod tests {
         let seed = STANDARD.encode(SEED);
         let signed = sign(&seed, "ely-doc-windows-x86_64.json", b"{}").expect("signed");
         verify(&key(), "ely-doc-windows-x86_64.json", b"{}", &signed).expect("its own signature");
-        let refused = |name: &str, bytes: &[u8], key: &str| verify(key, name, bytes, &signed).is_err();
-        assert!(refused("ely-doc-windows-x86_64.json", b"{ }", &key()), "changed bytes");
-        assert!(refused("ely-tree-windows-x86_64.json", b"{}", &key()), "another app's name");
-        assert!(refused("ely-doc-windows-x86_64.json", b"{}", KEY), "another key");
-        assert!(verify(&key(), "ely-doc-windows-x86_64.json", b"{}", "").is_err(), "no signature");
+        let refused =
+            |name: &str, bytes: &[u8], key: &str| verify(key, name, bytes, &signed).is_err();
+        assert!(
+            refused("ely-doc-windows-x86_64.json", b"{ }", &key()),
+            "changed bytes"
+        );
+        assert!(
+            refused("ely-tree-windows-x86_64.json", b"{}", &key()),
+            "another app's name"
+        );
+        assert!(
+            refused("ely-doc-windows-x86_64.json", b"{}", KEY),
+            "another key"
+        );
+        assert!(
+            verify(&key(), "ely-doc-windows-x86_64.json", b"{}", "").is_err(),
+            "no signature"
+        );
     }
 
     #[test]

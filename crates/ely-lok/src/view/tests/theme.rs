@@ -35,7 +35,11 @@ const DARK_PROFILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 struct Host(Entity<LokView>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         self.0.clone()
     }
 }
@@ -55,32 +59,52 @@ fn a_dark_app_paints_the_page_white() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let profile = dir.path().join("profile");
     std::fs::create_dir_all(profile.join("user")).expect("a profile");
-    std::fs::write(profile.join("user/registrymodifications.xcu"), DARK_PROFILE).expect("the scheme writes");
+    std::fs::write(profile.join("user/registrymodifications.xcu"), DARK_PROFILE)
+        .expect("the scheme writes");
     let source = dir.path().join("note.fodt");
     std::fs::write(&source, crate::client::tests::FODT).expect("the fixture writes");
     let mut started = crate::Worker::spawn(&install, &profile).expect("the worker");
-    let doc = started.load(&crate::file_url(&source)).expect("the document loads");
+    let doc = started
+        .load(&crate::file_url(&source))
+        .expect("the document loads");
     let laid = super::super::layout(&mut started, &doc).expect("the layout reads");
     let feed = (started.feed(), started.waiter());
     let worker = Arc::new(Mutex::new(started));
     super::ended_with_thread(&worker, dir);
     let shade = || {
         let mut worker = worker.lock().expect("the worker");
-        let tile = doc.paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64)).expect("a tile");
-        let sum: u64 = tile.pixels.as_chunks::<4>().0.iter().map(|px| u64::from(px[0]) + u64::from(px[1]) + u64::from(px[2])).sum();
+        let tile = doc
+            .paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64))
+            .expect("a tile");
+        let sum: u64 = tile
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|px| u64::from(px[0]) + u64::from(px[1]) + u64::from(px[2]))
+            .sum();
         sum / (64 * 64 * 3)
     };
-    worker.lock().expect("the worker").run(&doc, "view.theme", &["TEST_DARK"]).expect("the dark scheme");
+    worker
+        .lock()
+        .expect("the worker")
+        .run(&doc, "view.theme", &["TEST_DARK"])
+        .expect("the dark scheme");
     let dark = shade();
     assert!(dark < 100, "the kernel starts dark: {dark}");
-    let view = cx.update(|app| LokView::open(Arc::clone(&worker), doc.clone(), laid, feed.clone(), app));
+    let view =
+        cx.update(|app| LokView::open(Arc::clone(&worker), doc.clone(), laid, feed.clone(), app));
     let shown = view.clone();
     cx.add_window(move |_, _| Host(shown));
     assert!(
         settle(&cx, |app| view.read(app).lit() && view.read(app).settled()),
         "the scheme goes out"
     );
-    assert_eq!(paper(), gpui::white(), "the page mask is the scheme's white");
+    assert_eq!(
+        paper(),
+        gpui::white(),
+        "the page mask is the scheme's white"
+    );
     let light = shade();
     assert!(light > 240, "the view paints the page white: {light}");
 }

@@ -10,8 +10,8 @@ use ely_lok::{
     show::LAYOUTS,
 };
 use ely_office::menu::{self, Entry};
-use ely_ui::menu::Offer;
 use ely_office::prelude::*;
+use ely_ui::menu::Offer;
 use gpui::{App, Context, Entity};
 
 use crate::deck::Deck;
@@ -121,9 +121,17 @@ const TABLE: &[Entry<Pick>] = &[
     Entry::Line,
     Entry::Sub(
         "doc.menu.insert",
-        &[Pick::RowAbove, Pick::RowBelow, Pick::ColumnLeft, Pick::ColumnRight],
+        &[
+            Pick::RowAbove,
+            Pick::RowBelow,
+            Pick::ColumnLeft,
+            Pick::ColumnRight,
+        ],
     ),
-    Entry::Sub("doc.menu.delete", &[Pick::DeleteRows, Pick::DeleteColumns, Pick::DeleteTable]),
+    Entry::Sub(
+        "doc.menu.delete",
+        &[Pick::DeleteRows, Pick::DeleteColumns, Pick::DeleteTable],
+    ),
     Entry::Row(Pick::Merge),
     Entry::Line,
     Entry::Row(Pick::Comment),
@@ -212,7 +220,11 @@ impl Kind {
             Entry::Sub(_, picks) => picks,
             Entry::Line => &[],
         });
-        let mut commands: Vec<_> = CLIPBOARD.iter().chain(rows).map(|pick| menu::Pick::row(*pick).1).collect();
+        let mut commands: Vec<_> = CLIPBOARD
+            .iter()
+            .chain(rows)
+            .map(|pick| menu::Pick::row(*pick).1)
+            .collect();
         commands.sort_unstable();
         commands.dedup();
         commands
@@ -229,7 +241,11 @@ impl Deck {
         };
         let Some(kind) = Kind::of(offered.target) else {
             let error = format!("a {:?} menu in a presentation", offered.target);
-            return self.toast(Deck::text(cx, "office.error.engine", &[("error", &error)]), Severity::Danger, cx);
+            return self.toast(
+                Deck::text(cx, "office.error.engine", &[("error", &error)]),
+                Severity::Danger,
+                cx,
+            );
         };
         let commands = kind.commands();
         self.ask_in(
@@ -248,7 +264,10 @@ impl Deck {
 
     /// The menu's host, for the active deck.
     pub(crate) fn context_menu(&self, cx: &mut Context<Self>) -> Option<ContextMenu> {
-        let offer = self.menu.as_ref().filter(|offer| Some(offer.tab) == self.core.active())?;
+        let offer = self
+            .menu
+            .as_ref()
+            .filter(|offer| Some(offer.tab) == self.core.active())?;
         Some(offer.host("show-menu", menu_of(&cx.entity(), &offer.what, cx)))
     }
 

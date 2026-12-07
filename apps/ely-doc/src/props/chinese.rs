@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use ely_gpui_component::{i18n::I18n, theme::Theme};
-use ely_ui::laid::LaidOut;
 use ely_office::panel::Panel as _;
 use ely_platform::settings::Paper;
+use ely_ui::laid::LaidOut;
 use gpui::{Entity, TestAppContext, TestDispatcher, VisualTestContext};
 
 use super::Props;
@@ -18,9 +18,16 @@ use crate::tests::{blank, docs, settle, type_into};
 struct Shown(Entity<Props>);
 
 impl gpui::Render for Shown {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
-        gpui::div().w(gpui::px(320.0)).h(gpui::px(2400.0)).child(self.0.clone())
+        gpui::div()
+            .w(gpui::px(320.0))
+            .h(gpui::px(2400.0))
+            .child(self.0.clone())
     }
 }
 
@@ -63,36 +70,61 @@ fn the_page_and_style_groups_speak_chinese() {
     };
     cx.update(|app| {
         let shown = props.read(app).shown.as_ref().expect("shown");
-        for (names, styles) in [(&shown.paragraph, &PARAGRAPH[..]), (&shown.character, &CHARACTER), (&shown.pages, &PAGE)] {
+        for (names, styles) in [
+            (&shown.paragraph, &PARAGRAPH[..]),
+            (&shown.character, &CHARACTER),
+            (&shown.pages, &PAGE),
+        ] {
             for name in names {
-                assert!(styles.iter().any(|(kernel, ..)| *kernel == name.as_ref()), "{name} has no Chinese");
+                assert!(
+                    styles.iter().any(|(kernel, ..)| *kernel == name.as_ref()),
+                    "{name} has no Chinese"
+                );
             }
         }
     });
     // Every named state the panel draws.
     settle(&cx, |app| {
         let props = props.read(app);
-        [".uno:CharFontName", ".uno:StyleApply", ".uno:CharStyle", ".uno:PageStyleName"]
-            .into_iter()
-            .all(|uno| props.state(uno, app).is_some())
-            && props.sheet(app).is_some_and(|sheet| sheet.size.0.abs_diff(21_000) <= 2)
+        [
+            ".uno:CharFontName",
+            ".uno:StyleApply",
+            ".uno:CharStyle",
+            ".uno:PageStyleName",
+        ]
+        .into_iter()
+        .all(|uno| props.state(uno, app).is_some())
+            && props
+                .sheet(app)
+                .is_some_and(|sheet| sheet.size.0.abs_diff(21_000) <= 2)
     });
     let window = cx.add_window(|_, _| Shown(props.clone()));
     let mut drawn = VisualTestContext::from_window(window.into(), &cx);
     draw(&mut drawn);
-    let titles = cx.update(|app| ["doc.props.page", "doc.props.style"].map(|key| Docs::text(app, key, &[])));
+    let titles =
+        cx.update(|app| ["doc.props.page", "doc.props.style"].map(|key| Docs::text(app, key, &[])));
     for title in titles {
         assert!(laid.saw(&title), "the panel drew {title}");
     }
     // A font's name is its own.
-    let font = cx.update(|app| props.read(app).state(".uno:CharFontName", app)).expect("a font");
-    let mut allowed: Vec<&str> = font.split(|ch: char| !ch.is_ascii_alphabetic()).filter(|word| word.len() > 1).collect();
+    let font = cx
+        .update(|app| props.read(app).state(".uno:CharFontName", app))
+        .expect("a font");
+    let mut allowed: Vec<&str> = font
+        .split(|ch: char| !ch.is_ascii_alphabetic())
+        .filter(|word| word.len() > 1)
+        .collect();
     // The case buttons show the case they make.
     allowed.extend(["ABC", "abc", "Ab", "Cd", "cd"]);
     assert!(laid.saw(&font), "the panel drew the font");
     assert_eq!(laid.english(&allowed), Default::default());
     cx.update(|app| props.update(app, |props, cx| props.set_paper("Letter", cx)));
-    settle(&cx, |app| props.read(app).sheet(app).is_some_and(|sheet| sheet.size.0 == 21_590));
+    settle(&cx, |app| {
+        props
+            .read(app)
+            .sheet(app)
+            .is_some_and(|sheet| sheet.size.0 == 21_590)
+    });
     draw(&mut drawn);
     // LibreOffice's Chinese keeps the code.
     assert!(laid.saw("美国信函 (Letter)"), "the paper reads in Chinese");
@@ -111,10 +143,22 @@ fn a_users_style_named_like_a_builtin_keeps_its_name() {
     cx.update(|app| props.update(app, |props, cx| props.create_style("Text body", "2", cx)));
     settle(&cx, |app| {
         let props = props.read(app);
-        !props.reload && props.shown.as_ref().is_some_and(|shown| shown.paragraph.iter().any(|name| name == "Text body (user)"))
+        !props.reload
+            && props.shown.as_ref().is_some_and(|shown| {
+                shown
+                    .paragraph
+                    .iter()
+                    .any(|name| name == "Text body (user)")
+            })
     });
-    cx.update(|app| props.update(app, |props, cx| props.run("format.style", &["Text body (user)", "ParagraphStyles"], cx)));
-    settle(&cx, |app| props.read(app).state(".uno:StyleApply", app).as_deref() == Some("Text body"));
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.run("format.style", &["Text body (user)", "ParagraphStyles"], cx)
+        })
+    });
+    settle(&cx, |app| {
+        props.read(app).state(".uno:StyleApply", app).as_deref() == Some("Text body")
+    });
     // A new window lays out afresh.
     laid.clear();
     let window = cx.add_window(|_, _| Shown(props.clone()));
@@ -130,27 +174,53 @@ fn builtin_styles_read_in_the_interface_language(cx: &mut TestAppContext) {
     cx.update(|app| {
         ely_ui::settings::install_defaults(app);
         ely_ui::i18n::install_as("zh-CN", app);
-        assert_eq!(builtin::listed(&PARAGRAPH, "Default Paragraph Style"), "Standard");
+        assert_eq!(
+            builtin::listed(&PARAGRAPH, "Default Paragraph Style"),
+            "Standard"
+        );
         assert_eq!(builtin::listed(&PARAGRAPH, "Ely Note"), "Ely Note");
         assert_eq!(builtin::shown(&PARAGRAPH, "Text body", app), "正文");
         assert_eq!(builtin::shown(&PAGE, "Standard", app), "默认页面样式");
         assert_eq!(builtin::shown(&CHARACTER, "Standard", app), "无字符样式");
-        assert_eq!(builtin::shown(&PARAGRAPH, "Ely Note", app), "Ely Note", "a user's style");
+        assert_eq!(
+            builtin::shown(&PARAGRAPH, "Ely Note", app),
+            "Ely Note",
+            "a user's style"
+        );
         // Clashes take LibreOffice's suffix, both ways.
         assert_eq!(builtin::listed(&PARAGRAPH, "Text body"), "Text body (user)");
-        assert_eq!(builtin::shown(&PARAGRAPH, "Text body (user)", app), "Text body");
+        assert_eq!(
+            builtin::shown(&PARAGRAPH, "Text body (user)", app),
+            "Text body"
+        );
         assert_eq!(builtin::listed(&PARAGRAPH, "Body Text (user)"), "Body Text");
-        assert_eq!(builtin::shown(&PARAGRAPH, "Body Text", app), "Body Text (user)");
+        assert_eq!(
+            builtin::shown(&PARAGRAPH, "Body Text", app),
+            "Body Text (user)"
+        );
         assert_eq!(builtin::listed(&PAGE, "Standard"), "Standard (user)");
-        assert_eq!(builtin::listed(&CHARACTER, "Standard"), "Standard", "no character pool clash");
-        assert_eq!(builtin::listed(&PARAGRAPH, "字 (user)"), "字 (user)", "too short to strip");
+        assert_eq!(
+            builtin::listed(&CHARACTER, "Standard"),
+            "Standard",
+            "no character pool clash"
+        );
+        assert_eq!(
+            builtin::listed(&PARAGRAPH, "字 (user)"),
+            "字 (user)",
+            "too short to strip"
+        );
         ely_ui::i18n::install_as("en-US", app);
         assert_eq!(builtin::shown(&PARAGRAPH, "Text body", app), "Body Text");
     });
 }
 
 /// The blank template under `locale`, loaded and flattened.
-fn blank_as(cx: &mut TestAppContext, docs: &Entity<Docs>, dir: &std::path::Path, locale: &'static str) -> String {
+fn blank_as(
+    cx: &mut TestAppContext,
+    docs: &Entity<Docs>,
+    dir: &std::path::Path,
+    locale: &'static str,
+) -> String {
     let fodt = cx.update(|app| {
         I18n::set_locale(locale, app);
         crate::files::Template::Blank.fodt(app)
@@ -176,5 +246,8 @@ fn a_chinese_blank_compresses_punctuation_and_tabs_two_characters() {
     assert!(chinese.contains(compression), "punctuation is compressed");
     assert!(chinese.contains(tabs), "tabs are two characters");
     let english = blank_as(&mut cx, &docs, dir.path(), "en-US");
-    assert!(!english.contains(compression) && !english.contains(tabs), "English keeps the kernel's");
+    assert!(
+        !english.contains(compression) && !english.contains(tabs),
+        "English keeps the kernel's"
+    );
 }

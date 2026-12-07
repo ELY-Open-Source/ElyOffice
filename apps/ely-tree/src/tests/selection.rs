@@ -4,8 +4,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     Context, InteractiveElement, IntoElement, Modifiers, MouseButton, ParentElement, Render,
-    StatefulInteractiveElement, Styled, TestAppContext,
-    VisualTestContext, Window, div, point, px,
+    StatefulInteractiveElement, Styled, TestAppContext, VisualTestContext, Window, div, point, px,
 };
 
 struct Page {
@@ -26,7 +25,8 @@ impl Render for Page {
                     })
                     .into_any_element()
             }
-            None => div().id("label-row")
+            None => div()
+                .id("label-row")
                 .on_click(cx.listener(|page, _, _, _| page.picks.push(((0, 0), false))))
                 .child(SelectableText::new("message", "你好🙂\nsecond"))
                 .into_any_element(),
@@ -112,11 +112,18 @@ fn text_drag_copies_unicode_across_lines_without_staging() {
 fn quick_drag_before_repaint_still_selects_without_staging() {
     let mut cx = TestAppContext::single();
     cx.update(ely_gpui_component::init_for_tests);
-    let (page, cx) = cx.add_window_view(|_, _| Page { layout: Some(DiffLayout::Unified), picks: vec![] });
+    let (page, cx) = cx.add_window_view(|_, _| Page {
+        layout: Some(DiffLayout::Unified),
+        picks: vec![],
+    });
     cx.update(|w, _| w.activate_window());
     settle(cx);
-    let first = cx.debug_bounds("selection-text-2").expect("first added line");
-    let last = cx.debug_bounds("selection-text-3").expect("last added line");
+    let first = cx
+        .debug_bounds("selection-text-2")
+        .expect("first added line");
+    let last = cx
+        .debug_bounds("selection-text-3")
+        .expect("last added line");
     let start = point(first.left() + px(1.), first.center().y);
     let end = point(last.right() + px(20.), last.center().y);
     cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());

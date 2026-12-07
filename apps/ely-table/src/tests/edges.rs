@@ -1,7 +1,10 @@
 //! Header edges: double clicks fit, drags show a line (#15).
 
 use ely_gpui_component::theme::Theme;
-use gpui::{InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, VisualTestContext, point, px};
+use gpui::{
+    InputEvent as _, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point,
+    VisualTestContext, point, px,
+};
 
 use super::data::open;
 use super::menu::{Host, frames, view};
@@ -9,7 +12,15 @@ use super::*;
 
 /// Column A's width in print twips.
 fn width_of_a(cx: &mut VisualTestContext, book: &Entity<Book>) -> i32 {
-    cx.update(|_, app| book.read(app).active_tab().expect("a tab").extra.geometry.columns.size(0))
+    cx.update(|_, app| {
+        book.read(app)
+            .active_tab()
+            .expect("a tab")
+            .extra
+            .geometry
+            .columns
+            .size(0)
+    })
 }
 
 /// The edge between A and B in the column header.
@@ -17,7 +28,14 @@ fn a_edge(cx: &mut VisualTestContext, book: &Entity<Book>) -> Point<Pixels> {
     frames(cx);
     let view = view(cx, book);
     cx.update(|_, app| {
-        let start = book.read(app).active_tab().expect("a tab").extra.geometry.columns.start(1);
+        let start = book
+            .read(app)
+            .active_tab()
+            .expect("a tab")
+            .extra
+            .geometry
+            .columns
+            .start(1);
         let read = view.read(app);
         let at = read.origin() + read.place((start, 0));
         // Inside the 4 px grab, clear of the cell border.
@@ -26,14 +44,21 @@ fn a_edge(cx: &mut VisualTestContext, book: &Entity<Book>) -> Point<Pixels> {
 }
 
 /// A book drawn in a window, its grid read.
-pub(super) fn shown(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Book>, VisualTestContext)> {
+pub(super) fn shown(
+    cx: &mut TestAppContext,
+    dir: &Path,
+) -> Option<(Entity<Book>, VisualTestContext)> {
     let (_window, book) = super::book(cx, dir)?;
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         Theme::update(cx, |theme| theme.reduced_motion = true);
     });
     open(cx, &book);
-    settle(cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.extra.geometry.rows.count() > 0));
+    settle(cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.geometry.rows.count() > 0)
+    });
     let window = cx.add_window(|_, _| Host(book.clone()));
     Some((book, VisualTestContext::from_window(window.into(), cx)))
 }
@@ -66,8 +91,15 @@ fn a_double_click_on_an_edge_fits_the_column() {
         shown.simulate_event(press(count));
         shown.simulate_event(release(count));
     }
-    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.extra.geometry.columns.size(0) != before));
-    assert!(shown.debug_bounds("table-guide").is_none(), "a double click drags no line");
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.geometry.columns.size(0) != before)
+    });
+    assert!(
+        shown.debug_bounds("table-guide").is_none(),
+        "a double click drags no line"
+    );
     // Fitted already: fitting again changes nothing.
     let fitted = width_of_a(&mut shown, &book);
     super::data::run(&mut cx, &book, "columns.fit", &["0", "1"]);
@@ -75,7 +107,11 @@ fn a_double_click_on_an_edge_fits_the_column() {
     for _ in 0..50 {
         cx.executor().tick();
     }
-    assert_eq!(width_of_a(&mut shown, &book), fitted, "the double click fitted A");
+    assert_eq!(
+        width_of_a(&mut shown, &book),
+        fitted,
+        "the double click fitted A"
+    );
 }
 
 #[test]
@@ -97,8 +133,15 @@ fn dragging_an_edge_shows_where_it_lands() {
     assert!((line.origin.x - to.x).abs() < px(1.0), "{line:?} at {to:?}");
     shown.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
     frames(&mut shown);
-    assert!(shown.debug_bounds("table-guide").is_none(), "the line goes on release");
-    settle(&cx, |app| book.read(app).active_tab().is_some_and(|tab| tab.extra.geometry.columns.size(0) > before));
+    assert!(
+        shown.debug_bounds("table-guide").is_none(),
+        "the line goes on release"
+    );
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.geometry.columns.size(0) > before)
+    });
 }
 
 #[test]
@@ -126,8 +169,13 @@ fn selected(cx: &TestAppContext, book: &Entity<Book>) -> String {
         let book = book.read(app);
         let tab = book.active_tab().expect("a tab");
         let mut worker = book.core.worker.lock().expect("the worker lock");
-        let json = worker.values(&tab.doc, ely_lok::sheet::SELECTED).expect("the selection");
-        ely_lok::sheet::selected_range(&json).expect("parses").expect("one").range
+        let json = worker
+            .values(&tab.doc, ely_lok::sheet::SELECTED)
+            .expect("the selection");
+        ely_lok::sheet::selected_range(&json)
+            .expect("parses")
+            .expect("one")
+            .range
     })
 }
 
@@ -172,7 +220,12 @@ fn a_fast_cell_drag_selects_what_a_slow_one_does() {
             pressed_button: Some(MouseButton::Left),
             modifiers: Modifiers::none(),
         };
-        let release = MouseUpEvent { button: MouseButton::Left, position: to, modifiers: Modifiers::none(), click_count: 1 };
+        let release = MouseUpEvent {
+            button: MouseButton::Left,
+            position: to,
+            modifiers: Modifiers::none(),
+            click_count: 1,
+        };
         window.dispatch_event(press.to_platform_input(), app);
         window.dispatch_event(moved.to_platform_input(), app);
         window.dispatch_event(release.to_platform_input(), app);
@@ -184,12 +237,21 @@ fn a_fast_cell_drag_selects_what_a_slow_one_does() {
 }
 
 /// The middle of header `index`, window coordinates.
-fn header_at(cx: &mut VisualTestContext, book: &Entity<Book>, column: bool, index: u32) -> Point<Pixels> {
+fn header_at(
+    cx: &mut VisualTestContext,
+    book: &Entity<Book>,
+    column: bool,
+    index: u32,
+) -> Point<Pixels> {
     frames(cx);
     let view = view(cx, book);
     cx.update(|_, app| {
         let geometry = &book.read(app).active_tab().expect("a tab").extra.geometry;
-        let axis = if column { &geometry.columns } else { &geometry.rows };
+        let axis = if column {
+            &geometry.columns
+        } else {
+            &geometry.rows
+        };
         let middle = (axis.start(index) + axis.start(index + 1)) / 2;
         let read = view.read(app);
         let at = read.origin() + read.place((middle, middle));
@@ -210,7 +272,10 @@ fn dragging_across_headers_selects_whole_columns_and_rows() {
     };
     let width = width_of_a(&mut shown, &book);
     for (column, from, to, want) in [(true, 1, 3, "S!$B:$D"), (false, 1, 3, "S!$2:$4")] {
-        let (from, to) = (header_at(&mut shown, &book, column, from), header_at(&mut shown, &book, column, to));
+        let (from, to) = (
+            header_at(&mut shown, &book, column, from),
+            header_at(&mut shown, &book, column, to),
+        );
         shown.simulate_mouse_move(from, None, Modifiers::none());
         shown.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
         frames(&mut shown);
@@ -218,9 +283,17 @@ fn dragging_across_headers_selects_whole_columns_and_rows() {
         frames(&mut shown);
         shown.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
         super::data::quiet(&cx, &book);
-        assert_eq!(selected(&cx, &book), want, "whole columns or rows, dragged over");
+        assert_eq!(
+            selected(&cx, &book),
+            want,
+            "whole columns or rows, dragged over"
+        );
     }
-    assert_eq!(width_of_a(&mut shown, &book), width, "a header drag sizes nothing");
+    assert_eq!(
+        width_of_a(&mut shown, &book),
+        width,
+        "a header drag sizes nothing"
+    );
 }
 
 /// Drags the cursor's fill handle to row `row` of A.
@@ -246,13 +319,21 @@ fn one_number_fills_as_a_copy_and_ctrl_counts_on() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let toggle = if cfg!(target_os = "macos") { Modifiers::alt() } else { Modifiers::control() };
+    let toggle = if cfg!(target_os = "macos") {
+        Modifiers::alt()
+    } else {
+        Modifiers::control()
+    };
     for (held, want) in [(Modifiers::none(), "5\n5\n5"), (toggle, "5\n6\n7")] {
         super::data::run(&mut cx, &book, "cell.goto", &["A1"]);
         super::data::run(&mut cx, &book, "cell.enter", &["5"]);
         super::data::run(&mut cx, &book, "cell.goto", &["A1"]);
         super::data::quiet(&cx, &book);
         fill_to(&mut shown, &book, 2, held);
-        assert_eq!(super::data::cells(&mut cx, &book, "A1:A3"), want, "{held:?}");
+        assert_eq!(
+            super::data::cells(&mut cx, &book, "A1:A3"),
+            want,
+            "{held:?}"
+        );
     }
 }

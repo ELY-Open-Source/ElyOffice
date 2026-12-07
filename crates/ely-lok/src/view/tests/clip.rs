@@ -83,27 +83,52 @@ fn values_and_formulas_paste_alone_from_the_views_copy() {
     };
     held(&mut cx).expect("the kernel holds this view's copy");
     // A copy made elsewhere is not the kernel's.
-    clipboard::write(&Clip::Html { html: "<td>6</td><!--ely-copy:1-999-->".into(), text: "6".into() }).expect("the clipboard writes");
+    clipboard::write(&Clip::Html {
+        html: "<td>6</td><!--ely-copy:1-999-->".into(),
+        text: "6".into(),
+    })
+    .expect("the clipboard writes");
     let foreign = held(&mut cx).expect_err("another copy's mark");
-    assert!(foreign.to_string().starts_with(crate::NOT_COPIED), "{foreign}");
-    cx.update(|app| view.update(app, |view, _| view.send(crate::view::input::Input::Copy { cut: false })));
+    assert!(
+        foreign.to_string().starts_with(crate::NOT_COPIED),
+        "{foreign}"
+    );
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            view.send(crate::view::input::Input::Copy { cut: false })
+        })
+    });
     flush(&cx);
     held(&mut cx).expect("a fresh copy is held");
     // A copy outside the view leaves the kernel's copy unmarked.
     cx.update(|app| {
         let view = view.read(app);
-        view.worker.lock().expect("the worker lock").copy(&view.doc).expect("the kernel copies");
+        view.worker
+            .lock()
+            .expect("the worker lock")
+            .copy(&view.doc)
+            .expect("the kernel copies");
     });
     let unmarked = held(&mut cx).expect_err("the old mark is stale");
-    assert!(unmarked.to_string().starts_with(crate::NOT_COPIED), "{unmarked}");
+    assert!(
+        unmarked.to_string().starts_with(crate::NOT_COPIED),
+        "{unmarked}"
+    );
     // A plain paste replaces the copy in the kernel.
-    cx.update(|app| view.update(app, |view, _| view.send(crate::view::input::Input::Copy { cut: false })));
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            view.send(crate::view::input::Input::Copy { cut: false })
+        })
+    });
     flush(&cx);
     held(&mut cx).expect("a fresh copy is held");
     cx.update(|app| view.update(app, |view, _| view.paste()));
     flush(&cx);
     let pasted = held(&mut cx).expect_err("the paste replaced it");
-    assert!(pasted.to_string().starts_with(crate::NOT_COPIED), "{pasted}");
+    assert!(
+        pasted.to_string().starts_with(crate::NOT_COPIED),
+        "{pasted}"
+    );
 }
 
 #[test]
@@ -144,7 +169,10 @@ fn copied_cells_keep_a_still_outline_until_an_edit_or_escape() {
     assert!(!lit(&mut cx), "Escape puts it out");
     copy(&mut cx, false);
     goto(&view, &mut cx, "E1");
-    let typed = crate::view::input::Input::Text { text: "7".into(), ends: true };
+    let typed = crate::view::input::Input::Text {
+        text: "7".into(),
+        ends: true,
+    };
     cx.update(|app| view.update(app, |view, _| view.send(typed)));
     flush(&cx);
     let painted = cx.update(|app| view.update(app, |view, _| view.ants()));
@@ -159,17 +187,25 @@ fn copied_cells_keep_a_still_outline_until_an_edit_or_escape() {
 pub(super) struct Host(pub(super) Entity<LokView>);
 
 impl gpui::Render for Host {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         self.0.clone()
     }
 }
 
 /// Ticks until `done` holds, at most a minute.
-fn until(cx: &mut gpui::VisualTestContext, mut done: impl FnMut(&mut gpui::VisualTestContext) -> bool) -> bool {
+fn until(
+    cx: &mut gpui::VisualTestContext,
+    mut done: impl FnMut(&mut gpui::VisualTestContext) -> bool,
+) -> bool {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
     while std::time::Instant::now() < deadline {
         if !cx.executor().tick() {
-            cx.executor().advance_clock(std::time::Duration::from_millis(20));
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(20));
         }
         if done(cx) {
             return true;
@@ -193,7 +229,9 @@ fn paragraphs(view: &Entity<LokView>, cx: &mut gpui::VisualTestContext) -> Vec<S
     cx.update(|_, app| {
         let view = view.read(app);
         let mut worker = view.worker.lock().expect("the worker lock");
-        view.doc.save_as(&mut worker, &crate::file_url(&out), "fodt").expect("the save works");
+        view.doc
+            .save_as(&mut worker, &crate::file_url(&out), "fodt")
+            .expect("the save works");
     });
     crate::client::tests::input::paragraphs(&std::fs::read_to_string(&out).expect("the save reads"))
 }
@@ -219,7 +257,9 @@ fn insert_and_delete_chords_use_the_system_clipboard() {
         window.update(|_, app| {
             let view = view.read(app);
             let mut worker = view.worker.lock().expect("the worker lock");
-            worker.run(&view.doc, "edit.select_all", &[]).expect("select all");
+            worker
+                .run(&view.doc, "edit.select_all", &[])
+                .expect("select all");
         });
     };
     let before = || clipboard::write(&Clip::Text("before".into())).expect("the clipboard writes");
@@ -227,19 +267,37 @@ fn insert_and_delete_chords_use_the_system_clipboard() {
     select_all(window);
     window.simulate_keystrokes("ctrl-insert");
     let copied = until(window, |_| copied_text().as_deref() == Some("Hello 世界"));
-    assert!(copied, "Ctrl+Insert copied to the system clipboard: {:?}", copied_text());
+    assert!(
+        copied,
+        "Ctrl+Insert copied to the system clipboard: {:?}",
+        copied_text()
+    );
     window.simulate_keystrokes("end shift-insert");
     let twice = |text: &str| text.matches("Hello 世界").count() == 2;
     // Its own copy adds no paragraph (#199).
-    let pasted = until(window, |cx| paragraphs(&view, cx) == ["Hello 世界Hello 世界"]);
-    assert!(pasted, "Shift+Insert pasted the copy: {:?}", paragraphs(&view, window));
+    let pasted = until(window, |cx| {
+        paragraphs(&view, cx) == ["Hello 世界Hello 世界"]
+    });
+    assert!(
+        pasted,
+        "Shift+Insert pasted the copy: {:?}",
+        paragraphs(&view, window)
+    );
     before();
     select_all(window);
     window.simulate_keystrokes("shift-delete");
     let cut = until(window, |_| copied_text().is_some_and(|text| twice(&text)));
-    assert!(cut, "Shift+Delete cut to the system clipboard: {:?}", copied_text());
+    assert!(
+        cut,
+        "Shift+Delete cut to the system clipboard: {:?}",
+        copied_text()
+    );
     let gone = until(window, |cx| paragraphs(&view, cx).concat().is_empty());
-    assert!(gone, "the cut text is gone: {:?}", paragraphs(&view, window));
+    assert!(
+        gone,
+        "the cut text is gone: {:?}",
+        paragraphs(&view, window)
+    );
 }
 
 #[test]
@@ -258,12 +316,20 @@ fn text_alone_pastes_in_the_carets_format() {
     cx.update(|app| {
         let view = view.read(app);
         let mut worker = view.worker.lock().expect("the worker lock");
-        worker.run(&view.doc, "edit.select_all", &[]).expect("all selects");
-        worker.run(&view.doc, "format.bold", &[]).expect("bold sets");
+        worker
+            .run(&view.doc, "edit.select_all", &[])
+            .expect("all selects");
+        worker
+            .run(&view.doc, "format.bold", &[])
+            .expect("bold sets");
         worker.post_key(&view.doc, 0, 1029).expect("End posts");
     });
     let html = r##"<p><font color="#ff0000" size="7">Loud</font></p>"##;
-    clipboard::write(&Clip::Html { html: html.into(), text: "Loud".into() }).expect("the clipboard writes");
+    clipboard::write(&Clip::Html {
+        html: html.into(),
+        text: "Loud".into(),
+    })
+    .expect("the clipboard writes");
     cx.update(|app| view.update(app, |view, _| view.paste_text()));
     flush(&cx);
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -271,15 +337,29 @@ fn text_alone_pastes_in_the_carets_format() {
     cx.update(|app| {
         let view = view.read(app);
         let mut worker = view.worker.lock().expect("the worker lock");
-        view.doc.save_as(&mut worker, &crate::file_url(&out), "fodt").expect("the save works");
+        view.doc
+            .save_as(&mut worker, &crate::file_url(&out), "fodt")
+            .expect("the save works");
     });
     let xml = std::fs::read_to_string(&out).expect("the save reads");
     let lines = crate::client::tests::input::paragraphs(&xml);
     assert_eq!(lines, ["Hello 世界Loud"], "one paragraph, the text alone");
-    assert!(xml.contains("Hello 世界Loud"), "one run: the caret's format, no span of its own");
-    assert!(xml.contains("fo:font-weight=\"bold\""), "the caret's bold holds");
-    assert!(!xml.contains("fo:font-size=\"36pt\""), "no size came with it");
-    assert!(!xml.contains("fo:color=\"#ff0000\""), "no color came with it");
+    assert!(
+        xml.contains("Hello 世界Loud"),
+        "one run: the caret's format, no span of its own"
+    );
+    assert!(
+        xml.contains("fo:font-weight=\"bold\""),
+        "the caret's bold holds"
+    );
+    assert!(
+        !xml.contains("fo:font-size=\"36pt\""),
+        "no size came with it"
+    );
+    assert!(
+        !xml.contains("fo:color=\"#ff0000\""),
+        "no color came with it"
+    );
     // A picture without text pastes nothing and says so.
     let mut png = Vec::new();
     image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))

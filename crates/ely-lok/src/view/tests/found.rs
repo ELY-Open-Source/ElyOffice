@@ -22,7 +22,10 @@ fn centred(view: &mut LokView, rect: Rect, cx: &mut gpui::Context<LokView>) {
     assert!(edge > 0.8, "the match starts by the bottom edge: {edge}");
     view.show_found(rect, cx);
     let at = place(view, rect);
-    assert!((0.4..=0.6).contains(&at), "the match sits at {at} of the view");
+    assert!(
+        (0.4..=0.6).contains(&at),
+        "the match sits at {at} of the view"
+    );
 }
 
 #[test]

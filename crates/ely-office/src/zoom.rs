@@ -2,9 +2,11 @@
 
 use ely_gpui_component::secondary;
 use ely_gpui_component::shell::{ZoomControl, ZoomStep};
-use ely_ui::commands;
 use ely_lok::LokView;
-use gpui::{Action, App, Context, Div, Entity, InteractiveElement as _, KeyBinding, MenuItem, actions};
+use ely_ui::commands;
+use gpui::{
+    Action, App, Context, Div, Entity, InteractiveElement as _, KeyBinding, MenuItem, actions,
+};
 
 use crate::{Host, Tabs as _, lok::Lok, text};
 
@@ -16,7 +18,11 @@ pub fn bind_zoom_keys(cx: &mut App) {
 }
 
 /// Command with =, - and 0; menus show these.
-pub fn bind_zooms(cx: &mut App, (zoom_in, zoom_out, actual): (impl Action + Clone, impl Action + Clone, impl Action), at: Option<&str>) {
+pub fn bind_zooms(
+    cx: &mut App,
+    (zoom_in, zoom_out, actual): (impl Action + Clone, impl Action + Clone, impl Action),
+    at: Option<&str>,
+) {
     let shown = [
         KeyBinding::new(secondary!("="), zoom_in.clone(), at),
         KeyBinding::new(secondary!("-"), zoom_out.clone(), at),
@@ -40,7 +46,11 @@ pub fn bind_zooms(cx: &mut App, (zoom_in, zoom_out, actual): (impl Action + Clon
 
 /// Zoom In, Zoom Out, and Actual Size (or Fit Slide).
 pub fn zoom_items(fits: bool, cx: &App) -> [MenuItem; 3] {
-    let actual = if fits { "office.zoom.fit" } else { "office.zoom.actual" };
+    let actual = if fits {
+        "office.zoom.fit"
+    } else {
+        "office.zoom.actual"
+    };
     [
         MenuItem::action(text(cx, "office.zoom.in", &[]), ZoomIn),
         MenuItem::action(text(cx, "office.zoom.out", &[]), ZoomOut),
@@ -73,9 +83,13 @@ pub trait Zooming: Host<Engine = Lok> {
 
     /// The window root, answering the zoom actions.
     fn bind_zoom(root: Div, cx: &mut Context<Self>) -> Div {
-        root.on_action(cx.listener(|host: &mut Self, _: &ZoomIn, _, cx| host.zoom(ZoomStep::In, cx)))
-            .on_action(cx.listener(|host: &mut Self, _: &ZoomOut, _, cx| host.zoom(ZoomStep::Out, cx)))
-            .on_action(cx.listener(|host: &mut Self, _: &ActualSize, _, cx| host.zoom(ZoomStep::Reset, cx)))
+        root.on_action(
+            cx.listener(|host: &mut Self, _: &ZoomIn, _, cx| host.zoom(ZoomStep::In, cx)),
+        )
+        .on_action(cx.listener(|host: &mut Self, _: &ZoomOut, _, cx| host.zoom(ZoomStep::Out, cx)))
+        .on_action(
+            cx.listener(|host: &mut Self, _: &ActualSize, _, cx| host.zoom(ZoomStep::Reset, cx)),
+        )
     }
 
     /// Minus, the percent, plus; none without a document.
@@ -83,11 +97,13 @@ pub trait Zooming: Host<Engine = Lok> {
         let view = self.zoom_view(cx)?;
         let percent = (view.read(cx).zoom() * 100.0).round() as u32;
         let this = cx.entity().downgrade();
-        Some(ZoomControl::new("office-zoom").owned(percent, move |step, _, cx| {
-            if let Err(error) = this.update(cx, |host, cx| host.zoom(step, cx)) {
-                log::warn!("office: zoom without a window: {error}");
-            }
-        }))
+        Some(
+            ZoomControl::new("office-zoom").owned(percent, move |step, _, cx| {
+                if let Err(error) = this.update(cx, |host, cx| host.zoom(step, cx)) {
+                    log::warn!("office: zoom without a window: {error}");
+                }
+            }),
+        )
     }
 }
 
@@ -113,7 +129,14 @@ mod tests {
             };
             let (zoom_in, zoom_out) = (keys(&ZoomIn), keys(&ZoomOut));
             // The menu's key: macOS takes the first, others the last.
-            let shown = |keys: &[String]| if cfg!(target_os = "macos") { keys.first() } else { keys.last() }.cloned();
+            let shown = |keys: &[String]| {
+                if cfg!(target_os = "macos") {
+                    keys.first()
+                } else {
+                    keys.last()
+                }
+                .cloned()
+            };
             assert_eq!(shown(&zoom_in).as_deref(), Some("="), "{zoom_in:?}");
             assert_eq!(shown(&zoom_out).as_deref(), Some("-"), "{zoom_out:?}");
             assert_eq!(shown(&keys(&ActualSize)).as_deref(), Some("0"));

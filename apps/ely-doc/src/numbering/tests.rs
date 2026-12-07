@@ -20,7 +20,12 @@ fn press(cx: &mut TestAppContext, docs: &Entity<Docs>, key: i32) {
     cx.update(|app| {
         let docs = docs.read(app);
         let doc = docs.active_tab().expect("a tab").doc.clone();
-        docs.core.worker.lock().expect("the worker").post_key(&doc, 0, key).expect("the key goes");
+        docs.core
+            .worker
+            .lock()
+            .expect("the worker")
+            .post_key(&doc, 0, key)
+            .expect("the key goes");
     });
 }
 
@@ -35,32 +40,53 @@ fn a_numbered_item_offers_numbering_and_takes_a_value() {
     cx.update(ely_gpui_component::init_for_tests);
     let path = dir.path().join("numbered.fodt");
     std::fs::write(&path, BODY).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
     settled(&cx, &docs);
     // The cursor opens on "one", item 1.
     settle(&cx, |app| number(&docs, app).as_deref() == Some("1"));
-    assert!(cx.update(|app| docs.read(app).numbered(app).is_some()), "a numbered item offers numbering");
+    assert!(
+        cx.update(|app| docs.read(app).numbered(app).is_some()),
+        "a numbered item offers numbering"
+    );
     for bad in ["", "0", "x", "10000", "-3"] {
-        assert_eq!(refuse(bad), Some("doc.number.invalid"), "{bad:?} is refused");
+        assert_eq!(
+            refuse(bad),
+            Some("doc.number.invalid"),
+            "{bad:?} is refused"
+        );
     }
     assert_eq!(refuse("9999"), None);
     // The prompt's answer sets this item; the rest follow.
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.ask(Ask::Number, "", window, cx);
-        docs.answer(&Ask::Number, "7", &crate::status::asked::front_of(docs, cx), cx)
+        docs.answer(
+            &Ask::Number,
+            "7",
+            &crate::status::asked::front_of(docs, cx),
+            cx,
+        )
     });
     settle(&cx, |app| number(&docs, app).as_deref() == Some("7"));
     press(&mut cx, &docs, DOWN);
     settle(&cx, |app| number(&docs, app).as_deref() == Some("8"));
     // "Restart at 1" sends 1.
-    cx.update(|app| docs.update(app, |docs, cx| docs.run_active("list.number_from", &["1"], cx)));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.run_active("list.number_from", &["1"], cx)
+        })
+    });
     settle(&cx, |app| number(&docs, app).as_deref() == Some("1"));
     // A plain paragraph has no submenu.
     press(&mut cx, &docs, DOWN);
     press(&mut cx, &docs, DOWN);
     settle(&cx, |app| number(&docs, app).as_deref() == Some(""));
-    assert!(cx.update(|app| docs.read(app).numbered(app).is_none()), "a plain paragraph offers none");
+    assert!(
+        cx.update(|app| docs.read(app).numbered(app).is_none()),
+        "a plain paragraph offers none"
+    );
 }
 
 #[test]
@@ -68,6 +94,19 @@ fn each_format_reads_as_its_first_number() {
     let labels: Vec<String> = FORMATS.into_iter().map(sample).collect();
     assert_eq!(
         labels,
-        ["1.", "1)", "(1)", "I.", "i.", "A.", "a)", "①", "一、", "（一）", "第1条", "第一条"]
+        [
+            "1.",
+            "1)",
+            "(1)",
+            "I.",
+            "i.",
+            "A.",
+            "a)",
+            "①",
+            "一、",
+            "（一）",
+            "第1条",
+            "第一条"
+        ]
     );
 }

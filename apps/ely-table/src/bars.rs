@@ -10,16 +10,19 @@ use ely_gpui_component::{
 use ely_lok::{LokView, sheet};
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, AppContext as _, Context, CursorStyle, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseDownEvent, ParentElement as _, Role, StatefulInteractiveElement as _,
-    Styled as _, Window, div,
+    AnyElement, AppContext as _, Context, CursorStyle, Entity, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseDownEvent, ParentElement as _, Role,
+    StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 use crate::book::Book;
 
 mod draft;
 
-gpui::actions!(table, [ToggleFormulaBar, NextOffer, PreviousOffer, TakeOffer]);
+gpui::actions!(
+    table,
+    [ToggleFormulaBar, NextOffer, PreviousOffer, TakeOffer]
+);
 
 /// The formula field's key context.
 const FORMULA: &str = "TableFormula";
@@ -30,7 +33,11 @@ pub fn bind_keys(cx: &mut gpui::App) {
     let offers = format!("{FORMULA} && offering > ElyInput");
     cx.bind_keys([
         gpui::KeyBinding::new("enter", ely_gpui_component::forms::Submit, Some(&field)),
-        gpui::KeyBinding::new("alt-enter", ely_gpui_component::forms::Newline, Some(&field)),
+        gpui::KeyBinding::new(
+            "alt-enter",
+            ely_gpui_component::forms::Newline,
+            Some(&field),
+        ),
         gpui::KeyBinding::new("down", NextOffer, Some(&offers)),
         gpui::KeyBinding::new("up", PreviousOffer, Some(&offers)),
         gpui::KeyBinding::new("enter", TakeOffer, Some(&offers)),
@@ -77,7 +84,11 @@ impl Bars {
         );
         let name = cx.new(|cx| TextInput::new(window, cx).label(name_label));
         // Multi-line always: a cell's line breaks survive one row.
-        let formula = cx.new(|cx| TextInput::new(window, cx).multi_line(ROWS.0, ROWS.0).label(formula_label));
+        let formula = cx.new(|cx| {
+            TextInput::new(window, cx)
+                .multi_line(ROWS.0, ROWS.0)
+                .label(formula_label)
+        });
         for (input, bar) in [(&name, Bar::Name), (&formula, Bar::Formula)] {
             cx.subscribe_in(
                 input,
@@ -97,9 +108,13 @@ impl Bars {
             .detach();
         }
         // Typing and caret moves feed the kernel's hints.
-        cx.observe(&formula, |book, _, cx| book.draft_formula(cx)).detach();
+        cx.observe(&formula, |book, _, cx| book.draft_formula(cx))
+            .detach();
         let focus = cx.focus_handle();
-        cx.on_focus_out(&focus, window, |book, _, _, cx| book.on_bar_out(Bar::Formula, cx)).detach();
+        cx.on_focus_out(&focus, window, |book, _, _, cx| {
+            book.on_bar_out(Bar::Formula, cx)
+        })
+        .detach();
         Bars {
             name,
             formula,
@@ -118,36 +133,54 @@ impl Bars {
         self.editing == Some(Bar::Formula)
     }
 
-    pub fn render(&self, tab: Option<u64>, hints: Option<(AnyElement, bool)>, cx: &mut Context<Book>) -> AnyElement {
-        let (hints, offering) = hints.map_or((None, false), |(hints, offering)| (Some(hints), offering));
+    pub fn render(
+        &self,
+        tab: Option<u64>,
+        hints: Option<(AnyElement, bool)>,
+        cx: &mut Context<Book>,
+    ) -> AnyElement {
+        let (hints, offering) =
+            hints.map_or((None, false), |(hints, offering)| (Some(hints), offering));
         let active = self.is_formula_active();
         let name_picker = self.name_picker(tab, cx);
         // Pressing keeps the input's focus; the click acts.
-        let keep_focus = |_: &MouseDownEvent, window: &mut Window, _: &mut gpui::App| window.prevent_default();
-        let cancel = div().debug_selector(|| "table-formula-cancel".into()).capture_any_mouse_down(keep_focus).child(
-            IconButton::new("table-formula-cancel", IconName::X)
-                .size(ControlSize::Sm)
-                .tooltip(Book::text(cx, "table.formula.cancel", &[]))
-                .disabled(!active)
-                .on_click(cx.listener(|book, _, window, cx| book.cancel_formula(window, cx))),
-        );
-        let confirm = div().debug_selector(|| "table-formula-confirm".into()).capture_any_mouse_down(keep_focus).child(
-            IconButton::new("table-formula-confirm", IconName::Check)
-                .size(ControlSize::Sm)
-                .tooltip(Book::text(cx, "table.formula.confirm", &[]))
-                .disabled(!active)
-                .on_click(cx.listener(|book, _, window, cx| book.confirm_formula(window, cx))),
-        );
+        let keep_focus =
+            |_: &MouseDownEvent, window: &mut Window, _: &mut gpui::App| window.prevent_default();
+        let cancel = div()
+            .debug_selector(|| "table-formula-cancel".into())
+            .capture_any_mouse_down(keep_focus)
+            .child(
+                IconButton::new("table-formula-cancel", IconName::X)
+                    .size(ControlSize::Sm)
+                    .tooltip(Book::text(cx, "table.formula.cancel", &[]))
+                    .disabled(!active)
+                    .on_click(cx.listener(|book, _, window, cx| book.cancel_formula(window, cx))),
+            );
+        let confirm = div()
+            .debug_selector(|| "table-formula-confirm".into())
+            .capture_any_mouse_down(keep_focus)
+            .child(
+                IconButton::new("table-formula-confirm", IconName::Check)
+                    .size(ControlSize::Sm)
+                    .tooltip(Book::text(cx, "table.formula.confirm", &[]))
+                    .disabled(!active)
+                    .on_click(cx.listener(|book, _, window, cx| book.confirm_formula(window, cx))),
+            );
         let (icon, tip) = match self.expanded {
             true => (IconName::ChevronUp, "table.formula.collapse"),
             false => (IconName::ChevronDown, "table.formula.expand"),
         };
-        let expand = div().debug_selector(|| "table-formula-expand".into()).capture_any_mouse_down(keep_focus).child(
-            IconButton::new("table-formula-expand", icon)
-                .size(ControlSize::Sm)
-                .tooltip(Book::text(cx, tip, &[]))
-                .on_click(cx.listener(|book, _, window, cx| book.on_toggle_formula_bar(&ToggleFormulaBar, window, cx))),
-        );
+        let expand = div()
+            .debug_selector(|| "table-formula-expand".into())
+            .capture_any_mouse_down(keep_focus)
+            .child(
+                IconButton::new("table-formula-expand", icon)
+                    .size(ControlSize::Sm)
+                    .tooltip(Book::text(cx, tip, &[]))
+                    .on_click(cx.listener(|book, _, window, cx| {
+                        book.on_toggle_formula_bar(&ToggleFormulaBar, window, cx)
+                    })),
+            );
         div()
             .flex()
             .items_start()
@@ -166,7 +199,12 @@ impl Bars {
                     .flex()
                     .items_center()
                     .gap_0p5()
-                    .child(div().id("table-name-box").w_32().child(Input::new(&self.name).size(ControlSize::Sm)))
+                    .child(
+                        div()
+                            .id("table-name-box")
+                            .w_32()
+                            .child(Input::new(&self.name).size(ControlSize::Sm)),
+                    )
                     .child(name_picker),
             )
             .child(
@@ -176,17 +214,34 @@ impl Bars {
                     .flex()
                     .items_start()
                     .gap_1()
-                    .child(div().flex().items_center().gap_0p5().child(cancel).child(confirm))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_0p5()
+                            .child(cancel)
+                            .child(confirm),
+                    )
                     .child(
                         div()
                             .id("table-formula")
                             .debug_selector(|| "table-formula".into())
-                            .key_context(if offering { "TableFormula offering" } else { FORMULA })
+                            .key_context(if offering {
+                                "TableFormula offering"
+                            } else {
+                                FORMULA
+                            })
                             .relative()
                             .flex_1()
-                            .on_action(cx.listener(|book, _: &NextOffer, _, cx| book.step_offer(true, cx)))
-                            .on_action(cx.listener(|book, _: &PreviousOffer, _, cx| book.step_offer(false, cx)))
-                            .on_action(cx.listener(|book, _: &TakeOffer, window, cx| book.take_offer(window, cx)))
+                            .on_action(
+                                cx.listener(|book, _: &NextOffer, _, cx| book.step_offer(true, cx)),
+                            )
+                            .on_action(cx.listener(|book, _: &PreviousOffer, _, cx| {
+                                book.step_offer(false, cx)
+                            }))
+                            .on_action(cx.listener(|book, _: &TakeOffer, window, cx| {
+                                book.take_offer(window, cx)
+                            }))
                             .child(Input::new(&self.formula).size(ControlSize::Sm))
                             .children(hints),
                     )
@@ -200,37 +255,46 @@ impl Bars {
         let opener = this.clone();
         // Another workbook's names wait for this one's read.
         let names: Vec<_> = match (&self.defined, tab) {
-            (Some((read, names)), Some(tab)) if *read == tab => {
-                names.iter().filter(|item| !item.broken && !item.range.is_empty()).cloned().collect()
-            }
+            (Some((read, names)), Some(tab)) if *read == tab => names
+                .iter()
+                .filter(|item| !item.broken && !item.range.is_empty())
+                .cloned()
+                .collect(),
             _ => Vec::new(),
         };
         let tip = Book::text(cx, "table.name_box.list", &[]);
         let empty = Book::text(cx, "table.names.none", &[]);
-        let (fg, muted, hover) = (cx.theme().colors.fg, cx.theme().colors.fg_muted, cx.theme().colors.hover);
+        let (fg, muted, hover) = (
+            cx.theme().colors.fg,
+            cx.theme().colors.fg_muted,
+            cx.theme().colors.hover,
+        );
         Popover::with_opener(
             "table-name-popover",
             move |toggle| {
                 let loading = opener.clone();
-                div()
-                    .debug_selector(|| "table-name-picker".into())
-                    .child(
-                        IconButton::new("table-name-picker", IconName::ChevronDown)
-                            .size(ControlSize::Sm)
-                            .tooltip(tip)
-                            .on_click(move |_, window, cx| {
-                                // A list shown before this read could be stale.
-                                loading.update(cx, |book, cx| {
-                                    book.bars.defined = None;
-                                    book.load_defined_names(cx);
-                                });
-                                toggle(window, cx);
-                            }),
-                    )
+                div().debug_selector(|| "table-name-picker".into()).child(
+                    IconButton::new("table-name-picker", IconName::ChevronDown)
+                        .size(ControlSize::Sm)
+                        .tooltip(tip)
+                        .on_click(move |_, window, cx| {
+                            // A list shown before this read could be stale.
+                            loading.update(cx, |book, cx| {
+                                book.bars.defined = None;
+                                book.load_defined_names(cx);
+                            });
+                            toggle(window, cx);
+                        }),
+                )
             },
             move |close, _, cx| {
                 if names.is_empty() {
-                    return div().p_2().text_xs().text_color(muted).child(empty.clone()).into_any_element();
+                    return div()
+                        .p_2()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(empty.clone())
+                        .into_any_element();
                 }
                 let rows = names.iter().enumerate().map(|(at, item)| {
                     let close = close.clone();
@@ -262,7 +326,9 @@ impl Bars {
                                 // The list is this workbook's; another took over.
                                 match book.core.active() == tab {
                                     true => book.run_in(tab, "cell.goto", &[&range], cx),
-                                    false => log::info!("table: the names list belongs to another workbook"),
+                                    false => log::info!(
+                                        "table: the names list belongs to another workbook"
+                                    ),
                                 }
                                 book.leave_bars(window, cx);
                             });
@@ -270,7 +336,16 @@ impl Bars {
                         .child(div().text_color(fg).child(item.name.clone()))
                         .child(div().text_color(muted).child(item.range.clone()))
                 });
-                div().id("table-name-list").flex().flex_col().min_w_48().max_h_64().overflow_y_scroll().p_1().children(rows).into_any_element()
+                div()
+                    .id("table-name-list")
+                    .flex()
+                    .flex_col()
+                    .min_w_48()
+                    .max_h_64()
+                    .overflow_y_scroll()
+                    .p_1()
+                    .children(rows)
+                    .into_any_element()
             },
         )
         .into_any_element()
@@ -279,11 +354,25 @@ impl Bars {
 
 impl Book {
     /// One line or several; the draft stays.
-    pub fn on_toggle_formula_bar(&mut self, _: &ToggleFormulaBar, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_toggle_formula_bar(
+        &mut self,
+        _: &ToggleFormulaBar,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.bars.expanded = !self.bars.expanded;
         let (min, max) = if self.bars.expanded { EXPANDED } else { ROWS };
-        log::info!("table: formula bar {}", if self.bars.expanded { "expanded" } else { "one line" });
-        self.bars.formula.update(cx, |formula, cx| formula.set_rows(min, max, cx));
+        log::info!(
+            "table: formula bar {}",
+            if self.bars.expanded {
+                "expanded"
+            } else {
+                "one line"
+            }
+        );
+        self.bars
+            .formula
+            .update(cx, |formula, cx| formula.set_rows(min, max, cx));
         // A draft keeps its keys after the button.
         if self.bars.is_formula_active() {
             let focus = self.bars.formula.read(cx).focus().clone();
@@ -332,9 +421,18 @@ impl Book {
                     // Calc would jump to a shown sheet's same cells.
                     Ok(names) => {
                         let hidden: Vec<String> = book.tab(id).map_or_else(Vec::new, |tab| {
-                            tab.extra.sheets.list.iter().filter(|sheet| !sheet.visible).map(|sheet| sheet.name.clone()).collect()
+                            tab.extra
+                                .sheets
+                                .list
+                                .iter()
+                                .filter(|sheet| !sheet.visible)
+                                .map(|sheet| sheet.name.clone())
+                                .collect()
                         });
-                        let shown = names.into_iter().filter(|name| !hidden.iter().any(|sheet| on_sheet(&name.range, sheet))).collect();
+                        let shown = names
+                            .into_iter()
+                            .filter(|name| !hidden.iter().any(|sheet| on_sheet(&name.range, sheet)))
+                            .collect();
                         book.bars.defined = Some((id, shown));
                     }
                     Err(error) => book.engine_failed(&error.to_string(), cx),
@@ -382,7 +480,9 @@ impl Book {
         }
         let editing = self.bars.editing;
         if editing != Some(Bar::Name) {
-            self.bars.name.update(cx, |input, cx| input.set_text(key.1.clone(), cx));
+            self.bars
+                .name
+                .update(cx, |input, cx| input.set_text(key.1.clone(), cx));
         }
         if editing != Some(Bar::Formula) {
             // A shown cell reads from its start.
@@ -435,7 +535,10 @@ fn on_sheet(range: &str, name: &str) -> bool {
         return false;
     };
     let sheet = sheet.trim_start_matches('$');
-    let sheet = sheet.strip_prefix('\'').and_then(|quoted| quoted.strip_suffix('\'')).map_or_else(|| sheet.to_string(), |quoted| quoted.replace("''", "'"));
+    let sheet = sheet
+        .strip_prefix('\'')
+        .and_then(|quoted| quoted.strip_suffix('\''))
+        .map_or_else(|| sheet.to_string(), |quoted| quoted.replace("''", "'"));
     sheet == name
 }
 

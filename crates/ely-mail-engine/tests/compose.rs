@@ -143,7 +143,10 @@ fn html_goes_with_its_source() {
     });
     assert!(made.text.starts_with("**Yes** <script>"), "{}", made.text);
     let html = made.html.unwrap();
-    assert!(html.starts_with("<p><strong>Yes</strong></p>\n<p>Ben"), "{html}");
+    assert!(
+        html.starts_with("<p><strong>Yes</strong></p>\n<p>Ben"),
+        "{html}"
+    );
     assert!(html.contains("<p>Ben &lt;b@x&gt; wrote:</p>"), "{html}");
     assert!(html.contains("a &lt; b</blockquote>"), "{html}");
 }

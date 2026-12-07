@@ -197,7 +197,10 @@ impl Panel {
         PropertyGroup::new(tip("show.object.geometry"))
             .row(tip("show.object.position"), place)
             .row(tip("show.object.size"), extent)
-            .row(tip("show.object.rotation"), div().w_full().max_w_32().child(turn))
+            .row(
+                tip("show.object.rotation"),
+                div().w_full().max_w_32().child(turn),
+            )
             .row(tip("show.object.lock"), lock)
     }
 

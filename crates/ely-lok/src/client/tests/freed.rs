@@ -36,11 +36,15 @@ fn a_source_a_book_read_is_free_to_replace() {
     let reader = worker.load(&crate::file_url(&flat)).expect("loads");
     let formula = format!("='{}/[source.xlsx]S1'!A1", dir.path().display());
     worker.run(&reader, "cell.goto", &["H1"]).expect("H1");
-    worker.run(&reader, "cell.enter", &[&formula]).expect("the link");
+    worker
+        .run(&reader, "cell.enter", &[&formula])
+        .expect("the link");
     assert_eq!(cells(&mut worker, &reader, "H1"), "1");
     replace(&source, "after a formula read it");
     let saved = dir.path().join("reader.xlsx");
-    reader.save_as(&mut worker, &crate::file_url(&saved), "xlsx").expect("saves");
+    reader
+        .save_as(&mut worker, &crate::file_url(&saved), "xlsx")
+        .expect("saves");
     worker.close_doc(reader).expect("closes");
     worksheet(dir.path(), &mut worker, &source, 2);
     let book = worker.load(&crate::file_url(&saved)).expect("reloads");
@@ -50,7 +54,11 @@ fn a_source_a_book_read_is_free_to_replace() {
     // Saved over in place, as ElyTable saves it.
     worksheet(dir.path(), &mut worker, &source, 3);
     assert_eq!(update(&mut worker, &book), Vec::<String>::new());
-    assert_eq!(cells(&mut worker, &book, "H1"), "3", "the next update reads the new file");
+    assert_eq!(
+        cells(&mut worker, &book, "H1"),
+        "3",
+        "the next update reads the new file"
+    );
 }
 
 /// S1.A1 is 1; four big sheets slow the import.
@@ -69,8 +77,16 @@ with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
         rows = ''.join(f'<row r="{r}"><c r="A{r}"><v>{r}.{i}</v></c></row>' for r in range(1, 400001))
         z.writestr(f'xl/worksheets/sheet{i}.xml', f'<worksheet {ns}><sheetData>{rows}</sheetData></worksheet>')
 "#;
-    let out = std::process::Command::new("python3").args(["-c", script]).arg(path).output().expect("python3 runs");
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let out = std::process::Command::new("python3")
+        .args(["-c", script])
+        .arg(path)
+        .output()
+        .expect("python3 runs");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 #[test]
@@ -86,10 +102,16 @@ fn a_read_while_the_source_imports_gets_its_value() {
     let reader = worker.load(&crate::file_url(&flat)).expect("loads");
     let loaded = std::time::Instant::now();
     worker.run(&reader, "cell.goto", &["H1"]).expect("H1");
-    worker.run(&reader, "cell.enter", &[&formula]).expect("the link");
+    worker
+        .run(&reader, "cell.enter", &[&formula])
+        .expect("the link");
     // Kernel idle imports the source ~0.6 s after load.
     std::thread::sleep(std::time::Duration::from_secs(1).saturating_sub(loaded.elapsed()));
-    assert_eq!(cells(&mut worker, &reader, "H1"), "1", "a read ran inside the kernel's import");
+    assert_eq!(
+        cells(&mut worker, &reader, "H1"),
+        "1",
+        "a read ran inside the kernel's import"
+    );
 }
 
 #[test]
@@ -103,7 +125,8 @@ fn a_source_a_document_read_is_free_to_replace() {
     assert_eq!(update(&mut worker, &doc), Vec::<String>::new());
     replace(&include, "after an update read the INCLUDETEXT source");
     worker.close_doc(doc).expect("closes");
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/ole-link.docx");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/ole-link.docx");
     let (main, source) = (dir.path().join("ole.docx"), dir.path().join("source.xlsx"));
     std::fs::copy(fixture, &main).expect("copies");
     worksheet(dir.path(), &mut worker, &source, 4);

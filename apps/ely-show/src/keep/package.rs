@@ -41,7 +41,9 @@ fn refused(key: &'static str) -> io::Error {
 
 /// A package's bytes with `comment` as its comment.
 pub fn attach(mut bytes: Vec<u8>, comment: &[u8]) -> io::Result<Vec<u8>> {
-    let from = bytes.len().saturating_sub(END_LENGTH + usize::from(u16::MAX));
+    let from = bytes
+        .len()
+        .saturating_sub(END_LENGTH + usize::from(u16::MAX));
     // An encrypted deck is no zip: say so.
     let at = from + end(&bytes[from..]).ok_or_else(|| refused("show.keep.unzipped"))?;
     let old = &bytes[at + END_LENGTH..];
@@ -57,7 +59,10 @@ pub fn attach(mut bytes: Vec<u8>, comment: &[u8]) -> io::Result<Vec<u8>> {
 
 /// A package's bytes with `held` as its comment.
 pub fn seal(bytes: Vec<u8>, held: &[Held]) -> io::Result<Vec<u8>> {
-    attach(bytes, &[OURS, written(held).to_string().as_bytes()].concat())
+    attach(
+        bytes,
+        &[OURS, written(held).to_string().as_bytes()].concat(),
+    )
 }
 
 /// What the file at `path` keeps in its comment.
@@ -72,7 +77,10 @@ pub fn read(path: &Path) -> io::Result<Found> {
 }
 
 fn kept(tail: &[u8]) -> io::Result<Found> {
-    let Some(comment) = end(tail).map(|at| &tail[at + END_LENGTH..]).filter(|comment| !comment.is_empty()) else {
+    let Some(comment) = end(tail)
+        .map(|at| &tail[at + END_LENGTH..])
+        .filter(|comment| !comment.is_empty())
+    else {
         return Ok(Found::Nothing);
     };
     let Some(json) = comment.strip_prefix(OURS) else {
@@ -93,12 +101,19 @@ mod tests {
     }
 
     fn key(error: &io::Error) -> Option<&'static str> {
-        error.get_ref()?.downcast_ref::<Worded>().map(|worded| worded.key)
+        error
+            .get_ref()?
+            .downcast_ref::<Worded>()
+            .map(|worded| worded.key)
     }
 
     #[test]
     fn a_package_keeps_its_bytes_and_gains_a_comment() {
-        let held = vec![Held { at: 2, score: None, timer: None }];
+        let held = vec![Held {
+            at: 2,
+            score: None,
+            timer: None,
+        }];
         let sealed = seal(empty(), &held).expect("sealed");
         assert_eq!(&sealed[..END_LENGTH - 2], &empty()[..END_LENGTH - 2]);
         assert_eq!(kept(&sealed).expect("reads"), Found::Ours(held.clone()));

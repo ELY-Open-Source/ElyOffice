@@ -90,7 +90,12 @@ impl Deck {
         if !typing && self.notes.shown.as_ref() != Some(&read) {
             field.update(cx, |field, cx| field.set_text(notes.text, cx));
             self.notes.shown = Some(read);
-        } else if let Some(shown) = self.notes.shown.as_mut().filter(|shown| (shown.0, shown.1) == (id, part)) {
+        } else if let Some(shown) = self
+            .notes
+            .shown
+            .as_mut()
+            .filter(|shown| (shown.0, shown.1) == (id, part))
+        {
             // A read while typing moves the base, not the draft.
             shown.2 = notes.text;
         }

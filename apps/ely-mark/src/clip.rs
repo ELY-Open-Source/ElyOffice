@@ -1,7 +1,7 @@
 //! Typora's Copy as Markdown and Paste as Plain Text.
 
-use ely_gpui_component::secondary;
 use ely_gpui_component::primitives::Severity;
+use ely_gpui_component::secondary;
 use ely_office::prelude::*;
 use ely_ui::{commands, i18n::text};
 use gpui::{

@@ -285,7 +285,10 @@ impl Compose {
     /// Reads the files off the UI thread, then lists them.
     pub fn offer(&mut self, contacts: Vec<ely_mail_engine::Contact>, cx: &mut Context<Self>) {
         let named = |contact: ely_mail_engine::Contact| {
-            ely_gpui_component::mail::Contact::new(contact.name.unwrap_or_default(), contact.address)
+            ely_gpui_component::mail::Contact::new(
+                contact.name.unwrap_or_default(),
+                contact.address,
+            )
         };
         self.offered = contacts.into_iter().map(named).collect();
         cx.notify();

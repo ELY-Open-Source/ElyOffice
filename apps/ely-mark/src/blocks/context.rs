@@ -66,7 +66,11 @@ fn a_link_opens_and_copies_its_address(cx: &mut TestAppContext) {
     choose("down", cx);
     // The opener gets the URL Standard's form.
     assert_eq!(cx.opened_url().as_deref(), Some("https://x.test/"));
-    assert_eq!(current(&desk, cx), "[docs](https://x.test)\n", "the file keeps it as typed");
+    assert_eq!(
+        current(&desk, cx),
+        "[docs](https://x.test)\n",
+        "the file keeps it as typed"
+    );
     right_on(0, 1, cx);
     choose("down down down", cx);
     assert_eq!(clipboard(cx).as_deref(), Some("https://x.test"));
@@ -201,7 +205,8 @@ fn a_later_editor_copy_outlives_a_pending_conversion(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|window, cx| window.dispatch_action(Box::new(crate::export::CopyHtml), cx));
     cx.update(|window, cx| {
-        let copy = gpui::Keystroke::parse_with_os("secondary-c", cx.platform_info().os).expect("key");
+        let copy =
+            gpui::Keystroke::parse_with_os("secondary-c", cx.platform_info().os).expect("key");
         window.dispatch_keystroke(copy, cx)
     });
     cx.run_until_parked();

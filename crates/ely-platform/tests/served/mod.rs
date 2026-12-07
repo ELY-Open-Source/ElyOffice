@@ -130,4 +130,3 @@ pub fn release(base: &str, sha: String) -> Release {
 pub fn error_text<T>(result: anyhow::Result<T>) -> String {
     format!("{:#}", result.err().expect("an error"))
 }
-

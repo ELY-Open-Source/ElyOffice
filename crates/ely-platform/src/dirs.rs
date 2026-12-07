@@ -33,7 +33,10 @@ fn real_home() -> Result<PathBuf> {
     let home = suite_home(base.data_local_dir());
     // Tests: callers swallow errors, so the test fails here.
     #[cfg(any(test, feature = "test-support"))]
-    panic!("a test reached the data folder ({}) without ely_platform::test_root(); it is never used", home.display());
+    panic!(
+        "a test reached the data folder ({}) without ely_platform::test_root(); it is never used",
+        home.display()
+    );
     #[cfg(not(any(test, feature = "test-support")))]
     Ok(home)
 }
@@ -51,7 +54,10 @@ static TEST_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 pub fn test_root() -> &'static Path {
     TEST_ROOT.get_or_init(|| {
         // Lives as long as the process; its tests share it.
-        let made = tempfile::Builder::new().prefix("ely-data-").tempdir().expect("a temporary data root");
+        let made = tempfile::Builder::new()
+            .prefix("ely-data-")
+            .tempdir()
+            .expect("a temporary data root");
         made.keep()
     })
 }
@@ -60,7 +66,11 @@ pub fn test_root() -> &'static Path {
 fn chosen_root(over: Option<String>) -> Result<Option<PathBuf>> {
     let Some(root) = over else { return Ok(None) };
     let root = PathBuf::from(root);
-    anyhow::ensure!(root.is_absolute(), "ELY_DATA_ROOT is not absolute: {}", root.display());
+    anyhow::ensure!(
+        root.is_absolute(),
+        "ELY_DATA_ROOT is not absolute: {}",
+        root.display()
+    );
     Ok(Some(root))
 }
 
@@ -111,14 +121,27 @@ mod tests {
     #[test]
     fn without_a_test_root_the_data_folder_fails() {
         let out = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "dirs::tests::a_child_without_a_test_root", "--ignored", "--nocapture"])
+            .args([
+                "--exact",
+                "dirs::tests::a_child_without_a_test_root",
+                "--ignored",
+                "--nocapture",
+            ])
             .env("ELY_ROOT_CHILD", "1")
             .env_remove("ELY_DATA_ROOT")
             .output()
             .unwrap();
-        let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
         assert!(!out.status.success() && !said.contains("found "), "{said}");
-        assert!(said.contains("a test reached the data folder (") && said.contains(") without ely_platform::test_root()"), "{said}");
+        assert!(
+            said.contains("a test reached the data folder (")
+                && said.contains(") without ely_platform::test_root()"),
+            "{said}"
+        );
     }
 
     #[test]

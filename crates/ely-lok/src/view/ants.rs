@@ -76,12 +76,7 @@ impl LokView {
 }
 
 /// Paints still dashes along the edge of `bounds`.
-pub(super) fn paint(
-    window: &mut Window,
-    bounds: Bounds<Pixels>,
-    color: Hsla,
-    ground: Hsla,
-) {
+pub(super) fn paint(window: &mut Window, bounds: Bounds<Pixels>, color: Hsla, ground: Hsla) {
     let (x, y) = (f32::from(bounds.origin.x), f32::from(bounds.origin.y));
     let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
     if w <= 0.0 || h <= 0.0 {

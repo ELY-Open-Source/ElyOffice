@@ -479,7 +479,9 @@ fn line_starts(source: &str) -> Vec<usize> {
     let bytes = source.as_bytes();
     let ends = (bytes.iter().enumerate())
         .filter(|&(at, &byte)| byte == b'\n' || byte == b'\r' && bytes.get(at + 1) != Some(&b'\n'));
-    std::iter::once(0).chain(ends.map(|(at, _)| at + 1)).collect()
+    std::iter::once(0)
+        .chain(ends.map(|(at, _)| at + 1))
+        .collect()
 }
 
 /// An SVG without its XML declaration.

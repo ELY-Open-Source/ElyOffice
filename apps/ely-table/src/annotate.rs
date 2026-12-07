@@ -69,22 +69,38 @@ pub fn outline_menu(cx: &App) -> MenuItem {
 
 pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
     root.on_action(cx.listener(|book, _: &InsertLink, window, cx| book.ask_link(window, cx)))
-        .on_action(cx.listener(|book, _: &RemoveLink, _, cx| book.run_active("link.remove", &[], cx)))
+        .on_action(
+            cx.listener(|book, _: &RemoveLink, _, cx| book.run_active("link.remove", &[], cx)),
+        )
         .on_action(cx.listener(|book, _: &InsertNote, window, cx| book.ask_note(window, cx)))
-        .on_action(cx.listener(|book, _: &DeleteNote, _, cx| book.run_active("note.delete", &[], cx)))
+        .on_action(
+            cx.listener(|book, _: &DeleteNote, _, cx| book.run_active("note.delete", &[], cx)),
+        )
         .on_action(cx.listener(|book, _: &ShowNote, _, cx| book.run_active("note.show", &[], cx)))
         .on_action(cx.listener(|book, _: &HideNote, _, cx| book.run_active("note.hide", &[], cx)))
         .on_action(cx.listener(|book, _: &GroupOutline, _, cx| book.outline("outline.group", cx)))
-        .on_action(cx.listener(|book, _: &UngroupOutline, _, cx| book.outline("outline.ungroup", cx)))
-        .on_action(cx.listener(|book, _: &ShowOutline, _, cx| book.run_active("outline.show", &[], cx)))
-        .on_action(cx.listener(|book, _: &HideOutline, _, cx| book.run_active("outline.hide", &[], cx)))
-        .on_action(cx.listener(|book, _: &ClearOutline, _, cx| book.run_active("outline.clear", &[], cx)))
+        .on_action(
+            cx.listener(|book, _: &UngroupOutline, _, cx| book.outline("outline.ungroup", cx)),
+        )
+        .on_action(
+            cx.listener(|book, _: &ShowOutline, _, cx| book.run_active("outline.show", &[], cx)),
+        )
+        .on_action(
+            cx.listener(|book, _: &HideOutline, _, cx| book.run_active("outline.hide", &[], cx)),
+        )
+        .on_action(
+            cx.listener(|book, _: &ClearOutline, _, cx| book.run_active("outline.clear", &[], cx)),
+        )
 }
 
 /// Columns when every marked range spans whole columns.
 fn axis(marks: &ely_lok::sheet::Marks) -> &'static str {
     let whole = |range: &[u32; 5]| range[2] == 0 && range[4] == marks.max_row;
-    if marks.ranges.iter().all(whole) { "C" } else { "R" }
+    if marks.ranges.iter().all(whole) {
+        "C"
+    } else {
+        "R"
+    }
 }
 
 impl Book {
@@ -193,8 +209,14 @@ pub fn link_dialog(
 ) -> Card {
     let label = |key: &str| Book::text(cx, key, &[]);
     let rows = DescriptionList::new()
-        .item(label("table.link.text"), div().w_full().max_w_64().child(Input::new(&fields.text)))
-        .item(label("table.link.url"), div().w_full().max_w_64().child(Input::new(&fields.url)));
+        .item(
+            label("table.link.text"),
+            div().w_full().max_w_64().child(Input::new(&fields.text)),
+        )
+        .item(
+            label("table.link.url"),
+            div().w_full().max_w_64().child(Input::new(&fields.url)),
+        );
     let go = label("table.link.apply");
     Card::new("table-link", label("table.link.title"), dismiss)
         .child(rows)

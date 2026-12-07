@@ -14,7 +14,12 @@ actions!(doc, [ExportMarkdown]);
 const FAILED: &str = "doc.output.markdown_failed";
 
 impl Docs {
-    pub fn on_export_markdown(&mut self, _: &ExportMarkdown, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_export_markdown(
+        &mut self,
+        _: &ExportMarkdown,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.active_tab().map(|tab| tab.id) else {
             let text = Docs::text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
@@ -62,7 +67,9 @@ impl Docs {
         let asked = path.clone();
         cx.spawn(async move |this, cx| {
             let _busy = busy;
-            let held = cx.background_spawn(async move { held_by_mark(&asked) }).await;
+            let held = cx
+                .background_spawn(async move { held_by_mark(&asked) })
+                .await;
             in_window(&this, cx, |docs, _, cx| match held {
                 Ok(false) => docs.write_free_markdown(tab, path, cx),
                 Ok(true) => {
@@ -81,7 +88,11 @@ impl Docs {
             return self.output_failed(FAILED, &ely_ui::i18n::text(cx, "error.closed", &[]), cx);
         };
         log::info!("doc: writing Markdown of {name}");
-        let (url, shown, opened) = (ely_lok::file_url(&path), ely_office::files::file_name(&path), path);
+        let (url, shown, opened) = (
+            ely_lok::file_url(&path),
+            ely_office::files::file_name(&path),
+            path,
+        );
         self.read_in(
             tab,
             move |worker, doc| doc.save_as(worker, &url, "md"),
@@ -104,7 +115,8 @@ pub(crate) fn held_by_mark(path: &Path) -> std::io::Result<bool> {
         return Ok(false);
     }
     let open = instance::ask(AppId::Mark, r#"["docs"]"#)?;
-    let files: Vec<String> = serde_json::from_str(&open).map_err(|error| std::io::Error::other(format!("ElyMark's file list: {error}")))?;
+    let files: Vec<String> = serde_json::from_str(&open)
+        .map_err(|error| std::io::Error::other(format!("ElyMark's file list: {error}")))?;
     for file in &files {
         if ely_files::same_file(Path::new(file), path)? {
             return Ok(true);

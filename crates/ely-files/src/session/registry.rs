@@ -119,7 +119,13 @@ pub(crate) fn file_id(path: &Path) -> io::Result<Option<(u64, u64)>> {
     // Read before CloseHandle can overwrite it.
     let failed = (ok == 0).then(io::Error::last_os_error);
     unsafe { CloseHandle(handle) };
-    finish_file_id(failed, info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow, path)
+    finish_file_id(
+        failed,
+        info.dwVolumeSerialNumber,
+        info.nFileIndexHigh,
+        info.nFileIndexLow,
+        path,
+    )
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -140,7 +146,11 @@ impl Sessions {
         // Step, OS code and volume kind; no names.
         let said = |step: &'static str| {
             move |error: io::Error| {
-                log::warn!("files: {step} failed, os error {:?}, on a {}", error.raw_os_error(), crate::volume_kind(path));
+                log::warn!(
+                    "files: {step} failed, os error {:?}, on a {}",
+                    error.raw_os_error(),
+                    crate::volume_kind(path)
+                );
                 error
             }
         };
@@ -218,7 +228,11 @@ impl Sessions {
     /// Session `id` now names the file at `path`.
     pub fn track(&mut self, id: usize, key: Key) -> io::Result<Result<(), usize>> {
         // Another session holding it keeps it alone.
-        if let Some(other) = self.holders(&key.canonical, key.id)?.into_iter().find(|other| *other != id) {
+        if let Some(other) = self
+            .holders(&key.canonical, key.id)?
+            .into_iter()
+            .find(|other| *other != id)
+        {
             return Ok(Err(other));
         }
         for entry in self.open.iter_mut().filter(|(_, _, have)| *have == id) {
@@ -243,7 +257,9 @@ impl Sessions {
         match Self::key(path) {
             Ok(key) => self.held(&key.canonical, key.id),
             // Missing mid-replace: its recorded path still holds it.
-            Err(error) if error.kind() == io::ErrorKind::NotFound => self.held(&crate::names::spelled(path)?, None),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.held(&crate::names::spelled(path)?, None)
+            }
             Err(error) => Err(error),
         }
     }
@@ -280,7 +296,10 @@ impl Sessions {
 
     /// The file identity session `id` last recorded.
     pub fn identity_of(&self, id: usize) -> Option<FileId> {
-        self.open.iter().find(|(_, _, have)| *have == id).and_then(|(_, had, _)| *had)
+        self.open
+            .iter()
+            .find(|(_, _, have)| *have == id)
+            .and_then(|(_, had, _)| *had)
     }
 
     /// The entry of `dir` that is file `had`, renamed there.
@@ -323,7 +342,10 @@ mod tests {
         std::fs::rename(&a, &b).expect("renames");
         // Opened in the gap: the same file, so focus.
         assert_eq!(sessions.open(&b, false).expect("opens"), Open::Focus(id));
-        sessions.track(id, Sessions::key(&b).expect("the key")).expect("compares").expect("moves");
+        sessions
+            .track(id, Sessions::key(&b).expect("the key"))
+            .expect("compares")
+            .expect("moves");
         assert_eq!(sessions.open(&b, false).expect("opens"), Open::Focus(id));
         sessions.close(id);
         assert!(matches!(
@@ -348,7 +370,10 @@ mod tests {
         // An atomic save: a new file takes the name.
         std::fs::write(&temp, "saved").expect("writes");
         std::fs::rename(&temp, &a).expect("replaces");
-        sessions.track(id, Sessions::key(&a).expect("the key")).expect("compares").expect("tracks");
+        sessions
+            .track(id, Sessions::key(&a).expect("the key"))
+            .expect("compares")
+            .expect("tracks");
         std::fs::rename(&a, &b).expect("renames");
         assert_eq!(sessions.open(&b, false).expect("opens"), Open::Focus(id));
     }
@@ -361,13 +386,26 @@ mod tests {
         // Unsupported OS codes yield None instead of failing open.
         for code in [1, 31, 50, 87] {
             let err = Some(io::Error::from_raw_os_error(code));
-            assert_eq!(super::finish_file_id(err, 0, 0, 0, probe).expect("none"), None, "code {code}");
+            assert_eq!(
+                super::finish_file_id(err, 0, 0, 0, probe).expect("none"),
+                None,
+                "code {code}"
+            );
         }
         // Zero-filled file indices yield None so files never collide.
-        assert_eq!(super::finish_file_id(None, 0, 0, 0, probe).expect("zero"), None);
-        assert_eq!(super::finish_file_id(None, 7, 0, 0, probe).expect("zero index"), None);
+        assert_eq!(
+            super::finish_file_id(None, 0, 0, 0, probe).expect("zero"),
+            None
+        );
+        assert_eq!(
+            super::finish_file_id(None, 7, 0, 0, probe).expect("zero index"),
+            None
+        );
         // Real non-zero indices are kept.
-        assert_eq!(super::finish_file_id(None, 7, 1, 2, probe).expect("real"), Some((7, (1u64 << 32) | 2)));
+        assert_eq!(
+            super::finish_file_id(None, 7, 1, 2, probe).expect("real"),
+            Some((7, (1u64 << 32) | 2))
+        );
         // Permission denied fails loud.
         let denied = super::finish_file_id(Some(io::Error::from_raw_os_error(5)), 0, 0, 0, probe);
         assert_eq!(denied.expect_err("denied").raw_os_error(), Some(5));

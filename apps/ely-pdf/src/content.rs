@@ -40,7 +40,10 @@ pub enum Tool {
 impl Tool {
     /// Presses pick text, as in reading.
     pub fn selects(self) -> bool {
-        matches!(self, Tool::Read | Tool::Highlight | Tool::Underline | Tool::StrikeOut | Tool::RedactText)
+        matches!(
+            self,
+            Tool::Read | Tool::Highlight | Tool::Underline | Tool::StrikeOut | Tool::RedactText
+        )
     }
 
     /// Presses aim at text blocks and objects.
@@ -59,10 +62,19 @@ pub struct Layer {
 /// What the edit panel works on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Aim {
-    Text { page: usize, index: usize },
-    Object { page: usize, index: usize },
+    Text {
+        page: usize,
+        index: usize,
+    },
+    Object {
+        page: usize,
+        index: usize,
+    },
     /// New text whose box starts here, in page points.
-    New { page: usize, at: (f32, f32) },
+    New {
+        page: usize,
+        at: (f32, f32),
+    },
     /// An annotation or form field.
     Note(crate::annotate::Pick),
 }
@@ -90,12 +102,17 @@ const HANDLE: f32 = 6.0;
 impl Drag {
     /// The page-space change the drag makes.
     pub fn change(&self) -> [f32; 6] {
-        let ([x0, y0, x1, y1], (dx, dy)) = (self.rect, (self.now.0 - self.from.0, self.now.1 - self.from.1));
+        let ([x0, y0, x1, y1], (dx, dy)) = (
+            self.rect,
+            (self.now.0 - self.from.0, self.now.1 - self.from.1),
+        );
         match self.scale {
             false => [1.0, 0.0, 0.0, 1.0, dx, dy],
             true => {
                 // Aspect kept, the top left fixed.
-                let s = ((x1 - x0 + dx) / (x1 - x0)).max((y1 - y0 + dy) / (y1 - y0)).max(0.05);
+                let s = ((x1 - x0 + dx) / (x1 - x0))
+                    .max((y1 - y0 + dy) / (y1 - y0))
+                    .max(0.05);
                 [s, 0.0, 0.0, s, x0 - s * x0, y0 - s * y0]
             }
         }
@@ -126,7 +143,11 @@ impl PdfView {
 
     /// What the side panel shows; held still mid-gesture.
     pub fn panel_aim(&self) -> Option<Aim> {
-        if self.gesturing() { self.held } else { self.aim }
+        if self.gesturing() {
+            self.held
+        } else {
+            self.aim
+        }
     }
 
     /// A note's editor is the right panel: open it.
@@ -139,7 +160,14 @@ impl PdfView {
     /// Changes the tool; what was aimed at is let go.
     pub fn set_tool(&mut self, tool: Tool, cx: &mut Context<Self>) {
         log::info!("pdf: the {tool:?} tool");
-        (self.tool, self.aim, self.drag, self.sketch, self.selection, self.marking) = (tool, None, None, None, None, None);
+        (
+            self.tool,
+            self.aim,
+            self.drag,
+            self.sketch,
+            self.selection,
+            self.marking,
+        ) = (tool, None, None, None, None, None);
         cx.notify();
     }
 
@@ -148,15 +176,20 @@ impl PdfView {
         if !self.tool.edits() || self.reading_layer {
             return;
         }
-        let Some(page) = (pages.iter().copied())
-            .find(|page| !self.layers.contains_key(page) && !self.unread.contains(&Unread::Layer(*page)))
-        else {
+        let Some(page) = (pages.iter().copied()).find(|page| {
+            !self.layers.contains_key(page) && !self.unread.contains(&Unread::Layer(*page))
+        }) else {
             return;
         };
         self.reading_layer = true;
         let (doc, version) = (self.doc, self.version);
         self.off(
-            move |worker| Ok(Layer { blocks: worker.text_blocks(doc, page)?, drawn: worker.objects(doc, page)? }),
+            move |worker| {
+                Ok(Layer {
+                    blocks: worker.text_blocks(doc, page)?,
+                    drawn: worker.objects(doc, page)?,
+                })
+            },
             move |view, layer, cx| {
                 // Cleared either way; reads from before an edit retry.
                 view.reading_layer = false;
@@ -192,28 +225,61 @@ impl PdfView {
         let Some(layer) = self.layers.get(&page) else {
             return;
         };
-        let corner = |rect: &[f32; 4]| (point.0 - rect[2]).abs() <= HANDLE && (point.1 - rect[3]).abs() <= HANDLE;
+        let corner = |rect: &[f32; 4]| {
+            (point.0 - rect[2]).abs() <= HANDLE && (point.1 - rect[3]).abs() <= HANDLE
+        };
         let held = match self.aim {
-            Some(Aim::Object { page: on, index }) if on == page => layer.drawn.get(index).filter(|d| corner(&d.rect)).map(|_| (index, true)),
+            Some(Aim::Object { page: on, index }) if on == page => layer
+                .drawn
+                .get(index)
+                .filter(|d| corner(&d.rect))
+                .map(|_| (index, true)),
             _ => None,
         };
-        let text = layer.blocks.iter().position(|b| b.editable && inside(&b.rect, point));
+        let text = layer
+            .blocks
+            .iter()
+            .position(|b| b.editable && inside(&b.rect, point));
         // Text wins over an object drawn all around it.
         let around = |rect: &[f32; 4]| text.is_some_and(|t| covers(rect, &layer.blocks[t].rect));
         let hit = held.or_else(|| {
-            let object = layer.drawn.iter().rposition(|d| inside(&d.rect, point) && !around(&d.rect));
+            let object = layer
+                .drawn
+                .iter()
+                .rposition(|d| inside(&d.rect, point) && !around(&d.rect));
             object.map(|index| (index, false))
         });
         self.aim = match hit {
             Some((index, scale)) => {
                 let rect = layer.drawn[index].rect;
                 let pressed = (f32::from(at.x), f32::from(at.y));
-                self.drag = Some(Drag { page, index, rect, from: point, now: point, scale, pressed, moved: false, text: false });
+                self.drag = Some(Drag {
+                    page,
+                    index,
+                    rect,
+                    from: point,
+                    now: point,
+                    scale,
+                    pressed,
+                    moved: false,
+                    text: false,
+                });
                 Some(Aim::Object { page, index })
             }
             None => text.map(|index| {
-                let (rect, pressed) = (layer.blocks[index].rect, (f32::from(at.x), f32::from(at.y)));
-                self.drag = Some(Drag { page, index, rect, from: point, now: point, scale: false, pressed, moved: false, text: true });
+                let (rect, pressed) =
+                    (layer.blocks[index].rect, (f32::from(at.x), f32::from(at.y)));
+                self.drag = Some(Drag {
+                    page,
+                    index,
+                    rect,
+                    from: point,
+                    now: point,
+                    scale: false,
+                    pressed,
+                    moved: false,
+                    text: true,
+                });
                 Aim::Text { page, index }
             }),
         };
@@ -225,7 +291,8 @@ impl PdfView {
             return;
         };
         if let Some(drag) = self.drag.as_mut().filter(|drag| drag.page == page) {
-            let far = (f32::from(at.x) - drag.pressed.0).abs() + (f32::from(at.y) - drag.pressed.1).abs();
+            let far =
+                (f32::from(at.x) - drag.pressed.0).abs() + (f32::from(at.y) - drag.pressed.1).abs();
             drag.moved |= far >= crate::annotate::CLICK;
             drag.now = point;
             cx.notify();
@@ -252,7 +319,11 @@ impl PdfView {
         }
         let (page, index, change) = (drag.page, drag.index, drag.change());
         self.edit(
-            if drag.scale { "pdf.doing.scale_object" } else { "pdf.doing.move_object" },
+            if drag.scale {
+                "pdf.doing.scale_object"
+            } else {
+                "pdf.doing.move_object"
+            },
             move |worker, doc| worker.place(doc, page, index, change),
             cx,
         );
@@ -261,24 +332,49 @@ impl PdfView {
     /// Moves a dragged block as drawn: fonts, spacing, colours kept.
     fn move_text(&mut self, drag: &Drag, cx: &mut Context<Self>) {
         let (page, index) = (drag.page, drag.index);
-        let Some(expected) = self.layers.get(&page).and_then(|layer| layer.blocks.get(index)).map(|b| b.text.clone()) else {
+        let Some(expected) = self
+            .layers
+            .get(&page)
+            .and_then(|layer| layer.blocks.get(index))
+            .map(|b| b.text.clone())
+        else {
             return log::warn!("pdf: a dragged block is gone from page {page}");
         };
         let by = (drag.now.0 - drag.from.0, drag.now.1 - drag.from.1);
-        self.edit("pdf.doing.move_text", move |worker, doc| worker.move_text(doc, page, (index, &expected), by), cx);
+        self.edit(
+            "pdf.doing.move_text",
+            move |worker, doc| worker.move_text(doc, page, (index, &expected), by),
+            cx,
+        );
     }
 
     /// Outlines of what edits on `place`; the aimed one bold.
     pub fn edit_marks(&self, place: &Placed, scale: f32, cx: &App) -> Vec<AnyElement> {
-        let Some(layer) = self.layers.get(&place.page).filter(|_| self.tool == Tool::Edit) else {
+        let Some(layer) = self
+            .layers
+            .get(&place.page)
+            .filter(|_| self.tool == Tool::Edit)
+        else {
             return Vec::new();
         };
         let colors = &cx.theme().colors;
         let size = self.sizes[place.page];
         let outline = |rect: [f32; 4], strong: bool| {
             let (x, y, w, h) = rect_on(rect, size, self.rotate, scale);
-            let color = if strong { colors.focus } else { colors.focus.opacity(0.35) };
-            div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h)).border_1().border_color(color).into_any_element()
+            let color = if strong {
+                colors.focus
+            } else {
+                colors.focus.opacity(0.35)
+            };
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .w(px(w))
+                .h(px(h))
+                .border_1()
+                .border_color(color)
+                .into_any_element()
         };
         let aimed = |object: bool, index: usize| match self.aim {
             Some(Aim::Object { page, index: at }) => object && page == place.page && at == index,
@@ -286,7 +382,9 @@ impl PdfView {
             _ => false,
         };
         let shown = |text: bool, index: usize, rect: [f32; 4]| {
-            let dragged = self.drag.filter(|d| d.page == place.page && d.index == index && d.text == text);
+            let dragged = self
+                .drag
+                .filter(|d| d.page == place.page && d.index == index && d.text == text);
             dragged.map_or(rect, |d| d.shown())
         };
         let mut marks: Vec<AnyElement> = (layer.blocks.iter().enumerate())
@@ -298,7 +396,12 @@ impl PdfView {
             marks.push(outline(rect, aimed(true, index)));
             if aimed(true, index) {
                 let (x, y, w, h) = rect_on(rect, size, self.rotate, scale);
-                let corner = div().absolute().left(px(x + w - 4.0)).top(px(y + h - 4.0)).size(px(8.0)).bg(colors.focus);
+                let corner = div()
+                    .absolute()
+                    .left(px(x + w - 4.0))
+                    .top(px(y + h - 4.0))
+                    .size(px(8.0))
+                    .bg(colors.focus);
                 marks.push(corner.into_any_element());
             }
         }
@@ -315,10 +418,29 @@ mod tests {
 
     #[test]
     fn a_drag_moves_or_scales_from_the_top_left() {
-        let mut drag = Drag { page: 0, index: 0, rect: [10.0, 20.0, 110.0, 70.0], from: (50.0, 40.0), now: (60.0, 45.0), scale: false, pressed: (0.0, 0.0), moved: true, text: false };
+        let mut drag = Drag {
+            page: 0,
+            index: 0,
+            rect: [10.0, 20.0, 110.0, 70.0],
+            from: (50.0, 40.0),
+            now: (60.0, 45.0),
+            scale: false,
+            pressed: (0.0, 0.0),
+            moved: true,
+            text: false,
+        };
         assert_eq!(drag.change(), [1.0, 0.0, 0.0, 1.0, 10.0, 5.0]);
         assert_eq!(drag.shown(), [20.0, 25.0, 120.0, 75.0]);
-        drag = Drag { from: (110.0, 70.0), now: (210.0, 80.0), scale: true, ..drag };
-        assert_eq!(drag.shown(), [10.0, 20.0, 210.0, 120.0], "twice as wide, twice as tall");
+        drag = Drag {
+            from: (110.0, 70.0),
+            now: (210.0, 80.0),
+            scale: true,
+            ..drag
+        };
+        assert_eq!(
+            drag.shown(),
+            [10.0, 20.0, 210.0, 120.0],
+            "twice as wide, twice as tall"
+        );
     }
 }

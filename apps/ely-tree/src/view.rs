@@ -138,7 +138,12 @@ impl Tree {
             .flex_col()
             .items_center()
             .child(empty)
-            .child(div().w_full().max_w_96().child(List::new().children(recent)))
+            .child(
+                div()
+                    .w_full()
+                    .max_w_96()
+                    .child(List::new().children(recent)),
+            )
             .into_any_element()
     }
 
@@ -247,7 +252,10 @@ impl Render for Tree {
 pub(crate) fn summary(changed: usize, cx: &App) -> (IconName, SharedString) {
     match changed {
         0 => (IconName::CircleCheck, text(cx, "tree.clean", &[])),
-        n => (IconName::GitBranch, ely_ui::i18n::counted(cx, "tree.changed", n as u64, &[("n", &n.to_string())])),
+        n => (
+            IconName::GitBranch,
+            ely_ui::i18n::counted(cx, "tree.changed", n as u64, &[("n", &n.to_string())]),
+        ),
     }
 }
 
@@ -258,9 +266,15 @@ mod tests {
         cx.update(|cx| {
             ely_ui::i18n::install_as("en-US", cx);
             let said = |n: usize, cx: &gpui::App| super::summary(n, cx).1.to_string();
-            assert_eq!([said(0, cx), said(1, cx), said(2, cx)], ["Nothing to commit", "1 file changed", "2 files changed"]);
+            assert_eq!(
+                [said(0, cx), said(1, cx), said(2, cx)],
+                ["Nothing to commit", "1 file changed", "2 files changed"]
+            );
             ely_ui::i18n::install_as("zh-CN", cx);
-            assert_eq!([said(1, cx), said(2, cx)], ["1 个文件有改动", "2 个文件有改动"]);
+            assert_eq!(
+                [said(1, cx), said(2, cx)],
+                ["1 个文件有改动", "2 个文件有改动"]
+            );
         });
     }
 }

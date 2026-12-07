@@ -49,7 +49,9 @@ fn form(stream: &mut TcpStream) -> HashMap<String, String> {
                 })
                 .unwrap();
             if rest.len() >= length {
-                return form_urlencoded::parse(rest.as_bytes()).into_owned().collect();
+                return form_urlencoded::parse(rest.as_bytes())
+                    .into_owned()
+                    .collect();
             }
         }
     }

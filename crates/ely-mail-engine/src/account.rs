@@ -30,7 +30,8 @@ impl Auth {
         match self {
             Auth::Password => None,
             Auth::Google => Some(Err(Error::SignInAgain(
-                "Gmail now signs in with an app password; remove this account and add it again".into(),
+                "Gmail now signs in with an app password; remove this account and add it again"
+                    .into(),
             ))),
             Auth::Microsoft => Some(oauth::microsoft()),
         }
@@ -64,7 +65,9 @@ struct Stored {
 
 impl From<Stored> for Account {
     fn from(it: Stored) -> Self {
-        let secret = it.secret.unwrap_or_else(|| format!("account:{}", it.address));
+        let secret = it
+            .secret
+            .unwrap_or_else(|| format!("account:{}", it.address));
         Self {
             address: it.address,
             user: it.user,
@@ -96,19 +99,30 @@ impl Checked {
 
 /// The SMTP reply code an answer starts with.
 fn reply_code(text: &str) -> Option<u16> {
-    text.split(' ').next()?.parse().ok().filter(|code| (200..600).contains(code))
+    text.split(' ')
+        .next()?
+        .parse()
+        .ok()
+        .filter(|code| (200..600).contains(code))
 }
 
 impl Account {
     /// A new account's vault name, per address and server.
     pub fn secret_for(address: &str, incoming: &Server) -> String {
-        format!("account:{}:{}", address.to_ascii_lowercase(), incoming.host.to_ascii_lowercase())
+        format!(
+            "account:{}:{}",
+            address.to_ascii_lowercase(),
+            incoming.host.to_ascii_lowercase()
+        )
     }
 
     /// One address on one incoming server is one account.
     pub fn same(&self, other: &Account) -> bool {
         self.address.eq_ignore_ascii_case(&other.address)
-            && self.incoming.host.eq_ignore_ascii_case(&other.incoming.host)
+            && self
+                .incoming
+                .host
+                .eq_ignore_ascii_case(&other.incoming.host)
     }
 
     /// Refuses what no server could carry.
@@ -214,7 +228,9 @@ fn logged(err: &Error) -> String {
             None => "login refused".into(),
         },
         Error::Connect(err) => format!("cannot connect, {:?}", err.kind()),
-        Error::Timeout(_) | Error::Closed(_) | Error::Unsupported(_) | Error::Unavailable(_) => err.to_string(),
+        Error::Timeout(_) | Error::Closed(_) | Error::Unsupported(_) | Error::Unavailable(_) => {
+            err.to_string()
+        }
         Error::Tls(_) => "TLS failed".into(),
         Error::Server(text) => match reply_code(text) {
             Some(code) => format!("server refused, code {code}"),
@@ -231,12 +247,20 @@ mod tests {
 
     #[test]
     fn a_check_log_keeps_the_code_not_the_servers_words() {
-        let echoed = Err(Error::Rejected("535 5.7.3 bad user=ann auth=Bearer SECRET".into()));
+        let echoed = Err(Error::Rejected(
+            "535 5.7.3 bad user=ann auth=Bearer SECRET".into(),
+        ));
         assert_eq!(outcome(&echoed), "failed (login refused, code 535)");
         let imap = Err(Error::Rejected("NO [AUTHENTICATIONFAILED] SECRET".into()));
         assert_eq!(outcome(&imap), "failed (login refused)");
-        assert_eq!(outcome(&Err(Error::Server("SECRET".into()))), "failed (server refused)");
-        assert_eq!(outcome(&Err(Error::Server("501 SECRET".into()))), "failed (server refused, code 501)");
+        assert_eq!(
+            outcome(&Err(Error::Server("SECRET".into()))),
+            "failed (server refused)"
+        );
+        assert_eq!(
+            outcome(&Err(Error::Server("501 SECRET".into()))),
+            "failed (server refused, code 501)"
+        );
         assert_eq!(outcome(&Ok(())), "passed");
     }
 }

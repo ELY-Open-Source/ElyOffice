@@ -9,9 +9,9 @@ use crate::proto::tag;
 
 /// `ask` (the document) then sorted, distinct `pages`.
 fn with_pages(ask: Pack, pages: &[usize]) -> Pack {
-    pages
-        .iter()
-        .fold(ask.u64(pages.len() as u64), |ask, page| ask.u64(*page as u64))
+    pages.iter().fold(ask.u64(pages.len() as u64), |ask, page| {
+        ask.u64(*page as u64)
+    })
 }
 
 fn utf8(path: &Path) -> io::Result<&str> {
@@ -45,21 +45,34 @@ impl Worker {
 
     /// Turns `pages` clockwise by `by` degrees, a multiple of 90.
     pub fn rotate_pages(&mut self, doc: Doc, pages: &[usize], by: i32) -> io::Result<String> {
-        self.mark(tag::ROTATE, with_pages(self.on(&doc)?, pages).i64(i64::from(by)))
+        self.mark(
+            tag::ROTATE,
+            with_pages(self.on(&doc)?, pages).i64(i64::from(by)),
+        )
     }
 
     /// Crops by margins as seen: top, right, bottom, left points.
-    pub fn crop_pages(&mut self, doc: Doc, pages: &[usize], margins: [f32; 4]) -> io::Result<String> {
+    pub fn crop_pages(
+        &mut self,
+        doc: Doc,
+        pages: &[usize],
+        margins: [f32; 4],
+    ) -> io::Result<String> {
         let ask = margins
             .iter()
-            .fold(with_pages(self.on(&doc)?, pages), |ask, side| ask.u64(u64::from(side.to_bits())));
+            .fold(with_pages(self.on(&doc)?, pages), |ask, side| {
+                ask.u64(u64::from(side.to_bits()))
+            });
         self.mark(tag::CROP, ask)
     }
 
     /// A blank page of `size` points at `at`.
     pub fn insert_blank(&mut self, doc: Doc, at: usize, (w, h): (f32, f32)) -> io::Result<String> {
         let ask = self.on(&doc)?.u64(at as u64);
-        self.mark(tag::BLANK, ask.u64(u64::from(w.to_bits())).u64(u64::from(h.to_bits())))
+        self.mark(
+            tag::BLANK,
+            ask.u64(u64::from(w.to_bits())).u64(u64::from(h.to_bits())),
+        )
     }
 
     /// Inserts every page of `path`; answers count and mark.

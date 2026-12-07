@@ -42,7 +42,9 @@ impl Store {
             match left.get_mut(hash) {
                 Some((uses, _)) => *uses += 1,
                 None => {
-                    let size = fs::metadata(self.path_of(hash)).map_err(|err| disk("measuring an original", err))?.len();
+                    let size = fs::metadata(self.path_of(hash))
+                        .map_err(|err| disk("measuring an original", err))?
+                        .len();
                     left.insert(hash.clone(), (1, size));
                 }
             }
@@ -62,7 +64,8 @@ impl Store {
                 break;
             }
             self.keep_headers(id)?;
-            self.conn.execute("UPDATE messages SET trimmed = 1 WHERE id = ?1", [id.0])?;
+            self.conn
+                .execute("UPDATE messages SET trimmed = 1 WHERE id = ?1", [id.0])?;
             // Its file goes with the last spare message holding it.
             if let Some((uses, size)) = left.get_mut(&hash) {
                 *uses -= 1;
@@ -87,7 +90,9 @@ impl Store {
 
     fn keep_headers(&mut self, id: MessageId) -> Result<()> {
         let stored = self.get(id)?;
-        let original = self.original(id)?.ok_or_else(|| Error::Store(format!("message {} lost its original", id.0)))?;
+        let original = self
+            .original(id)?
+            .ok_or_else(|| Error::Store(format!("message {} lost its original", id.0)))?;
         let mail = read(&original)?;
         let flags: Vec<&str> = stored.flags.iter().map(String::as_str).collect();
         let head = Kept::Head(mail.headers.as_bytes());

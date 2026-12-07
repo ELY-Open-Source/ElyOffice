@@ -33,10 +33,16 @@ pub(super) fn install(app: AppId, cx: &mut App) {
         .and_then(|fields| parse(fields.get(KEY)));
     let color = read.unwrap_or_else(|error| {
         log::error!("settings: {KEY} unreadable: {error}");
-        cx.global_mut::<super::Current>().app_error.insert(KEY, error.to_string().into());
+        cx.global_mut::<super::Current>()
+            .app_error
+            .insert(KEY, error.to_string().into());
         None
     });
-    cx.set_global(Tint { store: store.ok(), color, latest: Arc::default() });
+    cx.set_global(Tint {
+        store: store.ok(),
+        color,
+        latest: Arc::default(),
+    });
 }
 
 /// Absent or null is none; else `#rrggbb`.
@@ -44,19 +50,28 @@ fn parse(saved: Option<&Value>) -> io::Result<Option<String>> {
     match saved {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(color)) if hex(color) => Ok(Some(color.clone())),
-        Some(other) => Err(io::Error::new(io::ErrorKind::InvalidData, format!("settings: {KEY} cannot be {other}"))),
+        Some(other) => Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("settings: {KEY} cannot be {other}"),
+        )),
     }
 }
 
 /// Whether `color` is `#` and six hex digits.
 pub fn hex(color: &str) -> bool {
-    color.len() == 7 && color.starts_with('#') && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
+    color.len() == 7
+        && color.starts_with('#')
+        && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 /// None, for tests.
 #[cfg(any(test, feature = "test-support"))]
 pub(super) fn install_defaults(cx: &mut App) {
-    cx.set_global(Tint { store: None, color: None, latest: Arc::default() });
+    cx.set_global(Tint {
+        store: None,
+        color: None,
+        latest: Arc::default(),
+    });
 }
 
 /// The reading colour in force.
@@ -77,7 +92,9 @@ pub fn set(color: Option<String>, cx: &mut App) {
         let value = color.map_or(Value::Null, Value::String);
         let written = cx
             .background_executor()
-            .spawn(async move { store.set_if(KEY, value, || latest.load(Ordering::SeqCst) == turn) })
+            .spawn(
+                async move { store.set_if(KEY, value, || latest.load(Ordering::SeqCst) == turn) },
+            )
             .await;
         if let Err(error) = &written {
             log::error!("settings: {KEY} not saved: {error}");
@@ -102,8 +119,17 @@ mod tests {
     fn a_tint_reads_strictly_and_absent_is_none() {
         assert_eq!(parse(None).unwrap(), None);
         assert_eq!(parse(Some(&json!(null))).unwrap(), None);
-        assert_eq!(parse(Some(&json!("#c7edcc"))).unwrap().as_deref(), Some("#c7edcc"));
-        for bad in [json!("green"), json!("#c7edc"), json!("#c7edcg"), json!(1), json!(true)] {
+        assert_eq!(
+            parse(Some(&json!("#c7edcc"))).unwrap().as_deref(),
+            Some("#c7edcc")
+        );
+        for bad in [
+            json!("green"),
+            json!("#c7edc"),
+            json!("#c7edcg"),
+            json!(1),
+            json!(true),
+        ] {
             assert!(parse(Some(&bad)).is_err(), "{bad}");
         }
     }

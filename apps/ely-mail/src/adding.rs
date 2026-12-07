@@ -64,7 +64,8 @@ impl Drop for Adding {
 impl Adding {
     /// A new account only sending refused; signing in again never.
     pub fn receiving(&self) -> bool {
-        let refused = matches!(&self.step, Step::Checked { checked, .. } if checked.receives_only());
+        let refused =
+            matches!(&self.step, Step::Checked { checked, .. } if checked.receives_only());
         refused && self.again.is_none()
     }
 
@@ -131,7 +132,12 @@ impl Adding {
     }
 
     /// Signs `account` in again, its servers as kept.
-    pub fn again(id: AccountId, account: &Account, window: &mut Window, cx: &mut Context<Mail>) -> Self {
+    pub fn again(
+        id: AccountId,
+        account: &Account,
+        window: &mut Window,
+        cx: &mut Context<Mail>,
+    ) -> Self {
         let kind = match account.protocol {
             Protocol::Imap => Kind::Imap,
             Protocol::Pop { .. } => Kind::Pop,

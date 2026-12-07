@@ -3,8 +3,8 @@
 use ely_gpui_component::{
     buttons::{Button, ToggleButton, ToggleItem},
     feedback::InlineMessage,
-    primitives::Severity,
     primitives::FocusScope,
+    primitives::Severity,
     theme::{ActiveTheme as _, ControlSize, TextSize},
 };
 use std::{cell::Cell, rc::Rc, time::Duration};
@@ -94,12 +94,10 @@ impl Presenter {
             ),
             (None, true) => label("show.play.ended"),
         };
-        let place = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(place)
-            .children(show.warning().map(|why| InlineMessage::new(Severity::Danger, why)));
+        let place = div().flex().items_center().gap_2().child(place).children(
+            show.warning()
+                .map(|why| InlineMessage::new(Severity::Danger, why)),
+        );
         let now = jiff::Zoned::now().strftime("%H:%M").to_string();
         let row = || div().flex().items_center().gap_2();
         div()
@@ -128,14 +126,46 @@ impl Presenter {
             )
             .child(
                 row()
-                    .children(show.part().and_then(|part| show.countdown(part, cx)).into_iter().flat_map(|face| {
-                        [
-                            button(&self.show, ("show-play-timer", label(face.phase.run_key())), Show::toggle_timer),
-                            button(&self.show, ("show-play-timer-reset", label("show.timer.reset")), Show::reset_timer),
-                        ]
+                    .children(
+                        show.part()
+                            .and_then(|part| show.countdown(part, cx))
+                            .into_iter()
+                            .flat_map(|face| {
+                                [
+                                    button(
+                                        &self.show,
+                                        ("show-play-timer", label(face.phase.run_key())),
+                                        Show::toggle_timer,
+                                    ),
+                                    button(
+                                        &self.show,
+                                        ("show-play-timer-reset", label("show.timer.reset")),
+                                        Show::reset_timer,
+                                    ),
+                                ]
+                            }),
+                    )
+                    .children(
+                        show.part()
+                            .filter(|part| {
+                                show.board.as_ref().is_some_and(|board| board.linked(*part))
+                            })
+                            .and_then(|part| show.countdown(part, cx))
+                            .map(|face| {
+                                button(
+                                    &self.show,
+                                    ("show-play-focus", label(face.focus_key())),
+                                    Show::swap_focus,
+                                )
+                            }),
+                    )
+                    .children(show.board.is_some().then(|| {
+                        button(
+                            &self.show,
+                            ("show-play-score", label("show.score.cycle")),
+                            Show::cycle_scores,
+                        )
                     }))
-                    .children(show.part().filter(|part| show.board.as_ref().is_some_and(|board| board.linked(*part))).and_then(|part| show.countdown(part, cx)).map(|face| button(&self.show, ("show-play-focus", label(face.focus_key())), Show::swap_focus)))
-                    .children(show.board.is_some().then(|| button(&self.show, ("show-play-score", label("show.score.cycle")), Show::cycle_scores)))
                     .child(toggle(
                         &self.show,
                         ("show-play-black", label("show.play.black"), show.black),

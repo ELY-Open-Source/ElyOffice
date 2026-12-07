@@ -31,8 +31,13 @@ pub(super) struct Mark {
 
 impl Mark {
     pub(super) fn now() -> Self {
-        let usage = usage().map_err(|error| log::warn!("lok-worker: start counters unread: {error}")).ok();
-        Self { at: Instant::now(), usage }
+        let usage = usage()
+            .map_err(|error| log::warn!("lok-worker: start counters unread: {error}"))
+            .ok();
+        Self {
+            at: Instant::now(),
+            usage,
+        }
     }
 }
 
@@ -73,10 +78,12 @@ pub(super) fn first_document(began: &Mark) {
 fn line(name: &str, before: &Mark, after: &Mark) -> String {
     let ms = after.at.duration_since(before.at).as_millis();
     let counted = match (before.usage, after.usage) {
-        (Some(b), Some(a)) => match (a.faults.checked_sub(b.faults), a.input.checked_sub(b.input)) {
-            (Some(faults), Some(input)) => format!("{faults} {}, {input} {}", SAID.0, SAID.1),
-            _ => "counters went back".to_string(),
-        },
+        (Some(b), Some(a)) => {
+            match (a.faults.checked_sub(b.faults), a.input.checked_sub(b.input)) {
+                (Some(faults), Some(input)) => format!("{faults} {}, {input} {}", SAID.0, SAID.1),
+                _ => "counters went back".to_string(),
+            }
+        }
         _ => "counters unread".to_string(),
     };
     format!("lok-worker: start {name} in {ms} ms, {counted}")
@@ -91,7 +98,10 @@ fn usage() -> io::Result<Usage> {
     }
     // SAFETY: getrusage succeeded and filled it.
     let ru = unsafe { ru.assume_init() };
-    Ok(Usage { faults: ru.ru_majflt as u64, input: ru.ru_inblock as u64 })
+    Ok(Usage {
+        faults: ru.ru_majflt as u64,
+        input: ru.ru_inblock as u64,
+    })
 }
 
 #[cfg(windows)]
@@ -100,7 +110,10 @@ fn usage() -> io::Result<Usage> {
         ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS},
         Threading::{GetCurrentProcess, GetProcessIoCounters, IO_COUNTERS},
     };
-    let mut memory = PROCESS_MEMORY_COUNTERS { cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32, ..unsafe { std::mem::zeroed() } };
+    let mut memory = PROCESS_MEMORY_COUNTERS {
+        cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+        ..unsafe { std::mem::zeroed() }
+    };
     let mut io_counters: IO_COUNTERS = unsafe { std::mem::zeroed() };
     // SAFETY: this process's pseudo-handle, structs of the sizes given.
     unsafe {
@@ -111,7 +124,10 @@ fn usage() -> io::Result<Usage> {
             return Err(io::Error::last_os_error());
         }
     }
-    Ok(Usage { faults: u64::from(memory.PageFaultCount), input: io_counters.ReadTransferCount })
+    Ok(Usage {
+        faults: u64::from(memory.PageFaultCount),
+        input: io_counters.ReadTransferCount,
+    })
 }
 
 #[cfg(test)]
@@ -119,19 +135,31 @@ mod tests {
     use super::*;
 
     fn at(faults: u64, input: u64) -> Mark {
-        Mark { at: Instant::now(), usage: Some(Usage { faults, input }) }
+        Mark {
+            at: Instant::now(),
+            usage: Some(Usage { faults, input }),
+        }
     }
 
     #[test]
     fn a_stage_says_what_it_added() {
         let said = line("kernel hooked", &at(10, 100), &at(15, 160));
-        assert!(said.starts_with("lok-worker: start kernel hooked in "), "{said}");
-        assert!(said.ends_with(&format!("ms, 5 {}, 60 {}", SAID.0, SAID.1)), "{said}");
+        assert!(
+            said.starts_with("lok-worker: start kernel hooked in "),
+            "{said}"
+        );
+        assert!(
+            said.ends_with(&format!("ms, 5 {}, 60 {}", SAID.0, SAID.1)),
+            "{said}"
+        );
     }
 
     #[test]
     fn unread_or_falling_counters_say_so() {
-        let unread = Mark { at: Instant::now(), usage: None };
+        let unread = Mark {
+            at: Instant::now(),
+            usage: None,
+        };
         assert!(line("x", &unread, &at(1, 1)).ends_with("counters unread"));
         assert!(line("x", &at(5, 5), &at(4, 6)).ends_with("counters went back"));
     }
@@ -140,6 +168,9 @@ mod tests {
     fn this_process_s_counters_read() {
         let first = usage().expect("the counters");
         let second = usage().expect("the counters");
-        assert!(second.faults >= first.faults && second.input >= first.input, "{first:?} then {second:?}");
+        assert!(
+            second.faults >= first.faults && second.input >= first.input,
+            "{first:?} then {second:?}"
+        );
     }
 }

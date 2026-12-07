@@ -46,7 +46,9 @@ pub fn login() -> io::Result<String> {
 
 fn nonempty(name: String) -> io::Result<String> {
     if name.is_empty() {
-        return Err(io::Error::other("the system gives this account no login name"));
+        return Err(io::Error::other(
+            "the system gives this account no login name",
+        ));
     }
     Ok(name)
 }
@@ -60,7 +62,13 @@ fn passwd<T>(read: impl FnOnce(&libc::passwd) -> T) -> io::Result<T> {
     let mut buffer = vec![0 as libc::c_char; 1024];
     loop {
         let code = unsafe {
-            libc::getpwuid_r(libc::getuid(), &mut entry, buffer.as_mut_ptr(), buffer.len(), &mut found)
+            libc::getpwuid_r(
+                libc::getuid(),
+                &mut entry,
+                buffer.as_mut_ptr(),
+                buffer.len(),
+                &mut found,
+            )
         };
         if code == libc::ERANGE && buffer.len() < MOST {
             buffer.resize(buffer.len() * 2, 0);
@@ -81,7 +89,9 @@ fn text(field: *const libc::c_char) -> String {
     if field.is_null() {
         return String::new();
     }
-    unsafe { std::ffi::CStr::from_ptr(field) }.to_string_lossy().into_owned()
+    unsafe { std::ffi::CStr::from_ptr(field) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[cfg(target_os = "macos")]
@@ -92,7 +102,13 @@ fn full_name() -> io::Result<String> {
 #[cfg(target_os = "linux")]
 fn full_name() -> io::Result<String> {
     // The first comma field of the passwd comment.
-    passwd(|entry| text(entry.pw_gecos).split(',').next().unwrap_or_default().to_string())
+    passwd(|entry| {
+        text(entry.pw_gecos)
+            .split(',')
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    })
 }
 
 #[cfg(windows)]
@@ -115,7 +131,9 @@ fn full_name() -> io::Result<String> {
 #[cfg(windows)]
 pub fn elevated() -> io::Result<bool> {
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+    use windows_sys::Win32::Security::{
+        GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
+    };
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
     let mut token = std::ptr::null_mut();
     if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
@@ -124,7 +142,15 @@ pub fn elevated() -> io::Result<bool> {
     let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
     let mut size = 0u32;
     let size_of = std::mem::size_of::<TOKEN_ELEVATION>() as u32;
-    let ok = unsafe { GetTokenInformation(token, TokenElevation, (&raw mut elevation).cast(), size_of, &mut size) };
+    let ok = unsafe {
+        GetTokenInformation(
+            token,
+            TokenElevation,
+            (&raw mut elevation).cast(),
+            size_of,
+            &mut size,
+        )
+    };
     let failed = (ok == 0).then(io::Error::last_os_error);
     unsafe { CloseHandle(token) };
     match failed {
@@ -156,8 +182,16 @@ mod tests {
     fn the_account_names_itself_without_its_environment() {
         if std::env::var_os(CHILD).is_some() {
             assert!(NAMES.iter().all(|key| std::env::var_os(key).is_none()));
-            assert!(!super::account().expect("an account with no name variables").is_empty());
-            assert!(!super::login().expect("a login with no name variables").is_empty());
+            assert!(
+                !super::account()
+                    .expect("an account with no name variables")
+                    .is_empty()
+            );
+            assert!(
+                !super::login()
+                    .expect("a login with no name variables")
+                    .is_empty()
+            );
             return;
         }
         let login = super::login().expect("the login name");
@@ -165,8 +199,12 @@ mod tests {
         if let Some(given) = given {
             assert!(login.eq_ignore_ascii_case(&given), "{login} is not {given}");
         }
-        let mut child = std::process::Command::new(std::env::current_exe().expect("the test binary"));
-        child.args(["--exact", "user::tests::the_account_names_itself_without_its_environment"]);
+        let mut child =
+            std::process::Command::new(std::env::current_exe().expect("the test binary"));
+        child.args([
+            "--exact",
+            "user::tests::the_account_names_itself_without_its_environment",
+        ]);
         for key in NAMES {
             child.env_remove(key);
         }

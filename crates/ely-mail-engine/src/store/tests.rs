@@ -29,25 +29,49 @@ fn old_account(store: &super::Store, address: &str) -> crate::AccountId {
     let mut settings = serde_json::to_value(account(address)).unwrap();
     settings.as_object_mut().unwrap().remove("secret");
     let insert = "INSERT INTO accounts (address, settings) VALUES (?1, ?2)";
-    store.conn.execute(insert, rusqlite::params![address, settings.to_string()]).unwrap();
+    store
+        .conn
+        .execute(insert, rusqlite::params![address, settings.to_string()])
+        .unwrap();
     crate::AccountId(store.conn.last_insert_rowid())
 }
 
 /// Folders in a store left at an older version.
-fn old_folders(store: &super::Store, account: crate::AccountId, folders: &[(&str, Option<Role>)]) -> Vec<crate::MailboxId> {
+fn old_folders(
+    store: &super::Store,
+    account: crate::AccountId,
+    folders: &[(&str, Option<Role>)],
+) -> Vec<crate::MailboxId> {
     let insert = "INSERT INTO mailboxes (account, name, role) VALUES (?1, ?2, ?3)";
     let made = |(name, role): &(&str, Option<Role>)| {
-        store.conn.execute(insert, rusqlite::params![account.0, name, role.map(Role::name)]).unwrap();
+        store
+            .conn
+            .execute(
+                insert,
+                rusqlite::params![account.0, name, role.map(Role::name)],
+            )
+            .unwrap();
         crate::MailboxId(store.conn.last_insert_rowid())
     };
     folders.iter().map(made).collect()
 }
 
 /// Puts mail the way a pre-v18 store did.
-fn old_put(store: &mut super::Store, mailbox: crate::MailboxId, key: &crate::Key, fetched: crate::Fetched) -> crate::MessageId {
-    store.conn.execute_batch("ALTER TABLE messages ADD COLUMN ident TEXT").unwrap();
+fn old_put(
+    store: &mut super::Store,
+    mailbox: crate::MailboxId,
+    key: &crate::Key,
+    fetched: crate::Fetched,
+) -> crate::MessageId {
+    store
+        .conn
+        .execute_batch("ALTER TABLE messages ADD COLUMN ident TEXT")
+        .unwrap();
     let id = store.put(mailbox, key, &[], fetched).unwrap();
-    store.conn.execute_batch("ALTER TABLE messages DROP COLUMN ident").unwrap();
+    store
+        .conn
+        .execute_batch("ALTER TABLE messages DROP COLUMN ident")
+        .unwrap();
     id
 }
 
@@ -69,9 +93,9 @@ mod ids;
 mod listing;
 mod mbox;
 mod names;
+mod reasons;
 mod rebuilt;
 mod reindex;
-mod reasons;
 mod rules;
 mod servers;
 mod side;

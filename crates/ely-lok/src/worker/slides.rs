@@ -37,10 +37,12 @@ pub(super) fn slide_layers(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         return Err(bad("bad size"));
     };
     with_doc(id, |doc| {
-        let info: serde_json::Value = serde_json::from_str(&doc.command_values(&format!(".uno:ElySlideHash?part={part}"))?)
-            .map_err(io::Error::other)?;
+        let info: serde_json::Value =
+            serde_json::from_str(&doc.command_values(&format!(".uno:ElySlideHash?part={part}"))?)
+                .map_err(io::Error::other)?;
         let hash = info["hash"].as_str().ok_or_else(|| bad("no such slide"))?;
-        let ((width, height), layers) = doc.slide_layers((part, hash), (width, height), LAYER_MEMORY)?;
+        let ((width, height), layers) =
+            doc.slide_layers((part, hash), (width, height), LAYER_MEMORY)?;
         let mut body = Pack::new()
             .u64(u64::from(width))
             .u64(u64::from(height))
@@ -60,16 +62,26 @@ pub(super) fn slide_ids(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
     with_doc(id, |doc| {
         let ids = ids(doc)?;
-        Ok(ids.iter().fold(Pack::new().u64(ids.len() as u64), |pack, id| pack.u64(*id)).bytes())
+        Ok(ids
+            .iter()
+            .fold(Pack::new().u64(ids.len() as u64), |pack, id| pack.u64(*id))
+            .bytes())
     })?
 }
 
 fn ids(doc: &Document) -> io::Result<Vec<u64>> {
-    let info: serde_json::Value = serde_json::from_str(&doc.command_values(".uno:ElySlideIds")?).map_err(io::Error::other)?;
-    let listed = info["ids"].as_array().ok_or_else(|| io::Error::other(format!("no slide ids in {info}")))?;
+    let info: serde_json::Value =
+        serde_json::from_str(&doc.command_values(".uno:ElySlideIds")?).map_err(io::Error::other)?;
+    let listed = info["ids"]
+        .as_array()
+        .ok_or_else(|| io::Error::other(format!("no slide ids in {info}")))?;
     listed
         .iter()
-        .map(|id| id.as_str().and_then(|id| id.parse().ok()).ok_or_else(|| io::Error::other(format!("bad slide id {id}"))))
+        .map(|id| {
+            id.as_str()
+                .and_then(|id| id.parse().ok())
+                .ok_or_else(|| io::Error::other(format!("bad slide id {id}")))
+        })
         .collect()
 }
 
@@ -82,7 +94,14 @@ pub(super) fn effect_order(doc: &Document) -> io::Result<u64> {
     let mut hasher = std::hash::DefaultHasher::new();
     for effect in &effects {
         let timing = (effect.duration.to_bits(), effect.delay.to_bits());
-        let what = (&effect.preset, &effect.label, &effect.class, effect.target, &effect.hash, &effect.start);
+        let what = (
+            &effect.preset,
+            &effect.label,
+            &effect.class,
+            effect.target,
+            &effect.hash,
+            &effect.start,
+        );
         std::hash::Hash::hash(&(what, timing), &mut hasher);
     }
     Ok(std::hash::Hasher::finish(&hasher))
@@ -93,7 +112,10 @@ pub(super) fn shown(doc: &Document) -> io::Result<u64> {
     let (part, mode) = (doc.part(), doc.edit_mode());
     let index = usize::try_from(part).map_err(io::Error::other)?;
     if doc.kind() == 2 && mode == 0 {
-        return ids(doc)?.get(index).copied().ok_or_else(|| io::Error::other(format!("no slide id at part {part}")));
+        return ids(doc)?
+            .get(index)
+            .copied()
+            .ok_or_else(|| io::Error::other(format!("no slide id at part {part}")));
     }
     Ok((u64::try_from(mode).map_err(io::Error::other)? + 1) << 32 | index as u64)
 }
@@ -108,17 +130,26 @@ pub(super) fn slide_layer(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         let what = format!("no layer {index} from byte {from} waits");
         return Err(io::Error::new(io::ErrorKind::InvalidInput, what));
     };
-    if waiting.get(&id).is_some_and(|layers| layers.iter().all(Option::is_none)) {
+    if waiting
+        .get(&id)
+        .is_some_and(|layers| layers.iter().all(Option::is_none))
+    {
         waiting.remove(&id);
     }
     Ok(Pack::new().u64(total).blob(&bytes).bytes())
 }
 
 /// Up to `CHUNK` bytes of a layer and its length.
-fn piece(layers: Option<&mut Vec<Option<Vec<u8>>>>, index: u64, from: u64) -> Option<(u64, Vec<u8>)> {
+fn piece(
+    layers: Option<&mut Vec<Option<Vec<u8>>>>,
+    index: u64,
+    from: u64,
+) -> Option<(u64, Vec<u8>)> {
     let slot = layers?.get_mut(usize::try_from(index).ok()?)?;
     let pixels = slot.as_ref()?;
-    let from = usize::try_from(from).ok().filter(|from| *from < pixels.len() || *from == 0)?;
+    let from = usize::try_from(from)
+        .ok()
+        .filter(|from| *from < pixels.len() || *from == 0)?;
     let to = (from + CHUNK).min(pixels.len());
     let read = (pixels.len() as u64, pixels[from..to].to_vec());
     if to == pixels.len() {

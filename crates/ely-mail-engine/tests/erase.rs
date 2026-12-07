@@ -120,21 +120,36 @@ fn refused_check() -> Vec<fake::Step> {
 
 #[tokio::test]
 async fn a_refused_folder_brings_an_erase_back() {
-    for (refusal, words) in [(refused_select(), "NO [UNAVAILABLE] try later"), (refused_check(), "NO busy")] {
+    for (refusal, words) in [
+        (refused_select(), "NO [UNAVAILABLE] try later"),
+        (refused_check(), "NO busy"),
+    ] {
         let (here, ids) = here(&[5]);
         change(&here, &ids, Change::Delete { erase: true });
         assert_eq!(listed(&here, here.inbox), []);
-        let pushed = push(&here, steps(vec![caps("UIDPLUS"), refusal])).await.unwrap();
+        let pushed = push(&here, steps(vec![caps("UIDPLUS"), refusal]))
+            .await
+            .unwrap();
         assert_eq!(pushed, [Dropped::Refused(words.into())]);
         assert_eq!(waiting(&here), 0);
         assert_eq!(listed(&here, here.inbox), ids, "{words}");
-        assert!(here.store.lock().unwrap().original(ids[0]).unwrap().is_some());
+        assert!(
+            here.store
+                .lock()
+                .unwrap()
+                .original(ids[0])
+                .unwrap()
+                .is_some()
+        );
     }
 }
 
 #[tokio::test]
 async fn a_refused_folder_undoes_a_flag() {
-    let marks = [(Change::Seen(true), "\\Seen"), (Change::Flagged(true), "\\Flagged")];
+    let marks = [
+        (Change::Seen(true), "\\Seen"),
+        (Change::Flagged(true), "\\Flagged"),
+    ];
     for (mark, flag) in marks {
         for refusal in [refused_select(), refused_check()] {
             let (here, ids) = here(&[5]);
@@ -150,11 +165,16 @@ async fn a_refused_folder_undoes_a_flag() {
 
 #[tokio::test]
 async fn a_refused_folder_undoes_a_move() {
-    for (refusal, words) in [(refused_select(), "NO [UNAVAILABLE] try later"), (refused_check(), "NO busy")] {
+    for (refusal, words) in [
+        (refused_select(), "NO [UNAVAILABLE] try later"),
+        (refused_check(), "NO busy"),
+    ] {
         let (here, ids) = here(&[5]);
         change(&here, &ids, Change::Move(here.work));
         assert_eq!(listed(&here, here.work), ids);
-        let pushed = push(&here, steps(vec![caps("MOVE"), refusal])).await.unwrap();
+        let pushed = push(&here, steps(vec![caps("MOVE"), refusal]))
+            .await
+            .unwrap();
         assert_eq!(pushed, [Dropped::Refused(words.into())]);
         assert_eq!(waiting(&here), 0);
         assert_eq!(listed(&here, here.inbox), ids, "{words}");
@@ -169,5 +189,8 @@ fn a_source_no_longer_listed_tells_the_move() {
     let mut store = here.store.lock().unwrap();
     store.set_folders(here.id, &[("Work", None)]).unwrap();
     assert_eq!(store.synced(here.id).unwrap().waiting, 0);
-    assert_eq!(store.take_dropped(here.id).unwrap(), [Dropped::Vanished("INBOX".into())]);
+    assert_eq!(
+        store.take_dropped(here.id).unwrap(),
+        [Dropped::Vanished("INBOX".into())]
+    );
 }

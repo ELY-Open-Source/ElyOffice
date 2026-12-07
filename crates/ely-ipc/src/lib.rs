@@ -33,7 +33,10 @@ pub fn write_frame(out: &mut impl Write, tag: u8, id: u64, payload: &[u8]) -> io
     if payload.len() > MAX_FRAME {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            format!("a {} byte frame is over the {MAX_FRAME} byte cap", payload.len()),
+            format!(
+                "a {} byte frame is over the {MAX_FRAME} byte cap",
+                payload.len()
+            ),
         ));
     }
     let len = payload.len() as u32;
@@ -68,7 +71,12 @@ pub fn read_capped(input: &mut impl Read, cap: usize) -> io::Result<Option<(u8, 
     while got < len.len() {
         match input.read(&mut len[got..]) {
             Ok(0) if got == 0 => return Ok(None),
-            Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "a cut frame header")),
+            Ok(0) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "a cut frame header",
+                ));
+            }
             Ok(read) => got += read,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(error) => return Err(error),
@@ -181,23 +189,35 @@ mod tests {
 
     #[test]
     fn frames_and_payloads_round_trip_and_short_ones_fail() {
-        let payload = Pack::new().str("页 one").u64(7).i64(-3).blob(&[1, 2]).bytes();
+        let payload = Pack::new()
+            .str("页 one")
+            .u64(7)
+            .i64(-3)
+            .blob(&[1, 2])
+            .bytes();
         let mut wire = Vec::new();
         write_frame(&mut wire, 9, 41, &payload).expect("writes");
         let mut read = &wire[..];
         let (tag, id, back) = read_frame(&mut read).expect("reads").expect("a frame");
         assert_eq!((tag, id), (9, 41));
         assert!(check_reply(41, id).is_ok());
-        assert_eq!(check_reply(42, id).expect_err("another request").kind(), io::ErrorKind::InvalidData);
+        assert_eq!(
+            check_reply(42, id).expect_err("another request").kind(),
+            io::ErrorKind::InvalidData
+        );
         let mut unpack = Unpack::new(&back);
         assert_eq!(unpack.str().expect("text"), "页 one");
-        assert_eq!((unpack.u64().expect("u64"), unpack.i64().expect("i64")), (7, -3));
+        assert_eq!(
+            (unpack.u64().expect("u64"), unpack.i64().expect("i64")),
+            (7, -3)
+        );
         assert_eq!(unpack.blob().expect("blob"), [1, 2]);
         assert!(unpack.rest().is_empty());
         assert!(unpack.u64().is_err(), "a short payload is an error");
         assert!(read_frame(&mut &[][..]).expect("a clean end").is_none());
         let mut nothing = Vec::new();
-        let over = write_frame(&mut nothing, 9, 1, &vec![0; MAX_FRAME + 1]).expect_err("over the cap");
+        let over =
+            write_frame(&mut nothing, 9, 1, &vec![0; MAX_FRAME + 1]).expect_err("over the cap");
         assert_eq!(over.kind(), io::ErrorKind::InvalidInput);
         assert!(nothing.is_empty(), "nothing written");
         for cut in 1..4 {

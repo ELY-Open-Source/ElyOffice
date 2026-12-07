@@ -490,7 +490,10 @@ fn a_replace_with_the_same_time_and_size_is_a_new_fingerprint() {
     write(&path, "old text\n");
     let before = Fingerprint::of(&path).expect("the first fingerprint");
     write(&next, "new text\n");
-    let file = std::fs::File::options().write(true).open(&next).expect("the new file");
+    let file = std::fs::File::options()
+        .write(true)
+        .open(&next)
+        .expect("the new file");
     file.set_modified(before.modified).expect("the old time");
     drop(file);
     std::fs::rename(&next, &path).expect("the replace");

@@ -2,7 +2,7 @@
 
 use super::{
     contain::Run,
-    protocol::{BYTES, Snapshot, refused, refusal},
+    protocol::{BYTES, Snapshot, refusal, refused},
 };
 use std::{
     fs,
@@ -75,7 +75,10 @@ fn execute(
         .stdout(fs::File::create(&stdout)?)
         .stderr(fs::File::create(&stderr)?);
     #[cfg(unix)]
-    utf8(&mut command, std::env::var_os("LC_ALL").filter(|all| !all.is_empty()));
+    utf8(
+        &mut command,
+        std::env::var_os("LC_ALL").filter(|all| !all.is_empty()),
+    );
     // A stop before R starts runs nothing.
     if stop.load(Ordering::Relaxed) {
         return Err(refused("table.r.stopped"));
@@ -110,7 +113,10 @@ fn execute(
     let elapsed = started.elapsed().as_millis();
     match &ended {
         Ok(()) => log::info!("table: Rscript ended {status} after {elapsed} ms"),
-        Err(error) => log::info!("table: Rscript ended by {:?} after {elapsed} ms", refusal(error)),
+        Err(error) => log::info!(
+            "table: Rscript ended by {:?} after {elapsed} ms",
+            refusal(error)
+        ),
     }
     let mut output_error = None;
     for path in [&stdout, &stderr] {
@@ -135,8 +141,17 @@ fn execute(
 
 #[cfg(unix)]
 const CATEGORIES: [&str; 11] = [
-    "LC_COLLATE", "LC_MESSAGES", "LC_MONETARY", "LC_NUMERIC", "LC_TIME", "LC_PAPER",
-    "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION",
+    "LC_COLLATE",
+    "LC_MESSAGES",
+    "LC_MONETARY",
+    "LC_NUMERIC",
+    "LC_TIME",
+    "LC_PAPER",
+    "LC_NAME",
+    "LC_ADDRESS",
+    "LC_TELEPHONE",
+    "LC_MEASUREMENT",
+    "LC_IDENTIFICATION",
 ];
 
 /// R reads Ely's UTF-8 files; the user's other categories stay.
@@ -173,15 +188,32 @@ mod tests {
         Snapshot::parse(r#"{"range":"S!A1:B1","rows":1,"columns":2,"cells":[{"kind":"text","value":"  á \"00123\"  "},{"kind":"number","value":"2","formula":"=1+1"}]}"#).expect("snapshot")
     }
 
-    fn go(executable: &Path, script: &str, timeout: Duration, log: &mut String) -> io::Result<String> {
-        execute(executable, &snapshot(), script, timeout, &AtomicBool::new(false), log)
+    fn go(
+        executable: &Path,
+        script: &str,
+        timeout: Duration,
+        log: &mut String,
+    ) -> io::Result<String> {
+        execute(
+            executable,
+            &snapshot(),
+            script,
+            timeout,
+            &AtomicBool::new(false),
+            log,
+        )
     }
 
     #[test]
     fn an_absent_rscript_says_how_to_install_r() {
         let dir = tempfile::tempdir().expect("directory");
-        let error = go(&dir.path().join("absent-Rscript"), "", TIMEOUT, &mut String::new())
-            .expect_err("missing");
+        let error = go(
+            &dir.path().join("absent-Rscript"),
+            "",
+            TIMEOUT,
+            &mut String::new(),
+        )
+        .expect_err("missing");
         assert_eq!(refusal(&error), Some("table.r.missing"));
     }
 
@@ -192,7 +224,11 @@ mod tests {
         let stop = AtomicBool::new(true);
         let error = execute(&absent, &snapshot(), "", TIMEOUT, &stop, &mut String::new())
             .expect_err("stopped");
-        assert_eq!(refusal(&error), Some("table.r.stopped"), "R was never started");
+        assert_eq!(
+            refusal(&error),
+            Some("table.r.stopped"),
+            "R was never started"
+        );
     }
 
     #[cfg(unix)]
@@ -211,7 +247,10 @@ mod tests {
             utf8(&mut command, all.map(Into::into));
             let env: HashMap<_, _> = command.get_envs().collect();
             assert_eq!(env.get(OsStr::new("LC_ALL")), Some(&None), "LC_ALL removed");
-            assert_eq!(env.get(OsStr::new("LC_CTYPE")), Some(&Some(OsStr::new("C.UTF-8"))));
+            assert_eq!(
+                env.get(OsStr::new("LC_CTYPE")),
+                Some(&Some(OsStr::new("C.UTF-8")))
+            );
             for category in CATEGORIES {
                 let kept = env.get(OsStr::new(category)).copied().flatten();
                 assert_eq!(kept, all.map(OsStr::new), "{category} from LC_ALL {all:?}");
@@ -223,15 +262,27 @@ mod tests {
     #[test]
     fn process_failures_invalid_batches_and_timeout_return_no_changes() {
         let mut log = String::new();
-        let error = go(&fixture("rscript-fails"), "", TIMEOUT, &mut log).expect_err("script failed");
-        let exited = error.get_ref().and_then(|e| e.downcast_ref::<Exited>()).expect("R's exit");
+        let error =
+            go(&fixture("rscript-fails"), "", TIMEOUT, &mut log).expect_err("script failed");
+        let exited = error
+            .get_ref()
+            .and_then(|e| e.downcast_ref::<Exited>())
+            .expect("R's exit");
         assert_eq!(exited.0.code(), Some(7));
         assert!(log.contains("áé") && log.contains("falló"));
-        assert!(log.contains("LC_ALL=unset LC_CTYPE=C.UTF-8"), "R reads UTF-8: {log}");
+        assert!(
+            log.contains("LC_ALL=unset LC_CTYPE=C.UTF-8"),
+            "R reads UTF-8: {log}"
+        );
         let error = go(&fixture("rscript-invalid"), "", TIMEOUT, &mut log).expect_err("invalid");
         assert_eq!(refusal(&error), Some("table.r.invalid"));
-        let error = go(&fixture("rscript-held"), "", Duration::from_millis(100), &mut log)
-            .expect_err("timeout");
+        let error = go(
+            &fixture("rscript-held"),
+            "",
+            Duration::from_millis(100),
+            &mut log,
+        )
+        .expect_err("timeout");
         assert_eq!(refusal(&error), Some("table.r.timeout"));
     }
 
@@ -246,11 +297,22 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(200));
                 stop.store(true, Ordering::Relaxed);
             });
-            execute(&fixture("rscript-held"), &snapshot(), "", TIMEOUT, &stop, &mut String::new())
+            execute(
+                &fixture("rscript-held"),
+                &snapshot(),
+                "",
+                TIMEOUT,
+                &stop,
+                &mut String::new(),
+            )
         })
         .expect_err("stopped");
         assert_eq!(refusal(&error), Some("table.r.stopped"));
-        assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "{:?}",
+            started.elapsed()
+        );
     }
 
     #[test]
@@ -268,7 +330,9 @@ mod tests {
             ]
         }).to_string()).expect("mixed snapshot");
         let stop = AtomicBool::new(false);
-        let text = run(&r, &snapshot, EXAMPLE, &stop).batch.expect("clean mixed cells");
+        let text = run(&r, &snapshot, EXAMPLE, &stop)
+            .batch
+            .expect("clean mixed cells");
         let batch: serde_json::Value = serde_json::from_str(&text).expect("batch");
         assert_eq!(batch["writes"].as_array().expect("writes").len(), 1);
         assert_eq!(batch["writes"][0]["value"], "Café \"01\"");
@@ -277,7 +341,9 @@ mod tests {
             d[[3]][1] <- list(42); d[[4]][2] <- list(TRUE)
             d[[1]][2] <- list("vacía"); d[[2]][1] <- list(NULL)
             ely$write_range(s, d)"#;
-        let text = run(&r, &snapshot, script, &stop).batch.expect("write mixed cells");
+        let text = run(&r, &snapshot, script, &stop)
+            .batch
+            .expect("write mixed cells");
         let batch: serde_json::Value = serde_json::from_str(&text).expect("batch");
         let writes = &batch["writes"];
         assert!(writes[0]["value"].is_null());
@@ -329,7 +395,8 @@ mod tests {
         let failing = "ely$autofit_columns(ely$selection()); stop('falló')";
         assert!(go(&r, failing, TIMEOUT, &mut log).is_err());
         assert!(log.contains("falló"));
-        let error = go(&r, "Sys.sleep(5)", Duration::from_millis(100), &mut log).expect_err("timeout");
+        let error =
+            go(&r, "Sys.sleep(5)", Duration::from_millis(100), &mut log).expect_err("timeout");
         assert_eq!(refusal(&error), Some("table.r.timeout"));
     }
 }

@@ -21,7 +21,8 @@ pub struct Doc {
 // The shown page is the view's, not the document's state.
 impl PartialEq for Doc {
     fn eq(&self, other: &Self) -> bool {
-        (self.worker, self.id, self.rev, self.kind) == (other.worker, other.id, other.rev, other.kind)
+        (self.worker, self.id, self.rev, self.kind)
+            == (other.worker, other.id, other.rev, other.kind)
     }
 }
 
@@ -74,7 +75,8 @@ pub struct Sheets {
 impl Doc {
     /// The sheets, in order, and the one shown.
     pub fn sheets(&self, worker: &mut Worker) -> io::Result<Sheets> {
-        let payload = worker.request(tag::SHEETS, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
+        let payload =
+            worker.request(tag::SHEETS, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
         let mut unpack = Unpack::new(&payload);
         let current = usize::try_from(unpack.u64()?).map_err(io::Error::other)?;
         let count = unpack.u64()?;
@@ -96,13 +98,21 @@ impl Doc {
 
     /// A deck's normal slides' kernel ids; moves keep them.
     pub fn slide_ids(&self, worker: &mut Worker) -> io::Result<Vec<u64>> {
-        let payload = worker.request(tag::SLIDE_IDS, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
+        let payload = worker.request(
+            tag::SLIDE_IDS,
+            &Pack::new().u64(worker.doc_id(self)?).bytes(),
+        )?;
         let mut unpack = Unpack::new(&payload);
         (0..unpack.u64()?).map(|_| unpack.u64()).collect()
     }
 
     /// Tells the kernel the shown area and the tile scale.
-    pub fn visible_area(&self, worker: &mut Worker, (x, y, w, h): Rect, (tile, tile_twips): (u32, i32)) -> io::Result<()> {
+    pub fn visible_area(
+        &self,
+        worker: &mut Worker,
+        (x, y, w, h): Rect,
+        (tile, tile_twips): (u32, i32),
+    ) -> io::Result<()> {
         let request = Pack::new()
             .u64(worker.doc_id(self)?)
             .i64(x.into())
@@ -118,13 +128,22 @@ impl Doc {
 
     /// Whether this view refuses edits.
     pub fn set_read_only(&self, worker: &mut Worker, on: bool) -> io::Result<()> {
-        worker.request(tag::READ_ONLY, &Pack::new().u64(worker.doc_id(self)?).u64(u64::from(on)).bytes())?;
+        worker.request(
+            tag::READ_ONLY,
+            &Pack::new()
+                .u64(worker.doc_id(self)?)
+                .u64(u64::from(on))
+                .bytes(),
+        )?;
         Ok(())
     }
 
     /// The selection as plain text; Calc joins cells by tabs.
     pub fn selection_text(&self, worker: &mut Worker) -> io::Result<String> {
-        let payload = worker.request(tag::SELECTION_TEXT, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
+        let payload = worker.request(
+            tag::SELECTION_TEXT,
+            &Pack::new().u64(worker.doc_id(self)?).bytes(),
+        )?;
         Unpack::new(&payload).str()
     }
 
@@ -152,7 +171,10 @@ impl Doc {
 
     /// Shows sheet `part`, from 0; parts before and after.
     pub fn show_sheet(&self, worker: &mut Worker, part: usize) -> io::Result<(usize, usize)> {
-        let request = Pack::new().u64(worker.doc_id(self)?).u64(part as u64).bytes();
+        let request = Pack::new()
+            .u64(worker.doc_id(self)?)
+            .u64(part as u64)
+            .bytes();
         let reply = worker.request(tag::SHOW_SHEET, &request)?;
         let mut unpack = Unpack::new(&reply);
         let mut part = || usize::try_from(unpack.i64()?).map_err(io::Error::other);
@@ -161,14 +183,20 @@ impl Doc {
 
     /// Page count or area in LOK twips.
     pub fn size(&self, worker: &mut Worker) -> io::Result<(i64, i64)> {
-        let payload = worker.request(tag::DOC_SIZE, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
+        let payload = worker.request(
+            tag::DOC_SIZE,
+            &Pack::new().u64(worker.doc_id(self)?).bytes(),
+        )?;
         let mut unpack = Unpack::new(&payload);
         Ok((unpack.i64()?, unpack.i64()?))
     }
 
     /// The size and the client zoom it was measured at.
     pub fn size_at(&self, worker: &mut Worker) -> io::Result<((i64, i64), (i32, i32))> {
-        let payload = worker.request(tag::DOC_SIZE, &Pack::new().u64(worker.doc_id(self)?).bytes())?;
+        let payload = worker.request(
+            tag::DOC_SIZE,
+            &Pack::new().u64(worker.doc_id(self)?).bytes(),
+        )?;
         let mut unpack = Unpack::new(&payload);
         let size = (unpack.i64()?, unpack.i64()?);
         let number = |value: i64| i32::try_from(value).map_err(io::Error::other);
@@ -279,7 +307,11 @@ impl Doc {
         let id = worker.doc_id(self)?;
         let mut pixels = Vec::new();
         loop {
-            let ask = Pack::new().u64(id).u64(index).u64(pixels.len() as u64).bytes();
+            let ask = Pack::new()
+                .u64(id)
+                .u64(index)
+                .u64(pixels.len() as u64)
+                .bytes();
             let reply = worker.request(tag::SLIDE_LAYER, &ask)?;
             let mut unpack = Unpack::new(&reply);
             let (total, piece) = (unpack.u64()?, unpack.blob()?);
@@ -288,7 +320,10 @@ impl Doc {
                 return Ok(pixels);
             }
             if piece.is_empty() {
-                return Err(io::Error::other(format!("layer {index} stopped at byte {}", pixels.len())));
+                return Err(io::Error::other(format!(
+                    "layer {index} stopped at byte {}",
+                    pixels.len()
+                )));
             }
         }
     }
@@ -310,14 +345,28 @@ impl Doc {
 
     /// A dev worker's snapshot; input waits from check `from`.
     #[cfg(test)]
-    pub fn snapshot_probed(&self, worker: &mut Worker, url: &str, format: &str, from: u64) -> io::Result<()> {
+    pub fn snapshot_probed(
+        &self,
+        worker: &mut Worker,
+        url: &str,
+        format: &str,
+        from: u64,
+    ) -> io::Result<()> {
         self.stoppable(worker, url, format, &format!("Snapshot:{from}"))
     }
 
-    fn stoppable(&self, worker: &mut Worker, url: &str, format: &str, options: &str) -> io::Result<()> {
-        self.store(worker, url, format, options).map_err(|error| match error.to_string() == crate::ipc::STOPPED {
-            true => io::Error::new(io::ErrorKind::Interrupted, crate::ipc::STOPPED),
-            false => error,
+    fn stoppable(
+        &self,
+        worker: &mut Worker,
+        url: &str,
+        format: &str,
+        options: &str,
+    ) -> io::Result<()> {
+        self.store(worker, url, format, options).map_err(|error| {
+            match error.to_string() == crate::ipc::STOPPED {
+                true => io::Error::new(io::ErrorKind::Interrupted, crate::ipc::STOPPED),
+                false => error,
+            }
         })
     }
 
@@ -344,7 +393,11 @@ impl Doc {
             .u64(u64::from(pdf.changes))
             .u64(u64::from(pdf.handouts))
             .u64(u64::from(pdf.range.is_some()))
-            .str(&pdf.range.map(|r| r.map(|n| n.to_string()).join(",")).unwrap_or_default())
+            .str(
+                &pdf.range
+                    .map(|r| r.map(|n| n.to_string()).join(","))
+                    .unwrap_or_default(),
+            )
             .bytes();
         worker.request(tag::EXPORT_PDF, &request)?;
         Ok(())

@@ -47,7 +47,9 @@ fn checked(done: i32) -> io::Result<()> {
 /// Starts suspended, joins the job, then runs.
 pub fn start(command: &mut Command) -> io::Result<(Child, Job)> {
     // SAFETY: no name, default security.
-    let job = Job(owned(unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) })?);
+    let job = Job(owned(unsafe {
+        CreateJobObjectW(std::ptr::null(), std::ptr::null())
+    })?);
     // SAFETY: zero is a valid limit record.
     let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -128,8 +130,8 @@ mod probe {
                 TH32CS_SNAPPROCESS,
             },
             Threading::{
-                GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
-                WaitForSingleObject,
+                GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+                PROCESS_SYNCHRONIZE, WaitForSingleObject,
             },
         },
     };
@@ -145,13 +147,16 @@ mod probe {
     fn born(process: RawHandle) -> io::Result<u64> {
         let [mut born, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
         // SAFETY: an open handle and four FILETIMEs.
-        checked(unsafe { GetProcessTimes(process, &mut born, &mut ended, &mut kernel, &mut user) })?;
+        checked(unsafe {
+            GetProcessTimes(process, &mut born, &mut ended, &mut kernel, &mut user)
+        })?;
         Ok((u64::from(born.dwHighDateTime) << 32) | u64::from(born.dwLowDateTime))
     }
 
     /// Start time by pid; None if gone or unopenable.
     fn created(pid: u32) -> Option<u64> {
-        let process = owned(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) }).ok()?;
+        let process =
+            owned(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) }).ok()?;
         born(process.as_raw_handle()).ok()
     }
 
@@ -166,7 +171,11 @@ mod probe {
             entry.dwSize = size_of::<PROCESSENTRY32W>() as u32;
             checked(unsafe { Process32FirstW(snapshot.as_raw_handle(), &mut entry) })?;
             loop {
-                let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+                let len = entry
+                    .szExeFile
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(entry.szExeFile.len());
                 let exe = String::from_utf16_lossy(&entry.szExeFile[..len]);
                 let ours = || created(entry.th32ProcessID).is_some_and(|child| child >= born);
                 if entry.th32ParentProcessID == parent && exe.eq_ignore_ascii_case(name) && ours() {

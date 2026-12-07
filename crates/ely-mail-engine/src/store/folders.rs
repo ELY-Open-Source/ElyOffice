@@ -224,7 +224,13 @@ impl Store {
         )?;
         let rows = query.query_map(params![mailbox.0, uidvalidity], |row| {
             let id = MessageId(row.get(0)?);
-            Ok((row.get::<_, u32>(1)?, id, row.get(2)?, row.get(3)?, row.get(4)?))
+            Ok((
+                row.get::<_, u32>(1)?,
+                id,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+            ))
         })?;
         for row in rows {
             let (uid, id, body, whole, trimmed) = row?;

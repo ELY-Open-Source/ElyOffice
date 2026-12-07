@@ -415,12 +415,20 @@ fn a_selected_picture_copies_and_cuts() {
     run(&mut worker, &doc, "image.insert", &[&blue]);
     pause(&mut worker, &doc);
     let flavors = worker.copy(&doc).expect("copies");
-    assert!(flavors.iter().any(|(mime, data)| mime == "image/png" && !data.is_empty()), "the picture goes out");
+    assert!(
+        flavors
+            .iter()
+            .any(|(mime, data)| mime == "image/png" && !data.is_empty()),
+        "the picture goes out"
+    );
     worker.cut(&doc).expect("cuts");
     let text = saved(&dir, &mut worker, &doc, "cut.fodt");
     assert_eq!(text.matches("<draw:frame").count(), 0, "the cut takes it");
     let again = worker.cut(&doc).expect_err("nothing is left to cut");
-    assert!(again.to_string().contains("the cut removed nothing"), "{again}");
+    assert!(
+        again.to_string().contains("the cut removed nothing"),
+        "{again}"
+    );
 }
 
 #[test]
@@ -436,12 +444,18 @@ fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
     // ElyDoc's Insert > Page X of Y.
     run(&mut worker, &doc, "footer.page_of_count", &[]);
     let docx = dir.path().join("pages.docx");
-    doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves docx");
-    let again = worker.load(&crate::file_url(&docx)).expect("the docx loads");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx")
+        .expect("saves docx");
+    let again = worker
+        .load(&crate::file_url(&docx))
+        .expect("the docx loads");
     let text = saved(&dir, &mut worker, &again, "again.fodt");
     let footer = &text[text.find("<style:footer>").expect("a footer")..];
     let footer = &footer[..footer.find("</style:footer>").expect("it closes")];
     let words = footer.replace("<text:s/>", " ");
     let page = words.find("</text:page-number>").expect("the page field");
-    assert!(words[page..].starts_with("</text:page-number> / <text:page-count>2<"), "3 / 12 form: {footer}");
+    assert!(
+        words[page..].starts_with("</text:page-number> / <text:page-count>2<"),
+        "3 / 12 form: {footer}"
+    );
 }

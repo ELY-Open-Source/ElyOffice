@@ -28,7 +28,14 @@ pub struct Parking<H: Host> {
 
 impl<H: Host> Default for Parking<H> {
     fn default() -> Self {
-        Parking { flags: Vec::new(), parked: Vec::new(), woken: Vec::new(), asks: Vec::new(), inside: Vec::new(), dropped: Vec::new() }
+        Parking {
+            flags: Vec::new(),
+            parked: Vec::new(),
+            woken: Vec::new(),
+            asks: Vec::new(),
+            inside: Vec::new(),
+            dropped: Vec::new(),
+        }
     }
 }
 
@@ -160,7 +167,9 @@ impl<H: Host> Core<H> {
 
     /// Waiting loads now wanted, with their sources.
     pub(crate) fn due(&mut self) -> Vec<(u64, Kept<H>)> {
-        let (due, rest) = std::mem::take(&mut self.park.parked).into_iter().partition(|(id, _)| self.wanted(*id));
+        let (due, rest) = std::mem::take(&mut self.park.parked)
+            .into_iter()
+            .partition(|(id, _)| self.wanted(*id));
         self.park.parked = rest;
         due
     }
@@ -172,10 +181,13 @@ impl<H: Host> Core<H> {
 
     /// The files waiting until shown.
     pub(crate) fn parked_files(&self) -> impl Iterator<Item = &std::path::Path> {
-        self.park.parked.iter().filter_map(|(_, source)| match source {
-            Source::File(path, ..) => Some(path.as_path()),
-            _ => None,
-        })
+        self.park
+            .parked
+            .iter()
+            .filter_map(|(_, source)| match source {
+                Source::File(path, ..) => Some(path.as_path()),
+                _ => None,
+            })
     }
 
     /// Another program asks for loading tab `id`.
@@ -192,7 +204,9 @@ impl<H: Host> Core<H> {
         self.park.flags.retain(|(of, ..)| *of != id);
         self.park.inside.retain(|(of, _)| *of != id);
         self.park.woken.retain(|of| *of != id);
-        let (asks, rest) = std::mem::take(&mut self.park.asks).into_iter().partition(|(of, _)| *of == id);
+        let (asks, rest) = std::mem::take(&mut self.park.asks)
+            .into_iter()
+            .partition(|(of, _)| *of == id);
         self.park.asks = rest;
         asks.into_iter().map(|(_, ask)| ask).collect()
     }
@@ -206,8 +220,17 @@ impl<H: Host> Core<H> {
         let running = self.park.parked.len() == waited;
         if running {
             // Not yet in the engine: it stops there.
-            self.park.flags.iter().filter(|(of, ..)| *of == id).for_each(|(_, flag, _)| flag.store(false, Ordering::Release));
-            let inside = self.park.inside.iter().find(|(of, _)| *of == id).map(|(_, inside)| Arc::clone(inside));
+            self.park
+                .flags
+                .iter()
+                .filter(|(of, ..)| *of == id)
+                .for_each(|(_, flag, _)| flag.store(false, Ordering::Release));
+            let inside = self
+                .park
+                .inside
+                .iter()
+                .find(|(of, _)| *of == id)
+                .map(|(_, inside)| Arc::clone(inside));
             self.park.dropped.push((id, inside.unwrap_or_default()));
         }
         Some((registry, running, self.ended(id)))
@@ -231,6 +254,9 @@ impl<H: Host> Core<H> {
 
     /// Whether dropped load `id` still runs inside the engine.
     pub(crate) fn holding(&self, id: u64) -> bool {
-        self.park.dropped.iter().any(|(of, inside)| *of == id && inside.load(Ordering::Acquire))
+        self.park
+            .dropped
+            .iter()
+            .any(|(of, inside)| *of == id && inside.load(Ordering::Acquire))
     }
 }

@@ -1,9 +1,15 @@
 //! Korean secure messages.
 
 pub(super) const KO: &[(&str, &str)] = &[
-    ("pdf.restricted", "이 문서는 {what}을(를) 허용하지 않습니다. 제한을 풀려면 소유자 암호를 입력하십시오."),
+    (
+        "pdf.restricted",
+        "이 문서는 {what}을(를) 허용하지 않습니다. 제한을 풀려면 소유자 암호를 입력하십시오.",
+    ),
     ("pdf.may.print", "인쇄"),
-    ("pdf.epub.read_only", "EPUB 책은 읽기, 검색, 복사용으로 열리며 변경, 저장, 인쇄할 수 없습니다."),
+    (
+        "pdf.epub.read_only",
+        "EPUB 책은 읽기, 검색, 복사용으로 열리며 변경, 저장, 인쇄할 수 없습니다.",
+    ),
     ("pdf.may.copy", "텍스트와 페이지 복사"),
     ("pdf.may.edit", "내용 변경"),
     ("pdf.may.annotate", "주석 달기"),
@@ -28,8 +34,14 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.protect.annotate", "주석 달기"),
     ("pdf.protect.fill", "양식 채우기"),
     ("pdf.protect.assemble", "페이지와 책갈피 변경"),
-    ("pdf.protect.detail", "AES-256으로 새 파일을 씁니다. 열기 암호를 비워 두면 묻지 않고 열리지만 제한은 그대로 적용됩니다. 보호하지 않으면 새 파일에는 암호가 없습니다."),
-    ("pdf.protect.needs_owner", "소유자 암호가 필요하며 열기 암호와 달라야 합니다."),
+    (
+        "pdf.protect.detail",
+        "AES-256으로 새 파일을 씁니다. 열기 암호를 비워 두면 묻지 않고 열리지만 제한은 그대로 적용됩니다. 보호하지 않으면 새 파일에는 암호가 없습니다.",
+    ),
+    (
+        "pdf.protect.needs_owner",
+        "소유자 암호가 필요하며 열기 암호와 달라야 합니다.",
+    ),
     ("pdf.protect.tail", "보호됨"),
     ("pdf.protect.bare", "보호 해제됨"),
     ("pdf.protect.done", "{name}을(를) 저장했습니다."),
@@ -44,18 +56,30 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.sign.none", "서명 필드 없음"),
     ("pdf.sign.empty", "서명되지 않음"),
     ("pdf.sign.intact", "서명된 뒤 바뀌지 않음"),
-    ("pdf.sign.later", "서명된 부분은 그대로이며, 이후 업데이트는 서명이 허용하는 것입니다"),
-    ("pdf.sign.broken", "서명 뒤 허용되지 않는 방식으로 바뀌었습니다"),
+    (
+        "pdf.sign.later",
+        "서명된 부분은 그대로이며, 이후 업데이트는 서명이 허용하는 것입니다",
+    ),
+    (
+        "pdf.sign.broken",
+        "서명 뒤 허용되지 않는 방식으로 바뀌었습니다",
+    ),
     ("pdf.sign.changed", "서명된 내용이 바뀌었습니다"),
     ("pdf.sign.unreadable", "서명을 읽을 수 없습니다: {why}"),
     ("pdf.sign.trusted", "이 시스템이 신뢰하는 인증서"),
-    ("pdf.sign.untrusted", "이 시스템이 신뢰하지 않는 인증서: {why}"),
+    (
+        "pdf.sign.untrusted",
+        "이 시스템이 신뢰하지 않는 인증서: {why}",
+    ),
     ("pdf.sign.unchecked", "인증서 신뢰를 확인하지 않음: {why}"),
     ("pdf.sign.no_certificate", "서명에 인증서가 없음"),
     ("pdf.sign.revocation", "해지 여부를 확인하지 않음"),
     ("pdf.sign.open", "인증서로 서명…"),
     ("pdf.sign.title", "인증서로 서명"),
-    ("pdf.sign.detail", "이 파일의 바이트에 업데이트를 덧붙여 서명된 사본을 씁니다. 이 문서는 그대로 남습니다."),
+    (
+        "pdf.sign.detail",
+        "이 파일의 바이트에 업데이트를 덧붙여 서명된 사본을 씁니다. 이 문서는 그대로 남습니다.",
+    ),
     ("pdf.sign.certificate", "인증서"),
     ("pdf.sign.no_file", "선택하지 않음(.p12 또는 .pfx)"),
     ("pdf.sign.choose", "선택…"),
@@ -63,11 +87,20 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.sign.reason", "사유"),
     ("pdf.sign.location", "위치"),
     ("pdf.sign.tail", "서명됨"),
-    ("pdf.sign.done", "{name}을(를) 서명하고 확인하여 저장했습니다."),
-    ("pdf.sign.save_first", "먼저 문서를 저장하세요. 서명은 저장한 파일에 합니다."),
+    (
+        "pdf.sign.done",
+        "{name}을(를) 서명하고 확인하여 저장했습니다.",
+    ),
+    (
+        "pdf.sign.save_first",
+        "먼저 문서를 저장하세요. 서명은 저장한 파일에 합니다.",
+    ),
     ("pdf.visible.open", "보이는 서명 추가…"),
     ("pdf.visible.title", "보이는 서명"),
-    ("pdf.visible.detail", "페이지에 넣는 서명 그림입니다. 디지털 서명이 아니며 누가 서명했는지 아무것도 증명하지 않습니다."),
+    (
+        "pdf.visible.detail",
+        "페이지에 넣는 서명 그림입니다. 디지털 서명이 아니며 누가 서명했는지 아무것도 증명하지 않습니다.",
+    ),
     ("pdf.visible.draw", "그리기"),
     ("pdf.visible.type", "입력"),
     ("pdf.visible.picture", "그림"),
@@ -77,8 +110,14 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.font.script", "필기체"),
     ("pdf.repair.title", "{name} 복구 보고서"),
     ("pdf.repair.open", "복구 보고서…"),
-    ("pdf.repair.none", "MuPDF가 이 파일에서 복구한 것이 없습니다."),
-    ("pdf.repair.detail", "파일을 읽으며 MuPDF가 찾은 손상입니다. 복구된 사본이 열려 있으며 파일 자체는 건드리지 않았습니다."),
+    (
+        "pdf.repair.none",
+        "MuPDF가 이 파일에서 복구한 것이 없습니다.",
+    ),
+    (
+        "pdf.repair.detail",
+        "파일을 읽으며 MuPDF가 찾은 손상입니다. 복구된 사본이 열려 있으며 파일 자체는 건드리지 않았습니다.",
+    ),
     ("pdf.export.title", "내보내기"),
     ("pdf.export.images", "페이지 이미지"),
     ("pdf.export.text", "텍스트"),
@@ -98,7 +137,16 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.export.go", "내보내기…"),
     ("pdf.export.tail", "최적화됨"),
     ("pdf.export.done", "{name}을(를) 저장했습니다."),
-    ("pdf.export.images_done", "페이지 이미지 {count}개를 저장했습니다."),
-    ("pdf.export.images_done.one", "페이지 이미지 1개를 저장했습니다."),
-    ("pdf.export.optimized_done", "{name}을(를) 저장했습니다: {before} → {after}."),
+    (
+        "pdf.export.images_done",
+        "페이지 이미지 {count}개를 저장했습니다.",
+    ),
+    (
+        "pdf.export.images_done.one",
+        "페이지 이미지 1개를 저장했습니다.",
+    ),
+    (
+        "pdf.export.optimized_done",
+        "{name}을(를) 저장했습니다: {before} → {after}.",
+    ),
 ];

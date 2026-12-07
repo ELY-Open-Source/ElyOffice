@@ -6,7 +6,9 @@ use std::{
 };
 
 use ely_office::{After, Closing as _, Core, Dialog, Dialogs as _, Host, Kind, Opening as _, View};
-use gpui::{AnyWindowHandle, AppContext as _, Context, Entity, IntoElement, Render, TestAppContext, Window};
+use gpui::{
+    AnyWindowHandle, AppContext as _, Context, Entity, IntoElement, Render, TestAppContext, Window,
+};
 
 use crate::engine::Mark;
 
@@ -18,7 +20,12 @@ struct Pane {
 impl Host for Pane {
     type Extra = ();
     type Engine = Mark;
-    const KIND: Kind = Kind { app: ely_platform::AppId::Mark, kept: &["md"], save_as: &["md"], macros: None };
+    const KIND: Kind = Kind {
+        app: ely_platform::AppId::Mark,
+        kept: &["md"],
+        save_as: &["md"],
+        macros: None,
+    };
 
     fn core(&self) -> &Core<Self> {
         &self.core
@@ -52,7 +59,9 @@ fn pane(work: Option<&Path>, cx: &mut TestAppContext) -> (Entity<Pane>, AnyWindo
         .expect("a window")
     });
     let pane = window.root(cx).expect("the pane");
-    window.update(cx, |pane, window, cx| pane.own_window(window, cx)).expect("owns its window");
+    window
+        .update(cx, |pane, window, cx| pane.own_window(window, cx))
+        .expect("owns its window");
     (pane, window.into())
 }
 
@@ -62,11 +71,21 @@ fn open(pane: &Entity<Pane>, path: &Path, cx: &mut TestAppContext) {
 }
 
 fn tabs(pane: &Entity<Pane>, cx: &mut TestAppContext) -> Vec<u64> {
-    pane.read_with(cx, |pane, _| pane.core.tabs.iter().map(|tab| tab.id).collect())
+    pane.read_with(cx, |pane, _| {
+        pane.core.tabs.iter().map(|tab| tab.id).collect()
+    })
 }
 
 fn asks(pane: &Entity<Pane>, cx: &mut TestAppContext) -> bool {
-    pane.read_with(cx, |pane, _| matches!(pane.core.dialog, Some(Dialog::Unsaved { after: After::Quit, .. })))
+    pane.read_with(cx, |pane, _| {
+        matches!(
+            pane.core.dialog,
+            Some(Dialog::Unsaved {
+                after: After::Quit,
+                ..
+            })
+        )
+    })
 }
 
 fn start(cx: &mut TestAppContext) -> (tempfile::TempDir, [Entity<Pane>; 2], [AnyWindowHandle; 2]) {
@@ -123,10 +142,12 @@ fn quit_asks_each_window_and_a_cancel_stops_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(asks(&a, cx) && !asks(&b, cx), "the first window asks first");
     first
-        .update(cx, |_, window, cx| a.update(cx, |pane, cx| {
-            pane.close_stopped(cx);
-            pane.dialog_done(window, cx);
-        }))
+        .update(cx, |_, window, cx| {
+            a.update(cx, |pane, cx| {
+                pane.close_stopped(cx);
+                pane.dialog_done(window, cx);
+            })
+        })
         .expect("cancels");
     cx.run_until_parked();
     assert!(!asks(&b, cx), "a cancel stops the whole quit");
@@ -135,19 +156,26 @@ fn quit_asks_each_window_and_a_cancel_stops_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let id = tabs(&a, cx)[0];
     first
-        .update(cx, |_, window, cx| a.update(cx, |pane, cx| {
-            pane.close_tab(id, cx);
-            pane.proceed(After::Quit, window, cx);
-        }))
+        .update(cx, |_, window, cx| {
+            a.update(cx, |pane, cx| {
+                pane.close_tab(id, cx);
+                pane.proceed(After::Quit, window, cx);
+            })
+        })
         .expect("discards");
     cx.run_until_parked();
-    assert!(tabs(&a, cx).is_empty() && asks(&b, cx), "the next window asks");
+    assert!(
+        tabs(&a, cx).is_empty() && asks(&b, cx),
+        "the next window asks"
+    );
     let id = tabs(&b, cx)[0];
     second
-        .update(cx, |_, window, cx| b.update(cx, |pane, cx| {
-            pane.close_tab(id, cx);
-            pane.proceed(After::Quit, window, cx);
-        }))
+        .update(cx, |_, window, cx| {
+            b.update(cx, |pane, cx| {
+                pane.close_tab(id, cx);
+                pane.proceed(After::Quit, window, cx);
+            })
+        })
         .expect("discards");
     cx.run_until_parked();
     assert!(tabs(&b, cx).is_empty());

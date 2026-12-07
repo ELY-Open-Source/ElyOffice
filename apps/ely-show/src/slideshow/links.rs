@@ -107,7 +107,12 @@ fn attr(tag: &BytesStart, key: &str) -> io::Result<Option<String>> {
     for found in tag.attributes() {
         let found = found.map_err(bad)?;
         if found.key.as_ref() == key.as_bytes() {
-            return Ok(Some(found.normalized_value(quick_xml::XmlVersion::Implicit1_0).map_err(bad)?.into_owned()));
+            return Ok(Some(
+                found
+                    .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                    .map_err(bad)?
+                    .into_owned(),
+            ));
         }
     }
     Ok(None)
@@ -142,10 +147,15 @@ fn action(tag: &BytesStart) -> io::Result<Option<Pending>> {
         Some("first-page") => Pending::Done(Goto::First),
         Some("last-page") => Pending::Done(Goto::Last),
         Some("stop") => Pending::Done(Goto::End),
-        Some("show") => address(&attr(tag, "xlink:href")?.ok_or_else(|| bad("a show action with no slide"))?),
+        Some("show") => {
+            address(&attr(tag, "xlink:href")?.ok_or_else(|| bad("a show action with no slide"))?)
+        }
         // Programs, sounds and macros never run.
         other => {
-            log::info!("show: a click action {} is refused", other.unwrap_or("script"));
+            log::info!(
+                "show: a click action {} is refused",
+                other.unwrap_or("script")
+            );
             Pending::Done(Goto::Refused)
         }
     }))
@@ -165,7 +175,9 @@ struct Parser {
 
 impl Parser {
     fn start(&mut self, tag: &BytesStart) -> io::Result<()> {
-        let name = std::str::from_utf8(tag.name().as_ref()).map_err(bad)?.to_string();
+        let name = std::str::from_utf8(tag.name().as_ref())
+            .map_err(bad)?
+            .to_string();
         if self.hidden > 0 {
             self.open.push(Open::Other);
             return Ok(());
@@ -186,7 +198,14 @@ impl Parser {
                 let rank = (self.shapes.len(), self.order);
                 let bounds = place::bounds(shape, tag)?;
                 let line = place::by_ends(shape);
-                self.shapes.push(Shape { name: shape.to_string(), line, bounds, union: None, goes: Vec::new(), rank });
+                self.shapes.push(Shape {
+                    name: shape.to_string(),
+                    line,
+                    bounds,
+                    union: None,
+                    goes: Vec::new(),
+                    rank,
+                });
                 Open::Shape
             }
             "text:a" => {
@@ -217,7 +236,11 @@ impl Parser {
     }
 
     fn end(&mut self) -> io::Result<()> {
-        match self.open.pop().ok_or_else(|| bad("an element closed that never opened"))? {
+        match self
+            .open
+            .pop()
+            .ok_or_else(|| bad("an element closed that never opened"))?
+        {
             Open::Page => {
                 self.in_page = false;
                 if let Some(page) = self.pages.last_mut() {
@@ -226,7 +249,10 @@ impl Parser {
             }
             Open::Notes => self.hidden -= 1,
             Open::Shape => {
-                let shape = self.shapes.pop().ok_or_else(|| bad("a shape closed that never opened"))?;
+                let shape = self
+                    .shapes
+                    .pop()
+                    .ok_or_else(|| bad("a shape closed that never opened"))?;
                 let Some(bounds) = shape.bounds.or(shape.union) else {
                     if !shape.goes.is_empty() {
                         log::warn!("show: a link on a {} has no place on the slide", shape.name);
@@ -236,10 +262,21 @@ impl Parser {
                 if let Some(parent) = self.shapes.last_mut() {
                     parent.union = Some(join(parent.union, bounds));
                 }
-                let page = self.pages.last_mut().ok_or_else(|| bad("a shape outside a slide"))?;
+                let page = self
+                    .pages
+                    .last_mut()
+                    .ok_or_else(|| bad("a shape outside a slide"))?;
                 for pending in shape.goes {
-                    let link = Link { bounds, to: Goto::End, line: shape.line };
-                    page.push(Found { link, pending, rank: shape.rank });
+                    let link = Link {
+                        bounds,
+                        to: Goto::End,
+                        line: shape.line,
+                    };
+                    page.push(Found {
+                        link,
+                        pending,
+                        rank: shape.rank,
+                    });
                 }
             }
             Open::Other => {}
@@ -274,10 +311,12 @@ pub fn parse(xml: &[u8]) -> io::Result<Vec<Vec<Link>>> {
                 .map(|found| {
                     let to = match found.pending {
                         Pending::Done(to) => to,
-                        Pending::Name(name) => match names.iter().position(|slide| *slide == name) {
-                            Some(at) => Goto::Slide(at),
-                            None => Goto::Broken(name),
-                        },
+                        Pending::Name(name) => {
+                            match names.iter().position(|slide| *slide == name) {
+                                Some(at) => Goto::Slide(at),
+                                None => Goto::Broken(name),
+                            }
+                        }
                     };
                     Link { to, ..found.link }
                 })
@@ -292,9 +331,17 @@ pub fn at(links: &[Link], slide: (f32, f32), (x, y): (f32, f32), pixels: f32) ->
     let near = HIT_PIXELS * slide.0 / pixels;
     let inside = |link: &&Link| {
         let (left, top, width, height) = link.bounds;
-        let (left, top, right, bottom) = (left as f32, top as f32, (left + width) as f32, (top + height) as f32);
+        let (left, top, right, bottom) = (
+            left as f32,
+            top as f32,
+            (left + width) as f32,
+            (top + height) as f32,
+        );
         match link.line {
-            true => (left - near..=right + near).contains(&x) && (top - near..=bottom + near).contains(&y),
+            true => {
+                (left - near..=right + near).contains(&x)
+                    && (top - near..=bottom + near).contains(&y)
+            }
             false => (left..right).contains(&x) && (top..bottom).contains(&y),
         }
     };

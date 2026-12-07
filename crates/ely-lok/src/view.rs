@@ -43,8 +43,8 @@ mod scroll;
 mod sheet;
 mod snap;
 mod states;
-mod tips;
 mod text;
+mod tips;
 pub use input::{CONTEXT, Copy, Cut, Paste, init};
 pub use off::{behind, read_off};
 pub use render::{Drawn, READING, SCHEME, paper};
@@ -216,13 +216,27 @@ impl LokView {
         cx: &mut Context<Self>,
     ) -> Self {
         log::info!("lok: {} pages", pages.len());
-        let wanted: reveal::Wanted = Arc::new(Mutex::new((Geom { zoom: 1.0, dpi: 1.0 }, HashSet::new())));
-        let lane = Self::lane((Arc::clone(&worker), waiter), doc.clone(), Arc::clone(&wanted), cx);
+        let wanted: reveal::Wanted = Arc::new(Mutex::new((
+            Geom {
+                zoom: 1.0,
+                dpi: 1.0,
+            },
+            HashSet::new(),
+        )));
+        let lane = Self::lane(
+            (Arc::clone(&worker), waiter),
+            doc.clone(),
+            Arc::clone(&wanted),
+            cx,
+        );
         let clock = clock::EditClock::ahead_of(off::Ahead::of(&worker));
         let mut view = Self {
             worker,
             doc,
-            geom: Geom { zoom: 1.0, dpi: 1.0 },
+            geom: Geom {
+                zoom: 1.0,
+                dpi: 1.0,
+            },
             scroll: (0, 0),
             doc_size: (width as i32, height as i32),
             generation: 0,
@@ -282,7 +296,8 @@ impl LokView {
             dragging: false,
             edge: Default::default(),
             grip: None,
-            slide: None, carry: None,
+            slide: None,
+            carry: None,
             borders: Default::default(),
             handle_size: px(6.0),
             states: Default::default(),
@@ -328,9 +343,14 @@ impl LokView {
     pub fn run(&mut self, id: &str, values: &[&str]) -> io::Result<()> {
         let command = crate::commands::find(id)?;
         if command.addressed(values) {
-            return Err(io::Error::other(format!("{id} names something by number; run it at the state it was read")));
+            return Err(io::Error::other(format!(
+                "{id} names something by number; run it at the state it was read"
+            )));
         }
-        self.send(input::Input::Run { commands: vec![command.owned(values)?], at: None });
+        self.send(input::Input::Run {
+            commands: vec![command.owned(values)?],
+            at: None,
+        });
         Ok(())
     }
 
@@ -351,8 +371,14 @@ impl LokView {
 
     /// Runs `commands` in order, all made from the read `at`.
     pub fn run_all_at(&mut self, at: &crate::Doc, commands: &[(&str, &[&str])]) -> io::Result<()> {
-        let commands = commands.iter().map(|(id, values)| crate::commands::find(id)?.owned(values)).collect::<io::Result<_>>()?;
-        self.send(input::Input::Run { commands, at: Some(at.clone()) });
+        let commands = commands
+            .iter()
+            .map(|(id, values)| crate::commands::find(id)?.owned(values))
+            .collect::<io::Result<_>>()?;
+        self.send(input::Input::Run {
+            commands,
+            at: Some(at.clone()),
+        });
         Ok(())
     }
 
@@ -383,7 +409,9 @@ impl LokView {
                 let batch = match batch {
                     Ok(batch) => batch,
                     // Ely closed it with its tab.
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => break log::info!("lok: event watch ends: the document closed"),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                        break log::info!("lok: event watch ends: the document closed");
+                    }
                     Err(error) => {
                         log::error!("lok: event watch ends: {}", crate::logged(&error));
                         let message = format!("the document engine stopped: {error}");
@@ -395,7 +423,10 @@ impl LokView {
                 };
                 let (batch, measured) = batch;
                 (known, resized) = (batch.seq, Some(batch.resized));
-                if this.update(cx, |view, cx| view.apply_batch(batch, measured, cx)).is_err() {
+                if this
+                    .update(cx, |view, cx| view.apply_batch(batch, measured, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -403,7 +434,12 @@ impl LokView {
     }
 
     /// Takes the cursor; drops the tiles a batch dirties (LOK-03).
-    fn apply_batch(&mut self, mut batch: Events, measured: Option<Measured>, cx: &mut Context<Self>) {
+    fn apply_batch(
+        &mut self,
+        mut batch: Events,
+        measured: Option<Measured>,
+        cx: &mut Context<Self>,
+    ) {
         let moved = self.read_text(&mut batch);
         // What the view shows is the document at this revision.
         self.seen_revision(batch.revision);

@@ -32,13 +32,16 @@ fn page(value: &Value) -> io::Result<PageCheck> {
             .map(|item| item.as_str().map(str::to_string).ok_or_else(|| bad(key)))
             .collect()
     };
-    let links = (value["links"].as_array().ok_or_else(|| bad("links"))?.iter())
-        .map(|link| {
-            let url = link["url"].as_str().ok_or_else(|| bad("url"))?;
-            let missing = link["missing"].as_bool().ok_or_else(|| bad("missing"))?;
-            Ok((url.to_string(), missing))
-        })
-        .collect::<io::Result<_>>()?;
+    let links = (value["links"]
+        .as_array()
+        .ok_or_else(|| bad("links"))?
+        .iter())
+    .map(|link| {
+        let url = link["url"].as_str().ok_or_else(|| bad("url"))?;
+        let missing = link["missing"].as_bool().ok_or_else(|| bad("missing"))?;
+        Ok((url.to_string(), missing))
+    })
+    .collect::<io::Result<_>>()?;
     Ok(PageCheck {
         fonts: texts("fonts")?,
         links,
@@ -50,14 +53,20 @@ fn page(value: &Value) -> io::Result<PageCheck> {
 pub fn check(json: &str) -> io::Result<Check> {
     let value: Value = serde_json::from_str(json).map_err(io::Error::other)?;
     let bad = |what: &str| io::Error::other(format!("bad {what} in {value}"));
-    let slides = (value["slides"].as_array().ok_or_else(|| bad("slides"))?.iter())
-        .map(page)
-        .collect::<io::Result<_>>()?;
-    let masters = (value["masters"].as_array().ok_or_else(|| bad("masters"))?.iter())
-        .map(|master| {
-            let name = master["name"].as_str().ok_or_else(|| bad("name"))?;
-            Ok((name.to_string(), page(master)?))
-        })
-        .collect::<io::Result<_>>()?;
+    let slides = (value["slides"]
+        .as_array()
+        .ok_or_else(|| bad("slides"))?
+        .iter())
+    .map(page)
+    .collect::<io::Result<_>>()?;
+    let masters = (value["masters"]
+        .as_array()
+        .ok_or_else(|| bad("masters"))?
+        .iter())
+    .map(|master| {
+        let name = master["name"].as_str().ok_or_else(|| bad("name"))?;
+        Ok((name.to_string(), page(master)?))
+    })
+    .collect::<io::Result<_>>()?;
     Ok(Check { slides, masters })
 }

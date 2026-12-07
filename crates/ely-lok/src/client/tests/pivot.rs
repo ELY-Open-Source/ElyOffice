@@ -12,15 +12,20 @@ fn round_trip(name: &str, case: &str) {
     };
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/table").join(name);
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/table")
+        .join(name);
     let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
     let first = dir.path().join("first.xlsx");
-    doc.save_as(&mut worker, &crate::file_url(&first), "xlsx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&first), "xlsx")
+        .expect("saves");
     read_with("ooxml_pivot.py", &first, case);
     // Ely's own file reads back the same.
     let again = worker.load(&crate::file_url(&first)).expect("reloads");
     let second = dir.path().join("second.xlsx");
-    again.save_as(&mut worker, &crate::file_url(&second), "xlsx").expect("saves again");
+    again
+        .save_as(&mut worker, &crate::file_url(&second), "xlsx")
+        .expect("saves again");
     read_with("ooxml_pivot.py", &second, case);
 }
 
@@ -61,7 +66,11 @@ fn a_pivot_with_no_values_leaves_its_neighbour() {
 
 #[test]
 fn value_names_that_look_like_input_stay_text() {
-    for name in ["pivot-name-formula.xlsx", "pivot-name-quote.xlsx", "pivot-name-number.xlsx"] {
+    for name in [
+        "pivot-name-formula.xlsx",
+        "pivot-name-quote.xlsx",
+        "pivot-name-number.xlsx",
+    ] {
         round_trip(name, "pivot-name");
     }
 }

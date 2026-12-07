@@ -25,12 +25,16 @@ pub(super) const WHY: [&str; 2] = ["system substitute", "system substitute"];
 /// A Chinese paragraph in each of `ASKED`.
 pub(super) fn chinese() -> String {
     let faces: String = (ASKED.iter().enumerate())
-        .map(|(n, name)| format!(r#"<style:font-face style:name="F{n}" svg:font-family="&apos;{name}&apos;"/>"#))
+        .map(|(n, name)| {
+            format!(r#"<style:font-face style:name="F{n}" svg:font-family="&apos;{name}&apos;"/>"#)
+        })
         .collect();
     let styles: String = (0..ASKED.len())
         .map(|n| format!(r#"<style:style style:name="P{n}" style:family="paragraph"><style:text-properties style:font-name="F{n}" style:font-name-asian="F{n}" fo:language="zh" fo:country="CN" style:language-asian="zh" style:country-asian="CN"/></style:style>"#))
         .collect();
-    let text: String = (0..ASKED.len()).map(|n| format!(r#"<text:p text:style-name="P{n}">演示标题正文内容</text:p>"#)).collect();
+    let text: String = (0..ASKED.len())
+        .map(|n| format!(r#"<text:p text:style-name="P{n}">演示标题正文内容</text:p>"#))
+        .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
@@ -48,16 +52,26 @@ fn a_missing_chinese_font_falls_to_a_text_face_of_its_kind() {
         return;
     }
     let (_dir, mut worker, doc) = open(&chinese());
-    let seen = poll_until(&mut worker, &doc, &Events::default(), std::time::Duration::from_secs(5), |seen| {
-        seen.fonts.len() == ASKED.len()
-    });
+    let seen = poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        std::time::Duration::from_secs(5),
+        |seen| seen.fonts.len() == ASKED.len(),
+    );
     let wrong: Vec<_> = (ASKED.iter().zip(KINDS))
         .filter_map(|(asked, kind)| {
             let (_, used) = (seen.fonts.iter()).find(|(name, _)| name == asked)?;
             let chinese = used.iter().any(|face| face.ends_with(" SC"));
-            (!chinese || !used.iter().all(|face| kind.contains(&face.as_str()))).then(|| format!("{asked} drawn in {used:?}, not {kind:?}"))
+            (!chinese || !used.iter().all(|face| kind.contains(&face.as_str())))
+                .then(|| format!("{asked} drawn in {used:?}, not {kind:?}"))
         })
         .collect();
-    assert_eq!(seen.fonts.len(), ASKED.len(), "both are missing: {:?}", seen.fonts);
+    assert_eq!(
+        seen.fonts.len(),
+        ASKED.len(),
+        "both are missing: {:?}",
+        seen.fonts
+    );
     assert!(wrong.is_empty(), "{wrong:?}");
 }

@@ -66,7 +66,11 @@ pub(super) struct Line {
 
 impl Default for Line {
     fn default() -> Self {
-        Line { style: 0, width: 18, color: 0 }
+        Line {
+            style: 0,
+            width: 18,
+            color: 0,
+        }
     }
 }
 
@@ -75,7 +79,11 @@ impl Line {
     fn edge(self, mark: char) -> String {
         match mark {
             '1' => {
-                let width = if self.style == 3 { self.width.max(DOUBLE_MIN) } else { self.width };
+                let width = if self.style == 3 {
+                    self.width.max(DOUBLE_MIN)
+                } else {
+                    self.width
+                };
                 format!("{}:{}:{}", self.style, width, self.color)
             }
             'x' => "none".into(),
@@ -88,7 +96,9 @@ impl Panel {
     /// The style, width, color and edge rows.
     pub(super) fn border_rows(&self, cx: &Context<Self>) -> [(SharedString, AnyElement); 4] {
         let label = |key: &str| Book::text(cx, key, &[]);
-        let buttons = PRESETS.iter().map(|(marks, key)| self.edge_button(marks, key, cx));
+        let buttons = PRESETS
+            .iter()
+            .map(|(marks, key)| self.edge_button(marks, key, cx));
         [
             (label("table.format.line_style"), self.line_style(cx)),
             (label("table.format.line_width"), self.line_width(cx)),
@@ -100,20 +110,23 @@ impl Panel {
     /// A button drawing the line on `marks`.
     fn edge_button(&self, marks: &'static str, key: &str, cx: &Context<Self>) -> AnyElement {
         let panel = cx.entity().downgrade();
-        Button::new(SharedString::from(format!("edges-{marks}")), Book::text(cx, key, &[]))
-            .size(ControlSize::Sm)
-            .on_click(move |_, _, cx| {
-                panel
-                    .update(cx, |panel, cx| {
-                        // Clearing leaves nothing to restyle.
-                        panel.drawn = (!marks.contains('x'))
-                            .then(|| panel.read.clone().map(|(spot, _)| (spot, marks)))
-                            .flatten();
-                        panel.draw(marks, cx);
-                    })
-                    .ok();
-            })
-            .into_any_element()
+        Button::new(
+            SharedString::from(format!("edges-{marks}")),
+            Book::text(cx, key, &[]),
+        )
+        .size(ControlSize::Sm)
+        .on_click(move |_, _, cx| {
+            panel
+                .update(cx, |panel, cx| {
+                    // Clearing leaves nothing to restyle.
+                    panel.drawn = (!marks.contains('x'))
+                        .then(|| panel.read.clone().map(|(spot, _)| (spot, marks)))
+                        .flatten();
+                    panel.draw(marks, cx);
+                })
+                .ok();
+        })
+        .into_any_element()
     }
 
     /// Draws the current line on the edges `marks` names.
@@ -220,7 +233,11 @@ mod tests {
 
     #[test]
     fn edges_follow_the_marks() {
-        let line = Line { style: 1, width: 35, color: 0xFF0000 };
+        let line = Line {
+            style: 1,
+            width: 35,
+            color: 0xFF0000,
+        };
         assert_eq!(line.edge('1'), "1:35:16711680");
         assert_eq!(line.edge('x'), "none");
         assert_eq!(line.edge('0'), "keep");
@@ -262,18 +279,32 @@ mod tests {
                 panel.draw("100000", cx);
             })
         });
-        assert!(cx.update(|app| panel.read(app).drawn.is_some()), "A's left edge");
+        assert!(
+            cx.update(|app| panel.read(app).drawn.is_some()),
+            "A's left edge"
+        );
         // Both books sit on A1 at the same revision.
         show(&mut cx, 1);
         settle(&cx, |app| panel.read(app).read.is_some());
-        assert!(cx.update(|app| panel.read(app).drawn.is_none()), "B keeps nothing to restyle");
+        assert!(
+            cx.update(|app| panel.read(app).drawn.is_none()),
+            "B keeps nothing to restyle"
+        );
     }
 
     #[test]
     fn a_double_line_is_never_too_thin() {
-        let line = Line { style: 3, width: 9, color: 0 };
+        let line = Line {
+            style: 3,
+            width: 9,
+            color: 0,
+        };
         assert_eq!(line.edge('1'), "3:35:0");
-        let thick = Line { style: 3, width: 88, color: 0 };
+        let thick = Line {
+            style: 3,
+            width: 88,
+            color: 0,
+        };
         assert_eq!(thick.edge('1'), "3:88:0");
     }
 }

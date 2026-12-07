@@ -75,13 +75,21 @@ impl Smtp {
                     username: login.user.clone(),
                     secret: password.clone(),
                 };
-                within(Stage::LoggingIn, each_mechanism(&mut client, &credentials, &hello)).await??;
+                within(
+                    Stage::LoggingIn,
+                    each_mechanism(&mut client, &credentials, &hello),
+                )
+                .await??;
             }
             Secret::Token(token) => {
                 if hello.auth_mechanisms & smtp_proto::AUTH_XOAUTH2 == 0 {
                     return Err(Error::Unsupported(Extension::XOauth2));
                 }
-                within(Stage::LoggingIn, xoauth2(&mut client, &login.xoauth2(token))).await??;
+                within(
+                    Stage::LoggingIn,
+                    xoauth2(&mut client, &login.xoauth2(token)),
+                )
+                .await??;
             }
         }
         log::info!("mail: SMTP login on {}", server.host);
@@ -154,13 +162,22 @@ impl Smtp {
         // The final dot may be out already.
         match within(Stage::Sending, self.client.stream.flush()).await {
             Ok(Ok(())) => {}
-            Ok(Err(err)) => return Err(Error::Unsure(Box::new(lost(&self.client, Stage::Sending)(SendError::Io(err))))),
+            Ok(Err(err)) => {
+                return Err(Error::Unsure(Box::new(lost(&self.client, Stage::Sending)(
+                    SendError::Io(err),
+                ))));
+            }
             Err(err) => return Err(Error::Unsure(Box::new(err))),
         }
         // The message is out; a lost answer leaves it unknown.
         let answer = match within(Stage::WaitingToAccept, self.client.read()).await {
             Ok(Ok(answer)) => answer,
-            Ok(Err(err)) => return Err(Error::Unsure(Box::new(lost(&self.client, Stage::WaitingToAccept)(err)))),
+            Ok(Err(err)) => {
+                return Err(Error::Unsure(Box::new(lost(
+                    &self.client,
+                    Stage::WaitingToAccept,
+                )(err))));
+            }
             Err(err) => return Err(Error::Unsure(Box::new(err))),
         };
         if let Err(SendError::UnexpectedReply(reply)) = answer.assert_positive_completion() {
@@ -172,7 +189,10 @@ impl Smtp {
 
     pub async fn quit(mut self) -> Result<()> {
         let said = within(Stage::LoggingOut, async {
-            self.client.cmd(b"QUIT\r\n").await?.assert_positive_completion()
+            self.client
+                .cmd(b"QUIT\r\n")
+                .await?
+                .assert_positive_completion()
         })
         .await?;
         said.map_err(lost(&self.client, Stage::LoggingOut))
@@ -186,7 +206,10 @@ fn refusal(reply: smtp_proto::Response<String>) -> Error {
 
 fn smtp<T: AsyncRead + AsyncWrite + Unpin>(stream: T) -> SmtpClient<Ends<T>> {
     SmtpClient {
-        stream: Ends { inner: stream, ended: false },
+        stream: Ends {
+            inner: stream,
+            ended: false,
+        },
         timeout: WAIT,
     }
 }
@@ -198,11 +221,18 @@ pub(crate) struct Ends<T> {
 }
 
 impl<T: AsyncRead + Unpin> AsyncRead for Ends<T> {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
         let before = buf.filled().len();
         let polled = Pin::new(&mut self.inner).poll_read(cx, buf);
         // Nothing read into room left: end of stream.
-        if matches!(polled, Poll::Ready(Ok(()))) && buf.filled().len() == before && buf.remaining() > 0 {
+        if matches!(polled, Poll::Ready(Ok(())))
+            && buf.filled().len() == before
+            && buf.remaining() > 0
+        {
             self.ended = true;
         }
         polled
@@ -210,7 +240,11 @@ impl<T: AsyncRead + Unpin> AsyncRead for Ends<T> {
 }
 
 impl<T: AsyncWrite + Unpin> AsyncWrite for Ends<T> {
-    fn poll_write(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
         Pin::new(&mut self.inner).poll_write(cx, buf)
     }
 
@@ -230,7 +264,9 @@ where
     let reply = within(Stage::WaitingForGreeting, client.read())
         .await?
         .map_err(lost(client, Stage::WaitingForGreeting))?;
-    reply.assert_positive_completion().map_err(lost(client, Stage::WaitingForGreeting))
+    reply
+        .assert_positive_completion()
+        .map_err(lost(client, Stage::WaitingForGreeting))
 }
 
 /// Gmail's exchange: an error challenge draws an empty line.
@@ -239,9 +275,15 @@ where
     T: AsyncRead + AsyncWrite + Unpin,
 {
     let command = format!("AUTH XOAUTH2 {}\r\n", STANDARD.encode(initial));
-    let mut reply = client.cmd(command).await.map_err(lost(client, Stage::LoggingIn))?;
+    let mut reply = client
+        .cmd(command)
+        .await
+        .map_err(lost(client, Stage::LoggingIn))?;
     if reply.code() == 334 {
-        reply = client.cmd("\r\n").await.map_err(lost(client, Stage::LoggingIn))?;
+        reply = client
+            .cmd("\r\n")
+            .await
+            .map_err(lost(client, Stage::LoggingIn))?;
     }
     match reply.code() {
         235 => Ok(()),
@@ -347,11 +389,16 @@ fn domain_ok(domain: &str) -> bool {
 }
 
 /// Strongest first; refused only if every mechanism refuses.
-async fn each_mechanism<T>(client: &mut SmtpClient<Ends<T>>, credentials: &Credentials<String>, hello: &EhloResponse<String>) -> Result<()>
+async fn each_mechanism<T>(
+    client: &mut SmtpClient<Ends<T>>,
+    credentials: &Credentials<String>,
+    hello: &EhloResponse<String>,
+) -> Result<()>
 where
     T: AsyncRead + AsyncWrite + Unpin,
 {
-    let mut left = hello.auth_mechanisms & (AUTH_CRAM_MD5 | AUTH_DIGEST_MD5 | AUTH_LOGIN | AUTH_PLAIN);
+    let mut left =
+        hello.auth_mechanisms & (AUTH_CRAM_MD5 | AUTH_DIGEST_MD5 | AUTH_LOGIN | AUTH_PLAIN);
     let mut kept: Option<Error> = None;
     while left != 0 {
         let mechanism = 1 << (63 - left.leading_zeros());
@@ -364,7 +411,10 @@ where
             Err(SendError::AuthenticationFailed(reply)) => {
                 let answer = answered(reply.code(), reply.message());
                 // Any other answer outranks a refusal.
-                if kept.as_ref().is_none_or(|kept| matches!(kept, Error::Rejected(_))) {
+                if kept
+                    .as_ref()
+                    .is_none_or(|kept| matches!(kept, Error::Rejected(_)))
+                {
                     kept = Some(answer);
                 }
                 // Refused, closing, or an exchange left open: no more AUTH.
@@ -380,7 +430,10 @@ where
 }
 
 /// The only mapper: it sees whether the server closed.
-fn lost<T: AsyncRead + AsyncWrite + Unpin>(client: &SmtpClient<Ends<T>>, stage: Stage) -> impl Fn(SendError) -> Error {
+fn lost<T: AsyncRead + AsyncWrite + Unpin>(
+    client: &SmtpClient<Ends<T>>,
+    stage: Stage,
+) -> impl Fn(SendError) -> Error {
     let ended = client.stream.ended;
     move |err| mapped(stage, ended, err)
 }
@@ -410,6 +463,9 @@ mod tests {
             Error::Timeout(stage) => stage,
             other => panic!("not a timeout: {other}"),
         };
-        assert_eq!(quiet(mapped(Stage::StartingTls, false, SendError::Timeout)), Stage::StartingTls);
+        assert_eq!(
+            quiet(mapped(Stage::StartingTls, false, SendError::Timeout)),
+            Stage::StartingTls
+        );
     }
 }

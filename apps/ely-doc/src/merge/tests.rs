@@ -53,7 +53,11 @@ fn records_fill_previews_and_files() {
         text_of(&mut cx, &docs, &preview).contains("Dear «City» of 上海"),
         "the preview takes queued input and keeps values literal"
     );
-    cx.update(|app| docs.update(app, |docs, _| docs.core.set_active(Some(docs.core.tabs[0].id))));
+    cx.update(|app| {
+        docs.update(app, |docs, _| {
+            docs.core.set_active(Some(docs.core.tabs[0].id))
+        })
+    });
     let out = dir.path().join("out");
     std::fs::create_dir(&out).expect("the folder");
     let target = |n: usize, extension: &str| out.join(format!("{source} {n}.{extension}"));
@@ -84,7 +88,10 @@ fn records_fill_previews_and_files() {
     });
     std::fs::write(target(1, "pdf"), "EXTERNAL").expect("a file arrives late");
     // The merge ends by removing its scratch folder.
-    let (scratch, seen) = (staged.parent().expect("a folder").to_path_buf(), std::cell::Cell::new(false));
+    let (scratch, seen) = (
+        staged.parent().expect("a folder").to_path_buf(),
+        std::cell::Cell::new(false),
+    );
     settle(&cx, |_| {
         seen.set(seen.get() || scratch.exists());
         seen.get() && !scratch.exists()
@@ -135,7 +142,10 @@ fn compare_opens_a_marked_copy_and_keeps_both_files() {
     let review = cx.update(|app| docs.read(app).review.clone());
     let tab = cx.update(|app| docs.read(app).core.tabs[1].view.clone());
     cx.update(|app| {
-        let (doc, work) = (docs.read(app).core.tabs[1].doc.clone(), docs.read(app).core.tabs[1].work.clone());
+        let (doc, work) = (
+            docs.read(app).core.tabs[1].doc.clone(),
+            docs.read(app).core.tabs[1].work.clone(),
+        );
         review.update(app, |review, cx| review.show(Some((&tab, &doc, &work)), cx))
     });
     settle(&cx, |app| !review.read(app).changes.is_empty());
@@ -199,8 +209,15 @@ fn a_merge_keeps_its_source_when_the_tab_changes() {
     cx.update(|app| {
         docs.update(app, |docs, cx| {
             docs.core.set_active(Some(id));
-            assert_eq!(docs.source(cx), Some(source), "the template stays after a preview");
-            assert!(docs.merge.read(cx).previews.contains(&id), "the preview is known");
+            assert_eq!(
+                docs.source(cx),
+                Some(source),
+                "the template stays after a preview"
+            );
+            assert!(
+                docs.merge.read(cx).previews.contains(&id),
+                "the preview is known"
+            );
         })
     });
     with_window(&mut cx, &docs, |docs, window, cx| {
@@ -273,9 +290,18 @@ fn two_generations_keep_their_own_templates() {
     // Each run's scratch folder goes once it ends.
     let work = dir.path().join("work");
     let stray = |app: &gpui::App| -> Vec<std::path::PathBuf> {
-        let kept: Vec<_> = docs.read(app).core.tabs.iter().map(|tab| tab.work.clone()).collect();
+        let kept: Vec<_> = docs
+            .read(app)
+            .core
+            .tabs
+            .iter()
+            .map(|tab| tab.work.clone())
+            .collect();
         let entries = std::fs::read_dir(&work).expect("the work dir");
-        entries.map(|entry| entry.expect("an entry").path()).filter(|path| !kept.contains(path)).collect()
+        entries
+            .map(|entry| entry.expect("an entry").path())
+            .filter(|path| !kept.contains(path))
+            .collect()
     };
     settle(&cx, |app| stray(app).is_empty());
     for (target, want) in targets.iter().zip(["SourceA Ada", "SourceB Ada"]) {
@@ -302,25 +328,50 @@ fn the_template_chosen_with_the_data_stays_through_a_preview() {
     cx.simulate_path_prompt_response(move |_| Some(vec![csv]));
     settle(&cx, |app| docs.read(app).merge.read(app).table.is_some());
     cx.update(|app| docs.update(app, |docs, cx| docs.insert_field("Name", cx)));
-    let table = cx.update(|app| docs.read(app).merge.read(app).table.clone().expect("the data"));
+    let table = cx.update(|app| {
+        docs.read(app)
+            .merge
+            .read(app)
+            .table
+            .clone()
+            .expect("the data")
+    });
     // As the panel's buttons do: preview, then generate.
-    cx.update(|app| docs.update(app, |docs, cx| {
-        let source = docs.source(cx).expect("the template");
-        docs.preview_record(source, &table, 0, cx);
-    }));
-    settle(&cx, |app| tabs(app, &docs) == 2 && docs.read(app).core.active() != Some(template));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            let source = docs.source(cx).expect("the template");
+            docs.preview_record(source, &table, 0, cx);
+        })
+    });
+    settle(&cx, |app| {
+        tabs(app, &docs) == 2 && docs.read(app).core.active() != Some(template)
+    });
     let out = dir.path().join("out");
     std::fs::create_dir(&out).expect("the folder");
-    cx.update(|app| docs.update(app, |docs, cx| {
-        let source = docs.source(cx).expect("the template, not the preview");
-        assert_eq!(source, template);
-        docs.generate(source, table.clone(), false, out.clone(), cx);
-    }));
-    let stem = cx.update(|app| docs.read(app).tab(template).expect("a tab").name.to_string());
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            let source = docs.source(cx).expect("the template, not the preview");
+            assert_eq!(source, template);
+            docs.generate(source, table.clone(), false, out.clone(), cx);
+        })
+    });
+    let stem = cx.update(|app| {
+        docs.read(app)
+            .tab(template)
+            .expect("a tab")
+            .name
+            .to_string()
+    });
     let target = |n: usize| out.join(format!("{stem} {n}.docx"));
     settle(&cx, |_| target(2).exists());
-    let (first, second) = (text_of(&mut cx, &docs, &target(1)), text_of(&mut cx, &docs, &target(2)));
-    assert!(first.contains("Dear Ada") && second.contains("Dear Grace"), "{first:?} {second:?}");
+    let (first, second) = (
+        text_of(&mut cx, &docs, &target(1)),
+        text_of(&mut cx, &docs, &target(2)),
+    );
+    assert!(
+        first.contains("Dear Ada") && second.contains("Dear Grace"),
+        "{first:?} {second:?}"
+    );
 }
 
 mod sheets;

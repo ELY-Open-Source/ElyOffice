@@ -61,8 +61,13 @@ pub(super) unsafe extern "C" fn on_kit(kind: i32, payload: *const c_char, _: *mu
 
 /// An error the kernel reports; a broken package is kept.
 fn noted(said: &str) {
-    let kind = serde_json::from_str::<serde_json::Value>(said).ok().and_then(|value| value["kind"].as_str().map(str::to_owned));
-    log::info!("lok-worker: the kernel reported a {} error", kind.as_deref().unwrap_or("unreadable"));
+    let kind = serde_json::from_str::<serde_json::Value>(said)
+        .ok()
+        .and_then(|value| value["kind"].as_str().map(str::to_owned));
+    log::info!(
+        "lok-worker: the kernel reported a {} error",
+        kind.as_deref().unwrap_or("unreadable")
+    );
     if kind.as_deref() == Some("brokenpackage") {
         DAMAGED.store(true, Ordering::SeqCst);
     }

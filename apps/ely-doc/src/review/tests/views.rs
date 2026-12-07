@@ -5,8 +5,16 @@ use super::*;
 /// The body's paragraph texts, deleted text left out.
 fn body(cx: &mut TestAppContext, docs: &Entity<Docs>, doc: &ely_lok::Doc) -> Vec<String> {
     let worker = cx.update(|app| docs.read(app).core.worker.clone());
-    let json = worker.lock().expect("the worker lock").values(doc, ely_lok::review::BODY).expect("the body reads");
-    ely_lok::review::body(&json).expect("the body parses").into_iter().map(|p| p.text).collect()
+    let json = worker
+        .lock()
+        .expect("the worker lock")
+        .values(doc, ely_lok::review::BODY)
+        .expect("the body reads");
+    ely_lok::review::body(&json)
+        .expect("the body parses")
+        .into_iter()
+        .map(|p| p.text)
+        .collect()
 }
 
 #[test]
@@ -20,7 +28,9 @@ fn the_three_views_show_the_document_and_keep_every_change() {
     cx.update(ely_gpui_component::init_for_tests);
     blank(&mut cx, &docs);
     type_into(&mut cx, &docs, "Start");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_track(&TrackChanges, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_track(&TrackChanges, window, cx)
+    });
     type_into(&mut cx, &docs, " Alpha");
     let review = panel(&mut cx, &docs);
     settle(&cx, |app| review.read(app).changes.len() == 1);
@@ -28,43 +38,95 @@ fn the_three_views_show_the_document_and_keep_every_change() {
         let tab = docs.read(app).active_tab().expect("a tab");
         (tab.view.clone(), tab.doc.clone())
     });
-    let shows = |app: &gpui::App| view.read(app).state(".uno:ShowTrackedChanges").map(str::to_owned);
+    let shows = |app: &gpui::App| {
+        view.read(app)
+            .state(".uno:ShowTrackedChanges")
+            .map(str::to_owned)
+    };
     let show_as = |cx: &mut TestAppContext, how: &'static str| {
         cx.update(|app| review.update(app, |review, cx| review.show_as(how, cx)));
     };
     show_as(&mut cx, "final");
     settle(&cx, |app| shows(app).as_deref() == Some("false"));
     // A link dialog goes once the original covers its page.
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_link(&crate::refs::InsertLink, window, cx));
-    settle(&cx, |app| matches!(docs.read(app).dialog, Some(Dialog::Link { .. })));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_link(&crate::refs::InsertLink, window, cx)
+    });
+    settle(&cx, |app| {
+        matches!(docs.read(app).dialog, Some(Dialog::Link { .. }))
+    });
     // Original: a read-only copy with every change rejected.
     show_as(&mut cx, "original");
     settle(&cx, |app| review.read(app).original.is_some());
     cx.update(|app| docs.update(app, |docs, cx| docs.drop_stale_dialog(cx)));
-    assert!(cx.update(|app| docs.read(app).dialog.is_none()), "the link dialog left with the page it was asked of");
-    let copy = cx.update(|app| review.read(app).original.as_ref().expect("the copy").doc.clone());
+    assert!(
+        cx.update(|app| docs.read(app).dialog.is_none()),
+        "the link dialog left with the page it was asked of"
+    );
+    let copy = cx.update(|app| {
+        review
+            .read(app)
+            .original
+            .as_ref()
+            .expect("the copy")
+            .doc
+            .clone()
+    });
     let pages = |cx: &mut TestAppContext| cx.update(|app| docs.read(app).menu_now(app).1);
     assert!(!pages(&mut cx), "the original greys the page items");
-    assert_eq!(body(&mut cx, &docs, &copy), ["Start"], "the copy has no insertion");
+    assert_eq!(
+        body(&mut cx, &docs, &copy),
+        ["Start"],
+        "the copy has no insertion"
+    );
     cx.update(|app| {
         let worker = docs.read(app).core.worker.clone();
-        worker.lock().expect("the worker lock").post_key(&copy, 'z' as u32, 512).expect("z posts");
+        worker
+            .lock()
+            .expect("the worker lock")
+            .post_key(&copy, 'z' as u32, 512)
+            .expect("z posts");
     });
-    assert_eq!(body(&mut cx, &docs, &copy), ["Start"], "the copy takes no typing");
+    assert_eq!(
+        body(&mut cx, &docs, &copy),
+        ["Start"],
+        "the copy takes no typing"
+    );
     // Back to Markup: the copy goes, the tab shows changes.
     show_as(&mut cx, "markup");
-    settle(&cx, |app| review.read(app).original.is_none() && shows(app).as_deref() == Some("true"));
-    assert!(pages(&mut cx), "back from the original, the page items return");
-    assert_eq!(body(&mut cx, &docs, &doc), ["Start Alpha"], "the document keeps its words");
-    assert_eq!(cx.update(|app| review.read(app).changes.len()), 1, "the change stays tracked");
+    settle(&cx, |app| {
+        review.read(app).original.is_none() && shows(app).as_deref() == Some("true")
+    });
+    assert!(
+        pages(&mut cx),
+        "back from the original, the page items return"
+    );
+    assert_eq!(
+        body(&mut cx, &docs, &doc),
+        ["Start Alpha"],
+        "the document keeps its words"
+    );
+    assert_eq!(
+        cx.update(|app| review.read(app).changes.len()),
+        1,
+        "the change stays tracked"
+    );
     // A saved copy still carries the change.
     let path = dir.path().join("kept.fodt");
     cx.update(|app| {
         let worker = docs.read(app).core.worker.clone();
-        doc.save_as(&mut worker.lock().expect("the worker lock"), &ely_lok::file_url(&path), "fodt").expect("saves");
+        doc.save_as(
+            &mut worker.lock().expect("the worker lock"),
+            &ely_lok::file_url(&path),
+            "fodt",
+        )
+        .expect("saves");
     });
     let xml = std::fs::read_to_string(&path).expect("the save reads");
-    assert!(xml.contains("<text:changed-region") && xml.contains("Alpha"), "the change is saved");
+    assert!(
+        xml.contains("<text:changed-region") && xml.contains("Alpha"),
+        "the change is saved"
+    );
 }
 
 #[test]
@@ -80,8 +142,16 @@ fn a_document_without_changes_shows_its_original_too() {
     type_into(&mut cx, &docs, "Plain");
     let review = panel(&mut cx, &docs);
     cx.update(|app| review.update(app, |review, cx| review.show_as("original", cx)));
-    settle(&cx, |app| review.read(app).original.is_some() || !review.read(app).preparing);
-    let copy = cx.update(|app| review.read(app).original.as_ref().map(|original| original.doc.clone()));
+    settle(&cx, |app| {
+        review.read(app).original.is_some() || !review.read(app).preparing
+    });
+    let copy = cx.update(|app| {
+        review
+            .read(app)
+            .original
+            .as_ref()
+            .map(|original| original.doc.clone())
+    });
     let copy = copy.expect("the copy opens with no changes to reject");
     assert_eq!(body(&mut cx, &docs, &copy), ["Plain"]);
     // R27.40: zoom hits the original; Back waits.
@@ -89,7 +159,12 @@ fn a_document_without_changes_shows_its_original_too() {
         let tab = docs.read(app).active_tab().expect("a tab");
         (tab.id, tab.view.clone())
     });
-    let original = cx.update(|app| review.read(app).original_view().expect("the original shows"));
+    let original = cx.update(|app| {
+        review
+            .read(app)
+            .original_view()
+            .expect("the original shows")
+    });
     let zoom = |cx: &mut TestAppContext| cx.update(|app| view.read(app).zoom());
     let (before, first) = (zoom(&mut cx), cx.update(|app| original.read(app).zoom()));
     let place: ely_lok::Rect = (0, 0, 1, 1);
@@ -100,15 +175,34 @@ fn a_document_without_changes_shows_its_original_too() {
             assert!(docs.zoom_control(cx).is_some(), "the original's zoom shows");
         });
     });
-    assert!(cx.update(|app| original.read(app).zoom()) > first, "zoom acts on the original");
-    assert!(!cx.update(|app| docs.read(app).menu_now(app).2), "Tools > Back greys under the original");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_back(&crate::navigate::GoBack, window, cx));
+    assert!(
+        cx.update(|app| original.read(app).zoom()) > first,
+        "zoom acts on the original"
+    );
+    assert!(
+        !cx.update(|app| docs.read(app).menu_now(app).2),
+        "Tools > Back greys under the original"
+    );
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_back(&crate::navigate::GoBack, window, cx)
+    });
     assert_eq!(zoom(&mut cx), before, "the covered view keeps its zoom");
-    assert_eq!(cx.update(|app| docs.read(app).back.len()), 1, "Back keeps its history under the original");
+    assert_eq!(
+        cx.update(|app| docs.read(app).back.len()),
+        1,
+        "Back keeps its history under the original"
+    );
     // Off the original, zoom reaches the view again.
     cx.update(|app| review.update(app, |review, cx| review.show_as("markup", cx)));
-    assert!(cx.update(|app| docs.read(app).menu_now(app).2), "Back returns with the tab");
-    cx.update(|app| docs.update(app, |docs, cx| docs.zoom(ely_gpui_component::shell::ZoomStep::In, cx)));
+    assert!(
+        cx.update(|app| docs.read(app).menu_now(app).2),
+        "Back returns with the tab"
+    );
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.zoom(ely_gpui_component::shell::ZoomStep::In, cx)
+        })
+    });
     assert!(zoom(&mut cx) > before, "zoom acts on the editable view");
 }
 
@@ -123,7 +217,9 @@ fn changes_only_pairs_a_replacement_with_its_paragraph() {
     cx.update(ely_gpui_component::init_for_tests);
     blank(&mut cx, &docs);
     type_into(&mut cx, &docs, "Price 5");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_track(&TrackChanges, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_track(&TrackChanges, window, cx)
+    });
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab().expect("a tab");
         tab.view.read(app).state(".uno:TrackChanges") == Some("true")
@@ -133,7 +229,12 @@ fn changes_only_pairs_a_replacement_with_its_paragraph() {
     cx.update(|app| {
         let docs = docs.read(app);
         let doc = docs.active_tab().expect("a tab").doc.clone();
-        docs.core.worker.lock().expect("the worker lock").post_key(&doc, 0, 1283).expect("backspace posts");
+        docs.core
+            .worker
+            .lock()
+            .expect("the worker lock")
+            .post_key(&doc, 0, 1283)
+            .expect("backspace posts");
     });
     settle(&cx, |app| review.read(app).changes.len() == 1);
     type_into(&mut cx, &docs, "10");
@@ -143,16 +244,32 @@ fn changes_only_pairs_a_replacement_with_its_paragraph() {
         let review = review.read(app);
         let rows: Vec<Option<(String, String)>> = only::rows(&review.changes)
             .iter()
-            .map(|row| row.replaced().map(|(old, new)| (old.to_string(), new.to_string())))
+            .map(|row| {
+                row.replaced()
+                    .map(|(old, new)| (old.to_string(), new.to_string()))
+            })
             .collect();
         (rows, review.changes[0].paragraph.clone())
     });
-    assert_eq!(rows, [Some(("5".to_string(), "10".to_string()))], "one row, old to new");
-    assert!(paragraph.is_some_and(|text| only::context(&text).starts_with("Price")), "the paragraph's start");
-    assert!(cx.update(|app| review.read(app).only), "the list shows changes only");
+    assert_eq!(
+        rows,
+        [Some(("5".to_string(), "10".to_string()))],
+        "one row, old to new"
+    );
+    assert!(
+        paragraph.is_some_and(|text| only::context(&text).starts_with("Price")),
+        "the paragraph's start"
+    );
+    assert!(
+        cx.update(|app| review.read(app).only),
+        "the list shows changes only"
+    );
     let shows = cx.update(|app| {
         let tab = docs.read(app).active_tab().expect("a tab");
-        tab.view.read(app).state(".uno:ShowTrackedChanges").map(str::to_owned)
+        tab.view
+            .read(app)
+            .state(".uno:ShowTrackedChanges")
+            .map(str::to_owned)
     });
     assert_eq!(shows.as_deref(), Some("true"), "the page keeps its markup");
 }
@@ -169,12 +286,16 @@ fn the_markup_switch_strikes_deletions_in_place_or_takes_them_out() {
     blank(&mut cx, &docs);
     type_into(&mut cx, &docs, "Start words");
     let review = panel(&mut cx, &docs);
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_track(&TrackChanges, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_track(&TrackChanges, window, cx)
+    });
     let (view, doc) = cx.update(|app| {
         let tab = docs.read(app).active_tab().expect("a tab");
         (tab.view.clone(), tab.doc.clone())
     });
-    settle(&cx, |app| view.read(app).state(".uno:TrackChanges") == Some("true"));
+    settle(&cx, |app| {
+        view.read(app).state(".uno:TrackChanges") == Some("true")
+    });
     cx.update(|app| {
         let worker = docs.read(app).core.worker.clone();
         let mut worker = worker.lock().expect("the worker lock");
@@ -183,20 +304,47 @@ fn the_markup_switch_strikes_deletions_in_place_or_takes_them_out() {
         }
     });
     settle(&cx, |app| review.read(app).changes.len() == 1);
-    let hide = |view: &Entity<LokView>, app: &gpui::App| view.read(app).state(".uno:HideTrackedDeletions").map(str::to_owned);
+    let hide = |view: &Entity<LokView>, app: &gpui::App| {
+        view.read(app)
+            .state(".uno:HideTrackedDeletions")
+            .map(str::to_owned)
+    };
     settle(&cx, |app| hide(&view, app).as_deref() == Some("true"));
-    assert_eq!(cx.update(|app| review.read(app).showing(app)), "markup", "deletions out, still Markup");
+    assert_eq!(
+        cx.update(|app| review.read(app).showing(app)),
+        "markup",
+        "deletions out, still Markup"
+    );
     cx.update(|app| review.update(app, |review, cx| review.strike_inline(true, cx)));
     settle(&cx, |app| hide(&view, app).as_deref() == Some("false"));
     let struck = ely_ui::settings::switches::STRUCK;
-    assert!(cx.update(|app| ely_ui::settings::switches::on(struck, app)), "the choice is kept");
+    assert!(
+        cx.update(|app| ely_ui::settings::switches::on(struck, app)),
+        "the choice is kept"
+    );
     // A document opened later follows the choice.
     blank(&mut cx, &docs);
     let later = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
     settle(&cx, |app| hide(&later, app).as_deref() == Some("false"));
-    let followed = cx.update(|app| review.read(app).shown.as_ref().expect("a shown tab").view.clone());
+    let followed = cx.update(|app| {
+        review
+            .read(app)
+            .shown
+            .as_ref()
+            .expect("a shown tab")
+            .view
+            .clone()
+    });
     cx.update(|app| review.update(app, |review, cx| review.strike_inline(false, cx)));
     settle(&cx, |app| hide(&followed, app).as_deref() == Some("true"));
-    assert_eq!(cx.update(|app| review.read(app).changes.len()), 1, "the deletion stays listed");
-    assert_eq!(body(&mut cx, &docs, &doc), ["Start"], "the words are deleted, tracked");
+    assert_eq!(
+        cx.update(|app| review.read(app).changes.len()),
+        1,
+        "the deletion stays listed"
+    );
+    assert_eq!(
+        body(&mut cx, &docs, &doc),
+        ["Start"],
+        "the words are deleted, tracked"
+    );
 }

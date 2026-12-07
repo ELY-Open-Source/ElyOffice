@@ -10,7 +10,11 @@ fn every_preset_builds_through_the_omarchy_mapping() {
         for mode in [Mode::Light, Mode::Dark] {
             // The mapping refuses any color that misses its contrast.
             let built = palette(preset, mode);
-            assert_eq!(built.is_some(), preset != ThemePreset::Default, "{name} {mode:?}");
+            assert_eq!(
+                built.is_some(),
+                preset != ThemePreset::Default,
+                "{name} {mode:?}"
+            );
         }
     }
 }
@@ -19,9 +23,15 @@ fn every_preset_builds_through_the_omarchy_mapping() {
 fn no_dark_ground_is_darker_than_ely_s() {
     let ely: Hsla = rgb(0x252525).into();
     let black: Hsla = rgb(0x000000).into();
-    for (preset, name) in ThemePreset::ALL.into_iter().filter(|(preset, _)| *preset != ThemePreset::Default) {
+    for (preset, name) in ThemePreset::ALL
+        .into_iter()
+        .filter(|(preset, _)| *preset != ThemePreset::Default)
+    {
         let bg = palette(preset, Mode::Dark).expect("a preset").bg;
         // Further from black reads lighter; no slack.
-        assert!(contrast(bg, black) >= contrast(ely, black), "{name}: {bg:?} is darker than #252525");
+        assert!(
+            contrast(bg, black) >= contrast(ely, black),
+            "{name}: {bg:?} is darker than #252525"
+        );
     }
 }

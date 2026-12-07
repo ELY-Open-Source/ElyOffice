@@ -12,8 +12,8 @@ use ely_gpui_component::{
     theme::{ActiveTheme as _, ControlSize},
 };
 use gpui::{
-    AnyElement, Axis, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    Role, SharedString, StatefulInteractiveElement as _, Styled as _, div,
+    AnyElement, Axis, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, div,
     prelude::FluentBuilder as _,
 };
 
@@ -311,7 +311,12 @@ impl Tree {
                             .p_2()
                             .child(List::new().children(files)),
                     )
-                    .pane(div().debug_selector(|| "tree-touched-shown".into()).size_full().child(shown)),
+                    .pane(
+                        div()
+                            .debug_selector(|| "tree-touched-shown".into())
+                            .size_full()
+                            .child(shown),
+                    ),
             )
             .into_any_element()
     }

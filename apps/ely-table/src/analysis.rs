@@ -109,7 +109,9 @@ impl Book {
                 (_, Ok(_)) => book.data_of(
                     id,
                     true,
-                    move |book, picked, (read, _), window, cx| book.new_dialog(id, asked, picked, read, window, cx),
+                    move |book, picked, (read, _), window, cx| {
+                        book.new_dialog(id, asked, picked, read, window, cx)
+                    },
                     cx,
                 ),
             },
@@ -193,7 +195,11 @@ impl Book {
         else {
             return;
         };
-        let raw_dest = if editing { String::new() } else { dest.read(cx).text().trim().to_string() };
+        let raw_dest = if editing {
+            String::new()
+        } else {
+            dest.read(cx).text().trim().to_string()
+        };
         let dest = if raw_dest.is_empty() || raw_dest.contains('!') {
             raw_dest
         } else {
@@ -215,7 +221,9 @@ impl Book {
                     return Ok(Made::Changed);
                 }
                 // The kernel refuses this too (0211).
-                if !dest.is_empty() && sheet::pivot_at(&worker.values(doc, &sheet::pivot_at_query(&dest))?)? {
+                if !dest.is_empty()
+                    && sheet::pivot_at(&worker.values(doc, &sheet::pivot_at_query(&dest))?)?
+                {
                     return Ok(Made::Taken);
                 }
                 worker.run_all(&now.0, &[("pivot.make", &[json.as_str()])])?;
@@ -265,14 +273,24 @@ impl Book {
         let range = fields.range.read(cx).text().trim().to_string();
         match chart {
             Some(chart) => {
-                let values = vec![chart.name, range, chart.col_headers.to_string(), chart.row_headers.to_string(), look];
+                let values = vec![
+                    chart.name,
+                    range,
+                    chart.col_headers.to_string(),
+                    chart.row_headers.to_string(),
+                    look,
+                ];
                 self.run_read(tab, read, vec![("chart.change", values)], cx)
             }
-            None => self.run_read(tab, read, vec![("chart.insert", vec![range, "false".into(), look])], cx),
+            None => self.run_read(
+                tab,
+                read,
+                vec![("chart.insert", vec![range, "false".into(), look])],
+                cx,
+            ),
         }
     }
 }
-
 
 /// What a pivot request found when it ran.
 #[derive(PartialEq)]

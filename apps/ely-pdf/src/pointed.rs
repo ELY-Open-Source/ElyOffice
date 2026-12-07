@@ -15,7 +15,12 @@ impl PdfView {
     pub fn point_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let hit = self.page_at(at).and_then(|(page, point)| {
             let marks = self.notes.get(&page)?;
-            let annot = marks.annots.iter().rev().find(|a| a.kind == "Highlight" && a.quads.iter().any(|line| ely_pdf_engine::in_quad(line, point)))?;
+            let annot = marks.annots.iter().rev().find(|a| {
+                a.kind == "Highlight"
+                    && a.quads
+                        .iter()
+                        .any(|line| ely_pdf_engine::in_quad(line, point))
+            })?;
             Some((page, annot.id))
         });
         let Some((page, id)) = hit else {
@@ -23,7 +28,12 @@ impl PdfView {
             return cx.notify();
         };
         log::info!("pdf: a menu on highlight {id} of page {page}");
-        self.offer = Some(Offer::new(self.offer.as_ref(), 0, (page, id, self.version), at));
+        self.offer = Some(Offer::new(
+            self.offer.as_ref(),
+            0,
+            (page, id, self.version),
+            at,
+        ));
         cx.notify();
     }
 
@@ -32,11 +42,13 @@ impl PdfView {
         let offer = self.offer.as_ref()?;
         let pointed = offer.what;
         let this = cx.entity().downgrade();
-        let delete = MenuItem::new(Viewer::text(cx, "pdf.annot.delete_highlight", &[])).on_click(move |_, cx| {
-            if let Err(error) = this.update(cx, |view, cx| view.delete_pointed(pointed, cx)) {
-                log::warn!("pdf: a highlight menu without its view: {error}");
-            }
-        });
+        let delete = MenuItem::new(Viewer::text(cx, "pdf.annot.delete_highlight", &[])).on_click(
+            move |_, cx| {
+                if let Err(error) = this.update(cx, |view, cx| view.delete_pointed(pointed, cx)) {
+                    log::warn!("pdf: a highlight menu without its view: {error}");
+                }
+            },
+        );
         Some(offer.host("pdf-annot-menu", Menu::new().item(delete)))
     }
 
@@ -47,6 +59,10 @@ impl PdfView {
             let text = Viewer::text(cx, "pdf.object.changed", &[]);
             return cx.emit(Failed(text.to_string()));
         }
-        self.edit("pdf.doing.delete_annot", move |w, doc| w.delete_annot(doc, page, id), cx);
+        self.edit(
+            "pdf.doing.delete_annot",
+            move |w, doc| w.delete_annot(doc, page, id),
+            cx,
+        );
     }
 }

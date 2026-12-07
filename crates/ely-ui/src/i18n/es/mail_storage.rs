@@ -16,7 +16,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "{size}. Al limpiar se libera el correo que un servidor aún conserva; se vuelve a descargar al sincronizar o al abrirlo. Las carpetas sin conexión, POP3 y el correo importado se conservan.",
     ),
     ("mail.storage.forget", "Limpiar…"),
-    ("mail.storage.forget_title", "¿Limpiar el correo descargado?"),
+    (
+        "mail.storage.forget_title",
+        "¿Limpiar el correo descargado?",
+    ),
     (
         "mail.storage.forget_message",
         "Los cuerpos y archivos del correo de servidores IMAP se eliminan de este equipo; los encabezados se conservan. El correo reciente se vuelve a descargar en la próxima sincronización, y el más antiguo, al abrirlo.",
@@ -24,7 +27,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.storage.forget_go", "Limpiar"),
     ("mail.storage.forgot", "{n} mensajes liberados"),
     ("mail.storage.forgot.one", "1 mensaje liberado"),
-    ("mail.storage.unforgotten", "No se limpió el correo: {error}"),
+    (
+        "mail.storage.unforgotten",
+        "No se limpió el correo: {error}",
+    ),
     ("mail.storage.cap", "Límite del correo descargado"),
     ("mail.storage.cap_none", "Sin límite"),
     (
@@ -35,7 +41,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "mail.storage.cap_unread",
         "No se puede leer el límite guardado, así que no se aplica ninguno: {error}",
     ),
-    ("mail.storage.cap_unsaved", "No se guardó el límite: {error}"),
+    (
+        "mail.storage.cap_unsaved",
+        "No se guardó el límite: {error}",
+    ),
     (
         "mail.storage.untrimmed",
         "Las descargas no se recortaron hasta el límite: {error}",

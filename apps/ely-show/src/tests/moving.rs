@@ -50,7 +50,8 @@ fn wait(cx: &mut TestAppContext, done: impl Fn(&gpui::App) -> bool) {
         if cx.update(|app| done(app)) {
             return;
         }
-        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(20));
     }
     panic!("the windows never showed it");
 }
@@ -61,7 +62,11 @@ fn opened(cx: &mut TestAppContext, deck: &Entity<Deck>) -> u64 {
     deck.update(cx, |deck, cx| deck.new_blank(cx));
     wait(cx, |app| deck.read(app).core.tabs.len() > before);
     let id = cx.update(|app| deck.read(app).core.tabs.last().expect("a tab").id);
-    wait(cx, |app| deck.read(app).tab(id).is_some_and(|tab| !tab.extra.thumbs.is_empty() && !tab.extra.painting));
+    wait(cx, |app| {
+        deck.read(app)
+            .tab(id)
+            .is_some_and(|tab| !tab.extra.thumbs.is_empty() && !tab.extra.painting)
+    });
     id
 }
 
@@ -75,11 +80,17 @@ fn a_deck_moves_with_its_pictures_and_history() {
     opened(&mut cx, &deck);
     let id = opened(&mut cx, &deck);
     deck.update(&mut cx, |deck, cx| deck.run_active("slide.insert", &[], cx));
-    wait(&mut cx, |app| deck.read(app).tab(id).is_some_and(|tab| tab.extra.thumbs.len() == 2 && !tab.extra.painting));
+    wait(&mut cx, |app| {
+        deck.read(app)
+            .tab(id)
+            .is_some_and(|tab| tab.extra.thumbs.len() == 2 && !tab.extra.painting)
+    });
     let doc = cx.update(|app| deck.read(app).tab(id).expect("the tab").doc.clone());
     cx.update(|app| ely_office::moving::to_new_window(deck.clone(), id, app));
     wait(&mut cx, |app| deck.read(app).tab(id).is_none());
-    let other = cx.update(|app| crate::window::front(None, app)).expect("a front window");
+    let other = cx
+        .update(|app| crate::window::front(None, app))
+        .expect("a front window");
     assert_ne!(other, deck, "a new window is in front");
     cx.update(|app| {
         let tab = other.read(app).tab(id).expect("the moved tab");
@@ -88,8 +99,15 @@ fn a_deck_moves_with_its_pictures_and_history() {
         assert_eq!(other.read(app).core.tabs.len(), 1, "no blank added");
     });
     other.update(&mut cx, |other, cx| other.run_active("edit.undo", &[], cx));
-    wait(&mut cx, |app| other.read(app).tab(id).is_some_and(|tab| tab.extra.thumbs.len() == 1));
-    let last = cx.update(|app| deck.read(app).core.active()).expect("the other tab");
+    wait(&mut cx, |app| {
+        other
+            .read(app)
+            .tab(id)
+            .is_some_and(|tab| tab.extra.thumbs.len() == 1)
+    });
+    let last = cx
+        .update(|app| deck.read(app).core.active())
+        .expect("the other tab");
     cx.update(|app| ely_office::moving::to_new_window(deck.clone(), last, app));
     wait(&mut cx, |app| !app.windows().contains(&home));
 }
@@ -111,8 +129,17 @@ fn a_deck_being_shown_or_asked_about_stays() {
     assert_eq!(stays, Some("office.move.dialog"), "a show starts from it");
     let stays = deck.update(&mut cx, |deck, cx| {
         let read = deck.tab(id).expect("the tab").doc.clone();
-        let seen = crate::dialog::Seen { read, part: 0, marked: None };
-        deck.dialog = Some(crate::dialog::Dialog::Table { tab: id, seen, columns: 2, rows: 2 });
+        let seen = crate::dialog::Seen {
+            read,
+            part: 0,
+            marked: None,
+        };
+        deck.dialog = Some(crate::dialog::Dialog::Table {
+            tab: id,
+            seen,
+            columns: 2,
+            rows: 2,
+        });
         deck.move_out(id, cx).err()
     });
     assert_eq!(stays, Some("office.move.dialog"), "its table is asked");
@@ -133,17 +160,26 @@ fn a_read_and_picture_in_flight_follow_their_deck() {
             deck.repaint_all(id, cx);
             deck.force_reread(id, cx);
             let extra = &deck.tab(id).expect("the tab").extra;
-            assert!(extra.painting && extra.reading, "a picture and a read are asked");
+            assert!(
+                extra.painting && extra.reading,
+                "a picture and a read are asked"
+            );
         });
         ely_office::moving::to_new_window(deck.clone(), id, app);
     });
     wait(&mut cx, |app| deck.read(app).tab(id).is_none());
-    let other = cx.update(|app| crate::window::front(None, app)).expect("a front window");
+    let other = cx
+        .update(|app| crate::window::front(None, app))
+        .expect("a front window");
     assert_ne!(other, deck, "a new window is in front");
     // Both land in the new window, which pictures the slide.
     wait(&mut cx, |app| {
         other.read(app).tab(id).is_some_and(|tab| {
-            !tab.extra.painting && !tab.extra.reading && tab.extra.read.is_some() && !tab.extra.thumbs.is_empty() && tab.extra.stale.is_empty()
+            !tab.extra.painting
+                && !tab.extra.reading
+                && tab.extra.read.is_some()
+                && !tab.extra.thumbs.is_empty()
+                && tab.extra.stale.is_empty()
         })
     });
 }
@@ -152,7 +188,9 @@ fn a_read_and_picture_in_flight_follow_their_deck() {
 fn f5_right_after_launch_plays_on_the_saved_screen_not_a_default_one() {
     use gpui::DisplayId;
 
-    let _disk = crate::slideshow::screen::DISK.lock().expect("the saved screen");
+    let _disk = crate::slideshow::screen::DISK
+        .lock()
+        .expect("the saved screen");
     ely_platform::test_root();
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
@@ -170,6 +208,10 @@ fn f5_right_after_launch_plays_on_the_saved_screen_not_a_default_one() {
     wait(&mut cx, |app| deck.read(app).show.is_some());
     let show = cx.update(|app| deck.read(app).show.clone().expect("playing"));
     let shown = cx.update(|app| show.read(app).windows[0]);
-    let on = cx.update(|app| app.update_window(shown, |_, window, app| window.display(app).map(|display| display.id())));
+    let on = cx.update(|app| {
+        app.update_window(shown, |_, window, app| {
+            window.display(app).map(|display| display.id())
+        })
+    });
     assert_eq!(on.expect("the show window"), Some(saved));
 }

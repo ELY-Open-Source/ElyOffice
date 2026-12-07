@@ -33,7 +33,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.force.open", "Forzar empuje…"),
     ("tree.force.title", "¿Forzar el empuje?"),
     ("tree.force.go", "Forzar empuje"),
-    ("tree.force.unready", "Un empuje forzado necesita un upstream"),
+    (
+        "tree.force.unready",
+        "Un empuje forzado necesita un upstream",
+    ),
     (
         "tree.force.message",
         "{branch} va a {target} en {remote}; se rechaza si el remoto ha cambiado desde la última extracción.\n\n{lost}",
@@ -75,7 +78,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.remote.save", "Guardar"),
     ("tree.remote.change", "Cambiar…"),
     ("tree.remote.delete", "Quitar…"),
-    ("tree.remote.empty", "Un remoto necesita un nombre y una URL"),
+    (
+        "tree.remote.empty",
+        "Un remoto necesita un nombre y una URL",
+    ),
     ("tree.remote.remove.title", "¿Quitar el remoto {name}?"),
     (
         "tree.remote.remove.message",
@@ -126,10 +132,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("tree.upstream.set", "Configurar upstream…"),
     ("tree.upstream.unset", "Quitar upstream"),
-    (
-        "tree.upstream.title",
-        "¿Qué rama remota rastrea {branch}?",
-    ),
+    ("tree.upstream.title", "¿Qué rama remota rastrea {branch}?"),
     (
         "tree.upstream.none",
         "No hay ramas remotas; extraiga primero",
@@ -157,10 +160,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.clean.open", "Limpiar archivos sin seguimiento…"),
     ("tree.clean.title", "Limpiar archivos sin seguimiento"),
     ("tree.clean.ignored", "Incluir archivos ignorados"),
-    (
-        "tree.clean.reading",
-        "Preguntando a Git qué eliminaría…",
-    ),
+    ("tree.clean.reading", "Preguntando a Git qué eliminaría…"),
     ("tree.clean.nothing", "No hay nada que eliminar."),
     ("tree.clean.go", "Eliminar {n}"),
     ("tree.locked.title", "Otro Git está trabajando"),

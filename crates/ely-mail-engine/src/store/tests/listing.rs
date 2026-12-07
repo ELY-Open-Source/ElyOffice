@@ -183,19 +183,50 @@ fn unread_counts_by_mailbox() {
 #[test]
 fn arrived_is_unread_inbox_mail_stored_past_the_mark() {
     let (_dir, mut store, [ann, archive, bob]) = two_accounts();
-    put(&mut store, ann, 1, &[], &mail("before", Some("Tue, 2 Jan 2024 10:00:00 +0000"), false));
+    put(
+        &mut store,
+        ann,
+        1,
+        &[],
+        &mail("before", Some("Tue, 2 Jan 2024 10:00:00 +0000"), false),
+    );
     let mark = store.newest().unwrap();
     let recent = "Tue, 2 Jan 2024 10:00:00 +0000";
     put(&mut store, ann, 2, &[], &mail("new", Some(recent), false));
-    put(&mut store, ann, 3, &["\\Seen"], &mail("read", Some(recent), false));
-    put(&mut store, ann, 4, &[], &mail("old date", Some("Mon, 1 Jan 2024 10:00:00 +0000"), false));
+    put(
+        &mut store,
+        ann,
+        3,
+        &["\\Seen"],
+        &mail("read", Some(recent), false),
+    );
+    put(
+        &mut store,
+        ann,
+        4,
+        &[],
+        &mail("old date", Some("Mon, 1 Jan 2024 10:00:00 +0000"), false),
+    );
     put(&mut store, ann, 5, &[], &mail("undated", None, false));
-    put(&mut store, archive, 1, &[], &mail("archived", Some(recent), false));
+    put(
+        &mut store,
+        archive,
+        1,
+        &[],
+        &mail("archived", Some(recent), false),
+    );
     put(&mut store, bob, 1, &[], &mail("bob's", Some(recent), false));
     let ann_account = store.accounts().unwrap()[0].0;
     let arrived = store.arrived(ann_account, mark).unwrap();
-    let subjects: Vec<_> = arrived.into_iter().map(|each| each.subject.unwrap()).collect();
-    assert_eq!(subjects, ["new", "old date", "undated"], "its own date does not decide");
+    let subjects: Vec<_> = arrived
+        .into_iter()
+        .map(|each| each.subject.unwrap())
+        .collect();
+    assert_eq!(
+        subjects,
+        ["new", "old date", "undated"],
+        "its own date does not decide"
+    );
     assert!(store.newest().unwrap().0 > mark.0);
 }
 
@@ -206,15 +237,37 @@ fn a_held_message_stays_though_it_no_longer_fits_the_filter() {
     put(&mut store, ann, 1, &[], &mail("opened", date, false));
     put(&mut store, ann, 2, &[], &mail("waiting", date, false));
     put(&mut store, archive, 3, &[], &mail("elsewhere", date, false));
-    let unread = Filter { unread: true, ..Filter::default() };
-    let all = store.list(Scope::Mailbox(ann), Filter::default(), &[]).unwrap();
-    let opened = all.iter().find(|s| s.subject.as_deref() == Some("opened")).unwrap().id;
-    let elsewhere = store.list(Scope::Mailbox(archive), Filter::default(), &[]).unwrap()[0].id;
+    let unread = Filter {
+        unread: true,
+        ..Filter::default()
+    };
+    let all = store
+        .list(Scope::Mailbox(ann), Filter::default(), &[])
+        .unwrap();
+    let opened = all
+        .iter()
+        .find(|s| s.subject.as_deref() == Some("opened"))
+        .unwrap()
+        .id;
+    let elsewhere = store
+        .list(Scope::Mailbox(archive), Filter::default(), &[])
+        .unwrap()[0]
+        .id;
     store.change(&[opened], Change::Seen(true)).unwrap();
     let held = [opened, elsewhere];
     let listed = store.list(Scope::Mailbox(ann), unread, &held).unwrap();
-    let names: Vec<_> = listed.iter().map(|s| (s.subject.clone().unwrap(), s.seen)).collect();
+    let names: Vec<_> = listed
+        .iter()
+        .map(|s| (s.subject.clone().unwrap(), s.seen))
+        .collect();
     let expected = [("waiting".to_owned(), false), ("opened".to_owned(), true)];
-    assert_eq!(names, expected, "the read one stays; the other folder's does not come in");
-    assert_eq!(subjects(&store, Scope::Mailbox(ann), unread), ["waiting"], "without the hold it goes");
+    assert_eq!(
+        names, expected,
+        "the read one stays; the other folder's does not come in"
+    );
+    assert_eq!(
+        subjects(&store, Scope::Mailbox(ann), unread),
+        ["waiting"],
+        "without the hold it goes"
+    );
 }

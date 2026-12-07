@@ -21,17 +21,36 @@ impl Deck {
             |_, _| Ok(()),
             |deck, (tab, seen), (), _, cx| {
                 // Refused while another dialog is open; it says so.
-                let _ = deck.open_dialog(Dialog::Table { tab, seen, columns: 3, rows: 3 }, cx);
+                let _ = deck.open_dialog(
+                    Dialog::Table {
+                        tab,
+                        seen,
+                        columns: 3,
+                        rows: 3,
+                    },
+                    cx,
+                );
             },
             cx,
         );
     }
 
     pub(crate) fn table_asked(&mut self, cx: &mut Context<Self>) {
-        let Some(Dialog::Table { tab, seen, columns, rows }) = self.dialog.take() else {
+        let Some(Dialog::Table {
+            tab,
+            seen,
+            columns,
+            rows,
+        }) = self.dialog.take()
+        else {
             return;
         };
-        self.run_on_seen((tab, seen), "table.insert", vec![columns.to_string(), rows.to_string()], cx);
+        self.run_on_seen(
+            (tab, seen),
+            "table.insert",
+            vec![columns.to_string(), rows.to_string()],
+            cx,
+        );
         cx.notify();
     }
 

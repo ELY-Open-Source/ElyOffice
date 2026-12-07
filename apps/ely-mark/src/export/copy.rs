@@ -118,7 +118,11 @@ fn witness(cx: &mut Context<Desk>) -> (Option<ClipboardItem>, Result<Option<Stri
 }
 
 /// The copy as `kind`, converted off the window thread.
-pub(super) fn convert(kind: As, markdown: String, beside: Option<PathBuf>) -> std::io::Result<Copied> {
+pub(super) fn convert(
+    kind: As,
+    markdown: String,
+    beside: Option<PathBuf>,
+) -> std::io::Result<Copied> {
     let beside = beside.as_deref();
     match kind {
         As::Rich => output::body(&markdown, beside, &Pictures::Inline).map(|mut page| {

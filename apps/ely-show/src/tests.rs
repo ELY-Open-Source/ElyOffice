@@ -1,20 +1,18 @@
-use std::{
-    path::Path,
-    sync::Arc,
-};
+use std::{path::Path, sync::Arc};
 
 use ely_office::prelude::*;
 use gpui::{AppContext as _, Entity, TestAppContext};
 
 use crate::deck::Deck;
 
-mod master;
+mod carry;
 mod focus;
 mod follow;
 mod follow_hidden;
-mod carry;
 mod history;
+mod keep;
 mod link;
+mod master;
 mod menu;
 mod motion;
 mod moving;
@@ -22,24 +20,23 @@ mod notes;
 pub(crate) mod objects;
 mod output;
 pub(crate) mod play;
-mod present;
-mod queued;
-mod shown_part;
-mod size;
 mod play_more;
 mod play_time;
+mod present;
+mod queued;
 mod remote;
-mod remote_slides;
 mod remote_image;
+mod remote_slides;
 mod remote_text;
 mod review;
 mod score;
-mod timer;
-mod keep;
 mod sections;
 mod seen;
+mod shown_part;
+mod size;
 mod slides;
 mod strip;
+mod timer;
 mod turn;
 // Atlas pictures; macOS draws surfaces on its main thread.
 #[cfg(not(target_os = "macos"))]
@@ -69,7 +66,9 @@ pub(super) fn deck(cx: &mut TestAppContext, dir: &Path) -> Option<Entity<Deck>> 
                 let core = ely_office::Core::new(worker, stop, work, cx);
                 Deck::new(core, cx)
             });
-            deck.update(app, |deck, _| deck.core.window = Some(window.window_handle()));
+            deck.update(app, |deck, _| {
+                deck.core.window = Some(window.window_handle())
+            });
             ely_ui::tray::testing::opened(ely_platform::AppId::Show, window.window_handle(), app);
             deck
         })
@@ -287,8 +286,12 @@ fn undoing_a_resize_repaints_every_slide() {
     });
     settle(&cx, |app| counts(app, &deck) == (2, 2));
     // Width then height, before either reads back.
-    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Width(25_400), cx));
-    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Height(19_050), cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.resize(crate::design::Side::Width(25_400), cx)
+    });
+    update(&mut cx, &deck, |deck, cx| {
+        deck.resize(crate::design::Side::Height(19_050), cx)
+    });
     settle(&cx, |app| {
         deck.read(app).active_tab().is_some_and(|tab| {
             let (w, h) = crate::design::mm100(tab.extra.size);

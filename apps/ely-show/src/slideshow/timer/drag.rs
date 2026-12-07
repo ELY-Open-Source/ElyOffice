@@ -23,7 +23,10 @@ pub struct Drag {
 impl Drag {
     /// A drag of the clock on slide `slide`.
     pub fn on(slide: u64) -> Self {
-        Drag { slide, ..Drag::default() }
+        Drag {
+            slide,
+            ..Drag::default()
+        }
     }
 
     /// The drag starts, the pointer `offset` into the clock.
@@ -66,11 +69,17 @@ mod tests {
     fn a_dragged_clock_follows_its_grip_and_stays_on_the_slide() {
         let drag = Drag::on(7);
         assert_eq!(drag.slide, 7, "a drag keeps its slide");
-        drag.drawn.set(Bounds::new(point(px(0.0), px(0.0)), size(px(200.0), px(100.0))));
+        drag.drawn.set(Bounds::new(
+            point(px(0.0), px(0.0)),
+            size(px(200.0), px(100.0)),
+        ));
         drag.hold(point(px(150.0), px(50.0)));
         let slide = Bounds::new(point(px(10.0), px(20.0)), size(px(1000.0), px(500.0)));
         assert_eq!(drag.middle(point(px(560.0), px(270.0)), slide), (0.5, 0.5));
         let (x, y) = drag.middle(point(px(-900.0), px(9000.0)), slide);
-        assert!((x - 0.115).abs() < 1e-4 && (y - 0.9).abs() < 1e-4, "{x} {y}");
+        assert!(
+            (x - 0.115).abs() < 1e-4 && (y - 0.9).abs() < 1e-4,
+            "{x} {y}"
+        );
     }
 }

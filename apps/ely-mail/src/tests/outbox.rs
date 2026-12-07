@@ -2,8 +2,8 @@
 
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
-    AccountId, Error, Extension, Filed, Filing, Going, Landing, Letter, OutboxId, Protocol, Queued, Reason,
-    Store, Unsent, compose::attachment,
+    AccountId, Error, Extension, Filed, Filing, Going, Landing, Letter, OutboxId, Protocol, Queued,
+    Reason, Store, Unsent, compose::attachment,
 };
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
@@ -241,7 +241,9 @@ fn sends_and_copies_end_in_the_right_state() {
         landing(Ok(Err(slow)), true).0,
         Landing::Waiting(_)
     ));
-    let lost = Error::Unsure(Box::new(Error::Closed(ely_mail_engine::Stage::WaitingToAccept)));
+    let lost = Error::Unsure(Box::new(Error::Closed(
+        ely_mail_engine::Stage::WaitingToAccept,
+    )));
     assert!(matches!(landing(Ok(Err(lost)), true).0, Landing::Unsure(_)));
     let refused = Error::Server("550 no".into());
     assert!(matches!(
@@ -258,21 +260,54 @@ fn sends_and_copies_end_in_the_right_state() {
     assert!(matches!(filed(Ok(Ok(()))), Filed::Done));
     let offline = Error::Connect(std::io::ErrorKind::ConnectionRefused.into());
     assert!(matches!(filed(Ok(Err(offline))), Filed::Later(_)));
-    let busy = || Error::Proxy(ely_mail_engine::ProxyFault::Refused { said: "HTTP/1.1 503".into(), again: true });
-    assert!(matches!(landing(Ok(Err(busy())), true).0, Landing::Waiting(_)));
+    let busy = || {
+        Error::Proxy(ely_mail_engine::ProxyFault::Refused {
+            said: "HTTP/1.1 503".into(),
+            again: true,
+        })
+    };
+    assert!(matches!(
+        landing(Ok(Err(busy())), true).0,
+        Landing::Waiting(_)
+    ));
     assert!(matches!(filed(Ok(Err(busy()))), Filed::Later(_)));
-    let denied = Error::Proxy(ely_mail_engine::ProxyFault::Refused { said: "HTTP/1.1 407".into(), again: false });
-    assert!(matches!(landing(Ok(Err(denied)), true).0, Landing::Failed(_)));
+    let denied = Error::Proxy(ely_mail_engine::ProxyFault::Refused {
+        said: "HTTP/1.1 407".into(),
+        again: false,
+    });
+    assert!(matches!(
+        landing(Ok(Err(denied)), true).0,
+        Landing::Failed(_)
+    ));
     use ely_mail_engine::Token;
-    for token in [Token::Unreachable("offline".into()), Token::Busy(503), Token::Busy(429)] {
-        assert!(matches!(landing(Ok(Err(Error::Token(token.clone()))), true).0, Landing::Waiting(_)), "{token}");
-        assert!(matches!(filed(Ok(Err(Error::Token(token.clone())))), Filed::Later(_)), "{token}");
+    for token in [
+        Token::Unreachable("offline".into()),
+        Token::Busy(503),
+        Token::Busy(429),
+    ] {
+        assert!(
+            matches!(
+                landing(Ok(Err(Error::Token(token.clone()))), true).0,
+                Landing::Waiting(_)
+            ),
+            "{token}"
+        );
+        assert!(
+            matches!(filed(Ok(Err(Error::Token(token.clone())))), Filed::Later(_)),
+            "{token}"
+        );
     }
-    assert!(matches!(landing(Ok(Err(Error::Token(Token::Status(400)))), true).0, Landing::Failed(_)));
+    assert!(matches!(
+        landing(Ok(Err(Error::Token(Token::Status(400)))), true).0,
+        Landing::Failed(_)
+    ));
     let full = Error::Server("NO [OVERQUOTA]".into());
     assert!(matches!(filed(Ok(Err(full))), Filed::Failed(_)));
     let broke = filed(Err("panicked".into()));
-    assert!(matches!(broke, Filed::Failed(Reason::Internal(_))), "the copy, not the send, broke");
+    assert!(
+        matches!(broke, Filed::Failed(Reason::Internal(_))),
+        "the copy, not the send, broke"
+    );
 }
 
 #[test]
@@ -353,7 +388,10 @@ x"
             Reason::Server("refused".into())
         ))
     );
-    assert_eq!(say_filed(&Filed::Later(Reason::Server("refused".into())), true), None);
+    assert_eq!(
+        say_filed(&Filed::Later(Reason::Server("refused".into())), true),
+        None
+    );
 }
 
 #[test]
@@ -369,8 +407,14 @@ fn a_connection_closed_while_sending_waits_and_says_so() {
         let error = crate::add_view::said(&error.expect("a reason"), app);
         (waiting, text(app, key, &[("error", &error)]))
     });
-    assert!(matches!(&waiting, Landing::Waiting(_)), "a close waits for a retry");
+    assert!(
+        matches!(&waiting, Landing::Waiting(_)),
+        "a close waits for a retry"
+    );
     // The reason reads in the reader's language too.
-    assert!(shown.contains("发送时") && !shown.chars().any(|c| c.is_ascii_alphabetic()), "{shown}");
+    assert!(
+        shown.contains("发送时") && !shown.chars().any(|c| c.is_ascii_alphabetic()),
+        "{shown}"
+    );
     assert_eq!(say(&waiting, true), None, "retries keep quiet");
 }

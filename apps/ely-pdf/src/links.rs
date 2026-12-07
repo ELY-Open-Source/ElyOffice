@@ -54,8 +54,14 @@ mod tests {
         assert_eq!(parse("9", 5), None);
         assert_eq!(parse("0", 5), None);
         // Written as the opener gets it.
-        assert_eq!(parse("https://a.b", 5), Some(Target::Web("https://a.b/".into())));
-        assert_eq!(parse("https://a.b/x y", 5), Some(Target::Web("https://a.b/x%20y".into())));
+        assert_eq!(
+            parse("https://a.b", 5),
+            Some(Target::Web("https://a.b/".into()))
+        );
+        assert_eq!(
+            parse("https://a.b/x y", 5),
+            Some(Target::Web("https://a.b/x%20y".into()))
+        );
         assert_eq!(parse("https://a b/", 5), None);
         assert_eq!(parse("javascript:x", 5), None);
         assert_eq!(parse("file:///etc", 5), None);

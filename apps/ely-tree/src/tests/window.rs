@@ -14,7 +14,11 @@ pub(crate) fn settle(cx: &mut VisualTestContext, done: impl Fn(&App) -> bool) {
 }
 
 #[track_caller]
-pub(crate) fn settle_within(cx: &mut VisualTestContext, wait: Duration, done: impl Fn(&App) -> bool) {
+pub(crate) fn settle_within(
+    cx: &mut VisualTestContext,
+    wait: Duration,
+    done: impl Fn(&App) -> bool,
+) {
     let deadline = Instant::now() + wait;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
@@ -43,7 +47,13 @@ pub(crate) fn window<'a>(
         ely_ui::i18n::install_as("en-US", cx);
         // As tool_root does: menus before the window.
         let menus = crate::menu::menus(cx);
-        let menus = ely_ui::commands::menus(ely_platform::AppId::Tree, &ely_ui::commands::OPENING, false, menus, cx);
+        let menus = ely_ui::commands::menus(
+            ely_platform::AppId::Tree,
+            &ely_ui::commands::OPENING,
+            false,
+            menus,
+            cx,
+        );
         cx.set_menus(menus);
     });
     let recent = data.join("recent.json");

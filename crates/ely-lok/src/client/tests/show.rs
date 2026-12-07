@@ -112,7 +112,9 @@ fn the_master_view_lists_its_masters() {
     }
     let (_dir, mut worker, doc) = open_deck();
     worker.run(&doc, "slide.hide", &[]).expect("hides One");
-    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    worker
+        .run(&doc, "master.edit", &[])
+        .expect("the master view");
     worker.run(&doc, "master.insert", &[]).expect("a master");
     worker.run(&doc, "master.insert", &[]).expect("another");
     let masters = design(&mut worker, &doc).masters;
@@ -347,23 +349,51 @@ fn saving_as_pptx_adds_nothing_to_undo() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let path = dir.path().join("t.pptx");
-    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/office/t.pptx"), &path).expect("copies");
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/office/t.pptx"
+        ),
+        &path,
+    )
+    .expect("copies");
     let doc = worker.load(&crate::file_url(&path)).expect("loads");
     worker.run(&doc, "slide.hide", &[]).expect("hides a slide");
     let history = worker.values(&doc, ".uno:Undo").expect("the history");
     // Each layout part borrows a slide while it is written.
-    doc.snapshot(&mut worker, &crate::file_url(&dir.path().join("point.pptx")), "pptx").expect("a snapshot");
-    doc.save_as(&mut worker, &crate::file_url(&dir.path().join("copy.pptx")), "pptx").expect("a save");
-    assert_eq!(worker.values(&doc, ".uno:Undo").expect("the history"), history, "the export left undo steps");
+    doc.snapshot(
+        &mut worker,
+        &crate::file_url(&dir.path().join("point.pptx")),
+        "pptx",
+    )
+    .expect("a snapshot");
+    doc.save_as(
+        &mut worker,
+        &crate::file_url(&dir.path().join("copy.pptx")),
+        "pptx",
+    )
+    .expect("a save");
+    assert_eq!(
+        worker.values(&doc, ".uno:Undo").expect("the history"),
+        history,
+        "the export left undo steps"
+    );
     worker.run(&doc, "edit.undo", &[]).expect("undoes");
-    assert_eq!(doc.sheets(&mut worker).expect("the slides").list.len(), 9, "undo took back the hiding alone");
+    assert_eq!(
+        doc.sheets(&mut worker).expect("the slides").list.len(),
+        9,
+        "undo took back the hiding alone"
+    );
 }
 
 /// The edited box's text, copied as plain text.
 fn edited(worker: &mut Worker, doc: &Doc) -> String {
     worker.run(doc, "edit.select_all", &[]).expect("selects");
     let copied = worker.copy(doc).expect("copies");
-    let (_, text) = copied.into_iter().find(|(mime, _)| mime.starts_with("text/plain")).expect("plain text");
+    let (_, text) = copied
+        .into_iter()
+        .find(|(mime, _)| mime.starts_with("text/plain"))
+        .expect("plain text");
     String::from_utf8(text).expect("UTF-8")
 }
 
@@ -377,10 +407,17 @@ fn undo_and_redo_work_inside_a_slide_text_edit() {
     // The deck's own history is not the edit's.
     one_step(&mut worker, &doc, "slide.hide", &[]);
     click(&mut worker, &doc, 2500, 1500);
-    let editing = |worker: &mut Worker| objects(worker, &doc).selection.is_some_and(|marked| marked.editing);
+    let editing = |worker: &mut Worker| {
+        objects(worker, &doc)
+            .selection
+            .is_some_and(|marked| marked.editing)
+    };
     let deadline = std::time::Instant::now() + HANG;
     while !editing(&mut worker) {
-        assert!(std::time::Instant::now() < deadline, "the click never opened the box's text");
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the click never opened the box's text"
+        );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     worker.post_key(&doc, 0, 1029).expect("End");
@@ -399,13 +436,20 @@ fn a_text_pasted_on_a_master_after_a_resize_makes_a_box() {
         return;
     }
     let (_dir, mut worker, doc) = open_deck();
-    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    worker
+        .run(&doc, "master.edit", &[])
+        .expect("the master view");
     let (w, h) = doc.size(&mut worker).expect("the size");
     let half = |twips: i64| ((twips * 127 + 36) / 72 / 2).to_string();
-    worker.run(&doc, "slide.size", &[&half(w), &half(h), "true"]).expect("resizes");
+    worker
+        .run(&doc, "slide.size", &[&half(w), &half(h), "true"])
+        .expect("resizes");
     // No function is current now; this paste crashed (0188).
-    worker.paste(&doc, "text/plain;charset=utf-8", b"Mi iglesia").expect("pastes");
-    let read = show::objects(&worker.values(&doc, show::OBJECTS).expect("objects")).expect("parses");
+    worker
+        .paste(&doc, "text/plain;charset=utf-8", b"Mi iglesia")
+        .expect("pastes");
+    let read =
+        show::objects(&worker.values(&doc, show::OBJECTS).expect("objects")).expect("parses");
     assert!(read.selection.is_some(), "the text is a new box");
 }
 
@@ -416,25 +460,37 @@ fn an_image_pastes_on_a_slide() {
         return;
     }
     let (_dir, mut worker, doc) = open_deck();
-    worker.paste(&doc, "image/png", &super::input::red_png()).expect("the image pastes");
+    worker
+        .paste(&doc, "image/png", &super::input::red_png())
+        .expect("the image pastes");
     let read = objects(&mut worker, &doc);
     assert_eq!(read.selection.expect("the picture").kind, "image");
     assert_eq!(read.objects.len(), 2, "one picture added");
 }
 
 /// Slide number fields saved, and masters; maybe through a pptx.
-fn numbers(dir: &std::path::Path, worker: &mut Worker, doc: &Doc, pptx: Option<&str>) -> (usize, usize) {
+fn numbers(
+    dir: &std::path::Path,
+    worker: &mut Worker,
+    doc: &Doc,
+    pptx: Option<&str>,
+) -> (usize, usize) {
     let flat = |worker: &mut Worker, doc: &Doc, name: &str| {
         let out = dir.join(name);
-        doc.save_as(worker, &crate::file_url(&out), "fodp").expect("the deck saves");
-        let fields = std::fs::read_to_string(&out).expect("reads").matches("<text:page-number").count();
+        doc.save_as(worker, &crate::file_url(&out), "fodp")
+            .expect("the deck saves");
+        let fields = std::fs::read_to_string(&out)
+            .expect("reads")
+            .matches("<text:page-number")
+            .count();
         (fields, design(worker, doc).masters.len())
     };
     let Some(name) = pptx else {
         return flat(worker, doc, "flat.fodp");
     };
     let pptx = dir.join(format!("{name}.pptx"));
-    doc.save_as(worker, &crate::file_url(&pptx), "pptx").expect("saves pptx");
+    doc.save_as(worker, &crate::file_url(&pptx), "pptx")
+        .expect("saves pptx");
     let back = worker.load(&crate::file_url(&pptx)).expect("loads pptx");
     flat(worker, &back, &format!("{name}.fodp"))
 }
@@ -448,18 +504,40 @@ fn a_slide_number_on_a_master_is_one_step_and_survives_pptx() {
     let (dir, mut worker, doc) = open_deck();
     let plain = numbers(dir.path(), &mut worker, &doc, None);
     let plain_trip = numbers(dir.path(), &mut worker, &doc, Some("plain"));
-    worker.run(&doc, "master.edit", &[]).expect("the master view");
+    worker
+        .run(&doc, "master.edit", &[])
+        .expect("the master view");
     one_step(&mut worker, &doc, "slide.number", &[]);
-    assert_eq!(objects(&mut worker, &doc).selection.expect("the new box").kind, "text");
+    assert_eq!(
+        objects(&mut worker, &doc)
+            .selection
+            .expect("the new box")
+            .kind,
+        "text"
+    );
     // Placed by the window's centre; the app moves it.
-    worker.run(&doc, "object.move", &["567", "567"]).expect("moves");
-    assert_eq!(numbers(dir.path(), &mut worker, &doc, None).0, plain.0 + 1, "one field on the master");
+    worker
+        .run(&doc, "object.move", &["567", "567"])
+        .expect("moves");
+    assert_eq!(
+        numbers(dir.path(), &mut worker, &doc, None).0,
+        plain.0 + 1,
+        "one field on the master"
+    );
     // PowerPoint's layouts come back as masters, each with the box.
     let (fields, masters) = numbers(dir.path(), &mut worker, &doc, Some("numbered"));
-    assert_eq!((fields, masters), (plain_trip.0 + masters, plain_trip.1), "pptx keeps it");
+    assert_eq!(
+        (fields, masters),
+        (plain_trip.0 + masters, plain_trip.1),
+        "pptx keeps it"
+    );
     // The move, then the box.
     for _ in 0..2 {
         worker.run(&doc, "edit.undo", &[]).expect("undoes");
     }
-    assert_eq!(numbers(dir.path(), &mut worker, &doc, None), plain, "undone");
+    assert_eq!(
+        numbers(dir.path(), &mut worker, &doc, None),
+        plain,
+        "undone"
+    );
 }

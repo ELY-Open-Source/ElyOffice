@@ -135,7 +135,10 @@ fn the_kernels_close_keys_are_refused() {
     // Mod1+W, Mod1+F4, Mod1+Q close the frame or quit.
     for key in [534, 771, 528] {
         let refused = worker.post_key(&doc, 0, MOD1 | key).expect_err("refused");
-        assert!(refused.to_string().contains("closes the kernel's frame"), "{refused}");
+        assert!(
+            refused.to_string().contains("closes the kernel's frame"),
+            "{refused}"
+        );
     }
     // A close the kernel took would land by now.
     std::thread::sleep(std::time::Duration::from_millis(500));
@@ -189,19 +192,36 @@ fn closing_another_workbook_leaves_this_ones_copy_working() {
     let other = dir.path().join("b.fods");
     write(&other, FODS);
     let other = worker.load(&crate::file_url(&other)).expect("b loads");
-    worker.run(&doc, "cell.set", &["S!B1", "after b"]).expect("B1 set");
+    worker
+        .run(&doc, "cell.set", &["S!B1", "after b"])
+        .expect("B1 set");
     // A1 copied first: its clipboard stays on this view.
     worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
-    assert!(!worker.copy(&doc).expect("copy runs").is_empty(), "the first copy");
+    assert!(
+        !worker.copy(&doc).expect("copy runs").is_empty(),
+        "the first copy"
+    );
     worker.close_doc(other).expect("b closes");
     worker.run(&doc, "cell.goto", &["B1"]).expect("B1");
     let flavors = worker.copy(&doc).expect("copy runs after b closed");
-    let text = flavors.iter().find(|(name, _)| name == "text/plain;charset=utf-8").map(|(_, data)| data.clone());
+    let text = flavors
+        .iter()
+        .find(|(name, _)| name == "text/plain;charset=utf-8")
+        .map(|(_, data)| data.clone());
     let text = text.expect("a text flavor");
-    assert_eq!(String::from_utf8_lossy(&text).trim(), "after b", "this copy, not the first");
+    assert_eq!(
+        String::from_utf8_lossy(&text).trim(),
+        "after b",
+        "this copy, not the first"
+    );
     worker.run(&doc, "cell.goto", &["C1"]).expect("C1");
-    worker.paste(&doc, "text/plain;charset=utf-8", &text).expect("the copy pastes");
-    assert_eq!(super::analysis::cells(&mut worker, &doc, "C1").trim(), "after b");
+    worker
+        .paste(&doc, "text/plain;charset=utf-8", &text)
+        .expect("the copy pastes");
+    assert_eq!(
+        super::analysis::cells(&mut worker, &doc, "C1").trim(),
+        "after b"
+    );
 }
 
 #[test]
@@ -235,9 +255,7 @@ fn copy_gives_text_and_html_and_paste_takes_html() {
     assert!(!html.contains('\0'), "no NUL rides along");
     let target = dir.path().join("b.fodt");
     write(&target, FODT);
-    let other = worker
-        .load(&crate::file_url(&target))
-        .expect("b loads");
+    let other = worker.load(&crate::file_url(&target)).expect("b loads");
     click(&mut worker, &other, 150, 150);
     worker
         .paste(&other, "text/html", html.as_bytes())
@@ -334,7 +352,9 @@ fn a_calc_cut_finishes_without_a_dialog() {
         let dir = tempfile::tempdir().expect("a temp dir");
         let root = dir.path();
         let mut worker = Worker::spawn(&install, &root.join("profile")).expect("the worker");
-        pid_out.send(worker.child.get().expect("the worker process").id()).expect("the test waits");
+        pid_out
+            .send(worker.child.get().expect("the worker process").id())
+            .expect("the test waits");
         let source = root.join("in.fods");
         write(&source, FODS);
         let doc = worker
@@ -392,9 +412,7 @@ fn a_table_survives_copy_and_paste() {
     );
     let target = dir.path().join("b.fodt");
     write(&target, FODT);
-    let other = worker
-        .load(&crate::file_url(&target))
-        .expect("b loads");
+    let other = worker.load(&crate::file_url(&target)).expect("b loads");
     click(&mut worker, &other, 150, 150);
     worker
         .paste(&other, "text/html", html.as_bytes())
@@ -473,7 +491,17 @@ fn no_selection_reads_as_no_text_and_a_selection_as_its_words() {
     let body = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>Alpha</text:p></office:text></office:body></office:document>"#;
     let (_dir, mut worker, doc) = open(body);
-    assert_eq!(doc.selection_text(&mut worker).expect("a read"), "", "nothing selected reads empty");
-    worker.run(&doc, "edit.select_all", &[]).expect("select all");
-    assert_eq!(doc.selection_text(&mut worker).expect("a read"), "Alpha", "the words once selected");
+    assert_eq!(
+        doc.selection_text(&mut worker).expect("a read"),
+        "",
+        "nothing selected reads empty"
+    );
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    assert_eq!(
+        doc.selection_text(&mut worker).expect("a read"),
+        "Alpha",
+        "the words once selected"
+    );
 }

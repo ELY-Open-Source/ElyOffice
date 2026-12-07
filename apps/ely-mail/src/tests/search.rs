@@ -175,7 +175,10 @@ fn a_window_opened_from_the_tray_keeps_the_search() {
     cx.update(|window, app| mail.update(app, |mail, cx| mail.rehome(window, cx)));
     let after = cx.update(|_, app| mail.read(app).seeking.input.clone());
     assert_ne!(before, after, "a new box for the new window");
-    assert_eq!(cx.update(|_, app| after.read(app).text().to_owned()), "kept");
+    assert_eq!(
+        cx.update(|_, app| after.read(app).text().to_owned()),
+        "kept"
+    );
     typed(&mail, "", cx);
     shows(&mail, cx, &["new", "bob", "old"]);
 }
@@ -189,7 +192,10 @@ fn a_new_mail_notice_ends_the_search() {
     shows(&mail, cx, &["new", "bob", "old"]);
     typed(&mail, "kept", cx);
     shows(&mail, cx, &["kept"]);
-    let response = gpui::SystemNotificationResponse { tag: "mail-new-1".into(), action_id: None };
+    let response = gpui::SystemNotificationResponse {
+        tag: "mail-new-1".into(),
+        action_id: None,
+    };
     cx.simulate_system_notification_response(response);
     cx.run_until_parked();
     shows(&mail, cx, &["new", "bob", "old"]);
@@ -204,11 +210,21 @@ fn a_new_mail_notice_clears_the_filters() {
     let mut cx = TestAppContext::single();
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     shows(&mail, cx, &["new", "bob", "old"]);
-    let filter = ely_mail_engine::Filter { flagged: true, attachments: true, ..Default::default() };
+    let filter = ely_mail_engine::Filter {
+        flagged: true,
+        attachments: true,
+        ..Default::default()
+    };
     cx.update(|_, app| mail.update(app, |mail, cx| mail.set_filter(filter, cx)));
-    let response = gpui::SystemNotificationResponse { tag: "mail-new-1".into(), action_id: None };
+    let response = gpui::SystemNotificationResponse {
+        tag: "mail-new-1".into(),
+        action_id: None,
+    };
     cx.simulate_system_notification_response(response);
     cx.run_until_parked();
     shows(&mail, cx, &["new", "bob", "old"]);
-    assert_eq!(cx.update(|_, app| mail.read(app).filter), ely_mail_engine::Filter::default());
+    assert_eq!(
+        cx.update(|_, app| mail.read(app).filter),
+        ely_mail_engine::Filter::default()
+    );
 }

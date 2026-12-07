@@ -40,7 +40,14 @@ pub fn running(slug: &str) -> io::Result<Option<Installed>> {
     let exe = std::env::current_exe()?;
     let image = std::env::var_os("APPIMAGE").map(PathBuf::from);
     let mount = std::env::var_os("APPDIR").map(PathBuf::from);
-    installed(std::env::consts::OS, &exe, image.zip(mount), Path::new("/"), slug, &package::rpm_lists)
+    installed(
+        std::env::consts::OS,
+        &exe,
+        image.zip(mount),
+        Path::new("/"),
+        slug,
+        &package::rpm_lists,
+    )
 }
 
 /// `image` is an AppImage and its mount; `rpm` asks rpm.
@@ -55,16 +62,22 @@ fn installed(
     Ok(match os {
         "macos" => bundle_of(exe).map(|bundle| Installed::Bundle(bundle.to_path_buf())),
         "windows" => {
-            let dir = exe.parent().ok_or_else(|| io::Error::other("the app has no folder"))?;
-            dir.join(LISTED)
-                .try_exists()?
-                .then(|| Installed::Folder { dir: dir.to_path_buf(), exe: exe.to_path_buf() })
+            let dir = exe
+                .parent()
+                .ok_or_else(|| io::Error::other("the app has no folder"))?;
+            dir.join(LISTED).try_exists()?.then(|| Installed::Folder {
+                dir: dir.to_path_buf(),
+                exe: exe.to_path_buf(),
+            })
         }
         // An AppImage's terminal passes its variables on.
         "linux" => match image.filter(|(_, mount)| exe.starts_with(mount)) {
             // Nix wraps the AppImage; its store is read-only.
             _ if exe.starts_with(NIX) => Some(Installed::Nix),
-            Some((image, _)) => Some(Installed::AppImage { image, slug: slug.to_owned() }),
+            Some((image, _)) => Some(Installed::AppImage {
+                image,
+                slug: slug.to_owned(),
+            }),
             None if PACKAGED.iter().any(|prefix| exe.starts_with(prefix)) => {
                 let (manager, name) = Package::of(root, slug, rpm)?;
                 Some(Installed::Package(manager, name))
@@ -76,7 +89,8 @@ fn installed(
 }
 
 fn bundle_of(exe: &Path) -> Option<&Path> {
-    exe.ancestors().find(|dir| dir.extension().is_some_and(|ext| ext == "app"))
+    exe.ancestors()
+        .find(|dir| dir.extension().is_some_and(|ext| ext == "app"))
 }
 
 #[cfg(test)]

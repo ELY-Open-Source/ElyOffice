@@ -22,10 +22,9 @@ pub fn picture(url: &str) -> Result<(String, Vec<u8>)> {
 
 /// The picture at `url` through `agent`.
 pub(crate) fn fetched(agent: &Agent, url: &str) -> Result<(String, Vec<u8>)> {
-    let mut response = agent
-        .get(url)
-        .call()
-        .map_err(|err| crate::proxy::fault(err).unwrap_or_else(|err| Error::Fetch(err.to_string())))?;
+    let mut response = agent.get(url).call().map_err(|err| {
+        crate::proxy::fault(err).unwrap_or_else(|err| Error::Fetch(err.to_string()))
+    })?;
     let kind = response
         .headers()
         .get("content-type")

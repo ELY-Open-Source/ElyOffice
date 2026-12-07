@@ -88,7 +88,9 @@ pub fn reflog(git: &Git, root: &Path) -> io::Result<Vec<Moved>> {
     // New twins come newest; Git may drop any one.
     let mut seen = std::collections::HashMap::new();
     for moved in moves.iter_mut().rev() {
-        let count = seen.entry((moved.oid.clone(), moved.said.clone(), moved.at)).or_insert(0);
+        let count = seen
+            .entry((moved.oid.clone(), moved.said.clone(), moved.at))
+            .or_insert(0);
         moved.seq = *count;
         *count += 1;
     }
@@ -129,7 +131,11 @@ pub fn nothing_staged(git: &Git, root: &Path) -> io::Result<()> {
     {
         return Ok(());
     }
-    Err(Worded::error(io::ErrorKind::Other, "tree.error.staged", &[]))
+    Err(Worded::error(
+        io::ErrorKind::Other,
+        "tree.error.staged",
+        &[],
+    ))
 }
 
 pub fn plan_move(git: &Git, root: &Path, to: &str) -> io::Result<Move> {

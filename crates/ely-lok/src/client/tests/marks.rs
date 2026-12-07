@@ -22,5 +22,9 @@ fn the_marks_tell_ranges_apart_at_one_cursor() {
     let three = marks(&mut worker, &doc, "A1:A3");
     assert_ne!(two, one, "a range is not its cursor");
     assert_ne!(three, two, "a longer range differs");
-    assert_eq!(marks(&mut worker, &doc, "A1:A3"), three, "the same range reads the same");
+    assert_eq!(
+        marks(&mut worker, &doc, "A1:A3"),
+        three,
+        "the same range reads the same"
+    );
 }

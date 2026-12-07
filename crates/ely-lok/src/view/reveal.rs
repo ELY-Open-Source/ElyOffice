@@ -104,7 +104,10 @@ impl LokView {
             }
             Ok(tile) => {
                 let now = (self.generation, self.geom.zoom, self.geom.dpi);
-                log::debug!("lok: tile {key:?} dropped: {:?} against {now:?}", (tile.generation, geom.zoom, geom.dpi));
+                log::debug!(
+                    "lok: tile {key:?} dropped: {:?} against {now:?}",
+                    (tile.generation, geom.zoom, geom.dpi)
+                );
             }
             Err(error) => {
                 // Retried at the next change or move.
@@ -118,7 +121,13 @@ impl LokView {
 
     /// Takes `image` for `key`; it shows with its screen.
     pub(super) fn land(&mut self, key: (i32, i32), image: Arc<RenderImage>) {
-        if let Some(old) = self.tiles.insert(key, TileEntry { image, stale: false }) {
+        if let Some(old) = self.tiles.insert(
+            key,
+            TileEntry {
+                image,
+                stale: false,
+            },
+        ) {
             self.retired.push(old.image);
         }
         // Lands in run order: it shows the last answered part.
@@ -129,24 +138,44 @@ impl LokView {
         };
         if let Some(since) = since {
             self.landed = true;
-            log::debug!("lok: first tile after the move in {} ms", since.elapsed().as_millis());
+            log::debug!(
+                "lok: first tile after the move in {} ms",
+                since.elapsed().as_millis()
+            );
         }
         self.reveal_if_whole();
     }
 
     /// This frame's pages and tiles, or the last whole screen's.
-    pub(super) fn screen(&mut self, origin: Point<Pixels>, pages: Vec<Bounds<Pixels>>, tiles: Vec<Placed>) -> (Vec<Bounds<Pixels>>, Vec<Placed>) {
+    pub(super) fn screen(
+        &mut self,
+        origin: Point<Pixels>,
+        pages: Vec<Bounds<Pixels>>,
+        tiles: Vec<Placed>,
+    ) -> (Vec<Bounds<Pixels>>, Vec<Placed>) {
         if !self.waiting() {
             let seen = (self.scroll, self.geom, self.spare, self.split);
-            self.whole = Some(Whole { origin, pages: pages.clone(), tiles: tiles.clone(), seen });
+            self.whole = Some(Whole {
+                origin,
+                pages: pages.clone(),
+                tiles: tiles.clone(),
+                seen,
+            });
             return (pages, tiles);
         }
         let Some(whole) = self.whole.as_ref() else {
             return (pages, Vec::new());
         };
         let moved = origin - whole.origin;
-        let shift = |b: &Bounds<Pixels>| Bounds { origin: b.origin + moved, size: b.size };
-        let tiles = whole.tiles.iter().map(|(place, image, clip)| (shift(place), Arc::clone(image), shift(clip))).collect();
+        let shift = |b: &Bounds<Pixels>| Bounds {
+            origin: b.origin + moved,
+            size: b.size,
+        };
+        let tiles = whole
+            .tiles
+            .iter()
+            .map(|(place, image, clip)| (shift(place), Arc::clone(image), shift(clip)))
+            .collect();
         (whole.pages.iter().map(shift).collect(), tiles)
     }
 
@@ -167,8 +196,14 @@ impl LokView {
 
     /// The visible area and scale asked of the kernel.
     pub(super) fn asked(&self) -> Asked {
-        let (vw, vh) = (self.geom.twips_of(self.viewport.0), self.geom.twips_of(self.viewport.1));
-        ((self.scroll.0, self.scroll.1, vw, vh), (self.geom.tile_pixels(), TILE_TWIPS))
+        let (vw, vh) = (
+            self.geom.twips_of(self.viewport.0),
+            self.geom.twips_of(self.viewport.1),
+        );
+        (
+            (self.scroll.0, self.scroll.1, vw, vh),
+            (self.geom.tile_pixels(), TILE_TWIPS),
+        )
     }
 
     /// Whether the asked area differs from the last one sent.
@@ -178,7 +213,11 @@ impl LokView {
 
     /// The screen last drawn; input maps by it.
     pub(super) fn drawn(&self) -> Seen {
-        self.whole.as_ref().map_or((self.scroll, self.geom, self.spare, self.split), |whole| whole.seen)
+        self.whole
+            .as_ref()
+            .map_or((self.scroll, self.geom, self.spare, self.split), |whole| {
+                whole.seen
+            })
     }
 
     /// The screen the next frame draws; drawing maps by it.
@@ -193,14 +232,26 @@ impl LokView {
 
     /// The tile keys the view's own screen needs.
     fn screen_keys(&self) -> Vec<(i32, i32)> {
-        let (vw, vh) = (self.geom.twips_of(self.viewport.0), self.geom.twips_of(self.viewport.1));
-        self.tiling((vw, vh), self.extent()).into_iter().flat_map(|(_, keys)| keys).collect()
+        let (vw, vh) = (
+            self.geom.twips_of(self.viewport.0),
+            self.geom.twips_of(self.viewport.1),
+        );
+        self.tiling((vw, vh), self.extent())
+            .into_iter()
+            .flat_map(|(_, keys)| keys)
+            .collect()
     }
 
     /// Each visible pane and its tile keys.
-    pub(super) fn tiling(&self, (vw, vh): (i32, i32), extent: (i32, i32)) -> Vec<(Pane, Vec<(i32, i32)>)> {
+    pub(super) fn tiling(
+        &self,
+        (vw, vh): (i32, i32),
+        extent: (i32, i32),
+    ) -> Vec<(Pane, Vec<(i32, i32)>)> {
         let (ax, ay) = self.axes();
-        let span = |(start, end, _): (i32, i32, i32)| start.div_euclid(TILE_TWIPS)..=end.div_euclid(TILE_TWIPS);
+        let span = |(start, end, _): (i32, i32, i32)| {
+            start.div_euclid(TILE_TWIPS)..=end.div_euclid(TILE_TWIPS)
+        };
         let mut tiling = Vec::new();
         for across in ax.panes(vw) {
             for down in ay.panes(vh) {
@@ -221,7 +272,11 @@ impl LokView {
             return;
         }
         if let Some(since) = self.filling.take() {
-            log::debug!("lok: screen complete in {} ms, {} tiles", since.elapsed().as_millis(), self.on_screen.len());
+            log::debug!(
+                "lok: screen complete in {} ms, {} tiles",
+                since.elapsed().as_millis(),
+                self.on_screen.len()
+            );
         }
     }
 
@@ -231,7 +286,11 @@ impl LokView {
         let (Some(top), Some(bottom)) = (rows().min(), rows().max()) else {
             return Vec::new();
         };
-        let ahead = if self.heading < 0 { top - reach..top } else { bottom + 1..bottom + 1 + reach };
+        let ahead = if self.heading < 0 {
+            top - reach..top
+        } else {
+            bottom + 1..bottom + 1 + reach
+        };
         let mut columns: Vec<i32> = self.on_screen.iter().map(|key| key.0).collect();
         columns.sort_unstable();
         columns.dedup();
@@ -244,7 +303,11 @@ impl LokView {
     /// Publishes the keys the lane may paint, then requests them.
     pub(super) fn want(&mut self, reach: i32, extent: (i32, i32)) {
         // The screen first; ahead only once it is whole.
-        let ahead = if self.waiting() { Vec::new() } else { self.ahead(reach, extent) };
+        let ahead = if self.waiting() {
+            Vec::new()
+        } else {
+            self.ahead(reach, extent)
+        };
         let keys: HashSet<(i32, i32)> = self.on_screen.iter().chain(&ahead).copied().collect();
         {
             let mut wanted = wanted(&self.wanted);

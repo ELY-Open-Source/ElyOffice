@@ -234,10 +234,15 @@ impl Props {
                 Choice::new(name, label)
             }),
         )
-            .label(Docs::text(cx, "doc.props.section", &[]))
+        .label(Docs::text(cx, "doc.props.section", &[]))
         .size(ControlSize::Sm)
         .disabled(empty)
-        .placeholder(current.as_deref().map(|name| builtin::shown(&PAGE, name, cx)).unwrap_or_default())
+        .placeholder(
+            current
+                .as_deref()
+                .map(|name| builtin::shown(&PAGE, name, cx))
+                .unwrap_or_default(),
+        )
         .on_change(move |name, _, cx| {
             send(&this, "format.style", &[name.as_ref(), "PageStyles"], cx)
         });

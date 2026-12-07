@@ -166,21 +166,47 @@ impl fmt::Display for Token {
 /// What a proxy setting or the proxy got wrong.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ProxyFault {
-    NotText { from: String },
-    Port { from: String, address: String },
+    NotText {
+        from: String,
+    },
+    Port {
+        from: String,
+        address: String,
+    },
     /// `detail` is ureq's words.
-    Unparsed { from: String, address: String, detail: String },
-    Escaped { from: String, address: String },
-    NoProxy { from: String },
+    Unparsed {
+        from: String,
+        address: String,
+        detail: String,
+    },
+    Escaped {
+        from: String,
+        address: String,
+    },
+    NoProxy {
+        from: String,
+    },
     /// `detail` is the system's words.
-    Unread { from: String, detail: String },
+    Unread {
+        from: String,
+        detail: String,
+    },
     /// The mail host is no URI host; ureq's words.
-    Host { host: String, detail: String },
+    Host {
+        host: String,
+        detail: String,
+    },
     Unsupported(String),
     /// The target has no address this proxy type carries.
-    NoAddress { host: String, kind: String },
+    NoAddress {
+        host: String,
+        kind: String,
+    },
     /// Proxy status or SOCKS code; `again`: may pass later.
-    Refused { said: String, again: bool },
+    Refused {
+        said: String,
+        again: bool,
+    },
     Password,
     Garbled,
     TooLong,
@@ -191,13 +217,19 @@ impl fmt::Display for ProxyFault {
         match self {
             Self::NotText { from } => write!(f, "{from} is not text"),
             Self::Port { from, address } => write!(f, "{from} {address}: the port is out of range"),
-            Self::Unparsed { from, address, detail } => write!(f, "{from} {address}: {detail}"),
+            Self::Unparsed {
+                from,
+                address,
+                detail,
+            } => write!(f, "{from} {address}: {detail}"),
             Self::Escaped { from, address } => write!(f, "{from} {address}: a login with escapes"),
             Self::NoProxy { from } => write!(f, "{from} names no proxy"),
             Self::Unread { from, detail } => write!(f, "{from} unreadable: {detail}"),
             Self::Host { host, detail } => write!(f, "{host}: {detail}"),
             Self::Unsupported(kind) => write!(f, "{kind} proxies are not supported"),
-            Self::NoAddress { host, kind } => write!(f, "{host}: no address a {kind} proxy carries"),
+            Self::NoAddress { host, kind } => {
+                write!(f, "{host}: no address a {kind} proxy carries")
+            }
             Self::Refused { said, .. } => write!(f, "refused: {said}"),
             Self::Password => write!(f, "the password was refused"),
             Self::Garbled => write!(f, "an unreadable reply"),
@@ -248,7 +280,10 @@ pub enum Reason {
     SignInAgain(String),
     Token(Token),
     Proxy(ProxyFault),
-    TooLarge { size: u64, limit: u64 },
+    TooLarge {
+        size: u64,
+        limit: u64,
+    },
     Unsupported(Extension),
     NotAddress(String),
     /// This build lacks the provider's client ID.
@@ -282,7 +317,10 @@ impl From<&Error> for Reason {
             Error::SignInAgain(text) => Self::SignInAgain(text.clone()),
             Error::Token(token) => Self::Token(token.clone()),
             Error::Proxy(fault) => Self::Proxy(fault.clone()),
-            Error::TooLarge { size, limit } => Self::TooLarge { size: *size, limit: *limit },
+            Error::TooLarge { size, limit } => Self::TooLarge {
+                size: *size,
+                limit: *limit,
+            },
             Error::Unsupported(extension) => Self::Unsupported(*extension),
             Error::NotAddress(text) => Self::NotAddress(text.clone()),
             Error::Unavailable(name) => Self::Unavailable((*name).to_owned()),

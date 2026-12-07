@@ -26,5 +26,8 @@ fn docs_build_while_the_engine_holds_its_lock() {
         })
     });
     held.release("Docs::new");
-    assert!(cx.update(|app| docs.read(app).core.shared.get().stop.is_some()), "the engine can still be stopped");
+    assert!(
+        cx.update(|app| docs.read(app).core.shared.get().stop.is_some()),
+        "the engine can still be stopped"
+    );
 }

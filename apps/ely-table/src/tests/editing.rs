@@ -18,19 +18,38 @@ fn shown(cx: &VisualTestContext, book: &Entity<Book>, text: &str) {
 
 /// Waits out the typing pause and the save after it.
 fn over(cx: &VisualTestContext, book: &Entity<Book>, id: u64) {
-    settle(cx, |app| book.read(app).tab(id).is_none_or(|tab| tab.pausing == 0 && !tab.exporting));
+    settle(cx, |app| {
+        book.read(app)
+            .tab(id)
+            .is_none_or(|tab| tab.pausing == 0 && !tab.exporting)
+    });
 }
 
 /// `cells` of the file at `path`, read from a copy.
-fn on_disk(cx: &mut VisualTestContext, book: &Entity<Book>, path: &Path, cells: &[&str]) -> Vec<String> {
+fn on_disk(
+    cx: &mut VisualTestContext,
+    book: &Entity<Book>,
+    path: &Path,
+    cells: &[&str],
+) -> Vec<String> {
     let copy = path.with_file_name("read.xlsx");
     std::fs::copy(path, &copy).expect("the saved file copies");
     cx.update(|_, app| {
         let mut worker = book.read(app).core.worker.lock().expect("the worker lock");
-        let doc = worker.load(&ely_lok::file_url(&copy)).expect("the saved file loads");
+        let doc = worker
+            .load(&ely_lok::file_url(&copy))
+            .expect("the saved file loads");
         let read = cells
             .iter()
-            .map(|cell| sheet::cell_at(&worker.values(&doc, &sheet::cell_at_query(cell)).expect("reads")).expect("a cell").text)
+            .map(|cell| {
+                sheet::cell_at(
+                    &worker
+                        .values(&doc, &sheet::cell_at_query(cell))
+                        .expect("reads"),
+                )
+                .expect("a cell")
+                .text
+            })
             .collect();
         worker.close_doc(doc).expect("closes");
         read
@@ -41,10 +60,20 @@ fn on_disk(cx: &mut VisualTestContext, book: &Entity<Book>, path: &Path, cells: 
 fn saved_book(cx: &mut VisualTestContext, book: &Entity<Book>, path: &Path) -> u64 {
     blank(cx, book);
     let id = cx.update(|_, app| book.read(app).core.tabs[0].id);
-    cx.update(|window, app| book.update(app, |book, cx| book.write_as(id, path.to_path_buf(), None, window, cx)));
-    settle(cx, |app| book.read(app).core.tabs[0].name == "book.xlsx" && !book.read(app).exporting(id));
     cx.update(|window, app| {
-        let focus = book.read(app).core.tabs[0].view.read(app).focus_handle().clone();
+        book.update(app, |book, cx| {
+            book.write_as(id, path.to_path_buf(), None, window, cx)
+        })
+    });
+    settle(cx, |app| {
+        book.read(app).core.tabs[0].name == "book.xlsx" && !book.read(app).exporting(id)
+    });
+    cx.update(|window, app| {
+        let focus = book.read(app).core.tabs[0]
+            .view
+            .read(app)
+            .focus_handle()
+            .clone();
         window.focus(&focus, app);
     });
     id
@@ -66,16 +95,31 @@ fn a_save_mid_edit_keeps_the_typing_and_a_closing_save_enters_it() {
     // Autosave and other programs' saves take this path.
     cx.update(|window, app| book.update(app, |book, cx| book.save(id, None, window, cx)));
     over(cx, &book, id);
-    assert!(cx.update(|_, app| book.read(app).core.tabs[0].dirty(app)), "the open edit stays unsaved");
+    assert!(
+        cx.update(|_, app| book.read(app).core.tabs[0].dirty(app)),
+        "the open edit stays unsaved"
+    );
     cx.simulate_keystrokes("d e f");
     shown(cx, &book, "abcdef");
     let (a1, a2) = (format!("{sheet}!A1"), format!("{sheet}!A2"));
-    assert_eq!(on_disk(cx, &book, &path, &[&a1]), [""], "the save wrote A1 as entered");
+    assert_eq!(
+        on_disk(cx, &book, &path, &[&a1]),
+        [""],
+        "the save wrote A1 as entered"
+    );
     cx.simulate_keystrokes("enter g h");
     shown(cx, &book, "gh");
-    cx.update(|window, app| book.update(app, |book, cx| book.save(id, Some(ely_office::After::Tab), window, cx)));
+    cx.update(|window, app| {
+        book.update(app, |book, cx| {
+            book.save(id, Some(ely_office::After::Tab), window, cx)
+        })
+    });
     settle(cx, |app| book.read(app).core.tabs.is_empty());
-    assert_eq!(on_disk(cx, &book, &path, &[&a1, &a2]), ["abcdef", "gh"], "the closing save entered A2");
+    assert_eq!(
+        on_disk(cx, &book, &path, &[&a1, &a2]),
+        ["abcdef", "gh"],
+        "the closing save entered A2"
+    );
 }
 
 #[test]
@@ -96,14 +140,34 @@ fn a_closing_save_keeps_the_tab_when_the_entry_is_refused() {
         error_style: "stop".into(),
         ..sheet::Validation::default()
     };
-    update(cx, &book, |book, cx| book.run_active("rules.validation", &[&rule.to_json()], cx));
+    update(cx, &book, |book, cx| {
+        book.run_active("rules.validation", &[&rule.to_json()], cx)
+    });
     cx.simulate_keystrokes("a b c");
     shown(cx, &book, "abc");
     let before = std::fs::read(&path).expect("the saved file");
-    cx.update(|window, app| book.update(app, |book, cx| book.save(id, Some(ely_office::After::Tab), window, cx)));
+    cx.update(|window, app| {
+        book.update(app, |book, cx| {
+            book.save(id, Some(ely_office::After::Tab), window, cx)
+        })
+    });
     over(cx, &book, id);
-    let state = cx.update(|_, app| book.read(app).core.tabs.first().map(|tab| tab.session.state()));
-    assert_eq!(state, Some(ely_files::SaveState::SaveFailed), "the tab stays and says the save failed");
+    let state = cx.update(|_, app| {
+        book.read(app)
+            .core
+            .tabs
+            .first()
+            .map(|tab| tab.session.state())
+    });
+    assert_eq!(
+        state,
+        Some(ely_files::SaveState::SaveFailed),
+        "the tab stays and says the save failed"
+    );
     shown(cx, &book, "abc");
-    assert_eq!(std::fs::read(&path).expect("the file"), before, "nothing is written");
+    assert_eq!(
+        std::fs::read(&path).expect("the file"),
+        before,
+        "nothing is written"
+    );
 }

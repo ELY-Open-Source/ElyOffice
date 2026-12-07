@@ -32,7 +32,11 @@ fn installed() -> Vec<String> {
         .output()
         .expect("fc-list runs");
     assert!(out.status.success(), "fc-list: {out:?}");
-    String::from_utf8_lossy(&out.stdout).lines().flat_map(|line| line.split(',')).map(str::to_string).collect()
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .flat_map(|line| line.split(','))
+        .map(str::to_string)
+        .collect()
 }
 
 /// A document with one span in each font.
@@ -41,7 +45,9 @@ fn document() -> String {
     let chinese = CHINESE.iter().flat_map(|(zh, en, _)| [*zh, *en]);
     let fonts = STAND_INS.iter().map(|(font, _)| *font).chain(chinese);
     for (at, font) in fonts.enumerate() {
-        faces += &format!("<style:font-face style:name=\"{font}\" svg:font-family=\"&apos;{font}&apos;\"/>");
+        faces += &format!(
+            "<style:font-face style:name=\"{font}\" svg:font-family=\"&apos;{font}&apos;\"/>"
+        );
         styles += &format!(
             "<style:style style:name=\"T{at}\" style:family=\"text\"><style:text-properties style:font-name=\"{font}\"/></style:style>"
         );
@@ -63,16 +69,31 @@ fn missing_word_fonts_draw_as_the_nearest_free_font() {
     };
     let path = dir.path().join("fonts.fodt");
     std::fs::write(&path, document()).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab();
         tab.is_some_and(|tab| !tab.view.read(app).missing_fonts().is_empty())
     });
     settled(&cx, &docs);
-    let missing = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.read(app).missing_fonts().to_vec());
+    let missing = cx.update(|app| {
+        docs.read(app)
+            .active_tab()
+            .expect("a tab")
+            .view
+            .read(app)
+            .missing_fonts()
+            .to_vec()
+    });
     let families = installed();
     let installed = |font: &str| families.iter().any(|family| family == font);
-    let drawn = |font: &str| missing.iter().find(|(name, _)| name == font).map(|(_, drawn)| drawn);
+    let drawn = |font: &str| {
+        missing
+            .iter()
+            .find(|(name, _)| name == font)
+            .map(|(_, drawn)| drawn)
+    };
     // An installed original wins over its stand-in.
     let mut checked = 0;
     for (font, used) in STAND_INS {
@@ -81,7 +102,10 @@ fn missing_word_fonts_draw_as_the_nearest_free_font() {
                 assert_eq!(drawn, &[used.to_string()], "{font}");
                 checked += 1;
             }
-            None => assert!(installed(font), "{font} is neither missing nor installed: {missing:?}"),
+            None => assert!(
+                installed(font),
+                "{font} is neither missing nor installed: {missing:?}"
+            ),
         }
     }
     assert!(checked > 0, "some stand-in was needed: {missing:?}");
@@ -95,7 +119,10 @@ fn missing_word_fonts_draw_as_the_nearest_free_font() {
                     checked += 1;
                 }
                 // The kernel takes either name for the other.
-                None => assert!(installed(zh) || installed(en), "{font} is neither missing nor installed: {missing:?}"),
+                None => assert!(
+                    installed(zh) || installed(en),
+                    "{font} is neither missing nor installed: {missing:?}"
+                ),
             }
         }
     }

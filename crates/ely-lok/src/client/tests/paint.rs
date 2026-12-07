@@ -23,12 +23,16 @@ fn a_tile_paints_real_pixels() {
     let ink = |px: &[u8]| u32::from(px[0]) + u32::from(px[1]) + u32::from(px[2]);
     let dark = tile
         .pixels
-        .as_chunks::<4>().0.iter()
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|px| ink(*px) < 720)
         .count();
     let light = tile
         .pixels
-        .as_chunks::<4>().0.iter()
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|px| ink(*px) > 720)
         .count();
     assert!(
@@ -142,7 +146,9 @@ fn a_red_span_paints_red_bytes() {
         .expect("the tile paints");
     let red = tile
         .pixels
-        .as_chunks::<4>().0.iter()
+        .as_chunks::<4>()
+        .0
+        .iter()
         .filter(|px| px[2] > 200 && px[0] < 80 && px[1] < 80)
         .count();
     assert!(red > 0, "BGRA red bytes paint red: {red}");
@@ -288,12 +294,8 @@ fn uno_commands_reach_their_own_document() {
     let (first, second) = (dir.path().join("a.fodt"), dir.path().join("b.fodt"));
     write(&first, FODT);
     write(&second, FODT);
-    let a = worker
-        .load(&crate::file_url(&first))
-        .expect("a loads");
-    let b = worker
-        .load(&crate::file_url(&second))
-        .expect("b loads");
+    let a = worker.load(&crate::file_url(&first)).expect("a loads");
+    let b = worker.load(&crate::file_url(&second)).expect("b loads");
     worker.run(&a, "edit.select_all", &[]).expect("select all");
     worker.cut(&a).expect("the cut runs");
     let saved = |doc: &Doc, worker: &mut Worker, name: &str| {
@@ -341,7 +343,9 @@ fn writer_reports_its_page_rects() {
 fn brightness(tile: &Tile) -> u32 {
     let sum: u64 = tile
         .pixels
-        .as_chunks::<4>().0.iter()
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|px| u64::from(px[0]) + u64::from(px[1]) + u64::from(px[2]))
         .sum();
     (sum / (tile.pixels.len() as u64 / 4 * 3)) as u32
@@ -362,8 +366,12 @@ fn ely_scheme_paints_the_page_white() {
             .load(&crate::file_url(&source))
             .expect("the document loads");
         poll_until(&mut worker, &doc, &Events::default(), QUIET, |_| false);
-        worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"]).expect("the scheme");
-        let tile = doc.paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64)).expect("a tile");
+        worker
+            .run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"])
+            .expect("the scheme");
+        let tile = doc
+            .paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64))
+            .expect("a tile");
         let shade = brightness(&tile);
         assert!(shade > 200, "{name}: the page is light, {shade}");
         worker.close_doc(doc).expect("the document closes");
@@ -387,22 +395,50 @@ fn a_reading_tint_paints_the_page_and_not_the_file() {
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let source = dir.path().join("note.fodt");
     write(&source, FODT);
-    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the document loads");
     poll_until(&mut worker, &doc, &Events::default(), QUIET, |_| false);
-    worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_READING"]).expect("the reading scheme");
-    worker.run(&doc, "view.tint", &["#c7edcc"]).expect("the tint");
-    let tile = doc.paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64)).expect("a tile");
+    worker
+        .run(&doc, "view.theme", &["COLOR_SCHEME_ELY_READING"])
+        .expect("the reading scheme");
+    worker
+        .run(&doc, "view.tint", &["#c7edcc"])
+        .expect("the tint");
+    let tile = doc
+        .paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64))
+        .expect("a tile");
     // Green sits at 1 in BGRA and RGBA alike.
     let [first, green, last] = channels(&tile);
-    assert!(green.abs_diff(0xed) <= 8, "the page is tinted green: {first} {green} {last}");
-    assert!(first.abs_diff(0xc7) <= 8 || first.abs_diff(0xcc) <= 8, "{first} {green} {last}");
-    assert!(last.abs_diff(0xc7) <= 8 || last.abs_diff(0xcc) <= 8, "{first} {green} {last}");
+    assert!(
+        green.abs_diff(0xed) <= 8,
+        "the page is tinted green: {first} {green} {last}"
+    );
+    assert!(
+        first.abs_diff(0xc7) <= 8 || first.abs_diff(0xcc) <= 8,
+        "{first} {green} {last}"
+    );
+    assert!(
+        last.abs_diff(0xc7) <= 8 || last.abs_diff(0xcc) <= 8,
+        "{first} {green} {last}"
+    );
     let saved = dir.path().join("saved.fodt");
-    doc.save_as(&mut worker, &crate::file_url(&saved), "fodt").expect("the copy saves");
-    let text = std::fs::read_to_string(&saved).expect("the copy reads").to_ascii_lowercase();
+    doc.save_as(&mut worker, &crate::file_url(&saved), "fodt")
+        .expect("the copy saves");
+    let text = std::fs::read_to_string(&saved)
+        .expect("the copy reads")
+        .to_ascii_lowercase();
     assert!(!text.contains("c7edcc"), "the tint stays out of the file");
-    worker.run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"]).expect("the scheme");
-    let tile = doc.paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64)).expect("a tile");
-    assert!(brightness(&tile) > 240, "document colour again: {}", brightness(&tile));
+    worker
+        .run(&doc, "view.theme", &["COLOR_SCHEME_ELY_LIGHT"])
+        .expect("the scheme");
+    let tile = doc
+        .paint_tile(&mut worker, (1440, 1440, 3840, 3840), (64, 64))
+        .expect("a tile");
+    assert!(
+        brightness(&tile) > 240,
+        "document colour again: {}",
+        brightness(&tile)
+    );
     worker.close_doc(doc).expect("the document closes");
 }

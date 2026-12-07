@@ -11,8 +11,8 @@ use ely_gpui_component::{
 };
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Focusable as _, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, actions, div, rems,
+    AnyElement, App, AppContext as _, Context, Focusable as _, IntoElement as _,
+    ParentElement as _, SharedString, Styled as _, Window, actions, div, rems,
 };
 use serde::{Deserialize, Serialize};
 
@@ -244,10 +244,12 @@ impl Desk {
             .on_action(
                 cx.listener(|desk, _: &ActualSize, _, cx| desk.relook(|look| look.size = 100, cx)),
             )
-            .on_action(cx.listener(|desk, _: &LoadWebPictures, _, cx| match desk.active_view() {
-                Some(view) => view.update(cx, |view, cx| view.load_web(true, cx)),
-                None => desk.no_document(cx),
-            }))
+            .on_action(cx.listener(
+                |desk, _: &LoadWebPictures, _, cx| match desk.active_view() {
+                    Some(view) => view.update(cx, |view, cx| view.load_web(true, cx)),
+                    None => desk.no_document(cx),
+                },
+            ))
     }
 }
 
@@ -299,8 +301,7 @@ pub(crate) mod font_tests;
 mod tests {
     use ely_gpui_component::documents::DocumentLook;
     use gpui::{
-        Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point,
-        rems,
+        Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, rems,
     };
 
     use crate::desk::{
@@ -361,7 +362,10 @@ mod tests {
         assert!(kept.contains("\"wide\"") && kept.contains("110"), "{kept}");
         assert!(document_look(&desk, cx).line_numbers, "on by default");
         cx.dispatch_action(super::LineNumbers);
-        assert!(!document_look(&desk, cx).line_numbers, "the menu hides them");
+        assert!(
+            !document_look(&desk, cx).line_numbers,
+            "the menu hides them"
+        );
         let kept = std::fs::read_to_string(data.path().join("look.json")).expect("kept");
         assert!(kept.contains("\"source_line_numbers\": false"), "{kept}");
     }
@@ -461,7 +465,11 @@ mod tests {
         let (desk, cx) = start(cx, data.path());
         open(&desk, &path, cx);
         let rows = cx.update(|_, cx| cx.global::<ely_ui::settings::DocumentRows>().0.clone());
-        assert_eq!(cx.update(|_, cx| rows(cx).len()), 2, "size and web pictures");
+        assert_eq!(
+            cx.update(|_, cx| rows(cx).len()),
+            2,
+            "size and web pictures"
+        );
         desk.update(cx, |desk, cx| desk.size_to(130, cx));
         assert_eq!(document_look(&desk, cx).scale, 1.3);
         let kept = std::fs::read_to_string(data.path().join("look.json")).expect("kept");
@@ -469,7 +477,11 @@ mod tests {
         let focus = desk.read_with(cx, |desk, _| desk.core.focus.clone());
         cx.update(|window, cx| window.focus(&focus, cx));
         cx.dispatch_action(super::Larger);
-        assert_eq!(desk.read_with(cx, |desk, _| desk.look.size), 140, "the row reads it");
+        assert_eq!(
+            desk.read_with(cx, |desk, _| desk.look.size),
+            140,
+            "the row reads it"
+        );
         desk.update(cx, |desk, cx| desk.size_to(100, cx));
         assert_eq!(document_look(&desk, cx).scale, 1.0);
     }

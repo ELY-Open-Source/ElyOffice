@@ -54,7 +54,11 @@ impl LokView {
     /// Up and Down walk the offered functions.
     pub(super) fn walk(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
         let count = self.cell.functions.len();
-        if count == 0 || self.completion.pending() || self.drafting.0 || keystroke.modifiers != Modifiers::none() {
+        if count == 0
+            || self.completion.pending()
+            || self.drafting.0
+            || keystroke.modifiers != Modifiers::none()
+        {
             return false;
         }
         self.picked = match keystroke.key.as_str() {
@@ -133,7 +137,9 @@ impl LokView {
 
     /// Whether the current draft offers `name`; old lists offer nothing.
     pub fn draft_offers(&self, name: &str) -> bool {
-        self.draft_functions().iter().any(|item| item.label.as_ref() == name)
+        self.draft_functions()
+            .iter()
+            .any(|item| item.label.as_ref() == name)
     }
 
     /// The usage of the call at the last draft's cursor.

@@ -9,7 +9,9 @@ use ely_gpui_component::{
     documents::{DocPage, PrintPreview},
     overlays::Dialog as Card,
 };
-use gpui::{AnyElement, App, Context, Entity, IntoElement, ParentElement as _, Styled as _, Window, div};
+use gpui::{
+    AnyElement, App, Context, Entity, IntoElement, ParentElement as _, Styled as _, Window, div,
+};
 
 use crate::{Dialog, Tabs, dialogs::Dialogs, text};
 
@@ -38,7 +40,11 @@ pub(crate) fn show<H: Tabs>(pdf: PathBuf, cx: &mut Context<H>) {
                     height: sheet.size.1,
                 })
                 .collect();
-            host.core_mut().dialog = Some(Dialog::Print { pdf: pdf.clone(), folder: folder.clone(), pages: Rc::new(pages) });
+            host.core_mut().dialog = Some(Dialog::Print {
+                pdf: pdf.clone(),
+                folder: folder.clone(),
+                pages: Rc::new(pages),
+            });
             cx.notify();
         });
         if shown.is_err() {
@@ -78,22 +84,30 @@ pub(crate) fn card<H: Tabs + Dialogs>(
         let cancel = cancel.clone();
         move |window: &mut Window, cx: &mut App| cancel(window, cx)
     };
-    Card::new("office-print-preview", text(cx, "office.print.preview", &[]), closed)
-        .fullscreen()
-        .child(div().size_full().child(PrintPreview::laid_out(
-            "office-print",
-            pages.clone(),
-            print,
-            move |window, cx| cancel(window, cx),
-        )))
-        .into_any_element()
+    Card::new(
+        "office-print-preview",
+        text(cx, "office.print.preview", &[]),
+        closed,
+    )
+    .fullscreen()
+    .child(div().size_full().child(PrintPreview::laid_out(
+        "office-print",
+        pages.clone(),
+        print,
+        move |window, cx| cancel(window, cx),
+    )))
+    .into_any_element()
 }
 
 /// Removes the print copy and its pictures.
 fn drop_copy(pdf: &Path, folder: &Path) {
     // The copy may hold what a password guarded.
     if let Err(error) = std::fs::remove_file(pdf) {
-        log::error!("office: the print copy {} stays: {}", pdf.display(), ely_lok::logged(&error));
+        log::error!(
+            "office: the print copy {} stays: {}",
+            pdf.display(),
+            ely_lok::logged(&error)
+        );
     }
     drop_pages(folder);
 }
@@ -101,7 +115,11 @@ fn drop_copy(pdf: &Path, folder: &Path) {
 fn drop_pages(folder: &Path) {
     match std::fs::remove_dir_all(folder) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            log::error!("office: the print pictures in {} stay: {}", folder.display(), ely_lok::logged(&error))
+            log::error!(
+                "office: the print pictures in {} stay: {}",
+                folder.display(),
+                ely_lok::logged(&error)
+            )
         }
         _ => {}
     }

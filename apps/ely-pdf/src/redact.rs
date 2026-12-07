@@ -11,7 +11,10 @@ use ely_gpui_component::{
 };
 use ely_office::{Closing as _, Saving as _, Tabs as _, in_window};
 use ely_pdf_engine::{Cleaning, Reach, Region};
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, TaskExt as _, Window, div, px};
+use gpui::{
+    AnyElement, App, Context, IntoElement, ParentElement as _, Styled as _, TaskExt as _, Window,
+    div, px,
+};
 
 use crate::layout::Placed;
 use crate::pages::rect_on;
@@ -21,15 +24,26 @@ use crate::viewer::Viewer;
 /// A removal or cleaning, bound to its asked version.
 pub enum Removal {
     /// The marks as confirmed.
-    Redact { tab: u64, version: u64, regions: Vec<Region> },
+    Redact {
+        tab: u64,
+        version: u64,
+        regions: Vec<Region>,
+    },
     /// What cleaning reaches, once scanned, and what is chosen.
-    Clean { tab: u64, version: u64, reach: Reach, what: Cleaning },
+    Clean {
+        tab: u64,
+        version: u64,
+        reach: Reach,
+        what: Cleaning,
+    },
 }
 
 impl Removal {
     fn bound(&self) -> (u64, u64) {
         match self {
-            Removal::Redact { tab, version, .. } | Removal::Clean { tab, version, .. } => (*tab, *version),
+            Removal::Redact { tab, version, .. } | Removal::Clean { tab, version, .. } => {
+                (*tab, *version)
+            }
         }
     }
 }
@@ -40,10 +54,20 @@ fn inside(rect: &[f32; 4], (x, y): (f32, f32)) -> bool {
 
 impl PdfView {
     /// Marks regions; a click on one unmarks it.
-    pub fn mark_regions(&mut self, page: usize, boxes: Vec<[f32; 4]>, click: Option<(f32, f32)>, cx: &mut Context<Self>) {
+    pub fn mark_regions(
+        &mut self,
+        page: usize,
+        boxes: Vec<[f32; 4]>,
+        click: Option<(f32, f32)>,
+        cx: &mut Context<Self>,
+    ) {
         match click {
-            Some(at) => self.redactions.retain(|r| !(r.page == page && inside(&r.rect, at))),
-            None => self.redactions.extend(boxes.into_iter().map(|rect| Region { page, rect })),
+            Some(at) => self
+                .redactions
+                .retain(|r| !(r.page == page && inside(&r.rect, at))),
+            None => self
+                .redactions
+                .extend(boxes.into_iter().map(|rect| Region { page, rect })),
         }
         log::info!("pdf: {} regions marked to remove", self.redactions.len());
         cx.notify();
@@ -57,7 +81,10 @@ impl PdfView {
             .map(|r| {
                 let (x, y, w, h) = rect_on(r.rect, size, self.rotate, scale);
                 let box_ = div().absolute().left(px(x)).top(px(y)).w(px(w)).h(px(h));
-                box_.bg(gpui::black().opacity(0.8)).border_1().border_color(colors.danger).into_any_element()
+                box_.bg(gpui::black().opacity(0.8))
+                    .border_1()
+                    .border_color(colors.danger)
+                    .into_any_element()
             })
             .collect()
     }
@@ -79,15 +106,22 @@ impl Viewer {
             let text = Self::text(cx, "pdf.redact.none", &[]);
             return self.toast(text, Severity::Info, cx);
         }
-        self.removal = Some(Removal::Redact { tab, version: read.version, regions: read.redactions.clone() });
+        self.removal = Some(Removal::Redact {
+            tab,
+            version: read.version,
+            regions: read.redactions.clone(),
+        });
         cx.notify();
     }
 
     pub fn clear_redactions(&mut self, cx: &mut Context<Self>) {
-        self.on_view(|view, cx| {
-            view.redactions.clear();
-            cx.notify();
-        }, cx);
+        self.on_view(
+            |view, cx| {
+                view.redactions.clear();
+                cx.notify();
+            },
+            cx,
+        );
     }
 
     pub fn ask_clean(&mut self, cx: &mut Context<Self>) {
@@ -100,11 +134,20 @@ impl Viewer {
             move |worker, doc| worker.get()?.clean_scan(*doc, &scratch),
             move |viewer, read, _, cx| match read {
                 // An edit since makes the counts stale.
-                Ok(_) if viewer.tab(tab).is_none_or(|open| open.view.read(cx).version != version) => {
+                Ok(_)
+                    if viewer
+                        .tab(tab)
+                        .is_none_or(|open| open.view.read(cx).version != version) =>
+                {
                     log::info!("pdf: a cleaning scan came back after an edit")
                 }
                 Ok(reach) => {
-                    viewer.removal = Some(Removal::Clean { tab, version, reach, what: Cleaning::default() });
+                    viewer.removal = Some(Removal::Clean {
+                        tab,
+                        version,
+                        reach,
+                        what: Cleaning::default(),
+                    });
                     cx.notify();
                 }
                 Err(error) => viewer.failed("pdf.doing.clean_scan", &error, cx),
@@ -150,9 +193,15 @@ impl Viewer {
     }
 
     /// Writes, checks, then hands the new file over.
-    pub(crate) fn write_removal(&mut self, removal: Removal, target: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn write_removal(
+        &mut self,
+        removal: Removal,
+        target: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
         let (tab, version) = removal.bound();
-        let (Some(open), Some(view)) = (self.tab(tab), self.tab(tab).map(|tab| tab.view.clone())) else {
+        let (Some(open), Some(view)) = (self.tab(tab), self.tab(tab).map(|tab| tab.view.clone()))
+        else {
             return;
         };
         // What was confirmed is what is written, or nothing.
@@ -168,17 +217,39 @@ impl Viewer {
         let (shown, opened) = (ely_office::files::file_name(&target), target.clone());
         match self.holder(&target) {
             Ok(None) => {}
-            Ok(Some(_)) => return self.toast(Self::text(cx, "pdf.extract.taken", &[("name", &shown)]), Severity::Danger, cx),
+            Ok(Some(_)) => {
+                return self.toast(
+                    Self::text(cx, "pdf.extract.taken", &[("name", &shown)]),
+                    Severity::Danger,
+                    cx,
+                );
+            }
             Err(error) => return self.failed_write(&shown, &error, cx),
         }
-        let (work, path, revision) = (open.work.join("removal.pdf"), open.session.path().map(PathBuf::from), open.session.revision());
-        log::info!("pdf: writes a {} copy", if matches!(removal, Removal::Redact { .. }) { "redacted" } else { "cleaned" });
+        let (work, path, revision) = (
+            open.work.join("removal.pdf"),
+            open.session.path().map(PathBuf::from),
+            open.session.revision(),
+        );
+        log::info!(
+            "pdf: writes a {} copy",
+            if matches!(removal, Removal::Redact { .. }) {
+                "redacted"
+            } else {
+                "cleaned"
+            }
+        );
         self.read_in(
             tab,
             move |worker, doc| {
                 let report = match removal {
-                    Removal::Redact { regions, .. } => worker.get()?.redact(*doc, &regions, &work).map(|r| r.regions)?,
-                    Removal::Clean { what, .. } => worker.get()?.clean(*doc, what, &work).map(|_| 0)?,
+                    Removal::Redact { regions, .. } => worker
+                        .get()?
+                        .redact(*doc, &regions, &work)
+                        .map(|r| r.regions)?,
+                    Removal::Clean { what, .. } => {
+                        worker.get()?.clean(*doc, what, &work).map(|_| 0)?
+                    }
                 };
                 let bytes = std::fs::read(&work)?;
                 // The work copy goes; a plain delete, not a wipe.
@@ -187,8 +258,21 @@ impl Viewer {
                 Ok(report)
             },
             move |viewer, done, _, cx| match done {
-                Ok(0) => viewer.toast_output(Self::text(cx, "pdf.clean.done", &[("name", &shown)]), opened.clone(), cx),
-                Ok(n) => viewer.toast_output(ely_ui::i18n::counted(cx, "pdf.redact.done", n as u64, &[("name", &shown), ("count", &n.to_string())]), opened.clone(), cx),
+                Ok(0) => viewer.toast_output(
+                    Self::text(cx, "pdf.clean.done", &[("name", &shown)]),
+                    opened.clone(),
+                    cx,
+                ),
+                Ok(n) => viewer.toast_output(
+                    ely_ui::i18n::counted(
+                        cx,
+                        "pdf.redact.done",
+                        n as u64,
+                        &[("name", &shown), ("count", &n.to_string())],
+                    ),
+                    opened.clone(),
+                    cx,
+                ),
                 Err(error) => viewer.failed_write(&shown, &error, cx),
             },
             cx,
@@ -201,9 +285,16 @@ impl Viewer {
         let this = cx.entity();
         let name = self.tab(removal.bound().0)?.name.to_string();
         let (title, body) = match removal {
-            Removal::Clean { reach, what, .. } => ("pdf.clean.title", self.clean_rows(reach, *what, &this, cx)),
+            Removal::Clean { reach, what, .. } => {
+                ("pdf.clean.title", self.clean_rows(reach, *what, &this, cx))
+            }
             Removal::Redact { regions, .. } => {
-                let count = ely_ui::i18n::counted(cx, "pdf.redact.count", regions.len() as u64, &[("count", &regions.len().to_string())]);
+                let count = ely_ui::i18n::counted(
+                    cx,
+                    "pdf.redact.count",
+                    regions.len() as u64,
+                    &[("count", &regions.len().to_string())],
+                );
                 ("pdf.redact.title", div().child(count).into_any_element())
             }
         };
@@ -226,12 +317,20 @@ impl Viewer {
                 Button::new("pdf-removal-go", go)
                     .variant(ButtonVariant::Primary)
                     .disabled(!ready)
-                    .on_click(move |_, _, cx| this.update(cx, |viewer, cx| viewer.choose_output(cx)))
+                    .on_click(move |_, _, cx| {
+                        this.update(cx, |viewer, cx| viewer.choose_output(cx))
+                    })
             });
         Some(card.into_any_element())
     }
 
-    fn clean_rows(&self, reach: &Reach, what: Cleaning, this: &gpui::Entity<Self>, cx: &mut Context<Self>) -> AnyElement {
+    fn clean_rows(
+        &self,
+        reach: &Reach,
+        what: Cleaning,
+        this: &gpui::Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let row = |at: usize, key: &str, count: usize, on: bool, set: fn(&mut Cleaning, bool)| {
             let this = this.clone();
             Checkbox::new(("pdf-clean", at), on)
@@ -250,10 +349,30 @@ impl Viewer {
             .flex()
             .flex_col()
             .gap_2()
-            .child(row(0, "pdf.clean.meta", reach.meta, what.meta, |w, on| w.meta = on))
-            .child(row(1, "pdf.clean.annots", reach.annots, what.annots, |w, on| w.annots = on))
-            .child(row(2, "pdf.clean.files", reach.files, what.files, |w, on| w.files = on))
-            .child(row(3, "pdf.clean.hidden", reach.hidden + reach.scripts + reach.hidden_annots, what.hidden, |w, on| w.hidden = on))
+            .child(row(0, "pdf.clean.meta", reach.meta, what.meta, |w, on| {
+                w.meta = on
+            }))
+            .child(row(
+                1,
+                "pdf.clean.annots",
+                reach.annots,
+                what.annots,
+                |w, on| w.annots = on,
+            ))
+            .child(row(
+                2,
+                "pdf.clean.files",
+                reach.files,
+                what.files,
+                |w, on| w.files = on,
+            ))
+            .child(row(
+                3,
+                "pdf.clean.hidden",
+                reach.hidden + reach.scripts + reach.hidden_annots,
+                what.hidden,
+                |w, on| w.hidden = on,
+            ))
             .into_any_element()
     }
 }
@@ -262,7 +381,10 @@ impl Viewer {
 mod tests {
     #[test]
     fn a_new_file_sits_beside_the_old_by_name() {
-        assert_eq!(super::beside("report.pdf", "redacted"), "report-redacted.pdf");
+        assert_eq!(
+            super::beside("report.pdf", "redacted"),
+            "report-redacted.pdf"
+        );
         assert_eq!(super::beside("notes", "cleaned"), "notes-cleaned.pdf");
     }
 }

@@ -50,7 +50,14 @@ fn every_clipboard_chord_is_elys_own_action() {
     ] {
         assert_eq!(action(keys), Some(name), "{keys}");
     }
-    for keys in ["insert", "delete", "c", "ctrl-shift-v", "alt-ctrl-c", "ctrl-shift-insert"] {
+    for keys in [
+        "insert",
+        "delete",
+        "c",
+        "ctrl-shift-v",
+        "alt-ctrl-c",
+        "ctrl-shift-insert",
+    ] {
         assert_eq!(action(keys), None, "{keys} stays a key");
     }
 }
@@ -78,9 +85,17 @@ fn copied_flavors_pick_the_richest_clip() {
         flavor("text/plain;charset=utf-8", "1"),
         flavor("image/png", "png"),
     ]);
-    let pictured = Clip::Pictured { html: "<table/>".into(), text: "1".into(), png: b"png".to_vec() };
+    let pictured = Clip::Pictured {
+        html: "<table/>".into(),
+        text: "1".into(),
+        png: b"png".to_vec(),
+    };
     assert_eq!(cells, Some(pictured.clone()), "cells keep their picture");
-    assert_eq!(flavor_of(pictured).0, "text/html", "a paste back reads cells");
+    assert_eq!(
+        flavor_of(pictured).0,
+        "text/html",
+        "a paste back reads cells"
+    );
     assert_eq!(clip_of(Vec::new()), None);
     assert_eq!(
         flavor_of(Clip::Text("t".into())).0,
@@ -107,13 +122,22 @@ fn a_failed_input_still_reports_the_revision_it_reached() {
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let source = dir.path().join("book.fods");
     std::fs::write(&source, crate::client::tests::input::FODS).expect("the fixture writes");
-    let doc = worker.load(&crate::file_url(&source)).expect("the book loads");
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the book loads");
     // Nothing merged to split: the kernel refuses.
-    let input = Input::Run { commands: vec![("cells.split", Vec::new())], at: None };
+    let input = Input::Run {
+        commands: vec![("cells.split", Vec::new())],
+        at: None,
+    };
     let (outcome, now, picture) = run(&mut worker, &doc, input);
     assert!(outcome.is_err(), "the split fails");
     let reached = worker.now(&doc).expect("the state");
-    assert_eq!(now.map(|(rev, ..)| rev), Some(reached.rev), "the view learns the revision anyway");
+    assert_eq!(
+        now.map(|(rev, ..)| rev),
+        Some(reached.rev),
+        "the view learns the revision anyway"
+    );
     assert!(reached.rev > doc.rev, "the request counted");
     assert_eq!(picture, Err("it failed"), "a failed edit is never timed");
 }
@@ -127,23 +151,35 @@ fn a_key_knows_its_own_picture() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let area = (0, 0, 3840, 3840);
-    let key = || Input::Text { text: "7".into(), ends: true };
-    for (name, body) in [("note.fodt", crate::client::tests::FODT), ("book.fods", crate::client::tests::input::FODS)] {
+    let key = || Input::Text {
+        text: "7".into(),
+        ends: true,
+    };
+    for (name, body) in [
+        ("note.fodt", crate::client::tests::FODT),
+        ("book.fods", crate::client::tests::input::FODS),
+    ] {
         let source = dir.path().join(name);
         std::fs::write(&source, body).expect("the fixture writes");
-        let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
-        doc.visible_area(&mut worker, area, (64, 3840)).expect("the area sets");
+        let doc = worker
+            .load(&crate::file_url(&source))
+            .expect("the document loads");
+        doc.visible_area(&mut worker, area, (64, 3840))
+            .expect("the area sets");
         crate::client::tests::click(&mut worker, &doc, 150, 150);
         // Nothing painted: the kernel drops every invalidation.
         let (outcome, _, picture) = run(&mut worker, &doc, key());
         outcome.expect("the key posts");
         let (_, now, blind, _) = worker.state(&doc).expect("the state");
         assert!(blind, "{name}: an unpainted screen is blind");
-        let Ok(Some(shows)) = picture else { panic!("{name}: an unseen key never timed: {picture:?}") };
+        let Ok(Some(shows)) = picture else {
+            panic!("{name}: an unseen key never timed: {picture:?}")
+        };
         assert!(shows <= now, "{name}: the first paint shows the key");
         for n in 0..10 {
             // As the view: the dirtied screen repaints after each edit.
-            doc.paint_tile(&mut worker, area, (64, 64)).expect("a tile paints");
+            doc.paint_tile(&mut worker, area, (64, 64))
+                .expect("a tile paints");
             let (_, before, blind, _) = worker.state(&doc).expect("the state");
             assert!(!blind, "{name} key {n}: a painted screen is seen");
             let (outcome, _, picture) = run(&mut worker, &doc, key());
@@ -151,14 +187,24 @@ fn a_key_knows_its_own_picture() {
             let after = worker.state(&doc).expect("the state").1;
             // Seen, its callbacks land inside its own request.
             assert!(after > before, "{name} key {n} dirtied tiles");
-            assert_eq!(picture, Ok(Some(after)), "{name} key {n} saw its own callbacks");
+            assert_eq!(
+                picture,
+                Ok(Some(after)),
+                "{name} key {n} saw its own callbacks"
+            );
         }
     }
 }
 
 #[test]
 fn a_search_is_no_edit_but_a_replace_is() {
-    let run = |id: &'static str| super::Input::Run { commands: vec![(id, Vec::new())], at: None }.edits();
+    let run = |id: &'static str| {
+        super::Input::Run {
+            commands: vec![(id, Vec::new())],
+            at: None,
+        }
+        .edits()
+    };
     assert!(!run("find.run"), "finding changes nothing");
     assert!(run("find.replace"));
     assert!(run("text.replace"));
@@ -173,20 +219,35 @@ fn a_click_s_caret_is_heard_by_the_time_its_state_is_read() {
     };
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let lines: String = (1..=80).map(|n| format!("<text:p>Line {n}</text:p>")).collect();
+    let lines: String = (1..=80)
+        .map(|n| format!("<text:p>Line {n}</text:p>"))
+        .collect();
     let body = crate::client::tests::FODT.replace("<text:p>Hello 世界</text:p>", &lines);
     let source = dir.path().join("long.fodt");
     std::fs::write(&source, body).expect("the fixture writes");
-    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
-    let mut seen = poll_until(&mut worker, &doc, &crate::Events::default(), HANG, |seen| seen.cursor.is_some());
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the document loads");
+    let mut seen = poll_until(&mut worker, &doc, &crate::Events::default(), HANG, |seen| {
+        seen.cursor.is_some()
+    });
     // The last click moves nothing.
     for y in [9000, 4000, 4000] {
         click(&mut worker, &doc, 2000, y);
         let heard = worker.state(&doc).expect("the state").3;
         let at = poll_until(&mut worker, &doc, &seen, HANG, |seen| seen.seq >= heard);
         let cursor = at.cursor.expect("a caret");
-        assert!((cursor.1 - y).abs() < 600, "the caret {cursor:?} is at the click {y}");
-        let later = poll_until(&mut worker, &doc, &at, std::time::Duration::from_millis(500), |_| false);
+        assert!(
+            (cursor.1 - y).abs() < 600,
+            "the caret {cursor:?} is at the click {y}"
+        );
+        let later = poll_until(
+            &mut worker,
+            &doc,
+            &at,
+            std::time::Duration::from_millis(500),
+            |_| false,
+        );
         assert_eq!(later.cursor, at.cursor, "no caret comes after the count");
         seen = later;
     }

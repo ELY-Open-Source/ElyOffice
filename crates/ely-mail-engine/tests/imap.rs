@@ -430,7 +430,10 @@ async fn bytes_before_tls_are_refused() {
 #[tokio::test]
 async fn a_server_offering_id_hears_the_client_name() {
     let certs = certs();
-    let id = format!("{{tag}} ID (\"name\" \"ElyMail\" \"version\" \"{}\")", env!("CARGO_PKG_VERSION"));
+    let id = format!(
+        "{{tag}} ID (\"name\" \"ElyMail\" \"version\" \"{}\")",
+        env!("CARGO_PKG_VERSION")
+    );
     let (server, script) = serve(
         &certs,
         Security::Tls,
@@ -447,9 +450,13 @@ async fn a_server_offering_id_hears_the_client_name() {
         ],
     )
     .await;
-    let imap = Imap::connect(&server, &login(Secret::Password("pw".into())), &certs.trusted)
-        .await
-        .unwrap();
+    let imap = Imap::connect(
+        &server,
+        &login(Secret::Password("pw".into())),
+        &certs.trusted,
+    )
+    .await
+    .unwrap();
     imap.logout().await.unwrap();
     script.await.unwrap().unwrap();
 }

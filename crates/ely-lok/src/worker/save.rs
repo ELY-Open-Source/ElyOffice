@@ -20,7 +20,10 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
     if probed.is_some() {
         options = "Snapshot".into();
     }
-    if !matches!(options.as_str(), "" | "UTF8" | "Snapshot" | "TakeOwnership" | "TakeOwnership,TerminateEditing") {
+    if !matches!(
+        options.as_str(),
+        "" | "UTF8" | "Snapshot" | "TakeOwnership" | "TakeOwnership,TerminateEditing"
+    ) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "unknown save option",
@@ -29,14 +32,20 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
     if let Some(from) = probed {
         waits::probe(from);
     }
-    let sealed = options.starts_with("TakeOwnership").then(|| password(id)).flatten();
+    let sealed = options
+        .starts_with("TakeOwnership")
+        .then(|| password(id))
+        .flatten();
     let sent = match &sealed {
         Some(password) => format!("{options},Password={password}{PASSWORD_END}"),
         None => options.clone(),
     };
     let saved = with_doc(id, |doc| doc.save_as(&url, &format, &sent));
     if let Some(from) = probed {
-        log::info!("lok-worker: a probed snapshot, input from check {from}, saw {} checks", waits::unprobe());
+        log::info!(
+            "lok-worker: a probed snapshot, input from check {from}, saw {} checks",
+            waits::unprobe()
+        );
     }
     saved?.map_err(|error| match lok().error() {
         // Patch 0090 names the stop; the client reads it.
@@ -46,7 +55,10 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
         }
         said => io::Error::other(format!("{error}: {said}")),
     })?;
-    log::info!("lok-worker: saved as {format} to {url} ({options}, with its password: {})", sealed.is_some());
+    log::info!(
+        "lok-worker: saved as {format} to {url} ({options}, with its password: {})",
+        sealed.is_some()
+    );
     Ok(())
 }
 
@@ -54,14 +66,23 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
 fn passwords() -> MutexGuard<'static, HashMap<u64, String>> {
     static PASSWORDS: OnceLock<Mutex<HashMap<u64, String>>> = OnceLock::new();
     // Single inserts and removes leave no half state.
-    PASSWORDS.get_or_init(|| Mutex::new(HashMap::new())).lock().unwrap_or_else(PoisonError::into_inner)
+    PASSWORDS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 /// The kernel reads a save's password up to this word.
 const PASSWORD_END: &str = "PASSWORDEND";
 /// Words the kernel's save takes out before the password.
-const SAVE_WORDS: [&str; 6] =
-    [",Watermark=", "WATERMARKEND", ",FullSheetPreview=", "FULLSHEETPREVEND", ",Password=", PASSWORD_END];
+const SAVE_WORDS: [&str; 6] = [
+    ",Watermark=",
+    "WATERMARKEND",
+    ",FullSheetPreview=",
+    "FULLSHEETPREVEND",
+    ",Password=",
+    PASSWORD_END,
+];
 
 /// Whether a save can carry `password` whole.
 pub(super) fn keepable(password: &str) -> bool {
@@ -85,13 +106,18 @@ fn password(id: u64) -> Option<String> {
 
 /// `Snapshot:N`, a dev probe: the check input waits from.
 fn probed(options: &str) -> io::Result<Option<u64>> {
-    let Some(from) = options.strip_prefix("Snapshot:") else { return Ok(None) };
+    let Some(from) = options.strip_prefix("Snapshot:") else {
+        return Ok(None);
+    };
     if !(dev_mode() && cfg!(debug_assertions)) {
         return Err(io::Error::other("the snapshot stop probe is dev-only"));
     }
     match from.parse::<u64>() {
         Ok(from) if from > 0 => Ok(Some(from)),
-        _ => Err(io::Error::new(io::ErrorKind::InvalidInput, "a probe counts checks from 1")),
+        _ => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a probe counts checks from 1",
+        )),
     }
 }
 

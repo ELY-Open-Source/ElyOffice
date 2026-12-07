@@ -4,8 +4,8 @@ use std::sync::atomic::Ordering;
 
 use ely_mail_engine::{Fetched, Key, Role, Store};
 use gpui::{
-    ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, NavigationDirection, PlatformInput,
-    TestAppContext, VisualTestContext, point, px,
+    ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent,
+    NavigationDirection, PlatformInput, TestAppContext, VisualTestContext, point, px,
 };
 
 use ely_gpui_component::primitives::Severity;
@@ -40,15 +40,39 @@ fn seeded(dir: &std::path::Path, picture: &str, web: Option<&str>) {
 fn stored(dir: &std::path::Path, bytes: &[u8]) {
     let mut store = Store::open(dir).unwrap();
     let ann = store.add_account(&account("bo@example.com")).unwrap();
-    let [inbox] = store.set_folders(ann, &[("INBOX", Some(Role::Inbox))]).unwrap().try_into().unwrap();
-    let text = Fetched::Text { bytes, missing: &[] };
-    store.put(inbox, &Key::Imap { uidvalidity: 1, uid: 1 }, &[], text).unwrap();
+    let [inbox] = store
+        .set_folders(ann, &[("INBOX", Some(Role::Inbox))])
+        .unwrap()
+        .try_into()
+        .unwrap();
+    let text = Fetched::Text {
+        bytes,
+        missing: &[],
+    };
+    store
+        .put(
+            inbox,
+            &Key::Imap {
+                uidvalidity: 1,
+                uid: 1,
+            },
+            &[],
+            text,
+        )
+        .unwrap();
 }
 
 /// The one letter, opened; its body's selector.
 fn shown(mail: &Entity<Mail>, cx: &mut VisualTestContext) -> &'static str {
-    settle(cx, |app| matches!(&mail.read(app).listing.mails, Some(Ok(rows)) if rows.len() == 1));
-    let key = cx.update(|_, app| mail.read(app).listing.mails.clone().unwrap().unwrap()[0].key.clone());
+    settle(
+        cx,
+        |app| matches!(&mail.read(app).listing.mails, Some(Ok(rows)) if rows.len() == 1),
+    );
+    let key = cx.update(|_, app| {
+        mail.read(app).listing.mails.clone().unwrap().unwrap()[0]
+            .key
+            .clone()
+    });
     cx.update(|_, app| mail.update(app, |mail, cx| mail.select(&[key], cx)));
     settle(cx, |app| opened(mail, app).is_some());
     let id = cx.update(|_, app| mail.read(app).reading.shown.as_ref().unwrap().id);
@@ -89,7 +113,11 @@ fn the_body_copies_by_keys_and_from_its_menu() {
     cx.simulate_click(first, Modifiers::none());
     cx.simulate_keystrokes("secondary-a");
     cx.simulate_keystrokes("secondary-c");
-    assert_eq!(clipboard(cx).as_deref(), Some(WHOLE), "every line, in order");
+    assert_eq!(
+        clipboard(cx).as_deref(),
+        Some(WHOLE),
+        "every line, in order"
+    );
     cx.write_to_clipboard(ClipboardItem::new_string("before".into()));
     right_at(first, cx);
     choose("down", cx);
@@ -104,7 +132,9 @@ fn an_inline_picture_saves_and_a_blocked_one_fetches_nothing() {
     let mut cx = TestAppContext::single();
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     let named = shown(&mail, cx);
-    let picture = cx.debug_bounds("markdown-picture").expect("the inline picture is drawn");
+    let picture = cx
+        .debug_bounds("markdown-picture")
+        .expect("the inline picture is drawn");
     let chosen = dir.path().join("dot.png");
     let target = chosen.clone();
     right_at(picture.center(), cx);
@@ -113,13 +143,30 @@ fn an_inline_picture_saves_and_a_blocked_one_fetches_nothing() {
     cx.simulate_new_path_selection(move |_| Some(target));
     settle(cx, |_| chosen.exists());
     let want = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, DOT).unwrap();
-    assert_eq!(std::fs::read(&chosen).unwrap(), want, "the picture's own bytes");
+    assert_eq!(
+        std::fs::read(&chosen).unwrap(),
+        want,
+        "the picture's own bytes"
+    );
     let body = cx.debug_bounds(named).expect("the body is drawn");
     right_at(point(body.left() + px(4.0), body.bottom() - px(4.0)), cx);
     choose("down down", cx);
-    assert_eq!(served.load(Ordering::SeqCst), 0, "a blocked picture stays unfetched");
-    let asked = cx.update(|_, app| mail.read(app).body_asked.as_ref().map(|offer| offer.what.press.image.clone()));
-    assert_eq!(asked, Some(Some(web)), "the press found the blocked picture");
+    assert_eq!(
+        served.load(Ordering::SeqCst),
+        0,
+        "a blocked picture stays unfetched"
+    );
+    let asked = cx.update(|_, app| {
+        mail.read(app)
+            .body_asked
+            .as_ref()
+            .map(|offer| offer.what.press.image.clone())
+    });
+    assert_eq!(
+        asked,
+        Some(Some(web)),
+        "the press found the blocked picture"
+    );
 }
 
 #[test]
@@ -148,13 +195,19 @@ fn an_inline_picture_copies_as_an_image() {
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     shown(&mail, cx);
     clipboard::write(&Clip::Text("before".into())).expect("writes");
-    let picture = cx.debug_bounds("markdown-picture").expect("the inline picture is drawn");
+    let picture = cx
+        .debug_bounds("markdown-picture")
+        .expect("the inline picture is drawn");
     right_at(picture.center(), cx);
     choose("down", cx);
     let Some(Clip::Png(png)) = clipboard::read().expect("reads") else {
         panic!("no image on the clipboard")
     };
-    assert_eq!(png.get(1..4), Some(&b"PNG"[..]), "an image, not its address");
+    assert_eq!(
+        png.get(1..4),
+        Some(&b"PNG"[..]),
+        "an image, not its address"
+    );
     assert_eq!(png[0], 0x89, "the PNG signature");
 }
 
@@ -162,7 +215,11 @@ fn an_inline_picture_copies_as_an_image() {
 fn linked<'a>(
     dir: &std::path::Path,
     cx: &'a mut TestAppContext,
-) -> (Entity<Mail>, &'a mut VisualTestContext, gpui::Point<gpui::Pixels>) {
+) -> (
+    Entity<Mail>,
+    &'a mut VisualTestContext,
+    gpui::Point<gpui::Pixels>,
+) {
     let bytes = "From: Ann <ann@example.com>\r\nTo: Bo <bo@example.com>\r\nSubject: site\r\n\
                  Date: 3 Jan 2024 10:00:00 +0000\r\nContent-Type: text/html\r\n\r\n\
                  <p><a href=\"https://example.com/page?q=1\">site</a> and more</p>\r\n";
@@ -176,8 +233,19 @@ fn linked<'a>(
 /// Presses and releases `button` at `at`; no frame between.
 fn pressed_at(at: gpui::Point<gpui::Pixels>, button: MouseButton, cx: &mut VisualTestContext) {
     let modifiers = Modifiers::none();
-    let down = MouseDownEvent { position: at, modifiers, button, click_count: 1, first_mouse: false };
-    let up = MouseUpEvent { position: at, modifiers, button, click_count: 1 };
+    let down = MouseDownEvent {
+        position: at,
+        modifiers,
+        button,
+        click_count: 1,
+        first_mouse: false,
+    };
+    let up = MouseUpEvent {
+        position: at,
+        modifiers,
+        button,
+        click_count: 1,
+    };
     // Windows may send the release before the next frame.
     cx.update(|window, app| {
         window.dispatch_event(PlatformInput::MouseDown(down), app);
@@ -192,7 +260,10 @@ fn a_link_in_the_body_opens_in_the_browser() {
     let mut cx = TestAppContext::single();
     let (_mail, cx, at) = linked(dir.path(), &mut cx);
     pressed_at(at, MouseButton::Left, cx);
-    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/page?q=1"));
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/page?q=1")
+    );
 }
 
 #[test]
@@ -202,14 +273,27 @@ fn a_right_press_on_a_link_offers_the_menu_and_opens_nothing() {
     let (mail, cx, at) = linked(dir.path(), &mut cx);
     pressed_at(at, MouseButton::Right, cx);
     assert_eq!(cx.opened_url(), None, "a right press never opens");
-    let link = cx.update(|_, app| mail.read(app).body_asked.as_ref().map(|offer| offer.what.press.link.clone()));
-    assert_eq!(link, Some(Some("https://example.com/page?q=1".to_owned())), "the menu names the link");
+    let link = cx.update(|_, app| {
+        mail.read(app)
+            .body_asked
+            .as_ref()
+            .map(|offer| offer.what.press.link.clone())
+    });
+    assert_eq!(
+        link,
+        Some(Some("https://example.com/page?q=1".to_owned())),
+        "the menu names the link"
+    );
 }
 
 #[test]
 fn only_a_left_click_opens_a_link() {
     let (back, forward) = (NavigationDirection::Back, NavigationDirection::Forward);
-    let buttons = [MouseButton::Middle, MouseButton::Navigate(back), MouseButton::Navigate(forward)];
+    let buttons = [
+        MouseButton::Middle,
+        MouseButton::Navigate(back),
+        MouseButton::Navigate(forward),
+    ];
     let opened: Vec<_> = (buttons.into_iter())
         .map(|button| {
             let dir = tempfile::tempdir().unwrap();
@@ -219,5 +303,9 @@ fn only_a_left_click_opens_a_link() {
             (button, cx.opened_url())
         })
         .collect();
-    assert_eq!(opened, buttons.map(|button| (button, None)), "only the left button opens");
+    assert_eq!(
+        opened,
+        buttons.map(|button| (button, None)),
+        "only the left button opens"
+    );
 }

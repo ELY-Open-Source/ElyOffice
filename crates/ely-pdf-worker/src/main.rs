@@ -46,7 +46,12 @@ struct Doc {
 impl Doc {
     /// Equal marks, equal documents.
     fn mark(&self) -> String {
-        self.steps[..self.at].iter().rev().flatten().next().map_or_else(|| "0".into(), u64::to_string)
+        self.steps[..self.at]
+            .iter()
+            .rev()
+            .flatten()
+            .next()
+            .map_or_else(|| "0".into(), u64::to_string)
     }
 
     /// Matches MuPDF's steps; a new last step is `made`.
@@ -54,7 +59,8 @@ impl Doc {
         let (at, count) = mupdf.state(&self.open)?;
         if at > self.at {
             self.steps.truncate(self.at);
-            self.steps.extend((self.at..at).map(|step| made.filter(|_| step + 1 == at)));
+            self.steps
+                .extend((self.at..at).map(|step| made.filter(|_| step + 1 == at)));
         }
         // Steps MuPDF keeps but no edit made are never redone.
         self.steps.resize(count, None);
@@ -69,7 +75,10 @@ impl Doc {
             false => self.steps[..self.at].iter().any(Option::is_some),
         };
         if !able {
-            return Err(io::Error::other(format!("nothing to {}", if redo { "redo" } else { "undo" })));
+            return Err(io::Error::other(format!(
+                "nothing to {}",
+                if redo { "redo" } else { "undo" }
+            )));
         }
         loop {
             if let Err(error) = mupdf.undo(&self.open, redo) {
@@ -120,8 +129,15 @@ impl Worker {
     }
 
     /// Runs one edit on `id`; it becomes the next step.
-    fn edited(&mut self, id: u64, edit: impl FnOnce(&Mupdf, &Open) -> io::Result<()>) -> io::Result<String> {
-        let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+    fn edited(
+        &mut self,
+        id: u64,
+        edit: impl FnOnce(&Mupdf, &Open) -> io::Result<()>,
+    ) -> io::Result<String> {
+        let doc = self
+            .docs
+            .get_mut(&id)
+            .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
         if let Err(error) = edit(&self.mupdf, &doc.open) {
             // A failed edit may have dropped MuPDF's redo steps.
             doc.sync(&self.mupdf, None)?;
@@ -142,7 +158,10 @@ impl Worker {
             tag::HISTORY => self.record(id)?.mark(),
             tag::UNDO => {
                 let redo = ask.u64()? != 0;
-                let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+                let doc = self
+                    .docs
+                    .get_mut(&id)
+                    .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
                 doc.step(&self.mupdf, redo)?
             }
             tag::DELETE => {
@@ -154,7 +173,10 @@ impl Worker {
                 self.edited(id, |mupdf, doc| mupdf.move_pages(doc, &pages, to))?
             }
             tag::ROTATE => {
-                let (pages, by) = (pages(ask)?, i32::try_from(ask.i64()?).map_err(io::Error::other)?);
+                let (pages, by) = (
+                    pages(ask)?,
+                    i32::try_from(ask.i64()?).map_err(io::Error::other)?,
+                );
                 self.edited(id, |mupdf, doc| mupdf.rotate_pages(doc, &pages, by))?
             }
             tag::CROP => {
@@ -167,7 +189,10 @@ impl Worker {
             }
             tag::BLANK => {
                 let at = ask.u64()? as usize;
-                let size = (f32::from_bits(ask.u64()? as u32), f32::from_bits(ask.u64()? as u32));
+                let size = (
+                    f32::from_bits(ask.u64()? as u32),
+                    f32::from_bits(ask.u64()? as u32),
+                );
                 self.edited(id, |mupdf, doc| mupdf.insert_blank(doc, at, size))?
             }
             tag::INSERT => {
@@ -180,8 +205,13 @@ impl Worker {
             }
             tag::EXTRACT => {
                 let (pages, out) = (pages(ask)?, ask.str()?);
-                let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
-                let done = self.mupdf.extract(&doc.open, &pages, out.as_ref(), &doc.password);
+                let doc = self
+                    .docs
+                    .get_mut(&id)
+                    .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+                let done = self
+                    .mupdf
+                    .extract(&doc.open, &pages, out.as_ref(), &doc.password);
                 doc.sync(&self.mupdf, None)?;
                 done?;
                 return Ok(Vec::new());
@@ -208,8 +238,13 @@ impl Worker {
             }
             tag::MOVE_TEXT => {
                 let (at, block, expected) = (ask.u64()? as usize, ask.u64()? as usize, ask.str()?);
-                let by = (f32::from_bits(ask.u64()? as u32), f32::from_bits(ask.u64()? as u32));
-                self.edited(id, |mupdf, doc| mupdf.move_text(doc, at, (block, &expected), by))?
+                let by = (
+                    f32::from_bits(ask.u64()? as u32),
+                    f32::from_bits(ask.u64()? as u32),
+                );
+                self.edited(id, |mupdf, doc| {
+                    mupdf.move_text(doc, at, (block, &expected), by)
+                })?
             }
             tag::ADD_IMAGE => {
                 let (at, path, mut rect) = (ask.u64()? as usize, ask.str()?, [0f32; 4]);
@@ -218,11 +253,17 @@ impl Worker {
                 }
                 self.edited(id, |mupdf, doc| mupdf.add_image(doc, at, &path, rect))?
             }
-            tag::ANNOTS => return self.mupdf.annots(&self.record(id)?.open, ask.u64()? as usize),
+            tag::ANNOTS => {
+                return self
+                    .mupdf
+                    .annots(&self.record(id)?.open, ask.u64()? as usize);
+            }
             tag::OCR_PAGE => {
                 let (at, lang, datadir) = (ask.u64()? as usize, ask.str()?, ask.str()?);
                 let dpi = f32::from_bits(ask.u64()? as u32);
-                let lines = self.mupdf.ocr_page(&self.record(id)?.open, at, &lang, &datadir, dpi)?;
+                let lines =
+                    self.mupdf
+                        .ocr_page(&self.record(id)?.open, at, &lang, &datadir, dpi)?;
                 log::info!("pdf-worker: OCR read page {at} of document {id}");
                 return Ok(lines);
             }
@@ -234,7 +275,11 @@ impl Worker {
                 let json = ask.str()?;
                 self.edited(id, |mupdf, doc| mupdf.outline_edit(doc, &json))?
             }
-            tag::LINKS => return self.mupdf.links(&self.record(id)?.open, ask.u64()? as usize),
+            tag::LINKS => {
+                return self
+                    .mupdf
+                    .links(&self.record(id)?.open, ask.u64()? as usize);
+            }
             tag::LINK_EDIT => {
                 let (at, json) = (ask.u64()? as usize, ask.str()?);
                 self.edited(id, |mupdf, doc| mupdf.link_edit(doc, at, &json))?
@@ -257,19 +302,25 @@ impl Worker {
             tag::REDACT => {
                 let (json, out) = (ask.str()?, ask.str()?);
                 let record = self.record(id)?;
-                let report = self.mupdf.redact(&record.open, &json, out.as_ref(), &record.password)?;
+                let report =
+                    self.mupdf
+                        .redact(&record.open, &json, out.as_ref(), &record.password)?;
                 log::info!("pdf-worker: wrote a redacted copy of document {id}");
                 return Ok(report);
             }
             tag::CLEAN_SCAN => {
                 let scratch = ask.str()?;
                 let record = self.record(id)?;
-                return self.mupdf.clean_scan(&record.open, scratch.as_ref(), &record.password);
+                return self
+                    .mupdf
+                    .clean_scan(&record.open, scratch.as_ref(), &record.password);
             }
             tag::CLEAN => {
                 let (mask, out) = (ask.u64()? as u32, ask.str()?);
                 let record = self.record(id)?;
-                let left = self.mupdf.clean(&record.open, mask, out.as_ref(), &record.password)?;
+                let left = self
+                    .mupdf
+                    .clean(&record.open, mask, out.as_ref(), &record.password)?;
                 log::info!("pdf-worker: wrote a cleaned copy of document {id}");
                 return Ok(left);
             }
@@ -281,7 +332,11 @@ impl Worker {
             tag::CHANGE_ANNOT | tag::CHANGE_FIELD | tag::FILL | tag::DELETE_ANNOT => {
                 let (at, object, value) = (ask.u64()? as usize, ask.u64()?, ask.str()?);
                 if kind == tag::DELETE_ANNOT {
-                    let needed = if value == "field" { may::EDIT | may::ANNOTATE } else { may::ANNOTATE };
+                    let needed = if value == "field" {
+                        may::EDIT | may::ANNOTATE
+                    } else {
+                        may::ANNOTATE
+                    };
                     secure::refuse(needed, self.allowed(id)?)?;
                 }
                 self.edited(id, |mupdf, doc| match kind {
@@ -300,7 +355,10 @@ impl Worker {
             }
             tag::SAVE => {
                 let out = ask.str()?;
-                let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+                let doc = self
+                    .docs
+                    .get_mut(&id)
+                    .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
                 let done = self.mupdf.save(&doc.open, out.as_ref(), &doc.password);
                 doc.sync(&self.mupdf, None)?;
                 done?;
@@ -310,7 +368,11 @@ impl Worker {
             tag::PERMISSIONS | tag::OWNER | tag::PROTECT => return self.secure(kind, id, ask),
             tag::SIGNATURES | tag::SIGN | tag::SIGNED => return self.signing(kind, id, ask),
             tag::CHECK_PICTURES => return self.check_pictures(id),
-            tag::EXPORT_IMAGE | tag::EXPORT_TEXT | tag::OPTIMIZE | tag::PRINT_COPY | tag::REPAIR_REPORT => return self.output(kind, id, ask),
+            tag::EXPORT_IMAGE
+            | tag::EXPORT_TEXT
+            | tag::OPTIMIZE
+            | tag::PRINT_COPY
+            | tag::REPAIR_REPORT => return self.output(kind, id, ask),
             other => return Err(io::Error::other(format!("no request {other}"))),
         };
         Ok(Pack::new().str(&mark).bytes())
@@ -335,11 +397,18 @@ impl Worker {
                     match self.mupdf.kind(&open)? {
                         1 => {}
                         2 => return Ok((false, false, false)),
-                        _ => return Err(Worded::error(io::ErrorKind::InvalidData, "pdf.error.not_pdf", &[])),
+                        _ => {
+                            return Err(Worded::error(
+                                io::ErrorKind::InvalidData,
+                                "pdf.error.not_pdf",
+                                &[],
+                            ));
+                        }
                     }
                     let locked = self.mupdf.locked(&open)?;
                     // Unprotected files answer 1; owners carry bit 4.
-                    let owner = !locked && matches!(self.mupdf.unlock(&open, "")?, access if access == 1 || access & 4 != 0);
+                    let owner = !locked
+                        && matches!(self.mupdf.unlock(&open, "")?, access if access == 1 || access & 4 != 0);
                     self.mupdf.journal(&open)?;
                     Ok::<_, io::Error>((locked, owner, true))
                 })();
@@ -354,13 +423,30 @@ impl Worker {
                 let id = self.next;
                 self.next += 1;
                 let warnings = output::open_warnings();
-                let doc = Doc { open, password: String::new(), owner, pdf, warnings, repair: None, found: false, copy: None, steps: Vec::new(), at: 0 };
+                let doc = Doc {
+                    open,
+                    password: String::new(),
+                    owner,
+                    pdf,
+                    warnings,
+                    repair: None,
+                    found: false,
+                    copy: None,
+                    steps: Vec::new(),
+                    at: 0,
+                };
                 self.docs.insert(id, doc);
-                if pdf && !locked && let Err(error) = self.repair(id) {
+                if pdf
+                    && !locked
+                    && let Err(error) = self.repair(id)
+                {
                     self.forget(id)?;
                     return Err(error);
                 }
-                log::info!("pdf-worker: opened document {id}, locked {locked}, {} documents open", self.docs.len());
+                log::info!(
+                    "pdf-worker: opened document {id}, locked {locked}, {} documents open",
+                    self.docs.len()
+                );
                 Ok(Pack::new().u64(id).u64(u64::from(locked)).bytes())
             }
             tag::UNLOCK => {
@@ -426,19 +512,29 @@ impl Worker {
         let (id, expected) = (ask.u64()?, ask.u64()?);
         let doc = self.record(id)?;
         if expected != ely_pdf_engine::proto::ANY && doc.mark() != expected.to_string() {
-            return Err(io::Error::other(format!("{}document {id} is at {}, not {expected}", ely_pdf_engine::proto::STALE, doc.mark())));
+            return Err(io::Error::other(format!(
+                "{}document {id} is at {}, not {expected}",
+                ely_pdf_engine::proto::STALE,
+                doc.mark()
+            )));
         }
         Ok([&id.to_le_bytes()[..], ask.rest()].concat())
     }
 
     /// Releases document `id` and its repaired copy.
     fn forget(&mut self, id: u64) -> io::Result<()> {
-        let doc = self.docs.remove(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        let doc = self
+            .docs
+            .remove(&id)
+            .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
         self.mupdf.close(doc.open);
         if let Some(copy) = doc.copy {
             std::fs::remove_file(copy)?;
         }
-        log::info!("pdf-worker: closed document {id}, {} documents open", self.docs.len());
+        log::info!(
+            "pdf-worker: closed document {id}, {} documents open",
+            self.docs.len()
+        );
         Ok(())
     }
 }
@@ -447,7 +543,9 @@ fn main() -> io::Result<()> {
     ely_ipc::log_records()?;
     ffi::script_font();
     // Numbers from another worker process match nothing here.
-    let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(io::Error::other)?;
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?;
     let prefix = (u64::from(std::process::id()) ^ u64::from(started.subsec_nanos())) & 0xffff_ffff;
     let mut worker = Worker {
         mupdf: Mupdf::new()?,
@@ -464,7 +562,11 @@ fn main() -> io::Result<()> {
             Ok(reply) => write_frame(&mut output, tag::OK, id, &reply),
             Err(error) => {
                 // Text may quote the document: reply, never log.
-                log::warn!("pdf-worker: request {kind} failed ({:?}, MuPDF {:?})", error.kind(), ffi::class(&error));
+                log::warn!(
+                    "pdf-worker: request {kind} failed ({:?}, MuPDF {:?})",
+                    error.kind(),
+                    ffi::class(&error)
+                );
                 write_frame(&mut output, tag::ERR, id, Worded::wire(&error).as_bytes())
             }
         };

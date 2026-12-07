@@ -2,7 +2,9 @@
 
 use ely_gpui_component::{buttons::Button, data_display::PropertyGroup, theme::ControlSize};
 use ely_office::panel::{button, color_state, palette, row, send, toggle};
-use gpui::{AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, div};
+use gpui::{
+    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, SharedString, div,
+};
 
 use super::Props;
 use crate::docs::Docs;
@@ -95,7 +97,10 @@ impl Props {
                 palette(
                     &cx.entity(),
                     "table.shading",
-                    (color_state(self, ".uno:TableCellBackgroundColor", cx), "office.props.automatic"),
+                    (
+                        color_state(self, ".uno:TableCellBackgroundColor", cx),
+                        "office.props.automatic",
+                    ),
                     None,
                     cx,
                 ),

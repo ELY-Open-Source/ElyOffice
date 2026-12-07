@@ -6,7 +6,10 @@ pub(super) const EN: &[(&str, &str)] = &[
         "This document does not allow {what}. Enter the owner password to lift its limits.",
     ),
     ("pdf.may.print", "printing"),
-    ("pdf.epub.read_only", "An EPUB book opens to read, search and copy; it cannot be changed, saved or printed."),
+    (
+        "pdf.epub.read_only",
+        "An EPUB book opens to read, search and copy; it cannot be changed, saved or printed.",
+    ),
     ("pdf.may.copy", "copying text and pages"),
     ("pdf.may.edit", "changing content"),
     ("pdf.may.annotate", "annotating"),
@@ -85,7 +88,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("pdf.sign.location", "Location"),
     ("pdf.sign.tail", "signed"),
     ("pdf.sign.done", "Saved {name}, signed and checked."),
-    ("pdf.sign.save_first", "Save the document first; the signature goes on the saved file."),
+    (
+        "pdf.sign.save_first",
+        "Save the document first; the signature goes on the saved file.",
+    ),
     ("pdf.visible.open", "Add Visible Signature…"),
     ("pdf.visible.title", "Visible signature"),
     (
@@ -142,7 +148,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
         "此文档不允许{what}。输入所有者密码可解除限制。",
     ),
     ("pdf.may.print", "打印"),
-    ("pdf.epub.read_only", "EPUB 电子书只供阅读、搜索与复制，不能修改、保存或打印。"),
+    (
+        "pdf.epub.read_only",
+        "EPUB 电子书只供阅读、搜索与复制，不能修改、保存或打印。",
+    ),
     ("pdf.may.copy", "复制文字与页面"),
     ("pdf.may.edit", "修改内容"),
     ("pdf.may.annotate", "添加批注"),
@@ -212,7 +221,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("pdf.sign.location", "地点"),
     ("pdf.sign.tail", "已签名"),
     ("pdf.sign.done", "已保存 {name}，已签名并核对。"),
-    ("pdf.sign.save_first", "请先保存文档；签名要落在已保存的文件上。"),
+    (
+        "pdf.sign.save_first",
+        "请先保存文档；签名要落在已保存的文件上。",
+    ),
     ("pdf.visible.open", "添加可视签名…"),
     ("pdf.visible.title", "可视签名"),
     (

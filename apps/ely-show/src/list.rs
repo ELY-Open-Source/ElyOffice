@@ -64,9 +64,15 @@ impl Deck {
         if picked.is_empty() {
             self.run_in(Some(tab), "object.deselect", &["false"], cx);
         }
-        let adds: Vec<[&str; 2]> =
-            picked.iter().enumerate().map(|(n, at)| [at.as_str(), if n > 0 { "true" } else { "false" }]).collect();
-        let commands: Vec<(&str, &[&str])> = adds.iter().map(|values| ("object.select", values.as_slice())).collect();
+        let adds: Vec<[&str; 2]> = picked
+            .iter()
+            .enumerate()
+            .map(|(n, at)| [at.as_str(), if n > 0 { "true" } else { "false" }])
+            .collect();
+        let commands: Vec<(&str, &[&str])> = adds
+            .iter()
+            .map(|values| ("object.select", values.as_slice()))
+            .collect();
         self.run_all_in(tab, &commands, cx);
         self.force_reread(tab, cx);
     }

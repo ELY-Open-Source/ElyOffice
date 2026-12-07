@@ -2,7 +2,10 @@
 
 pub(super) const EN: &[(&str, &str)] = &[
     ("pdf.failed", "{what} failed: {error}"),
-    ("pdf.reading.failed", "Could not access the saved reading position: {error}"),
+    (
+        "pdf.reading.failed",
+        "Could not access the saved reading position: {error}",
+    ),
     ("pdf.page.go_to", "Go to page"),
     ("pdf.page.previous", "Previous page"),
     ("pdf.page.next", "Next page"),
@@ -73,7 +76,10 @@ pub(super) const EN: &[(&str, &str)] = &[
         "pdf.text.missing",
         "This font cannot draw “{char}”. Choose another font.",
     ),
-    ("pdf.text.unwritable", "The document's own font cannot write new text. Choose another font."),
+    (
+        "pdf.text.unwritable",
+        "The document's own font cannot write new text. Choose another font.",
+    ),
     ("pdf.object.replace", "Replace Image…"),
     ("pdf.object.delete", "Delete"),
     ("pdf.annot.delete_highlight", "Delete Highlight"),
@@ -81,7 +87,10 @@ pub(super) const EN: &[(&str, &str)] = &[
         "pdf.object.changed",
         "The document changed meanwhile; nothing was done.",
     ),
-    ("pdf.pages.changed", "Pages are moving; nothing was done. Try again."),
+    (
+        "pdf.pages.changed",
+        "Pages are moving; nothing was done. Try again.",
+    ),
     ("pdf.tool.edit", "Edit Text and Images"),
     ("pdf.tool.text", "Add Text"),
     ("pdf.tool.image", "Add Image…"),
@@ -206,13 +215,19 @@ pub(super) const EN: &[(&str, &str)] = &[
         "pdf.redact.count",
         "{count} marked regions are removed for good.",
     ),
-    ("pdf.redact.count.one", "1 marked region is removed for good."),
+    (
+        "pdf.redact.count.one",
+        "1 marked region is removed for good.",
+    ),
     ("pdf.redact.tail", "redacted"),
     (
         "pdf.redact.done",
         "Saved {name}: {count} regions removed and checked.",
     ),
-    ("pdf.redact.done.one", "Saved {name}: 1 region removed and checked."),
+    (
+        "pdf.redact.done.one",
+        "Saved {name}: 1 region removed and checked.",
+    ),
     ("pdf.clean.open", "Clean Document…"),
     ("pdf.clean.title", "Clean {name}"),
     ("pdf.clean.meta", "Properties and metadata ({count})"),
@@ -232,9 +247,18 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("pdf.error.locked", "a password is needed"),
     ("pdf.error.no_pages", "no pages to show"),
     ("pdf.error.not_pdf", "the file is neither a PDF nor an EPUB"),
-    ("pdf.error.password_changed", "the file on disk refused the document's password"),
-    ("pdf.error.repaired_password", "the repaired copy refused the password"),
-    ("pdf.error.not_whole", "the document did not read whole: {report}"),
+    (
+        "pdf.error.password_changed",
+        "the file on disk refused the document's password",
+    ),
+    (
+        "pdf.error.repaired_password",
+        "the repaired copy refused the password",
+    ),
+    (
+        "pdf.error.not_whole",
+        "the document did not read whole: {report}",
+    ),
     ("pdf.error.denied", "the system refused access to a file"),
     ("pdf.error.full", "the disk is full"),
     ("pdf.error.missing", "a file it needs is gone"),
@@ -312,7 +336,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("pdf.text.apply", "应用"),
     ("pdf.text.erase", "删除文字"),
     ("pdf.text.missing", "这种字体画不出“{char}”。请换一种字体。"),
-    ("pdf.text.unwritable", "文档自带的字体写不了新字。请换一种字体。"),
+    (
+        "pdf.text.unwritable",
+        "文档自带的字体写不了新字。请换一种字体。",
+    ),
     ("pdf.object.replace", "替换图片…"),
     ("pdf.object.delete", "删除"),
     ("pdf.annot.delete_highlight", "删除高亮"),

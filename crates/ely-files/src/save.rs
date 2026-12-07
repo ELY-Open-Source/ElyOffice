@@ -6,18 +6,18 @@ use std::{
 use crate::{Fingerprint, SaveState};
 
 mod attach;
-mod write;
-#[cfg(test)]
-mod tests;
 #[cfg(all(test, target_os = "macos"))]
 mod full;
 #[cfg(all(test, unix))]
 mod readonly;
+#[cfg(test)]
+mod tests;
+mod write;
 
 pub use attach::{import_attachment, write_attachment};
+pub use write::{Done, Write};
 #[cfg(test)]
 pub(crate) use write::{save, save_as};
-pub use write::{Done, Write};
 
 /// The largest name the filesystem takes.
 const NAME_MAX: usize = 255;
@@ -29,12 +29,19 @@ fn with_path(path: &Path, error: io::Error) -> io::Error {
 
 /// A folder refusing new files, worded by its name.
 fn unwritable(folder: &Path, path: &Path, error: io::Error) -> io::Error {
-    if !matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem) {
+    if !matches!(
+        error.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem
+    ) {
         return with_path(path, error);
     }
     log::warn!("files: the folder takes no new file ({:?})", error.kind());
     match folder.file_name() {
-        Some(name) => ely_ipc::Worded::error(error.kind(), "office.save.folder", &[("folder", &name.to_string_lossy())]),
+        Some(name) => ely_ipc::Worded::error(
+            error.kind(),
+            "office.save.folder",
+            &[("folder", &name.to_string_lossy())],
+        ),
         // A drive's root has no name, only a path.
         None => ely_ipc::Worded::error(error.kind(), "office.save.root", &[]),
     }
@@ -81,7 +88,8 @@ fn numbered_name(stem: &str, counter: u32, ext: &str) -> String {
 pub fn save_atomic(path: &Path, bytes: &[u8], revision: u64) -> io::Result<Fingerprint> {
     let target = resolved(path)?;
     let folder = parent_dir(&target);
-    let mut staging = tempfile::NamedTempFile::new_in(folder).map_err(|e| unwritable(folder, path, e))?;
+    let mut staging =
+        tempfile::NamedTempFile::new_in(folder).map_err(|e| unwritable(folder, path, e))?;
     staging.write_all(bytes).map_err(|e| with_path(path, e))?;
     staging
         .as_file()

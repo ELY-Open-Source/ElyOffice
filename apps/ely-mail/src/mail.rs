@@ -35,7 +35,8 @@ use crate::{
 pub type Opener = Arc<dyn Fn(&Path) -> std::io::Result<()> + Send + Sync>;
 
 /// The OAuth server for a way of signing in.
-pub type Providers = Arc<dyn Fn(Auth) -> Option<ely_mail_engine::Result<oauth::Provider>> + Send + Sync>;
+pub type Providers =
+    Arc<dyn Fn(Auth) -> Option<ely_mail_engine::Result<oauth::Provider>> + Send + Sync>;
 
 /// What the engine runs on and keeps to.
 pub struct Parts {
@@ -161,11 +162,19 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     mail.update(cx, |mail, cx| mail.take_files(files, cx));
     let handed = mail.downgrade();
     ely_ui::on_open(cx, move |path, _, cx| {
-        handed.update(cx, |mail, cx| mail.take_files(vec![path], cx)).ok();
+        handed
+            .update(cx, |mail, cx| mail.take_files(vec![path], cx))
+            .ok();
     });
     // Closing the window leaves sync and the Outbox running.
     let kept = mail.clone();
-    let tray = ely_ui::tray::keep(app, TRAY_PNG, "envelope", move |window, cx| attach(app, &kept, true, window, cx), cx);
+    let tray = ely_ui::tray::keep(
+        app,
+        TRAY_PNG,
+        "envelope",
+        move |window, cx| attach(app, &kept, true, window, cx),
+        cx,
+    );
     if let Err(error) = tray {
         log::warn!("mail: no tray, so closing the window quits: {error:#}");
     }
@@ -175,7 +184,13 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
 const TRAY_PNG: &[u8] = include_bytes!("../../../assets/icons/ely-mail.png");
 
 /// The window's root around `mail`; `again` from the tray.
-pub(crate) fn attach(app: AppId, mail: &Entity<Mail>, again: bool, window: &mut Window, cx: &mut App) -> Entity<Root> {
+pub(crate) fn attach(
+    app: AppId,
+    mail: &Entity<Mail>,
+    again: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<Root> {
     let root = ely_ui::tool_root(app, mail.clone().into(), crate::menu::menus(cx), window, cx);
     mail.update(cx, |mail, cx| {
         if again {

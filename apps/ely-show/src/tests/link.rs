@@ -16,7 +16,10 @@ const MOD1: i32 = 0x2000;
 const ESCAPE: i32 = 1281;
 
 /// A blank deck whose window root keeps the toasts.
-pub(super) fn rooted(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(Entity<Deck>, Entity<Root>)> {
+pub(super) fn rooted(
+    cx: &mut TestAppContext,
+    dir: &std::path::Path,
+) -> Option<(Entity<Deck>, Entity<Root>)> {
     let deck = blank(cx, dir)?;
     let root = root_for(cx, &deck);
     Some((deck, root))
@@ -26,14 +29,25 @@ pub(super) fn rooted(cx: &mut TestAppContext, dir: &std::path::Path) -> Option<(
 pub(super) fn root_for(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<Root> {
     in_window(cx, deck, |deck, window, cx| {
         let this = cx.entity();
-        let root = ely_ui::document_root(ely_platform::AppId::Show, this.into(), &ely_ui::commands::FILE, Vec::new(), window, cx);
+        let root = ely_ui::document_root(
+            ely_platform::AppId::Show,
+            this.into(),
+            &ely_ui::commands::FILE,
+            Vec::new(),
+            window,
+            cx,
+        );
         deck.core.root = root.downgrade();
         root
     })
 }
 
 /// Runs `send` on the active deck's kernel document.
-pub(super) fn kernel(cx: &mut TestAppContext, deck: &Entity<Deck>, send: impl FnOnce(&mut ely_lok::Worker, &ely_lok::Doc)) {
+pub(super) fn kernel(
+    cx: &mut TestAppContext,
+    deck: &Entity<Deck>,
+    send: impl FnOnce(&mut ely_lok::Worker, &ely_lok::Doc),
+) {
     cx.update(|app| {
         let deck = deck.read(app);
         let doc = deck.active_tab().expect("a tab").doc.clone();
@@ -42,10 +56,22 @@ pub(super) fn kernel(cx: &mut TestAppContext, deck: &Entity<Deck>, send: impl Fn
 }
 
 /// Clicks the title at `x`, then types `typed`.
-pub(super) fn on_title(cx: &mut TestAppContext, deck: &Entity<Deck>, (x, modifiers): (i32, i32), typed: &str) {
+pub(super) fn on_title(
+    cx: &mut TestAppContext,
+    deck: &Entity<Deck>,
+    (x, modifiers): (i32, i32),
+    typed: &str,
+) {
     kernel(cx, deck, |worker, doc| {
         for kind in [0, 1] {
-            let click = ely_lok::Mouse { kind, x, y: 1100, count: 1, buttons: 1, modifiers };
+            let click = ely_lok::Mouse {
+                kind,
+                x,
+                y: 1100,
+                count: 1,
+                buttons: 1,
+                modifiers,
+            };
             worker.post_mouse(doc, click).expect("clicks");
         }
         for c in typed.chars() {
@@ -61,7 +87,10 @@ pub(super) fn edited_text(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Strin
         worker.run(doc, "edit.select_all", &[]).expect("selects");
         copied = worker.copy(doc).expect("copies");
     });
-    let (_, text) = copied.into_iter().find(|(mime, _)| mime.starts_with("text/plain")).expect("plain text");
+    let (_, text) = copied
+        .into_iter()
+        .find(|(mime, _)| mime.starts_with("text/plain"))
+        .expect("plain text");
     String::from_utf8(text).expect("UTF-8")
 }
 
@@ -95,24 +124,48 @@ fn a_link_in_edited_text_reports_no_error_and_survives_pptx() {
         return;
     };
     on_title(&mut cx, &deck, (7900, 0), "Plan ");
-    let caret = |app: &gpui::App| deck.read(app).active_tab().is_some_and(|tab| tab.view.read(app).caret());
+    let caret = |app: &gpui::App| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.view.read(app).caret())
+    };
     settle(&cx, caret);
     quiet(&cx, &deck);
     insert_link(&mut cx, &deck, (" the site ", ADDRESS));
     no_toasts(&mut cx, &root);
     assert_eq!(edited_text(&mut cx, &deck), "Plan the site");
-    kernel(&mut cx, &deck, |worker, doc| worker.post_key(doc, 0, ESCAPE).expect("leaves the text"));
+    kernel(&mut cx, &deck, |worker, doc| {
+        worker.post_key(doc, 0, ESCAPE).expect("leaves the text")
+    });
     settle(&cx, |app| !caret(app));
-    assert_eq!(undo_steps(&mut cx, &deck), 1, "the edit with its link is one step");
+    assert_eq!(
+        undo_steps(&mut cx, &deck),
+        1,
+        "the edit with its link is one step"
+    );
     let copy = dir.path().join("copy.pptx");
-    let id = cx.update(|app| deck.read(app).core.active()).expect("a tab");
-    in_window(&mut cx, &deck, |deck, window, cx| deck.write_as(id, copy.clone(), None, window, cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.name == "copy.pptx"));
+    let id = cx
+        .update(|app| deck.read(app).core.active())
+        .expect("a tab");
+    in_window(&mut cx, &deck, |deck, window, cx| {
+        deck.write_as(id, copy.clone(), None, window, cx)
+    });
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "copy.pptx")
+    });
     quiet(&cx, &deck);
     update(&mut cx, &deck, |deck, cx| deck.close_tab(id, cx));
     settle(&cx, |app| deck.read(app).core.tabs.is_empty());
-    update(&mut cx, &deck, |deck, cx| deck.open_with(copy.clone(), String::new(), cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| !tab.extra.slides.list.is_empty()));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.open_with(copy.clone(), String::new(), cx)
+    });
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| !tab.extra.slides.list.is_empty())
+    });
     quiet(&cx, &deck);
     // Ctrl+click on the linked words opens the address.
     on_title(&mut cx, &deck, (9000, MOD1), "");
@@ -147,12 +200,22 @@ fn a_clicked_local_or_script_link_opens_nothing() {
         return;
     };
     let refused = cx.update(|app| Deck::text(app, "office.link.refused", &[]));
-    let caret = |app: &gpui::App| deck.read(app).active_tab().is_some_and(|tab| tab.view.read(app).caret());
-    let unsafe_links = ["file:///etc/passwd", "vnd.sun.star.script:Standard.Module1.Main?language=Basic&location=document", "macro:///Tools.Misc.Run"];
+    let caret = |app: &gpui::App| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.view.read(app).caret())
+    };
+    let unsafe_links = [
+        "file:///etc/passwd",
+        "vnd.sun.star.script:Standard.Module1.Main?language=Basic&location=document",
+        "macro:///Tools.Misc.Run",
+    ];
     for address in unsafe_links {
         on_title(&mut cx, &deck, (7900, 0), "");
         settle(&cx, caret);
-        kernel(&mut cx, &deck, |worker, doc| worker.run(doc, "edit.select_all", &[]).expect("selects"));
+        kernel(&mut cx, &deck, |worker, doc| {
+            worker.run(doc, "edit.select_all", &[]).expect("selects")
+        });
         insert_link(&mut cx, &deck, ("the link", address));
         assert_eq!(edited_text(&mut cx, &deck), "the link");
         // Leave the text, then drop the selection.
@@ -162,11 +225,20 @@ fn a_clicked_local_or_script_link_opens_nothing() {
         });
         settle(&cx, |app| !caret(app));
         quiet(&cx, &deck);
-        let said = |app: &gpui::App| root.read(app).toasts(app).iter().filter(|(text, _)| *text == refused).count();
+        let said = |app: &gpui::App| {
+            root.read(app)
+                .toasts(app)
+                .iter()
+                .filter(|(text, _)| *text == refused)
+                .count()
+        };
         // Toasts leave on the test clock: this click's own.
         settle(&cx, |app| said(app) == 0);
         on_title(&mut cx, &deck, (7900, MOD1), "");
-        assert!(settled(&cx, |app| said(app) > 0), "{address}: no refusal toast");
+        assert!(
+            settled(&cx, |app| said(app) > 0),
+            "{address}: no refusal toast"
+        );
         assert_eq!(cx.opened_url(), None, "{address}");
     }
 }

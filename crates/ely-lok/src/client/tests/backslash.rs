@@ -10,7 +10,9 @@ fn loaded(install: &std::path::Path, name: &str) -> std::io::Result<()> {
     let mut worker = Worker::spawn(install, &dir.path().join("profile")).expect("the worker");
     worker.ready().expect("the worker passes its checks");
     let pid = worker.child.get().expect("the worker process").id();
-    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office").join(name);
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office")
+        .join(name);
     let (done, wait) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let loaded = worker.load(&crate::file_url(&file)).map(|_| ());
@@ -41,7 +43,12 @@ fn a_broken_package_fails_instead_of_asking() {
         return;
     };
     let error = loaded(&install, "broken.docx").expect_err("a broken package opened");
-    assert!(error.get_ref().is_some_and(|inner| inner.is::<crate::Damaged>()), "named as damaged: {error}");
+    assert!(
+        error
+            .get_ref()
+            .is_some_and(|inner| inner.is::<crate::Damaged>()),
+        "named as damaged: {error}"
+    );
 }
 
 #[test]
@@ -51,5 +58,10 @@ fn a_malformed_part_fails_instead_of_asking() {
         return;
     };
     let error = loaded(&install, "malformed.docx").expect_err("a malformed body opened");
-    assert!(error.get_ref().is_some_and(|inner| inner.is::<crate::Damaged>()), "named as damaged: {error}");
+    assert!(
+        error
+            .get_ref()
+            .is_some_and(|inner| inner.is::<crate::Damaged>()),
+        "named as damaged: {error}"
+    );
 }

@@ -18,7 +18,9 @@ pub fn region() -> Option<String> {
 
 /// The tag's region subtag; extensions and `@` keywords end it.
 pub fn region_of(tag: &str) -> Option<String> {
-    let alpha = |part: &str, lens: std::ops::RangeInclusive<usize>| lens.contains(&part.len()) && part.chars().all(|c| c.is_ascii_alphabetic());
+    let alpha = |part: &str, lens: std::ops::RangeInclusive<usize>| {
+        lens.contains(&part.len()) && part.chars().all(|c| c.is_ascii_alphabetic())
+    };
     let mut parts = tag.split('@').next().unwrap_or(tag).split(['-', '_']);
     // A private-use tag names no language.
     if !alpha(parts.next()?, 2..=8) {
@@ -34,7 +36,9 @@ pub fn region_of(tag: &str) -> Option<String> {
 #[cfg(target_os = "macos")]
 fn regional() -> Option<String> {
     use objc2_foundation::NSLocale;
-    NSLocale::currentLocale().regionCode().map(|code| code.to_string().to_ascii_uppercase())
+    NSLocale::currentLocale()
+        .regionCode()
+        .map(|code| code.to_string().to_ascii_uppercase())
 }
 
 #[cfg(target_os = "windows")]
@@ -119,12 +123,15 @@ mod tests {
 
     #[test]
     fn the_first_non_empty_variable_wins() {
-        assert_eq!(resolve_env(MESSAGES, env(&[("LANG", "zh_CN.UTF-8")])), "zh-CN");
         assert_eq!(
-            resolve_env(MESSAGES, env(&[
-                ("LC_MESSAGES", "fr_FR.UTF-8"),
-                ("LANG", "zh_CN.UTF-8")
-            ])),
+            resolve_env(MESSAGES, env(&[("LANG", "zh_CN.UTF-8")])),
+            "zh-CN"
+        );
+        assert_eq!(
+            resolve_env(
+                MESSAGES,
+                env(&[("LC_MESSAGES", "fr_FR.UTF-8"), ("LANG", "zh_CN.UTF-8")])
+            ),
             "fr-FR"
         );
         assert_eq!(
@@ -136,15 +143,24 @@ mod tests {
     #[test]
     fn c_and_posix_resolve_to_en_and_stop() {
         assert_eq!(
-            resolve_env(MESSAGES, env(&[("LC_ALL", "C.UTF-8"), ("LANG", "zh_CN.UTF-8")])),
+            resolve_env(
+                MESSAGES,
+                env(&[("LC_ALL", "C.UTF-8"), ("LANG", "zh_CN.UTF-8")])
+            ),
             "en"
         );
         assert_eq!(
-            resolve_env(MESSAGES, env(&[("LC_MESSAGES", "POSIX"), ("LANG", "zh_CN.UTF-8")])),
+            resolve_env(
+                MESSAGES,
+                env(&[("LC_MESSAGES", "POSIX"), ("LANG", "zh_CN.UTF-8")])
+            ),
             "en"
         );
         assert_eq!(
-            resolve_env(MESSAGES, env(&[("LC_ALL", "C"), ("LC_MESSAGES", "zh_CN.UTF-8")])),
+            resolve_env(
+                MESSAGES,
+                env(&[("LC_ALL", "C"), ("LC_MESSAGES", "zh_CN.UTF-8")])
+            ),
             "en"
         );
     }
@@ -162,7 +178,13 @@ mod tests {
         assert_eq!(region_of("x-us"), None);
         assert_eq!(region_of("i-klingon"), None);
         let paper = ["LC_ALL", "LC_PAPER", "LANG"];
-        assert_eq!(resolve_env(paper, env(&[("LC_PAPER", "en_US.UTF-8"), ("LANG", "de_DE.UTF-8")])), "en-US");
+        assert_eq!(
+            resolve_env(
+                paper,
+                env(&[("LC_PAPER", "en_US.UTF-8"), ("LANG", "de_DE.UTF-8")])
+            ),
+            "en-US"
+        );
     }
 
     #[test]

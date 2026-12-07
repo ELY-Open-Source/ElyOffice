@@ -15,8 +15,14 @@ pub(super) fn edge_json(name: &str, value: &str) -> io::Result<Option<serde_json
     if matches!(value, "keep" | "none") {
         return Ok(None);
     }
-    let bad = || invalid(format!("{name} is not keep, none or style:width:color: {value}"));
-    let mut parts = value.split(':').map(|part| part.parse::<i64>().map_err(|_| bad()));
+    let bad = || {
+        invalid(format!(
+            "{name} is not keep, none or style:width:color: {value}"
+        ))
+    };
+    let mut parts = value
+        .split(':')
+        .map(|part| part.parse::<i64>().map_err(|_| bad()));
     let (Some(style), Some(width), Some(color), None) =
         (parts.next(), parts.next(), parts.next(), parts.next())
     else {
@@ -27,7 +33,9 @@ pub(super) fn edge_json(name: &str, value: &str) -> io::Result<Option<serde_json
         return Err(invalid(format!("{name} has no line style {style}")));
     }
     if !(1..=EDGE_WIDTH_MAX).contains(&width) {
-        return Err(invalid(format!("{name} width is out of 1..{EDGE_WIDTH_MAX}: {width}")));
+        return Err(invalid(format!(
+            "{name} width is out of 1..{EDGE_WIDTH_MAX}: {width}"
+        )));
     }
     if !(0..=0xFF_FFFF).contains(&color) {
         return Err(invalid(format!("{name} color is out of range: {color}")));
@@ -59,8 +67,19 @@ mod tests {
         assert_eq!(dotted["value"][0]["value"], "16711680");
         assert_eq!(dotted["value"][4]["value"], "1");
         assert_eq!(dotted["value"][5]["value"], "35");
-        assert!(edge("none").expect("none").is_none(), "an absent line clears");
-        for bad in ["", "9:18:0", "0:0:0", "0:18", "0:18:0:1", "0:18:x", "0:18:16777216"] {
+        assert!(
+            edge("none").expect("none").is_none(),
+            "an absent line clears"
+        );
+        for bad in [
+            "",
+            "9:18:0",
+            "0:0:0",
+            "0:18",
+            "0:18:0:1",
+            "0:18:x",
+            "0:18:16777216",
+        ] {
             assert!(edge(bad).is_err(), "{bad:?}");
         }
         let json = find("cells.border")

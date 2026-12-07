@@ -11,7 +11,10 @@ use ely_gpui_component::{
 };
 use ely_office::{Closing as _, Tabs as _};
 use ely_pdf_engine::{Bookmark, BookmarkChange};
-use gpui::{Action, AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, Window, div};
+use gpui::{
+    Action, AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _,
+    IntoElement, ParentElement as _, Styled as _, Window, div,
+};
 
 use crate::document::{DeleteBookmark, RenameBookmark};
 use crate::view::PdfView;
@@ -31,7 +34,12 @@ pub struct Flat {
 pub fn flat(marks: &[Bookmark], above: &[usize], out: &mut Vec<Flat>) {
     for (at, mark) in marks.iter().enumerate() {
         let path: Vec<usize> = above.iter().copied().chain([at]).collect();
-        out.push(Flat { title: mark.title.clone(), level: path.len(), to: mark.page.map(|page| (page, mark.y)), path: path.clone() });
+        out.push(Flat {
+            title: mark.title.clone(),
+            level: path.len(),
+            to: mark.page.map(|page| (page, mark.y)),
+            path: path.clone(),
+        });
         flat(&mark.down, &path, out);
     }
 }
@@ -73,13 +81,20 @@ pub fn outline(view: &Entity<PdfView>, cx: &App) -> AnyElement {
     let mut items = Vec::new();
     flat(&view.read(cx).marks, &[], &mut items);
     if items.is_empty() {
-        return EmptyState::new("pdf-marks-none", IconName::File, Viewer::text(cx, "pdf.marks.none", &[])).into_any_element();
+        return EmptyState::new(
+            "pdf-marks-none",
+            IconName::File,
+            Viewer::text(cx, "pdf.marks.none", &[]),
+        )
+        .into_any_element();
     }
     let targets: Vec<Option<(usize, f32)>> = items.iter().map(|flat| flat.to).collect();
     let picked = view.read(cx).mark_pick;
     let view = view.clone();
     let mut outline = (items.into_iter().enumerate())
-        .fold(Outline::new("pdf-marks"), |outline, (at, flat)| outline.item(at.to_string(), flat.title, flat.level))
+        .fold(Outline::new("pdf-marks"), |outline, (at, flat)| {
+            outline.item(at.to_string(), flat.title, flat.level)
+        })
         .on_select(move |key, _, cx| {
             let Ok(at) = key.parse::<usize>() else {
                 return;
@@ -96,12 +111,24 @@ pub fn outline(view: &Entity<PdfView>, cx: &App) -> AnyElement {
         outline = outline.current(at.to_string());
     }
     let item = |key: &str, action: Box<dyn Action>| {
-        PopupItem::new(Viewer::text(cx, key, &[])).on_click(move |window, cx| window.dispatch_action(action.boxed_clone(), cx))
+        PopupItem::new(Viewer::text(cx, key, &[]))
+            .on_click(move |window, cx| window.dispatch_action(action.boxed_clone(), cx))
     };
-    let popup = Popup::new().item(item("pdf.mark.rename", Box::new(RenameBookmark))).item(item("pdf.mark.delete", Box::new(DeleteBookmark)));
-    let list = div().debug_selector(|| "pdf-marks".into()).p_2().child(outline);
-    let list = ScrollArea::new("pdf-marks-scroll").vertical().size_full().child(list);
-    ContextMenu::new("pdf-marks-menu", popup).size_full().child(list).into_any_element()
+    let popup = Popup::new()
+        .item(item("pdf.mark.rename", Box::new(RenameBookmark)))
+        .item(item("pdf.mark.delete", Box::new(DeleteBookmark)));
+    let list = div()
+        .debug_selector(|| "pdf-marks".into())
+        .p_2()
+        .child(outline);
+    let list = ScrollArea::new("pdf-marks-scroll")
+        .vertical()
+        .size_full()
+        .child(list);
+    ContextMenu::new("pdf-marks-menu", popup)
+        .size_full()
+        .child(list)
+        .into_any_element()
 }
 
 impl Viewer {
@@ -115,9 +142,19 @@ impl Viewer {
         let (title, expect, path, page) = match (add, picked) {
             (true, picked) => {
                 let n = (read.current + 1).to_string();
-                (Self::text(cx, "pdf.page.label", &[("n", &n)]).to_string(), None, place_for(&read.marks, picked.as_ref()), read.current)
+                (
+                    Self::text(cx, "pdf.page.label", &[("n", &n)]).to_string(),
+                    None,
+                    place_for(&read.marks, picked.as_ref()),
+                    read.current,
+                )
             }
-            (false, Some(flat)) => (flat.title.clone(), Some(flat.title), flat.path, read.current),
+            (false, Some(flat)) => (
+                flat.title.clone(),
+                Some(flat.title),
+                flat.path,
+                read.current,
+            ),
             (false, None) => return,
         };
         let version = read.version;
@@ -126,12 +163,27 @@ impl Viewer {
             field.set_text(title, cx);
             field
         });
-        self.naming = Some(Naming { tab, version, field, expect, path, page });
+        self.naming = Some(Naming {
+            tab,
+            version,
+            field,
+            expect,
+            path,
+            page,
+        });
         cx.notify();
     }
 
     pub(crate) fn name_bookmark(&mut self, title: String, cx: &mut Context<Self>) {
-        let Some(Naming { tab, version, expect, path, page, .. }) = self.naming.take() else {
+        let Some(Naming {
+            tab,
+            version,
+            expect,
+            path,
+            page,
+            ..
+        }) = self.naming.take()
+        else {
             return;
         };
         cx.notify();
@@ -139,11 +191,25 @@ impl Viewer {
             return;
         };
         let change = match expect {
-            None => BookmarkChange::Add { path, title, page, y: 0.0 },
-            Some(expect) => BookmarkChange::Edit { path, expect, title: Some(title), to: None },
+            None => BookmarkChange::Add {
+                path,
+                title,
+                page,
+                y: 0.0,
+            },
+            Some(expect) => BookmarkChange::Edit {
+                path,
+                expect,
+                title: Some(title),
+                to: None,
+            },
         };
         self.on_same(&view, version, cx, |view, cx| {
-            view.edit("pdf.doing.change_marks", move |worker, doc| worker.change_bookmark(doc, &change), cx)
+            view.edit(
+                "pdf.doing.change_marks",
+                move |worker, doc| worker.change_bookmark(doc, &change),
+                cx,
+            )
         });
     }
 
@@ -155,10 +221,17 @@ impl Viewer {
         let Some(flat) = picked else {
             return;
         };
-        let change = BookmarkChange::Delete { path: flat.path, expect: flat.title };
+        let change = BookmarkChange::Delete {
+            path: flat.path,
+            expect: flat.title,
+        };
         self.on_same(&view, version, cx, |view, cx| {
             view.mark_pick = None;
-            view.edit("pdf.doing.delete_mark", move |worker, doc| worker.change_bookmark(doc, &change), cx)
+            view.edit(
+                "pdf.doing.delete_mark",
+                move |worker, doc| worker.change_bookmark(doc, &change),
+                cx,
+            )
         });
     }
 
@@ -166,20 +239,39 @@ impl Viewer {
     pub fn naming_element(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let naming = self.naming.as_ref()?;
         let (closed, sent) = (cx.entity(), cx.entity());
-        let key = if naming.expect.is_some() { "pdf.mark.rename" } else { "pdf.mark.add" };
-        let prompt = PromptDialog::new("pdf-mark-name", Self::text(cx, key, &[]), &naming.field, move |_, cx| {
-            closed.update(cx, |viewer, cx| {
-                viewer.naming = None;
-                cx.notify();
-            })
-        })
+        let key = if naming.expect.is_some() {
+            "pdf.mark.rename"
+        } else {
+            "pdf.mark.add"
+        };
+        let prompt = PromptDialog::new(
+            "pdf-mark-name",
+            Self::text(cx, key, &[]),
+            &naming.field,
+            move |_, cx| {
+                closed.update(cx, |viewer, cx| {
+                    viewer.naming = None;
+                    cx.notify();
+                })
+            },
+        )
         .label(Self::text(cx, "pdf.mark.title", &[]))
         .submit(Self::text(cx, "pdf.text.apply", &[]))
         .check({
             let empty = Self::text(cx, "pdf.mark.empty", &[]);
-            move |title| if title.trim().is_empty() { Err(empty.clone()) } else { Ok(()) }
+            move |title| {
+                if title.trim().is_empty() {
+                    Err(empty.clone())
+                } else {
+                    Ok(())
+                }
+            }
         })
-        .on_submit(move |title, _, cx| sent.update(cx, |viewer, cx| viewer.name_bookmark(title.trim().to_string(), cx)));
+        .on_submit(move |title, _, cx| {
+            sent.update(cx, |viewer, cx| {
+                viewer.name_bookmark(title.trim().to_string(), cx)
+            })
+        });
         Some(prompt.into_any_element())
     }
 }
@@ -189,17 +281,39 @@ mod tests {
     use super::*;
 
     fn mark(title: &str, page: Option<usize>, down: Vec<Bookmark>) -> Bookmark {
-        Bookmark { title: title.into(), page, y: 0.0, down }
+        Bookmark {
+            title: title.into(),
+            page,
+            y: 0.0,
+            down,
+        }
     }
 
     #[test]
     fn bookmarks_flatten_with_levels_and_paths() {
-        let marks = [mark("A", Some(0), vec![mark("A1", Some(1), vec![])]), mark("Web", None, vec![])];
+        let marks = [
+            mark("A", Some(0), vec![mark("A1", Some(1), vec![])]),
+            mark("Web", None, vec![]),
+        ];
         let mut out = Vec::new();
         flat(&marks, &[], &mut out);
-        let short: Vec<(&str, usize, Vec<usize>)> = out.iter().map(|f| (f.title.as_str(), f.level, f.path.clone())).collect();
-        assert_eq!(short, [("A", 1, vec![0]), ("A1", 2, vec![0, 0]), ("Web", 1, vec![1])]);
-        assert_eq!(place_for(&marks, Some(&out[1])), [0, 1], "after the picked one");
+        let short: Vec<(&str, usize, Vec<usize>)> = out
+            .iter()
+            .map(|f| (f.title.as_str(), f.level, f.path.clone()))
+            .collect();
+        assert_eq!(
+            short,
+            [
+                ("A", 1, vec![0]),
+                ("A1", 2, vec![0, 0]),
+                ("Web", 1, vec![1])
+            ]
+        );
+        assert_eq!(
+            place_for(&marks, Some(&out[1])),
+            [0, 1],
+            "after the picked one"
+        );
         assert_eq!(place_for(&marks, None), [2], "else last");
     }
 }

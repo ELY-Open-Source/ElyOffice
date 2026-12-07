@@ -14,7 +14,8 @@ fn main() -> Result<()> {
             .file_name()
             .and_then(|name| name.to_str())
             .with_context(|| format!("{} has no name", path.display()))?;
-        let bytes = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+        let bytes =
+            std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
         let signed = format!("{}.sig", path.display());
         let signature = ely_platform::update::sign(&seed, name, &bytes)?;
         std::fs::write(&signed, signature).with_context(|| format!("cannot write {signed}"))?;

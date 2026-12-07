@@ -11,7 +11,10 @@ use ely_gpui_component::{
 };
 use ely_office::Closing as _;
 use ely_pdf_engine::{NewAnnot, Shape, Writing, Wrote};
-use gpui::{AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div};
+use gpui::{
+    AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
+    SharedString, Styled as _, Window, div,
+};
 
 use crate::content::Tool;
 use crate::view::PdfView;
@@ -24,9 +27,18 @@ const WIDTH: f32 = 160.0;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Stamp {
     /// Strokes scaled to fit a 1×`aspect` box.
-    Ink { strokes: Vec<Vec<(f32, f32)>>, aspect: f32 },
-    Typed { text: String, font: SharedString },
-    Picture { path: PathBuf, aspect: f32 },
+    Ink {
+        strokes: Vec<Vec<(f32, f32)>>,
+        aspect: f32,
+    },
+    Typed {
+        text: String,
+        font: SharedString,
+    },
+    Picture {
+        path: PathBuf,
+        aspect: f32,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -58,20 +70,38 @@ pub fn fitted(strokes: &[Vec<(f32, f32)>]) -> Option<(Strokes, f32)> {
     let (x1, y1) = points().fold((f32::MIN, f32::MIN), |(x, y), p| (x.max(p.0), y.max(p.1)));
     // The longer side spans 1, so tall strokes fit too.
     let width = (x1 - x0).max(y1 - y0).max(1.0);
-    let fitted = strokes.iter().map(|stroke| stroke.iter().map(|p| ((p.0 - x0) / width, (p.1 - y0) / width)).collect()).collect();
+    let fitted = strokes
+        .iter()
+        .map(|stroke| {
+            stroke
+                .iter()
+                .map(|p| ((p.0 - x0) / width, (p.1 - y0) / width))
+                .collect()
+        })
+        .collect();
     Some((fitted, (y1 - y0) / width))
 }
 
 /// A stamp's box: fitted to a drag, or click sized.
 pub fn placed(aspect: f32, rect: [f32; 4], click: bool) -> [f32; 4] {
     let (w, h) = (rect[2] - rect[0], rect[3] - rect[1]);
-    let width = if click { WIDTH } else { w.min(h / aspect.max(0.01)) };
+    let width = if click {
+        WIDTH
+    } else {
+        w.min(h / aspect.max(0.01))
+    };
     [rect[0], rect[1], rect[0] + width, rect[1] + width * aspect]
 }
 
 impl PdfView {
     /// Places the ready stamp at `rect` on `page`.
-    pub fn place_stamp(&mut self, page: usize, rect: [f32; 4], click: bool, cx: &mut Context<Self>) {
+    pub fn place_stamp(
+        &mut self,
+        page: usize,
+        rect: [f32; 4],
+        click: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(stamp) = self.stamp.take() else {
             return;
         };
@@ -80,8 +110,22 @@ impl PdfView {
             Stamp::Ink { strokes, aspect } => {
                 let at = placed(aspect, rect, click);
                 let scale = at[2] - at[0];
-                let strokes = strokes.iter().map(|stroke| stroke.iter().map(|p| (at[0] + p.0 * scale, at[1] + p.1 * scale)).collect()).collect();
-                let annot = NewAnnot { page, shape: Shape::Ink(strokes), rgb: Some(0), contents: String::new(), author: String::new() };
+                let strokes = strokes
+                    .iter()
+                    .map(|stroke| {
+                        stroke
+                            .iter()
+                            .map(|p| (at[0] + p.0 * scale, at[1] + p.1 * scale))
+                            .collect()
+                    })
+                    .collect();
+                let annot = NewAnnot {
+                    page,
+                    shape: Shape::Ink(strokes),
+                    rgb: Some(0),
+                    contents: String::new(),
+                    author: String::new(),
+                };
                 self.annotate("pdf.doing.sign_drawn", vec![annot], cx);
             }
             Stamp::Typed { text, font } => {
@@ -95,17 +139,25 @@ impl PdfView {
                     rgb: 0,
                     bx: [at[0], at[1], self.sizes[page].0 - at[0]],
                 };
-                let write = move |worker: &mut ely_pdf_engine::Worker, doc| match worker.put_text(doc, page, &writing, 0.0)? {
+                let write = move |worker: &mut ely_pdf_engine::Worker, doc| match worker
+                    .put_text(doc, page, &writing, 0.0)?
+                {
                     Wrote::Done(mark) => Ok(mark),
                     Wrote::Missing(c) => Err(crate::writes::no_glyph(c)),
                     Wrote::Unwritable => Err(crate::writes::unwritable()),
-                    Wrote::Preview(..) => Err(io::Error::other("a preview where a write was asked")),
+                    Wrote::Preview(..) => {
+                        Err(io::Error::other("a preview where a write was asked"))
+                    }
                 };
                 self.edit_at("pdf.doing.sign_typed", write, cx);
             }
             Stamp::Picture { path, aspect } => {
                 let at = placed(aspect, rect, click);
-                self.edit_at("pdf.doing.sign_picture", move |worker, doc| worker.add_image(doc, page, &path, at), cx);
+                self.edit_at(
+                    "pdf.doing.sign_picture",
+                    move |worker, doc| worker.add_image(doc, page, &path, at),
+                    cx,
+                );
             }
         }
     }
@@ -117,7 +169,13 @@ impl Viewer {
             return self.no_document(cx);
         }
         let name = cx.new(|cx| TextInput::new(window, cx));
-        self.making = Some(Making { mode: Mode::Draw, strokes: Vec::new(), name, font: "script".into(), picture: None });
+        self.making = Some(Making {
+            mode: Mode::Draw,
+            strokes: Vec::new(),
+            name,
+            font: "script".into(),
+            picture: None,
+        });
         cx.notify();
     }
 
@@ -141,16 +199,30 @@ impl Viewer {
         let making = self.making.as_ref()?;
         match making.mode {
             Mode::Draw => {
-                let strokes: Vec<Vec<(f32, f32)>> =
-                    making.strokes.iter().map(|stroke| stroke.iter().map(|p| (f32::from(p.x), f32::from(p.y))).collect()).collect();
+                let strokes: Vec<Vec<(f32, f32)>> = making
+                    .strokes
+                    .iter()
+                    .map(|stroke| {
+                        stroke
+                            .iter()
+                            .map(|p| (f32::from(p.x), f32::from(p.y)))
+                            .collect()
+                    })
+                    .collect();
                 let (strokes, aspect) = fitted(&strokes)?;
                 Some(Stamp::Ink { strokes, aspect })
             }
             Mode::Type => {
                 let text = making.name.read(cx).text().trim().to_string();
-                (!text.is_empty()).then(|| Stamp::Typed { text, font: making.font.clone() })
+                (!text.is_empty()).then(|| Stamp::Typed {
+                    text,
+                    font: making.font.clone(),
+                })
             }
-            Mode::Picture => making.picture.clone().map(|(path, aspect)| Stamp::Picture { path, aspect }),
+            Mode::Picture => making
+                .picture
+                .clone()
+                .map(|(path, aspect)| Stamp::Picture { path, aspect }),
         }
     }
 
@@ -196,7 +268,9 @@ impl Viewer {
                     "picture" => Mode::Picture,
                     _ => Mode::Draw,
                 };
-                switch.update(cx, |viewer, cx| viewer.set_making(cx, |making| making.mode = mode))
+                switch.update(cx, |viewer, cx| {
+                    viewer.set_making(cx, |making| making.mode = mode)
+                })
             });
         let body = match making.mode {
             Mode::Draw => {
@@ -204,13 +278,20 @@ impl Viewer {
                 SignaturePad::new("pdf-visible-pad", making.strokes.clone())
                     .on_change(move |strokes, _, cx| {
                         let strokes = strokes.to_vec();
-                        drawn.update(cx, |viewer, cx| viewer.set_making(cx, |making| making.strokes = strokes))
+                        drawn.update(cx, |viewer, cx| {
+                            viewer.set_making(cx, |making| making.strokes = strokes)
+                        })
                     })
                     .into_any_element()
             }
             Mode::Type => {
                 let fonts = std::iter::once(("script", "pdf.font.script"))
-                    .chain(crate::editing::FONTS.iter().copied().filter(|(value, _)| *value != "original"))
+                    .chain(
+                        crate::editing::FONTS
+                            .iter()
+                            .copied()
+                            .filter(|(value, _)| *value != "original"),
+                    )
                     .map(|(value, key)| Choice::new(value, label(key)))
                     .collect::<Vec<_>>();
                 let picked = this.clone();
@@ -219,22 +300,34 @@ impl Viewer {
                     .label(label("pdf.text.font"))
                     .on_change(move |value, _, cx| {
                         let value = value.clone();
-                        picked.update(cx, |viewer, cx| viewer.set_making(cx, |making| making.font = value))
+                        picked.update(cx, |viewer, cx| {
+                            viewer.set_making(cx, |making| making.font = value)
+                        })
                     });
                 DescriptionList::new()
-                    .item(label("pdf.visible.name"), div().w_full().child(Input::new(&making.name)))
+                    .item(
+                        label("pdf.visible.name"),
+                        div().w_full().child(Input::new(&making.name)),
+                    )
                     .item(label("pdf.text.font"), font)
                     .into_any_element()
             }
             Mode::Picture => {
-                let chosen = making.picture.as_ref().map_or_else(|| label("pdf.visible.no_picture"), |(path, _)| ely_office::files::file_name(path));
+                let chosen = making.picture.as_ref().map_or_else(
+                    || label("pdf.visible.no_picture"),
+                    |(path, _)| ely_office::files::file_name(path),
+                );
                 let pick = this.clone();
                 div()
                     .flex()
                     .gap_2()
                     .items_center()
                     .child(div().flex_1().child(chosen))
-                    .child(Button::new("pdf-visible-pick", label("pdf.sign.choose")).on_click(move |_, _, cx| pick.update(cx, |viewer, cx| viewer.choose_picture(cx))))
+                    .child(
+                        Button::new("pdf-visible-pick", label("pdf.sign.choose")).on_click(
+                            move |_, _, cx| pick.update(cx, |viewer, cx| viewer.choose_picture(cx)),
+                        ),
+                    )
                     .into_any_element()
             }
         };

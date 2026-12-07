@@ -33,7 +33,10 @@ impl Global for Front {}
 fn announce(cx: &mut App) {
     let front = main(cx);
     if cx.try_global::<Front>().is_none_or(|was| was.0 != front) {
-        log::info!("tray: the front document window is {:?}", front.map(|window| window.window_id()));
+        log::info!(
+            "tray: the front document window is {:?}",
+            front.map(|window| window.window_id())
+        );
         cx.set_global(Front(front));
     }
 }
@@ -42,7 +45,11 @@ fn announce(cx: &mut App) {
 pub(crate) fn set_main(app: AppId, window: AnyWindowHandle, cx: &mut App) {
     match cx.try_global::<Main>().is_some() {
         true => cx.global_mut::<Main>().windows.push(window),
-        false => cx.set_global(Main { app, windows: vec![window], kept: None }),
+        false => cx.set_global(Main {
+            app,
+            windows: vec![window],
+            kept: None,
+        }),
     }
     announce(cx);
 }
@@ -53,7 +60,9 @@ pub(crate) fn raised(window: AnyWindowHandle, cx: &mut App) {
         return;
     }
     let main = cx.global_mut::<Main>();
-    let Some(at) = main.windows.iter().position(|open| *open == window) else { return };
+    let Some(at) = main.windows.iter().position(|open| *open == window) else {
+        return;
+    };
     let window = main.windows.remove(at);
     main.windows.push(window);
     announce(cx);
@@ -61,7 +70,8 @@ pub(crate) fn raised(window: AnyWindowHandle, cx: &mut App) {
 
 /// Whether a document window is open.
 pub(crate) fn has_documents(cx: &mut App) -> bool {
-    cx.try_global::<Main>().is_some_and(|main| !main.windows.is_empty())
+    cx.try_global::<Main>()
+        .is_some_and(|main| !main.windows.is_empty())
 }
 
 /// A window closed: true quits; a tray keeps the app.
@@ -70,11 +80,18 @@ pub(crate) fn closed(window: WindowId, cx: &mut App) -> bool {
         return false;
     }
     let main = cx.global_mut::<Main>();
-    let Some(at) = main.windows.iter().position(|open| open.window_id() == window) else {
+    let Some(at) = main
+        .windows
+        .iter()
+        .position(|open| open.window_id() == window)
+    else {
         return false;
     };
     main.windows.remove(at);
-    log::info!("tray: a document window closed, {} left", main.windows.len());
+    log::info!(
+        "tray: a document window closed, {} left",
+        main.windows.len()
+    );
     let (left, kept) = (!main.windows.is_empty(), main.kept.is_some());
     announce(cx);
     if left {
@@ -100,15 +117,26 @@ pub fn keep(
         TrayItem::Separator,
         TrayItem::Action(i18n::text(cx, "menu.app.quit", &[("app", app.name())])),
     ];
-    let look = TrayLook { symbol, png, name: app.name().into() };
+    let look = TrayLook {
+        symbol,
+        png,
+        name: app.name().into(),
+    };
     let icon = TrayIcon::new(look, items, picked, cx)?;
     // gpui otherwise quits with the last window.
     cx.set_quit_mode(QuitMode::Explicit);
-    let kept = Some(Kept { reopen: Rc::new(reopen), _icon: icon });
+    let kept = Some(Kept {
+        reopen: Rc::new(reopen),
+        _icon: icon,
+    });
     match cx.try_global::<Main>().is_some() {
         true => cx.global_mut::<Main>().kept = kept,
         // The root builds before its window is known.
-        false => cx.set_global(Main { app, windows: Vec::new(), kept }),
+        false => cx.set_global(Main {
+            app,
+            windows: Vec::new(),
+            kept,
+        }),
     }
     Ok(())
 }
@@ -130,7 +158,8 @@ pub fn main_in_front(cx: &App) -> bool {
 
 /// Whether closing the main window leaves the app running.
 pub fn kept(cx: &App) -> bool {
-    cx.try_global::<Main>().is_some_and(|main| main.kept.is_some())
+    cx.try_global::<Main>()
+        .is_some_and(|main| main.kept.is_some())
 }
 
 /// The last active document window, while one is open.
@@ -146,7 +175,12 @@ pub fn show_main(cx: &mut App) -> Option<AnyWindowHandle> {
         Some(window) => window,
         None => {
             let reopen = main.kept.as_ref()?.reopen.clone();
-            let opened = crate::run::main_window(app, crate::run::Smoke::Off, move |_, window, cx| reopen(window, cx), cx);
+            let opened = crate::run::main_window(
+                app,
+                crate::run::Smoke::Off,
+                move |_, window, cx| reopen(window, cx),
+                cx,
+            );
             match opened {
                 Ok(window) => {
                     log::info!("tray: the main window opened again");
@@ -161,7 +195,9 @@ pub fn show_main(cx: &mut App) -> Option<AnyWindowHandle> {
         }
     };
     cx.activate(true);
-    window.update(cx, |_, window, _| window.activate_window()).ok()?;
+    window
+        .update(cx, |_, window, _| window.activate_window())
+        .ok()?;
     Some(window)
 }
 

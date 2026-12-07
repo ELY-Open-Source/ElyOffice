@@ -464,8 +464,15 @@ fn a_picture_turned_into_a_link_shows_the_link_by_size() {
         if section == ChangeSection::Staged {
             sh(&root, &["add", "p.png"]);
         }
-        let found = shown::read(&git(), &root, &entry(&root, "p.png"), section, Space::Exact, true)
-            .expect("reads");
+        let found = shown::read(
+            &git(),
+            &root,
+            &entry(&root, "p.png"),
+            section,
+            Space::Exact,
+            true,
+        )
+        .expect("reads");
         let want = (Some(png.len() as u64), Some("q.png".len() as u64));
         assert!(
             matches!(found, Found::Binary { old, new } if (old, new) == want),

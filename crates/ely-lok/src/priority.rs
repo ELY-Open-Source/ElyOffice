@@ -37,7 +37,11 @@ mod os {
                     tries += 1;
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
-                done => return done.map_err(|error| io::Error::new(error.kind(), format!("{GROUP}: {error}"))),
+                done => {
+                    return done.map_err(|error| {
+                        io::Error::new(error.kind(), format!("{GROUP}: {error}"))
+                    });
+                }
             }
         }
     }
@@ -77,7 +81,8 @@ mod os {
     use std::io;
 
     use windows_sys::Win32::System::Threading::{
-        GetCurrentProcess, PROCESS_MODE_BACKGROUND_BEGIN, PROCESS_MODE_BACKGROUND_END, SetPriorityClass,
+        GetCurrentProcess, PROCESS_MODE_BACKGROUND_BEGIN, PROCESS_MODE_BACKGROUND_END,
+        SetPriorityClass,
     };
 
     pub(super) fn background() -> io::Result<()> {
@@ -98,14 +103,16 @@ mod os {
 
 /// Lowers this process until an app takes it.
 pub(crate) fn background() -> io::Result<()> {
-    os::background().map_err(|error| io::Error::new(error.kind(), format!("background priority: {error}")))?;
+    os::background()
+        .map_err(|error| io::Error::new(error.kind(), format!("background priority: {error}")))?;
     log::info!("lok-worker: background priority");
     Ok(())
 }
 
 /// Back to normal once an app works with it.
 pub(crate) fn foreground() -> io::Result<()> {
-    os::foreground().map_err(|error| io::Error::new(error.kind(), format!("normal priority: {error}")))?;
+    os::foreground()
+        .map_err(|error| io::Error::new(error.kind(), format!("normal priority: {error}")))?;
     log::info!("lok-worker: normal priority");
     Ok(())
 }

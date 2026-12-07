@@ -172,13 +172,19 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.props.backward", "背面へ移動"),
     ("doc.props.back", "最背面へ移動"),
     ("doc.why.selection", "この選択範囲では使えません"),
-    ("doc.why.merge", "結合するにはセルを 2 つ以上選択してください"),
+    (
+        "doc.why.merge",
+        "結合するにはセルを 2 つ以上選択してください",
+    ),
     ("doc.why.heading", "カーソルを表の 1 行目に置いてください"),
     ("doc.why.header", "先にヘッダーをオンにしてください"),
     ("doc.why.footer", "先にフッターをオンにしてください"),
     ("doc.section.name", "セクション {n}"),
     ("doc.section.title", "セクション区切りを挿入しますか?"),
-    ("doc.section.detail", "新しいセクションには、このページからコピーした独自のページスタイルが付きます。元に戻す履歴は消去されます。"),
+    (
+        "doc.section.detail",
+        "新しいセクションには、このページからコピーした独自のページスタイルが付きます。元に戻す履歴は消去されます。",
+    ),
     ("doc.why.anchor", "このアンカーはここでは使えません"),
     ("doc.review.prev_change", "前の変更"),
     ("doc.review.next_change", "次の変更"),
@@ -197,8 +203,14 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.review.view.markup", "マーク付き"),
     ("doc.review.view.original", "元の文書"),
     ("doc.review.view.final", "最終版"),
-    ("doc.review.view.read_only", "元の文書は読み取り専用です。編集するには「マーク付き」か「最終版」に切り替えてください"),
-    ("doc.review.view.failed", "元の文書を準備できませんでした: {error}"),
+    (
+        "doc.review.view.read_only",
+        "元の文書は読み取り専用です。編集するには「マーク付き」か「最終版」に切り替えてください",
+    ),
+    (
+        "doc.review.view.failed",
+        "元の文書を準備できませんでした: {error}",
+    ),
     ("doc.review.view.changes", "変更のみ"),
     ("doc.review.view.inline", "本文に削除を表示"),
     ("doc.menu.numbering", "番号付け"),
@@ -217,5 +229,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.review.reviser.each", "{author}（{n}）"),
     ("doc.review.time_unknown", "時刻不明"),
     ("doc.review.change_meta", "{author} · {time}"),
-    ("doc.why.filtered", "すべて受け入れ・却下するには「すべての校閲者」を選択してください"),
+    (
+        "doc.why.filtered",
+        "すべて受け入れ・却下するには「すべての校閲者」を選択してください",
+    ),
 ];

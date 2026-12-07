@@ -3,105 +3,105 @@ use std::path::PathBuf;
 use super::*;
 
 mod analysis;
-mod backgrounds;
-mod markdown;
-mod marks;
-mod chart_place;
 mod autospace;
-mod tabs;
-mod borders;
+mod backgrounds;
 mod backslash;
+mod booleans;
+mod borders;
 mod by_address;
 mod by_format;
 mod by_range;
 mod by_structure;
+mod carry;
 mod cell_edit;
 mod cell_looks;
+mod chart_place;
 mod charts;
-mod dates;
-mod died;
 mod check;
-mod carry;
-mod shown_notes;
-mod shown_part;
-mod connectors;
 mod commands;
+mod connectors;
+mod dates;
 #[cfg(windows)]
 mod dde;
 mod deletions;
-mod numbering;
+mod died;
 mod docx;
 mod draft;
-mod opendoc;
 mod fallback;
 mod filter;
 mod fonts;
 mod format;
 mod formula;
-mod handouts;
+mod freed;
+mod gone;
 #[cfg(windows)]
 mod handles;
+mod handouts;
 mod idle;
-mod booleans;
 mod included;
 mod indent;
 mod independent;
-mod kept;
-mod macros;
-mod many;
-mod pivot;
-mod spill;
-pub(crate) mod input;
 mod inline;
+pub(crate) mod input;
 mod inserted;
-mod freed;
+mod kept;
 mod latency;
 pub(crate) mod layout;
 mod linked;
-mod margins;
 mod long;
-mod gone;
+mod macros;
+mod many;
+mod margins;
+mod markdown;
+mod marks;
+mod numbering;
+mod opendoc;
+mod pivot;
+mod shown_notes;
+mod shown_part;
+mod spill;
+mod tabs;
 // LC_ALL reliably sets the locale only here.
 #[cfg(target_os = "linux")]
 mod locale;
 // Fontconfig, and its XDG_DATA_HOME, only here.
 #[cfg(target_os = "linux")]
 mod installed;
-mod logs;
 mod links;
+mod logs;
 mod media;
 mod menus;
 mod motion;
 mod ole_links;
 mod output;
 mod packed;
-mod paste;
 mod paint;
+mod paste;
 mod playlist;
-pub(crate) mod reading;
 mod print;
 mod profile;
-mod refs;
 mod r_macros;
 mod read_only;
+pub(crate) mod reading;
+mod refs;
+mod resize;
 mod roundtrip;
 mod rules;
-mod scripted;
 mod scaled_pictures;
+mod scripted;
 mod seam;
-mod resize;
 mod sheet;
-mod table_style;
-mod trigger;
 pub(crate) mod show;
 mod slide_image;
 mod slide_text;
 mod slides;
-mod spanned;
 pub(crate) mod snapshot;
-mod stored_pictures;
+mod spanned;
 mod stop;
+mod stored_pictures;
+mod table_style;
 mod tools;
+mod trigger;
 mod widths;
 mod word;
 mod workbook;
@@ -119,11 +119,18 @@ pub(crate) fn install() -> Option<PathBuf> {
 pub(crate) fn kill(pid: u32) {
     let pid = pid.to_string();
     let status = if cfg!(windows) {
-        std::process::Command::new("taskkill").args(["/F", "/PID", &pid]).status()
+        std::process::Command::new("taskkill")
+            .args(["/F", "/PID", &pid])
+            .status()
     } else {
-        std::process::Command::new("kill").args(["-9", &pid]).status()
+        std::process::Command::new("kill")
+            .args(["-9", &pid])
+            .status()
     };
-    assert!(status.expect("kill runs").success(), "the worker {pid} ends");
+    assert!(
+        status.expect("kill runs").success(),
+        "the worker {pid} ends"
+    );
 }
 
 /// A tiny flat-XML document; no zip needed.
@@ -253,17 +260,31 @@ fn the_start_check_loads_only_the_app_s_own_module() {
         return eprintln!("SKIP: no pinned LOK build");
     };
     // Each probe's own library, as the kernel names it.
-    let modules = [(crate::Probe::Text, "swlo"), (crate::Probe::Sheet, "sclo"), (crate::Probe::Slides, "sdlo")];
+    let modules = [
+        (crate::Probe::Text, "swlo"),
+        (crate::Probe::Sheet, "sclo"),
+        (crate::Probe::Slides, "sdlo"),
+    ];
     for (probe, own) in modules {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut worker = Worker::launch(&install, &dir.path().join("profile"), probe).expect("the worker");
-        worker.ready().unwrap_or_else(|error| panic!("{probe:?} paints no red: {error}"));
+        let mut worker =
+            Worker::launch(&install, &dir.path().join("profile"), probe).expect("the worker");
+        worker
+            .ready()
+            .unwrap_or_else(|error| panic!("{probe:?} paints no red: {error}"));
         // Linux lists what a process mapped.
-        let Ok(mapped) = std::fs::read_to_string(format!("/proc/{}/maps", worker.child.get().expect("the worker process").id())) else {
+        let Ok(mapped) = std::fs::read_to_string(format!(
+            "/proc/{}/maps",
+            worker.child.get().expect("the worker process").id()
+        )) else {
             continue;
         };
         for (_, module) in modules {
-            assert_eq!(mapped.contains(&format!("lib{module}.so")), module == own, "{probe:?} and lib{module}");
+            assert_eq!(
+                mapped.contains(&format!("lib{module}.so")),
+                module == own,
+                "{probe:?} and lib{module}"
+            );
         }
     }
 }
@@ -281,7 +302,10 @@ fn a_failed_check_refuses_every_later_request() {
     let mut worker = Worker::launch(&install, &profile, crate::Probe::Text).expect("the worker");
     assert!(worker.ready().is_err(), "the check fails");
     assert!(worker.ready().is_err(), "and stays failed");
-    assert!(worker.load("private:factory/swriter").is_err(), "no document reaches it");
+    assert!(
+        worker.load("private:factory/swriter").is_err(),
+        "no document reaches it"
+    );
 }
 
 #[cfg(target_os = "macos")]
@@ -300,7 +324,10 @@ fn an_unpatched_build_is_rejected() {
     };
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidData, "{error}");
     // The version check runs first; 0194 is missing.
-    assert!(error.to_string().contains("version misses ElyLogMark"), "rejected as unmarked, not {error}");
+    assert!(
+        error.to_string().contains("version misses ElyLogMark"),
+        "rejected as unmarked, not {error}"
+    );
 }
 
 #[test]
@@ -335,7 +362,10 @@ fn shutdown_leaves_no_locks_or_temp() {
         .expect("the temp dir lists")
         .map(|entry| entry.expect("an entry").path())
         .collect();
-    assert!(left.is_empty(), "the engine's temp folder is gone: {left:?}");
+    assert!(
+        left.is_empty(),
+        "the engine's temp folder is gone: {left:?}"
+    );
 }
 
 #[test]
@@ -345,7 +375,8 @@ fn each_load_is_its_own_session() {
         return;
     };
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker spawns");
+    let mut worker =
+        Worker::spawn(&install, &dir.path().join("profile")).expect("the worker spawns");
     let source = dir.path().join("note.fodt");
     write(&source, FODT);
     let url = crate::file_url(&source);
@@ -353,7 +384,10 @@ fn each_load_is_its_own_session() {
     let mut old = Vec::new();
     for _ in 0..4 {
         let doc = worker.load(&url).expect("loads");
-        assert!(old.iter().all(|seen: &Doc| seen.id != doc.id), "a session came back");
+        assert!(
+            old.iter().all(|seen: &Doc| seen.id != doc.id),
+            "a session came back"
+        );
         worker.close_doc(doc.clone()).expect("closes");
         old.push(doc);
     }
@@ -382,8 +416,14 @@ fn a_document_belongs_to_its_worker() {
     let theirs = first.load(&url).expect("loads");
     let ours = second.load(&url).expect("loads");
     // Another worker's handle never reaches these documents.
-    assert!(theirs.size(&mut second).is_err(), "another worker's document answered");
-    assert!(second.close_doc(theirs.clone()).is_err(), "another worker's document closed");
+    assert!(
+        theirs.size(&mut second).is_err(),
+        "another worker's document answered"
+    );
+    assert!(
+        second.close_doc(theirs.clone()).is_err(),
+        "another worker's document closed"
+    );
     assert!(ours.size(&mut second).is_ok(), "its own document stays");
     first.close_doc(theirs).expect("closes");
     second.close_doc(ours).expect("closes");
@@ -396,23 +436,39 @@ fn a_worker_that_cannot_start_says_why() {
         return;
     }
     let dir = tempfile::tempdir().expect("a temp dir");
-    let Err(error) = Worker::spawn(&dir.path().join("no-install"), &dir.path().join("profile")) else {
+    let Err(error) = Worker::spawn(&dir.path().join("no-install"), &dir.path().join("profile"))
+    else {
         panic!("a worker started without a kernel");
     };
     // The worker's own reason, not only a closed pipe.
     assert!(error.to_string().contains("lok-worker:"), "{error}");
     // Only records reach the app's log.
-    let mut run = std::process::Command::new(super::install::worker_bin().expect("the worker binary"))
-        .arg(dir.path().join("no-install"))
-        .arg(dir.path().join("again"))
-        .arg("lok-no-kernel")
-        .env_remove("ELY_LOG")
-        .env(ely_ipc::MARK, "m1")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .expect("the worker runs");
-    let said = ely_ipc::relay(run.stderr.take().expect("piped stderr"), "test", "m1".into(), true).said();
-    assert!(!run.wait().expect("the worker exits").success(), "the worker started without a kernel");
-    assert!(said.error.as_deref().is_some_and(|reason| reason.starts_with("lok-worker:")), "{said:?}");
+    let mut run =
+        std::process::Command::new(super::install::worker_bin().expect("the worker binary"))
+            .arg(dir.path().join("no-install"))
+            .arg(dir.path().join("again"))
+            .arg("lok-no-kernel")
+            .env_remove("ELY_LOG")
+            .env(ely_ipc::MARK, "m1")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("the worker runs");
+    let said = ely_ipc::relay(
+        run.stderr.take().expect("piped stderr"),
+        "test",
+        "m1".into(),
+        true,
+    )
+    .said();
+    assert!(
+        !run.wait().expect("the worker exits").success(),
+        "the worker started without a kernel"
+    );
+    assert!(
+        said.error
+            .as_deref()
+            .is_some_and(|reason| reason.starts_with("lok-worker:")),
+        "{said:?}"
+    );
 }

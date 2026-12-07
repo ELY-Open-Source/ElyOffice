@@ -18,16 +18,32 @@ const RIGHT: i32 = 1027;
 const END: i32 = 1029;
 
 fn state<'a>(seen: &'a Events, uno: &str) -> Option<&'a str> {
-    seen.states.iter().rev().find(|(name, _)| name == uno).map(|(_, value)| value.as_str())
+    seen.states
+        .iter()
+        .rev()
+        .find(|(name, _)| name == uno)
+        .map(|(_, value)| value.as_str())
 }
 
 /// Posts `keys`; the resting cursor's edge and states seen.
 fn cursor_after(worker: &mut Worker, doc: &Doc, keys: &[i32]) -> (i32, Events) {
-    let before = poll_until(worker, doc, &Events::default(), std::time::Duration::from_millis(300), |_| false);
+    let before = poll_until(
+        worker,
+        doc,
+        &Events::default(),
+        std::time::Duration::from_millis(300),
+        |_| false,
+    );
     for key in keys {
         worker.post_key(doc, 0, *key).expect("a key");
     }
-    let mut seen = poll_until(worker, doc, &before, std::time::Duration::from_millis(600), |_| false);
+    let mut seen = poll_until(
+        worker,
+        doc,
+        &before,
+        std::time::Duration::from_millis(600),
+        |_| false,
+    );
     // States come once; keep the earlier poll's.
     seen.states.splice(0..0, before.states);
     (seen.cursor.expect("a cursor").0, seen)
@@ -43,27 +59,52 @@ fn two_characters_indent_the_first_line_by_two_of_its_own() {
     let (start, early) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
     let none = match state(&early, STATE) {
         Some(_) => early,
-        None => poll_until(&mut worker, &doc, &early, HANG, |seen| state(seen, STATE).is_some()),
+        None => poll_until(&mut worker, &doc, &early, HANG, |seen| {
+            state(seen, STATE).is_some()
+        }),
     };
-    assert_eq!(state(&none, STATE), Some("0,twip"), "a plain paragraph has no indent");
-    worker.run(&doc, "paragraph.first_line", &["200"]).expect("two characters");
-    let set = poll_until(&mut worker, &doc, &none, HANG, |seen| state(seen, STATE) == Some("200,ic"));
+    assert_eq!(
+        state(&none, STATE),
+        Some("0,twip"),
+        "a plain paragraph has no indent"
+    );
+    worker
+        .run(&doc, "paragraph.first_line", &["200"])
+        .expect("two characters");
+    let set = poll_until(&mut worker, &doc, &none, HANG, |seen| {
+        state(seen, STATE) == Some("200,ic")
+    });
     assert_eq!(state(&set, STATE), Some("200,ic"));
     let (indented, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
     // The second paragraph, unindented: two characters in.
     let (second, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME, RIGHT, RIGHT]);
     assert!(indented > start, "the first line moved in");
-    assert_eq!(indented, second, "the indent is two of the line's own characters");
+    assert_eq!(
+        indented, second,
+        "the indent is two of the line's own characters"
+    );
     // DOCX keeps it as characters, not as a length.
     let docx = dir.path().join("indent.docx");
-    doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx")
+        .expect("saves");
     let back = worker.load(&crate::file_url(&docx)).expect("reloads");
     click(&mut worker, &back, 150, 150);
-    worker.post_key(&back, 0, MOD1 | HOME).expect("to the start");
-    let read = poll_until(&mut worker, &back, &Events::default(), HANG, |seen| state(seen, STATE) == Some("200,ic"));
-    assert_eq!(state(&read, STATE), Some("200,ic"), "DOCX brought back another indent");
+    worker
+        .post_key(&back, 0, MOD1 | HOME)
+        .expect("to the start");
+    let read = poll_until(&mut worker, &back, &Events::default(), HANG, |seen| {
+        state(seen, STATE) == Some("200,ic")
+    });
+    assert_eq!(
+        state(&read, STATE),
+        Some("200,ic"),
+        "DOCX brought back another indent"
+    );
     let flat = saved(&dir, &mut worker, &doc, "indent.fodt");
-    assert!(flat.contains(r#"loext:text-indent="2ic""#), "ODF writes the unit");
+    assert!(
+        flat.contains(r#"loext:text-indent="2ic""#),
+        "ODF writes the unit"
+    );
 }
 
 #[test]
@@ -77,7 +118,9 @@ fn a_value_sent_again_after_a_mixed_state_arrives() {
     let mut seen = Events::default();
     let mut reach = |worker: &mut Worker, id: &str, values: &[&str], want: &str| {
         worker.run(&doc, id, values).expect("the command runs");
-        seen = poll_until(worker, &doc, &seen, HANG, |seen| state(seen, STATE) == Some(want));
+        seen = poll_until(worker, &doc, &seen, HANG, |seen| {
+            state(seen, STATE) == Some(want)
+        });
         assert_eq!(state(&seen, STATE), Some(want), "after {id}");
     };
     reach(&mut worker, "paragraph.first_line", &["200"], "200,ic");
@@ -95,12 +138,17 @@ fn a_zero_character_indent_keeps_the_list_level_s_hanging_indent() {
     };
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/list-indent.docx");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office/list-indent.docx");
     let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
     let flat = saved(&dir, &mut worker, &doc, "list.fodt");
     let firsts = first_lines(&flat);
     // Zero-count items keep no first line of their own (#184).
-    assert_eq!(firsts[1..5], [None, None, None, None], "the zero-count items");
+    assert_eq!(
+        firsts[1..5],
+        [None, None, None, None],
+        "the zero-count items"
+    );
     // Body, level 9, is not numbered: the style's indent stays.
     assert_eq!(firsts[5].as_deref(), Some(r#"fo:text-indent="0.2917in""#));
     // Style numbering, base right indent: as before 0201.
@@ -112,8 +160,16 @@ fn a_zero_character_indent_keeps_the_list_level_s_hanging_indent() {
         ends.push(cursor_after(&mut worker, &doc, &[DOWN, END]).0);
     }
     // Word's starts from the files: 420, 425, 567, 569.
-    for (name, at, want) in [("Alpha", ends[0], 149), ("Beta", ends[1], 147), ("Zero", ends[2], 5)] {
-        assert!((at - ends[5] - want).abs() <= 3, "{name} ends {} twips past Body, not {want}", at - ends[5]);
+    for (name, at, want) in [
+        ("Alpha", ends[0], 149),
+        ("Beta", ends[1], 147),
+        ("Zero", ends[2], 5),
+    ] {
+        assert!(
+            (at - ends[5] - want).abs() <= 3,
+            "{name} ends {} twips past Body, not {want}",
+            at - ends[5]
+        );
     }
 }
 
@@ -124,15 +180,24 @@ fn first_lines(flat: &str) -> Vec<Option<String>> {
 
 /// Each paragraph's own attribute starting so, in order.
 fn owned(flat: &str, starts: &[&str]) -> Vec<Option<String>> {
-    flat.split("<text:p text:style-name=\"").skip(1).map(|rest| {
-        let name = &rest[..rest.find('"').expect("the name ends")];
-        let style = flat.split("<style:style style:name=\"").find(|at| at.starts_with(&format!("{name}\""))).expect("its style");
-        if style[..=style.find('>').expect("the tag ends")].ends_with("/>") {
-            return None;
-        }
-        let props = &style[..style.find("</style:style>").expect("the style ends")];
-        props.split_whitespace().find(|part| starts.iter().any(|start| part.starts_with(start))).map(|part| part.trim_end_matches("/>").to_string())
-    }).collect()
+    flat.split("<text:p text:style-name=\"")
+        .skip(1)
+        .map(|rest| {
+            let name = &rest[..rest.find('"').expect("the name ends")];
+            let style = flat
+                .split("<style:style style:name=\"")
+                .find(|at| at.starts_with(&format!("{name}\"")))
+                .expect("its style");
+            if style[..=style.find('>').expect("the tag ends")].ends_with("/>") {
+                return None;
+            }
+            let props = &style[..style.find("</style:style>").expect("the style ends")];
+            props
+                .split_whitespace()
+                .find(|part| starts.iter().any(|start| part.starts_with(start)))
+                .map(|part| part.trim_end_matches("/>").to_string())
+        })
+        .collect()
 }
 
 #[test]
@@ -142,19 +207,56 @@ fn a_set_margin_leaves_the_list_its_own_indents() {
     };
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/list-level.docx");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office/list-level.docx");
     let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
     let flat = saved(&dir, &mut worker, &doc, "level.fodt");
     // Copied indents would freeze the level's (R27.95).
     let deep_first = Some(r#"fo:text-indent="0.139in""#.to_string());
-    let firsts = [None, None, None, Some(r#"fo:text-indent="-0.2083in""#.to_string()), None, deep_first.clone(), deep_first.clone(), None, deep_first, None, None];
-    assert_eq!(first_lines(&flat), firsts, "only the given hanging indent is the item's own");
+    let firsts = [
+        None,
+        None,
+        None,
+        Some(r#"fo:text-indent="-0.2083in""#.to_string()),
+        None,
+        deep_first.clone(),
+        deep_first.clone(),
+        None,
+        deep_first,
+        None,
+        None,
+    ];
+    assert_eq!(
+        first_lines(&flat),
+        firsts,
+        "only the given hanging indent is the item's own"
+    );
     // Deep: the numbering style's own indents; above it, the list's.
     let deep_left = Some(r#"fo:margin-left="0.6252in""#.to_string());
-    let lefts = [None, Some(r#"fo:margin-left="0.2953in""#.to_string()), None, None, None, deep_left.clone(), deep_left.clone(), None, deep_left, None, None];
-    assert_eq!(owned(&flat, &["fo:margin-left=", "loext:margin-left="]), lefts, "only the given left margin is the item's own");
+    let lefts = [
+        None,
+        Some(r#"fo:margin-left="0.2953in""#.to_string()),
+        None,
+        None,
+        None,
+        deep_left.clone(),
+        deep_left.clone(),
+        None,
+        deep_left,
+        None,
+        None,
+    ];
+    assert_eq!(
+        owned(&flat, &["fo:margin-left=", "loext:margin-left="]),
+        lefts,
+        "only the given left margin is the item's own"
+    );
     // Each item at its level; the last follows the table.
-    assert_eq!(depths(&flat), [2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 0], "the list levels");
+    assert_eq!(
+        depths(&flat),
+        [2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 0],
+        "the list levels"
+    );
 }
 
 /// How deep in lists each paragraph sits, in order.
@@ -194,16 +296,23 @@ fn an_empty_paragraph_s_cursor_takes_the_first_line_indent() {
     let (_dir, mut worker, doc) = open(EMPTY);
     click(&mut worker, &doc, 150, 150);
     let (start, early) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
-    worker.run(&doc, "paragraph.first_line", &["200"]).expect("two characters");
+    worker
+        .run(&doc, "paragraph.first_line", &["200"])
+        .expect("two characters");
     // The kernel itself reports the moved cursor, before any key.
-    let moved = |seen: &Events| state(seen, STATE) == Some("200,ic") && seen.cursor.is_some_and(|at| at.0 != start);
+    let moved = |seen: &Events| {
+        state(seen, STATE) == Some("200,ic") && seen.cursor.is_some_and(|at| at.0 != start)
+    };
     let set = poll_until(&mut worker, &doc, &early, HANG, moved);
     assert!(moved(&set), "the empty line's cursor stays at {start}");
     let empty = set.cursor.expect("a cursor").0;
     worker.post_text(&doc, false, "中").expect("types");
     worker.post_text(&doc, true, "").expect("commits");
     let (typed, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
-    assert_eq!(empty, typed, "the empty line's cursor sits where its 22 pt text starts");
+    assert_eq!(
+        empty, typed,
+        "the empty line's cursor sits where its 22 pt text starts"
+    );
 }
 
 #[test]
@@ -213,7 +322,8 @@ fn characters_count_the_text_s_own_size_not_the_default() {
     };
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/char-indent.docx");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office/char-indent.docx");
     let doc = worker.load(&crate::file_url(&fixture)).expect("loads");
     click(&mut worker, &doc, 150, 150);
     let (first, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
@@ -223,11 +333,27 @@ fn characters_count_the_text_s_own_size_not_the_default() {
     let (under, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
     let (bare, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
     // Two 17 pt characters: 680 twips, not 480 (#202).
-    assert!((first - wrapped - 680).abs() <= 5, "first line indented {} twips", first - wrapped);
-    assert!((left - bare - 680).abs() <= 5, "left indented {} twips", left - bare);
+    assert!(
+        (first - wrapped - 680).abs() <= 5,
+        "first line indented {} twips",
+        first - wrapped
+    );
+    assert!(
+        (left - bare - 680).abs() <= 5,
+        "left indented {} twips",
+        left - bare
+    );
     // Hanging adds to leftChars, as Word does (tdf#83844).
-    assert!((hung - bare - 1360).abs() <= 5, "hanging first line at {} twips", hung - bare);
-    assert!((under - bare - 2040).abs() <= 5, "hanging next line at {} twips", under - bare);
+    assert!(
+        (hung - bare - 1360).abs() <= 5,
+        "hanging first line at {} twips",
+        hung - bare
+    );
+    assert!(
+        (under - bare - 2040).abs() <= 5,
+        "hanging next line at {} twips",
+        under - bare
+    );
 }
 
 /// Auto first line; 17 pt text but the last character.
@@ -254,5 +380,9 @@ fn an_auto_first_line_keeps_the_paragraph_font_s_size() {
     let (auto, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
     let (plain, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
     // Twice the 12 pt paragraph font, as before 0217.
-    assert!((auto - plain - 480).abs() <= 5, "auto first line at {} twips", auto - plain);
+    assert!(
+        (auto - plain - 480).abs() <= 5,
+        "auto first line at {} twips",
+        auto - plain
+    );
 }

@@ -18,9 +18,17 @@ pub(crate) enum Late {
     /// The thread ran through it.
     Busy { late: Duration, ran: Duration },
     /// Neither ran nor waited for a CPU: waited on something.
-    Blocked { late: Duration, ran: Duration, waited: Duration },
+    Blocked {
+        late: Duration,
+        ran: Duration,
+        waited: Duration,
+    },
     /// Mostly runnable, off the CPU: the machine, not the app.
-    Starved { late: Duration, ran: Duration, waited: Duration },
+    Starved {
+        late: Duration,
+        ran: Duration,
+        waited: Duration,
+    },
     /// Off the CPU; macOS and Windows keep no run delay.
     Held { late: Duration, ran: Duration },
 }
@@ -29,7 +37,12 @@ impl fmt::Display for Late {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         let ms = |span: &Duration| span.as_millis();
         match self {
-            Late::Busy { late, ran } => write!(out, "the main thread was busy {} ms ({} ms late)", ms(ran), ms(late)),
+            Late::Busy { late, ran } => write!(
+                out,
+                "the main thread was busy {} ms ({} ms late)",
+                ms(ran),
+                ms(late)
+            ),
             Late::Blocked { late, ran, waited } => write!(
                 out,
                 "the main thread was blocked {} ms (ran {} ms, waited for a CPU {} ms)",
@@ -63,7 +76,11 @@ pub(crate) struct Beat {
 
 impl Beat {
     pub(crate) fn start() -> io::Result<Self> {
-        Ok(Beat { asked: Instant::now(), ran: thread_time()?, waited: thread_waited()? })
+        Ok(Beat {
+            asked: Instant::now(),
+            ran: thread_time()?,
+            waited: thread_waited()?,
+        })
     }
 
     /// A late wait for `wanted`, judged by this thread's CPU.

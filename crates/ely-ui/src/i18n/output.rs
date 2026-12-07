@@ -90,10 +90,16 @@ pub(super) const EN: &[(&str, &str)] = &[
     ),
     ("table.kept.count", "{count} saved results"),
     ("table.kept.show", "Saved results…"),
-    ("table.kept.none", "Every result in this workbook is computed."),
+    (
+        "table.kept.none",
+        "Every result in this workbook is computed.",
+    ),
     ("table.export.whole", "Whole Workbook"),
     ("table.export.selection", "Selection"),
-    ("table.scope.several", "Ely can’t export or print multiple ranges. Selection kept. Select one range and try again."),
+    (
+        "table.scope.several",
+        "Ely can’t export or print multiple ranges. Selection kept. Select one range and try again.",
+    ),
     ("table.page.print_selection", "Print Selection…"),
 ];
 
@@ -184,6 +190,9 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.kept.none", "这个工作簿的结果都是算出来的。"),
     ("table.export.whole", "整个工作簿"),
     ("table.export.selection", "所选区域"),
-    ("table.scope.several", "Ely 无法导出或打印多个区域。所选区域已保留，请选择单个区域后重试。"),
+    (
+        "table.scope.several",
+        "Ely 无法导出或打印多个区域。所选区域已保留，请选择单个区域后重试。",
+    ),
     ("table.page.print_selection", "打印所选区域…"),
 ];

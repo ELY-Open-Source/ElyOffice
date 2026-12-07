@@ -89,7 +89,9 @@ impl Dialog {
     /// What a callback rendered for this dialog matches.
     pub fn key(&self) -> (std::mem::Discriminant<Dialog>, Option<u64>) {
         let at = match self {
-            Dialog::GoToPage { tab, .. } | Dialog::Link { tab, .. } | Dialog::Output { tab, .. } => Some(*tab),
+            Dialog::GoToPage { tab, .. }
+            | Dialog::Link { tab, .. }
+            | Dialog::Output { tab, .. } => Some(*tab),
             _ => self.opened(),
         };
         (std::mem::discriminant(self), at)
@@ -115,13 +117,18 @@ impl Dialog {
     /// The tab and view it serves.
     pub fn over(&self) -> Option<(u64, &Entity<ely_lok::LokView>)> {
         match self {
-            Dialog::GoToPage { tab, view, .. } | Dialog::Link { tab, view, .. } => Some((*tab, view)),
+            Dialog::GoToPage { tab, view, .. } | Dialog::Link { tab, view, .. } => {
+                Some((*tab, view))
+            }
             Dialog::Table { over, .. }
             | Dialog::Section { over }
             | Dialog::Symbols { over }
             | Dialog::Ask { over, .. }
             | Dialog::Reference { over, .. } => Some((over.tab, &over.view)),
-            Dialog::Templates | Dialog::DeleteComments { .. } | Dialog::Output { .. } | Dialog::Tint { .. } => None,
+            Dialog::Templates
+            | Dialog::DeleteComments { .. }
+            | Dialog::Output { .. }
+            | Dialog::Tint { .. } => None,
         }
     }
 }
@@ -133,13 +140,19 @@ impl Docs {
     }
 
     /// Closes the dialog `key` names, if it is still open.
-    pub(crate) fn close_dialog(&mut self, key: (std::mem::Discriminant<Dialog>, Option<u64>), cx: &mut Context<Self>) {
+    pub(crate) fn close_dialog(
+        &mut self,
+        key: (std::mem::Discriminant<Dialog>, Option<u64>),
+        cx: &mut Context<Self>,
+    ) {
         if self.dialog.as_ref().is_some_and(|open| open.key() == key) {
             self.dismissed = self.dialog.take().and_then(|closed| closed.opened());
             // Good only for a confirm in this same event.
             let (this, closed) = (cx.entity().downgrade(), self.dismissed);
             cx.defer(move |cx| {
-                let _ = this.update(cx, |docs, _| docs.dismissed = docs.dismissed.filter(|was| Some(*was) != closed));
+                let _ = this.update(cx, |docs, _| {
+                    docs.dismissed = docs.dismissed.filter(|was| Some(*was) != closed)
+                });
             });
             cx.notify();
         }
@@ -151,15 +164,22 @@ impl Docs {
         let dismiss = {
             let (this, key) = (this.clone(), self.dialog.as_ref()?.key());
             // A late close leaves a newer dialog open.
-            move |_: &mut Window, cx: &mut App| this.update(cx, |docs, cx| docs.close_dialog(key, cx))
+            move |_: &mut Window, cx: &mut App| {
+                this.update(cx, |docs, cx| docs.close_dialog(key, cx))
+            }
         };
         let card = match self.dialog.as_ref()? {
             Dialog::Templates => templates(this, dismiss, cx),
             Dialog::Section { over } => {
-                return Some(crate::insert::section_dialog(this, over, dismiss, cx).into_any_element());
+                return Some(
+                    crate::insert::section_dialog(this, over, dismiss, cx).into_any_element(),
+                );
             }
             Dialog::DeleteComments { count } => {
-                return Some(crate::review::delete_comments_dialog(this, *count, dismiss, cx).into_any_element());
+                return Some(
+                    crate::review::delete_comments_dialog(this, *count, dismiss, cx)
+                        .into_any_element(),
+                );
             }
             Dialog::Tint { color } => crate::tint::tint_dialog(this, *color, dismiss, cx),
             Dialog::Symbols { over } => crate::symbols::symbol_dialog(this, over, dismiss, cx),
@@ -167,10 +187,15 @@ impl Docs {
                 let prompt = crate::refs::ask_dialog(this, (ask, field, over), dismiss, cx);
                 return Some(prompt.into_any_element());
             }
-            Dialog::Link { text, url, .. } => crate::refs::link_dialog(this, (text, url), dismiss, cx),
-            Dialog::Reference { marks, mark, show, over } => {
-                crate::refs::reference_dialog(this, (marks, mark, show, over), dismiss, cx)
+            Dialog::Link { text, url, .. } => {
+                crate::refs::link_dialog(this, (text, url), dismiss, cx)
             }
+            Dialog::Reference {
+                marks,
+                mark,
+                show,
+                over,
+            } => crate::refs::reference_dialog(this, (marks, mark, show, over), dismiss, cx),
             Dialog::Output {
                 tab,
                 print,
@@ -188,9 +213,11 @@ impl Docs {
                 let last = u32::try_from(last).expect("a page count");
                 crate::output::output_dialog(this, (*print, *format, *all, *pdf, last), dismiss, cx)
             }
-            Dialog::Table { columns, rows, over } => {
-                crate::insert::table_dialog(this, (*columns, *rows, over), dismiss, cx)
-            }
+            Dialog::Table {
+                columns,
+                rows,
+                over,
+            } => crate::insert::table_dialog(this, (*columns, *rows, over), dismiss, cx),
             Dialog::GoToPage { field, tab, view } => {
                 let total = view.read(cx).pages().len();
                 let prompt = crate::status::goto_dialog(this, field, (*tab, total), dismiss, cx);

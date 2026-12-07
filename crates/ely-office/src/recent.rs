@@ -33,7 +33,10 @@ pub trait Recent: Host {
         match ely_platform::data_dir(Self::KIND.app) {
             Ok(dir) => self.start_recent_at(dir.join("recent.json"), cx),
             Err(error) => {
-                log::error!("{}: the recent list has no folder: {error}", Self::KIND.app.slug());
+                log::error!(
+                    "{}: the recent list has no folder: {error}",
+                    Self::KIND.app.slug()
+                );
                 self.core().shared.get_mut().recent.started = true;
                 self.recent_failed(&io::Error::other(error.to_string()), cx);
             }
@@ -54,7 +57,12 @@ pub trait Recent: Host {
         ely_ui::draining::hold(move || drained.get().recent.disk.clone(), app);
         // A system end gets the little time gpui gives.
         app.on_app_quit(move |_| {
-            let disk = forced.get().recent.disk.clone().filter(|disk| disk.peek().is_none());
+            let disk = forced
+                .get()
+                .recent
+                .disk
+                .clone()
+                .filter(|disk| disk.peek().is_none());
             async move {
                 if let Some(disk) = disk {
                     log::warn!("{slug}: the recent list was still writing at quit");
@@ -74,17 +82,32 @@ pub trait Recent: Host {
 
     /// Whether `path` sits in the recent list.
     fn has_recent(&self, path: &Path) -> bool {
-        self.core().shared.get().recent.files.iter().any(|known| known == path)
+        self.core()
+            .shared
+            .get()
+            .recent
+            .files
+            .iter()
+            .any(|known| known == path)
     }
 
     /// Puts `path` first in the recent list.
     fn remember_recent(&mut self, path: &Path, cx: &mut Context<Self>) {
         let path = path.to_path_buf();
-        self.change_recent(move |file| ely_files::recent::remember(file, &spelled(&path)?), |_, _, _| {}, cx);
+        self.change_recent(
+            move |file| ely_files::recent::remember(file, &spelled(&path)?),
+            |_, _, _| {},
+            cx,
+        );
     }
 
     /// Removes `path` from the recent list, then runs `done`.
-    fn forget_recent(&mut self, path: &Path, done: impl FnOnce(&mut Self, bool, &mut Context<Self>) + 'static, cx: &mut Context<Self>) {
+    fn forget_recent(
+        &mut self,
+        path: &Path,
+        done: impl FnOnce(&mut Self, bool, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
         let path = path.to_path_buf();
         let slug = Self::KIND.app.slug();
         self.change_recent(
@@ -118,16 +141,31 @@ pub trait Recent: Host {
             return crate::Starting::failed_open(self, &path.display().to_string(), error, cx);
         }
         let failed = crate::Starting::failure(self, &path.display().to_string(), error, cx);
-        let (gone, why) = (path.to_path_buf(), io::Error::new(error.kind(), error.to_string()));
+        let (gone, why) = (
+            path.to_path_buf(),
+            io::Error::new(error.kind(), error.to_string()),
+        );
         // Said once the list on disk lost it.
-        self.forget_recent(path, move |host, forgot, cx| {
-            if !forgot {
-                return host.toast_unlogged(failed, Severity::Danger, cx);
-            }
-            let name = file_name(&gone);
-            let reason = ely_ui::i18n::error(cx, &why);
-            host.toast(text(cx, "office.error.recent_gone", &[("name", &name), ("error", &reason)]), Severity::Warning, cx);
-        }, cx);
+        self.forget_recent(
+            path,
+            move |host, forgot, cx| {
+                if !forgot {
+                    return host.toast_unlogged(failed, Severity::Danger, cx);
+                }
+                let name = file_name(&gone);
+                let reason = ely_ui::i18n::error(cx, &why);
+                host.toast(
+                    text(
+                        cx,
+                        "office.error.recent_gone",
+                        &[("name", &name), ("error", &reason)],
+                    ),
+                    Severity::Warning,
+                    cx,
+                );
+            },
+            cx,
+        );
     }
 
     /// Queues one recent-list read or write off the window.
@@ -211,7 +249,10 @@ impl<H: Host> Recent for H {}
 /// The folder's real path, the name as opened.
 fn spelled(path: &Path) -> io::Result<PathBuf> {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "a recent file needs a folder and a name"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "a recent file needs a folder and a name",
+        ));
     };
     // The name stays: its suffix chooses how it opens.
     Ok(ely_files::real_path(folder)?.join(name))

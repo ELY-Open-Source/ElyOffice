@@ -45,24 +45,36 @@ fn handouts_lay_shown_slides_in_range_per_page() {
     let doc = worker.load(&crate::file_url(&path)).expect("loads");
     let pdf = dir.path().join("two.pdf");
     let url = crate::file_url(&pdf);
-    doc.export_pdf(&mut worker, &url, &handouts(None, 2)).expect("exports");
+    doc.export_pdf(&mut worker, &url, &handouts(None, 2))
+        .expect("exports");
     let some = dir.path().join("some.pdf");
-    doc.export_pdf(&mut worker, &crate::file_url(&some), &handouts(Some((2, 3)), 4))
-        .expect("exports a range");
+    doc.export_pdf(
+        &mut worker,
+        &crate::file_url(&some),
+        &handouts(Some((2, 3)), 4),
+    )
+    .expect("exports a range");
     assert!(
-        doc.export_pdf(&mut worker, &url, &handouts(None, 5)).is_err(),
+        doc.export_pdf(&mut worker, &url, &handouts(None, 5))
+            .is_err(),
         "five a page is not a handout layout"
     );
     let (Some(all), Some(part)) = (pdf_text(&pdf), pdf_text(&some)) else {
         eprintln!("SKIP: no pdftotext to read the PDF");
         return;
     };
-    let pages: Vec<&str> = all.split('\x0c').filter(|page| !page.trim().is_empty()).collect();
+    let pages: Vec<&str> = all
+        .split('\x0c')
+        .filter(|page| !page.trim().is_empty())
+        .collect();
     assert_eq!(pages.len(), 2, "four shown slides, two a page: {all:?}");
     assert!(pages[0].contains("Alpha") && pages[0].contains("Bravo"));
     assert!(pages[1].contains("Charlie") && pages[1].contains("Echo"));
     assert!(!all.contains("Delta"), "hidden slides stay out");
-    let pages: Vec<&str> = part.split('\x0c').filter(|page| !page.trim().is_empty()).collect();
+    let pages: Vec<&str> = part
+        .split('\x0c')
+        .filter(|page| !page.trim().is_empty())
+        .collect();
     assert_eq!(pages.len(), 1);
     assert!(part.contains("Bravo") && part.contains("Charlie") && !part.contains("Alpha"));
 }

@@ -7,12 +7,18 @@ use ely_gpui_component::{
 };
 use ely_office::prelude::*;
 use ely_ui::settings::tint;
-use gpui::{Action, App, Context, Div, Entity, Hsla, InteractiveElement as _, MenuItem, ParentElement as _, Window, div};
+use gpui::{
+    Action, App, Context, Div, Entity, Hsla, InteractiveElement as _, MenuItem, ParentElement as _,
+    Window, div,
+};
 
 use crate::actions::Dialog;
 use crate::docs::Docs;
 
-gpui::actions!(doc, [TintDocument, TintGreen, TintSepia, TintGrey, TintCustom]);
+gpui::actions!(
+    doc,
+    [TintDocument, TintGreen, TintSepia, TintGrey, TintCustom]
+);
 
 const GREEN: &str = "#c7edcc";
 const SEPIA: &str = "#f5ecd7";
@@ -21,7 +27,9 @@ const GREY: &str = "#e8e8e8";
 /// The Reading color submenu, the colour in force checked.
 pub(crate) fn menu(cx: &App) -> MenuItem {
     let now = tint::current(cx);
-    let preset = [GREEN, SEPIA, GREY].into_iter().any(|color| now.as_deref() == Some(color));
+    let preset = [GREEN, SEPIA, GREY]
+        .into_iter()
+        .any(|color| now.as_deref() == Some(color));
     let item = |key: &str, action: Box<dyn Action>, checked: bool| MenuItem::Action {
         name: ely_ui::i18n::text(cx, key, &[]),
         action,
@@ -30,14 +38,24 @@ pub(crate) fn menu(cx: &App) -> MenuItem {
         disabled: false,
     };
     let is = |color: &str| now.as_deref() == Some(color);
-    MenuItem::submenu(gpui::Menu::new(ely_ui::i18n::text(cx, "doc.menu.tint", &[])).items([
-        item("doc.menu.tint.document", Box::new(TintDocument), now.is_none()),
-        item("doc.menu.tint.green", Box::new(TintGreen), is(GREEN)),
-        item("doc.menu.tint.sepia", Box::new(TintSepia), is(SEPIA)),
-        item("doc.menu.tint.grey", Box::new(TintGrey), is(GREY)),
-        MenuItem::separator(),
-        item("doc.menu.tint.custom", Box::new(TintCustom), now.is_some() && !preset),
-    ]))
+    MenuItem::submenu(
+        gpui::Menu::new(ely_ui::i18n::text(cx, "doc.menu.tint", &[])).items([
+            item(
+                "doc.menu.tint.document",
+                Box::new(TintDocument),
+                now.is_none(),
+            ),
+            item("doc.menu.tint.green", Box::new(TintGreen), is(GREEN)),
+            item("doc.menu.tint.sepia", Box::new(TintSepia), is(SEPIA)),
+            item("doc.menu.tint.grey", Box::new(TintGrey), is(GREY)),
+            MenuItem::separator(),
+            item(
+                "doc.menu.tint.custom",
+                Box::new(TintCustom),
+                now.is_some() && !preset,
+            ),
+        ]),
+    )
 }
 
 pub(crate) fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
@@ -52,13 +70,21 @@ pub(crate) fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
 pub(crate) fn hex(color: Hsla) -> String {
     let rgba = gpui::Rgba::from(color);
     let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
-    format!("#{:02x}{:02x}{:02x}", byte(rgba.r), byte(rgba.g), byte(rgba.b))
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        byte(rgba.r),
+        byte(rgba.g),
+        byte(rgba.b)
+    )
 }
 
 impl Docs {
     /// Saves `color`; every window's pages follow.
     pub(crate) fn take_tint(&mut self, color: Option<String>, cx: &mut Context<Self>) {
-        log::info!("doc: reading colour {}", color.as_deref().unwrap_or("of the document"));
+        log::info!(
+            "doc: reading colour {}",
+            color.as_deref().unwrap_or("of the document")
+        );
         tint::set(color, cx);
         let hosts = self.core.shared.hosts();
         cx.defer(move |cx| {
@@ -71,7 +97,13 @@ impl Docs {
     /// Every tab shows the saved colour; the menu checks it.
     pub(crate) fn follow_tint(&mut self, cx: &mut Context<Self>) {
         let color = tint::current(cx);
-        for view in self.core.tabs.iter().map(|tab| tab.view.clone()).collect::<Vec<_>>() {
+        for view in self
+            .core
+            .tabs
+            .iter()
+            .map(|tab| tab.view.clone())
+            .collect::<Vec<_>>()
+        {
             view.update(cx, |view, cx| view.set_tint(color.clone(), cx));
         }
         // The app has one menu: the front window's.
@@ -106,26 +138,37 @@ pub(crate) fn tint_dialog(
     cx: &App,
 ) -> Card {
     let picked = this.clone();
-    let picker = ColorPicker::new("doc-tint-picker", color).opaque().on_change(move |color, _, cx| {
-        picked.update(cx, |docs, cx| {
-            if let Some(Dialog::Tint { color: open }) = docs.dialog.as_mut() {
-                *open = color;
-                cx.notify();
-            }
+    let picker = ColorPicker::new("doc-tint-picker", color)
+        .opaque()
+        .on_change(move |color, _, cx| {
+            picked.update(cx, |docs, cx| {
+                if let Some(Dialog::Tint { color: open }) = docs.dialog.as_mut() {
+                    *open = color;
+                    cx.notify();
+                }
+            });
         });
-    });
-    let (apply, cancel) = (Docs::text(cx, "doc.tint.apply", &[]), Docs::text(cx, "office.cancel", &[]));
+    let (apply, cancel) = (
+        Docs::text(cx, "doc.tint.apply", &[]),
+        Docs::text(cx, "office.cancel", &[]),
+    );
     Card::new("doc-tint", Docs::text(cx, "doc.tint.title", &[]), dismiss)
-        .child(div().id("doc-tint-note").child(Docs::text(cx, "doc.tint.note", &[])))
+        .child(
+            div()
+                .id("doc-tint-note")
+                .child(Docs::text(cx, "doc.tint.note", &[])),
+        )
         .child(picker)
         .action(move |close| {
             Button::new("doc-tint-cancel", cancel).on_click(move |_, window, cx| close(window, cx))
         })
         .action(move |close| {
-            Button::new("doc-tint-apply", apply).variant(ButtonVariant::Primary).on_click(move |_, window, cx| {
-                close(window, cx);
-                this.update(cx, |docs, cx| docs.take_tint(Some(hex(color)), cx));
-            })
+            Button::new("doc-tint-apply", apply)
+                .variant(ButtonVariant::Primary)
+                .on_click(move |_, window, cx| {
+                    close(window, cx);
+                    this.update(cx, |docs, cx| docs.take_tint(Some(hex(color)), cx));
+                })
         })
 }
 

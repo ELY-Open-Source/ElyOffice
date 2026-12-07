@@ -25,16 +25,32 @@ fn a_shown_note_draws_its_box_and_hiding_takes_it_away() {
     }
     let (_dir, mut worker, doc) = open_book(&book());
     worker.run(&doc, "cell.goto", &["B2"]).expect("marks");
-    worker.run(&doc, "comment.insert", &["Check Q4 total"]).expect("adds a note");
-    let area = |worker: &mut Worker| doc.paint_tile(worker, (0, 0, 7680, 3840), (256, 128)).expect("the cells paint").pixels;
+    worker
+        .run(&doc, "comment.insert", &["Check Q4 total"])
+        .expect("adds a note");
+    let area = |worker: &mut Worker| {
+        doc.paint_tile(worker, (0, 0, 7680, 3840), (256, 128))
+            .expect("the cells paint")
+            .pixels
+    };
     let hidden = area(&mut worker);
     worker.run(&doc, "cell.goto", &["B2"]).expect("marks");
     worker.run(&doc, "note.show", &[]).expect("shows the note");
     assert_ne!(area(&mut worker), hidden, "the note's box draws beside B2");
-    let again = worker.run(&doc, "note.show", &[]).expect_err("a shown note shows already");
-    assert!(crate::is_nothing(&again), "nothing changed, not a failure: {again}");
+    let again = worker
+        .run(&doc, "note.show", &[])
+        .expect_err("a shown note shows already");
+    assert!(
+        crate::is_nothing(&again),
+        "nothing changed, not a failure: {again}"
+    );
     worker.run(&doc, "note.hide", &[]).expect("hides the note");
-    let again = worker.run(&doc, "note.hide", &[]).expect_err("a hidden note hides already");
-    assert!(crate::is_nothing(&again), "nothing changed, not a failure: {again}");
+    let again = worker
+        .run(&doc, "note.hide", &[])
+        .expect_err("a hidden note hides already");
+    assert!(
+        crate::is_nothing(&again),
+        "nothing changed, not a failure: {again}"
+    );
     assert_eq!(area(&mut worker), hidden, "hiding takes the box away");
 }

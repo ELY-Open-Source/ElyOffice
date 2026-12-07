@@ -16,7 +16,9 @@ impl Review {
             return;
         };
         let washes = washes(&self.notes, self.active.as_deref(), cx);
-        shown.view.update(cx, |view, cx| view.wash_notes(washes, cx));
+        shown
+            .view
+            .update(cx, |view, cx| view.wash_notes(washes, cx));
     }
 
     /// The caret inside a thread picks it; leaving lets go.
@@ -26,7 +28,9 @@ impl Review {
         };
         let caret = shown.view.read(cx).cursor();
         self.follow_card(caret, cx);
-        let at = caret.and_then(|caret| thread_at(&self.notes, caret)).map(SharedString::from);
+        let at = caret
+            .and_then(|caret| thread_at(&self.notes, caret))
+            .map(SharedString::from);
         if at == self.inside {
             return;
         }
@@ -65,7 +69,11 @@ pub(super) fn washes(notes: &[Note], picked: Option<&str>, cx: &App) -> Vec<(Rec
         .iter()
         .filter(|note| note.parent == "0" && !note.resolved)
         .flat_map(|note| {
-            let strength = if picked == Some(note.id.as_str()) { PICKED } else { WASH };
+            let strength = if picked == Some(note.id.as_str()) {
+                PICKED
+            } else {
+                WASH
+            };
             let wash = author(notes, note).color(cx).opacity(strength);
             note.ranges.iter().map(move |&rect| (rect, wash))
         })

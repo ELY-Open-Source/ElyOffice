@@ -37,8 +37,15 @@ pub enum Format {
 }
 
 /// The dialog's order.
-const FORMATS: [Format; 7] =
-    [Format::Pdf, Format::Docx, Format::Odt, Format::Rtf, Format::Txt, Format::Epub, Format::Markdown];
+const FORMATS: [Format; 7] = [
+    Format::Pdf,
+    Format::Docx,
+    Format::Odt,
+    Format::Rtf,
+    Format::Txt,
+    Format::Epub,
+    Format::Markdown,
+];
 
 /// The extensions `ely-doc export` takes, as the dialog lists.
 pub const EXTENSIONS: [&str; 7] = {
@@ -74,7 +81,9 @@ impl Format {
     }
 
     pub(crate) fn of(ext: &str) -> Option<Self> {
-        FORMATS.into_iter().find(|format| format.ext().eq_ignore_ascii_case(ext))
+        FORMATS
+            .into_iter()
+            .find(|format| format.ext().eq_ignore_ascii_case(ext))
     }
 }
 
@@ -177,7 +186,12 @@ impl Docs {
     }
 
     /// Whether `path` is free to write; else toasts `failed`.
-    pub(crate) fn export_target_free(&mut self, path: &std::path::Path, failed: &str, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn export_target_free(
+        &mut self,
+        path: &std::path::Path,
+        failed: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
         match self.holder(path) {
             Ok(None) => true,
             Ok(Some(_)) => {
@@ -219,7 +233,11 @@ impl Docs {
             return;
         }
         let Some(work) = self.tab(tab).map(|tab| tab.work.clone()) else {
-            return self.output_failed(COPY_FAILED, &ely_ui::i18n::text(cx, "error.closed", &[]), cx);
+            return self.output_failed(
+                COPY_FAILED,
+                &ely_ui::i18n::text(cx, "error.closed", &[]),
+                cx,
+            );
         };
         log::info!("doc: writing a {} copy", format.ext());
         let (shown, opened) = (ely_office::files::file_name(&path), path.clone());
@@ -255,7 +273,11 @@ impl Docs {
         then: impl FnOnce(&mut Self, std::io::Result<()>, &mut Context<Self>) + 'static,
     ) {
         let Some(name) = self.tab(tab).map(|tab| tab.name.clone()) else {
-            return self.output_failed(PDF_FAILED, &ely_ui::i18n::text(cx, "error.closed", &[]), cx);
+            return self.output_failed(
+                PDF_FAILED,
+                &ely_ui::i18n::text(cx, "error.closed", &[]),
+                cx,
+            );
         };
         log::info!("doc: writing a PDF of {name} ({pdf:?})");
         let url = ely_lok::file_url(&path);
@@ -326,7 +348,11 @@ pub fn output_dialog(
     let bound = |id: &'static str, value: u32, first: bool| {
         let this = this.clone();
         NumberInput::new(id, f64::from(value))
-            .label(text(if first { "doc.output.from" } else { "doc.output.to" }))
+            .label(text(if first {
+                "doc.output.from"
+            } else {
+                "doc.output.to"
+            }))
             .range(1.0, f64::from(last))
             .on_commit(move |value, _, cx| {
                 let value = value.round() as u32;
@@ -345,9 +371,19 @@ pub fn output_dialog(
             .flex()
             .items_center()
             .gap_2()
-            .child(div().w_full().max_w_24().child(bound("doc-output-from", from, true)))
+            .child(
+                div()
+                    .w_full()
+                    .max_w_24()
+                    .child(bound("doc-output-from", from, true)),
+            )
             .child("–")
-            .child(div().w_full().max_w_24().child(bound("doc-output-to", to, false)))
+            .child(
+                div()
+                    .w_full()
+                    .max_w_24()
+                    .child(bound("doc-output-to", to, false)),
+            )
     });
     let toggle = |id: &'static str, key: &str, on: bool, set: fn(&mut Pdf, bool)| {
         let this = this.clone();
@@ -357,7 +393,12 @@ pub fn output_dialog(
     };
     let formats = (!print).then(|| {
         let this = this.clone();
-        let choices = FORMATS.map(|format| Choice::new(format.ext(), text(&format!("doc.output.format.{}", format.ext()))));
+        let choices = FORMATS.map(|format| {
+            Choice::new(
+                format.ext(),
+                text(&format!("doc.output.format.{}", format.ext())),
+            )
+        });
         Select::new("doc-output-format", choices)
             .label(text("doc.output.format"))
             .selected(format.ext())
@@ -374,29 +415,29 @@ pub fn output_dialog(
     }
     if format == Format::Pdf {
         fields = fields
-        .item(
-            text("doc.output.pages"),
-            div().flex().flex_col().gap_2().child(pages).children(range),
-        )
-        .item(
-            text("doc.output.marks"),
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(toggle(
-                    "doc-output-comments",
-                    "doc.output.comments",
-                    pdf.comments,
-                    |pdf, on| pdf.comments = on,
-                ))
-                .child(toggle(
-                    "doc-output-changes",
-                    "doc.output.changes",
-                    pdf.changes,
-                    |pdf, on| pdf.changes = on,
-                )),
-        );
+            .item(
+                text("doc.output.pages"),
+                div().flex().flex_col().gap_2().child(pages).children(range),
+            )
+            .item(
+                text("doc.output.marks"),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(toggle(
+                        "doc-output-comments",
+                        "doc.output.comments",
+                        pdf.comments,
+                        |pdf, on| pdf.comments = on,
+                    ))
+                    .child(toggle(
+                        "doc-output-changes",
+                        "doc.output.changes",
+                        pdf.changes,
+                        |pdf, on| pdf.changes = on,
+                    )),
+            );
     }
     let (title, go) = match print {
         true => ("doc.output.print_title", "doc.output.print"),

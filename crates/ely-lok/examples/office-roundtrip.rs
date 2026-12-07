@@ -27,10 +27,17 @@ fn main() -> io::Result<()> {
         (false, deck) => {
             let find = if deck { "Point 1 " } else { "Detail 1.1" };
             let with = format!("{MARK} {find}");
-            worker.run(&doc, "text.replace", &[find, "false", "3", "0", "0", "1", &with, "true"])?
+            worker.run(
+                &doc,
+                "text.replace",
+                &[find, "false", "3", "0", "0", "1", &with, "true"],
+            )?
         }
     }
-    let format = output.extension().and_then(|ext| ext.to_str()).ok_or_else(|| io::Error::other("no extension"))?;
+    let format = output
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .ok_or_else(|| io::Error::other("no extension"))?;
     let saving = Instant::now();
     doc.save_as(&mut worker, &ely_lok::file_url(&output), format)?;
     let save = saving.elapsed();
@@ -40,14 +47,21 @@ fn main() -> io::Result<()> {
     let again = fresh.load(&ely_lok::file_url(&output))?;
     let reopened = count(&mut fresh, &again)?;
     if reopened != parts {
-        return Err(io::Error::other(format!("reopened with {reopened} parts, saved {parts}")));
+        return Err(io::Error::other(format!(
+            "reopened with {reopened} parts, saved {parts}"
+        )));
     }
     let flat = match (again.is_sheet(), again.is_deck()) {
         (true, _) => "fods",
         (false, true) => "fodp",
         (false, false) => "fodt",
     };
-    if !marked(&mut fresh, &again, &scratch.path().join(format!("again.{flat}")), flat)? {
+    if !marked(
+        &mut fresh,
+        &again,
+        &scratch.path().join(format!("again.{flat}")),
+        flat,
+    )? {
         return Err(io::Error::other("the reopened copy lost the edit"));
     }
     println!(

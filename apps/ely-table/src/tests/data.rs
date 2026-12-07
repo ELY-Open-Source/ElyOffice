@@ -227,7 +227,9 @@ fn a_column_button_lists_validation_offers_and_formats_list() {
 
     run(&mut cx, &book, "cell.goto", &["B2:B5"]);
     update(&mut cx, &book, |book, cx| book.ask_conditional(cx));
-    asked(&cx, &book, |dialog| matches!(dialog, Dialog::Conditional { .. }));
+    asked(&cx, &book, |dialog| {
+        matches!(dialog, Dialog::Conditional { .. })
+    });
     update(&mut cx, &book, |book, cx| {
         if let Some(Dialog::Conditional { value1, .. }) = &book.dialog {
             value1.update(cx, |value, cx| value.set_text("2", cx));
@@ -265,7 +267,14 @@ fn the_panel_reads_number_formats_and_find_counts_cells() {
     // The window's toasts live on its root.
     let root = window
         .update(&mut cx, |_, window, cx| {
-            let root = ely_ui::document_root(ely_platform::AppId::Table, book.clone().into(), &ely_ui::commands::FILE, Vec::new(), window, cx);
+            let root = ely_ui::document_root(
+                ely_platform::AppId::Table,
+                book.clone().into(),
+                &ely_ui::commands::FILE,
+                Vec::new(),
+                window,
+                cx,
+            );
             book.update(cx, |book, _| book.core.root = root.downgrade());
             root
         })
@@ -314,16 +323,42 @@ fn the_panel_reads_number_formats_and_find_counts_cells() {
         })
     })
     .expect("the window lives");
-    let with = cx.update(|app| book.read(app).core.finder.as_ref().and_then(|finder| finder.replace.clone()).expect("a field"));
+    let with = cx.update(|app| {
+        book.read(app)
+            .core
+            .finder
+            .as_ref()
+            .and_then(|finder| finder.replace.clone())
+            .expect("a field")
+    });
     cx.update(|app| with.update(app, |with, cx| with.set_text("z", cx)));
     // Calc counts the cells it changed.
     cx.update(|app| book.update(app, |book, cx| book.replace(true, cx)));
-    let three = cx.update(|app| ely_ui::i18n::counted(app, "office.find.replaced", 3, &[("n", "3")]).to_string());
-    settle(&cx, |app| root.read(app).toasts(app).iter().any(|(text, _)| *text == three));
-    settle(&cx, |app| book.read(app).core.finder.as_ref().is_some_and(|finder| finder.all.is_empty() && !finder.stale));
+    let three = cx.update(|app| {
+        ely_ui::i18n::counted(app, "office.find.replaced", 3, &[("n", "3")]).to_string()
+    });
+    settle(&cx, |app| {
+        root.read(app)
+            .toasts(app)
+            .iter()
+            .any(|(text, _)| *text == three)
+    });
+    settle(&cx, |app| {
+        book.read(app)
+            .core
+            .finder
+            .as_ref()
+            .is_some_and(|finder| finder.all.is_empty() && !finder.stale)
+    });
     cx.update(|app| book.update(app, |book, cx| book.replace(true, cx)));
-    let none = cx.update(|app| ely_ui::i18n::text(app, "office.find.replaced_none", &[]).to_string());
-    settle(&cx, |app| root.read(app).toasts(app).iter().any(|(text, _)| *text == none));
+    let none =
+        cx.update(|app| ely_ui::i18n::text(app, "office.find.replaced_none", &[]).to_string());
+    settle(&cx, |app| {
+        root.read(app)
+            .toasts(app)
+            .iter()
+            .any(|(text, _)| *text == none)
+    });
 }
 
 /// Two blocks: keys in A, other numbers in C.
@@ -368,7 +403,11 @@ fn a_column_button_sorts_its_own_block_not_the_cursors() {
 struct Shown(Entity<Book>);
 
 impl gpui::Render for Shown {
-    fn render(&mut self, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
         let dialog = self.0.update(cx, |book, cx| book.dialog_element(cx));
         gpui::div().size_full().children(dialog)
@@ -376,9 +415,15 @@ impl gpui::Render for Shown {
 }
 
 /// The column dialog's picked values and search field.
-fn column_state(cx: &mut gpui::VisualTestContext, book: &Entity<Book>) -> (Vec<String>, Entity<TextInput>) {
+fn column_state(
+    cx: &mut gpui::VisualTestContext,
+    book: &Entity<Book>,
+) -> (Vec<String>, Entity<TextInput>) {
     cx.update(|_, app| match &book.read(app).dialog {
-        Some(Dialog::Column { picked, search, .. }) => (picked.iter().map(ToString::to_string).collect(), search.clone()),
+        Some(Dialog::Column { picked, search, .. }) => (
+            picked.iter().map(ToString::to_string).collect(),
+            search.clone(),
+        ),
         _ => unreachable!("the column dialog is open"),
     })
 }
@@ -414,7 +459,9 @@ fn the_column_search_narrows_the_list_and_keeps_hidden_ticks() {
             .collect()
     };
     let press = |shown: &mut gpui::VisualTestContext, selector: &'static str| {
-        let at = shown.debug_bounds(selector).unwrap_or_else(|| panic!("{selector} draws"));
+        let at = shown
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} draws"));
         shown.simulate_click(at.center(), gpui::Modifiers::none());
         shown.run_until_parked();
     };
@@ -434,17 +481,33 @@ fn the_column_search_narrows_the_list_and_keeps_hidden_ticks() {
     type_in(shown, "C");
     assert_eq!(rows(shown), ["c"], "the search narrows the list");
     press(shown, "check c");
-    assert_eq!(column_state(shown, &book).0, ["a", "b"], "hidden ticks stay");
+    assert_eq!(
+        column_state(shown, &book).0,
+        ["a", "b"],
+        "hidden ticks stay"
+    );
     type_in(shown, "zzz");
     assert!(rows(shown).is_empty(), "nothing matches");
     type_in(shown, "b");
     press(shown, "table-column-all");
-    assert_eq!(column_state(shown, &book).0, ["a"], "All clears the shown only");
+    assert_eq!(
+        column_state(shown, &book).0,
+        ["a"],
+        "All clears the shown only"
+    );
     type_in(shown, "");
     press(shown, "table-column-all");
-    assert_eq!(column_state(shown, &book).0, ["a", "b", "c"], "All ticks every value");
+    assert_eq!(
+        column_state(shown, &book).0,
+        ["a", "b", "c"],
+        "All ticks every value"
+    );
     type_in(shown, "c");
     press(shown, "check c");
     update(&mut cx, &book, |book, cx| book.column_asked(None, cx));
-    assert_eq!(dropped(&mut cx, &book, 0), ["c"], "the engine drops c alone");
+    assert_eq!(
+        dropped(&mut cx, &book, 0),
+        ["c"],
+        "the engine drops c alone"
+    );
 }

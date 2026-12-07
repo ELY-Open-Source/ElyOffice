@@ -110,7 +110,13 @@ impl Desk {
     }
 
     /// The checked save: a later disk change conflicts again.
-    pub(crate) fn overwrite(&mut self, id: u64, fingerprint: Fingerprint, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn overwrite(
+        &mut self,
+        id: u64,
+        fingerprint: Fingerprint,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(tab) = self.tab_mut(id) {
             tab.session.rebase(fingerprint);
             tab.extra.restart_autosave();
@@ -134,25 +140,41 @@ impl Desk {
         };
         let title = text(cx, "office.conflict.title", &[("name", &name)]);
         let detail = text(cx, "mark.outside.changed", &[("name", &name)]);
-        let mut dialog = Dialog::new("mark-clash", title, close).detail(detail).action(ely_office::cancel(cx));
+        let mut dialog = Dialog::new("mark-clash", title, close)
+            .detail(detail)
+            .action(ely_office::cancel(cx));
         for (key, variant, clash) in [
-            ("mark.outside.compare", ButtonVariant::Secondary, Clash::Compare),
-            ("mark.outside.save_as", ButtonVariant::Secondary, Clash::SaveAs),
-            ("office.conflict.keep", ButtonVariant::Primary, Clash::Overwrite),
+            (
+                "mark.outside.compare",
+                ButtonVariant::Secondary,
+                Clash::Compare,
+            ),
+            (
+                "mark.outside.save_as",
+                ButtonVariant::Secondary,
+                Clash::SaveAs,
+            ),
+            (
+                "office.conflict.keep",
+                ButtonVariant::Primary,
+                Clash::Overwrite,
+            ),
         ] {
             let (label, this) = (text(cx, key, &[]), this.clone());
             dialog = dialog.action(move |_| {
-                Button::new(key, label).variant(variant).on_click(move |_, window, cx| {
-                    this.update(cx, |desk, cx| {
-                        desk.end_clash(cx);
-                        log::info!("mark: tab {id}'s clash goes {clash:?}");
-                        match clash {
-                            Clash::Compare => desk.compare(id, cx),
-                            Clash::SaveAs => desk.save_as(id, None, window, cx),
-                            Clash::Overwrite => desk.overwrite(id, fingerprint, window, cx),
-                        }
+                Button::new(key, label)
+                    .variant(variant)
+                    .on_click(move |_, window, cx| {
+                        this.update(cx, |desk, cx| {
+                            desk.end_clash(cx);
+                            log::info!("mark: tab {id}'s clash goes {clash:?}");
+                            match clash {
+                                Clash::Compare => desk.compare(id, cx),
+                                Clash::SaveAs => desk.save_as(id, None, window, cx),
+                                Clash::Overwrite => desk.overwrite(id, fingerprint, window, cx),
+                            }
+                        })
                     })
-                })
             });
         }
         Some(dialog.into_any_element())

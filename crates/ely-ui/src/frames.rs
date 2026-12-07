@@ -40,9 +40,17 @@ pub(crate) fn watch(cx: &mut App) {
                         draws.push(shown.frame.draw_duration());
                         lags.extend(shown.dirty_to_present_duration());
                         let frame = &shown.frame;
-                        waits.extend(frame.dirty_at.map(|dirty| frame.draw_start.saturating_duration_since(dirty)));
+                        waits.extend(
+                            frame
+                                .dirty_at
+                                .map(|dirty| frame.draw_start.saturating_duration_since(dirty)),
+                        );
                         let present = &shown.presentation;
-                        presents.push(present.present_end.saturating_duration_since(frame.draw_end));
+                        presents.push(
+                            present
+                                .present_end
+                                .saturating_duration_since(frame.draw_end),
+                        );
                         refresh = frame.refresh_interval.or(refresh);
                         Step::Shown(shown.frame.dirty_at, shown.presentation.present_end)
                     }
@@ -150,7 +158,9 @@ fn parts(
 ) -> String {
     waits.sort();
     presents.sort();
-    let refresh = refresh.map_or("unknown".to_string(), |every| format!("{:.1} ms", every.as_secs_f64() * 1000.0));
+    let refresh = refresh.map_or("unknown".to_string(), |every| {
+        format!("{:.1} ms", every.as_secs_f64() * 1000.0)
+    });
     format!(
         "ui: frame parts: wait to draw p50 {:.1} p95 {:.1} ms; draw end to shown p50 {:.1} p95 {:.1} ms; refresh {refresh}",
         ms(waits, 50),
@@ -297,9 +307,16 @@ mod tests {
     fn the_parts_split_waiting_from_presenting() {
         let mut waits: Vec<_> = (1..=100).map(Duration::from_millis).collect();
         let mut presents = vec![Duration::from_millis(3), Duration::from_millis(5)];
-        let line = super::parts(&mut waits, &mut presents, Some(Duration::from_micros(16_667)));
+        let line = super::parts(
+            &mut waits,
+            &mut presents,
+            Some(Duration::from_micros(16_667)),
+        );
         assert!(line.contains("wait to draw p50 50.0 p95 95.0 ms"), "{line}");
-        assert!(line.contains("draw end to shown p50 3.0 p95 3.0 ms"), "{line}");
+        assert!(
+            line.contains("draw end to shown p50 3.0 p95 3.0 ms"),
+            "{line}"
+        );
         assert!(line.ends_with("refresh 16.7 ms"), "{line}");
         assert!(super::parts(&mut [], &mut [], None).ends_with("refresh unknown"));
     }

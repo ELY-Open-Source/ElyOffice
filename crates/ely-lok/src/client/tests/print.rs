@@ -123,7 +123,9 @@ fn shift_jis_imports_as_excel_writes_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
     // ①㈱～日本 as Japanese Excel saves it: Windows-932.
-    let bytes = [0x87, 0x40, 0x87, 0x8A, 0x81, 0x60, 0x93, 0xFA, 0x96, 0x7B, b'\n'];
+    let bytes = [
+        0x87, 0x40, 0x87, 0x8A, 0x81, 0x60, 0x93, 0xFA, 0x96, 0x7B, b'\n',
+    ];
     let how = Import {
         separator: ',',
         quote: Some('"'),
@@ -132,7 +134,10 @@ fn shift_jis_imports_as_excel_writes_it() {
     };
     let doc = import(dir.path(), &mut worker, &bytes, &how);
     let xml = flat(&mut worker, &doc, dir.path());
-    assert!(xml.contains("<text:p>①㈱～日本</text:p>"), "Windows-932 characters read");
+    assert!(
+        xml.contains("<text:p>①㈱～日本</text:p>"),
+        "Windows-932 characters read"
+    );
 }
 
 #[test]
@@ -143,7 +148,9 @@ fn csv_imports_read_vietnamese_windows_1258() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
     // Vietnamese Excel writes ẵ as ă plus combining tilde.
-    let bytes = [0xD0, 0xE0, b' ', b'N', 0xE3, 0xDE, b'n', b'g', b',', b'3', b'\n'];
+    let bytes = [
+        0xD0, 0xE0, b' ', b'N', 0xE3, 0xDE, b'n', b'g', b',', b'3', b'\n',
+    ];
     let how = Import {
         separator: ',',
         quote: Some('"'),
@@ -196,12 +203,16 @@ fn text_exports_write_the_shown_sheet_as_values() {
     doc.export_text(&mut worker, &crate::file_url(&out), ';')
         .expect("exports S1");
     // Windows writes CSV lines with CRLF, as RFC 4180 does.
-    let first = std::fs::read_to_string(&out).expect("reads").replace("\r\n", "\n");
+    let first = std::fs::read_to_string(&out)
+        .expect("reads")
+        .replace("\r\n", "\n");
     assert_eq!(first, "Name;Total\nSum;3\n", "values, not formulas");
     doc.show_sheet(&mut worker, 1).expect("S2");
     doc.export_text(&mut worker, &crate::file_url(&out), ';')
         .expect("exports S2");
-    let second = std::fs::read_to_string(&out).expect("reads").replace("\r\n", "\n");
+    let second = std::fs::read_to_string(&out)
+        .expect("reads")
+        .replace("\r\n", "\n");
     assert_eq!(second, "Item;Note\nPen;\"a;b\"\nInk;2\n", "only S2");
 }
 
@@ -337,7 +348,10 @@ fn excel_caches_recompute_unless_the_function_is_unknown() {
         .save_as(&mut worker, &crate::file_url(&again), "fods")
         .expect("saves");
     let kept = std::fs::read_to_string(again).expect("reads");
-    assert!(kept.contains("of:=FUTUREFN(1)"), "the formula stays as written");
+    assert!(
+        kept.contains("of:=FUTUREFN(1)"),
+        "the formula stays as written"
+    );
 }
 
 #[test]
@@ -369,9 +383,10 @@ fn linked_values_stay_as_saved_and_are_named() {
         "Name",
         "the old value stays"
     );
-    let links =
-        crate::links::sources(&worker.values(&offline, crate::links::LIST).expect("reads")).expect("parses");
+    let links = crate::links::sources(&worker.values(&offline, crate::links::LIST).expect("reads"))
+        .expect("parses");
     assert_eq!(links, [crate::file_url(&source)], "the source is named");
-    let plain = crate::links::sources(&worker.values(&doc, crate::links::LIST).expect("reads")).expect("parses");
+    let plain = crate::links::sources(&worker.values(&doc, crate::links::LIST).expect("reads"))
+        .expect("parses");
     assert!(plain.is_empty());
 }

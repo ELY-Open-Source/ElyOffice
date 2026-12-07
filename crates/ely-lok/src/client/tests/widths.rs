@@ -12,7 +12,12 @@ fn workbook() -> Vec<u8> {
     let cols: String = WIDTHS
         .iter()
         .enumerate()
-        .map(|(i, w)| format!(r#"<col min="{n}" max="{n}" width="{w}" customWidth="1"/>"#, n = i + 1))
+        .map(|(i, w)| {
+            format!(
+                r#"<col min="{n}" max="{n}" width="{w}" customWidth="1"/>"#,
+                n = i + 1
+            )
+        })
         .collect();
     let rows: String = (1..=3)
         .map(|r| format!(r#"<row r="{r}"><c r="A{r}"><v>{r}</v></c><c r="B{r}" t="inlineStr"><is><t>t{r}</t></is></c></row>"#))
@@ -26,11 +31,15 @@ fn workbook() -> Vec<u8> {
         ),
         (
             "_rels/.rels",
-            format!(r#"{head}<Relationships xmlns="{rels}"><Relationship Id="rId1" Type="{doc}/officeDocument" Target="xl/workbook.xml"/></Relationships>"#),
+            format!(
+                r#"{head}<Relationships xmlns="{rels}"><Relationship Id="rId1" Type="{doc}/officeDocument" Target="xl/workbook.xml"/></Relationships>"#
+            ),
         ),
         (
             "xl/workbook.xml",
-            format!(r#"{head}<workbook xmlns="{main}" xmlns:r="{doc}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>"#),
+            format!(
+                r#"{head}<workbook xmlns="{main}" xmlns:r="{doc}"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+            ),
         ),
         (
             "xl/_rels/workbook.xml.rels",
@@ -46,7 +55,9 @@ fn workbook() -> Vec<u8> {
         ),
         (
             "xl/worksheets/sheet1.xml",
-            format!(r#"{head}<worksheet xmlns="{main}"><cols>{cols}</cols><sheetData>{rows}</sheetData></worksheet>"#),
+            format!(
+                r#"{head}<worksheet xmlns="{main}"><cols>{cols}</cols><sheetData>{rows}</sheetData></worksheet>"#
+            ),
         ),
     ];
     let entries: Vec<(String, Vec<u8>)> = parts
@@ -58,7 +69,10 @@ fn workbook() -> Vec<u8> {
 
 fn attribute<'a>(element: &'a str, name: &str) -> &'a str {
     let key = format!(" {name}=\"");
-    let start = element.find(&key).unwrap_or_else(|| panic!("no {name} in {element}")) + key.len();
+    let start = element
+        .find(&key)
+        .unwrap_or_else(|| panic!("no {name} in {element}"))
+        + key.len();
     let end = element[start..].find('"').expect("a closed value");
     &element[start..start + end]
 }
@@ -94,14 +108,17 @@ fn xlsx_column_widths_survive_two_saves_in_a_warm_worker() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     // The resident engine has always rendered a document first.
-    let _blank = worker.load("private:factory/scalc").expect("a blank workbook");
+    let _blank = worker
+        .load("private:factory/scalc")
+        .expect("a blank workbook");
     let source = dir.path().join("source.xlsx");
     std::fs::write(&source, workbook()).expect("writes the workbook");
     let mut from = source;
     for round in 1..=2 {
         let doc = worker.load(&crate::file_url(&from)).expect("loads");
         let to = dir.path().join(format!("save{round}.xlsx"));
-        doc.save_as(&mut worker, &crate::file_url(&to), "xlsx").expect("saves");
+        doc.save_as(&mut worker, &crate::file_url(&to), "xlsx")
+            .expect("saves");
         assert_eq!(widths(&to), WIDTHS, "widths after save {round}");
         from = to;
     }

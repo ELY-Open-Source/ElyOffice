@@ -328,7 +328,7 @@ pub fn conditional_dialog(
                     .into_iter()
                     .map(|(value, text)| Choice::new(value, text)),
             )
-                .label(label("table.rules.colors"))
+            .label(label("table.rules.colors"))
             .selected(shown.preset.to_string())
             .on_change(move |value, _, cx| {
                 let at: usize = value.parse().expect("presets are indexes");

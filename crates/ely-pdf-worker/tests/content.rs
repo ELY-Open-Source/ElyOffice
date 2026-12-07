@@ -16,20 +16,40 @@ fn worker() -> Worker {
 /// A Letter page: two lines, a stamp, a picture.
 fn opened(dir: &Path) -> (Worker, Doc) {
     let path = dir.join("doc.pdf");
-    let extras = Extras { stamp: Some("STAMP"), picture: true, ..Extras::default() };
-    std::fs::write(&path, pdf_with(&[(612.0, 792.0, &["Hello world", "Second line"])], &[], &extras)).expect("writes");
+    let extras = Extras {
+        stamp: Some("STAMP"),
+        picture: true,
+        ..Extras::default()
+    };
+    std::fs::write(
+        &path,
+        pdf_with(
+            &[(612.0, 792.0, &["Hello world", "Second line"])],
+            &[],
+            &extras,
+        ),
+    )
+    .expect("writes");
     let mut worker = worker();
     let doc = worker.open(&path).expect("opens").doc;
     (worker, doc)
 }
 
 fn page_text(worker: &mut Worker, doc: Doc) -> String {
-    worker.text(doc, 0).expect("reads").iter().map(|c| c.c).collect()
+    worker
+        .text(doc, 0)
+        .expect("reads")
+        .iter()
+        .map(|c| c.c)
+        .collect()
 }
 
 /// Rectangles equal to a hundredth of a point.
 fn near(got: [f32; 4], want: [f32; 4]) {
-    assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.01), "{got:?} is not {want:?}");
+    assert!(
+        got.iter().zip(want).all(|(a, b)| (a - b).abs() < 0.01),
+        "{got:?} is not {want:?}"
+    );
 }
 
 /// A rewrite of block `block` as `text` in `font`.
@@ -51,13 +71,26 @@ fn blocks_say_what_they_hold_and_whether_they_edit() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, doc) = opened(dir.path());
     let blocks = worker.text_blocks(doc, 0).expect("blocks");
-    let hello = blocks.iter().find(|b| b.text.starts_with("Hello")).expect("the page text");
+    let hello = blocks
+        .iter()
+        .find(|b| b.text.starts_with("Hello"))
+        .expect("the page text");
     assert!(hello.editable && hello.size == 18.0, "{hello:?}");
-    let stamp = blocks.iter().find(|b| b.text == "STAMP").expect("the stamp text");
+    let stamp = blocks
+        .iter()
+        .find(|b| b.text == "STAMP")
+        .expect("the stamp text");
     assert!(!stamp.editable, "text inside a form is not the page's own");
     let drawn = worker.objects(doc, 0).expect("objects");
-    assert_eq!(drawn.iter().map(|d| d.form).collect::<Vec<_>>(), [true, false]);
-    assert_eq!(drawn[1].rect, [72.0, 242.0, 172.0, 292.0], "the picture, in page space");
+    assert_eq!(
+        drawn.iter().map(|d| d.form).collect::<Vec<_>>(),
+        [true, false]
+    );
+    assert_eq!(
+        drawn[1].rect,
+        [72.0, 242.0, 172.0, 292.0],
+        "the picture, in page space"
+    );
 }
 
 #[test]
@@ -65,9 +98,23 @@ fn edited_text_replaces_the_old_glyphs_in_one_step() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
     let before = worker.history(doc).expect("a mark");
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with("Hello")).expect("hello");
-    let writing = rewrite(&mut worker, doc, index, "Hi world\nSecond line", "helvetica");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes"), Wrote::Done(_)));
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.starts_with("Hello"))
+        .expect("hello");
+    let writing = rewrite(
+        &mut worker,
+        doc,
+        index,
+        "Hi world\nSecond line",
+        "helvetica",
+    );
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     let now = page_text(&mut worker, doc);
     assert!(now.contains("Hi world") && !now.contains("Hello"), "{now}");
@@ -82,14 +129,31 @@ fn a_font_without_the_glyph_changes_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
     let before = worker.history(doc).expect("a mark");
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with("Hello")).expect("hello");
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.starts_with("Hello"))
+        .expect("hello");
     let writing = rewrite(&mut worker, doc, index, "你好", "helvetica");
-    assert_eq!(worker.put_text(doc, 0, &writing, 0.0).expect("answers"), Wrote::Missing('你'));
+    assert_eq!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("answers"),
+        Wrote::Missing('你')
+    );
     doc = worker.now(doc).expect("the state");
     assert_eq!(worker.history(doc).expect("a mark"), before);
-    assert!(page_text(&mut worker, doc).contains("Hello world"), "the old text stays");
-    let chinese = Writing { font: "cjk-sc".into(), ..writing };
-    assert!(matches!(worker.put_text(doc, 0, &chinese, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(
+        page_text(&mut worker, doc).contains("Hello world"),
+        "the old text stays"
+    );
+    let chinese = Writing {
+        font: "cjk-sc".into(),
+        ..writing
+    };
+    assert!(matches!(
+        worker.put_text(doc, 0, &chinese, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     assert!(page_text(&mut worker, doc).contains("你好"));
 }
@@ -99,16 +163,32 @@ fn a_preview_draws_the_change_and_keeps_none_of_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
     let before = worker.history(doc).expect("a mark");
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with("Hello")).expect("hello");
-    let mut writing = rewrite(&mut worker, doc, index, "A much longer line that will not fit the old box at all", "times");
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.starts_with("Hello"))
+        .expect("hello");
+    let mut writing = rewrite(
+        &mut worker,
+        doc,
+        index,
+        "A much longer line that will not fit the old box at all",
+        "times",
+    );
     writing.bx[2] = 150.0;
-    let Wrote::Preview(pixels, (w, h), grew) = worker.put_text(doc, 0, &writing, 2.0).expect("previews") else {
+    let Wrote::Preview(pixels, (w, h), grew) =
+        worker.put_text(doc, 0, &writing, 2.0).expect("previews")
+    else {
         panic!("a preview");
     };
     doc = worker.now(doc).expect("the state");
     assert!(grew, "more lines than before");
     assert_eq!(pixels.len(), (w * h * 4) as usize);
-    assert!(pixels.as_chunks::<4>().0.iter().any(|p| p[0] < 128), "it draws text");
+    assert!(
+        pixels.as_chunks::<4>().0.iter().any(|p| p[0] < 128),
+        "it draws text"
+    );
     assert_eq!(worker.history(doc).expect("a mark"), before);
     assert!(page_text(&mut worker, doc).contains("Hello world"));
 }
@@ -119,18 +199,44 @@ fn a_rewrite_keeps_empty_marked_content_and_drops_its_own() {
     let font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string();
     let content = "/Artifact BMC EMC BT /F1 18 Tf 72 700 Td (Hello) Tj ET BT /F1 18 Tf 72 400 Td /Gone BMC (Other) Tj EMC ET";
     let path = dir.path().join("tagged.pdf");
-    std::fs::write(&path, one_page("", " /Resources << /Font << /F1 5 0 R >> >>", content, &[font])).expect("writes");
+    std::fs::write(
+        &path,
+        one_page(
+            "",
+            " /Resources << /Font << /F1 5 0 R >> >>",
+            content,
+            &[font],
+        ),
+    )
+    .expect("writes");
     let mut worker = worker();
     let mut doc = worker.open(&path).expect("opens").doc;
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text == "Other").expect("other");
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text == "Other")
+        .expect("other");
     let writing = rewrite(&mut worker, doc, index, "Else", "helvetica");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     let out = dir.path().join("out.pdf");
     worker.save(doc, &out).expect("saves");
     let bytes = decoded::decoded(&out);
-    let count = |what: &str| bytes.windows(what.len()).filter(|w| *w == what.as_bytes()).count();
-    assert_eq!((count("/Artifact"), count("/Gone")), (1, 0), "the empty tag stays; the emptied one goes");
+    let count = |what: &str| {
+        bytes
+            .windows(what.len())
+            .filter(|w| *w == what.as_bytes())
+            .count()
+    };
+    assert_eq!(
+        (count("/Artifact"), count("/Gone")),
+        (1, 0),
+        "the empty tag stays; the emptied one goes"
+    );
 }
 
 #[test]
@@ -146,10 +252,21 @@ fn new_text_goes_where_asked() {
         rgb: 0xff0000,
         bx: [100.0, 600.0, 300.0],
     };
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
-    let added = worker.text_blocks(doc, 0).expect("blocks").into_iter().find(|b| b.text == "Added").expect("added");
-    assert!((added.rect[0] - 100.0).abs() < 1.0 && (added.rect[1] - 600.0).abs() < 3.0, "{added:?}");
+    let added = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .into_iter()
+        .find(|b| b.text == "Added")
+        .expect("added");
+    assert!(
+        (added.rect[0] - 100.0).abs() < 1.0 && (added.rect[1] - 600.0).abs() < 3.0,
+        "{added:?}"
+    );
     assert_eq!(added.rgb, 0xff0000);
 }
 
@@ -157,15 +274,29 @@ fn new_text_goes_where_asked() {
 fn objects_move_scale_swap_and_go() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
-    worker.place(doc, 0, 1, [1.0, 0.0, 0.0, 1.0, 50.0, 20.0]).expect("moves");
+    worker
+        .place(doc, 0, 1, [1.0, 0.0, 0.0, 1.0, 50.0, 20.0])
+        .expect("moves");
     doc = worker.now(doc).expect("the state");
-    near(worker.objects(doc, 0).expect("objects")[1].rect, [122.0, 262.0, 222.0, 312.0]);
+    near(
+        worker.objects(doc, 0).expect("objects")[1].rect,
+        [122.0, 262.0, 222.0, 312.0],
+    );
     // Twice the size about its top left.
-    worker.place(doc, 0, 1, [2.0, 0.0, 0.0, 2.0, -122.0, -262.0]).expect("scales");
+    worker
+        .place(doc, 0, 1, [2.0, 0.0, 0.0, 2.0, -122.0, -262.0])
+        .expect("scales");
     doc = worker.now(doc).expect("the state");
-    near(worker.objects(doc, 0).expect("objects")[1].rect, [122.0, 262.0, 322.0, 362.0]);
+    near(
+        worker.objects(doc, 0).expect("objects")[1].rect,
+        [122.0, 262.0, 322.0, 362.0],
+    );
     let square = dir.path().join("square.pnm");
-    std::fs::write(&square, b"P6\n2 2\n255\n\xff\xff\xff\x00\x00\x00\x00\x00\x00\xff\xff\xff").expect("writes");
+    std::fs::write(
+        &square,
+        b"P6\n2 2\n255\n\xff\xff\xff\x00\x00\x00\x00\x00\x00\xff\xff\xff",
+    )
+    .expect("writes");
     worker.replace_image(doc, 0, 1, &square).expect("replaces");
     doc = worker.now(doc).expect("the state");
     let swapped = worker.objects(doc, 0).expect("objects")[1].rect;
@@ -174,14 +305,27 @@ fn objects_move_scale_swap_and_go() {
     doc = worker.now(doc).expect("the state");
     assert!(!page_text(&mut worker, doc).contains("STAMP"));
     assert_eq!(worker.objects(doc, 0).expect("objects").len(), 1);
-    worker.add_image(doc, 0, &square, [400.0, 100.0, 450.0, 150.0]).expect("adds");
+    worker
+        .add_image(doc, 0, &square, [400.0, 100.0, 450.0, 150.0])
+        .expect("adds");
     doc = worker.now(doc).expect("the state");
-    near(worker.objects(doc, 0).expect("objects").last().expect("added").rect, [400.0, 100.0, 450.0, 150.0]);
+    near(
+        worker
+            .objects(doc, 0)
+            .expect("objects")
+            .last()
+            .expect("added")
+            .rect,
+        [400.0, 100.0, 450.0, 150.0],
+    );
     for _ in 0..5 {
         worker.undo(doc, false).expect("undoes");
         doc = worker.now(doc).expect("the state");
     }
-    near(worker.objects(doc, 0).expect("objects")[1].rect, [72.0, 242.0, 172.0, 292.0]);
+    near(
+        worker.objects(doc, 0).expect("objects")[1].rect,
+        [72.0, 242.0, 172.0, 292.0],
+    );
     assert!(page_text(&mut worker, doc).contains("STAMP"));
 }
 
@@ -190,56 +334,116 @@ fn the_documents_own_font_writes_and_edits_edit_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
     let hello = |worker: &mut Worker, doc: Doc, start: &str| {
-        worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with(start)).expect("the block")
+        worker
+            .text_blocks(doc, 0)
+            .expect("blocks")
+            .iter()
+            .position(|b| b.text.starts_with(start))
+            .expect("the block")
     };
     let index = hello(&mut worker, doc, "Hello");
     let first = rewrite(&mut worker, doc, index, "Hi world\nSecond line", "original");
-    assert!(matches!(worker.put_text(doc, 0, &first, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &first, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     let again = hello(&mut worker, doc, "Hi");
-    assert!(worker.text_blocks(doc, 0).expect("blocks")[again].editable, "new text is the page's own");
+    assert!(
+        worker.text_blocks(doc, 0).expect("blocks")[again].editable,
+        "new text is the page's own"
+    );
     let second = rewrite(&mut worker, doc, again, "Yo world\nSecond line", "original");
-    assert!(matches!(worker.put_text(doc, 0, &second, 0.0).expect("writes again"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &second, 0.0).expect("writes again"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     let now = page_text(&mut worker, doc);
-    assert!(now.contains("Yo world") && !now.contains("Hi world"), "{now}");
+    assert!(
+        now.contains("Yo world") && !now.contains("Hi world"),
+        "{now}"
+    );
 }
 
 #[test]
 fn a_font_added_in_a_preview_or_undone_is_added_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with("Hello")).expect("hello");
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.starts_with("Hello"))
+        .expect("hello");
     let writing = rewrite(&mut worker, doc, index, "你好", "cjk-sc");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 2.0).expect("previews"), Wrote::Preview(..)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 2.0).expect("previews"),
+        Wrote::Preview(..)
+    ));
     doc = worker.now(doc).expect("the state");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     worker.undo(doc, false).expect("undoes");
     doc = worker.now(doc).expect("the state");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes again"), Wrote::Done(_)));
+    assert!(matches!(
+        worker
+            .put_text(doc, 0, &writing, 0.0)
+            .expect("writes again"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     let out = dir.path().join("out.pdf");
     worker.save(doc, &out).expect("saves");
     let saved = worker.open(&out).expect("reopens").doc;
-    assert!(page_text(&mut worker, saved).contains("你好"), "the font is in the file");
+    assert!(
+        page_text(&mut worker, saved).contains("你好"),
+        "the font is in the file"
+    );
 }
 
 #[test]
 fn previews_and_refusals_keep_the_redo() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with("Hello")).expect("hello");
-    let first = rewrite(&mut worker, doc, index, "Hi world\nSecond line", "helvetica");
-    assert!(matches!(worker.put_text(doc, 0, &first, 0.0).expect("writes"), Wrote::Done(_)));
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.starts_with("Hello"))
+        .expect("hello");
+    let first = rewrite(
+        &mut worker,
+        doc,
+        index,
+        "Hi world\nSecond line",
+        "helvetica",
+    );
+    assert!(matches!(
+        worker.put_text(doc, 0, &first, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
     worker.undo(doc, false).expect("undoes");
     doc = worker.now(doc).expect("the state");
     let preview = rewrite(&mut worker, doc, index, "Yo world\nSecond line", "times");
-    assert!(matches!(worker.put_text(doc, 0, &preview, 2.0).expect("previews"), Wrote::Preview(..)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &preview, 2.0).expect("previews"),
+        Wrote::Preview(..)
+    ));
     doc = worker.now(doc).expect("the state");
-    let refused = Writing { text: "你好".into(), font: "helvetica".into(), ..preview };
-    assert!(matches!(worker.put_text(doc, 0, &refused, 0.0).expect("answers"), Wrote::Missing(_)));
+    let refused = Writing {
+        text: "你好".into(),
+        font: "helvetica".into(),
+        ..preview
+    };
+    assert!(matches!(
+        worker.put_text(doc, 0, &refused, 0.0).expect("answers"),
+        Wrote::Missing(_)
+    ));
     doc = worker.now(doc).expect("the state");
     worker.undo(doc, true).expect("the edit still redoes");
     doc = worker.now(doc).expect("the state");
@@ -250,13 +454,32 @@ fn previews_and_refusals_keep_the_redo() {
 fn bigger_glyphs_count_as_a_new_layout() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let (mut worker, mut doc) = opened(dir.path());
-    let index = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.starts_with("Hello")).expect("hello");
-    let same = rewrite(&mut worker, doc, index, "Hello world\nSecond line", "original");
-    let Wrote::Preview(_, _, grew) = worker.put_text(doc, 0, &same, 2.0).expect("previews") else { panic!("a preview") };
+    let index = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.starts_with("Hello"))
+        .expect("hello");
+    let same = rewrite(
+        &mut worker,
+        doc,
+        index,
+        "Hello world\nSecond line",
+        "original",
+    );
+    let Wrote::Preview(_, _, grew) = worker.put_text(doc, 0, &same, 2.0).expect("previews") else {
+        panic!("a preview")
+    };
     doc = worker.now(doc).expect("the state");
     assert!(!grew, "the same text in the same place");
-    let big = Writing { text: "Hi".into(), size: 72.0, ..same };
-    let Wrote::Preview(_, _, grew) = worker.put_text(doc, 0, &big, 2.0).expect("previews") else { panic!("a preview") };
+    let big = Writing {
+        text: "Hi".into(),
+        size: 72.0,
+        ..same
+    };
+    let Wrote::Preview(_, _, grew) = worker.put_text(doc, 0, &big, 2.0).expect("previews") else {
+        panic!("a preview")
+    };
     assert!(grew, "fewer lines, much bigger glyphs");
 }
 
@@ -278,11 +501,18 @@ fn runs_on_one_baseline_still_wrap_onto_new_lines() {
         bytes.extend_from_slice(format!("{} 0 obj\n{obj}\nendobj\n", n + 1).as_bytes());
     }
     let xref = bytes.len();
-    bytes.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    bytes
+        .extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
     for offset in offsets {
         bytes.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
     }
-    bytes.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    bytes.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
     let path = dir.path().join("runs.pdf");
     std::fs::write(&path, bytes).expect("writes");
     let mut worker = worker();
@@ -291,11 +521,22 @@ fn runs_on_one_baseline_still_wrap_onto_new_lines() {
     let mut writing = rewrite(&mut worker, doc, 0, "One two three four five", "helvetica");
     writing.expected = block.text;
     writing.bx[2] = 50.0;
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("writes"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("writes"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
-    let mut tops: Vec<i32> = worker.text(doc, 0).expect("reads").iter().map(|c| c.rect[1].round() as i32).collect();
+    let mut tops: Vec<i32> = worker
+        .text(doc, 0)
+        .expect("reads")
+        .iter()
+        .map(|c| c.rect[1].round() as i32)
+        .collect();
     tops.dedup();
-    assert!(tops.len() >= 3, "each wrapped line has its own baseline: {tops:?}");
+    assert!(
+        tops.len() >= 3,
+        "each wrapped line has its own baseline: {tops:?}"
+    );
 }
 
 #[test]
@@ -304,14 +545,28 @@ fn a_subset_font_writes_with_its_own_glyphs_and_reads_back() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/t.pdf");
     let mut worker = worker();
     let mut doc = worker.open(&path).expect("opens").doc;
-    let at = worker.text_blocks(doc, 0).expect("blocks").iter().position(|b| b.text.contains("BUNDLE")).expect("the block");
+    let at = worker
+        .text_blocks(doc, 0)
+        .expect("blocks")
+        .iter()
+        .position(|b| b.text.contains("BUNDLE"))
+        .expect("the block");
     let mut writing = rewrite(&mut worker, doc, at, "TEXT BUNDLE", "original");
     // Room for one line; the space stays a space.
     writing.bx[2] *= 2.0;
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("answers"), Wrote::Done(_)), "the page's glyphs suffice");
+    assert!(
+        matches!(
+            worker.put_text(doc, 0, &writing, 0.0).expect("answers"),
+            Wrote::Done(_)
+        ),
+        "the page's glyphs suffice"
+    );
     doc = worker.now(doc).expect("the state");
     let now = page_text(&mut worker, doc);
-    assert!(now.contains("TEXT BUNDLE"), "the new words read back: {now:?}");
+    assert!(
+        now.contains("TEXT BUNDLE"),
+        "the new words read back: {now:?}"
+    );
 }
 
 /// A PDF of `objects`, numbered from 1.
@@ -320,18 +575,40 @@ fn assembled(objects: &[Vec<u8>]) -> Vec<u8> {
     let mut offsets = Vec::new();
     for (at, body) in objects.iter().enumerate() {
         offsets.push(pdf.len());
-        pdf.extend([format!("{} 0 obj\n", at + 1).as_bytes(), body, b"\nendobj\n"].concat());
+        pdf.extend(
+            [
+                format!("{} 0 obj\n", at + 1).as_bytes(),
+                body,
+                b"\nendobj\n",
+            ]
+            .concat(),
+        );
     }
     let xref = pdf.len();
     pdf.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
-    offsets.iter().for_each(|at| pdf.extend(format!("{at:010} 00000 n \n").as_bytes()));
-    pdf.extend(format!("trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+    offsets
+        .iter()
+        .for_each(|at| pdf.extend(format!("{at:010} 00000 n \n").as_bytes()));
+    pdf.extend(
+        format!(
+            "trailer\n<</Size {}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .as_bytes(),
+    );
     pdf
 }
 
 /// "AB" in WinAnsi Helvetica whose ToUnicode maps only "A".
 fn partial_unicode_pdf() -> Vec<u8> {
-    let stream = |data: &[u8]| [format!("<</Length {}>>stream\n", data.len()).as_bytes(), data, b"\nendstream"].concat();
+    let stream = |data: &[u8]| {
+        [
+            format!("<</Length {}>>stream\n", data.len()).as_bytes(),
+            data,
+            b"\nendstream",
+        ]
+        .concat()
+    };
     let unicode = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /U def\n1 begincodespacerange <00> <FF> endcodespacerange\n1 beginbfchar <41> <0041> endbfchar\nendcmap CMapName currentdict /CMap defineresource pop end end";
     assembled(&[
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
@@ -345,10 +622,22 @@ fn partial_unicode_pdf() -> Vec<u8> {
 
 /// "AyB", where "x" and "y" share one glyph.
 fn shared_glyph_pdf() -> Vec<u8> {
-    let font = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts/GreatVibes-Regular.ttf")).expect("the font");
-    let stream = |dict: &str, data: &[u8]| [format!("<<{dict}/Length {}>>stream\n", data.len()).as_bytes(), data, b"\nendstream"].concat();
+    let font =
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts/GreatVibes-Regular.ttf"))
+            .expect("the font");
+    let stream = |dict: &str, data: &[u8]| {
+        [
+            format!("<<{dict}/Length {}>>stream\n", data.len()).as_bytes(),
+            data,
+            b"\nendstream",
+        ]
+        .concat()
+    };
     let unicode = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /U def\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n4 beginbfchar <0001> <0041> <0002> <0078> <0003> <0079> <0004> <0042> endbfchar\nendcmap CMapName currentdict /CMap defineresource pop end end";
-    let gids: Vec<u8> = [0u16, 36, 16, 16, 37].iter().flat_map(|g| g.to_be_bytes()).collect();
+    let gids: Vec<u8> = [0u16, 36, 16, 16, 37]
+        .iter()
+        .flat_map(|g| g.to_be_bytes())
+        .collect();
     let objects = [
         b"<</Type/Catalog/Pages 2 0 R>>".to_vec(),
         b"<</Type/Pages/Kids[3 0 R]/Count 1>>".to_vec(),
@@ -371,11 +660,22 @@ fn a_letter_that_shares_its_glyph_keeps_its_own_code() {
     std::fs::write(&path, shared_glyph_pdf()).expect("writes");
     let mut worker = worker();
     let mut doc = worker.open(&path).expect("opens").doc;
-    assert_eq!(page_text(&mut worker, doc), "AyB", "the sample reads as written");
+    assert_eq!(
+        page_text(&mut worker, doc),
+        "AyB",
+        "the sample reads as written"
+    );
     let writing = rewrite(&mut worker, doc, 0, "ByA", "original");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("answers"), Wrote::Done(_)));
+    assert!(matches!(
+        worker.put_text(doc, 0, &writing, 0.0).expect("answers"),
+        Wrote::Done(_)
+    ));
     doc = worker.now(doc).expect("the state");
-    assert_eq!(page_text(&mut worker, doc), "ByA", "y stays y, not the glyph's other letter");
+    assert_eq!(
+        page_text(&mut worker, doc),
+        "ByA",
+        "y stays y, not the glyph's other letter"
+    );
 }
 
 #[test]
@@ -385,9 +685,19 @@ fn a_partial_to_unicode_falls_back_as_reading_does() {
     std::fs::write(&path, partial_unicode_pdf()).expect("writes");
     let mut worker = worker();
     let mut doc = worker.open(&path).expect("opens").doc;
-    assert_eq!(page_text(&mut worker, doc), "AB", "the sample reads as written");
+    assert_eq!(
+        page_text(&mut worker, doc),
+        "AB",
+        "the sample reads as written"
+    );
     let writing = rewrite(&mut worker, doc, 0, "BA", "original");
-    assert!(matches!(worker.put_text(doc, 0, &writing, 0.0).expect("answers"), Wrote::Done(_)), "B is in the font");
+    assert!(
+        matches!(
+            worker.put_text(doc, 0, &writing, 0.0).expect("answers"),
+            Wrote::Done(_)
+        ),
+        "B is in the font"
+    );
     doc = worker.now(doc).expect("the state");
     let out = dir.path().join("saved.pdf");
     worker.save(doc, &out).expect("saves");
@@ -401,18 +711,34 @@ fn a_dense_page_lists_its_blocks_in_one_pass() {
     let mut content = String::new();
     for col in 0..10 {
         for row in 0..100 {
-            content.push_str(&format!("BT /F1 2 Tf {} {} Td (Cell {col} {row}) Tj ET\n", 20 + col * 58, 780 - row * 7));
+            content.push_str(&format!(
+                "BT /F1 2 Tf {} {} Td (Cell {col} {row}) Tj ET\n",
+                20 + col * 58,
+                780 - row * 7
+            ));
         }
     }
     let font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string();
     let path = dir.path().join("dense.pdf");
-    std::fs::write(&path, one_page("", " /Resources << /Font << /F1 5 0 R >> >>", &content, &[font])).expect("writes");
+    std::fs::write(
+        &path,
+        one_page(
+            "",
+            " /Resources << /Font << /F1 5 0 R >> >>",
+            &content,
+            &[font],
+        ),
+    )
+    .expect("writes");
     let mut worker = worker();
     let doc = worker.open(&path).expect("opens").doc;
     let started = std::time::Instant::now();
     let blocks = worker.text_blocks(doc, 0).expect("blocks");
     let took = started.elapsed();
-    assert_eq!((blocks.len(), blocks.iter().filter(|b| b.editable).count()), (1000, 1000));
+    assert_eq!(
+        (blocks.len(), blocks.iter().filter(|b| b.editable).count()),
+        (1000, 1000)
+    );
     // Per block took 1.5 s here; one pass 0.1 s.
     assert!(took < std::time::Duration::from_millis(750), "{took:?}");
 }
@@ -421,7 +747,10 @@ fn a_dense_page_lists_its_blocks_in_one_pass() {
 fn layered(dir: &Path, content: &str, form: &str) -> (Worker, Doc) {
     let objects = [
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
-        format!("<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Length {} >>\nstream\n{form}\nendstream", form.len()),
+        format!(
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Length {} >>\nstream\n{form}\nendstream",
+            form.len()
+        ),
     ];
     let page = " /Resources << /Font << /F1 5 0 R >> /XObject << /Fm1 6 0 R >> >>";
     let path = dir.join("layered.pdf");
@@ -443,13 +772,21 @@ fn turned_text_first_leaves_the_later_blocks_their_own_answer() {
     let (mut worker, doc) = layered(dir.path(), content, "BT /F1 12 Tf 0 10 Td (STAMP) Tj ET");
     let mut got = editable(&mut worker, doc);
     got.sort();
-    assert_eq!(got, [("OWN".into(), true), ("ROTATED".into(), false), ("STAMP".into(), false)]);
+    assert_eq!(
+        got,
+        [
+            ("OWN".into(), true),
+            ("ROTATED".into(), false),
+            ("STAMP".into(), false)
+        ]
+    );
 }
 
 #[test]
 fn blocks_that_share_a_glyph_origin_each_count_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let content = "q /Fm1 Do Q BT /F1 18 Tf 72 300 Td (BREAK) Tj ET BT /F1 18 Tf 72 700 Td (AB) Tj ET";
+    let content =
+        "q /Fm1 Do Q BT /F1 18 Tf 72 300 Td (BREAK) Tj ET BT /F1 18 Tf 72 700 Td (AB) Tj ET";
     let (mut worker, doc) = layered(dir.path(), content, "BT /F1 36 Tf 72 700 Td (AX) Tj ET");
     let got = editable(&mut worker, doc);
     assert!(got.contains(&("AB".into(), true)), "{got:?}");

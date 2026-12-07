@@ -23,11 +23,18 @@ pub(super) fn recovery_in(dir: &Path, folder: PathBuf, sealed: bool) -> io::Resu
 
 /// The refused slots that fit their cap now.
 pub(super) fn fitting(dir: &Path, refused: Vec<(u64, PathBuf, bool, u64)>) -> Vec<(u64, u64)> {
-    let fits = |(id, folder, sealed, size): (u64, PathBuf, bool, u64)| match recovery_in(dir, folder, sealed).and_then(|recovery| recovery.fits(size)) {
+    let fits = |(id, folder, sealed, size): (u64, PathBuf, bool, u64)| match recovery_in(
+        dir, folder, sealed,
+    )
+    .and_then(|recovery| recovery.fits(size))
+    {
         Ok(()) => Some((id, size)),
         Err(error) if error.kind() == io::ErrorKind::FileTooLarge => None,
         Err(error) => {
-            log::error!("recovery: tab {id} limits unread: {}", ely_lok::logged(&error));
+            log::error!(
+                "recovery: tab {id} limits unread: {}",
+                ely_lok::logged(&error)
+            );
             None
         }
     };
@@ -35,8 +42,15 @@ pub(super) fn fitting(dir: &Path, refused: Vec<(u64, PathBuf, bool, u64)>) -> Ve
 }
 
 /// Seals and writes one point; no worker needed.
-pub(super) fn write_point(dir: &Path, folder: PathBuf, sealed: bool, bytes: &[u8]) -> io::Result<()> {
-    recovery_in(dir, folder, sealed)?.write_once(bytes, None, SystemTime::now()).map(|_| ())
+pub(super) fn write_point(
+    dir: &Path,
+    folder: PathBuf,
+    sealed: bool,
+    bytes: &[u8],
+) -> io::Result<()> {
+    recovery_in(dir, folder, sealed)?
+        .write_once(bytes, None, SystemTime::now())
+        .map(|_| ())
 }
 
 /// Staged then renamed: a failed write keeps the last index.
@@ -47,7 +61,8 @@ pub(super) fn write_index(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 pub(super) fn read_index(dir: &Path) -> io::Result<Vec<Kept>> {
     match std::fs::read(dir.join("recovery").join("index.json")) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(error),
     }

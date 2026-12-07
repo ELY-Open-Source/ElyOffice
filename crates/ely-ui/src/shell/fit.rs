@@ -44,10 +44,19 @@ pub(super) struct Placed {
     pub action: Option<AnyElement>,
 }
 
-pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: &mut Window, cx: &mut App) -> Placed {
+pub(super) fn place(
+    menus: Option<MenuBar>,
+    action: Option<AnyElement>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Placed {
     // Windows without menus need no measuring.
     let Some(menus) = menus else {
-        return Placed { title: None, row: None, action };
+        return Placed {
+            title: None,
+            row: None,
+            action,
+        };
     };
     let fit = window.use_keyed_state("title-fit", cx, |_, _| Fit::default());
     let (width, rem) = (window.viewport_size().width, window.rem_size());
@@ -61,13 +70,27 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
         .flex_none()
         // Presses on the menus never drag the window.
         .occlude()
-        .when(shared, |menus| menus.absolute().left(rems(LEAD)).bottom_0().h(height).flex().items_center())
+        .when(shared, |menus| {
+            menus
+                .absolute()
+                .left(rems(LEAD))
+                .bottom_0()
+                .h(height)
+                .flex()
+                .items_center()
+        })
         .child(menus)
         .child(measure(move |bounds, window, cx| {
             let seen = Some(bounds.size.width);
-            learn(&probe, window, cx, |fit| std::mem::replace(&mut fit.menus, seen) != seen)
+            learn(&probe, window, cx, |fit| {
+                std::mem::replace(&mut fit.menus, seen) != seen
+            })
         }));
-    let row = div().flex().when(shared, |row| row.h_0()).child(menus).into_any_element();
+    let row = div()
+        .flex()
+        .when(shared, |row| row.h_0())
+        .child(menus)
+        .into_any_element();
     let room = fit.read(cx).menus.filter(|_| shared).map(|menus| {
         let probe = fit.clone();
         div()
@@ -76,7 +99,9 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
             .w(menus)
             .child(measure(move |bounds, window, cx| {
                 let seen = Some(bounds.right());
-                learn(&probe, window, cx, |fit| std::mem::replace(&mut fit.right, seen) != seen)
+                learn(&probe, window, cx, |fit| {
+                    std::mem::replace(&mut fit.right, seen) != seen
+                })
             }))
             .into_any_element()
     });
@@ -89,7 +114,9 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
             let end = width - bounds.left();
             learn(&probe, window, cx, |fit| match (shared, fit.right) {
                 // No title left: the controls were pushed out.
-                (true, Some(right)) if bounds.left() <= right + rems(GAPS).to_pixels(rem) + px(0.5) => {
+                (true, Some(right))
+                    if bounds.left() <= right + rems(GAPS).to_pixels(rem) + px(0.5) =>
+                {
                     fit.floor = width + px(1.0);
                     log::info!("title bar: menus left the title row at {width:?}");
                     true
@@ -108,16 +135,31 @@ pub(super) fn place(menus: Option<MenuBar>, action: Option<AnyElement>, window: 
             })
         }))
         .into_any_element();
-    Placed { title: room, row: Some(row), action: Some(action) }
+    Placed {
+        title: room,
+        row: Some(row),
+        action: Some(action),
+    }
 }
 
 /// A probe filling its parent, reporting the parent's bounds.
-fn measure(report: impl FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> impl IntoElement {
-    canvas(report, |_, _, _, _| {}).absolute().top_0().left_0().size_full()
+fn measure(
+    report: impl FnOnce(Bounds<Pixels>, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    canvas(report, |_, _, _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
 }
 
 /// Applies a drawn change; redraws only when it changed.
-fn learn(fit: &Entity<Fit>, window: &mut Window, cx: &mut App, change: impl FnOnce(&mut Fit) -> bool) {
+fn learn(
+    fit: &Entity<Fit>,
+    window: &mut Window,
+    cx: &mut App,
+    change: impl FnOnce(&mut Fit) -> bool,
+) {
     if fit.update(cx, |fit, _| change(fit)) {
         window.request_animation_frame();
     }

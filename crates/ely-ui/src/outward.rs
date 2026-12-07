@@ -8,7 +8,10 @@ const MALFORMED: &str = "office.link.malformed";
 /// Web or mail, encoded for every opener; else the notice.
 pub fn outward(uri: &str) -> Result<String, &'static str> {
     // Schemes ignore case.
-    let has = |scheme: &str| uri.get(..scheme.len()).is_some_and(|head| head.eq_ignore_ascii_case(scheme));
+    let has = |scheme: &str| {
+        uri.get(..scheme.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(scheme))
+    };
     let mail = has("mailto:");
     if !mail && !has("https://") && !has("http://") {
         return Err(REFUSED);
@@ -20,9 +23,19 @@ pub fn outward(uri: &str) -> Result<String, &'static str> {
     // NSURL takes only RFC 3986; WHATWG leaves stray `%`.
     let text = parsed.as_str();
     let at = |at| parsed[..at].len();
-    let (user, host, path) = (at(url::Position::BeforeUsername), at(url::Position::BeforeHost), at(url::Position::BeforePath));
+    let (user, host, path) = (
+        at(url::Position::BeforeUsername),
+        at(url::Position::BeforeHost),
+        at(url::Position::BeforePath),
+    );
     // The host and port stay: IPv6 keeps its brackets.
-    let address = format!("{}{}{}{}", &text[..user], strict(&text[user..host]), &text[host..path], strict(&text[path..]));
+    let address = format!(
+        "{}{}{}{}",
+        &text[..user],
+        strict(&text[user..host]),
+        &text[host..path],
+        strict(&text[path..])
+    );
     if mail && attaches(&address["mailto:".len()..]) {
         return Err(REFUSED);
     }
@@ -42,7 +55,9 @@ fn strict(rest: &str) -> String {
             // Only the first `#` starts the fragment.
             b'#' => !std::mem::replace(&mut fragment, true),
             // A valid escape stays; a stray `%` is encoded.
-            b'%' => bytes.get(at + 1..at + 3).is_some_and(|hex| hex.iter().all(u8::is_ascii_hexdigit)),
+            b'%' => bytes
+                .get(at + 1..at + 3)
+                .is_some_and(|hex| hex.iter().all(u8::is_ascii_hexdigit)),
             _ => false,
         };
         if keep {
@@ -60,7 +75,11 @@ fn attaches(mail: &str) -> bool {
         return false;
     };
     headers.split('&').any(|header| {
-        let name = header.split_once('=').map_or(header, |(name, _)| name).trim().to_ascii_lowercase();
+        let name = header
+            .split_once('=')
+            .map_or(header, |(name, _)| name)
+            .trim()
+            .to_ascii_lowercase();
         // An encoded name may hide "attach".
         name.starts_with("attach") || name.contains('%')
     })

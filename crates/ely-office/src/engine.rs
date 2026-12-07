@@ -50,11 +50,19 @@ pub trait Engine: Sized + 'static {
         Ok(())
     }
     /// Checked before an overwrite as `format`; a risk stops it.
-    fn unsound(_worker: &mut Self::Worker, _doc: &Self::Doc, _format: &str) -> io::Result<Option<crate::Risk>> {
+    fn unsound(
+        _worker: &mut Self::Worker,
+        _doc: &Self::Doc,
+        _format: &str,
+    ) -> io::Result<Option<crate::Risk>> {
         Ok(None)
     }
     /// What a copy as `format` loses; it says so.
-    fn lost(_worker: &mut Self::Worker, _doc: &Self::Doc, _format: &str) -> io::Result<Option<crate::Risk>> {
+    fn lost(
+        _worker: &mut Self::Worker,
+        _doc: &Self::Doc,
+        _format: &str,
+    ) -> io::Result<Option<crate::Risk>> {
         Ok(None)
     }
     /// What saving in place would lose, macros aside.
@@ -71,7 +79,10 @@ pub trait Engine: Sized + 'static {
     }
     /// Reads every link again; the failed sources come back.
     fn update_links(_worker: &mut Self::Worker, _doc: &Self::Doc) -> io::Result<Vec<String>> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "this engine has no links"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this engine has no links",
+        ))
     }
     /// The undo history as a mark to compare.
     fn history(worker: &mut Self::Worker, doc: &Self::Doc) -> io::Result<String>;
@@ -84,11 +95,24 @@ pub trait Engine: Sized + 'static {
         closing: bool,
     ) -> io::Result<()>;
     /// A copy of `doc` at `path`; `doc` stays.
-    fn snapshot(_worker: &mut Self::Worker, _doc: &Self::Doc, _path: &Path, format: &str) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, format!("no snapshot as .{format}")))
+    fn snapshot(
+        _worker: &mut Self::Worker,
+        _doc: &Self::Doc,
+        _path: &Path,
+        format: &str,
+    ) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!("no snapshot as .{format}"),
+        ))
     }
     /// A recovery point; input may stop it (`Interrupted`).
-    fn point(worker: &mut Self::Worker, doc: &Self::Doc, path: &Path, format: &str) -> io::Result<()> {
+    fn point(
+        worker: &mut Self::Worker,
+        doc: &Self::Doc,
+        path: &Path,
+        format: &str,
+    ) -> io::Result<()> {
         Self::snapshot(worker, doc, path, format)
     }
     fn close(worker: &mut Self::Worker, doc: Self::Doc) -> io::Result<()>;
@@ -97,8 +121,16 @@ pub trait Engine: Sized + 'static {
     /// Its tab left the screen; queued drawing stops.
     fn hide(_view: &Entity<Self::View>, _cx: &mut App) {}
     /// Input typed while it loaded; only parking engines hold.
-    fn replay(_view: &Entity<Self::View>, keys: Vec<Keystroke>, _window: &mut Window, _cx: &mut App) {
-        log::error!("office: {} held inputs reached an engine that never holds", keys.len());
+    fn replay(
+        _view: &Entity<Self::View>,
+        keys: Vec<Keystroke>,
+        _window: &mut Window,
+        _cx: &mut App,
+    ) {
+        log::error!(
+            "office: {} held inputs reached an engine that never holds",
+            keys.len()
+        );
     }
     /// Why the worker ended, if it did (§6.3).
     fn ended(_worker: &mut Self::Worker) -> Option<String> {
@@ -110,7 +142,10 @@ pub trait Engine: Sized + 'static {
     }
     /// A fresh worker in place of an ended one.
     fn restart(_app: AppId, _worker: &mut Self::Worker) -> io::Result<()> {
-        Err(io::Error::new(io::ErrorKind::Unsupported, "this engine does not restart"))
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "this engine does not restart",
+        ))
     }
     /// Every input sent has reached the kernel.
     fn settled(view: &Self::View) -> bool;

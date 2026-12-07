@@ -24,7 +24,10 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("show.transition.cover-left", "Couvrir vers la gauche"),
     ("show.transition.uncover-left", "Découvrir vers la gauche"),
     ("show.transition.wipe-right", "Balayer vers la droite"),
-    ("show.transition.split-vertical-out", "Scinder vers l’extérieur"),
+    (
+        "show.transition.split-vertical-out",
+        "Scinder vers l’extérieur",
+    ),
     ("show.transition.dissolve", "Dissolution"),
     ("show.effect.entrance-appear", "Apparition"),
     ("show.effect.entrance-fade-in", "Ouverture en fondu"),
@@ -32,7 +35,10 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("show.effect.entrance-wipe", "Balayage entrant"),
     ("show.effect.entrance-zoom", "Zoom entrant"),
     ("show.effect.entrance-float", "Flotter vers l’intérieur"),
-    ("show.effect.emphasis-grow-and-shrink", "Agrandir et rétrécir"),
+    (
+        "show.effect.emphasis-grow-and-shrink",
+        "Agrandir et rétrécir",
+    ),
     ("show.effect.emphasis-blink", "Clignoter"),
     ("show.effect.exit-disappear", "Disparaître"),
     ("show.effect.exit-fade-out", "Fermeture en fondu"),
@@ -49,6 +55,12 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("show.media.pause", "Pause"),
     ("show.media.missing", "Le fichier média est absent : {path}"),
     ("show.media.failed", "Lecture impossible : {reason}"),
-    ("show.link.broken", "Le lien mène à une diapositive qui n'existe pas : {name}"),
-    ("show.media.refused", "{name} ne peut pas être inséré : {reason}"),
+    (
+        "show.link.broken",
+        "Le lien mène à une diapositive qui n'existe pas : {name}",
+    ),
+    (
+        "show.media.refused",
+        "{name} ne peut pas être inséré : {reason}",
+    ),
 ];

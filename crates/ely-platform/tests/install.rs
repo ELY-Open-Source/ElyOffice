@@ -12,7 +12,11 @@ use ely_platform::install::{Installed, after_quit};
 /// A process that has already ended.
 fn ended() -> u32 {
     let mut child = Command::new(if cfg!(windows) { "cmd" } else { "true" })
-        .args(if cfg!(windows) { &["/c", "exit"][..] } else { &[][..] })
+        .args(if cfg!(windows) {
+            &["/c", "exit"][..]
+        } else {
+            &[][..]
+        })
         .spawn()
         .expect("starts");
     child.wait().expect("ends");
@@ -37,7 +41,10 @@ fn scratch() -> tempfile::TempDir {
 }
 
 #[cfg(windows)]
-fn windows_install(setup: &str, note_blocked: bool) -> (tempfile::TempDir, std::path::PathBuf, bool) {
+fn windows_install(
+    setup: &str,
+    note_blocked: bool,
+) -> (tempfile::TempDir, std::path::PathBuf, bool) {
     let root = scratch();
     let dir = root.path().join("Ely Office").join("ElyTest");
     std::fs::create_dir_all(&dir).expect("the install folder");
@@ -49,8 +56,12 @@ fn windows_install(setup: &str, note_blocked: bool) -> (tempfile::TempDir, std::
     if note_blocked {
         std::fs::write(root.path().join("notes"), "a file, not a folder").expect("blocks the note");
     }
-    let installed = Installed::Folder { dir: dir.clone(), exe };
-    let mut child = after_quit(&setup_file, &installed, ended(), &note, Stdio::null()).expect("starts");
+    let installed = Installed::Folder {
+        dir: dir.clone(),
+        exe,
+    };
+    let mut child =
+        after_quit(&setup_file, &installed, ended(), &note, Stdio::null()).expect("starts");
     assert!(child.wait().expect("ends").success());
     let opened = reopened(&dir.join("opened"));
     (root, note, opened)
@@ -65,7 +76,11 @@ fn a_windows_setup_runs_silent_into_the_folder_then_the_app_reopens() {
     assert!(opened, "the app reopens");
     let args = std::fs::read_to_string(root.path().join("args.txt")).expect("the setup ran twice");
     let dir = root.path().join("Ely Office").join("ElyTest");
-    assert_eq!(args.trim(), format!("/S /D={}", dir.display()), "unquoted, as NSIS wants");
+    assert_eq!(
+        args.trim(),
+        format!("/S /D={}", dir.display()),
+        "unquoted, as NSIS wants"
+    );
     assert!(!note.exists(), "no failure");
 }
 
@@ -95,16 +110,32 @@ fn an_appimage_is_swapped_then_reopened() {
     std::fs::write(&image, "old").expect("the old image");
     let new = root.path().join("new.AppImage");
     let mark = root.path().join("opened");
-    std::fs::write(&new, format!("#!/bin/sh\necho \"$1\" > '{0}.part' && mv '{0}.part' '{0}'\n", mark.display())).expect("the new image");
+    std::fs::write(
+        &new,
+        format!(
+            "#!/bin/sh\necho \"$1\" > '{0}.part' && mv '{0}.part' '{0}'\n",
+            mark.display()
+        ),
+    )
+    .expect("the new image");
     let note = root.path().join("notes/failed.txt");
-    let installed = Installed::AppImage { image: image.clone(), slug: "ely-doc".into() };
+    let installed = Installed::AppImage {
+        image: image.clone(),
+        slug: "ely-doc".into(),
+    };
     let mut child = after_quit(&new, &installed, ended(), &note, Stdio::null()).expect("starts");
     assert!(child.wait().expect("ends").success());
     assert!(reopened(&mark), "the new image runs");
     // The unified image needs the app's name.
     assert_eq!(std::fs::read_to_string(&mark).expect("reads"), "ely-doc\n");
-    assert_eq!(std::fs::read(&image).expect("reads"), std::fs::read(&new).expect("reads"));
-    let mode = std::fs::metadata(&image).expect("its mode").permissions().mode();
+    assert_eq!(
+        std::fs::read(&image).expect("reads"),
+        std::fs::read(&new).expect("reads")
+    );
+    let mode = std::fs::metadata(&image)
+        .expect("its mode")
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o755);
     assert!(!note.exists() && !root.path().join(".ElyDoc.AppImage.new").exists());
 }
@@ -117,18 +148,27 @@ fn an_appimage_that_cannot_be_replaced_leaves_a_note() {
     let note = root.path().join("notes/failed.txt");
     let new = root.path().join("new.AppImage");
     std::fs::write(&new, "#!/bin/sh\n").expect("the new image");
-    let installed = Installed::AppImage { image: image.clone(), slug: "ely-doc".into() };
+    let installed = Installed::AppImage {
+        image: image.clone(),
+        slug: "ely-doc".into(),
+    };
     let mut child = after_quit(&new, &installed, ended(), &note, Stdio::null()).expect("starts");
     assert!(child.wait().expect("ends").success());
     let said = std::fs::read_to_string(&note).expect("a note");
-    assert!(said.starts_with(&format!("{} was not replaced: ", image.display())), "{said}");
+    assert!(
+        said.starts_with(&format!("{} was not replaced: ", image.display())),
+        "{said}"
+    );
 }
 
 /// A real setup, from tests/scripts/windows-installer.sh.
 #[cfg(windows)]
 #[test]
 fn a_real_setup_installs_over_its_folder() {
-    let (Some(setup), Some(dir)) = (std::env::var_os("ELY_TEST_SETUP"), std::env::var_os("ELY_TEST_DIR")) else {
+    let (Some(setup), Some(dir)) = (
+        std::env::var_os("ELY_TEST_SETUP"),
+        std::env::var_os("ELY_TEST_DIR"),
+    ) else {
         eprintln!("SKIP: run from tests/scripts/windows-installer.sh");
         return;
     };
@@ -136,8 +176,18 @@ fn a_real_setup_installs_over_its_folder() {
     let exe = root.path().join("reopen.cmd");
     std::fs::write(&exe, "@>\"%~dp0opened\" echo yes\r\n").expect("a fake app");
     let note = root.path().join("failed.txt");
-    let installed = Installed::Folder { dir: dir.into(), exe };
-    let mut child = after_quit(Path::new(&setup), &installed, ended(), &note, Stdio::inherit()).expect("starts");
+    let installed = Installed::Folder {
+        dir: dir.into(),
+        exe,
+    };
+    let mut child = after_quit(
+        Path::new(&setup),
+        &installed,
+        ended(),
+        &note,
+        Stdio::inherit(),
+    )
+    .expect("starts");
     assert!(child.wait().expect("ends").success());
     assert!(reopened(&root.path().join("opened")), "the app reopens");
     assert!(!note.exists(), "{:?}", std::fs::read_to_string(&note));

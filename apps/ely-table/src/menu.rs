@@ -10,8 +10,8 @@ use ely_lok::{
     sheet::Geometry,
 };
 use ely_office::menu::{self, Entry};
-use ely_ui::menu::Offer;
 use ely_office::prelude::*;
+use ely_ui::menu::Offer;
 use gpui::{App, Context, Entity, Pixels, Point, TaskExt as _};
 
 use crate::book::Book;
@@ -98,7 +98,12 @@ const CELL: &[Entry<Pick>] = &[
     ),
     Entry::Sub(
         "table.menu.delete",
-        &[Pick::DeleteRows, Pick::DeleteColumns, Pick::DeleteUp, Pick::DeleteLeft],
+        &[
+            Pick::DeleteRows,
+            Pick::DeleteColumns,
+            Pick::DeleteUp,
+            Pick::DeleteLeft,
+        ],
     ),
     Entry::Row(Pick::Clear),
     Entry::Line,
@@ -207,7 +212,11 @@ impl Kind {
             Entry::Sub(_, picks) => picks,
             Entry::Line => &[],
         });
-        let mut commands: Vec<_> = CLIPBOARD.iter().chain(rows).map(|pick| menu::Pick::row(*pick).1).collect();
+        let mut commands: Vec<_> = CLIPBOARD
+            .iter()
+            .chain(rows)
+            .map(|pick| menu::Pick::row(*pick).1)
+            .collect();
         commands.sort_unstable();
         commands.dedup();
         commands
@@ -224,7 +233,11 @@ pub(crate) fn held(selection: &[Rect], geometry: &Geometry, column: bool, index:
     let (from, to) = (along.start(index), along.start(index + 1));
     let end = across.start(across.count());
     selection.iter().any(|&(x, y, w, h)| {
-        let ((start, size), (side, span)) = if column { ((x, w), (y, h)) } else { ((y, h), (x, w)) };
+        let ((start, size), (side, span)) = if column {
+            ((x, w), (y, h))
+        } else {
+            ((y, h), (x, w))
+        };
         side == 0 && span + 1 >= end && start <= from && to <= start + size + 1
     })
 }
@@ -243,14 +256,24 @@ impl Book {
             Target::Text => Kind::Text,
             Target::Table | Target::Frame | Target::Slide => {
                 let error = format!("a {:?} menu in a spreadsheet", offered.target);
-                return self.toast(Book::text(cx, "office.error.engine", &[("error", &error)]), Severity::Danger, cx);
+                return self.toast(
+                    Book::text(cx, "office.error.engine", &[("error", &error)]),
+                    Severity::Danger,
+                    cx,
+                );
             }
         };
         self.offer(id, kind, at, cx);
     }
 
     /// Selects a header, then offers its menu.
-    pub(crate) fn header_menu(&mut self, column: bool, index: u32, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(crate) fn header_menu(
+        &mut self,
+        column: bool,
+        index: u32,
+        at: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.active_tab() else {
             return;
         };
@@ -289,7 +312,10 @@ impl Book {
 
     /// The menu's host, for the active workbook.
     pub(crate) fn context_menu(&self, cx: &mut Context<Self>) -> Option<ContextMenu> {
-        let offer = self.menu.as_ref().filter(|offer| Some(offer.tab) == self.core.active())?;
+        let offer = self
+            .menu
+            .as_ref()
+            .filter(|offer| Some(offer.tab) == self.core.active())?;
         Some(offer.host("table-menu", menu_of(&cx.entity(), &offer.what, cx)))
     }
 
@@ -306,13 +332,14 @@ impl Book {
             Pick::Merge => return self.merge(self.core.active(), cx),
             Pick::InsertLink | Pick::InsertNote => {
                 // The row's click has no window; the dialog needs one.
-                return cx.spawn(async move |this, cx| {
-                    ely_office::in_window(&this, cx, |book, window, cx| match pick {
-                        Pick::InsertLink => book.ask_link(window, cx),
-                        _ => book.ask_note(window, cx),
+                return cx
+                    .spawn(async move |this, cx| {
+                        ely_office::in_window(&this, cx, |book, window, cx| match pick {
+                            Pick::InsertLink => book.ask_link(window, cx),
+                            _ => book.ask_note(window, cx),
+                        })
                     })
-                })
-                .detach_and_log_err(cx);
+                    .detach_and_log_err(cx);
             }
             Pick::RowHeight => return self.ask_size(false, cx),
             Pick::ColumnWidth => return self.ask_size(true, cx),

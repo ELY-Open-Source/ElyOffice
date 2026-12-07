@@ -17,5 +17,9 @@ fn a_dropped_file_that_is_no_picture_opens_as_files_do() {
     let other = dir.path().join("letter.docx");
     cx.update(|app| view.update(app, |_, cx| cx.emit(ely_lok::Dropped(vec![other.clone()]))));
     cx.run_until_parked();
-    assert_eq!(cx.update(ely_ui::launch_files), [other], "the file is queued to open here");
+    assert_eq!(
+        cx.update(ely_ui::launch_files),
+        [other],
+        "the file is queued to open here"
+    );
 }

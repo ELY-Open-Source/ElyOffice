@@ -149,7 +149,10 @@ fn a_pdf_sets_the_page_and_leaves_no_scratch() {
 
 /// `middle` printed between paragraphs: its text, ink between.
 fn printed_between(middle: &str) -> (String, usize) {
-    let (dir, work) = (tempfile::tempdir().expect("a dir"), tempfile::tempdir().expect("work"));
+    let (dir, work) = (
+        tempfile::tempdir().expect("a dir"),
+        tempfile::tempdir().expect("work"),
+    );
     let out = dir.path().join("between.pdf");
     let text = format!("Before\n\n{middle}After\n");
     let page = write(Format::Pdf, &text, None, &target(&out, work.path())).expect("writes");
@@ -158,14 +161,32 @@ fn printed_between(middle: &str) -> (String, usize) {
     let doc = worker.open(&out).expect("opens").doc;
     let mut edge = |needle: &str, pick: fn(&[f32; 8]) -> f32| {
         let hits = worker.search(doc, 0, needle).expect("searches");
-        pick(&hits.first().and_then(|quads| quads.first()).copied().unwrap_or_else(|| panic!("no {needle}")))
+        pick(
+            &hits
+                .first()
+                .and_then(|quads| quads.first())
+                .copied()
+                .unwrap_or_else(|| panic!("no {needle}")),
+        )
     };
     // Quads run top left, top right, bottom left, bottom right.
-    let (top, bottom) = (edge("Before", |quad| quad[5].max(quad[7])), edge("After", |quad| quad[1].min(quad[3])));
+    let (top, bottom) = (
+        edge("Before", |quad| quad[5].max(quad[7])),
+        edge("After", |quad| quad[1].min(quad[3])),
+    );
     let width = worker.bounds(doc, 0, 1).expect("the page")[0][2];
-    let band = [0, top.ceil() as i32 + 1, width as i32, (bottom - top).floor() as i32 - 2];
+    let band = [
+        0,
+        top.ceil() as i32 + 1,
+        width as i32,
+        (bottom - top).floor() as i32 - 2,
+    ];
     let tile = worker.render(doc, 0, (1.0, 0), band).expect("renders");
-    let ink = tile.bgra.chunks(4).filter(|pixel| pixel[..3].iter().any(|value| *value < 160)).count();
+    let ink = tile
+        .bgra
+        .chunks(4)
+        .filter(|pixel| pixel[..3].iter().any(|value| *value < 160))
+        .count();
     (words(&out), ink)
 }
 

@@ -14,17 +14,33 @@ fn a_save_over_an_outside_change_asks_then_overwrites(cx: &mut TestAppContext) {
     // The watcher runs on real time; look as it would.
     super::look(&desk, id, cx);
     let (changed, asked) = desk.read_with(cx, |desk, _| {
-        (matches!(desk.tab(id).expect("open").extra.outside, Outside::Changed(..)), desk.clash)
+        (
+            matches!(
+                desk.tab(id).expect("open").extra.outside,
+                Outside::Changed(..)
+            ),
+            desk.clash,
+        )
     });
     assert!(changed, "the change shows in the status bar");
     assert_eq!(asked, None, "no save, no question");
     desk.update_in(cx, |desk, window, cx| desk.save(id, None, window, cx));
     settle(cx);
-    assert_eq!(desk.read_with(cx, |desk, _| desk.clash), Some(id), "the save asks");
-    assert_eq!(std::fs::read_to_string(&path).expect("reads"), "theirs\n", "nothing written yet");
-    let fingerprint = desk.read_with(cx, |desk, _| match &desk.tab(id).expect("open").extra.outside {
-        Outside::Changed(_, fingerprint) => *fingerprint,
-        _ => panic!("still changed"),
+    assert_eq!(
+        desk.read_with(cx, |desk, _| desk.clash),
+        Some(id),
+        "the save asks"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("reads"),
+        "theirs\n",
+        "nothing written yet"
+    );
+    let fingerprint = desk.read_with(cx, |desk, _| {
+        match &desk.tab(id).expect("open").extra.outside {
+            Outside::Changed(_, fingerprint) => *fingerprint,
+            _ => panic!("still changed"),
+        }
     });
     desk.update_in(cx, |desk, window, cx| {
         desk.clash = None;
@@ -32,7 +48,10 @@ fn a_save_over_an_outside_change_asks_then_overwrites(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert_eq!(std::fs::read_to_string(&path).expect("reads"), "mine\n");
-    assert!(desk.read_with(cx, |desk, _| matches!(desk.tab(id).expect("open").extra.outside, Outside::Clear)));
+    assert!(desk.read_with(cx, |desk, _| matches!(
+        desk.tab(id).expect("open").extra.outside,
+        Outside::Clear
+    )));
 }
 
 #[gpui::test]
@@ -43,13 +62,19 @@ fn a_deleted_file_shows_in_the_status_bar(cx: &mut TestAppContext) {
     super::look(&desk, id, cx);
     let item = desk.update(cx, |desk, cx| desk.outside_item(cx).is_some());
     assert!(item, "a deleted file shows in the status bar");
-    assert!(desk.read_with(cx, |desk, _| matches!(desk.tab(id).expect("open").extra.outside, Outside::Deleted)));
+    assert!(desk.read_with(cx, |desk, _| matches!(
+        desk.tab(id).expect("open").extra.outside,
+        Outside::Deleted
+    )));
 }
 
 fn said(desk: &gpui::Entity<crate::desk::Desk>, cx: &mut gpui::VisualTestContext) -> usize {
     let root = desk.read_with(cx, |desk, _| desk.core.root.upgrade().expect("the window"));
     let toasts = root.read_with(cx, |root, cx| root.toasts(cx));
-    toasts.iter().filter(|(said, _)| said.contains("a.md")).count()
+    toasts
+        .iter()
+        .filter(|(said, _)| said.contains("a.md"))
+        .count()
 }
 
 fn unreadable(path: &std::path::Path) {
@@ -67,7 +92,9 @@ fn an_asked_check_says_an_unread_file_again(cx: &mut TestAppContext) {
     desk.update(cx, |desk, cx| desk.check_disk(cx));
     cx.run_until_parked();
     assert_eq!(said(&desk, cx), 2, "the asked check says it again");
-    assert!(desk.read_with(cx, |desk, _| desk.tab(id).expect("open").extra.asked.is_none()));
+    assert!(desk.read_with(cx, |desk, _| {
+        desk.tab(id).expect("open").extra.asked.is_none()
+    }));
 }
 
 #[gpui::test]
@@ -78,7 +105,11 @@ fn an_asked_first_failure_leaves_the_next_look_quiet(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(said(&desk, cx), 1, "the asked check says it");
     super::look(&desk, id, cx);
-    assert_eq!(said(&desk, cx), 1, "the background look after it stays quiet");
+    assert_eq!(
+        said(&desk, cx),
+        1,
+        "the background look after it stays quiet"
+    );
 }
 
 #[gpui::test]
@@ -87,8 +118,12 @@ fn an_ask_for_a_path_the_tab_left_says_nothing(cx: &mut TestAppContext) {
     unreadable(&path);
     super::look(&desk, id, cx);
     let gone = path.with_file_name("gone.md");
-    desk.update(cx, |desk, _| desk.tab_mut(id).expect("open").extra.asked = Some(gone));
+    desk.update(cx, |desk, _| {
+        desk.tab_mut(id).expect("open").extra.asked = Some(gone)
+    });
     super::look(&desk, id, cx);
     assert_eq!(said(&desk, cx), 1, "an old path's ask is not this one");
-    assert!(desk.read_with(cx, |desk, _| desk.tab(id).expect("open").extra.asked.is_none()));
+    assert!(desk.read_with(cx, |desk, _| {
+        desk.tab(id).expect("open").extra.asked.is_none()
+    }));
 }

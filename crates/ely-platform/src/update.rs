@@ -146,7 +146,10 @@ pub fn download_any(
         return Err(first);
     };
     log::warn!("update download: the first address failed; trying the second");
-    let second = Release { url: mirror.to_string(), ..release.clone() };
+    let second = Release {
+        url: mirror.to_string(),
+        ..release.clone()
+    };
     download(&second, dir, cancel, idle, progress).map_err(|error| anyhow!("{first:#}; {error:#}"))
 }
 

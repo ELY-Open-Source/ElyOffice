@@ -11,7 +11,8 @@ use ely_gpui_component::{
     theme::ControlSize,
 };
 use gpui::{
-    AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, WeakEntity, Window, actions, div,
+    AppContext as _, Context, IntoElement, ParentElement as _, Render, Styled as _, WeakEntity,
+    Window, actions, div,
 };
 
 use crate::docs::{Docs, Side};
@@ -29,7 +30,10 @@ pub fn menu(back: bool, cx: &gpui::App) -> gpui::Menu {
         gpui::MenuItem::action(label("office.links.update"), ely_office::UpdateLinks),
         gpui::MenuItem::action(label("office.risk.show"), ely_office::ShowRisk),
         gpui::MenuItem::separator(),
-        gpui::MenuItem::action(label("doc.output.markdown"), crate::markdown::ExportMarkdown),
+        gpui::MenuItem::action(
+            label("doc.output.markdown"),
+            crate::markdown::ExportMarkdown,
+        ),
         gpui::MenuItem::separator(),
         gpui::MenuItem::action(label("doc.nav.open"), ely_ui::commands::ToggleLeftPanel),
         gpui::MenuItem::action(label("doc.nav.back"), crate::navigate::GoBack).disabled(!back),
@@ -82,7 +86,9 @@ impl Docs {
             let text = Docs::text(cx, "doc.merge.from_preview", &[]);
             return self.toast(text, Severity::Warning, cx);
         }
-        self.pick(false, cx, move |docs, path, cx| docs.take_csv(source, &path, cx));
+        self.pick(false, cx, move |docs, path, cx| {
+            docs.take_csv(source, &path, cx)
+        });
     }
 
     /// Reads `path` as merge data, else says why.
@@ -95,13 +101,21 @@ impl Docs {
             return self.took(chosen, source, path, read_csv(path), cx);
         }
         log::info!("doc: merge data {chosen} from a spreadsheet");
-        let (worker, path, work) = (std::sync::Arc::clone(&self.core.worker), path.to_path_buf(), self.core.work());
+        let (worker, path, work) = (
+            std::sync::Arc::clone(&self.core.worker),
+            path.to_path_buf(),
+            self.core.work(),
+        );
         let busy = self.hold(source);
         cx.spawn(async move |this, cx| {
             let _busy = busy;
             let shown = path.clone();
-            let read = cx.background_spawn(async move { run::read_sheet(&worker, &path, &work) }).await;
-            ely_office::in_window(&this, cx, |docs, _, cx| docs.took(chosen, source, &shown, read, cx))
+            let read = cx
+                .background_spawn(async move { run::read_sheet(&worker, &path, &work) })
+                .await;
+            ely_office::in_window(&this, cx, |docs, _, cx| {
+                docs.took(chosen, source, &shown, read, cx)
+            })
         })
         .detach();
     }
@@ -130,7 +144,10 @@ impl Docs {
                 });
             }
             Err(error) => {
-                log::warn!("doc: the merge data did not read: {}", ely_ipc::Worded::logged(&error));
+                log::warn!(
+                    "doc: the merge data did not read: {}",
+                    ely_ipc::Worded::logged(&error)
+                );
                 let name = path.display().to_string();
                 let error = ely_ui::i18n::error(cx, &error);
                 let text = Docs::text(
@@ -145,7 +162,11 @@ impl Docs {
 
     /// The template's tab, while it is open.
     fn source(&self, cx: &mut Context<Self>) -> Option<u64> {
-        let source = self.merge.read(cx).source.filter(|source| self.tab(*source).is_some());
+        let source = self
+            .merge
+            .read(cx)
+            .source
+            .filter(|source| self.tab(*source).is_some());
         if source.is_none() {
             let text = Docs::text(cx, "doc.merge.gone", &[]);
             self.toast(text, Severity::Warning, cx);
@@ -255,18 +276,24 @@ impl Render for Merge {
             Some(docs.read(cx).tab(source)?.name.clone())
         });
         let group = PropertyGroup::new(table.name.clone())
-            .row(text("doc.merge.template"), div().child(template.unwrap_or_else(|| text("doc.merge.gone"))))
+            .row(
+                text("doc.merge.template"),
+                div().child(template.unwrap_or_else(|| text("doc.merge.gone"))),
+            )
             .row(text("doc.merge.data"), choose)
             .row(text("doc.merge.fields"), row().children(fields))
             .row(
                 text("doc.merge.record"),
-                row().child(div().w_full().max_w_24().child(record)).child(preview),
+                row()
+                    .child(div().w_full().max_w_24().child(record))
+                    .child(preview),
             )
             .row(
                 text("doc.merge.output"),
                 row().child(format).child(generate),
             );
-        ScrollArea::new("doc-merge-scroll").vertical()
+        ScrollArea::new("doc-merge-scroll")
+            .vertical()
             .size_full()
             .child(PropertyGrid::new("doc-merge").group(group))
             .into_any_element()

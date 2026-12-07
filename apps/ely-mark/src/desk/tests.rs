@@ -103,7 +103,10 @@ fn the_recent_list_clears_from_its_button(cx: &mut TestAppContext) {
     assert!(desk.read_with(cx, |desk, _| desk.recent.is_empty()));
     let kept = std::fs::read_to_string(data.path().join("recent.json")).expect("the list");
     assert_eq!(kept, "[]");
-    assert!(cx.debug_bounds("mark-clear-recent").is_none(), "nothing left to clear");
+    assert!(
+        cx.debug_bounds("mark-clear-recent").is_none(),
+        "nothing left to clear"
+    );
 }
 
 #[gpui::test]
@@ -119,25 +122,42 @@ fn one_recent_file_leaves_from_its_menu(cx: &mut TestAppContext) {
     open(&desk, &a, cx);
     open(&desk, &b, cx);
     let real = |path: &std::path::Path| dunce::canonicalize(path).expect("a real path");
-    assert_eq!(desk.read_with(cx, |desk, _| desk.recent.clone()), [real(&b), real(&a)]);
+    assert_eq!(
+        desk.read_with(cx, |desk, _| desk.recent.clone()),
+        [real(&b), real(&a)]
+    );
     // The newest file is the first row.
     let remove_first = |cx: &mut gpui::VisualTestContext| {
-        let list = cx.debug_bounds("mark-recent-list").expect("the recent list");
+        let list = cx
+            .debug_bounds("mark-recent-list")
+            .expect("the recent list");
         let row = gpui::point(list.center().x, list.top() + gpui::px(12.0));
         cx.simulate_mouse_down(row, gpui::MouseButton::Right, gpui::Modifiers::none());
         cx.simulate_mouse_up(row, gpui::MouseButton::Right, gpui::Modifiers::none());
         cx.run_until_parked();
-        let remove = cx.debug_bounds("menu-row-Remove from Recent").expect("the menu");
+        let remove = cx
+            .debug_bounds("menu-row-Remove from Recent")
+            .expect("the menu");
         cx.simulate_click(remove.center(), gpui::Modifiers::none());
         cx.run_until_parked();
     };
     remove_first(cx);
-    assert_eq!(desk.read_with(cx, |desk, _| desk.recent.clone()), [real(&a)]);
+    assert_eq!(
+        desk.read_with(cx, |desk, _| desk.recent.clone()),
+        [real(&a)]
+    );
     let kept = ely_files::recent::recent(&data.path().join("recent.json")).expect("the list");
     assert_eq!(kept, [real(&a)]);
     assert!(b.exists(), "the file stays on disk");
-    assert_eq!(desk.read_with(cx, |desk, _| desk.core.tabs.len()), 2, "its tab stays");
-    assert!(cx.debug_bounds("mark-clear-recent").is_some(), "clear all stays");
+    assert_eq!(
+        desk.read_with(cx, |desk, _| desk.core.tabs.len()),
+        2,
+        "its tab stays"
+    );
+    assert!(
+        cx.debug_bounds("mark-clear-recent").is_some(),
+        "clear all stays"
+    );
     // The list redrew: its first row is now a.
     remove_first(cx);
     assert!(desk.read_with(cx, |desk, _| desk.recent.is_empty()));
@@ -219,7 +239,9 @@ fn the_status_bar_names_the_caret_line_in_every_mode(cx: &mut TestAppContext) {
     let (desk, cx) = start(cx, data.path());
     open(&desk, &path, cx);
     let said = |cx: &mut VisualTestContext| {
-        desk.read_with(cx, |desk, cx| desk.caret_said(cx).expect("a tab").to_string())
+        desk.read_with(cx, |desk, cx| {
+            desk.caret_said(cx).expect("a tab").to_string()
+        })
     };
     let view = desk.read_with(cx, |desk, _| desk.active_view().expect("a tab"));
     cx.update(|window, cx| view.update(cx, |view, cx| view.reveal((3, 4), window, cx)));
@@ -257,7 +279,11 @@ fn files_opened_together_keep_the_order_asked(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let opened: Vec<String> = desk.read_with(cx, |desk, _| {
-        desk.core.tabs.iter().map(|tab| tab.name.to_string()).collect()
+        desk.core
+            .tabs
+            .iter()
+            .map(|tab| tab.name.to_string())
+            .collect()
     });
     assert_eq!(opened, names);
 }
@@ -265,7 +291,10 @@ fn files_opened_together_keep_the_order_asked(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_closed_tab_frees_its_view_and_document(cx: &mut TestAppContext) {
     use ely_office::prelude::*;
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let (a, b) = (files.path().join("a.md"), files.path().join("b.md"));
     std::fs::write(&a, "# A\n\nOne.\n").expect("a");
     std::fs::write(&b, "# B\n\nTwo.\n").expect("b");
@@ -275,7 +304,11 @@ fn a_closed_tab_frees_its_view_and_document(cx: &mut TestAppContext) {
         open(&desk, &b, cx);
         let (id, view, document) = desk.read_with(cx, |desk, cx| {
             let tab = desk.core.tabs.last().expect("b's tab");
-            (tab.id, tab.view.downgrade(), tab.view.read(cx).document().downgrade())
+            (
+                tab.id,
+                tab.view.downgrade(),
+                tab.view.read(cx).document().downgrade(),
+            )
         });
         // Drawn once, as the window does.
         cx.update(|window, _| window.refresh());
@@ -284,7 +317,10 @@ fn a_closed_tab_frees_its_view_and_document(cx: &mut TestAppContext) {
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
         assert!(view.upgrade().is_none(), "the view outlives its tab");
-        assert!(document.upgrade().is_none(), "the document outlives its tab");
+        assert!(
+            document.upgrade().is_none(),
+            "the document outlives its tab"
+        );
         let remembered = desk.read_with(cx, |desk, _| desk.remembered.clone());
         assert!(!remembered.contains_key(&id), "the closed tab's path stays");
         assert_eq!(remembered.len(), 1, "only a.md is open: {remembered:?}");
@@ -293,18 +329,30 @@ fn a_closed_tab_frees_its_view_and_document(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn utf16_text_says_why_in_chinese_and_spanish(cx: &mut TestAppContext) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let path = files.path().join("wide.md");
     std::fs::write(&path, b"\xFF\xFE#\0 \0a\0").expect("a file");
     let (desk, cx) = start(cx, data.path());
     let root = desk.read_with(cx, |desk, _| desk.core.root.upgrade().expect("the window"));
-    for (locale, said) in [("zh-CN", "不读取 UTF-16 文本"), ("es-ES", "no se lee texto UTF-16")] {
+    for (locale, said) in [
+        ("zh-CN", "不读取 UTF-16 文本"),
+        ("es-ES", "no se lee texto UTF-16"),
+    ] {
         cx.update(|_, app| ely_ui::i18n::install_as(locale, app));
         open(&desk, &path, cx);
         let toasts = root.read_with(cx, |root, cx| root.toasts(cx));
-        assert!(toasts.iter().any(|(text, _)| text.contains(said)), "{locale}: {toasts:?}");
+        assert!(
+            toasts.iter().any(|(text, _)| text.contains(said)),
+            "{locale}: {toasts:?}"
+        );
     }
-    assert!(desk.read_with(cx, |desk, _| desk.core.tabs.is_empty()), "no tab opened");
+    assert!(
+        desk.read_with(cx, |desk, _| desk.core.tabs.is_empty()),
+        "no tab opened"
+    );
 }
 
 #[gpui::test]
@@ -318,17 +366,33 @@ fn an_elytree_gone_at_launch_says_so_in_chinese_and_spanish(cx: &mut TestAppCont
     let data = tempfile::tempdir().expect("data");
     let (desk, cx) = start(cx, data.path());
     let root = desk.read_with(cx, |desk, _| desk.core.root.upgrade().expect("the window"));
-    for (locale, said) in [("zh-CN", "ElyTree 没能打开：ElyTree 没有安装"), ("es-ES", "ElyTree no se abrió: ElyTree no está instalado")] {
+    for (locale, said) in [
+        ("zh-CN", "ElyTree 没能打开：ElyTree 没有安装"),
+        ("es-ES", "ElyTree no se abrió: ElyTree no está instalado"),
+    ] {
         cx.update(|_, app| ely_ui::i18n::install_as(locale, app));
         desk.update(cx, |desk, cx| desk.tree_failed(&gone, cx));
         let toasts = root.read_with(cx, |root, cx| root.toasts(cx));
-        assert!(toasts.iter().any(|(text, _)| text.contains(said)), "{locale}: {toasts:?}");
+        assert!(
+            toasts.iter().any(|(text, _)| text.contains(said)),
+            "{locale}: {toasts:?}"
+        );
     }
 }
 
 /// `a.md` open, then `asked` before writes land; the lists.
-fn reopen_and_clear(asked: fn(&mut Desk, &Path, &mut gpui::Context<Desk>), cx: &mut TestAppContext) -> (Vec<std::path::PathBuf>, Vec<std::path::PathBuf>, std::path::PathBuf) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+fn reopen_and_clear(
+    asked: fn(&mut Desk, &Path, &mut gpui::Context<Desk>),
+    cx: &mut TestAppContext,
+) -> (
+    Vec<std::path::PathBuf>,
+    Vec<std::path::PathBuf>,
+    std::path::PathBuf,
+) {
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let file = files.path().join("a.md");
     std::fs::write(&file, "A\n").expect("file");
     let (desk, cx) = start(cx, data.path());
@@ -342,29 +406,46 @@ fn reopen_and_clear(asked: fn(&mut Desk, &Path, &mut gpui::Context<Desk>), cx: &
 
 #[gpui::test(iterations = 16)]
 fn a_reopen_then_a_clear_leave_the_list_empty(cx: &mut TestAppContext) {
-    let (on_disk, shown, _) = reopen_and_clear(|desk, file, cx| {
-        desk.open_path(file.to_path_buf(), cx);
-        desk.clear_recent(cx);
-    }, cx);
-    assert!(on_disk.is_empty() && shown.is_empty(), "{on_disk:?} {shown:?}");
+    let (on_disk, shown, _) = reopen_and_clear(
+        |desk, file, cx| {
+            desk.open_path(file.to_path_buf(), cx);
+            desk.clear_recent(cx);
+        },
+        cx,
+    );
+    assert!(
+        on_disk.is_empty() && shown.is_empty(),
+        "{on_disk:?} {shown:?}"
+    );
 }
 
 #[gpui::test(iterations = 16)]
 fn a_clear_then_a_reopen_leave_the_file_listed(cx: &mut TestAppContext) {
-    let (on_disk, shown, real) = reopen_and_clear(|desk, file, cx| {
-        desk.clear_recent(cx);
-        desk.open_path(file.to_path_buf(), cx);
-    }, cx);
+    let (on_disk, shown, real) = reopen_and_clear(
+        |desk, file, cx| {
+            desk.clear_recent(cx);
+            desk.open_path(file.to_path_buf(), cx);
+        },
+        cx,
+    );
     assert_eq!((on_disk, shown), (vec![real.clone()], vec![real]));
 }
 
 #[gpui::test]
 fn a_failed_open_shows_its_reason_where_the_page_would_be(cx: &mut TestAppContext) {
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let (desk, cx) = start(cx, data.path());
     open(&desk, &files.path().join("gone.md"), cx);
-    let said = desk.read_with(cx, |desk, _| desk.core.open_failed.clone()).expect("a reason");
+    let said = desk
+        .read_with(cx, |desk, _| desk.core.open_failed.clone())
+        .expect("a reason");
     assert!(said.contains("gone.md did not open"), "{said}");
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert!(cx.debug_bounds("office-open-failed").is_some(), "the error page shows");
+    assert!(
+        cx.debug_bounds("office-open-failed").is_some(),
+        "the error page shows"
+    );
 }

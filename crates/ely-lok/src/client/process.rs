@@ -6,8 +6,9 @@ use std::{
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
-        Arc, mpsc,
+        Arc,
         atomic::{AtomicBool, Ordering},
+        mpsc,
     },
     time::Instant,
 };
@@ -37,7 +38,10 @@ pub(super) type Sender = mpsc::Sender<io::Result<Started>>;
 pub(super) type Ends = (PipeReader, PipeWriter);
 
 /// The child's pipes; a log takes stderr.
-pub(super) fn pipes(command: &mut Command, log: Option<File>) -> io::Result<(Ends, Option<PipeReader>)> {
+pub(super) fn pipes(
+    command: &mut Command,
+    log: Option<File>,
+) -> io::Result<(Ends, Option<PipeReader>)> {
     let (stdout, stdout_write) = io::pipe()?;
     // Closed early, it tells the child its app left.
     let (stdin_read, stdin) = io::pipe()?;
@@ -52,7 +56,9 @@ pub(super) fn pipes(command: &mut Command, log: Option<File>) -> io::Result<(End
             Some(stderr)
         }
     };
-    command.stdin(Stdio::from(stdin_read)).stdout(Stdio::from(stdout_write));
+    command
+        .stdin(Stdio::from(stdin_read))
+        .stdout(Stdio::from(stdout_write));
     Ok(((stdout, stdin), stderr))
 }
 
@@ -74,9 +80,15 @@ pub(super) fn spawn(
     let pid = child.as_ref().map(Child::id).ok();
     if let Some(pid) = pid {
         if let Err(error) = stopper.started(&gate, pid) {
-            log::error!("lok: the worker {pid}, stopped before it started, did not end: {}", crate::logged(&error));
+            log::error!(
+                "lok: the worker {pid}, stopped before it started, did not end: {}",
+                crate::logged(&error)
+            );
         }
-        log::info!("lok: worker process {pid} started in {} ms", began.elapsed().as_millis());
+        log::info!(
+            "lok: worker process {pid} started in {} ms",
+            began.elapsed().as_millis()
+        );
     }
     drop(gate);
     if sender.send(child.map(Started::Spawned)).is_err() {
@@ -115,7 +127,10 @@ impl Process {
             Ok(Ok(Started::Spawned(child))) => Self::Up(child),
             Ok(Ok(Started::Adopted(pid, peer, closed))) => Self::Adopted(pid, peer, closed),
             Ok(Err(error)) => Self::Failed(error.kind(), error.to_string()),
-            Err(_) => Self::Failed(io::ErrorKind::Other, "the worker's spawn thread ended".into()),
+            Err(_) => Self::Failed(
+                io::ErrorKind::Other,
+                "the worker's spawn thread ended".into(),
+            ),
         };
     }
 
@@ -126,7 +141,9 @@ impl Process {
             Self::Up(child) => Ok(child),
             Self::Failed(kind, why) => Err(io::Error::new(*kind, why.clone())),
             Self::Starting(_) => Err(io::Error::other("the worker is still starting")),
-            Self::Adopted(pid, ..) => Err(io::Error::other(format!("engine {pid} was taken over, not spawned"))),
+            Self::Adopted(pid, ..) => Err(io::Error::other(format!(
+                "engine {pid} was taken over, not spawned"
+            ))),
         }
     }
 
@@ -140,7 +157,9 @@ impl Process {
     pub(crate) fn ended(&mut self, stopper: &Stopper) -> Option<String> {
         self.resolve();
         if let Self::Adopted(pid, _, closed) = self {
-            return closed.load(Ordering::SeqCst).then(|| format!("engine {pid} closed its connection"));
+            return closed
+                .load(Ordering::SeqCst)
+                .then(|| format!("engine {pid} closed its connection"));
         }
         // The spawn takes the gate; wait for it outside.
         let child = match self.get() {
@@ -191,13 +210,19 @@ mod tests {
         let bin = std::env::temp_dir().join("ely-no-such-worker");
         let stopper = Stopper::new();
         let (mut process, stderr) =
-            Process::start(Command::new(&bin), bin.clone(), &stopper, None, |_, _| panic!("no process, no stdout"))
-                .expect("starting returns at once");
+            Process::start(Command::new(&bin), bin.clone(), &stopper, None, |_, _| {
+                panic!("no process, no stdout")
+            })
+            .expect("starting returns at once");
         let error = process.get().expect_err("no such program");
         assert_eq!(error.kind(), io::ErrorKind::NotFound, "{error}");
         assert!(error.to_string().contains("ely-no-such-worker"), "{error}");
         let mut stderr = stderr.expect("no log, so a pipe");
-        assert_eq!(stderr.read(&mut [0; 8]).expect("reads"), 0, "the error pipe ends");
+        assert_eq!(
+            stderr.read(&mut [0; 8]).expect("reads"),
+            0,
+            "the error pipe ends"
+        );
         stopper.stop().expect("nothing to stop");
     }
 
@@ -216,9 +241,13 @@ mod tests {
         // As the spawn thread does: the gate, then the result.
         std::thread::spawn(move || {
             let _held = stopper.gate();
-            spawned.send(Err(io::Error::other("no program"))).expect("the question waits");
+            spawned
+                .send(Err(io::Error::other("no program")))
+                .expect("the question waits");
         });
-        let ended = answered.recv_timeout(std::time::Duration::from_secs(5)).expect("no deadlock with the spawn");
+        let ended = answered
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("no deadlock with the spawn");
         assert_eq!(ended.as_deref(), Some("no program"));
     }
 }

@@ -42,13 +42,13 @@ mod tests {
         include_bytes!("../../../tests/fixtures/pdf/chain-leaf.der").to_vec()
     }
 
+    use super::Trust;
     #[cfg(target_os = "linux")]
     use super::linux::check;
     #[cfg(target_os = "macos")]
     use super::mac::check;
     #[cfg(windows)]
     use super::windows::check;
-    use super::Trust;
 
     /// A test certificate, signed by `by` or itself.
     struct Made {
@@ -57,7 +57,13 @@ mod tests {
         key: rcgen::KeyPair,
     }
 
-    fn made(name: impl Into<rcgen::DnValue>, (from, to): (i32, i32), ca: rcgen::IsCa, by: Option<&Made>, extra: Vec<rcgen::CustomExtension>) -> Made {
+    fn made(
+        name: impl Into<rcgen::DnValue>,
+        (from, to): (i32, i32),
+        ca: rcgen::IsCa,
+        by: Option<&Made>,
+        extra: Vec<rcgen::CustomExtension>,
+    ) -> Made {
         use rcgen::{CertificateParams, DnType, Issuer, KeyPair, date_time_ymd};
         let mut params = CertificateParams::new(Vec::<String>::new()).expect("params");
         params.distinguished_name.push(DnType::CommonName, name);
@@ -71,7 +77,11 @@ mod tests {
             Some(by) => params.signed_by(&key, &Issuer::from_params(&by.params, &by.key)),
             None => params.self_signed(&key),
         };
-        Made { der: cert.expect("signs").der().to_vec(), params, key }
+        Made {
+            der: cert.expect("signs").der().to_vec(),
+            params,
+            key,
+        }
     }
 
     const NOW: (i32, i32) = (2020, 2050);
@@ -81,7 +91,10 @@ mod tests {
     }
 
     fn untrusted(chain: &[Vec<u8>], anchor: &Made) -> bool {
-        matches!(check(chain, Some(std::slice::from_ref(&anchor.der))).expect("checks"), Trust::Untrusted(_))
+        matches!(
+            check(chain, Some(std::slice::from_ref(&anchor.der))).expect("checks"),
+            Trust::Untrusted(_)
+        )
     }
 
     #[test]
@@ -90,7 +103,10 @@ mod tests {
         assert!(!untrusted(std::slice::from_ref(&root.der), &root));
         for span in [(2020, 2021), (2040, 2050)] {
             let root = made("Ely test root", span, ca(), None, vec![]);
-            assert!(untrusted(std::slice::from_ref(&root.der), &root), "{span:?}");
+            assert!(
+                untrusted(std::slice::from_ref(&root.der), &root),
+                "{span:?}"
+            );
         }
     }
 
@@ -99,9 +115,15 @@ mod tests {
         for signer in [rcgen::IsCa::ExplicitNoCa, ca()] {
             let root = made("Ely test root", NOW, ca(), None, vec![]);
             let child = made("Ely test signer", NOW, signer, Some(&root), vec![]);
-            assert!(!untrusted(std::slice::from_ref(&child.der), &root), "{signer:?}");
+            assert!(
+                !untrusted(std::slice::from_ref(&child.der), &root),
+                "{signer:?}"
+            );
             let other = made("Ely test root", NOW, ca(), None, vec![]);
-            assert!(untrusted(std::slice::from_ref(&child.der), &other), "{signer:?} under a namesake");
+            assert!(
+                untrusted(std::slice::from_ref(&child.der), &other),
+                "{signer:?} under a namesake"
+            );
         }
     }
 
@@ -111,32 +133,55 @@ mod tests {
         for (between, trusted) in [(ca(), true), (rcgen::IsCa::ExplicitNoCa, false)] {
             let middle = made("Ely test middle", NOW, between, Some(&root), vec![]);
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
-            assert_eq!(!untrusted(&[signer.der, middle.der], &root), trusted, "{between:?}");
+            assert_eq!(
+                !untrusted(&[signer.der, middle.der], &root),
+                trusted,
+                "{between:?}"
+            );
         }
     }
 
     #[test]
     fn a_critical_extension_left_unchecked_breaks_the_chain() {
         let root = made("Ely test root", NOW, ca(), None, vec![]);
-        let cases: [(&[u64], Vec<u8>); 2] = [(&[2, 5, 29, 36], vec![0x30, 3, 0x80, 1, 0]), (&[2, 5, 29, 37], vec![5, 0])];
+        let cases: [(&[u64], Vec<u8>); 2] = [
+            (&[2, 5, 29, 36], vec![0x30, 3, 0x80, 1, 0]),
+            (&[2, 5, 29, 37], vec![5, 0]),
+        ];
         for (oid, content) in cases {
             let mut ext = rcgen::CustomExtension::from_oid_content(oid, content);
             ext.set_criticality(true);
             let middle = made("Ely test middle", NOW, ca(), Some(&root), vec![ext]);
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
             // macOS refuses to read the broken one at all.
-            let checked = check(&[signer.der, middle.der], Some(std::slice::from_ref(&root.der)));
-            assert!(!matches!(checked, Ok(Trust::Trusted)), "{oid:?}: {checked:?}");
+            let checked = check(
+                &[signer.der, middle.der],
+                Some(std::slice::from_ref(&root.der)),
+            );
+            assert!(
+                !matches!(checked, Ok(Trust::Trusted)),
+                "{oid:?}: {checked:?}"
+            );
         }
     }
 
     #[test]
     fn a_rollover_ca_is_not_counted_in_the_path_length() {
-        let root = made("Ely test root", NOW, rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0)), None, vec![]);
+        let root = made(
+            "Ely test root",
+            NOW,
+            rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0)),
+            None,
+            vec![],
+        );
         for (name, trusted) in [("Ely test root", true), ("Ely test middle", false)] {
             let middle = made(name, NOW, ca(), Some(&root), vec![]);
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
-            assert_eq!(!untrusted(&[signer.der, middle.der], &root), trusted, "{name}");
+            assert_eq!(
+                !untrusted(&[signer.der, middle.der], &root),
+                trusted,
+                "{name}"
+            );
         }
     }
 
@@ -145,7 +190,13 @@ mod tests {
     #[test]
     fn a_rollover_ca_keeps_its_name_in_another_encoding() {
         use rcgen::{DnValue, string};
-        let root = made("Ely test root", NOW, rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0)), None, vec![]);
+        let root = made(
+            "Ely test root",
+            NOW,
+            rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0)),
+            None,
+            vec![],
+        );
         let name = "Ely test root";
         let encodings = [
             DnValue::PrintableString(string::PrintableString::try_from(name).expect("printable")),
@@ -170,7 +221,10 @@ mod tests {
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
             untrusted(&[signer.der, middle.der, upper.der], &root)
         };
-        assert!(refused(rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0))), "a name NFKC alone would fold counts in the path");
+        assert!(
+            refused(rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0))),
+            "a name NFKC alone would fold counts in the path"
+        );
         assert!(!refused(ca()), "with no path length the chain stands");
     }
 
@@ -181,8 +235,20 @@ mod tests {
         let root = made("Ely test root", NOW, ca(), None, vec![]);
         let none_below = || rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
         let refused = |upper: char, middle: char| {
-            let upper = made(format!("Ely test {upper}"), NOW, none_below(), Some(&root), vec![]);
-            let middle = made(format!("Ely test {middle}"), NOW, ca(), Some(&upper), vec![]);
+            let upper = made(
+                format!("Ely test {upper}"),
+                NOW,
+                none_below(),
+                Some(&root),
+                vec![],
+            );
+            let middle = made(
+                format!("Ely test {middle}"),
+                NOW,
+                ca(),
+                Some(&upper),
+                vec![],
+            );
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
             untrusted(&[signer.der, middle.der, upper.der], &root)
         };
@@ -195,8 +261,14 @@ mod tests {
             ('\u{2F9BF}', '\u{4D57}', '\u{45D7}'),
         ];
         for (ideograph, then, now) in changed {
-            assert!(refused(now, ideograph), "{ideograph:?} under today's mapping is another name: it counts");
-            assert!(!refused(then, ideograph), "{ideograph:?} is the name 3.2 made it: a rollover");
+            assert!(
+                refused(now, ideograph),
+                "{ideograph:?} under today's mapping is another name: it counts"
+            );
+            assert!(
+                !refused(then, ideograph),
+                "{ideograph:?} is the name 3.2 made it: a rollover"
+            );
         }
     }
 
@@ -204,19 +276,41 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn string_types_are_read_before_names_compare() {
-        use rcgen::{DnValue, string::{BmpString, UniversalString}};
+        use rcgen::{
+            DnValue,
+            string::{BmpString, UniversalString},
+        };
         let bmp = BmpString::try_from("\u{1}\u{D400}").expect("a BMP string");
         let universal = UniversalString::try_from("\u{1D400}").expect("a universal string");
-        assert_eq!(bmp.as_bytes(), universal.as_bytes(), "the same content bytes");
+        assert_eq!(
+            bmp.as_bytes(),
+            universal.as_bytes(),
+            "the same content bytes"
+        );
         let root = made("Ely test root", NOW, ca(), None, vec![]);
         let refused = |upper: rcgen::IsCa| {
-            let upper = made(DnValue::BmpString(bmp.clone()), NOW, upper, Some(&root), vec![]);
-            let middle = made(DnValue::UniversalString(universal.clone()), NOW, ca(), Some(&upper), vec![]);
+            let upper = made(
+                DnValue::BmpString(bmp.clone()),
+                NOW,
+                upper,
+                Some(&root),
+                vec![],
+            );
+            let middle = made(
+                DnValue::UniversalString(universal.clone()),
+                NOW,
+                ca(),
+                Some(&upper),
+                vec![],
+            );
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
             untrusted(&[signer.der, middle.der, upper.der], &root)
         };
         let none_below = rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
-        assert!(refused(none_below), "another name under the same bytes counts in the path");
+        assert!(
+            refused(none_below),
+            "another name under the same bytes counts in the path"
+        );
         assert!(!refused(ca()), "with no path length the chain stands");
     }
 
@@ -224,13 +318,25 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_rollover_ca_keeps_its_name_composed_otherwise() {
-        let root = made("Ely test \u{E9}", NOW, rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0)), None, vec![]);
+        let root = made(
+            "Ely test \u{E9}",
+            NOW,
+            rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0)),
+            None,
+            vec![],
+        );
         let middle = made("ELY  test e\u{301}", NOW, ca(), Some(&root), vec![]);
         let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
-        assert!(!untrusted(&[signer.der, middle.der], &root), "the same name, prepared");
+        assert!(
+            !untrusted(&[signer.der, middle.der], &root),
+            "the same name, prepared"
+        );
         let other = made("Ely test e", NOW, ca(), Some(&root), vec![]);
         let signer = made("Ely test signer", NOW, ca(), Some(&other), vec![]);
-        assert!(untrusted(&[signer.der, other.der], &root), "another name counts in the path");
+        assert!(
+            untrusted(&[signer.der, other.der], &root),
+            "another name counts in the path"
+        );
     }
 
     /// RFC 4518: controls go, private use fails, marks fixed.
@@ -238,13 +344,23 @@ mod tests {
     #[test]
     fn names_drop_controls_and_refuse_private_use() {
         let one = rcgen::IsCa::Ca(rcgen::BasicConstraints::Constrained(0));
-        for (root, name, same) in [("Ely test root", "Ely test \0ro\u{200C}ot", true), ("Ely root\u{E000}", "ELY root\u{E000}", false), ("Ely \u{301}root", "Ely  \u{301}root", false),
+        for (root, name, same) in [
+            ("Ely test root", "Ely test \0ro\u{200C}ot", true),
+            ("Ely root\u{E000}", "ELY root\u{E000}", false),
+            ("Ely \u{301}root", "Ely  \u{301}root", false),
             // Unicode 3.2's marks, not today's (RFC 4518 appendix A).
-            ("Ely \u{6DE}root", "Ely  \u{6DE}root", false), ("Ely \u{1885}root", "Ely  \u{1885}root", true), ("Ely \u{1886}root", "Ely  \u{1886}root", true)] {
+            ("Ely \u{6DE}root", "Ely  \u{6DE}root", false),
+            ("Ely \u{1885}root", "Ely  \u{1885}root", true),
+            ("Ely \u{1886}root", "Ely  \u{1886}root", true),
+        ] {
             let root = made(root, NOW, one, None, vec![]);
             let middle = made(name, NOW, ca(), Some(&root), vec![]);
             let signer = made("Ely test signer", NOW, ca(), Some(&middle), vec![]);
-            assert_eq!(!untrusted(&[signer.der, middle.der], &root), same, "{name:?}");
+            assert_eq!(
+                !untrusted(&[signer.der, middle.der], &root),
+                same,
+                "{name:?}"
+            );
         }
     }
 }
@@ -299,7 +415,10 @@ mod mac {
 
         #[test]
         fn a_chain_to_a_trusted_root_is_trusted() {
-            assert_eq!(check(&[leaf()], Some(&[root()])).expect("checks"), Trust::Trusted);
+            assert_eq!(
+                check(&[leaf()], Some(&[root()])).expect("checks"),
+                Trust::Trusted
+            );
             assert_eq!(
                 check(&[signer()], Some(&[signer()])).expect("checks"),
                 Trust::Trusted
@@ -308,7 +427,10 @@ mod mac {
 
         #[test]
         fn a_chain_to_another_root_is_not() {
-            assert!(matches!(check(&[leaf()], Some(&[signer()])).expect("checks"), Trust::Untrusted(_)));
+            assert!(matches!(
+                check(&[leaf()], Some(&[signer()])).expect("checks"),
+                Trust::Untrusted(_)
+            ));
         }
     }
 }

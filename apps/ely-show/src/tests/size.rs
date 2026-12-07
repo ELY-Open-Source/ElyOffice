@@ -14,11 +14,20 @@ fn a_refused_size_does_not_stay_shown() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let size = |tab: &ely_office::Tab<crate::deck::Extra, ely_office::Lok>| (tab.extra.size, tab.extra.design.as_ref().expect("a design").size);
+    let size = |tab: &ely_office::Tab<crate::deck::Extra, ely_office::Lok>| {
+        (
+            tab.extra.size,
+            tab.extra.design.as_ref().expect("a design").size,
+        )
+    };
     let before = cx.update(|app| size(deck.read(app).active_tab().expect("a tab")));
-    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Both((-500, -500)), cx));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.resize(crate::design::Side::Both((-500, -500)), cx)
+    });
     settle(&cx, |app| {
-        deck.read(app).active_tab().is_some_and(|tab| tab.extra.size_asked.is_none())
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.size_asked.is_none())
     });
     let (now, shown) = cx.update(|app| {
         let tab = deck.read(app).active_tab().expect("a tab");
@@ -36,22 +45,47 @@ fn a_page_25404_wide_shows_25_40_cm() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    update(&mut cx, &deck, |deck, cx| deck.resize(crate::design::Side::Both((25_404, 19_050)), cx));
-    settle(&cx, |app| {
-        deck.read(app).active_tab().is_some_and(|tab| tab.extra.size_asked.is_none() && tab.extra.design.as_ref().is_some_and(|design| design.size.0 == 25_404))
+    update(&mut cx, &deck, |deck, cx| {
+        deck.resize(crate::design::Side::Both((25_404, 19_050)), cx)
     });
-    let padded = cx.update(|app| crate::design::mm100(deck.read(app).active_tab().expect("a tab").extra.size).0);
+    settle(&cx, |app| {
+        deck.read(app).active_tab().is_some_and(|tab| {
+            tab.extra.size_asked.is_none()
+                && tab
+                    .extra
+                    .design
+                    .as_ref()
+                    .is_some_and(|design| design.size.0 == 25_404)
+        })
+    });
+    let padded = cx.update(|app| {
+        crate::design::mm100(deck.read(app).active_tab().expect("a tab").extra.size).0
+    });
     // The padded document size read 25.41 here (R27.53).
-    assert_eq!(format!("{:.2}", padded as f64 / 1000.0), "25.41", "the padded size is off");
+    assert_eq!(
+        format!("{:.2}", padded as f64 / 1000.0),
+        "25.41",
+        "the padded size is off"
+    );
     let panel = cx.update(|app| deck.read(app).panel.clone());
     let window = cx.add_window(|_, _| Shown(panel));
     let mut shown = VisualTestContext::from_window(window.into(), &cx);
     shown.run_until_parked();
-    let field = shown.debug_bounds("show-width").expect("the width field is drawn").center();
+    let field = shown
+        .debug_bounds("show-width")
+        .expect("the width field is drawn")
+        .center();
     shown.simulate_click(field, gpui::Modifiers::none());
-    let keys = if cfg!(target_os = "macos") { "cmd-a cmd-c" } else { "ctrl-a ctrl-c" };
+    let keys = if cfg!(target_os = "macos") {
+        "cmd-a cmd-c"
+    } else {
+        "ctrl-a ctrl-c"
+    };
     shown.simulate_keystrokes(keys);
-    let copied = shown.read_from_clipboard().and_then(|item| item.text()).expect("the field copies its text");
+    let copied = shown
+        .read_from_clipboard()
+        .and_then(|item| item.text())
+        .expect("the field copies its text");
     assert_eq!(copied, "25.40", "the panel's width field");
 }
 
@@ -59,7 +93,11 @@ fn a_page_25404_wide_shows_25_40_cm() {
 struct Shown(Entity<crate::design::Panel>);
 
 impl gpui::Render for Shown {
-    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+    fn render(
+        &mut self,
+        _: &mut gpui::Window,
+        _: &mut gpui::Context<Self>,
+    ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
         gpui::div().size_full().child(self.0.clone())
     }

@@ -2,8 +2,8 @@
 
 use std::{
     any::Any,
-    panic::Location,
     io,
+    panic::Location,
     sync::{
         Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak,
         atomic::{AtomicU64, AtomicUsize, Ordering},
@@ -44,17 +44,31 @@ impl Turn {
         let mut holds = self.holds();
         loop {
             let now = Instant::now();
-            let until = holds.iter().map(|(_, since)| *since + HELD_MOST).filter(|until| *until > now).max();
+            let until = holds
+                .iter()
+                .map(|(_, since)| *since + HELD_MOST)
+                .filter(|until| *until > now)
+                .max();
             let Some(until) = until else { break };
-            holds = self.clear.wait_timeout(holds, until - now).unwrap_or_else(PoisonError::into_inner).0;
+            holds = self
+                .clear
+                .wait_timeout(holds, until - now)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
         }
         let waited = began.elapsed();
         if !holds.is_empty() && !waited.is_zero() {
-            log::warn!("lok: background work held {} ms by undrawn work; it goes", waited.as_millis());
+            log::warn!(
+                "lok: background work held {} ms by undrawn work; it goes",
+                waited.as_millis()
+            );
         }
         // The lock is unfair on Windows: waiting input goes first.
         while self.fronts.load(Ordering::SeqCst) > 0 {
-            holds = self.clear.wait(holds).unwrap_or_else(PoisonError::into_inner);
+            holds = self
+                .clear
+                .wait(holds)
+                .unwrap_or_else(PoisonError::into_inner);
         }
     }
 }
@@ -97,7 +111,11 @@ pub(super) struct Ahead {
 
 impl Ahead {
     pub(super) fn of<W: Send + 'static>(worker: &Arc<Mutex<W>>) -> Self {
-        Ahead { turn: turn(worker), id: AHEADS.fetch_add(1, Ordering::Relaxed), since: None }
+        Ahead {
+            turn: turn(worker),
+            id: AHEADS.fetch_add(1, Ordering::Relaxed),
+            since: None,
+        }
     }
 
     /// Holds for the edit sent at `since`; None releases.
@@ -148,11 +166,18 @@ impl Front {
 
 /// Runs `work` once no other background work holds the turn.
 #[track_caller]
-pub fn behind<W: Send + 'static, T, F: FnOnce(&mut W) -> T>(worker: &Arc<Mutex<W>>, work: F) -> impl Future<Output = T> + use<W, T, F> {
+pub fn behind<W: Send + 'static, T, F: FnOnce(&mut W) -> T>(
+    worker: &Arc<Mutex<W>>,
+    work: F,
+) -> impl Future<Output = T> + use<W, T, F> {
     queued(Arc::clone(worker), work, Location::caller())
 }
 
-async fn queued<W: Send + 'static, T>(worker: Arc<Mutex<W>>, work: impl FnOnce(&mut W) -> T, at: &'static Location<'static>) -> T {
+async fn queued<W: Send + 'static, T>(
+    worker: Arc<Mutex<W>>,
+    work: impl FnOnce(&mut W) -> T,
+    at: &'static Location<'static>,
+) -> T {
     let turn = turn(&worker);
     // Awaited: a queued task holds no pool thread.
     let _turn = turn.queue.lock().await;
@@ -163,7 +188,10 @@ async fn queued<W: Send + 'static, T>(worker: Arc<Mutex<W>>, work: impl FnOnce(&
     let done = work(&mut held);
     let took = began.elapsed();
     if took > HELD_LONG {
-        log::warn!("lok: background work from {at} held the worker {} ms", took.as_millis());
+        log::warn!(
+            "lok: background work from {at} held the worker {} ms",
+            took.as_millis()
+        );
     }
     done
 }

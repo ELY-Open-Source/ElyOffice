@@ -1,12 +1,19 @@
 //! A moved PDF tab keeps its page (W.1c).
 
-use std::{cell::RefCell, rc::Rc, sync::{Arc, Mutex}};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::{Arc, Mutex},
+};
 
 use ely_office::{Core, Opening as _};
 use gpui::{AnyWindowHandle, Entity, TestAppContext};
 
 use super::file;
-use crate::{engine::{Mupdf, Pdf}, viewer::Viewer};
+use crate::{
+    engine::{Mupdf, Pdf},
+    viewer::Viewer,
+};
 use ely_pdf_engine::Worker;
 
 const PAGE: (f32, f32, &[&str]) = (612.0, 792.0, &["a page of text"]);
@@ -21,7 +28,8 @@ fn wait(cx: &mut TestAppContext, done: impl Fn(&gpui::App) -> bool) {
         if cx.update(|app| done(app)) {
             return;
         }
-        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(20));
     }
     panic!("the windows never showed it");
 }
@@ -50,7 +58,10 @@ fn a_moved_pdf_keeps_its_page_and_draws_anew() {
             cx.open_window(Default::default(), move |window, cx| {
                 let mupdf = Mupdf::with(Worker::spawn().expect("the worker"));
                 let stop = <Pdf as ely_office::Engine>::stopper(&mupdf);
-                let viewer = crate::viewer::viewer(move |cx| Core::new(Arc::new(Mutex::new(mupdf)), stop, work, cx), cx);
+                let viewer = crate::viewer::viewer(
+                    move |cx| Core::new(Arc::new(Mutex::new(mupdf)), stop, work, cx),
+                    cx,
+                );
                 kept.replace(Some(viewer.clone()));
                 crate::viewer::root(&viewer, window, cx)
             })
@@ -61,26 +72,48 @@ fn a_moved_pdf_keeps_its_page_and_draws_anew() {
     let viewer: Entity<Viewer> = held.take().expect("the viewer");
     cx.update(|app| viewer.update(app, |viewer, cx| viewer.open_file(path.clone(), cx)));
     wait(&mut cx, |app| viewer.read(app).core.tabs.len() == 1);
-    let view = cx.update(|app| viewer.read(app).active_view()).expect("a tab");
+    let view = cx
+        .update(|app| viewer.read(app).active_view())
+        .expect("a tab");
     cx.update(|app| view.update(app, |view, cx| view.turn(2, cx)));
     wait(&mut cx, |app| view.read(app).current == 2);
-    let id = cx.update(|app| viewer.read(app).core.active()).expect("a tab");
-    cx.update(|app| viewer.read(app).side.clone()).update(&mut cx, |side, _| side.pane = crate::side::Pane::Notes);
+    let id = cx
+        .update(|app| viewer.read(app).core.active())
+        .expect("a tab");
+    cx.update(|app| viewer.read(app).side.clone())
+        .update(&mut cx, |side, _| side.pane = crate::side::Pane::Notes);
     cx.update(|app| ely_office::moving::to_new_window(viewer.clone(), id, app));
     wait(&mut cx, |app| !app.windows().contains(&home));
-    let other = cx.update(|app| ely_office::shared::Handle::<Viewer>::joined(app).ok()?.front(None, app)).expect("the new viewer");
-    wait(&mut cx, |app| other.read(app).active_view().is_some_and(|shown| !shown.read(app).tiles.is_empty()));
-    let moved = cx.update(|app| other.read(app).active_view()).expect("the moved tab");
+    let other = cx
+        .update(|app| {
+            ely_office::shared::Handle::<Viewer>::joined(app)
+                .ok()?
+                .front(None, app)
+        })
+        .expect("the new viewer");
+    wait(&mut cx, |app| {
+        other
+            .read(app)
+            .active_view()
+            .is_some_and(|shown| !shown.read(app).tiles.is_empty())
+    });
+    let moved = cx
+        .update(|app| other.read(app).active_view())
+        .expect("the moved tab");
     assert_eq!(moved, view, "the same view, not reopened");
-    assert_eq!(cx.update(|app| moved.read(app).current), 2, "its page came along");
+    assert_eq!(
+        cx.update(|app| moved.read(app).current),
+        2,
+        "its page came along"
+    );
     let pane = cx.update(|app| other.read(app).side.read(app).pane);
     assert!(pane == crate::side::Pane::Notes, "its side pane came along");
 }
 
 #[test]
 fn a_text_write_in_flight_keeps_its_tab() {
-    use ely_office::moving::Moving as _;
     use super::editing::{blocks, click, editing, type_in};
+    use ely_office::moving::Moving as _;
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
@@ -93,7 +126,11 @@ fn a_text_write_in_flight_keeps_its_tab() {
             viewer.move_out(id, cx).err()
         })
     });
-    assert_eq!(stays, Some("office.move.busy"), "the write lands here first");
+    assert_eq!(
+        stays,
+        Some("office.move.busy"),
+        "the write lands here first"
+    );
     let now = blocks(cx, &view);
     assert!(now.iter().any(|b| b.starts_with("Hi world")), "{now:?}");
 }

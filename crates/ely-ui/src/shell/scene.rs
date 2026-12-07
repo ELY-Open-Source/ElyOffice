@@ -12,8 +12,8 @@ use ely_gpui_component::theme::ActiveTheme as _;
 use ely_platform::{AppId, startup};
 use ely_start::scene;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, Image, ImageFormat, InteractiveElement as _, IntoElement, ParentElement as _,
-    Styled as _, Window, div, img, px, relative,
+    Animation, AnimationExt as _, AnyElement, Context, Image, ImageFormat, InteractiveElement as _,
+    IntoElement, ParentElement as _, Styled as _, Window, div, img, px, relative,
 };
 
 use super::Root;
@@ -56,11 +56,20 @@ fn icon(app: AppId) -> &'static [u8] {
 }
 
 /// Draws `scene` until the first frame or document.
-pub(super) fn draw(scene: &mut Scene, app: AppId, window: &mut Window, cx: &mut Context<Root>) -> AnyElement {
+pub(super) fn draw(
+    scene: &mut Scene,
+    app: AppId,
+    window: &mut Window,
+    cx: &mut Context<Root>,
+) -> AnyElement {
     if !scene.leaving && startup::has_started() && !startup::awaiting() {
         scene.leaving = true;
         reveal(window);
-        let gone = Duration::from_millis(if cx.theme().reduced_motion { 0 } else { scene::LEAVE });
+        let gone = Duration::from_millis(if cx.theme().reduced_motion {
+            0
+        } else {
+            scene::LEAVE
+        });
         cx.spawn(async move |root, cx| {
             cx.background_executor().timer(gone).await;
             root.update(cx, |root, cx| root.scene_gone(cx)).ok();
@@ -85,9 +94,16 @@ pub(super) fn draw(scene: &mut Scene, app: AppId, window: &mut Window, cx: &mut 
             .into_any_element(),
         false => mark.into_any_element(),
     };
-    let name = div().text_size(px(scene::NAME)).font_weight(gpui::FontWeight::SEMIBOLD).child(app.name());
+    let name = div()
+        .text_size(px(scene::NAME))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .child(app.name());
     let name = match entering {
-        true => name.with_animation("scene-name", Animation::new(rest), move |name, t| name.opacity(at(t).0)).into_any_element(),
+        true => name
+            .with_animation("scene-name", Animation::new(rest), move |name, t| {
+                name.opacity(at(t).0)
+            })
+            .into_any_element(),
         false => name.into_any_element(),
     };
     let arrival = div()
@@ -95,7 +111,14 @@ pub(super) fn draw(scene: &mut Scene, app: AppId, window: &mut Window, cx: &mut 
         .flex_col()
         .items_center()
         .gap(px(scene::GAP))
-        .child(div().size(px(scene::ICON)).flex().items_center().justify_center().child(mark))
+        .child(
+            div()
+                .size(px(scene::ICON))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(mark),
+        )
         .child(name);
     let whole = div()
         .id("start-scene")
@@ -114,9 +137,11 @@ pub(super) fn draw(scene: &mut Scene, app: AppId, window: &mut Window, cx: &mut 
         .child(bar(still, cx));
     match scene.leaving && !still {
         true => whole
-            .with_animation("scene-leave", Animation::new(Duration::from_millis(scene::LEAVE)), |whole, t| {
-                whole.opacity(scene::leave((t * scene::LEAVE as f32) as u64, false))
-            })
+            .with_animation(
+                "scene-leave",
+                Animation::new(Duration::from_millis(scene::LEAVE)),
+                |whole, t| whole.opacity(scene::leave((t * scene::LEAVE as f32) as u64, false)),
+            )
             .into_any_element(),
         false => whole.into_any_element(),
     }
@@ -126,14 +151,31 @@ pub(super) fn draw(scene: &mut Scene, app: AppId, window: &mut Window, cx: &mut 
 fn bar(still: bool, cx: &Context<Root>) -> AnyElement {
     let colors = &cx.theme().colors;
     let at = move || relative(scene::bar(startup::since_start(), still));
-    let sweep = div().absolute().top_0().h_full().w(relative(scene::BAR)).bg(colors.fg).left(at());
+    let sweep = div()
+        .absolute()
+        .top_0()
+        .h_full()
+        .w(relative(scene::BAR))
+        .bg(colors.fg)
+        .left(at());
     let sweep = match still {
         true => sweep.into_any_element(),
         false => sweep
-            .with_animation("scene-bar", Animation::new(Duration::from_millis(scene::SWEEP)).repeat(), move |sweep, _| sweep.left(at()))
+            .with_animation(
+                "scene-bar",
+                Animation::new(Duration::from_millis(scene::SWEEP)).repeat(),
+                move |sweep, _| sweep.left(at()),
+            )
             .into_any_element(),
     };
-    div().relative().overflow_hidden().w(px(scene::TRACK)).h(px(scene::THICK)).bg(colors.border).child(sweep).into_any_element()
+    div()
+        .relative()
+        .overflow_hidden()
+        .w(px(scene::TRACK))
+        .h(px(scene::THICK))
+        .bg(colors.border)
+        .child(sweep)
+        .into_any_element()
 }
 
 /// Whether the window is cloaked now.
@@ -167,7 +209,14 @@ pub(crate) fn cloak(window: &Window, on: bool) {
     };
     let value: i32 = on.into();
     // SAFETY: a live window; a BOOL of this size.
-    let code = unsafe { DwmSetWindowAttribute(handle.hwnd.get() as _, DWMWA_CLOAK as u32, (&raw const value).cast(), 4) };
+    let code = unsafe {
+        DwmSetWindowAttribute(
+            handle.hwnd.get() as _,
+            DWMWA_CLOAK as u32,
+            (&raw const value).cast(),
+            4,
+        )
+    };
     match code {
         0 => {
             CLOAKED.store(on, Ordering::Relaxed);

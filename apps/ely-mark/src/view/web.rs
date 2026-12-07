@@ -54,7 +54,8 @@ impl MarkView {
         self.web.scan = Some(cx.spawn(async move |view, cx| {
             cx.background_executor().timer(SETTLE).await;
             let urls = cx.background_spawn(async move { addresses(&text) }).await;
-            view.update(cx, |view, cx| view.fetch_web(urls, false, cx)).ok();
+            view.update(cx, |view, cx| view.fetch_web(urls, false, cx))
+                .ok();
         }));
     }
 
@@ -63,7 +64,8 @@ impl MarkView {
         let text = self.document.read(cx).text(cx);
         self.web.scan = Some(cx.spawn(async move |view, cx| {
             let urls = cx.background_spawn(async move { addresses(&text) }).await;
-            view.update(cx, |view, cx| view.fetch_web(urls, again, cx)).ok();
+            view.update(cx, |view, cx| view.fetch_web(urls, again, cx))
+                .ok();
         }));
     }
 
@@ -97,8 +99,13 @@ impl MarkView {
             .map(|urls| cx.background_spawn(async move { fetch_each(&urls) }))
             .collect();
         cx.spawn(async move |view, cx| {
-            let fetched = futures::future::join_all(fetchers).await.into_iter().flatten().collect();
-            view.update(cx, |view, cx| view.web_fetched(fetched, cx)).ok();
+            let fetched = futures::future::join_all(fetchers)
+                .await
+                .into_iter()
+                .flatten()
+                .collect();
+            view.update(cx, |view, cx| view.web_fetched(fetched, cx))
+                .ok();
         })
         .detach();
     }
@@ -157,7 +164,12 @@ pub(super) fn is_web(url: &str) -> bool {
 
 /// Blocking fetches in turn; never logs addresses.
 fn fetch_each(urls: &[String]) -> Fetched {
-    let fetched = urls.iter().map(|url| (url.clone(), fetch::picture(url).map_err(|err| err.to_string())));
+    let fetched = urls.iter().map(|url| {
+        (
+            url.clone(),
+            fetch::picture(url).map_err(|err| err.to_string()),
+        )
+    });
     fetched.collect()
 }
 
@@ -167,7 +179,8 @@ fn picture(kind: &str, bytes: Vec<u8>) -> Result<HeldPicture, String> {
         "image/jpg" | "image/pjpeg" => "image/jpeg",
         other => other,
     };
-    let format = ImageFormat::from_mime_type(kind).ok_or_else(|| format!("{kind:?} is not drawn"))?;
+    let format =
+        ImageFormat::from_mime_type(kind).ok_or_else(|| format!("{kind:?} is not drawn"))?;
     // SVG may load files; a web one is not drawn.
     if format == ImageFormat::Svg {
         return Err("SVG from the web is not drawn".into());

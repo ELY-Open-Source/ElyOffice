@@ -4,8 +4,8 @@ use ely_gpui_component::Assets;
 use ely_gpui_component::theme::ActiveTheme;
 use ely_platform::{AppId, env, graphics, instance::Start, logging, startup};
 use gpui::{
-    AnyWindowHandle, App, Bounds, Entity, Render, TitlebarOptions, Window, WindowBounds, WindowDecorations,
-    WindowOptions, px, size,
+    AnyWindowHandle, App, Bounds, Entity, Render, TitlebarOptions, Window, WindowBounds,
+    WindowDecorations, WindowOptions, px, size,
 };
 
 use crate::theme;
@@ -34,7 +34,9 @@ pub fn run<V: Render>(
     });
     let set_aside = more.is_none() && crate::opening::one_window(&mut launch);
     // Before any lock is taken in the old folder.
-    let (moved, admitted) = ely_platform::folder::at_start().unwrap_or_else(|error| startup::fail(app, &format!("the data folder is not ready: {error}")));
+    let (moved, admitted) = ely_platform::folder::at_start().unwrap_or_else(|error| {
+        startup::fail(app, &format!("the data folder is not ready: {error}"))
+    });
     // Before the log: a second copy must not trim it.
     let door = match ely_platform::instance::hold(app, &launch) {
         Ok(Start::First(door)) => door,
@@ -48,7 +50,11 @@ pub fn run<V: Render>(
     }
     moved.log();
     if set_aside {
-        log::info!("run: {} opens one window; {} is set aside", app.name(), crate::opening::NEW_WINDOW);
+        log::info!(
+            "run: {} opens one window; {} is set aside",
+            app.name(),
+            crate::opening::NEW_WINDOW
+        );
     }
     startup::launched();
     // Paged apps draw files late; the scene waits for them.
@@ -64,7 +70,13 @@ pub fn run<V: Render>(
     let smoke = Smoke::from_env();
     #[allow(clippy::disallowed_methods)] // the one start
     let application = gpui_platform::application().with_assets(Assets);
-    let handed = crate::opening::listen(app, &application, launch.files, door).unwrap_or_else(|error| startup::fail(app, &format!("the door for other copies did not open: {error}")));
+    let handed =
+        crate::opening::listen(app, &application, launch.files, door).unwrap_or_else(|error| {
+            startup::fail(
+                app,
+                &format!("the door for other copies did not open: {error}"),
+            )
+        });
     // The Dock icon brings back a window the tray kept.
     application.on_reopen(|cx| {
         crate::tray::show_main(cx);
@@ -103,7 +115,10 @@ impl Smoke {
 fn open<V: Render>(
     app: AppId,
     smoke: Smoke,
-    (root, more): (impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static, Option<crate::windows::More>),
+    (root, more): (
+        impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
+        Option<crate::windows::More>,
+    ),
     hands: crate::opening::Hands,
     cx: &mut App,
 ) {
@@ -115,7 +130,12 @@ fn open<V: Render>(
     crate::settings::install(app, cx);
     // Clears asked for last time; nothing opens what stays.
     if let Err(error) = ely_platform::storage::clear_marked(app) {
-        startup::fail(app, &format!("the data you asked to clear could not be deleted, so it is not opened; the next start tries again: {error}"));
+        startup::fail(
+            app,
+            &format!(
+                "the data you asked to clear could not be deleted, so it is not opened; the next start tries again: {error}"
+            ),
+        );
     }
     theme::install(cx);
     crate::i18n::install(cx);
@@ -204,7 +224,8 @@ pub(crate) fn main_window<V: Render>(
 /// The launcher's longest stay; then the window shows the scene.
 #[cfg(windows)]
 fn longest(window: &mut Window, cx: &mut App) {
-    let wait = Duration::from_millis(ely_start::scene::LONGEST.saturating_sub(startup::since_start()));
+    let wait =
+        Duration::from_millis(ely_start::scene::LONGEST.saturating_sub(startup::since_start()));
     window
         .spawn(cx, async move |cx| {
             cx.background_executor().timer(wait).await;

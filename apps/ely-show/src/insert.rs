@@ -35,7 +35,8 @@ actions!(
 /// Insert and View; View checks what is on.
 pub fn menus((grid, guides, remarks): (bool, bool, bool), cx: &App) -> [Menu; 2] {
     let label = |key: &str| Deck::text(cx, key, &[]);
-    let media = ely_platform::media::BUILT.then(|| MenuItem::action(label("show.insert.media"), InsertMedia));
+    let media = ely_platform::media::BUILT
+        .then(|| MenuItem::action(label("show.insert.media"), InsertMedia));
     let insert = [
         MenuItem::action(label("show.insert.text"), InsertTextBox),
         MenuItem::separator(),
@@ -87,7 +88,11 @@ macro_rules! run {
 }
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(secondary!("k"), InsertLink, Some(commands::CONTEXT))]);
+    cx.bind_keys([KeyBinding::new(
+        secondary!("k"),
+        InsertLink,
+        Some(commands::CONTEXT),
+    )]);
 }
 
 pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
@@ -117,9 +122,7 @@ pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
         .on_action(cx.listener(|deck, _: &InsertTable, _, cx| deck.ask_table(cx)))
         .on_action(cx.listener(|deck, _: &InsertChart, _, cx| deck.ask_chart(cx)))
         .on_action(cx.listener(|deck, _: &InsertLink, _, cx| deck.ask_link(cx)))
-        .on_action(
-            cx.listener(|deck, _: &InsertRemark, _, cx| deck.ask_remark(None, cx)),
-        )
+        .on_action(cx.listener(|deck, _: &InsertRemark, _, cx| deck.ask_remark(None, cx)))
         .on_action(cx.listener(|deck, _: &SlideMaster, _, cx| deck.toggle_masters(cx)))
         .on_action(cx.listener(|deck, _: &ShowRemarks, _, cx| deck.toggle_remarks(cx)))
         .on_action(cx.listener(|deck, _: &AddHorizontalGuide, _, cx| deck.add_guide(false, cx)))
@@ -174,7 +177,10 @@ impl Deck {
             let values: Vec<&str> = values.iter().map(String::as_str).collect();
             worker.run(doc, command, &values)
         };
-        let then = move |deck: &mut Self, done: std::io::Result<()>, _: &mut gpui::Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self,
+                         done: std::io::Result<()>,
+                         _: &mut gpui::Window,
+                         cx: &mut Context<Self>| {
             if let Err(error) = done {
                 deck.engine_failed(&error.to_string(), cx);
             }

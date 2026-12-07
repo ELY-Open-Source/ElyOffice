@@ -400,8 +400,13 @@ fn a_read_that_lands_late_leaves_the_users_dialog_open() {
     let (tree, cx) = window(&mut cx, dir.path());
     // The window's toasts live on its root.
     let shell = cx.update(|window, app| {
-        let shell =
-            ely_ui::tool_root(ely_platform::AppId::Tree, tree.clone().into(), Vec::new(), window, app);
+        let shell = ely_ui::tool_root(
+            ely_platform::AppId::Tree,
+            tree.clone().into(),
+            Vec::new(),
+            window,
+            app,
+        );
         tree.update(app, |tree, _| tree.root = shell.downgrade());
         shell
     });
@@ -431,5 +436,10 @@ fn a_read_that_lands_late_leaves_the_users_dialog_open() {
     let want = format!("{title}: {said}");
     let toasts = cx.update(|_, app| shell.read(app).toasts(app));
     let danger = Some(ely_gpui_component::primitives::Severity::Danger);
-    assert!(toasts.iter().any(|(text, severity)| *text == want && *severity == danger), "{toasts:?}");
+    assert!(
+        toasts
+            .iter()
+            .any(|(text, severity)| *text == want && *severity == danger),
+        "{toasts:?}"
+    );
 }

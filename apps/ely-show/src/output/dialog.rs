@@ -36,16 +36,24 @@ pub fn output_dialog(
     };
     let kinds: &[(Kind, &str)] = match output.print {
         true => &[(Kind::Slides, "slides"), (Kind::Handouts, "handouts")],
-        false => &[(Kind::Slides, "pdf"), (Kind::Pictures, "pictures"), (Kind::Handouts, "handouts")],
+        false => &[
+            (Kind::Slides, "pdf"),
+            (Kind::Pictures, "pictures"),
+            (Kind::Handouts, "handouts"),
+        ],
     };
-    let now = kinds.iter().find(|(kind, _)| *kind == output.kind).map_or("pdf", |(_, id)| id);
+    let now = kinds
+        .iter()
+        .find(|(kind, _)| *kind == output.kind)
+        .map_or("pdf", |(_, id)| id);
     let kind = {
         let (this, kinds) = (this.clone(), kinds.to_vec());
         kinds
             .iter()
-            .fold(SegmentedControl::new("show-output-kind", now), |control, (_, id)| {
-                control.segment(*id, text(&format!("show.output.{id}")), None)
-            })
+            .fold(
+                SegmentedControl::new("show-output-kind", now),
+                |control, (_, id)| control.segment(*id, text(&format!("show.output.{id}")), None),
+            )
             .size(ControlSize::Sm)
             .on_change(move |value, _, cx| {
                 if let Some((kind, _)) = kinds.iter().find(|(_, id)| *id == value.as_ref()) {
@@ -93,7 +101,11 @@ pub fn output_dialog(
         };
         let (typed, committed) = (this.clone(), this.clone());
         NumberInput::new(id, f64::from(value))
-            .label(text(if first { "show.output.from" } else { "show.output.to" }))
+            .label(text(if first {
+                "show.output.from"
+            } else {
+                "show.output.to"
+            }))
             .range(1.0, f64::from(last))
             .size(ControlSize::Sm)
             .on_change(move |value, _, cx| set(&typed, value, cx))
@@ -104,8 +116,18 @@ pub fn output_dialog(
             div()
                 .flex()
                 .gap_2()
-                .child(div().w_full().max_w_24().child(bound("show-output-from", from, true)))
-                .child(div().w_full().max_w_24().child(bound("show-output-to", to, false))),
+                .child(
+                    div()
+                        .w_full()
+                        .max_w_24()
+                        .child(bound("show-output-from", from, true)),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .max_w_24()
+                        .child(bound("show-output-to", to, false)),
+                ),
         ),
         _ => None,
     };
@@ -122,7 +144,15 @@ pub fn output_dialog(
     });
     let mut rows = DescriptionList::new()
         .item(text("show.output.what"), kind)
-        .item(text("show.output.which"), div().flex().flex_col().gap_2().child(range).children(bounds));
+        .item(
+            text("show.output.which"),
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(range)
+                .children(bounds),
+        );
     if let Some(per) = per {
         rows = rows.item(text("show.output.per"), per);
     }

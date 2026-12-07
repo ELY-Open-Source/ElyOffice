@@ -24,13 +24,22 @@ pub fn write(task: Task<()>) -> Write {
 
 /// A quit through `quit` first awaits what `pending` gives.
 pub fn hold(pending: impl Fn() -> Option<Write> + 'static, cx: &mut App) {
-    cx.default_global::<Drains>().pending.push(Box::new(pending));
+    cx.default_global::<Drains>()
+        .pending
+        .push(Box::new(pending));
 }
 
 /// The writes not yet ended.
 fn unfinished(cx: &App) -> Vec<Write> {
-    let Some(drains) = cx.try_global::<Drains>() else { return Vec::new() };
-    drains.pending.iter().filter_map(|pending| pending()).filter(|write| write.peek().is_none()).collect()
+    let Some(drains) = cx.try_global::<Drains>() else {
+        return Vec::new();
+    };
+    drains
+        .pending
+        .iter()
+        .filter_map(|pending| pending())
+        .filter(|write| write.peek().is_none())
+        .collect()
 }
 
 /// Quits once every held write has ended, later ones too.
