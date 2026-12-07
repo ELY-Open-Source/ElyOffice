@@ -2376,7 +2376,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
-扫描 2026-12-07T17:17Z（T 改为此刻）：无新议题、新 PR 与新回复（#208 头 43115688 已在 R28.27 由我们接手修；#182 头仍 e38da84d）；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd（其 PR 29 在审，R28.29）；main 头 31b17414 的 `pr` 与 CodeQL 皆 success。用户 2026-12-07 定：writer 换为 acp（Antigravity）、gemini-4-neon、medium，旧的 grok writer 已归档；扫描提示词里的旧配置不照建。新立 R28.36。
+扫描 2026-12-07T17:17Z：无新议题、新 PR 与新回复（#208 头 43115688 已在 R28.27 由我们接手修；#182 头仍 e38da84d）；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd（其 PR 29 在审，R28.29）；main 头 31b17414 的 `pr` 与 CodeQL 皆 success。用户 2026-12-07 定：writer 换为 acp（Antigravity）、gemini-4-neon、medium，旧的 grok writer 已归档；扫描提示词里的旧配置不照建。新立 R28.36。
+扫描 2026-12-07T21:17Z（T 改为此刻）：无新议题、PR、回复；main 头 9baa0c99 的 `pr` 与 CodeQL 在跑，前一个 07284797 皆 success；crates.io 的 gpui-pre 0.3.16（R28.37 在做）；组件库 main 仍 a1de65bd，其 PR 29 头 4683da64 开着（R28.29）；ely-gpui-pre 0.3.16 头 95b1ddd3
 
 扫描 2026-12-07T13:17Z：#208 作者推了新头 e73a5812（称已照审查意见改并合入 main），送 reviewer 第 2 轮（R28.27）；gpui-kit 0.13.0 已发（11:15Z），叫 dev-3 在组件库 PR 29 上跟 pin、重跑门（R28.29）；无新议题与新回复，#182 头仍 e38da84d；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd；main 头 f0a4607e 的 `pr` 与 CodeQL 皆 success（09:17Z 之后 deny 因 serde_json 的新公告红过三个提交，R28.33 已修）。
 
