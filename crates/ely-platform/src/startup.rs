@@ -162,10 +162,28 @@ pub fn awaiting() -> bool {
     AWAITED.load(Ordering::Relaxed)
 }
 
+/// Told once, why the awaited document showed.
+type Shown = Box<dyn FnOnce(&str) + Send>;
+static WHEN_SHOWN: std::sync::Mutex<Option<Shown>> = std::sync::Mutex::new(None);
+
+/// `then` hears why the awaited document showed.
+pub fn when_document_shown(then: impl FnOnce(&str) + Send + 'static) {
+    *WHEN_SHOWN
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Box::new(then));
+}
+
 /// The document drew, failed or asked; the scene ends.
 pub fn document_shown(why: &str) {
     if AWAITED.swap(false, Ordering::Relaxed) {
         log::info!("startup: the scene ends, {why}");
+        let then = WHEN_SHOWN
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(then) = then {
+            then(why);
+        }
     }
 }
 

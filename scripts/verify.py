@@ -6,6 +6,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import tomllib
 from pathlib import Path
 
@@ -30,15 +32,23 @@ def formatted() -> bool:
     return subprocess.run([shutil.which("cargo"), "fmt", "--check"], cwd=root).returncode == 0
 
 
+def cargo_env(env: dict[str, str]) -> dict[str, str]:
+    """The environment with `env`; the caller's jobs and sharing win."""
+    env = dict(os.environ, **env)
+    # Unset jobs: at most 19, not every core.
+    env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
+    # huacnlee/cargo: worktrees building one crate collide.
+    env.setdefault("CARGO_SHARE_WORKSPACE_UNITS", "0")
+    return env
+
+
 def cargo_ran(step: str, args: list[str], **env: str) -> bool:
     """Cargo with `args`; a missing cargo fails the step."""
     cargo = shutil.which("cargo")
     if cargo is None:
         print(f"verify: {step} needs cargo on PATH")
         return False
-    env = dict(os.environ, **env)
-    # Unset jobs: at most 19, not every core.
-    env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
+    env = cargo_env(env)
     if args[0] != "test":
         return subprocess.run([cargo, *args], cwd=root, env=env).returncode == 0
     totals = {"passed": 0, "failed": 0, "ignored": 0}
@@ -88,8 +98,7 @@ def executables(version: str, package: str, env: dict[str, str]) -> dict[str, st
     if cargo is None:
         print("verify: test needs cargo on PATH")
         return None
-    env = dict(os.environ, **env)
-    env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
+    env = cargo_env(env)
     command = [cargo, "build", "--bins", "-p", f"{package}@{version}", "--message-format=json-render-diagnostics"]
     run = subprocess.run(command, cwd=root, env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if run.returncode != 0:
@@ -158,6 +167,50 @@ def tested() -> bool:
     return cargo_ran("test", ["test", "--workspace", "--no-fail-fast", *[arg for name in excluded for arg in ("--exclude", name)]], **env)
 
 
+SAMPLE = "tests/fixtures/pdf/sizes.pdf"
+DEADLINE = 120
+
+
+def ran() -> bool:
+    """ElyPDF opens a sample, draws its first page, then quits."""
+    try:
+        version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError) as error:
+        print(f"verify: run cannot read Cargo.toml: {type(error).__name__}: {error}")
+        return False
+    built = executables(version, "ely-pdf", {})
+    if built is None or "ely-pdf" not in built:
+        print("verify: run: ely-pdf did not build; see cargo above")
+        return False
+    with tempfile.TemporaryDirectory(prefix="ely-verify-") as temp:
+        sample = Path(temp) / Path(SAMPLE).name
+        shutil.copyfile(root / SAMPLE, sample)
+        # Its own data folder: its own lock, door and log.
+        data = Path(temp) / "data"
+        env = dict(os.environ, ELY_DATA_ROOT=str(data), ELY_SMOKE="document", ELY_LOCALE="en", ELY_NO_DIALOG="1")
+        began = time.monotonic()
+        try:
+            run = subprocess.run([built["ely-pdf"], str(sample)], cwd=temp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=DEADLINE)
+        except subprocess.TimeoutExpired:
+            print(f"verify: run: ElyPDF did not draw {SAMPLE} and quit within {DEADLINE} s")
+            return False
+        took = round((time.monotonic() - began) * 1000)
+        log = data / "ely-pdf/ely.log"
+        logged = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        checks = {
+            "quit with 0": run.returncode == 0,
+            f"opened {sample.name}": f"ely-pdf: opened {sample.name} " in logged,
+            "drew its first tile": "pdf: first tile drawn" in logged,
+            "quit after that frame": "document ElyPDF: the first tile drew" in run.stdout.splitlines(),
+        }
+        if all(checks.values()):
+            print(f"verify: run: ElyPDF opened {SAMPLE}, drew its first page and quit in {took} ms")
+            return True
+        print(f"verify: run: ElyPDF failed: {', '.join(name for name, held in checks.items() if not held)} (exit {run.returncode})")
+        print(run.stdout[-2000:], run.stderr[-2000:], *logged.splitlines()[-20:], sep="\n")
+        return False
+
+
 def site_tested() -> bool:
     """The site's unit tests, as pr.yml runs them."""
     pnpm = shutil.which("pnpm")
@@ -179,7 +232,7 @@ def perf_tested() -> bool:
 def main() -> None:
     """Every step; exits 1 if any failed."""
     failed = []
-    steps = (("format", formatted), ("clippy", linted), ("build", built), ("test", tested), ("site", site_tested), ("perf", perf_tested))
+    steps = (("format", formatted), ("clippy", linted), ("build", built), ("test", tested), ("run", ran), ("site", site_tested), ("perf", perf_tested))
     for name, step in steps:
         print(f"verify: {name}", flush=True)
         if not step():
