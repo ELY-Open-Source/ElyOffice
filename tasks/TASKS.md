@@ -2518,6 +2518,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进度：Mac arm64（kernel-id e9d8a8b0）与 Linux（kernel-id fe3fa68e，`shown_part` 3 次各 14 过）已重建；Mac 上 `shown_part` 有一条测试不稳，见 R28.23
   - 进度：Mac x86_64 已重建（kernel-id 2c4df947）；本机在建。dev-5 指出 Windows 发布作业跑在发布机 `elysia-windows`（端口 7884，用户 raidenmei，昨天的发布日志为 221 个补丁），不是本机；已加进本条
   - 进度：本机已重建（kernel-id 94244a49，`shown_part` 3 次各 14 过）；发布机 7884 可连，构建已起。登记：本机这次增量构建 make 实为 -j32（约 11 分钟），并行数取自 `PARALLELISM` 而不是 OMP_NUM_THREADS，以后在本机建内核设 `PARALLELISM=19`
+  - dev-5 总回报：五棵共享引擎树都带 0229 重建，`--check` 皆 “holds all 222 patches”。kernel-id：Mac arm64 e9d8a8b0、Mac x86_64 2c4df947、Linux fe3fa68e、Windows 发布机 c9e61a28、本机 94244a49。`shown_part`：Linux、发布机、本机各 3 次全过（14 项）；Mac 两种架构上只有 R28.23 那条测试偶发败（arm64 6 次败 3，x86_64 3 次败 1）。不入库的工作，无受审哈希
+  - 待办：R28.23 合入后在 Mac 两种架构上重跑 `shown_part` 全过再勾；其后通知 dev-5 删各机的 `~/ely-dev5`
 - [>] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
