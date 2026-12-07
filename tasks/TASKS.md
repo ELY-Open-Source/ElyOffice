@@ -2586,6 +2586,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：新回归（不给选项直接加载 csv）在补丁前挂住或超时、补丁后得到加载错误；各机 `apply-lo-patches.sh --check` 带全序列
   - 依赖：R28.26。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的测试、`docs/compatibility.md`
   - 2026-12-07 派发：dev-2
+  - dev-2 交 222aeeb6（本机共享引擎已带 0230 增量重建，kernel-id a26fe6a6；旧内核上 Writer “Text (encoded)” 不带选项已即刻报错，该测试与探针不做）。第 1 轮 FAIL：待修 1（回归里第二次加载无期限），发回。dev-2 的 9909ac66 提交早于 verify 结果，不送审；verify 败于注释字数（含补丁里一行 C++ 注释）与一次 BuildId 偶发。lead 定：只改引擎源码树里那行注释使之与补丁一致，不重建。登记缺口：Writer 的 `SwXFilterOptions::execute` 带选项时仍弹框
+- [ ] R28.32 带内核的测试偶发 `version BuildId is development`（内核启动时没从 `version.ini` 读到 buildid，盘上的值是对的）：R28.14 两次、R28.30 一次，同类已过两次，会随机打红 verify 与发布的门。查出根因并修（不加重试、不放宽握手），写出能复现的失败测试
+  - 完成标准：复现用的测试修前失败、修后连跑 20 次皆过；带引擎 verify 退出码 0
+  - 依赖：R28.30（可能动 `patches/libreoffice/` 与 `docs/compatibility.md`）。文件：`crates/ely-lok/src/handshake.rs`、`crates/ely-lok/` 的 worker 启动、`patches/libreoffice/`（若根因在 0062）
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
