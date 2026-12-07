@@ -2426,6 +2426,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 进度（09a1e9e6，合入 main 后 430428b6）：Mac 上复现，根因是删掉显示中的页后页视图即刻置空而切页只是排队，其间到达的读值解引用空页视图；新测试与补丁 0229 已提交，Mac 上内核重建中，未验证
   - 发布前各发布机的共享引擎须带 0229 重建
   - dev-5 回报 430428b6：Mac arm64 自建内核（kernel-id 74e8e90a）上原测试与新测试各连跑 20 次全过，原测试 4 路并行各 25 次全过；送审第 1 轮。Windows、Linux 的内核未带 0229 重建
+  - 第 1 轮 FAIL：待修 1（同步切页扩大到所有 Impress 读值，只遍历模型的读值也会切页并发 SET_PART，无回归覆盖），发回
 - [x] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
   - 2026-12-07 派发：dev-4 rjlf0hefnkegj96delxvia83，分支 cindy/swift-goldberg
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
@@ -2450,9 +2451,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 65115761，第 2 轮 FAIL：阻断 1（上界按记录的最后更新时刻定，迟到的补扫会漏 12:00 前的 PR 更新或纳入 12:00 后的提交）。lead 判根因：两轮同一处，应按每件事自己的发生时刻定上界，定不出 12:00 时 head 的 PR 记待办留给下一节；发回，第 3 轮为末轮
   - dev-1 交 cd63189b，第 3 轮 FAIL，阻断 1：定不出截止时 head 的 PR 记成 90 下的待办，而 90 有未办待办不得勾、90 与 91 勾后才建下一节，成了死循环（这一处是 lead 第 2 轮后给的做法，错在 lead）。三轮已满，记 `[!]`，末提交存为分支 failed/R28.10，未合入
   - 处置（不问用户，取推荐项）：照规则依赖它的 R28.11–R28.17 与 R28.90 应记 `[~]`，那样本周不发版、verify 也补不全，与目标相抵。改为另立 R28.21 重做（设计先定：延期的 PR 记在本节的“延期到下一节”清单，不在 90 下，建新节时逐条转入），R28.11 与 R28.90 的依赖改指 R28.21。这等于给同一件事第四次送审，超出“至多三轮”，用户可否决
-- [ ] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
+- [>] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
   - 完成标准：verify 退出码 0 且输出列出格式一步；改乱一处缩进时 verify 非 0
   - 依赖：R28.21。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
+  - 2026-12-07 派发：dev-1；格式差异若落在在途条目（R28.20、R28.6）的文件上，先回报再提交
 - [ ] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
@@ -2487,12 +2489,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：回报附两个新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-files@0.1 crash` 与 `cargo test -p ely-mail-engine mbox` 通过；verify 退出码 0
   - 依赖：R28.7。文件：`crates/ely-files/src/crash.rs`、`crates/ely-mail-engine/src/store/mbox.rs`
   - 2026-12-07 派发：dev-4
-- [>] R28.21 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改）：以分支 failed/R28.10 的 cd63189b 为底（其 32–38、42 行与 43 行按事件时刻定截止的写法已过审），只补第 3 轮的阻断：定不出截止时 head 的 PR 不记在 90 下，记进本节的“延期到下一节”清单（PR 编号、当前 head、原因），该清单不挡 90；建新节的一步把清单逐条转成新节的条目（不靠 `since=T` 的补扫）
+  - dev-4 证实两处在 Windows 上都败（os error 5），`persist_noclobber` 不受影响不改。lead 定：`ely-platform` 公开 R28.7 的建私有文件函数供设置与 `crash.rs` 用；邮件引擎不为此依赖 `ely-platform`，在 `mbox.rs` 留一份本地的（文件范围加 `crates/ely-platform/src/`）
+- [x] R28.21 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改）：以分支 failed/R28.10 的 cd63189b 为底（其 32–38、42 行与 43 行按事件时刻定截止的写法已过审），只补第 3 轮的阻断：定不出截止时 head 的 PR 不记在 90 下，记进本节的“延期到下一节”清单（PR 编号、当前 head、原因），该清单不挡 90；建新节的一步把清单逐条转成新节的条目（不靠 `since=T` 的补扫）
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 为 1（32 行，现行规则的“没有 advisor”与沿革）；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出；`grep -n '延期到下一节' docs/standing.md` 在冻结补扫与建新节两处都有
   - 依赖：无（R28.10 已 `[!]`）。文件：`docs/standing.md`、`docs/agent-text.md`
   - 2026-12-07 派发：dev-3
   - dev-3 回报 8a3d0bc0，送审第 1 轮
   - 第 1 轮 FAIL：待修 1（延期的 PR 已有未完条目时会在下一节排两次，应并入已有条目），发回
+  - dev-3 交 86bb138f，送审第 2 轮
+  - 第 2 轮 PASS（86bb138f），已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（b63a5f79）为 success
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
