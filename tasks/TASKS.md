@@ -1,5 +1,10 @@
 # Tasks
 
+目标（R28，用户 2026-12-06 定）：全自动合并新 PR、解决新议题，每条回复并关闭；每 4 小时扫描议题、PR、用户与报告者的回复、gpui-pre 与组件库版本；main 的 CI 全绿；纽约时间周五 12:00 冻结，修完即发当前版本加 1。当前节是文件末尾的 `## R28`，续跑以它为准。
+- 基线（2026-12-07T02:00Z）：开着的议题 14 个（未答复的新议题 3 个：#204、#205、#206），开着的 PR 1 个（#182，等作者）；main 9ca1cee6 的 pr 与 CodeQL 皆绿；`gpui-pre` 0.3.15 即 crates.io 最新，组件库 pin a1de65b 即其 main；verify 命令未定；最新发布 v0.1.20
+- 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
+- 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
+
 上次扫描：2026-12-06T21:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
@@ -2354,3 +2359,76 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 2026-12-05 16:30Z：两条自动化已不在（`schedule_list` 无），重建并绑定新主会话：扫描 `a68ff570`（`17 */4 * * *`，静默空转）、冻结与发布 `7d795834`（`0 12 * * 5`）；提示词写明 R27 冻结中、0.1.19 修完即发；standing 的 ID 同改。同时重建三个 Worker（新 team）
 - [x] T35 单文件上限改为 1000 行（用户 2026-12-05 定）：`agents.md` 规则 5、`scripts/check.sh`、`tests/scripts/check-rules.sh`（边界 1000 过、1001 败）、`docs/agent-text.md`、`scripts/review.sh` 的审查提示、`scripts/README.md` 同改（第 1 轮漏后两处），decisions 记一条；`check-rules.sh` 与 `check.sh` 过；第 2 轮过审
 - [x] T36 清理闲置 worktree（2026-12-05）：`git worktree list` 只有主检出，`prune` 无可删；删已并入 main 的本地分支 45 个；未并入的 `r15-43-backup`、`worktree-wf_2ce1fd96-8be-5` 留着（删即丢提交）；`.work` 下 2026-12-01 前的 674 个审查副本与草稿删去，留 `ablation`、`Ely-GPUI-Components` 与 12 月的；`.work/desktop-lane/soak-tmp`（本机，未入库） 属他人、拒删，须管理员 `takeown`；`.work/worktree-leftovers-20261204`（本机，未入库） 是旧线未入库改动的备份，留；第 1 轮过审
+
+## R28 定时扫描与每周发布（用户 2026-12-06 定新流程：lead 只拆分、派发、合并、记录；dev-1 至 dev-5 各在自己的 worktree 做，reviewer 按 `REVIEW.md` 审至多三轮，只合并审过的哈希，合入后跑 verify；文案由 writer 写）
+
+冻结时刻：2026-12-11 周五 12:00 纽约（未冻结）
+
+协作（Cindy，2026-12-07 起）：Orca 团队 dwmre7cnttwa0jbboqqp8bf1，机器 Windows（RaidenMei，即 7888）；另测 Mac（6632）、Omarchy（6689）。Worker 的 id 记在各自首次派发的条目下。
+
+Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
+- `agents.md`：用户给的“门禁”“规则”“自进化”三节接在末尾；原“规则”10 条并入新“规则”：与新条重复的删（出错暴露、修根因、不过度设计、1000 行与无未使用代码归“门禁”）；注释取更严的原条（一行、十字以内，去掉“文档注释除外”）；日志不含正文等、不用默认值遮挡、无 v1/v2 与过期代码并进新第 2、3 条；组件库优先、无大框套小框、未验证不写成已完成列为第 10–12 条；动效一条移到“常设决定”；“审查”一条改为新流程（无 advisor）。`docs/agent-text.md` 的逐行归类表随行号同改
+- `CLAUDE.md` 改为 `@AGENTS.md`（git 里的文件名仍是 `agents.md`，Windows、macOS 不分大小写可读；改名见 R28.2）；`.worktreeinclude` 新建（暂无条目）；`.gitattributes` 已有 `* text=auto eol=lf`；`.gitignore` 加 `/.cindy-worktrees/`；`REVIEW.md` 入库
+- 取推荐项：进度文件沿用 `tasks/TASKS.md`（目标与 R27 相同，不改名、不搬到根目录）；前一会话未提交的 R27.91 记录原样提交（834c5bda）
+- 只有用户能给的：AUR 的推送密钥（R28.4 若本机没有）；其余（三台机器的 SSH、gh）已有
+
+扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
+
+- [ ] R28.1 verify 最小版（门禁）：一条跨三端的命令串起仓库已有、现在就能过的检查（check.sh 的各项、records.py、不建引擎的那部分），不用 shell 写，不扫 `.cindy-worktrees/`，可在多个 worktree 同时跑；命令写进 `agents.md`“门禁”
+  - 完成标准：门禁所写的命令在 main 检出与一个 `.cindy-worktrees/` 下的 worktree 里退出码都是 0；`git grep -c '第一条任务确定后写在这里' agents.md` 无输出
+  - 依赖：无。文件：`scripts/verify.py`（新）、`agents.md`、`docs/agent-text.md`、`scripts/README.md`、`.worktreeinclude`
+- [ ] R28.2 `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现行文档里的引用同改；记录类文件里的旧名照 `records.py` 的办法处理
+  - 完成标准：`git ls-files AGENTS.md` 有输出、`git ls-files agents.md` 在区分大小写的检出（Omarchy）上无输出；verify 与 `python3 tests/scripts/records.py` 退出码 0
+  - 依赖：R28.1。文件：`agents.md`、`scripts/check.sh`、`scripts/agent-text.py`、`scripts/review.sh`、`tests/scripts/` 下引用它的、`.gitattributes`、`docs/agent-text.md`、`scripts/README.md`、`tests/scripts/README.md`
+- [ ] R28.3 #204 ElyMail 在 Windows 点正文里的链接不开浏览器：先写会失败的测试，再修；修完由 writer 撰留言并关闭
+  - 完成标准：新测试在修复前失败、修复后 `cargo test -p ely-mail@0.1 <测试名>` 通过；`gh issue view 204 --json state` 为 CLOSED，留言带 `<!-- ely:R28.3:done -->`
+  - 依赖：R28.1（可先开工）。文件：`apps/ely-mail/src/` 下读信与链接处理、`crates/ely-platform`（若打开链接在此）
+- [ ] R28.4 #206 AUR 的 PKGBUILD 校验值与 0.1.20 的包不符，装不上：找出发布时为何没更新，改好并让它随发布自动对上；回复并关闭
+  - 完成标准：`tests/scripts/aur.sh` 通过且新增一项核对：PKGBUILD 的校验值等于 v0.1.20 发布资产的实际值；`gh issue view 206 --json state` 为 CLOSED，留言带 `<!-- ely:R28.4:done -->`
+  - 依赖：R28.1（可先开工）。文件：`packaging/` 下 AUR 的文件、`tests/scripts/aur.sh`、`scripts/` 下发布时写 AUR 的脚本
+- [ ] R28.5 #205 请求 ElyPDF 导出为 Word、PPT、Excel：取推荐项，PRD 未列、不在本期范围，writer 撰答复，记为功能提案后以“not planned”关闭（提案只记不做，见节末“提案”）
+  - 完成标准：`gh issue view 205 --json state,stateReason` 为 CLOSED、NOT_PLANNED，留言带 `<!-- ely:R28.5:done -->`
+  - 依赖：无。文件：`tasks/TASKS.md`
+- [ ] R28.6 Mac arm64 上 LOK worker 在删幻灯片后读值时崩（`lcl_SlideObjects`，补丁 0027，R27.90 带入）：在 Mac（6632）复现、定位根因并修，新补丁追加不改旧序号
+  - 完成标准：Mac arm64 上 `cargo test -p ely-lok a_batch_that_deletes_the_slide_numbers_nothing_after` 连跑 20 次全过，输出附在回报里
+  - 依赖：R28.1（可先开工）。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的该测试
+- [ ] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：让保存失败在测试里可见，定位并修根因
+  - 完成标准：Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过；保存失败时测试输出含其错误
+  - 依赖：R28.1（可先开工）。文件：`crates/ely-ui/src/settings/`
+- [ ] R28.8 R27.91 验收表（`docs/acceptance.md` 的“R27 定时扫描与每周发布（0.1.20）”，834c5bda）交 reviewer 对照 TASKS 核对（原定的顾问终审改由 reviewer），过了即勾 R27.91 与 T25
+  - 完成标准：`python3 tests/scripts/records.py` 退出码 0；reviewer 无“阻断”
+  - 依赖：无。文件：`docs/acceptance.md`、`tasks/TASKS.md`
+- [ ] R28.9 R27 的 `[!]` 余项（验收表计 63 条，T 列另 4 条）搬入本节：lead 逐条定“续做”（各成一条，带完成标准、依赖、文件）或“不续做”（写原因），排在新议题之后，一批至多 6 条
+  - 完成标准：验收表里每条 `[!]` 的编号都在本节出现一次（`grep -c` 核对）
+  - 依赖：R28.8。文件：`tasks/TASKS.md`
+- [ ] R28.10 `docs/standing.md` 的协作、执行者与审查各行改为新流程（dev 在 worktree、reviewer、无 advisor、verify），两条自动化的 ID 同改；`docs/agent-text.md` 的表同改
+  - 完成标准：verify 退出码 0（含 `agent-text.py --check`、`records.py`）；`grep -n 'a68ff570\|7d795834' docs/standing.md` 所指即 `schedule_list` 里现行的两条
+  - 依赖：R28.2。文件：`docs/standing.md`、`docs/agent-text.md`
+- [ ] R28.11 verify 加格式、lint 与类型检查（`cargo fmt --check`、工作区 clippy 告警即败；先核 main 上现在过不过，不过的先修）
+  - 完成标准：verify 退出码 0 且输出列出这三步；故意加一个未使用的函数时 verify 非 0
+  - 依赖：R28.10。文件：`scripts/verify.py`、`agents.md`
+- [ ] R28.12 verify 加构建与测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
+  - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
+  - 依赖：R28.11。文件：`scripts/verify.py`
+- [ ] R28.13 verify 加一次真实运行：每个应用 `ELY_SMOKE=1` 画一帧即退出，数据目录用临时目录，不写死端口
+  - 完成标准：verify 退出码 0 且输出列出八个应用各画一帧；两个 worktree 同时跑都过
+  - 依赖：R28.12。文件：`scripts/verify.py`
+- [ ] R28.14 verify 的机械规则不经 shell：`check.sh` 的各项（1000 行、注释、等待、横幅、行尾等）由 verify 直接调用现成工具或 Python 测试，无 bash 的 Windows 也过
+  - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
+  - 依赖：R28.13。文件：`scripts/verify.py`、`scripts/check.sh`、`tests/scripts/check-rules.sh`
+- [ ] R28.15 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify
+  - 完成标准：`gh run list --workflow pr --branch main --limit 1 --json conclusion` 为 success，且该次运行有三个系统的 verify 任务
+  - 依赖：R28.14。文件：`.github/workflows/pr.yml`
+- [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，已于 2026-12-03 答复，等作者；作者改了或回了，先交 reviewer，PASS 即合并、FAIL 即在 PR 上答复
+  - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED
+  - 依赖：作者。文件：见 PR
+- 等报告者（末条是本方留言，扫描时查其回复，回了即立条）：#195、#191、#187、#176、#175、#152、#146、#128、#127、#124、#83
+- [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md`；本节在它之前的各条都已 `[x]`、`[!]` 或 `[~]`
+  - 完成标准：`gh release view v0.1.21 --json isLatest,assets` 为最新且四端资产齐
+  - 依赖：本节其余各条。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/0.1.21.md`、`docs/releases/0.1.21.md`
+- [ ] R28.91 0.1.21 验收表与整体审查
+  - 完成标准：`docs/acceptance.md` 有本节的表；`python3 tests/scripts/records.py` 退出码 0
+  - 依赖：R28.90。文件：`docs/acceptance.md`
+
+提案（只记不做，待用户定）：
+- #205：ElyPDF 导出为 Word、PPT、Excel
