@@ -2582,6 +2582,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：组件库仓库（克隆放在 dev 的 worktree 的 `.work/` 下，不动本机并列的那份检出）
   - 2026-12-07 派发：dev-3
   - dev-3 回报：组件库 PR 29（draft，分支 gpui-0.3.16，头 5eb17081）；8 个开窗函数改返回 Task；本地 `cargo test --workspace --all-features` 3356 过。CI：gate 三端败于 Kit 兼容步（gpui-kit 至 0.12.0 仍钉 ≤0.3.15）；pixels（ubuntu）4 张 VideoPlayer 框 1 像素边超阈；deny 的公告与库的 main 相同（heapless、url、cookie、pin-project-lite，另记）。lead 定：等 Kit 发 0.3.16 版（每次扫描查），不改 Kit 步；像素差先求证确由 taffy 0.16 取整而来再接受。待办：Kit 发版后重跑门、跟 pin、送 reviewer
+  - 像素差已求证：非 taffy（两版布局边界逐值相同），因在 0.3.16 的图像采样（超 512 px 的图用独占纹理；D3D11 采样由 WRAP 改 CLAMP），只动图像边 1 像素线；把两项改回即与基线零差。接受提交 e8a7ae12（PR 头），三端 pixels、api、semver、msrv、bench、site 皆过；gate 仍只败于 Kit 兼容步，deny 同库的 main。等 Kit
 - [>] R28.30 内核层的同类隐患（R28.26 查出，不挡 0.1.21）：过滤器带选项界面而加载没给选项时（Calc 文本过滤器、Writer 的 “Text (encoded)”），内核在加载中弹出模态对话框，没有文档可供 Ely 关它，worker 挂住而不是报错。新补丁让 LOK 的交互处理对过滤器选项请求不回落到标准处理器（中止并报加载错误），追加不改旧序号；各机共享引擎随之重建
   - 完成标准：新回归（不给选项直接加载 csv）在补丁前挂住或超时、补丁后得到加载错误；各机 `apply-lo-patches.sh --check` 带全序列
   - 依赖：R28.26。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的测试、`docs/compatibility.md`
