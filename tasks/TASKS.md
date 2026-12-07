@@ -2404,6 +2404,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 回报 0908bb40（合入 main 后 dfcdc09d）：根因在随仓库的 gpui：链接的松开监听只在按下后的下一帧才注册，松开先到即丢这次点击；gpui 补丁 0023。第 1 轮 FAIL：阻断 1（同帧右键也会开浏览器），发回。登记：Windows 上打开失败的日志含完整地址（gpui 平台层，未被本条改动）
   - dev-2 交 01d811b0，送审第 2 轮
   - 第 2 轮 FAIL：阻断 1（鼠标后退、前进键的同帧按松也会开链接）。lead 读 diff 判根因：按键过滤写成排除名单，两轮各漏一种键；发回，要求改为只认左键，第 3 轮为末轮
+  - dev-2 交 1a47da06，第 3 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（2e073695）为 success
+  - 待办：writer 撰关闭留言（带 `<!-- ely:R28.3:done -->`），留言后关闭 #204
 - [x] R28.4 #206 `yay -S ely-office` 校验值不符：先查 AUR 上 `ely-office` 与 `ely-office-bin` 各由谁维护、各自的 PKGBUILD 指向什么（`packaging/aur.sh` 只生成并推 `ely-office-bin`）；是本方的包就修到对上 v0.1.20 的资产，并让发布流程每版自动更新；不是本方的就在议题里说明并指向本方的包
   - 2026-12-07 派发：dev-3 e3di177brdw4hok1kgr6cxbl，分支 cindy/quirky-dijkstra
   - 2026-12-07 dev-3 回报（无改动，38edef4f）：AUR 上没有 `ely-office`，yay 解析到 `ely-office-bin`，由社区成员 xihale 维护（非本方；本方 `packaging/aur.sh` 从未推送过）。其 0.1.20-1 的 sha256 ce8f4af1… 取自首次上传的 Linux 包（run 47706132844，22:30Z），之后标签移到 99ca0e13、发布重建，同名包换了内容（现为 f7992eba…，`gh release view v0.1.20` 的 digest 与下载实算一致）。根因在本方：同一版本号替换了已发布的资产
@@ -2441,6 +2443,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.2。文件：`docs/standing.md`、`docs/agent-text.md`
   - 2026-12-07 派发：dev-1，起点 164914d3
   - dev-1 回报 6b66434b，送审第 1 轮。lead 裁定：现行规则里“没有 advisor”一处是条目要求的否定句，算符合完成标准
+  - 第 1 轮 FAIL：阻断 2（冻结补扫未以 12:00 为上界、T 按开扫时刻推进；“留言含 review 与行内评论”一句扩大了重开与指令的范围），发回
 - [ ] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
   - 完成标准：verify 退出码 0 且输出列出格式一步；改乱一处缩进时 verify 非 0
   - 依赖：R28.10。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
