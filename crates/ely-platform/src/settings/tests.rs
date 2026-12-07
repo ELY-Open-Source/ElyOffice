@@ -189,3 +189,28 @@ fn the_region_picks_the_paper() {
     assert!(Paper::Letter.letter(Some("DE")));
     assert!(!Paper::A4.letter(Some("US")));
 }
+
+#[test]
+fn a_write_replaces_a_file_another_reader_holds_open() {
+    let (_dir, store) = store();
+    store.set("appearance", json!("light")).unwrap();
+    // Readers, indexers and scanners share delete.
+    let _reading = std::fs::File::open(store.path()).unwrap();
+    store.set("appearance", json!("dark")).unwrap();
+    assert_eq!(store.read().unwrap()["appearance"], "dark");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_held_without_shared_delete_fails_the_write_visibly() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let (_dir, store) = store();
+    store.set("appearance", json!("light")).unwrap();
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2).open(store.path()).unwrap();
+    let error = store.set("appearance", json!("dark")).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied, "{error}");
+    drop(held);
+    assert_eq!(store.read().unwrap()["appearance"], "light");
+    let left: Vec<_> = std::fs::read_dir(store.path().parent().unwrap()).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+    assert_eq!(left.len(), 2, "no temporary file stays: {left:?}");
+}

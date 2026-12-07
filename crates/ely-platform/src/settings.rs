@@ -92,10 +92,13 @@ impl Store {
         let mut fields = self.read()?;
         fields.insert(key.into(), value);
         fields.insert("version".into(), VERSION.into());
-        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+        let mut temp = tempfile::Builder::new().make_in(dir, |path| std::fs::File::create_new(path))?;
         temp.write_all(&serde_json::to_vec_pretty(&Value::Object(fields))?)?;
         temp.as_file().sync_all()?;
-        temp.persist(&self.path).map_err(|error| error.error)?;
+        let mut temp = temp.into_temp_path();
+        // Replaces a file readers hold (POSIX rename).
+        std::fs::rename(&temp, &self.path)?;
+        temp.disable_cleanup(true);
         log::info!("settings: {key} saved in {}", self.path.display());
         Ok(true)
     }
