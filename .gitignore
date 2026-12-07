@@ -24,3 +24,4 @@ __pycache__/
 /*.cer
 vendor/Cargo.lock
 vendor/target/
+/.cindy-worktrees/

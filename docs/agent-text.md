@@ -103,31 +103,29 @@
 | 101 | 动效时长取 `motion::duration`；减少动效下重复动画静止；动画只包移动部分，动画 id 传给子孙、换 id 重建其焦点与拖动 | 判断 | 消融定 |
 | 102 | 文本框是 `TextInput` 实体；文案走 `I18n`，缺键即失败 | 部分 | `every_catalog_holds_the_same_keys_and_singulars` 只查各语言键集一致，代码用而各语言都缺的键不查 |
 | 103 | 可复用组件的 id 带属主 id；`uniform_list` 行 `w_full`；`block_mouse_except_scroll` | 判断 | 消融定 |
-| 105–107 | 界面优先用组件库，通用交互回组件库 | 判断 | 消融定 |
-| 108–110 | 出错暴露、修根因、关键路径日志且不含正文、附件、密钥、提示词 | 判断 | 消融定 |
-| 111 | 文件 1000 行、注释一行十字以内 | 部分 | `check.sh` 只查所列扩展名；行尾注释可绕过注释检查 |
-| 112 | 无 dead code、无 v1/v2、无过期代码 | 部分 | clippy `-D warnings` 抓未用代码，抓不到仍在调用的旧接口 |
-| 113–114、116 | 无大框套小框、无无用说明文字与小标题、不过度设计、未验证不写成已完成 | 判断 | 消融定 |
-| 115 | 动效 220 毫秒、减少动效、CPU 渲染时同样减少（设置里明选完整动效除外）、等待中的进度动画可循环到等待结束而减少动效下静止、空闲不重绘 | 判断 | 消融定 |
-| 118–139 | 常用命令 | 复述，含判断 | `scripts/README.md`；huacnlee/cargo、`ELY_LOK_WORKER`、`CARGO_CHECK_SHARED_DEPS`、删增量目录消融定 |
-| 141–143 | 常设决定的出处与同步要求 | 判断 | 全文在 `docs/standing.md`；改常规时两处同改（无检查） |
-| 145 | 上游版本 | 部分 | `scripts/fetch-references.sh` 是钉住值 |
-| 146 | 仓库与发布 | 部分 | `scripts/ci.sh` 的门与 `release.yml` |
-| 147 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机与 PR 不核 |
-| 148 | main 不改写、提交签名 | 判断 | 署名行一句已转 `tests/scripts/attribution.py`（T29）并删 |
-| 149 | 许可 | 部分 | `scripts/deny.sh` |
-| 150 | macOS 签名与公证 | 机制 | `ci.sh` 缺即失败；删 |
-| 151–153 | 首批应用、安装包、常驻引擎 | 判断 | 消融定 |
-| 154 | 横幅只留字体缺失 | 部分 | `tests/scripts/banners.py` 只认路径、id 与 `Banner::new`，验不了内容 |
-| 155 | 数据只在 `data_dir`，不碰用户文档，卸载先问 | 判断 | 消融定 |
-| 156 | 文件类型只进“打开方式”，不挂载 LibreOffice 镜像 | 判断 | LibreOffice 一句已转 `tests/scripts/guides.py`（T29）并删 |
-| 157 | 八种语言、预览标记、公式 en-US | 部分 | 键集一致由测试保证 |
-| 158–159 | 外观、性能 | 判断 | 消融定 |
-| 160 | LOK 只经 `COMMANDS` 发 UNO；其余（链接、对话框、补丁、启动、端点） | 部分 | 一般执行只收 `commands::find` 的 id；复制、剪切、粘贴入口直接发 UNO；读状态用原名 |
-| 161 | 更新清单签名 | 部分 | 验签代码与测试 |
-| 162–167 | 单实例、命令行、R 宏、ElyMark、ElyMail、ElyAgent | 判断 | 消融定 |
-| 168 | 合并前 `pr.yml` 跑什么 | 复述 | `.github/workflows/pr.yml`；删 |
-| 169–170 | 审查、定时扫描与每周发布 | 判断（流程） | 全文在 `docs/standing.md`；消融定 |
+| 105–126 | 常用命令 | 复述，含判断 | `scripts/README.md`；huacnlee/cargo、`ELY_LOK_WORKER`、`CARGO_CHECK_SHARED_DEPS`、删增量目录消融定 |
+| 128–130 | 常设决定的出处与同步要求 | 判断 | 全文在 `docs/standing.md`；改常规时两处同改（无检查） |
+| 132 | 上游版本 | 部分 | `scripts/fetch-references.sh` 是钉住值 |
+| 133 | 仓库与发布 | 部分 | `scripts/ci.sh` 的门与 `release.yml` |
+| 134 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机与 PR 不核 |
+| 135 | main 不改写、提交签名 | 判断 | 署名行一句已转 `tests/scripts/attribution.py`（T29）并删 |
+| 136 | 许可 | 部分 | `scripts/deny.sh` |
+| 137 | macOS 签名与公证 | 机制 | `ci.sh` 缺即失败；删 |
+| 138–140 | 首批应用、安装包、常驻引擎 | 判断 | 消融定 |
+| 141 | 横幅只留字体缺失 | 部分 | `tests/scripts/banners.py` 只认路径、id 与 `Banner::new`，验不了内容 |
+| 142 | 数据只在 `data_dir`，不碰用户文档，卸载先问 | 判断 | 消融定 |
+| 143 | 文件类型只进“打开方式”，不挂载 LibreOffice 镜像 | 判断 | LibreOffice 一句已转 `tests/scripts/guides.py`（T29）并删 |
+| 144 | 八种语言、预览标记、公式 en-US | 部分 | 键集一致由测试保证 |
+| 145–146 | 外观、性能 | 判断 | 消融定 |
+| 147 | 动效 220 毫秒、减少动效、CPU 渲染时同样减少（设置里明选完整动效除外）、等待中的进度动画可循环到等待结束而减少动效下静止、空闲不重绘 | 判断 | 消融定 |
+| 148 | LOK 只经 `COMMANDS` 发 UNO；其余（链接、对话框、补丁、启动、端点） | 部分 | 一般执行只收 `commands::find` 的 id；复制、剪切、粘贴入口直接发 UNO；读状态用原名 |
+| 149 | 更新清单签名 | 部分 | 验签代码与测试 |
+| 150–155 | 单实例、命令行、R 宏、ElyMark、ElyMail、ElyAgent | 判断 | 消融定 |
+| 156 | 合并前 `pr.yml` 跑什么 | 复述 | `.github/workflows/pr.yml`；删 |
+| 157–158 | 审查、定时扫描与每周发布 | 判断（流程） | 全文在 `docs/standing.md`；消融定 |
+| 160–168 | 门禁：verify 通过是完成的唯一证据，三端同一条命令，可在多个 worktree 同时跑；单文件 1000 行与未使用代码由 verify 查 | 机制 | 用户 2026-12-06 定；命令由 T1 写入 |
+| 170–185 | 规则 12 条：不猜、只做要求的、错误暴露与日志、先写失败测试、不放宽检查、不出项目目录、文案用原文、注释一行十字、worktree 与分支、组件库优先、无大框套小框、未验证不写成已完成 | 判断 | 用户 2026-12-06 定；原“规则”10 条并入（重复的删，注释取更严的） |
+| 187–189 | 自进化：同类问题两次即转为 verify 的检查；放宽或删除检查只能提案 | 判断（流程） | 用户 2026-12-06 定 |
 
 T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`，由 `clippy.toml` 禁七个自起 gpui 的入口、只许 `ely-ui` 的 run.rs、pick.rs（文件选择器）与启动测试各起一处；关窗询问不用 `on_window_should_close`，由 `tests/scripts/guides.py` 禁该名。
 
