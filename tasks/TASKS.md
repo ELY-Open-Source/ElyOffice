@@ -2383,28 +2383,35 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - `tasks/TASKS.md` 只由 lead 写；dev 与 reviewer 的结论由 lead 串行落盘
 - 未采纳（计划审查第 1 项）：三轮未过而余项都是“待修”时照常合并并合成后续任务，是用户 2026-12-06 的原话，照用户
 
-- [ ] R28.1 verify 最小版（门禁）：一条 Python 命令，直接调用仓库已有、现在就过的 Python 检查（`tests/scripts/` 的 comments、waits、banners、guides、records 与 `scripts/agent-text.py --check`），不经 bash，只读 git 跟踪的文件（不扫 `.cindy-worktrees/`），可在多个 worktree 同时跑；命令写进“门禁”
+- [>] R28.1 verify 最小版（门禁）：一条 Python 命令，直接调用仓库已有、现在就过的 Python 检查（`tests/scripts/` 的 comments、waits、banners、guides、records 与 `scripts/agent-text.py --check`），不经 bash，只读 git 跟踪的文件（不扫 `.cindy-worktrees/`），可在多个 worktree 同时跑；命令写进“门禁”
+  - 2026-12-07 派发：dev-1 bk1ckc8ic31z3f14yjumgaf5，分支 cindy/swift-galileo
   - 完成标准：门禁所写的命令在本机 main 检出、本机一个 `.cindy-worktrees/` 下的 worktree、Mac（6632）、Omarchy（6689）上退出码都是 0，四段输出附在回报里；`git grep -c '第一条任务确定后写在这里' -- AGENTS.md agents.md` 无输出
   - 依赖：无。文件：`scripts/` 下新的 verify 脚本、`agents.md`、`docs/agent-text.md`、`scripts/README.md`、`.worktreeinclude`
 - [ ] R28.2 `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现行文档里的引用同改；记录类文件里的旧名照 `records.py` 的办法处理
   - 完成标准：Omarchy 的检出上 `git ls-files AGENTS.md` 有输出、`git ls-files agents.md` 无输出；verify 退出码 0
   - 依赖：R28.1。文件：`agents.md`、`scripts/check.sh`、`scripts/agent-text.py`、`scripts/review.sh`、`tests/scripts/` 下引用它的、`.gitattributes`、`docs/agent-text.md`、`scripts/README.md`、`tests/scripts/README.md`
-- [ ] R28.3 #204 ElyMail 在 Windows 点正文里的链接不开浏览器：先写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
+- [>] R28.3 #204 ElyMail 在 Windows 点正文里的链接不开浏览器：先写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
+  - 2026-12-07 派发：dev-2 qobycjwg3jekdnj7h52w1ku5，分支 cindy/silly-galileo
   - 完成标准：回报附新测试在修复前的失败输出与修复后 `cargo test -p ely-mail@0.1 <测试名>` 的通过输出；`gh issue view 204 --json state` 为 CLOSED，留言带 `<!-- ely:R28.3:done -->`
   - 依赖：R28.1（可先开工）。文件：`apps/ely-mail/src/` 下读信与链接处理、`crates/ely-platform`（若打开链接在此）
-- [ ] R28.4 #206 `yay -S ely-office` 校验值不符：先查 AUR 上 `ely-office` 与 `ely-office-bin` 各由谁维护、各自的 PKGBUILD 指向什么（`packaging/aur.sh` 只生成并推 `ely-office-bin`）；是本方的包就修到对上 v0.1.20 的资产，并让发布流程每版自动更新；不是本方的就在议题里说明并指向本方的包
+- [>] R28.4 #206 `yay -S ely-office` 校验值不符：先查 AUR 上 `ely-office` 与 `ely-office-bin` 各由谁维护、各自的 PKGBUILD 指向什么（`packaging/aur.sh` 只生成并推 `ely-office-bin`）；是本方的包就修到对上 v0.1.20 的资产，并让发布流程每版自动更新；不是本方的就在议题里说明并指向本方的包
+  - 2026-12-07 派发：dev-3 e3di177brdw4hok1kgr6cxbl，分支 cindy/quirky-dijkstra
   - 完成标准：回报附 AUR 上该包 PKGBUILD 的校验值与 `gh release view v0.1.20` 资产实际摘要的对照；本方的包则 `tests/scripts/aur.sh` 通过且含“校验值取自发布资产”的一项；`gh issue view 206 --json state` 为 CLOSED，留言带 `<!-- ely:R28.4:done -->`。推 AUR 要用户的密钥，本机没有即在条下写明，议题先答复、留开
   - 依赖：R28.1（可先开工）。文件：`packaging/aur.sh`、`tests/scripts/aur.sh`、`scripts/` 下发布时调它的
-- [ ] R28.5 #205 请求 ElyPDF 导出为 Word、PPT、Excel：取推荐项，PRD 未列、不在本期范围，writer 撰答复，记为功能提案后以“not planned”关闭（提案只记不做，见节末“提案”）
+- [>] R28.5 #205 请求 ElyPDF 导出为 Word、PPT、Excel：取推荐项，PRD 未列、不在本期范围，writer 撰答复，记为功能提案后以“not planned”关闭（提案只记不做，见节末“提案”）
+  - 2026-12-07 派发：writer fsgi01eu5h1cvje8dpuc71qe 撰答复
   - 完成标准：`gh issue view 205 --json state,stateReason` 为 CLOSED、NOT_PLANNED，留言带 `<!-- ely:R28.5:done -->`
   - 依赖：无。文件：无（记录由 lead 写）
-- [ ] R28.6 Mac arm64 上 LOK worker 在删幻灯片后读值时崩（`lcl_SlideObjects`，补丁 0027，R27.90 带入）：在 Mac（6632）以 `ELY_REQUIRE_ENGINES=1` 复现，先有稳定失败的回归（或崩溃栈），定位根因并修，新补丁追加不改旧序号
+- [>] R28.6 Mac arm64 上 LOK worker 在删幻灯片后读值时崩（`lcl_SlideObjects`，补丁 0027，R27.90 带入）：在 Mac（6632）以 `ELY_REQUIRE_ENGINES=1` 复现，先有稳定失败的回归（或崩溃栈），定位根因并修，新补丁追加不改旧序号
+  - 2026-12-07 派发：dev-5 rfjo7259rbbdtoosn3fs7o7g，分支 cindy/pensive-bohr
   - 完成标准：回报附修复前的失败或崩溃输出；修复后 Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok a_batch_that_deletes_the_slide_numbers_nothing_after` 连跑 20 次全过，并附 worker 的 `ely-kernel-id`。复现不了即回报 BLOCKED 并附所试
   - 依赖：R28.1（可先开工）。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的该测试
-- [ ] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
+- [>] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
+  - 2026-12-07 派发：dev-4 rjlf0hefnkegj96delxvia83，分支 cindy/swift-goldberg
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
   - 依赖：R28.1（可先开工）。文件：`crates/ely-ui/src/settings/`
-- [ ] R28.8 R27.91 验收表（`docs/acceptance.md` 的“R27 定时扫描与每周发布（0.1.20）”，834c5bda）交 reviewer 对照 TASKS 核对（原定的顾问终审改由 reviewer），无“阻断”即勾 R27.91 与 T25
+- [>] R28.8 R27.91 验收表（`docs/acceptance.md` 的“R27 定时扫描与每周发布（0.1.20）”，834c5bda）交 reviewer 对照 TASKS 核对（原定的顾问终审改由 reviewer），无“阻断”即勾 R27.91 与 T25
+  - 2026-12-07 派发：reviewer 核对中
   - 完成标准：reviewer 的回报无“阻断”；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：无。文件：`docs/acceptance.md`（有错才改）
 - [x] R28.9 R27 的 `[!]` 余项不成批搬入（计划审查第 8 项，采纳：目标只做新的议题与 PR）：留在 R27 原处与验收表里；只有报告者有新回复、用户点名重开、或挡本期发布的，才在本节立条并写明证据
