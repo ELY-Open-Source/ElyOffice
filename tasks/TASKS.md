@@ -2468,15 +2468,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-1
   - dev-1 回报 d2b299d4，送审第 1 轮。clippy 要 `engines/` 里的 MuPDF 与静态 OpenSSL，dev 的 worktree 没有即明确失败。lead 定：各 worktree 以指向主检出 `engines/` 的链接取得（Windows 目录联接，其余符号链接），只读用，删时只删链接、不递归删；不复制、不改 build.rs
   - 第 1 轮 FAIL：待修 1（说明未写 Unix 上静态 OpenSSL 的来源），dev-1 交 82f3885d，第 2 轮 PASS，已合入 main，合入后 verify 八步通过退出码 0。合并时 main 最近跑完的 `pr` 运行（887fc086）仍为 failure，是 R28.24 修的那一处，修后的 6734153d 尚在跑
-- [>] R28.13 verify 加构建（两个 worker 与八个应用）
+- [x] R28.13 verify 加构建（两个 worker 与八个应用）
   - 完成标准：verify 退出码 0 且输出列出构建一步；两个 worktree 同时跑都过
   - 依赖：R28.12。文件：verify 脚本
   - 2026-12-07 派发：dev-1
   - dev-1 回报 f9f4c1fe（应用名取 `packaging/apps.tsv`，含 ElyAgent；两个检出同时跑都过），第 1 轮 FAIL：待修 1（`Cargo.toml` 解析出错时 build 一步抛异常，其余检查与汇总不跑），发回
   - dev-1 交 be1d2064，送审第 2 轮
-- [ ] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
+  - 第 2 轮 PASS（be1d2064），已合入 main，合入后 verify 九步通过退出码 0。合并时 main 最近跑完的 `pr` 运行仍为 failure（R28.24、R28.25 修的两处），修后的 e7221419 的运行 47747808141 尚在跑
+- [>] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
   - 依赖：R28.13。文件：verify 脚本
+  - 2026-12-07 派发：dev-1
 - [ ] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.14。文件：verify 脚本、所选应用的测试入口
