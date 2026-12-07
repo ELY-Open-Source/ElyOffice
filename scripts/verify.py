@@ -33,14 +33,14 @@ def formatted() -> bool:
 
 
 def cargo_env(env: dict[str, str]) -> dict[str, str]:
-    """The environment with `env`; the caller's jobs, sharing and collection win."""
+    """The environment with `env`; the caller's jobs, sharing and size cap win."""
     env = dict(os.environ, **env)
     # Unset jobs: at most 19, not every core.
     env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
     # huacnlee/cargo: worktrees building one crate collide.
     env.setdefault("CARGO_SHARE_WORKSPACE_UNITS", "0")
-    # Its cleanup removes other worktrees' units mid-build.
-    env.setdefault("CARGO_BUILD_GC_ENABLED", "false")
+    # Its size cap removes other worktrees' units.
+    env.setdefault("CARGO_BUILD_GC_MAX_SIZE", "none")
     return env
 
 

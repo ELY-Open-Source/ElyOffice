@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 # Only these reach the log.
-LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS")
+LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_SHARE_WORKSPACE_UNITS")
 # Each case sets these itself.
-OWN = ("ELY_GIT", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "ELY_LOK_DIR", "ELY_REQUIRE_ENGINES", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS")
+OWN = ("ELY_GIT", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "ELY_LOK_DIR", "ELY_REQUIRE_ENGINES", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_SHARE_WORKSPACE_UNITS")
 CARGO = r'''
 import json, os, sys
 args = sys.argv[1:]
@@ -97,7 +97,7 @@ def main() -> int:
             for key, value in kept.items():
                 if call["env"].get(key) != value:
                     faults.append(f"cargo {call['args'][0]} got {key}={call['env'].get(key)!r}, not the caller's {value!r}")
-        apart = {"CARGO_BUILD_GC_ENABLED": "false", "CARGO_SHARE_WORKSPACE_UNITS": "0"}
+        apart = {"CARGO_BUILD_GC_MAX_SIZE": "none","CARGO_SHARE_WORKSPACE_UNITS": "0"}
         for call in calls:
             for key, value in apart.items():
                 if call["env"].get(key) != value:
@@ -114,7 +114,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, keeps cargo's cleanup off and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
+        print("PASS: the test step keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, keeps cargo's size cap off and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 
