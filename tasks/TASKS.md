@@ -2398,6 +2398,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-3 e3di177brdw4hok1kgr6cxbl，分支 cindy/quirky-dijkstra
   - 2026-12-07 dev-3 回报（无改动，38edef4f）：AUR 上没有 `ely-office`，yay 解析到 `ely-office-bin`，由社区成员 xihale 维护（非本方；本方 `packaging/aur.sh` 从未推送过）。其 0.1.20-1 的 sha256 ce8f4af1… 取自首次上传的 Linux 包（run 47706132844，22:30Z），之后标签移到 99ca0e13、发布重建，同名包换了内容（现为 f7992eba…，`gh release view v0.1.20` 的 digest 与下载实算一致）。根因在本方：同一版本号替换了已发布的资产
   - 处置（取推荐项）：本条改为“答复并留开，等 AUR 包校验值对上后关闭”；完成标准改为 AUR 的 `sha256sums_x86_64` 等于发布资产的 digest（扫描时查 `https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=ely-office-bin`）后 #206 为 CLOSED；防再犯立 R28.18。答复由 writer 撰（标记 `ely:R28.4:ask`）
+  - 2026-12-07 已答复（https://github.com/ELY-Open-Source/ElyOffice/issues/206#issuecomment-7469498282），议题留开，等 AUR 维护者
   - 只有用户能做的：在 AUR 包页留言或标 out-of-date 请维护者更新（要 AUR 账号）
   - 完成标准：回报附 AUR 上该包 PKGBUILD 的校验值与 `gh release view v0.1.20` 资产实际摘要的对照；本方的包则 `tests/scripts/aur.sh` 通过且含“校验值取自发布资产”的一项；`gh issue view 206 --json state` 为 CLOSED，留言带 `<!-- ely:R28.4:done -->`。推 AUR 要用户的密钥，本机没有即在条下写明，议题先答复、留开
   - 依赖：R28.1（可先开工）。文件：`packaging/aur.sh`、`tests/scripts/aur.sh`、`scripts/` 下发布时调它的
