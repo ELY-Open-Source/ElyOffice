@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agents.md names resolve to public items in the library."""
+"""AGENTS.md names resolve to public items in the library."""
 import re
 import sys
 from pathlib import Path
@@ -53,7 +53,7 @@ def glob_names(base: Path, sub: str, module: str) -> set[str]:
 
 
 count = 0
-for module, listed in CLAIM.findall((root / "agents.md").read_text()):
+for module, listed in CLAIM.findall((root / "AGENTS.md").read_text()):
     public = public_names(module)
     for name in (n.strip() for n in listed.split(",")):
         if name not in public:
@@ -61,5 +61,5 @@ for module, listed in CLAIM.findall((root / "agents.md").read_text()):
         count += 1
 
 if count == 0:
-    sys.exit("FAIL: agents.md names no components")
-print(f"agents.md: {count} component names are public")
+    sys.exit("FAIL: AGENTS.md names no components")
+print(f"AGENTS.md: {count} component names are public")
