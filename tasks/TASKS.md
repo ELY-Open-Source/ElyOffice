@@ -2426,12 +2426,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 进度（09a1e9e6，合入 main 后 430428b6）：Mac 上复现，根因是删掉显示中的页后页视图即刻置空而切页只是排队，其间到达的读值解引用空页视图；新测试与补丁 0229 已提交，Mac 上内核重建中，未验证
   - 发布前各发布机的共享引擎须带 0229 重建
   - dev-5 回报 430428b6：Mac arm64 自建内核（kernel-id 74e8e90a）上原测试与新测试各连跑 20 次全过，原测试 4 路并行各 25 次全过；送审第 1 轮。Windows、Linux 的内核未带 0229 重建
-- [>] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
+- [x] R28.7 Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_is_kept_across_windows` 发布轮败过一次且无日志（R27.90 带入）：先写一个受控触发保存失败、断言其错误可见的测试，再定位读回缺键的根因并修
   - 2026-12-07 派发：dev-4 rjlf0hefnkegj96delxvia83，分支 cindy/swift-goldberg
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
   - 依赖：R28.1（可先开工）。文件：`crates/ely-ui/src/settings/`
   - dev-4 回报 96b436b8：根因是 `tempfile` 的 `persist` 在 Windows 上目标文件有任何句柄开着即以 os error 5 失败，改为 `std::fs::rename`；实际保存入口在 `crates/ely-platform/src/settings.rs`，在范围内。第 1 轮 FAIL：阻断 1（新建临时文件在 Unix 上由 0600 变 0644，放宽了设置文件的权限），发回
   - dev-4 交 2a796b42（临时文件在 Unix 上以 0600 新建，Mac 上新测试修复前败、修复后过；Windows 50 次全过），送审第 2 轮。当时 Omarchy 连不上，Linux 上未跑
+  - 第 2 轮 PASS（2a796b42，reviewer 在 Windows 复跑 50 次全过），已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（611ade46）为 success
 - [x] R28.8 R27.91 验收表（`docs/acceptance.md` 的“R27 定时扫描与每周发布（0.1.20）”，834c5bda）交 reviewer 对照 TASKS 核对（原定的顾问终审改由 reviewer），无“阻断”即勾 R27.91 与 T25
   - 2026-12-07 派发：reviewer 核对中
   - 完成标准：reviewer 的回报无“阻断”；`python3 tests/scripts/records.py` 退出码 0
@@ -2482,9 +2483,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-3 交 f89a4ea7，第 2 轮 FAIL：阻断 1（读资产列表期间标签被移，旧任务仍可删半传的资产或报成功）。lead 读 diff 判根因：标签核对散在几步，不是“每次写之前”的不变量；发回，要求每个删除、上传、建发布之前与成功行之前都核，第 3 轮为末轮。登记（dev-3 提）：半传后重跑现在即失败；删发布后重打标签查不出；standing 的“重跑先删后传”一句已过时（并入 R28.10）
   - dev-3 交 6a68da04（每个写请求与成功行之前都核标签，测试对每次运行断言此不变量），送审第 3 轮（末轮）
   - 第 3 轮 FAIL，阻断 2：附注标签在 on_tag 的两次 GET 之间改签仍会上传旧构建（应一次请求解到提交）；标签核对插在资产状态复查与 DELETE 之间，其间传完的资产仍会被删再传（API 不能按状态条件删，应保留并失败）。三轮已满，记 `[!]`，末提交 6a68da04 存为分支 failed/R28.18，未合入；main 的发布脚本仍是旧行为（重跑先删后传）。无依赖它的条目
-- [ ] R28.20 `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs` 与 `crates/ely-mail-engine/src/store/mbox.rs` 的落盘在 Windows 上目标有句柄开着即失败；先各写一个会失败的测试，再照 R28.7 过审的办法改，Unix 上文件权限不放宽
+- [>] R28.20 `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs` 与 `crates/ely-mail-engine/src/store/mbox.rs` 的落盘在 Windows 上目标有句柄开着即失败；先各写一个会失败的测试，再照 R28.7 过审的办法改，Unix 上文件权限不放宽
   - 完成标准：回报附两个新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-files@0.1 crash` 与 `cargo test -p ely-mail-engine mbox` 通过；verify 退出码 0
   - 依赖：R28.7。文件：`crates/ely-files/src/crash.rs`、`crates/ely-mail-engine/src/store/mbox.rs`
+  - 2026-12-07 派发：dev-4
 - [>] R28.21 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改）：以分支 failed/R28.10 的 cd63189b 为底（其 32–38、42 行与 43 行按事件时刻定截止的写法已过审），只补第 3 轮的阻断：定不出截止时 head 的 PR 不记在 90 下，记进本节的“延期到下一节”清单（PR 编号、当前 head、原因），该清单不挡 90；建新节的一步把清单逐条转成新节的条目（不靠 `since=T` 的补扫）
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 为 1（32 行，现行规则的“没有 advisor”与沿革）；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出；`grep -n '延期到下一节' docs/standing.md` 在冻结补扫与建新节两处都有
   - 依赖：无（R28.10 已 `[!]`）。文件：`docs/standing.md`、`docs/agent-text.md`
