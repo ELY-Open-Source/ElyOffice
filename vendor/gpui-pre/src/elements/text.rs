@@ -1,6 +1,6 @@
 use crate::{
     ActiveTooltip, AnyView, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
-    HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
+    HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
     TextRun, TextStyle, TooltipId, TruncateFrom, WhiteSpace, Window, WrappedLine,
     WrappedLineLayout, register_tooltip_mouse_handlers, set_tooltip_on_window,
@@ -1257,6 +1257,7 @@ impl Element for InteractiveText {
                         let mouse_down = mouse_down.clone();
                         move |event: &MouseDownEvent, phase, window, _| {
                             if phase == DispatchPhase::Bubble
+                                && event.button != MouseButton::Right
                                 && hitbox.is_hovered(window)
                                 && let Ok(mouse_down_index) =
                                     text_layout.index_for_position(event.position)
@@ -1271,7 +1272,11 @@ impl Element for InteractiveText {
                     let clickable_ranges = mem::take(&mut self.clickable_ranges);
                     window.on_mouse_event(
                         move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
-                            if phase == DispatchPhase::Bubble && hitbox.is_hovered(window) {
+                            // A right press asks for a menu.
+                            if phase == DispatchPhase::Bubble
+                                && event.button != MouseButton::Right
+                                && hitbox.is_hovered(window)
+                            {
                                 let Some(mouse_down_index) = mouse_down.take() else {
                                     return;
                                 };

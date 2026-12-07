@@ -158,31 +158,50 @@ fn an_inline_picture_copies_as_an_image() {
     assert_eq!(png[0], 0x89, "the PNG signature");
 }
 
-#[test]
-fn a_link_in_the_body_opens_in_the_browser() {
-    let dir = tempfile::tempdir().unwrap();
-    let bytes = "From: Ann <ann@example.com>
-To: Bo <bo@example.com>
-Subject: site
-                 Date: 3 Jan 2024 10:00:00 +0000
-Content-Type: text/html
-
-                 <p><a href=\"https://example.com/page?q=1\">site</a> and more</p>
-";
-    stored(dir.path(), bytes.as_bytes());
-    let mut cx = TestAppContext::single();
-    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+/// A letter opening with a link; the link's spot.
+fn linked<'a>(
+    dir: &std::path::Path,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Mail>, &'a mut VisualTestContext, gpui::Point<gpui::Pixels>) {
+    let bytes = "From: Ann <ann@example.com>\r\nTo: Bo <bo@example.com>\r\nSubject: site\r\n\
+                 Date: 3 Jan 2024 10:00:00 +0000\r\nContent-Type: text/html\r\n\r\n\
+                 <p><a href=\"https://example.com/page?q=1\">site</a> and more</p>\r\n";
+    stored(dir, bytes.as_bytes());
+    let (mail, cx) = window(cx, dir, Keys::default());
     let named = shown(&mail, cx);
     let body = cx.debug_bounds(named).expect("the body is drawn");
-    let at = body.origin + point(px(2.0), px(4.0));
-    let (left, modifiers) = (MouseButton::Left, Modifiers::none());
-    let down = MouseDownEvent { position: at, modifiers, button: left, click_count: 1, first_mouse: false };
-    let up = MouseUpEvent { position: at, modifiers, button: left, click_count: 1 };
+    (mail, cx, body.origin + point(px(2.0), px(4.0)))
+}
+
+/// Presses and releases `button` at `at`; no frame between.
+fn pressed_at(at: gpui::Point<gpui::Pixels>, button: MouseButton, cx: &mut VisualTestContext) {
+    let modifiers = Modifiers::none();
+    let down = MouseDownEvent { position: at, modifiers, button, click_count: 1, first_mouse: false };
+    let up = MouseUpEvent { position: at, modifiers, button, click_count: 1 };
     // Windows may send the release before the next frame.
     cx.update(|window, app| {
         window.dispatch_event(PlatformInput::MouseDown(down), app);
         window.dispatch_event(PlatformInput::MouseUp(up), app);
     });
     cx.run_until_parked();
+}
+
+#[test]
+fn a_link_in_the_body_opens_in_the_browser() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (_mail, cx, at) = linked(dir.path(), &mut cx);
+    pressed_at(at, MouseButton::Left, cx);
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/page?q=1"));
+}
+
+#[test]
+fn a_right_press_on_a_link_offers_the_menu_and_opens_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (mail, cx, at) = linked(dir.path(), &mut cx);
+    pressed_at(at, MouseButton::Right, cx);
+    assert_eq!(cx.opened_url(), None, "a right press never opens");
+    let link = cx.update(|_, app| mail.read(app).body_asked.as_ref().map(|offer| offer.what.press.link.clone()));
+    assert_eq!(link, Some(Some("https://example.com/page?q=1".to_owned())), "the menu names the link");
 }
