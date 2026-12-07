@@ -71,10 +71,15 @@ impl Crash {
 /// Replaces `file` whole: a power cut leaves old or new.
 fn write_whole(file: &Path, text: &str) -> io::Result<()> {
     use std::io::Write as _;
-    let mut staging = tempfile::NamedTempFile::new_in(file.parent().unwrap_or(Path::new(".")))?;
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let mut staging = tempfile::Builder::new().make_in(dir, ely_platform::private_file)?;
     staging.write_all(text.as_bytes())?;
     staging.as_file().sync_all()?;
-    staging.persist(file).map(drop).map_err(|error| error.error)
+    let mut staging = staging.into_temp_path();
+    // Replaces a lock readers hold (POSIX rename).
+    std::fs::rename(&staging, file)?;
+    staging.disable_cleanup(true);
+    Ok(())
 }
 
 /// Whether process `pid` still runs; a crash leaves none.

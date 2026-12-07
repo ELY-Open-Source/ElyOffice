@@ -61,7 +61,7 @@ impl Store {
         if there.is_none() {
             return Err(Error::Invalid("the folder is gone".into()));
         }
-        let mut staging = tempfile::NamedTempFile::new_in(dir).map_err(failed)?;
+        let mut staging = tempfile::Builder::new().make_in(dir, private_file).map_err(failed)?;
         let rows: Vec<(i64, String, Option<i64>, bool)> = self
             .conn
             .prepare(
@@ -93,8 +93,13 @@ impl Store {
         drop(out);
         staging.as_file().sync_all().map_err(failed)?;
         match replace {
-            true => staging.persist(path).map_err(|err| failed(err.error))?,
-            false => staging.persist_noclobber(path).map_err(|err| failed(err.error))?,
+            // Replaces a file readers hold (POSIX rename).
+            true => {
+                let mut staging = staging.into_temp_path();
+                std::fs::rename(&staging, path).map_err(failed)?;
+                staging.disable_cleanup(true);
+            }
+            false => drop(staging.persist_noclobber(path).map_err(|err| failed(err.error))?),
         };
         log::info!("mail: folder {} exported: {packed:?}", mailbox.0);
         Ok(packed)
@@ -139,4 +144,13 @@ impl Store {
             number += 1;
         }
     }
+}
+
+/// A new file; 0600 on Unix, inherited ACL on Windows.
+fn private_file(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
 }

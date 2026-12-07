@@ -2455,6 +2455,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出列出格式一步；改乱一处缩进时 verify 非 0
   - 依赖：R28.21。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
   - 2026-12-07 派发：dev-1；格式差异若落在在途条目（R28.20、R28.6）的文件上，先回报再提交
+  - dev-1 回报 BLOCKED（第一次）：main 从未过 rustfmt，`cargo fmt` 会改 1242 个文件（约多 6 万行，只是排版），其中 99 个在 R28.6 在改的目录里；格式化后 `apps/ely-doc/src/props/builtin.rs` 与 `crates/ely-lok/src/view/tests/reveal.rs` 超 1000 行；没有哪组 rustfmt 设置贴合现有排版
+  - 处置（不问用户，取推荐项）：全仓按 rustfmt 默认值格式化一次，不加配置文件。分两段：先拆那两个文件（不带格式化，送审）；R28.6 合入后再做只含格式化的提交与加检查的提交。后果：此后所有开着的分支与 PR（含 #182）都会在所动文件上冲突，各自重跑 `cargo fmt` 再合
 - [ ] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
@@ -2485,11 +2487,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-3 交 f89a4ea7，第 2 轮 FAIL：阻断 1（读资产列表期间标签被移，旧任务仍可删半传的资产或报成功）。lead 读 diff 判根因：标签核对散在几步，不是“每次写之前”的不变量；发回，要求每个删除、上传、建发布之前与成功行之前都核，第 3 轮为末轮。登记（dev-3 提）：半传后重跑现在即失败；删发布后重打标签查不出；standing 的“重跑先删后传”一句已过时（并入 R28.10）
   - dev-3 交 6a68da04（每个写请求与成功行之前都核标签，测试对每次运行断言此不变量），送审第 3 轮（末轮）
   - 第 3 轮 FAIL，阻断 2：附注标签在 on_tag 的两次 GET 之间改签仍会上传旧构建（应一次请求解到提交）；标签核对插在资产状态复查与 DELETE 之间，其间传完的资产仍会被删再传（API 不能按状态条件删，应保留并失败）。三轮已满，记 `[!]`，末提交 6a68da04 存为分支 failed/R28.18，未合入；main 的发布脚本仍是旧行为（重跑先删后传）。无依赖它的条目
-- [>] R28.20 `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs` 与 `crates/ely-mail-engine/src/store/mbox.rs` 的落盘在 Windows 上目标有句柄开着即失败；先各写一个会失败的测试，再照 R28.7 过审的办法改，Unix 上文件权限不放宽
+- [x] R28.20 `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs` 与 `crates/ely-mail-engine/src/store/mbox.rs` 的落盘在 Windows 上目标有句柄开着即失败；先各写一个会失败的测试，再照 R28.7 过审的办法改，Unix 上文件权限不放宽
   - 完成标准：回报附两个新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-files@0.1 crash` 与 `cargo test -p ely-mail-engine mbox` 通过；verify 退出码 0
   - 依赖：R28.7。文件：`crates/ely-files/src/crash.rs`、`crates/ely-mail-engine/src/store/mbox.rs`
   - 2026-12-07 派发：dev-4
   - dev-4 证实两处在 Windows 上都败（os error 5），`persist_noclobber` 不受影响不改。lead 定：`ely-platform` 公开 R28.7 的建私有文件函数供设置与 `crash.rs` 用；邮件引擎不为此依赖 `ely-platform`，在 `mbox.rs` 留一份本地的（文件范围加 `crates/ely-platform/src/`）
+  - dev-4 回报 0206522e，第 1 轮 FAIL：待修 1（公开函数的注释承诺仅创建者可读，Windows 上并无此保证），发回。Linux 上未跑（dev-4 两次连不上 Omarchy）
+  - dev-4 交 2ccfaaa7，第 2 轮 PASS，已合入 main，合入后 verify 退出码 0
 - [x] R28.21 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改）：以分支 failed/R28.10 的 cd63189b 为底（其 32–38、42 行与 43 行按事件时刻定截止的写法已过审），只补第 3 轮的阻断：定不出截止时 head 的 PR 不记在 90 下，记进本节的“延期到下一节”清单（PR 编号、当前 head、原因），该清单不挡 90；建新节的一步把清单逐条转成新节的条目（不靠 `since=T` 的补扫）
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 为 1（32 行，现行规则的“没有 advisor”与沿革）；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出；`grep -n '延期到下一节' docs/standing.md` 在冻结补扫与建新节两处都有
   - 依赖：无（R28.10 已 `[!]`）。文件：`docs/standing.md`、`docs/agent-text.md`
