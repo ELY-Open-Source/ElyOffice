@@ -2462,14 +2462,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 第一段 1ab83b71：两个文件已拆（表行与测试逐字节搬动，带内核的 view 测试 114 过），未带格式化；等 R28.6 合入后做第二段，三个提交一并送审（拆分的提交单独可审）
   - dev-1 交 5da8fcf8（格式化提交 fd07af2b：1245 文件，须跑两遍 `cargo fmt` 才稳定；verify 首步为 format，改乱缩进即败），送审第 1 轮。登记（改动之前就有）：不给引擎时 187 个测试 panic 而不是打 SKIP（ely-pdf 178、ely-mark 3、ely-lok 6），与“不设时打 SKIP 后通过”不符
   - 第 1 轮 PASS（5da8fcf8，reviewer 在隔离检出重跑两遍 `cargo fmt` 得同一树哈希），已合入 main，合入后 verify 七步通过退出码 0。合并前 main 的 `pr` 运行自 3267ceb9 起为 failure，与本条无关，见 R28.24
-- [>] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
+- [x] R28.12 verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查）
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
   - 2026-12-07 派发：dev-1
   - dev-1 回报 d2b299d4，送审第 1 轮。clippy 要 `engines/` 里的 MuPDF 与静态 OpenSSL，dev 的 worktree 没有即明确失败。lead 定：各 worktree 以指向主检出 `engines/` 的链接取得（Windows 目录联接，其余符号链接），只读用，删时只删链接、不递归删；不复制、不改 build.rs
-- [ ] R28.13 verify 加构建（两个 worker 与八个应用）
+  - 第 1 轮 FAIL：待修 1（说明未写 Unix 上静态 OpenSSL 的来源），dev-1 交 82f3885d，第 2 轮 PASS，已合入 main，合入后 verify 八步通过退出码 0。合并时 main 最近跑完的 `pr` 运行（887fc086）仍为 failure，是 R28.24 修的那一处，修后的 6734153d 尚在跑
+- [>] R28.13 verify 加构建（两个 worker 与八个应用）
   - 完成标准：verify 退出码 0 且输出列出构建一步；两个 worktree 同时跑都过
   - 依赖：R28.12。文件：verify 脚本
+  - 2026-12-07 派发：dev-1
 - [ ] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
   - 依赖：R28.13。文件：verify 脚本
