@@ -2472,6 +2472,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出列出构建一步；两个 worktree 同时跑都过
   - 依赖：R28.12。文件：verify 脚本
   - 2026-12-07 派发：dev-1
+  - dev-1 回报 f9f4c1fe（应用名取 `packaging/apps.tsv`，含 ElyAgent；两个检出同时跑都过），第 1 轮 FAIL：待修 1（`Cargo.toml` 解析出错时 build 一步抛异常，其余检查与汇总不跑），发回
 - [ ] R28.14 verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
   - 依赖：R28.13。文件：verify 脚本
@@ -2525,6 +2526,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
   - 2026-12-07 派发：dev-2
   - dev-2 回报 BLOCKED（第一次）：只改测试做不到确定——Mac 上每个请求各是一个主队列块，排队的切页可落在任意两次请求之间；切页回调的次数在新旧补丁下相同。lead 定：worker 加一个只在开发模式可用的探针，在同一个块里删页、读值并记前后有无页；现有测试收成只查崩溃。文件范围扩为 `crates/ely-lok/` 里探针所需的
+  - dev-2 交 aaad3706（开发模式探针 DELETE_READ 与三条新测试；Mac arm64 整组 30/30 过，Linux 3/3；旧 0229 内核上新测试 3/3 败），送审第 1 轮
 - [>] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
   - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`docs/compatibility.md`
