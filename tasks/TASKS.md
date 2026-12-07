@@ -2430,6 +2430,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：回报附新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-ui settings::tests` 连跑 50 次全过
   - 依赖：R28.1（可先开工）。文件：`crates/ely-ui/src/settings/`
   - dev-4 回报 96b436b8：根因是 `tempfile` 的 `persist` 在 Windows 上目标文件有任何句柄开着即以 os error 5 失败，改为 `std::fs::rename`；实际保存入口在 `crates/ely-platform/src/settings.rs`，在范围内。第 1 轮 FAIL：阻断 1（新建临时文件在 Unix 上由 0600 变 0644，放宽了设置文件的权限），发回
+  - dev-4 交 2a796b42（临时文件在 Unix 上以 0600 新建，Mac 上新测试修复前败、修复后过；Windows 50 次全过），送审第 2 轮。当时 Omarchy 连不上，Linux 上未跑
 - [x] R28.8 R27.91 验收表（`docs/acceptance.md` 的“R27 定时扫描与每周发布（0.1.20）”，834c5bda）交 reviewer 对照 TASKS 核对（原定的顾问终审改由 reviewer），无“阻断”即勾 R27.91 与 T25
   - 2026-12-07 派发：reviewer 核对中
   - 完成标准：reviewer 的回报无“阻断”；`python3 tests/scripts/records.py` 退出码 0
