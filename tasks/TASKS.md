@@ -2440,6 +2440,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 只剩历史沿革里的；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出
   - 依赖：R28.2。文件：`docs/standing.md`、`docs/agent-text.md`
   - 2026-12-07 派发：dev-1，起点 164914d3
+  - dev-1 回报 6b66434b，送审第 1 轮。lead 裁定：现行规则里“没有 advisor”一处是条目要求的否定句，算符合完成标准
 - [ ] R28.11 verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式化提交，另有原因即回报
   - 完成标准：verify 退出码 0 且输出列出格式一步；改乱一处缩进时 verify 非 0
   - 依赖：R28.10。文件：verify 脚本、`AGENTS.md`、被格式化的源文件
@@ -2471,6 +2472,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-3（同上）
   - dev-3 回报 3889d99f，第 1 轮 FAIL：阻断 3（短名回查可能命中同名分支；依旧快照删资产；上传前未再核标签、建发布未绑定提交），待修 1（两个拒绝用例未覆盖时序），发回
   - dev-3 交 f89a4ea7，第 2 轮 FAIL：阻断 1（读资产列表期间标签被移，旧任务仍可删半传的资产或报成功）。lead 读 diff 判根因：标签核对散在几步，不是“每次写之前”的不变量；发回，要求每个删除、上传、建发布之前与成功行之前都核，第 3 轮为末轮。登记（dev-3 提）：半传后重跑现在即失败；删发布后重打标签查不出；standing 的“重跑先删后传”一句已过时（并入 R28.10）
+  - dev-3 交 6a68da04（每个写请求与成功行之前都核标签，测试对每次运行断言此不变量），送审第 3 轮（末轮）
 - [ ] R28.20 `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs` 与 `crates/ely-mail-engine/src/store/mbox.rs` 的落盘在 Windows 上目标有句柄开着即失败；先各写一个会失败的测试，再照 R28.7 过审的办法改，Unix 上文件权限不放宽
   - 完成标准：回报附两个新测试修复前失败、修复后通过的输出；Windows 上 `cargo test -p ely-files@0.1 crash` 与 `cargo test -p ely-mail-engine mbox` 通过；verify 退出码 0
   - 依赖：R28.7。文件：`crates/ely-files/src/crash.rs`、`crates/ely-mail-engine/src/store/mbox.rs`
