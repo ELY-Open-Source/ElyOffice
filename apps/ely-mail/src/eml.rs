@@ -122,10 +122,16 @@ impl Mail {
         if let (Some(bar), Some(name)) = (options.titlebar.as_mut(), path.file_name()) {
             bar.title = Some(name.to_string_lossy().into_owned().into());
         }
-        match cx.open_window(options, |_, cx| cx.new(|cx| Eml::new(path, cx))) {
+        let opening = cx.open_window(options, |_, cx| cx.new(|cx| Eml::new(path, cx)));
+        cx.spawn(async move |this, cx| match opening.await {
             Ok(_) => log::info!("mail: a message file opened"),
-            Err(error) => self.failed("mail.eml.unopened", &format!("{error:#}"), cx),
-        }
+            Err(error) => this
+                .update(cx, |mail, cx| {
+                    mail.failed("mail.eml.unopened", &format!("{error:#}"), cx)
+                })
+                .unwrap_or_else(|gone| log::warn!("mail: no window to say {error:#}: {gone}")),
+        })
+        .detach();
     }
 }
 

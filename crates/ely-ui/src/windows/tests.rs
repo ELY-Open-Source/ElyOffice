@@ -29,17 +29,17 @@ fn installed(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn one_window_opens_no_other(cx: &mut TestAppContext) {
+async fn one_window_opens_no_other(cx: &mut TestAppContext) {
     installed(cx);
     assert!(!cx.update(|cx| super::allowed(cx)));
     assert!(
-        cx.update(|cx| super::open(true, cx)).is_err(),
+        cx.update(|cx| super::open(true, cx)).await.is_err(),
         "an app not declaring windows refuses"
     );
 }
 
 #[gpui::test]
-fn new_window_from_a_window_opens_one(cx: &mut TestAppContext) {
+async fn new_window_from_a_window_opens_one(cx: &mut TestAppContext) {
     installed(cx);
     cx.update(|cx| super::allow(APP, more, cx));
     let first = cx
@@ -51,6 +51,7 @@ fn new_window_from_a_window_opens_one(cx: &mut TestAppContext) {
                 cx,
             )
         })
+        .await
         .expect("the first");
     cx.update(|cx| crate::tray::set_main(APP, first, cx));
     first
@@ -68,7 +69,7 @@ fn new_window_from_a_window_opens_one(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_new_window_sits_off_the_front_one_and_quits_last(cx: &mut TestAppContext) {
+async fn a_new_window_sits_off_the_front_one_and_quits_last(cx: &mut TestAppContext) {
     installed(cx);
     cx.update(|cx| super::allow(APP, more, cx));
     let first = cx
@@ -80,10 +81,12 @@ fn a_new_window_sits_off_the_front_one_and_quits_last(cx: &mut TestAppContext) {
                 cx,
             )
         })
+        .await
         .expect("the first");
     cx.update(|cx| crate::tray::set_main(APP, first, cx));
     let second = cx
         .update(|cx| super::open(true, cx))
+        .await
         .expect("a second window");
     cx.run_until_parked();
     let at = |window: gpui::AnyWindowHandle, cx: &mut TestAppContext| {

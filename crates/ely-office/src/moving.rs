@@ -118,69 +118,85 @@ pub fn to_new_window<H: Moving>(host: gpui::Entity<H>, id: u64, cx: &mut gpui::A
             }
         };
         let source = host.read(cx).core().window;
-        let opened = ely_ui::windows::open(false, cx).map_err(|error| error.to_string());
-        let target = opened.as_ref().ok().and_then(|window| {
-            crate::shared::Handle::<H>::joined(cx)
-                .ok()?
-                .front(Some(*window), cx)
-        });
-        let (window, home) = match (opened, target) {
-            (Ok(window), Some(target)) => (window, target),
-            (opened, _) => {
-                let why = opened
-                    .err()
-                    .unwrap_or_else(|| "the new window holds no documents".into());
-                log::error!(
-                    "{}: tab {id} stays; no new window: {why}",
+        let opening = ely_ui::windows::open(false, cx);
+        cx.spawn(async move |cx| {
+            let opened = opening.await.map_err(|error| error.to_string());
+            cx.update(|cx| land(host, id, moved, source, opened, cx));
+        })
+        .detach();
+    });
+}
+
+/// The moved tab goes into the new window, or back.
+fn land<H: Moving>(
+    host: gpui::Entity<H>,
+    id: u64,
+    moved: Moved<H>,
+    source: Option<gpui::AnyWindowHandle>,
+    opened: Result<gpui::AnyWindowHandle, String>,
+    cx: &mut gpui::App,
+) {
+    let target = opened.as_ref().ok().and_then(|window| {
+        crate::shared::Handle::<H>::joined(cx)
+            .ok()?
+            .front(Some(*window), cx)
+    });
+    let (window, home) = match (opened, target) {
+        (Ok(window), Some(target)) => (window, target),
+        (opened, _) => {
+            let why = opened
+                .err()
+                .unwrap_or_else(|| "the new window holds no documents".into());
+            log::error!(
+                "{}: tab {id} stays; no new window: {why}",
+                H::KIND.app.slug()
+            );
+            let Some(window) = source else {
+                return log::error!(
+                    "{}: tab {id} has no window to go back to",
                     H::KIND.app.slug()
                 );
-                let Some(window) = source else {
-                    return log::error!(
-                        "{}: tab {id} has no window to go back to",
-                        H::KIND.app.slug()
-                    );
-                };
-                return back(window, host, moved, &why, cx);
-            }
-        };
-        let landed = window.update(cx, |_, window, cx| {
-            home.update(cx, |home, cx| home.move_in(moved, window, cx))
-        });
-        if let Err(error) = landed {
-            return log::error!(
-                "{}: the new window closed before tab {id} arrived: {error}",
-                H::KIND.app.slug()
-            );
+            };
+            return back(window, host, moved, &why, cx);
         }
-        let Some(source) = source else { return };
-        let core = host.read(cx).core();
-        if core.tabs.is_empty() && core.loading.is_empty() {
-            log::info!(
-                "{}: the window tab {id} left is empty; it closes",
-                H::KIND.app.slug()
-            );
-            source
-                .update(cx, |_, window, _| window.remove_window())
-                .ok();
-            return;
-        }
-        // The tab left in front takes the keys.
-        let focused = source.update(cx, |_, window, cx| {
-            let focus = host
-                .read(cx)
-                .active_tab()
-                .map(|tab| H::Engine::focus(tab.view.read(cx)));
-            if let Some(focus) = focus {
-                window.focus(&focus, cx);
-            }
-        });
-        if let Err(error) = focused {
-            log::warn!(
-                "{}: the window tab {id} left is gone: {error}",
-                H::KIND.app.slug()
-            );
+    };
+    let landed = window.update(cx, |_, window, cx| {
+        home.update(cx, |home, cx| home.move_in(moved, window, cx))
+    });
+    if let Err(error) = landed {
+        return log::error!(
+            "{}: the new window closed before tab {id} arrived: {error}",
+            H::KIND.app.slug()
+        );
+    }
+    let Some(source) = source else { return };
+    let core = host.read(cx).core();
+    if core.tabs.is_empty() && core.loading.is_empty() {
+        log::info!(
+            "{}: the window tab {id} left is empty; it closes",
+            H::KIND.app.slug()
+        );
+        source
+            .update(cx, |_, window, _| window.remove_window())
+            .ok();
+        return;
+    }
+    // The tab left in front takes the keys.
+    let focused = source.update(cx, |_, window, cx| {
+        let focus = host
+            .read(cx)
+            .active_tab()
+            .map(|tab| H::Engine::focus(tab.view.read(cx)));
+        if let Some(focus) = focus {
+            window.focus(&focus, cx);
         }
     });
+    if let Err(error) = focused {
+        log::warn!(
+            "{}: the window tab {id} left is gone: {error}",
+            H::KIND.app.slug()
+        );
+    }
 }
 
 /// The tab goes back; the failure shows there.

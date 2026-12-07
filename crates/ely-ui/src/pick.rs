@@ -49,9 +49,12 @@ pub(crate) fn run(host: AppId) {
                 crate::theme::follow_system(window);
                 cx.new(|cx| Pick::new(image, args, window, cx))
             });
-            if let Err(error) = opened {
-                startup::fail(host, &format!("the window did not open: {error:#}"));
-            }
+            cx.spawn(async move |_| {
+                if let Err(error) = opened.await {
+                    startup::fail(host, &format!("the window did not open: {error:#}"));
+                }
+            })
+            .detach();
             cx.on_window_closed(|cx, _| cx.quit()).detach();
             cx.activate(true);
         });

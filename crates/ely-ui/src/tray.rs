@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use ely_gpui_component::desktop::{TrayIcon, TrayItem, TrayLook};
 use ely_platform::AppId;
-use gpui::{AnyWindowHandle, App, Entity, Global, QuitMode, Window, WindowId};
+use gpui::{AnyWindowHandle, App, Entity, Global, QuitMode, Task, Window, WindowId};
 
 use crate::{Root, i18n};
 
@@ -143,9 +143,7 @@ pub fn keep(
 
 fn picked(index: usize, cx: &mut App) {
     match index {
-        0 => {
-            show_main(cx);
-        }
+        0 => show_main(cx).detach(),
         2 => crate::commands::quit(cx),
         other => log::error!("tray: no item {other}"),
     }
@@ -168,32 +166,39 @@ pub fn main(cx: &App) -> Option<AnyWindowHandle> {
 }
 
 /// Brings the front window forward, or reopens one.
-pub fn show_main(cx: &mut App) -> Option<AnyWindowHandle> {
-    let main = cx.try_global::<Main>()?;
-    let (app, window) = (main.app, main.windows.last().copied());
-    let window = match window {
-        Some(window) => window,
-        None => {
-            let reopen = main.kept.as_ref()?.reopen.clone();
-            let opened = crate::run::main_window(
-                app,
-                crate::run::Smoke::Off,
-                move |_, window, cx| reopen(window, cx),
-                cx,
-            );
-            match opened {
-                Ok(window) => {
-                    log::info!("tray: the main window opened again");
-                    cx.global_mut::<Main>().windows.push(window);
-                    window
-                }
-                Err(error) => {
-                    log::error!("tray: the main window did not open again: {error:#}");
-                    return None;
-                }
-            }
-        }
+pub fn show_main(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
+    let Some(main) = cx.try_global::<Main>() else {
+        return Task::ready(None);
     };
+    let (app, window) = (main.app, main.windows.last().copied());
+    if let Some(window) = window {
+        return Task::ready(front(window, cx));
+    }
+    let Some(reopen) = main.kept.as_ref().map(|kept| kept.reopen.clone()) else {
+        return Task::ready(None);
+    };
+    let opening = crate::run::main_window(
+        app,
+        crate::run::Smoke::Off,
+        move |_, window, cx| reopen(window, cx),
+        cx,
+    );
+    cx.spawn(async move |cx| match opening.await {
+        Ok(window) => {
+            log::info!("tray: the main window opened again");
+            cx.update(|cx| {
+                cx.global_mut::<Main>().windows.push(window);
+                front(window, cx)
+            })
+        }
+        Err(error) => {
+            log::error!("tray: the main window did not open again: {error:#}");
+            None
+        }
+    })
+}
+
+fn front(window: AnyWindowHandle, cx: &mut App) -> Option<AnyWindowHandle> {
     cx.activate(true);
     window
         .update(cx, |_, window, _| window.activate_window())

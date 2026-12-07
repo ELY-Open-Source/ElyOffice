@@ -76,17 +76,24 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
             .on_restart(move |_, cx| restart.update(cx, |updates, cx| updates.restart(cx)));
     }
     log::info!("updates: the dialog opens for {name} {version}");
-    let handle = match dialog.open(cx) {
-        Ok(handle) => handle,
-        Err(error) => {
-            log::error!("updates: the dialog did not open: {error}");
-            return this.update(cx, |_, cx| {
-                cx.emit(super::UpdateNews::Failed(error.to_string()))
-            });
-        }
-    };
-    let follow = cx.observe(this, move |this, cx| follow(&this, handle, &release, cx));
-    this.update(cx, |updates, _| updates.dialog = Some((handle, follow)));
+    let opening = dialog.open(cx);
+    let this = this.clone();
+    cx.spawn(async move |cx| {
+        let handle = match opening.await {
+            Ok(handle) => handle,
+            Err(error) => {
+                log::error!("updates: the dialog did not open: {error}");
+                return this.update(cx, |_, cx| {
+                    cx.emit(super::UpdateNews::Failed(error.to_string()))
+                });
+            }
+        };
+        cx.update(|cx| {
+            let follow = cx.observe(&this, move |this, cx| follow(&this, handle, &release, cx));
+            this.update(cx, |updates, _| updates.dialog = Some((handle, follow)));
+        });
+    })
+    .detach();
 }
 
 fn state_of(phase: &Phase) -> UpdateState {

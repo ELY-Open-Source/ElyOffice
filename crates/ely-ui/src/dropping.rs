@@ -167,7 +167,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn files_dropped_on_the_frame_reach_the_app_in_order(cx: &mut TestAppContext) {
+    async fn files_dropped_on_the_frame_reach_the_app_in_order(cx: &mut TestAppContext) {
         cx.update(|cx| {
             ely_gpui_component::init_for_tests(cx);
             crate::settings::install_defaults(cx);
@@ -181,6 +181,7 @@ mod tests {
                     crate::tool_root(AppId::Doc, page.into(), Vec::new(), window, cx)
                 })
             })
+            .await
             .expect("a window");
         // Another window is in front; the drop lands here.
         let front = cx.update(|cx| {
@@ -189,7 +190,7 @@ mod tests {
                 crate::tool_root(AppId::Doc, page.into(), Vec::new(), window, cx)
             })
         });
-        let front: gpui::AnyWindowHandle = front.expect("a front window").into();
+        let front: gpui::AnyWindowHandle = front.await.expect("a front window").into();
         cx.update(|cx| {
             crate::tray::set_main(AppId::Doc, window.into(), cx);
             crate::tray::set_main(AppId::Doc, front, cx);

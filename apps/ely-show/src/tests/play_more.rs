@@ -51,10 +51,11 @@ fn both_windows_take_keys_and_a_second_start_waits() {
         "one start, one window"
     );
     // A presenter window beside the audience, as on two screens.
-    let presenter = cx.update(|app| {
+    let opening = cx.update(|app| {
         let display = app.primary_display().expect("a screen");
-        show_window(&show, &display, true, app).expect("opens")
+        show_window(&show, &display, true, app)
     });
+    let presenter = cx.foreground_executor().block_test(opening).expect("opens");
     cx.update(|app| show.update(app, |show, _| show.windows.push(presenter)));
     cx.simulate_keystrokes(presenter, "right");
     assert_eq!(place(&mut cx, &show), Place::Slide { part: 1, clicks: 0 });

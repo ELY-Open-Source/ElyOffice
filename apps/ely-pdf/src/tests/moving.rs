@@ -53,19 +53,22 @@ fn a_moved_pdf_keeps_its_page_and_draws_anew() {
     });
     let held = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&held);
-    let home = cx
-        .update(|cx| {
-            cx.open_window(Default::default(), move |window, cx| {
-                let mupdf = Mupdf::with(Worker::spawn().expect("the worker"));
-                let stop = <Pdf as ely_office::Engine>::stopper(&mupdf);
-                let viewer = crate::viewer::viewer(
-                    move |cx| Core::new(Arc::new(Mutex::new(mupdf)), stop, work, cx),
-                    cx,
-                );
-                kept.replace(Some(viewer.clone()));
-                crate::viewer::root(&viewer, window, cx)
-            })
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            let mupdf = Mupdf::with(Worker::spawn().expect("the worker"));
+            let stop = <Pdf as ely_office::Engine>::stopper(&mupdf);
+            let viewer = crate::viewer::viewer(
+                move |cx| Core::new(Arc::new(Mutex::new(mupdf)), stop, work, cx),
+                cx,
+            );
+            kept.replace(Some(viewer.clone()));
+            crate::viewer::root(&viewer, window, cx)
         })
+    });
+    let home = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
         .expect("a window");
     let home: AnyWindowHandle = home.into();
     cx.update(|cx| ely_ui::tray::testing::opened(ely_platform::AppId::Pdf, home, cx));

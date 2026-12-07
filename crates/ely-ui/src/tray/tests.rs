@@ -33,7 +33,7 @@ fn installed(cx: &mut TestAppContext) {
     });
 }
 
-fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
+async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
     let window = cx
         .update(|cx| {
             crate::run::main_window(
@@ -43,6 +43,7 @@ fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
                 cx,
             )
         })
+        .await
         .expect("a window");
     cx.update(|cx| super::set_main(APP, window, cx));
     window
@@ -73,9 +74,9 @@ fn keep(reopened: Rc<Cell<usize>>, cx: &mut TestAppContext) -> anyhow::Result<()
 
 /// Without a tray, gpui quits when the last window goes.
 #[gpui::test]
-fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
+async fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
     installed(cx);
-    let first = open(cx);
+    let first = open(cx).await;
     assert!(
         cx.update(|cx| super::closed(first.window_id(), cx)),
         "with no tray, closing quits"
@@ -90,12 +91,12 @@ fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
 // AppKit's status item needs the main thread.
 #[cfg(not(target_os = "macos"))]
 #[gpui::test]
-fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
+async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
     installed(cx);
     let Some(_host) = host::serve() else {
         return eprintln!("SKIP: no tray host");
     };
-    let first = open(cx);
+    let first = open(cx).await;
     let reopened = Rc::new(Cell::new(0));
     keep(reopened.clone(), cx).expect("the tray shows");
     close(first, cx);
@@ -107,10 +108,12 @@ fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
     assert!(cx.update(|cx| cx.windows().is_empty()));
     // The tray's first item.
     cx.update(|cx| super::picked(0, cx));
+    cx.run_until_parked();
     let again = cx.update(|cx| cx.windows());
     assert_eq!((again.len(), reopened.get()), (1, 1));
     assert_ne!(again[0].window_id(), first.window_id());
     cx.update(|cx| super::picked(0, cx));
+    cx.run_until_parked();
     assert_eq!(
         (cx.update(|cx| cx.windows().len()), reopened.get()),
         (1, 1),
@@ -121,12 +124,12 @@ fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
 /// No tray host: the app closes as any other.
 #[cfg(target_os = "linux")]
 #[gpui::test]
-fn without_a_tray_host_closing_quits(cx: &mut TestAppContext) {
+async fn without_a_tray_host_closing_quits(cx: &mut TestAppContext) {
     installed(cx);
     let Some(_bus) = host::bus() else {
         return eprintln!("SKIP: no dbus-daemon");
     };
-    let first = open(cx);
+    let first = open(cx).await;
     let refused = keep(Rc::new(Cell::new(0)), cx).expect_err("no host, no tray");
     assert!(
         format!("{refused:#}").contains("no tray host"),

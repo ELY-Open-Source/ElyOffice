@@ -46,18 +46,23 @@ impl Render for Pane {
 
 /// The first window starts the record; the second joins it.
 fn pane(work: Option<&Path>, cx: &mut TestAppContext) -> (Entity<Pane>, AnyWindowHandle) {
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |_, cx| {
+    let work = work.map(Path::to_path_buf);
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |_, cx| {
             cx.new(|cx| {
                 let core = match work {
-                    Some(work) => Core::new(Arc::new(Mutex::new(())), None, work.to_path_buf(), cx),
+                    Some(work) => Core::new(Arc::new(Mutex::new(())), None, work, cx),
                     None => Core::joined(cx).expect("the first window's record"),
                 };
                 Pane { core }
             })
         })
-        .expect("a window")
     });
+    let window = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
+        .expect("a window");
     let pane = window.root(cx).expect("the pane");
     window
         .update(cx, |pane, window, cx| pane.own_window(window, cx))

@@ -19,7 +19,7 @@ use ely_office::prelude::*;
 use ely_platform::AppId;
 use gpui::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity,
-    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Window, WindowBounds,
+    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Task, Window, WindowBounds,
     WindowOptions,
 };
 
@@ -156,28 +156,30 @@ pub fn show_window(
     display: &Rc<dyn PlatformDisplay>,
     presenter: bool,
     cx: &mut App,
-) -> gpui::Result<AnyWindowHandle> {
+) -> Task<gpui::Result<AnyWindowHandle>> {
     let show = show.clone();
-    Ok(match presenter {
-        true => cx
-            .open_window(options(display), |window, cx| {
+    match presenter {
+        true => {
+            let opening = cx.open_window(options(display), |window, cx| {
                 cover(window);
                 let view = cx.new(|cx| Presenter::new(show, cx));
                 window.focus(&view.read(cx).focus.clone(), cx);
                 log_keys(&view, "presenter", window, cx);
                 view
-            })?
-            .into(),
-        false => cx
-            .open_window(options(display), |window, cx| {
+            });
+            cx.spawn(async move |_| Ok(opening.await?.into()))
+        }
+        false => {
+            let opening = cx.open_window(options(display), |window, cx| {
                 cover(window);
                 let view = cx.new(|cx| Audience::new(show, cx));
                 window.focus(&view.read(cx).focus.clone(), cx);
                 log_keys(&view, "audience", window, cx);
                 view
-            })?
-            .into(),
-    })
+            });
+            cx.spawn(async move |_| Ok(opening.await?.into()))
+        }
+    }
 }
 
 impl Deck {
@@ -309,7 +311,6 @@ impl Deck {
     }
 
     fn open_show(&mut self, starting: Starting, cx: &mut Context<Self>) {
-        self.show_starting = false;
         let worker = self.core.worker.clone();
         let displays = super::screen::list(cx);
         let audience = (displays.iter())
@@ -354,37 +355,50 @@ impl Deck {
                 cx,
             )
         });
-        let mut windows = Vec::new();
         // The audience window opens last, so it is in front.
         let screens = presenter
             .map(|d| (d, true))
             .into_iter()
             .chain([(audience, false)]);
-        for (display, presenter) in screens {
-            match show_window(&show, display, presenter, cx) {
-                Ok(handle) => windows.push(handle),
-                Err(error) => {
+        let openings: Vec<_> = screens
+            .map(|(display, presenter)| show_window(&show, display, presenter, cx))
+            .collect();
+        cx.spawn(async move |deck, cx| {
+            let (mut windows, mut failed) = (Vec::new(), None);
+            for opening in openings {
+                match opening.await {
+                    Ok(handle) => windows.push(handle),
+                    Err(error) => failed = Some(error),
+                }
+            }
+            let shown = deck.update(cx, |deck, cx| {
+                deck.show_starting = false;
+                if let Some(error) = failed {
                     show.update(cx, |show, cx| {
                         show.windows = windows;
                         show.close(cx);
                     });
-                    return self.engine_failed(&format!("the show window: {error}"), cx);
+                    return deck.engine_failed(&format!("the show window: {error}"), cx);
                 }
+                log::info!("show: {} windows open", windows.len());
+                show.update(cx, |show, _| {
+                    show.presenter = windows.len() > 1;
+                    show.windows = windows;
+                });
+                show.update(cx, |show, cx| {
+                    show.follow_scores(scores, super::scoreboard::ask_table, cx)
+                });
+                if let Some(clocks) = clocks {
+                    show.update(cx, |show, cx| show.time_slides(timers, clocks, cx));
+                }
+                deck.show = Some(show);
+                cx.notify();
+            });
+            if let Err(error) = shown {
+                log::warn!("show: the deck closed while its show opened: {error}");
             }
-        }
-        log::info!("show: {} windows open", windows.len());
-        show.update(cx, |show, _| {
-            show.presenter = windows.len() > 1;
-            show.windows = windows;
-        });
-        show.update(cx, |show, cx| {
-            show.follow_scores(scores, super::scoreboard::ask_table, cx)
-        });
-        if let Some(clocks) = clocks {
-            show.update(cx, |show, cx| show.time_slides(timers, clocks, cx));
-        }
-        self.show = Some(show);
-        cx.notify();
+        })
+        .detach();
     }
 
     /// Show `id` closed its windows.

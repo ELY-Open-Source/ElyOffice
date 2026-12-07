@@ -23,7 +23,7 @@ impl Mail {
                 return;
             }
             log::info!("mail: a notice was opened");
-            ely_ui::tray::show_main(cx);
+            ely_ui::tray::show_main(cx).detach();
             this.update(cx, |mail, cx| {
                 // A search or filter may hide the new mail.
                 mail.stop_seeking(cx);

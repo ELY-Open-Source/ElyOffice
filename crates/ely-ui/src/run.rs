@@ -4,7 +4,7 @@ use ely_gpui_component::Assets;
 use ely_gpui_component::theme::ActiveTheme;
 use ely_platform::{AppId, env, graphics, instance::Start, logging, startup};
 use gpui::{
-    AnyWindowHandle, App, Bounds, Entity, Render, TitlebarOptions, Window, WindowBounds,
+    AnyWindowHandle, App, Bounds, Entity, Render, Task, TitlebarOptions, Window, WindowBounds,
     WindowDecorations, WindowOptions, px, size,
 };
 
@@ -78,9 +78,7 @@ pub fn run<V: Render>(
             )
         });
     // The Dock icon brings back a window the tray kept.
-    application.on_reopen(|cx| {
-        crate::tray::show_main(cx);
-    });
+    application.on_reopen(|cx| crate::tray::show_main(cx).detach());
     application.run(move |cx: &mut App| {
         let hands = crate::opening::keep(handed, cx);
         open(app, smoke, (root, more), hands, cx)
@@ -149,25 +147,31 @@ fn open<V: Render>(
         crate::windows::allow(app, more, cx);
     }
     crate::shell::want_scene();
-    let main = match main_window(app, smoke, root, cx) {
-        Ok(window) => window,
-        Err(error) => startup::fail(app, &format!("the window did not open: {error:#}")),
-    };
-    crate::tray::set_main(app, main, cx);
-    crate::opening::home(app, hands, cx);
-    // Settings alone would hold the lock yet open nothing.
-    crate::draining::quit_with_last_window(cx);
-    if smoke == Smoke::Off {
-        cx.activate(true);
-    }
-    // Benchmarks only: idle apps do nothing (PERF-02).
-    if ely_platform::env::flag("ELY_STALLS") == Some(true) {
-        crate::stalls::watch(cx);
-    }
-    if ely_platform::env::flag("ELY_FRAMES") == Some(true) {
-        crate::frames::watch(cx);
-    }
-    log::info!("{} window open", app.name());
+    let opening = main_window(app, smoke, root, cx);
+    cx.spawn(async move |cx| {
+        let main = match opening.await {
+            Ok(window) => window,
+            Err(error) => startup::fail(app, &format!("the window did not open: {error:#}")),
+        };
+        cx.update(|cx| {
+            crate::tray::set_main(app, main, cx);
+            crate::opening::home(app, hands, cx);
+            // Settings alone would hold the lock yet open nothing.
+            crate::draining::quit_with_last_window(cx);
+            if smoke == Smoke::Off {
+                cx.activate(true);
+            }
+            // Benchmarks only: idle apps do nothing (PERF-02).
+            if ely_platform::env::flag("ELY_STALLS") == Some(true) {
+                crate::stalls::watch(cx);
+            }
+            if ely_platform::env::flag("ELY_FRAMES") == Some(true) {
+                crate::frames::watch(cx);
+            }
+        });
+        log::info!("{} window open", app.name());
+    })
+    .detach();
 }
 
 /// Opens the main window where it last was.
@@ -176,7 +180,7 @@ pub(crate) fn main_window<V: Render>(
     smoke: Smoke,
     root: impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
     cx: &mut App,
-) -> anyhow::Result<AnyWindowHandle> {
+) -> Task<anyhow::Result<AnyWindowHandle>> {
     let mut options = WindowOptions {
         focus: smoke == Smoke::Off,
         inactive_frame_interval: (smoke != Smoke::Hold).then_some(Duration::from_millis(250)),
@@ -217,8 +221,8 @@ pub(crate) fn main_window<V: Render>(
         crate::windows::follow(&root, window, cx);
         log::info!("ui: root built");
         root
-    })?;
-    Ok(opened.into())
+    });
+    cx.spawn(async move |_| Ok(opened.await?.into()))
 }
 
 /// The launcher's longest stay; then the window shows the scene.

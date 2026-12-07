@@ -20,10 +20,10 @@ jiff = "0.2"
 anyhow = "1"
 directories = "6"
 dunce = "1"
-ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "a1de65bd82d12376ab25300c77c4ea781b12a608" }
+ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "4683da641e9dcb7cb0f53cea789613bd9ff2771c" }
 env_logger = "0.11"
-gpui = { package = "gpui-pre", version = "=0.3.15", default-features = false, features = ["stacker"] }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.15", features = ["font-kit", "wayland", "x11"] }
+gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false, features = ["stacker"] }
+gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", features = ["font-kit", "wayland", "x11"] }
 futures = "0.3"
 libc = "0.2"
 log = "0.4"
@@ -97,10 +97,11 @@ all = { level = "warn", priority = -1 }
 [patch.crates-io]
 arboard = { path = "vendor/arboard" }
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
-gpui-pre = { path = "vendor/gpui-pre" }
-gpui-pre-linux = { path = "vendor/gpui-pre-linux" }
-gpui-pre-macos = { path = "vendor/gpui-pre-macos" }
-gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
+gpui-pre = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "63253805008dfeb98a55a1fd61b5273340981caa" }
+gpui-pre-d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "63253805008dfeb98a55a1fd61b5273340981caa" }
+gpui-pre-linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "63253805008dfeb98a55a1fd61b5273340981caa" }
+gpui-pre-macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "63253805008dfeb98a55a1fd61b5273340981caa" }
+gpui-pre-windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "63253805008dfeb98a55a1fd61b5273340981caa" }
 mail-parser = { path = "vendor/mail-parser" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
 zbus = { path = "vendor/zbus" }

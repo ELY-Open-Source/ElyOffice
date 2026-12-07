@@ -9,7 +9,7 @@ use ely_mail_engine::{
     read,
 };
 use ely_platform::AppId;
-use gpui::{App, AppContext as _, Context, WeakEntity, Window, WindowHandle, px, size};
+use gpui::{App, AppContext as _, Context, Task, WeakEntity, Window, WindowHandle, px, size};
 
 use crate::{
     compose::{Compose, Reopened},
@@ -254,7 +254,7 @@ impl Mail {
                     let from = preferred
                         .filter(|id| senders.iter().any(|sender| sender.id == *id))
                         .unwrap_or(senders[0].id);
-                    let opened = mail.open_compose(
+                    let opening = mail.open_compose(
                         Opening {
                             senders,
                             from,
@@ -264,11 +264,14 @@ impl Mail {
                         },
                         cx,
                     );
-                    if let Some(window) = opened.filter(|_| !files.is_empty()) {
-                        window
-                            .update(cx, |compose, _, cx| compose.attach(files, cx))
-                            .ok();
-                    }
+                    cx.spawn(async move |_, cx| {
+                        if let Some(window) = opening.await.filter(|_| !files.is_empty()) {
+                            window
+                                .update(cx, |compose, _, cx| compose.attach(files, cx))
+                                .ok();
+                        }
+                    })
+                    .detach();
                 }
                 Err(error) => mail.failed("mail.write.unread", &error, cx),
             },
@@ -281,9 +284,7 @@ impl Mail {
             cx,
             move |store| answered(store, id, how),
             |mail, read, cx| match read {
-                Ok(opening) => {
-                    mail.open_compose(opening, cx);
-                }
+                Ok(opening) => mail.open_compose(opening, cx).detach(),
                 Err(error) => mail.failed("mail.write.unread", &error, cx),
             },
         );
@@ -293,7 +294,7 @@ impl Mail {
         &mut self,
         opening: Opening,
         cx: &mut Context<Self>,
-    ) -> Option<WindowHandle<Compose>> {
+    ) -> Task<Option<WindowHandle<Compose>>> {
         let mut options = ely_ui::window_options(AppId::Mail, size(px(760.0), px(680.0)), cx);
         let subject = match (&opening.draft, &opening.answered) {
             (Some(draft), _) => Some(&draft.unsent.subject),
@@ -311,16 +312,23 @@ impl Mail {
         let opened = cx.open_window(options, |window, cx| {
             cx.new(|cx| Compose::new(this, opening, window, cx))
         });
-        match opened {
-            Ok(window) => {
-                log::info!("mail: a compose window opened");
-                self.offer_contacts(window, cx);
-                Some(window)
-            }
-            Err(error) => {
-                self.failed("mail.write.unopened", &format!("{error:#}"), cx);
-                None
-            }
-        }
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            let shown = this.update(cx, |mail, cx| match opened {
+                Ok(window) => {
+                    log::info!("mail: a compose window opened");
+                    mail.offer_contacts(window, cx);
+                    Some(window)
+                }
+                Err(error) => {
+                    mail.failed("mail.write.unopened", &format!("{error:#}"), cx);
+                    None
+                }
+            });
+            shown
+                .inspect_err(|gone| log::warn!("mail: the compose window lost its mail: {gone}"))
+                .ok()
+                .flatten()
+        })
     }
 }

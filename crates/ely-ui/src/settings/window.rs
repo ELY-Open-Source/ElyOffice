@@ -49,12 +49,14 @@ pub fn open(app: AppId, cx: &mut gpui::App) {
     if let Some(bar) = options.titlebar.as_mut() {
         bar.title = Some(text(cx, "settings.title", &[]));
     }
-    match cx.open_window(options, |window, cx| {
+    let opening = cx.open_window(options, move |window, cx| {
         cx.new(|cx| SettingsView::new(app, window, cx))
-    }) {
-        Ok(handle) => cx.set_global(Opened(Some(handle))),
+    });
+    cx.spawn(async move |cx| match opening.await {
+        Ok(handle) => cx.update(|cx| cx.set_global(Opened(Some(handle)))),
         Err(error) => log::error!("settings: the window did not open: {error:#}"),
-    }
+    })
+    .detach();
 }
 
 pub struct SettingsView {
