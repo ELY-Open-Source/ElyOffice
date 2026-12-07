@@ -2515,7 +2515,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：待修 1（延期的 PR 已有未完条目时会在下一节排两次，应并入已有条目），发回
   - dev-3 交 86bb138f，送审第 2 轮
   - 第 2 轮 PASS（86bb138f），已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（b63a5f79）为 success
-- [>] R28.22 各发布机的共享引擎（`ELY_SHARE`）带补丁 0229 重建并验证：Mac arm64、Mac Intel（有该机时）、Windows（本机）、Linux（Omarchy）；常设决定“新的 LibreOffice 补丁须先在各机的共享引擎上重建”
+- [x] R28.22 各发布机的共享引擎（`ELY_SHARE`）带补丁 0229 重建并验证：Mac arm64、Mac Intel（有该机时）、Windows（本机）、Linux（Omarchy）；常设决定“新的 LibreOffice 补丁须先在各机的共享引擎上重建”
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报带全序列；各机设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 通过，并记各机的 `ely-kernel-id`；0229 在 Windows 或 Linux 编不过即回报
   - 依赖：R28.6。文件：无（只动各机 `engines/` 与共享引擎，不入库）；编不过须改补丁时另立条
   - 2026-12-07 派发：dev-5
@@ -2523,7 +2523,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进度：Mac x86_64 已重建（kernel-id 2c4df947）；本机在建。dev-5 指出 Windows 发布作业跑在发布机 `elysia-windows`（端口 7884，用户 raidenmei，昨天的发布日志为 221 个补丁），不是本机；已加进本条
   - 进度：本机已重建（kernel-id 94244a49，`shown_part` 3 次各 14 过）；发布机 7884 可连，构建已起。登记：本机这次增量构建 make 实为 -j32（约 11 分钟），并行数取自 `PARALLELISM` 而不是 OMP_NUM_THREADS，以后在本机建内核设 `PARALLELISM=19`
   - dev-5 总回报：五棵共享引擎树都带 0229 重建，`--check` 皆 “holds all 222 patches”。kernel-id：Mac arm64 e9d8a8b0、Mac x86_64 2c4df947、Linux fe3fa68e、Windows 发布机 c9e61a28、本机 94244a49。`shown_part`：Linux、发布机、本机各 3 次全过（14 项）；Mac 两种架构上只有 R28.23 那条测试偶发败（arm64 6 次败 3，x86_64 3 次败 1）。不入库的工作，无受审哈希
-  - 待办：R28.23 合入后在 Mac 两种架构上重跑 `shown_part` 全过再勾；其后通知 dev-5 删各机的 `~/ely-dev5`
+  - 已办：main 46d15027 上 Mac arm64 与 x86_64 的 `shown_part` 各 10 次全过（每次 18 项）；各机的临时克隆已删（先只删链接），清理后各共享引擎的 kernel-id 与重建时相同
 - [x] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
