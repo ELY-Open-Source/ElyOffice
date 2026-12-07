@@ -2490,6 +2490,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.7。文件：`crates/ely-files/src/crash.rs`、`crates/ely-mail-engine/src/store/mbox.rs`
   - 2026-12-07 派发：dev-4
   - dev-4 证实两处在 Windows 上都败（os error 5），`persist_noclobber` 不受影响不改。lead 定：`ely-platform` 公开 R28.7 的建私有文件函数供设置与 `crash.rs` 用；邮件引擎不为此依赖 `ely-platform`，在 `mbox.rs` 留一份本地的（文件范围加 `crates/ely-platform/src/`）
+  - dev-4 回报 0206522e，第 1 轮 FAIL：待修 1（公开函数的注释承诺仅创建者可读，Windows 上并无此保证），发回。Linux 上未跑（dev-4 两次连不上 Omarchy）
 - [x] R28.21 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改）：以分支 failed/R28.10 的 cd63189b 为底（其 32–38、42 行与 43 行按事件时刻定截止的写法已过审），只补第 3 轮的阻断：定不出截止时 head 的 PR 不记在 90 下，记进本节的“延期到下一节”清单（PR 编号、当前 head、原因），该清单不挡 90；建新节的一步把清单逐条转成新节的条目（不靠 `since=T` 的补扫）
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 为 1（32 行，现行规则的“没有 advisor”与沿革）；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出；`grep -n '延期到下一节' docs/standing.md` 在冻结补扫与建新节两处都有
   - 依赖：无（R28.10 已 `[!]`）。文件：`docs/standing.md`、`docs/agent-text.md`
