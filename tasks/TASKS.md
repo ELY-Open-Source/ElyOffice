@@ -2624,6 +2624,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
 - 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
+- 延期到下一节（不挡 90；建新节时逐条转成新节的条目）：
+  - gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定，指明不进本节）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）
+    - 先核对修复一条没丢：`vendor/gpui-pre`、`gpui-pre-linux`、`gpui-pre-macos`、`gpui-pre-windows` 各自相对 crates.io 0.3.15 原版的 diff（按 main 的 f0090b22 及其后对这四个目录的改动），逐条都在该分支头相对其第一个提交的 diff 里；缺任何一条即停，把缺的那段报用户，不切换
+    - `Cargo.toml` 的 `[patch.crates-io]` 四条都改成 `{ git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "<分支头的完整 SHA>" }`，同一个 rev；删 `vendor/` 下这四个 gpui 目录，`vendor/` 其余 crate 不动；`Cargo.lock` 只变这四个包的来源，其余包版本不变，以 `git diff` 为证
+    - 同一提交改 `AGENTS.md`：四个 crate 来自 ely-gpui-pre 的 0.3.15 分支的同一个 rev，ELYTerminal、ElyOffice、Ely-GPUI-Components 三个项目共用；以后 gpui 的修复只在 ely-gpui-pre 里做并推上去，再改这里的 rev，不再放进 `vendor/`；上游升级时在 ely-gpui-pre 开新版本分支，三个项目一起换；现有说 gpui 是“crates.io 的 gpui-pre”及 `vendor/`、`patches/` 里提到 gpui 的句子同改。`scripts/fetch-references.sh` 与其他脚本、CI、文档里引用 `vendor/gpui-pre*` 的地方一并改
+    - 审查与测试须覆盖鼠标命中、指针离开、Linux 剪贴板与拖放（切换后多出 ELYTerminal 的 Wayland 剪贴板与拖放改动、Windows 回退字体补丁等；组件库的图层命中顺序与 Windows 指针离开修复本就有）
+    - 完成标准：`grep -c 'ely-gpui-pre.git' Cargo.toml` 为 4 且四条 rev 相同；`vendor/` 下无 `gpui-pre*` 目录；verify 在本机通过，并在 Mac 与 Omarchy 各跑过一次；origin/main 头提交的 CI 全绿；合并后把用到的 rev 报用户
+    - 与 R28.28（升 gpui-pre 0.3.16）相关：0.3.16 须在 ely-gpui-pre 开新版本分支、三个项目一起换，R28.28 落地前照此重定做法
+    - 用户的未跟踪文件 `OPTIMIZATION.md` 与 `site/video/update-*` 不动
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
