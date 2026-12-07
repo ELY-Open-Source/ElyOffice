@@ -92,7 +92,7 @@ impl Store {
         let mut fields = self.read()?;
         fields.insert(key.into(), value);
         fields.insert("version".into(), VERSION.into());
-        let mut temp = tempfile::Builder::new().make_in(dir, private)?;
+        let mut temp = tempfile::Builder::new().make_in(dir, private_file)?;
         temp.write_all(&serde_json::to_vec_pretty(&Value::Object(fields))?)?;
         temp.as_file().sync_all()?;
         let mut temp = temp.into_temp_path();
@@ -105,7 +105,7 @@ impl Store {
 }
 
 /// A new file only its user reads.
-fn private(path: &Path) -> io::Result<std::fs::File> {
+pub fn private_file(path: &Path) -> io::Result<std::fs::File> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]

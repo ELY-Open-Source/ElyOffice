@@ -85,8 +85,17 @@ fn a_folder_exports_whole_messages_and_reads_back() {
     std::fs::write(&kept, b"kept").unwrap();
     assert!(store.export_mbox(inbox, &kept, false).is_err(), "no replacing unasked");
     assert_eq!(std::fs::read(&kept).unwrap(), b"kept");
+    // A reader holding the old file does not block it.
+    let reading = std::fs::File::open(&kept).unwrap();
     store.export_mbox(inbox, &kept, true).unwrap();
+    drop(reading);
     assert_ne!(std::fs::read(&kept).unwrap(), b"kept");
+    #[cfg(unix)]
+    for written in [&file, &kept] {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(written).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "{}: {mode:o}", written.display());
+    }
     let text = std::fs::read(&file).unwrap();
     assert!(text.starts_with(b"From cy@example.com Mon Jan  1 10:00:00 2024\n"));
     let back = store.import_mbox(ann, "Back", Cursor::new(text)).unwrap();

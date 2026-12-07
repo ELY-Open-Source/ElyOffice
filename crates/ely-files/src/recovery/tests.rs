@@ -323,6 +323,28 @@ fn the_lock_tells_crash_from_discard() {
 }
 
 #[test]
+fn the_lock_is_rewritten_while_a_check_reads_it() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let lock = Crash::open(dir.path(), 4242).expect("the lock opens");
+    // Another launch's check holds the lock open.
+    let reading = std::fs::File::open(dir.path().join("session.lock")).expect("a reader");
+    lock.discard().expect("the discard lands");
+    Crash::open(dir.path(), 7).expect("the lock reopens");
+    drop(reading);
+    assert_eq!(Crash::check(dir.path(), |pid| pid == 7).expect("the check"), Marker::Clean);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_lock_stays_private_to_its_user() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    Crash::open(dir.path(), 7).expect("the lock opens");
+    let mode = std::fs::metadata(dir.path().join("session.lock")).expect("the lock").permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+}
+
+#[test]
 fn the_scheduler_writes_every_interval_and_stops() {
     use std::sync::atomic::{AtomicU64, Ordering};
     let dir = tempfile::tempdir().expect("a temp dir");
