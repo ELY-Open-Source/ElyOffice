@@ -48,7 +48,16 @@ pub struct Updates {
     /// Why the last install failed, for the window to say.
     pub note: Option<String>,
     /// The open dialog follows the offer.
-    dialog: Option<(WindowHandle<Hosted<UpdateDialog>>, Subscription)>,
+    dialog: Option<Dialog>,
+}
+
+/// The offer's dialog, opening or open.
+enum Dialog {
+    Opening,
+    Open {
+        shown: WindowHandle<Hosted<UpdateDialog>>,
+        _follow: Subscription,
+    },
 }
 
 /// What an update says to the window.

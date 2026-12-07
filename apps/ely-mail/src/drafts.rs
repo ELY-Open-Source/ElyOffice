@@ -278,17 +278,54 @@ impl Mail {
                 })
             },
             move |mail, read, cx| {
-                mail.reopening.remove(&id);
                 if mail.unwanted.remove(&id) {
+                    mail.reopening.remove(&id);
                     log::info!("mail: draft {} was deleted while opening", id.0);
                     return mail.drop_draft(id, None, cx);
                 }
-                match read {
-                    Ok(opening) => mail.open_compose(opening, cx).detach(),
-                    Err(error) => mail.failed("mail.drafts.unread", &error, cx),
-                }
+                let opening = match read {
+                    Ok(opening) => mail.open_compose(opening, cx),
+                    Err(error) => {
+                        mail.reopening.remove(&id);
+                        return mail.failed("mail.drafts.unread", &error, cx);
+                    }
+                };
+                // It stays reopening until its window is there.
+                cx.spawn(async move |mail, cx| {
+                    let compose = opening.await;
+                    let done = mail.update(cx, |mail, cx| mail.reopened(id, compose, cx));
+                    if let Err(gone) = done {
+                        log::warn!("mail: draft {} opened after its mail went: {gone}", id.0);
+                    }
+                })
+                .detach();
             },
         );
+    }
+
+    /// Its window opened or failed; a pending delete runs.
+    fn reopened(
+        &mut self,
+        id: DraftId,
+        compose: Option<WindowHandle<Compose>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.reopening.remove(&id);
+        if !self.unwanted.remove(&id) {
+            return;
+        }
+        log::info!("mail: draft {} was deleted while its window opened", id.0);
+        let Some(compose) = compose else {
+            return self.drop_draft(id, None, cx);
+        };
+        // The window drops it through Mail, busy here.
+        cx.defer(move |cx| {
+            compose
+                .update(cx, |compose, window, cx| {
+                    compose.confirm_discard(window, cx)
+                })
+                .ok();
+        });
     }
 
     /// The account and TLS a server step needs.

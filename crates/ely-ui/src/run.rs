@@ -147,14 +147,12 @@ fn open<V: Render>(
         crate::windows::allow(app, more, cx);
     }
     crate::shell::want_scene();
-    let opening = main_window(app, smoke, root, cx);
+    let opening = crate::tray::open_main(app, main_window(app, smoke, root, cx), cx);
     cx.spawn(async move |cx| {
-        let main = match opening.await {
-            Ok(window) => window,
-            Err(error) => startup::fail(app, &format!("the window did not open: {error:#}")),
-        };
+        if let Err(error) = opening.await {
+            startup::fail(app, &format!("the window did not open: {error}"));
+        }
         cx.update(|cx| {
-            crate::tray::set_main(app, main, cx);
             crate::opening::home(app, hands, cx);
             // Settings alone would hold the lock yet open nothing.
             crate::draining::quit_with_last_window(cx);

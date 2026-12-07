@@ -28,21 +28,27 @@ use std::sync::{
 use super::{current, set};
 use crate::{i18n::text, shell::Shell, updates::Checked};
 
-/// The open settings window, one per app.
+/// The settings window, one per app.
 #[derive(Clone, Copy)]
-struct Opened(Option<WindowHandle<SettingsView>>);
+enum Opened {
+    Opening,
+    Open(WindowHandle<SettingsView>),
+}
 
 impl Global for Opened {}
 
 /// Opens the settings window, or brings it forward.
 pub fn open(app: AppId, cx: &mut gpui::App) {
-    let shown = cx.try_global::<Opened>().and_then(|opened| opened.0);
-    if let Some(handle) = shown
-        && handle
-            .update(cx, |_, window, _| window.activate_window())
-            .is_ok()
-    {
-        return;
+    match cx.try_global::<Opened>().copied() {
+        Some(Opened::Opening) => return log::info!("settings: the window is opening"),
+        Some(Opened::Open(handle))
+            if handle
+                .update(cx, |_, window, _| window.activate_window())
+                .is_ok() =>
+        {
+            return;
+        }
+        _ => {}
     }
     let mut options =
         crate::run::window_options(app, gpui::size(gpui::px(720.0), gpui::px(520.0)), cx);
@@ -52,9 +58,16 @@ pub fn open(app: AppId, cx: &mut gpui::App) {
     let opening = cx.open_window(options, move |window, cx| {
         cx.new(|cx| SettingsView::new(app, window, cx))
     });
-    cx.spawn(async move |cx| match opening.await {
-        Ok(handle) => cx.update(|cx| cx.set_global(Opened(Some(handle)))),
-        Err(error) => log::error!("settings: the window did not open: {error:#}"),
+    cx.set_global(Opened::Opening);
+    cx.spawn(async move |cx| {
+        let opened = opening.await;
+        cx.update(|cx| match opened {
+            Ok(handle) => cx.set_global(Opened::Open(handle)),
+            Err(error) => {
+                cx.remove_global::<Opened>();
+                log::error!("settings: the window did not open: {error:#}");
+            }
+        })
     })
     .detach();
 }

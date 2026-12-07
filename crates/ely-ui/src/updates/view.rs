@@ -11,7 +11,7 @@ use gpui::{
     WindowHandle, div,
 };
 
-use super::{Phase, Release, Updates};
+use super::{Dialog, Phase, Release, Updates};
 
 impl Render for Updates {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -39,7 +39,12 @@ impl Render for Updates {
 /// The offer, its download and restart, in a dialog.
 pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
     // One dialog: a second click brings it forward.
-    if let Some(shown) = this.read(cx).dialog.as_ref().map(|(shown, _)| *shown)
+    let shown = match this.read(cx).dialog.as_ref() {
+        Some(Dialog::Opening) => return log::info!("updates: the dialog is opening"),
+        Some(Dialog::Open { shown, .. }) => Some(*shown),
+        None => None,
+    };
+    if let Some(shown) = shown
         && shown
             .update(cx, |_, window, _| window.activate_window())
             .is_ok()
@@ -77,20 +82,27 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
     }
     log::info!("updates: the dialog opens for {name} {version}");
     let opening = dialog.open(cx);
+    this.update(cx, |updates, _| updates.dialog = Some(Dialog::Opening));
     let this = this.clone();
     cx.spawn(async move |cx| {
         let handle = match opening.await {
             Ok(handle) => handle,
             Err(error) => {
                 log::error!("updates: the dialog did not open: {error}");
-                return this.update(cx, |_, cx| {
+                return this.update(cx, |updates, cx| {
+                    updates.dialog = None;
                     cx.emit(super::UpdateNews::Failed(error.to_string()))
                 });
             }
         };
         cx.update(|cx| {
             let follow = cx.observe(&this, move |this, cx| follow(&this, handle, &release, cx));
-            this.update(cx, |updates, _| updates.dialog = Some((handle, follow)));
+            this.update(cx, |updates, _| {
+                updates.dialog = Some(Dialog::Open {
+                    shown: handle,
+                    _follow: follow,
+                })
+            });
         });
     })
     .detach();
@@ -130,11 +142,7 @@ fn follow(
         let this = this.clone();
         cx.defer(move |cx| {
             this.update(cx, |updates, _| {
-                if updates
-                    .dialog
-                    .as_ref()
-                    .is_some_and(|(shown, _)| *shown == handle)
-                {
+                if matches!(&updates.dialog, Some(Dialog::Open { shown, .. }) if *shown == handle) {
                     updates.dialog = None;
                 }
             })

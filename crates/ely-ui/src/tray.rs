@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use ely_gpui_component::desktop::{TrayIcon, TrayItem, TrayLook};
 use ely_platform::AppId;
+use futures::future::{FutureExt as _, Shared};
 use gpui::{AnyWindowHandle, App, Entity, Global, QuitMode, Task, Window, WindowId};
 
 use crate::{Root, i18n};
@@ -20,7 +21,16 @@ struct Main {
     /// Open document windows; the last active is last.
     windows: Vec<AnyWindowHandle>,
     kept: Option<Kept>,
+    /// A main window under way; later asks share it.
+    opening: Option<Opening>,
+    /// Later windows under way.
+    arriving: usize,
+    /// The last window closed while others were under way.
+    waived: bool,
 }
+
+/// A main window opening, shared by those who wait.
+pub(crate) type Opening = Shared<Task<Result<AnyWindowHandle, String>>>;
 
 impl Global for Main {}
 
@@ -49,6 +59,9 @@ pub(crate) fn set_main(app: AppId, window: AnyWindowHandle, cx: &mut App) {
             app,
             windows: vec![window],
             kept: None,
+            opening: None,
+            arriving: 0,
+            waived: false,
         }),
     }
     announce(cx);
@@ -93,8 +106,14 @@ pub(crate) fn closed(window: WindowId, cx: &mut App) -> bool {
         main.windows.len()
     );
     let (left, kept) = (!main.windows.is_empty(), main.kept.is_some());
+    let coming = main.arriving > 0 || main.opening.is_some();
+    main.waived = !left && coming;
     announce(cx);
     if left {
+        return false;
+    }
+    if coming {
+        log::info!("tray: the last window closed while another opens");
         return false;
     }
     if !kept {
@@ -136,6 +155,9 @@ pub fn keep(
             app,
             windows: Vec::new(),
             kept,
+            opening: None,
+            arriving: 0,
+            waived: false,
         }),
     }
     Ok(())
@@ -174,6 +196,9 @@ pub fn show_main(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
     if let Some(window) = window {
         return Task::ready(front(window, cx));
     }
+    if let Some(opening) = main.opening.clone() {
+        return cx.spawn(async move |_| opening.await.ok());
+    }
     let Some(reopen) = main.kept.as_ref().map(|kept| kept.reopen.clone()) else {
         return Task::ready(None);
     };
@@ -183,19 +208,76 @@ pub fn show_main(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
         move |_, window, cx| reopen(window, cx),
         cx,
     );
+    let opening = open_main(app, opening, cx);
     cx.spawn(async move |cx| match opening.await {
         Ok(window) => {
             log::info!("tray: the main window opened again");
-            cx.update(|cx| {
-                cx.global_mut::<Main>().windows.push(window);
-                front(window, cx)
-            })
+            cx.update(|cx| front(window, cx))
         }
         Err(error) => {
-            log::error!("tray: the main window did not open again: {error:#}");
+            log::error!("tray: the main window did not open again: {error}");
             None
         }
     })
+}
+
+/// A main window opening; asks meanwhile wait for it.
+pub(crate) fn open_main(
+    app: AppId,
+    opening: Task<anyhow::Result<AnyWindowHandle>>,
+    cx: &mut App,
+) -> Opening {
+    let opening = cx
+        .spawn(async move |cx| {
+            let opened = opening.await.map_err(|error| format!("{error:#}"));
+            cx.update(|cx| {
+                cx.global_mut::<Main>().opening = None;
+                if let Ok(window) = opened {
+                    set_main(app, window, cx);
+                }
+            });
+            opened
+        })
+        .shared();
+    main_mut(app, cx).opening = Some(opening.clone());
+    opening
+}
+
+/// The window list, made if none yet.
+fn main_mut(app: AppId, cx: &mut App) -> &mut Main {
+    if !cx.has_global::<Main>() {
+        cx.set_global(Main {
+            app,
+            windows: Vec::new(),
+            kept: None,
+            opening: None,
+            arriving: 0,
+            waived: false,
+        });
+    }
+    cx.global_mut::<Main>()
+}
+
+/// A later window is under way.
+pub(crate) fn arriving(app: AppId, cx: &mut App) {
+    main_mut(app, cx).arriving += 1;
+}
+
+/// A later window opened or failed; true quits.
+pub(crate) fn arrived(app: AppId, opened: Option<AnyWindowHandle>, cx: &mut App) -> bool {
+    let main = main_mut(app, cx);
+    main.arriving -= 1;
+    if let Some(window) = opened {
+        main.waived = false;
+        set_main(app, window, cx);
+        return false;
+    }
+    let last = main.arriving == 0 && main.windows.is_empty() && main.opening.is_none();
+    if !(last && std::mem::take(&mut main.waived)) {
+        return false;
+    }
+    log::info!("tray: the window under way failed and none is left");
+    true
 }
 
 fn front(window: AnyWindowHandle, cx: &mut App) -> Option<AnyWindowHandle> {

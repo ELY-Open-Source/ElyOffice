@@ -94,7 +94,7 @@ R14.29（过审：R16.18 加审 r4 PASS，bda2e9a0）：可视模式拖动与 Sh
 | R-06 | P1 | 未复审的项更多 | R18.32：说明公布 `[~]` 的数目（门 r1 过审；2026-11-20 起写在不公开的 `docs/releases/<版本>.md`，R20.30）；涉及保存、恢复、更新、发信的十一项各补审一轮，全部过审 |
 | R-07 | P1 | 证书信任未过审 | R18.19 三轮用尽（`[~]`）：r3 查出的 Unicode 3.2 规范化差异已修；自签名不受信的测试三端都有 |
 | R-08 | P1 | 上游补丁 | R18.11 过审（r2）：`patches/UPSTREAM.md` 列出 53 处纯缺陷修复与复现；一个都没交上游（要所有者的账号与贡献协议），验收的“一半有链接”未达 |
-| R-09 | P2 | gpui 修改压成一个提交 | R18.23 过审（r2）：`patches/gpui` 十三个补丁，`vendor-gpui.sh` 由原版重建并逐字节核对 |
+| R-09 | P2 | gpui 修改压成一个提交 | R18.23 过审（r2）：`patches/gpui`（已移除） 十三个补丁，`vendor-gpui.sh`（已移除） 由原版重建并逐字节核对 |
 | R-10 | P1 | 性能基线过期 | R18.30 三轮用尽（`[!]`）：门的一半过审（r2）；基准进发布的门，缺项与变慢三成都须写原因；两处退步查明并修好一处；ElyTree 的“内存上涨”是 malloc 分区，不是泄漏（`MALLOC_ARENA_MAX=2`）；本机 Linux 全量记录已写（`7937f129`），全部达标；三行按键到帧较 WSL2 下的上一份慢过三成，原因未查明（环境与代码同时变了）；r3 查出 PERF-08 的两处漏报，末轮后已修、未复审 |
 | R-11 | P2 | 更新只依赖 github.com | R18.25 过审（r1）：屏蔽 GitHub 后经官网转发检查与下载都成 |
 | R-12 | P1 | 读屏只读到当前段落 | R18.7 过审（r3）：ElyDoc 交出正文全部段落，Orca 从插入点连读到文末；表格与演示仍只到当前格、当前段 |
@@ -424,11 +424,11 @@ R21.38：R21.0 至 R21.43 逐条核对（用户 2026-11-24 定的外部 PR、新
 | R21.37c | 过审 | #111 长 Word 文件排出首页即可用（补丁 0160，Writer 不再整篇 Repaginate） | `a_long_document_loads_before_its_layout_ends`；`tasks/reviews/R21.37c-r1.md` PASS | 041c754f | 报告者的原文件不能外发、版本未写，以同量级样本在 7877 实测；macOS 未跑（见表下） |
 | R21.37d | 过审 | #113 双页视图封面单排、成对翻页；三端量滚动帧时 | `side_by_side_turns_a_pair_and_the_cover_stands_alone`、`a_book_shows_the_cover_alone_then_pairs`、`tests/perf/pdfscroll.py`；`tasks/reviews/R21.37d-r1.md` PASS | 3891e8b9 | 双页一半做完；卡顿一半未在报告者的环境复现、未修（见表下）：ElyPDF 帧绘制 2–4 ms、无丢帧，7877（WARP）受 DwmFlush 约 45 Hz 限、Omarchy（llvmpipe）CPU 光栅，软件渲染下达不到 120 FPS；真 120 Hz 显示器未测 |
 | R21.37e | 过审 | #114 单页视图滚过页边翻页，方向键各视图可用 | `a_single_page_turns_when_the_wheel_goes_past_it`、`arrows_scroll_and_turn_in_every_view`；`tasks/reviews/R21.37e-r1.md` PASS | c930f690 | 真机触控板未试（Mac 上系统级滚轮探测过） |
-| R21.37a | 过审 | `gpui-pre` 升到 0.3.14，组件库与 GPUI Kit 0.11.0 并存 | `scripts/vendor-gpui.sh`（`check`）、`tests/scripts/macos-names.sh`；`tasks/reviews/R21.37a-r1.md` PASS | 34a711ee | 未以 VoiceOver 亲听（AX 树经 `macos-names.sh` 核过） |
+| R21.37a | 过审 | `gpui-pre` 升到 0.3.14，组件库与 GPUI Kit 0.11.0 并存 | `scripts/vendor-gpui.sh`（已移除）（`check`）、`tests/scripts/macos-names.sh`；`tasks/reviews/R21.37a-r1.md` PASS | 34a711ee | 未以 VoiceOver 亲听（AX 树经 `macos-names.sh` 核过） |
 | R21.37f | 过审 | ElyTable 边框样式与粗细两个下拉有读屏名 | `tests/scripts/macos-names.sh`；`tasks/reviews/R21.37f-r1.md` PASS | c9a53564 | Windows、Linux 的无障碍脚本不核控件名，未跑 |
 | R21.37g | 过审 | Omarchy 上四条单测失败（main 上同败）：两条中文字体测试放宽到 Linux 上同类的系统字体，ElyMark 替身移到子进程 | `a_file_open_in_elymark_is_not_overwritten`、`a_missing_chinese_font_falls_to_a_text_face_of_its_kind`；`tasks/reviews/R21.37g-r1.md` PASS | 57422954 | `stand_ins` 今日三遍不复现，R21.37c 时的失败未归因 |
 | R21.37h | 过审 | `*-cli.sh` 收尾与重启前等 LOK worker 退出 | `tests/scripts/lok-workers.sh`；`tasks/reviews/R21.37h-r1.md` PASS | 60f9c085 | — |
-| R21.37i | 过审 | main 上 `pr.yml` 自 R21.37d 起全红：三处本机证据补标，`vendor-gpui.sh` 的临时仓不随本机 Git 改行尾 | `scripts/vendor-gpui.sh`、`tests/scripts/records.py`；`tasks/reviews/R21.37i-r1.md` PASS | 27d5c803 | — |
+| R21.37i | 过审 | main 上 `pr.yml` 自 R21.37d 起全红：三处本机证据补标，`vendor-gpui.sh`（已移除） 的临时仓不随本机 Git 改行尾 | `scripts/vendor-gpui.sh`（已移除）、`tests/scripts/records.py`；`tasks/reviews/R21.37i-r1.md` PASS | 27d5c803 | — |
 | R21.38 | 过审 | 本表与顾问终审 | 无测试；`tasks/reviews/R21.38-r1.md` PASS | 6f8cce58 | — |
 | R21.39 | 过审 | PR #115 Office 存盘时 PNG、JPEG 只存不压（补丁 0161） | `office_saves_store_png_and_jpeg_without_deflating`；`tasks/reviews/R21.39-r1.md` PASS | 2cddcc98 | macOS 未跑（见表下）；在 Microsoft Office 里打开存出的文件未试 |
 | R21.40 | 过审 | PR #116 Linux 引擎缓存大图的缩放副本（补丁 0162–0169，上游回移） | `an_edited_large_picture_paints_as_a_fresh_load_does`；`tasks/reviews/R21.40-r1.md` PASS | 5c17f0be | 重绘耗时未在此重测（PR 在 6c8e2e5a 上量）；macOS 未跑（见表下） |
@@ -563,7 +563,7 @@ R27 条目 140 条：`[x]` 76，[!] 63，未做 1（R27.91 本条）。76 是勾
 | R27.7 | 已勾 | #152a 设首行缩进后，空段的插入点不在缩进处，键入后才跳过去（DOC-03）：用中文输入法复现；查插入点矩形取自内核… | TASKS 1292 |
 | R27.8 | [!] | #152b 键入文字后字体框变空，未键入时有名（DOC-02）：先与 #128、#83 一起看是否同为西文与中文字体槽；… | TASKS 1297 |
 | R27.9 | 已勾 | PR #157 放映叠层（记分板、倒计时）各系统同色：理由是“观众看到的画面不因演讲者的机器而变”，属改常规：改 `ag… | TASKS 1304 |
-| R27.10 | [!] | PR #154 选放映的屏幕并记住，F5 直接在所选屏放映，演讲者视图改由菜单进：`vendor/gpui-pre-li… | TASKS 1308 |
+| R27.10 | [!] | PR #154 选放映的屏幕并记住，F5 直接在所选屏放映，演讲者视图改由菜单进：`vendor/gpui-pre-li…（已移除） | TASKS 1308 |
 | R27.11 | 已勾 | PR #158 合并前的核对：在 PowerPoint 里开 PR 存出的 pptx（浅色与深色样式，看是否黑字黑底）；… | TASKS 1313 |
 | R27.12 | [!] | PR #158 幻灯片母版合并：整份样式（照 R27.11 的修法）、单页背景、母版上的 logo 与文字、视图菜单的母… | TASKS 1320 |
 | R27.13 | 已勾 | #155 ElyShow 自动页码：母版上的幻灯片编号字段；查 PPTX 有无零填充（无即答不做）、内核读写 `firs… | TASKS 1335 |

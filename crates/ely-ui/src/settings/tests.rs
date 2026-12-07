@@ -762,3 +762,20 @@ fn an_older_reread_landing_last_changes_nothing(cx: &mut TestAppContext) {
         );
     });
 }
+
+#[gpui::test]
+fn two_asks_in_one_turn_open_one_settings_window(cx: &mut TestAppContext) {
+    let _file = installed(cx);
+    cx.update(|cx| {
+        super::open(AppId::Doc, cx);
+        super::open(AppId::Doc, cx);
+    });
+    cx.run_until_parked();
+    let settings = cx.update(|cx| {
+        cx.windows()
+            .iter()
+            .filter(|window| window.downcast::<SettingsView>().is_some())
+            .count()
+    });
+    assert_eq!(settings, 1, "one settings window");
+}

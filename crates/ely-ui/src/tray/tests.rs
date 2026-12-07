@@ -25,6 +25,7 @@ fn root(window: &mut Window, cx: &mut gpui::App) -> gpui::Entity<crate::Root> {
 }
 
 fn installed(cx: &mut TestAppContext) {
+    ely_platform::test_root();
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
@@ -106,11 +107,14 @@ async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) 
         "the tray keeps the app"
     );
     assert!(cx.update(|cx| cx.windows().is_empty()));
-    // The tray's first item.
-    cx.update(|cx| super::picked(0, cx));
+    // The tray's first item, twice in one turn.
+    cx.update(|cx| {
+        super::picked(0, cx);
+        super::picked(0, cx);
+    });
     cx.run_until_parked();
     let again = cx.update(|cx| cx.windows());
-    assert_eq!((again.len(), reopened.get()), (1, 1));
+    assert_eq!((again.len(), reopened.get()), (1, 1), "one window opens");
     assert_ne!(again[0].window_id(), first.window_id());
     cx.update(|cx| super::picked(0, cx));
     cx.run_until_parked();
@@ -118,6 +122,25 @@ async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) 
         (cx.update(|cx| cx.windows().len()), reopened.get()),
         (1, 1),
         "an open window is only raised"
+    );
+    // A pick while the first window opens waits for it.
+    cx.update(|cx| super::closed(again[0].window_id(), cx));
+    close(again[0], cx);
+    cx.update(|cx| {
+        let opening = crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| root(window, cx),
+            cx,
+        );
+        drop(super::open_main(APP, opening, cx));
+        super::picked(0, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        (cx.update(|cx| cx.windows().len()), reopened.get()),
+        (1, 1),
+        "the opening window is the one shown"
     );
 }
 

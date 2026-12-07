@@ -347,6 +347,23 @@ impl Show {
         }));
     }
 
+    /// A show window opened; a show already over closes it.
+    pub(crate) fn opened(&mut self, window: AnyWindowHandle, cx: &mut Context<Self>) {
+        if !self.ended {
+            return self.windows.push(window);
+        }
+        log::info!("show: a window opened after the show ended; it closes");
+        cx.defer(move |cx| {
+            if let Err(error) = window.update(cx, |_, window, _| window.remove_window()) {
+                log::error!("show: a window did not close: {error}");
+            }
+        });
+    }
+
+    pub(crate) fn ended(&self) -> bool {
+        self.ended
+    }
+
     /// Closes the windows and the copy.
     pub fn close(&mut self, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.ended, true) {

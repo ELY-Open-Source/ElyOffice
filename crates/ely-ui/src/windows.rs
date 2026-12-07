@@ -67,9 +67,15 @@ pub fn open(fresh: bool, cx: &mut App) -> Task<anyhow::Result<AnyWindowHandle>> 
         follow(&root, window, cx);
         root
     });
+    crate::tray::arriving(app, cx);
     cx.spawn(async move |cx| {
-        let opened: AnyWindowHandle = opening.await?.into();
-        cx.update(|cx| crate::tray::set_main(app, opened, cx));
+        let opened = opening.await.map(AnyWindowHandle::from);
+        cx.update(|cx| {
+            if crate::tray::arrived(app, opened.as_ref().ok().copied(), cx) {
+                crate::draining::quit_unless(cx, crate::tray::has_documents);
+            }
+        });
+        let opened = opened?;
         log::info!("{}: another window opened", app.slug());
         Ok(opened)
     })

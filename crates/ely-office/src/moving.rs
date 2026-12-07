@@ -12,8 +12,8 @@ pub struct Moved<H: Host>(Tab<H::Extra, H::Engine>);
 pub type Stays = &'static str;
 
 pub trait Moving: Host {
-    /// Takes tab `id` out of this window, unless busy.
-    fn move_out(&mut self, id: u64, cx: &mut Context<Self>) -> Result<Moved<Self>, Stays> {
+    /// Where tab `id` is, unless it must stay.
+    fn movable(&self, id: u64) -> Result<usize, Stays> {
         let slug = Self::KIND.app.slug();
         let core = self.core();
         let Some(at) = core.tabs.iter().position(|tab| tab.id == id) else {
@@ -51,6 +51,13 @@ pub trait Moving: Host {
             log::info!("{slug}: tab {id} asks a question; it stays");
             return Err("office.move.dialog");
         }
+        Ok(at)
+    }
+
+    /// Takes tab `id` out of this window, unless busy.
+    fn move_out(&mut self, id: u64, cx: &mut Context<Self>) -> Result<Moved<Self>, Stays> {
+        let slug = Self::KIND.app.slug();
+        let at = self.movable(id)?;
         self.tab_leaving(id, cx);
         crate::hold::forget(self, id, cx);
         let core = self.core_mut();
@@ -109,33 +116,36 @@ impl<H: Host> Moving for H {}
 pub fn to_new_window<H: Moving>(host: gpui::Entity<H>, id: u64, cx: &mut gpui::App) {
     // The asking window is busy until its action ends.
     cx.defer(move |cx| {
-        let moved = match host.update(cx, |host, cx| host.move_out(id, cx)) {
-            Ok(moved) => moved,
-            Err(stays) => {
-                return host.update(cx, |host, cx| {
-                    host.toast(crate::text(cx, stays, &[]), Severity::Warning, cx)
-                });
-            }
-        };
+        if let Err(stays) = host.read(cx).movable(id) {
+            return refused(&host, stays, cx);
+        }
         let source = host.read(cx).core().window;
         let opening = ely_ui::windows::open(false, cx);
+        // The tab stays home until the window is there.
         cx.spawn(async move |cx| {
             let opened = opening.await.map_err(|error| error.to_string());
-            cx.update(|cx| land(host, id, moved, source, opened, cx));
+            cx.update(|cx| land(host, id, source, opened, cx));
         })
         .detach();
     });
 }
 
-/// The moved tab goes into the new window, or back.
+/// The tab stays; its window says why.
+fn refused<H: Moving>(host: &gpui::Entity<H>, stays: Stays, cx: &mut gpui::App) {
+    host.update(cx, |host, cx| {
+        host.toast(crate::text(cx, stays, &[]), Severity::Warning, cx)
+    });
+}
+
+/// The tab goes into the new window, or stays home.
 fn land<H: Moving>(
     host: gpui::Entity<H>,
     id: u64,
-    moved: Moved<H>,
     source: Option<gpui::AnyWindowHandle>,
     opened: Result<gpui::AnyWindowHandle, String>,
     cx: &mut gpui::App,
 ) {
+    let slug = H::KIND.app.slug();
     let target = opened.as_ref().ok().and_then(|window| {
         crate::shared::Handle::<H>::joined(cx)
             .ok()?
@@ -147,35 +157,37 @@ fn land<H: Moving>(
             let why = opened
                 .err()
                 .unwrap_or_else(|| "the new window holds no documents".into());
-            log::error!(
-                "{}: tab {id} stays; no new window: {why}",
-                H::KIND.app.slug()
-            );
-            let Some(window) = source else {
-                return log::error!(
-                    "{}: tab {id} has no window to go back to",
-                    H::KIND.app.slug()
-                );
-            };
-            return back(window, host, moved, &why, cx);
+            log::error!("{slug}: tab {id} stays; no new window: {why}");
+            return host.update(cx, |host, cx| {
+                let text = crate::text(cx, "office.move.failed", &[("error", &why)]);
+                host.toast(text, Severity::Danger, cx)
+            });
+        }
+    };
+    if let Err(error) = window.update(cx, |_, _, _| ()) {
+        return log::info!("{slug}: tab {id} stays; its new window closed: {error}");
+    }
+    // Out and in at once: neither window can go between.
+    let moved = match host.update(cx, |host, cx| host.move_out(id, cx)) {
+        Ok(moved) => moved,
+        Err(stays) => {
+            log::info!("{slug}: tab {id} stays; its new window closes");
+            window
+                .update(cx, |_, window, _| window.remove_window())
+                .ok();
+            return refused(&host, stays, cx);
         }
     };
     let landed = window.update(cx, |_, window, cx| {
         home.update(cx, |home, cx| home.move_in(moved, window, cx))
     });
     if let Err(error) = landed {
-        return log::error!(
-            "{}: the new window closed before tab {id} arrived: {error}",
-            H::KIND.app.slug()
-        );
+        return log::error!("{slug}: tab {id} left but did not arrive: {error}");
     }
     let Some(source) = source else { return };
     let core = host.read(cx).core();
     if core.tabs.is_empty() && core.loading.is_empty() {
-        log::info!(
-            "{}: the window tab {id} left is empty; it closes",
-            H::KIND.app.slug()
-        );
+        log::info!("{slug}: the window tab {id} left is empty; it closes");
         source
             .update(cx, |_, window, _| window.remove_window())
             .ok();
@@ -192,32 +204,6 @@ fn land<H: Moving>(
         }
     });
     if let Err(error) = focused {
-        log::warn!(
-            "{}: the window tab {id} left is gone: {error}",
-            H::KIND.app.slug()
-        );
-    }
-}
-
-/// The tab goes back; the failure shows there.
-fn back<H: Moving>(
-    window: gpui::AnyWindowHandle,
-    host: gpui::Entity<H>,
-    moved: Moved<H>,
-    why: &str,
-    cx: &mut gpui::App,
-) {
-    let returned = window.update(cx, |_, window, cx| {
-        host.update(cx, |host, cx| {
-            host.move_in(moved, window, cx);
-            host.toast(
-                crate::text(cx, "office.move.failed", &[("error", why)]),
-                Severity::Danger,
-                cx,
-            );
-        })
-    });
-    if let Err(error) = returned {
-        log::error!("office: the tab's own window went too: {error}");
+        log::warn!("{slug}: the window tab {id} left is gone: {error}");
     }
 }

@@ -20,6 +20,7 @@ fn more(_: &mut gpui::App, _: bool) -> std::io::Result<super::Build> {
 }
 
 fn installed(cx: &mut TestAppContext) {
+    ely_platform::test_root();
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
@@ -120,4 +121,29 @@ async fn a_new_window_sits_off_the_front_one_and_quits_last(cx: &mut TestAppCont
         cx.update(|cx| crate::tray::closed(second.window_id(), cx)),
         "the last window quits"
     );
+}
+
+#[gpui::test]
+async fn closing_the_last_window_while_another_opens_keeps_the_app(cx: &mut TestAppContext) {
+    installed(cx);
+    cx.update(|cx| super::allow(APP, more, cx));
+    let first = cx
+        .update(|cx| {
+            crate::run::main_window(
+                APP,
+                crate::run::Smoke::Off,
+                |_, window, cx| more(cx, true).expect("built")(window, cx),
+                cx,
+            )
+        })
+        .await
+        .expect("the first");
+    cx.update(|cx| crate::tray::set_main(APP, first, cx));
+    let (opening, quits) = cx.update(|cx| {
+        let opening = super::open(true, cx);
+        (opening, crate::tray::closed(first.window_id(), cx))
+    });
+    assert!(!quits, "a window is on its way");
+    let second = opening.await.expect("a second window");
+    assert_eq!(cx.update(|cx| crate::tray::main(cx)), Some(second));
 }

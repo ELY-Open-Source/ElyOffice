@@ -364,27 +364,29 @@ impl Deck {
             .map(|(display, presenter)| show_window(&show, display, presenter, cx))
             .collect();
         cx.spawn(async move |deck, cx| {
-            let (mut windows, mut failed) = (Vec::new(), None);
+            // Each window joins the show as it opens.
+            let (mut opened, mut failed) = (0, None);
             for opening in openings {
                 match opening.await {
-                    Ok(handle) => windows.push(handle),
+                    Ok(handle) => {
+                        opened += 1;
+                        cx.update(|cx| show.update(cx, |show, cx| show.opened(handle, cx)));
+                    }
                     Err(error) => failed = Some(error),
                 }
             }
+            let playing = show.clone();
             let shown = deck.update(cx, |deck, cx| {
                 deck.show_starting = false;
                 if let Some(error) = failed {
-                    show.update(cx, |show, cx| {
-                        show.windows = windows;
-                        show.close(cx);
-                    });
+                    show.update(cx, |show, cx| show.close(cx));
                     return deck.engine_failed(&format!("the show window: {error}"), cx);
                 }
-                log::info!("show: {} windows open", windows.len());
-                show.update(cx, |show, _| {
-                    show.presenter = windows.len() > 1;
-                    show.windows = windows;
-                });
+                if show.read(cx).ended() {
+                    return log::info!("show: ended while its windows opened");
+                }
+                log::info!("show: {opened} windows open");
+                show.update(cx, |show, _| show.presenter = opened > 1);
                 show.update(cx, |show, cx| {
                     show.follow_scores(scores, super::scoreboard::ask_table, cx)
                 });
@@ -396,6 +398,7 @@ impl Deck {
             });
             if let Err(error) = shown {
                 log::warn!("show: the deck closed while its show opened: {error}");
+                cx.update(|cx| playing.update(cx, |show, cx| show.close(cx)));
             }
         })
         .detach();

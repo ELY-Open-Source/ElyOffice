@@ -191,7 +191,12 @@ fn the_dialog_follows_the_offer_and_closes_with_it(cx: &mut gpui::TestAppContext
         });
         cx.run_until_parked();
     };
-    open(cx);
+    cx.update(|cx| {
+        view::open(&updates, cx);
+        view::open(&updates, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 1, "two clicks in one turn open one");
     open(cx);
     assert_eq!(
         cx.windows().len(),
@@ -211,8 +216,9 @@ fn the_dialog_follows_the_offer_and_closes_with_it(cx: &mut gpui::TestAppContext
         1,
         "the dialog stays while the offer does"
     );
-    let shown = updates.read_with(cx, |updates, _| {
-        updates.dialog.as_ref().map(|(shown, _)| shown.window_id())
+    let shown = updates.read_with(cx, |updates, _| match &updates.dialog {
+        Some(Dialog::Open { shown, .. }) => Some(shown.window_id()),
+        _ => None,
     });
     assert_eq!(
         shown,
