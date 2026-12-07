@@ -4,8 +4,8 @@ use std::sync::atomic::Ordering;
 
 use ely_mail_engine::{Fetched, Key, Role, Store};
 use gpui::{
-    ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput, TestAppContext,
-    VisualTestContext, point, px,
+    ClipboardItem, Entity, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, NavigationDirection, PlatformInput,
+    TestAppContext, VisualTestContext, point, px,
 };
 
 use ely_gpui_component::primitives::Severity;
@@ -204,4 +204,20 @@ fn a_right_press_on_a_link_offers_the_menu_and_opens_nothing() {
     assert_eq!(cx.opened_url(), None, "a right press never opens");
     let link = cx.update(|_, app| mail.read(app).body_asked.as_ref().map(|offer| offer.what.press.link.clone()));
     assert_eq!(link, Some(Some("https://example.com/page?q=1".to_owned())), "the menu names the link");
+}
+
+#[test]
+fn only_a_left_click_opens_a_link() {
+    let (back, forward) = (NavigationDirection::Back, NavigationDirection::Forward);
+    let buttons = [MouseButton::Middle, MouseButton::Navigate(back), MouseButton::Navigate(forward)];
+    let opened: Vec<_> = (buttons.into_iter())
+        .map(|button| {
+            let dir = tempfile::tempdir().unwrap();
+            let mut cx = TestAppContext::single();
+            let (_mail, cx, at) = linked(dir.path(), &mut cx);
+            pressed_at(at, button, cx);
+            (button, cx.opened_url())
+        })
+        .collect();
+    assert_eq!(opened, buttons.map(|button| (button, None)), "only the left button opens");
 }

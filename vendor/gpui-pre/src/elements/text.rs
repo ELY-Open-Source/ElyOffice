@@ -1257,7 +1257,7 @@ impl Element for InteractiveText {
                         let mouse_down = mouse_down.clone();
                         move |event: &MouseDownEvent, phase, window, _| {
                             if phase == DispatchPhase::Bubble
-                                && event.button != MouseButton::Right
+                                && event.button == MouseButton::Left
                                 && hitbox.is_hovered(window)
                                 && let Ok(mouse_down_index) =
                                     text_layout.index_for_position(event.position)
@@ -1272,9 +1272,9 @@ impl Element for InteractiveText {
                     let clickable_ranges = mem::take(&mut self.clickable_ranges);
                     window.on_mouse_event(
                         move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
-                            // A right press asks for a menu.
+                            // Only a left click opens.
                             if phase == DispatchPhase::Bubble
-                                && event.button != MouseButton::Right
+                                && event.button == MouseButton::Left
                                 && hitbox.is_hovered(window)
                             {
                                 let Some(mouse_down_index) = mouse_down.take() else {

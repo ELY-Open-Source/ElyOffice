@@ -3,8 +3,9 @@ gpui: a link click survives a release before the next frame
 Interactive text listened for the release only on the frame after the
 press, so a press and release that came before a redraw lost the click
 and the next click opened the link instead (#204). Both listeners are
-now registered on every frame. A right press is left to the menu: in
-the same frame its release would otherwise open the link.
+now registered on every frame, and only the left button presses and
+releases a link: the right one is left to the menu, the middle and
+navigation buttons open nothing.
 
 diff --git a/vendor/gpui-pre/src/elements/text.rs b/vendor/gpui-pre/src/elements/text.rs
 --- a/vendor/gpui-pre/src/elements/text.rs
@@ -57,7 +58,7 @@ diff --git a/vendor/gpui-pre/src/elements/text.rs b/vendor/gpui-pre/src/elements
 +                        let mouse_down = mouse_down.clone();
 +                        move |event: &MouseDownEvent, phase, window, _| {
                              if phase == DispatchPhase::Bubble
-+                                && event.button != MouseButton::Right
++                                && event.button == MouseButton::Left
                                  && hitbox.is_hovered(window)
                                  && let Ok(mouse_down_index) =
                                      text_layout.index_for_position(event.position)
@@ -74,9 +75,9 @@ diff --git a/vendor/gpui-pre/src/elements/text.rs b/vendor/gpui-pre/src/elements
 +                    let clickable_ranges = mem::take(&mut self.clickable_ranges);
 +                    window.on_mouse_event(
 +                        move |event: &MouseUpEvent, phase, window: &mut Window, cx| {
-+                            // A right press asks for a menu.
++                            // Only a left click opens.
 +                            if phase == DispatchPhase::Bubble
-+                                && event.button != MouseButton::Right
++                                && event.button == MouseButton::Left
 +                                && hitbox.is_hovered(window)
 +                            {
 +                                let Some(mouse_down_index) = mouse_down.take() else {
