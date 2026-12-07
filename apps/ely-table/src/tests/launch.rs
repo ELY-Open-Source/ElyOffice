@@ -67,7 +67,7 @@ fn a_launch_csv_and_a_recent_file_open_on_the_engine_the_app_takes() {
     );
 }
 
-/// Ends the engine without its lock, which a stuck load holds.
+/// Stops the engine without the lock a stuck load holds.
 struct Ends(Option<ely_office::Stop>);
 
 impl Drop for Ends {
@@ -106,7 +106,7 @@ pear,5
         })
         .expect("the engine the launch took");
     let _ends = Ends(stop.clone());
-    // Test loads run on this thread; a held lock would block it.
+    // Test loads run here; a held lock would block.
     settle(&cx, |_| worker.try_lock().is_ok());
     let (_window, book) = book_on(&mut cx, worker, stop, work);
     update(&mut cx, &book, |book, cx| book.open_asked(path.clone(), cx));
