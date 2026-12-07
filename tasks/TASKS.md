@@ -2523,6 +2523,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`docs/compatibility.md`
   - 2026-12-07 派发：dev-4。运行 47741293367（3267ceb9）、其后 75dbc416、0f9fa46b 同败
+  - dev-4 交 bc780259，第 1 轮 PASS，已合入 main，合入后 verify 与 `compatibility.py --check` 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾
+  - 登记：这一步（`compatibility.py --check`、`test-map.py`）只在 `pr.yml` 里、不在 verify 里，合入内核补丁时本地查不出；并入 R28.16 一并搬进 verify
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
