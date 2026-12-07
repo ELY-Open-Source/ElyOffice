@@ -2396,6 +2396,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.1（可先开工）。文件：`apps/ely-mail/src/` 下读信与链接处理、`crates/ely-platform`（若打开链接在此）
 - [>] R28.4 #206 `yay -S ely-office` 校验值不符：先查 AUR 上 `ely-office` 与 `ely-office-bin` 各由谁维护、各自的 PKGBUILD 指向什么（`packaging/aur.sh` 只生成并推 `ely-office-bin`）；是本方的包就修到对上 v0.1.20 的资产，并让发布流程每版自动更新；不是本方的就在议题里说明并指向本方的包
   - 2026-12-07 派发：dev-3 e3di177brdw4hok1kgr6cxbl，分支 cindy/quirky-dijkstra
+  - 2026-12-07 dev-3 回报（无改动，38edef4f）：AUR 上没有 `ely-office`，yay 解析到 `ely-office-bin`，由社区成员 xihale 维护（非本方；本方 `packaging/aur.sh` 从未推送过）。其 0.1.20-1 的 sha256 ce8f4af1… 取自首次上传的 Linux 包（run 47706132844，22:30Z），之后标签移到 99ca0e13、发布重建，同名包换了内容（现为 f7992eba…，`gh release view v0.1.20` 的 digest 与下载实算一致）。根因在本方：同一版本号替换了已发布的资产
+  - 处置（取推荐项）：本条改为“答复并留开，等 AUR 包校验值对上后关闭”；完成标准改为 AUR 的 `sha256sums_x86_64` 等于发布资产的 digest（扫描时查 `https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=ely-office-bin`）后 #206 为 CLOSED；防再犯立 R28.18。答复由 writer 撰（标记 `ely:R28.4:ask`）
+  - 只有用户能做的：在 AUR 包页留言或标 out-of-date 请维护者更新（要 AUR 账号）
   - 完成标准：回报附 AUR 上该包 PKGBUILD 的校验值与 `gh release view v0.1.20` 资产实际摘要的对照；本方的包则 `tests/scripts/aur.sh` 通过且含“校验值取自发布资产”的一项；`gh issue view 206 --json state` 为 CLOSED，留言带 `<!-- ely:R28.4:done -->`。推 AUR 要用户的密钥，本机没有即在条下写明，议题先答复、留开
   - 依赖：R28.1（可先开工）。文件：`packaging/aur.sh`、`tests/scripts/aur.sh`、`scripts/` 下发布时调它的
 - [x] R28.5 #205 请求 ElyPDF 导出为 Word、PPT、Excel：取推荐项，PRD 未列、不在本期范围，writer 撰答复，记为功能提案后以“not planned”关闭（提案只记不做，见节末“提案”）
@@ -2439,6 +2442,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.17 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify；写清三端的图形会话与应用依赖（Linux 无头显示、Windows 与 macOS 的托管机器能否起窗口，起不了的那一步在该端如何处置须回报由 lead 记）
   - 完成标准：对合入后的 main 头 SHA，`gh run list --commit <SHA> --workflow pr --json databaseId,conclusion` 为 success，`gh run view <ID> --json jobs` 有三个系统的 verify 任务且各自 success
   - 依赖：R28.16。文件：`.github/workflows/pr.yml`
+- [>] R28.18 发布流程拒绝替换已发布版本的同名资产（R28.4 的根因）：标签的发布里已有同名而摘要不同的资产即失败、不覆盖；远端标签所指不是本次提交即失败
+  - 完成标准：`bash tests/scripts/ci-upload.sh` 与 `bash tests/scripts/release-gate.sh` 通过，新用例修复前失败的输出在回报里
+  - 依赖：R28.1（可先开工）。文件：`scripts/ci.sh`、`tests/scripts/ci-upload.sh`
+  - 2026-12-07 派发：dev-3（同上）
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2452,4 +2459,5 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.90。文件：`docs/acceptance.md`
 
 提案（只记不做，待用户定）：
+- AUR：向 `ely-office-bin` 的维护者申请共同维护，或放弃本方推送（R21.12b）改为每版通知维护者
 - #205：ElyPDF 导出为 Word、PPT、Excel
