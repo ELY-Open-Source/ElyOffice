@@ -2466,6 +2466,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
   - 2026-12-07 派发：dev-1
+  - dev-1 回报 d2b299d4，送审第 1 轮。clippy 要 `engines/` 里的 MuPDF 与静态 OpenSSL，dev 的 worktree 没有即明确失败。lead 定：各 worktree 以指向主检出 `engines/` 的链接取得（Windows 目录联接，其余符号链接），只读用，删时只删链接、不递归删；不复制、不改 build.rs
 - [ ] R28.13 verify 加构建（两个 worker 与八个应用）
   - 完成标准：verify 退出码 0 且输出列出构建一步；两个 worktree 同时跑都过
   - 依赖：R28.12。文件：verify 脚本
