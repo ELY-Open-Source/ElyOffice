@@ -2376,7 +2376,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R28.1 verify 最小版（门禁）：一条跨三端的命令串起仓库已有、现在就能过的检查（check.sh 的各项、records.py、不建引擎的那部分），不用 shell 写，不扫 `.cindy-worktrees/`，可在多个 worktree 同时跑；命令写进 `agents.md`“门禁”
   - 完成标准：门禁所写的命令在 main 检出与一个 `.cindy-worktrees/` 下的 worktree 里退出码都是 0；`git grep -c '第一条任务确定后写在这里' agents.md` 无输出
-  - 依赖：无。文件：`scripts/verify.py`（新）、`agents.md`、`docs/agent-text.md`、`scripts/README.md`、`.worktreeinclude`
+  - 依赖：无。文件：`scripts/` 下新的 verify 脚本、`agents.md`、`docs/agent-text.md`、`scripts/README.md`、`.worktreeinclude`
 - [ ] R28.2 `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现行文档里的引用同改；记录类文件里的旧名照 `records.py` 的办法处理
   - 完成标准：`git ls-files AGENTS.md` 有输出、`git ls-files agents.md` 在区分大小写的检出（Omarchy）上无输出；verify 与 `python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.1。文件：`agents.md`、`scripts/check.sh`、`scripts/agent-text.py`、`scripts/review.sh`、`tests/scripts/` 下引用它的、`.gitattributes`、`docs/agent-text.md`、`scripts/README.md`、`tests/scripts/README.md`
@@ -2406,16 +2406,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.2。文件：`docs/standing.md`、`docs/agent-text.md`
 - [ ] R28.11 verify 加格式、lint 与类型检查（`cargo fmt --check`、工作区 clippy 告警即败；先核 main 上现在过不过，不过的先修）
   - 完成标准：verify 退出码 0 且输出列出这三步；故意加一个未使用的函数时 verify 非 0
-  - 依赖：R28.10。文件：`scripts/verify.py`、`agents.md`
+  - 依赖：R28.10。文件：verify 脚本、`agents.md`
 - [ ] R28.12 verify 加构建与测试（不需引擎的全部测试；本机有引擎时带引擎的也跑）
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
-  - 依赖：R28.11。文件：`scripts/verify.py`
+  - 依赖：R28.11。文件：verify 脚本
 - [ ] R28.13 verify 加一次真实运行：每个应用 `ELY_SMOKE=1` 画一帧即退出，数据目录用临时目录，不写死端口
   - 完成标准：verify 退出码 0 且输出列出八个应用各画一帧；两个 worktree 同时跑都过
-  - 依赖：R28.12。文件：`scripts/verify.py`
+  - 依赖：R28.12。文件：verify 脚本
 - [ ] R28.14 verify 的机械规则不经 shell：`check.sh` 的各项（1000 行、注释、等待、横幅、行尾等）由 verify 直接调用现成工具或 Python 测试，无 bash 的 Windows 也过
   - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
-  - 依赖：R28.13。文件：`scripts/verify.py`、`scripts/check.sh`、`tests/scripts/check-rules.sh`
+  - 依赖：R28.13。文件：verify 脚本、`scripts/check.sh`、`tests/scripts/check-rules.sh`
 - [ ] R28.15 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify
   - 完成标准：`gh run list --workflow pr --branch main --limit 1 --json conclusion` 为 success，且该次运行有三个系统的 verify 任务
   - 依赖：R28.14。文件：`.github/workflows/pr.yml`
@@ -2425,7 +2425,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 等报告者（末条是本方留言，扫描时查其回复，回了即立条）：#195、#191、#187、#176、#175、#152、#146、#128、#127、#124、#83
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md`；本节在它之前的各条都已 `[x]`、`[!]` 或 `[~]`
   - 完成标准：`gh release view v0.1.21 --json isLatest,assets` 为最新且四端资产齐
-  - 依赖：本节其余各条。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/0.1.21.md`、`docs/releases/0.1.21.md`
+  - 依赖：本节其余各条。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/0.1.21.md`、`docs/releases/` 下 0.1.21 的记录
 - [ ] R28.91 0.1.21 验收表与整体审查
   - 完成标准：`docs/acceptance.md` 有本节的表；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
