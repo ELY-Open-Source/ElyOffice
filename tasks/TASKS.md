@@ -2550,13 +2550,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-4 交 d800db9d（只改 24 行的表达式一列，291 行的文件、种类、平台、理由与行序不变），第 1 轮 PASS（reviewer 以失败的 Linux CI 日志还原 289 个位置，与新清单逐项相符），已合入 main，合入后 verify 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾本条与 R28.24
   - 已办：e7221419 及其后各提交（至 193e7871）的 `pr` 与 CodeQL 皆 success，本条与 R28.24 勾
   - 自进化：`pr.yml` 里有而 verify 里没有的检查使 main 变红已两次（R28.24 的 compatibility、本条的 panics）；R28.16 把 `pr.yml` checks 任务的各项机械检查都搬进 verify，不止 `check.sh` 的三项
-- [>] R28.26 #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 csv 才行）；打开 ElyTable 后点历史里的文件也一直加载。报告者即维护者。先复现并写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
+- [x] R28.26 #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 csv 才行）；打开 ElyTable 后点历史里的文件也一直加载。报告者即维护者。先复现并写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
   - 完成标准：回报附新测试修复前的失败输出与修复后的通过输出；Windows 上以冷启动（无已开文档）直接开 csv 与从历史开文件各实测一次能打开；`gh issue view 207 --json state` 为 CLOSED，留言带 `<!-- ely:R28.26:done -->`
   - 依赖：无。文件：`apps/ely-table/`、`crates/ely-office/`（以根因所在为准）
   - 2026-12-07 派发：dev-2
   - dev-2 回报 5ec38386：一因两症——冷启动的提前加载以普通加载开 csv，内核弹出无人能关的文本导入对话框，持着 worker 锁永不返回，其后该实例里的每次打开都排在后面；修在 ElyTable（文本文件不提前加载，走导入对话框）。第 1 轮 FAIL：阻断 1（回归失败时清理要等同一把锁，耗时 800 秒）、待修 1（回归没经过生产启动入口），发回。登记：裸启动后点历史的独立卡死未复现，已让 dev 按用户的最近文件类型再试
   - dev-2 交 a097b65e（失败在 60 秒期限处结束；回归经生产启动入口 `LAUNCH`），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 头的 `pr` 与 CodeQL 皆 success。登记：裸启动后点历史的独立卡死按用户最近文件的类型（本地 xlsx、含空格路径的 csv）与缺失、UNC 路径各试过，未复现；开 UNC 条目会多记一条 `\\?\UNC\` 形式的历史
-  - 待办：writer 撰关闭留言（带 `<!-- ely:R28.26:done -->`），留言后关闭 #207
+  - 关闭留言已发（评论 7474301660，带 `<!-- ely:R28.26:done -->`），#207 已关闭
 - [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
