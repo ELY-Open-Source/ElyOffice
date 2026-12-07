@@ -1,0 +1,41 @@
+From: Ely Office
+Subject: LOK: Impress reads after a deleted slide show the next one
+
+Deleting the shown slide hides the view's page at once, and
+ResetActualPage posts SID_SWITCHPAGE to show the next slide later.
+A getCommandValues call in between found no page view, and
+.uno:SlideObjects read through the null page view: the worker died
+of SIGSEGV on macOS, where a client's request can be served before
+the posted switch (Ely R28.6). A read of the shown slide (design,
+chart, notes, media, transition, animations, objects) now makes that
+switch first when the view shows no page; the queued one then finds
+the slide already shown. Reads of the whole deck switch nothing.
+.uno:SlideObjects gives nothing if the view still shows no page.
+
+--- a/sd/source/ui/unoidl/unomodel.cxx
++++ b/sd/source/ui/unoidl/unomodel.cxx
+@@ -2465,6 +2465,9 @@
+ {
+     sd::View& rView = *rShell.GetView();
+     SdrPageView* pPV = rView.GetSdrPageView();
++    // No slide shown: no objects to place.
++    if (!pPV)
++        return;
+     SdPage* pPage = rShell.GetActualPage();
+     const SdrMarkList& rMarks = rView.GetMarkedObjectList();
+     {
+@@ -2513,6 +2516,14 @@
+ void SdXImpressDocument::getCommandValues(::tools::JsonWriter& rJsonWriter, std::string_view rCommand)
+ {
+     static constexpr OStringLiteral aExtractDocStructure(".uno:ExtractDocumentStructure");
++    // Shown-slide reads: a deleted slide's queued switch first.
++    if (rCommand == ".uno:SlideDesign" || rCommand == ".uno:Chart" || rCommand == ".uno:SlideNotes"
++        || rCommand == ".uno:SlideMedia" || rCommand == ".uno:SlideTransition"
++        || rCommand == ".uno:SlideAnimations" || rCommand == ".uno:SlideObjects")
++    {
++        if (DrawViewShell* pShown = GetViewShell(); pShown && !pShown->GetView()->GetSdrPageView())
++            pShown->SwitchPage(pShown->GetCurPagePos());
++    }
+     if (rCommand == ".uno:SlideDesign")
+     {
+         if (DrawViewShell* pShell = GetViewShell())
