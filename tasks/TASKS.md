@@ -2466,6 +2466,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出列出 clippy 一步；加一个未使用的函数时 verify 非 0
   - 依赖：R28.11。文件：verify 脚本
   - 2026-12-07 派发：dev-1
+  - dev-1 回报 d2b299d4，送审第 1 轮。clippy 要 `engines/` 里的 MuPDF 与静态 OpenSSL，dev 的 worktree 没有即明确失败。lead 定：各 worktree 以指向主检出 `engines/` 的链接取得（Windows 目录联接，其余符号链接），只读用，删时只删链接、不递归删；不复制、不改 build.rs
 - [ ] R28.13 verify 加构建（两个 worker 与八个应用）
   - 完成标准：verify 退出码 0 且输出列出构建一步；两个 worktree 同时跑都过
   - 依赖：R28.12。文件：verify 脚本
@@ -2514,6 +2515,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-5
   - 进度：Mac arm64（kernel-id e9d8a8b0）与 Linux（kernel-id fe3fa68e，`shown_part` 3 次各 14 过）已重建；Mac 上 `shown_part` 有一条测试不稳，见 R28.23
   - 进度：Mac x86_64 已重建（kernel-id 2c4df947）；本机在建。dev-5 指出 Windows 发布作业跑在发布机 `elysia-windows`（端口 7884，用户 raidenmei，昨天的发布日志为 221 个补丁），不是本机；已加进本条
+  - 进度：本机已重建（kernel-id 94244a49，`shown_part` 3 次各 14 过）；发布机 7884 可连，构建已起。登记：本机这次增量构建 make 实为 -j32（约 11 分钟），并行数取自 `PARALLELISM` 而不是 OMP_NUM_THREADS，以后在本机建内核设 `PARALLELISM=19`
 - [>] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
@@ -2523,6 +2525,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`docs/compatibility.md`
   - 2026-12-07 派发：dev-4。运行 47741293367（3267ceb9）、其后 75dbc416、0f9fa46b 同败
+  - dev-4 交 bc780259，第 1 轮 PASS，已合入 main，合入后 verify 与 `compatibility.py --check` 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾
+  - 登记：这一步（`compatibility.py --check`、`test-map.py`）只在 `pr.yml` 里、不在 verify 里，合入内核补丁时本地查不出；并入 R28.16 一并搬进 verify
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
