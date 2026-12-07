@@ -67,7 +67,7 @@ listed=$(tar -tzf "$source")
 for part in LICENSE Cargo.lock patches/libreoffice/ patches/mupdf/ scripts/fetch-references.sh scripts/build-git.sh; do
   grep -qx "ElyOffice-$version/$part" <<<"$listed" || fail "the source archive lacks $part"
 done
-for part in agents.md PRD.md tasks/; do
+for part in AGENTS.md PRD.md tasks/; do
   ! grep -qx "ElyOffice-$version/$part" <<<"$listed" || fail "the source archive has the internal $part"
 done
 # Copyleft upstream as built: MuPDF with our patches, and Git.

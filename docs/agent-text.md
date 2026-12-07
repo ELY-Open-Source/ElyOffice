@@ -4,11 +4,11 @@
 
 ## 盘点（2026-12-05，main 22e9c21a）
 
-仓库无技能、无 Cursor 规则。`CLAUDE.md` 只有一行 `@agents.md`，每个会话载入 `agents.md`；其余由它指向、按需打开。`site/video` 下三个视频项目各有一份 `AGENTS.md` 与同内容的 `CLAUDE.md`（HyperFrames 生成，只在那些目录里工作时载入）。`agents.md` 要求读旁边组件库检出的 `AGENTS.md`（不在本仓库）。
+仓库无技能、无 Cursor 规则。`CLAUDE.md` 只有一行 `@AGENTS.md`，每个会话载入 `AGENTS.md`；其余由它指向、按需打开。`site/video` 下三个视频项目各有一份 `AGENTS.md` 与同内容的 `CLAUDE.md`（HyperFrames 生成，只在那些目录里工作时载入）。`AGENTS.md` 要求读旁边组件库检出的 `AGENTS.md`（不在本仓库）。
 
-清单与数字由 `scripts/agent-text.py` 写出。清单：入库的全部 Markdown（`git ls-files '*.md'`），去掉记录类目录（`tasks/reviews/`、`docs/perf/`、`docs/releases/`、`site/changelog/`、`vendor/`、`reference/`），加组件库 `AGENTS.md` 的三份副本，分列。载入：每会话（`CLAUDE.md`、`agents.md`）、目录内（`site/video` 各项目的 `AGENTS.md`、`CLAUDE.md`）、组件库、被 `agents.md` 或 `docs/standing.md` 指向、无人指向。计数两列，都取 Claude Code 会话记录：Read 为 `Read` 工具（含带前缀的同名工具）的调用；点名为 Bash、PowerShell、Grep、Glob（含 `mcp__…__Bash` 等）的参数里出现的 `.md` 路径。路径不分大小写，相对路径按该条记录的 `cwd` 解析，只认本仓库与旁边组件库的真实根目录，worktree 剥去 `.claude/worktrees/<x>/`；别处的同名文件与 `.work` 下的副本不归档，Read 未归档的次数写在表头。Amp、Lody、Codex 的会话不在其中。重跑：`python3 scripts/agent-text.py '<会话记录目录>/**/*.jsonl'`；`python3 scripts/agent-text.py --check` 核下面归类表的行段：所记提交的 `agents.md` 每个非空、非标题、非代码围栏的行恰在一个行段里。
+清单与数字由 `scripts/agent-text.py` 写出。清单：入库的全部 Markdown（`git ls-files '*.md'`），去掉记录类目录（`tasks/reviews/`、`docs/perf/`、`docs/releases/`、`site/changelog/`、`vendor/`、`reference/`），加组件库 `AGENTS.md` 的三份副本，分列。载入：每会话（`CLAUDE.md`、`AGENTS.md`）、目录内（`site/video` 各项目的 `AGENTS.md`、`CLAUDE.md`）、组件库、被 `AGENTS.md` 或 `docs/standing.md` 指向、无人指向。计数两列，都取 Claude Code 会话记录：Read 为 `Read` 工具（含带前缀的同名工具）的调用；点名为 Bash、PowerShell、Grep、Glob（含 `mcp__…__Bash` 等）的参数里出现的 `.md` 路径。路径不分大小写，相对路径按该条记录的 `cwd` 解析，只认本仓库与旁边组件库的真实根目录，worktree 剥去 `.claude/worktrees/<x>/`；别处的同名文件与 `.work` 下的副本不归档，Read 未归档的次数写在表头。Amp、Lody、Codex 的会话不在其中。重跑：`python3 scripts/agent-text.py '<会话记录目录>/**/*.jsonl'`；`python3 scripts/agent-text.py --check` 核下面归类表的行段：所记提交的 `AGENTS.md` 每个非空、非标题、非代码围栏的行恰在一个行段里。
 
-结论：`agents.md` 与它指向的每份文档两列不全为 0，多经 Grep 与 shell 命令而非 Read。计数只是下限：按目录搜索读到的文件不被点名，数不到；两列皆为 0 只说明“未被点名”，不说明未读，T32 不以 0 为删除的唯一理由。本报告不列入表中。
+结论：`AGENTS.md` 与它指向的每份文档两列不全为 0，多经 Grep 与 shell 命令而非 Read。计数只是下限：按目录搜索读到的文件不被点名，数不到；两列皆为 0 只说明“未被点名”，不说明未读，T32 不以 0 为删除的唯一理由。本报告不列入表中。
 
 <!-- agent-text:inventory -->
 计自 512 份会话记录（jsonl，递归）；Read 指不到清单里文件的 515 次未归档。
@@ -18,7 +18,7 @@
 | `../Ely-GPUI-Components/AGENTS.md` | 5837 | 组件库 | 0 | 2 |
 | `.github/pull_request_template.md` | 988 | 无人指向 | 0 | 0 |
 | `.work/Ely-GPUI-Components/AGENTS.md` | 5837 | 组件库 | 0 | 8 |
-| `agents.md` | 19275 | 每会话 | 14 | 484 |
+| `AGENTS.md` | 19275 | 每会话 | 14 | 484 |
 | `assets/icons/README.md` | 2446 | 无人指向 | 0 | 2 |
 | `CLAUDE.md` | 11 | 每会话 | 0 | 9 |
 | `CONTRIBUTING.md` | 347 | 无人指向 | 0 | 8 |
@@ -80,9 +80,9 @@
 <!-- /agent-text:inventory -->
 
 
-## `agents.md` 逐行归类
+## `AGENTS.md` 逐行归类
 
-以工作区 `agents.md` 的行号为单位；`python3 scripts/agent-text.py --check`（`check.sh` 调用）核每个非空、非标题、非围栏、非表格分隔的行恰在一个行段里，`agents.md` 一改即须同步本表。类别：复述＝复述代码、类型或别处文件，删；机制＝可由检查、类型或测试强制，转为检查后删；部分＝已有检查只盖住一部分；判断＝自动化抓不到，简洁才留。
+以工作区 `AGENTS.md` 的行号为单位；`python3 scripts/agent-text.py --check`（`check.sh` 调用）核每个非空、非标题、非围栏、非表格分隔的行恰在一个行段里，`AGENTS.md` 一改即须同步本表。类别：复述＝复述代码、类型或别处文件，删；机制＝可由检查、类型或测试强制，转为检查后删；部分＝已有检查只盖住一部分；判断＝自动化抓不到，简洁才留。
 
 | 行 | 陈述 | 类别 | 依据或处置 |
 | --- | --- | --- | --- |
@@ -177,8 +177,8 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 
 | 位置 | 陈述 | 类别 | 处置 |
 | --- | --- | --- | --- |
-| `tasks/TASKS.md` 工作清单一节开头 | 续跑以本节为准、一批至多 5 条、新功能排在修复后、定时任务的执行者限制 | 判断（流程） | 留在 TASKS；“一批至多 5 条”与 `agents.md` 审查一条（第 169 行）的 6 条相抵，以后者为准 |
-| `docs/standing.md` 开头 | 改变常规时同时改 `agents.md` 与本文件 | 判断 | 无检查 |
+| `tasks/TASKS.md` 工作清单一节开头 | 续跑以本节为准、一批至多 5 条、新功能排在修复后、定时任务的执行者限制 | 判断（流程） | 留在 TASKS；“一批至多 5 条”与 `AGENTS.md` 审查一条（第 169 行）的 6 条相抵，以后者为准 |
+| `docs/standing.md` 开头 | 改变常规时同时改 `AGENTS.md` 与本文件 | 判断 | 无检查 |
 | 组件库 `AGENTS.md` | gpui 用法 | 判断 | 归组件库仓库，不在本仓库删改 |
 | `site/video/*/{AGENTS,CLAUDE}.md` | HyperFrames 视频项目的工作方式 | 复述（工具生成，两份同文） | 只在视频目录载入，不进消融 |
 
