@@ -231,6 +231,10 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
                 Err(io::Error::other("run_macro is a dev-only probe"))
             }
         }),
+        tag::DELETE_READ => match dev_mode() && cfg!(debug_assertions) {
+            true => input::delete_read(unpack),
+            false => Err(io::Error::other("delete_read is a dev-only probe")),
+        },
         tag::POST_KEY => input::key(unpack),
         tag::TURN => input::turn(unpack),
         tag::POST_MOUSE => input::mouse(unpack),

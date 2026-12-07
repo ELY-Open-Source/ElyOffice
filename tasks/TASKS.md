@@ -2376,6 +2376,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-07T05:17Z（T 改为此刻）：新议题 #207（ElyTable 单独开 csv 与从历史开文件卡在加载，立 R28.26）；新外部 PR #208（ElyPDF 大图，立 R28.27）；#204、#205、#206 已关，末条皆本方留言；等报告者的各条无新回复；PR #182 head e38da84d 未变、无新 review；`gpui-pre` 0.3.16 已发布（钉 0.3.15，立 R28.28），组件库 main a1de65bd 即 pin；main 193e7871 的 `pr` 与 CodeQL 皆 success（de192856 及之前因 R28.24、R28.25 两处为 failure，已修）
+
 本节规则（胜过两条自动化的提示词；计划审查 2026-12-07 后写定）：
 - 批：议题与 PR 的条目至多 6 条为一批；每条各自送审（审的是该条的末端哈希），PASS 后逐条合入并跑 verify；一批合完后在本机、Mac、Omarchy 各跑一次带引擎的全部测试，结果记在批末一行，红的立条
 - 冻结：周五 12:00 的那次先扫描到 12:00 为止并立条，再写“已冻结”；冻结后整体审查的发现与红的 CI 写成 90 下的待办行，发布与验收后在下一节立条
@@ -2479,6 +2481,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出含测试汇总；改坏一条断言时 verify 非 0
   - 依赖：R28.13。文件：verify 脚本
   - 2026-12-07 派发：dev-1
+  - dev-1 回报 a21108f3，送审第 1 轮：有内核即带引擎跑全部（3188 过，约 21 分钟），否则照 `pr.yml` 排除 8 个包（1155 过，约 8 分钟）；另跑官网单测与 `tests/perf`。排除名单存 `tests/engine-crates.txt`，`pr.yml` 暂另有一份，R28.17 改为读它。后果：此后本机每次合并后的 verify 约 21 分钟、19 线程
 - [ ] R28.15 verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口；首帧即退的 `ELY_SMOKE=1` 不够
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.14。文件：verify 脚本、所选应用的测试入口
@@ -2515,7 +2518,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：待修 1（延期的 PR 已有未完条目时会在下一节排两次，应并入已有条目），发回
   - dev-3 交 86bb138f，送审第 2 轮
   - 第 2 轮 PASS（86bb138f），已合入 main，合入后 verify 退出码 0；合并前 main 最近跑完的 `pr` 运行（b63a5f79）为 success
-- [>] R28.22 各发布机的共享引擎（`ELY_SHARE`）带补丁 0229 重建并验证：Mac arm64、Mac Intel（有该机时）、Windows（本机）、Linux（Omarchy）；常设决定“新的 LibreOffice 补丁须先在各机的共享引擎上重建”
+- [x] R28.22 各发布机的共享引擎（`ELY_SHARE`）带补丁 0229 重建并验证：Mac arm64、Mac Intel（有该机时）、Windows（本机）、Linux（Omarchy）；常设决定“新的 LibreOffice 补丁须先在各机的共享引擎上重建”
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报带全序列；各机设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 通过，并记各机的 `ely-kernel-id`；0229 在 Windows 或 Linux 编不过即回报
   - 依赖：R28.6。文件：无（只动各机 `engines/` 与共享引擎，不入库）；编不过须改补丁时另立条
   - 2026-12-07 派发：dev-5
@@ -2523,27 +2526,47 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进度：Mac x86_64 已重建（kernel-id 2c4df947）；本机在建。dev-5 指出 Windows 发布作业跑在发布机 `elysia-windows`（端口 7884，用户 raidenmei，昨天的发布日志为 221 个补丁），不是本机；已加进本条
   - 进度：本机已重建（kernel-id 94244a49，`shown_part` 3 次各 14 过）；发布机 7884 可连，构建已起。登记：本机这次增量构建 make 实为 -j32（约 11 分钟），并行数取自 `PARALLELISM` 而不是 OMP_NUM_THREADS，以后在本机建内核设 `PARALLELISM=19`
   - dev-5 总回报：五棵共享引擎树都带 0229 重建，`--check` 皆 “holds all 222 patches”。kernel-id：Mac arm64 e9d8a8b0、Mac x86_64 2c4df947、Linux fe3fa68e、Windows 发布机 c9e61a28、本机 94244a49。`shown_part`：Linux、发布机、本机各 3 次全过（14 项）；Mac 两种架构上只有 R28.23 那条测试偶发败（arm64 6 次败 3，x86_64 3 次败 1）。不入库的工作，无受审哈希
-  - 待办：R28.23 合入后在 Mac 两种架构上重跑 `shown_part` 全过再勾；其后通知 dev-5 删各机的 `~/ely-dev5`
-- [>] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
+  - 已办：main 46d15027 上 Mac arm64 与 x86_64 的 `shown_part` 各 10 次全过（每次 18 项）；各机的临时克隆已删（先只删链接），清理后各共享引擎的 kernel-id 与重建时相同
+- [x] R28.23 R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide` 不稳（dev-5 在 R28.22 报）：Mac arm64 共享内核上整组并行跑 6 次败 3 次（“deck reads switched all 1 pageless rounds”），单跑 5/5 过；无页轮次太少时排队的切页恰落在两次读之间即败。改成确定的断言，不加 sleep、重试，不放宽到查不出旧 0229 的毛病
   - 完成标准：Mac arm64 上设 `ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER` 的 `cargo test -p ely-lok shown_part` 整组连跑 30 次全过；回报附改后的测试在“整套读值也切页”的内核行为下仍会失败的证据
   - 依赖：R28.6。文件：`crates/ely-lok/src/client/tests/shown_part.rs`
   - 2026-12-07 派发：dev-2
   - dev-2 回报 BLOCKED（第一次）：只改测试做不到确定——Mac 上每个请求各是一个主队列块，排队的切页可落在任意两次请求之间；切页回调的次数在新旧补丁下相同。lead 定：worker 加一个只在开发模式可用的探针，在同一个块里删页、读值并记前后有无页；现有测试收成只查崩溃。文件范围扩为 `crates/ely-lok/` 里探针所需的
   - dev-2 交 aaad3706（开发模式探针 DELETE_READ 与三条新测试；Mac arm64 整组 30/30 过，Linux 3/3；旧 0229 内核上新测试 3/3 败），送审第 1 轮
   - 第 1 轮 FAIL：阻断 1（普通 worker 在拒绝探针前已推进修订号）、待修 1（探针接受演示文稿不支持的读值，先删页再报错），发回
-- [>] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
+  - dev-2 交 55f3890b（探针过了门禁与参数检查才推进修订，只接受两个读值；Mac arm64 整组 30/30，每次 18 项），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0
+- [x] R28.24（优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 `python3 scripts/compatibility.py --check`：`docs/compatibility.md` 的内核一行还写着 0229 之前的补丁范围与个数（应为 0001–0229，222 个）。照该脚本的办法更新这份文件
   - 完成标准：`python3 scripts/compatibility.py --check` 退出码 0；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`docs/compatibility.md`
   - 2026-12-07 派发：dev-4。运行 47741293367（3267ceb9）、其后 75dbc416、0f9fa46b 同败
   - dev-4 交 bc780259，第 1 轮 PASS，已合入 main，合入后 verify 与 `compatibility.py --check` 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾
   - 登记：这一步（`compatibility.py --check`、`test-map.py`）只在 `pr.yml` 里、不在 verify 里，合入内核补丁时本地查不出；并入 R28.16 一并搬进 verify
   - 运行 47744597818（6734153d）：`compatibility.py --check` 那一步已过，checks 任务另败于 `panics.py`，见 R28.25；本条等 R28.25 后 checks 转绿再勾
-- [>] R28.25（优先，main 的 CI 红）`pr.yml` 的“Panics listed with reasons”自 R28.11 的全仓格式化起败：`scripts/panics.tsv` 按表达式原文记，rustfmt 把这些表达式折行后原文对不上（每处报一条 new、一条 gone，个数未变）。让清单与格式化后的源码重新相符，各条的理由原样保留，不借机增删条目
+- [x] R28.25（优先，main 的 CI 红）`pr.yml` 的“Panics listed with reasons”自 R28.11 的全仓格式化起败：`scripts/panics.tsv` 按表达式原文记，rustfmt 把这些表达式折行后原文对不上（每处报一条 new、一条 gone，个数未变）。让清单与格式化后的源码重新相符，各条的理由原样保留，不借机增删条目
   - 完成标准：`python3 scripts/panics.py`（照 `pr.yml` 设 `PANICS_BASE`）退出码 0；清单的条数与各条理由和改前一致（回报给出核对办法与结果）；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
   - 依赖：无。文件：`scripts/panics.tsv`（若根因在比对办法而不在清单，回报方案由 lead 定，不自行改 `scripts/panics.py`）
   - 2026-12-07 派发：dev-4。运行 47744597818（6734153d）
   - dev-4 交 d800db9d（只改 24 行的表达式一列，291 行的文件、种类、平台、理由与行序不变），第 1 轮 PASS（reviewer 以失败的 Linux CI 日志还原 289 个位置，与新清单逐项相符），已合入 main，合入后 verify 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾本条与 R28.24
+  - 已办：e7221419 及其后各提交（至 193e7871）的 `pr` 与 CodeQL 皆 success，本条与 R28.24 勾
   - 自进化：`pr.yml` 里有而 verify 里没有的检查使 main 变红已两次（R28.24 的 compatibility、本条的 panics）；R28.16 把 `pr.yml` checks 任务的各项机械检查都搬进 verify，不止 `check.sh` 的三项
+- [>] R28.26 #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 csv 才行）；打开 ElyTable 后点历史里的文件也一直加载。报告者即维护者。先复现并写会失败的测试锁定根因，再修；修完由 writer 撰留言并关闭
+  - 完成标准：回报附新测试修复前的失败输出与修复后的通过输出；Windows 上以冷启动（无已开文档）直接开 csv 与从历史开文件各实测一次能打开；`gh issue view 207 --json state` 为 CLOSED，留言带 `<!-- ely:R28.26:done -->`
+  - 依赖：无。文件：`apps/ely-table/`、`crates/ely-office/`（以根因所在为准）
+  - 2026-12-07 派发：dev-2
+- [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
+  - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
+  - 依赖：无。文件：见 PR
+  - 2026-12-07 送审：reviewer
+  - 第 1 轮 FAIL（head 2e7c5917）：阻断 2（索引色图像可绕过 32 MP 上限整幅解码；一批失败即把批内好的图块永久记为失败）、待修 3（页面缓存无内存预算；切图块时仍持 worker 锁；新测试未覆盖图像解码与缩略图调度）。已在 PR 上答复（留言 7472827101，writer 撰），并请作者合入 main 后跑 `cargo fmt`。等作者：扫描时查 head 是否变了
+- [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
+  - 完成标准：`bash scripts/vendor-gpui.sh` 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
+  - 依赖：无（`AGENTS.md` 的版本号一行等 R28.14 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
+  - 2026-12-07 派发：dev-3
+  - dev-3 回报 BLOCKED（第一次，无提交）：组件库 a1de65b 写死 `gpui-pre` 等 =0.3.15，且 0.3.16 把 `App::open_window` 改成异步（组件库 20 处、本仓库 20 处调用要改）；Windows 渲染器拆出新 crate `gpui-pre-d3d11`（换入的 crate 由四个变五个）；23 个补丁在草稿里都已移到 0.3.16（15 个原样、2 个自动合并、6 个重做，无一可删）。lead 判根因：依赖顺序，组件库须先行；改为依赖 R28.29，做完再续。本条与 R28.29 不挡 0.1.21，冻结时未完即搬入下一节
+- [>] R28.29 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三处 pin、它自己换入的 gpui 两个包、`open_window` 异步化的 20 处调用；在组件库仓库里做，推分支并开 PR，经 reviewer 审后合入其 main
+  - 完成标准：组件库 PR 已合并，其 main 头在 0.3.16 上 `cargo check --workspace --all-targets` 与 `cargo test --workspace` 通过（回报附输出与 PR 链接、合入的提交）
+  - 依赖：无。文件：组件库仓库（克隆放在 dev 的 worktree 的 `.work/` 下，不动本机并列的那份检出）
+  - 2026-12-07 派发：dev-3
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
