@@ -1,10 +1,10 @@
-//! A filter that asks for options, given none: an error, never a hang.
+//! Filter options asked, none given: an error, not a hang.
 
 use std::time::Duration;
 
 use super::*;
 
-/// Loads a new `name`, then a docx; past 60 s it fails.
+/// Loads `name`, then a docx; past 60 s it fails.
 fn refused(install: &std::path::Path, name: &str, text: &str) -> std::io::Error {
     let dir = tempfile::tempdir().expect("a temp dir");
     let file = dir.path().join(name);

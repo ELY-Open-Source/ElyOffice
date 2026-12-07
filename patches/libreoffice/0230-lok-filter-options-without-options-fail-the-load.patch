@@ -8,14 +8,14 @@ exists yet for the client to close it on, so the load never returned.
 With no options given, abort: the load fails with ERRCODE_ABORT.
 Given options still reach the filter's own component as before.
 diff --git a/desktop/source/lib/lokinteractionhandler.cxx b/desktop/source/lib/lokinteractionhandler.cxx
-index 5430ad1d1..8903913a4 100644
+index 5430ad1d1..691a01011 100644
 --- a/desktop/source/lib/lokinteractionhandler.cxx
 +++ b/desktop/source/lib/lokinteractionhandler.cxx
 @@ -407,6 +407,20 @@
          return true;
      }
  
-+    // No options given and no one to ask: the load fails.
++    // No options and no one to ask: the load fails.
 +    if (document::FilterOptionsRequest aFilter; request >>= aFilter)
 +    {
 +        OUString aGiven;
