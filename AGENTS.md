@@ -165,7 +165,7 @@ verify 在 Windows、macOS、Linux 上是同一条命令：用项目自己的语
 
 verify 的完整形态依次跑：格式和 lint、类型检查、构建、测试、一次真实运行（启动应用或示例，走通主流程后关掉，只连本地或测试资源）、本仓库的机械规则；不适用的环节跳过。退出码非 0 就是没完成。它要能在多个 worktree 里同时跑：端口和数据目录不写死，不扫描 `.cindy-worktrees/`。
 
-机械规则用现成的 lint、工具和测试来查，不自己写解析器；这样查不了的，留在下面当文字规则。由 verify 检查的有：Rust 代码照 rustfmt 默认格式（`cargo fmt --check`）；整个工作区的 clippy 无告警，没有未使用的代码由它查（`cargo clippy --workspace --all-targets -- -D warnings`）；两个 worker 与 `packaging/apps.tsv` 列的应用都编得过（调试构建）；测试全过：本机有内核即带引擎跑全部（严格模式，缺即失败），没有即照 `pr.yml` 跳过 `tests/engine-crates.txt` 列的包，另跑官网与 `tests/perf` 的单测；手写的源码单文件不超过 1000 行。
+机械规则用现成的 lint、工具和测试来查，不自己写解析器；这样查不了的，留在下面当文字规则。由 verify 检查的有：Rust 代码照 rustfmt 默认格式（`cargo fmt --check`）；整个工作区的 clippy 无告警，没有未使用的代码由它查（`cargo clippy --workspace --all-targets -- -D warnings`）；两个 worker 与 `packaging/apps.tsv` 列的应用都编得过（调试构建）；测试全过：`tests/engine-crates.txt` 列的包按所需引擎分组（LOK 内核、PDF worker），本机有哪个引擎即跑哪组（严格模式，缺即失败），没有即跳过该组，另跑官网与 `tests/perf` 的单测；手写的源码单文件不超过 1000 行。
 
 ## 规则
 

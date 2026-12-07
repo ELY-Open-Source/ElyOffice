@@ -70,49 +70,77 @@ def built() -> bool:
     return cargo_ran("build", ["build", "--bins", *packages])
 
 
-def engines() -> str | None:
-    """Why the kernel is here, or None."""
+def kernel() -> str | None:
+    """Why the LOK kernel is here, as install.rs finds it."""
     if os.environ.get("ELY_LOK_DIR"):
         return "ELY_LOK_DIR is set"
     built = "instdir/LibreOffice.app/Contents/Frameworks" if sys.platform == "darwin" else "instdir/program"
-    if (root / "engines/lo-src" / built).is_dir():
-        return f"engines/lo-src/{built} is present"
+    library = {"darwin": "libmergedlo.dylib", "win32": "mergedlo.dll"}.get(sys.platform, "libmergedlo.so")
+    if (root / "engines/lo-src" / built / library).is_file():
+        return f"engines/lo-src/{built}/{library} is present"
     return None
 
 
+def executables(version: str, package: str, env: dict[str, str]) -> dict[str, str] | None:
+    """The package's binaries as cargo reports them, or None."""
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        print("verify: test needs cargo on PATH")
+        return None
+    env = dict(os.environ, **env)
+    env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
+    command = [cargo, "build", "--bins", "-p", f"{package}@{version}", "--message-format=json-render-diagnostics"]
+    run = subprocess.run(command, cwd=root, env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    if run.returncode != 0:
+        return None
+    messages = [json.loads(line) for line in run.stdout.splitlines() if line.startswith("{")]
+    return {m["target"]["name"]: m["executable"] for m in messages if m.get("reason") == "compiler-artifact" and m.get("executable")}
+
+
 def tested() -> bool:
-    """Workspace tests, as release-tests.sh with a kernel, else as pr.yml."""
+    """Workspace tests; each engine's group runs when it is here."""
     try:
         version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
-        lines = (root / "tests/engine-crates.txt").read_text(encoding="utf-8").splitlines()
+        rows = [line.split() for line in (root / "tests/engine-crates.txt").read_text(encoding="utf-8").splitlines()]
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError) as error:
         print(f"verify: test cannot read Cargo.toml or tests/engine-crates.txt: {type(error).__name__}: {error}")
         return False
-    env = {"ELY_REQUIRE_ENGINES": "1", "RUST_TEST_THREADS": os.environ.get("RUST_TEST_THREADS", str(min(19, os.cpu_count() or 1)))}
-    reason = engines()
-    if reason is None:
-        crates = [line.strip() for line in lines if line.strip() and not line.startswith("#")]
-        git = shutil.which("git")
-        if git is None:
-            print("verify: test needs git on PATH for ely-tree")
-            return False
-        print(f"verify: test without engines (no built kernel in engines/lo-src, ELY_LOK_DIR unset): skips {', '.join(crates)}", flush=True)
-        return cargo_ran("test", ["test", "--workspace", "--no-fail-fast", *[arg for name in crates for arg in ("--exclude", name)]], **env, ELY_GIT=git)
-    print(f"verify: test with engines ({reason}): every crate, ELY_REQUIRE_ENGINES=1, a missing engine fails", flush=True)
-    workers = ["build", "--bins", "-p", f"ely-lok@{version}", "-p", f"ely-pdf-worker@{version}"]
-    if not cargo_ran("test", workers):
+    groups = {"kernel": [], "pdf": []}
+    for row in rows:
+        if row and not row[0].startswith("#"):
+            if len(row) != 2 or row[1] not in groups:
+                print(f"verify: tests/engine-crates.txt: want `<package> kernel|pdf`, got {' '.join(row)!r}")
+                return False
+            groups[row[1]].append(row[0])
+    git = shutil.which("git")
+    if git is None:
+        print("verify: test needs git on PATH for ely-tree")
         return False
-    meta = subprocess.run([shutil.which("cargo"), "metadata", "--no-deps", "--format-version", "1"], cwd=root, capture_output=True, text=True, encoding="utf-8")
-    if meta.returncode != 0:
-        print(f"verify: test cannot read cargo metadata: {meta.stderr.strip()}")
-        return False
-    # Test programs sit apart from the workers.
-    bins = Path(json.loads(meta.stdout)["target_directory"]) / "debug"
-    exe = ".exe" if os.name == "nt" else ""
-    env |= {"ELY_LOK_WORKER": str(bins / f"ely-lok-worker{exe}"), "ELY_PDF_WORKER": str(bins / f"ely-pdf-worker{exe}")}
+    threads = os.environ.get("RUST_TEST_THREADS", str(min(19, os.cpu_count() or 1)))
+    env = {"ELY_REQUIRE_ENGINES": "1", "RUST_TEST_THREADS": threads, "ELY_GIT": git}
     if sys.platform.startswith("linux"):
         env["PKG_CONFIG_PATH"] = str(root / "engines/openssl/lib/pkgconfig")
-    return cargo_ran("test", ["test", "--workspace", "--no-fail-fast"], **env)
+    excluded = []
+    pdf = executables(version, "ely-pdf-worker", env)
+    if pdf is None or "ely-pdf-worker" not in pdf:
+        print(f"verify: test without the PDF worker (ely-pdf-worker did not build): skips {', '.join(groups['pdf'])}", flush=True)
+        excluded += groups["pdf"]
+    else:
+        print(f"verify: test with the PDF worker (built at {pdf['ely-pdf-worker']}): runs {', '.join(groups['pdf'])}", flush=True)
+        env["ELY_PDF_WORKER"] = pdf["ely-pdf-worker"]
+    reason = kernel()
+    if reason is None:
+        print(f"verify: test without the LOK kernel (no ELY_LOK_DIR, no engines/lo-src kernel library): skips {', '.join(groups['kernel'])}", flush=True)
+        excluded += groups["kernel"]
+    else:
+        lok = executables(version, "ely-lok", env)
+        if lok is None or "ely-lok-worker" not in lok:
+            print("verify: test has the LOK kernel but ely-lok-worker did not build")
+            return False
+        print(f"verify: test with the LOK kernel ({reason}; worker {lok['ely-lok-worker']}): runs {', '.join(groups['kernel'])}", flush=True)
+        env["ELY_LOK_WORKER"] = lok["ely-lok-worker"]
+    print("verify: test sets ELY_REQUIRE_ENGINES=1: a missing engine in a run group fails", flush=True)
+    return cargo_ran("test", ["test", "--workspace", "--no-fail-fast", *[arg for name in excluded for arg in ("--exclude", name)]], **env)
 
 
 def site_tested() -> bool:

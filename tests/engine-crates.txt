@@ -1,9 +1,9 @@
-# Packages whose tests need the kernel or the PDF worker; pr.yml's NO_ENGINES excludes the same.
-ely-lok
-ely-office
-ely-doc
-ely-table
-ely-show
-ely-pdf
-ely-pdf-worker
-ely-mark
+# Package and the engine its tests need: kernel (LOK) or pdf (worker).
+ely-lok kernel
+ely-office kernel
+ely-doc kernel
+ely-table kernel
+ely-show kernel
+ely-pdf pdf
+ely-pdf-worker pdf
+ely-mark pdf
