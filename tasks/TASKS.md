@@ -2376,7 +2376,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
-扫描 2026-12-07T09:17Z（T 改为此刻）：无新议题、新 PR 与新回复（#207 已关；#208 头仍 2e7c5917，#182 头仍 e38da84d；等报告者各条无回复）；gpui-pre 最新 0.3.16（R28.28、R28.29 在做），gpui-kit 仍 0.12.0（未上 0.3.16，R28.29 续等），组件库 main 仍 a1de65bd；main 头 1fa5ef2f 的 `pr` 与 CodeQL 皆 success。
+扫描 2026-12-07T13:17Z（T 改为此刻）：#208 作者推了新头 e73a5812（称已照审查意见改并合入 main），送 reviewer 第 2 轮（R28.27）；gpui-kit 0.13.0 已发（11:15Z），叫 dev-3 在组件库 PR 29 上跟 pin、重跑门（R28.29）；无新议题与新回复，#182 头仍 e38da84d；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd；main 头 f0a4607e 的 `pr` 与 CodeQL 皆 success（09:17Z 之后 deny 因 serde_json 的新公告红过三个提交，R28.33 已修）。
+
+扫描 2026-12-07T09:17Z：无新议题、新 PR 与新回复（#207 已关；#208 头仍 2e7c5917，#182 头仍 e38da84d；等报告者各条无回复）；gpui-pre 最新 0.3.16（R28.28、R28.29 在做），gpui-kit 仍 0.12.0（未上 0.3.16，R28.29 续等），组件库 main 仍 a1de65bd；main 头 1fa5ef2f 的 `pr` 与 CodeQL 皆 success。
 
 扫描 2026-12-07T05:17Z：新议题 #207（ElyTable 单独开 csv 与从历史开文件卡在加载，立 R28.26）；新外部 PR #208（ElyPDF 大图，立 R28.27）；#204、#205、#206 已关，末条皆本方留言；等报告者的各条无新回复；PR #182 head e38da84d 未变、无新 review；`gpui-pre` 0.3.16 已发布（钉 0.3.15，立 R28.28），组件库 main a1de65bd 即 pin；main 193e7871 的 `pr` 与 CodeQL 皆 success（de192856 及之前因 R28.24、R28.25 两处为 failure，已修）
 
@@ -2496,6 +2498,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：verify 退出码 0 且输出有“打开样本并画出内容后退出”的断言结果；两个 worktree 同时跑都过
   - 依赖：R28.31。文件：verify 脚本、所选应用的测试入口
   - 2026-12-07 派发：dev-1
+  - dev-1 交 fb3da682（选 ElyPDF；`ELY_SMOKE=document`；verify 新步 `run`；未设时置 `CARGO_SHARE_WORKSPACE_UNITS=0`）。第 1 轮 FAIL：阻断 1（缺全量 verify 退出码 0 的证据）、待修 1（调用方 `ELY_LOG=warn` 时 run 步误判）。第 2 轮 PASS（9e72b338；单跑全量退出码 0）。lead 定：并行标准收窄为“run 步在两个 worktree 并行时皆过”，整条 verify 并行皆过移交 R28.34
+  - 合入 main 后 verify 败于 clippy（huacnlee/cargo 共享目标目录的指纹写入失败，另一 worktree 同时在跑 verify；只见于带 `CARGO_SHARE_WORKSPACE_UNITS=0` 的运行），合并已撤销、未推送。发回 dev-1 查根因并给出多 worktree 并发的正解，修后重审
 - [ ] R28.16 verify 的其余机械规则不经 shell：`check.sh` 里只在 bash 里的各项（1000 行、本文件字节数、行尾）改由 verify 直接查，`check.sh` 改为调 verify
   - 完成标准：PATH 里去掉 bash 后 verify 退出码仍是 0；1001 行的源文件使 verify 非 0
   - 依赖：R28.15。文件：verify 脚本、`scripts/check.sh`、`tests/scripts/check-rules.sh`、`tests/scripts/eol.sh`
@@ -2572,6 +2576,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：见 PR
   - 2026-12-07 送审：reviewer
   - 第 1 轮 FAIL（head 2e7c5917）：阻断 2（索引色图像可绕过 32 MP 上限整幅解码；一批失败即把批内好的图块永久记为失败）、待修 3（页面缓存无内存预算；切图块时仍持 worker 锁；新测试未覆盖图像解码与缩略图调度）。已在 PR 上答复（留言 7472827101，writer 撰），并请作者合入 main 后跑 `cargo fmt`。等作者：扫描时查 head 是否变了
+  - 第 2 轮 FAIL（head e73a5812）：阻断 1（不走缓存的路径先建整份显示列表再丢掉，估值在建之前已有）、待修 2（32 MiB 预算界定不了实际留住的内存；测试未覆盖索引色上限与批失败后的恢复）；第 1 轮两条阻断已解决。lead 读 diff 核过阻断属实。答复已发到 PR（带 `<!-- ely:R28.27:review-2 -->`），等作者；余一轮
+  - 用户 2026-12-07 定：余下的问题由我们自己改，改好再答复作者。派发：dev-4（把 PR 头 e73a5812 原样合入自己的分支，保留作者的提交，在其上修第 2 轮的三条；审过后合入 main，PR 随之记为已合并，再留言）
+  - 作者随即自推修复（新头 43115688），dev-4 叫停，送 reviewer 第 3 轮。用户 2026-12-07 定：这一轮没过也不再退回作者，由我们接过其提交修好余项、审过后合并，再留言
+  - 第 3 轮 FAIL（head 43115688）：阻断 1（估值未超而实测超限的页仍建完整份列表再丢，且不记住该决定，每个图块重演；录制中分配失败到不了直接渲染）、待修 2（净堆增量量不出列表钉住的已载资源；索引色测试先画整页，恢复旧回调仍通过）。照用户所定不再退回作者：dev-4 接过 43115688（保留作者提交）修这三条，方向由 lead 定，修好重审后合并，再留言
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh` 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh` 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
