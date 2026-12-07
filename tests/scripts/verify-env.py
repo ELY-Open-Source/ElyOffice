@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""verify's test step: caller's values, strict engines, failing PDF worker."""
+"""verify's test and run steps under callers' settings."""
 import contextlib
 import importlib.util
 import io
@@ -63,8 +63,28 @@ def run(bin_dir: Path, log: Path, **env: str) -> tuple[bool, list[dict], str]:
     return passed, calls, out.getvalue()
 
 
+def ran_under(**env: str) -> tuple[bool, str]:
+    """verify's run step under `env`, ElyPDF for real."""
+    spec = importlib.util.spec_from_file_location("verify", ROOT / "scripts/verify.py")
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+    saved = dict(os.environ)
+    os.environ.update(env)
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            passed = verify.ran()
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    return passed, out.getvalue()
+
+
 def main() -> int:
     faults = []
+    passed, said = ran_under(ELY_LOG="warn")
+    if not passed:
+        faults.append(f"the run step failed under a caller's ELY_LOG=warn: {said[-600:]}")
     with tempfile.TemporaryDirectory() as temp:
         bin_dir, log = Path(temp), Path(temp) / "calls.jsonl"
         stand_in(bin_dir)
@@ -89,7 +109,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, fails without a PDF worker")
+        print("PASS: the test step keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, fails without a PDF worker; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 

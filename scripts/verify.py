@@ -187,7 +187,7 @@ def ran() -> bool:
         shutil.copyfile(root / SAMPLE, sample)
         # Its own data folder: its own lock, door and log.
         data = Path(temp) / "data"
-        env = dict(os.environ, ELY_DATA_ROOT=str(data), ELY_SMOKE="document", ELY_LOCALE="en", ELY_NO_DIALOG="1")
+        env = dict(os.environ, ELY_DATA_ROOT=str(data), ELY_SMOKE="document", ELY_LOCALE="en", ELY_NO_DIALOG="1", ELY_LOG="info")
         began = time.monotonic()
         try:
             run = subprocess.run([built["ely-pdf"], str(sample)], cwd=temp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=DEADLINE)
