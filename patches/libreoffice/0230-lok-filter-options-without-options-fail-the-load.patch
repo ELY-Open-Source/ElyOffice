@@ -1,0 +1,34 @@
+LOK: a filter options question without options fails the load
+
+A filter with an options dialog (Calc's text and DIF, dBase and
+Lotus imports, Writer's "Text (encoded)") asks for its options on
+every LOK load. LOK handed that question to the standard handler,
+which opens the modal dialog. Loaded without options, no document
+exists yet for the client to close it on, so the load never returned.
+With no options given, abort: the load fails with ERRCODE_ABORT.
+Given options still reach the filter's own component as before.
+diff --git a/desktop/source/lib/lokinteractionhandler.cxx b/desktop/source/lib/lokinteractionhandler.cxx
+index 5430ad1d1..8903913a4 100644
+--- a/desktop/source/lib/lokinteractionhandler.cxx
++++ b/desktop/source/lib/lokinteractionhandler.cxx
+@@ -407,6 +407,20 @@
+         return true;
+     }
+ 
++    // No options given and no one to ask: the load fails.
++    if (document::FilterOptionsRequest aFilter; request >>= aFilter)
++    {
++        OUString aGiven;
++        for (auto const & rProp : aFilter.rProperties)
++            if (rProp.Name == "FilterOptions")
++                rProp.Value >>= aGiven;
++        if (aGiven.isEmpty())
++        {
++            selectRefused(aContinuations);
++            return true;
++        }
++    }
++
+     if (ShouldFallbackToStandard(xRequest))
+         return FallbackToStandard(xRequest);
+ 
