@@ -1,6 +1,6 @@
 # 脚本与命令
 
-日常用的几条在 `agents.md` 的“命令”；这里是全部。测试脚本逐个的说明在 `tests/scripts/README.md`。加了、改了脚本，改这里。
+日常用的几条在 `AGENTS.md` 的“命令”；这里是全部。测试脚本逐个的说明在 `tests/scripts/README.md`。加了、改了脚本，改这里。
 
 ```text
 scripts/doctor.sh              本系统构建所需的工具与系统包（与 README 的 Build 逐项对应）
@@ -27,8 +27,8 @@ packaging/source.sh dist        本提交的源码包、随包的 copyleft 上�
 scripts/mac-ready.sh 凭据名     Mac 发布前：`coreaudiod` 20 秒内答 `system_profiler SPAudioDataType`（停应时放媒体的测试会挂住），`notarytool` 读得到该公证凭据（登录钥匙串在本会话里锁着即读不到）；任一不行即说明原因与出路并失败（ci.sh 在 macOS 上构建前调）
 scripts/release-tests.sh         发布的门：建好两个 worker 并点名，严格模式跑 `cargo test --workspace`，再跑 vendor 下各 crate 自己的测试（`tests/scripts/vendor-tests.sh`，本平台的 gpui-pre 一行缺失或零测试即败；Linux 经 `dbus-run-session`）（ci.sh 打包前调）
 scripts/compatibility.py [--check]  写 docs/compatibility.md 的版本与内核两行；--check 不符即败（ci.sh、pr.yml）
-scripts/agent-text.py 会话记录的 glob | --check  写 docs/agent-text.md 的盘点表：入库 Markdown（去掉记录类目录）与组件库 AGENTS 三份副本、字节数、载入方式、Read 次数与点名次数（Bash、PowerShell、Grep、Glob 参数里的 .md 路径，按记录的 cwd 与真实根目录归档）；--check（check.sh 只对本仓库调用）核 agents.md 与 docs/standing.md 两张归类表的行段恰好覆盖工作区文件的每个内容行，standing 表的字节列与该行相符
-scripts/verify.py              门禁（agents.md 的“门禁”，三端同一条 `python3 scripts/verify.py`）：只验证不安装，先在 site/ 跑 `pnpm install --frozen-lockfile`（comments.py 要 TypeScript，缺即失败并说明）；依次跑 comments.py、waits.py、banners.py、guides.py、records.py 与 agent-text.py --check；跑完全部，任一失败即点名并非 0 退出
+scripts/agent-text.py 会话记录的 glob | --check  写 docs/agent-text.md 的盘点表：入库 Markdown（去掉记录类目录）与组件库 AGENTS 三份副本、字节数、载入方式、Read 次数与点名次数（Bash、PowerShell、Grep、Glob 参数里的 .md 路径，按记录的 cwd 与真实根目录归档）；--check（check.sh 只对本仓库调用）核 AGENTS.md 与 docs/standing.md 两张归类表的行段恰好覆盖工作区文件的每个内容行，standing 表的字节列与该行相符
+scripts/verify.py              门禁（AGENTS.md 的“门禁”，三端同一条 `python3 scripts/verify.py`）：只验证不安装，先在 site/ 跑 `pnpm install --frozen-lockfile`（comments.py 要 TypeScript，缺即失败并说明）；依次跑 comments.py、waits.py、banners.py、guides.py、records.py 与 agent-text.py --check；跑完全部，任一失败即点名并非 0 退出
 scripts/test-map.py            写 docs/test-map.md：PRD 每个编号的任务与其测试（pr.yml 核对与提交一致）
 scripts/lo-tarballs.sh lo-src     列出该 LibreOffice 构建所取的压缩包（名字、SHA-256、地址），由其 `Makefile.fetch` 得出
 packaging/macos/bundle.sh ely-doc debug    出 dist/ElyDoc.app（带图标、文档类型与该应用的 worker；worker 在辅助包 `Contents/Helpers/Ely Engine.app`，有自己的包标识；内核不在包内）
@@ -42,7 +42,7 @@ scripts/inert-lo.sh 路径.app    构建出的 LibreOffice.app 去掉文档类�
 scripts/bench.ps1 -Exe 程序 -File 文件 [-Log ely.log] [-Runs 5]  Windows 测试机上的热打开：每轮关掉程序（引擎留着）再开，给了 -Log 即量到日志里的“first tile drawn”（按日志的时刻），不给即量到 Office 窗口标题带上文件名；末行是中位；须在桌面会话里跑（`schtasks /IT`）
 scripts/kernel-id.sh 内核 文件   内核目录各文件的 SHA-256 与各链接的指向合成内核编号，写进 `ely-kernel-id`（在版本文件旁）；应用与引擎握手时核对（build-libreoffice.sh、stage.sh、macOS 的 kernel.sh 调用；已建的引擎跑一次）
 scripts/extract-official-lo.sh 用 7zz 把官方镜像的 Frameworks 与 Resources 解到 engines/lo-official 并写其内核编号（不挂载；“未打补丁即拒绝”的单测用）
-scripts/check.sh [根]            规则检查：入库代码文件不超 1000 行（vendor、reference、patches 除外）、agents.md 不超 30000 字节、注释（comments.py）、测试的等待（waits.py）、横幅只有 `doc-fonts`（banners.py）、关窗、启动与文件类型（guides.py）、行尾（eol.sh）；JS、TS、TSX 与 HTML 的注释经 `tests/scripts/comments.mjs` 由官网的 TypeScript、parse5 解析，先在 `site/` 跑 `pnpm install`
+scripts/check.sh [根]            规则检查：入库代码文件不超 1000 行（vendor、reference、patches 除外）、AGENTS.md 不超 30000 字节、注释（comments.py）、测试的等待（waits.py）、横幅只有 `doc-fonts`（banners.py）、关窗、启动与文件类型（guides.py）、行尾（eol.sh）；JS、TS、TSX 与 HTML 的注释经 `tests/scripts/comments.mjs` 由官网的 TypeScript、parse5 解析，先在 `site/` 跑 `pnpm install`
 scripts/update-star-history.mjs [--refresh] [--publish] [--output 目录] [--data 文件]  由 `.github/assets/star-history/history.json` 生成四张 README Star 历史透明 SVG（浅/深 × 桌面/移动）；`--refresh` 经 `gh api` 拉取当日 Star 总数，`--publish` 推送到独立分支 `readme-star-history`（不改动 main）
 cd site && pnpm run deploy    官网构建并经 wrangler 发到 Cloudflare Workers：另有 `site/worker` 答 `/release.json`（最新版本、安装包地址与下载总数，缓存 5 分钟）并转发 `/releases/` 下的发布文件；地址 https://office.elygpui.com（workers.dev 上同站）
 scripts/deny.sh [根] [检查...]  cargo-deny：安全公告、yanked、许可与来源；重复版本只许 deny.toml 里列着的组，组消失而 skip 还在即败

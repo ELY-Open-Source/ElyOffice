@@ -29,9 +29,9 @@ if [ -n "$long" ]; then
   failed=1
 fi
 # Every session reads the whole agent guide.
-guide=$root/agents.md
+guide=$root/AGENTS.md
 if [ -f "$guide" ] && [ "$(wc -c <"$guide")" -gt 30000 ]; then
-  echo "FAIL: agents.md is $(wc -c <"$guide") bytes, over 30000: move detail into docs"
+  echo "FAIL: AGENTS.md is $(wc -c <"$guide") bytes, over 30000: move detail into docs"
   failed=1
 fi
 python3 "$here/tests/scripts/comments.py" "$root" || failed=1

@@ -15,7 +15,7 @@ spec.loader.exec_module(text)
 work = Path(sys.argv[2])
 repo = str(text.root).replace("\\", "/")
 library = str(text.root.parent / "Ely-GPUI-Components").replace("\\", "/")
-names = ["docs/standing.md", "agents.md", "../Ely-GPUI-Components/AGENTS.md"]
+names = ["docs/standing.md", "AGENTS.md", "../Ely-GPUI-Components/AGENTS.md"]
 
 
 def call(tool, given, cwd=repo):
@@ -35,7 +35,7 @@ lines = [
 ]
 (work / "s.jsonl").write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
 total, read, other, unfiled = text.touches(str(work / "*.jsonl"), names)
-want = (1, {"docs/standing.md": 3}, {"docs/standing.md": 1, "agents.md": 1, "../Ely-GPUI-Components/AGENTS.md": 1}, 3)
+want = (1, {"docs/standing.md": 3}, {"docs/standing.md": 1, "AGENTS.md": 1, "../Ely-GPUI-Components/AGENTS.md": 1}, 3)
 got = (total, dict(read), dict(other), unfiled)
 if got != want:
     sys.exit(f"FAIL: agent-text filed {got}, not {want}")

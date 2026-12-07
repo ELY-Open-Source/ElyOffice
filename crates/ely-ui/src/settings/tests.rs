@@ -103,6 +103,11 @@ fn kept(key: &str) -> serde_json::Value {
     ely_platform::settings::Store::shared().unwrap().read().unwrap()[key].clone()
 }
 
+/// Each save kind's failure, for assert messages.
+fn why(cx: &mut TestAppContext) -> std::collections::BTreeMap<&'static str, gpui::SharedString> {
+    cx.update(|cx| cx.global::<super::Current>().unsaved.clone())
+}
+
 /// The font picker's pick.
 fn font(family: &str, cx: &mut gpui::App) {
     super::picks::pick(ely_platform::settings::UI_FONT, serde_json::json!(family), cx);
@@ -140,12 +145,12 @@ fn the_latest_text_pick_is_kept_across_windows(cx: &mut TestAppContext) {
     }
     shown.update(|_, cx| ["Georgia", "Consolas", "Arial"].map(|family| font(family, cx)));
     cx.run_until_parked();
-    assert_eq!((kept("ui_text_size"), kept("ui_font")), (serde_json::json!(16), serde_json::json!("Arial")));
+    assert_eq!((kept("ui_text_size"), kept("ui_font")), (serde_json::json!(16), serde_json::json!("Arial")), "{:?}", why(cx));
     // Back to the size on disk while a write waits.
     press(&mut shown, 13);
     press(&mut shown, 16);
     cx.run_until_parked();
-    assert_eq!(kept("ui_text_size"), serde_json::json!(16));
+    assert_eq!(kept("ui_text_size"), serde_json::json!(16), "{:?}", why(cx));
     // Picks still waiting outlive their window.
     press(&mut shown, 14);
     shown.update(|_, cx| font("Georgia", cx));
@@ -154,7 +159,7 @@ fn the_latest_text_pick_is_kept_across_windows(cx: &mut TestAppContext) {
     press(&mut reopened, 15);
     reopened.update(|_, cx| font("Consolas", cx));
     cx.run_until_parked();
-    assert_eq!((kept("ui_text_size"), kept("ui_font")), (serde_json::json!(15), serde_json::json!("Consolas")));
+    assert_eq!((kept("ui_text_size"), kept("ui_font")), (serde_json::json!(15), serde_json::json!("Consolas")), "{:?}", why(cx));
     // A folder as the lock: writes fail, reads work.
     let lock = ely_platform::settings::Store::shared().unwrap().path().with_file_name(".settings.lock");
     std::fs::remove_file(&lock).unwrap();
