@@ -47,8 +47,12 @@ def linted() -> bool:
 
 def built() -> bool:
     """The two workers and every app in packaging/apps.tsv."""
-    version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
-    apps = [line.split("	")[0] for line in (root / "packaging/apps.tsv").read_text(encoding="utf-8").splitlines() if line]
+    try:
+        version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        apps = [line.split("\t")[0] for line in (root / "packaging/apps.tsv").read_text(encoding="utf-8").splitlines() if line]
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError) as error:
+        print(f"verify: build cannot read Cargo.toml or packaging/apps.tsv: {type(error).__name__}: {error}")
+        return False
     # Versioned: some names clash with the library's.
     packages = [arg for name in ["ely-lok", "ely-pdf-worker", *apps] for arg in ("-p", f"{name}@{version}")]
     return cargo_ran("build", ["build", "--bins", *packages])
