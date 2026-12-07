@@ -19,6 +19,7 @@ mod show_borders;
 mod split;
 mod theme;
 mod text;
+mod timing;
 mod zoom;
 use gpui::{App, Bounds, Entity, point, size};
 
