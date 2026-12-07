@@ -16,11 +16,11 @@ START, END = "<!-- agent-text:inventory -->", "<!-- /agent-text:inventory -->"
 RECORDS = ("tasks/reviews/", "docs/perf/", "docs/releases/", "site/changelog/", "vendor/", "reference/")
 # The library's guide, wherever a copy sits.
 LIBRARY = ("../Ely-GPUI-Components/AGENTS.md", "reference/Ely-GPUI-Components/AGENTS.md", ".work/Ely-GPUI-Components/AGENTS.md")
-EVERY = ("CLAUDE.md", "agents.md")
-POINTERS = ("agents.md", "docs/standing.md")
+EVERY = ("CLAUDE.md", "AGENTS.md")
+POINTERS = ("AGENTS.md", "docs/standing.md")
 SHELLS = ("Bash", "PowerShell", "Grep", "Glob")
 # Heading, guide, sized, covered lines (None: all).
-TABLES = (("## `agents.md` 逐行归类", "agents.md", False, None), ("## `docs/standing.md` 逐条归类", "docs/standing.md", True, (7, 43)))
+TABLES = (("## `AGENTS.md` 逐行归类", "AGENTS.md", False, None), ("## `docs/standing.md` 逐条归类", "docs/standing.md", True, (7, 43)))
 MD = re.compile(r"[^\s'\"`;|&<>()=,]+\.md(?![\w./\\-])", re.I)
 
 

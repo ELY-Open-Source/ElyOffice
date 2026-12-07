@@ -3,7 +3,7 @@
 vendor/** -text
 *.pdf binary
 # Internal records stay out of source archives.
-agents.md export-ignore
+/AGENTS.md export-ignore
 CLAUDE.md export-ignore
 PRD.md export-ignore
 docs/decisions.md export-ignore

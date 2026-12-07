@@ -34,12 +34,12 @@ lines 1001 "src/with space/long.rs"
 ! check || fail "a 1001-line .rs passed"
 case $said in *"src/with space/long.rs: 1001 lines"*) ;; *) fail "the long file was not named: $said" ;; esac
 rm "$work/src/with space/long.rs"
-head -c 30000 /dev/zero | tr '\0' 'a' >"$work/agents.md"
-check || fail "a 30000-byte agents.md failed: $said"
-printf a >>"$work/agents.md"
-! check || fail "a 30001-byte agents.md passed"
-case $said in *"agents.md is 30001 bytes"*) ;; *) fail "the long guide was not named: $said" ;; esac
-rm "$work/agents.md"
+head -c 30000 /dev/zero | tr '\0' 'a' >"$work/AGENTS.md"
+check || fail "a 30000-byte AGENTS.md failed: $said"
+printf a >>"$work/AGENTS.md"
+! check || fail "a 30001-byte AGENTS.md passed"
+case $said in *"AGENTS.md is 30001 bytes"*) ;; *) fail "the long guide was not named: $said" ;; esac
+rm "$work/AGENTS.md"
 mkdir -p "$work/apps/ely-doc/src"
 printf 'Banner::new("doc-fonts", a);\n' >"$work/apps/ely-doc/src/chrome.rs"
 check || fail "the font banner failed: $said"
