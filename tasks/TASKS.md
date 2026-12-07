@@ -2372,7 +2372,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - `agents.md`：用户给的“门禁”“规则”“自进化”三节接在末尾；原“规则”10 条并入新“规则”：与新条重复的删（出错暴露、修根因、不过度设计、1000 行与无未使用代码归“门禁”）；注释取更严的原条（一行、十字以内，去掉“文档注释除外”）；日志不含正文等、不用默认值遮挡、无 v1/v2 与过期代码并进新第 2、3 条；组件库优先、无大框套小框、未验证不写成已完成列为第 10–12 条；动效一条移到“常设决定”；“审查”一条改为新流程（无 advisor）。`docs/agent-text.md` 的逐行归类表随行号同改
 - `CLAUDE.md` 改为 `@AGENTS.md`（git 里的文件名仍是 `agents.md`，Windows、macOS 不分大小写可读；改名见 R28.2）；`.worktreeinclude` 新建（暂无条目）；`.gitattributes` 已有 `* text=auto eol=lf`；`.gitignore` 加 `/.cindy-worktrees/`；`REVIEW.md` 入库
 - 取推荐项：进度文件沿用 `tasks/TASKS.md`（目标与 R27 相同，不改名、不搬到根目录）；前一会话未提交的 R27.91 记录原样提交（834c5bda）
-- 只有用户能给的：AUR 的推送密钥（R28.4 若本机没有）；其余（三台机器的 SSH、gh）已有
+- 只有用户能给的：无（用户 2026-12-07 定 AUR 与 Windows 签名仍跳过；三台机器的 SSH、gh 已有）
 
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
@@ -2387,6 +2387,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-1 bk1ckc8ic31z3f14yjumgaf5，分支 cindy/swift-galileo
   - 完成标准：门禁所写的命令在本机 main 检出、本机一个 `.cindy-worktrees/` 下的 worktree、Mac（6632）、Omarchy（6689）上退出码都是 0，四段输出附在回报里；`git grep -c '第一条任务确定后写在这里' -- AGENTS.md agents.md` 无输出
   - 依赖：无。文件：`scripts/` 下新的 verify 脚本、`agents.md`、`docs/agent-text.md`、`scripts/README.md`、`.worktreeinclude`
+  - dev-1 回报 5c687699：门禁命令是 python3 跑 `scripts/` 下新的 verify 脚本（先在 site/ 装 pnpm 依赖，再跑六项 Python 检查），本机 worktree、Mac、Omarchy 皆退出 0；送审第 1 轮
 - [ ] R28.2 `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现行文档里的引用同改；记录类文件里的旧名照 `records.py` 的办法处理
   - 完成标准：Omarchy 的检出上 `git ls-files AGENTS.md` 有输出、`git ls-files agents.md` 无输出；verify 退出码 0
   - 依赖：R28.1。文件：`agents.md`、`scripts/check.sh`、`scripts/agent-text.py`、`scripts/review.sh`、`tests/scripts/` 下引用它的、`.gitattributes`、`docs/agent-text.md`、`scripts/README.md`、`tests/scripts/README.md`
@@ -2399,7 +2400,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 dev-3 回报（无改动，38edef4f）：AUR 上没有 `ely-office`，yay 解析到 `ely-office-bin`，由社区成员 xihale 维护（非本方；本方 `packaging/aur.sh` 从未推送过）。其 0.1.20-1 的 sha256 ce8f4af1… 取自首次上传的 Linux 包（run 47706132844，22:30Z），之后标签移到 99ca0e13、发布重建，同名包换了内容（现为 f7992eba…，`gh release view v0.1.20` 的 digest 与下载实算一致）。根因在本方：同一版本号替换了已发布的资产
   - 处置（取推荐项）：本条改为“答复并留开，等 AUR 包校验值对上后关闭”；完成标准改为 AUR 的 `sha256sums_x86_64` 等于发布资产的 digest（扫描时查 `https://aur.archlinux.org/cgit/aur.git/plain/PKGBUILD?h=ely-office-bin`）后 #206 为 CLOSED；防再犯立 R28.18。答复由 writer 撰（标记 `ely:R28.4:ask`）
   - 2026-12-07 已答复（https://github.com/ELY-Open-Source/ElyOffice/issues/206#issuecomment-7469498282），议题留开，等 AUR 维护者
-  - 只有用户能做的：在 AUR 包页留言或标 out-of-date 请维护者更新（要 AUR 账号）
+  - 用户 2026-12-07 定：AUR 与 Windows 签名仍跳过。本条改为由 writer 撰关闭留言后以 not planned 关闭 #206，不等 AUR 维护者，不需用户去 AUR 留言；R28.18（本方发布流程）照做
   - 完成标准：回报附 AUR 上该包 PKGBUILD 的校验值与 `gh release view v0.1.20` 资产实际摘要的对照；本方的包则 `tests/scripts/aur.sh` 通过且含“校验值取自发布资产”的一项；`gh issue view 206 --json state` 为 CLOSED，留言带 `<!-- ely:R28.4:done -->`。推 AUR 要用户的密钥，本机没有即在条下写明，议题先答复、留开
   - 依赖：R28.1（可先开工）。文件：`packaging/aur.sh`、`tests/scripts/aur.sh`、`scripts/` 下发布时调它的
 - [x] R28.5 #205 请求 ElyPDF 导出为 Word、PPT、Excel：取推荐项，PRD 未列、不在本期范围，writer 撰答复，记为功能提案后以“not planned”关闭（提案只记不做，见节末“提案”）
@@ -2418,6 +2419,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：reviewer 核对中
   - 完成标准：reviewer 的回报无“阻断”；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：无。文件：`docs/acceptance.md`（有错才改）
+  - 第 1 轮 FAIL（阻断 4：R27.51、R27.72 无通过结论却记“过审”；第二处偏离与 R27.90 的记录相抵；漏记 v0.1.20 改签；待修 2；登记 1），f9f5bc4d 改，送第 2 轮
 - [x] R28.9 R27 的 `[!]` 余项不成批搬入（计划审查第 8 项，采纳：目标只做新的议题与 PR）：留在 R27 原处与验收表里；只有报告者有新回复、用户点名重开、或挡本期发布的，才在本节立条并写明证据
 - [ ] R28.10 `docs/standing.md` 改为新流程：协作、执行者与审查各行（dev 在 worktree、reviewer、无 advisor、verify）；冻结那次先扫描到 12:00 再冻结；冻结期的发现写成 90 下的待办行；扫描读 PR 的 review 与行内评论；批的定义照本节规则；两条自动化的 ID 与绑定会话；`docs/agent-text.md` 的表同改
   - 完成标准：verify 退出码 0；`grep -c 'advisor' docs/standing.md` 只剩历史沿革里的；`grep -n 'a68ff570\|7d795834' docs/standing.md` 有输出
@@ -2460,5 +2462,4 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.90。文件：`docs/acceptance.md`
 
 提案（只记不做，待用户定）：
-- AUR：向 `ely-office-bin` 的维护者申请共同维护，或放弃本方推送（R21.12b）改为每版通知维护者
 - #205：ElyPDF 导出为 Word、PPT、Excel
