@@ -2531,6 +2531,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-4。运行 47741293367（3267ceb9）、其后 75dbc416、0f9fa46b 同败
   - dev-4 交 bc780259，第 1 轮 PASS，已合入 main，合入后 verify 与 `compatibility.py --check` 退出码 0。待办：等 main 头的 `pr` 运行 checks 任务 success 再勾
   - 登记：这一步（`compatibility.py --check`、`test-map.py`）只在 `pr.yml` 里、不在 verify 里，合入内核补丁时本地查不出；并入 R28.16 一并搬进 verify
+  - 运行 47744597818（6734153d）：`compatibility.py --check` 那一步已过，checks 任务另败于 `panics.py`，见 R28.25；本条等 R28.25 后 checks 转绿再勾
+- [>] R28.25（优先，main 的 CI 红）`pr.yml` 的“Panics listed with reasons”自 R28.11 的全仓格式化起败：`scripts/panics.tsv` 按表达式原文记，rustfmt 把这些表达式折行后原文对不上（每处报一条 new、一条 gone，个数未变）。让清单与格式化后的源码重新相符，各条的理由原样保留，不借机增删条目
+  - 完成标准：`python3 scripts/panics.py`（照 `pr.yml` 设 `PANICS_BASE`）退出码 0；清单的条数与各条理由和改前一致（回报给出核对办法与结果）；合入后 main 头 SHA 的 `pr` 运行 checks 任务 success
+  - 依赖：无。文件：`scripts/panics.tsv`（若根因在比对办法而不在清单，回报方案由 lead 定，不自行改 `scripts/panics.py`）
+  - 2026-12-07 派发：dev-4。运行 47744597818（6734153d）
+  - 自进化：`pr.yml` 里有而 verify 里没有的检查使 main 变红已两次（R28.24 的 compatibility、本条的 panics）；R28.16 把 `pr.yml` checks 任务的各项机械检查都搬进 verify，不止 `check.sh` 的三项
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
