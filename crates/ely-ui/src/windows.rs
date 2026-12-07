@@ -39,10 +39,14 @@ pub fn allowed(cx: &App) -> bool {
 
 /// Opens another window, offset from the front one.
 pub fn open(fresh: bool, cx: &mut App) -> anyhow::Result<AnyWindowHandle> {
-    let &Windows(app, more) = cx.try_global::<Windows>().ok_or_else(|| anyhow::anyhow!("this app opens one window"))?;
+    let &Windows(app, more) = cx
+        .try_global::<Windows>()
+        .ok_or_else(|| anyhow::anyhow!("this app opens one window"))?;
     let mut options = crate::run::window_options(app, size(px(1100.0), px(720.0)), cx);
     if let Some(front) = crate::tray::main(cx) {
-        let mut bounds = front.update(cx, |_, window, _| window.window_bounds())?.get_bounds();
+        let mut bounds = front
+            .update(cx, |_, window, _| window.window_bounds())?
+            .get_bounds();
         bounds.origin += point(px(STEP), px(STEP));
         options.window_bounds = Some(WindowBounds::Windowed(bounds));
     }

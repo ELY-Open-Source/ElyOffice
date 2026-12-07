@@ -44,14 +44,23 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Píxeles de seguimiento que nunca se cargan: {n}",
     ),
     ("mail.reader.load", "Cargar imágenes"),
-    ("mail.reader.trust", "Cargar siempre las imágenes de {sender}"),
+    (
+        "mail.reader.trust",
+        "Cargar siempre las imágenes de {sender}",
+    ),
     (
         "mail.reader.trusted",
         "Las imágenes de {sender} se cargan automáticamente",
     ),
     ("mail.reader.distrust", "Dejar de cargarlas"),
-    ("mail.reader.headers.show", "Mostrar los encabezados originales"),
-    ("mail.reader.headers.hide", "Ocultar los encabezados originales"),
+    (
+        "mail.reader.headers.show",
+        "Mostrar los encabezados originales",
+    ),
+    (
+        "mail.reader.headers.hide",
+        "Ocultar los encabezados originales",
+    ),
     (
         "mail.thread.older",
         "No se muestran {n} mensajes anteriores de esta conversación",
@@ -98,10 +107,16 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("mail.icloud.open", "Abrir la cuenta de Apple"),
     ("mail.icloud.password", "Contraseña específica de app"),
-    ("mail.qq.steps", "QQ Mail necesita un código de autorización: en QQ Mail en la web, abre Configuración y luego Cuenta, activa el servicio IMAP/SMTP, genera un código de autorización y pégalo abajo. Tu contraseña de QQ no sirve aquí."),
+    (
+        "mail.qq.steps",
+        "QQ Mail necesita un código de autorización: en QQ Mail en la web, abre Configuración y luego Cuenta, activa el servicio IMAP/SMTP, genera un código de autorización y pégalo abajo. Tu contraseña de QQ no sirve aquí.",
+    ),
     ("mail.qq.open", "Abrir QQ Mail"),
     ("mail.qq.password", "Código de autorización"),
-    ("mail.netease.steps", "NetEase Mail necesita un código de autorización: en 163 o 126 Mail en la web, abre Configuración y luego POP3/SMTP/IMAP, activa el servicio IMAP/SMTP, genera un código de autorización y pégalo abajo. Tu contraseña del correo no sirve aquí."),
+    (
+        "mail.netease.steps",
+        "NetEase Mail necesita un código de autorización: en 163 o 126 Mail en la web, abre Configuración y luego POP3/SMTP/IMAP, activa el servicio IMAP/SMTP, genera un código de autorización y pégalo abajo. Tu contraseña del correo no sirve aquí.",
+    ),
     ("mail.netease.open", "Abrir NetEase Mail"),
     ("mail.netease.password", "Código de autorización"),
     (
@@ -118,9 +133,18 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.add.sign_in", "Iniciar sesión con {method}"),
     ("mail.add.save", "Añadir cuenta"),
     ("mail.add.save_receiving", "Añadir para recibir"),
-    ("mail.add.receiving_only", "Puede añadir la cuenta para recibir; el envío fallará hasta que el servidor de salida acepte el acceso."),
-    ("mail.add.not_added", "No se añadió la cuenta. Los datos permanecen en este diálogo. Elija «{action}» para intentarlo de nuevo."),
-    ("mail.add.again_failed", "El inicio de sesión no se completó. La cuenta mantiene su inicio de sesión anterior. Elija “{action}” para volver a intentarlo."),
+    (
+        "mail.add.receiving_only",
+        "Puede añadir la cuenta para recibir; el envío fallará hasta que el servidor de salida acepte el acceso.",
+    ),
+    (
+        "mail.add.not_added",
+        "No se añadió la cuenta. Los datos permanecen en este diálogo. Elija «{action}» para intentarlo de nuevo.",
+    ),
+    (
+        "mail.add.again_failed",
+        "El inicio de sesión no se completó. La cuenta mantiene su inicio de sesión anterior. Elija “{action}” para volver a intentarlo.",
+    ),
     (
         "mail.add.signing",
         "Termine de iniciar sesión en el navegador.",
@@ -177,7 +201,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("mail.status.paused", "Sincronización en pausa"),
     ("mail.status.failed", "Error de sincronización"),
     ("mail.status.read_only", "Solo lectura"),
-    ("mail.store.read_only.title", "El almacén de correo es de solo lectura"),
+    (
+        "mail.store.read_only.title",
+        "El almacén de correo es de solo lectura",
+    ),
     ("mail.ok", "Aceptar"),
     ("mail.account.server", "{host}:{port}, {security}"),
     ("mail.account.address", "Dirección"),
@@ -260,7 +287,13 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("mail.again.go", "Volver a iniciar sesión"),
     ("mail.again.title", "Volver a iniciar sesión en {address}"),
-    ("mail.again.other", "Inició sesión como {signed}. Inicie sesión como {address}."),
-    ("mail.again.done", "Se volvió a iniciar sesión en {address}."),
+    (
+        "mail.again.other",
+        "Inició sesión como {signed}. Inicie sesión como {address}.",
+    ),
+    (
+        "mail.again.done",
+        "Se volvió a iniciar sesión en {address}.",
+    ),
     ("mail.again.gone", "Esta cuenta se quitó."),
 ];

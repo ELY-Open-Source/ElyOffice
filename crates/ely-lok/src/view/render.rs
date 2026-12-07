@@ -3,9 +3,9 @@
 use ely_gpui_component::theme::ActiveTheme;
 use gpui::{
     BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, DispatchPhase, Edges,
-    ElementInputHandler, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, ParentElement, Render, Role,
-    StatefulInteractiveElement, Styled, Window, canvas, div, fill, outline, px, quad, size,
-    transparent_black,
+    ElementInputHandler, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
+    ParentElement, Render, Role, StatefulInteractiveElement, Styled, Window, canvas, div, fill,
+    outline, px, quad, size, transparent_black,
 };
 
 use std::sync::Arc;
@@ -14,7 +14,7 @@ mod a11y;
 
 use gpui::{Pixels, RenderImage, point, prelude::FluentBuilder as _};
 
-use super::{ants, CONTEXT, LokView, TILE_TWIPS, handles, input};
+use super::{CONTEXT, LokView, TILE_TWIPS, ants, handles, input};
 use crate::Rect;
 
 /// Calc widens its range this early: ten columns, 25 rows.
@@ -41,7 +41,10 @@ impl LokView {
     pub(super) fn paint_light(&mut self) {
         if !self.lit {
             self.lit = true;
-            log::info!("lok: paints with {}", self.tint.as_deref().unwrap_or(SCHEME));
+            log::info!(
+                "lok: paints with {}",
+                self.tint.as_deref().unwrap_or(SCHEME)
+            );
             self.send(input::Input::Theme(self.tint.clone()));
         }
     }
@@ -91,7 +94,9 @@ impl Render for LokView {
             .role(Role::MultilineTextInput)
             .aria_label(self.name.clone())
             .aria_value(self.a11y.text.clone())
-            .when(window.is_a11y_active(), |view| view.a11y_synthetic_children(a11y::paragraphs(&self.a11y, self.body())))
+            .when(window.is_a11y_active(), |view| {
+                view.a11y_synthetic_children(a11y::paragraphs(&self.a11y, self.body()))
+            })
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .cursor(self.border_pointer().unwrap_or(self.pointer))
@@ -173,7 +178,11 @@ impl Render for LokView {
                             for (rect, wash) in painted.notes {
                                 window.paint_quad(fill(rect, wash));
                             }
-                            let wash = if painted.found { found_color } else { selection_color };
+                            let wash = if painted.found {
+                                found_color
+                            } else {
+                                selection_color
+                            };
                             for rect in painted.selection {
                                 window.paint_quad(fill(rect, wash));
                             }
@@ -202,7 +211,11 @@ impl Render for LokView {
                             }
                             if let Some((frame, handles, cropping)) = painted.frame {
                                 // Crop mode: dashed frame, solid handles.
-                                let style = if cropping { BorderStyle::Dashed } else { BorderStyle::Solid };
+                                let style = if cropping {
+                                    BorderStyle::Dashed
+                                } else {
+                                    BorderStyle::Solid
+                                };
                                 window.paint_quad(outline(frame, frame_color, style));
                                 for handle in handles {
                                     window.paint_quad(quad(
@@ -217,9 +230,31 @@ impl Render for LokView {
                             }
                             for line in painted.lines {
                                 let upright = line.size.width < line.size.height;
-                                let edges = match upright { true => Edges { left: px(1.0), ..Edges::default() }, false => Edges { top: px(1.0), ..Edges::default() } };
-                                let line = Bounds { size: size(line.size.width.max(px(1.0)), line.size.height.max(px(1.0))), ..line };
-                                window.paint_quad(quad(line, Corners::default(), transparent_black(), edges, frame_color, BorderStyle::Dashed));
+                                let edges = match upright {
+                                    true => Edges {
+                                        left: px(1.0),
+                                        ..Edges::default()
+                                    },
+                                    false => Edges {
+                                        top: px(1.0),
+                                        ..Edges::default()
+                                    },
+                                };
+                                let line = Bounds {
+                                    size: size(
+                                        line.size.width.max(px(1.0)),
+                                        line.size.height.max(px(1.0)),
+                                    ),
+                                    ..line
+                                };
+                                window.paint_quad(quad(
+                                    line,
+                                    Corners::default(),
+                                    transparent_black(),
+                                    edges,
+                                    frame_color,
+                                    BorderStyle::Dashed,
+                                ));
                             }
                             if let Some(guide) = painted.guide {
                                 window.paint_quad(fill(guide, frame_color));
@@ -238,7 +273,8 @@ impl Render for LokView {
                             let this = this.clone();
                             window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, app| {
                                 let left = event.pressed_button == Some(MouseButton::Left);
-                                if phase == DispatchPhase::Bubble && left && this.read(app).dragging {
+                                if phase == DispatchPhase::Bubble && left && this.read(app).dragging
+                                {
                                     this.update(app, |view, cx| {
                                         view.drag_to(event.position, event.modifiers, cx)
                                     });
@@ -352,7 +388,11 @@ impl LokView {
         let extent = self.extent();
         let slack = |view: f32, doc: i32| (view - self.geom.px_of(doc)).max(0.0) / 2.0;
         // A fitted page sits centred both ways.
-        let down = if self.fit { slack(self.viewport.1, extent.1) } else { 0.0 };
+        let down = if self.fit {
+            slack(self.viewport.1, extent.1)
+        } else {
+            0.0
+        };
         (slack(self.viewport.0, extent.0), down)
     }
 
@@ -380,18 +420,27 @@ impl LokView {
         let mut scroll = None;
         if self.moved() {
             // Only up and down moves set the heading.
-            if let Some(((_, before, _, _), _)) = self.shown.filter(|&((_, y, _, _), was)| was == scale && sy != y) {
+            if let Some(((_, before, _, _), _)) = self
+                .shown
+                .filter(|&((_, y, _, _), was)| was == scale && sy != y)
+            {
                 self.heading = (sy - before).signum();
             }
             // Near the kernel's extent, it widens what tiles show.
             let grew = self.doc.is_sheet()
                 && self.shown.is_some_and(|((x, y, w, h), _)| {
                     let (right, bottom) = (visible.0.saturating_add(vw), sy.saturating_add(vh));
-                    let near = |end: i32, span: i32, least: i32, edge: i32| end.saturating_add(span.max(least)) > edge;
+                    let near = |end: i32, span: i32, least: i32, edge: i32| {
+                        end.saturating_add(span.max(least)) > edge
+                    };
                     (near(right, vw, EXTRA_COLS, self.doc_size.0) && right > x.saturating_add(w))
-                        || (near(bottom, vh, EXTRA_ROWS, self.doc_size.1) && bottom > y.saturating_add(h))
+                        || (near(bottom, vh, EXTRA_ROWS, self.doc_size.1)
+                            && bottom > y.saturating_add(h))
                 });
-            let scrolled = !grew && self.shown.is_some_and(|((_, _, w, h), was)| was == scale && (w, h) == (vw, vh));
+            let scrolled = !grew
+                && self
+                    .shown
+                    .is_some_and(|((_, _, w, h), was)| was == scale && (w, h) == (vw, vh));
             self.shown = Some((visible, scale));
             self.filling.get_or_insert_with(std::time::Instant::now);
             self.landed = false;
@@ -416,7 +465,14 @@ impl LokView {
             for key in keys {
                 self.on_screen.push(key);
                 let origin = at(vx + key.0 * TILE_TWIPS - dx0, vy + key.1 * TILE_TWIPS - dy0);
-                slots.push((key, Bounds { origin, size: size(side, side) }, clip));
+                slots.push((
+                    key,
+                    Bounds {
+                        origin,
+                        size: size(side, side),
+                    },
+                    clip,
+                ));
             }
         }
         self.keep_near((vw, vh));
@@ -429,10 +485,17 @@ impl LokView {
         }
         let ready = slots
             .into_iter()
-            .filter_map(|(key, place, clip)| self.tiles.get(&key).map(|tile| (place, Arc::clone(&tile.image), clip)))
+            .filter_map(|(key, place, clip)| {
+                self.tiles
+                    .get(&key)
+                    .map(|tile| (place, Arc::clone(&tile.image), clip))
+            })
             .collect();
         // A failed tile leaves the screen short.
-        let fresh = self.on_screen.iter().all(|key| self.tiles.get(key).is_some_and(|tile| !tile.stale));
+        let fresh = self
+            .on_screen
+            .iter()
+            .all(|key| self.tiles.get(key).is_some_and(|tile| !tile.stale));
         let shows = fresh.then_some(self.generation);
         let (pages, tiles) = self.screen(bounds.origin, pages, ready);
         let rect = |rect: Rect| self.screen_rect(rect);
@@ -459,7 +522,10 @@ impl LokView {
             frame,
             marks: self.marks(),
             guide: self.guide(),
-            lines: self.carried().map(|(_, lines)| lines.iter().map(|&line| rect(line)).collect()).unwrap_or_default(),
+            lines: self
+                .carried()
+                .map(|(_, lines)| lines.iter().map(|&line| rect(line)).collect())
+                .unwrap_or_default(),
             shows,
             ants: self.ants(),
         }

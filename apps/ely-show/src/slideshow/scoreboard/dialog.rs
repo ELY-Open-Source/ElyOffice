@@ -43,8 +43,12 @@ impl Deck {
             this.update(cx, |deck, cx| match read {
                 Ok(found) => deck.offer_scores((tab, asked), found, cx),
                 Err(error) => {
-                    log::warn!("show: ElyTable did not list its sheets ({:?})", error.kind());
-                    let text = Deck::text(cx, "show.score.no_table", &[("error", &error.to_string())]);
+                    log::warn!(
+                        "show: ElyTable did not list its sheets ({:?})",
+                        error.kind()
+                    );
+                    let text =
+                        Deck::text(cx, "show.score.no_table", &[("error", &error.to_string())]);
                     deck.toast(text, Severity::Warning, cx)
                 }
             })
@@ -53,16 +57,34 @@ impl Deck {
     }
 
     /// Offers `found` for the slide the kernel shows.
-    pub(crate) fn offer_scores(&mut self, (tab, asked): (u64, u64), found: Vec<Source>, cx: &mut Context<Self>) {
+    pub(crate) fn offer_scores(
+        &mut self,
+        (tab, asked): (u64, u64),
+        found: Vec<Source>,
+        cx: &mut Context<Self>,
+    ) {
         self.read_for_dialog(
             (tab, asked),
-            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, (doc.sheets(worker)?.current, doc.slide_ids(worker)?))),
-            move |deck, (read, (masters, sheets)), _, cx| deck.offer_scoreboard(tab, found, (read, masters, sheets), cx),
+            |worker, doc| {
+                Ok((
+                    show::design(&worker.values(doc, show::DESIGN)?)?.master_view,
+                    (doc.sheets(worker)?.current, doc.slide_ids(worker)?),
+                ))
+            },
+            move |deck, (read, (masters, sheets)), _, cx| {
+                deck.offer_scoreboard(tab, found, (read, masters, sheets), cx)
+            },
             cx,
         );
     }
 
-    fn offer_scoreboard(&mut self, tab: u64, found: Vec<Source>, (read, masters, (current, ids)): (ely_lok::Doc, bool, (usize, Vec<u64>)), cx: &mut Context<Self>) {
+    fn offer_scoreboard(
+        &mut self,
+        tab: u64,
+        found: Vec<Source>,
+        (read, masters, (current, ids)): (ely_lok::Doc, bool, (usize, Vec<u64>)),
+        cx: &mut Context<Self>,
+    ) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
@@ -83,12 +105,30 @@ impl Deck {
         };
         let (slides, slide) = (ids, (slide, current + 1));
         // Refused while another dialog is open; it says so.
-        let _ = self.open_dialog(Dialog::Scoreboard(Picking { tab, read, slide, slides, found, picked }), cx);
+        let _ = self.open_dialog(
+            Dialog::Scoreboard(Picking {
+                tab,
+                read,
+                slide,
+                slides,
+                found,
+                picked,
+            }),
+            cx,
+        );
     }
 
     /// Keeps the pick for one slide, or for all.
     pub(crate) fn scoreboard_picked(&mut self, all: bool, cx: &mut Context<Self>) {
-        let Some(Dialog::Scoreboard(Picking { tab, read, slide, slides, found, picked })) = self.dialog.take() else {
+        let Some(Dialog::Scoreboard(Picking {
+            tab,
+            read,
+            slide,
+            slides,
+            found,
+            picked,
+        })) = self.dialog.take()
+        else {
             return;
         };
         cx.notify();
@@ -98,23 +138,34 @@ impl Deck {
             false => vec![slide.0],
         };
         // The dialog read these slides; edits since refuse.
-        self.if_unchanged((tab, read.clone()), move |deck, cx| match source {
-            Some(source) => deck.link_scores((tab, read, slides), names, source, ask_table, cx),
-            None => {
-                let Some(extra) = deck.tab_mut(tab).map(|tab| &mut tab.extra) else {
-                    return;
-                };
-                for name in names {
-                    extra.scoreboards.remove(&name);
+        self.if_unchanged(
+            (tab, read.clone()),
+            move |deck, cx| match source {
+                Some(source) => deck.link_scores((tab, read, slides), names, source, ask_table, cx),
+                None => {
+                    let Some(extra) = deck.tab_mut(tab).map(|tab| &mut tab.extra) else {
+                        return;
+                    };
+                    for name in names {
+                        extra.scoreboards.remove(&name);
+                    }
+                    deck.mark_unsaved(tab, cx);
+                    cx.notify();
                 }
-                deck.mark_unsaved(tab, cx);
-                cx.notify();
-            }
-        }, cx);
+            },
+            cx,
+        );
     }
 
     /// Links `names` as `read` saw them; new links empty theirs.
-    pub fn link_scores(&mut self, (tab, read, slides): (u64, ely_lok::Doc, Vec<u64>), names: Vec<u64>, source: Source, ask: Ask, cx: &mut Context<Self>) {
+    pub fn link_scores(
+        &mut self,
+        (tab, read, slides): (u64, ely_lok::Doc, Vec<u64>),
+        names: Vec<u64>,
+        source: Source,
+        ask: Ask,
+        cx: &mut Context<Self>,
+    ) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
@@ -143,10 +194,17 @@ impl Deck {
                         deck.toast(text, Severity::Warning, cx);
                     }
                     Err(error) => {
-                        log::warn!("show: linking did not clear the slides: {}", ely_lok::logged(&error));
+                        log::warn!(
+                            "show: linking did not clear the slides: {}",
+                            ely_lok::logged(&error)
+                        );
                         let text = match ely_lok::is_stale(&error) {
                             true => Deck::text(cx, "office.error.changed", &[]),
-                            false => Deck::text(cx, "show.score.not_cleared", &[("error", &error.to_string())]),
+                            false => Deck::text(
+                                cx,
+                                "show.score.not_cleared",
+                                &[("error", &error.to_string())],
+                            ),
                         };
                         deck.toast(text, Severity::Warning, cx);
                     }
@@ -157,7 +215,14 @@ impl Deck {
     }
 
     /// Keeps the links, then says what the sheet gives.
-    fn keep_link(&mut self, tab: u64, names: Vec<u64>, source: Source, ask: Ask, cx: &mut Context<Self>) {
+    fn keep_link(
+        &mut self,
+        tab: u64,
+        names: Vec<u64>,
+        source: Source,
+        ask: Ask,
+        cx: &mut Context<Self>,
+    ) {
         let Some(extra) = self.tab_mut(tab).map(|tab| &mut tab.extra) else {
             return;
         };
@@ -166,14 +231,24 @@ impl Deck {
         }
         self.mark_unsaved(tab, cx);
         cx.notify();
-        let read = cx.background_executor().spawn(async move { rows(&source, ask) });
+        let read = cx
+            .background_executor()
+            .spawn(async move { rows(&source, ask) });
         cx.spawn(async move |this, cx| {
             let read = read.await;
             this.update(cx, |deck, cx| {
                 let (text, severity) = match read {
-                    Ok(rows) if rows.is_empty() => (Deck::text(cx, "show.score.blank", &[]), Severity::Warning),
-                    Ok(rows) => (Deck::text(cx, "show.score.ready", &[("rows", &rows.len().to_string())]), Severity::Info),
-                    Err(error) => (Deck::text(cx, "show.score.failed", &[("error", &error.to_string())]), Severity::Warning),
+                    Ok(rows) if rows.is_empty() => {
+                        (Deck::text(cx, "show.score.blank", &[]), Severity::Warning)
+                    }
+                    Ok(rows) => (
+                        Deck::text(cx, "show.score.ready", &[("rows", &rows.len().to_string())]),
+                        Severity::Info,
+                    ),
+                    Err(error) => (
+                        Deck::text(cx, "show.score.failed", &[("error", &error.to_string())]),
+                        Severity::Warning,
+                    ),
                 };
                 deck.toast(text, severity, cx);
             })
@@ -184,13 +259,23 @@ impl Deck {
     pub fn scoreboard_dialog(&self, picking: &Picking, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         let label = |key: &str| Deck::text(cx, key, &[]);
-        let sheets = (picking.found.iter().enumerate())
-            .map(|(at, source)| Choice::new(at.to_string(), format!("{} — {}", source.name, source.sheet)));
-        let choices: Vec<Choice> = std::iter::once(Choice::new(NONE, label("show.score.off"))).chain(sheets).collect();
+        let sheets = (picking.found.iter().enumerate()).map(|(at, source)| {
+            Choice::new(
+                at.to_string(),
+                format!("{} — {}", source.name, source.sheet),
+            )
+        });
+        let choices: Vec<Choice> = std::iter::once(Choice::new(NONE, label("show.score.off")))
+            .chain(sheets)
+            .collect();
         let pick = this.clone();
         let select = Select::new("show-score-sheet", choices)
             .label(label("show.score.pick"))
-            .selected(picking.picked.map_or_else(|| NONE.to_string(), |at| at.to_string()))
+            .selected(
+                picking
+                    .picked
+                    .map_or_else(|| NONE.to_string(), |at| at.to_string()),
+            )
             .on_change(move |value, _, cx| {
                 // Only the NONE choice is not a number.
                 let at = value.parse().ok();
@@ -207,21 +292,37 @@ impl Deck {
                 cx.notify();
             })
         };
-        let title = Deck::text(cx, "show.score.title", &[("number", &picking.slide.1.to_string())]);
+        let title = Deck::text(
+            cx,
+            "show.score.title",
+            &[("number", &picking.slide.1.to_string())],
+        );
         let apply = |id: &'static str, key: &str, all: bool, variant| {
             let (this, label) = (this.clone(), label(key));
             move |_| {
                 Button::new(id, label)
                     .variant(variant)
-                    .on_click(move |_, _, cx| this.update(cx, |deck, cx| deck.scoreboard_picked(all, cx)))
+                    .on_click(move |_, _, cx| {
+                        this.update(cx, |deck, cx| deck.scoreboard_picked(all, cx))
+                    })
             }
         };
         Card::new("show-score", title, dismiss)
             .detail(label("show.score.detail"))
             .child(DescriptionList::new().item(label("show.score.pick"), select))
             .action(ely_office::cancel(cx))
-            .action(apply("show-score-all", "show.score.all", true, ButtonVariant::Secondary))
-            .action(apply("show-score-this", "show.score.this", false, ButtonVariant::Primary))
+            .action(apply(
+                "show-score-all",
+                "show.score.all",
+                true,
+                ButtonVariant::Secondary,
+            ))
+            .action(apply(
+                "show-score-this",
+                "show.score.this",
+                false,
+                ButtonVariant::Primary,
+            ))
             .into_any_element()
     }
 }

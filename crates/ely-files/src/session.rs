@@ -25,7 +25,11 @@ impl Fingerprint {
             })
         };
         read().map_err(|error| {
-            log::warn!("files: the fingerprint failed, os error {:?}, on a {}", error.raw_os_error(), crate::volume_kind(path));
+            log::warn!(
+                "files: the fingerprint failed, os error {:?}, on a {}",
+                error.raw_os_error(),
+                crate::volume_kind(path)
+            );
             io::Error::new(error.kind(), format!("{}: {error}", path.display()))
         })
     }
@@ -76,7 +80,10 @@ impl SaveTicket {
 
     /// The ticket claims only what was exported at `stamp`.
     pub(crate) fn of(self, stamp: Stamp) -> SaveTicket {
-        SaveTicket { revision: stamp.revision, ..self }
+        SaveTicket {
+            revision: stamp.revision,
+            ..self
+        }
     }
 }
 
@@ -193,7 +200,10 @@ impl Session {
 
     /// What an export starting now holds.
     pub fn stamp(&self) -> Stamp {
-        Stamp { generation: self.generation, revision: self.revision }
+        Stamp {
+            generation: self.generation,
+            revision: self.revision,
+        }
     }
 
     pub fn saved_revision(&self) -> u64 {
@@ -371,7 +381,10 @@ impl Session {
     /// The disk changed under a running save; nothing was written.
     pub fn conflict(&mut self, ticket: SaveTicket) -> Result<(), StaleTicket> {
         self.release(ticket)?;
-        log::warn!("session: a save at revision {} met an outside change", self.revision);
+        log::warn!(
+            "session: a save at revision {} met an outside change",
+            self.revision
+        );
         self.external_modified();
         Ok(())
     }

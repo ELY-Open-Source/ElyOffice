@@ -56,7 +56,14 @@ impl PdfView {
             return cx.notify();
         }
         log::info!("pdf: queues {what}");
-        self.queue.push_back(Queued { what, op: Box::new(op), pick: None, doc: self.doc, pages: false, follow: true });
+        self.queue.push_back(Queued {
+            what,
+            op: Box::new(op),
+            pick: None,
+            doc: self.doc,
+            pages: false,
+            follow: true,
+        });
         self.next_edit(cx);
     }
 
@@ -81,7 +88,14 @@ impl PdfView {
     ) {
         log::info!("pdf: queues {what}");
         // Aimed at what is shown now; later states refuse it.
-        self.queue.push_back(Queued { what, op: Box::new(op), pick, doc: self.doc, pages, follow: false });
+        self.queue.push_back(Queued {
+            what,
+            op: Box::new(op),
+            pick,
+            doc: self.doc,
+            pages,
+            follow: false,
+        });
         self.next_edit(cx);
     }
 
@@ -89,7 +103,15 @@ impl PdfView {
         if self.editing {
             return;
         }
-        let Some(Queued { what, op, pick, doc, pages, follow }) = self.queue.pop_front() else {
+        let Some(Queued {
+            what,
+            op,
+            pick,
+            doc,
+            pages,
+            follow,
+        }) = self.queue.pop_front()
+        else {
             return;
         };
         // Earlier edits have landed; a point still means the same.
@@ -101,7 +123,13 @@ impl PdfView {
                 let doc = doc.at(&mark)?;
                 let pages = worker.pages(doc)?;
                 let first = worker.bounds(doc, 0, pages.min(MEASURE))?;
-                Ok(Fresh { doc, mark, pages, first, marks: worker.outline(doc)? })
+                Ok(Fresh {
+                    doc,
+                    mark,
+                    pages,
+                    first,
+                    marks: worker.outline(doc)?,
+                })
             },
             move |view, fresh, cx| {
                 (view.editing, view.moving) = (false, false);
@@ -152,13 +180,15 @@ impl PdfView {
         }
         self.marks = fresh.marks;
         self.failed.clear();
+        self.solo.clear();
         self.unread.clear();
         self.text.clear();
         self.asking_text.clear();
         self.thumbs_failed.clear();
         // Indices shift with any edit; aims start over.
         (self.layers, self.aim, self.drag) = (Default::default(), None, None);
-        (self.notes, self.sketch, self.marking, self.form_names) = (Default::default(), None, None, None);
+        (self.notes, self.sketch, self.marking, self.form_names) =
+            (Default::default(), None, None, None);
         self.links.clear();
         (self.files, self.mark_pick) = (None, None);
         self.sign_at = None;
@@ -179,7 +209,8 @@ impl PdfView {
         self.saves += 1;
         // The file changed; read it again.
         self.signatures = None;
-        self.unread.retain(|unread| !matches!(unread, crate::view::Unread::Signatures(_)));
+        self.unread
+            .retain(|unread| !matches!(unread, crate::view::Unread::Signatures(_)));
         cx.emit(Reported);
     }
 
@@ -194,7 +225,11 @@ impl PdfView {
     }
 
     pub fn undo(&mut self, redo: bool, cx: &mut Context<Self>) {
-        let what = if redo { "pdf.doing.redo" } else { "pdf.doing.undo" };
+        let what = if redo {
+            "pdf.doing.redo"
+        } else {
+            "pdf.doing.undo"
+        };
         self.edit_pages(what, move |worker, doc| worker.undo(doc, redo), cx);
     }
 }

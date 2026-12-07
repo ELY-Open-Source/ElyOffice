@@ -17,8 +17,9 @@ mod reask;
 mod reveal;
 mod show_borders;
 mod split;
-mod theme;
 mod text;
+mod theme;
+mod timing;
 mod zoom;
 use gpui::{App, Bounds, Entity, point, size};
 
@@ -322,7 +323,10 @@ fn scroll_stays_inside_after_shrink_zoom_and_resize() {
             let measured = super::measure(&view.worker, &view.doc);
             view.apply_batch(batch(1), Some(measured), cx);
             let grown = view.doc_size;
-            assert!(grown.1 > opened.1, "the document grew: {opened:?} to {grown:?}");
+            assert!(
+                grown.1 > opened.1,
+                "the document grew: {opened:?} to {grown:?}"
+            );
             view.scroll_by(0.0, -1_000_000.0, cx);
             assert_eq!(view.scroll.1, bottom(view), "scrolled to the grown bottom");
             {
@@ -334,7 +338,11 @@ fn scroll_stays_inside_after_shrink_zoom_and_resize() {
             }
             let measured = super::measure(&view.worker, &view.doc);
             view.apply_batch(batch(2), Some(measured), cx);
-            assert!(view.doc_size.1 < grown.1, "the document shrank: {:?}", view.doc_size);
+            assert!(
+                view.doc_size.1 < grown.1,
+                "the document shrank: {:?}",
+                view.doc_size
+            );
             assert!(view.scroll.1 > 0, "the shrink leaves room to scroll");
             assert_eq!(
                 view.scroll.1,
@@ -404,14 +412,22 @@ fn a_closing_view_hands_over_every_image() {
         let (view, _) = live_view(app, &install);
         view.update(app, |view, cx| {
             let side = view.geom.tile_pixels() as usize;
-            let tile = |generation| Ok(crate::Tile { generation, pixels: vec![0; side * side * 4] });
+            let tile = |generation| {
+                Ok(crate::Tile {
+                    generation,
+                    pixels: vec![0; side * side * 4],
+                })
+            };
             let (geom, generation) = (view.geom, view.generation);
             view.finish_tile((0, 0), geom, tile(generation), cx);
             view.finish_tile((0, 0), geom, tile(generation), cx);
             assert_eq!(view.tiles.len(), 1);
             let images = view.retire_all();
             assert!(!images.is_empty(), "the shown and the replaced tile go");
-            assert!(view.tiles.is_empty() && view.retired.is_empty(), "the view keeps none");
+            assert!(
+                view.tiles.is_empty() && view.retired.is_empty(),
+                "the view keeps none"
+            );
         });
     });
 }
@@ -433,17 +449,26 @@ fn zooming_keeps_the_pointed_spot_and_walks_the_steps() {
             view.fit = true;
             let at = gpui::point(gpui::px(300.0), gpui::px(200.0));
             let spot = |view: &LokView| {
-                (view.scroll.0 + view.geom.twips_of(300.0), view.scroll.1 + view.geom.twips_of(200.0))
+                (
+                    view.scroll.0 + view.geom.twips_of(300.0),
+                    view.scroll.1 + view.geom.twips_of(200.0),
+                )
             };
             let before = spot(view);
             view.zoom_at(2.0, Some(at), cx);
             let after = spot(view);
-            assert!((before.0 - after.0).abs() <= 1 && (before.1 - after.1).abs() <= 1, "{before:?} {after:?}");
+            assert!(
+                (before.0 - after.0).abs() <= 1 && (before.1 - after.1).abs() <= 1,
+                "{before:?} {after:?}"
+            );
             assert!(!view.fitting(), "a chosen zoom ends fitting");
             let middle = |view: &LokView| view.scroll.1 + view.geom.twips_of(300.0);
             let before = middle(view);
             view.set_zoom(1.0, cx);
-            assert!((middle(view) - before).abs() <= 1, "a page keeps its middle");
+            assert!(
+                (middle(view) - before).abs() <= 1,
+                "a page keeps its middle"
+            );
             view.zoom_step(true, cx);
             assert_eq!(view.zoom(), 1.25);
             view.zoom_step(false, cx);
@@ -482,10 +507,19 @@ fn ctrl_and_a_notch_zoom_one_step_about_the_pointer() {
                 ..Default::default()
             };
             let other = match cfg!(target_os = "macos") {
-                true => gpui::Modifiers { control: true, ..Default::default() },
-                false => gpui::Modifiers { platform: true, ..Default::default() },
+                true => gpui::Modifiers {
+                    control: true,
+                    ..Default::default()
+                },
+                false => gpui::Modifiers {
+                    platform: true,
+                    ..Default::default()
+                },
             };
-            assert!(!view.wheel_zoom(&wheel(other, 3.0), cx), "only Ctrl, or Cmd on macOS");
+            assert!(
+                !view.wheel_zoom(&wheel(other, 3.0), cx),
+                "only Ctrl, or Cmd on macOS"
+            );
             assert_eq!(view.zoom(), 1.0);
             let spot = |view: &LokView| view.scroll.1 + view.geom.twips_of(200.0);
             let before = spot(view);

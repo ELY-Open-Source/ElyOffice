@@ -223,7 +223,11 @@ fn an_edit_keeps_the_rest_of_the_file_byte_for_byte(cx: &mut TestAppContext) {
 fn a_web_link_opens_outside(cx: &mut TestAppContext) {
     let (view, cx) = open("x\n", cx);
     view.update(cx, |view, cx| view.follow("https://ely.dev", cx));
-    assert_eq!(cx.opened_url().as_deref(), Some("https://ely.dev/"), "in the URL Standard's form");
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://ely.dev/"),
+        "in the URL Standard's form"
+    );
 }
 
 #[gpui::test]
@@ -281,17 +285,32 @@ fn a_broken_inline_gif_ends(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_wheel_beside_the_text_scrolls_it(cx: &mut TestAppContext) {
     use gpui::{ScrollDelta, ScrollEvent, point, px};
-    let (data, files) = (tempfile::tempdir().expect("data"), tempfile::tempdir().expect("files"));
+    let (data, files) = (
+        tempfile::tempdir().expect("data"),
+        tempfile::tempdir().expect("files"),
+    );
     let path = files.path().join("long.md");
-    std::fs::write(&path, (0..300).map(|n| format!("Paragraph {n}.
+    std::fs::write(
+        &path,
+        (0..300)
+            .map(|n| {
+                format!(
+                    "Paragraph {n}.
 
-")).collect::<String>()).expect("a file");
+"
+                )
+            })
+            .collect::<String>(),
+    )
+    .expect("a file");
     let (desk, cx) = crate::desk::tests::start(cx, data.path());
     crate::desk::tests::open(&desk, &path, cx);
     let view = desk.read_with(cx, |desk, _| desk.active_view().expect("a tab"));
     cx.run_until_parked();
     // Left of the first block is margin, not text.
-    let block = cx.debug_bounds("markdown-block-0").expect("the first block");
+    let block = cx
+        .debug_bounds("markdown-block-0")
+        .expect("the first block");
     let top = |cx: &mut VisualTestContext| cx.update(|_, app| view.read(app).place(app).top);
     let before = top(cx);
     cx.simulate_event(ScrollEvent {

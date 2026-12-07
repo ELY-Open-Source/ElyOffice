@@ -210,10 +210,18 @@ impl Book {
                     other => other,
                 }?;
                 // Numbers in the picked range hold in this state.
-                Ok((picked, (crate::cells::seen(worker, doc)?, doc.sheets(worker)?.current)))
+                Ok((
+                    picked,
+                    (
+                        crate::cells::seen(worker, doc)?,
+                        doc.sheets(worker)?.current,
+                    ),
+                ))
             },
             move |book, read, window, cx| match read {
-                Ok((Some(picked), state)) if picked.area.is_some() => then(book, picked, state, window, cx),
+                Ok((Some(picked), state)) if picked.area.is_some() => {
+                    then(book, picked, state, window, cx)
+                }
                 Ok((Some(_), _)) => book.warn_key("table.data.empty", cx),
                 Ok((None, _)) => book.warn_key("table.data.one_range", cx),
                 Err(error) => book.engine_failed(&error.to_string(), cx),
@@ -242,7 +250,14 @@ impl Book {
         );
     }
 
-    fn data_dialog(&mut self, id: u64, asked: Asked, picked: Selection, state: ReadState, cx: &mut Context<Self>) {
+    fn data_dialog(
+        &mut self,
+        id: u64,
+        asked: Asked,
+        picked: Selection,
+        state: ReadState,
+        cx: &mut Context<Self>,
+    ) {
         log::info!("table: {asked:?} on the picked range");
         let header = picked.header;
         self.open_dialog(match asked {
@@ -283,11 +298,29 @@ impl Book {
         };
         match dialog {
             Dialog::Sort {
-                tab, read, keys, header, ..
-            } => self.run_read(tab, read, vec![("data.sort", sort_values(header, &keys))], cx),
+                tab,
+                read,
+                keys,
+                header,
+                ..
+            } => self.run_read(
+                tab,
+                read,
+                vec![("data.sort", sort_values(header, &keys))],
+                cx,
+            ),
             Dialog::Filter {
-                tab, read, rules, any, ..
-            } => self.run_read(tab, read, vec![("data.filter", vec![query(&rules, any)])], cx),
+                tab,
+                read,
+                rules,
+                any,
+                ..
+            } => self.run_read(
+                tab,
+                read,
+                vec![("data.filter", vec![query(&rules, any)])],
+                cx,
+            ),
             Dialog::Dedupe {
                 tab,
                 header,
@@ -420,11 +453,25 @@ impl Book {
             return;
         };
         let run = match sort {
-            Some(rising) => ("data.sort", sort_values(true, &[SortKey { column: column.to_string().into(), rising }])),
+            Some(rising) => (
+                "data.sort",
+                sort_values(
+                    true,
+                    &[SortKey {
+                        column: column.to_string().into(),
+                        rising,
+                    }],
+                ),
+            ),
             None => ("data.filter", vec![column_query(column, &entries, &picked)]),
         };
         // The kernel filters the cursor's range: go to the button.
-        self.run_read(tab, read, vec![("cell.goto", vec![sheet::address(column, row)]), run], cx);
+        self.run_read(
+            tab,
+            read,
+            vec![("cell.goto", vec![sheet::address(column, row)]), run],
+            cx,
+        );
     }
 }
 

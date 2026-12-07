@@ -1,7 +1,10 @@
 use std::{
     cell::Cell,
     path::Path,
-    sync::{Barrier, atomic::{AtomicUsize, Ordering}},
+    sync::{
+        Barrier,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use super::{Found, SHADOW, appimage_written, clear, remove, unshadow};
@@ -13,7 +16,11 @@ fn samples() -> Vec<(String, String)> {
         .expect("the sample units")
         .map(|entry| {
             let path = entry.expect("an entry").path();
-            let name = path.file_stem().expect("a name").to_string_lossy().into_owned();
+            let name = path
+                .file_stem()
+                .expect("a name")
+                .to_string_lossy()
+                .into_owned();
             (name, std::fs::read_to_string(&path).expect("a sample"))
         })
         .collect();
@@ -35,7 +42,13 @@ fn home() -> tempfile::TempDir {
 #[test]
 fn only_an_appimage_s_unit_goes_with_its_links_and_one_reload() {
     let samples = samples();
-    assert_eq!(samples.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["appimage-0.1.16", "hand", "hand-env", "package"]);
+    assert_eq!(
+        samples
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["appimage-0.1.16", "hand", "hand-env", "package"]
+    );
     for (name, text) in samples {
         let home = home();
         let units = home.path().join(".config/systemd/user");
@@ -44,9 +57,11 @@ fn only_an_appimage_s_unit_goes_with_its_links_and_one_reload() {
         let shadow = units.join(SHADOW);
         std::fs::write(&shadow, &text).expect("the unit");
         for slug in ["ely-doc", "ely-table", "ely-show"] {
-            std::os::unix::fs::symlink(&shadow, wants.join(format!("ely-engine@{slug}.service"))).expect("a link");
+            std::os::unix::fs::symlink(&shadow, wants.join(format!("ely-engine@{slug}.service")))
+                .expect("a link");
         }
-        std::os::unix::fs::symlink("/elsewhere", wants.join("other.service")).expect("another link");
+        std::os::unix::fs::symlink("/elsewhere", wants.join("other.service"))
+            .expect("another link");
         let reloads = Cell::new(0);
         let found = unshadow(&units, || {
             reloads.set(reloads.get() + 1);
@@ -56,12 +71,17 @@ fn only_an_appimage_s_unit_goes_with_its_links_and_one_reload() {
         let goes = name.starts_with("appimage-");
         assert_eq!(appimage_written(&text), goes, "{name}");
         match (&found, goes) {
-            (Found::Cleared(removed), true) => assert_eq!((removed.len(), reloads.get()), (4, 1), "{name}"),
+            (Found::Cleared(removed), true) => {
+                assert_eq!((removed.len(), reloads.get()), (4, 1), "{name}")
+            }
             (Found::Kept, false) => assert_eq!(reloads.get(), 0, "{name}"),
             other => panic!("{name}: {other:?}"),
         }
         assert_eq!(shadow.exists(), !goes, "{name}");
-        let left: Vec<_> = std::fs::read_dir(&wants).expect("wants").map(|entry| entry.expect("entry").file_name()).collect();
+        let left: Vec<_> = std::fs::read_dir(&wants)
+            .expect("wants")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
         assert_eq!(left.len(), if goes { 1 } else { 4 }, "{name}: {left:?}");
     }
 }
@@ -84,9 +104,13 @@ fn a_failed_reload_surfaces() {
     let home = home();
     let units = home.path().join(".config/systemd/user");
     std::fs::create_dir_all(&units).expect("units");
-    let (_, text) = samples().into_iter().find(|(name, _)| name.starts_with("appimage-")).expect("a sample");
+    let (_, text) = samples()
+        .into_iter()
+        .find(|(name, _)| name.starts_with("appimage-"))
+        .expect("a sample");
     std::fs::write(units.join(SHADOW), text).expect("the unit");
-    let error = unshadow(&units, || Err(std::io::Error::other("no user manager"))).expect_err("the reload failed");
+    let error = unshadow(&units, || Err(std::io::Error::other("no user manager")))
+        .expect_err("the reload failed");
     assert_eq!(error.to_string(), "no user manager");
 }
 
@@ -103,11 +127,15 @@ fn starts_at_once_each_succeed_and_remove_each_path_once() {
     let units = home.path().join(".config/systemd/user");
     let wants = units.join("graphical-session.target.wants");
     std::fs::create_dir_all(&wants).expect("the wants folder");
-    let (_, text) = samples().into_iter().find(|(name, _)| name.starts_with("appimage-")).expect("a sample");
+    let (_, text) = samples()
+        .into_iter()
+        .find(|(name, _)| name.starts_with("appimage-"))
+        .expect("a sample");
     let shadow = units.join(SHADOW);
     std::fs::write(&shadow, text).expect("the unit");
     for slug in ["ely-doc", "ely-table", "ely-show"] {
-        std::os::unix::fs::symlink(&shadow, wants.join(format!("ely-engine@{slug}.service"))).expect("a link");
+        std::os::unix::fs::symlink(&shadow, wants.join(format!("ely-engine@{slug}.service")))
+            .expect("a link");
     }
     let (starts, removed, reloaded) = (16, AtomicUsize::new(0), AtomicUsize::new(0));
     let ready = Barrier::new(starts);
@@ -124,11 +152,17 @@ fn starts_at_once_each_succeed_and_remove_each_path_once() {
                 // By what its read returned, not what it removed.
                 match found {
                     Found::Cleared(gone) => {
-                        assert_eq!(reloads.get(), 1, "a start that read the unit, removing {gone:?}");
+                        assert_eq!(
+                            reloads.get(),
+                            1,
+                            "a start that read the unit, removing {gone:?}"
+                        );
                         removed.fetch_add(gone.len(), Ordering::Relaxed);
                         reloaded.fetch_add(1, Ordering::Relaxed);
                     }
-                    Found::Nothing => assert_eq!(reloads.get(), 0, "a start whose read found no unit"),
+                    Found::Nothing => {
+                        assert_eq!(reloads.get(), 0, "a start whose read found no unit")
+                    }
                     Found::Kept => panic!("an AppImage's unit was kept"),
                 }
             });
@@ -159,7 +193,10 @@ fn a_unit_another_start_removed_before_the_read_is_no_unit() {
     let home = home();
     let units = home.path().join(".config/systemd/user");
     std::fs::create_dir_all(&units).expect("units");
-    let (_, text) = samples().into_iter().find(|(name, _)| name.starts_with("appimage-")).expect("a sample");
+    let (_, text) = samples()
+        .into_iter()
+        .find(|(name, _)| name.starts_with("appimage-"))
+        .expect("a sample");
     std::fs::write(units.join(SHADOW), text).expect("the unit");
     std::fs::remove_file(units.join(SHADOW)).expect("the other start removes it");
     let reloads = Cell::new(0);

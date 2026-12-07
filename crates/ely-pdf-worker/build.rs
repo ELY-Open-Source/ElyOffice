@@ -3,19 +3,27 @@
 use std::path::PathBuf;
 
 fn main() {
-    let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo")).join("../..");
-    let mupdf = std::env::var_os("ELY_MUPDF_DIR").map_or_else(|| root.join("engines/mupdf-build"), PathBuf::from);
+    let root =
+        PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by cargo")).join("../..");
+    let mupdf = std::env::var_os("ELY_MUPDF_DIR")
+        .map_or_else(|| root.join("engines/mupdf-build"), PathBuf::from);
     println!("cargo:rerun-if-env-changed=ELY_MUPDF_DIR");
     // cc's rebuild lines are off; shim edits recompile it.
     println!("cargo:rerun-if-changed=shim");
     let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
     // MSVC's libmupdf.lib holds its third parties and PKCS#7.
-    let libs: &[&str] =
-        if windows { &["libmupdf.lib"] } else { &["libmupdf-pkcs7.a", "libmupdf.a", "libmupdf-third.a"] };
+    let libs: &[&str] = if windows {
+        &["libmupdf.lib"]
+    } else {
+        &["libmupdf-pkcs7.a", "libmupdf.a", "libmupdf-third.a"]
+    };
     for lib in libs {
         println!("cargo:rerun-if-changed={}", mupdf.join(lib).display());
         if !mupdf.join(lib).is_file() {
-            panic!("no {lib} in {} (run scripts/build-mupdf.sh or set ELY_MUPDF_DIR)", mupdf.display());
+            panic!(
+                "no {lib} in {} (run scripts/build-mupdf.sh or set ELY_MUPDF_DIR)",
+                mupdf.display()
+            );
         }
     }
     cc::Build::new()
@@ -49,16 +57,34 @@ fn main() {
         .compile("ely_mupdf");
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("set by cargo"));
     let bin = "ely-pdf-worker";
-    let shim = if windows { "ely_mupdf.lib" } else { "libely_mupdf.a" };
-    println!("cargo:rustc-link-arg-bin={bin}={}", out.join(shim).display());
+    let shim = if windows {
+        "ely_mupdf.lib"
+    } else {
+        "libely_mupdf.a"
+    };
+    println!(
+        "cargo:rustc-link-arg-bin={bin}={}",
+        out.join(shim).display()
+    );
     for lib in libs {
-        println!("cargo:rustc-link-arg-bin={bin}={}", mupdf.join(lib).display());
+        println!(
+            "cargo:rustc-link-arg-bin={bin}={}",
+            mupdf.join(lib).display()
+        );
     }
     // Signing and checking need OpenSSL, linked in whole.
-    let crypto = if windows { "libcrypto.lib" } else { "libcrypto.a" };
+    let crypto = if windows {
+        "libcrypto.lib"
+    } else {
+        "libcrypto.a"
+    };
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
     let crypto = PathBuf::from(openssl(&root, "libdir")).join(crypto);
-    assert!(crypto.is_file(), "no static {} (run scripts/build-openssl.sh, set PKG_CONFIG_PATH)", crypto.display());
+    assert!(
+        crypto.is_file(),
+        "no static {} (run scripts/build-openssl.sh, set PKG_CONFIG_PATH)",
+        crypto.display()
+    );
     println!("cargo:rustc-link-arg-bin={bin}={}", crypto.display());
     if windows {
         for lib in ["crypt32.lib", "ws2_32.lib", "advapi32.lib", "user32.lib"] {
@@ -71,13 +97,24 @@ fn main() {
         .args(["--static", "--libs-only-l", "libcrypto"])
         .output()
         .expect("pkg-config, to find OpenSSL");
-    assert!(needs.status.success(), "pkg-config knows no static libcrypto");
-    for lib in String::from_utf8(needs.stdout).expect("UTF-8 flags").split_whitespace().filter(|lib| *lib != "-lcrypto") {
+    assert!(
+        needs.status.success(),
+        "pkg-config knows no static libcrypto"
+    );
+    for lib in String::from_utf8(needs.stdout)
+        .expect("UTF-8 flags")
+        .split_whitespace()
+        .filter(|lib| *lib != "-lcrypto")
+    {
         println!("cargo:rustc-link-arg-bin={bin}={lib}");
     }
     println!("cargo:rustc-link-arg-bin={bin}=-lm");
     // Tesseract inside MuPDF is C++.
-    let cxx = if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") { "-lc++" } else { "-lstdc++" };
+    let cxx = if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        "-lc++"
+    } else {
+        "-lstdc++"
+    };
     println!("cargo:rustc-link-arg-bin={bin}={cxx}");
     // aarch64 C archives come after rustc's libc.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
@@ -93,8 +130,16 @@ fn main() {
 fn openssl(root: &std::path::Path, variable: &str) -> String {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let dir = root.join("engines/vcpkg/installed/x64-windows-static");
-        let sub = if variable == "includedir" { "include" } else { "lib" };
-        assert!(dir.join("lib/libcrypto.lib").is_file(), "no static OpenSSL in {}", dir.display());
+        let sub = if variable == "includedir" {
+            "include"
+        } else {
+            "lib"
+        };
+        assert!(
+            dir.join("lib/libcrypto.lib").is_file(),
+            "no static OpenSSL in {}",
+            dir.display()
+        );
         return dir.join(sub).display().to_string();
     }
     let out = std::process::Command::new("pkg-config")
@@ -102,5 +147,8 @@ fn openssl(root: &std::path::Path, variable: &str) -> String {
         .output()
         .expect("pkg-config, to find OpenSSL");
     assert!(out.status.success(), "pkg-config knows no libcrypto");
-    String::from_utf8(out.stdout).expect("a UTF-8 path").trim().to_string()
+    String::from_utf8(out.stdout)
+        .expect("a UTF-8 path")
+        .trim()
+        .to_string()
 }

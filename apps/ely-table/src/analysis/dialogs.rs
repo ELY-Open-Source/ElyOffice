@@ -79,15 +79,22 @@ fn field_row(this: &Entity<Book>, at: usize, field: &str, layout: &Layout, cx: &
     let (picking, name) = (this.clone(), field.to_string());
     let roles = Select::new(
         ("table-pivot-role", at),
-        ROLES.iter().map(|(value, key)| Choice::new(*value, label(key))),
+        ROLES
+            .iter()
+            .map(|(value, key)| Choice::new(*value, label(key))),
     )
     .label(field.to_string())
     .selected(role.to_string())
     .on_change(move |value, _, cx| {
         let value = value.to_string();
-        edit(&picking, cx, |dialog, _, _| place(layout_of(dialog), &name, &value))
+        edit(&picking, cx, |dialog, _, _| {
+            place(layout_of(dialog), &name, &value)
+        })
     });
-    div().flex().gap_2().child(div().w_full().max_w_32().child(roles))
+    div()
+        .flex()
+        .gap_2()
+        .child(div().w_full().max_w_32().child(roles))
 }
 
 /// Reorderable axis fields when an area holds two or more.
@@ -124,14 +131,18 @@ fn axis_order(
                             .tooltip(Book::text(cx, "table.pivot.field_up", &[]))
                             .size(ControlSize::Sm)
                             .disabled(at == 0)
-                            .on_click(move |_, _, cx| edit(&up_book, cx, |d, _, _| step(layout_of(d), true))),
+                            .on_click(move |_, _, cx| {
+                                edit(&up_book, cx, |d, _, _| step(layout_of(d), true))
+                            }),
                     )
                     .child(
                         IconButton::new((area, at * 2 + 1), IconName::ChevronDown)
                             .tooltip(Book::text(cx, "table.pivot.field_down", &[]))
                             .size(ControlSize::Sm)
                             .disabled(at + 1 >= items.len())
-                            .on_click(move |_, _, cx| edit(&down_book, cx, |d, _, _| step(layout_of(d), false))),
+                            .on_click(move |_, _, cx| {
+                                edit(&down_book, cx, |d, _, _| step(layout_of(d), false))
+                            }),
                     ),
             )
     });
@@ -140,90 +151,105 @@ fn axis_order(
             .flex()
             .flex_col()
             .gap_1()
-            .child(div().text_xs().text_color(muted).child(Book::text(cx, title_key, &[])))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(Book::text(cx, title_key, &[])),
+            )
             .children(rows),
     )
 }
 
 /// Value entries with aggregation pickers, reorder, and add-more.
-fn values_section(
-    this: &Entity<Book>,
-    fields: &[String],
-    layout: &Layout,
-    cx: &App,
-) -> gpui::Div {
+fn values_section(this: &Entity<Book>, fields: &[String], layout: &Layout, cx: &App) -> gpui::Div {
     let label = |key: &str| Book::text(cx, key, &[]);
     let muted = cx.theme().colors.fg_muted;
-    let rows = layout.data.iter().enumerate().map(|(at, (field, function))| {
-        let mut functions: Vec<&str> = PIVOT_FUNCTIONS.to_vec();
-        if !functions.contains(&function.as_str()) {
-            functions.push("other");
-        }
-        let shown = if PIVOT_FUNCTIONS.contains(&function.as_str()) {
-            function.clone()
-        } else {
-            "other".into()
-        };
-        let choices = functions
-            .into_iter()
-            .map(|value| Choice::new(value, label(&format!("table.pivot.{value}"))));
-        let (picking, up_book, down_book, del_book) =
-            (this.clone(), this.clone(), this.clone(), this.clone());
-        div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(div().flex_1().text_xs().child(field.clone()))
-            .child(
-                div().w_32().child(
-                    Select::new(("table-pivot-val-fn", at), choices)
-                        .label(Book::text(cx, "table.pivot.function_of", &[("field", field)]))
-                        .selected(shown)
-                        .on_change(move |value, _, cx| {
-                            let value = value.to_string();
-                            edit(&picking, cx, |dialog, _, _| {
-                                if let Some(entry) = layout_of(dialog).data.get_mut(at) {
-                                    entry.1 = value;
+    let rows = layout
+        .data
+        .iter()
+        .enumerate()
+        .map(|(at, (field, function))| {
+            let mut functions: Vec<&str> = PIVOT_FUNCTIONS.to_vec();
+            if !functions.contains(&function.as_str()) {
+                functions.push("other");
+            }
+            let shown = if PIVOT_FUNCTIONS.contains(&function.as_str()) {
+                function.clone()
+            } else {
+                "other".into()
+            };
+            let choices = functions
+                .into_iter()
+                .map(|value| Choice::new(value, label(&format!("table.pivot.{value}"))));
+            let (picking, up_book, down_book, del_book) =
+                (this.clone(), this.clone(), this.clone(), this.clone());
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(div().flex_1().text_xs().child(field.clone()))
+                .child(
+                    div().w_32().child(
+                        Select::new(("table-pivot-val-fn", at), choices)
+                            .label(Book::text(
+                                cx,
+                                "table.pivot.function_of",
+                                &[("field", field)],
+                            ))
+                            .selected(shown)
+                            .on_change(move |value, _, cx| {
+                                let value = value.to_string();
+                                edit(&picking, cx, |dialog, _, _| {
+                                    if let Some(entry) = layout_of(dialog).data.get_mut(at) {
+                                        entry.1 = value;
+                                    }
+                                })
+                            }),
+                    ),
+                )
+                .child(
+                    IconButton::new(("table-pivot-val-up", at), IconName::ChevronUp)
+                        .tooltip(Book::text(cx, "table.pivot.field_up", &[]))
+                        .size(ControlSize::Sm)
+                        .disabled(at == 0)
+                        .on_click(move |_, _, cx| {
+                            edit(&up_book, cx, |d, _, _| {
+                                move_item(&mut layout_of(d).data, at, true)
+                            })
+                        }),
+                )
+                .child(
+                    IconButton::new(("table-pivot-val-down", at), IconName::ChevronDown)
+                        .tooltip(Book::text(cx, "table.pivot.field_down", &[]))
+                        .size(ControlSize::Sm)
+                        .disabled(at + 1 >= layout.data.len())
+                        .on_click(move |_, _, cx| {
+                            edit(&down_book, cx, |d, _, _| {
+                                move_item(&mut layout_of(d).data, at, false)
+                            })
+                        }),
+                )
+                .child(
+                    IconButton::new(("table-pivot-val-del", at), IconName::X)
+                        .tooltip(Book::text(cx, "table.pivot.field_remove", &[]))
+                        .size(ControlSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            edit(&del_book, cx, |d, _, _| {
+                                let data = &mut layout_of(d).data;
+                                if at < data.len() {
+                                    data.remove(at);
                                 }
                             })
                         }),
-                ),
-            )
-            .child(
-                IconButton::new(("table-pivot-val-up", at), IconName::ChevronUp)
-                            .tooltip(Book::text(cx, "table.pivot.field_up", &[]))
-                    .size(ControlSize::Sm)
-                    .disabled(at == 0)
-                    .on_click(move |_, _, cx| {
-                        edit(&up_book, cx, |d, _, _| move_item(&mut layout_of(d).data, at, true))
-                    }),
-            )
-            .child(
-                IconButton::new(("table-pivot-val-down", at), IconName::ChevronDown)
-                            .tooltip(Book::text(cx, "table.pivot.field_down", &[]))
-                    .size(ControlSize::Sm)
-                    .disabled(at + 1 >= layout.data.len())
-                    .on_click(move |_, _, cx| {
-                        edit(&down_book, cx, |d, _, _| move_item(&mut layout_of(d).data, at, false))
-                    }),
-            )
-            .child(
-                IconButton::new(("table-pivot-val-del", at), IconName::X)
-                            .tooltip(Book::text(cx, "table.pivot.field_remove", &[]))
-                    .size(ControlSize::Sm)
-                    .on_click(move |_, _, cx| {
-                        edit(&del_book, cx, |d, _, _| {
-                            let data = &mut layout_of(d).data;
-                            if at < data.len() {
-                                data.remove(at);
-                            }
-                        })
-                    }),
-            )
-    });
+                )
+        });
     let adding = this.clone();
-    let add_choices = std::iter::once(Choice::new("", label("table.pivot.add_value")))
-        .chain(fields.iter().map(|name| Choice::new(name.clone(), name.clone())));
+    let add_choices = std::iter::once(Choice::new("", label("table.pivot.add_value"))).chain(
+        fields
+            .iter()
+            .map(|name| Choice::new(name.clone(), name.clone())),
+    );
     let add_picker = Select::new("table-pivot-add-value", add_choices)
         .label(label("table.pivot.add_value"))
         .selected("")
@@ -241,7 +267,12 @@ fn values_section(
         .flex_col()
         .gap_2()
         .pt_2()
-        .child(div().text_xs().text_color(muted).child(label("table.pivot.data")))
+        .child(
+            div()
+                .text_xs()
+                .text_color(muted)
+                .child(label("table.pivot.data")),
+        )
         .children(rows)
         .child(div().w_48().child(add_picker))
 }
@@ -270,11 +301,33 @@ pub fn pivot_dialog(
         .flex_col()
         .gap_2()
         .child(rows)
-        .children(axis_order(&this, "rows", "table.pivot.rows", &layout.rows, cx))
-        .children(axis_order(&this, "columns", "table.pivot.columns", &layout.columns, cx))
-        .children(axis_order(&this, "pages", "table.pivot.pages", &layout.pages, cx))
+        .children(axis_order(
+            &this,
+            "rows",
+            "table.pivot.rows",
+            &layout.rows,
+            cx,
+        ))
+        .children(axis_order(
+            &this,
+            "columns",
+            "table.pivot.columns",
+            &layout.columns,
+            cx,
+        ))
+        .children(axis_order(
+            &this,
+            "pages",
+            "table.pivot.pages",
+            &layout.pages,
+            cx,
+        ))
         .child(values_section(&this, fields, layout, cx));
-    let go = label(if editing { "table.pivot.apply" } else { "table.pivot.go" });
+    let go = label(if editing {
+        "table.pivot.apply"
+    } else {
+        "table.pivot.go"
+    });
     let del_label = label("table.pivot.delete");
     let off = layout.data.is_empty() || layout.data.iter().any(|(_, f)| f == "other");
     let deleting = this.clone();

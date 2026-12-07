@@ -68,17 +68,28 @@ pub fn bind(cx: &mut App) {
 pub fn menus(book: bool, cx: &App) -> Vec<Menu> {
     let label = |key: &str| Viewer::text(cx, key, &[]);
     vec![
-        Menu::new(label("menu.edit")).items(crate::organize::history_items(cx).into_iter().chain([
-            MenuItem::separator(),
-            MenuItem::action(label("pdf.copy"), CopyText),
-            MenuItem::action(label("pdf.find"), Find),
-            MenuItem::separator(),
-        ]).chain(crate::writes::items(cx))),
+        Menu::new(label("menu.edit")).items(
+            crate::organize::history_items(cx)
+                .into_iter()
+                .chain([
+                    MenuItem::separator(),
+                    MenuItem::action(label("pdf.copy"), CopyText),
+                    MenuItem::action(label("pdf.find"), Find),
+                    MenuItem::separator(),
+                ])
+                .chain(crate::writes::items(cx)),
+        ),
         Menu::new(label("menu.view")).items([
             MenuItem::action(label("pdf.view.continuous"), Continuous),
             MenuItem::action(label("pdf.view.single"), SinglePage),
             MenuItem::action(label("pdf.view.two"), TwoPages),
-            MenuItem::Action { name: label("pdf.view.cover"), action: Box::new(CoverAlone), os_action: None, checked: book, disabled: false },
+            MenuItem::Action {
+                name: label("pdf.view.cover"),
+                action: Box::new(CoverAlone),
+                os_action: None,
+                checked: book,
+                disabled: false,
+            },
             MenuItem::action(label("pdf.view.horizontal"), Horizontal),
             MenuItem::separator(),
             MenuItem::action(label("pdf.view.zoom_in"), ZoomIn),
@@ -103,10 +114,17 @@ pub fn menus(book: bool, cx: &App) -> Vec<Menu> {
 
 /// Ticks the cover row when the active tab changed.
 pub fn tick_cover(viewer: &mut Viewer, force: bool, cx: &mut Context<Viewer>) {
-    let book = viewer.active_view().is_some_and(|view| view.read(cx).mode == Mode::Book);
+    let book = viewer
+        .active_view()
+        .is_some_and(|view| view.read(cx).mode == Mode::Book);
     if force || viewer.cover_ticked != book {
         viewer.cover_ticked = book;
-        ely_ui::set_document_menus(ely_platform::AppId::Pdf, &commands::FILE, menus(book, cx), cx);
+        ely_ui::set_document_menus(
+            ely_platform::AppId::Pdf,
+            &commands::FILE,
+            menus(book, cx),
+            cx,
+        );
     }
 }
 
@@ -117,38 +135,77 @@ pub fn zoom(viewer: &Viewer, step: ZoomStep, cx: &mut App) {
         ZoomStep::Out => stepped(now, false),
         ZoomStep::Reset => ACTUAL,
     };
-    viewer.on_view(|view, cx| view.change(|view, now| view.zoom = Zoom::Scale(to(now)), cx), cx);
+    viewer.on_view(
+        |view, cx| view.change(|view, now| view.zoom = Zoom::Scale(to(now)), cx),
+        cx,
+    );
 }
 
 /// The next zoom step up or down from `now`.
 pub fn stepped(now: f32, up: bool) -> f32 {
     match up {
-        true => STEPS.into_iter().find(|step| *step > now + 0.001).unwrap_or(STEPS[STEPS.len() - 1]),
-        false => STEPS.into_iter().rev().find(|step| *step < now - 0.001).unwrap_or(STEPS[0]),
+        true => STEPS
+            .into_iter()
+            .find(|step| *step > now + 0.001)
+            .unwrap_or(STEPS[STEPS.len() - 1]),
+        false => STEPS
+            .into_iter()
+            .rev()
+            .find(|step| *step < now - 0.001)
+            .unwrap_or(STEPS[0]),
     }
 }
 
 /// Wires every viewer action onto the root.
 pub fn on(root: Div, cx: &mut Context<Viewer>) -> Div {
     let change = |change: fn(&mut PdfView, f32)| {
-        move |viewer: &mut Viewer, cx: &mut Context<Viewer>| viewer.on_view(|view, cx| view.change(change, cx), cx)
+        move |viewer: &mut Viewer, cx: &mut Context<Viewer>| {
+            viewer.on_view(|view, cx| view.change(change, cx), cx)
+        }
     };
-    let turn = |by: isize| move |viewer: &mut Viewer, cx: &mut Context<Viewer>| viewer.on_view(|view, cx| view.turn(by, cx), cx);
+    let turn = |by: isize| {
+        move |viewer: &mut Viewer, cx: &mut Context<Viewer>| {
+            viewer.on_view(|view, cx| view.turn(by, cx), cx)
+        }
+    };
     let (continuous, single, two, row) = (
         change(|view, _| view.mode = Mode::Continuous),
         change(|view, _| view.mode = Mode::Single),
         change(|view, _| view.mode = Mode::Two),
         change(|view, _| view.mode = Mode::Horizontal),
     );
-    let book = change(|view, _| view.mode = if view.mode == Mode::Book { Mode::Two } else { Mode::Book });
-    let (width, page) = (change(|view, _| view.zoom = Zoom::Width), change(|view, _| view.zoom = Zoom::Page));
+    let book = change(|view, _| {
+        view.mode = if view.mode == Mode::Book {
+            Mode::Two
+        } else {
+            Mode::Book
+        }
+    });
+    let (width, page) = (
+        change(|view, _| view.zoom = Zoom::Width),
+        change(|view, _| view.zoom = Zoom::Page),
+    );
     let (right, left) = (
         change(|view, _| view.rotate = (view.rotate + 90) % 360),
         change(|view, _| view.rotate = (view.rotate + 270) % 360),
     );
-    let (next, previous, first, last) = (turn(1), turn(-1), turn(isize::MIN / 2), turn(isize::MAX / 2));
-    let arrow = |across, on| move |viewer: &mut Viewer, cx: &mut Context<Viewer>| viewer.on_view(|view, cx| view.arrow(Way { across, on }, cx), cx);
-    let (up, down, back, ahead) = (arrow(false, false), arrow(false, true), arrow(true, false), arrow(true, true));
+    let (next, previous, first, last) = (
+        turn(1),
+        turn(-1),
+        turn(isize::MIN / 2),
+        turn(isize::MAX / 2),
+    );
+    let arrow = |across, on| {
+        move |viewer: &mut Viewer, cx: &mut Context<Viewer>| {
+            viewer.on_view(|view, cx| view.arrow(Way { across, on }, cx), cx)
+        }
+    };
+    let (up, down, back, ahead) = (
+        arrow(false, false),
+        arrow(false, true),
+        arrow(true, false),
+        arrow(true, true),
+    );
     root.on_action(cx.listener(move |v, _: &Continuous, _, cx| continuous(v, cx)))
         .on_action(cx.listener(move |v, _: &SinglePage, _, cx| single(v, cx)))
         .on_action(cx.listener(move |v, _: &TwoPages, _, cx| two(v, cx)))
@@ -170,7 +227,11 @@ pub fn on(root: Div, cx: &mut Context<Viewer>) -> Div {
         .on_action(cx.listener(move |v, _: &ArrowLeft, _, cx| back(v, cx)))
         .on_action(cx.listener(move |v, _: &ArrowRight, _, cx| ahead(v, cx)))
         .on_action(cx.listener(|v, _: &CopyText, _, cx| v.on_view(|view, cx| view.copy(cx), cx)))
-        .on_action(cx.listener(|v: &mut Viewer, _: &Find, window: &mut Window, cx| v.open_find(window, cx)))
+        .on_action(
+            cx.listener(|v: &mut Viewer, _: &Find, window: &mut Window, cx| {
+                v.open_find(window, cx)
+            }),
+        )
 }
 
 #[cfg(test)]
@@ -191,7 +252,9 @@ mod tests {
             let keymap = app.key_bindings();
             let keymap = keymap.borrow();
             let keys = |action: &dyn gpui::Action| -> Vec<String> {
-                (keymap.bindings_for_action(action)).map(|binding| binding.keystrokes()[0].inner().key.clone()).collect()
+                (keymap.bindings_for_action(action))
+                    .map(|binding| binding.keystrokes()[0].inner().key.clone())
+                    .collect()
             };
             // The View menu shows = and -, wherever it looks.
             let (zoom_in, zoom_out): (&[&str], &[&str]) = match cfg!(target_os = "macos") {

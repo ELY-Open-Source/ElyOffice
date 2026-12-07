@@ -316,7 +316,9 @@ fn a_hostile_href_never_becomes_a_link() {
         "x-apple.systempreferences:",
     ];
     for href in hostile {
-        let html = format!("<p><a href='{href}'>text</a><a href='{href}'><img src='cid:logo%40atrium' alt='pic'></a></p>");
+        let html = format!(
+            "<p><a href='{href}'>text</a><a href='{href}'><img src='cid:logo%40atrium' alt='pic'></a></p>"
+        );
         let page = page::html(&html, &[logo()]);
         for block in &page.blocks {
             match block {

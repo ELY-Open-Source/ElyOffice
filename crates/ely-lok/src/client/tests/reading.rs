@@ -20,18 +20,39 @@ fn the_body_lists_whole_with_the_cursor_s_paragraph() {
     }
     let (_dir, mut worker, doc) = open(THREE);
     let opened = worker.poll_events(&doc, 0, 250).expect("the first poll");
-    assert_eq!(opened.a11y.text, "one", "the cursor starts in the first paragraph");
+    assert_eq!(
+        opened.a11y.text, "one",
+        "the cursor starts in the first paragraph"
+    );
     // The footnote's own text stays out of the flow.
     let paragraphs = vec!["one".to_string(), "two 二1".into(), "three".into()];
-    let at = |caret| Some(review::Body { paragraphs: paragraphs.clone(), caret });
+    let at = |caret| {
+        Some(review::Body {
+            paragraphs: paragraphs.clone(),
+            caret,
+        })
+    };
     assert_eq!(listed(&mut worker, &doc), at(0));
     // Down: the second paragraph.
     worker.post_key(&doc, 0, 1024).expect("Down posts");
-    let second = poll_until(&mut worker, &doc, &opened, HANG, |seen| seen.a11y.text.starts_with("two"));
-    assert!(second.a11y.focused > opened.a11y.focused, "a new paragraph counts as a move");
+    let second = poll_until(&mut worker, &doc, &opened, HANG, |seen| {
+        seen.a11y.text.starts_with("two")
+    });
+    assert!(
+        second.a11y.focused > opened.a11y.focused,
+        "a new paragraph counts as a move"
+    );
     assert_eq!(listed(&mut worker, &doc), at(1));
     // A new footnote takes the cursor out of the body.
-    worker.run(&doc, "note.footnote", &[]).expect("the footnote");
-    poll_until(&mut worker, &doc, &second, HANG, |seen| seen.a11y.focused > second.a11y.focused);
-    assert_eq!(listed(&mut worker, &doc), None, "a footnote names no body paragraph");
+    worker
+        .run(&doc, "note.footnote", &[])
+        .expect("the footnote");
+    poll_until(&mut worker, &doc, &second, HANG, |seen| {
+        seen.a11y.focused > second.a11y.focused
+    });
+    assert_eq!(
+        listed(&mut worker, &doc),
+        None,
+        "a footnote names no body paragraph"
+    );
 }

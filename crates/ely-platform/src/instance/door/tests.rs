@@ -1,15 +1,21 @@
 use super::*;
 
 fn files(files: &[PathBuf]) -> Launch {
-    Launch { files: files.to_vec(), new_window: false }
+    Launch {
+        files: files.to_vec(),
+        new_window: false,
+    }
 }
 
 fn opened(dir: &Path) -> std::sync::mpsc::Receiver<Launch> {
     let (sender, heard) = std::sync::mpsc::channel();
     let sender = std::sync::Mutex::new(sender);
     let door = Door::open(dir).expect("a door");
-    door.serve(move |launch| sender.lock().expect("a sender").send(launch).is_ok(), |_| Err("no requests".into()))
-        .expect("served");
+    door.serve(
+        move |launch| sender.lock().expect("a sender").send(launch).is_ok(),
+        |_| Err("no requests".into()),
+    )
+    .expect("served");
     heard
 }
 
@@ -31,10 +37,20 @@ fn a_hand_over_brings_every_path_whole() {
         PathBuf::from("/tmp/x.md"),
     ];
     hand(dir.path(), &self::files(&files), Duration::from_secs(2)).expect("handed");
-    assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(self::files(&files)));
-    hand(dir.path(), &Launch::default(), Duration::from_secs(2)).expect("an empty hand-over raises");
-    assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(Launch::default()));
-    let window = Launch { files, new_window: true };
+    assert_eq!(
+        heard.recv_timeout(Duration::from_secs(2)),
+        Ok(self::files(&files))
+    );
+    hand(dir.path(), &Launch::default(), Duration::from_secs(2))
+        .expect("an empty hand-over raises");
+    assert_eq!(
+        heard.recv_timeout(Duration::from_secs(2)),
+        Ok(Launch::default())
+    );
+    let window = Launch {
+        files,
+        new_window: true,
+    };
     hand(dir.path(), &window, Duration::from_secs(2)).expect("a window asked");
     assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(window));
 }
@@ -51,17 +67,29 @@ fn an_old_copy_is_told_apart_before_anything_is_sent() {
         ely_ipc::write_frame(&mut &stream, OPEN, 0, &[]).expect("open");
         next(&mut &stream, LONGEST).map(|(tag, _)| tag)
     });
-    let window = Launch { files: vec![PathBuf::from("x.md")], new_window: true };
+    let window = Launch {
+        files: vec![PathBuf::from("x.md")],
+        new_window: true,
+    };
     let error = hand(dir.path(), &window, Duration::from_secs(2)).expect_err("an old copy");
     assert_eq!(error.kind(), io::ErrorKind::Unsupported, "{error}");
-    assert!(old.join().expect("answered").is_err(), "no frame went to the old copy");
+    assert!(
+        old.join().expect("answered").is_err(),
+        "no frame went to the old copy"
+    );
 }
 
 #[test]
 fn a_current_refusal_is_not_called_old() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    Door::open(dir.path()).expect("a door").serve(|_| false, |_| Err("no requests".into())).expect("served");
-    let window = Launch { files: vec![PathBuf::from("x.md")], new_window: true };
+    Door::open(dir.path())
+        .expect("a door")
+        .serve(|_| false, |_| Err("no requests".into()))
+        .expect("served");
+    let window = Launch {
+        files: vec![PathBuf::from("x.md")],
+        new_window: true,
+    };
     let error = hand(dir.path(), &window, Duration::from_secs(2)).expect_err("refused");
     assert_ne!(error.kind(), io::ErrorKind::Unsupported, "{error}");
 }
@@ -101,7 +129,10 @@ fn an_old_door_file_is_waited_out() {
         hand(dir.path(), &self::files(&files), Duration::from_secs(3))
             .expect("handed once the door is right");
         fixer.join().expect("fixed");
-        assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(self::files(&files)));
+        assert_eq!(
+            heard.recv_timeout(Duration::from_secs(2)),
+            Ok(self::files(&files))
+        );
     }
 }
 
@@ -131,7 +162,10 @@ fn a_dripping_caller_neither_blocks_nor_stays() {
     });
     let files = vec![PathBuf::from("x.md")];
     hand(dir.path(), &self::files(&files), Duration::from_secs(2)).expect("handed past the drip");
-    assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(self::files(&files)));
+    assert_eq!(
+        heard.recv_timeout(Duration::from_secs(2)),
+        Ok(self::files(&files))
+    );
     dripper.join().expect("dripped");
     let held = started.elapsed();
     assert!(
@@ -148,7 +182,11 @@ fn files_the_app_did_not_take_are_reported() {
         .serve(|_| false, |_| Err("no requests".into()))
         .expect("served");
     let started = Instant::now();
-    let untaken = hand(dir.path(), &files(&[PathBuf::from("x.md")]), Duration::from_secs(3));
+    let untaken = hand(
+        dir.path(),
+        &files(&[PathBuf::from("x.md")]),
+        Duration::from_secs(3),
+    );
     assert!(untaken.is_err(), "untaken files are no success");
     assert!(
         started.elapsed() < Duration::from_secs(1),

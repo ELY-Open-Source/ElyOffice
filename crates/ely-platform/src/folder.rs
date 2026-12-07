@@ -49,7 +49,11 @@ pub enum Moved {
     Nothing,
     Waits(AppId),
     Used(PathBuf),
-    Done { from: PathBuf, to: PathBuf, bytes: u64 },
+    Done {
+        from: PathBuf,
+        to: PathBuf,
+        bytes: u64,
+    },
     Failed(String),
 }
 
@@ -59,9 +63,16 @@ impl Moved {
         match self {
             Moved::Nothing => {}
             Moved::Waits(app) => log::info!("data folder: {} runs; the move waits", app.name()),
-            Moved::Used(to) => log::info!("data folder: {} holds Ely data; used as it is", to.display()),
+            Moved::Used(to) => log::info!(
+                "data folder: {} holds Ely data; used as it is",
+                to.display()
+            ),
             Moved::Done { from, to, bytes } => {
-                log::info!("data folder: moved {bytes} bytes from {} to {}", from.display(), to.display())
+                log::info!(
+                    "data folder: moved {bytes} bytes from {} to {}",
+                    from.display(),
+                    to.display()
+                )
             }
             Moved::Failed(why) => log::error!("data folder: {why}"),
         }
@@ -88,22 +99,37 @@ pub(crate) fn read(home: &Path) -> io::Result<State> {
     let saved: Saved = match store.read()?.get(KEY) {
         None => Saved::default(),
         Some(value) => serde_json::from_value(value.clone()).map_err(|error| {
-            io::Error::new(io::ErrorKind::InvalidData, format!("{}: {error}", store.path().display()))
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {error}", store.path().display()),
+            )
         })?,
     };
     let at = saved.at.unwrap_or_else(|| home.to_path_buf());
     for path in std::iter::once(&at).chain(&saved.next) {
         if !path.is_absolute() {
-            let why = format!("{}: {} is not absolute", store.path().display(), path.display());
+            let why = format!(
+                "{}: {} is not absolute",
+                store.path().display(),
+                path.display()
+            );
             return Err(io::Error::new(io::ErrorKind::InvalidData, why));
         }
     }
-    Ok(State { at, next: saved.next, failed: saved.failed })
+    Ok(State {
+        at,
+        next: saved.next,
+        failed: saved.failed,
+    })
 }
 
 fn write(home: &Path, state: State) -> io::Result<()> {
     let at = (!same(&state.at, home)?).then_some(state.at);
-    let saved = Saved { at, next: state.next, failed: state.failed };
+    let saved = Saved {
+        at,
+        next: state.next,
+        failed: state.failed,
+    };
     Store::at(home.join(POINTER)).set(KEY, serde_json::to_value(saved)?)
 }
 
@@ -116,9 +142,19 @@ fn choose_in(home: &Path, parent: &Path) -> io::Result<State> {
     let mut state = read(home)?;
     let at = dunce::canonicalize(&state.at)?;
     let target = dunce::canonicalize(parent)?.join(NAME);
-    let target = if target.try_exists()? { dunce::canonicalize(&target)? } else { target };
+    let target = if target.try_exists()? {
+        dunce::canonicalize(&target)?
+    } else {
+        target
+    };
     let shown = target.display().to_string();
-    let refuse = |key| Err(ely_ipc::Worded::error(io::ErrorKind::InvalidInput, key, &[("path", &shown)]));
+    let refuse = |key| {
+        Err(ely_ipc::Worded::error(
+            io::ErrorKind::InvalidInput,
+            key,
+            &[("path", &shown)],
+        ))
+    };
     if target != at && target.starts_with(&at) {
         return refuse("settings.storage.inside");
     }
@@ -151,10 +187,16 @@ fn content(dir: &Path) -> io::Result<Content> {
         return Ok(Content::Partial);
     }
     let mut names = std::fs::read_dir(dir)?.map(|entry| entry.map(|entry| entry.file_name()));
-    if names.try_fold(true, |empty, name| name.map(|name| empty && KEPT.iter().any(|kept| name == *kept)))? {
+    if names.try_fold(true, |empty, name| {
+        name.map(|name| empty && KEPT.iter().any(|kept| name == *kept))
+    })? {
         return Ok(Content::Empty);
     }
-    for name in AppId::ALL.map(AppId::slug).into_iter().chain(["settings.json"]) {
+    for name in AppId::ALL
+        .map(AppId::slug)
+        .into_iter()
+        .chain(["settings.json"])
+    {
         if dir.join(name).try_exists()? {
             return Ok(Content::Ely);
         }
@@ -189,7 +231,14 @@ fn moving(home: &Path) -> io::Result<Moved> {
     };
     let from = state.at.clone();
     let fail = |why: String| {
-        write(home, State { at: from.clone(), next: None, failed: Some(why.clone()) })?;
+        write(
+            home,
+            State {
+                at: from.clone(),
+                next: None,
+                failed: Some(why.clone()),
+            },
+        )?;
         Ok(Moved::Failed(why))
     };
     // A link made since the choice resolves here too.
@@ -200,13 +249,25 @@ fn moving(home: &Path) -> io::Result<Moved> {
     }
     match content(&next) {
         Ok(Content::Ely) => {
-            write(home, State { at: next.clone(), next: None, failed: None })?;
+            write(
+                home,
+                State {
+                    at: next.clone(),
+                    next: None,
+                    failed: None,
+                },
+            )?;
             return Ok(Moved::Used(next));
         }
-        Ok(Content::Other) => return fail(format!("{} holds files that are not Ely's", next.display())),
+        Ok(Content::Other) => {
+            return fail(format!("{} holds files that are not Ely's", next.display()));
+        }
         Ok(Content::Partial) => {
             if let Err(error) = empty(&next, home) {
-                return fail(format!("{} keeps a copy cut short: {error}", next.display()));
+                return fail(format!(
+                    "{} keeps a copy cut short: {error}",
+                    next.display()
+                ));
             }
         }
         Ok(Content::Empty) => {}
@@ -216,9 +277,19 @@ fn moving(home: &Path) -> io::Result<Moved> {
     let bytes = match stage(&from, &next) {
         Ok(bytes) => bytes,
         Err(error) => {
-            let why = format!("copying {} to {} failed: {error}", from.display(), next.display());
+            let why = format!(
+                "copying {} to {} failed: {error}",
+                from.display(),
+                next.display()
+            );
             let undone = match next.try_exists() {
-                Ok(true) => empty(&next, home).and_then(|()| if made { std::fs::remove_dir(&next) } else { Ok(()) }),
+                Ok(true) => empty(&next, home).and_then(|()| {
+                    if made {
+                        std::fs::remove_dir(&next)
+                    } else {
+                        Ok(())
+                    }
+                }),
                 _ => Ok(()),
             };
             let why = match undone {
@@ -228,19 +299,45 @@ fn moving(home: &Path) -> io::Result<Moved> {
             return fail(why);
         }
     };
-    write(home, State { at: next.clone(), next: None, failed: None })?;
+    write(
+        home,
+        State {
+            at: next.clone(),
+            next: None,
+            failed: None,
+        },
+    )?;
     drop(held);
     if let Err(error) = clear(&from, home) {
-        let why = format!("moved to {}, but {} stays: {error}", next.display(), from.display());
-        write(home, State { at: next.clone(), next: None, failed: Some(why.clone()) })?;
+        let why = format!(
+            "moved to {}, but {} stays: {error}",
+            next.display(),
+            from.display()
+        );
+        write(
+            home,
+            State {
+                at: next.clone(),
+                next: None,
+                failed: Some(why.clone()),
+            },
+        )?;
         return Ok(Moved::Failed(why));
     }
-    Ok(Moved::Done { from, to: next, bytes })
+    Ok(Moved::Done {
+        from,
+        to: next,
+        bytes,
+    })
 }
 
 /// Whether `target`, links resolved, lies in `at`.
 fn inside(target: &Path, at: &Path) -> io::Result<bool> {
-    let target = if target.try_exists()? { dunce::canonicalize(target)? } else { target.to_path_buf() };
+    let target = if target.try_exists()? {
+        dunce::canonicalize(target)?
+    } else {
+        target.to_path_buf()
+    };
     Ok(target.starts_with(dunce::canonicalize(at)?))
 }
 
@@ -269,7 +366,10 @@ fn copy(from: &Path, to: &Path, skip: &[&str]) -> io::Result<u64> {
         } else if kind.is_file() {
             std::fs::copy(&path, to.join(&name))?
         } else {
-            return Err(io::Error::other(format!("{} is neither a file nor a folder", path.display())));
+            return Err(io::Error::other(format!(
+                "{} is neither a file nor a folder",
+                path.display()
+            )));
         };
     }
     Ok(bytes)
@@ -280,7 +380,11 @@ fn clear(old: &Path, home: &Path) -> io::Result<()> {
     let first = same(old, home)?;
     std::fs::write(old.join(MOVING), b"")?;
     empty(old, home)?;
-    if first { Ok(()) } else { std::fs::remove_dir(old) }
+    if first {
+        Ok(())
+    } else {
+        std::fs::remove_dir(old)
+    }
 }
 
 /// Removes all but the first folder's files, mark last.

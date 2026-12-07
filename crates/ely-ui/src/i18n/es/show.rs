@@ -2,7 +2,10 @@
 
 pub(super) const ES: &[(&str, &str)] = &[
     ("menu.slide", "Diapositiva"),
-    ("show.dialog.busy", "Termine o cierre primero el cuadro de diálogo abierto"),
+    (
+        "show.dialog.busy",
+        "Termine o cierre primero el cuadro de diálogo abierto",
+    ),
     ("show.slide.new", "Diapositiva nueva"),
     ("show.slide.duplicate", "Duplicar diapositiva"),
     ("show.slide.delete", "Eliminar diapositiva"),
@@ -15,7 +18,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.slide.hidden", "oculta"),
     ("show.strip.slides", "Diapositivas"),
     ("show.strip.masters", "Patrones"),
-    ("show.masters.busy", "Cierre los patrones para editar las diapositivas"),
+    (
+        "show.masters.busy",
+        "Cierre los patrones para editar las diapositivas",
+    ),
     ("show.masters.edit", "Vista de patrón"),
     ("show.masters.close", "Cerrar vista de patrón"),
     ("show.masters.new", "Patrón nuevo"),
@@ -23,7 +29,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.slide.master", "Del patrón"),
     ("show.slide.master_objects", "Mostrar u ocultar objetos"),
     ("show.slide.follow", "Usar estilo de las diapositivas"),
-    ("show.slide.in_masters", "Sin cambios: salga del patrón para cambiar una diapositiva"),
+    (
+        "show.slide.in_masters",
+        "Sin cambios: salga del patrón para cambiar una diapositiva",
+    ),
     ("show.master.style", "Estilo de las diapositivas"),
     ("show.master.position", "Posición"),
     ("show.master.top_left", "Arriba izquierda"),
@@ -98,7 +107,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.object.no_line", "Sin contorno"),
     ("show.object.line_width", "Anchura del contorno (pt)"),
     ("show.object.text", "Texto"),
-    ("show.object.why_text", "Seleccione primero texto o un cuadro de texto"),
+    (
+        "show.object.why_text",
+        "Seleccione primero texto o un cuadro de texto",
+    ),
     ("show.object.font", "Fuente"),
     ("show.object.font_size", "Tamaño"),
     ("show.object.effects", "Estilo"),
@@ -133,7 +145,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.object.group", "Agrupar"),
     ("show.object.ungroup", "Desagrupar"),
     ("show.placeholder.title", "Marcador de posición del título"),
-    ("show.placeholder.body", "Marcador de posición del contenido"),
+    (
+        "show.placeholder.body",
+        "Marcador de posición del contenido",
+    ),
     ("show.placeholder.other", "Marcador de posición"),
     ("show.kind.text", "Texto"),
     ("show.kind.shape", "Forma"),
@@ -184,7 +199,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("show.table.cells", "Celdas"),
     ("show.notes.label", "Notas del orador"),
     ("show.notes.hint", "Pulse para añadir notas"),
-    ("show.notes.none", "Esta diapositiva no tiene cuadro de notas."),
+    (
+        "show.notes.none",
+        "Esta diapositiva no tiene cuadro de notas.",
+    ),
     (
         "show.notes.rich",
         "Estas notas tienen formato; Ely las muestra en solo lectura para conservarlo.",

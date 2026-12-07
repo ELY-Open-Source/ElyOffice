@@ -57,17 +57,34 @@ fi
 "#;
 
 /// Starts what installs `file` after process `pid` quits.
-pub fn after_quit(file: &Path, installed: &Installed, pid: u32, note: &Path, said: Stdio) -> io::Result<Child> {
+pub fn after_quit(
+    file: &Path,
+    installed: &Installed,
+    pid: u32,
+    note: &Path,
+    said: Stdio,
+) -> io::Result<Child> {
     let mut command = match installed {
         Installed::Bundle(_) => {
             let mut command = Command::new("/bin/sh");
-            command.args(["-c", MACOS, "sh"]).arg(pid.to_string()).arg(file).arg(note);
+            command
+                .args(["-c", MACOS, "sh"])
+                .arg(pid.to_string())
+                .arg(file)
+                .arg(note);
             command
         }
         Installed::Folder { dir, exe } => {
             let mut command = Command::new("powershell.exe");
             command
-                .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS])
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-Command",
+                    WINDOWS,
+                ])
                 .env("ELY_PID", pid.to_string())
                 .env("ELY_SETUP", file)
                 .env("ELY_DIR", dir)
@@ -77,14 +94,26 @@ pub fn after_quit(file: &Path, installed: &Installed, pid: u32, note: &Path, sai
         }
         Installed::AppImage { image, slug } => {
             let mut command = Command::new("/bin/sh");
-            command.args(["-c", APPIMAGE, "sh"]).arg(pid.to_string()).arg(file).arg(image).arg(note).arg(slug);
+            command
+                .args(["-c", APPIMAGE, "sh"])
+                .arg(pid.to_string())
+                .arg(file)
+                .arg(image)
+                .arg(note)
+                .arg(slug);
             command
         }
         Installed::Package(..) | Installed::Nix => {
-            return Err(io::Error::new(io::ErrorKind::Unsupported, "the package manager installs this app"));
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "the package manager installs this app",
+            ));
         }
     };
-    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(said);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(said);
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     ely_ipc::windowless(&mut command).spawn()

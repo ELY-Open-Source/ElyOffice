@@ -37,9 +37,7 @@ pub async fn secret(
 ) -> Result<Secret> {
     let name = account.secret.clone();
     let provider = provider.transpose()?;
-    let kept = vault
-        .get(&name)?
-        .ok_or(Error::NoSecret)?;
+    let kept = vault.get(&name)?.ok_or(Error::NoSecret)?;
     let Some(provider) = provider else {
         return Ok(Secret::Password(kept));
     };
@@ -219,7 +217,15 @@ async fn one(
     for uid in server.keys() {
         match (held.get(uid), recent.contains(uid)) {
             // Trimmed for the cap, a body waits for a press.
-            (None | Some(Held { body: false, trimmed: false, .. }), true) => bodies.push(*uid),
+            (
+                None
+                | Some(Held {
+                    body: false,
+                    trimmed: false,
+                    ..
+                }),
+                true,
+            ) => bodies.push(*uid),
             (None, false) => headers.push(*uid),
             _ => {}
         }

@@ -16,10 +16,28 @@ const BOUNDS: [f32; 2] = [*SIDES.start(), *SIDES.end()];
 unsafe extern "C" {
     fn ely_journal(ctx: *mut Context, doc: *mut Document) -> c_int;
     fn ely_undo(ctx: *mut Context, doc: *mut Document, redo: c_int) -> c_int;
-    fn ely_state(ctx: *mut Context, doc: *mut Document, at: *mut c_int, count: *mut c_int) -> c_int;
-    fn ely_delete_pages(ctx: *mut Context, doc: *mut Document, pages: *const c_int, n: c_int) -> c_int;
-    fn ely_move_pages(ctx: *mut Context, doc: *mut Document, pages: *const c_int, n: c_int, to: c_int) -> c_int;
-    fn ely_rotate_pages(ctx: *mut Context, doc: *mut Document, pages: *const c_int, n: c_int, by: c_int) -> c_int;
+    fn ely_state(ctx: *mut Context, doc: *mut Document, at: *mut c_int, count: *mut c_int)
+    -> c_int;
+    fn ely_delete_pages(
+        ctx: *mut Context,
+        doc: *mut Document,
+        pages: *const c_int,
+        n: c_int,
+    ) -> c_int;
+    fn ely_move_pages(
+        ctx: *mut Context,
+        doc: *mut Document,
+        pages: *const c_int,
+        n: c_int,
+        to: c_int,
+    ) -> c_int;
+    fn ely_rotate_pages(
+        ctx: *mut Context,
+        doc: *mut Document,
+        pages: *const c_int,
+        n: c_int,
+        by: c_int,
+    ) -> c_int;
     fn ely_crop_pages(
         ctx: *mut Context,
         doc: *mut Document,
@@ -57,7 +75,10 @@ unsafe extern "C" {
 
 /// Page numbers as the shim takes them.
 fn numbers(pages: &[usize]) -> io::Result<(Vec<c_int>, c_int)> {
-    let pages = pages.iter().map(|at| page(*at)).collect::<io::Result<Vec<_>>>()?;
+    let pages = pages
+        .iter()
+        .map(|at| page(*at))
+        .collect::<io::Result<Vec<_>>>()?;
     let n = c_int::try_from(pages.len()).map_err(|_| io::Error::other("too many pages"))?;
     Ok((pages, n))
 }
@@ -70,7 +91,8 @@ pub(crate) fn raw(out: &Path) -> std::path::PathBuf {
 }
 
 pub(crate) fn utf8(path: &Path) -> io::Result<&str> {
-    path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))
+    path.to_str()
+        .ok_or_else(|| io::Error::other("a path that is not UTF-8"))
 }
 
 impl Mupdf {
@@ -98,7 +120,8 @@ impl Mupdf {
 
     pub fn move_pages(&self, doc: &Open, pages: &[usize], to: usize) -> io::Result<()> {
         let (pages, n) = numbers(pages)?;
-        checked(unsafe { ely_move_pages(self.ctx, doc.0, pages.as_ptr(), n, page(to)?) }).map(|_| ())
+        checked(unsafe { ely_move_pages(self.ctx, doc.0, pages.as_ptr(), n, page(to)?) })
+            .map(|_| ())
     }
 
     pub fn rotate_pages(&self, doc: &Open, pages: &[usize], by: i32) -> io::Result<()> {
@@ -108,7 +131,17 @@ impl Mupdf {
 
     pub fn crop_pages(&self, doc: &Open, pages: &[usize], margins: [f32; 4]) -> io::Result<()> {
         let (pages, n) = numbers(pages)?;
-        checked(unsafe { ely_crop_pages(self.ctx, doc.0, pages.as_ptr(), n, margins.as_ptr(), BOUNDS.as_ptr()) }).map(|_| ())
+        checked(unsafe {
+            ely_crop_pages(
+                self.ctx,
+                doc.0,
+                pages.as_ptr(),
+                n,
+                margins.as_ptr(),
+                BOUNDS.as_ptr(),
+            )
+        })
+        .map(|_| ())
     }
 
     pub fn insert_blank(&self, doc: &Open, at: usize, (w, h): (f32, f32)) -> io::Result<()> {
@@ -119,7 +152,16 @@ impl Mupdf {
     /// Inserts the pages of `path`; how many came.
     pub fn insert_file(&self, doc: &Open, at: usize, path: &str) -> io::Result<usize> {
         let (path, mut count) = (text(path)?, 0);
-        checked(unsafe { ely_insert_file(self.ctx, doc.0, page(at)?, path.as_ptr(), BOUNDS.as_ptr(), &mut count) })?;
+        checked(unsafe {
+            ely_insert_file(
+                self.ctx,
+                doc.0,
+                page(at)?,
+                path.as_ptr(),
+                BOUNDS.as_ptr(),
+                &mut count,
+            )
+        })?;
         usize::try_from(count).map_err(io::Error::other)
     }
 
@@ -127,18 +169,40 @@ impl Mupdf {
     pub fn save(&self, doc: &Open, out: &Path, password: &str) -> io::Result<()> {
         let scratch = raw(out);
         let (raw_c, out_c, password) = (text(utf8(&scratch)?)?, text(utf8(out)?)?, text(password)?);
-        let saved = checked(unsafe { ely_save(self.ctx, doc.0, raw_c.as_ptr(), out_c.as_ptr(), password.as_ptr()) });
+        let saved = checked(unsafe {
+            ely_save(
+                self.ctx,
+                doc.0,
+                raw_c.as_ptr(),
+                out_c.as_ptr(),
+                password.as_ptr(),
+            )
+        });
         clean(&scratch);
         saved.map(|_| ())
     }
 
     /// Writes only `pages` to `out`; the document stays.
-    pub fn extract(&self, doc: &Open, pages: &[usize], out: &Path, password: &str) -> io::Result<()> {
+    pub fn extract(
+        &self,
+        doc: &Open,
+        pages: &[usize],
+        out: &Path,
+        password: &str,
+    ) -> io::Result<()> {
         let (pages, n) = numbers(pages)?;
         let scratch = raw(out);
         let (raw_c, out_c, password) = (text(utf8(&scratch)?)?, text(utf8(out)?)?, text(password)?);
         let done = checked(unsafe {
-            ely_extract(self.ctx, doc.0, pages.as_ptr(), n, raw_c.as_ptr(), out_c.as_ptr(), password.as_ptr())
+            ely_extract(
+                self.ctx,
+                doc.0,
+                pages.as_ptr(),
+                n,
+                raw_c.as_ptr(),
+                out_c.as_ptr(),
+                password.as_ptr(),
+            )
         });
         clean(&scratch);
         done.map(|_| ())

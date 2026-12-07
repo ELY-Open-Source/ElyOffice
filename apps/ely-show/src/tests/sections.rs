@@ -15,29 +15,71 @@ fn keeps_the_original(fixture: &str, password: &str, risk: Risk) {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/show").join(fixture);
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/show")
+        .join(fixture);
     let path = dir.path().join("deck.pptx");
     std::fs::copy(&source, &path).expect("copies");
     let original = std::fs::read(&path).expect("reads");
     let password = password.to_string();
-    update(&mut cx, &deck, |deck, cx| deck.open_with(path.clone(), password, cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 9));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.open_with(path.clone(), password, cx)
+    });
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.slides.list.len() == 9)
+    });
     quiet(&cx, &deck);
-    assert_eq!(cx.update(|app| deck.read(app).active_tab().expect("a tab").risk), Some(risk), "{fixture}");
-    let (ask, answered) = ely_ui::Ask::for_tests(&serde_json::json!(["save", path.display().to_string()]).to_string());
+    assert_eq!(
+        cx.update(|app| deck.read(app).active_tab().expect("a tab").risk),
+        Some(risk),
+        "{fixture}"
+    );
+    let (ask, answered) = ely_ui::Ask::for_tests(
+        &serde_json::json!(["save", path.display().to_string()]).to_string(),
+    );
     update(&mut cx, &deck, |deck, cx| deck.answer_request(ask, cx));
     let refused = answered.try_recv().expect("answered at once");
-    assert!(refused.as_ref().is_err_and(|why| why.contains("another name")), "{fixture}: {refused:?}");
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains("another name")),
+        "{fixture}: {refused:?}"
+    );
     let copy = dir.path().join("copy.pptx");
-    let id = cx.update(|app| deck.read(app).core.active()).expect("a tab");
-    let window = cx.update(|app| deck.read(app).core.window).expect("a window");
-    cx.update_window(window, |_, window, app| deck.update(app, |deck, cx| deck.write_as(id, copy.clone(), None, window, cx)))
-        .expect("the window lives");
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.name == "copy.pptx"));
+    let id = cx
+        .update(|app| deck.read(app).core.active())
+        .expect("a tab");
+    let window = cx
+        .update(|app| deck.read(app).core.window)
+        .expect("a window");
+    cx.update_window(window, |_, window, app| {
+        deck.update(app, |deck, cx| {
+            deck.write_as(id, copy.clone(), None, window, cx)
+        })
+    })
+    .expect("the window lives");
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name == "copy.pptx")
+    });
     quiet(&cx, &deck);
-    assert_eq!(std::fs::read(&path).expect("reads"), original, "{fixture}: the original stays");
-    assert!(!ely_office::files::sections(&copy).expect("the copy"), "{fixture}: the kernel drops sections");
-    assert_eq!(cx.update(|app| deck.read(app).active_tab().expect("a tab").risk), None, "{fixture}: the copy is safe");
+    assert_eq!(
+        std::fs::read(&path).expect("reads"),
+        original,
+        "{fixture}: the original stays"
+    );
+    assert!(
+        !ely_office::files::sections(&copy).expect("the copy"),
+        "{fixture}: the kernel drops sections"
+    );
+    assert_eq!(
+        cx.update(|app| deck.read(app).active_tab().expect("a tab").risk),
+        None,
+        "{fixture}: the copy is safe"
+    );
 }
 
 #[test]

@@ -18,7 +18,8 @@ fn main() {
         fail("ely-start", "usage: ely-start <slug> <name> [args...]");
     };
     let name = name.to_string_lossy().into_owned();
-    let exe = std::env::current_exe().unwrap_or_else(|error| fail(&name, &format!("its own path is unknown: {error}")));
+    let exe = std::env::current_exe()
+        .unwrap_or_else(|error| fail(&name, &format!("its own path is unknown: {error}")));
     let Some(dir) = exe.parent() else {
         fail(&name, &format!("{} has no folder", exe.display()));
     };
@@ -30,12 +31,20 @@ fn main() {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_else(|error| fail(&name, &format!("the clock is before 1970: {error}")));
     let mut command = std::process::Command::new(&app);
-    command.args(args).env("ELY_START", at.as_millis().to_string());
+    command
+        .args(args)
+        .env("ELY_START", at.as_millis().to_string());
     match splash::run(&name, &icon, command, began) {
         Err(error) => fail(&name, &format!("{}: {error}", app.display())),
         Ok(Some(status)) if !status.success() => {
             // The app gives its own reason; no second dialog.
-            said(&name, &format!("{} exited before its window showed: {status}", app.display()));
+            said(
+                &name,
+                &format!(
+                    "{} exited before its window showed: {status}",
+                    app.display()
+                ),
+            );
             std::process::exit(status.code().filter(|code| *code != 0).unwrap_or(1))
         }
         Ok(_) => {}

@@ -111,7 +111,8 @@ fn answer(
     let mut launch = Launch::default();
     let mut first = Some(next(&mut timed, ASKED)?);
     if let Some((ASK, request)) = &first {
-        let request = String::from_utf8(request.clone()).map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a request not in UTF-8"))?;
+        let request = String::from_utf8(request.clone())
+            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a request not in UTF-8"))?;
         log::info!("instance: a request came ({} bytes)", request.len());
         return match reply(request) {
             Ok(answer) => ely_ipc::write_frame(&mut &*stream, ANSWER, 0, answer.as_bytes()),
@@ -131,7 +132,11 @@ fn answer(
             }
         }
     }
-    log::info!("instance: another copy handed over {} files, new window {}", launch.files.len(), launch.new_window);
+    log::info!(
+        "instance: another copy handed over {} files, new window {}",
+        launch.files.len(),
+        launch.new_window
+    );
     // No receipt: the caller reports the files untaken.
     if !deliver(launch) {
         return Err(io::Error::other("the app is quitting and took no files"));
@@ -195,7 +200,10 @@ pub(super) fn hand(dir: &Path, launch: &Launch, wait: Duration) -> io::Result<()
 pub(super) fn ask(dir: &Path, request: &str) -> io::Result<String> {
     let (stream, token) = knock(dir)?;
     if admit(&stream, &token)?.is_none() {
-        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "it refused the door's token"));
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "it refused the door's token",
+        ));
     }
     ely_ipc::write_frame(&mut &stream, ASK, 0, request.as_bytes())?;
     stream.set_read_timeout(Some(ANSWERING))?;

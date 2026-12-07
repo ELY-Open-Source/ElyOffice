@@ -10,7 +10,10 @@ use std::{
 
 use windows_sys::{
     Win32::{
-        Foundation::{ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, FILETIME, INVALID_HANDLE_VALUE, WAIT_OBJECT_0},
+        Foundation::{
+            ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, FILETIME, INVALID_HANDLE_VALUE,
+            WAIT_OBJECT_0,
+        },
         System::{
             Console::SetConsoleCtrlHandler,
             Diagnostics::ToolHelp::{
@@ -19,11 +22,11 @@ use windows_sys::{
             },
             LibraryLoader::{GetModuleHandleW, GetProcAddress},
             Threading::{
-                CreateRemoteThread, GetCurrentProcess, GetProcessTimes, IsWow64Process, OpenProcess,
-                PROCESS_CREATE_THREAD, PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION,
-                PROCESS_SYNCHRONIZE,
-                PROCESS_TERMINATE, PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE,
-                TerminateProcess, WaitForSingleObject,
+                CreateRemoteThread, GetCurrentProcess, GetProcessTimes, IsWow64Process,
+                OpenProcess, PROCESS_CREATE_THREAD, PROCESS_QUERY_INFORMATION,
+                PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+                PROCESS_VM_OPERATION, PROCESS_VM_READ, PROCESS_VM_WRITE, TerminateProcess,
+                WaitForSingleObject,
             },
         },
     },
@@ -48,9 +51,11 @@ fn checked(done: BOOL) -> io::Result<()> {
 pub fn hear() -> io::Result<()> {
     static SET: OnceLock<Result<(), String>> = OnceLock::new();
     // A parent may have passed down "ignore Ctrl+C".
-    SET.get_or_init(|| checked(unsafe { SetConsoleCtrlHandler(None, 0) }).map_err(|e| e.to_string()))
-        .clone()
-        .map_err(io::Error::other)
+    SET.get_or_init(|| {
+        checked(unsafe { SetConsoleCtrlHandler(None, 0) }).map_err(|e| e.to_string())
+    })
+    .clone()
+    .map_err(io::Error::other)
 }
 
 /// Ctrl+C to Git, born at `born`, and its helpers.
@@ -87,7 +92,9 @@ fn end_after_grace(root: u32, held: Vec<OwnedHandle>) {
     let deadline = Instant::now() + GRACE;
     // A helper can outlive Git and hold its pipes.
     let ended = held.iter().all(|process| {
-        let left = deadline.saturating_duration_since(Instant::now()).as_millis();
+        let left = deadline
+            .saturating_duration_since(Instant::now())
+            .as_millis();
         let left = u32::try_from(left).unwrap_or(u32::MAX);
         let waited = unsafe { WaitForSingleObject(process.as_raw_handle(), left) };
         waited == WAIT_OBJECT_0
@@ -117,7 +124,10 @@ fn ctrl_routine() -> io::Result<Routine> {
         }
         let found = GetProcAddress(module, c"CtrlRoutine".as_ptr().cast())
             .ok_or_else(io::Error::last_os_error)?;
-        Ok(std::mem::transmute::<unsafe extern "system" fn() -> isize, Routine>(found))
+        Ok(std::mem::transmute::<
+            unsafe extern "system" fn() -> isize,
+            Routine,
+        >(found))
     }
 }
 
@@ -135,7 +145,11 @@ fn tree(root: u32, born: u64) -> io::Result<Vec<(u32, bool)>> {
     let mut all = Vec::new();
     let mut more = unsafe { Process32FirstW(snapshot.as_raw_handle(), &mut entry) };
     while more != 0 {
-        let end = entry.szExeFile.iter().position(|&unit| unit == 0).unwrap_or(260);
+        let end = entry
+            .szExeFile
+            .iter()
+            .position(|&unit| unit == 0)
+            .unwrap_or(260);
         let name = String::from_utf16_lossy(&entry.szExeFile[..end]);
         let pid = entry.th32ProcessID;
         all.push(Listed {
@@ -161,7 +175,15 @@ fn tree(root: u32, born: u64) -> io::Result<Vec<(u32, bool)>> {
 pub fn born(process: &impl AsRawHandle) -> io::Result<u64> {
     let [mut born, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
     // SAFETY: an open handle and four FILETIMEs.
-    checked(unsafe { GetProcessTimes(process.as_raw_handle(), &mut born, &mut ended, &mut kernel, &mut user) })?;
+    checked(unsafe {
+        GetProcessTimes(
+            process.as_raw_handle(),
+            &mut born,
+            &mut ended,
+            &mut kernel,
+            &mut user,
+        )
+    })?;
     Ok((u64::from(born.dwHighDateTime) << 32) | u64::from(born.dwLowDateTime))
 }
 
@@ -198,10 +220,20 @@ fn interrupt(process: &OwnedHandle, routine: Routine) -> io::Result<()> {
         checked(IsWow64Process(GetCurrentProcess(), &mut ours))?;
         checked(IsWow64Process(handle, &mut theirs))?;
         if ours != theirs {
-            return Err(io::Error::other("a Git of another architecture cannot be stopped"));
+            return Err(io::Error::other(
+                "a Git of another architecture cannot be stopped",
+            ));
         }
         // The argument is CTRL_C_EVENT, zero.
-        let thread = CreateRemoteThread(handle, std::ptr::null(), 0, Some(routine), std::ptr::null(), 0, std::ptr::null_mut());
+        let thread = CreateRemoteThread(
+            handle,
+            std::ptr::null(),
+            0,
+            Some(routine),
+            std::ptr::null(),
+            0,
+            std::ptr::null_mut(),
+        );
         if thread.is_null() {
             return Err(io::Error::last_os_error());
         }
@@ -220,7 +252,9 @@ mod tests {
     #[test]
     #[ignore = "a helper process"]
     fn deaf() {
-        let Some(marker) = std::env::var_os("ELY_DEAF") else { return };
+        let Some(marker) = std::env::var_os("ELY_DEAF") else {
+            return;
+        };
         super::checked(unsafe { super::SetConsoleCtrlHandler(None, 1) }).expect("deaf");
         std::fs::write(marker, "").expect("marks");
         // Outlives the test, which kills this process.
@@ -232,9 +266,15 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temp dir");
         let root = committed(dir.path());
         let bare = dir.path().join("bare.git");
-        sh(dir.path(), &["init", "-q", "--bare", &bare.to_string_lossy()]);
+        sh(
+            dir.path(),
+            &["init", "-q", "--bare", &bare.to_string_lossy()],
+        );
         let slash = |path: &std::path::Path| path.to_string_lossy().replace('\\', "/");
-        let (marker, exe) = (dir.path().join("deaf"), std::env::current_exe().expect("this test"));
+        let (marker, exe) = (
+            dir.path().join("deaf"),
+            std::env::current_exe().expect("this test"),
+        );
         let hook = format!(
             "#!/bin/sh\nELY_DEAF='{}' '{}' --exact running::win::tests::deaf --ignored --nocapture\n",
             slash(&marker),
@@ -249,7 +289,10 @@ mod tests {
         std::thread::spawn(move || done.send(running.follow(|_| {})));
         let start = Instant::now();
         while !marker.exists() {
-            assert!(start.elapsed() < Duration::from_secs(60), "the helper never ran");
+            assert!(
+                start.elapsed() < Duration::from_secs(60),
+                "the helper never ran"
+            );
             std::thread::sleep(Duration::from_millis(50));
         }
         stop.now().expect("asks");

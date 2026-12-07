@@ -95,7 +95,10 @@ fn close(worker: &mut Worker, early: io::Result<Loaded>) -> io::Result<()> {
             Ok(())
         }
         Err(error) => {
-            log::info!("lok: the early load had failed: {}", ely_lok::logged(&error));
+            log::info!(
+                "lok: the early load had failed: {}",
+                ely_lok::logged(&error)
+            );
             Ok(())
         }
     }
@@ -114,7 +117,10 @@ pub(super) fn author() -> String {
     match ely_platform::settings::Shared::load() {
         Ok(shared) => shared.author,
         Err(error) => {
-            log::error!("lok: settings unreadable, the login name signs: {}", ely_lok::logged(&error));
+            log::error!(
+                "lok: settings unreadable, the login name signs: {}",
+                ely_lok::logged(&error)
+            );
             ely_platform::settings::Shared::default().author
         }
     }

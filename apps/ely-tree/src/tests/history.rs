@@ -248,7 +248,10 @@ fn git_that_quits_unread_says_why() {
     let failed = git()
         .run_input(&root, &["rev-parse", "--verify", "refs/heads/none"], &input)
         .expect_err("no such branch");
-    assert!(failed.to_string().contains("git rev-parse (exit"), "{failed}");
+    assert!(
+        failed.to_string().contains("git rev-parse (exit"),
+        "{failed}"
+    );
 }
 
 #[cfg(unix)]

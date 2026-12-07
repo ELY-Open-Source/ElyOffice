@@ -53,7 +53,12 @@ impl<H: Host> Clone for Handle<H> {
 
 impl<H: Host> Handle<H> {
     /// The first window's: its engine, folder and stopper.
-    pub(crate) fn first(worker: Arc<Mutex<WorkerOf<H>>>, stop: Option<Stop>, work: PathBuf, cx: &mut App) -> Self {
+    pub(crate) fn first(
+        worker: Arc<Mutex<WorkerOf<H>>>,
+        stop: Option<Stop>,
+        work: PathBuf,
+        cx: &mut App,
+    ) -> Self {
         let shared = Shared {
             worker,
             stop,
@@ -75,7 +80,9 @@ impl<H: Host> Handle<H> {
 
     /// A later window's: what the first one started.
     pub fn joined(cx: &App) -> io::Result<Self> {
-        let slot = cx.try_global::<Slot<H>>().ok_or_else(|| io::Error::other("no window of the app holds its documents"))?;
+        let slot = cx
+            .try_global::<Slot<H>>()
+            .ok_or_else(|| io::Error::other("no window of the app holds its documents"))?;
         Ok(Handle(Rc::clone(&slot.0)))
     }
 
@@ -96,10 +103,16 @@ impl<H: Host> Handle<H> {
     }
 
     /// The host in `window`, else in the front window.
-    pub fn front(&self, window: Option<gpui::AnyWindowHandle>, cx: &App) -> Option<gpui::Entity<H>> {
+    pub fn front(
+        &self,
+        window: Option<gpui::AnyWindowHandle>,
+        cx: &App,
+    ) -> Option<gpui::Entity<H>> {
         let hosts = self.hosts();
         let front = window.or_else(|| ely_ui::tray::main(cx));
-        let shown = hosts.iter().find(|host| front.is_some() && host.read(cx).core().window == front);
+        let shown = hosts
+            .iter()
+            .find(|host| front.is_some() && host.read(cx).core().window == front);
         shown.or(hosts.last()).cloned()
     }
 
@@ -107,7 +120,11 @@ impl<H: Host> Handle<H> {
     pub fn hosts(&self) -> Vec<gpui::Entity<H>> {
         let mut shared = self.0.borrow_mut();
         shared.hosts.retain(|host| host.upgrade().is_some());
-        shared.hosts.iter().filter_map(WeakEntity::upgrade).collect()
+        shared
+            .hosts
+            .iter()
+            .filter_map(WeakEntity::upgrade)
+            .collect()
     }
 }
 

@@ -30,19 +30,28 @@ mod decimals;
 mod fonts;
 mod symbol;
 pub use bar::Bar;
-pub(crate) use colors::paint;
 use borders::Line;
 use chosen::Chosen;
+pub(crate) use colors::paint;
 use colors::{FILL, Pick, TEXT};
 
 pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Book::text(cx, key, &[]);
     Menu::new(label("menu.format")).items([
-        MenuItem::action(label("table.format.panel"), ely_ui::commands::ToggleRightPanel),
-        MenuItem::action(label("table.style_preset.menu"), crate::table_style::FormatTable),
+        MenuItem::action(
+            label("table.format.panel"),
+            ely_ui::commands::ToggleRightPanel,
+        ),
+        MenuItem::action(
+            label("table.style_preset.menu"),
+            crate::table_style::FormatTable,
+        ),
         MenuItem::separator(),
         MenuItem::action(label("table.rules.conditional"), crate::rules::Conditional),
-        MenuItem::action(label("table.rules.conditionals"), crate::rules::Conditionals),
+        MenuItem::action(
+            label("table.rules.conditionals"),
+            crate::rules::Conditionals,
+        ),
         MenuItem::separator(),
         MenuItem::action(label("table.protect.lock"), crate::protect::LockCells),
         MenuItem::action(label("table.protect.unlock"), crate::protect::UnlockCells),
@@ -145,7 +154,10 @@ impl Panel {
             return;
         }
         if let Some(chosen) = self.chosen.take() {
-            log::info!("table: number kind {} chosen; the panel left the workbook before a read", chosen.kind);
+            log::info!(
+                "table: number kind {} chosen; the panel left the workbook before a read",
+                chosen.kind
+            );
         }
         self.shown = tab.map(|(view, doc)| Shown {
             view: view.clone(),
@@ -176,7 +188,11 @@ impl Panel {
             view.cell().address.clone(),
             view.edited(),
         );
-        if self.drawn.as_ref().is_some_and(|(spot, _)| spot.0 != at.0 || spot.1 != at.1) {
+        if self
+            .drawn
+            .as_ref()
+            .is_some_and(|(spot, _)| spot.0 != at.0 || spot.1 != at.1)
+        {
             self.drawn = None;
         }
         // A revision alone moves on a widened selection.
@@ -199,7 +215,11 @@ impl Panel {
             &shown.doc,
             |worker, doc| {
                 let json = worker.values(doc, sheet::NUMBER)?;
-                Ok((sheet::number_format(&json)?, sheet::decimals(&json)?, (worker.now(doc)?, sheet::marks(&json)?)))
+                Ok((
+                    sheet::number_format(&json)?,
+                    sheet::decimals(&json)?,
+                    (worker.now(doc)?, sheet::marks(&json)?),
+                ))
             },
             move |panel: &mut Self, read, cx| {
                 panel.reading = false;
@@ -221,7 +241,10 @@ impl Panel {
                     }
                     Err(error) => {
                         if let Some(chosen) = chosen::own(&mut panel.chosen, judges) {
-                            log::warn!("table: number kind {} chosen; the read after it failed", chosen.kind);
+                            log::warn!(
+                                "table: number kind {} chosen; the read after it failed",
+                                chosen.kind
+                            );
                         }
                         panel.toast(&format!("{error}"), cx)
                     }
@@ -244,9 +267,19 @@ impl Panel {
         let view = shown.view.entity_id();
         self.choices += 1;
         if let Some(chosen) = self.chosen.take() {
-            log::info!("table: number kind {} chosen; another choice came before its read", chosen.kind);
+            log::info!(
+                "table: number kind {} chosen; another choice came before its read",
+                chosen.kind
+            );
         }
-        self.chosen = Some(Chosen { kind, at: Instant::now(), view, cell, issued: false, serial: self.choices });
+        self.chosen = Some(Chosen {
+            kind,
+            at: Instant::now(),
+            view,
+            cell,
+            issued: false,
+            serial: self.choices,
+        });
         self.read = None;
     }
 
@@ -318,7 +351,8 @@ impl Panel {
             Some(_) => SharedString::default(),
             None => Book::text(cx, key, &[]),
         };
-        let button = ely_office::panel::toggle(self, command, (icon, &label), (key, "table.format.why"), cx);
+        let button =
+            ely_office::panel::toggle(self, command, (icon, &label), (key, "table.format.why"), cx);
         div()
             .debug_selector(move || format!("{prefix} {command}"))
             .child(button)
@@ -355,7 +389,10 @@ impl Panel {
             });
         PropertyGroup::new(label("table.format.number"))
             .row(label("table.format.kind"), kinds)
-            .row(label("table.format.decimals"), self.decimals_row("table-panel", cx))
+            .row(
+                label("table.format.decimals"),
+                self.decimals_row("table-panel", cx),
+            )
             .row(
                 label("table.format.code"),
                 Input::new(&self.code).size(ControlSize::Sm),
@@ -366,15 +403,57 @@ impl Panel {
         let label = |key: &str| Book::text(cx, key, &[]);
         let p = "table-panel";
         let across = row([
-            self.toggle(p, "align.left", Some(IconName::AlignLeft), "table.format.left", cx),
-            self.toggle(p, "align.center", Some(IconName::AlignCenter), "table.format.center", cx),
-            self.toggle(p, "align.right", Some(IconName::AlignRight), "table.format.right", cx),
-            self.toggle(p, "align.justify", Some(IconName::AlignJustify), "table.format.justify", cx),
+            self.toggle(
+                p,
+                "align.left",
+                Some(IconName::AlignLeft),
+                "table.format.left",
+                cx,
+            ),
+            self.toggle(
+                p,
+                "align.center",
+                Some(IconName::AlignCenter),
+                "table.format.center",
+                cx,
+            ),
+            self.toggle(
+                p,
+                "align.right",
+                Some(IconName::AlignRight),
+                "table.format.right",
+                cx,
+            ),
+            self.toggle(
+                p,
+                "align.justify",
+                Some(IconName::AlignJustify),
+                "table.format.justify",
+                cx,
+            ),
         ]);
         let down = row([
-            self.toggle(p, "align.top", Some(IconName::AlignStartHorizontal), "table.format.top", cx),
-            self.toggle(p, "align.middle", Some(IconName::AlignCenterHorizontal), "table.format.middle", cx),
-            self.toggle(p, "align.bottom", Some(IconName::AlignEndHorizontal), "table.format.bottom", cx),
+            self.toggle(
+                p,
+                "align.top",
+                Some(IconName::AlignStartHorizontal),
+                "table.format.top",
+                cx,
+            ),
+            self.toggle(
+                p,
+                "align.middle",
+                Some(IconName::AlignCenterHorizontal),
+                "table.format.middle",
+                cx,
+            ),
+            self.toggle(
+                p,
+                "align.bottom",
+                Some(IconName::AlignEndHorizontal),
+                "table.format.bottom",
+                cx,
+            ),
         ]);
         PropertyGroup::new(label("table.format.alignment"))
             .row(label("table.format.across"), across)
@@ -391,13 +470,22 @@ impl Panel {
         let mut group = PropertyGroup::new(label("table.format.cell"))
             .row(label("table.format.font"), font)
             .row(label("table.format.size"), size)
-            .row(label("table.format.style"), self.style_row("table-panel", cx));
+            .row(
+                label("table.format.style"),
+                self.style_row("table-panel", cx),
+            );
         for (name, control) in self.border_rows(cx) {
             group = group.row(name, control);
         }
         group
-            .row(label("table.format.fill"), self.colors("table-panel", &FILL, cx))
-            .row(label("table.format.text_color"), self.colors("table-panel", &TEXT, cx))
+            .row(
+                label("table.format.fill"),
+                self.colors("table-panel", &FILL, cx),
+            )
+            .row(
+                label("table.format.text_color"),
+                self.colors("table-panel", &TEXT, cx),
+            )
     }
 
     /// A cell color as a swatch; it opens the palette.
@@ -410,7 +498,10 @@ impl Panel {
         let none = Book::text(cx, pick.none, &[]);
         let (shown, tip) = match paint {
             Paint::Color(color) => (Hsla::from(rgb(color)), format!("#{color:06X}").into()),
-            Paint::Mixed => (gpui::transparent_black(), Book::text(cx, "office.props.mixed", &[])),
+            Paint::Mixed => (
+                gpui::transparent_black(),
+                Book::text(cx, "office.props.mixed", &[]),
+            ),
             Paint::None => (gpui::transparent_black(), none.clone()),
         };
         let label = (paint == Paint::Mixed).then(|| ely_office::panel::muted(tip.clone(), cx));
@@ -418,36 +509,47 @@ impl Panel {
         let popover = Popover::with_opener(
             SharedString::from(format!("{prefix}-{}-popover", pick.id)),
             move |toggle| {
-                ColorSwatch::new(SharedString::from(format!("{prefix}-{}-swatch", pick.id)), shown)
-                    .tooltip(tip)
-                    .on_click(move |window, cx| toggle(window, cx))
+                ColorSwatch::new(
+                    SharedString::from(format!("{prefix}-{}-swatch", pick.id)),
+                    shown,
+                )
+                .tooltip(tip)
+                .on_click(move |window, cx| toggle(window, cx))
             },
             move |close, _, _| {
-                let swatches = pick.colors.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
+                let swatches = pick
+                    .colors
+                    .map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
                 let picked = book.clone();
-                let mut palette = ColorPalette::new(SharedString::from(format!("{prefix}-{}", pick.id)), swatches.clone())
-                    .columns(5)
-                    .on_change({
-                        let close = close.clone();
-                        move |color, window, cx| {
-                            let at = swatches
-                                .iter()
-                                .position(|(_, swatch)| *swatch == color)
-                                .expect("the palette hands back its own colors");
-                            close(window, cx);
-                            run(&picked, pick.command, &[&pick.colors[at].to_string()], cx);
-                        }
-                    });
+                let mut palette = ColorPalette::new(
+                    SharedString::from(format!("{prefix}-{}", pick.id)),
+                    swatches.clone(),
+                )
+                .columns(5)
+                .on_change({
+                    let close = close.clone();
+                    move |color, window, cx| {
+                        let at = swatches
+                            .iter()
+                            .position(|(_, swatch)| *swatch == color)
+                            .expect("the palette hands back its own colors");
+                        close(window, cx);
+                        run(&picked, pick.command, &[&pick.colors[at].to_string()], cx);
+                    }
+                });
                 if let Some(color) = current.filter(|color| pick.colors.contains(color)) {
                     palette = palette.selected(rgb(color));
                 }
                 let book = book.clone();
-                let clear = Button::new(SharedString::from(format!("{prefix}-{}-none", pick.id)), none.clone())
-                    .size(ControlSize::Sm)
-                    .on_click(move |_, window, cx| {
-                        close(window, cx);
-                        run(&book, pick.command, &["-1"], cx);
-                    });
+                let clear = Button::new(
+                    SharedString::from(format!("{prefix}-{}-none", pick.id)),
+                    none.clone(),
+                )
+                .size(ControlSize::Sm)
+                .on_click(move |_, window, cx| {
+                    close(window, cx);
+                    run(&book, pick.command, &["-1"], cx);
+                });
                 div()
                     .flex()
                     .flex_col()
@@ -486,7 +588,8 @@ impl Render for Panel {
             .group(self.align_group(cx))
             .group(self.cell_group(window, cx));
         div().size_full().child(
-            ScrollArea::new("table-format-scroll").vertical()
+            ScrollArea::new("table-format-scroll")
+                .vertical()
                 .size_full()
                 .child(grid),
         )

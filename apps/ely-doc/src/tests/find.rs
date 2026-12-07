@@ -7,7 +7,11 @@ mod found;
 
 use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window, written};
 
-pub(crate) fn finder<R>(cx: &TestAppContext, docs: &Entity<Docs>, read: impl Fn(&Finder) -> R) -> R {
+pub(crate) fn finder<R>(
+    cx: &TestAppContext,
+    docs: &Entity<Docs>,
+    read: impl Fn(&Finder) -> R,
+) -> R {
     cx.update(|app| {
         read(
             docs.read(app)
@@ -77,11 +81,24 @@ fn find_counts_steps_replaces_and_counts_words() {
     settle(&cx, |app| total(app, &docs) == Some(1));
     cx.update(|app| docs.update(app, |docs, cx| docs.replace(true, cx)));
     settle(&cx, |app| total(app, &docs) == Some(0));
-    let one = cx.update(|app| ely_ui::i18n::counted(app, "office.find.replaced", 1, &[("n", "1")]).to_string());
-    settle(&cx, |app| root.read(app).toasts(app).iter().any(|(text, _)| *text == one));
+    let one = cx.update(|app| {
+        ely_ui::i18n::counted(app, "office.find.replaced", 1, &[("n", "1")]).to_string()
+    });
+    settle(&cx, |app| {
+        root.read(app)
+            .toasts(app)
+            .iter()
+            .any(|(text, _)| *text == one)
+    });
     cx.update(|app| docs.update(app, |docs, cx| docs.replace(true, cx)));
-    let none = cx.update(|app| ely_ui::i18n::text(app, "office.find.replaced_none", &[]).to_string());
-    settle(&cx, |app| root.read(app).toasts(app).iter().any(|(text, _)| *text == none));
+    let none =
+        cx.update(|app| ely_ui::i18n::text(app, "office.find.replaced_none", &[]).to_string());
+    settle(&cx, |app| {
+        root.read(app)
+            .toasts(app)
+            .iter()
+            .any(|(text, _)| *text == none)
+    });
     settled(&cx, &docs);
     let path = dir.path().join("found.odt");
     with_window(&mut cx, &docs, |docs, window, cx| {
@@ -197,19 +214,37 @@ fn a_search_leaves_a_saved_document_saved() {
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cat dog cat</text:p></office:text></office:body></office:document>"#;
     let path = dir.path().join("saved.fodt");
     std::fs::write(&path, body).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
     settled(&cx, &docs);
     let state = |app: &gpui::App| docs.read(app).active_tab().expect("a tab").state_key(app);
-    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "the file opens saved");
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_find(&FindReplace, window, cx));
+    assert_eq!(
+        cx.update(|app| state(app)),
+        "office.state.saved",
+        "the file opens saved"
+    );
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_find(&FindReplace, window, cx)
+    });
     let query = finder(&cx, &docs, |finder| finder.query.clone());
     cx.update(|app| query.update(app, |query, cx| query.set_text("cat", cx)));
     settle(&cx, |app| total(app, &docs) == Some(2));
     cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
-    settle(&cx, |app| docs.read(app).core.finder.as_ref().is_some_and(|finder| finder.current == Some(0)));
+    settle(&cx, |app| {
+        docs.read(app)
+            .core
+            .finder
+            .as_ref()
+            .is_some_and(|finder| finder.current == Some(0))
+    });
     settled(&cx, &docs);
-    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "finding marked the file as edited");
+    assert_eq!(
+        cx.update(|app| state(app)),
+        "office.state.saved",
+        "finding marked the file as edited"
+    );
 }
 
 #[test]
@@ -227,24 +262,45 @@ fn replacing_one_far_down_keeps_the_view_there() {
     );
     let path = dir.path().join("far.fodt");
     std::fs::write(&path, body).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
     settled(&cx, &docs);
-    with_window(&mut cx, &docs, |docs, window, cx| docs.on_find(&FindReplace, window, cx));
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_find(&FindReplace, window, cx)
+    });
     let query = finder(&cx, &docs, |finder| finder.query.clone());
     cx.update(|app| query.update(app, |query, cx| query.set_text("cat", cx)));
     settle(&cx, |app| total(app, &docs) == Some(3));
     for at in [0, 1] {
         cx.update(|app| docs.update(app, |docs, cx| docs.step(true, cx)));
-        settle(&cx, |app| docs.read(app).core.finder.as_ref().is_some_and(|finder| finder.current == Some(at)));
+        settle(&cx, |app| {
+            docs.read(app)
+                .core
+                .finder
+                .as_ref()
+                .is_some_and(|finder| finder.current == Some(at))
+        });
     }
-    let scroll = |app: &gpui::App| docs.read(app).active_tab().expect("a tab").view.read(app).scroll().1;
+    let scroll = |app: &gpui::App| {
+        docs.read(app)
+            .active_tab()
+            .expect("a tab")
+            .view
+            .read(app)
+            .scroll()
+            .1
+    };
     let there = cx.update(|app| scroll(app));
     assert!(there > 20_000, "the second match is far down: {there}");
     with_window(&mut cx, &docs, |docs, window, cx| {
-        docs.core.finder.as_mut().expect("open").replace = Some(cx.new(|cx| TextInput::new(window, cx)));
+        docs.core.finder.as_mut().expect("open").replace =
+            Some(cx.new(|cx| TextInput::new(window, cx)));
     });
-    let with = finder(&cx, &docs, |finder| finder.replace.clone().expect("a field"));
+    let with = finder(&cx, &docs, |finder| {
+        finder.replace.clone().expect("a field")
+    });
     cx.update(|app| with.update(app, |with, cx| with.set_text("dog", cx)));
     cx.update(|app| docs.update(app, |docs, cx| docs.replace(false, cx)));
     settle(&cx, |app| total(app, &docs) == Some(2));
@@ -266,27 +322,67 @@ fn a_refused_write_leaves_a_saved_document_saved() {
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cat dog cat</text:p></office:text></office:body></office:document>"#;
     let path = dir.path().join("saved.fodt");
     std::fs::write(&path, body).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
     settled(&cx, &docs);
     let state = |app: &gpui::App| docs.read(app).active_tab().expect("a tab").state_key(app);
-    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "the file opens saved");
+    assert_eq!(
+        cx.update(|app| state(app)),
+        "office.state.saved",
+        "the file opens saved"
+    );
     let id = cx.update(|app| docs.read(app).core.tabs[0].id);
     // A selection moves the revision past the last modified report.
     let view = cx.update(|app| docs.read(app).core.tabs[0].view.clone());
-    cx.update(|app| view.update(app, |view, _| view.run("edit.select_all", &[]).expect("queued")));
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            view.run("edit.select_all", &[]).expect("queued")
+        })
+    });
     settled(&cx, &docs);
     let answers = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let (replaced, checked) = (answers.clone(), answers.clone());
     // A replace with no match: the kernel refuses it.
-    let replace = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| worker.run(doc, "text.replace", &["bird", "false", "3", "0", "0", "1", "fish", "true"]);
-    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, replace, std::io::Result::is_ok, move |_, done, _, _| replaced.lock().expect("the list").push(done.is_err()), cx));
+    let replace = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
+        worker.run(
+            doc,
+            "text.replace",
+            &["bird", "false", "3", "0", "0", "1", "fish", "true"],
+        )
+    };
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.write_in(
+            id,
+            replace,
+            std::io::Result::is_ok,
+            move |_, done, _, _| replaced.lock().expect("the list").push(done.is_err()),
+            cx,
+        )
+    });
     // A write whose own check finds nothing to do.
-    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, |_, _| Ok(false), ely_office::wrote_if, move |_, done, _, _| checked.lock().expect("the list").push(done.is_err()), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.write_in(
+            id,
+            |_, _| Ok(false),
+            ely_office::wrote_if,
+            move |_, done, _, _| checked.lock().expect("the list").push(done.is_err()),
+            cx,
+        )
+    });
     settle(&cx, |_| answers.lock().expect("the list").len() == 2);
     settled(&cx, &docs);
-    assert_eq!(*answers.lock().expect("the list"), [true, false], "the replace failed, the check answered");
-    assert_eq!(cx.update(|app| state(app)), "office.state.saved", "neither marked the file as edited");
+    assert_eq!(
+        *answers.lock().expect("the list"),
+        [true, false],
+        "the replace failed, the check answered"
+    );
+    assert_eq!(
+        cx.update(|app| state(app)),
+        "office.state.saved",
+        "neither marked the file as edited"
+    );
 }
 
 #[test]
@@ -301,21 +397,48 @@ fn a_write_that_fails_after_a_change_counts_as_an_edit() {
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cat dog cat</text:p></office:text></office:body></office:document>"#;
     let path = dir.path().join("saved.fodt");
     std::fs::write(&path, body).expect("the file writes");
-    with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(path.clone(), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.open_file(path.clone(), cx)
+    });
     settle(&cx, |app| docs.read(app).core.tabs.len() == 1);
     settled(&cx, &docs);
-    let (id, view) = cx.update(|app| (docs.read(app).core.tabs[0].id, docs.read(app).core.tabs[0].view.clone()));
+    let (id, view) = cx.update(|app| {
+        (
+            docs.read(app).core.tabs[0].id,
+            docs.read(app).core.tabs[0].view.clone(),
+        )
+    });
     let before = cx.update(|app| view.read(app).edited());
     // The replace lands, then a later step fails.
     let write = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<()> {
-        worker.run(doc, "text.replace", &["cat", "false", "3", "0", "0", "1", "cow", "true"])?;
+        worker.run(
+            doc,
+            "text.replace",
+            &["cat", "false", "3", "0", "0", "1", "cow", "true"],
+        )?;
         Err(std::io::Error::other("a later step failed"))
     };
     let failed = std::sync::Arc::new(std::sync::Mutex::new(None));
     let seen = failed.clone();
-    with_window(&mut cx, &docs, |docs, _, cx| docs.write_in(id, write, ely_office::wrote, move |_, done, _, _| *seen.lock().expect("the slot") = Some(done.is_err()), cx));
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        docs.write_in(
+            id,
+            write,
+            ely_office::wrote,
+            move |_, done, _, _| *seen.lock().expect("the slot") = Some(done.is_err()),
+            cx,
+        )
+    });
     settle(&cx, |_| failed.lock().expect("the slot").is_some());
     settled(&cx, &docs);
-    assert_eq!(*failed.lock().expect("the slot"), Some(true), "the app hears the failure");
-    assert_eq!(cx.update(|app| view.read(app).edited()), before + 1, "the change before it counts");
+    assert_eq!(
+        *failed.lock().expect("the slot"),
+        Some(true),
+        "the app hears the failure"
+    );
+    assert_eq!(
+        cx.update(|app| view.read(app).edited()),
+        before + 1,
+        "the change before it counts"
+    );
 }

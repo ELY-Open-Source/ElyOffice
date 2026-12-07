@@ -37,7 +37,8 @@ mod tests {
         let (taken, took) = mpsc::channel();
         let taker = turns.clone();
         std::thread::spawn(move || taken.send(taker.take()).expect("sends"));
-        took.recv_timeout(Duration::from_secs(2)).expect("taking a turn waited on a write")
+        took.recv_timeout(Duration::from_secs(2))
+            .expect("taking a turn waited on a write")
     }
 
     #[test]
@@ -87,14 +88,22 @@ mod tests {
         let late = take_within(&turns);
         let lands = {
             let (turns, order) = (turns.clone(), order.clone());
-            std::thread::spawn(move || turns.write(late, || order.lock().expect("order").push("late")))
+            std::thread::spawn(move || {
+                turns.write(late, || order.lock().expect("order").push("late"))
+            })
         };
         // Time for a late write that skipped its turn.
         std::thread::sleep(Duration::from_millis(200));
-        assert!(order.lock().expect("order").is_empty(), "the late write waits");
+        assert!(
+            order.lock().expect("order").is_empty(),
+            "the late write waits"
+        );
         release.0.send(()).expect("releases");
         writer.join().expect("the early ends");
-        lands.join().expect("the late ends").expect("the newest lands");
+        lands
+            .join()
+            .expect("the late ends")
+            .expect("the newest lands");
         assert_eq!(*order.lock().expect("order"), ["early", "late"]);
     }
 }

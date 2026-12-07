@@ -1,12 +1,27 @@
 //! Spanish office messages.
 
 pub(super) const ES: &[(&str, &str)] = &[
-    ("office.move.busy", "Esta pestaña aún termina el último paso. Inténtelo de nuevo en un momento."),
+    (
+        "office.move.busy",
+        "Esta pestaña aún termina el último paso. Inténtelo de nuevo en un momento.",
+    ),
     ("office.tab.new_window", "Abrir en una ventana nueva"),
-    ("office.move.loading", "Esta pestaña aún se está cargando. Muévala cuando se abra."),
-    ("office.move.saving", "Esta pestaña se está guardando. Muévala cuando termine."),
-    ("office.move.dialog", "Esta pestaña espera una respuesta. Responda y luego muévala."),
-    ("office.move.failed", "No se abrió una ventana nueva; la pestaña se queda aquí: {error}"),
+    (
+        "office.move.loading",
+        "Esta pestaña aún se está cargando. Muévala cuando se abra.",
+    ),
+    (
+        "office.move.saving",
+        "Esta pestaña se está guardando. Muévala cuando termine.",
+    ),
+    (
+        "office.move.dialog",
+        "Esta pestaña espera una respuesta. Responda y luego muévala.",
+    ),
+    (
+        "office.move.failed",
+        "No se abrió una ventana nueva; la pestaña se queda aquí: {error}",
+    ),
     ("office.cancel", "Cancelar"),
     ("office.conflict.copy", "Guardar una copia…"),
     ("office.conflict.detail", "Elija qué versión conservar."),
@@ -27,7 +42,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("office.print.failed", "Error al imprimir: {error}"),
     ("office.print.preview", "Vista previa de impresión"),
-    ("office.error.dialog", "El motor abrió un cuadro de diálogo que Ely cerró: {title}"),
+    (
+        "office.error.dialog",
+        "El motor abrió un cuadro de diálogo que Ely cerró: {title}",
+    ),
     (
         "office.error.dialog_said",
         "El motor abrió un cuadro de diálogo que Ely cerró: {title}. Decía: {body}",
@@ -68,11 +86,17 @@ pub(super) const ES: &[(&str, &str)] = &[
         "office.stopped",
         "El motor de documentos se detuvo ({why}). Último punto de recuperación: {at}.",
     ),
-    ("office.stopped.held", "un documento cerrado lo mantenía ocupado"),
+    (
+        "office.stopped.held",
+        "un documento cerrado lo mantenía ocupado",
+    ),
     ("office.stopped.never", "ninguno todavía"),
     ("office.stopped.reopen", "Volver a abrir documentos"),
     ("office.stopped.title", "El motor de documentos se detuvo"),
-    ("office.risk.title", "Guardar sobre {name} puede perder contenido"),
+    (
+        "office.risk.title",
+        "Guardar sobre {name} puede perder contenido",
+    ),
     ("office.risk.copy", "Guardar una copia…"),
     ("office.risk.show", "Qué puede perderse al guardar…"),
     ("office.risk.none", "Guardar sobre {name} no pierde nada."),
@@ -106,12 +130,30 @@ pub(super) const ES: &[(&str, &str)] = &[
         "Error en el selector de archivos: {error}",
     ),
     ("office.error.save", "No se pudo guardar {name}: {error}"),
-    ("office.save.folder", "no se puede escribir en la carpeta {folder}; usa «Guardar como…» para guardarlo en otro sitio"),
-    ("office.save.root", "no se puede escribir en la carpeta raíz de la unidad; usa «Guardar como…» para guardarlo en otro sitio"),
-    ("office.save.denied", "no se puede escribir en el archivo (puede ser de solo lectura o estar abierto en otro programa); usa «Guardar como…» para guardarlo en otro sitio"),
-    ("office.save.full", "el disco está lleno; libera espacio o usa «Guardar como…» para guardarlo en otro sitio"),
-    ("office.save.other", "el sistema rechazó la escritura; usa «Guardar como…» para guardarlo en otro sitio"),
-    ("office.save.engine", "el motor de documentos no pudo escribirlo; usa «Guardar como…» para guardarlo en otro sitio"),
+    (
+        "office.save.folder",
+        "no se puede escribir en la carpeta {folder}; usa «Guardar como…» para guardarlo en otro sitio",
+    ),
+    (
+        "office.save.root",
+        "no se puede escribir en la carpeta raíz de la unidad; usa «Guardar como…» para guardarlo en otro sitio",
+    ),
+    (
+        "office.save.denied",
+        "no se puede escribir en el archivo (puede ser de solo lectura o estar abierto en otro programa); usa «Guardar como…» para guardarlo en otro sitio",
+    ),
+    (
+        "office.save.full",
+        "el disco está lleno; libera espacio o usa «Guardar como…» para guardarlo en otro sitio",
+    ),
+    (
+        "office.save.other",
+        "el sistema rechazó la escritura; usa «Guardar como…» para guardarlo en otro sitio",
+    ),
+    (
+        "office.save.engine",
+        "el motor de documentos no pudo escribirlo; usa «Guardar como…» para guardarlo en otro sitio",
+    ),
     (
         "office.gone",
         "{name} se movió o eliminó; elija dónde guardarlo",
@@ -146,16 +188,37 @@ pub(super) const ES: &[(&str, &str)] = &[
         "office.sections",
         "{name} contiene secciones de diapositivas que Ely no puede conservar. Guardar como crea una copia {formats} sin ellas; el original conserva sus secciones.",
     ),
-    ("office.links.saved", "{name} está vinculado a otros archivos. Muestra lo que contenían cuando se guardó {name}."),
-    ("office.links.missing", "{name} está vinculado a otros archivos. Muestra lo que contenían cuando se guardó {name}. No se encontró: {sources}"),
-    ("office.links.failed", "Algunos vínculos de {name} no se actualizaron: {sources}"),
-    ("office.links.changed", "Un archivo vinculado cambió después de la última actualización: {sources}"),
+    (
+        "office.links.saved",
+        "{name} está vinculado a otros archivos. Muestra lo que contenían cuando se guardó {name}.",
+    ),
+    (
+        "office.links.missing",
+        "{name} está vinculado a otros archivos. Muestra lo que contenían cuando se guardó {name}. No se encontró: {sources}",
+    ),
+    (
+        "office.links.failed",
+        "Algunos vínculos de {name} no se actualizaron: {sources}",
+    ),
+    (
+        "office.links.changed",
+        "Un archivo vinculado cambió después de la última actualización: {sources}",
+    ),
     ("office.links.update", "Actualizar vínculos"),
     ("office.state.unlinked", "Vínculos no conservados"),
-    ("office.unlinked", "{name} vincula objetos que Ely solo puede conservar como imágenes. Guardar como crea una copia {formats} con imágenes en su lugar; el original conserva sus vínculos."),
+    (
+        "office.unlinked",
+        "{name} vincula objetos que Ely solo puede conservar como imágenes. Guardar como crea una copia {formats} con imágenes en su lugar; el original conserva sus vínculos.",
+    ),
     ("office.state.unkept", "Sección vinculada no conservada"),
-    ("office.unkept", "{name} tiene una sección vinculada en el borde de una celda de tabla, que un archivo de Word solo puede conservar como texto. Guardar como crea una copia {formats}; el original conserva su vínculo."),
-    ("office.links.unwatched", "Ely no puede vigilar los archivos vinculados a {name}, así que no avisará cuando cambien: {why}"),
+    (
+        "office.unkept",
+        "{name} tiene una sección vinculada en el borde de una celda de tabla, que un archivo de Word solo puede conservar como texto. Guardar como crea una copia {formats}; el original conserva su vínculo.",
+    ),
+    (
+        "office.links.unwatched",
+        "Ely no puede vigilar los archivos vinculados a {name}, así que no avisará cuando cambien: {why}",
+    ),
     (
         "office.repaired",
         "{name} está dañado. Ely abrió una copia reparada; Guardar como la escribe en un archivo nuevo y conserva el original dañado.",
@@ -203,8 +266,14 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("office.zoom.out", "Alejar"),
     ("office.zoom.actual", "Tamaño real"),
     ("office.zoom.fit", "Ajustar diapositiva"),
-    ("office.error.utf32", "el paquete contiene XML en UTF-32, que no se lee"),
-    ("office.error.zip_method", "{name} dentro del paquete usa el método zip {method}, que no se lee"),
+    (
+        "office.error.utf32",
+        "el paquete contiene XML en UTF-32, que no se lee",
+    ),
+    (
+        "office.error.zip_method",
+        "{name} dentro del paquete usa el método zip {method}, que no se lee",
+    ),
     ("office.start.home", "Inicio"),
     ("office.start.new", "Nuevo"),
     ("office.start.open", "Abrir…"),
@@ -215,5 +284,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("office.start.recent.remove", "Quitar de recientes"),
     ("office.start.more_templates", "Más plantillas…"),
     ("office.error.recent", "Archivos recientes: {error}"),
-    ("office.error.recent_gone", "No se pudo abrir {name} y se quitó de recientes: {error}"),
+    (
+        "office.error.recent_gone",
+        "No se pudo abrir {name} y se quitó de recientes: {error}",
+    ),
 ];

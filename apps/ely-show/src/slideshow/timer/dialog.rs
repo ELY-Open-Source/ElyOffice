@@ -13,8 +13,8 @@ use ely_gpui_component::{
 use ely_lok::show;
 use ely_office::prelude::*;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, IntoElement as _, ParentElement as _, Styled as _,
-    Window, div,
+    AnyElement, App, AppContext as _, Context, Entity, IntoElement as _, ParentElement as _,
+    Styled as _, Window, div,
 };
 
 use super::{Alarm, ENDINGS, SOUNDS, Sound, Spot, Timer, length};
@@ -70,14 +70,25 @@ impl Deck {
         let asked = self.ask_dialog();
         self.read_for_dialog(
             (tab, asked),
-            |worker, doc| Ok((show::design(&worker.values(doc, show::DESIGN)?)?.master_view, (doc.sheets(worker)?.current, doc.slide_ids(worker)?))),
+            |worker, doc| {
+                Ok((
+                    show::design(&worker.values(doc, show::DESIGN)?)?.master_view,
+                    (doc.sheets(worker)?.current, doc.slide_ids(worker)?),
+                ))
+            },
             move |deck, (read, seen), window, cx| deck.offer_timer((tab, read), seen, window, cx),
             cx,
         );
     }
 
     /// Opens the dialog for the slide the kernel shows.
-    fn offer_timer(&mut self, (tab, read): (u64, ely_lok::Doc), (masters, (current, ids)): (bool, (usize, Vec<u64>)), window: &mut Window, cx: &mut Context<Self>) {
+    fn offer_timer(
+        &mut self,
+        (tab, read): (u64, ely_lok::Doc),
+        (masters, (current, ids)): (bool, (usize, Vec<u64>)),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(extra) = self.tab(tab).map(|tab| &tab.extra) else {
             return;
         };
@@ -87,7 +98,10 @@ impl Deck {
             return self.toast(text, Severity::Warning, cx);
         };
         let held = extra.timers.get(&slide).copied();
-        let typed = held.map_or_else(|| OFFERED.to_string(), |timer| clock(timer.length.as_secs()));
+        let typed = held.map_or_else(
+            || OFFERED.to_string(),
+            |timer| clock(timer.length.as_secs()),
+        );
         let (slides, slide) = (ids, (slide, current + 1));
         let label = Deck::text(cx, "show.timer.length", &[]);
         let field = cx.new(|cx| TextInput::new(window, cx).label(label));
@@ -95,7 +109,17 @@ impl Deck {
         let spot = held.map_or_else(Spot::default, |timer| timer.spot);
         let at = held.and_then(|timer| timer.at);
         let alarm = held.map_or_else(Alarm::default, |timer| timer.alarm);
-        let setting = Setting { tab, read, slide, slides, length: field, spot, at, alarm, held: held.is_some() };
+        let setting = Setting {
+            tab,
+            read,
+            slide,
+            slides,
+            length: field,
+            spot,
+            at,
+            alarm,
+            held: held.is_some(),
+        };
         // Refused while another dialog is open; it says so.
         let _ = self.open_dialog(Dialog::Timer(setting), cx);
     }
@@ -104,7 +128,11 @@ impl Deck {
         let Some(Dialog::Timer(setting)) = self.dialog.as_ref() else {
             return;
         };
-        let (tab, read, place) = (setting.tab, setting.read.clone(), (setting.spot, setting.at, setting.alarm));
+        let (tab, read, place) = (
+            setting.tab,
+            setting.read.clone(),
+            (setting.spot, setting.at, setting.alarm),
+        );
         let names = match asked {
             Asked::All => setting.slides.clone(),
             Asked::This | Asked::Remove => vec![setting.slide.0],
@@ -120,11 +148,22 @@ impl Deck {
         cx.notify();
         let length = length.filter(|_| !matches!(asked, Asked::Remove));
         // The dialog read these slides; edits since refuse.
-        self.if_unchanged((tab, read), move |deck, cx| deck.set_timer(tab, names, length, place, cx), cx);
+        self.if_unchanged(
+            (tab, read),
+            move |deck, cx| deck.set_timer(tab, names, length, place, cx),
+            cx,
+        );
     }
 
     /// Gives slides `names` (kernel ids) one countdown, one clock.
-    pub fn set_timer(&mut self, tab: u64, names: Vec<u64>, length: Option<std::time::Duration>, (spot, at, alarm): (Spot, Option<(f32, f32)>, Alarm), cx: &mut Context<Self>) {
+    pub fn set_timer(
+        &mut self,
+        tab: u64,
+        names: Vec<u64>,
+        length: Option<std::time::Duration>,
+        (spot, at, alarm): (Spot, Option<(f32, f32)>, Alarm),
+        cx: &mut Context<Self>,
+    ) {
         let clocks = self.clocks(tab, cx);
         let id = clocks.update(cx, |clocks, _| clocks.fresh());
         let Some(extra) = self.tab_mut(tab).map(|tab| &mut tab.extra) else {
@@ -134,7 +173,17 @@ impl Deck {
             // Editing a countdown leaves the focus where it was.
             let ahead = extra.timers.get(&name).is_some_and(|timer| timer.ahead);
             match length {
-                Some(length) => extra.timers.insert(name, Timer { id, length, spot, at, ahead, alarm }),
+                Some(length) => extra.timers.insert(
+                    name,
+                    Timer {
+                        id,
+                        length,
+                        spot,
+                        at,
+                        ahead,
+                        alarm,
+                    },
+                ),
                 None => extra.timers.remove(&name),
             };
         }
@@ -146,7 +195,9 @@ impl Deck {
 
     /// Moves a slide's countdown; its clock runs on.
     pub fn drag_timer(&mut self, tab: u64, slide: u64, at: (f32, f32), cx: &mut Context<Self>) {
-        let timer = self.tab_mut(tab).and_then(|tab| tab.extra.timers.get_mut(&slide));
+        let timer = self
+            .tab_mut(tab)
+            .and_then(|tab| tab.extra.timers.get_mut(&slide));
         if let Some(timer) = timer.filter(|timer| timer.at != Some(at)) {
             timer.at = Some(at);
             self.mark_unsaved(tab, cx);
@@ -155,7 +206,10 @@ impl Deck {
 
     /// Swaps which of a slide's two has the focus.
     pub fn swap_focus(&mut self, tab: u64, slide: u64, cx: &mut Context<Self>) {
-        if let Some(timer) = self.tab_mut(tab).and_then(|tab| tab.extra.timers.get_mut(&slide)) {
+        if let Some(timer) = self
+            .tab_mut(tab)
+            .and_then(|tab| tab.extra.timers.get_mut(&slide))
+        {
             timer.ahead = !timer.ahead;
             self.mark_unsaved(tab, cx);
             cx.notify();
@@ -165,8 +219,14 @@ impl Deck {
     pub fn timer_dialog(&self, setting: &Setting, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         let label = |key: &str| Deck::text(cx, key, &[]);
-        let mut choices: Vec<Choice> = SPOTS.iter().map(|(_, id, key)| Choice::new(*id, label(key))).collect();
-        let mut picked = SPOTS.iter().find(|(spot, ..)| *spot == setting.spot).map_or(SPOTS[0].1, |found| found.1);
+        let mut choices: Vec<Choice> = SPOTS
+            .iter()
+            .map(|(_, id, key)| Choice::new(*id, label(key)))
+            .collect();
+        let mut picked = SPOTS
+            .iter()
+            .find(|(spot, ..)| *spot == setting.spot)
+            .map_or(SPOTS[0].1, |found| found.1);
         if setting.at.is_some() {
             choices.push(Choice::new(DRAGGED, label("show.timer.dragged")));
             picked = DRAGGED;
@@ -183,8 +243,14 @@ impl Deck {
                     }
                 })
             });
-        let endings: Vec<_> = ENDINGS.iter().map(|(_, id, key)| Choice::new(*id, label(key))).collect();
-        let picked = ENDINGS.iter().find(|(ending, ..)| *ending == setting.alarm.ending).map_or("", |found| found.1);
+        let endings: Vec<_> = ENDINGS
+            .iter()
+            .map(|(_, id, key)| Choice::new(*id, label(key)))
+            .collect();
+        let picked = ENDINGS
+            .iter()
+            .find(|(ending, ..)| *ending == setting.alarm.ending)
+            .map_or("", |found| found.1);
         let pick = this.clone();
         let effect = Select::new("show-timer-effect", endings)
             .label(label("show.timer.effect"))
@@ -197,8 +263,14 @@ impl Deck {
                     }
                 })
             });
-        let sounds: Vec<_> = SOUNDS.iter().map(|(_, id, key)| Choice::new(*id, label(key))).collect();
-        let picked = SOUNDS.iter().find(|(sound, ..)| *sound == setting.alarm.sound).map_or("", |found| found.1);
+        let sounds: Vec<_> = SOUNDS
+            .iter()
+            .map(|(_, id, key)| Choice::new(*id, label(key)))
+            .collect();
+        let picked = SOUNDS
+            .iter()
+            .find(|(sound, ..)| *sound == setting.alarm.sound)
+            .map_or("", |found| found.1);
         let pick = this.clone();
         let sound = Select::new("show-timer-sound", sounds)
             .label(label("show.timer.sound"))
@@ -216,7 +288,10 @@ impl Deck {
             .size(ControlSize::Sm)
             .disabled(chosen == Sound::None)
             .on_click(move |_, _, cx| {
-                trial.update(cx, |deck, cx| deck.clocks(tab, cx).update(cx, |clocks, cx| clocks.listen(chosen, cx)))
+                trial.update(cx, |deck, cx| {
+                    deck.clocks(tab, cx)
+                        .update(cx, |clocks, cx| clocks.listen(chosen, cx))
+                })
             });
         let closing = this.clone();
         let dismiss = move |_: &mut Window, cx: &mut App| {
@@ -225,30 +300,57 @@ impl Deck {
                 cx.notify();
             })
         };
-        let title = Deck::text(cx, "show.timer.title", &[("number", &setting.slide.1.to_string())]);
+        let title = Deck::text(
+            cx,
+            "show.timer.title",
+            &[("number", &setting.slide.1.to_string())],
+        );
         let apply = |id: &'static str, key: &str, asked: Asked, variant| {
             let (this, label) = (this.clone(), label(key));
             move |_| {
                 Button::new(id, label)
                     .variant(variant)
-                    .on_click(move |_, _, cx| this.update(cx, |deck, cx| deck.timer_asked(asked, cx)))
+                    .on_click(move |_, _, cx| {
+                        this.update(cx, |deck, cx| deck.timer_asked(asked, cx))
+                    })
             }
         };
         let fields = DescriptionList::new()
-            .item(label("show.timer.length"), div().w_full().max_w_64().child(Input::new(&setting.length)))
+            .item(
+                label("show.timer.length"),
+                div().w_full().max_w_64().child(Input::new(&setting.length)),
+            )
             .item(label("show.timer.place"), select)
             .item(label("show.timer.effect"), effect)
-            .item(label("show.timer.sound"), div().flex().gap_2().child(sound).child(listen));
+            .item(
+                label("show.timer.sound"),
+                div().flex().gap_2().child(sound).child(listen),
+            );
         let card = Card::new("show-timer", title, dismiss)
             .detail(label("show.timer.detail"))
             .child(fields)
             .action(ely_office::cancel(cx));
         let card = match setting.held {
-            true => card.action(apply("show-timer-remove", "show.timer.remove", Asked::Remove, ButtonVariant::Secondary)),
+            true => card.action(apply(
+                "show-timer-remove",
+                "show.timer.remove",
+                Asked::Remove,
+                ButtonVariant::Secondary,
+            )),
             false => card,
         };
-        card.action(apply("show-timer-all", "show.score.all", Asked::All, ButtonVariant::Secondary))
-            .action(apply("show-timer-this", "show.score.this", Asked::This, ButtonVariant::Primary))
-            .into_any_element()
+        card.action(apply(
+            "show-timer-all",
+            "show.score.all",
+            Asked::All,
+            ButtonVariant::Secondary,
+        ))
+        .action(apply(
+            "show-timer-this",
+            "show.score.this",
+            Asked::This,
+            ButtonVariant::Primary,
+        ))
+        .into_any_element()
     }
 }

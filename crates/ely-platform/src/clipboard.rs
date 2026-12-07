@@ -43,7 +43,9 @@ pub fn write(clip: &Clip) -> Result<()> {
             Clip::Png(png) => board.set_image(pixels(png)?)?,
             // One write, so image-only pastes find the picture.
             Clip::Pictured { html, text, png } => {
-                board.set().html_with_image(html.as_str(), Some(text.as_str()), pixels(png)?)?
+                board
+                    .set()
+                    .html_with_image(html.as_str(), Some(text.as_str()), pixels(png)?)?
             }
         }
         log::info!("clipboard: wrote {}", kind(clip));
@@ -122,7 +124,9 @@ fn kind(clip: &Clip) -> &'static str {
 
 /// A PNG as the pixels the clipboard takes.
 fn pixels(png: &[u8]) -> Result<ImageData<'static>> {
-    let image = image::load_from_memory(png).context("the copied png decodes")?.to_rgba8();
+    let image = image::load_from_memory(png)
+        .context("the copied png decodes")?
+        .to_rgba8();
     Ok(ImageData {
         width: image.width() as usize,
         height: image.height() as usize,
@@ -166,7 +170,12 @@ mod tests {
         let back = image::load_from_memory(&back).expect("decodes").to_rgba8();
         assert_eq!((back.width(), back.height()), (3, 2));
         assert_eq!(back.get_pixel(0, 0).0, [0, 0, 255, 255]);
-        write(&Clip::Pictured { html: "<td>a</td>".into(), text: "a".into(), png }).expect("cells write");
+        write(&Clip::Pictured {
+            html: "<td>a</td>".into(),
+            text: "a".into(),
+            png,
+        })
+        .expect("cells write");
         let Some(Clip::Html { html, .. }) = read().expect("cells read") else {
             panic!("cells come back as html");
         };

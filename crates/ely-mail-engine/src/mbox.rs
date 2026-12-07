@@ -13,7 +13,12 @@ pub struct Reader<R> {
 
 impl<R: BufRead> Reader<R> {
     pub fn new(input: R) -> Self {
-        Self { input, started: false, line: Vec::new(), done: false }
+        Self {
+            input,
+            started: false,
+            line: Vec::new(),
+            done: false,
+        }
     }
 
     /// The next message, CRLF ended, its `>From ` lines unquoted.
@@ -32,12 +37,18 @@ impl<R: BufRead> Reader<R> {
                 match (self.started, read) {
                     // Text before the first `From ` is no message.
                     (false, 0) if message.iter().any(|byte| !byte.is_ascii_whitespace()) => {
-                        return Err(io::Error::new(io::ErrorKind::InvalidData, "the file has no mbox From line"));
+                        return Err(io::Error::new(
+                            io::ErrorKind::InvalidData,
+                            "the file has no mbox From line",
+                        ));
                     }
                     (false, 0) => return Ok(None),
                     (false, _) => {
                         if message.iter().any(|byte| !byte.is_ascii_whitespace()) {
-                            return Err(io::Error::new(io::ErrorKind::InvalidData, "text before the first From line"));
+                            return Err(io::Error::new(
+                                io::ErrorKind::InvalidData,
+                                "text before the first From line",
+                            ));
                         }
                         self.started = true;
                         continue;
@@ -68,11 +79,12 @@ fn unquoted(line: &[u8]) -> &[u8] {
 
 /// Only all-CRLF mail, ending in one, survives mbox.
 pub fn lines_fit(message: &[u8]) -> bool {
-    message.ends_with(b"\r\n") && message.iter().enumerate().all(|(at, byte)| match byte {
-        b'\r' => message.get(at + 1) == Some(&b'\n'),
-        b'\n' => at > 0 && message[at - 1] == b'\r',
-        _ => true,
-    })
+    message.ends_with(b"\r\n")
+        && message.iter().enumerate().all(|(at, byte)| match byte {
+            b'\r' => message.get(at + 1) == Some(&b'\n'),
+            b'\n' => at > 0 && message[at - 1] == b'\r',
+            _ => true,
+        })
 }
 
 /// One message after its From line, mboxrd quoted, LF ended.

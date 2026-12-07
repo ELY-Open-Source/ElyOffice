@@ -8,7 +8,11 @@ use gpui::{App, AppContext as _, Context, Entity, Window};
 use crate::book::{Book, menus};
 
 /// A book over `core` that keeps points and saves.
-pub(crate) fn book(core: impl FnOnce(&mut Context<Book>) -> Core<Book>, window: &mut Window, cx: &mut App) -> Entity<Book> {
+pub(crate) fn book(
+    core: impl FnOnce(&mut Context<Book>) -> Core<Book>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<Book> {
     cx.new(|cx| {
         let mut host = Book::new(core(cx), window, cx);
         // Recovery points, crash return, autosave (§6.2, §6.3).
@@ -21,7 +25,14 @@ pub(crate) fn book(core: impl FnOnce(&mut Context<Book>) -> Core<Book>, window: 
 
 /// The window's root, its home, and its close asking first.
 pub(crate) fn root(book: &Entity<Book>, window: &mut Window, cx: &mut App) -> Entity<Root> {
-    let root = ely_ui::document_root(AppId::Table, book.clone().into(), &ely_ui::commands::FILE, menus((false, false), cx), window, cx);
+    let root = ely_ui::document_root(
+        AppId::Table,
+        book.clone().into(),
+        &ely_ui::commands::FILE,
+        menus((false, false), cx),
+        window,
+        cx,
+    );
     book.update(cx, |book, cx| {
         book.core.root = root.downgrade();
         book.own_window(window, cx);
@@ -49,7 +60,9 @@ pub fn more(cx: &mut App, fresh: bool) -> std::io::Result<ely_ui::windows::Build
 
 /// The book in `window`, else in the front window.
 pub(crate) fn front(window: Option<gpui::AnyWindowHandle>, cx: &App) -> Option<Entity<Book>> {
-    ely_office::shared::Handle::<Book>::joined(cx).ok()?.front(window, cx)
+    ely_office::shared::Handle::<Book>::joined(cx)
+        .ok()?
+        .front(window, cx)
 }
 
 impl Book {

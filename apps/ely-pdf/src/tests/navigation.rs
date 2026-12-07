@@ -125,22 +125,40 @@ fn side_by_side_turns_a_pair_and_the_cover_stands_alone() {
         cx.simulate_click(button.center(), Modifiers::none());
         frames(cx);
     };
-    for (selector, expected) in [("pdf-next", 2), ("pdf-next", 4), ("pdf-next", 4), ("pdf-previous", 2)] {
+    for (selector, expected) in [
+        ("pdf-next", 2),
+        ("pdf-next", 4),
+        ("pdf-next", 4),
+        ("pdf-previous", 2),
+    ] {
         click(cx, selector);
         assert_eq!(current(cx), expected, "pairs 0-1, 2-3, 4-5");
     }
     cx.dispatch_action(crate::keys::CoverAlone);
     frames(cx);
     assert_eq!(cx.update(|_, app| view.read(app).mode), Mode::Book);
-    assert!(cx.update(|_, app| viewer.read(app).cover_ticked), "the menu row is ticked");
+    assert!(
+        cx.update(|_, app| viewer.read(app).cover_ticked),
+        "the menu row is ticked"
+    );
     cx.update(|_, app| view.update(app, |view, cx| view.show(0, 0.0, cx)));
     frames(cx);
-    for (selector, expected) in [("pdf-next", 1), ("pdf-next", 3), ("pdf-next", 5), ("pdf-previous", 3), ("pdf-previous", 1), ("pdf-previous", 0)] {
+    for (selector, expected) in [
+        ("pdf-next", 1),
+        ("pdf-next", 3),
+        ("pdf-next", 5),
+        ("pdf-previous", 3),
+        ("pdf-previous", 1),
+        ("pdf-previous", 0),
+    ] {
         click(cx, selector);
         assert_eq!(current(cx), expected, "cover 0, then pairs 1-2, 3-4, 5");
     }
     cx.dispatch_action(crate::keys::CoverAlone);
     frames(cx);
     assert_eq!(cx.update(|_, app| view.read(app).mode), Mode::Two);
-    assert!(!cx.update(|_, app| viewer.read(app).cover_ticked), "the tick clears");
+    assert!(
+        !cx.update(|_, app| viewer.read(app).cover_ticked),
+        "the tick clears"
+    );
 }

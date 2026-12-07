@@ -221,11 +221,20 @@ fn a_sheet_by_number_needs_the_state_it_was_read_in() {
     }
     let (_dir, mut worker, doc) = open_book(SHEETS);
     let read = worker.now(&doc).expect("the state");
-    worker.run(&read, "sheet.delete", &["1"]).expect("deletes S");
+    worker
+        .run(&read, "sheet.delete", &["1"])
+        .expect("deletes S");
     // Sheet 2 was T when read; it is U now.
-    let stale = worker.run(&read, "sheet.rename", &["Renamed", "2"]).expect_err("an older state");
+    let stale = worker
+        .run(&read, "sheet.rename", &["Renamed", "2"])
+        .expect_err("an older state");
     assert!(crate::is_stale(&stale), "{stale}");
-    let only = |worker: &mut Worker| names(worker, &doc).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+    let only = |worker: &mut Worker| {
+        names(worker, &doc)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(only(&mut worker), ["T", "U"], "nothing was renamed");
     run(&mut worker, &doc, "sheet.rename", &["Renamed", "2"]);
     assert_eq!(only(&mut worker), ["T", "Renamed"]);
@@ -241,17 +250,42 @@ fn commands_from_one_read_run_together_and_hovering_changes_nothing() {
     }
     let (_dir, mut worker, doc) = open_book(SHEETS);
     let read = worker.now(&doc).expect("the state");
-    let hover = crate::Mouse { kind: 2, x: 500, y: 500, count: 0, buttons: 0, modifiers: 0 };
+    let hover = crate::Mouse {
+        kind: 2,
+        x: 500,
+        y: 500,
+        count: 0,
+        buttons: 0,
+        modifiers: 0,
+    };
     worker.post_mouse(&read, hover).expect("hovers");
-    assert_eq!(worker.now(&doc).expect("the state"), read, "a hover is no change");
+    assert_eq!(
+        worker.now(&doc).expect("the state"),
+        read,
+        "a hover is no change"
+    );
     // Both numbers come from one read.
-    let renames: [(&str, &[&str]); 2] = [("sheet.rename", &["One", "1"]), ("sheet.rename", &["Two", "2"])];
+    let renames: [(&str, &[&str]); 2] = [
+        ("sheet.rename", &["One", "1"]),
+        ("sheet.rename", &["Two", "2"]),
+    ];
     worker.run_all(&read, &renames).expect("renames both");
-    let only = |worker: &mut Worker| names(worker, &doc).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
+    let only = |worker: &mut Worker| {
+        names(worker, &doc)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(only(&mut worker), ["One", "Two", "U"]);
-    let stale = worker.run(&read, "sheet.rename", &["Three", "3"]).expect_err("an older state");
+    let stale = worker
+        .run(&read, "sheet.rename", &["Three", "3"])
+        .expect_err("an older state");
     assert!(crate::is_stale(&stale), "{stale}");
-    assert_eq!(only(&mut worker), ["One", "Two", "U"], "nothing else was renamed");
+    assert_eq!(
+        only(&mut worker),
+        ["One", "Two", "U"],
+        "nothing else was renamed"
+    );
 }
 
 #[test]
@@ -264,14 +298,28 @@ fn a_header_act_after_a_click_is_not_stale() {
     let read = worker.now(&doc).expect("the state");
     // A click moves the revision; rows and columns stay.
     for kind in [0, 1] {
-        let click = crate::Mouse { kind, x: 500, y: 500, count: 1, buttons: 1, modifiers: 0 };
+        let click = crate::Mouse {
+            kind,
+            x: 500,
+            y: 500,
+            count: 1,
+            buttons: 1,
+            modifiers: 0,
+        };
         worker.post_mouse(&read, click).expect("clicks");
     }
-    assert_ne!(worker.now(&doc).expect("the state"), read, "the click counts as a change");
-    worker.run(&read, "select.column", &["2", "0"]).expect("the column header still selects");
-    worker.run(&read, "columns.width", &["800", "3"]).expect("the column's width still sets");
+    assert_ne!(
+        worker.now(&doc).expect("the state"),
+        read,
+        "the click counts as a change"
+    );
+    worker
+        .run(&read, "select.column", &["2", "0"])
+        .expect("the column header still selects");
+    worker
+        .run(&read, "columns.width", &["800", "3"])
+        .expect("the column's width still sets");
 }
-
 
 #[test]
 fn the_selection_counts_its_filled_cells() {

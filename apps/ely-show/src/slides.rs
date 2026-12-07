@@ -187,7 +187,9 @@ impl Deck {
         };
         let pictures: Vec<_> = tab.extra.thumbs.values().cloned().collect();
         self.retired.append(std::mem::take(&mut tab.extra.retired));
-        pictures.into_iter().for_each(|picture| self.retired.push(picture));
+        pictures
+            .into_iter()
+            .for_each(|picture| self.retired.push(picture));
     }
 
     /// A closing tab's pictures wait to be freed.
@@ -315,6 +317,10 @@ impl Render for Strip {
         div()
             .size_full()
             // A sized host lets the list overflow and scroll.
-            .child(ContextMenu::new("show-strip-menu", popup(cx)).size_full().child(list))
+            .child(
+                ContextMenu::new("show-strip-menu", popup(cx))
+                    .size_full()
+                    .child(list),
+            )
     }
 }

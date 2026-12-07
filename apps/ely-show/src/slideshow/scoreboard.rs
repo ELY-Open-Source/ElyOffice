@@ -8,8 +8,8 @@ use gpui::{App, Context, SharedString, Task};
 use super::Show;
 use crate::deck::Deck;
 
-pub(crate) mod dialog;
 mod clear;
+pub(crate) mod dialog;
 mod draw;
 mod editor;
 
@@ -70,7 +70,10 @@ fn listed(ask: Ask) -> io::Result<Vec<Source>> {
 
 fn books(ask: Ask) -> io::Result<Vec<serde_json::Value>> {
     let value = parsed(&ask(&["score.list"])?)?;
-    value.as_array().cloned().ok_or_else(|| invalid(format!("ElyTable listed no books: {value}")))
+    value
+        .as_array()
+        .cloned()
+        .ok_or_else(|| invalid(format!("ElyTable listed no books: {value}")))
 }
 
 fn sources(books: &[serde_json::Value]) -> io::Result<Vec<Source>> {
@@ -85,7 +88,12 @@ fn sources(books: &[serde_json::Value]) -> io::Result<Vec<Source>> {
         };
         for sheet in book["sheets"].as_array().ok_or_else(bad)? {
             let sheet = sheet.as_str().ok_or_else(bad)?;
-            found.push(Source { book: key.into(), path: path.clone(), name: name.into(), sheet: sheet.into() });
+            found.push(Source {
+                book: key.into(),
+                path: path.clone(),
+                name: name.into(),
+                sheet: sheet.into(),
+            });
         }
     }
     Ok(found)
@@ -112,7 +120,11 @@ pub struct Unfound {
 
 impl std::fmt::Display for Unfound {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        let how = if self.several { "open several times" } else { "not open" };
+        let how = if self.several {
+            "open several times"
+        } else {
+            "not open"
+        };
         write!(f, "{} / {} is {how}", self.name, self.sheet)
     }
 }
@@ -123,7 +135,11 @@ impl std::error::Error for Unfound {}
 fn find(source: &Source, ask: Ask) -> io::Result<String> {
     let unfound = |several| {
         let (name, sheet) = (source.name.clone(), source.sheet.clone());
-        io::Error::other(Unfound { name, sheet, several })
+        io::Error::other(Unfound {
+            name,
+            sheet,
+            several,
+        })
     };
     let open = sheets(ask).map_err(|error| match error.kind() {
         // No ElyTable answers: the book is not open.
@@ -139,7 +155,10 @@ fn find(source: &Source, ask: Ask) -> io::Result<String> {
 
 /// Kept scores take their book's present name and file.
 pub fn renamed(mut held: Vec<crate::keep::Held>, ask: Ask) -> Vec<crate::keep::Held> {
-    let linked = held.iter().filter_map(|held| held.score.as_ref()).any(|score| !score.book.is_empty());
+    let linked = held
+        .iter()
+        .filter_map(|held| held.score.as_ref())
+        .any(|score| !score.book.is_empty());
     if !linked {
         return held;
     }
@@ -147,12 +166,17 @@ pub fn renamed(mut held: Vec<crate::keep::Held>, ask: Ask) -> Vec<crate::keep::H
     let open = match listed(ask) {
         Ok(open) => open,
         Err(error) => {
-            log::warn!("show: scoreboards keep their linked names ({:?})", error.kind());
+            log::warn!(
+                "show: scoreboards keep their linked names ({:?})",
+                error.kind()
+            );
             return held;
         }
     };
     for score in held.iter_mut().filter_map(|held| held.score.as_mut()) {
-        let now = open.iter().find(|open| open.book == score.book && open.sheet == score.sheet);
+        let now = open
+            .iter()
+            .find(|open| open.book == score.book && open.sheet == score.sheet);
         if let Some(now) = now {
             *score = now.clone();
         }
@@ -163,7 +187,8 @@ pub fn renamed(mut held: Vec<crate::keep::Held>, ask: Ask) -> Vec<crate::keep::H
 /// The sheet's table; empty when its A1 is.
 pub fn rows(source: &Source, ask: Ask) -> io::Result<Vec<Vec<String>>> {
     let read = changed(source, None, ask)?;
-    read.rows.ok_or_else(|| invalid("ElyTable gave no rows".into()))
+    read.rows
+        .ok_or_else(|| invalid("ElyTable gave no rows".into()))
 }
 
 /// What ElyTable gave: book, mark, and rows if read.
@@ -198,15 +223,30 @@ fn read(book: &str, sheet: &str, seen: Option<&str>, ask: Ask) -> io::Result<Rea
     let mark = value["mark"].as_str().ok_or_else(bad)?.to_owned();
     let book = book.to_owned();
     let Some(rows) = value.get("rows") else {
-        return Ok(Read { book, mark, rows: None });
+        return Ok(Read {
+            book,
+            mark,
+            rows: None,
+        });
     };
     let cells = |row: &serde_json::Value| -> io::Result<Vec<String>> {
         let row = row.as_array().ok_or_else(bad)?;
-        row.iter().map(|cell| cell.as_str().map(str::to_owned).ok_or_else(bad)).collect()
+        row.iter()
+            .map(|cell| cell.as_str().map(str::to_owned).ok_or_else(bad))
+            .collect()
     };
-    let rows = rows.as_array().ok_or_else(bad)?.iter().map(cells).collect::<io::Result<Vec<_>>>()?;
+    let rows = rows
+        .as_array()
+        .ok_or_else(bad)?
+        .iter()
+        .map(cells)
+        .collect::<io::Result<Vec<_>>>()?;
     match rows.iter().all(|row| row.len() == rows[0].len()) {
-        true => Ok(Read { book, mark, rows: Some(rows) }),
+        true => Ok(Read {
+            book,
+            mark,
+            rows: Some(rows),
+        }),
         false => Err(invalid("ElyTable's rows differ in length".into())),
     }
 }
@@ -217,7 +257,8 @@ async fn held(source: Source, seen: Option<String>, ask: Ask) -> io::Result<Read
     std::thread::Builder::new()
         .name("scoreboard-read".into())
         .spawn(move || done.send(changed(&source, seen.as_deref(), ask)))?;
-    read.await.map_err(|_| io::Error::other("the scoreboard read ended unheard"))?
+    read.await
+        .map_err(|_| io::Error::other("the scoreboard read ended unheard"))?
 }
 
 /// Where the scoreboard shows.
@@ -263,7 +304,12 @@ type Slot<T> = fn(&mut T) -> Option<&mut Board>;
 
 impl Board {
     /// Reads the slides' sheets while held; None for none.
-    pub fn follow<T: 'static>(slides: Vec<Option<Source>>, ask: Ask, slot: Slot<T>, cx: &mut Context<T>) -> Option<Board> {
+    pub fn follow<T: 'static>(
+        slides: Vec<Option<Source>>,
+        ask: Ask,
+        slot: Slot<T>,
+        cx: &mut Context<T>,
+    ) -> Option<Board> {
         let mut sources: Vec<Source> = Vec::new();
         for source in slides.iter().flatten() {
             if !sources.contains(source) {
@@ -288,8 +334,14 @@ impl Board {
                             now.book.clone_from(&read.book);
                         }
                         let rows = match read {
-                            Ok(Read { mark, rows: Some(rows), .. }) => Ok((mark, rows)),
-                            Ok(Read { mark, rows: None, .. }) => {
+                            Ok(Read {
+                                mark,
+                                rows: Some(rows),
+                                ..
+                            }) => Ok((mark, rows)),
+                            Ok(Read {
+                                mark, rows: None, ..
+                            }) => {
                                 seen = Some(mark);
                                 continue;
                             }
@@ -297,7 +349,9 @@ impl Board {
                         };
                         seen = rows.as_ref().ok().map(|(mark, _)| mark.clone());
                         let taken = this.update(cx, |owner, cx| {
-                            let differs = slot(owner).is_some_and(|board| board.take(&source, rows.map(|(_, rows)| rows), cx));
+                            let differs = slot(owner).is_some_and(|board| {
+                                board.take(&source, rows.map(|(_, rows)| rows), cx)
+                            });
                             if differs {
                                 cx.notify();
                             }
@@ -312,7 +366,12 @@ impl Board {
                 })
             })
             .collect();
-        Some(Board { slides, read: HashMap::new(), look: Look::default(), _polls: polls })
+        Some(Board {
+            slides,
+            read: HashMap::new(),
+            look: Look::default(),
+            _polls: polls,
+        })
     }
 
     /// Keeps what a read gave; true when it differs.
@@ -328,9 +387,16 @@ impl Board {
                 changed
             }
             Err(error) => {
-                let why = match error.get_ref().and_then(|inner| inner.downcast_ref::<Unfound>()) {
+                let why = match error
+                    .get_ref()
+                    .and_then(|inner| inner.downcast_ref::<Unfound>())
+                {
                     Some(lost) => {
-                        let key = if lost.several { "show.score.several" } else { "show.score.closed" };
+                        let key = if lost.several {
+                            "show.score.several"
+                        } else {
+                            "show.score.closed"
+                        };
                         Deck::text(cx, key, &[("name", &lost.name), ("sheet", &lost.sheet)])
                     }
                     None => Deck::text(cx, "show.score.failed", &[("error", &error.to_string())]),
@@ -404,8 +470,14 @@ mod tests {
     #[test]
     fn every_books_sheets_are_offered_and_read() {
         let found = sheets(table).expect("sheets");
-        let names: Vec<_> = found.iter().map(|source| (source.name.as_str(), source.sheet.as_str())).collect();
-        assert_eq!(names, [("Untitled 1", "A"), ("Untitled 1", "B"), ("late.ods", "C")]);
+        let names: Vec<_> = found
+            .iter()
+            .map(|source| (source.name.as_str(), source.sheet.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            [("Untitled 1", "A"), ("Untitled 1", "B"), ("late.ods", "C")]
+        );
         assert_eq!(rows(&found[0], table).expect("rows"), [["Lions", "3"]]);
         assert!(rows(&found[1], table).is_err(), "uneven rows fail");
     }
@@ -419,7 +491,9 @@ mod tests {
         }
         Ok(match words {
             ["docs"] => r#"["/late.ods"]"#.into(),
-            ["score.list"] => r#"[{"book":"9:4","name":"late.ods","path":"/late.ods","sheets":["C"]}]"#.into(),
+            ["score.list"] => {
+                r#"[{"book":"9:4","name":"late.ods","path":"/late.ods","sheets":["C"]}]"#.into()
+            }
             ["score.read", "9:4", "C"] => r#"{"mark":"5","rows":[["Owls","1"]]}"#.into(),
             ["score.read", "9:4", "C", "5"] => r#"{"mark":"5"}"#.into(),
             _ => return Err(io::Error::other(format!("{words:?}"))),
@@ -428,18 +502,34 @@ mod tests {
 
     #[test]
     fn a_reopened_link_finds_its_book_once_then_waits_on_it() {
-        let kept = |book: &str, path: &str| Source { book: book.into(), path: Some(path.into()), name: "late.ods".into(), sheet: "C".into() };
+        let kept = |book: &str, path: &str| Source {
+            book: book.into(),
+            path: Some(path.into()),
+            name: "late.ods".into(),
+            sheet: "C".into(),
+        };
         let read = changed(&kept("", "/late.ods"), None, restarted).expect("found by its file");
-        assert_eq!((read.book.as_str(), read.rows), ("9:4", Some(vec![vec!["Owls".to_string(), "1".to_string()]])));
-        let stale = changed(&kept("7:1", "/late.ods"), Some("2"), restarted).expect("an old key finds the new");
+        assert_eq!(
+            (read.book.as_str(), read.rows),
+            ("9:4", Some(vec![vec!["Owls".to_string(), "1".to_string()]]))
+        );
+        let stale = changed(&kept("7:1", "/late.ods"), Some("2"), restarted)
+            .expect("an old key finds the new");
         assert_eq!((stale.book.as_str(), stale.mark.as_str()), ("9:4", "5"));
         let lists = LISTS.load(std::sync::atomic::Ordering::SeqCst);
         let waited = changed(&kept("9:4", "/late.ods"), Some("5"), restarted).expect("held");
         assert!(waited.rows.is_none(), "unchanged");
-        assert_eq!(LISTS.load(std::sync::atomic::Ordering::SeqCst), lists, "a found key is not looked up again");
+        assert_eq!(
+            LISTS.load(std::sync::atomic::Ordering::SeqCst),
+            lists,
+            "a found key is not looked up again"
+        );
         match changed(&kept("", "/gone.ods"), None, restarted) {
             Ok(read) => panic!("a closed book read as {}", read.book),
-            Err(lost) => assert!(lost.get_ref().is_some_and(|inner| inner.is::<Unfound>()), "{lost}"),
+            Err(lost) => assert!(
+                lost.get_ref().is_some_and(|inner| inner.is::<Unfound>()),
+                "{lost}"
+            ),
         }
     }
 
@@ -453,10 +543,22 @@ mod tests {
 
     #[test]
     fn saving_takes_present_names_without_loading_tabs() {
-        let score = Source { book: "7:0".into(), path: None, name: "Old name".into(), sheet: "A".into() };
-        let held = vec![crate::keep::Held { at: 0, score: Some(score), timer: None }];
+        let score = Source {
+            book: "7:0".into(),
+            path: None,
+            name: "Old name".into(),
+            sheet: "A".into(),
+        };
+        let held = vec![crate::keep::Held {
+            at: 0,
+            score: Some(score),
+            timer: None,
+        }];
         let renamed = renamed(held, unloaded);
-        assert_eq!(renamed[0].score.as_ref().map(|score| score.name.as_str()), Some("Untitled 1"));
+        assert_eq!(
+            renamed[0].score.as_ref().map(|score| score.name.as_str()),
+            Some("Untitled 1")
+        );
     }
 
     #[test]

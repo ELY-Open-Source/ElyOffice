@@ -32,7 +32,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.pivot.delete", "Eliminar tabla dinámica"),
     ("table.pivot.dest", "Destino"),
     ("table.pivot.dest_hint", "Hoja nueva o una celda como E1"),
-    ("table.pivot.dest_taken", "Ely no sobrescribe una tabla dinámica. Elija una celda vacía o deje el destino en blanco para una hoja nueva."),
+    (
+        "table.pivot.dest_taken",
+        "Ely no sobrescribe una tabla dinámica. Elija una celda vacía o deje el destino en blanco para una hoja nueva.",
+    ),
     ("table.pivot.add_value", "Añadir campo de valor…"),
     ("table.pivot.field_up", "Subir"),
     ("table.pivot.field_down", "Bajar"),

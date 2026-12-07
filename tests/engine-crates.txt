@@ -1,0 +1,9 @@
+# Package and the engine its tests need: kernel (LOK) or pdf (worker).
+ely-lok kernel
+ely-office kernel
+ely-doc kernel
+ely-table kernel
+ely-show kernel
+ely-pdf pdf
+ely-pdf-worker pdf
+ely-mark pdf

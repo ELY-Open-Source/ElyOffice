@@ -49,7 +49,12 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Int("PageColumnType", "short", 1, 3)],
         Check::Undoable,
     ),
-    command("draw.text_box", ".uno:DrawText", &[Arg::Bool("CreateDirectly")], Check::Undoable),
+    command(
+        "draw.text_box",
+        ".uno:DrawText",
+        &[Arg::Bool("CreateDirectly")],
+        Check::Undoable,
+    ),
     command(
         "page.watermark",
         ".uno:Watermark",
@@ -82,7 +87,12 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command("footer.go", ".uno:JumpToFooter", &[], Check::Finished),
-    command("footer.page_of_count", ".uno:JumpToFooter", &[Arg::Fixed("PageOfCount", "boolean", "true")], Check::Undoable),
+    command(
+        "footer.page_of_count",
+        ".uno:JumpToFooter",
+        &[Arg::Fixed("PageOfCount", "boolean", "true")],
+        Check::Undoable,
+    ),
     command(
         "header.layout",
         ".uno:SwPageHeaderLayout",

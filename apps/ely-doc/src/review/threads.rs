@@ -39,13 +39,21 @@ pub(super) fn threads(notes: &[Note]) -> (Vec<Thread>, Ids, Vec<Unread>) {
         }
         id.to_string()
     };
-    let (mut threads, mut ids, mut unread): (Vec<Thread>, Ids, Vec<Unread>) = (Vec::new(), Ids::new(), Vec::new());
+    let (mut threads, mut ids, mut unread): (Vec<Thread>, Ids, Vec<Unread>) =
+        (Vec::new(), Ids::new(), Vec::new());
     for note in in_order(notes) {
-        let read = note.at.parse::<jiff::civil::DateTime>().and_then(|at| at.to_zoned(jiff::tz::TimeZone::system()));
+        let read = note
+            .at
+            .parse::<jiff::civil::DateTime>()
+            .and_then(|at| at.to_zoned(jiff::tz::TimeZone::system()));
         let at = match read {
             Ok(at) => at,
             Err(error) => {
-                unread.push(Unread { author: note.author.clone(), at: note.at.clone(), error: error.to_string() });
+                unread.push(Unread {
+                    author: note.author.clone(),
+                    at: note.at.clone(),
+                    error: error.to_string(),
+                });
                 continue;
             }
         };
@@ -73,7 +81,8 @@ pub(super) fn threads(notes: &[Note]) -> (Vec<Thread>, Ids, Vec<Unread>) {
 /// First comments where the kernel puts them; replies by id.
 fn in_order(notes: &[Note]) -> Vec<&Note> {
     // The kernel lists replies newest first; ids count up.
-    let (mut roots, mut replies): (Vec<&Note>, Vec<&Note>) = notes.iter().partition(|note| note.parent == "0");
+    let (mut roots, mut replies): (Vec<&Note>, Vec<&Note>) =
+        notes.iter().partition(|note| note.parent == "0");
     replies.sort_by(|a, b| (a.id.len(), &a.id).cmp(&(b.id.len(), &b.id)));
     roots.append(&mut replies);
     roots
@@ -81,7 +90,13 @@ fn in_order(notes: &[Note]) -> Vec<&Note> {
 
 impl Review {
     /// Rewrites comment `ix` of thread `key`; one undo step.
-    pub(super) fn edit(&mut self, key: &SharedString, ix: usize, text: &str, cx: &mut Context<Self>) {
+    pub(super) fn edit(
+        &mut self,
+        key: &SharedString,
+        ix: usize,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) {
         if let Some(id) = self.note_id(key, ix, cx) {
             self.run("comment.edit", &[&id, text], cx);
         }
@@ -92,7 +107,11 @@ impl Review {
         let Some(id) = self.note_id(key, ix, cx) else {
             return;
         };
-        let command = if ix == 0 { "comment.delete_thread" } else { "comment.delete" };
+        let command = if ix == 0 {
+            "comment.delete_thread"
+        } else {
+            "comment.delete"
+        };
         self.run(command, &[&id], cx);
     }
 
@@ -117,7 +136,9 @@ impl Review {
         let id = self.ids.get(key).and_then(|ids| ids.get(ix)).cloned();
         if id.is_none() {
             log::error!("doc: comment {ix} of thread {key} is not listed");
-            cx.emit(LokError(format!("comment {ix} of thread {key} is not listed")));
+            cx.emit(LokError(format!(
+                "comment {ix} of thread {key} is not listed"
+            )));
         }
         id
     }
@@ -126,17 +147,25 @@ impl Review {
 impl Review {
     /// The sidebar's Delete All Comments button.
     pub(super) fn delete_all(&self, cx: &App) -> impl IntoElement {
-        Button::new("doc-review-delete-comments", Docs::text(cx, "doc.review.delete_comments", &[]))
-            .size(ControlSize::Sm)
-            .variant(ButtonVariant::Ghost)
-            .disabled(self.notes.is_empty())
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(DeleteComments), cx))
+        Button::new(
+            "doc-review-delete-comments",
+            Docs::text(cx, "doc.review.delete_comments", &[]),
+        )
+        .size(ControlSize::Sm)
+        .variant(ButtonVariant::Ghost)
+        .disabled(self.notes.is_empty())
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(DeleteComments), cx))
     }
 }
 
 impl Docs {
     /// Asks, then deletes every comment and reply (#148).
-    pub fn on_delete_comments(&mut self, _: &DeleteComments, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_delete_comments(
+        &mut self,
+        _: &DeleteComments,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let count = self.review.read(cx).notes.len();
         if count == 0 {
             log::info!("doc: no comments to delete");
@@ -164,7 +193,11 @@ pub(crate) fn delete_comments_dialog(
     ConfirmDialog::new(
         "doc-delete-comments",
         Docs::text(cx, "doc.review.delete_comments.title", &[]),
-        Docs::text(cx, "doc.review.delete_comments.body", &[("count", &count.to_string())]),
+        Docs::text(
+            cx,
+            "doc.review.delete_comments.body",
+            &[("count", &count.to_string())],
+        ),
         dismiss,
     )
     .destructive()

@@ -54,7 +54,12 @@ fn number(value: Option<f64>) -> String {
 }
 
 impl Editing {
-    fn new((tab, read): (u64, Chosen), chart: Option<SlideChart>, window: &mut Window, cx: &mut App) -> Self {
+    fn new(
+        (tab, read): (u64, Chosen),
+        chart: Option<SlideChart>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
         let changing = chart.is_some();
         let text = |key: &str, n: usize, cx: &App| {
             Deck::text(cx, key, &[("n", &n.to_string())]).to_string()
@@ -152,12 +157,21 @@ impl Deck {
         let (asked, request) = (marked_chart(self), self.ask_dialog());
         let read = |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
             let part = doc.sheets(worker)?.current;
-            let seen = marked(part, &ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS)?)?);
+            let seen = marked(
+                part,
+                &ely_lok::show::objects(&worker.values(doc, ely_lok::show::OBJECTS)?)?,
+            );
             // The kernel's own pick; the object list misses masters.
             let chart = ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?;
             Ok((part, seen, chart))
         };
-        let then = move |deck: &mut Self, (at, (part, seen, chart)): (ely_lok::Doc, (usize, Option<Marked>, Option<SlideChart>)), window: &mut Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self,
+                         (at, (part, seen, chart)): (
+            ely_lok::Doc,
+            (usize, Option<Marked>, Option<SlideChart>),
+        ),
+                         window: &mut Window,
+                         cx: &mut Context<Self>| {
             // What the read saw must be what was asked for.
             if seen != asked {
                 log::warn!("show: the chart mark changed before its read came back");
@@ -192,17 +206,28 @@ impl Deck {
     }
 
     /// Writes `json` only while the deck stands as `read`.
-    fn put_chart(&mut self, (tab, (read, part, name)): (u64, Chosen), json: String, cx: &mut Context<Self>) {
-        let write = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| -> std::io::Result<bool> {
+    fn put_chart(
+        &mut self,
+        (tab, (read, part, name)): (u64, Chosen),
+        json: String,
+        cx: &mut Context<Self>,
+    ) {
+        let write = move |worker: &mut ely_lok::Worker,
+                          doc: &ely_lok::Doc|
+              -> std::io::Result<bool> {
             // One turn; a slide switch or reselect keeps the version.
-            let marked = ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?.map(|chart| chart.name);
+            let marked = ely_lok::show::slide_chart(&worker.values(doc, ely_lok::sheet::CHART)?)?
+                .map(|chart| chart.name);
             if worker.now(doc)? != read || doc.sheets(worker)?.current != part || marked != name {
                 return Ok(false);
             }
             worker.run(doc, "show.chart", &[&json])?;
             Ok(true)
         };
-        let then = move |deck: &mut Self, done: std::io::Result<bool>, _: &mut Window, cx: &mut Context<Self>| {
+        let then = move |deck: &mut Self,
+                         done: std::io::Result<bool>,
+                         _: &mut Window,
+                         cx: &mut Context<Self>| {
             match done {
                 Ok(true) => {}
                 Ok(false) => {

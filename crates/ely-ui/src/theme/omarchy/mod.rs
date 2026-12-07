@@ -33,7 +33,9 @@ pub fn load(current: &Path) -> Result<Option<OmarchyTheme>> {
     let name = match fs::read_to_string(&name_file) {
         Ok(name) => Some(name.trim().to_string()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(error).with_context(|| format!("cannot read {}", name_file.display())),
+        Err(error) => {
+            return Err(error).with_context(|| format!("cannot read {}", name_file.display()));
+        }
     };
     parse(&text, name, theme.join("light.mode").exists())
         .with_context(|| format!("{} is not a usable theme", file.display()))

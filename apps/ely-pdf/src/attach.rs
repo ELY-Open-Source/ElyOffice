@@ -10,8 +10,8 @@ use ely_gpui_component::{
 };
 use ely_office::{Closing as _, Saving as _, Tabs as _, in_window};
 use gpui::{
-    Action, AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, TaskExt as _, div,
+    Action, AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, TaskExt as _, div,
 };
 
 use crate::document::{RemoveAttachment, SaveAttachment};
@@ -64,23 +64,37 @@ pub fn list(view: &Entity<PdfView>, cx: &mut App) -> AnyElement {
         return div().into_any_element();
     };
     if files.is_empty() {
-        return EmptyState::new("pdf-files-none", IconName::File, Viewer::text(cx, "pdf.files.none", &[])).into_any_element();
+        return EmptyState::new(
+            "pdf-files-none",
+            IconName::File,
+            Viewer::text(cx, "pdf.files.none", &[]),
+        )
+        .into_any_element();
     }
     let total = files.len();
-    let rows = files.iter().enumerate().fold(SelectableList::new("pdf-files"), |list, (at, file)| {
-        let mut about = size(file.size);
-        if !file.mime.is_empty() {
-            about = format!("{about} · {}", file.mime);
-        }
-        if let Some(page) = file.page {
-            about = format!("{about} · {}", Viewer::text(cx, "pdf.page.label", &[("n", &(page + 1).to_string())]));
-        }
-        let mut item = ListItem::new(("pdf-file", at), file.name.clone()).description(about).place(at + 1, total);
-        if !file.note.is_empty() {
-            item = item.detail(file.note.clone());
-        }
-        list.row(file.key.clone(), item)
-    });
+    let rows =
+        files
+            .iter()
+            .enumerate()
+            .fold(SelectableList::new("pdf-files"), |list, (at, file)| {
+                let mut about = size(file.size);
+                if !file.mime.is_empty() {
+                    about = format!("{about} · {}", file.mime);
+                }
+                if let Some(page) = file.page {
+                    about = format!(
+                        "{about} · {}",
+                        Viewer::text(cx, "pdf.page.label", &[("n", &(page + 1).to_string())])
+                    );
+                }
+                let mut item = ListItem::new(("pdf-file", at), file.name.clone())
+                    .description(about)
+                    .place(at + 1, total);
+                if !file.note.is_empty() {
+                    item = item.detail(file.note.clone());
+                }
+                list.row(file.key.clone(), item)
+            });
     let picked = view.clone();
     let rows = rows
         .selected(read.file_pick.clone())
@@ -93,11 +107,21 @@ pub fn list(view: &Entity<PdfView>, cx: &mut App) -> AnyElement {
             })
         });
     let item = |key: &str, action: Box<dyn Action>| {
-        PopupItem::new(Viewer::text(cx, key, &[])).on_click(move |window, cx| window.dispatch_action(action.boxed_clone(), cx))
+        PopupItem::new(Viewer::text(cx, key, &[]))
+            .on_click(move |window, cx| window.dispatch_action(action.boxed_clone(), cx))
     };
-    let popup = Popup::new().item(item("pdf.file.save", Box::new(SaveAttachment))).item(item("pdf.file.remove", Box::new(RemoveAttachment)));
-    let body = div().id("pdf-files-scroll").size_full().overflow_y_scroll().child(rows);
-    ContextMenu::new("pdf-files-menu", popup).size_full().child(body).into_any_element()
+    let popup = Popup::new()
+        .item(item("pdf.file.save", Box::new(SaveAttachment)))
+        .item(item("pdf.file.remove", Box::new(RemoveAttachment)));
+    let body = div()
+        .id("pdf-files-scroll")
+        .size_full()
+        .overflow_y_scroll()
+        .child(rows);
+    ContextMenu::new("pdf-files-menu", popup)
+        .size_full()
+        .child(body)
+        .into_any_element()
 }
 
 impl Viewer {
@@ -109,7 +133,13 @@ impl Viewer {
         self.pick(false, cx, move |_, path: PathBuf, cx| {
             let name = ely_office::files::file_name(&path);
             log::info!("pdf: attaches a file");
-            view.update(cx, |view, cx| view.edit("pdf.doing.attach", move |worker, doc| worker.attach(doc, &name, &path), cx));
+            view.update(cx, |view, cx| {
+                view.edit(
+                    "pdf.doing.attach",
+                    move |worker, doc| worker.attach(doc, &name, &path),
+                    cx,
+                )
+            });
         });
     }
 
@@ -122,7 +152,11 @@ impl Viewer {
         };
         view.update(cx, |view, cx| {
             view.file_pick = None;
-            view.edit("pdf.doing.remove_attachment", move |worker, doc| worker.detach(doc, &key), cx)
+            view.edit(
+                "pdf.doing.remove_attachment",
+                move |worker, doc| worker.detach(doc, &key),
+                cx,
+            )
         });
     }
 
@@ -132,7 +166,10 @@ impl Viewer {
             return self.no_document(cx);
         };
         let read = view.read(cx);
-        let picked = read.file_pick.as_ref().and_then(|key| read.files.as_ref()?.iter().find(|file| &file.key == key));
+        let picked = read
+            .file_pick
+            .as_ref()
+            .and_then(|key| read.files.as_ref()?.iter().find(|file| &file.key == key));
         let Some((key, name)) = picked.map(|file| (file.key.clone(), file.name.clone())) else {
             return;
         };
@@ -159,17 +196,32 @@ impl Viewer {
         .detach_and_log_err(cx);
     }
 
-    pub(crate) fn write_attachment(&mut self, id: u64, key: String, target: PathBuf, cx: &mut Context<Self>) {
+    pub(crate) fn write_attachment(
+        &mut self,
+        id: u64,
+        key: String,
+        target: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tab(id) else {
             return;
         };
         let (shown, opened) = (ely_office::files::file_name(&target), target.clone());
         match self.holder(&target) {
             Ok(None) => {}
-            Ok(Some(_)) => return self.toast(Self::text(cx, "pdf.extract.taken", &[("name", &shown)]), Severity::Danger, cx),
+            Ok(Some(_)) => {
+                return self.toast(
+                    Self::text(cx, "pdf.extract.taken", &[("name", &shown)]),
+                    Severity::Danger,
+                    cx,
+                );
+            }
             Err(error) => return self.failed_write(&shown, &error, cx),
         }
-        let (open, revision) = (tab.session.path().map(PathBuf::from), tab.session.revision());
+        let (open, revision) = (
+            tab.session.path().map(PathBuf::from),
+            tab.session.revision(),
+        );
         self.read_in(
             id,
             move |worker, doc| {
@@ -177,7 +229,11 @@ impl Viewer {
                 ely_files::export(&target, open.as_deref(), &bytes, revision).map(|_| ())
             },
             move |viewer, done, _, cx| match done {
-                Ok(()) => viewer.toast_output(Self::text(cx, "pdf.extract.done", &[("name", &shown)]), opened.clone(), cx),
+                Ok(()) => viewer.toast_output(
+                    Self::text(cx, "pdf.extract.done", &[("name", &shown)]),
+                    opened.clone(),
+                    cx,
+                ),
                 Err(error) => viewer.failed_write(&shown, &error, cx),
             },
             cx,

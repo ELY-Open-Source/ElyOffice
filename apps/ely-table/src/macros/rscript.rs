@@ -86,7 +86,11 @@ fn registry(
                 value.as_ptr(),
                 RRF_RT_REG_SZ,
                 std::ptr::null_mut(),
-                if buffer.is_empty() { std::ptr::null_mut() } else { buffer.as_mut_ptr().cast() },
+                if buffer.is_empty() {
+                    std::ptr::null_mut()
+                } else {
+                    buffer.as_mut_ptr().cast()
+                },
                 &mut size,
             )
         };

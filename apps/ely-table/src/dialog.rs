@@ -250,8 +250,12 @@ impl Book {
             }
         };
         let element = match self.dialog.as_ref()? {
-            Dialog::RMacro(editor) => crate::macros::dialog(this, editor, dismiss, cx).into_any_element(),
-            Dialog::Rename { tab, index, field, .. } => {
+            Dialog::RMacro(editor) => {
+                crate::macros::dialog(this, editor, dismiss, cx).into_any_element()
+            }
+            Dialog::Rename {
+                tab, index, field, ..
+            } => {
                 let names = self.sheet_in(*tab)?.2;
                 crate::sheets::dialogs::rename(this, (*index, field, names), dismiss, cx)
                     .into_any_element()
@@ -312,8 +316,14 @@ impl Book {
                 show,
                 order,
                 ..
-            } => data::column_dialog(this, (*column, entries, picked, search), (show, order), dismiss, cx)
-                .into_any_element(),
+            } => data::column_dialog(
+                this,
+                (*column, entries, picked, search),
+                (show, order),
+                dismiss,
+                cx,
+            )
+            .into_any_element(),
             Dialog::Validation { rule, fields, .. } => {
                 rules::validation_dialog(this, (rule, fields), dismiss, cx).into_any_element()
             }
@@ -346,12 +356,23 @@ impl Book {
                 dest,
                 editing,
                 ..
-            } => analysis::pivot_dialog(this, (source, fields, layout, dest, *editing), dismiss, cx)
-                .into_any_element(),
-            Dialog::TableStyle { picked, preset, header, total_row, .. } => {
-                crate::table_style::table_style_dialog(this, (picked, *preset, *header, *total_row), dismiss, cx)
+            } => {
+                analysis::pivot_dialog(this, (source, fields, layout, dest, *editing), dismiss, cx)
                     .into_any_element()
             }
+            Dialog::TableStyle {
+                picked,
+                preset,
+                header,
+                total_row,
+                ..
+            } => crate::table_style::table_style_dialog(
+                this,
+                (picked, *preset, *header, *total_row),
+                dismiss,
+                cx,
+            )
+            .into_any_element(),
             Dialog::Chart {
                 chart,
                 look,

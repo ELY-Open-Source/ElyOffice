@@ -3,8 +3,7 @@
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
     Account, AccountId, DraftId, Left, Part, Reason, Remote, Role, Store, TlsConnector, Unsent,
-    drafts,
-    sync,
+    drafts, sync,
 };
 use gpui::{App, Context, SharedString, WeakEntity, WindowHandle};
 

@@ -67,10 +67,21 @@ pub(crate) fn span(from: f32, to: f32, sf: f32, side: i32) -> std::ops::RangeInc
 }
 
 /// Draws `image`, logging failure and first success (PERF-05).
-fn drawn_tile(image: Arc<RenderImage>, page: usize, view: gpui::Entity<PdfView>) -> gpui::Canvas<()> {
+fn drawn_tile(
+    image: Arc<RenderImage>,
+    page: usize,
+    view: gpui::Entity<PdfView>,
+) -> gpui::Canvas<()> {
     canvas(
         |_, _, _| {},
-        move |bounds, _, window, cx| match window.paint_image(bounds, bounds, Default::default(), image.clone(), 0, false) {
+        move |bounds, _, window, cx| match window.paint_image(
+            bounds,
+            bounds,
+            Default::default(),
+            image.clone(),
+            0,
+            false,
+        ) {
             Ok(()) => view.update(cx, |view, _| {
                 if !view.drawn && bounds.size.width > px(0.0) && bounds.size.height > px(0.0) {
                     log::info!("pdf: first tile drawn, page {page}");
@@ -99,10 +110,20 @@ pub(crate) struct Batch {
 }
 
 /// Packs missing tiles of one page into one render box.
-pub(crate) fn batch(wanted: &[(TileKey, [i32; 4])]) -> Option<Batch> {
+pub(crate) fn batch(
+    wanted: &[(TileKey, [i32; 4])],
+    solo: &std::collections::HashSet<TileKey>,
+) -> Option<Batch> {
     let &(first, rect) = wanted.first()?;
     if rect[2] <= 0 || rect[3] <= 0 {
         return None;
+    }
+    if solo.contains(&first) {
+        return Some(Batch {
+            first,
+            region: rect,
+            items: vec![(first, rect)],
+        });
     }
     let mut bounds = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     let mut items = vec![(first, rect)];
@@ -111,7 +132,11 @@ pub(crate) fn batch(wanted: &[(TileKey, [i32; 4])]) -> Option<Batch> {
         if (key.page, key.scale, key.rotate) != (first.page, first.scale, first.rotate) {
             break;
         }
-        if r[2] <= 0 || r[3] <= 0 || items.iter().any(|(seen, _)| *seen == key) {
+        if r[2] <= 0
+            || r[3] <= 0
+            || solo.contains(&key)
+            || items.iter().any(|(seen, _)| *seen == key)
+        {
             continue;
         }
         let next = [
@@ -129,8 +154,17 @@ pub(crate) fn batch(wanted: &[(TileKey, [i32; 4])]) -> Option<Batch> {
         area = next_area;
         items.push((key, r));
     }
-    let region = [bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]];
-    Some(Batch { first, region, items })
+    let region = [
+        bounds[0],
+        bounds[1],
+        bounds[2] - bounds[0],
+        bounds[3] - bounds[1],
+    ];
+    Some(Batch {
+        first,
+        region,
+        items,
+    })
 }
 
 /// Slices a batched BGRA region into per-tile images.
@@ -142,18 +176,26 @@ pub(crate) fn slice(
     if let &[(key, rect)] = items
         && rect == region
     {
-        return Some(vec![(key, picture((rect[2] as u32, rect[3] as u32), bgra)?)]);
+        return Some(vec![(
+            key,
+            picture((rect[2] as u32, rect[3] as u32), bgra)?,
+        )]);
     }
     let stride = usize::try_from(region[2]).ok()?.checked_mul(4)?;
     let mut out = Vec::with_capacity(items.len());
     for &(key, rect) in items {
         let x = usize::try_from(rect[0] - region[0]).ok()?;
         let y = usize::try_from(rect[1] - region[1]).ok()?;
-        let (w, h) = (usize::try_from(rect[2]).ok()?, usize::try_from(rect[3]).ok()?);
+        let (w, h) = (
+            usize::try_from(rect[2]).ok()?,
+            usize::try_from(rect[3]).ok()?,
+        );
         let row_bytes = w.checked_mul(4)?;
         let mut buf = Vec::with_capacity(row_bytes.checked_mul(h)?);
         for row in 0..h {
-            let start = (y + row).checked_mul(stride)?.checked_add(x.checked_mul(4)?)?;
+            let start = (y + row)
+                .checked_mul(stride)?
+                .checked_add(x.checked_mul(4)?)?;
             buf.extend_from_slice(bgra.get(start..start + row_bytes)?);
         }
         out.push((key, picture((w as u32, h as u32), buf)?));
@@ -164,8 +206,17 @@ pub(crate) fn slice(
 impl PdfView {
     /// The layout in the room last painted.
     pub fn laid_out(&self) -> Layout {
-        let room = (f32::from(self.room.size.width), f32::from(self.room.size.height));
-        layout(&self.sizes, self.rotate, (self.mode, self.zoom), room, self.current)
+        let room = (
+            f32::from(self.room.size.width),
+            f32::from(self.room.size.height),
+        );
+        layout(
+            &self.sizes,
+            self.rotate,
+            (self.mode, self.zoom),
+            room,
+            self.current,
+        )
     }
 
     /// Percent of actual size, as the default zoom.
@@ -179,16 +230,25 @@ impl PdfView {
         let offset = self.scroll.offset();
         let x = f32::from(at.x - self.room.origin.x - offset.x);
         let y = f32::from(at.y - self.room.origin.y - offset.y);
-        let place = laid.placed.iter().find(|p| x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h)?;
+        let place = laid
+            .placed
+            .iter()
+            .find(|p| x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h)?;
         let local = ((x - place.x) / laid.scale, (y - place.y) / laid.scale);
-        Some((place.page, from_view(local, self.sizes[place.page], self.rotate)))
+        Some((
+            place.page,
+            from_view(local, self.sizes[place.page], self.rotate),
+        ))
     }
 
     /// Freezes `page`'s place in the window for a gesture.
     pub fn grip(&mut self, page: usize) {
         let (laid, offset) = (self.laid_out(), self.scroll.offset());
         self.grip = laid.placed.iter().find(|p| p.page == page).map(|place| {
-            let origin = point(self.room.origin.x + offset.x + px(place.x), self.room.origin.y + offset.y + px(place.y));
+            let origin = point(
+                self.room.origin.x + offset.x + px(place.x),
+                self.room.origin.y + offset.y + px(place.y),
+            );
             (page, origin, laid.scale)
         });
     }
@@ -196,12 +256,19 @@ impl PdfView {
     /// A window point on the gripped page, as pressed.
     pub fn held_at(&self, at: Point<Pixels>) -> Option<(usize, (f32, f32))> {
         let (page, origin, scale) = self.grip?;
-        let local = (f32::from(at.x - origin.x) / scale, f32::from(at.y - origin.y) / scale);
+        let local = (
+            f32::from(at.x - origin.x) / scale,
+            f32::from(at.y - origin.y) / scale,
+        );
         Some((page, from_view(local, self.sizes[page], self.rotate)))
     }
 
     /// Pages in view, and which; missing tiles asked.
-    pub fn page_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> (AnyElement, Vec<usize>) {
+    pub fn page_view(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (AnyElement, Vec<usize>) {
         if self.measured == self.sizes.len()
             && self.room.size.width > px(0.0)
             && self.room.size.height > px(0.0)
@@ -216,14 +283,20 @@ impl PdfView {
         if let Some((x, y)) = self.go_to.take() {
             self.scroll.set_offset(point(px(-x), px(-y)));
         }
-        let (left, top) = (-f32::from(self.scroll.offset().x), -f32::from(self.scroll.offset().y));
+        let (left, top) = (
+            -f32::from(self.scroll.offset().x),
+            -f32::from(self.scroll.offset().y),
+        );
         let showing = self.showing(sf);
         // Half a page past a jump's lead counts.
         let ahead = |p: &Placed| match self.mode {
             Mode::Horizontal => p.x + p.w > left + (GAP * 3.0).min(GAP + p.w / 2.0),
             _ => p.y + p.h > top + (GAP * 3.0).min(GAP * 2.0 + p.h / 2.0),
         };
-        let room = (f32::from(self.room.size.width), f32::from(self.room.size.height));
+        let room = (
+            f32::from(self.room.size.width),
+            f32::from(self.room.size.height),
+        );
         // Pages past the end never reach the edge.
         let ended = match self.mode {
             Mode::Horizontal => left + room.0 >= laid.size.0 - 0.5,
@@ -235,8 +308,18 @@ impl PdfView {
             let now = match self.mode {
                 Mode::Single => self.current,
                 // Either page of a pair in view may be current.
-                Mode::Two | Mode::Book if held && pair(self.mode, first.page) == pair(self.mode, self.current) => self.current,
-                _ if ended && showing.iter().any(|s| s.place.page == self.current && ahead(&s.place)) => self.current,
+                Mode::Two | Mode::Book
+                    if held && pair(self.mode, first.page) == pair(self.mode, self.current) =>
+                {
+                    self.current
+                }
+                _ if ended
+                    && showing
+                        .iter()
+                        .any(|s| s.place.page == self.current && ahead(&s.place)) =>
+                {
+                    self.current
+                }
                 _ => first.page,
             };
             if now != self.current {
@@ -246,7 +329,8 @@ impl PdfView {
         }
         let missing = |screen: &[crate::backdrop::Showing]| -> Vec<(TileKey, [i32; 4])> {
             let keys = screen.iter().flat_map(|s| s.keys.iter().copied());
-            keys.filter(|(key, _)| !self.tiles.contains_key(key) && !self.failed.contains(key)).collect()
+            keys.filter(|(key, _)| !self.tiles.contains_key(key) && !self.failed.contains(key))
+                .collect()
         };
         let ahead = self.ahead(sf);
         let mut wanted = missing(&showing);
@@ -337,7 +421,9 @@ impl PdfView {
                     })
                 }
             })
-            .on_mouse_down(MouseButton::Right, move |event, _, cx| right.update(cx, |view, cx| view.point_menu(event.position, cx)))
+            .on_mouse_down(MouseButton::Right, move |event, _, cx| {
+                right.update(cx, |view, cx| view.point_menu(event.position, cx))
+            })
             .on_mouse_up(MouseButton::Left, move |event, _, cx| {
                 up.update(cx, |view, cx| match view.tool {
                     tool if tool.selects() => view.finish_select(event.position, cx),
@@ -349,7 +435,13 @@ impl PdfView {
                 view.forget_place();
                 cx.notify();
             }))
-            .child(div().relative().w(px(laid.size.0)).h(px(laid.size.1)).children(pages));
+            .child(
+                div()
+                    .relative()
+                    .w(px(laid.size.0))
+                    .h(px(laid.size.1))
+                    .children(pages),
+            );
         // Measures the view itself, which does not scroll.
         let measure = canvas(
             move |bounds, _, cx| {
@@ -387,17 +479,20 @@ impl PdfView {
         if self.painting {
             return;
         }
-        let Some(Batch { first, region, items }) = batch(&wanted) else {
+        let Some(Batch {
+            first,
+            region,
+            items,
+        }) = batch(&wanted, &self.solo)
+        else {
             return;
         };
         self.painting = true;
         let (doc, scale, version) = (self.doc, first.scale as f32 / 1000.0, self.version);
         let keys: Vec<TileKey> = items.iter().map(|(key, _)| *key).collect();
-        self.off(
-            move |worker| {
-                let tile = worker.render(doc, first.page, (scale, first.rotate), region)?;
-                Ok((tile.damaged, slice(region, tile.bgra, &items)))
-            },
+        self.off_map(
+            move |worker| worker.render(doc, first.page, (scale, first.rotate), region),
+            move |tile| (tile.damaged, slice(region, tile.bgra, &items)),
             move |view, painted, cx| {
                 view.painting = false;
                 if view.version != version {
@@ -411,19 +506,26 @@ impl PdfView {
                         }
                         log::debug!("pdf: {} tiles of page {} came", tiles.len(), first.page);
                         for (key, image) in tiles {
+                            view.solo.remove(&key);
                             if let Some(old) = view.tiles.insert(key, image) {
                                 view.retired.push(old);
                             }
                         }
                     }
                     Ok((_, None)) => log::error!("pdf: a tile came back the wrong size"),
-                    Err(error) if ely_pdf_engine::is_stale(&error) => log::info!("pdf: a tile from before an edit is dropped"),
+                    Err(error) if ely_pdf_engine::is_stale(&error) => {
+                        log::info!("pdf: a tile from before an edit is dropped")
+                    }
                     Err(error) => {
-                        // Failed tiles are not asked again; once said.
-                        let first_err = view.failed.is_empty();
-                        view.failed.extend(keys);
-                        if first_err {
-                            view.fail("pdf.doing.page", &error, cx);
+                        if keys.len() > 1 {
+                            view.solo.extend(keys);
+                        } else if let Some(&key) = keys.first() {
+                            view.solo.remove(&key);
+                            let first_err = view.failed.is_empty();
+                            view.failed.insert(key);
+                            if first_err {
+                                view.fail("pdf.doing.page", &error, cx);
+                            }
                         }
                     }
                 }
@@ -446,8 +548,15 @@ mod tests {
             let there = to_view(point, size, rotate);
             assert_eq!(from_view(there, size, rotate), point, "{rotate}");
         }
-        assert_eq!(to_view((0.0, 0.0), size, 90), (792.0, 0.0), "the top left goes to the right");
-        assert_eq!(rect_on([0.0, 0.0, 10.0, 20.0], size, 90, 2.0), (1544.0, 0.0, 40.0, 20.0));
+        assert_eq!(
+            to_view((0.0, 0.0), size, 90),
+            (792.0, 0.0),
+            "the top left goes to the right"
+        );
+        assert_eq!(
+            rect_on([0.0, 0.0, 10.0, 20.0], size, 90, 2.0),
+            (1544.0, 0.0, 40.0, 20.0)
+        );
     }
 
     #[test]
@@ -458,25 +567,54 @@ mod tests {
     }
 
     fn key(page: usize, tx: i32, ty: i32) -> (TileKey, [i32; 4]) {
-        let tile = TileKey { page, scale: 2000, rotate: 0, tx, ty };
+        let tile = TileKey {
+            page,
+            scale: 2000,
+            rotate: 0,
+            tx,
+            ty,
+        };
         (tile, [tx * TILE, ty * TILE, TILE, TILE])
     }
 
     #[test]
     fn batch_packs_one_page_and_respects_bounds() {
-        let grid = vec![key(0, 0, 0), key(0, 1, 0), key(0, 0, 1), key(0, 1, 1), key(0, 0, 0), key(1, 0, 0)];
-        let got = batch(&grid).expect("a batch");
+        let none = std::collections::HashSet::new();
+        let grid = vec![
+            key(0, 0, 0),
+            key(0, 1, 0),
+            key(0, 0, 1),
+            key(0, 1, 1),
+            key(0, 0, 0),
+            key(1, 0, 0),
+        ];
+        let got = batch(&grid, &none).expect("a batch");
         assert_eq!(got.first, grid[0].0);
         assert_eq!(got.region, [0, 0, TILE * 2, TILE * 2]);
-        assert_eq!(got.items.len(), 4, "stops at page boundary and deduplicates");
+        assert_eq!(
+            got.items.len(),
+            4,
+            "stops at page boundary and deduplicates"
+        );
 
-        let huge: Vec<_> = (0..5).flat_map(|ty| (0..5).map(move |tx| key(0, tx, ty))).collect();
-        let got = batch(&huge).expect("capped batch");
+        let solo = std::collections::HashSet::from([grid[0].0]);
+        let got = batch(&grid, &solo).expect("solo batch");
+        assert_eq!(got.items.len(), 1, "solo tile renders alone");
+        assert_eq!(got.region, grid[0].1);
+
+        let huge: Vec<_> = (0..5)
+            .flat_map(|ty| (0..5).map(move |tx| key(0, tx, ty)))
+            .collect();
+        let got = batch(&huge, &none).expect("capped batch");
         assert!((got.region[2] as u64) * (got.region[3] as u64) <= BATCH_PIXELS);
-        assert!(got.items.len() >= 12 && got.items.len() <= 16, "packs up to cap: {}", got.items.len());
+        assert!(
+            got.items.len() >= 12 && got.items.len() <= 16,
+            "packs up to cap: {}",
+            got.items.len()
+        );
 
         let sparse = vec![key(0, 0, 0), key(0, 4, 4)];
-        let got = batch(&sparse).expect("sparse batch");
+        let got = batch(&sparse, &none).expect("sparse batch");
         assert_eq!(got.region, [0, 0, TILE, TILE]);
         assert_eq!(got.items.len(), 1, "does not bridge empty space");
     }
@@ -490,14 +628,53 @@ mod tests {
                 bgra.extend_from_slice(&[x, y, x + y, 0xff]);
             }
         }
-        let a = (TileKey { page: 0, scale: 1000, rotate: 0, tx: 0, ty: 0 }, [0, 0, 2, 2]);
-        let b = (TileKey { page: 0, scale: 1000, rotate: 0, tx: 1, ty: 0 }, [2, 0, 2, 2]);
-        let c = (TileKey { page: 0, scale: 1000, rotate: 0, tx: 0, ty: 1 }, [0, 2, 4, 1]);
+        let a = (
+            TileKey {
+                page: 0,
+                scale: 1000,
+                rotate: 0,
+                tx: 0,
+                ty: 0,
+            },
+            [0, 0, 2, 2],
+        );
+        let b = (
+            TileKey {
+                page: 0,
+                scale: 1000,
+                rotate: 0,
+                tx: 1,
+                ty: 0,
+            },
+            [2, 0, 2, 2],
+        );
+        let c = (
+            TileKey {
+                page: 0,
+                scale: 1000,
+                rotate: 0,
+                tx: 0,
+                ty: 1,
+            },
+            [0, 2, 4, 1],
+        );
         let parts = slice(region, bgra, &[a, b, c]).expect("sliced");
         assert_eq!(parts.len(), 3);
-        assert_eq!(parts[0].1.as_bytes(0).expect("a"), &[0, 0, 0, 255, 1, 0, 1, 255, 0, 1, 1, 255, 1, 1, 2, 255]);
-        assert_eq!(parts[1].1.as_bytes(0).expect("b"), &[2, 0, 2, 255, 3, 0, 3, 255, 2, 1, 3, 255, 3, 1, 4, 255]);
-        assert_eq!(parts[2].1.as_bytes(0).expect("c"), &[0, 2, 2, 255, 1, 2, 3, 255, 2, 2, 4, 255, 3, 2, 5, 255]);
-        assert!(slice(region, vec![0; 8], &[a, b]).is_none(), "short buffer rejected");
+        assert_eq!(
+            parts[0].1.as_bytes(0).expect("a"),
+            &[0, 0, 0, 255, 1, 0, 1, 255, 0, 1, 1, 255, 1, 1, 2, 255]
+        );
+        assert_eq!(
+            parts[1].1.as_bytes(0).expect("b"),
+            &[2, 0, 2, 255, 3, 0, 3, 255, 2, 1, 3, 255, 3, 1, 4, 255]
+        );
+        assert_eq!(
+            parts[2].1.as_bytes(0).expect("c"),
+            &[0, 2, 2, 255, 1, 2, 3, 255, 2, 2, 4, 255, 3, 2, 5, 255]
+        );
+        assert!(
+            slice(region, vec![0; 8], &[a, b]).is_none(),
+            "short buffer rejected"
+        );
     }
 }

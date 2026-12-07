@@ -23,18 +23,32 @@ pub(super) fn rpm_lists(name: &str) -> io::Result<bool> {
 
 impl Package {
     /// The manager and package holding `slug`.
-    pub(super) fn of(root: &Path, slug: &str, rpm: &dyn Fn(&str) -> io::Result<bool>) -> io::Result<(Self, String)> {
+    pub(super) fn of(
+        root: &Path,
+        slug: &str,
+        rpm: &dyn Fn(&str) -> io::Result<bool>,
+    ) -> io::Result<(Self, String)> {
         for name in [slug, SUITE] {
             if let Some(manager) = Self::listing(root, name, rpm)? {
                 return Ok((manager, name.to_string()));
             }
         }
-        Err(io::Error::new(io::ErrorKind::NotFound, format!("no package manager lists {slug} or {SUITE}")))
+        Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("no package manager lists {slug} or {SUITE}"),
+        ))
     }
 
     /// The manager whose records under `root` list `slug`.
-    fn listing(root: &Path, slug: &str, rpm: &dyn Fn(&str) -> io::Result<bool>) -> io::Result<Option<Self>> {
-        if root.join(format!("var/lib/dpkg/info/{slug}.list")).try_exists()? {
+    fn listing(
+        root: &Path,
+        slug: &str,
+        rpm: &dyn Fn(&str) -> io::Result<bool>,
+    ) -> io::Result<Option<Self>> {
+        if root
+            .join(format!("var/lib/dpkg/info/{slug}.list"))
+            .try_exists()?
+        {
             return Ok(Some(Self::Deb));
         }
         let pacman = root.join("var/lib/pacman/local");
@@ -42,13 +56,17 @@ impl Package {
             for entry in std::fs::read_dir(&pacman)? {
                 let name = entry?.file_name();
                 // pacman names it `<name>-<version>-<release>`.
-                let version = name.to_str().and_then(|name| name.strip_prefix(slug)?.strip_prefix('-'));
-                if version.is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit())) {
+                let version = name
+                    .to_str()
+                    .and_then(|name| name.strip_prefix(slug)?.strip_prefix('-'));
+                if version.is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit()))
+                {
                     return Ok(Some(Self::Arch));
                 }
             }
         }
-        let database = root.join("usr/lib/sysimage/rpm").try_exists()? || root.join("var/lib/rpm").try_exists()?;
+        let database = root.join("usr/lib/sysimage/rpm").try_exists()?
+            || root.join("var/lib/rpm").try_exists()?;
         // A database alone says nothing of this app.
         Ok((database && rpm(slug)?).then_some(Self::Rpm))
     }

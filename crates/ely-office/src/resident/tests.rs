@@ -17,8 +17,14 @@ fn the_start_does_not_wait_for_the_unit_check() {
         });
         returned.send(()).expect("the test waits for the start");
     });
-    back.recv_timeout(Duration::from_secs(5)).expect("the start went on while the check was held");
-    assert!(finished.try_recv().is_err(), "the check ran before it was released");
+    back.recv_timeout(Duration::from_secs(5))
+        .expect("the start went on while the check was held");
+    assert!(
+        finished.try_recv().is_err(),
+        "the check ran before it was released"
+    );
     release.send(()).expect("the check is waiting");
-    finished.recv_timeout(Duration::from_secs(5)).expect("the check ran after release");
+    finished
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the check ran after release");
 }

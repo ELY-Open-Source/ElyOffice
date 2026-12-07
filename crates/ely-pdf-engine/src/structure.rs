@@ -21,10 +21,23 @@ pub enum Target {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BookmarkChange {
     /// Before the bookmark at `path`, or last past the end.
-    Add { path: Vec<usize>, title: String, page: usize, y: f32 },
+    Add {
+        path: Vec<usize>,
+        title: String,
+        page: usize,
+        y: f32,
+    },
     /// `expect` is its title as read; another refuses.
-    Edit { path: Vec<usize>, expect: String, title: Option<String>, to: Option<(usize, f32)> },
-    Delete { path: Vec<usize>, expect: String },
+    Edit {
+        path: Vec<usize>,
+        expect: String,
+        title: Option<String>,
+        to: Option<(usize, f32)>,
+    },
+    Delete {
+        path: Vec<usize>,
+        expect: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -39,9 +52,19 @@ pub struct Link {
 /// A link change; `expect` is the address as read.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LinkChange {
-    Add { rect: [f32; 4], to: Target },
-    Edit { index: usize, expect: String, to: Target },
-    Delete { index: usize, expect: String },
+    Add {
+        rect: [f32; 4],
+        to: Target,
+    },
+    Edit {
+        index: usize,
+        expect: String,
+        to: Target,
+    },
+    Delete {
+        index: usize,
+        expect: String,
+    },
 }
 
 /// The document's properties; none when the file has none.
@@ -93,8 +116,18 @@ fn parsed(bytes: &[u8]) -> io::Result<Value> {
 impl Worker {
     pub fn change_bookmark(&mut self, doc: Doc, change: &BookmarkChange) -> io::Result<String> {
         let spec = match change {
-            BookmarkChange::Add { path, title, page, y } => json!({ "op": "add", "path": path, "title": title, "page": page, "y": y }),
-            BookmarkChange::Edit { path, expect, title, to } => {
+            BookmarkChange::Add {
+                path,
+                title,
+                page,
+                y,
+            } => json!({ "op": "add", "path": path, "title": title, "page": page, "y": y }),
+            BookmarkChange::Edit {
+                path,
+                expect,
+                title,
+                to,
+            } => {
                 let mut spec = json!({ "op": "edit", "path": path, "expect": expect });
                 if let Some(title) = title {
                     spec["title"] = json!(title);
@@ -104,7 +137,9 @@ impl Worker {
                 }
                 spec
             }
-            BookmarkChange::Delete { path, expect } => json!({ "op": "delete", "path": path, "expect": expect }),
+            BookmarkChange::Delete { path, expect } => {
+                json!({ "op": "delete", "path": path, "expect": expect })
+            }
         };
         let ask = self.on(&doc)?.str(&spec.to_string());
         Unpack::new(&self.request(tag::OUTLINE_EDIT, &ask.bytes())?).str()
@@ -115,22 +150,36 @@ impl Worker {
         let list = reply.as_array().ok_or_else(|| bad("link list", &reply))?;
         list.iter()
             .map(|value| {
-                let rect = value["rect"].as_array().filter(|r| r.len() == 4).ok_or_else(|| bad("link", value))?;
+                let rect = value["rect"]
+                    .as_array()
+                    .filter(|r| r.len() == 4)
+                    .ok_or_else(|| bad("link", value))?;
                 let mut out = [0f32; 4];
                 for (at, side) in rect.iter().enumerate() {
                     out[at] = side.as_f64().ok_or_else(|| bad("link", value))? as f32;
                 }
                 Ok(Link {
                     rect: out,
-                    uri: value["uri"].as_str().ok_or_else(|| bad("link", value))?.to_string(),
-                    page: usize::try_from(value["page"].as_i64().ok_or_else(|| bad("link", value))?).ok(),
+                    uri: value["uri"]
+                        .as_str()
+                        .ok_or_else(|| bad("link", value))?
+                        .to_string(),
+                    page: usize::try_from(
+                        value["page"].as_i64().ok_or_else(|| bad("link", value))?,
+                    )
+                    .ok(),
                     y: value["y"].as_f64().ok_or_else(|| bad("link", value))? as f32,
                 })
             })
             .collect()
     }
 
-    pub fn change_link(&mut self, doc: Doc, page: usize, change: &LinkChange) -> io::Result<String> {
+    pub fn change_link(
+        &mut self,
+        doc: Doc,
+        page: usize,
+        change: &LinkChange,
+    ) -> io::Result<String> {
         let spec = match change {
             LinkChange::Add { rect, to } => {
                 let mut spec = json!({ "op": "add", "rect": rect });
@@ -142,7 +191,9 @@ impl Worker {
                 target(&mut spec, to);
                 spec
             }
-            LinkChange::Delete { index, expect } => json!({ "op": "delete", "index": index, "expect": expect }),
+            LinkChange::Delete { index, expect } => {
+                json!({ "op": "delete", "index": index, "expect": expect })
+            }
         };
         let ask = self.on(&doc)?.u64(page as u64).str(&spec.to_string());
         Unpack::new(&self.request(tag::LINK_EDIT, &ask.bytes())?).str()
@@ -169,22 +220,40 @@ impl Worker {
 
     /// Sets Title, Author, Subject or Keywords, one step.
     pub fn set_properties(&mut self, doc: Doc, changes: &[(&str, &str)]) -> io::Result<String> {
-        let spec: serde_json::Map<String, Value> = changes.iter().map(|(key, value)| (key.to_string(), json!(value))).collect();
+        let spec: serde_json::Map<String, Value> = changes
+            .iter()
+            .map(|(key, value)| (key.to_string(), json!(value)))
+            .collect();
         let ask = self.whole(&doc)?.str(&Value::Object(spec).to_string());
         Unpack::new(&self.request(tag::SET_METADATA, &ask.bytes())?).str()
     }
 
     pub fn attachments(&mut self, doc: Doc) -> io::Result<Vec<Attachment>> {
         let reply = parsed(&self.request(tag::ATTACHMENTS, &self.whole(&doc)?.bytes())?)?;
-        let list = reply.as_array().ok_or_else(|| bad("attachment list", &reply))?;
+        let list = reply
+            .as_array()
+            .ok_or_else(|| bad("attachment list", &reply))?;
         list.iter()
             .map(|value| {
-                let text = |key: &str| value[key].as_str().map(str::to_string).ok_or_else(|| bad(key, value));
-                let date = |key: &str| value[key].as_i64().map(|at| (at >= 0).then_some(at)).ok_or_else(|| bad(key, value));
+                let text = |key: &str| {
+                    value[key]
+                        .as_str()
+                        .map(str::to_string)
+                        .ok_or_else(|| bad(key, value))
+                };
+                let date = |key: &str| {
+                    value[key]
+                        .as_i64()
+                        .map(|at| (at >= 0).then_some(at))
+                        .ok_or_else(|| bad(key, value))
+                };
                 Ok(Attachment {
                     key: text("key")?,
                     name: text("name")?,
-                    page: usize::try_from(value["page"].as_i64().ok_or_else(|| bad("page", value))?).ok(),
+                    page: usize::try_from(
+                        value["page"].as_i64().ok_or_else(|| bad("page", value))?,
+                    )
+                    .ok(),
                     size: value["size"].as_u64().ok_or_else(|| bad("size", value))?,
                     created: date("created")?,
                     modified: date("modified")?,
@@ -201,8 +270,11 @@ impl Worker {
 
     /// Embeds the file at `path` as `name`; the mark.
     pub fn attach(&mut self, doc: Doc, name: &str, path: &Path) -> io::Result<String> {
-        let path = path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
-        Unpack::new(&self.request(tag::ATTACH, &self.whole(&doc)?.str(name).str(path).bytes())?).str()
+        let path = path
+            .to_str()
+            .ok_or_else(|| io::Error::other("a path that is not UTF-8"))?;
+        Unpack::new(&self.request(tag::ATTACH, &self.whole(&doc)?.str(name).str(path).bytes())?)
+            .str()
     }
 
     pub fn detach(&mut self, doc: Doc, key: &str) -> io::Result<String> {

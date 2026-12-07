@@ -77,20 +77,32 @@ impl Deck {
             Ok(Found::Ours(held)) => held,
             Ok(Found::Nothing) => return,
             Ok(Found::Theirs(comment)) => {
-                log::info!("show: tab {id}'s file has another program's zip comment; saves keep it");
+                log::info!(
+                    "show: tab {id}'s file has another program's zip comment; saves keep it"
+                );
                 if let Some(tab) = self.tab_mut(id) {
                     tab.extra.kept.theirs = Some(comment);
                 }
                 return;
             }
             Err(error) => {
-                log::warn!("show: tab {id}'s countdowns and scoreboards did not read: {}", ely_lok::logged(&error));
+                log::warn!(
+                    "show: tab {id}'s countdowns and scoreboards did not read: {}",
+                    ely_lok::logged(&error)
+                );
                 let text = Deck::text(cx, "show.keep.unread", &[("error", &error.to_string())]);
                 return self.toast(text, Severity::Warning, cx);
             }
         };
-        log::info!("show: tab {id}'s file keeps {} slides' countdowns or scoreboards", held.len());
-        let last = held.iter().filter_map(|held| held.timer).map(|timer| timer.id).max();
+        log::info!(
+            "show: tab {id}'s file keeps {} slides' countdowns or scoreboards",
+            held.len()
+        );
+        let last = held
+            .iter()
+            .filter_map(|held| held.timer)
+            .map(|timer| timer.id)
+            .max();
         if let Some(last) = last {
             let clocks = self.clocks(id, cx);
             clocks.update(cx, |clocks, _| clocks.taken(last));
@@ -100,7 +112,10 @@ impl Deck {
         };
         for held in held {
             let Some(&slide) = extra.slide_ids.get(held.at) else {
-                log::warn!("show: tab {id}'s file keeps data for slide {}, which it lacks", held.at + 1);
+                log::warn!(
+                    "show: tab {id}'s file keeps data for slide {}, which it lacks",
+                    held.at + 1
+                );
                 continue;
             };
             if let Some(score) = held.score {
@@ -115,7 +130,10 @@ impl Deck {
 
     /// A hidden tab's slide ids, read after its edits.
     pub fn follow_ids(&mut self, id: u64, rev: u64, cx: &mut Context<Self>) {
-        let Some(tab) = self.tab_mut(id).filter(|tab| tab.extra.ids_rev != Some(rev)) else {
+        let Some(tab) = self
+            .tab_mut(id)
+            .filter(|tab| tab.extra.ids_rev != Some(rev))
+        else {
             return;
         };
         tab.extra.ids_rev = Some(rev);
@@ -145,15 +163,28 @@ impl Deck {
     }
 
     /// Slides `ids` live at `at`; a gone slide's clock waits.
-    pub fn see_live(&mut self, id: u64, at: ely_lok::Doc, ids: HashSet<u64>, cx: &mut Context<Self>) {
+    pub fn see_live(
+        &mut self,
+        id: u64,
+        at: ely_lok::Doc,
+        ids: HashSet<u64>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(extra) = self.tab_mut(id).map(|tab| &mut tab.extra) else {
             return;
         };
         // Reads land out of order; the newest document wins.
-        if extra.live.as_ref().is_some_and(|(seen, _)| seen.newer_than(&at)) {
+        if extra
+            .live
+            .as_ref()
+            .is_some_and(|(seen, _)| seen.newer_than(&at))
+        {
             return;
         }
-        let gone: HashSet<u64> = (extra.timers.iter()).filter(|(slide, _)| !ids.contains(slide)).map(|(_, timer)| timer.id).collect();
+        let gone: HashSet<u64> = (extra.timers.iter())
+            .filter(|(slide, _)| !ids.contains(slide))
+            .map(|(_, timer)| timer.id)
+            .collect();
         extra.live = Some((at, ids));
         if let Some(clocks) = extra.clocks.clone() {
             clocks.update(cx, |clocks, cx| clocks.hold(&gone, cx));
@@ -183,7 +214,11 @@ impl Deck {
         if let Some(tab) = self.tab_mut(id) {
             // By slide id: moving a slide is the kernel's edit.
             let kept = &tab.extra.kept;
-            let saved = if tab.exporting { &kept.saving } else { &kept.saved };
+            let saved = if tab.exporting {
+                &kept.saving
+            } else {
+                &kept.saved
+            };
             // Gone slides' entries stay; the kernel reports the delete.
             if marks(&tab.extra) != *saved {
                 tab.session.edit();
@@ -194,14 +229,22 @@ impl Deck {
 
     /// The kernel's undo to saved does not undo ours.
     pub fn stay_unsaved(&mut self, id: u64, cx: &mut Context<Self>) {
-        let saved = self.tab(id).is_some_and(|tab| tab.session.state() == ely_files::SaveState::Saved);
+        let saved = self
+            .tab(id)
+            .is_some_and(|tab| tab.session.state() == ely_files::SaveState::Saved);
         if saved {
             self.mark_unsaved(id, cx);
         }
     }
 
     /// What saving tab `id` adds to the bytes.
-    pub fn keeping(&mut self, id: u64, format: &str, ask: Ask, cx: &mut Context<Self>) -> Option<Finish<Deck>> {
+    pub fn keeping(
+        &mut self,
+        id: u64,
+        format: &str,
+        ask: Ask,
+        cx: &mut Context<Self>,
+    ) -> Option<Finish<Deck>> {
         let tab = self.tab_mut(id)?;
         let (scores, timers) = marks(&tab.extra);
         tab.extra.kept.saving = (scores.clone(), timers.clone());
@@ -220,7 +263,11 @@ impl Deck {
                 (true, None) => Ok(bytes),
                 (true, Some(theirs)) => package::attach(bytes, &theirs),
                 // Theirs is never written over: the save fails.
-                (false, Some(_)) => Err(Worded::error(io::ErrorKind::InvalidData, "show.keep.theirs", &[])),
+                (false, Some(_)) => Err(Worded::error(
+                    io::ErrorKind::InvalidData,
+                    "show.keep.theirs",
+                    &[],
+                )),
                 (false, None) => package::seal(bytes, &renamed(held, ask)),
             }
         }))
@@ -235,11 +282,17 @@ impl Deck {
 
     /// A countdown or scoreboard changed after the save took them.
     pub fn kept_changed(&self, id: u64) -> bool {
-        self.tab(id).is_some_and(|tab| marks(&tab.extra) != tab.extra.kept.saving)
+        self.tab(id)
+            .is_some_and(|tab| marks(&tab.extra) != tab.extra.kept.saving)
     }
 
     /// [`Deck::keeping`], asking the running ElyTable.
-    pub fn finish_save(&mut self, id: u64, format: &str, cx: &mut Context<Self>) -> Option<Finish<Deck>> {
+    pub fn finish_save(
+        &mut self,
+        id: u64,
+        format: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<Finish<Deck>> {
         self.keeping(id, format, ask_table, cx)
     }
 }
@@ -253,7 +306,10 @@ const SPOTS: [(Spot, &str); 4] = [
 ];
 
 fn invalid(what: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("unreadable kept {what}"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("unreadable kept {what}"),
+    )
 }
 
 fn written(held: &[Held]) -> serde_json::Value {
@@ -264,9 +320,18 @@ fn written(held: &[Held]) -> serde_json::Value {
                 serde_json::json!({ "path": score.path, "name": score.name, "sheet": score.sheet })
             });
             let timer = held.timer.map(|timer| {
-                let spot = SPOTS.iter().find(|(spot, _)| *spot == timer.spot).map(|(_, word)| *word);
-                let ending = ENDINGS.iter().find(|(ending, ..)| *ending == timer.alarm.ending).map(|found| found.1);
-                let sound = SOUNDS.iter().find(|(sound, ..)| *sound == timer.alarm.sound).map(|found| found.1);
+                let spot = SPOTS
+                    .iter()
+                    .find(|(spot, _)| *spot == timer.spot)
+                    .map(|(_, word)| *word);
+                let ending = ENDINGS
+                    .iter()
+                    .find(|(ending, ..)| *ending == timer.alarm.ending)
+                    .map(|found| found.1);
+                let sound = SOUNDS
+                    .iter()
+                    .find(|(sound, ..)| *sound == timer.alarm.sound)
+                    .map(|found| found.1);
                 serde_json::json!({
                     "id": timer.id, "seconds": timer.length.as_secs(), "spot": spot, "at": timer.at,
                     "ahead": timer.ahead, "ending": ending, "sound": sound,
@@ -282,7 +347,9 @@ fn parsed(value: &serde_json::Value) -> io::Result<Vec<Held>> {
     if value["version"] != 1 {
         return Err(invalid("version"));
     }
-    let slides = value["slides"].as_array().ok_or_else(|| invalid("slides"))?;
+    let slides = value["slides"]
+        .as_array()
+        .ok_or_else(|| invalid("slides"))?;
     slides.iter().map(slide).collect()
 }
 
@@ -291,25 +358,41 @@ fn slide(value: &serde_json::Value) -> io::Result<Held> {
     let score = match &value["score"] {
         serde_json::Value::Null => None,
         score => {
-            let word = |key: &str| score[key].as_str().map(str::to_owned).ok_or_else(|| invalid("scoreboard"));
+            let word = |key: &str| {
+                score[key]
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| invalid("scoreboard"))
+            };
             let path = match &score["path"] {
                 serde_json::Value::Null => None,
                 _ => Some(word("path")?),
             };
             // ElyTable's key dies with it: found again.
-            Some(Source { book: String::new(), path, name: word("name")?, sheet: word("sheet")? })
+            Some(Source {
+                book: String::new(),
+                path,
+                name: word("name")?,
+                sheet: word("sheet")?,
+            })
         }
     };
     let timer = match &value["timer"] {
         serde_json::Value::Null => None,
         timer => {
             let number = |key: &str| timer[key].as_u64().ok_or_else(|| invalid("countdown"));
-            let spot = SPOTS.iter().find(|(_, word)| timer["spot"] == *word).map(|(spot, _)| *spot);
+            let spot = SPOTS
+                .iter()
+                .find(|(_, word)| timer["spot"] == *word)
+                .map(|(spot, _)| *spot);
             let at = match &timer["at"] {
                 serde_json::Value::Null => None,
                 at => {
-                    let share = |n: usize| at[n].as_f64().filter(|share| (0.0..=1.0).contains(share));
-                    let (x, y) = share(0).zip(share(1)).ok_or_else(|| invalid("countdown place"))?;
+                    let share =
+                        |n: usize| at[n].as_f64().filter(|share| (0.0..=1.0).contains(share));
+                    let (x, y) = share(0)
+                        .zip(share(1))
+                        .ok_or_else(|| invalid("countdown place"))?;
                     Some((x as f32, y as f32))
                 }
             };
@@ -321,11 +404,19 @@ fn slide(value: &serde_json::Value) -> io::Result<Held> {
             // Files saved before alarms existed have none.
             let ending = match &timer["ending"] {
                 serde_json::Value::Null => Ending::Nothing,
-                word => ENDINGS.iter().find(|(_, kept, _)| word == kept).map(|found| found.0).ok_or_else(|| invalid("countdown effect"))?,
+                word => ENDINGS
+                    .iter()
+                    .find(|(_, kept, _)| word == kept)
+                    .map(|found| found.0)
+                    .ok_or_else(|| invalid("countdown effect"))?,
             };
             let sound = match &timer["sound"] {
                 serde_json::Value::Null => Sound::None,
-                word => SOUNDS.iter().find(|(_, kept, _)| word == kept).map(|found| found.0).ok_or_else(|| invalid("countdown sound"))?,
+                word => SOUNDS
+                    .iter()
+                    .find(|(_, kept, _)| word == kept)
+                    .map(|found| found.0)
+                    .ok_or_else(|| invalid("countdown sound"))?,
             };
             Some(Timer {
                 id: number("id")?,
@@ -346,17 +437,50 @@ mod tests {
 
     #[test]
     fn what_is_written_reads_back_without_elytables_key() {
-        let score = Source { book: "7:0".into(), path: None, name: "Game".into(), sheet: "S 1".into() };
-        let timer = Timer { id: 3, length: Duration::from_secs(90), spot: Spot::Corner, at: Some((0.25, 0.5)), ahead: true, alarm: Alarm { ending: Ending::Balloons, sound: Sound::Fanfare } };
+        let score = Source {
+            book: "7:0".into(),
+            path: None,
+            name: "Game".into(),
+            sheet: "S 1".into(),
+        };
+        let timer = Timer {
+            id: 3,
+            length: Duration::from_secs(90),
+            spot: Spot::Corner,
+            at: Some((0.25, 0.5)),
+            ahead: true,
+            alarm: Alarm {
+                ending: Ending::Balloons,
+                sound: Sound::Fanfare,
+            },
+        };
         let held = vec![
-            Held { at: 0, score: Some(score.clone()), timer: None },
-            Held { at: 4, score: None, timer: Some(timer) },
+            Held {
+                at: 0,
+                score: Some(score.clone()),
+                timer: None,
+            },
+            Held {
+                at: 4,
+                score: None,
+                timer: Some(timer),
+            },
         ];
         let read = parsed(&written(&held)).expect("reads");
-        assert_eq!(read[0].score, Some(Source { book: String::new(), ..score }));
+        assert_eq!(
+            read[0].score,
+            Some(Source {
+                book: String::new(),
+                ..score
+            })
+        );
         assert_eq!(read[1], held[1]);
         for (spot, _) in SPOTS {
-            let held = [Held { at: 0, score: None, timer: Some(Timer { spot, ..timer }) }];
+            let held = [Held {
+                at: 0,
+                score: None,
+                timer: Some(Timer { spot, ..timer }),
+            }];
             assert_eq!(parsed(&written(&held)).expect("reads"), held);
         }
         let mut broken = written(&held);

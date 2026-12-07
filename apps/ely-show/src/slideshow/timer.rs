@@ -55,7 +55,10 @@ pub struct Alarm {
 impl Alarm {
     /// Neither effect nor sound.
     #[cfg(test)]
-    pub const QUIET: Alarm = Alarm { ending: Ending::Nothing, sound: Sound::None };
+    pub const QUIET: Alarm = Alarm {
+        ending: Ending::Nothing,
+        sound: Sound::None,
+    };
 }
 
 /// A countdown's sound did not play; why.
@@ -128,7 +131,10 @@ struct Run {
 
 impl Run {
     fn spent(&self, now: Instant) -> Duration {
-        self.spent + self.since.map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
+        self.spent
+            + self
+                .since
+                .map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
     }
 
     /// Time until its face changes or its effect leaves.
@@ -138,7 +144,9 @@ impl Run {
         let left = self.length.saturating_sub(spent);
         if left.is_zero() {
             // The effect holds still, then leaves once.
-            return (self.length + ending::LASTS).checked_sub(spent).filter(|wait| !wait.is_zero());
+            return (self.length + ending::LASTS)
+                .checked_sub(spent)
+                .filter(|wait| !wait.is_zero());
         }
         // Shown seconds round up, so whole ones last a second.
         Some(match left.subsec_nanos() {
@@ -169,7 +177,16 @@ impl Timer {
         };
         let party = phase == Phase::Over && spent < self.length + ending::LASTS;
         let (spot, at, ahead, ending) = (self.spot, self.at, self.ahead, self.alarm.ending);
-        Face { text: clock(seconds), phase, spot, at, ahead, left: remaining, ending, party }
+        Face {
+            text: clock(seconds),
+            phase,
+            spot,
+            at,
+            ahead,
+            left: remaining,
+            ending,
+            party,
+        }
     }
 }
 
@@ -209,8 +226,18 @@ impl Clocks {
     pub fn toggle(&mut self, timer: Timer, cx: &mut Context<Self>) {
         let now = cx.background_executor().now();
         let sound = timer.alarm.sound;
-        let idle = Run { length: timer.length, spent: Duration::ZERO, since: None, sound, rung: false };
-        if self.runs.get(&timer.id).is_some_and(|run| run.spent(now) >= run.length) {
+        let idle = Run {
+            length: timer.length,
+            spent: Duration::ZERO,
+            since: None,
+            sound,
+            rung: false,
+        };
+        if self
+            .runs
+            .get(&timer.id)
+            .is_some_and(|run| run.spent(now) >= run.length)
+        {
             self.runs.remove(&timer.id);
             self.hush(timer.id);
         }
@@ -248,7 +275,10 @@ impl Clocks {
 
     /// The soonest moment a face changes.
     fn next_change(&self, now: Instant) -> Option<Duration> {
-        self.runs.values().filter_map(|run| run.until_change(now)).min()
+        self.runs
+            .values()
+            .filter_map(|run| run.until_change(now))
+            .min()
     }
 
     /// The next wake, and whether a face changes then.
@@ -263,7 +293,10 @@ impl Clocks {
 
     /// The sounds of countdowns that just ended, once.
     fn due(&mut self, now: Instant) -> Vec<(u64, Sound)> {
-        let done = self.runs.iter_mut().filter(|(_, run)| !run.rung && run.spent(now) >= run.length);
+        let done = self
+            .runs
+            .iter_mut()
+            .filter(|(_, run)| !run.rung && run.spent(now) >= run.length);
         done.map(|(id, run)| {
             run.rung = true;
             (*id, run.sound)
@@ -311,7 +344,8 @@ impl Clocks {
     fn keep_ticking(&mut self, cx: &mut Context<Self>) {
         self.tick = Some(cx.spawn(async |this, cx| {
             loop {
-                let wait = this.update(cx, |clocks, cx| clocks.wait(cx.background_executor().now()));
+                let wait =
+                    this.update(cx, |clocks, cx| clocks.wait(cx.background_executor().now()));
                 let Ok(Some((wait, face))) = wait else {
                     break;
                 };
@@ -342,7 +376,12 @@ pub struct Timed {
 }
 
 impl Show {
-    pub fn time_slides(&mut self, slides: Vec<Option<Timer>>, clocks: Entity<Clocks>, cx: &mut Context<Self>) {
+    pub fn time_slides(
+        &mut self,
+        slides: Vec<Option<Timer>>,
+        clocks: Entity<Clocks>,
+        cx: &mut Context<Self>,
+    ) {
         cx.observe(&clocks, |_, _, cx| cx.notify()).detach();
         self.timers = Some(Timed { slides, clocks });
     }
@@ -362,10 +401,17 @@ impl Show {
 
     /// Gives the shown slide's focus to the other one.
     pub fn swap_focus(&mut self, cx: &mut Context<Self>) {
-        let Some(part) = self.part().filter(|part| self.board.as_ref().is_some_and(|board| board.linked(*part))) else {
+        let Some(part) = self
+            .part()
+            .filter(|part| self.board.as_ref().is_some_and(|board| board.linked(*part)))
+        else {
             return;
         };
-        let timer = self.timers.as_mut().and_then(|timed| timed.slides.get_mut(part)).and_then(Option::as_mut);
+        let timer = self
+            .timers
+            .as_mut()
+            .and_then(|timed| timed.slides.get_mut(part))
+            .and_then(Option::as_mut);
         if let Some(timer) = timer {
             timer.ahead = !timer.ahead;
             log::info!("show: the countdown has the focus: {}", timer.ahead);
@@ -395,7 +441,12 @@ pub fn length(typed: &str) -> Option<Duration> {
         Some(_) => return None,
         None => (typed.trim(), "0"),
     };
-    let figures = |part: &str| part.chars().all(|c| c.is_ascii_digit()).then(|| part.parse::<u64>().ok()).flatten();
+    let figures = |part: &str| {
+        part.chars()
+            .all(|c| c.is_ascii_digit())
+            .then(|| part.parse::<u64>().ok())
+            .flatten()
+    };
     let (minutes, seconds) = (figures(minutes)?, figures(seconds)?);
     let total = minutes.checked_mul(60)?.checked_add(seconds)?;
     (seconds < 60 && (1..=MOST).contains(&total)).then(|| Duration::from_secs(total))
@@ -414,16 +465,31 @@ mod tests {
         assert_eq!(seconds("5"), Some(300));
         assert_eq!(seconds(" 1:30 "), Some(90));
         assert_eq!(seconds("0:45"), Some(45));
-        for bad in ["", "0", "0:00", "1:5", "1:60", "-1", "+2", "a", "1:2:3", "100000"] {
+        for bad in [
+            "", "0", "0:00", "1:5", "1:60", "-1", "+2", "a", "1:2:3", "100000",
+        ] {
             assert_eq!(seconds(bad), None, "{bad:?}");
         }
     }
 
     #[test]
     fn a_countdown_rounds_up_warns_and_ends() {
-        let timer = Timer { id: 1, length: Duration::from_secs(70), spot: Spot::Top, at: None, ahead: false, alarm: Alarm::default() };
+        let timer = Timer {
+            id: 1,
+            length: Duration::from_secs(70),
+            spot: Spot::Top,
+            at: None,
+            ahead: false,
+            alarm: Alarm::default(),
+        };
         let start = Instant::now();
-        let run = Run { length: timer.length, spent: Duration::ZERO, since: Some(start), sound: Sound::Bell, rung: false };
+        let run = Run {
+            length: timer.length,
+            spent: Duration::ZERO,
+            since: Some(start),
+            sound: Sound::Bell,
+            rung: false,
+        };
         let at = |millis| timer.face(Some(&run), start + Duration::from_millis(millis));
         let ready = timer.face(None, start);
         assert_eq!((ready.text.as_str(), ready.phase), ("1:10", Phase::Ready));
@@ -433,8 +499,15 @@ mod tests {
         assert_eq!(shown(56_000), ("0:14".into(), Left::Fifth));
         assert_eq!(shown(62_500), ("0:08".into(), Left::Fifth));
         assert_eq!(shown(63_000), ("0:07".into(), Left::Tenth));
-        assert_eq!((at(90_000).text.as_str(), at(90_000).phase), ("0:00", Phase::Over));
-        let paused = Run { spent: Duration::from_secs(5), since: None, ..run };
+        assert_eq!(
+            (at(90_000).text.as_str(), at(90_000).phase),
+            ("0:00", Phase::Over)
+        );
+        let paused = Run {
+            spent: Duration::from_secs(5),
+            since: None,
+            ..run
+        };
         assert_eq!(timer.face(Some(&paused), start).phase, Phase::Paused);
     }
 
@@ -442,20 +515,48 @@ mod tests {
     fn a_running_countdown_wakes_only_when_its_second_changes() {
         let start = Instant::now();
         let length = Duration::from_secs(70);
-        let run = Run { length, spent: Duration::from_millis(600), since: Some(start), sound: Sound::None, rung: false };
+        let run = Run {
+            length,
+            spent: Duration::from_millis(600),
+            since: Some(start),
+            sound: Sound::None,
+            rung: false,
+        };
         let at = |millis| run.until_change(start + Duration::from_millis(millis));
-        assert_eq!(at(0), Some(Duration::from_millis(400)), "69.4 s left shows 1:10 until 69 s");
+        assert_eq!(
+            at(0),
+            Some(Duration::from_millis(400)),
+            "69.4 s left shows 1:10 until 69 s"
+        );
         assert_eq!(at(400), Some(Duration::from_secs(1)));
-        assert_eq!(at(68_400), Some(Duration::from_secs(1)), "the last second ends at 0:00");
-        assert_eq!(at(69_400), Some(ending::LASTS), "over, the effect leaves later");
+        assert_eq!(
+            at(68_400),
+            Some(Duration::from_secs(1)),
+            "the last second ends at 0:00"
+        );
+        assert_eq!(
+            at(69_400),
+            Some(ending::LASTS),
+            "over, the effect leaves later"
+        );
         let gone = start + length + ending::LASTS - Duration::from_millis(600);
         assert_eq!(run.until_change(gone), None, "nothing more to change");
         let paused = Run { since: None, ..run };
         assert_eq!(paused.until_change(start), None);
         let mut clocks = Clocks::default();
         clocks.runs.insert(1, run);
-        clocks.runs.insert(2, Run { spent: Duration::from_millis(900), ..run });
-        assert_eq!(clocks.next_change(start), Some(Duration::from_millis(100)), "the soonest of all");
+        clocks.runs.insert(
+            2,
+            Run {
+                spent: Duration::from_millis(900),
+                ..run
+            },
+        );
+        assert_eq!(
+            clocks.next_change(start),
+            Some(Duration::from_millis(100)),
+            "the soonest of all"
+        );
         assert_eq!(clocks.wait(start), Some((Duration::from_millis(100), true)));
         assert_eq!(Clocks::default().wait(start), None, "idle, nothing wakes");
     }
@@ -463,8 +564,21 @@ mod tests {
     #[test]
     fn the_effect_shows_only_its_while() {
         let start = Instant::now();
-        let timer = Timer { id: 1, length: Duration::from_secs(5), spot: Spot::Top, at: None, ahead: false, alarm: Alarm::default() };
-        let run = Run { length: timer.length, spent: Duration::ZERO, since: Some(start), sound: Sound::None, rung: false };
+        let timer = Timer {
+            id: 1,
+            length: Duration::from_secs(5),
+            spot: Spot::Top,
+            at: None,
+            ahead: false,
+            alarm: Alarm::default(),
+        };
+        let run = Run {
+            length: timer.length,
+            spent: Duration::ZERO,
+            since: Some(start),
+            sound: Sound::None,
+            rung: false,
+        };
         let party = |after: Duration| timer.face(Some(&run), start + after).party;
         assert!(!party(Duration::from_secs(4)), "still counting");
         assert!(party(timer.length), "at 0:00");
@@ -475,7 +589,13 @@ mod tests {
     fn a_done_countdown_rings_once() {
         let start = Instant::now();
         let length = Duration::from_secs(5);
-        let run = Run { length, spent: Duration::ZERO, since: Some(start), sound: Sound::Fanfare, rung: false };
+        let run = Run {
+            length,
+            spent: Duration::ZERO,
+            since: Some(start),
+            sound: Sound::Fanfare,
+            rung: false,
+        };
         let mut clocks = Clocks::default();
         clocks.runs.insert(1, run);
         assert_eq!(clocks.due(start + Duration::from_secs(4)), []);

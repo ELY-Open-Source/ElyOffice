@@ -40,7 +40,9 @@ impl Deck {
         ely_lok::read_off(
             &self.core.worker,
             &doc,
-            |worker, doc| ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?),
+            |worker, doc| {
+                ely_lok::commands::fonts(&worker.values(doc, ely_lok::commands::FONTS_NOW)?)
+            },
             |deck: &mut Self, read, cx| {
                 deck.reading_fonts = false;
                 match read {
@@ -143,7 +145,12 @@ impl Panel {
         let fonts = self.fonts(cx);
         let name = Deck::text(cx, "show.object.font", &[]);
         let font = font_box(self, ("show-font", name), &fonts, window, cx);
-        let size = size_box(self, ("show-size", Deck::text(cx, "show.object.font_size", &[])), window, cx);
+        let size = size_box(
+            self,
+            ("show-size", Deck::text(cx, "show.object.font_size", &[])),
+            window,
+            cx,
+        );
         let fit = self.fit(&sel.autofit, cx);
         let tip = |key: &str| Deck::text(cx, key, &[]);
         PropertyGroup::new(tip("show.object.text"))

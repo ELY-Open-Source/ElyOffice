@@ -19,7 +19,14 @@ impl Matrix {
     /// This, then `next`.
     fn then(self, next: Matrix) -> Matrix {
         let ([a, b, c, d, e, f], [g, h, i, j, k, l]) = (self.0, next.0);
-        Matrix([a * g + b * i, a * h + b * j, c * g + d * i, c * h + d * j, e * g + f * i + k, e * h + f * j + l])
+        Matrix([
+            a * g + b * i,
+            a * h + b * j,
+            c * g + d * i,
+            c * h + d * j,
+            e * g + f * i + k,
+            e * h + f * j + l,
+        ])
     }
 
     pub(super) fn apply(self, (x, y): (f64, f64)) -> (f64, f64) {
@@ -38,18 +45,30 @@ pub(super) struct Shown {
 impl Shown {
     pub(super) fn of(document: &Document, page: ObjectId) -> anyhow::Result<Self> {
         let corners = |bounds: &Object| -> anyhow::Result<[f64; 4]> {
-            let numbers = bounds.as_array()?.iter().map(|n| Ok(f64::from(n.as_float()?))).collect::<anyhow::Result<Vec<_>>>()?;
+            let numbers = bounds
+                .as_array()?
+                .iter()
+                .map(|n| Ok(f64::from(n.as_float()?)))
+                .collect::<anyhow::Result<Vec<_>>>()?;
             let [x0, y0, x1, y1] = numbers[..] else {
                 bail!("a page box has {} numbers", numbers.len());
             };
             Ok([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)])
         };
-        let media = corners(inherited(document, page, b"MediaBox")?.ok_or_else(|| anyhow!("a page has no media box"))?)?;
+        let media = corners(
+            inherited(document, page, b"MediaBox")?
+                .ok_or_else(|| anyhow!("a page has no media box"))?,
+        )?;
         // A crop box is cut to the media box.
         let [x0, y0, x1, y1] = match inherited(document, page, b"CropBox")? {
             Some(crop) => {
                 let crop = corners(crop)?;
-                [crop[0].max(media[0]), crop[1].max(media[1]), crop[2].min(media[2]), crop[3].min(media[3])]
+                [
+                    crop[0].max(media[0]),
+                    crop[1].max(media[1]),
+                    crop[2].min(media[2]),
+                    crop[3].min(media[3]),
+                ]
             }
             None => media,
         };
@@ -61,11 +80,17 @@ impl Shown {
             Ok(unit) => f64::from(document.dereference(unit)?.1.as_float()?),
             Err(_) => 1.0,
         };
-        let turn = inherited(document, page, b"Rotate")?.map_or(Ok(0), Object::as_i64)?.rem_euclid(360);
+        let turn = inherited(document, page, b"Rotate")?
+            .map_or(Ok(0), Object::as_i64)?
+            .rem_euclid(360);
         if !(unit > 0.0 && turn % 90 == 0) {
             bail!("a page has a unit of {unit} or a turn of {turn}");
         }
-        Ok(Self { corners: [x0, y0, x1, y1], unit, turn })
+        Ok(Self {
+            corners: [x0, y0, x1, y1],
+            unit,
+            turn,
+        })
     }
 
     /// Width and height in points, as it shows.
@@ -73,14 +98,25 @@ impl Shown {
         let [x0, y0, x1, y1] = self.corners;
         let (width, height) = ((x1 - x0) * self.unit, (y1 - y0) * self.unit);
         // A page turned a quarter shows its other side up.
-        if self.turn % 180 == 90 { (height, width) } else { (width, height) }
+        if self.turn % 180 == 90 {
+            (height, width)
+        } else {
+            (width, height)
+        }
     }
 
     /// From the page's own space to its shown points.
     fn matrix(&self) -> Matrix {
         let [x0, y0, x1, y1] = self.corners;
         let (w, h) = ((x1 - x0) * self.unit, (y1 - y0) * self.unit);
-        let unit = Matrix([self.unit, 0.0, 0.0, self.unit, -x0 * self.unit, -y0 * self.unit]);
+        let unit = Matrix([
+            self.unit,
+            0.0,
+            0.0,
+            self.unit,
+            -x0 * self.unit,
+            -y0 * self.unit,
+        ]);
         // Rotate turns the page clockwise as shown.
         unit.then(Matrix(match self.turn {
             90 => [0.0, -1.0, 1.0, 0.0, 0.0, w],
@@ -92,7 +128,11 @@ impl Shown {
 }
 
 /// `key` on the page or its nearest tree node.
-pub(super) fn inherited<'a>(document: &'a Document, page: ObjectId, key: &[u8]) -> anyhow::Result<Option<&'a Object>> {
+pub(super) fn inherited<'a>(
+    document: &'a Document,
+    page: ObjectId,
+    key: &[u8],
+) -> anyhow::Result<Option<&'a Object>> {
     let mut node = document.get_dictionary(page)?;
     // A loop in the tree must not hang.
     for _ in 0..64 {
@@ -118,7 +158,10 @@ pub(super) fn compose(pdf: &std::path::Path, choices: &Choices) -> anyhow::Resul
             slot.insert(form(&mut document, pages[n])?);
         }
     }
-    let shown = picked.iter().map(|&n| Shown::of(&document, pages[n])).collect::<anyhow::Result<Vec<_>>>()?;
+    let shown = picked
+        .iter()
+        .map(|&n| Shown::of(&document, pages[n]))
+        .collect::<anyhow::Result<Vec<_>>>()?;
     let laid = lay(choices, &picked, &shown)?;
     let tree = document.new_object_id();
     let (width, height) = choices.sheet;
@@ -127,13 +170,20 @@ pub(super) fn compose(pdf: &std::path::Path, choices: &Choices) -> anyhow::Resul
         let mut drawn = String::new();
         let mut objects = Dictionary::new();
         for &(n, Matrix([a, b, c, d, e, f])) in placed {
-            drawn.push_str(&format!("q {a:.4} {b:.4} {c:.4} {d:.4} {e:.4} {f:.4} cm /P{n} Do Q\n"));
+            drawn.push_str(&format!(
+                "q {a:.4} {b:.4} {c:.4} {d:.4} {e:.4} {f:.4} cm /P{n} Do Q\n"
+            ));
             objects.set(format!("P{n}"), forms[&n]);
         }
         let mut stream = Stream::new(Dictionary::new(), drawn.into_bytes());
         stream.compress()?;
         let contents = document.add_object(stream);
-        let media: Vec<Object> = vec![0.into(), 0.into(), (width as f32).into(), (height as f32).into()];
+        let media: Vec<Object> = vec![
+            0.into(),
+            0.into(),
+            (width as f32).into(),
+            (height as f32).into(),
+        ];
         let mut sheet = dictionary! {
             "Type" => "Page",
             "Parent" => tree,
@@ -147,15 +197,27 @@ pub(super) fn compose(pdf: &std::path::Path, choices: &Choices) -> anyhow::Resul
         sheets.push(sheet);
     }
     let blank = {
-        let media: Vec<Object> = vec![0.into(), 0.into(), (width as f32).into(), (height as f32).into()];
+        let media: Vec<Object> = vec![
+            0.into(),
+            0.into(),
+            (width as f32).into(),
+            (height as f32).into(),
+        ];
         dictionary! { "Type" => "Page", "Parent" => tree, "MediaBox" => media, "Resources" => dictionary! { "XObject" => Dictionary::new() } }
     };
     let kids: Vec<Object> = arrange(choices, sheets.len())?
         .into_iter()
-        .map(|n| document.add_object(n.map_or_else(|| blank.clone(), |n| sheets[n].clone())).into())
+        .map(|n| {
+            document
+                .add_object(n.map_or_else(|| blank.clone(), |n| sheets[n].clone()))
+                .into()
+        })
         .collect();
     let count = kids.len() as i64;
-    document.objects.insert(tree, dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count }.into());
+    document.objects.insert(
+        tree,
+        dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count }.into(),
+    );
     let root = document.trailer.get(b"Root")?.as_reference()?;
     let catalog = document.get_object_mut(root)?.as_dict_mut()?;
     catalog.set("Pages", tree);
@@ -173,7 +235,11 @@ fn picked(choices: &Choices, count: usize) -> anyhow::Result<Vec<usize>> {
     let last = count.checked_sub(1).context("the document has no pages")? as u32;
     let picked: Vec<usize> = match &choices.ranges {
         None => (0..count).collect(),
-        Some(ranges) => ranges.iter().filter(|(from, _)| *from <= last).flat_map(|&(from, to)| from as usize..=to.min(last) as usize).collect(),
+        Some(ranges) => ranges
+            .iter()
+            .filter(|(from, _)| *from <= last)
+            .flat_map(|&(from, to)| from as usize..=to.min(last) as usize)
+            .collect(),
     };
     if picked.is_empty() {
         bail!("none of the chosen pages are in the document");
@@ -195,7 +261,10 @@ fn arrange(choices: &Choices, sheets: usize) -> anyhow::Result<Vec<Option<usize>
     }
     // Two-sided: a front and its back move together.
     let side = if choices.duplex { 2 } else { 1 };
-    let mut leaves: Vec<Vec<Option<usize>>> = order.chunks(side).map(|leaf| leaf.iter().copied().map(Some).collect()).collect();
+    let mut leaves: Vec<Vec<Option<usize>>> = order
+        .chunks(side)
+        .map(|leaf| leaf.iter().copied().map(Some).collect())
+        .collect();
     if let Some(last) = leaves.last_mut() {
         last.resize(side, None);
     }
@@ -204,8 +273,16 @@ fn arrange(choices: &Choices, sheets: usize) -> anyhow::Result<Vec<Option<usize>
     }
     let copies = choices.copies as usize;
     let leaves: Vec<Vec<Option<usize>>> = match choices.collate {
-        true => leaves.iter().cloned().cycle().take(leaves.len() * copies).collect(),
-        false => leaves.into_iter().flat_map(|leaf| std::iter::repeat_n(leaf, copies)).collect(),
+        true => leaves
+            .iter()
+            .cloned()
+            .cycle()
+            .take(leaves.len() * copies)
+            .collect(),
+        false => leaves
+            .into_iter()
+            .flat_map(|leaf| std::iter::repeat_n(leaf, copies))
+            .collect(),
     };
     let sheets = leaves.concat();
     // CUPS keeps every other sheet: ours sit there.
@@ -217,7 +294,11 @@ fn arrange(choices: &Choices, sheets: usize) -> anyhow::Result<Vec<Option<usize>
 }
 
 /// Each sheet's pages: which page, and where it goes.
-fn lay(choices: &Choices, picked: &[usize], shown: &[Shown]) -> anyhow::Result<Vec<Vec<(usize, Matrix)>>> {
+fn lay(
+    choices: &Choices,
+    picked: &[usize],
+    shown: &[Shown],
+) -> anyhow::Result<Vec<Vec<(usize, Matrix)>>> {
     let (width, height) = choices.sheet;
     if choices.up == 1 {
         return picked
@@ -226,7 +307,9 @@ fn lay(choices: &Choices, picked: &[usize], shown: &[Shown]) -> anyhow::Result<V
             .map(|(&n, page)| {
                 let (w, h) = page.size();
                 let k = choices.scale;
-                let fits = |across: f64, down: f64| k * across <= width + ROUNDING && k * down <= height + ROUNDING;
+                let fits = |across: f64, down: f64| {
+                    k * across <= width + ROUNDING && k * down <= height + ROUNDING
+                };
                 // Placed from the sheet's top left; turned left if needed.
                 let place = match (fits(w, h), fits(h, w)) {
                     (true, _) => Matrix([k, 0.0, 0.0, k, 0.0, height - k * h]),
@@ -246,16 +329,26 @@ fn lay(choices: &Choices, picked: &[usize], shown: &[Shown]) -> anyhow::Result<V
     let (cols, rows) = grid(choices.up, choices.sheet, shown);
     let (cell_w, cell_h) = (width / f64::from(cols), height / f64::from(rows));
     let mut sheets = Vec::new();
-    for (pages, looks) in picked.chunks(choices.up as usize).zip(shown.chunks(choices.up as usize)) {
-        let placed = pages.iter().zip(looks).enumerate().map(|(slot, (&n, page))| {
-            let (col, row) = cell(slot as u32, (cols, rows), choices);
-            let (w, h) = page.size();
-            let k = (cell_w / w).min(cell_h / h) * choices.scale;
-            // Centred in its cell.
-            let left = f64::from(col) * cell_w + (cell_w - k * w) / 2.0;
-            let bottom = height - f64::from(row + 1) * cell_h + (cell_h - k * h) / 2.0;
-            (n, page.matrix().then(Matrix([k, 0.0, 0.0, k, left, bottom])))
-        });
+    for (pages, looks) in picked
+        .chunks(choices.up as usize)
+        .zip(shown.chunks(choices.up as usize))
+    {
+        let placed = pages
+            .iter()
+            .zip(looks)
+            .enumerate()
+            .map(|(slot, (&n, page))| {
+                let (col, row) = cell(slot as u32, (cols, rows), choices);
+                let (w, h) = page.size();
+                let k = (cell_w / w).min(cell_h / h) * choices.scale;
+                // Centred in its cell.
+                let left = f64::from(col) * cell_w + (cell_w - k * w) / 2.0;
+                let bottom = height - f64::from(row + 1) * cell_h + (cell_h - k * h) / 2.0;
+                (
+                    n,
+                    page.matrix().then(Matrix([k, 0.0, 0.0, k, left, bottom])),
+                )
+            });
         sheets.push(placed.collect());
     }
     Ok(sheets)
@@ -263,24 +356,45 @@ fn lay(choices: &Choices, picked: &[usize], shown: &[Shown]) -> anyhow::Result<V
 
 /// Columns and rows for `up` pages; the largest fit best.
 fn grid(up: u32, (width, height): (f64, f64), shown: &[Shown]) -> (u32, u32) {
-    let (w, h) = shown.iter().map(Shown::size).fold((0.0, 0.0), |(a, b), (w, h)| (w.max(a), h.max(b)));
-    let fit = |(cols, rows): (u32, u32)| (width / f64::from(cols) / w).min(height / f64::from(rows) / h);
-    let grids = (1..=up).filter(|&cols| up.is_multiple_of(cols)).map(|cols| (cols, up / cols));
-    grids.fold((up, 1), |best, grid| if fit(grid) > fit(best) { grid } else { best })
+    let (w, h) = shown
+        .iter()
+        .map(Shown::size)
+        .fold((0.0, 0.0), |(a, b), (w, h)| (w.max(a), h.max(b)));
+    let fit =
+        |(cols, rows): (u32, u32)| (width / f64::from(cols) / w).min(height / f64::from(rows) / h);
+    let grids = (1..=up)
+        .filter(|&cols| up.is_multiple_of(cols))
+        .map(|cols| (cols, up / cols));
+    grids.fold(
+        (up, 1),
+        |best, grid| if fit(grid) > fit(best) { grid } else { best },
+    )
 }
 
 /// Slot `n`'s column and row, by the dialog's n-up order.
 fn cell(n: u32, (cols, rows): (u32, u32), choices: &Choices) -> (u32, u32) {
     let order = choices.order;
-    let (col, row) = if order.across_first { (n % cols, n / cols) } else { (n / rows, n % rows) };
-    (if order.leftward { cols - 1 - col } else { col }, if order.upward { rows - 1 - row } else { row })
+    let (col, row) = if order.across_first {
+        (n % cols, n / cols)
+    } else {
+        (n / rows, n % rows)
+    };
+    (
+        if order.leftward { cols - 1 - col } else { col },
+        if order.upward { rows - 1 - row } else { row },
+    )
 }
 
 /// The page as a form, printable annotations drawn on top.
 fn form(document: &mut Document, page: ObjectId) -> anyhow::Result<ObjectId> {
     let mut drawn = b"q\n".to_vec();
     for content in document.get_page_contents(page) {
-        drawn.extend(document.get_object(content)?.as_stream()?.decompressed_content()?);
+        drawn.extend(
+            document
+                .get_object(content)?
+                .as_stream()?
+                .decompressed_content()?,
+        );
         drawn.push(b'\n');
     }
     drawn.extend(b"Q\n");
@@ -299,7 +413,10 @@ fn form(document: &mut Document, page: ObjectId) -> anyhow::Result<ObjectId> {
             n += 1;
         }
         let [a, b, c, d, e, f] = place.0;
-        drawn.extend(format!("q {a:.4} {b:.4} {c:.4} {d:.4} {e:.4} {f:.4} cm /ElyAnnot{n} Do Q\n").into_bytes());
+        drawn.extend(
+            format!("q {a:.4} {b:.4} {c:.4} {d:.4} {e:.4} {f:.4} cm /ElyAnnot{n} Do Q\n")
+                .into_bytes(),
+        );
         objects.set(format!("ElyAnnot{n}"), look);
         let look = document.get_object_mut(look)?.as_stream_mut()?;
         if look.dict.get(b"Subtype").is_err() {
@@ -308,7 +425,10 @@ fn form(document: &mut Document, page: ObjectId) -> anyhow::Result<ObjectId> {
     }
     resources.set("XObject", objects);
     let [x0, y0, x1, y1] = Shown::of(document, page)?.corners;
-    let bounds: Vec<Object> = [x0, y0, x1, y1].into_iter().map(|n| (n as f32).into()).collect();
+    let bounds: Vec<Object> = [x0, y0, x1, y1]
+        .into_iter()
+        .map(|n| (n as f32).into())
+        .collect();
     let mut dict = dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => bounds, "Resources" => resources };
     if let Some(group) = inherited(document, page, b"Group")? {
         dict.set("Group", group.clone());
@@ -337,24 +457,49 @@ fn appearances(document: &Document, page: ObjectId) -> anyhow::Result<Vec<(Objec
         };
         let stream = document.get_object(look)?.as_stream()?;
         let numbers = |object: &Object| -> anyhow::Result<Vec<f64>> {
-            document.dereference(object)?.1.as_array()?.iter().map(|n| Ok(f64::from(n.as_float()?))).collect()
+            document
+                .dereference(object)?
+                .1
+                .as_array()?
+                .iter()
+                .map(|n| Ok(f64::from(n.as_float()?)))
+                .collect()
         };
         let bounds = numbers(stream.dict.get(b"BBox")?)?;
         let rect = numbers(annot.get(b"Rect")?)?;
         let own = match stream.dict.get(b"Matrix") {
-            Ok(matrix) => Matrix(numbers(matrix)?.try_into().map_err(|_| anyhow!("an appearance matrix is not six numbers"))?),
+            Ok(matrix) => Matrix(
+                numbers(matrix)?
+                    .try_into()
+                    .map_err(|_| anyhow!("an appearance matrix is not six numbers"))?,
+            ),
             Err(_) => Matrix([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
         };
         let ([bx0, by0, bx1, by1], [rx0, ry0, rx1, ry1]) = (four(&bounds)?, four(&rect)?);
         // The look's box, through its matrix, fills the rectangle.
-        let corners = [(bx0, by0), (bx1, by0), (bx0, by1), (bx1, by1)].map(|corner| own.apply(corner));
-        let (lx0, ly0) = corners.iter().fold((f64::MAX, f64::MAX), |(x, y), &(a, b)| (x.min(a), y.min(b)));
-        let (lx1, ly1) = corners.iter().fold((f64::MIN, f64::MIN), |(x, y), &(a, b)| (x.max(a), y.max(b)));
+        let corners =
+            [(bx0, by0), (bx1, by0), (bx0, by1), (bx1, by1)].map(|corner| own.apply(corner));
+        let (lx0, ly0) = corners
+            .iter()
+            .fold((f64::MAX, f64::MAX), |(x, y), &(a, b)| (x.min(a), y.min(b)));
+        let (lx1, ly1) = corners
+            .iter()
+            .fold((f64::MIN, f64::MIN), |(x, y), &(a, b)| (x.max(a), y.max(b)));
         if lx1 - lx0 <= 0.0 || ly1 - ly0 <= 0.0 {
             continue;
         }
-        let (sx, sy) = ((rx1 - rx0).abs() / (lx1 - lx0), (ry1 - ry0).abs() / (ly1 - ly0));
-        let mut place = Matrix([sx, 0.0, 0.0, sy, rx0.min(rx1) - sx * lx0, ry0.min(ry1) - sy * ly0]);
+        let (sx, sy) = (
+            (rx1 - rx0).abs() / (lx1 - lx0),
+            (ry1 - ry0).abs() / (ly1 - ly0),
+        );
+        let mut place = Matrix([
+            sx,
+            0.0,
+            0.0,
+            sy,
+            rx0.min(rx1) - sx * lx0,
+            ry0.min(ry1) - sy * ly0,
+        ]);
         // NoRotate: upright as shown, turned about its top left.
         if flags & 16 != 0 {
             place = place.then(unturned(turn, (rx0.min(rx1), ry0.max(ry1))));
@@ -372,11 +517,20 @@ fn unturned(turn: i64, (x, y): (f64, f64)) -> Matrix {
         270 => (0.0, -1.0),
         _ => (1.0, 0.0),
     };
-    Matrix([cos, sin, -sin, cos, x - cos * x + sin * y, y - sin * x - cos * y])
+    Matrix([
+        cos,
+        sin,
+        -sin,
+        cos,
+        x - cos * x + sin * y,
+        y - sin * x - cos * y,
+    ])
 }
 
 fn four(numbers: &[f64]) -> anyhow::Result<[f64; 4]> {
-    numbers.try_into().map_err(|_| anyhow!("an annotation's box is not four numbers"))
+    numbers
+        .try_into()
+        .map_err(|_| anyhow!("an annotation's box is not four numbers"))
 }
 
 /// An annotation's normal look in its state; None draws nothing.
@@ -391,7 +545,10 @@ fn appearance(document: &Document, annot: &Dictionary) -> anyhow::Result<Option<
         if matches!(subtype, b"Link" | b"Popup") {
             return Ok(None);
         }
-        bail!("a printable {} annotation has no appearance", String::from_utf8_lossy(subtype));
+        bail!(
+            "a printable {} annotation has no appearance",
+            String::from_utf8_lossy(subtype)
+        );
     };
     if let Ok(id) = normal.as_reference()
         && document.get_object(id)?.as_stream().is_ok()
@@ -400,8 +557,15 @@ fn appearance(document: &Document, annot: &Dictionary) -> anyhow::Result<Option<
     }
     // A look per state: the one /AS names, if any.
     let states = document.dereference(normal)?.1.as_dict()?;
-    let state = annot.get(b"AS").and_then(Object::as_name).context("an annotation with states names none")?;
-    Ok(states.get(state).ok().map(Object::as_reference).transpose()?)
+    let state = annot
+        .get(b"AS")
+        .and_then(Object::as_name)
+        .context("an annotation with states names none")?;
+    Ok(states
+        .get(state)
+        .ok()
+        .map(Object::as_reference)
+        .transpose()?)
 }
 
 #[cfg(test)]

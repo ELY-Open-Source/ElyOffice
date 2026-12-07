@@ -33,7 +33,13 @@ mod tests {
     fn an_answer_names_its_failed_sources() {
         let json = r#"{"commandName":".uno:ElyUpdateLinks","failed":["file:///a/b.xlsx"]}"#;
         assert_eq!(super::failed(json).expect("parses"), ["file:///a/b.xlsx"]);
-        assert!(super::failed(r#"{"links":[]}"#).is_err(), "no failed list is an error");
-        assert_eq!(super::pictured(r#"{"links":[],"pictured":["a.pdf"]}"#).expect("parses"), ["a.pdf"]);
+        assert!(
+            super::failed(r#"{"links":[]}"#).is_err(),
+            "no failed list is an error"
+        );
+        assert_eq!(
+            super::pictured(r#"{"links":[],"pictured":["a.pdf"]}"#).expect("parses"),
+            ["a.pdf"]
+        );
     }
 }

@@ -79,13 +79,22 @@ pub fn reading(json: &str) -> io::Result<Option<Body>> {
     if list["caret"].is_null() {
         return Ok(None);
     }
-    let texts = entries(&list, "paragraphs")?.iter().map(|entry| entry.as_str().map(str::to_string));
+    let texts = entries(&list, "paragraphs")?
+        .iter()
+        .map(|entry| entry.as_str().map(str::to_string));
     // The errors leave the document's text out.
-    let paragraphs: Vec<String> = texts.collect::<Option<_>>().ok_or_else(|| invalid("a listed paragraph is no text".into()))?;
-    let caret = list["caret"].as_u64().and_then(|caret| usize::try_from(caret).ok());
+    let paragraphs: Vec<String> = texts
+        .collect::<Option<_>>()
+        .ok_or_else(|| invalid("a listed paragraph is no text".into()))?;
+    let caret = list["caret"]
+        .as_u64()
+        .and_then(|caret| usize::try_from(caret).ok());
     match caret.filter(|caret| *caret < paragraphs.len()) {
         Some(caret) => Ok(Some(Body { paragraphs, caret })),
-        None => Err(invalid(format!("the caret is in none of {} paragraphs", paragraphs.len()))),
+        None => Err(invalid(format!(
+            "the caret is in none of {} paragraphs",
+            paragraphs.len()
+        ))),
     }
 }
 
@@ -104,11 +113,19 @@ pub fn body(json: &str) -> io::Result<Vec<Paragraph>> {
     let list = parse(json)?;
     // The errors leave the document's text out.
     let field = |entry: &serde_json::Value, key: &str| {
-        entry[key].as_str().map(str::to_string).ok_or_else(|| invalid(format!("a listed paragraph has no {key}")))
+        entry[key]
+            .as_str()
+            .map(str::to_string)
+            .ok_or_else(|| invalid(format!("a listed paragraph has no {key}")))
     };
     entries(&list, "paragraphs")?
         .iter()
-        .map(|entry| Ok(Paragraph { style: field(entry, "style")?, text: field(entry, "text")? }))
+        .map(|entry| {
+            Ok(Paragraph {
+                style: field(entry, "style")?,
+                text: field(entry, "text")?,
+            })
+        })
         .collect()
 }
 
@@ -230,7 +247,10 @@ pub(crate) fn parse(json: &str) -> io::Result<serde_json::Value> {
     serde_json::from_str(json).map_err(|error| invalid(format!("a bad kernel list: {error}")))
 }
 
-pub(crate) fn entries<'a>(list: &'a serde_json::Value, key: &str) -> io::Result<&'a Vec<serde_json::Value>> {
+pub(crate) fn entries<'a>(
+    list: &'a serde_json::Value,
+    key: &str,
+) -> io::Result<&'a Vec<serde_json::Value>> {
     list[key]
         .as_array()
         .ok_or_else(|| invalid(format!("the list has no {key}")))
@@ -257,7 +277,10 @@ fn signed(entry: &serde_json::Value, key: &str) -> io::Result<i64> {
 
 /// Rects joined by semicolons; empty for none.
 fn rects(text: &str) -> io::Result<Vec<Rect>> {
-    text.split(';').filter(|part| !part.trim().is_empty()).map(rect).collect()
+    text.split(';')
+        .filter(|part| !part.trim().is_empty())
+        .map(rect)
+        .collect()
 }
 
 /// "x, y, w, h" in twips.
@@ -315,11 +338,29 @@ mod tests {
     #[test]
     fn a_body_reads_with_its_caret_or_as_none() {
         let body = reading(r#"{"paragraphs":["one","二"],"caret":1}"#).expect("a body");
-        assert_eq!(body, Some(Body { paragraphs: vec!["one".into(), "二".into()], caret: 1 }));
-        assert_eq!(reading(r#"{"paragraphs":["note"]}"#).expect("no caret"), None, "outside the body");
-        assert_eq!(reading("{}").expect("no caret"), None, "text typed into a shape");
-        let astray = reading(r#"{"paragraphs":["secret"],"caret":1}"#).expect_err("a caret past the list");
-        assert!(!astray.to_string().contains("secret"), "the error leaves the text out: {astray}");
+        assert_eq!(
+            body,
+            Some(Body {
+                paragraphs: vec!["one".into(), "二".into()],
+                caret: 1
+            })
+        );
+        assert_eq!(
+            reading(r#"{"paragraphs":["note"]}"#).expect("no caret"),
+            None,
+            "outside the body"
+        );
+        assert_eq!(
+            reading("{}").expect("no caret"),
+            None,
+            "text typed into a shape"
+        );
+        let astray =
+            reading(r#"{"paragraphs":["secret"],"caret":1}"#).expect_err("a caret past the list");
+        assert!(
+            !astray.to_string().contains("secret"),
+            "the error leaves the text out: {astray}"
+        );
     }
 
     #[test]
@@ -344,7 +385,10 @@ mod tests {
         let changes = changes(r#"{"redlines":[{"index":1,"author":"A","type":"Insert","comment":"","description":"Insert x","text":"x","node":5,"from":0,"to":1,"paragraph":"x and more","dateTime":"2026-10-04T10:00:00","textRange":"4490, 14759, 648, 230; 1, 2, 3, 4"}]}"#)
             .expect("changes parse");
         assert_eq!(changes[0].anchor, Some((4490, 14759, 648, 230)));
-        assert_eq!(changes[0].ranges, vec![(4490, 14759, 648, 230), (1, 2, 3, 4)]);
+        assert_eq!(
+            changes[0].ranges,
+            vec![(4490, 14759, 648, 230), (1, 2, 3, 4)]
+        );
         assert_eq!((changes[0].node, changes[0].from, changes[0].to), (5, 0, 1));
         assert_eq!(changes[0].paragraph.as_deref(), Some("x and more"));
         assert!(super::notes(r#"{"comments":[{"id":1}]}"#).is_err());

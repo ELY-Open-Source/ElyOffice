@@ -3,7 +3,10 @@
 use std::time::Duration;
 
 use ely_platform::{AppId, settings::Store};
-use gpui::{App, AppContext as _, Bounds, Context, Entity, Global, Pixels, Window, WindowBounds, point, px, size};
+use gpui::{
+    App, AppContext as _, Bounds, Context, Entity, Global, Pixels, Window, WindowBounds, point, px,
+    size,
+};
 use serde_json::{Value, json};
 
 const KEY: &str = "window";
@@ -13,7 +16,9 @@ const SETTLE: Duration = Duration::from_millis(500);
 pub fn restore(app: AppId, cx: &mut App) -> Option<WindowBounds> {
     let unreadable = |why: String, cx: &mut App| {
         log::error!("settings: the window place is unreadable: {why}");
-        cx.global_mut::<super::Current>().app_error.insert(super::WINDOW, why.into());
+        cx.global_mut::<super::Current>()
+            .app_error
+            .insert(super::WINDOW, why.into());
         None
     };
     let saved = match Store::app(app).and_then(|store| store.read()) {
@@ -25,12 +30,18 @@ pub fn restore(app: AppId, cx: &mut App) -> Option<WindowBounds> {
     };
     let center = bounds.get_bounds().center();
     // A display since unplugged would hide the window.
-    cx.displays().iter().any(|display| display.bounds().contains(&center)).then_some(bounds)
+    cx.displays()
+        .iter()
+        .any(|display| display.bounds().contains(&center))
+        .then_some(bounds)
 }
 
 fn parse(saved: &Value) -> Option<WindowBounds> {
     let number = |key: &str| saved.get(key)?.as_f64().map(|n| px(n as f32));
-    let bounds = Bounds::new(point(number("x")?, number("y")?), size(number("width")?, number("height")?));
+    let bounds = Bounds::new(
+        point(number("x")?, number("y")?),
+        size(number("width")?, number("height")?),
+    );
     match saved.get("mode")?.as_str()? {
         "windowed" => Some(WindowBounds::Windowed(bounds)),
         "maximized" => Some(WindowBounds::Maximized(bounds)),
@@ -109,19 +120,29 @@ pub fn follow(app: AppId, window: &mut Window, cx: &mut App) {
             let (moves, app, bounds) = (frame.moves, frame.app, window.window_bounds());
             cx.spawn(async move |frame, cx| {
                 cx.background_executor().timer(SETTLE).await;
-                if frame.read_with(cx, |frame, _| frame.moves != moves).unwrap_or(true) {
+                if frame
+                    .read_with(cx, |frame, _| frame.moves != moves)
+                    .unwrap_or(true)
+                {
                     return;
                 }
                 let saved = cx
                     .background_executor()
                     .spawn(async move { Store::app(app)?.set(KEY, written(bounds)) })
                     .await;
-                frame.update(cx, |frame, cx| frame.settled(moves, saved, cx)).ok();
+                frame
+                    .update(cx, |frame, cx| frame.settled(moves, saved, cx))
+                    .ok();
             })
             .detach();
         })
         .detach();
-        Frame { app, moves: 0, saved: 0, last: None }
+        Frame {
+            app,
+            moves: 0,
+            saved: 0,
+            last: None,
+        }
     });
     if !cx.has_global::<Frames>() {
         cx.set_global(Frames(Vec::new()));
@@ -136,9 +157,16 @@ mod tests {
     #[test]
     fn a_place_reads_back_as_written() {
         let frame = Bounds::new(point(px(40.0), px(60.0)), size(px(900.0), px(600.0)));
-        for bounds in [WindowBounds::Windowed(frame), WindowBounds::Maximized(frame), WindowBounds::Fullscreen(frame)] {
+        for bounds in [
+            WindowBounds::Windowed(frame),
+            WindowBounds::Maximized(frame),
+            WindowBounds::Fullscreen(frame),
+        ] {
             assert_eq!(super::parse(&super::written(bounds)), Some(bounds));
         }
-        assert_eq!(super::parse(&serde_json::json!({"mode": "tiled", "x": 0})), None);
+        assert_eq!(
+            super::parse(&serde_json::json!({"mode": "tiled", "x": 0})),
+            None
+        );
     }
 }

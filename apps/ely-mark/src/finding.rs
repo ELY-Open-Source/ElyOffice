@@ -173,7 +173,11 @@ impl Desk {
             mark(&document, &[], None, cx);
             window.focus(&tab.view.read(cx).focus.clone(), cx);
             let shown = Some(find.tab) == self.core.active();
-            if let Some(range) = find.current.and_then(|at| find.hits.get(at).cloned()).filter(|_| shown) {
+            if let Some(range) = find
+                .current
+                .and_then(|at| find.hits.get(at).cloned())
+                .filter(|_| shown)
+            {
                 document.update(cx, |document, cx| document.show_match(range, window, cx));
             }
         }
@@ -245,7 +249,9 @@ fn mark(
     current: Option<usize>,
     cx: &mut Context<Desk>,
 ) {
-    document.update(cx, |document, cx| document.set_found(hits.to_vec(), current, cx));
+    document.update(cx, |document, cx| {
+        document.set_found(hits.to_vec(), current, cx)
+    });
 }
 
 #[cfg(test)]

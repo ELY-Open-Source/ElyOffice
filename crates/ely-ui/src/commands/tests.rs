@@ -29,26 +29,40 @@ fn theme_checked(cx: &gpui::App) -> Vec<(String, bool)> {
 #[gpui::test]
 fn theme_menu_checks_the_applied_theme_over_the_setting(cx: &mut TestAppContext) {
     let _root = ely_platform::test_root();
-    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _turn = crate::settings::SHARED_FILE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
         crate::theme::install(cx);
         crate::i18n::install_as("en-US", cx);
         // As ELY_THEME and ELY_APPEARANCE apply them.
-        cx.set_global(crate::theme::ThemeSettings { preset: ThemePreset::Paper, appearance: Appearance::Dark, omarchy_sync: false });
+        cx.set_global(crate::theme::ThemeSettings {
+            preset: ThemePreset::Paper,
+            appearance: Appearance::Dark,
+            omarchy_sync: false,
+        });
         let built = menus(AppId::Doc, &FILE, true, Vec::new(), cx);
         cx.set_menus(built);
         let checked = theme_checked(cx);
-        assert!(checked.contains(&("Paper".into(), true)) && checked.contains(&("Ely".into(), false)), "{checked:?}");
-        assert!(checked.contains(&("Dark".into(), true)) && checked.contains(&("System".into(), false)), "{checked:?}");
+        assert!(
+            checked.contains(&("Paper".into(), true)) && checked.contains(&("Ely".into(), false)),
+            "{checked:?}"
+        );
+        assert!(
+            checked.contains(&("Dark".into(), true)) && checked.contains(&("System".into(), false)),
+            "{checked:?}"
+        );
     });
 }
 
 #[gpui::test]
 fn theme_menu_lists_presets_and_updates_checkmarks(cx: &mut TestAppContext) {
     let _root = ely_platform::test_root();
-    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _turn = crate::settings::SHARED_FILE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
@@ -81,7 +95,10 @@ fn theme_menu_lists_presets_and_updates_checkmarks(cx: &mut TestAppContext) {
     // Per-app override: menu updates only this app's theme.
     cx.update(|cx| {
         crate::settings::app_theme::set(
-            Some(AppTheme { preset: ThemePreset::Nordic, appearance: Appearance::Dark }),
+            Some(AppTheme {
+                preset: ThemePreset::Nordic,
+                appearance: Appearance::Dark,
+            }),
             cx,
         );
         cx.dispatch_action(&ThemePaper);
@@ -91,7 +108,10 @@ fn theme_menu_lists_presets_and_updates_checkmarks(cx: &mut TestAppContext) {
         assert_eq!(crate::settings::current(cx).theme, ThemePreset::Nordic);
         assert_eq!(
             crate::settings::app_theme::current(cx),
-            Some(AppTheme { preset: ThemePreset::Paper, appearance: Appearance::Dark })
+            Some(AppTheme {
+                preset: ThemePreset::Paper,
+                appearance: Appearance::Dark
+            })
         );
         let checked = theme_checked(cx);
         assert!(checked.contains(&("Paper".into(), true)));
@@ -102,7 +122,9 @@ fn theme_menu_lists_presets_and_updates_checkmarks(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_theme_group_the_env_fixes_has_no_action(cx: &mut TestAppContext) {
     let _root = ely_platform::test_root();
-    let _turn = crate::settings::SHARED_FILE.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _turn = crate::settings::SHARED_FILE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     // Theme tests take SHARED_FILE, so none reads this.
     unsafe { std::env::set_var("ELY_THEME", "paper") };
     cx.update(|cx| {
@@ -114,8 +136,14 @@ fn a_theme_group_the_env_fixes_has_no_action(cx: &mut TestAppContext) {
     unsafe { std::env::remove_var("ELY_THEME") };
     // macOS enables a menu item whose action has a handler.
     cx.update(|cx| {
-        assert!(!cx.is_action_available(&ThemeNordic), "the fixed preset has no handler");
-        assert!(cx.is_action_available(&AppearanceDark), "the free appearance keeps its handler");
+        assert!(
+            !cx.is_action_available(&ThemeNordic),
+            "the fixed preset has no handler"
+        );
+        assert!(
+            cx.is_action_available(&AppearanceDark),
+            "the free appearance keeps its handler"
+        );
         cx.dispatch_action(&ThemeNordic);
     });
     cx.run_until_parked();

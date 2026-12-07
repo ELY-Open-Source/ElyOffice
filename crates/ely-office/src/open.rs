@@ -29,7 +29,12 @@ pub enum Source<I> {
 }
 
 /// A load read off the window: risk, links, session.
-type Prepared<L> = (L, Option<crate::Risk>, crate::Links, Option<(PathBuf, Session)>);
+type Prepared<L> = (
+    L,
+    Option<crate::Risk>,
+    crate::Links,
+    Option<(PathBuf, Session)>,
+);
 
 pub trait Opening: Host {
     /// An untitled copy of a local template.
@@ -56,7 +61,10 @@ pub trait Opening: Host {
     ) {
         let name = file_name(from);
         match files::work_dir(&self.core().work(), self.core().next_id()) {
-            Ok(dir) => self.load(Source::Import(dir.join(name.as_ref()), from.to_path_buf(), bytes, how), cx),
+            Ok(dir) => self.load(
+                Source::Import(dir.join(name.as_ref()), from.to_path_buf(), bytes, how),
+                cx,
+            ),
             Err(error) => crate::Starting::failed_open(self, &name, &error, cx),
         }
     }
@@ -83,7 +91,10 @@ pub trait Opening: Host {
     fn open_with(&mut self, path: PathBuf, password: String, cx: &mut Context<Self>) {
         // A Save As writing there owns the file already.
         if let Some(id) = crate::save::writer(&self.core().tabs, &path) {
-            log::info!("{}: tab {id} is saving as the file asked; it takes focus", Self::KIND.app.slug());
+            log::info!(
+                "{}: tab {id} is saving as the file asked; it takes focus",
+                Self::KIND.app.slug()
+            );
             self.core_mut().set_active(Some(id));
             self.pick_later(id, cx);
             return cx.notify();
@@ -97,12 +108,23 @@ pub trait Opening: Host {
                 }
                 // Another window holds it: that window comes forward.
                 let me = cx.entity_id();
-                let shown = self.core().shared.hosts().into_iter().filter(|host| host.entity_id() != me).find_map(|host| {
-                    let window = host.read(cx).core().window;
-                    host.update(cx, |host, cx| host.show_registered(registry, cx)).then_some(window).flatten()
-                });
+                let shown = self
+                    .core()
+                    .shared
+                    .hosts()
+                    .into_iter()
+                    .filter(|host| host.entity_id() != me)
+                    .find_map(|host| {
+                        let window = host.read(cx).core().window;
+                        host.update(cx, |host, cx| host.show_registered(registry, cx))
+                            .then_some(window)
+                            .flatten()
+                    });
                 let Some(window) = shown else {
-                    return log::error!("{}: file {registry} is registered, but no window holds it", Self::KIND.app.slug());
+                    return log::error!(
+                        "{}: file {registry} is registered, but no window holds it",
+                        Self::KIND.app.slug()
+                    );
                 };
                 cx.defer(move |cx| {
                     if let Err(error) = window.update(cx, |_, window, _| window.activate_window()) {
@@ -120,9 +142,18 @@ pub trait Opening: Host {
     /// Picks registered file `registry` here, if this window holds it.
     fn show_registered(&mut self, registry: usize, cx: &mut Context<Self>) -> bool {
         let core = self.core_mut();
-        let open = core.tabs.iter().find(|tab| tab.registry == Some(registry)).map(|tab| tab.id);
+        let open = core
+            .tabs
+            .iter()
+            .find(|tab| tab.registry == Some(registry))
+            .map(|tab| tab.id);
         // Still loading: chosen as its loading tab is.
-        let Some(chosen) = open.or_else(|| core.loading.iter().find(|(.., of)| *of == Some(registry)).map(|(id, ..)| *id)) else {
+        let Some(chosen) = open.or_else(|| {
+            core.loading
+                .iter()
+                .find(|(.., of)| *of == Some(registry))
+                .map(|(id, ..)| *id)
+        }) else {
             return false;
         };
         core.set_active(Some(chosen));
@@ -140,8 +171,13 @@ pub trait Opening: Host {
         // Keys held while it loaded go first.
         cx.defer(move |cx| {
             let Some(host) = host.upgrade() else { return };
-            if let Err(error) = handle.update(cx, |_, window, cx| host.update(cx, |host, cx| crate::Chrome::show_tab(host, id, window, cx))) {
-                log::warn!("{}: tab {id} was not picked: {error}", Self::KIND.app.slug());
+            if let Err(error) = handle.update(cx, |_, window, cx| {
+                host.update(cx, |host, cx| crate::Chrome::show_tab(host, id, window, cx))
+            }) {
+                log::warn!(
+                    "{}: tab {id} was not picked: {error}",
+                    Self::KIND.app.slug()
+                );
             }
         });
     }
@@ -158,7 +194,9 @@ pub trait Opening: Host {
             Source::File(path, registry, _) => (path, Some(*registry)),
             Source::Copy(path) | Source::Locked(path, _) | Source::Import(path, ..) => (path, None),
         };
-        self.core_mut().loading.push((id, file_name(path), registry));
+        self.core_mut()
+            .loading
+            .push((id, file_name(path), registry));
         self.core_mut().asked_front(id);
         self.start(id, source, cx);
     }
@@ -168,7 +206,9 @@ pub trait Opening: Host {
         let wanted = self.core_mut().flag(id, &source);
         let inside = self.core_mut().entering(id);
         let (path, password, text, registry) = match &source {
-            Source::File(path, registry, password) => (path.clone(), password.clone(), None, Some(*registry)),
+            Source::File(path, registry, password) => {
+                (path.clone(), password.clone(), None, Some(*registry))
+            }
             Source::Copy(path) => (path.clone(), String::new(), None, None),
             Source::Locked(path, password) => (path.clone(), password.clone(), None, None),
             Source::Import(path, _, bytes, how) => (
@@ -200,18 +240,27 @@ pub trait Opening: Host {
                     return Self::Engine::skipped(worker, from).map(|()| None);
                 }
                 inside.store(true, std::sync::atomic::Ordering::Release);
-                log::info!("{slug}: tab {id} has the engine after {} ms", asked.elapsed().as_millis());
+                log::info!(
+                    "{slug}: tab {id} has the engine after {} ms",
+                    asked.elapsed().as_millis()
+                );
                 let began = std::time::Instant::now();
                 let loaded = Self::Engine::load(worker, from);
-                log::info!("{slug}: tab {id} loaded in {} ms", began.elapsed().as_millis());
+                log::info!(
+                    "{slug}: tab {id} loaded in {} ms",
+                    began.elapsed().as_millis()
+                );
                 loaded.map(Some)
             })
             .await?;
-            let Some(loaded) = loaded else { return Ok(None) };
+            let Some(loaded) = loaded else {
+                return Ok(None);
+            };
             // The file's risks and session are read here too.
             let risk = match files::macro_risk(&Self::KIND, &written)? {
                 true => Some(crate::Risk::Macros),
-                false => files::section_risk(&Self::KIND, &written)?.or_else(|| Self::Engine::risk(&loaded)),
+                false => files::section_risk(&Self::KIND, &written)?
+                    .or_else(|| Self::Engine::risk(&loaded)),
             };
             let kept = match registry {
                 Some(_) => {
@@ -247,17 +296,24 @@ pub trait Opening: Host {
         // A copy's work dir is its file's folder.
         let scratch = match source {
             Source::File(..) => None,
-            Source::Copy(path) | Source::Locked(path, _) | Source::Import(path, ..) => path.parent().map(Path::to_path_buf),
+            Source::Copy(path) | Source::Locked(path, _) | Source::Import(path, ..) => {
+                path.parent().map(Path::to_path_buf)
+            }
         };
         let loaded = match loaded {
-            Ok(Some((loaded, _, _, kept))) => Some((loaded, kept.map(|(work, _)| work).or(scratch))),
+            Ok(Some((loaded, _, _, kept))) => {
+                Some((loaded, kept.map(|(work, _)| work).or(scratch)))
+            }
             Ok(None) => {
                 log::info!("{slug}: closed tab {id} never took the engine");
                 crate::forget_scratch(slug, scratch);
                 None
             }
             Err(error) => {
-                log::info!("{slug}: closed tab {id} ended its load: {}", ely_lok::logged(&error));
+                log::info!(
+                    "{slug}: closed tab {id} ended its load: {}",
+                    ely_lok::logged(&error)
+                );
                 crate::forget_scratch(slug, scratch);
                 None
             }
@@ -268,11 +324,16 @@ pub trait Opening: Host {
         crate::forget_scratch(slug, work);
         let worker = Arc::clone(&self.core().worker);
         // Held until the engine closes it; the watch sees that.
-        let closing = cx.background_spawn(async move { ely_lok::behind(&worker, move |worker| Self::Engine::discard(worker, loaded)).await });
+        let closing = cx.background_spawn(async move {
+            ely_lok::behind(&worker, move |worker| Self::Engine::discard(worker, loaded)).await
+        });
         cx.spawn(async move |this, cx| {
             match closing.await {
                 Ok(()) => log::info!("{slug}: closed tab {id} let its document go"),
-                Err(error) => log::error!("{slug}: closed tab {id} did not let go: {}", ely_lok::logged(&error)),
+                Err(error) => log::error!(
+                    "{slug}: closed tab {id} did not let go: {}",
+                    ely_lok::logged(&error)
+                ),
             }
             this.update(cx, |host, _| host.core_mut().let_go(id))
         })
@@ -291,7 +352,11 @@ pub trait Opening: Host {
             .loading
             .retain(|(loading, ..)| *loading != id);
         let asks = self.core_mut().ended(id);
-        let imported = if let Source::Import(_, from, ..) = &source { Some(from.clone()) } else { None };
+        let imported = if let Source::Import(_, from, ..) = &source {
+            Some(from.clone())
+        } else {
+            None
+        };
         let (path, registry, tried) = match source {
             Source::File(path, registry, password) => (path, Some(registry), !password.is_empty()),
             Source::Copy(path) | Source::Import(path, ..) => (path, None, false),
@@ -308,14 +373,22 @@ pub trait Opening: Host {
             };
             let parts = Self::Engine::parts(&loaded);
             let (doc, view) = Self::Engine::open(&self.core().worker, loaded, window, cx)?;
-            log::info!("{}: tab {id} view in {} ms", Self::KIND.app.slug(), began.elapsed().as_millis());
+            log::info!(
+                "{}: tab {id} view in {} ms",
+                Self::KIND.app.slug(),
+                began.elapsed().as_millis()
+            );
             Ok((doc, work, session, risk, (links, parts), view))
         });
         let (doc, work, session, risk, (links, parts), view) = match opened {
             Ok(opened) => opened,
             Err(error) => {
                 for ask in asks {
-                    ask.answer(Err(format!("{} did not open: {}", path.display(), ely_ipc::Worded::logged(&error))));
+                    ask.answer(Err(format!(
+                        "{} did not open: {}",
+                        path.display(),
+                        ely_ipc::Worded::logged(&error)
+                    )));
                 }
                 if self.core_mut().failed_front(id)
                     && let Some(tab) = self.active_tab()
@@ -328,7 +401,14 @@ pub trait Opening: Host {
                 cx.notify();
                 // A locked copy asks too, and stays a copy.
                 if files::asks_password(&error) && imported.is_none() {
-                    return crate::Dialogs::ask_password(self, path, tried, registry.is_none(), window, cx);
+                    return crate::Dialogs::ask_password(
+                        self,
+                        path,
+                        tried,
+                        registry.is_none(),
+                        window,
+                        cx,
+                    );
                 }
                 // A stopped or crashed engine fails the load first.
                 crate::Stopping::check_engine(self, cx);
@@ -359,25 +439,28 @@ pub trait Opening: Host {
         }
         // Tabs keep the order their loads began.
         let at = self.core().tabs.partition_point(|tab| tab.id < id);
-        self.core_mut().tabs.insert(at, Tab {
-            id,
-            view,
-            doc,
-            session,
-            registry,
-            name,
-            modified: false,
-            risk,
-            links,
-            parts,
-            work,
-            exporting: false,
-            pausing: 0,
-            reopen: false,
-            extra: Default::default(),
-            watching,
-            busy: Default::default(),
-        });
+        self.core_mut().tabs.insert(
+            at,
+            Tab {
+                id,
+                view,
+                doc,
+                session,
+                registry,
+                name,
+                modified: false,
+                risk,
+                links,
+                parts,
+                work,
+                exporting: false,
+                pausing: 0,
+                reopen: false,
+                extra: Default::default(),
+                watching,
+                busy: Default::default(),
+            },
+        );
         if front {
             self.core_mut().landed_front(id);
         }
@@ -390,7 +473,10 @@ pub trait Opening: Host {
         self.core_mut().open_failed = None;
         // Points from now on; a crash copy comes back unsaved.
         let tab = self.tab(id).expect("just opened");
-        let (named, size) = (tab.name.clone(), tab.session.fingerprint().map(|print| print.len));
+        let (named, size) = (
+            tab.name.clone(),
+            tab.session.fingerprint().map(|print| print.len),
+        );
         log::info!(
             "{}: opened {named} as tab {id}, risk {:?}, {} linked sources, {} tabs open, {} waiting, in front {front}",
             Self::KIND.app.slug(),
@@ -416,8 +502,17 @@ pub trait Opening: Host {
     fn parked(&mut self, id: u64, source: Source<ImportOf<Self>>, cx: &mut Context<Self>) {
         self.core_mut().park(id, source);
         let core = self.core();
-        let name = core.loading.iter().find(|(of, ..)| *of == id).map_or_else(Default::default, |(_, name, _)| name.clone());
-        log::info!("{}: {name} waits as tab {id}, {} tabs open, {} waiting", Self::KIND.app.slug(), core.tabs.len(), core.loading.len());
+        let name = core
+            .loading
+            .iter()
+            .find(|(of, ..)| *of == id)
+            .map_or_else(Default::default, |(_, name, _)| name.clone());
+        log::info!(
+            "{}: {name} waits as tab {id}, {} tabs open, {} waiting",
+            Self::KIND.app.slug(),
+            core.tabs.len(),
+            core.loading.len()
+        );
         self.wake_due(cx);
         cx.notify();
     }
@@ -425,15 +520,26 @@ pub trait Opening: Host {
     /// Starts every waiting load whose tab is now wanted.
     fn wake_due(&mut self, cx: &mut Context<Self>) {
         for (id, source) in self.core_mut().due() {
-            log::info!("{}: tab {id} is wanted; its load starts", Self::KIND.app.slug());
+            log::info!(
+                "{}: tab {id} is wanted; its load starts",
+                Self::KIND.app.slug()
+            );
             self.start(id, source, cx);
         }
     }
 
     /// Engine errors become toasts; kernel edits mark the session.
-    fn watch(&mut self, id: u64, view: &Entity<View<Self>>, cx: &mut Context<Self>) -> Vec<Subscription> {
+    fn watch(
+        &mut self,
+        id: u64,
+        view: &Entity<View<Self>>,
+        cx: &mut Context<Self>,
+    ) -> Vec<Subscription> {
         let seen = std::cell::Cell::new(Self::Engine::edited(view.read(cx)));
-        let reported = move |host: &mut Self, view: &Entity<View<Self>>, modified: bool, cx: &mut Context<Self>| {
+        let reported = move |host: &mut Self,
+                             view: &Entity<View<Self>>,
+                             modified: bool,
+                             cx: &mut Context<Self>| {
             let edited = Self::Engine::edited(view.read(cx));
             let moved = seen.replace(edited) != edited;
             if let Some(tab) = host.tab_mut(id) {
@@ -445,7 +551,10 @@ pub trait Opening: Host {
                     _ => {}
                 }
                 if modified != tab.modified {
-                    log::info!("{}: tab {id} modified {modified} after {edited} edits", Self::KIND.app.slug());
+                    log::info!(
+                        "{}: tab {id} modified {modified} after {edited} edits",
+                        Self::KIND.app.slug()
+                    );
                 }
                 tab.modified = modified;
             }
@@ -471,7 +580,10 @@ pub trait Opening: Host {
                 return;
             }
             // Engines log their own detail; words may quote errors.
-            log::warn!("{}: tab {id} reported an engine failure", Self::KIND.app.slug());
+            log::warn!(
+                "{}: tab {id} reported an engine failure",
+                Self::KIND.app.slug()
+            );
             let shown = text(cx, "office.error.engine", &[("error", error)]);
             host.toast_unlogged(shown, ely_gpui_component::primitives::Severity::Danger, cx);
             crate::Stopping::check_engine(host, cx);

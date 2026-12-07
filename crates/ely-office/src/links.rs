@@ -59,7 +59,11 @@ impl Links {
             .filter(|(_, seen)| *seen == Err(io::ErrorKind::NotFound))
             .map(|(path, _)| path.display().to_string())
             .collect();
-        Self { sources, state: Linked::Saved(missing), ..Self::default() }
+        Self {
+            sources,
+            state: Linked::Saved(missing),
+            ..Self::default()
+        }
     }
 
     /// The sources the kernel names after an edit.
@@ -102,7 +106,8 @@ fn folders(seen: &[Seen]) -> Vec<PathBuf> {
 
 /// A source as the user knows it: path or name.
 fn shown(source: &str) -> String {
-    ely_lok::file_path(source).map_or_else(|_| source.to_string(), |path| path.display().to_string())
+    ely_lok::file_path(source)
+        .map_or_else(|_| source.to_string(), |path| path.display().to_string())
 }
 
 pub trait Linking: Host<Engine = crate::Lok> {
@@ -110,7 +115,11 @@ pub trait Linking: Host<Engine = crate::Lok> {
     fn on_update_links(&mut self, _: &UpdateLinks, _: &mut Window, cx: &mut Context<Self>) {
         match self.core().active() {
             Some(id) => self.update_links(id, cx),
-            None => self.toast(text(cx, "command.blocked.no_document", &[]), Severity::Warning, cx),
+            None => self.toast(
+                text(cx, "command.blocked.no_document", &[]),
+                Severity::Warning,
+                cx,
+            ),
         }
     }
 
@@ -126,7 +135,10 @@ pub trait Linking: Host<Engine = crate::Lok> {
         tab.links.updating = true;
         let sources = tab.links.sources.clone();
         let count = sources.len();
-        log::info!("{slug}: tab {id} updates links to {} sources", sources.len());
+        log::info!(
+            "{slug}: tab {id} updates links to {} sources",
+            sources.len()
+        );
         cx.notify();
         self.write_in(
             id,
@@ -138,9 +150,14 @@ pub trait Linking: Host<Engine = crate::Lok> {
             },
             // Every source missing on disk: no value changed.
             move |read: &io::Result<(Vec<String>, Vec<Seen>, _)>| {
-                read.as_ref().map_or_else(|_| crate::wrote(read), |(failed, seen, _)| {
-                    failed.len() < count || seen.len() < count || seen.iter().any(|(_, seen)| seen.is_ok())
-                })
+                read.as_ref().map_or_else(
+                    |_| crate::wrote(read),
+                    |(failed, seen, _)| {
+                        failed.len() < count
+                            || seen.len() < count
+                            || seen.iter().any(|(_, seen)| seen.is_ok())
+                    },
+                )
             },
             move |host, read, _, cx| {
                 let Some(tab) = host.tab_mut(id) else {
@@ -152,13 +169,23 @@ pub trait Linking: Host<Engine = crate::Lok> {
                     Ok(read) => read,
                     Err(error) => return host.engine_failed(&error.to_string(), cx),
                 };
-                log::info!("{slug}: tab {id} links updated, {} failed, {} folders watched", failed.len(), dirs.len());
+                log::info!(
+                    "{slug}: tab {id} links updated, {} failed, {} folders watched",
+                    failed.len(),
+                    dirs.len()
+                );
                 let watcher = watch(id, &dirs, host.core().shared.clone(), cx);
                 let Some(tab) = host.tab_mut(id) else {
                     return;
                 };
                 let failed: Vec<String> = failed.iter().map(|source| shown(source)).collect();
-                let said = (!failed.is_empty()).then(|| text(cx, "office.links.failed", &[("name", &tab.name), ("sources", &failed.join(", "))]));
+                let said = (!failed.is_empty()).then(|| {
+                    text(
+                        cx,
+                        "office.links.failed",
+                        &[("name", &tab.name), ("sources", &failed.join(", "))],
+                    )
+                });
                 tab.links.state = Linked::Updated(failed);
                 tab.links.seen = seen;
                 match watcher {
@@ -182,15 +209,25 @@ pub trait Linking: Host<Engine = crate::Lok> {
             return;
         };
         let before = tab.links.seen.clone();
-        let paths: Vec<String> = before.iter().map(|(path, _)| ely_lok::file_url(path)).collect();
+        let paths: Vec<String> = before
+            .iter()
+            .map(|(path, _)| ely_lok::file_url(path))
+            .collect();
         let now = cx.background_spawn(async move { look(&paths) });
         let shared = self.core().shared.clone();
         cx.spawn(async move |_, cx: &mut gpui::AsyncApp| {
             let now = now.await;
             // Tab state only: the window holding it now hears.
             cx.update(|cx| {
-                let Some(host) = shared.hosts().into_iter().find(|host| host.read(cx).tab(id).is_some()) else {
-                    return log::info!("{}: tab {id} closed before its sources were checked", Self::KIND.app.slug());
+                let Some(host) = shared
+                    .hosts()
+                    .into_iter()
+                    .find(|host| host.read(cx).tab(id).is_some())
+                else {
+                    return log::info!(
+                        "{}: tab {id} closed before its sources were checked",
+                        Self::KIND.app.slug()
+                    );
                 };
                 host.update(cx, |host, cx| {
                     let changed = now.iter().zip(&before).find(|(now, then)| now != then);
@@ -200,7 +237,10 @@ pub trait Linking: Host<Engine = crate::Lok> {
                     if tab.links.seen != before || tab.links.updating {
                         return;
                     }
-                    log::info!("{}: tab {id} has a linked source saved since its update", Self::KIND.app.slug());
+                    log::info!(
+                        "{}: tab {id} has a linked source saved since its update",
+                        Self::KIND.app.slug()
+                    );
                     tab.links.state = Linked::Changed(source.0.display().to_string());
                     tab.links.watcher = None;
                     cx.notify();
@@ -216,7 +256,11 @@ pub trait Linking: Host<Engine = crate::Lok> {
             return;
         };
         tab.links.watcher = None;
-        let said = text(cx, "office.links.unwatched", &[("name", &tab.name), ("why", why)]);
+        let said = text(
+            cx,
+            "office.links.unwatched",
+            &[("name", &tab.name), ("why", why)],
+        );
         self.toast(said, Severity::Danger, cx);
     }
 
@@ -228,15 +272,28 @@ pub trait Linking: Host<Engine = crate::Lok> {
             return None;
         }
         let (key, named, icon) = match &links.state {
-            Linked::Saved(missing) if missing.is_empty() => ("office.links.saved", String::new(), IconName::Link),
-            Linked::Saved(missing) => ("office.links.missing", missing.join(", "), IconName::TriangleAlert),
+            Linked::Saved(missing) if missing.is_empty() => {
+                ("office.links.saved", String::new(), IconName::Link)
+            }
+            Linked::Saved(missing) => (
+                "office.links.missing",
+                missing.join(", "),
+                IconName::TriangleAlert,
+            ),
             Linked::Updated(failed) if failed.is_empty() => return None,
-            Linked::Updated(failed) => ("office.links.failed", failed.join(", "), IconName::TriangleAlert),
+            Linked::Updated(failed) => (
+                "office.links.failed",
+                failed.join(", "),
+                IconName::TriangleAlert,
+            ),
             Linked::Changed(source) => ("office.links.changed", source.clone(), IconName::Link),
         };
         let said = text(cx, key, &[("name", &tab.name), ("sources", &named)]);
         let (this, id) = (cx.entity(), tab.id);
-        let item = StatusBarItem::new("office-links").icon(icon).label(text(cx, "office.links.update", &[])).tooltip(said);
+        let item = StatusBarItem::new("office-links")
+            .icon(icon)
+            .label(text(cx, "office.links.update", &[]))
+            .tooltip(said);
         Some(item.on_click(move |_, _, cx| this.update(cx, |host, cx| host.update_links(id, cx))))
     }
 }
@@ -244,11 +301,19 @@ pub trait Linking: Host<Engine = crate::Lok> {
 impl<H: Host<Engine = crate::Lok>> Linking for H {}
 
 /// Watches the folders of tab `id`'s sources.
-fn watch<H: Linking>(id: u64, dirs: &[PathBuf], shared: crate::shared::Handle<H>, cx: &mut Context<H>) -> notify::Result<RecommendedWatcher> {
+fn watch<H: Linking>(
+    id: u64,
+    dirs: &[PathBuf],
+    shared: crate::shared::Handle<H>,
+    cx: &mut Context<H>,
+) -> notify::Result<RecommendedWatcher> {
     let (sender, mut changes) = mpsc::unbounded();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         // Reads, the kernel's included, are no change.
-        if event.as_ref().is_ok_and(|event| ely_ui::watching::only_read(&event.kind)) {
+        if event
+            .as_ref()
+            .is_ok_and(|event| ely_ui::watching::only_read(&event.kind))
+        {
             return;
         }
         // The receiver ends with the tab.
@@ -266,11 +331,18 @@ fn watch<H: Linking>(id: u64, dirs: &[PathBuf], shared: crate::shared::Handle<H>
             }
             // The tab may have moved to another window.
             let told = cx.update(|cx| {
-                let holder = shared.hosts().into_iter().find(|host| host.read(cx).tab(id).is_some());
-                holder.map(|holder| holder.update(cx, |host, cx| host.sources_moved(id, failed, cx)))
+                let holder = shared
+                    .hosts()
+                    .into_iter()
+                    .find(|host| host.read(cx).tab(id).is_some());
+                holder
+                    .map(|holder| holder.update(cx, |host, cx| host.sources_moved(id, failed, cx)))
             });
             if told.is_none() {
-                log::info!("{}: tab {id}'s sources moved, but no window holds it", H::KIND.app.slug());
+                log::info!(
+                    "{}: tab {id}'s sources moved, but no window holds it",
+                    H::KIND.app.slug()
+                );
             }
         }
     })

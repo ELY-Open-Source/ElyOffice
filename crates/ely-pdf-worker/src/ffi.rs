@@ -31,12 +31,22 @@ unsafe extern "C" {
     fn ely_authenticate(ctx: *mut Context, doc: *mut Document, password: *const c_char) -> c_int;
     fn ely_count_pages(ctx: *mut Context, doc: *mut Document, out: *mut c_int) -> c_int;
     fn ely_page_bounds(ctx: *mut Context, doc: *mut Document, page: c_int, out: *mut f32) -> c_int;
+    fn ely_render(
+        ctx: *mut Context,
+        doc: *mut Document,
+        page: c_int,
+        scale: f32,
+        rotate: c_int,
+        tile: *const c_int,
+        bgra: *mut u8,
+    ) -> c_int;
     fn ely_page_list(
         ctx: *mut Context,
         doc: *mut Document,
         page: c_int,
         out: *mut *mut DisplayList,
         bounds: *mut f32,
+        cost: *mut usize,
     ) -> c_int;
     fn ely_drop_list(ctx: *mut Context, list: *mut DisplayList);
     fn ely_render_list(
@@ -84,7 +94,10 @@ pub fn script_font() {
 fn error() -> io::Error {
     let text = unsafe { CStr::from_ptr(ely_error()) };
     let code = unsafe { ely_error_code() };
-    io::Error::other(Failed { code, text: text.to_string_lossy().into_owned() })
+    io::Error::other(Failed {
+        code,
+        text: text.to_string_lossy().into_owned(),
+    })
 }
 
 /// MuPDF's error: words for replies, class for logs.
@@ -107,10 +120,25 @@ pub(crate) fn class(error: &io::Error) -> Option<&'static str> {
     let failed = error.get_ref()?.downcast_ref::<Failed>()?;
     // Names in fz_error_type's order.
     const NAMES: [&str; 12] = [
-        "none", "generic", "system", "library", "argument", "limit", "unsupported", "format", "syntax", "try later",
-        "abort", "repaired",
+        "none",
+        "generic",
+        "system",
+        "library",
+        "argument",
+        "limit",
+        "unsupported",
+        "format",
+        "syntax",
+        "try later",
+        "abort",
+        "repaired",
     ];
-    Some(usize::try_from(failed.code).ok().and_then(|code| NAMES.get(code).copied()).unwrap_or("unknown"))
+    Some(
+        usize::try_from(failed.code)
+            .ok()
+            .and_then(|code| NAMES.get(code).copied())
+            .unwrap_or("unknown"),
+    )
 }
 
 pub(crate) fn checked(code: c_int) -> io::Result<c_int> {
@@ -140,6 +168,7 @@ pub struct Open(pub(crate) *mut Document);
 pub struct PageList {
     ptr: *mut DisplayList,
     bounds: [f32; 4],
+    pub(crate) cost: usize,
 }
 
 impl Mupdf {
@@ -174,7 +203,8 @@ impl Mupdf {
     /// MuPDF's access bits; 0 is refused, 4 the owner.
     pub fn unlock(&self, doc: &Open, password: &str) -> io::Result<u32> {
         let password = text(password)?;
-        checked(unsafe { ely_authenticate(self.ctx, doc.0, password.as_ptr()) }).map(|access| access as u32)
+        checked(unsafe { ely_authenticate(self.ctx, doc.0, password.as_ptr()) })
+            .map(|access| access as u32)
     }
 
     pub fn pages(&self, doc: &Open) -> io::Result<usize> {
@@ -189,10 +219,49 @@ impl Mupdf {
         Ok(out)
     }
 
+    pub fn render(
+        &self,
+        doc: &Open,
+        number: usize,
+        (scale, rotate): (f32, i32),
+        tile: [i32; 4],
+    ) -> io::Result<Vec<u8>> {
+        let (Ok(w), Ok(h)) = (usize::try_from(tile[2]), usize::try_from(tile[3])) else {
+            return Err(io::Error::other("a tile of negative size"));
+        };
+        let bytes = w
+            .checked_mul(h)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or_else(|| io::Error::other("a tile too large"))?;
+        let mut pixels = vec![0u8; bytes];
+        let code = unsafe {
+            ely_render(
+                self.ctx,
+                doc.0,
+                page(number)?,
+                scale,
+                rotate,
+                tile.as_ptr(),
+                pixels.as_mut_ptr(),
+            )
+        };
+        checked(code)?;
+        Ok(pixels)
+    }
+
     pub fn page_list(&self, doc: &Open, number: usize) -> io::Result<PageList> {
-        let (mut ptr, mut bounds) = (ptr::null_mut(), [0f32; 4]);
-        checked(unsafe { ely_page_list(self.ctx, doc.0, page(number)?, &mut ptr, bounds.as_mut_ptr()) })?;
-        Ok(PageList { ptr, bounds })
+        let (mut ptr, mut bounds, mut cost) = (ptr::null_mut(), [0f32; 4], usize::MAX);
+        checked(unsafe {
+            ely_page_list(
+                self.ctx,
+                doc.0,
+                page(number)?,
+                &mut ptr,
+                bounds.as_mut_ptr(),
+                &mut cost,
+            )
+        })?;
+        Ok(PageList { ptr, bounds, cost })
     }
 
     pub fn drop_list(&self, list: PageList) {
@@ -234,7 +303,10 @@ impl Mupdf {
     }
 
     /// Takes a buffer the shim made, then frees it.
-    pub(crate) fn owned(&self, call: impl FnOnce(*mut *mut u8, *mut usize) -> c_int) -> io::Result<Vec<u8>> {
+    pub(crate) fn owned(
+        &self,
+        call: impl FnOnce(*mut *mut u8, *mut usize) -> c_int,
+    ) -> io::Result<Vec<u8>> {
         let (mut data, mut len) = (ptr::null_mut(), 0usize);
         checked(call(&mut data, &mut len))?;
         let bytes = match data.is_null() {
@@ -257,7 +329,9 @@ impl Mupdf {
     /// Each hit as its quad count, then its quads.
     pub fn search(&self, doc: &Open, number: usize, needle: &str) -> io::Result<Vec<u8>> {
         let (needle, number) = (text(needle)?, page(number)?);
-        self.owned(|data, len| unsafe { ely_search(self.ctx, doc.0, number, needle.as_ptr(), data, len) })
+        self.owned(|data, len| unsafe {
+            ely_search(self.ctx, doc.0, number, needle.as_ptr(), data, len)
+        })
     }
 }
 
@@ -269,7 +343,11 @@ mod tests {
     #[cfg(windows)]
     fn unreadable(path: &std::path::Path) -> std::fs::File {
         use std::os::windows::fs::OpenOptionsExt;
-        std::fs::OpenOptions::new().read(true).share_mode(0).open(path).expect("held")
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .expect("held")
     }
 
     /// Takes every permission from `path`; the old ones return.
@@ -277,7 +355,8 @@ mod tests {
     fn unreadable(path: &std::path::Path) -> std::fs::Permissions {
         use std::os::unix::fs::PermissionsExt;
         let old = std::fs::metadata(path).expect("its metadata").permissions();
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).expect("no permissions");
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000))
+            .expect("no permissions");
         old
     }
 
@@ -303,8 +382,12 @@ mod tests {
         assert_eq!(refused(&mupdf, &held), Some("system"));
         // Bytes that read but parse as no PDF.
         let cut = dir.path().join("cut.pdf");
-        std::fs::write(&cut, b"%PDF-1.7
-1 0 obj <<").expect("written");
+        std::fs::write(
+            &cut,
+            b"%PDF-1.7
+1 0 obj <<",
+        )
+        .expect("written");
         let class = refused(&mupdf, &cut);
         assert!(class.is_some() && class != Some("system"), "{class:?}");
     }

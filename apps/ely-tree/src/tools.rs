@@ -168,7 +168,11 @@ fn launcher(names: &[&str], dir: &Path) -> io::Result<Launched> {
             Err(error) => return Err(io::Error::other(format!("{name}: {error}"))),
         }
     }
-    Err(ely_ipc::Worded::error(io::ErrorKind::NotFound, "tree.error.no_terminal", &[("names", &names.join(", "))]))
+    Err(ely_ipc::Worded::error(
+        io::ErrorKind::NotFound,
+        "tree.error.no_terminal",
+        &[("names", &names.join(", "))],
+    ))
 }
 
 /// After this, an exit is the session's own.
@@ -179,7 +183,11 @@ const STARTUP: std::time::Duration = std::time::Duration::from_secs(5);
 #[cfg(unix)]
 fn settled(launched: Launched, startup: std::time::Duration) -> io::Result<()> {
     use std::os::unix::fs::FileExt as _;
-    let Launched { mut child, said, at } = launched;
+    let Launched {
+        mut child,
+        said,
+        at,
+    } = launched;
     let status = child.wait()?;
     // Some terminals end with their shell's code.
     if status.success() || at.elapsed() >= startup {
@@ -215,11 +223,12 @@ impl Tree {
             std::thread::spawn(move || done.send(settled(started, STARTUP)));
             cx.spawn(async move |this, cx| {
                 if let Ok(Err(error)) = result.await {
-                    log::warn!("tree: the terminal failed: {}", ely_ipc::Worded::logged(&error));
-                    this.update(cx, |tree, cx| {
-                        tree.failed("tree.error.tool", &error, cx)
-                    })
-                    .ok();
+                    log::warn!(
+                        "tree: the terminal failed: {}",
+                        ely_ipc::Worded::logged(&error)
+                    );
+                    this.update(cx, |tree, cx| tree.failed("tree.error.tool", &error, cx))
+                        .ok();
                 }
             })
             .detach();
@@ -274,10 +283,8 @@ impl Tree {
         let task = cx.background_spawn(async move { launch(&editor, &file) });
         cx.spawn(async move |this, cx| {
             if let Err(error) = task.await {
-                this.update(cx, |tree, cx| {
-                    tree.failed("tree.error.tool", &error, cx)
-                })
-                .ok();
+                this.update(cx, |tree, cx| tree.failed("tree.error.tool", &error, cx))
+                    .ok();
             }
         })
         .detach();
@@ -378,7 +385,10 @@ mod tests {
     fn the_terminal_starts_in_the_repository_even_on_a_share() {
         let dir = tempfile::tempdir().expect("a temp dir");
         // Long names: TEMP may say RAIDEN~1.
-        let local = dunce::canonicalize(dir.path()).expect("the real folder").to_string_lossy().to_string();
+        let local = dunce::canonicalize(dir.path())
+            .expect("the real folder")
+            .to_string_lossy()
+            .to_string();
         assert_eq!(shell_dir(dir.path()), local);
         let (drive, rest) = local.split_once(":\\").expect("a drive path");
         let share = format!("\\\\localhost\\{drive}$\\{rest}");
@@ -395,7 +405,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temp dir");
         // Written once in the tree: no file busy.
         let fixture = |name: &str| {
-            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/tree").join(name);
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tests/fixtures/tree")
+                .join(name);
             path.to_string_lossy().to_string()
         };
         let bad = fixture("launcher-fails");
@@ -411,7 +423,8 @@ mod tests {
         let started = super::launcher(&[&session], dir.path()).expect("starts");
         super::settled(started, Duration::from_millis(300)).expect("a session's own exit");
         let good = fixture("launcher-pwd");
-        let started = super::launcher(&["ely-no-such-launcher", &good], dir.path()).expect("starts");
+        let started =
+            super::launcher(&["ely-no-such-launcher", &good], dir.path()).expect("starts");
         super::settled(started, Duration::from_secs(5)).expect("ends well");
         let here = std::fs::read_to_string(dir.path().join("here")).expect("wrote");
         assert_eq!(std::path::Path::new(here.trim()), dir.path());

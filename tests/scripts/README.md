@@ -36,6 +36,7 @@ tests/scripts/guides-rules.sh    guides.py 与 attribution.py 对每条破坏规
 tests/scripts/banners.py         入库 Rust 代码里的 `Banner::new` 只许 ElyDoc 的 `doc-fonts` 一处，按调用计数，多一处（含第二个 `doc-fonts`）或不带名字即败，`::` 与括号两边可有空白、换行（check.sh 调用）
 tests/scripts/release-gate.sh    发布的门的规则：更新日志只许新功能与修复两节；`docs/releases/<版本>.md` 里 `[~]` 的数目须与进度表相符，距上一版不足七天须写原因（`scripts/release-gate.py`）；本系统须有这一版的基准记录与安装后首次打开的记录、Windows 另须重启后首次打开的记录（`tests/perf/firsts.py`），用户 2026-11-20 定的例外（Linux 0.1.17 无安装记录、macOS 与 Linux 0.1.17 沿用 0.1.16 的基准记录）与 2026-11-26 定的（0.1.18 三端沿用上一份全量基准记录、Windows 无重启记录，由 `tests/perf/test_baseline.py` 核对）只照字面放行，基准记录带 `void` 即拒，较上一份慢过三成且多出 10 毫秒的各项须写原因（`tests/perf/baseline.py`）（pr.yml 调用）；间隔一行须与说明日期之差相符（数与版本错、无理由、说两次、七天以上仍写、前无发布皆拒）
 tests/scripts/records.py         TASKS、BUGS、BugList、decisions 引用的库内文件都在，否则标“（已移除）”；引用 .work/ 须标“（本机，未入库）”；`[x]` 而自己末轮审查是 FAIL 的条目，行里须写明“某编号 复审通过”且那个编号末轮是 PASS；TASKS、BUGS 里 `[x]` 的条目写到自己的某一轮（“第 N 轮 PASS”“RN FAIL”“rN ok”）即须有入库的 `tasks/reviews/<编号>-rN.md`，行里注明“无审查记录”的除外（归属照同一分句里最后点名的编号）（pr.yml 调用）
+tests/scripts/verify-env.py      verify 的测试一步以替身 cargo 跑：调用方设的 `PKG_CONFIG_PATH`、`ELY_GIT`、`RUST_TEST_THREADS` 原样传给每次 cargo；调用方设 `ELY_REQUIRE_ENGINES=0` 时 cargo test 收到的仍是 1；ely-pdf-worker 建不出即本步失败并点名，不跑测试；每例自设 `ELY_GIT`、清掉两个 worker 路径、`ELY_LOK_DIR` 与 `ELY_REQUIRE_ENGINES`，替身只记参数与断言用的变量（verify 调用）
 tests/scripts/workflows.py       release.yml 恰为 macos、macos-intel、windows、linux 四个任务，都在自托管机器上，互不等待、都经 ci.sh；ci.sh 先跑 release-tests.sh 再打包；pr.yml 的 runs-on 恰为 ubuntu-24.04、以整行的 `[sudo] apt-get install` 装齐 README 的库、严格模式、panic 数比基线提交（各带反例）
 tests/scripts/lo-tarballs.sh     `packaging/lo-tarballs.tsv` 的散列与 `download.lst` 一致、地址是 LibreOffice 的镜像、本机构建所取都在其中（Windows 经 Cygwin）
 tests/scripts/source-rules.sh    source.sh 把已取与下载的外部库、随内核字体的上游原件（同一包只取一次，已在 engines/fonts/.upstream 的不再取）按内容打包，散列不符或取不到即失败、不出包（假 curl）
@@ -62,7 +63,7 @@ tests/scripts/pdf-idle.sh      真窗口 ElyPDF 无文件启动时无 worker 子
 tests/scripts/build-deps.sh      干净的 Ubuntu 24.04、Fedora 44、Arch 容器只照 README 的 Linux 行安装：doctor.sh 装前报缺、装后整体通过、移走 make 即报缺，`ely-mail-engine`、整个工作区与官网建得成（缺 docker 时 SKIP）
 tests/scripts/doctor-rules.sh    doctor.sh 判过旧的工具为失败（替身 node，看退出码）；Cygwin 里跑也找得到其工具；Windows 上照 gpui 构建脚本的次序找 fxc：`GPUI_FXC_PATH`、PATH、SDK 注册表，皆无即报缺（替身 reg，各例自去调用者 PATH 里的 fxc）
 tests/scripts/mac-bash-rules.sh  macOS 上 ci.sh 在 bash 3.2 下不做事即失败、在 bash 5 下照常往下；doctor.sh 判 PATH 里的 bash 3.2 为过旧、5.3 照过，Intel 用的 bash 只认在 Rosetta 下跑得起的 bash 5（arm64 的即缺；只在 macOS）
-tests/scripts/check-rules.sh    check.sh 只数代码文件（末行无 LF 也计）、报出超长文件全名、30001 字节的 agents.md 即败、`doc-fonts` 之外多一条横幅即败并点名、注释与行尾的失败也使其失败；根不在 git 检出里、不是检出的顶层（别的检出里被忽略的或被跟踪的子文件夹）、或检出一个文件也不跟踪（刚 `git init` 的）时，各以一句点明原因即败；真的 `git clone` 出来的检出则通过、规则都跑
+tests/scripts/check-rules.sh    check.sh 只数代码文件（末行无 LF 也计）、报出超长文件全名、30001 字节的 AGENTS.md 即败、`doc-fonts` 之外多一条横幅即败并点名、注释与行尾的失败也使其失败；根不在 git 检出里、不是检出的顶层（别的检出里被忽略的或被跟踪的子文件夹）、或检出一个文件也不跟踪（刚 `git init` 的）时，各以一句点明原因即败；真的 `git clone` 出来的检出则通过、规则都跑
 tests/scripts/comments-rules.sh  comments.py 对长注释与跨行注释报错（含 JS、HTML 及其脚本、HTML 的假注释，SVG、MathML 里的脚本照 Chromium 不当代码，Python 行尾注释与文档字符串），字符串里的 # 不算，相邻的行尾注释不算跨行，未入库与 vendor 的文件不查
 tests/scripts/rpath-rules.sh     rpath.sh（release-macos.sh 逐个调用）对找不到或在包外（含 `..` 与链接）的 `@rpath` 依赖、otool 读不出的文件报错（替身 otool，任意系统可跑）
 tests/scripts/bad-settings.sh  通用设置读不出时 ElyDoc 照样启动，文件不被覆盖

@@ -196,7 +196,11 @@ impl Tree {
                 } else {
                     Vec::new()
                 });
-                log::info!("tree: history shows {} commits, searched {}", hist.logged.len(), hist.query.is_some());
+                log::info!(
+                    "tree: history shows {} commits, searched {}",
+                    hist.logged.len(),
+                    hist.query.is_some()
+                );
             }
             Err(error) => {
                 log::warn!("tree: reading history failed: {error}");

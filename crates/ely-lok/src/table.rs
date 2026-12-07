@@ -73,11 +73,14 @@ pub fn read(text: &str) -> Result<Option<Table>, String> {
             })
         });
         let bound = |key: &str| long(axis.get(key));
-        let ends = match ["leftMin", "leftMax", "rightMin", "rightMax"].map(|key| axis.get(key).is_some()) {
+        let ends = match ["leftMin", "leftMax", "rightMin", "rightMax"]
+            .map(|key| axis.get(key).is_some())
+        {
             [false, false, false, false] => None,
-            [true, true, true, true] => {
-                Some([(bound("leftMin")?, bound("leftMax")?), (bound("rightMin")?, bound("rightMax")?)])
-            }
+            [true, true, true, true] => Some([
+                (bound("leftMin")?, bound("leftMax")?),
+                (bound("rightMin")?, bound("rightMax")?),
+            ]),
             _ => return None,
         };
         Some(Lines {
@@ -98,23 +101,27 @@ impl Table {
         let Some(table) = table else {
             return pack.u64(0);
         };
-        [&table.columns, &table.rows].into_iter().fold(pack.u64(1), |pack, axis| {
-            let pack = pack
-                .i64(axis.left.into())
-                .i64(axis.right.into())
-                .i64(axis.offset.into())
-                .u64(axis.inner.len() as u64);
-            let pack = match axis.ends {
-                None => pack.u64(0),
-                Some(ends) => ends.iter().fold(pack.u64(1), |pack, &(low, high)| pack.i64(low).i64(high)),
-            };
-            axis.inner.iter().fold(pack, |pack, line| {
-                pack.i64(line.position.into())
-                    .i64(line.min)
-                    .i64(line.max)
-                    .u64(line.hidden as u64)
+        [&table.columns, &table.rows]
+            .into_iter()
+            .fold(pack.u64(1), |pack, axis| {
+                let pack = pack
+                    .i64(axis.left.into())
+                    .i64(axis.right.into())
+                    .i64(axis.offset.into())
+                    .u64(axis.inner.len() as u64);
+                let pack = match axis.ends {
+                    None => pack.u64(0),
+                    Some(ends) => ends
+                        .iter()
+                        .fold(pack.u64(1), |pack, &(low, high)| pack.i64(low).i64(high)),
+                };
+                axis.inner.iter().fold(pack, |pack, line| {
+                    pack.i64(line.position.into())
+                        .i64(line.min)
+                        .i64(line.max)
+                        .u64(line.hidden as u64)
+                })
             })
-        })
     }
 
     pub(crate) fn unpack(unpack: &mut Unpack) -> io::Result<Option<Table>> {
@@ -127,16 +134,30 @@ impl Table {
             let count = unpack.u64()?;
             let ends = match unpack.u64()? {
                 0 => None,
-                _ => Some([(unpack.i64()?, unpack.i64()?), (unpack.i64()?, unpack.i64()?)]),
+                _ => Some([
+                    (unpack.i64()?, unpack.i64()?),
+                    (unpack.i64()?, unpack.i64()?),
+                ]),
             };
             let inner = (0..count)
                 .map(|_| {
                     let position = i32::try_from(unpack.i64()?).map_err(io::Error::other)?;
                     let (min, max) = (unpack.i64()?, unpack.i64()?);
-                    Ok(Line { position, min, max, hidden: unpack.u64()? != 0 })
+                    Ok(Line {
+                        position,
+                        min,
+                        max,
+                        hidden: unpack.u64()? != 0,
+                    })
                 })
                 .collect::<io::Result<_>>()?;
-            Ok(Lines { left, right, offset, inner, ends })
+            Ok(Lines {
+                left,
+                right,
+                offset,
+                inner,
+                ends,
+            })
         };
         let columns = lines()?;
         let rows = lines()?;
@@ -157,9 +178,20 @@ mod tests {
     fn impress_writes_numbers_as_text() {
         let table = read(IMPRESS).expect("readable").expect("a table");
         assert_eq!(table.columns.offset, 3929);
-        assert_eq!(table.columns.inner, [Line { position: 3996, min: 340, max: 7653, hidden: false }]);
+        assert_eq!(
+            table.columns.inner,
+            [Line {
+                position: 3996,
+                min: 340,
+                max: 7653,
+                hidden: false
+            }]
+        );
         assert_eq!(table.rows.right, 1091);
-        assert!(read(&IMPRESS.replace("\"false\"", "\"no\"")).is_err(), "a flag is true or false");
+        assert!(
+            read(&IMPRESS.replace("\"false\"", "\"no\"")).is_err(),
+            "a flag is true or false"
+        );
         assert_eq!(table.rows.ends, None, "an unpatched kernel sends no ends");
     }
 
@@ -170,11 +202,23 @@ mod tests {
     fn one_line_has_no_inner_lines_and_its_ends_cross_the_wire() {
         let table = read(ONE_ROW).expect("readable").expect("a table");
         assert!(table.columns.inner.is_empty() && table.rows.inner.is_empty());
-        assert_eq!(table.rows.ends, Some([(-152_183_880, 28), (517, 152_183_880)]));
-        assert!(read(&ONE_ROW.replace("\"entries\": \"\"", "\"entries\": \"x\"")).is_err(), "text is no list");
-        assert!(read(&ONE_ROW.replace("\"leftMin\": \"-152183880\", ", "")).is_err(), "ends come in fours");
+        assert_eq!(
+            table.rows.ends,
+            Some([(-152_183_880, 28), (517, 152_183_880)])
+        );
+        assert!(
+            read(&ONE_ROW.replace("\"entries\": \"\"", "\"entries\": \"x\"")).is_err(),
+            "text is no list"
+        );
+        assert!(
+            read(&ONE_ROW.replace("\"leftMin\": \"-152183880\", ", "")).is_err(),
+            "ends come in fours"
+        );
         let bytes = Table::pack(Some(&table), Pack::new()).bytes();
-        assert_eq!(Table::unpack(&mut Unpack::new(&bytes)).expect("unpacks"), Some(table));
+        assert_eq!(
+            Table::unpack(&mut Unpack::new(&bytes)).expect("unpacks"),
+            Some(table)
+        );
     }
 
     /// As Writer sent it on macOS: `long` is 64 bits.
@@ -187,7 +231,10 @@ mod tests {
         assert_eq!(table.rows.inner[0].position, 276);
         assert_eq!(table.rows.inner[0].max, i64::MAX, "LONG_MAX is no bound");
         let bytes = Table::pack(Some(&table), Pack::new()).bytes();
-        assert_eq!(Table::unpack(&mut Unpack::new(&bytes)).expect("unpacks"), Some(table));
+        assert_eq!(
+            Table::unpack(&mut Unpack::new(&bytes)).expect("unpacks"),
+            Some(table)
+        );
     }
 
     #[test]
@@ -203,6 +250,9 @@ mod tests {
         let back = Table::unpack(&mut Unpack::new(&bytes)).expect("unpacks");
         assert_eq!(back, Some(table));
         let none = Table::pack(None, Pack::new()).bytes();
-        assert_eq!(Table::unpack(&mut Unpack::new(&none)).expect("unpacks"), None);
+        assert_eq!(
+            Table::unpack(&mut Unpack::new(&none)).expect("unpacks"),
+            None
+        );
     }
 }

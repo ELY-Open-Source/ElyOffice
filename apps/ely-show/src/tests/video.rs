@@ -25,13 +25,26 @@ fn stopped_by(another_slide: bool, stop: impl FnOnce(&mut Show, &mut Context<Sho
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let clip = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/media/clip.mp4");
+    let clip = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/media/clip.mp4");
     let url = ely_lok::file_url(&clip);
-    update(&mut cx, &deck, |deck, cx| deck.design_command("media.insert", &[&url, "false", "8000", "4500"], cx));
-    settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.media.len() == 1));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.design_command("media.insert", &[&url, "false", "8000", "4500"], cx)
+    });
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.extra.media.len() == 1)
+    });
     if another_slide {
-        update(&mut cx, &deck, |deck, cx| deck.design_command("slide.insert", &[], cx));
-        settle(&cx, |app| deck.read(app).active_tab().is_some_and(|tab| tab.extra.slides.list.len() == 2));
+        update(&mut cx, &deck, |deck, cx| {
+            deck.design_command("slide.insert", &[], cx)
+        });
+        settle(&cx, |app| {
+            deck.read(app)
+                .active_tab()
+                .is_some_and(|tab| tab.extra.slides.list.len() == 2)
+        });
     }
     let show = started(&mut cx, &deck, false);
     cx.update(|app| show.update(app, |show, cx| show.toggle_media(0, cx)));
@@ -51,8 +64,16 @@ fn stopped_by(another_slide: bool, stop: impl FnOnce(&mut Show, &mut Context<Sho
             if Arc::ptr_eq(first, &now) {
                 return false;
             }
-            assert_eq!(first.size(0), gpui::size(160.into(), 90.into()), "the clip's own size");
-            assert_eq!(Arc::strong_count(first), 2, "the replaced picture waits in retired");
+            assert_eq!(
+                first.size(0),
+                gpui::size(160.into(), 90.into()),
+                "the clip's own size"
+            );
+            assert_eq!(
+                Arc::strong_count(first),
+                2,
+                "the replaced picture waits in retired"
+            );
             true
         })
     }) {
@@ -64,7 +85,11 @@ fn stopped_by(another_slide: bool, stop: impl FnOnce(&mut Show, &mut Context<Sho
             let last = show.media_frame().expect("a picture").0;
             stop(show, cx);
             assert!(show.media_frame().is_none(), "playback stopped");
-            assert_eq!(Arc::strong_count(&last), 2, "the last picture waits in retired");
+            assert_eq!(
+                Arc::strong_count(&last),
+                2,
+                "the last picture waits in retired"
+            );
         })
     });
 }

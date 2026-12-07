@@ -32,7 +32,13 @@ fn seed(root: &Path) {
 fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(dir)
         .expect("a folder")
-        .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
         .collect();
     names.sort();
     names
@@ -49,15 +55,45 @@ fn a_chosen_folder_takes_the_data_at_the_next_start() {
     let to = away.join(NAME);
     let asked = choose_in(&home, &away).expect("chosen");
     assert_eq!(asked.next.as_deref(), Some(to.as_path()));
-    assert_eq!(read(&home).expect("read").at, home, "nothing moves before the start");
+    assert_eq!(
+        read(&home).expect("read").at,
+        home,
+        "nothing moves before the start"
+    );
     let moved = start(&home);
-    assert!(matches!(moved, Moved::Done { bytes: 4100, .. }), "{moved:?}");
-    assert_eq!(std::fs::read(to.join("ely-mail/mail.sqlite")).expect("the store"), vec![7u8; 4096]);
-    assert_eq!(std::fs::read(to.join("ely-mail/recovery/draft")).expect("the copy"), b"ab");
-    assert!(!to.join("ely-mail/instance.lock").exists(), "a live file stays behind");
-    assert!(!to.join(MOVING).exists(), "the mark goes with the copy done");
-    assert_eq!(read(&home).expect("read"), State { at: to.clone(), next: None, failed: None });
-    assert_eq!(names(&home), [ADMIT, ".settings.lock", POINTER], "only its own files stay");
+    assert!(
+        matches!(moved, Moved::Done { bytes: 4100, .. }),
+        "{moved:?}"
+    );
+    assert_eq!(
+        std::fs::read(to.join("ely-mail/mail.sqlite")).expect("the store"),
+        vec![7u8; 4096]
+    );
+    assert_eq!(
+        std::fs::read(to.join("ely-mail/recovery/draft")).expect("the copy"),
+        b"ab"
+    );
+    assert!(
+        !to.join("ely-mail/instance.lock").exists(),
+        "a live file stays behind"
+    );
+    assert!(
+        !to.join(MOVING).exists(),
+        "the mark goes with the copy done"
+    );
+    assert_eq!(
+        read(&home).expect("read"),
+        State {
+            at: to.clone(),
+            next: None,
+            failed: None
+        }
+    );
+    assert_eq!(
+        names(&home),
+        [ADMIT, ".settings.lock", POINTER],
+        "only its own files stay"
+    );
 }
 
 #[test]
@@ -70,7 +106,10 @@ fn moving_back_to_the_first_folder_removes_the_other() {
     let moved = start(&home);
     assert!(matches!(moved, Moved::Done { .. }), "{moved:?}");
     assert_eq!(read(&home).expect("read").at, home);
-    assert!(home.join("ely-mail/mail.sqlite").exists(), "the data came back");
+    assert!(
+        home.join("ely-mail/mail.sqlite").exists(),
+        "the data came back"
+    );
     assert!(!away.join(NAME).exists(), "the other folder went");
 }
 
@@ -89,7 +128,11 @@ fn another_spelling_of_the_first_folder_is_the_same_folder() {
     start(&spelled);
     choose_in(&spelled, &path).expect("chosen back");
     start(&spelled);
-    assert_eq!(read(&spelled).expect("read").at, spelled, "back in the first folder");
+    assert_eq!(
+        read(&spelled).expect("read").at,
+        spelled,
+        "back in the first folder"
+    );
     choose_in(&spelled, &away).expect("chosen again");
     let moved = start(&spelled);
     assert!(matches!(moved, Moved::Done { .. }), "{moved:?}");
@@ -122,8 +165,14 @@ fn a_folder_with_ely_data_is_used_as_it_is() {
     choose_in(&home, &away).expect("chosen");
     let moved = start(&home);
     assert!(matches!(moved, Moved::Used(_)), "{moved:?}");
-    assert_eq!(std::fs::read(to.join("settings.json")).expect("kept"), b"{\"mine\": 1}");
-    assert!(home.join("ely-mail/mail.sqlite").exists(), "the old data stays");
+    assert_eq!(
+        std::fs::read(to.join("settings.json")).expect("kept"),
+        b"{\"mine\": 1}"
+    );
+    assert!(
+        home.join("ely-mail/mail.sqlite").exists(),
+        "the old data stays"
+    );
     assert_eq!(read(&home).expect("read").at, to);
 }
 
@@ -138,7 +187,10 @@ fn a_copy_cut_short_is_done_again() {
     choose_in(&home, &away).expect("chosen");
     let moved = start(&home);
     assert!(matches!(moved, Moved::Done { .. }), "{moved:?}");
-    assert_eq!(std::fs::read(to.join("ely-mail/mail.sqlite")).expect("the store"), vec![7u8; 4096]);
+    assert_eq!(
+        std::fs::read(to.join("ely-mail/mail.sqlite")).expect("the store"),
+        vec![7u8; 4096]
+    );
     assert!(!to.join(MOVING).exists());
 }
 
@@ -155,9 +207,15 @@ fn a_failed_copy_keeps_the_data_and_says_why() {
     let moved = start(&home);
     assert!(matches!(moved, Moved::Failed(_)), "{moved:?}");
     let state = read(&home).expect("read");
-    assert_eq!((state.at.as_path(), state.next.as_deref()), (home.as_path(), None));
+    assert_eq!(
+        (state.at.as_path(), state.next.as_deref()),
+        (home.as_path(), None)
+    );
     assert!(state.failed.is_some_and(|why| why.contains("gone")));
-    assert!(home.join("ely-mail/mail.sqlite").exists(), "nothing is lost");
+    assert!(
+        home.join("ely-mail/mail.sqlite").exists(),
+        "nothing is lost"
+    );
 }
 
 /// Keeps one source file from being copied while it lives.
@@ -165,7 +223,11 @@ fn a_failed_copy_keeps_the_data_and_says_why() {
 fn blocked(home: &Path) -> impl Sized {
     use std::os::windows::fs::OpenOptionsExt;
     let path = home.join("ely-mail/mail.sqlite");
-    std::fs::OpenOptions::new().read(true).share_mode(0).open(path).expect("held alone")
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(path)
+        .expect("held alone")
 }
 
 #[cfg(unix)]
@@ -196,7 +258,10 @@ fn a_failed_copy_into_an_empty_folder_leaves_it_empty() {
     choose_in(&home, &away).expect("chosen again");
     let moved = start(&home);
     assert!(matches!(moved, Moved::Done { .. }), "{moved:?}");
-    assert_eq!(std::fs::read(to.join("ely-mail/mail.sqlite")).expect("the store"), vec![7u8; 4096]);
+    assert_eq!(
+        std::fs::read(to.join("ely-mail/mail.sqlite")).expect("the store"),
+        vec![7u8; 4096]
+    );
 }
 
 #[test]
@@ -204,9 +269,15 @@ fn a_start_keeps_others_out_until_it_lets_go() {
     let (_base, _, home) = first();
     let (_, admitted) = at_start_in(&home).expect("admitted");
     let door = home.join(ADMIT);
-    assert!(FileLock::try_take(&door).expect("tried").is_none(), "a second start waits");
+    assert!(
+        FileLock::try_take(&door).expect("tried").is_none(),
+        "a second start waits"
+    );
     drop(admitted);
-    assert!(FileLock::try_take(&door).expect("tried").is_some(), "then it goes on");
+    assert!(
+        FileLock::try_take(&door).expect("tried").is_some(),
+        "then it goes on"
+    );
 }
 
 #[test]
@@ -223,12 +294,18 @@ fn a_running_app_makes_the_move_wait() {
         .expect("a running copy");
     let out = std::io::BufReader::new(running.stdout.take().expect("its output"));
     let mut said = out.lines().map(|line| line.expect("a line"));
-    assert!(said.by_ref().any(|line| line.contains("HELD")), "it did not start");
+    assert!(
+        said.by_ref().any(|line| line.contains("HELD")),
+        "it did not start"
+    );
     let moved = start(&home);
     said.for_each(drop);
     assert!(running.wait().expect("ends").success());
     assert!(matches!(moved, Moved::Waits(AppId::Mail)), "{moved:?}");
-    assert!(read(&home).expect("read").next.is_some(), "the move still waits");
+    assert!(
+        read(&home).expect("read").next.is_some(),
+        "the move still waits"
+    );
     assert!(!away.join(NAME).exists(), "nothing moved");
 }
 
@@ -238,7 +315,13 @@ fn undeletable(home: &Path) -> Option<impl Sized> {
     use std::os::windows::fs::OpenOptionsExt;
     const SHARE_READ: u32 = 1;
     let path = home.join("ely-mail/mail.sqlite");
-    Some(std::fs::OpenOptions::new().read(true).share_mode(SHARE_READ).open(path).expect("held"))
+    Some(
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(SHARE_READ)
+            .open(path)
+            .expect("held"),
+    )
 }
 
 #[cfg(unix)]
@@ -247,7 +330,8 @@ fn undeletable(home: &Path) -> Option<impl Sized> {
     struct Shut(PathBuf);
     impl Drop for Shut {
         fn drop(&mut self) {
-            std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755)).expect("opened");
+            std::fs::set_permissions(&self.0, std::fs::Permissions::from_mode(0o755))
+                .expect("opened");
         }
     }
     // Root deletes whatever the permissions say.
@@ -275,17 +359,37 @@ fn a_move_back_after_a_cleanup_cut_short_copies_again() {
     assert_eq!(read(&home).expect("read").at, away.join(NAME));
     choose_in(&home, &path).expect("chosen back");
     let moved = start(&home);
-    assert!(matches!(moved, Moved::Done { .. }), "a half-emptied folder is no install: {moved:?}");
-    assert_eq!(std::fs::read(home.join("ely-doc/recovery/point")).expect("the point"), b"doc");
-    assert_eq!(std::fs::read(home.join("ely-mail/mail.sqlite")).expect("the store"), vec![7u8; 4096]);
+    assert!(
+        matches!(moved, Moved::Done { .. }),
+        "a half-emptied folder is no install: {moved:?}"
+    );
+    assert_eq!(
+        std::fs::read(home.join("ely-doc/recovery/point")).expect("the point"),
+        b"doc"
+    );
+    assert_eq!(
+        std::fs::read(home.join("ely-mail/mail.sqlite")).expect("the store"),
+        vec![7u8; 4096]
+    );
 }
 
 /// A folder link the way each system makes one.
 fn link(target: &Path, at: &Path) {
     #[cfg(windows)]
     {
-        let made = std::process::Command::new("cmd").arg("/C").arg("mklink").arg("/J").arg(at).arg(target).output().expect("mklink");
-        assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+        let made = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(at)
+            .arg(target)
+            .output()
+            .expect("mklink");
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
     }
     #[cfg(unix)]
     std::os::unix::fs::symlink(target, at).expect("a link");
@@ -315,7 +419,11 @@ fn a_chosen_folder_gone_missing_stops_the_start() {
     };
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{error}");
     assert!(error.to_string().contains(POINTER), "{error}");
-    assert_eq!(read(&home).expect("read").at, away.join(NAME), "the pointer stays");
+    assert_eq!(
+        read(&home).expect("read").at,
+        away.join(NAME),
+        "the pointer stays"
+    );
 }
 
 #[test]
@@ -326,7 +434,19 @@ fn a_link_made_after_the_choice_is_refused_at_start() {
     std::fs::write(home.join("ely-mail/settings.json"), b"{}").expect("its settings");
     link(&home.join("ely-mail"), &away.join(NAME));
     let moved = start(&home);
-    assert!(matches!(&moved, Moved::Failed(why) if why.contains("inside the data folder")), "{moved:?}");
-    assert_eq!((read(&home).expect("read").at, read(&home).expect("read").next), (home.clone(), None));
-    assert_eq!(std::fs::read(home.join("ely-mail/mail.sqlite")).expect("the store"), vec![7u8; 4096]);
+    assert!(
+        matches!(&moved, Moved::Failed(why) if why.contains("inside the data folder")),
+        "{moved:?}"
+    );
+    assert_eq!(
+        (
+            read(&home).expect("read").at,
+            read(&home).expect("read").next
+        ),
+        (home.clone(), None)
+    );
+    assert_eq!(
+        std::fs::read(home.join("ely-mail/mail.sqlite")).expect("the store"),
+        vec![7u8; 4096]
+    );
 }

@@ -31,6 +31,19 @@ fn is_text(path: &Path) -> bool {
     TEXT.contains(&ext.to_ascii_lowercase().as_str())
 }
 
+/// Launch files the engine may load early.
+pub(crate) fn loaded_early(files: &[PathBuf]) -> &[PathBuf] {
+    match files.first() {
+        Some(first) if is_text(first) => &[],
+        _ => files,
+    }
+}
+
+/// Takes the engine; a text file waits to import.
+pub(crate) fn take_engine(app: ely_platform::AppId, files: &[PathBuf]) {
+    ely_office::take_engine(app, loaded_early(files));
+}
+
 /// A text file waiting for its import choices.
 pub struct Pending {
     pub path: PathBuf,
@@ -94,7 +107,11 @@ fn scan(bytes: &[u8], how: &Import) -> Scan {
             }
         }
         if rows.len() < SHOWN {
-            rows.push(row.iter().map(|value| value.chars().take(CELL).collect()).collect());
+            rows.push(
+                row.iter()
+                    .map(|value| value.chars().take(CELL).collect())
+                    .collect(),
+            );
         }
     }
     Scan {
@@ -132,7 +149,11 @@ fn guess_separator(path: &Path, sample: &[u8]) -> char {
         return '\t';
     }
     let line = sample.split(|byte| *byte == b'\n').next().unwrap_or(&[]);
-    let count = |separator: char| line.iter().filter(|byte| char::from(**byte) == separator).count();
+    let count = |separator: char| {
+        line.iter()
+            .filter(|byte| char::from(**byte) == separator)
+            .count()
+    };
     SEPARATORS[..4]
         .iter()
         .copied()
@@ -146,7 +167,9 @@ fn guess_separator(path: &Path, sample: &[u8]) -> char {
 fn decode(bytes: &[u8], encoding: Encoding) -> Option<String> {
     let (codec, bom): (&'static encoding_rs::Encoding, &[u8]) = match encoding {
         Encoding::Utf8 => (encoding_rs::UTF_8, &[0xEF, 0xBB, 0xBF]),
-        Encoding::Utf16 if bytes.starts_with(&[0xFE, 0xFF]) => (encoding_rs::UTF_16BE, &[0xFE, 0xFF]),
+        Encoding::Utf16 if bytes.starts_with(&[0xFE, 0xFF]) => {
+            (encoding_rs::UTF_16BE, &[0xFE, 0xFF])
+        }
         Encoding::Utf16 => (encoding_rs::UTF_16LE, &[0xFF, 0xFE]),
         Encoding::Gb18030 => (encoding_rs::GB18030, &[]),
         Encoding::Big5 => (encoding_rs::BIG5, &[]),
@@ -246,7 +269,11 @@ impl Book {
         };
         pending.asked += 1;
         pending.reading = true;
-        let (bytes, how, asked) = (Arc::clone(&pending.bytes), pending.how.clone(), pending.asked);
+        let (bytes, how, asked) = (
+            Arc::clone(&pending.bytes),
+            pending.how.clone(),
+            pending.asked,
+        );
         let scanned = Arc::clone(&bytes);
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -286,7 +313,12 @@ impl Book {
             how.separator,
             how.quote
         );
-        self.import_text(&pending.path, Arc::clone(&pending.bytes), pending.how.clone(), cx);
+        self.import_text(
+            &pending.path,
+            Arc::clone(&pending.bytes),
+            pending.how.clone(),
+            cx,
+        );
         cx.notify();
     }
 }
@@ -302,7 +334,6 @@ mod tests {
         assert!(is_code("-12345678901234567890") && is_code("-007"));
         assert!(!is_code("123") && !is_code("0") && !is_code("1.50") && !is_code("+"));
         assert!(!is_code("-5") && !is_code("+-1"));
-
     }
 
     #[test]
@@ -311,12 +342,30 @@ mod tests {
         assert_eq!(guess_separator(csv, b"a;b;c,d\n1;2"), ';');
         assert_eq!(guess_separator(csv, b"one\n"), ',');
         assert_eq!(guess_separator(Path::new("a.TSV"), b"a,b"), '\t');
-        assert_eq!(guess_encoding("名称".as_bytes(), Encoding::Gb18030), Encoding::Utf8);
-        assert_eq!(guess_encoding(&[0xC3, 0xFB], Encoding::Gb18030), Encoding::Gb18030);
-        assert_eq!(guess_encoding(&[0xC3, 0xFB], Encoding::Windows1252), Encoding::Windows1252);
-        assert_eq!(guess_encoding(b"Cr\xe8me;br\xfbl\xe9e\n", Encoding::Windows1252), Encoding::Windows1252);
-        assert_eq!(guess_encoding(b"Gr\xfc\xdfe;K\xf6ln\n", Encoding::Windows1252), Encoding::Windows1252);
-        assert_eq!(guess_encoding(&[0xFF, 0xFE, b'a', 0], Encoding::Gb18030), Encoding::Utf16);
+        assert_eq!(
+            guess_encoding("名称".as_bytes(), Encoding::Gb18030),
+            Encoding::Utf8
+        );
+        assert_eq!(
+            guess_encoding(&[0xC3, 0xFB], Encoding::Gb18030),
+            Encoding::Gb18030
+        );
+        assert_eq!(
+            guess_encoding(&[0xC3, 0xFB], Encoding::Windows1252),
+            Encoding::Windows1252
+        );
+        assert_eq!(
+            guess_encoding(b"Cr\xe8me;br\xfbl\xe9e\n", Encoding::Windows1252),
+            Encoding::Windows1252
+        );
+        assert_eq!(
+            guess_encoding(b"Gr\xfc\xdfe;K\xf6ln\n", Encoding::Windows1252),
+            Encoding::Windows1252
+        );
+        assert_eq!(
+            guess_encoding(&[0xFF, 0xFE, b'a', 0], Encoding::Gb18030),
+            Encoding::Utf16
+        );
     }
 
     #[test]
@@ -332,8 +381,15 @@ mod tests {
             ("vi-VN", Encoding::Windows1258),
             ("zh-CN", Encoding::Gb18030),
         ];
-        let listed: Vec<_> = ely_platform::settings::LANGUAGES.iter().map(|(tag, _)| *tag).collect();
-        assert_eq!(pages.map(|(tag, _)| tag).to_vec(), listed, "a new language picks its page");
+        let listed: Vec<_> = ely_platform::settings::LANGUAGES
+            .iter()
+            .map(|(tag, _)| *tag)
+            .collect();
+        assert_eq!(
+            pages.map(|(tag, _)| tag).to_vec(),
+            listed,
+            "a new language picks its page"
+        );
         for (tag, page) in pages {
             assert_eq!(legacy_encoding(tag), page, "{tag}");
         }
@@ -343,8 +399,14 @@ mod tests {
     fn shift_jis_reads_as_windows_932() {
         // Windows-932 alone maps ①, ㈱ and fullwidth tilde.
         let excel = [0x87, 0x40, 0x87, 0x8A, 0x81, 0x60, 0x93, 0xFA, 0x96, 0x7B];
-        assert_eq!(decode(&excel, Encoding::ShiftJis).as_deref(), Some("①㈱～日本"));
-        assert_eq!(guess_encoding(&excel, legacy_encoding("ja-JP")), Encoding::ShiftJis);
+        assert_eq!(
+            decode(&excel, Encoding::ShiftJis).as_deref(),
+            Some("①㈱～日本")
+        );
+        assert_eq!(
+            guess_encoding(&excel, legacy_encoding("ja-JP")),
+            Encoding::ShiftJis
+        );
     }
 
     #[test]
@@ -361,11 +423,18 @@ mod tests {
         let found = scan(text.as_bytes(), &how);
         assert_eq!(found.rows.len(), SHOWN);
         assert_eq!(found.rows[1], ["Doe, J", "1"]);
-        assert_eq!(found.columns, [Column::Standard, Column::Text], "the last row counts");
+        assert_eq!(
+            found.columns,
+            [Column::Standard, Column::Text],
+            "the last row counts"
+        );
         let long = format!("{},x\n", "a".repeat(100_000));
         assert_eq!(scan(long.as_bytes(), &how).rows[0][0].chars().count(), CELL);
         assert!(scan(b"A\xffB\n", &how).broken, "no silent replacement");
-        let calc = scan(b"Id,Note\n \"00123\",x\n\n\"a \"\"b\"\"\"c,\"two\nlines\"\r\n", &how);
+        let calc = scan(
+            b"Id,Note\n \"00123\",x\n\n\"a \"\"b\"\"\"c,\"two\nlines\"\r\n",
+            &how,
+        );
         assert_eq!(calc.rows[1], ["00123", "x"], "blanks before a quote go");
         assert_eq!(calc.rows[2], [""], "an empty line is a row");
         // A quote before text closes nothing; it reads as typed.
@@ -379,10 +448,24 @@ mod tests {
         assert_eq!(nul.rows[1], ["1", "00123"], "a NUL goes before the split");
         assert_eq!(nul.rows[2], ["ab", "x"], "a quote before a NUL closes");
         assert_eq!(nul.columns[1], Column::Text, "the code keeps its zeros");
-        let wide: Vec<u8> = [0xFF, 0xFE].into_iter().chain("\"ab\"\0x,\"c\nd\",e\nf,g\n".encode_utf16().flat_map(u16::to_le_bytes)).collect();
-        let utf16 = Import { encoding: Encoding::Utf16, ..how.clone() };
+        let wide: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(
+                "\"ab\"\0x,\"c\nd\",e\nf,g\n"
+                    .encode_utf16()
+                    .flat_map(u16::to_le_bytes),
+            )
+            .collect();
+        let utf16 = Import {
+            encoding: Encoding::Utf16,
+            ..how.clone()
+        };
         let read = scan(&wide, &utf16);
-        assert_eq!(read.rows, [vec!["\"ab\"x", "\"c"], vec!["d\"", "e"], vec!["f", "g"]], "UTF-16 lines lose NULs first");
+        assert_eq!(
+            read.rows,
+            [vec!["\"ab\"x", "\"c"], vec!["d\"", "e"], vec!["f", "g"]],
+            "UTF-16 lines lose NULs first"
+        );
         assert_eq!(calc.columns, [Column::Text, Column::Standard]);
         how.quote = None;
         assert_eq!(scan(b"\"Doe, J\"\n", &how).rows[0], ["\"Doe", " J\""]);

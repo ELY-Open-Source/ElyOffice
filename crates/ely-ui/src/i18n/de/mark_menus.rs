@@ -35,10 +35,19 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mark.format.clear", "Formatierung entfernen"),
     ("mark.table.move_row_up", "Zeile nach oben verschieben"),
     ("mark.table.move_row_down", "Zeile nach unten verschieben"),
-    ("mark.table.move_column_left", "Spalte nach links verschieben"),
-    ("mark.table.move_column_right", "Spalte nach rechts verschieben"),
+    (
+        "mark.table.move_column_left",
+        "Spalte nach links verschieben",
+    ),
+    (
+        "mark.table.move_column_right",
+        "Spalte nach rechts verschieben",
+    ),
     ("mark.table.tidy", "Quellcode verschönern"),
-    ("mark.table.edge", "In dieser Richtung liegt nichts hinter dieser Zeile oder Spalte"),
+    (
+        "mark.table.edge",
+        "In dieser Richtung liegt nichts hinter dieser Zeile oder Spalte",
+    ),
     ("mark.view.source", "Quellcodemodus umschalten"),
     ("mark.copy.markdown", "Als Markdown kopieren"),
     ("mark.paste.plain", "Als unformatierten Text einfügen"),
@@ -46,15 +55,42 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mark.refused.code", "Das geht nicht innerhalb von Code"),
     ("mark.refused.math", "Das geht nicht innerhalb einer Formel"),
     ("mark.refused.html", "Das geht nicht innerhalb von HTML"),
-    ("mark.refused.front_matter", "Das geht nicht innerhalb des Front Matter"),
-    ("mark.refused.outside", "Setzen Sie zuerst den Cursor in einen Absatz, eine Überschrift oder eine Zelle"),
-    ("mark.refused.table", "Das geht nicht innerhalb einer Tabelle"),
-    ("mark.refused.present", "Die Datei hat bereits ein Front Matter"),
-    ("mark.refused.across", "Die Auswahl überschreitet einen Block, einen Link oder eine andere Formatierung"),
-    ("mark.refused.too_long", "Die Datei ist zu lang zum Lesen; bearbeiten Sie sie als Quellcode"),
-    ("mark.refused.busy", "Die letzte Bearbeitung wird noch gelesen"),
-    ("mark.refused.changed", "Der Text hat sich geändert, bevor die Bearbeitung bereit war; versuchen Sie es erneut"),
-    ("mark.refused.misread", "Das würde ändern, wie der Text gelesen wird, daher wurde nichts geändert"),
+    (
+        "mark.refused.front_matter",
+        "Das geht nicht innerhalb des Front Matter",
+    ),
+    (
+        "mark.refused.outside",
+        "Setzen Sie zuerst den Cursor in einen Absatz, eine Überschrift oder eine Zelle",
+    ),
+    (
+        "mark.refused.table",
+        "Das geht nicht innerhalb einer Tabelle",
+    ),
+    (
+        "mark.refused.present",
+        "Die Datei hat bereits ein Front Matter",
+    ),
+    (
+        "mark.refused.across",
+        "Die Auswahl überschreitet einen Block, einen Link oder eine andere Formatierung",
+    ),
+    (
+        "mark.refused.too_long",
+        "Die Datei ist zu lang zum Lesen; bearbeiten Sie sie als Quellcode",
+    ),
+    (
+        "mark.refused.busy",
+        "Die letzte Bearbeitung wird noch gelesen",
+    ),
+    (
+        "mark.refused.changed",
+        "Der Text hat sich geändert, bevor die Bearbeitung bereit war; versuchen Sie es erneut",
+    ),
+    (
+        "mark.refused.misread",
+        "Das würde ändern, wie der Text gelesen wird, daher wurde nichts geändert",
+    ),
     ("mark.edit.cut", "Ausschneiden"),
     ("mark.edit.copy", "Kopieren"),
     ("mark.edit.paste", "Einfügen"),
@@ -69,7 +105,10 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mark.image.location", "Bild-Speicherort öffnen"),
     ("mark.image.browser", "Bild im Browser öffnen"),
     ("mark.image.delete", "Bild löschen"),
-    ("mark.image.no_file", "Zu diesem Bild gibt es hier keine Datei zum Anzeigen"),
+    (
+        "mark.image.no_file",
+        "Zu diesem Bild gibt es hier keine Datei zum Anzeigen",
+    ),
     ("mark.block.edit", "Bearbeiten"),
     ("mark.block.delete", "{block} löschen"),
     ("mark.insert.image", "Bild"),
@@ -78,5 +117,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("mark.kind.list", "Liste"),
     ("mark.kind.alert", "Hinweis"),
     ("mark.kind.html", "HTML-Block"),
-    ("mark.refused.no_image", "Setzen Sie zuerst den Cursor auf ein Bild"),
+    (
+        "mark.refused.no_image",
+        "Setzen Sie zuerst den Cursor auf ein Bild",
+    ),
 ];

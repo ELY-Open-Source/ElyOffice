@@ -4,7 +4,11 @@ use crate::{Error, Result};
 
 /// The readable name; only the canonical spelling passes.
 pub(crate) fn decode(name: &str) -> Result<String> {
-    let bad = |why: &str| Error::Protocol(format!("the folder name {name:?} is not modified UTF-7: {why}"));
+    let bad = |why: &str| {
+        Error::Protocol(format!(
+            "the folder name {name:?} is not modified UTF-7: {why}"
+        ))
+    };
     let mut shown = String::with_capacity(name.len());
     let mut rest = name.as_bytes();
     let mut after_run = false;
@@ -79,7 +83,10 @@ mod tests {
     fn canonical_names_read_as_written() {
         assert_eq!(decode("&g0l6P3ux-").unwrap(), "草稿箱");
         assert_eq!(decode("&UXZO1mWHTvZZOQ-").unwrap(), "其他文件夹");
-        assert_eq!(decode("~peter/mail/&U,BTFw-/&ZeVnLIqe-").unwrap(), "~peter/mail/台北/日本語");
+        assert_eq!(
+            decode("~peter/mail/&U,BTFw-/&ZeVnLIqe-").unwrap(),
+            "~peter/mail/台北/日本語"
+        );
         assert_eq!(decode("A&-B &- C").unwrap(), "A&B & C");
         assert_eq!(decode("&2D3eAA-").unwrap(), "😀");
         assert_eq!(decode("INBOX").unwrap(), "INBOX");

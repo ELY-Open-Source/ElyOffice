@@ -8,26 +8,26 @@ use crate::endpoint::Inbound;
 use crate::ffi::{Document, Lok};
 use crate::ipc::{self, Pack, Unpack, tag};
 
+mod asked;
+pub(crate) mod closing;
 mod complete;
 mod events;
 #[cfg(unix)]
 mod fatal;
+mod history;
+#[cfg(windows)]
+mod holders;
 mod input;
+#[cfg(windows)]
+mod messages;
 mod pasted;
-mod asked;
-pub(crate) mod closing;
 mod revision;
 mod save;
-mod history;
-mod waits;
 mod slides;
 mod stages;
 mod teardown;
 mod text;
-#[cfg(windows)]
-mod holders;
-#[cfg(windows)]
-mod messages;
+mod waits;
 #[cfg(windows)]
 use messages::serve;
 #[cfg(target_os = "linux")]
@@ -231,6 +231,10 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
                 Err(io::Error::other("run_macro is a dev-only probe"))
             }
         }),
+        tag::DELETE_READ => match dev_mode() && cfg!(debug_assertions) {
+            true => input::delete_read(unpack),
+            false => Err(io::Error::other("delete_read is a dev-only probe")),
+        },
         tag::POST_KEY => input::key(unpack),
         tag::TURN => input::turn(unpack),
         tag::POST_MOUSE => input::mouse(unpack),
@@ -262,12 +266,21 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
                     (before, doc.part())
                 })
             })
-            .map(|(before, shown)| Pack::new().i64(i64::from(before)).i64(i64::from(shown)).bytes()),
+            .map(|(before, shown)| {
+                Pack::new()
+                    .i64(i64::from(before))
+                    .i64(i64::from(shown))
+                    .bytes()
+            }),
         tag::VISIBLE_AREA => unpack
             .u64()
             .and_then(|id| {
                 let mut number = || i32::try_from(unpack.i64()?).map_err(io::Error::other);
-                Ok((id, (number()?, number()?, number()?, number()?), (number()?, number()?)))
+                Ok((
+                    id,
+                    (number()?, number()?, number()?, number()?),
+                    (number()?, number()?),
+                ))
             })
             .and_then(|(id, (x, y, w, h), (pixels, twips))| {
                 // Calc reads clicks at this scale, not the last tile's.
@@ -275,7 +288,10 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
                     doc.set_client_zoom(pixels, twips);
                     doc.set_visible_area(x, y, w, h)
                 })
-                .inspect(|_| { crate::events::rescaled(id, (pixels, twips)); crate::events::shown(id, (x, y, w, h)) })
+                .inspect(|_| {
+                    crate::events::rescaled(id, (pixels, twips));
+                    crate::events::shown(id, (x, y, w, h))
+                })
             })
             .map(|()| Vec::new()),
         tag::SELECTION_TEXT => unpack
@@ -309,7 +325,12 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         && error.kind() == io::ErrorKind::InvalidInput
     {
         log::warn!("lok-worker: request {tag}: {error}");
-        written = ipc::write_frame(&mut *out, tag::ERR, id, &Pack::new().str(&error.to_string()).bytes());
+        written = ipc::write_frame(
+            &mut *out,
+            tag::ERR,
+            id,
+            &Pack::new().str(&error.to_string()).bytes(),
+        );
     }
     if let Err(error) = written {
         log::warn!("lok-worker: frame write failed: {error}");
@@ -361,7 +382,10 @@ fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64>
     }
     // A sheet's size has a known scale from the start.
     if doc.kind() == 1 {
-        let zoom = (crate::TILE_TWIPS / crate::TWIPS_PER_PIXEL as i32, crate::TILE_TWIPS);
+        let zoom = (
+            crate::TILE_TWIPS / crate::TWIPS_PER_PIXEL as i32,
+            crate::TILE_TWIPS,
+        );
         doc.set_client_zoom(zoom.0, zoom.1);
         crate::events::rescaled(id, zoom);
     }
@@ -410,7 +434,12 @@ fn verify(lok: &Lok, url: &str) -> io::Result<u64> {
     doc.paint_rect(&mut tile, (64, 64), (0, 0, 3000, 3000));
     drop(doc);
     stages::step("self-check painted", true);
-    let red = tile.as_chunks::<4>().0.iter().filter(|px| px[2] > 200 && px[0] < 80 && px[1] < 80).count();
+    let red = tile
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[2] > 200 && px[0] < 80 && px[1] < 80)
+        .count();
     log::info!("lok-worker: tile self-check found {red} red pixels");
     Ok(red as u64)
 }
@@ -461,7 +490,10 @@ fn next_frame(input: &mut Inbound) -> io::Result<Option<(u8, u64, Vec<u8>)>> {
 
 /// The locked response sink.
 fn output() -> std::sync::MutexGuard<'static, Box<dyn Write + Send>> {
-    OUT.get().expect("the output is set").lock().expect("the output lock")
+    OUT.get()
+        .expect("the output is set")
+        .lock()
+        .expect("the output lock")
 }
 
 /// Sets the response sink once.

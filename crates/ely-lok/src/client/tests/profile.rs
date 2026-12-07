@@ -30,7 +30,11 @@ fn profiles_whose_kernel_folders_end_at_248_characters_start() {
             Err(error) => failed.push(format!("{length:?}: {error}")),
         }
     }
-    assert!(failed.is_empty(), "profiles that did not start:\n{}", failed.join("\n"));
+    assert!(
+        failed.is_empty(),
+        "profiles that did not start:\n{}",
+        failed.join("\n")
+    );
 }
 
 /// Windows' abort text; other systems word it otherwise.
@@ -53,9 +57,16 @@ fn a_worker_that_dies_before_its_check_says_its_last_line() {
     let last = "fatal runtime error: Rust cannot catch foreign exceptions, aborting";
     assert!(error.starts_with("the lok worker failed"), "{error}");
     assert!(error.ends_with(last), "{error}");
-    let read = format!("{} now gives buildid {}", install.join("version.ini").display(), crate::client::BUILD_ID);
+    let read = format!(
+        "{} now gives buildid {}",
+        install.join("version.ini").display(),
+        crate::client::BUILD_ID
+    );
     assert!(error.contains(&read), "{error}");
-    assert!(error.contains(&format!("profile {}", profile.display())), "{error}");
+    assert!(
+        error.contains(&format!("profile {}", profile.display())),
+        "{error}"
+    );
 }
 
 #[test]
@@ -67,5 +78,10 @@ fn a_profile_that_cannot_be_made_is_named() {
     let Err(error) = Worker::spawn(dir.path(), &profile) else {
         panic!("a profile under a file started");
     };
-    assert!(error.to_string().starts_with(&format!("{}: ", profile.display())), "{error}");
+    assert!(
+        error
+            .to_string()
+            .starts_with(&format!("{}: ", profile.display())),
+        "{error}"
+    );
 }

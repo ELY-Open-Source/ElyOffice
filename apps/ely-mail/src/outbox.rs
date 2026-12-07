@@ -5,8 +5,7 @@ use std::collections::VecDeque;
 use ely_gpui_component::primitives::Severity;
 use ely_mail_engine::{
     Account, AccountId, DraftId, Error, Filed, Handed, Landing, OutboxId, Protocol, Reason, Role,
-    Unsent,
-    sent, sync, without_bcc,
+    Unsent, sent, sync, without_bcc,
 };
 use gpui::{AppContext as _, Context, WeakEntity};
 
@@ -336,13 +335,19 @@ pub fn say(landing: &Landing, retry: bool) -> Option<(&'static str, Severity, Op
     match landing {
         Landing::Accepted { .. } => Some(("mail.outbox.sent", Severity::Success, None)),
         Landing::Waiting(_) if retry => None,
-        Landing::Waiting(error) => Some(("mail.outbox.offline", Severity::Info, Some(error.clone()))),
-        Landing::Failed(error) => {
-            Some(("mail.outbox.failed_toast", Severity::Danger, Some(error.clone())))
+        Landing::Waiting(error) => {
+            Some(("mail.outbox.offline", Severity::Info, Some(error.clone())))
         }
-        Landing::Unsure(error) => {
-            Some(("mail.outbox.unsure_toast", Severity::Warning, Some(error.clone())))
-        }
+        Landing::Failed(error) => Some((
+            "mail.outbox.failed_toast",
+            Severity::Danger,
+            Some(error.clone()),
+        )),
+        Landing::Unsure(error) => Some((
+            "mail.outbox.unsure_toast",
+            Severity::Warning,
+            Some(error.clone()),
+        )),
     }
 }
 

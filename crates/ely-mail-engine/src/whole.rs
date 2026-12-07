@@ -32,7 +32,9 @@ pub async fn whole(
     let mut imap = Imap::connect(&account.incoming, &account.login(secret), tls).await?;
     let opened = imap.examine(&folder).await?;
     if opened.uidvalidity != uidvalidity {
-        return Err(Error::Server(format!("{folder} changed on the server; sync, then try again")));
+        return Err(Error::Server(format!(
+            "{folder} changed on the server; sync, then try again"
+        )));
     }
     let got = imap.bodies(&[uid]).await?.pop();
     drafts::leave(imap);
@@ -41,10 +43,22 @@ pub async fn whole(
     let mut store = lock(store)?;
     // A sync may have removed or rebuilt it meanwhile.
     if store.find(stored.mailbox, &stored.key)? != Some(message) {
-        log::info!("mail: message {} went while it came down; not kept", message.0);
+        log::info!(
+            "mail: message {} went while it came down; not kept",
+            message.0
+        );
         return Err(Error::Deleted);
     }
-    store.put(stored.mailbox, &stored.key, &flags, Fetched::Whole(&got.bytes))?;
-    log::info!("mail: message {} came down whole, {} bytes", message.0, got.bytes.len());
+    store.put(
+        stored.mailbox,
+        &stored.key,
+        &flags,
+        Fetched::Whole(&got.bytes),
+    )?;
+    log::info!(
+        "mail: message {} came down whole, {} bytes",
+        message.0,
+        got.bytes.len()
+    );
     Ok(())
 }

@@ -2,7 +2,10 @@
 
 pub(super) const KO: &[(&str, &str)] = &[
     ("menu.slide", "슬라이드"),
-    ("show.dialog.busy", "열린 대화 상자를 먼저 마치거나 닫으십시오"),
+    (
+        "show.dialog.busy",
+        "열린 대화 상자를 먼저 마치거나 닫으십시오",
+    ),
     ("show.slide.new", "새 슬라이드"),
     ("show.slide.duplicate", "슬라이드 복제"),
     ("show.slide.delete", "슬라이드 삭제"),
@@ -15,7 +18,10 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.slide.hidden", "숨김"),
     ("show.strip.slides", "슬라이드"),
     ("show.strip.masters", "마스터"),
-    ("show.masters.busy", "슬라이드를 바꾸려면 마스터를 닫으십시오"),
+    (
+        "show.masters.busy",
+        "슬라이드를 바꾸려면 마스터를 닫으십시오",
+    ),
     ("show.masters.edit", "슬라이드 마스터"),
     ("show.masters.close", "마스터 닫기"),
     ("show.masters.new", "새 마스터"),
@@ -23,7 +29,10 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.slide.master", "마스터에서"),
     ("show.slide.master_objects", "마스터 개체 표시 또는 숨기기"),
     ("show.slide.follow", "모든 슬라이드의 스타일 따르기"),
-    ("show.slide.in_masters", "마스터 보기 중이라 적용되지 않았습니다. 닫고 슬라이드를 바꾸십시오"),
+    (
+        "show.slide.in_masters",
+        "마스터 보기 중이라 적용되지 않았습니다. 닫고 슬라이드를 바꾸십시오",
+    ),
     ("show.master.style", "모든 슬라이드의 스타일"),
     ("show.master.position", "위치"),
     ("show.master.top_left", "왼쪽 위"),
@@ -98,7 +107,10 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.object.no_line", "윤곽선 없음"),
     ("show.object.line_width", "윤곽선 두께(pt)"),
     ("show.object.text", "텍스트"),
-    ("show.object.why_text", "먼저 텍스트나 텍스트 상자를 선택하십시오"),
+    (
+        "show.object.why_text",
+        "먼저 텍스트나 텍스트 상자를 선택하십시오",
+    ),
     ("show.object.font", "글꼴"),
     ("show.object.font_size", "크기"),
     ("show.object.effects", "스타일"),
@@ -151,9 +163,18 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.chart.category_name", "항목 이름"),
     ("show.chart.series_name", "계열 이름"),
     ("show.chart.value", "값"),
-    ("show.chart.not_a_number", "{category}의 {series} 값이 숫자가 아닙니다"),
-    ("show.chart.no_table", "이 차트의 데이터는 하나의 표가 아닙니다(계열마다 X 값이 따로 있음). 여기서는 모양만 바뀝니다"),
-    ("show.chart.x_not_a_number", "X 값 {category}이(가) 숫자가 아닙니다"),
+    (
+        "show.chart.not_a_number",
+        "{category}의 {series} 값이 숫자가 아닙니다",
+    ),
+    (
+        "show.chart.no_table",
+        "이 차트의 데이터는 하나의 표가 아닙니다(계열마다 X 값이 따로 있음). 여기서는 모양만 바뀝니다",
+    ),
+    (
+        "show.chart.x_not_a_number",
+        "X 값 {category}이(가) 숫자가 아닙니다",
+    ),
     ("show.chart.add_category", "항목 추가"),
     ("show.chart.drop_category", "항목 제거"),
     ("show.chart.add_series", "계열 추가"),
@@ -176,9 +197,15 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.notes.label", "발표자 노트"),
     ("show.notes.hint", "클릭하여 노트 추가"),
     ("show.notes.none", "이 슬라이드에는 노트 상자가 없습니다."),
-    ("show.notes.rich", "이 노트에는 서식이 있어, 서식을 지키려고 Ely가 읽기 전용으로 보여 줍니다."),
+    (
+        "show.notes.rich",
+        "이 노트에는 서식이 있어, 서식을 지키려고 Ely가 읽기 전용으로 보여 줍니다.",
+    ),
     ("show.remark.slide", "슬라이드 {n}"),
-    ("show.remark.bad", "시각을 읽을 수 없는 메모: {n}개, 첫 번째 {at}"),
+    (
+        "show.remark.bad",
+        "시각을 읽을 수 없는 메모: {n}개, 첫 번째 {at}",
+    ),
     ("show.remark.text", "메모"),
     ("show.remark.new_title", "새 메모"),
     ("show.remark.edit_title", "메모 편집"),

@@ -43,7 +43,10 @@ fn a_rebase_saves_against_the_seen_disk_only() {
     // The later write needs a later mtime.
     std::thread::sleep(std::time::Duration::from_millis(20));
     write(&target, "a later change");
-    assert!(session.external_changed().expect("the check"), "a later write still conflicts");
+    assert!(
+        session.external_changed().expect("the check"),
+        "a later write still conflicts"
+    );
     assert!(matches!(
         crate::save(&mut session, b"local"),
         Err(crate::SaveError::Conflict)

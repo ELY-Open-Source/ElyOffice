@@ -23,7 +23,11 @@ mod tests {
         ] {
             assert!(only_read(&EventKind::Access(read)), "{read:?}");
         }
-        assert!(!only_read(&EventKind::Access(AccessKind::Close(AccessMode::Write))));
-        assert!(!only_read(&EventKind::Modify(ModifyKind::Data(DataChange::Any))));
+        assert!(!only_read(&EventKind::Access(AccessKind::Close(
+            AccessMode::Write
+        ))));
+        assert!(!only_read(&EventKind::Modify(ModifyKind::Data(
+            DataChange::Any
+        ))));
     }
 }

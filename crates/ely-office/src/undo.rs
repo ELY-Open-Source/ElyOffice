@@ -1,9 +1,14 @@
 //! Undo and Redo: keys and the Edit menu (#15).
 
-use ely_gpui_component::{buttons::IconButton, primitives::IconName, secondary, theme::ControlSize};
-use ely_ui::commands;
+use ely_gpui_component::{
+    buttons::IconButton, primitives::IconName, secondary, theme::ControlSize,
+};
 use ely_lok::LokView;
-use gpui::{App, Context, Div, InteractiveElement as _, IntoElement, KeyBinding, MenuItem, ParentElement as _, actions, div};
+use ely_ui::commands;
+use gpui::{
+    App, Context, Div, InteractiveElement as _, IntoElement, KeyBinding, MenuItem,
+    ParentElement as _, actions, div,
+};
 
 use crate::{
     Host,
@@ -58,12 +63,12 @@ pub fn undo_able(view: &LokView) -> (bool, bool) {
 pub trait Undoing: Host<Engine = Lok> {
     /// The window root, answering Undo and Redo.
     fn bind_undo(root: Div, cx: &mut Context<Self>) -> Div {
-        root.on_action(cx.listener(|host: &mut Self, _: &Undo, _, cx| {
-            host.run_active("edit.undo", &[], cx)
-        }))
-        .on_action(cx.listener(|host: &mut Self, _: &Redo, _, cx| {
-            host.run_active("edit.redo", &[], cx)
-        }))
+        root.on_action(
+            cx.listener(|host: &mut Self, _: &Undo, _, cx| host.run_active("edit.undo", &[], cx)),
+        )
+        .on_action(
+            cx.listener(|host: &mut Self, _: &Redo, _, cx| host.run_active("edit.redo", &[], cx)),
+        )
     }
 }
 

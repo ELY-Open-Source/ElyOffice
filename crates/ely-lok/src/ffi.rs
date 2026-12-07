@@ -264,7 +264,11 @@ impl Library {
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "the path holds a NUL"))?;
         let handle = unsafe { libc::dlopen(c.as_ptr(), libc::RTLD_LAZY | libc::RTLD_GLOBAL) };
         if handle.is_null() {
-            return Err(io::Error::other(format!("dlopen {}: {}", path.display(), dl_error())));
+            return Err(io::Error::other(format!(
+                "dlopen {}: {}",
+                path.display(),
+                dl_error()
+            )));
         }
         Ok(Self { handle })
     }
@@ -318,7 +322,10 @@ impl Library {
         };
         if handle.is_null() {
             let error = io::Error::last_os_error();
-            return Err(io::Error::other(format!("LoadLibrary {}: {error}", path.display())));
+            return Err(io::Error::other(format!(
+                "LoadLibrary {}: {error}",
+                path.display()
+            )));
         }
         Ok(Self {
             handle: handle as isize,

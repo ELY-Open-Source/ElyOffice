@@ -26,15 +26,23 @@ pub fn count(text: &str) -> Counts {
 impl Desk {
     /// Counts tab `id` off the window when its text changed.
     pub(crate) fn recount(&mut self, id: u64, changed: u64, cx: &mut Context<Self>) {
-        let Some(tab) = self.tab_mut(id).filter(|tab| tab.extra.counting != Some(changed)) else {
+        let Some(tab) = self
+            .tab_mut(id)
+            .filter(|tab| tab.extra.counting != Some(changed))
+        else {
             return;
         };
         tab.extra.counting = Some(changed);
         let text = tab.doc.lock().expect("the text lock").current.clone();
         cx.spawn(async move |desk, cx| {
-            let counts = cx.background_executor().spawn(async move { count(&text) }).await;
+            let counts = cx
+                .background_executor()
+                .spawn(async move { count(&text) })
+                .await;
             let landed = desk.update(cx, |desk, cx| {
-                let tab = desk.tab_mut(id).filter(|tab| tab.extra.counting == Some(changed));
+                let tab = desk
+                    .tab_mut(id)
+                    .filter(|tab| tab.extra.counting == Some(changed));
                 if let Some(tab) = tab {
                     tab.extra.counts = Some(counts);
                     cx.notify();
@@ -63,14 +71,22 @@ impl Desk {
             tab.extra.selection = None;
             return;
         }
-        if tab.extra.selection.as_ref().is_some_and(|(held, _)| **held == *selected) {
+        if tab
+            .extra
+            .selection
+            .as_ref()
+            .is_some_and(|(held, _)| **held == *selected)
+        {
             return;
         }
         let held: Arc<str> = selected.into();
         tab.extra.selection = Some((held.clone(), None));
         cx.spawn(async move |desk, cx| {
             let text = held.clone();
-            let words = cx.background_executor().spawn(async move { count(&text).words }).await;
+            let words = cx
+                .background_executor()
+                .spawn(async move { count(&text).words })
+                .await;
             let landed = desk.update(cx, |desk, cx| desk.land_selection(id, &held, words, cx));
             if landed.is_err() {
                 log::info!("mark: the window closed before a selection count");
@@ -80,8 +96,16 @@ impl Desk {
     }
 
     /// A selection count lands if its selection is still current.
-    pub(crate) fn land_selection(&mut self, id: u64, held: &Arc<str>, words: u64, cx: &mut Context<Self>) {
-        let slot = self.tab_mut(id).and_then(|tab| tab.extra.selection.as_mut());
+    pub(crate) fn land_selection(
+        &mut self,
+        id: u64,
+        held: &Arc<str>,
+        words: u64,
+        cx: &mut Context<Self>,
+    ) {
+        let slot = self
+            .tab_mut(id)
+            .and_then(|tab| tab.extra.selection.as_mut());
         if let Some((_, counted)) = slot.filter(|(now, _)| Arc::ptr_eq(now, held)) {
             *counted = Some(words);
             cx.notify();

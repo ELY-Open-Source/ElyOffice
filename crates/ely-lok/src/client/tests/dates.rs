@@ -19,14 +19,20 @@ fn a_1904_workbook_keeps_its_dates_through_saves() {
         ("C1", "03/01/24", "=DATE(2024,3,1)"),
     ];
     cells(&mut worker, &doc, &loaded);
-    worker.run(&doc, "cell.set", &["Sheet1!E1", "2024-03-01"]).expect("E1");
-    worker.run(&doc, "cell.set", &["Sheet1!F1", "=E1=C1"]).expect("F1");
+    worker
+        .run(&doc, "cell.set", &["Sheet1!E1", "2024-03-01"])
+        .expect("E1");
+    worker
+        .run(&doc, "cell.set", &["Sheet1!F1", "=E1=C1"])
+        .expect("F1");
     let typed = [("F1", "TRUE", "=E1=C1")];
     cells(&mut worker, &doc, &typed);
     let (xlsx, ods) = (dir.path().join("dates.xlsx"), dir.path().join("dates.ods"));
-    doc.save_as(&mut worker, &crate::file_url(&xlsx), "xlsx").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&xlsx), "xlsx")
+        .expect("saves");
     read_back(&xlsx, "dates1904");
-    doc.save_as(&mut worker, &crate::file_url(&ods), "ods").expect("saves");
+    doc.save_as(&mut worker, &crate::file_url(&ods), "ods")
+        .expect("saves");
     worker.close_doc(doc).expect("closes");
     for copy in [&xlsx, &ods] {
         let again = worker.load(&crate::file_url(copy)).expect("reopens");

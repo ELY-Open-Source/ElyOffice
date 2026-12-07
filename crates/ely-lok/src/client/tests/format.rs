@@ -58,9 +58,7 @@ fn tab_stops_add_and_remove_through_the_ruler() {
     worker
         .run(&state, "paragraph.tab", &["1134"])
         .expect("add a 2 cm stop");
-    let added = poll_until(&mut worker, &doc, &base, HANG, |seen| {
-        seen.tabs.len() == 1
-    });
+    let added = poll_until(&mut worker, &doc, &base, HANG, |seen| seen.tabs.len() == 1);
     assert_eq!(added.tabs.len(), 1, "the ruler shows one stop");
     assert!(
         (added.tabs[0] - 2000).abs() < 10,
@@ -70,11 +68,13 @@ fn tab_stops_add_and_remove_through_the_ruler() {
     let state = worker.now(&doc).expect("the state");
     // The removal names where the ruler showed it.
     worker
-        .run(&state, "paragraph.untab", &["0", &added.tabs[0].to_string()])
+        .run(
+            &state,
+            "paragraph.untab",
+            &["0", &added.tabs[0].to_string()],
+        )
         .expect("remove it");
-    let removed = poll_until(&mut worker, &doc, &added, HANG, |seen| {
-        seen.tabs.is_empty()
-    });
+    let removed = poll_until(&mut worker, &doc, &added, HANG, |seen| seen.tabs.is_empty());
     assert!(removed.tabs.is_empty(), "the stop is gone");
 }
 
@@ -326,7 +326,9 @@ const ZH: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 
 /// The automatic style named `name` in `xml`.
 fn style_of<'a>(xml: &'a str, name: &str) -> &'a str {
-    let start = xml.find(&format!("<style:style style:name=\"{name}\"")).expect("the style");
+    let start = xml
+        .find(&format!("<style:style style:name=\"{name}\""))
+        .expect("the style");
     let end = start + xml[start..].find("</style:style>").expect("its end");
     &xml[start..end]
 }
@@ -340,8 +342,12 @@ fn a_size_on_an_empty_line_sets_every_script() {
     }
     let (dir, mut worker, doc) = open(ZH);
     click(&mut worker, &doc, 150, 150);
-    worker.run(&doc, "format.size", &["14"]).expect("the size takes on the empty line");
-    worker.post_text(&doc, false, "中文").expect("the text posts");
+    worker
+        .run(&doc, "format.size", &["14"])
+        .expect("the size takes on the empty line");
+    worker
+        .post_text(&doc, false, "中文")
+        .expect("the text posts");
     worker.post_text(&doc, true, "").expect("the commit posts");
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
     let at = xml.find("中文</text:p>").expect("the typed text");
@@ -350,17 +356,32 @@ fn a_size_on_an_empty_line_sets_every_script() {
     let name = &xml[open..open + xml[open..].find('"').expect("the name")];
     let style = style_of(&xml, name);
     assert!(style.contains("fo:font-size=\"14pt\""), "Western: {style}");
-    assert!(style.contains("style:font-size-asian=\"14pt\""), "Asian: {style}");
+    assert!(
+        style.contains("style:font-size-asian=\"14pt\""),
+        "Asian: {style}"
+    );
 }
 
 /// Two looks, `pairs` times; `kind` says how.
 fn two_looks(kind: &str, pairs: usize) -> String {
     let look = |name: &str, family: &str, font: &str, size: &str, ink: &str, back: &str| {
-        format!(r#"<style:style style:name="{name}" style:family="{family}"><style:text-properties style:font-name="{font}" fo:font-size="{size}" fo:color="{ink}" fo:background-color="{back}"/></style:style>"#)
+        format!(
+            r#"<style:style style:name="{name}" style:family="{family}"><style:text-properties style:font-name="{font}" fo:font-size="{size}" fo:color="{ink}" fo:background-color="{back}"/></style:style>"#
+        )
     };
     let (styles, automatic, span) = match kind {
-        "styles" => (look("ElyA", "text", "Serif", "12pt", "#ff0000", "#ffff00") + &look("ElyB", "text", "Mono", "18pt", "#0000ff", "#00ff00"), String::new(), ["ElyA", "ElyB"]),
-        _ => (String::new(), look("T1", "text", "Serif", "12pt", "#ff0000", "#ffff00") + &look("T2", "text", "Mono", "18pt", "#0000ff", "#00ff00"), ["T1", "T2"]),
+        "styles" => (
+            look("ElyA", "text", "Serif", "12pt", "#ff0000", "#ffff00")
+                + &look("ElyB", "text", "Mono", "18pt", "#0000ff", "#00ff00"),
+            String::new(),
+            ["ElyA", "ElyB"],
+        ),
+        _ => (
+            String::new(),
+            look("T1", "text", "Serif", "12pt", "#ff0000", "#ffff00")
+                + &look("T2", "text", "Mono", "18pt", "#0000ff", "#00ff00"),
+            ["T1", "T2"],
+        ),
     };
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -382,13 +403,21 @@ fn mixed_colors_and_highlights_report_dont_care() {
     }
     for kind in ["styles", "direct"] {
         let (_dir, mut worker, doc) = open(&two_looks(kind, 1));
-        worker.run(&doc, "edit.select_all", &[]).expect("select all");
+        worker
+            .run(&doc, "edit.select_all", &[])
+            .expect("select all");
         let names = [".uno:FontColor", ".uno:CharBackColor", ".uno:FontHeight"];
         let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
-            names.iter().all(|name| state(seen, name) == Some(crate::MIXED))
+            names
+                .iter()
+                .all(|name| state(seen, name) == Some(crate::MIXED))
         });
         for name in names {
-            assert_eq!(state(&seen, name), Some(crate::MIXED), "{kind}: {name} is mixed");
+            assert_eq!(
+                state(&seen, name),
+                Some(crate::MIXED),
+                "{kind}: {name} is mixed"
+            );
         }
     }
 }
@@ -399,10 +428,17 @@ fn one_size_and_font_go_over_two_character_styles() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    for (id, value, mark) in [("format.size", "14", "fo:font-size=\"14pt\""), ("format.font", "Liberation Sans", "Liberation Sans")] {
+    for (id, value, mark) in [
+        ("format.size", "14", "fo:font-size=\"14pt\""),
+        ("format.font", "Liberation Sans", "Liberation Sans"),
+    ] {
         let (dir, mut worker, doc) = open(&two_looks("styles", 1));
-        worker.run(&doc, "edit.select_all", &[]).expect("select all");
-        worker.run(&doc, id, &[value]).unwrap_or_else(|error| panic!("{id}: {error}"));
+        worker
+            .run(&doc, "edit.select_all", &[])
+            .expect("select all");
+        worker
+            .run(&doc, id, &[value])
+            .unwrap_or_else(|error| panic!("{id}: {error}"));
         let text = saved(&dir, &mut worker, &doc, "out.fodt");
         assert!(text.contains(mark), "{id} {value} is not in the file");
     }
@@ -415,7 +451,9 @@ fn a_long_paragraph_of_styles_answers_its_state_at_once() {
         return;
     }
     let (_dir, mut worker, doc) = open(&two_looks("styles", 8000));
-    worker.run(&doc, "edit.select_all", &[]).expect("select all");
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
     let asked = ".uno:CommandStates?commands=.uno:FontHeight";
     worker.values(&doc, asked).expect("the state");
     let fastest = (0..3)
@@ -427,7 +465,10 @@ fn a_long_paragraph_of_styles_answers_its_state_at_once() {
         .min()
         .expect("three asks");
     // A scan per style and attribute took 400 ms.
-    assert!(fastest < std::time::Duration::from_millis(50), "16000 styled runs took {fastest:?}");
+    assert!(
+        fastest < std::time::Duration::from_millis(50),
+        "16000 styled runs took {fastest:?}"
+    );
 }
 
 /// Two styles under one direct look, and an empty span.
@@ -445,12 +486,22 @@ fn an_empty_span_hides_no_direct_formatting() {
         return;
     }
     let (_dir, mut worker, doc) = open(EMPTY_SPAN);
-    worker.run(&doc, "edit.select_all", &[]).expect("select all");
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
     let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
         state(seen, ".uno:FontHeight") == Some("14") && state(seen, ".uno:FontColor").is_some()
     });
-    assert_eq!(state(&seen, ".uno:FontHeight"), Some("14"), "one height covers both styles");
-    assert_ne!(state(&seen, ".uno:FontColor"), Some(crate::MIXED), "one color covers both styles");
+    assert_eq!(
+        state(&seen, ".uno:FontHeight"),
+        Some("14"),
+        "one height covers both styles"
+    );
+    assert_ne!(
+        state(&seen, ".uno:FontColor"),
+        Some(crate::MIXED),
+        "one color covers both styles"
+    );
 }
 
 #[test]
@@ -468,7 +519,10 @@ fn a_text_box_and_a_shape_land_in_the_page() {
         .run(&doc, "draw.text_box", &["true"])
         .expect("a text box");
     let text = saved(&dir, &mut worker, &doc, "shapes.fodt");
-    assert!(text.contains("draw:type=\"rectangle\""), "the rectangle lands");
+    assert!(
+        text.contains("draw:type=\"rectangle\""),
+        "the rectangle lands"
+    );
     assert!(text.contains("draw:text-box"), "the text box lands");
 }
 
@@ -483,13 +537,27 @@ fn a_watermark_is_added_and_removed() {
     // Red, not the kernel's default silver.
     let rest = ["Liberation Sans", "45", "50", "16711680"];
     worker
-        .run(&doc, "page.watermark", &["DRAFT", rest[0], rest[1], rest[2], rest[3]])
+        .run(
+            &doc,
+            "page.watermark",
+            &["DRAFT", rest[0], rest[1], rest[2], rest[3]],
+        )
         .expect("a watermark");
     let marked = saved(&dir, &mut worker, &doc, "marked.fodt");
-    assert!(marked.contains("PowerPlusWaterMarkObject"), "the mark lands");
-    assert!(marked.contains("draw:fill-color=\"#ff0000\""), "the mark is red");
+    assert!(
+        marked.contains("PowerPlusWaterMarkObject"),
+        "the mark lands"
+    );
+    assert!(
+        marked.contains("draw:fill-color=\"#ff0000\""),
+        "the mark is red"
+    );
     worker
-        .run(&doc, "page.watermark", &["", rest[0], rest[1], rest[2], rest[3]])
+        .run(
+            &doc,
+            "page.watermark",
+            &["", rest[0], rest[1], rest[2], rest[3]],
+        )
         .expect("removes it");
     let clean = saved(&dir, &mut worker, &doc, "clean.fodt");
     assert!(!clean.contains("PowerPlusWaterMarkObject"), "the mark goes");

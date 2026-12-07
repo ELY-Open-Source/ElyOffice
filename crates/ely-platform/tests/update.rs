@@ -22,14 +22,23 @@ fn a_newer_release_for_this_platform_is_offered_and_an_equal_or_older_one_is_not
     let sha = hex_of(&payload()).to_uppercase();
     let base = serve(|base| {
         let body = manifest("0.2.0", &platform(), base, &sha);
-        vec![signature_of("latest.json", &body), ("/latest.json".into(), body)]
+        vec![
+            signature_of("latest.json", &body),
+            ("/latest.json".into(), body),
+        ]
     });
     let url = format!("{base}/latest.json");
 
     let found = check(&Version::new(0, 1, 0), &url, KEY).unwrap();
     assert_eq!(found, Check::Available(release(&base, sha.to_lowercase())));
-    assert_eq!(check(&Version::new(0, 2, 0), &url, KEY).unwrap(), Check::Current);
-    assert_eq!(check(&Version::new(0, 3, 0), &url, KEY).unwrap(), Check::Current);
+    assert_eq!(
+        check(&Version::new(0, 2, 0), &url, KEY).unwrap(),
+        Check::Current
+    );
+    assert_eq!(
+        check(&Version::new(0, 3, 0), &url, KEY).unwrap(),
+        Check::Current
+    );
 }
 
 #[test]
@@ -47,10 +56,13 @@ fn a_manifest_without_this_platform_a_bad_manifest_and_a_missing_one_all_fail_lo
     let current = Version::new(0, 1, 0);
 
     assert!(
-        error_text(check(&current, &format!("{base}/other.json"), KEY)).contains("has no build for")
+        error_text(check(&current, &format!("{base}/other.json"), KEY))
+            .contains("has no build for")
     );
     assert!(error_text(check(&current, &format!("{base}/bad.json"), KEY)).contains("not valid"));
-    assert!(error_text(check(&current, &format!("{base}/none.json"), KEY)).contains("cannot fetch"));
+    assert!(
+        error_text(check(&current, &format!("{base}/none.json"), KEY)).contains("cannot fetch")
+    );
 }
 
 #[test]
@@ -72,17 +84,31 @@ fn a_manifest_unsigned_or_signed_for_another_file_or_key_is_refused() {
     let current = Version::new(0, 1, 0);
     let said = |name: &str, key: &str| error_text(check(&current, &format!("{base}/{name}"), key));
 
-    assert!(said("unsigned.json", KEY).contains("unsigned.json.sig"), "no signature");
-    assert!(said("swapped.json", KEY).contains("not signed by the release key"), "another file's");
-    assert!(said("forged.json", KEY).contains("not signed by the release key"), "a forgery");
-    assert!(said("latest.json", update::KEY).contains("not signed by the release key"), "another key");
+    assert!(
+        said("unsigned.json", KEY).contains("unsigned.json.sig"),
+        "no signature"
+    );
+    assert!(
+        said("swapped.json", KEY).contains("not signed by the release key"),
+        "another file's"
+    );
+    assert!(
+        said("forged.json", KEY).contains("not signed by the release key"),
+        "a forgery"
+    );
+    assert!(
+        said("latest.json", update::KEY).contains("not signed by the release key"),
+        "another key"
+    );
 }
 
 #[test]
 fn plain_http_to_other_hosts_and_credentials_in_the_url_are_refused_before_any_request() {
     let current = Version::new(0, 1, 0);
 
-    assert!(error_text(check(&current, "http://example.com/latest.json", KEY)).contains("not https"));
+    assert!(
+        error_text(check(&current, "http://example.com/latest.json", KEY)).contains("not https")
+    );
     let sneaky = "http://127.0.0.1:1@192.168.31.221:9/latest.json";
     assert!(error_text(check(&current, sneaky, KEY)).contains("carries credentials"));
 }

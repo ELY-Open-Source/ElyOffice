@@ -24,7 +24,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.branch.unborn", "{branch}, aún sin commits"),
     ("tree.ahead_behind", "{upstream} ↑{ahead} ↓{behind}"),
     ("tree.upstream_gone", "{upstream} ya no existe"),
-    ("tree.busy", "Espere a que terminen los cambios de este repositorio."),
+    (
+        "tree.busy",
+        "Espere a que terminen los cambios de este repositorio.",
+    ),
     ("tree.gone", "{path} no está en el disco."),
     ("tree.discard.title", "¿Descartar los cambios de {path}?"),
     (
@@ -104,7 +107,10 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.identity.email", "Correo electrónico"),
     ("tree.identity.global", "Para todos los repositorios"),
     ("tree.identity.save", "Guardar"),
-    ("tree.identity.empty", "Introduzca un nombre y un correo electrónico."),
+    (
+        "tree.identity.empty",
+        "Introduzca un nombre y un correo electrónico.",
+    ),
     ("tree.cancel", "Cancelar"),
     ("tree.ok", "Aceptar"),
     (
@@ -128,17 +134,41 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("tree.blame.uncommitted", "Aún sin commit"),
     ("tree.close_look", "Cerrar"),
     ("tree.look.unread", "No se pudo leer"),
-    ("tree.error.staged", "se perderían los cambios en stage; haga commit o sáquelos del stage primero"),
+    (
+        "tree.error.staged",
+        "se perderían los cambios en stage; haga commit o sáquelos del stage primero",
+    ),
     ("tree.error.bare", "{path} es un repositorio vacío (bare)"),
-    ("tree.error.git_gone", "no hay Git en {path}; revise ELY_GIT o el ajuste de Git"),
+    (
+        "tree.error.git_gone",
+        "no hay Git en {path}; revise ELY_GIT o el ajuste de Git",
+    ),
     ("tree.error.not_empty", "{path} no está vacía"),
     ("tree.error.detached", "HEAD no está en ninguna rama"),
     ("tree.error.no_upstream", "{branch} no tiene upstream"),
-    ("tree.error.now_link", "{path} ahora es un enlace; no se guardó nada"),
-    ("tree.error.patch_stale", "el archivo cambió desde que se mostró; no se pasó nada al stage"),
-    ("tree.error.stash_stale", "la lista de stash cambió desde que se mostró; no se hizo nada"),
-    ("tree.error.head_moved", "HEAD se movió desde la vista previa; no se hizo nada"),
-    ("tree.error.clean_stale", "{path} cambió desde la vista previa; no se eliminó nada"),
-    ("tree.error.no_terminal", "no hay ningún lanzador de terminal: {names}"),
+    (
+        "tree.error.now_link",
+        "{path} ahora es un enlace; no se guardó nada",
+    ),
+    (
+        "tree.error.patch_stale",
+        "el archivo cambió desde que se mostró; no se pasó nada al stage",
+    ),
+    (
+        "tree.error.stash_stale",
+        "la lista de stash cambió desde que se mostró; no se hizo nada",
+    ),
+    (
+        "tree.error.head_moved",
+        "HEAD se movió desde la vista previa; no se hizo nada",
+    ),
+    (
+        "tree.error.clean_stale",
+        "{path} cambió desde la vista previa; no se eliminó nada",
+    ),
+    (
+        "tree.error.no_terminal",
+        "no hay ningún lanzador de terminal: {names}",
+    ),
     ("tree.error.not_utf8", "el archivo no es texto UTF-8"),
 ];

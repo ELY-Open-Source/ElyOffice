@@ -122,7 +122,10 @@ impl Imap {
         };
         outcome.map_err(Error::Rejected)?;
         log::info!("mail: IMAP login on {}", server.host);
-        let mut imap = Self { conn, can: Vec::new() };
+        let mut imap = Self {
+            conn,
+            can: Vec::new(),
+        };
         imap.can = imap.capabilities().await?;
         if imap.has("ID") {
             imap.identify().await?;
@@ -136,10 +139,16 @@ impl Imap {
 
     /// RFC 2971; NetEase refuses mailboxes without it.
     async fn identify(&mut self) -> Result<()> {
-        let names = format!("(\"name\" \"ElyMail\" \"version\" \"{}\")", env!("CARGO_PKG_VERSION"));
-        within(Stage::Identifying, self.conn.run("ID", &[Arg::Atom(&names)], |_, _| {}))
-            .await??
-            .map_err(Error::Server)?;
+        let names = format!(
+            "(\"name\" \"ElyMail\" \"version\" \"{}\")",
+            env!("CARGO_PKG_VERSION")
+        );
+        within(
+            Stage::Identifying,
+            self.conn.run("ID", &[Arg::Atom(&names)], |_, _| {}),
+        )
+        .await??
+        .map_err(Error::Server)?;
         log::info!("mail: IMAP ID sent");
         Ok(())
     }
@@ -231,7 +240,9 @@ impl Imap {
     /// Headers of `uids`; a UID gone meanwhile is absent.
     pub async fn headers(&mut self, uids: &[u32]) -> Result<Vec<Got>> {
         let what = "(UID FLAGS BODY.PEEK[HEADER])";
-        let got = self.uid_fetch(&set(uids), what, Stage::FetchingHeaders).await?;
+        let got = self
+            .uid_fetch(&set(uids), what, Stage::FetchingHeaders)
+            .await?;
         asked(got, uids, "HEADER")
     }
 

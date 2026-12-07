@@ -18,8 +18,18 @@ mod tests {
 
     #[test]
     fn overlays_take_ely_s_dark_palette() {
-        let (fixed, dark, light) = (super::palette(), Palette::dark(false), Palette::light(false));
-        assert_eq!((fixed.bg, fixed.surface, fixed.fg, fixed.focus), (dark.bg, dark.surface, dark.fg, dark.focus));
-        assert_ne!(fixed.surface, light.surface, "a light theme keeps the dark card");
+        let (fixed, dark, light) = (
+            super::palette(),
+            Palette::dark(false),
+            Palette::light(false),
+        );
+        assert_eq!(
+            (fixed.bg, fixed.surface, fixed.fg, fixed.focus),
+            (dark.bg, dark.surface, dark.fg, dark.focus)
+        );
+        assert_ne!(
+            fixed.surface, light.surface,
+            "a light theme keeps the dark card"
+        );
     }
 }

@@ -30,7 +30,10 @@ pub(super) fn ident(mail: &Mail) -> String {
         Some(id) => id.to_owned(),
         None => {
             let head = mail.headers.trim_end_matches(['\r', '\n']);
-            let hash: String = Sha256::digest(head.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect();
+            let hash: String = Sha256::digest(head.as_bytes())
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
             format!("unnamed:{hash}")
         }
     }
@@ -46,9 +49,16 @@ pub(super) fn fill(tx: &Transaction, dir: &Path) -> Result<usize> {
         let bytes = match (content, head) {
             (Some(hash), _) => load_at(dir, hash)?,
             (None, Some(head)) => head.clone(),
-            (None, None) => return Err(Error::Store(format!("message {id} kept neither original nor headers"))),
+            (None, None) => {
+                return Err(Error::Store(format!(
+                    "message {id} kept neither original nor headers"
+                )));
+            }
         };
-        tx.execute("UPDATE messages SET ident = ?1 WHERE id = ?2", params![ident(&read(&bytes)?), id])?;
+        tx.execute(
+            "UPDATE messages SET ident = ?1 WHERE id = ?2",
+            params![ident(&read(&bytes)?), id],
+        )?;
     }
     Ok(rows.len())
 }

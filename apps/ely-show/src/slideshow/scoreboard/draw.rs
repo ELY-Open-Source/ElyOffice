@@ -30,11 +30,19 @@ impl Board {
 }
 
 /// Slide `part`'s scoreboard, over a slide `w` by `h`.
-pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band) -> Option<AnyElement> {
+pub fn overlay(
+    board: &Board,
+    part: usize,
+    (w, h): (Pixels, Pixels),
+    band: Band,
+) -> Option<AnyElement> {
     if board.look == Look::Off || !board.linked(part) {
         return None;
     }
-    let rows = board.of(part).map(|scores| &scores.rows).filter(|rows| !rows.is_empty());
+    let rows = board
+        .of(part)
+        .map(|scores| &scores.rows)
+        .filter(|rows| !rows.is_empty());
     // Alone, it hides the slide even before any rows.
     if rows.is_none() && board.look != Look::Full {
         return None;
@@ -46,19 +54,33 @@ pub fn overlay(board: &Board, part: usize, (w, h): (Pixels, Pixels), band: Band)
         Band::Bottom(tall) => (Pixels::ZERO, tall),
         Band::Aside(tall) => (h - tall, Pixels::ZERO),
     };
-    let centred = |place: Div| place.top_0().left_0().size_full().pt(above).pb(below).items_center().justify_center();
+    let centred = |place: Div| {
+        place
+            .top_0()
+            .left_0()
+            .size_full()
+            .pt(above)
+            .pb(below)
+            .items_center()
+            .justify_center()
+    };
     let sized = |size| rows.map(|rows| card(rows, size));
     let narrow = match band {
         Band::Aside(_) => w * 0.6,
         Band::None | Band::Top(_) | Band::Bottom(_) => w,
     };
     let room = (narrow, h - above - below);
-    Some(match board.look {
-        Look::Corner => place.top(h * 0.03).right(w * 0.02).children(sized((w * CORNER, h * CORNER))),
-        Look::Full => centred(place).bg(skin::palette().bg).children(sized(room)),
-        Look::Center | Look::Off => centred(place).children(sized(room)),
-    }
-    .into_any_element())
+    Some(
+        match board.look {
+            Look::Corner => place
+                .top(h * 0.03)
+                .right(w * 0.02)
+                .children(sized((w * CORNER, h * CORNER))),
+            Look::Full => centred(place).bg(skin::palette().bg).children(sized(room)),
+            Look::Center | Look::Off => centred(place).children(sized(room)),
+        }
+        .into_any_element(),
+    )
 }
 
 fn figure(cell: &str) -> bool {
@@ -92,34 +114,55 @@ fn card(rows: &[Vec<String>], size: (Pixels, Pixels)) -> Div {
 
 /// A short line, clear of the rounded corners.
 fn mark(wide: Pixels, h: Pixels) -> Div {
-    div().flex_none().w(wide).h(h * 0.014).rounded_full().bg(skin::palette().accent)
+    div()
+        .flex_none()
+        .w(wide)
+        .h(h * 0.014)
+        .rounded_full()
+        .bg(skin::palette().accent)
 }
 
 /// One block per team: its name over its score.
 fn tiles(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
     let wide = w * (0.86 / rows.len() as f32).min(0.36);
     // Long names and figures shrink to fit their block.
-    let longest = |at: usize| rows.iter().map(|row| row[at].chars().count()).max().unwrap_or_default().max(1) as f32;
+    let longest = |at: usize| {
+        rows.iter()
+            .map(|row| row[at].chars().count())
+            .max()
+            .unwrap_or_default()
+            .max(1) as f32
+    };
     let name = (h * 0.085).min(wide * 1.5 / longest(0));
     let score = (h * 0.27).min(wide * 1.4 / longest(1));
-    div().flex().children(rows.iter().enumerate().map(|(at, row)| {
-        let line = |text: Pixels, cell: &str| {
-            div().w_full().h(text * 1.25).line_height(relative(1.25)).text_size(text).flex().justify_center()
-                .child(div().min_w_0().truncate().child(cell.to_owned()))
-        };
-        div()
-            .w(wide)
-            .flex()
-            .flex_col()
-            .items_center()
-            .when(at > 0, |tile| tile.border_l_1().border_color(skin::palette().border))
-            .px(wide * 0.05)
-            .py(h * 0.05)
-            .gap(h * 0.02)
-            .child(line(name, &row[0]).font_weight(FontWeight::MEDIUM))
-            .child(mark(wide * 0.3, h))
-            .child(line(score, &row[1]).font_weight(FontWeight::BOLD))
-    }))
+    div()
+        .flex()
+        .children(rows.iter().enumerate().map(|(at, row)| {
+            let line = |text: Pixels, cell: &str| {
+                div()
+                    .w_full()
+                    .h(text * 1.25)
+                    .line_height(relative(1.25))
+                    .text_size(text)
+                    .flex()
+                    .justify_center()
+                    .child(div().min_w_0().truncate().child(cell.to_owned()))
+            };
+            div()
+                .w(wide)
+                .flex()
+                .flex_col()
+                .items_center()
+                .when(at > 0, |tile| {
+                    tile.border_l_1().border_color(skin::palette().border)
+                })
+                .px(wide * 0.05)
+                .py(h * 0.05)
+                .gap(h * 0.02)
+                .child(line(name, &row[0]).font_weight(FontWeight::MEDIUM))
+                .child(mark(wide * 0.3, h))
+                .child(line(score, &row[1]).font_weight(FontWeight::BOLD))
+        }))
 }
 
 /// Banded rows: names on the left, figures aligned.
@@ -132,7 +175,11 @@ fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
     let columns = (0..rows[0].len()).map(|at| {
         let column = div().flex().flex_col().min_w_0();
         // The names take what room is left.
-        let column = if at == 0 { column.flex_1() } else { column.flex_none() };
+        let column = if at == 0 {
+            column.flex_1()
+        } else {
+            column.flex_none()
+        };
         column.children(rows.iter().enumerate().map(|(line, row)| {
             div()
                 .h(text * 1.8)
@@ -141,8 +188,12 @@ fn table(rows: &[Vec<String>], (w, h): (Pixels, Pixels)) -> Div {
                 .flex()
                 .when(at > 0, |cell| cell.justify_center())
                 .when(line % 2 == 1, |cell| cell.bg(band))
-                .when(titled && line == 0, |cell| cell.text_color(skin::palette().accent))
-                .when(at > 0 || (titled && line == 0), |cell| cell.font_weight(FontWeight::BOLD))
+                .when(titled && line == 0, |cell| {
+                    cell.text_color(skin::palette().accent)
+                })
+                .when(at > 0 || (titled && line == 0), |cell| {
+                    cell.font_weight(FontWeight::BOLD)
+                })
                 .child(div().min_w_0().truncate().child(row[at].clone()))
         }))
     });
@@ -164,16 +215,31 @@ mod tests {
     use super::*;
 
     fn rows(cells: &[&[&str]]) -> Vec<Vec<String>> {
-        cells.iter().map(|row| row.iter().map(|cell| cell.to_string()).collect()).collect()
+        cells
+            .iter()
+            .map(|row| row.iter().map(|cell| cell.to_string()).collect())
+            .collect()
     }
 
     #[test]
     fn a_few_scored_teams_stand_side_by_side() {
         assert!(side_by_side(&rows(&[&["Lions", "5"], &["Eagles", "2"]])));
         assert!(side_by_side(&rows(&[&["Lions", "5"], &["Eagles", ""]])));
-        assert!(!side_by_side(&rows(&[&["Team", "Points"], &["Lions", "5"]])));
+        assert!(!side_by_side(&rows(&[
+            &["Team", "Points"],
+            &["Lions", "5"]
+        ])));
         assert!(!side_by_side(&rows(&[&["Lions", "5"]])));
-        assert!(!side_by_side(&rows(&[&["Lions", "5", "1"], &["Eagles", "2", "0"]])));
-        assert!(!side_by_side(&rows(&[&["A", "1"], &["B", "2"], &["C", "3"], &["D", "4"], &["E", "5"]])));
+        assert!(!side_by_side(&rows(&[
+            &["Lions", "5", "1"],
+            &["Eagles", "2", "0"]
+        ])));
+        assert!(!side_by_side(&rows(&[
+            &["A", "1"],
+            &["B", "2"],
+            &["C", "3"],
+            &["D", "4"],
+            &["E", "5"]
+        ])));
     }
 }

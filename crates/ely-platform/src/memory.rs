@@ -9,7 +9,10 @@ pub fn physical() -> io::Result<u64> {
     let size = unsafe { libc::sysconf(libc::_SC_PAGE_SIZE) };
     match (u64::try_from(pages), u64::try_from(size)) {
         (Ok(pages), Ok(size)) if pages > 0 && size > 0 => Ok(pages * size),
-        _ => Err(io::Error::other(format!("no memory size: {}", io::Error::last_os_error()))),
+        _ => Err(io::Error::other(format!(
+            "no memory size: {}",
+            io::Error::last_os_error()
+        ))),
     }
 }
 
@@ -17,7 +20,10 @@ pub fn physical() -> io::Result<u64> {
 #[cfg(windows)]
 pub fn physical() -> io::Result<u64> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
-    let mut status = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..unsafe { std::mem::zeroed() } };
+    let mut status = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..unsafe { std::mem::zeroed() }
+    };
     if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
         return Err(io::Error::last_os_error());
     }

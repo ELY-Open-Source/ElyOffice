@@ -203,8 +203,14 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.review.view.markup", "Markup"),
     ("doc.review.view.original", "Original"),
     ("doc.review.view.final", "Final"),
-    ("doc.review.view.read_only", "Original is read-only; switch to Markup or Final to edit"),
-    ("doc.review.view.failed", "Could not prepare the original view: {error}"),
+    (
+        "doc.review.view.read_only",
+        "Original is read-only; switch to Markup or Final to edit",
+    ),
+    (
+        "doc.review.view.failed",
+        "Could not prepare the original view: {error}",
+    ),
     ("doc.review.view.changes", "Changes Only"),
     ("doc.review.view.inline", "Show deletions in text"),
     ("doc.menu.numbering", "Numbering"),
@@ -223,7 +229,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("doc.review.reviser.each", "{author} ({n})"),
     ("doc.review.time_unknown", "Time unknown"),
     ("doc.review.change_meta", "{author} · {time}"),
-    ("doc.why.filtered", "Show all reviewers to accept or reject all"),
+    (
+        "doc.why.filtered",
+        "Show all reviewers to accept or reject all",
+    ),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -426,7 +435,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.review.view.markup", "修订标记"),
     ("doc.review.view.original", "原稿"),
     ("doc.review.view.final", "终稿"),
-    ("doc.review.view.read_only", "原稿为只读，请切到“修订标记”或“终稿”再编辑"),
+    (
+        "doc.review.view.read_only",
+        "原稿为只读，请切到“修订标记”或“终稿”再编辑",
+    ),
     ("doc.review.view.failed", "无法准备原稿视图：{error}"),
     ("doc.review.view.changes", "只显示修订"),
     ("doc.review.view.inline", "在正文中显示已删文字"),

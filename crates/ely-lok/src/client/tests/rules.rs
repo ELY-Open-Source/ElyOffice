@@ -49,7 +49,9 @@ fn open() -> (tempfile::TempDir, Worker, Doc, Events) {
 fn cells(worker: &mut Worker, doc: &Doc, range: &str) -> String {
     worker.run(doc, "cell.goto", &[range]).expect("the range");
     // Windows ends copied lines with CRLF.
-    doc.selection_text(worker).expect("the text").replace("\r\n", "\n")
+    doc.selection_text(worker)
+        .expect("the text")
+        .replace("\r\n", "\n")
 }
 
 /// The latest report of `name`.
@@ -139,14 +141,33 @@ fn number_formats_alignment_and_fills_apply() {
     let styled = ["keep", "keep", "1:35:16711680", "3:53:0", "keep", "keep"];
     worker.run(&doc, "cells.border", &styled).expect("styled");
     let styled = saved(&mut worker);
-    let (top, bottom) = ("fo:border-top=\"0.99pt dotted #ff0000\"", "fo:border-bottom=\"1.5pt double #000000\"");
+    let (top, bottom) = (
+        "fo:border-top=\"0.99pt dotted #ff0000\"",
+        "fo:border-bottom=\"1.5pt double #000000\"",
+    );
     assert!(styled.contains(top) && styled.contains(bottom), "{styled}");
-    assert!(!styled.contains("fo:border-left=\"0"), "the kept left edge stays clear");
+    assert!(
+        !styled.contains("fo:border-left=\"0"),
+        "the kept left edge stays clear"
+    );
     // A thin left keeps the top and bottom.
-    worker.run(&doc, "cells.border", &["0:18:0", "keep", "keep", "keep", "keep", "keep"]).expect("left");
+    worker
+        .run(
+            &doc,
+            "cells.border",
+            &["0:18:0", "keep", "keep", "keep", "keep", "keep"],
+        )
+        .expect("left");
     let left = saved(&mut worker);
-    assert!(left.contains("fo:border-left=\"0.51pt solid #000000\"") && left.contains(top) && left.contains(bottom), "{left}");
-    worker.run(&doc, "cells.border", &["none"; 6]).expect("cleared");
+    assert!(
+        left.contains("fo:border-left=\"0.51pt solid #000000\"")
+            && left.contains(top)
+            && left.contains(bottom),
+        "{left}"
+    );
+    worker
+        .run(&doc, "cells.border", &["none"; 6])
+        .expect("cleared");
     let cleared = saved(&mut worker);
     assert!(cleared.contains("fo:border=\"none\""), "{cleared}");
     worker.run(&doc, "cells.fill", &["16711680"]).expect("red");

@@ -12,8 +12,17 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mail.rules.move", "{name} に移動する"),
     ("mail.rules.add", "ルールを追加"),
     ("mail.rules.remove", "ルールを削除"),
-    ("mail.rules.said", "{field} に「{words}」を含む新着メール: {action}"),
-    ("mail.rules.unsaved", "ルールを保存できませんでした: {error}"),
+    (
+        "mail.rules.said",
+        "{field} に「{words}」を含む新着メール: {action}",
+    ),
+    (
+        "mail.rules.unsaved",
+        "ルールを保存できませんでした: {error}",
+    ),
     ("mail.rules.unread", "ルールを読み取れませんでした: {error}"),
-    ("mail.rules.refused", "ルールを実行できませんでした: {error}"),
+    (
+        "mail.rules.refused",
+        "ルールを実行できませんでした: {error}",
+    ),
 ];

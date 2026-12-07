@@ -89,7 +89,10 @@ impl Desk {
         cx.spawn(async move |this, cx| {
             let done = cx
                 .background_executor()
-                .spawn(async move { ely_files::rename_new(&source, &target).map(|()| ely_files::Sessions::key(&target)) })
+                .spawn(async move {
+                    ely_files::rename_new(&source, &target)
+                        .map(|()| ely_files::Sessions::key(&target))
+                })
                 .await;
             this.update(cx, |desk, cx| desk.renamed(id, from, to, done, cx))
                 .ok();
@@ -109,11 +112,17 @@ impl Desk {
         let key = match done {
             Ok(Ok(key)) => key,
             // Renamed but unread: the watcher follows it.
-            Ok(Err(error)) => return log::warn!("mark: {} was renamed, then unread: {error}", to.display()),
+            Ok(Err(error)) => {
+                return log::warn!("mark: {} was renamed, then unread: {error}", to.display());
+            }
             Err(error) => {
                 log::error!("mark: {} did not rename: {error}", from.display());
                 let (name, error) = (file_name(&from), error.to_string());
-                let said = text(cx, "mark.rename.failed", &[("name", &name), ("error", &error)]);
+                let said = text(
+                    cx,
+                    "mark.rename.failed",
+                    &[("name", &name), ("error", &error)],
+                );
                 return self.toast(said, Severity::Danger, cx);
             }
         };
@@ -129,7 +138,13 @@ impl Desk {
     }
 
     /// Follows `id` to `to`; a refusal marks it deleted.
-    pub fn follow(&mut self, id: u64, to: PathBuf, key: ely_files::Key, cx: &mut Context<Self>) -> bool {
+    pub fn follow(
+        &mut self,
+        id: u64,
+        to: PathBuf,
+        key: ely_files::Key,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(registry) = self.tab(id).map(|tab| tab.registry) else {
             return false;
         };
@@ -139,7 +154,9 @@ impl Desk {
                 log::warn!("mark: tab {id}'s file went onto {other}");
                 Some(crate::outside::Outside::Deleted)
             }
-            Err(error) => Some(crate::outside::Outside::Unread(ely_ui::i18n::error(cx, &error).to_string())),
+            Err(error) => Some(crate::outside::Outside::Unread(
+                ely_ui::i18n::error(cx, &error).to_string(),
+            )),
         };
         if let Some(lost) = lost {
             self.set_outside(id, lost, cx);
@@ -159,7 +176,12 @@ impl Desk {
     }
 
     /// Who else holds `key`'s file; else tab `id` takes it.
-    fn claim(&mut self, id: u64, registry: Option<usize>, key: ely_files::Key) -> io::Result<Option<String>> {
+    fn claim(
+        &mut self,
+        id: u64,
+        registry: Option<usize>,
+        key: ely_files::Key,
+    ) -> io::Result<Option<String>> {
         for tab in self.core.tabs.iter().filter(|tab| tab.id != id) {
             if let Some(writing) = tab.session.writing()
                 && ely_files::same_name(writing, key.path())?
@@ -167,7 +189,9 @@ impl Desk {
                 return Ok(Some(format!("tab {}'s Save As", tab.id)));
             }
         }
-        let Some(registry) = registry else { return Ok(None) };
+        let Some(registry) = registry else {
+            return Ok(None);
+        };
         let taken = self.core().shared.get_mut().sessions.track(registry, key)?;
         Ok(taken.err().map(|other| format!("session {other}'s file")))
     }

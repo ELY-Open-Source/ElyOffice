@@ -121,7 +121,11 @@ pub(super) const ROWS: &[Command] = &[
     command(
         "object.edit",
         ".uno:SelectObject",
-        &[Arg::Int("Index", "long", 0, 9_999), Arg::Bool("Add"), Arg::Bool("Edit")],
+        &[
+            Arg::Int("Index", "long", 0, 9_999),
+            Arg::Bool("Add"),
+            Arg::Bool("Edit"),
+        ],
         Check::Finished,
     ),
     command(
@@ -136,12 +140,37 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("FileName")],
         Check::Undoable,
     ),
-    command("object.align_left", ".uno:ObjectAlignLeft", &[], Check::Undoable),
-    command("object.align_center", ".uno:AlignCenter", &[], Check::Undoable),
-    command("object.align_right", ".uno:ObjectAlignRight", &[], Check::Undoable),
+    command(
+        "object.align_left",
+        ".uno:ObjectAlignLeft",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "object.align_center",
+        ".uno:AlignCenter",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "object.align_right",
+        ".uno:ObjectAlignRight",
+        &[],
+        Check::Undoable,
+    ),
     command("object.align_top", ".uno:AlignUp", &[], Check::Undoable),
-    command("object.align_middle", ".uno:AlignMiddle", &[], Check::Undoable),
-    command("object.align_bottom", ".uno:AlignDown", &[], Check::Undoable),
+    command(
+        "object.align_middle",
+        ".uno:AlignMiddle",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "object.align_bottom",
+        ".uno:AlignDown",
+        &[],
+        Check::Undoable,
+    ),
     command(
         "object.spread_across",
         ".uno:DistributeHorzDistance",
@@ -163,7 +192,12 @@ pub(super) const ROWS: &[Command] = &[
         Check::Undoable,
     ),
     command("view.snap_grid", ".uno:GridUse", &[], Check::Finished),
-    command("view.snap_guides", ".uno:HelplinesUse", &[], Check::Finished),
+    command(
+        "view.snap_guides",
+        ".uno:HelplinesUse",
+        &[],
+        Check::Finished,
+    ),
     command(
         "guide.add",
         ".uno:CapturePoint",

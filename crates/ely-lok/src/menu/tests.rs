@@ -9,7 +9,10 @@ fn spelling_rows_come_first_class() {
     let menu = r#"{"menu":[{"text":"The","type":"command","command":".uno:SpellCheckApplySuggestion?ApplyRule:string=Spelling_The","enabled":"true"},{"type":"separator"},{"text":"Ignore All","type":"command","command":".uno:SpellCheckIgnoreAll?Type:string=Spelling","enabled":"true"}]}"#;
     let offered = read(menu).expect("the menu parses");
     let spelling = offered.spelling.expect("a spelling menu");
-    assert_eq!(spelling.suggestions, [("The".into(), "Spelling_The".into())]);
+    assert_eq!(
+        spelling.suggestions,
+        [("The".into(), "Spelling_The".into())]
+    );
     assert_eq!(offered.target, Target::Text);
     let other = format!(r#"{{"menu":[{}]}}"#, item(".uno:Cut", true));
     assert_eq!(read(&other).expect("the menu parses").spelling, None);
@@ -31,7 +34,10 @@ fn the_menu_names_its_target_and_flags() {
         r#"{{"menu":[{{"type":"menu","menu":[{}],"enabled":"true"}}]}}"#,
         item(".uno:WrapMenu", true)
     );
-    assert_eq!(read(&frame).expect("a commandless submenu").target, Target::Frame);
+    assert_eq!(
+        read(&frame).expect("a commandless submenu").target,
+        Target::Frame
+    );
     let cell = format!(r#"{{"menu":[{}]}}"#, item(".uno:InsertCell", false));
     assert_eq!(read(&cell).expect("parses").target, Target::Cell);
     let object = format!(r#"{{"menu":[{}]}}"#, item(".uno:ArrangeMenu", true));
@@ -39,9 +45,17 @@ fn the_menu_names_its_target_and_flags() {
     let text = format!(r#"{{"menu":[{}]}}"#, item(".uno:Paste", true));
     assert_eq!(read(&text).expect("parses").target, Target::Text);
     // Impress: a picture also arranges; a bare slide has layouts.
-    let picture = format!(r#"{{"menu":[{},{}]}}"#, item(".uno:ChangePicture", true), item(".uno:ArrangeMenu", true));
+    let picture = format!(
+        r#"{{"menu":[{},{}]}}"#,
+        item(".uno:ChangePicture", true),
+        item(".uno:ArrangeMenu", true)
+    );
     assert_eq!(read(&picture).expect("parses").target, Target::Picture);
-    let slide = format!(r#"{{"menu":[{},{}]}}"#, item(".uno:Paste", true), item(".uno:SlideLayoutMenu", true));
+    let slide = format!(
+        r#"{{"menu":[{},{}]}}"#,
+        item(".uno:Paste", true),
+        item(".uno:SlideLayoutMenu", true)
+    );
     assert_eq!(read(&slide).expect("parses").target, Target::Slide);
 }
 
@@ -58,7 +72,13 @@ fn command_states_answer_each_asked_command() {
     let runs = read_runs(json, &[".uno:InsertRowsBefore", ".uno:DeleteRows"]).expect("parses");
     assert!(runs.allows(".uno:InsertRowsBefore"));
     assert!(!runs.allows(".uno:DeleteRows"));
-    assert!(read_runs(json, &[".uno:HideRow"]).is_err(), "an unanswered command");
+    assert!(
+        read_runs(json, &[".uno:HideRow"]).is_err(),
+        "an unanswered command"
+    );
     let text = r#"{"commandStates":{".uno:Cut":"true"}}"#;
-    assert!(read_runs(text, &[".uno:Cut"]).is_err(), "a state is a boolean");
+    assert!(
+        read_runs(text, &[".uno:Cut"]).is_err(),
+        "a state is a boolean"
+    );
 }

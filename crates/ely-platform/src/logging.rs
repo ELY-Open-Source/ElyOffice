@@ -83,7 +83,10 @@ fn trimmed(path: &Path, cap: u64) -> std::io::Result<()> {
     }
     let bytes = fs::read(path)?;
     let tail = &bytes[(length - cap / 2) as usize..];
-    let whole = tail.iter().position(|b| *b == b'\n').map_or(tail.len(), |n| n + 1);
+    let whole = tail
+        .iter()
+        .position(|b| *b == b'\n')
+        .map_or(tail.len(), |n| n + 1);
     fs::write(path, &tail[whole..])
 }
 
@@ -103,7 +106,9 @@ pub fn init_in(app: AppId, dir: &Path) -> Result<()> {
 
 /// Logs program `name` to `path`, trimmed.
 pub fn init_at(name: &str, path: &Path) -> Result<()> {
-    let dir = path.parent().with_context(|| format!("{} has no folder", path.display()))?;
+    let dir = path
+        .parent()
+        .with_context(|| format!("{} has no folder", path.display()))?;
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     trimmed(path, LOG_CAP).with_context(|| format!("cannot trim {}", path.display()))?;
     attach(name, path.to_path_buf())
@@ -118,12 +123,22 @@ pub fn join(app: AppId) -> Result<()> {
 
 /// A log of its own, trimmed, for appending.
 pub fn kept(path: &Path) -> io::Result<File> {
-    trimmed(path, LOG_CAP).map_err(|error| io::Error::new(error.kind(), format!("cannot trim {}: {error}", path.display())))?;
+    trimmed(path, LOG_CAP).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("cannot trim {}: {error}", path.display()),
+        )
+    })?;
     OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
-        .map_err(|error| io::Error::new(error.kind(), format!("cannot open {}: {error}", path.display())))
+        .map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!("cannot open {}: {error}", path.display()),
+            )
+        })
 }
 
 fn attach(name: &str, path: PathBuf) -> Result<()> {
@@ -160,9 +175,16 @@ mod trim_tests {
         std::fs::write(&path, &lines).unwrap();
         super::trimmed(&path, 1000).unwrap();
         let kept = std::fs::read_to_string(&path).unwrap();
-        assert!(kept.len() <= 500 && kept.starts_with("line ") && kept.ends_with("line 199\n"), "{kept}");
+        assert!(
+            kept.len() <= 500 && kept.starts_with("line ") && kept.ends_with("line 199\n"),
+            "{kept}"
+        );
         super::trimmed(&path, 1000).unwrap();
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), kept, "a short log stays");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            kept,
+            "a short log stays"
+        );
     }
 }
 
@@ -223,7 +245,9 @@ mod filter_tests {
     #[test]
     fn by_default_bus_calls_stay_out_and_the_apps_stay_in() {
         let logger = super::built(Builder::new().parse_filters(super::DEFAULT), Target::Stderr);
-        let at = |target, level| logger.enabled(&log::Metadata::builder().target(target).level(level).build());
+        let at = |target, level| {
+            logger.enabled(&log::Metadata::builder().target(target).level(level).build())
+        };
         assert!(!at("zbus::object_server", Level::Info), "a bus call");
         assert!(at("zbus::proxy", Level::Warn), "a bus warning");
         assert!(at("ely_mail::syncing", Level::Info), "an app line");
@@ -233,7 +257,13 @@ mod filter_tests {
     fn a_line_is_stamped_to_the_millisecond() {
         let line = logged("ely", Level::Info, format_args!("ready"));
         let stamp = line.trim_start_matches('[').split(' ').next().unwrap();
-        let fraction = stamp.trim_end_matches('Z').rsplit_once('.').map(|(_, ms)| ms);
-        assert!(fraction.is_some_and(|ms| ms.len() == 3 && ms.bytes().all(|b| b.is_ascii_digit())), "{line}");
+        let fraction = stamp
+            .trim_end_matches('Z')
+            .rsplit_once('.')
+            .map(|(_, ms)| ms);
+        assert!(
+            fraction.is_some_and(|ms| ms.len() == 3 && ms.bytes().all(|b| b.is_ascii_digit())),
+            "{line}"
+        );
     }
 }

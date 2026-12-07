@@ -1,10 +1,7 @@
 //! Insert Symbol: common characters typed at the cursor.
 
 use ely_gpui_component::{buttons::Button, overlays::Dialog as Card, theme::ControlSize};
-use gpui::{
-    App, Context, Entity, ParentElement as _, SharedString, Styled as _,
-    Window, div,
-};
+use gpui::{App, Context, Entity, ParentElement as _, SharedString, Styled as _, Window, div};
 
 use crate::actions::{Dialog, Over};
 use crate::docs::Docs;
@@ -28,7 +25,8 @@ impl Docs {
         if !self.asked_in_front(over, cx) {
             return;
         }
-        over.view.update(cx, |view, _| view.insert(&symbol.to_string()));
+        over.view
+            .update(cx, |view, _| view.insert(&symbol.to_string()));
     }
 }
 
@@ -49,7 +47,9 @@ pub fn symbol_dialog(
                     symbol.to_string(),
                 )
                 .size(ControlSize::Sm)
-                .on_click(move |_, _, cx| this.update(cx, |docs, cx| docs.type_symbol(symbol, &over, cx))),
+                .on_click(move |_, _, cx| {
+                    this.update(cx, |docs, cx| docs.type_symbol(symbol, &over, cx))
+                }),
             )
         },
     );

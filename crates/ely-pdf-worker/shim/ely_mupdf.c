@@ -37,24 +37,20 @@ int ely_error_code(void)
 	return last_code;
 }
 
-/* Whole-image decode up to 32M pixels avoids per-tile re-decoding. */
+/* Whole-image decode up to 128 MiB peak avoids re-decoding. */
 static void tune_image_decode(void *arg, int w, int h, int l2factor, fz_irect *subarea)
 {
 	(void)arg;
+	(void)l2factor;
 	if (w <= 0 || h <= 0 || subarea->x1 <= subarea->x0 || subarea->y1 <= subarea->y0)
 		return;
-	if (l2factor >= 0 && l2factor <= 6)
+	if ((size_t)w <= (32u * 1024u * 1024u) / (size_t)h)
 	{
-		size_t sw = (size_t)((w + (1 << l2factor) - 1) >> l2factor);
-		size_t sh = (size_t)((h + (1 << l2factor) - 1) >> l2factor);
-		if (sw > 0 && sh <= (32u * 1024u * 1024u) / sw)
-		{
-			subarea->x0 = 0;
-			subarea->y0 = 0;
-			subarea->x1 = w;
-			subarea->y1 = h;
-			return;
-		}
+		subarea->x0 = 0;
+		subarea->y0 = 0;
+		subarea->x1 = w;
+		subarea->y1 = h;
+		return;
 	}
 	if ((size_t)(subarea->x1 - subarea->x0) * (size_t)(subarea->y1 - subarea->y0) >= ((size_t)w * (size_t)h / 10u) * 9u)
 	{
@@ -307,8 +303,70 @@ static void copy_bgra(fz_context *ctx, fz_pixmap *pix, int w, int h, unsigned ch
 	}
 }
 
-/* Builds one page's display list and bounds. */
-int ely_page_list(fz_context *ctx, fz_document *doc, int number, fz_display_list **out, float bounds[4])
+/* Sums stream lengths in a PDF resource dict; 0 if unbounded. */
+static int add_stream_len(fz_context *ctx, pdf_obj *obj, size_t *total)
+{
+	if (!pdf_is_stream(ctx, obj))
+		return 1;
+	pdf_obj *len = pdf_dict_get(ctx, obj, PDF_NAME(Length));
+	if (!pdf_is_int(ctx, len))
+		return 0;
+	int n = pdf_to_int(ctx, len);
+	if (n < 0 || (size_t)n > SIZE_MAX - *total)
+		return 0;
+	*total += (size_t)n;
+	return 1;
+}
+
+static int add_resources_cost(fz_context *ctx, pdf_obj *res, int depth, size_t *total)
+{
+	if (!res)
+		return 1;
+	if (depth > 4)
+		return 0;
+	pdf_obj *xobj = pdf_dict_get(ctx, res, PDF_NAME(XObject));
+	int n = pdf_dict_len(ctx, xobj);
+	for (int i = 0; i < n; i++)
+	{
+		pdf_obj *val = pdf_dict_get_val(ctx, xobj, i);
+		if (!add_stream_len(ctx, val, total))
+			return 0;
+		if (pdf_name_eq(ctx, pdf_dict_get(ctx, val, PDF_NAME(Subtype)), PDF_NAME(Form)))
+			if (!add_resources_cost(ctx, pdf_dict_get(ctx, val, PDF_NAME(Resources)), depth + 1, total))
+				return 0;
+	}
+	return 1;
+}
+
+/* Estimates a page's retained stream bytes; SIZE_MAX if unbounded. */
+static size_t page_cost(fz_context *ctx, fz_document *doc, int number)
+{
+	pdf_document *pdf = pdf_document_from_fz_document(ctx, doc);
+	if (!pdf)
+		return SIZE_MAX;
+	pdf_obj *page_obj = pdf_lookup_page_obj(ctx, pdf, number);
+	if (!page_obj)
+		return SIZE_MAX;
+	size_t total = 64u * 1024u;
+	pdf_obj *contents = pdf_dict_get(ctx, page_obj, PDF_NAME(Contents));
+	if (pdf_is_array(ctx, contents))
+	{
+		int n = pdf_array_len(ctx, contents);
+		for (int i = 0; i < n; i++)
+			if (!add_stream_len(ctx, pdf_array_get(ctx, contents, i), &total))
+				return SIZE_MAX;
+	}
+	else if (contents && !add_stream_len(ctx, contents, &total))
+		return SIZE_MAX;
+	pdf_obj *res = pdf_dict_get_inheritable(ctx, page_obj, PDF_NAME(Resources));
+	if (!add_resources_cost(ctx, res, 0, &total))
+		return SIZE_MAX;
+	return total;
+}
+
+/* Builds one page's display list, bounds, and retained byte estimate. */
+int ely_page_list(fz_context *ctx, fz_document *doc, int number, fz_display_list **out, float bounds[4],
+	size_t *cost)
 {
 	fz_page *page = NULL;
 	fz_display_list *list = NULL;
@@ -316,6 +374,7 @@ int ely_page_list(fz_context *ctx, fz_document *doc, int number, fz_display_list
 	fz_var(list);
 	fz_try(ctx)
 	{
+		*cost = page_cost(ctx, doc, number);
 		page = fz_load_page(ctx, doc, number);
 		fz_rect box = fz_bound_page(ctx, page);
 		list = fz_new_display_list_from_page(ctx, page);

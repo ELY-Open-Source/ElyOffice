@@ -61,10 +61,16 @@ impl Seeking {
         (self.input, self._typed) = Self::input(words, window, cx);
     }
 
-    fn input(words: String, window: &mut Window, cx: &mut Context<Mail>) -> (Entity<TextInput>, Subscription) {
+    fn input(
+        words: String,
+        window: &mut Window,
+        cx: &mut Context<Mail>,
+    ) -> (Entity<TextInput>, Subscription) {
         let hint = text(cx, "mail.search", &[]);
         let input = cx.new(|cx| {
-            let mut input = TextInput::new(window, cx).placeholder(hint.clone()).label(hint);
+            let mut input = TextInput::new(window, cx)
+                .placeholder(hint.clone())
+                .label(hint);
             input.set_text(words, cx);
             input
         });
@@ -77,7 +83,12 @@ impl Seeking {
     }
 
     /// What is asked; None while nothing is.
-    pub fn search(&self, filter: Filter, held: &[MessageId], cx: &App) -> Result<Option<Search>, String> {
+    pub fn search(
+        &self,
+        filter: Filter,
+        held: &[MessageId],
+        cx: &App,
+    ) -> Result<Option<Search>, String> {
         let words = self.input.read(cx).text().trim().to_owned();
         if words.is_empty() && self.days.is_none() {
             return Ok(None);

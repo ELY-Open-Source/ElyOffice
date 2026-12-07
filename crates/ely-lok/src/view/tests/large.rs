@@ -74,15 +74,25 @@ const SHORT_ROWS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </office:document>"#;
 
 /// A short-row sheet at 2× DPI, scrolled to `cell`'s row.
-pub(super) fn far_down(cx: &mut gpui::TestAppContext, install: &std::path::Path) -> (Entity<LokView>, crate::sheet::Geometry) {
+pub(super) fn far_down(
+    cx: &mut gpui::TestAppContext,
+    install: &std::path::Path,
+) -> (Entity<LokView>, crate::sheet::Geometry) {
     let (view, worker) = cx.update(|app| live_view_of(app, install, "short.fods", SHORT_ROWS));
     let json = cx.update(|app| {
         let read = view.read(app);
-        worker.lock().expect("the worker lock").values(&read.doc, crate::sheet::GEOMETRY).expect("geometry")
+        worker
+            .lock()
+            .expect("the worker lock")
+            .values(&read.doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
     });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
     let row = cell(&geometry, 1, 4997);
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(800.0), px(600.0)) };
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(800.0), px(600.0)),
+    };
     cx.update(|app| {
         view.update(app, |view, cx| {
             view.geom.dpi = 2.0;
@@ -94,20 +104,31 @@ pub(super) fn far_down(cx: &mut gpui::TestAppContext, install: &std::path::Path)
     for _ in 0..100 {
         cx.executor().tick();
     }
-    cx.update(|app| view.update(app, |view, cx| {
-        view.show(row, cx);
-        view.prepare(bounds);
-    }));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.show(row, cx);
+            view.prepare(bounds);
+        })
+    });
     (view, geometry)
 }
 
 /// Column `x`, row `y` in print twips.
 pub(super) fn cell(geometry: &crate::sheet::Geometry, x: u32, y: u32) -> crate::Rect {
-    (geometry.columns.start(x), geometry.rows.start(y), geometry.columns.size(x), geometry.rows.size(y))
+    (
+        geometry.columns.start(x),
+        geometry.rows.start(y),
+        geometry.columns.size(x),
+        geometry.rows.size(y),
+    )
 }
 
 /// Waits until the kernel reports `want` as the selection.
-pub(super) fn selected(view: &Entity<LokView>, cx: &mut gpui::TestAppContext, want: &str) -> String {
+pub(super) fn selected(
+    view: &Entity<LokView>,
+    cx: &mut gpui::TestAppContext,
+    want: &str,
+) -> String {
     let mut address = String::new();
     let deadline = std::time::Instant::now() + crate::client::tests::HANG;
     while address != want && std::time::Instant::now() < deadline {
@@ -146,12 +167,21 @@ fn a_drag_far_down_a_sheet_selects_the_range_under_it() {
     let mut cx = gpui::TestAppContext::single();
     let (view, geometry) = far_down(&mut cx, &install);
     let middle = |(x, y, w, h): crate::Rect| (x + w / 2, y + h / 2);
-    let (from, to) = (middle(cell(&geometry, 1, 4997)), middle(cell(&geometry, 3, 5000)));
+    let (from, to) = (
+        middle(cell(&geometry, 1, 4997)),
+        middle(cell(&geometry, 3, 5000)),
+    );
     cx.update(|app| {
         view.update(app, |view, _| {
             let modifiers = gpui::Modifiers::default();
             view.mouse(0, view.window_point(from), 1, 1, &modifiers);
-            view.mouse(2, view.window_point(((from.0 + to.0) / 2, (from.1 + to.1) / 2)), 1, 1, &modifiers);
+            view.mouse(
+                2,
+                view.window_point(((from.0 + to.0) / 2, (from.1 + to.1) / 2)),
+                1,
+                1,
+                &modifiers,
+            );
             view.mouse(2, view.window_point(to), 1, 1, &modifiers);
             view.mouse(1, view.window_point(to), 1, 1, &modifiers);
         })
@@ -189,43 +219,98 @@ fn a_sheet_brings_far_cut_and_frozen_cells_into_view() {
     let cx = gpui::TestAppContext::single();
     cx.update(|app| {
         let (view, worker) = live_view_of(app, &install, "short.fods", SHORT_ROWS);
-        let json = worker.lock().expect("the worker lock").values(&view.read(app).doc, crate::sheet::GEOMETRY).expect("geometry");
+        let json = worker
+            .lock()
+            .expect("the worker lock")
+            .values(&view.read(app).doc, crate::sheet::GEOMETRY)
+            .expect("geometry");
         view.update(app, |view, cx| {
-            let wide = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(6000.0), px(200.0)) };
+            let wide = Bounds {
+                origin: point(px(0.0), px(0.0)),
+                size: size(px(6000.0), px(200.0)),
+            };
             view.prepare(wide);
-            assert_eq!(view.spare, (0.0, 0.0), "before its geometry a sheet starts left");
+            assert_eq!(
+                view.spare,
+                (0.0, 0.0),
+                "before its geometry a sheet starts left"
+            );
             view.set_geometry(crate::sheet::geometry(&json).expect("parsed"), cx);
             view.prepare(wide);
             assert_eq!(view.spare, (0.0, 0.0), "and stays left after it");
             let size = view.doc_size;
             view.doc_size = view.tile_of((view.print_of(size).0 + 20 * 1280, size.1));
             let extent = view.extent();
-            assert!(extent.0 >= view.doc_size.0 && extent.1 >= view.doc_size.1, "the kernel's size is uncut");
+            assert!(
+                extent.0 >= view.doc_size.0 && extent.1 >= view.doc_size.1,
+                "the kernel's size is uncut"
+            );
             view.doc_size = size;
             view.viewport = (800.0, 200.0);
-            let (width, height) = (view.geom.twips_of(view.viewport.0), view.geom.twips_of(view.viewport.1));
+            let (width, height) = (
+                view.geom.twips_of(view.viewport.0),
+                view.geom.twips_of(view.viewport.1),
+            );
             let shows = |view: &LokView, rect: crate::Rect| {
                 let (x, y, w, h) = view.tile_rect(rect);
                 let (fx, fy) = view.frozen_tiles();
-                x + w <= fx + view.scroll.0 + width && y >= fy + view.scroll.1 && y + h <= fy + view.scroll.1 + height
+                x + w <= fx + view.scroll.0 + width
+                    && y >= fy + view.scroll.1
+                    && y + h <= fy + view.scroll.1 + height
             };
             let far = (1418, view.doc_size.1 + 20_000, 1280, 277);
-            let cell = crate::Cell { cursor: Some(far), ..crate::Cell::default() };
-            view.apply_batch(crate::Events { cell, ..crate::Events::default() }, None, cx);
-            assert!(shows(view, far), "a cell past the kernel's size still comes into view");
+            let cell = crate::Cell {
+                cursor: Some(far),
+                ..crate::Cell::default()
+            };
+            view.apply_batch(
+                crate::Events {
+                    cell,
+                    ..crate::Events::default()
+                },
+                None,
+                cx,
+            );
+            assert!(
+                shows(view, far),
+                "a cell past the kernel's size still comes into view"
+            );
             view.scroll = (0, 0);
             let cut = (width - 200, 0, 1280, 256);
             view.show(cut, cx);
-            assert!(view.scroll.0 > 0 && shows(view, cut), "a cell cut at the right edge comes into view");
+            assert!(
+                view.scroll.0 > 0 && shows(view, cut),
+                "a cell cut at the right edge comes into view"
+            );
             let (x, _, w, _) = view.tile_rect(cut);
-            assert_eq!(view.scroll.0, x + w - width, "it scrolls no further than the cell's edge");
+            assert_eq!(
+                view.scroll.0,
+                x + w - width,
+                "it scrolls no further than the cell's edge"
+            );
             let before = view.scroll;
             view.show((0, 0, view.print_of((x + w + width, 0)).0, 256), cx);
-            assert_eq!(view.scroll, before, "a cell wider than the view and covering it keeps still");
+            assert_eq!(
+                view.scroll, before,
+                "a cell wider than the view and covering it keeps still"
+            );
             view.dragging = true;
-            let cell = crate::Cell { cursor: Some((1418, 90_000, 1280, 277)), ..crate::Cell::default() };
-            view.apply_batch(crate::Events { cell, ..crate::Events::default() }, None, cx);
-            assert_eq!(view.scroll, before, "a drag does not scroll under the pointer");
+            let cell = crate::Cell {
+                cursor: Some((1418, 90_000, 1280, 277)),
+                ..crate::Cell::default()
+            };
+            view.apply_batch(
+                crate::Events {
+                    cell,
+                    ..crate::Events::default()
+                },
+                None,
+                cx,
+            );
+            assert_eq!(
+                view.scroll, before,
+                "a drag does not scroll under the pointer"
+            );
             view.dragging = false;
             view.scroll = (0, 0);
             view.set_frozen((0, 600), cx);
@@ -236,7 +321,10 @@ fn a_sheet_brings_far_cut_and_frozen_cells_into_view() {
             assert!(view.scroll.1 > 0, "a far row scrolls the rest");
             assert_eq!(view.place((0, 300)).y, frozen, "the frozen row stays");
             let back = view.twips_at(view.place((0, 9000)));
-            assert!((back.1 - 9000).abs() <= 15, "a scrolled row maps back: {back:?}");
+            assert!(
+                (back.1 - 9000).abs() <= 15,
+                "a scrolled row maps back: {back:?}"
+            );
         });
     });
 }
@@ -251,16 +339,26 @@ fn a_newly_selected_object_comes_into_view_a_moved_one_stays() {
     cx.update(|app| {
         let (view, _) = live_view_of(app, &install, "tall.fods", TALL);
         view.update(app, |view, cx| {
-            let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(800.0), px(600.0)) };
+            let bounds = Bounds {
+                origin: point(px(0.0), px(0.0)),
+                size: size(px(800.0), px(600.0)),
+            };
             view.prepare(bounds);
             let far = (60_000, 40_000, 9_000, 5_000);
-            let chart = |graphic| crate::Events { graphic, ..crate::Events::default() };
+            let chart = |graphic| crate::Events {
+                graphic,
+                ..crate::Events::default()
+            };
             view.apply_batch(chart(Some(far)), None, cx);
             view.prepare(bounds);
             let (x, y) = (view.scroll.0, view.scroll.1);
             assert!(x > 0 && y > 0, "the new chart is shown: scroll {x},{y}");
             view.apply_batch(chart(Some((61_000, 40_000, 9_000, 5_000))), None, cx);
-            assert_eq!((view.scroll.0, view.scroll.1), (x, y), "dragging it does not scroll");
+            assert_eq!(
+                (view.scroll.0, view.scroll.1),
+                (x, y),
+                "dragging it does not scroll"
+            );
         });
     });
 }
@@ -287,21 +385,29 @@ fn a_zoom_measures_the_sheet_again() {
     };
     let mut cx = gpui::TestAppContext::single();
     let (view, _) = cx.update(|app| live_view_of(app, &install, "full.fods", FULL_SHEET));
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(400.0), px(200.0)) };
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(400.0), px(200.0)),
+    };
     cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
     for _ in 0..100 {
         cx.executor().tick();
     }
     let before = cx.update(|app| view.read(app).doc_size);
-    cx.update(|app| view.update(app, |view, cx| {
-        view.set_zoom(1.25, cx);
-        view.prepare(bounds);
-    }));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_zoom(1.25, cx);
+            view.prepare(bounds);
+        })
+    });
     // The kernel's size at the new zoom, read fresh.
     let kernel = |cx: &mut gpui::TestAppContext| {
         cx.update(|app| {
             let read = view.read(app);
-            let (w, h) = read.doc.size(&mut read.worker.lock().expect("the worker lock")).expect("a size");
+            let (w, h) = read
+                .doc
+                .size(&mut read.worker.lock().expect("the worker lock"))
+                .expect("a size");
             (w as i32, h as i32)
         })
     };
@@ -316,7 +422,10 @@ fn a_zoom_measures_the_sheet_again() {
         }
     }
     assert_ne!(now, before, "the zoom changes the kernel's size here");
-    assert_eq!(seen, now, "the view takes the size the kernel has at the new zoom");
+    assert_eq!(
+        seen, now,
+        "the view takes the size the kernel has at the new zoom"
+    );
 }
 
 #[test]
@@ -327,21 +436,34 @@ fn a_zoom_at_the_end_of_a_sheet_keeps_the_top_row() {
     };
     let mut cx = gpui::TestAppContext::single();
     let (view, worker) = cx.update(|app| live_view_of(app, &install, "full.fods", FULL_SHEET));
-    let json = cx.update(|app| worker.lock().expect("the worker lock").values(&view.read(app).doc, crate::sheet::GEOMETRY).expect("geometry"));
+    let json = cx.update(|app| {
+        worker
+            .lock()
+            .expect("the worker lock")
+            .values(&view.read(app).doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
+    });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(400.0), px(200.0)) };
-    cx.update(|app| view.update(app, |view, cx| {
-        view.set_geometry(geometry.clone(), cx);
-        view.prepare(bounds);
-    }));
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(400.0), px(200.0)),
+    };
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_geometry(geometry.clone(), cx);
+            view.prepare(bounds);
+        })
+    });
     for _ in 0..100 {
         cx.executor().tick();
     }
     // Scrolled to the end, as by the wheel.
-    cx.update(|app| view.update(app, |view, cx| {
-        view.scroll_by(0.0, -1.0e7, cx);
-        view.prepare(bounds);
-    }));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.scroll_by(0.0, -1.0e7, cx);
+            view.prepare(bounds);
+        })
+    });
     for _ in 0..100 {
         cx.executor().tick();
     }
@@ -353,10 +475,12 @@ fn a_zoom_at_the_end_of_a_sheet_keeps_the_top_row() {
         })
     };
     let before = top(&mut cx);
-    cx.update(|app| view.update(app, |view, cx| {
-        view.set_zoom(1.25, cx);
-        view.prepare(bounds);
-    }));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_zoom(1.25, cx);
+            view.prepare(bounds);
+        })
+    });
     let right_after = top(&mut cx);
     for _ in 0..400 {
         cx.executor().tick();
@@ -374,38 +498,60 @@ fn a_late_size_from_the_last_zoom_keeps_the_row() {
     };
     let mut cx = gpui::TestAppContext::single();
     let (view, worker) = cx.update(|app| live_view_of(app, &install, "full.fods", FULL_SHEET));
-    let json = cx.update(|app| worker.lock().expect("the worker lock").values(&view.read(app).doc, crate::sheet::GEOMETRY).expect("geometry"));
+    let json = cx.update(|app| {
+        worker
+            .lock()
+            .expect("the worker lock")
+            .values(&view.read(app).doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
+    });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(400.0), px(200.0)) };
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(400.0), px(200.0)),
+    };
     let settle = |cx: &mut gpui::TestAppContext| {
         for _ in 0..200 {
             cx.executor().tick();
         }
     };
-    cx.update(|app| view.update(app, |view, cx| {
-        view.set_geometry(geometry.clone(), cx);
-        view.set_zoom(1.25, cx);
-        view.prepare(bounds);
-    }));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_geometry(geometry.clone(), cx);
+            view.set_zoom(1.25, cx);
+            view.prepare(bounds);
+        })
+    });
     settle(&mut cx);
-    cx.update(|app| view.update(app, |view, cx| {
-        view.scroll_by(0.0, -1.0e7, cx);
-        view.prepare(bounds);
-    }));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.scroll_by(0.0, -1.0e7, cx);
+            view.prepare(bounds);
+        })
+    });
     settle(&mut cx);
     // Measured at 125%, landing after the zoom to 150%.
     let late = cx.update(|app| super::super::measure(&view.read(app).worker, &view.read(app).doc));
     let middle = |cx: &mut gpui::TestAppContext| {
         cx.update(|app| {
             let read = view.read(app);
-            geometry.rows.at(read.doc_point(read.origin() + point(px(200.0), px(100.0))).1)
+            geometry.rows.at(read
+                .doc_point(read.origin() + point(px(200.0), px(100.0)))
+                .1)
         })
     };
     cx.update(|app| view.update(app, |view, cx| view.set_zoom(1.5, cx)));
     let before = middle(&mut cx);
-    cx.update(|app| view.update(app, |view, cx| view.apply_batch(crate::Events::default(), Some(late), cx)));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.apply_batch(crate::Events::default(), Some(late), cx)
+        })
+    });
     let after = middle(&mut cx);
-    assert!(before.abs_diff(after) <= 1, "row {before} became {after} when the old size landed");
+    assert!(
+        before.abs_diff(after) <= 1,
+        "row {before} became {after} when the old size landed"
+    );
 }
 
 #[test]
@@ -418,26 +564,50 @@ fn the_first_size_has_a_scale_and_keeps_the_row() {
     let (view, worker) = cx.update(|app| live_view_of(app, &install, "full.fods", FULL_SHEET));
     // Read before any visible area: the load set a scale.
     let first = cx.update(|app| super::super::measure(&view.read(app).worker, &view.read(app).doc));
-    assert_eq!(first.as_ref().map(|(_, zoom)| *zoom).ok(), Some((256, 3840)), "a known scale");
-    let json = cx.update(|app| worker.lock().expect("the worker lock").values(&view.read(app).doc, crate::sheet::GEOMETRY).expect("geometry"));
+    assert_eq!(
+        first.as_ref().map(|(_, zoom)| *zoom).ok(),
+        Some((256, 3840)),
+        "a known scale"
+    );
+    let json = cx.update(|app| {
+        worker
+            .lock()
+            .expect("the worker lock")
+            .values(&view.read(app).doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
+    });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(400.0), px(200.0)) };
-    cx.update(|app| view.update(app, |view, cx| {
-        view.set_geometry(geometry.clone(), cx);
-        view.prepare(bounds);
-        view.scroll_by(0.0, -1.0e7, cx);
-    }));
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(400.0), px(200.0)),
+    };
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_geometry(geometry.clone(), cx);
+            view.prepare(bounds);
+            view.scroll_by(0.0, -1.0e7, cx);
+        })
+    });
     let middle = |cx: &mut gpui::TestAppContext| {
         cx.update(|app| {
             let read = view.read(app);
-            geometry.rows.at(read.doc_point(read.origin() + point(px(200.0), px(100.0))).1)
+            geometry.rows.at(read
+                .doc_point(read.origin() + point(px(200.0), px(100.0)))
+                .1)
         })
     };
     cx.update(|app| view.update(app, |view, cx| view.set_zoom(1.25, cx)));
     let before = middle(&mut cx);
-    cx.update(|app| view.update(app, |view, cx| view.apply_batch(crate::Events::default(), Some(first), cx)));
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.apply_batch(crate::Events::default(), Some(first), cx)
+        })
+    });
     let after = middle(&mut cx);
-    assert!(before.abs_diff(after) <= 1, "row {before} became {after} when the first size landed");
+    assert!(
+        before.abs_diff(after) <= 1,
+        "row {before} became {after} when the first size landed"
+    );
 }
 
 #[test]
@@ -448,20 +618,33 @@ fn an_empty_sheet_scrolls_on_without_waiting() {
     };
     let cx = gpui::TestAppContext::single();
     let (view, worker) = cx.update(|app| live_view_of(app, &install, "short.fods", SHORT_ROWS));
-    let json = cx.update(|app| worker.lock().expect("the worker lock").values(&view.read(app).doc, crate::sheet::GEOMETRY).expect("geometry"));
+    let json = cx.update(|app| {
+        worker
+            .lock()
+            .expect("the worker lock")
+            .values(&view.read(app).doc, crate::sheet::GEOMETRY)
+            .expect("geometry")
+    });
     let geometry = crate::sheet::geometry(&json).expect("parsed");
-    let bounds = Bounds { origin: point(px(0.0), px(0.0)), size: size(px(400.0), px(200.0)) };
-    cx.update(|app| view.update(app, |view, cx| {
-        view.set_geometry(geometry.clone(), cx);
-        view.prepare(bounds);
-    }));
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(400.0), px(200.0)),
+    };
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_geometry(geometry.clone(), cx);
+            view.prepare(bounds);
+        })
+    });
     // Each step a viewport down, before the kernel answers.
     for step in 1..=20 {
-        let moved = cx.update(|app| view.update(app, |view, cx| {
-            let from = view.scroll.1;
-            view.scroll_by(0.0, -200.0, cx);
-            view.scroll.1 - from
-        }));
+        let moved = cx.update(|app| {
+            view.update(app, |view, cx| {
+                let from = view.scroll.1;
+                view.scroll_by(0.0, -200.0, cx);
+                view.scroll.1 - from
+            })
+        });
         let full = cx.update(|app| view.read(app).geom.twips_of(200.0));
         assert_eq!(moved, full, "step {step} went the whole way");
     }

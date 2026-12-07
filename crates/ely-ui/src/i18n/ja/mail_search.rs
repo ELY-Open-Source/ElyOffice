@@ -10,7 +10,13 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("mail.search.body", "本文"),
     ("mail.search.files", "添付ファイル名"),
     ("mail.search.any_time", "すべての日付"),
-    ("mail.search.local", "このコンピューターに保存しているすべてのアカウントのメールを検索しました。"),
-    ("mail.search.headers", "このコンピューターに保存しているすべてのアカウントのメールを検索しました。{count} 件はヘッダーしかないため、本文は検索していません。"),
+    (
+        "mail.search.local",
+        "このコンピューターに保存しているすべてのアカウントのメールを検索しました。",
+    ),
+    (
+        "mail.search.headers",
+        "このコンピューターに保存しているすべてのアカウントのメールを検索しました。{count} 件はヘッダーしかないため、本文は検索していません。",
+    ),
     ("mail.search.none", "一致するメッセージはありません"),
 ];

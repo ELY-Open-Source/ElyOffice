@@ -75,17 +75,33 @@ impl Docs {
             into,
             Box::new(move |docs, _, cx| {
                 // Both sides' changes are accepted first: what is left differs.
-                let compared = move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
-                    worker.run(doc, "doc.compare", &[&url, "true"])?;
-                    Ok(ely_lok::review::changes(&worker.values(doc, ".uno:AcceptTrackedChanges")?)?.len())
-                };
-                docs.read_in(into, compared, move |docs, found, _, cx| docs.compared(into, name, &older, found, cx), cx);
+                let compared =
+                    move |worker: &mut ely_lok::Worker, doc: &ely_lok::Doc| {
+                        worker.run(doc, "doc.compare", &[&url, "true"])?;
+                        Ok(ely_lok::review::changes(
+                            &worker.values(doc, ".uno:AcceptTrackedChanges")?,
+                        )?
+                        .len())
+                    };
+                docs.read_in(
+                    into,
+                    compared,
+                    move |docs, found, _, cx| docs.compared(into, name, &older, found, cx),
+                    cx,
+                );
             }),
         ));
     }
 
     /// Shows what the compare found, or says it found nothing.
-    fn compared(&mut self, into: u64, name: gpui::SharedString, older: &Path, found: io::Result<usize>, cx: &mut Context<Self>) {
+    fn compared(
+        &mut self,
+        into: u64,
+        name: gpui::SharedString,
+        older: &Path,
+        found: io::Result<usize>,
+        cx: &mut Context<Self>,
+    ) {
         match found {
             Ok(0) => {
                 log::info!("doc: tab {into} matches {}", file_name(older));
@@ -101,7 +117,10 @@ impl Docs {
                 self.show_side(Side::Review, cx);
             }
             Err(error) => {
-                log::error!("doc: comparing tab {into} failed: {}", ely_lok::logged(&error));
+                log::error!(
+                    "doc: comparing tab {into} failed: {}",
+                    ely_lok::logged(&error)
+                );
                 self.close_tab(into, cx);
                 let text = Docs::text(cx, "office.error.engine", &[("error", &error.to_string())]);
                 self.toast(text, Severity::Danger, cx);

@@ -26,7 +26,13 @@ fn set(this: &Entity<Book>, cx: &mut App, change: impl FnOnce(&mut bool, &mut Sc
     })
 }
 
-fn number(id: &'static str, this: &Entity<Book>, value: u16, range: (u16, u16), apply: fn(&mut Scale, u16)) -> NumberInput {
+fn number(
+    id: &'static str,
+    this: &Entity<Book>,
+    value: u16,
+    range: (u16, u16),
+    apply: fn(&mut Scale, u16),
+) -> NumberInput {
     let this = this.clone();
     NumberInput::new(id, f64::from(value))
         .range(f64::from(range.0), f64::from(range.1))
@@ -65,35 +71,47 @@ fn scale_rows(
         });
     let field = |input: NumberInput| div().w_full().max_w_24().child(input);
     let numbers = match scale {
-        Scale::Percent(percent) => div().child(field(number(
-            "table-page-percent",
-            this,
-            percent,
-            (10, 400),
-            |scale, value| *scale = Scale::Percent(value),
-        ).label(label("table.page.percent")))),
+        Scale::Percent(percent) => div().child(field(
+            number(
+                "table-page-percent",
+                this,
+                percent,
+                (10, 400),
+                |scale, value| *scale = Scale::Percent(value),
+            )
+            .label(label("table.page.percent")),
+        )),
         Scale::Fit(wide, tall) => div()
             .flex()
             .items_center()
             .gap_1()
-            .child(field(number("table-page-wide", this, wide, (0, 1000), |scale, value| {
-                if let Scale::Fit(wide, _) = scale {
-                    *wide = value;
-                }
-            }).label(label("table.page.wide"))))
+            .child(field(
+                number("table-page-wide", this, wide, (0, 1000), |scale, value| {
+                    if let Scale::Fit(wide, _) = scale {
+                        *wide = value;
+                    }
+                })
+                .label(label("table.page.wide")),
+            ))
             .child("×")
-            .child(field(number("table-page-tall", this, tall, (0, 1000), |scale, value| {
-                if let Scale::Fit(_, tall) = scale {
-                    *tall = value;
-                }
-            }).label(label("table.page.tall")))),
-        Scale::Pages(pages) => div().child(field(number(
-            "table-page-count",
-            this,
-            pages,
-            (1, 1000),
-            |scale, value| *scale = Scale::Pages(value),
-        ).label(label("table.page.pages")))),
+            .child(field(
+                number("table-page-tall", this, tall, (0, 1000), |scale, value| {
+                    if let Scale::Fit(_, tall) = scale {
+                        *tall = value;
+                    }
+                })
+                .label(label("table.page.tall")),
+            )),
+        Scale::Pages(pages) => div().child(field(
+            number(
+                "table-page-count",
+                this,
+                pages,
+                (1, 1000),
+                |scale, value| *scale = Scale::Pages(value),
+            )
+            .label(label("table.page.pages")),
+        )),
     };
     let named = label(&format!("table.page.{mode}"));
     rows.item(label("table.page.scale"), modes)
@@ -133,9 +151,11 @@ pub fn page_dialog(
         card = card.detail(Book::text(cx, "table.page.shared", &[("sheets", &sheets)]));
     }
     let go = label("table.page.apply");
-    card.child(rows).action(ely_office::cancel(cx)).action(move |_| {
-        Button::new("table-page-go", go)
-            .variant(ButtonVariant::Primary)
-            .on_click(move |_, _, cx| this.update(cx, |book, cx| book.page_asked(cx)))
-    })
+    card.child(rows)
+        .action(ely_office::cancel(cx))
+        .action(move |_| {
+            Button::new("table-page-go", go)
+                .variant(ButtonVariant::Primary)
+                .on_click(move |_, _, cx| this.update(cx, |book, cx| book.page_asked(cx)))
+        })
 }

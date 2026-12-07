@@ -67,7 +67,9 @@ impl Axis {
 
     /// Whether a document span shows whole in one pane.
     pub fn holds(self, start: i32, length: i32) -> bool {
-        self.panes(self.view).into_iter().any(|(from, to, _)| start >= from && start + length <= to)
+        self.panes(self.view)
+            .into_iter()
+            .any(|(from, to, _)| start >= from && start + length <= to)
     }
 
     /// A span's view start and end; split, in one pane.
@@ -76,7 +78,11 @@ impl Axis {
         if !self.split {
             return (from, self.show(start + length));
         }
-        let end = if from < self.frozen { self.frozen } else { self.view.max(from) };
+        let end = if from < self.frozen {
+            self.frozen
+        } else {
+            self.view.max(from)
+        };
         (from, (from + length).min(end))
     }
 
@@ -86,7 +92,11 @@ impl Axis {
         if self.frozen > 0 {
             panes.push((self.first, self.first + self.frozen, 0));
         }
-        panes.push((self.second, self.second + (length - self.frozen).max(0), self.frozen));
+        panes.push((
+            self.second,
+            self.second + (length - self.frozen).max(0),
+            self.frozen,
+        ));
         panes
     }
 }
@@ -196,15 +206,59 @@ mod tests {
 
     #[test]
     fn a_split_first_pane_scrolls_apart() {
-        let axis = Axis { frozen: 1000, first: 5000, second: 0, view: 3000, first_active: false, split: true };
+        let axis = Axis {
+            frozen: 1000,
+            first: 5000,
+            second: 0,
+            view: 3000,
+            first_active: false,
+            split: true,
+        };
         assert_eq!(axis.panes(3000), vec![(5000, 6000, 0), (0, 2000, 1000)]);
-        assert_eq!((axis.doc(10), axis.doc(1500)), (5010, 500), "each pane maps its own");
-        assert_eq!((axis.show(5500), axis.show(500)), (500, 1500), "each point shows in the pane that holds it");
-        assert!(axis.visible(5900, 50, 3000) && axis.visible(0, 50, 3000), "both panes show their spans");
-        let both = Axis { frozen: 1000, first: 0, second: 200, view: 3000, first_active: true, split: true };
-        assert_eq!(both.show(500), 500, "a point in both shows in the active first pane");
-        assert_eq!(Axis { first_active: false, ..both }.show(500), 1300, "else in the second");
-        assert_eq!(both.span(800, 400), (800, 1000), "a span ending past the line stays in its pane");
-        assert!(both.holds(0, 900) && !both.holds(2100, 400) && both.holds(1300, 400), "held whole in one pane or not");
+        assert_eq!(
+            (axis.doc(10), axis.doc(1500)),
+            (5010, 500),
+            "each pane maps its own"
+        );
+        assert_eq!(
+            (axis.show(5500), axis.show(500)),
+            (500, 1500),
+            "each point shows in the pane that holds it"
+        );
+        assert!(
+            axis.visible(5900, 50, 3000) && axis.visible(0, 50, 3000),
+            "both panes show their spans"
+        );
+        let both = Axis {
+            frozen: 1000,
+            first: 0,
+            second: 200,
+            view: 3000,
+            first_active: true,
+            split: true,
+        };
+        assert_eq!(
+            both.show(500),
+            500,
+            "a point in both shows in the active first pane"
+        );
+        assert_eq!(
+            Axis {
+                first_active: false,
+                ..both
+            }
+            .show(500),
+            1300,
+            "else in the second"
+        );
+        assert_eq!(
+            both.span(800, 400),
+            (800, 1000),
+            "a span ending past the line stays in its pane"
+        );
+        assert!(
+            both.holds(0, 900) && !both.holds(2100, 400) && both.holds(1300, 400),
+            "held whole in one pane or not"
+        );
     }
 }

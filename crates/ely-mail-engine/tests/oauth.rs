@@ -1,4 +1,3 @@
-
 use std::{
     thread,
     time::{Duration, SystemTime},
@@ -138,7 +137,10 @@ async fn other_refusals_stay_sign_in_errors() {
     assert!(matches!(err, Error::SignIn(text) if text == "invalid_client"));
     let (token, _) = endpoint(vec![(404, "<html>gone</html>".to_owned())]);
     let err = refresh(&provider(token), "rt-1").await.err().unwrap();
-    assert!(matches!(err, Error::Token(ely_mail_engine::Token::Status(404))), "{err}");
+    assert!(
+        matches!(err, Error::Token(ely_mail_engine::Token::Status(404))),
+        "{err}"
+    );
     assert!(!err.passes_later());
 }
 
@@ -154,12 +156,24 @@ async fn a_busy_endpoint_is_asked_again_later() {
     for (status, body) in busy {
         let (token, _) = endpoint(vec![(status, body.to_owned())]);
         let err = refresh(&provider(token), "rt-1").await.err().unwrap();
-        assert!(matches!(err, Error::Token(ely_mail_engine::Token::Busy(said)) if said == status), "{status}: {err}");
+        assert!(
+            matches!(err, Error::Token(ely_mail_engine::Token::Busy(said)) if said == status),
+            "{status}: {err}"
+        );
         assert!(err.passes_later(), "{status}: {body}");
     }
-    let err = refresh(&provider("http://127.0.0.1:1/token".into()), "rt-1").await.err().unwrap();
-    assert!(matches!(err, Error::Token(ely_mail_engine::Token::Unreachable(_))) && err.passes_later(), "{err}");
+    let err = refresh(&provider("http://127.0.0.1:1/token".into()), "rt-1")
+        .await
+        .err()
+        .unwrap();
+    assert!(
+        matches!(err, Error::Token(ely_mail_engine::Token::Unreachable(_))) && err.passes_later(),
+        "{err}"
+    );
     let (token, _) = endpoint(vec![(400, r#"{"error":"invalid_grant"}"#.to_owned())]);
     let err = refresh(&provider(token), "rt-1").await.err().unwrap();
-    assert!(matches!(err, Error::SignInAgain(_)) && !err.passes_later(), "{err}");
+    assert!(
+        matches!(err, Error::SignInAgain(_)) && !err.passes_later(),
+        "{err}"
+    );
 }

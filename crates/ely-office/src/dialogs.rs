@@ -47,7 +47,9 @@ impl Dialog {
     /// The tab it asks about.
     pub fn tab(&self) -> Option<u64> {
         match self {
-            Dialog::Unsaved { tab, .. } | Dialog::Conflict { tab, .. } | Dialog::Risk { tab, .. } => Some(*tab),
+            Dialog::Unsaved { tab, .. }
+            | Dialog::Conflict { tab, .. }
+            | Dialog::Risk { tab, .. } => Some(*tab),
             Dialog::Password { .. } => None,
             #[cfg(windows)]
             Dialog::Print { .. } => None,
@@ -75,7 +77,12 @@ pub trait Dialogs: Host {
             return self.core_mut().locked.push_back((path, wrong, copy));
         }
         let field = cx.new(|cx| TextInput::new(window, cx).masked());
-        self.core_mut().dialog = Some(Dialog::Password { path, wrong, copy, field });
+        self.core_mut().dialog = Some(Dialog::Password {
+            path,
+            wrong,
+            copy,
+            field,
+        });
         cx.notify();
     }
 
@@ -103,7 +110,12 @@ pub trait Dialogs: Host {
                 .unwrap_or_default()
         };
         let card = match self.core().dialog.as_ref()? {
-            Dialog::Password { path, wrong, copy, field } => {
+            Dialog::Password {
+                path,
+                wrong,
+                copy,
+                field,
+            } => {
                 let prompt = password(this, (path, *wrong, *copy, field), dismiss, cx);
                 return Some(prompt.into_any_element());
             }

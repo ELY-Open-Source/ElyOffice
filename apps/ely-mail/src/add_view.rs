@@ -84,7 +84,10 @@ impl Mail {
         let kinds = {
             let this = this.clone();
             let choices = KINDS.map(|kind| {
-                Choice::new(kind.key(), text(cx, &format!("mail.kind.{}", kind.key()), &[]))
+                Choice::new(
+                    kind.key(),
+                    text(cx, &format!("mail.kind.{}", kind.key()), &[]),
+                )
             });
             let label = text(cx, "mail.add.kind", &[]);
             let select = Select::new("mail-add-kind", choices)
@@ -92,7 +95,8 @@ impl Mail {
                 .selected(adding.kind.key())
                 .on_change(move |key, _, cx| {
                     this.update(cx, |mail, cx| {
-                        if let (Some(adding), Some(kind)) = (&mut mail.adding, Kind::from_key(key)) {
+                        if let (Some(adding), Some(kind)) = (&mut mail.adding, Kind::from_key(key))
+                        {
                             adding.set_kind(kind, cx);
                             cx.notify();
                         }
@@ -181,8 +185,8 @@ impl Mail {
                     .into_any_element()
             }
             Kind::Imap | Kind::Pop => {
-                let auths = [Auth::Password, Auth::Microsoft]
-                    .map(|each| (auth_key(each), auth(each, cx)));
+                let auths =
+                    [Auth::Password, Auth::Microsoft].map(|each| (auth_key(each), auth(each, cx)));
                 let methods = choice(
                     this,
                     "mail-add-auth",
@@ -283,11 +287,21 @@ fn status(adding: &Adding, action: &str, cx: &App) -> Option<AnyElement> {
             .gap_1()
             .child(said("mail.check.incoming", &checked.incoming))
             .child(said("mail.check.outgoing", &checked.outgoing))
-            .children(advice(adding.kind, checked).map(|key| line(Severity::Info, text(cx, key, &[]))))
-            .children(adding.receiving().then(|| line(Severity::Warning, text(cx, "mail.add.receiving_only", &[]))))
+            .children(
+                advice(adding.kind, checked).map(|key| line(Severity::Info, text(cx, key, &[]))),
+            )
+            .children(
+                adding
+                    .receiving()
+                    .then(|| line(Severity::Warning, text(cx, "mail.add.receiving_only", &[]))),
+            )
             // Nothing saved; entries stay or the account is unchanged.
             .children((!checked.passed() && !adding.receiving()).then(|| {
-                let key = if adding.again.is_some() { "mail.add.again_failed" } else { "mail.add.not_added" };
+                let key = if adding.again.is_some() {
+                    "mail.add.again_failed"
+                } else {
+                    "mail.add.not_added"
+                };
                 line(Severity::Info, text(cx, key, &[("action", action)]))
             }))
             .into_any_element(),
@@ -334,7 +348,13 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
         Reason::SignIn(detail) => ("mail.error.sign_in", detail.clone()),
         Reason::SignInAgain(detail) => ("mail.error.sign_in_again", detail.clone()),
         Reason::Token(token) => match token {
-            Token::Status(status) | Token::Busy(status) => return text(cx, "mail.error.token.status", &[("status", &status.to_string())]),
+            Token::Status(status) | Token::Busy(status) => {
+                return text(
+                    cx,
+                    "mail.error.token.status",
+                    &[("status", &status.to_string())],
+                );
+            }
             Token::Unreachable(detail) => ("mail.error.token.unreachable", detail.clone()),
             Token::Unreadable(detail) => ("mail.error.token.unreadable", detail.clone()),
             Token::Stopped(detail) => ("mail.error.token.stopped", detail.clone()),
@@ -359,8 +379,12 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
             };
             return text(cx, key, &[]);
         }
-        Reason::NotAddress(address) => return text(cx, "mail.error.not_address", &[("address", address)]),
-        Reason::Unavailable(name) => return text(cx, &format!("mail.error.unavailable.{name}"), &[]),
+        Reason::NotAddress(address) => {
+            return text(cx, "mail.error.not_address", &[("address", address)]);
+        }
+        Reason::Unavailable(name) => {
+            return text(cx, &format!("mail.error.unavailable.{name}"), &[]);
+        }
         Reason::NoSentFolder => return text(cx, "mail.outbox.no_sent_folder", &[]),
         Reason::AccountGone => return text(cx, "mail.error.account_gone", &[]),
         Reason::TaskBroke(detail) => ("mail.error.task_broke", detail.clone()),
@@ -373,21 +397,57 @@ pub fn said(reason: &Reason, cx: &App) -> SharedString {
 /// A proxy fault in the reader's language.
 fn proxy_said(fault: &ProxyFault, cx: &App) -> SharedString {
     match fault {
-        ProxyFault::NotText { from } => text(cx, "mail.error.proxy.not_text", &[("from", from.as_str())]),
-        ProxyFault::Port { from, address } => text(cx, "mail.error.proxy.port", &[("from", from.as_str()), ("address", address.as_str())]),
-        ProxyFault::Unparsed { from, address, detail } => {
-            let args = [("from", from.as_str()), ("address", address.as_str()), ("detail", detail.as_str())];
+        ProxyFault::NotText { from } => {
+            text(cx, "mail.error.proxy.not_text", &[("from", from.as_str())])
+        }
+        ProxyFault::Port { from, address } => text(
+            cx,
+            "mail.error.proxy.port",
+            &[("from", from.as_str()), ("address", address.as_str())],
+        ),
+        ProxyFault::Unparsed {
+            from,
+            address,
+            detail,
+        } => {
+            let args = [
+                ("from", from.as_str()),
+                ("address", address.as_str()),
+                ("detail", detail.as_str()),
+            ];
             text(cx, "mail.error.proxy.unparsed", &args)
         }
-        ProxyFault::Escaped { from, address } => {
-            text(cx, "mail.error.proxy.escaped", &[("from", from.as_str()), ("address", address.as_str())])
+        ProxyFault::Escaped { from, address } => text(
+            cx,
+            "mail.error.proxy.escaped",
+            &[("from", from.as_str()), ("address", address.as_str())],
+        ),
+        ProxyFault::NoProxy { from } => {
+            text(cx, "mail.error.proxy.no_proxy", &[("from", from.as_str())])
         }
-        ProxyFault::NoProxy { from } => text(cx, "mail.error.proxy.no_proxy", &[("from", from.as_str())]),
-        ProxyFault::Unread { from, detail } => text(cx, "mail.error.proxy.unread", &[("from", from.as_str()), ("detail", detail.as_str())]),
-        ProxyFault::Host { host, detail } => text(cx, "mail.error.proxy.host", &[("host", host.as_str()), ("detail", detail.as_str())]),
-        ProxyFault::Unsupported(kind) => text(cx, "mail.error.proxy.unsupported", &[("kind", kind.as_str())]),
-        ProxyFault::NoAddress { host, kind } => text(cx, "mail.error.proxy.no_address", &[("host", host.as_str()), ("kind", kind.as_str())]),
-        ProxyFault::Refused { said, .. } => text(cx, "mail.error.proxy.refused", &[("said", said.as_str())]),
+        ProxyFault::Unread { from, detail } => text(
+            cx,
+            "mail.error.proxy.unread",
+            &[("from", from.as_str()), ("detail", detail.as_str())],
+        ),
+        ProxyFault::Host { host, detail } => text(
+            cx,
+            "mail.error.proxy.host",
+            &[("host", host.as_str()), ("detail", detail.as_str())],
+        ),
+        ProxyFault::Unsupported(kind) => text(
+            cx,
+            "mail.error.proxy.unsupported",
+            &[("kind", kind.as_str())],
+        ),
+        ProxyFault::NoAddress { host, kind } => text(
+            cx,
+            "mail.error.proxy.no_address",
+            &[("host", host.as_str()), ("kind", kind.as_str())],
+        ),
+        ProxyFault::Refused { said, .. } => {
+            text(cx, "mail.error.proxy.refused", &[("said", said.as_str())])
+        }
         ProxyFault::Password => text(cx, "mail.error.proxy.password", &[]),
         ProxyFault::Garbled => text(cx, "mail.error.proxy.garbled", &[]),
         ProxyFault::TooLong => text(cx, "mail.error.proxy.too_long", &[]),

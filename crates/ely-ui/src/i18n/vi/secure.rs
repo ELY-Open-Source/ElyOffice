@@ -1,9 +1,15 @@
 //! Vietnamese ElyPDF passwords, permissions and signatures.
 
 pub(super) const VI: &[(&str, &str)] = &[
-    ("pdf.restricted", "Tài liệu này không cho phép {what}. Hãy nhập mật khẩu chủ sở hữu để gỡ các giới hạn."),
+    (
+        "pdf.restricted",
+        "Tài liệu này không cho phép {what}. Hãy nhập mật khẩu chủ sở hữu để gỡ các giới hạn.",
+    ),
     ("pdf.may.print", "in"),
-    ("pdf.epub.read_only", "Sách EPUB được mở để đọc, tìm kiếm và sao chép; không thể sửa, lưu hay in sách."),
+    (
+        "pdf.epub.read_only",
+        "Sách EPUB được mở để đọc, tìm kiếm và sao chép; không thể sửa, lưu hay in sách.",
+    ),
     ("pdf.may.copy", "sao chép văn bản và trang"),
     ("pdf.may.edit", "thay đổi nội dung"),
     ("pdf.may.annotate", "chú thích"),
@@ -16,7 +22,10 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.owner.go", "Mở khóa"),
     ("pdf.owner.done", "Đã gỡ giới hạn cho {name}."),
     ("pdf.owner.wrong", "Đó không phải là mật khẩu chủ sở hữu."),
-    ("pdf.owner.already", "Tài liệu này không có giới hạn nào để gỡ."),
+    (
+        "pdf.owner.already",
+        "Tài liệu này không có giới hạn nào để gỡ.",
+    ),
     ("pdf.protect.open", "Mật khẩu và quyền…"),
     ("pdf.protect.title", "Bảo vệ {name}"),
     ("pdf.protect.on", "Bảo vệ bằng mật khẩu"),
@@ -28,8 +37,14 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.protect.annotate", "Chú thích"),
     ("pdf.protect.fill", "Điền biểu mẫu"),
     ("pdf.protect.assemble", "Thay đổi trang và dấu trang"),
-    ("pdf.protect.detail", "Ghi ra một tệp mới mã hóa AES-256. Để trống mật khẩu mở thì tệp mở mà không hỏi; các giới hạn vẫn có hiệu lực. Khi không bảo vệ, tệp mới không có mật khẩu."),
-    ("pdf.protect.needs_owner", "Cần có mật khẩu chủ sở hữu, và nó phải khác mật khẩu mở."),
+    (
+        "pdf.protect.detail",
+        "Ghi ra một tệp mới mã hóa AES-256. Để trống mật khẩu mở thì tệp mở mà không hỏi; các giới hạn vẫn có hiệu lực. Khi không bảo vệ, tệp mới không có mật khẩu.",
+    ),
+    (
+        "pdf.protect.needs_owner",
+        "Cần có mật khẩu chủ sở hữu, và nó phải khác mật khẩu mở.",
+    ),
     ("pdf.protect.tail", "đã bảo vệ"),
     ("pdf.protect.bare", "không bảo vệ"),
     ("pdf.protect.done", "Đã lưu {name}."),
@@ -44,18 +59,33 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.sign.none", "Không có trường chữ ký"),
     ("pdf.sign.empty", "Chưa ký"),
     ("pdf.sign.intact", "Không thay đổi kể từ khi ký"),
-    ("pdf.sign.later", "Phần đã ký không đổi; các cập nhật sau đó là loại được cho phép"),
-    ("pdf.sign.broken", "Đã bị thay đổi sau khi ký theo cách không được cho phép"),
+    (
+        "pdf.sign.later",
+        "Phần đã ký không đổi; các cập nhật sau đó là loại được cho phép",
+    ),
+    (
+        "pdf.sign.broken",
+        "Đã bị thay đổi sau khi ký theo cách không được cho phép",
+    ),
     ("pdf.sign.changed", "Nội dung đã ký đã bị thay đổi"),
     ("pdf.sign.unreadable", "Không đọc được chữ ký: {why}"),
     ("pdf.sign.trusted", "Chứng chỉ được hệ thống này tin cậy"),
-    ("pdf.sign.untrusted", "Chứng chỉ không được hệ thống này tin cậy: {why}"),
-    ("pdf.sign.unchecked", "Chưa kiểm tra độ tin cậy của chứng chỉ: {why}"),
+    (
+        "pdf.sign.untrusted",
+        "Chứng chỉ không được hệ thống này tin cậy: {why}",
+    ),
+    (
+        "pdf.sign.unchecked",
+        "Chưa kiểm tra độ tin cậy của chứng chỉ: {why}",
+    ),
     ("pdf.sign.no_certificate", "Chữ ký không có chứng chỉ"),
     ("pdf.sign.revocation", "Chưa kiểm tra thu hồi"),
     ("pdf.sign.open", "Ký bằng chứng chỉ…"),
     ("pdf.sign.title", "Ký bằng chứng chỉ"),
-    ("pdf.sign.detail", "Ghi ra một bản sao đã ký bằng một bản cập nhật nối vào các byte của tệp này; tài liệu này giữ nguyên."),
+    (
+        "pdf.sign.detail",
+        "Ghi ra một bản sao đã ký bằng một bản cập nhật nối vào các byte của tệp này; tài liệu này giữ nguyên.",
+    ),
     ("pdf.sign.certificate", "Chứng chỉ"),
     ("pdf.sign.no_file", "Chưa chọn (.p12 hoặc .pfx)"),
     ("pdf.sign.choose", "Chọn…"),
@@ -64,10 +94,16 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.sign.location", "Địa điểm"),
     ("pdf.sign.tail", "đã ký"),
     ("pdf.sign.done", "Đã lưu {name}, đã ký và kiểm tra."),
-    ("pdf.sign.save_first", "Hãy lưu tài liệu trước; chữ ký đặt trên tệp đã lưu."),
+    (
+        "pdf.sign.save_first",
+        "Hãy lưu tài liệu trước; chữ ký đặt trên tệp đã lưu.",
+    ),
     ("pdf.visible.open", "Thêm chữ ký hiển thị…"),
     ("pdf.visible.title", "Chữ ký hiển thị"),
-    ("pdf.visible.detail", "Hình ảnh của một chữ ký trên trang. Nó không phải là chữ ký số và không chứng minh được ai đã ký."),
+    (
+        "pdf.visible.detail",
+        "Hình ảnh của một chữ ký trên trang. Nó không phải là chữ ký số và không chứng minh được ai đã ký.",
+    ),
     ("pdf.visible.draw", "Vẽ"),
     ("pdf.visible.type", "Gõ"),
     ("pdf.visible.picture", "Ảnh"),
@@ -78,7 +114,10 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.repair.title", "Báo cáo sửa chữa cho {name}"),
     ("pdf.repair.open", "Báo cáo sửa chữa…"),
     ("pdf.repair.none", "MuPDF không sửa gì trong tệp này."),
-    ("pdf.repair.detail", "Những chỗ hỏng MuPDF phát hiện khi đọc tệp. Bản sao đã sửa chữa đang mở; bản thân tệp không bị động đến."),
+    (
+        "pdf.repair.detail",
+        "Những chỗ hỏng MuPDF phát hiện khi đọc tệp. Bản sao đã sửa chữa đang mở; bản thân tệp không bị động đến.",
+    ),
     ("pdf.export.title", "Xuất"),
     ("pdf.export.images", "Ảnh trang"),
     ("pdf.export.text", "Văn bản"),
@@ -100,5 +139,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.export.done", "Đã lưu {name}."),
     ("pdf.export.images_done", "Đã lưu {count} ảnh trang."),
     ("pdf.export.images_done.one", "Đã lưu 1 ảnh trang."),
-    ("pdf.export.optimized_done", "Đã lưu {name}: {before} → {after}."),
+    (
+        "pdf.export.optimized_done",
+        "Đã lưu {name}: {before} → {after}.",
+    ),
 ];

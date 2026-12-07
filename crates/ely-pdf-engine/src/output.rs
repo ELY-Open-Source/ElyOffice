@@ -17,29 +17,44 @@ pub struct Optimizing {
 }
 
 fn utf8(path: &Path) -> io::Result<&str> {
-    path.to_str().ok_or_else(|| io::Error::other("a path that is not UTF-8"))
+    path.to_str()
+        .ok_or_else(|| io::Error::other("a path that is not UTF-8"))
 }
 
 impl Worker {
     /// Page `page` as a PNG at `dpi`, white as printed.
     pub fn export_image(&mut self, doc: Doc, page: usize, dpi: f32, path: &Path) -> io::Result<()> {
-        let ask = self.on(&doc)?.u64(page as u64).u64(u64::from(dpi.to_bits())).str(utf8(path)?);
+        let ask = self
+            .on(&doc)?
+            .u64(page as u64)
+            .u64(u64::from(dpi.to_bits()))
+            .str(utf8(path)?);
         self.request(tag::EXPORT_IMAGE, &ask.bytes()).map(|_| ())
     }
 
     /// Every page's text, UTF-8; form feeds part the pages.
     pub fn export_text(&mut self, doc: Doc, path: &Path) -> io::Result<()> {
-        self.request(tag::EXPORT_TEXT, &self.whole(&doc)?.str(utf8(path)?).bytes()).map(|_| ())
+        self.request(
+            tag::EXPORT_TEXT,
+            &self.whole(&doc)?.str(utf8(path)?).bytes(),
+        )
+        .map(|_| ())
     }
 
     pub fn optimize(&mut self, doc: Doc, out: &Path, how: Optimizing) -> io::Result<()> {
-        let ask = self.whole(&doc)?.str(utf8(out)?).u64(u64::from(how.compress)).u64(u64::from(how.from)).u64(u64::from(how.to));
+        let ask = self
+            .whole(&doc)?
+            .str(utf8(out)?)
+            .u64(u64::from(how.compress))
+            .u64(u64::from(how.from))
+            .u64(u64::from(how.to));
         self.request(tag::OPTIMIZE, &ask.bytes()).map(|_| ())
     }
 
     /// The document as it is now, written to print.
     pub fn print_copy(&mut self, doc: Doc, out: &Path) -> io::Result<()> {
-        self.request(tag::PRINT_COPY, &self.whole(&doc)?.str(utf8(out)?).bytes()).map(|_| ())
+        self.request(tag::PRINT_COPY, &self.whole(&doc)?.str(utf8(out)?).bytes())
+            .map(|_| ())
     }
 
     /// HTML `page` in `dir`, with its pictures, as a PDF.

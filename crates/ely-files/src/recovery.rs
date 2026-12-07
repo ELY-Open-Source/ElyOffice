@@ -104,9 +104,16 @@ impl Recovery {
 
     /// Whether a point of `bytes` stays under the cap.
     pub fn fits(&self, bytes: u64) -> io::Result<()> {
-        let size = if self.key.is_some() { 1 + 4 + bytes + 16 + 12 } else { bytes };
+        let size = if self.key.is_some() {
+            1 + 4 + bytes + 16 + 12
+        } else {
+            bytes
+        };
         if size > self.cap {
-            return Err(io::Error::new(io::ErrorKind::FileTooLarge, TooBig { cap: self.cap }));
+            return Err(io::Error::new(
+                io::ErrorKind::FileTooLarge,
+                TooBig { cap: self.cap },
+            ));
         }
         Ok(())
     }
@@ -176,7 +183,10 @@ impl Recovery {
 
     /// Every point on disk, newest first.
     pub fn points(&self) -> io::Result<Vec<RecoveryPoint>> {
-        self.stamps()?.into_iter().map(|stamp| self.point(stamp)).collect()
+        self.stamps()?
+            .into_iter()
+            .map(|stamp| self.point(stamp))
+            .collect()
     }
 
     /// The points' stamps by name alone, newest first.

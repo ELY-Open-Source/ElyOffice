@@ -14,10 +14,22 @@ pub fn bound_keys(hold: Div, keep: impl Fn(Keystroke, &mut App) + 'static) -> Di
     let keep = Rc::new(keep);
     let stroke = |modifiers: fn(&App) -> Modifiers, key: &'static str| {
         let keep = Rc::clone(&keep);
-        move |cx: &mut App| keep(Keystroke { modifiers: modifiers(cx), key: key.into(), key_char: None }, cx)
+        move |cx: &mut App| {
+            keep(
+                Keystroke {
+                    modifiers: modifiers(cx),
+                    key: key.into(),
+                    key_char: None,
+                },
+                cx,
+            )
+        }
     };
     let paste = stroke(Modifiers::secondary_key, "v");
-    let (next, previous) = (stroke(|_| Modifiers::none(), "tab"), stroke(|_| Modifiers::shift(), "tab"));
+    let (next, previous) = (
+        stroke(|_| Modifiers::none(), "tab"),
+        stroke(|_| Modifiers::shift(), "tab"),
+    );
     // Nothing is selected yet: copy and cut have nothing.
     hold.key_context(CONTEXT)
         .on_action(|_: &Copy, _, _| log::info!("lok: copy while the document loads copies nothing"))
@@ -41,12 +53,17 @@ impl LokView {
                 continue;
             }
             // The view's own bindings, as its actions run them.
-            let (bound, _) = cx.key_bindings().borrow().bindings_for_input(std::slice::from_ref(&key), &context);
+            let (bound, _) = cx
+                .key_bindings()
+                .borrow()
+                .bindings_for_input(std::slice::from_ref(&key), &context);
             let action = bound.first().map(|binding| binding.action().boxed_clone());
             match action.as_ref().map(|action| action.as_any()) {
                 Some(any) if any.is::<Paste>() => self.on_paste(&Paste, window, cx),
                 Some(any) if any.is::<NextField>() => self.on_next_field(&NextField, window, cx),
-                Some(any) if any.is::<PreviousField>() => self.on_previous_field(&PreviousField, window, cx),
+                Some(any) if any.is::<PreviousField>() => {
+                    self.on_previous_field(&PreviousField, window, cx)
+                }
                 _ => {
                     if !self.walk(&key, cx) && !self.turn_key(&key) {
                         self.key_down(&key);

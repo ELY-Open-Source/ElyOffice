@@ -187,7 +187,9 @@ mod tests {
         assert!(made.expect("mkfifo runs").success(), "a pipe");
         let reading = path.clone();
         // A pipe's open waits for its writer.
-        (path, move || std::fs::File::open(reading).expect("the reader opens"))
+        (path, move || {
+            std::fs::File::open(reading).expect("the reader opens")
+        })
     }
 
     // Windows writes cannot open a pipe: Unix holds the disk.
@@ -197,7 +199,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temp dir");
         let (path, reader) = held_pipe(dir.path());
         let text = "x".repeat(1 << 20);
-        let doc = Arc::new(Mutex::new(Text::new(Source::decode(Vec::new()).expect("reads"))));
+        let doc = Arc::new(Mutex::new(Text::new(
+            Source::decode(Vec::new()).expect("reads"),
+        )));
         doc.lock().expect("the text lock").current = text.clone();
         let writing = {
             let doc = Arc::clone(&doc);

@@ -43,14 +43,25 @@ fn written_bytes_stay_in_their_folder() {
     let root = tempfile::tempdir().expect("a temp dir");
     let dir = root.path().join("in");
     let outside = root.path().join("escaped.pdf").display().to_string();
-    let names = ["../escaped.pdf", "a/../../escaped.pdf", "sub/escaped.pdf", "..", ".", ""];
+    let names = [
+        "../escaped.pdf",
+        "a/../../escaped.pdf",
+        "sub/escaped.pdf",
+        "..",
+        ".",
+        "",
+    ];
     for name in names.into_iter().chain([outside.as_str()]) {
         let refused = write_attachment(name, b"x", &dir).expect_err(name);
         assert_eq!(refused.kind(), io::ErrorKind::InvalidInput, "{name}");
     }
     assert!(!root.path().join("escaped.pdf").exists());
     let kept: Vec<_> = std::fs::read_dir(root.path()).expect("the root").collect();
-    assert_eq!(kept.len(), usize::from(dir.exists()), "only the folder itself");
+    assert_eq!(
+        kept.len(),
+        usize::from(dir.exists()),
+        "only the folder itself"
+    );
 }
 
 #[cfg(windows)]

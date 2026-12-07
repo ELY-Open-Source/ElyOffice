@@ -14,7 +14,11 @@ const TEXT: &str = ".uno:FontDialog";
 
 /// Which of `commands` the kernel runs now (patch 0045).
 pub(super) fn runs(doc: &Document, commands: &[&str]) -> io::Result<crate::menu::Runs> {
-    let asked = doc.command_values(&format!("{}?commands={}", crate::menu::STATES, commands.join(",")))?;
+    let asked = doc.command_values(&format!(
+        "{}?commands={}",
+        crate::menu::STATES,
+        commands.join(",")
+    ))?;
     crate::menu::read_runs(&asked, commands)
 }
 
@@ -34,11 +38,19 @@ fn editing(doc: &Document) -> io::Result<bool> {
 pub(super) fn history(doc: &Document, command: &Command, args: Option<&str>) -> io::Result<()> {
     let refuse = |why: String| Err(io::Error::other(format!("{}: {why}", command.id)));
     if !runs(doc, &[command.uno])?.allows(command.uno) {
-        return Err(io::Error::other(format!("{}{}: the kernel has no step", ipc::NOTHING, command.id)));
+        return Err(io::Error::other(format!(
+            "{}{}: the kernel has no step",
+            ipc::NOTHING,
+            command.id
+        )));
     }
     // A text edit keeps its own history, not the document's.
     if editing(doc)? {
-        let other = if command.uno == ".uno:Undo" { ".uno:Redo" } else { ".uno:Undo" };
+        let other = if command.uno == ".uno:Undo" {
+            ".uno:Redo"
+        } else {
+            ".uno:Undo"
+        };
         doc.post_uno(command.uno, args)?;
         // The edit's step moved to the other stack.
         if !runs(doc, &[other])?.allows(other) {

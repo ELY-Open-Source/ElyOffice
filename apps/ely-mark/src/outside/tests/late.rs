@@ -22,11 +22,19 @@ fn began(desk: &Entity<Desk>, id: u64, cx: &mut VisualTestContext) -> Began {
 }
 
 fn at(desk: &Entity<Desk>, id: u64, cx: &mut VisualTestContext) -> Option<PathBuf> {
-    desk.read_with(cx, |desk, _| desk.tab(id).expect("open").session.path().map(PathBuf::from))
+    desk.read_with(cx, |desk, _| {
+        desk.tab(id)
+            .expect("open")
+            .session
+            .path()
+            .map(PathBuf::from)
+    })
 }
 
 fn deleted(desk: &Entity<Desk>, id: u64, cx: &mut VisualTestContext) -> bool {
-    desk.read_with(cx, |desk, _| matches!(desk.tab(id).expect("open").extra.outside, Outside::Deleted))
+    desk.read_with(cx, |desk, _| {
+        matches!(desk.tab(id).expect("open").extra.outside, Outside::Deleted)
+    })
 }
 
 /// Whether `folder` matches names regardless of case.
@@ -52,7 +60,12 @@ fn beside(desk: &Entity<Desk>, path: &Path, cx: &mut VisualTestContext) -> (u64,
 }
 
 /// A's file moves onto B's; what a check saw before.
-fn lost(desk: &Entity<Desk>, a: u64, path: &Path, cx: &mut VisualTestContext) -> (Began, Fingerprint) {
+fn lost(
+    desk: &Entity<Desk>,
+    a: u64,
+    path: &Path,
+    cx: &mut VisualTestContext,
+) -> (Began, Fingerprint) {
     let (_, other) = beside(desk, path, cx);
     let (began, before) = (began(desk, a, cx), Fingerprint::of(path).expect("seen"));
     std::fs::rename(path, &other).expect("moved over b");
@@ -72,11 +85,19 @@ fn a_search_begun_before_a_replacement_lapses(cx: &mut TestAppContext) {
     std::fs::write(&path, "new, longer\n").expect("a replacement");
     desk.update(cx, |desk, cx| desk.look(id, cx));
     cx.run_until_parked();
-    assert_eq!(shown(&desk, cx), "new, longer\n", "the replacement was not taken");
+    assert_eq!(
+        shown(&desk, cx),
+        "new, longer\n",
+        "the replacement was not taken"
+    );
     std::fs::remove_file(&path).expect("the replacement goes");
     cx.executor().advance_clock(GAP * 2);
     cx.run_until_parked();
-    assert_eq!(at(&desk, id, cx), Some(path.clone()), "the old search moved the tab");
+    assert_eq!(
+        at(&desk, id, cx),
+        Some(path.clone()),
+        "the old search moved the tab"
+    );
     assert_eq!(shown(&desk, cx), "new, longer\n");
     look(&desk, id, cx);
     assert!(deleted(&desk, id, cx), "the replacement's loss went unsaid");
@@ -86,7 +107,9 @@ fn a_search_begun_before_a_replacement_lapses(cx: &mut TestAppContext) {
 fn an_old_look_leaves_a_refused_rename_deleted(cx: &mut TestAppContext) {
     let (desk, cx, a, path, _dirs) = opened("one\n", cx);
     let (began, before) = lost(&desk, a, &path, cx);
-    desk.update(cx, |desk, cx| desk.compared(a, path.clone(), began, Ok(before), cx));
+    desk.update(cx, |desk, cx| {
+        desk.compared(a, path.clone(), began, Ok(before), cx)
+    });
     settle(cx);
     assert!(deleted(&desk, a, cx), "an old look cleared the loss");
 }
@@ -96,7 +119,10 @@ fn an_old_read_leaves_a_refused_rename_deleted(cx: &mut TestAppContext) {
     let (desk, cx, a, path, _dirs) = opened("one\n", cx);
     let ((_, stamp), before) = lost(&desk, a, &path, cx);
     std::fs::write(&path, "back\n").expect("a new a.md");
-    let read = (before, crate::text::Source::decode(b"one\n".to_vec()).expect("decodes"));
+    let read = (
+        before,
+        crate::text::Source::decode(b"one\n".to_vec()).expect("decodes"),
+    );
     desk.update(cx, |desk, cx| {
         let reads = desk.tab(a).expect("open").extra.reads;
         desk.disk_read(a, path.clone(), (reads, stamp), Ok(read), cx);
@@ -111,7 +137,9 @@ fn an_old_search_leaves_a_refused_rename_deleted(cx: &mut TestAppContext) {
     let (desk, cx, a, path, _dirs) = opened("one\n", cx);
     let (began, _) = lost(&desk, a, &path, cx);
     std::fs::write(&path, "back\n").expect("a new a.md");
-    desk.update(cx, |desk, cx| desk.still_missing(a, path.clone(), began, Ok(Gone::Back), cx));
+    desk.update(cx, |desk, cx| {
+        desk.still_missing(a, path.clone(), began, Ok(Gone::Back), cx)
+    });
     settle(cx);
     assert!(deleted(&desk, a, cx), "an old search cleared the loss");
     assert_eq!(shown(&desk, cx), "one\n", "an unrelated file was taken");
@@ -130,10 +158,16 @@ fn a_search_across_a_write_looks_again(cx: &mut TestAppContext) {
     settle(cx);
     assert!(path.exists(), "Keep Mine wrote nothing");
     let found = Ok(Gone::Renamed(old, key));
-    desk.update(cx, |desk, cx| desk.still_missing(id, path.clone(), began, found, cx));
+    desk.update(cx, |desk, cx| {
+        desk.still_missing(id, path.clone(), began, found, cx)
+    });
     settle(cx);
     let real = at(&desk, id, cx).map(|at| dunce::canonicalize(at).expect("real"));
-    assert_eq!(real, Some(dunce::canonicalize(&path).expect("real")), "an old search moved the tab off its write");
+    assert_eq!(
+        real,
+        Some(dunce::canonicalize(&path).expect("real")),
+        "an old search moved the tab off its write"
+    );
 }
 
 #[gpui::test]
@@ -148,7 +182,11 @@ fn a_look_that_changes_nothing_keeps_a_newer_one(cx: &mut TestAppContext) {
         desk.compared(id, path.clone(), began, Ok(after), cx);
     });
     settle(cx);
-    assert_eq!(shown(&desk, cx), "two, longer\n", "the newer look was dropped");
+    assert_eq!(
+        shown(&desk, cx),
+        "two, longer\n",
+        "the newer look was dropped"
+    );
 }
 
 #[gpui::test]
@@ -161,7 +199,9 @@ fn a_save_as_onto_a_case_variant_mid_replace_is_refused(cx: &mut TestAppContext)
     std::fs::remove_file(&other).expect("the gap");
     let variant = path.with_file_name("B.md");
     let to = variant.clone();
-    desk.update_in(cx, |desk, window, cx| desk.write_as(a, to, None, window, cx));
+    desk.update_in(cx, |desk, window, cx| {
+        desk.write_as(a, to, None, window, cx)
+    });
     settle(cx);
     match folds {
         true => {
@@ -182,8 +222,13 @@ fn a_rename_onto_a_case_variant_of_a_save_as_is_not_followed(cx: &mut TestAppCon
     let (target, renamed) = (path.with_file_name("C.md"), path.with_file_name("c.md"));
     edit(&desk, "mine\n", cx);
     let to = target.clone();
-    desk.update_in(cx, |desk, window, cx| desk.write_as(a, to, None, window, cx));
-    assert!(until_saving(&desk, a, cx), "the write runs apart from the window");
+    desk.update_in(cx, |desk, window, cx| {
+        desk.write_as(a, to, None, window, cx)
+    });
+    assert!(
+        until_saving(&desk, a, cx),
+        "the write runs apart from the window"
+    );
     // B moves onto A's target, spelled otherwise.
     std::fs::rename(&other, &renamed).expect("moved over c");
     let key = Sessions::key(&renamed).expect("the key");
@@ -191,7 +236,9 @@ fn a_rename_onto_a_case_variant_of_a_save_as_is_not_followed(cx: &mut TestAppCon
     settle(cx);
     let (at_a, at_b) = (at(&desk, a, cx), at(&desk, b, cx));
     assert_ne!(at_a, at_b, "two tabs on one file");
-    let target = dunce::canonicalize(path.parent().expect("a folder")).expect("real").join("C.md");
+    let target = dunce::canonicalize(path.parent().expect("a folder"))
+        .expect("real")
+        .join("C.md");
     let saved = at_a.is_some_and(|at| ely_files::same_name(&at, &target).expect("compares"));
     assert!(saved, "the Save As lost its target");
 }

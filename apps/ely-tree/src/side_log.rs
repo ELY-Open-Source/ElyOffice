@@ -159,7 +159,9 @@ pub fn history(tree: &Entity<Tree>, show_graph: bool, cx: &mut Context<Changes>)
         _ => {
             let (pick, more) = (tree.downgrade(), tree.downgrade());
             CommitList::new(("tree-log", id), hist.rows.clone())
-                .when(show_graph && hist.query.is_none(), |list| list.graph(hist.graph.clone()))
+                .when(show_graph && hist.query.is_none(), |list| {
+                    list.graph(hist.graph.clone())
+                })
                 .when_some(hist.pick.commit.clone(), |list, picked| {
                     list.selected(picked)
                 })

@@ -34,8 +34,15 @@ fn a_broken_mail_link_opens_nothing() {
     seeded(dir.path(), format!("{NOTE}\r\nx").as_bytes(), &[]);
     let mut cx = TestAppContext::single();
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
-    for link in ["mailto:a@b.c?subject=%zz", "mailto:a@b.c?subject=%3D%3FUTF-8%3FQ%3Fa%3D0D%3D0Ab%3F%3D"] {
-        cx.update(|_, app| mail.update(app, |mail, cx| mail.take_files(vec![PathBuf::from(link)], cx)));
+    for link in [
+        "mailto:a@b.c?subject=%zz",
+        "mailto:a@b.c?subject=%3D%3FUTF-8%3FQ%3Fa%3D0D%3D0Ab%3F%3D",
+    ] {
+        cx.update(|_, app| {
+            mail.update(app, |mail, cx| {
+                mail.take_files(vec![PathBuf::from(link)], cx)
+            })
+        });
         cx.run_until_parked();
         assert!(composing(cx).is_empty(), "{link}");
     }
@@ -49,7 +56,11 @@ fn quoted_international_and_encoded_parts_reach_the_envelope() {
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     let link = "mailto:%22last%2Cfirst%22@example.org?cc=user@%E7%B4%8D%E8%B1%86.example.org\
         &subject=%3D%3Futf-8%3FQ%3Fcaf%3DC3%3DA9%3F%3D";
-    cx.update(|_, app| mail.update(app, |mail, cx| mail.take_files(vec![PathBuf::from(link)], cx)));
+    cx.update(|_, app| {
+        mail.update(app, |mail, cx| {
+            mail.take_files(vec![PathBuf::from(link)], cx)
+        })
+    });
     let compose = opened(cx);
     let built = cx.update(|_, app| {
         let compose = compose.read(app).unwrap();
@@ -63,5 +74,8 @@ fn quoted_international_and_encoded_parts_reach_the_envelope() {
         };
         prepare(&compose.outgoing(&written, app).unwrap()).unwrap()
     });
-    assert_eq!(built.envelope, ["\"last,first\"@example.org", "user@xn--99zt52a.example.org"]);
+    assert_eq!(
+        built.envelope,
+        ["\"last,first\"@example.org", "user@xn--99zt52a.example.org"]
+    );
 }

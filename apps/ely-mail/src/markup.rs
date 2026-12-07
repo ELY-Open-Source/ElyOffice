@@ -128,7 +128,9 @@ impl<'a> Writer<'a> {
             }
             Node::Code(code) => {
                 match &code.lang {
-                    Some(lang) => self.push(&format!("<pre><code class=\"language-{}\">", escape(lang))),
+                    Some(lang) => {
+                        self.push(&format!("<pre><code class=\"language-{}\">", escape(lang)))
+                    }
                     None => self.push("<pre><code>"),
                 }
                 self.push(&escape(&code.value));
@@ -258,7 +260,11 @@ impl<'a> Writer<'a> {
 
     fn picture(&mut self, url: &str, alt: &str) {
         match link(url) {
-            Some(url) => self.push(&format!("<img src=\"{}\" alt=\"{}\">", escape(&url), escape(alt))),
+            Some(url) => self.push(&format!(
+                "<img src=\"{}\" alt=\"{}\">",
+                escape(&url),
+                escape(alt)
+            )),
             None => self.push(&escape(alt)),
         }
     }

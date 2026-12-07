@@ -27,7 +27,12 @@ impl Engine for Dummy {
         unreachable!("no load in dummy tests")
     }
 
-    fn open(_: &Arc<Mutex<()>>, _: (), _: &mut Window, _: &mut App) -> io::Result<((), Entity<()>)> {
+    fn open(
+        _: &Arc<Mutex<()>>,
+        _: (),
+        _: &mut Window,
+        _: &mut App,
+    ) -> io::Result<((), Entity<()>)> {
         unreachable!("no open in dummy tests")
     }
 
@@ -92,7 +97,12 @@ struct Stub {
 impl Host for Stub {
     type Extra = ();
     type Engine = Dummy;
-    const KIND: Kind = Kind { app: ely_platform::AppId::Doc, kept: &["docx"], save_as: &["docx"], macros: None };
+    const KIND: Kind = Kind {
+        app: ely_platform::AppId::Doc,
+        kept: &["docx"],
+        save_as: &["docx"],
+        macros: None,
+    };
 
     fn core(&self) -> &Core<Self> {
         &self.core
@@ -132,7 +142,12 @@ impl Render for Stub {
             .flex()
             .flex_col()
             .child(self.home_button(cx))
-            .child(div().flex_1().min_h_0().child(self.start_body("stub-empty", IconName::FileText, actions, cx)))
+            .child(div().flex_1().min_h_0().child(self.start_body(
+                "stub-empty",
+                IconName::FileText,
+                actions,
+                cx,
+            )))
     }
 }
 
@@ -179,17 +194,23 @@ fn recent_list_records_shares_forgets_and_clears(cx: &mut TestAppContext) {
     });
     let real_a = dunce::canonicalize(&a).expect("real a");
     let real_b = dunce::canonicalize(&b).expect("real b");
-    settle(cx, |app| second.read(app).recent_files() == vec![real_b.clone(), real_a.clone()]);
+    settle(cx, |app| {
+        second.read(app).recent_files() == vec![real_b.clone(), real_a.clone()]
+    });
 
     second.update(cx, |stub, cx| stub.forget_recent(&real_b, |_, _, _| {}, cx));
-    settle(cx, |app| first.read(app).recent_files() == vec![real_a.clone()]);
+    settle(cx, |app| {
+        first.read(app).recent_files() == vec![real_a.clone()]
+    });
 
     let missing = io::Error::new(io::ErrorKind::NotFound, "gone");
     first.update(cx, |stub, cx| stub.failed_path(&real_a, &missing, cx));
     settle(cx, |app| first.read(app).recent_files().is_empty());
 
     first.update(cx, |stub, cx| stub.remember_recent(&a, cx));
-    settle(cx, |app| first.read(app).recent_files() == vec![real_a.clone()]);
+    settle(cx, |app| {
+        first.read(app).recent_files() == vec![real_a.clone()]
+    });
     first.update(cx, |stub, cx| {
         stub.clear_recent(cx);
         stub.remember_recent(&b, cx);
@@ -199,7 +220,10 @@ fn recent_list_records_shares_forgets_and_clears(cx: &mut TestAppContext) {
     assert_eq!(cx.quit_requests(), 0, "the quit waits for the writes");
     cx.executor().run_until_parked();
     assert_eq!(cx.quit_requests(), 1, "then it quits");
-    assert_eq!(ely_files::recent::recent(&recent_file).expect("reads"), vec![real_b]);
+    assert_eq!(
+        ely_files::recent::recent(&recent_file).expect("reads"),
+        vec![real_b]
+    );
 }
 
 #[gpui::test]
@@ -231,18 +255,32 @@ fn start_panel_creates_and_clears_from_clicks(cx: &mut TestAppContext) {
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
 
-    assert!(vcx.debug_bounds("office-start-panel").is_some(), "start panel draws");
-    assert!(vcx.debug_bounds("office-recent-list").is_some(), "recent list draws");
+    assert!(
+        vcx.debug_bounds("office-start-panel").is_some(),
+        "start panel draws"
+    );
+    assert!(
+        vcx.debug_bounds("office-recent-list").is_some(),
+        "recent list draws"
+    );
     let blank = vcx.debug_bounds("stub-new-blank").expect("blank card");
     assert_eq!(blank.size.width, gpui::px(164.0), "cards keep their width");
     let name = vcx.debug_bounds("stub-new-blank-label").expect("its name");
-    assert!(name.size.height > gpui::px(30.0), "a long name wraps onto lines: {name:?}");
-    assert!(name.right() <= blank.right(), "and stays inside the card: {name:?} {blank:?}");
+    assert!(
+        name.size.height > gpui::px(30.0),
+        "a long name wraps onto lines: {name:?}"
+    );
+    assert!(
+        name.right() <= blank.right(),
+        "and stays inside the card: {name:?} {blank:?}"
+    );
     vcx.simulate_click(blank.center(), gpui::Modifiers::none());
     vcx.run_until_parked();
     assert_eq!(stub.read_with(&vcx, |stub, _| stub.created), 1);
 
-    let clear = vcx.debug_bounds("office-clear-recent").expect("clear button");
+    let clear = vcx
+        .debug_bounds("office-clear-recent")
+        .expect("clear button");
     vcx.simulate_click(clear.center(), gpui::Modifiers::none());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while std::time::Instant::now() < deadline {
@@ -255,8 +293,14 @@ fn start_panel_creates_and_clears_from_clicks(cx: &mut TestAppContext) {
     assert!(stub.read_with(&vcx, |stub, _| stub.recent_files().is_empty()));
     vcx.update(|window, _| window.refresh());
     vcx.run_until_parked();
-    assert!(vcx.debug_bounds("office-recent-list").is_none(), "the list goes");
-    assert!(vcx.debug_bounds("office-start-open").is_some(), "the empty state offers Open");
+    assert!(
+        vcx.debug_bounds("office-recent-list").is_none(),
+        "the list goes"
+    );
+    assert!(
+        vcx.debug_bounds("office-start-open").is_some(),
+        "the empty state offers Open"
+    );
 }
 
 #[cfg(unix)]
@@ -270,11 +314,19 @@ fn a_linked_text_keeps_the_name_it_was_opened_by(cx: &mut TestAppContext) {
     std::fs::write(dir.path().join("rows.dat"), b"a,b").expect("writes");
     let link = dir.path().join("rows.csv");
     std::os::unix::fs::symlink(dir.path().join("rows.dat"), &link).expect("links");
-    let stub = cx.new(|cx| Stub { core: Core::new(Arc::new(Mutex::new(())), None, dir.path().to_path_buf(), cx), created: 0, opened: Vec::new() });
+    let stub = cx.new(|cx| Stub {
+        core: Core::new(Arc::new(Mutex::new(())), None, dir.path().to_path_buf(), cx),
+        created: 0,
+        opened: Vec::new(),
+    });
     stub.update(cx, |stub, cx| {
         stub.start_recent_at(dir.path().join("recent.json"), cx);
         stub.remember_recent(&link, cx);
     });
-    let named = dunce::canonicalize(dir.path()).expect("the folder").join("rows.csv");
-    settle(cx, |app| stub.read(app).recent_files() == vec![named.clone()]);
+    let named = dunce::canonicalize(dir.path())
+        .expect("the folder")
+        .join("rows.csv");
+    settle(cx, |app| {
+        stub.read(app).recent_files() == vec![named.clone()]
+    });
 }

@@ -204,7 +204,13 @@ impl Store {
                     *id
                 }
                 None => {
-                    values.extend::<[&dyn ToSql; 5]>([&mailbox.0, &uidvalidity, &uid, &uidl, &ident]);
+                    values.extend::<[&dyn ToSql; 5]>([
+                        &mailbox.0,
+                        &uidvalidity,
+                        &uid,
+                        &uidl,
+                        &ident,
+                    ]);
                     tx.execute(
                         "INSERT INTO messages (message_id, in_reply_to, refs, subject, sender,
                          recipients, copies, date, attachments, content, missing, head, mailbox,

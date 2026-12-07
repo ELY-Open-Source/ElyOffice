@@ -122,14 +122,18 @@ pub(super) fn paste_copied(worker: &mut Worker, doc: &Doc, id: &str) -> io::Resu
         _ => None,
     };
     if shown.is_none() || shown != worker.copy_mark(doc)? {
-        return Err(io::Error::other(format!("{}{id}: the clipboard is not the copy the kernel holds", crate::ipc::NOT_COPIED)));
+        return Err(io::Error::other(format!(
+            "{}{id}: the clipboard is not the copy the kernel holds",
+            crate::ipc::NOT_COPIED
+        )));
     }
     worker.run(doc, id, &[])
 }
 
 /// Pastes the system clipboard.
 pub(super) fn paste(worker: &mut Worker, doc: &Doc) -> io::Result<()> {
-    let Some(clip) = clipboard::read().map_err(|error| io::Error::other(format!("{error:#}")))? else {
+    let Some(clip) = clipboard::read().map_err(|error| io::Error::other(format!("{error:#}")))?
+    else {
         return Ok(());
     };
     let (mime, data) = flavor_of(clip);

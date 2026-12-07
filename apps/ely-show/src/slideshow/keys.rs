@@ -9,7 +9,17 @@ use gpui::{
 use super::Show;
 use crate::deck::Deck;
 
-actions!(show, [StartShow, StartShowHere, StartConsole, CheckShow, LiveScoreboard, SlideTimer]);
+actions!(
+    show,
+    [
+        StartShow,
+        StartShowHere,
+        StartConsole,
+        CheckShow,
+        LiveScoreboard,
+        SlideTimer
+    ]
+);
 
 /// Slide numbers past this many digits are not typed.
 const DIGITS: usize = 6;
@@ -71,7 +81,9 @@ impl Show {
             "left" | "up" | "pageup" | "backspace" | "p" => self.previous(cx),
             "home" => self.jump(1, cx),
             "end" => {
-                let last = (0..self.slides.len()).rev().find(|at| !self.slides[*at].hidden);
+                let last = (0..self.slides.len())
+                    .rev()
+                    .find(|at| !self.slides[*at].hidden);
                 self.jump(last.map_or(0, |at| at + 1), cx);
             }
             "b" | "." => self.toggle_black(cx),

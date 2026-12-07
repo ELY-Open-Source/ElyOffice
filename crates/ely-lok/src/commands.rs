@@ -77,7 +77,14 @@ pub struct Command {
 
 /// Arguments that count things as a read saw them.
 const NUMBERED: &[&str] = &[
-    "Index", "nTabNumber", "TabNo", "Part", "StartColumn", "StartRow", "EndColumn", "EndRow",
+    "Index",
+    "nTabNumber",
+    "TabNo",
+    "Part",
+    "StartColumn",
+    "StartRow",
+    "EndColumn",
+    "EndRow",
 ];
 
 /// Commands whose numbers count on the shown page.
@@ -108,7 +115,10 @@ impl Command {
     #[cfg(feature = "view")]
     pub(crate) fn owned(&self, values: &[&str]) -> io::Result<(&'static str, Vec<String>)> {
         self.args_json(values)?;
-        Ok((self.id, values.iter().map(|value| value.to_string()).collect()))
+        Ok((
+            self.id,
+            values.iter().map(|value| value.to_string()).collect(),
+        ))
     }
 }
 
@@ -292,12 +302,17 @@ impl Command {
             if let Arg::Line(name, solid) = arg {
                 json.insert((*name).to_string(), line_json(*solid));
             } else if let Arg::Fixed(name, kind, value) = arg {
-                json.insert((*name).to_string(), serde_json::json!({ "type": kind, "value": value }));
+                json.insert(
+                    (*name).to_string(),
+                    serde_json::json!({ "type": kind, "value": value }),
+                );
             }
         }
         for (arg, value) in taking.into_iter().zip(values) {
             let (name, kind) = match arg {
-                Arg::Text(name) | Arg::Read(name) | Arg::Font(name) | Arg::Loose(name) => (name, "string"),
+                Arg::Text(name) | Arg::Read(name) | Arg::Font(name) | Arg::Loose(name) => {
+                    (name, "string")
+                }
                 Arg::Points(name) => (name, "float"),
                 Arg::Int(name, kind, _, _) => (name, *kind),
                 Arg::Bool(name) => (name, "boolean"),
@@ -387,15 +402,41 @@ mod tests {
     fn only_a_real_number_needs_the_read_state() {
         let add = find("paragraph.tab").expect("the tab stop row");
         assert!(!add.addressed(&["1134"]), "a new stop names nothing");
-        assert!(find("paragraph.untab").expect("the row").addressed(&["0", "-1270"]), "removing stop 0 does");
+        assert!(
+            find("paragraph.untab")
+                .expect("the row")
+                .addressed(&["0", "-1270"]),
+            "removing stop 0 does"
+        );
         assert!(find("sheet.delete").expect("the row").addressed(&["1"]));
         assert!(!find("cell.enter").expect("the row").addressed(&["1"]));
-        assert!(find("macro.apply").expect("the row").addressed(&["{}"]), "a batch holds as read");
-        assert!(find("notes.set").expect("the row").addressed(&["text", "1"]), "a slide by number");
+        assert!(
+            find("macro.apply").expect("the row").addressed(&["{}"]),
+            "a batch holds as read"
+        );
+        assert!(
+            find("notes.set")
+                .expect("the row")
+                .addressed(&["text", "1"]),
+            "a slide by number"
+        );
         // Clicks renumber no row or column: never stale.
-        assert!(!find("select.row").expect("the row").addressed(&["3", "0"]), "a header row");
-        assert!(!find("columns.width").expect("the row").addressed(&["500", "2"]), "a column's width");
-        assert!(!find("rows.height_selected").expect("the row").addressed(&["500"]), "a size names nothing");
+        assert!(
+            !find("select.row").expect("the row").addressed(&["3", "0"]),
+            "a header row"
+        );
+        assert!(
+            !find("columns.width")
+                .expect("the row")
+                .addressed(&["500", "2"]),
+            "a column's width"
+        );
+        assert!(
+            !find("rows.height_selected")
+                .expect("the row")
+                .addressed(&["500"]),
+            "a size names nothing"
+        );
     }
 
     #[test]
@@ -467,12 +508,21 @@ mod tests {
         assert!(super::styles(styles, "3").is_err(), "no third family");
         assert!(super::styles("{}", "2").is_err(), "a missing family fails");
         assert!(super::fonts("not json").is_err());
-        assert!(super::fonts(r#"{"commandValues":{}}"#).is_err(), "an empty list fails");
+        assert!(
+            super::fonts(r#"{"commandValues":{}}"#).is_err(),
+            "an empty list fails"
+        );
         let both = r#"{"western":"Liberation Mono","asian":""}"#;
         let fonts = super::char_fonts(both).expect("fonts");
         assert_eq!(fonts, Some(["Liberation Mono".into(), String::new()]));
-        assert_eq!(super::char_fonts(r#"{"unread":true}"#).expect("unread"), None);
-        assert!(super::char_fonts(r#"{"western":"Arial"}"#).is_err(), "no Asian font");
+        assert_eq!(
+            super::char_fonts(r#"{"unread":true}"#).expect("unread"),
+            None
+        );
+        assert!(
+            super::char_fonts(r#"{"western":"Arial"}"#).is_err(),
+            "no Asian font"
+        );
     }
 
     fn styles_of(json: &str, family: &str) -> Vec<String> {

@@ -60,14 +60,18 @@ impl LokView {
         if let Some(page) = self.chosen_page() {
             return Some(page);
         }
-        let mid = self.print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0))).1;
+        let mid = self
+            .print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0)))
+            .1;
         page_index_at(&self.pages, mid)
     }
 
     /// The picked page, while nothing has moved since.
     fn chosen_page(&self) -> Option<usize> {
         let chosen = self.chosen?;
-        let kept = chosen.scroll == self.scroll && chosen.zoom == self.geom.zoom && chosen.moves == self.moves;
+        let kept = chosen.scroll == self.scroll
+            && chosen.zoom == self.geom.zoom
+            && chosen.moves == self.moves;
         (kept && chosen.page < self.pages.len()).then_some(chosen.page)
     }
 
@@ -80,7 +84,9 @@ impl LokView {
             let (_, y, _, h) = self.tile_rect(page);
             y < self.scroll.1 + self.geom.twips_of(self.viewport.1) && y + h > self.scroll.1
         });
-        let moved = chosen.scroll != self.scroll || chosen.zoom != self.geom.zoom || chosen.moves != self.moves;
+        let moved = chosen.scroll != self.scroll
+            || chosen.zoom != self.geom.zoom
+            || chosen.moves != self.moves;
         if moved || !shows {
             log::debug!("lok: page {} no longer picked", chosen.page + 1);
             self.chosen = None;
@@ -89,14 +95,22 @@ impl LokView {
 
     fn choose(&mut self, page: usize) {
         let (scroll, zoom, moves) = (self.scroll, self.geom.zoom, self.moves);
-        self.chosen = Some(Chosen { page, scroll, zoom, moves });
+        self.chosen = Some(Chosen {
+            page,
+            scroll,
+            zoom,
+            moves,
+        });
     }
 
     /// Where the view stands now, for Back.
     pub fn view_place(&self) -> ViewPlace {
         // The screen last drawn, not a scroll still to paint.
         let drawn = self.drawn().0;
-        ViewPlace { at: self.print_of(drawn), page: self.chosen_page().filter(|_| drawn == self.scroll) }
+        ViewPlace {
+            at: self.print_of(drawn),
+            page: self.chosen_page().filter(|_| drawn == self.scroll),
+        }
     }
 
     /// Puts the view back at `place`, as Back asks.
@@ -115,7 +129,10 @@ impl LokView {
 
     /// Zooms so the active page fits the viewport width.
     pub fn fit_width(&mut self, cx: &mut Context<Self>) {
-        let Some((index, page)) = self.active_page().and_then(|ix| Some((ix, *self.pages.get(ix)?))) else {
+        let Some((index, page)) = self
+            .active_page()
+            .and_then(|ix| Some((ix, *self.pages.get(ix)?)))
+        else {
             return;
         };
         if let Some(zoom) = fit_width_zoom(self.viewport.0, page.2) {
@@ -125,7 +142,10 @@ impl LokView {
 
     /// Zooms so the active page shows whole.
     pub fn fit_one_page(&mut self, cx: &mut Context<Self>) {
-        let Some((index, page)) = self.active_page().and_then(|ix| Some((ix, *self.pages.get(ix)?))) else {
+        let Some((index, page)) = self
+            .active_page()
+            .and_then(|ix| Some((ix, *self.pages.get(ix)?)))
+        else {
             return;
         };
         if let Some(zoom) = fit_page_zoom(self.viewport, (page.2, page.3)) {
@@ -149,7 +169,9 @@ impl LokView {
     /// Zooms to `zoom`, centring page `index`; `whole` centres downward too.
     fn fit_to(&mut self, zoom: f32, index: usize, whole: bool, cx: &mut Context<Self>) {
         let page = self.pages[index];
-        let mid = self.print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0))).1;
+        let mid = self
+            .print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0)))
+            .1;
         self.fit = false;
         if (zoom - self.geom.zoom).abs() > 0.0001 {
             self.carry_size(|view| view.geom.zoom = zoom);
@@ -157,7 +179,10 @@ impl LokView {
             self.failed.clear();
         }
         let (x, y, w, h) = self.tile_rect(page);
-        let (vw, vh) = (self.geom.twips_of(self.viewport.0), self.geom.twips_of(self.viewport.1));
+        let (vw, vh) = (
+            self.geom.twips_of(self.viewport.0),
+            self.geom.twips_of(self.viewport.1),
+        );
         self.scroll.0 = x + w / 2 - vw / 2;
         // Fitting the width keeps the view's middle on the page.
         self.scroll.1 = match (whole, (page.1..page.1 + page.3).contains(&mid)) {
@@ -178,46 +203,88 @@ impl LokView {
         let zoom = zoom.clamp(LEAST.min(self.geom.zoom), MOST);
         let sheet = self.doc.is_sheet();
         let (mut ax, mut ay) = match at {
-            Some(at) => (f32::from(at.x - self.origin.x), f32::from(at.y - self.origin.y)),
+            Some(at) => (
+                f32::from(at.x - self.origin.x),
+                f32::from(at.y - self.origin.y),
+            ),
             // A sheet keeps its top-left cell, a page its middle.
             None if sheet => (0.0, 0.0),
             None => (self.viewport.0 / 2.0, self.viewport.1 / 2.0),
         };
         // The offset now, not the last frame's: zooms may bunch.
         let spare = self.slack();
-        let (tx, ty) = (self.geom.twips_of(ax - spare.0), self.geom.twips_of(ay - spare.1));
+        let (tx, ty) = (
+            self.geom.twips_of(ax - spare.0),
+            self.geom.twips_of(ay - spare.1),
+        );
         // Over first panes, the second panes' start anchors.
         let ((fx, fy), (lx, ly)) = (self.frozen_tiles(), self.lead());
         let (pin_x, pin_y) = (tx < fx, ty < fy);
         // Anchored in print twips: tile twips change with the zoom.
-        let mut under = self.print_of((self.scroll.0 + tx.max(fx) - fx + lx, self.scroll.1 + ty.max(fy) - fy + ly));
+        let mut under = self.print_of((
+            self.scroll.0 + tx.max(fx) - fx + lx,
+            self.scroll.1 + ty.max(fy) - fy + ly,
+        ));
         // A pointed sheet keeps the pointed cell's corner still.
         if let (Some(cells), Some(_)) = (self.sheet.as_ref(), at) {
-            let corner = (cells.columns.start(cells.columns.at(under.0)), cells.rows.start(cells.rows.at(under.1)));
+            let corner = (
+                cells.columns.start(cells.columns.at(under.0)),
+                cells.rows.start(cells.rows.at(under.1)),
+            );
             let to = self.tile_of(corner);
             if !pin_x {
-                (ax, under.0) = (self.geom.px_of(to.0 - self.scroll.0 - lx + fx) + spare.0, corner.0);
+                (ax, under.0) = (
+                    self.geom.px_of(to.0 - self.scroll.0 - lx + fx) + spare.0,
+                    corner.0,
+                );
             }
             if !pin_y {
-                (ay, under.1) = (self.geom.px_of(to.1 - self.scroll.1 - ly + fy) + spare.1, corner.1);
+                (ay, under.1) = (
+                    self.geom.px_of(to.1 - self.scroll.1 - ly + fy) + spare.1,
+                    corner.1,
+                );
             }
         }
         // First panes keep their start or the pointed cell.
-        let first = self.split.map(|split| (self.print_of(split.first), self.print_of((split.first.0 + tx, split.first.1 + ty))));
+        let first = self.split.map(|split| {
+            (
+                self.print_of(split.first),
+                self.print_of((split.first.0 + tx, split.first.1 + ty)),
+            )
+        });
         self.fit = false;
         if (zoom - self.geom.zoom).abs() > 0.0001 {
             self.carry_size(|view| view.geom.zoom = zoom);
             self.retire_tiles();
             self.failed.clear();
         }
-        let (under, spare, (fx, fy), (lx, ly)) = (self.tile_of(under), self.slack(), self.frozen_tiles(), self.lead());
-        let x = if pin_x { fx } else { self.geom.twips_of(ax - spare.0) };
-        let y = if pin_y { fy } else { self.geom.twips_of(ay - spare.1) };
+        let (under, spare, (fx, fy), (lx, ly)) = (
+            self.tile_of(under),
+            self.slack(),
+            self.frozen_tiles(),
+            self.lead(),
+        );
+        let x = if pin_x {
+            fx
+        } else {
+            self.geom.twips_of(ax - spare.0)
+        };
+        let y = if pin_y {
+            fy
+        } else {
+            self.geom.twips_of(ay - spare.1)
+        };
         self.scroll = (under.0 - x + fx - lx, under.1 - y + fy - ly);
         let first = first.map(|(start, pointed)| {
             let ((sx, sy), (px, py)) = (self.tile_of(start), self.tile_of(pointed));
-            let at = (self.geom.twips_of(ax - spare.0), self.geom.twips_of(ay - spare.1));
-            (if pin_x { px - at.0 } else { sx }, if pin_y { py - at.1 } else { sy })
+            let at = (
+                self.geom.twips_of(ax - spare.0),
+                self.geom.twips_of(ay - spare.1),
+            );
+            (
+                if pin_x { px - at.0 } else { sx },
+                if pin_y { py - at.1 } else { sy },
+            )
         });
         if let (Some(split), Some(first)) = (self.split.as_mut(), first) {
             split.first = first;
@@ -227,13 +294,22 @@ impl LokView {
             self.scroll.0 = self.scroll.0.min(self.tile_of((page.0, page.1)).0);
         }
         self.clamp_scroll();
-        log::debug!("lok: zoom {:.0}%, view starts at {:?}", zoom * 100.0, self.print_of((lx + self.scroll.0, ly + self.scroll.1)));
+        log::debug!(
+            "lok: zoom {:.0}%, view starts at {:?}",
+            zoom * 100.0,
+            self.print_of((lx + self.scroll.0, ly + self.scroll.1))
+        );
         cx.emit(Zoomed);
         cx.notify();
     }
 
     /// Ctrl (macOS: Cmd) wheel zooms; else it turns or scrolls.
-    pub(super) fn on_wheel(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_wheel(
+        &mut self,
+        event: &ScrollEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.wheel_zoom(event, cx) && !self.turn_wheel(event) {
             self.on_scroll(event, window, cx);
         }
@@ -272,8 +348,15 @@ impl LokView {
 /// The next step in or out from `now`.
 fn next_step(now: f32, larger: bool) -> f32 {
     match larger {
-        true => ZOOM_STEPS.into_iter().find(|step| *step > now + 0.001).unwrap_or(MOST),
-        false => ZOOM_STEPS.into_iter().rev().find(|step| *step < now - 0.001).unwrap_or(LEAST.min(now)),
+        true => ZOOM_STEPS
+            .into_iter()
+            .find(|step| *step > now + 0.001)
+            .unwrap_or(MOST),
+        false => ZOOM_STEPS
+            .into_iter()
+            .rev()
+            .find(|step| *step < now - 0.001)
+            .unwrap_or(LEAST.min(now)),
     }
 }
 
@@ -311,7 +394,11 @@ mod tests {
 
     #[test]
     fn the_active_page_is_the_one_in_the_middle_of_the_view() {
-        let pages = [(0, 284, 11906, 16838), (0, 17406, 11906, 16838), (0, 34528, 11906, 16838)];
+        let pages = [
+            (0, 284, 11906, 16838),
+            (0, 17406, 11906, 16838),
+            (0, 34528, 11906, 16838),
+        ];
         assert_eq!(page_index_at(&[], 0), None);
         assert_eq!(page_index_at(&pages, 500), Some(0));
         assert_eq!(page_index_at(&pages, 18000), Some(1));
@@ -329,7 +416,13 @@ mod tests {
         assert!(width_zoom > page_zoom);
         assert!(width_zoom <= MOST);
         assert_eq!(fit_width_zoom(10000.0, 1000), Some(MOST));
-        assert!(fit_width_zoom(50.0, 50000).is_some_and(|zoom| zoom < LEAST), "a huge page still fits");
-        assert!(fit_page_zoom((50.0, 50.0), (50000, 50000)).is_some_and(|zoom| zoom < LEAST), "a huge page still fits");
+        assert!(
+            fit_width_zoom(50.0, 50000).is_some_and(|zoom| zoom < LEAST),
+            "a huge page still fits"
+        );
+        assert!(
+            fit_page_zoom((50.0, 50.0), (50000, 50000)).is_some_and(|zoom| zoom < LEAST),
+            "a huge page still fits"
+        );
     }
 }

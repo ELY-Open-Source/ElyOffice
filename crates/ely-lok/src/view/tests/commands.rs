@@ -69,7 +69,9 @@ fn a_kernel_dialog_reaches_apps_as_closed() {
     cx.update(|app| {
         let errors = errors.clone();
         app.subscribe(&view, move |_, closed: &crate::Closed, _| {
-            errors.borrow_mut().push((closed.title.clone(), closed.body.clone()))
+            errors
+                .borrow_mut()
+                .push((closed.title.clone(), closed.body.clone()))
         })
         .detach();
         view.update(app, |view, _| {
@@ -79,7 +81,11 @@ fn a_kernel_dialog_reaches_apps_as_closed() {
     let reported = settle(&cx, |_| !errors.borrow().is_empty());
     assert!(reported, "the blocked dialog reaches subscribers");
     let (title, body) = errors.borrow()[0].clone();
-    assert_eq!((title.as_str(), body.as_str()), ("Delete Contents", ""), "a dialog, not a message box");
+    assert_eq!(
+        (title.as_str(), body.as_str()),
+        ("Delete Contents", ""),
+        "a dialog, not a message box"
+    );
 }
 
 #[test]
@@ -98,7 +104,14 @@ fn a_dead_worker_reaches_apps_while_idle() {
         })
         .detach();
     });
-    shared.lock().expect("the worker lock").child.get().expect("the worker process").kill().expect("the worker ends");
+    shared
+        .lock()
+        .expect("the worker lock")
+        .child
+        .get()
+        .expect("the worker process")
+        .kill()
+        .expect("the worker ends");
     let reported = settle(&cx, |_| !errors.borrow().is_empty());
     assert!(reported, "the idle watch reports the dead engine");
     assert!(
@@ -179,13 +192,23 @@ fn crop_mode_reaches_the_view() {
     let url = crate::file_url(&path);
     cx.update(|app| view.update(app, |view, _| view.run("image.insert", &[&url])))
         .expect("the insert queues");
-    assert!(settle(&cx, |app| view.read(app).graphic.is_some()), "the image is selected");
-    assert!(!cx.update(|app| view.read(app).cropping), "not cropping yet");
+    assert!(
+        settle(&cx, |app| view.read(app).graphic.is_some()),
+        "the image is selected"
+    );
+    assert!(
+        !cx.update(|app| view.read(app).cropping),
+        "not cropping yet"
+    );
     // Lets the kernel settle the selection, as a person does.
     let settled = std::time::Instant::now() + std::time::Duration::from_millis(500);
     settle(&cx, |_| std::time::Instant::now() >= settled);
-    cx.update(|app| view.update(app, |view, _| view.run("image.crop", &[]))).expect("the crop queues");
-    assert!(settle(&cx, |app| view.read(app).cropping), "the view knows crop mode");
+    cx.update(|app| view.update(app, |view, _| view.run("image.crop", &[])))
+        .expect("the crop queues");
+    assert!(
+        settle(&cx, |app| view.read(app).cropping),
+        "the view knows crop mode"
+    );
 }
 
 #[test]
@@ -196,7 +219,8 @@ fn a_write_counts_only_if_it_says_it_wrote() {
     };
     let cx = TestAppContext::single();
     let (view, _) = cx.update(|app| live_view(app, &install));
-    let done = |cx: &TestAppContext| settle(cx, |app| view.read(app).applied() >= view.read(app).sent());
+    let done =
+        |cx: &TestAppContext| settle(cx, |app| view.read(app).applied() >= view.read(app).sent());
     cx.update(|app| {
         view.update(app, |view, _| {
             // The write says it wrote nothing.
@@ -204,8 +228,20 @@ fn a_write_counts_only_if_it_says_it_wrote() {
         })
     });
     assert!(done(&cx), "the write lands");
-    assert_eq!(cx.update(|app| view.read(app).edited()), 0, "it wrote nothing");
-    cx.update(|app| view.update(app, |view, _| view.write(|worker, doc| worker.run(doc, "format.bold", &[]).is_ok())));
+    assert_eq!(
+        cx.update(|app| view.read(app).edited()),
+        0,
+        "it wrote nothing"
+    );
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            view.write(|worker, doc| worker.run(doc, "format.bold", &[]).is_ok())
+        })
+    });
     assert!(done(&cx), "the write lands");
-    assert_eq!(cx.update(|app| view.read(app).edited()), 1, "a write that changes the text counts");
+    assert_eq!(
+        cx.update(|app| view.read(app).edited()),
+        1,
+        "a write that changes the text counts"
+    );
 }

@@ -15,7 +15,11 @@ use crate::endpoint::{self, Half};
 type Replies = mpsc::Sender<io::Result<(u8, u64, Vec<u8>)>>;
 
 /// The worker on `private`, idle on `idle`; with its mark.
-pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Option<&str>) -> io::Result<(Command, PathBuf, String)> {
+pub(super) fn build(
+    start: &(PathBuf, PathBuf, bool),
+    private: &str,
+    idle: Option<&str>,
+) -> io::Result<(Command, PathBuf, String)> {
     let (install, profile_dir, dev) = start;
     std::fs::create_dir_all(profile_dir).map_err(at(profile_dir))?;
     let bin = worker_bin()?;
@@ -42,7 +46,9 @@ pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Optio
     // Calc reports in document twips; unipoll lends LOK's loop.
     command.env("SAL_LOK_OPTIONS", "unipoll:sc_print_twips_msgs");
     // Only printer-metrics documents ask the spooler (0133).
-    command.env("SAL_DISABLE_PRINTERLIST", "1").env("SAL_DISABLE_DEFAULTPRINTER", "1");
+    command
+        .env("SAL_DISABLE_PRINTERLIST", "1")
+        .env("SAL_DISABLE_DEFAULTPRINTER", "1");
     // LOK spells no language off this list.
     command.env("LOK_ALLOWLIST_LANGUAGES", "en");
     if *dev {
@@ -63,7 +69,10 @@ pub(super) fn build(start: &(PathBuf, PathBuf, bool), private: &str, idle: Optio
     let temp = tmp.join(private);
     std::fs::create_dir(&temp).map_err(at(&temp))?;
     // Unix reads TMPDIR; Windows reads TMP, then TEMP.
-    command.env("TMPDIR", &temp).env("TMP", &temp).env("TEMP", &temp);
+    command
+        .env("TMPDIR", &temp)
+        .env("TMP", &temp)
+        .env("TEMP", &temp);
     Ok((command, bin, mark))
 }
 
@@ -82,21 +91,35 @@ pub(super) fn reach_then(
             serve(read, write, &feed, &sender, &wired)
         }
         Err(error) => {
-            log::error!("lok: worker {pid} did not connect: {}", crate::logged(&error));
+            log::error!(
+                "lok: worker {pid} did not connect: {}",
+                crate::logged(&error)
+            );
             refuse(error, &feed, &sender, &wired);
         }
     }
 }
 
 /// Hands the request side over, then reads replies.
-pub(super) fn serve(read: Half, write: Half, feed: &Feed, sender: &Replies, wired: &mpsc::Sender<io::Result<Half>>) {
+pub(super) fn serve(
+    read: Half,
+    write: Half,
+    feed: &Feed,
+    sender: &Replies,
+    wired: &mpsc::Sender<io::Result<Half>>,
+) {
     if wired.send(Ok(write)).is_ok() {
         frames::read_frames(BufReader::new(read), feed, sender);
     }
 }
 
 /// A start that failed reaches requests and the feed.
-pub(super) fn refuse(error: io::Error, feed: &Feed, sender: &Replies, wired: &mpsc::Sender<io::Result<Half>>) {
+pub(super) fn refuse(
+    error: io::Error,
+    feed: &Feed,
+    sender: &Replies,
+    wired: &mpsc::Sender<io::Result<Half>>,
+) {
     let _ = wired.send(Err(io::Error::new(error.kind(), error.to_string())));
     feed.died();
     let _ = sender.send(Err(error));

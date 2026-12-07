@@ -74,30 +74,69 @@ pub fn menus(cx: &App) -> [Menu; 2] {
 
 impl Viewer {
     /// Makes `change` if tab `tab` is still at `version`.
-    pub fn change_note(&mut self, (tab, version, pick): (u64, u64, Pick), change: Change, cx: &mut Context<Self>) {
+    pub fn change_note(
+        &mut self,
+        (tab, version, pick): (u64, u64, Pick),
+        change: Change,
+        cx: &mut Context<Self>,
+    ) {
         let Some(view) = self.tab(tab).map(|tab| tab.view.clone()) else {
             let text = Self::text(cx, "pdf.object.changed", &[]);
             return self.toast(text, Severity::Warning, cx);
         };
         self.on_same(&view, version, cx, move |view, cx| {
-            let note = |page, shape, contents| NewAnnot { page, shape, rgb: None, contents, author: String::new() };
+            let note = |page, shape, contents| NewAnnot {
+                page,
+                shape,
+                rgb: None,
+                contents,
+                author: String::new(),
+            };
             match (pick, change) {
-                (Pick::NewNote { page, at }, Change::Note(text)) => view.annotate("pdf.doing.add_note", vec![note(page, Shape::Note(at), text)], cx),
+                (Pick::NewNote { page, at }, Change::Note(text)) => view.annotate(
+                    "pdf.doing.add_note",
+                    vec![note(page, Shape::Note(at), text)],
+                    cx,
+                ),
                 (Pick::NewStamp { page, at }, Change::Stamp(icon)) => {
                     let rect = around(at, STAMP, view.sizes[page]);
-                    view.annotate("pdf.doing.add_stamp", vec![note(page, Shape::Stamp(rect, icon), String::new())], cx)
+                    view.annotate(
+                        "pdf.doing.add_stamp",
+                        vec![note(page, Shape::Stamp(rect, icon), String::new())],
+                        cx,
+                    )
                 }
-                (Pick::Annot { page, id }, Change::Contents(text)) => {
-                    view.edit("pdf.doing.change_annot", move |w, doc| w.change_annot(doc, page, id, None, Some(&text)), cx)
-                }
-                (Pick::Annot { page, id }, Change::Color(rgb)) => {
-                    view.edit("pdf.doing.colour_annot", move |w, doc| w.change_annot(doc, page, id, Some(rgb), None), cx)
-                }
-                (Pick::Annot { page, id }, Change::Delete) => view.edit("pdf.doing.delete_annot", move |w, doc| w.delete_annot(doc, page, id), cx),
-                (Pick::Field { page, id }, Change::Delete) => view.edit("pdf.doing.delete_field", move |w, doc| w.delete_field(doc, page, id), cx),
-                (Pick::Field { page, id }, Change::Fill(value)) => view.edit("pdf.doing.fill", move |w, doc| w.fill(doc, page, id, &value), cx),
+                (Pick::Annot { page, id }, Change::Contents(text)) => view.edit(
+                    "pdf.doing.change_annot",
+                    move |w, doc| w.change_annot(doc, page, id, None, Some(&text)),
+                    cx,
+                ),
+                (Pick::Annot { page, id }, Change::Color(rgb)) => view.edit(
+                    "pdf.doing.colour_annot",
+                    move |w, doc| w.change_annot(doc, page, id, Some(rgb), None),
+                    cx,
+                ),
+                (Pick::Annot { page, id }, Change::Delete) => view.edit(
+                    "pdf.doing.delete_annot",
+                    move |w, doc| w.delete_annot(doc, page, id),
+                    cx,
+                ),
+                (Pick::Field { page, id }, Change::Delete) => view.edit(
+                    "pdf.doing.delete_field",
+                    move |w, doc| w.delete_field(doc, page, id),
+                    cx,
+                ),
+                (Pick::Field { page, id }, Change::Fill(value)) => view.edit(
+                    "pdf.doing.fill",
+                    move |w, doc| w.fill(doc, page, id, &value),
+                    cx,
+                ),
                 (Pick::Field { page, id }, Change::Design(name, options)) => {
-                    let Some(field) = view.notes.get(&page).and_then(|m| m.fields.iter().find(|f| f.id == id)) else {
+                    let Some(field) = view
+                        .notes
+                        .get(&page)
+                        .and_then(|m| m.fields.iter().find(|f| f.id == id))
+                    else {
                         return log::error!("pdf: a picked field is not read");
                     };
                     let renamed = (field.leaf() != name).then_some(name);
@@ -108,33 +147,59 @@ impl Viewer {
                     }
                     view.edit(
                         "pdf.doing.change_field",
-                        move |w, doc| w.change_field(doc, page, id, renamed.as_deref(), listed.as_deref()),
+                        move |w, doc| {
+                            w.change_field(doc, page, id, renamed.as_deref(), listed.as_deref())
+                        },
                         cx,
                     )
                 }
                 (Pick::NewField { page, rect, kind }, Change::Design(name, options)) => {
-                    let field = NewField { kind, name, rect, options };
-                    view.edit("pdf.doing.add_field", move |w, doc| w.add_field(doc, page, &field), cx)
+                    let field = NewField {
+                        kind,
+                        name,
+                        rect,
+                        options,
+                    };
+                    view.edit(
+                        "pdf.doing.add_field",
+                        move |w, doc| w.add_field(doc, page, &field),
+                        cx,
+                    )
                 }
                 (Pick::NewLink { page, rect }, Change::Target(typed)) => {
                     let Some(to) = crate::links::parse(&typed, view.sizes.len()) else {
                         return bad_target(cx);
                     };
-                    view.edit("pdf.doing.add_link", move |w, doc| w.change_link(doc, page, &LinkChange::Add { rect, to }), cx)
+                    view.edit(
+                        "pdf.doing.add_link",
+                        move |w, doc| w.change_link(doc, page, &LinkChange::Add { rect, to }),
+                        cx,
+                    )
                 }
                 (Pick::Link { page, index }, change) => {
-                    let Some(expect) = view.links.get(&page).and_then(|links| links.get(index)).map(|link| link.uri.clone()) else {
+                    let Some(expect) = view
+                        .links
+                        .get(&page)
+                        .and_then(|links| links.get(index))
+                        .map(|link| link.uri.clone())
+                    else {
                         return log::error!("pdf: a picked link is not read");
                     };
                     let change = match change {
                         Change::Delete => LinkChange::Delete { index, expect },
-                        Change::Target(typed) => match crate::links::parse(&typed, view.sizes.len()) {
-                            Some(to) => LinkChange::Edit { index, expect, to },
-                            None => return bad_target(cx),
-                        },
+                        Change::Target(typed) => {
+                            match crate::links::parse(&typed, view.sizes.len()) {
+                                Some(to) => LinkChange::Edit { index, expect, to },
+                                None => return bad_target(cx),
+                            }
+                        }
                         other => return log::error!("pdf: {other:?} does not fit a link"),
                     };
-                    view.edit("pdf.doing.change_link", move |w, doc| w.change_link(doc, page, &change), cx)
+                    view.edit(
+                        "pdf.doing.change_link",
+                        move |w, doc| w.change_link(doc, page, &change),
+                        cx,
+                    )
                 }
                 (pick, change) => log::error!("pdf: {change:?} does not fit {pick:?}"),
             }
@@ -150,10 +215,22 @@ fn bad_target(cx: &mut Context<crate::view::PdfView>) {
 
 /// Wires the annotation and form actions onto the root.
 pub fn on(root: Div, cx: &mut Context<Viewer>) -> Div {
-    let tool = |tool: Tool| move |viewer: &mut Viewer, cx: &mut Context<Viewer>| viewer.toggle_tool(tool, cx);
-    let (highlight, underline, strike, note, stamp) =
-        (tool(Tool::Highlight), tool(Tool::Underline), tool(Tool::StrikeOut), tool(Tool::Note), tool(Tool::Stamp));
-    let (square, circle, line, ink) = (tool(Tool::Square), tool(Tool::Circle), tool(Tool::Line), tool(Tool::Ink));
+    let tool = |tool: Tool| {
+        move |viewer: &mut Viewer, cx: &mut Context<Viewer>| viewer.toggle_tool(tool, cx)
+    };
+    let (highlight, underline, strike, note, stamp) = (
+        tool(Tool::Highlight),
+        tool(Tool::Underline),
+        tool(Tool::StrikeOut),
+        tool(Tool::Note),
+        tool(Tool::Stamp),
+    );
+    let (square, circle, line, ink) = (
+        tool(Tool::Square),
+        tool(Tool::Circle),
+        tool(Tool::Line),
+        tool(Tool::Ink),
+    );
     let (text, check, radio, choice) = (
         tool(Tool::Field(FieldKind::Text)),
         tool(Tool::Field(FieldKind::Checkbox)),

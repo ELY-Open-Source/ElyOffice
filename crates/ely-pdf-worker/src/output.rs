@@ -14,7 +14,13 @@ use crate::ffi::{Context, Document, Mupdf, Open, checked, page, text};
 use crate::secure::refuse;
 
 unsafe extern "C" {
-    fn ely_export_image(ctx: *mut Context, doc: *mut Document, number: c_int, dpi: f32, path: *const c_char) -> c_int;
+    fn ely_export_image(
+        ctx: *mut Context,
+        doc: *mut Document,
+        number: c_int,
+        dpi: f32,
+        path: *const c_char,
+    ) -> c_int;
     fn ely_export_text(ctx: *mut Context, doc: *mut Document, path: *const c_char) -> c_int;
     fn ely_optimize(
         ctx: *mut Context,
@@ -33,22 +39,54 @@ unsafe extern "C" {
     fn ely_watch_begin(ctx: *mut Context);
     fn ely_watch_end(ctx: *mut Context) -> c_int;
     fn ely_check_pictures(ctx: *mut Context, doc: *mut Document) -> c_int;
-    fn ely_print_copy(ctx: *mut Context, doc: *mut Document, raw: *const c_char, out: *const c_char, password: *const c_char) -> c_int;
-    fn ely_html_pdf(ctx: *mut Context, dir: *const c_char, page: *const c_char, out: *const c_char) -> c_int;
+    fn ely_print_copy(
+        ctx: *mut Context,
+        doc: *mut Document,
+        raw: *const c_char,
+        out: *const c_char,
+        password: *const c_char,
+    ) -> c_int;
+    fn ely_html_pdf(
+        ctx: *mut Context,
+        dir: *const c_char,
+        page: *const c_char,
+        out: *const c_char,
+    ) -> c_int;
 }
 
 /// What MuPDF warned while opening the last file.
 pub fn open_warnings() -> String {
-    unsafe { CStr::from_ptr(ely_open_warnings()) }.to_string_lossy().into_owned()
+    unsafe { CStr::from_ptr(ely_open_warnings()) }
+        .to_string_lossy()
+        .into_owned()
 }
 
 impl Mupdf {
-    fn optimize(&self, doc: &Open, out: &Path, password: &str, compress: bool, (from, to): (u32, u32)) -> io::Result<()> {
+    fn optimize(
+        &self,
+        doc: &Open,
+        out: &Path,
+        password: &str,
+        compress: bool,
+        (from, to): (u32, u32),
+    ) -> io::Result<()> {
         let scratch = raw(out);
         let (raw_c, out_c, password) = (text(utf8(&scratch)?)?, text(utf8(out)?)?, text(password)?);
-        let (from, to) = (c_int::try_from(from).map_err(io::Error::other)?, c_int::try_from(to).map_err(io::Error::other)?);
+        let (from, to) = (
+            c_int::try_from(from).map_err(io::Error::other)?,
+            c_int::try_from(to).map_err(io::Error::other)?,
+        );
         let done = checked(unsafe {
-            ely_optimize(self.ctx, doc.0, raw_c.as_ptr(), out_c.as_ptr(), password.as_ptr(), c_int::from(compress), from, to)
+            ely_optimize(
+                self.ctx,
+                doc.0,
+                raw_c.as_ptr(),
+                out_c.as_ptr(),
+                password.as_ptr(),
+                c_int::from(compress),
+                from,
+                to,
+            )
         });
         clean(&scratch);
         if done.is_err() {
@@ -60,7 +98,9 @@ impl Mupdf {
     /// `page` in `dir` set as a PDF at `out`.
     pub fn html_pdf(&self, dir: &str, page: &str, out: &str) -> io::Result<()> {
         let (dir_c, page_c, out_c) = (text(dir)?, text(page)?, text(out)?);
-        let done = checked(unsafe { ely_html_pdf(self.ctx, dir_c.as_ptr(), page_c.as_ptr(), out_c.as_ptr()) });
+        let done = checked(unsafe {
+            ely_html_pdf(self.ctx, dir_c.as_ptr(), page_c.as_ptr(), out_c.as_ptr())
+        });
         if done.is_err() {
             clean(out.as_ref());
         }
@@ -75,11 +115,17 @@ impl Mupdf {
 impl crate::Worker {
     /// MuPDF warned on reading a PDF: it is damaged.
     fn note_damage(&mut self, id: u64) -> io::Result<bool> {
-        let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        let doc = self
+            .docs
+            .get_mut(&id)
+            .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
         // An EPUB's warnings are about its styles.
         if !doc.pdf {
             let said = open_warnings();
-            log::info!("pdf-worker: document {id} warned while laying out, {} bytes", said.len());
+            log::info!(
+                "pdf-worker: document {id} warned while laying out, {} bytes",
+                said.len()
+            );
             return Ok(false);
         }
         let report = doc.repair.get_or_insert_with(String::new);
@@ -89,7 +135,11 @@ impl crate::Worker {
     }
 
     /// A text read; damage it meets waits for a draw.
-    pub(crate) fn read(&mut self, id: u64, read: impl FnOnce(&Mupdf, &Open) -> io::Result<Vec<u8>>) -> io::Result<Vec<u8>> {
+    pub(crate) fn read(
+        &mut self,
+        id: u64,
+        read: impl FnOnce(&Mupdf, &Open) -> io::Result<Vec<u8>>,
+    ) -> io::Result<Vec<u8>> {
         let doc = self.doc(id)?;
         unsafe { ely_watch_begin(self.mupdf.ctx) };
         let answer = read(&self.mupdf, doc);
@@ -101,17 +151,31 @@ impl crate::Worker {
 
     /// Takes damage a read found; the caller tells it.
     fn found(&mut self, id: u64) -> io::Result<bool> {
-        let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        let doc = self
+            .docs
+            .get_mut(&id)
+            .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
         Ok(std::mem::take(&mut doc.found))
     }
 
     /// A tile, and whether drawing it met damage.
-    pub(crate) fn drawn(&mut self, id: u64, page: usize, view: (f32, i32), tile: [i32; 4]) -> io::Result<Vec<u8>> {
+    pub(crate) fn drawn(
+        &mut self,
+        id: u64,
+        page: usize,
+        view: (f32, i32),
+        tile: [i32; 4],
+    ) -> io::Result<Vec<u8>> {
         unsafe { ely_watch_begin(self.mupdf.ctx) };
         let pixels = (|| {
-            let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
-            let list = doc.page_list(&self.mupdf, page)?;
-            self.mupdf.render_list(list, view, tile)
+            let doc = self
+                .docs
+                .get_mut(&id)
+                .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+            match doc.page_list(&self.mupdf, page)? {
+                Some(list) => self.mupdf.render_list(list, view, tile),
+                None => self.mupdf.render(&doc.open, page, view, tile),
+            }
         })();
         let warned = unsafe { ely_watch_end(self.mupdf.ctx) } != 0 && self.note_damage(id)?;
         let pixels = pixels?;
@@ -128,7 +192,10 @@ impl crate::Worker {
 
     /// A repaired file gives way to a whole copy.
     pub(crate) fn repair(&mut self, id: u64) -> io::Result<()> {
-        let doc = self.docs.get_mut(&id).ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        let doc = self
+            .docs
+            .get_mut(&id)
+            .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
         if doc.repair.is_some() {
             return Ok(());
         }
@@ -138,7 +205,8 @@ impl crate::Worker {
         if !warned && !self.mupdf.repaired(&doc.open)? {
             return Ok(());
         }
-        let copy: PathBuf = std::env::temp_dir().join(format!("ely-pdf-{}-{id}.pdf", std::process::id()));
+        let copy: PathBuf =
+            std::env::temp_dir().join(format!("ely-pdf-{}-{id}.pdf", std::process::id()));
         let path = text(utf8(&copy)?)?;
         // Any failure here removes the copy and what was opened.
         let mupdf = &self.mupdf;
@@ -147,7 +215,11 @@ impl crate::Worker {
             let fresh = mupdf.open(utf8(&copy)?)?;
             let ready = (|| {
                 if mupdf.locked(&fresh)? && mupdf.unlock(&fresh, &doc.password)? == 0 {
-                    return Err(ely_ipc::Worded::error(io::ErrorKind::PermissionDenied, "pdf.error.repaired_password", &[]));
+                    return Err(ely_ipc::Worded::error(
+                        io::ErrorKind::PermissionDenied,
+                        "pdf.error.repaired_password",
+                        &[],
+                    ));
                 }
                 mupdf.journal(&fresh)
             })();
@@ -182,14 +254,24 @@ impl crate::Worker {
         if matches!(kind, tag::EXPORT_IMAGE | tag::EXPORT_TEXT) && doc.found {
             refuse(may::COPY, has)?;
             let report = doc.repair.as_deref().expect("noted with the damage");
-            return Err(ely_ipc::Worded::error(io::ErrorKind::InvalidData, "pdf.error.not_whole", &[("report", report)]));
+            return Err(ely_ipc::Worded::error(
+                io::ErrorKind::InvalidData,
+                "pdf.error.not_whole",
+                &[("report", report)],
+            ));
         }
         match kind {
             tag::EXPORT_IMAGE => {
                 refuse(may::COPY, has)?;
-                let (at, dpi, path) = (ask.u64()? as usize, f32::from_bits(ask.u64()? as u32), ask.str()?);
+                let (at, dpi, path) = (
+                    ask.u64()? as usize,
+                    f32::from_bits(ask.u64()? as u32),
+                    ask.str()?,
+                );
                 let path_c = text(&path)?;
-                checked(unsafe { ely_export_image(self.mupdf.ctx, doc.open.0, page(at)?, dpi, path_c.as_ptr()) })?;
+                checked(unsafe {
+                    ely_export_image(self.mupdf.ctx, doc.open.0, page(at)?, dpi, path_c.as_ptr())
+                })?;
             }
             tag::EXPORT_TEXT => {
                 refuse(may::COPY, has)?;
@@ -200,14 +282,29 @@ impl crate::Worker {
                 refuse(may::EDIT, has)?;
                 let (out, compress) = (ask.str()?, ask.u64()? != 0);
                 let (from, to) = (ask.u64()? as u32, ask.u64()? as u32);
-                self.mupdf.optimize(&doc.open, out.as_ref(), &doc.password, compress, (from, to))?;
+                self.mupdf.optimize(
+                    &doc.open,
+                    out.as_ref(),
+                    &doc.password,
+                    compress,
+                    (from, to),
+                )?;
             }
             tag::PRINT_COPY => {
                 refuse(may::PRINT, has)?;
                 let out = ask.str()?;
                 let scratch = raw(out.as_ref());
-                let (raw_c, out_c, password) = (text(utf8(&scratch)?)?, text(&out)?, text(&doc.password)?);
-                let done = checked(unsafe { ely_print_copy(self.mupdf.ctx, doc.open.0, raw_c.as_ptr(), out_c.as_ptr(), password.as_ptr()) });
+                let (raw_c, out_c, password) =
+                    (text(utf8(&scratch)?)?, text(&out)?, text(&doc.password)?);
+                let done = checked(unsafe {
+                    ely_print_copy(
+                        self.mupdf.ctx,
+                        doc.open.0,
+                        raw_c.as_ptr(),
+                        out_c.as_ptr(),
+                        password.as_ptr(),
+                    )
+                });
                 clean(&scratch);
                 done?;
             }

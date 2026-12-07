@@ -25,8 +25,15 @@ pub trait Following: Host {
             // Queued from the task, as `read_off` does.
             let read = cx.background_executor().spawn(read).await;
             cx.update(|cx| {
-                let Some(host) = shared.hosts().into_iter().find(|host| host.read(cx).tab(id).is_some()) else {
-                    return log::info!("{}: tab {id} closed before its read landed", Self::KIND.app.slug());
+                let Some(host) = shared
+                    .hosts()
+                    .into_iter()
+                    .find(|host| host.read(cx).tab(id).is_some())
+                else {
+                    return log::info!(
+                        "{}: tab {id} closed before its read landed",
+                        Self::KIND.app.slug()
+                    );
                 };
                 host.update(cx, |host, cx| then(host, read, cx));
             });

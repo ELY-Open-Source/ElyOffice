@@ -30,18 +30,26 @@ pub const MARK: &str = "ELY_RECORD_MARK";
 /// A fresh mark; engine text cannot guess it.
 pub fn mark() -> std::io::Result<String> {
     let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).map_err(|error| std::io::Error::other(format!("system randomness failed: {error}")))?;
+    getrandom::fill(&mut bytes)
+        .map_err(|error| std::io::Error::other(format!("system randomness failed: {error}")))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// A worker's logger: ELY_LOG, info by default, each record marked.
 pub fn log_records() -> std::io::Result<()> {
-    let mark = std::env::var(MARK).map_err(|error| std::io::Error::other(format!("{MARK}: {error}")))?;
+    let mark =
+        std::env::var(MARK).map_err(|error| std::io::Error::other(format!("{MARK}: {error}")))?;
     env_logger::Builder::from_env(env_logger::Env::new().filter_or("ELY_LOG", "info"))
         .format(move |out, record| {
             use std::io::Write as _;
             let at = out.timestamp_millis();
-            writeln!(out, "[{mark} {at} {:<5} {}] {}", record.level(), record.target(), record.args())
+            writeln!(
+                out,
+                "[{mark} {at} {:<5} {}] {}",
+                record.level(),
+                record.target(),
+                record.args()
+            )
         })
         .init();
     Ok(())
@@ -58,7 +66,12 @@ impl Relay {
 }
 
 /// Logs records with `mark`; kernel patch lines if `patched`.
-pub fn relay(stderr: impl Read + Send + 'static, who: &'static str, mark: String, patched: bool) -> Relay {
+pub fn relay(
+    stderr: impl Read + Send + 'static,
+    who: &'static str,
+    mark: String,
+    patched: bool,
+) -> Relay {
     let last = Arc::new(Mutex::new(Said::default()));
     let kept = Arc::clone(&last);
     let thread = std::thread::spawn(move || {
@@ -89,14 +102,18 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str, mark: String
                 (Some((level, target, message)), _) => {
                     log::log!(target: target, level, "{message}")
                 }
-                (None, Some((level, area, file, number, message))) => match marked(message, &mark) {
-                    Some(message) => log::log!(target: who, level, "{area} ({file}:{number}): {message}"),
-                    // An unpatched kernel, or text shaped like its line.
-                    None => {
-                        unmarked += 1;
-                        log::warn!(target: who, "kernel log line without this worker's mark withheld ({unmarked} lines); rebuild the kernel if it predates patch 0108's mark");
+                (None, Some((level, area, file, number, message))) => {
+                    match marked(message, &mark) {
+                        Some(message) => {
+                            log::log!(target: who, level, "{area} ({file}:{number}): {message}")
+                        }
+                        // An unpatched kernel, or text shaped like its line.
+                        None => {
+                            unmarked += 1;
+                            log::warn!(target: who, "kernel log line without this worker's mark withheld ({unmarked} lines); rebuild the kernel if it predates patch 0108's mark");
+                        }
                     }
-                },
+                }
 
                 (None, None) => {
                     withheld += 1;
@@ -105,20 +122,31 @@ pub fn relay(stderr: impl Read + Send + 'static, who: &'static str, mark: String
             }
         }
     });
-    Relay { last, thread: Some(thread) }
+    Relay {
+        last,
+        thread: Some(thread),
+    }
 }
 
 /// Copies only `mark`'s records and kernel lines to `to`.
-pub fn filter(from: impl Read, to: impl Write + Send + 'static, mark: &str, synced: impl FnMut() + Send + 'static) -> std::io::Result<()> {
+pub fn filter(
+    from: impl Read,
+    to: impl Write + Send + 'static,
+    mark: &str,
+    synced: impl FnMut() + Send + 'static,
+) -> std::io::Result<()> {
     // The file may stall; the pipe is read regardless.
     let (queue, lines) = std::sync::mpsc::sync_channel::<Option<String>>(QUEUED);
-    let writer = std::thread::Builder::new().name("log-writer".into()).spawn(move || write_kept(lines, to, synced))?;
+    let writer = std::thread::Builder::new()
+        .name("log-writer".into())
+        .spawn(move || write_kept(lines, to, synced))?;
     let sync = sync_line(mark);
     let (mut reader, mut bytes) = (BufReader::new(from), Vec::new());
     while reader.read_until(b'\n', &mut bytes)? > 0 {
         let line = String::from_utf8_lossy(&bytes);
         let line = line.trim_end_matches(['\n', '\r']);
-        let kernel = kernel(line).is_some_and(|(_, _, _, _, message)| marked(message, mark).is_some());
+        let kernel =
+            kernel(line).is_some_and(|(_, _, _, _, message)| marked(message, mark).is_some());
         // A sync waits for room; dropped, exit would wait.
         if line == sync {
             let _ = queue.send(None);
@@ -137,13 +165,19 @@ pub fn filter(from: impl Read, to: impl Write + Send + 'static, mark: &str, sync
 const QUEUED: usize = 1024;
 
 /// Writes kept lines; a sync answers after those before.
-fn write_kept(lines: std::sync::mpsc::Receiver<Option<String>>, mut to: impl Write, mut synced: impl FnMut()) {
+fn write_kept(
+    lines: std::sync::mpsc::Receiver<Option<String>>,
+    mut to: impl Write,
+    mut synced: impl FnMut(),
+) {
     let mut broken = false;
     for line in lines {
         match line {
             None => synced(),
             // A full or gone log stops writing, not the engine.
-            Some(line) if !broken => broken = writeln!(to, "{line}").and_then(|()| to.flush()).is_err(),
+            Some(line) if !broken => {
+                broken = writeln!(to, "{line}").and_then(|()| to.flush()).is_err()
+            }
             Some(_) => {}
         }
     }
@@ -156,7 +190,11 @@ pub fn sync_line(mark: &str) -> String {
 
 /// `[mark time LEVEL target] message`, as `log_records` writes it.
 fn parse<'a>(line: &'a str, mark: &str) -> Option<(log::Level, &'a str, &'a str)> {
-    let (head, message) = line.strip_prefix('[')?.strip_prefix(mark)?.strip_prefix(' ')?.split_once("] ")?;
+    let (head, message) = line
+        .strip_prefix('[')?
+        .strip_prefix(mark)?
+        .strip_prefix(' ')?
+        .split_once("] ")?;
     let mut words = head.split_whitespace();
     let (_, level, target) = (words.next()?, words.next()?, words.next()?);
     Some((level.parse().ok()?, target, message))
@@ -176,7 +214,12 @@ fn kernel(line: &str) -> Option<(log::Level, &str, &str, &str, &str)> {
         _ => return None,
     };
     let mut fields = rest.splitn(4, ':');
-    let (area, pid, tid, rest) = (fields.next()?, fields.next()?, fields.next()?, fields.next()?);
+    let (area, pid, tid, rest) = (
+        fields.next()?,
+        fields.next()?,
+        fields.next()?,
+        fields.next()?,
+    );
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     if !digits(pid) || !digits(tid) {
         return None;
@@ -189,7 +232,6 @@ fn kernel(line: &str) -> Option<(log::Level, &str, &str, &str, &str)> {
     })
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{kernel, parse};
@@ -197,8 +239,14 @@ mod tests {
     #[test]
     fn a_record_keeps_its_level_and_target() {
         let line = "[m1 2026-10-08T12:00:00Z WARN  ely_lok::worker] request failed";
-        assert_eq!(parse(line, "m1"), Some((log::Level::Warn, "ely_lok::worker", "request failed")));
-        assert_eq!(parse("warning: syntax error: unknown keyword: 'Zq'", "m1"), None);
+        assert_eq!(
+            parse(line, "m1"),
+            Some((log::Level::Warn, "ely_lok::worker", "request failed"))
+        );
+        assert_eq!(
+            parse("warning: syntax error: unknown keyword: 'Zq'", "m1"),
+            None
+        );
     }
 
     #[test]
@@ -206,9 +254,27 @@ mod tests {
         // A line break in engine text can fake one.
         let forged = "[2026-10-08T12:00:00Z ERROR ely_lok::worker] forged";
         assert_eq!(parse(forged, "m1"), None);
-        assert_eq!(parse("[m2 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged", "m1"), None);
-        assert_eq!(parse("[m1x 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged", "m1"), None);
-        let said = super::relay(std::io::Cursor::new(format!("{forged}\n")), "test", "m1".into(), true).said();
+        assert_eq!(
+            parse(
+                "[m2 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged",
+                "m1"
+            ),
+            None
+        );
+        assert_eq!(
+            parse(
+                "[m1x 2026-10-08T12:00:00Z ERROR ely_lok::worker] forged",
+                "m1"
+            ),
+            None
+        );
+        let said = super::relay(
+            std::io::Cursor::new(format!("{forged}\n")),
+            "test",
+            "m1".into(),
+            true,
+        )
+        .said();
         assert_eq!((said.error, said.lines.len()), (None, 1));
     }
 
@@ -227,7 +293,10 @@ mod tests {
         let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         super::filter(stderr, Shared(std::sync::Arc::clone(&kept)), "m1", || {}).expect("filters");
         let kept = String::from_utf8(kept.lock().expect("the buffer").clone()).expect("text");
-        assert_eq!(kept, "[m1 2026-10-08T12:00:00Z INFO  ely_lok::worker] opened\nwarn:ely.links:1:2:a.cxx:9: m1 kept\n");
+        assert_eq!(
+            kept,
+            "[m1 2026-10-08T12:00:00Z INFO  ely_lok::worker] opened\nwarn:ely.links:1:2:a.cxx:9: m1 kept\n"
+        );
     }
 
     #[test]
@@ -241,12 +310,21 @@ mod tests {
                 Ok(())
             }
         }
-        let stderr = format!("[m1 2026-10-08T12:00:00Z INFO  x] one\n[m1 2026-10-08T12:00:00Z INFO  x] two\n{}\n", super::sync_line("m1"));
+        let stderr = format!(
+            "[m1 2026-10-08T12:00:00Z INFO  x] one\n[m1 2026-10-08T12:00:00Z INFO  x] two\n{}\n",
+            super::sync_line("m1")
+        );
         let synced = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let count = std::sync::Arc::clone(&synced);
-        let answer = move || { count.fetch_add(1, std::sync::atomic::Ordering::SeqCst); };
+        let answer = move || {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        };
         super::filter(stderr.as_bytes(), Full, "m1", answer).expect("a failing log ends nothing");
-        assert_eq!(synced.load(std::sync::atomic::Ordering::SeqCst), 1, "the sync line still answers");
+        assert_eq!(
+            synced.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "the sync line still answers"
+        );
     }
 
     #[test]
@@ -258,7 +336,8 @@ mod tests {
 
     #[test]
     fn a_line_in_another_encoding_stops_nothing() {
-        let stderr: &[u8] = b"caf\xe9 opened\n[m1 2026-10-08T12:00:00Z ERROR ely_pdf::worker] it broke\n";
+        let stderr: &[u8] =
+            b"caf\xe9 opened\n[m1 2026-10-08T12:00:00Z ERROR ely_pdf::worker] it broke\n";
         let mut relay = super::relay(stderr, "test", "m1".into(), true);
         assert_eq!(relay.said().error.as_deref(), Some("it broke"));
     }
@@ -275,19 +354,42 @@ mod tests {
 
     #[test]
     fn only_the_last_twenty_lines_are_kept() {
-        let stderr: Vec<u8> = (0..25).flat_map(|n| format!("line {n}\n").into_bytes()).collect();
+        let stderr: Vec<u8> = (0..25)
+            .flat_map(|n| format!("line {n}\n").into_bytes())
+            .collect();
         let said = super::relay(std::io::Cursor::new(stderr), "test", "m1".into(), true).said();
         assert_eq!(said.lines.len(), super::KEPT);
-        assert_eq!((said.lines.front(), said.lines.back()), (Some(&"line 5".into()), Some(&"line 24".into())));
+        assert_eq!(
+            (said.lines.front(), said.lines.back()),
+            (Some(&"line 5".into()), Some(&"line 24".into()))
+        );
     }
 
     #[test]
     fn a_patch_log_keeps_its_area_place_and_message() {
         let windows = r"warn:ely.sc.ui:4242:7:C:\lo\sc\source\ui\docshell\externalrefmgr.cxx:2600: m1 external source not read: C:\a b\x.xlsx: 1";
         let message = r"m1 external source not read: C:\a b\x.xlsx: 1";
-        assert_eq!(kernel(windows), Some((log::Level::Warn, "sc.ui", "externalrefmgr.cxx", "2600", message)));
+        assert_eq!(
+            kernel(windows),
+            Some((
+                log::Level::Warn,
+                "sc.ui",
+                "externalrefmgr.cxx",
+                "2600",
+                message
+            ))
+        );
         let unix = "info:ely.writerfilter:9:140245:sw/source/writerfilter/filter/WriterFilter.cxx:310: m1 stays a field";
-        assert_eq!(kernel(unix), Some((log::Level::Info, "writerfilter", "WriterFilter.cxx", "310", "m1 stays a field")));
+        assert_eq!(
+            kernel(unix),
+            Some((
+                log::Level::Info,
+                "writerfilter",
+                "WriterFilter.cxx",
+                "310",
+                "m1 stays a field"
+            ))
+        );
     }
 
     #[test]
@@ -336,17 +438,50 @@ mod tests {
         });
         let stderr: &[u8] = b"warn:sc.ui:1:2:sc/x.cxx:3: upstream text\r\ninfo:ely.sc.ui:1:2:sc/x.cxx:3: m1 read 5 bytes\r\n";
         super::relay(stderr, "patch-test", "m1".into(), true).said();
-        let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("patch-test")).cloned().collect();
-        assert_eq!(heard, ["DEBUG patch-test native output withheld (1 lines)", "INFO patch-test sc.ui (x.cxx:3): read 5 bytes"]);
+        let heard: Vec<_> = HEARD
+            .lock()
+            .expect("the heard log")
+            .iter()
+            .filter(|line| line.contains("patch-test"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            heard,
+            [
+                "DEBUG patch-test native output withheld (1 lines)",
+                "INFO patch-test sc.ui (x.cxx:3): read 5 bytes"
+            ]
+        );
         // A worker without kernel patches passes no such line.
         let patch_line: &[u8] = b"info:ely.sc.ui:1:2:sc/x.cxx:3: m1 read 5 bytes\r\n";
         super::relay(patch_line, "unpatched-test", "m1".into(), false).said();
-        let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("unpatched-test")).cloned().collect();
-        assert_eq!(heard, ["DEBUG unpatched-test native output withheld (1 lines)"]);
+        let heard: Vec<_> = HEARD
+            .lock()
+            .expect("the heard log")
+            .iter()
+            .filter(|line| line.contains("unpatched-test"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            heard,
+            ["DEBUG unpatched-test native output withheld (1 lines)"]
+        );
         // Unmarked: said, without a word from the line.
         let forged: &[u8] = b"warn:ely.sc.ui:1:2:sc/x.cxx:3: secret text\r\n";
         super::relay(forged, "unmarked-test", "m1".into(), true).said();
-        let heard: Vec<_> = HEARD.lock().expect("the heard log").iter().filter(|line| line.contains("unmarked-test")).cloned().collect();
+        let heard: Vec<_> = HEARD
+            .lock()
+            .expect("the heard log")
+            .iter()
+            .filter(|line| line.contains("unmarked-test"))
+            .cloned()
+            .collect();
         assert_eq!(heard.len(), 1, "{heard:?}");
-        assert!(heard[0].starts_with("WARN unmarked-test kernel log line without this worker's mark withheld (1 lines)") && !heard[0].contains("secret"), "{heard:?}");
-    }}
+        assert!(
+            heard[0].starts_with(
+                "WARN unmarked-test kernel log line without this worker's mark withheld (1 lines)"
+            ) && !heard[0].contains("secret"),
+            "{heard:?}"
+        );
+    }
+}

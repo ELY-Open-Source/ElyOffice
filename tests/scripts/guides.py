@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rules agents.md once stated, checked on tracked files."""
+"""Rules AGENTS.md once stated, checked on tracked files."""
 import re
 import subprocess
 import tomllib

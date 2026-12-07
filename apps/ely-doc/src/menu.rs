@@ -54,7 +54,12 @@ const TABLE: &[Entry<Pick>] = &[
     Entry::Line,
     Entry::Sub(
         "doc.menu.insert",
-        &[Pick::ColumnLeft, Pick::ColumnRight, Pick::RowAbove, Pick::RowBelow],
+        &[
+            Pick::ColumnLeft,
+            Pick::ColumnRight,
+            Pick::RowAbove,
+            Pick::RowBelow,
+        ],
     ),
     Entry::Sub(
         "doc.menu.delete",
@@ -83,7 +88,11 @@ const FRAME: &[Entry<Pick>] = &[
     Entry::Row(Pick::Comment),
 ];
 
-const TEXT: &[Entry<Pick>] = &[Entry::Line, Entry::Row(Pick::Link), Entry::Row(Pick::Comment)];
+const TEXT: &[Entry<Pick>] = &[
+    Entry::Line,
+    Entry::Row(Pick::Link),
+    Entry::Row(Pick::Comment),
+];
 
 impl menu::Pick for Pick {
     fn row(self) -> (&'static str, &'static str) {
@@ -138,12 +147,18 @@ impl Docs {
                 return self.toast(text, Severity::Danger, cx);
             }
         };
-        if matches!(offered.target, Target::Cell | Target::Object | Target::Picture | Target::Slide) {
+        if matches!(
+            offered.target,
+            Target::Cell | Target::Object | Target::Picture | Target::Slide
+        ) {
             let error = format!("a {:?} menu in a text document", offered.target);
             let text = Docs::text(cx, "office.error.engine", &[("error", &error)]);
             return self.toast(text, Severity::Danger, cx);
         }
-        let suggestions = offered.spelling.as_ref().map_or(0, |spelling| spelling.suggestions.len());
+        let suggestions = offered
+            .spelling
+            .as_ref()
+            .map_or(0, |spelling| spelling.suggestions.len());
         log::info!("doc: {suggestions} suggestions");
         self.offer = Some(Offer::new(self.offer.as_ref(), id, offered, at));
         cx.notify();
@@ -163,7 +178,9 @@ impl Docs {
     pub(crate) fn choose(&mut self, pick: Pick, window: &mut Window, cx: &mut Context<Self>) {
         log::info!("doc: the menu picks {pick:?}");
         let (id, values): (&str, &[&str]) = match pick {
-            Pick::Cut | Pick::Copy | Pick::Paste | Pick::PasteText => return self.clipboard(pick, cx),
+            Pick::Cut | Pick::Copy | Pick::Paste | Pick::PasteText => {
+                return self.clipboard(pick, cx);
+            }
             Pick::Link => return self.on_link(&InsertLink, window, cx),
             Pick::Comment => return self.on_comment(&InsertComment, window, cx),
             Pick::Caption => return self.on_caption(&InsertCaption, window, cx),
@@ -206,7 +223,12 @@ impl Docs {
 }
 
 /// Spelling first, then the clipboard row, then the target's rows.
-pub(crate) fn menu_of(this: &Entity<Docs>, offered: &Offered, numbered: Option<Numbered>, cx: &App) -> Menu {
+pub(crate) fn menu_of(
+    this: &Entity<Docs>,
+    offered: &Offered,
+    numbered: Option<Numbered>,
+    cx: &App,
+) -> Menu {
     let item = |pick: Pick| {
         let this = this.clone();
         MenuItem::new(Docs::text(cx, menu::Pick::row(pick).0, &[]))
@@ -225,13 +247,12 @@ pub(crate) fn menu_of(this: &Entity<Docs>, offered: &Offered, numbered: Option<N
             menu = menu.item(MenuItem::new(Docs::text(cx, "doc.spell.none", &[])).disabled(true));
         }
         let this = this.clone();
-        let ignore = MenuItem::new(Docs::text(cx, "doc.spell.ignore_all", &[])).on_click(
-            move |_, cx| {
+        let ignore =
+            MenuItem::new(Docs::text(cx, "doc.spell.ignore_all", &[])).on_click(move |_, cx| {
                 this.update(cx, |docs, cx| {
                     docs.run_active("spell.ignore_all", &["Spelling"], cx)
                 })
-            },
-        );
+            });
         menu = menu.item(ignore).separator();
     }
     let mut menu = menu::clipboard(menu, [Pick::Cut, Pick::Copy, Pick::Paste], item);
@@ -239,13 +260,17 @@ pub(crate) fn menu_of(this: &Entity<Docs>, offered: &Offered, numbered: Option<N
     if offered.target == Target::Text
         && let Some(numbered) = numbered
     {
-        menu = menu.separator().item(crate::numbering::submenu(this, numbered, cx));
+        menu = menu
+            .separator()
+            .item(crate::numbering::submenu(this, numbered, cx));
     }
     let rows = match offered.target {
         Target::Table => TABLE,
         Target::Frame => FRAME,
         Target::Text => TEXT,
-        Target::Cell | Target::Object | Target::Picture | Target::Slide => unreachable!("offer_menu refuses them"),
+        Target::Cell | Target::Object | Target::Picture | Target::Slide => {
+            unreachable!("offer_menu refuses them")
+        }
     };
     menu::entries(menu, rows, cx, |pick| pick.on(offered), item)
 }

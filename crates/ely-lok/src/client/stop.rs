@@ -18,7 +18,10 @@ pub struct Stopper {
 
 impl Stopper {
     pub(super) fn new() -> Self {
-        Self { process: ely_ipc::Stopper::default(), peer: Arc::default() }
+        Self {
+            process: ely_ipc::Stopper::default(),
+            peer: Arc::default(),
+        }
     }
 
     /// An idle engine was taken; it ends by its peer.

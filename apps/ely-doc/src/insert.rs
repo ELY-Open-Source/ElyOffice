@@ -117,7 +117,11 @@ impl Docs {
         let Some(over) = self.front(cx) else {
             return self.no_document(cx);
         };
-        self.dialog = Some(Dialog::Table { columns: 2.0, rows: 2.0, over });
+        self.dialog = Some(Dialog::Table {
+            columns: 2.0,
+            rows: 2.0,
+            over,
+        });
         cx.notify();
     }
 
@@ -162,7 +166,9 @@ impl Docs {
                     Err(error) => return docs.engine_failed(&error.to_string(), cx),
                 };
                 let name = (2..)
-                    .map(|n| Docs::text(cx, "doc.section.name", &[("n", &n.to_string())]).to_string())
+                    .map(|n| {
+                        Docs::text(cx, "doc.section.name", &[("n", &n.to_string())]).to_string()
+                    })
                     .find(|name| !names.contains(name))
                     .expect("a free section name");
                 log::info!("doc: a new section");
@@ -184,13 +190,21 @@ impl Docs {
     }
 
     /// "3 / 12" in this page's footer (#194).
-    pub fn on_page_of_count(&mut self, _: &InsertPageOfCount, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn on_page_of_count(
+        &mut self,
+        _: &InsertPageOfCount,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.active_tab() else {
             return self.no_document(cx);
         };
         log::info!("doc: inserts page of count in the footer");
         // One kernel step: refused unless the cursor enters the footer.
-        let sent = tab.view.clone().update(cx, |view, _| view.run("footer.page_of_count", &[]));
+        let sent = tab
+            .view
+            .clone()
+            .update(cx, |view, _| view.run("footer.page_of_count", &[]));
         if let Err(error) = sent {
             let text = Docs::text(cx, "office.error.engine", &[("error", &error.to_string())]);
             self.toast(text, Severity::Danger, cx);
@@ -238,7 +252,15 @@ pub fn table_dialog(
     let field = |id: &'static str, value: f64, max: f64, tall: bool| {
         let this = this.clone();
         let input = NumberInput::new(id, value)
-            .label(Docs::text(cx, if tall { "doc.insert.rows" } else { "doc.insert.columns" }, &[]))
+            .label(Docs::text(
+                cx,
+                if tall {
+                    "doc.insert.rows"
+                } else {
+                    "doc.insert.columns"
+                },
+                &[],
+            ))
             .range(1.0, max)
             .on_change(move |value, _, cx| {
                 this.update(cx, |docs, cx| {
@@ -282,4 +304,3 @@ pub fn table_dialog(
             })
     })
 }
-

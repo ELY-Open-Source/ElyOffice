@@ -60,8 +60,15 @@ impl Output {
 }
 
 /// Every slide of `doc` as a PDF at `url`.
-pub(crate) fn whole_pdf(worker: &mut Worker, doc: &Doc, copy: &std::path::Path, url: &str) -> io::Result<()> {
-    on_copy(worker, doc, (copy, None), |worker, made| made.export_pdf(worker, url, &Pdf::default()))
+pub(crate) fn whole_pdf(
+    worker: &mut Worker,
+    doc: &Doc,
+    copy: &std::path::Path,
+    url: &str,
+) -> io::Result<()> {
+    on_copy(worker, doc, (copy, None), |worker, made| {
+        made.export_pdf(worker, url, &Pdf::default())
+    })
 }
 
 /// Runs `work` on a saved copy of `doc`.
@@ -86,7 +93,9 @@ fn loaded<T>(
 ) -> io::Result<T> {
     let made = worker.load(url)?;
     let done = match scheme {
-        Some(scheme) => worker.run(&made, "view.theme", &[scheme]).and_then(|()| work(worker, &made)),
+        Some(scheme) => worker
+            .run(&made, "view.theme", &[scheme])
+            .and_then(|()| work(worker, &made)),
         None => work(worker, &made),
     };
     let closed = worker.close_doc(made);
@@ -96,7 +105,13 @@ fn loaded<T>(
 }
 
 /// Writes slide `part` as a PNG of `size` pixels.
-fn picture(worker: &mut Worker, doc: &Doc, part: usize, size: (u32, u32), to: std::fs::File) -> io::Result<()> {
+fn picture(
+    worker: &mut Worker,
+    doc: &Doc,
+    part: usize,
+    size: (u32, u32),
+    to: std::fs::File,
+) -> io::Result<()> {
     let mut pixels = doc.paint_part(worker, (part, false), size)?;
     // The kernel paints BGRA.
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -119,13 +134,22 @@ fn png(pixels: Vec<u8>, size: (u32, u32), to: impl io::Write) -> io::Result<()> 
 }
 
 /// The shown slides of `range` and their files.
-fn targets(hidden: &[bool], range: Option<(u32, u32)>, (folder, stem): (&std::path::Path, &str)) -> Vec<(usize, PathBuf)> {
+fn targets(
+    hidden: &[bool],
+    range: Option<(u32, u32)>,
+    (folder, stem): (&std::path::Path, &str),
+) -> Vec<(usize, PathBuf)> {
     let (from, to) = range.unwrap_or((1, hidden.len() as u32));
     let width = hidden.len().to_string().len();
     (from..=to)
         .map(|number| number as usize - 1)
         .filter(|part| hidden.get(*part) == Some(&false))
-        .map(|part| (part, folder.join(format!("{stem}-{:0width$}.png", part + 1))))
+        .map(|part| {
+            (
+                part,
+                folder.join(format!("{stem}-{:0width$}.png", part + 1)),
+            )
+        })
         .collect()
 }
 
@@ -155,18 +179,24 @@ impl Deck {
             return log::info!("show: the output dialog is no longer due");
         }
         if !self.settled(id, cx) {
-            return self.when_settled(id, move |deck, _, cx| deck.read_output(id, print, asked, cx));
+            return self.when_settled(id, move |deck, _, cx| {
+                deck.read_output(id, print, asked, cx)
+            });
         }
         let masters = self.tab(id).is_some_and(|tab| tab.extra.masters);
         self.read_in(
             id,
             |worker, doc| {
                 let current = doc.sheets(worker)?.current;
-                Ok((current, ely_lok::show::slide_show(&worker.values(doc, ely_lok::show::SLIDE_SHOW)?)?))
+                Ok((
+                    current,
+                    ely_lok::show::slide_show(&worker.values(doc, ely_lok::show::SLIDE_SHOW)?)?,
+                ))
             },
             move |deck, read, _, cx| match read {
                 Ok((shown, slides)) if deck.dialog_due(asked, id) => {
-                    let current = (!masters).then(|| u32::try_from(shown + 1).expect("a slide number"));
+                    let current =
+                        (!masters).then(|| u32::try_from(shown + 1).expect("a slide number"));
                     // Refused while another dialog is open; it says so.
                     let output = Output {
                         tab: id,
@@ -214,7 +244,9 @@ impl Deck {
         let stem = (source.name.rsplit_once('.'))
             .map_or(source.name.to_string(), |(stem, _)| stem.to_string());
         if output.kind == Kind::Pictures {
-            return self.pick(true, cx, move |deck, folder, cx| deck.write_pictures(&output, (folder, stem), cx));
+            return self.pick(true, cx, move |deck, folder, cx| {
+                deck.write_pictures(&output, (folder, stem), cx)
+            });
         }
         let chosen = cx.prompt_for_new_path(&dir, Some(&format!("{stem}.pdf")));
         // The tab stays here until this ends.
@@ -265,14 +297,22 @@ impl Deck {
         };
         let pdf = Pdf {
             pages: output.pages(),
-            handouts: if output.kind == Kind::Handouts { output.per } else { 0 },
+            handouts: if output.kind == Kind::Handouts {
+                output.per
+            } else {
+                0
+            },
             ..Pdf::default()
         };
         log::info!("show: writes a PDF ({pdf:?})");
         let (url, copy) = (ely_lok::file_url(&path), tab.work.join("output.odp"));
         self.read_in(
             output.tab,
-            move |worker, doc| on_copy(worker, doc, (&copy, None), |worker, made| made.export_pdf(worker, &url, &pdf)),
+            move |worker, doc| {
+                on_copy(worker, doc, (&copy, None), |worker, made| {
+                    made.export_pdf(worker, &url, &pdf)
+                })
+            },
             move |deck, written, _, cx| match written {
                 Ok(()) => then(deck, cx),
                 Err(error) => deck.output_failed(&error, cx),
@@ -282,13 +322,21 @@ impl Deck {
     }
 
     /// One PNG a shown slide, light, into `folder`.
-    pub(crate) fn write_pictures(&mut self, output: &Output, (folder, stem): (PathBuf, String), cx: &mut Context<Self>) {
+    pub(crate) fn write_pictures(
+        &mut self,
+        output: &Output,
+        (folder, stem): (PathBuf, String),
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.tab(output.tab) else {
             return;
         };
         let range = output.pages();
         let (w, h) = tab.extra.size;
-        let size = (PICTURE, (f64::from(PICTURE) * h as f64 / w.max(1) as f64).round() as u32);
+        let size = (
+            PICTURE,
+            (f64::from(PICTURE) * h as f64 / w.max(1) as f64).round() as u32,
+        );
         let (copy, light) = (tab.work.join("output.odp"), ely_lok::SCHEME);
         let (shown, opened) = (folder.display().to_string(), folder.clone());
         log::info!("show: writes slide pictures");
@@ -297,7 +345,9 @@ impl Deck {
             move |worker, doc| {
                 // Which slides show is the copy's, as it is written.
                 on_copy(worker, doc, (&copy, Some(light)), |worker, made| {
-                    let slides = ely_lok::show::slide_show(&worker.values(made, ely_lok::show::SLIDE_SHOW)?)?;
+                    let slides = ely_lok::show::slide_show(
+                        &worker.values(made, ely_lok::show::SLIDE_SHOW)?,
+                    )?;
                     let hidden: Vec<bool> = slides.iter().map(|slide| slide.hidden).collect();
                     let files = targets(&hidden, range, (&folder, &stem));
                     let paths: Vec<PathBuf> = files.iter().map(|(_, path)| path.clone()).collect();
@@ -305,9 +355,14 @@ impl Deck {
                     let written = (files.iter().zip(claimed))
                         .try_for_each(|((part, _), file)| picture(worker, made, *part, size, file));
                     // A failure leaves none of this run's files.
-                    written.map_err(|error| match files.iter().try_for_each(|(_, path)| std::fs::remove_file(path)) {
-                        Ok(()) => error,
-                        Err(left) => ely_ipc::Worded::then(error, left),
+                    written.map_err(|error| {
+                        match files
+                            .iter()
+                            .try_for_each(|(_, path)| std::fs::remove_file(path))
+                        {
+                            Ok(()) => error,
+                            Err(left) => ely_ipc::Worded::then(error, left),
+                        }
                     })?;
                     Ok(files.len())
                 })
@@ -315,7 +370,12 @@ impl Deck {
             move |deck, written, _, cx| match written {
                 Ok(count) => {
                     let n = count.to_string();
-                    let text = ely_ui::i18n::counted(cx, "show.output.pictures_done", count as u64, &[("n", &n), ("folder", &shown)]);
+                    let text = ely_ui::i18n::counted(
+                        cx,
+                        "show.output.pictures_done",
+                        count as u64,
+                        &[("n", &n), ("folder", &shown)],
+                    );
                     deck.toast_output(text, opened.clone(), cx);
                 }
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
@@ -330,8 +390,15 @@ impl Deck {
 
     /// Logs `error` itself; only the toast reads its words.
     fn output_failed(&self, error: &io::Error, cx: &mut Context<Self>) {
-        log::warn!("show: the output failed: {}", ely_ipc::Worded::logged(error));
-        let text = Deck::text(cx, "show.output.failed", &[("error", &ely_ui::i18n::error(cx, error))]);
+        log::warn!(
+            "show: the output failed: {}",
+            ely_ipc::Worded::logged(error)
+        );
+        let text = Deck::text(
+            cx,
+            "show.output.failed",
+            &[("error", &ely_ui::i18n::error(cx, error))],
+        );
         self.toast_unlogged(text, Severity::Danger, cx);
     }
 }
@@ -367,14 +434,18 @@ mod tests {
         let pixels = vec![200u8; 64 * 64 * 4];
         let mut whole = Vec::new();
         png(pixels.clone(), (64, 64), &mut whole).expect("encodes");
-        let short = Full { room: whole.len() - 1 };
+        let short = Full {
+            room: whole.len() - 1,
+        };
         let failed = png(pixels, (64, 64), short).expect_err("one byte short");
         assert_eq!(failed.kind(), io::ErrorKind::StorageFull);
     }
 
     #[test]
     fn targets_skip_hidden_slides_and_pad_numbers() {
-        let hidden = [false, true, false, false, false, false, false, false, false, false];
+        let hidden = [
+            false, true, false, false, false, false, false, false, false, false,
+        ];
         let out = std::path::Path::new("/out");
         let files = targets(&hidden, Some((1, 3)), (out, "deck"));
         let paths: Vec<&std::path::Path> = files.iter().map(|(_, p)| p.as_path()).collect();

@@ -65,7 +65,10 @@ pub fn menu(cx: &App) -> Menu {
 /// The Edit menu's undo and redo.
 pub fn history_items(cx: &App) -> [MenuItem; 2] {
     let label = |key: &str| Viewer::text(cx, key, &[]);
-    [MenuItem::action(label("pdf.undo"), Undo), MenuItem::action(label("pdf.redo"), Redo)]
+    [
+        MenuItem::action(label("pdf.undo"), Undo),
+        MenuItem::action(label("pdf.redo"), Redo),
+    ]
 }
 
 impl PdfView {
@@ -85,13 +88,23 @@ impl PdfView {
         if landed.iter().eq(pages.iter()) {
             return log::info!("pdf: pages already at {to}; nothing moves");
         }
-        self.queue_edit("pdf.doing.move_pages", Some(landed), true, move |worker, doc| worker.move_pages(doc, &pages, to), cx);
+        self.queue_edit(
+            "pdf.doing.move_pages",
+            Some(landed),
+            true,
+            move |worker, doc| worker.move_pages(doc, &pages, to),
+            cx,
+        );
     }
 }
 
 impl Viewer {
     /// Runs `step` on the active view; with none, says so.
-    fn on_pages(&mut self, cx: &mut Context<Self>, step: impl FnOnce(&mut PdfView, &mut Context<PdfView>)) {
+    fn on_pages(
+        &mut self,
+        cx: &mut Context<Self>,
+        step: impl FnOnce(&mut PdfView, &mut Context<PdfView>),
+    ) {
         match self.active_view() {
             Some(view) => view.update(cx, step),
             None => self.no_document(cx),
@@ -109,14 +122,22 @@ impl Viewer {
         }
         view.update(cx, |view, cx| {
             view.picked.clear();
-            view.edit_pages("pdf.doing.delete_pages", move |worker, doc| worker.delete_pages(doc, &pages), cx);
+            view.edit_pages(
+                "pdf.doing.delete_pages",
+                move |worker, doc| worker.delete_pages(doc, &pages),
+                cx,
+            );
         });
     }
 
     fn turn_pages(&mut self, by: i32, cx: &mut Context<Self>) {
         self.on_pages(cx, |view, cx| {
             let pages = view.chosen_pages();
-            view.edit_pages("pdf.doing.turn", move |worker, doc| worker.rotate_pages(doc, &pages, by), cx);
+            view.edit_pages(
+                "pdf.doing.turn",
+                move |worker, doc| worker.rotate_pages(doc, &pages, by),
+                cx,
+            );
         });
     }
 
@@ -138,9 +159,17 @@ impl Viewer {
 
     fn blank(&mut self, cx: &mut Context<Self>) {
         self.on_pages(cx, |view, cx| {
-            let at = view.chosen_pages().last().copied().expect("one page at least");
+            let at = view
+                .chosen_pages()
+                .last()
+                .copied()
+                .expect("one page at least");
             let size = view.sizes[at];
-            view.edit_pages("pdf.doing.insert_page", move |worker, doc| worker.insert_blank(doc, at + 1, size), cx);
+            view.edit_pages(
+                "pdf.doing.insert_page",
+                move |worker, doc| worker.insert_blank(doc, at + 1, size),
+                cx,
+            );
         });
     }
 
@@ -151,7 +180,12 @@ impl Viewer {
         }
         self.pick(false, cx, |viewer, path: PathBuf, cx| {
             viewer.on_pages(cx, |view, cx| {
-                let at = view.chosen_pages().last().copied().expect("one page at least") + 1;
+                let at = view
+                    .chosen_pages()
+                    .last()
+                    .copied()
+                    .expect("one page at least")
+                    + 1;
                 view.edit_pages(
                     "pdf.doing.insert_pages",
                     move |worker, doc| worker.insert_file(doc, at, &path).map(|(_, mark)| mark),
@@ -164,18 +198,20 @@ impl Viewer {
 
 /// Wires the organizing actions onto the root.
 pub fn on(root: Div, cx: &mut Context<Viewer>) -> Div {
-    root.on_action(cx.listener(|v, _: &Undo, _, cx| v.on_pages(cx, |view, cx| view.undo(false, cx))))
-        .on_action(cx.listener(|v, _: &Redo, _, cx| v.on_pages(cx, |view, cx| view.undo(true, cx))))
-        .on_action(cx.listener(|v, _: &DeletePages, _, cx| v.delete(cx)))
-        .on_action(cx.listener(|v, _: &RotatePagesLeft, _, cx| v.turn_pages(-90, cx)))
-        .on_action(cx.listener(|v, _: &RotatePagesRight, _, cx| v.turn_pages(90, cx)))
-        .on_action(cx.listener(|v, _: &MovePagesUp, _, cx| v.shift(-1, cx)))
-        .on_action(cx.listener(|v, _: &MovePagesDown, _, cx| v.shift(1, cx)))
-        .on_action(cx.listener(|v, _: &MovePagesFirst, _, cx| v.shift(isize::MIN, cx)))
-        .on_action(cx.listener(|v, _: &MovePagesLast, _, cx| v.shift(isize::MAX, cx)))
-        .on_action(cx.listener(|v, _: &InsertBlankPage, _, cx| v.blank(cx)))
-        .on_action(cx.listener(|v, _: &InsertPagesFromFile, _, cx| v.insert_file(cx)))
-        .on_action(cx.listener(|v, _: &CropPages, window, cx| v.ask_crop(window, cx)))
-        .on_action(cx.listener(|v, _: &ExtractPages, _, cx| v.extract(cx)))
-        .on_action(cx.listener(|v, _: &SplitDocument, window, cx| v.ask_split(window, cx)))
+    root.on_action(
+        cx.listener(|v, _: &Undo, _, cx| v.on_pages(cx, |view, cx| view.undo(false, cx))),
+    )
+    .on_action(cx.listener(|v, _: &Redo, _, cx| v.on_pages(cx, |view, cx| view.undo(true, cx))))
+    .on_action(cx.listener(|v, _: &DeletePages, _, cx| v.delete(cx)))
+    .on_action(cx.listener(|v, _: &RotatePagesLeft, _, cx| v.turn_pages(-90, cx)))
+    .on_action(cx.listener(|v, _: &RotatePagesRight, _, cx| v.turn_pages(90, cx)))
+    .on_action(cx.listener(|v, _: &MovePagesUp, _, cx| v.shift(-1, cx)))
+    .on_action(cx.listener(|v, _: &MovePagesDown, _, cx| v.shift(1, cx)))
+    .on_action(cx.listener(|v, _: &MovePagesFirst, _, cx| v.shift(isize::MIN, cx)))
+    .on_action(cx.listener(|v, _: &MovePagesLast, _, cx| v.shift(isize::MAX, cx)))
+    .on_action(cx.listener(|v, _: &InsertBlankPage, _, cx| v.blank(cx)))
+    .on_action(cx.listener(|v, _: &InsertPagesFromFile, _, cx| v.insert_file(cx)))
+    .on_action(cx.listener(|v, _: &CropPages, window, cx| v.ask_crop(window, cx)))
+    .on_action(cx.listener(|v, _: &ExtractPages, _, cx| v.extract(cx)))
+    .on_action(cx.listener(|v, _: &SplitDocument, window, cx| v.ask_split(window, cx)))
 }

@@ -38,7 +38,11 @@ pub fn bus() -> Option<Bus> {
         .expect("reads the address");
     let before = std::env::var_os("DBUS_SESSION_BUS_ADDRESS");
     unsafe { std::env::set_var("DBUS_SESSION_BUS_ADDRESS", address.trim()) };
-    Some(Bus { child, before, _one: one })
+    Some(Bus {
+        child,
+        before,
+        _one: one,
+    })
 }
 
 struct Watcher;

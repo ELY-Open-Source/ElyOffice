@@ -39,14 +39,21 @@ impl Body {
     fn left_out(self, ns: &[u8], name: &[u8]) -> bool {
         let comment = (ns == OFFICE || ns == OFFICEOOO) && name == b"annotation";
         match self {
-            Body::Text => comment || ns == DRAW || (ns == TEXT && matches!(name, b"note" | b"tracked-changes")),
+            Body::Text => {
+                comment
+                    || ns == DRAW
+                    || (ns == TEXT && matches!(name, b"note" | b"tracked-changes"))
+            }
             Body::Slides => comment || (ns == PRESENTATION && name == b"notes"),
         }
     }
 }
 
 fn bad(error: impl std::fmt::Display) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("the kernel's text: {error}"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("the kernel's text: {error}"),
+    )
 }
 
 /// Each paragraph and heading of `office:text`, one per line.
@@ -64,7 +71,10 @@ pub fn body_paragraphs(bytes: &[u8]) -> io::Result<Vec<(String, String)>> {
             // ODF: no style named is the default, Writer's Standard.
             let style = match style {
                 None => "Standard".to_owned(),
-                Some(raw) => names.get(&raw).cloned().ok_or_else(|| bad(format!("no paragraph style {raw}")))?,
+                Some(raw) => names
+                    .get(&raw)
+                    .cloned()
+                    .ok_or_else(|| bad(format!("no paragraph style {raw}")))?,
             };
             Ok((style, text[span].to_owned()))
         })
@@ -83,16 +93,26 @@ fn style_names(bytes: &[u8]) -> io::Result<HashMap<String, String>> {
             _ => b"",
         };
         match event {
-            Event::Start(tag) if ns == OFFICE && tag.local_name().as_ref() == b"automatic-styles" => automatic = true,
-            Event::End(tag) if ns == OFFICE && tag.local_name().as_ref() == b"automatic-styles" => automatic = false,
+            Event::Start(tag)
+                if ns == OFFICE && tag.local_name().as_ref() == b"automatic-styles" =>
+            {
+                automatic = true
+            }
+            Event::End(tag) if ns == OFFICE && tag.local_name().as_ref() == b"automatic-styles" => {
+                automatic = false
+            }
             Event::Start(tag) if ns == OFFICE && tag.local_name().as_ref() == b"body" => break,
-            Event::Start(tag) | Event::Empty(tag) if ns == STYLE && tag.local_name().as_ref() == b"style" => {
+            Event::Start(tag) | Event::Empty(tag)
+                if ns == STYLE && tag.local_name().as_ref() == b"style" =>
+            {
                 if attribute(&tag, b"family")?.as_deref() == Some("paragraph") {
-                    let name = attribute(&tag, b"name")?.ok_or_else(|| bad("a paragraph style without a name"))?;
+                    let name = attribute(&tag, b"name")?
+                        .ok_or_else(|| bad("a paragraph style without a name"))?;
                     if automatic {
                         parents.insert(name, attribute(&tag, b"parent-style-name")?);
                     } else {
-                        let shown = attribute(&tag, b"display-name")?.unwrap_or_else(|| name.clone());
+                        let shown =
+                            attribute(&tag, b"display-name")?.unwrap_or_else(|| name.clone());
                         named.insert(name, shown);
                     }
                 }
@@ -106,7 +126,10 @@ fn style_names(bytes: &[u8]) -> io::Result<HashMap<String, String>> {
         // An automatic style without a parent sits on Standard.
         let shown = match parent {
             None => "Standard".to_owned(),
-            Some(parent) => named.get(&parent).cloned().ok_or_else(|| bad(format!("no paragraph style {parent}")))?,
+            Some(parent) => named
+                .get(&parent)
+                .cloned()
+                .ok_or_else(|| bad(format!("no paragraph style {parent}")))?,
         };
         named.insert(name, shown);
     }
@@ -115,8 +138,17 @@ fn style_names(bytes: &[u8]) -> io::Result<HashMap<String, String>> {
 
 /// The value of `tag`'s attribute named `key`, any namespace.
 fn attribute(tag: &BytesStart, key: &[u8]) -> io::Result<Option<String>> {
-    let found = tag.attributes().filter_map(Result::ok).find(|attr| attr.key.local_name().as_ref() == key);
-    found.map(|attr| attr.normalized_value(XmlVersion::Explicit1_0).map(|value| value.into_owned()).map_err(bad)).transpose()
+    let found = tag
+        .attributes()
+        .filter_map(Result::ok)
+        .find(|attr| attr.key.local_name().as_ref() == key);
+    found
+        .map(|attr| {
+            attr.normalized_value(XmlVersion::Explicit1_0)
+                .map(|value| value.into_owned())
+                .map_err(bad)
+        })
+        .transpose()
 }
 
 /// Each slide's paragraphs by line; form feeds part slides.
@@ -139,9 +171,13 @@ fn read(bytes: &[u8], kind: Body) -> io::Result<(String, Vec<Span>)> {
         let paragraph = |name: &[u8]| ns == TEXT && matches!(name, b"p" | b"h");
         match event {
             Event::Start(_) if skipped > 0 => skipped += 1,
-            Event::Start(tag) if !body => body = ns == OFFICE && tag.local_name().as_ref() == kind.name(),
+            Event::Start(tag) if !body => {
+                body = ns == OFFICE && tag.local_name().as_ref() == kind.name()
+            }
             Event::Start(tag) if kind.left_out(ns, tag.local_name().as_ref()) => skipped = 1,
-            Event::Start(tag) | Event::Empty(tag) if inside && ns == DRAW && tag.local_name().as_ref() == b"page" => {
+            Event::Start(tag) | Event::Empty(tag)
+                if inside && ns == DRAW && tag.local_name().as_ref() == b"page" =>
+            {
                 slides += 1;
                 if slides > 1 {
                     if out.ends_with('\n') {
@@ -158,35 +194,56 @@ fn read(bytes: &[u8], kind: Body) -> io::Result<(String, Vec<Span>)> {
                 spans.push((attribute(&tag, b"style-name")?, out.len()..out.len()));
                 out.push('\n');
             }
-            Event::Empty(tag) if inside && open > 0 && ns == TEXT => match tag.local_name().as_ref() {
-                b"s" => {
-                    let count = tag.attributes().filter_map(Result::ok).find(|attr| attr.key.local_name().as_ref() == b"c");
-                    let count = match count {
-                        Some(attr) => attr.normalized_value(XmlVersion::Explicit1_0).map_err(bad)?.parse::<usize>().map_err(bad)?,
-                        None => 1,
-                    };
-                    out.extend(std::iter::repeat_n(' ', count));
+            Event::Empty(tag) if inside && open > 0 && ns == TEXT => {
+                match tag.local_name().as_ref() {
+                    b"s" => {
+                        let count = tag
+                            .attributes()
+                            .filter_map(Result::ok)
+                            .find(|attr| attr.key.local_name().as_ref() == b"c");
+                        let count = match count {
+                            Some(attr) => attr
+                                .normalized_value(XmlVersion::Explicit1_0)
+                                .map_err(bad)?
+                                .parse::<usize>()
+                                .map_err(bad)?,
+                            None => 1,
+                        };
+                        out.extend(std::iter::repeat_n(' ', count));
+                    }
+                    b"tab" => out.push('\t'),
+                    b"line-break" => out.push('\n'),
+                    _ => {}
                 }
-                b"tab" => out.push('\t'),
-                b"line-break" => out.push('\n'),
-                _ => {}
-            },
+            }
             Event::End(_) if skipped > 0 => skipped -= 1,
             Event::End(tag) if inside && paragraph(tag.local_name().as_ref()) => {
                 open -= 1;
-                let (style, start) = starts.pop().ok_or_else(|| bad("a paragraph closed twice"))?;
+                let (style, start) = starts
+                    .pop()
+                    .ok_or_else(|| bad("a paragraph closed twice"))?;
                 spans.push((style, start..out.len()));
                 out.push('\n');
             }
-            Event::End(tag) if inside && ns == OFFICE && tag.local_name().as_ref() == kind.name() => break,
-            Event::Text(text) if inside && open > 0 => out.push_str(&text.xml10_content().map_err(bad)?),
-            Event::GeneralRef(entity) if inside && open > 0 => match entity.resolve_char_ref().map_err(bad)? {
-                Some(char) => out.push(char),
-                None => {
-                    let name = entity.decode().map_err(bad)?;
-                    out.push_str(resolve_xml_entity(&name).ok_or_else(|| bad(format!("&{name};")))?);
+            Event::End(tag)
+                if inside && ns == OFFICE && tag.local_name().as_ref() == kind.name() =>
+            {
+                break;
+            }
+            Event::Text(text) if inside && open > 0 => {
+                out.push_str(&text.xml10_content().map_err(bad)?)
+            }
+            Event::GeneralRef(entity) if inside && open > 0 => {
+                match entity.resolve_char_ref().map_err(bad)? {
+                    Some(char) => out.push(char),
+                    None => {
+                        let name = entity.decode().map_err(bad)?;
+                        out.push_str(
+                            resolve_xml_entity(&name).ok_or_else(|| bad(format!("&{name};")))?,
+                        );
+                    }
                 }
-            },
+            }
             Event::Eof => return Err(bad("no document body")),
             _ => {}
         }
@@ -214,13 +271,19 @@ mod tests {
     #[test]
     fn paragraphs_come_one_per_line() {
         let body = r#"<text:h text:outline-level="1">Title</text:h><text:p>a<text:s/>b<text:s text:c="3"/>c<text:tab/>d<text:line-break/>e &amp; &#x1F600; 世界</text:p><text:p/><text:p><text:span>span</text:span></text:p>"#;
-        assert_eq!(body_text(doc(body).as_bytes()).expect("reads"), "Title\na b   c\td\ne & 😀 世界\n\nspan");
+        assert_eq!(
+            body_text(doc(body).as_bytes()).expect("reads"),
+            "Title\na b   c\td\ne & 😀 世界\n\nspan"
+        );
     }
 
     #[test]
     fn tables_and_lists_count_as_paragraphs() {
         let body = r#"<table:table><table:table-row><table:table-cell><text:p>A1</text:p></table:table-cell><table:table-cell><text:p>B1</text:p></table:table-cell></table:table-row></table:table><text:list><text:list-item><text:p>item</text:p></text:list-item></text:list>"#;
-        assert_eq!(body_text(doc(body).as_bytes()).expect("reads"), "A1\nB1\nitem");
+        assert_eq!(
+            body_text(doc(body).as_bytes()).expect("reads"),
+            "A1\nB1\nitem"
+        );
     }
 
     #[test]
@@ -238,17 +301,38 @@ mod tests {
         };
         let body = r#"<text:h text:style-name="Heading_20_1">Title</text:h><text:p text:style-name="P1">a<text:line-break/>b</text:p><text:p>bare</text:p><text:p text:style-name="P2">auto</text:p><text:p text:style-name="Standard"/><text:list><text:list-item><text:p text:style-name="Text_20_body">item</text:p></text:list-item></text:list>"#;
         let got = body_paragraphs(styled(body).as_bytes()).expect("reads");
-        let want = [("Heading 1", "Title"), ("Text body", "a\nb"), ("Standard", "bare"), ("Standard", "auto"), ("Standard", ""), ("Text body", "item")];
-        assert_eq!(got, want.map(|(style, text)| (style.to_owned(), text.to_owned())));
-        assert!(body_paragraphs(styled(r#"<text:p text:style-name="Gone">x</text:p>"#).as_bytes()).is_err(), "an unknown style");
-        assert_eq!(body_text(styled(body).as_bytes()).expect("reads"), "Title\na\nb\nbare\nauto\n\nitem", "plain get is unchanged");
+        let want = [
+            ("Heading 1", "Title"),
+            ("Text body", "a\nb"),
+            ("Standard", "bare"),
+            ("Standard", "auto"),
+            ("Standard", ""),
+            ("Text body", "item"),
+        ];
+        assert_eq!(
+            got,
+            want.map(|(style, text)| (style.to_owned(), text.to_owned()))
+        );
+        assert!(
+            body_paragraphs(styled(r#"<text:p text:style-name="Gone">x</text:p>"#).as_bytes())
+                .is_err(),
+            "an unknown style"
+        );
+        assert_eq!(
+            body_text(styled(body).as_bytes()).expect("reads"),
+            "Title\na\nb\nbare\nauto\n\nitem",
+            "plain get is unchanged"
+        );
     }
 
     #[test]
     fn a_document_without_a_text_body_is_refused() {
         assert!(body_text(b"<office:document/>").is_err());
         assert!(body_text(b"not xml <").is_err());
-        assert!(slide_text(doc("<text:p>a</text:p>").as_bytes()).is_err(), "text is no deck");
+        assert!(
+            slide_text(doc("<text:p>a</text:p>").as_bytes()).is_err(),
+            "text is no deck"
+        );
     }
 
     #[test]
@@ -257,6 +341,9 @@ mod tests {
         let deck = format!(
             r#"<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:officeooo="http://openoffice.org/2009/office"><office:body><office:presentation>{slides}</office:presentation></office:body></office:document>"#
         );
-        assert_eq!(slide_text(deck.as_bytes()).expect("reads"), "Title\na\tb\x0c\x0cshape\ncell\ngrouped");
+        assert_eq!(
+            slide_text(deck.as_bytes()).expect("reads"),
+            "Title\na\tb\x0c\x0cshape\ncell\ngrouped"
+        );
     }
 }

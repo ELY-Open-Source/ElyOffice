@@ -9,8 +9,18 @@ use super::Saving;
 use crate::{After, Tabs as _, text};
 
 /// A program hears at once; a person picks a place.
-pub(super) fn gone<H: Saving>(host: &mut H, id: u64, path: &Path, then: Option<After>, window: &mut Window, cx: &mut Context<H>) {
-    log::warn!("office: {} is gone; tab {id} cannot save in place", path.display());
+pub(super) fn gone<H: Saving>(
+    host: &mut H,
+    id: u64,
+    path: &Path,
+    then: Option<After>,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    log::warn!(
+        "office: {} is gone; tab {id} cannot save in place",
+        path.display()
+    );
     let Some(tab) = host.tab_mut(id) else {
         return host.closed_first(id, then, window, cx);
     };
@@ -20,7 +30,10 @@ pub(super) fn gone<H: Saving>(host: &mut H, id: u64, path: &Path, then: Option<A
     cx.notify();
     // Only a program's save waits here.
     if host.core().saving.iter().any(|(tab, _)| *tab == id) {
-        let why = format!("{} was moved or deleted; save it under another name", path.display());
+        let why = format!(
+            "{} was moved or deleted; save it under another name",
+            path.display()
+        );
         return host.core_mut().answer_saves(id, Err(why));
     }
     let words = text(cx, "office.gone", &[("name", &name)]);

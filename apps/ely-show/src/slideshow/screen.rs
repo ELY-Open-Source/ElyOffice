@@ -14,8 +14,8 @@ use ely_gpui_component::{
 use ely_office::prelude::*;
 use ely_platform::{AppId, settings::Store};
 use gpui::{
-    App, AppContext as _, BorrowAppContext as _, Context, DisplayEvent, DisplayId, Global, IntoElement, PlatformDisplay,
-    SharedString, Window,
+    App, AppContext as _, BorrowAppContext as _, Context, DisplayEvent, DisplayId, Global,
+    IntoElement, PlatformDisplay, SharedString, Window,
 };
 
 use crate::deck::Deck;
@@ -43,7 +43,10 @@ fn id_of(display: &Rc<dyn PlatformDisplay>) -> Option<String> {
     match display.uuid() {
         Ok(id) => Some(id.to_string()),
         Err(error) => {
-            log::warn!("show: screen {:?} has no id to remember: {error}", display.id());
+            log::warn!(
+                "show: screen {:?} has no id to remember: {error}",
+                display.id()
+            );
             None
         }
     }
@@ -62,13 +65,25 @@ fn write(mine: u64, uuid: &str) -> io::Result<bool> {
 /// Reads the stored pick once, at startup.
 pub fn load(cx: &mut App) {
     let stored = match Store::app(AppId::Show).and_then(|store| store.read()) {
-        Ok(fields) => fields.get(KEY).and_then(|value| value.as_str()).map(String::from),
+        Ok(fields) => fields
+            .get(KEY)
+            .and_then(|value| value.as_str())
+            .map(String::from),
         Err(error) => {
-            log::error!("show: the chosen screen is unreadable: {}", ely_lok::logged(&error));
+            log::error!(
+                "show: the chosen screen is unreadable: {}",
+                ely_lok::logged(&error)
+            );
             None
         }
     };
-    cx.set_global(Remembered { picked: None, stored, unsaved: None, unplugs: 0, gone: HashMap::new() });
+    cx.set_global(Remembered {
+        picked: None,
+        stored,
+        unsaved: None,
+        unplugs: 0,
+        gone: HashMap::new(),
+    });
     cx.observe_displays(|event, cx| {
         // Wayland may reuse a gone screen's number.
         if let DisplayEvent::Removed(id) = event {
@@ -87,7 +102,10 @@ pub fn load(cx: &mut App) {
         if let Some((mine, uuid)) = cx.global_mut::<Remembered>().unsaved.take()
             && let Err(error) = write(mine, &uuid)
         {
-            log::error!("show: the chosen screen was not saved at quit: {}", ely_lok::logged(&error));
+            log::error!(
+                "show: the chosen screen was not saved at quit: {}",
+                ely_lok::logged(&error)
+            );
         }
         async {}
     })
@@ -101,7 +119,10 @@ pub fn unplugs(cx: &App) -> u64 {
 
 /// Whether `display` is still the screen seen at `since`.
 pub fn same(display: DisplayId, since: u64, cx: &App) -> bool {
-    cx.global::<Remembered>().gone.get(&display).is_none_or(|at| *at <= since)
+    cx.global::<Remembered>()
+        .gone
+        .get(&display)
+        .is_none_or(|at| *at <= since)
 }
 
 /// Whether `display` is plugged in and unchanged since `since`.
@@ -114,16 +135,28 @@ pub fn list(cx: &App) -> Vec<Rc<dyn PlatformDisplay>> {
     let mut screens = cx.displays();
     screens.sort_by(|a, b| {
         let (a, b) = (a.bounds().origin, b.bounds().origin);
-        f32::from(a.x).total_cmp(&f32::from(b.x)).then(f32::from(a.y).total_cmp(&f32::from(b.y)))
+        f32::from(a.x)
+            .total_cmp(&f32::from(b.x))
+            .then(f32::from(a.y).total_cmp(&f32::from(b.y)))
     });
     screens
 }
 
 /// This session's pick, the stored one, or a secondary.
-fn pick_among(ids: &[(DisplayId, Option<String>)], picked: Option<DisplayId>, stored: Option<&str>, secondary: impl Fn(usize) -> bool) -> usize {
+fn pick_among(
+    ids: &[(DisplayId, Option<String>)],
+    picked: Option<DisplayId>,
+    stored: Option<&str>,
+    secondary: impl Fn(usize) -> bool,
+) -> usize {
     let now = picked.and_then(|picked| ids.iter().position(|(id, _)| *id == picked));
-    let kept = stored.and_then(|kept| ids.iter().position(|(_, uuid)| uuid.as_deref() == Some(kept)));
-    now.or(kept).or_else(|| (0..ids.len()).find(|at| secondary(*at))).unwrap_or(0)
+    let kept = stored.and_then(|kept| {
+        ids.iter()
+            .position(|(_, uuid)| uuid.as_deref() == Some(kept))
+    });
+    now.or(kept)
+        .or_else(|| (0..ids.len()).find(|at| secondary(*at)))
+        .unwrap_or(0)
 }
 
 /// The chosen screen; None with no screens.
@@ -132,14 +165,22 @@ pub fn chosen(cx: &mut App) -> Option<DisplayId> {
     let (picked, stored) = (kept.picked, kept.stored.clone());
     let screens = list(cx);
     let primary = cx.primary_display().map(|display| display.id());
-    let ids: Vec<_> = screens.iter().map(|display| (display.id(), id_of(display))).collect();
-    let at = pick_among(&ids, picked, stored.as_deref(), |at| primary.is_some_and(|primary| ids[at].0 != primary));
+    let ids: Vec<_> = screens
+        .iter()
+        .map(|display| (display.id(), id_of(display)))
+        .collect();
+    let at = pick_among(&ids, picked, stored.as_deref(), |at| {
+        primary.is_some_and(|primary| ids[at].0 != primary)
+    });
     ids.get(at).map(|(id, _)| *id)
 }
 
 /// Keeps `display`; its pending save, if it has an id.
 fn keep(display: DisplayId, cx: &mut App) -> Option<(u64, String)> {
-    let uuid = list(cx).iter().find(|screen| screen.id() == display).and_then(id_of);
+    let uuid = list(cx)
+        .iter()
+        .find(|screen| screen.id() == display)
+        .and_then(id_of);
     let save = uuid.map(|uuid| (NEWEST.fetch_add(1, Ordering::SeqCst) + 1, uuid));
     cx.update_global(|kept: &mut Remembered, _| {
         kept.picked = Some(display);
@@ -174,11 +215,16 @@ pub fn picker(cx: &mut Context<Deck>) -> Option<impl IntoElement + use<>> {
     }
     let current = chosen(cx)?;
     let deck = cx.entity();
-    let menu = screens.iter().enumerate().fold(Menu::new(), |menu, (at, display)| {
-        let (deck, id, seen) = (deck.clone(), display.id(), unplugs(cx));
-        let item = MenuItem::radio(name(at, display, cx), id == current);
-        menu.item(item.on_click(move |window, cx| deck.update(cx, |deck, cx| deck.choose_screen(id, seen, window, cx))))
-    });
+    let menu = screens
+        .iter()
+        .enumerate()
+        .fold(Menu::new(), |menu, (at, display)| {
+            let (deck, id, seen) = (deck.clone(), display.id(), unplugs(cx));
+            let item = MenuItem::radio(name(at, display, cx), id == current);
+            menu.item(item.on_click(move |window, cx| {
+                deck.update(cx, |deck, cx| deck.choose_screen(id, seen, window, cx))
+            }))
+        });
     let at = screens.iter().position(|display| display.id() == current)?;
     let label = name(at, &screens[at], cx);
     Some(DropdownMenu::new("show-screen", label, menu).variant(ButtonVariant::Ghost))
@@ -186,7 +232,12 @@ pub fn picker(cx: &mut Context<Deck>) -> Option<impl IntoElement + use<>> {
 
 impl Deck {
     /// Keeps a live `display`; says when it is not saved.
-    pub fn remember_screen(&mut self, display: DisplayId, since: u64, cx: &mut Context<Self>) -> bool {
+    pub fn remember_screen(
+        &mut self,
+        display: DisplayId,
+        since: u64,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if !live(display, since, cx) {
             log::warn!("show: screen {display:?} was unplugged; not kept");
             return false;
@@ -202,10 +253,15 @@ impl Deck {
             let written = written.await;
             let shown = deck.update(cx, |deck, cx| match written {
                 Ok(_) => {
-                    cx.global_mut::<Remembered>().unsaved.take_if(|(at, _)| *at == mine);
+                    cx.global_mut::<Remembered>()
+                        .unsaved
+                        .take_if(|(at, _)| *at == mine);
                 }
                 Err(error) => {
-                    log::error!("show: the chosen screen was not saved: {}", ely_lok::logged(&error));
+                    log::error!(
+                        "show: the chosen screen was not saved: {}",
+                        ely_lok::logged(&error)
+                    );
                     // A newer pick has its own save to report.
                     if NEWEST.load(Ordering::SeqCst) != mine {
                         return;
@@ -223,7 +279,13 @@ impl Deck {
     }
 
     /// Remembers `display` and takes this window there.
-    pub fn choose_screen(&mut self, display: DisplayId, since: u64, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn choose_screen(
+        &mut self,
+        display: DisplayId,
+        since: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.remember_screen(display, since, cx) {
             return;
         }

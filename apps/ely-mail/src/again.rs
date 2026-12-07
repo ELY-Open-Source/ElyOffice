@@ -39,16 +39,31 @@ impl Mail {
     }
 
     /// The words when `signed` is not the account's address.
-    pub(crate) fn not_its_own(&self, id: AccountId, signed: &str, cx: &App) -> Option<SharedString> {
+    pub(crate) fn not_its_own(
+        &self,
+        id: AccountId,
+        signed: &str,
+        cx: &App,
+    ) -> Option<SharedString> {
         match self.own_address(id) {
             Some(own) if own.eq_ignore_ascii_case(signed) => None,
-            Some(own) => Some(text(cx, "mail.again.other", &[("address", own), ("signed", signed)])),
+            Some(own) => Some(text(
+                cx,
+                "mail.again.other",
+                &[("address", own), ("signed", signed)],
+            )),
             None => Some(text(cx, "mail.again.gone", &[])),
         }
     }
 
     /// Keeps the new refresh token, then syncs.
-    pub(crate) fn keep_again(&mut self, id: AccountId, asked: u64, kept: String, cx: &mut Context<Self>) {
+    pub(crate) fn keep_again(
+        &mut self,
+        id: AccountId,
+        asked: u64,
+        kept: String,
+        cx: &mut Context<Self>,
+    ) {
         let Some((_, account)) = self.accounts().iter().find(|(each, _)| *each == id) else {
             let words = text(cx, "mail.again.gone", &[]);
             return self.halt(words, cx);
@@ -58,18 +73,31 @@ impl Mail {
         let held = cx.background_spawn(async move { vault.put(&name, &kept) });
         cx.spawn(async move |this, cx| {
             let held = held.await;
-            this.update(cx, |mail, cx| mail.kept_again(id, asked, &address, held, cx))
-                .ok();
+            this.update(cx, |mail, cx| {
+                mail.kept_again(id, asked, &address, held, cx)
+            })
+            .ok();
         })
         .detach();
     }
 
-    fn kept_again(&mut self, id: AccountId, asked: u64, address: &str, held: Kept, cx: &mut Context<Self>) {
+    fn kept_again(
+        &mut self,
+        id: AccountId,
+        asked: u64,
+        address: &str,
+        held: Kept,
+        cx: &mut Context<Self>,
+    ) {
         log::info!("mail: account {} signed in again", id.0);
         if self.awaiting(asked).is_some() {
             self.adding = None;
         }
-        self.toast(text(cx, "mail.again.done", &[("address", address)]), Severity::Success, cx);
+        self.toast(
+            text(cx, "mail.again.done", &[("address", address)]),
+            Severity::Success,
+            cx,
+        );
         if let Kept::Session(reason) = held {
             let words = text(cx, "mail.add.session_only", &[("error", &reason)]);
             self.toast(words, Severity::Warning, cx);
@@ -82,7 +110,10 @@ impl Mail {
             }
             // A run on the old token would bring it back.
             if let Some(task) = syncing.task.take() {
-                log::info!("mail: account {} starts its sync over on the new token", id.0);
+                log::info!(
+                    "mail: account {} starts its sync over on the new token",
+                    id.0
+                );
                 task.abort();
             }
         }

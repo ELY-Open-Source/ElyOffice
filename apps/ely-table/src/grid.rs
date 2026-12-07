@@ -9,7 +9,8 @@ use ely_office::prelude::*;
 use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FontWeight, InteractiveElement as _,
     IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Window, div, px, transparent_black,
+    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Window, div,
+    px, transparent_black,
 };
 
 mod fill;
@@ -19,7 +20,11 @@ use crate::book::Book;
 /// A drag over the grid.
 pub enum Drag {
     /// A column or row edge; `at` the pointer along it.
-    Size { column: bool, index: u32, at: Option<Pixels> },
+    Size {
+        column: bool,
+        index: u32,
+        at: Option<Pixels>,
+    },
     /// The fill handle, to the cell under the pointer.
     Fill { to: Option<(u32, u32)> },
     /// Across headers, selecting; `add` keeps earlier picks.
@@ -53,7 +58,8 @@ impl Book {
             tab.extra.geometry.columns.clone(),
         );
         let theme = cx.theme();
-        let (border, sunken, hover) = (theme.colors.border, theme.colors.sunken, theme.colors.hover);
+        let (border, sunken, hover) =
+            (theme.colors.border, theme.colors.sunken, theme.colors.hover);
         let headers = !self.active_tab().is_some_and(|tab| tab.extra.bare);
         let column_strip = headers.then(|| self.strip(&view, &columns, true, cx));
         let row_strip = headers.then(|| self.strip(&view, &rows, false, cx));
@@ -81,7 +87,11 @@ impl Book {
                         book.select_sheet(cx);
                     }
                 }));
-            div().debug_selector(|| "table-headers".into()).flex().child(corner).child(strip)
+            div()
+                .debug_selector(|| "table-headers".into())
+                .flex()
+                .child(corner)
+                .child(strip)
         });
         div()
             .flex_1()
@@ -93,11 +103,14 @@ impl Book {
             .capture_any_mouse_down(cx.listener(|book, _, _, cx| book.end_draft(cx)))
             .on_mouse_move(cx.listener(Self::on_drag_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_drag_end))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|book, _, _, cx| {
-                if book.drag.take().is_some() {
-                    cx.notify();
-                }
-            }))
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|book, _, _, cx| {
+                    if book.drag.take().is_some() {
+                        cx.notify();
+                    }
+                }),
+            )
             .children(top)
             .child(
                 div().flex_1().min_h_0().flex().children(row_strip).child(
@@ -134,10 +147,20 @@ impl Book {
         // Each pane's indexes, frozen or split first, clipped to it.
         for (pane, (start, end)) in panes.iter().copied().enumerate() {
             let place = |twips: i32| read.place_in(column, pane, twips);
-            let (begin, limit) = (place(start), if pane + 1 == panes.len() { length } else { place(end) });
+            let (begin, limit) = (
+                place(start),
+                if pane + 1 == panes.len() {
+                    length
+                } else {
+                    place(end)
+                },
+            );
             let mut index = axis.at(start);
             while index < axis.count() && place(axis.start(index)) < limit {
-                let (from, to) = (place(axis.start(index)).max(begin), place(axis.start(index + 1)).min(limit));
+                let (from, to) = (
+                    place(axis.start(index)).max(begin),
+                    place(axis.start(index + 1)).min(limit),
+                );
                 if to > from {
                     spans.push((index, from, to - from));
                 }
@@ -174,8 +197,18 @@ impl Book {
     }
 
     /// Selects a header's row or column.
-    pub(crate) fn select_header(&mut self, column: bool, index: u32, modifier: &str, cx: &mut Context<Self>) {
-        let id = if column { "select.column" } else { "select.row" };
+    pub(crate) fn select_header(
+        &mut self,
+        column: bool,
+        index: u32,
+        modifier: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let id = if column {
+            "select.column"
+        } else {
+            "select.row"
+        };
         self.run_active(id, &[&index.to_string(), modifier], cx);
     }
 
@@ -188,7 +221,12 @@ impl Book {
 
     /// Where a dragged edge will land, with its live size.
     fn guide(&self, view: &Entity<LokView>, cx: &Context<Self>) -> Option<AnyElement> {
-        let Some(Drag::Size { column, index, at: Some(at) }) = self.drag else {
+        let Some(Drag::Size {
+            column,
+            index,
+            at: Some(at),
+        }) = self.drag
+        else {
             return None;
         };
         let geometry = &self.active_tab()?.extra.geometry;
@@ -233,7 +271,11 @@ impl Book {
                         book.drag = None;
                         return book.fit(column, index, cx);
                     }
-                    book.drag = Some(Drag::Size { column, index, at: None });
+                    book.drag = Some(Drag::Size {
+                        column,
+                        index,
+                        at: None,
+                    });
                 }),
             );
         let edge = if column {
@@ -273,7 +315,11 @@ impl Book {
                 cx.listener(move |book, event: &MouseDownEvent, _, cx| {
                     book.select_header(column, index, &modifier(&event.modifiers, cx), cx);
                     let add = event.modifiers.secondary(cx);
-                    book.drag = Some(Drag::Headers { column, last: index, add });
+                    book.drag = Some(Drag::Headers {
+                        column,
+                        last: index,
+                        add,
+                    });
                 }),
             )
             .on_mouse_down(
@@ -300,7 +346,10 @@ impl Book {
             .child(edge);
         if active {
             cell = cell
-                .bg(theme.colors.selection.alpha(theme.colors.selection.a.min(0.22)))
+                .bg(theme
+                    .colors
+                    .selection
+                    .alpha(theme.colors.selection.a.min(0.22)))
                 .font_weight(FontWeight::SEMIBOLD);
         }
         let cell = if column {
@@ -332,7 +381,10 @@ impl Book {
         }
         // The area projects whole into one pane.
         let bounds = read.screen_rect(area);
-        let (start, corner) = (bounds.origin - read.origin(), bounds.bottom_right() - read.origin());
+        let (start, corner) = (
+            bounds.origin - read.origin(),
+            bounds.bottom_right() - read.origin(),
+        );
         // Scrolled under the frozen part, the area shows nothing.
         if corner.x <= start.x || corner.y <= start.y {
             return None;
@@ -345,7 +397,11 @@ impl Book {
             }) => {
                 let geometry = &self.active_tab()?.extra.geometry;
                 let (x0, y0, x1, y1) = fill::fill_bounds(area, (*column, *row), geometry);
-                Some(fill::outline(read.place((x0, y0)), read.place((x1, y1)), fill))
+                Some(fill::outline(
+                    read.place((x0, y0)),
+                    read.place((x1, y1)),
+                    fill,
+                ))
             }
             _ => None,
         };
@@ -379,7 +435,11 @@ impl Book {
 
     fn on_drag_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(Drag::Size { column, at, .. }) = &mut self.drag {
-            *at = Some(if *column { event.position.x } else { event.position.y });
+            *at = Some(if *column {
+                event.position.x
+            } else {
+                event.position.y
+            });
             return cx.notify();
         }
         if let Some(Drag::Headers { column, last, add }) = self.drag {
@@ -427,7 +487,11 @@ impl Book {
                 let twips = (if column { x } else { y }) - axis.start(index);
                 let size = mm100(twips).clamp(1, 65535).to_string();
                 // The kernel sizes the selection when it holds this.
-                let id = if column { "columns.width" } else { "rows.height" };
+                let id = if column {
+                    "columns.width"
+                } else {
+                    "rows.height"
+                };
                 log::info!("table: {id} {} to {size}", index + 1);
                 self.run_active(id, &[&size, &(index + 1).to_string()], cx);
             }
@@ -435,7 +499,11 @@ impl Book {
                 to: Some((column, row)),
             } => {
                 // Excel's toggle: Ctrl, or Option on macOS.
-                let held = if cfg!(target_os = "macos") { event.modifiers.alt } else { event.modifiers.control };
+                let held = if cfg!(target_os = "macos") {
+                    event.modifiers.alt
+                } else {
+                    event.modifiers.control
+                };
                 let copy = self.active_tab().is_some_and(|tab| {
                     let cell = tab.view.read(cx).cell();
                     fill::copies(held, &cell.address, &cell.formula)
@@ -448,18 +516,33 @@ impl Book {
     }
 
     /// Extends a header drag to the one under the pointer.
-    fn drag_headers(&mut self, column: bool, last: u32, add: bool, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+    fn drag_headers(
+        &mut self,
+        column: bool,
+        last: u32,
+        add: bool,
+        event: &MouseMoveEvent,
+        cx: &mut Context<Self>,
+    ) {
         let Some(tab) = self.active_tab() else {
             return;
         };
         let read = tab.view.read(cx);
         let (x, y) = read.twips_at(event.position - read.origin());
         let geometry = &tab.extra.geometry;
-        let index = if column { geometry.columns.at(x) } else { geometry.rows.at(y) };
+        let index = if column {
+            geometry.columns.at(x)
+        } else {
+            geometry.rows.at(y)
+        };
         if index == last {
             return;
         }
-        self.drag = Some(Drag::Headers { column, last: index, add });
+        self.drag = Some(Drag::Headers {
+            column,
+            last: index,
+            add,
+        });
         // As Shift+click: from the anchor to here.
         self.select_header(column, index, &bits(true, add), cx);
     }

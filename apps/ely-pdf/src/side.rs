@@ -10,12 +10,16 @@ use ely_gpui_component::{
     theme::{ActiveTheme as _, ControlSize},
 };
 use gpui::{
-    Action, App, Axis, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render, RenderImage, Role,
-    StatefulInteractiveElement as _, Styled as _, UniformListScrollHandle, WeakEntity, Window, div, img,
-    prelude::FluentBuilder as _, px, uniform_list,
+    Action, App, Axis, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, RenderImage, Role, StatefulInteractiveElement as _, Styled as _,
+    UniformListScrollHandle, WeakEntity, Window, div, img, prelude::FluentBuilder as _, px,
+    uniform_list,
 };
 
-use crate::organize::{CropPages, DeletePages, ExtractPages, InsertBlankPage, InsertPagesFromFile, RotatePagesLeft, RotatePagesRight};
+use crate::organize::{
+    CropPages, DeletePages, ExtractPages, InsertBlankPage, InsertPagesFromFile, RotatePagesLeft,
+    RotatePagesRight,
+};
 use crate::view::PdfView;
 use crate::viewer::Viewer;
 
@@ -59,12 +63,23 @@ pub struct Side {
 impl Side {
     pub fn new(viewer: &Entity<Viewer>, cx: &mut Context<Self>) -> Self {
         cx.observe(viewer, |_, _, cx| cx.notify()).detach();
-        Side { viewer: viewer.downgrade(), pane: Pane::Pages, watched: None, scroll: UniformListScrollHandle::new(), edge: 0.0, rolling: false }
+        Side {
+            viewer: viewer.downgrade(),
+            pane: Pane::Pages,
+            watched: None,
+            scroll: UniformListScrollHandle::new(),
+            edge: 0.0,
+            rolling: false,
+        }
     }
 
     /// Follows `view`, dropping the one followed before.
     fn watch(&mut self, view: &Entity<PdfView>, cx: &mut Context<Self>) {
-        if self.watched.as_ref().is_some_and(|(id, _)| *id == view.entity_id()) {
+        if self
+            .watched
+            .as_ref()
+            .is_some_and(|(id, _)| *id == view.entity_id())
+        {
             return;
         }
         let watching = cx.observe(view, |_, _, cx| cx.notify());
@@ -72,7 +87,12 @@ impl Side {
     }
 
     /// Rolls the list while a drag holds near an end.
-    fn drag_near(&mut self, event: &gpui::DragMoveEvent<Dragged>, window: &mut Window, cx: &mut Context<Self>) {
+    fn drag_near(
+        &mut self,
+        event: &gpui::DragMoveEvent<Dragged>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (at, list) = (event.event.position, event.bounds);
         self.edge = match () {
             _ if !list.contains(&at) => 0.0,
@@ -84,12 +104,14 @@ impl Side {
             return;
         }
         self.rolling = true;
-        cx.spawn_in(window, async move |side, cx| loop {
-            cx.background_executor().timer(TICK).await;
-            match side.update_in(cx, |side, window, cx| side.roll(window, cx)) {
-                Ok(true) => {}
-                Ok(false) => break,
-                Err(error) => break log::info!("pdf: the page list closed mid-drag: {error}"),
+        cx.spawn_in(window, async move |side, cx| {
+            loop {
+                cx.background_executor().timer(TICK).await;
+                match side.update_in(cx, |side, window, cx| side.roll(window, cx)) {
+                    Ok(true) => {}
+                    Ok(false) => break,
+                    Err(error) => break log::info!("pdf: the page list closed mid-drag: {error}"),
+                }
             }
         })
         .detach();
@@ -107,10 +129,20 @@ impl Side {
         list.set_offset(gpui::point(now.x, y));
         // Rows moved under the hand: aim anew.
         let down = f32::from(window.mouse_position().y - list.bounds().top() - y) / ROW;
-        if let Some(view) = self.viewer.upgrade().and_then(|viewer| viewer.read(cx).active_view()) {
+        if let Some(view) = self
+            .viewer
+            .upgrade()
+            .and_then(|viewer| viewer.read(cx).active_view())
+        {
             view.update(cx, |view, cx| {
                 let row = down.floor() as usize;
-                view.aimed = (row < view.sizes.len()).then(|| if down.fract() >= 0.5 { (row + 1, true) } else { (row, false) });
+                view.aimed = (row < view.sizes.len()).then(|| {
+                    if down.fract() >= 0.5 {
+                        (row + 1, true)
+                    } else {
+                        (row, false)
+                    }
+                });
                 cx.notify();
             });
         }
@@ -157,12 +189,16 @@ impl PdfView {
     }
 
     /// Asks for the first missing picture in `rows`.
-    fn ask_thumb(&mut self, rows: Range<usize>, sf: f32, cx: &mut Context<Self>) {
+    pub(crate) fn ask_thumb(&mut self, rows: Range<usize>, sf: f32, cx: &mut Context<Self>) {
         if self.thumbing || !self.screen_ready(sf) {
             return;
         }
-        let due = |page: &usize| !self.thumbs.contains_key(page) || self.thumbs_stale.contains(page);
-        let Some(page) = rows.clone().find(|page| due(page) && !self.thumbs_failed.contains(page)) else {
+        let due =
+            |page: &usize| !self.thumbs.contains_key(page) || self.thumbs_stale.contains(page);
+        let Some(page) = rows
+            .clone()
+            .find(|page| due(page) && !self.thumbs_failed.contains(page))
+        else {
             return;
         };
         let (w, h) = self.sizes[page];
@@ -183,7 +219,9 @@ impl PdfView {
                     }
                     drawn.bgra
                 });
-                match painted.map(|bgra| crate::pages::picture((tile[2] as u32, tile[3] as u32), bgra)) {
+                match painted
+                    .map(|bgra| crate::pages::picture((tile[2] as u32, tile[3] as u32), bgra))
+                {
                     Ok(Some(image)) => {
                         view.thumbs_stale.remove(&page);
                         if let Some(old) = view.thumbs.insert(page, image) {
@@ -191,7 +229,9 @@ impl PdfView {
                         }
                     }
                     Ok(None) => log::error!("pdf: a page picture came back the wrong size"),
-                    Err(error) if ely_pdf_engine::is_stale(&error) => log::info!("pdf: a page picture from before an edit is dropped"),
+                    Err(error) if ely_pdf_engine::is_stale(&error) => {
+                        log::info!("pdf: a page picture from before an edit is dropped")
+                    }
                     Err(error) => {
                         view.thumbs_failed.insert(page);
                         view.fail("pdf.doing.thumbnail", &error, cx);
@@ -224,7 +264,11 @@ fn row(view: &Entity<PdfView>, page: usize, cx: &App) -> gpui::AnyElement {
     let aim = read.aimed.filter(|_| cx.has_active_drag());
     let dragged = Dragged {
         view: view.entity_id(),
-        pages: if picked { read.picked.clone() } else { BTreeSet::from([page]) },
+        pages: if picked {
+            read.picked.clone()
+        } else {
+            BTreeSet::from([page])
+        },
     };
     let ghost = label.clone();
     let height = (h * WIDTH / w).min(ROW - 24.0);
@@ -259,7 +303,11 @@ fn row(view: &Entity<PdfView>, page: usize, cx: &App) -> gpui::AnyElement {
             // The move that starts a drag missed the zones.
             window.defer(cx, |window, cx| {
                 let (position, modifiers) = (window.mouse_position(), window.modifiers());
-                let event = gpui::MouseMoveEvent { position, pressed_button: Some(gpui::MouseButton::Left), modifiers };
+                let event = gpui::MouseMoveEvent {
+                    position,
+                    pressed_button: Some(gpui::MouseButton::Left),
+                    modifiers,
+                };
                 window.dispatch_event(gpui::PlatformInput::MouseMove(event), cx);
             });
             DragGhost::new(ghost.clone(), None, cx)
@@ -271,9 +319,16 @@ fn row(view: &Entity<PdfView>, page: usize, cx: &App) -> gpui::AnyElement {
                 .border_1()
                 .border_color(if picked { colors.focus } else { colors.border })
                 .bg(gpui::white())
-                .when_some(picture, |frame, picture| frame.child(img(picture).size_full())),
+                .when_some(picture, |frame, picture| {
+                    frame.child(img(picture).size_full())
+                }),
         )
-        .child(div().text_xs().text_color(colors.fg_subtle).child((page + 1).to_string()))
+        .child(
+            div()
+                .text_xs()
+                .text_color(colors.fg_subtle)
+                .child((page + 1).to_string()),
+        )
         .child(zone(view, (page, false), aim, cx))
         .child(zone(view, (page + 1, true), aim, cx))
         .role(Role::ListItem)
@@ -285,11 +340,26 @@ fn row(view: &Entity<PdfView>, page: usize, cx: &App) -> gpui::AnyElement {
 }
 
 /// Half a row: drops land before page `to`.
-fn zone(view: &Entity<PdfView>, (to, low): (usize, bool), aim: Option<(usize, bool)>, cx: &App) -> gpui::Div {
+fn zone(
+    view: &Entity<PdfView>,
+    (to, low): (usize, bool),
+    aim: Option<(usize, bool)>,
+    cx: &App,
+) -> gpui::Div {
     let (aimed, dropped) = (view.clone(), view.clone());
     let zone = div().absolute().left_0().w_full().h(gpui::relative(0.5));
-    let line = div().debug_selector(|| "pdf-drop".into()).absolute().left_0().w_full().h(px(2.0)).bg(cx.theme().colors.focus);
-    let (zone, line) = if low { (zone.bottom_0(), line.bottom_0()) } else { (zone.top_0(), line.top_0()) };
+    let line = div()
+        .debug_selector(|| "pdf-drop".into())
+        .absolute()
+        .left_0()
+        .w_full()
+        .h(px(2.0))
+        .bg(cx.theme().colors.focus);
+    let (zone, line) = if low {
+        (zone.bottom_0(), line.bottom_0())
+    } else {
+        (zone.top_0(), line.top_0())
+    };
     zone.when(aim == Some((to, low)), |zone| zone.child(line))
         .on_drag_move(move |event: &gpui::DragMoveEvent<Dragged>, _, cx| {
             if event.drag(cx).view != aimed.entity_id() {
@@ -324,7 +394,11 @@ fn zone(view: &Entity<PdfView>, (to, low): (usize, bool), aim: Option<(usize, bo
 
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(view) = self.viewer.upgrade().and_then(|viewer| viewer.read(cx).active_view()) else {
+        let Some(view) = self
+            .viewer
+            .upgrade()
+            .and_then(|viewer| viewer.read(cx).active_view())
+        else {
             return div().into_any_element();
         };
         self.watch(&view, cx);
@@ -338,10 +412,26 @@ impl Render for Side {
         };
         let head = SegmentedControl::new("pdf-side-pane", value)
             .size(ControlSize::Sm)
-            .segment("pages", Viewer::text(cx, "pdf.side.pages", &[]), Some(IconName::FileText))
-            .segment("marks", Viewer::text(cx, "pdf.side.marks", &[]), Some(IconName::Bookmark))
-            .segment("notes", Viewer::text(cx, "pdf.side.notes", &[]), Some(IconName::StickyNote))
-            .segment("files", Viewer::text(cx, "pdf.side.files", &[]), Some(IconName::Paperclip))
+            .segment(
+                "pages",
+                Viewer::text(cx, "pdf.side.pages", &[]),
+                Some(IconName::FileText),
+            )
+            .segment(
+                "marks",
+                Viewer::text(cx, "pdf.side.marks", &[]),
+                Some(IconName::Bookmark),
+            )
+            .segment(
+                "notes",
+                Viewer::text(cx, "pdf.side.notes", &[]),
+                Some(IconName::StickyNote),
+            )
+            .segment(
+                "files",
+                Viewer::text(cx, "pdf.side.files", &[]),
+                Some(IconName::Paperclip),
+            )
             .on_change(move |value, _, cx| {
                 this.update(cx, |side, cx| {
                     side.pane = match value.as_ref() {
@@ -368,7 +458,12 @@ impl Render for Side {
                 .track_scroll(&self.scroll)
                 .size_full()
                 .pr(cx.theme().scrollbar_track().to_pixels(window.rem_size()));
-                let bar = Scrollbar::new("pdf-thumbs-bar", &self.scroll.0.borrow().base_handle, Axis::Vertical).auto();
+                let bar = Scrollbar::new(
+                    "pdf-thumbs-bar",
+                    &self.scroll.0.borrow().base_handle,
+                    Axis::Vertical,
+                )
+                .auto();
                 div()
                     .id("pdf-pages-list")
                     .debug_selector(|| "pdf-pages-list".into())
@@ -378,7 +473,11 @@ impl Render for Side {
                     .role(Role::List)
                     .aria_label(Viewer::text(cx, "pdf.side.pages", &[]))
                     .key_context(PAGES)
-                    .child(ContextMenu::new("pdf-thumbs-menu", popup(cx)).size_full().child(list))
+                    .child(
+                        ContextMenu::new("pdf-thumbs-menu", popup(cx))
+                            .size_full()
+                            .child(list),
+                    )
                     .child(bar)
                     .into_any_element()
             }

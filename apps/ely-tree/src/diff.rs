@@ -85,10 +85,16 @@ impl FileDiff {
 
     /// Either side is a symbolic link (mode 120000).
     pub fn link(&self) -> bool {
-        const MODES: [&str; 5] = ["new file mode ", "deleted file mode ", "old mode ", "new mode ", "index "];
-        self.head.iter().any(|line| {
-            MODES.iter().any(|m| line.starts_with(m)) && line.ends_with(" 120000")
-        })
+        const MODES: [&str; 5] = [
+            "new file mode ",
+            "deleted file mode ",
+            "old mode ",
+            "new mode ",
+            "index ",
+        ];
+        self.head
+            .iter()
+            .any(|line| MODES.iter().any(|m| line.starts_with(m)) && line.ends_with(" 120000"))
     }
 }
 

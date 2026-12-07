@@ -25,7 +25,10 @@ fn send() -> unsafe extern "C" fn() {
 fn class(name: &std::ffi::CStr) -> io::Result<Id> {
     let class = unsafe { objc_getClass(name.as_ptr()) };
     if class.is_null() {
-        return Err(io::Error::other(format!("no {} class", name.to_string_lossy())));
+        return Err(io::Error::other(format!(
+            "no {} class",
+            name.to_string_lossy()
+        )));
     }
     Ok(class)
 }
@@ -35,7 +38,10 @@ fn get(object: Id, selector: &std::ffi::CStr) -> io::Result<Id> {
     let f: F = unsafe { std::mem::transmute(send()) };
     let result = unsafe { f(object, sel_registerName(selector.as_ptr())) };
     if result.is_null() {
-        return Err(io::Error::other(format!("{} gave nothing", selector.to_string_lossy())));
+        return Err(io::Error::other(format!(
+            "{} gave nothing",
+            selector.to_string_lossy()
+        )));
     }
     Ok(result)
 }
@@ -52,21 +58,36 @@ pub fn check() -> io::Result<()> {
     if found != ACCESSORY {
         // Unbundled it starts prohibited; under load, at times regular.
         let was = found;
-        let done = unsafe { set(app, sel_registerName(c"setActivationPolicy:".as_ptr()), ACCESSORY) };
+        let done = unsafe {
+            set(
+                app,
+                sel_registerName(c"setActivationPolicy:".as_ptr()),
+                ACCESSORY,
+            )
+        };
         // A granted change lands a moment later.
         let asked = std::time::Instant::now();
         found = read();
-        while done != 0 && found != ACCESSORY && asked.elapsed() < std::time::Duration::from_secs(2) {
+        while done != 0 && found != ACCESSORY && asked.elapsed() < std::time::Duration::from_secs(2)
+        {
             std::thread::sleep(std::time::Duration::from_millis(5));
             found = read();
         }
         match was {
-            PROHIBITED => log::info!("lok: the unbundled worker asked for accessory ({done}), in {:?}", asked.elapsed()),
-            _ => log::warn!("lok: the worker came up with activation policy {was}; asked for accessory ({done}), in {:?}", asked.elapsed()),
+            PROHIBITED => log::info!(
+                "lok: the unbundled worker asked for accessory ({done}), in {:?}",
+                asked.elapsed()
+            ),
+            _ => log::warn!(
+                "lok: the worker came up with activation policy {was}; asked for accessory ({done}), in {:?}",
+                asked.elapsed()
+            ),
         }
     }
     if found != ACCESSORY {
-        return Err(io::Error::other(format!("the worker's activation policy is {found}, not accessory")));
+        return Err(io::Error::other(format!(
+            "the worker's activation policy is {found}, not accessory"
+        )));
     }
     log::info!("lok: the worker is an accessory app");
     Ok(())

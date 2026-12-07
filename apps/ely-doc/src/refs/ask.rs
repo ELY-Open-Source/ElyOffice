@@ -43,22 +43,27 @@ pub fn ask_dialog(
     .map(|key| (key, text(key)))
     .collect();
     let (asked, ask, over) = (ask.clone(), ask.clone(), over.clone());
-    PromptDialog::new(SharedString::from(format!("doc-ask-{}", over.opened)), text(title), field, dismiss)
-        .label(text(label))
-        .submit(submit)
-        .check(move |value| {
-            refuse(&asked, value.trim()).map_err(|key| {
-                let (_, why) = reasons
-                    .iter()
-                    .find(|(known, _)| *known == key)
-                    .expect("a reason");
-                why.clone()
-            })
+    PromptDialog::new(
+        SharedString::from(format!("doc-ask-{}", over.opened)),
+        text(title),
+        field,
+        dismiss,
+    )
+    .label(text(label))
+    .submit(submit)
+    .check(move |value| {
+        refuse(&asked, value.trim()).map_err(|key| {
+            let (_, why) = reasons
+                .iter()
+                .find(|(known, _)| *known == key)
+                .expect("a reason");
+            why.clone()
         })
-        .on_submit(move |value, _, cx| {
-            let value = value.trim().to_string();
-            this.update(cx, |docs, cx| docs.answer(&ask, &value, &over, cx))
-        })
+    })
+    .on_submit(move |value, _, cx| {
+        let value = value.trim().to_string();
+        this.update(cx, |docs, cx| docs.answer(&ask, &value, &over, cx))
+    })
 }
 
 /// Why a prompt's answer cannot go, by message key.

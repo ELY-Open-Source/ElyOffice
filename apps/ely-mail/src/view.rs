@@ -177,7 +177,10 @@ impl Mail {
             details = details.text(label("mail.sync.waiting"), waiting);
         }
         match &syncing.failed {
-            Some(error) => details.item(label("mail.status.failed"), failed_row(id, error, syncing.signed_out, cx)),
+            Some(error) => details.item(
+                label("mail.status.failed"),
+                failed_row(id, error, syncing.signed_out, cx),
+            ),
             None => details,
         }
     }
@@ -224,17 +227,31 @@ impl Mail {
 
 /// Why the last sync failed, in danger.
 fn failed_row(id: AccountId, error: &str, signed_out: bool, cx: &Context<Mail>) -> AnyElement {
-    let said = div()
-        .text_color(cx.theme().colors.danger)
-        .child(text(cx, "mail.sync.failed", &[("error", error)]));
+    let said = div().text_color(cx.theme().colors.danger).child(text(
+        cx,
+        "mail.sync.failed",
+        &[("error", error)],
+    ));
     let this = cx.weak_entity();
     let again = signed_out.then(|| {
-        let button = Button::new("mail-sign-in-again", text(cx, "mail.again.go", &[])).on_click(move |_, window, cx| {
-            this.update(cx, |mail, cx| mail.sign_in_again(id, window, cx)).ok();
-        });
-        div().debug_selector(|| "mail-sign-in-again".into()).child(button)
+        let button = Button::new("mail-sign-in-again", text(cx, "mail.again.go", &[])).on_click(
+            move |_, window, cx| {
+                this.update(cx, |mail, cx| mail.sign_in_again(id, window, cx))
+                    .ok();
+            },
+        );
+        div()
+            .debug_selector(|| "mail-sign-in-again".into())
+            .child(button)
     });
-    div().flex().flex_col().items_start().gap_2().child(said).children(again).into_any_element()
+    div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap_2()
+        .child(said)
+        .children(again)
+        .into_any_element()
 }
 
 /// What the rest download, then folders kept whole.

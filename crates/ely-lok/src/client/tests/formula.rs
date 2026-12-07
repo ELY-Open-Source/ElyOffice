@@ -27,7 +27,9 @@ fn type_text(worker: &mut Worker, doc: &Doc, text: &str) {
 fn values(worker: &mut Worker, doc: &Doc, range: &str) -> String {
     worker.run(doc, "cell.goto", &[range]).expect("the range");
     // Windows ends copied lines with CRLF.
-    doc.selection_text(worker).expect("the text").replace("\r\n", "\n")
+    doc.selection_text(worker)
+        .expect("the text")
+        .replace("\r\n", "\n")
 }
 
 #[test]
@@ -366,14 +368,29 @@ fn selection_figures_follow_the_cells_number_format() {
         return;
     }
     let (_dir, mut worker, doc, seen) = open();
-    enter(&mut worker, &doc, &[("H1", "8128.33333333333"), ("H2", "8128.33333333333")]);
+    enter(
+        &mut worker,
+        &doc,
+        &[("H1", "8128.33333333333"), ("H2", "8128.33333333333")],
+    );
     worker.run(&doc, "cell.goto", &["H1:H2"]).expect("both");
-    worker.run(&doc, "number.code", &["0.00"]).expect("two decimals");
+    worker
+        .run(&doc, "number.code", &["0.00"])
+        .expect("two decimals");
     let figures = |seen: &Events| {
-        seen.states.iter().rfind(|(name, _)| name == ".uno:StateTableCell").map(|(_, value)| value.clone())
+        seen.states
+            .iter()
+            .rfind(|(name, _)| name == ".uno:StateTableCell")
+            .map(|(_, value)| value.clone())
     };
-    let state = poll_until(&mut worker, &doc, &seen, HANG, |seen| figures(seen).is_some_and(|v| v.contains("8128.33;")));
-    assert!(figures(&state).is_some_and(|v| v.contains("Average: 8128.33;")), "{:?}", figures(&state));
+    let state = poll_until(&mut worker, &doc, &seen, HANG, |seen| {
+        figures(seen).is_some_and(|v| v.contains("8128.33;"))
+    });
+    assert!(
+        figures(&state).is_some_and(|v| v.contains("Average: 8128.33;")),
+        "{:?}",
+        figures(&state)
+    );
 }
 
 #[test]
@@ -394,13 +411,27 @@ fn selection_figures_are_average_count_and_sum_as_in_excel() {
     let mut worker = Worker::spawn(&install, &profile).expect("the worker");
     let source = dir.path().join("in.fods");
     write(&source, FODS);
-    let doc = worker.load(&crate::file_url(&source)).expect("the sheet loads");
-    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| seen.cell.cursor.is_some());
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the sheet loads");
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        seen.cell.cursor.is_some()
+    });
     enter(&mut worker, &doc, &[("H1", "1"), ("H2", "2"), ("H3", "x")]);
-    worker.run(&doc, "cell.goto", &["H1:H3"]).expect("all three");
+    worker
+        .run(&doc, "cell.goto", &["H1:H3"])
+        .expect("all three");
     let figures = |seen: &Events| {
-        seen.states.iter().rfind(|(name, _)| name == ".uno:StateTableCell").map(|(_, value)| value.clone())
+        seen.states
+            .iter()
+            .rfind(|(name, _)| name == ".uno:StateTableCell")
+            .map(|(_, value)| value.clone())
     };
-    let state = poll_until(&mut worker, &doc, &seen, HANG, |seen| figures(seen).is_some_and(|v| v.contains("CountA")));
-    assert_eq!(figures(&state).as_deref(), Some("Average: 1.5; CountA: 3; Sum: 3"));
+    let state = poll_until(&mut worker, &doc, &seen, HANG, |seen| {
+        figures(seen).is_some_and(|v| v.contains("CountA"))
+    });
+    assert_eq!(
+        figures(&state).as_deref(),
+        Some("Average: 1.5; CountA: 3; Sum: 3")
+    );
 }

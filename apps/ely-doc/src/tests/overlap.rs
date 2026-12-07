@@ -21,7 +21,10 @@ fn typing_during_a_closing_save_is_never_lost() {
     // The file is on disk; its landing has not run.
     let exporting = |app: &gpui::App| docs.read(app).tab(id).is_some_and(|tab| tab.exporting);
     while !path.exists() {
-        assert!(cx.update(|app| exporting(app)), "the save ended before its file was seen");
+        assert!(
+            cx.update(|app| exporting(app)),
+            "the save ended before its file was seen"
+        );
         assert!(cx.executor().tick(), "the save stalled");
     }
     assert!(cx.update(|app| exporting(app)), "the landing waits");
@@ -61,8 +64,12 @@ fn typing_that_lands_during_a_closing_save_is_never_lost() {
     while cx.update(|app| exporting(app)) {
         assert!(cx.executor().tick(), "the save stalled");
     }
-    let (pending, edited) = cx.update(|app| (view.read(app).edit_pending(), view.read(app).edited()));
-    assert!(!pending && edited > start, "the key landed before the save: {pending}, {start} to {edited}");
+    let (pending, edited) =
+        cx.update(|app| (view.read(app).edit_pending(), view.read(app).edited()));
+    assert!(
+        !pending && edited > start,
+        "the key landed before the save: {pending}, {start} to {edited}"
+    );
     asks_again(&mut cx, &docs, id, &path);
 }
 
@@ -76,7 +83,10 @@ fn asks_again(cx: &mut TestAppContext, docs: &Entity<Docs>, id: u64, path: &std:
     assert!(open, "a close after later typing asks again");
     let text = text_of(cx, docs, path);
     assert!(text.contains("BeforeExport"), "the export saved");
-    assert!(!text.contains("AfterExport"), "later typing came after the export");
+    assert!(
+        !text.contains("AfterExport"),
+        "later typing came after the export"
+    );
 }
 
 #[test]

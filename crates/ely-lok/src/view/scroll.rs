@@ -4,8 +4,7 @@ use std::rc::Rc;
 
 use ely_gpui_component::layout::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar};
 use gpui::{
-    App, Axis, Bounds, Context, Entity, Pixels, Point, ScrollDelta, ScrollEvent, Window,
-    point, px,
+    App, Axis, Bounds, Context, Entity, Pixels, Point, ScrollDelta, ScrollEvent, Window, point, px,
 };
 
 use super::{Geom, LokView, input::Input, panes::Split, reveal::Seen};
@@ -31,7 +30,10 @@ impl LokView {
         self.scroll.0 = self.scroll.0.clamp(0, (extent.0 - vw + fx - lx).max(0));
         self.scroll.1 = self.scroll.1.clamp(0, (extent.1 - vh + fy - ly).max(0));
         if let Some(split) = self.split.as_mut() {
-            split.first = (split.first.0.clamp(0, (extent.0 - fx).max(0)), split.first.1.clamp(0, (extent.1 - fy).max(0)));
+            split.first = (
+                split.first.0.clamp(0, (extent.0 - fx).max(0)),
+                split.first.1.clamp(0, (extent.1 - fy).max(0)),
+            );
         }
         self.let_go_of_pick();
     }
@@ -53,7 +55,10 @@ impl LokView {
             ScrollDelta::Lines(point) => (point.x * 40.0, point.y * 40.0),
         };
         let local = event.position - self.origin;
-        let at = (f32::from(local.x) - self.spare.0, f32::from(local.y) - self.spare.1);
+        let at = (
+            f32::from(local.x) - self.spare.0,
+            f32::from(local.y) - self.spare.1,
+        );
         let geom = self.geom;
         let Some(split) = self.split.as_mut() else {
             return self.scroll_by(dx, dy, cx);
@@ -93,12 +98,14 @@ impl LokView {
         }
         // A pane holding it whole stays; else the active moves.
         let ((ax, ay), active) = (self.axes(), self.split.map(|split| split.active));
-        if let (false, Some((true, _)), Some(split)) = (ax.holds(x, w), active, self.split.as_mut()) {
+        if let (false, Some((true, _)), Some(split)) = (ax.holds(x, w), active, self.split.as_mut())
+        {
             split.first.0 = least(x, w, split.first.0, fx);
         } else if !ax.holds(x, w) && x >= lx {
             self.scroll.0 = least(x - lx, w, self.scroll.0, vw);
         }
-        if let (false, Some((_, true)), Some(split)) = (ay.holds(y, h), active, self.split.as_mut()) {
+        if let (false, Some((_, true)), Some(split)) = (ay.holds(y, h), active, self.split.as_mut())
+        {
             split.first.1 = least(y, h, split.first.1, fy);
         } else if !ay.holds(y, h) && y >= ly {
             self.scroll.1 = least(y - ly, h, self.scroll.1, vh);
@@ -177,7 +184,10 @@ impl LokView {
             return log::warn!("lok: no cell cursor to split at");
         };
         let at = self.place((cursor.0, cursor.1));
-        let (x, y) = (f32::from(at.x) - self.spare.0, f32::from(at.y) - self.spare.1);
+        let (x, y) = (
+            f32::from(at.x) - self.spare.0,
+            f32::from(at.y) - self.spare.1,
+        );
         let inside = |at: f32, length: f32| if at > 0.0 && at < length { at } else { 0.0 };
         let mut size = (inside(x, self.viewport.0), inside(y, self.viewport.1));
         // At the top left, split the middle, as Excel does.
@@ -188,7 +198,11 @@ impl LokView {
         // Each pane goes on from what showed there.
         let (ax, ay) = self.axes();
         let (fx, fy) = (self.geom.twips_of(size.0), self.geom.twips_of(size.1));
-        self.split = Some(Split { size, first: (ax.doc(0), ay.doc(0)), active: (false, false) });
+        self.split = Some(Split {
+            size,
+            first: (ax.doc(0), ay.doc(0)),
+            active: (false, false),
+        });
         self.scroll = (ax.doc(fx), ay.doc(fy));
         self.clamp_scroll();
         cx.notify();
@@ -198,7 +212,10 @@ impl LokView {
     pub(super) fn activate_pane(&mut self, position: Point<Pixels>) {
         let local = position - self.origin;
         if let Some(split) = self.split.as_mut() {
-            split.active = (f32::from(local.x) - self.spare.0 < split.size.0, f32::from(local.y) - self.spare.1 < split.size.1);
+            split.active = (
+                f32::from(local.x) - self.spare.0 < split.size.0,
+                f32::from(local.y) - self.spare.1 < split.size.1,
+            );
         }
     }
 
@@ -211,19 +228,30 @@ impl LokView {
     pub fn panes_along(&self, column: bool) -> Vec<(i32, i32)> {
         let (scroll, geom, _, split) = self.seen();
         let (ax, ay) = self.axes_at(scroll, geom, split);
-        let (axis, view) = if column { (ax, self.viewport.0) } else { (ay, self.viewport.1) };
+        let (axis, view) = if column {
+            (ax, self.viewport.0)
+        } else {
+            (ay, self.viewport.1)
+        };
         let print = |tile: i32| {
             let at = self.print_at(geom, (tile, tile));
             if column { at.0 } else { at.1 }
         };
-        axis.panes(geom.twips_of(view)).into_iter().map(|(start, end, _)| (print(start), print(end))).collect()
+        axis.panes(geom.twips_of(view))
+            .into_iter()
+            .map(|(start, end, _)| (print(start), print(end)))
+            .collect()
     }
 
     /// View pixels where print twips `at` shows in `pane`.
     pub fn place_in(&self, column: bool, pane: usize, at: i32) -> f32 {
         let (scroll, geom, spare, split) = self.seen();
         let (ax, ay) = self.axes_at(scroll, geom, split);
-        let (axis, view, spare) = if column { (ax, self.viewport.0, spare.0) } else { (ay, self.viewport.1, spare.1) };
+        let (axis, view, spare) = if column {
+            (ax, self.viewport.0, spare.0)
+        } else {
+            (ay, self.viewport.1, spare.1)
+        };
         let tile = self.tile_at(geom, (at, at));
         let tile = if column { tile.0 } else { tile.1 };
         let panes = axis.panes(geom.twips_of(view));
@@ -274,7 +302,10 @@ impl LokView {
             return (w, h);
         };
         // Sheets scroll ahead of the kernel, to their end.
-        let end = self.tile_of((sheet.columns.start(sheet.columns.count()), sheet.rows.start(sheet.rows.count())));
+        let end = self.tile_of((
+            sheet.columns.start(sheet.columns.count()),
+            sheet.rows.start(sheet.rows.count()),
+        ));
         // Either pane scrolling ahead extends the sheet.
         let (lx, ly) = self.lead();
         let (ox, oy) = self.split.map_or((0, 0), |split| split.first);
@@ -295,7 +326,11 @@ impl LokView {
     pub(super) fn tile_point(&self, position: Point<Pixels>) -> (i32, i32) {
         let (at, geom) = self.seen_point(position);
         // A held sheet's tile twips are at its own scale.
-        if geom == self.geom { at } else { self.tile_of(self.print_at(geom, at)) }
+        if geom == self.geom {
+            at
+        } else {
+            self.tile_of(self.print_at(geom, at))
+        }
     }
 
     /// The drawn tile-twips point and geom under a position.
@@ -316,13 +351,31 @@ impl LokView {
     }
 
     /// The panes of each axis at `scroll` and `geom`.
-    fn axes_at(&self, scroll: (i32, i32), geom: Geom, split: Option<Split>) -> (super::panes::Axis, super::panes::Axis) {
+    fn axes_at(
+        &self,
+        scroll: (i32, i32),
+        geom: Geom,
+        split: Option<Split>,
+    ) -> (super::panes::Axis, super::panes::Axis) {
         let ((fx, fy), (lx, ly)) = (self.frozen_at(geom, split), self.lead_at(geom, split));
         let (ox, oy) = split.map_or((0, 0), |split| split.first);
         let (ix, iy) = split.map_or((false, false), |split| split.active);
-        let (vx, vy) = (geom.twips_of(self.viewport.0), geom.twips_of(self.viewport.1));
-        let axis = |frozen, first, second, view, first_active| super::panes::Axis { frozen, first, second, view, first_active, split: split.is_some() };
-        (axis(fx, ox, lx + scroll.0, vx, ix), axis(fy, oy, ly + scroll.1, vy, iy))
+        let (vx, vy) = (
+            geom.twips_of(self.viewport.0),
+            geom.twips_of(self.viewport.1),
+        );
+        let axis = |frozen, first, second, view, first_active| super::panes::Axis {
+            frozen,
+            first,
+            second,
+            view,
+            first_active,
+            split: split.is_some(),
+        };
+        (
+            axis(fx, ox, lx + scroll.0, vx, ix),
+            axis(fy, oy, ly + scroll.1, vy, iy),
+        )
     }
 
     /// Whether a print-twips rectangle intersects the visible panes.
@@ -341,7 +394,8 @@ impl LokView {
 
     pub(super) fn tile_visible(&self, (scroll, geom, _, split): Seen, (x, y, w, h): Rect) -> bool {
         let (ax, ay) = self.axes_at(scroll, geom, split);
-        ax.visible(x, w, geom.twips_of(self.viewport.0)) && ay.visible(y, h, geom.twips_of(self.viewport.1))
+        ax.visible(x, w, geom.twips_of(self.viewport.0))
+            && ay.visible(y, h, geom.twips_of(self.viewport.1))
     }
 
     /// The window point of a print-twips document point (LOK-04).
@@ -357,7 +411,11 @@ impl LokView {
     }
 
     /// The window point of a tile-twips point on screen `seen`.
-    fn tile_window_at(&self, (scroll, geom, spare, split): Seen, (x, y): (i32, i32)) -> gpui::Point<Pixels> {
+    fn tile_window_at(
+        &self,
+        (scroll, geom, spare, split): Seen,
+        (x, y): (i32, i32),
+    ) -> gpui::Point<Pixels> {
         let (ax, ay) = self.axes_at(scroll, geom, split);
         let (x, y) = (geom.px_of(ax.show(x)), geom.px_of(ay.show(y)));
         self.origin + point(px(spare.0 + x), px(spare.1 + y))
@@ -371,14 +429,23 @@ impl LokView {
 
     /// A tile-twips area in window pixels across every pane.
     pub(super) fn tile_area_rect(&self, seen: Seen, (x, y, w, h): crate::Rect) -> Bounds<Pixels> {
-        Bounds::from_corners(self.tile_window_at(seen, (x, y)), self.tile_window_at(seen, (x + w, y + h)))
+        Bounds::from_corners(
+            self.tile_window_at(seen, (x, y)),
+            self.tile_window_at(seen, (x + w, y + h)),
+        )
     }
 
     /// A tile-twips rect in window pixels on screen `seen`.
-    pub(super) fn tile_screen_rect(&self, (scroll, geom, spare, split): Seen, (x, y, w, h): crate::Rect) -> Bounds<Pixels> {
+    pub(super) fn tile_screen_rect(
+        &self,
+        (scroll, geom, spare, split): Seen,
+        (x, y, w, h): crate::Rect,
+    ) -> Bounds<Pixels> {
         let (ax, ay) = self.axes_at(scroll, geom, split);
         let ((x0, x1), (y0, y1)) = (ax.span(x, w), ay.span(y, h));
-        let corner = |x: i32, y: i32| self.origin + point(px(spare.0 + geom.px_of(x)), px(spare.1 + geom.px_of(y)));
+        let corner = |x: i32, y: i32| {
+            self.origin + point(px(spare.0 + geom.px_of(x)), px(spare.1 + geom.px_of(y)))
+        };
         Bounds::from_corners(corner(x0, y0), corner(x1, y1))
     }
 
@@ -443,7 +510,11 @@ impl LokView {
         let kept = Rc::new(Kept(this.clone()));
         let id = this.entity_id().as_u64();
         [
-            Scrollbar::new(("lok-bar-x", id), ScrollSource::Model(kept.clone()), Axis::Horizontal),
+            Scrollbar::new(
+                ("lok-bar-x", id),
+                ScrollSource::Model(kept.clone()),
+                Axis::Horizontal,
+            ),
             Scrollbar::new(("lok-bar-y", id), ScrollSource::Model(kept), Axis::Vertical),
         ]
     }
@@ -453,7 +524,11 @@ impl LokView {
 fn comfortable(start: i32, len: i32, scroll: i32, view: i32) -> i32 {
     let margin = view / 5;
     let inside = start >= scroll + margin && start + len <= scroll + view - margin;
-    if inside { scroll } else { start + len / 2 - view / 2 }
+    if inside {
+        scroll
+    } else {
+        start + len / 2 - view / 2
+    }
 }
 
 /// The scroll nearest `scroll` that shows `start..start + len`.

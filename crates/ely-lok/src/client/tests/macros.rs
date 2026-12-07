@@ -86,20 +86,43 @@ fn a_loaded_document_s_macro_never_runs() {
     let profile = dir.path().join("profile");
     let marker = dir.path().join("macro-ran.txt");
     seed_basic(&install, &profile);
-    std::fs::write(profile.join("user/basic/Standard/Module1.xba"), module(&marker)).expect("the module writes");
+    std::fs::write(
+        profile.join("user/basic/Standard/Module1.xba"),
+        module(&marker),
+    )
+    .expect("the module writes");
     let mut worker = Worker::spawn_dev(&install, &profile).expect("the worker");
     let source = dir.path().join("macro.fodt");
     std::fs::write(&source, macro_fodt(&marker)).expect("the macro fodt writes");
-    let doc = worker.load(&crate::file_url(&source)).expect("the macro document loads");
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the macro document loads");
     // An OnLoad macro would write while events flow.
-    poll_until(&mut worker, &doc, &Events::default(), std::time::Duration::from_secs(4), |_| marker.exists());
-    assert!(!marker.try_exists().expect("the marker check"), "LOK-11: loading ran no macro");
-    let ran = worker.run_macro(DOCUMENT_MACRO_URL).expect("the macro channel");
+    poll_until(
+        &mut worker,
+        &doc,
+        &Events::default(),
+        std::time::Duration::from_secs(4),
+        |_| marker.exists(),
+    );
+    assert!(
+        !marker.try_exists().expect("the marker check"),
+        "LOK-11: loading ran no macro"
+    );
+    let ran = worker
+        .run_macro(DOCUMENT_MACRO_URL)
+        .expect("the macro channel");
     assert_eq!(ran, 0, "LOK-11: the document's macros stay disabled");
-    assert!(!marker.try_exists().expect("the marker check"), "LOK-11: the document's macro wrote nothing");
+    assert!(
+        !marker.try_exists().expect("the marker check"),
+        "LOK-11: the document's macro wrote nothing"
+    );
     let ran = worker.run_macro(MACRO_URL).expect("the macro channel");
     assert!(ran != 0, "the build runs the library macro when asked");
-    assert!(marker.try_exists().expect("the marker check"), "the sample is real: it writes when run");
+    assert!(
+        marker.try_exists().expect("the marker check"),
+        "the sample is real: it writes when run"
+    );
     worker.close_doc(doc).expect("the document closes");
 }
 
@@ -117,4 +140,3 @@ fn a_production_worker_refuses_run_macro() {
         "LOK-11: the production worker keeps the gate"
     );
 }
-

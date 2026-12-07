@@ -23,7 +23,9 @@ pub(super) fn length(text: &str) -> io::Result<i64> {
         .find(|c: char| c.is_alphabetic())
         .ok_or_else(|| bad(format!("a length with no unit: {text}")))?;
     let (number, unit) = text.split_at(at);
-    let number: f64 = number.parse().map_err(|_| bad(format!("a bad length: {text}")))?;
+    let number: f64 = number
+        .parse()
+        .map_err(|_| bad(format!("a bad length: {text}")))?;
     let mm = match unit {
         "cm" => 10.0,
         "mm" => 1.0,
@@ -47,10 +49,14 @@ fn lengths<const N: usize>(tag: &BytesStart, keys: [&str; N]) -> io::Result<[Opt
 /// The box a shape covers on its slide, if given.
 pub(super) fn bounds(name: &str, tag: &BytesStart) -> io::Result<Option<Rect>> {
     if by_ends(name) {
-        return Ok(match lengths(tag, ["svg:x1", "svg:y1", "svg:x2", "svg:y2"])? {
-            [Some(x1), Some(y1), Some(x2), Some(y2)] => Some((x1.min(x2), y1.min(y2), (x2 - x1).abs(), (y2 - y1).abs())),
-            _ => None,
-        });
+        return Ok(
+            match lengths(tag, ["svg:x1", "svg:y1", "svg:x2", "svg:y2"])? {
+                [Some(x1), Some(y1), Some(x2), Some(y2)] => {
+                    Some((x1.min(x2), y1.min(y2), (x2 - x1).abs(), (y2 - y1).abs()))
+                }
+                _ => None,
+            },
+        );
     }
     let [x, y, width, height] = lengths(tag, ["svg:x", "svg:y", "svg:width", "svg:height"])?;
     let (Some(width), Some(height)) = (width, height) else {
@@ -73,7 +79,12 @@ pub(super) fn bounds(name: &str, tag: &BytesStart) -> io::Result<Option<Rect>> {
     let low = |v: [f64; 4]| v.into_iter().fold(f64::INFINITY, f64::min).round();
     let high = |v: [f64; 4]| v.into_iter().fold(f64::NEG_INFINITY, f64::max).round();
     let (left, top, right, bottom) = (low(xs), low(ys), high(xs), high(ys));
-    Ok(Some((left as i64, top as i64, (right - left) as i64, (bottom - top) as i64)))
+    Ok(Some((
+        left as i64,
+        top as i64,
+        (right - left) as i64,
+        (bottom - top) as i64,
+    )))
 }
 
 /// `op` applied after `matrix`.
@@ -94,16 +105,28 @@ fn transforms(text: &str) -> io::Result<Vec<Matrix>> {
     let mut out = Vec::new();
     let mut rest = text.trim();
     while !rest.is_empty() {
-        let (name, after) = rest.split_once('(').ok_or_else(|| bad(format!("a bad transform: {text}")))?;
-        let (inside, after) = after.split_once(')').ok_or_else(|| bad(format!("a bad transform: {text}")))?;
+        let (name, after) = rest
+            .split_once('(')
+            .ok_or_else(|| bad(format!("a bad transform: {text}")))?;
+        let (inside, after) = after
+            .split_once(')')
+            .ok_or_else(|| bad(format!("a bad transform: {text}")))?;
         rest = after.trim_start_matches(|c: char| c.is_whitespace() || c == ',');
-        let args: Vec<&str> = inside.split(|c: char| c.is_whitespace() || c == ',').filter(|arg| !arg.is_empty()).collect();
+        let args: Vec<&str> = inside
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|arg| !arg.is_empty())
+            .collect();
         let number = |at: usize| -> io::Result<f64> {
-            let arg = args.get(at).ok_or_else(|| bad(format!("a transform short of values: {text}")))?;
-            arg.parse().map_err(|_| bad(format!("a bad transform value: {text}")))
+            let arg = args
+                .get(at)
+                .ok_or_else(|| bad(format!("a transform short of values: {text}")))?;
+            arg.parse()
+                .map_err(|_| bad(format!("a bad transform value: {text}")))
         };
         let shift = |at: usize| -> io::Result<f64> {
-            let arg = args.get(at).ok_or_else(|| bad(format!("a transform short of values: {text}")))?;
+            let arg = args
+                .get(at)
+                .ok_or_else(|| bad(format!("a transform short of values: {text}")))?;
             length(arg).map(|n| n as f64)
         };
         // As xmloff: bare radians, rotate and skew mirrored (#i78696#).
@@ -119,8 +142,22 @@ fn transforms(text: &str) -> io::Result<Vec<Matrix>> {
                 let y = if args.len() > 1 { number(1)? } else { x };
                 [x, 0.0, 0.0, y, 0.0, 0.0]
             }
-            "translate" => [1.0, 0.0, 0.0, 1.0, shift(0)?, if args.len() > 1 { shift(1)? } else { 0.0 }],
-            "matrix" => [number(0)?, number(1)?, number(2)?, number(3)?, shift(4)?, shift(5)?],
+            "translate" => [
+                1.0,
+                0.0,
+                0.0,
+                1.0,
+                shift(0)?,
+                if args.len() > 1 { shift(1)? } else { 0.0 },
+            ],
+            "matrix" => [
+                number(0)?,
+                number(1)?,
+                number(2)?,
+                number(3)?,
+                shift(4)?,
+                shift(5)?,
+            ],
             other => return Err(bad(format!("a transform {other}: {text}"))),
         });
     }

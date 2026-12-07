@@ -106,4 +106,3 @@ fn a_split_moves_only_the_pane_a_target_lacks() {
         });
     });
 }
-

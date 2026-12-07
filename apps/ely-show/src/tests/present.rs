@@ -21,9 +21,15 @@ fn present_plays_from_the_slide_on_screen() {
     let window = cx.add_window(|_, _| Front(deck.clone()));
     let mut shown = VisualTestContext::from_window(window.into(), &cx);
     frames(&mut shown);
-    let button = shown.debug_bounds("status-item show-present").expect("Present in the status bar");
+    let button = shown
+        .debug_bounds("status-item show-present")
+        .expect("Present in the status bar");
     shown.simulate_click(button.center(), Modifiers::none());
     settle(&cx, |app| deck.read(app).show.is_some());
     let show = cx.update(|app| deck.read(app).show.clone().expect("playing"));
-    assert_eq!(place(&mut cx, &show), Place::Slide { part: 2, clicks: 0 }, "from the shown slide");
+    assert_eq!(
+        place(&mut cx, &show),
+        Place::Slide { part: 2, clicks: 0 },
+        "from the shown slide"
+    );
 }

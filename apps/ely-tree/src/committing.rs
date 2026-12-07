@@ -151,9 +151,10 @@ impl Tree {
                 self.fill("", "", cx);
             }
         } else if let Some(opened) = self.opened_mut(id)
-            && commit::message(&opened.held.subject, &opened.held.body) == message {
-                opened.held = Held::default();
-            }
+            && commit::message(&opened.held.subject, &opened.held.body) == message
+        {
+            opened.held = Held::default();
+        }
         cx.notify();
     }
 

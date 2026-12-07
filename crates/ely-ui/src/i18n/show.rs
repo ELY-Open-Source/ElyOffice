@@ -23,7 +23,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("show.slide.master", "From the master"),
     ("show.slide.master_objects", "Show or hide master objects"),
     ("show.slide.follow", "Follow style for all slides"),
-    ("show.slide.in_masters", "Not applied in Slide Master; exit it to change a slide"),
+    (
+        "show.slide.in_masters",
+        "Not applied in Slide Master; exit it to change a slide",
+    ),
     ("show.master.style", "Style for all slides"),
     ("show.master.position", "Position"),
     ("show.master.top_left", "Top left"),
@@ -231,7 +234,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("show.slide.master", "来自母版"),
     ("show.slide.master_objects", "显示或隐藏母版对象"),
     ("show.slide.follow", "跟随所有幻灯片的样式"),
-    ("show.slide.in_masters", "未更改：当前在母版视图，请先退出再改单页"),
+    (
+        "show.slide.in_masters",
+        "未更改：当前在母版视图，请先退出再改单页",
+    ),
     ("show.master.style", "所有幻灯片的样式"),
     ("show.master.position", "位置"),
     ("show.master.top_left", "左上"),

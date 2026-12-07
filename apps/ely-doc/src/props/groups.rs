@@ -80,7 +80,12 @@ impl Props {
         let highlight = color_state(self, ".uno:CharBackColor", cx);
         let name = Docs::text(cx, "doc.props.font", &[]);
         let font = font_box(self, ("doc-props-font", name), &self.fonts, window, cx);
-        let size = size_box(self, ("doc-props-size", Docs::text(cx, "doc.props.size", &[])), window, cx);
+        let size = size_box(
+            self,
+            ("doc-props-size", Docs::text(cx, "doc.props.size", &[])),
+            window,
+            cx,
+        );
         let tip = |key: &str| Docs::text(cx, key, &[]);
         PropertyGroup::new(tip("doc.props.text"))
             .row(tip("doc.props.font"), font)
@@ -111,7 +116,13 @@ impl Props {
                     button(self, "format.clear", "doc.props.clear", why, cx),
                     button(self, "format.grow", "doc.props.grow", why, cx),
                     button(self, "format.shrink", "doc.props.shrink", why, cx),
-                    toggle(self, "format.paint", (Some(IconName::Brush), ""), ("doc.props.paint", why), cx),
+                    toggle(
+                        self,
+                        "format.paint",
+                        (Some(IconName::Brush), ""),
+                        ("doc.props.paint", why),
+                        cx,
+                    ),
                 ]),
             )
             .row(
@@ -120,7 +131,13 @@ impl Props {
                     button(self, "format.case_upper", "doc.props.case_upper", why, cx),
                     button(self, "format.case_lower", "doc.props.case_lower", why, cx),
                     button(self, "format.case_title", "doc.props.case_title", why, cx),
-                    button(self, "format.case_sentence", "doc.props.case_sentence", why, cx),
+                    button(
+                        self,
+                        "format.case_sentence",
+                        "doc.props.case_sentence",
+                        why,
+                        cx,
+                    ),
                 ]),
             )
     }

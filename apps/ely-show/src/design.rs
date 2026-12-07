@@ -169,13 +169,21 @@ impl Render for Panel {
         let top = match &objects.selection {
             Some(selection) => self.object_grid(selection, window, cx).into_any_element(),
             None => {
-                let masters = deck.read(cx).active_tab().is_some_and(|tab| tab.extra.masters);
+                let masters = deck
+                    .read(cx)
+                    .active_tab()
+                    .is_some_and(|tab| tab.extra.masters);
                 let design = self.design_view(cx);
                 let more = match masters {
                     true => self.master_view(window, cx),
                     false => self.own_view(cx),
                 };
-                div().flex().flex_col().child(design).child(div().px_3().child(more)).into_any_element()
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(design)
+                    .child(div().px_3().child(more))
+                    .into_any_element()
             }
         };
         let list = (!objects.objects.is_empty()).then(|| {
@@ -185,16 +193,19 @@ impl Render for Panel {
             ))
         });
         div().size_full().child(
-            ScrollArea::new("show-panel-scroll").vertical().size_full().child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .pb_3()
-                    .child(top)
-                    .children(self.motion_view(objects.selection.is_some(), cx))
-                    .children(list),
-            ),
+            ScrollArea::new("show-panel-scroll")
+                .vertical()
+                .size_full()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .pb_3()
+                        .child(top)
+                        .children(self.motion_view(objects.selection.is_some(), cx))
+                        .children(list),
+                ),
         )
     }
 }
@@ -364,18 +375,29 @@ fn size_rows(
             .precision(2)
             .on_commit(move |cm, _, cx| {
                 let value = (cm * 1000.0).round() as i64;
-                let side = if width { Side::Width(value) } else { Side::Height(value) };
+                let side = if width {
+                    Side::Width(value)
+                } else {
+                    Side::Height(value)
+                };
                 on_deck(&weak, cx, |deck, cx| deck.resize(side, cx))
             })
     };
     rows.item(label("show.design.size"), field(presets))
         .item(
             label("show.design.width"),
-            div().w_full().max_w_32().debug_selector(|| "show-width".into()).child(side("show-width", w, true)),
+            div()
+                .w_full()
+                .max_w_32()
+                .debug_selector(|| "show-width".into())
+                .child(side("show-width", w, true)),
         )
         .item(
             label("show.design.height"),
-            div().w_full().max_w_32().child(side("show-height", h, false)),
+            div()
+                .w_full()
+                .max_w_32()
+                .child(side("show-height", h, false)),
         )
 }
 

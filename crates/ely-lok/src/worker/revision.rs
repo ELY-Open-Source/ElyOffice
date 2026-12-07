@@ -17,7 +17,10 @@ struct State {
 
 fn state() -> MutexGuard<'static, State> {
     static STATE: OnceLock<Mutex<State>> = OnceLock::new();
-    STATE.get_or_init(Default::default).lock().expect("the revision lock")
+    STATE
+        .get_or_init(Default::default)
+        .lock()
+        .expect("the revision lock")
 }
 
 /// A new session number: this process's prefix, then a count.
@@ -26,7 +29,9 @@ pub fn session() -> u64 {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     // Another worker's numbers match nothing here.
     let prefix = *PREFIX.get_or_init(|| {
-        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |at| at.subsec_nanos());
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |at| at.subsec_nanos());
         (u64::from(std::process::id()) ^ u64::from(nanos)) & 0xffff_ffff
     });
     let id = (prefix << 32) | NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -65,7 +70,11 @@ fn same_order(id: u64, asked: u64, now: u64) -> bool {
 }
 
 pub fn of(id: u64) -> io::Result<u64> {
-    state().revisions.get(&id).copied().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
+    state()
+        .revisions
+        .get(&id)
+        .copied()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no such document"))
 }
 
 /// Revision, tile generation, blindness and events heard, answered.
@@ -74,20 +83,29 @@ pub fn current(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let revision = of(id)?;
     let (at, clip) = super::with_doc(id, |doc| {
         // A sheet's view paints past its data area.
-        let clip = (doc.kind() != 1).then(|| doc.size()).map(|(w, h)| (0, 0, w as i32, h as i32));
+        let clip = (doc.kind() != 1)
+            .then(|| doc.size())
+            .map(|(w, h)| (0, 0, w as i32, h as i32));
         ((doc.part(), doc.edit_mode()), clip)
     })?;
     let blind = crate::events::blind(id, at, clip);
     // Events read after the generation: they include its callbacks.
     let generation = crate::events::generation(id);
     let heard = crate::events::heard(id);
-    Ok(Pack::new().u64(revision).u64(generation).u64(u64::from(blind)).u64(heard).bytes())
+    Ok(Pack::new()
+        .u64(revision)
+        .u64(generation)
+        .u64(u64::from(blind))
+        .u64(heard)
+        .bytes())
 }
 
 /// Revision, shown page and effect order, read together.
 pub fn page(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let id = unpack.u64()?;
-    let (page, order) = super::with_doc(id, |doc| (super::slides::shown(doc), super::slides::effect_order(doc)))?;
+    let (page, order) = super::with_doc(id, |doc| {
+        (super::slides::shown(doc), super::slides::effect_order(doc))
+    })?;
     Ok(Pack::new().u64(of(id)?).u64(page?).u64(order?).bytes())
 }
 
@@ -96,7 +114,10 @@ pub fn expect(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, expected) = (unpack.u64()?, unpack.u64()?);
     let now = of(id)?;
     if now != expected {
-        return Err(io::Error::other(format!("{}document {id} is at {now}, not {expected}", ipc::STALE)));
+        return Err(io::Error::other(format!(
+            "{}document {id} is at {now}, not {expected}",
+            ipc::STALE
+        )));
     }
     Ok(Vec::new())
 }
@@ -105,15 +126,26 @@ pub fn expect(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 pub fn shown(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     let (id, asked) = (unpack.u64()?, unpack.u64()?);
     let order = (unpack.u64()? == 1).then(|| unpack.u64()).transpose()?;
-    let (shown, now) = super::with_doc(id, |doc| (super::slides::shown(doc), order.map(|_| super::slides::effect_order(doc))))?;
+    let (shown, now) = super::with_doc(id, |doc| {
+        (
+            super::slides::shown(doc),
+            order.map(|_| super::slides::effect_order(doc)),
+        )
+    })?;
     let shown = shown?;
     if shown != asked {
-        return Err(io::Error::other(format!("{}document {id} shows page {shown}, not {asked}", ipc::STALE)));
+        return Err(io::Error::other(format!(
+            "{}document {id} shows page {shown}, not {asked}",
+            ipc::STALE
+        )));
     }
     if let (Some(asked), Some(now)) = (order, now.transpose()?)
         && !same_order(id, asked, now)
     {
-        return Err(io::Error::other(format!("{}document {id}'s effects moved since the read", ipc::STALE)));
+        return Err(io::Error::other(format!(
+            "{}document {id}'s effects moved since the read",
+            ipc::STALE
+        )));
     }
     Ok(Vec::new())
 }
@@ -122,7 +154,15 @@ pub fn shown(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 pub fn bump(request: u8, payload: &[u8]) {
     let changes = matches!(
         request,
-        tag::POST_KEY | tag::TURN | tag::POST_MOUSE | tag::GRAPHIC | tag::POST_TEXT | tag::POST_UNO | tag::PASTE | tag::CUT | tag::COMPLETE_FUNCTION
+        tag::POST_KEY
+            | tag::TURN
+            | tag::POST_MOUSE
+            | tag::GRAPHIC
+            | tag::POST_TEXT
+            | tag::POST_UNO
+            | tag::PASTE
+            | tag::CUT
+            | tag::COMPLETE_FUNCTION
     );
     let mut unpack = Unpack::new(payload);
     let Ok(id) = unpack.u64() else {
@@ -132,9 +172,18 @@ pub fn bump(request: u8, payload: &[u8]) {
         return;
     }
     // The colour scheme touches neither the document nor the selection.
-    if request == tag::POST_UNO && unpack.str().is_ok_and(|id| id == "view.theme" || id == "view.tint") {
+    if request == tag::POST_UNO
+        && unpack
+            .str()
+            .is_ok_and(|id| id == "view.theme" || id == "view.tint")
+    {
         return;
     }
+    changed(id);
+}
+
+/// Counts a change to document `id`.
+pub(super) fn changed(id: u64) {
     if let Some(revision) = state().revisions.get_mut(&id) {
         *revision += 1;
     }

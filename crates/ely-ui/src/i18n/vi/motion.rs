@@ -32,7 +32,10 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("show.effect.entrance-wipe", "Xóa vào"),
     ("show.effect.entrance-zoom", "Phóng to"),
     ("show.effect.entrance-float", "Nổi vào"),
-    ("show.effect.emphasis-grow-and-shrink", "Phóng to và Thu nhỏ"),
+    (
+        "show.effect.emphasis-grow-and-shrink",
+        "Phóng to và Thu nhỏ",
+    ),
     ("show.effect.emphasis-blink", "Nhấp nháy"),
     ("show.effect.exit-disappear", "Biến mất"),
     ("show.effect.exit-fade-out", "Mờ ra"),
@@ -47,8 +50,14 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("show.media.file", "Tệp"),
     ("show.media.play", "Phát"),
     ("show.media.pause", "Tạm dừng"),
-    ("show.media.missing", "Không có tệp đa phương tiện ở đó: {path}"),
+    (
+        "show.media.missing",
+        "Không có tệp đa phương tiện ở đó: {path}",
+    ),
     ("show.media.failed", "Không phát được: {reason}"),
-    ("show.link.broken", "Liên kết trỏ tới một slide không tồn tại: {name}"),
+    (
+        "show.link.broken",
+        "Liên kết trỏ tới một slide không tồn tại: {name}",
+    ),
     ("show.media.refused", "Không chèn được {name}: {reason}"),
 ];

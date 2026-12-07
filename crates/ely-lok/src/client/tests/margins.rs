@@ -29,17 +29,32 @@ fn a_click_in_the_left_margin_selects_the_line() {
     click(&mut worker, &doc, margin, line(0));
     settle(&mut worker);
     let text = doc.selection_text(&mut worker).expect("the selection");
-    assert_eq!(text.trim_end(), "first line", "the whole first line: {text:?}");
+    assert_eq!(
+        text.trim_end(),
+        "first line",
+        "the whole first line: {text:?}"
+    );
     click(&mut worker, &doc, margin, line(1));
     settle(&mut worker);
     worker.post_key(&doc, 0, 1286).expect("delete");
     settle(&mut worker);
-    assert_eq!(paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt")), ["first line", "third"], "the empty line goes");
+    assert_eq!(
+        paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt")),
+        ["first line", "third"],
+        "the empty line goes"
+    );
 }
 /// A double click: two presses, the second counted twice.
 fn double_click(worker: &mut Worker, doc: &Doc, x: i32, y: i32) {
     for (kind, count) in [(0, 1), (1, 1), (0, 2), (1, 2)] {
-        let event = Mouse { kind, x, y, count, buttons: 1, modifiers: 0 };
+        let event = Mouse {
+            kind,
+            x,
+            y,
+            count,
+            buttons: 1,
+            modifiers: 0,
+        };
         worker.post_mouse(doc, event).expect("the click posts");
     }
 }
@@ -65,14 +80,31 @@ fn a_double_click_in_an_empty_margin_opens_its_header_or_footer() {
     super::roundtrip::type_in(&mut worker, &doc, "Foot");
     settle(&mut worker);
     let docx = dir.path().join("out.docx");
-    doc.save_as(&mut worker, &crate::file_url(&docx), "docx").expect("saves docx");
-    let again = worker.load(&crate::file_url(&docx)).expect("the docx loads");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx")
+        .expect("saves docx");
+    let again = worker
+        .load(&crate::file_url(&docx))
+        .expect("the docx loads");
     let xml = saved(&dir, &mut worker, &again, "out.fodt");
-    let part = |tag: &str| xml.find(&format!("<style:{tag}>")).map(|at| xml[at..at + xml[at..].find(&format!("</style:{tag}>")).expect("closes")].to_string());
-    assert!(part("header").is_some_and(|header| header.contains("Head")), "the header holds the words");
-    assert!(part("footer").is_some_and(|footer| footer.contains("Foot")), "the footer holds the words");
+    let part = |tag: &str| {
+        xml.find(&format!("<style:{tag}>")).map(|at| {
+            xml[at..at + xml[at..].find(&format!("</style:{tag}>")).expect("closes")].to_string()
+        })
+    };
+    assert!(
+        part("header").is_some_and(|header| header.contains("Head")),
+        "the header holds the words"
+    );
+    assert!(
+        part("footer").is_some_and(|footer| footer.contains("Foot")),
+        "the footer holds the words"
+    );
     let body = &xml[xml.find("<office:body>").expect("a body")..];
-    assert_eq!(paragraphs(body), ["first line", "", "third"], "the body is untouched");
+    assert_eq!(
+        paragraphs(body),
+        ["first line", "", "third"],
+        "the body is untouched"
+    );
 }
 /// Two paragraphs, the last one empty.
 const LAST_EMPTY_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -94,7 +126,10 @@ fn the_documents_empty_last_line_goes_with_delete() {
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     worker.post_key(&doc, 0, 1286).expect("delete");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
-    assert_eq!(paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt")), ["first line"]);
+    assert_eq!(
+        paragraphs(&saved(&dir, &mut worker, &doc, "out.fodt")),
+        ["first line"]
+    );
 }
 
 /// A footnote low on a page without a footer.
@@ -117,7 +152,10 @@ fn a_double_click_on_a_footnote_adds_no_footer() {
     double_click(&mut worker, &doc, x, note);
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
-    assert!(!xml.contains("<style:footer>"), "the footnote keeps its own double click");
+    assert!(
+        !xml.contains("<style:footer>"),
+        "the footnote keeps its own double click"
+    );
 }
 
 #[test]
@@ -131,7 +169,11 @@ fn a_margin_click_beside_no_line_selects_nothing() {
     // Far below the three lines, still inside the body's height.
     click(&mut worker, &doc, margin, body + 6000);
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
-    assert_eq!(doc.selection_text(&mut worker).expect("the selection"), "", "no line is taken");
+    assert_eq!(
+        doc.selection_text(&mut worker).expect("the selection"),
+        "",
+        "no line is taken"
+    );
 }
 
 #[test]
@@ -144,11 +186,21 @@ fn a_ctrl_double_click_in_the_margin_adds_no_header() {
     let (x, top, mod1) = (284 + 1134 + 500, 284 + 500, 0x2000);
     let (dir, mut worker, doc) = open(LINES_FODT);
     for (kind, count) in [(0, 1), (1, 1), (0, 2), (1, 2)] {
-        let event = Mouse { kind, x, y: top, count, buttons: 1, modifiers: mod1 };
+        let event = Mouse {
+            kind,
+            x,
+            y: top,
+            count,
+            buttons: 1,
+            modifiers: mod1,
+        };
         worker.post_mouse(&doc, event).expect("the click posts");
     }
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
-    assert!(!saved(&dir, &mut worker, &doc, "out.fodt").contains("<style:header>"), "a modified click keeps Writer's meaning");
+    assert!(
+        !saved(&dir, &mut worker, &doc, "out.fodt").contains("<style:header>"),
+        "a modified click keeps Writer's meaning"
+    );
 }
 /// A one-row, two-cell table with 2 cm margins.
 const TABLE_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -168,12 +220,26 @@ fn a_margin_click_beside_a_table_row_stays_in_its_cell() {
     let (dir, mut worker, doc) = open(TABLE_FODT);
     click(&mut worker, &doc, margin, body + 140);
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
-    assert_eq!(doc.selection_text(&mut worker).expect("the selection").trim_end(), "left", "the cell's line");
+    assert_eq!(
+        doc.selection_text(&mut worker)
+            .expect("the selection")
+            .trim_end(),
+        "left",
+        "the cell's line"
+    );
     worker.post_key(&doc, 0, 1286).expect("delete");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
-    assert_eq!(xml.matches("<table:table-cell").count(), 2, "both cells stay");
-    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["", "right", "after"], "only the words go");
+    assert_eq!(
+        xml.matches("<table:table-cell").count(),
+        2,
+        "both cells stay"
+    );
+    assert_eq!(
+        paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+        ["", "right", "after"],
+        "only the words go"
+    );
 }
 /// A one-cell table whose cell holds `cell`, then a paragraph.
 fn cell_fodt(cell: &str) -> String {
@@ -190,14 +256,21 @@ fn an_empty_line_in_a_cell_goes_with_delete() {
         return;
     }
     let (margin, body) = (284 + 500, 284 + 1134);
-    for (name, cell, line) in [("first", "<text:p/><text:p>kept</text:p>", 0), ("last", "<text:p>kept</text:p><text:p/>", 1)] {
+    for (name, cell, line) in [
+        ("first", "<text:p/><text:p>kept</text:p>", 0),
+        ("last", "<text:p>kept</text:p><text:p/>", 1),
+    ] {
         let (dir, mut worker, doc) = open(&cell_fodt(cell));
         click(&mut worker, &doc, margin, body + 140 + line * 276);
         poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
         worker.post_key(&doc, 0, 1286).expect("delete");
         poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
         let xml = saved(&dir, &mut worker, &doc, "out.fodt");
-        assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["kept", "after"], "{name}");
+        assert_eq!(
+            paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+            ["kept", "after"],
+            "{name}"
+        );
     }
 }
 
@@ -211,7 +284,9 @@ const TWO_STYLES_FODT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 
 /// The footer of master page `name` in saved `xml`.
 fn footer_of<'a>(xml: &'a str, name: &str) -> &'a str {
-    let page = &xml[xml.find(&format!("<style:master-page style:name=\"{name}\"")).expect("the page style")..];
+    let page = &xml[xml
+        .find(&format!("<style:master-page style:name=\"{name}\""))
+        .expect("the page style")..];
     &page[..page.find("</style:master-page>").unwrap_or(page.len())]
 }
 
@@ -224,14 +299,26 @@ fn jump_to_footer_adds_one_only_to_the_cursors_page() {
     let (dir, mut worker, doc) = open(TWO_STYLES_FODT);
     click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
     worker.post_key(&doc, 0, 0x2000 | 1029).expect("ctrl end");
-    worker.run(&doc, "footer.page_of_count", &[]).expect("the fields go in");
+    worker
+        .run(&doc, "footer.page_of_count", &[])
+        .expect("the fields go in");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
     let first = footer_of(&xml, "Standard");
-    assert!(first.contains("Internal") && !first.contains("<text:page-number"), "page one's footer stays: {first}");
+    assert!(
+        first.contains("Internal") && !first.contains("<text:page-number"),
+        "page one's footer stays: {first}"
+    );
     let second = footer_of(&xml, "Second");
-    assert!(second.contains("<text:page-number"), "page two gets a footer with the field: {second}");
-    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the body keeps no field");
+    assert!(
+        second.contains("<text:page-number"),
+        "page two gets a footer with the field: {second}"
+    );
+    assert_eq!(
+        paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+        ["one", "two"],
+        "the body keeps no field"
+    );
 }
 
 #[test]
@@ -241,14 +328,26 @@ fn page_of_count_refuses_a_footer_it_cannot_enter() {
         return;
     }
     let locked = r#"<style:footer><text:section text:name="Locked" text:protected="true"><text:p>Internal</text:p></text:section></style:footer>"#;
-    let (dir, mut worker, doc) = open(&TWO_STYLES_FODT.replace("<style:footer><text:p>Internal</text:p></style:footer>", locked));
+    let (dir, mut worker, doc) = open(&TWO_STYLES_FODT.replace(
+        "<style:footer><text:p>Internal</text:p></style:footer>",
+        locked,
+    ));
     click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
-    let refused = worker.run(&doc, "footer.page_of_count", &[]).expect_err("the footer is locked");
+    let refused = worker
+        .run(&doc, "footer.page_of_count", &[])
+        .expect_err("the footer is locked");
     log::info!("refused: {refused}");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
-    assert!(!xml.contains("<text:page-number"), "no field anywhere: {xml}");
-    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the body is untouched");
+    assert!(
+        !xml.contains("<text:page-number"),
+        "no field anywhere: {xml}"
+    );
+    assert_eq!(
+        paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+        ["one", "two"],
+        "the body is untouched"
+    );
 }
 
 /// `body` loaded where only one undo step is kept.
@@ -264,7 +363,9 @@ fn open_one_undo(name: &str, body: &str) -> (tempfile::TempDir, Worker, Doc) {
     let source = dir.path().join(name);
     std::fs::write(&source, body).expect("the source writes");
     let mut worker = Worker::spawn(&install, &profile).expect("the worker");
-    let doc = worker.load(&crate::file_url(&source)).expect("the document loads");
+    let doc = worker
+        .load(&crate::file_url(&source))
+        .expect("the document loads");
     (dir, worker, doc)
 }
 
@@ -275,16 +376,27 @@ fn a_refused_locked_footer_keeps_the_users_undo() {
         return;
     }
     let locked = r#"<style:footer><text:section text:name="Locked" text:protected="true"><text:p>Internal</text:p></text:section></style:footer>"#;
-    let body = TWO_STYLES_FODT.replace("<style:footer><text:p>Internal</text:p></style:footer>", locked);
+    let body = TWO_STYLES_FODT.replace(
+        "<style:footer><text:p>Internal</text:p></style:footer>",
+        locked,
+    );
     let (dir, mut worker, doc) = open_one_undo("in.fodt", &body);
     click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
     worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
-    let refused = worker.run(&doc, "footer.page_of_count", &[]).expect_err("the footer is locked");
+    let refused = worker
+        .run(&doc, "footer.page_of_count", &[])
+        .expect_err("the footer is locked");
     log::info!("refused: {refused}");
-    worker.run(&doc, "edit.undo", &[]).expect("the x can still be undone");
+    worker
+        .run(&doc, "edit.undo", &[])
+        .expect("the x can still be undone");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
-    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "two"], "the x is undone");
+    assert_eq!(
+        paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+        ["one", "two"],
+        "the x is undone"
+    );
 }
 
 #[test]
@@ -295,10 +407,22 @@ fn a_footer_whose_first_line_is_hidden_takes_no_fields_into_the_body() {
     }
     let hidden = r#"<style:footer><text:p><text:hidden-paragraph text:condition="ooow:TRUE" text:is-hidden="true"/>Hidden</text:p><text:p>Shown</text:p></style:footer><style:master-page style:name="Unused" style:page-layout-name="pm1">"#;
     let body = TWO_STYLES_FODT
-        .replace("<style:footer><text:p>Internal</text:p></style:footer>", hidden)
-        .replace(r#"<style:master-page style:name="Second" style:page-layout-name="pm1"/>"#, "</style:master-page>")
-        .replace(r#"<text:p>one</text:p><text:p text:style-name="P2">two</text:p>"#, "<text:p>one</text:p>")
-        .replace(r#" office:version="1.3""#, r#" xmlns:ooow="http://openoffice.org/2004/writer" office:version="1.3""#);
+        .replace(
+            "<style:footer><text:p>Internal</text:p></style:footer>",
+            hidden,
+        )
+        .replace(
+            r#"<style:master-page style:name="Second" style:page-layout-name="pm1"/>"#,
+            "</style:master-page>",
+        )
+        .replace(
+            r#"<text:p>one</text:p><text:p text:style-name="P2">two</text:p>"#,
+            "<text:p>one</text:p>",
+        )
+        .replace(
+            r#" office:version="1.3""#,
+            r#" xmlns:ooow="http://openoffice.org/2004/writer" office:version="1.3""#,
+        );
     let (dir, mut worker, doc) = open(&body);
     match worker.run(&doc, "footer.page_of_count", &[]) {
         Ok(()) => log::info!("the fields went in"),
@@ -306,7 +430,11 @@ fn a_footer_whose_first_line_is_hidden_takes_no_fields_into_the_body() {
     }
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
-    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one"], "the body is untouched: {xml}");
+    assert_eq!(
+        paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+        ["one"],
+        "the body is untouched: {xml}"
+    );
 }
 
 #[test]
@@ -319,12 +447,17 @@ fn a_refused_new_footer_keeps_the_users_redo() {
     let (dir, mut worker, doc) = open_one_undo("in.html", "<html><body><p>one</p></body></html>");
     worker.post_key(&doc, 'x' as u32, 535).expect("a typed x");
     worker.run(&doc, "edit.undo", &[]).expect("the x goes");
-    let refused = worker.run(&doc, "footer.page_of_count", &[]).expect_err("web layout shows no footer");
+    let refused = worker
+        .run(&doc, "footer.page_of_count", &[])
+        .expect_err("web layout shows no footer");
     log::info!("refused: {refused}");
-    worker.run(&doc, "edit.redo", &[]).expect("the x comes back");
+    worker
+        .run(&doc, "edit.redo", &[])
+        .expect("the x comes back");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let out = dir.path().join("out.html");
-    doc.save_as(&mut worker, &crate::file_url(&out), "html").expect("saves html");
+    doc.save_as(&mut worker, &crate::file_url(&out), "html")
+        .expect("saves html");
     let html = std::fs::read_to_string(&out).expect("the save reads");
     assert!(html.contains("xone"), "the redo survives: {html}");
 }
@@ -334,7 +467,9 @@ fn page_two_after(then: &[&str], typed: bool) -> String {
     let (dir, mut worker, doc) = open(TWO_STYLES_FODT);
     click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
     worker.post_key(&doc, 0, 0x2000 | 1029).expect("ctrl end");
-    worker.run(&doc, "footer.page_of_count", &[]).expect("the fields go in");
+    worker
+        .run(&doc, "footer.page_of_count", &[])
+        .expect("the fields go in");
     for id in then {
         worker.run(&doc, id, &[]).expect("the step runs");
     }
@@ -352,9 +487,19 @@ fn one_undo_takes_back_a_new_footer_and_its_fields() {
         return;
     }
     let xml = page_two_after(&["edit.undo"], true);
-    assert!(!footer_of(&xml, "Second").contains("<style:footer"), "the new footer goes: {xml}");
-    assert!(footer_of(&xml, "Standard").contains("Internal"), "page one's footer stays");
-    assert_eq!(paragraphs(&xml[xml.find("<office:body>").expect("a body")..]), ["one", "twox"], "typing goes back to the body");
+    assert!(
+        !footer_of(&xml, "Second").contains("<style:footer"),
+        "the new footer goes: {xml}"
+    );
+    assert!(
+        footer_of(&xml, "Standard").contains("Internal"),
+        "page one's footer stays"
+    );
+    assert_eq!(
+        paragraphs(&xml[xml.find("<office:body>").expect("a body")..]),
+        ["one", "twox"],
+        "typing goes back to the body"
+    );
 }
 
 #[test]
@@ -365,7 +510,10 @@ fn one_redo_brings_the_footer_and_its_fields_back() {
     }
     let xml = page_two_after(&["edit.undo", "edit.redo"], false);
     let second = footer_of(&xml, "Second");
-    assert!(second.contains("<text:page-number") && second.contains("<text:page-count"), "both fields: {second}");
+    assert!(
+        second.contains("<text:page-number") && second.contains("<text:page-count"),
+        "both fields: {second}"
+    );
 }
 
 #[test]
@@ -376,10 +524,15 @@ fn one_undo_in_an_existing_footer_takes_back_only_the_fields() {
     }
     let (dir, mut worker, doc) = open(TWO_STYLES_FODT);
     click(&mut worker, &doc, 284 + 1134 + 300, 284 + 1134 + 140);
-    worker.run(&doc, "footer.page_of_count", &[]).expect("the fields go in");
+    worker
+        .run(&doc, "footer.page_of_count", &[])
+        .expect("the fields go in");
     worker.run(&doc, "edit.undo", &[]).expect("one undo");
     poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
     let xml = saved(&dir, &mut worker, &doc, "out.fodt");
     let first = footer_of(&xml, "Standard");
-    assert!(first.contains("Internal") && !first.contains("<text:page-number"), "the old footer, no field: {first}");
+    assert!(
+        first.contains("Internal") && !first.contains("<text:page-number"),
+        "the old footer, no field: {first}"
+    );
 }

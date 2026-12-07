@@ -37,14 +37,30 @@ impl PdfView {
     /// The scroll, a pending jump first, and its ends.
     fn spot(&self) -> ((f32, f32), (f32, f32)) {
         let offset = self.scroll.offset();
-        let at = self.go_to.unwrap_or((-f32::from(offset.x), -f32::from(offset.y)));
+        let at = self
+            .go_to
+            .unwrap_or((-f32::from(offset.x), -f32::from(offset.y)));
         let laid = self.laid_out();
-        let room = (f32::from(self.room.size.width), f32::from(self.room.size.height));
-        (at, ((laid.size.0 - room.0).max(0.0), (laid.size.1 - room.1).max(0.0)))
+        let room = (
+            f32::from(self.room.size.width),
+            f32::from(self.room.size.height),
+        );
+        (
+            at,
+            (
+                (laid.size.0 - room.0).max(0.0),
+                (laid.size.1 - room.1).max(0.0),
+            ),
+        )
     }
 
     /// A wheel past a lone page turns; true if taken.
-    pub fn wheel_turn(&mut self, event: &ScrollEvent, line: Pixels, cx: &mut Context<Self>) -> bool {
+    pub fn wheel_turn(
+        &mut self,
+        event: &ScrollEvent,
+        line: Pixels,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if self.mode != Mode::Single {
             return false;
         }
@@ -72,7 +88,10 @@ impl PdfView {
             return true;
         }
         // Scrolling down lowers the offset.
-        let way = Way { across, on: push < 0.0 };
+        let way = Way {
+            across,
+            on: push < 0.0,
+        };
         let ((x, y), (end_x, end_y)) = self.spot();
         let (at, end) = if across { (x, end_x) } else { (y, end_y) };
         if if way.on { at < end - 0.5 } else { at > 0.5 } {
@@ -103,7 +122,11 @@ impl PdfView {
         if room > 0.5 {
             let step = LINE.min(room) * if way.on { 1.0 } else { -1.0 };
             self.forget_place();
-            self.go_to = Some(if way.across { (x + step, y) } else { (x, y + step) });
+            self.go_to = Some(if way.across {
+                (x + step, y)
+            } else {
+                (x, y + step)
+            });
             return cx.notify();
         }
         if way.across || self.mode == Mode::Single {
@@ -114,10 +137,18 @@ impl PdfView {
     /// Scroll range across that keeps the current page or pair.
     fn span_across(&self, end: f32) -> (f32, f32) {
         let (laid, row) = (self.laid_out(), pair(self.mode, self.current));
-        let mine = laid.placed.iter().filter(|place| pair(self.mode, place.page) == row);
-        let (left, right) = mine.fold((f32::INFINITY, 0.0f32), |(l, r), p| (l.min(p.x), r.max(p.x + p.w)));
+        let mine = laid
+            .placed
+            .iter()
+            .filter(|place| pair(self.mode, place.page) == row);
+        let (left, right) = mine.fold((f32::INFINITY, 0.0f32), |(l, r), p| {
+            (l.min(p.x), r.max(p.x + p.w))
+        });
         let low = (left - GAP).clamp(0.0, end);
-        (low, (right + GAP - f32::from(self.room.size.width)).clamp(low, end))
+        (
+            low,
+            (right + GAP - f32::from(self.room.size.width)).clamp(low, end),
+        )
     }
 
     /// Turns one way; back down lands at the page's end.
@@ -140,7 +171,10 @@ pub fn edge_layer(view: Entity<PdfView>) -> impl IntoElement {
         |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
         move |_, hitbox, window, _| {
             window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-                if phase == DispatchPhase::Capture && !event.modifiers.secondary(cx) && hitbox.should_handle_scroll(window) {
+                if phase == DispatchPhase::Capture
+                    && !event.modifiers.secondary(cx)
+                    && hitbox.should_handle_scroll(window)
+                {
                     let line = px(LINE);
                     if view.update(cx, |view, cx| view.wheel_turn(event, line, cx)) {
                         cx.stop_propagation();

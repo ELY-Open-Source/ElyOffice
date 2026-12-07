@@ -61,7 +61,10 @@ mod tests {
         states.edited(Some(5), 4);
         assert!(states.unconfirmed(), "no report yet");
         modified(&mut states, "false", 4);
-        assert!(states.unconfirmed(), "a report before the edit says nothing");
+        assert!(
+            states.unconfirmed(),
+            "a report before the edit says nothing"
+        );
         modified(&mut states, "true", 6);
         assert!(!states.unconfirmed(), "modified is dirty on its own");
         states.edited(Some(7), 6);
@@ -69,7 +72,10 @@ mod tests {
         assert!(!states.unconfirmed(), "an undo back to the file is clean");
         states.take(vec![(".uno:Bold".into(), "true".into())], 9);
         states.edited(None, 9);
-        assert!(states.unconfirmed(), "an edit with no revision is newer than all seen");
+        assert!(
+            states.unconfirmed(),
+            "an edit with no revision is newer than all seen"
+        );
         modified(&mut states, "false", 10);
         states.edited(Some(11), 10);
         assert!(states.unconfirmed(), "a landed write waits for its report");
