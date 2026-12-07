@@ -2,7 +2,7 @@ file	kind	expression	hosts	reason
 apps/ely-doc/src/actions.rs	expect_used	self .tab(*tab) .expect("a modal keeps its tab")	linux,macos,windows	a modal keeps its tab
 apps/ely-doc/src/actions.rs	expect_used	u32::try_from(last).expect("a page count")	linux,macos,windows	a page count
 apps/ely-doc/src/chrome.rs	expect_used	self.tab_mut(id).expect("the tab is open")	linux,macos,windows	the tab is open
-apps/ely-doc/src/insert.rs	expect_used	(2..) .map(|n| Docs::text(cx, "doc.section.name", &[("n", &n.to_string())]).to_string()) .find(|name| !names.contains(name)) .expect("a free section name")	linux,macos,windows	a free section name
+apps/ely-doc/src/insert.rs	expect_used	(2..) .map(|n| { Docs::text(cx, "doc.section.name", &[("n", &n.to_string())]).to_string() }) .find(|name| !names.contains(name)) .expect("a free section name")	linux,macos,windows	a free section name
 apps/ely-doc/src/menu.rs	unreachable	unreachable!("offer_menu refuses them")	linux,macos,windows	offer_menu refuses them
 apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| docs.choose_csv(cx)) .expect("the documents live")	linux,macos,windows	the documents live
 apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| docs.insert_field(&header, cx)) .expect("the documents live")	linux,macos,windows	the documents live
@@ -21,7 +21,7 @@ apps/ely-doc/src/review/threads.rs	expect_used	notes .iter() .position(|other| o
 apps/ely-mail/src/eml.rs	expect_used	ely_ui::mail_link(&link).expect("a mail link")	linux,macos,windows	a mail link
 apps/ely-mail/src/pictures.rs	expect_used	worker.join().expect("a picture fetch panicked")	linux,macos,windows	a picture fetch panicked
 apps/ely-mail/src/reading.rs	expect_used	was.remove(&id).expect("a kept letter is still shown")	linux,macos,windows	a kept letter is still shown
-apps/ely-mail/src/rules.rs	expect_used	FIELDS.iter().find(|(_, _, field)| *field == rule.field).expect("every field is listed")	linux,macos,windows	every field is listed
+apps/ely-mail/src/rules.rs	expect_used	FIELDS .iter() .find(|(_, _, field)| *field == rule.field) .expect("every field is listed")	linux,macos,windows	every field is listed
 apps/ely-mail/src/rules.rs	unreachable	unreachable!("the store joins rule {} to folder {}", rule.id.0, target.0)	linux,macos,windows	the store joins rule {} to folder {}
 apps/ely-mail/src/storage.rs	expect_used	path.parent().expect("each target is in an account folder")	linux,macos,windows	each target is in an account folder
 apps/ely-mark/src/attach.rs	expect_used	copy .file_stem() .unwrap_or_default() .to_str() .expect("named in text")	linux,macos,windows	named in text
@@ -75,17 +75,17 @@ apps/ely-mark/src/view.rs	expect_used	self.doc.lock().expect("the text lock")	li
 apps/ely-mark/src/view/menu.rs	expect_used	Keystroke::parse_with_os(stroke, cx.platform_info().os).expect("a fixed keystroke")	linux,macos,windows	a fixed keystroke
 apps/ely-pdf/src/annotate.rs	expect_used	sketch.points.last_mut().expect("two points")	linux,macos,windows	two points
 apps/ely-pdf/src/backdrop.rs	expect_used	self.tiles.remove(&key).expect("a tile just listed")	linux,macos,windows	a tile just listed
-apps/ely-pdf/src/editing.rs	expect_used	swatches.iter().position(|(_, swatch)| *swatch == color).expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
+apps/ely-pdf/src/editing.rs	expect_used	swatches .iter() .position(|(_, swatch)| *swatch == color) .expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
 apps/ely-pdf/src/engine.rs	expect_used	self.worker.as_mut().expect("just started")	linux,macos,windows	just started
 apps/ely-pdf/src/marks.rs	expect_used	path.last_mut().expect("a path has a step")	linux,macos,windows	a path has a step
-apps/ely-pdf/src/notes.rs	expect_used	(1..).map(|n| format!("{stem}{n}")).find(|name| !taken.contains(name)).expect("a free name")	linux,macos,windows	a free name
-apps/ely-pdf/src/notes.rs	expect_used	swatches.iter().position(|(_, swatch)| *swatch == color).expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
+apps/ely-pdf/src/notes.rs	expect_used	(1..) .map(|n| format!("{stem}{n}")) .find(|name| !taken.contains(name)) .expect("a free name")	linux,macos,windows	a free name
+apps/ely-pdf/src/notes.rs	expect_used	swatches .iter() .position(|(_, swatch)| *swatch == color) .expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
 apps/ely-pdf/src/notes.rs	expect_used	view.form_names.as_deref().expect("names are read first")	linux,macos,windows	names are read first
 apps/ely-pdf/src/organize.rs	expect_used	pages.last().expect("one page at least")	linux,macos,windows	one page at least
-apps/ely-pdf/src/organize.rs	expect_used	view.chosen_pages().last().copied().expect("one page at least")	linux,macos,windows	one page at least
-apps/ely-pdf/src/organize.rs	expect_used	view.chosen_pages().last().copied().expect("one page at least")	linux,macos,windows	one page at least
+apps/ely-pdf/src/organize.rs	expect_used	view .chosen_pages() .last() .copied() .expect("one page at least")	linux,macos,windows	one page at least
+apps/ely-pdf/src/organize.rs	expect_used	view .chosen_pages() .last() .copied() .expect("one page at least")	linux,macos,windows	one page at least
 apps/ely-pdf/src/output.rs	expect_used	value.parse().expect("a listed dpi")	linux,macos,windows	a listed dpi
-apps/ely-pdf/src/sign.rs	expect_used	(1..).map(|n| format!("Signature{n}")).find(|name| !names.contains(name)).expect("a free name")	linux,macos,windows	a free name
+apps/ely-pdf/src/sign.rs	expect_used	(1..) .map(|n| format!("Signature{n}")) .find(|name| !names.contains(name)) .expect("a free name")	linux,macos,windows	a free name
 apps/ely-pdf/src/view.rs	expect_used	worker.lock().expect("the worker lock")	linux,macos,windows	the worker lock
 apps/ely-show/src/chart.rs	expect_used	chart(dialog) .table .as_mut() .expect("the resize buttons need a table")	linux,macos,windows	the resize buttons need a table
 apps/ely-show/src/chart.rs	unreachable	unreachable!("a chart dialog")	linux,macos,windows	a chart dialog
@@ -119,7 +119,7 @@ apps/ely-table/src/data/dialogs.rs	expect_used	picked.area.expect("a data area")
 apps/ely-table/src/format.rs	expect_used	swatches .iter() .position(|(_, swatch)| *swatch == color) .expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
 apps/ely-table/src/formulas/dialogs.rs	expect_used	value.parse().expect("names are listed by index")	linux,macos,windows	names are listed by index
 apps/ely-table/src/grid.rs	expect_used	self.active_tab().expect("the grid needs a tab")	linux,macos,windows	the grid needs a tab
-apps/ely-table/src/output.rs	expect_used	FORMATS.iter().find(|(each, ..)| *each == self).expect("listed")	linux,macos,windows	listed
+apps/ely-table/src/output.rs	expect_used	FORMATS .iter() .find(|(each, ..)| *each == self) .expect("listed")	linux,macos,windows	listed
 apps/ely-table/src/rules.rs	expect_used	self.tab_mut(id).expect("the tab is open")	linux,macos,windows	the tab is open
 apps/ely-table/src/rules/dialogs.rs	expect_used	table .iter() .find(|(key, _)| *key == value) .map(|(key, _)| *key) .expect("a listed choice")	linux,macos,windows	a listed choice
 apps/ely-table/src/rules/dialogs.rs	expect_used	value.parse().expect("formats are listed by index")	linux,macos,windows	formats are listed by index
@@ -130,8 +130,8 @@ apps/ely-table/src/sheets.rs	expect_used	self.tab_mut(id) .expect("the tab is op
 apps/ely-table/src/sheets.rs	expect_used	value.parse().expect("sheet tabs are indexes")	linux,macos,windows	sheet tabs are indexes
 apps/ely-table/src/sheets.rs	expect_used	value.parse().expect("sheet tabs are indexes")	linux,macos,windows	sheet tabs are indexes
 apps/ely-table/src/sheets/dialogs.rs	expect_used	messages .iter() .find(|(known, _)| *known == key) .map(|(_, message)| message.clone()) .expect("every refusal has a message")	linux,macos,windows	every refusal has a message
-apps/ely-table/src/text/dialogs.rs	expect_used	COLUMNS.iter().position(|each| *each == kind).expect("listed")	linux,macos,windows	listed
-apps/ely-table/src/text/dialogs.rs	expect_used	ENCODINGS.iter().position(|e| *e == how.encoding).expect("listed")	linux,macos,windows	listed
+apps/ely-table/src/text/dialogs.rs	expect_used	COLUMNS .iter() .position(|each| *each == kind) .expect("listed")	linux,macos,windows	listed
+apps/ely-table/src/text/dialogs.rs	expect_used	ENCODINGS .iter() .position(|e| *e == how.encoding) .expect("listed")	linux,macos,windows	listed
 apps/ely-table/src/text/dialogs.rs	unreachable	unreachable!("an import dialog")	linux,macos,windows	an import dialog
 apps/ely-tree/src/running.rs	expect_used	self.0.lock().expect("the run lock")	linux,macos,windows	the run lock
 apps/ely-tree/src/running.rs	expect_used	self.child.lock().expect("the run lock")	linux,macos,windows	the run lock
@@ -177,9 +177,9 @@ crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock"
 crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
+crates/ely-lok/src/events.rs	expect_used	slots() .lock() .expect("the events lock")	linux,macos,windows	the events lock
+crates/ely-lok/src/events.rs	expect_used	slots() .lock() .expect("the events lock")	linux,macos,windows	the events lock
+crates/ely-lok/src/events.rs	expect_used	slots() .lock() .expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events/cell.rs	expect_used	super::slots().lock().expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events/painted.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events/painted.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
@@ -198,22 +198,22 @@ crates/ely-lok/src/view/reveal.rs	expect_used	self.lane .tiles .unbounded_send(j
 crates/ely-lok/src/view/formula.rs	expect_used	vcl_key(keystroke).expect("Enter and Tab are vcl keys")	linux,macos,windows	Enter and Tab are vcl keys
 crates/ely-lok/src/view/input.rs	expect_used	Keystroke::parse("shift-tab").expect("a keystroke")	linux,macos,windows	a keystroke
 crates/ely-lok/src/view/input.rs	expect_used	Keystroke::parse("tab").expect("a keystroke")	linux,macos,windows	a keystroke
-crates/ely-lok/src/view/lane.rs	expect_used	self.inputs.unbounded_send((seq, input, Instant::now())).expect("the input queue lives with the view")	linux,macos,windows	the input queue lives with the view
+crates/ely-lok/src/view/lane.rs	expect_used	self.inputs .unbounded_send((seq, input, Instant::now())) .expect("the input queue lives with the view")	linux,macos,windows	the input queue lives with the view
 crates/ely-lok/src/view/off.rs	expect_used	TURNS.lock().expect("the turns")	linux,macos,windows	the turns
 crates/ely-lok/src/view/off.rs	expect_used	worker.lock().expect("the worker lock")	linux,macos,windows	the worker lock
 crates/ely-lok/src/view/reveal.rs	expect_used	wanted.lock().expect("the wanted lock")	linux,macos,windows	the wanted lock
 crates/ely-lok/src/view/sheet.rs	expect_used	worker.lock().expect("the worker lock")	linux,macos,windows	the worker lock
-crates/ely-lok/src/worker.rs	expect_used	OUT.get().expect("the output is set")	linux,macos,windows	the output is set
+crates/ely-lok/src/worker.rs	expect_used	OUT.get() .expect("the output is set")	linux,macos,windows	the output is set
 crates/ely-lok/src/worker.rs	expect_used	docs().lock().expect("the docs lock")	linux,macos,windows	the docs lock
 crates/ely-lok/src/worker.rs	expect_used	docs().lock().expect("the docs lock")	linux,macos,windows	the docs lock
 crates/ely-lok/src/worker.rs	expect_used	docs().lock().expect("the docs lock")	linux,macos,windows	the docs lock
-crates/ely-lok/src/worker.rs	expect_used	OUT.get().expect("the output is set").lock().expect("the output lock")	linux,macos,windows	the output lock
+crates/ely-lok/src/worker.rs	expect_used	OUT.get() .expect("the output is set") .lock() .expect("the output lock")	linux,macos,windows	the output lock
 crates/ely-lok/src/worker/asked.rs	expect_used	GIVEN.lock().expect("the password lock")	linux,macos,windows	the password lock
 crates/ely-lok/src/worker/asked.rs	expect_used	GIVEN.lock().expect("the password lock")	linux,macos,windows	the password lock
 crates/ely-lok/src/worker/events.rs	expect_used	OUT.get().expect("the output is set")	linux,macos,windows	the output is set
 crates/ely-lok/src/worker/events.rs	expect_used	out.lock().expect("the output lock")	linux,macos,windows	the output lock
 crates/ely-lok/src/worker/input.rs	expect_used	command.split('?').next().expect("split has a first part")	linux,macos,windows	split has a first part
-crates/ely-lok/src/worker/revision.rs	expect_used	STATE.get_or_init(Default::default).lock().expect("the revision lock")	linux,macos,windows	the revision lock
+crates/ely-lok/src/worker/revision.rs	expect_used	STATE .get_or_init(Default::default) .lock() .expect("the revision lock")	linux,macos,windows	the revision lock
 crates/ely-lok/src/worker/slides.rs	expect_used	WAITING.lock().expect("the layers lock")	linux,macos,windows	the layers lock
 crates/ely-lok/src/worker/teardown.rs	expect_used	docs().lock().expect("the docs lock")	linux,macos,windows	the docs lock
 crates/ely-lok/src/worker/unipoll.rs	expect_used	NOTES.get().expect("the loop is served")	linux	the loop is served
@@ -253,11 +253,11 @@ crates/ely-office/src/open.rs	expect_used	self.tab(id).expect("just opened")	lin
 crates/ely-office/src/panel.rs	expect_used	ely_lok::commands::find(command) .expect("a table command")	linux,macos,windows	a table command
 crates/ely-office/src/panel.rs	expect_used	swatches .iter() .position(|(_, swatch)| *swatch == color) .expect("the palette hands back its own colors")	linux,macos,windows	the palette hands back its own colors
 crates/ely-office/src/recover.rs	expect_used	keeping.slots.get_mut(&id).expect("a due tab has a slot")	linux,macos,windows	a due tab has a slot
-crates/ely-office/src/recover.rs	expect_used	self.tab(id).expect("a due tab")	linux,macos,windows	a due tab
+crates/ely-office/src/recover.rs	expect_used	self .tab(id) .expect("a due tab")	linux,macos,windows	a due tab
 crates/ely-office/src/recover.rs	expect_used	wrote.expect("this thread took the newest turn")	linux,macos,windows	this thread took the newest turn
 crates/ely-office/src/recover/disk.rs	expect_used	path.parent().expect("the index has a folder")	linux,macos,windows	the index has a folder
-crates/ely-office/src/recover/reopen.rs	expect_used	shared.get_mut().keeping.as_mut().expect("keeping")	linux,macos,windows	keeping
-crates/ely-office/src/recover/reopen.rs	expect_used	shared.get_mut().keeping.as_mut().expect("keeping")	linux,macos,windows	keeping
+crates/ely-office/src/recover/reopen.rs	expect_used	shared .get_mut() .keeping .as_mut() .expect("keeping")	linux,macos,windows	keeping
+crates/ely-office/src/recover/reopen.rs	expect_used	shared .get_mut() .keeping .as_mut() .expect("keeping")	linux,macos,windows	keeping
 crates/ely-office/src/save.rs	expect_used	self.tab(id).expect("the tab is open")	linux,macos,windows	the tab is open
 crates/ely-office/src/save.rs	expect_used	self.tab_mut(id).expect("the tab is open")	linux,macos,windows	the tab is open
 crates/ely-office/src/stopped.rs	expect_used	worker.lock().expect("the worker lock")	linux,macos,windows	the worker lock
@@ -266,7 +266,7 @@ crates/ely-pdf-engine/src/client.rs	expect_used	child.stderr.take().expect("pipe
 crates/ely-pdf-engine/src/client.rs	expect_used	child.stdin.take().expect("piped stdin")	linux,macos,windows	piped stdin
 crates/ely-pdf-engine/src/client.rs	expect_used	child.stdout.take().expect("piped stdout")	linux,macos,windows	piped stdout
 crates/ely-pdf-engine/src/marks.rs	expect_used	geometry.as_object().expect("an object")	linux,macos,windows	an object
-crates/ely-pdf-engine/src/marks.rs	expect_used	spec.as_object_mut().expect("an object")	linux,macos,windows	an object
+crates/ely-pdf-engine/src/marks.rs	expect_used	spec.as_object_mut() .expect("an object")	linux,macos,windows	an object
 crates/ely-pdf-engine/src/proto.rs	expect_used	<[u8; 4]>::try_from(&at[n * 4..n * 4 + 4]).expect("four bytes")	linux,macos,windows	four bytes
 crates/ely-pdf-engine/src/proto.rs	expect_used	four.try_into().expect("four bytes")	linux,macos,windows	four bytes
 crates/ely-pdf-worker/src/main.rs	expect_used	self.docs.get_mut(&id).expect("just read")	linux,macos,windows	just read
@@ -280,13 +280,13 @@ crates/ely-platform/src/media/gst.rs	expect_used	CString::new(name).expect("no N
 crates/ely-platform/src/media/gst.rs	expect_used	CString::new(text).expect("no NUL")	linux	no NUL
 crates/ely-platform/src/media/mf.rs	expect_used	canvas.as_ref().expect("made above")	windows	made above
 crates/ely-platform/src/print/win.rs	expect_used	bytes.try_into().expect("four bytes")	windows	four bytes
-crates/ely-platform/src/settings/shared.rs	expect_used	all.iter().find(|(each, _)| each == choice).map(|(_, word)| *word).expect("every choice has a word")	linux,macos,windows	every choice has a word
+crates/ely-platform/src/settings/shared.rs	expect_used	all.iter() .find(|(each, _)| each == choice) .map(|(_, word)| *word) .expect("every choice has a word")	linux,macos,windows	every choice has a word
 crates/ely-ui/src/opening.rs	expect_used	asked.expect("launch_files comes before on_open")	linux,macos,windows	launch_files comes before on_open
 crates/ely-ui/src/opening.rs	expect_used	cx .global_mut::<Asked>() .0 .take() .expect("on_open runs once per app")	linux,macos,windows	on_open runs once per app
 crates/ely-ui/src/settings/mod.rs	expect_used	path.parent().expect("the settings folder")	linux,macos,windows	the settings folder
 crates/ely-ui/src/settings/picks.rs	expect_used	percent.parse().expect("a zoom choice")	linux,macos,windows	a zoom choice
 crates/ely-ui/src/settings/picks.rs	expect_used	picked.parse::<u32>().expect("a size segment")	linux,macos,windows	a size segment
-crates/ely-ui/src/settings/switches.rs	expect_used	switches.on.get_mut(choice.key).expect("every choice is read")	linux,macos,windows	every choice is read
+crates/ely-ui/src/settings/switches.rs	expect_used	switches .on .get_mut(choice.key) .expect("every choice is read")	linux,macos,windows	every choice is read
 crates/ely-ui/src/settings/window.rs	expect_used	self.git.clone().expect("the git section is ElyTree's")	linux,macos,windows	the git section is ElyTree's
 crates/ely-ui/src/tasks.rs	unreachable	unreachable!("a finish has no progress")	linux,macos,windows	a finish has no progress
 crates/ely-ui/src/updates.rs	expect_used	semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("the build's version")	linux,macos,windows	the build's version
