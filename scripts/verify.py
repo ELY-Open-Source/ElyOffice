@@ -33,7 +33,7 @@ def formatted() -> bool:
 
 
 def cargo_env(env: dict[str, str]) -> dict[str, str]:
-    """The environment with `env`; the caller's jobs, sharing and size cap win."""
+    """The environment with `env`; the caller's settings win."""
     env = dict(os.environ, **env)
     # Unset jobs: at most 19, not every core.
     env.setdefault("CARGO_BUILD_JOBS", str(min(19, os.cpu_count() or 1)))
