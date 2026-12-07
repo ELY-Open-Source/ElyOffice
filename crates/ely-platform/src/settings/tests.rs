@@ -214,3 +214,13 @@ fn a_file_held_without_shared_delete_fails_the_write_visibly() {
     let left: Vec<_> = std::fs::read_dir(store.path().parent().unwrap()).unwrap().map(|entry| entry.unwrap().file_name()).collect();
     assert_eq!(left.len(), 2, "no temporary file stays: {left:?}");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_written_file_stays_private_to_its_user() {
+    use std::os::unix::fs::PermissionsExt;
+    let (_dir, store) = store();
+    store.set("appearance", json!("dark")).unwrap();
+    let mode = std::fs::metadata(store.path()).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600, "{mode:o}");
+}
