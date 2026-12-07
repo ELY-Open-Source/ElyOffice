@@ -1253,8 +1253,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
   - 扫描 `R27.0b-schedule-scan`（每 4 小时，首次 2026-12-01T08:00Z）与冻结 `R27.0b-schedule-freeze`（周五 12:00，本机时区即纽约，首次 2026-12-04T17:00Z），都绑定主线程，提示词只引用 `docs/standing.md`；前一会话的 CronCreate 随会话结束，Lody 日程不再用。`agents.md`、`docs/standing.md` 同改
   - 文案规范 `COPY.md`（根目录，与 PRD 同处）：语气、人设、术语表由 writer 依 PRD 写出，原样存入；之后各条的文案连同其全文发给 writer
   - 假设：用户原话另有“等作者回复的在每两个小时的扫描中一样扫描”，与“每 4 小时扫描”相抵；取一个扫描、每四小时，报告者的回复在同一次扫描里查。Omarchy 端口照用户本次所给为 6689（本节先前记 6688）
-- [ ] R27.1 测试机：本机是 Windows（RaidenMei），另用 Mac（`ssh -p 6632`）、Windows（`ssh -p 7888`）、Omarchy（`ssh -p 6688`），各查 doctor.sh、huacnlee/cargo、gh、共享引擎（`ELY_SHARE`），缺即配；Mac 的共享引擎以补丁 0180–0184 重建（R25.6 记 7885 拒绝连接）：周初起，后台跑，不挡下面各条，但须在 R27.90 之前 `[x]`；建好核 `--check` 与内核编号
+- [x] R27.1 测试机：本机是 Windows（RaidenMei），另用 Mac（`ssh -p 6632`）、Windows（`ssh -p 7888`）、Omarchy（`ssh -p 6688`），各查 doctor.sh、huacnlee/cargo、gh、共享引擎（`ELY_SHARE`），缺即配；Mac 的共享引擎以补丁 0180–0184 重建（R25.6 记 7885 拒绝连接）：周初起，后台跑，不挡下面各条，但须在 R27.90 之前 `[x]`；建好核 `--check` 与内核编号
   - 2026-11-29：本机即 7888（RaidenMei）；Mac mini（6632）的 arm64 共享引擎（`~/ely-share`）与 Intel（`~/ely-share-x86_64`，Rosetta）以 0180–0184 重建，`--check` 各 177 个齐，新内核编号 5834955a、798f8871；Windows 发布机 7877 已有 0180–0184 的内核；Omarchy（6688）177 个齐，`raidenmei` 原不在 docker 组，已以 sudo 加入（构建经 `sudo -u raidenmei -g docker`）。R27.7 加补丁 0185：Omarchy 已重建（b546bfee），7877 与两台 Mac 的共享引擎须在发布前再以 0185 重建。本机 `engines/lo-src` 停在 11-05 的补丁，本机重建在跑（apply-lo-patches 在 Windows 上很慢；曾有三份旧的检查并行，已停）
+  - 2026-12-07（R27.91 核对）：余项由 T2（核机，过审）与 T23（四台发布机共享内核以 0001–0225 重建，第 2 轮过审）做完；0.1.20 四端由这些引擎建成。勾
 
 §9 ElyTable（照顾问提前）
   - 2026-12-02：Omarchy 内核以 0199–0205 本机重建（`build-libreoffice.sh`，内核编号 fbd3722d…）；ely-lok 的 motion、playlist、resize、show、tools 45 项过。Windows 本机内核已含 0205。7877 与 Mac 仍待
