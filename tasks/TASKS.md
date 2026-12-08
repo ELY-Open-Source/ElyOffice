@@ -2601,6 +2601,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-4 已归档；第 4 轮未完的改动在 956beab2（分支 `wip/R28.27`，父 1009a25a）。已做：字体加载两个入口（Tf、ExtGState 的 Font）与各层资源的预扫，改成显式栈迭代，深度 64、每页 4096 项为限，超限即直接绘制；两条新测试改前败、改后过，list_tests 13 条过。还差：完整 verify 败两条未排查（ely-pdf `turn::scrolling_within_a_page_keeps_what_it_showed`、ely-show `master::a_slide_change_queued_behind_the_master_view…`，后者是 R28.34 所列偶发），接手者先单跑这两条，过即送第 4 轮。接手须知：改了 shim 的 C 文件先 `cargo build -p ely-pdf-worker`；shim 状态是线程局部，不改回全局；`ely_pins.c` 编译期要求 fz_device 正好 28 个回调；一次录制拒绝后该文档到关闭都不再录制，是有意的
   - 2026-12-08 派 dev-5 接手第 4 轮（从 `wip/R28.27` 的 956beab2 起）
   - dev-5 交 0cdf0179（956beab2 合入最新 main，无新改动；两条败测单跑与整套多次皆过，未复现；预扫对照 MuPDF 1.28.5 源码核过入口；本机 verify 3248 过 0 败）。第 4 轮已送审，Mac、Omarchy 的 verify 在补跑
+  - 第 4 轮 FAIL（0cdf0179）：阻断 3，都在预扫（清理用的指针未按 MuPDF 约定保护；流与资源字典共用去重标志可漏查 Type 3；4096 只限入队不限工作量，先行估算也无界）。lead 读代码核实并定改法（各自 fz_var、两种角色分开去重、统一的工作预算用尽即直接绘制）。照用户“自己修好”续第 5 轮，发回 dev-5
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
