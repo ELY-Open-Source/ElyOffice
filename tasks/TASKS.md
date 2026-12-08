@@ -2721,10 +2721,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机共享引擎已重建（新 0234 与 0235 临时放入，共 228 个，kernel-id 1b91dc72）；dev-1 跑测试与 verify。其间别的分支上旧的 held 测试必败，属预期
   - dev-1 交 6eeccb0c（补丁 0235 与替换后的测试，另一提交重新生成兼容清单；新测试改前败、重建后连跑 20 次皆过；带引擎 verify 退出码 0）。第 1 轮已送审
   - 第 1 轮 FAIL（6eeccb0c）：阻断 2（0231 的不缓存与 0235 的半读处理都没有测试守着了；新日志输出未经验证的 ini 名且会反复记），待修 1（半读清值后，长期持有的句柄会让已读到的配置整场丢失）；编入 buildid 本身认可。lead 判根因：对 bootstrap.cxx 的改动只为让 BuildId 读得到 `version.ini`，buildid 编入后已无理由。定改法：0235 只留编入 buildid，删去它对 bootstrap.cxx 的改动，并删除补丁 0231（R28.32 的修法由本条取代）。发回 dev-1
+  - dev-1 改好（0235 只留编入 buildid；0231 删除；清单重新生成），放行重建本机引擎。发现 `scripts/apply-lo-patches.sh --check` 的盲区：从序列中间删掉的补丁若是唯一改某文件的，脚本不再看那个文件，旧改动留在树里仍报齐（本机实测如此），另立 R28.51
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
   - 2026-12-08 Mac 已由 dev-2 增量重建（0231–0234，227 个，kernel-id 0dc72814），带引擎 verify 退出码 0。余 Omarchy、发布机 7884；R28.46 的 0235 合入后各机还要再建一次
+  - 各机重建前须手工把 `sal/rtl/bootstrap.cxx` 还原到 pin（`git -C <lo-src> checkout HEAD -- sal/rtl/bootstrap.cxx`，0231 已删、再无补丁改它），再套序列与构建，并以 `git -C <lo-src> diff --quiet HEAD -- sal/rtl/bootstrap.cxx` 核对；Mac 也要重做
 - [ ] R28.48 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内核、以 share 0 加 FILE_FLAG_BACKUP_SEMANTICS 打开 program 目录后调 `build_id`）；另有未证实的一条：对 `version.ini` 加字节范围锁时 `build_id` 久无答复。查崩溃点，改成报错而不是崩
   - 完成标准：复现测试改前败（worker 崩）、改后得到错误；verify 退出码 0
   - 依赖：R28.46。文件：`crates/ely-lok`、`patches/libreoffice/`
@@ -2736,6 +2738,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`apps/ely-pdf`、`crates/ely-pdf-engine`、`crates/ely-pdf-worker`
   - 2026-12-08 派发：dev-5（先调查与方案）
   - dev-5 调查：新建时带颜色、读出与改色、撤销的整条路都已有，应用只是一直不传颜色；无需动 worker。lead 定（不问用户，用户可否决）：工具栏高亮按钮旁一个色块，点开选六色之一（#FFFF00 默认、#A6F06E、#7FE3F5、#F9A8D4、#FDBA74、#C4B5FD，写进文件、不随主题），存为 ElyPDF 的设置，只用于新建的高亮；下划线与删除线不跟；已有高亮右键“改颜色”转到便笺面板里改，一步撤销；设置页不加项；色块名用色值不另加颜色名。文案两个 key 由 writer 写
+- [ ] R28.51 `scripts/apply-lo-patches.sh --check` 只比对当前序列里的补丁所改的文件：从序列中间删掉或收窄的补丁若是唯一改某文件的，旧改动留在树里仍报“补丁齐”，会被编进内核（R28.46 删 0231 时实测）。让 `--check` 也核对序列之外的已跟踪文件与 pin 相同，应用时遇到这种残留即报错并指出文件
+  - 完成标准：脚本测试里造一棵带残留改动的树，`--check` 改前退出 0、改后非 0 并点名该文件；verify 退出码 0
+  - 依赖：R28.46。文件：`scripts/apply-lo-patches.sh`、`tests/scripts/`
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
