@@ -51,11 +51,12 @@ def lines():
     first = "、".join(row[1] for row in apps if row[3] == "1")
     office, mupdf, git = pin("libreoffice-core"), pin("mupdf"), pin("git")
     lfs = found(r"^version=v(\S+)", "scripts/fetch-git-lfs.sh")
-    gpui = found(r"^version=(\S+)", "scripts/vendor-gpui.sh")
+    gpui = found(r'^gpui = \{ package = "gpui-pre", version = "=([^"]+)"', "Cargo.toml")
+    gpui_rev = found(r'^gpui-pre = \{ git = "\S+", rev = "([0-9a-f]{40})" \}', "Cargo.toml")
     return [
         f"版本：Ely Office {version}（首批应用：{first}）。",
         f"内核：LibreOffice {office[0]}（{office[1]}，{patches('libreoffice')}）；MuPDF {mupdf[0]}（{mupdf[1]}，{patches('mupdf')}）；"
-        f"Git {git[0]}（{git[1]}）与 git-lfs {lfs}；gpui-pre {gpui}（{patches('gpui')}）。",
+        f"Git {git[0]}（{git[1]}）与 git-lfs {lfs}；gpui-pre {gpui}（ely-gpui-pre {gpui_rev[:7]}）。",
     ]
 
 

@@ -161,3 +161,55 @@ fn a_start_whose_screen_was_unplugged_says_so_and_drops_its_copy() {
     assert!(toasts.iter().any(|(text, _)| *text == gone), "{toasts:?}");
     assert!(cx.update(|app| !deck.read(app).show_starting && deck.read(app).show.is_none()));
 }
+
+#[test]
+fn a_deck_gone_while_its_show_opens_leaves_no_show() {
+    use ely_office::prelude::*;
+
+    use crate::tests::{settle, update};
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = gpui::TestAppContext::single();
+    let Some(deck) = crate::tests::deck(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    update(&mut cx, &deck, |deck, cx| deck.new_blank(cx));
+    settle(&cx, |app| {
+        deck.read(app)
+            .active_tab()
+            .is_some_and(|tab| !tab.extra.slides.list.is_empty())
+    });
+    let path = dir.path().join("copy.odp");
+    let before = cx.update(|app| app.windows().len());
+    cx.update(|app| {
+        let audience = app.primary_display().expect("a screen").id();
+        let seen = crate::slideshow::screen::unplugs(app);
+        deck.update(app, |deck, cx| {
+            let tab = deck.active_tab().expect("a tab");
+            let copied = {
+                let mut worker = deck.core.worker.lock().expect("the worker lock");
+                super::copy(&mut worker, &tab.doc, &path).expect("a copy")
+            };
+            let (_, doc, slides, links, ids) = copied;
+            let starting = super::Starting {
+                tab: tab.id,
+                slides: slides.into(),
+                links: links.into(),
+                first: 0,
+                ids,
+                doc,
+                copy: path.clone(),
+                audience: Some(audience),
+                seen,
+                presenter: false,
+            };
+            deck.open_show(starting, cx);
+        });
+    });
+    // The deck goes before its show's window opens.
+    let gone = deck.downgrade();
+    drop(deck);
+    cx.run_until_parked();
+    assert!(gone.upgrade().is_none(), "the deck is gone");
+    settle(&cx, |app| app.windows().len() == before && !path.exists());
+}

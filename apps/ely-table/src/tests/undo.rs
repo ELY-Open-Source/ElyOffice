@@ -165,7 +165,7 @@ fn the_menu_is_the_front_window_s() {
     settle(cx, |app| offered(app) == (true, false));
     let first = cx.update(|window, _| window.window_handle());
     // A second window over the same engine, nothing to undo.
-    let second = cx.update(|_, app| {
+    let opening = cx.update(|_, app| {
         app.open_window(Default::default(), |window, cx| {
             let other = cx.new(|cx| {
                 Book::new(
@@ -179,8 +179,12 @@ fn the_menu_is_the_front_window_s() {
             });
             cx.new(|_| Shown(other))
         })
-        .expect("a second window")
     });
+    let second = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
+        .expect("a second window");
     let second: gpui::AnyWindowHandle = second.into();
     cx.update(|_, app| ely_ui::tray::testing::opened(ely_platform::AppId::Table, second, app));
     settle(cx, |app| offered(app) == (false, false));

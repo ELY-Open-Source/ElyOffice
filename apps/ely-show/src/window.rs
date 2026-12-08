@@ -58,7 +58,7 @@ pub fn more(cx: &mut App, fresh: bool) -> std::io::Result<ely_ui::windows::Build
     }))
 }
 
-/// The deck in `window`, else in the front window.
+/// The deck in `window`; with none, the front one.
 pub(crate) fn front(window: Option<gpui::AnyWindowHandle>, cx: &App) -> Option<Entity<Deck>> {
     ely_office::shared::Handle::<Deck>::joined(cx)
         .ok()?

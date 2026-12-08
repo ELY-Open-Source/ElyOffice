@@ -544,7 +544,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn unstyled_text_takes_the_theme_overlays_too(cx: &mut TestAppContext) {
+    async fn unstyled_text_takes_the_theme_overlays_too(cx: &mut TestAppContext) {
         use ely_gpui_component::theme::{ActiveTheme as _, Mode, Theme};
         cx.update(|cx| {
             ely_gpui_component::init_for_tests(cx);
@@ -567,6 +567,7 @@ mod tests {
                     )
                 })
             })
+            .await
             .expect("a window");
         let cx = &mut gpui::VisualTestContext::from_window(window.into(), cx);
         cx.update(|window, _| window.refresh());

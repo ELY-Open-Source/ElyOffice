@@ -155,3 +155,62 @@ fn deleting_while_files_load_waits_for_them() {
     }
     assert!(kept(&mail, cx).is_empty());
 }
+
+#[test]
+fn a_reopen_while_its_window_opens_adds_none() {
+    let dir = tempfile::tempdir().unwrap();
+    seeded(dir.path(), format!("{NOTE}\r\nx").as_bytes(), &[]);
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    let compose = new_message(&mail, cx);
+    write(compose, "later", cx);
+    pause(&mail, cx, 1);
+    with(compose, cx, |_, window, _| window.remove_window());
+    settle(cx, |app| compose.read(app).is_err());
+    let [shelved] = kept(&mail, cx).try_into().unwrap();
+    cx.update(|_, app| mail.update(app, |mail, cx| mail.reopen(shelved.id, cx)));
+    // Stop after the read, before the window.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while cx.update(|_, app| !mail.read(app).reopening.is_empty()) && composing(cx).is_empty() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the draft was never read"
+        );
+        cx.executor().tick();
+    }
+    cx.update(|_, app| mail.update(app, |mail, cx| mail.reopen(shelved.id, cx)));
+    settle(cx, |_| true);
+    assert_eq!(composing(cx).len(), 1, "one window for the draft");
+}
+
+#[test]
+fn a_draft_deleted_while_its_window_closes_as_it_opens_goes() {
+    let dir = tempfile::tempdir().unwrap();
+    seeded(dir.path(), format!("{NOTE}\r\nx").as_bytes(), &[]);
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    let id = shelve_one(&mail, cx);
+    cx.update(|_, app| mail.update(app, |mail, cx| mail.reopen(id, cx)));
+    // Stop once the window exists, before its opener resumes.
+    while composing(cx).is_empty() {
+        assert!(cx.executor().tick(), "the window never came");
+    }
+    let [compose] = composing(cx).try_into().unwrap();
+    cx.update(|_, app| {
+        mail.update(app, |mail, _| {
+            assert!(mail.reopening.contains(&id), "still opening");
+            mail.unwanted.insert(id);
+        });
+        compose
+            .update(app, |_, window, _| window.remove_window())
+            .unwrap();
+    });
+    settle(cx, |app| {
+        mail.read(app).reopening.is_empty() && compose.read(app).is_err()
+    });
+    pause(&mail, cx, 0);
+    assert!(
+        kept(&mail, cx).is_empty(),
+        "the confirmed delete went through"
+    );
+}

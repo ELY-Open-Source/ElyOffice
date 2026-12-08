@@ -26,14 +26,18 @@ pub(crate) fn start(
     let held = Rc::new(RefCell::new(None));
     let kept = held.clone();
     let data = data.to_path_buf();
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
             let (root, desk) = open_in(AppId::Mark, data, window, cx);
             kept.replace(Some(desk));
             root
         })
-        .expect("a window")
     });
+    let window = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
+        .expect("a window");
     let cx = VisualTestContext::from_window(window.into(), cx).into_mut();
     cx.update(|window, _| window.activate_window());
     cx.run_until_parked();

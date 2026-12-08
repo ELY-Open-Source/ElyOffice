@@ -230,9 +230,9 @@ impl Compose {
         self.left(cx);
         let window = self.window;
         cx.defer(move |cx| {
-            window
-                .update(cx, |_, window, _| window.remove_window())
-                .ok();
+            if let Err(error) = window.update(cx, |_, window, _| window.remove_window()) {
+                log::warn!("mail: the message's window was gone: {error}");
+            }
             if leave == Leave::Quit {
                 ely_ui::commands::quit(cx);
             }

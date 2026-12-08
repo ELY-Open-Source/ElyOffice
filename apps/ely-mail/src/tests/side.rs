@@ -144,9 +144,10 @@ fn a_shut_menu_stays_shut_when_the_window_opens_again() {
     cx.simulate_keystrokes("escape");
     settle(cx, |_| true);
     // As the tray: a new window around the same mail.
-    let again = cx
-        .update(|_, app| app.open_window(gpui::WindowOptions::default(), |_, _| mail.clone()))
-        .unwrap();
+    let shown = mail.clone();
+    let opening =
+        cx.update(|_, app| app.open_window(gpui::WindowOptions::default(), move |_, _| shown));
+    let again = cx.foreground_executor().block_test(opening).unwrap();
     cx.update(|window, _| window.remove_window());
     let mut cx = VisualTestContext::from_window(again.into(), cx);
     cx.simulate_resize(size(px(1100.), px(800.)));

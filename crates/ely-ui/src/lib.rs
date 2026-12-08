@@ -10,6 +10,7 @@ pub mod laid;
 #[cfg(any(test, feature = "test-support"))]
 pub mod logs;
 pub mod menu;
+pub mod opener;
 mod opening;
 mod outward;
 mod pick;

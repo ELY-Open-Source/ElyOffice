@@ -142,7 +142,8 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     }
     let opening = tree.clone();
     ely_ui::on_open(cx, move |path, _, cx| {
-        opening.update(cx, |tree, cx| tree.open_path(path, cx))
+        opening.update(cx, |tree, cx| tree.open_path(path, cx));
+        Ok(())
     });
     // A clone is not left running behind a closed window.
     let closing = tree.clone();

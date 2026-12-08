@@ -289,6 +289,7 @@ fn a_running_app_makes_the_move_wait() {
     let mut running = std::process::Command::new(&exe)
         .args(["--exact", "instance::tests::one_copy", "--nocapture"])
         .env("ELY_INSTANCE_DIR", home.join("ely-mail"))
+        .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()
         .expect("a running copy");
@@ -299,6 +300,7 @@ fn a_running_app_makes_the_move_wait() {
         "it did not start"
     );
     let moved = start(&home);
+    drop(running.stdin.take());
     said.for_each(drop);
     assert!(running.wait().expect("ends").success());
     assert!(matches!(moved, Moved::Waits(AppId::Mail)), "{moved:?}");

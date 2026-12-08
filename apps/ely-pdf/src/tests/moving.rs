@@ -34,14 +34,11 @@ fn wait(cx: &mut TestAppContext, done: impl Fn(&gpui::App) -> bool) {
     panic!("the windows never showed it");
 }
 
-#[test]
-fn a_moved_pdf_keeps_its_page_and_draws_anew() {
+/// A viewer window, in front.
+fn homed(cx: &mut TestAppContext, dir: &std::path::Path) -> (AnyWindowHandle, Entity<Viewer>) {
     // Real windows start recovery: never in the user's folder.
     ely_platform::test_root();
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let path = file(dir.path(), "four.pdf", &[PAGE, PAGE, PAGE, PAGE]);
-    let work = dir.path().join("work");
+    let work = dir.join("work");
     std::fs::create_dir_all(&work).expect("a work dir");
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
@@ -53,23 +50,34 @@ fn a_moved_pdf_keeps_its_page_and_draws_anew() {
     });
     let held = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&held);
-    let home = cx
-        .update(|cx| {
-            cx.open_window(Default::default(), move |window, cx| {
-                let mupdf = Mupdf::with(Worker::spawn().expect("the worker"));
-                let stop = <Pdf as ely_office::Engine>::stopper(&mupdf);
-                let viewer = crate::viewer::viewer(
-                    move |cx| Core::new(Arc::new(Mutex::new(mupdf)), stop, work, cx),
-                    cx,
-                );
-                kept.replace(Some(viewer.clone()));
-                crate::viewer::root(&viewer, window, cx)
-            })
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            let mupdf = Mupdf::with(Worker::spawn().expect("the worker"));
+            let stop = <Pdf as ely_office::Engine>::stopper(&mupdf);
+            let viewer = crate::viewer::viewer(
+                move |cx| Core::new(Arc::new(Mutex::new(mupdf)), stop, work, cx),
+                cx,
+            );
+            kept.replace(Some(viewer.clone()));
+            crate::viewer::root(&viewer, window, cx)
         })
+    });
+    let home = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
         .expect("a window");
     let home: AnyWindowHandle = home.into();
     cx.update(|cx| ely_ui::tray::testing::opened(ely_platform::AppId::Pdf, home, cx));
-    let viewer: Entity<Viewer> = held.take().expect("the viewer");
+    (home, held.take().expect("the viewer"))
+}
+
+#[test]
+fn a_moved_pdf_keeps_its_page_and_draws_anew() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let path = file(dir.path(), "four.pdf", &[PAGE, PAGE, PAGE, PAGE]);
+    let (home, viewer) = homed(&mut cx, dir.path());
     cx.update(|app| viewer.update(app, |viewer, cx| viewer.open_file(path.clone(), cx)));
     wait(&mut cx, |app| viewer.read(app).core.tabs.len() == 1);
     let view = cx
@@ -133,4 +141,33 @@ fn a_text_write_in_flight_keeps_its_tab() {
     );
     let now = blocks(cx, &view);
     assert!(now.iter().any(|b| b.starts_with("Hi world")), "{now:?}");
+}
+
+#[test]
+fn a_closed_window_s_file_goes_to_no_other() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (home, viewer) = homed(&mut cx, dir.path());
+    let opening = cx.update(|app| ely_ui::windows::open(true, |_, _| {}, app));
+    let other = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
+        .expect("another window");
+    let front = |window: Option<AnyWindowHandle>, cx: &mut TestAppContext| {
+        cx.update(|app| {
+            ely_office::shared::Handle::<Viewer>::joined(app)
+                .ok()?
+                .front(window, app)
+        })
+    };
+    assert!(front(Some(other), &mut cx).is_some_and(|host| host != viewer));
+    other
+        .update(&mut cx, |_, window, _| window.remove_window())
+        .expect("open");
+    cx.update(|app| ely_ui::tray::testing::closed(other, app));
+    cx.run_until_parked();
+    assert_eq!(front(Some(other), &mut cx), None, "its file is refused");
+    assert_eq!(front(None, &mut cx), Some(viewer), "the one in front");
+    assert!(cx.update(|app| app.windows().contains(&home)));
 }

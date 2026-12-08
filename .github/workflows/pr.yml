@@ -49,8 +49,6 @@ jobs:
         run: gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$PANICS_BASE...$GITHUB_SHA?per_page=100" --jq '.commits[].commit.message' | python3 tests/scripts/attribution.py
       - name: Site tests; the changelog test reads every release tag
         run: git fetch -q --tags --depth 1 origin && (cd site && pnpm test)
-      - name: Vendored gpui is the release plus patches
-        run: scripts/vendor-gpui.sh
       - name: Records cite what exists; the test map is current
         run: python3 tests/scripts/records.py && python3 scripts/test-map.py && git diff --exit-code docs/test-map.md && python3 scripts/compatibility.py --check
       - name: Licences, advisories and sources

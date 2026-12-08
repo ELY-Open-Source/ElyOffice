@@ -4,10 +4,11 @@ use ely_gpui_component::Assets;
 use ely_gpui_component::theme::ActiveTheme;
 use ely_platform::{AppId, env, graphics, instance::Start, logging, startup};
 use gpui::{
-    AnyWindowHandle, App, Bounds, Entity, Render, TitlebarOptions, Window, WindowBounds,
-    WindowDecorations, WindowOptions, px, size,
+    AnyWindowHandle, App, Bounds, Entity, Render, Task, TitlebarOptions, Window, WindowBounds,
+    WindowDecorations, WindowHandle, WindowOptions, px, size,
 };
 
+use crate::opener::{Opened, Unopened};
 use crate::theme;
 
 /// Starts `app`; `more` builds later windows, if any.
@@ -82,9 +83,7 @@ pub fn run<V: Render>(
             )
         });
     // The Dock icon brings back a window the tray kept.
-    application.on_reopen(|cx| {
-        crate::tray::show_main(cx);
-    });
+    application.on_reopen(|cx| crate::tray::show_main(cx).detach());
     application.run(move |cx: &mut App| {
         let hands = crate::opening::keep(handed, cx);
         open(app, smoke, (root, more), hands, cx)
@@ -165,28 +164,34 @@ fn open<V: Render>(
         });
         got
     });
-    let main = match main_window(app, smoke, root, cx) {
-        Ok(window) => window,
-        Err(error) => startup::fail(app, &format!("the window did not open: {error:#}")),
-    };
-    if let Some(shown) = shown {
-        quit_when_shown(app, main, shown, cx);
-    }
-    crate::tray::set_main(app, main, cx);
-    crate::opening::home(app, hands, cx);
-    // Settings alone would hold the lock yet open nothing.
+    // Listens before the window: none closes unheard.
     crate::draining::quit_with_last_window(cx);
-    if smoke == Smoke::Off {
-        cx.activate(true);
-    }
-    // Benchmarks only: idle apps do nothing (PERF-02).
-    if ely_platform::env::flag("ELY_STALLS") == Some(true) {
-        crate::stalls::watch(cx);
-    }
-    if ely_platform::env::flag("ELY_FRAMES") == Some(true) {
-        crate::frames::watch(cx);
-    }
-    log::info!("{} window open", app.name());
+    let started = move |opened: Result<AnyWindowHandle, Unopened>, cx: &mut App| {
+        crate::opening::home(app, hands, cx);
+        match opened {
+            Ok(main) => {
+                if let Some(shown) = shown {
+                    quit_when_shown(app, main, shown, cx);
+                }
+                if smoke == Smoke::Off {
+                    cx.activate(true);
+                }
+                log::info!("{} window open", app.name());
+            }
+            Err(Unopened::Failed(error)) => {
+                startup::fail(app, &format!("the window did not open: {error}"))
+            }
+            Err(Unopened::Closed) => log::info!("run: the window closed as it opened"),
+        }
+        // Benchmarks only: idle apps do nothing (PERF-02).
+        if ely_platform::env::flag("ELY_STALLS") == Some(true) {
+            crate::stalls::watch(cx);
+        }
+        if ely_platform::env::flag("ELY_FRAMES") == Some(true) {
+            crate::frames::watch(cx);
+        }
+    };
+    main_window(app, smoke, root, started, cx).detach();
 }
 
 /// Quits after the frame that showed the document.
@@ -203,7 +208,7 @@ fn quit_when_shown(
         let updated = main.update(cx, |_, window, _| {
             window.on_next_frame(move |_, cx| {
                 println!("document {}: {why}", app.name());
-                cx.quit();
+                crate::draining::quit_now(cx);
             });
             window.refresh();
         });
@@ -219,8 +224,9 @@ pub(crate) fn main_window<V: Render>(
     app: AppId,
     smoke: Smoke,
     root: impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
+    then: impl FnOnce(Result<AnyWindowHandle, Unopened>, &mut App) + 'static,
     cx: &mut App,
-) -> anyhow::Result<AnyWindowHandle> {
+) -> Task<Opened> {
     let mut options = WindowOptions {
         focus: smoke == Smoke::Off,
         inactive_frame_interval: (smoke != Smoke::Hold).then_some(Duration::from_millis(250)),
@@ -232,37 +238,42 @@ pub(crate) fn main_window<V: Render>(
     // Windows' launcher stays up; the window draws cloaked.
     let hidden = cfg!(windows) && startup::awaiting() && env::value("ELY_SPLASH").is_some();
     options.show = !hidden;
-    let opened = cx.open_window(options, move |window, cx| {
-        // The platform shows the window before its root exists.
-        log::info!("ui: window shown");
-        #[cfg(windows)]
-        if hidden {
-            crate::shell::cloak(window, true);
-            window.activate_window();
-            longest(window, cx);
-        }
-        window.on_next_frame(move |window, cx| {
-            // Runs before the next draw: after the first present.
-            window.on_next_frame(move |_, _| {
-                log::info!("ui: first frame presented");
-            });
-            startup::started();
-            // The scene may leave now.
-            window.refresh();
-            if smoke == Smoke::Once {
-                println!("ready {}", app.name());
-                cx.quit();
+    let start = move |cx: &mut App| {
+        cx.open_window(options, move |window, cx| {
+            // The platform shows the window before its root exists.
+            log::info!("ui: window shown");
+            #[cfg(windows)]
+            if hidden {
+                crate::shell::cloak(window, true);
+                window.activate_window();
+                longest(window, cx);
             }
-        });
-        theme::follow_system(window);
-        theme::follow_renderer(window, cx);
-        crate::settings::follow_frame(app, window, cx);
-        let root = root(app, window, cx);
-        crate::windows::follow(&root, window, cx);
-        log::info!("ui: root built");
-        root
-    })?;
-    Ok(opened.into())
+            window.on_next_frame(move |window, cx| {
+                // Runs before the next draw: after the first present.
+                window.on_next_frame(move |_, _| {
+                    log::info!("ui: first frame presented");
+                });
+                startup::started();
+                // The scene may leave now.
+                window.refresh();
+                if smoke == Smoke::Once {
+                    println!("ready {}", app.name());
+                    crate::draining::quit_now(cx);
+                }
+            });
+            theme::follow_system(window);
+            theme::follow_renderer(window, cx);
+            crate::settings::follow_frame(app, window, cx);
+            let root = root(app, window, cx);
+            crate::windows::follow(&root, window, cx);
+            log::info!("ui: root built");
+            root
+        })
+    };
+    let then = move |opened: Result<WindowHandle<V>, Unopened>, cx: &mut App| {
+        then(opened.map(AnyWindowHandle::from), cx)
+    };
+    crate::tray::open(app, Some(crate::tray::MAIN), start, then, cx)
 }
 
 /// The launcher's longest stay; then the window shows the scene.
