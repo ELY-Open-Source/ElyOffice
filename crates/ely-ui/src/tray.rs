@@ -23,7 +23,7 @@ struct Main {
     kept: Option<Kept>,
     /// Windows under way.
     arriving: usize,
-    /// The last window closed while others were under way.
+    /// The last window closed; none has opened since.
     waived: bool,
 }
 
@@ -51,16 +51,9 @@ fn announce(cx: &mut App) {
 
 /// A document window opened; it is in front.
 pub(crate) fn set_main(app: AppId, window: AnyWindowHandle, cx: &mut App) {
-    match cx.try_global::<Main>().is_some() {
-        true => cx.global_mut::<Main>().windows.push(window),
-        false => cx.set_global(Main {
-            app,
-            windows: vec![window],
-            kept: None,
-            arriving: 0,
-            waived: false,
-        }),
-    }
+    let main = main_mut(app, cx);
+    main.windows.push(window);
+    main.waived = false;
     announce(cx);
 }
 
@@ -78,10 +71,10 @@ pub(crate) fn raised(window: AnyWindowHandle, cx: &mut App) {
     announce(cx);
 }
 
-/// Whether a document window is open.
-pub(crate) fn has_documents(cx: &mut App) -> bool {
+/// Whether windows, openings or the tray keep the app.
+pub(crate) fn holds(cx: &mut App) -> bool {
     cx.try_global::<Main>()
-        .is_some_and(|main| !main.windows.is_empty())
+        .is_some_and(|main| !main.windows.is_empty() || main.arriving > 0 || main.kept.is_some())
 }
 
 /// A window closed: true quits; a tray keeps the app.
@@ -104,7 +97,7 @@ pub(crate) fn closed(window: WindowId, cx: &mut App) -> bool {
     );
     let (left, kept) = (!main.windows.is_empty(), main.kept.is_some());
     let coming = main.arriving > 0;
-    main.waived = !left && coming;
+    main.waived = !left;
     announce(cx);
     if left {
         return false;
@@ -231,7 +224,7 @@ pub(crate) fn open<V: 'static>(
         let quits = ended(app, window, matches!(opened, Err(Unopened::Closed)), cx);
         then(opened, cx);
         if quits {
-            crate::draining::quit_unless(cx, has_documents);
+            crate::draining::quit_unless(cx, holds);
         }
     };
     crate::opener::open(key, start, done, cx)
@@ -264,7 +257,7 @@ fn ended(app: AppId, opened: Option<AnyWindowHandle>, closed: bool, cx: &mut App
     // Closed before use: as if closed after.
     main.waived |= closed;
     let last = main.arriving == 0 && main.windows.is_empty();
-    if !(last && std::mem::take(&mut main.waived)) {
+    if !(last && main.waived) {
         return false;
     }
     if main.kept.is_some() {

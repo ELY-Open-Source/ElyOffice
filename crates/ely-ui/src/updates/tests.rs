@@ -227,7 +227,9 @@ fn the_dialog_follows_the_offer_and_closes_with_it(cx: &mut gpui::TestAppContext
         Some(cx.windows()[0].window_id()),
         "it follows the new window"
     );
-    updates.update(cx, |updates, cx| updates.later(cx));
+    updates.update(cx, |updates, cx| {
+        updates.later(&release("9.0.0", "https://a"), cx)
+    });
     cx.run_until_parked();
     assert!(
         cx.windows().is_empty(),
@@ -280,4 +282,69 @@ fn an_offer_changed_while_its_dialog_opens_shows_no_other(cx: &mut gpui::TestApp
         Some("10.0.0"),
         "opened again, it shows 10"
     );
+}
+
+#[gpui::test]
+fn later_on_an_old_offer_s_dialog_keeps_the_new_one(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        crate::i18n::install_as("en-US", cx);
+    });
+    let updates = cx.new(|_| {
+        made(
+            bundle(),
+            Some((release("9.0.0", "https://a"), Phase::Offered)),
+        )
+    });
+    // Later before the opener takes the window.
+    let later = |next: Option<Release>, cx: &mut gpui::TestAppContext| {
+        cx.update(|cx| view::open(&updates, cx));
+        while cx.windows().is_empty() {
+            assert!(cx.executor().tick(), "no dialog was made");
+        }
+        let shown = cx.windows()[0];
+        if let Some(next) = next {
+            updates.update(cx, |updates, cx| {
+                updates.offer = Some((next, Phase::Offered));
+                cx.notify();
+            });
+        }
+        // From the end: Download, then Later; enter clicks it.
+        let enter = gpui::Keystroke::parse("enter").expect("a key");
+        shown
+            .update(cx, |_, window, cx| {
+                window.focus_prev(cx);
+                window.focus_prev(cx);
+                window.draw(cx).clear(cx);
+                window.dispatch_keystroke(enter.clone(), cx);
+                let up = gpui::KeyUpEvent { keystroke: enter };
+                window.dispatch_event(gpui::PlatformInput::KeyUp(up), cx);
+            })
+            .expect("the dialog");
+        cx.run_until_parked();
+        assert!(cx.windows().is_empty(), "the dialog closed");
+    };
+    later(None, cx);
+    assert!(
+        updates.read_with(cx, |updates, _| updates.dismissed),
+        "Later puts the shown offer off"
+    );
+    updates.update(cx, |updates, _| updates.dismissed = false);
+    later(Some(release("10.0.0", "https://b")), cx);
+    assert!(
+        !updates.read_with(cx, |updates, _| updates.dismissed),
+        "Later on 9 leaves 10 offered"
+    );
+}
+
+#[gpui::test]
+fn a_put_off_offer_fetches_nothing(cx: &mut gpui::TestAppContext) {
+    let nine = release("9.0.0", "https://a");
+    let updates = cx.new(|_| Updates {
+        dismissed: true,
+        ..made(bundle(), Some((nine.clone(), Phase::Offered)))
+    });
+    updates.update(cx, |updates, cx| updates.download(&nine, cx));
+    let phase = updates.read_with(cx, |updates, _| updates.offer.clone().map(|offer| offer.1));
+    assert_eq!(phase, Some(Phase::Offered), "Later stands");
 }

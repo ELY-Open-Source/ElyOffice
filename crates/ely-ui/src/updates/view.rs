@@ -56,10 +56,10 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
     };
     let (name, version) = (updates.app.name(), release.version.to_string());
     let state = state_of(&phase);
-    let later = this.clone();
+    let (later, put_off) = (this.clone(), release.clone());
     let mut dialog = UpdateDialog::new(name, env!("CARGO_PKG_VERSION"), version.clone(), state)
         .on_later(move |window, cx| {
-            later.update(cx, |updates, cx| updates.later(cx));
+            later.update(cx, |updates, cx| updates.later(&put_off, cx));
             window.remove_window();
         });
     // A package manager installs it; Ely names the command.
@@ -182,5 +182,8 @@ pub(crate) fn offer_for_tests(cx: &mut gpui::App) {
 #[cfg(all(test, not(target_os = "macos")))]
 pub(crate) fn withdraw_for_tests(cx: &mut gpui::App) {
     let updates = super::updater(cx).expect("an offer to withdraw");
-    updates.update(cx, |updates, cx| updates.later(cx));
+    updates.update(cx, |updates, cx| {
+        let shown = updates.offer.clone().expect("an offer").0;
+        updates.later(&shown, cx)
+    });
 }

@@ -238,7 +238,15 @@ impl Updates {
         cx.notify();
     }
 
-    fn later(&mut self, cx: &mut Context<Self>) {
+    /// Puts `shown` off while it is the offer.
+    fn later(&mut self, shown: &Release, cx: &mut Context<Self>) {
+        if self
+            .offer
+            .as_ref()
+            .is_none_or(|(release, _)| release != shown)
+        {
+            return log::info!("update: {} is no longer offered", shown.version);
+        }
         self.dismissed = true;
         cx.notify();
     }
@@ -248,11 +256,9 @@ impl Updates {
         if matches!(self.installed, Installed::Package(..)) {
             return;
         }
-        let Some((release, phase)) = self
-            .offer
-            .as_mut()
-            .filter(|(release, phase)| *phase == Phase::Offered && release == shown)
-        else {
+        let Some((release, phase)) = self.offer.as_mut().filter(|(release, phase)| {
+            !self.dismissed && *phase == Phase::Offered && release == shown
+        }) else {
             return log::info!("update: {} is not the offer to fetch", shown.version);
         };
         *phase = Phase::Fetching(0.0);
@@ -335,7 +341,7 @@ impl Updates {
     /// Quits as usual: unsaved work is asked about first.
     fn restart(&mut self, shown: &Release, cx: &mut Context<Self>) {
         let Some((_, Phase::Fetched(file))) =
-            self.offer.as_ref().filter(|(release, _)| release == shown)
+            (self.offer.as_ref()).filter(|(release, _)| !self.dismissed && release == shown)
         else {
             return log::info!("update: {} is not the download to install", shown.version);
         };

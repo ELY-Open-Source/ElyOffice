@@ -286,18 +286,34 @@ pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
                 false => crate::tray::show_main(cx),
             });
             let shown = showing.await;
-            let Some(shown) = shown else {
-                log::warn!("run: no window takes the hand-over, so it is refused");
-                continue;
-            };
-            // Each file keeps the window chosen now.
-            for path in hand.launch.files {
-                queue.unbounded_send((path, Some(shown))).ok();
-            }
-            hand.taken.send(()).ok();
+            cx.update(|cx| take(hand, shown, &queue, cx));
         }
     })
     .detach();
+}
+
+/// Queues the files while `shown` is open, then answers.
+fn take(
+    hand: Hand,
+    shown: Option<AnyWindowHandle>,
+    queue: &mpsc::UnboundedSender<Opened>,
+    cx: &mut App,
+) {
+    let Some(shown) = shown else {
+        return log::warn!("run: no window takes the hand-over, so it is refused");
+    };
+    if let Err(error) = shown.update(cx, |_, _, _| ()) {
+        return log::warn!("run: the hand-over's window closed, so it is refused: {error}");
+    }
+    // Each file keeps the window chosen now.
+    for path in hand.launch.files {
+        if queue.unbounded_send((path, Some(shown))).is_err() {
+            return log::error!("run: the app takes no more files, so the hand-over is refused");
+        }
+    }
+    if hand.taken.send(()).is_err() {
+        log::warn!("run: the other copy stopped waiting for its hand-over");
+    }
 }
 
 /// A `file://` URL's path, percent escapes decoded.
@@ -587,5 +603,46 @@ mod home_tests {
             asked.try_recv().is_err(),
             "nothing queued for a gone window"
         );
+    }
+
+    #[gpui::test]
+    fn a_new_window_closed_before_its_files_queue_takes_none(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            crate::settings::install_defaults(cx);
+            crate::theme::install(cx);
+            crate::i18n::install_as("en-US", cx);
+        });
+        let more = |_: &mut App, _: bool| -> io::Result<crate::windows::Build> {
+            Ok(Box::new(|window, cx| {
+                let blank = cx.new(|_| Blank);
+                let app = ely_platform::AppId::Mark;
+                crate::tool_root(app, blank.into(), Vec::new(), window, cx)
+            }))
+        };
+        cx.update(|cx| crate::windows::allow(ely_platform::AppId::Mark, more, cx));
+        let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
+        let (sender, mut asked, _) = homed(main, cx);
+        let (taken, took) = std::sync::mpsc::channel();
+        let launch = Launch {
+            files: vec![PathBuf::from("x.md")],
+            new_window: true,
+        };
+        sender.unbounded_send(Hand { launch, taken }).expect("sent");
+        // Stop once the window is taken, before its files queue.
+        while cx.update(|cx| crate::tray::main(cx)) == Some(main) {
+            assert!(cx.executor().tick(), "no window was taken");
+        }
+        let new = cx
+            .update(|cx| crate::tray::main(cx))
+            .expect("the new window");
+        new.update(cx, |_, window, _| window.remove_window())
+            .expect("open");
+        cx.run_until_parked();
+        assert!(
+            asked.try_recv().is_err(),
+            "nothing queued for a gone window"
+        );
+        assert!(took.try_recv().is_err(), "the other copy hears no success");
     }
 }

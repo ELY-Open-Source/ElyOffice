@@ -99,7 +99,7 @@ pub(crate) fn quit_with_last_window(cx: &mut App) {
     cx.on_window_closed(move |cx, closed| {
         log::info!("ui: a window closed, {} open", cx.windows().len());
         if crate::tray::closed(closed, cx) {
-            quit_unless(cx, crate::tray::has_documents);
+            quit_unless(cx, crate::tray::holds);
         }
     })
     .detach();

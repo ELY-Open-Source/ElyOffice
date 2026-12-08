@@ -221,3 +221,66 @@ async fn a_window_that_fails_after_the_last_closed_quits(cx: &mut TestAppContext
     cx.run_until_parked();
     assert_eq!(cx.quit_requests(), 1, "nothing is left, so the app quits");
 }
+
+/// The last window closes; a gated window outlasts the write.
+fn while_the_writes_end(cx: &mut TestAppContext) -> futures::channel::oneshot::Sender<bool> {
+    installed(cx);
+    cx.update(|cx| super::allow(APP, more, cx));
+    let opening = cx.update(|cx| {
+        crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| more(cx, true).expect("built")(window, cx),
+            |_, _| {},
+            cx,
+        )
+    });
+    let first = cx
+        .foreground_executor()
+        .block_test(opening)
+        .expect("the first");
+    cx.update(crate::draining::quit_with_last_window);
+    let (end, ended) = futures::channel::oneshot::channel::<()>();
+    let (open, gate) = futures::channel::oneshot::channel::<bool>();
+    cx.update(|cx| {
+        let write = crate::draining::write(cx.spawn(async move |_| {
+            ended.await.expect("the write ends");
+        }));
+        crate::draining::hold(move || Some(write.clone()), cx);
+        first
+            .update(cx, |_, window, _| window.remove_window())
+            .expect("the first");
+    });
+    cx.run_until_parked();
+    let start = move |cx: &mut gpui::App| {
+        cx.spawn(async move |cx| {
+            anyhow::ensure!(gate.await.expect("told"), "refused");
+            let build = cx.update(|cx| more(cx, true))?;
+            let opening =
+                cx.update(|cx| cx.open_window(Default::default(), move |w, cx| build(w, cx)));
+            opening.await
+        })
+    };
+    cx.update(|cx| crate::tray::open(APP, None, start, |_, _| {}, cx).detach());
+    end.send(()).expect("the write waits");
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 0, "a window is on its way");
+    open
+}
+
+#[gpui::test]
+fn a_window_asked_as_the_writes_end_keeps_the_app(cx: &mut TestAppContext) {
+    let open = while_the_writes_end(cx);
+    open.send(true).expect("opening");
+    cx.run_until_parked();
+    assert!(cx.update(|cx| crate::tray::main(cx)).is_some());
+    assert_eq!(cx.quit_requests(), 0);
+}
+
+#[gpui::test]
+fn a_window_asked_as_the_writes_end_that_fails_quits(cx: &mut TestAppContext) {
+    let open = while_the_writes_end(cx);
+    open.send(false).expect("opening");
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 1, "nothing is left");
+}
