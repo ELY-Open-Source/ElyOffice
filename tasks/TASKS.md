@@ -2707,10 +2707,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
   - 2026-12-08 派发：dev-1（内核改动用 0235，重建由 lead 排，须保留 dev-2 的 0234）
   - dev-1 调查：两次失败都没有 0231 的 “not read” 日志，即打开没被拒；嫌疑在打开之前的路径规整失败时静默返回空，或读到一半出错的文件仍被缓存，瞬时条件定不下来。lead 定根修：buildid 在构建时编进内核，不再靠运行时读 `version.ini`（握手的核对不变）；两处静默路径补日志；测试以独占 `version.ini` 仍握手成功为准。旁支：独占 program 目录时 worker 崩（0xc0000005），另立条
+  - dev-1：补丁 0235 与测试写好（buildid 编进内核；两处静默路径补日志；独占 `version.ini` 时握手仍过的测试在现内核上败），待重建；等 dev-2 的探针跑完与 dev-5 的 verify 再放行
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
   - 2026-12-08 Mac 已由 dev-2 增量重建（0231–0234，227 个，kernel-id 0dc72814），带引擎 verify 退出码 0。余 Omarchy、发布机 7884；R28.46 的 0235 合入后各机还要再建一次
+- [ ] R28.48 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内核、以 share 0 加 FILE_FLAG_BACKUP_SEMANTICS 打开 program 目录后调 `build_id`）；另有未证实的一条：对 `version.ini` 加字节范围锁时 `build_id` 久无答复。查崩溃点，改成报错而不是崩
+  - 完成标准：复现测试改前败（worker 崩）、改后得到错误；verify 退出码 0
+  - 依赖：R28.46。文件：`crates/ely-lok`、`patches/libreoffice/`
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
