@@ -2579,7 +2579,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 回报 5ec38386：一因两症——冷启动的提前加载以普通加载开 csv，内核弹出无人能关的文本导入对话框，持着 worker 锁永不返回，其后该实例里的每次打开都排在后面；修在 ElyTable（文本文件不提前加载，走导入对话框）。第 1 轮 FAIL：阻断 1（回归失败时清理要等同一把锁，耗时 800 秒）、待修 1（回归没经过生产启动入口），发回。登记：裸启动后点历史的独立卡死未复现，已让 dev 按用户的最近文件类型再试
   - dev-2 交 a097b65e（失败在 60 秒期限处结束；回归经生产启动入口 `LAUNCH`），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 头的 `pr` 与 CodeQL 皆 success。登记：裸启动后点历史的独立卡死按用户最近文件的类型（本地 xlsx、含空格路径的 csv）与缺失、UNC 路径各试过，未复现；开 UNC 条目会多记一条 `\\?\UNC\` 形式的历史
   - 关闭留言已发（评论 7474301660，带 `<!-- ely:R28.26:done -->`），#207 已关闭
-- [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
+- [ ] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
   - 2026-12-07 送审：reviewer
@@ -2593,6 +2593,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-4 交 992a89bf（分配前查预算、shim 的状态改线程局部、钉住的 ICC 等计为无限大而走直接绘制；verify 退出码 0，3213 过），送第 2 轮
   - 第 2 轮 FAIL：阻断 1（预算拒绝发生在 Type 3 字形准备时，半份字形列表留在文档里并随页累积）、待修 1（软遮罩的传递函数未计）。lead 读 diff 判根因：账是逐类列举列表钉住的资源，每轮都再漏一类，且在 MuPDF 内部半途拒绝会留半成品。定改法：计数设备改白名单（未证明可计量的回调一律记无限大）、带 Type 3 字体的页不录制、一份文档发生过一次拒绝即此后全走直接绘制。发回 dev-4，剩一轮
   - dev-4 交 1009a25a（白名单计数设备移到 `ely_pins.c`、带 Type 3 的页不录制、拒绝后整份文档停录；PDF 一组 647 过）。第 3 轮 FAIL：阻断 2，都在 Type 3 预扫（漏查 ExtGState 的 Font；递归无深度上限可耗尽调用栈）。照规则三轮已满且有阻断，本应记 `[!]`；用户 2026-12-07 对本 PR 有言“就算没过我们自己修好”，据此续修第 4 轮（预扫按 MuPDF 加载字体的全部入口列表覆盖、有界、拿不准即直接绘制），发回 dev-4
+  - 2026-12-07 用户定：开发者由五个减为三个（dev-1、dev-2、dev-5），同时进行的条目至多 3 条。dev-3 已归档；本条暂停（不挡 0.1.21），dev-4 把第 4 轮未完的改动提交到 cindy/swift-goldberg 后归档，有空闲 dev 时接着该分支做（第 4 轮仍照用户“自己修好”）
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
