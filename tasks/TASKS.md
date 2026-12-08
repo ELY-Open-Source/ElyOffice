@@ -2364,7 +2364,9 @@ Mac 回来（2026-12-02，用户告知）：6632 可连，arm64 的 `~/ely-ci/El
 
 冻结时刻：2026-12-11 周五 12:00 纽约（未冻结）
 
-协作（Cindy，2026-12-07 起）：Orca 团队 dwmre7cnttwa0jbboqqp8bf1，机器 Windows（RaidenMei，即 7888）；另测 Mac（6632）、Omarchy（6689）。Worker 的 id 记在各自首次派发的条目下。reviewer lo6d3wsk7ehi79vrkrmehacu（codex，gpt-6.2-sol，high，只读）。自动化沿用原两条并改绑本会话 7b4adf09-1a5f-48c8-afca-166fb9bcabe6、换成新流程的提示词（旧绑定 a7346007 即删）：扫描 a68ff570（`17 */4 * * *`，纽约）、冻结与发布 7d795834（`0 12 * * 5`，纽约）。
+协作（Cindy，2026-12-08T20:2xZ 起，用户定）：lead（会话 633b94a1-0944-49c3-ae0f-81898c4b8a46）在 main 上亲自实现，不建 worktree 与新分支，至多 3 个 subagent 并行；Orca 团队 apgcwdd8no6ismni0ck6t7g0：advisor hiut76fdzdmsq3yfk8jbm79f（claude-code，claude-fable-5-2，medium）、reviewer fdas4ef304my00eld379k3i9（codex，gpt-6.2-sol，high）、writer mian2jvrv1eb0itfnnqbd3t2（acp Antigravity，gemini-4-neon，medium），三者只读；`REVIEW.md` 由用户删去。自动化：原两条已不在，重建并绑定本会话：扫描 8fa679ba（`17 */4 * * *`，纽约）、冻结与发布 ddaf0503（`0 12 * * 5`，纽约）。旧团队 dwmre7cnttwa0jbboqqp8bf1（会话 7b4adf09）已停；其三个 worktree 上未记的交付由本会话接手审后合入：R28.50 eaafe639、R28.44 e00223ef、R28.46 5502ac82（dev-1 未提交的改动由 lead 提交）。已在 `cindy/*` 与 `wip/R28.27` 上的提交照常合入，之后不再新建 worktree。
+
+旧协作（2026-12-07 至 12-08）：Orca 团队 dwmre7cnttwa0jbboqqp8bf1，机器 Windows（RaidenMei，即 7888）；另测 Mac（6632）、Omarchy（6689）。Worker 的 id 记在各自首次派发的条目下。reviewer lo6d3wsk7ehi79vrkrmehacu（codex，gpt-6.2-sol，high，只读）。自动化沿用原两条并改绑本会话 7b4adf09-1a5f-48c8-afca-166fb9bcabe6、换成新流程的提示词（旧绑定 a7346007 即删）：扫描 a68ff570（`17 */4 * * *`，纽约）、冻结与发布 7d795834（`0 12 * * 5`，纽约）。
 
 计划审查：2026-12-07 reviewer 提 15 项，采纳 14 项并改入下文（第 1 项未采纳，见本节规则），开工。
 
