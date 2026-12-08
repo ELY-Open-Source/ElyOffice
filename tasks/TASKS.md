@@ -2625,6 +2625,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 另见（dev-1，两次）：ely-show `tests::master::a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so`（`master.rs:447`，提示计数 0 应为 3）在负载下失败
   - 另见（dev-4，R28.27 的四次 verify）：ElyMail `tests::again::a_refused_token_signs_in_again_and_syncs`（`again.rs:136`，假 OAuth 服务“the request ended early”，os error 10054）；`tests\smtp.rs` 那次 cargo test 无任何输出即非 0 结束，`verify.py` 的 `cargo_ran` 不打印 cargo 的退出码，须补上
   - 2026-12-07 派发：dev-1（另含 ely-doc `refs::tests::references_go_in_through_their_dialogs`；`cargo_ran` 打印 cargo 的退出码）
+  - dev-1 交 2d9bac6f（实质 3ba9acf9；只动测试、假邮件服务器与 verify）：十二条里九条查出根因并改（Windows 的锁不排队、拿冷快照作参照、假时钟空转致提示过期、测试关对话框不 notify、未经内核的冻结被复位、“已关端口”被别的假服务复用等），`reveal`、ely-show `timer`、smtp 三条未查出根因，只补日志或未改；`sheet::nothing_to_undo…` 的时长门 dev 自认变宽，交 reviewer 判。`cargo_ran` 打印退出码。两个 worktree 并行的带引擎 verify 皆退出码 0（各 3196 过）。送第 1 轮。同类隐患待另立：ely-show `tests/queued.rs:88`、ely-doc 多处置 `dialog = None` 而不 notify
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
