@@ -37,6 +37,8 @@ mod gone;
 #[cfg(windows)]
 mod handles;
 mod handouts;
+#[cfg(windows)]
+mod held;
 mod idle;
 mod included;
 mod indent;
