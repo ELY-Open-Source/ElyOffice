@@ -4,12 +4,30 @@ use std::{
     io::ErrorKind,
     path::Path,
     sync::{Arc, Mutex, mpsc},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use super::docx::modified;
 use super::roundtrip::type_in;
 use super::*;
+
+/// A loopback port; word comes once a held check calls.
+pub(crate) fn held_check() -> (u16, mpsc::Receiver<std::io::Result<()>>) {
+    use std::io::Read as _;
+    let listener =
+        std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
+    let port = listener.local_addr().expect("the port").port();
+    let (told, reached) = mpsc::channel();
+    std::thread::spawn(move || {
+        let heard = listener
+            .accept()
+            .and_then(|(mut from, _)| from.read_exact(&mut [0u8; 1]));
+        if told.send(heard).is_err() {
+            eprintln!("a held check spoke after its test ended");
+        }
+    });
+    (port, reached)
+}
 
 /// A deck of `slides` slides, five text boxes each.
 fn big_deck(slides: usize) -> String {
@@ -81,29 +99,26 @@ fn a_waiting_key_stops_a_snapshot() {
     let doc = worker
         .load(&crate::file_url(&deck))
         .expect("the deck loads");
-    let (point, mark) = (dir.path().join("point.pptx"), dir.path().join("held"));
+    let point = dir.path().join("point.pptx");
+    let (port, reached) = held_check();
     let waiter = worker.waiter();
     let shared = Arc::new(Mutex::new(worker));
     let (taken, held) = mpsc::channel();
     let snapshot = {
         let (shared, doc) = (Arc::clone(&shared), doc.clone());
-        let (url, mark) = (crate::file_url(&point), mark.clone());
+        let url = crate::file_url(&point);
         std::thread::spawn(move || {
             let mut worker = shared.lock().expect("the worker lock");
             taken.send(()).expect("the test waits");
             // Check 1 precedes the export; check 2 is inside it.
-            doc.snapshot_held(&mut worker, &url, "pptx", 2, &mark)
+            doc.snapshot_held(&mut worker, &url, "pptx", 2, port)
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    let deadline = Instant::now() + HANG;
-    while !mark.exists() {
-        assert!(
-            Instant::now() < deadline,
-            "the export never reached its held check"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    reached
+        .recv_timeout(HANG)
+        .expect("the export never reached its held check")
+        .expect("the held check told its port");
     // Only a wait noted now stops it; else it finishes.
     waiter
         .hold(&shared)

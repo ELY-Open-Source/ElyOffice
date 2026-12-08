@@ -31,7 +31,7 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
     }
     match &probed {
         Some(Probe::From(from)) => waits::probe(*from),
-        Some(Probe::Hold(at, mark)) => waits::hold(*at, mark.clone()),
+        Some(Probe::Hold(at, port)) => waits::hold(*at, *port),
         None => {}
     }
     let sealed = options
@@ -111,11 +111,11 @@ fn password(id: u64) -> Option<String> {
 enum Probe {
     /// Input waits from this check.
     From(u64),
-    /// This check marks the file, then waits for a note.
-    Hold(u64, std::path::PathBuf),
+    /// This check calls a loopback port, then awaits a note.
+    Hold(u64, u16),
 }
 
-/// `Snapshot:N` or `Snapshot:hold:N:path`, dev probes.
+/// `Snapshot:N` or `Snapshot:hold:N:port`, dev probes.
 fn probed(options: &str) -> io::Result<Option<Probe>> {
     let Some(probe) = options.strip_prefix("Snapshot:") else {
         return Ok(None);
@@ -123,22 +123,21 @@ fn probed(options: &str) -> io::Result<Option<Probe>> {
     if !(dev_mode() && cfg!(debug_assertions)) {
         return Err(io::Error::other("the snapshot stop probe is dev-only"));
     }
-    let (check, mark) = match probe.strip_prefix("hold:") {
-        Some(held) => match held.split_once(':') {
-            Some((check, mark)) => (check, Some(mark)),
-            None => (held, None),
+    let bad = |why| Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    let (check, port) = match probe.strip_prefix("hold:") {
+        Some(held) => match held
+            .split_once(':')
+            .map(|(check, port)| (check, port.parse()))
+        {
+            Some((check, Ok(port))) => (check, Some(port)),
+            _ => return bad("a held probe names its port"),
         },
         None => (probe, None),
     };
-    let bad = |why| io::Error::new(io::ErrorKind::InvalidInput, why);
-    let check = match check.parse::<u64>() {
-        Ok(check) if check > 0 => check,
-        _ => return Err(bad("a probe counts checks from 1")),
-    };
-    match (probe.starts_with("hold:"), mark) {
-        (false, _) => Ok(Some(Probe::From(check))),
-        (true, Some(mark)) if !mark.is_empty() => Ok(Some(Probe::Hold(check, mark.into()))),
-        (true, _) => Err(bad("a held probe names its mark")),
+    match (check.parse::<u64>(), port) {
+        (Ok(check), Some(port)) if check > 0 => Ok(Some(Probe::Hold(check, port))),
+        (Ok(check), None) if check > 0 => Ok(Some(Probe::From(check))),
+        _ => bad("a probe counts checks from 1"),
     }
 }
 

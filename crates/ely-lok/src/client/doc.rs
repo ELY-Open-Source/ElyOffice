@@ -355,7 +355,7 @@ impl Doc {
         self.stoppable(worker, url, format, &format!("Snapshot:{from}"))
     }
 
-    /// A dev snapshot held at check `at` until input waits.
+    /// A dev snapshot held at check `at`, told to `port`.
     #[cfg(test)]
     pub fn snapshot_held(
         &self,
@@ -363,9 +363,9 @@ impl Doc {
         url: &str,
         format: &str,
         at: u64,
-        mark: &std::path::Path,
+        port: u16,
     ) -> io::Result<()> {
-        let options = format!("Snapshot:hold:{at}:{}", mark.display());
+        let options = format!("Snapshot:hold:{at}:{port}");
         self.stoppable(worker, url, format, &options)
     }
 

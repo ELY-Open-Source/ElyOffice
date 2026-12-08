@@ -1,6 +1,10 @@
 use std::{
     future::Future,
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     task::{Context, Poll, Wake, Waker},
     thread::Thread,
 };
@@ -20,6 +24,35 @@ impl Wake for Unpark {
     }
 }
 
+/// The view's event watch; only the test's flag ends it.
+struct Watch<'a> {
+    feed: &'a crate::Feed,
+    doc: &'a Doc,
+    released: &'a AtomicBool,
+    known: u64,
+}
+
+impl Watch<'_> {
+    /// Takes every batch; ends only once released.
+    fn step(&mut self, cx: &mut Context<'_>) -> Poll<()> {
+        loop {
+            let next = std::pin::pin!(self.feed.next(self.doc, self.known));
+            match next.poll(cx) {
+                Poll::Ready(batch) => self.known = batch.expect("the watch's batch").seq,
+                // Checked once waiting: a later release wakes it.
+                Poll::Pending if self.released.load(Ordering::SeqCst) => return Poll::Ready(()),
+                Poll::Pending => return Poll::Pending,
+            }
+        }
+    }
+}
+
+/// Sets the flag, then wakes the watch.
+fn release(feed: &crate::Feed, doc: &Doc, released: &AtomicBool) {
+    released.store(true, Ordering::SeqCst);
+    feed.push(doc.id, Events::default());
+}
+
 /// Keys never queue behind a view's event watch.
 #[test]
 fn keys_never_wait_behind_the_event_watch() {
@@ -34,24 +67,24 @@ fn keys_never_wait_behind_the_event_watch() {
     let doc = worker.load(&crate::file_url(&source)).unwrap();
     let feed = worker.feed();
     let shared = Arc::new(Mutex::new(worker));
+    let released = Arc::new(AtomicBool::new(false));
     let (entered, entering) = mpsc::channel();
-    let (ended, ending) = mpsc::channel();
-    // The view's watch: only the test's batch ends it.
     let watch = {
-        let (feed, doc) = (feed.clone(), doc.clone());
+        let (feed, doc, released) = (feed.clone(), doc.clone(), Arc::clone(&released));
         std::thread::spawn(move || {
             let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
             let mut cx = Context::from_waker(&waker);
-            let mut next = std::pin::pin!(feed.next(&doc, u64::MAX - 1));
+            let mut watch = Watch {
+                feed: &feed,
+                doc: &doc,
+                released: &released,
+                known: 0,
+            };
             let mut told = false;
-            loop {
-                match next.as_mut().poll(&mut cx) {
-                    Poll::Ready(batch) => break ended.send(batch).expect("the test waits"),
-                    Poll::Pending if !told => {
-                        told = true;
-                        entered.send(()).expect("the test waits");
-                    }
-                    Poll::Pending => {}
+            while watch.step(&mut cx).is_pending() {
+                if !told {
+                    told = true;
+                    entered.send(()).expect("the test waits");
                 }
                 std::thread::park();
             }
@@ -75,20 +108,73 @@ fn keys_never_wait_behind_the_event_watch() {
         .expect("every key ended while the watch was out");
     keys.join().expect("the keys");
     assert!(
-        matches!(ending.try_recv(), Err(mpsc::TryRecvError::Empty)),
+        !released.load(Ordering::SeqCst),
+        "the keys ended before the release"
+    );
+    assert!(
+        !watch.is_finished(),
         "the watch ended before the test let it go"
     );
-    feed.push(
-        doc.id,
-        Events {
-            seq: u64::MAX,
-            ..Events::default()
-        },
+    release(&feed, &doc, &released);
+    watch.join().expect("the watch ends when let go");
+}
+
+/// A watch on document 1 of a bare feed.
+fn bare() -> (crate::Feed, Doc, AtomicBool) {
+    let feed = crate::Feed::default();
+    feed.opened(1);
+    let doc = Doc {
+        worker: 0,
+        id: 1,
+        rev: 0,
+        page: None,
+        kind: 0,
+    };
+    (feed, doc, AtomicBool::new(false))
+}
+
+/// A real batch numbered `seq`.
+fn real(seq: u64) -> Events {
+    Events {
+        seq,
+        ..Events::default()
+    }
+}
+
+#[test]
+fn a_real_batch_then_the_release_ends_the_watch() {
+    let (feed, doc, released) = bare();
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut watch = Watch {
+        feed: &feed,
+        doc: &doc,
+        released: &released,
+        known: 0,
+    };
+    assert!(watch.step(&mut cx).is_pending(), "the watch waits");
+    feed.push(doc.id, real(5));
+    assert!(
+        watch.step(&mut cx).is_pending(),
+        "a real batch ends nothing"
     );
-    let batch = ending
-        .recv_timeout(HANG)
-        .expect("the watch ends when let go")
-        .expect("the watch's batch");
-    assert_eq!(batch.seq, u64::MAX, "the test's batch ended the watch");
-    watch.join().expect("the watch");
+    feed.push(doc.id, real(6));
+    release(&feed, &doc, &released);
+    assert!(watch.step(&mut cx).is_ready(), "the release ends it");
+}
+
+#[test]
+fn a_late_real_batch_after_the_release_still_ends_the_watch() {
+    let (feed, doc, released) = bare();
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut watch = Watch {
+        feed: &feed,
+        doc: &doc,
+        released: &released,
+        known: 0,
+    };
+    assert!(watch.step(&mut cx).is_pending(), "the watch waits");
+    release(&feed, &doc, &released);
+    // Before the watch runs again, a real batch lands.
+    feed.push(doc.id, real(7));
+    assert!(watch.step(&mut cx).is_ready(), "the release ends it");
 }

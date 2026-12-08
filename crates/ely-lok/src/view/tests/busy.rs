@@ -349,7 +349,8 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
     cx.executor().allow_parking();
     let (view, worker) = cx.update(|app| live_dev_view(app, &install));
     let dir = tempfile::tempdir().expect("a temp dir");
-    let (point, mark) = (dir.path().join("point.pptx"), dir.path().join("held"));
+    let point = dir.path().join("point.pptx");
+    let (port, reached) = crate::client::tests::snapshot::held_check();
     // The other tab: a deck.
     let source = dir.path().join("deck.fodp");
     std::fs::write(&source, crate::client::tests::show::DECK).expect("the deck writes");
@@ -360,23 +361,19 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
         .expect("the deck loads");
     let (taken, held) = channel();
     let snapshot = {
-        let (worker, url, mark) = (Arc::clone(&worker), crate::file_url(&point), mark.clone());
+        let (worker, url) = (Arc::clone(&worker), crate::file_url(&point));
         std::thread::spawn(move || {
             let mut worker = worker.lock().expect("the worker lock");
             taken.send(()).expect("the test waits");
             // Check 1 precedes the export; check 2 is inside it.
-            deck.snapshot_held(&mut worker, &url, "pptx", 2, &mark)
+            deck.snapshot_held(&mut worker, &url, "pptx", 2, port)
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    let deadline = std::time::Instant::now() + crate::client::tests::HANG;
-    while !mark.exists() {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the export never reached its held check"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
+    reached
+        .recv_timeout(crate::client::tests::HANG)
+        .expect("the export never reached its held check")
+        .expect("the held check told its port");
     // Only a wait noted now stops it; else it finishes.
     cx.update(|app| {
         view.update(app, |view, _| {
