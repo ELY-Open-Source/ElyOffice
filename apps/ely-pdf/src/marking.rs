@@ -31,6 +31,14 @@ actions!(
 /// A stamp's size, in points.
 const STAMP: (f32, f32) = (190.0, 50.0);
 
+/// Highlight colours, 0xRRGGBB; the first is MuPDF's default.
+pub const HIGHLIGHTS: [u32; 6] = [0xFFFF00, 0xA6F06E, 0x7FE3F5, 0xF9A8D4, 0xFDBA74, 0xC4B5FD];
+
+/// The colour new highlights take.
+pub fn highlight_color(cx: &App) -> u32 {
+    ely_ui::settings::highlight::current(cx).unwrap_or(HIGHLIGHTS[0])
+}
+
 /// What the note panel asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {

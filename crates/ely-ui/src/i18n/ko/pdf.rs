@@ -89,6 +89,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("pdf.object.replace", "이미지 바꾸기…"),
     ("pdf.object.delete", "삭제"),
     ("pdf.annot.delete_highlight", "하이라이트 삭제"),
+    ("pdf.annot.highlight_color", "강조 표시 색"),
+    ("pdf.annot.change_color", "색 변경…"),
     (
         "pdf.object.changed",
         "그사이 문서가 바뀌어 아무것도 하지 않았습니다.",

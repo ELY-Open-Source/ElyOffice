@@ -89,6 +89,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("pdf.object.replace", "画像を置換…"),
     ("pdf.object.delete", "削除"),
     ("pdf.annot.delete_highlight", "ハイライトを削除"),
+    ("pdf.annot.highlight_color", "ハイライトの色"),
+    ("pdf.annot.change_color", "色を変更…"),
     (
         "pdf.object.changed",
         "その間にドキュメントが変更されたため、何も行いませんでした。",

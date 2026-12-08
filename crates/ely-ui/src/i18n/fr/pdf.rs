@@ -86,6 +86,8 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("pdf.object.replace", "Remplacer l’image…"),
     ("pdf.object.delete", "Supprimer"),
     ("pdf.annot.delete_highlight", "Supprimer le surlignage"),
+    ("pdf.annot.highlight_color", "Couleur de surlignage"),
+    ("pdf.annot.change_color", "Changer la couleur…"),
     (
         "pdf.object.changed",
         "Le document a changé entre-temps ; rien n’a été fait.",

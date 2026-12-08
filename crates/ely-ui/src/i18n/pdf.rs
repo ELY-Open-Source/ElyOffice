@@ -83,6 +83,8 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("pdf.object.replace", "Replace Image…"),
     ("pdf.object.delete", "Delete"),
     ("pdf.annot.delete_highlight", "Delete Highlight"),
+    ("pdf.annot.highlight_color", "Highlight Color"),
+    ("pdf.annot.change_color", "Change Color…"),
     (
         "pdf.object.changed",
         "The document changed meanwhile; nothing was done.",
@@ -343,6 +345,8 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("pdf.object.replace", "替换图片…"),
     ("pdf.object.delete", "删除"),
     ("pdf.annot.delete_highlight", "删除高亮"),
+    ("pdf.annot.highlight_color", "高亮颜色"),
+    ("pdf.annot.change_color", "更改颜色…"),
     ("pdf.object.changed", "文档已改动，未执行。"),
     ("pdf.pages.changed", "页面正在变动，未执行，请再试。"),
     ("pdf.tool.edit", "编辑文字和图片"),

@@ -328,9 +328,16 @@ impl Render for NotePanel {
 
 impl NotePanel {
     fn annot_rows(&self, this: &Entity<Self>, annot: &Annot, cx: &mut Context<Self>) -> AnyElement {
-        let swatches = ely_office::panel::COLORS
-            .map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
+        let colors: Vec<u32> = match annot.kind.as_str() {
+            "Highlight" => crate::marking::HIGHLIGHTS.to_vec(),
+            _ => ely_office::panel::COLORS.to_vec(),
+        };
+        let swatches: Vec<_> = colors
+            .iter()
+            .map(|&color| (format!("#{color:06X}"), Hsla::from(rgb(color))))
+            .collect();
         let painted = this.clone();
+        let picked = colors.clone();
         let mut color = ColorPalette::new("pdf-note-color", swatches.clone())
             .columns(5)
             .on_change(move |color, _, cx| {
@@ -338,12 +345,9 @@ impl NotePanel {
                     .iter()
                     .position(|(_, swatch)| *swatch == color)
                     .expect("the palette hands back its own colors");
-                Self::send(&painted, Change::Color(ely_office::panel::COLORS[at]), cx);
+                Self::send(&painted, Change::Color(picked[at]), cx);
             });
-        if let Some(now) = annot
-            .rgb
-            .filter(|rgb| ely_office::panel::COLORS.contains(rgb))
-        {
+        if let Some(now) = annot.rgb.filter(|rgb| colors.contains(rgb)) {
             color = color.selected(rgb(now));
         }
         let mut rows =

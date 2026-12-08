@@ -19,6 +19,7 @@ pub mod app_theme;
 mod diagnostics;
 mod folder;
 mod frame;
+pub mod highlight;
 pub mod panels;
 mod picks;
 pub(crate) mod said;
@@ -98,6 +99,7 @@ pub fn install_defaults(cx: &mut App) {
     panels::install_defaults(cx);
     switches::install_defaults(cx);
     tint::install_defaults(cx);
+    highlight::install_defaults(cx);
     // The theme menu reads it, as after `theme::install`.
     crate::theme::applied(cx);
 }
@@ -118,6 +120,7 @@ pub fn install(app: ely_platform::AppId, cx: &mut App) {
     panels::install(app, cx);
     switches::install(app, cx);
     tint::install(app, cx);
+    highlight::install(app, cx);
     if let Err(error) = followed {
         log::error!("settings: changes from other apps are not followed: {error}");
     }

@@ -14,6 +14,7 @@ use crate::viewer::Viewer;
 
 mod bars;
 mod brush;
+mod colors;
 mod editing;
 mod epub;
 mod failed_open;
