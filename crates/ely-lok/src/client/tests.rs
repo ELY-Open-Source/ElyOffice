@@ -60,6 +60,7 @@ mod markdown;
 mod marks;
 mod numbering;
 mod opendoc;
+mod paged;
 mod pivot;
 mod shown_notes;
 mod shown_part;

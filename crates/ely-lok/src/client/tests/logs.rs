@@ -11,6 +11,7 @@ use super::show::DECK;
 use super::*;
 
 mod printers;
+mod stalled;
 
 /// What the workers' relays logged: level and message.
 static HEARD: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -19,7 +20,10 @@ struct Heard;
 
 impl log::Log for Heard {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
-        matches!(metadata.target(), "lok-worker" | "ely_lok::worker::stages")
+        matches!(
+            metadata.target(),
+            "lok-worker" | "ely_lok::worker::stages" | "ely_lok::worker::stall"
+        )
     }
 
     fn log(&self, record: &log::Record) {

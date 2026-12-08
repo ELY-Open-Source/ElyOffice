@@ -25,6 +25,7 @@ mod revision;
 mod save;
 mod slides;
 mod stages;
+mod stall;
 mod teardown;
 mod text;
 mod waits;
@@ -340,6 +341,20 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         log::warn!("lok-worker: frame write failed: {error}");
         quit(1);
     }
+    drop(out);
+    // Answered first: the check never delays a reply.
+    stall::check(queued());
+}
+
+/// Requests read and not yet answered.
+fn queued() -> usize {
+    #[cfg(target_os = "macos")]
+    let pending = &PENDING;
+    #[cfg(windows)]
+    let pending = &messages::PENDING;
+    #[cfg(target_os = "linux")]
+    let pending = &unipoll::PENDING;
+    pending.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 /// Whether the dev-only probes answer (a `--dev` argv flag only).
@@ -394,6 +409,7 @@ fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64>
         crate::events::rescaled(id, zoom);
     }
     save::opened_with(id, &password);
+    stall::loaded(id, &doc)?;
     let mut docs = docs().lock().expect("the docs lock");
     docs.insert(id, doc);
     log::info!("lok-worker: {} documents open", docs.len());
@@ -416,6 +432,7 @@ fn close(id: u64) {
     }
     closing::forget(id);
     save::forget(id);
+    stall::forget(id);
     docs.remove(&id);
     revision::forget(id);
     slides::forget(id);

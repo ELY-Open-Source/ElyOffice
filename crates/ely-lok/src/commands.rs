@@ -166,6 +166,9 @@ pub fn all() -> impl Iterator<Item = &'static Command> {
 /// The font list, read after any font installed meanwhile (0202).
 pub const FONTS_NOW: &str = ".uno:ElyCharFontNames";
 
+/// What holds Writer's idle layout (0234).
+pub const IDLE_LAYOUT: &str = ".uno:ElyIdleLayout";
+
 /// Kernel lists Ely reads: fonts, styles, undo history.
 pub const VALUES: &[&str] = &[
     ".uno:CharFontName",
@@ -179,6 +182,7 @@ pub const VALUES: &[&str] = &[
     ".uno:Formula",
     ".uno:WordCount",
     ".uno:Outline",
+    IDLE_LAYOUT,
     crate::review::READING,
     crate::review::BODY,
     crate::sheet::GEOMETRY,
