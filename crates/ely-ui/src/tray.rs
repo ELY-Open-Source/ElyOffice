@@ -224,7 +224,7 @@ pub(crate) fn open<V: 'static>(
         let quits = ended(app, window, matches!(opened, Err(Unopened::Closed)), cx);
         then(opened, cx);
         if quits {
-            crate::draining::quit_unless(cx, holds);
+            crate::draining::quit_after_last(cx);
         }
     };
     crate::opener::open(key, start, done, cx)

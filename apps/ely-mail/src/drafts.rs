@@ -252,9 +252,12 @@ impl Mail {
     pub fn reopen(&mut self, id: DraftId, cx: &mut Context<Self>) {
         if let Some(compose) = holder(id, cx) {
             log::info!("mail: draft {} is open already", id.0);
-            compose
-                .update(cx, |_, window, _| window.activate_window())
-                .ok();
+            if let Err(error) = compose.update(cx, |_, window, _| window.activate_window()) {
+                log::warn!(
+                    "mail: draft {}'s window did not come forward: {error}",
+                    id.0
+                );
+            }
             return;
         }
         if !self.reopening.insert(id) {

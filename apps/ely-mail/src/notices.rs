@@ -24,13 +24,15 @@ impl Mail {
             }
             log::info!("mail: a notice was opened");
             ely_ui::tray::show_main(cx).detach();
-            this.update(cx, |mail, cx| {
+            let shown = this.update(cx, |mail, cx| {
                 // A search or filter may hide the new mail.
                 mail.stop_seeking(cx);
                 mail.filter = ely_mail_engine::Filter::default();
                 mail.open_box(Open::Inboxes, cx);
-            })
-            .ok();
+            });
+            if let Err(error) = shown {
+                log::warn!("mail: the notice found no mail: {error}");
+            }
         });
     }
 

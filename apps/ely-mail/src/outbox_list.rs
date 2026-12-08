@@ -243,16 +243,20 @@ impl Mail {
             text(cx, "mail.outbox.quit.title", &[]),
             message,
             move |_, cx| {
-                stay.update(cx, |mail, cx| {
+                let stayed = stay.update(cx, |mail, cx| {
                     mail.quitting = false;
                     cx.notify();
-                })
-                .ok();
+                });
+                if let Err(error) = stayed {
+                    log::warn!("mail: the quit question lost its mail: {error}");
+                }
             },
         )
         .confirm(text(cx, "mail.outbox.quit.go", &[]))
         .on_confirm(move |_, cx| {
-            go.update(cx, |mail, _| mail.quit_anyway = true).ok();
+            if let Err(error) = go.update(cx, |mail, _| mail.quit_anyway = true) {
+                log::warn!("mail: the quit question lost its mail: {error}");
+            }
             ely_ui::commands::quit(cx);
         });
         Some(dialog.into_any_element())

@@ -169,9 +169,9 @@ fn land<H: Moving>(
         Ok(moved) => moved,
         Err(stays) => {
             log::info!("{slug}: tab {id} stays; its new window closes");
-            window
-                .update(cx, |_, window, _| window.remove_window())
-                .ok();
+            if let Err(error) = window.update(cx, |_, window, _| window.remove_window()) {
+                log::warn!("{slug}: the unused window was gone: {error}");
+            }
             return refused(&host, stays, cx);
         }
     };
@@ -185,9 +185,9 @@ fn land<H: Moving>(
     let core = host.read(cx).core();
     if core.tabs.is_empty() && core.loading.is_empty() {
         log::info!("{slug}: the window tab {id} left is empty; it closes");
-        source
-            .update(cx, |_, window, _| window.remove_window())
-            .ok();
+        if let Err(error) = source.update(cx, |_, window, _| window.remove_window()) {
+            log::warn!("{slug}: the window tab {id} left was gone: {error}");
+        }
         return;
     }
     // The tab left in front takes the keys.

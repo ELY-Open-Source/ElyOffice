@@ -85,15 +85,23 @@ impl Global for Answers {}
 /// What the system and other copies hand the running app.
 pub(crate) struct Handed {
     asked: mpsc::UnboundedReceiver<Opened>,
+    queue: mpsc::UnboundedSender<Opened>,
     hands: Hands,
 }
 
 /// Second copies' hand-overs, for the main window.
 pub(crate) struct Hands {
     hands: mpsc::UnboundedReceiver<Hand>,
-    queue: mpsc::UnboundedSender<Opened>,
     asks: mpsc::UnboundedReceiver<Ask>,
 }
+
+/// How the app opens a file, or why not.
+type Open = dyn FnMut(PathBuf, Option<AnyWindowHandle>, &mut App) -> Result<(), String>;
+
+/// The app's `on_open`, for hand-overs to call at once.
+struct Opens(std::rc::Rc<std::cell::RefCell<Box<Open>>>);
+
+impl Global for Opens {}
 
 /// Launch arguments, relative to where the app was started.
 pub(crate) fn launch_args() -> io::Result<Launch> {
@@ -203,14 +211,15 @@ pub(crate) fn listen(
     });
     Ok(Handed {
         asked,
-        hands: Hands { hands, queue, asks },
+        queue,
+        hands: Hands { hands, asks },
     })
 }
 
 /// Keeps the files for `on_open`; the hand-overs go to `home`.
 pub(crate) fn keep(handed: Handed, cx: &mut App) -> Hands {
     cx.set_global(Asked(Some(handed.asked)));
-    cx.set_global(Queue(handed.hands.queue.clone()));
+    cx.set_global(Queue(handed.queue));
     handed.hands
 }
 
@@ -234,19 +243,39 @@ pub fn launch_files(cx: &mut App) -> Vec<PathBuf> {
 /// Hands each later file, and its window, to `open`.
 pub fn on_open(
     cx: &mut App,
-    mut open: impl FnMut(PathBuf, Option<AnyWindowHandle>, &mut App) + 'static,
+    open: impl FnMut(PathBuf, Option<AnyWindowHandle>, &mut App) -> Result<(), String> + 'static,
 ) {
     let mut asked = cx
         .global_mut::<Asked>()
         .0
         .take()
         .expect("on_open runs once per app");
+    let open: Box<Open> = Box::new(open);
+    let opens = std::rc::Rc::new(std::cell::RefCell::new(open));
+    cx.set_global(Opens(std::rc::Rc::clone(&opens)));
     cx.spawn(async move |cx| {
         while let Some((path, window)) = asked.next().await {
-            cx.update(|cx| open(path, window, cx));
+            cx.update(|cx| {
+                if let Err(error) = deliver(&opens, path, window, cx) {
+                    log::error!("run: a file was not opened: {error}");
+                }
+            });
         }
     })
     .detach();
+}
+
+/// Hands `path` to the app's `open` now.
+fn deliver(
+    opens: &std::cell::RefCell<Box<Open>>,
+    path: PathBuf,
+    window: Option<AnyWindowHandle>,
+    cx: &mut App,
+) -> Result<(), String> {
+    let mut open = opens
+        .try_borrow_mut()
+        .map_err(|_| "the app is opening another file".to_string())?;
+    open(path, window, cx)
 }
 
 /// Answers other programs' requests from now on.
@@ -262,11 +291,10 @@ pub fn ask_again(app: ely_platform::AppId, ask: Ask, cx: &mut App) {
     }
 }
 
-/// Each hand-over: the main window forward, then its files queued.
+/// Each hand-over: the main window forward, then its files opened.
 pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
     let Hands {
         mut hands,
-        queue,
         mut asks,
     } = hands;
     cx.spawn(async move |cx| {
@@ -286,29 +314,28 @@ pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
                 false => crate::tray::show_main(cx),
             });
             let shown = showing.await;
-            cx.update(|cx| take(hand, shown, &queue, cx));
+            cx.update(|cx| take(hand, shown, cx));
         }
     })
     .detach();
 }
 
-/// Queues the files while `shown` is open, then answers.
-fn take(
-    hand: Hand,
-    shown: Option<AnyWindowHandle>,
-    queue: &mpsc::UnboundedSender<Opened>,
-    cx: &mut App,
-) {
+/// Opens the files in `shown` while open, then answers.
+fn take(hand: Hand, shown: Option<AnyWindowHandle>, cx: &mut App) {
     let Some(shown) = shown else {
         return log::warn!("run: no window takes the hand-over, so it is refused");
     };
     if let Err(error) = shown.update(cx, |_, _, _| ()) {
         return log::warn!("run: the hand-over's window closed, so it is refused: {error}");
     }
+    let opens = cx.try_global::<Opens>().map(|opens| opens.0.clone());
     // Each file keeps the window chosen now.
     for path in hand.launch.files {
-        if queue.unbounded_send((path, Some(shown))).is_err() {
-            return log::error!("run: the app takes no more files, so the hand-over is refused");
+        let Some(opens) = &opens else {
+            return log::error!("run: the app takes no files yet, so the hand-over is refused");
+        };
+        if let Err(error) = deliver(opens, path, Some(shown), cx) {
+            return log::error!("run: the hand-over is refused: {error}");
         }
     }
     if hand.taken.send(()).is_err() {
@@ -442,23 +469,34 @@ mod home_tests {
         }
     }
 
-    /// `home` on `main`; returns its hand-over, file and request queues.
+    type Seen = std::rc::Rc<std::cell::RefCell<Vec<Opened>>>;
+
+    /// `home` on `main`; its hand-overs, files opened, and requests.
     fn homed(
         main: AnyWindowHandle,
         cx: &mut TestAppContext,
     ) -> (
         mpsc::UnboundedSender<Hand>,
-        mpsc::UnboundedReceiver<Opened>,
+        Seen,
         mpsc::UnboundedSender<Ask>,
     ) {
         let (sender, hands) = mpsc::unbounded();
-        let (queue, asked) = mpsc::unbounded();
         let (asker, asks) = mpsc::unbounded();
+        let seen = Seen::default();
+        let record = std::rc::Rc::clone(&seen);
         cx.update(|cx| {
+            install_no_launch_files(cx);
+            // As the apps do: only an open window takes it.
+            on_open(cx, move |path, window, cx| {
+                let open = window.ok_or("no window")?;
+                open.update(cx, |_, _, _| ()).map_err(|e| e.to_string())?;
+                record.borrow_mut().push((path, window));
+                Ok(())
+            });
             crate::tray::set_main(ely_platform::AppId::Mark, main, cx);
-            home(ely_platform::AppId::Mark, Hands { hands, queue, asks }, cx)
+            home(ely_platform::AppId::Mark, Hands { hands, asks }, cx)
         });
-        (sender, asked, asker)
+        (sender, seen, asker)
     }
 
     fn ask(
@@ -510,7 +548,7 @@ mod home_tests {
     fn a_hand_over_raises_the_main_window_then_queues(cx: &mut TestAppContext) {
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
         let _settings = cx.add_window(|_, _| Blank);
-        let (sender, mut asked, _) = homed(main, cx);
+        let (sender, seen, _) = homed(main, cx);
         assert_ne!(
             cx.update(|cx| cx.active_window()),
             Some(main),
@@ -519,10 +557,7 @@ mod home_tests {
         let took = handed(&sender);
         cx.run_until_parked();
         assert_eq!(cx.update(|cx| cx.active_window()), Some(main));
-        assert_eq!(
-            asked.try_recv().ok(),
-            Some((PathBuf::from("x.md"), Some(main)))
-        );
+        assert_eq!(*seen.borrow(), vec![(PathBuf::from("x.md"), Some(main))]);
         assert!(took.try_recv().is_ok(), "the other copy hears it was taken");
     }
 
@@ -548,7 +583,7 @@ mod home_tests {
         };
         cx.update(|cx| crate::windows::allow(ely_platform::AppId::Mark, more, cx));
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
-        let (sender, mut asked, _) = homed(main, cx);
+        let (sender, seen, _) = homed(main, cx);
         let (taken, took) = std::sync::mpsc::channel();
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
@@ -574,13 +609,12 @@ mod home_tests {
             .expect("another window");
         assert_ne!(second, first);
         assert_eq!(
-            asked.try_recv().ok(),
-            Some((PathBuf::from("x.md"), Some(first))),
+            *seen.borrow(),
+            vec![
+                (PathBuf::from("x.md"), Some(first)),
+                (PathBuf::from("y.md"), Some(second))
+            ],
             "each file keeps its window"
-        );
-        assert_eq!(
-            asked.try_recv().ok(),
-            Some((PathBuf::from("y.md"), Some(second)))
         );
         assert!(took.try_recv().is_ok() && took_too.try_recv().is_ok());
     }
@@ -589,7 +623,7 @@ mod home_tests {
     fn a_hand_over_without_the_main_window_is_refused(cx: &mut TestAppContext) {
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
         let _settings = cx.add_window(|_, _| Blank);
-        let (sender, mut asked, _) = homed(main, cx);
+        let (sender, seen, _) = homed(main, cx);
         main.update(cx, |_, window, _| window.remove_window())
             .expect("closed");
         cx.run_until_parked();
@@ -599,10 +633,7 @@ mod home_tests {
             took.try_recv().is_err(),
             "no answer, so the other copy reports it"
         );
-        assert!(
-            asked.try_recv().is_err(),
-            "nothing queued for a gone window"
-        );
+        assert!(seen.borrow().is_empty(), "nothing for a gone window");
     }
 
     #[gpui::test]
@@ -622,7 +653,7 @@ mod home_tests {
         };
         cx.update(|cx| crate::windows::allow(ely_platform::AppId::Mark, more, cx));
         let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
-        let (sender, mut asked, _) = homed(main, cx);
+        let (sender, seen, _) = homed(main, cx);
         let (taken, took) = std::sync::mpsc::channel();
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
@@ -639,10 +670,26 @@ mod home_tests {
         new.update(cx, |_, window, _| window.remove_window())
             .expect("open");
         cx.run_until_parked();
-        assert!(
-            asked.try_recv().is_err(),
-            "nothing queued for a gone window"
-        );
+        assert!(seen.borrow().is_empty(), "nothing for a gone window");
         assert!(took.try_recv().is_err(), "the other copy hears no success");
+    }
+
+    #[gpui::test]
+    fn a_window_closed_after_the_answer_got_its_files(cx: &mut TestAppContext) {
+        let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
+        let (sender, seen, _) = homed(main, cx);
+        let took = handed(&sender);
+        // Close the window once the other copy hears.
+        while took.try_recv().is_err() {
+            assert!(cx.executor().tick(), "never answered");
+        }
+        main.update(cx, |_, window, _| window.remove_window())
+            .expect("open");
+        cx.run_until_parked();
+        assert_eq!(
+            *seen.borrow(),
+            vec![(PathBuf::from("x.md"), Some(main))],
+            "an answered file reached its window"
+        );
     }
 }

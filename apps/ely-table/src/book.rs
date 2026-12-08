@@ -188,12 +188,11 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
             ely_office::remote::route(ask, cx, Book::answer)
         }
     });
-    // Files go to their window, else the one in front.
+    // Files go to their window; with none, the front one.
     ely_ui::on_open(cx, |path, window, cx| {
-        match crate::window::front(window, cx) {
-            Some(front) => front.update(cx, |book, cx| book.open_asked(path, cx)),
-            None => log::error!("table: a file came with no window open"),
-        }
+        let front = crate::window::front(window, cx).ok_or("no window takes the file")?;
+        front.update(cx, |book, cx| book.open_asked(path, cx));
+        Ok(())
     });
     root
 }

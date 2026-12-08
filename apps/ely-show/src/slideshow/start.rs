@@ -20,8 +20,8 @@ use ely_platform::AppId;
 use ely_ui::opener::{Opened, Unopened};
 use gpui::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity,
-    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Task, Window, WindowBounds,
-    WindowHandle, WindowOptions,
+    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Task, WeakEntity, Window,
+    WindowBounds, WindowHandle, WindowOptions,
 };
 
 use super::{
@@ -159,7 +159,7 @@ pub fn show_window(
     cx: &mut App,
 ) -> Task<Opened> {
     let options = options(display);
-    let (built, joins) = (show.clone(), show.clone());
+    let (built, joins, ends) = (show.clone(), show.clone(), show.downgrade());
     // An ended show closes a late window.
     let join = move |opened: Opened, cx: &mut App| {
         if let Ok(window) = opened {
@@ -172,6 +172,7 @@ pub fn show_window(
                 cx.open_window(options, |window, cx| {
                     cover(window);
                     let view = cx.new(|cx| Presenter::new(built, cx));
+                    end_with(ends, &view, window, cx);
                     window.focus(&view.read(cx).focus.clone(), cx);
                     log_keys(&view, "presenter", window, cx);
                     view
@@ -187,6 +188,7 @@ pub fn show_window(
                 cx.open_window(options, |window, cx| {
                     cover(window);
                     let view = cx.new(|cx| Audience::new(built, cx));
+                    end_with(ends, &view, window, cx);
                     window.focus(&view.read(cx).focus.clone(), cx);
                     log_keys(&view, "audience", window, cx);
                     view
@@ -198,6 +200,17 @@ pub fn show_window(
             ely_ui::opener::open(None, start, done, cx)
         }
     }
+}
+
+/// The show ends when the system closes `view`'s window.
+fn end_with<V: 'static>(show: WeakEntity<Show>, view: &Entity<V>, window: &Window, cx: &mut App) {
+    let handle = window.window_handle();
+    cx.observe_release(view, move |_, cx| {
+        if let Err(error) = show.update(cx, |show, cx| show.window_gone(handle, cx)) {
+            log::info!("show: gone before its window: {error}");
+        }
+    })
+    .detach();
 }
 
 impl Deck {
@@ -406,8 +419,16 @@ impl Deck {
                         }
                     };
                 }
-                log::info!("show: {opened} windows open");
-                show.update(cx, |show, _| show.presenter = opened > 1);
+                // A window may have closed since it opened.
+                let open = (show.read(cx).windows.iter())
+                    .filter(|window| cx.windows().contains(window))
+                    .count();
+                if open < opened {
+                    show.update(cx, |show, cx| show.close(cx));
+                    return log::info!("show: a window closed before the show began");
+                }
+                log::info!("show: {open} windows open");
+                show.update(cx, |show, _| show.presenter = open > 1);
                 show.update(cx, |show, cx| {
                     show.follow_scores(scores, super::scoreboard::ask_table, cx)
                 });

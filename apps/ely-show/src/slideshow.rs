@@ -17,7 +17,7 @@ use crate::deck::Deck;
 use crate::preview::timeline::{self, Run};
 use steps::Place;
 
-mod audience;
+pub(crate) mod audience;
 mod keys;
 mod layers;
 mod links;
@@ -358,6 +358,15 @@ impl Show {
                 log::error!("show: a window did not close: {error}");
             }
         });
+    }
+
+    /// A window closed; the show ends with it.
+    pub(crate) fn window_gone(&mut self, window: AnyWindowHandle, cx: &mut Context<Self>) {
+        self.windows.retain(|open| *open != window);
+        if !self.ended {
+            log::info!("show: a window closed, so the show ends");
+            self.close(cx);
+        }
     }
 
     pub(crate) fn ended(&self) -> bool {

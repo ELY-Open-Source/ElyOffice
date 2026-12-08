@@ -280,3 +280,42 @@ fn a_window_opening_as_its_show_ends_closes() {
     settle(&cx, |app| app.windows().len() == before);
     assert!(cx.update(|app| deck.read(app).show.is_none()));
 }
+
+/// A window that joined its show, if any yet.
+fn joined(app: &gpui::App) -> Option<gpui::AnyWindowHandle> {
+    app.windows().into_iter().find(|window| {
+        let audience = window.downcast::<crate::slideshow::audience::Audience>();
+        let show = audience.and_then(|audience| Some(audience.read(app).ok()?.show.clone()));
+        show.is_some_and(|show| show.read(app).windows.contains(window))
+    })
+}
+
+#[test]
+fn a_show_window_closed_before_the_count_ends_the_show() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    three_slides(&mut cx, &deck);
+    let before = cx.update(|app| app.windows().len());
+    update(&mut cx, &deck, |deck, cx| deck.start_show(false, cx));
+    // Stop once the window joined, before the count.
+    settle(&cx, |app| joined(app).is_some());
+    assert!(
+        cx.update(|app| deck.read(app).show.is_none()),
+        "not counted yet"
+    );
+    let window = cx.update(|app| joined(app)).expect("joined");
+    window
+        .update(&mut cx, |_, window, _| window.remove_window())
+        .expect("open");
+    settle(&cx, |app| !deck.read(app).show_starting);
+    cx.run_until_parked();
+    assert_eq!(cx.update(|app| app.windows().len()), before);
+    assert!(
+        cx.update(|app| deck.read(app).show.is_none()),
+        "no show without its window"
+    );
+}

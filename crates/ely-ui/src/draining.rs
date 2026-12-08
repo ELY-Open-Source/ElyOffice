@@ -9,10 +9,37 @@ pub type Write = Shared<Task<()>>;
 /// Each gives its unfinished write, if any.
 type Pending = Box<dyn Fn() -> Option<Write>>;
 
+/// Whether new work keeps the app.
+type Busy = Box<dyn FnOnce(&mut App) -> bool>;
+
 #[derive(Default)]
 struct Drains {
     pending: Vec<Pending>,
-    quitting: bool,
+    waiting: Option<Asks>,
+}
+
+/// The quits asked while the writes end.
+#[derive(Default)]
+struct Asks {
+    /// A plain quit was asked.
+    plain: bool,
+    /// Asked quits' conditions.
+    asked: Vec<Busy>,
+    /// The last window closed.
+    last: bool,
+}
+
+impl Asks {
+    /// Plain beats asked; asked beats the last window's.
+    fn quits(self, cx: &mut App) -> bool {
+        if self.plain {
+            return true;
+        }
+        if !self.asked.is_empty() {
+            return !self.asked.into_iter().any(|busy| busy(cx));
+        }
+        !(self.last && crate::tray::holds(cx))
+    }
 }
 
 impl Global for Drains {}
@@ -44,17 +71,29 @@ fn unfinished(cx: &App) -> Vec<Write> {
 
 /// Quits once every held write has ended, later ones too.
 pub fn quit(cx: &mut App) {
-    quit_unless(cx, |_| false);
+    ask(cx, |asks| asks.plain = true);
 }
 
 /// As `quit`, unless `busy` finds work come in meanwhile.
 pub fn quit_unless(cx: &mut App, busy: impl FnOnce(&mut App) -> bool + 'static) {
+    ask(cx, |asks| asks.asked.push(Box::new(busy)));
+}
+
+/// The last window closed: quits unless one is held.
+pub(crate) fn quit_after_last(cx: &mut App) {
+    ask(cx, |asks| asks.last = true);
+}
+
+/// Joins `add` to the wait, started if none.
+fn ask(cx: &mut App, add: impl FnOnce(&mut Asks)) {
     if unfinished(cx).is_empty() {
         return cx.quit();
     }
     let drains = cx.default_global::<Drains>();
+    let started = drains.waiting.is_some();
+    add(drains.waiting.get_or_insert_default());
     // One wait serves every ask to quit.
-    if std::mem::replace(&mut drains.quitting, true) {
+    if started {
         return log::info!("ui: already quitting once the writes end");
     }
     cx.spawn(async move |cx| {
@@ -67,11 +106,11 @@ pub fn quit_unless(cx: &mut App, busy: impl FnOnce(&mut App) -> bool + 'static) 
             futures::future::join_all(writes).await;
         }
         cx.update(|cx| {
-            cx.default_global::<Drains>().quitting = false;
+            let asks = cx.default_global::<Drains>().waiting.take();
             // A document may have come while the writes ran.
-            match busy(cx) {
-                true => log::info!("ui: the writes ended, but work came in; not quitting yet"),
-                false => {
+            match asks.is_some_and(|asks| asks.quits(cx)) {
+                false => log::info!("ui: the writes ended, but work came in; not quitting yet"),
+                true => {
                     log::info!("ui: the writes ended; quitting");
                     cx.quit();
                 }
@@ -99,7 +138,7 @@ pub(crate) fn quit_with_last_window(cx: &mut App) {
     cx.on_window_closed(move |cx, closed| {
         log::info!("ui: a window closed, {} open", cx.windows().len());
         if crate::tray::closed(closed, cx) {
-            quit_unless(cx, crate::tray::holds);
+            quit_after_last(cx);
         }
     })
     .detach();

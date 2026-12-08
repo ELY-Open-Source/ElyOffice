@@ -110,10 +110,12 @@ impl Mail {
                 Ok(Err(error)) => return log::error!("mail: the open panel failed: {error}"),
                 Err(error) => return log::error!("mail: the open panel went away: {error}"),
             };
-            this.update(cx, |mail, cx| {
+            let opened = this.update(cx, |mail, cx| {
                 paths.into_iter().for_each(|path| mail.open_eml(path, cx))
-            })
-            .ok();
+            });
+            if let Err(error) = opened {
+                log::warn!("mail: the picked files lost their mail: {error}");
+            }
         })
         .detach();
     }

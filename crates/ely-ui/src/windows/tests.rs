@@ -222,8 +222,21 @@ async fn a_window_that_fails_after_the_last_closed_quits(cx: &mut TestAppContext
     assert_eq!(cx.quit_requests(), 1, "nothing is left, so the app quits");
 }
 
+type Gate = futures::channel::oneshot::Sender<bool>;
+
 /// The last window closes; a gated window outlasts the write.
-fn while_the_writes_end(cx: &mut TestAppContext) -> futures::channel::oneshot::Sender<bool> {
+fn while_the_writes_end(cx: &mut TestAppContext) -> Gate {
+    let (end, open) = writing_with_one_coming(cx);
+    end.send(()).expect("the write waits");
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 0, "a window is on its way");
+    open
+}
+
+/// The last window closed mid-write; one is coming.
+fn writing_with_one_coming(
+    cx: &mut TestAppContext,
+) -> (futures::channel::oneshot::Sender<()>, Gate) {
     installed(cx);
     cx.update(|cx| super::allow(APP, more, cx));
     let opening = cx.update(|cx| {
@@ -262,10 +275,8 @@ fn while_the_writes_end(cx: &mut TestAppContext) -> futures::channel::oneshot::S
         })
     };
     cx.update(|cx| crate::tray::open(APP, None, start, |_, _| {}, cx).detach());
-    end.send(()).expect("the write waits");
     cx.run_until_parked();
-    assert_eq!(cx.quit_requests(), 0, "a window is on its way");
-    open
+    (end, open)
 }
 
 #[gpui::test]
@@ -283,4 +294,15 @@ fn a_window_asked_as_the_writes_end_that_fails_quits(cx: &mut TestAppContext) {
     open.send(false).expect("opening");
     cx.run_until_parked();
     assert_eq!(cx.quit_requests(), 1, "nothing is left");
+}
+
+#[gpui::test]
+fn a_quit_asked_during_the_last_window_s_wait_quits(cx: &mut TestAppContext) {
+    let (end, open) = writing_with_one_coming(cx);
+    cx.update(crate::draining::quit);
+    end.send(()).expect("the write waits");
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 1, "the asked quit is kept");
+    open.send(false).expect("opening");
+    cx.run_until_parked();
 }

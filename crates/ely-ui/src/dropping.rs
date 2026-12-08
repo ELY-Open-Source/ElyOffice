@@ -213,7 +213,8 @@ mod tests {
         let record = std::rc::Rc::clone(&seen);
         cx.update(|_, cx| {
             crate::on_open(cx, move |path, window, _| {
-                record.borrow_mut().push((path, window))
+                record.borrow_mut().push((path, window));
+                Ok(())
             })
         });
         cx.run_until_parked();

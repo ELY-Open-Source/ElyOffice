@@ -102,18 +102,21 @@ impl<H: Host> Handle<H> {
         self.hosts().first().map(gpui::Entity::downgrade)
     }
 
-    /// The host in `window`, else in the front window.
+    /// The host in `window`, open; with none, the front one.
     pub fn front(
         &self,
         window: Option<gpui::AnyWindowHandle>,
         cx: &App,
     ) -> Option<gpui::Entity<H>> {
+        let window = window
+            .or_else(|| ely_ui::tray::main(cx))
+            .or_else(|| cx.active_window())
+            .filter(|window| cx.windows().contains(window))?;
         let hosts = self.hosts();
-        let front = window.or_else(|| ely_ui::tray::main(cx));
         let shown = hosts
             .iter()
-            .find(|host| front.is_some() && host.read(cx).core().window == front);
-        shown.or(hosts.last()).cloned()
+            .find(|host| host.read(cx).core().window == Some(window));
+        shown.cloned()
     }
 
     /// The windows still open, oldest first.
