@@ -2598,7 +2598,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 用户定：开发者由五个减为三个（dev-1、dev-2、dev-5），同时进行的条目至多 3 条。dev-3 已归档；本条暂停（不挡 0.1.21），dev-4 把第 4 轮未完的改动提交到 cindy/swift-goldberg 后归档，有空闲 dev 时接着该分支做（第 4 轮仍照用户“自己修好”）
   - dev-4 已归档；第 4 轮未完的改动在 956beab2（分支 `wip/R28.27`，父 1009a25a）。已做：字体加载两个入口（Tf、ExtGState 的 Font）与各层资源的预扫，改成显式栈迭代，深度 64、每页 4096 项为限，超限即直接绘制；两条新测试改前败、改后过，list_tests 13 条过。还差：完整 verify 败两条未排查（ely-pdf `turn::scrolling_within_a_page_keeps_what_it_showed`、ely-show `master::a_slide_change_queued_behind_the_master_view…`，后者是 R28.34 所列偶发），接手者先单跑这两条，过即送第 4 轮。接手须知：改了 shim 的 C 文件先 `cargo build -p ely-pdf-worker`；shim 状态是线程局部，不改回全局；`ely_pins.c` 编译期要求 fz_device 正好 28 个回调；一次录制拒绝后该文档到关闭都不再录制，是有意的
   - 2026-12-08 派 dev-5 接手第 4 轮（从 `wip/R28.27` 的 956beab2 起）
-- [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
+- [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
   - 2026-12-07 派发：dev-3
@@ -2712,7 +2712,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL：阻断 3（开窗任务恢复前窗口已关，失效句柄仍被登记成主窗；更新弹窗显示旧版而下载新版；草稿已确认删除、重开的窗口先关时删除被吞）；上轮各条、来源与锁文件认可。lead 读 diff 判根因：8 个开窗点各自手写“记状态、等待、登记”，每轮漏同一类交错。定改法：收成 ely-ui 的一个开窗收口（发起前登记进行中；恢复时核句柄有效，失效与失败同一条收口；监听不留空档；收口时重读此刻的状态），8 处都经它。发回 dev-5，剩一轮
   - 第 3 轮（末轮）已送审：0025ac76（ely-ui 新增一条开窗收口，管 8 个开窗点）；三机完整 verify 过（Windows 3206、Omarchy 3260、Mac 重跑 3210，首轮败的是 R28.34 列的 aids 偶发）。
   - 第 3 轮 FAIL（0025ac76，三轮用尽）：阻断 3（最后一窗关闭后等写盘时发起的新窗，写盘先结束即被退出；文件交接在另一轮排给已关的窗仍回报成功；更新弹窗的“以后”不核所示版本，会藏掉新版）；待修 1（选择窗提前关闭发两次退出）。来源切换本身三轮皆认可：八处开窗都经收口，五个 gpui pin 与组件库 pin 无差异，三机 verify 过。分支留作 `failed/R28.37`（0025ac76），余下四条由 R28.38 接着做
-- [>] R28.38 接 R28.37：在 `failed/R28.37`（0025ac76）上修完第 3 轮的三条阻断与一条待修后合入（gpui 来源 ely-gpui-pre 0.3.16 rev 95b1ddd3、组件库 c406cdef 随之进 main）。lead 定：R28.37 三轮用尽照规矩记 `[!]`；但 0.1.21 须带 0.3.16（用户 2026-12-07 定），来源切换已审过，剩的是异步开窗后各调用方的收尾交错，故另开本条续修，不搁置。用户 2026-12-07 准：只这一条多用 3 轮，尽量一次过。dev-5
+- [x] R28.38 接 R28.37：在 `failed/R28.37`（0025ac76）上修完第 3 轮的三条阻断与一条待修后合入（gpui 来源 ely-gpui-pre 0.3.16 rev 95b1ddd3、组件库 c406cdef 随之进 main）。lead 定：R28.37 三轮用尽照规矩记 `[!]`；但 0.1.21 须带 0.3.16（用户 2026-12-07 定），来源切换已审过，剩的是异步开窗后各调用方的收尾交错，故另开本条续修，不搁置。用户 2026-12-07 准：只这一条多用 3 轮，尽量一次过。dev-5
   - 完成标准：退出等写盘期间有在途开窗时不退出（开窗成、败两条都测）；文件交接在确认的同一次更新里核目标窗仍在并核入队结果，不在即报失败；更新弹窗的下载、重启、以后都只作用于所示版本，已撤回的不动作；选择窗关闭只发一次退出；本机、Mac、Omarchy 各一次完整 verify 退出码 0；合入后 origin/main 头 CI 绿；R28.28 随本条 `[x]`
   - 依赖：无。文件：`crates/ely-ui`
   - 第 1 轮已送审：31c4a5cf；四条都改了，各有改前失败的测试，另交 ely-ui 跨异步边界用法的全清单；三机完整 verify 一次过（Windows 3212、Mac 3216、Omarchy 3266）
@@ -2724,7 +2724,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - R28.42 两个提交已成：43b948d7（关闭端口改用固定的 9，编译期断言在临时范围以外，连接须被拒；macOS 上“他人绑不上”与“连接被拒”不能同时成立，前者去掉）、1a956d24（R28.34 漏改的第三个调用方给持有实例的子进程接上 stdin，Mac 上整套由 5 次全败到 8 次全过）。三机完整 verify 在 1a956d24 上一次过（Windows 3224、Mac 3228、Omarchy 3278）。这两个提交先送 reviewer 作 R28.42 第 1 轮；R28.38 的 2d5acc5a 仍等用户定是否再审
   - R28.42 第 1 轮 PASS（43b948d7、1a956d24 两个提交）。它们叠在本条未审的 2d5acc5a 之上，随本条一起合入；本条只差 2d5acc5a 的一轮审查，等用户定
   - 2026-12-08 用户再给一轮审查；1a956d24 已送审（只剩 2d5acc5a 的 Mail 退出改动未审）
-  - 加轮 PASS（1a956d24）。合入 main（6758cbe6；`docs/compatibility.md` 的生成行冲突，由脚本重写），合入后 verify 在跑
+  - 加轮 PASS（1a956d24）。合入 main（6758cbe6；`docs/compatibility.md` 的生成行冲突，由脚本重写）；合入后 verify 退出码 0（3225 过 0 败 10 忽略；run 步 3433 ms）。已推。gpui rev 95b1ddd314480b73d5e002a3918aef30c941d9cd（ely-gpui-pre 分支 0.3.16），组件库 pin c406cdefe2ac2395bb72fa9d2b08c93f3711406f，已报用户
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
