@@ -2642,7 +2642,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
   - 2026-12-07 派发：dev-2
   - dev-2 回报：四棵树各报 223 个齐，增量重建 EXIT 0，R28.30 的回归在四处皆过。新 kernel-id：Mac arm64 9abfab61、Mac x86_64 e0e3a15d、Omarchy 40456d3d、发布 VM bf9ceb83（其 ely-ci 检出读到同值）；本机 a26fe6a6
-- [>] R28.32 带内核的测试偶发 `version BuildId is development`（内核启动时没从 `version.ini` 读到 buildid，盘上的值是对的）：R28.14 两次、R28.30 一次，同类已过两次，会随机打红 verify 与发布的门。查出根因并修（不加重试、不放宽握手），写出能复现的失败测试
+- [x] R28.32 带内核的测试偶发 `version BuildId is development`（内核启动时没从 `version.ini` 读到 buildid，盘上的值是对的）：R28.14 两次、R28.30 一次，同类已过两次，会随机打红 verify 与发布的门。查出根因并修（不加重试、不放宽握手），写出能复现的失败测试
   - 完成标准：复现用的测试修前失败、修后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.30（可能动 `patches/libreoffice/` 与 `docs/compatibility.md`）。文件：`crates/ely-lok/src/handshake.rs`、`crates/ely-lok/` 的 worker 启动、`patches/libreoffice/`（若根因在 0062）
   - 2026-12-07 派发：dev-2
@@ -2651,7 +2651,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 交付 1737b5dc（补丁 0231：没读成的 bootstrap 文件不缓存；Windows 回归测试改前败、改后 20 次全过；带引擎 verify 在内核 71397f40 上 3196 过 0 败）。已送审
   - 第 1 轮 FAIL：补丁 0231 认可；阻断 1（回归测试用硬链接镜像内核，内核与临时目录不同卷时在准备阶段就败）。发回 dev-2
   - dev-2 交付 45f5c966（硬链接跨卷时按文件改为复制，其他错误照旧暴露；同卷 5 次、跨卷 2 次皆过；带引擎 verify 在内核 a6879bc8 上 3202 过 0 败，首次因机器忙 PERF-05 超时一次，单跑 3 次皆过）。第 2 轮已送审
-  - 第 2 轮 PASS（45f5c966）。合入 main（68518346），合入后 verify 在跑
+  - 第 2 轮 PASS（45f5c966）。合入 main（68518346）；合入后 verify 退出码 0（cargo test: 3202 passed, 0 failed, 10 ignored; exited 0 run: ElyPDF opened tests/fixtures/pdf/sizes.pdf, drew its first page and quit in 3378 ms）。已推
 - [x] R28.36 组件库 main 的 deny 红（heapless 0.9.3、url 2.5.8、cookie 0.18.2、serde_json 1.0.151 的公告与 pin-project-lite 0.2.17 被撤回）：在组件库里升到各公告的修复版，不加忽略项，开 PR、审过后合并
   - 完成标准：组件库 main 头的 deny 任务 success
   - 依赖：R28.29（同改组件库的 `Cargo.lock`）。文件：组件库仓库的 `Cargo.lock`
