@@ -2726,7 +2726,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（6eeccb0c）：阻断 2（0231 的不缓存与 0235 的半读处理都没有测试守着了；新日志输出未经验证的 ini 名且会反复记），待修 1（半读清值后，长期持有的句柄会让已读到的配置整场丢失）；编入 buildid 本身认可。lead 判根因：对 bootstrap.cxx 的改动只为让 BuildId 读得到 `version.ini`，buildid 编入后已无理由。定改法：0235 只留编入 buildid，删去它对 bootstrap.cxx 的改动，并删除补丁 0231（R28.32 的修法由本条取代）。发回 dev-1
   - dev-1 改好（0235 只留编入 buildid；0231 删除；清单重新生成），放行重建本机引擎。发现 `scripts/apply-lo-patches.sh --check` 的盲区：从序列中间删掉的补丁若是唯一改某文件的，脚本不再看那个文件，旧改动留在树里仍报齐（本机实测如此），另立 R28.51
   - dev-1 未提交的第 2 轮改动由 lead 提交为 5502ac82（旧团队已停）。第 2 轮 PASS（reviewer fdas4ef3）：0231 与 0235 对 bootstrap 的改动皆已移除，本机引擎源码 bootstrap.cxx 对 pin 无差异；R28.32 的独占 `version.ini` 情形由 held.rs:71–75 覆盖
-  - 已合入 main 0545820d；合入 R28.50 后 main 3952abb4 的 verify 退出码 0（cargo test 3235 过、0 败、10 忽略，各检查皆过，`.work/verify-main-3952abb4.log`）
+  - 已合入 main 0545820d；合入 R28.50 后 main 3952abb4 的 verify 退出码 0（cargo test 3235 过、0 败、10 忽略，各检查皆过，`.work/verify-main-3952abb4.log`（本机，未入库））
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
@@ -2752,7 +2752,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.46。文件：`scripts/apply-lo-patches.sh`、`tests/scripts/`
 - [>] R28.53 接 R28.44：在 e00223ef 上修第 3 轮的阻断后合入。诊断的“编辑”改用与 `view/input.rs` 的 `edits` 相同的分类（导航键 1024–1031 与 Esc、鼠标、翻页、不改文档的 UNO 命令都不算），导航键的码段由两处共用一个函数；新回归在持续翻页与点选中仍记下那一行。lead 在 main 上做
   - 完成标准：新回归在 e00223ef 上败、改后过；R28.44 的三条诊断测试仍过；verify 退出码 0
-  - 依赖：R28.46（已合入）。文件：`crates/ely-lok/src/worker/stall.rs`、`crates/ely-lok/src/worker.rs`、`crates/ely-lok/src/view/input.rs`、`crates/ely-lok/src/commands.rs`、`crates/ely-lok/src/client/tests/logs/stalled.rs`
+  - 依赖：R28.46（已合入）。文件：ely-lok 的 `worker/stall.rs`（e00223ef 带入）、`crates/ely-lok/src/worker.rs`、`crates/ely-lok/src/view/input.rs`、`crates/ely-lok/src/commands.rs`、ely-lok 的 `client/tests/logs/stalled.rs`（e00223ef 带入）
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
