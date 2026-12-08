@@ -2734,13 +2734,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-08 Mac 已由 dev-2 增量重建（0231–0234，227 个，kernel-id 0dc72814），带引擎 verify 退出码 0。余 Omarchy、发布机 7884；R28.46 的 0235 合入后各机还要再建一次
   - 各机重建前须手工把 `sal/rtl/bootstrap.cxx` 还原到 pin（`git -C <lo-src> checkout HEAD -- sal/rtl/bootstrap.cxx`，0231 已删、再无补丁改它），再套序列与构建，并以 `git -C <lo-src> diff --quiet HEAD -- sal/rtl/bootstrap.cxx` 核对；Mac 也要重做
   - 2026-12-08 四棵远端树（Mac arm64 `~/ely-share`、Mac x86_64 `~/ely-share-x86_64`、Omarchy、发布机 7884）都到 main 3952abb4 的 226 个补丁：bootstrap.cxx 已还原，`--check` 皆报补丁齐；kernel-id 依次 227a7379、c0875223、20d11583、2a277e16；`shown_part` 各 18 过，`held` 只在 Windows 编入，7884 上 2 过。Mac arm64 原带未合入的 0234，`loktxdoc.cxx` 已还原。R28.53 合入 0234 后四棵树再建一次
+  - R28.48 加 0236（228 个，只改 `desktop/source/lib/init.cxx` 的 `lo_destroy`）：Mac、Omarchy、7884 的共享引擎都要再建一次
   - 2026-12-08 四棵树再建到 main eefd59b9 的 227 个补丁（0234 只改 `loktxdoc.cxx`，按 pin 加序列重做该文件）：`--check` 皆报 227 个齐，bootstrap.cxx 与 pin 无差异；kernel-id 依次 fe3be7d3、bc854bb8、c79997f7、0c799637；`shown_part` 各 18 过，7884 上 `held` 5 过。余：各机带引擎的整套 verify，随下一批全量测试跑
-- [ ] R28.48 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内核、以 share 0 加 FILE_FLAG_BACKUP_SEMANTICS 打开 program 目录后调 `build_id`）；另有未证实的一条：对 `version.ini` 加字节范围锁时 `build_id` 久无答复。查崩溃点，改成报错而不是崩
+- [x] R28.48 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内核、以 share 0 加 FILE_FLAG_BACKUP_SEMANTICS 打开 program 目录后调 `build_id`）；另有未证实的一条：对 `version.ini` 加字节范围锁时 `build_id` 久无答复。查崩溃点，改成报错而不是崩
   - 完成标准：复现测试改前败（worker 崩）、改后得到错误；verify 退出码 0
   - 依赖：R28.46。文件：`crates/ely-lok`、`patches/libreoffice/`
+  - 根因（cdb 栈，`.work/r2848/cdb.log`（本机，未入库））：UNO 引导读不到 `uno.ini`（“Bootstrapping exception 'Cannot open uno ini'”），`lo_initialize` 返回假，`libreofficekit_hook_2` 随即调 `lo_destroy`；其 `SolarMutexClearableGuard` 在 VCL 未起时进 `SalInstance::GetYieldMutex`，实例为空，0xc0000005。补丁 0236：VCL 未起（`IsVCLInit()` 为假）时 `lo_destroy` 只释放 kit、清 `gImpl`，不取锁、不建 Desktop；钩子返回空，worker 报“lok hook failed”。`version.ini` 字节范围锁的那条未证实，不在本条
+  - 复现测试在旧内核上得 0xc0000005（改前）；本机以 228 个补丁重建（kernel-id 33df0684），`held::` 两条皆过（改后报 lok hook failed）。其余各机的共享引擎随 R28.47 再建
+  - 第 1 轮 FAIL：提前返回漏注销状态指示器回调（`lo_initialize` 在 UNO 引导前已注册 pLib），释放后留下悬空指针。0236 在 delete 前调 `setStatusIndicatorCallback(nullptr, nullptr)`；本机重建（kernel-id e213bdfd），`held::` 两条皆过；verify 退出码 0（3241 过、0 败、10 忽略，`.work/r2848/verify2.log`（本机，未入库））
+  - 第 2 轮 PASS
 - [ ] R28.49 组件库 main（7bb9d71d，2026-12-08）对 pin c406cdef 有代码改动（forms 的焦点、shell 的 frame 与 columns、primitives 的 scoped）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
   - 完成标准：`Cargo.toml` 的 rev 为所跟的头；三机 verify 退出码 0；AGENTS.md“组件映射”的 pin 同步，`tests/scripts/agents_md.py` 过
   - 依赖：组件库该提交的 CI 为 success。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+  - 2026-12-08T23:0xZ：组件库 main 头 9b8b48eb 的 CI 为 failure（只 pixels (macos-latest) 被取消，其余 13 项 success）；不算绿，等组件库重跑或新头
 - [x] R28.50 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口、已有高亮能否改色）并给方案；lead 的取向（不问用户，取推荐项）：工具栏高亮按钮旁用 `forms::ColorPalette` 给一组固定色，所选色记为该应用的设置并用于新建的高亮；已有高亮经右键菜单改色；文案由 writer 按 key 写八种语言
   - 完成标准：新测试断言所选颜色写进新建高亮的注释、重开后读回、已有高亮改色后保存再读回；verify 退出码 0；#212 留言并关闭
   - 依赖：无。文件：`apps/ely-pdf`、`crates/ely-pdf-engine`、`crates/ely-pdf-worker`

@@ -1,0 +1,32 @@
+LOK: a failed bootstrap returns null instead of crashing
+
+When lo_initialize fails before VCL starts (the UNO bootstrap cannot
+open uno.ini, e.g. another process holds the program folder sharing
+nothing), libreofficekit_hook_2 calls lo_destroy, whose
+SolarMutexClearableGuard reaches SalInstance::GetYieldMutex on a null
+instance and the process dies with 0xc0000005. When VCL never
+started, lo_destroy now clears the status indicator callback and frees
+the kit without the mutex, the desktop or the application, so the hook
+returns null and the caller reports the bootstrap error.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -8898,6 +8898,17 @@
+ 
+ static void lo_destroy(LibreOfficeKit* pThis)
+ {
++    if (!IsVCLInit())
++    {
++        // Bootstrap failed before VCL: no mutex, desktop or app.
++        SAL_WARN("lok", "LO Destroy before VCL started");
++        gImpl = nullptr;
++        comphelper::LibreOfficeKit::setStatusIndicatorCallback(nullptr, nullptr);
++        delete static_cast<LibLibreOffice_Impl*>(pThis);
++        bInitialized = false;
++        return;
++    }
++
+     SolarMutexClearableGuard aGuard;
+ 
+     LibLibreOffice_Impl* pLib = static_cast<LibLibreOffice_Impl*>(pThis);

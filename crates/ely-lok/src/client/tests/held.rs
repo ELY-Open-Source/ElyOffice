@@ -1,4 +1,4 @@
-//! A version file held at start leaves the build intact.
+//! Held version file or program folder: an error, no crash.
 
 use std::path::Path;
 
@@ -37,6 +37,18 @@ fn link(source: &Path, target: &Path) -> std::io::Result<()> {
     }
 }
 
+/// The kernel linked into scratch, its version file copied.
+fn scratch(real: &Path) -> (tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempfile::tempdir().expect("a scratch kernel");
+    let root = real.parent().expect("the kernel's root");
+    let install = dir
+        .path()
+        .join("k")
+        .join(real.file_name().expect("its folder"));
+    mirror(root, &dir.path().join("k"), &real.join(VERSION_FILE)).expect("the kernel is linked");
+    (dir, install)
+}
+
 /// Opened sharing nothing, as another process may.
 fn hold(file: &Path) -> std::fs::File {
     use std::os::windows::fs::OpenOptionsExt;
@@ -62,13 +74,7 @@ fn a_version_file_held_at_start_leaves_the_check_passing() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     };
-    let dir = tempfile::tempdir().expect("a scratch kernel");
-    let root = real.parent().expect("the kernel's root");
-    let install = dir
-        .path()
-        .join("k")
-        .join(real.file_name().expect("its folder"));
-    mirror(root, &dir.path().join("k"), &real.join(VERSION_FILE)).expect("the kernel is linked");
+    let (dir, install) = scratch(&real);
     let file = install.join(VERSION_FILE);
     let held = hold(&file);
     let profile = dir.path().join("p");
@@ -80,4 +86,27 @@ fn a_version_file_held_at_start_leaves_the_check_passing() {
     assert!(build.contains(&built), "{build}");
     // The built-in id and the file's agree.
     assert_eq!(buildid(&file), BUILD_ID);
+}
+
+#[test]
+fn a_program_folder_held_at_start_is_an_error_not_a_crash() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let Some(real) = install() else {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    };
+    let (dir, install) = scratch(&real);
+    // FILE_FLAG_BACKUP_SEMANTICS opens a folder.
+    let held = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .custom_flags(0x0200_0000)
+        .open(&install)
+        .expect("the program folder is held");
+    let profile = dir.path().join("p");
+    let outcome = Worker::spawn(&install, &profile).and_then(|mut worker| worker.build_id());
+    drop(held);
+    let error = outcome.expect_err("the kernel cannot start").to_string();
+    assert!(!error.contains("0xc0000005"), "{error}");
+    assert!(error.contains("lok hook failed"), "{error}");
 }
