@@ -23,7 +23,7 @@ fn colors(marks: &ely_pdf_engine::Marks, kind: &str) -> Vec<Option<u32>> {
         .collect()
 }
 
-/// Saves the tab in place; the file's page one, read anew.
+/// Saves in place; page one, read from the file.
 fn saved(
     cx: &mut VisualTestContext,
     viewer: &Entity<Viewer>,
