@@ -17,10 +17,11 @@ use ely_gpui_component::{
 use ely_lok::{Doc, Worker, show::ShowSlide};
 use ely_office::prelude::*;
 use ely_platform::AppId;
+use ely_ui::opener::{Opened, Unopened};
 use gpui::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity,
-    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Window, WindowBounds,
-    WindowOptions,
+    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Task, WeakEntity, Window,
+    WindowBounds, WindowHandle, WindowOptions,
 };
 
 use super::{
@@ -150,34 +151,66 @@ fn log_keys<V: 'static>(view: &Entity<V>, name: &'static str, window: &mut Windo
     });
 }
 
-/// Opens one show window; its root scope holds the keys.
+/// Opens one show window, which joins `show` as it opens.
 pub fn show_window(
     show: &Entity<Show>,
     display: &Rc<dyn PlatformDisplay>,
     presenter: bool,
     cx: &mut App,
-) -> gpui::Result<AnyWindowHandle> {
-    let show = show.clone();
-    Ok(match presenter {
-        true => cx
-            .open_window(options(display), |window, cx| {
-                cover(window);
-                let view = cx.new(|cx| Presenter::new(show, cx));
-                window.focus(&view.read(cx).focus.clone(), cx);
-                log_keys(&view, "presenter", window, cx);
-                view
-            })?
-            .into(),
-        false => cx
-            .open_window(options(display), |window, cx| {
-                cover(window);
-                let view = cx.new(|cx| Audience::new(show, cx));
-                window.focus(&view.read(cx).focus.clone(), cx);
-                log_keys(&view, "audience", window, cx);
-                view
-            })?
-            .into(),
+) -> Task<Opened> {
+    let options = options(display);
+    let (built, joins, ends) = (show.clone(), show.clone(), show.downgrade());
+    // An ended show closes a late window.
+    let join = move |opened: Opened, cx: &mut App| {
+        if let Ok(window) = opened {
+            joins.update(cx, |show, cx| show.opened(window, cx));
+        }
+    };
+    match presenter {
+        true => {
+            let start = move |cx: &mut App| {
+                cx.open_window(options, |window, cx| {
+                    cover(window);
+                    let view = cx.new(|cx| Presenter::new(built, cx));
+                    end_with(ends, &view, window, cx);
+                    window.focus(&view.read(cx).focus.clone(), cx);
+                    log_keys(&view, "presenter", window, cx);
+                    view
+                })
+            };
+            let done = move |opened: Result<WindowHandle<Presenter>, Unopened>, cx: &mut App| {
+                join(opened.map(AnyWindowHandle::from), cx)
+            };
+            ely_ui::opener::open(None, start, done, cx)
+        }
+        false => {
+            let start = move |cx: &mut App| {
+                cx.open_window(options, |window, cx| {
+                    cover(window);
+                    let view = cx.new(|cx| Audience::new(built, cx));
+                    end_with(ends, &view, window, cx);
+                    window.focus(&view.read(cx).focus.clone(), cx);
+                    log_keys(&view, "audience", window, cx);
+                    view
+                })
+            };
+            let done = move |opened: Result<WindowHandle<Audience>, Unopened>, cx: &mut App| {
+                join(opened.map(AnyWindowHandle::from), cx)
+            };
+            ely_ui::opener::open(None, start, done, cx)
+        }
+    }
+}
+
+/// The show ends when the system closes `view`'s window.
+fn end_with<V: 'static>(show: WeakEntity<Show>, view: &Entity<V>, window: &Window, cx: &mut App) {
+    let handle = window.window_handle();
+    cx.observe_release(view, move |_, cx| {
+        if let Err(error) = show.update(cx, |show, cx| show.window_gone(handle, cx)) {
+            log::info!("show: gone before its window: {error}");
+        }
     })
+    .detach();
 }
 
 impl Deck {
@@ -309,7 +342,6 @@ impl Deck {
     }
 
     fn open_show(&mut self, starting: Starting, cx: &mut Context<Self>) {
-        self.show_starting = false;
         let worker = self.core.worker.clone();
         let displays = super::screen::list(cx);
         let audience = (displays.iter())
@@ -354,37 +386,64 @@ impl Deck {
                 cx,
             )
         });
-        let mut windows = Vec::new();
         // The audience window opens last, so it is in front.
         let screens = presenter
             .map(|d| (d, true))
             .into_iter()
             .chain([(audience, false)]);
-        for (display, presenter) in screens {
-            match show_window(&show, display, presenter, cx) {
-                Ok(handle) => windows.push(handle),
-                Err(error) => {
-                    show.update(cx, |show, cx| {
-                        show.windows = windows;
-                        show.close(cx);
-                    });
-                    return self.engine_failed(&format!("the show window: {error}"), cx);
+        let openings: Vec<_> = screens
+            .map(|(display, presenter)| show_window(&show, display, presenter, cx))
+            .collect();
+        cx.spawn(async move |deck, cx| {
+            // Each window joined the show as it opened.
+            let (mut opened, mut failed) = (0, None);
+            for opening in openings {
+                match opening.await {
+                    Ok(_) => opened += 1,
+                    Err(error) => failed = Some(error),
                 }
             }
-        }
-        log::info!("show: {} windows open", windows.len());
-        show.update(cx, |show, _| {
-            show.presenter = windows.len() > 1;
-            show.windows = windows;
-        });
-        show.update(cx, |show, cx| {
-            show.follow_scores(scores, super::scoreboard::ask_table, cx)
-        });
-        if let Some(clocks) = clocks {
-            show.update(cx, |show, cx| show.time_slides(timers, clocks, cx));
-        }
-        self.show = Some(show);
-        cx.notify();
+            // Read now: the show or deck may have gone meanwhile.
+            let playing = show.clone();
+            let shown = deck.update(cx, |deck, cx| {
+                deck.show_starting = false;
+                if show.read(cx).ended() {
+                    return log::info!("show: ended while its windows opened");
+                }
+                if let Some(error) = failed {
+                    show.update(cx, |show, cx| show.close(cx));
+                    return match error {
+                        Unopened::Closed => log::info!("show: a window closed as it opened"),
+                        Unopened::Failed(error) => {
+                            deck.engine_failed(&format!("the show window: {error}"), cx)
+                        }
+                    };
+                }
+                // A window may have closed since it opened.
+                let open = (show.read(cx).windows.iter())
+                    .filter(|window| cx.windows().contains(window))
+                    .count();
+                if open < opened {
+                    show.update(cx, |show, cx| show.close(cx));
+                    return log::info!("show: a window closed before the show began");
+                }
+                log::info!("show: {open} windows open");
+                show.update(cx, |show, _| show.presenter = open > 1);
+                show.update(cx, |show, cx| {
+                    show.follow_scores(scores, super::scoreboard::ask_table, cx)
+                });
+                if let Some(clocks) = clocks {
+                    show.update(cx, |show, cx| show.time_slides(timers, clocks, cx));
+                }
+                deck.show = Some(show);
+                cx.notify();
+            });
+            if let Err(error) = shown {
+                log::warn!("show: the deck closed while its show opened: {error}");
+                cx.update(|cx| playing.update(cx, |show, cx| show.close(cx)));
+            }
+        })
+        .detach();
     }
 
     /// Show `id` closed its windows.

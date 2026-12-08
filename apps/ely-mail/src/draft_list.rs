@@ -162,13 +162,8 @@ impl Mail {
         if let Some(compose) = holder(id, cx) {
             log::info!("mail: draft {} goes with its window", id.0);
             // The window drops it through Mail, busy here.
-            cx.defer(move |cx| {
-                compose
-                    .update(cx, |compose, window, cx| {
-                        compose.confirm_discard(window, cx)
-                    })
-                    .ok();
-            });
+            let mail = cx.weak_entity();
+            cx.defer(move |cx| crate::drafts::discard(&mail, id, Some(compose), cx));
             return;
         }
         if self.reopening.contains(&id) {

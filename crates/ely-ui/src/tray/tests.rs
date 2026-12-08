@@ -25,6 +25,7 @@ fn root(window: &mut Window, cx: &mut gpui::App) -> gpui::Entity<crate::Root> {
 }
 
 fn installed(cx: &mut TestAppContext) {
+    ely_platform::test_root();
     cx.update(|cx| {
         ely_gpui_component::init_for_tests(cx);
         crate::settings::install_defaults(cx);
@@ -33,19 +34,18 @@ fn installed(cx: &mut TestAppContext) {
     });
 }
 
-fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
-    let window = cx
-        .update(|cx| {
-            crate::run::main_window(
-                APP,
-                crate::run::Smoke::Off,
-                |_, window, cx| root(window, cx),
-                cx,
-            )
-        })
-        .expect("a window");
-    cx.update(|cx| super::set_main(APP, window, cx));
-    window
+async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
+    cx.update(|cx| {
+        crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| root(window, cx),
+            |_, _| {},
+            cx,
+        )
+    })
+    .await
+    .expect("a window")
 }
 
 fn close(window: AnyWindowHandle, cx: &mut TestAppContext) {
@@ -73,9 +73,9 @@ fn keep(reopened: Rc<Cell<usize>>, cx: &mut TestAppContext) -> anyhow::Result<()
 
 /// Without a tray, gpui quits when the last window goes.
 #[gpui::test]
-fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
+async fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
     installed(cx);
-    let first = open(cx);
+    let first = open(cx).await;
     assert!(
         cx.update(|cx| super::closed(first.window_id(), cx)),
         "with no tray, closing quits"
@@ -90,12 +90,12 @@ fn an_unkept_app_quits_with_its_window(cx: &mut TestAppContext) {
 // AppKit's status item needs the main thread.
 #[cfg(not(target_os = "macos"))]
 #[gpui::test]
-fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
+async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
     installed(cx);
     let Some(_host) = host::serve() else {
         return eprintln!("SKIP: no tray host");
     };
-    let first = open(cx);
+    let first = open(cx).await;
     let reopened = Rc::new(Cell::new(0));
     keep(reopened.clone(), cx).expect("the tray shows");
     close(first, cx);
@@ -105,28 +105,52 @@ fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) {
         "the tray keeps the app"
     );
     assert!(cx.update(|cx| cx.windows().is_empty()));
-    // The tray's first item.
-    cx.update(|cx| super::picked(0, cx));
+    // The tray's first item, twice in one turn.
+    cx.update(|cx| {
+        super::picked(0, cx);
+        super::picked(0, cx);
+    });
+    cx.run_until_parked();
     let again = cx.update(|cx| cx.windows());
-    assert_eq!((again.len(), reopened.get()), (1, 1));
+    assert_eq!((again.len(), reopened.get()), (1, 1), "one window opens");
     assert_ne!(again[0].window_id(), first.window_id());
     cx.update(|cx| super::picked(0, cx));
+    cx.run_until_parked();
     assert_eq!(
         (cx.update(|cx| cx.windows().len()), reopened.get()),
         (1, 1),
         "an open window is only raised"
+    );
+    // A pick while the first window opens waits for it.
+    cx.update(|cx| super::closed(again[0].window_id(), cx));
+    close(again[0], cx);
+    cx.update(|cx| {
+        drop(crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| root(window, cx),
+            |_, _| {},
+            cx,
+        ));
+        super::picked(0, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        (cx.update(|cx| cx.windows().len()), reopened.get()),
+        (1, 1),
+        "the opening window is the one shown"
     );
 }
 
 /// No tray host: the app closes as any other.
 #[cfg(target_os = "linux")]
 #[gpui::test]
-fn without_a_tray_host_closing_quits(cx: &mut TestAppContext) {
+async fn without_a_tray_host_closing_quits(cx: &mut TestAppContext) {
     installed(cx);
     let Some(_bus) = host::bus() else {
         return eprintln!("SKIP: no dbus-daemon");
     };
-    let first = open(cx);
+    let first = open(cx).await;
     let refused = keep(Rc::new(Cell::new(0)), cx).expect_err("no host, no tray");
     assert!(
         format!("{refused:#}").contains("no tray host"),
@@ -150,4 +174,34 @@ mod host {
         let tray = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
         (!tray.is_null()).then_some(())
     }
+}
+
+/// Steps until a window is made, before its opener resumes.
+fn until_made(cx: &mut TestAppContext, before: usize) -> AnyWindowHandle {
+    while cx.update(|cx| cx.windows().len()) == before {
+        assert!(cx.executor().tick(), "no window was made");
+    }
+    *cx.update(|cx| cx.windows()).last().expect("a window")
+}
+
+#[gpui::test]
+async fn a_main_window_closed_as_it_opens_is_never_taken(cx: &mut TestAppContext) {
+    installed(cx);
+    cx.update(crate::draining::quit_with_last_window);
+    let opening = cx.update(|cx| {
+        crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| root(window, cx),
+            |_, _| {},
+            cx,
+        )
+    });
+    let made = until_made(cx, 0);
+    close(made, cx);
+    assert!(opening.await.is_err(), "a closed window is no main window");
+    assert_eq!(cx.update(|cx| super::main(cx)), None, "none is kept");
+    let shown = cx.update(super::show_main).await;
+    assert_eq!(shown, None, "a hand-over finds no window");
+    assert_eq!(cx.quit_requests(), 1, "the app quits");
 }

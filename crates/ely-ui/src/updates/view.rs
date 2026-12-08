@@ -11,7 +11,8 @@ use gpui::{
     WindowHandle, div,
 };
 
-use super::{Phase, Release, Updates};
+use super::{Dialog, Phase, Updates};
+use crate::opener::Unopened;
 
 impl Render for Updates {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -39,12 +40,15 @@ impl Render for Updates {
 /// The offer, its download and restart, in a dialog.
 pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
     // One dialog: a second click brings it forward.
-    if let Some(shown) = this.read(cx).dialog.as_ref().map(|(shown, _)| *shown)
+    if let Some(shown) = this.read(cx).dialog.as_ref().map(|dialog| dialog.shown)
         && shown
             .update(cx, |_, window, _| window.activate_window())
             .is_ok()
     {
         return log::info!("updates: the open dialog comes forward");
+    }
+    if let Some(joined) = crate::opener::join(KEY, cx) {
+        return joined.detach();
     }
     let updates = this.read(cx);
     let Some((release, phase)) = updates.offer.clone() else {
@@ -52,10 +56,10 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
     };
     let (name, version) = (updates.app.name(), release.version.to_string());
     let state = state_of(&phase);
-    let later = this.clone();
+    let (later, put_off) = (this.clone(), release.clone());
     let mut dialog = UpdateDialog::new(name, env!("CARGO_PKG_VERSION"), version.clone(), state)
         .on_later(move |window, cx| {
-            later.update(cx, |updates, cx| updates.later(cx));
+            later.update(cx, |updates, cx| updates.later(&put_off, cx));
             window.remove_window();
         });
     // A package manager installs it; Ely names the command.
@@ -67,27 +71,46 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
         ];
         dialog = dialog.note(crate::i18n::text(cx, "updates.package", &args));
     } else {
+        // Its buttons act on the release it shows.
         let (download, restart) = (this.clone(), this.clone());
+        let (fetch, install) = (release.clone(), release.clone());
         dialog = dialog
             .on_download(move |window, cx| {
-                download.update(cx, |updates, cx| updates.download(cx));
+                download.update(cx, |updates, cx| updates.download(&fetch, cx));
                 window.remove_window();
             })
-            .on_restart(move |_, cx| restart.update(cx, |updates, cx| updates.restart(cx)));
+            .on_restart(move |_, cx| {
+                restart.update(cx, |updates, cx| updates.restart(&install, cx))
+            });
     }
     log::info!("updates: the dialog opens for {name} {version}");
-    let handle = match dialog.open(cx) {
-        Ok(handle) => handle,
-        Err(error) => {
-            log::error!("updates: the dialog did not open: {error}");
-            return this.update(cx, |_, cx| {
-                cx.emit(super::UpdateNews::Failed(error.to_string()))
-            });
-        }
+    let this = this.clone();
+    let done = move |opened: Result<WindowHandle<Hosted<UpdateDialog>>, Unopened>, cx: &mut App| {
+        let handle = match opened {
+            Ok(handle) => handle,
+            Err(Unopened::Closed) => return,
+            Err(Unopened::Failed(error)) => {
+                return this.update(cx, |_, cx| {
+                    cx.emit(super::UpdateNews::Failed(error.to_string()))
+                });
+            }
+        };
+        let following = cx.observe(&this, move |this, cx| follow(&this, handle, cx));
+        this.update(cx, |updates, _| {
+            updates.dialog = Some(Dialog {
+                shown: handle,
+                release,
+                _follow: following,
+            })
+        });
+        // The offer may have moved while it opened.
+        follow(&this, handle, cx);
     };
-    let follow = cx.observe(this, move |this, cx| follow(&this, handle, &release, cx));
-    this.update(cx, |updates, _| updates.dialog = Some((handle, follow)));
+    crate::opener::open(Some(KEY), |cx| dialog.open(cx), done, cx).detach();
 }
+
+/// The update dialog's opening key.
+const KEY: &str = "update";
 
 fn state_of(phase: &Phase) -> UpdateState {
     match phase {
@@ -98,17 +121,15 @@ fn state_of(phase: &Phase) -> UpdateState {
 }
 
 /// The dialog shows the offer now, or closes with it.
-fn follow(
-    this: &Entity<Updates>,
-    handle: WindowHandle<Hosted<UpdateDialog>>,
-    shown: &Release,
-    cx: &mut App,
-) {
+fn follow(this: &Entity<Updates>, handle: WindowHandle<Hosted<UpdateDialog>>, cx: &mut App) {
     let updates = this.read(cx);
+    let shown = (updates.dialog.as_ref())
+        .filter(|dialog| dialog.shown == handle)
+        .map(|dialog| &dialog.release);
     let state = updates
         .offer
         .as_ref()
-        .filter(|(release, _)| !updates.dismissed && release == shown)
+        .filter(|(release, _)| !updates.dismissed && Some(release) == shown)
         .map(|(_, phase)| state_of(phase));
     let followed = handle.update(cx, |hosted, window, cx| match state {
         Some(state) => {
@@ -126,7 +147,7 @@ fn follow(
                 if updates
                     .dialog
                     .as_ref()
-                    .is_some_and(|(shown, _)| *shown == handle)
+                    .is_some_and(|dialog| dialog.shown == handle)
                 {
                     updates.dialog = None;
                 }
@@ -158,8 +179,11 @@ pub(crate) fn offer_for_tests(cx: &mut gpui::App) {
 }
 
 /// Puts the test offer off, as "Later" does.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 pub(crate) fn withdraw_for_tests(cx: &mut gpui::App) {
     let updates = super::updater(cx).expect("an offer to withdraw");
-    updates.update(cx, |updates, cx| updates.later(cx));
+    updates.update(cx, |updates, cx| {
+        let shown = updates.offer.clone().expect("an offer").0;
+        updates.later(&shown, cx)
+    });
 }

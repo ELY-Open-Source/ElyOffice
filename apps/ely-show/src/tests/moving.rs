@@ -25,14 +25,17 @@ fn first(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Deck>, AnyWindow
     });
     let held = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&held);
-    let window = cx
-        .update(|cx| {
-            cx.open_window(Default::default(), move |window, cx| {
-                let deck = crate::window::deck(move |cx| Core::new(worker, stop, work, cx), cx);
-                kept.replace(Some(deck.clone()));
-                crate::window::root(&deck, window, cx)
-            })
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            let deck = crate::window::deck(move |cx| Core::new(worker, stop, work, cx), cx);
+            kept.replace(Some(deck.clone()));
+            crate::window::root(&deck, window, cx)
         })
+    });
+    let window = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
         .expect("a window");
     let window: AnyWindowHandle = window.into();
     cx.update(|cx| ely_ui::tray::testing::opened(ely_platform::AppId::Show, window, cx));

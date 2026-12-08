@@ -9,6 +9,7 @@ use gpui::{
     Styled, Window, div, px, size,
 };
 
+use crate::opener::Unopened;
 use crate::{i18n::text, shell::Shell};
 
 /// Runs the choice in `host`'s binary, then exits.
@@ -40,21 +41,35 @@ pub(crate) fn run(host: AppId) {
             crate::settings::install(host, cx);
             crate::theme::install(cx);
             crate::i18n::install(cx);
-            let mut options = crate::run::window_options(host, size(px(320.0), px(420.0)), cx);
-            if let Some(bar) = options.titlebar.as_mut() {
-                bar.title = Some("Ely Office".into());
-            }
-            options.app_id = Some("ely-office".into());
-            let opened = cx.open_window(options, move |window, cx| {
-                crate::theme::follow_system(window);
-                cx.new(|cx| Pick::new(image, args, window, cx))
-            });
-            if let Err(error) = opened {
-                startup::fail(host, &format!("the window did not open: {error:#}"));
-            }
-            cx.on_window_closed(|cx, _| cx.quit()).detach();
+            show(host, image, args, cx);
             cx.activate(true);
         });
+}
+
+/// The picker's one window; closing it quits.
+fn show(host: AppId, image: PathBuf, args: Vec<OsString>, cx: &mut gpui::App) {
+    let mut options = crate::run::window_options(host, size(px(320.0), px(420.0)), cx);
+    if let Some(bar) = options.titlebar.as_mut() {
+        bar.title = Some("Ely Office".into());
+    }
+    options.app_id = Some("ely-office".into());
+    // Its one window closing quits, even as it opens.
+    cx.set_quit_mode(gpui::QuitMode::Explicit);
+    cx.on_window_closed(|cx, _| crate::draining::quit_now(cx))
+        .detach();
+    let start = move |cx: &mut gpui::App| {
+        cx.open_window(options, move |window, cx| {
+            crate::theme::follow_system(window);
+            cx.new(|cx| Pick::new(image, args, window, cx))
+        })
+    };
+    let done = move |opened: Result<gpui::WindowHandle<Pick>, Unopened>, _: &mut gpui::App| {
+        // A close already quit through the listener.
+        if let Err(Unopened::Failed(error)) = opened {
+            startup::fail(host, &format!("the window did not open: {error}"));
+        }
+    };
+    crate::opener::open(None, start, done, cx).detach();
 }
 
 struct Pick {
@@ -91,7 +106,7 @@ impl Pick {
         match command.spawn() {
             Ok(child) => {
                 log::info!("pick: started {} as {}", app.name(), child.id());
-                cx.quit();
+                crate::draining::quit_now(cx);
             }
             Err(error) => {
                 log::error!("pick: {} did not start: {error}", app.name());
@@ -139,5 +154,31 @@ impl Render for Pick {
                 .children(apps)
                 .children(failed),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn closing_the_picker_as_it_opens_quits_once(cx: &mut TestAppContext) {
+        ely_platform::test_root();
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            crate::settings::install_defaults(cx);
+            crate::theme::install(cx);
+            crate::i18n::install_as("en-US", cx);
+        });
+        let image = std::path::PathBuf::from("Ely.AppImage");
+        cx.update(|cx| super::show(super::AppId::Doc, image, Vec::new(), cx));
+        while cx.update(|cx| cx.windows().is_empty()) {
+            assert!(cx.executor().tick(), "no window was made");
+        }
+        let made = cx.update(|cx| cx.windows())[0];
+        made.update(cx, |_, window, _| window.remove_window())
+            .expect("made");
+        cx.run_until_parked();
+        assert_eq!(cx.quit_requests(), 1, "one branch quits");
     }
 }

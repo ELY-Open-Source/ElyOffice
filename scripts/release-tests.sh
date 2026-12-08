@@ -20,7 +20,7 @@ case $(uname -s) in
 esac
 export ELY_LOK_WORKER=$bins/ely-lok-worker$exe ELY_PDF_WORKER=$bins/ely-pdf-worker$exe
 cargo test --workspace
-# vendor's crates, this host's gpui among them.
+# vendor's crates run their own tests.
 case $(uname -s) in
   Linux) dbus-run-session -- tests/scripts/vendor-tests.sh ;;
   *) tests/scripts/vendor-tests.sh ;;

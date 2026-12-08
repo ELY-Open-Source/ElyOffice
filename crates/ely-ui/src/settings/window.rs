@@ -26,18 +26,18 @@ use std::sync::{
 };
 
 use super::{current, set};
+use crate::opener::Unopened;
 use crate::{i18n::text, shell::Shell, updates::Checked};
 
-/// The open settings window, one per app.
+/// The settings window, one per app.
 #[derive(Clone, Copy)]
-struct Opened(Option<WindowHandle<SettingsView>>);
+struct Opened(WindowHandle<SettingsView>);
 
 impl Global for Opened {}
 
 /// Opens the settings window, or brings it forward.
 pub fn open(app: AppId, cx: &mut gpui::App) {
-    let shown = cx.try_global::<Opened>().and_then(|opened| opened.0);
-    if let Some(handle) = shown
+    if let Some(Opened(handle)) = cx.try_global::<Opened>().copied()
         && handle
             .update(cx, |_, window, _| window.activate_window())
             .is_ok()
@@ -49,12 +49,18 @@ pub fn open(app: AppId, cx: &mut gpui::App) {
     if let Some(bar) = options.titlebar.as_mut() {
         bar.title = Some(text(cx, "settings.title", &[]));
     }
-    match cx.open_window(options, |window, cx| {
-        cx.new(|cx| SettingsView::new(app, window, cx))
-    }) {
-        Ok(handle) => cx.set_global(Opened(Some(handle))),
-        Err(error) => log::error!("settings: the window did not open: {error:#}"),
-    }
+    let start = move |cx: &mut gpui::App| {
+        cx.open_window(options, move |window, cx| {
+            cx.new(|cx| SettingsView::new(app, window, cx))
+        })
+    };
+    // A second ask while it opens joins it.
+    let done = |opened: Result<WindowHandle<SettingsView>, Unopened>, cx: &mut gpui::App| {
+        if let Ok(handle) = opened {
+            cx.set_global(Opened(handle));
+        }
+    };
+    crate::opener::open(Some("settings"), start, done, cx).detach();
 }
 
 pub struct SettingsView {

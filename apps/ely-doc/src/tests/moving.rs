@@ -25,14 +25,17 @@ fn first(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Docs>, AnyWindow
     });
     let held = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&held);
-    let window = cx
-        .update(|cx| {
-            cx.open_window(Default::default(), move |window, cx| {
-                let docs = crate::window::docs(move |cx| Core::new(worker, stop, work, cx), cx);
-                kept.replace(Some(docs.clone()));
-                crate::window::root(&docs, window, cx)
-            })
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            let docs = crate::window::docs(move |cx| Core::new(worker, stop, work, cx), cx);
+            kept.replace(Some(docs.clone()));
+            crate::window::root(&docs, window, cx)
         })
+    });
+    let window = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
         .expect("a window");
     let window: AnyWindowHandle = window.into();
     cx.update(|cx| ely_ui::tray::testing::opened(ely_platform::AppId::Doc, window, cx));
@@ -203,4 +206,31 @@ fn a_word_count_in_flight_follows_its_tab() {
             .tab(id)
             .is_some_and(|tab| !tab.extra.counting && tab.extra.counts.is_some())
     });
+}
+
+#[test]
+fn a_moving_tab_stays_home_until_its_window_opens() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, home)) = first(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    let id = opened(&mut cx, &docs, home);
+    type_into(&mut cx, &docs, "Unsaved words");
+    let windows = cx.update(|app| app.windows().len());
+    cx.update(|app| ely_office::moving::to_new_window(docs.clone(), id, app));
+    assert!(
+        cx.update(|app| docs.read(app).tab(id).is_some()),
+        "the tab is home while its window opens"
+    );
+    // Closing home now asks about the unsaved tab.
+    let closes = home
+        .update(&mut cx, |_, window, app| {
+            docs.update(app, |docs, cx| docs.should_close(window, cx))
+        })
+        .expect("home is open");
+    assert!(!closes, "the unsaved tab holds its window");
+    // The question keeps the tab; the new window goes.
+    wait(&mut cx, |app| app.windows().len() == windows);
+    assert!(cx.update(|app| docs.read(app).tab(id).is_some()));
 }

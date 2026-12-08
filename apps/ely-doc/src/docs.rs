@@ -107,6 +107,7 @@ impl Host for Docs {
         tab: &ely_office::Tab<Extra, ely_office::Lok>,
         cx: &mut Context<Self>,
     ) {
+        self.forget_colours(tab.id, cx);
         if matches!(self.dialog, Some(Dialog::Output { tab: of, .. }) if of == tab.id) {
             self.dialog = None;
             cx.notify();
@@ -128,6 +129,7 @@ impl Host for Docs {
 
     fn tab_opened(&mut self, id: u64, cx: &mut Context<Self>) {
         self.follow_deletions(id, cx);
+        self.follow_colours(id, cx);
         self.tint_tab(id, cx);
     }
 
@@ -210,12 +212,11 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     ely_ui::on_ask(cx, |ask, cx| {
         ely_office::remote::route(ask, cx, Docs::answer_request)
     });
-    // Files go to their window, else the one in front.
+    // Files go to their window; with none, the front one.
     ely_ui::on_open(cx, |path, window, cx| {
-        match crate::window::front(window, cx) {
-            Some(front) => front.update(cx, |docs, cx| docs.open_file(path, cx)),
-            None => log::error!("doc: a file came with no window open"),
-        }
+        let front = crate::window::front(window, cx).ok_or("no window takes the file")?;
+        front.update(cx, |docs, cx| docs.open_file(path, cx));
+        Ok(())
     });
     root
 }

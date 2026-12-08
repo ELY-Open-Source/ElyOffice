@@ -51,11 +51,15 @@ fn both_windows_take_keys_and_a_second_start_waits() {
         "one start, one window"
     );
     // A presenter window beside the audience, as on two screens.
-    let presenter = cx.update(|app| {
+    let opening = cx.update(|app| {
         let display = app.primary_display().expect("a screen");
-        show_window(&show, &display, true, app).expect("opens")
+        show_window(&show, &display, true, app)
     });
-    cx.update(|app| show.update(app, |show, _| show.windows.push(presenter)));
+    let presenter = cx.foreground_executor().block_test(opening).expect("opens");
+    assert!(
+        cx.update(|app| show.read(app).windows.contains(&presenter)),
+        "it joined the show as it opened"
+    );
     cx.simulate_keystrokes(presenter, "right");
     assert_eq!(place(&mut cx, &show), Place::Slide { part: 1, clicks: 0 });
     typed(&mut cx, &show, "right");
@@ -251,5 +255,67 @@ fn media_that_cannot_play_says_why_and_the_show_goes_on() {
     assert!(
         cx.update(|app| deck.read(app).show.is_some()),
         "the show goes on"
+    );
+}
+
+#[test]
+fn a_window_opening_as_its_show_ends_closes() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    three_slides(&mut cx, &deck);
+    let before = cx.update(|app| app.windows().len());
+    let show = started(&mut cx, &deck, false);
+    // The show ends while its presenter window opens.
+    let opening = cx.update(|app| {
+        let display = app.primary_display().expect("a screen");
+        let opening = show_window(&show, &display, true, app);
+        show.update(app, |show, cx| show.close(cx));
+        opening
+    });
+    cx.foreground_executor().block_test(opening).expect("opens");
+    settle(&cx, |app| app.windows().len() == before);
+    assert!(cx.update(|app| deck.read(app).show.is_none()));
+}
+
+/// A window that joined its show, if any yet.
+fn joined(app: &gpui::App) -> Option<gpui::AnyWindowHandle> {
+    app.windows().into_iter().find(|window| {
+        let audience = window.downcast::<crate::slideshow::audience::Audience>();
+        let show = audience.and_then(|audience| Some(audience.read(app).ok()?.show.clone()));
+        show.is_some_and(|show| show.read(app).windows.contains(window))
+    })
+}
+
+#[test]
+fn a_show_window_closed_before_the_count_ends_the_show() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    three_slides(&mut cx, &deck);
+    let before = cx.update(|app| app.windows().len());
+    update(&mut cx, &deck, |deck, cx| deck.start_show(false, cx));
+    // Stop once the window joined, before the count.
+    settle(&cx, |app| joined(app).is_some());
+    assert!(
+        cx.update(|app| deck.read(app).show.is_none()),
+        "not counted yet"
+    );
+    let window = cx.update(|app| joined(app)).expect("joined");
+    window
+        .update(&mut cx, |_, window, _| window.remove_window())
+        .expect("open");
+    settle(&cx, |app| !deck.read(app).show_starting);
+    cx.run_until_parked();
+    assert_eq!(cx.update(|app| app.windows().len()), before);
+    assert!(
+        cx.update(|app| deck.read(app).show.is_none()),
+        "no show without its window"
     );
 }

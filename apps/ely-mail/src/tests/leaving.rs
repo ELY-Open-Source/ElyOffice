@@ -314,3 +314,26 @@ fn a_success_keeps_the_window_when_the_sender_or_format_changed() {
         store.lock().unwrap().unshelve(draft.id).unwrap();
     }
 }
+
+#[test]
+fn quit_goes_at_once_while_a_setting_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    seeded(dir.path(), format!("{NOTE}\r\nx").as_bytes(), &[]);
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    let (go, wait) = tokio::sync::oneshot::channel::<()>();
+    cx.update(|window, app| {
+        ely_ui::commands::bind_quit(app);
+        guard_leaving(mail.downgrade(), window, app);
+        let write = ely_ui::draining::write(app.background_executor().spawn(async move {
+            wait.await.ok();
+        }));
+        ely_ui::draining::hold(move || Some(write.clone()), app);
+    });
+    cx.update(|window, app| window.dispatch_action(Box::new(ely_ui::commands::Quit), app));
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 1, "checked, so it goes now");
+    go.send(()).unwrap();
+    cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 1, "and only once");
+}

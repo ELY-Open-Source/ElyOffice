@@ -44,7 +44,7 @@ ignore = true
 multiple-versions = "deny"
 # Groups at R14.35, all two upstream majors; none may join.
 # ely-files 0.1.1 is the component library's own crate.
-# fontdb and harfrust: gpui 0.3.15 pairs them itself (cosmic-text, usvg).
+# fontdb and harfrust: gpui 0.3.16 pairs them itself (cosmic-text, usvg).
 skip = [
     "aes",
     "base64",
@@ -123,4 +123,4 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-allow-git = ["https://github.com/ELY-Open-Source/Ely-GPUI-Components"]
+allow-git = ["https://github.com/ELY-Open-Source/Ely-GPUI-Components", "https://github.com/ELY-Open-Source/ely-gpui-pre"]

@@ -14,8 +14,8 @@ mkdir -p "$work/scripts" "$work/docs" "$work/packaging" "$work/patches"
 cp "$root/Cargo.toml" "$work/"
 cp "$root/docs/compatibility.md" "$work/docs/"
 cp "$root/packaging/apps.tsv" "$work/packaging/"
-cp "$root"/scripts/{compatibility.py,fetch-references.sh,fetch-git-lfs.sh,vendor-gpui.sh} "$work/scripts/"
-for folder in libreoffice mupdf gpui; do
+cp "$root"/scripts/{compatibility.py,fetch-references.sh,fetch-git-lfs.sh} "$work/scripts/"
+for folder in libreoffice mupdf; do
   mkdir "$work/patches/$folder"
   for patch in "$root/patches/$folder"/*.patch; do : >"$work/patches/$folder/${patch##*/}"; done
 done

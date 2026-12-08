@@ -311,7 +311,8 @@ pub(crate) fn open_in(
     });
     let opening = desk.clone();
     ely_ui::on_open(cx, move |path, _, cx| {
-        opening.update(cx, |desk, cx| desk.open_path(path, cx))
+        opening.update(cx, |desk, cx| desk.open_path(path, cx));
+        Ok(())
     });
     let closing = desk.clone();
     ely_gpui_component::shell::guard_close(window, cx, move |window, cx| {

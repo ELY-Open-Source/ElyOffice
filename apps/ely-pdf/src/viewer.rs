@@ -164,15 +164,12 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     for path in ely_ui::launch_files(cx) {
         viewer.update(cx, |viewer, cx| viewer.open_file(path, cx));
     }
-    // Files go to their window, else the one in front.
+    // Files go to their window; with none, the front one.
     ely_ui::on_open(cx, |path, window, cx| {
-        match ely_office::shared::Handle::<Viewer>::joined(cx)
-            .ok()
-            .and_then(|shared| shared.front(window, cx))
-        {
-            Some(front) => front.update(cx, |viewer, cx| viewer.open_file(path, cx)),
-            None => log::error!("pdf: a file came with no window open"),
-        }
+        let shared = ely_office::shared::Handle::<Viewer>::joined(cx).map_err(|e| e.to_string())?;
+        let front = shared.front(window, cx).ok_or("no window takes the file")?;
+        front.update(cx, |viewer, cx| viewer.open_file(path, cx));
+        Ok(())
     });
     root
 }

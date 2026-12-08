@@ -24,15 +24,17 @@ fn first(cx: &mut TestAppContext, dir: &Path) -> Option<(Entity<Book>, AnyWindow
     });
     let held = Rc::new(RefCell::new(None));
     let kept = Rc::clone(&held);
-    let window = cx
-        .update(|cx| {
-            cx.open_window(Default::default(), move |window, cx| {
-                let book =
-                    crate::window::book(move |cx| Core::new(worker, stop, work, cx), window, cx);
-                kept.replace(Some(book.clone()));
-                crate::window::root(&book, window, cx)
-            })
+    let opening = cx.update(|cx| {
+        cx.open_window(Default::default(), move |window, cx| {
+            let book = crate::window::book(move |cx| Core::new(worker, stop, work, cx), window, cx);
+            kept.replace(Some(book.clone()));
+            crate::window::root(&book, window, cx)
         })
+    });
+    let window = cx
+        .foreground_executor()
+        .clone()
+        .block_test(opening)
         .expect("a window");
     let window: AnyWindowHandle = window.into();
     cx.update(|cx| ely_ui::tray::testing::opened(ely_platform::AppId::Table, window, cx));

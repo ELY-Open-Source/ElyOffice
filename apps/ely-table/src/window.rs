@@ -58,7 +58,7 @@ pub fn more(cx: &mut App, fresh: bool) -> std::io::Result<ely_ui::windows::Build
     }))
 }
 
-/// The book in `window`, else in the front window.
+/// The book in `window`; with none, the front one.
 pub(crate) fn front(window: Option<gpui::AnyWindowHandle>, cx: &App) -> Option<Entity<Book>> {
     ely_office::shared::Handle::<Book>::joined(cx)
         .ok()?
