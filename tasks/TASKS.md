@@ -2585,7 +2585,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 回报 5ec38386：一因两症——冷启动的提前加载以普通加载开 csv，内核弹出无人能关的文本导入对话框，持着 worker 锁永不返回，其后该实例里的每次打开都排在后面；修在 ElyTable（文本文件不提前加载，走导入对话框）。第 1 轮 FAIL：阻断 1（回归失败时清理要等同一把锁，耗时 800 秒）、待修 1（回归没经过生产启动入口），发回。登记：裸启动后点历史的独立卡死未复现，已让 dev 按用户的最近文件类型再试
   - dev-2 交 a097b65e（失败在 60 秒期限处结束；回归经生产启动入口 `LAUNCH`），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 头的 `pr` 与 CodeQL 皆 success。登记：裸启动后点历史的独立卡死按用户最近文件的类型（本地 xlsx、含空格路径的 csv）与缺失、UNC 路径各试过，未复现；开 UNC 条目会多记一条 `\\?\UNC\` 形式的历史
   - 关闭留言已发（评论 7474301660，带 `<!-- ely:R28.26:done -->`），#207 已关闭
-- [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
+- [ ] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
   - 2026-12-07 送审：reviewer
@@ -2610,6 +2610,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 交 085a2457（自己有界地沿 Parent 找资源并交估算复用；每次读取前先查预算，附全部解析调用的清单；两条新测试改前败；本机 verify 3255 过 0 败，Mac 两个套件皆过）。第 6 轮已送审。本机首次 verify 偶发败一条 ely-doc `tests::markdown::a_document_exports_as_markdown`（the state never settled），单跑 5 次皆过，再见即立条
   - 第 6 轮 FAIL（085a2457）：阻断 1（一次检查之后解析间接字典，若它在对象流里，MuPDF 会把整个流解析出来，且发生在分配限额启用之前）；第 5 轮两条已解决。lead 判根因：预扫按次数计，而一次解析的代价不是常数，再按次数补还会漏。定改法：把预扫与估算放进录制用的分配限额里，超限即直接绘制（先核对半途拒绝时 xref 是否一致；不安全则改为未载入的对象流内对象一律直接绘制），并报样本里录制页数的前后对照以免缓存形同虚设。续第 7 轮
   - dev-5 交 f1e9db6f（预扫与估算放进本页的分配预算，超额即直接绘制；对象流回归测试改前败；133 个样本的录制页数改前改后相同；Mac 两个套件皆过；本机只败 ely-lok 的 held 一条，因共享引擎带着未合入的 0235，与本条无关）。第 7 轮已送审
+  - 第 7 轮 FAIL（f1e9db6f）：阻断 2（限额拒绝 zlib 的分配时 MuPDF 抛的不是 SYSTEM，会把有效的对象流标成已释放，之后直接绘制也读不到资源；预扫中途触发的 xref 修复被限额截断，文档状态不还原），待修 1（一次解析内的词法读取量不受限）；第 6 轮的堆增长已解决
+  - lead 判根因（七轮同一类）：凡在 MuPDF 解析途中以“拒绝分配”来限量，都可能把文档留在坏状态；预扫只是为绕开其中一例（Type 3 字形）而加，又把同样的风险搬到了录制之前。下一轮改方向，不再补预扫：录制时不拒绝分配，改由包在列表设备外的计量设备按已录的量在超限时置 cookie 的 abort（MuPDF 自己的干净中止），中止即丢弃列表、该页直接绘制；预扫、Type 3 特判与分配限额一并删去（Type 3 的字形列表无论录不录都由字体缓存，不算录制的账）。先由 dev 核实这条路在 MuPDF 1.28.5 上成立再做
+  - 2026-12-08 暂停：本条不挡 0.1.21，而 #212（R28.50）是发布前置且三条线已满，dev-5 转做 R28.50。现状存于分支 `wip/R28.27`（f1e9db6f），有空闲 dev 时照上一行的方向续做
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2724,9 +2727,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.49 组件库 main（7bb9d71d，2026-12-08）对 pin c406cdef 有代码改动（forms 的焦点、shell 的 frame 与 columns、primitives 的 scoped）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
   - 完成标准：`Cargo.toml` 的 rev 为所跟的头；三机 verify 退出码 0；AGENTS.md“组件映射”的 pin 同步，`tests/scripts/agents_md.py` 过
   - 依赖：组件库该提交的 CI 为 success。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
-- [ ] R28.50 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口、已有高亮能否改色）并给方案；lead 的取向（不问用户，取推荐项）：工具栏高亮按钮旁用 `forms::ColorPalette` 给一组固定色，所选色记为该应用的设置并用于新建的高亮；已有高亮经右键菜单改色；文案由 writer 按 key 写八种语言
+- [>] R28.50 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口、已有高亮能否改色）并给方案；lead 的取向（不问用户，取推荐项）：工具栏高亮按钮旁用 `forms::ColorPalette` 给一组固定色，所选色记为该应用的设置并用于新建的高亮；已有高亮经右键菜单改色；文案由 writer 按 key 写八种语言
   - 完成标准：新测试断言所选颜色写进新建高亮的注释、重开后读回、已有高亮改色后保存再读回；verify 退出码 0；#212 留言并关闭
   - 依赖：无。文件：`apps/ely-pdf`、`crates/ely-pdf-engine`、`crates/ely-pdf-worker`
+  - 2026-12-08 派发：dev-5（先调查与方案）
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
