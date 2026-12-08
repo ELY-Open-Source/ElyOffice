@@ -2672,6 +2672,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（fad74e89）：阻断 4（新标签排队的旧颜色可盖掉刚选的；移动修订的插入与删除仍同为绿色；颜色测试对调插入与删除也过；兼容清单没计入新补丁），待修 1（切换后立即退出时设置可能没落盘，待判是否旧缺陷）。0233 认可。发回 dev-1
   - dev-1 交付 09cc7efd（四条阻断各改并有改前败的测试；补丁 0232 重写，内核 b85da95d 共 226 个；verify 3206 过 0 败）。第 2 轮已送审。待修那条判为旧缺陷，另记 R28.45
   - 第 2 轮 FAIL（09cc7efd）：阻断 1（发起切换的标签先关掉时颜色命令找不到文档，其余标签停在旧颜色），待修 2（逆序测试没等两次应用结束；两处测试辅助的可见性多放了）；第 1 轮四条已解决。lead 读 diff 判根因：内核级的设置挂在发起它的那一个文档上送达。定改法：执行时才挑仍存活的文档，没有即不做（新标签打开时会同步），不写成失败重试。发回 dev-1，剩一轮
+  - dev-1 交 5aace933（执行时才挑仍开着的文档，没有即不做；先关发起标签的测试改前败改后过；两条待修已改；未动补丁；verify 3207 过 0 败）。第 3 轮已送审
 - [ ] R28.40 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定）。先照议题的办法复现（末行短、段内手动换行、修订标记与终稿两种视图，对照 Word 的结果），定根因后修；复现不了即留言问样本并标“等报告者”
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-doc`、`crates/ely-lok`、`patches/libreoffice`（若根因在内核）
@@ -2687,7 +2688,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.45 `ely_ui::settings::switches::set`（AUTOSAVE、NOTIFY、STRUCK、BY_KIND 共用）把写入交给独立任务，不参加退出时的等待，切换后立即退出可能没落盘（R28.39 第 1 轮审出，旧缺陷）。让开关的写入与其他设置一样进退出等待的队列
   - 完成标准：新测试在写入未完时退出、重启读回新值，改前败改后过；verify 退出码 0
   - 依赖：R28.38。文件：`crates/ely-ui/src/settings/switches.rs`
-- [ ] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
+- [ ] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。同日又见一次（`client::tests::motion::effects_add_change_move_and_go_as_single_steps`），四次 verify 里两次。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
   - 完成标准：复现测试改前败、改后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
