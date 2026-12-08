@@ -2380,6 +2380,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-07T21:17Z：无新议题、PR、回复；main 头 9baa0c99 的 `pr` 与 CodeQL 在跑，前一个 07284797 皆 success；crates.io 的 gpui-pre 0.3.16（R28.37 在做）；组件库 main 仍 a1de65bd，其 PR 29 头 4683da64 开着（R28.29）；ely-gpui-pre 0.3.16 头 95b1ddd3
 扫描 2026-12-08T01:17Z（T 改为此刻）：无新议题、PR、回复；main 头 41159c0a 的 `pr` success、CodeQL 在跑，前一个 e66dadf5 皆 success；crates.io 的 gpui-pre 0.3.16、组件库 main c406cdef、ely-gpui-pre 0.3.16 头 95b1ddd3，都由 R28.37 跟上（三机 verify 在跑）；组件库 c406cdef 的 CI 在跑。无可派发：R28.16 与进行中的 R28.34 同改 verify 脚本，等它
 扫描 2026-12-08T05:17Z：新议题 #209（修订标记按操作或按修订人着色，功能）、#210（两端对齐的中文短行被拉满，缺陷），立 R28.39、R28.40，三个 dev 都占着，未派；无新 PR、无回复；main 头 7d149730 的 `pr` 在跑，前一个 8558c06e 皆 success；ely-gpui-pre 0.3.16 头 95b1ddd3（与 R28.38 所用相同，无更新的版本分支，其 main ab76ff0f 的 Tests success）；crates.io 的 gpui-pre 0.3.16；组件库 main 1614d8ae（所钉 c406cdef 之后 9 个提交只动其 TASKS 与说明文件、无代码，不立条，随下次有代码的变动一起换；其 CI 在跑）；
+扫描 2026-12-08T17:17Z：新议题 #212（ElyPDF，高亮可选颜色；功能请求），立 R28.50；#210、#211、#195 报告者都未回；无新 PR；ely-gpui-pre 分支 0.3.16 头 95b1ddd3 与所钉 rev 相同，无更新的版本分支（main ab76ff0f）；crates.io 的 gpui-pre 仍 0.3.16；组件库 main 头 7bb9d71d，对 pin c406cdef 已有代码改动（forms 的焦点、shell 的 frame 与 columns、primitives 的 scoped），其 CI 排队中，立 R28.49 待其绿后跟；main 头 19f3f532 的 `pr` 在跑、`Push on main` success，最近跑完的 d8eae799（含 gpui 0.3.16 与 R28.45）两项皆 success。三条线满（R28.27、R28.44、R28.46），新条未派。
+
 扫描 2026-12-08T13:17Z：无新议题、新 PR 与新回复（#211、#195 只有本方 11:14Z 的询问；#210 报告者未回）；ely-gpui-pre 分支 0.3.16 头 95b1ddd3，与所钉 rev 相同，无更新的版本分支（main ab76ff0f），其 CI 无运行记录；crates.io 的 gpui-pre 仍 0.3.16；组件库 main 头 bf3e73cf，对 pin c406cdef 只多记录与配置文件（无代码改动），不跟，头提交的 CI 在跑；main 头 536acaae 的 `pr` 与 CodeQL 在跑，下次核对。在做：R28.39（第 3 轮前）、R28.44、R28.27。
 
 扫描 2026-12-08T09:17Z：新议题 #211（macOS、0.1.18，会话已异常后打开约 125 段无分页符的长 docx，分页停在第 2 页，日志只有 `lok: 2 pages`，重启即好；报告者指与 #195 相关），立 R28.44，三个 dev 都占着，未派；#210 只有本方 07:30Z 的询问，报告者未回；无新 PR；main 头 91ead1c9 的 `pr` 在跑，19203bcc 皆 success；ely-gpui-pre 0.3.16 头 95b1ddd3（无变化，无更新的版本分支，其 main ab76ff0f success）；crates.io 的 gpui-pre 0.3.16；组件库 main cff8adf2（所钉 c406cdef 之后仍只动任务记录、说明与 `.gitattributes`、`.worktreeinclude`，无代码，不立条；其 CI success）；
@@ -2716,6 +2718,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.48 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内核、以 share 0 加 FILE_FLAG_BACKUP_SEMANTICS 打开 program 目录后调 `build_id`）；另有未证实的一条：对 `version.ini` 加字节范围锁时 `build_id` 久无答复。查崩溃点，改成报错而不是崩
   - 完成标准：复现测试改前败（worker 崩）、改后得到错误；verify 退出码 0
   - 依赖：R28.46。文件：`crates/ely-lok`、`patches/libreoffice/`
+- [ ] R28.49 组件库 main（7bb9d71d，2026-12-08）对 pin c406cdef 有代码改动（forms 的焦点、shell 的 frame 与 columns、primitives 的 scoped）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
+  - 完成标准：`Cargo.toml` 的 rev 为所跟的头；三机 verify 退出码 0；AGENTS.md“组件映射”的 pin 同步，`tests/scripts/agents_md.py` 过
+  - 依赖：组件库该提交的 CI 为 success。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+- [ ] R28.50 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口、已有高亮能否改色）并给方案；lead 的取向（不问用户，取推荐项）：工具栏高亮按钮旁用 `forms::ColorPalette` 给一组固定色，所选色记为该应用的设置并用于新建的高亮；已有高亮经右键菜单改色；文案由 writer 按 key 写八种语言
+  - 完成标准：新测试断言所选颜色写进新建高亮的注释、重开后读回、已有高亮改色后保存再读回；verify 退出码 0；#212 留言并关闭
+  - 依赖：无。文件：`apps/ely-pdf`、`crates/ely-pdf-engine`、`crates/ely-pdf-worker`
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2757,7 +2765,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 加轮 PASS（1a956d24）。合入 main（6758cbe6；`docs/compatibility.md` 的生成行冲突，由脚本重写）；合入后 verify 退出码 0（3225 过 0 败 10 忽略；run 步 3433 ms）。已推。gpui rev 95b1ddd314480b73d5e002a3918aef30c941d9cd（ely-gpui-pre 分支 0.3.16），组件库 pin c406cdefe2ac2395bb72fa9d2b08c93f3711406f，已报用户
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
