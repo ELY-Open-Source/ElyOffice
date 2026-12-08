@@ -2662,7 +2662,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.29（同改组件库的 `Cargo.lock`）。文件：组件库仓库的 `Cargo.lock`
   - 组件库 main 的 9298093b 已升 heapless 0.9.4、cookie 0.18.3、serde_json 1.0.157、url 2.5.9、pin-project-lite 0.2.19（组件库自己的会话做的）；21f58596 的 CI 为 failure、c406cdef 的在跑，下次扫描核其 deny 是否 success，是则记 `[x]`
   - c406cdef 的 CI（运行 47953222806）里 deny 已 success（dev-3 报；其余任务当时仍在跑）。由组件库自己的会话修成，本方未动
-- [>] R28.39 议题 #209：ElyDoc 修订标记可选按操作着色（插入、删除各一色）或按修订人着色（同一人同色），仍以下划线与删除线区分操作；只改审阅时的显示，不动文档格式与修订记录
+- [x] R28.39 议题 #209：ElyDoc 修订标记可选按操作着色（插入、删除各一色）或按修订人着色（同一人同色），仍以下划线与删除线区分操作；只改审阅时的显示，不动文档格式与修订记录
   - 完成标准：新测试断言两种方式下插入与删除的颜色、两位修订人颜色不同、切换后文档字节不变；verify 退出码 0；议题留言并关闭
   - 依赖：无（文案先由 writer 按 key 写，八种语言）。文件：`apps/ely-doc`、`crates/ely-lok`
   - 2026-12-08 派 dev-1：先只做调查与方案（现状、内核能力、入口与存放、所需文案的 key），回报后由 writer 写文案再做功能
@@ -2673,7 +2673,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交付 09cc7efd（四条阻断各改并有改前败的测试；补丁 0232 重写，内核 b85da95d 共 226 个；verify 3206 过 0 败）。第 2 轮已送审。待修那条判为旧缺陷，另记 R28.45
   - 第 2 轮 FAIL（09cc7efd）：阻断 1（发起切换的标签先关掉时颜色命令找不到文档，其余标签停在旧颜色），待修 2（逆序测试没等两次应用结束；两处测试辅助的可见性多放了）；第 1 轮四条已解决。lead 读 diff 判根因：内核级的设置挂在发起它的那一个文档上送达。定改法：执行时才挑仍存活的文档，没有即不做（新标签打开时会同步），不写成失败重试。发回 dev-1，剩一轮
   - dev-1 交 5aace933（执行时才挑仍开着的文档，没有即不做；先关发起标签的测试改前败改后过；两条待修已改；未动补丁；verify 3207 过 0 败）。第 3 轮已送审
-  - 第 3 轮 FAIL（5aace933）：阻断已解决，只余待修 1（`pending` 计数只供测试判定，却进了发布构建并在每次应用后多跑一轮更新）。三轮已满而余项只有待修：照常合并（2bc5c222；兼容清单的生成行冲突由脚本重写），余项并入 R28.45；合入后 verify 在跑
+  - 第 3 轮 FAIL（5aace933）：阻断已解决，只余待修 1（`pending` 计数只供测试判定，却进了发布构建并在每次应用后多跑一轮更新）。三轮已满而余项只有待修：照常合并（2bc5c222；兼容清单的生成行冲突由脚本重写），余项并入 R28.45；合入后 verify 退出码 0（3230 过 0 败 10 忽略；run 步 3196 ms）。已推
 - [ ] R28.40 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定）。先照议题的办法复现（末行短、段内手动换行、修订标记与终稿两种视图，对照 Word 的结果），定根因后修；复现不了即留言问样本并标“等报告者”
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-doc`、`crates/ely-lok`、`patches/libreoffice`（若根因在内核）
@@ -2692,6 +2692,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。同日又见一次（`client::tests::motion::effects_add_change_move_and_go_as_single_steps`），四次 verify 里两次。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
   - 完成标准：复现测试改前败、改后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
+- [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
+  - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
+  - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2733,7 +2736,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 加轮 PASS（1a956d24）。合入 main（6758cbe6；`docs/compatibility.md` 的生成行冲突，由脚本重写）；合入后 verify 退出码 0（3225 过 0 败 10 忽略；run 步 3433 ms）。已推。gpui rev 95b1ddd314480b73d5e002a3918aef30c941d9cd（ely-gpui-pre 分支 0.3.16），组件库 pin c406cdefe2ac2395bb72fa9d2b08c93f3711406f，已报用户
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
