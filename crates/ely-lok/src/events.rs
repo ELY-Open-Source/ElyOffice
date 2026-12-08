@@ -398,8 +398,17 @@ pub fn take_result(id: u64) -> Option<(String, bool)> {
         .take()
 }
 
+/// Timed waits for a kernel state, begun since start.
+static TIMED_WAITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many timed state waits began (a dev probe).
+pub fn timed_waits() -> u64 {
+    TIMED_WAITS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Waits for `uno` to read `want`; returns the last state.
 pub fn wait_state(id: u64, uno: &str, want: &str, timeout: Duration) -> Option<String> {
+    TIMED_WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let deadline = Instant::now() + timeout;
     let mut slots = slots().lock().expect("the events lock");
     loop {
@@ -417,6 +426,7 @@ pub fn wait_state(id: u64, uno: &str, want: &str, timeout: Duration) -> Option<S
 
 /// Waits until the selected image is in crop mode.
 pub fn wait_cropping(id: u64, timeout: Duration) -> bool {
+    TIMED_WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let deadline = Instant::now() + timeout;
     let mut slots = slots().lock().expect("the events lock");
     loop {

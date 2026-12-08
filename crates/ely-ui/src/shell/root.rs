@@ -27,6 +27,9 @@ pub struct Root {
     recent: Vec<SharedString>,
     last: Option<SharedString>,
     toaster: Entity<Toaster>,
+    /// Every toast title pushed, oldest first.
+    #[cfg(any(test, feature = "test-support"))]
+    pushed: Vec<SharedString>,
     content: Option<gpui::AnyView>,
     document: bool,
     file: &'static [&'static commands::Command],
@@ -155,6 +158,8 @@ fn build(
             recent: Vec::new(),
             last: None,
             toaster: cx.new(|_| Toaster::default()),
+            #[cfg(any(test, feature = "test-support"))]
+            pushed: Vec::new(),
             content,
             document,
             file,
@@ -202,9 +207,7 @@ impl Root {
         };
         log::info!("command: {id} blocked: {reason}");
         self.last = Some(format!("{id} blocked").into());
-        self.toaster.update(cx, |toaster, cx| {
-            toaster.push(Toast::new(reason).severity(Severity::Warning), cx);
-        });
+        self.push(reason, |toast| toast.severity(Severity::Warning), cx);
         cx.notify();
         true
     }
@@ -216,9 +219,28 @@ impl Root {
         severity: Severity,
         cx: &mut Context<Self>,
     ) {
+        self.push(text.into(), |toast| toast.severity(severity), cx);
+    }
+
+    /// Pushes a toast titled `title`, as `dress` finishes it.
+    fn push(
+        &mut self,
+        title: SharedString,
+        dress: impl FnOnce(Toast) -> Toast,
+        cx: &mut Context<Self>,
+    ) {
+        #[cfg(any(test, feature = "test-support"))]
+        self.pushed.push(title.clone());
+        let toast = dress(Toast::new(title));
         self.toaster.update(cx, |toaster, cx| {
-            toaster.push(Toast::new(text.into()).severity(severity), cx);
+            toaster.push(toast, cx);
         });
+    }
+
+    /// Every toast title pushed, gone or not, oldest first.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn pushed(&self) -> &[SharedString] {
+        &self.pushed
     }
 
     /// An unopened output's words; the caller logs it.
@@ -246,9 +268,8 @@ impl Root {
     ) {
         let root = cx.weak_entity();
         let open = crate::i18n::text(cx, "toast.open", &[]);
-        let toast = Toast::new(text.into())
-            .severity(severity)
-            .action(open, move |_, cx| {
+        let dress = move |toast: Toast| {
+            toast.severity(severity).action(open, move |_, cx| {
                 let (root, path) = (root.clone(), path.clone());
                 // Opened off the UI thread; a failure comes back.
                 cx.spawn(async move |cx| {
@@ -266,10 +287,9 @@ impl Root {
                     }
                 })
                 .detach();
-            });
-        self.toaster.update(cx, |toaster, cx| {
-            toaster.push(toast, cx);
-        });
+            })
+        };
+        self.push(text.into(), dress, cx);
     }
 
     /// Starts another Ely app; a failure says why.

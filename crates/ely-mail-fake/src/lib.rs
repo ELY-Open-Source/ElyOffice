@@ -60,6 +60,7 @@ pub struct Certs {
 }
 
 pub fn certs() -> Certs {
+    watch_panics();
     let key = KeyPair::generate().unwrap();
     let cert = CertificateParams::new(vec!["127.0.0.1".into()])
         .unwrap()
@@ -87,6 +88,27 @@ pub fn certs() -> Certs {
         acceptor: TlsAcceptor::from(Arc::new(server)),
         trusted: TlsConnector::from(Arc::new(client)),
     }
+}
+
+/// Names each panic's thread and place on uncaptured stderr.
+fn watch_panics() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let earlier = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let thread = std::thread::current();
+            let place = info.location().map_or("unknown".into(), |at| {
+                format!("{}:{}", at.file(), at.line())
+            });
+            let line = format!(
+                "fake: panic in thread {} at {place}\n",
+                thread.name().unwrap_or("unnamed")
+            );
+            // Test capture would lose it if the process dies.
+            std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes()).ok();
+            earlier(info);
+        }));
+    });
 }
 
 /// An IMAP account on the test address.

@@ -235,6 +235,10 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
             true => input::delete_read(unpack),
             false => Err(io::Error::other("delete_read is a dev-only probe")),
         },
+        tag::TIMED_WAITS => match dev_mode() && cfg!(debug_assertions) {
+            true => Ok(Pack::new().u64(crate::events::timed_waits()).bytes()),
+            false => Err(io::Error::other("timed_waits is a dev-only probe")),
+        },
         tag::POST_KEY => input::key(unpack),
         tag::TURN => input::turn(unpack),
         tag::POST_MOUSE => input::mouse(unpack),

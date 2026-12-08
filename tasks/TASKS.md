@@ -2622,7 +2622,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`Cargo.lock`
   - 2026-12-07 派发：dev-4。交 7661f0fa（serde_json → 1.0.157，其余不变），第 1 轮 PASS
   - 已合入 main；合入后 `scripts/deny.sh` 四项皆 ok，verify 退出码 0（3195 过、0 败，`RUST_TEST_THREADS=8`）。main 头的 `pr` 结果下次扫描核
-- [>] R28.34 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of_the_worker`、`busy::a_shown_tab_s_tile_stops_another_tab_s_snapshot`、`reveal::an_edit_is_timed_by_the_first_whole_fresh_screen`、`snapshot::a_waiting_key_stops_a_snapshot`、`latency::keys_never_wait_behind_the_event_watch`、`sheet::nothing_to_undo_in_calc_answers_at_once`、ely-show `timer::all_slides_share_a_countdown…`、ely-table `aids::validation_choices_close…`），verify 带上测试后会随机打红。同类已过两次（自进化）：查清各条量的是什么，改成不随机器负载而变的断言（比次序、比相对量或单独串行跑），不放宽所守的性质、不加重试
+- [x] R28.34 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of_the_worker`、`busy::a_shown_tab_s_tile_stops_another_tab_s_snapshot`、`reveal::an_edit_is_timed_by_the_first_whole_fresh_screen`、`snapshot::a_waiting_key_stops_a_snapshot`、`latency::keys_never_wait_behind_the_event_watch`、`sheet::nothing_to_undo_in_calc_answers_at_once`、ely-show `timer::all_slides_share_a_countdown…`、ely-table `aids::validation_choices_close…`），verify 带上测试后会随机打红。同类已过两次（自进化）：查清各条量的是什么，改成不随机器负载而变的断言（比次序、比相对量或单独串行跑），不放宽所守的性质、不加重试
   - 完成标准：两个 worktree 并行各跑一次带引擎 verify 皆退出码 0；回报列出每条改了什么、仍守住什么
   - 依赖：R28.15（同改 verify 时免冲突）。文件：`crates/ely-lok/` 与相关应用的测试
   - 另见（dev-1，两次）：ely-show `tests::master::a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so`（`master.rs:447`，提示计数 0 应为 3）在负载下失败
@@ -2631,6 +2631,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 2d9bac6f（实质 3ba9acf9；只动测试、假邮件服务器与 verify）：十二条里九条查出根因并改（Windows 的锁不排队、拿冷快照作参照、假时钟空转致提示过期、测试关对话框不 notify、未经内核的冻结被复位、“已关端口”被别的假服务复用等），`reveal`、ely-show `timer`、smtp 三条未查出根因，只补日志或未改；`sheet::nothing_to_undo…` 的时长门 dev 自认变宽，交 reviewer 判。`cargo_ran` 打印退出码。两个 worktree 并行的带引擎 verify 皆退出码 0（各 3196 过）。送第 1 轮。同类隐患待另立：ely-show `tests/queued.rs:88`、ely-doc 多处置 `dialog = None` 而不 notify
   - 第 1 轮 FAIL：阻断 6（空撤销的时长门变宽；跨标签图块不再验证打断的时机；快照仍靠 sleep 对齐；watch 的区间断言放得过排队的键；提示计数漏迟到的第二条；OAuth 那条没改到所报的失败路径）。认可：`queued_keys`、Doc 补 notify、Table 经内核冻结、诊断日志、退出码。lead 定方向：以确定的同步点证明次序，不以时间或采样推断。发回 dev-1
   - dev-1 交 dac44bff（六条都改成以同步点证明次序；两路并行 verify 皆退出码 0，各 3197 过）。第 2 轮 FAIL：阻断 2（`latency` 的放行哨兵会被真实事件盖掉；两条快照测试以 5 ms 轮询查标记，仍是 sleep）、待修 1（假 OAuth 把真 token 请求的截断也一并丢弃）；其余认可。lead 判为新机制的收尾，非方向错，给了三条的收法，发回 dev-1，剩一轮
+  - 第 3 轮（末轮）已送审：6ad813f1；三条都改了，另修一条 ely-platform 的实例锁测试（固定睡 1500 ms 改为等放行）；两个 worktree 并行的完整 verify 都过（各 3201 过）。未解决照实报：reveal 与 ely-show 计时器测试根因未明、smtp 测试程序无输出退出、`sheet` 一条仍是固定 500 ms 期限
+  - 第 3 轮 FAIL，无阻断，余项都是待修，照常合并：6ad813f1 合入 main（97f3d00c），main 上 verify 退出码 0（3201 过 0 败）。余项并成 R28.41
+- [ ] R28.41 R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤醒即挂住）；`snapshot` 与 `busy` 的探针监听在未到达时可结束并回收线程与端口；reveal 测试与 ely-show 计时器测试的偶发定根因；smtp 测试程序无输出退出定根因；`sheet::a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 的固定 500 ms 期限改为等事件；另查 ely-show `tests/queued.rs` 与 ely-doc 测试里 `dialog = None` 后不通知的同类写法
+  - 完成标准：两个 worktree 并行各跑一次完整 verify 都退出码 0；上列各条或改好、或写明根因与为何留着
+  - 依赖：无；不挡发布。文件：`crates/ely-lok`、`apps/ely-show`、`apps/ely-doc`、`apps/ely-mail`、`apps/ely-table` 的测试
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
@@ -2650,9 +2655,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.39 议题 #209：ElyDoc 修订标记可选按操作着色（插入、删除各一色）或按修订人着色（同一人同色），仍以下划线与删除线区分操作；只改审阅时的显示，不动文档格式与修订记录
   - 完成标准：新测试断言两种方式下插入与删除的颜色、两位修订人颜色不同、切换后文档字节不变；verify 退出码 0；议题留言并关闭
   - 依赖：无（文案先由 writer 按 key 写，八种语言）。文件：`apps/ely-doc`、`crates/ely-lok`
-- [ ] R28.40 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定）。先照议题的办法复现（末行短、段内手动换行、修订标记与终稿两种视图，对照 Word 的结果），定根因后修；复现不了即留言问样本并标“等报告者”
+- [>] R28.40 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定）。先照议题的办法复现（末行短、段内手动换行、修订标记与终稿两种视图，对照 Word 的结果），定根因后修；复现不了即留言问样本并标“等报告者”
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-doc`、`crates/ely-lok`、`patches/libreoffice`（若根因在内核）
+  - 2026-12-08 派 dev-1
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2686,6 +2692,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：上轮四条认可；新阻断 3（文件已回执而接收窗在应用收队列前关闭，无人接收；等写盘的自动退出吞掉随后明确的退出；放映启动汇总时不重核各窗仍在，系统关掉的窗仍被登记）。发回 dev-5，并要它把跨异步边界的清单从 ely-ui 延到各应用与 ely-office，连同被合并的请求一并核。余 2 轮
   - 第 2 轮已送审（前两次因 reviewer 的账号服务一时连不上未送达，第三次送达）：58c5df1c；三条都改了（回执在交付后同一次更新里发、退出请求合并时不丢、放映窗被系统关掉即结束放映），各有改前失败的测试，清单已延到各应用与 ely-office；三机完整 verify 一次过（Windows 3216、Mac 3220、Omarchy 3270）
   - 第 2 轮 FAIL：无阻断，上轮三条认可；待修 2（显式退出后在途开窗失败会再发一次退出；缺“窗仍开而处理器拒绝时不回执”的断言）。lead 读 diff 判根因：退出没有“已发过”的记号，发退出的地方不止一处；定改法为只留一处发退出并记下已发。发回 dev-5，余 1 轮
+  - 第 3 轮 FAIL（a6c59172，用户准的三轮用尽）：上轮两条认可，退出只经一处；新阻断 1，出在本轮顺带的改动（ElyMail 的退出改为等设置写盘后，其间再写的草稿可能不保存就被关掉）。三机 verify 在 a6c59172 上过。dev-5 先照“退回原先通过检查即退出、只经统一出口去重”改好备着；是否再审一轮等用户定
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.40 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

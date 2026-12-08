@@ -173,10 +173,22 @@ pub(crate) fn window_of<'a>(
 pub(crate) static OPENED: std::sync::Mutex<Vec<std::path::PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 
-/// A port nothing listens on.
+/// A bound port nothing listens on; no server gets it.
 pub(crate) fn closed_port() -> u16 {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    listener.local_addr().unwrap().port()
+    static HELD: Mutex<Vec<tokio::net::TcpSocket>> = Mutex::new(Vec::new());
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let port = socket.local_addr().unwrap().port();
+    HELD.lock().unwrap().push(socket);
+    port
+}
+
+#[test]
+fn a_closed_port_refuses_and_stays_taken() {
+    let port = closed_port();
+    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err());
+    let refused = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::ConnectionRefused);
 }
 
 /// On this machine's discard port, so syncs end at once.

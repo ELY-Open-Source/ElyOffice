@@ -18,9 +18,16 @@ pub fn endpoint(answers: Vec<(u16, String)>) -> (String, mpsc::Receiver<HashMap<
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         for (status, body) in answers {
-            let (mut stream, _) = listener.accept().unwrap();
+            let (mut stream, asked) = loop {
+                let (mut stream, _) = listener.accept().unwrap();
+                match form(&mut stream) {
+                    Ok(asked) => break (stream, asked),
+                    // A stray client; the next may be real.
+                    Err(why) => eprintln!("fake oauth: dropped a connection: {why}"),
+                }
+            };
             // Tests that ignore the forms drop the receiver.
-            sender.send(form(&mut stream)).ok();
+            sender.send(asked).ok();
             let reply = format!(
                 "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
@@ -31,13 +38,29 @@ pub fn endpoint(answers: Vec<(u16, String)>) -> (String, mpsc::Receiver<HashMap<
     (url, receiver)
 }
 
-fn form(stream: &mut TcpStream) -> HashMap<String, String> {
+/// How every token request starts.
+const TOKEN_POST: &[u8] = b"POST /token ";
+
+/// The posted form, or why the connection never asked.
+fn form(stream: &mut TcpStream) -> Result<HashMap<String, String>, String> {
     let mut data = Vec::new();
     let mut chunk = [0u8; 4096];
     loop {
-        let count = stream.read(&mut chunk).unwrap();
-        assert!(count > 0, "the request ended early");
+        let asked = data.starts_with(TOKEN_POST);
+        let count = match stream.read(&mut chunk) {
+            Ok(count) => count,
+            Err(err) if !asked => return Err(err.to_string()),
+            Err(err) => panic!("the token request broke: {err}"),
+        };
+        assert!(count > 0 || !asked, "the token request ended early");
+        if count == 0 {
+            return Err(format!("ended after {} bytes", data.len()));
+        }
         data.extend_from_slice(&chunk[..count]);
+        let shared = data.len().min(TOKEN_POST.len());
+        if data[..shared] != TOKEN_POST[..shared] {
+            return Err("not a token request".into());
+        }
         let text = String::from_utf8_lossy(&data).to_string();
         if let Some((head, rest)) = text.split_once("\r\n\r\n") {
             let length: usize = head
@@ -47,11 +70,12 @@ fn form(stream: &mut TcpStream) -> HashMap<String, String> {
                         .strip_prefix("content-length:")
                         .map(|v| v.trim().parse().unwrap())
                 })
-                .unwrap();
-            if rest.len() >= length {
-                return form_urlencoded::parse(rest.as_bytes())
+                .expect("the token request has a length");
+            assert!(rest.len() <= length, "the token request overran");
+            if rest.len() == length {
+                return Ok(form_urlencoded::parse(rest.as_bytes())
                     .into_owned()
-                    .collect();
+                    .collect());
             }
         }
     }
@@ -105,4 +129,81 @@ pub async fn signed_in(body: String) -> ely_mail_engine::Result<Tokens> {
     let result = sign_in.finish().await;
     browser.join().unwrap();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::{Read, Write},
+        net::{Shutdown, TcpStream},
+        sync::mpsc::RecvTimeoutError,
+        time::Duration,
+    };
+
+    use super::endpoint;
+
+    #[test]
+    fn a_stray_connection_first_leaves_the_waiting_request_served() {
+        let (url, asked) = endpoint(vec![(200, "{}".into())]);
+        let address = url.trim_start_matches("http://").trim_end_matches("/token");
+        let mut stray = TcpStream::connect(address).unwrap();
+        let mut real = TcpStream::connect(address).unwrap();
+        let body = "grant_type=refresh_token";
+        write!(
+            real,
+            "POST /token HTTP/1.1\r\nHost: {address}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        stray.write_all(&[0x16, 0x03, 0x01, 0x00]).unwrap();
+        stray.shutdown(Shutdown::Write).unwrap();
+        let mut reply = String::new();
+        real.read_to_string(&mut reply).unwrap();
+        assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+        assert_eq!(asked.recv().unwrap()["grant_type"], "refresh_token");
+    }
+
+    fn post(address: &str, head: &str, body: &str) -> TcpStream {
+        let mut stream = TcpStream::connect(address).unwrap();
+        // One write: a dropped peer resets later writes.
+        let request = format!("{head}\r\nHost: {address}\r\n{body}");
+        stream.write_all(request.as_bytes()).unwrap();
+        stream
+    }
+
+    #[test]
+    fn a_truncated_token_request_fails_the_endpoint() {
+        let (url, asked) = endpoint(vec![(200, "{}".into())]);
+        let address = url.trim_start_matches("http://").trim_end_matches("/token");
+        let cut = post(
+            address,
+            "POST /token HTTP/1.1",
+            "Content-Length: 40\r\n\r\ngrant_type=",
+        );
+        cut.shutdown(Shutdown::Write).unwrap();
+        let ended = asked.recv_timeout(Duration::from_secs(60));
+        assert_eq!(ended, Err(RecvTimeoutError::Disconnected));
+    }
+
+    #[test]
+    fn another_request_with_a_body_leaves_the_answer() {
+        let (url, asked) = endpoint(vec![(200, "{}".into())]);
+        let address = url.trim_start_matches("http://").trim_end_matches("/token");
+        let mut other = post(
+            address,
+            "POST /other HTTP/1.1",
+            "Content-Length: 3\r\n\r\na=b",
+        );
+        let body = "grant_type=refresh_token";
+        let length = format!("Content-Length: {}\r\n\r\n{body}", body.len());
+        let mut real = post(address, "POST /token HTTP/1.1", &length);
+        let mut reply = String::new();
+        real.read_to_string(&mut reply).unwrap();
+        assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+        assert_eq!(asked.recv().unwrap()["grant_type"], "refresh_token");
+        let mut dropped = String::new();
+        // Closed or reset, either way unanswered.
+        other.read_to_string(&mut dropped).ok();
+        assert_eq!(dropped, "");
+    }
 }
