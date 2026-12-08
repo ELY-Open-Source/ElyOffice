@@ -14,7 +14,10 @@ use serde_json::Value;
 
 const KEY: &str = "highlight_color";
 
-/// The colour, `0xRRGGBB`; none keeps the app's first.
+/// Highlight colours, 0xRRGGBB; the first is MuPDF's default.
+pub const COLORS: [u32; 6] = [0xFFFF00, 0xA6F06E, 0x7FE3F5, 0xF9A8D4, 0xFDBA74, 0xC4B5FD];
+
+/// The colour chosen; none keeps the first.
 struct Highlight {
     store: Option<Store>,
     color: Option<u32>,
@@ -49,11 +52,14 @@ pub fn load(store: &Store) -> io::Result<Option<u32>> {
     parse(store.read()?.get(KEY))
 }
 
-/// Absent or null is none; else a colour.
+/// Absent or null is none; else one of `COLORS`.
 fn parse(saved: Option<&Value>) -> io::Result<Option<u32>> {
     match saved {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Number(n)) if n.as_u64().is_some_and(|n| n <= 0xFF_FFFF) => {
+        Some(Value::Number(n))
+            if n.as_u64()
+                .is_some_and(|n| COLORS.iter().any(|&c| u64::from(c) == n)) =>
+        {
             Ok(n.as_u64().map(|n| n as u32))
         }
         Some(other) => Err(io::Error::new(
@@ -79,9 +85,9 @@ pub fn keep_in(store: Store, cx: &mut App) {
     cx.global_mut::<Highlight>().store = Some(store);
 }
 
-/// The colour chosen, if any.
-pub fn current(cx: &App) -> Option<u32> {
-    cx.global::<Highlight>().color
+/// The colour new highlights take.
+pub fn current(cx: &App) -> u32 {
+    cx.global::<Highlight>().color.unwrap_or(COLORS[0])
 }
 
 /// Takes the colour now; the latest one is written.
@@ -93,18 +99,24 @@ pub fn set(color: u32, cx: &mut App) {
     let Some(store) = highlight.store.clone() else {
         return super::unsaved(KEY, Some("no settings file for this app".into()), cx);
     };
+    // In the settings' queue: a quit waits for it.
+    let write = super::writes::in_turn(
+        move || {
+            let written = store.set_if(KEY, Value::from(color), || {
+                latest.load(Ordering::SeqCst) == turn
+            });
+            // Logged here: the app may have gone.
+            if let Err(error) = &written {
+                log::error!("settings: {KEY} not saved: {error}");
+            }
+            written
+        },
+        cx,
+    );
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let written = cx
-            .background_executor()
-            .spawn(async move {
-                store.set_if(KEY, Value::from(color), || {
-                    latest.load(Ordering::SeqCst) == turn
-                })
-            })
-            .await;
-        if let Err(error) = &written {
-            log::error!("settings: {KEY} not saved: {error}");
-        }
+        let Some(written) = write.await else {
+            return log::info!("settings: {KEY}'s write gave no answer");
+        };
         cx.update(|cx| {
             // Only the latest choice's outcome shows.
             if cx.global::<Highlight>().latest.load(Ordering::SeqCst) == turn {
@@ -120,14 +132,18 @@ mod tests {
     use ely_platform::settings::Store;
     use serde_json::json;
 
-    use super::{load, parse};
+    use super::{COLORS, load, parse};
 
     #[test]
     fn a_colour_reads_strictly_and_absent_is_none() {
         assert_eq!(parse(None).unwrap(), None);
         assert_eq!(parse(Some(&json!(null))).unwrap(), None);
-        assert_eq!(parse(Some(&json!(0xA6F06E))).unwrap(), Some(0xA6F06E));
+        for color in COLORS {
+            assert_eq!(parse(Some(&json!(color))).unwrap(), Some(color));
+        }
         for bad in [
+            json!(0x000000),
+            json!(0xFF0000),
             json!("#A6F06E"),
             json!(0x100_0000),
             json!(-1),
@@ -139,16 +155,25 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_chosen_colour_reads_back_after_a_restart(cx: &mut gpui::TestAppContext) {
+    fn a_colour_chosen_as_the_app_quits_reads_back(cx: &mut gpui::TestAppContext) {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::at(dir.path().join("settings.json"));
         cx.update(|cx| {
             crate::settings::install_defaults(cx);
             super::keep_in(store.clone(), cx);
+        });
+        let go = crate::settings::writes::gate(cx);
+        cx.update(|cx| {
             super::set(0xF9A8D4, cx);
             super::set(0x7FE3F5, cx);
+            crate::draining::quit(cx);
         });
         cx.run_until_parked();
+        assert_eq!(cx.quit_requests(), 0, "the quit waits for the colour");
+        assert_eq!(load(&store).unwrap(), None, "not yet written");
+        go.send(()).expect("the gate waits");
+        cx.run_until_parked();
+        assert_eq!(cx.quit_requests(), 1, "then the app quits");
         assert_eq!(load(&store).unwrap(), Some(0x7FE3F5), "the latest choice");
     }
 }

@@ -5,11 +5,10 @@ use ely_pdf_engine::Worker;
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 
 use super::input::over;
-use super::notes::{drag, marking, notes, send};
+use super::notes::{drag, marking, notes};
 use super::{frames, settle};
 use crate::annotate::Pick;
 use crate::content::{Aim, Tool};
-use crate::marking::Change;
 use crate::view::PdfView;
 use crate::viewer::Viewer;
 
@@ -39,6 +38,24 @@ fn saved(
     worker.marks(doc, 0).expect("the marks")
 }
 
+/// Clicks swatch `at` of a palette `columns` wide.
+fn pick_swatch(
+    cx: &mut VisualTestContext,
+    palette: &'static str,
+    columns: usize,
+    count: usize,
+    at: usize,
+) {
+    frames(cx);
+    let bounds = cx.debug_bounds(palette).expect("the palette");
+    let rows = count.div_ceil(columns);
+    let (column, row) = (at % columns, at / columns);
+    let x = bounds.left() + bounds.size.width * ((column as f32 + 0.5) / columns as f32);
+    let y = bounds.top() + bounds.size.height * ((row as f32 + 0.5) / rows as f32);
+    cx.simulate_click(gpui::point(x, y), Modifiers::none());
+    frames(cx);
+}
+
 fn right_click(cx: &mut VisualTestContext, view: &Entity<PdfView>, at: (f32, f32)) {
     frames(cx);
     let at = over(cx, view, 0, at);
@@ -52,7 +69,15 @@ fn new_highlights_take_the_chosen_colour_into_the_file() {
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     cx.update(|_, app| viewer.update(app, |viewer, cx| viewer.toggle_tool(Tool::Highlight, cx)));
     drag(cx, &view, (74.0, 66.0), &[(140.0, 66.0)]);
-    cx.update(|_, app| ely_ui::settings::highlight::set(0xA6F06E, app));
+    let store = ely_platform::settings::Store::at(dir.path().join("settings.json"));
+    cx.update(|_, app| ely_ui::settings::highlight::keep_in(store.clone(), app));
+    frames(cx);
+    let swatch = cx.debug_bounds("pdf-highlight-color").expect("the swatch");
+    cx.simulate_click(swatch.center(), Modifiers::none());
+    pick_swatch(cx, "pdf-highlight-palette", 6, 6, 1);
+    settle(cx, |_| {
+        ely_ui::settings::highlight::load(&store).ok().flatten() == Some(0xA6F06E)
+    });
     drag(cx, &view, (74.0, 80.0), &[(140.0, 80.0)]);
     let marks = notes(cx, &view);
     assert_eq!(
@@ -82,16 +107,16 @@ fn a_right_click_recolours_a_highlight_in_one_undo_step() {
     drag(cx, &view, (74.0, 66.0), &[(140.0, 66.0)]);
     let id = notes(cx, &view).annots[0].id;
     right_click(cx, &view, (100.0, 66.0));
-    let pointed = cx
-        .update(|_, app| view.read(app).offer.as_ref().map(|offer| offer.what))
-        .expect("a menu on the highlight");
-    cx.update(|_, app| view.update(app, |view, cx| view.recolor_pointed(pointed, cx)));
+    frames(cx);
+    let item = cx.debug_bounds("menu-row-Change Color…").expect("the menu");
+    cx.simulate_click(item.center(), Modifiers::none());
+    frames(cx);
     assert_eq!(
         cx.update(|_, app| view.read(app).aim),
         Some(Aim::Note(Pick::Annot { page: 0, id })),
         "the panel shows the highlight"
     );
-    send(cx, &viewer, Change::Color(0xF9A8D4));
+    pick_swatch(cx, "pdf-note-color", 5, 6, 3);
     assert_eq!(colors(&notes(cx, &view), "Highlight"), [Some(0xF9A8D4)]);
     cx.update(|_, app| view.update(app, |view, cx| view.undo(false, cx)));
     assert_eq!(

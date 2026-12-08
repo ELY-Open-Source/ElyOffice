@@ -82,7 +82,7 @@ pub(super) fn notes(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> Marks
 }
 
 /// What the panel shows now, sent `change`.
-pub(super) fn send(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, change: Change) {
+fn send(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, change: Change) {
     frames(cx);
     cx.update(|_, app| {
         viewer.update(app, |viewer, cx| {

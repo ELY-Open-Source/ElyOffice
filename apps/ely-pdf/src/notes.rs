@@ -9,8 +9,8 @@ use ely_gpui_component::{
 use ely_office::Tabs as _;
 use ely_pdf_engine::{Annot, Field, FieldKind};
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, Hsla, IntoElement, ParentElement as _,
-    Render, SharedString, Styled as _, WeakEntity, Window, div, rgb,
+    AnyElement, App, AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, Styled as _, WeakEntity, Window, div, rgb,
 };
 
 use crate::annotate::Pick;
@@ -329,7 +329,7 @@ impl Render for NotePanel {
 impl NotePanel {
     fn annot_rows(&self, this: &Entity<Self>, annot: &Annot, cx: &mut Context<Self>) -> AnyElement {
         let colors: Vec<u32> = match annot.kind.as_str() {
-            "Highlight" => crate::marking::HIGHLIGHTS.to_vec(),
+            "Highlight" => ely_ui::settings::highlight::COLORS.to_vec(),
             _ => ely_office::panel::COLORS.to_vec(),
         };
         let swatches: Vec<_> = colors
@@ -359,7 +359,16 @@ impl NotePanel {
             .flex()
             .flex_col()
             .gap_3()
-            .child(rows.item(label(cx, "pdf.text.color"), color))
+            .child(
+                rows.item(
+                    label(cx, "pdf.text.color"),
+                    div().flex().child(
+                        div()
+                            .debug_selector(|| "pdf-note-color".into())
+                            .child(color),
+                    ),
+                ),
+            )
             .children(self.text.as_ref().map(Input::new))
             .child(self.actions(
                 this,

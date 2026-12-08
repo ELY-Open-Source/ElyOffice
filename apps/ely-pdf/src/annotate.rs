@@ -336,7 +336,7 @@ impl PdfView {
             let (shape, rgb) = match self.tool {
                 Tool::Highlight => (
                     Shape::Highlight(boxes),
-                    Some(crate::marking::highlight_color(cx)),
+                    Some(ely_ui::settings::highlight::current(cx)),
                 ),
                 Tool::Underline => (Shape::Underline(boxes), None),
                 _ => (Shape::StrikeOut(boxes), None),

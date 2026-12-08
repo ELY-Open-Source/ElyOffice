@@ -125,7 +125,11 @@ impl Viewer {
                     .debug_selector(move || format!("pdf-highlighter {marking}"))
                     .child(highlighter),
             )
-            .child(highlight_color(cx))
+            .child(
+                div()
+                    .debug_selector(|| "pdf-highlight-color".into())
+                    .child(highlight_color(cx)),
+            )
             .child(div().debug_selector(|| "pdf-zoom".into()).child(zoom))
             .child(div().debug_selector(|| "pdf-fit-width".into()).child(width))
             .child(div().debug_selector(|| "pdf-fit-page".into()).child(fit));
@@ -140,7 +144,7 @@ impl Viewer {
 
 /// The highlight colour as a swatch; it opens the palette.
 fn highlight_color(cx: &App) -> AnyElement {
-    let current = crate::marking::highlight_color(cx);
+    let current = ely_ui::settings::highlight::current(cx);
     let named = Viewer::text(cx, "pdf.annot.highlight_color", &[]);
     Popover::with_opener(
         "pdf-highlight-popover",
@@ -150,9 +154,9 @@ fn highlight_color(cx: &App) -> AnyElement {
                 .on_click(move |window, cx| toggle(window, cx))
         },
         move |close, _, _| {
-            let colors = crate::marking::HIGHLIGHTS;
+            let colors = ely_ui::settings::highlight::COLORS;
             let swatches = colors.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
-            ColorPalette::new("pdf-highlight", swatches.clone())
+            let palette = ColorPalette::new("pdf-highlight", swatches.clone())
                 .columns(6)
                 .selected(rgb(current))
                 .on_change(move |color, window, cx| {
@@ -162,7 +166,10 @@ fn highlight_color(cx: &App) -> AnyElement {
                         ely_ui::settings::highlight::set(colors[at], cx);
                         cx.refresh_windows();
                     }
-                })
+                });
+            div()
+                .debug_selector(|| "pdf-highlight-palette".into())
+                .child(palette)
         },
     )
     .into_any_element()
