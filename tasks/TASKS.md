@@ -2661,6 +2661,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`apps/ely-doc`、`crates/ely-lok`、`patches/libreoffice`（若根因在内核）
   - 2026-12-08 派 dev-1
   - dev-1 复现不了（13f6a18b，无改动）：两端对齐的段落末行在修订标记与终稿下都不拉伸（合成 docx 十余种，含插入、删除、被删的段落标记、格式修订、文档网格）；拉满的只有分散对齐与以手动换行结尾的行，后者照 Word 的默认，带 `w:doNotExpandShiftReturn` 即不拉（内核 `itradj.cxx`）。到议题问样本，等报告者；writer 会话恢复不了，已用同配置重建后写留言
+  - 等报告者：2026-12-08 已在 #210 留言问样本、是否手动换行、格式与 Word 的结果；每次扫描查其回复。等报告者的不挡发布
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2697,7 +2698,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮 FAIL（a6c59172，用户准的三轮用尽）：上轮两条认可，退出只经一处；新阻断 1，出在本轮顺带的改动（ElyMail 的退出改为等设置写盘后，其间再写的草稿可能不保存就被关掉）。三机 verify 在 a6c59172 上过。dev-5 先照“退回原先通过检查即退出、只经统一出口去重”改好备着；是否再审一轮等用户定
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.40 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
