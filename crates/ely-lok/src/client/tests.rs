@@ -45,6 +45,7 @@ mod independent;
 mod inline;
 pub(crate) mod input;
 mod inserted;
+mod inserts;
 mod kept;
 mod latency;
 pub(crate) mod layout;
