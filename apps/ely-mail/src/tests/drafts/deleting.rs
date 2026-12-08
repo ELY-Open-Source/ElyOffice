@@ -182,3 +182,35 @@ fn a_reopen_while_its_window_opens_adds_none() {
     settle(cx, |_| true);
     assert_eq!(composing(cx).len(), 1, "one window for the draft");
 }
+
+#[test]
+fn a_draft_deleted_while_its_window_closes_as_it_opens_goes() {
+    let dir = tempfile::tempdir().unwrap();
+    seeded(dir.path(), format!("{NOTE}\r\nx").as_bytes(), &[]);
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    let id = shelve_one(&mail, cx);
+    cx.update(|_, app| mail.update(app, |mail, cx| mail.reopen(id, cx)));
+    // Stop once the window is made, before its opener takes it.
+    while composing(cx).is_empty() {
+        assert!(cx.executor().tick(), "the window never came");
+    }
+    let [compose] = composing(cx).try_into().unwrap();
+    cx.update(|_, app| {
+        mail.update(app, |mail, _| {
+            assert!(mail.reopening.contains(&id), "still opening");
+            mail.unwanted.insert(id);
+        });
+        compose
+            .update(app, |_, window, _| window.remove_window())
+            .unwrap();
+    });
+    settle(cx, |app| {
+        mail.read(app).reopening.is_empty() && compose.read(app).is_err()
+    });
+    pause(&mail, cx, 0);
+    assert!(
+        kept(&mail, cx).is_empty(),
+        "the confirmed delete went through"
+    );
+}

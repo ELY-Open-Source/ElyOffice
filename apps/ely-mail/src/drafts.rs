@@ -5,6 +5,7 @@ use ely_mail_engine::{
     Account, AccountId, DraftId, Left, Part, Reason, Remote, Role, Store, TlsConnector, Unsent,
     drafts, sync,
 };
+use ely_ui::opener::Unopened;
 use gpui::{App, Context, SharedString, WeakEntity, WindowHandle};
 
 use crate::{
@@ -284,48 +285,20 @@ impl Mail {
                     return mail.drop_draft(id, None, cx);
                 }
                 let opening = match read {
-                    Ok(opening) => mail.open_compose(opening, cx),
+                    Ok(opening) => opening,
                     Err(error) => {
                         mail.reopening.remove(&id);
                         return mail.failed("mail.drafts.unread", &error, cx);
                     }
                 };
                 // It stays reopening until its window is there.
-                cx.spawn(async move |mail, cx| {
-                    let compose = opening.await;
-                    let done = mail.update(cx, |mail, cx| mail.reopened(id, compose, cx));
-                    if let Err(gone) = done {
-                        log::warn!("mail: draft {} opened after its mail went: {gone}", id.0);
-                    }
-                })
-                .detach();
+                let this = cx.weak_entity();
+                let then = move |opened: Result<WindowHandle<Compose>, Unopened>, cx: &mut App| {
+                    reopened(&this, id, opened.ok(), cx)
+                };
+                mail.open_compose(opening, then, cx);
             },
         );
-    }
-
-    /// Its window opened or failed; a pending delete runs.
-    fn reopened(
-        &mut self,
-        id: DraftId,
-        compose: Option<WindowHandle<Compose>>,
-        cx: &mut Context<Self>,
-    ) {
-        self.reopening.remove(&id);
-        if !self.unwanted.remove(&id) {
-            return;
-        }
-        log::info!("mail: draft {} was deleted while its window opened", id.0);
-        let Some(compose) = compose else {
-            return self.drop_draft(id, None, cx);
-        };
-        // The window drops it through Mail, busy here.
-        cx.defer(move |cx| {
-            compose
-                .update(cx, |compose, window, cx| {
-                    compose.confirm_discard(window, cx)
-                })
-                .ok();
-        });
     }
 
     /// The account and TLS a server step needs.
@@ -361,6 +334,48 @@ fn aimed(
 }
 
 /// The message window that holds this draft.
+/// Its window opened or not; a delete asked meanwhile runs now.
+fn reopened(
+    mail: &WeakEntity<Mail>,
+    id: DraftId,
+    compose: Option<WindowHandle<Compose>>,
+    cx: &mut App,
+) {
+    let unwanted = mail.update(cx, |mail, _| {
+        mail.reopening.remove(&id);
+        mail.unwanted.remove(&id)
+    });
+    match unwanted {
+        Ok(true) => {
+            log::info!("mail: draft {} was deleted while its window opened", id.0);
+            discard(mail, id, compose, cx);
+        }
+        Ok(false) => {}
+        Err(gone) => log::warn!("mail: draft {} opened after its mail went: {gone}", id.0),
+    }
+}
+
+/// Drops draft `id` through its window, or without one.
+pub fn discard(
+    mail: &WeakEntity<Mail>,
+    id: DraftId,
+    compose: Option<WindowHandle<Compose>>,
+    cx: &mut App,
+) {
+    if let Some(compose) = compose {
+        let through = compose.update(cx, |compose, window, cx| {
+            compose.confirm_discard(window, cx)
+        });
+        match through {
+            Ok(()) => return,
+            Err(error) => log::info!("mail: draft {} lost its window: {error}", id.0),
+        }
+    }
+    if let Err(gone) = mail.update(cx, |mail, cx| mail.drop_draft(id, None, cx)) {
+        log::warn!("mail: draft {} outlived its mail: {gone}", id.0);
+    }
+}
+
 pub fn holder(id: DraftId, cx: &App) -> Option<WindowHandle<Compose>> {
     cx.windows().into_iter().find_map(|each| {
         let compose = each.downcast::<Compose>()?;

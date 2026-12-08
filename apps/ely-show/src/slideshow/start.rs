@@ -17,10 +17,11 @@ use ely_gpui_component::{
 use ely_lok::{Doc, Worker, show::ShowSlide};
 use ely_office::prelude::*;
 use ely_platform::AppId;
+use ely_ui::opener::{Opened, Unopened};
 use gpui::{
     AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity,
     EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Task, Window, WindowBounds,
-    WindowOptions,
+    WindowHandle, WindowOptions,
 };
 
 use super::{
@@ -150,34 +151,51 @@ fn log_keys<V: 'static>(view: &Entity<V>, name: &'static str, window: &mut Windo
     });
 }
 
-/// Opens one show window; its root scope holds the keys.
+/// Opens one show window, which joins `show` as it opens.
 pub fn show_window(
     show: &Entity<Show>,
     display: &Rc<dyn PlatformDisplay>,
     presenter: bool,
     cx: &mut App,
-) -> Task<gpui::Result<AnyWindowHandle>> {
-    let show = show.clone();
+) -> Task<Opened> {
+    let options = options(display);
+    let (built, joins) = (show.clone(), show.clone());
+    // An ended show closes a late window.
+    let join = move |opened: Opened, cx: &mut App| {
+        if let Ok(window) = opened {
+            joins.update(cx, |show, cx| show.opened(window, cx));
+        }
+    };
     match presenter {
         true => {
-            let opening = cx.open_window(options(display), |window, cx| {
-                cover(window);
-                let view = cx.new(|cx| Presenter::new(show, cx));
-                window.focus(&view.read(cx).focus.clone(), cx);
-                log_keys(&view, "presenter", window, cx);
-                view
-            });
-            cx.spawn(async move |_| Ok(opening.await?.into()))
+            let start = move |cx: &mut App| {
+                cx.open_window(options, |window, cx| {
+                    cover(window);
+                    let view = cx.new(|cx| Presenter::new(built, cx));
+                    window.focus(&view.read(cx).focus.clone(), cx);
+                    log_keys(&view, "presenter", window, cx);
+                    view
+                })
+            };
+            let done = move |opened: Result<WindowHandle<Presenter>, Unopened>, cx: &mut App| {
+                join(opened.map(AnyWindowHandle::from), cx)
+            };
+            ely_ui::opener::open(None, start, done, cx)
         }
         false => {
-            let opening = cx.open_window(options(display), |window, cx| {
-                cover(window);
-                let view = cx.new(|cx| Audience::new(show, cx));
-                window.focus(&view.read(cx).focus.clone(), cx);
-                log_keys(&view, "audience", window, cx);
-                view
-            });
-            cx.spawn(async move |_| Ok(opening.await?.into()))
+            let start = move |cx: &mut App| {
+                cx.open_window(options, |window, cx| {
+                    cover(window);
+                    let view = cx.new(|cx| Audience::new(built, cx));
+                    window.focus(&view.read(cx).focus.clone(), cx);
+                    log_keys(&view, "audience", window, cx);
+                    view
+                })
+            };
+            let done = move |opened: Result<WindowHandle<Audience>, Unopened>, cx: &mut App| {
+                join(opened.map(AnyWindowHandle::from), cx)
+            };
+            ely_ui::opener::open(None, start, done, cx)
         }
     }
 }
@@ -364,26 +382,29 @@ impl Deck {
             .map(|(display, presenter)| show_window(&show, display, presenter, cx))
             .collect();
         cx.spawn(async move |deck, cx| {
-            // Each window joins the show as it opens.
+            // Each window joined the show as it opened.
             let (mut opened, mut failed) = (0, None);
             for opening in openings {
                 match opening.await {
-                    Ok(handle) => {
-                        opened += 1;
-                        cx.update(|cx| show.update(cx, |show, cx| show.opened(handle, cx)));
-                    }
+                    Ok(_) => opened += 1,
                     Err(error) => failed = Some(error),
                 }
             }
+            // Read now: the show or deck may have gone meanwhile.
             let playing = show.clone();
             let shown = deck.update(cx, |deck, cx| {
                 deck.show_starting = false;
-                if let Some(error) = failed {
-                    show.update(cx, |show, cx| show.close(cx));
-                    return deck.engine_failed(&format!("the show window: {error}"), cx);
-                }
                 if show.read(cx).ended() {
                     return log::info!("show: ended while its windows opened");
+                }
+                if let Some(error) = failed {
+                    show.update(cx, |show, cx| show.close(cx));
+                    return match error {
+                        Unopened::Closed => log::info!("show: a window closed as it opened"),
+                        Unopened::Failed(error) => {
+                            deck.engine_failed(&format!("the show window: {error}"), cx)
+                        }
+                    };
                 }
                 log::info!("show: {opened} windows open");
                 show.update(cx, |show, _| show.presenter = opened > 1);

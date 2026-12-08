@@ -81,10 +81,21 @@ pub fn quit_unless(cx: &mut App, busy: impl FnOnce(&mut App) -> bool + 'static) 
     .detach();
 }
 
+/// Closing the last document window quits from now on.
+struct Listening;
+
+impl Global for Listening {}
+
+/// Whether the last document window's end quits the app.
+pub(crate) fn listening(cx: &App) -> bool {
+    cx.has_global::<Listening>()
+}
+
 /// Closing the last document window quits, after the writes.
 pub(crate) fn quit_with_last_window(cx: &mut App) {
     // gpui would otherwise quit before the writes end.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
+    cx.set_global(Listening);
     cx.on_window_closed(move |cx, closed| {
         log::info!("ui: a window closed, {} open", cx.windows().len());
         if crate::tray::closed(closed, cx) {

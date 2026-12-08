@@ -120,13 +120,9 @@ pub fn to_new_window<H: Moving>(host: gpui::Entity<H>, id: u64, cx: &mut gpui::A
             return refused(&host, stays, cx);
         }
         let source = host.read(cx).core().window;
-        let opening = ely_ui::windows::open(false, cx);
         // The tab stays home until the window is there.
-        cx.spawn(async move |cx| {
-            let opened = opening.await.map_err(|error| error.to_string());
-            cx.update(|cx| land(host, id, source, opened, cx));
-        })
-        .detach();
+        let then = move |opened, cx: &mut gpui::App| land(host, id, source, opened, cx);
+        ely_ui::windows::open(false, then, cx).detach();
     });
 }
 
@@ -142,7 +138,7 @@ fn land<H: Moving>(
     host: gpui::Entity<H>,
     id: u64,
     source: Option<gpui::AnyWindowHandle>,
-    opened: Result<gpui::AnyWindowHandle, String>,
+    opened: ely_ui::opener::Opened,
     cx: &mut gpui::App,
 ) {
     let slug = H::KIND.app.slug();
@@ -153,10 +149,14 @@ fn land<H: Moving>(
     });
     let (window, home) = match (opened, target) {
         (Ok(window), Some(target)) => (window, target),
+        (Err(ely_ui::opener::Unopened::Closed), _) => {
+            return log::info!("{slug}: tab {id} stays; its new window closed");
+        }
         (opened, _) => {
-            let why = opened
-                .err()
-                .unwrap_or_else(|| "the new window holds no documents".into());
+            let why = opened.err().map_or_else(
+                || "the new window holds no documents".into(),
+                |error| error.to_string(),
+            );
             log::error!("{slug}: tab {id} stays; no new window: {why}");
             return host.update(cx, |host, cx| {
                 let text = crate::text(cx, "office.move.failed", &[("error", &why)]);
@@ -164,9 +164,6 @@ fn land<H: Moving>(
             });
         }
     };
-    if let Err(error) = window.update(cx, |_, _, _| ()) {
-        return log::info!("{slug}: tab {id} stays; its new window closed: {error}");
-    }
     // Out and in at once: neither window can go between.
     let moved = match host.update(cx, |host, cx| host.move_out(id, cx)) {
         Ok(moved) => moved,

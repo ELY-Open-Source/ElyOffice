@@ -56,7 +56,10 @@ fn both_windows_take_keys_and_a_second_start_waits() {
         show_window(&show, &display, true, app)
     });
     let presenter = cx.foreground_executor().block_test(opening).expect("opens");
-    cx.update(|app| show.update(app, |show, _| show.windows.push(presenter)));
+    assert!(
+        cx.update(|app| show.read(app).windows.contains(&presenter)),
+        "it joined the show as it opened"
+    );
     cx.simulate_keystrokes(presenter, "right");
     assert_eq!(place(&mut cx, &show), Place::Slide { part: 1, clicks: 0 });
     typed(&mut cx, &show, "right");
@@ -253,4 +256,27 @@ fn media_that_cannot_play_says_why_and_the_show_goes_on() {
         cx.update(|app| deck.read(app).show.is_some()),
         "the show goes on"
     );
+}
+
+#[test]
+fn a_window_opening_as_its_show_ends_closes() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    three_slides(&mut cx, &deck);
+    let before = cx.update(|app| app.windows().len());
+    let show = started(&mut cx, &deck, false);
+    // The show ends while its presenter window opens.
+    let opening = cx.update(|app| {
+        let display = app.primary_display().expect("a screen");
+        let opening = show_window(&show, &display, true, app);
+        show.update(app, |show, cx| show.close(cx));
+        opening
+    });
+    cx.foreground_executor().block_test(opening).expect("opens");
+    settle(&cx, |app| app.windows().len() == before);
+    assert!(cx.update(|app| deck.read(app).show.is_none()));
 }

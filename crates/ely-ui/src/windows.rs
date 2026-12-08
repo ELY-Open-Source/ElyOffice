@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use crate::Root;
+use crate::opener::{Opened, Unopened};
 
 /// A later window's root, once its records are found.
 pub type Build = Box<dyn FnOnce(&mut Window, &mut App) -> Entity<Root>>;
@@ -26,15 +27,7 @@ pub(crate) fn allow(app: AppId, more: More, cx: &mut App) {
     cx.set_global(Windows(app, more));
     cx.on_action(|_: &crate::commands::NewWindow, cx| {
         // The asking window is busy until its action ends.
-        cx.defer(|cx| {
-            let opening = open(true, cx);
-            cx.spawn(async move |_| {
-                if let Err(error) = opening.await {
-                    log::error!("ui: a new window did not open: {error:#}");
-                }
-            })
-            .detach();
-        });
+        cx.defer(|cx| open(true, |_, _| {}, cx).detach());
     });
 }
 
@@ -43,42 +36,58 @@ pub fn allowed(cx: &App) -> bool {
     cx.has_global::<Windows>()
 }
 
-/// Opens another window, offset from the front one.
-pub fn open(fresh: bool, cx: &mut App) -> Task<anyhow::Result<AnyWindowHandle>> {
+/// Opens another window, offset from the front one; `then` gets it.
+pub fn open(
+    fresh: bool,
+    then: impl FnOnce(Opened, &mut App) + 'static,
+    cx: &mut App,
+) -> Task<Opened> {
+    let started = start(fresh, cx);
+    let (app, start) = match started {
+        Ok(started) => started,
+        Err(error) => {
+            log::error!("ui: a new window did not open: {error:#}");
+            let unopened = Unopened::Failed(format!("{error:#}").into());
+            let told = unopened.clone();
+            // The asker may be mid-update; it hears next.
+            cx.defer(move |cx| then(Err(told), cx));
+            return Task::ready(Err(unopened));
+        }
+    };
+    let then = move |opened: Result<gpui::WindowHandle<Root>, Unopened>, cx: &mut App| {
+        if opened.is_ok() {
+            log::info!("{}: another window opened", app.slug());
+        }
+        then(opened.map(AnyWindowHandle::from), cx)
+    };
+    crate::tray::open(app, None, start, then, cx)
+}
+
+type Start = Box<dyn FnOnce(&mut App) -> Task<anyhow::Result<gpui::WindowHandle<Root>>>>;
+
+/// The new window's place and root, before it opens.
+fn start(fresh: bool, cx: &mut App) -> anyhow::Result<(AppId, Start)> {
     let Some(&Windows(app, more)) = cx.try_global::<Windows>() else {
-        return Task::ready(Err(anyhow::anyhow!("this app opens one window")));
+        anyhow::bail!("this app opens one window");
     };
     let mut options = crate::run::window_options(app, size(px(1100.0), px(720.0)), cx);
     if let Some(front) = crate::tray::main(cx) {
-        let mut bounds = match front.update(cx, |_, window, _| window.window_bounds()) {
-            Ok(bounds) => bounds.get_bounds(),
-            Err(error) => return Task::ready(Err(error)),
-        };
+        let mut bounds = front
+            .update(cx, |_, window, _| window.window_bounds())?
+            .get_bounds();
         bounds.origin += point(px(STEP), px(STEP));
         options.window_bounds = Some(WindowBounds::Windowed(bounds));
     }
-    let build = match more(cx, fresh) {
-        Ok(build) => build,
-        Err(error) => return Task::ready(Err(error.into())),
-    };
-    let opening = cx.open_window(options, move |window, cx| {
-        crate::theme::follow_system(window);
-        let root = build(window, cx);
-        follow(&root, window, cx);
-        root
+    let build = more(cx, fresh)?;
+    let start: Start = Box::new(move |cx| {
+        cx.open_window(options, move |window, cx| {
+            crate::theme::follow_system(window);
+            let root = build(window, cx);
+            follow(&root, window, cx);
+            root
+        })
     });
-    crate::tray::arriving(app, cx);
-    cx.spawn(async move |cx| {
-        let opened = opening.await.map(AnyWindowHandle::from);
-        cx.update(|cx| {
-            if crate::tray::arrived(app, opened.as_ref().ok().copied(), cx) {
-                crate::draining::quit_unless(cx, crate::tray::has_documents);
-            }
-        });
-        let opened = opened?;
-        log::info!("{}: another window opened", app.slug());
-        Ok(opened)
-    })
+    Ok((app, start))
 }
 
 /// The window that takes the keys becomes the front one.

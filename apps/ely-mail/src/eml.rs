@@ -12,9 +12,10 @@ use ely_gpui_component::{
 use ely_mail_engine::{Mailbox, Part};
 use ely_platform::AppId;
 use ely_ui::Shell;
+use ely_ui::opener::Unopened;
 use gpui::{
     AnyElement, App, AppContext as _, Context, FocusHandle, IntoElement, ParentElement as _,
-    Render, Styled as _, Window, div, px, size,
+    Render, Styled as _, Window, WindowHandle, div, px, size,
 };
 
 use crate::{
@@ -122,16 +123,19 @@ impl Mail {
         if let (Some(bar), Some(name)) = (options.titlebar.as_mut(), path.file_name()) {
             bar.title = Some(name.to_string_lossy().into_owned().into());
         }
-        let opening = cx.open_window(options, |_, cx| cx.new(|cx| Eml::new(path, cx)));
-        cx.spawn(async move |this, cx| match opening.await {
+        let start =
+            move |cx: &mut App| cx.open_window(options, |_, cx| cx.new(|cx| Eml::new(path, cx)));
+        let this = cx.weak_entity();
+        let done = move |opened: Result<WindowHandle<Eml>, Unopened>, cx: &mut App| match opened {
             Ok(_) => log::info!("mail: a message file opened"),
-            Err(error) => this
-                .update(cx, |mail, cx| {
-                    mail.failed("mail.eml.unopened", &format!("{error:#}"), cx)
-                })
-                .unwrap_or_else(|gone| log::warn!("mail: no window to say {error:#}: {gone}")),
-        })
-        .detach();
+            Err(Unopened::Closed) => {
+                log::info!("mail: a message file's window closed as it opened")
+            }
+            Err(Unopened::Failed(error)) => this
+                .update(cx, |mail, cx| mail.failed("mail.eml.unopened", &error, cx))
+                .unwrap_or_else(|gone| log::warn!("mail: no window to say {error}: {gone}")),
+        };
+        ely_ui::opener::open(None, start, done, cx).detach();
     }
 }
 

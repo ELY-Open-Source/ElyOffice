@@ -112,7 +112,7 @@ fn a_packaged_app_names_its_command_and_downloads_nothing(cx: &mut gpui::TestApp
             cx,
         );
         assert_eq!(updates.command().as_deref(), Some(command.as_str()));
-        updates.download(cx);
+        updates.download(&release("9.1.0", "https://c"), cx);
         assert_eq!(
             updates.offer.as_ref().map(|(_, phase)| phase.clone()),
             Some(Phase::Offered)
@@ -216,9 +216,11 @@ fn the_dialog_follows_the_offer_and_closes_with_it(cx: &mut gpui::TestAppContext
         1,
         "the dialog stays while the offer does"
     );
-    let shown = updates.read_with(cx, |updates, _| match &updates.dialog {
-        Some(Dialog::Open { shown, .. }) => Some(shown.window_id()),
-        _ => None,
+    let shown = updates.read_with(cx, |updates, _| {
+        updates
+            .dialog
+            .as_ref()
+            .map(|dialog| dialog.shown.window_id())
     });
     assert_eq!(
         shown,
@@ -232,4 +234,50 @@ fn the_dialog_follows_the_offer_and_closes_with_it(cx: &mut gpui::TestAppContext
         "a dismissed offer closes its dialog"
     );
     assert!(updates.read_with(cx, |updates, _| updates.dialog.is_none()));
+}
+
+#[gpui::test]
+fn an_offer_changed_while_its_dialog_opens_shows_no_other(cx: &mut gpui::TestAppContext) {
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        crate::i18n::install_as("en-US", cx);
+    });
+    let updates = cx.new(|_| {
+        made(
+            bundle(),
+            Some((release("9.0.0", "https://a"), Phase::Offered)),
+        )
+    });
+    cx.update(|cx| {
+        view::open(&updates, cx);
+        updates.update(cx, |updates, cx| {
+            updates.offer = Some((release("10.0.0", "https://b"), Phase::Offered));
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.windows().is_empty(),
+        "no dialog shows 9 while 10 is offered"
+    );
+    assert!(updates.read_with(cx, |updates, _| updates.dialog.is_none()));
+    // A button bound to 9 fetches nothing while 10 is offered.
+    updates.update(cx, |updates, cx| {
+        updates.download(&release("9.0.0", "https://a"), cx)
+    });
+    let phase = updates.read_with(cx, |updates, _| updates.offer.clone().map(|offer| offer.1));
+    assert_eq!(phase, Some(Phase::Offered));
+    cx.update(|cx| view::open(&updates, cx));
+    cx.run_until_parked();
+    let shown = updates.read_with(cx, |updates, _| {
+        updates
+            .dialog
+            .as_ref()
+            .map(|dialog| dialog.release.version.to_string())
+    });
+    assert_eq!(
+        shown.as_deref(),
+        Some("10.0.0"),
+        "opened again, it shows 10"
+    );
 }

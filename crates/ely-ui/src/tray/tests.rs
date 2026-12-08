@@ -35,19 +35,17 @@ fn installed(cx: &mut TestAppContext) {
 }
 
 async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
-    let window = cx
-        .update(|cx| {
-            crate::run::main_window(
-                APP,
-                crate::run::Smoke::Off,
-                |_, window, cx| root(window, cx),
-                cx,
-            )
-        })
-        .await
-        .expect("a window");
-    cx.update(|cx| super::set_main(APP, window, cx));
-    window
+    cx.update(|cx| {
+        crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| root(window, cx),
+            |_, _| {},
+            cx,
+        )
+    })
+    .await
+    .expect("a window")
 }
 
 fn close(window: AnyWindowHandle, cx: &mut TestAppContext) {
@@ -127,13 +125,13 @@ async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) 
     cx.update(|cx| super::closed(again[0].window_id(), cx));
     close(again[0], cx);
     cx.update(|cx| {
-        let opening = crate::run::main_window(
+        drop(crate::run::main_window(
             APP,
             crate::run::Smoke::Off,
             |_, window, cx| root(window, cx),
+            |_, _| {},
             cx,
-        );
-        drop(super::open_main(APP, opening, cx));
+        ));
         super::picked(0, cx);
     });
     cx.run_until_parked();
@@ -176,4 +174,34 @@ mod host {
         let tray = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
         (!tray.is_null()).then_some(())
     }
+}
+
+/// Steps until a window is made, before its opener resumes.
+fn until_made(cx: &mut TestAppContext, before: usize) -> AnyWindowHandle {
+    while cx.update(|cx| cx.windows().len()) == before {
+        assert!(cx.executor().tick(), "no window was made");
+    }
+    *cx.update(|cx| cx.windows()).last().expect("a window")
+}
+
+#[gpui::test]
+async fn a_main_window_closed_as_it_opens_is_never_taken(cx: &mut TestAppContext) {
+    installed(cx);
+    cx.update(crate::draining::quit_with_last_window);
+    let opening = cx.update(|cx| {
+        crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            |_, window, cx| root(window, cx),
+            |_, _| {},
+            cx,
+        )
+    });
+    let made = until_made(cx, 0);
+    close(made, cx);
+    assert!(opening.await.is_err(), "a closed window is no main window");
+    assert_eq!(cx.update(|cx| super::main(cx)), None, "none is kept");
+    let shown = cx.update(super::show_main).await;
+    assert_eq!(shown, None, "a hand-over finds no window");
+    assert_eq!(cx.quit_requests(), 1, "the app quits");
 }

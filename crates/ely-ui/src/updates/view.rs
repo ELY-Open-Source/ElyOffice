@@ -11,7 +11,8 @@ use gpui::{
     WindowHandle, div,
 };
 
-use super::{Dialog, Phase, Release, Updates};
+use super::{Dialog, Phase, Updates};
+use crate::opener::Unopened;
 
 impl Render for Updates {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -39,17 +40,15 @@ impl Render for Updates {
 /// The offer, its download and restart, in a dialog.
 pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
     // One dialog: a second click brings it forward.
-    let shown = match this.read(cx).dialog.as_ref() {
-        Some(Dialog::Opening) => return log::info!("updates: the dialog is opening"),
-        Some(Dialog::Open { shown, .. }) => Some(*shown),
-        None => None,
-    };
-    if let Some(shown) = shown
+    if let Some(shown) = this.read(cx).dialog.as_ref().map(|dialog| dialog.shown)
         && shown
             .update(cx, |_, window, _| window.activate_window())
             .is_ok()
     {
         return log::info!("updates: the open dialog comes forward");
+    }
+    if let Some(joined) = crate::opener::join(KEY, cx) {
+        return joined.detach();
     }
     let updates = this.read(cx);
     let Some((release, phase)) = updates.offer.clone() else {
@@ -72,41 +71,46 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
         ];
         dialog = dialog.note(crate::i18n::text(cx, "updates.package", &args));
     } else {
+        // Its buttons act on the release it shows.
         let (download, restart) = (this.clone(), this.clone());
+        let (fetch, install) = (release.clone(), release.clone());
         dialog = dialog
             .on_download(move |window, cx| {
-                download.update(cx, |updates, cx| updates.download(cx));
+                download.update(cx, |updates, cx| updates.download(&fetch, cx));
                 window.remove_window();
             })
-            .on_restart(move |_, cx| restart.update(cx, |updates, cx| updates.restart(cx)));
+            .on_restart(move |_, cx| {
+                restart.update(cx, |updates, cx| updates.restart(&install, cx))
+            });
     }
     log::info!("updates: the dialog opens for {name} {version}");
-    let opening = dialog.open(cx);
-    this.update(cx, |updates, _| updates.dialog = Some(Dialog::Opening));
     let this = this.clone();
-    cx.spawn(async move |cx| {
-        let handle = match opening.await {
+    let done = move |opened: Result<WindowHandle<Hosted<UpdateDialog>>, Unopened>, cx: &mut App| {
+        let handle = match opened {
             Ok(handle) => handle,
-            Err(error) => {
-                log::error!("updates: the dialog did not open: {error}");
-                return this.update(cx, |updates, cx| {
-                    updates.dialog = None;
+            Err(Unopened::Closed) => return,
+            Err(Unopened::Failed(error)) => {
+                return this.update(cx, |_, cx| {
                     cx.emit(super::UpdateNews::Failed(error.to_string()))
                 });
             }
         };
-        cx.update(|cx| {
-            let follow = cx.observe(&this, move |this, cx| follow(&this, handle, &release, cx));
-            this.update(cx, |updates, _| {
-                updates.dialog = Some(Dialog::Open {
-                    shown: handle,
-                    _follow: follow,
-                })
-            });
+        let following = cx.observe(&this, move |this, cx| follow(&this, handle, cx));
+        this.update(cx, |updates, _| {
+            updates.dialog = Some(Dialog {
+                shown: handle,
+                release,
+                _follow: following,
+            })
         });
-    })
-    .detach();
+        // The offer may have moved while it opened.
+        follow(&this, handle, cx);
+    };
+    crate::opener::open(Some(KEY), |cx| dialog.open(cx), done, cx).detach();
 }
+
+/// The update dialog's opening key.
+const KEY: &str = "update";
 
 fn state_of(phase: &Phase) -> UpdateState {
     match phase {
@@ -117,17 +121,15 @@ fn state_of(phase: &Phase) -> UpdateState {
 }
 
 /// The dialog shows the offer now, or closes with it.
-fn follow(
-    this: &Entity<Updates>,
-    handle: WindowHandle<Hosted<UpdateDialog>>,
-    shown: &Release,
-    cx: &mut App,
-) {
+fn follow(this: &Entity<Updates>, handle: WindowHandle<Hosted<UpdateDialog>>, cx: &mut App) {
     let updates = this.read(cx);
+    let shown = (updates.dialog.as_ref())
+        .filter(|dialog| dialog.shown == handle)
+        .map(|dialog| &dialog.release);
     let state = updates
         .offer
         .as_ref()
-        .filter(|(release, _)| !updates.dismissed && release == shown)
+        .filter(|(release, _)| !updates.dismissed && Some(release) == shown)
         .map(|(_, phase)| state_of(phase));
     let followed = handle.update(cx, |hosted, window, cx| match state {
         Some(state) => {
@@ -142,7 +144,11 @@ fn follow(
         let this = this.clone();
         cx.defer(move |cx| {
             this.update(cx, |updates, _| {
-                if matches!(&updates.dialog, Some(Dialog::Open { shown, .. }) if *shown == handle) {
+                if updates
+                    .dialog
+                    .as_ref()
+                    .is_some_and(|dialog| dialog.shown == handle)
+                {
                     updates.dialog = None;
                 }
             })

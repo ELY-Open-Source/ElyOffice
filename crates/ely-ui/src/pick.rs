@@ -9,6 +9,7 @@ use gpui::{
     Styled, Window, div, px, size,
 };
 
+use crate::opener::Unopened;
 use crate::{i18n::text, shell::Shell};
 
 /// Runs the choice in `host`'s binary, then exits.
@@ -45,17 +46,23 @@ pub(crate) fn run(host: AppId) {
                 bar.title = Some("Ely Office".into());
             }
             options.app_id = Some("ely-office".into());
-            let opened = cx.open_window(options, move |window, cx| {
-                crate::theme::follow_system(window);
-                cx.new(|cx| Pick::new(image, args, window, cx))
-            });
-            cx.spawn(async move |_| {
-                if let Err(error) = opened.await {
-                    startup::fail(host, &format!("the window did not open: {error:#}"));
-                }
-            })
-            .detach();
+            // Its one window closing quits, even as it opens.
             cx.on_window_closed(|cx, _| cx.quit()).detach();
+            let start = move |cx: &mut gpui::App| {
+                cx.open_window(options, move |window, cx| {
+                    crate::theme::follow_system(window);
+                    cx.new(|cx| Pick::new(image, args, window, cx))
+                })
+            };
+            let done = move |opened: Result<gpui::WindowHandle<Pick>, Unopened>,
+                             cx: &mut gpui::App| {
+                match opened {
+                    Ok(_) => {}
+                    Err(Unopened::Closed) => cx.quit(),
+                    Err(error) => startup::fail(host, &format!("the window did not open: {error}")),
+                }
+            };
+            crate::opener::open(None, start, done, cx).detach();
             cx.activate(true);
         });
 }

@@ -280,15 +280,8 @@ pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
             // No answer: the other copy says the files went untaken.
             let showing = cx.update(|cx| match hand.launch.new_window {
                 true => {
-                    let opening = crate::windows::open(hand.launch.files.is_empty(), cx);
-                    cx.spawn(async move |_| {
-                        opening
-                            .await
-                            .inspect_err(|error| {
-                                log::error!("run: a new window did not open: {error:#}")
-                            })
-                            .ok()
-                    })
+                    let opening = crate::windows::open(hand.launch.files.is_empty(), |_, _| {}, cx);
+                    cx.spawn(async move |_| opening.await.ok())
                 }
                 false => crate::tray::show_main(cx),
             });
