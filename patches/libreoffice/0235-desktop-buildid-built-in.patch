@@ -1,0 +1,93 @@
+Desktop: the BuildId is built in, not read from version.ini
+
+0062 read the BuildId from version.ini at each use. Under load the
+check still saw "development" now and then, with no failed open
+logged. The kernel now carries the buildid version.ini is written
+with: the same git hash, in a header rewritten only when it
+changes. No file read stands between the kernel and its BuildId.
+
+diff --git a/desktop/CustomTarget_buildid.mk b/desktop/CustomTarget_buildid.mk
+new file mode 100644
+index 0000000..69a95e4
+--- /dev/null
++++ b/desktop/CustomTarget_buildid.mk
+@@ -0,0 +1,26 @@
++# -*- Mode: makefile-gmake; tab-width: 4; indent-tabs-mode: t -*-
++#
++# This file is part of the LibreOffice project.
++#
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++#
++
++# Ely: the buildid version.ini writes, built into the kernel.
++$(eval $(call gb_CustomTarget_CustomTarget,desktop/buildid))
++
++desktop_buildid_HXX := $(gb_CustomTarget_workdir)/desktop/buildid/ely_buildid.hxx
++desktop_buildid_ID := $(shell cd $(SRCDIR) && git log -1 --format=%H)
++desktop_buildid_TEXT := \#define ELY_BUILDID "$(desktop_buildid_ID)"
++
++$(call gb_CustomTarget_get_target,desktop/buildid) : $(desktop_buildid_HXX)
++
++.PHONY: desktop_buildid_always
++
++# Rewritten only when the id changes.
++$(desktop_buildid_HXX) : desktop_buildid_always | $(gb_CustomTarget_workdir)/desktop/buildid/.dir
++	$(if $(desktop_buildid_ID),,$(error desktop/buildid: git gave no buildid in $(SRCDIR)))
++	$(if $(subst x$(desktop_buildid_TEXT),,x$(file < $@)),$(file > $@,$(desktop_buildid_TEXT)))
++
++# vim: set noet sw=4 ts=4:
+diff --git a/desktop/Library_sofficeapp.mk b/desktop/Library_sofficeapp.mk
+index 4e24628..57bf9f2 100644
+--- a/desktop/Library_sofficeapp.mk
++++ b/desktop/Library_sofficeapp.mk
+@@ -34,6 +34,7 @@ $(eval $(call gb_Library_use_externals,sofficeapp, \
+ ))
+ 
+ $(eval $(call gb_Library_use_custom_headers,sofficeapp,\
++	desktop/buildid \
+ 	officecfg/registry \
+ ))
+ 
+diff --git a/desktop/Module_desktop.mk b/desktop/Module_desktop.mk
+index 862662e..ca8ebf0 100644
+--- a/desktop/Module_desktop.mk
++++ b/desktop/Module_desktop.mk
+@@ -11,6 +11,7 @@ $(eval $(call gb_Module_Module,desktop))
+ 
+ $(eval $(call gb_Module_add_targets,desktop,\
+     CustomTarget_desktop_unopackages_install \
++    CustomTarget_buildid \
+     GeneratedPackage_desktop_unopackages_install \
+     Library_deployment \
+     Library_deploymentgui \
+diff --git a/desktop/source/app/app.cxx b/desktop/source/app/app.cxx
+index 9ff19fa..2984fd4 100644
+--- a/desktop/source/app/app.cxx
++++ b/desktop/source/app/app.cxx
+@@ -84,6 +84,7 @@
+ #include <desktop/exithelper.h>
+ #include <sal/log.hxx>
+ #include <ely/log.hxx>
++#include <ely_buildid.hxx>
+ #include <toolkit/helper/vclunohelper.hxx>
+ #include <comphelper/lok.hxx>
+ #include <comphelper/configuration.hxx>
+@@ -417,14 +418,10 @@ CommandLineArgs& Desktop::GetCommandLineArgs()
+ 
+ namespace {
+ 
+-// Read at each use; an early failure must not stick.
++// Ely: built in, as version.ini writes it.
+ OUString BuildId()
+ {
+-    OUString sBuildId = utl::Bootstrap::getBuildIdData(OUString());
+-    if (!sBuildId.isEmpty())
+-        return sBuildId;
+-    ELY_WARN("desktop.app", "version.ini gave no buildid; saying development");
+-    return u"development"_ustr;
++    return u"" ELY_BUILDID ""_ustr;
+ }
+ 
+ }
