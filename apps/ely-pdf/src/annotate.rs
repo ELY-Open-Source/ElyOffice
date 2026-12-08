@@ -333,15 +333,18 @@ impl PdfView {
                 self.mark_regions(page, boxes, None, cx);
                 continue;
             }
-            let shape = match self.tool {
-                Tool::Highlight => Shape::Highlight(boxes),
-                Tool::Underline => Shape::Underline(boxes),
-                _ => Shape::StrikeOut(boxes),
+            let (shape, rgb) = match self.tool {
+                Tool::Highlight => (
+                    Shape::Highlight(boxes),
+                    Some(ely_ui::settings::highlight::current(cx)),
+                ),
+                Tool::Underline => (Shape::Underline(boxes), None),
+                _ => (Shape::StrikeOut(boxes), None),
             };
             annots.push(NewAnnot {
                 page,
                 shape,
-                rgb: None,
+                rgb,
                 contents: String::new(),
                 author: String::new(),
             });

@@ -83,6 +83,8 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("pdf.object.replace", "Thay ảnh…"),
     ("pdf.object.delete", "Xóa"),
     ("pdf.annot.delete_highlight", "Xóa tô sáng"),
+    ("pdf.annot.highlight_color", "Màu tô sáng"),
+    ("pdf.annot.change_color", "Đổi màu…"),
     (
         "pdf.object.changed",
         "Tài liệu đã thay đổi trong lúc đó; chưa làm gì cả.",

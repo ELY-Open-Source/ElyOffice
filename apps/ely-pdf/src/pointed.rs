@@ -1,4 +1,4 @@
-//! A right-click on a highlight offers to delete it (#188).
+//! A right-click on a highlight: delete (#188), recolour (#212).
 
 use ely_gpui_component::menus::{ContextMenu, Menu, MenuItem};
 use ely_ui::menu::Offer;
@@ -49,7 +49,26 @@ impl PdfView {
                 }
             },
         );
-        Some(offer.host("pdf-annot-menu", Menu::new().item(delete)))
+        let this = cx.entity().downgrade();
+        let recolor = MenuItem::new(Viewer::text(cx, "pdf.annot.change_color", &[])).on_click(
+            move |_, cx| {
+                if let Err(error) = this.update(cx, |view, cx| view.recolor_pointed(pointed, cx)) {
+                    log::warn!("pdf: a highlight menu without its view: {error}");
+                }
+            },
+        );
+        Some(offer.host("pdf-annot-menu", Menu::new().item(recolor).item(delete)))
+    }
+
+    /// Picks the pointed highlight into the panel's palette.
+    pub fn recolor_pointed(&mut self, (page, id, version): Pointed, cx: &mut Context<Self>) {
+        self.offer = None;
+        if self.version != version {
+            let text = Viewer::text(cx, "pdf.object.changed", &[]);
+            return cx.emit(Failed(text.to_string()));
+        }
+        self.pick_note(page, id, cx);
+        cx.notify();
     }
 
     /// Deletes the pointed highlight if nothing changed since.

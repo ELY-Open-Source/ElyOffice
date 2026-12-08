@@ -2,12 +2,16 @@
 
 use ely_gpui_component::{
     buttons::{IconButton, ToggleButton, ToggleItem},
-    forms::NumberInput,
+    forms::{ColorPalette, ColorSwatch, NumberInput},
+    overlays::Popover,
     primitives::IconName,
     shell::{Toolbar, ZoomControl},
     theme::ControlSize,
 };
-use gpui::{Action, Context, InteractiveElement as _, ParentElement as _, Styled as _, div};
+use gpui::{
+    Action, AnyElement, App, Context, Hsla, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, Styled as _, div, rgb,
+};
 
 use crate::{keys, viewer::Viewer};
 
@@ -121,6 +125,11 @@ impl Viewer {
                     .debug_selector(move || format!("pdf-highlighter {marking}"))
                     .child(highlighter),
             )
+            .child(
+                div()
+                    .debug_selector(|| "pdf-highlight-color".into())
+                    .child(highlight_color(cx)),
+            )
             .child(div().debug_selector(|| "pdf-zoom".into()).child(zoom))
             .child(div().debug_selector(|| "pdf-fit-width".into()).child(width))
             .child(div().debug_selector(|| "pdf-fit-page".into()).child(fit));
@@ -131,4 +140,37 @@ impl Viewer {
                 .child(tools),
         )
     }
+}
+
+/// The highlight colour as a swatch; it opens the palette.
+fn highlight_color(cx: &App) -> AnyElement {
+    let current = ely_ui::settings::highlight::current(cx);
+    let named = Viewer::text(cx, "pdf.annot.highlight_color", &[]);
+    Popover::with_opener(
+        "pdf-highlight-popover",
+        move |toggle| {
+            ColorSwatch::new("pdf-highlight-swatch", Hsla::from(rgb(current)))
+                .tooltip(named.clone())
+                .on_click(move |window, cx| toggle(window, cx))
+        },
+        move |close, _, _| {
+            let colors = ely_ui::settings::highlight::COLORS;
+            let swatches = colors.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
+            let palette = ColorPalette::new("pdf-highlight", swatches.clone())
+                .columns(6)
+                .selected(rgb(current))
+                .on_change(move |color, window, cx| {
+                    if let Some(at) = swatches.iter().position(|(_, swatch)| *swatch == color) {
+                        close(window, cx);
+                        log::info!("pdf: highlights take #{:06X}", colors[at]);
+                        ely_ui::settings::highlight::set(colors[at], cx);
+                        cx.refresh_windows();
+                    }
+                });
+            div()
+                .debug_selector(|| "pdf-highlight-palette".into())
+                .child(palette)
+        },
+    )
+    .into_any_element()
 }

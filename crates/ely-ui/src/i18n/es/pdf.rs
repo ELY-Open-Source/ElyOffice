@@ -89,6 +89,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("pdf.object.replace", "Reemplazar imagen…"),
     ("pdf.object.delete", "Eliminar"),
     ("pdf.annot.delete_highlight", "Eliminar resaltado"),
+    ("pdf.annot.highlight_color", "Color de resaltado"),
+    ("pdf.annot.change_color", "Cambiar color…"),
     (
         "pdf.object.changed",
         "El documento cambió mientras tanto; no se hizo nada.",
