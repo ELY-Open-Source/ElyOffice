@@ -1,34 +1,38 @@
-//! #211: logs once a Writer layout stalled after load.
+//! #211: notes once a Writer layout pending after load.
 
 use std::io;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use super::{waits, with_doc};
-use crate::ffi::Document;
+use super::{docs, waits};
+use crate::ipc::Unpack;
 
 /// The first request this long after a load checks it.
 const AFTER: Duration = Duration::from_secs(10);
+/// After this much quiet, an edit's layout has run.
+const IDLE: Duration = Duration::from_secs(1);
 
-/// Text documents loaded: their number, when, and pages then.
-static WATCHED: Mutex<Vec<(u64, Instant, usize)>> = Mutex::new(Vec::new());
+/// When the last reply went out.
+static ANSWERED: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// What holds Writer's idle layout, from patch 0234.
-struct Held {
+/// Text documents loaded: number, when, size notifications then.
+static WATCHED: Mutex<Vec<(u64, Instant, u64)>> = Mutex::new(Vec::new());
+
+/// Writer's layout as patch 0234 reads it.
+struct Layout {
+    pages: u64,
     pending: bool,
     progress: bool,
     action: bool,
 }
 
-impl Held {
+impl Layout {
     fn read(json: &str) -> io::Result<Self> {
         let value: serde_json::Value = serde_json::from_str(json).map_err(io::Error::other)?;
-        let flag = |name: &str| {
-            value[name]
-                .as_bool()
-                .ok_or_else(|| io::Error::other(format!("the layout state lacks {name}")))
-        };
+        let lacks = |name: &str| io::Error::other(format!("the layout state lacks {name}"));
+        let flag = |name: &str| value[name].as_bool().ok_or_else(|| lacks(name));
         Ok(Self {
+            pages: value["pages"].as_u64().ok_or_else(|| lacks("pages"))?,
             pending: flag("pending")?,
             progress: flag("progress")?,
             action: flag("action")?,
@@ -36,14 +40,24 @@ impl Held {
     }
 }
 
-/// Watches a text document just loaded.
-pub(super) fn loaded(id: u64, doc: &Document) -> io::Result<()> {
-    if doc.kind() != 0 {
-        return Ok(());
+/// Marks a reply sent; a load's starts a watch.
+pub(super) fn answered(load: bool, reply: &[u8]) {
+    *ANSWERED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+    if load {
+        watch(reply);
     }
-    let pages = pages(doc)?;
-    watched().push((id, Instant::now(), pages));
-    Ok(())
+}
+
+/// Watches a text document from its load reply.
+fn watch(reply: &[u8]) {
+    let mut unpack = Unpack::new(reply);
+    match (unpack.u64(), unpack.u64()) {
+        (Ok(id), Ok(0)) => watched().push((id, Instant::now(), crate::events::sized(id))),
+        (Ok(_), Ok(_)) => {}
+        (Err(error), _) | (_, Err(error)) => {
+            log::warn!("lok-worker: a load reply unread: {error}");
+        }
+    }
 }
 
 /// Stops watching a closed document.
@@ -51,60 +65,47 @@ pub(super) fn forget(id: u64) {
     watched().retain(|&(watched, ..)| watched != id);
 }
 
-/// Checks each document due; `queued` requests wait now.
+/// Checks the first document due; `queued` requests wait now.
 pub(super) fn check(queued: usize) {
-    let due: Vec<_> = {
+    let answered = *ANSWERED.lock().unwrap_or_else(PoisonError::into_inner);
+    // Only after a quiet spell: an edit's layout has run.
+    if answered.is_none_or(|at| at.elapsed() < IDLE) {
+        return;
+    }
+    let due = {
         let mut watched = watched();
-        let (due, later) = watched
-            .drain(..)
-            .partition(|&(_, at, _)| at.elapsed() >= AFTER);
-        *watched = later;
-        due
+        let first = watched.iter().position(|&(_, at, _)| at.elapsed() >= AFTER);
+        first.map(|at| watched.remove(at))
     };
-    for (id, _, early) in due {
-        if let Err(error) = with_doc(id, |doc| held(doc, early, queued)).and_then(|held| held) {
-            log::warn!("lok-worker: the layout check failed: {error}");
-        }
+    let Some((id, at, sized)) = due else {
+        return;
+    };
+    // The kernel resized it since: its layout moved.
+    if crate::events::sized(id) != sized {
+        return;
+    }
+    let read = {
+        let docs = docs().lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(doc) = docs.get(&id) else {
+            return;
+        };
+        doc.command_values(crate::commands::IDLE_LAYOUT)
+    };
+    match read.and_then(|json| Layout::read(&json)) {
+        Ok(layout) if layout.pending => log::info!(
+            "lok-worker: idle layout pending at {} pages, {}s after load \
+             (progress {}, action {}, queued {queued}, waits {})",
+            layout.pages,
+            at.elapsed().as_secs(),
+            layout.progress,
+            layout.action,
+            waits::count(),
+        ),
+        Ok(_) => {}
+        Err(error) => log::warn!("lok-worker: the layout check failed: {error}"),
     }
 }
 
-/// Logs the gate when the pages have not grown.
-fn held(doc: &Document, early: usize, queued: usize) -> io::Result<()> {
-    let pages = pages(doc)?;
-    let json = doc.command_values(crate::commands::IDLE_LAYOUT)?;
-    let held = Held::read(&json)?;
-    if !held.pending || pages > early {
-        return Ok(());
-    }
-    let waits = waits::count();
-    // In the order Writer's idle job asks.
-    let gate = if held.progress {
-        "progress"
-    } else if held.action {
-        "action"
-    } else if queued > 0 || waits > 0 {
-        "input"
-    } else {
-        "scheduler"
-    };
-    log::info!(
-        "lok-worker: idle layout stalled at {pages} pages {}s after load, held by {gate} \
-         (progress {}, action {}, queued {queued}, waits {waits})",
-        AFTER.as_secs(),
-        held.progress,
-        held.action,
-    );
-    Ok(())
-}
-
-fn pages(doc: &Document) -> io::Result<usize> {
-    let rects = doc.page_rects()?;
-    Ok(rects
-        .split(';')
-        .filter(|part| !part.trim().is_empty())
-        .count())
-}
-
-fn watched() -> std::sync::MutexGuard<'static, Vec<(u64, Instant, usize)>> {
+fn watched() -> std::sync::MutexGuard<'static, Vec<(u64, Instant, u64)>> {
     WATCHED.lock().unwrap_or_else(PoisonError::into_inner)
 }

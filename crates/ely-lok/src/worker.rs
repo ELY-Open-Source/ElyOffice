@@ -185,6 +185,10 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         log::info!("lok-worker: shutdown");
         quit(if outcome.is_ok() { 0 } else { 1 });
     }
+    // Sampled before an edit can invalidate the layout.
+    if !matches!(tag, tag::LOAD | tag::IMPORT) {
+        stall::check(queued());
+    }
     // Bumped first: events it causes carry the new revision.
     revision::bump(tag, payload);
     let mut unpack = Unpack::new(payload);
@@ -342,8 +346,10 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         quit(1);
     }
     drop(out);
-    // Answered first: the check never delays a reply.
-    stall::check(queued());
+    stall::answered(
+        matches!(tag, tag::LOAD | tag::IMPORT) && reply.0 == tag::OK,
+        &reply.1,
+    );
 }
 
 /// Requests read and not yet answered.
@@ -409,7 +415,6 @@ fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64>
         crate::events::rescaled(id, zoom);
     }
     save::opened_with(id, &password);
-    stall::loaded(id, &doc)?;
     let mut docs = docs().lock().expect("the docs lock");
     docs.insert(id, doc);
     log::info!("lok-worker: {} documents open", docs.len());

@@ -102,6 +102,8 @@ struct Slot {
     zoom: (i32, i32),
     /// A spreadsheet: its links carry the click position.
     sheet: bool,
+    /// Size notifications from the kernel; zooms excluded.
+    sized: u64,
     painted: painted::Painted,
 }
 
@@ -251,6 +253,7 @@ fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
         SIZE_CHANGED => {
             batch.cell.sheets += 1;
             batch.resized += 1;
+            slot.sized += 1;
         }
         HEADER | GEOMETRY => batch.cell.headers += 1,
         FONTS => match fonts_of(text) {
@@ -440,6 +443,15 @@ pub fn wait_cropping(id: u64, timeout: Duration) -> bool {
             .expect("the events wait")
             .0;
     }
+}
+
+/// Size notifications the kernel sent for `id`.
+pub fn sized(id: u64) -> u64 {
+    slots()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&id)
+        .map_or(0, |slot| slot.sized)
 }
 
 /// The client zoom last set on `id`, in tile units.

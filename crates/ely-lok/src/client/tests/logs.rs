@@ -20,10 +20,7 @@ struct Heard;
 
 impl log::Log for Heard {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
-        matches!(
-            metadata.target(),
-            "lok-worker" | "ely_lok::worker::stages" | "ely_lok::worker::stall"
-        )
+        matches!(metadata.target(), "lok-worker" | "ely_lok::worker::stages")
     }
 
     fn log(&self, record: &log::Record) {
