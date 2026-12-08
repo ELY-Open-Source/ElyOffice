@@ -168,7 +168,7 @@ async fn a_new_window_closed_as_it_opens_is_never_taken(cx: &mut TestAppContext)
         .expect("the first");
     cx.update(crate::draining::quit_with_last_window);
     let opening = cx.update(|cx| super::open(true, |_, _| {}, cx));
-    // The first closes, then the new one before its opener resumes.
+    // Both close before the new one is taken.
     first
         .update(cx, |_, window, _| window.remove_window())
         .expect("the first");

@@ -191,7 +191,7 @@ fn a_draft_deleted_while_its_window_closes_as_it_opens_goes() {
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     let id = shelve_one(&mail, cx);
     cx.update(|_, app| mail.update(app, |mail, cx| mail.reopen(id, cx)));
-    // Stop once the window is made, before its opener takes it.
+    // Stop once the window exists, before its opener resumes.
     while composing(cx).is_empty() {
         assert!(cx.executor().tick(), "the window never came");
     }

@@ -36,7 +36,7 @@ pub fn allowed(cx: &App) -> bool {
     cx.has_global::<Windows>()
 }
 
-/// Opens another window, offset from the front one; `then` gets it.
+/// Opens another window off the front one; `then` gets it.
 pub fn open(
     fresh: bool,
     then: impl FnOnce(Opened, &mut App) + 'static,

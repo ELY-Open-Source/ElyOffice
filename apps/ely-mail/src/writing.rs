@@ -294,7 +294,7 @@ impl Mail {
         );
     }
 
-    /// Opens a window to write in; `then` gets it or why not.
+    /// Opens a window to write in; `then` gets it.
     pub fn open_compose(
         &mut self,
         opening: Opening,

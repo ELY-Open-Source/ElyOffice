@@ -214,7 +214,7 @@ pub fn show_main(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
     })
 }
 
-/// Opens a document window; until it ends it counts as coming.
+/// Opens a document window, counted as coming meanwhile.
 pub(crate) fn open<V: 'static>(
     app: AppId,
     key: Option<&'static str>,

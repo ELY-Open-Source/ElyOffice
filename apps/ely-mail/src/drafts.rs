@@ -333,8 +333,7 @@ fn aimed(
     Ok(Some((mailbox, draft.remote)))
 }
 
-/// The message window that holds this draft.
-/// Its window opened or not; a delete asked meanwhile runs now.
+/// Its window ended; a pending delete runs now.
 fn reopened(
     mail: &WeakEntity<Mail>,
     id: DraftId,
@@ -376,6 +375,7 @@ pub fn discard(
     }
 }
 
+/// The message window that holds this draft.
 pub fn holder(id: DraftId, cx: &App) -> Option<WindowHandle<Compose>> {
     cx.windows().into_iter().find_map(|each| {
         let compose = each.downcast::<Compose>()?;

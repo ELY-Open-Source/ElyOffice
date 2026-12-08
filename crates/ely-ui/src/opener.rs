@@ -43,7 +43,7 @@ pub fn join(key: &'static str, cx: &mut App) -> Option<Task<Opened>> {
     Some(wait(waiting, cx))
 }
 
-/// Opens through `start`; `done` gets a live window or why not.
+/// Opens through `start`; `done` gets a live window.
 pub fn open<V: 'static>(
     key: Option<&'static str>,
     start: impl FnOnce(&mut App) -> Task<anyhow::Result<WindowHandle<V>>>,

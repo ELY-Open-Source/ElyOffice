@@ -261,7 +261,7 @@ fn an_offer_changed_while_its_dialog_opens_shows_no_other(cx: &mut gpui::TestApp
         "no dialog shows 9 while 10 is offered"
     );
     assert!(updates.read_with(cx, |updates, _| updates.dialog.is_none()));
-    // A button bound to 9 fetches nothing while 10 is offered.
+    // A button bound to 9 fetches nothing now.
     updates.update(cx, |updates, cx| {
         updates.download(&release("9.0.0", "https://a"), cx)
     });
