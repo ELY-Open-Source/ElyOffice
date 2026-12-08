@@ -2668,6 +2668,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 组件库最终 rev：c406cdefe2ac2395bb72fa9d2b08c93f3711406f（其 main；同钉 95b1ddd3）。dev-5 的修复 6010aed7 已提交，改 pin 后三机完整 verify，再送第 2 轮。ely-gpui-pre 已有 CI（其 main ab76ff0 的 `tests.yml`，每晚与手动，三系统跑各 crate 全部测试；上次运行 47956555378 绿）——本方发布的门里去掉的 gpui 测试由它接住
   - dev-5 交 286a4a75（修四条加自查出的两处同类空档：`windows::open` 开窗期间关最后一扇误退出、ElyMail 草稿重开；组件库 pin c406cdef，其 CI success；Cargo.lock 只 31 个组件库包换 rev）。三机在 286a4a75 上完整 verify 皆退出码 0。未测：放映提前结束时仍有窗口在开；将到的窗口失败后退出。送第 2 轮
   - 第 2 轮 FAIL：阻断 3（开窗任务恢复前窗口已关，失效句柄仍被登记成主窗；更新弹窗显示旧版而下载新版；草稿已确认删除、重开的窗口先关时删除被吞）；上轮各条、来源与锁文件认可。lead 读 diff 判根因：8 个开窗点各自手写“记状态、等待、登记”，每轮漏同一类交错。定改法：收成 ely-ui 的一个开窗收口（发起前登记进行中；恢复时核句柄有效，失效与失败同一条收口；监听不留空档；收口时重读此刻的状态），8 处都经它。发回 dev-5，剩一轮
+  - 第 3 轮（末轮）已送审：0025ac76（ely-ui 新增一条开窗收口，管 8 个开窗点）；三机完整 verify 过（Windows 3206、Omarchy 3260、Mac 重跑 3210，首轮败的是 R28.34 列的 aids 偶发）。
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
