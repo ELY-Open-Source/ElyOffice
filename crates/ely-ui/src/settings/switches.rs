@@ -118,18 +118,26 @@ pub fn set(choice: Choice, on: bool, cx: &mut App) {
     let Some(store) = switches.store.clone() else {
         return super::unsaved(choice.key, Some("no settings file for this app".into()), cx);
     };
+    // In the settings' queue: a quit waits for it.
+    let write = super::writes::in_turn(
+        move || {
+            let written = save(&store, choice, on, turn, &latest);
+            // Logged here: the app may have gone when it ends.
+            if let Err(error) = &written {
+                log::error!("settings: {} not saved: {error}", choice.key);
+            }
+            written
+        },
+        cx,
+    );
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let written = cx
-            .background_executor()
-            .spawn(async move { save(&store, choice, on, turn, &latest) })
-            .await;
+        let Some(written) = write.await else {
+            return log::info!("settings: {}'s write gave no answer", choice.key);
+        };
         cx.update(|cx| {
             super::unsaved(
                 choice.key,
-                written.err().map(|error| {
-                    log::error!("settings: {} not saved: {error}", choice.key);
-                    error.to_string().into()
-                }),
+                written.err().map(|error| error.to_string().into()),
                 cx,
             )
         });
@@ -158,7 +166,7 @@ mod tests {
 
     use ely_platform::settings::Store;
 
-    use super::{AUTOSAVE, NOTIFY, parse, save};
+    use super::{AUTOSAVE, NOTIFY, STRUCK, parse, save};
 
     #[test]
     fn a_switch_reads_strictly_and_absent_is_its_default() {
@@ -169,6 +177,35 @@ mod tests {
         for bad in [json!("yes"), json!(1), json!(null)] {
             assert!(parse(AUTOSAVE, Some(&bad)).is_err(), "{bad}");
         }
+    }
+
+    #[gpui::test]
+    fn a_switch_flipped_as_the_app_quits_reads_back(cx: &mut gpui::TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::at(dir.path().join("settings.json"));
+        cx.update(|cx| {
+            crate::settings::install_defaults(cx);
+            cx.global_mut::<super::Switches>().store = Some(store.clone());
+        });
+        let go = crate::settings::writes::gate(cx);
+        cx.update(|cx| {
+            super::set(STRUCK, true, cx);
+            crate::draining::quit(cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(cx.quit_requests(), 0, "the quit waits for the switch");
+        assert!(
+            store.read().unwrap().get(STRUCK.key).is_none(),
+            "not yet written"
+        );
+        go.send(()).expect("the gate waits");
+        cx.run_until_parked();
+        assert_eq!(cx.quit_requests(), 1, "then the app quits");
+        let kept = store.read().unwrap();
+        assert!(
+            parse(STRUCK, kept.get(STRUCK.key)).unwrap(),
+            "the restart reads it"
+        );
     }
 
     #[test]

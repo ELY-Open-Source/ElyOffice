@@ -18,7 +18,8 @@ struct Shared {
     by_kind: Arc<AtomicBool>,
     /// Open tabs' documents, by tab.
     open: Arc<Mutex<BTreeMap<u64, Doc>>>,
-    /// Applications not yet done.
+    /// Applications not yet done, for tests.
+    #[cfg(test)]
     pending: usize,
 }
 
@@ -59,7 +60,10 @@ pub(crate) fn apply<E: 'static>(
 ) {
     let on = switches::on(BY_KIND, cx);
     let shared = cx.default_global::<Shared>();
-    shared.pending += 1;
+    #[cfg(test)]
+    {
+        shared.pending += 1;
+    }
     shared.by_kind.store(on, Ordering::SeqCst);
     let (by_kind, open) = (Arc::clone(&shared.by_kind), Arc::clone(&shared.open));
     let run = ely_lok::behind(worker, move |worker: &mut Worker| {
@@ -73,6 +77,7 @@ pub(crate) fn apply<E: 'static>(
     });
     cx.spawn(async move |this, cx| {
         let applied: io::Result<Option<bool>> = cx.background_executor().spawn(run).await;
+        #[cfg(test)]
         cx.update(|cx| cx.global_mut::<Shared>().pending -= 1);
         let reported = this.update(cx, |host, cx| match applied {
             Ok(Some(by_kind)) => log::info!("doc: changes coloured by kind {by_kind}"),
