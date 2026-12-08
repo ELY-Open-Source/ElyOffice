@@ -471,7 +471,7 @@ fn an_outside_change_asks_and_keep_mine_overwrites() {
     );
 }
 
-pub(crate) mod closing;
+mod closing;
 mod compare;
 mod dropped;
 pub(crate) mod find;

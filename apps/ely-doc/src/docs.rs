@@ -107,6 +107,7 @@ impl Host for Docs {
         tab: &ely_office::Tab<Extra, ely_office::Lok>,
         cx: &mut Context<Self>,
     ) {
+        self.forget_colours(tab.id, cx);
         if matches!(self.dialog, Some(Dialog::Output { tab: of, .. }) if of == tab.id) {
             self.dialog = None;
             cx.notify();

@@ -118,13 +118,54 @@ fn a_colour_queued_before_the_choice_never_wins() {
         let review = panel(&mut cx, &docs);
         cx.update(|app| docs.update(app, |docs, cx| docs.follow_colours(stale, cx)));
         cx.update(|app| review.update(app, |review, cx| review.colour_by_kind(true, cx)));
-        settle(&cx, |app| {
-            docs.read(app)
-                .core
-                .tabs
-                .iter()
-                .all(|tab| tab.view.read(app).settled())
-        });
-        shows(&cx, &docs, &shown, true);
+        settle(&cx, crate::colours::settled);
+        let blue = cx.update(|app| blue(app, &docs, &shown));
+        assert!(blue > 200, "seed {seed}: the choice holds, {blue} blue");
     }
+}
+
+/// A clean file in `dir` with one tracked insertion.
+fn tracked(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let file = dir.join(name);
+    let fodt = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles><style:style style:name="Big" style:family="paragraph"><style:text-properties fo:font-size="20pt"/></style:style></office:automatic-styles>
+ <office:body><office:text><text:tracked-changes><text:changed-region xml:id="put" text:id="put"><text:insertion><office:change-info><dc:creator>Alice</dc:creator><dc:date>2026-01-01T00:00:00</dc:date></office:change-info></text:insertion></text:changed-region></text:tracked-changes><text:p text:style-name="Big">Kept <text:change-start text:change-id="put"/>INSERTED WORDS<text:change-end text:change-id="put"/></text:p></office:text></office:body>
+</office:document>"#;
+    std::fs::write(&file, fodt).expect("the file writes");
+    file
+}
+
+#[test]
+fn closing_the_tab_that_chose_leaves_the_others_coloured() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    for (n, name) in ["kept.fodt", "chose.fodt"].into_iter().enumerate() {
+        let file = tracked(dir.path(), name);
+        with_window(&mut cx, &docs, |docs, _, cx| docs.open_file(file, cx));
+        settle(&cx, |app| docs.read(app).core.tabs.len() == n + 1);
+    }
+    let (kept, chose, gone) = cx.update(|app| {
+        let tabs = &docs.read(app).core.tabs;
+        (tabs[0].doc.clone(), tabs[1].id, tabs[1].doc.clone())
+    });
+    let review = panel(&mut cx, &docs);
+    // The close takes the engine before the choice does.
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.request_close(chose, ely_office::After::Tab, window, cx)
+    });
+    let worker = cx.update(|app| Arc::clone(&docs.read(app).core.worker));
+    settle(&cx, |_| {
+        gone.size(&mut worker.lock().expect("the worker lock"))
+            .is_err()
+    });
+    cx.update(|app| review.update(app, |review, cx| review.colour_by_kind(true, cx)));
+    settle(&cx, crate::colours::settled);
+    let blue = cx.update(|app| blue(app, &docs, &kept));
+    assert!(blue > 200, "the other tab takes the choice, {blue} blue");
 }

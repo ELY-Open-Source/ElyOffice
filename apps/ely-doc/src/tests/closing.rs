@@ -22,7 +22,7 @@ fn file(cx: &mut TestAppContext, dir: &Path) -> PathBuf {
 }
 
 /// Holds the engine's turn until the sender drops.
-pub(crate) fn hold(worker: &Arc<Mutex<ely_lok::Worker>>) -> mpsc::Sender<()> {
+fn hold(worker: &Arc<Mutex<ely_lok::Worker>>) -> mpsc::Sender<()> {
     let (release, wait) = mpsc::channel::<()>();
     let (held, locked) = mpsc::channel();
     let worker = Arc::clone(worker);
