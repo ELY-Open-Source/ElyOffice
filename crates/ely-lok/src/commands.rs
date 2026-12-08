@@ -61,6 +61,11 @@ pub enum Check {
     Finished,
 }
 
+/// Whether `key_code` only moves: arrows, Home, End, Page keys, Escape.
+pub fn moves(key_code: i32) -> bool {
+    matches!(key_code & 0x0FFF, 1024..=1031 | 1281)
+}
+
 /// Whether command `id` may change the document.
 pub fn edits(id: &str) -> bool {
     ![
@@ -166,6 +171,9 @@ pub fn all() -> impl Iterator<Item = &'static Command> {
 /// The font list, read after any font installed meanwhile (0202).
 pub const FONTS_NOW: &str = ".uno:ElyCharFontNames";
 
+/// What holds Writer's idle layout (0234).
+pub const IDLE_LAYOUT: &str = ".uno:ElyIdleLayout";
+
 /// Kernel lists Ely reads: fonts, styles, undo history.
 pub const VALUES: &[&str] = &[
     ".uno:CharFontName",
@@ -179,6 +187,7 @@ pub const VALUES: &[&str] = &[
     ".uno:Formula",
     ".uno:WordCount",
     ".uno:Outline",
+    IDLE_LAYOUT,
     crate::review::READING,
     crate::review::BODY,
     crate::sheet::GEOMETRY,

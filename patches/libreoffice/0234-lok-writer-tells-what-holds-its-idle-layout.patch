@@ -1,0 +1,70 @@
+LOK: Writer tells what holds its idle layout
+
+A long document laid out only its first pages in one session (#211)
+and Ely could not tell why. getCommandValues(".uno:ElyIdleLayout")
+answers the laid-out page count (the root frame's, not a walk of the
+pages) and three flags, and no text: pending, whether any layout still
+waits for the idle format; progress, whether an SfxProgress (the
+document's or the application's) is active, which stops every idle
+job; action, whether a view of the ring has an action pending. The
+worker reads it once, a while after a load, and logs what it finds,
+as observed and without naming a cause.
+
+diff --git a/sw/source/uibase/uno/loktxdoc.cxx b/sw/source/uibase/uno/loktxdoc.cxx
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -63,6 +63,9 @@
+ #include <unoprnms.hxx>
+ #include <unocontentcontrol.hxx>
+ #include <rootfrm.hxx>
++#include <viewsh.hxx>
++#include <IDocumentLayoutAccess.hxx>
++#include <sfx2/progress.hxx>
+ #include <pagefrm.hxx>
+ #include <cntfrm.hxx>
+ #include <IDocumentOutlineNodes.hxx>
+@@ -1157,6 +1160,24 @@ void GetWordCount(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
+     }
+ }
+ 
++/// Implements getCommandValues(".uno:ElyIdleLayout").
++void GetIdleLayout(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
++{
++    SwDoc* pDoc = pDocShell->GetDoc();
++    bool bPending = false;
++    for (SwRootFrame* pLayout : pDoc->GetAllLayouts())
++        bPending = bPending || pLayout->IsIdleFormat();
++    bool bAction = false;
++    if (SwViewShell* pShell = pDoc->getIDocumentLayoutAccess().GetCurrentViewShell())
++        for (const SwViewShell& rShell : pShell->GetRingContainer())
++            bAction = bAction || rShell.ActionPend();
++    const SwRootFrame* pRoot = pDoc->getIDocumentLayoutAccess().GetCurrentLayout();
++    rJsonWriter.put("pages", static_cast<sal_Int64>(pRoot ? pRoot->GetPageNum() : 0));
++    rJsonWriter.put("pending", bPending);
++    rJsonWriter.put("progress", SfxProgress::GetActiveProgress(pDocShell) != nullptr);
++    rJsonWriter.put("action", bAction);
++}
++
+ /// Implements getCommandValues(".uno:CharFonts"): empty when mixed.
+ void GetCharFonts(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
+ {
+@@ -1447,7 +1468,7 @@ bool SwXTextDocument::supportsCommand(std::u16string_view rCommand)
+             u"Bookmark",       u"Field",         u"Layout",
+             u"Formula",        u"WordCount",     u"Outline",
+             u"CharFonts",      u"ExternalLinks", u"ElyUpdateLinks",
+-            u"ElyReading",     u"ElyBody" };
++            u"ElyReading",     u"ElyBody",       u"ElyIdleLayout" };
+ 
+     return std::find(vForward.begin(), vForward.end(), rCommand) != vForward.end();
+ }
+@@ -1542,6 +1563,10 @@ void SwXTextDocument::getCommandValues(tools::JsonWriter& rJsonWriter, std::stri
+     {
+         GetWordCount(rJsonWriter, m_pDocShell);
+     }
++    else if (o3tl::starts_with(rCommand, ".uno:ElyIdleLayout"sv))
++    {
++        GetIdleLayout(rJsonWriter, m_pDocShell);
++    }
+     else if (o3tl::starts_with(rCommand, ".uno:ElyReading"sv))
+     {
+         GetReading(rJsonWriter, m_pDocShell);

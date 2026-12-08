@@ -57,6 +57,11 @@ static NOTED: Condvar = Condvar::new();
 /// A held check without a note goes on after this.
 const HELD_MOST: Duration = Duration::from_secs(60);
 
+/// Client threads waiting for the lock now.
+pub(super) fn count() -> u64 {
+    WAITS.load(Ordering::SeqCst)
+}
+
 /// Whether a client waits for the lock now.
 pub(super) fn any() -> bool {
     let at = HOLD_AT.load(Ordering::SeqCst);

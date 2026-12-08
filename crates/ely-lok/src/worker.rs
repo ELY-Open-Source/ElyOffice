@@ -25,6 +25,7 @@ mod revision;
 mod save;
 mod slides;
 mod stages;
+mod stall;
 mod teardown;
 mod text;
 mod waits;
@@ -184,8 +185,13 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         log::info!("lok-worker: shutdown");
         quit(if outcome.is_ok() { 0 } else { 1 });
     }
+    // Sampled before an edit can invalidate the layout.
+    if !matches!(tag, tag::LOAD | tag::IMPORT) {
+        stall::check(queued());
+    }
     // Bumped first: events it causes carry the new revision.
-    revision::bump(tag, payload);
+    let edited = revision::bump(tag, payload);
+    let typed = edited.filter(|_| stall::edits(tag, payload));
     let mut unpack = Unpack::new(payload);
     let unpack = &mut unpack;
     let outcome = match tag {
@@ -340,6 +346,23 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         log::warn!("lok-worker: frame write failed: {error}");
         quit(1);
     }
+    drop(out);
+    stall::answered(
+        matches!(tag, tag::LOAD | tag::IMPORT) && reply.0 == tag::OK,
+        &reply.1,
+        typed,
+    );
+}
+
+/// Requests read and not yet answered.
+fn queued() -> usize {
+    #[cfg(target_os = "macos")]
+    let pending = &PENDING;
+    #[cfg(windows)]
+    let pending = &messages::PENDING;
+    #[cfg(target_os = "linux")]
+    let pending = &unipoll::PENDING;
+    pending.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 /// Whether the dev-only probes answer (a `--dev` argv flag only).
@@ -416,6 +439,7 @@ fn close(id: u64) {
     }
     closing::forget(id);
     save::forget(id);
+    stall::forget(id);
     docs.remove(&id);
     revision::forget(id);
     slides::forget(id);

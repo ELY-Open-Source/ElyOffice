@@ -27,7 +27,7 @@ const DUE: u32 = WM_APP + 3;
 static WINDOW: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 
 /// Requests posted and not yet answered.
-static PENDING: AtomicUsize = AtomicUsize::new(0);
+pub(super) static PENDING: AtomicUsize = AtomicUsize::new(0);
 
 pub(super) fn serve(lok: Lok, input: Inbound) -> io::Result<()> {
     let lok = Box::leak(Box::new(lok));

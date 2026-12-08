@@ -28,7 +28,7 @@ type Notes = (Mutex<Sender<Note>>, Mutex<Receiver<Note>>);
 static NOTES: OnceLock<Notes> = OnceLock::new();
 
 /// Requests read and not yet answered.
-static PENDING: AtomicUsize = AtomicUsize::new(0);
+pub(super) static PENDING: AtomicUsize = AtomicUsize::new(0);
 
 pub(super) fn serve(lok: Lok, input: Inbound) -> io::Result<()> {
     let lok = Box::leak(Box::new(lok));

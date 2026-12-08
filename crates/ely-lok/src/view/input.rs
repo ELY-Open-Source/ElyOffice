@@ -118,8 +118,7 @@ impl Input {
     /// Whether the input may change the document.
     pub(super) fn edits(&self) -> bool {
         match self {
-            // Arrows, Home, End, Page keys, Escape.
-            Input::Key { key_code, .. } => !matches!(key_code & 0x0FFF, 1024..=1031 | 1281),
+            Input::Key { key_code, .. } => !crate::commands::moves(*key_code),
             Input::Mouse(_)
             | Input::Turn { .. }
             | Input::Copy { cut: false }

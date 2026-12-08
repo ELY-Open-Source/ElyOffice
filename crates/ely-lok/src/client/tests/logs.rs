@@ -11,6 +11,7 @@ use super::show::DECK;
 use super::*;
 
 mod printers;
+mod stalled;
 
 /// What the workers' relays logged: level and message.
 static HEARD: Mutex<Vec<String>> = Mutex::new(Vec::new());
