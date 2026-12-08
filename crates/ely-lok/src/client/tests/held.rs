@@ -1,9 +1,9 @@
-//! A version file held at start is read once freed.
+//! A version file held at start leaves the build intact.
 
 use std::path::Path;
 
 use super::*;
-use crate::handshake::{Check, VERSION_FILE};
+use crate::handshake::VERSION_FILE;
 
 /// Links `from` into `to`, copying `copied` instead.
 fn mirror(from: &Path, to: &Path, copied: &Path) -> std::io::Result<()> {
@@ -47,8 +47,17 @@ fn hold(file: &Path) -> std::fs::File {
         .expect("the version file is held")
 }
 
+/// The buildid a version file gives.
+fn buildid(file: &Path) -> String {
+    let text = std::fs::read_to_string(file).expect("the version file reads");
+    text.lines()
+        .find_map(|line| line.strip_prefix("buildid="))
+        .expect("the version file gives a buildid")
+        .to_string()
+}
+
 #[test]
-fn a_version_file_held_at_start_is_read_once_freed() {
+fn a_version_file_held_at_start_leaves_the_check_passing() {
     let Some(real) = install() else {
         eprintln!("SKIP: no pinned LOK build");
         return;
@@ -60,15 +69,15 @@ fn a_version_file_held_at_start_is_read_once_freed() {
         .join("k")
         .join(real.file_name().expect("its folder"));
     mirror(root, &dir.path().join("k"), &real.join(VERSION_FILE)).expect("the kernel is linked");
-    let held = hold(&install.join(VERSION_FILE));
+    let file = install.join(VERSION_FILE);
+    let held = hold(&file);
     let profile = dir.path().join("p");
-    let mut worker = Worker::launch(&install, &profile, crate::Probe::Text).expect("launched");
-    // Asked as the check asks.
-    worker.check = Check::Checking;
-    let first = worker.build_id().expect("the build while held");
+    let mut worker = Worker::spawn(&install, &profile).expect("the check passes while held");
+    let build = worker.build_id().expect("the build while held");
     drop(held);
-    let second = worker.build_id().expect("the build once freed");
     worker.shutdown().expect("the worker shuts down");
-    assert!(first.contains("development"), "{first}");
-    assert!(second.contains(BUILD_ID), "{second}");
+    let built = format!("\"BuildId\": \"{BUILD_ID}\"");
+    assert!(build.contains(&built), "{build}");
+    // The built-in id and the file's agree.
+    assert_eq!(buildid(&file), BUILD_ID);
 }
