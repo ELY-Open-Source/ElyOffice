@@ -2605,6 +2605,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 交 154cff9a（三条阻断各改并有测试；Windows 3253、Omarchy 3306 过 0 败）；Mac 败一条 ElyPDF 测试（`fit_width_keeps_the_saved_spot_while_the_sidebar_animates`，测试在侧栏动画尾段取了期望宽度的竞争，本条的分批绘制让它更易触发）。lead 定在本条里修（第一阶段不带动画，不放宽断言），修后 Mac 复跑再送第 5 轮
   - dev-5 交 45d3a191（Mac 那条测试第一阶段改为不带动画；Mac 单跑 20 次、套件 6 次皆过，Mac verify 3256、本机 3253 过 0 败）。第 5 轮已送审
   - 第 5 轮 FAIL（45d3a191）：阻断 1（页面继承资源沿 Parent 的查找不受工作预算约束，且走了两次）、待修 1（预算用尽后仍会读入别的资源字典）；第 4 轮三条已解决，侧栏测试的改法认可。同一函数连续三轮各漏一条路径：令 dev-5 列出预扫与估算里全部会解析间接对象的调用并逐处加预算检查。续第 6 轮
+  - dev-5 交 085a2457（自己有界地沿 Parent 找资源并交估算复用；每次读取前先查预算，附全部解析调用的清单；两条新测试改前败；本机 verify 3255 过 0 败，Mac 两个套件皆过）。第 6 轮已送审。本机首次 verify 偶发败一条 ely-doc `tests::markdown::a_document_exports_as_markdown`（the state never settled），单跑 5 次皆过，再见即立条
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
