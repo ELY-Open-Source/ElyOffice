@@ -2,6 +2,17 @@
 # apply-lo-patches.sh --check: pinned commit, whole series, nothing applied.
 set -euo pipefail
 
+# Each case runs under C and a UTF-8 locale.
+if [ -z "${LO_SERIES_LOCALE:-}" ]; then
+  LO_SERIES_LOCALE=C bash "$0"
+  if [ "$(printf 'Z.txt\na.txt\n' | LC_ALL=en_US.UTF-8 sort | head -1)" = a.txt ]; then
+    LO_SERIES_LOCALE=en_US.UTF-8 bash "$0"
+  else
+    echo "lo-series: en_US.UTF-8 sorts as C here; ran C only"
+  fi
+  exit 0
+fi
+export LC_ALL=$LO_SERIES_LOCALE
 root=$(cd "$(dirname "$0")/../.." && pwd)
 fail() {
   echo "FAIL: $*" >&2
@@ -9,7 +20,7 @@ fail() {
 }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-# A three-patch series over a one-file tree.
+# Three patches; the third also touches Z.txt, first under C.
 fake=$work/root
 mkdir -p "$fake/scripts" "$fake/patches/libreoffice"
 cp "$root/scripts/apply-lo-patches.sh" "$fake/scripts/"
@@ -18,7 +29,9 @@ tree() { # name; the same pinned commit each time
   git -C "$work/$1" init -q
   git -C "$work/$1" config core.autocrlf false
   printf 'one\ntwo\nthree\n' >"$work/$1/a.txt"
-  git -C "$work/$1" add a.txt
+  echo other >"$work/$1/b.txt"
+  echo zed >"$work/$1/Z.txt"
+  git -C "$work/$1" add a.txt b.txt Z.txt
   GIT_AUTHOR_DATE="2000-01-01T00:00:00 +0000" GIT_COMMITTER_DATE="2000-01-01T00:00:00 +0000" git -C "$work/$1" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm pin
 }
 tree pattern
@@ -27,7 +40,12 @@ echo "fetch libreoffice-core https://example.invalid/core.git $pin \\" >"$fake/s
 for i in 1 2 3; do
   word=$(sed -n "${i}p" "$work/pattern/a.txt")
   sed -i "${i}s/.*/$word-patched/" "$work/pattern/a.txt"
+  if [ "$i" -eq 3 ]; then echo patched >>"$work/pattern/Z.txt"; fi
   git -C "$work/pattern" diff --src-prefix=a/ --dst-prefix=b/ >"$fake/patches/libreoffice/000$i-p$i.patch"
+  # Paths carry timestamps, as in 0009–0013.
+  p=$fake/patches/libreoffice/000$i-p$i.patch
+  awk '/^(\+\+\+ b|--- a)\/(a|Z)\.txt$/ { $0 = $0 "\t2026-10-04 15:04:20" } 1' "$p" >"$p.t"
+  mv "$p.t" "$p"
   git -C "$work/pattern" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qam "p$i"
 done
 check() { # tree; sets status and out
@@ -49,6 +67,7 @@ before=$(cat "$work/lagging/a.txt")
 check lagging
 [ "$status" -ne 0 ] || fail "a tree lacking two patches passed"
 grep -q "lacks 2: 0002-p2.patch 0003-p3.patch" <<<"$out" || fail "the missing patches are not named: $out"
+if grep -q touches <<<"$out"; then fail "a lagging tree was called stray: $out"; fi
 [ "$(cat "$work/lagging/a.txt")" = "$before" ] || fail "--check applied patches"
 
 upto moved 3
@@ -63,8 +82,39 @@ check edited
 [ "$status" -ne 0 ] || fail "an edited tree passed"
 grep -q "matches no prefix" <<<"$out" || fail "the edited tree is not named: $out"
 
+# A removed patch leaves a file outside the series changed.
+upto stray 3
+echo left >>"$work/stray/b.txt"
+check stray
+[ "$status" -ne 0 ] || fail "a tree with a stray change passed"
+grep -q "no patch in the series touches: b.txt" <<<"$out" || fail "the stray file is not named: $out"
+upto stray-apply 1
+echo left >>"$work/stray-apply/b.txt"
+before=$(cat "$work/stray-apply/a.txt")
+status=0
+out=$("$fake/scripts/apply-lo-patches.sh" "$work/stray-apply" 2>&1) || status=$?
+[ "$status" -ne 0 ] || fail "applying over a stray change passed"
+grep -q "touches: b.txt" <<<"$out" || fail "applying did not name the stray file: $out"
+[ "$(cat "$work/stray-apply/a.txt")" = "$before" ] || fail "applying changed the tree before refusing"
+
+# A rename names the file it left.
+upto renamed 3
+git -C "$work/renamed" mv b.txt c.txt
+check renamed
+[ "$status" -ne 0 ] || fail "a tree with a renamed stray file passed"
+grep -q "touches: b.txt" <<<"$out" || fail "the file renamed away is not named: $out"
+
+# Applying over a commit that changed a stray file.
+upto committed 1
+echo left >>"$work/committed/b.txt"
+git -C "$work/committed" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qam left
+status=0
+out=$("$fake/scripts/apply-lo-patches.sh" "$work/committed" 2>&1) || status=$?
+[ "$status" -ne 0 ] || fail "applying over a committed stray change passed"
+grep -q "touches: b.txt" <<<"$out" || fail "the committed stray file is not named: $out"
+
 # Without --check it still applies the rest.
 "$fake/scripts/apply-lo-patches.sh" "$work/lagging" >/dev/null
 check lagging
 [ "$status" -eq 0 ] || fail "applying did not complete the series: $out"
-echo "lo-series: the whole series passes; a lagging, moved or edited tree is refused and named"
+echo "lo-series ($LC_ALL): the whole series passes; a lagging, moved, edited or stray tree is refused and named"

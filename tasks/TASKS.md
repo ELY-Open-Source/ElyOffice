@@ -2734,6 +2734,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-08 Mac 已由 dev-2 增量重建（0231–0234，227 个，kernel-id 0dc72814），带引擎 verify 退出码 0。余 Omarchy、发布机 7884；R28.46 的 0235 合入后各机还要再建一次
   - 各机重建前须手工把 `sal/rtl/bootstrap.cxx` 还原到 pin（`git -C <lo-src> checkout HEAD -- sal/rtl/bootstrap.cxx`，0231 已删、再无补丁改它），再套序列与构建，并以 `git -C <lo-src> diff --quiet HEAD -- sal/rtl/bootstrap.cxx` 核对；Mac 也要重做
   - 2026-12-08 四棵远端树（Mac arm64 `~/ely-share`、Mac x86_64 `~/ely-share-x86_64`、Omarchy、发布机 7884）都到 main 3952abb4 的 226 个补丁：bootstrap.cxx 已还原，`--check` 皆报补丁齐；kernel-id 依次 227a7379、c0875223、20d11583、2a277e16；`shown_part` 各 18 过，`held` 只在 Windows 编入，7884 上 2 过。Mac arm64 原带未合入的 0234，`loktxdoc.cxx` 已还原。R28.53 合入 0234 后四棵树再建一次
+  - 2026-12-08 四棵树再建到 main eefd59b9 的 227 个补丁（0234 只改 `loktxdoc.cxx`，按 pin 加序列重做该文件）：`--check` 皆报 227 个齐，bootstrap.cxx 与 pin 无差异；kernel-id 依次 fe3be7d3、bc854bb8、c79997f7、0c799637；`shown_part` 各 18 过，7884 上 `held` 5 过。余：各机带引擎的整套 verify，随下一批全量测试跑
 - [ ] R28.48 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内核、以 share 0 加 FILE_FLAG_BACKUP_SEMANTICS 打开 program 目录后调 `build_id`）；另有未证实的一条：对 `version.ini` 加字节范围锁时 `build_id` 久无答复。查崩溃点，改成报错而不是崩
   - 完成标准：复现测试改前败（worker 崩）、改后得到错误；verify 退出码 0
   - 依赖：R28.46。文件：`crates/ely-lok`、`patches/libreoffice/`
@@ -2750,9 +2751,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 交 eaafe639（设置写入进退出等待、只接受六色、经工具栏与右键菜单真实回调的测试），lead 接手送第 2 轮
   - 第 2 轮 FAIL（eaafe639）：上轮三条皆解决；唯一待修是 verify 未到 0，失败的只有旧 held 测试（共享内核已带 0235，与 R28.46 的新测试对齐即可）。lead 判：随 R28.46 合入即消，PDF 功能不改。已合入 main 3952abb4，其 verify 退出码 0（3235 过 0 败）；送第 3 轮核对
   - 第 3 轮 PASS（main 3952abb4 含 eaafe639 与 5502ac82，verify 退出码 0）；#212 已按 writer 的答复留言并关闭
-- [ ] R28.51 `scripts/apply-lo-patches.sh --check` 只比对当前序列里的补丁所改的文件：从序列中间删掉或收窄的补丁若是唯一改某文件的，旧改动留在树里仍报“补丁齐”，会被编进内核（R28.46 删 0231 时实测）。让 `--check` 也核对序列之外的已跟踪文件与 pin 相同，应用时遇到这种残留即报错并指出文件
+- [x] R28.51 `scripts/apply-lo-patches.sh --check` 只比对当前序列里的补丁所改的文件：从序列中间删掉或收窄的补丁若是唯一改某文件的，旧改动留在树里仍报“补丁齐”，会被编进内核（R28.46 删 0231 时实测）。让 `--check` 也核对序列之外的已跟踪文件与 pin 相同，应用时遇到这种残留即报错并指出文件
   - 完成标准：脚本测试里造一棵带残留改动的树，`--check` 改前退出 0、改后非 0 并点名该文件；verify 退出码 0
   - 依赖：R28.46。文件：`scripts/apply-lo-patches.sh`、`tests/scripts/`
+  - 做法：以 `fetch-references.sh` 的 pin 为底，`git diff --name-only --no-renames` 得出改过的已跟踪文件，减去序列所改的文件；有残留即拒并点名，`--check` 与应用都拒，拒时不改树。补丁 0009–0013 的 `+++` 行带时间戳，取路径时截去
+  - 第 1 轮 FAIL：改名只报新名；应用模式以 HEAD 为底，漏掉已提交的残留。改为 `--no-renames`、以 pin 为底，补两条回归
+  - 第 2 轮 FAIL：两个 sort 在 C 下、comm 在用户 locale 下，UTF-8 locale 里落后的树被报成残留。advisor 定根因：三者放进同一个 `LC_ALL=C` 子 shell。假序列加 `Z.txt`（C 与 UTF-8 排序不同），整组用例在 C 与 en_US.UTF-8 下各跑一遍（后者排序同 C 时只跑 C）
+  - 第 3 轮 PASS：新回归在第 2 轮代码上红、修后绿，Git Bash 与 Omarchy 皆然（`.work/r2851-red-win.log`（本机，未入库）、`.work/r2851-green-win.log`（本机，未入库）、`.work/r2851-omarchy.log`（本机，未入库））；本机实树 `--check` 报 227 个补丁齐。缺口：`lo-series.sh` 的夹具用 GNU `sed -i`，macOS 上本就跑不了（HEAD 已如此，PR 只在 ubuntu 上跑它）；macOS 的 en_US.UTF-8 对 ASCII 按字节排，只会跑 C
+  - verify 退出码 0（合计 3240 过、0 败、10 忽略，`.work/r2851-verify.log`（本机，未入库））
 - [x] R28.53 接 R28.44：在 e00223ef 上修第 3 轮的阻断后合入。诊断的“编辑”改用与 `view/input.rs` 的 `edits` 相同的分类（导航键 1024–1031 与 Esc、鼠标、翻页、不改文档的 UNO 命令都不算），导航键的码段由两处共用一个函数；新回归在持续翻页与点选中仍记下那一行。lead 在 main 上做
   - 完成标准：新回归在 e00223ef 上败、改后过；R28.44 的三条诊断测试仍过；verify 退出码 0
   - 依赖：R28.46（已合入）。文件：ely-lok 的 `worker/stall.rs`（e00223ef 带入）、`crates/ely-lok/src/worker.rs`、`crates/ely-lok/src/view/input.rs`、`crates/ely-lok/src/commands.rs`、ely-lok 的 `client/tests/logs/stalled.rs`（e00223ef 带入）

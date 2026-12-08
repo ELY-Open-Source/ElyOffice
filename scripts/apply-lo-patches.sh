@@ -7,7 +7,7 @@ check=
 [ "${1:-}" != --check ] || { check=1; shift; }
 src=${1:?usage: apply-lo-patches.sh [--check] <lo-src>}
 patches=("$root"/patches/libreoffice/*.patch)
-files=$(sed -n 's|^+++ b/||p' "${patches[@]}" | sort -u)
+files=$(sed -n 's|^+++ b/||p' "${patches[@]}" | cut -f1 | sort -u)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -37,10 +37,18 @@ holds() {
   done
 }
 
+pin=$(sed -n 's/^fetch libreoffice-core [^ ]* \([0-9a-f]\{40\}\).*/\1/p' "$root/scripts/fetch-references.sh")
+[ -n "$pin" ] || { echo "apply-lo-patches.sh: no libreoffice-core pin in fetch-references.sh" >&2; exit 1; }
+# Files no patch touches stay as the pin has them.
+changed=$(git -C "$src" diff --name-only --no-renames --ignore-submodules=dirty "$pin")
+stray=$(export LC_ALL=C; comm -23 <(sort <<<"$changed") <(sort <<<"$files") | sed '/^$/d')
+if [ -n "$stray" ]; then
+  echo "apply-lo-patches.sh: $src changes files no patch in the series touches:" $stray >&2
+  exit 1
+fi
+
 # --check: the pinned commit plus the whole series, applying nothing.
 if [ -n "$check" ]; then
-  pin=$(sed -n 's/^fetch libreoffice-core [^ ]* \([0-9a-f]\{40\}\).*/\1/p' "$root/scripts/fetch-references.sh")
-  [ -n "$pin" ] || { echo "apply-lo-patches.sh: no libreoffice-core pin in fetch-references.sh" >&2; exit 1; }
   head=$(git -C "$src" rev-parse HEAD)
   [ "$head" = "$pin" ] || { echo "apply-lo-patches.sh: $src is at $head, not the pinned $pin" >&2; exit 1; }
   if holds "${#patches[@]}"; then

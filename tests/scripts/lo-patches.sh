@@ -6,7 +6,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 src=$root/engines/lo-src
 [ -d "$src/.git" ] || { echo "SKIP: no engines/lo-src"; exit 0; }
 patches=("$root"/patches/libreoffice/*.patch)
-files=$(sed -n 's|^+++ b/||p' "${patches[@]}" | sort -u)
+files=$(sed -n 's|^+++ b/||p' "${patches[@]}" | cut -f1 | sort -u)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -23,18 +23,24 @@ for f in $files; do
   fi
 done
 git -C "$tree" add -A
-git -C "$tree" -c user.name=t -c user.email=t@t commit -qm pin
+git -C "$tree" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm pin
+# This tree's commit stands in for the pin.
+fake=$work/root
+mkdir -p "$fake/scripts" "$fake/patches"
+cp "$root/scripts/apply-lo-patches.sh" "$fake/scripts/"
+cp -r "$root/patches/libreoffice" "$fake/patches/"
+echo "fetch libreoffice-core https://example.invalid/core.git $(git -C "$tree" rev-parse HEAD) \\" >"$fake/scripts/fetch-references.sh"
 
 half=$((${#patches[@]} / 2))
 for ((i = 0; i < half; i++)); do
   git -C "$tree" apply "${patches[$i]}"
 done
-out=$("$root/scripts/apply-lo-patches.sh" "$tree")
+out=$("$fake/scripts/apply-lo-patches.sh" "$tree")
 grep -q "^apply-lo-patches.sh: $half of ${#patches[@]} patches already" <<<"$out" || {
   echo "FAIL: the prefix was not found: $out"
   exit 1
 }
-out=$("$root/scripts/apply-lo-patches.sh" "$tree")
+out=$("$fake/scripts/apply-lo-patches.sh" "$tree")
 grep -q "${#patches[@]} of ${#patches[@]} patches already" <<<"$out" || {
   echo "FAIL: a second run was not a no-op: $out"
   exit 1

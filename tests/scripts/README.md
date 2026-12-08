@@ -27,7 +27,7 @@ tests/scripts/winget.sh        winget.sh 按假发布只写出 `ZacharyZhang.Ely
 tests/scripts/aur.sh           aur.sh 对假发布（file:// 地址）：PKGBUILD 与 .SRCINFO 的版本、拆开的许可、依赖、conflicts、指向 GitHub 发布的源与整包散列照包，安装脚本即包内的 .INSTALL，PKGBUILD 能被 bash 解析；版本不符、单个应用的包、未知选项即拒（无 zstd 时 SKIP，pr.yml 跑）
 tests/scripts/nix.sh           nix.sh 按假清单写出、拒绝版本不符的清单；有本树的 AppImage 时，nixos/nix 容器里入库的 flake 只给 `ely-office` 一个包、其许可是表的并集、ElyMark 在 Xvfb 下画出（缺 AppImage 或 docker 时 SKIP 容器部分）
 tests/scripts/ci-share.sh        ci.sh 只经指向 ELY_SHARE 的链接用共享引擎：自建目录、指向别处或目标带换行的链接即拒绝；补丁序列核不过即停、到不了打包
-tests/scripts/lo-series.sh       `apply-lo-patches.sh --check`：三个补丁的假序列上，带全者过；缺补丁的拒并点名所缺、不改树；不在钉住提交上、改过的树皆拒；不带 --check 照常补齐（不需引擎）
+tests/scripts/lo-series.sh       `apply-lo-patches.sh --check`：三个补丁的假序列上（C 与 en_US.UTF-8 各跑一遍，后者排序同 C 时只跑 C），带全者过；缺补丁的拒并点名所缺、不改树；不在钉住提交上、改过的树、序列之外的文件有残留改动的树皆拒（不带 --check 时也拒，不改树）；不带 --check 照常补齐（不需引擎）
 tests/scripts/waits.py           测试里的 `thread::sleep`（测试文件、测试代码以 `mod x;` 引入的文件、`#[cfg(test)]` 模块与 `#[test]` 函数）：在轮询某个条件的循环里（`while`、`loop`、`.any(`，或以自己的 `break`、`return` 出来的 `for _ in`），或上一行、所在循环的上一行以注释写明这段时间代表什么；字符串、字符与注释里的字不算代码（check.sh 调用）
 tests/scripts/guides.py          入库代码不用 `on_window_should_close`（关窗询问经 `shell::guard_close`）；`clippy.toml` 禁七个自起 gpui 应用的入口，`#[allow(clippy::disallowed_methods)]` 只许在 `ely-ui` 的 run.rs、pick.rs 与 tests/startup_panic.rs；`packaging/types.tsv` 不含 LibreOffice（check.sh 调用）
 tests/scripts/attribution.py     标准输入里的提交信息不得有署名行（`Co-Authored-By:`、`Generated with`、🤖 开头），`pr.yml` 以比较 API 取推送或 PR 的提交
