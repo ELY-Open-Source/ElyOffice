@@ -2609,6 +2609,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 5 轮 FAIL（45d3a191）：阻断 1（页面继承资源沿 Parent 的查找不受工作预算约束，且走了两次）、待修 1（预算用尽后仍会读入别的资源字典）；第 4 轮三条已解决，侧栏测试的改法认可。同一函数连续三轮各漏一条路径：令 dev-5 列出预扫与估算里全部会解析间接对象的调用并逐处加预算检查。续第 6 轮
   - dev-5 交 085a2457（自己有界地沿 Parent 找资源并交估算复用；每次读取前先查预算，附全部解析调用的清单；两条新测试改前败；本机 verify 3255 过 0 败，Mac 两个套件皆过）。第 6 轮已送审。本机首次 verify 偶发败一条 ely-doc `tests::markdown::a_document_exports_as_markdown`（the state never settled），单跑 5 次皆过，再见即立条
   - 第 6 轮 FAIL（085a2457）：阻断 1（一次检查之后解析间接字典，若它在对象流里，MuPDF 会把整个流解析出来，且发生在分配限额启用之前）；第 5 轮两条已解决。lead 判根因：预扫按次数计，而一次解析的代价不是常数，再按次数补还会漏。定改法：把预扫与估算放进录制用的分配限额里，超限即直接绘制（先核对半途拒绝时 xref 是否一致；不安全则改为未载入的对象流内对象一律直接绘制），并报样本里录制页数的前后对照以免缓存形同虚设。续第 7 轮
+  - dev-5 交 f1e9db6f（预扫与估算放进本页的分配预算，超额即直接绘制；对象流回归测试改前败；133 个样本的录制页数改前改后相同；Mac 两个套件皆过；本机只败 ely-lok 的 held 一条，因共享引擎带着未合入的 0235，与本条无关）。第 7 轮已送审
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2712,6 +2713,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-08 派发：dev-1（内核改动用 0235，重建由 lead 排，须保留 dev-2 的 0234）
   - dev-1 调查：两次失败都没有 0231 的 “not read” 日志，即打开没被拒；嫌疑在打开之前的路径规整失败时静默返回空，或读到一半出错的文件仍被缓存，瞬时条件定不下来。lead 定根修：buildid 在构建时编进内核，不再靠运行时读 `version.ini`（握手的核对不变）；两处静默路径补日志；测试以独占 `version.ini` 仍握手成功为准。旁支：独占 program 目录时 worker 崩（0xc0000005），另立条
   - dev-1：补丁 0235 与测试写好（buildid 编进内核；两处静默路径补日志；独占 `version.ini` 时握手仍过的测试在现内核上败），待重建；等 dev-2 的探针跑完与 dev-5 的 verify 再放行
+  - 本机共享引擎已重建（新 0234 与 0235 临时放入，共 228 个，kernel-id 1b91dc72）；dev-1 跑测试与 verify。其间别的分支上旧的 held 测试必败，属预期
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
