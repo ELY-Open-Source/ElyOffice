@@ -2705,6 +2705,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：复现测试改前败、改后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
   - 2026-12-08 派发：dev-1（内核改动用 0235，重建由 lead 排，须保留 dev-2 的 0234）
+  - dev-1 调查：两次失败都没有 0231 的 “not read” 日志，即打开没被拒；嫌疑在打开之前的路径规整失败时静默返回空，或读到一半出错的文件仍被缓存，瞬时条件定不下来。lead 定根修：buildid 在构建时编进内核，不再靠运行时读 `version.ini`（握手的核对不变）；两处静默路径补日志；测试以独占 `version.ini` 仍握手成功为准。旁支：独占 program 目录时 worker 崩（0xc0000005），另立条
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
