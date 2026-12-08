@@ -107,6 +107,7 @@ impl Host for Docs {
         tab: &ely_office::Tab<Extra, ely_office::Lok>,
         cx: &mut Context<Self>,
     ) {
+        self.forget_colours(tab.id, cx);
         if matches!(self.dialog, Some(Dialog::Output { tab: of, .. }) if of == tab.id) {
             self.dialog = None;
             cx.notify();
@@ -128,6 +129,7 @@ impl Host for Docs {
 
     fn tab_opened(&mut self, id: u64, cx: &mut Context<Self>) {
         self.follow_deletions(id, cx);
+        self.follow_colours(id, cx);
         self.tint_tab(id, cx);
     }
 

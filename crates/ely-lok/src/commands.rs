@@ -63,7 +63,14 @@ pub enum Check {
 
 /// Whether command `id` may change the document.
 pub fn edits(id: &str) -> bool {
-    !["edit.select_all", "find.run", "track.hide", "track.shown"].contains(&id)
+    ![
+        "edit.select_all",
+        "find.run",
+        "track.hide",
+        "track.shown",
+        "track.colours",
+    ]
+    .contains(&id)
 }
 
 /// One UI operation: kernel command, arguments, confirmation.

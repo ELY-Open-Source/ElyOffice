@@ -1,0 +1,32 @@
+From: Ely Office
+Subject: Writer keeps every insertion marked while deletions are hidden
+
+- With deletions hidden (#143), a paragraph without a merged deletion
+  ran its redline iterator in the ignoring mode, which never marked
+  insertions: an insertion alone in its paragraph showed as plain text.
+- That mode now marks insertions as the hiding mode does; it already
+  stopped at their edges. Paragraphs with a deletion are unchanged.
+
+diff --git a/sw/source/core/text/redlnitr.cxx b/sw/source/core/text/redlnitr.cxx
+--- a/sw/source/core/text/redlnitr.cxx
++++ b/sw/source/core/text/redlnitr.cxx
+@@ -862,7 +862,7 @@ SwRedlineItr::SwRedlineItr( const SwTextNode& rTextNd, SwFont& rFnt,
+     }
+     else
+         m_pExt = nullptr;
+-    assert(m_pExt || m_eMode != Mode::Ignore); // only create if necessary
++    assert(m_pExt || m_bInserts || m_eMode != Mode::Ignore); // only create if necessary
+     Seek(rFnt, m_nNdIdx, 0, COMPLETE_STRING);
+ }
+ 
+@@ -997,6 +997,10 @@ short SwRedlineItr::Seek(SwFont& rFnt,
+         if (m_bInserts)
+             nRet += SeekInserts(rFnt, nNode, nNew);
+     }
++    else if (m_bInserts)
++    {   // no deletion merged here: still mark insertions
++        nRet += SeekInserts(rFnt, nNode, nNew);
++    }
+     return nRet + EnterExtend(rFnt, nNode, nNew);
+ }
+ 

@@ -35,7 +35,12 @@ pub const STRUCK: Choice = Choice {
     key: "deletions_struck",
     default: false,
 };
-const ALL: [Choice; 3] = [AUTOSAVE, NOTIFY, STRUCK];
+/// Tracked changes coloured by kind, not reviser (#209).
+pub const BY_KIND: Choice = Choice {
+    key: "changes_by_kind",
+    default: false,
+};
+const ALL: [Choice; 4] = [AUTOSAVE, NOTIFY, STRUCK, BY_KIND];
 
 /// Each choice and its latest switch.
 struct Switches {
