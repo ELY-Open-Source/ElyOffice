@@ -173,21 +173,22 @@ pub(crate) fn window_of<'a>(
 pub(crate) static OPENED: std::sync::Mutex<Vec<std::path::PathBuf>> =
     std::sync::Mutex::new(Vec::new());
 
-/// A bound port nothing listens on; no server gets it.
+/// The discard port: below every system's ephemeral range.
+const CLOSED_PORT: u16 = 9;
+
+/// A port no test server is ever given.
 pub(crate) fn closed_port() -> u16 {
-    static HELD: Mutex<Vec<tokio::net::TcpSocket>> = Mutex::new(Vec::new());
-    let socket = tokio::net::TcpSocket::new_v4().unwrap();
-    socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let port = socket.local_addr().unwrap().port();
-    HELD.lock().unwrap().push(socket);
-    port
+    CLOSED_PORT
 }
 
 #[test]
-fn a_closed_port_refuses_and_stays_taken() {
-    let port = closed_port();
-    assert!(std::net::TcpListener::bind(("127.0.0.1", port)).is_err());
-    let refused = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap_err();
+fn the_closed_port_is_never_lent_and_refuses() {
+    // Ephemeral ports start at 1024 or above everywhere.
+    const { assert!(CLOSED_PORT < 1024, "the closed port could be lent") };
+    let refused = match std::net::TcpStream::connect(("127.0.0.1", CLOSED_PORT)) {
+        Ok(_) => panic!("a service listens on port {CLOSED_PORT}; these tests need it closed"),
+        Err(error) => error,
+    };
     assert_eq!(refused.kind(), std::io::ErrorKind::ConnectionRefused);
 }
 
@@ -204,8 +205,8 @@ pub(crate) fn account(address: &str) -> Account {
         user: address.into(),
         auth: Auth::Password,
         protocol: Protocol::Imap,
-        incoming: server(9),
-        outgoing: server(9),
+        incoming: server(CLOSED_PORT),
+        outgoing: server(CLOSED_PORT),
     }
 }
 
