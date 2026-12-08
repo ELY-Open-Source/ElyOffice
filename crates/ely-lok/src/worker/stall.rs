@@ -43,7 +43,7 @@ impl Layout {
     }
 }
 
-/// After a reply: a load starts a watch, an edit is stamped.
+/// After a reply: watches a load, stamps an edit.
 pub(super) fn answered(load: bool, reply: &[u8], edited: Option<u64>) {
     if load {
         watch(reply);

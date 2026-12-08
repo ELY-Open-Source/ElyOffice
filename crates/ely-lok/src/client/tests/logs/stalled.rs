@@ -29,7 +29,7 @@ fn noted(mut worker: Worker, name: &str) -> Vec<String> {
     pending.collect()
 }
 
-/// Asks for pages and a tile until `since` is `AFTER` old.
+/// Requests pages and tiles until `since` is `AFTER` old.
 fn busy_past_the_check(worker: &mut Worker, doc: &Doc, since: Instant) {
     let mut seen = Events::default();
     while since.elapsed() < AFTER {
@@ -55,7 +55,7 @@ fn released(worker: &mut Worker, waiter: &Waiter, doc: &Doc, full: usize) -> usi
     late
 }
 
-/// The one line noted, at `held` pages: its age and size count.
+/// The one line at `held` pages: age, size count.
 fn the_line(said: &[String], held: usize) -> (u64, u64) {
     let [line] = said else {
         panic!("not one line: {said:?}");
