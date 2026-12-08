@@ -1,13 +1,10 @@
-Desktop: the BuildId is built in; sal says lookups and reads that fail
+Desktop: the BuildId is built in, not read from version.ini
 
 0062 read the BuildId from version.ini at each use. Under load the
-check still saw "development" with no failed open logged: the lookup
-of the file, or its read, failed without a word. The kernel now
-carries the buildid version.ini is written with (the same git hash,
-in a header rewritten only when it changes), so no read can lose it.
-sal logs an existing bootstrap file whose lookup fails, with the osl
-error, and a file whose read breaks off is neither kept nor taken as
-read, like one that would not open (0231).
+check still saw "development" now and then, with no failed open
+logged. The kernel now carries the buildid version.ini is written
+with: the same git hash, in a header rewritten only when it
+changes. No file read stands between the kernel and its BuildId.
 
 diff --git a/desktop/CustomTarget_buildid.mk b/desktop/CustomTarget_buildid.mk
 new file mode 100644
@@ -94,47 +91,3 @@ index 9ff19fa..2984fd4 100644
  }
  
  }
-diff --git a/sal/rtl/bootstrap.cxx b/sal/rtl/bootstrap.cxx
-index a59128d..faff92c 100644
---- a/sal/rtl/bootstrap.cxx
-+++ b/sal/rtl/bootstrap.cxx
-@@ -392,7 +392,8 @@ Bootstrap_Impl::Bootstrap_Impl( OUString const & rIniName )
-     {
-         rtl::ByteSequence seq;
- 
--        while (osl_readLine(handle , reinterpret_cast<sal_Sequence **>(&seq)) == osl_File_E_None)
-+        oslFileError eLine;
-+        while ((eLine = osl_readLine(handle , reinterpret_cast<sal_Sequence **>(&seq))) == osl_File_E_None)
-         {
-             OString line(reinterpret_cast<const char *>(seq.getConstArray()), seq.getLength());
-             sal_Int32 nIndex = line.indexOf('=');
-@@ -407,6 +408,12 @@ Bootstrap_Impl::Bootstrap_Impl( OUString const & rIniName )
-                 _nameValueVector.push_back(nameValue);
-             }
-         }
-+        // Ely: a read broken off is not read.
-+        if (eLine != osl_File_E_AGAIN)
-+        {
-+            _eOpen = eLine;
-+            _nameValueVector.clear();
-+        }
-         osl_closeFile(handle);
-     }
-     else
-@@ -668,9 +675,14 @@ rtlBootstrapHandle SAL_CALL rtl_bootstrap_args_open(rtl_uString * pIniName)
-     {
-         FileStatus status(osl_FileStatus_Mask_FileURL);
-         DirectoryItem dirItem;
--        if (DirectoryItem::get(originalIniName, dirItem) != DirectoryItem::E_None ||
--            dirItem.getFileStatus(status) != DirectoryItem::E_None)
-+        DirectoryItem::RC eFound = DirectoryItem::get(originalIniName, dirItem);
-+        if (eFound == DirectoryItem::E_None)
-+            eFound = dirItem.getFileStatus(status);
-+        if (eFound != DirectoryItem::E_None)
-         {
-+            // Ely: a file there but not looked up is said.
-+            if (eFound != DirectoryItem::E_NOENT)
-+                ELY_WARN("sal.bootstrap", originalIniName << " not looked up, osl error " << static_cast<int>(eFound));
-             return nullptr;
-         }
-         iniName = status.getFileURL();
