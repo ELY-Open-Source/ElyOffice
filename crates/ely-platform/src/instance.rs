@@ -208,22 +208,35 @@ mod tests {
     fn copies_started_together_name_the_one_holder() {
         let dir = tempfile::tempdir().expect("a temp dir");
         let exe = std::env::current_exe().expect("this test");
-        let copies: Vec<_> = (0..6)
+        use std::io::BufRead;
+        let mut copies: Vec<_> = (0..6)
             .map(|_| {
                 std::process::Command::new(&exe)
                     .args(["--exact", "instance::tests::one_copy", "--nocapture"])
                     .env("ELY_INSTANCE_DIR", dir.path())
+                    .stdin(std::process::Stdio::piped())
                     .stdout(std::process::Stdio::piped())
                     .spawn()
                     .expect("a copy")
             })
             .collect();
-        let said: Vec<String> = copies
-            .into_iter()
-            .map(|copy| {
-                String::from_utf8_lossy(&copy.wait_with_output().expect("ends").stdout).into_owned()
+        let mut outs: Vec<_> = copies
+            .iter_mut()
+            .map(|copy| std::io::BufReader::new(copy.stdout.take().expect("its output")).lines())
+            .collect();
+        let said: Vec<String> = outs
+            .iter_mut()
+            .map(|out| {
+                out.map(|line| line.expect("a line"))
+                    .find(|line| line.starts_with("HELD") || line.starts_with("REFUSED"))
+                    .expect("its answer")
             })
             .collect();
+        for (mut copy, out) in copies.into_iter().zip(outs) {
+            drop(copy.stdin.take());
+            out.for_each(drop);
+            assert!(copy.wait().expect("ends").success(), "{said:?}");
+        }
         let holders: Vec<&String> = said.iter().filter(|out| out.contains("HELD")).collect();
         assert_eq!(holders.len(), 1, "{said:?}");
         let holder = holders[0]
@@ -259,6 +272,7 @@ mod tests {
         let mut copy = std::process::Command::new(std::env::current_exe().expect("this test"))
             .args(["--exact", "instance::tests::one_copy", "--nocapture"])
             .env("ELY_INSTANCE_DIR", &doc)
+            .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .spawn()
             .expect("a copy");
@@ -276,6 +290,7 @@ mod tests {
             vec![],
             "itself never counts"
         );
+        drop(copy.stdin.take());
         assert!(copy.wait().expect("ends").success());
         assert_eq!(
             open_in(root.path(), AppId::Mark).expect("read"),
@@ -409,8 +424,9 @@ mod tests {
         match take(AppId::Doc, Path::new(&dir)) {
             Ok(()) => {
                 println!("HELD {} ", std::process::id());
-                // Holds the instance while the other copy tries.
-                std::thread::sleep(std::time::Duration::from_millis(1500));
+                // Holds until the parent closes its input.
+                std::io::Read::read_to_end(&mut std::io::stdin(), &mut Vec::new())
+                    .expect("the parent's word");
             }
             Err(error) => println!("REFUSED {error}"),
         }

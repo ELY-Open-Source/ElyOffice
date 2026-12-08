@@ -37,9 +37,19 @@ fn a11y_follows_calc_cells() {
 
 /// The FODS fixture in a fresh worker.
 pub(super) fn open_sheet() -> (tempfile::TempDir, Worker, Doc) {
+    opened(false)
+}
+
+/// The sheet on a worker with the dev probes on.
+fn opened(dev: bool) -> (tempfile::TempDir, Worker, Doc) {
     let install = install().expect("the pinned LOK build");
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let profile = dir.path().join("profile");
+    let mut worker = match dev {
+        true => Worker::spawn_dev(&install, &profile),
+        false => Worker::spawn(&install, &profile),
+    }
+    .expect("the worker");
     let source = dir.path().join("in.fods");
     write(&source, FODS);
     let doc = worker
@@ -117,19 +127,32 @@ fn nothing_to_undo_in_calc_answers_at_once() {
         return;
     }
     let quiet = |worker: &mut Worker, doc: &Doc, id: &str, case: &str| {
-        let start = std::time::Instant::now();
+        let before = worker.timed_waits().expect("the wait count");
         let error = worker.run(doc, id, &[]).expect_err(case);
         assert!(crate::is_nothing(&error), "{case}: {error}");
         assert!(
-            start.elapsed() < std::time::Duration::from_millis(500),
-            "{case}: {:?}",
-            start.elapsed()
+            error.to_string().ends_with("the kernel has no step"),
+            "{case}: {error}"
+        );
+        // Order, not time: no state wait began.
+        assert_eq!(
+            worker.timed_waits().expect("the wait count"),
+            before,
+            "{case}: the answer waited for a kernel state"
         );
     };
     for with_history in [false, true] {
-        let (_dir, mut worker, doc) = open_sheet();
+        let (_dir, mut worker, doc) = opened(true);
         let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
         if with_history {
+            let before = worker.timed_waits().expect("the wait count");
+            worker
+                .run(&doc, "format.size", &["18"])
+                .expect("a size step");
+            assert!(
+                worker.timed_waits().expect("the wait count") > before,
+                "the count sees a state wait"
+            );
             worker
                 .run(&doc, "format.bold", &[])
                 .expect("a document step");

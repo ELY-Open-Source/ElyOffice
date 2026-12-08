@@ -91,6 +91,13 @@ impl Worker {
         })
     }
 
+    /// Dev probe: the worker's timed state waits so far.
+    #[cfg(test)]
+    pub(crate) fn timed_waits(&mut self) -> io::Result<u64> {
+        let payload = self.request(tag::TIMED_WAITS, &[])?;
+        Unpack::new(&payload).u64()
+    }
+
     /// `doc`'s revision, tile generation, blindness and events recorded.
     #[cfg(feature = "view")]
     pub(crate) fn state(&mut self, doc: &Doc) -> io::Result<(u64, u64, bool, u64)> {

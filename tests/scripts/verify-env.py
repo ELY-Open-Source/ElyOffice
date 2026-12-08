@@ -93,6 +93,8 @@ def main() -> int:
         tests = [call for call in calls if call["args"][0] == "test"]
         if not passed or len(tests) != 1:
             faults.append(f"the test step did not run cargo test once: {said}")
+        if "; exited 0" not in said:
+            faults.append(f"the test step did not say cargo's exit code: {said}")
         for call in calls:
             for key, value in kept.items():
                 if call["env"].get(key) != value:
@@ -118,7 +120,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
+        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 

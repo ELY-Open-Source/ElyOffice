@@ -59,7 +59,13 @@ fn references_go_in_through_their_dialogs() {
         matches!(&ask, Ask::Bookmark(taken) if taken == &["Here"]),
         "the prompt knows the taken names"
     );
-    cx.update(|app| docs.update(app, |docs, _| docs.dialog = None));
+    // Notified like the app's close, so no later read lapses.
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.dialog = None;
+            cx.notify();
+        })
+    });
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.on_reference(&InsertReference, window, cx)
     });
