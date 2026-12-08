@@ -52,7 +52,9 @@ def cargo_ran(step: str, args: list[str], **env: str) -> bool:
         return False
     env = cargo_env(env)
     if args[0] != "test":
-        return subprocess.run([cargo, *args], cwd=root, env=env).returncode == 0
+        code = subprocess.run([cargo, *args], cwd=root, env=env).returncode
+        print(f"verify: cargo {args[0]} exited {exit_code(code)}", flush=True)
+        return code == 0
     totals = {"passed": 0, "failed": 0, "ignored": 0}
     with subprocess.Popen([cargo, *args], cwd=root, env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as tests:
         for line in tests.stdout:
@@ -60,8 +62,13 @@ def cargo_ran(step: str, args: list[str], **env: str) -> bool:
             if line.startswith("test result:"):
                 for count, kind in re.findall(r"(\d+) (passed|failed|ignored)", line):
                     totals[kind] += int(count)
-    print(f"verify: cargo test: {totals['passed']} passed, {totals['failed']} failed, {totals['ignored']} ignored", flush=True)
+    print(f"verify: cargo test: {totals['passed']} passed, {totals['failed']} failed, {totals['ignored']} ignored; exited {exit_code(tests.returncode)}", flush=True)
     return tests.returncode == 0
+
+
+def exit_code(code: int) -> str:
+    """The code, in hex too for a Windows status."""
+    return f"{code} (0x{code & 0xFFFFFFFF:08X})" if code < 0 or code > 255 else str(code)
 
 
 def linted() -> bool:

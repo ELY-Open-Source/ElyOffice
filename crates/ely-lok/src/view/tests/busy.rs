@@ -171,11 +171,15 @@ fn queued_keys_share_one_hold_of_the_worker() {
     let cx = gpui::TestAppContext::single();
     let (view, _) = cx.update(|app| live_view(app, &install));
     let settle = || {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let deadline = std::time::Instant::now() + crate::client::tests::HANG;
         while !cx.update(|app| view.read(app).settled()) {
             assert!(
                 std::time::Instant::now() < deadline,
-                "the input never landed"
+                "the input never landed: {:?}",
+                cx.update(|app| {
+                    let view = view.read(app);
+                    (view.applied(), view.sent(), view.generation, view.awaited)
+                })
             );
             cx.executor().tick();
         }
@@ -197,13 +201,13 @@ fn queued_keys_share_one_hold_of_the_worker() {
     };
     let start = rev();
     let stop = Arc::new(AtomicBool::new(false));
-    // Background work, always waiting for the worker.
+    // Background work waits for the worker until keys land.
     let others: Vec<_> = (0..4)
         .map(|_| {
             let (worker, doc, stop) = (Arc::clone(&worker), doc.clone(), Arc::clone(&stop));
             std::thread::spawn(move || {
                 let mut seen = Vec::new();
-                while !stop.load(Ordering::SeqCst) {
+                while !stop.load(Ordering::SeqCst) && seen.last().is_none_or(|at| *at <= start) {
                     seen.push(
                         worker
                             .lock()
@@ -334,7 +338,7 @@ fn a_stuck_edit_holds_later_requests_one_second_in_all() {
     );
 }
 
-/// A measurement more than a proof: timing varies by machine.
+/// Proved by order; the printed wait varies by machine.
 #[test]
 fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
     use std::{io::ErrorKind, sync::mpsc::channel, time::Instant};
@@ -358,12 +362,11 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
         std::thread::spawn(move || {
             let mut worker = worker.lock().expect("the worker lock");
             taken.send(()).expect("the test waits");
-            deck.snapshot(&mut worker, &point, "pptx")
+            (deck.snapshot(&mut worker, &point, "pptx"), Instant::now())
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    // A quarter in: the snapshot is under way.
-    std::thread::sleep(whole / 4);
+    // Asked at once: a warm snapshot outruns the cold `whole`.
     let began = Instant::now();
     cx.update(|app| {
         view.update(app, |view, _| {
@@ -377,15 +380,13 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
         "the tile never landed"
     );
     let waited = began.elapsed();
-    let stopped = snapshot.join().expect("the snapshot thread");
-    eprintln!(
-        "a tile {:?} into a {whole:?} snapshot waited {waited:?}",
-        whole / 4
-    );
-    // Unstopped, it would wait three quarters of `whole`.
+    let (stopped, ended) = snapshot.join().expect("the snapshot thread");
+    eprintln!("a tile asked as a {whole:?} snapshot began waited {waited:?}");
+    // Order, not time: the ask ended the snapshot early.
     assert!(
-        waited < whole / 2,
-        "the tile waited {waited:?} behind a {whole:?} snapshot"
+        ended > began,
+        "the snapshot ended {:?} before the tile asked",
+        began - ended
     );
     assert_eq!(
         stopped.expect_err("the tile stopped the snapshot").kind(),

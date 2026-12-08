@@ -110,6 +110,9 @@ fn undo_and_redo_work_inside_a_cell_edit() {
     }
 }
 
+/// The worker's wait for a kernel state (`worker::input`).
+const STATE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 #[test]
 fn nothing_to_undo_in_calc_answers_at_once() {
     if install().is_none() {
@@ -117,13 +120,23 @@ fn nothing_to_undo_in_calc_answers_at_once() {
         return;
     }
     let quiet = |worker: &mut Worker, doc: &Doc, id: &str, case: &str| {
+        let uno = crate::commands::find(id).expect("a command").uno;
+        let asked = std::time::Instant::now();
+        let runs = crate::menu::runs(worker, doc, &[uno]).expect(case);
+        let asked = asked.elapsed();
+        assert!(!runs.allows(uno), "{case}: the kernel offers {uno}");
         let start = std::time::Instant::now();
         let error = worker.run(doc, id, &[]).expect_err(case);
+        let answered = start.elapsed();
         assert!(crate::is_nothing(&error), "{case}: {error}");
         assert!(
-            start.elapsed() < std::time::Duration::from_millis(500),
-            "{case}: {:?}",
-            start.elapsed()
+            error.to_string().ends_with("the kernel has no step"),
+            "{case}: {error}"
+        );
+        // A waited answer is the query plus the state wait.
+        assert!(
+            answered < asked + STATE_WAIT / 2,
+            "{case}: answered in {answered:?}, the same query took {asked:?}"
         );
     };
     for with_history in [false, true] {

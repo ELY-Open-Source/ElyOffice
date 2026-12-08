@@ -397,14 +397,17 @@ pub(super) fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely
 }
 
 pub(super) fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &str) -> usize {
-    cx.update(|app| {
-        let text = Deck::text(app, key, &[]);
-        root.read(app)
-            .toasts(app)
-            .iter()
-            .filter(|(said, _)| said.starts_with(text.as_ref()))
-            .count()
-    })
+    cx.update(|app| shown(app, root, key))
+}
+
+/// The toasts on show that start with `key`'s words.
+fn shown(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+    let text = Deck::text(app, key, &[]);
+    root.read(app)
+        .toasts(app)
+        .iter()
+        .filter(|(said, _)| said.starts_with(text.as_ref()))
+        .count()
 }
 
 #[test]
@@ -424,13 +427,21 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
         Deck::follow_style,
         Deck::toggle_master_objects,
     ];
+    let refused = "show.slide.in_masters";
     for change in changes {
+        // Toasts leave on the test clock: count this one alone.
+        settle(&cx, |app| shown(app, &root, refused) == 0);
         // The panel still shows slide controls when this lands.
         update(&mut cx, &deck, |deck, cx| {
             deck.toggle_masters(cx);
             change(deck, cx);
         });
-        settle(&cx, |app| counts(app, &deck) == (1, 1));
+        let most = std::cell::Cell::new(0);
+        settle(&cx, |app| {
+            most.set(most.get().max(shown(app, &root, refused)));
+            most.get() > 0 && counts(app, &deck) == (1, 1)
+        });
+        assert_eq!(most.get(), 1, "each refusal says so once");
         assert_eq!(
             ground(&picture(&mut cx, &deck, 0)),
             NAVY,
@@ -443,11 +454,6 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
         [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)],
         slides,
         "no slide changed"
-    );
-    assert_eq!(
-        said(&mut cx, &root, "show.slide.in_masters"),
-        3,
-        "each refusal says so"
     );
 }
 

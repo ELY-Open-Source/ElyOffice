@@ -102,7 +102,12 @@ fn a_waiting_key_stops_a_snapshot() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     let point = crate::file_url(&dir.path().join("point.pptx"));
-    let (doc, whole) = slow_deck(&mut worker, dir.path(), &point);
+    let (doc, cold) = slow_deck(&mut worker, dir.path(), &point);
+    // The first snapshot also lays the deck out.
+    let whole = Instant::now();
+    doc.snapshot(&mut worker, &point, "pptx")
+        .expect("a warm snapshot");
+    let whole = whole.elapsed();
     let waiter = worker.waiter();
     let shared = Arc::new(Mutex::new(worker));
     let (taken, held) = mpsc::channel();
@@ -118,23 +123,27 @@ fn a_waiting_key_stops_a_snapshot() {
     // A quarter in: the snapshot is under way.
     std::thread::sleep(whole / 4);
     let began = Instant::now();
-    waiter
-        .hold(&shared)
-        .post_key(&doc, 'x' as u32, 0)
-        .expect("the key");
+    let mut worker = waiter.hold(&shared);
     let waited = began.elapsed();
+    worker.post_key(&doc, 'x' as u32, 0).expect("the key");
+    let keyed = began.elapsed() - waited;
     let stopped = snapshot.join().expect("the snapshot thread");
-    eprintln!(
-        "a key {:?} into a {whole:?} snapshot waited {waited:?}",
-        whole / 4
-    );
-    // Unstopped, it would wait three quarters of `whole`.
-    assert!(
-        waited < whole / 2,
-        "the key waited {waited:?} behind a {whole:?} snapshot"
-    );
     let error = stopped.expect_err("the key stopped the snapshot");
     assert_eq!(error.kind(), ErrorKind::Interrupted, "{error}");
+    // The same snapshot whole, timed under the same load.
+    let again = Instant::now();
+    doc.snapshot(&mut worker, &point, "pptx")
+        .expect("a whole snapshot after the stop");
+    let again = again.elapsed();
+    eprintln!(
+        "a key {:?} into a {whole:?} snapshot (cold {cold:?}) waited {waited:?}, then took {keyed:?}; whole again {again:?}",
+        whole / 4
+    );
+    // Unstopped, it would wait three quarters of `again`.
+    assert!(
+        waited < again / 2,
+        "the key waited {waited:?} behind a snapshot whole in {again:?}"
+    );
 }
 
 /// The open document as flat XML, less its metadata.
