@@ -100,3 +100,31 @@ fn the_colour_choice_reaches_new_tabs_an_engine_left_otherwise_and_the_original(
     cx.update(|app| review.update(app, |review, cx| review.colour_by_kind(false, cx)));
     shows(&cx, &docs, &third, false);
 }
+
+#[test]
+fn a_colour_queued_before_the_choice_never_wins() {
+    // Each seed orders the two tabs' work differently.
+    for seed in 0..6 {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::build(gpui::TestDispatcher::new(seed), None);
+        let Some(docs) = docs(&mut cx, dir.path()) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        cx.update(ely_gpui_component::init_for_tests);
+        inserted(&mut cx, &docs);
+        let stale = cx.update(|app| docs.read(app).active_tab().expect("a tab").id);
+        let shown = inserted(&mut cx, &docs);
+        let review = panel(&mut cx, &docs);
+        cx.update(|app| docs.update(app, |docs, cx| docs.follow_colours(stale, cx)));
+        cx.update(|app| review.update(app, |review, cx| review.colour_by_kind(true, cx)));
+        settle(&cx, |app| {
+            docs.read(app)
+                .core
+                .tabs
+                .iter()
+                .all(|tab| tab.view.read(app).settled())
+        });
+        shows(&cx, &docs, &shown, true);
+    }
+}

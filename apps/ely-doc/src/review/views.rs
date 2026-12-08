@@ -151,7 +151,10 @@ impl Review {
     pub(super) fn colour_by_kind(&mut self, on: bool, cx: &mut Context<Self>) {
         log::info!("doc: changes coloured by kind {on}");
         ely_ui::settings::switches::set(ely_ui::settings::switches::BY_KIND, on, cx);
-        self.run("track.colours", &crate::colours::wanted(cx), cx);
+        if let Some(shown) = &self.shown {
+            let failed = |_: &mut Self, error, cx: &mut Context<Self>| cx.emit(LokError(error));
+            crate::colours::apply(&self.worker, &shown.doc, failed, cx);
+        }
         cx.notify();
     }
 

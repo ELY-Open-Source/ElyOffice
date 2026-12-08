@@ -6,56 +6,88 @@ use super::*;
 /// Ely's colours for insertions and deletions.
 const BLUE: [u8; 3] = [0x2b, 0x6c, 0xb0];
 const RED: [u8; 3] = [0xc5, 0x30, 0x30];
+/// The kernel's colour for moved text.
+const GREEN: [u8; 3] = [0x00, 0x80, 0x00];
+const WIDTH: usize = 1224;
 
-/// One paragraph per reviser: an insertion, then a deletion.
+/// Per reviser an insertion, then a deletion; then a move.
 fn revised(revisers: &[&str]) -> String {
-    let change = |id: String, who: &str, kind: &str, deleted: &str| {
+    let change = |id: &str, who: &str, kind: &str, deleted: &str| {
         format!(
             r#"<text:changed-region xml:id="{id}" text:id="{id}"><text:{kind}><office:change-info><dc:creator>{who}</dc:creator><dc:date>2026-01-01T00:00:00</dc:date></office:change-info>{deleted}</text:{kind}></text:changed-region>"#
         )
     };
+    let put = |id: &str, words: &str| {
+        format!(
+            r#"<text:p text:style-name="Big">Kept <text:change-start text:change-id="{id}"/>{words}<text:change-end text:change-id="{id}"/></text:p>"#
+        )
+    };
+    let cut = |id: &str| {
+        format!(
+            r#"<text:p text:style-name="Big">Kept <text:change text:change-id="{id}"/>end</text:p>"#
+        )
+    };
     let (mut regions, mut body) = (String::new(), String::new());
     for (n, who) in revisers.iter().enumerate() {
-        let (put, cut) = (format!("put{n}"), format!("cut{n}"));
-        regions += &change(put.clone(), who, "insertion", "");
-        regions += &change(
-            cut.clone(),
-            who,
-            "deletion",
-            "<text:p>DELETED WORDS</text:p>",
-        );
-        body += &format!(
-            r#"<text:p text:style-name="Big">Kept <text:change-start text:change-id="{put}"/>INSERTED WORDS<text:change-end text:change-id="{put}"/> then <text:change text:change-id="{cut}"/>end</text:p>"#
-        );
+        let (put_id, cut_id) = (format!("put{n}"), format!("cut{n}"));
+        regions += &change(&put_id, who, "insertion", "");
+        regions += &change(&cut_id, who, "deletion", "<text:p>DELETED WORDS</text:p>");
+        body += &put(&put_id, "INSERTED WORDS");
+        body += &cut(&cut_id);
     }
+    let moved = "<text:p>MOVED ALONG HERE</text:p>";
+    regions += &change("from", revisers[0], "deletion", moved);
+    regions += &change("to", revisers[0], "insertion", "");
+    body += &cut("from");
+    body += &put("to", "MOVED ALONG HERE");
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
- <office:automatic-styles><style:style style:name="Big" style:family="paragraph"><style:text-properties fo:font-size="28pt" fo:font-weight="bold"/></style:style></office:automatic-styles>
+ <office:automatic-styles><style:style style:name="Big" style:family="paragraph"><style:paragraph-properties fo:margin-bottom="0.3cm"/><style:text-properties fo:font-size="20pt" fo:font-weight="bold"/></style:style></office:automatic-styles>
  <office:body><office:text><text:tracked-changes>{regions}</text:tracked-changes>{body}</office:text></office:body>
 </office:document>"#
     )
 }
 
-/// A saturated colour's pixel count and mean row, most first.
-fn inks(worker: &mut Worker, doc: &Doc) -> Vec<([u8; 3], usize, usize)> {
+/// Each line's most common saturated colour, top first.
+fn line_colours(worker: &mut Worker, doc: &Doc) -> Vec<[u8; 3]> {
     let tile = doc
-        .paint_tile(worker, (0, 0, 12240, 4800), (1224, 480))
+        .paint_tile(worker, (0, 0, 12240, 9600), (WIDTH as u32, 960))
         .expect("the tile paints");
-    let mut seen: Vec<([u8; 3], usize, usize)> = Vec::new();
-    for (at, px) in tile.pixels.as_chunks::<4>().0.iter().enumerate() {
-        let ink = [px[0], px[1], px[2]];
-        if ink.iter().max().unwrap() - ink.iter().min().unwrap() < 60 {
+    let rows: Vec<&[[u8; 4]]> = tile.pixels.as_chunks::<4>().0.chunks(WIDTH).collect();
+    let ink = |px: &[u8; 4]| px[..3].iter().any(|c| *c < 160);
+    let mut lines: Vec<Vec<([u8; 3], usize)>> = Vec::new();
+    let mut inside = false;
+    // Rows past the border round the page.
+    for row in &rows[60..] {
+        let row = &row[60..];
+        if !row.iter().any(ink) {
+            inside = false;
             continue;
         }
-        match seen.iter_mut().find(|(colour, ..)| *colour == ink) {
-            Some((_, n, rows)) => (*n, *rows) = (*n + 1, *rows + at / 1224),
-            None => seen.push((ink, 1, at / 1224)),
+        if !inside {
+            lines.push(Vec::new());
+            inside = true;
+        }
+        let seen = lines.last_mut().expect("a line");
+        for px in row {
+            let c = [px[0], px[1], px[2]];
+            if c.iter().max().unwrap() - c.iter().min().unwrap() < 60 {
+                continue;
+            }
+            match seen.iter_mut().find(|(colour, _)| *colour == c) {
+                Some((_, n)) => *n += 1,
+                None => seen.push((c, 1)),
+            }
         }
     }
-    seen.sort_by_key(|(_, n, _)| std::cmp::Reverse(*n));
-    seen.into_iter()
-        .map(|(ink, n, rows)| (ink, n, rows / n))
+    lines
+        .into_iter()
+        .map(|seen| {
+            seen.into_iter()
+                .max_by_key(|(_, n)| *n)
+                .map_or([0; 3], |(colour, _)| colour)
+        })
         .collect()
 }
 
@@ -65,37 +97,39 @@ fn is(ink: [u8; 3], want: [u8; 3]) -> bool {
     close(ink, want) || close([ink[2], ink[1], ink[0]], want)
 }
 
-/// The two leading colours: by kind, blue and red.
+/// Insertions blue and deletions red, moves too.
 fn by_kind(worker: &mut Worker, doc: &Doc) {
-    let inks = inks(worker, doc);
-    assert!(inks.len() >= 2 && inks[1].1 > 200, "{inks:?}");
-    let two = [inks[0].0, inks[1].0];
-    assert!(
-        two.iter().any(|ink| is(*ink, BLUE)),
-        "insertions blue: {inks:?}"
-    );
-    assert!(
-        two.iter().any(|ink| is(*ink, RED)),
-        "deletions red: {inks:?}"
-    );
+    let lines = line_colours(worker, doc);
+    assert_eq!(lines.len(), 6, "six lines: {lines:?}");
+    for (n, colour) in lines.iter().enumerate() {
+        let (want, what) = match n {
+            0 | 2 | 5 => (BLUE, "an insertion"),
+            _ => (RED, "a deletion"),
+        };
+        assert!(is(*colour, want), "line {n}, {what}: {lines:?}");
+    }
 }
 
-/// The two leading colours: one per reviser, neither Ely's.
-fn by_author(worker: &mut Worker, doc: &Doc) -> [[u8; 3]; 2] {
-    let inks = inks(worker, doc);
-    assert!(inks.len() >= 2 && inks[1].1 > 200, "{inks:?}");
-    let (first, second) = (inks[0], inks[1]);
-    for (ink, ..) in [first, second] {
+/// One colour per reviser, both kinds; moves green.
+fn by_author(worker: &mut Worker, doc: &Doc) -> Vec<[u8; 3]> {
+    let lines = line_colours(worker, doc);
+    assert_eq!(lines.len(), 6, "six lines: {lines:?}");
+    assert!(
+        lines[0] == lines[1] && lines[2] == lines[3],
+        "a reviser's own colour: {lines:?}"
+    );
+    assert_ne!(lines[0], lines[2], "each reviser's colour");
+    for colour in &lines[..4] {
         assert!(
-            !is(ink, BLUE) && !is(ink, RED),
-            "an author's colour: {inks:?}"
+            !is(*colour, BLUE) && !is(*colour, RED),
+            "an author's colour: {lines:?}"
         );
     }
     assert!(
-        first.2.abs_diff(second.2) > 20,
-        "each reviser's line has its own colour: {inks:?}"
+        is(lines[4], GREEN) && is(lines[5], GREEN),
+        "moves green: {lines:?}"
     );
-    [first.0, second.0]
+    lines
 }
 
 fn saved(worker: &mut Worker, doc: &Doc, dir: &std::path::Path, name: &str) -> Vec<u8> {

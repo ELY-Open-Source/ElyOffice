@@ -8,6 +8,7 @@ Subject: Writer colours tracked changes by author or by kind
   the document and its undo history are untouched, and every open
   document repaints its changes. Saving keeps no colour; a PDF or print
   with changes shows them as the screen does.
+- Moved text takes its kind's colour too; by author it stays green.
 - Attribute changes keep their display.
 
 diff --git a/sw/inc/cmdid.h b/sw/inc/cmdid.h
@@ -64,6 +65,31 @@ diff --git a/sw/sdi/swriter.sdi b/sw/sdi/swriter.sdi
  SfxVoidItem ShowTwoPages FN_SHOW_TWO_PAGES
  ()
  [
+diff --git a/sw/source/core/text/redlnitr.cxx b/sw/source/core/text/redlnitr.cxx
+--- a/sw/source/core/text/redlnitr.cxx
++++ b/sw/source/core/text/redlnitr.cxx
+@@ -27,6 +27,7 @@
+ #include <com/sun/star/i18n/ScriptType.hpp>
+ #include <scriptinfo.hxx>
+ #include <swmodule.hxx>
++#include <modcfg.hxx>
+ #include <redline.hxx>
+ #include <txatbase.hxx>
+ #include <docary.hxx>
+@@ -1024,7 +1025,12 @@ void SwRedlineItr::PushHints(SwFont& rFnt, const SwRangeRedline& rRed,
+     if (bDisplayMovedTextInGreen && pRed->IsMoved()
+         && eRenderMode == SwRedlineRenderMode::Standard)
+     {
+-        m_pSet->Put(SvxColorItem( COL_GREEN, RES_CHRATR_COLOR ));
++        // a colour set for its kind wins over the green
++        const SwModuleOptions* pOpt = SwModule::get()->GetModuleConfig();
++        const AuthorCharAttr& rKind = pRed->GetType() == RedlineType::Delete
++            ? pOpt->GetDeletedAuthorAttr() : pOpt->GetInsertAuthorAttr();
++        if (rKind.m_nColor == COL_TRANSPARENT)
++            m_pSet->Put(SvxColorItem( COL_GREEN, RES_CHRATR_COLOR ));
+         if (SfxItemState::SET == m_pSet->GetItemState(RES_CHRATR_CROSSEDOUT, true))
+             m_pSet->Put(SvxCrossedOutItem( STRIKEOUT_DOUBLE, RES_CHRATR_CROSSEDOUT ));
+         else
 diff --git a/sw/source/uibase/uiview/view2.cxx b/sw/source/uibase/uiview/view2.cxx
 --- a/sw/source/uibase/uiview/view2.cxx
 +++ b/sw/source/uibase/uiview/view2.cxx
