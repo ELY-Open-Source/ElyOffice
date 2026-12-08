@@ -2379,6 +2379,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-07T17:17Z：无新议题、新 PR 与新回复（#208 头 43115688 已在 R28.27 由我们接手修；#182 头仍 e38da84d）；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd（其 PR 29 在审，R28.29）；main 头 31b17414 的 `pr` 与 CodeQL 皆 success。用户 2026-12-07 定：writer 换为 acp（Antigravity）、gemini-4-neon、medium，旧的 grok writer 已归档；扫描提示词里的旧配置不照建。新立 R28.36。
 扫描 2026-12-07T21:17Z：无新议题、PR、回复；main 头 9baa0c99 的 `pr` 与 CodeQL 在跑，前一个 07284797 皆 success；crates.io 的 gpui-pre 0.3.16（R28.37 在做）；组件库 main 仍 a1de65bd，其 PR 29 头 4683da64 开着（R28.29）；ely-gpui-pre 0.3.16 头 95b1ddd3
 扫描 2026-12-08T01:17Z（T 改为此刻）：无新议题、PR、回复；main 头 41159c0a 的 `pr` success、CodeQL 在跑，前一个 e66dadf5 皆 success；crates.io 的 gpui-pre 0.3.16、组件库 main c406cdef、ely-gpui-pre 0.3.16 头 95b1ddd3，都由 R28.37 跟上（三机 verify 在跑）；组件库 c406cdef 的 CI 在跑。无可派发：R28.16 与进行中的 R28.34 同改 verify 脚本，等它
+扫描 2026-12-08T05:17Z：新议题 #209（修订标记按操作或按修订人着色，功能）、#210（两端对齐的中文短行被拉满，缺陷），立 R28.39、R28.40，三个 dev 都占着，未派；无新 PR、无回复；main 头 7d149730 的 `pr` 在跑，前一个 8558c06e 皆 success；ely-gpui-pre 0.3.16 头 95b1ddd3（与 R28.38 所用相同，无更新的版本分支，其 main ab76ff0f 的 Tests success）；crates.io 的 gpui-pre 0.3.16；组件库 main 1614d8ae（所钉 c406cdef 之后 9 个提交只动其 TASKS 与说明文件、无代码，不立条，随下次有代码的变动一起换；其 CI 在跑）；
 
 扫描 2026-12-07T13:17Z：#208 作者推了新头 e73a5812（称已照审查意见改并合入 main），送 reviewer 第 2 轮（R28.27）；gpui-kit 0.13.0 已发（11:15Z），叫 dev-3 在组件库 PR 29 上跟 pin、重跑门（R28.29）；无新议题与新回复，#182 头仍 e38da84d；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd；main 头 f0a4607e 的 `pr` 与 CodeQL 皆 success（09:17Z 之后 deny 因 serde_json 的新公告红过三个提交，R28.33 已修）。
 
@@ -2646,6 +2647,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.29（同改组件库的 `Cargo.lock`）。文件：组件库仓库的 `Cargo.lock`
   - 组件库 main 的 9298093b 已升 heapless 0.9.4、cookie 0.18.3、serde_json 1.0.157、url 2.5.9、pin-project-lite 0.2.19（组件库自己的会话做的）；21f58596 的 CI 为 failure、c406cdef 的在跑，下次扫描核其 deny 是否 success，是则记 `[x]`
   - c406cdef 的 CI（运行 47953222806）里 deny 已 success（dev-3 报；其余任务当时仍在跑）。由组件库自己的会话修成，本方未动
+- [ ] R28.39 议题 #209：ElyDoc 修订标记可选按操作着色（插入、删除各一色）或按修订人着色（同一人同色），仍以下划线与删除线区分操作；只改审阅时的显示，不动文档格式与修订记录
+  - 完成标准：新测试断言两种方式下插入与删除的颜色、两位修订人颜色不同、切换后文档字节不变；verify 退出码 0；议题留言并关闭
+  - 依赖：无（文案先由 writer 按 key 写，八种语言）。文件：`apps/ely-doc`、`crates/ely-lok`
+- [ ] R28.40 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定）。先照议题的办法复现（末行短、段内手动换行、修订标记与终稿两种视图，对照 Word 的结果），定根因后修；复现不了即留言问样本并标“等报告者”
+  - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
+  - 依赖：无。文件：`apps/ely-doc`、`crates/ely-lok`、`patches/libreoffice`（若根因在内核）
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
@@ -2679,7 +2686,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：上轮四条认可；新阻断 3（文件已回执而接收窗在应用收队列前关闭，无人接收；等写盘的自动退出吞掉随后明确的退出；放映启动汇总时不重核各窗仍在，系统关掉的窗仍被登记）。发回 dev-5，并要它把跨异步边界的清单从 ely-ui 延到各应用与 ely-office，连同被合并的请求一并核。余 2 轮
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.40 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
