@@ -29,8 +29,10 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
             "unknown save option",
         ));
     }
-    if let Some(from) = probed {
-        waits::probe(from);
+    match &probed {
+        Some(Probe::From(from)) => waits::probe(*from),
+        Some(Probe::Hold(at, port)) => waits::hold(*at, *port),
+        None => {}
     }
     let sealed = options
         .starts_with("TakeOwnership")
@@ -41,9 +43,9 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
         None => options.clone(),
     };
     let saved = with_doc(id, |doc| doc.save_as(&url, &format, &sent));
-    if let Some(from) = probed {
+    if let Some(probe) = probed {
         log::info!(
-            "lok-worker: a probed snapshot, input from check {from}, saw {} checks",
+            "lok-worker: a probed snapshot ({probe:?}), saw {} checks",
             waits::unprobe()
         );
     }
@@ -104,20 +106,38 @@ fn password(id: u64) -> Option<String> {
     passwords().get(&id).cloned()
 }
 
-/// `Snapshot:N`, a dev probe: the check input waits from.
-fn probed(options: &str) -> io::Result<Option<u64>> {
-    let Some(from) = options.strip_prefix("Snapshot:") else {
+/// A dev probe of a snapshot's input checks.
+#[derive(Debug)]
+enum Probe {
+    /// Input waits from this check.
+    From(u64),
+    /// This check calls a loopback port, then awaits a note.
+    Hold(u64, u16),
+}
+
+/// `Snapshot:N` or `Snapshot:hold:N:port`, dev probes.
+fn probed(options: &str) -> io::Result<Option<Probe>> {
+    let Some(probe) = options.strip_prefix("Snapshot:") else {
         return Ok(None);
     };
     if !(dev_mode() && cfg!(debug_assertions)) {
         return Err(io::Error::other("the snapshot stop probe is dev-only"));
     }
-    match from.parse::<u64>() {
-        Ok(from) if from > 0 => Ok(Some(from)),
-        _ => Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "a probe counts checks from 1",
-        )),
+    let bad = |why| Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+    let (check, port) = match probe.strip_prefix("hold:") {
+        Some(held) => match held
+            .split_once(':')
+            .map(|(check, port)| (check, port.parse()))
+        {
+            Some((check, Ok(port))) => (check, Some(port)),
+            _ => return bad("a held probe names its port"),
+        },
+        None => (probe, None),
+    };
+    match (check.parse::<u64>(), port) {
+        (Ok(check), Some(port)) if check > 0 => Ok(Some(Probe::Hold(check, port))),
+        (Ok(check), None) if check > 0 => Ok(Some(Probe::From(check))),
+        _ => bad("a probe counts checks from 1"),
     }
 }
 

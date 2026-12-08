@@ -22,6 +22,23 @@ impl gpui::Render for Grid {
     }
 }
 
+/// What places the choices, for a failure's message.
+fn placed(view: &Entity<ely_lok::LokView>, book: &Entity<Book>, app: &gpui::App) -> String {
+    let read = view.read(app);
+    format!(
+        "scroll {:?}, zoom {}, frozen {:?}, viewport {:?}, origin {:?}, cell {:?} {:?}, tiles {}, choices {}",
+        read.scroll(),
+        read.zoom(),
+        read.frozen(),
+        read.viewport(),
+        read.origin(),
+        read.cell().address,
+        read.cell().cursor,
+        read.tile_count(),
+        book.read(app).choices.is_some()
+    )
+}
+
 fn frames(cx: &mut VisualTestContext) {
     for _ in 0..3 {
         cx.update(|window, _| window.refresh());
@@ -117,8 +134,13 @@ fn validation_choices_close_when_the_view_moves_and_can_reopen() {
             })
         });
         settle(&shown, |app| book.read(app).choices.is_some());
+        let opened = shown.update(|_, app| placed(&view, &book, app));
         frames(&mut shown);
-        assert!(shown.debug_bounds("menu-row-Red").is_some());
+        let drawn = shown.update(|_, app| placed(&view, &book, app));
+        assert!(
+            shown.debug_bounds("menu-row-Red").is_some(),
+            "change {change}: the menu shows; opened at {opened}; drawn at {drawn}"
+        );
         shown.update(|_, app| {
             view.update(app, |view, cx| {
                 let (width, height) = view.viewport();
@@ -138,20 +160,35 @@ fn validation_choices_close_when_the_view_moves_and_can_reopen() {
                         cx,
                     ),
                     2 => view.set_zoom(1.25, cx),
-                    _ => view.set_frozen((0, geometry.rows.start(1)), cx),
+                    _ => {}
                 }
             })
         });
+        if change == 3 {
+            // The kernel's freeze: its later reports keep it.
+            shown.update(|_, app| {
+                book.update(app, |book, cx| book.run_active("view.freeze_row", &[], cx))
+            });
+            let row = geometry.rows.start(1);
+            settle(&shown, |app| view.read(app).frozen() == (0, row));
+        }
         frames(&mut shown);
         shown.update(|_, app| {
             let read = view.read(app);
-            assert!(read.is_visible(read.cell().cursor.unwrap()));
+            let at = placed(&view, &book, app);
+            assert!(
+                read.is_visible(read.cell().cursor.unwrap()),
+                "change {change} keeps the cell in view: {at}"
+            );
             assert!(
                 book.read(app).choices.is_none(),
-                "change {change} closes choices"
+                "change {change} closes choices: {at}"
             );
         });
-        assert!(shown.debug_bounds("menu-row-Red").is_none());
+        assert!(
+            shown.debug_bounds("menu-row-Red").is_none(),
+            "change {change} hides the menu"
+        );
     }
     shown.update(|_, app| {
         book.update(app, |book, cx| {
@@ -160,7 +197,9 @@ fn validation_choices_close_when_the_view_moves_and_can_reopen() {
     });
     settle(&shown, |app| book.read(app).choices.is_some());
     frames(&mut shown);
-    let red = shown.debug_bounds("menu-row-Red").expect("reopened menu");
+    let red = shown.debug_bounds("menu-row-Red");
+    let at = shown.update(|_, app| placed(&view, &book, app));
+    let red = red.unwrap_or_else(|| panic!("reopened menu: {at}"));
     shown.simulate_click(red.center(), Modifiers::none());
     assert_eq!(cells(&mut cx, &book, "E20:F20"), "Red");
 }

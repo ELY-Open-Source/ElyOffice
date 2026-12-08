@@ -571,10 +571,32 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
         })
     });
     let held = || cx.update(|app| super::super::off::held(&view.read(app).worker));
+    // What a failure shows: inputs, generations, the clock, tiles.
+    let state = || {
+        cx.update(|app| {
+            let view = view.read(app);
+            let stale = view
+                .on_screen
+                .iter()
+                .filter(|key| view.tiles.get(key).is_none_or(|tile| tile.stale))
+                .count();
+            format!(
+                "applied {} of {}, generation {} awaiting {}, edits {:?}, {stale} of {} on screen stale, {} fetching",
+                view.applied(),
+                view.sent(),
+                view.generation,
+                view.awaited,
+                view.clock.awaited(),
+                view.on_screen.len(),
+                view.fetching.len()
+            )
+        })
+    };
     // Background work waits for the key's screen (R15.36).
     assert!(
         held(),
-        "the sent key holds its own worker's background work"
+        "the sent key holds its own worker's background work: {}",
+        state()
     );
     // The key lands; its screen comes whole, undrawn.
     let mut ready = None;
@@ -601,12 +623,14 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
             break;
         }
     }
-    let shows = ready.expect("the key landed and its screen came whole");
-    assert!(held(), "the landed, undrawn key still holds");
+    let Some(shows) = ready else {
+        panic!("the key landed and its screen came whole: {}", state());
+    };
+    assert!(held(), "the landed, undrawn key still holds: {}", state());
     // A recovery point's repaint: every tile stale, no notice.
     cx.update(|app| view.update(app, |view, cx| view.invalidate(cx)));
     assert_eq!(frame(&cx), (None, true), "a stale screen times nothing");
-    assert!(held(), "a stale screen keeps the hold");
+    assert!(held(), "a stale screen keeps the hold: {}", state());
     let mut timed = false;
     let deadline = std::time::Instant::now() + crate::client::tests::HANG;
     while std::time::Instant::now() < deadline {
@@ -622,8 +646,12 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
             break;
         }
     }
-    assert!(timed, "the fresh screen times the key");
-    assert!(!held(), "the drawn key lets background work go");
+    assert!(timed, "the fresh screen times the key: {}", state());
+    assert!(
+        !held(),
+        "the drawn key lets background work go: {}",
+        state()
+    );
 }
 
 #[test]

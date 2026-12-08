@@ -407,6 +407,16 @@ pub(super) fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &s
     })
 }
 
+/// The toasts ever pushed that start with `key`'s words.
+fn pushed(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+    let text = Deck::text(app, key, &[]);
+    let pushed = root.read(app).pushed();
+    pushed
+        .iter()
+        .filter(|said| said.starts_with(text.as_ref()))
+        .count()
+}
+
 #[test]
 fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -424,13 +434,16 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
         Deck::follow_style,
         Deck::toggle_master_objects,
     ];
-    for change in changes {
+    let refused = "show.slide.in_masters";
+    for (at, change) in changes.into_iter().enumerate() {
         // The panel still shows slide controls when this lands.
         update(&mut cx, &deck, |deck, cx| {
             deck.toggle_masters(cx);
             change(deck, cx);
         });
-        settle(&cx, |app| counts(app, &deck) == (1, 1));
+        settle(&cx, |app| {
+            pushed(app, &root, refused) > at && counts(app, &deck) == (1, 1)
+        });
         assert_eq!(
             ground(&picture(&mut cx, &deck, 0)),
             NAVY,
@@ -438,14 +451,25 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
         );
         update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
         settle(&cx, |app| counts(app, &deck) == (2, 2));
+        // The change's write ran before this toggle's.
+        assert_eq!(
+            cx.update(|app| pushed(app, &root, refused)),
+            at + 1,
+            "each refusal says so once"
+        );
     }
+    quiet(&cx, &deck);
     assert_eq!(
         [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)],
         slides,
         "no slide changed"
     );
+    // Late refusals too: run every timer due within a minute.
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(60));
+    cx.run_until_parked();
     assert_eq!(
-        said(&mut cx, &root, "show.slide.in_masters"),
+        cx.update(|app| pushed(app, &root, refused)),
         3,
         "each refusal says so"
     );

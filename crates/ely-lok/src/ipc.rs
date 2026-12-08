@@ -117,6 +117,8 @@ pub mod tag {
     pub const PAGE: u8 = 43;
     /// Dev only: deletes the shown slide, reads, in one turn.
     pub const DELETE_READ: u8 = 44;
+    /// Dev only: the timed state waits begun so far.
+    pub const TIMED_WAITS: u8 = 45;
     pub const OK: u8 = 100;
     pub const ERR: u8 = 101;
 }

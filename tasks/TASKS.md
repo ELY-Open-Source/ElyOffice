@@ -2377,7 +2377,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
 扫描 2026-12-07T17:17Z：无新议题、新 PR 与新回复（#208 头 43115688 已在 R28.27 由我们接手修；#182 头仍 e38da84d）；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd（其 PR 29 在审，R28.29）；main 头 31b17414 的 `pr` 与 CodeQL 皆 success。用户 2026-12-07 定：writer 换为 acp（Antigravity）、gemini-4-neon、medium，旧的 grok writer 已归档；扫描提示词里的旧配置不照建。新立 R28.36。
-扫描 2026-12-07T21:17Z（T 改为此刻）：无新议题、PR、回复；main 头 9baa0c99 的 `pr` 与 CodeQL 在跑，前一个 07284797 皆 success；crates.io 的 gpui-pre 0.3.16（R28.37 在做）；组件库 main 仍 a1de65bd，其 PR 29 头 4683da64 开着（R28.29）；ely-gpui-pre 0.3.16 头 95b1ddd3
+扫描 2026-12-07T21:17Z：无新议题、PR、回复；main 头 9baa0c99 的 `pr` 与 CodeQL 在跑，前一个 07284797 皆 success；crates.io 的 gpui-pre 0.3.16（R28.37 在做）；组件库 main 仍 a1de65bd，其 PR 29 头 4683da64 开着（R28.29）；ely-gpui-pre 0.3.16 头 95b1ddd3
+扫描 2026-12-08T01:17Z（T 改为此刻）：无新议题、PR、回复；main 头 41159c0a 的 `pr` success、CodeQL 在跑，前一个 e66dadf5 皆 success；crates.io 的 gpui-pre 0.3.16、组件库 main c406cdef、ely-gpui-pre 0.3.16 头 95b1ddd3，都由 R28.37 跟上（三机 verify 在跑）；组件库 c406cdef 的 CI 在跑。无可派发：R28.16 与进行中的 R28.34 同改 verify 脚本，等它
+扫描 2026-12-08T05:17Z：新议题 #209（修订标记按操作或按修订人着色，功能）、#210（两端对齐的中文短行被拉满，缺陷），立 R28.39、R28.40，三个 dev 都占着，未派；无新 PR、无回复；main 头 7d149730 的 `pr` 在跑，前一个 8558c06e 皆 success；ely-gpui-pre 0.3.16 头 95b1ddd3（与 R28.38 所用相同，无更新的版本分支，其 main ab76ff0f 的 Tests success）；crates.io 的 gpui-pre 0.3.16；组件库 main 1614d8ae（所钉 c406cdef 之后 9 个提交只动其 TASKS 与说明文件、无代码，不立条，随下次有代码的变动一起换；其 CI 在跑）；
+扫描 2026-12-08T09:17Z：新议题 #211（macOS、0.1.18，会话已异常后打开约 125 段无分页符的长 docx，分页停在第 2 页，日志只有 `lok: 2 pages`，重启即好；报告者指与 #195 相关），立 R28.44，三个 dev 都占着，未派；#210 只有本方 07:30Z 的询问，报告者未回；无新 PR；main 头 91ead1c9 的 `pr` 在跑，19203bcc 皆 success；ely-gpui-pre 0.3.16 头 95b1ddd3（无变化，无更新的版本分支，其 main ab76ff0f success）；crates.io 的 gpui-pre 0.3.16；组件库 main cff8adf2（所钉 c406cdef 之后仍只动任务记录、说明与 `.gitattributes`、`.worktreeinclude`，无代码，不立条；其 CI success）；
 
 扫描 2026-12-07T13:17Z：#208 作者推了新头 e73a5812（称已照审查意见改并合入 main），送 reviewer 第 2 轮（R28.27）；gpui-kit 0.13.0 已发（11:15Z），叫 dev-3 在组件库 PR 29 上跟 pin、重跑门（R28.29）；无新议题与新回复，#182 头仍 e38da84d；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd；main 头 f0a4607e 的 `pr` 与 CodeQL 皆 success（09:17Z 之后 deny 因 serde_json 的新公告红过三个提交，R28.33 已修）。
 
@@ -2578,7 +2581,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 回报 5ec38386：一因两症——冷启动的提前加载以普通加载开 csv，内核弹出无人能关的文本导入对话框，持着 worker 锁永不返回，其后该实例里的每次打开都排在后面；修在 ElyTable（文本文件不提前加载，走导入对话框）。第 1 轮 FAIL：阻断 1（回归失败时清理要等同一把锁，耗时 800 秒）、待修 1（回归没经过生产启动入口），发回。登记：裸启动后点历史的独立卡死未复现，已让 dev 按用户的最近文件类型再试
   - dev-2 交 a097b65e（失败在 60 秒期限处结束；回归经生产启动入口 `LAUNCH`），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 头的 `pr` 与 CodeQL 皆 success。登记：裸启动后点历史的独立卡死按用户最近文件的类型（本地 xlsx、含空格路径的 csv）与缺失、UNC 路径各试过，未复现；开 UNC 条目会多记一条 `\\?\UNC\` 形式的历史
   - 关闭留言已发（评论 7474301660，带 `<!-- ely:R28.26:done -->`），#207 已关闭
-- [>] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
+- [ ] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
   - 2026-12-07 送审：reviewer
@@ -2591,6 +2594,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-4 交 a64fd762（作者三个提交之上的修复）。我方修复第 1 轮 FAIL：阻断 2（预算在分配成功后才生效，列表扩容与 Type 3 字形可越过 16 MiB；进程内 MuPDF 测试并行读写 shim 的 C 全局状态）、待修 1（缓存账漏掉列表钉住的颜色空间与 ICC profile），原样发回 dev-4。用户定过“没过也自己修好”，继续修，不发回作者
   - dev-4 交 992a89bf（分配前查预算、shim 的状态改线程局部、钉住的 ICC 等计为无限大而走直接绘制；verify 退出码 0，3213 过），送第 2 轮
   - 第 2 轮 FAIL：阻断 1（预算拒绝发生在 Type 3 字形准备时，半份字形列表留在文档里并随页累积）、待修 1（软遮罩的传递函数未计）。lead 读 diff 判根因：账是逐类列举列表钉住的资源，每轮都再漏一类，且在 MuPDF 内部半途拒绝会留半成品。定改法：计数设备改白名单（未证明可计量的回调一律记无限大）、带 Type 3 字体的页不录制、一份文档发生过一次拒绝即此后全走直接绘制。发回 dev-4，剩一轮
+  - dev-4 交 1009a25a（白名单计数设备移到 `ely_pins.c`、带 Type 3 的页不录制、拒绝后整份文档停录；PDF 一组 647 过）。第 3 轮 FAIL：阻断 2，都在 Type 3 预扫（漏查 ExtGState 的 Font；递归无深度上限可耗尽调用栈）。照规则三轮已满且有阻断，本应记 `[!]`；用户 2026-12-07 对本 PR 有言“就算没过我们自己修好”，据此续修第 4 轮（预扫按 MuPDF 加载字体的全部入口列表覆盖、有界、拿不准即直接绘制），发回 dev-4
+  - 2026-12-07 用户定：开发者由五个减为三个（dev-1、dev-2、dev-5），同时进行的条目至多 3 条。dev-3 已归档；本条暂停（不挡 0.1.21），dev-4 把第 4 轮未完的改动提交到 cindy/swift-goldberg 后归档，有空闲 dev 时接着该分支做（第 4 轮仍照用户“自己修好”）
+  - dev-4 已归档；第 4 轮未完的改动在 956beab2（分支 `wip/R28.27`，父 1009a25a）。已做：字体加载两个入口（Tf、ExtGState 的 Font）与各层资源的预扫，改成显式栈迭代，深度 64、每页 4096 项为限，超限即直接绘制；两条新测试改前败、改后过，list_tests 13 条过。还差：完整 verify 败两条未排查（ely-pdf `turn::scrolling_within_a_page_keeps_what_it_showed`、ely-show `master::a_slide_change_queued_behind_the_master_view…`，后者是 R28.34 所列偶发），接手者先单跑这两条，过即送第 4 轮。接手须知：改了 shim 的 C 文件先 `cargo build -p ely-pdf-worker`；shim 状态是线程局部，不改回全局；`ely_pins.c` 编译期要求 fz_device 正好 28 个回调；一次录制拒绝后该文档到关闭都不再录制，是有意的
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2598,12 +2604,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-3 回报 BLOCKED（第一次，无提交）：组件库 a1de65b 写死 `gpui-pre` 等 =0.3.15，且 0.3.16 把 `App::open_window` 改成异步（组件库 20 处、本仓库 20 处调用要改）；Windows 渲染器拆出新 crate `gpui-pre-d3d11`（换入的 crate 由四个变五个）；23 个补丁在草稿里都已移到 0.3.16（15 个原样、2 个自动合并、6 个重做，无一可删）。lead 判根因：依赖顺序，组件库须先行；改为依赖 R28.29，做完再续。本条与 R28.29 不挡 0.1.21，冻结时未完即搬入下一节
   - 2026-12-07 ELYTerminal 的 lead 会话来信（称奉所有者之命）：ely-gpui-pre 的 0.3.16 分支已推，头 e1251682（底 c8edea1 为 crates.io 原版；其上 65 个提交照搬、9 个重做），需组件库钉 0.3.16 的 rev（其 `gpui-0.3.16` 分支 4683da6）。当时只在 Windows 上建过，Mac、Omarchy 的构建、测试与审查未完。本条做法随 R28.37 改定：四条 `[patch.crates-io]` 换成该分支的同一 rev，不再经 vendor 与补丁。缺两条本方补丁：0007（macOS AccessKit，用对方的写法，R28.37 已接受）；0015（Basic Render Driver 即软件渲染）被丢，其代码去了第五个 crate gpui-pre-d3d11——“软件渲染时减少动效”的常设决定靠它，已回信要求带上并给新 rev。等：R28.29、对方的最终 rev（含 0015）
   - 并入 R28.37（用户定 0.1.21 直接上 0.3.16），不单独派发；R28.37 `[x]` 时本条同记 `[x]`
-- [>] R28.29 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三处 pin、它自己换入的 gpui 两个包、`open_window` 异步化的 20 处调用；在组件库仓库里做，推分支并开 PR，经 reviewer 审后合入其 main
+- [x] R28.29 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三处 pin、它自己换入的 gpui 两个包、`open_window` 异步化的 20 处调用；在组件库仓库里做，推分支并开 PR，经 reviewer 审后合入其 main
   - 完成标准：组件库 PR 已合并，其 main 头在 0.3.16 上 `cargo check --workspace --all-targets` 与 `cargo test --workspace` 通过（回报附输出与 PR 链接、合入的提交）
   - 依赖：无。文件：组件库仓库（克隆放在 dev 的 worktree 的 `.work/` 下，不动本机并列的那份检出）
   - 2026-12-07 派发：dev-3
   - dev-3 回报：组件库 PR 29（draft，分支 gpui-0.3.16，头 5eb17081）；8 个开窗函数改返回 Task；本地 `cargo test --workspace --all-features` 3356 过。CI：gate 三端败于 Kit 兼容步（gpui-kit 至 0.12.0 仍钉 ≤0.3.15）；pixels（ubuntu）4 张 VideoPlayer 框 1 像素边超阈；deny 的公告与库的 main 相同（heapless、url、cookie、pin-project-lite，另记）。lead 定：等 Kit 发 0.3.16 版（每次扫描查），不改 Kit 步；像素差先求证确由 taffy 0.16 取整而来再接受。待办：Kit 发版后重跑门、跟 pin、送 reviewer
   - 像素差已求证：非 taffy（两版布局边界逐值相同），因在 0.3.16 的图像采样（超 512 px 的图用独占纹理；D3D11 采样由 WRAP 改 CLAMP），只动图像边 1 像素线；把两项改回即与基线零差。接受提交 e8a7ae12（PR 头），三端 pixels、api、semver、msrv、bench、site 皆过；gate 仍只败于 Kit 兼容步，deny 同库的 main。等 Kit
+  - 组件库的 PR 29 已于 2026-12-07T22:00Z 由组件库自己的会话合入（合并提交 4683da64；非经本方 reviewer 的第 2 轮），其 main 现为 c406cdef：7181ef05 起五个 gpui crate 取自 ely-gpui-pre 的 95b1ddd3。本条以“已合入”记 `[x]`；本方第 1 轮的两项（希伯来语像素差、连开两个宿主窗口的偏移）是否仍在，dev-3 只读核对后回报，仍在的转给组件库。dev-3 停手，不再向组件库推送
+  - dev-3 只读核对：两项都已在组件库 main（c406cdef）里——连开两个宿主窗口的偏移由其 2084ef33 修（`windows_opened_in_one_update_step_apart` 先败后过）；希伯来语像素差是 0.3.16 修正了 DirectWrite 的从右到左排布（0.3.15 画成镜像），4683da64 的 Pixels-accepted 记了缘由。c2898a59 未入 main，留着不动
 - [x] R28.30 内核层的同类隐患（R28.26 查出，不挡 0.1.21）：过滤器带选项界面而加载没给选项时（Calc 文本过滤器、Writer 的 “Text (encoded)”），内核在加载中弹出模态对话框，没有文档可供 Ely 关它，worker 挂住而不是报错。新补丁让 LOK 的交互处理对过滤器选项请求不回落到标准处理器（中止并报加载错误），追加不改旧序号；各机共享引擎随之重建
   - 完成标准：新回归（不给选项直接加载 csv）在补丁前挂住或超时、补丁后得到加载错误；各机 `apply-lo-patches.sh --check` 带全序列
   - 依赖：R28.26。文件：`patches/libreoffice/`（新补丁）、`crates/ely-lok/` 的测试、`docs/compatibility.md`
@@ -2615,11 +2623,20 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`Cargo.lock`
   - 2026-12-07 派发：dev-4。交 7661f0fa（serde_json → 1.0.157，其余不变），第 1 轮 PASS
   - 已合入 main；合入后 `scripts/deny.sh` 四项皆 ok，verify 退出码 0（3195 过、0 败，`RUST_TEST_THREADS=8`）。main 头的 `pr` 结果下次扫描核
-- [ ] R28.34 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of_the_worker`、`busy::a_shown_tab_s_tile_stops_another_tab_s_snapshot`、`reveal::an_edit_is_timed_by_the_first_whole_fresh_screen`、`snapshot::a_waiting_key_stops_a_snapshot`、`latency::keys_never_wait_behind_the_event_watch`、`sheet::nothing_to_undo_in_calc_answers_at_once`、ely-show `timer::all_slides_share_a_countdown…`、ely-table `aids::validation_choices_close…`），verify 带上测试后会随机打红。同类已过两次（自进化）：查清各条量的是什么，改成不随机器负载而变的断言（比次序、比相对量或单独串行跑），不放宽所守的性质、不加重试
+- [x] R28.34 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of_the_worker`、`busy::a_shown_tab_s_tile_stops_another_tab_s_snapshot`、`reveal::an_edit_is_timed_by_the_first_whole_fresh_screen`、`snapshot::a_waiting_key_stops_a_snapshot`、`latency::keys_never_wait_behind_the_event_watch`、`sheet::nothing_to_undo_in_calc_answers_at_once`、ely-show `timer::all_slides_share_a_countdown…`、ely-table `aids::validation_choices_close…`），verify 带上测试后会随机打红。同类已过两次（自进化）：查清各条量的是什么，改成不随机器负载而变的断言（比次序、比相对量或单独串行跑），不放宽所守的性质、不加重试
   - 完成标准：两个 worktree 并行各跑一次带引擎 verify 皆退出码 0；回报列出每条改了什么、仍守住什么
   - 依赖：R28.15（同改 verify 时免冲突）。文件：`crates/ely-lok/` 与相关应用的测试
   - 另见（dev-1，两次）：ely-show `tests::master::a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so`（`master.rs:447`，提示计数 0 应为 3）在负载下失败
   - 另见（dev-4，R28.27 的四次 verify）：ElyMail `tests::again::a_refused_token_signs_in_again_and_syncs`（`again.rs:136`，假 OAuth 服务“the request ended early”，os error 10054）；`tests\smtp.rs` 那次 cargo test 无任何输出即非 0 结束，`verify.py` 的 `cargo_ran` 不打印 cargo 的退出码，须补上
+  - 2026-12-07 派发：dev-1（另含 ely-doc `refs::tests::references_go_in_through_their_dialogs`；`cargo_ran` 打印 cargo 的退出码）
+  - dev-1 交 2d9bac6f（实质 3ba9acf9；只动测试、假邮件服务器与 verify）：十二条里九条查出根因并改（Windows 的锁不排队、拿冷快照作参照、假时钟空转致提示过期、测试关对话框不 notify、未经内核的冻结被复位、“已关端口”被别的假服务复用等），`reveal`、ely-show `timer`、smtp 三条未查出根因，只补日志或未改；`sheet::nothing_to_undo…` 的时长门 dev 自认变宽，交 reviewer 判。`cargo_ran` 打印退出码。两个 worktree 并行的带引擎 verify 皆退出码 0（各 3196 过）。送第 1 轮。同类隐患待另立：ely-show `tests/queued.rs:88`、ely-doc 多处置 `dialog = None` 而不 notify
+  - 第 1 轮 FAIL：阻断 6（空撤销的时长门变宽；跨标签图块不再验证打断的时机；快照仍靠 sleep 对齐；watch 的区间断言放得过排队的键；提示计数漏迟到的第二条；OAuth 那条没改到所报的失败路径）。认可：`queued_keys`、Doc 补 notify、Table 经内核冻结、诊断日志、退出码。lead 定方向：以确定的同步点证明次序，不以时间或采样推断。发回 dev-1
+  - dev-1 交 dac44bff（六条都改成以同步点证明次序；两路并行 verify 皆退出码 0，各 3197 过）。第 2 轮 FAIL：阻断 2（`latency` 的放行哨兵会被真实事件盖掉；两条快照测试以 5 ms 轮询查标记，仍是 sleep）、待修 1（假 OAuth 把真 token 请求的截断也一并丢弃）；其余认可。lead 判为新机制的收尾，非方向错，给了三条的收法，发回 dev-1，剩一轮
+  - 第 3 轮（末轮）已送审：6ad813f1；三条都改了，另修一条 ely-platform 的实例锁测试（固定睡 1500 ms 改为等放行）；两个 worktree 并行的完整 verify 都过（各 3201 过）。未解决照实报：reveal 与 ely-show 计时器测试根因未明、smtp 测试程序无输出退出、`sheet` 一条仍是固定 500 ms 期限
+  - 第 3 轮 FAIL，无阻断，余项都是待修，照常合并：6ad813f1 合入 main（97f3d00c），main 上 verify 退出码 0（3201 过 0 败）。余项并成 R28.41
+- [ ] R28.41 R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤醒即挂住）；`snapshot` 与 `busy` 的探针监听在未到达时可结束并回收线程与端口；reveal 测试与 ely-show 计时器测试的偶发定根因；smtp 测试程序无输出退出定根因；`sheet::a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 的固定 500 ms 期限改为等事件；另查 ely-show `tests/queued.rs` 与 ely-doc 测试里 `dialog = None` 后不通知的同类写法；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时偶发
+  - 完成标准：两个 worktree 并行各跑一次完整 verify 都退出码 0；上列各条或改好、或写明根因与为何留着
+  - 依赖：无；不挡发布。文件：`crates/ely-lok`、`apps/ely-show`、`apps/ely-doc`、`apps/ely-mail`、`apps/ely-table` 的测试
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
@@ -2629,15 +2646,36 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：复现用的测试修前失败、修后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.30（可能动 `patches/libreoffice/` 与 `docs/compatibility.md`）。文件：`crates/ely-lok/src/handshake.rs`、`crates/ely-lok/` 的 worker 启动、`patches/libreoffice/`（若根因在 0062）
   - 2026-12-07 派发：dev-2
-- [ ] R28.36 组件库 main 的 deny 红（heapless 0.9.3、url 2.5.8、cookie 0.18.2、serde_json 1.0.151 的公告与 pin-project-lite 0.2.17 被撤回）：在组件库里升到各公告的修复版，不加忽略项，开 PR、审过后合并
+  - 2026-12-07 R28.15 合入后放行重建主检出的内核（带 0231），已知会 dev-4、dev-5 其间带内核的测试会受影响
+  - dev-2：本机内核带 0231 重建完，`--check` 报 224 个齐，kernel-id 71397f40…2519，`held` 连跑 20 次皆过；带引擎 verify 在跑
+  - dev-2 交付 1737b5dc（补丁 0231：没读成的 bootstrap 文件不缓存；Windows 回归测试改前败、改后 20 次全过；带引擎 verify 在内核 71397f40 上 3196 过 0 败）。已送审
+  - 第 1 轮 FAIL：补丁 0231 认可；阻断 1（回归测试用硬链接镜像内核，内核与临时目录不同卷时在准备阶段就败）。发回 dev-2
+- [x] R28.36 组件库 main 的 deny 红（heapless 0.9.3、url 2.5.8、cookie 0.18.2、serde_json 1.0.151 的公告与 pin-project-lite 0.2.17 被撤回）：在组件库里升到各公告的修复版，不加忽略项，开 PR、审过后合并
   - 完成标准：组件库 main 头的 deny 任务 success
   - 依赖：R28.29（同改组件库的 `Cargo.lock`）。文件：组件库仓库的 `Cargo.lock`
+  - 组件库 main 的 9298093b 已升 heapless 0.9.4、cookie 0.18.3、serde_json 1.0.157、url 2.5.9、pin-project-lite 0.2.19（组件库自己的会话做的）；21f58596 的 CI 为 failure、c406cdef 的在跑，下次扫描核其 deny 是否 success，是则记 `[x]`
+  - c406cdef 的 CI（运行 47953222806）里 deny 已 success（dev-3 报；其余任务当时仍在跑）。由组件库自己的会话修成，本方未动
+- [>] R28.39 议题 #209：ElyDoc 修订标记可选按操作着色（插入、删除各一色）或按修订人着色（同一人同色），仍以下划线与删除线区分操作；只改审阅时的显示，不动文档格式与修订记录
+  - 完成标准：新测试断言两种方式下插入与删除的颜色、两位修订人颜色不同、切换后文档字节不变；verify 退出码 0；议题留言并关闭
+  - 依赖：无（文案先由 writer 按 key 写，八种语言）。文件：`apps/ely-doc`、`crates/ely-lok`
+  - 2026-12-08 派 dev-1：先只做调查与方案（现状、内核能力、入口与存放、所需文案的 key），回报后由 writer 写文案再做功能
+  - 调查结果：现在的修订标记已是按修订人着色（内核默认，作者色 9 种按首次出现顺序取）；按操作着色内核能画，但运行中切换要一个新内核补丁（0232，新命令设插入、删除颜色并刷新已开文档）；设置不进文件，对同一引擎里所有文档生效。lead 取推荐项（用户可否决）：带修订的 PDF 导出与打印跟随当前着色；同一人跨会话颜色可能不同，不改；按操作时插入 #2B6CB0、删除 #C53030；入口只在修订面板的两段选择器，默认按修订人；设置每应用一份。文案三条 key 交 writer。dev-1 做功能；Mac、Omarchy、发布 VM 的内核重建与 0231 的一起另立条
+  - dev-1：0232 已成，带内核测试过（按修订人两人异色；按操作插入 #2B6CB0、删除 #C53030；另存字节不变）。发现旧缺陷：默认“删除不留在正文”时，只含插入的段落其插入不带任何标记（#143 的补丁 0183 只在含删除的段落标插入）。记为 R28.43 并入本条：新补丁 0233 修，测试先行。另记待查：载入第二份文档会给第一份另存的 FODT 加货币数字样式（未立条）
+- [ ] R28.40 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定）。先照议题的办法复现（末行短、段内手动换行、修订标记与终稿两种视图，对照 Word 的结果），定根因后修；复现不了即留言问样本并标“等报告者”
+  - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
+  - 依赖：无。文件：`apps/ely-doc`、`crates/ely-lok`、`patches/libreoffice`（若根因在内核）
+  - 2026-12-08 派 dev-1
+  - dev-1 复现不了（13f6a18b，无改动）：两端对齐的段落末行在修订标记与终稿下都不拉伸（合成 docx 十余种，含插入、删除、被删的段落标记、格式修订、文档网格）；拉满的只有分散对齐与以手动换行结尾的行，后者照 Word 的默认，带 `w:doNotExpandShiftReturn` 即不拉（内核 `itradj.cxx`）。到议题问样本，等报告者；writer 会话恢复不了，已用同配置重建后写留言
+  - 等报告者：2026-12-08 已在 #210 留言问样本、是否手动换行、格式与 Word 的结果；每次扫描查其回复。等报告者的不挡发布
+- [ ] R28.44 议题 #211（并看 #195，同是 macOS、0.1.18 的页数不跟上）：长 docx 自动分页停在第 2 页，文末文字读得到但滚不到，重启即好，报告者没有从新会话稳定触发的步骤。查页数是怎么到界面的（内核的文档尺寸通知、空闲排版、`lok: N pages` 的来源），找出“通知丢了或排版没做完而界面不再问”的路径；用合成的约 125 段 docx 在 Mac 上试长会话（先开关别的文档、睡眠唤醒、引擎重连、常驻引擎接手）；定根因后修，测试先行；复现不了即在议题上问日志与“已异常”指什么，标等报告者
+  - 完成标准：复现它的测试改前败、改后过；verify 退出码 0（含 Mac 一次）；#211 留言并关闭，#195 若同因一并答复
+  - 依赖：无。文件：`crates/ely-lok`、`apps/ely-doc`
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
 - 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
-- [>] R28.37 gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说不进本节，同日改定进本节、随 0.1.21 发布）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）。2026-12-07T19:2xZ 再查：分支已在，头 6c758fbc（首个提交 bf102024 为 crates.io 原版，其上 74 个提交）；先派 dev-5 只读核对“修复一条没丢”（下列第一步），结果记在此；核对通过即由 dev-5 接着切换
+- [!] R28.37 gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说不进本节，同日改定进本节、随 0.1.21 发布）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）。2026-12-07T19:2xZ 再查：分支已在，头 6c758fbc（首个提交 bf102024 为 crates.io 原版，其上 74 个提交）；先派 dev-5 只读核对“修复一条没丢”（下列第一步），结果记在此；核对通过即由 dev-5 接着切换
   - 先核对修复一条没丢：`vendor/gpui-pre`、`gpui-pre-linux`、`gpui-pre-macos`、`gpui-pre-windows` 各自相对 crates.io 0.3.15 原版的 diff（按 main 的 f0090b22 及其后对这四个目录的改动），逐条都在该分支头相对其第一个提交的 diff 里；缺任何一条即停，把缺的那段报用户，不切换
   - `Cargo.toml` 的 `[patch.crates-io]` 四条都改成 `{ git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "<分支头的完整 SHA>" }`，同一个 rev；删 `vendor/` 下这四个 gpui 目录，`vendor/` 其余 crate 不动；`Cargo.lock` 只变这四个包的来源，其余包版本不变，以 `git diff` 为证
   - 同一提交改 `AGENTS.md`：四个 crate 来自 ely-gpui-pre 的 0.3.15 分支的同一个 rev，ELYTerminal、ElyOffice、Ely-GPUI-Components 三个项目共用；以后 gpui 的修复只在 ely-gpui-pre 里做并推上去，再改这里的 rev，不再放进 `vendor/`；上游升级时在 ely-gpui-pre 开新版本分支，三个项目一起换；现有说 gpui 是“crates.io 的 gpui-pre”及 `vendor/`、`patches/` 里提到 gpui 的句子同改。`scripts/fetch-references.sh` 与其他脚本、CI、文档里引用 `vendor/gpui-pre*` 的地方一并改
@@ -2653,9 +2691,25 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 用户 2026-12-07 再定：0.1.21 直接上 0.3.16（0015 对方已在补）。本条改道：来源取 ely-gpui-pre 的 0.3.16 分支（当时头 63253805，仍在动），R28.28 并入本条由 dev-5 一并做（版本要求、`open_window` 等 API 适配、各处版本行）；组件库 rev 暂用其 PR 29 的头 4683da64，合入其 main 后换最终 rev。0.3.15 的三机 verify 停掉。若仓库带第五个 crate gpui-pre-d3d11，则五条同一 rev。依赖改为：R28.29、对方含 0015 的最终 rev
   - dev-5 的工作中提交 95e9460a（已适配 0.3.16）。63253805 在 Omarchy 上编不过（X11 剪贴板缺 `HashMap` 导入），对方 6204f4dd 修。其后 ELYTerminal 的 lead 给出最终 rev：0.3.16 分支 95b1ddd314480b73d5e002a3918aef30c941d9cd（称已过审，此后只前移；此前历史重建过两次），带第五个 crate gpui-pre-d3d11（0015 在其中重做，605d970），五条同一 rev；其仓库的 CI 是对方的 T328，未做。dev-5 改用此 rev，重核本方补丁（细看 0008 与无障碍调试时间），三机完整 verify。只差组件库的最终 rev（R28.29）
   - dev-5 交 fe1d1734（gpui 五个 crate 同钉 95b1ddd3；组件库暂 4683da64）：本方补丁 0001–0023 的行为在该 rev 上逐条核过；三机完整 verify 皆退出码 0（本机第二次才过，首次败于 ely-doc `refs` 的负载抖动与构建缓存被清）。未验证：命中顺序无专门测试、gpui 自己的 Linux 剪贴板与拖放、AccessKit 改写的三点、真实 WARP。第 1 轮 FAIL：阻断 3（`open_window` 变异步后——移到新窗时未保存的标签在等开窗期间失去归属；设置窗、更新窗、托盘重开主窗可重复开；放映开窗中关编辑窗遗留放映窗口）、待修 1（历史文档里的旧路径未标已移除）；锁文件与来源核过无异议。发回 dev-5
+  - 组件库最终 rev：c406cdefe2ac2395bb72fa9d2b08c93f3711406f（其 main；同钉 95b1ddd3）。dev-5 的修复 6010aed7 已提交，改 pin 后三机完整 verify，再送第 2 轮。ely-gpui-pre 已有 CI（其 main ab76ff0 的 `tests.yml`，每晚与手动，三系统跑各 crate 全部测试；上次运行 47956555378 绿）——本方发布的门里去掉的 gpui 测试由它接住
+  - dev-5 交 286a4a75（修四条加自查出的两处同类空档：`windows::open` 开窗期间关最后一扇误退出、ElyMail 草稿重开；组件库 pin c406cdef，其 CI success；Cargo.lock 只 31 个组件库包换 rev）。三机在 286a4a75 上完整 verify 皆退出码 0。未测：放映提前结束时仍有窗口在开；将到的窗口失败后退出。送第 2 轮
+  - 第 2 轮 FAIL：阻断 3（开窗任务恢复前窗口已关，失效句柄仍被登记成主窗；更新弹窗显示旧版而下载新版；草稿已确认删除、重开的窗口先关时删除被吞）；上轮各条、来源与锁文件认可。lead 读 diff 判根因：8 个开窗点各自手写“记状态、等待、登记”，每轮漏同一类交错。定改法：收成 ely-ui 的一个开窗收口（发起前登记进行中；恢复时核句柄有效，失效与失败同一条收口；监听不留空档；收口时重读此刻的状态），8 处都经它。发回 dev-5，剩一轮
+  - 第 3 轮（末轮）已送审：0025ac76（ely-ui 新增一条开窗收口，管 8 个开窗点）；三机完整 verify 过（Windows 3206、Omarchy 3260、Mac 重跑 3210，首轮败的是 R28.34 列的 aids 偶发）。
+  - 第 3 轮 FAIL（0025ac76，三轮用尽）：阻断 3（最后一窗关闭后等写盘时发起的新窗，写盘先结束即被退出；文件交接在另一轮排给已关的窗仍回报成功；更新弹窗的“以后”不核所示版本，会藏掉新版）；待修 1（选择窗提前关闭发两次退出）。来源切换本身三轮皆认可：八处开窗都经收口，五个 gpui pin 与组件库 pin 无差异，三机 verify 过。分支留作 `failed/R28.37`（0025ac76），余下四条由 R28.38 接着做
+- [>] R28.38 接 R28.37：在 `failed/R28.37`（0025ac76）上修完第 3 轮的三条阻断与一条待修后合入（gpui 来源 ely-gpui-pre 0.3.16 rev 95b1ddd3、组件库 c406cdef 随之进 main）。lead 定：R28.37 三轮用尽照规矩记 `[!]`；但 0.1.21 须带 0.3.16（用户 2026-12-07 定），来源切换已审过，剩的是异步开窗后各调用方的收尾交错，故另开本条续修，不搁置。用户 2026-12-07 准：只这一条多用 3 轮，尽量一次过。dev-5
+  - 完成标准：退出等写盘期间有在途开窗时不退出（开窗成、败两条都测）；文件交接在确认的同一次更新里核目标窗仍在并核入队结果，不在即报失败；更新弹窗的下载、重启、以后都只作用于所示版本，已撤回的不动作；选择窗关闭只发一次退出；本机、Mac、Omarchy 各一次完整 verify 退出码 0；合入后 origin/main 头 CI 绿；R28.28 随本条 `[x]`
+  - 依赖：无。文件：`crates/ely-ui`
+  - 第 1 轮已送审：31c4a5cf；四条都改了，各有改前失败的测试，另交 ely-ui 跨异步边界用法的全清单；三机完整 verify 一次过（Windows 3212、Mac 3216、Omarchy 3266）
+  - 第 1 轮 FAIL：上轮四条认可；新阻断 3（文件已回执而接收窗在应用收队列前关闭，无人接收；等写盘的自动退出吞掉随后明确的退出；放映启动汇总时不重核各窗仍在，系统关掉的窗仍被登记）。发回 dev-5，并要它把跨异步边界的清单从 ely-ui 延到各应用与 ely-office，连同被合并的请求一并核。余 2 轮
+  - 第 2 轮已送审（前两次因 reviewer 的账号服务一时连不上未送达，第三次送达）：58c5df1c；三条都改了（回执在交付后同一次更新里发、退出请求合并时不丢、放映窗被系统关掉即结束放映），各有改前失败的测试，清单已延到各应用与 ely-office；三机完整 verify 一次过（Windows 3216、Mac 3220、Omarchy 3270）
+  - 第 2 轮 FAIL：无阻断，上轮三条认可；待修 2（显式退出后在途开窗失败会再发一次退出；缺“窗仍开而处理器拒绝时不回执”的断言）。lead 读 diff 判根因：退出没有“已发过”的记号，发退出的地方不止一处；定改法为只留一处发退出并记下已发。发回 dev-5，余 1 轮
+  - 第 3 轮 FAIL（a6c59172，用户准的三轮用尽）：上轮两条认可，退出只经一处；新阻断 1，出在本轮顺带的改动（ElyMail 的退出改为等设置写盘后，其间再写的草稿可能不保存就被关掉）。三机 verify 在 a6c59172 上过。dev-5 先照“退回原先通过检查即退出、只经统一出口去重”改好备着；是否再审一轮等用户定
+  - ElyMail 退出已改回“通过检查即退出、只经统一出口去重”（2d5acc5a，末端 f1b19caf），新测试改前败；本机 3224 过、Omarchy 3278 过；Mac 败 2：ely-mail `a_closed_port_refuses_and_stays_taken` 是 main 上的稳定失败（R28.34 带进，macOS 上连已绑定未监听的端口得超时而非拒绝；R28.34 只在 Windows 验过），`folder::tests::a_running_app_makes_the_move_wait` 重跑即过。前者记为 R28.42，并入本条由 dev-5 单独一个提交修（合入前本就要 Mac 通过），并查 R28.34 同批里只在 Windows 验过的同类写法
+  - R28.42 两个提交已成：43b948d7（关闭端口改用固定的 9，编译期断言在临时范围以外，连接须被拒；macOS 上“他人绑不上”与“连接被拒”不能同时成立，前者去掉）、1a956d24（R28.34 漏改的第三个调用方给持有实例的子进程接上 stdin，Mac 上整套由 5 次全败到 8 次全过）。三机完整 verify 在 1a956d24 上一次过（Windows 3224、Mac 3228、Omarchy 3278）。这两个提交先送 reviewer 作 R28.42 第 1 轮；R28.38 的 2d5acc5a 仍等用户定是否再审
+  - R28.42 第 1 轮 PASS（43b948d7、1a956d24 两个提交）。它们叠在本条未审的 2d5acc5a 之上，随本条一起合入；本条只差 2d5acc5a 的一轮审查，等用户定
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`

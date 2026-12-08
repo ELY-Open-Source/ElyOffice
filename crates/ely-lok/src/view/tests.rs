@@ -30,6 +30,14 @@ pub(super) fn live_view(
     live_view_of(app, install, "note.fodt", crate::client::tests::FODT)
 }
 
+/// A view on a worker with the dev probes on.
+pub(super) fn live_dev_view(
+    app: &mut App,
+    install: &std::path::Path,
+) -> (Entity<LokView>, Arc<Mutex<crate::Worker>>) {
+    opened(app, install, "note.fodt", crate::client::tests::FODT, true)
+}
+
 /// A view on `body` saved as `name`.
 pub(super) fn live_view_of(
     app: &mut App,
@@ -37,9 +45,23 @@ pub(super) fn live_view_of(
     name: &str,
     body: &str,
 ) -> (Entity<LokView>, Arc<Mutex<crate::Worker>>) {
+    opened(app, install, name, body, false)
+}
+
+fn opened(
+    app: &mut App,
+    install: &std::path::Path,
+    name: &str,
+    body: &str,
+    dev: bool,
+) -> (Entity<LokView>, Arc<Mutex<crate::Worker>>) {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker =
-        crate::Worker::spawn(install, &dir.path().join("profile")).expect("the worker");
+    let profile = dir.path().join("profile");
+    let mut worker = match dev {
+        true => crate::Worker::spawn_dev(install, &profile),
+        false => crate::Worker::spawn(install, &profile),
+    }
+    .expect("the worker");
     let source = dir.path().join(name);
     std::fs::write(&source, body).expect("the fixture writes");
     let doc = worker
