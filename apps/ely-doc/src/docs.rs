@@ -128,6 +128,7 @@ impl Host for Docs {
 
     fn tab_opened(&mut self, id: u64, cx: &mut Context<Self>) {
         self.follow_deletions(id, cx);
+        self.follow_colours(id, cx);
         self.tint_tab(id, cx);
     }
 

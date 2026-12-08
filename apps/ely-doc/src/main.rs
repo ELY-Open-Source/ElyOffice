@@ -3,6 +3,7 @@
 
 mod actions;
 mod chrome;
+mod colours;
 mod compare;
 mod deletions;
 mod docs;

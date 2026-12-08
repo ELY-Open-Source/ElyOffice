@@ -81,13 +81,40 @@ impl Review {
         let inline = Switch::new("doc-review-inline", hide == Some("false"))
             .disabled(hide.is_none())
             .label(Docs::text(cx, "doc.review.view.inline", &[]))
-            .on_change(move |on, _, cx| this.update(cx, |review, cx| review.strike_inline(on, cx)));
+            .on_change({
+                let this = this.clone();
+                move |on, _, cx| this.update(cx, |review, cx| review.strike_inline(on, cx))
+            });
+        let by_kind = ely_ui::settings::switches::on(ely_ui::settings::switches::BY_KIND, cx);
+        let colour = SegmentedControl::new(
+            "doc-review-colour",
+            if by_kind { "kind" } else { "reviser" },
+        )
+        .size(ControlSize::Sm)
+        .segment(
+            "reviser",
+            Docs::text(cx, "doc.review.colour.reviser", &[]),
+            None,
+        )
+        .segment("kind", Docs::text(cx, "doc.review.colour.kind", &[]), None)
+        .on_change(move |value, _, cx| {
+            let kind = value.as_ref() == "kind";
+            this.update(cx, |review, cx| review.colour_by_kind(kind, cx))
+        });
+        let colours = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(Docs::text(cx, "doc.review.colour", &[]))
+            .child(colour);
         div()
             .flex()
             .flex_col()
             .gap_2()
             .child(row)
-            .when(self.showing(cx) == "markup", |it| it.child(inline))
+            .when(self.showing(cx) == "markup", |it| {
+                it.child(inline).child(colours)
+            })
             .into_any_element()
     }
 
@@ -118,6 +145,14 @@ impl Review {
         log::info!("doc: deletions in the text {on}");
         ely_ui::settings::switches::set(ely_ui::settings::switches::STRUCK, on, cx);
         self.run("track.hide", &[crate::deletions::wanted(cx)], cx);
+    }
+
+    /// Colours changes by kind, or by reviser.
+    pub(super) fn colour_by_kind(&mut self, on: bool, cx: &mut Context<Self>) {
+        log::info!("doc: changes coloured by kind {on}");
+        ely_ui::settings::switches::set(ely_ui::settings::switches::BY_KIND, on, cx);
+        self.run("track.colours", &crate::colours::wanted(cx), cx);
+        cx.notify();
     }
 
     /// Opens the copy off the UI thread, then shows it.

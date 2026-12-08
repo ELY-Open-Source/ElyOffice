@@ -1,0 +1,112 @@
+From: Ely Office
+Subject: Writer colours tracked changes by author or by kind
+
+- Reviewers want insertions and deletions told apart at a glance (#209).
+  ElyChangeColors sets the colour of inserted and of deleted text; an
+  empty colour keeps the colour by author, the default.
+- The colours are the module's revision options, as Options sets them:
+  the document and its undo history are untouched, and every open
+  document repaints its changes. Saving keeps no colour; a PDF or print
+  with changes shows them as the screen does.
+- Attribute changes keep their display.
+
+diff --git a/sw/inc/cmdid.h b/sw/inc/cmdid.h
+--- a/sw/inc/cmdid.h
++++ b/sw/inc/cmdid.h
+@@ -155,6 +155,7 @@ class SwUINumRuleItem;
+ #define FN_CONVERT_SEL_FIELD         (FN_EDIT2 + 49)    /* convert selected field to text */
+ #define FN_REDLINE_REINSTATE_ALL     (FN_EDIT2 + 50)    /* redlining reinstate all */
+ #define FN_REDLINE_HIDE_DELETIONS    (FN_EDIT2 + 51)    /* hide deletions, mark insertions */
++#define FN_ELY_CHANGE_COLORS         (FN_EDIT2 + 52)    /* colours of insertions and deletions */
+ 
+ // Region: View
+ #define FN_DRAW_WRAP_DLG        TypedWhichId<SfxInt16Item>(FN_VIEW + 3)   /* Draw wrapping dlg */
+diff --git a/sw/sdi/_viewsh.sdi b/sw/sdi/_viewsh.sdi
+--- a/sw/sdi/_viewsh.sdi
++++ b/sw/sdi/_viewsh.sdi
+@@ -200,6 +200,12 @@ interface BaseTextEditView
+         StateMethod = GetState ;
+         DisableFlags="SfxDisableFlags::SwOnMailboxEditor";
+     ]
++
++    FN_ELY_CHANGE_COLORS
++    [
++        ExecMethod = Execute;
++        StateMethod = NoState ;
++    ]
+     FN_REDLINE_ACCEPT // status(play)
+     [
+         ExecMethod = Execute ;
+diff --git a/sw/sdi/swriter.sdi b/sw/sdi/swriter.sdi
+--- a/sw/sdi/swriter.sdi
++++ b/sw/sdi/swriter.sdi
+@@ -6212,6 +6212,23 @@ SfxBoolItem HideTrackedDeletions FN_REDLINE_HIDE_DELETIONS
+     GroupId = SfxGroupId::View;
+ ]
+ 
++SfxVoidItem ElyChangeColors FN_ELY_CHANGE_COLORS
++(SfxStringItem Insert FN_PARAM_1, SfxStringItem Delete FN_PARAM_2)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = TRUE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::View;
++]
++
+ SfxVoidItem ShowTwoPages FN_SHOW_TWO_PAGES
+ ()
+ [
+diff --git a/sw/source/uibase/uiview/view2.cxx b/sw/source/uibase/uiview/view2.cxx
+--- a/sw/source/uibase/uiview/view2.cxx
++++ b/sw/source/uibase/uiview/view2.cxx
+@@ -95,6 +95,7 @@
+ #include <viewopt.hxx>
+ #include <basesh.hxx>
+ #include <swmodule.hxx>
++#include <modcfg.hxx>
+ #include <uitool.hxx>
+ #include <shellio.hxx>
+ #include <fmtinfmt.hxx>
+@@ -899,6 +900,34 @@ void SwView::Execute(SfxRequest &rReq)
+                 GetDocShell()->Broadcast(SfxHint(SfxHintId::SwRedlineShowChanged));
+             }
+             break;
++        case FN_ELY_CHANGE_COLORS:
++        {
++            // An empty colour paints by author.
++            auto colour = [&rReq](sal_uInt16 nParam) {
++                const SfxStringItem* pColour = rReq.GetArg<SfxStringItem>(nParam);
++                return !pColour || pColour->GetValue().isEmpty()
++                    ? COL_TRANSPARENT : ::Color::STRtoRGB(pColour->GetValue());
++            };
++            SwModuleOptions* pOpt = SwModule::get()->GetModuleConfig();
++            AuthorCharAttr aInsert(pOpt->GetInsertAuthorAttr());
++            AuthorCharAttr aDelete(pOpt->GetDeletedAuthorAttr());
++            const ::Color aInsertColour(colour(FN_PARAM_1));
++            const ::Color aDeleteColour(colour(FN_PARAM_2));
++            if (aInsert.m_nColor == aInsertColour && aDelete.m_nColor == aDeleteColour)
++                break;
++            aInsert.m_nColor = aInsertColour;
++            aDelete.m_nColor = aDeleteColour;
++            pOpt->SetInsertAuthorAttr(aInsert);
++            pOpt->SetDeletedAuthorAttr(aDelete);
++            // Every open document repaints its changes.
++            for (SfxObjectShell* pShell = SfxObjectShell::GetFirst(checkSfxObjectShell<SwDocShell>);
++                 pShell; pShell = SfxObjectShell::GetNext(*pShell, checkSfxObjectShell<SwDocShell>))
++            {
++                if (SwWrtShell* pSh = static_cast<SwDocShell*>(pShell)->GetWrtShell())
++                    pSh->UpdateRedlineAttr();
++            }
++        }
++        break;
+         case FN_MAILMERGE_SENDMAIL_CHILDWINDOW:
+         case FN_REDLINE_ACCEPT:
+             GetViewFrame().ToggleChildWindow(nSlot);

@@ -18,6 +18,7 @@ mod cell_looks;
 mod chart_place;
 mod charts;
 mod check;
+mod colours;
 mod commands;
 mod connectors;
 mod dates;

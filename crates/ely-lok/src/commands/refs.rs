@@ -121,6 +121,12 @@ pub(super) const ROWS: &[Command] = &[
         Check::Reports,
     ),
     command(
+        "track.colours",
+        ".uno:ElyChangeColors",
+        &[Arg::Loose("Insert"), Arg::Loose("Delete")],
+        Check::Finished,
+    ),
+    command(
         "track.goto",
         ".uno:NextTrackedChange",
         &[Arg::Int("NextTrackedChange", "uint32", 1, 4_294_967_295)],
