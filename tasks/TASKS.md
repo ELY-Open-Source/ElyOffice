@@ -2602,6 +2602,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-08 派 dev-5 接手第 4 轮（从 `wip/R28.27` 的 956beab2 起）
   - dev-5 交 0cdf0179（956beab2 合入最新 main，无新改动；两条败测单跑与整套多次皆过，未复现；预扫对照 MuPDF 1.28.5 源码核过入口；本机 verify 3248 过 0 败）。第 4 轮已送审，Mac、Omarchy 的 verify 在补跑
   - 第 4 轮 FAIL（0cdf0179）：阻断 3，都在预扫（清理用的指针未按 MuPDF 约定保护；流与资源字典共用去重标志可漏查 Type 3；4096 只限入队不限工作量，先行估算也无界）。lead 读代码核实并定改法（各自 fz_var、两种角色分开去重、统一的工作预算用尽即直接绘制）。照用户“自己修好”续第 5 轮，发回 dev-5
+  - dev-5 交 154cff9a（三条阻断各改并有测试；Windows 3253、Omarchy 3306 过 0 败）；Mac 败一条 ElyPDF 测试（`fit_width_keeps_the_saved_spot_while_the_sidebar_animates`，测试在侧栏动画尾段取了期望宽度的竞争，本条的分批绘制让它更易触发）。lead 定在本条里修（第一阶段不带动画，不放宽断言），修后 Mac 复跑再送第 5 轮
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2686,9 +2687,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-08 派发：dev-2
   - dev-2：Windows 与 Mac 上 8 种场景都没复现（每次加载 2 页、空闲排版后 11 页）；证据指向那个会话里空闲排版整个停了，三个候选（遗留的应用级进度、AnyInput 恒真、空闲任务被饿死）都未证实。lead 定：不猜着改；补一行 worker 侧诊断日志并留回归测试（dev-2 在做），问题由 writer 写成留言发到 #211、#195，发后标等报告者，不再挡发布
   - 2026-12-08 留言已发到 #211、#195（writer 写）。等报告者；诊断日志合入后本条不挡发布
-- [ ] R28.45 `ely_ui::settings::switches::set`（AUTOSAVE、NOTIFY、STRUCK、BY_KIND 共用）把写入交给独立任务，不参加退出时的等待，切换后立即退出可能没落盘（R28.39 第 1 轮审出，旧缺陷）。让开关的写入与其他设置一样进退出等待的队列。并做 R28.39 第 3 轮的余项：ElyDoc 颜色应用的 `pending` 计数及其增减、应用完成后那一轮独立更新，都限制在测试构建
+  - dev-2 写好只读补丁 0234（`.uno:ElyIdleLayout`）、worker 的一次性检查与日志、回归测试；R28.39 合入后放行重建本机引擎
+- [>] R28.45 `ely_ui::settings::switches::set`（AUTOSAVE、NOTIFY、STRUCK、BY_KIND 共用）把写入交给独立任务，不参加退出时的等待，切换后立即退出可能没落盘（R28.39 第 1 轮审出，旧缺陷）。让开关的写入与其他设置一样进退出等待的队列。并做 R28.39 第 3 轮的余项：ElyDoc 颜色应用的 `pending` 计数及其增减、应用完成后那一轮独立更新，都限制在测试构建
   - 完成标准：新测试在写入未完时退出、重启读回新值，改前败改后过；verify 退出码 0
   - 依赖：R28.38。文件：`crates/ely-ui/src/settings/switches.rs`
+  - 2026-12-08 派发：dev-1
 - [ ] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。同日又见一次（`client::tests::motion::effects_add_change_move_and_go_as_single_steps`），四次 verify 里两次。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
   - 完成标准：复现测试改前败、改后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
