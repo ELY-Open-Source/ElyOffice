@@ -2720,6 +2720,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1：补丁 0235 与测试写好（buildid 编进内核；两处静默路径补日志；独占 `version.ini` 时握手仍过的测试在现内核上败），待重建；等 dev-2 的探针跑完与 dev-5 的 verify 再放行
   - 本机共享引擎已重建（新 0234 与 0235 临时放入，共 228 个，kernel-id 1b91dc72）；dev-1 跑测试与 verify。其间别的分支上旧的 held 测试必败，属预期
   - dev-1 交 6eeccb0c（补丁 0235 与替换后的测试，另一提交重新生成兼容清单；新测试改前败、重建后连跑 20 次皆过；带引擎 verify 退出码 0）。第 1 轮已送审
+  - 第 1 轮 FAIL（6eeccb0c）：阻断 2（0231 的不缓存与 0235 的半读处理都没有测试守着了；新日志输出未经验证的 ini 名且会反复记），待修 1（半读清值后，长期持有的句柄会让已读到的配置整场丢失）；编入 buildid 本身认可。lead 判根因：对 bootstrap.cxx 的改动只为让 BuildId 读得到 `version.ini`，buildid 编入后已无理由。定改法：0235 只留编入 buildid，删去它对 bootstrap.cxx 的改动，并删除补丁 0231（R28.32 的修法由本条取代）。发回 dev-1
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
