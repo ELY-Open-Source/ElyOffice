@@ -2694,14 +2694,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-08 留言已发到 #211、#195（writer 写）。等报告者；诊断日志合入后本条不挡发布
   - dev-2 写好只读补丁 0234（`.uno:ElyIdleLayout`）、worker 的一次性检查与日志、回归测试；R28.39 合入后放行重建本机引擎
   - dev-2 交 244374c5（补丁 0234、worker 的一次性检查与日志、两条测试；本机内核 0b7eb937、Mac 内核 0dc72814 各 227 个补丁；verify 本机 3232、Mac 3235 过 0 败）。第 1 轮已送审。整套 ely-lok 跑时别的测试的 worker 记过一次 “held by scheduler”（1 页、无人挡），正是 #211 一类，dev-2 带临时探针追它出自哪条测试
-- [>] R28.45 `ely_ui::settings::switches::set`（AUTOSAVE、NOTIFY、STRUCK、BY_KIND 共用）把写入交给独立任务，不参加退出时的等待，切换后立即退出可能没落盘（R28.39 第 1 轮审出，旧缺陷）。让开关的写入与其他设置一样进退出等待的队列。并做 R28.39 第 3 轮的余项：ElyDoc 颜色应用的 `pending` 计数及其增减、应用完成后那一轮独立更新，都限制在测试构建
+- [x] R28.45 `ely_ui::settings::switches::set`（AUTOSAVE、NOTIFY、STRUCK、BY_KIND 共用）把写入交给独立任务，不参加退出时的等待，切换后立即退出可能没落盘（R28.39 第 1 轮审出，旧缺陷）。让开关的写入与其他设置一样进退出等待的队列。并做 R28.39 第 3 轮的余项：ElyDoc 颜色应用的 `pending` 计数及其增减、应用完成后那一轮独立更新，都限制在测试构建
   - 完成标准：新测试在写入未完时退出、重启读回新值，改前败改后过；verify 退出码 0
   - 依赖：R28.38。文件：`crates/ely-ui/src/settings/switches.rs`
   - 2026-12-08 派发：dev-1
   - dev-1 交 96e43ec2（开关的写入改走退出时等待的那条队列，测试改前败改后过；颜色的计数只留在测试构建；verify 3231 过 0 败）。第 1 轮已送审
   - 第 1 轮 FAIL（96e43ec2）：无阻断，待修 2（磁盘错误的日志可能晚于退出；新测试分不出等写盘与只延后一轮）。发回 dev-1
   - dev-1 交 b968ddd6（错误在写入任务里先记；测试用闸挡住写入再断言；verify 3231 过 0 败）。第 2 轮已送审
-  - 第 2 轮 PASS（b968ddd6）。合入 main（0070fa78），合入后 verify 在跑
+  - 第 2 轮 PASS（b968ddd6）。合入 main（0070fa78）；合入后 verify 退出码 0（3231 过 0 败 10 忽略；run 步 3317 ms）。已推
 - [>] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。同日又见一次（`client::tests::motion::effects_add_change_move_and_go_as_single_steps`），四次 verify 里两次。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
   - 完成标准：复现测试改前败、改后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
