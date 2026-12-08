@@ -2627,6 +2627,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-07 派发：dev-1（另含 ely-doc `refs::tests::references_go_in_through_their_dialogs`；`cargo_ran` 打印 cargo 的退出码）
   - dev-1 交 2d9bac6f（实质 3ba9acf9；只动测试、假邮件服务器与 verify）：十二条里九条查出根因并改（Windows 的锁不排队、拿冷快照作参照、假时钟空转致提示过期、测试关对话框不 notify、未经内核的冻结被复位、“已关端口”被别的假服务复用等），`reveal`、ely-show `timer`、smtp 三条未查出根因，只补日志或未改；`sheet::nothing_to_undo…` 的时长门 dev 自认变宽，交 reviewer 判。`cargo_ran` 打印退出码。两个 worktree 并行的带引擎 verify 皆退出码 0（各 3196 过）。送第 1 轮。同类隐患待另立：ely-show `tests/queued.rs:88`、ely-doc 多处置 `dialog = None` 而不 notify
   - 第 1 轮 FAIL：阻断 6（空撤销的时长门变宽；跨标签图块不再验证打断的时机；快照仍靠 sleep 对齐；watch 的区间断言放得过排队的键；提示计数漏迟到的第二条；OAuth 那条没改到所报的失败路径）。认可：`queued_keys`、Doc 补 notify、Table 经内核冻结、诊断日志、退出码。lead 定方向：以确定的同步点证明次序，不以时间或采样推断。发回 dev-1
+  - dev-1 交 dac44bff（六条都改成以同步点证明次序；两路并行 verify 皆退出码 0，各 3197 过）。第 2 轮 FAIL：阻断 2（`latency` 的放行哨兵会被真实事件盖掉；两条快照测试以 5 ms 轮询查标记，仍是 sleep）、待修 1（假 OAuth 把真 token 请求的截断也一并丢弃）；其余认可。lead 判为新机制的收尾，非方向错，给了三条的收法，发回 dev-1，剩一轮
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
