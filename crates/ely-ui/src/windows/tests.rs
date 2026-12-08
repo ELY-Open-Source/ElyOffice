@@ -305,4 +305,5 @@ fn a_quit_asked_during_the_last_window_s_wait_quits(cx: &mut TestAppContext) {
     assert_eq!(cx.quit_requests(), 1, "the asked quit is kept");
     open.send(false).expect("opening");
     cx.run_until_parked();
+    assert_eq!(cx.quit_requests(), 1, "one quit, though the window failed");
 }

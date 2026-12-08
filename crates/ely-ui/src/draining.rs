@@ -16,6 +16,8 @@ type Busy = Box<dyn FnOnce(&mut App) -> bool>;
 struct Drains {
     pending: Vec<Pending>,
     waiting: Option<Asks>,
+    /// The app was told to quit.
+    quit: bool,
 }
 
 /// The quits asked while the writes end.
@@ -84,10 +86,18 @@ pub(crate) fn quit_after_last(cx: &mut App) {
     ask(cx, |asks| asks.last = true);
 }
 
+/// Quits now; once per run, whoever asks.
+pub(crate) fn quit_now(cx: &mut App) {
+    if std::mem::replace(&mut cx.default_global::<Drains>().quit, true) {
+        return log::info!("ui: the app is quitting already");
+    }
+    cx.quit();
+}
+
 /// Joins `add` to the wait, started if none.
 fn ask(cx: &mut App, add: impl FnOnce(&mut Asks)) {
     if unfinished(cx).is_empty() {
-        return cx.quit();
+        return quit_now(cx);
     }
     let drains = cx.default_global::<Drains>();
     let started = drains.waiting.is_some();
@@ -112,7 +122,7 @@ fn ask(cx: &mut App, add: impl FnOnce(&mut Asks)) {
                 false => log::info!("ui: the writes ended, but work came in; not quitting yet"),
                 true => {
                     log::info!("ui: the writes ended; quitting");
-                    cx.quit();
+                    quit_now(cx);
                 }
             }
         });

@@ -208,7 +208,7 @@ fn quit_when_shown(
         let updated = main.update(cx, |_, window, _| {
             window.on_next_frame(move |_, cx| {
                 println!("document {}: {why}", app.name());
-                cx.quit();
+                crate::draining::quit_now(cx);
             });
             window.refresh();
         });
@@ -258,7 +258,7 @@ pub(crate) fn main_window<V: Render>(
                 window.refresh();
                 if smoke == Smoke::Once {
                     println!("ready {}", app.name());
-                    cx.quit();
+                    crate::draining::quit_now(cx);
                 }
             });
             theme::follow_system(window);

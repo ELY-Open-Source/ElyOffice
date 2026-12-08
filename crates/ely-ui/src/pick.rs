@@ -55,7 +55,8 @@ fn show(host: AppId, image: PathBuf, args: Vec<OsString>, cx: &mut gpui::App) {
     options.app_id = Some("ely-office".into());
     // Its one window closing quits, even as it opens.
     cx.set_quit_mode(gpui::QuitMode::Explicit);
-    cx.on_window_closed(|cx, _| cx.quit()).detach();
+    cx.on_window_closed(|cx, _| crate::draining::quit_now(cx))
+        .detach();
     let start = move |cx: &mut gpui::App| {
         cx.open_window(options, move |window, cx| {
             crate::theme::follow_system(window);
@@ -105,7 +106,7 @@ impl Pick {
         match command.spawn() {
             Ok(child) => {
                 log::info!("pick: started {} as {}", app.name(), child.id());
-                cx.quit();
+                crate::draining::quit_now(cx);
             }
             Err(error) => {
                 log::error!("pick: {} did not start: {error}", app.name());

@@ -692,4 +692,21 @@ mod home_tests {
             "an answered file reached its window"
         );
     }
+
+    #[gpui::test]
+    fn a_file_the_app_refuses_is_not_taken(cx: &mut TestAppContext) {
+        let main: AnyWindowHandle = cx.add_window(|_, _| Blank).into();
+        let (sender, hands) = mpsc::unbounded();
+        let (_asker, asks) = mpsc::unbounded();
+        cx.update(|cx| {
+            install_no_launch_files(cx);
+            on_open(cx, |_, _, _| Err("refused".into()));
+            crate::tray::set_main(ely_platform::AppId::Mark, main, cx);
+            home(ely_platform::AppId::Mark, Hands { hands, asks }, cx)
+        });
+        let took = handed(&sender);
+        cx.run_until_parked();
+        assert!(main.update(cx, |_, _, _| ()).is_ok(), "its window is open");
+        assert!(took.try_recv().is_err(), "the other copy hears no success");
+    }
 }
