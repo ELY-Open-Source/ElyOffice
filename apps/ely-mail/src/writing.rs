@@ -188,7 +188,7 @@ pub fn guard_leaving(mail: WeakEntity<Mail>, window: &mut Window, cx: &mut App) 
     let quitting = mail.clone();
     ely_ui::commands::route_quit(cx, move |cx| {
         if may_leave(&quitting, cx) {
-            ely_ui::draining::quit(cx);
+            ely_ui::draining::quit_now(cx);
         }
     });
     // A kept window closes to the tray; only quitting asks.

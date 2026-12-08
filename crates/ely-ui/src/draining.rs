@@ -87,7 +87,7 @@ pub(crate) fn quit_after_last(cx: &mut App) {
 }
 
 /// Quits now; once per run, whoever asks.
-pub(crate) fn quit_now(cx: &mut App) {
+pub fn quit_now(cx: &mut App) {
     if std::mem::replace(&mut cx.default_global::<Drains>().quit, true) {
         return log::info!("ui: the app is quitting already");
     }
