@@ -2633,7 +2633,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 dac44bff（六条都改成以同步点证明次序；两路并行 verify 皆退出码 0，各 3197 过）。第 2 轮 FAIL：阻断 2（`latency` 的放行哨兵会被真实事件盖掉；两条快照测试以 5 ms 轮询查标记，仍是 sleep）、待修 1（假 OAuth 把真 token 请求的截断也一并丢弃）；其余认可。lead 判为新机制的收尾，非方向错，给了三条的收法，发回 dev-1，剩一轮
   - 第 3 轮（末轮）已送审：6ad813f1；三条都改了，另修一条 ely-platform 的实例锁测试（固定睡 1500 ms 改为等放行）；两个 worktree 并行的完整 verify 都过（各 3201 过）。未解决照实报：reveal 与 ely-show 计时器测试根因未明、smtp 测试程序无输出退出、`sheet` 一条仍是固定 500 ms 期限
   - 第 3 轮 FAIL，无阻断，余项都是待修，照常合并：6ad813f1 合入 main（97f3d00c），main 上 verify 退出码 0（3201 过 0 败）。余项并成 R28.41
-- [ ] R28.41 R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤醒即挂住）；`snapshot` 与 `busy` 的探针监听在未到达时可结束并回收线程与端口；reveal 测试与 ely-show 计时器测试的偶发定根因；smtp 测试程序无输出退出定根因；`sheet::a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 的固定 500 ms 期限改为等事件；另查 ely-show `tests/queued.rs` 与 ely-doc 测试里 `dialog = None` 后不通知的同类写法
+- [ ] R28.41 R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤醒即挂住）；`snapshot` 与 `busy` 的探针监听在未到达时可结束并回收线程与端口；reveal 测试与 ely-show 计时器测试的偶发定根因；smtp 测试程序无输出退出定根因；`sheet::a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 的固定 500 ms 期限改为等事件；另查 ely-show `tests/queued.rs` 与 ely-doc 测试里 `dialog = None` 后不通知的同类写法；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时偶发
   - 完成标准：两个 worktree 并行各跑一次完整 verify 都退出码 0；上列各条或改好、或写明根因与为何留着
   - 依赖：无；不挡发布。文件：`crates/ely-lok`、`apps/ely-show`、`apps/ely-doc`、`apps/ely-mail`、`apps/ely-table` 的测试
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
@@ -2697,6 +2697,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮已送审（前两次因 reviewer 的账号服务一时连不上未送达，第三次送达）：58c5df1c；三条都改了（回执在交付后同一次更新里发、退出请求合并时不丢、放映窗被系统关掉即结束放映），各有改前失败的测试，清单已延到各应用与 ely-office；三机完整 verify 一次过（Windows 3216、Mac 3220、Omarchy 3270）
   - 第 2 轮 FAIL：无阻断，上轮三条认可；待修 2（显式退出后在途开窗失败会再发一次退出；缺“窗仍开而处理器拒绝时不回执”的断言）。lead 读 diff 判根因：退出没有“已发过”的记号，发退出的地方不止一处；定改法为只留一处发退出并记下已发。发回 dev-5，余 1 轮
   - 第 3 轮 FAIL（a6c59172，用户准的三轮用尽）：上轮两条认可，退出只经一处；新阻断 1，出在本轮顺带的改动（ElyMail 的退出改为等设置写盘后，其间再写的草稿可能不保存就被关掉）。三机 verify 在 a6c59172 上过。dev-5 先照“退回原先通过检查即退出、只经统一出口去重”改好备着；是否再审一轮等用户定
+  - ElyMail 退出已改回“通过检查即退出、只经统一出口去重”（2d5acc5a，末端 f1b19caf），新测试改前败；本机 3224 过、Omarchy 3278 过；Mac 败 2：ely-mail `a_closed_port_refuses_and_stays_taken` 是 main 上的稳定失败（R28.34 带进，macOS 上连已绑定未监听的端口得超时而非拒绝；R28.34 只在 Windows 验过），`folder::tests::a_running_app_makes_the_move_wait` 重跑即过。前者记为 R28.42，并入本条由 dev-5 单独一个提交修（合入前本就要 Mac 通过），并查 R28.34 同批里只在 Windows 验过的同类写法
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
