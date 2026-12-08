@@ -2649,7 +2649,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
 - 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
-- [>] R28.37 gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说不进本节，同日改定进本节、随 0.1.21 发布）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）。2026-12-07T19:2xZ 再查：分支已在，头 6c758fbc（首个提交 bf102024 为 crates.io 原版，其上 74 个提交）；先派 dev-5 只读核对“修复一条没丢”（下列第一步），结果记在此；核对通过即由 dev-5 接着切换
+- [!] R28.37 gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说不进本节，同日改定进本节、随 0.1.21 发布）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）。2026-12-07T19:2xZ 再查：分支已在，头 6c758fbc（首个提交 bf102024 为 crates.io 原版，其上 74 个提交）；先派 dev-5 只读核对“修复一条没丢”（下列第一步），结果记在此；核对通过即由 dev-5 接着切换
   - 先核对修复一条没丢：`vendor/gpui-pre`、`gpui-pre-linux`、`gpui-pre-macos`、`gpui-pre-windows` 各自相对 crates.io 0.3.15 原版的 diff（按 main 的 f0090b22 及其后对这四个目录的改动），逐条都在该分支头相对其第一个提交的 diff 里；缺任何一条即停，把缺的那段报用户，不切换
   - `Cargo.toml` 的 `[patch.crates-io]` 四条都改成 `{ git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "<分支头的完整 SHA>" }`，同一个 rev；删 `vendor/` 下这四个 gpui 目录，`vendor/` 其余 crate 不动；`Cargo.lock` 只变这四个包的来源，其余包版本不变，以 `git diff` 为证
   - 同一提交改 `AGENTS.md`：四个 crate 来自 ely-gpui-pre 的 0.3.15 分支的同一个 rev，ELYTerminal、ElyOffice、Ely-GPUI-Components 三个项目共用；以后 gpui 的修复只在 ely-gpui-pre 里做并推上去，再改这里的 rev，不再放进 `vendor/`；上游升级时在 ely-gpui-pre 开新版本分支，三个项目一起换；现有说 gpui 是“crates.io 的 gpui-pre”及 `vendor/`、`patches/` 里提到 gpui 的句子同改。`scripts/fetch-references.sh` 与其他脚本、CI、文档里引用 `vendor/gpui-pre*` 的地方一并改
@@ -2669,9 +2669,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 交 286a4a75（修四条加自查出的两处同类空档：`windows::open` 开窗期间关最后一扇误退出、ElyMail 草稿重开；组件库 pin c406cdef，其 CI success；Cargo.lock 只 31 个组件库包换 rev）。三机在 286a4a75 上完整 verify 皆退出码 0。未测：放映提前结束时仍有窗口在开；将到的窗口失败后退出。送第 2 轮
   - 第 2 轮 FAIL：阻断 3（开窗任务恢复前窗口已关，失效句柄仍被登记成主窗；更新弹窗显示旧版而下载新版；草稿已确认删除、重开的窗口先关时删除被吞）；上轮各条、来源与锁文件认可。lead 读 diff 判根因：8 个开窗点各自手写“记状态、等待、登记”，每轮漏同一类交错。定改法：收成 ely-ui 的一个开窗收口（发起前登记进行中；恢复时核句柄有效，失效与失败同一条收口；监听不留空档；收口时重读此刻的状态），8 处都经它。发回 dev-5，剩一轮
   - 第 3 轮（末轮）已送审：0025ac76（ely-ui 新增一条开窗收口，管 8 个开窗点）；三机完整 verify 过（Windows 3206、Omarchy 3260、Mac 重跑 3210，首轮败的是 R28.34 列的 aids 偶发）。
+  - 第 3 轮 FAIL（0025ac76，三轮用尽）：阻断 3（最后一窗关闭后等写盘时发起的新窗，写盘先结束即被退出；文件交接在另一轮排给已关的窗仍回报成功；更新弹窗的“以后”不核所示版本，会藏掉新版）；待修 1（选择窗提前关闭发两次退出）。来源切换本身三轮皆认可：八处开窗都经收口，五个 gpui pin 与组件库 pin 无差异，三机 verify 过。分支留作 `failed/R28.37`（0025ac76），余下四条由 R28.38 接着做
+- [>] R28.38 接 R28.37：在 `failed/R28.37`（0025ac76）上修完第 3 轮的三条阻断与一条待修后合入（gpui 来源 ely-gpui-pre 0.3.16 rev 95b1ddd3、组件库 c406cdef 随之进 main）。lead 定：R28.37 三轮用尽照规矩记 `[!]`；但 0.1.21 须带 0.3.16（用户 2026-12-07 定），来源切换已审过，剩的是异步开窗后各调用方的收尾交错，故另开本条续修，不搁置（用户可否决）。dev-5
+  - 完成标准：退出等写盘期间有在途开窗时不退出（开窗成、败两条都测）；文件交接在确认的同一次更新里核目标窗仍在并核入队结果，不在即报失败；更新弹窗的下载、重启、以后都只作用于所示版本，已撤回的不动作；选择窗关闭只发一次退出；本机、Mac、Omarchy 各一次完整 verify 退出码 0；合入后 origin/main 头 CI 绿；R28.28 随本条 `[x]`
+  - 依赖：无。文件：`crates/ely-ui`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
-  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
+  - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
