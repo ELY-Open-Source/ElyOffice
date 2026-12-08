@@ -1,15 +1,24 @@
 use std::{
-    sync::{Arc, Mutex, atomic::AtomicBool, atomic::Ordering, mpsc},
-    time::Instant,
+    future::Future,
+    sync::{Arc, Mutex, mpsc},
+    task::{Context, Poll, Wake, Waker},
+    thread::Thread,
 };
 
 use super::input::FODS;
 use super::*;
+use crate::events::Events;
 
 mod beside;
 
-/// The feed's longest watch, in milliseconds.
-const WATCH: u64 = 1000;
+/// Wakes the thread that awaits a watch.
+struct Unpark(Thread);
+
+impl Wake for Unpark {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
 
 /// Keys never queue behind a view's event watch.
 #[test]
@@ -25,62 +34,61 @@ fn keys_never_wait_behind_the_event_watch() {
     let doc = worker.load(&crate::file_url(&source)).unwrap();
     let feed = worker.feed();
     let shared = Arc::new(Mutex::new(worker));
-    let stop = Arc::new(AtomicBool::new(false));
-    let (armed, arming) = mpsc::channel();
-    let poller = {
-        let (feed, doc, stop) = (feed.clone(), doc.clone(), stop.clone());
+    let (entered, entering) = mpsc::channel();
+    let (ended, ending) = mpsc::channel();
+    // The view's watch: only the test's batch ends it.
+    let watch = {
+        let (feed, doc) = (feed.clone(), doc.clone());
         std::thread::spawn(move || {
-            armed.send(()).expect("the keys wait");
-            let mut watches = Vec::new();
-            while !stop.load(Ordering::Relaxed) {
-                let began = Instant::now();
-                // No batch is after u64::MAX: each watch runs out.
-                feed.wait(&doc, u64::MAX, WATCH).unwrap();
-                watches.push((began, Instant::now()));
+            let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+            let mut cx = Context::from_waker(&waker);
+            let mut next = std::pin::pin!(feed.next(&doc, u64::MAX - 1));
+            let mut told = false;
+            loop {
+                match next.as_mut().poll(&mut cx) {
+                    Poll::Ready(batch) => break ended.send(batch).expect("the test waits"),
+                    Poll::Pending if !told => {
+                        told = true;
+                        entered.send(()).expect("the test waits");
+                    }
+                    Poll::Pending => {}
+                }
+                std::thread::park();
             }
-            watches
         })
     };
-    arming.recv().expect("the watch starts");
-    let mut keys = Vec::new();
-    for c in "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz".chars() {
-        let start = Instant::now();
-        let mut worker = shared.try_lock().expect("a key finds the worker lock free");
-        worker.post_key(&doc, c as u32, 0).unwrap();
-        drop(worker);
-        keys.push((start, Instant::now()));
-        // A typist's pace between keys.
-        std::thread::sleep(std::time::Duration::from_millis(30));
-    }
-    stop.store(true, Ordering::Relaxed);
-    let watches = poller.join().unwrap();
-    let mut calls: Vec<f64> = keys
-        .iter()
-        .map(|(start, end)| (*end - *start).as_secs_f64() * 1000.0)
-        .collect();
-    calls.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let called = (
-        calls[calls.len() / 2],
-        calls[calls.len() * 95 / 100],
-        calls[calls.len() - 1],
-    );
-    // Queued behind a watch, a key ends after it.
-    let inside = keys
-        .iter()
-        .filter(|(start, end)| {
-            watches
-                .iter()
-                .any(|(began, ended)| began <= start && end <= ended)
+    entering.recv().expect("the watch is entered");
+    let (typed, typing) = mpsc::channel();
+    let keys = {
+        let (shared, doc) = (Arc::clone(&shared), doc.clone());
+        std::thread::spawn(move || {
+            for c in "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz".chars() {
+                let mut worker = shared.try_lock().expect("a key finds the worker lock free");
+                worker.post_key(&doc, c as u32, 0).expect("a key");
+            }
+            typed.send(()).expect("the test waits");
         })
-        .count();
-    log::info!(
-        "keys: call {called:?} ms, {inside} of {} inside one of {} watches",
-        keys.len(),
-        watches.len()
-    );
+    };
+    // Only a hang guard: a queued key never ends.
+    typing
+        .recv_timeout(HANG)
+        .expect("every key ended while the watch was out");
+    keys.join().expect("the keys");
     assert!(
-        inside * 2 > keys.len(),
-        "{inside} of {} keys ran inside one watch; calls {called:?} ms",
-        keys.len()
+        matches!(ending.try_recv(), Err(mpsc::TryRecvError::Empty)),
+        "the watch ended before the test let it go"
     );
+    feed.push(
+        doc.id,
+        Events {
+            seq: u64::MAX,
+            ..Events::default()
+        },
+    );
+    let batch = ending
+        .recv_timeout(HANG)
+        .expect("the watch ends when let go")
+        .expect("the watch's batch");
+    assert_eq!(batch.seq, u64::MAX, "the test's batch ended the watch");
+    watch.join().expect("the watch");
 }

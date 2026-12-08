@@ -338,36 +338,46 @@ fn a_stuck_edit_holds_later_requests_one_second_in_all() {
     );
 }
 
-/// Proved by order; the printed wait varies by machine.
+/// The kernel holds inside the export until the tile's note.
 #[test]
 fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
-    use std::{io::ErrorKind, sync::mpsc::channel, time::Instant};
+    use std::{io::ErrorKind, sync::mpsc::channel};
     let Some(install) = crate::client::tests::install() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
     let cx = gpui::TestAppContext::single();
     cx.executor().allow_parking();
-    let (view, worker) = cx.update(|app| live_view(app, &install));
+    let (view, worker) = cx.update(|app| live_dev_view(app, &install));
     let dir = tempfile::tempdir().expect("a temp dir");
-    let point = crate::file_url(&dir.path().join("point.pptx"));
-    // The other tab: a deck slow to snapshot.
-    let (deck, whole) = crate::client::tests::snapshot::slow_deck(
-        &mut worker.lock().expect("the worker lock"),
-        dir.path(),
-        &point,
-    );
+    let (point, mark) = (dir.path().join("point.pptx"), dir.path().join("held"));
+    // The other tab: a deck.
+    let source = dir.path().join("deck.fodp");
+    std::fs::write(&source, crate::client::tests::show::DECK).expect("the deck writes");
+    let deck = worker
+        .lock()
+        .expect("the worker lock")
+        .load(&crate::file_url(&source))
+        .expect("the deck loads");
     let (taken, held) = channel();
     let snapshot = {
-        let (worker, point) = (Arc::clone(&worker), point.clone());
+        let (worker, url, mark) = (Arc::clone(&worker), crate::file_url(&point), mark.clone());
         std::thread::spawn(move || {
             let mut worker = worker.lock().expect("the worker lock");
             taken.send(()).expect("the test waits");
-            (deck.snapshot(&mut worker, &point, "pptx"), Instant::now())
+            // Check 1 precedes the export; check 2 is inside it.
+            deck.snapshot_held(&mut worker, &url, "pptx", 2, &mark)
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    // Asked at once: a warm snapshot outruns the cold `whole`.
-    let began = Instant::now();
+    let deadline = std::time::Instant::now() + crate::client::tests::HANG;
+    while !mark.exists() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the export never reached its held check"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // Only a wait noted now stops it; else it finishes.
     cx.update(|app| {
         view.update(app, |view, _| {
             *crate::view::reveal::wanted(&view.wanted) = (view.geom, [(0, 0)].into());
@@ -379,19 +389,12 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
             .update(|app| view.read(app).tiles.contains_key(&(0, 0)))),
         "the tile never landed"
     );
-    let waited = began.elapsed();
-    let (stopped, ended) = snapshot.join().expect("the snapshot thread");
-    eprintln!("a tile asked as a {whole:?} snapshot began waited {waited:?}");
-    // Order, not time: the ask ended the snapshot early.
-    assert!(
-        ended > began,
-        "the snapshot ended {:?} before the tile asked",
-        began - ended
-    );
+    let stopped = snapshot.join().expect("the snapshot thread");
     assert_eq!(
         stopped.expect_err("the tile stopped the snapshot").kind(),
         ErrorKind::Interrupted
     );
+    assert!(!point.exists(), "a stopped snapshot leaves no file");
 }
 
 /// Background work waits while a front waits.

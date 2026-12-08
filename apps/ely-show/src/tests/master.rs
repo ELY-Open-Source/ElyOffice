@@ -397,16 +397,23 @@ pub(super) fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely
 }
 
 pub(super) fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &str) -> usize {
-    cx.update(|app| shown(app, root, key))
+    cx.update(|app| {
+        let text = Deck::text(app, key, &[]);
+        root.read(app)
+            .toasts(app)
+            .iter()
+            .filter(|(said, _)| said.starts_with(text.as_ref()))
+            .count()
+    })
 }
 
-/// The toasts on show that start with `key`'s words.
-fn shown(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+/// The toasts ever pushed that start with `key`'s words.
+fn pushed(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
     let text = Deck::text(app, key, &[]);
-    root.read(app)
-        .toasts(app)
+    let pushed = root.read(app).pushed();
+    pushed
         .iter()
-        .filter(|(said, _)| said.starts_with(text.as_ref()))
+        .filter(|said| said.starts_with(text.as_ref()))
         .count()
 }
 
@@ -428,20 +435,15 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
         Deck::toggle_master_objects,
     ];
     let refused = "show.slide.in_masters";
-    for change in changes {
-        // Toasts leave on the test clock: count this one alone.
-        settle(&cx, |app| shown(app, &root, refused) == 0);
+    for (at, change) in changes.into_iter().enumerate() {
         // The panel still shows slide controls when this lands.
         update(&mut cx, &deck, |deck, cx| {
             deck.toggle_masters(cx);
             change(deck, cx);
         });
-        let most = std::cell::Cell::new(0);
         settle(&cx, |app| {
-            most.set(most.get().max(shown(app, &root, refused)));
-            most.get() > 0 && counts(app, &deck) == (1, 1)
+            pushed(app, &root, refused) > at && counts(app, &deck) == (1, 1)
         });
-        assert_eq!(most.get(), 1, "each refusal says so once");
         assert_eq!(
             ground(&picture(&mut cx, &deck, 0)),
             NAVY,
@@ -449,11 +451,27 @@ fn a_slide_change_queued_behind_the_master_view_changes_nothing_and_says_so() {
         );
         update(&mut cx, &deck, |deck, cx| deck.toggle_masters(cx));
         settle(&cx, |app| counts(app, &deck) == (2, 2));
+        // The change's write ran before this toggle's.
+        assert_eq!(
+            cx.update(|app| pushed(app, &root, refused)),
+            at + 1,
+            "each refusal says so once"
+        );
     }
+    quiet(&cx, &deck);
     assert_eq!(
         [picture(&mut cx, &deck, 0), picture(&mut cx, &deck, 1)],
         slides,
         "no slide changed"
+    );
+    // Late refusals too: run every timer due within a minute.
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(60));
+    cx.run_until_parked();
+    assert_eq!(
+        cx.update(|app| pushed(app, &root, refused)),
+        3,
+        "each refusal says so"
     );
 }
 

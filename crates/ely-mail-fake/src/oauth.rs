@@ -18,9 +18,16 @@ pub fn endpoint(answers: Vec<(u16, String)>) -> (String, mpsc::Receiver<HashMap<
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         for (status, body) in answers {
-            let (mut stream, _) = listener.accept().unwrap();
+            let (mut stream, asked) = loop {
+                let (mut stream, _) = listener.accept().unwrap();
+                match form(&mut stream) {
+                    Ok(asked) => break (stream, asked),
+                    // A stray client; the next may be real.
+                    Err(why) => eprintln!("fake oauth: dropped a connection: {why}"),
+                }
+            };
             // Tests that ignore the forms drop the receiver.
-            sender.send(form(&mut stream)).ok();
+            sender.send(asked).ok();
             let reply = format!(
                 "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                 body.len()
@@ -31,12 +38,15 @@ pub fn endpoint(answers: Vec<(u16, String)>) -> (String, mpsc::Receiver<HashMap<
     (url, receiver)
 }
 
-fn form(stream: &mut TcpStream) -> HashMap<String, String> {
+/// The posted form, or why there is none.
+fn form(stream: &mut TcpStream) -> Result<HashMap<String, String>, String> {
     let mut data = Vec::new();
     let mut chunk = [0u8; 4096];
     loop {
-        let count = stream.read(&mut chunk).unwrap();
-        assert!(count > 0, "the request ended early");
+        let count = stream.read(&mut chunk).map_err(|err| err.to_string())?;
+        if count == 0 {
+            return Err(format!("ended after {} bytes", data.len()));
+        }
         data.extend_from_slice(&chunk[..count]);
         let text = String::from_utf8_lossy(&data).to_string();
         if let Some((head, rest)) = text.split_once("\r\n\r\n") {
@@ -45,13 +55,13 @@ fn form(stream: &mut TcpStream) -> HashMap<String, String> {
                 .find_map(|line| {
                     line.to_ascii_lowercase()
                         .strip_prefix("content-length:")
-                        .map(|v| v.trim().parse().unwrap())
+                        .map(|v| v.trim().parse().map_err(|_| "a bad length"))
                 })
-                .unwrap();
+                .ok_or("no length")??;
             if rest.len() >= length {
-                return form_urlencoded::parse(rest.as_bytes())
+                return Ok(form_urlencoded::parse(rest.as_bytes())
                     .into_owned()
-                    .collect();
+                    .collect());
             }
         }
     }
@@ -105,4 +115,35 @@ pub async fn signed_in(body: String) -> ely_mail_engine::Result<Tokens> {
     let result = sign_in.finish().await;
     browser.join().unwrap();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::{Read, Write},
+        net::{Shutdown, TcpStream},
+    };
+
+    use super::endpoint;
+
+    #[test]
+    fn a_stray_connection_first_leaves_the_waiting_request_served() {
+        let (url, asked) = endpoint(vec![(200, "{}".into())]);
+        let address = url.trim_start_matches("http://").trim_end_matches("/token");
+        let mut stray = TcpStream::connect(address).unwrap();
+        let mut real = TcpStream::connect(address).unwrap();
+        let body = "grant_type=refresh_token";
+        write!(
+            real,
+            "POST /token HTTP/1.1\r\nHost: {address}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+        stray.write_all(&[0x16, 0x03, 0x01, 0x00]).unwrap();
+        stray.shutdown(Shutdown::Write).unwrap();
+        let mut reply = String::new();
+        real.read_to_string(&mut reply).unwrap();
+        assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+        assert_eq!(asked.recv().unwrap()["grant_type"], "refresh_token");
+    }
 }

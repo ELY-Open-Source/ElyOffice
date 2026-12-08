@@ -37,9 +37,19 @@ fn a11y_follows_calc_cells() {
 
 /// The FODS fixture in a fresh worker.
 pub(super) fn open_sheet() -> (tempfile::TempDir, Worker, Doc) {
+    opened(false)
+}
+
+/// The sheet on a worker with the dev probes on.
+fn opened(dev: bool) -> (tempfile::TempDir, Worker, Doc) {
     let install = install().expect("the pinned LOK build");
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let profile = dir.path().join("profile");
+    let mut worker = match dev {
+        true => Worker::spawn_dev(&install, &profile),
+        false => Worker::spawn(&install, &profile),
+    }
+    .expect("the worker");
     let source = dir.path().join("in.fods");
     write(&source, FODS);
     let doc = worker
@@ -110,9 +120,6 @@ fn undo_and_redo_work_inside_a_cell_edit() {
     }
 }
 
-/// The worker's wait for a kernel state (`worker::input`).
-const STATE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
-
 #[test]
 fn nothing_to_undo_in_calc_answers_at_once() {
     if install().is_none() {
@@ -120,29 +127,32 @@ fn nothing_to_undo_in_calc_answers_at_once() {
         return;
     }
     let quiet = |worker: &mut Worker, doc: &Doc, id: &str, case: &str| {
-        let uno = crate::commands::find(id).expect("a command").uno;
-        let asked = std::time::Instant::now();
-        let runs = crate::menu::runs(worker, doc, &[uno]).expect(case);
-        let asked = asked.elapsed();
-        assert!(!runs.allows(uno), "{case}: the kernel offers {uno}");
-        let start = std::time::Instant::now();
+        let before = worker.timed_waits().expect("the wait count");
         let error = worker.run(doc, id, &[]).expect_err(case);
-        let answered = start.elapsed();
         assert!(crate::is_nothing(&error), "{case}: {error}");
         assert!(
             error.to_string().ends_with("the kernel has no step"),
             "{case}: {error}"
         );
-        // A waited answer is the query plus the state wait.
-        assert!(
-            answered < asked + STATE_WAIT / 2,
-            "{case}: answered in {answered:?}, the same query took {asked:?}"
+        // Order, not time: no state wait began.
+        assert_eq!(
+            worker.timed_waits().expect("the wait count"),
+            before,
+            "{case}: the answer waited for a kernel state"
         );
     };
     for with_history in [false, true] {
-        let (_dir, mut worker, doc) = open_sheet();
+        let (_dir, mut worker, doc) = opened(true);
         let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
         if with_history {
+            let before = worker.timed_waits().expect("the wait count");
+            worker
+                .run(&doc, "format.size", &["18"])
+                .expect("a size step");
+            assert!(
+                worker.timed_waits().expect("the wait count") > before,
+                "the count sees a state wait"
+            );
             worker
                 .run(&doc, "format.bold", &[])
                 .expect("a document step");

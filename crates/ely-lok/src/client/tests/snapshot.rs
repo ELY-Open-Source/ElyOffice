@@ -11,9 +11,6 @@ use super::docx::modified;
 use super::roundtrip::type_in;
 use super::*;
 
-/// Snapshots under four of these are too quick to time.
-const LAG: Duration = Duration::from_millis(100);
-
 /// A deck of `slides` slides, five text boxes each.
 fn big_deck(slides: usize) -> String {
     let frame = |n: usize, y: usize| {
@@ -71,79 +68,51 @@ fn a_noted_wait_stops_a_snapshot_before_it_starts() {
     saved.expect("a save never gives way");
 }
 
-/// A deck slow to snapshot here, and how slow.
-pub(crate) fn slow_deck(worker: &mut Worker, dir: &Path, point: &str) -> (Doc, Duration) {
-    let mut slides = 400;
-    while slides <= 6400 {
-        let deck = dir.join(format!("big-{slides}.fodp"));
-        write(&deck, &big_deck(slides));
-        let doc = worker
-            .load(&crate::file_url(&deck))
-            .expect("the deck loads");
-        let began = Instant::now();
-        doc.snapshot(worker, point, "pptx")
-            .expect("a whole snapshot");
-        let whole = began.elapsed();
-        if whole > LAG * 4 {
-            return (doc, whole);
-        }
-        worker.close_doc(doc).expect("closes");
-        slides *= 2;
-    }
-    panic!("a 6400-slide snapshot takes under 400 ms");
-}
-
-/// A measurement more than a proof: timing varies by machine.
+/// The kernel holds inside the export until the key's note.
 #[test]
 fn a_waiting_key_stops_a_snapshot() {
     let Some(install) = install() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
-    let point = crate::file_url(&dir.path().join("point.pptx"));
-    let (doc, cold) = slow_deck(&mut worker, dir.path(), &point);
-    // The first snapshot also lays the deck out.
-    let whole = Instant::now();
-    doc.snapshot(&mut worker, &point, "pptx")
-        .expect("a warm snapshot");
-    let whole = whole.elapsed();
+    let mut worker = Worker::spawn_dev(&install, &dir.path().join("profile")).expect("the worker");
+    let deck = dir.path().join("deck.fodp");
+    write(&deck, super::show::DECK);
+    let doc = worker
+        .load(&crate::file_url(&deck))
+        .expect("the deck loads");
+    let (point, mark) = (dir.path().join("point.pptx"), dir.path().join("held"));
     let waiter = worker.waiter();
     let shared = Arc::new(Mutex::new(worker));
     let (taken, held) = mpsc::channel();
     let snapshot = {
-        let (shared, doc, point) = (Arc::clone(&shared), doc.clone(), point.clone());
+        let (shared, doc) = (Arc::clone(&shared), doc.clone());
+        let (url, mark) = (crate::file_url(&point), mark.clone());
         std::thread::spawn(move || {
             let mut worker = shared.lock().expect("the worker lock");
             taken.send(()).expect("the test waits");
-            doc.snapshot(&mut worker, &point, "pptx")
+            // Check 1 precedes the export; check 2 is inside it.
+            doc.snapshot_held(&mut worker, &url, "pptx", 2, &mark)
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    // A quarter in: the snapshot is under way.
-    std::thread::sleep(whole / 4);
-    let began = Instant::now();
-    let mut worker = waiter.hold(&shared);
-    let waited = began.elapsed();
-    worker.post_key(&doc, 'x' as u32, 0).expect("the key");
-    let keyed = began.elapsed() - waited;
+    let deadline = Instant::now() + HANG;
+    while !mark.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "the export never reached its held check"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // Only a wait noted now stops it; else it finishes.
+    waiter
+        .hold(&shared)
+        .post_key(&doc, 'x' as u32, 0)
+        .expect("the key");
     let stopped = snapshot.join().expect("the snapshot thread");
     let error = stopped.expect_err("the key stopped the snapshot");
     assert_eq!(error.kind(), ErrorKind::Interrupted, "{error}");
-    // The same snapshot whole, timed under the same load.
-    let again = Instant::now();
-    doc.snapshot(&mut worker, &point, "pptx")
-        .expect("a whole snapshot after the stop");
-    let again = again.elapsed();
-    eprintln!(
-        "a key {:?} into a {whole:?} snapshot (cold {cold:?}) waited {waited:?}, then took {keyed:?}; whole again {again:?}",
-        whole / 4
-    );
-    // Unstopped, it would wait three quarters of `again`.
-    assert!(
-        waited < again / 2,
-        "the key waited {waited:?} behind a snapshot whole in {again:?}"
-    );
+    assert!(!point.exists(), "a stopped snapshot leaves no file");
 }
 
 /// The open document as flat XML, less its metadata.
