@@ -2626,6 +2626,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 另见（dev-4，R28.27 的四次 verify）：ElyMail `tests::again::a_refused_token_signs_in_again_and_syncs`（`again.rs:136`，假 OAuth 服务“the request ended early”，os error 10054）；`tests\smtp.rs` 那次 cargo test 无任何输出即非 0 结束，`verify.py` 的 `cargo_ran` 不打印 cargo 的退出码，须补上
   - 2026-12-07 派发：dev-1（另含 ely-doc `refs::tests::references_go_in_through_their_dialogs`；`cargo_ran` 打印 cargo 的退出码）
   - dev-1 交 2d9bac6f（实质 3ba9acf9；只动测试、假邮件服务器与 verify）：十二条里九条查出根因并改（Windows 的锁不排队、拿冷快照作参照、假时钟空转致提示过期、测试关对话框不 notify、未经内核的冻结被复位、“已关端口”被别的假服务复用等），`reveal`、ely-show `timer`、smtp 三条未查出根因，只补日志或未改；`sheet::nothing_to_undo…` 的时长门 dev 自认变宽，交 reviewer 判。`cargo_ran` 打印退出码。两个 worktree 并行的带引擎 verify 皆退出码 0（各 3196 过）。送第 1 轮。同类隐患待另立：ely-show `tests/queued.rs:88`、ely-doc 多处置 `dialog = None` 而不 notify
+  - 第 1 轮 FAIL：阻断 6（空撤销的时长门变宽；跨标签图块不再验证打断的时机；快照仍靠 sleep 对齐；watch 的区间断言放得过排队的键；提示计数漏迟到的第二条；OAuth 那条没改到所报的失败路径）。认可：`queued_keys`、Doc 补 notify、Table 经内核冻结、诊断日志、退出码。lead 定方向：以确定的同步点证明次序，不以时间或采样推断。发回 dev-1
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
@@ -2664,6 +2665,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-5 的工作中提交 95e9460a（已适配 0.3.16）。63253805 在 Omarchy 上编不过（X11 剪贴板缺 `HashMap` 导入），对方 6204f4dd 修。其后 ELYTerminal 的 lead 给出最终 rev：0.3.16 分支 95b1ddd314480b73d5e002a3918aef30c941d9cd（称已过审，此后只前移；此前历史重建过两次），带第五个 crate gpui-pre-d3d11（0015 在其中重做，605d970），五条同一 rev；其仓库的 CI 是对方的 T328，未做。dev-5 改用此 rev，重核本方补丁（细看 0008 与无障碍调试时间），三机完整 verify。只差组件库的最终 rev（R28.29）
   - dev-5 交 fe1d1734（gpui 五个 crate 同钉 95b1ddd3；组件库暂 4683da64）：本方补丁 0001–0023 的行为在该 rev 上逐条核过；三机完整 verify 皆退出码 0（本机第二次才过，首次败于 ely-doc `refs` 的负载抖动与构建缓存被清）。未验证：命中顺序无专门测试、gpui 自己的 Linux 剪贴板与拖放、AccessKit 改写的三点、真实 WARP。第 1 轮 FAIL：阻断 3（`open_window` 变异步后——移到新窗时未保存的标签在等开窗期间失去归属；设置窗、更新窗、托盘重开主窗可重复开；放映开窗中关编辑窗遗留放映窗口）、待修 1（历史文档里的旧路径未标已移除）；锁文件与来源核过无异议。发回 dev-5
   - 组件库最终 rev：c406cdefe2ac2395bb72fa9d2b08c93f3711406f（其 main；同钉 95b1ddd3）。dev-5 的修复 6010aed7 已提交，改 pin 后三机完整 verify，再送第 2 轮。ely-gpui-pre 已有 CI（其 main ab76ff0 的 `tests.yml`，每晚与手动，三系统跑各 crate 全部测试；上次运行 47956555378 绿）——本方发布的门里去掉的 gpui 测试由它接住
+  - dev-5 交 286a4a75（修四条加自查出的两处同类空档：`windows::open` 开窗期间关最后一扇误退出、ElyMail 草稿重开；组件库 pin c406cdef，其 CI success；Cargo.lock 只 31 个组件库包换 rev）。三机在 286a4a75 上完整 verify 皆退出码 0。未测：放映提前结束时仍有窗口在开；将到的窗口失败后退出。送第 2 轮
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.37 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
