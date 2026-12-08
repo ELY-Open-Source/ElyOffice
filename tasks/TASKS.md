@@ -2591,6 +2591,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-4 交 a64fd762（作者三个提交之上的修复）。我方修复第 1 轮 FAIL：阻断 2（预算在分配成功后才生效，列表扩容与 Type 3 字形可越过 16 MiB；进程内 MuPDF 测试并行读写 shim 的 C 全局状态）、待修 1（缓存账漏掉列表钉住的颜色空间与 ICC profile），原样发回 dev-4。用户定过“没过也自己修好”，继续修，不发回作者
   - dev-4 交 992a89bf（分配前查预算、shim 的状态改线程局部、钉住的 ICC 等计为无限大而走直接绘制；verify 退出码 0，3213 过），送第 2 轮
   - 第 2 轮 FAIL：阻断 1（预算拒绝发生在 Type 3 字形准备时，半份字形列表留在文档里并随页累积）、待修 1（软遮罩的传递函数未计）。lead 读 diff 判根因：账是逐类列举列表钉住的资源，每轮都再漏一类，且在 MuPDF 内部半途拒绝会留半成品。定改法：计数设备改白名单（未证明可计量的回调一律记无限大）、带 Type 3 字体的页不录制、一份文档发生过一次拒绝即此后全走直接绘制。发回 dev-4，剩一轮
+  - dev-4 交 1009a25a（白名单计数设备移到 `ely_pins.c`、带 Type 3 的页不录制、拒绝后整份文档停录；PDF 一组 647 过）。第 3 轮 FAIL：阻断 2，都在 Type 3 预扫（漏查 ExtGState 的 Font；递归无深度上限可耗尽调用栈）。照规则三轮已满且有阻断，本应记 `[!]`；用户 2026-12-07 对本 PR 有言“就算没过我们自己修好”，据此续修第 4 轮（预扫按 MuPDF 加载字体的全部入口列表覆盖、有界、拿不准即直接绘制），发回 dev-4
 - [ ] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2631,6 +2632,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.30（可能动 `patches/libreoffice/` 与 `docs/compatibility.md`）。文件：`crates/ely-lok/src/handshake.rs`、`crates/ely-lok/` 的 worker 启动、`patches/libreoffice/`（若根因在 0062）
   - 2026-12-07 派发：dev-2
   - 2026-12-07 R28.15 合入后放行重建主检出的内核（带 0231），已知会 dev-4、dev-5 其间带内核的测试会受影响
+  - dev-2：本机内核带 0231 重建完，`--check` 报 224 个齐，kernel-id 71397f40…2519，`held` 连跑 20 次皆过；带引擎 verify 在跑
 - [ ] R28.36 组件库 main 的 deny 红（heapless 0.9.3、url 2.5.8、cookie 0.18.2、serde_json 1.0.151 的公告与 pin-project-lite 0.2.17 被撤回）：在组件库里升到各公告的修复版，不加忽略项，开 PR、审过后合并
   - 完成标准：组件库 main 头的 deny 任务 success
   - 依赖：R28.29（同改组件库的 `Cargo.lock`）。文件：组件库仓库的 `Cargo.lock`
