@@ -2699,6 +2699,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL：无阻断，上轮三条认可；待修 2（显式退出后在途开窗失败会再发一次退出；缺“窗仍开而处理器拒绝时不回执”的断言）。lead 读 diff 判根因：退出没有“已发过”的记号，发退出的地方不止一处；定改法为只留一处发退出并记下已发。发回 dev-5，余 1 轮
   - 第 3 轮 FAIL（a6c59172，用户准的三轮用尽）：上轮两条认可，退出只经一处；新阻断 1，出在本轮顺带的改动（ElyMail 的退出改为等设置写盘后，其间再写的草稿可能不保存就被关掉）。三机 verify 在 a6c59172 上过。dev-5 先照“退回原先通过检查即退出、只经统一出口去重”改好备着；是否再审一轮等用户定
   - ElyMail 退出已改回“通过检查即退出、只经统一出口去重”（2d5acc5a，末端 f1b19caf），新测试改前败；本机 3224 过、Omarchy 3278 过；Mac 败 2：ely-mail `a_closed_port_refuses_and_stays_taken` 是 main 上的稳定失败（R28.34 带进，macOS 上连已绑定未监听的端口得超时而非拒绝；R28.34 只在 Windows 验过），`folder::tests::a_running_app_makes_the_move_wait` 重跑即过。前者记为 R28.42，并入本条由 dev-5 单独一个提交修（合入前本就要 Mac 通过），并查 R28.34 同批里只在 Windows 验过的同类写法
+  - R28.42 两个提交已成：43b948d7（关闭端口改用固定的 9，编译期断言在临时范围以外，连接须被拒；macOS 上“他人绑不上”与“连接被拒”不能同时成立，前者去掉）、1a956d24（R28.34 漏改的第三个调用方给持有实例的子进程接上 stdin，Mac 上整套由 5 次全败到 8 次全过）。三机完整 verify 在 1a956d24 上一次过（Windows 3224、Mac 3228、Omarchy 3278）。这两个提交先送 reviewer 作 R28.42 第 1 轮；R28.38 的 2d5acc5a 仍等用户定是否再审
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
