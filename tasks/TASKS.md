@@ -2699,9 +2699,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 96e43ec2（开关的写入改走退出时等待的那条队列，测试改前败改后过；颜色的计数只留在测试构建；verify 3231 过 0 败）。第 1 轮已送审
   - 第 1 轮 FAIL（96e43ec2）：无阻断，待修 2（磁盘错误的日志可能晚于退出；新测试分不出等写盘与只延后一轮）。发回 dev-1
   - dev-1 交 b968ddd6（错误在写入任务里先记；测试用闸挡住写入再断言；verify 3231 过 0 败）。第 2 轮已送审
-- [ ] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。同日又见一次（`client::tests::motion::effects_add_change_move_and_go_as_single_steps`），四次 verify 里两次。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
+  - 第 2 轮 PASS（b968ddd6）。合入 main（0070fa78），合入后 verify 在跑
+- [>] R28.46 R28.32 合入后 `version.ini gave no buildid; saying development` 仍见一次（dev-1 2026-12-08 在带 0231 的内核 b85da95d 上跑 verify，ely-lok `client::tests::show::objects_read_select_move_and_guide`，单跑即过）。同日又见一次（`client::tests::motion::effects_add_change_move_and_go_as_single_steps`），四次 verify 里两次。0231 没盖住的读法：查出还有哪条路径在高负载下读不成，写出能复现的失败测试再修，不加重试
   - 完成标准：复现测试改前败、改后连跑 20 次皆过；带引擎 verify 退出码 0
   - 依赖：R28.39（补丁序列）。文件：`patches/libreoffice/`、`crates/ely-lok/src/handshake.rs`
+  - 2026-12-08 派发：dev-1（内核改动用 0235，重建由 lead 排，须保留 dev-2 的 0234）
 - [ ] R28.47 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy（-p 6689）、Windows 发布机（-p 7884）及各机 `ELY_SHARE` 下的引擎树；本机已带到 0233（kernel-id b85da95d）
   - 完成标准：各机 `scripts/apply-lo-patches.sh --check` 报补丁齐，`ely-kernel-id` 与本机相同序列所得一致；各机带引擎 verify 退出码 0
   - 依赖：R28.39、R28.44。文件：无（只动各机 engines/）
