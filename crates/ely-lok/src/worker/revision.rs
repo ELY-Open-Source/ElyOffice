@@ -150,8 +150,8 @@ pub fn shown(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     Ok(Vec::new())
 }
 
-/// Before `request` runs: input and commands may change the document.
-pub fn bump(request: u8, payload: &[u8]) {
+/// Before `request` runs: the document it may change.
+pub fn bump(request: u8, payload: &[u8]) -> Option<u64> {
     let changes = matches!(
         request,
         tag::POST_KEY
@@ -166,10 +166,10 @@ pub fn bump(request: u8, payload: &[u8]) {
     );
     let mut unpack = Unpack::new(payload);
     let Ok(id) = unpack.u64() else {
-        return;
+        return None;
     };
     if !changes || request == tag::POST_MOUSE && hover(&mut unpack) {
-        return;
+        return None;
     }
     // The colour scheme touches neither the document nor the selection.
     if request == tag::POST_UNO
@@ -177,9 +177,10 @@ pub fn bump(request: u8, payload: &[u8]) {
             .str()
             .is_ok_and(|id| id == "view.theme" || id == "view.tint")
     {
-        return;
+        return None;
     }
     changed(id);
+    Some(id)
 }
 
 /// Counts a change to document `id`.

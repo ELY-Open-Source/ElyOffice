@@ -8,25 +8,70 @@ use super::*;
 
 /// The worker notes a document this long after its load.
 const AFTER: Duration = Duration::from_secs(10);
+/// The worker skips a document edited this recently.
+const IDLE: Duration = Duration::from_secs(1);
 
-/// What this worker said about pending layouts, once drained.
-fn noted(mut worker: Worker) -> Vec<String> {
+/// What this worker said about pending layouts since loading `name`.
+fn noted(mut worker: Worker, name: &str) -> Vec<String> {
     worker.shutdown().expect("the worker stops");
-    let said = worker.stderr.said();
+    let said = worker.stderr.said().lines;
+    // Its load line kept: nothing after it fell out.
+    let load = said
+        .iter()
+        .position(|line| line.contains("lok-worker: loaded file:") && line.contains(name));
+    let Some(load) = load else {
+        panic!("the relay dropped the load of {name}: {said:?}");
+    };
     let pending = said
-        .lines
         .into_iter()
+        .skip(load)
         .filter(|line| line.contains("idle layout pending"));
     pending.collect()
 }
 
-/// Polls `doc` until `since` is `AFTER` old.
-fn past_the_check(worker: &mut Worker, doc: &Doc, since: Instant) -> Events {
+/// Asks for pages and a tile until `since` is `AFTER` old.
+fn busy_past_the_check(worker: &mut Worker, doc: &Doc, since: Instant) {
     let mut seen = Events::default();
     while since.elapsed() < AFTER {
-        seen = worker.poll_events(doc, seen.seq, 250).expect("polls");
+        doc.pages(worker).expect("pages");
+        doc.paint_tile(worker, (0, 0, 3840, 3840), (256, 256))
+            .expect("a tile");
+        seen = worker.poll_events(doc, seen.seq, 100).expect("polls");
     }
-    seen
+}
+
+/// Lets the layout go on until `doc` has `full` pages.
+fn released(worker: &mut Worker, waiter: &Waiter, doc: &Doc, full: usize) -> usize {
+    waiter.note(false);
+    let (mut seen, mut late) = (Events::default(), 0);
+    let deadline = Instant::now() + HANG;
+    while late < full && Instant::now() < deadline {
+        let batch = worker.poll_events(doc, seen.seq, 250).expect("polls");
+        if batch.resized != seen.resized || late == 0 {
+            late = doc.pages(worker).expect("pages on resize").len();
+        }
+        seen = batch;
+    }
+    late
+}
+
+/// The one line noted, at `held` pages: its age and size count.
+fn the_line(said: &[String], held: usize) -> (u64, u64) {
+    let [line] = said else {
+        panic!("not one line: {said:?}");
+    };
+    let head = format!("idle layout pending at {held} pages, ");
+    let rest = line
+        .split_once(&head)
+        .map(|(_, rest)| rest)
+        .unwrap_or_else(|| panic!("{line}"));
+    let (age, rest) = rest.split_once("s after load (sized ").expect(line);
+    let (sized, rest) = rest.split_once(", ").expect(line);
+    assert!(
+        rest.starts_with("progress false, action false, queued ") && rest.ends_with(", waits 1)"),
+        "{line}"
+    );
+    (age.parse().expect(line), sized.parse().expect(line))
 }
 
 #[test]
@@ -45,35 +90,62 @@ fn a_layout_held_by_a_waiting_client_is_noted_once() {
     let doc = worker
         .load(&crate::file_url(&docx))
         .expect("the docx loads");
+    // The worker's load mark is earlier than this one.
     let loaded = Instant::now();
-    let mut seen = past_the_check(&mut worker, &doc, loaded);
-    // Each request after this one carries no second check.
+    busy_past_the_check(&mut worker, &doc, loaded);
+    // So this request is past due: it checks.
+    let held = doc.pages(&mut worker).expect("pages held").len();
     for _ in 0..3 {
         doc.pages(&mut worker).expect("pages");
     }
-    let held = doc.pages(&mut worker).expect("pages held").len();
     assert!(
         held < full,
         "the wait held the layout at {held} of {full} pages"
     );
-    waiter.note(false);
-    let mut late = held;
-    let deadline = Instant::now() + HANG;
-    while late < full && Instant::now() < deadline {
-        let batch = worker.poll_events(&doc, seen.seq, 250).expect("polls");
-        if batch.resized != seen.resized {
-            late = doc.pages(&mut worker).expect("pages on resize").len();
-        }
-        seen = batch;
-    }
+    let late = released(&mut worker, &waiter, &doc, full);
     assert_eq!(late, full, "the layout goes on once nothing waits");
     worker.close_doc(doc).expect("closes");
-    let said = noted(worker);
-    let head = format!(
-        "idle layout pending at {held} pages, 10s after load (progress false, action false, queued "
+    let (age, _) = the_line(&noted(worker, "long.docx"), held);
+    assert!(age >= AFTER.as_secs(), "noted {age}s after load");
+}
+
+#[test]
+fn a_layout_held_after_it_grew_is_noted_too() {
+    if skip() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let install = install().expect("the pinned LOK build");
+    let (docx, full) = long_docx(&install, dir.path());
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    worker.build_id().expect("the worker answers");
+    let waiter = worker.waiter();
+    waiter.note(true);
+    let doc = worker
+        .load(&crate::file_url(&docx))
+        .expect("the docx loads");
+    let loaded = Instant::now();
+    let at_load = doc.pages(&mut worker).expect("pages at load").len();
+    // Let it grow once, then hold it again.
+    waiter.note(false);
+    let (mut seen, deadline) = (Events::default(), Instant::now() + HANG);
+    while seen.resized == 0 && Instant::now() < deadline {
+        seen = worker.poll_events(&doc, seen.seq, 250).expect("polls");
+    }
+    waiter.note(true);
+    assert!(seen.resized > 0, "the layout did not grow");
+    busy_past_the_check(&mut worker, &doc, loaded);
+    let held = doc.pages(&mut worker).expect("pages held").len();
+    assert!(
+        at_load < held && held < full,
+        "held at {held}, from {at_load} of {full} pages"
     );
-    let ours = |line: &&String| line.contains(&head) && line.ends_with(", waits 1)");
-    assert!(matches!(&said[..], [line] if ours(&line)), "{said:?}");
+    let late = released(&mut worker, &waiter, &doc, full);
+    assert_eq!(late, full, "the layout goes on once nothing waits");
+    worker.close_doc(doc).expect("closes");
+    let (age, sized) = the_line(&noted(worker, "long.docx"), held);
+    assert!(age >= AFTER.as_secs(), "noted {age}s after load");
+    assert!(sized > 0, "no size notification counted");
 }
 
 #[test]
@@ -83,15 +155,21 @@ fn a_short_document_edited_after_load_is_not_noted() {
     }
     let (_dir, mut worker, doc) = open(FODT);
     let loaded = Instant::now();
-    worker
-        .post_key(&doc, 'x' as u32, 535)
-        .expect("an edit after load");
-    past_the_check(&mut worker, &doc, loaded);
-    // The check follows an edit, as an app's would.
-    worker
-        .post_key(&doc, 'y' as u32, 536)
-        .expect("an edit at the check");
+    let mut seen = Events::default();
+    // Typing across the due time, as a user would.
+    while loaded.elapsed() < AFTER {
+        worker.post_key(&doc, 'x' as u32, 535).expect("an edit");
+        seen = worker.poll_events(&doc, seen.seq, 200).expect("polls");
+    }
+    worker.post_key(&doc, 'y' as u32, 536).expect("an edit");
+    // Due, but just edited: this request skips it.
+    doc.pages(&mut worker).expect("pages");
+    let edited = Instant::now();
+    while edited.elapsed() < IDLE {
+        seen = worker.poll_events(&doc, seen.seq, 250).expect("polls");
+    }
+    // Quiet since: this one checks a finished layout.
     doc.pages(&mut worker).expect("pages");
     worker.close_doc(doc).expect("closes");
-    assert_eq!(noted(worker), Vec::<String>::new());
+    assert_eq!(noted(worker, "in.fodt"), Vec::<String>::new());
 }

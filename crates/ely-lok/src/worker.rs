@@ -190,7 +190,7 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
         stall::check(queued());
     }
     // Bumped first: events it causes carry the new revision.
-    revision::bump(tag, payload);
+    let edited = revision::bump(tag, payload);
     let mut unpack = Unpack::new(payload);
     let unpack = &mut unpack;
     let outcome = match tag {
@@ -349,6 +349,7 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
     stall::answered(
         matches!(tag, tag::LOAD | tag::IMPORT) && reply.0 == tag::OK,
         &reply.1,
+        edited,
     );
 }
 

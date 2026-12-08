@@ -9,14 +9,17 @@ use crate::ipc::Unpack;
 
 /// The first request this long after a load checks it.
 const AFTER: Duration = Duration::from_secs(10);
-/// After this much quiet, an edit's layout has run.
+/// An edit this recent may still be laying out.
 const IDLE: Duration = Duration::from_secs(1);
 
-/// When the last reply went out.
-static ANSWERED: Mutex<Option<Instant>> = Mutex::new(None);
+/// A text document being watched since its load.
+struct Watch {
+    id: u64,
+    loaded: Instant,
+    edited: Option<Instant>,
+}
 
-/// Text documents loaded: number, when, size notifications then.
-static WATCHED: Mutex<Vec<(u64, Instant, u64)>> = Mutex::new(Vec::new());
+static WATCHED: Mutex<Vec<Watch>> = Mutex::new(Vec::new());
 
 /// Writer's layout as patch 0234 reads it.
 struct Layout {
@@ -40,11 +43,16 @@ impl Layout {
     }
 }
 
-/// Marks a reply sent; a load's starts a watch.
-pub(super) fn answered(load: bool, reply: &[u8]) {
-    *ANSWERED.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+/// After a reply: a load starts a watch, an edit is stamped.
+pub(super) fn answered(load: bool, reply: &[u8], edited: Option<u64>) {
     if load {
         watch(reply);
+    }
+    if let Some(id) = edited {
+        let mut watched = watched();
+        if let Some(watch) = watched.iter_mut().find(|watch| watch.id == id) {
+            watch.edited = Some(Instant::now());
+        }
     }
 }
 
@@ -52,7 +60,11 @@ pub(super) fn answered(load: bool, reply: &[u8]) {
 fn watch(reply: &[u8]) {
     let mut unpack = Unpack::new(reply);
     match (unpack.u64(), unpack.u64()) {
-        (Ok(id), Ok(0)) => watched().push((id, Instant::now(), crate::events::sized(id))),
+        (Ok(id), Ok(0)) => watched().push(Watch {
+            id,
+            loaded: Instant::now(),
+            edited: None,
+        }),
         (Ok(_), Ok(_)) => {}
         (Err(error), _) | (_, Err(error)) => {
             log::warn!("lok-worker: a load reply unread: {error}");
@@ -62,28 +74,22 @@ fn watch(reply: &[u8]) {
 
 /// Stops watching a closed document.
 pub(super) fn forget(id: u64) {
-    watched().retain(|&(watched, ..)| watched != id);
+    watched().retain(|watch| watch.id != id);
 }
 
 /// Checks the first document due; `queued` requests wait now.
 pub(super) fn check(queued: usize) {
-    let answered = *ANSWERED.lock().unwrap_or_else(PoisonError::into_inner);
-    // Only after a quiet spell: an edit's layout has run.
-    if answered.is_none_or(|at| at.elapsed() < IDLE) {
-        return;
-    }
     let due = {
         let mut watched = watched();
-        let first = watched.iter().position(|&(_, at, _)| at.elapsed() >= AFTER);
+        // A recent edit's layout waits for a later request.
+        let first = watched.iter().position(|watch| {
+            watch.loaded.elapsed() >= AFTER && watch.edited.is_none_or(|at| at.elapsed() >= IDLE)
+        });
         first.map(|at| watched.remove(at))
     };
-    let Some((id, at, sized)) = due else {
+    let Some(Watch { id, loaded, .. }) = due else {
         return;
     };
-    // The kernel resized it since: its layout moved.
-    if crate::events::sized(id) != sized {
-        return;
-    }
     let read = {
         let docs = docs().lock().unwrap_or_else(PoisonError::into_inner);
         let Some(doc) = docs.get(&id) else {
@@ -94,9 +100,10 @@ pub(super) fn check(queued: usize) {
     match read.and_then(|json| Layout::read(&json)) {
         Ok(layout) if layout.pending => log::info!(
             "lok-worker: idle layout pending at {} pages, {}s after load \
-             (progress {}, action {}, queued {queued}, waits {})",
+             (sized {}, progress {}, action {}, queued {queued}, waits {})",
             layout.pages,
-            at.elapsed().as_secs(),
+            loaded.elapsed().as_secs(),
+            crate::events::sized(id),
             layout.progress,
             layout.action,
             waits::count(),
@@ -106,6 +113,6 @@ pub(super) fn check(queued: usize) {
     }
 }
 
-fn watched() -> std::sync::MutexGuard<'static, Vec<(u64, Instant, u64)>> {
+fn watched() -> std::sync::MutexGuard<'static, Vec<Watch>> {
     WATCHED.lock().unwrap_or_else(PoisonError::into_inner)
 }
