@@ -5,7 +5,7 @@ use std::path::Path;
 use super::*;
 use crate::handshake::{Check, VERSION_FILE};
 
-/// Hard links `from` into `to`, copying `copied` instead.
+/// Links `from` into `to`, copying `copied` instead.
 fn mirror(from: &Path, to: &Path, copied: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
@@ -16,10 +16,25 @@ fn mirror(from: &Path, to: &Path, copied: &Path) -> std::io::Result<()> {
         } else if entry.file_type()?.is_dir() {
             mirror(&source, &target, copied)?;
         } else {
-            std::fs::hard_link(&source, &target)?;
+            link(&source, &target)?;
         }
     }
     Ok(())
+}
+
+/// A hard link; a copy where none can be made.
+fn link(source: &Path, target: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(source, target) {
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::CrossesDevices | std::io::ErrorKind::Unsupported
+            ) =>
+        {
+            std::fs::copy(source, target).map(drop)
+        }
+        linked => linked,
+    }
 }
 
 /// Opened sharing nothing, as another process may.
