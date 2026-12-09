@@ -1,0 +1,48 @@
+LOK: Writer tells whether its idle job is scheduled
+
+#211: a long docx stays at its first pages with the layout pending, no
+progress and no action pending, so the idle layout does not run. The
+reading now also says whether the idle job and LOK's first-run timer
+are scheduled, whether idling is blocked, and whether the view allows
+idle work, which together tell which path holds the layout.
+
+diff --git a/sw/source/core/inc/DocumentTimerManager.hxx b/sw/source/core/inc/DocumentTimerManager.hxx
+--- a/sw/source/core/inc/DocumentTimerManager.hxx
++++ b/sw/source/core/inc/DocumentTimerManager.hxx
+@@ -57,6 +57,10 @@
+ 
+     bool IsIdlingBlocked() const override;
+ 
++    /// Whether the idle job and LOK's first-run timer are scheduled.
++    bool IsIdleScheduled() const { return m_aDocIdle.IsActive(); }
++    bool IsLokStartScheduled() const { return m_aFireIdleJobsTimer.IsActive(); }
++
+ private:
+     DocumentTimerManager(DocumentTimerManager const&) = delete;
+     DocumentTimerManager& operator=(DocumentTimerManager const&) = delete;
+diff --git a/sw/source/uibase/uno/loktxdoc.cxx b/sw/source/uibase/uno/loktxdoc.cxx
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -66,6 +66,9 @@
+ #include <viewsh.hxx>
+ #include <IDocumentLayoutAccess.hxx>
+ #include <sfx2/progress.hxx>
++#include <DocumentTimerManager.hxx>
++#include <view.hxx>
++#include <viewopt.hxx>
+ #include <pagefrm.hxx>
+ #include <cntfrm.hxx>
+ #include <IDocumentOutlineNodes.hxx>
+@@ -1176,6 +1179,12 @@
+     rJsonWriter.put("pending", bPending);
+     rJsonWriter.put("progress", SfxProgress::GetActiveProgress(pDocShell) != nullptr);
+     rJsonWriter.put("action", bAction);
++    const auto& rTimers = static_cast<const sw::DocumentTimerManager&>(pDoc->getIDocumentTimerAccess());
++    rJsonWriter.put("scheduled", rTimers.IsIdleScheduled());
++    rJsonWriter.put("lokStart", rTimers.IsLokStartScheduled());
++    rJsonWriter.put("blocked", rTimers.IsIdlingBlocked());
++    SwView* pView = pDocShell->GetView();
++    rJsonWriter.put("viewIdle", !pView || pView->GetWrtShell().GetViewOptions()->IsIdle());
+ }
+ 
+ /// Implements getCommandValues(".uno:CharFonts"): empty when mixed.

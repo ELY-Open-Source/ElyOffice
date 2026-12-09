@@ -27,6 +27,10 @@ struct Layout {
     pending: bool,
     progress: bool,
     action: bool,
+    scheduled: bool,
+    lok_start: bool,
+    blocked: bool,
+    view_idle: bool,
 }
 
 impl Layout {
@@ -39,6 +43,10 @@ impl Layout {
             pending: flag("pending")?,
             progress: flag("progress")?,
             action: flag("action")?,
+            scheduled: flag("scheduled")?,
+            lok_start: flag("lokStart")?,
+            blocked: flag("blocked")?,
+            view_idle: flag("viewIdle")?,
         })
     }
 }
@@ -118,12 +126,17 @@ pub(super) fn check(queued: usize) {
     match read.and_then(|json| Layout::read(&json)) {
         Ok(layout) if layout.pending => log::info!(
             "lok-worker: idle layout pending at {} pages, {}s after load \
-             (sized {}, progress {}, action {}, queued {queued}, waits {})",
+             (sized {}, progress {}, action {}, scheduled {}, lok start {}, blocked {}, \
+             view idle {}, queued {queued}, waits {})",
             layout.pages,
             loaded.elapsed().as_secs(),
             crate::events::sized(id),
             layout.progress,
             layout.action,
+            layout.scheduled,
+            layout.lok_start,
+            layout.blocked,
+            layout.view_idle,
             waits::count(),
         ),
         Ok(_) => {}

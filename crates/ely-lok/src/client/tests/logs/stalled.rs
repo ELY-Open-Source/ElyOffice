@@ -55,8 +55,8 @@ fn released(worker: &mut Worker, waiter: &Waiter, doc: &Doc, full: usize) -> usi
     late
 }
 
-/// The one line at `held` pages: age, size count.
-fn the_line(said: &[String], held: usize) -> (u64, u64) {
+/// The one line at `held` pages: age, size count, LOK's first-run timer.
+fn the_line(said: &[String], held: usize) -> (u64, u64, bool) {
     let [line] = said else {
         panic!("not one line: {said:?}");
     };
@@ -67,11 +67,19 @@ fn the_line(said: &[String], held: usize) -> (u64, u64) {
         .unwrap_or_else(|| panic!("{line}"));
     let (age, rest) = rest.split_once("s after load (sized ").expect(line);
     let (sized, rest) = rest.split_once(", ").expect(line);
+    let (before, rest) = rest.split_once(", lok start ").expect(line);
+    let (lok_start, rest) = rest.split_once(", ").expect(line);
     assert!(
-        rest.starts_with("progress false, action false, queued ") && rest.ends_with(", waits 1)"),
+        before == "progress false, action false, scheduled true"
+            && rest.starts_with("blocked false, view idle true, queued ")
+            && rest.ends_with(", waits 1)"),
         "{line}"
     );
-    (age.parse().expect(line), sized.parse().expect(line))
+    (
+        age.parse().expect(line),
+        sized.parse().expect(line),
+        lok_start.parse().expect(line),
+    )
 }
 
 #[test]
@@ -105,8 +113,10 @@ fn a_layout_held_by_a_waiting_client_is_noted_once() {
     let late = released(&mut worker, &waiter, &doc, full);
     assert_eq!(late, full, "the layout goes on once nothing waits");
     worker.close_doc(doc).expect("closes");
-    let (age, _) = the_line(&noted(worker, "long.docx"), held);
+    let (age, _, lok_start) = the_line(&noted(worker, "long.docx"), held);
     assert!(age >= AFTER.as_secs(), "noted {age}s after load");
+    // Waiting since the load, idle-priority tasks never ran.
+    assert!(lok_start, "the first-run timer fired while held");
 }
 
 #[test]
@@ -149,8 +159,10 @@ fn a_layout_held_while_paging_and_clicking_is_noted() {
     let late = released(&mut worker, &waiter, &doc, full);
     assert_eq!(late, full, "the layout goes on once nothing waits");
     worker.close_doc(doc).expect("closes");
-    let (age, _) = the_line(&noted(worker, "long.docx"), held);
+    let (age, _, lok_start) = the_line(&noted(worker, "long.docx"), held);
     assert!(age >= AFTER.as_secs(), "noted {age}s after load");
+    // Waiting since the load, idle-priority tasks never ran.
+    assert!(lok_start, "the first-run timer fired while held");
 }
 
 #[test]
@@ -187,7 +199,7 @@ fn a_layout_held_after_it_grew_is_noted_too() {
     let late = released(&mut worker, &waiter, &doc, full);
     assert_eq!(late, full, "the layout goes on once nothing waits");
     worker.close_doc(doc).expect("closes");
-    let (age, sized) = the_line(&noted(worker, "long.docx"), held);
+    let (age, sized, _) = the_line(&noted(worker, "long.docx"), held);
     assert!(age >= AFTER.as_secs(), "noted {age}s after load");
     assert!(sized > 0, "no size notification counted");
 }
