@@ -2956,18 +2956,20 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-09 三机完整 verify（R28.49/R28.60 第 2 轮，树 d1759da6 加 pin 改动）：三机皆退出码 0，smtp 与 folder 均未再现（第 1 次三机连续）
   - 2026-12-09 本机完整 verify（21598173）：停在 ely-mail-engine `tests/closed.rs`，9 条里 8 条 ok，`starttls_against_implicit_tls_waits_for_a_greeting` 未出结果，之后 verify 本身以 127 结束、无汇总行，cargo 与测试程序都已不在（同一类：ely-mail-engine 的测试程序无输出即结束）。该测试与 verify 的代码里都没有 127；ely-tree 发 Ctrl+C 的测试只对点名的进程；此刻另有别的项目（组件库的 ely-editor 测试）的 cargo 于结束后数秒起。信息不足，原因未定；重跑
   - 重跑本机完整 verify（21598173）：退出码 0（cargo test 3245 过 0 败 10 忽略）；同一树 Mac 3247 过、Omarchy 3297 过，皆退出码 0。因本机第一次的中断，三机连续不再现的计数从此重计：0 次
+  - 三机完整 verify（993fb1b5）：本机 3245 过、Mac 3247 过、Omarchy 3297 过，皆 0 败、退出码 0，smtp、folder 与 127 中断都未再现（重计后第 1 次）
 - [x] R28.65 `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in runs(job)`（pr checks）与 `"scripts/ci.sh" not in runs(job)`（release 各任务），只在注释里提到也过（R28.17 第 2 轮顾问指出，R28.17 之前即有）
   - 完成标准：两条都改为整行匹配实际命令，各加注释、echo 反例；workflows.py 通过
   - 依赖：R28.17；不挡发布。文件：`tests/scripts/workflows.py`
   - 做法：加 `lines(job, word)` 逐步取命令行（`runs()` 以空格连接各步，单行的 run 会与下一步首行并成一行，整行匹配须按步取）；`PANICS_CALL`、`RELEASE_CALLS`（四个任务各一条整行）；verify.py、cargo test 两条规则同改用 `lines`；反例：注释、echo、另加一条，各带“changed nothing”守卫
   - 第 1 轮 PASS（reviewer 以只读替身复测 PR 3 个、release 12 个反例皆被拒）
-- [ ] R28.66 ely-lok `client::tests::paged::a_long_docx_lays_out_every_page_after_any_start` 在 Mac 满载时败一次（2026-12-09，R28.49/R28.60 的 Mac 完整 verify，树 6c39cea7 加组件库 c4498099 与 gpui 0a828137 的 pin 改动，内核为 R28.63 重建的 229 个补丁）：前七种前置皆 (2, 11)，“a dialog closed”（Ctrl+F12 弹出内核对话框、由 worker 关掉后再关文档）之后同一 worker 载入长 docx 为 (2, 2)，即 60 秒（HANG）内空闲排版没把页数推过 2 页——#211 的症状。单跑 5 次皆过（各约 9 秒）。pin 改动只涉界面库，不碰 ely-lok
+- [x] R28.66 ely-lok `client::tests::paged::a_long_docx_lays_out_every_page_after_any_start` 在 Mac 满载时败一次（2026-12-09，R28.49/R28.60 的 Mac 完整 verify，树 6c39cea7 加组件库 c4498099 与 gpui 0a828137 的 pin 改动，内核为 R28.63 重建的 229 个补丁）：前七种前置皆 (2, 11)，“a dialog closed”（Ctrl+F12 弹出内核对话框、由 worker 关掉后再关文档）之后同一 worker 载入长 docx 为 (2, 2)，即 60 秒（HANG）内空闲排版没把页数推过 2 页——#211 的症状。单跑 5 次皆过（各约 9 秒）。pin 改动只涉界面库，不碰 ely-lok
   - 完成标准：按 worker 日志定根因（对话框关掉后空闲排版为何不跑），写出改前败的测试再修；或连续三次 Mac 完整 verify 不再现后写明“未再现”并关闭
   - 已知：失败的输出存于 Mac `~/ely-ci/ElyOffice/.work/r2849/verify-1.log`（本机，未入库）第 2292–2302 行；该测试不收 worker 日志，R28.44 的停顿诊断即便记了也看不到
   - 依赖：无；不挡发布（#211 已不挡）。文件：`crates/ely-lok/src/client/tests/paged.rs`、`crates/ely-lok/src/worker/closing.rs`
   - 第一步补日志：该测试在页数不足时把那个 worker 最后 20 行 stderr 带进失败信息（本机强制失败一次，信息里有那个 worker 的日志行；恢复后单跑过）
   - 2026-12-09 Mac 上整套 ely-lok 单测连跑 3 次（e7e90b72，带补日志）：皆 544 过 0 败，未再现；R28.49/R28.60 第 2 轮的 Mac 完整 verify 也未再现（第 1 次不再现）
   - 2026-12-09 Mac 完整 verify（21598173）退出码 0（3247 过 0 败），未再现（第 2 次不再现）
+  - Mac 完整 verify（993fb1b5）退出码 0（3247 过 0 败），未再现（第 3 次不再现）。照完成标准写明：未再现，关闭；补的日志（4ecb413f，第 1 轮 PASS）留着，再见即按日志立新条
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
