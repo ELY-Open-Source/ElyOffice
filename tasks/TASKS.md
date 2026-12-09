@@ -2911,8 +2911,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮 FAIL（reviewer）：切表问题已修，但 Filter、Choices 的 EVENTS 帧多了一个 u64，握手仍宣告 wire10；同一内核编号上旧版与新版的应用、worker 混用会过 HELLO，其后 `Cell`、`Table`、`TextAnchors` 按不同布局解码
   - 第 3 轮后修（未审）：`ipc::WIRE` 10 改 11，握手版本串随之为 `+wire11`；`cargo test -p ely-lok --lib -- endpoint hello` 2 过，`a_filter`、`a_choice` 4 过。Omarchy 完整 verify（229 个补丁，6556ca2d，wire 改前）cargo test 3297 过、0 败、12 忽略
   - 未解决：wire11 的改动未经复审；混用旧版与新版的应用与 worker 无测试
-- [ ] R28.63 补丁 0237 在其余各机的共享引擎上重建：Mac 两棵树（-p 6632，arm64 与 `~/ely-share-x86_64`）、Omarchy（-p 6689）、Windows 发布机（-p 7884）；各树 `apply-lo-patches.sh --check` 报 holds all 229 patches，记内核编号
+- [x] R28.63 补丁 0237 在其余各机的共享引擎上重建：Mac 两棵树（-p 6632，arm64 与 `~/ely-share-x86_64`）、Omarchy（-p 6689）、Windows 发布机（-p 7884）；各树 `apply-lo-patches.sh --check` 报 holds all 229 patches，记内核编号
   - 依赖：R28.62。完成标准：四棵树皆带 229 个补丁，各跑 `a_filter`、`a_choice` 测试过
+  - 2026-12-09 照 cb50b872 增量重建，四棵树 `--check` 皆报 holds all 229 patches，`a_filter`、`a_choice` 4 过：Mac arm64 32b678a5、Mac x86_64 48ca6e24（screen `r2863`，`~/ely-share/r2863/build.log`）、发布 VM 5e405936（WMI 起的作业，`.work/r2863/build.log`）、Omarchy 6556ca2d（R28.62 时建，其 verify 退出码 0）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
