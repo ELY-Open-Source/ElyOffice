@@ -2380,7 +2380,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-09T09:17Z：新议题 #215（维护者，ely-gpui-pre 五个 rev 换到 0.3.16 头 0a828137），并入 R28.60；#213 报告者未回，#214 已关；无新 PR。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，`[patch.crates-io]` 仍 95b1ddd3（R28.60 换，三机 verify 在跑）；组件库 c4498099 CI success（R28.49 换到它），main 头 2d6fb87b（只改 ely-terminal，CI 在跑），下次跟；main 的 ecb757de、6c39cea7 CodeQL success，`pr` 在跑
 
-扫描 2026-12-09T13:17Z：无新议题、新 PR（#215 的更新是本仓库关闭它）；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，与 `[patch.crates-io]` 相同；组件库 main 头 b4cb53d9，比 pin c4498099 多 22 个提交，改 ely-editor（本仓库经 `editor::CodeEditor` 用到）与 ely-terminal，CI 排队，立 R28.68；main 的 d1b51a76 `pr` 在跑，0e64525d 排队
+扫描 2026-12-09T13:17Z：无新议题、新 PR（#215 的更新是本仓库关闭它）；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，与 `[patch.crates-io]` 相同；组件库 main 头 b4cb53d9，比 pin c4498099 多 22 个提交，改 ely-editor（本仓库经 `editor::CodeEditor` 用到）与 ely-terminal，CI 排队，立 R28.68；main 的 d1b51a76 `pr` 在跑，0e64525d 排队。本次定时触发于 13:48Z，复查 13:17Z 以后：无新议题、PR；ely-gpui-pre 与组件库头不变；d1b51a76 `pr` 与 CodeQL success，0e64525d CodeQL success、`pr` 在跑，2ec8bbe3 在跑
 
 扫描 2026-12-07T17:17Z：无新议题、新 PR 与新回复（#208 头 43115688 已在 R28.27 由我们接手修；#182 头仍 e38da84d）；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd（其 PR 29 在审，R28.29）；main 头 31b17414 的 `pr` 与 CodeQL 皆 success。用户 2026-12-07 定：writer 换为 acp（Antigravity）、gemini-4-neon、medium，旧的 grok writer 已归档；扫描提示词里的旧配置不照建。新立 R28.36。
 扫描 2026-12-07T21:17Z：无新议题、PR、回复；main 头 9baa0c99 的 `pr` 与 CodeQL 在跑，前一个 07284797 皆 success；crates.io 的 gpui-pre 0.3.16（R28.37 在做）；组件库 main 仍 a1de65bd，其 PR 29 头 4683da64 开着（R28.29）；ely-gpui-pre 0.3.16 头 95b1ddd3
@@ -2975,10 +2975,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-09 Mac 上整套 ely-lok 单测连跑 3 次（e7e90b72，带补日志）：皆 544 过 0 败，未再现；R28.49/R28.60 第 2 轮的 Mac 完整 verify 也未再现（第 1 次不再现）
   - 2026-12-09 Mac 完整 verify（21598173）退出码 0（3247 过 0 败），未再现（第 2 次不再现）
   - Mac 完整 verify（993fb1b5）退出码 0（3247 过 0 败），未再现（第 3 次不再现）。照完成标准写明：未再现，关闭；补的日志（4ecb413f，第 1 轮 PASS）留着，再见即按日志立新条
-- [ ] R28.67 ElyDoc `tests::remote::body::thousands_of_tracked_deletions_read_quickly` 在本机满载时败一次（2026-12-09，verify 于 d1b51a76 加 R28.64 记录）：从正文读 826.5 ms，经平面副本导出 3.97 s，断言要求前者乘 5 小于后者（4.13 s > 3.97 s）；同一次里前一条 `text.replace` 写入等 1 ms、共 1037 ms（`input 4 write waited 1, took 1037 ms`）。单次计时之比受负载影响，首次见
+- [x] R28.67 ElyDoc `tests::remote::body::thousands_of_tracked_deletions_read_quickly` 在本机满载时败一次（2026-12-09，verify 于 d1b51a76 加 R28.64 记录）：从正文读 826.5 ms，经平面副本导出 3.97 s，断言要求前者乘 5 小于后者（4.13 s > 3.97 s）；同一次里前一条 `text.replace` 写入等 1 ms、共 1037 ms（`input 4 write waited 1, took 1037 ms`）。单次计时之比受负载影响，首次见
   - 完成标准：查清两次计时各自量了什么、负载落在哪一边，改成负载下仍成立的比较并说明依据（不放宽倍数了事）；改前在满载下能复现失败、改后连跑通过；verify 退出码 0
   - 依赖：无；不挡发布。文件：`apps/ely-doc/src/tests/remote/body.rs`
-  - 查明（第 2 轮改正）：旧计时一边是经应用的 `get` 全程（`ask` 发出到回答，含后台队列锁、worker 锁、线程池调度与测试驱动的投递），一边是持 worker 锁直接调 `copy`，边界不同。日志（verify-win5.log 545–549）证实：前一条 `text.replace` 写入只等 1 ms、共 1037 ms，在 `get` 开始前已答完，不在旧计时内；`get` 的让路 0 ms；其读本身未触发 `background work … held the worker`（阈值 100 ms），即内核读不足 100 ms。826 ms 余下部分落在队列、锁或投递，哪一段未计，日志不足以分清；单个样本不立为 `get` 变慢。改：`get` 的处理体抽为 `remote::got`（应用请求与测试共用），`get` 仍经应用读并核对正文，计时改为持 worker 锁直接调 `got`，与导出同界；倍数不动
+  - 查明：旧计时一边是经应用的 `get` 全程（`ask` 发出到回答，含后台队列锁、worker 锁、线程池调度与测试驱动的投递），一边是持 worker 锁直接调 `copy`，边界不同，不同的那段正是抖动的那段；这一点与负载无关。日志（verify-win5.log 545–549）：前一条 `text.replace` 写入等 1 ms、共 1037 ms，在 `get` 开始前已答完，不在旧计时内；`get` 的让路 0 ms；其读未触发 `background work … held the worker`（阈值 100 ms），即内核读不足 100 ms。826 ms 余下部分落在队列、锁或投递，日志分不清是哪段；单个样本不立为 `get` 变慢
+  - 改：`get` 的处理体抽为 `remote::got`（应用请求与测试共用），`get` 仍经应用读并核对正文，计时改为持 worker 锁直接调 `got`，与导出同界；倍数不动
+  - 复现：只加满核 CPU 负载，旧测试 `get` 96–177 ms，未再现；整个 ely-doc 测试程序并行跑 3 次，旧测试 `get` 143–845 ms、导出 4.5–5.7 s，皆过（最差 845×5=4.23 s < 5.38 s），只再现了抖动，未再现失败。同进程并行的其余测试与 `get` 变慢同时出现，是相关，不是查实的原因。新测试同样跑 3 次：`got` 20–28 ms、导出 4.0–4.4 s，246 条皆过；clippy、fmt 无告警；完整 verify 退出码 0（3245 过 0 败）
+  - 完成标准的“改前在满载下复现失败”改为以原失败那次（verify-win5.log）为改前：失败是慢的 `get` 碰上快的导出（826.5×5=4.13 s 对 3.97 s），两个有抖动的计时的尾部重合，不是能开关的条件，再跑多少次未必碰上（advisor 第 (b) 次判断取此）
+  - 审查：第 1 轮 FAIL（计时未覆盖 `get` 的处理体；原因与日志不符），第 2 轮 FAIL（并行跑只再现抖动、未再现失败），advisor (b) 取改完成标准，第 3 轮 PASS
 - [ ] R28.68 组件库 main（b4cb53d9，2026-12-09）对 pin c4498099 有代码改动（ely-editor 的光标、编辑、折行与输入法，ely-terminal）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下

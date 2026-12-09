@@ -86,6 +86,17 @@ fn exported(
     })
 }
 
+/// `get`'s own work, timed as `exported` times its copy.
+fn bodied(cx: &mut TestAppContext, docs: &Entity<Docs>) -> Duration {
+    cx.update(|app| {
+        let docs = docs.read(app);
+        let mut worker = docs.core.worker.lock().expect("the worker");
+        let start = Instant::now();
+        crate::remote::got(&mut worker, &docs.core.tabs[0].doc, false).expect("the text");
+        start.elapsed()
+    })
+}
+
 #[test]
 fn the_body_reads_as_the_flat_copy_does_and_the_cursor_stays() {
     let dir = tempfile::tempdir().expect("a temp dir");
@@ -185,10 +196,9 @@ fn thousands_of_tracked_deletions_read_quickly() {
         ask(&mut cx, &docs, &["replace", &file, "gone ", ""]),
         Ok(String::new())
     );
-    let start = Instant::now();
     let read = ask(&mut cx, &docs, &["get", &file]).expect("the text");
-    let took = start.elapsed();
     assert_eq!(read, vec!["word ".repeat(10); 400].join("\n"));
+    let took = bodied(&mut cx, &docs);
     let (_, old_took) = exported(&mut cx, &docs, dir.path());
     eprintln!("4,000 deletions: {took:?} from the body, {old_took:?} through a flat copy");
     assert!(

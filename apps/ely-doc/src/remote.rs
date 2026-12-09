@@ -114,17 +114,7 @@ impl Docs {
                 let json = !rest.is_empty();
                 self.read_in(
                     id,
-                    move |worker, doc| {
-                        let paragraphs = body(worker, doc)?;
-                        if !json {
-                            return Ok(joined(&paragraphs));
-                        }
-                        let listed: Vec<_> = paragraphs
-                            .iter()
-                            .map(|it| serde_json::json!({ "style": it.style, "text": it.text }))
-                            .collect();
-                        Ok(serde_json::Value::from(listed).to_string())
-                    },
+                    move |worker, doc| got(worker, doc, json),
                     move |_, read, _, _| ask.answer(read.map_err(|error| error.to_string())),
                     cx,
                 );
@@ -326,6 +316,23 @@ impl Docs {
             cx,
         );
     }
+}
+
+/// What `get` answers: lines, or paragraphs as JSON.
+pub(crate) fn got(
+    worker: &mut ely_lok::Worker,
+    doc: &ely_lok::Doc,
+    json: bool,
+) -> std::io::Result<String> {
+    let paragraphs = body(worker, doc)?;
+    if !json {
+        return Ok(joined(&paragraphs));
+    }
+    let listed: Vec<_> = paragraphs
+        .iter()
+        .map(|it| serde_json::json!({ "style": it.style, "text": it.text }))
+        .collect();
+    Ok(serde_json::Value::from(listed).to_string())
 }
 
 /// The body as the kernel holds it; nothing exported.
