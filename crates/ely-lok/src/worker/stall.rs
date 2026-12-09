@@ -31,6 +31,11 @@ struct Layout {
     lok_start: bool,
     blocked: bool,
     view_idle: bool,
+    idle_runs: u64,
+    /// The scheduler's timer period in ms, -1 when stopped.
+    timer_period: i64,
+    callbacks: u64,
+    idle_waits: u64,
 }
 
 impl Layout {
@@ -38,8 +43,9 @@ impl Layout {
         let value: serde_json::Value = serde_json::from_str(json).map_err(io::Error::other)?;
         let lacks = |name: &str| io::Error::other(format!("the layout state lacks {name}"));
         let flag = |name: &str| value[name].as_bool().ok_or_else(|| lacks(name));
+        let count = |name: &str| value[name].as_u64().ok_or_else(|| lacks(name));
         Ok(Self {
-            pages: value["pages"].as_u64().ok_or_else(|| lacks("pages"))?,
+            pages: count("pages")?,
             pending: flag("pending")?,
             progress: flag("progress")?,
             action: flag("action")?,
@@ -47,6 +53,12 @@ impl Layout {
             lok_start: flag("lokStart")?,
             blocked: flag("blocked")?,
             view_idle: flag("viewIdle")?,
+            idle_runs: count("idleRuns")?,
+            timer_period: value["timerPeriod"]
+                .as_i64()
+                .ok_or_else(|| lacks("timerPeriod"))?,
+            callbacks: count("callbacks")?,
+            idle_waits: count("idleWaits")?,
         })
     }
 }
@@ -127,7 +139,8 @@ pub(super) fn check(queued: usize) {
         Ok(layout) if layout.pending => log::info!(
             "lok-worker: idle layout pending at {} pages, {}s after load \
              (sized {}, progress {}, action {}, scheduled {}, lok start {}, blocked {}, \
-             view idle {}, queued {queued}, waits {})",
+             view idle {}, idle runs {}, timer {} ms, callbacks {}, idle waits {}, \
+             queued {queued}, waits {})",
             layout.pages,
             loaded.elapsed().as_secs(),
             crate::events::sized(id),
@@ -137,6 +150,10 @@ pub(super) fn check(queued: usize) {
             layout.lok_start,
             layout.blocked,
             layout.view_idle,
+            layout.idle_runs,
+            layout.timer_period,
+            layout.callbacks,
+            layout.idle_waits,
             waits::count(),
         ),
         Ok(_) => {}

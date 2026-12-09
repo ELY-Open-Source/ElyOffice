@@ -69,12 +69,19 @@ fn the_line(said: &[String], held: usize) -> (u64, u64, bool) {
     let (sized, rest) = rest.split_once(", ").expect(line);
     let (before, rest) = rest.split_once(", lok start ").expect(line);
     let (lok_start, rest) = rest.split_once(", ").expect(line);
-    assert!(
-        before == "progress false, action false, scheduled true"
-            && rest.starts_with("blocked false, view idle true, queued ")
-            && rest.ends_with(", waits 1)"),
-        "{line}"
-    );
+    assert_eq!(before, "progress false, action false, scheduled true", "{line}");
+    let rest = rest
+        .strip_prefix("blocked false, view idle true, idle runs ")
+        .expect(line);
+    let (runs, rest) = rest.split_once(", timer ").expect(line);
+    let (timer, rest) = rest.split_once(" ms, callbacks ").expect(line);
+    let (callbacks, rest) = rest.split_once(", idle waits ").expect(line);
+    let (idle_waits, rest) = rest.split_once(", queued ").expect(line);
+    let queued = rest.strip_suffix(", waits 1)").expect(line);
+    for count in [runs, callbacks, idle_waits, queued] {
+        count.parse::<u64>().expect(line);
+    }
+    timer.parse::<i64>().expect(line);
     (
         age.parse().expect(line),
         sized.parse().expect(line),

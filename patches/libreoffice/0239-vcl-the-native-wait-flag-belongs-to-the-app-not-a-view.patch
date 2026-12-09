@@ -1,0 +1,225 @@
+vcl: the native wait flag belongs to the app, not a view
+
+#211: on macOS a long docx stays at its first pages after another
+document was opened or closed, with Writer's idle job scheduled and
+nothing blocking it. DoYield sets mbIsWaitingForNativeEvent around its
+native wait and restores it after, but the flag lived in mpWinData,
+which LOK swaps per view. Under LOK every request runs inside that
+wait, so a load or close that changes the current view made the restore
+write into the new view's data and left the old view's flag set. With
+that view current again every scheduler callback, even in the outermost
+event loop, took the loop as waiting and skipped the LOWEST tasks, so
+the idle job never ran. The flag now lives in the app data. A change of
+the current view during a wait is logged, and the idle layout reading
+gives the timer's period, the callback count, the idle tasks skipped in
+a wait and how often the idle job ran. The timer period is atomic, as
+an idle started off the main thread sets it while the reading runs.
+
+diff --git a/include/vcl/scheduler.hxx b/include/vcl/scheduler.hxx
+--- a/include/vcl/scheduler.hxx
++++ b/include/vcl/scheduler.hxx
+@@ -84,6 +84,12 @@
+ 
+     static int GetMostUrgentTaskPriority();
+ 
++    /// The system timer's period, InfiniteTimeoutMs when stopped.
++    static sal_uInt64 GetTimerPeriod();
++    /// Scheduler callbacks run, and the active idle tasks they skipped in a native wait.
++    static sal_uInt64 GetCallbackCount();
++    static sal_uInt64 GetIdleWaitCount();
++
+     // Makes sure that idles are not processed, until the guard is destroyed
+     struct VCL_DLLPUBLIC IdlesLockGuard final
+     {
+diff --git a/vcl/inc/svdata.hxx b/vcl/inc/svdata.hxx
+--- a/vcl/inc/svdata.hxx
++++ b/vcl/inc/svdata.hxx
+@@ -171,6 +171,7 @@
+     SystemWindowFlags       mnSysWinMode = SystemWindowFlags(0); // Mode, when SystemWindows should be created
+     bool                    mbInAppMain = false;            // is Application::Main() on stack
+     bool                    mbInAppExecute = false;         // is Application::Execute() on stack
++    bool                    mbIsWaitingForNativeEvent = false; // true: code is executing via a native callback while waiting for the next native event
+     std::atomic<bool>       mbAppQuit = false;              // is Application::Quit() called, volatile because we read/write from different threads
+     bool                    mbSettingsInit = false;         // true: Settings are initialized
+     DialogCancelMode meDialogCancel = DialogCancelMode::Off; // true: All Dialog::Execute() calls will be terminated immediately with return false
+@@ -276,7 +277,6 @@
+     bool                    mbNoDeactivate = false;         // true: do not execute Deactivate
+     bool                    mbNoSaveFocus = false;          // true: menus must not save/restore focus
+     bool                    mbIsLiveResize = false;         // true: skip waiting for events and low priority timers
+-    bool                    mbIsWaitingForNativeEvent = false; // true: code is executing via a native callback while waiting for the next native event
+ };
+ 
+ typedef std::vector< std::pair< OUString, FieldUnit > > FieldUnitStringList;
+@@ -365,7 +365,7 @@
+     ImplSchedulerData*      mpSchedulerStackTop = nullptr;  ///< top most stack entry to detect needed rescheduling during pop
+     SalTimer*               mpSalTimer = nullptr;           ///< interface to sal event loop / system timer
+     sal_uInt64              mnTimerStart = 0;               ///< start time of the timer
+-    sal_uInt64              mnTimerPeriod = SAL_MAX_UINT64; ///< current timer period
++    std::atomic<sal_uInt64> mnTimerPeriod = SAL_MAX_UINT64; ///< current timer period
+     std::mutex              maMutex;                        ///< the "scheduler mutex" (see
+                                                             ///< vcl/README.scheduler)
+     bool                    mbActive = true;                ///< is the scheduler active?
+diff --git a/vcl/source/app/scheduler.cxx b/vcl/source/app/scheduler.cxx
+--- a/vcl/source/app/scheduler.cxx
++++ b/vcl/source/app/scheduler.cxx
+@@ -265,6 +265,14 @@
+ }
+ 
+ static bool g_bDeterministicMode = false;
++static sal_uInt64 g_nCallbacks = 0;
++static sal_uInt64 g_nIdleWaits = 0;
++
++sal_uInt64 Scheduler::GetTimerPeriod() { return ImplGetSVData()->maSchedCtx.mnTimerPeriod; }
++
++sal_uInt64 Scheduler::GetCallbackCount() { return g_nCallbacks; }
++
++sal_uInt64 Scheduler::GetIdleWaitCount() { return g_nIdleWaits; }
+ 
+ void Scheduler::SetDeterministicMode(bool bDeterministic)
+ {
+@@ -416,6 +424,7 @@
+ #endif
+ 
+     SchedulerGuard aSchedulerGuard;
++    ++g_nCallbacks;
+     if ( !rSchedCtx.mbActive || InfiniteTimeoutMs == rSchedCtx.mnTimerPeriod )
+         return;
+ 
+@@ -444,8 +453,15 @@
+         // Only higher priority tasks need to be fired to redraw the window
+         // so skip firing potentially long-running tasks, such as the Writer
+         // idle layout timer, when a window is in live resize
+-        if ( nTaskPriority == static_cast<int>(TaskPriority::LOWEST) && ( ImplGetSVData()->mpWinData->mbIsLiveResize || ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent ) )
++        if ( nTaskPriority == static_cast<int>(TaskPriority::LOWEST) && ( ImplGetSVData()->mpWinData->mbIsLiveResize || ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent ) )
++        {
++            if ( !ImplGetSVData()->mpWinData->mbIsLiveResize )
++                for (ImplSchedulerData* pIdle = rSchedCtx.mpFirstSchedulerData[nTaskPriority];
++                     pIdle; pIdle = pIdle->mpNext)
++                    if (pIdle->mpTask && pIdle->mpTask->IsActive())
++                        ++g_nIdleWaits;
+             continue;
++        }
+ 
+         pSchedulerData = rSchedCtx.mpFirstSchedulerData[nTaskPriority];
+         pPrevSchedulerData = nullptr;
+diff --git a/vcl/osx/salinst.cxx b/vcl/osx/salinst.cxx
+--- a/vcl/osx/salinst.cxx
++++ b/vcl/osx/salinst.cxx
+@@ -47,6 +47,7 @@
+ #include <vcl/opengl/OpenGLContext.hxx>
+ #include <vcl/commandevent.hxx>
+ #include <vcl/event.hxx>
++#include <ely/log.hxx>
+ 
+ #include <osx/saldata.hxx>
+ #include <osx/salinst.h>
+@@ -655,8 +656,9 @@
+         // Some events and timers call Application::Reschedule() or
+         // Application::Yield() so don't block and wait for events when a
+         // window is in live resize
+-        bool bOldIsWaitingForNativeEvent = ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent;
+-        ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent = !o3tl::IsRunningUnitTest();
++        bool bOldIsWaitingForNativeEvent = ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent;
++        ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent = !o3tl::IsRunningUnitTest();
++        const ImplSVWinData* pWinData = ImplGetSVData()->mpWinData;
+         // A due timer would never wake the native wait.
+         const bool bTimerDue = pTimer && pTimer->IsDirectTimeout();
+         if( bWait && ! bHadEvent && !bTimerDue && !ImplGetSVData()->mpWinData->mbIsLiveResize )
+@@ -682,7 +684,9 @@
+             [NSApp updateWindows];
+         }
+ 
+-        ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent = bOldIsWaitingForNativeEvent;
++        ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent = bOldIsWaitingForNativeEvent;
++        if ( ImplGetSVData()->mpWinData != pWinData )
++            ELY_INFO("vcl.schedule", "the current view changed during a native wait");
+ 
+         // collect update rectangles
+         for( auto pSalFrame : GetSalData()->mpInstance->getFrames() )
+diff --git a/vcl/osx/saltimer.cxx b/vcl/osx/saltimer.cxx
+--- a/vcl/osx/saltimer.cxx
++++ b/vcl/osx/saltimer.cxx
+@@ -83,7 +83,7 @@
+         return;
+     }
+ 
+-    m_bDirectTimeout = (0 == nMS) && !ImplGetSVData()->mpWinData->mbIsLiveResize && !ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent;
++    m_bDirectTimeout = (0 == nMS) && !ImplGetSVData()->mpWinData->mbIsLiveResize && !ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent;
+     if ( m_bDirectTimeout )
+         Stop();
+     else
+@@ -143,7 +143,7 @@
+ void AquaSalTimer::handleTimerElapsed()
+ {
+     // tdf#164564 don't stop the timer while waiting for a native event
+-    // If only ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent is
++    // If only ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent is
+     // true, stopping the timer will also stop animation when using
+     // Skia/Raster or Skia is disabled.
+     if ( m_bDirectTimeout || ImplGetSVData()->mpWinData->mbIsLiveResize )
+diff --git a/vcl/osx/salframeview.mm b/vcl/osx/salframeview.mm
+--- a/vcl/osx/salframeview.mm
++++ b/vcl/osx/salframeview.mm
+@@ -2609,7 +2609,7 @@
+     // Because of this, LibreOffice's painting timers won't fire until
+     // dictation is cancelled or the user pauses speaking. So, force
+     // any pending timers to fire after the marked text changes.
+-    if( bReschedule && ImplGetSVData()->mpWinData->mbIsWaitingForNativeEvent )
++    if( bReschedule && ImplGetSVData()->maAppData.mbIsWaitingForNativeEvent )
+         freezeWindowSizeAndReschedule( [self window] );
+ 
+     mbKeyHandled = true;
+diff --git a/sw/source/core/inc/DocumentTimerManager.hxx b/sw/source/core/inc/DocumentTimerManager.hxx
+--- a/sw/source/core/inc/DocumentTimerManager.hxx
++++ b/sw/source/core/inc/DocumentTimerManager.hxx
+@@ -60,6 +60,8 @@
+     /// Whether the idle job and LOK's first-run timer are scheduled.
+     bool IsIdleScheduled() const { return m_aDocIdle.IsActive(); }
+     bool IsLokStartScheduled() const { return m_aFireIdleJobsTimer.IsActive(); }
++    /// How often the idle job ran.
++    sal_uInt64 IdleRuns() const { return m_nIdleRuns; }
+ 
+ private:
+     DocumentTimerManager(DocumentTimerManager const&) = delete;
+@@ -80,6 +82,7 @@
+     SwDocIdle m_aDocIdle;
+     Timer m_aFireIdleJobsTimer;
+     bool m_bWaitForLokInit; ///< true if we waited for LOK to initialize already.
++    sal_uInt64 m_nIdleRuns = 0;
+ };
+ 
+ inline bool DocumentTimerManager::IsDocIdle() const
+diff --git a/sw/source/core/doc/DocumentTimerManager.cxx b/sw/source/core/doc/DocumentTimerManager.cxx
+--- a/sw/source/core/doc/DocumentTimerManager.cxx
++++ b/sw/source/core/doc/DocumentTimerManager.cxx
+@@ -160,6 +160,7 @@
+     static ::rtl::Logfile* pModLogFile = new ::rtl::Logfile( "First DoIdleJobs" );
+ #endif
+     SfxCloseVetoLock lock(m_rDoc.GetDocShell());
++    ++m_nIdleRuns;
+ 
+     BlockIdling();
+     StopIdling();
+diff --git a/sw/source/uibase/uno/loktxdoc.cxx b/sw/source/uibase/uno/loktxdoc.cxx
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -67,6 +67,7 @@
+ #include <IDocumentLayoutAccess.hxx>
+ #include <sfx2/progress.hxx>
+ #include <DocumentTimerManager.hxx>
++#include <vcl/scheduler.hxx>
+ #include <view.hxx>
+ #include <viewopt.hxx>
+ #include <pagefrm.hxx>
+@@ -1185,6 +1186,11 @@
+     rJsonWriter.put("blocked", rTimers.IsIdlingBlocked());
+     SwView* pView = pDocShell->GetView();
+     rJsonWriter.put("viewIdle", !pView || pView->GetWrtShell().GetViewOptions()->IsIdle());
++    rJsonWriter.put("idleRuns", rTimers.IdleRuns());
++    const sal_uInt64 nPeriod = Scheduler::GetTimerPeriod();
++    rJsonWriter.put("timerPeriod", nPeriod == Scheduler::InfiniteTimeoutMs ? sal_Int64(-1) : sal_Int64(nPeriod));
++    rJsonWriter.put("callbacks", Scheduler::GetCallbackCount());
++    rJsonWriter.put("idleWaits", Scheduler::GetIdleWaitCount());
+ }
+ 
+ /// Implements getCommandValues(".uno:CharFonts"): empty when mixed.
