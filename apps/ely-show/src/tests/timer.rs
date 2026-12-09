@@ -152,6 +152,11 @@ fn all_slides_share_a_countdown_and_one_slide_may_have_its_own() {
     assert!(redraws.get() >= 2, "a running one redraws each second");
     assert_eq!(set(&mut cx, None), None, "removed");
     redraws.set(0);
+    // A slide list read back late changes no countdown.
+    update(&mut cx, &deck, |deck, cx| {
+        let tab = deck.core.active().expect("a tab");
+        deck.follow_read(tab, cx);
+    });
     cx.executor().advance_clock(Duration::from_secs(5));
     assert_eq!(redraws.get(), 0, "a removed running one stops redrawing");
 }
