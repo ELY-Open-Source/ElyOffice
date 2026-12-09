@@ -2947,7 +2947,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R28.63 补丁 0237 在其余各机的共享引擎上重建：Mac 两棵树（-p 6632，arm64 与 `~/ely-share-x86_64`）、Omarchy（-p 6689）、Windows 发布机（-p 7884）；各树 `apply-lo-patches.sh --check` 报 holds all 229 patches，记内核编号
   - 依赖：R28.62。完成标准：四棵树皆带 229 个补丁，各跑 `a_filter`、`a_choice` 测试过
   - 2026-12-09 照 cb50b872 增量重建，四棵树 `--check` 皆报 holds all 229 patches，`a_filter`、`a_choice` 4 过：Mac arm64 32b678a5、Mac x86_64 48ca6e24（screen `r2863`，`~/ely-share/r2863/build.log`）、发布 VM 5e405936（WMI 起的作业，`.work/r2863/build.log`（本机，未入库）在 VM 上）、Omarchy 6556ca2d（R28.62 时建，其 verify 退出码 0）
-- [ ] R28.64 R28.41 余下的两个偶发，根因未定：ElyMail `crates/ely-mail-engine/tests/smtp.rs` 的测试程序无任何输出即非 0 结束（R28.34 时 dev-4 见一次）；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时败一次（输出未留）
+- [x] R28.64 R28.41 余下的两个偶发，根因未定：ElyMail `crates/ely-mail-engine/tests/smtp.rs` 的测试程序无任何输出即非 0 结束（R28.34 时 dev-4 见一次）；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时败一次（输出未留）
   - 完成标准：各自再现时按其输出定根因并修，或连续三次三机完整 verify 不再现后写明“未再现”并关闭
   - 已知：smtp 程序本身在本机跑约 4200 次皆退出码 0，程序内无 exit、abort 或 FFI；一种可能是同一检出里别的 cargo 在测试步中重建或删了它（一次性 crate 演示过，smtp 未复现）。R28.41 起 verify 点名 cargo 起不了的程序与原因
   - 依赖：无；不挡发布。文件：`crates/ely-mail-engine/tests/smtp.rs`、`crates/ely-platform/src/folder/tests.rs`
@@ -2957,6 +2957,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-09 本机完整 verify（21598173）：停在 ely-mail-engine `tests/closed.rs`，9 条里 8 条 ok，`starttls_against_implicit_tls_waits_for_a_greeting` 未出结果，之后 verify 本身以 127 结束、无汇总行，cargo 与测试程序都已不在（同一类：ely-mail-engine 的测试程序无输出即结束）。该测试与 verify 的代码里都没有 127；ely-tree 发 Ctrl+C 的测试只对点名的进程；此刻另有别的项目（组件库的 ely-editor 测试）的 cargo 于结束后数秒起。信息不足，原因未定；重跑
   - 重跑本机完整 verify（21598173）：退出码 0（cargo test 3245 过 0 败 10 忽略）；同一树 Mac 3247 过、Omarchy 3297 过，皆退出码 0。因本机第一次的中断，三机连续不再现的计数从此重计：0 次
   - 三机完整 verify（993fb1b5）：本机 3245 过、Mac 3247 过、Omarchy 3297 过，皆 0 败、退出码 0，smtp、folder 与 127 中断都未再现（重计后第 1 次）
+  - 三机完整 verify（d1b51a76）：本机 3245 过、Mac 3247 过、Omarchy 3297 过，皆 0 败、退出码 0，都未再现（重计后第 2 次）
+  - 三机完整 verify（d1b51a76 加记录，第 3 次）：本机败 ElyDoc 一条计时测试（另立 R28.67），smtp、folder 与 127 中断都未再现；Mac 3247 过、Omarchy 3297 过，皆 0 败、退出码 0（重计后第 3 次）。照完成标准：smtp、folder 与 127 中断连续三次三机完整 verify 皆未再现，写明“未再现”，关闭；再见即按 verify 点名的程序与退出码立新条
 - [x] R28.65 `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in runs(job)`（pr checks）与 `"scripts/ci.sh" not in runs(job)`（release 各任务），只在注释里提到也过（R28.17 第 2 轮顾问指出，R28.17 之前即有）
   - 完成标准：两条都改为整行匹配实际命令，各加注释、echo 反例；workflows.py 通过
   - 依赖：R28.17；不挡发布。文件：`tests/scripts/workflows.py`
@@ -2970,6 +2972,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-09 Mac 上整套 ely-lok 单测连跑 3 次（e7e90b72，带补日志）：皆 544 过 0 败，未再现；R28.49/R28.60 第 2 轮的 Mac 完整 verify 也未再现（第 1 次不再现）
   - 2026-12-09 Mac 完整 verify（21598173）退出码 0（3247 过 0 败），未再现（第 2 次不再现）
   - Mac 完整 verify（993fb1b5）退出码 0（3247 过 0 败），未再现（第 3 次不再现）。照完成标准写明：未再现，关闭；补的日志（4ecb413f，第 1 轮 PASS）留着，再见即按日志立新条
+- [ ] R28.67 ElyDoc `tests::remote::body::thousands_of_tracked_deletions_read_quickly` 在本机满载时败一次（2026-12-09，verify 于 d1b51a76 加 R28.64 记录）：从正文读 826.5 ms，经平面副本导出 3.97 s，断言要求前者乘 5 小于后者（4.13 s > 3.97 s）；同一次里 `text.replace` 的写入等了 1037 ms（`input 4 write waited 1`）。单次计时之比受负载影响，首次见
+  - 完成标准：查清两次计时各自量了什么、负载落在哪一边，改成负载下仍成立的比较并说明依据（不放宽倍数了事）；改前在满载下能复现失败、改后连跑通过；verify 退出码 0
+  - 依赖：无；不挡发布。文件：`apps/ely-doc/src/tests/remote/body.rs`
+  - 查明：正文那边计的是经应用的 `get` 请求（先排在刚做的 `text.replace` 写入之后、经输入通道与后台让路，那次写入等了 1037 ms），导出那边计的是持 worker 锁直接调 `copy`，两者量的不是同一种东西，负载全落在正文一边。改：`get` 仍经应用读并核对正文，计时改为与导出相同的方式——持 worker 锁直接调 `remote::body`（改为 `pub(crate)`），只比内核的两种读法；倍数不动。本机连跑 5 次皆过（正文 11–13 ms，导出 3.1–3.9 s），`tests::remote::body` 两条过，ely-doc 的 clippy 与 fmt 无告警
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
