@@ -2640,6 +2640,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 7 轮 FAIL（f1e9db6f）：阻断 2（限额拒绝 zlib 的分配时 MuPDF 抛的不是 SYSTEM，会把有效的对象流标成已释放，之后直接绘制也读不到资源；预扫中途触发的 xref 修复被限额截断，文档状态不还原），待修 1（一次解析内的词法读取量不受限）；第 6 轮的堆增长已解决
   - lead 判根因（七轮同一类）：凡在 MuPDF 解析途中以“拒绝分配”来限量，都可能把文档留在坏状态；预扫只是为绕开其中一例（Type 3 字形）而加，又把同样的风险搬到了录制之前。下一轮改方向，不再补预扫：录制时不拒绝分配，改由包在列表设备外的计量设备按已录的量在超限时置 cookie 的 abort（MuPDF 自己的干净中止），中止即丢弃列表、该页直接绘制；预扫、Type 3 特判与分配限额一并删去（Type 3 的字形列表无论录不录都由字体缓存，不算录制的账）。先由 dev 核实这条路在 MuPDF 1.28.5 上成立再做
   - 2026-12-08 暂停：本条不挡 0.1.21，而 #212（R28.50）是发布前置且三条线已满，dev-5 转做 R28.50。现状存于分支 `wip/R28.27`（f1e9db6f），有空闲 dev 时照上一行的方向续做
+  - 2026-12-09 续做（lead 在 main 上，由一个 subagent 实现）：先核实计量设备加 cookie 中止在 MuPDF 1.28.5 上成立，再把 `wip/R28.27`（f1e9db6f）的改动带进 main 的工作区，照上面的方向改；提交时以合并提交保留作者的 43115688
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
