@@ -64,6 +64,9 @@ def cargo_env(env: dict[str, str]) -> dict[str, str]:
     env.setdefault("CARGO_SHARE_WORKSPACE_UNITS", "0")
     # Its size cap removes other worktrees' units.
     env.setdefault("CARGO_BUILD_GC_MAX_SIZE", "none")
+    # A shell's askpass would answer Git in ElyTree's tests.
+    for name in ("SSH_ASKPASS", "GIT_ASKPASS"):
+        env.pop(name, None)
     return env
 
 

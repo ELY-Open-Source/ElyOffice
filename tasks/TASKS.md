@@ -2829,15 +2829,21 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`Cargo.lock`
   - 本机 `scripts/deny.sh`：advisories ok, bans ok, licenses ok, sources ok；verify 与 R28.16 合跑退出码 0
   - 第 1 轮 PASS
+  - main de0c3a2d 的 pr.yml 为 success（run 48211090458）
 - [ ] R28.55 `pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify：`compatibility.py --check`、`test-map.py` 后 `docs/test-map.md` 无差、`panics.py`（R28.24、R28.25 的登记，R28.16 第 1 轮由 reviewer 指出未落条）
   - 完成标准：verify 跑这三项；改坏 `docs/compatibility.md` 的补丁数、或 `docs/test-map.md` 少一行、或 `scripts/panics.tsv` 少一条，verify 均非 0
   - 依赖：R28.16。文件：`scripts/verify.py`
-- [ ] R28.56 verify 从带 `SSH_ASKPASS` 或 `GIT_ASKPASS` 的环境起（如 Git Bash 登录壳设 `SSH_ASKPASS=/ucrt64/bin/git-askpass.exe`）时，ElyTree 的 `a_refused_credential_says_so` 让 git 去问 askpass 而不报 “terminal prompts disabled”，测试败（the state never settled），留下的 git 与 askpass 进程让 verify 挂住约 17 分钟（7884，R28.47）。产品不改（decisions 2026-11-15：用户桌面上的 askpass 照常弹出，测试脚本先去掉这两个变量）；verify.py 的测试步骤未去掉
+- [x] R28.56 verify 从带 `SSH_ASKPASS` 或 `GIT_ASKPASS` 的环境起（如 Git Bash 登录壳设 `SSH_ASKPASS=/ucrt64/bin/git-askpass.exe`）时，ElyTree 的 `a_refused_credential_says_so` 让 git 去问 askpass 而不报 “terminal prompts disabled”，测试败（the state never settled），留下的 git 与 askpass 进程让 verify 挂住约 17 分钟（7884，R28.47）。产品不改（decisions 2026-11-15：用户桌面上的 askpass 照常弹出，测试脚本先去掉这两个变量）；verify.py 的测试步骤未去掉
   - 完成标准：verify.py 跑测试的环境不带 `SSH_ASKPASS`、`GIT_ASKPASS`；带这两个变量起 verify，该测试过；verify 退出码 0
   - 依赖：R28.16。文件：`scripts/verify.py`
+  - 做法：verify 的 `cargo_env` 去掉 `SSH_ASKPASS`、`GIT_ASKPASS`（worker 的构建与 cargo test 都经它；`cargo fmt --check` 不经，不起 git）；`tests/scripts/verify-env.py` 加一例：调用方设这两个变量，cargo 收不到（对未改的 verify 即败，改后过）
+  - 复现（本机）：两个变量指向一个答 `x` 的 askpass，直接 `cargo test -p ely-tree -- tests::recovery::a_refused_credential_says_so` 败（the state never settled，65 s）；同一测试经 verify 的 `cargo_ran` 过（12 s）
+  - 第 1 轮 FAIL：记录写“每次 cargo 都经它”不实（`cargo fmt --check` 不经），已改；未见全量 verify。全量 verify（`.work/r2856/verify.log`（本机，未入库）），起时两个变量都指向答 `x` 的 askpass：退出码 0，3241 过 0 败 10 忽略，`a_refused_credential_says_so` 过
+  - 第 2 轮 PASS
 - [ ] R28.57 `ely-show tests::timer::all_slides_share_a_countdown_and_one_slide_may_have_its_own` 在 Omarchy 整套并跑时偶发败（timer.rs:156，a removed running one stops redrawing，左 1 右 0）；单跑 10 次皆过
   - 完成标准：找到偶发的根因并修；Omarchy 上该测试并跑多次皆过；verify 退出码 0
   - 依赖：无。文件：`apps/ely-show`
+  - 推断的根因（未在 Omarchy 上证实）：`Clocks::hold`（`slideshow/timer/hold.rs`）每收到一次内核读回的幻灯片列表（`see_live`）都 `cx.notify()`，没有倒计时停或续也通知；读回在 worker 线程，负载下晚到即落进测试的 5 秒窗口，计为 1 次重绘。修法：只在确有停、续时通知与续 tick；测试在移除后补一次读回，改前必败
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

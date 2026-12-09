@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 # Only these reach the log.
-LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS")
+LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS", "SSH_ASKPASS", "GIT_ASKPASS")
 # Each case sets these itself.
 OWN = ("ELY_GIT", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "ELY_LOK_DIR", "ELY_REQUIRE_ENGINES", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS")
 CARGO = r'''
@@ -112,6 +112,10 @@ def main() -> int:
         strict = [call["env"]["ELY_REQUIRE_ENGINES"] for call in calls if call["args"][0] == "test"]
         if not passed or strict != ["1"]:
             faults.append(f"a caller's ELY_REQUIRE_ENGINES=0 gave cargo test {strict}, not ['1']: {said}")
+        passed, calls, said = run(bin_dir, log, SSH_ASKPASS="askpass", GIT_ASKPASS="askpass")
+        asked = [call["env"][key] for call in calls for key in ("SSH_ASKPASS", "GIT_ASKPASS") if call["env"][key] is not None]
+        if not passed or asked:
+            faults.append(f"a caller's SSH_ASKPASS and GIT_ASKPASS reached cargo: {asked}: {said}")
         passed, calls, said = run(bin_dir, log, FAKE_FAIL="ely-pdf-worker")
         if passed or any(call["args"][0] == "test" for call in calls):
             faults.append(f"a PDF worker that did not build still passed or tested: {said}")
@@ -120,7 +124,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
+        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 
