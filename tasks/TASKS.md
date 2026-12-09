@@ -2950,6 +2950,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无；不挡发布。文件：`crates/ely-mail-engine/tests/smtp.rs`、`crates/ely-platform/src/folder/tests.rs`
   - 注意：verify 的诊断只认 cargo 的 “could not execute process”（程序没起来）；程序起来后以非 0 退出时 cargo 报 “process didn't exit successfully”，诊断不触发，那时看该行的退出码
   - 2026-12-09 本机完整 verify 第 1 次（25a404d7 加 R28.17 未提交的 verify 改动）：退出码 0，cargo test 3245 过 0 败 10 忽略，smtp 与 folder 均未再现
+  - 2026-12-09 三机完整 verify（R28.49/R28.60 第 2 轮，树 d1759da6 加 pin 改动）：三机皆退出码 0，smtp 与 folder 均未再现（第 1 次三机连续）
 - [x] R28.65 `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in runs(job)`（pr checks）与 `"scripts/ci.sh" not in runs(job)`（release 各任务），只在注释里提到也过（R28.17 第 2 轮顾问指出，R28.17 之前即有）
   - 完成标准：两条都改为整行匹配实际命令，各加注释、echo 反例；workflows.py 通过
   - 依赖：R28.17；不挡发布。文件：`tests/scripts/workflows.py`
