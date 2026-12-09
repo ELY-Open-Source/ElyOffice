@@ -3021,7 +3021,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 20:30Z 三机 verify（0a324b4c 加 R28.68 的 pin）皆退出码 1：三机都败 format（`stalled.rs` 一行没按 rustfmt 折）与 comments（`stalled.rs` 第 58 行、补丁 0239 第 27 行的注释超十词）；本机另败 R28.70 那条；Omarchy 另败 clippy 与 build，因本次起跑漏设 `PKG_CONFIG_PATH`（前几次起跑都设），不是代码问题；Mac 测试全过，Intel 内核建到 231 个补丁（`INTEL_BUILD_EXIT=0`、`--check` 过）、其 `logs::stalled paged` 过。372f7aca 修 format 与两条注释；补丁 0239 只改头文件一行注释，各机 `engines/lo-src` 的该行照改并保留原修改时间，内核不重建（注释不进产物），本机 `--check` 过。20:36Z 三机 verify 重跑
   - 21:00Z 三机 verify（372f7aca 加 R28.68 的 pin a447c75e）皆退出码 0：本机 3245 过、Mac arm64 3247 过、Omarchy 3297 过，皆 0 败；各机 `apply-lo-patches.sh --check` 过（Mac 两套内核同）。本机这次 R28.70 那条过
   - 第 3 轮 PASS（372f7aca：rustfmt 与两条注释）。勾选。发布机 7884 的内核待其可连时照 0239 重建（R28.90 前置）
-  - 待办：#211 留言（文案取 writer：根因与修复，随 0.1.21 发布）并关闭
+  - 已办：#211 留言（writer 文案 `issue-211-fixed`，comment 7565729811）并关闭（2026-12-09T21:02Z）
 - [ ] R28.70 ely-doc `tests::markdown::a_document_exports_as_markdown` 偶发败（再见即立条，见 R27 dev-5 那条）：2026-12-09T20:15Z 本机 verify（树 0a324b4c 加 R28.68 的 pin）第 23 行 `written` 超时，“the state never settled”；败前一行 `ely-doc: a Danger notice shows`，此前无“doc: writing Markdown of”，即败在 `write_markdown` 的 `held_by_mark` 或 `export_target_free`，而非内核写出
   - 已知：`output_failed` 只弹 toast，日志只记严重度；错误原文不进日志是 R27.94 有意为之（worker 的错误会引用文档内容，`ely-office/src/lib.rs` 第 427 行），故不加原文；同一测试程序的测试共用 `ely_platform::test_root()`，`a_file_open_in_elymark_is_not_overwritten` 在该根下起 ElyMark 替身子进程，`held_by_mark` 看得到它
   - 假设（未证）：并行时本测试的 `held_by_mark` 看到另一测试的 ElyMark 替身，替身退出时 `instance::ask` 失败，即 Danger
