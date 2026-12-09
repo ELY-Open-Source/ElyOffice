@@ -110,15 +110,28 @@ impl Docs {
 
 /// Whether a running ElyMark has `path` open.
 pub(crate) fn held_by_mark(path: &Path) -> std::io::Result<bool> {
+    // Step, kind and OS code; its words may quote names.
+    let said = |step: &'static str| {
+        move |error: std::io::Error| {
+            log::warn!(
+                "doc: {FAILED}: {step} failed, {:?}, os error {:?}",
+                error.kind(),
+                error.raw_os_error()
+            );
+            error
+        }
+    };
     // Only a live copy: a crash leaves the door.
-    if !instance::open_besides(AppId::Doc)?.contains(&AppId::Mark) {
+    let running = instance::open_besides(AppId::Doc).map_err(said("finding ElyMark"))?;
+    if !running.contains(&AppId::Mark) {
         return Ok(false);
     }
-    let open = instance::ask(AppId::Mark, r#"["docs"]"#)?;
+    let open = instance::ask(AppId::Mark, r#"["docs"]"#).map_err(said("asking ElyMark"))?;
     let files: Vec<String> = serde_json::from_str(&open)
-        .map_err(|error| std::io::Error::other(format!("ElyMark's file list: {error}")))?;
+        .map_err(|error| std::io::Error::other(format!("ElyMark's file list: {error}")))
+        .map_err(said("reading ElyMark's list"))?;
     for file in &files {
-        if ely_files::same_file(Path::new(file), path)? {
+        if ely_files::same_file(Path::new(file), path).map_err(said("matching ElyMark's file"))? {
             return Ok(true);
         }
     }

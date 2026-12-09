@@ -200,6 +200,11 @@ impl Docs {
                 false
             }
             Err(error) => {
+                log::warn!(
+                    "doc: {failed}: checking the target failed, {:?}, os error {:?}",
+                    error.kind(),
+                    error.raw_os_error()
+                );
                 self.output_failed(failed, &error.to_string(), cx);
                 false
             }

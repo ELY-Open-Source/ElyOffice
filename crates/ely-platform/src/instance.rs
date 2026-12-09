@@ -86,7 +86,7 @@ fn take(app: AppId, dir: &Path) -> io::Result<()> {
         .create(true)
         .truncate(false)
         .open(dir.join("instance.lock"))?;
-    match lock(&file)? {
+    match lock(&file, true)? {
         None => HELD
             .set(file)
             .map_err(|_| io::Error::other("this process took its instance lock twice")),
@@ -110,7 +110,7 @@ pub(crate) fn closed(root: &Path) -> io::Result<Result<Vec<File>, AppId>> {
             .create(true)
             .truncate(false)
             .open(dir.join("instance.lock"))?;
-        if lock(&file)?.is_some() {
+        if lock(&file, true)?.is_some() {
             return Ok(Err(app));
         }
         held.push(file);
@@ -128,17 +128,25 @@ fn open_in(root: &Path, me: AppId) -> io::Result<Vec<AppId>> {
     // Our own lock: probing it would drop it.
     for app in AppId::ALL.into_iter().filter(|app| *app != me) {
         let path = root.join(app.slug()).join("instance.lock");
-        let file = match std::fs::OpenOptions::new().write(true).open(&path) {
+        let file = match std::fs::OpenOptions::new().read(true).open(&path) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => {
+                // The wrapped error below drops the OS code.
+                log::warn!(
+                    "instance: opening {}'s lock failed, {:?}, os error {:?}",
+                    app.slug(),
+                    error.kind(),
+                    error.raw_os_error()
+                );
                 return Err(io::Error::new(
                     error.kind(),
                     format!("{}: {error}", path.display()),
                 ));
             }
         };
-        if lock(&file)?.is_some() {
+        // Shared: probes at once must not see each other.
+        if lock(&file, false)?.is_some() {
             open.push(app);
         }
     }
@@ -147,12 +155,16 @@ fn open_in(root: &Path, me: AppId) -> io::Result<Vec<AppId>> {
 
 /// Locks `file`, or names its holder as the OS reports.
 #[cfg(unix)]
-fn lock(file: &File) -> io::Result<Option<String>> {
+fn lock(file: &File, exclusive: bool) -> io::Result<Option<String>> {
     use std::os::unix::io::AsRawFd;
     let fd = file.as_raw_fd();
     loop {
         let mut want: libc::flock = unsafe { std::mem::zeroed() };
-        want.l_type = libc::F_WRLCK as _;
+        want.l_type = if exclusive {
+            libc::F_WRLCK
+        } else {
+            libc::F_RDLCK
+        } as _;
         want.l_whence = libc::SEEK_SET as _;
         if unsafe { libc::fcntl(fd, libc::F_SETLK, &want) } == 0 {
             return Ok(None);
@@ -174,13 +186,16 @@ fn lock(file: &File) -> io::Result<Option<String>> {
 
 /// Windows names no holder; the lock alone refuses.
 #[cfg(windows)]
-fn lock(file: &File) -> io::Result<Option<String>> {
+fn lock(file: &File, exclusive: bool) -> io::Result<Option<String>> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
         LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
     };
     const ERROR_LOCK_VIOLATION: i32 = 33;
-    let flags = LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY;
+    let flags = match exclusive {
+        true => LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY,
+        false => LOCKFILE_FAIL_IMMEDIATELY,
+    };
     let mut overlapped = unsafe { std::mem::zeroed() };
     match unsafe {
         LockFileEx(
@@ -413,6 +428,64 @@ mod tests {
         // Its door sends the receipt before this exits.
         std::io::Read::read_to_end(&mut std::io::stdin(), &mut Vec::new())
             .expect("the parent's word");
+    }
+
+    #[test]
+    fn probes_at_once_see_no_app_running() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        for app in AppId::ALL {
+            let app_dir = dir.path().join(app.slug());
+            std::fs::create_dir_all(&app_dir).expect("its folder");
+            std::fs::write(app_dir.join("instance.lock"), "").expect("a lock left behind");
+        }
+        let exe = std::env::current_exe().expect("this test");
+        let probers: Vec<_> = (0..4)
+            .map(|_| {
+                std::process::Command::new(&exe)
+                    .args(["--exact", "instance::tests::probing", "--nocapture"])
+                    .env("ELY_PROBE_ROOT", dir.path())
+                    .stdout(std::process::Stdio::piped())
+                    .spawn()
+                    .expect("a prober")
+            })
+            .collect();
+        for prober in probers {
+            let out = prober.wait_with_output().expect("ends");
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success(), "{said}");
+            assert!(said.contains("SAW NONE"), "{said}");
+        }
+    }
+
+    /// Probes in a process of its own, with threads.
+    #[test]
+    fn probing() {
+        let Ok(root) = std::env::var("ELY_PROBE_ROOT") else {
+            return;
+        };
+        let root = PathBuf::from(root);
+        let seen: Vec<Vec<AppId>> = std::thread::scope(|scope| {
+            let threads: Vec<_> = (0..4)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let mut seen = Vec::new();
+                        for _ in 0..300 {
+                            seen.extend(open_in(&root, AppId::Doc).expect("probes"));
+                        }
+                        seen
+                    })
+                })
+                .collect();
+            threads
+                .into_iter()
+                .map(|thread| thread.join().expect("a prober"))
+                .collect()
+        });
+        let seen: Vec<AppId> = seen.into_iter().flatten().collect();
+        match seen.is_empty() {
+            true => println!("SAW NONE"),
+            false => println!("SAW {} running", seen.len()),
+        }
     }
 
     /// One copy, in a process of its own.
