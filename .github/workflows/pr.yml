@@ -1,4 +1,4 @@
-# Rules and engine-free tests, on GitHub's machines only.
+# Rules, engine-free tests and verify, on GitHub's machines only.
 name: pr
 on:
   pull_request:
@@ -17,10 +17,6 @@ jobs:
       PANICS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       # Linux's MuPDF links the pinned static OpenSSL.
       PKG_CONFIG_PATH: ${{ github.workspace }}/engines/openssl/lib/pkgconfig
-      # Engine crates; release-tests.sh runs their tests.
-      NO_ENGINES: >-
-        --workspace --exclude ely-lok --exclude ely-office --exclude ely-doc --exclude ely-table
-        --exclude ely-show --exclude ely-pdf --exclude ely-pdf-worker --exclude ely-mark
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: README's libraries (the runner has Docker and Node)
@@ -74,5 +70,59 @@ jobs:
           out=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$run" GIO_USE_VFS=local tests/scripts/linux-apprun.sh)
           echo "$out"
           ! grep -q '^SKIP' <<<"$out"
+      # Engine crates, from verify's list; release-tests.sh runs their tests.
       - name: Tests that need no engine
-        run: ELY_GIT=$(command -v git) cargo test $NO_ENGINES
+        run: ELY_GIT=$(command -v git) cargo test --workspace $(awk '!/^#/ && NF {print "--exclude", $1}' tests/engine-crates.txt)
+  # verify on each system; the LOK kernel's tests run at release.
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    env:
+      CARGO_TERM_COLOR: never
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Linux libraries; Xvfb and lavapipe draw ElyPDF's window
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev xvfb mesa-vulkan-drivers
+          sudo apt-get install -y -q libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+      - name: The site's packages
+        run: npm install -g pnpm && (cd site && pnpm install --frozen-lockfile)
+      - name: OpenSSL, static, as the PDF worker links it
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            "$VCPKG_INSTALLATION_ROOT/vcpkg" install openssl:x64-windows-static --x-install-root="$PWD/engines/vcpkg/installed"
+          else
+            scripts/build-openssl.sh
+            echo "PKG_CONFIG_PATH=$PWD/engines/openssl/lib/pkgconfig" >>"$GITHUB_ENV"
+          fi
+      - name: MuPDF, so the PDF worker builds
+        run: |
+          # As on Git for Windows' default: MuPDF's symlinks check out as files, which tar copies.
+          [ "$RUNNER_OS" != Windows ] || git config --global core.symlinks false
+          scripts/fetch-references.sh mupdf && scripts/build-mupdf.sh
+      - name: OCR data, release tags for the changelog test
+        run: |
+          # Git Bash keeps shasum in core_perl, on PATH only in a login shell.
+          [ "$RUNNER_OS" != Windows ] || export PATH="$PATH:/usr/bin/core_perl"
+          scripts/fetch-tessdata.sh && git fetch -q --tags --depth 1 origin
+      - name: verify, without the LOK kernel
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a python3 scripts/verify.py
+          elif [ "$RUNNER_OS" = Windows ]; then
+            python scripts/verify.py
+          else
+            python3 scripts/verify.py
+          fi

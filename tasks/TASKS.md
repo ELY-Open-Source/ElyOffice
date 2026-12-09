@@ -2528,7 +2528,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：待修 1（`--rules` 的根不合检出规则时只报错不停，其余规则仍读该根的文件）；登记 1（R28.24、R28.25 记给本条的 compatibility、test-map、panics 无去处）。修：verify 先以 rules.py 的 `checkout` 核根，不合即只报 rules 败、不跑其余规则；登记改记新条 R28.55
   - 第 2 轮送审：`check-rules.sh` 加一句：坏根时输出里不得有 `verify: comments`（对未改的 verify 即败，改后过）；reviewer 的复现（被跟踪的 `sub/` 作根）改后只报 rules 败、退出码 1
   - 第 2 轮 PASS。第 2 轮的代码上全量 verify（`.work/r2816-verify4.log`（本机，未入库），PATH 无 bash、sh）：退出码 0，3241 过 0 败 10 忽略
-- [ ] R28.17 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify；写清三端的图形会话与应用依赖（Linux 无头显示、Windows 与 macOS 的托管机器能否起窗口，起不了的那一步在该端如何处置须回报由 lead 记）
+- [x] R28.17 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify；写清三端的图形会话与应用依赖（Linux 无头显示、Windows 与 macOS 的托管机器能否起窗口，起不了的那一步在该端如何处置须回报由 lead 记）
   - 完成标准：对合入后的 main 头 SHA，`gh run list --commit <SHA> --workflow pr --json databaseId,conclusion` 为 success，`gh run view <ID> --json jobs` 有三个系统的 verify 任务且各自 success
   - 依赖：R28.16、R28.58、R28.59（托管 macOS、Windows 上 verify 的两处测试败）。文件：`.github/workflows/pr.yml`
   - 做法：pr.yml 加 `verify` 任务，三系统矩阵；无 LOK 内核（verify 自行跳过内核组），建静态 OpenSSL（Windows 用托管机的 vcpkg，其余 `build-openssl.sh`）与 MuPDF 后跑 `scripts/verify.py`；Linux 在 Xvfb 下、以 lavapipe 画 ElyPDF 的窗。试跑不进 main：以标签 `probe-r2817-N` 推一个只含该任务的提交，pr.yml 照标签触发，用完删标签
@@ -2540,6 +2540,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - macOS（试跑 3）：ElyPDF 起窗画出首页后退出（3573 ms）；test 败 1：ely-ui 的 `a_busy_loop_is_busy_and_an_on_time_wait_is_nothing`，其后半段睡 20 ms 后要 `Beat::end(20 ms)` 为 None，托管机负载下醒迟 140 ms，探测器如实报 `Held`（超 100 ms 即报）。测试的前提（睡眠准时醒）在负载下不成立，探测器无误。改：后半段不睡，起即收（所等不超所要即无），立为 R28.58
   - 试跑 4（run 48226718531）：Linux 过；macOS 仍只败 R28.58 那一个；Windows 过 MuPDF、OCR 数据与标签，clippy、build 过，ElyPDF 起窗画出首页后退出（1703 ms），site、perf 与各规则过，test 败 1：`ely-platform tests/media.rs:64`（odd sound 报 Ready），立为 R28.59。三端的图形会话：Linux 用 Xvfb 加 lavapipe，Windows、macOS 的托管机本身能起窗
   - 试跑 5（run 48244774198，cb50b872 加 R28.58、R28.59 的修）：macOS、Linux 过；Windows 的 cargo test 1806 过 0 败 6 忽略，败于 compatibility：`compatibility.py` 打印非 ASCII 时托管机的标准输出为 cp1252，抛 UnicodeEncodeError（本机设 `PYTHONUTF8=1`，故不现）；改为 verify 以 UTF-8 跑其脚本步骤，再试
+  - 修：`verify.scripted` 给脚本步骤设 `PYTHONUTF8=1`（其余环境照调用方），`verify-env.py` 加一例；pr.yml 加 `verify` 任务（与试跑同步骤，PR 与 main 的推送触发）
+  - 试跑 6（run 48255014863，25a404d7 加上述修）：三端 every check passed。macOS cargo test 1817 过 0 败 6 忽略，ElyPDF 4325 ms；Linux 1862 过，7638 ms；Windows 1806 过，2469 ms
+  - 第 1 轮 FAIL 3：矩阵的 include、exclude 未核；verify.py 留在注释里仍过；checks 的排除名单仍与 `tests/engine-crates.txt` 各一份。修：矩阵须恰为 `{os: 三台}`，提到 verify.py 的行须是直接调用；checks 以 awk 读名单生成 `--exclude`，删 `NO_ENGINES`；各加反例
+  - 第 2 轮 FAIL 1：名单规则用子串匹配，注释里提名单加固定 `--exclude` 仍过。顾问（时刻 b）：根因为规则只看子串、不看该行是否为执行的命令，取“整行等于常量”（同 `VERIFY_CALL`），不取“去注释行”（echo、行尾注释仍过，且波及 release 规则）。修：checks 里提到 `cargo test` 的行都须整行等于 `NO_ENGINE_TESTS`，且至少一行；反例四个：注释提名单、echo 正确命令、正确命令旁另加固定名单、固定名单行尾注释
+  - 第 3 轮 PASS；合入后 main 的 pr 运行须 checks 与三端 verify 皆过（结果记于下行）
 - [x] R28.19 R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 换 R27.90（R27.90 有同编号前缀的审查文件）
   - 完成标准：清单里每个编号在 `git ls-files tasks/reviews` 中都没有以它为前缀的文件，且已勾而无此类文件的 R27 条目都在清单里
   - 依赖：无。文件：`docs/acceptance.md`
@@ -2935,6 +2940,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已知：smtp 程序本身在本机跑约 4200 次皆退出码 0，程序内无 exit、abort 或 FFI；一种可能是同一检出里别的 cargo 在测试步中重建或删了它（一次性 crate 演示过，smtp 未复现）。R28.41 起 verify 点名 cargo 起不了的程序与原因
   - 依赖：无；不挡发布。文件：`crates/ely-mail-engine/tests/smtp.rs`、`crates/ely-platform/src/folder/tests.rs`
   - 注意：verify 的诊断只认 cargo 的 “could not execute process”（程序没起来）；程序起来后以非 0 退出时 cargo 报 “process didn't exit successfully”，诊断不触发，那时看该行的退出码
+  - 2026-12-09 本机完整 verify 第 1 次（25a404d7 加 R28.17 未提交的 verify 改动）：退出码 0，cargo test 3245 过 0 败 10 忽略，smtp 与 folder 均未再现
+- [ ] R28.65 `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in runs(job)`（pr checks）与 `"scripts/ci.sh" not in runs(job)`（release 各任务），只在注释里提到也过（R28.17 第 2 轮顾问指出，R28.17 之前即有）
+  - 完成标准：两条都改为整行匹配实际命令，各加注释、echo 反例；workflows.py 通过
+  - 依赖：R28.17；不挡发布。文件：`tests/scripts/workflows.py`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

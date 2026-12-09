@@ -40,6 +40,8 @@ def ruled(tree: Path) -> list[str]:
 def scripted(checks: list[tuple[str, list[str]]], env: dict[str, str] | None = None) -> list[str]:
     """Runs each script; the names of those that failed."""
     failed = []
+    # The scripts print UTF-8; Windows pipes default to cp1252.
+    env = {**(os.environ if env is None else env), "PYTHONUTF8": "1"}
     for name, (script, *args) in checks:
         print(f"verify: {name}", flush=True)
         if subprocess.run([sys.executable, str(root / script), *args], cwd=root, env=env).returncode != 0:

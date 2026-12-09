@@ -5,8 +5,10 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -90,8 +92,29 @@ def causes(lines: list[str]) -> list[list[str]]:
     return failures if passed_on == lines else [["lines changed", ""]]
 
 
+def scripted_env(**env: str) -> dict:
+    """The environment verify gives a script step under `env`."""
+    spec = importlib.util.spec_from_file_location("verify", ROOT / "scripts/verify.py")
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+    seen = {}
+    verify.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: seen.update(kwargs["env"]) or subprocess.CompletedProcess(args, 0))
+    saved = dict(os.environ)
+    os.environ.update(env)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            verify.scripted([("step", ["scripts/step.py"])])
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    return seen
+
+
 def main() -> int:
     faults = []
+    seen = scripted_env(PYTHONUTF8="0", ELY_LOG="warn")
+    if seen.get("PYTHONUTF8") != "1" or seen.get("ELY_LOG") != "warn":
+        faults.append(f"a script step got PYTHONUTF8={seen.get('PYTHONUTF8')!r} and ELY_LOG={seen.get('ELY_LOG')!r}, not '1' and the caller's 'warn'")
     start = "  could not execute process `smtp.exe` (never executed)\n"
     cases = (
         (["error: test failed\n", "\n", "Caused by:\n", start, "\n", "Caused by:\n", "  The system cannot find the file specified. (os error 2)\n"], "The system cannot find the file specified. (os error 2)"),
@@ -149,7 +172,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker, names a program cargo could not start with cargo's own cause only; panics.py's clippy gets the same cargo settings; the run step passes under ELY_LOG=warn")
+        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker, names a program cargo could not start with cargo's own cause only, runs its script steps with PYTHONUTF8=1; panics.py's clippy gets the same cargo settings; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 

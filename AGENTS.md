@@ -153,7 +153,7 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - ElyMark 原生实现（组件库 Markdown 组件与其 Markdown 树），不用 CEF、Electron；Typora 只作参照，读同一文件不同时随 GitHub（GFM）。
 - ElyMail：IMAP 与 POP3 由引擎自写，SMTP 用 mail-send；Microsoft 走 OAuth，客户端 ID 构建时注入（本机 `cred.txt`，CI 为组织机密）；发布构建（`scripts/ci.sh`）缺即失败，本机与 PR 构建缺时不注入，Microsoft 登录不可用；Gmail 与 iCloud 走应用专用密码，QQ 邮箱、163 邮箱、126 邮箱走授权码。网络随系统代理。
 - ElyAgent 以 Rust 依赖直接嵌入 Kigi CLI，不用 ACP。
-- 合并前：`pr.yml` 在每个 PR 与 main 的推送上跑 check.sh、deny.sh、panics.py、整个工作区的 clippy（告警即败）、官网的单测与不需引擎的测试；PR 从不上自托管机器，带引擎的全部测试是发布的门。
+- 合并前：`pr.yml` 在每个 PR 与 main 的推送上跑 check.sh、deny.sh、panics.py、整个工作区的 clippy（告警即败）、官网的单测与不需引擎的测试，并在托管的 Ubuntu、Windows、macOS 上各跑一遍 verify（无 LOK 内核）；PR 从不上自托管机器，带引擎的全部测试是发布的门。
 - 审查：lead 在 main 上亲自实现（不建 worktree、分支，至多 3 个 subagent 并行，verify 跑测试时同一检出不跑别的 cargo），Cindy 团队的 Worker reviewer 审、advisor 只在拆分后、第二次打回、排错两轮无根因、终审时问、writer 写文案，三者只读（用户 2026-12-08 定，前为 dev Worker 在 worktree 做）；至多三轮，三轮不过标 `[!]`；日常议题与 PR 至多 8 条合审一次、6 条合跑一次全量测试；完成的证据是 `python3 scripts/verify.py` 通过。
 - 定时扫描与每周发布：每四小时扫描新 PR、新议题、报告者与维护者的回复、main 的 CI 与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节，扫完即修；纽约时间周五 12:00 冻结该节（不再加新条，阻塞只写成发布条下的待办，CI 未绿即挡发布），本节全部修完即发当前版本加 1，发布与验收后才建新节、扫描续修，带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。
 
