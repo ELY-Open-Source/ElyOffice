@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-09T13:17:00Z
+上次扫描：2026-12-09T17:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -2380,6 +2380,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-09T09:17Z：新议题 #215（维护者，ely-gpui-pre 五个 rev 换到 0.3.16 头 0a828137），并入 R28.60；#213 报告者未回，#214 已关；无新 PR。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，`[patch.crates-io]` 仍 95b1ddd3（R28.60 换，三机 verify 在跑）；组件库 c4498099 CI success（R28.49 换到它），main 头 2d6fb87b（只改 ely-terminal，CI 在跑），下次跟；main 的 ecb757de、6c39cea7 CodeQL success，`pr` 在跑
 
+扫描 2026-12-09T17:17Z：13:17Z 以后无新议题、新 PR 与新留言；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16；ely-gpui-pre 0.3.16 头 0a828137，与 `[patch.crates-io]` 相同；组件库 main 头 a447c75e，对工作区的 40130186 多改 ely-terminal 的 `keys.rs`（本仓库的锁里有 ely-terminal）与 gallery、记录；组件库 323f5f7c 及以前的 CI 皆败，a447c75e 在跑，R28.68 续等，换到新头时重跑三机 verify；main 头 e608d998 的 `pr` 与 CodeQL success。
+
 扫描 2026-12-09T13:17Z：无新议题、新 PR（#215 的更新是本仓库关闭它）；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，与 `[patch.crates-io]` 相同；组件库 main 头 b4cb53d9，比 pin c4498099 多 22 个提交，改 ely-editor（本仓库经 `editor::CodeEditor` 用到）与 ely-terminal，CI 排队，立 R28.68；main 的 d1b51a76 `pr` 在跑，0e64525d 排队。本次定时触发于 13:48Z，复查 13:17Z 以后：无新议题、PR；ely-gpui-pre 与组件库头不变；d1b51a76 `pr` 与 CodeQL success，0e64525d CodeQL success、`pr` 在跑，2ec8bbe3 在跑
 
 扫描 2026-12-07T17:17Z：无新议题、新 PR 与新回复（#208 头 43115688 已在 R28.27 由我们接手修；#182 头仍 e38da84d）；gpui-pre 仍 0.3.16，组件库 main 仍 a1de65bd（其 PR 29 在审，R28.29）；main 头 31b17414 的 `pr` 与 CodeQL 皆 success。用户 2026-12-07 定：writer 换为 acp（Antigravity）、gemini-4-neon、medium，旧的 grok writer 已归档；扫描提示词里的旧配置不照建。新立 R28.36。
@@ -2984,6 +2986,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准的“改前在满载下复现失败”改为以原失败那次（verify-win5.log）为改前：失败是慢的 `get` 碰上快的导出（826.5×5=4.13 s 对 3.97 s），两个有抖动的计时的尾部重合，不是能开关的条件，再跑多少次未必碰上（advisor 第 (b) 次判断取此）
   - 审查：第 1 轮 FAIL（计时未覆盖 `get` 的处理体；原因与日志不符），第 2 轮 FAIL（并行跑只再现抖动、未再现失败），advisor (b) 取改完成标准，第 3 轮 PASS
 - [ ] R28.68 组件库 main（b4cb53d9，2026-12-09）对 pin c4498099 有代码改动（ely-editor 的光标、编辑、折行与输入法，ely-terminal）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
+  - 2026-12-09T14:30Z：组件库 main 头 b4cb53d9 的 CI 仍排队，先在本地试换：rev 改为 b4cb53d9，`Cargo.lock` 只动组件库的 git 源行（32 行），整个工作区 clippy -D warnings 无告警；AGENTS.md 的 pin 改 b4cb53d。三机 verify（e608d998 加此改动）：本机 3245 过、Mac 3247 过、Omarchy 3297 过，皆 0 败、退出码 0。组件库 c418fb47 的 CI 败（pixels 三端，editor 截图 10–22% 像素变动），b4cb53d9 的在跑；头提交 CI 绿前不提交，改动留在工作区
+  - 15:03Z：组件库 main 又进到 40130186（再 13 个提交：ely-terminal 粗体与 shutdown，ely-git 的 `DiffViewer::on_close`，本仓库 ElyTree 用 DiffViewer）；改钉 40130186，`Cargo.lock` 仍只动组件库的 git 源行，整个工作区 clippy 无告警；三机 verify（e608d998 加此改动）：本机 3245、Mac 3247、Omarchy 3297 过，皆 0 败、退出码 0（Omarchy 首跑因磁盘满在 test 中断，`cargo clean` 清出 64 GiB 后重跑）。组件库 b4cb53d9 的 CI 败（只 bench），40130186 的在跑；main 头 323f5f7c 比 40130186 多改 ely-gallery 与 ely-terminal 的 keys.rs，换时再跑三机
+  - 16:10Z：组件库 40130186 的 bench 败：`terminal_scrollback_10k_lines` 比 base 慢 22.9%（95% 下界 +12.6%，1.41 ms，预算 16 ms），算回退；b4cb53d9 也败在 bench。属组件库自己的 CI，由其会话修；本仓库等其 main 头 CI 全绿再换，改动留在工作区
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
