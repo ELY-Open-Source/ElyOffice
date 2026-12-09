@@ -22,6 +22,15 @@ NO_ENGINE_TESTS = "ELY_GIT=$(command -v git) cargo test --workspace $(awk '!/^#/
 # The release jobs, all on our own machines.
 RELEASES = {"macos", "macos-intel", "windows", "linux"}
 BASE = "${{ github.event.pull_request.base.sha || github.event.before }}"
+PANICS_CALL = 'git fetch -q --depth 1 origin "$PANICS_BASE" && python3 scripts/panics.py'
+# Each release job's one ci.sh line, whole.
+TAG = '"${{ github.ref_name }}"'
+RELEASE_CALLS = {
+    "macos": f'/opt/homebrew/bin/bash "$dir/scripts/ci.sh" macos {TAG}',
+    "macos-intel": f'arch -x86_64 /Users/zacharyzhang/ely-share/bash-x86_64/bin/bash "$dir/scripts/ci.sh" macos {TAG}',
+    "windows": f'"$dir/scripts/ci.sh" windows {TAG}',
+    "linux": f'ELY_SHARE=$HOME/Documents/Github/ElyOffice "$dir/scripts/ci.sh" linux {TAG}',
+}
 
 
 def read(*parts):
@@ -31,6 +40,11 @@ def read(*parts):
 
 def runs(job):
     return " ".join(step.get("run", "") for step in job["steps"])
+
+
+def lines(job, word):
+    """Each step's command lines naming `word`, stripped."""
+    return [line.strip() for step in job.get("steps", []) for line in step.get("run", "").splitlines() if word in line]
 
 
 # Only a plain line installs: no shell syntax to misread.
@@ -60,10 +74,10 @@ def pr_faults(jobs, libraries):
     matrix = verify.get("strategy", {}).get("matrix", {})
     if verify.get("runs-on") != "${{ matrix.os }}" or matrix != {"os": VERIFY_HOSTS}:
         faults.append(f"pr verify runs on {verify.get('runs-on')!r} over {matrix!r}, not GitHub's {VERIFY_HOSTS}")
-    calls = [line for line in runs(verify).splitlines() if "verify.py" in line] if verify else []
+    calls = lines(verify, "verify.py")
     if not calls or not all(VERIFY_CALL.fullmatch(line) for line in calls):
         faults.append(f"pr verify does not run scripts/verify.py as a plain command: {calls!r}")
-    tests = [line.strip() for line in runs(jobs.get("checks", {"steps": []})).splitlines() if "cargo test" in line]
+    tests = lines(jobs.get("checks", {}), "cargo test")
     if not tests or any(line != NO_ENGINE_TESTS for line in tests):
         faults.append(f"pr checks does not take its excluded packages from {ENGINE_LIST}: {tests!r}")
     for name, job in jobs.items():
@@ -74,8 +88,9 @@ def pr_faults(jobs, libraries):
         env = job.get("env", {})
         if env.get("ELY_REQUIRE_ENGINES") != "1":
             faults.append(f"pr {name} lets missing engines skip")
-        if env.get("PANICS_BASE") != BASE or "panics.py" not in runs(job):
-            faults.append(f"pr {name} counts panics against the change itself")
+        panics = lines(job, "panics.py")
+        if env.get("PANICS_BASE") != BASE or not panics or any(line != PANICS_CALL for line in panics):
+            faults.append(f"pr {name} counts panics against the change itself: {panics!r}")
     return faults
 
 
@@ -101,11 +116,33 @@ bad = copy.deepcopy(jobs)
 bad["linux-arm64"] = copy.deepcopy(bad["linux"])
 if not fleet_faults(bad):
     failed.append("a fifth release job passes")
+
+
+def call_faults(jobs):
+    faults = []
+    for name, job in jobs.items():
+        calls = lines(job, "scripts/ci.sh")
+        if not calls or any(line != RELEASE_CALLS.get(name) for line in calls):
+            faults.append(f"release {name} releases without scripts/ci.sh and its tests: {calls!r}")
+    return faults
+
+
+failed += call_faults(jobs)
+for name in RELEASES:
+    for how, swap in {"only in a comment": lambda run, call: run.replace(call, f"true # {call}"),
+                      "echoed": lambda run, call: run.replace(call, f"echo {call}"),
+                      "beside a second call": lambda run, call: run.replace(call, f'{call}\n"$dir/scripts/ci.sh" linux {TAG}')}.items():
+        bad = copy.deepcopy(jobs)
+        for step in bad[name]["steps"]:
+            if "run" in step:
+                step["run"] = swap(step["run"], RELEASE_CALLS[name])
+        if bad == jobs:
+            failed.append("a counterexample changed nothing")
+        if not call_faults(bad):
+            failed.append(f"release {name} with ci.sh {how} passes")
 for name, job in jobs.items():
     if "needs" in job:
         failed.append(f"release {name} waits for {job['needs']}: one platform's failure stops another")
-    if "scripts/ci.sh" not in runs(job):
-        failed.append(f"release {name} releases without scripts/ci.sh and its tests")
 # macOS jobs start ci.sh under bash 5, never 3.2.
 MAC_CI = {
     "macos": '/opt/homebrew/bin/bash "$dir/scripts/ci.sh"',
@@ -251,6 +288,16 @@ bad = copy.deepcopy(pr)
 del bad[name]["env"]["PANICS_BASE"]
 if not pr_faults(bad, libraries):
     failed.append("panics counted against HEAD passes")
+for how, swap in {"only in a comment": lambda run: f"true # {PANICS_CALL}", "echoed": lambda run: f"echo {PANICS_CALL}",
+                  "beside a second call": lambda run: f"{PANICS_CALL}\npython3 scripts/panics.py"}.items():
+    bad = copy.deepcopy(pr)
+    for step in bad[name]["steps"]:
+        if step.get("run", "").strip() == PANICS_CALL:
+            step["run"] = swap(step["run"])
+    if bad == pr:
+        failed.append("a counterexample changed nothing")
+    if not pr_faults(bad, libraries):
+        failed.append(f"pr checks with panics.py {how} passes")
 
 if failed:
     sys.exit("FAIL: " + "; ".join(failed))

@@ -2941,9 +2941,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无；不挡发布。文件：`crates/ely-mail-engine/tests/smtp.rs`、`crates/ely-platform/src/folder/tests.rs`
   - 注意：verify 的诊断只认 cargo 的 “could not execute process”（程序没起来）；程序起来后以非 0 退出时 cargo 报 “process didn't exit successfully”，诊断不触发，那时看该行的退出码
   - 2026-12-09 本机完整 verify 第 1 次（25a404d7 加 R28.17 未提交的 verify 改动）：退出码 0，cargo test 3245 过 0 败 10 忽略，smtp 与 folder 均未再现
-- [ ] R28.65 `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in runs(job)`（pr checks）与 `"scripts/ci.sh" not in runs(job)`（release 各任务），只在注释里提到也过（R28.17 第 2 轮顾问指出，R28.17 之前即有）
+- [x] R28.65 `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in runs(job)`（pr checks）与 `"scripts/ci.sh" not in runs(job)`（release 各任务），只在注释里提到也过（R28.17 第 2 轮顾问指出，R28.17 之前即有）
   - 完成标准：两条都改为整行匹配实际命令，各加注释、echo 反例；workflows.py 通过
   - 依赖：R28.17；不挡发布。文件：`tests/scripts/workflows.py`
+  - 做法：加 `lines(job, word)` 逐步取命令行（`runs()` 以空格连接各步，单行的 run 会与下一步首行并成一行，整行匹配须按步取）；`PANICS_CALL`、`RELEASE_CALLS`（四个任务各一条整行）；verify.py、cargo test 两条规则同改用 `lines`；反例：注释、echo、另加一条，各带“changed nothing”守卫
+  - 第 1 轮 PASS（reviewer 以只读替身复测 PR 3 个、release 12 个反例皆被拒）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
