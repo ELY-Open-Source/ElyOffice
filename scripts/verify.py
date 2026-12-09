@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The gate: runs every check, fails if any did."""
+import importlib.util
 import json
 import os
 import re
@@ -12,15 +13,37 @@ import tomllib
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-STEPS = (
-    ("comments", ["tests/scripts/comments.py", str(root)]),
-    ("waits", ["tests/scripts/waits.py", str(root)]),
-    ("banners", ["tests/scripts/banners.py", str(root)]),
-    ("guides", ["tests/scripts/guides.py", str(root)]),
-    ("records", ["tests/scripts/records.py"]),
-    ("agent-text", ["scripts/agent-text.py", "--check"]),
-    ("verify-env", ["tests/scripts/verify-env.py"]),
-)
+RULES = ("rules", "comments", "waits", "banners", "guides")
+
+
+def steps(tree: Path) -> list[tuple[str, list[str]]]:
+    """The scripted checks; the rules read `tree`."""
+    checks = [(name, [f"tests/scripts/{name}.py", str(tree)]) for name in RULES]
+    if tree == root:
+        checks.append(("agent-text", ["scripts/agent-text.py", "--check"]))
+    return checks
+
+
+def ruled(tree: Path) -> list[str]:
+    """The rule steps, only once `tree` passes the checkout guard."""
+    spec = importlib.util.spec_from_file_location("rules", root / "tests/scripts/rules.py")
+    rules = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rules)
+    why = rules.checkout(tree)
+    if why:
+        print(f"verify: rules: FAIL: {why}", flush=True)
+        return ["rules"]
+    return scripted(steps(tree))
+
+
+def scripted(checks: list[tuple[str, list[str]]]) -> list[str]:
+    """Runs each script; the names of those that failed."""
+    failed = []
+    for name, (script, *args) in checks:
+        print(f"verify: {name}", flush=True)
+        if subprocess.run([sys.executable, str(root / script), *args], cwd=root).returncode != 0:
+            failed.append(name)
+    return failed
 
 
 def formatted() -> bool:
@@ -239,17 +262,23 @@ def perf_tested() -> bool:
 
 
 def main() -> None:
-    """Every step; exits 1 if any failed."""
+    """Every step, or `--rules [tree]` alone; exits 1 on failure."""
+    if sys.argv[1:2] == ["--rules"]:
+        tree = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root
+        failed = ruled(tree)
+        if failed:
+            print(f"verify: FAIL: {', '.join(failed)}")
+            sys.exit(1)
+        print("verify: every rule holds")
+        return
     failed = []
-    steps = (("format", formatted), ("clippy", linted), ("build", built), ("test", tested), ("run", ran), ("site", site_tested), ("perf", perf_tested))
-    for name, step in steps:
+    built_steps = (("format", formatted), ("clippy", linted), ("build", built), ("test", tested), ("run", ran), ("site", site_tested), ("perf", perf_tested))
+    for name, step in built_steps:
         print(f"verify: {name}", flush=True)
         if not step():
             failed.append(name)
-    for name, (script, *args) in STEPS:
-        print(f"verify: {name}", flush=True)
-        if subprocess.run([sys.executable, str(root / script), *args], cwd=root).returncode != 0:
-            failed.append(name)
+    failed += ruled(root)
+    failed += scripted([("records", ["tests/scripts/records.py"]), ("verify-env", ["tests/scripts/verify-env.py"])])
     if failed:
         print(f"verify: FAIL: {', '.join(failed)}")
         sys.exit(1)

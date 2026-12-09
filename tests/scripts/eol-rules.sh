@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# eol.sh reads whole paths, spaces included.
+# rules.py reads whole paths, spaces included.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -16,12 +16,12 @@ crlf() {
   git -C "$work" update-index --add --cacheinfo "100644,$blob,$1"
 }
 crlf "vendor/mail/.My Folder/new/probe.eml"
-if ! said=$(bash "$root/tests/scripts/eol.sh" "$work"); then
+if ! said=$(python3 "$root/tests/scripts/rules.py" "$work"); then
   echo "FAIL: a vendor path with a space was refused: $said"
   exit 1
 fi
 crlf "notes vendor/probe.md"
-if said=$(bash "$root/tests/scripts/eol.sh" "$work"); then
+if said=$(python3 "$root/tests/scripts/rules.py" "$work"); then
   echo "FAIL: CRLF outside vendor passed: $said"
   exit 1
 fi
@@ -33,13 +33,10 @@ case $said in
     ;;
 esac
 git -C "$work" rm -q --cached -- "notes vendor/probe.md"
-# A git whose listing fails; the rest is real.
-mkdir "$work/bin"
-printf '#!/usr/bin/env bash\nfor arg; do [ "$arg" != ls-files ] || exit 128; done\nexec "%s" "$@"\n' \
-  "$(command -v git)" >"$work/bin/git"
-chmod +x "$work/bin/git"
-if said=$(PATH="$work/bin:$PATH" bash "$root/tests/scripts/eol.sh" "$work" 2>&1); then
+# A corrupt index: git lists nothing, the rule fails.
+printf 'not an index' >"$work/.git/index"
+if said=$(python3 "$root/tests/scripts/rules.py" "$work" 2>&1); then
   echo "FAIL: a failed listing passed: $said"
   exit 1
 fi
-echo "PASS: eol.sh keeps vendor's bytes, names whole paths, stops on git's failure"
+echo "PASS: rules.py keeps vendor's bytes, names whole paths, stops on git's failure"

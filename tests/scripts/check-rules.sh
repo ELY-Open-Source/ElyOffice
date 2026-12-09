@@ -66,6 +66,7 @@ case $said in *"is not the top of its git checkout but scratch/"*) ;; *) fail "t
 # A tracked folder below the top: still not the top.
 ! said=$(bash "$root/scripts/check.sh" "$work/crates" 2>&1) || fail "a tracked subfolder passed"
 case $said in *"is not the top of its git checkout but crates/"*) ;; *) fail "the subfolder was not named: $said" ;; esac
+case $said in *"verify: comments"*) fail "rules ran past a bad root: $said" ;; esac
 # No checkout above at all.
 loose=$(mktemp -d)
 trap 'rm -rf "$work" "$loose"' EXIT

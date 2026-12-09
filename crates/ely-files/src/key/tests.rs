@@ -1,5 +1,5 @@
 use super::*;
-use std::sync::{Arc, Barrier, Mutex};
+use std::sync::{Arc, Barrier, Mutex, mpsc};
 
 struct FakeBackend {
     stored: Mutex<Option<Vec<u8>>>,
@@ -111,26 +111,39 @@ fn the_lock_holder_rechecks_before_generating() {
 #[test]
 fn a_slow_init_times_out_the_waiter_but_keeps_its_key() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    struct SlowBackend(Mutex<Option<Vec<u8>>>);
+    type Gate = (mpsc::Sender<()>, mpsc::Receiver<()>);
+    struct SlowBackend(Mutex<Option<Vec<u8>>>, Mutex<Option<Gate>>);
     impl Backend for SlowBackend {
         fn get(&self) -> io::Result<Option<Vec<u8>>> {
             Ok(self.0.lock().expect("the store").clone())
         }
         fn set(&self, key: &[u8]) -> io::Result<()> {
-            // A keychain write slower than the lock wait.
-            std::thread::sleep(Duration::from_millis(1500));
+            // The write holds until the waiter has given up.
+            if let Some((entered, release)) = self.1.lock().expect("the gate").take() {
+                entered.send(()).expect("the test waits");
+                release
+                    .recv_timeout(Duration::from_secs(60))
+                    .expect("the waiter returns");
+            }
             *self.0.lock().expect("the store") = Some(key.to_vec());
             Ok(())
         }
     }
-    let backend = Arc::new(SlowBackend(Mutex::new(None)));
+    let (entered, inside) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    let backend = Arc::new(SlowBackend(
+        Mutex::new(None),
+        Mutex::new(Some((entered, released))),
+    ));
     let (a_backend, dir_a) = (Arc::clone(&backend), dir.path().to_path_buf());
     let a = std::thread::spawn(move || {
         load_with(a_backend.as_ref() as &dyn Backend, &dir_a).expect("the load")
     });
-    // The first loader is inside its slow write.
-    std::thread::sleep(Duration::from_millis(100));
+    inside
+        .recv_timeout(Duration::from_secs(60))
+        .expect("the first loader writes");
     let timed_out = load_with(backend.as_ref() as &dyn Backend, dir.path());
+    release.send(()).expect("the writer waits");
     let a_key = a.join().expect("a joins");
     assert!(timed_out.is_err(), "a live holder is never overthrown");
     assert_eq!(
