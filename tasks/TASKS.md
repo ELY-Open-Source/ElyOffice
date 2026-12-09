@@ -2546,6 +2546,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL 3：矩阵的 include、exclude 未核；verify.py 留在注释里仍过；checks 的排除名单仍与 `tests/engine-crates.txt` 各一份。修：矩阵须恰为 `{os: 三台}`，提到 verify.py 的行须是直接调用；checks 以 awk 读名单生成 `--exclude`，删 `NO_ENGINES`；各加反例
   - 第 2 轮 FAIL 1：名单规则用子串匹配，注释里提名单加固定 `--exclude` 仍过。顾问（时刻 b）：根因为规则只看子串、不看该行是否为执行的命令，取“整行等于常量”（同 `VERIFY_CALL`），不取“去注释行”（echo、行尾注释仍过，且波及 release 规则）。修：checks 里提到 `cargo test` 的行都须整行等于 `NO_ENGINE_TESTS`，且至少一行；反例四个：注释提名单、echo 正确命令、正确命令旁另加固定名单、固定名单行尾注释
   - 第 3 轮 PASS；合入后 main 的 pr 运行须 checks 与三端 verify 皆过（结果记于下行）
+  - main 上 ecb757de 的 `pr` 运行 48265399398 success：checks 与三端 verify（ubuntu-24.04、windows-2025、macos-15）皆 success
 - [x] R28.19 R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 换 R27.90（R27.90 有同编号前缀的审查文件）
   - 完成标准：清单里每个编号在 `git ls-files tasks/reviews` 中都没有以它为前缀的文件，且已勾而无此类文件的 R27 条目都在清单里
   - 依赖：无。文件：`docs/acceptance.md`
@@ -2948,6 +2949,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R28.17；不挡发布。文件：`tests/scripts/workflows.py`
   - 做法：加 `lines(job, word)` 逐步取命令行（`runs()` 以空格连接各步，单行的 run 会与下一步首行并成一行，整行匹配须按步取）；`PANICS_CALL`、`RELEASE_CALLS`（四个任务各一条整行）；verify.py、cargo test 两条规则同改用 `lines`；反例：注释、echo、另加一条，各带“changed nothing”守卫
   - 第 1 轮 PASS（reviewer 以只读替身复测 PR 3 个、release 12 个反例皆被拒）
+- [ ] R28.66 ely-lok `client::tests::paged::a_long_docx_lays_out_every_page_after_any_start` 在 Mac 满载时败一次（2026-12-09，R28.49/R28.60 的 Mac 完整 verify，树 6c39cea7 加组件库 c4498099 与 gpui 0a828137 的 pin 改动，内核为 R28.63 重建的 229 个补丁）：前七种前置皆 (2, 11)，“a dialog closed”（Ctrl+F12 弹出内核对话框、由 worker 关掉后再关文档）之后同一 worker 载入长 docx 为 (2, 2)，即 60 秒（HANG）内空闲排版没把页数推过 2 页——#211 的症状。单跑 5 次皆过（各约 9 秒）。pin 改动只涉界面库，不碰 ely-lok
+  - 完成标准：按 worker 日志定根因（对话框关掉后空闲排版为何不跑），写出改前败的测试再修；或连续三次 Mac 完整 verify 不再现后写明“未再现”并关闭
+  - 已知：失败的输出存于 Mac `~/ely-ci/ElyOffice/.work/r2849/verify-1.log`（本机，未入库）第 2292–2302 行；该测试不收 worker 日志，R28.44 的停顿诊断即便记了也看不到
+  - 依赖：无；不挡发布（#211 已不挡）。文件：`crates/ely-lok/src/client/tests/paged.rs`、`crates/ely-lok/src/worker/closing.rs`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
