@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-09T17:17:00Z
+上次扫描：2026-12-09T21:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -2379,6 +2379,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-07T02:00Z（lead，开工）：新议题 #204、#205、#206（皆在 0.1.20 冻结后或发布后）；其余开着的议题末条都是本方留言，报告者无新回复；PR #182 head 未变；`gpui-pre` 0.3.15 即最新，组件库 main a1de65b 即 pin；main 9ca1cee6 的 pr 与 CodeQL 皆绿
 
 扫描 2026-12-09T09:17Z：新议题 #215（维护者，ely-gpui-pre 五个 rev 换到 0.3.16 头 0a828137），并入 R28.60；#213 报告者未回，#214 已关；无新 PR。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，`[patch.crates-io]` 仍 95b1ddd3（R28.60 换，三机 verify 在跑）；组件库 c4498099 CI success（R28.49 换到它），main 头 2d6fb87b（只改 ely-terminal，CI 在跑），下次跟；main 的 ecb757de、6c39cea7 CodeQL success，`pr` 在跑
+
+扫描 2026-12-09T21:17Z（等 R28.70 审完后做）：17:17Z 以后只 #211 有更新，是本仓库答复并关闭它；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16，五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 头 f4bbe4c9（对 a447c75e 只改记录）CI 在跑，R28.68 照旧等。main 的 CI：0a324b4c 的 `pr` 败于 format 与 comments（372f7aca 修，其 `pr` success）；36f99572 的 `pr` 败于 comments（同由 372f7aca 修）；adfc88e8、32064076 的 `pr` checks 败于 records（TASKS.md 引本机文件未标“本机，未入库”，此后的提交已修，372f7aca 的 `pr` success）；183c01d0、b68fe941、f52e2f99 的在跑，下次按原提交再核。
 
 扫描 2026-12-09T17:17Z：13:17Z 以后无新议题、新 PR 与新留言；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16；ely-gpui-pre 0.3.16 头 0a828137，与 `[patch.crates-io]` 相同；组件库 main 头 a447c75e，对工作区的 40130186 多改 ely-terminal 的 `keys.rs`（本仓库的锁里有 ely-terminal）与 gallery、记录；组件库 323f5f7c 及以前的 CI 皆败，a447c75e 在跑，R28.68 续等，换到新头时重跑三机 verify；main 头 e608d998 的 `pr` 与 CodeQL success。
 
