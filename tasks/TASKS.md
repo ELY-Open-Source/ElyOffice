@@ -2788,12 +2788,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 复现测试在旧内核上得 0xc0000005（改前）；本机以 228 个补丁重建（kernel-id 33df0684），`held::` 两条皆过（改后报 lok hook failed）。其余各机的共享引擎随 R28.47 再建
   - 第 1 轮 FAIL：提前返回漏注销状态指示器回调（`lo_initialize` 在 UNO 引导前已注册 pLib），释放后留下悬空指针。0236 在 delete 前调 `setStatusIndicatorCallback(nullptr, nullptr)`；本机重建（kernel-id e213bdfd），`held::` 两条皆过；verify 退出码 0（3241 过、0 败、10 忽略，`.work/r2848/verify2.log`（本机，未入库））
   - 第 2 轮 PASS
-- [ ] R28.49 组件库 main（7bb9d71d，2026-12-08）对 pin c406cdef 有代码改动（forms 的焦点、shell 的 frame 与 columns、primitives 的 scoped）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
+- [x] R28.49 组件库 main（7bb9d71d，2026-12-08）对 pin c406cdef 有代码改动（forms 的焦点、shell 的 frame 与 columns、primitives 的 scoped）：其头提交 CI 绿后把 `ely-gpui-component` 的 rev 跟到当时的 main 头，核对用到的接口，三机 verify
   - 完成标准：`Cargo.toml` 的 rev 为所跟的头；三机 verify 退出码 0；AGENTS.md“组件映射”的 pin 同步，`tests/scripts/agents_md.py` 过
   - 依赖：组件库该提交的 CI 为 success。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 2026-12-08T23:0xZ：组件库 main 头 9b8b48eb 的 CI 为 failure（只 pixels (macos-latest) 被取消，其余 13 项 success）；不算绿，等组件库重跑或新头
   - 扫描 2026-12-09T01:17Z：组件库 main 头 df214dd4（CI 排队）；c383ce9c 的 CI 绿，5c8e02f9 败；仍等 main 头绿再换
   - 扫描 2026-12-09T05:17Z：组件库 main 头 0835bf31（CI 运行中）；其前 34668edd、0cbcd0c0 败；仍等 main 头绿再换。组件库仍钉 ely-gpui-pre 95b1ddd3
+  - 2026-12-09：rev 换到组件库 c4498099bb7937aaca0496f8af8ea2f8f75a501d（其 CI success；它钉 ely-gpui-pre 0a828137，与 R28.60 同做），AGENTS.md 的 pin 改为 c449809，`docs/compatibility.md` 由 `scripts/compatibility.py` 重写（gpui 行为 0a82813），`tests/scripts/agents_md.py` 过（141 个名字）。三机 verify：本机第 1 次只败 compatibility（文件未重写），重写后第 2 次退出码 0（cargo test 3245 过 0 败 10 忽略）；Mac 第 1 次败 ely-lok `paged::a_long_docx_lays_out_every_page_after_any_start` 一条（另立 R28.66，pin 改动不碰 ely-lok），第 2 次退出码 0（3247 过 0 败 10 忽略）；Omarchy cargo test 3297 过 0 败 12 忽略，只败 site 与 comments（该机 `site/` 未装依赖、缺 v0.1.19 标签），装依赖、取标签后 site 25 过 0 败、`verify.py --rules` 过
+  - 第 1 轮 FAIL（R28.49、R28.60；R28.66 第一步 PASS）：待修 2（`Cargo.lock` 另动了 8 条依赖边：arboard 等七个包的 windows-sys 0.52.0→0.60.2/0.61.2、cssparser-macros 的 syn 2.0.119→3.0.6；Omarchy 的 verify 不是一次完整退出码 0）。修：`Cargo.lock` 还原后由 `cargo metadata` 只解析新 pin，只变 36 个 git 包的来源、依赖边无变化；三机以此锁文件重跑完整 verify 皆退出码 0：本机 cargo test 3245 过 0 败 10 忽略，Mac 3247 过 0 败 10 忽略，Omarchy 3297 过 0 败 12 忽略
+  - 第 2 轮 PASS（锁文件只变 36 个 git 包的来源、依赖边不变；三机完整 verify 退出码 0）
 - [x] R28.50 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口、已有高亮能否改色）并给方案；lead 的取向（不问用户，取推荐项）：工具栏高亮按钮旁用 `forms::ColorPalette` 给一组固定色，所选色记为该应用的设置并用于新建的高亮；已有高亮经右键菜单改色；文案由 writer 按 key 写八种语言
   - 完成标准：新测试断言所选颜色写进新建高亮的注释、重开后读回、已有高亮改色后保存再读回；verify 退出码 0；#212 留言并关闭
   - 依赖：无。文件：`apps/ely-pdf`、`crates/ely-pdf-engine`、`crates/ely-pdf-worker`
@@ -2909,10 +2912,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 修：测试在 Windows 以 `waveOutGetNumDevs`（`windows-sys` 的 `Win32_Media_Audio`，只作 ely-platform 的 dev 依赖）判有无音频输出；无输出时坏声轨一例打印 `media: SKIP the odd sound track: no audio output, so nothing decodes it` 后续跑；macOS、Linux 照旧要求失败；产品未改
   - 本机 `cargo test -p ely-platform --test media`：过（有输出，不跳过）；托管 Windows 由 R28.17 的下一次试跑证
   - 与 R28.58、R28.62 第 1 轮合审：R28.58、R28.59 PASS（reviewer，第 1 轮）。Omarchy 完整 verify（kernel dbfe2ca6，228 个补丁）退出码 0：3294 过、0 败、12 忽略
-- [ ] R28.60 ely-gpui-pre 0.3.16 分支头 ff4ee938（2026-12-09，两笔 Windows 窗口修复：透明窗隐藏标题栏时无边框、透明窗边缘按下先缩放与全屏恢复）领先 `[patch.crates-io]` 五个 rev 95b1ddd3；crates.io 的 gpui-pre 仍是 0.3.16。三个项目共用同一 rev：组件库先跟到 ff4ee938 并 CI 绿，再随 R28.49 一起换本项目的 rev
+- [x] R28.60 ely-gpui-pre 0.3.16 分支头 ff4ee938（2026-12-09，两笔 Windows 窗口修复：透明窗隐藏标题栏时无边框、透明窗边缘按下先缩放与全屏恢复）领先 `[patch.crates-io]` 五个 rev 95b1ddd3；crates.io 的 gpui-pre 仍是 0.3.16。三个项目共用同一 rev：组件库先跟到 ff4ee938 并 CI 绿，再随 R28.49 一起换本项目的 rev
   - 完成标准：`Cargo.toml` 五个 rev 为 0.3.16 分支头；与组件库所钉相同；三机 verify 退出码 0
   - 依赖：组件库换 gpui rev 且 CI 绿。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`（若写了 rev）
   - 2026-12-09 议题 #215（维护者，07:45Z）：0.3.16 分支头已到 0a828137（七笔，皆为 Windows 隐藏标题栏的透明、模糊窗），请把五个 rev 换到 0a828137；组件库 d13871b2 已钉 0a828137 且 CI 绿，main 头 c4498099（扫描记录提交）CI 运行中。本条目标改为 0a828137，与 R28.49 同做；完成后在 #215 留言并关闭
+  - 2026-12-09：五个 rev 换到 0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56，与组件库 c4498099 所钉相同；三机 verify 见 R28.49
+  - 第 2 轮 PASS（锁文件只变 36 个 git 包的来源、依赖边不变；三机完整 verify 退出码 0）
 - [ ] R28.61 （等报告者）议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
   - 完成标准：复现它的测试改前败、改后过；三机 verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`patches/libreoffice`（0124 或新补丁）、`apps/ely-doc`
@@ -2953,6 +2958,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：按 worker 日志定根因（对话框关掉后空闲排版为何不跑），写出改前败的测试再修；或连续三次 Mac 完整 verify 不再现后写明“未再现”并关闭
   - 已知：失败的输出存于 Mac `~/ely-ci/ElyOffice/.work/r2849/verify-1.log`（本机，未入库）第 2292–2302 行；该测试不收 worker 日志，R28.44 的停顿诊断即便记了也看不到
   - 依赖：无；不挡发布（#211 已不挡）。文件：`crates/ely-lok/src/client/tests/paged.rs`、`crates/ely-lok/src/worker/closing.rs`
+  - 第一步补日志：该测试在页数不足时把那个 worker 最后 20 行 stderr 带进失败信息（本机强制失败一次，信息里有那个 worker 的日志行；恢复后单跑过）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

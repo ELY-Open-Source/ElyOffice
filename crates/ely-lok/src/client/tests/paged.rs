@@ -132,10 +132,19 @@ fn a_long_docx_lays_out_every_page_after_any_start() {
         let profile = dir.path().join(format!("p{n}"));
         let mut worker = Worker::spawn(&install, &profile).expect("the worker");
         before(&mut worker, dir.path());
-        seen.push((*name, laid(&mut worker, &docx, full)));
+        let pages = laid(&mut worker, &docx, full);
         worker.shutdown().expect("stops");
+        // R28.66: a short run keeps its worker's last lines.
+        let said = if pages.1 == full {
+            Vec::new()
+        } else {
+            Vec::from(worker.stderr.said().lines)
+        };
+        seen.push((*name, pages, said));
     }
     // The idle layout may finish before the first read.
-    let whole = |&(_, (_, late)): &(&str, (usize, usize))| late == full;
-    assert!(seen.iter().all(whole), "{full} pages: {seen:?}");
+    assert!(
+        seen.iter().all(|run| run.1.1 == full),
+        "{full} pages: {seen:?}"
+    );
 }
