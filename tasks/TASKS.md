@@ -2991,7 +2991,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 16:10Z：组件库 40130186 的 bench 败：`terminal_scrollback_10k_lines` 比 base 慢 22.9%（95% 下界 +12.6%，1.41 ms，预算 16 ms），算回退；b4cb53d9 也败在 bench。属组件库自己的 CI，由其会话修；本仓库等其 main 头 CI 全绿再换，改动留在工作区
   - 17:36Z：改钉组件库 main 头 a447c75e（对 40130186 多改 ely-terminal 的 `keys.rs`）三机 verify：Omarchy 退出码 0（3297 过 0 败），本机 3245 过 0 败；Mac 3246 过 1 败，败的是 ely-lok `a_long_docx_lays_out_every_page_after_any_start`（与 pin 无关，立 R28.69），Mac 重跑
   - 17:55Z Mac 重跑仍只败同一测试（这次是“a dialog closed”之后，读数同前），3246 过 1 败；本机 3245 过 0 败（`.work/r2868/win-a447.log`（本机，未入库））。组件库 main 进到 80f1f658，对 a447c75e 只改记录（无代码）；a447c75e 的 CI 除两个被 GitHub 取消的 macOS 任务外皆绿，重跑在排队。Mac 的 verify 待 R28.69 有进展或连跑过后再计
-- [ ] R28.69 ely-lok `client::tests::paged::a_long_docx_lays_out_every_page_after_any_start` 在 Mac 再败（2026-12-09T17:26Z，R28.68 的 Mac 完整 verify，树 b80b6883 加组件库 a447c75e 的 pin 改动）：前置“a pdf exported”（同一 worker 先载入 print.fodt、导出一页 PDF、关掉）之后载入长 docx，60 秒内页数停在 2；其余七种前置皆 (2, 11)。R28.66 补的日志这次记下 worker 的诊断：`idle layout pending at 2 pages, 60s after load (sized 0, progress false, action false, queued 0, waits 0)`，即排版待做、无进度条、无 action、无排队请求，Writer 的空闲排版没在跑——#211 的症状
+- [x] R28.69 ely-lok `client::tests::paged::a_long_docx_lays_out_every_page_after_any_start` 在 Mac 再败（2026-12-09T17:26Z，R28.68 的 Mac 完整 verify，树 b80b6883 加组件库 a447c75e 的 pin 改动）：前置“a pdf exported”（同一 worker 先载入 print.fodt、导出一页 PDF、关掉）之后载入长 docx，60 秒内页数停在 2；其余七种前置皆 (2, 11)。R28.66 补的日志这次记下 worker 的诊断：`idle layout pending at 2 pages, 60s after load (sized 0, progress false, action false, queued 0, waits 0)`，即排版待做、无进度条、无 action、无排队请求，Writer 的空闲排版没在跑——#211 的症状
   - 已知（读 26.2.6 源码，`sw/source/core/doc/DocumentTimerManager.cxx`）：空闲排版只在 `SwRootFrame::Init` 末尾 `StartIdling` 一次；LOK 下首次只起 1 秒的 `m_aFireIdleJobsTimer`，到时再起 `m_aDocIdle`（LOWEST）；`DoIdleJobs` 只在本次有活时再起自己。停下的路径：`GetNextIdleJob` 在有进度条（本文档或应用级）、无根或拖动中时返回 None 即停，之后无人再起；`m_nIdleBlockCount` 非 0 时只记 `m_bStartOnUnblock`；或 `m_aDocIdle` 仍挂着但被更高优先级的任务饿着。现有日志分不清这三种
   - 完成标准：先补日志分清停在哪条路径（0234 的读数加上 `m_aDocIdle`、`m_aFireIdleJobsTimer` 是否挂着与 `m_nIdleBlockCount`），据此定根因；写出改前败的测试再修；verify 退出码 0（含 Mac）；#211 随之答复
   - 依赖：无；不挡发布（#211 等报告者）。文件：`patches/libreoffice`、`crates/ely-lok/src/worker/stall.rs`
@@ -3017,6 +3017,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审查第 1 轮打回：`GetTimerPeriod` 读的 `mnTimerPeriod` 可由别的线程经 `Idle::Start` → `Task::StartTimer` 同时写（`vcl/qa/cppunit/IdleTask.cxx` 即如此）；测试允许新四项从日志里消失。改：`ImplSchedulerContext::mnTimerPeriod` 改为 `std::atomic<sal_uInt64>`（只 `scheduler.cxx` 用它）；`the_line` 逐项核对 idle runs、timer、callbacks、idle waits、queued 的名字与数字格式。三机重建，Mac 再跑测试与负载 10 遍
   - 19:58Z Mac 建成（内核编号 e2f8fbb8），`logs::stalled` 与 `paged` 5 过 0 败（含新断言）；负载 10 遍全过、卡住 0；Omarchy 建成（7ce5b5c4）；本机建成（876856d4），`logs::stalled` 与 `paged` 5 过 0 败
   - 第 2 轮 PASS（修复一步）。本条不勾：等三机完整 verify（含 Mac）；Mac Intel 与发布机 7884 的共享内核待以 231 个补丁重建
+  - 20:15Z 提交 0a324b4c 并推送。三机完整 verify（树 0a324b4c 加 R28.68 的 pin 改动）开跑：本机、Mac arm64、Omarchy；Mac 随后重建 Intel 内核并跑 `logs::stalled paged`。发布机 7884 连接被拒（关机或重启中），其内核重建待它回来
+  - 20:30Z 三机 verify（0a324b4c 加 R28.68 的 pin）皆退出码 1：三机都败 format（`stalled.rs` 一行没按 rustfmt 折）与 comments（`stalled.rs` 第 58 行、补丁 0239 第 27 行的注释超十词）；本机另败 R28.70 那条；Omarchy 另败 clippy 与 build，因本次起跑漏设 `PKG_CONFIG_PATH`（前几次起跑都设），不是代码问题；Mac 测试全过，Intel 内核建到 231 个补丁（`INTEL_BUILD_EXIT=0`、`--check` 过）、其 `logs::stalled paged` 过。372f7aca 修 format 与两条注释；补丁 0239 只改头文件一行注释，各机 `engines/lo-src` 的该行照改并保留原修改时间，内核不重建（注释不进产物），本机 `--check` 过。20:36Z 三机 verify 重跑
+  - 21:00Z 三机 verify（372f7aca 加 R28.68 的 pin a447c75e）皆退出码 0：本机 3245 过、Mac arm64 3247 过、Omarchy 3297 过，皆 0 败；各机 `apply-lo-patches.sh --check` 过（Mac 两套内核同）。本机这次 R28.70 那条过
+  - 第 3 轮 PASS（372f7aca：rustfmt 与两条注释）。勾选。发布机 7884 的内核待其可连时照 0239 重建（R28.90 前置）
+  - 待办：#211 留言（文案取 writer：根因与修复，随 0.1.21 发布）并关闭
+- [ ] R28.70 ely-doc `tests::markdown::a_document_exports_as_markdown` 偶发败（再见即立条，见 R27 dev-5 那条）：2026-12-09T20:15Z 本机 verify（树 0a324b4c 加 R28.68 的 pin）第 23 行 `written` 超时，“the state never settled”；败前一行 `ely-doc: a Danger notice shows`，此前无“doc: writing Markdown of”，即败在 `write_markdown` 的 `held_by_mark` 或 `export_target_free`，而非内核写出
+  - 已知：`output_failed` 只弹 toast，日志只记严重度；错误原文不进日志是 R27.94 有意为之（worker 的错误会引用文档内容，`ely-office/src/lib.rs` 第 427 行），故不加原文；同一测试程序的测试共用 `ely_platform::test_root()`，`a_file_open_in_elymark_is_not_overwritten` 在该根下起 ElyMark 替身子进程，`held_by_mark` 看得到它
+  - 假设（未证）：并行时本测试的 `held_by_mark` 看到另一测试的 ElyMark 替身，替身退出时 `instance::ask` 失败，即 Danger
+  - 完成标准：先在写出前的两处分支（`export_target_free` 的 `holder` 错、`held_by_mark` 错）各记一行：文案 key、哪一步、`io::ErrorKind` 与 OS 错误码，不记原文，toast 照旧带原文；据下次失败的原文定根因再修；写出改前败的测试；verify 退出码 0
+  - 依赖：无；不挡发布。文件：`apps/ely-doc/src/output.rs`、`apps/ely-doc/src/markdown.rs`、`apps/ely-doc/src/tests/markdown.rs`
+  - 失败输出：`.work/r2869b/verify-win.log`（本机，未入库）第 579–638 行
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
