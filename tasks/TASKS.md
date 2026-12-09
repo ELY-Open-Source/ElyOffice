@@ -2612,7 +2612,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-2 回报 5ec38386：一因两症——冷启动的提前加载以普通加载开 csv，内核弹出无人能关的文本导入对话框，持着 worker 锁永不返回，其后该实例里的每次打开都排在后面；修在 ElyTable（文本文件不提前加载，走导入对话框）。第 1 轮 FAIL：阻断 1（回归失败时清理要等同一把锁，耗时 800 秒）、待修 1（回归没经过生产启动入口），发回。登记：裸启动后点历史的独立卡死未复现，已让 dev 按用户的最近文件类型再试
   - dev-2 交 a097b65e（失败在 60 秒期限处结束；回归经生产启动入口 `LAUNCH`），第 2 轮 PASS，已合入 main，合入后 verify 退出码 0；合并前 main 头的 `pr` 与 CodeQL 皆 success。登记：裸启动后点历史的独立卡死按用户最近文件的类型（本地 xlsx、含空格路径的 csv）与缺失、UNC 路径各试过，未复现；开 UNC 条目会多记一条 `\\?\UNC\` 形式的历史
   - 关闭留言已发（评论 7474301660，带 `<!-- ely:R28.26:done -->`），#207 已关闭
-- [ ] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
+- [!] R28.27 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11 个文件 +462 −50（`apps/ely-pdf/` 与 `crates/ely-pdf-worker/`），与 main 冲突（全仓格式化之后）。先交 reviewer 按 `REVIEW.md` 审 head；PASS 后由 dev 合入最新 main、重跑格式化与测试再合并；FAIL 在 PR 上答复
   - 完成标准：`gh pr view 208 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希、合入后 verify 与该提交的 `pr` 运行 ID；PR 上有带 `<!-- ely:R28.27:done -->` 的留言
   - 依赖：无。文件：见 PR
   - 2026-12-07 送审：reviewer
@@ -2641,6 +2641,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - lead 判根因（七轮同一类）：凡在 MuPDF 解析途中以“拒绝分配”来限量，都可能把文档留在坏状态；预扫只是为绕开其中一例（Type 3 字形）而加，又把同样的风险搬到了录制之前。下一轮改方向，不再补预扫：录制时不拒绝分配，改由包在列表设备外的计量设备按已录的量在超限时置 cookie 的 abort（MuPDF 自己的干净中止），中止即丢弃列表、该页直接绘制；预扫、Type 3 特判与分配限额一并删去（Type 3 的字形列表无论录不录都由字体缓存，不算录制的账）。先由 dev 核实这条路在 MuPDF 1.28.5 上成立再做
   - 2026-12-08 暂停：本条不挡 0.1.21，而 #212（R28.50）是发布前置且三条线已满，dev-5 转做 R28.50。现状存于分支 `wip/R28.27`（f1e9db6f），有空闲 dev 时照上一行的方向续做
   - 2026-12-09 续做（lead 在 main 上，由一个 subagent 实现）：先核实计量设备加 cookie 中止在 MuPDF 1.28.5 上成立，再把 `wip/R28.27`（f1e9db6f）的改动带进 main 的工作区，照上面的方向改；提交时以合并提交保留作者的 43115688
+  - subagent 核实可行（解释器在每个记号前查 cookie 的 abort，按流结束收尾，不抛错，`pdf-interpret.c:1555-1561`；部分列表释放无泄漏，`list-device.c:1551-1640`），照方向改：录制不拒绝分配，记钉住量的设备兼计量，超出即置 abort，丢列表、该页直接绘制并记住；删预扫、估算、Type 3 特判与拒绝分配（16 条只测这些的测试一并删），加超限中止与两条对象流测试（flate 那条在 f1e9db6f 上败）。未解决：新 Type 3 字体的字形在录制中由字体加载建出、计入量，单此超限的页改为直接绘制；平铺图案自身的内容流不带 cookie，单个巨大的图案流可在下一次检查前超出。三机完整 verify 皆退出码 0：本机 3264 过 0 败 10 忽略，Mac 3266 过 0 败 10 忽略，Omarchy 3316 过 0 败 12 忽略。第 8 轮（新方向）送审
+  - 第 8 轮 FAIL：阻断 2（`ely_pins.c:97` 计量置 abort 后各调用仍转给列表，平铺图案的内容流不带 cookie〔`pdf-op-run.c:805,850`〕，单个图案可在超额后继续往部分列表里录；`ely_pins.c:67` 新的 Separation/DeviceN 色彩空间按 SIZE_MAX 计也经 `pin()` 跳过本次的对象，其备用色彩空间与可复用的旧 tint 函数〔`pdf-colorspace.c:148-169`、`pdf-function.c:1475`〕被缓存的列表留住而不计），待修 2（`ely_pins.c:89` 预热过的普通字体只计头与字体缓冲，宽度、边框、步进表〔`font.c:228-245`〕随文字留住不计；`list_tests.rs:375` 对象流回归与暖图、profile 两例结束时不关文档与列表）。轮数早已用尽，标 `[!]`；改动未合入，存于 `.work/r2827/round8.patch`（本机，未入库，main 72c3ed37 上 `git apply` 即还原），main 的工作区已还原。余项：计量触发后不再转给列表；未计量的 Separation/DeviceN 不缓存或计入其留住的资源；字体按留住的分配计；测试释放文档。PR #208 留开，不答复，不挡发布
 - [x] R28.28 `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，随仓库副本加 23 个补丁）：照 `scripts/vendor-gpui.sh`（已移除） 与 `scripts/README.md` 的办法换版，补丁逐个重打，上游已含的删去并记下，`AGENTS.md`、`docs/compatibility.md` 等写版本号处同改
   - 完成标准：`bash scripts/vendor-gpui.sh`（已移除） 报 0.3.16 加现存补丁数；verify 退出码 0；不需引擎的 `cargo test --workspace` 与带引擎的 ely-lok view 测试在本机通过；`python3 scripts/compatibility.py --check` 退出码 0
   - 依赖：无（`AGENTS.md` 的版本号一行等 R28.31 合入后再改，免与它同改一个文件）。文件：`vendor/gpui-pre*`、`patches/gpui/`、`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/compatibility.md`、`docs/agent-text.md`
@@ -2962,6 +2964,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已知：失败的输出存于 Mac `~/ely-ci/ElyOffice/.work/r2849/verify-1.log`（本机，未入库）第 2292–2302 行；该测试不收 worker 日志，R28.44 的停顿诊断即便记了也看不到
   - 依赖：无；不挡发布（#211 已不挡）。文件：`crates/ely-lok/src/client/tests/paged.rs`、`crates/ely-lok/src/worker/closing.rs`
   - 第一步补日志：该测试在页数不足时把那个 worker 最后 20 行 stderr 带进失败信息（本机强制失败一次，信息里有那个 worker 的日志行；恢复后单跑过）
+  - 2026-12-09 Mac 上整套 ely-lok 单测连跑 3 次（e7e90b72，带补日志）：皆 544 过 0 败，未再现；R28.49/R28.60 第 2 轮的 Mac 完整 verify 也未再现（第 1 次不再现）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
