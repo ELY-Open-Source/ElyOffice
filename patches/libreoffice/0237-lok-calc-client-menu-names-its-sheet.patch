@@ -1,0 +1,19 @@
+LOK: a client menu request names its sheet
+
+The autofilter and datalist requests carried only the column and row.
+A client that defers the menu (Ely waits for the press to end) could
+not tell which sheet asked once the view switched sheets, and read the
+values of the sheet shown by then. The request now carries "tab", the
+view's sheet number as getPart reports it.
+
+diff --git a/sc/source/ui/view/gridwin.cxx b/sc/source/ui/view/gridwin.cxx
+--- a/sc/source/ui/view/gridwin.cxx
++++ b/sc/source/ui/view/gridwin.cxx
+@@ -965,6 +965,7 @@ void lcl_AskClientMenu(const ScViewData& rViewData, const char* pType, SCCOL nCo
+     aJson.put("type", pType);
+     aJson.put("col", static_cast<sal_Int64>(nCol));
+     aJson.put("row", static_cast<sal_Int64>(nRow));
++    aJson.put("tab", static_cast<sal_Int64>(rViewData.GetTabNumber()));
+     rViewData.GetViewShell()->libreOfficeKitViewCallback(LOK_CALLBACK_TOOLTIP,
+                                                          aJson.finishAndGetAsOString());
+ }

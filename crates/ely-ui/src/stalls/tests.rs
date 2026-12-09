@@ -30,12 +30,10 @@ fn a_busy_loop_is_busy_and_an_on_time_wait_is_nothing() {
         "{late}"
     );
     let beat = Beat::start().expect("a beat");
-    // The wait itself, on time.
+    // The wait itself; wanted is what it took.
     std::thread::sleep(Duration::from_millis(20));
-    assert_eq!(
-        beat.end(Duration::from_millis(20)).expect("a thread time"),
-        None
-    );
+    let wanted = beat.asked.elapsed();
+    assert_eq!(beat.end(wanted).expect("a thread time"), None);
 }
 
 #[test]

@@ -171,7 +171,15 @@ fn a_column_button_lists_validation_offers_and_formats_list() {
     run(&mut cx, &book, "data.autofilter", &[]);
     let id = cx.update(|app| book.read(app).core.active().expect("a tab"));
     update(&mut cx, &book, |book, cx| {
-        book.ask_column(id, &Request::Filter { column: 0, row: 0 }, cx)
+        book.ask_column(
+            id,
+            &Request::Filter {
+                column: 0,
+                row: 0,
+                tab: 0,
+            },
+            cx,
+        )
     });
     asked(&cx, &book, |dialog| matches!(dialog, Dialog::Column { .. }));
     update(&mut cx, &book, |book, cx| {
@@ -216,7 +224,7 @@ fn a_column_button_lists_validation_offers_and_formats_list() {
             .is_some_and(|(at, rule)| at.1 == "E2" && rule.input_message == "Pick a color")
     });
     update(&mut cx, &book, |book, cx| {
-        book.offer_choices(id, (4, 1), cx)
+        book.offer_choices(id, None, (4, 1), cx)
     });
     settle(&cx, |app| book.read(app).choices.is_some());
     let values = cx.update(|app| {
@@ -391,7 +399,15 @@ fn a_column_button_sorts_its_own_block_not_the_cursors() {
     run(&mut cx, &book, "cell.goto", &["C3"]);
     let id = cx.update(|app| book.read(app).core.active().expect("a tab"));
     update(&mut cx, &book, |book, cx| {
-        book.ask_column(id, &Request::Filter { column: 0, row: 0 }, cx)
+        book.ask_column(
+            id,
+            &Request::Filter {
+                column: 0,
+                row: 0,
+                tab: 0,
+            },
+            cx,
+        )
     });
     asked(&cx, &book, |dialog| matches!(dialog, Dialog::Column { .. }));
     update(&mut cx, &book, |book, cx| book.column_asked(Some(true), cx));
@@ -442,7 +458,15 @@ fn the_column_search_narrows_the_list_and_keeps_hidden_ticks() {
     run(&mut cx, &book, "data.autofilter", &[]);
     let id = cx.update(|app| book.read(app).core.active().expect("a tab"));
     update(&mut cx, &book, |book, cx| {
-        book.ask_column(id, &Request::Filter { column: 0, row: 0 }, cx)
+        book.ask_column(
+            id,
+            &Request::Filter {
+                column: 0,
+                row: 0,
+                tab: 0,
+            },
+            cx,
+        )
     });
     asked(&cx, &book, |dialog| matches!(dialog, Dialog::Column { .. }));
     let window = cx.add_window(|_, cx| {

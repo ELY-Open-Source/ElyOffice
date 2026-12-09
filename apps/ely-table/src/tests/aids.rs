@@ -1,4 +1,4 @@
-use super::data::{cells, open, run};
+use super::data::{cells, dropped, open, run};
 use super::*;
 use ely_gpui_component::theme::{ActiveTheme as _, ControlSize};
 use ely_lok::sheet::Validation;
@@ -130,7 +130,7 @@ fn validation_choices_close_when_the_view_moves_and_can_reopen() {
         frames(&mut shown);
         shown.update(|_, app| {
             book.update(app, |book, cx| {
-                book.offer_choices(id, (4, 19), cx);
+                book.offer_choices(id, None, (4, 19), cx);
             })
         });
         settle(&shown, |app| book.read(app).choices.is_some());
@@ -192,7 +192,7 @@ fn validation_choices_close_when_the_view_moves_and_can_reopen() {
     }
     shown.update(|_, app| {
         book.update(app, |book, cx| {
-            book.offer_choices(id, (4, 19), cx);
+            book.offer_choices(id, None, (4, 19), cx);
         })
     });
     settle(&shown, |app| book.read(app).choices.is_some());
@@ -361,5 +361,192 @@ fn validation_help_and_arrow_do_not_select_the_cells_behind_them() {
         cells(&mut cx, &book, "E2:F2"),
         "Red",
         "the value lands in E2 and F2 stays empty"
+    );
+}
+
+#[test]
+fn a_filter_button_held_until_its_menu_opens_still_filters() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    open(&mut cx, &book);
+    run(&mut cx, &book, "cell.goto", &["A1"]);
+    run(&mut cx, &book, "data.autofilter", &[]);
+    let window = cx.add_window(|_, _| Grid(book.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    frames(&mut shown);
+    let (view, button, asked) = shown.update(|_, app| {
+        let tab = book.read(app).active_tab().expect("a tab");
+        let read = tab.view.read(app);
+        let (x, y, w, h) = read.cell().cursor.expect("the cell cursor");
+        let button = read.origin() + read.place((x + w - 60, y + h / 2));
+        (tab.view.clone(), button, tab.extra.requests)
+    });
+    shown.simulate_mouse_down(button, MouseButton::Left, Modifiers::none());
+    settle(&cx, |app| {
+        let book = book.read(app);
+        let tab = book.active_tab().expect("a tab");
+        tab.extra.requests > asked
+            && tab.view.read(app).settled()
+            && (book.dialog.is_some() || book.core.waiting.iter().any(|(id, _)| *id == tab.id))
+    });
+    frames(&mut shown);
+    shown.simulate_mouse_up(button, MouseButton::Left, Modifiers::none());
+    settle(&cx, |app| {
+        view.read(app).settled() && matches!(book.read(app).dialog, Some(Dialog::Column { .. }))
+    });
+    update(&mut cx, &book, |book, cx| {
+        let Some(Dialog::Column { picked, .. }) = &mut book.dialog else {
+            unreachable!("checked above");
+        };
+        *picked = vec!["c".into()];
+        book.column_asked(None, cx);
+    });
+    assert_eq!(dropped(&mut cx, &book, 0), ["a", "b"], "the filter applies");
+}
+
+/// S and T both filtered at A1; S shown.
+fn filtered_pair(cx: &mut TestAppContext, book: &Entity<Book>) {
+    open(cx, book);
+    run(cx, book, "sheet.insert", &["T", "2"]);
+    settle(cx, |app| sheet_names(app, book) == ["S", "T"]);
+    update(cx, book, |book, cx| book.show_sheet(0, cx));
+    run(cx, book, "cell.goto", &["A1"]);
+    run(cx, book, "data.autofilter", &[]);
+    update(cx, book, |book, cx| book.show_sheet(1, cx));
+    for (cell, text) in [("A1", "Name"), ("A2", "p"), ("A3", "q")] {
+        run(cx, book, "cell.goto", &[cell]);
+        run(cx, book, "cell.enter", &[text]);
+    }
+    run(cx, book, "cell.goto", &["A1"]);
+    run(cx, book, "data.autofilter", &[]);
+    update(cx, book, |book, cx| book.show_sheet(0, cx));
+    run(cx, book, "cell.goto", &["A1"]);
+}
+
+/// Presses S's filter, then switches to T; asserts no menu.
+fn press_then_switch(cx: &mut TestAppContext, book: &Entity<Book>, at_once: bool) {
+    let window = cx.add_window(|_, _| Grid(book.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), cx);
+    frames(&mut shown);
+    let (id, button, asked) = shown.update(|_, app| {
+        let tab = book.read(app).active_tab().expect("a tab");
+        let read = tab.view.read(app);
+        let (x, y, w, h) = read.cell().cursor.expect("the cell cursor");
+        let button = read.origin() + read.place((x + w - 60, y + h / 2));
+        (tab.id, button, tab.extra.requests)
+    });
+    shown.simulate_mouse_down(button, MouseButton::Left, Modifiers::none());
+    if at_once {
+        update(cx, book, |book, cx| book.show_sheet(1, cx));
+    }
+    settle(cx, |app| {
+        let book = book.read(app);
+        let tab = book.tab(id).expect("the tab");
+        tab.extra.requests > asked && book.core.waiting.iter().any(|(at, _)| *at == id)
+    });
+    if !at_once {
+        update(cx, book, |book, cx| book.show_sheet(1, cx));
+    }
+    shown.simulate_mouse_up(button, MouseButton::Left, Modifiers::none());
+    idle(cx, book, id);
+    assert!(
+        book.read_with(cx, |book, _| book.dialog.is_none()),
+        "no menu opens on T"
+    );
+    assert_eq!(
+        dropped(cx, book, 0),
+        Vec::<String>::new(),
+        "T keeps every row"
+    );
+}
+
+/// Waits until tab `id` has no input, waiter or read.
+fn idle(cx: &TestAppContext, book: &Entity<Book>, id: u64) {
+    settle(cx, |app| {
+        let book = book.read(app);
+        let tab = book.tab(id).expect("the tab");
+        tab.view.read(app).settled()
+            && book.core.waiting.is_empty()
+            && std::rc::Rc::strong_count(&tab.busy) == 1
+    });
+}
+
+#[test]
+fn a_filter_menu_held_across_a_sheet_switch_drops() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    filtered_pair(&mut cx, &book);
+    press_then_switch(&mut cx, &book, false);
+}
+
+#[test]
+fn a_filter_press_followed_by_a_sheet_switch_opens_no_menu() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    filtered_pair(&mut cx, &book);
+    press_then_switch(&mut cx, &book, true);
+}
+
+#[test]
+fn a_choice_list_asked_before_a_sheet_switch_opens_none() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    open(&mut cx, &book);
+    run(&mut cx, &book, "sheet.insert", &["T", "2"]);
+    settle(&cx, |app| sheet_names(app, &book) == ["S", "T"]);
+    for (sheet, value) in [(1, "Blue"), (0, "Red")] {
+        update(&mut cx, &book, |book, cx| book.show_sheet(sheet, cx));
+        run(&mut cx, &book, "cell.goto", &["E2"]);
+        let rule = Validation {
+            kind: "list".into(),
+            operator: "equal".into(),
+            list: vec![value.into()],
+            dropdown: true,
+            error_style: "stop".into(),
+            ..Validation::default()
+        };
+        run(&mut cx, &book, "rules.validation", &[&rule.to_json()]);
+    }
+    let (id, asked) = cx.update(|app| {
+        let tab = book.read(app).active_tab().expect("a tab");
+        (tab.id, tab.extra.requests)
+    });
+    cx.update(|app| {
+        let book = book.read(app);
+        let mut worker = book.core.worker.lock().expect("the worker lock");
+        let doc = &book.tab(id).expect("the tab").doc;
+        // Alt+Down asks the kernel for the list.
+        worker.post_key(doc, 0, 1024 | 0x4000).expect("Alt+Down");
+    });
+    update(&mut cx, &book, |book, cx| book.show_sheet(1, cx));
+    settle(&cx, |app| {
+        book.read(app)
+            .tab(id)
+            .is_some_and(|tab| tab.extra.requests > asked)
+    });
+    idle(&cx, &book, id);
+    assert!(
+        book.read_with(&cx, |book, _| book.choices.is_none()),
+        "no list opens on T"
     );
 }

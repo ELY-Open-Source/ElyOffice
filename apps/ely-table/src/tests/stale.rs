@@ -106,7 +106,15 @@ fn columns_and_a_column_filter_refuse_a_changed_sheet() {
     run(&mut cx, &book, "data.autofilter", &[]);
     let id = cx.update(|app| book.read(app).core.active().expect("a tab"));
     update(&mut cx, &book, |book, cx| {
-        book.ask_column(id, &Request::Filter { column: 0, row: 0 }, cx)
+        book.ask_column(
+            id,
+            &Request::Filter {
+                column: 0,
+                row: 0,
+                tab: 0,
+            },
+            cx,
+        )
     });
     asked(&cx, &book, |dialog| matches!(dialog, Dialog::Column { .. }));
     cx.update(|app| {

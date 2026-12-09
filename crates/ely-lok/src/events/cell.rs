@@ -46,10 +46,10 @@ pub struct Cell {
 /// What the kernel asks Ely to show (TABLE-08, 09).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
-    /// The filter menu of a column's button.
-    Filter { column: u32, row: u32 },
-    /// The validation list to choose from.
-    Choices { column: u32, row: u32 },
+    /// The filter menu of a column's button on sheet `tab`.
+    Filter { column: u32, row: u32, tab: usize },
+    /// The validation list to choose from on sheet `tab`.
+    Choices { column: u32, row: u32, tab: usize },
     /// An entry the validation refused or warned of.
     Invalid {
         title: String,
@@ -123,12 +123,16 @@ impl Cell {
             .u64(self.requests);
         match &self.request {
             None => pack.u64(0),
-            Some(Request::Filter { column, row }) => {
-                pack.u64(1).u64((*column).into()).u64((*row).into())
-            }
-            Some(Request::Choices { column, row }) => {
-                pack.u64(2).u64((*column).into()).u64((*row).into())
-            }
+            Some(Request::Filter { column, row, tab }) => pack
+                .u64(1)
+                .u64((*column).into())
+                .u64((*row).into())
+                .u64(*tab as u64),
+            Some(Request::Choices { column, row, tab }) => pack
+                .u64(2)
+                .u64((*column).into())
+                .u64((*row).into())
+                .u64(*tab as u64),
             Some(Request::Invalid {
                 title,
                 message,
@@ -186,10 +190,12 @@ impl Cell {
             1 => Some(Request::Filter {
                 column: index(unpack)?,
                 row: index(unpack)?,
+                tab: index(unpack)? as usize,
             }),
             2 => Some(Request::Choices {
                 column: index(unpack)?,
                 row: index(unpack)?,
+                tab: index(unpack)? as usize,
             }),
             3 => Some(Request::Invalid {
                 title: unpack.str()?,
@@ -265,10 +271,12 @@ pub fn request_of(text: &str) -> Option<Request> {
         "autofilter" => Some(Request::Filter {
             column: index("col")?,
             row: index("row")?,
+            tab: index("tab")? as usize,
         }),
         "datalist" => Some(Request::Choices {
             column: index("col")?,
             row: index("row")?,
+            tab: index("tab")? as usize,
         }),
         "validityerror" => Some(Request::Invalid {
             title: text("title")?,
@@ -301,9 +309,14 @@ mod tests {
         assert_eq!(functions[0].name, "SUM");
         assert_eq!(functions_of("hidetip"), Some(Vec::new()));
         assert_eq!(
-            request_of(r#"{"type":"autofilter","col":2,"row":0}"#),
-            Some(Request::Filter { column: 2, row: 0 })
+            request_of(r#"{"type":"autofilter","col":2,"row":0,"tab":1}"#),
+            Some(Request::Filter {
+                column: 2,
+                row: 0,
+                tab: 1
+            })
         );
+        assert_eq!(request_of(r#"{"type":"autofilter","col":2,"row":0}"#), None);
         let refused = r#"{"type":"validityerror","title":"Bad","message":"No","style":"stop","accepted":false}"#;
         assert!(matches!(
             request_of(refused),

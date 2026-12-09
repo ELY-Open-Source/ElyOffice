@@ -54,6 +54,10 @@ fn main() {
     let bytes = std::fs::read(&clip).expect("reads the clip");
     for (at, codec, track) in [(461, b"avc1", "video"), (1234, b"mp4a", "sound")] {
         assert_eq!(&bytes[at..at + 4], codec);
+        if track == "sound" && !speakers() {
+            println!("media: SKIP the odd sound track: no audio output, so nothing decodes it");
+            continue;
+        }
         let mut odd = bytes.clone();
         odd[at..at + 4].copy_from_slice(b"elyx");
         let path = dir.path().join(format!("odd-{track}.mp4"));
@@ -74,6 +78,19 @@ fn main() {
 fn wait() {
     use objc2_foundation::{NSDate, NSRunLoop};
     NSRunLoop::currentRunLoop().runUntilDate(&NSDate::dateWithTimeIntervalSinceNow(0.02));
+}
+
+/// Media Foundation decodes sound only with an audio output.
+#[cfg(windows)]
+fn speakers() -> bool {
+    // SAFETY: takes no arguments and touches no memory of ours.
+    unsafe { windows_sys::Win32::Media::Audio::waveOutGetNumDevs() > 0 }
+}
+
+/// AVFoundation and GStreamer decode sound without an output.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn speakers() -> bool {
+    true
 }
 
 /// Media Foundation and GStreamer play on their own threads.

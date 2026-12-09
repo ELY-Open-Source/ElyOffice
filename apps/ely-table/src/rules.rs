@@ -219,7 +219,9 @@ impl Book {
         tab.extra.requests = count;
         match request {
             Some(request @ Request::Filter { .. }) => self.ask_column(id, &request, cx),
-            Some(Request::Choices { column, row }) => self.offer_choices(id, (column, row), cx),
+            Some(Request::Choices { column, row, tab }) => {
+                self.offer_choices(id, Some(tab), (column, row), cx)
+            }
             Some(Request::Invalid {
                 title,
                 message,

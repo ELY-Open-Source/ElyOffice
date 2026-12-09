@@ -400,18 +400,31 @@ impl Book {
 
     /// The filter menu a column button asks for.
     pub(crate) fn ask_column(&mut self, id: u64, request: &Request, cx: &mut Context<Self>) {
-        let Request::Filter { column, row } = *request else {
+        let Request::Filter { column, row, tab } = *request else {
             return;
         };
+        // The press's release would outdate the menu's read.
+        let held = self
+            .tab(id)
+            .is_some_and(|tab| tab.view.read(cx).is_dragging());
+        if held || !self.settled(id, cx) {
+            log::info!("table: tab {id}'s filter menu on sheet {tab} waits for the press to end");
+            let request = request.clone();
+            return self.when_settled(id, move |book, _, cx| book.ask_column(id, &request, cx));
+        }
         self.ask_in(
             id,
             move |worker, doc| {
+                if doc.sheets(worker)?.current != tab {
+                    return Ok(None);
+                }
                 let read = crate::cells::seen(worker, doc)?;
                 let json = worker.values(doc, &sheet::cell_query(sheet::FILTER, column, row))?;
-                Ok((read, sheet::filter_values(&json)?))
+                Ok(Some((read, sheet::filter_values(&json)?)))
             },
             move |book, read, window, cx| match read {
-                Ok((read, filter)) => {
+                Ok(None) => log::info!("table: tab {id}'s filter menu drops: sheet {tab} left"),
+                Ok(Some((read, filter))) => {
                     let search = dialogs::search_field(window, cx);
                     let picked = filter
                         .entries

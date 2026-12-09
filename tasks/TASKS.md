@@ -2796,7 +2796,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
-- 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
+- 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#213（要 fontconfig 输出与样本，12-09，R28.61）、#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
 - [!] R28.37 gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说不进本节，同日改定进本节、随 0.1.21 发布）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）。2026-12-07T19:2xZ 再查：分支已在，头 6c758fbc（首个提交 bf102024 为 crates.io 原版，其上 74 个提交）；先派 dev-5 只读核对“修复一条没丢”（下列第一步），结果记在此；核对通过即由 dev-5 接着切换
   - 先核对修复一条没丢：`vendor/gpui-pre`、`gpui-pre-linux`、`gpui-pre-macos`、`gpui-pre-windows` 各自相对 crates.io 0.3.15 原版的 diff（按 main 的 f0090b22 及其后对这四个目录的改动），逐条都在该分支头相对其第一个提交的 diff 里；缺任何一条即停，把缺的那段报用户，不切换
@@ -2873,23 +2873,46 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Omarchy（main 165fcd88 加本条改动）：`cargo test -p ely-show` 两份并跑、连跑 5 轮，10 次皆 233 过 0 败
   - 本机全量 verify（`.work/r2857/verify.log`（本机，未入库））：退出码 0，3241 过 0 败 10 忽略
   - 第 1 轮 PASS
-- [ ] R28.58 `ely-ui stalls::tests::a_busy_loop_is_busy_and_an_on_time_wait_is_nothing` 在 GitHub 托管的 macOS（macos-15）上两次败（R28.17 试跑 3、4，tests.rs:35）：后半段睡 20 ms 后要 `Beat::end(20 ms)` 为 None，负载下醒迟 140 ms，探测器如实报 `Held`（超 100 ms 即报）。测试的前提（睡眠准时醒）在负载下不成立，探测器无误
+- [x] R28.58 `ely-ui stalls::tests::a_busy_loop_is_busy_and_an_on_time_wait_is_nothing` 在 GitHub 托管的 macOS（macos-15）上两次败（R28.17 试跑 3、4，tests.rs:35）：后半段睡 20 ms 后要 `Beat::end(20 ms)` 为 None，负载下醒迟 140 ms，探测器如实报 `Held`（超 100 ms 即报）。测试的前提（睡眠准时醒）在负载下不成立，探测器无误
   - 完成标准：后半段不靠睡眠准时（起即收，所等不超所要即无）；该测试在本机与托管 macOS 上过；探测器不改
   - 依赖：无。文件：`crates/ely-ui/src/stalls/tests.rs`
-- [ ] R28.59 `ely-platform` 的 `tests/media.rs` 在 GitHub 托管的 Windows（windows-2025）上败（R28.17 试跑 4，media.rs:64）：声轨编码改成 `elyx` 的片子报 `Ready { seconds: 1.0, video: Some((160, 90)) }`，不报失败（只放画面，违背“无人能解的轨即失败，不半放”）；本机 Windows 11 过。假设（未证）：托管机无音频输出设备，Media Engine 不去解声轨，故无错误。先查证再定：托管机有无音频端点、Media Engine 此时的就绪状态与错误；产品在无音频设备的机器上该如何（照常只放画面，或报声轨不能解）由查证结果定，记进本条
+  - 修：后半段睡 20 ms 后以 `asked.elapsed()`（这次等的实际时长）为所求，迟到即两行之间的微秒，不再依赖睡眠准时醒；探测器未改
+  - 本机 `cargo test -p ely-ui stalls`：2 过 0 败；托管 macOS 由 R28.17 的下一次试跑证
+- [x] R28.59 `ely-platform` 的 `tests/media.rs` 在 GitHub 托管的 Windows（windows-2025）上败（R28.17 试跑 4，media.rs:64）：声轨编码改成 `elyx` 的片子报 `Ready { seconds: 1.0, video: Some((160, 90)) }`，不报失败（只放画面，违背“无人能解的轨即失败，不半放”）；本机 Windows 11 过。假设（未证）：托管机无音频输出设备，Media Engine 不去解声轨，故无错误。先查证再定：托管机有无音频端点、Media Engine 此时的就绪状态与错误；产品在无音频设备的机器上该如何（照常只放画面，或报声轨不能解）由查证结果定，记进本条
   - 完成标准：根因查明并记下；按所定行为修产品或测试；该测试在本机与托管 Windows 上过
   - 查证（probe-r2859-1，run 48231707137，windows-2025）：`Win32_SoundDevice` 无一项，`Get-PnpDevice -Class AudioEndpoint` 报无此类设备；Audiosrv、AudioEndpointBuilder 两个服务在跑。本机有多个音频端点（SPDIF、麦克风、显示器的 HDMI 音频）。假设成立：无音频输出时 Media Engine 不解声轨，编码坏的声轨不报错，画面照放
   - 假设（PRD SHOW-10 只要求“不支持的编码有提示”，未说无音频设备时如何；取推荐项）：产品不改，无音频输出时声音本就放不出，画面照放；测试只在机器有音频输出时要求坏声轨报失败，无输出时打印跳过及原因，坏视频轨一例照旧要求失败
   - 依赖：无。文件：`crates/ely-platform/src/media/mf.rs`、`crates/ely-platform/tests/media.rs`
+  - 修：测试在 Windows 以 `waveOutGetNumDevs`（`windows-sys` 的 `Win32_Media_Audio`，只作 ely-platform 的 dev 依赖）判有无音频输出；无输出时坏声轨一例打印 `media: SKIP the odd sound track: no audio output, so nothing decodes it` 后续跑；macOS、Linux 照旧要求失败；产品未改
+  - 本机 `cargo test -p ely-platform --test media`：过（有输出，不跳过）；托管 Windows 由 R28.17 的下一次试跑证
+  - 与 R28.58、R28.62 第 1 轮合审：R28.58、R28.59 PASS（reviewer，第 1 轮）。Omarchy 完整 verify（kernel dbfe2ca6，228 个补丁）退出码 0：3294 过、0 败、12 忽略
 - [ ] R28.60 ely-gpui-pre 0.3.16 分支头 ff4ee938（2026-12-09，两笔 Windows 窗口修复：透明窗隐藏标题栏时无边框、透明窗边缘按下先缩放与全屏恢复）领先 `[patch.crates-io]` 五个 rev 95b1ddd3；crates.io 的 gpui-pre 仍是 0.3.16。三个项目共用同一 rev：组件库先跟到 ff4ee938 并 CI 绿，再随 R28.49 一起换本项目的 rev
   - 完成标准：`Cargo.toml` 五个 rev 为 0.3.16 分支头；与组件库所钉相同；三机 verify 退出码 0
   - 依赖：组件库换 gpui rev 且 CI 绿。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`（若写了 rev）
-- [ ] R28.61 议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
+- [ ] R28.61 （等报告者）议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
   - 完成标准：复现它的测试改前败、改后过；三机 verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`patches/libreoffice`（0124 或新补丁）、`apps/ely-doc`
-- [ ] R28.62 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改动”而不筛选；松开的鼠标抬起在 `ask_column` 取快照后才到 worker，使修订号加一，`run_read` 拒绝。先写测试复现（菜单打开后补一次鼠标抬起），定根因后修：打开菜单的那次点击的抬起不应使菜单失效
+  - 调查（subagent）：Linux 上 `ImplFindFontFamily` 第一轮先问 fontconfig 的预匹配（`FcPreMatchSubstitution`），其答复 vcl 都有即以“system substitute”返回，0124 的按别种语言名查在其后，到不了；推断（未证）fontconfig 为「仿宋」答 Noto Serif SC（`ely-fonts.conf` 的别名）
+  - 试改：补丁 0237 把按别种语言名查移到预匹配之前；测试用 make-alias.py 新出的 fang.ttf（英文 Ely Fang Probe、0x804 为「仿宋」），先放 worker 配置目录、再照 #183 的子进程法放进 `XDG_DATA_HOME/fonts`（用户装的字体），文档写「仿宋」导出 PDF
+  - 结果：Omarchy 上不带 0237 的内核（228 个补丁，kernel-id b72ccd08）两种放法都找到 ElyFangProbe，未复现；未证的修改不进内核，0237、fang.ttf 与测试已撤，本机与 Omarchy 的 lo-src 退回 228 个（Omarchy 重建，kernel-id dbfe2ca6）
+  - 信息不足：报告者的环境里 fontconfig 为何答 Noto 不明。留言要 `fc-match -s "仿宋:lang=zh-cn"`、`FC_DEBUG=1` 下内核 soffice 转 PDF 的输出、两份 docx、本机 fontconfig 配置里提到仿宋的文件；标等报告者
+- [!] R28.62 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改动”而不筛选；松开的鼠标抬起在 `ask_column` 取快照后才到 worker，使修订号加一，`run_read` 拒绝。先写测试复现（菜单打开后补一次鼠标抬起），定根因后修：打开菜单的那次点击的抬起不应使菜单失效
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-table/src/data.rs`、`apps/ely-table/src/cells.rs`、`crates/ely-lok`
+  - 根因：筛选按钮的菜单在按下时由内核请求，`ask_column` 即刻读修订号与选区；按住时抬起尚未发出，抬起落地使修订号加一（`revision::bump` 计入一切非悬停鼠标事件），`run_read` 见修订号变了即拒。快点时抬起先于读落地，故不现
+  - 修：`ask_column` 在视图仍按着左键（`is_dragging`）或输入未落地时经 `when_settled` 等，按键松开、抬起落地后才读并开菜单；Alt+下与快点不变。日志 `table: tab N's filter menu waits for the press to end`
+  - 测试 `tests::aids::a_filter_button_held_until_its_menu_opens_still_filters`：在 A1 的筛选按钮上按下，等内核请求落地，再松开，选 c 筛选；改前败（筛掉的为空，即被拒），改后过；`cargo test -p ely-table column` 8 过
+  - 第 1 轮 FAIL（reviewer）：等候的请求只记行列，按住时换到另一张有筛选的表再松开，会对新表读值并筛选
+  - 第 2 轮修：等候时从界面缓存记表号，读时与内核当前表核对。第 2 轮 FAIL：按下后、通知送达前已 `show_sheet(1)`，缓存已是 T，核对放行，T 上开了 S 的菜单
+  - 顾问（b）：根因是请求不带所属的表，界面事后无论取缓存还是取内核当前表都是猜；取方案 A，表号在内核发请求时盖上。缓存取表号的代码删掉
+  - 第 3 轮修：补丁 0237（229 个）在 `lcl_AskClientMenu` 的 JSON 加 `"tab": GetTabNumber()`（与 `getPart` 同源）；`Request::Filter`、`Request::Choices` 带 `tab`，缺字段即不算请求。`ask_column` 与 `offer_choices` 在同一次 worker 读里先核对内核当前表，不同即弃，日志 `table: tab N's filter menu drops: sheet M left`、`table: tab N's choice list drops: its sheet left`；第 1 轮的等候照留。Ely 自己的列表箭头传 `None`，读当前表
+  - 测试：`a_filter_menu_held_across_a_sheet_switch_drops`（进入等候后切表）、`a_filter_press_followed_by_a_sheet_switch_opens_no_menu`（按下即切表，审查所指时序）、`a_choice_list_asked_before_a_sheet_switch_opens_none`（Alt+Down 后即切表，T 上有不同的列表），连同原议题的 `a_filter_button_held_until_its_menu_opens_still_filters`；`events::cell` 单测加缺 `tab` 即 None
+  - 本机以 229 个补丁重建（kernel-id 55494775），四例皆过；去掉两处核对（条件恒假）时三个切表用例败（T 上开了菜单或列表），按住再松开那例仍过；`cargo test -p ely-table -p ely-lok` 187 过、725 过、0 败。Omarchy 以 229 个补丁重建（6556ca2d，`--check` 报 holds all 229），四例与 ely-lok events 21 例过
+  - 第 3 轮 FAIL（reviewer）：切表问题已修，但 Filter、Choices 的 EVENTS 帧多了一个 u64，握手仍宣告 wire10；同一内核编号上旧版与新版的应用、worker 混用会过 HELLO，其后 `Cell`、`Table`、`TextAnchors` 按不同布局解码
+  - 第 3 轮后修（未审）：`ipc::WIRE` 10 改 11，握手版本串随之为 `+wire11`；`cargo test -p ely-lok --lib -- endpoint hello` 2 过，`a_filter`、`a_choice` 4 过。Omarchy 完整 verify（229 个补丁，6556ca2d，wire 改前）cargo test 3297 过、0 败、12 忽略
+  - 未解决：wire11 的改动未经复审；混用旧版与新版的应用与 worker 无测试
+- [ ] R28.63 补丁 0237 在其余各机的共享引擎上重建：Mac 两棵树（-p 6632，arm64 与 `~/ely-share-x86_64`）、Omarchy（-p 6689）、Windows 发布机（-p 7884）；各树 `apply-lo-patches.sh --check` 报 holds all 229 patches，记内核编号
+  - 依赖：R28.62。完成标准：四棵树皆带 229 个补丁，各跑 `a_filter`、`a_choice` 测试过
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

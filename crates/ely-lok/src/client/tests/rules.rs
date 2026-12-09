@@ -253,7 +253,11 @@ fn a_filter_button_and_alt_down_ask_for_ely_menus() {
     });
     assert_eq!(
         asked.cell.request,
-        Some(Request::Filter { column: 0, row: 0 })
+        Some(Request::Filter {
+            column: 0,
+            row: 0,
+            tab: 0
+        })
     );
     worker.run(&doc, "cell.goto", &["E2"]).expect("E2");
     let rule = crate::sheet::Validation {
@@ -297,7 +301,11 @@ fn a_filter_button_and_alt_down_ask_for_ely_menus() {
     });
     assert_eq!(
         listed.cell.request,
-        Some(Request::Choices { column: 4, row: 1 })
+        Some(Request::Choices {
+            column: 4,
+            row: 1,
+            tab: 0
+        })
     );
     for c in "Blue".chars() {
         worker.post_key(&doc, c as u32, 0).expect("a key");

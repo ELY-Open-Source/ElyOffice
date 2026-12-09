@@ -71,22 +71,31 @@ impl Book {
         }
     }
 
-    /// A cell's validation list, as a menu below.
+    /// A cell's validation list below; `asked` is the kernel's sheet.
     pub(crate) fn offer_choices(
         &mut self,
         id: u64,
+        asked: Option<usize>,
         (column, row): (u32, u32),
         cx: &mut Context<Self>,
     ) {
         self.ask_in(
             id,
             move |worker, doc| {
+                if let Some(asked) = asked
+                    && doc.sheets(worker)?.current != asked
+                {
+                    return Ok(None);
+                }
                 let json = worker.values(doc, &sheet::cell_query(sheet::LIST, column, row))?;
-                sheet::list_values(&json)
+                sheet::list_values(&json).map(Some)
             },
             move |book, read, _, cx| {
                 let values = match read {
-                    Ok(values) => values,
+                    Ok(Some(values)) => values,
+                    Ok(None) => {
+                        return log::info!("table: tab {id}'s choice list drops: its sheet left");
+                    }
                     Err(error) => return book.engine_failed(&error.to_string(), cx),
                 };
                 let Some(tab) = book.tab(id) else {
@@ -180,7 +189,7 @@ impl Book {
                             .size(ControlSize::Sm)
                             .tooltip(Book::text(cx, "table.rules.choose", &[]))
                             .on_click(cx.listener(move |book, _, _, cx| {
-                                book.offer_choices(id, (column, row), cx)
+                                book.offer_choices(id, None, (column, row), cx)
                             })),
                     )
                     .h(px(size))

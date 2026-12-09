@@ -73,6 +73,9 @@ tempfile.workspace = true
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-foundation.workspace = true
 
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = ["Win32_Media_Audio"] }
+
 [lints]
 workspace = true
 
