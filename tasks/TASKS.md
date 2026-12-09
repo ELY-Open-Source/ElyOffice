@@ -3024,7 +3024,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 21:00Z 三机 verify（372f7aca 加 R28.68 的 pin a447c75e）皆退出码 0：本机 3245 过、Mac arm64 3247 过、Omarchy 3297 过，皆 0 败；各机 `apply-lo-patches.sh --check` 过（Mac 两套内核同）。本机这次 R28.70 那条过
   - 第 3 轮 PASS（372f7aca：rustfmt 与两条注释）。勾选。发布机 7884 的内核待其可连时照 0239 重建（R28.90 前置）
   - 已办：#211 留言（writer 文案 `issue-211-fixed`，comment 7565729811）并关闭（2026-12-09T21:02Z）
-- [ ] R28.70 ely-doc `tests::markdown::a_document_exports_as_markdown` 偶发败（再见即立条，见 R27 dev-5 那条）：2026-12-09T20:15Z 本机 verify（树 0a324b4c 加 R28.68 的 pin）第 23 行 `written` 超时，“the state never settled”；败前一行 `ely-doc: a Danger notice shows`，此前无“doc: writing Markdown of”，即败在 `write_markdown` 的 `held_by_mark` 或 `export_target_free`，而非内核写出
+- [x] R28.70 ely-doc `tests::markdown::a_document_exports_as_markdown` 偶发败（再见即立条，见 R27 dev-5 那条）：2026-12-09T20:15Z 本机 verify（树 0a324b4c 加 R28.68 的 pin）第 23 行 `written` 超时，“the state never settled”；败前一行 `ely-doc: a Danger notice shows`，此前无“doc: writing Markdown of”，即败在 `write_markdown` 的 `held_by_mark` 或 `export_target_free`，而非内核写出
   - 已知：`output_failed` 只弹 toast，日志只记严重度；错误原文不进日志是 R27.94 有意为之（worker 的错误会引用文档内容，`ely-office/src/lib.rs` 第 427 行），故不加原文；同一测试程序的测试共用 `ely_platform::test_root()`，`a_file_open_in_elymark_is_not_overwritten` 在该根下起 ElyMark 替身子进程，`held_by_mark` 看得到它
   - 假设（未证）：并行时本测试的 `held_by_mark` 看到另一测试的 ElyMark 替身，替身退出时 `instance::ask` 失败，即 Danger
   - 完成标准：先在写出前的两处分支（`export_target_free` 的 `holder` 错、`held_by_mark` 错）各记一行：文案 key、哪一步、`io::ErrorKind` 与 OS 错误码，不记原文，toast 照旧带原文；据下次失败的原文定根因再修；写出改前败的测试；verify 退出码 0
@@ -3032,7 +3032,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 失败输出：`.work/r2869b/verify-win.log`（本机，未入库）第 579–638 行
   - 21:15Z 实现：① 写出前两处分支各记一行（`export_target_free`：文案 key、`io::ErrorKind`、OS 码；`held_by_mark` 分四步“finding ElyMark”“asking ElyMark”“reading ElyMark's list”“matching ElyMark's file”，同记种类与 OS 码），不记原文，toast 照旧。② 本机连跑 ely-doc 全部测试 6 遍皆过，未复现。③ 读码找到并复现一个能产生同样 toast 的竞争（已证）；原失败走的是否这条路径未证（原日志只到 Danger toast，在跑的 ElyMark 在探测与 `instance::ask` 之间退出也会同样失败），待新日志再见时核对：`instance::open_besides` 逐个应用以排他锁试锁其 `instance.lock`，试锁的那一刻自己持锁；同一数据根下两个探测同时进行（同测试程序的并行测试，或用户机上两个应用同时探测）时，一方看到对方的探测锁，即报该应用在跑，随后 `instance::ask` 找不到门而败，即 Danger toast；Windows 上并发打开还见 `Access is denied`（os error 5）。新测试 `instance::tests::probes_at_once_see_no_app_running`（四个进程各四线程各探 300 次，各应用只留下锁文件、无应用在跑）改前败：本机误报 1682 次并有 os error 5，Omarchy 误报 595 次，Mac 86 次。④ 修：探测改只读打开、取共享锁（Windows `LockFileEx` 去掉 `LOCKFILE_EXCLUSIVE_LOCK`，Unix `F_RDLCK`）；应用自己 `take` 与 `closed` 仍取排他锁，故在跑的应用照样被看见，共享锁彼此不挡。改后本机 20 遍皆过，Omarchy、Mac 的 `instance::` 16 条皆过。`ely-ui` 的 `updates.rs` 也用 `open_besides`，同受益
   - 第 1 轮 FAIL：ElyMark 那行缺文案 key；`open_in` 包装错误丢 OS 码（改为包装前先记种类与 OS 码，toast 仍带路径）；根因措辞改为“竞争已证、原失败归因未证”。
-  - 第 2 轮 PASS。不勾：等与 R28.68 合跑的三机 verify。
+  - 第 2 轮 PASS。21:45Z 三机 verify（ef89ff45 加 R28.68 的 pin a447c75e）皆退出码 0：本机 3247 过、Mac arm64 3249 过、Omarchy 3299 过，皆 0 败；本条那测试三机皆过。勾选；原失败的归因待新日志再见时核对
   - 未改：探测的共享锁与应用启动时 `take` 的排他锁相撞，启动方会当作已有一份在跑（改前排他探测同样如此），不在本条范围
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
