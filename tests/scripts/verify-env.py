@@ -80,8 +80,28 @@ def ran_under(**env: str) -> tuple[bool, str]:
     return passed, out.getvalue()
 
 
+def causes(lines: list[str]) -> list[list[str]]:
+    """verify's notes on `lines` from cargo test's output."""
+    spec = importlib.util.spec_from_file_location("verify", ROOT / "scripts/verify.py")
+    verify = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verify)
+    failures = []
+    passed_on = list(verify.unstarted(lines, failures))
+    return failures if passed_on == lines else [["lines changed", ""]]
+
+
 def main() -> int:
     faults = []
+    start = "  could not execute process `smtp.exe` (never executed)\n"
+    cases = (
+        (["error: test failed\n", "\n", "Caused by:\n", start, "\n", "Caused by:\n", "  The system cannot find the file specified. (os error 2)\n"], "The system cannot find the file specified. (os error 2)"),
+        (["Caused by:\n", start, "     Running tests/other.rs (other.exe)\n", "  ok\n"], "cargo gave no cause"),
+        (["Caused by:\n", start], "cargo gave no cause"),
+    )
+    for lines, cause in cases:
+        noted = causes(lines)
+        if noted != [[start.strip(), cause]]:
+            faults.append(f"cargo's could-not-start lines {lines} gave {noted}, not the cause {cause!r}")
     passed, said = ran_under(ELY_LOG="warn")
     if not passed:
         faults.append(f"the run step failed under a caller's ELY_LOG=warn: {said[-600:]}")
@@ -129,7 +149,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; panics.py's clippy gets the same cargo settings; the run step passes under ELY_LOG=warn")
+        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker, names a program cargo could not start with cargo's own cause only; panics.py's clippy gets the same cargo settings; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 

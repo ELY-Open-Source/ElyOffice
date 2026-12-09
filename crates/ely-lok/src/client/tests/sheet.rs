@@ -181,22 +181,30 @@ fn nothing_to_undo_in_calc_answers_at_once() {
     }
 }
 
+/// The last Bold state the kernel reported.
+fn bold_state(seen: &Events) -> Option<&str> {
+    seen.states
+        .iter()
+        .rev()
+        .find(|(name, _)| name == ".uno:Bold")
+        .map(|(_, state)| state.as_str())
+}
+
 #[test]
 fn a_format_step_in_a_cell_edit_undoes_and_redoes_at_once() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");
         return;
     }
-    let quick = |worker: &mut Worker, doc: &Doc, id: &str| {
-        let start = std::time::Instant::now();
+    let step = |worker: &mut Worker, doc: &Doc, from: &Events, id: &str, bold: &str| {
         worker
             .run(doc, id, &[])
             .unwrap_or_else(|error| panic!("{id}: {error}"));
-        assert!(
-            start.elapsed() < std::time::Duration::from_millis(500),
-            "{id}: {:?}",
-            start.elapsed()
-        );
+        let seen = poll_until(worker, doc, from, HANG, |seen| {
+            bold_state(seen) == Some(bold)
+        });
+        assert_eq!(bold_state(&seen), Some(bold), "{id}");
+        seen
     };
     let (_dir, mut worker, doc) = open_sheet();
     let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
@@ -210,14 +218,12 @@ fn a_format_step_in_a_cell_edit_undoes_and_redoes_at_once() {
     worker
         .post_key(&doc, 0, 1026 | 0x1000)
         .expect("select the Z");
-    worker
-        .run(&doc, "format.bold", &[])
-        .expect("bold in the edit");
-    quick(&mut worker, &doc, "edit.undo");
-    quick(&mut worker, &doc, "edit.redo");
-    quick(&mut worker, &doc, "edit.undo");
+    let seen = step(&mut worker, &doc, &typed, "format.bold", "true");
+    let seen = step(&mut worker, &doc, &seen, "edit.undo", "false");
+    let seen = step(&mut worker, &doc, &seen, "edit.redo", "true");
+    step(&mut worker, &doc, &seen, "edit.undo", "false");
     // The bold step went; the next undo takes the Z.
-    quick(&mut worker, &doc, "edit.undo");
+    worker.run(&doc, "edit.undo", &[]).expect("undo the Z");
     let undone = poll_until(&mut worker, &doc, &typed, HANG, |seen| {
         seen.a11y.text == "Hello 世界"
     });

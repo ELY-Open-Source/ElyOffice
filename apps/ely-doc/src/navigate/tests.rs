@@ -244,11 +244,13 @@ fn pdfs_export_a_range_and_locked_files_ask() {
     // As submitting does: the prompt closes, then the load.
     with_window(&mut cx, &docs, |docs, _, cx| {
         docs.core.dialog = None;
+        cx.notify();
         docs.open_with(copy.clone(), "wrong".into(), cx)
     });
     settle(&cx, |app| asked(app, true));
     with_window(&mut cx, &docs, |docs, _, cx| {
         docs.core.dialog = None;
+        cx.notify();
         docs.open_with(copy.clone(), "secret".into(), cx)
     });
     settle(&cx, |app| docs.read(app).core.tabs.len() == 2);

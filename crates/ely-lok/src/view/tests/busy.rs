@@ -350,7 +350,8 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
     let (view, worker) = cx.update(|app| live_dev_view(app, &install));
     let dir = tempfile::tempdir().expect("a temp dir");
     let point = dir.path().join("point.pptx");
-    let (port, reached) = crate::client::tests::snapshot::held_check();
+    let check = crate::client::tests::snapshot::held_check();
+    let port = check.port;
     // The other tab: a deck.
     let source = dir.path().join("deck.fodp");
     std::fs::write(&source, crate::client::tests::show::DECK).expect("the deck writes");
@@ -370,7 +371,8 @@ fn a_shown_tab_s_tile_stops_another_tab_s_snapshot() {
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    reached
+    check
+        .reached
         .recv_timeout(crate::client::tests::HANG)
         .expect("the export never reached its held check")
         .expect("the held check told its port");

@@ -110,7 +110,12 @@ fn utf32_flat_odf_with_basic_opens_in_risk_mode() {
         docs.read(app).core.dialog,
         Some(ely_office::Dialog::Risk { then: None, .. })
     )));
-    cx.update(|app| docs.update(app, |docs, _| docs.core.dialog = None));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.core.dialog = None;
+            cx.notify();
+        })
+    });
     type_into(&mut cx, &docs, "x");
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.save(id, None, window, cx)
@@ -124,6 +129,7 @@ fn utf32_flat_odf_with_basic_opens_in_risk_mode() {
     // The dialog's copy goes to Save As.
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.core.dialog = None;
+        cx.notify();
         docs.save_as(id, None, window, cx)
     });
     settle(&cx, |_| cx.did_prompt_for_new_path());

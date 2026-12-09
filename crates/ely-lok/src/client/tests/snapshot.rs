@@ -12,21 +12,82 @@ use super::roundtrip::type_in;
 use super::*;
 
 /// A loopback port; word comes once a held check calls.
-pub(crate) fn held_check() -> (u16, mpsc::Receiver<std::io::Result<()>>) {
-    use std::io::Read as _;
+pub(crate) struct HeldCheck {
+    pub(crate) port: u16,
+    pub(crate) reached: mpsc::Receiver<std::io::Result<()>>,
+    stop: Option<mpsc::Sender<()>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for HeldCheck {
+    /// Stops the listener's wait, then joins its thread.
+    fn drop(&mut self) {
+        self.stop.take();
+        if let Some(thread) = self.thread.take()
+            && thread.join().is_err()
+        {
+            eprintln!("the held check's thread panicked");
+        }
+    }
+}
+
+/// Listens on a loopback port for one held check.
+pub(crate) fn held_check() -> HeldCheck {
     let listener =
         std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
+    listener
+        .set_nonblocking(true)
+        .expect("a listener that never blocks");
     let port = listener.local_addr().expect("the port").port();
     let (told, reached) = mpsc::channel();
-    std::thread::spawn(move || {
-        let heard = listener
-            .accept()
-            .and_then(|(mut from, _)| from.read_exact(&mut [0u8; 1]));
-        if told.send(heard).is_err() {
+    let (stop, stopped) = mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        if told.send(heard(&listener, &stopped)).is_err() {
             eprintln!("a held check spoke after its test ended");
         }
     });
-    (port, reached)
+    HeldCheck {
+        port,
+        reached,
+        stop: Some(stop),
+        thread: Some(thread),
+    }
+}
+
+/// The held check's byte; a stop or HANG ends it.
+fn heard(listener: &std::net::TcpListener, stopped: &mpsc::Receiver<()>) -> std::io::Result<()> {
+    use std::io::Read as _;
+    let deadline = std::time::Instant::now() + HANG;
+    let mut from: Option<std::net::TcpStream> = None;
+    loop {
+        let error = match from.as_mut() {
+            Some(stream) => match stream.read(&mut [0u8; 1]) {
+                Ok(0) => return Err(ErrorKind::UnexpectedEof.into()),
+                Ok(_) => return Ok(()),
+                Err(error) => error,
+            },
+            None => match listener.accept() {
+                Ok((stream, _)) => {
+                    stream.set_nonblocking(true)?;
+                    from = Some(stream);
+                    continue;
+                }
+                Err(error) => error,
+            },
+        };
+        if !matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) {
+            return Err(error);
+        }
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            return Err(ErrorKind::TimedOut.into());
+        }
+        // The stop wakes it at once; else it looks again.
+        match stopped.recv_timeout(left.min(Duration::from_millis(10))) {
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            _ => return Err(std::io::Error::other("the test ended first")),
+        }
+    }
 }
 
 /// A deck of `slides` slides, five text boxes each.
@@ -100,7 +161,8 @@ fn a_waiting_key_stops_a_snapshot() {
         .load(&crate::file_url(&deck))
         .expect("the deck loads");
     let point = dir.path().join("point.pptx");
-    let (port, reached) = held_check();
+    let check = held_check();
+    let port = check.port;
     let waiter = worker.waiter();
     let shared = Arc::new(Mutex::new(worker));
     let (taken, held) = mpsc::channel();
@@ -115,7 +177,8 @@ fn a_waiting_key_stops_a_snapshot() {
         })
     };
     held.recv().expect("the snapshot holds the worker");
-    reached
+    check
+        .reached
         .recv_timeout(HANG)
         .expect("the export never reached its held check")
         .expect("the held check told its port");

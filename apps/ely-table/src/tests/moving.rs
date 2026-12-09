@@ -155,7 +155,10 @@ fn a_tab_asking_a_question_stays() {
     });
     let stays = cx.update(|app| book.update(app, |book, cx| book.move_out(id, cx).err()));
     assert_eq!(stays, Some("office.move.dialog"));
-    update(&mut cx, &book, |book, _| book.core.dialog = None);
+    update(&mut cx, &book, |book, cx| {
+        book.core.dialog = None;
+        cx.notify();
+    });
     let stays = cx.update(|app| book.update(app, |book, cx| book.move_out(id + 100, cx).err()));
     assert_eq!(
         stays,

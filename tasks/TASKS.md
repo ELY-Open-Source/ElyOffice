@@ -2539,6 +2539,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Linux（试跑 3）：verify 全过：cargo test 1862 过 0 败 6 忽略（无内核，跳过内核组），ElyPDF 在 Xvfb 下起窗画出首页后退出（7431 ms），every check passed
   - macOS（试跑 3）：ElyPDF 起窗画出首页后退出（3573 ms）；test 败 1：ely-ui 的 `a_busy_loop_is_busy_and_an_on_time_wait_is_nothing`，其后半段睡 20 ms 后要 `Beat::end(20 ms)` 为 None，托管机负载下醒迟 140 ms，探测器如实报 `Held`（超 100 ms 即报）。测试的前提（睡眠准时醒）在负载下不成立，探测器无误。改：后半段不睡，起即收（所等不超所要即无），立为 R28.58
   - 试跑 4（run 48226718531）：Linux 过；macOS 仍只败 R28.58 那一个；Windows 过 MuPDF、OCR 数据与标签，clippy、build 过，ElyPDF 起窗画出首页后退出（1703 ms），site、perf 与各规则过，test 败 1：`ely-platform tests/media.rs:64`（odd sound 报 Ready），立为 R28.59。三端的图形会话：Linux 用 Xvfb 加 lavapipe，Windows、macOS 的托管机本身能起窗
+  - 试跑 5（run 48244774198，cb50b872 加 R28.58、R28.59 的修）：macOS、Linux 过；Windows 的 cargo test 1806 过 0 败 6 忽略，败于 compatibility：`compatibility.py` 打印非 ASCII 时托管机的标准输出为 cp1252，抛 UnicodeEncodeError（本机设 `PYTHONUTF8=1`，故不现）；改为 verify 以 UTF-8 跑其脚本步骤，再试
 - [x] R28.19 R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 换 R27.90（R27.90 有同编号前缀的审查文件）
   - 完成标准：清单里每个编号在 `git ls-files tasks/reviews` 中都没有以它为前缀的文件，且已勾而无此类文件的 R27 条目都在清单里
   - 依赖：无。文件：`docs/acceptance.md`
@@ -2669,13 +2670,28 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - dev-1 交 dac44bff（六条都改成以同步点证明次序；两路并行 verify 皆退出码 0，各 3197 过）。第 2 轮 FAIL：阻断 2（`latency` 的放行哨兵会被真实事件盖掉；两条快照测试以 5 ms 轮询查标记，仍是 sleep）、待修 1（假 OAuth 把真 token 请求的截断也一并丢弃）；其余认可。lead 判为新机制的收尾，非方向错，给了三条的收法，发回 dev-1，剩一轮
   - 第 3 轮（末轮）已送审：6ad813f1；三条都改了，另修一条 ely-platform 的实例锁测试（固定睡 1500 ms 改为等放行）；两个 worktree 并行的完整 verify 都过（各 3201 过）。未解决照实报：reveal 与 ely-show 计时器测试根因未明、smtp 测试程序无输出退出、`sheet` 一条仍是固定 500 ms 期限
   - 第 3 轮 FAIL，无阻断，余项都是待修，照常合并：6ad813f1 合入 main（97f3d00c），main 上 verify 退出码 0（3201 过 0 败）。余项并成 R28.41
-- [ ] R28.41 R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤醒即挂住）；`snapshot` 与 `busy` 的探针监听在未到达时可结束并回收线程与端口；reveal 测试与 ely-show 计时器测试的偶发定根因；smtp 测试程序无输出退出定根因；`sheet::a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 的固定 500 ms 期限改为等事件；另查 ely-show `tests/queued.rs` 与 ely-doc 测试里 `dialog = None` 后不通知的同类写法；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时偶发
-  - 完成标准：两个 worktree 并行各跑一次完整 verify 都退出码 0；上列各条或改好、或写明根因与为何留着
-  - 依赖：无；不挡发布。文件：`crates/ely-lok`、`apps/ely-show`、`apps/ely-doc`、`apps/ely-mail`、`apps/ely-table` 的测试
+- [x] R28.41 R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤醒即挂住）；`snapshot` 与 `busy` 的探针监听在未到达时可结束并回收线程与端口；reveal 测试与 ely-show 计时器测试的偶发定根因；smtp 测试程序无输出退出定根因；`sheet::a_format_step_in_a_cell_edit_undoes_and_redoes_at_once` 的固定 500 ms 期限改为等事件；另查 ely-show `tests/queued.rs` 与 ely-doc 测试里 `dialog = None` 后不通知的同类写法；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时偶发
+  - 完成标准：本机一次完整 verify 退出码 0（2026-12-08 起不建 worktree，原“两个 worktree 并行”不再适用）；上列各条改好，或根因已定并写明为何留着；smtp 与 folder 两条根因未定，移交 R28.64，本条只加 verify 的诊断
+  - 依赖：无；不挡发布。文件：`crates/ely-lok`、`apps/ely-show`、`apps/ely-doc`、`apps/ely-table` 的测试，`scripts/verify.py`、`tests/scripts/verify-env.py`
   - 2026-12-08 随 R28.16 一批修：ely-files `key::a_slow_init_times_out_the_waiter_but_keeps_its_key` 在本机负载下败（线程 a 晚于主线程 100 ms 的睡眠拿锁，主线程先占锁，a 的等待超时）。根因：以睡眠定先后。改为慢写入进门时发信号，主线程收到再取；本条其余项照旧
   - 第 1 轮 FAIL：待修 2（等待方超时仍靠调度：持锁方睡 1.5 s，等待方延迟过约 0.5 s 即不超时；首个加载在 set 前失败则 `recv()` 永等）。修：慢写入进门发信号后等主线程放行，主线程超时返回后才放；两处等待都限 60 s
   - 第 2 轮送审：key 测试 8 过
   - 第 2 轮 PASS；随 R28.16 的全量 verify 退出码 0
+  - 2026-12-09 lead 修余项（未提交，送审）：
+    - `sheet::a_format_step…`：撤销不再有等待路径（`worker/history.rs` 同步核对），500 ms 期限删去；每步运行后等内核报的 `.uno:Bold` 状态（加粗 true、撤销 false、重做 true、撤销 false），再撤销删 Z
+    - `latency::keys_never_wait…`：监视线程结束时发回执，测试以 HANG 为限等它再 join
+    - `snapshot::held_check` 改回 `HeldCheck`：析构时若 accept 未到，连一次本端口唤醒它，再 join 线程，端口与线程随测试收回；`busy` 同用
+    - `dialog = None` 不通知：ely-show `output.rs`，ely-doc `navigate/tests.rs` 两处、`tests/closing.rs`、`tests/more.rs`、`tests/plain.rs` 两处、`tests.rs` 补 `cx.notify()`；ely-show `queued.rs` 两处按现有提示计数（会过期）改为按推送过的计数（`master::pushed`，R28.34 修 master 时的同一法），删去不再用的 `said`
+    - reveal 根因（subagent 复现）：`long_view` 打 200 个回车后视图随光标滚到文末（scroll 0, 58312），测试却点文档坐标 (1500, 1500)，在屏外；内核载入后的整页重绘（R15.48，计时器发出）若晚于滚动，顶部不在已画区，'7' 的失效不报，`blind` 看可见区已画全，编辑记为未改图块并放行，首个等待 60 s 后败。强制起始在文末的复现每次 `edits []`；改为以 `tile_point` 点屏上 (100 px, 100 px) 后为 `edits [Some(2)]`。本机 reveal 10 过连跑 3 次
+    - ely-show 计时器根因：R28.57（47cf2bdc）已定并修（迟到的幻灯片读取重画倒计时）；现树 300 次皆过，不再改
+    - smtp 无输出退出与 `folder::tests::a_running_app_makes_the_move_wait` 的 Mac 偶发：根因未定，移交 R28.64；本条只加诊断：verify 的测试步把标准错误并入输出，cargo 起不了某个测试程序时点名它与 cargo 给的原因
+    - 本机：ely-lok 改过的 4 个与 reveal 10 个过，ely-show 42 过，ely-doc 240 过，clippy、comments 过
+  - 第 1 轮 FAIL：阻断 1（`HeldCheck` 已连上未发字节时读会一直阻塞，析构的第二次连接唤不醒，join 无期限；析构连不上即丢下仍绑定的监听），待修 3（ely-doc `status/asked.rs` 清对话框不通知；verify 把一切起不了的程序都归为另一个 cargo；smtp 与 folder 根因未定不应写成定论）
+  - 修：监听与读都改为非阻塞，线程等停止信号或 10 ms 再看，以 HANG 为限；析构丢下停止信号后 join，不再靠第二次连接。`asked.rs` 与 ely-table 的 `macros/files.rs`、`tests/moving.rs` 同类补 `cx.notify()`。verify 只报程序与 cargo 给的原因，“另一个 cargo”只作 README 里的一种可能。smtp 与 folder 移入 R28.64
+  - 第 2 轮 FAIL：待修 2（verify 取原因只看缩进，替身里取到别的测试的 Running 行；本条范围与完成标准未随拆分改），登记 1（R28.64 的 smtp 路径错）。第二次打回，问 advisor（b）：无更深根因，照三条修，保留取原因并加替身测试
+  - 第 2 轮后修：`verify.unstarted` 只在 “could not execute process” 行后、隔着空行的 “Caused by:” 块里取原因，其他行即停，仍记 “cargo gave no cause”；`verify-env.py` 加三例（cargo 的两段格式、别的测试的 Running 行、无原因）；本条范围与完成标准改为拆分后与单机 verify；R28.64 路径改为 `crates/ely-mail-engine/tests/smtp.rs`，并记诊断只认“没起来”
+  - 第 3 轮 PASS；登记 1（R28.63 的 VM 日志 `.work/r2863/build.log`（本机，未入库）引用未标本机，已标）
+  - 本机完整 verify 退出码 0：cargo test 3245 过 0 败 10 忽略，every check passed（第 2 轮的测试代码；第 3 轮只改 verify 的取原因与记录，verify-env 过）
 - [x] R28.35 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），照 R28.22 的法子；本机已是 a26fe6a6
   - 完成标准：四棵树 `apply-lo-patches.sh --check` 各报 223 个齐，回报各树新的 kernel-id
   - 依赖：R28.30。文件：无（只动各机 `ELY_SHARE` 下的引擎）
@@ -2913,7 +2929,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 未解决：wire11 的改动未经复审；混用旧版与新版的应用与 worker 无测试
 - [x] R28.63 补丁 0237 在其余各机的共享引擎上重建：Mac 两棵树（-p 6632，arm64 与 `~/ely-share-x86_64`）、Omarchy（-p 6689）、Windows 发布机（-p 7884）；各树 `apply-lo-patches.sh --check` 报 holds all 229 patches，记内核编号
   - 依赖：R28.62。完成标准：四棵树皆带 229 个补丁，各跑 `a_filter`、`a_choice` 测试过
-  - 2026-12-09 照 cb50b872 增量重建，四棵树 `--check` 皆报 holds all 229 patches，`a_filter`、`a_choice` 4 过：Mac arm64 32b678a5、Mac x86_64 48ca6e24（screen `r2863`，`~/ely-share/r2863/build.log`）、发布 VM 5e405936（WMI 起的作业，`.work/r2863/build.log`）、Omarchy 6556ca2d（R28.62 时建，其 verify 退出码 0）
+  - 2026-12-09 照 cb50b872 增量重建，四棵树 `--check` 皆报 holds all 229 patches，`a_filter`、`a_choice` 4 过：Mac arm64 32b678a5、Mac x86_64 48ca6e24（screen `r2863`，`~/ely-share/r2863/build.log`）、发布 VM 5e405936（WMI 起的作业，`.work/r2863/build.log`（本机，未入库）在 VM 上）、Omarchy 6556ca2d（R28.62 时建，其 verify 退出码 0）
+- [ ] R28.64 R28.41 余下的两个偶发，根因未定：ElyMail `crates/ely-mail-engine/tests/smtp.rs` 的测试程序无任何输出即非 0 结束（R28.34 时 dev-4 见一次）；ely-platform `folder::tests::a_running_app_makes_the_move_wait` 在 Mac 满载时败一次（输出未留）
+  - 完成标准：各自再现时按其输出定根因并修，或连续三次三机完整 verify 不再现后写明“未再现”并关闭
+  - 已知：smtp 程序本身在本机跑约 4200 次皆退出码 0，程序内无 exit、abort 或 FFI；一种可能是同一检出里别的 cargo 在测试步中重建或删了它（一次性 crate 演示过，smtp 未复现）。R28.41 起 verify 点名 cargo 起不了的程序与原因
+  - 依赖：无；不挡发布。文件：`crates/ely-mail-engine/tests/smtp.rs`、`crates/ely-platform/src/folder/tests.rs`
+  - 注意：verify 的诊断只认 cargo 的 “could not execute process”（程序没起来）；程序起来后以非 0 退出时 cargo 报 “process didn't exit successfully”，诊断不触发，那时看该行的退出码
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

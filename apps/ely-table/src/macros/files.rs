@@ -259,7 +259,10 @@ mod tests {
         assert!(output.contains(&kept), "{output}");
         // A reopened editor took no request.
         ask(&mut cx, &book, 4);
-        update(&mut cx, &book, |book, _| book.dialog = None);
+        update(&mut cx, &book, |book, cx| {
+            book.dialog = None;
+            cx.notify();
+        });
         opened(&mut cx);
         land(&mut cx, 4, "newer <- 2", "closed <- 4");
         assert_eq!(code(&mut cx, &book), "newer <- 2");

@@ -378,7 +378,10 @@ fn current_after_a_turn(seed: u64) -> bool {
         Some(2),
         "seed {seed}: the slide just picked is current"
     );
-    update(&mut cx, &deck, |deck, _| deck.dialog = None);
+    update(&mut cx, &deck, |deck, cx| {
+        deck.dialog = None;
+        cx.notify();
+    });
     (asked.range, asked.kind) = (Range::Current, Kind::Pictures);
     let folder = dir.path().join("out");
     std::fs::create_dir_all(&folder).expect("a folder");

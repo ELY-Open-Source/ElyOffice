@@ -134,7 +134,12 @@ fn a_write_behind_an_undo_stays_unsaved_and_counts() {
     let asked = cx.update(|app| docs.read(app).core.dialog.is_some());
     assert!(asked, "the close asks while the write is out");
     // The user keeps the tab.
-    cx.update(|app| docs.update(app, |docs, _| docs.core.dialog = None));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.core.dialog = None;
+            cx.notify();
+        })
+    });
     drop(release);
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
     while cx.update(|app| !view.read(app).settled() || written.lock().expect("the slot").is_none())

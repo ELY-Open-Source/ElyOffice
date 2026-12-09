@@ -257,6 +257,7 @@ fn a_quit_from_either_window_asks_first() {
             docs.update(app, |docs, cx| {
                 docs.close_cancelled(cx);
                 docs.core.dialog = None;
+                cx.notify();
             })
         });
     }

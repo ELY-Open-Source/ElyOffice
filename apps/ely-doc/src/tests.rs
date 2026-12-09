@@ -361,7 +361,12 @@ fn a_macro_file_opens_in_risk_mode_and_saves_only_as_a_copy() {
     settle(&cx, |app| {
         matches!(docs.read(app).core.dialog, Some(Dialog::Risk { .. }))
     });
-    cx.update(|app| docs.update(app, |docs, _| docs.core.dialog = None));
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.core.dialog = None;
+            cx.notify();
+        })
+    });
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.write_as(id, macro_doc.with_extension("docx"), None, window, cx)
     });

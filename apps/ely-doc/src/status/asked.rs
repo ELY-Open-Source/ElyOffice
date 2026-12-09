@@ -163,6 +163,7 @@ fn a_dialog_leaves_with_its_tab_and_a_late_confirm_writes_nothing() {
             "B's dialog stays"
         );
         docs.dialog = None;
+        cx.notify();
     });
     // A prompt closes before it submits, as the component does.
     let mine = edits(&cx, &docs, b);

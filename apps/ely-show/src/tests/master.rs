@@ -396,19 +396,8 @@ pub(super) fn rooted(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<ely
     })
 }
 
-pub(super) fn said(cx: &mut TestAppContext, root: &Entity<ely_ui::Root>, key: &str) -> usize {
-    cx.update(|app| {
-        let text = Deck::text(app, key, &[]);
-        root.read(app)
-            .toasts(app)
-            .iter()
-            .filter(|(said, _)| said.starts_with(text.as_ref()))
-            .count()
-    })
-}
-
 /// The toasts ever pushed that start with `key`'s words.
-fn pushed(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
+pub(super) fn pushed(app: &gpui::App, root: &Entity<ely_ui::Root>, key: &str) -> usize {
     let text = Deck::text(app, key, &[]);
     let pushed = root.read(app).pushed();
     pushed

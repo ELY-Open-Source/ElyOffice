@@ -3,7 +3,7 @@
 use ely_lok::show::{GuideKind, Objects};
 
 use super::link::{no_toasts, root_for};
-use super::master::{rooted, said};
+use super::master::{pushed, rooted};
 use super::objects::blank;
 use super::slides::{in_window, type_in};
 use super::*;
@@ -85,7 +85,7 @@ fn slide_commands_queued_behind_the_master_view_change_nothing_and_say_so() {
     settle(&cx, |app| counts(app, &deck) == (1, 1));
     quiet(&cx, &deck);
     assert_eq!(
-        said(&mut cx, &root, "show.slide.in_masters"),
+        cx.update(|app| pushed(app, &root, "show.slide.in_masters")),
         3,
         "each refusal says so"
     );
@@ -254,7 +254,11 @@ fn a_timer_asked_behind_the_master_view_opens_nothing_and_says_so() {
         cx.update(|app| deck.read(app).dialog.is_none()),
         "no timer dialog"
     );
-    assert_eq!(said(&mut cx, &root, "show.score.master"), 1, "said once");
+    assert_eq!(
+        cx.update(|app| pushed(app, &root, "show.score.master")),
+        1,
+        "said once"
+    );
 }
 /// Whether the window said the deck changed meanwhile.
 fn changed(app: &gpui::App, root: &Entity<ely_ui::Root>) -> bool {

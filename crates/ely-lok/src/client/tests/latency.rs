@@ -69,6 +69,7 @@ fn keys_never_wait_behind_the_event_watch() {
     let shared = Arc::new(Mutex::new(worker));
     let released = Arc::new(AtomicBool::new(false));
     let (entered, entering) = mpsc::channel();
+    let (ended, ending) = mpsc::channel();
     let watch = {
         let (feed, doc, released) = (feed.clone(), doc.clone(), Arc::clone(&released));
         std::thread::spawn(move || {
@@ -88,6 +89,7 @@ fn keys_never_wait_behind_the_event_watch() {
                 }
                 std::thread::park();
             }
+            ended.send(()).expect("the test waits");
         })
     };
     entering.recv().expect("the watch is entered");
@@ -116,7 +118,11 @@ fn keys_never_wait_behind_the_event_watch() {
         "the watch ended before the test let it go"
     );
     release(&feed, &doc, &released);
-    watch.join().expect("the watch ends when let go");
+    // Only a hang guard: a lost wake never ends.
+    ending
+        .recv_timeout(HANG)
+        .expect("the watch ends when let go");
+    watch.join().expect("the watch thread");
 }
 
 /// A watch on document 1 of a bare feed.

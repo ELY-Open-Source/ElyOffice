@@ -561,11 +561,13 @@ fn an_edit_is_timed_by_the_first_whole_fresh_screen() {
     );
     cx.update(|app| {
         view.update(app, |view, _| {
+            // On the shown screen: the view followed the cursor.
+            let (x, y) = view.tile_point(point(px(100.0), px(100.0)));
             crate::client::tests::click(
                 &mut view.worker.lock().expect("the worker lock"),
                 &view.doc,
-                1500,
-                1500,
+                x,
+                y,
             );
             view.commit(None, "7");
         })

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -82,14 +83,38 @@ def cargo_ran(step: str, args: list[str], **env: str) -> bool:
         print(f"verify: cargo {args[0]} exited {exit_code(code)}", flush=True)
         return code == 0
     totals = {"passed": 0, "failed": 0, "ignored": 0}
-    with subprocess.Popen([cargo, *args], cwd=root, env=env, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") as tests:
-        for line in tests.stdout:
+    unrun = []
+    # Stderr too: cargo names a program it could not start.
+    with subprocess.Popen([cargo, *args], cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace") as tests:
+        for line in unstarted(tests.stdout, unrun):
             print(line, end="", flush=True)
             if line.startswith("test result:"):
                 for count, kind in re.findall(r"(\d+) (passed|failed|ignored)", line):
                     totals[kind] += int(count)
     print(f"verify: cargo test: {totals['passed']} passed, {totals['failed']} failed, {totals['ignored']} ignored; exited {exit_code(tests.returncode)}", flush=True)
+    for program, cause in unrun:
+        print(f"verify: cargo {program}: {cause}", flush=True)
     return tests.returncode == 0
+
+
+def unstarted(lines: Iterable[str], failures: list) -> Iterator[str]:
+    """Passes `lines` on; notes unstarted programs and cargo's cause."""
+    wait = None
+    for line in lines:
+        yield line
+        text = line.strip()
+        if line.startswith("  could not execute process"):
+            failures.append([text, "cargo gave no cause"])
+            wait = "caused"
+        elif wait and not text:
+            continue
+        elif wait == "caused" and text == "Caused by:":
+            wait = "cause"
+        elif wait == "cause" and line.startswith("  "):
+            failures[-1][1] = text
+            wait = None
+        else:
+            wait = None
 
 
 def exit_code(code: int) -> str:
