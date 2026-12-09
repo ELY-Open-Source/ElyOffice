@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-09T01:17:00Z
+上次扫描：2026-12-09T05:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -2530,7 +2530,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 PASS。第 2 轮的代码上全量 verify（`.work/r2816-verify4.log`（本机，未入库），PATH 无 bash、sh）：退出码 0，3241 过 0 败 10 忽略
 - [ ] R28.17 `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify；写清三端的图形会话与应用依赖（Linux 无头显示、Windows 与 macOS 的托管机器能否起窗口，起不了的那一步在该端如何处置须回报由 lead 记）
   - 完成标准：对合入后的 main 头 SHA，`gh run list --commit <SHA> --workflow pr --json databaseId,conclusion` 为 success，`gh run view <ID> --json jobs` 有三个系统的 verify 任务且各自 success
-  - 依赖：R28.16。文件：`.github/workflows/pr.yml`
+  - 依赖：R28.16、R28.58、R28.59（托管 macOS、Windows 上 verify 的两处测试败）。文件：`.github/workflows/pr.yml`
+  - 做法：pr.yml 加 `verify` 任务，三系统矩阵；无 LOK 内核（verify 自行跳过内核组），建静态 OpenSSL（Windows 用托管机的 vcpkg，其余 `build-openssl.sh`）与 MuPDF 后跑 `scripts/verify.py`；Linux 在 Xvfb 下、以 lavapipe 画 ElyPDF 的窗。试跑不进 main：以标签 `probe-r2817-N` 推一个只含该任务的提交，pr.yml 照标签触发，用完删标签
+  - 试跑 1：probe-r2817-1（15172048），run 48221348365
+  - Windows（试跑 1）：`build-mupdf.sh` 以 tar 复制 MuPDF 树时败：托管机的 Git 把 zxing-cpp 的符号链接检出为真链接，MSYS 的 tar 建不出（目标未在）。本机 Git 的系统配置 `core.symlinks=false`，链接检出为文本文件，tar 照常复制。试跑 2 在 Windows 上先设 `core.symlinks false`：probe-r2817-2（74adc9c1），run 48223567755（为试跑 3 取消）
+  - Linux（试跑 1，Xvfb 加 lavapipe）：ElyPDF 起窗、画出首页后退出（6120 ms），run 一步过；verify 败于 test 与 site：OCR 的 7 个测试缺 `engines/tessdata`（ely-pdf-worker 的 ocr 4 个报 no OCR data；ely-pdf 的 structure 3 个随之败：`ocr_runs - 1` 下溢、`reading`），site 的更新日志测试读不到发布标签（检出只取一个提交）。试跑 3 在 verify 前跑 `scripts/fetch-tessdata.sh` 与 `git fetch --tags --depth 1 origin`（同 checks 任务的 site 一步）：probe-r2817-3（19b30f76），run 48224963797
+  - Windows（试跑 3）：设 `core.symlinks false` 后 MuPDF 建成；败于 `fetch-tessdata.sh`：`shasum: command not found`（托管机以非登录 bash 跑，Git Bash 的 shasum 在 `/usr/bin/core_perl`，只登录壳才在 PATH）。试跑 4 在 Windows 上把它加进 PATH：probe-r2817-4（5a5b74b4），run 48226718531
+  - Linux（试跑 3）：verify 全过：cargo test 1862 过 0 败 6 忽略（无内核，跳过内核组），ElyPDF 在 Xvfb 下起窗画出首页后退出（7431 ms），every check passed
+  - macOS（试跑 3）：ElyPDF 起窗画出首页后退出（3573 ms）；test 败 1：ely-ui 的 `a_busy_loop_is_busy_and_an_on_time_wait_is_nothing`，其后半段睡 20 ms 后要 `Beat::end(20 ms)` 为 None，托管机负载下醒迟 140 ms，探测器如实报 `Held`（超 100 ms 即报）。测试的前提（睡眠准时醒）在负载下不成立，探测器无误。改：后半段不睡，起即收（所等不超所要即无），立为 R28.58
+  - 试跑 4（run 48226718531）：Linux 过；macOS 仍只败 R28.58 那一个；Windows 过 MuPDF、OCR 数据与标签，clippy、build 过，ElyPDF 起窗画出首页后退出（1703 ms），site、perf 与各规则过，test 败 1：`ely-platform tests/media.rs:64`（odd sound 报 Ready），立为 R28.59。三端的图形会话：Linux 用 Xvfb 加 lavapipe，Windows、macOS 的托管机本身能起窗
 - [x] R28.19 R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 换 R27.90（R27.90 有同编号前缀的审查文件）
   - 完成标准：清单里每个编号在 `git ls-files tasks/reviews` 中都没有以它为前缀的文件，且已勾而无此类文件的 R27 条目都在清单里
   - 依赖：无。文件：`docs/acceptance.md`
@@ -2762,6 +2770,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：组件库该提交的 CI 为 success。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 2026-12-08T23:0xZ：组件库 main 头 9b8b48eb 的 CI 为 failure（只 pixels (macos-latest) 被取消，其余 13 项 success）；不算绿，等组件库重跑或新头
   - 扫描 2026-12-09T01:17Z：组件库 main 头 df214dd4（CI 排队）；c383ce9c 的 CI 绿，5c8e02f9 败；仍等 main 头绿再换
+  - 扫描 2026-12-09T05:17Z：组件库 main 头 0835bf31（CI 运行中）；其前 34668edd、0cbcd0c0 败；仍等 main 头绿再换。组件库仍钉 ely-gpui-pre 95b1ddd3
 - [x] R28.50 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口、已有高亮能否改色）并给方案；lead 的取向（不问用户，取推荐项）：工具栏高亮按钮旁用 `forms::ColorPalette` 给一组固定色，所选色记为该应用的设置并用于新建的高亮；已有高亮经右键菜单改色；文案由 writer 按 key 写八种语言
   - 完成标准：新测试断言所选颜色写进新建高亮的注释、重开后读回、已有高亮改色后保存再读回；verify 退出码 0；#212 留言并关闭
   - 依赖：无。文件：`apps/ely-pdf`、`crates/ely-pdf-engine`、`crates/ely-pdf-worker`
@@ -2830,9 +2839,24 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机 `scripts/deny.sh`：advisories ok, bans ok, licenses ok, sources ok；verify 与 R28.16 合跑退出码 0
   - 第 1 轮 PASS
   - main de0c3a2d 的 pr.yml 为 success（run 48211090458）
-- [ ] R28.55 `pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify：`compatibility.py --check`、`test-map.py` 后 `docs/test-map.md` 无差、`panics.py`（R28.24、R28.25 的登记，R28.16 第 1 轮由 reviewer 指出未落条）
+- [!] R28.55 `pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify：`compatibility.py --check`、`test-map.py` 后 `docs/test-map.md` 无差、`panics.py`（R28.24、R28.25 的登记，R28.16 第 1 轮由 reviewer 指出未落条）
   - 完成标准：verify 跑这三项；改坏 `docs/compatibility.md` 的补丁数、或 `docs/test-map.md` 少一行、或 `scripts/panics.tsv` 少一条，verify 均非 0
   - 依赖：R28.16。文件：`scripts/verify.py`
+  - 做法：verify 在 verify-env 后跑 `compatibility.py --check`、`panics.py`，再跑 `test-map.py` 并以 `git diff --exit-code` 比 `docs/test-map.md` 与索引；pr.yml 原有的三步不动（PR 不跑 verify）
+  - 三项改坏（本机，各自只调 verify 的那一步）：`docs/compatibility.md` 的 228 改 227 → FAIL；临时索引里的 `docs/test-map.md` 删第 9 行 → FAIL；`scripts/panics.tsv` 删第 2 行 → FAIL（new: actions.rs 的 expect，1 sites differ）；未改时三项皆过
+  - 全量 verify（`.work/r2855/verify.log`（本机，未入库））：退出码 0，3241 过 0 败 10 忽略；compatibility、panics（expect 271 记、264 在 windows）、test-map（180 个编号）三步皆过；26 分钟
+  - 第 1 轮 FAIL：阻断 1（test-map 一步先重写 `docs/test-map.md` 再与索引比：工作区少一行而索引对时被写回、报过）；待修 1（panics 一步的 clippy 没取 verify 的 cargo 环境：并发不受 19 之限，huacnlee/cargo 的共享单元与自动清理未关）
+  - 修：`mapped()` 先存原文件，跑 test-map.py 后逐字节比，再还原，不同即败并说明；panics 一步经 `panics_listed()` 以 `cargo_env({})` 起；panics.py 以 `shutil.which` 找 cargo（Windows 上 `subprocess` 不找 `.cmd`，替身 cargo 找不到），缺即报 no cargo on PATH。verify-env.py 加一例：替身 cargo 下 panics 的 clippy 须收到 `CARGO_BUILD_GC_MAX_SIZE=none`、`CARGO_SHARE_WORKSPACE_UNITS=0`、无 `CARGO_BUILD_GC_ENABLED`、`CARGO_BUILD_JOBS` 为 19 与核数中较小的；去掉 `cargo_env({})` 即该例 FAIL
+  - 第 2 轮前复测：工作区删第 9 行（索引不动）→ test-map FAIL，文件原样未被写回；未改时过；`verify.py --rules` 过；verify-env.py PASS
+  - 第 2 轮的全量 verify（`.work/r2855/verify2.log`（本机，未入库））：退出码 1，只败 records（本条第一次的 verify 记录行把本机日志写成“（本机，`…`，未入库）”，records.py 不认）；其余皆过：3241 过 0 败 10 忽略，compatibility、panics、test-map 三步过；改该行为标准写法后 records.py PASS，代码未动。verify-env 一步的输出里夹着替身 cargo 下 panics.py 的计数（0 on windows）与 git 找不到的报错，属该例
+  - 第 2 轮 FAIL：阻断 2（`mapped()` 只比生成结果与跑前的工作文件，丢了索引核对：索引少一行、工作文件对时过；仍先覆盖工作文件，中断即丢未暂存的改动，正常跑完也可能以旧快照盖掉其间的编辑）；panics 的 cargo 环境一项过
+  - 顾问 (b)：根因是 test-map.py 只有写入库文件一种输出，verify 只能借写工作文件来比；pr.yml 那一句在干净检出上合核两件事（生成结果对、提交的内容对），在开发树上要拆开。取 A：test-map.py 加 `--check`（同 compatibility.py），按字节比、不写，文件不在即败；verify 另核被跟踪（`git ls-files --error-unmatch`）且无未暂存的改动，两条失败信息分开；测试用临时文件与临时仓库，不碰真实文件与索引。采纳
+  - 修：test-map.py 的 `same()` 与 `--check`（其余参数报 usage）；verify 去掉 `mapped()`，跑 `test-map.py --check`、新脚本 `tests/scripts/test-map-check.py`，再以 `staged(root)` 核索引；README 两处
+  - 第 3 轮前复测（各只调 verify 的那一步）：compatibility 228 改 227 → FAIL；工作文件删第 9 行 → `--check` FAIL，文件的 sha1 跑前跑后相同；以 `.git/index` 的副本（`GIT_INDEX_FILE`）放入少一行的 blob、工作文件对 → staged FAIL（has unstaged changes），工作文件 sha1 不变；panics.tsv 删第 2 行 → FAIL；未改时四步皆过。test-map-check.py PASS（第 2 轮的代码无 `staged`，该脚本即败）；`verify.py --rules` 过
+  - 第 3 轮的全量 verify（`.work/r2855/verify3.log`（本机，未入库））：退出码 0，3241 过 0 败 10 忽略；test-map（180 个编号，as written）、test-map-check PASS、test-map staged、panics、compatibility 皆过；every check passed；26 分钟
+  - 第 3 轮 FAIL（阻断 1）：test-map-check.py 的临时仓库沿用调用方的 `GIT_INDEX_FILE`，其 `git rm --cached` 删了外层索引的条目，脚本仍报 PASS；verify 随后对同一索引做 staged 即误报。三轮用尽，标 [!]
+  - 已改未审：test-map-check.py 开头删去环境里全部 `GIT_` 变量；以外层索引复现，脚本 PASS，外层索引 sha1 跑前跑后相同、条目仍在；comments.py 过
+  - 未解决：上一行的修改未经复审；verify 其余各步第 3 轮审过（`--check` 只读比较，staged 拒错误索引，panics 用 verify 的 cargo 环境）
 - [x] R28.56 verify 从带 `SSH_ASKPASS` 或 `GIT_ASKPASS` 的环境起（如 Git Bash 登录壳设 `SSH_ASKPASS=/ucrt64/bin/git-askpass.exe`）时，ElyTree 的 `a_refused_credential_says_so` 让 git 去问 askpass 而不报 “terminal prompts disabled”，测试败（the state never settled），留下的 git 与 askpass 进程让 verify 挂住约 17 分钟（7884，R28.47）。产品不改（decisions 2026-11-15：用户桌面上的 askpass 照常弹出，测试脚本先去掉这两个变量）；verify.py 的测试步骤未去掉
   - 完成标准：verify.py 跑测试的环境不带 `SSH_ASKPASS`、`GIT_ASKPASS`；带这两个变量起 verify，该测试过；verify 退出码 0
   - 依赖：R28.16。文件：`scripts/verify.py`
@@ -2849,6 +2873,23 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Omarchy（main 165fcd88 加本条改动）：`cargo test -p ely-show` 两份并跑、连跑 5 轮，10 次皆 233 过 0 败
   - 本机全量 verify（`.work/r2857/verify.log`（本机，未入库））：退出码 0，3241 过 0 败 10 忽略
   - 第 1 轮 PASS
+- [ ] R28.58 `ely-ui stalls::tests::a_busy_loop_is_busy_and_an_on_time_wait_is_nothing` 在 GitHub 托管的 macOS（macos-15）上两次败（R28.17 试跑 3、4，tests.rs:35）：后半段睡 20 ms 后要 `Beat::end(20 ms)` 为 None，负载下醒迟 140 ms，探测器如实报 `Held`（超 100 ms 即报）。测试的前提（睡眠准时醒）在负载下不成立，探测器无误
+  - 完成标准：后半段不靠睡眠准时（起即收，所等不超所要即无）；该测试在本机与托管 macOS 上过；探测器不改
+  - 依赖：无。文件：`crates/ely-ui/src/stalls/tests.rs`
+- [ ] R28.59 `ely-platform` 的 `tests/media.rs` 在 GitHub 托管的 Windows（windows-2025）上败（R28.17 试跑 4，media.rs:64）：声轨编码改成 `elyx` 的片子报 `Ready { seconds: 1.0, video: Some((160, 90)) }`，不报失败（只放画面，违背“无人能解的轨即失败，不半放”）；本机 Windows 11 过。假设（未证）：托管机无音频输出设备，Media Engine 不去解声轨，故无错误。先查证再定：托管机有无音频端点、Media Engine 此时的就绪状态与错误；产品在无音频设备的机器上该如何（照常只放画面，或报声轨不能解）由查证结果定，记进本条
+  - 完成标准：根因查明并记下；按所定行为修产品或测试；该测试在本机与托管 Windows 上过
+  - 查证（probe-r2859-1，run 48231707137，windows-2025）：`Win32_SoundDevice` 无一项，`Get-PnpDevice -Class AudioEndpoint` 报无此类设备；Audiosrv、AudioEndpointBuilder 两个服务在跑。本机有多个音频端点（SPDIF、麦克风、显示器的 HDMI 音频）。假设成立：无音频输出时 Media Engine 不解声轨，编码坏的声轨不报错，画面照放
+  - 假设（PRD SHOW-10 只要求“不支持的编码有提示”，未说无音频设备时如何；取推荐项）：产品不改，无音频输出时声音本就放不出，画面照放；测试只在机器有音频输出时要求坏声轨报失败，无输出时打印跳过及原因，坏视频轨一例照旧要求失败
+  - 依赖：无。文件：`crates/ely-platform/src/media/mf.rs`、`crates/ely-platform/tests/media.rs`
+- [ ] R28.60 ely-gpui-pre 0.3.16 分支头 ff4ee938（2026-12-09，两笔 Windows 窗口修复：透明窗隐藏标题栏时无边框、透明窗边缘按下先缩放与全屏恢复）领先 `[patch.crates-io]` 五个 rev 95b1ddd3；crates.io 的 gpui-pre 仍是 0.3.16。三个项目共用同一 rev：组件库先跟到 ff4ee938 并 CI 绿，再随 R28.49 一起换本项目的 rev
+  - 完成标准：`Cargo.toml` 五个 rev 为 0.3.16 分支头；与组件库所钉相同；三机 verify 退出码 0
+  - 依赖：组件库换 gpui rev 且 CI 绿。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`（若写了 rev）
+- [ ] R28.61 议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
+  - 完成标准：复现它的测试改前败、改后过；三机 verify 退出码 0；议题留言并关闭
+  - 依赖：无。文件：`patches/libreoffice`（0124 或新补丁）、`apps/ely-doc`
+- [ ] R28.62 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改动”而不筛选；松开的鼠标抬起在 `ask_column` 取快照后才到 worker，使修订号加一，`run_read` 拒绝。先写测试复现（菜单打开后补一次鼠标抬起），定根因后修：打开菜单的那次点击的抬起不应使菜单失效
+  - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
+  - 依赖：无。文件：`apps/ely-table/src/data.rs`、`apps/ely-table/src/cells.rs`、`crates/ely-lok`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

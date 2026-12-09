@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 # Only these reach the log.
-LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS", "SSH_ASKPASS", "GIT_ASKPASS")
+LOGGED = ("PKG_CONFIG_PATH", "ELY_GIT", "RUST_TEST_THREADS", "ELY_REQUIRE_ENGINES", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS", "SSH_ASKPASS", "GIT_ASKPASS", "CARGO_BUILD_JOBS")
 # Each case sets these itself.
-OWN = ("ELY_GIT", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "ELY_LOK_DIR", "ELY_REQUIRE_ENGINES", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS")
+OWN = ("ELY_GIT", "ELY_PDF_WORKER", "ELY_LOK_WORKER", "ELY_LOK_DIR", "ELY_REQUIRE_ENGINES", "CARGO_BUILD_GC_MAX_SIZE", "CARGO_BUILD_GC_ENABLED", "CARGO_SHARE_WORKSPACE_UNITS", "CARGO_BUILD_JOBS")
 CARGO = r'''
 import json, os, sys
 args = sys.argv[1:]
@@ -42,8 +42,8 @@ def stand_in(bin_dir: Path) -> None:
         launcher.chmod(0o755)
 
 
-def run(bin_dir: Path, log: Path, **env: str) -> tuple[bool, list[dict], str]:
-    """verify's test step under `env`, with the stand-in cargo."""
+def run(bin_dir: Path, log: Path, step: str = "tested", **env: str) -> tuple[bool, list[dict], str]:
+    """verify's `step` under `env`, with the stand-in cargo."""
     spec = importlib.util.spec_from_file_location("verify", ROOT / "scripts/verify.py")
     verify = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(verify)
@@ -55,7 +55,7 @@ def run(bin_dir: Path, log: Path, **env: str) -> tuple[bool, list[dict], str]:
     out = io.StringIO()
     try:
         with contextlib.redirect_stdout(out):
-            passed = verify.tested()
+            passed = getattr(verify, step)()
     finally:
         os.environ.clear()
         os.environ.update(saved)
@@ -116,6 +116,11 @@ def main() -> int:
         asked = [call["env"][key] for call in calls for key in ("SSH_ASKPASS", "GIT_ASKPASS") if call["env"][key] is not None]
         if not passed or asked:
             faults.append(f"a caller's SSH_ASKPASS and GIT_ASKPASS reached cargo: {asked}: {said}")
+        _, calls, said = run(bin_dir, log, "panics_listed")
+        clippy = [call["env"] for call in calls if call["args"][0] == "clippy"]
+        want = {**apart, "CARGO_BUILD_JOBS": str(min(19, os.cpu_count() or 1))}
+        if len(clippy) != 1 or any(clippy[0].get(key) != value for key, value in want.items()):
+            faults.append(f"panics.py's clippy got {clippy}, not verify's cargo settings {want}: {said}")
         passed, calls, said = run(bin_dir, log, FAKE_FAIL="ely-pdf-worker")
         if passed or any(call["args"][0] == "test" for call in calls):
             faults.append(f"a PDF worker that did not build still passed or tested: {said}")
@@ -124,7 +129,7 @@ def main() -> int:
     for fault in faults:
         print(f"FAIL: {fault}")
     if not faults:
-        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; the run step passes under ELY_LOG=warn")
+        print("PASS: the test step says cargo's exit code, keeps the caller's values, forces ELY_REQUIRE_ENGINES=1, drops SSH_ASKPASS and GIT_ASKPASS, keeps cargo's size cap off unless the caller sets one, its cleanup on and units per worktree, fails without a PDF worker; panics.py's clippy gets the same cargo settings; the run step passes under ELY_LOG=warn")
     return 1 if faults else 0
 
 

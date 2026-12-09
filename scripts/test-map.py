@@ -98,7 +98,19 @@ def missing():
     return gone
 
 
+def same(path, data):
+    """`path` holds exactly `data`; a missing file does not."""
+    try:
+        with open(path, "rb") as page:
+            return page.read() == data
+    except FileNotFoundError:
+        return False
+
+
 def main():
+    check = sys.argv[1:] == ["--check"]
+    if sys.argv[1:] not in ([], ["--check"]):
+        sys.exit("usage: test-map.py [--check]")
     present = known()
     # A whole name, digits included, reaches its row.
     if "a11y_follows_the_focused_paragraph" not in present:
@@ -137,8 +149,15 @@ unsafe extern "C" { fn d(); }
     table = next(row for row in rows if row.startswith("| TABLE-01 |"))
     if "`a11y_follows_the_focused_paragraph`" not in table:
         sys.exit(f"FAIL: C09.1's recorded test is missing from TABLE-01: {table}")
-    with open(os.path.join(ROOT, "docs", "test-map.md"), "w", encoding="utf-8", newline="\n") as out:
-        out.write("\n".join(rows) + "\n")
+    data = ("\n".join(rows) + "\n").encode("utf-8")
+    page = os.path.join(ROOT, "docs", "test-map.md")
+    if check:
+        if not same(page, data):
+            sys.exit("FAIL: docs/test-map.md is not what scripts/test-map.py writes; run it")
+        print(f"docs/test-map.md: {len(rows) - 6} ids, as written")
+        return
+    with open(page, "wb") as out:
+        out.write(data)
     print(f"docs/test-map.md: {len(rows) - 6} ids")
 
 

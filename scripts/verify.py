@@ -36,12 +36,12 @@ def ruled(tree: Path) -> list[str]:
     return scripted(steps(tree))
 
 
-def scripted(checks: list[tuple[str, list[str]]]) -> list[str]:
+def scripted(checks: list[tuple[str, list[str]]], env: dict[str, str] | None = None) -> list[str]:
     """Runs each script; the names of those that failed."""
     failed = []
     for name, (script, *args) in checks:
         print(f"verify: {name}", flush=True)
-        if subprocess.run([sys.executable, str(root / script), *args], cwd=root).returncode != 0:
+        if subprocess.run([sys.executable, str(root / script), *args], cwd=root, env=env).returncode != 0:
             failed.append(name)
     return failed
 
@@ -258,6 +258,23 @@ def site_tested() -> bool:
     return subprocess.run([pnpm, "test"], cwd=root / "site").returncode == 0
 
 
+def staged(tree: Path) -> bool:
+    """docs/test-map.md is tracked, with no unstaged change."""
+    page = "docs/test-map.md"
+    if subprocess.run(["git", "ls-files", "--error-unmatch", "--", page], cwd=tree, capture_output=True).returncode != 0:
+        print(f"verify: {page} is not tracked; add it")
+        return False
+    code = subprocess.run(["git", "diff", "--quiet", "--", page], cwd=tree).returncode
+    if code != 0:
+        print(f"verify: {page} has unstaged changes; stage them" if code == 1 else f"verify: git diff exited {code}")
+    return code == 0
+
+
+def panics_listed() -> list[str]:
+    """scripts/panics.py, its clippy under verify's cargo settings."""
+    return scripted([("panics", ["scripts/panics.py"])], cargo_env({}))
+
+
 def perf_tested() -> bool:
     """tests/perf's unit tests, as pr.yml runs them."""
     command = [sys.executable, "-m", "unittest", "discover", "-p", "test_*.py"]
@@ -281,7 +298,17 @@ def main() -> None:
         if not step():
             failed.append(name)
     failed += ruled(root)
-    failed += scripted([("records", ["tests/scripts/records.py"]), ("verify-env", ["tests/scripts/verify-env.py"])])
+    failed += scripted([
+        ("records", ["tests/scripts/records.py"]),
+        ("verify-env", ["tests/scripts/verify-env.py"]),
+        ("compatibility", ["scripts/compatibility.py", "--check"]),
+        ("test-map", ["scripts/test-map.py", "--check"]),
+        ("test-map-check", ["tests/scripts/test-map-check.py"]),
+    ])
+    print("verify: test-map staged", flush=True)
+    if not staged(root):
+        failed.append("test-map staged")
+    failed += panics_listed()
     if failed:
         print(f"verify: FAIL: {', '.join(failed)}")
         sys.exit(1)

@@ -6,6 +6,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -55,8 +56,11 @@ def lint():
     (conf / "clippy.toml").write_text(BANNED, encoding="utf-8")
     flags = [arg for lint in LINTS + INSIDE for arg in ("--force-warn", f"clippy::{lint}")]
     skipped = [arg for name in SKIPPED for arg in ("--exclude", name)]
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        sys.exit("panics: no cargo on PATH")
     run = subprocess.run(
-        ["cargo", "clippy", "--workspace", *skipped, "--lib", "--bins", "--message-format=json", "--quiet",
+        [cargo, "clippy", "--workspace", *skipped, "--lib", "--bins", "--message-format=json", "--quiet",
          "--", *flags],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
         # huacnlee/cargo otherwise mixes shared and local gpui builds.
