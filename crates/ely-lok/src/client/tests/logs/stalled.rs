@@ -55,7 +55,7 @@ fn released(worker: &mut Worker, waiter: &Waiter, doc: &Doc, full: usize) -> usi
     late
 }
 
-/// The one line at `held` pages: age, size count, LOK's first-run timer.
+/// The line at `held` pages: age, sized pages, first-run timer.
 fn the_line(said: &[String], held: usize) -> (u64, u64, bool) {
     let [line] = said else {
         panic!("not one line: {said:?}");
@@ -69,7 +69,10 @@ fn the_line(said: &[String], held: usize) -> (u64, u64, bool) {
     let (sized, rest) = rest.split_once(", ").expect(line);
     let (before, rest) = rest.split_once(", lok start ").expect(line);
     let (lok_start, rest) = rest.split_once(", ").expect(line);
-    assert_eq!(before, "progress false, action false, scheduled true", "{line}");
+    assert_eq!(
+        before, "progress false, action false, scheduled true",
+        "{line}"
+    );
     let rest = rest
         .strip_prefix("blocked false, view idle true, idle runs ")
         .expect(line);

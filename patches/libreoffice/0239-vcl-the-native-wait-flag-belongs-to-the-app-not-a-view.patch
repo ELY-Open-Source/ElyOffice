@@ -24,7 +24,7 @@ diff --git a/include/vcl/scheduler.hxx b/include/vcl/scheduler.hxx
  
 +    /// The system timer's period, InfiniteTimeoutMs when stopped.
 +    static sal_uInt64 GetTimerPeriod();
-+    /// Scheduler callbacks run, and the active idle tasks they skipped in a native wait.
++    /// Scheduler callbacks run, and idle tasks skipped in native waits.
 +    static sal_uInt64 GetCallbackCount();
 +    static sal_uInt64 GetIdleWaitCount();
 +
