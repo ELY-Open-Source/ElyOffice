@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use ely_gpui_component::theme::ActiveTheme as _;
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    Pixels, Point, RenderImage, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
-    point, px,
+    AnyElement, Context, DispatchPhase, HitboxBehavior, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, PinchEvent, Pixels, Point, RenderImage,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px,
 };
 use image::{Frame, ImageBuffer, Rgba};
 
@@ -357,12 +357,30 @@ impl PdfView {
             wheeled.update(cx, |view, cx| view.wheel_zoom(event, cx))
         });
         let bars = crate::bars::bars(&cx.entity());
+        let pinched = cx.entity();
+        // Each pinch phase arrives, over the pages or not.
+        let pinch = canvas(
+            |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+            move |_, hitbox, window, _| {
+                window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        let over = hitbox.is_hovered(window);
+                        pinched.update(cx, |view, cx| view.pinch_zoom(event, over, cx));
+                    }
+                })
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full();
         let view = div()
             .relative()
             .size_full()
             .child(pages)
             .child(measure)
             .child(zoom)
+            .child(pinch)
             .child(crate::flip::edge_layer(cx.entity()))
             .children(bars)
             .children(self.annot_menu(cx))

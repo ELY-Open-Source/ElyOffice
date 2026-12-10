@@ -19,6 +19,9 @@ use crate::layout::{Mode, Zoom};
 use crate::pages::{TileKey, rect_on};
 use crate::select::Selection;
 
+/// Pinch magnification one zoom step takes.
+const PINCH_STEP: f32 = 0.2;
+
 /// A failure to show; the window toasts it.
 pub struct Failed(pub String);
 
@@ -85,6 +88,8 @@ pub struct PdfView {
     pub room: gpui::Bounds<gpui::Pixels>,
     /// Trackpad pixels toward the next zoom step.
     pub wheel: f32,
+    /// Pinch magnification toward the next zoom step.
+    pub pinch: f32,
     pub flip: crate::flip::Flip,
     pub focus: FocusHandle,
     /// Counts edits; replies from before one are dropped.
@@ -232,6 +237,7 @@ impl PdfView {
             whole: HashMap::new(),
             room: gpui::Bounds::default(),
             wheel: 0.0,
+            pinch: 0.0,
             flip: Default::default(),
             focus: cx.focus_handle().tab_stop(true),
             version: 0,
@@ -506,6 +512,29 @@ impl PdfView {
                 |view, now| view.zoom = Zoom::Scale(crate::keys::stepped(now, steps > 0)),
                 cx,
             );
+        }
+    }
+
+    /// A pinch over the pages steps the zoom.
+    pub fn pinch_zoom(&mut self, event: &gpui::PinchEvent, over: bool, cx: &mut Context<Self>) {
+        if event.phase != gpui::TouchPhase::Moved {
+            self.pinch = 0.0;
+            return;
+        }
+        if !over {
+            return;
+        }
+        self.pinch += event.delta;
+        let steps = (self.pinch / PINCH_STEP).trunc();
+        self.pinch -= steps * PINCH_STEP;
+        for _ in 0..steps.abs() as u32 {
+            let now = self.laid_out().scale;
+            let next = crate::keys::stepped(now, steps > 0.0);
+            // A fitted scale past the last step stays put.
+            if (next - now) * steps.signum() <= 0.001 {
+                break;
+            }
+            self.change(|view, _| view.zoom = Zoom::Scale(next), cx);
         }
     }
 

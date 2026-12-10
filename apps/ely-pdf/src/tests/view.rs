@@ -2,7 +2,8 @@
 
 use ely_office::{Dialog, Dialogs as _, Opening as _, Tabs as _};
 use gpui::{
-    Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+    Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, VisualTestContext,
+    point, px,
 };
 
 use super::{file, frames, settle, shown, windowed};
@@ -257,6 +258,124 @@ fn ctrl_and_a_wheel_notch_step_the_zoom_once() {
     cx.simulate_event(wheel(secondary, -3.0));
     frames(cx);
     assert_eq!(read(cx).0, Zoom::Scale(crate::keys::stepped(1.0, false)));
+}
+
+#[test]
+fn a_trackpad_pinch_steps_the_zoom() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let pages: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["one"]), (612.0, 792.0, &["two"])];
+    let (viewer, cx) = windowed(
+        &mut cx,
+        dir.path(),
+        &[file(dir.path(), "two.pdf", pages)],
+        true,
+    );
+    let view = shown(cx, &viewer);
+    settle(cx, |app| view.read(app).room.size.width > px(100.0));
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            view.change(|view, _| view.zoom = Zoom::Scale(1.0), cx)
+        })
+    });
+    frames(cx);
+    let at = cx.update(|_, app| view.read(app).room.center());
+    let pinch = |delta, phase| gpui::PinchEvent {
+        position: at,
+        delta,
+        modifiers: Modifiers::default(),
+        phase,
+    };
+    let zoom = |cx: &mut VisualTestContext| cx.update(|_, app| view.read(app).zoom);
+    cx.simulate_event(pinch(0.0, TouchPhase::Started));
+    cx.simulate_event(pinch(0.15, TouchPhase::Moved));
+    frames(cx);
+    assert_eq!(zoom(cx), Zoom::Scale(1.0), "a small pinch waits");
+    cx.simulate_event(pinch(0.1, TouchPhase::Moved));
+    frames(cx);
+    let up = crate::keys::stepped(1.0, true);
+    assert_eq!(zoom(cx), Zoom::Scale(up), "a pinch out zooms in a step");
+    cx.simulate_event(pinch(0.0, TouchPhase::Ended));
+    cx.simulate_event(pinch(0.0, TouchPhase::Started));
+    cx.simulate_event(pinch(-0.45, TouchPhase::Moved));
+    frames(cx);
+    let down = crate::keys::stepped(crate::keys::stepped(up, false), false);
+    assert_eq!(zoom(cx), Zoom::Scale(down), "a pinch in steps per share");
+    cx.simulate_event(pinch(0.0, TouchPhase::Ended));
+    // A gesture leaves 0.15; the next starts off the pages.
+    cx.simulate_event(pinch(0.0, TouchPhase::Started));
+    cx.simulate_event(pinch(0.15, TouchPhase::Moved));
+    let off = cx.update(|_, app| {
+        let room = view.read(app).room;
+        point(room.center().x, room.origin.y - px(4.0))
+    });
+    assert!(off.y > px(0.0), "the window has room above the pages");
+    cx.simulate_event(gpui::PinchEvent {
+        position: off,
+        phase: TouchPhase::Started,
+        ..Default::default()
+    });
+    cx.simulate_event(gpui::PinchEvent {
+        position: off,
+        delta: 0.3,
+        ..Default::default()
+    });
+    cx.simulate_event(pinch(0.1, TouchPhase::Moved));
+    frames(cx);
+    assert_eq!(
+        zoom(cx),
+        Zoom::Scale(down),
+        "no rest carries between gestures"
+    );
+}
+
+#[test]
+fn a_pinch_past_the_last_step_keeps_a_fitted_zoom() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let pages: &[(f32, f32, &[&str])] = &[(40.0, 792.0, &["narrow"])];
+    let (viewer, cx) = windowed(
+        &mut cx,
+        dir.path(),
+        &[file(dir.path(), "narrow.pdf", pages)],
+        true,
+    );
+    let view = shown(cx, &viewer);
+    settle(cx, |app| view.read(app).room.size.width > px(100.0));
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            view.change(|view, _| view.zoom = Zoom::Width, cx)
+        })
+    });
+    frames(cx);
+    let (at, fitted) = cx.update(|_, app| {
+        (
+            view.read(app).room.center(),
+            view.read(app).laid_out().scale,
+        )
+    });
+    assert!(fitted > 4.0, "a narrow page fits wider than the last step");
+    let pinch = |delta, phase| gpui::PinchEvent {
+        position: at,
+        delta,
+        modifiers: Modifiers::default(),
+        phase,
+    };
+    cx.simulate_event(pinch(0.0, TouchPhase::Started));
+    cx.simulate_event(pinch(0.25, TouchPhase::Moved));
+    frames(cx);
+    assert_eq!(
+        cx.update(|_, app| view.read(app).zoom),
+        Zoom::Width,
+        "out stays"
+    );
+    cx.simulate_event(pinch(-0.25, TouchPhase::Moved));
+    frames(cx);
+    assert_eq!(
+        cx.update(|_, app| view.read(app).zoom),
+        Zoom::Scale(crate::keys::stepped(fitted, false)),
+        "in steps down"
+    );
 }
 
 #[test]

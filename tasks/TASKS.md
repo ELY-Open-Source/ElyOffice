@@ -3059,6 +3059,18 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：adopt 一律不看标识，会漏掉写出后、登记前从另一窗口经硬链接打开的同一文件（两个可编辑会话）。改：路径比较之后，标识相等的会话只在其登记路径现在仍是该文件时算持有（`live`；路径已不在或标识已变即为重用，不算；其余读错照报）；加单测 `a_saved_file_open_through_a_hard_link_focuses_that_session`（去掉 `live` 即败）。`ely-files` 128 过，`ely-mark outside` 43 过，`ely-office` 48 过，clippy 过。三机 verify 重跑（.work/r2873（本机，未入库））
   - 11:28Z 三机 verify（b1dcbb2f 加本条）皆退出码 0：本机 3249 过、Mac arm64 3251 过、Omarchy 3301 过，皆 0 败；Mac、Omarchy 的 `apply-lo-patches.sh --check` 过（231 个补丁）
   - 第 2 轮 PASS。勾选
+- [x] R28.74 #216（rsspdx，2026-12-10T09:58Z，enhancement）：macOS 上 ElyPDF 不响应触控板双指捏合缩放，Doc、Table 响应（PRD ElyPDF 缩放）
+  - 根因：ElyDoc、ElyTable 的 `LokView` 听 gpui 的 `PinchEvent`（`crates/ely-lok/src/view/zoom.rs` 的 `pinch_zoom`）；ElyPDF 只接 Cmd 加滚轮（`ely_ui::wheel::zoom_layer`），没有捏合的监听，捏合事件无人收
+  - 修：`apps/ely-pdf/src/pages.rs` 在页面视图上听捏合，`apps/ely-pdf/src/view.rs` 的 `pinch_zoom` 把放大率累计到 0.2 走一档（与键、菜单、滚轮同一组档位，`keys::stepped`；每次换档弃图块重画，故不做连续缩放），捏合开始时清零；加单测 `a_trackpad_pinch_steps_the_zoom`（去掉监听即败）
+  - 本机：`ely-pdf` 的 `tests::view` 19 过；clippy `-p ely-pdf --all-targets` 过；`check.sh`、`panics.py` 过
+  - Mac arm64（`~/ely-ci/ElyOffice`，b5d1cc62 加本条）：`ely-pdf` 的 `tests::view` 19 过
+  - 依赖：无；不挡发布。文件：`apps/ely-pdf/src/pages.rs`、`apps/ely-pdf/src/view.rs`、`apps/ely-pdf/src/tests/view.rs`
+  - 留言文案（writer）：Thanks for the report! ElyPDF now supports two-finger pinch-to-zoom on trackpads, stepping through the same zoom levels as Cmd+scroll and the zoom menu. This fix ships in 0.1.21—closing this issue, and feel free to reopen if anything doesn't work as expected.
+  - 第 1 轮 FAIL：① 适宽、适页的比例可超出档位（窄页适宽可大于 4），向外捏合取 `stepped` 的最大档 4 反而缩小，到边界也照样弃图块；② 只在页面上收事件、只在 Started 清零，上一手势的余量会被从页面外开始的下一手势用掉
+  - 改：① 每档先比当前比例，下一档不沿手势方向变就停，不调 `change`；② 捏合改由窗口级监听（`pages.rs` 的 `pinch` 层，与 `zoom_layer` 同法）收全部阶段，非 Moved 的阶段一律清零，只累计页面上的 Moved；加单测 `a_pinch_past_the_last_step_keeps_a_fitted_zoom`，`a_trackpad_pinch_steps_the_zoom` 补跨手势与页面外开始的情形；两处修法各去掉即对应单测败
+  - 本机：`tests::view` 20 过；clippy、rustfmt、`check.sh`、`comments.py` 过。Mac arm64：`tests::view` 20 过
+  - 第 2 轮 PASS。勾选
+  - 待办：留言 #216（writer 撰，带 `<!-- ely:R28.74:done -->`）、关闭 #216
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
