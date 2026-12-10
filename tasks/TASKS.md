@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-10T17:20:00Z
+上次扫描：2026-12-10T21:54:51Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3108,6 +3108,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL：`new_open` 取自磁盘原始字节，Git 比较的是 `convert_to_git` 之后的内容（working-tree-encoding、clean 过滤）；UTF-16LE 工作文件末尾 `0a 00` 被判为无换行，两侧误标。顾问 (b)：根因是新侧终止状态来自 Git 未比较的来源；取 B：Exact 下 Git 判为相同的行两侧终止必相同，忽略空白时一个标志画不对两侧，不标。改：删 `new_open`；`Found::Text` 带 `Space`，`compare` 多此参数（提交视图传 Exact）；`stretches` 在非 Exact 时共有行不标。取舍：忽略空白时，两侧都无换行的共有行不再有标记。单测：`an_unchanged_open_last_line_is_marked_in_every_view`（Exact 上下文末行在未暂存、暂存、提交三视图皆带标）；`ignoring_space_marks_no_shared_last_line`（`Space::All` 的折叠末行、上下文末行、UTF-16LE 转换的末行皆无标）；`exact` 恒为真时三例逐一败。`ely-tree` 147 过，clippy `-D warnings` 过
   - 第 2 轮修后三机 verify（da30ad7f 加本条）皆 "every check passed"、0 败：本机 3254 过、Omarchy 3307 过、Mac arm64 3256 过。本机前三跑未完：一跑在 ely-mail-engine 的 proxy 组中途退出 127（随工具后台会话被收）；两跑经 `cmd` 起时 ely-lok 组停在第 68 个 worker 不动（继承控制台输入）；以空文件作 stdin、无控制台起后跑完。ely-lok 组单独由 shell 跑 725 过
   - 第 3 轮 PASS（reviewer）。登记：组件库 main 于 20:52Z 后进到 504e21d4（只改 tasks/github.md）；8a62e189 是复审核过的 pin，下次扫描对上游时再比
+- [ ] R28.75 #217（tomjuggler，2026-12-10T20:55Z，enhancement）：ElyDoc 邮件合并生成时只出所选的记录（PRD §5 DOC-14）：输出行加“记录”选择：全部、当前记录（预览框的号）、范围（起、止两个数字框，限 1 至行数，起不大于止）；文件名照旧带原记录号（`{模板名} {n}`）；已存在检查与写入只对所选记录
+  - 假设（查无规定，取推荐项）：不加对话框，选择放在面板输出行，与预览共用记录号；默认“全部”，与现行为同；不支持“1-5,8”这样的多段
+  - 完成标准：所选为当前记录或范围时只写那几个文件，号与 CSV 行号一致；全部照旧；单测（范围 2–3 只写 2、3 两个文件；当前记录只写一个）；文案八语齐全（writer）；`docs/help.md` 与 PRD DOC-14 改写（writer）；`python3 scripts/verify.py` 过；修后留言（writer）并关 #217
+  - 依赖：无。文件：`apps/ely-doc/src/merge.rs`、`apps/ely-doc/src/merge/run.rs`、`apps/ely-doc/src/merge/tests.rs`、`crates/ely-ui/src/i18n/`、`docs/help.md`、`PRD.md`
+  - 扫描 2026-12-10T21:54Z：main 上 pr.yml 的 31168502（run 48602201465）与 004252cb（run 48412771011）都只是 `verify (macos-15)` 被取消（无步骤失败），照规定各重跑一次失败的任务；a732df26 的 pr 与 CodeQL 在跑
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
