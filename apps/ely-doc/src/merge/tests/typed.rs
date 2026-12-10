@@ -39,14 +39,14 @@ fn click(shown: &mut VisualTestContext, selector: &'static str) {
     shown.run_until_parked();
 }
 
-/// Types `keys` at the end of the box `selector`, staying in it.
+/// Types `keys` at the end of the box `selector`.
 fn type_in(shown: &mut VisualTestContext, selector: &'static str, keys: &str) {
     click(shown, selector);
     shown.simulate_keystrokes(&format!("end {keys}"));
     frames(shown);
 }
 
-/// A blank template with a Name field and three records in the panel.
+/// A template with a Name field and three records.
 struct Ready {
     cx: TestAppContext,
     docs: Entity<Docs>,
