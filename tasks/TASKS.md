@@ -2380,7 +2380,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-09T09:17Z：新议题 #215（维护者，ely-gpui-pre 五个 rev 换到 0.3.16 头 0a828137），并入 R28.60；#213 报告者未回，#214 已关；无新 PR。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，`[patch.crates-io]` 仍 95b1ddd3（R28.60 换，三机 verify 在跑）；组件库 c4498099 CI success（R28.49 换到它），main 头 2d6fb87b（只改 ely-terminal，CI 在跑），下次跟；main 的 ecb757de、6c39cea7 CodeQL success，`pr` 在跑
 
-扫描 2026-12-10T05:17Z：01:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 进到 cc77c2e4（对 pin 685bcba8 多 1 个提交，只改 `tasks/github.md`），其 CI 在跑，立 R28.72；main 头 9e6cd971 的 pr 与 CodeQL 皆 success
+扫描 2026-12-10T05:17Z：01:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 进到 cc77c2e4（对 pin 685bcba8 多 1 个提交，只改 `Ely-GPUI-Components/tasks/github.md`），其 CI 在跑，立 R28.72；main 头 9e6cd971 的 pr 与 CodeQL 皆 success
 
 扫描 2026-12-10T01:17Z：21:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 进到 1defed22（对 pin d5312025 多 2 个提交：bench 预算、CI 与脚本、`compat/kit/Cargo.toml`、记录，库代码无改动），其 CI 在跑，立 R28.71；main 头 f37979c3 的 pr 与 CodeQL 皆 success。本机连不上 elysia.heiyu.space（LazyCat 网络自应用重启后未通），发布机 7884 的内核重建（00:19Z 起）结果未知
 
@@ -3046,9 +3046,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：02:00Z 组件库 main 已进到 685bcba8（对 1defed22 只改 TASKS.md），其 CI（run 48452959014）在跑；记录误写 1defed22 为 main 头，已删。等 685bcba8 的 CI 绿后改钉到它
   - 03:10Z：685bcba8 的 CI（run 48452959014）全部任务成功，仍是 main 头。改钉 685bcba8：`Cargo.toml` rev、`Cargo.lock` 31 行组件库源、AGENTS.md 的 pin 改 685bcba；无 1defed2 残留；`cargo metadata --locked` 过，整个工作区 clippy -D warnings 无告警，`agents_md.py` 141 个名字皆公开（相邻检出 1defed22，685bcba8 对它只改 TASKS.md）。verify 沿用 21:45Z 三机那次
   - 第 2 轮 PASS（685bcba8 即 main 头，CI 14 项皆过；锁文件只换 31 行组件库源）。勾选
-- [x] R28.72 组件库 main cc77c2e4（2026-12-10）对 pin 685bcba8 多 1 个提交（只改 `tasks/github.md`，库 crate 无代码改动）：其 CI 绿后把 `ely-gpui-component` 的 rev 换到当时的 main 头，`Cargo.lock` 只动组件库源行，clippy 与 `agents_md.py` 过；无代码改动时沿用上次三机 verify
+- [x] R28.72 组件库 main cc77c2e4（2026-12-10）对 pin 685bcba8 多 1 个提交（只改 `Ely-GPUI-Components/tasks/github.md`，库 crate 无代码改动）：其 CI 绿后把 `ely-gpui-component` 的 rev 换到当时的 main 头，`Cargo.lock` 只动组件库源行，clippy 与 `agents_md.py` 过；无代码改动时沿用上次三机 verify
   - 06:13Z：cc77c2e4 的 CI（run 48476255538）全部任务成功，仍是 main 头。改钉：`Cargo.toml` rev、`Cargo.lock` 31 行组件库源、AGENTS.md 的 pin；`cargo metadata --locked` 过，工作区 clippy（`-D warnings`）退出码 0，`agents_md.py` 141 个名字皆公开
-  - 第 1 轮 PASS（cc77c2e4 即 main 头，CI 14 项皆过；锁文件只换 31 行组件库源；上游只改 `tasks/github.md`，沿用三机 verify）。勾选
+  - 第 1 轮 PASS（cc77c2e4 即 main 头，CI 14 项皆过；锁文件只换 31 行组件库源；上游只改 `Ely-GPUI-Components/tasks/github.md`，沿用三机 verify）。勾选
+  - CI：98549fbe 与 6e42b9e7 的 `pr` 败于 records（三处引组件库的 `Ely-GPUI-Components/tasks/github.md` 时漏了仓库名，按本仓库路径查无此文件）；改写后本机 `records.py` 过
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
