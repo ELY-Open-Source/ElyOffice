@@ -2959,6 +2959,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 PASS（reviewer）
   - 三机 verify（main 31168502 加本条）：本机 3251 过 0 败、Mac arm64 3253 过 0 败，皆退出码 0；Omarchy 3303 过 1 败（ely-doc `stand_ins::missing_word_fonts_draw_as_the_nearest_free_font`，FangSong 画在 DejaVu Math TeX Gyre 与 Noto Fangsong KSS Rotated）
   - 该败与 0240 无关：把 0240 移出补丁序列、源码去掉其改动后重建（Omarchy 内核 ee768e39，源码无 0240 的行）单跑同败；再放回重建（466ab1c0，232 个补丁核对过）单跑亦同败。另立 R28.92
+  - 已办：留言 7595549679（writer 撰，带 `<!-- ely:R28.61:done -->`），#213 已关闭（completed）
 - [!] R28.62 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改动”而不筛选；松开的鼠标抬起在 `ask_column` 取快照后才到 worker，使修订号加一，`run_read` 拒绝。先写测试复现（菜单打开后补一次鼠标抬起），定根因后修：打开菜单的那次点击的抬起不应使菜单失效
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-table/src/data.rs`、`apps/ely-table/src/cells.rs`、`crates/ely-lok`
