@@ -214,5 +214,5 @@ pub fn file(
     let was = touched.from.as_deref().unwrap_or(&touched.path);
     let old = (touched.status != 'A').then(|| format!("{base}:{was}"));
     let new = (touched.status != 'D').then(|| Some(format!("{id}:{}", touched.path)));
-    shown::compare(git, root, seen, &touched.path, old, new)
+    shown::compare(git, root, seen, &touched.path, old, new, Space::Exact)
 }

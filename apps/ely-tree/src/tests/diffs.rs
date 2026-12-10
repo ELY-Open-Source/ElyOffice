@@ -6,8 +6,9 @@ use ely_gpui_component::git::{ChangeSection, LineKind, Stretch};
 
 use super::{committed, git, sh};
 use crate::{
+    detail,
     diff::{self, Body, Space},
-    shown::{self, Found},
+    shown::{self, Found, View},
     status::{self, Entry},
     work::{self, Write},
 };
@@ -25,24 +26,35 @@ fn read(
     path: &str,
     section: ChangeSection,
 ) -> (diff::FileDiff, Vec<u8>, Option<String>) {
+    match found(root, path, section, Space::Exact) {
+        Found::Text {
+            diff, seen, old, ..
+        } => (diff, seen, old),
+        _ => panic!("a text diff"),
+    }
+}
+
+fn found(root: &Path, path: &str, section: ChangeSection, space: Space) -> Found {
     let born = status::read(&git(), root)
         .expect("reads")
         .head
         .oid
         .is_some();
-    match shown::read(
-        &git(),
-        root,
-        &entry(root, path),
-        section,
-        Space::Exact,
-        born,
-    )
-    .expect("reads")
-    {
-        Found::Text { diff, seen, old } => (diff, seen, old),
-        _ => panic!("a text diff"),
-    }
+    shown::read(&git(), root, &entry(root, path), section, space, born).expect("reads")
+}
+
+/// Every shown line, folds included, with its missing-newline mark.
+fn marks(found: Found) -> Vec<(String, bool)> {
+    let View::Text { stretches, .. } = shown::view(found).expect("views") else {
+        panic!("a text view")
+    };
+    stretches
+        .iter()
+        .flat_map(|stretch| match stretch {
+            Stretch::Hunk { lines, .. } | Stretch::Folded(lines) => lines.iter(),
+        })
+        .map(|line| (line.text.to_string(), line.no_newline))
+        .collect()
 }
 
 /// Applies the chosen `(hunk, line)`s as the app does.
@@ -121,7 +133,8 @@ fn one_hunk_stages_and_the_other_stays() {
     let changed: String = (1..=20).map(word).collect();
     std::fs::write(root.join("a.txt"), &changed).expect("writes");
     let (diff, _, old) = read(&root, "a.txt", ChangeSection::Unstaged);
-    let (stretches, hunks) = shown::stretches(&diff, old.as_deref()).expect("stretches");
+    let (stretches, hunks) =
+        shown::stretches(&diff, old.as_deref(), Space::Exact).expect("stretches");
     assert_eq!(hunks, [Some(0), None, Some(1)], "two hunks, a fold between");
     let Stretch::Folded(between) = &stretches[1] else {
         panic!("a fold")
@@ -366,12 +379,125 @@ fn an_empty_old_file_folds_nothing() {
     sh(&root, &["commit", "-qam", "empty"]);
     std::fs::write(root.join("a.txt"), "hello\n").expect("writes");
     let (diff, _, old) = read(&root, "a.txt", ChangeSection::Unstaged);
-    let (stretches, hunks) = shown::stretches(&diff, old.as_deref()).expect("stretches");
+    let (stretches, hunks) =
+        shown::stretches(&diff, old.as_deref(), Space::Exact).expect("stretches");
     assert_eq!(hunks, [Some(0)], "one hunk, no fold");
     let Stretch::Hunk { lines, .. } = &stretches[0] else {
         panic!("a hunk")
     };
     assert_eq!(lines.len(), 1);
+}
+
+#[test]
+fn a_last_line_without_a_newline_is_marked_in_hunks_and_folds() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let root = committed(dir.path());
+    let ten = numbered(1..=10);
+    std::fs::write(root.join("a.txt"), ten.trim_end()).expect("writes");
+    sh(&root, &["commit", "-qam", "open end"]);
+    let marks = |stretch: &Stretch| -> Vec<(String, bool)> {
+        let (Stretch::Hunk { lines, .. } | Stretch::Folded(lines)) = stretch;
+        lines
+            .iter()
+            .map(|line| (line.text.to_string(), line.no_newline))
+            .collect()
+    };
+    std::fs::write(
+        root.join("a.txt"),
+        ten.replacen("1\n", "one\n", 1).trim_end(),
+    )
+    .expect("writes");
+    let (diff, _, old) = read(&root, "a.txt", ChangeSection::Unstaged);
+    let (stretches, hunks) =
+        shown::stretches(&diff, old.as_deref(), Space::Exact).expect("stretches");
+    assert_eq!(hunks, [Some(0), None], "a hunk, then the fold to the end");
+    assert!(marks(&stretches[0]).iter().all(|(_, mark)| !mark));
+    let folded = marks(&stretches[1]);
+    assert_eq!(folded.last(), Some(&("10".to_string(), true)));
+    assert_eq!(folded.iter().filter(|(_, mark)| *mark).count(), 1);
+    std::fs::write(root.join("a.txt"), ten.replacen("10\n", "ten", 1)).expect("writes");
+    let (diff, _, old) = read(&root, "a.txt", ChangeSection::Unstaged);
+    let (stretches, _) = shown::stretches(&diff, old.as_deref(), Space::Exact).expect("stretches");
+    let tail: Vec<_> = marks(&stretches[1]).into_iter().rev().take(2).collect();
+    assert_eq!(
+        tail,
+        [("ten".to_string(), true), ("10".to_string(), true)],
+        "the removed and the added last line"
+    );
+}
+
+#[test]
+fn an_unchanged_open_last_line_is_marked_in_every_view() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let root = committed(dir.path());
+    let ten = numbered(1..=10);
+    std::fs::write(root.join("a.txt"), ten.trim_end()).expect("writes");
+    sh(&root, &["commit", "-qam", "open end"]);
+    std::fs::write(
+        root.join("a.txt"),
+        ten.replacen("9\n", "nine\n", 1).trim_end(),
+    )
+    .expect("writes");
+    let ten_marked = |marks: Vec<(String, bool)>| {
+        assert_eq!(marks.last(), Some(&("10".to_string(), true)), "{marks:?}");
+        assert_eq!(marks.iter().filter(|(_, mark)| *mark).count(), 1);
+    };
+    ten_marked(marks(found(
+        &root,
+        "a.txt",
+        ChangeSection::Unstaged,
+        Space::Exact,
+    )));
+    sh(&root, &["add", "a.txt"]);
+    ten_marked(marks(found(
+        &root,
+        "a.txt",
+        ChangeSection::Staged,
+        Space::Exact,
+    )));
+    sh(&root, &["commit", "-qm", "nine"]);
+    let commit =
+        detail::read(&git(), &root, sh(&root, &["rev-parse", "HEAD"]).trim()).expect("reads");
+    let file = detail::file(&git(), &root, &commit.id, &commit.parents, &commit.files[0]);
+    ten_marked(marks(file.expect("reads")));
+}
+
+#[test]
+fn ignoring_space_marks_no_shared_last_line() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let root = committed(dir.path());
+    let ten = numbered(1..=10);
+    let marked = |path: &str| -> Vec<(String, bool)> {
+        let found = found(&root, path, ChangeSection::Unstaged, Space::All);
+        marks(found).into_iter().filter(|(_, mark)| *mark).collect()
+    };
+    // Old open, new closed: the last line folds.
+    std::fs::write(root.join("a.txt"), ten.trim_end()).expect("writes");
+    sh(&root, &["commit", "-qam", "open end"]);
+    std::fs::write(root.join("a.txt"), ten.replacen("1\n", "one\n", 1)).expect("writes");
+    assert_eq!(marked("a.txt"), [], "a folded last line");
+    // Old closed, new open: Git marks the context line.
+    std::fs::write(root.join("a.txt"), &ten).expect("writes");
+    sh(&root, &["commit", "-qam", "closed end"]);
+    std::fs::write(
+        root.join("a.txt"),
+        ten.replacen("9\n", "nine\n", 1).trim_end(),
+    )
+    .expect("writes");
+    assert_eq!(marked("a.txt"), [], "a context last line");
+    // Git compares UTF-8; the file on disk is UTF-16.
+    let utf16 =
+        |text: &str| -> Vec<u8> { text.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+    std::fs::write(
+        root.join(".gitattributes"),
+        "u.txt working-tree-encoding=UTF-16LE\n",
+    )
+    .expect("writes");
+    std::fs::write(root.join("u.txt"), utf16(ten.trim_end())).expect("writes");
+    sh(&root, &["add", ".gitattributes", "u.txt"]);
+    sh(&root, &["commit", "-qm", "utf-16"]);
+    std::fs::write(root.join("u.txt"), utf16(&ten.replacen("1\n", "one\n", 1))).expect("writes");
+    assert_eq!(marked("u.txt"), [], "a converted last line");
 }
 
 #[test]
@@ -409,7 +535,8 @@ fn a_file_turned_into_a_link_reads_in_both_sections() {
         }
         let (diff, _, old) = read(&root, "a.txt", section);
         assert!(!diff.partial(), "{section:?} stages whole");
-        let (stretches, _) = shown::stretches(&diff, old.as_deref()).expect("stretches");
+        let (stretches, _) =
+            shown::stretches(&diff, old.as_deref(), Space::Exact).expect("stretches");
         // Every row, folds included, with its numbers.
         let rows: Vec<(String, Option<usize>, Option<usize>)> = stretches
             .iter()

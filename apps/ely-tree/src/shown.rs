@@ -30,6 +30,8 @@ pub enum Found {
         diff: FileDiff,
         seen: Vec<u8>,
         old: Option<String>,
+        /// How Git compared spaces.
+        space: Space,
     },
     Picture {
         format: ImageFormat,
@@ -178,7 +180,7 @@ pub fn read(
         _ => git.run(root, &args)?,
     };
     let (old, new) = sides(entry, section, born);
-    compare(git, root, seen, &entry.path, old, new)
+    compare(git, root, seen, &entry.path, old, new, space)
 }
 
 /// Makes what Git printed for `path` into a view's parts.
@@ -189,6 +191,7 @@ pub fn compare(
     path: &str,
     old: Option<String>,
     new: Option<Option<String>>,
+    space: Space,
 ) -> io::Result<Found> {
     let diff = diff::parse(&seen)?;
     let work = root.join(path);
@@ -244,7 +247,12 @@ pub fn compare(
                 .map(String::from_utf8)
                 .transpose()
                 .map_err(io::Error::other)?;
-            Ok(Found::Text { diff, seen, old })
+            Ok(Found::Text {
+                diff,
+                seen,
+                old,
+                space,
+            })
         }
     }
 }
@@ -256,6 +264,7 @@ fn line(raw: &diff::Raw, old: Option<usize>, new: Option<usize>) -> DiffLine {
         new,
         text: raw.text.trim_end_matches('\r').to_string().into(),
         words: Vec::new(),
+        no_newline: !raw.newline,
     }
 }
 
@@ -263,6 +272,7 @@ fn line(raw: &diff::Raw, old: Option<usize>, new: Option<usize>) -> DiffLine {
 pub fn stretches(
     diff: &FileDiff,
     old: Option<&str>,
+    space: Space,
 ) -> io::Result<(Vec<Stretch>, Vec<Option<usize>>)> {
     let Body::Text(hunks) = &diff.body else {
         return Ok((Vec::new(), Vec::new()));
@@ -276,6 +286,9 @@ pub fn stretches(
             .collect(),
         _ => Vec::new(),
     };
+    // Ignoring spaces, one shared line may end two ways.
+    let exact = space == Space::Exact;
+    let old_open = old.is_some_and(|text| !text.is_empty() && !text.ends_with('\n'));
     let (mut out, mut places) = (Vec::new(), Vec::new());
     // The next old line not yet shown, from one.
     let mut next = 1;
@@ -291,6 +304,7 @@ pub fn stretches(
                     new: n.checked_add_signed(shift),
                     text: text.trim_end_matches('\r').to_string().into(),
                     words: Vec::new(),
+                    no_newline: exact && old_open && n == olds.len(),
                 })
             })
             .collect()
@@ -308,11 +322,15 @@ pub fn stretches(
         }
         let mut lines = Vec::new();
         for raw in &hunk.lines {
-            lines.push(match raw.kind {
+            let mut shown = match raw.kind {
                 LineKind::Same => line(raw, Some(o), Some(n)),
                 LineKind::Removed => line(raw, Some(o), None),
                 LineKind::Added => line(raw, None, Some(n)),
-            });
+            };
+            if raw.kind == LineKind::Same {
+                shown.no_newline &= exact;
+            }
+            lines.push(shown);
             o += usize::from(raw.kind != LineKind::Added);
             n += usize::from(raw.kind != LineKind::Removed);
         }
@@ -344,8 +362,13 @@ fn diff_start((start, count): (usize, usize)) -> usize {
 /// Makes the view on the UI thread.
 pub fn view(found: Found) -> io::Result<View> {
     Ok(match found {
-        Found::Text { diff, seen, old } => {
-            let (stretches, hunks) = stretches(&diff, old.as_deref())?;
+        Found::Text {
+            diff,
+            seen,
+            old,
+            space,
+        } => {
+            let (stretches, hunks) = stretches(&diff, old.as_deref(), space)?;
             View::Text {
                 diff: Arc::new(diff),
                 seen: Arc::new(seen),
