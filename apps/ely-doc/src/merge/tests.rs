@@ -64,7 +64,7 @@ fn records_fill_previews_and_files() {
     std::fs::write(target(2, "docx"), "mine").expect("a taken name");
     cx.update(|app| {
         docs.update(app, |docs, cx| {
-            docs.generate(source_id, table.clone(), false, out.clone(), cx)
+            docs.generate(source_id, table.clone(), 1..=2, false, out.clone(), cx)
         })
     });
     assert_eq!(
@@ -83,7 +83,7 @@ fn records_fill_previews_and_files() {
     });
     cx.update(|app| {
         docs.update(app, |docs, cx| {
-            docs.generate(source_id, table.clone(), true, out.clone(), cx)
+            docs.generate(source_id, table.clone(), 1..=2, true, out.clone(), cx)
         })
     });
     std::fs::write(target(1, "pdf"), "EXTERNAL").expect("a file arrives late");
@@ -108,7 +108,7 @@ fn records_fill_previews_and_files() {
     std::fs::remove_file(target(1, "pdf")).expect("frees the name");
     cx.update(|app| {
         docs.update(app, |docs, cx| {
-            docs.generate(source_id, table, true, out.clone(), cx)
+            docs.generate(source_id, table, 1..=2, true, out.clone(), cx)
         })
     });
     settle(&cx, |_| target(2, "pdf").exists());
@@ -232,7 +232,14 @@ fn a_merge_keeps_its_source_when_the_tab_changes() {
     cx.update(|app| {
         docs.update(app, |docs, cx| {
             docs.core.set_active(Some(other));
-            docs.generate(source, table, false, out.clone(), cx)
+            docs.generate(
+                source,
+                table.clone(),
+                1..=table.rows.len(),
+                false,
+                out.clone(),
+                cx,
+            )
         })
     });
     let target = out.join(format!("{stem} 1.docx"));
@@ -267,7 +274,7 @@ fn two_generations_keep_their_own_templates() {
         std::fs::create_dir(out).expect("the folder");
         cx.update(|app| {
             docs.update(app, |docs, cx| {
-                docs.generate(*source, table.clone(), false, out.clone(), cx)
+                docs.generate(*source, table.clone(), 1..=1, false, out.clone(), cx)
             })
         });
     }
@@ -352,7 +359,7 @@ fn the_template_chosen_with_the_data_stays_through_a_preview() {
         docs.update(app, |docs, cx| {
             let source = docs.source(cx).expect("the template, not the preview");
             assert_eq!(source, template);
-            docs.generate(source, table.clone(), false, out.clone(), cx);
+            docs.generate(source, table.clone(), 1..=2, false, out.clone(), cx);
         })
     });
     let stem = cx.update(|app| {
@@ -374,4 +381,68 @@ fn the_template_chosen_with_the_data_stays_through_a_preview() {
     );
 }
 
+#[test]
+fn only_the_chosen_records_are_written() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let source = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Dear ");
+    cx.update(|app| docs.update(app, |docs, cx| docs.field_here("Name", cx)));
+    let csv = dir.path().join("three.csv");
+    std::fs::write(&csv, "Name\nAda\nGrace\nLin\n").expect("the csv writes");
+    let table = read_csv(&csv).expect("the csv reads");
+    // Generate refuses what the panel would not send.
+    for refused in [RangeInclusive::new(3, 2), 0..=2, 2..=4] {
+        let out = tempfile::tempdir_in(dir.path()).expect("a folder");
+        let folder = out.path().to_path_buf();
+        let records = refused.clone();
+        cx.update(|app| {
+            docs.update(app, |docs, cx| {
+                docs.generate(source, table.clone(), records, false, folder, cx)
+            })
+        });
+        cx.run_until_parked();
+        let count = std::fs::read_dir(out.path()).expect("reads").count();
+        assert_eq!(count, 0, "{refused:?} writes nothing");
+    }
+    let stem = cx.update(|app| docs.read(app).tab(source).expect("a tab").name.to_string());
+    let worker = cx.update(|app| docs.read(app).core.worker.clone());
+    for (records, written) in [
+        (2..=3, [2, 3].as_slice()),
+        (2..=2, &[2]),
+        (1..=3, &[1, 2, 3]),
+    ] {
+        let out = tempfile::tempdir_in(dir.path()).expect("a folder");
+        let folder = out.path().to_path_buf();
+        cx.update(|app| {
+            docs.update(app, |docs, cx| {
+                docs.generate(source, table.clone(), records, false, folder, cx)
+            })
+        });
+        let target = |n: usize| out.path().join(format!("{stem} {n}.docx"));
+        let last = *written.last().expect("a record");
+        settle(&cx, |_| target(last).exists() && worker.try_lock().is_ok());
+        let mut names: Vec<String> = std::fs::read_dir(out.path())
+            .expect("the folder reads")
+            .map(|entry| {
+                entry
+                    .expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        names.sort();
+        let wanted: Vec<String> = written.iter().map(|n| format!("{stem} {n}.docx")).collect();
+        assert_eq!(names, wanted);
+        let name = ["Ada", "Grace", "Lin"][written[0] - 1];
+        assert!(text_of(&mut cx, &docs, &target(written[0])).contains(&format!("Dear {name}")));
+    }
+}
+
 mod sheets;
+mod typed;

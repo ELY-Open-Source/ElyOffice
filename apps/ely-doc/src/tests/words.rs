@@ -47,7 +47,7 @@ fn a_merge_whose_source_closed_says_so_in_chinese_and_spanish() {
         let (table, folder) = (table.clone(), dir.path().to_path_buf());
         // Tab 99 never opened: the source is gone.
         with_window(&mut cx, &docs, move |docs, _, cx| {
-            docs.generate(99, table, false, folder, cx)
+            docs.generate(99, table, 1..=1, false, folder, cx)
         });
         let toasts = cx.update(|app| root.read(app).toasts(app));
         assert!(

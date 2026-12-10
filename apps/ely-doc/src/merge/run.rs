@@ -4,6 +4,7 @@ use std::{
     collections::hash_map::RandomState,
     hash::BuildHasher,
     io,
+    ops::RangeInclusive,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -262,18 +263,19 @@ impl Docs {
         ));
     }
 
-    /// Writes one file per row into `folder`; refuses to overwrite.
+    /// Writes the chosen records into `folder`; refuses to overwrite.
     pub(crate) fn generate(
         &mut self,
         source: u64,
         table: Table,
+        records: RangeInclusive<usize>,
         pdf: bool,
         folder: PathBuf,
         cx: &mut Context<Self>,
     ) {
         if !self.settled(source, cx) {
             return self.when_settled(source, move |docs, _, cx| {
-                docs.generate(source, table, pdf, folder, cx)
+                docs.generate(source, table, records, pdf, folder, cx)
             });
         }
         let Some(name) = self.tab(source).map(|tab| tab.name.clone()) else {
@@ -287,13 +289,26 @@ impl Docs {
             |stem| stem.to_string_lossy().into_owned(),
         );
         let extension = if pdf { "pdf" } else { "docx" };
-        let targets: Vec<PathBuf> = (1..=table.rows.len())
-            .map(|n| folder.join(format!("{stem} {n}.{extension}")))
+        let (rows, n) = (table.rows.len(), table.rows.len().to_string());
+        let refused = if records.start() > records.end() {
+            Some("doc.merge.reversed")
+        } else if *records.start() < 1 || *records.end() > rows {
+            Some("doc.merge.bad_number")
+        } else {
+            None
+        };
+        if let Some(key) = refused {
+            log::warn!("doc: merge records {records:?} of {rows} refused");
+            let text = Docs::text(cx, key, &[("n", &n)]);
+            return self.toast(text, Severity::Warning, cx);
+        }
+        let targets: Vec<(usize, PathBuf)> = records
+            .map(|n| (n, folder.join(format!("{stem} {n}.{extension}"))))
             .collect();
         let taken = targets
             .iter()
-            .find(|target| target.exists())
-            .map(|target| file_name(target));
+            .find(|(_, target)| target.exists())
+            .map(|(_, target)| file_name(target));
         if let Some(taken) = taken {
             let text = Docs::text(cx, "doc.merge.exists", &[("name", &taken)]);
             return self.toast(text, Severity::Danger, cx);
@@ -309,7 +324,7 @@ impl Docs {
     fn write_records(
         &mut self,
         template: PathBuf,
-        (table, targets, extension, folder): (Table, Vec<PathBuf>, &'static str, PathBuf),
+        (table, targets, extension, folder): (Table, Vec<(usize, PathBuf)>, &'static str, PathBuf),
         cx: &mut Context<Self>,
     ) {
         log::info!("doc: merging {} records", targets.len());
@@ -318,7 +333,8 @@ impl Docs {
         cx.spawn(async move |this, cx| {
             let written = cx
                 .background_spawn(async move {
-                    for (n, (row, target)) in table.rows.iter().zip(&targets).enumerate() {
+                    for (n, target) in &targets {
+                        let row = &table.rows[n - 1];
                         // One record at a time: open documents keep their turns.
                         let mut worker = worker.lock().expect("the worker lock");
                         let staged = template.with_file_name(format!("record.{extension}"));
@@ -332,7 +348,7 @@ impl Docs {
                             saved.and(closed)?;
                             publish(&staged, target)
                         });
-                        made.map_err(|error| (n + 1, error))?;
+                        made.map_err(|error| (*n, error))?;
                     }
                     Ok(targets.len())
                 })
