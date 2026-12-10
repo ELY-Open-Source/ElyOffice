@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-10T13:23:00Z
+上次扫描：2026-12-10T17:20:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -2382,6 +2382,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-10T13:23Z：09:17Z 以后只有 #216（rsspdx，ElyPDF 捏合缩放），已由 R28.74 修、留言并关闭；无其他新议题、PR、留言与 review；#210、#213、#195 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16，五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 头 cc77c2e4 即 pin；b2e37934 的 pr 与 push 皆 success，27ed24b8 的 push success、pr 在跑
 
+扫描 2026-12-10T17:20Z：13:23Z 以后只有 #213 报告者 15:12Z 回复（未附所要材料，称报告由 workbuddy 的 DeepSeek-V4-Flash 跑出，请再看）；R28.61 改回 [ ] 续做。无新议题、PR 与 review；#210、#195 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16，五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 头 cc77c2e4 即 pin；36fda9b4 的 pr 与 CodeQL 皆 success；四台 runner 皆 online
+
 扫描 2026-12-10T09:17Z：05:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 头 cc77c2e4 即 pin（R28.72）；main 头 993c0856 的 pr 与 CodeQL 皆 success（98549fbe、6e42b9e7 的 `pr` 败于 records，由 993c0856 修，见 R28.72）
 
 扫描 2026-12-10T05:17Z：01:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 进到 cc77c2e4（对 pin 685bcba8 多 1 个提交，只改 `Ely-GPUI-Components/tasks/github.md`），其 CI 在跑，立 R28.72；main 头 9e6cd971 的 pr 与 CodeQL 皆 success
@@ -2841,7 +2843,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.80 PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取推荐项：常设决定不改，不合并现版；作者交了不违此决定的改版才送 reviewer，合并前核同一 head 的审查结论与 CI；作者只是回复而未改版，由 writer 答复、留开
   - 完成标准：`gh pr view 182 --json state` 为 MERGED 或 CLOSED；合并时条下记受审的 head 哈希与其 CI 的运行 ID
   - 依赖：作者的改版或用户改常设决定。文件：见 PR
-- 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#213（要 fontconfig 输出与样本，12-09，R28.61）、#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
+- 等报告者（本方末条留言向其要了材料或请其重试，扫描时查回复，回了即立条）：#195（要文档，12-04）、#191（两项未复现，12-04）、#187（要失败场景，12-02）、#146（要文件，12-06）、#128（要 docx，11-26）、#127（请 0.1.19 后再说，12-04）、#124（请重试，12-06）、#83（要截图与文件，11-25）
 - 留开跟踪（未向报告者要东西，不算等待；有新回复或新证据才立条）：#175（黑屏未复现，R27.50 定不索要文件）、#152（第二项 R27.8 `[!]`）、#176（公式栏提示记为功能需求）
 - [!] R28.37 gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说不进本节，同日改定进本节、随 0.1.21 发布）。等 ely-gpui-pre 的 0.3.15 分支：2026-12-07 查 `git ls-remote https://github.com/ELY-Open-Source/ely-gpui-pre refs/heads/0.3.15` 无输出（仓库在、尚空；该分支由 ELYTerminal 的会话填，其 T325，本方不去填）。每次扫描再查，就绪后照下列做（dev 做、reviewer 审、verify 过后合并）。2026-12-07T19:2xZ 再查：分支已在，头 6c758fbc（首个提交 bf102024 为 crates.io 原版，其上 74 个提交）；先派 dev-5 只读核对“修复一条没丢”（下列第一步），结果记在此；核对通过即由 dev-5 接着切换
   - 先核对修复一条没丢：`vendor/gpui-pre`、`gpui-pre-linux`、`gpui-pre-macos`、`gpui-pre-windows` 各自相对 crates.io 0.3.15 原版的 diff（按 main 的 f0090b22 及其后对这四个目录的改动），逐条都在该分支头相对其第一个提交的 diff 里；缺任何一条即停，把缺的那段报用户，不切换
@@ -2938,13 +2940,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-09：五个 rev 换到 0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56，与组件库 c4498099 所钉相同；三机 verify 见 R28.49
   - 第 2 轮 PASS（锁文件只变 36 个 git 包的来源、依赖边不变；三机完整 verify 退出码 0）
   - 合入 4ecb413f 并推送；#215 留言（writer 写）并关闭
-- [ ] R28.61 （等报告者）议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
+- [ ] R28.61 议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
   - 完成标准：复现它的测试改前败、改后过；三机 verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`patches/libreoffice`（0124 或新补丁）、`apps/ely-doc`
   - 调查（subagent）：Linux 上 `ImplFindFontFamily` 第一轮先问 fontconfig 的预匹配（`FcPreMatchSubstitution`），其答复 vcl 都有即以“system substitute”返回，0124 的按别种语言名查在其后，到不了；推断（未证）fontconfig 为「仿宋」答 Noto Serif SC（`ely-fonts.conf` 的别名）
   - 试改：补丁 0237 把按别种语言名查移到预匹配之前；测试用 make-alias.py 新出的 fang.ttf（英文 Ely Fang Probe、0x804 为「仿宋」），先放 worker 配置目录、再照 #183 的子进程法放进 `XDG_DATA_HOME/fonts`（用户装的字体），文档写「仿宋」导出 PDF
   - 结果：Omarchy 上不带 0237 的内核（228 个补丁，kernel-id b72ccd08）两种放法都找到 ElyFangProbe，未复现；未证的修改不进内核，0237、fang.ttf 与测试已撤，本机与 Omarchy 的 lo-src 退回 228 个（Omarchy 重建，kernel-id dbfe2ca6）
   - 信息不足：报告者的环境里 fontconfig 为何答 Noto 不明。留言要 `fc-match -s "仿宋:lang=zh-cn"`、`FC_DEBUG=1` 下内核 soffice 转 PDF 的输出、两份 docx、本机 fontconfig 配置里提到仿宋的文件；标等报告者
+  - 12-10 15:12Z 报告者回：未附材料，称报告由 AI 代理跑出，请再看。改回 [ ]：在 Omarchy（Arch，同报告者）装 0.1.20 的 Arch 包，用真 `simfang.ttf` 装进 `~/.local/share/fonts`，以包内 soffice 照议题步骤转 PDF 复现
 - [!] R28.62 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改动”而不筛选；松开的鼠标抬起在 `ask_column` 取快照后才到 worker，使修订号加一，`run_read` 拒绝。先写测试复现（菜单打开后补一次鼠标抬起），定根因后修：打开菜单的那次点击的抬起不应使菜单失效
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-table/src/data.rs`、`apps/ely-table/src/cells.rs`、`crates/ely-lok`
