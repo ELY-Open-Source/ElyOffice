@@ -3040,6 +3040,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
   - 待办（2026-12-09T21:50Z）：发布机 7884（Windows 任务的自托管机器）自 18:00Z 后连接被拒；它的共享引擎须先照 0238、0239 重建到 231 个补丁。本机 Hyper-V 有两台虚拟机在跑，本用户无权管理（`Get-VM` 拒绝），不知 7884 是否其一；每次扫描再试连，冻结前仍连不上即在发布条下写明并提醒用户
+  - 00:20Z（2026-12-10）：发布机 7884 恢复可连（用户告知）；先前 0238 的重建中断在 230 个补丁。照 `w.cmd` 拉到 caa3d144（231 个补丁）重建共享内核，再跑 `logs::stalled paged`
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
