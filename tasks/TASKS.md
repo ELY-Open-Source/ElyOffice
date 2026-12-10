@@ -3070,7 +3070,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：① 每档先比当前比例，下一档不沿手势方向变就停，不调 `change`；② 捏合改由窗口级监听（`pages.rs` 的 `pinch` 层，与 `zoom_layer` 同法）收全部阶段，非 Moved 的阶段一律清零，只累计页面上的 Moved；加单测 `a_pinch_past_the_last_step_keeps_a_fitted_zoom`，`a_trackpad_pinch_steps_the_zoom` 补跨手势与页面外开始的情形；两处修法各去掉即对应单测败
   - 本机：`tests::view` 20 过；clippy、rustfmt、`check.sh`、`comments.py` 过。Mac arm64：`tests::view` 20 过
   - 第 2 轮 PASS。勾选
-  - 待办：留言 #216（writer 撰，带 `<!-- ely:R28.74:done -->`）、关闭 #216
+  - 已办：留言 7586192369（writer 撰，带 `<!-- ely:R28.74:done -->`），#216 已关闭（completed）
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
