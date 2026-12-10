@@ -350,6 +350,34 @@ fn a_font_in_another_language_comes_before_the_next_in_its_list() {
     }
 }
 
+/// Fontconfig 2.18 ranks a generic family above the name (#213).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_font_in_another_language_beats_fontconfigs_pick_of_another_kind() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    // Asked as a serif face; the font is sans.
+    let body = spans(&[BOTH_NAMES[1].to_string()]).replace(
+        "\"/></office:font-face-decls>",
+        "\" style:font-family-generic=\"roman\"/></office:font-face-decls>",
+    );
+    assert!(body.contains("roman"), "the face is asked as serif");
+    let (dir, mut worker, doc) = with_the_font(&body);
+    let pdf = dir.path().join("out.pdf");
+    doc.save_as(&mut worker, &crate::file_url(&pdf), "pdf")
+        .expect("the PDF exports");
+    let bytes = std::fs::read(&pdf).expect("the PDF reads");
+    assert!(
+        bytes
+            .windows(POSTSCRIPT.len())
+            .any(|window| window == POSTSCRIPT.as_bytes()),
+        "{} drew in another font",
+        BOTH_NAMES[1]
+    );
+}
+
 /// ElyShow's first box as flat ODF after `edit`.
 fn on_slide(edit: impl FnOnce(&mut Worker, &Doc)) -> String {
     let (dir, mut worker, doc) = super::show::open_deck();

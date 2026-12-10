@@ -1,0 +1,38 @@
+vcl: a font named in another language comes before fontconfig's pick
+
+#213: on Linux a document asking for 仿宋 drew in Noto Serif SC
+although SimFang was installed with the families FangSong and 仿宋.
+The kernel names the face by the UI language's name, FangSong, so the
+asked name missed and fontconfig was asked before the lookup by the
+font's other names (0124). Ely's fontconfig rules add Noto Serif SC
+to 仿宋, and 0143 adds "serif" to a Song-kind name; fontconfig 2.18
+then gives the query the serif generic family, and it ranks the
+generic family above the family name. SimFang's own generic family
+is fangsong, so Noto Serif SC won. Off Windows the other names of the
+asked name and its replacement are now tried before the prematch
+hook. Windows keeps its hook's mappings first. The lookup of the
+name the hook returns stays after it.
+
+diff --git a/vcl/source/font/PhysicalFontCollection.cxx b/vcl/source/font/PhysicalFontCollection.cxx
+--- a/vcl/source/font/PhysicalFontCollection.cxx
++++ b/vcl/source/font/PhysicalFontCollection.cxx
+@@ -1212,6 +1212,19 @@
+                 return pFoundData;
+         }
+ 
++#ifndef _WIN32
++        // Another language's name before fontconfig's pick (Ely #213).
++        rWhy = "other name";
++        PhysicalFontFamily* pOther = ImplFindFontFamilyByOtherName(rFSD.maSearchName);
++        if (!pOther && aSubstName != rFSD.maSearchName)
++            pOther = ImplFindFontFamilyByOtherName(aSubstName);
++        if (pOther)
++        {
++            rFSD.maTargetName = aOrigName;
++            return pOther;
++        }
++#endif
++
+         if (mpPreMatchHook && mpPreMatchHook->FindFontSubstitute(rFSD))
+         {
+             rFSD.maSearchName = GetEnglishSearchFontName(rFSD.maSearchName);

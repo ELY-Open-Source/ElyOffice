@@ -2940,7 +2940,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-09：五个 rev 换到 0a82813795f95dc1c66ac444c1dd4ee5f2b2eb56，与组件库 c4498099 所钉相同；三机 verify 见 R28.49
   - 第 2 轮 PASS（锁文件只变 36 个 git 包的来源、依赖边不变；三机完整 verify 退出码 0）
   - 合入 4ecb413f 并推送；#215 留言（writer 写）并关闭
-- [ ] R28.61 议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
+- [x] R28.61 议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋`）时，文档写中文名找不到字体，正文回退 Noto Serif；补丁 0124 的“按各语言家族名找”未生效，日志无 `read N other names`。先照议题的办法复现（改 name 表的探针字体，中文名写 0x804 记录），查 `ImplFontSubstitute` 是否先换名、`GetNames()` 是否收进该记录，定根因后修
   - 完成标准：复现它的测试改前败、改后过；三机 verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`patches/libreoffice`（0124 或新补丁）、`apps/ely-doc`
   - 调查（subagent）：Linux 上 `ImplFindFontFamily` 第一轮先问 fontconfig 的预匹配（`FcPreMatchSubstitution`），其答复 vcl 都有即以“system substitute”返回，0124 的按别种语言名查在其后，到不了；推断（未证）fontconfig 为「仿宋」答 Noto Serif SC（`ely-fonts.conf` 的别名）
@@ -2948,6 +2948,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 结果：Omarchy 上不带 0237 的内核（228 个补丁，kernel-id b72ccd08）两种放法都找到 ElyFangProbe，未复现；未证的修改不进内核，0237、fang.ttf 与测试已撤，本机与 Omarchy 的 lo-src 退回 228 个（Omarchy 重建，kernel-id dbfe2ca6）
   - 信息不足：报告者的环境里 fontconfig 为何答 Noto 不明。留言要 `fc-match -s "仿宋:lang=zh-cn"`、`FC_DEBUG=1` 下内核 soffice 转 PDF 的输出、两份 docx、本机 fontconfig 配置里提到仿宋的文件；标等报告者
   - 12-10 15:12Z 报告者回：未附材料，称报告由 AI 代理跑出，请再看。改回 [ ]：在 Omarchy（Arch，同报告者）装 0.1.20 的 Arch 包，用真 `simfang.ttf` 装进 `~/.local/share/fonts`，以包内 soffice 照议题步骤转 PDF 复现
+  - 复现（17:40Z，Omarchy，Arch，fontconfig 2.18.3）：0.1.20 的 Arch 包解到项目外的临时目录，真 `simfang.ttf`（本机 Windows 字体，只放测试机）装进 `~/.local/share/fonts`，包内 `soffice.bin` 转两份 docx：写「仿宋」的嵌 NotoSerifSC-Regular，写 FangSong 的嵌 FangSong，与议题一致
+  - 根因（FC_DEBUG=1、2 下的打分）：内核按界面语言给该字体记名 FangSong，「仿宋」直查不中，即问 fontconfig 的预匹配；Ely 的 `ely-fonts.conf` 给「仿宋」加 Noto Serif SC、0143 给宋类名加 serif，fontconfig 2.18 的 `48-guessfamily.conf` 见族名含 serif 即给查询定 genericfamily=serif；SimFang 自身的 genericfamily 是 13（fangsong），而 2.18 把 genericfamily 排在族名之前，SimFang 族名得分 0 仍输 12000，Noto Serif SC 胜；0124 的按别种语言名查在预匹配之后，到不了。上回的探针（Ely Fang Probe）没有 genericfamily，故不现。单用 fontconfig（内核带的 2.18.0 与系统的 2.18.3，加内核的 fc_local.conf）问「仿宋」皆得 SimFang：差在内核加的 serif 与查找次序
+  - 修：补丁 0240 把按别种语言名查（该名、其替换名）移到预匹配之前；只 Linux 有预匹配，Windows、macOS 次序不变（内核编号照换）
+  - 测试 `client::tests::fonts::a_font_in_another_language_beats_fontconfigs_pick_of_another_kind`（只 Linux）：夹具 alias.ttf（sans）以“别名黑体”、`style:font-family-generic="roman"`（内核加 serif）要，导出 PDF 须嵌 ElyAliasSans
+  - 证据（第一版 0240）：Omarchy 无 0240 的内核（231 个，7ce5b5c4）上新测试败（“别名黑体 drew in another font”），其余 8 例过；带 0240（1e2dd43d）`client::tests::fonts`、`client::tests::installed` 10 过 0 败；真 simfang 写「仿宋」的 docx 改嵌 FangSong，日志“read 8 other names of 634 font families in 4 ms”；Mac arm64（3ecb89f4）、Intel（91ba79b2）以第一版建成，fonts 8 例过
+  - 第 1 轮 FAIL（reviewer）三项：① Windows 也装预匹配钩子（`vcl/win/gdi/salfont.cxx` 的 WinPreMatchFontSubstititution，如 Roman → Times New Roman），提前查别名改了 Windows 的先后；② 删掉了预匹配之后按其答复名查别名一步，fontconfig 的 FC_FAMILY 后备可答出别名；③ `docs/compatibility.md` 仍记 231 个补丁
+  - 第 1 轮修：0240 的提前一步只在非 Windows 编入（`#ifndef _WIN32`），预匹配之后原有的按别名查照留；`compatibility.py` 重写该文档为 232 个。本机 Windows 构建先败于 vcl 的预编译头出自旧版编译器（C1853），删 `precompiled_vcl.hxx.pch*` 后重建；Omarchy、Mac 两套、本机与发布机 7884 皆以修订的 0240 重建
+  - 证据（修订的 0240）：Omarchy 内核 eb80c008 补丁核对过，`client::tests::fonts`、`client::tests::installed` 10 过 0 败；Mac arm64 内核 136570c1 补丁核对过，fonts 测试过；本机 Windows 内核 10c1d6bb、Mac Intel 4af188b2、发布机 7884 内核 2b2d0d45（`apply-lo-patches.sh --check` 0，fonts 8 过 0 败）
+  - 第 2 轮 PASS（reviewer）
+  - 三机 verify（main 31168502 加本条）：本机 3251 过 0 败、Mac arm64 3253 过 0 败，皆退出码 0；Omarchy 3303 过 1 败（ely-doc `stand_ins::missing_word_fonts_draw_as_the_nearest_free_font`，FangSong 画在 DejaVu Math TeX Gyre 与 Noto Fangsong KSS Rotated）
+  - 该败与 0240 无关：把 0240 移出补丁序列、源码去掉其改动后重建（Omarchy 内核 ee768e39，源码无 0240 的行）单跑同败；再放回重建（466ab1c0，232 个补丁核对过）单跑亦同败。另立 R28.92
 - [!] R28.62 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改动”而不筛选；松开的鼠标抬起在 `ask_column` 取快照后才到 worker，使修订号加一，`run_read` 拒绝。先写测试复现（菜单打开后补一次鼠标抬起），定根因后修：打开菜单的那次点击的抬起不应使菜单失效
   - 完成标准：复现它的测试改前败、改后过；verify 退出码 0；议题留言并关闭
   - 依赖：无。文件：`apps/ely-table/src/data.rs`、`apps/ely-table/src/cells.rs`、`crates/ely-lok`
@@ -3076,6 +3087,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机：`tests::view` 20 过；clippy、rustfmt、`check.sh`、`comments.py` 过。Mac arm64：`tests::view` 20 过
   - 第 2 轮 PASS。勾选
   - 已办：留言 7586192369（writer 撰，带 `<!-- ely:R28.74:done -->`），#216 已关闭（completed）
+- [ ] R28.92 Omarchy 上 ElyDoc 替代字体单测又败（R21.37g 所记同一症状，当时未查到原因）：文档要 FangSong 而缺字时画在 Noto Fangsong KSS Rotated（竖排用的朝鲜仿宋）与 DejaVu Math TeX Gyre，应为 Noto Serif SC；查根因并修，挡发布（Linux 的 `release-tests.sh` 不过）
+  - 现象：2026-12-10 12:56 EST 起在 Omarchy 必现（单跑也败，带与不带 0240 皆败）；12-09 06:24 与 12-10 11:28Z 的 verify 皆过。其间该机系统字体、/etc/fonts、系统字体缓存未变（pacman 无更新，最新变动 11-22）；唯 `~/.local/share/fonts` 装过又删去 simfang（R28.61 复现用，12:31 EST 删）
+  - 已查：内核随带的 fontconfig 2.18.0（`libfontconfig-lo.so.1.16.1`）读同样的规则与 `fc_local.conf`，查 `FangSong:lang=en-us` 得 Noto Fangsong KSS Rotated（genericfamily=13），`FangSong,serif` 得 Noto Serif SC，`仿宋`、`KaiTi` 得 Noto Serif SC：48-guessfamily.conf 由名字给查询 genericfamily=13（fangsong），Noto Fangsong KSS 也是 13，2.18 先比 genericfamily 后比家族名，Ely 的 FangSong → Noto Serif SC 别名输了。空的 fontconfig 缓存（XDG_CACHE_HOME 指向空目录）下单跑仍败，非缓存
+  - 未明：为何此前同机同规则会过（R21.37c 那两轮也是时败时过）
+  - 依赖：无。文件：待定
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
