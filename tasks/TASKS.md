@@ -3052,6 +3052,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 06:13Z：cc77c2e4 的 CI（run 48476255538）全部任务成功，仍是 main 头。改钉：`Cargo.toml` rev、`Cargo.lock` 31 行组件库源、AGENTS.md 的 pin；`cargo metadata --locked` 过，工作区 clippy（`-D warnings`）退出码 0，`agents_md.py` 141 个名字皆公开
   - 第 1 轮 PASS（cc77c2e4 即 main 头，CI 14 项皆过；锁文件只换 31 行组件库源；上游只改 `Ely-GPUI-Components/tasks/github.md`，沿用三机 verify）。勾选
   - CI：98549fbe 与 6e42b9e7 的 `pr` 败于 records（三处引组件库的 `Ely-GPUI-Components/tasks/github.md` 时漏了仓库名，按本仓库路径查无此文件）；改写后本机 `records.py` 过
+- [x] R28.73 main b1dcbb2f 的 `pr`（只改 TASKS.md）verify (ubuntu-24.04) 败于 ely-mark `outside::tests::late::a_save_as_onto_a_case_variant_mid_replace_is_refused`：另存为 `B.md` 后 A 的标签无路径（“another file was refused”）
+  - 根因：`Sessions::adopt` 除路径外还按文件标识（设备、索引）找持有者；B 的 `b.md` 删后其索引被新文件重用（Linux tmpfs、ext4 常见），A 刚写的 `B.md` 被认作 B 的文件，`moved` 判“已在另一标签打开”而拒收。另存为与保存一律经 `save_atomic` 新建文件（`NamedTempFile` 再改名），刚写的文件不可能是别的会话记下的文件，标识相同只能是重用
+  - 修：`crates/ely-files/src/session/registry.rs` 的 `adopt` 只按路径（`same_name`，大小写不敏感的卷照旧拒）找持有者；加单测 `a_saved_file_never_matches_a_gone_files_reused_identity`（构造重用的标识，旧代码得 Focus 即败，新代码 Fresh）
+  - 本机：该单测旧代码败、新代码过；`ely-files` 127 过；`ely-mark outside` 43 过；`ely-office`（设 `ELY_LOK_WORKER`）48 过；clippy `-p ely-files` 过
+  - 第 1 轮 FAIL：adopt 一律不看标识，会漏掉写出后、登记前从另一窗口经硬链接打开的同一文件（两个可编辑会话）。改：路径比较之后，标识相等的会话只在其登记路径现在仍是该文件时算持有（`live`；路径已不在或标识已变即为重用，不算；其余读错照报）；加单测 `a_saved_file_open_through_a_hard_link_focuses_that_session`（去掉 `live` 即败）。`ely-files` 128 过，`ely-mark outside` 43 过，`ely-office` 48 过，clippy 过。三机 verify 重跑（.work/r2873（本机，未入库））
+  - 11:28Z 三机 verify（b1dcbb2f 加本条）皆退出码 0：本机 3249 过、Mac arm64 3251 过、Omarchy 3301 过，皆 0 败；Mac、Omarchy 的 `apply-lo-patches.sh --check` 过（231 个补丁）
+  - 第 2 轮 PASS。勾选
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

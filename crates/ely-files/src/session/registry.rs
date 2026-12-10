@@ -243,13 +243,35 @@ impl Sessions {
 
     /// The session of what `saved` wrote, else new.
     pub fn adopt(&mut self, saved: &crate::Saved) -> io::Result<Open> {
-        if let Some(id) = self.held(&saved.path, saved.written.id)? {
+        if let Some(id) = self.held(&saved.path, None)? {
+            return Ok(Open::Focus(id));
+        }
+        if let Some(id) = self.live(saved.written.id)? {
             return Ok(Open::Focus(id));
         }
         let id = self.next;
         self.next += 1;
         self.open.push((saved.path.clone(), saved.written.id, id));
         Ok(Open::Fresh(id))
+    }
+
+    /// The session whose path still is `file`.
+    fn live(&self, file: Option<FileId>) -> io::Result<Option<usize>> {
+        let Some(file) = file else {
+            return Ok(None);
+        };
+        for (have, had, session) in &self.open {
+            if *had != Some(file) {
+                continue;
+            }
+            match file_id(have) {
+                Ok(now) if now == Some(file) => return Ok(Some(*session)),
+                Ok(_) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(None)
     }
 
     /// The session holding `path`; only `path` is read.
@@ -376,6 +398,51 @@ mod tests {
             .expect("tracks");
         std::fs::rename(&a, &b).expect("renames");
         assert_eq!(sessions.open(&b, false).expect("opens"), Open::Focus(id));
+    }
+
+    #[test]
+    fn a_saved_file_never_matches_a_gone_files_reused_identity() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (gone, to) = (dir.path().join("b.md"), dir.path().join("c.md"));
+        std::fs::write(&gone, "b").expect("writes");
+        let mut sessions = Sessions::default();
+        let Open::Fresh(other) = sessions.open(&gone, false).expect("opens") else {
+            panic!("a first open is fresh");
+        };
+        std::fs::remove_file(&gone).expect("removes");
+        std::fs::write(&to, "c").expect("writes");
+        // The new file took the gone file's index.
+        let written = crate::Fingerprint {
+            id: sessions.identity_of(other),
+            ..crate::Fingerprint::of(&to).expect("reads")
+        };
+        let saved = crate::Saved {
+            path: to,
+            written,
+            backup: None,
+        };
+        assert!(matches!(
+            sessions.adopt(&saved).expect("adopts"),
+            Open::Fresh(_)
+        ));
+    }
+
+    #[test]
+    fn a_saved_file_open_through_a_hard_link_focuses_that_session() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (to, link) = (dir.path().join("c.md"), dir.path().join("d.md"));
+        std::fs::write(&to, "c").expect("writes");
+        std::fs::hard_link(&to, &link).expect("links");
+        let mut sessions = Sessions::default();
+        let Open::Fresh(other) = sessions.open(&link, false).expect("opens") else {
+            panic!("a first open is fresh");
+        };
+        let saved = crate::Saved {
+            written: crate::Fingerprint::of(&to).expect("reads"),
+            path: to,
+            backup: None,
+        };
+        assert_eq!(sessions.adopt(&saved).expect("adopts"), Open::Focus(other));
     }
 
     #[cfg(windows)]
