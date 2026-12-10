@@ -123,6 +123,26 @@ fn a_typed_range_reaches_generate_without_enter() {
     let Some(mut it) = ready(Scope::Range) else {
         return eprintln!("SKIP: no LOK build");
     };
+    // At sidebar width each label stays by its box.
+    it.shown
+        .simulate_resize(gpui::size(gpui::px(320.), gpui::px(800.)));
+    for (name, field) in [
+        ("doc-merge-from-name", "doc-merge-from"),
+        ("doc-merge-to-name", "doc-merge-to"),
+    ] {
+        assert!(it.shows(name), "{name} is drawn");
+        let label = it.shown.debug_bounds(name).expect("a label");
+        let input = it.shown.debug_bounds(field).expect("a box");
+        assert!(
+            input.size.width > gpui::px(40.),
+            "{field} {input:?} is wide"
+        );
+        let middle = label.center().y;
+        assert!(
+            input.top() <= middle && middle <= input.bottom(),
+            "{name} {label:?} sits by {field} {input:?}"
+        );
+    }
     type_in(&mut it.shown, "doc-merge-from", "backspace 2");
     assert_eq!(it.chosen(), Ok(2..=3));
     assert!(!it.shows("doc-merge-records-why"), "no reason shows");
@@ -184,4 +204,58 @@ fn a_record_outside_the_data_stops_the_current_record() {
     type_in(&mut it.shown, "doc-merge-record", "backspace 2");
     assert_eq!(it.chosen(), Ok(2..=2));
     assert!(!it.shows("doc-merge-record-why"), "the reason goes");
+}
+
+#[test]
+fn preview_reads_the_record_at_the_click() {
+    let Some(mut it) = ready(Scope::Current) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    frames(&mut it.shown);
+    let preview = it
+        .shown
+        .debug_bounds("doc-merge-preview")
+        .expect("a preview button");
+    click(&mut it.shown, "doc-merge-record");
+    let (position, modifiers) = (preview.center(), gpui::Modifiers::none());
+    it.shown.simulate_event(gpui::MouseDownEvent {
+        position,
+        modifiers,
+        button: gpui::MouseButton::Left,
+        click_count: 1,
+        first_mouse: false,
+    });
+    let merge = it.merge.clone();
+    // A new number and the release with no frame between.
+    it.shown.update(|window, cx| {
+        let numbers = merge.read(cx).numbers.as_ref().expect("drawn");
+        let record = numbers.record.clone();
+        record.update(cx, |input, cx| input.set_text("7", cx));
+        let up = gpui::MouseUpEvent {
+            position,
+            modifiers,
+            button: gpui::MouseButton::Left,
+            click_count: 1,
+        };
+        window.dispatch_event(gpui::PlatformInput::MouseUp(up), cx);
+    });
+    it.shown.run_until_parked();
+    assert_eq!(it.chosen(), Err("doc.merge.bad_number"), "7 is in the box");
+    // Then a good preview; a stale one opens first.
+    type_in(&mut it.shown, "doc-merge-record", "backspace 2");
+    click(&mut it.shown, "doc-merge-preview");
+    let (docs, source) = (it.docs.clone(), it.source);
+    let name = it.cx.update(|app| {
+        let template = docs.read(app).tab(source).expect("a tab").name.to_string();
+        Docs::text(
+            app,
+            "doc.merge.preview_name",
+            &[("name", &template), ("n", "2")],
+        )
+    });
+    settle(&it.cx, |app| {
+        docs.read(app).core.tabs.iter().any(|tab| tab.name == name)
+    });
+    let tabs = it.cx.update(|app| super::tabs(app, &docs));
+    assert_eq!(tabs, 2, "only record 2 is previewed");
 }

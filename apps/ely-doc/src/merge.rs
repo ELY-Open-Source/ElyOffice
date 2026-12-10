@@ -256,31 +256,39 @@ impl Docs {
 impl Render for Merge {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (docs, this) = (self.docs.clone(), cx.entity());
-        if self.numbers.is_none() {
-            let mut field = |key: &str| {
-                let label = Docs::text(cx, key, &[]);
-                let input = cx.new(|cx| {
-                    TextInput::new(window, cx)
-                        .label(label)
-                        .filter(|ch| ch.is_ascii_digit())
-                });
-                cx.observe(&input, |_, _, cx| cx.notify()).detach();
-                input
-            };
-            self.numbers = Some(Numbers {
-                record: field("doc.merge.record"),
-                from: field("doc.merge.range_from"),
-                to: field("doc.merge.range_to"),
-            });
-            let rows = self.table.as_ref().map_or(1, |table| table.rows.len());
-            self.reset(rows, cx);
-        }
-        let numbers = self.numbers.as_ref().expect("made above");
-        let (record_field, from_field, to_field) = (
-            numbers.record.clone(),
-            numbers.from.clone(),
-            numbers.to.clone(),
-        );
+        let (record_field, from_field, to_field) = match &self.numbers {
+            Some(numbers) => (
+                numbers.record.clone(),
+                numbers.from.clone(),
+                numbers.to.clone(),
+            ),
+            None => {
+                let mut field = |key: &str| {
+                    let label = Docs::text(cx, key, &[]);
+                    let input = cx.new(|cx| {
+                        TextInput::new(window, cx)
+                            .label(label)
+                            .filter(|ch| ch.is_ascii_digit())
+                    });
+                    cx.observe(&input, |_, _, cx| cx.notify()).detach();
+                    input
+                };
+                let numbers = Numbers {
+                    record: field("doc.merge.record"),
+                    from: field("doc.merge.range_from"),
+                    to: field("doc.merge.range_to"),
+                };
+                let made = (
+                    numbers.record.clone(),
+                    numbers.from.clone(),
+                    numbers.to.clone(),
+                );
+                self.numbers = Some(numbers);
+                let rows = self.table.as_ref().map_or(1, |table| table.rows.len());
+                self.reset(rows, cx);
+                made
+            }
+        };
         let danger = cx.theme().colors.danger;
         let text = |key: &str| Docs::text(cx, key, &[]);
         let choose = {
@@ -338,11 +346,13 @@ impl Render for Merge {
             ),
         );
         let preview = {
-            let (docs, table) = (docs.clone(), table.clone());
+            let (docs, table, this) = (docs.clone(), table.clone(), this.clone());
             Button::new("doc-merge-preview", text("doc.merge.preview"))
                 .size(ControlSize::Sm)
                 .disabled(record.is_err())
                 .on_click(move |_, _, cx| {
+                    // Read at the click, not when drawn.
+                    let record = this.read(cx).record(table.rows.len(), cx);
                     let Ok(at) = record.map(|n| n - 1) else {
                         return;
                     };
@@ -392,15 +402,27 @@ impl Render for Merge {
         };
         let boxed = |id: &'static str, input: Entity<TextInput>| {
             div()
-                .w_full()
-                .max_w_24()
+                .w_24()
+                .flex_none()
                 .debug_selector(move || id.into())
                 .child(input)
         };
+        let named =
+            |id: &'static str, key: &str| div().debug_selector(move || id.into()).child(text(key));
         let range = (self.scope == Scope::Range).then(|| {
+            // Each label wraps with its box.
+            let pair = || div().flex().items_center().gap_1();
             row()
-                .child(boxed("doc-merge-from", from_field))
-                .child(boxed("doc-merge-to", to_field))
+                .child(
+                    pair()
+                        .child(named("doc-merge-from-name", "doc.merge.range_from"))
+                        .child(boxed("doc-merge-from", from_field)),
+                )
+                .child(
+                    pair()
+                        .child(named("doc-merge-to-name", "doc.merge.range_to"))
+                        .child(boxed("doc-merge-to", to_field)),
+                )
         });
         let generate = {
             let (this, table) = (this.clone(), table.clone());

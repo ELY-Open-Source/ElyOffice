@@ -7,7 +7,7 @@ apps/ely-doc/src/menu.rs	unreachable	unreachable!("offer_menu refuses them")	lin
 apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| docs.choose_csv(cx)) .expect("the documents live")	linux,macos,windows	the documents live
 apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| docs.insert_field(&header, cx)) .expect("the documents live")	linux,macos,windows	the documents live
 apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| { if let Some(source) = docs.source(cx) { docs.preview_record(source, &table, at, cx) } }) .expect("the documents live")	linux,macos,windows	the documents live
-apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| { let Some(source) = docs.source(cx) else { return; }; docs.pick(true, cx, move |docs, folder, cx| { docs.generate(source, table, pdf, folder, cx) }) }) .expect("the documents live")	linux,macos,windows	the documents live
+apps/ely-doc/src/merge.rs	expect_used	docs.update(cx, |docs, cx| { let Some(source) = docs.source(cx) else { return; }; docs.pick(true, cx, move |docs, folder, cx| { docs.generate(source, table, records, pdf, folder, cx) }) }) .expect("the documents live")	linux,macos,windows	the documents live
 apps/ely-doc/src/merge/run.rs	expect_used	worker.lock().expect("the worker lock")	linux,macos,windows	the worker lock
 apps/ely-doc/src/navigate.rs	expect_used	docs.update(cx, |docs, cx| docs.jump(to, cx)) .expect("the documents live")	linux,macos,windows	the documents live
 apps/ely-doc/src/navigate.rs	expect_used	key.parse().expect("an outline index")	linux,macos,windows	an outline index
