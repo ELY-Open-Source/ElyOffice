@@ -3128,10 +3128,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 PASS。全量 verify：cargo test 3259 过 0 败，仅 panics 败：R28.75 新增 `expect("made above")` 且生成处的调用文字变了（21d5b104 起 main 的 CI 同败）。改：首次绘制建框改为 `match`，不再 `expect`；`scripts/panics.tsv` 生成一行换成新文字；`panics.py` 过
 - [ ] R28.95 #218（liusuo135，2026-12-10T23:32Z，缺陷，ElyMark macOS）：打字机模式（F9）下左键按住未放时正文已自动居中，松开即选中多行；要求按住期间不居中，单击松开后再居中，拖选不居中，键入照旧
   - 根因在组件库：按下打开块、移动光标，下一帧 `render` 调 `center_current`（组件库 8a62e189，ely-documents 的 visual.rs 第 374 行与 look.rs），`list.scroll_by` 把正文移到按住的指针下
-  - 处置：修在组件库（常设决定：组件库的修复在其仓库做；本会话不改项目目录外的文件），2026-12-10T23:55Z 报为组件库议题 #38；其修复合入、CI 绿后改钉到当时 main 头，ElyMark 加单测（打字机模式按下到松开之间不滚动，松开后居中），回复并关 #218
+  - 处置：修在组件库（常设决定：组件库的修复在其仓库做；本会话不改项目目录外的文件），2026-12-10T23:49Z 报为组件库议题 #38；其修复合入、CI 绿后改钉到当时 main 头，ElyMark 加单测（打字机模式按下到松开之间不滚动，松开后居中），回复并关 #218
   - 假设：组件库在冻结前修好即随 0.1.21；否则 #218 为等待上游，不挡发布（先例：等待中的议题不挡）
   - 依赖：组件库议题 #38。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
-  - 2026-12-11T00:05Z：#218 回复（writer 文案）：已复现、链到组件库 #38，修复发布后再回复，议题保持开启
+  - 2026-12-10T23:50Z：#218 回复（writer 文案）：已复现、链到组件库 #38，修复发布后再回复，议题保持开启
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
