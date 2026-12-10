@@ -39,7 +39,7 @@ fn installed() -> Vec<String> {
         .collect()
 }
 
-/// A document with one span in each font.
+/// A document with one English span in each font.
 fn document() -> String {
     let (mut faces, mut styles, mut spans) = (String::new(), String::new(), String::new());
     let chinese = CHINESE.iter().flat_map(|(zh, en, _)| [*zh, *en]);
@@ -49,13 +49,13 @@ fn document() -> String {
             "<style:font-face style:name=\"{font}\" svg:font-family=\"&apos;{font}&apos;\"/>"
         );
         styles += &format!(
-            "<style:style style:name=\"T{at}\" style:family=\"text\"><style:text-properties style:font-name=\"{font}\"/></style:style>"
+            "<style:style style:name=\"T{at}\" style:family=\"text\"><style:text-properties style:font-name=\"{font}\" fo:language=\"en\" fo:country=\"US\"/></style:style>"
         );
         spans += &format!("<text:span text:style-name=\"T{at}\">word{at} 中文字体</text:span> ");
     }
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
-<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:font-face-decls>{faces}</office:font-face-decls><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:text><text:p>{spans}</text:p></office:text></office:body></office:document>"#
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:font-face-decls>{faces}</office:font-face-decls><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:text><text:p>{spans}</text:p></office:text></office:body></office:document>"#
     )
 }
 

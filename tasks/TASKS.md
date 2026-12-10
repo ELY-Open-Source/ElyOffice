@@ -3088,11 +3088,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机：`tests::view` 20 过；clippy、rustfmt、`check.sh`、`comments.py` 过。Mac arm64：`tests::view` 20 过
   - 第 2 轮 PASS。勾选
   - 已办：留言 7586192369（writer 撰，带 `<!-- ely:R28.74:done -->`），#216 已关闭（completed）
-- [ ] R28.92 Omarchy 上 ElyDoc 替代字体单测又败（R21.37g 所记同一症状，当时未查到原因）：文档要 FangSong 而缺字时画在 Noto Fangsong KSS Rotated（竖排用的朝鲜仿宋）与 DejaVu Math TeX Gyre，应为 Noto Serif SC；查根因并修，挡发布（Linux 的 `release-tests.sh` 不过）
+- [x] R28.92 Omarchy 上 ElyDoc 替代字体单测又败（R21.37g 所记同一症状，当时未查到原因）：文档要 FangSong 而缺字时画在 Noto Fangsong KSS Rotated（竖排用的朝鲜仿宋）与 DejaVu Math TeX Gyre，应为 Noto Serif SC；查根因并修，挡发布（Linux 的 `release-tests.sh` 不过）
   - 现象：2026-12-10 12:56 EST 起在 Omarchy 必现（单跑也败，带与不带 0240 皆败）；12-09 06:24 与 12-10 11:28Z 的 verify 皆过。其间该机系统字体、/etc/fonts、系统字体缓存未变（pacman 无更新，最新变动 11-22）；唯 `~/.local/share/fonts` 装过又删去 simfang（R28.61 复现用，12:31 EST 删）
   - 已查：内核随带的 fontconfig 2.18.0（`libfontconfig-lo.so.1.16.1`）读同样的规则与 `fc_local.conf`，查 `FangSong:lang=en-us` 得 Noto Fangsong KSS Rotated（genericfamily=13），`FangSong,serif` 得 Noto Serif SC，`仿宋`、`KaiTi` 得 Noto Serif SC：48-guessfamily.conf 由名字给查询 genericfamily=13（fangsong），Noto Fangsong KSS 也是 13，2.18 先比 genericfamily 后比家族名，Ely 的 FangSong → Noto Serif SC 别名输了。空的 fontconfig 缓存（XDG_CACHE_HOME 指向空目录）下单跑仍败，非缓存
   - 未明：为何此前同机同规则会过（R21.37c 那两轮也是时败时过）
-  - 依赖：无。文件：待定
+  - 顾问（c）：修在 `ely-fonts.conf`，不改内核的查询；猜时过时败随运行的语言。实测否：改前单测在 `LANG=zh_CN.UTF-8` 与 en_US 下皆败，同样画在 Noto Fangsong KSS Rotated；时过时败的来由仍未明
+  - 修：`ely-fonts.conf` 在 FangSong 别名后加一条 pattern 规则，查询的首个家族为 FangSong 且 genericfamily 为 fangsong 时，把该值换成 serif（fc_local.conf 在系统规则之后读，盖过 48-guessfamily 的猜测）。fontconfig 探针：改前 `FangSong`（en-us、zh-cn、无语言）皆得 Noto Fangsong KSS Rotated，改后皆得 Noto Serif SC；仿宋、KaiTi、SimSun 改前改后皆 Noto Serif SC
+  - 测试：`stand_ins` 的各段标 `fo:language="en"`、`fo:country="US"`，西文字体的查询不再随运行环境的语言
+  - 第 1 轮 FAIL（reviewer）：规则的家族测试缺 `qual` 即 any，FangSong 只作后备（如 `DejaVu Sans,FangSong,sans-serif`）也命中，`assign_replace` 又整表换掉 genericfamily。第 2 轮修：家族测试 `qual="first"`，加 genericfamily 为 fangsong 的测试，`assign` 只换该值。探针（新规则 / 原文件）：`FangSong`、`fangsong` 得 Noto Serif SC / Noto Fangsong KSS Rotated；`DejaVu Sans,FangSong,sans-serif`、`Liberation Sans,FangSong` 两者同为 genericfamily 2、首字体；`FangSong,sans-serif` 两者同为 2、Liberation Sans；仿宋、SimSun 两者同为 Noto Serif SC
+  - 证据（Omarchy）：改前单测 4 次皆败（旧测试、新测试各在 en_US 与 zh_CN 下，FangSong 画在 DejaVu Math TeX Gyre 与 Noto Fangsong KSS Rotated）；以第 1 轮的规则重建内核（BUILD_EXIT 0，内核编号 4d71783a）后新测试在 en_US、zh_CN 下皆过；以第 2 轮的规则再重建（BUILD_EXIT 0，内核编号 d0cc9db3）后同样两者皆过。第 2 轮 PASS（reviewer）。改动只在 Linux 生效（别名只并入 Linux 的 fc_local.conf，`stand_ins` 只在 Linux 编），故 verify 只跑 Omarchy：内核 d0cc9db3 上 `python3 scripts/verify.py` 过（VERIFY_EXIT 0，103 组 test result ok，"every check passed"）；本机 `scripts/check.sh` 过
+  - 依赖：无。文件：`packaging/libreoffice/ely-fonts.conf`、`apps/ely-doc/src/tests/fonts/stand_ins.rs`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
