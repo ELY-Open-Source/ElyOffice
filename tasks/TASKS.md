@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-10T01:17:00Z
+上次扫描：2026-12-10T05:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -2380,6 +2380,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-09T09:17Z：新议题 #215（维护者，ely-gpui-pre 五个 rev 换到 0.3.16 头 0a828137），并入 R28.60；#213 报告者未回，#214 已关；无新 PR。gpui-pre 仍 0.3.16（crates.io 最新）；ely-gpui-pre 0.3.16 头 0a828137，`[patch.crates-io]` 仍 95b1ddd3（R28.60 换，三机 verify 在跑）；组件库 c4498099 CI success（R28.49 换到它），main 头 2d6fb87b（只改 ely-terminal，CI 在跑），下次跟；main 的 ecb757de、6c39cea7 CodeQL success，`pr` 在跑
 
+扫描 2026-12-10T05:17Z：01:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 进到 cc77c2e4（对 pin 685bcba8 多 1 个提交，只改 `tasks/github.md`），其 CI 在跑，立 R28.72；main 头 9e6cd971 的 pr 与 CodeQL 皆 success
+
 扫描 2026-12-10T01:17Z：21:17Z 以后无新议题、新 PR、留言与 review；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16（crates.io 最新），五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 进到 1defed22（对 pin d5312025 多 2 个提交：bench 预算、CI 与脚本、`compat/kit/Cargo.toml`、记录，库代码无改动），其 CI 在跑，立 R28.71；main 头 f37979c3 的 pr 与 CodeQL 皆 success。本机连不上 elysia.heiyu.space（LazyCat 网络自应用重启后未通），发布机 7884 的内核重建（00:19Z 起）结果未知
 
 扫描 2026-12-09T21:17Z（等 R28.70 审完后做）：17:17Z 以后只 #211 有更新，是本仓库答复并关闭它；#210、#213 报告者未回，PR #182 作者未回。gpui-pre 仍 0.3.16，五个 rev 即 ely-gpui-pre 0.3.16 头 0a828137；组件库 main 头 f4bbe4c9（对 a447c75e 只改记录）CI 在跑，R28.68 照旧等。main 的 CI：0a324b4c 的 `pr` 败于 format 与 comments（372f7aca 修，其 `pr` success）；36f99572 的 `pr` 败于 comments（同由 372f7aca 修）；adfc88e8、32064076 的 `pr` checks 败于 records（TASKS.md 引本机文件未标“本机，未入库”，此后的提交已修，372f7aca 的 `pr` success）；183c01d0、b68fe941、f52e2f99 的在跑，下次按原提交再核。
@@ -3044,6 +3046,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：02:00Z 组件库 main 已进到 685bcba8（对 1defed22 只改 TASKS.md），其 CI（run 48452959014）在跑；记录误写 1defed22 为 main 头，已删。等 685bcba8 的 CI 绿后改钉到它
   - 03:10Z：685bcba8 的 CI（run 48452959014）全部任务成功，仍是 main 头。改钉 685bcba8：`Cargo.toml` rev、`Cargo.lock` 31 行组件库源、AGENTS.md 的 pin 改 685bcba；无 1defed2 残留；`cargo metadata --locked` 过，整个工作区 clippy -D warnings 无告警，`agents_md.py` 141 个名字皆公开（相邻检出 1defed22，685bcba8 对它只改 TASKS.md）。verify 沿用 21:45Z 三机那次
   - 第 2 轮 PASS（685bcba8 即 main 头，CI 14 项皆过；锁文件只换 31 行组件库源）。勾选
+- [ ] R28.72 组件库 main cc77c2e4（2026-12-10）对 pin 685bcba8 多 1 个提交（只改 `tasks/github.md`，库 crate 无代码改动）：其 CI 绿后把 `ely-gpui-component` 的 rev 换到当时的 main 头，`Cargo.lock` 只动组件库源行，clippy 与 `agents_md.py` 过；无代码改动时沿用上次三机 verify
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
