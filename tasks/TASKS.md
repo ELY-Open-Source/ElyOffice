@@ -3080,6 +3080,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 00:20Z（2026-12-10）：发布机 7884 恢复可连（用户告知）；先前 0238 的重建中断在 230 个补丁。照 `w.cmd` 拉到 caa3d144（231 个补丁）重建共享内核，再跑 `logs::stalled paged`
   - 已办：发布机 7884 的共享内核以 231 个补丁重建完（caa3d144，BUILD_EXIT 0，`apply-lo-patches.sh --check` 0，内核编号 1b255952，19:32 EST）；`logs::stalled paged` 5 过 0 败。发布前置的“新补丁先在各机共享引擎重建”四棵树皆已满足
   - 依赖核对（04:05Z）：所列各条皆 [x]，唯 R28.44 为 [!]，其余工作由 R28.53、R28.69 做完（见 R28.44 去向）。发布后待办：#195 留言（writer 撰），标等报告者
+  - 14:20Z：组织的自托管 runner `elysia-windows`（发布机 7884）离线；其服务停在 05:01Z，诊断日志末行“Failed to create a session. The runner registration has been deleted from the server”，退出码 1，服务未再起（注册 478 仍在组织里）。起服务后即 online；冻结的那次扫描前再核四台 runner 皆 online
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
