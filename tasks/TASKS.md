@@ -3126,6 +3126,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：预览按钮在点击时读记录框（`record`），无效即返回；范围行在起、止两框前画 `doc.merge.range_from`、`doc.merge.range_to`。单测 `typed::preview_reads_the_record_at_the_click`：按下预览后，在同一次更新里把记录框改成 7 并松开（其间不画帧），再正常预览记录 2，只开出记录 2 一个预览；改回绘制时取号即败（开出 3 个标签）。`a_typed_range_reaches_generate_without_enter` 加两标签可见；去掉“起始”标签即败。实测：按下与松开之间发键盘事件时 gpui 不发点击，故测试直接改框中文字。ely-doc merge 17 过；clippy `-D warnings`、check.sh、records.py 过
   - 第 1 轮 FAIL，待修 1：起、止标签与框是换行行里的四个独立子项，侧栏 320 px 宽时“结束”可留在上一行而它的框落到下一行。改：每个标签与其框包成一组再换行；三个数字框改为定宽 `w_24`、不收缩（原 `w_full` 在组内宽度为 0）。单测在 320 px 宽的窗口里断言两标签各与其框同行、框宽大于 40 px；改回四个独立子项即败。ely-doc merge 17 过；clippy `-D warnings`、check.sh 过
   - 第 2 轮 PASS。全量 verify：cargo test 3259 过 0 败，仅 panics 败：R28.75 新增 `expect("made above")` 且生成处的调用文字变了（21d5b104 起 main 的 CI 同败）。改：首次绘制建框改为 `match`，不再 `expect`；`scripts/panics.tsv` 生成一行换成新文字；`panics.py` 过
+- [ ] R28.95 #218（liusuo135，2026-12-10T23:32Z，缺陷，ElyMark macOS）：打字机模式（F9）下左键按住未放时正文已自动居中，松开即选中多行；要求按住期间不居中，单击松开后再居中，拖选不居中，键入照旧
+  - 根因在组件库：按下打开块、移动光标，下一帧 `render` 调 `center_current`（组件库 8a62e189，ely-documents 的 visual.rs 第 374 行与 look.rs），`list.scroll_by` 把正文移到按住的指针下
+  - 处置：修在组件库（常设决定：组件库的修复在其仓库做；本会话不改项目目录外的文件），2026-12-10T23:55Z 报为组件库议题 #38；其修复合入、CI 绿后改钉到当时 main 头，ElyMark 加单测（打字机模式按下到松开之间不滚动，松开后居中），回复并关 #218
+  - 假设：组件库在冻结前修好即随 0.1.21；否则 #218 为等待上游，不挡发布（先例：等待中的议题不挡）
+  - 依赖：组件库议题 #38。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
