@@ -9,7 +9,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use ely_platform::update::{Release, sign};
@@ -24,13 +24,6 @@ pub enum Reply {
     /// Sends no headers; flags the request heard, then the hang-up.
     Mute {
         heard: Arc<AtomicBool>,
-        closed: Arc<AtomicBool>,
-    },
-    /// Flags the request heard, awaits `go`, redirects, flags the hang-up.
-    Held {
-        heard: Arc<AtomicBool>,
-        go: Arc<AtomicBool>,
-        to: String,
         closed: Arc<AtomicBool>,
     },
     /// Sets `cancel`, then closes without a response.
@@ -88,31 +81,6 @@ fn respond(mut stream: TcpStream, routes: &[(String, Reply)]) {
             "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         )
         .into_bytes(),
-        Some(Reply::Held {
-            heard,
-            go,
-            to,
-            closed,
-        }) => {
-            heard.store(true, Ordering::Relaxed);
-            let started = Instant::now();
-            // Polls for the test's go-ahead.
-            while !go.load(Ordering::Relaxed) {
-                assert!(
-                    started.elapsed() < Duration::from_secs(10),
-                    "the test never released the redirect"
-                );
-                thread::sleep(Duration::from_millis(20));
-            }
-            let _ = stream.write_all(
-                format!(
-                    "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                )
-                .as_bytes(),
-            );
-            hung_up(&mut stream, &closed);
-            return;
-        }
         Some(Reply::Drop(cancel)) => {
             cancel.store(true, Ordering::Relaxed);
             return;

@@ -482,7 +482,88 @@ impl<T: Transport> Transport for Idle<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::{file_name, secure_host};
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        },
+        thread,
+        time::Duration,
+    };
+
+    use super::{Leaving, download_agent, fetch, file_name, secure_host};
+
+    /// `/a` redirects to `/b`, first setting `left`; `/b` flags `reached`.
+    fn redirecting(left: Option<Arc<AtomicBool>>) -> (String, Arc<AtomicBool>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let reached = Arc::new(AtomicBool::new(false));
+        let (to, flag) = (format!("{base}/b"), reached.clone());
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") && stream.read(&mut byte).unwrap() == 1 {
+                    request.push(byte[0]);
+                }
+                let reply = if request.starts_with(b"GET /a ") {
+                    if let Some(left) = &left {
+                        left.store(true, Ordering::Relaxed);
+                    }
+                    format!(
+                        "HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    )
+                } else {
+                    flag.store(true, Ordering::Relaxed);
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+                        .to_string()
+                };
+                stream.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        (base, reached)
+    }
+
+    #[test]
+    fn a_redirect_is_followed_while_the_caller_stays() {
+        let (base, reached) = redirecting(None);
+        let left = AtomicBool::new(false);
+        let mut response = fetch(
+            &download_agent(Duration::from_secs(5)),
+            &format!("{base}/a"),
+            &left,
+        )
+        .unwrap();
+        assert_eq!(response.body_mut().read_to_string().unwrap(), "ok");
+        assert!(reached.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn a_redirect_read_after_the_caller_left_is_refused() {
+        let left = Arc::new(AtomicBool::new(false));
+        let (base, reached) = redirecting(Some(left.clone()));
+        let error = fetch(
+            &download_agent(Duration::from_secs(5)),
+            &format!("{base}/a"),
+            &left,
+        )
+        .expect_err("the redirect was followed");
+        assert_eq!(
+            format!("{error:#}"),
+            format!("the caller left before {base}/b")
+        );
+        assert!(!reached.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn leaving_marks_the_caller_gone() {
+        let left = Arc::new(AtomicBool::new(false));
+        drop(Leaving(left.clone()));
+        assert!(left.load(Ordering::Relaxed));
+    }
 
     #[test]
     fn plain_http_is_for_this_machine_only() {

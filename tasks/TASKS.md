@@ -3188,8 +3188,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（report i8fcd5kfbxtbzfsmzc2ne7mx）：只缺测试的次序证据；advisor (b)（report v39gec62c24ea9xpbgzta2lb）定根因为测试靠时长而非事件次序，且未对去掉修复的代码跑过。改：`Held` 等 `go` 限 10 秒，发 302 后等客户端挂断（证明 302 已处理），重定向测试 idle 30 秒、断言取消 1 秒内返回、挂断后 1 秒内目标无请求；新 `Reply::Drop` 先置取消再无响应地断开，新测 `a_cancel_racing_a_failed_request_is_a_cancel`；收前的取消检查与收后的重复，删去。变异：去掉 `left` 检查即重定向测试败、去掉收后检查即新测败、换回 HEAD 的 update.rs 即三测败，各 3 次皆败；原代码连跑 5 次全过
   - [!] 下载取消修复三轮未过（第 3 轮 FAIL：reviewer 回报，无 report_id）。代码无未决缺陷；未解决的是测试证据：`Reply::Held` 丢弃 302 的写入结果，挂断判断把 ConnectionReset 也算作“已挂断”；客户端在 302 前就断开时（Windows 回环上写入得 10054、随后读也得 10054），`handled` 仍被置位，重定向测试两条断言照过。须让发送失败即测试失败，并区分“302 已处理后挂断”与“连接先已结束”。代码与测试照第 3 轮所审的提交；余下的测试缺口另立 R28.101
   - 待办：#218（组件库 #38）、#219（组件库 #39）、#220（ely-gpui-pre #1）上游修好、改钉、回复并关闭后才推标签
-- [ ] R28.101 重定向取消测试的证据（R28.90 下取消修复的 [!] 余项，发布阻断）：`Reply::Held` 的 302 写入失败即测试失败；302 须在服务端收到请求后 5 秒内发出（客户端等响应头 15 秒，取消不关连接，故此时客户端必在等），否则测试失败；只在写入成功后才判挂断
-  - 完成标准：去掉 `left` 检查时重定向测试仍败；客户端先断开时测试败（不再误过）；`ely-platform` 全过，check.sh 过
+- [x] R28.101 重定向取消测试的证据（R28.90 下取消修复的 [!] 余项，发布阻断）：证明调用方离开后下载线程不再跟随重定向
+  - 完成标准（第 2 轮后改，原为端到端套接字证据）：两环各有单测且各自的变异即败——`fetch` 读到 302 时 `left` 已置位即返回“the caller left before <目标>”且目标未收到请求，`left` 未置位时照常跟随；`Leaving` 析构置位 `left`。`stream` 里守卫绑到函数结束、与线程共用同一标志（update.rs 的 `_leaving` 与 `left.clone()` 两行）经审阅确认，无测试（要测须给已审代码加接缝），删掉守卫行的变异无测试能抓。`ely-platform` 全过，check.sh 过
+  - 端到端放弃的原因：套接字只显示客户端走了，不显示为何走；“读了 302 后拒绝”与“先已断开”在套接字上无法区分（Windows 上重置、Linux 上干净关闭都可在未读时出现），两轮皆败于此（advisor (b) report crfh1fm73phpjap7fmf15p1i）
+  - 做法：`Held` 发 302 前以非阻塞 `peek` 断言连接仍开（得 WouldBlock；对端已关得 0 或重置即断言败），写入失败即 `expect` 败；等 `go` 限 5 秒。服务线程断言败时 `handled` 不置位，测试以“the client never handled the redirect”败。变异各 3 次：去掉 `left` 检查即败于 update.rs:411；响应头超时改 500 毫秒且测试放行前睡 2 秒（客户端先断开）即败于 served/mod.rs:109 与 update.rs:408；原代码连跑 5 次全过，`ely-platform` 全过，clippy 净，check.sh、panics.py 过
+  - 第 1 轮 FAIL（report i6mtidcf10djwwrsqr8r772h）：5 秒期限只在等 `go` 时查、计时在置 `heard` 之后；挂断以 10054 重置也算已处理（客户端可未读即重置）。改：计时移到置 `heard` 前，发送前再查 5 秒；发送后只认干净关闭（读得 0）为已处理，重置等即断言败。证据：真实客户端连跑 8 次全过（ureq 读完 302 后干净关闭）；临时测试以裸套接字发请求后不读即关（重置）则 `handled` 不置位，读完再关则置位，各 3 次如此（临时文件已删）；去掉 `left` 检查仍败于 update.rs:411（3 次）
+  - 第 2 轮 FAIL（report xg4grezy7uw8jfu5m2095d4c）：Linux 回环上客户端在 `peek` 与写入之间干净关闭，302 照样写成、读得 0，未读也判已处理；5 秒期限未在发送后再查。根因（advisor (b) 认可）：判断在客户端内部，套接字证据给不出。改：去掉 `Reply::Held` 与集成测试 `a_redirect_after_a_cancel_is_not_followed`；update.rs 单测 `a_redirect_read_after_the_caller_left_is_refused`（服务端收请求后先置 `left` 再发 302，顺序由构造定）、正例 `a_redirect_is_followed_while_the_caller_stays`、`leaving_marks_the_caller_gone`。变异：`left` 检查改恒过即前者败；`Leaving` 析构改置 false 即后者败
+  - 第 3 轮 PASS（reviewer）：负例要求对 /b 的确切拒绝、/b 未收请求，正例照常跟随；`Leaving` 析构置位；`stream` 的接线经审阅确认，缺测已写进完成标准
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
