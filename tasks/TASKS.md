@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-11T13:17:12Z
+上次扫描：2026-12-11T15:59:36Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3126,6 +3126,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：预览按钮在点击时读记录框（`record`），无效即返回；范围行在起、止两框前画 `doc.merge.range_from`、`doc.merge.range_to`。单测 `typed::preview_reads_the_record_at_the_click`：按下预览后，在同一次更新里把记录框改成 7 并松开（其间不画帧），再正常预览记录 2，只开出记录 2 一个预览；改回绘制时取号即败（开出 3 个标签）。`a_typed_range_reaches_generate_without_enter` 加两标签可见；去掉“起始”标签即败。实测：按下与松开之间发键盘事件时 gpui 不发点击，故测试直接改框中文字。ely-doc merge 17 过；clippy `-D warnings`、check.sh、records.py 过
   - 第 1 轮 FAIL，待修 1：起、止标签与框是换行行里的四个独立子项，侧栏 320 px 宽时“结束”可留在上一行而它的框落到下一行。改：每个标签与其框包成一组再换行；三个数字框改为定宽 `w_24`、不收缩（原 `w_full` 在组内宽度为 0）。单测在 320 px 宽的窗口里断言两标签各与其框同行、框宽大于 40 px；改回四个独立子项即败。ely-doc merge 17 过；clippy `-D warnings`、check.sh 过
   - 第 2 轮 PASS。全量 verify：cargo test 3259 过 0 败，仅 panics 败：R28.75 新增 `expect("made above")` 且生成处的调用文字变了（21d5b104 起 main 的 CI 同败）。改：首次绘制建框改为 `match`，不再 `expect`；`scripts/panics.tsv` 生成一行换成新文字；`panics.py` 过
+  - 扫描 2026-12-11T15:59Z：#217（已关）报告者 tomjuggler 留言 7626408477（15:58:56Z）致谢，无新问题，只记 id；无新议题、新 PR、PR 评论；main 头 76db8c64（R28.99）的 pr、Push on main 皆 success（pr 的 macOS 任务首次因托管机器容量被取消，重跑过）
 - [ ] R28.95 #218（liusuo135，2026-12-10T23:32Z，缺陷，ElyMark macOS）：打字机模式（F9）下左键按住未放时正文已自动居中，松开即选中多行；要求按住期间不居中，单击松开后再居中，拖选不居中，键入照旧
   - 根因在组件库：按下打开块、移动光标，下一帧 `render` 调 `center_current`（组件库 8a62e189，ely-documents 的 visual.rs 第 374 行与 look.rs），`list.scroll_by` 把正文移到按住的指针下
   - 处置：修在组件库（常设决定：组件库的修复在其仓库做；本会话不改项目目录外的文件），2026-12-10T23:49Z 报为组件库议题 #38；其修复合入、CI 绿后改钉到当时 main 头，ElyMark 加单测（打字机模式按下到松开之间不滚动，松开后居中），回复并关 #218
