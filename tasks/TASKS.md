@@ -3144,6 +3144,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因在 gpui：钉的 ely-gpui-pre 0a828137 的 gpui-pre-linux `wayland/client.rs` 第 1970 行 `Dispatch<wl_seat::WlSeat>`，每个 seat 的 `Capabilities` 都新建 pointer、keyboard，释放旧的并覆盖 `state.wl_pointer`、`state.wl_keyboard`，最后绑定的 Cua-Agent-2 胜出；用户的设备属 seat Hyprland，事件不到窗口（报告者 strace 只见帧回调）。已在钉的源码核对
   - 处置：gpui 的修复只在 ely-gpui-pre 做（常设决定），2026-12-11T05:58Z 报为 ely-gpui-pre 议题 #1；其修复推上 0.3.16 分支后照 R28.60 先例换五个 rev（组件库先跟），回复并关 #220
   - 假设：上游在冻结前修好即随 0.1.21；否则 #220 为等待上游，不挡发布（同 R28.95）。本机与 CI 无多 seat 的 compositor，单测由上游在 gpui 内加
+  - 2026-12-11T05:58Z：#220 回复（writer 文案）：分析无误、链到 ely-gpui-pre #1，修复并升级后回复并关闭，议题保持开启
   - 依赖：ely-gpui-pre 议题 #1。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/standing.md`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
