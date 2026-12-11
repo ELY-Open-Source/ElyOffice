@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-11T05:15:51Z
+上次扫描：2026-12-11T05:57:06Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3140,6 +3140,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：组件库议题 #39。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
   - 2026-12-11T05:19Z：#219 回复（writer 文案）：两种模式取位不同、链到组件库 #39，修复后回复并关闭，议题保持开启
   - 扫描 2026-12-11T05:17Z：01:17Z 后新议题只有 #219（即本条）；无新 PR、无 PR 评论，报告者无回复；crates.io 的 gpui-pre 最新 0.3.16，与钉同；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 27249922 的 pr、Push on main 皆 success
+- [ ] R28.97 #220（CNife，2026-12-11T05:57Z，缺陷，ElyDoc Linux）：Hyprland 加载 cua-hyprland-plugin 后有三个 `wl_seat`（Hyprland、Cua-Agent、Cua-Agent-2），窗口照常绘制、能聚焦，点击与键盘全无反应
+  - 根因在 gpui：钉的 ely-gpui-pre 0a828137 的 gpui-pre-linux `wayland/client.rs` 第 1970 行 `Dispatch<wl_seat::WlSeat>`，每个 seat 的 `Capabilities` 都新建 pointer、keyboard，释放旧的并覆盖 `state.wl_pointer`、`state.wl_keyboard`，最后绑定的 Cua-Agent-2 胜出；用户的设备属 seat Hyprland，事件不到窗口（报告者 strace 只见帧回调）。已在钉的源码核对
+  - 处置：gpui 的修复只在 ely-gpui-pre 做（常设决定），2026-12-11T05:58Z 报为 ely-gpui-pre 议题 #1；其修复推上 0.3.16 分支后照 R28.60 先例换五个 rev（组件库先跟），回复并关 #220
+  - 假设：上游在冻结前修好即随 0.1.21；否则 #220 为等待上游，不挡发布（同 R28.95）。本机与 CI 无多 seat 的 compositor，单测由上游在 gpui 内加
+  - 依赖：ely-gpui-pre 议题 #1。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/standing.md`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
