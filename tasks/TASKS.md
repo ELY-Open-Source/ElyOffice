@@ -3146,8 +3146,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设：上游在冻结前修好即随 0.1.21；否则 #220 为等待上游，不挡发布（同 R28.95）。本机与 CI 无多 seat 的 compositor，单测由上游在 gpui 内加
   - 2026-12-11T05:58Z：#220 回复（writer 文案）：分析无误、链到 ely-gpui-pre #1，修复并升级后回复并关闭，议题保持开启
   - 依赖：ely-gpui-pre 议题 #1。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/standing.md`
-- [ ] R28.98 组件库 main a048a9e0（2026-12-11T06:03Z，T87）对钉 8a62e189 改 ely-documents 的 look.rs、mod.rs、point.rs、span.rs、visual.rs：打字机模式左键按住不居中，单击松开后居中，拖选不动（#38 的部分修复，上游 T87 标 `[!]`，#38 保持开启）；公开接口不变（其 api、semver 过）
+- [x] R28.98 组件库 main a048a9e0（2026-12-11T06:03Z，T87）对钉 8a62e189 改 ely-documents 的 look.rs、mod.rs、point.rs、span.rs、visual.rs：打字机模式左键按住不居中，单击松开后居中，拖选不动（#38 的部分修复，上游 T87 标 `[!]`，#38 保持开启）；公开接口不变（其 api、semver 过）
   - 做：其 CI 全绿后把 `ely-gpui-component` 的 rev 换到 a048a9e0（`Cargo.toml`、`Cargo.lock`、`AGENTS.md` 的 pin），ElyMark 单测与全量 verify；#218 未全修（上游所记两个余项：在另一块键入后按下仍居中、超 128 KiB 的文本按下丢失），#218 仍等上游
+  - 改：组件库 a048a9e0 的 CI 全绿（gate、msrv、pixels 三端，api、semver、deny、bench、site，07:15Z）；`Cargo.toml` rev 与 `AGENTS.md` pin 换成 a048a9e，`Cargo.lock` 只换组件库 31 个包的来源行
+  - 第 1 轮 FAIL，待修 2：① `cargo update -p ely-gpui-component` 另把 8 条注册表依赖边换了版本（arboard 等 7 个包的 windows-sys 0.52.0 换成 0.60.2、0.61.2，cssparser-macros 的 syn 2.0.119 换成 3.0.6），上游未改清单；② 条下“只换来源、41 行”与之不符。改：还原 `Cargo.lock`，只把 31 个组件库包来源行的 rev 由 8a62e189 换成 a048a9e0，`cargo metadata --locked` 接受；条下改写。全量 `python scripts/verify.py` 重跑过：cargo test 3259 过 0 败 10 忽略，其余检查皆过，`Cargo.lock` 仍只 31 行来源变动
+  - 第 2 轮 PASS（reviewer 逐字节核对：基于 8e84f958 只换 31 行来源即得现在的 `Cargo.lock`；`agents_md.py`、`records.py`、`git diff --check` 过）。#218 仍开，等上游两个余项
   - 依赖：组件库 a048a9e0 的 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
