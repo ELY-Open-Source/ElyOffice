@@ -3146,6 +3146,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设：上游在冻结前修好即随 0.1.21；否则 #220 为等待上游，不挡发布（同 R28.95）。本机与 CI 无多 seat 的 compositor，单测由上游在 gpui 内加
   - 2026-12-11T05:58Z：#220 回复（writer 文案）：分析无误、链到 ely-gpui-pre #1，修复并升级后回复并关闭，议题保持开启
   - 依赖：ely-gpui-pre 议题 #1。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/standing.md`
+- [ ] R28.98 组件库 main a048a9e0（2026-12-11T06:03Z，T87）对钉 8a62e189 改 ely-documents 的 look.rs、mod.rs、point.rs、span.rs、visual.rs：打字机模式左键按住不居中，单击松开后居中，拖选不动（#38 的部分修复，上游 T87 标 `[!]`，#38 保持开启）；公开接口不变（其 api、semver 过）
+  - 做：其 CI 全绿后把 `ely-gpui-component` 的 rev 换到 a048a9e0（`Cargo.toml`、`Cargo.lock`、`AGENTS.md` 的 pin），ElyMark 单测与全量 verify；#218 未全修（上游所记两个余项：在另一块键入后按下仍居中、超 128 KiB 的文本按下丢失），#218 仍等上游
+  - 依赖：组件库 a048a9e0 的 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
