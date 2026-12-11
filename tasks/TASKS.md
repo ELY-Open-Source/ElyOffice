@@ -3162,6 +3162,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机 `python scripts/verify.py`：“verify: every check passed”，cargo test 3259 过 0 败 10 忽略。同时 75c0e870 上 `release-tests.sh` 于 Mac arm64（117 组）与 Omarchy（122 组）皆 RT_EXIT=0（发布前的预跑）
   - 第 1 轮 PASS（reviewer：`Cargo.lock` 对 75c0e870 只差这两包的版本与校验和；`cargo metadata --locked --offline` 过；工作区无直接引用；两校验和与索引一致、未撤回）
   - 依赖：无。文件：`Cargo.lock`
+- [ ] R28.100 发布机 7884（Windows 发布任务的机器）内核源码树 `engines/lo-src` 的 `apply-lo-patches.sh --check` 败（`ci.sh` 第 116 行同跑，Windows 发布任务会败）：报约 300 个“无补丁触及的改动”，全是模式改动（100755 → 100644）与 56 个符号链接
+  - 查：该树的 `.git/config` 为 `filemode = true`、无 `symlinks = false`（本机由 Git for Windows 建的为 `filemode = false`、`symlinks = false`），即由 Cygwin 的 git（`build-libreoffice.sh` 在 Windows 上于 Cygwin 中跑，`git init` 在 `$src/.git` 不在时执行）建；Cygwin git 记执行位、写 Cygwin 式链接，Git for Windows 读出即为改动。该树何时被重建：不知道（`.git/config` 修改于 2026-12-10 12:44 EST；0.1.20 时 `rt0120` 的核对过）
+  - 机器上的修：该树设 `core.filemode false`、`core.symlinks false`，56 个符号链接自钉的提交重新检出（未被补丁触及，内核产物不动）；`--check` 过（232 个补丁），内核编号仍 2b2d0d45
+  - 根因的修：`scripts/build-libreoffice.sh` 在 `git init` 后、取源码前，于 Cygwin 下设这两项。实测（7884，Cygwin git 2.51.0）：小仓库含执行脚本与符号链接，默认设置检出后 Git for Windows 报 `M link.txt`、`M run.sh`；设两项后为空。`scripts/check.sh` 过
+  - 完成标准：上述检出实测；`check.sh` 过；7884 的 `release-tests.sh` 于 d6b63f0d 过（结果记 R28.90 下）
+  - 第 1 轮 FAIL：`&&` 左侧的写入败时 `set -e` 不停；README 未记新设与旧树的迁移。改：两项分两条命令；`scripts/README.md` 记新建时的两项与旧树的两步修。第 2 轮 PASS（reviewer：以桩 git、uname 实跑该 case，任一写入败即停在取源码前，Darwin、Linux 不写）
+  - 依赖：无。文件：`scripts/build-libreoffice.sh`、`scripts/README.md`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份

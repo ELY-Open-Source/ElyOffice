@@ -106,6 +106,13 @@ case $(uname) in
 esac
 if [ ! -d "$src/.git" ]; then
   git init -q "$src"
+  # Cygwin's git sets modes and links Git for Windows flags.
+  case $(uname) in
+    CYGWIN*)
+      git -C "$src" config core.filemode false
+      git -C "$src" config core.symlinks false
+      ;;
+  esac
   git -C "$src" remote add origin https://github.com/LibreOffice/core.git
   git -C "$src" fetch -q --depth 1 origin "$pin"
   git -C "$src" checkout -q FETCH_HEAD
