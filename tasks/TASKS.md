@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-11T05:58:44Z
+上次扫描：2026-12-11T13:17:12Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3147,6 +3147,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-11T05:58Z：#220 回复（writer 文案）：分析无误、链到 ely-gpui-pre #1，修复并升级后回复并关闭，议题保持开启
   - 依赖：ely-gpui-pre 议题 #1。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`docs/standing.md`
   - 扫描 2026-12-11T09:17Z：05:57Z 后只有本方在 #220 的回复；无新议题、新 PR、PR 评论，报告者无回复；#182 头仍 e38da84d，#208 头仍 43115688；crates.io 的 gpui-pre 最新 0.3.16，ely-gpui-pre 0.3.16 头 0a828137，皆与钉同；组件库 main 8983fc30 对钉 a048a9e0（R28.98）只改其任务文件；组件库 #38（一条维护者回复，部分修复）、#39 与 ely-gpui-pre #1 开着；main 头 dc5d8465 的 pr、Push on main 皆 success；四台自托管 runner 皆 online
+  - 扫描 2026-12-11T13:17Z：05:58Z 后无新议题、新 PR、留言或 PR 评论，报告者无回复；#182 头仍 e38da84d，#208 头仍 43115688；crates.io 的 gpui-pre 最新 0.3.16，ely-gpui-pre 0.3.16 头 0a828137，皆与钉同；组件库 main 仍 8983fc30，只改其任务文件；组件库 #38（一条维护者回复）、#39 与 ely-gpui-pre #1 开着，无新回复；main 头 8f2f4930 的 pr、Push on main 皆 success；四台自托管 runner 皆 online
 - [x] R28.98 组件库 main a048a9e0（2026-12-11T06:03Z，T87）对钉 8a62e189 改 ely-documents 的 look.rs、mod.rs、point.rs、span.rs、visual.rs：打字机模式左键按住不居中，单击松开后居中，拖选不动（#38 的部分修复，上游 T87 标 `[!]`，#38 保持开启）；公开接口不变（其 api、semver 过）
   - 做：其 CI 全绿后把 `ely-gpui-component` 的 rev 换到 a048a9e0（`Cargo.toml`、`Cargo.lock`、`AGENTS.md` 的 pin），ElyMark 单测与全量 verify；#218 未全修（上游所记两个余项：在另一块键入后按下仍居中、超 128 KiB 的文本按下丢失），#218 仍等上游
   - 改：组件库 a048a9e0 的 CI 全绿（gate、msrv、pixels 三端，api、semver、deny、bench、site，07:15Z）；`Cargo.toml` rev 与 `AGENTS.md` pin 换成 a048a9e，`Cargo.lock` 只换组件库 31 个包的来源行
