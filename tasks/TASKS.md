@@ -3138,6 +3138,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 处置：修在组件库（同 R28.95），2026-12-11T05:18Z 报为组件库议题 #39；其修复合入、CI 绿后改钉，ElyMark 加单测（按在段末中文句号前，光标在句号前），回复并关 #219
   - 假设：组件库在冻结前修好即随 0.1.21；否则 #219 为等待上游，不挡发布（同 R28.95）
   - 依赖：组件库议题 #39。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
+  - 2026-12-11T05:19Z：#219 回复（writer 文案）：两种模式取位不同、链到组件库 #39，修复后回复并关闭，议题保持开启
   - 扫描 2026-12-11T05:17Z：01:17Z 后新议题只有 #219（即本条）；无新 PR、无 PR 评论，报告者无回复；crates.io 的 gpui-pre 最新 0.3.16，与钉同；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 27249922 的 pr、Push on main 皆 success
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
