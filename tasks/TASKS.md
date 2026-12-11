@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-11T01:17:19Z
+上次扫描：2026-12-11T05:15:51Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3133,6 +3133,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：组件库议题 #38。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
   - 2026-12-10T23:50Z：#218 回复（writer 文案）：已复现、链到组件库 #38，修复发布后再回复，议题保持开启
   - 扫描 2026-12-11T01:17Z：21:54Z 后新议题只有 #218（即本条）；crates.io 的 gpui-pre 最新 0.3.16，与钉同；无新 PR、无 PR 评论，报告者无回复；#182 头仍 e38da84d，#208 头仍 43115688；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 5888b678 的 pr、Push on main 皆 success；四台自托管 runner 皆 online
+- [ ] R28.96 #219（liusuo135，2026-12-11T05:15Z，缺陷，ElyMark macOS）：编辑模式下点在段末「雨」与「。」之间，光标落到「。」之后；代码模式同处点击正常
+  - 代码（组件库 8a62e189）：可视模式的按下经 `TextLayout::index_for_position` 取位（ely-documents 的 render.rs 第 288 行 `Draw::inline`，另 point.rs 第 114 行、math_text.rs 第 62 行），取指针下的字形、到行宽即为行末；`TextInput` 用 `closest_index_for_position`（ely-core 的 geometry.rs 第 95 行），取最近的字间。macOS 排版下句末「。」为何落到行末尚未实测
+  - 处置：修在组件库（同 R28.95），2026-12-11T05:18Z 报为组件库议题 #39；其修复合入、CI 绿后改钉，ElyMark 加单测（按在段末中文句号前，光标在句号前），回复并关 #219
+  - 假设：组件库在冻结前修好即随 0.1.21；否则 #219 为等待上游，不挡发布（同 R28.95）
+  - 依赖：组件库议题 #39。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
+  - 扫描 2026-12-11T05:17Z：01:17Z 后新议题只有 #219（即本条）；无新 PR、无 PR 评论，报告者无回复；crates.io 的 gpui-pre 最新 0.3.16，与钉同；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 27249922 的 pr、Push on main 皆 success
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
