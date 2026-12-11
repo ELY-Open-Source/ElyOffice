@@ -3154,6 +3154,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL，待修 2：① `cargo update -p ely-gpui-component` 另把 8 条注册表依赖边换了版本（arboard 等 7 个包的 windows-sys 0.52.0 换成 0.60.2、0.61.2，cssparser-macros 的 syn 2.0.119 换成 3.0.6），上游未改清单；② 条下“只换来源、41 行”与之不符。改：还原 `Cargo.lock`，只把 31 个组件库包来源行的 rev 由 8a62e189 换成 a048a9e0，`cargo metadata --locked` 接受；条下改写。全量 `python scripts/verify.py` 重跑过：cargo test 3259 过 0 败 10 忽略，其余检查皆过，`Cargo.lock` 仍只 31 行来源变动
   - 第 2 轮 PASS（reviewer 逐字节核对：基于 8e84f958 只换 31 行来源即得现在的 `Cargo.lock`；`agents_md.py`、`records.py`、`git diff --check` 过）。#218 仍开，等上游两个余项
   - 依赖：组件库 a048a9e0 的 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+- [x] R28.99 main 75c0e870 的 pr.yml（run 48790574617）checks 任务败：cargo-deny 报 `owned_ttf_parser` 0.25.1 已被撤回（yanked，作者 alexheretic 于 2026-12-11T10:4xZ 撤 0.25.0、0.25.1，发 0.25.2、0.25.3：`PreParsedSubtables::face` 由公开字段改为方法，可借以移动 face 后再用子表，不安全）；verify 三端皆过
+  - 依赖链：组件库 ely-documents → ratex-svg 0.1.14 → ratex-font-loader 0.1.14 → ab_glyph 0.2.32 → owned_ttf_parser 0.25.1
+  - 改：`Cargo.lock` 只换两包：`owned_ttf_parser` 0.25.1 → 0.25.3、`ab_glyph` 0.2.32 → 0.2.33（同作者同日发，只把 `.face` 改为 `.face()`、`.into_face()`，最低依赖改 0.25.3；只换前者时 ab_glyph 0.2.32 编译败 E0616）。上游两个比较已读：owned-ttf-parser 3abee951..74ba37b4、ab-glyph e38369dd..91b8e46a。`scripts/deny.sh` 过；`cargo check -p ab_glyph -p ratex-font-loader` 过
+  - 完成标准：`deny.sh` 过；本机 `python scripts/verify.py` 过；推送后 pr.yml 的 checks 绿
+  - 本机 `python scripts/verify.py`：“verify: every check passed”，cargo test 3259 过 0 败 10 忽略。同时 75c0e870 上 `release-tests.sh` 于 Mac arm64（117 组）与 Omarchy（122 组）皆 RT_EXIT=0（发布前的预跑）
+  - 第 1 轮 PASS（reviewer：`Cargo.lock` 对 75c0e870 只差这两包的版本与校验和；`cargo metadata --locked --offline` 过；工作区无直接引用；两校验和与索引一致、未撤回）
+  - 依赖：无。文件：`Cargo.lock`
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
