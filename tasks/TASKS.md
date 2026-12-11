@@ -3132,6 +3132,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设：组件库在冻结前修好即随 0.1.21；否则 #218 为等待上游，不挡发布（先例：等待中的议题不挡）
   - 依赖：组件库议题 #38。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
   - 2026-12-10T23:50Z：#218 回复（writer 文案）：已复现、链到组件库 #38，修复发布后再回复，议题保持开启
+  - 扫描 2026-12-11T01:17Z：21:54Z 后新议题只有 #218（即本条）；无新 PR、无 PR 评论，报告者无回复；#182 头仍 e38da84d，#208 头仍 43115688；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 5888b678 的 pr、Push on main 皆 success；四台自托管 runner 皆 online
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
