@@ -3163,7 +3163,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机 `python scripts/verify.py`：“verify: every check passed”，cargo test 3259 过 0 败 10 忽略。同时 75c0e870 上 `release-tests.sh` 于 Mac arm64（117 组）与 Omarchy（122 组）皆 RT_EXIT=0（发布前的预跑）
   - 第 1 轮 PASS（reviewer：`Cargo.lock` 对 75c0e870 只差这两包的版本与校验和；`cargo metadata --locked --offline` 过；工作区无直接引用；两校验和与索引一致、未撤回）
   - 依赖：无。文件：`Cargo.lock`
-- [ ] R28.100 发布机 7884（Windows 发布任务的机器）内核源码树 `engines/lo-src` 的 `apply-lo-patches.sh --check` 败（`ci.sh` 第 116 行同跑，Windows 发布任务会败）：报约 300 个“无补丁触及的改动”，全是模式改动（100755 → 100644）与 56 个符号链接
+- [x] R28.100 发布机 7884（Windows 发布任务的机器）内核源码树 `engines/lo-src` 的 `apply-lo-patches.sh --check` 败（`ci.sh` 第 116 行同跑，Windows 发布任务会败）：报约 300 个“无补丁触及的改动”，全是模式改动（100755 → 100644）与 56 个符号链接
   - 查：该树的 `.git/config` 为 `filemode = true`、无 `symlinks = false`（本机由 Git for Windows 建的为 `filemode = false`、`symlinks = false`），即由 Cygwin 的 git（`build-libreoffice.sh` 在 Windows 上于 Cygwin 中跑，`git init` 在 `$src/.git` 不在时执行）建；Cygwin git 记执行位、写 Cygwin 式链接，Git for Windows 读出即为改动。该树何时被重建：不知道（`.git/config` 修改于 2026-12-10 12:44 EST；0.1.20 时 `rt0120` 的核对过）
   - 机器上的修：该树设 `core.filemode false`、`core.symlinks false`，56 个符号链接自钉的提交重新检出（未被补丁触及，内核产物不动）；`--check` 过（232 个补丁），内核编号仍 2b2d0d45
   - 根因的修：`scripts/build-libreoffice.sh` 在 `git init` 后、取源码前，于 Cygwin 下设这两项。实测（7884，Cygwin git 2.51.0）：小仓库含执行脚本与符号链接，默认设置检出后 Git for Windows 报 `M link.txt`、`M run.sh`；设两项后为空。`scripts/check.sh` 过
@@ -3171,6 +3171,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：`&&` 左侧的写入败时 `set -e` 不停；README 未记新设与旧树的迁移。改：两项分两条命令；`scripts/README.md` 记新建时的两项与旧树的两步修。第 2 轮 PASS（reviewer：以桩 git、uname 实跑该 case，任一写入败即停在取源码前，Darwin、Linux 不写）
   - 依赖：无。文件：`scripts/build-libreoffice.sh`、`scripts/README.md`
   - 2026-12-11T17:05Z（12:05 EST）：7884 于 d6b63f0d 的 `release-tests.sh`：补丁 `--check` 232 个过；测试败 1 项 `ely-platform --test update` 的 `a_cancel_is_answered_at_once_and_the_socket_is_freed_within_the_idle_time`（`timeout: receive response`，11 过），rc=101。内核检出部分已证；该败项见 R28.90 下，修后随四端 release-tests 重跑
+  - 2026-12-11T19:04Z：7884 于 e3ca371b（含 R28.90 的取消修复与 R28.101）的 `release-tests.sh` rc=0：补丁 `--check` 232 个过；119 组 4585 过 0 败 10 忽略；vendor 四包过。首跑于 18:33Z 败 1 项 ElyTree `a_refused_credential_says_so`（the state never settled）：本方以 Git Bash 登录壳（`bash -l`）起跑，其配置设 `SSH_ASKPASS`，即 decisions 2026-11-15 所记；发布任务的 `shell: bash` 不读该配置。启动脚本加 `unset SSH_ASKPASS GIT_ASKPASS` 后重跑即上述结果
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
@@ -3188,6 +3189,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（report i8fcd5kfbxtbzfsmzc2ne7mx）：只缺测试的次序证据；advisor (b)（report v39gec62c24ea9xpbgzta2lb）定根因为测试靠时长而非事件次序，且未对去掉修复的代码跑过。改：`Held` 等 `go` 限 10 秒，发 302 后等客户端挂断（证明 302 已处理），重定向测试 idle 30 秒、断言取消 1 秒内返回、挂断后 1 秒内目标无请求；新 `Reply::Drop` 先置取消再无响应地断开，新测 `a_cancel_racing_a_failed_request_is_a_cancel`；收前的取消检查与收后的重复，删去。变异：去掉 `left` 检查即重定向测试败、去掉收后检查即新测败、换回 HEAD 的 update.rs 即三测败，各 3 次皆败；原代码连跑 5 次全过
   - [!] 下载取消修复三轮未过（第 3 轮 FAIL：reviewer 回报，无 report_id）。代码无未决缺陷；未解决的是测试证据：`Reply::Held` 丢弃 302 的写入结果，挂断判断把 ConnectionReset 也算作“已挂断”；客户端在 302 前就断开时（Windows 回环上写入得 10054、随后读也得 10054），`handled` 仍被置位，重定向测试两条断言照过。须让发送失败即测试失败，并区分“302 已处理后挂断”与“连接先已结束”。代码与测试照第 3 轮所审的提交；余下的测试缺口另立 R28.101
   - 待办：#218（组件库 #38）、#219（组件库 #39）、#220（ely-gpui-pre #1）上游修好、改钉、回复并关闭后才推标签
+  - 2026-12-11T19:05Z：三端全量基准于 e3ca371b 起跑：Omarchy `tests/perf/linux.sh --keep`（tmux `bench21`，首跑缺 `PKG_CONFIG_PATH` 建不出 ely-pdf-worker，设为 `engines/openssl/lib/pkgconfig` 重跑）；Mac 6632 `bench.py --keep`（screen `bench21`，前两跑被别的会话的窗口（`probe39` 的崩溃框、`nsh-app-ely-ui-…`）盖住应用而拒发点击，脚本改为静 15 分钟再跑、只因此因重试）；7884 计划任务 `elybench21`（交互会话）
 - [x] R28.101 重定向取消测试的证据（R28.90 下取消修复的 [!] 余项，发布阻断）：证明调用方离开后下载线程不再跟随重定向
   - 完成标准（第 2 轮后改，原为端到端套接字证据）：两环各有单测且各自的变异即败——`fetch` 读到 302 时 `left` 已置位即返回“the caller left before <目标>”且目标未收到请求，`left` 未置位时照常跟随；`Leaving` 析构置位 `left`。`stream` 里守卫绑到函数结束、与线程共用同一标志（update.rs 的 `_leaving` 与 `left.clone()` 两行）经审阅确认，无测试（要测须给已审代码加接缝），删掉守卫行的变异无测试能抓。`ely-platform` 全过，check.sh 过
   - 端到端放弃的原因：套接字只显示客户端走了，不显示为何走；“读了 302 后拒绝”与“先已断开”在套接字上无法区分（Windows 上重置、Linux 上干净关闭都可在未读时出现），两轮皆败于此（advisor (b) report crfh1fm73phpjap7fmf15p1i）
