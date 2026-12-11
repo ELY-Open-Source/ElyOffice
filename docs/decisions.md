@@ -1834,3 +1834,7 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 ## 2026-12-08 lead 亲自实现，删去 REVIEW.md（用户定）
 
 用户删去 `REVIEW.md` 与 `AGENTS.md` 的“门禁”“规则”“自进化”三节，改定：lead 在 main 上亲自实现，不建 worktree 与新分支，至多 3 个 subagent 并行；Cindy 团队的 advisor、reviewer、writer 只读；日常议题与 PR 至多 8 条合审一次、6 条合跑一次全量测试。原两条自动化已不在，重建并绑定会话 633b94a1：扫描 8fa679ba、冻结与发布 ddaf0503。旧 worktree 上已有的交付审后合入。`scripts/verify.py` 留作完成的证据。
+
+## 2026-12-11 0.1.21 的发布前置照常（lead 定）
+
+0.1.21 照 `docs/standing.md` 的发布前置：三端全量基准与装后首开，Windows 另有重启后首开（`tests/perf/firsts.py`），不沿用 0.1.19、0.1.20 的免测。#218、#219、#220 冻结前开，修在组件库与 ely-gpui-pre（项目目录外，由其仓库修），常设决定只免等报告者的议题与 #177、#94，故三者挡发布：上游修好、改钉、回复并关闭后才推标签。四端 `release-tests.sh` 跑在将打标签的提交上；结果与标签的记录另起提交，标签指向测过的提交。

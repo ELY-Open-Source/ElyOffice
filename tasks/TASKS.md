@@ -3178,6 +3178,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：发布机 7884 的共享内核以 231 个补丁重建完（caa3d144，BUILD_EXIT 0，`apply-lo-patches.sh --check` 0，内核编号 1b255952，19:32 EST）；`logs::stalled paged` 5 过 0 败。发布前置的“新补丁先在各机共享引擎重建”四棵树皆已满足
   - 依赖核对（04:05Z）：所列各条皆 [x]，唯 R28.44 为 [!]，其余工作由 R28.53、R28.69 做完（见 R28.44 去向）。发布后待办：#195 留言（writer 撰），标等报告者
   - 14:20Z：组织的自托管 runner `elysia-windows`（发布机 7884）离线；其服务停在 05:01Z，诊断日志末行“Failed to create a session. The runner registration has been deleted from the server”，退出码 1，服务未再起（注册 478 仍在组织里）。起服务后即 online；冻结的那次扫描前再核四台 runner 皆 online
+  - 2026-12-11T17:30Z：版本改 0.1.21（`Cargo.toml`、`Cargo.lock` 只改本仓库 20 个包的版本、`docs/compatibility.md`）；发布说明 `site/changelog/0.1.21.md`（writer 撰，report jbqsepmn8djsa89a9obwsbg2，日期定 2026-12-12）；发布记录 `docs/releases/0.1.21.md`；`release-gate.py 0.1.21` 过
+  - 第 1 轮审查 FAIL（report bfr7inynvkmfz6vc6qg8nqfc）：免测与“等上游不挡”与 standing 相抵、标签须指向测过的提交、`[!]` 为 140、0.1.20 是替换版、更新日志三处说过头。已改：照常要装后与重启后首开，#218、#219、#220 挡发布（`docs/decisions.md` 2026-12-11），更新日志三处退 writer 重写
+  - 第 2 轮 FAIL（更新日志 #218、ElyTree 两处仍缺条件）；顾问 (b) 判为交给 writer 的事实凭记忆转述、漏了条件，照源码与 T87 记录重给；第 3 轮 PASS（发布准备，不含发布前置）
+  - 待办：三端 `bench.py` 全量基准与 `firsts.py install`（Mac 6632、Omarchy、7884），7884 另跑 `firsts.py reboot`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.21` 三端过；其后的提交在四端（Mac arm64、Intel，Omarchy，7884）跑 `release-tests.sh`，结果另起提交记在此，标签打在测过的提交上
+  - 待办：#218（组件库 #38）、#219（组件库 #39）、#220（ely-gpui-pre #1）上游修好、改钉、回复并关闭后才推标签
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
