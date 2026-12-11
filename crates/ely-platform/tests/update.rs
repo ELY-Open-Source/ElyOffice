@@ -296,6 +296,147 @@ fn a_cancel_is_answered_at_once_and_the_socket_is_freed_within_the_idle_time() {
 }
 
 #[test]
+fn a_cancel_before_the_headers_is_answered_at_once() {
+    let (heard, closed) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicBool::new(false)),
+    );
+    let base = serve({
+        let (heard, closed) = (heard.clone(), closed.clone());
+        move |_| vec![("/ElyDoc.bin".into(), Reply::Mute { heard, closed })]
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let cancel = AtomicBool::new(false);
+
+    let (outcome, cancelled) = thread::scope(|scope| {
+        let cancelling = scope.spawn(|| {
+            assert!(
+                closed_within(&heard, Duration::from_secs(5)),
+                "the request never reached the server"
+            );
+            cancel.store(true, Ordering::Relaxed);
+            Instant::now()
+        });
+        let outcome = download(
+            &release(&base, hex_of(b"x")),
+            dir.path(),
+            &cancel,
+            Duration::from_secs(2),
+            &mut |_, _| {},
+        );
+        (outcome, cancelling.join().unwrap())
+    });
+
+    assert_eq!(outcome.unwrap(), None);
+    assert!(
+        cancelled.elapsed() < Duration::from_secs(1),
+        "the cancel waited for the headers"
+    );
+    assert!(
+        closed_within(
+            &closed,
+            Duration::from_secs(5).saturating_sub(cancelled.elapsed())
+        ),
+        "the client kept the socket open"
+    );
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_redirect_after_a_cancel_is_not_followed() {
+    let flags = || Arc::new(AtomicBool::new(false));
+    let (heard, go, handled, followed, closed) = (flags(), flags(), flags(), flags(), flags());
+    let base = serve({
+        let (heard, go, handled, followed, closed) = (
+            heard.clone(),
+            go.clone(),
+            handled.clone(),
+            followed.clone(),
+            closed.clone(),
+        );
+        move |base| {
+            vec![
+                (
+                    "/ElyDoc.bin".into(),
+                    Reply::Held {
+                        heard,
+                        go,
+                        to: format!("{base}/moved.bin"),
+                        closed: handled,
+                    },
+                ),
+                (
+                    "/moved.bin".into(),
+                    Reply::Mute {
+                        heard: followed,
+                        closed,
+                    },
+                ),
+            ]
+        }
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let cancel = AtomicBool::new(false);
+
+    let (outcome, cancelled) = thread::scope(|scope| {
+        let cancelling = scope.spawn(|| {
+            assert!(
+                closed_within(&heard, Duration::from_secs(5)),
+                "the request never reached the server"
+            );
+            cancel.store(true, Ordering::Relaxed);
+            Instant::now()
+        });
+        // Idle outlasts the test; the client still awaits the 302.
+        let outcome = download(
+            &release(&base, hex_of(b"x")),
+            dir.path(),
+            &cancel,
+            Duration::from_secs(30),
+            &mut |_, _| {},
+        );
+        (outcome, cancelling.join().unwrap())
+    });
+    assert_eq!(outcome.unwrap(), None);
+    assert!(
+        cancelled.elapsed() < Duration::from_secs(1),
+        "the cancel waited for the headers"
+    );
+    go.store(true, Ordering::Relaxed);
+
+    assert!(
+        closed_within(&handled, Duration::from_secs(5)),
+        "the client never handled the redirect"
+    );
+    assert!(
+        !closed_within(&followed, Duration::from_secs(1)),
+        "the redirect was followed after the cancel"
+    );
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn a_cancel_racing_a_failed_request_is_a_cancel() {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let base = serve({
+        let cancel = cancel.clone();
+        move |_| vec![("/ElyDoc.bin".into(), Reply::Drop(cancel))]
+    });
+    let dir = tempfile::tempdir().unwrap();
+
+    let outcome = download(
+        &release(&base, hex_of(b"x")),
+        dir.path(),
+        &cancel,
+        Duration::from_secs(2),
+        &mut |_, _| {},
+    );
+
+    assert_eq!(outcome.unwrap(), None);
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
 fn a_cancelled_download_returns_none_and_leaves_no_file_behind() {
     let body = payload();
     let base = serve(|_| vec![("/ElyDoc.bin".into(), Reply::Body(body.clone()))]);

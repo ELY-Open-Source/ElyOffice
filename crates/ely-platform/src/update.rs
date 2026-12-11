@@ -9,6 +9,7 @@ use std::{
     net::IpAddr,
     path::{Path, PathBuf},
     sync::{
+        Arc,
         atomic::{AtomicBool, Ordering},
         mpsc::{self, RecvTimeoutError},
     },
@@ -121,7 +122,7 @@ fn fetch_manifest(current: &Version, manifest_url: &str, key: &str) -> Result<Ch
 }
 
 fn read_text(url: &str, limit: u64) -> Result<String> {
-    fetch(&manifest_agent(), url)?
+    fetch(&manifest_agent(), url, &AtomicBool::new(false))?
         .body_mut()
         .with_config()
         .limit(limit)
@@ -209,23 +210,36 @@ fn stream(
     idle: Duration,
     progress: &mut dyn FnMut(u64, Option<u64>),
 ) -> Result<bool> {
-    let response = fetch(&download_agent(idle), &release.url)?;
-    let total = response.body().content_length();
-    let (_, body) = response.into_parts();
-    let (sender, receiver) = mpsc::sync_channel::<io::Result<Vec<u8>>>(4);
+    let (sender, receiver) = mpsc::sync_channel::<Piece>(4);
+    let url = release.url.clone();
+    let left = Arc::new(AtomicBool::new(false));
+    let _leaving = Leaving(left.clone());
+    // Fetch off this loop so cancels land at once.
     thread::spawn(move || {
+        let response = match fetch(&download_agent(idle), &url, &left) {
+            Ok(response) => response,
+            Err(error) => {
+                let _ = sender.send(Piece::Head(Err(error)));
+                return;
+            }
+        };
+        let total = response.body().content_length();
+        if sender.send(Piece::Head(Ok(total))).is_err() {
+            return;
+        }
+        let (_, body) = response.into_parts();
         let mut reader = body.into_with_config().limit(DOWNLOAD_LIMIT).reader();
         loop {
             let mut chunk = vec![0u8; 64 * 1024];
             match reader.read(&mut chunk) {
                 Ok(read) => {
                     chunk.truncate(read);
-                    if sender.send(Ok(chunk)).is_err() || read == 0 {
+                    if sender.send(Piece::Chunk(Ok(chunk))).is_err() || read == 0 {
                         return;
                     }
                 }
                 Err(error) => {
-                    let _ = sender.send(Err(error));
+                    let _ = sender.send(Piece::Chunk(Err(error)));
                     return;
                 }
             }
@@ -235,24 +249,29 @@ fn stream(
     let mut file =
         File::create(part).with_context(|| format!("cannot create {}", part.display()))?;
     let mut hasher = Sha256::new();
-    let mut done = 0u64;
+    let (mut done, mut total) = (0u64, None);
     loop {
+        let got = receiver.recv_timeout(Duration::from_millis(100));
         if cancel.load(Ordering::Relaxed) {
             return Ok(false);
         }
-        match receiver.recv_timeout(Duration::from_millis(100)) {
-            Ok(Ok(chunk)) if chunk.is_empty() => break,
-            Ok(Ok(chunk)) => {
+        match got {
+            Ok(Piece::Head(Ok(length))) => total = length,
+            Ok(Piece::Head(Err(error))) => return Err(error),
+            Ok(Piece::Chunk(Ok(chunk))) if chunk.is_empty() => break,
+            Ok(Piece::Chunk(Ok(chunk))) => {
                 hasher.update(&chunk);
                 file.write_all(&chunk)
                     .with_context(|| format!("cannot write {}", part.display()))?;
                 done += chunk.len() as u64;
                 progress(done, total);
             }
-            Ok(Err(error)) if is_timeout(&error) => {
+            Ok(Piece::Chunk(Err(error))) if is_timeout(&error) => {
                 bail!("the download stalled: no data for {idle:?}")
             }
-            Ok(Err(error)) => return Err(anyhow!(error).context("the download was interrupted")),
+            Ok(Piece::Chunk(Err(error))) => {
+                return Err(anyhow!(error).context("the download was interrupted"));
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => bail!("the download thread ended early"),
         }
@@ -261,6 +280,21 @@ fn stream(
         .with_context(|| format!("cannot flush {}", part.display()))?;
     expect_hash(hasher, &release.sha256)?;
     Ok(true)
+}
+
+/// Marks the caller gone; the thread then stops redirecting.
+struct Leaving(Arc<AtomicBool>);
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+/// From the download thread: the length, then the body.
+enum Piece {
+    Head(Result<Option<u64>>),
+    Chunk(io::Result<Vec<u8>>),
 }
 
 fn is_timeout(error: &io::Error) -> bool {
@@ -332,9 +366,13 @@ fn secure_host(url: &str) -> Result<String> {
 }
 
 /// GETs `url`, following redirects only to places `secure_host` accepts.
-fn fetch(agent: &Agent, url: &str) -> Result<Response<Body>> {
+fn fetch(agent: &Agent, url: &str, left: &AtomicBool) -> Result<Response<Body>> {
     let mut url = url.to_string();
     for _ in 0..=MAX_REDIRECTS {
+        ensure!(
+            !left.load(Ordering::Relaxed),
+            "the caller left before {url}"
+        );
         secure_host(&url)?;
         let response = agent
             .get(&url)

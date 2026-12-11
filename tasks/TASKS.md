@@ -3170,6 +3170,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：上述检出实测；`check.sh` 过；7884 的 `release-tests.sh` 于 d6b63f0d 过（结果记 R28.90 下）
   - 第 1 轮 FAIL：`&&` 左侧的写入败时 `set -e` 不停；README 未记新设与旧树的迁移。改：两项分两条命令；`scripts/README.md` 记新建时的两项与旧树的两步修。第 2 轮 PASS（reviewer：以桩 git、uname 实跑该 case，任一写入败即停在取源码前，Darwin、Linux 不写）
   - 依赖：无。文件：`scripts/build-libreoffice.sh`、`scripts/README.md`
+  - 2026-12-11T17:05Z（12:05 EST）：7884 于 d6b63f0d 的 `release-tests.sh`：补丁 `--check` 232 个过；测试败 1 项 `ely-platform --test update` 的 `a_cancel_is_answered_at_once_and_the_socket_is_freed_within_the_idle_time`（`timeout: receive response`，11 过），rc=101。内核检出部分已证；该败项见 R28.90 下，修后随四端 release-tests 重跑
 - [ ] R28.90 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.21；该标签的 release 运行（`gh run list --workflow release --commit <SHA>`）四个任务皆 success；四端清单的签名与资产摘要照 standing 核过，输出记在条下
   - 依赖：R28.1–R28.8、R28.21、R28.22、R28.23、R28.26、R28.30、R28.33、R28.35、R28.38、R28.39、R28.44、R28.46、R28.47、R28.50 已 `[x]`（冻结前开的议题所属条目须 `[x]`；R28.11–R28.17 与 R28.80 不挡发布，未完的搬入下一节）。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.21 的两份
@@ -3182,7 +3183,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮审查 FAIL（report bfr7inynvkmfz6vc6qg8nqfc）：免测与“等上游不挡”与 standing 相抵、标签须指向测过的提交、`[!]` 为 140、0.1.20 是替换版、更新日志三处说过头。已改：照常要装后与重启后首开，#218、#219、#220 挡发布（`docs/decisions.md` 2026-12-11），更新日志三处退 writer 重写
   - 第 2 轮 FAIL（更新日志 #218、ElyTree 两处仍缺条件）；顾问 (b) 判为交给 writer 的事实凭记忆转述、漏了条件，照源码与 T87 记录重给；第 3 轮 PASS（发布准备，不含发布前置）
   - 待办：三端 `bench.py` 全量基准与 `firsts.py install`（Mac 6632、Omarchy、7884），7884 另跑 `firsts.py reboot`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.21` 三端过；其后的提交在四端（Mac arm64、Intel，Omarchy，7884）跑 `release-tests.sh`，结果另起提交记在此，标签打在测过的提交上
+  - 2026-12-11：7884 的 release-tests 败于 `a_cancel_is_answered_at_once_and_the_socket_is_freed_within_the_idle_time`（R28.100 下）。根因：`update::stream` 在本线程等响应头（`fetch`），取消要等到头到或 `idle` 超时；7884 满载时服务线程 1 秒内未回头，下载以超时报错而非取消。修：取头也放到下载线程，主循环照旧每 100 毫秒看取消（`Piece::Head`、`Piece::Chunk`）。新测 `a_cancel_before_the_headers_is_answered_at_once`（服务端不回头，300 毫秒取消，3 秒内得 None、套接字随后关），修前败（5 秒超时）、修后过；`ely-platform` 的 update 13 过、update_sources 过，clippy 净，check.sh 过
+  - 取消修复第 1 轮 FAIL（report ji90u86uv7xt7eid9epvsylg）：取消在等待中到来时头的错误仍先返回；调用方走后后台线程仍跟随重定向；新测靠 300 毫秒睡眠、套接字限 15 秒。改：收到后先看取消再处理；`fetch` 每跳前看 `left`（`Leaving` 在调用方返回时置位），走后不再跟随；新测等服务端收到请求再取消，套接字自取消起 5 秒内关（R15.49）；新测 `a_redirect_after_a_cancel_is_not_followed`（取消后才放出 302，目标 2 秒内无请求）。两测去掉修复皆败；`ely-platform` 全部过，clippy 净，check.sh、panics.py 过
+  - 第 2 轮 FAIL（report i8fcd5kfbxtbzfsmzc2ne7mx）：只缺测试的次序证据；advisor (b)（report v39gec62c24ea9xpbgzta2lb）定根因为测试靠时长而非事件次序，且未对去掉修复的代码跑过。改：`Held` 等 `go` 限 10 秒，发 302 后等客户端挂断（证明 302 已处理），重定向测试 idle 30 秒、断言取消 1 秒内返回、挂断后 1 秒内目标无请求；新 `Reply::Drop` 先置取消再无响应地断开，新测 `a_cancel_racing_a_failed_request_is_a_cancel`；收前的取消检查与收后的重复，删去。变异：去掉 `left` 检查即重定向测试败、去掉收后检查即新测败、换回 HEAD 的 update.rs 即三测败，各 3 次皆败；原代码连跑 5 次全过
+  - [!] 下载取消修复三轮未过（第 3 轮 FAIL：reviewer 回报，无 report_id）。代码无未决缺陷；未解决的是测试证据：`Reply::Held` 丢弃 302 的写入结果，挂断判断把 ConnectionReset 也算作“已挂断”；客户端在 302 前就断开时（Windows 回环上写入得 10054、随后读也得 10054），`handled` 仍被置位，重定向测试两条断言照过。须让发送失败即测试失败，并区分“302 已处理后挂断”与“连接先已结束”。代码与测试照第 3 轮所审的提交；余下的测试缺口另立 R28.101
   - 待办：#218（组件库 #38）、#219（组件库 #39）、#220（ely-gpui-pre #1）上游修好、改钉、回复并关闭后才推标签
+- [ ] R28.101 重定向取消测试的证据（R28.90 下取消修复的 [!] 余项，发布阻断）：`Reply::Held` 的 302 写入失败即测试失败；302 须在服务端收到请求后 5 秒内发出（客户端等响应头 15 秒，取消不关连接，故此时客户端必在等），否则测试失败；只在写入成功后才判挂断
+  - 完成标准：去掉 `left` 检查时重定向测试仍败；客户端先断开时测试败（不再误过）；`ely-platform` 全过，check.sh 过
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`
