@@ -3268,8 +3268,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 延期到下一节：R28 无延期的 PR（R28.90 冻结补扫未记）。
 
 搬自 R28（2026-12-12，R28.91 的“搬进下一节”）：
-- [ ] R29.1 接 R28.18：发布流程拒绝替换已发布版本的同名资产，换设计（见 R28 提案：脚本从不自动删资产，标签一次请求解到提交），并给更正留一条有记录的路（0.1.21 以 `--clobber` 手工替换了 Windows 八份清单与 `.sig`）
+- [x] R29.1 接 R28.18：发布流程拒绝替换已发布版本的同名资产，换设计（见 R28 提案：脚本从不自动删资产，标签一次请求解到提交），并给更正留一条有记录的路（0.1.21 以 `--clobber` 手工替换了 Windows 八份清单与 `.sig`）
   - 依赖：无。文件：`scripts/ci.sh`、`docs/standing.md`
+  - 已办：2026-12-12，与 R29.10 合做。`ci.sh` 不再删资产：先逐件比对，无则待传，`uploaded` 且摘要同即跳过，其余（字节不同、半传）即失败、一件不传；建预发布带 `target_commitish`；`on_tag` 以一次 `commits/refs/tags/<标签>` 取提交并核检出，建发布前、每次上传前、报成功前各核一次；standing 第 8 行写人工更正的记录办法；`scripts/README.md` 补 ci.sh 一行。`tests/scripts/ci-upload.sh` 的假 API 遇 DELETE 即失败，标签按事件（列完资产、首件上传后）移动；旧 ci.sh 失败于 “unexpected DELETE”，新 ci.sh 在 Omarchy rc=0，删或挪任一处 on_tag、去掉 target_commitish 皆失败。reviewer 第 1、2 轮 FAIL（漏 target_commitish、时序按调用次数触发），第 2 次打回后问 advisor（b）：根因是时序用例绑调用次数而非事件；第 3 轮 PASS
 - [ ] R29.2 接 R28.27：外部 PR #208（ElyPDF 大图 PDF 加载慢、半页先出），head 43115688；第 8 轮余下的阻断见 R28.27
   - 依赖：无
 - [ ] R29.3 接 R28.55：`pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify（余项见 R28.55）
@@ -3283,8 +3284,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.9 组件库 pin 跟上 main：526c41e → 906b3861（其间 3 个提交只改组件库的任务与审查记录，无源码）
   - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 已办：2026-12-12，`Cargo.toml`、`Cargo.lock`（31 条组件库 source）与 `AGENTS.md` 换到 906b3861；`cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开；reviewer 第 1 轮 PASS
-- [ ] R29.10 发布核对加一步：清单里的版本与 URL 的标签须与发布的标签相符；`scripts/ci.sh` 核发布运行中检出仍在标签的提交；发布机上不建“到点自起”的一次性计划任务（0.1.21 的 Windows 清单因此写成 0.1.20）
+- [x] R29.10 发布核对加一步：清单里的版本与 URL 的标签须与发布的标签相符；`scripts/ci.sh` 核发布运行中检出仍在标签的提交；发布机上不建“到点自起”的一次性计划任务（0.1.21 的 Windows 清单因此写成 0.1.20）
   - 依赖：无。文件：`scripts/ci.sh`、`packaging/manifest.sh`、`docs/standing.md`
+  - 已办：2026-12-12，与 R29.1 合做。`ci.sh` 签名前核每份清单 `version` 为本版、每个 URL 在本标签的下载路径下，不符即失败、不建发布；`on_tag` 核检出仍在开工时的提交（0.1.21 的 7884 检出被移即属此类）；`packaging/manifest.sh` 不改（版本取自检出的 Cargo.toml，由检出核对保证）；standing 第 8 行写发布机不建到点自起的计划任务，第 36 行发布核对加清单版本与 URL 标签、人工更正后同样核对。测试分开注入错版本与错 URL 标签、移检出，皆不建发布。reviewer 第 1 轮 FAIL（清单测试未分开、发布核对未含版本与标签），第 2 轮 PASS
 - [ ] R29.11 发布机的共享状态被发布之外的工作改动而无人知：Omarchy `engines/openssl` 12-09 被以宿主编译器重建；与 R29.10 的计划任务同类。定一个发布前的核对
   - 依赖：R29.10
 - [ ] R29.12 在 7884 或本机静默安装已发布的 0.1.21 setup.exe，读装出的应用版本，补 R28.91 的直接证据

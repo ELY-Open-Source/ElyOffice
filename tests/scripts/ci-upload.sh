@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci.sh uploads: Linux alone sends source; reruns replace their own.
+# ci.sh uploads: Linux sends source; published files stay unreplaced.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -20,26 +20,27 @@ mkdir -p "$work/share/engines/openssl/lib/pkgconfig" "$work/share/reference" "$w
 export STATE=$work/uploads
 : >"$STATE"
 
-# Fake release API: $STATE holds "id name os" assets.
+# Fake release API; $TAG_MOVES (listed, uploaded) moves the tag.
 cat >"$work/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 url=${!#}
 case "$* " in *" -X DELETE "*) method=DELETE ;; *" -d "*) method=POST ;; *) method=GET ;; esac
 case $method:$url in
   GET:*/actions/workflows/pr.yml/runs\?head_sha=*\&status=success) echo "{\"total_count\": ${PR_PASSED:-1}}" ;;
+  GET:*/commits/refs/tags/*) if [ -e "$STATE.moved" ]; then echo '{"sha": "moved"}'; else echo "{\"sha\": \"$TAG_AT\"}"; fi ;;
   GET:*/releases/tags/*) [ -s "$STATE.made" ] || exit 22; echo '{"id": 1}' ;;
   POST:*/releases)
     for arg; do [ "${prev:-}" != -d ] || echo "$arg" >>"$STATE.made"; prev=$arg; done ;;
   GET:*/releases/1/assets\?per_page=100\&page=1)
-    python3 -c 'import json, sys; print(json.dumps([{"id": int(l.split()[0]), "name": l.split()[1]} for l in open(sys.argv[1]) if l.strip()]))' "$STATE" ;;
-  GET:*/releases/1/assets\?per_page=100\&page=*) echo '[]' ;;
-  DELETE:*/releases/assets/*)
-    id=${url##*/}
-    grep -q "^$id " "$STATE" || { echo "curl stub: no asset $id" >&2; exit 22; }
-    grep -v "^$id " "$STATE" >"$STATE.new" || true
-    mv "$STATE.new" "$STATE" ;;
+    python3 -c 'import json, sys; print(json.dumps([dict(zip(("id", "name", "os", "state", "digest"), l.split())) for l in open(sys.argv[1]) if l.strip()]))' "$STATE" ;;
+  GET:*/releases/1/assets\?per_page=100\&page=*)
+    [ "${TAG_MOVES:-}" != listed ] || : >"$STATE.moved"
+    echo '[]' ;;
   GET:https://uploads.github.com/*/releases/1/assets\?name=*)
-    echo "$(($(wc -l <"$STATE") + RANDOM * 100)) ${url##*name=} $CI_OS" >>"$STATE" ;;
+    for arg; do case $arg in @*) file=${arg#@} ;; esac; done
+    digest=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$file")
+    echo "$(($(wc -l <"$STATE") + RANDOM * 100)) ${url##*name=} $CI_OS uploaded sha256:$digest" >>"$STATE"
+    [ "${TAG_MOVES:-}" != uploaded ] || : >"$STATE.moved" ;;
   *) echo "curl stub: unexpected $method $url" >&2; exit 22 ;;
 esac
 EOF
@@ -54,6 +55,12 @@ echo "$* | engines=${ELY_REQUIRE_ENGINES:-} incremental=${CARGO_INCREMENTAL:-} w
 [ "$1" != "${CARGO_FAILS:-}" ] || { echo "cargo $1 failed"; exit 101; }
 EOF
 chmod +x "$work/bin/cargo"
+# A manifest: $MANIFEST_VERSION, $MANIFEST_TAG override version, URL tag.
+cat >"$work/bin/fake-manifest" <<'EOF'
+#!/usr/bin/env bash
+echo "{\"version\": \"${MANIFEST_VERSION:-$V}\", \"assets\": {\"p\": {\"url\": \"https://github.com/ELY-Open-Source/ElyOffice/releases/download/${MANIFEST_TAG:-v$V}/x\", \"sha256\": \"0\"}}}" >"$1"
+EOF
+chmod +x "$work/bin/fake-manifest"
 # The runner may have no session bus tool.
 printf '#!/usr/bin/env bash\nexec "$@"\n' >"$work/bin/dbus-run-session"
 chmod +x "$work/bin/dbus-run-session"
@@ -79,15 +86,18 @@ clone() { # os
   write scripts/mac-ready.sh '[ -z "${MAC_NOT_READY:-}" ]'
   # lo-series.sh tests the series check.
   write scripts/apply-lo-patches.sh :
-  write packaging/sign.sh 'for f; do echo signed >"$f.sig"; done'
-  write packaging/macos/release.sh "mkdir -p dist; touch dist/App-$1.pkg dist/app-$1.json; packaging/source.sh dist"
+  # $MOVE_CHECKOUT moves the checkout mid-release, as 0.1.21's did.
+  write packaging/sign.sh 'for f; do echo signed >"$f.sig"; done; [ -z "${MOVE_CHECKOUT:-}" ] || git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m moved'
+  write packaging/macos/release.sh "mkdir -p dist; touch dist/App-$1.pkg; fake-manifest dist/app-$1.json; packaging/source.sh dist"
   # The container's Cargo may differ from the host's.
   write packaging/linux/container.sh 'CARGO_IS=${INSIDE_IS:-${CARGO_IS:-}} exec "$@"'
   write packaging/linux/package.sh :
-  write packaging/linux/bundle.sh "mkdir -p dist; touch dist/ely-office-$1.deb dist/ElyOffice-$1.AppImage dist/ely-office-$1.json dist/ely-doc-$1.json"
+  write packaging/linux/bundle.sh 'mkdir -p dist; echo "${BYTES:-a}" >dist/ely-office-'"$1"'.deb; touch dist/ElyOffice-'"$1"'.AppImage; fake-manifest dist/ely-office-'"$1"'.json; fake-manifest dist/ely-doc-'"$1"'.json'
 }
 go() { # os
-  CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
+  rm -f "$STATE.moved"
+  TAG_AT=${TAG_AT:-$(git -C "$work/$1" rev-parse HEAD)} V=$version \
+    CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
     ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused \
     ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
     "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
@@ -166,6 +176,8 @@ run macos
 [ "$(wc -l <"$STATE.made")" -eq 1 ] || fail "releases made: $(cat "$STATE.made")"
 python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["prerelease"] is True' "$STATE.made" ||
   fail "a public release from one platform: $(cat "$STATE.made")"
+python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["target_commitish"] == sys.argv[2]' "$STATE.made" "$(git -C "$work/macos" rev-parse HEAD)" ||
+  fail "the release names no commit: $(cat "$STATE.made")"
 : >"$CARGO_LOG"
 run linux
 [ "$(cat "$CARGO_LOG")" = "$gate" ] || fail "Linux gate ran: $(cat "$CARGO_LOG")"
@@ -174,15 +186,66 @@ run linux
 [ "$(uploads 'ely-office-linux.deb' linux)" -eq 1 ] || fail "Linux uploaded no suite package: $(cat "$STATE")"
 [ "$(uploads 'ElyOffice-linux.AppImage' linux)" -eq 1 ] || fail "Linux uploaded no AppImage: $(cat "$STATE")"
 [ "$(uploads 'ely-office-linux.json.sig' linux)" -eq 1 ] || fail "Linux left its manifest unsigned: $(cat "$STATE")"
-# A rerun replaces its own files once and keeps macOS's.
-mac=$(grep ' macos$' "$STATE")
-ids=$(awk '$3 == "linux" { print $1 }' "$STATE" | sort)
+# Rerunning the same bytes uploads nothing, changes nothing.
+before=$(cat "$STATE")
 rm -rf "$work/linux"
 run linux
-grep -q "replacing ElyOffice-V-c0ffee-source.tar.gz" "$work/linux.out" || fail "rerun: $(cat "$work/linux.out")"
-[ "$(awk '{ print $2 }' "$STATE" | sort | uniq -d)" = "" ] || fail "a name twice: $(cat "$STATE")"
-[ "$(grep ' macos$' "$STATE")" = "$mac" ] || fail "the rerun touched macOS: $(cat "$STATE")"
-[ "$(uploads '-source.tar' linux)" -eq 3 ] || fail "the rerun lost the source: $(cat "$STATE")"
-[ -z "$(comm -12 <(echo "$ids") <(awk '$3 == "linux" { print $1 }' "$STATE" | sort))" ] ||
-  fail "an old upload stayed: $(cat "$STATE")"
-echo "ci-upload: strict gate first; x86_64 Linux alone uploads source; reruns replace their own"
+grep -q "ElyOffice-V-c0ffee-source.tar.gz is already in v$version" "$work/linux.out" || fail "rerun: $(cat "$work/linux.out")"
+! grep -q "uploading" "$work/linux.out" || fail "the rerun uploaded: $(cat "$work/linux.out")"
+[ "$(cat "$STATE")" = "$before" ] || fail "the rerun changed the release: $(cat "$STATE")"
+# Each refusal leaves the release untouched.
+refused() { # why, then VAR=value for this run
+  rm -rf "$work/linux"
+  clone linux
+  if [ -n "${2:-}" ]; then export "${2?}"; fi
+  ! go linux || fail "linux released $1"
+  if [ -n "${2:-}" ]; then unset "${2%%=*}"; fi
+  [ "$(cat "$STATE")" = "$before" ] || fail "linux wrote the release $1: $(cat "$STATE")"
+}
+# Changed bytes or a half upload stop before any upload.
+full=$(cat "$STATE")
+grep -v ' ely-doc-linux.json ' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
+before=$(cat "$STATE")
+refused "other bytes under a published name" BYTES=b
+grep -q "ely-office-linux.deb is in v$version as uploaded sha256:" "$work/linux.out" || fail "other bytes: $(cat "$work/linux.out")"
+awk '$2 == "ely-office-linux.deb" { $4 = "starter" } 1' "$STATE" >"$STATE.new" && mv "$STATE.new" "$STATE"
+before=$(cat "$STATE")
+refused "over a half upload"
+grep -q "ely-office-linux.deb is in v$version as starter" "$work/linux.out" || fail "half upload: $(cat "$work/linux.out")"
+# A tag moved after the listing: no upload, no success.
+moved() { [ -e "$STATE.moved" ] || fail "the tag never moved $1: $(cat "$work/linux.out")"; }
+printf '%s\n' "$full" | grep -v ' ely-doc-linux.json ' >"$STATE"
+before=$(cat "$STATE")
+refused "with the tag moved after the listing" TAG_MOVES=listed
+moved "after the listing"
+grep -q "is at moved" "$work/linux.out" || fail "tag moved after the listing: $(cat "$work/linux.out")"
+printf '%s\n' "$full" >"$STATE"
+before=$full
+refused "with the tag moved and nothing to upload" TAG_MOVES=listed
+moved "with nothing to upload"
+! grep -q "uploaded to" "$work/linux.out" || fail "success after the tag moved: $(cat "$work/linux.out")"
+# A tag moved after one upload stops the next.
+printf '%s\n' "$full" | grep -v ' ely-doc-linux.json' >"$STATE"
+before=$(cat "$STATE")
+rm -rf "$work/linux"
+clone linux
+! TAG_MOVES=uploaded go linux || fail "linux released with the tag moved after an upload"
+moved "after an upload"
+[ "$(($(wc -l <"$STATE") - $(printf '%s\n' "$before" | wc -l)))" -eq 1 ] || fail "uploads went on after the tag moved: $(cat "$STATE")"
+# Moved tag, moved checkout or stale manifest make nothing.
+: >"$STATE" && : >"$STATE.made"
+before=
+made_none() { [ ! -s "$STATE.made" ] || fail "a release made $1: $(cat "$STATE.made")"; }
+refused "with its tag elsewhere" TAG_AT=0000000000000000000000000000000000000000
+grep -q "nothing more is written" "$work/linux.out" || fail "tag elsewhere: $(cat "$work/linux.out")"
+made_none "with the tag elsewhere"
+refused "from a checkout moved mid-release" MOVE_CHECKOUT=1
+grep -q "nothing more is written" "$work/linux.out" || fail "checkout moved: $(cat "$work/linux.out")"
+made_none "from a moved checkout"
+refused "with a stale manifest version" MANIFEST_VERSION=0.0.1
+grep -q "says 0.0.1 at \[\]" "$work/linux.out" || fail "stale version: $(cat "$work/linux.out")"
+made_none "with a stale manifest version"
+refused "with manifest URLs under another tag" MANIFEST_TAG=v0.0.1
+grep -q "download/v0.0.1/x" "$work/linux.out" || fail "stale URL tag: $(cat "$work/linux.out")"
+made_none "with manifest URLs under another tag"
+echo "ci-upload: strict gate first; x86_64 Linux alone uploads source; a published file is never replaced; each write checks the tag and the checkout"

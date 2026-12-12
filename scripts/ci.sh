@@ -146,6 +146,16 @@ if [ "$os" = linux ]; then
   packaging/source.sh "$dist"
 fi
 
+# Each manifest names this version and this tag's files.
+for manifest in "$dist"/*.json; do
+  [ -e "$manifest" ] || continue
+  python3 -c 'import json, sys
+m = json.load(open(sys.argv[1], encoding="utf-8"))
+base = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/%s/" % sys.argv[3]
+bad = [a["url"] for a in m["assets"].values() if not a["url"].startswith(base)]
+if m["version"] != sys.argv[2] or bad:
+    sys.exit("ci.sh: %s says %s at %s, not %s under %s" % (sys.argv[1], m["version"], bad, sys.argv[2], base))' "$manifest" "$version" "$tag"
+done
 # The apps take no manifest without its signature.
 manifests=()
 for manifest in "$dist"/*.json; do
@@ -153,10 +163,21 @@ for manifest in "$dist"/*.json; do
 done
 [ ${#manifests[@]} = 0 ] || ${inside[@]+"${inside[@]}"} packaging/sign.sh "${manifests[@]}"
 
+# Before each write: tag and checkout still on this commit.
+on_tag() {
+  local at head
+  at=$(curl -fsS "${auth[@]}" "$api/commits/refs/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])' | tr -d '\r')
+  head=$(git -C "$root" rev-parse HEAD)
+  [ "$at" = "$sha" ] && [ "$head" = "$sha" ] || {
+    echo "ci.sh: $tag is at $at and the checkout at $head, not $sha; nothing more is written" >&2
+    exit 1
+  }
+}
 # A pre-release, made by whichever platform comes first.
 release_id() { curl -fsS "${auth[@]}" "$api/releases/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r'; }
 if ! id=$(release_id 2>/dev/null); then
-  body="{\"tag_name\": \"$tag\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
+  on_tag
+  body="{\"tag_name\": \"$tag\", \"target_commitish\": \"$sha\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
   # Another platform may make it first (422); the read decides.
   curl -fsS "${auth[@]}" -H "Content-Type: application/json" -d "$body" "$api/releases" >/dev/null || true
   id=$(release_id)
@@ -172,23 +193,33 @@ for file in "$dist"/*; do
   fi
   names+=("$name")
 done
-# Asset ids and names, 100 per page; strip CRLF.
+# Asset names, states and digests, 100 per page; strip CRLF.
 have=
 for ((page = 1; ; page++)); do
   got=$(curl -fsS "${auth[@]}" "$api/releases/$id/assets?per_page=100&page=$page" |
-    python3 -c 'import json, sys; print("\n".join("%s\t%s" % (a["id"], a["name"]) for a in json.load(sys.stdin)))' | tr -d '\r')
+    python3 -c 'import json, sys; print("\n".join("%s\t%s\t%s" % (a["name"], a["state"], a.get("digest") or "") for a in json.load(sys.stdin)))' | tr -d '\r')
   [ -n "$got" ] || break
   have+=$got$'\n'
 done
-# A rerun replaces its own uploads, keeps others'.
+# Never replace a published file; same bytes skip, others stop.
 cd "$dist"
+send=()
 for name in "${names[@]}"; do
-  for old in $(awk -F'\t' -v name="$name" '$2 == name { print $1 }' <<<"$have"); do
-    echo "ci.sh: replacing $name"
-    curl -fsS "${auth[@]}" -X DELETE "$api/releases/assets/$old" >/dev/null
-  done
+  old=$(awk -F'\t' -v name="$name" '$1 == name { print $2 " " $3 }' <<<"$have")
+  if [ -z "$old" ]; then
+    send+=("$name")
+  elif [ "$old" = "uploaded sha256:$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$name")" ]; then
+    echo "ci.sh: $name is already in $tag"
+  else
+    echo "ci.sh: $name is in $tag as $old, not these bytes; nothing is uploaded (a correction is by hand, docs/standing.md)" >&2
+    exit 1
+  fi
+done
+for name in ${send[@]+"${send[@]}"}; do
+  on_tag
   echo "ci.sh: uploading $name"
   curl -fsS "${auth[@]}" -H "Content-Type: application/octet-stream" --data-binary "@$name" \
     "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" >/dev/null
 done
+on_tag
 echo "ci.sh: $os uploaded to $tag"
