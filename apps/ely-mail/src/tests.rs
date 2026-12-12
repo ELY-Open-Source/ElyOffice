@@ -31,6 +31,7 @@ mod files;
 mod flows;
 mod leaving;
 mod links;
+mod looking;
 mod markup;
 mod migrate;
 mod notices;

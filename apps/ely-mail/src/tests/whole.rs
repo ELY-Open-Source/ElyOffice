@@ -206,8 +206,6 @@ fn imap(validity: u32, uid: u32, head: &str) -> Vec<Step> {
             "{{tag}} UID FETCH {uid} (UID FLAGS BODY.PEEK[HEADER])"
         )),
         send(&header(uid, head)),
-        expect("{tag} LOGOUT"),
-        send("* BYE\n{tag} OK bye\n"),
     ]
 }
 
@@ -309,8 +307,6 @@ fn quiet() -> Vec<Step> {
         send("* 1 FETCH (UID 1 FLAGS (\\Seen))\n{tag} OK flags\n"),
         Step::Prefix("{tag} UID SEARCH SINCE".into()),
         send("* SEARCH\n{tag} OK found\n"),
-        expect("{tag} LOGOUT"),
-        send("* BYE\n{tag} OK bye\n"),
     ]
 }
 

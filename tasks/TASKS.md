@@ -3321,11 +3321,18 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
-- [ ] R29.18 新议题 #223（I-have-an-intellectual-disability，09:12Z）：ElyMail 收 163、126 新信慢，请在 10 分钟全量同步外加收件箱轻量探测
+- [!] R29.18 新议题 #223（I-have-an-intellectual-disability，09:12Z）：ElyMail 收 163、126 新信慢，请在 10 分钟全量同步外加收件箱轻量探测
   - 依赖：无。文件：`crates/ely-mail-engine/src/{imap,sync}.rs`、`apps/ely-mail/src/{syncing,looking,mail}.rs` 与其测试
   - 查：`syncing.rs` 的 `EVERY` 为 10 分钟，每次全量同步重连、重列文件夹、每夹 `UID FETCH 1:* (UID FLAGS)`；163、126 无 IDLE、无 CONDSTORE（议题所列能力）
-  - 做：IMAP 账号各留一条连接，每 30 秒 `EXAMINE INBOX`，UIDVALIDITY、UIDNEXT、EXISTS 有变（或本次启动首看）即在同一连接上只同步收件箱，随即处理到信与规则并通知；失败断开，下次间隔翻倍、至多 5 分钟；暂停与首次同步前不看；全量同步不动
+  - 做：IMAP 账号各留一条连接，每 30 秒 `EXAMINE INBOX`，UIDVALIDITY、UIDNEXT、EXISTS 有变（或本次启动首看）即在同一连接上只同步收件箱，随即处理到信与规则并通知；失败断开并请求一次全量同步，探测只用全量同步交回的连接（第 2 轮改）；暂停与首次同步前不看；全量同步不动
   - 假设（取推荐项）：间隔固定 30 秒、不加设置（免新文案与设置项）；不做 IDLE，各服务器一律轮询（少一条代码路径）；看的结果只记日志，失败的提示仍由全量同步给出
+  - 已办：`Opened` 加 `uidnext`（EXAMINE 的 UIDNEXT 响应码，无则 None）；`sync::look` 按库里 Inbox 角色的文件夹名 EXAMINE，与 `seen` 相同即返回、不发别的命令，不同即以原 `one` 只同步该夹（`one` 改收已打开的 `Opened`，EXAMINE 移到调用处）。ElyMail `looking.rs`：`look_on_a_timer` 每 `LOOK`（30 秒）对未暂停的 IMAP 账号 `look`；跳过首次同步前、全量同步在跑、上次在看、退避未到；连接存于 `Syncing.held`，无则取密钥并登录；有变即 `handle_arrivals`、通知、规则改动交 `push`、`read_synced`；未变不重绘；失败记 warn 与连败次数，`wait` 为 30 秒乘 2 的（连败−1）次方、至多 5 分钟；暂停丢连接。`docs/help.md` 同步一行（writer）
+  - 测试：引擎 `tests/look.rs` 2 个（未见即同步收件箱、Sent 不开；同样即只有 EXAMINE；新一封只取新的；无收件箱报 Store）；应用 `tests/looking.rs` 2 个（首看即通知“From b@example.com”、再看不通知且同一连接、服务器 NO 后断开并退避，退避中不看；等待表 30/60/120/240/300/300）。去掉“同样即返回”或退避判断，各有测试失败。ely-mail 199、ely-mail-engine 全部过；clippy `--tests -D warnings`、fmt、check.sh 过
+  - 第 1 轮 FAIL（7 条）与改法：①全量同步不看在跑的探测：`run_sync` 见 `look` 在跑即记 `again`（只发改动记 `push`）并返回，`looked` 收尾时照全量同步的收尾补跑，两向互斥；②暂停不停在途探测：`Syncing.looking` 改为 `look: Option<AbortHandle>`，`Syncing::stop_look` 中止它并丢连接，暂停调用；`looked` 以 tokio 任务 Id 比对，已停的结果丢弃，已中止的不回调；③删账号与重新登录不停探测：`stop_sync`（删账号）与 `again.rs`（新令牌）都调 `stop_look`，OAuth 刷新在 await 处即止、不再写回凭据；④失败日志写服务器原文：引擎 `account::logged` 改 pub 并导出，探测失败只记其类别与响应码；⑤无 UIDNEXT 时删一来一 EXISTS 不变：`Imap::last`（`UID SEARCH *`，阶段 CheckingMessages）在无 UIDNEXT 且非空时取末封 UID，`sync::Seen = (Opened, Option<u32>)` 参与比较；⑥探测下载后不按上限清理：`looked` 有到信时照全量同步 `trim_to(cap_bytes)`；⑦退避自失败起算、30 秒节拍检查致首退 60 秒、封顶 329 秒：截止改自本次探测开始（节拍落在开始处，间隔皆 30 秒倍数，到点即看），时钟改用 `background_executor().now()`
+  - 第 2 轮测试：引擎 `tests/look.rs` 3 个（加无 UIDNEXT 时末封 UID 变即同步，删者去、新者入）；应用 `tests/looking.rs` 4 个（首看后 0 上限即清掉原件；探测中“立即同步”不起、探测完补跑一次；探测中暂停即中止、push 与 again 清空、不计失败；探测中 `stop_sync` 即中止；假时钟每 30 秒一拍，连败次数为 1,2,2,3,3,3,3,4）。变异：去 `run_sync` 守卫、去中止、退避晚一拍、不取末封 UID、去清理，各有测试失败（去中止时测试挂住而非即败）。ely-mail 201、ely-mail-engine 全部过；clippy `--tests -D warnings`、fmt、check.sh、panics.py 过，test-map 无变
+  - 第 2 轮 FAIL（3 条）：①旧探测的 OAuth 刷新可在换令牌、删账号之后写回 vault（中止只是请求）；②任务 Id 不符即丢结果，而 handled 已在后台推进，通知与规则拒绝提示永不补发；③假钟下探测开始与失败同一时刻，测不出退避起算点。顾问 (b)（report cdkuoub6a1o442vdfcfip16e）：根因 ①是探测成了凭据的第二个后台写入方，②是副作用在任务里提交、交付在界面把关。改法：A 探测不再登录、不读写凭据：`sync::imap` 收尾不 LOGOUT，返回 `(Report, Imap)`，全量同步正常收尾且未暂停、仍是当前一轮（重登会起新一轮，删账号即无条目）才把连接存入 `held`，新的替旧的；`look` 只用 `held`，无即不看；失败即丢连接并经现有入口请求一次全量同步，交回新连接前没有 `held`、不再看；退避、`wait`、`MOST`、`fails`、`next_look` 全删（③随之消失）；暂停、删账号、重登仍 `stop_look` 丢 `held`。B `handle_arrivals` 是任务最后一步（同步函数，其后无 await），中止不会落在其间；`looked` 遇任务 Id 不符仍交付到信（通知、规则拒绝、上限清理、push 标记、`read_synced`），只不存连接与所见；账号已删则不交付。暂停后仍告知暂停前已到的信。已知取舍：同步失败（如离线）时回到 10 分钟节奏；探测失败比原先多触发一次全量同步。引擎测试调用 `sync::imap` 处改为自行 LOGOUT；应用测试 `again.rs`、`rules.rs`、`whole.rs` 里全量同步的脚本不再等 LOGOUT（登录检查与只发改动的仍等）
+  - 第 3 轮测试：引擎全部过（含 `tests/look.rs` 3 个）；应用 `tests/looking.rs` 3 个：①定时器每 30 秒在全量同步交回的连接上看，首看即通知并按 0 上限清掉原件，再看不通知，服务器 NO 后丢连接、恰好多一轮同步并交回新连接；②探测中“立即同步”延后且只跑一次，探测中暂停即中止、push 与 again 清空、连接丢弃，探测中 `stop_sync` 即中止；③探测在运行时已结束、界面未收到前暂停，信仍告知、连接不存。变异：去 B、失败不请求同步、去 `run_sync` 守卫、不交回连接，各有测试失败。ely-mail 200、ely-mail-engine 全部过；clippy `--tests -D warnings`、fmt、check.sh、panics.py 过，test-map 无变。#223 回复（writer 重写）：“感谢详细分析！已改进并将随新版发布：IMAP 在 10 分钟全量同步外，每 30 秒在全量同步留下的连接上检查收件箱（不重新登录），有新信即只同步收件箱并通知；断连时立即全量同步并取回新连接，若也失败（如离线）则回 10 分钟节奏；暂停同步时停止检查，POP3 不变。间隔固定 30 秒以免多一个设置；暂不做 IDLE，轮询统一覆盖各服务器。先关闭此议题，欢迎新版发布后反馈。”
+  - 第 3 轮 FAIL（2 条，三轮用尽，标 [!]，转 R29.19）：①每次看失败都立即全量同步，全量成功又交回连接，服务器若每次在两拍间断开空闲连接，或 LIST 成功却无收件箱，即每 30 秒重登、列夹、全量拉取，议题第 6 点的限频未防；测试只测一次失败。②全量同步与只发改动开始时仍持有上次的 `held`，新任务另行登录，成功后才替换；账号只许一个会话时，新连接可被拒，失败又留旧连接，探测继续保活。已修：旧探测写凭据、已处理到信丢失、退避起算点。#223 回复未发，议题不关，待 R29.19 过审
 - [x] R29.16 main 6ed68890 的 pr（48952260858）只败 verify (macos-15)：`crates/ely-platform/tests/media.rs:42` 暂停于近尾后 `tick(true)` 得 `Ok(true)`（期望 `Ok(false)`）；该提交只改 TASKS，上一提交 f08ec564 源码只改一行 C 注释，故为偶发；自 R28.17 上 main 后更早 20 个失败的 macOS verify 日志都有 media 通过行，此为首见
   - 依赖：无。文件：`crates/ely-platform/tests/media.rs`
   - 查：`tick(true)` 在 held 时不重播，只在 `State::Loading` 或 `playing()`（AVPlayer `rate > 0`）时得 `Ok(true)`；macOS 实现里暂停后无处重设 rate，读代码定不了根因。Mac 6632 上同一测试程序连跑 40 次、在满载（每核一个忙循环、6 个并跑）下再跑 24 次，皆过，不能复现
@@ -3354,6 +3361,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-12T09:25Z（T 为 06:15Z）：新议题 #223（ElyMail 收件箱轻量探测）立 R29.18；#221 报告者 08:31Z 回复接受决定，已关，无须再答；PR #222 已关（R29.15）、#208 已合（R29.2）；无新 PR，等待项（#210、#182、#218、#128、#187、#195）无报告者回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main 906b3861 即 pin。main CI：6ed68890 与 97fffc01 的 pr 败于两条偶发测试（R29.16、R29.17 已修于 aeac9c8d），20bd06f1 与 aeac9c8d 的 pr 在跑，CodeQL 皆绿
 
+
+- [ ] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
+  - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
+  - 做：①`Syncing` 记上次看是否失败；看失败且上次也失败即丢连接、不请求同步，等 10 分钟的全量同步交回新连接；看成功即清掉。②`run_sync` 起任务时取走 `held`，任务里先 LOGOUT（失败记日志）再登录，同一时刻每账号至多一条连接
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

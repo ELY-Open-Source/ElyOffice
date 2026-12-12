@@ -401,7 +401,7 @@ async fn a_sync_sends_changes_first_and_keeps_one_made_meanwhile() {
     let secret = Secret::Password("pw".into());
     // 2026-10-19 12:00 UTC; bodies from 21 July.
     let now = 1_792_411_200;
-    let report = sync::imap(
+    let report = match sync::imap(
         &account,
         here.id,
         secret,
@@ -410,7 +410,11 @@ async fn a_sync_sends_changes_first_and_keeps_one_made_meanwhile() {
         now,
         &|| {},
     )
-    .await;
+    .await
+    {
+        Ok((report, imap)) => imap.logout().await.map(|()| report),
+        Err(err) => Err(err),
+    };
     task.await.unwrap().unwrap();
     report.unwrap();
     assert_eq!(dropped(&here), []);

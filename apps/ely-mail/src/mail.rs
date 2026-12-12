@@ -286,6 +286,7 @@ impl Mail {
         mail.read_accounts(cx);
         mail.read_cap(cx);
         Self::sync_on_a_timer(cx);
+        Self::look_on_a_timer(cx);
         Self::answer_notices(cx);
         mail
     }

@@ -83,6 +83,8 @@ pub struct Folder {
 pub struct Opened {
     pub uidvalidity: u32,
     pub exists: u32,
+    /// Absent when the server leaves it out.
+    pub uidnext: Option<u32>,
 }
 
 /// One fetched message: header, text or whole.
@@ -202,16 +204,16 @@ impl Imap {
 
     /// EXAMINE reads; SELECT may change.
     async fn open(&mut self, verb: &str, step: Stage, mailbox: &str) -> Result<Opened> {
-        let (mut uidvalidity, mut exists) = (None, None);
+        let (mut uidvalidity, mut exists, mut uidnext) = (None, None, None);
         within(
             step,
             self.conn
                 .run(verb, &[Arg::Text(mailbox)], |response, _| match response {
-                    Response::Data { outcome, .. } => {
-                        if let Some(ResponseCode::UidValidity(value)) = &outcome.code {
-                            uidvalidity = Some(*value);
-                        }
-                    }
+                    Response::Data { outcome, .. } => match &outcome.code {
+                        Some(ResponseCode::UidValidity(value)) => uidvalidity = Some(*value),
+                        Some(ResponseCode::UidNext(value)) => uidnext = Some(*value),
+                        _ => {}
+                    },
                     Response::MailboxData(MailboxDatum::Exists(count)) => exists = Some(*count),
                     _ => {}
                 }),
@@ -226,6 +228,7 @@ impl Imap {
         Ok(Opened {
             uidvalidity,
             exists,
+            uidnext,
         })
     }
 
@@ -299,6 +302,14 @@ impl Imap {
     pub async fn since(&mut self, day: &str) -> Result<Vec<u32>> {
         let args = [Arg::Atom("SINCE"), Arg::Atom(day)];
         self.search(&args, Stage::SearchingByDate).await
+    }
+
+    /// The open mailbox's highest UID; `None` when empty.
+    pub async fn last(&mut self) -> Result<Option<u32>> {
+        let uids = self
+            .search(&[Arg::Atom("*")], Stage::CheckingMessages)
+            .await?;
+        Ok(uids.last().copied())
     }
 
     /// UID SEARCH, sorted.

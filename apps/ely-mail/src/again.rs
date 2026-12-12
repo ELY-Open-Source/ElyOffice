@@ -109,6 +109,7 @@ impl Mail {
                 syncing.signed_out = false;
             }
             // A run on the old token would bring it back.
+            syncing.stop_look();
             if let Some(task) = syncing.task.take() {
                 log::info!(
                     "mail: account {} starts its sync over on the new token",

@@ -68,6 +68,10 @@ async fn synced(here: &Here, steps: Vec<fake::Step>) {
         &|| {},
     )
     .await
+    .unwrap()
+    .1
+    .logout()
+    .await
     .unwrap();
     task.await.unwrap().unwrap();
 }

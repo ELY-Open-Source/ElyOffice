@@ -52,6 +52,10 @@ async fn a_folder_reads_in_chinese_and_is_asked_for_as_listed() {
         &|| {},
     )
     .await
+    .unwrap()
+    .1
+    .logout()
+    .await
     .unwrap();
     task.await.unwrap().unwrap();
     let folders = store.lock().unwrap().folders(id).unwrap();

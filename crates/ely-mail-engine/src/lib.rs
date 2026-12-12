@@ -26,7 +26,7 @@ pub mod vcard;
 pub mod whole;
 mod wire;
 
-pub use account::{Account, Auth, Checked, Protocol};
+pub use account::{Account, Auth, Checked, Protocol, logged};
 pub use error::{Error, Extension, ProxyFault, Reason, Result, Token};
 pub use imap::{Folder, Got, Imap, Opened, Role};
 pub use mime::{Built, Draft, Mail, Mailbox, Part, Shown, build, read, without_bcc};

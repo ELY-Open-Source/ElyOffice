@@ -221,7 +221,7 @@ fn outcome(result: &Result<()>) -> String {
 }
 
 /// Kind and reply code; server text may echo secrets.
-fn logged(err: &Error) -> String {
+pub fn logged(err: &Error) -> String {
     match err {
         Error::Rejected(text) => match reply_code(text) {
             Some(code) => format!("login refused, code {code}"),

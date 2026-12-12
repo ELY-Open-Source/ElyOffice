@@ -55,7 +55,10 @@ async fn run(
 ) -> Result<sync::Report, Error> {
     let (account, task, certs) = server(steps).await;
     let secret = Secret::Password("pw".into());
-    let done = sync::imap(&account, id, secret, &certs.trusted, store, NOW, &|| {}).await;
+    let done = match sync::imap(&account, id, secret, &certs.trusted, store, NOW, &|| {}).await {
+        Ok((report, imap)) => imap.logout().await.map(|()| report),
+        Err(err) => Err(err),
+    };
     if done.is_ok() {
         task.await.unwrap().unwrap();
     }
@@ -457,9 +460,10 @@ async fn each_step_finds_the_folders_and_the_mail_so_far() {
         seen.lock().unwrap().push((folders, messages));
     };
     let secret = Secret::Password("pw".into());
-    sync::imap(&account, id, secret, &certs.trusted, &store, NOW, &step)
+    let (_, imap) = sync::imap(&account, id, secret, &certs.trusted, &store, NOW, &step)
         .await
         .unwrap();
+    imap.logout().await.unwrap();
     task.await.unwrap().unwrap();
     assert_eq!(*seen.lock().unwrap(), [(2, 0), (2, 2), (2, 2)]);
 }

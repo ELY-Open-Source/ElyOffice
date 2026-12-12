@@ -59,9 +59,13 @@ fn imap(token: &str, rest: Vec<Step>) -> Vec<Step> {
         send("* CAPABILITY IMAP4rev1\n{tag} OK caps\n"),
     ];
     script.extend(rest);
-    script.push(expect("{tag} LOGOUT"));
-    script.push(send("* BYE\n{tag} OK bye\n"));
     script
+}
+
+/// The sign-in check: in, then out.
+fn checked(token: &str) -> Vec<Step> {
+    let out = vec![expect("{tag} LOGOUT"), send("* BYE\n{tag} OK bye\n")];
+    imap(token, out)
 }
 
 /// A sync with no folders, as `token`.
@@ -186,8 +190,7 @@ fn a_refused_token_signs_in_again_and_syncs() {
         (200, FRESH.into()),
     ];
     let (token, asked) = oauth::endpoint(answers);
-    let (incoming, outgoing, scripts) =
-        servers(&rt, &certs, vec![imap("at-2", vec![]), listed("at-3")]);
+    let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![checked("at-2"), listed("at-3")]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), incoming.port, outgoing.port);
     let kept = keys.kept.clone();
@@ -259,7 +262,7 @@ fn a_sign_in_while_paused_clears_the_refusal() {
         (400, EXPIRED.into()),
         (200, granted("ann@outlook.com")),
     ]);
-    let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![imap("at-2", vec![])]);
+    let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![checked("at-2")]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), incoming.port, outgoing.port);
     let kept = keys.kept.clone();
@@ -334,8 +337,7 @@ fn a_sign_in_during_a_sync_starts_over_on_the_new_token() {
         (400, EXPIRED.into()),
         (200, granted("ann@outlook.com")),
     ]);
-    let (incoming, outgoing, scripts) =
-        servers(&rt, &certs, vec![imap("at-2", vec![]), listed("at-3")]);
+    let (incoming, outgoing, scripts) = servers(&rt, &certs, vec![checked("at-2"), listed("at-3")]);
     let dir = tempfile::tempdir().unwrap();
     let (id, keys) = ann(dir.path(), incoming.port, outgoing.port);
     let kept = keys.kept.clone();
