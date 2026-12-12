@@ -3273,8 +3273,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：2026-12-12，与 R29.10 合做。`ci.sh` 不再删资产：先逐件比对，无则待传，`uploaded` 且摘要同即跳过，其余（字节不同、半传）即失败、一件不传；建预发布带 `target_commitish`；`on_tag` 以一次 `commits/refs/tags/<标签>` 取提交并核检出，建发布前、每次上传前、报成功前各核一次；standing 第 8 行写人工更正的记录办法；`scripts/README.md` 补 ci.sh 一行。`tests/scripts/ci-upload.sh` 的假 API 遇 DELETE 即失败，标签按事件（列完资产、首件上传后）移动；旧 ci.sh 失败于 “unexpected DELETE”，新 ci.sh 在 Omarchy rc=0，删或挪任一处 on_tag、去掉 target_commitish 皆失败。reviewer 第 1、2 轮 FAIL（漏 target_commitish、时序按调用次数触发），第 2 次打回后问 advisor（b）：根因是时序用例绑调用次数而非事件；第 3 轮 PASS
 - [ ] R29.2 接 R28.27：外部 PR #208（ElyPDF 大图 PDF 加载慢、半页先出），head 43115688；第 8 轮余下的阻断见 R28.27
   - 依赖：无
-- [ ] R29.3 接 R28.55：`pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify（余项见 R28.55）
+- [x] R29.3 接 R28.55：`pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify（余项见 R28.55）
   - 依赖：无。文件：`scripts/verify.py`、`.github/workflows/pr.yml`
+  - 余项：R28.55 只剩一处未审，即 f074a7ab 中 `tests/scripts/test-map-check.py` 开头删去继承的 `GIT_` 变量（第 3 轮阻断：临时仓库沿用调用方的 `GIT_INDEX_FILE`，删了外层索引的条目）；三项检查本身第 3 轮已审过。pr.yml 其余步骤不搬，各写所需而 verify 不具备的：环境准备装工具，不是检查（pr.yml 22–38）；attribution 要 PR 的提交区间（pr.yml 45）；deny 要另装 cargo-deny 与 RustSec 公告库（pr.yml 35、`scripts/deny.sh` 7–8）；发布规则是 Bash 脚本回归，pr.yml 只在 Ubuntu 上跑（pr.yml 11、57）；媒体目标须另装 rustup 交叉目标（pr.yml 61、`tests/scripts/media-targets.sh` 6）；vendor 已在发布的门上跑（`scripts/release-tests.sh` 25–26）；AppRun 只属 Linux 的 AppImage（pr.yml 64–、`tests/scripts/linux-apprun.sh` 2）。reviewer 第 1 轮（2026-12-12）已确认无漏搬的同类机械检查
+  - 第 1 轮 FAIL：不搬理由与 pr.yml 不符；第 2 轮 FAIL：媒体目标漏写失败分支。顾问 (b)：根因是凭记忆转述脚本行为；理由只写所需、附行号、不述行为。采纳
+  - 已办：2026-12-12，reviewer 第 3 轮 PASS；R28.55 的未审修复经第 1 轮确认，无漏搬
+  - 复测（2026-12-12，本机）：以 `.git/index` 的副本作 `GIT_INDEX_FILE` 跑该脚本：现版 PASS，副本 sha1 跑前跑后同为 0db46cde5e5a，`docs/test-map.md` 仍在；删去那两行的变体同样报 PASS，副本 sha1 变为 90d614e68352，`git ls-files --error-unmatch docs/test-map.md` 报不在。不带 `GIT_INDEX_FILE` 时现版 PASS
 - [ ] R29.4 接 R28.62：#214（ElyTable，Windows）筛选箭头按住至菜单出现再松开的余项（见 R28.62）
   - 依赖：无
 - [ ] R29.5 接 R28.40：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
