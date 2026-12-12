@@ -1,7 +1,7 @@
 //! The PDF worker: MuPDF behind framed stdin and stdout.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     io::{self, BufReader, BufWriter},
 };
 
@@ -11,6 +11,8 @@ use ely_pdf_engine::proto::{may, tag};
 mod content;
 mod edit;
 mod ffi;
+#[cfg(test)]
+mod list_tests;
 mod marks;
 mod ocr;
 mod output;
@@ -20,6 +22,13 @@ mod sign;
 mod structure;
 
 use ffi::{Mupdf, Open};
+
+/// Max display lists kept per open document.
+const CACHED_LISTS: usize = 4;
+/// Heap bytes cached display lists may keep alive.
+const LIST_BUDGET: usize = 32 * 1024 * 1024;
+/// Pages whose list keeps more draw directly.
+const MAX_LIST_BYTES: usize = 16 * 1024 * 1024;
 
 /// An open document, its password and undo steps.
 struct Doc {
@@ -41,9 +50,62 @@ struct Doc {
     steps: Vec<Option<u64>>,
     /// Steps done, as MuPDF counts them.
     at: usize,
+    /// Recently drawn pages, oldest first.
+    lists: Vec<(usize, ffi::PageList)>,
+    list_bytes: usize,
+    /// Pages that draw without a list.
+    direct: HashSet<usize>,
 }
 
 impl Doc {
+    /// Forgets lists and direct pages before edits or close.
+    pub(crate) fn clear_lists(&mut self, mupdf: &Mupdf) {
+        for (_, list) in self.lists.drain(..) {
+            mupdf.drop_list(list);
+        }
+        self.list_bytes = 0;
+        self.direct.clear();
+    }
+
+    /// The list `page` draws from, recorded once; `None` draws directly.
+    pub(crate) fn page_list(&mut self, mupdf: &Mupdf, page: usize) -> Option<&ffi::PageList> {
+        if self.direct.contains(&page) {
+            return None;
+        }
+        if let Some(pos) = self.lists.iter().position(|(num, _)| *num == page) {
+            let entry = self.lists.remove(pos);
+            self.lists.push(entry);
+            return self.lists.last().map(|(_, list)| list);
+        }
+        let list = match mupdf.page_list(&self.open, page, MAX_LIST_BYTES) {
+            Ok(Some(list)) => list,
+            Ok(None) => {
+                log::info!("pdf-worker: page {page} outgrew its list; it draws directly");
+                self.direct.insert(page);
+                return None;
+            }
+            Err(error) => {
+                log::warn!(
+                    "pdf-worker: page {page} records no list ({:?}, MuPDF {:?})",
+                    error.kind(),
+                    ffi::class(&error)
+                );
+                self.direct.insert(page);
+                return None;
+            }
+        };
+        while !self.lists.is_empty()
+            && (self.lists.len() >= CACHED_LISTS || self.list_bytes + list.cost > LIST_BUDGET)
+        {
+            let (_, old) = self.lists.remove(0);
+            self.list_bytes = self.list_bytes.saturating_sub(old.cost);
+            mupdf.drop_list(old);
+        }
+        self.list_bytes += list.cost;
+        self.lists.push((page, list));
+        self.lists.last().map(|(_, list)| list)
+    }
+
     /// Equal marks, equal documents.
     fn mark(&self) -> String {
         self.steps[..self.at]
@@ -80,6 +142,7 @@ impl Doc {
                 if redo { "redo" } else { "undo" }
             )));
         }
+        self.clear_lists(mupdf);
         loop {
             if let Err(error) = mupdf.undo(&self.open, redo) {
                 // MuPDF may have moved part way; follow it.
@@ -138,6 +201,7 @@ impl Worker {
             .docs
             .get_mut(&id)
             .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        doc.clear_lists(&self.mupdf);
         if let Err(error) = edit(&self.mupdf, &doc.open) {
             // A failed edit may have dropped MuPDF's redo steps.
             doc.sync(&self.mupdf, None)?;
@@ -434,6 +498,9 @@ impl Worker {
                     copy: None,
                     steps: Vec::new(),
                     at: 0,
+                    lists: Vec::new(),
+                    list_bytes: 0,
+                    direct: HashSet::new(),
                 };
                 self.docs.insert(id, doc);
                 if pdf
@@ -454,6 +521,7 @@ impl Worker {
                 let access = self.mupdf.unlock(self.doc(id)?, &password)?;
                 if access != 0 {
                     let doc = self.docs.get_mut(&id).expect("just read");
+                    doc.clear_lists(&self.mupdf);
                     (doc.password, doc.owner) = (password, access & 4 != 0);
                     self.repair(id)?;
                 }
@@ -523,10 +591,11 @@ impl Worker {
 
     /// Releases document `id` and its repaired copy.
     fn forget(&mut self, id: u64) -> io::Result<()> {
-        let doc = self
+        let mut doc = self
             .docs
             .remove(&id)
             .ok_or_else(|| io::Error::other(format!("no document {id}")))?;
+        doc.clear_lists(&self.mupdf);
         self.mupdf.close(doc.open);
         if let Some(copy) = doc.copy {
             std::fs::remove_file(copy)?;

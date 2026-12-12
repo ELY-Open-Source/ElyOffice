@@ -7,8 +7,8 @@
 
 #include "ely_shim.h"
 
-static char last_error[512];
-static int last_code;
+static ELY_LOCAL char last_error[512];
+static ELY_LOCAL int last_code;
 
 /* Takes the caught error to Rust; MuPDF counts it handled. */
 int ely_fail(fz_context *ctx)
@@ -37,16 +37,195 @@ int ely_error_code(void)
 	return last_code;
 }
 
+/* Whole-image decode up to 128 MiB peak avoids re-decoding. */
+static void tune_image_decode(void *arg, int w, int h, int l2factor, fz_irect *subarea)
+{
+	(void)arg;
+	(void)l2factor;
+	if (w <= 0 || h <= 0 || subarea->x1 <= subarea->x0 || subarea->y1 <= subarea->y0)
+		return;
+	if ((size_t)w <= (32u * 1024u * 1024u) / (size_t)h)
+	{
+		subarea->x0 = 0;
+		subarea->y0 = 0;
+		subarea->x1 = w;
+		subarea->y1 = h;
+		return;
+	}
+	if ((size_t)(subarea->x1 - subarea->x0) * (size_t)(subarea->y1 - subarea->y0) >= ((size_t)w * (size_t)h / 10u) * 9u)
+	{
+		subarea->x0 = 0;
+		subarea->y0 = 0;
+		subarea->x1 = w;
+		subarea->y1 = h;
+		return;
+	}
+	int w1 = w / 100;
+	int h1 = h / 100;
+	if (subarea->x0 <= w1)
+		subarea->x0 = 0;
+	if (subarea->y0 <= h1)
+		subarea->y0 = 0;
+	if (subarea->x1 >= w - w1)
+		subarea->x1 = w;
+	if (subarea->y1 >= h - h1)
+		subarea->y1 = h;
+}
+
+/* A block's size, the recording that made it, whether FreeType's. */
+typedef struct
+{
+	size_t size;
+	unsigned long long epoch : 63;
+	unsigned long long freetype : 1;
+} held;
+
+static ELY_LOCAL size_t heap_live, heap_peak;
+/* Current recording, 0 if none, and its live bytes. */
+static ELY_LOCAL size_t epoch, epochs, epoch_live, recordings;
+/* Live bytes taken under MuPDF's FreeType lock; this recording's. */
+static ELY_LOCAL size_t ft_live, ft_epoch;
+static ELY_LOCAL int ft_held;
+
+static void took(held *h, size_t size)
+{
+	h->size = size;
+	h->epoch = epoch;
+	h->freetype = ft_held;
+	heap_live += size;
+	if (heap_live > heap_peak)
+		heap_peak = heap_live;
+	if (epoch)
+		epoch_live += size;
+	if (ft_held)
+		ft_live += size;
+	if (ft_held && epoch)
+		ft_epoch += size;
+}
+
+static void gave(const held *h)
+{
+	int mine = epoch && h->epoch == epoch;
+	heap_live -= h->size;
+	if (mine)
+		epoch_live -= h->size;
+	if (h->freetype)
+		ft_live -= h->size;
+	if (h->freetype && mine)
+		ft_epoch -= h->size;
+}
+
+static void *alloc_malloc(void *user, size_t size)
+{
+	(void)user;
+	if (size > SIZE_MAX - sizeof(held))
+		return NULL;
+	held *h = malloc(sizeof(held) + size);
+	if (!h)
+		return NULL;
+	took(h, size);
+	return h + 1;
+}
+
+static void alloc_free(void *user, void *ptr)
+{
+	(void)user;
+	if (!ptr)
+		return;
+	held *h = (held *)ptr - 1;
+	gave(h);
+	free(h);
+}
+
+static void *alloc_realloc(void *user, void *ptr, size_t size)
+{
+	if (!ptr)
+		return alloc_malloc(user, size);
+	if (size == 0)
+	{
+		alloc_free(user, ptr);
+		return NULL;
+	}
+	if (size > SIZE_MAX - sizeof(held))
+		return NULL;
+	held old = *((held *)ptr - 1);
+	held *h = realloc((held *)ptr - 1, sizeof(held) + size);
+	if (!h)
+		return NULL;
+	gave(&old);
+	took(h, size);
+	return h + 1;
+}
+
+/* Live and peak heap bytes; the peak restarts. */
+void ely_heap(size_t out[2])
+{
+	out[0] = heap_live;
+	out[1] = heap_peak;
+	heap_peak = heap_live;
+}
+
+/* Whether a block predates the current recording. */
+int ely_older(const void *ptr)
+{
+	return ((const held *)ptr - 1)->epoch != epoch;
+}
+
+/* A heap block's size; 0 for none. */
+size_t ely_held(const void *ptr)
+{
+	return ptr ? ((const held *)ptr - 1)->size : 0;
+}
+
+size_t ely_recordings(void)
+{
+	return recordings;
+}
+
+/* Live bytes the current recording allocated. */
+size_t ely_recorded(void)
+{
+	return epoch_live;
+}
+
+/* Live FreeType-lock bytes from before this recording. */
+size_t ely_freetype_older(void)
+{
+	return ft_live - ft_epoch;
+}
+
+static fz_alloc_context ely_alloc = { NULL, alloc_malloc, alloc_realloc, alloc_free };
+
+/* FreeType allocates only under this lock (font.c:324-327, 351-366). */
+static void lock_on(void *user, int lock)
+{
+	(void)user;
+	if (lock == FZ_LOCK_FREETYPE)
+		ft_held = 1;
+}
+
+static void lock_off(void *user, int lock)
+{
+	(void)user;
+	if (lock == FZ_LOCK_FREETYPE)
+		ft_held = 0;
+}
+
+static fz_locks_context ely_locks = { NULL, lock_on, lock_off };
+
 fz_context *ely_init(void)
 {
-	fz_context *ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
+	fz_context *ctx = fz_new_context(&ely_alloc, &ely_locks, FZ_STORE_DEFAULT);
 	if (!ctx)
 	{
 		fz_strlcpy(last_error, "no MuPDF context", sizeof last_error);
 		return NULL;
 	}
 	fz_try(ctx)
+	{
 		fz_register_document_handlers(ctx);
+		fz_tune_image_decode(ctx, tune_image_decode, NULL);
+	}
 	fz_catch(ctx)
 	{
 		ely_fail(ctx);
@@ -57,7 +236,7 @@ fz_context *ely_init(void)
 }
 
 /* What MuPDF warned while opening, for repair reports. */
-static char warned[4096];
+static ELY_LOCAL char warned[4096];
 
 typedef struct
 {
@@ -69,7 +248,7 @@ typedef struct
 static const char notice[] = "non-embedded font using identity encoding:";
 
 /* 1 while the last warning was that notice. */
-static int substituted;
+static ELY_LOCAL int substituted;
 
 static void keep_warning(void *user, const char *message)
 {
@@ -88,8 +267,8 @@ static void keep_warning(void *user, const char *message)
 		p->next(p->user, message);
 }
 
-static passing watching;
-static int watched;
+static ELY_LOCAL passing watching;
+static ELY_LOCAL int watched;
 
 /* Collects MuPDF's warnings until `ely_watch_end`. */
 void ely_watch_begin(fz_context *ctx)
@@ -249,6 +428,99 @@ static fz_matrix placed(fz_rect box, float scale, int rotate)
 	return fz_concat(ctm, fz_translate(-turned.x0, -turned.y0));
 }
 
+/* Copies BGR pixmap rows into packed BGRA pixels. */
+static void copy_bgra(fz_context *ctx, fz_pixmap *pix, int w, int h, unsigned char *bgra)
+{
+	int stride = (int)fz_pixmap_stride(ctx, pix);
+	unsigned char *rows = fz_pixmap_samples(ctx, pix);
+	for (int y = 0; y < h; y++)
+	{
+		const unsigned char *from = rows + (size_t)y * (size_t)stride;
+		unsigned char *to = bgra + (size_t)y * (size_t)w * 4;
+		for (int x = 0; x < w; x++, from += 3, to += 4)
+		{
+			to[0] = from[0]; to[1] = from[1]; to[2] = from[2]; to[3] = 0xff;
+		}
+	}
+}
+
+/* Records a page's list within max_bytes; NULL draws directly. */
+int ely_page_list(fz_context *ctx, fz_document *doc, int number, size_t max_bytes, fz_display_list **out,
+	float bounds[4], size_t *cost)
+{
+	*out = NULL;
+	*cost = SIZE_MAX;
+	fz_page *page = NULL;
+	fz_display_list *list = NULL;
+	fz_var(page);
+	fz_var(list);
+	fz_try(ctx)
+	{
+		epoch = ++epochs;
+		epoch_live = 0;
+		ft_epoch = 0;
+		recordings++;
+		page = fz_load_page(ctx, doc, number);
+		fz_rect box = fz_bound_page(ctx, page);
+		list = fz_new_display_list(ctx, box);
+		size_t pinned = SIZE_MAX;
+		int whole = ely_record(ctx, page, list, max_bytes, &pinned);
+		fz_drop_page(ctx, page);
+		page = NULL;
+		*cost = pinned > SIZE_MAX - epoch_live ? SIZE_MAX : pinned + epoch_live;
+		if (whole && *cost <= max_bytes)
+		{
+			bounds[0] = box.x0; bounds[1] = box.y0; bounds[2] = box.x1; bounds[3] = box.y1;
+			*out = list;
+			list = NULL;
+		}
+	}
+	fz_always(ctx)
+	{
+		epoch = 0;
+		fz_drop_display_list(ctx, list);
+		fz_drop_page(ctx, page);
+	}
+	fz_catch(ctx)
+		return ely_fail(ctx);
+	return 0;
+}
+
+void ely_drop_list(fz_context *ctx, fz_display_list *list)
+{
+	fz_drop_display_list(ctx, list);
+}
+
+/* Paints device pixels x, y, w, h from a list. */
+int ely_render_list(fz_context *ctx, fz_display_list *list, const float bounds[4], float scale, int rotate,
+	const int tile[4], unsigned char *bgra)
+{
+	fz_pixmap *pix = NULL;
+	fz_device *dev = NULL;
+	fz_var(pix);
+	fz_var(dev);
+	fz_try(ctx)
+	{
+		fz_rect box = fz_make_rect(bounds[0], bounds[1], bounds[2], bounds[3]);
+		fz_matrix ctm = placed(box, scale, rotate);
+		fz_irect area = fz_make_irect(tile[0], tile[1], tile[0] + tile[2], tile[1] + tile[3]);
+		pix = fz_new_pixmap_with_bbox(ctx, fz_device_bgr(ctx), area, NULL, 0);
+		fz_clear_pixmap_with_value(ctx, pix, 0xff);
+		dev = fz_new_draw_device(ctx, fz_identity, pix);
+		fz_run_display_list(ctx, list, dev, ctm, fz_rect_from_irect(area), NULL);
+		fz_close_device(ctx, dev);
+		copy_bgra(ctx, pix, tile[2], tile[3], bgra);
+	}
+	fz_always(ctx)
+	{
+		fz_drop_device(ctx, dev);
+		fz_drop_pixmap(ctx, pix);
+	}
+	fz_catch(ctx)
+		return ely_fail(ctx);
+	return 0;
+}
+
 /* Paints device pixels x, y, w, h as BGRA. */
 int ely_render(fz_context *ctx, fz_document *doc, int number, float scale, int rotate,
 	const int tile[4], unsigned char *bgra)
@@ -269,15 +541,7 @@ int ely_render(fz_context *ctx, fz_document *doc, int number, float scale, int r
 		dev = fz_new_draw_device(ctx, fz_identity, pix);
 		fz_run_page(ctx, page, dev, ctm, NULL);
 		fz_close_device(ctx, dev);
-		int stride = (int)fz_pixmap_stride(ctx, pix);
-		unsigned char *rows = fz_pixmap_samples(ctx, pix);
-		for (int y = 0; y < tile[3]; y++)
-			for (int x = 0; x < tile[2]; x++)
-			{
-				const unsigned char *from = rows + y * stride + x * 3;
-				unsigned char *to = bgra + ((size_t)y * tile[2] + x) * 4;
-				to[0] = from[0]; to[1] = from[1]; to[2] = from[2]; to[3] = 0xff;
-			}
+		copy_bgra(ctx, pix, tile[2], tile[3], bgra);
 	}
 	fz_always(ctx)
 	{

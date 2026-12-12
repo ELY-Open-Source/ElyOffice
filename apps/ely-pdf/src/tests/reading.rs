@@ -187,10 +187,12 @@ fn assert_fit_width_restore(page_index: usize) {
     let mut cx = TestAppContext::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let path = file(dir.path(), "fit-width.pdf", &[page; 12]);
-    let (viewer, cx) = windowed(&mut cx, dir.path(), std::slice::from_ref(&path), true);
-    let view = shown(cx, &viewer);
-    settle(cx, |app| view.read(app).room.size.width > px(100.0));
+    let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
+    // Hidden before the file: no slide to wait out.
     cx.update(|_, app| ely_ui::settings::panels::show(true, false, app));
+    cx.update(|_, app| viewer.update(app, |v, cx| v.open_file(path.clone(), cx)));
+    settle(cx, |app| viewer.read(app).core.tabs.len() == 1);
+    let view = shown(cx, &viewer);
     let full_width = cx.update(|window, _| window.viewport_size().width);
     settle(cx, |app| {
         view.read(app).room.size.width > full_width - px(4.0)

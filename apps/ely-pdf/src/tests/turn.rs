@@ -350,3 +350,94 @@ fn a_tile_that_left_unshown_does_not_show_on_return() {
         })
     });
 }
+
+#[test]
+fn a_tall_single_page_paints_the_next_screen_ahead() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let path = file(
+        dir.path(),
+        "tall.pdf",
+        &[(612.0, 2400.0, &["tall single page"])],
+    );
+    let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
+    let view = shown(cx, &viewer);
+    let sf = cx.update(|window, _| window.scale_factor());
+    settle(cx, |app| {
+        let view = view.read(app);
+        !view.painting && whole(view, &view.showing(sf)) && whole(view, &view.ahead(sf))
+    });
+    let step = cx.update(|_, app| f32::from(view.read(app).room.size.height));
+    assert!(step > 100.0, "measured viewport");
+    cx.update(|_, app| {
+        view.update(app, |view, _| {
+            view.scroll
+                .set_offset(gpui::point(gpui::px(0.0), gpui::px(-step)))
+        })
+    });
+    let ready = cx.update(|_, app| whole(view.read(app), &view.read(app).showing(sf)));
+    assert!(
+        ready,
+        "scrolling one screen down lands with every tile painted"
+    );
+}
+
+#[test]
+fn thumbnails_wait_while_screen_tiles_are_missing() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (cx, view) = opened(&mut cx, dir.path());
+    let sf = cx.update(|window, _| window.scale_factor());
+    settle(cx, |app| view.read(app).screen_ready(sf));
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            view.retire_tiles();
+            view.thumbs.clear();
+            view.thumbing = false;
+            assert!(!view.screen_ready(sf), "unpainted screen blocks thumbnails");
+            view.ask_thumb(0..1, sf, cx);
+            assert!(
+                !view.thumbing,
+                "no thumbnail request starts while visible tiles are pending"
+            );
+        })
+    });
+    settle(cx, |app| {
+        view.read(app).screen_ready(sf) && view.read(app).picture(0).is_some()
+    });
+}
+
+#[test]
+fn a_failed_batch_falls_back_to_solo_tiles() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let (cx, view) = opened(&mut cx, dir.path());
+    let sf = cx.update(|window, _| window.scale_factor());
+    settle(cx, |app| view.read(app).screen_ready(sf));
+    let keys: Vec<_> = cx.update(|_, app| view.read(app).tiles.keys().copied().collect());
+    assert!(keys.len() > 1, "page spans multiple tiles");
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            view.retire_tiles();
+            view.record_paint_error(&keys, &std::io::Error::other("injected batch error"), cx);
+            assert!(view.failed.is_empty(), "batch failure marks no tile failed");
+            assert_eq!(view.solo.len(), keys.len(), "batch tiles fall back to solo");
+            cx.notify();
+        })
+    });
+    settle(cx, |app| {
+        let view = view.read(app);
+        !view.painting && view.solo.is_empty() && view.screen_ready(sf)
+    });
+    cx.update(|_, app| {
+        let view = view.read(app);
+        assert!(
+            view.failed.is_empty(),
+            "healthy tiles recover without error"
+        );
+        assert!(
+            keys.iter().all(|key| view.tiles.contains_key(key)),
+            "every healthy tile renders solo after batch failure"
+        );
+    });
+}

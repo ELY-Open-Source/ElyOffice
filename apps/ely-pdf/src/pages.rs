@@ -16,6 +16,9 @@ use crate::view::{PdfView, Reported};
 /// A tile's side in device pixels.
 pub const TILE: i32 = 512;
 
+/// Max pixels in one batched render: 16 MiB BGRA.
+const BATCH_PIXELS: u64 = 4 * 1024 * 1024;
+
 /// A page tile at one scale and turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct TileKey {
@@ -97,6 +100,107 @@ fn drawn_tile(
 pub(crate) fn picture((w, h): (u32, u32), bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
     let image = ImageBuffer::<Rgba<u8>, _>::from_raw(w, h, bgra)?;
     Some(Arc::new(RenderImage::new([Frame::new(image)])))
+}
+
+/// One batched render box and its missing tiles.
+pub(crate) struct Batch {
+    pub first: TileKey,
+    pub region: [i32; 4],
+    pub items: Vec<(TileKey, [i32; 4])>,
+}
+
+/// Packs missing tiles of one page into one render box.
+pub(crate) fn batch(
+    wanted: &[(TileKey, [i32; 4])],
+    solo: &std::collections::HashSet<TileKey>,
+) -> Option<Batch> {
+    let &(first, rect) = wanted.first()?;
+    if rect[2] <= 0 || rect[3] <= 0 {
+        return None;
+    }
+    if solo.contains(&first) {
+        return Some(Batch {
+            first,
+            region: rect,
+            items: vec![(first, rect)],
+        });
+    }
+    let mut bounds = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
+    let mut items = vec![(first, rect)];
+    let mut area = (rect[2] as u64) * (rect[3] as u64);
+    for &(key, r) in &wanted[1..] {
+        if (key.page, key.scale, key.rotate) != (first.page, first.scale, first.rotate) {
+            break;
+        }
+        if r[2] <= 0
+            || r[3] <= 0
+            || solo.contains(&key)
+            || items.iter().any(|(seen, _)| *seen == key)
+        {
+            continue;
+        }
+        let next = [
+            bounds[0].min(r[0]),
+            bounds[1].min(r[1]),
+            bounds[2].max(r[0] + r[2]),
+            bounds[3].max(r[1] + r[3]),
+        ];
+        let (w, h) = ((next[2] - next[0]) as u64, (next[3] - next[1]) as u64);
+        let next_area = area + (r[2] as u64) * (r[3] as u64);
+        if w * h > BATCH_PIXELS || next_area * 2 < w * h {
+            continue;
+        }
+        bounds = next;
+        area = next_area;
+        items.push((key, r));
+    }
+    let region = [
+        bounds[0],
+        bounds[1],
+        bounds[2] - bounds[0],
+        bounds[3] - bounds[1],
+    ];
+    Some(Batch {
+        first,
+        region,
+        items,
+    })
+}
+
+/// Slices a batched BGRA region into per-tile images.
+pub(crate) fn slice(
+    region: [i32; 4],
+    bgra: Vec<u8>,
+    items: &[(TileKey, [i32; 4])],
+) -> Option<Vec<(TileKey, Arc<RenderImage>)>> {
+    if let &[(key, rect)] = items
+        && rect == region
+    {
+        return Some(vec![(
+            key,
+            picture((rect[2] as u32, rect[3] as u32), bgra)?,
+        )]);
+    }
+    let stride = usize::try_from(region[2]).ok()?.checked_mul(4)?;
+    let mut out = Vec::with_capacity(items.len());
+    for &(key, rect) in items {
+        let x = usize::try_from(rect[0] - region[0]).ok()?;
+        let y = usize::try_from(rect[1] - region[1]).ok()?;
+        let (w, h) = (
+            usize::try_from(rect[2]).ok()?,
+            usize::try_from(rect[3]).ok()?,
+        );
+        let row_bytes = w.checked_mul(4)?;
+        let mut buf = Vec::with_capacity(row_bytes.checked_mul(h)?);
+        for row in 0..h {
+            let start = (y + row)
+                .checked_mul(stride)?
+                .checked_add(x.checked_mul(4)?)?;
+            buf.extend_from_slice(bgra.get(start..start + row_bytes)?);
+        }
+        out.push((key, picture((w as u32, h as u32), buf)?));
+    }
+    Some(out)
 }
 
 impl PdfView {
@@ -388,54 +492,73 @@ impl PdfView {
         (view, pages_shown)
     }
 
-    /// Asks for the first missing tile, one at a time.
+    /// Asks for one batched region of missing tiles.
     fn paint(&mut self, wanted: Vec<(TileKey, [i32; 4])>, cx: &mut Context<Self>) {
-        let Some((key, rect)) = wanted.first().copied() else {
-            return;
-        };
         if self.painting {
             return;
         }
+        let Some(Batch {
+            first,
+            region,
+            items,
+        }) = batch(&wanted, &self.solo)
+        else {
+            return;
+        };
         self.painting = true;
-        let (doc, scale, version) = (self.doc, key.scale as f32 / 1000.0, self.version);
-        self.off(
-            move |worker| worker.render(doc, key.page, (scale, key.rotate), rect),
+        let (doc, scale, version) = (self.doc, first.scale as f32 / 1000.0, self.version);
+        let keys: Vec<TileKey> = items.iter().map(|(key, _)| *key).collect();
+        self.off_map(
+            move |worker| worker.render(doc, first.page, (scale, first.rotate), region),
+            move |tile| (tile.damaged, slice(region, tile.bgra, &items)),
             move |view, painted, cx| {
                 view.painting = false;
                 if view.version != version {
                     log::info!("pdf: a tile from before an edit is dropped");
                     return cx.notify();
                 }
-                let painted = painted.map(|tile| {
-                    if tile.damaged {
-                        view.found_damage(cx);
-                    }
-                    tile.bgra
-                });
-                match painted.map(|bgra| picture((rect[2] as u32, rect[3] as u32), bgra)) {
-                    Ok(Some(image)) => {
-                        log::debug!("pdf: a tile of page {} came", key.page);
-                        if let Some(old) = view.tiles.insert(key, image) {
-                            view.retired.push(old);
+                match painted {
+                    Ok((damaged, Some(tiles))) => {
+                        if damaged {
+                            view.found_damage(cx);
+                        }
+                        log::debug!("pdf: {} tiles of page {} came", tiles.len(), first.page);
+                        for (key, image) in tiles {
+                            view.solo.remove(&key);
+                            if let Some(old) = view.tiles.insert(key, image) {
+                                view.retired.push(old);
+                            }
                         }
                     }
-                    Ok(None) => log::error!("pdf: a tile came back the wrong size"),
+                    Ok((_, None)) => log::error!("pdf: a tile came back the wrong size"),
                     Err(error) if ely_pdf_engine::is_stale(&error) => {
                         log::info!("pdf: a tile from before an edit is dropped")
                     }
-                    Err(error) => {
-                        // A failed tile is not asked again; once said.
-                        let first = view.failed.is_empty();
-                        view.failed.insert(key);
-                        if first {
-                            view.fail("pdf.doing.page", &error, cx);
-                        }
-                    }
+                    Err(error) => view.record_paint_error(&keys, &error, cx),
                 }
                 cx.notify();
             },
             cx,
         );
+    }
+
+    /// Splits a failed batch into solo tiles; marks solo failures.
+    pub(crate) fn record_paint_error(
+        &mut self,
+        keys: &[TileKey],
+        error: &std::io::Error,
+        cx: &mut Context<Self>,
+    ) {
+        if keys.len() > 1 {
+            self.solo.extend(keys.iter().copied());
+        } else if let Some(&key) = keys.first() {
+            self.solo.remove(&key);
+            let first_err = self.failed.is_empty();
+            self.failed.insert(key);
+            if first_err {
+                self.fail("pdf.doing.page", error, cx);
+            }
+        }
     }
 }
 
@@ -467,5 +590,117 @@ mod tests {
         assert_eq!(span(0.0, 512.0, 1.0, 2000), 0..=0);
         assert_eq!(span(256.0, 1024.0, 2.0, 4000), 1..=3);
         assert_eq!(span(0.0, 9000.0, 1.0, 2000), 0..=3, "the page ends first");
+    }
+
+    fn key(page: usize, tx: i32, ty: i32) -> (TileKey, [i32; 4]) {
+        let tile = TileKey {
+            page,
+            scale: 2000,
+            rotate: 0,
+            tx,
+            ty,
+        };
+        (tile, [tx * TILE, ty * TILE, TILE, TILE])
+    }
+
+    #[test]
+    fn batch_packs_one_page_and_respects_bounds() {
+        let none = std::collections::HashSet::new();
+        let grid = vec![
+            key(0, 0, 0),
+            key(0, 1, 0),
+            key(0, 0, 1),
+            key(0, 1, 1),
+            key(0, 0, 0),
+            key(1, 0, 0),
+        ];
+        let got = batch(&grid, &none).expect("a batch");
+        assert_eq!(got.first, grid[0].0);
+        assert_eq!(got.region, [0, 0, TILE * 2, TILE * 2]);
+        assert_eq!(
+            got.items.len(),
+            4,
+            "stops at page boundary and deduplicates"
+        );
+
+        let solo = std::collections::HashSet::from([grid[0].0]);
+        let got = batch(&grid, &solo).expect("solo batch");
+        assert_eq!(got.items.len(), 1, "solo tile renders alone");
+        assert_eq!(got.region, grid[0].1);
+
+        let huge: Vec<_> = (0..5)
+            .flat_map(|ty| (0..5).map(move |tx| key(0, tx, ty)))
+            .collect();
+        let got = batch(&huge, &none).expect("capped batch");
+        assert!((got.region[2] as u64) * (got.region[3] as u64) <= BATCH_PIXELS);
+        assert!(
+            got.items.len() >= 12 && got.items.len() <= 16,
+            "packs up to cap: {}",
+            got.items.len()
+        );
+
+        let sparse = vec![key(0, 0, 0), key(0, 4, 4)];
+        let got = batch(&sparse, &none).expect("sparse batch");
+        assert_eq!(got.region, [0, 0, TILE, TILE]);
+        assert_eq!(got.items.len(), 1, "does not bridge empty space");
+    }
+
+    #[test]
+    fn slice_extracts_exact_tile_pixels_from_a_batch() {
+        let region = [0, 0, 4, 3];
+        let mut bgra = Vec::with_capacity(4 * 3 * 4);
+        for y in 0..3u8 {
+            for x in 0..4u8 {
+                bgra.extend_from_slice(&[x, y, x + y, 0xff]);
+            }
+        }
+        let a = (
+            TileKey {
+                page: 0,
+                scale: 1000,
+                rotate: 0,
+                tx: 0,
+                ty: 0,
+            },
+            [0, 0, 2, 2],
+        );
+        let b = (
+            TileKey {
+                page: 0,
+                scale: 1000,
+                rotate: 0,
+                tx: 1,
+                ty: 0,
+            },
+            [2, 0, 2, 2],
+        );
+        let c = (
+            TileKey {
+                page: 0,
+                scale: 1000,
+                rotate: 0,
+                tx: 0,
+                ty: 1,
+            },
+            [0, 2, 4, 1],
+        );
+        let parts = slice(region, bgra, &[a, b, c]).expect("sliced");
+        assert_eq!(parts.len(), 3);
+        assert_eq!(
+            parts[0].1.as_bytes(0).expect("a"),
+            &[0, 0, 0, 255, 1, 0, 1, 255, 0, 1, 1, 255, 1, 1, 2, 255]
+        );
+        assert_eq!(
+            parts[1].1.as_bytes(0).expect("b"),
+            &[2, 0, 2, 255, 3, 0, 3, 255, 2, 1, 3, 255, 3, 1, 4, 255]
+        );
+        assert_eq!(
+            parts[2].1.as_bytes(0).expect("c"),
+            &[0, 2, 2, 255, 1, 2, 3, 255, 2, 2, 4, 255, 3, 2, 5, 255]
+        );
+        assert!(
+            slice(region, vec![0; 8], &[a, b]).is_none(),
+            "short buffer rejected"
+        );
     }
 }

@@ -15,6 +15,11 @@ pub struct Document {
     _private: [u8; 0],
 }
 
+#[repr(C)]
+pub struct DisplayList {
+    _private: [u8; 0],
+}
+
 unsafe extern "C" {
     fn ely_error() -> *const c_char;
     fn ely_error_code() -> c_int;
@@ -30,6 +35,25 @@ unsafe extern "C" {
         ctx: *mut Context,
         doc: *mut Document,
         page: c_int,
+        scale: f32,
+        rotate: c_int,
+        tile: *const c_int,
+        bgra: *mut u8,
+    ) -> c_int;
+    fn ely_page_list(
+        ctx: *mut Context,
+        doc: *mut Document,
+        page: c_int,
+        max_bytes: usize,
+        out: *mut *mut DisplayList,
+        bounds: *mut f32,
+        cost: *mut usize,
+    ) -> c_int;
+    fn ely_drop_list(ctx: *mut Context, list: *mut DisplayList);
+    fn ely_render_list(
+        ctx: *mut Context,
+        list: *mut DisplayList,
+        bounds: *const f32,
         scale: f32,
         rotate: c_int,
         tile: *const c_int,
@@ -141,6 +165,13 @@ pub struct Mupdf {
 /// An open document, closed by `Mupdf::close`.
 pub struct Open(pub(crate) *mut Document);
 
+/// A cached page display list, dropped by `Mupdf::drop_list`.
+pub struct PageList {
+    ptr: *mut DisplayList,
+    bounds: [f32; 4],
+    pub(crate) cost: usize,
+}
+
 impl Mupdf {
     pub fn new() -> io::Result<Self> {
         let ctx = unsafe { ely_init() };
@@ -196,16 +227,74 @@ impl Mupdf {
         (scale, rotate): (f32, i32),
         tile: [i32; 4],
     ) -> io::Result<Vec<u8>> {
-        let (w, h) = (usize::try_from(tile[2]), usize::try_from(tile[3]));
-        let (Ok(w), Ok(h)) = (w, h) else {
+        let (Ok(w), Ok(h)) = (usize::try_from(tile[2]), usize::try_from(tile[3])) else {
             return Err(io::Error::other("a tile of negative size"));
         };
-        let mut pixels = vec![0u8; w * h * 4];
+        let bytes = w
+            .checked_mul(h)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or_else(|| io::Error::other("a tile too large"))?;
+        let mut pixels = vec![0u8; bytes];
         let code = unsafe {
             ely_render(
                 self.ctx,
                 doc.0,
                 page(number)?,
+                scale,
+                rotate,
+                tile.as_ptr(),
+                pixels.as_mut_ptr(),
+            )
+        };
+        checked(code)?;
+        Ok(pixels)
+    }
+
+    /// A page's list; `None` past `max_bytes` draws directly.
+    pub fn page_list(
+        &self,
+        doc: &Open,
+        number: usize,
+        max_bytes: usize,
+    ) -> io::Result<Option<PageList>> {
+        let (mut ptr, mut bounds, mut cost) = (ptr::null_mut(), [0f32; 4], usize::MAX);
+        checked(unsafe {
+            ely_page_list(
+                self.ctx,
+                doc.0,
+                page(number)?,
+                max_bytes,
+                &mut ptr,
+                bounds.as_mut_ptr(),
+                &mut cost,
+            )
+        })?;
+        Ok((!ptr.is_null()).then_some(PageList { ptr, bounds, cost }))
+    }
+
+    pub fn drop_list(&self, list: PageList) {
+        unsafe { ely_drop_list(self.ctx, list.ptr) }
+    }
+
+    pub fn render_list(
+        &self,
+        list: &PageList,
+        (scale, rotate): (f32, i32),
+        tile: [i32; 4],
+    ) -> io::Result<Vec<u8>> {
+        let (Ok(w), Ok(h)) = (usize::try_from(tile[2]), usize::try_from(tile[3])) else {
+            return Err(io::Error::other("a tile of negative size"));
+        };
+        let bytes = w
+            .checked_mul(h)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .ok_or_else(|| io::Error::other("a tile too large"))?;
+        let mut pixels = vec![0u8; bytes];
+        let code = unsafe {
+            ely_render_list(
+                self.ctx,
+                list.ptr,
+                list.bounds.as_ptr(),
                 scale,
                 rotate,
                 tile.as_ptr(),
@@ -309,5 +398,83 @@ mod tests {
         .expect("written");
         let class = refused(&mupdf, &cut);
         assert!(class.is_some() && class != Some("system"), "{class:?}");
+    }
+
+    /// Runs `first`, `second` on another thread, then `last`.
+    fn interleaved<T: Send>(
+        first: impl FnOnce(&Mupdf) + Send,
+        second: impl FnOnce(&Mupdf) + Send,
+        last: impl FnOnce(&Mupdf) -> T + Send,
+    ) -> T {
+        let (went, go) = std::sync::mpsc::channel();
+        let (done, back) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let mine = scope.spawn(move || {
+                let mupdf = Mupdf::new().expect("MuPDF");
+                first(&mupdf);
+                went.send(()).expect("sent");
+                back.recv().expect("the other thread");
+                last(&mupdf)
+            });
+            scope.spawn(move || {
+                go.recv().expect("the first thread");
+                second(&Mupdf::new().expect("MuPDF"));
+                done.send(()).expect("sent");
+            });
+            mine.join().expect("the first thread")
+        })
+    }
+
+    /// Opens and closes `path` without reading the error back.
+    fn open_raw(mupdf: &Mupdf, path: &std::path::Path) -> c_int {
+        let path = text(path.to_str().expect("utf-8")).expect("a path");
+        let mut doc = ptr::null_mut();
+        let code = unsafe { ely_open(mupdf.ctx, path.as_ptr(), &mut doc) };
+        if code == 0 {
+            unsafe { ely_close(mupdf.ctx, doc) };
+        }
+        code
+    }
+
+    #[test]
+    fn each_thread_reads_its_own_last_error() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let (one, two) = (dir.path().join("one.pdf"), dir.path().join("two.pdf"));
+        let said = interleaved(
+            |mupdf| assert_ne!(open_raw(mupdf, &one), 0, "one is missing"),
+            |mupdf| assert_ne!(open_raw(mupdf, &two), 0, "two is missing"),
+            |_| error().to_string(),
+        );
+        assert!(said.contains("one.pdf"), "{said}");
+    }
+
+    #[test]
+    fn each_thread_reads_its_own_open_warnings() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let page: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["Text"])];
+        let good = ely_pdf_engine::sample::pdf(page, &[]);
+        let at = good
+            .windows(10)
+            .rposition(|w| {
+                w == b"startxref
+"
+            })
+            .expect("startxref")
+            + 10;
+        let mut broken = good[..at].to_vec();
+        broken.extend_from_slice(
+            b"9
+%%EOF
+",
+        );
+        let (bad, fine) = (dir.path().join("bad.pdf"), dir.path().join("fine.pdf"));
+        std::fs::write(&bad, broken).expect("written");
+        std::fs::write(&fine, good).expect("written");
+        let warned = interleaved(
+            |mupdf| assert_eq!(open_raw(mupdf, &bad), 0, "bad opens repaired"),
+            |mupdf| assert_eq!(open_raw(mupdf, &fine), 0, "fine opens"),
+            |_| crate::output::open_warnings(),
+        );
+        assert!(!warned.is_empty(), "the repair warnings stay");
     }
 }

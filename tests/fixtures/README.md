@@ -9,6 +9,7 @@
 - pdf/signer.p12 与 signer.der：自签名测试证书，密码 ely
 - pdf/chain-root.der 与 chain-leaf.der：测试用的根与其签发的证书
 - pdf/slanted.pdf：Letter 一页，一条转 45° 的高亮（QuadPoints 照规范的交叉序），由同目录 make-slanted.py 生成（#188）
+- pdf/srgb.icc：littleCMS 内建的 sRGB ICC 配置文件，由同目录 make-srgb.py 生成
 - show/links.fodp：三张幻灯片，文字链接到幻灯片名、网址与不存在的幻灯片，读放映副本里的链接用
 - show/sections.pptx：t.pptx 加两个章节（p14:sectionLst），sections-utf16.pptx 同而 presentation.xml 为 UTF-16LE，sections-locked.pptx 为其加密版，打开密码 ely，sections-locked-tail.pptx 同而目录移到文件末尾、`EncryptedPackage` 在最后一格
 - show/script-link.pptx：故意的恶意样本（R20.50），t.pptx 第 1 张首个形状的点击链接指向 `vnd.sun.star.script:`，由同目录 make-script-link.py 生成

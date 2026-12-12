@@ -256,6 +256,7 @@ impl crate::Worker {
             .mupdf
             .put_text(&doc.open, at, &writing, &doc.password, scale);
         if matches!(wrote, Ok(Wrote::Done)) {
+            doc.clear_lists(&self.mupdf);
             self.edits += 1;
         }
         let made = matches!(wrote, Ok(Wrote::Done)).then_some(self.edits);

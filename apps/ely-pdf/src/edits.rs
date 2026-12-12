@@ -180,6 +180,7 @@ impl PdfView {
         }
         self.marks = fresh.marks;
         self.failed.clear();
+        self.solo.clear();
         self.unread.clear();
         self.text.clear();
         self.asking_text.clear();

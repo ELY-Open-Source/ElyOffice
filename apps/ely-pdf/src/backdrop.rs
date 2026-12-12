@@ -45,22 +45,55 @@ impl PdfView {
         self.showing_in(&self.laid_out(), sf, at)
     }
 
-    /// The screen the next turn shows, to paint ahead.
+    /// Every tile currently on screen is painted or failed.
+    pub fn screen_ready(&self, sf: f32) -> bool {
+        self.go_to.is_none()
+            && self.room.size.width > gpui::px(0.0)
+            && self.room.size.height > gpui::px(0.0)
+            && self.showing(sf).iter().all(|s| {
+                s.keys
+                    .iter()
+                    .all(|(key, _)| self.tiles.contains_key(key) || self.failed.contains(key))
+            })
+    }
+
+    /// The next scroll view and turn screen, to paint ahead.
     pub fn ahead(&self, sf: f32) -> Vec<Showing> {
-        let last = self.sizes.len() as isize - 1;
-        let page = (self.current as isize + self.heading).clamp(0, last.max(0)) as usize;
         let room = (
             f32::from(self.room.size.width),
             f32::from(self.room.size.height),
         );
+        let mut out = Vec::new();
+        let laid_now = self.laid_out();
+        let (left, top) = (
+            -f32::from(self.scroll.offset().x),
+            -f32::from(self.scroll.offset().y),
+        );
+        let step = match self.mode {
+            crate::layout::Mode::Horizontal => (
+                (left + self.heading as f32 * room.0)
+                    .clamp(0.0, (laid_now.size.0 - room.0).max(0.0)),
+                top,
+            ),
+            _ => (
+                left,
+                (top + self.heading as f32 * room.1)
+                    .clamp(0.0, (laid_now.size.1 - room.1).max(0.0)),
+            ),
+        };
+        if (step.0 - left).abs() > 0.5 || (step.1 - top).abs() > 0.5 {
+            out.extend(self.showing_in(&laid_now, sf, step));
+        }
+        let last = self.sizes.len() as isize - 1;
+        let page = (self.current as isize + self.heading).clamp(0, last.max(0)) as usize;
         let laid = layout(&self.sizes, self.rotate, (self.mode, self.zoom), room, page);
-        match self
+        if let Some(at) = self
             .landing(&laid, page, 0.0)
             .filter(|_| page != self.current)
         {
-            Some(at) => self.showing_in(&laid, sf, at),
-            None => Vec::new(),
+            out.extend(self.showing_in(&laid, sf, at));
         }
+        out
     }
 
     /// The pages `laid` shows from `(left, top)`, and their tiles.

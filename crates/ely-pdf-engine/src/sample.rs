@@ -296,7 +296,7 @@ pub fn scan((w, h): (f32, f32), (pw, ph): (u32, u32), gray: &[u8]) -> Vec<u8> {
 }
 
 /// Numbered objects as a whole PDF file.
-fn file(objs: &[Vec<u8>]) -> Vec<u8> {
+pub fn file(objs: &[Vec<u8>]) -> Vec<u8> {
     let mut body = b"%PDF-1.7\n".to_vec();
     let mut offsets = Vec::new();
     for (n, obj) in objs.iter().enumerate() {
@@ -335,4 +335,81 @@ pub fn one_page(catalog: &str, page: &str, content: &str, objects: &[String]) ->
     ];
     objs.extend(objects.iter().map(|obj| obj.clone().into_bytes()));
     file(&objs)
+}
+
+/// Letter pages of (dict entries, content); `objects` follow them.
+pub fn pages(pages: &[(String, String)], objects: &[String]) -> Vec<u8> {
+    let kids: String = (0..pages.len())
+        .map(|n| format!("{} 0 R ", 3 + n * 2))
+        .collect();
+    let mut objs: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {} >>", pages.len()).into_bytes(),
+    ];
+    for (n, (page, content)) in pages.iter().enumerate() {
+        objs.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents {} 0 R{page} >>",
+                4 + n * 2
+            )
+            .into_bytes(),
+        );
+        objs.push(
+            format!(
+                "<< /Length {} >>\nstream\n{content}\nendstream",
+                content.len()
+            )
+            .into_bytes(),
+        );
+    }
+    objs.extend(objects.iter().map(|obj| obj.clone().into_bytes()));
+    file(&objs)
+}
+
+/// A Letter page of one image: its dict entries, bytes.
+pub fn image_page(dict: &str, data: &[u8]) -> Vec<u8> {
+    let content = b"q 612 0 0 792 0 0 cm /Im0 Do Q";
+    let stream = |head: String, bytes: &[u8]| {
+        let mut obj = head.into_bytes();
+        obj.extend_from_slice(bytes);
+        obj.extend_from_slice(
+            b"
+endstream",
+        );
+        obj
+    };
+    file(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>".to_vec(),
+        stream(format!("<< /Length {} >>
+stream
+", content.len()), content),
+        stream(
+            format!("<< /Type /XObject /Subtype /Image {dict} /Length {} >>
+stream
+", data.len()),
+            data,
+        ),
+    ])
+}
+
+/// zlib of stored blocks; Adler-32 at the end.
+pub fn zlib(raw: &[u8]) -> Vec<u8> {
+    let mut out = vec![0x78, 0x01];
+    let blocks: Vec<&[u8]> = raw.chunks(65_535).collect();
+    for (n, block) in blocks.iter().enumerate() {
+        out.push(u8::from(n + 1 == blocks.len()));
+        let len = block.len() as u16;
+        out.extend_from_slice(&len.to_le_bytes());
+        out.extend_from_slice(&(!len).to_le_bytes());
+        out.extend_from_slice(block);
+    }
+    let (mut a, mut b) = (1u32, 0u32);
+    for byte in raw {
+        a = (a + u32::from(*byte)) % 65_521;
+        b = (b + a) % 65_521;
+    }
+    out.extend_from_slice(&((b << 16) | a).to_be_bytes());
+    out
 }

@@ -28,6 +28,7 @@ fn main() {
     }
     cc::Build::new()
         .file("shim/ely_mupdf.c")
+        .file("shim/ely_pins.c")
         .file("shim/ely_pages.c")
         .file("shim/ely_save.c")
         .file("shim/ely_insert.c")

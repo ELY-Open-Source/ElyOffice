@@ -325,3 +325,246 @@ fn an_edit_made_for_an_older_state_is_refused() {
     // Whole-document requests take any state.
     assert_eq!(worker.pages(before).expect("pages"), 2);
 }
+
+#[test]
+fn cached_display_lists_match_whole_page_and_refresh_after_edits() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let pages: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["Top line of text", "Second line"])];
+    let (mut worker, doc) = opened(dir.path(), &pdf(pages, &[]));
+    let (scale, w, h) = (2.0f32, 1224i32, 1584i32);
+    let whole = worker
+        .render(doc, 0, (scale, 0), [0, 0, w, h])
+        .expect("whole page")
+        .bgra;
+    for ty in (0..h).step_by(512) {
+        for tx in (0..w).step_by(512) {
+            let (tw, th) = (512.min(w - tx), 512.min(h - ty));
+            let tile = worker
+                .render(doc, 0, (scale, 0), [tx, ty, tw, th])
+                .expect("tile")
+                .bgra;
+            for row in 0..th {
+                let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
+                let b = row as usize * tw as usize * 4;
+                assert_eq!(
+                    &tile[b..b + tw as usize * 4],
+                    &whole[a..a + tw as usize * 4],
+                    "tile ({tx},{ty}) row {row}"
+                );
+            }
+        }
+    }
+    let mark = worker.rotate_pages(doc, &[0], 90).expect("rotates");
+    let turned = doc.at(&mark).expect("turned state");
+    let after = worker
+        .render(turned, 0, (scale, 0), [0, 0, 512, 512])
+        .expect("rotated tile")
+        .bgra;
+    let first = worker.render(doc, 0, (scale, 0), [0, 0, 512, 512]);
+    assert!(first.is_err(), "old state refused");
+    let orig_tile: Vec<u8> = (0..512usize)
+        .flat_map(|row| &whole[row * w as usize * 4..row * w as usize * 4 + 512 * 4])
+        .copied()
+        .collect();
+    assert_ne!(after, orig_tile, "display list cache cleared on edit");
+    let undone_mark = worker.undo(turned, false).expect("undoes");
+    let undone = doc.at(&undone_mark).expect("undone state");
+    let back = worker
+        .render(undone, 0, (scale, 0), [0, 0, 512, 512])
+        .expect("undone tile")
+        .bgra;
+    assert_eq!(back, orig_tile, "display list cache cleared on undo");
+}
+
+/// Builds a two-page PDF with a full-page Flate RGB image.
+fn image_pdf(w: usize, h: usize) -> Vec<u8> {
+    let mut raw = Vec::with_capacity(w * h * 3);
+    for y in 0..h {
+        for x in 0..w {
+            raw.push(((x + y) & 0xff) as u8);
+            raw.push(((x * 3 + y) & 0xff) as u8);
+            raw.push(((y * 5) & 0xff) as u8);
+        }
+    }
+    let comp = ely_pdf_engine::sample::zlib(&raw);
+    let mut objs: Vec<Vec<u8>> = vec![Vec::new(), Vec::new()];
+    let mut page_ids = Vec::new();
+    for _ in 0..2 {
+        let img_id = objs.len() + 1;
+        let mut img = format!(
+            "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length {} >>\nstream\n",
+            comp.len()
+        )
+        .into_bytes();
+        img.extend_from_slice(&comp);
+        img.extend_from_slice(b"\nendstream");
+        objs.push(img);
+        let cont = b"q 612 0 0 792 0 0 cm /Im0 Do Q\n";
+        let cont_id = objs.len() + 1;
+        let mut cobj = format!("<< /Length {} >>\nstream\n", cont.len()).into_bytes();
+        cobj.extend_from_slice(cont);
+        cobj.extend_from_slice(b"\nendstream");
+        objs.push(cobj);
+        let page_id = objs.len() + 1;
+        objs.push(
+            format!(
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 {img_id} 0 R >> >> /Contents {cont_id} 0 R >>"
+            )
+            .into_bytes(),
+        );
+        page_ids.push(page_id);
+    }
+    objs[0] = b"<< /Type /Catalog /Pages 2 0 R >>".to_vec();
+    let kids: Vec<String> = page_ids.iter().map(|id| format!("{id} 0 R")).collect();
+    objs[1] = format!(
+        "<< /Type /Pages /Kids [{}] /Count {} >>",
+        kids.join(" "),
+        page_ids.len()
+    )
+    .into_bytes();
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = vec![0usize];
+    for (i, body) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        out.extend_from_slice(body);
+        out.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for off in &offsets[1..] {
+        out.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
+    out
+}
+
+#[test]
+fn tiled_image_page_matches_whole_render_and_reuses_decoded_image() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = opened(dir.path(), &image_pdf(1600, 2000));
+    let (scale, w, h) = (2.0f32, 1224i32, 1584i32);
+    let whole = worker
+        .render(doc, 1, (scale, 0), [0, 0, w, h])
+        .expect("whole image page")
+        .bgra;
+    let mut first_ms = 0u128;
+    let mut tail_ms = 0u128;
+    for ty in (0..h).step_by(512) {
+        for tx in (0..w).step_by(512) {
+            let (tw, th) = (512.min(w - tx), 512.min(h - ty));
+            let t0 = std::time::Instant::now();
+            let tile = worker
+                .render(doc, 0, (scale, 0), [tx, ty, tw, th])
+                .expect("image tile")
+                .bgra;
+            let dt = t0.elapsed().as_millis();
+            if tx == 0 && ty == 0 {
+                first_ms = dt;
+            } else if ty >= 1024 {
+                tail_ms = tail_ms.max(dt);
+            }
+            for row in 0..th {
+                let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
+                let b = row as usize * tw as usize * 4;
+                assert_eq!(
+                    &tile[b..b + tw as usize * 4],
+                    &whole[a..a + tw as usize * 4],
+                    "image tile ({tx},{ty}) row {row}"
+                );
+            }
+        }
+    }
+    assert!(
+        tail_ms <= first_ms.max(25) * 2,
+        "bottom tiles should reuse cached decode (first={first_ms}ms, tail={tail_ms}ms)"
+    );
+}
+
+/// Builds a PDF with an indexed-color image above 32 MP.
+fn indexed_image_pdf(w: usize, h: usize) -> Vec<u8> {
+    let row_bytes = w.div_ceil(8);
+    let mut comp = Vec::new();
+    for y in 0..h {
+        let fill = if (y / 64) % 2 == 0 { 0x00u8 } else { 0xffu8 };
+        let mut left = row_bytes;
+        while left > 0 {
+            let run = left.min(128);
+            comp.push((257 - run) as u8);
+            comp.push(fill);
+            left -= run;
+        }
+    }
+    comp.push(128);
+    let mut img = format!(
+        "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace [/Indexed /DeviceRGB 1 <102030e0d0c0>] /BitsPerComponent 1 /Filter /RunLengthDecode /Length {} >>\nstream\n",
+        comp.len()
+    )
+    .into_bytes();
+    img.extend_from_slice(&comp);
+    img.extend_from_slice(b"\nendstream");
+    let cont = b"q 612 0 0 792 0 0 cm /Im0 Do Q\n";
+    let mut cobj = format!("<< /Length {} >>\nstream\n", cont.len()).into_bytes();
+    cobj.extend_from_slice(cont);
+    cobj.extend_from_slice(b"\nendstream");
+    let objs: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [5 0 R] /Count 1 >>".to_vec(),
+        img,
+        cobj,
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 3 0 R >> >> /Contents 4 0 R >>".to_vec(),
+    ];
+    let mut pdf = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, body) in objs.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
+        pdf.extend_from_slice(body);
+        pdf.extend_from_slice(b"\nendobj\n");
+    }
+    let xref = pdf.len();
+    pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for off in offsets {
+        pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1
+        )
+        .as_bytes(),
+    );
+    pdf
+}
+
+#[test]
+fn indexed_image_above_decode_cap_renders_tiles_accurately() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let (mut worker, doc) = opened(dir.path(), &indexed_image_pdf(6000, 6000));
+    let (scale, w, h) = (0.5f32, 306i32, 396i32);
+    let whole = worker
+        .render(doc, 0, (scale, 0), [0, 0, w, h])
+        .expect("whole indexed page")
+        .bgra;
+    for (tx, ty, tw, th) in [(0, 0, 153, 198), (153, 198, 153, 198)] {
+        let tile = worker
+            .render(doc, 0, (scale, 0), [tx, ty, tw, th])
+            .expect("indexed tile")
+            .bgra;
+        for row in 0..th {
+            let a = ((ty + row) as usize * w as usize + tx as usize) * 4;
+            let b = row as usize * tw as usize * 4;
+            assert_eq!(
+                &tile[b..b + tw as usize * 4],
+                &whole[a..a + tw as usize * 4],
+                "indexed tile ({tx},{ty}) row {row}"
+            );
+        }
+    }
+}

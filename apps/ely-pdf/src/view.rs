@@ -63,6 +63,8 @@ pub struct PdfView {
     pub drawn: bool,
     /// Tiles the worker could not draw; not asked again.
     pub failed: HashSet<TileKey>,
+    /// Tiles retried alone after a multi-tile batch failed.
+    pub solo: HashSet<TileKey>,
     /// Reads that failed; not asked again until an edit.
     pub unread: HashSet<Unread>,
     pub text: HashMap<usize, Arc<Vec<Char>>>,
@@ -222,6 +224,7 @@ impl PdfView {
             painted: Vec::new(),
             drawn: false,
             failed: HashSet::new(),
+            solo: HashSet::new(),
             unread: HashSet::new(),
             text: HashMap::new(),
             asking_text: HashSet::new(),
@@ -333,11 +336,25 @@ impl PdfView {
         then: impl FnOnce(&mut Self, io::Result<T>, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
+        self.off_map(work, |done| done, then, cx);
+    }
+
+    /// Runs `work` under the worker lock, then `map` off it.
+    pub fn off_map<W: Send + 'static, T: Send + 'static>(
+        &self,
+        work: impl FnOnce(&mut Worker) -> io::Result<W> + Send + 'static,
+        map: impl FnOnce(W) -> T + Send + 'static,
+        then: impl FnOnce(&mut Self, io::Result<T>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
         let worker = self.worker.clone();
         cx.spawn(async move |this, cx| {
             let done = cx
                 .background_executor()
-                .spawn(async move { work(worker.lock().expect("the worker lock").get()?) })
+                .spawn(async move {
+                    let raw = work(worker.lock().expect("the worker lock").get()?)?;
+                    Ok(map(raw))
+                })
                 .await;
             if this.update(cx, |view, cx| then(view, done, cx)).is_err() {
                 log::info!("pdf: a reply outlived its view");
@@ -426,6 +443,7 @@ impl PdfView {
 
     /// Every page tile goes; images are freed next render.
     pub fn retire_tiles(&mut self) {
+        self.solo.clear();
         for (_, image) in self.tiles.drain() {
             self.retired.push(image);
         }
