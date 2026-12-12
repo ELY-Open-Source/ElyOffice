@@ -50,7 +50,7 @@ fn a_copy_reserved_first_lands_behind_the_file_asked_later(cx: &mut TestAppConte
     stub.update(cx, |stub, cx| {
         // File 2 was asked during copy 1's restore.
         stub.core.asked_front(2);
-        stub.core.asked_behind(1);
+        stub.core.asked_recovered(1);
         land(stub, 1, cx);
         assert_eq!(stub.core.active, None);
         land(stub, 2, cx);
@@ -64,8 +64,8 @@ fn another_tab_closing_keeps_the_file_asked_pending(cx: &mut TestAppContext) {
     let stub = stub(cx, dir.path());
     stub.update(cx, |stub, cx| {
         stub.core.asked_front(0);
-        stub.core.asked_behind(1);
-        stub.core.asked_behind(2);
+        stub.core.asked_recovered(1);
+        stub.core.asked_recovered(2);
         land(stub, 1, cx);
         land(stub, 2, cx);
         stub.core.tabs.retain(|tab| tab.id != 2);
@@ -81,7 +81,7 @@ fn the_file_asked_leaving_brings_a_hidden_copy_forward(cx: &mut TestAppContext) 
     let stub = stub(cx, dir.path());
     stub.update(cx, |stub, cx| {
         stub.core.asked_front(0);
-        stub.core.asked_behind(1);
+        stub.core.asked_recovered(1);
         land(stub, 1, cx);
         assert!(stub.core.failed_front(0));
         assert_eq!(stub.core.active, Some(1));
@@ -98,12 +98,26 @@ fn of_two_copies_the_first_takes_the_front(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().expect("a temp dir");
     let stub = stub(cx, dir.path());
     stub.update(cx, |stub, cx| {
-        // As `load_recovered` asks: front only when none is asked.
-        stub.core.asked_front(1);
-        stub.core.asked_behind(2);
+        stub.core.asked_recovered(1);
+        stub.core.asked_recovered(2);
         land(stub, 2, cx);
         assert_eq!(stub.core.active, None);
         land(stub, 1, cx);
         assert_eq!(stub.core.active, Some(1));
+    });
+}
+
+#[gpui::test]
+fn a_copy_asked_first_yields_to_a_file_opened_while_it_loads(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let stub = stub(cx, dir.path());
+    stub.update(cx, |stub, cx| {
+        stub.core.asked_recovered(1);
+        assert_eq!(stub.core.front, Some(1));
+        stub.core.asked_front(2);
+        land(stub, 1, cx);
+        assert_eq!(stub.core.active, None);
+        land(stub, 2, cx);
+        assert_eq!(stub.core.active, Some(2));
     });
 }

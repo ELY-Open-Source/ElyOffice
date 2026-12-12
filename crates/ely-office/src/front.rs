@@ -24,8 +24,8 @@ pub struct Parking<H: Host> {
     inside: Vec<(u64, Arc<AtomicBool>)>,
     /// Running loads whose tab closed, and that flag.
     dropped: Vec<(u64, Arc<AtomicBool>)>,
-    /// Recovered loads that asked no front.
-    behind: Vec<u64>,
+    /// Recovered loads; a file asked later keeps the front.
+    recovered: Vec<u64>,
 }
 
 impl<H: Host> Default for Parking<H> {
@@ -37,7 +37,7 @@ impl<H: Host> Default for Parking<H> {
             asks: Vec::new(),
             inside: Vec::new(),
             dropped: Vec::new(),
-            behind: Vec::new(),
+            recovered: Vec::new(),
         }
     }
 }
@@ -79,7 +79,7 @@ impl<H: Host> Core<H> {
 
     /// Load `id` landed in front; a newer load still may.
     pub(crate) fn landed_front(&mut self, id: u64) {
-        self.park.behind.retain(|of| *of != id);
+        self.park.recovered.retain(|of| *of != id);
         // Only the user leaves the start panel.
         let before = self.active();
         self.active = Some(id);
@@ -99,9 +99,12 @@ impl<H: Host> Core<H> {
         self.refresh();
     }
 
-    /// Recovered load `id` asked no front; it lands behind one.
-    pub(crate) fn asked_behind(&mut self, id: u64) {
-        self.park.behind.push(id);
+    /// Recovered load `id` asks the front only when none is.
+    pub(crate) fn asked_recovered(&mut self, id: u64) {
+        self.park.recovered.push(id);
+        if self.front.is_none() && self.active().is_none() {
+            self.asked_front(id);
+        }
     }
 
     /// Whether `id` leaving moves the front tab.
@@ -111,7 +114,7 @@ impl<H: Host> Core<H> {
 
     /// Load `id` failed; true when the active tab moved.
     pub(crate) fn failed_front(&mut self, id: u64) -> bool {
-        self.park.behind.retain(|of| *of != id);
+        self.park.recovered.retain(|of| *of != id);
         let chosen = self.chosen(id);
         if chosen {
             let before = self.active();
@@ -127,7 +130,7 @@ impl<H: Host> Core<H> {
 
     /// Tab `id` closed; else the newest waiting tab comes.
     pub(crate) fn closed_front(&mut self, id: u64) {
-        self.park.behind.retain(|of| *of != id);
+        self.park.recovered.retain(|of| *of != id);
         if self.chosen(id) {
             let before = self.active();
             self.active = self.tabs.last().map(|tab| tab.id);
@@ -144,10 +147,10 @@ impl<H: Host> Core<H> {
 
     /// Whether load `id` takes the front when it lands.
     pub(crate) fn takes_front(&self, id: u64) -> bool {
-        // A recovered copy waits behind the file asked.
+        // A recovered copy yields to the file asked.
         self.front == Some(id)
             || self.active == Some(id)
-            || (self.active.is_none() && (self.front.is_none() || !self.park.behind.contains(&id)))
+            || (self.active.is_none() && (self.front.is_none() || !self.park.recovered.contains(&id)))
     }
 
     /// Whether load `id` runs now rather than wait.

@@ -3210,6 +3210,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R28.102 先取前台的恢复副本也让给后开的文件（R28.90 下恢复前台修复的 [!] 余项，发布阻断）
   - 完成标准：恢复副本一律记入 Core；副本仍为 `front` 时用户另开文件，副本落地不取前台，文件落地取前台；Core 单测覆盖此序且去掉修复即败；ely-office、ely-doc 相关测试与 check.sh 过；其后 7884 以修复后的提交重建安装包，重启后 `firsts.py reboot` 过，`baseline.py --check 0.1.21 windows` 过
   - 依赖：R28.90 下恢复前台修复。文件：`crates/ely-office/src/front.rs`、`open.rs`、`front/tests.rs`
+  - 做法：`Core::asked_recovered` 取代 `load_recovered` 里的判断：副本一律记入 `Parking.recovered`，无前台要求且无前台标签时才 `asked_front`；`takes_front` 对记入的副本不走无前台兜底。新单测 `a_copy_asked_first_yields_to_a_file_opened_while_it_loads`（副本先要前台，载入中另开文件，副本落地不取、文件取）；变异（只在不取前台时记入，即上一轮的规则）即败。本机 01:21Z：ely-office 带内核 53+1 过，ely-doc points、front、focus 23 过，clippy 净，check.sh 过
+  - 第 1 轮 PASS（reviewer）。待：7884 以修复后的提交重建安装包、重启后 `firsts.py reboot`、`baseline.py --check 0.1.21 windows`，过后勾选
 - [ ] R28.91 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R28.90。文件：`docs/acceptance.md`

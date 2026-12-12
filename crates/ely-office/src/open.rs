@@ -198,12 +198,7 @@ pub trait Opening: Host {
     /// Loads a recovered copy; a file asked keeps the front.
     fn load_recovered(&mut self, id: u64, source: Source<ImportOf<Self>>, cx: &mut Context<Self>) {
         queued(self, id, &source);
-        let core = self.core_mut();
-        if core.front.is_none() && core.active().is_none() {
-            core.asked_front(id);
-        } else {
-            core.asked_behind(id);
-        }
+        self.core_mut().asked_recovered(id);
         self.start(id, source, cx);
     }
 
