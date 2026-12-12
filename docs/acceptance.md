@@ -755,3 +755,146 @@ GitHub 核对（2026-12-07，`gh`）：
 - 开着的 PR：#182（MagicLizi，无窗模式，与“每个应用只跑一份”相抵，R27.64 已答复）。
 
 搬进下一节：上表 [!] 的 R 条（同号的另给新号）；补丁 0027 删页后崩溃（先判用户可达性）；Windows `settings::tests::the_latest_text_pick_is_kept_across_windows` 装日志定位。
+
+
+## R28 定时扫描与每周发布（0.1.21）
+
+2026-12-12 据 `tasks/TASKS.md` 生成（提交 4e0863cd）。表由脚本从 TASKS 逐条取出，“事”取各条前 60 字。“已勾”是 TASKS 里该条为 `[x]`，不等于有入库的通过结论（见下段）；“[!]”是轮数用尽、外部阻塞或待用户定，未解决的问题写在该条之下；证据（测试名、审查结论、提交）以 TASKS 为准；表里的“TASKS <行号>”是提交 4e0863cd 的行号。
+
+R28 条目 88 条：`[x]` 73，[!] 11，未做 4（R28.40、R28.80、R28.95、R28.91；R28.91 即本条）。`tasks/reviews/` 下没有以 R28 开头的审查文件：本节的审查由 reviewer 回报（记 Orca 的 report id，或记“无 report_id”），结论只记在 TASKS 条下。故 73 条已勾都没有入库的审查文件，本表不称它们过审：R28.1、R28.2、R28.3、R28.4、R28.5、R28.6、R28.7、R28.8、R28.9、R28.11、R28.12、R28.13、R28.31、R28.15、R28.16、R28.17、R28.19、R28.20、R28.21、R28.22、R28.23、R28.24、R28.25、R28.26、R28.28、R28.29、R28.30、R28.33、R28.34、R28.41、R28.35、R28.32、R28.36、R28.39、R28.45、R28.46、R28.47、R28.48、R28.49、R28.50、R28.51、R28.53、R28.38、R28.54、R28.56、R28.57、R28.58、R28.59、R28.60、R28.61、R28.63、R28.64、R28.65、R28.66、R28.67、R28.68、R28.69、R28.70、R28.71、R28.72、R28.73、R28.74、R28.92、R28.93、R28.94、R28.96、R28.98、R28.99、R28.100、R28.90、R28.101、R28.104、R28.102。[!] 的 11 条：R28.10、R28.14、R28.18、R28.27、R28.44、R28.37、R28.55、R28.62、R28.75、R28.97、R28.103；其中 R28.97 的余项立为 R28.103，R28.103 的余项立为 R28.104，R28.104 第 1 轮 PASS（ely-gpui-pre 574a5d6），#220 已关，两条仍记 [!]。
+
+同号：无。R28.42、R28.43 只在备注里用过，没有自己的条目（工作分别并在 R28.38、R28.39 下），不计入 88 条。
+
+| 编号 | 状态 | 事 | 位置 |
+| --- | --- | --- | --- |
+| R28.1 | 已勾 | verify 最小版（门禁）：一条 Python 命令，直接调用仓库已有、现在就过的 Python 检查（`tests/… | TASKS 2424 |
+| R28.2 | 已勾 | `agents.md` 在 git 里改名为 `AGENTS.md`，脚本、测试、`.gitattributes` 与现… | TASKS 2431 |
+| R28.3 | 已勾 | #204 ElyMail 在 Windows 点正文里的链接不开浏览器：先写会失败的测试锁定根因，再修；修完由 writ… | TASKS 2438 |
+| R28.4 | 已勾 | #206 `yay -S ely-office` 校验值不符：先查 AUR 上 `ely-office` 与 `ely-… | TASKS 2447 |
+| R28.5 | 已勾 | #205 请求 ElyPDF 导出为 Word、PPT、Excel：取推荐项，PRD 未列、不在本期范围，writer … | TASKS 2456 |
+| R28.6 | 已勾 | Mac arm64 上 LOK worker 在删幻灯片后读值时崩（`lcl_SlideObjects`，补丁 0027… | TASKS 2460 |
+| R28.7 | 已勾 | Windows 上 `ely-ui` 的 `settings::tests::the_latest_text_pick_… | TASKS 2470 |
+| R28.8 | 已勾 | R27.91 验收表（`docs/acceptance.md` 的“R27 定时扫描与每周发布（0.1.20）”，834… | TASKS 2477 |
+| R28.9 | 已勾 | R27 的 `[!]` 余项不成批搬入（计划审查第 8 项，采纳：目标只做新的议题与 PR）：留在 R27 原处与验收表… | TASKS 2484 |
+| R28.10 | [!] | `docs/standing.md` 改为新流程：协作、执行者与审查各行（dev 在 worktree、reviewer… | TASKS 2485 |
+| R28.11 | 已勾 | verify 加格式检查（`cargo fmt --check`）：先量 main 上现在的差异；差异只是格式即一次格式… | TASKS 2494 |
+| R28.12 | 已勾 | verify 加 lint 与类型检查（工作区 clippy，告警即败；未使用的代码由它查） | TASKS 2503 |
+| R28.13 | 已勾 | verify 加构建（两个 worker 与八个应用） | TASKS 2509 |
+| R28.14 | [!] | verify 加测试（不需引擎的全部测试；本机有引擎时带引擎的也跑） | TASKS 2516 |
+| R28.31 | 已勾 | 重做 R28.14：以分支 failed/R28.14 的 5770834e 为底，只修第 3 轮的三条阻断，设计不再改… | TASKS 2524 |
+| R28.15 | 已勾 | verify 加一次真实运行：选一个应用以本地样本走通主流程（打开样本、画出内容、退出），数据目录用临时目录，不写死端口… | TASKS 2529 |
+| R28.16 | 已勾 | verify 的其余机械规则不经 shell：`check.sh` 里只在 bash 里的各项（1000 行、本文件字节… | TASKS 2539 |
+| R28.17 | 已勾 | `pr.yml` 在 Windows、macOS、Linux 各跑一遍 verify；写清三端的图形会话与应用依赖（Li… | TASKS 2549 |
+| R28.19 | 已勾 | R28.8 第 3 轮的待修：`docs/acceptance.md` 里“已勾而无审查文件”的清单以 R27.130 … | TASKS 2567 |
+| R28.18 | [!] | 发布流程拒绝替换已发布版本的同名资产（R28.4 的根因）：标签的发布里已有同名而摘要不同的资产即失败、不覆盖；远端标签… | TASKS 2571 |
+| R28.20 | 已勾 | `persist` 的同一毛病（R28.7 的根因）在别处：`crates/ely-files/src/crash.rs… | TASKS 2579 |
+| R28.21 | 已勾 | 重做 R28.10（`docs/standing.md` 改为新流程，`docs/agent-text.md` 的表同改… | TASKS 2586 |
+| R28.22 | 已勾 | 各发布机的共享引擎（`ELY_SHARE`）带补丁 0229 重建并验证：Mac arm64、Mac Intel（有该机… | TASKS 2594 |
+| R28.23 | 已勾 | R28.6 加的回归 `a_deck_read_right_after_deleting_the_shown_slide… | TASKS 2603 |
+| R28.24 | 已勾 | （优先，main 的 CI 红）`pr.yml` 的 checks 任务自 3267ceb9（R28.6 合入）起败于 … | TASKS 2611 |
+| R28.25 | 已勾 | （优先，main 的 CI 红）`pr.yml` 的“Panics listed with reasons”自 R28.… | TASKS 2618 |
+| R28.26 | 已勾 | #207 ElyTable 在 Windows 单独打开 csv 一直停在“正在加载”（先开一个 xlsx 再双击 cs… | TASKS 2625 |
+| R28.27 | [!] | 外部 PR #208（OmarGonD，ElyPDF 大图 PDF 加载慢、半页先出）：head 2e7c5917，11… | TASKS 2632 |
+| R28.28 | 已勾 | `gpui-pre` 0.3.16（crates.io 2026-12-07T04:40Z 发布；现钉 =0.3.15，… | TASKS 2663 |
+| R28.29 | 已勾 | 组件库 `Ely-GPUI-Components` 升到 `gpui-pre` 0.3.16（R28.28 的前置）：三… | TASKS 2670 |
+| R28.30 | 已勾 | 内核层的同类隐患（R28.26 查出，不挡 0.1.21）：过滤器带选项界面而加载没给选项时（Calc 文本过滤器、Wr… | TASKS 2678 |
+| R28.33 | 已勾 | main 的 CI 红（优先）：`pr.yml` 的 deny 步自 6c122673 起败于新公告 RUSTSEC-2… | TASKS 2684 |
+| R28.34 | 已勾 | 带内核的计时测试在机器忙时偶发失败（一天内见到 `busy::queued_keys_share_one_hold_of… | TASKS 2689 |
+| R28.41 | 已勾 | R28.34 的余项（都是测试）：ely-lok `latency` 放行后恢复带期限的结束回执（现直接 join，漏唤… | TASKS 2700 |
+| R28.35 | 已勾 | 其余四棵共享引擎树带 0230 重建（Mac arm64、Mac x86_64、Omarchy、发布 VM 7884），… | TASKS 2722 |
+| R28.32 | 已勾 | 带内核的测试偶发 `version BuildId is development`（内核启动时没从 `version.i… | TASKS 2727 |
+| R28.36 | 已勾 | 组件库 main 的 deny 红（heapless 0.9.3、url 2.5.8、cookie 0.18.2、ser… | TASKS 2737 |
+| R28.39 | 已勾 | 议题 #209：ElyDoc 修订标记可选按操作着色（插入、删除各一色）或按修订人着色（同一人同色），仍以下划线与删除线… | TASKS 2742 |
+| R28.40 | 未做 | 议题 #210：ElyDoc 两端对齐的中文段落里只有几个字的短行被拉满整行（报告在修订标记视图；是否由修订标记触发未定… | TASKS 2755 |
+| R28.44 | [!] | 议题 #211（并看 #195，同是 macOS、0.1.18 的页数不跟上）：长 docx 自动分页停在第 2 页，文… | TASKS 2761 |
+| R28.45 | 已勾 | `ely_ui::settings::switches::set`（AUTOSAVE、NOTIFY、STRUCK、BY_… | TASKS 2775 |
+| R28.46 | 已勾 | R28.32 合入后 `version.ini gave no buildid; saying development`… | TASKS 2783 |
+| R28.47 | 已勾 | 补丁 0231–0233（及届时已合入的 0234）在其余各机的共享引擎上重建：Mac（-p 6632）、Omarchy… | TASKS 2795 |
+| R28.48 | 已勾 | 独占内核的 program 目录时 lok worker 以 0xc0000005 崩（R28.46 调查时所见：镜像内… | TASKS 2805 |
+| R28.49 | 已勾 | 组件库 main（7bb9d71d，2026-12-08）对 pin c406cdef 有代码改动（forms 的焦点、… | TASKS 2812 |
+| R28.50 | 已勾 | 议题 #212（ElyPDF）：高亮可选颜色。先由 dev 调查现状（高亮怎么建、颜色写在哪、MuPDF 注释的颜色接口… | TASKS 2821 |
+| R28.51 | 已勾 | `scripts/apply-lo-patches.sh --check` 只比对当前序列里的补丁所改的文件：从序列中间… | TASKS 2831 |
+| R28.53 | 已勾 | 接 R28.44：在 e00223ef 上修第 3 轮的阻断后合入。诊断的“编辑”改用与 `view/input.rs`… | TASKS 2839 |
+| R28.80 | 未做 | PR #182（无界面命令行模式）：与“每个应用只跑一份”的常设决定相抵，2026-12-03 已答复由项目所有者定。取… | TASKS 2843 |
+| R28.37 | [!] | gpui 的来源改成 `ELY-Open-Source/ely-gpui-pre`（用户 2026-12-07 定；先说… | TASKS 2848 |
+| R28.38 | 已勾 | 接 R28.37：在 `failed/R28.37`（0025ac76）上修完第 3 轮的三条阻断与一条待修后合入（gp… | TASKS 2869 |
+| R28.54 | 已勾 | main 的 pr.yml 在 bc2ca965 败于 deny.sh：serde、serde_core、serde_d… | TASKS 2882 |
+| R28.55 | [!] | `pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify：`compatibility… | TASKS 2889 |
+| R28.56 | 已勾 | verify 从带 `SSH_ASKPASS` 或 `GIT_ASKPASS` 的环境起（如 Git Bash 登录壳设… | TASKS 2907 |
+| R28.57 | 已勾 | `ely-show tests::timer::all_slides_share_a_countdown_and_one… | TASKS 2914 |
+| R28.58 | 已勾 | `ely-ui stalls::tests::a_busy_loop_is_busy_and_an_on_time_wa… | TASKS 2923 |
+| R28.59 | 已勾 | `ely-platform` 的 `tests/media.rs` 在 GitHub 托管的 Windows（windo… | TASKS 2928 |
+| R28.60 | 已勾 | ely-gpui-pre 0.3.16 分支头 ff4ee938（2026-12-09，两笔 Windows 窗口修复：… | TASKS 2936 |
+| R28.61 | 已勾 | 议题 #213（ElyDoc，Linux）：字体 name 表有英文、中文两条家族记录（如 `FangSong`、`仿宋… | TASKS 2943 |
+| R28.62 | [!] | 议题 #214（ElyTable，Windows）：在筛选箭头上按住至菜单出现再松开，选值后点“筛选”报“文档在此间已改… | TASKS 2963 |
+| R28.63 | 已勾 | 补丁 0237 在其余各机的共享引擎上重建：Mac 两棵树（-p 6632，arm64 与 `~/ely-share-x… | TASKS 2978 |
+| R28.64 | 已勾 | R28.41 余下的两个偶发，根因未定：ElyMail `crates/ely-mail-engine/tests/sm… | TASKS 2981 |
+| R28.65 | 已勾 | `tests/scripts/workflows.py` 余下两条子串规则：`"panics.py" not in ru… | TASKS 2993 |
+| R28.66 | 已勾 | ely-lok `client::tests::paged::a_long_docx_lays_out_every_pa… | TASKS 2998 |
+| R28.67 | 已勾 | ElyDoc `tests::remote::body::thousands_of_tracked_deletions_… | TASKS 3006 |
+| R28.68 | 已勾 | 组件库 main（b4cb53d9，2026-12-09）对 pin c4498099 有代码改动（ely-editor… | TASKS 3014 |
+| R28.69 | 已勾 | ely-lok `client::tests::paged::a_long_docx_lays_out_every_pa… | TASKS 3022 |
+| R28.70 | 已勾 | ely-doc `tests::markdown::a_document_exports_as_markdown` 偶发… | TASKS 3053 |
+| R28.71 | 已勾 | 组件库 main 1defed22（2026-12-10）对 pin d5312025 多 2 个提交（bench 预算… | TASKS 3063 |
+| R28.72 | 已勾 | 组件库 main cc77c2e4（2026-12-10）对 pin 685bcba8 多 1 个提交（只改 `Ely-… | TASKS 3068 |
+| R28.73 | 已勾 | main b1dcbb2f 的 `pr`（只改 TASKS.md）verify (ubuntu-24.04) 败于 el… | TASKS 3072 |
+| R28.74 | 已勾 | #216（rsspdx，2026-12-10T09:58Z，enhancement）：macOS 上 ElyPDF 不响… | TASKS 3079 |
+| R28.92 | 已勾 | Omarchy 上 ElyDoc 替代字体单测又败（R21.37g 所记同一症状，当时未查到原因）：文档要 FangSo… | TASKS 3091 |
+| R28.93 | 已勾 | 组件库 main 8a62e189（2026-12-10T17:49Z）对 pin cc77c2e4 多 10 个提交（… | TASKS 3101 |
+| R28.75 | [!] | #217（tomjuggler，2026-12-10T20:55Z，enhancement）：ElyDoc 邮件合并生成… | TASKS 3111 |
+| R28.94 | 已勾 | 重做 R28.75 第 3 轮的两条待修，设计不再改（超出三轮之规，lead 定，先例 R28.31）：①预览在点击时重… | TASKS 3123 |
+| R28.95 | 未做 | #218（liusuo135，2026-12-10T23:32Z，缺陷，ElyMark macOS）：打字机模式（F9）… | TASKS 3131 |
+| R28.96 | 已勾 | #219（liusuo135，2026-12-11T05:15Z，缺陷，ElyMark macOS）：编辑模式下点在段末… | TASKS 3138 |
+| R28.97 | [!] | #220（CNife，2026-12-11T05:57Z，缺陷，ElyDoc Linux）：Hyprland 加载 cu… | TASKS 3146 |
+| R28.98 | 已勾 | 组件库 main a048a9e0（2026-12-11T06:03Z，T87）对钉 8a62e189 改 ely-do… | TASKS 3161 |
+| R28.99 | 已勾 | main 75c0e870 的 pr.yml（run 48790574617）checks 任务败：cargo-deny… | TASKS 3167 |
+| R28.100 | 已勾 | 发布机 7884（Windows 发布任务的机器）内核源码树 `engines/lo-src` 的 `apply-lo-… | TASKS 3174 |
+| R28.90 | 已勾 | 冻结后修完即发 0.1.21（最新发布 v0.1.20 加 1）：前置照 `docs/standing.md` 的发布条… | TASKS 3183 |
+| R28.101 | 已勾 | 重定向取消测试的证据（R28.90 下取消修复的 [!] 余项，发布阻断）：证明调用方离开后下载线程不再跟随重定向 | TASKS 3217 |
+| R28.103 | [!] | R28.97 的 [!] 余项（#220，发布阻断）：所绑 seat 换成另一个时，剪贴板、拖放、primary sel… | TASKS 3224 |
+| R28.104 | 已勾 | R28.103 的 [!] 余项（#220，发布阻断）：退役源的 `Cancelled`、`DndFinished` 销… | TASKS 3237 |
+| R28.102 | 已勾 | 先取前台的恢复副本也让给后开的文件（R28.90 下恢复前台修复的 [!] 余项，发布阻断） | TASKS 3244 |
+| R28.91 | 未做 | 0.1.21 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查… | TASKS 3250 |
+
+整体审查：
+- 范围：R28.90 的发布准备（版本改 0.1.21、`site/changelog/0.1.21.md`、`docs/releases/0.1.21.md`），不含发布前置。
+- 第 1 轮 FAIL（report bfr7inynvkmfz6vc6qg8nqfc）：免测与“等上游不挡”与 standing 相抵；标签须指向测过的提交；`[!]` 数；0.1.20 是替换版；更新日志三处说过头。改后 #218、#219、#220 挡发布（`docs/decisions.md` 2026-12-11）。
+- 第 2 轮 FAIL：更新日志的 #218 与 ElyTree 两处仍缺条件。第 3 轮 PASS。
+- 其后用户 2026-12-12T01:35Z 定 #218 不挡发布（`docs/decisions.md`）。
+- 冻结后的修复各自送审：R28.96 改钉 fa6d58d6 第 2 轮 PASS；R28.101 第 3 轮 PASS；R28.102、R28.104 第 1 轮 PASS。三轮未过的：R28.90 下的取消修复与恢复前台修复（余项另立 R28.101、R28.102），R28.97、R28.103（余项至 R28.104）。
+- 全节的终审：TASKS 无记录；本表尚未送审。
+
+发布经过：
+- 2026-12-12T04:04:45Z 推 `v0.1.21`（签名标签，指 59172fed），release 运行 48928693007。05:22:25Z 四个任务皆 success（macos 04:31:41Z、linux 04:45:49Z、windows 05:02:21Z、macos-intel 05:22:25Z）。
+- 标签前的 release-tests：27b84364 上 Omarchy 02:18:53–02:33:50Z RT_EXIT=0（122 组），Mac arm64 02:18:57–02:36:06Z RT_EXIT=0（117 组）；7884 于 59172fed 03:15:31–03:45:54Z rc=0（119 组 0 败，补丁 `--check` 过，vendor 四包过）。59172fed 与 27b84364 只差 TASKS、发布记录、front.rs 的 rustfmt 折行与 Windows 重启首开记录（`docs/perf/2026-12-11-13th-Gen-Intel-R-Core-TM-i5-13500H-Windows-reboot.md`，4b56bd8f）。Rosetta 下的 Intel 由 release.yml 的 `ci.sh` 门跑。
+- 03:55Z：59172fed 的 pr（48922994319）与 Push on main 皆 success；三端 `baseline.py --check 0.1.21` 过；`release-gate.py 0.1.21` 过。
+- Windows 八份清单写成 `"version": "0.1.20"`，URL 指 `v0.1.20/`（sha256 与 setup.exe 摘要相符）。根因：7884 上 `ely-ci/ElyOffice` 是 release 任务的检出，04:59:04Z（makensis 打包中）被本项目早先留在 7884 的一次性计划任务改动：`elyrt0121`（`git checkout --force --detach d6b63f0d` 后跑 release-tests）与 `elybench21`（在同一检出跑 `bench.py`）的触发时刻都写作 2026-12-11T23:59（本地，即 04:59Z），到点自起。检出因此到 d6b63f0d（0.1.20 的 Cargo.toml），其后 `packaging/manifest.sh` 读到旧版本。05:50Z 停 `elyrt0121`、杀其进程，删 7884 上本项目已跑完的一次性任务。安装包不受影响：Windows 任务日志（job 150485357727）里各 release 构建皆编 `v0.1.21`，最后一次 04:53:36Z 完成，早于检出被移；安装包的内容取自未跟踪的 `target/stage`，`git checkout --force` 不动它，`release-tests.sh` 与 `tests/perf` 也不写它；版本由 `-DVERSION` 在改动前传入。d6b63f0d 与 59172fed 之间 `scripts`、`packaging`、`.github` 只差 `scripts/build-libreoffice.sh` 与 `scripts/README.md`，故检出被移后跑的打包、上传与核对步骤与标签上的同为一份。未静默安装已发布的 setup.exe 读版本（移交下一节）。
+- 以本机 `update-key.txt` 重写这八份清单（只改版本与 URL 的标签），`packaging/sign.sh` 重签，`gh release upload --clobber` 替换清单与 `.sig`。
+- 复核：18 份清单皆以 `update::KEY` 验签通过，版本 0.1.21，URL 指 `v0.1.21/`；所指文件在资产里，`state` 为 uploaded，`digest` 与清单 sha256 一致。
+- 发布说明取 `site/changelog/0.1.21.md`（去标题），设为正式与最新：`releases/latest` 为 v0.1.21，46 件资产（2026-12-12 以 `gh api` 复核）。
+- 留言 #195（7645357541）、#218（7645357760），两者保持开启。官网 `pnpm run deploy`（Cloudflare 版本 c186cdb6），`/release.json` 与 `/changelog` 为 0.1.21。
+
+GitHub 核对（2026-12-12，`gh`）：冻结时刻为 2026-12-11T17:00Z（周五 12:00 纽约），TASKS 记“已冻结 2026-12-11T17:03Z”。开着的议题 5 个、PR 2 个，皆开于冻结前；冻结后无新开的议题与 PR。
+- 冻结前开、在等报告者（末条留言为本方）：#128（末条 2026-11-26）、#187（2026-12-02）、#195（2026-12-12，R28.90 发布后请报告者在 0.1.21 上重试，R28.44）、#210（2026-12-08，未复现，R28.40 未做）。
+- 冻结前开、用户定不挡：#218（用户 2026-12-12 定；部分修复随 0.1.21，余两处在组件库 #38，R28.95 未做）。
+- 冻结前开的 PR：#182（MagicLizi，head e38da84d 未变，与“每个应用只跑一份”相抵，待项目所有者定，R28.80 未做；末条留言为本方，2026-12-03）、#208（OmarGonD，head 43115688 未变，R28.27 [!]；末条留言为本方，2026-12-07）。
+- #94（AUR）、#177（Windows 签名）已于 2026-12-06 关闭，用户 2026-12-07 定仍跳过，不在开着之列。
+- R28 期间关闭、TASKS 有记录的：#204（R28.3）、#205（R28.5）、#206（R28.4）、#207（R28.26）、#209（R28.39）、#211（R28.44、R28.66、R28.69）、#212（R28.50）、#213（R28.61）、#214（R28.62）、#215（并入 R28.60）、#216（R28.74）、#217（R28.75）、#219（R28.96）、#220（R28.97、R28.103、R28.104）。
+- 冻结补扫记：维护者于 2026-12-11T16:19–16:22Z 关闭 #83、#124、#127、#146、#152、#175、#176、#191，不留言。
+
+CI 与 verify：
+- main 头 4e0863cd：`pr` 48936490820 success，CodeQL（Push on main）48936492469 success（2026-12-12T06:05Z 查）。其前 80076d6d 的 pr 48936176298、CodeQL 48936175640 皆 success。
+- verify：main 头 4e0863cd 的 pr 运行 48936490820，三端第 9 步 verify 皆成功，汇总为“verify: every check passed”：Ubuntu（任务 150510971558）cargo test 1877 过 0 败 6 忽略，macOS（150510971560）1832 过 0 败 6 忽略，Windows（150510971631）1821 过 0 败 6 忽略。带引擎的门 `release-tests.sh` 见上“发布经过”：Omarchy 122 组 RT_EXIT=0，Mac arm64 117 组 RT_EXIT=0（皆 27b84364），7884 119 组 rc=0（59172fed）。
+
+顾问终审（2026-12-12，(d)，report sph70vau2yerwt8fko2xwy8c）：PASS。独立核了最新发布、标签、main 头 CI、开着的议题与 PR；建议补的 Windows 安装包理由、R28.42/43 的说明与搬进下一节的三条已补，静默安装读版本移交下一节。reviewer 两轮，第 2 轮 PASS。
+
+搬进下一节：
+- 上表 [!] 中仍有余项的：R28.18、R28.27、R28.55、R28.62。其余 [!] 的余项已由后续条做完，不再移交：R28.10→R28.21，R28.14→R28.31，R28.37→R28.38，R28.44→R28.53、R28.69，R28.75→R28.94，R28.97、R28.103→R28.104（#220 已关）。
+- 未做的 R28.40（#210）、R28.80（#182）。
+- #218 的余项（R28.95）：刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动。等组件库 #38。
+- 等报告者的四条（`docs/releases/0.1.21.md` 所列）：#128、#187、#195（在 0.1.21 上重试，R28.44）、#210（未复现，R28.40）。
+- 新：`scripts/ci.sh` 不核发布运行中检出仍在标签的提交；计划任务以“到点自起”的触发时刻建。7884 的 `ely-ci/ElyOffice` 于 04:59:04Z 被本项目留下的一次性任务 `elyrt0121` 检出到 d6b63f0d，Windows 清单因此写成 0.1.20。发布核对加一步：清单里的版本与 URL 的标签须与发布的标签相符，拦住各种成因。
+- 新：发布机的共享状态被发布之外的工作改动而无人知，同类两起：上条的计划任务；Omarchy 共享引擎的 `engines/openssl` 于 12-09 被以宿主编译器重建（R28.90 下 2026-12-11T22:25Z 记）。
+- 新：在 7884 或本机静默安装已发布的 0.1.21 setup.exe，读装出的应用版本，补直接证据。
+- R28.18 带过去时注明：规则须给更正留一条有记录的路（本次以 `--clobber` 替换了八份清单与 `.sig`）。
+- Windows（7884）ElyShow、ElyMail 日常起动 P95 仍慢过三成（859 对 625、344 对 250），缘由未明（R28.90 下记“带到下一节”）。
