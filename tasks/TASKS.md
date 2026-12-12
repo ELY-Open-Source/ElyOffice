@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-12T06:15:00Z
+上次扫描：2026-12-12T09:25:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3321,6 +3321,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
+- [ ] R29.18 新议题 #223（I-have-an-intellectual-disability，09:12Z）：ElyMail 收 163、126 新信慢，请在 10 分钟全量同步外加收件箱轻量探测
+  - 依赖：无。文件：`crates/ely-mail-engine/src/{imap,sync}.rs`、`apps/ely-mail/src/{syncing,looking,mail}.rs` 与其测试
+  - 查：`syncing.rs` 的 `EVERY` 为 10 分钟，每次全量同步重连、重列文件夹、每夹 `UID FETCH 1:* (UID FLAGS)`；163、126 无 IDLE、无 CONDSTORE（议题所列能力）
+  - 做：IMAP 账号各留一条连接，每 30 秒 `EXAMINE INBOX`，UIDVALIDITY、UIDNEXT、EXISTS 有变（或本次启动首看）即在同一连接上只同步收件箱，随即处理到信与规则并通知；失败断开，下次间隔翻倍、至多 5 分钟；暂停与首次同步前不看；全量同步不动
+  - 假设（取推荐项）：间隔固定 30 秒、不加设置（免新文案与设置项）；不做 IDLE，各服务器一律轮询（少一条代码路径）；看的结果只记日志，失败的提示仍由全量同步给出
 - [x] R29.16 main 6ed68890 的 pr（48952260858）只败 verify (macos-15)：`crates/ely-platform/tests/media.rs:42` 暂停于近尾后 `tick(true)` 得 `Ok(true)`（期望 `Ok(false)`）；该提交只改 TASKS，上一提交 f08ec564 源码只改一行 C 注释，故为偶发；自 R28.17 上 main 后更早 20 个失败的 macOS verify 日志都有 media 通过行，此为首见
   - 依赖：无。文件：`crates/ely-platform/tests/media.rs`
   - 查：`tick(true)` 在 held 时不重播，只在 `State::Loading` 或 `playing()`（AVPlayer `rate > 0`）时得 `Ok(true)`；macOS 实现里暂停后无处重设 rate，读代码定不了根因。Mac 6632 上同一测试程序连跑 40 次、在满载（每核一个忙循环、6 个并跑）下再跑 24 次，皆过，不能复现
@@ -3346,6 +3351,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-12T06:15Z（建节后补扫，T 为 01:22Z）：T 以后只有本方留言：#220 7642182017（02:17Z，关闭）、#195 7645357541、#218 7645357760（05:25Z）；无新议题、PR、review 与报告者回复。gpui-pre 0.3.16 即 crates.io 最新；ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 906b3861 领先 pin 526c41e 三个只改文档的提交（R29.9）。main 4e0863cd 的 pr 48936490820 与 CodeQL 48936492469 success。
 
 扫描 2026-12-12T08:26Z（T 为 06:15Z）：新议题 #221（pf-sjtu，07:46Z，请出 Windows ARM64）维护者 08:19Z 答复本地无 ARM Windows 发布机、不考虑，已以 not planned 关闭，与常设决定（Linux 与 Windows 不出 arm64）一致，不立条；PR #208 已合并并答复（R29.2）；无新 PR，等待项无报告者回复。组件库 main 906b3861、ely-gpui-pre 0.3.16 头 574a5d65 与钉一致。main CI：ac06c643 的 pr checks 败于 `ely_pins.c` 注释超十词，f08ec564 已改（R29.14）
+
+扫描 2026-12-12T09:25Z（T 为 06:15Z）：新议题 #223（ElyMail 收件箱轻量探测）立 R29.18；#221 报告者 08:31Z 回复接受决定，已关，无须再答；PR #222 已关（R29.15）、#208 已合（R29.2）；无新 PR，等待项（#210、#182、#218、#128、#187、#195）无报告者回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main 906b3861 即 pin。main CI：6ed68890 与 97fffc01 的 pr 败于两条偶发测试（R29.16、R29.17 已修于 aeac9c8d），20bd06f1 与 aeac9c8d 的 pr 在跑，CodeQL 皆绿
 
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
