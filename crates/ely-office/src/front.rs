@@ -150,7 +150,8 @@ impl<H: Host> Core<H> {
         // A recovered copy yields to the file asked.
         self.front == Some(id)
             || self.active == Some(id)
-            || (self.active.is_none() && (self.front.is_none() || !self.park.recovered.contains(&id)))
+            || (self.active.is_none()
+                && (self.front.is_none() || !self.park.recovered.contains(&id)))
     }
 
     /// Whether load `id` runs now rather than wait.
