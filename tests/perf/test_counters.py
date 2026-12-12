@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 import unittest.mock
 
@@ -23,6 +24,22 @@ Swapouts:                               1133006.
 
 def reading(swapped_in, swapped_out, pageouts):
     return {"in": swapped_in, "out": swapped_out, "logged": {"pageouts KiB": pageouts}}
+
+
+class Clock:
+    """Stamps one interval apart, however late the sampler runs."""
+
+    def __init__(self):
+        self.at = datetime.datetime(2026, 11, 20, 1, 0, 0, tzinfo=datetime.timezone.utc)
+
+    def now(self, tz):
+        self.at += judge.INTERVAL
+        return self.at.astimezone(tz)
+
+
+def clocked():
+    """Stamps from a Clock: a stalled host leaves no gap."""
+    return unittest.mock.patch("counters.datetime", types.SimpleNamespace(datetime=Clock(), timezone=datetime.timezone))
 
 
 def until(sampler, n):
@@ -180,7 +197,7 @@ class Judged(unittest.TestCase):
         steps = iter([windows(40192, 0)] * 2 + [windows(41192, 5000, low=True)] + [windows(41192, 0)] * 30)
         with tempfile.TemporaryDirectory() as work, \
                 unittest.mock.patch("counters.reader", lambda: pdh(steps)), \
-                unittest.mock.patch("sys.platform", "win32"):
+                unittest.mock.patch("sys.platform", "win32"), clocked():
             paging = counters.Counted(os.path.join(work, "paging.log"))
             taken = until(paging.sampler, 5)
             judged = paging.judged([("A", taken[0][0], taken[-2][0])])
@@ -244,7 +261,7 @@ class LowMemory(unittest.TestCase):
         steps = iter(given + [given[-1]] * 30)
         with tempfile.TemporaryDirectory() as work, \
                 unittest.mock.patch("counters.reader", lambda: pdh(steps)), \
-                unittest.mock.patch("sys.platform", "win32"):
+                unittest.mock.patch("sys.platform", "win32"), clocked():
             paging = counters.Counted(os.path.join(work, "paging.log"))
             taken = until(paging.sampler, len(given))
             judged = paging.judged([("A", taken[0][0], taken[len(given) - 2][0])])

@@ -3321,6 +3321,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
+- [x] R29.16 main 6ed68890 的 pr（48952260858）只败 verify (macos-15)：`crates/ely-platform/tests/media.rs:42` 暂停于近尾后 `tick(true)` 得 `Ok(true)`（期望 `Ok(false)`）；该提交只改 TASKS，上一提交 f08ec564 源码只改一行 C 注释，故为偶发；自 R28.17 上 main 后更早 20 个失败的 macOS verify 日志都有 media 通过行，此为首见
+  - 依赖：无。文件：`crates/ely-platform/tests/media.rs`
+  - 查：`tick(true)` 在 held 时不重播，只在 `State::Loading` 或 `playing()`（AVPlayer `rate > 0`）时得 `Ok(true)`；macOS 实现里暂停后无处重设 rate，读代码定不了根因。Mac 6632 上同一测试程序连跑 40 次、在满载（每核一个忙循环、6 个并跑）下再跑 24 次，皆过，不能复现
+  - 改（信息不足，补日志）：该断言的失败信息带出 `state()`、`playing()`、`position()`，再现时可分清是 Loading 还是 rate 未归零；产品未改。本机 `cargo test -p ely-platform --test media` 过，clippy `--tests -D warnings` 过
+  - 第 1 轮 FAIL：失败信息是 `tick` 之后重读的值，Loading 转 Ready 或 rate 在两次读之间归零时分不清 `tick` 走了哪一支。改：`tick` 前先取 state、playing、position，断言其为 Ready 且未在放（失败即报这三值）；`tick` 的断言另报 `tick` 后的三值。前取过而 `tick` 仍得 Ok(true) 时，可知两次读之间状态变了，但 `tick` 内的分支仍不能确知（事后采样）；本机测试与 clippy 过
+  - 审查：第 2 轮 PASS（登记：测试的 tick 前取值能分清前取已异常或 tick 随后异常，后者不能确定 tick 内分支，已写明）
+- [x] R29.17 main 97fffc01 的 pr（48952485168）只败 verify (windows-2025) 的 perf：`tests/perf/test_counters.py` 的 `test_windows_judges_the_low_memory_state_not_pagefile_writes` 报 `the trace misses 4.37713 s inside A`
+  - 依赖：无。文件：`tests/perf/test_counters.py`
+  - 根因：该测试与 `LowMemory.judged` 起真采样线程，样本的时间戳取墙钟（`counters.py:126`）；托管机卡顿时两样本相隔超过 `judge.GAP`（2 s），`judge.verdicts` 按设计拒收。测试要验的是低内存状态的判定，不是墙钟
+  - 改：测试里 `counters.datetime` 换成每次加一个 `judge.INTERVAL` 的钟（`Clock`、`clocked()`），两处起采样的测试都用；产品与 `judge` 未改，空档拒收仍由 `test_judge.py` 的 misses 两例覆盖。验证：临时脚本让第 3 次读数停 4 s，墙钟下报 `misses 4.99493 s`，换钟后判为 ('A', False)；`python -m unittest test_counters` 17 过
+  - 审查：第 1 轮 PASS（登记：`test_judge.py:106` 的 Linux 实机集成测试仍走真 vmstat 与墙钟，专测采样链路，不属本条）
 - [x] R29.15 外部 PR #222（pf-sjtu，head c2862981）：为 #221 加 `windows-arm64.yml`（托管 windows-11-arm 上编 ely-mail、ely-tree、ely-agent）与 `build-mupdf.sh` 的 ARM64 分支
   - 依赖：无
   - 已办：2026-12-12，不合入、关闭并答复（writer 文案）：维护者 08:19Z 在 #221 答复不考虑 Windows ARM64，常设决定 Linux 与 Windows 不出 arm64；fork 的工作流运行（action_required）不批准

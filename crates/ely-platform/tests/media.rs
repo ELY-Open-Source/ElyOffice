@@ -39,7 +39,19 @@ fn main() {
     player.seek(seconds - 0.02);
     pump(&|| player.position() >= seconds - 0.05);
     assert!(!player.ended());
-    assert_eq!(player.tick(true), Ok(false));
+    let (state, playing, at) = (player.state(), player.playing(), player.position());
+    assert!(
+        matches!(state, State::Ready { .. }) && !playing,
+        "held near the end: {state:?}, playing {playing}, at {at}"
+    );
+    assert_eq!(
+        player.tick(true),
+        Ok(false),
+        "ticked near the end: {:?}, playing {}, at {}",
+        player.state(),
+        player.playing(),
+        player.position()
+    );
     assert!(!player.playing(), "the pause holds");
     player.play();
     player.pause();
