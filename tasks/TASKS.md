@@ -3135,12 +3135,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：组件库议题 #38。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
   - 2026-12-10T23:50Z：#218 回复（writer 文案）：已复现、链到组件库 #38，修复发布后再回复，议题保持开启
   - 扫描 2026-12-11T01:17Z：21:54Z 后新议题只有 #218（即本条）；crates.io 的 gpui-pre 最新 0.3.16，与钉同；无新 PR、无 PR 评论，报告者无回复；#182 头仍 e38da84d，#208 头仍 43115688；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 5888b678 的 pr、Push on main 皆 success；四台自托管 runner 皆 online
-- [ ] R28.96 #219（liusuo135，2026-12-11T05:15Z，缺陷，ElyMark macOS）：编辑模式下点在段末「雨」与「。」之间，光标落到「。」之后；代码模式同处点击正常
+- [x] R28.96 #219（liusuo135，2026-12-11T05:15Z，缺陷，ElyMark macOS）：编辑模式下点在段末「雨」与「。」之间，光标落到「。」之后；代码模式同处点击正常
   - 代码（组件库 8a62e189）：可视模式的按下经 `TextLayout::index_for_position` 取位（ely-documents 的 render.rs 第 288 行 `Draw::inline`，另 point.rs 第 114 行、math_text.rs 第 62 行），取指针下的字形、到行宽即为行末；`TextInput` 用 `closest_index_for_position`（ely-core 的 geometry.rs 第 95 行），取最近的字间。macOS 排版下句末「。」为何落到行末尚未实测
   - 处置：修在组件库（同 R28.95），2026-12-11T05:18Z 报为组件库议题 #39；其修复合入、CI 绿后改钉，ElyMark 加单测（按在段末中文句号前，光标在句号前），回复并关 #219
   - 假设：组件库在冻结前修好即随 0.1.21；否则 #219 为等待上游，不挡发布（同 R28.95）
   - 依赖：组件库议题 #39。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`、`apps/ely-mark/src/`
   - 2026-12-11T05:19Z：#219 回复（writer 文案）：两种模式取位不同、链到组件库 #39，修复后回复并关闭，议题保持开启
+  - 2026-12-12T00:35Z：组件库钉 a048a9e0 → fa6d58d6（其 CI 14 项全绿；main 头 28785888 只改任务文件，两个 macOS 任务被取消）。`Cargo.lock` 只换 31 行组件源（`cargo update -p` 会连带 syn 2→3、windows-sys，未用）；`AGENTS.md`、`docs/releases/0.1.21.md` 同改，后者 `[!]` 数改 141。ElyMark 加 `a_press_beside_a_closing_full_stop_lands_before_it`：旧钉 (0, 8) 败，新钉过。全量 verify：3265 过 0 败，format 一项败于新测试的排版，`cargo fmt` 后过。审查 2 轮：第 1 轮 FAIL（`[!]` 数 140 应为 141），第 2 轮 PASS
   - 扫描 2026-12-11T05:17Z：01:17Z 后新议题只有 #219（即本条）；无新 PR、无 PR 评论，报告者无回复；crates.io 的 gpui-pre 最新 0.3.16，与钉同；gpui-pre 0.3.16 头 0a828137 与钉相同；组件库 main 504e21d4 对钉 8a62e189 只改其任务文件；组件库 #38 开着、无回复；main 头 27249922 的 pr、Push on main 皆 success
 - [ ] R28.97 #220（CNife，2026-12-11T05:57Z，缺陷，ElyDoc Linux）：Hyprland 加载 cua-hyprland-plugin 后有三个 `wl_seat`（Hyprland、Cua-Agent、Cua-Agent-2），窗口照常绘制、能聚焦，点击与键盘全无反应
   - 根因在 gpui：钉的 ely-gpui-pre 0a828137 的 gpui-pre-linux `wayland/client.rs` 第 1970 行 `Dispatch<wl_seat::WlSeat>`，每个 seat 的 `Capabilities` 都新建 pointer、keyboard，释放旧的并覆盖 `state.wl_pointer`、`state.wl_keyboard`，最后绑定的 Cua-Agent-2 胜出；用户的设备属 seat Hyprland，事件不到窗口（报告者 strace 只见帧回调）。已在钉的源码核对

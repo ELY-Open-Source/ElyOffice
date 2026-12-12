@@ -321,3 +321,30 @@ fn a_wheel_beside_the_text_scrolls_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(top(cx) > before, "the margin's wheel moved the text");
 }
+
+#[gpui::test]
+fn a_press_beside_a_closing_full_stop_lands_before_it(cx: &mut TestAppContext) {
+    use ely_gpui_component::theme::{ActiveTheme as _, TextSize};
+    use gpui::{Modifiers, MouseButton, point, px};
+    let (view, cx) = open("今天下午下了一场雨。\n", cx);
+    let bounds = cx.debug_bounds("markdown-block-0").expect("the paragraph");
+    let body = cx.update(|window, cx| {
+        cx.theme()
+            .text_size(TextSize::Base)
+            .to_pixels(window.rem_size())
+    });
+    // Glyph 9 is the full stop; press either side.
+    for k in [8.75, 9.25] {
+        let at = point(
+            bounds.left() + px(13.0) + body * 0.6 * k,
+            bounds.top() + px(10.0),
+        );
+        cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+        let caret = view.read_with(cx, |view, cx| view.document().read(cx).caret(cx));
+        assert_eq!(caret, (0, 9), "pressed at glyph {k}");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+}
