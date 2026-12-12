@@ -3302,7 +3302,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测：`tests/scripts/ci-share.sh` 加 Linux 三例（替身 `getconf` 容器内报 2.28、宿主报 2.42）：记录 2.28 过，2.42 与无记录皆停于打包前、报出重建命令。Omarchy 上跑 PASS；删去 `ci.sh` 的核对后该脚本败（2.42 到了打包）
   - reviewer 第 1 轮 FAIL：`ci-upload.sh` 的共享夹具无 glibc 记录（Linux 例会停于新核对，pr.yml 红）；缺 libcrypto.pc 时仍叫人直接跑 build-openssl.sh（Linux 上即宿主版）；ci-share 未证核对在 release-tests 前；两份 README 未记。已修：ci-upload 加替身 getconf 与相符记录；`ci.sh` 的重建命令 Linux 上为容器命令，两处报错共用；ci-share 的 release-tests 替身打标记，拒绝例断言未跑、正例断言跑过，加 Linux 缺 libcrypto.pc 一例；README 两处补记。Omarchy 上 ci-share、ci-upload 皆 rc=0；把核对挪到 release-tests 之后，ci-share 败于“glibc 2.42 ran the release tests”
   - 已办：reviewer 第 1 轮 FAIL，第 2 轮 PASS
-  - 待办：提交后在 Omarchy 的共享检出（`ELY_SHARE`，`~/Documents/Github/ElyOffice`）快进到该提交，以 `packaging/linux/container.sh scripts/build-openssl.sh` 重建，写出 `engines/openssl/glibc`（否则下次 Linux 发布即停于此核对）
+  - 共享检出：2026-12-12 07:21–07:33Z 在 Omarchy `~/Documents/Github/ElyOffice` 快进到 572e6f86，以 `packaging/linux/container.sh scripts/build-openssl.sh` 重建（rc=0，OpenSSL 4.0.3）；`engines/openssl/glibc` 为 glibc 2.28，与容器的 `getconf GNU_LIBC_VERSION` 同；`libcrypto.a` 中 `__isoc23` 符号 0 个
 - [x] R29.12 在 7884 或本机静默安装已发布的 0.1.21 setup.exe，读装出的应用版本，补 R28.91 的直接证据
   - 做法：7884 下载已发布的安装包，核摘要与清单；先静默卸载原装（装处三个程序剩 0），再 `/S` 安装取得退出码 0；从包内取出三个程序与装出的比对，读其中的版本字串与卸载项版本；结果写进 `docs/acceptance.md` R28 节的 Windows 清单段（“补证”一行）。第 1 轮打回：首次在原装之上安装且无退出码，已重做
   - 已办：reviewer 第 1 轮 FAIL，第 2 轮 PASS；已发布安装包在未装状态下静默安装退出码 0，装出 0.1.21
