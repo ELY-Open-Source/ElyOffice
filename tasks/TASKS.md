@@ -3388,6 +3388,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因：测试写死假 pid 912、11900、388，跑测试的 python 恰为 11900，`run.App.stop` 的护栏（树含本进程或其父即拒杀）先触发，四条测试报“holds the bench or its parent: 11900 (python.exe)”
   - 改：`APP, WORKER, SYSTEM` 取 4 的倍数里不等于 `os.getpid()`、`os.getppid()` 的前三个；断言随之，杀进程的顺序比较改为 `sorted`；`Descendants` 的纯数据表不动。`python -m unittest test_lineage` 11 过；check.sh 过
   - 第 1 轮 PASS（reviewer：三个假 pid 互异并排除本进程与父进程，护栏、拒绝与退出分支的断言保留）
+- [x] R29.22 组件库 pin 跟上 main：906b3861 → 0c63e31b（其间 1 个提交只改组件库的 `tasks/github.md`，无源码；扫描 2026-12-12T17:05Z 发现）
+  - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+  - 已办：`Cargo.toml`、`Cargo.lock`（31 条组件库 source）与 `AGENTS.md` 换到 0c63e31b；`CARGO_CHECK_SHARED_DEPS=0 cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开，check.sh 过
+  - 第 1 轮 PASS（reviewer：main 0c63e31b 唯一父提交 906b3861，只改 tasks/github.md；锁文件只换 31 条 source；全仓无旧 rev 遗留）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
