@@ -3306,7 +3306,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.12 在 7884 或本机静默安装已发布的 0.1.21 setup.exe，读装出的应用版本，补 R28.91 的直接证据
   - 做法：7884 下载已发布的安装包，核摘要与清单；先静默卸载原装（装处三个程序剩 0），再 `/S` 安装取得退出码 0；从包内取出三个程序与装出的比对，读其中的版本字串与卸载项版本；结果写进 `docs/acceptance.md` R28 节的 Windows 清单段（“补证”一行）。第 1 轮打回：首次在原装之上安装且无退出码，已重做
   - 已办：reviewer 第 1 轮 FAIL，第 2 轮 PASS；已发布安装包在未装状态下静默安装退出码 0，装出 0.1.21
-- [ ] R29.13 Windows（7884）ElyShow、ElyMail 日常起动 P95 慢过基线三成（859 对 625、344 对 250），查原因
+- [x] R29.13 Windows（7884）ElyShow、ElyMail 日常起动 P95 慢过基线三成（859 对 625、344 对 250），查原因
+  - 量法：`tests/perf/run.py` 的 `App.ready`（122–135 行）从起进程计到 `communicate` 返回即进程退出，等残留引擎在取时之后；数内含首帧后的进程内退出工作（如写恢复索引，`recover.rs:194–218`，与停 worker），各段未单测
+  - 做：7884 上同一检出建 572e6f86 与 v0.1.19 的 ElyShow、ElyMail、ely-lok-worker，各放一处；探针照 `App` 的环境（`ELY_SMOKE=1`、同一日志级别、等引擎退净）交替起动两版各 31 次（首次不计），记首帧（标准输出的 ready）、退出与日志里窗口显示、根建成的时刻。原异常的复跑是 e3ca371b，此后组件库与 gpui 的 pin 换过，本次未建 e3ca371b
+  - 结果（交替，各 30 次）：起动到退出 P50/P95，ElyShow 0.1.19 1204/1657、0.1.21 1184/1800 ms（P95 +8.6%），ElyMail 556/850、526/821 ms（−3.4%）；首帧 P50/P95，ElyShow 358/463、354/545 ms（P95 +17.7%），ElyMail 360/546、363/568 ms（+4%）。本轮未重现三成以上的差
+  - 慢的几次（日志，只记重叠，无分段计时）：ElyMail 在 `assets: the app's source loads all of Ely's files` 与 `assets: registering 7 fonts` 之间停 300 ms，即 `ely-core/src/assets.rs:90–97` 收集内嵌字体、尚未 `add_fonts` 的一段；ElyShow 在 DirectWrite 两行日志之间停 740 ms；ElyShow 窗口显示到根建成 850 ms，与 worker 起动、内核字体回退在时间上重叠
+  - 界面线程是否同步等 worker（代码追读）：`run.rs:267` → `deck::open`（`apps/ely-show/src/deck.rs:165`）→ `ely_office::start`（`lok.rs:405-418`，`TAKEN` 由 `take_engine` 在 gpui 起来前填好）→ `window::deck` → `Core::new`/`Handle::first`/`Core::with`（`lib.rs:297-355`，UI 线程自己的 `Rc<RefCell>`）；worker 锁只在后台任务里取（`lok.rs:454`、`new.rs:57-58`）；`take_engine` 的 `held_now.recv()`（`lok.rs:395`）在 gpui 起来前、等的是取锁，不等就绪（`lok.rs:360-366`）。根建成前同步的重活：`shared.rs:140-143` 清建 `data/work`、`recover.rs:89-102` 的恢复文件读写、`root.rs:103` 菜单。该路径不同步等 worker；850 ms 耗在哪一步未定
+  - 结论：信息不足。原记录（e3ca371b 对 0.1.19 记录）三成的 P95 差未定原因；本轮同机同时段的两版对照未重现；假设：7884（软件渲染的虚拟机）的时段差（同一 0.1.21 单跑时 ElyShow 首帧 P50 约 150 ms，交替时约 355 ms，跑法也不同，只作旁证）。不改代码。证据写入 `docs/acceptance.md` 该条下；探针与原始数据只在本地，已删
+  - 已办：reviewer 第 1 轮 FAIL（结论超出证据、归因过度、300 ms 的位置、退出时间的构成），第 2 轮 PASS
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
