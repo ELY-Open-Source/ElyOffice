@@ -3279,8 +3279,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL：不搬理由与 pr.yml 不符；第 2 轮 FAIL：媒体目标漏写失败分支。顾问 (b)：根因是凭记忆转述脚本行为；理由只写所需、附行号、不述行为。采纳
   - 已办：2026-12-12，reviewer 第 3 轮 PASS；R28.55 的未审修复经第 1 轮确认，无漏搬
   - 复测（2026-12-12，本机）：以 `.git/index` 的副本作 `GIT_INDEX_FILE` 跑该脚本：现版 PASS，副本 sha1 跑前跑后同为 0db46cde5e5a，`docs/test-map.md` 仍在；删去那两行的变体同样报 PASS，副本 sha1 变为 90d614e68352，`git ls-files --error-unmatch docs/test-map.md` 报不在。不带 `GIT_INDEX_FILE` 时现版 PASS
-- [ ] R29.4 接 R28.62：#214（ElyTable，Windows）筛选箭头按住至菜单出现再松开的余项（见 R28.62）
+- [x] R29.4 接 R28.62：#214（ElyTable，Windows）筛选箭头按住至菜单出现再松开的余项（见 R28.62）
   - 依赖：无
+  - 余项：R28.62 第 3 轮后的 `ipc::WIRE` 10 改 11 未审；旧版与新版的应用、worker 混用无测试。#214 已于 2026-12-09 关闭
+  - 做：`crates/ely-lok/src/endpoint.rs` 加单测 `a_hello_from_another_wire_is_refused`：临时内核编号下取 `identity`，版本串以 `+wire11` 结尾；同一命名端点上 `greet` 对 `join`，同版本即连上，只差 wire（`+wire10`）即 `ConnectionRefused`，报错含对方版本，引擎一侧也报错。`greet` 只比内核编号时该例败（the app is refused）；本机 1 过，clippy -D warnings 过。Unix 端随批末三机全量跑
+  - 第 1 轮 FAIL：旧端版本由 `WIRE - 1` 推导，`WIRE` 退回 10 时测试仍过；两次 bind 未 `close`，Unix 留下 socket 文件；报错只核了应用自己的版本。修：旧端固定为 `+wire10`；accept 后即 `listener.close()`；报错须含两端版本。`ipc::WIRE` 临时改回 10 时该例败（the app is refused），改回 11 过
+  - 已办：2026-12-12，reviewer 第 2 轮 PASS；wire11 与混用测试补齐。Unix 端实跑待批末三机全量
 - [ ] R29.5 接 R28.40：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
 - [ ] R29.6 接 R28.80：外部 PR #182，head e38da84d，等作者
 - [ ] R29.7 接 R28.95：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；用户 2026-12-12 定不挡发布

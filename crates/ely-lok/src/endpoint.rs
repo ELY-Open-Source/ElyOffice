@@ -426,3 +426,53 @@ fn join(name: &str, (version, kernel): &(String, String)) -> io::Result<(Half, H
         )),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An app and engine one wire apart refuse each other.
+    #[test]
+    fn a_hello_from_another_wire_is_refused() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let install = dir.path().join("bin");
+        let file = install.join(KERNEL_ID);
+        std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folders");
+        std::fs::write(&file, "a".repeat(64)).expect("the kernel id");
+        let ours = identity(&install).expect("the identity");
+        let wire = format!("+wire{}", ipc::WIRE);
+        assert!(ours.0.ends_with(&wire), "{}", ours.0);
+        // wire10 frames lack the asking sheet's number.
+        let older = ours.0.replace(&wire, "+wire10");
+        for (version, welcome) in [(ours.0.clone(), true), (older, false)] {
+            let name = name(u64::from(welcome)).expect("a name");
+            let listener = os::Listener::bind(&name, false).expect("bound");
+            let engine = {
+                let ours = ours.clone();
+                std::thread::spawn(move || {
+                    let (mut read, mut write) = listener.accept()?;
+                    listener.close()?;
+                    // Its ends outlive the thread: the app peeks the pipe.
+                    greet(&mut read, &mut write, &ours).map(|()| (read, write))
+                })
+            };
+            let joined = join(&name, &(version.clone(), ours.1.clone()));
+            let greeted = engine.join().expect("the engine's thread");
+            match welcome {
+                true => assert!(
+                    joined.is_ok() && greeted.is_ok(),
+                    "{version}: {:?} {:?}",
+                    joined.err(),
+                    greeted.err()
+                ),
+                false => {
+                    let error = joined.err().expect("the app is refused");
+                    assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused, "{error}");
+                    let said = error.to_string();
+                    assert!(said.contains(&version) && said.contains(&ours.0), "{said}");
+                    assert!(greeted.is_err(), "the engine took {version}");
+                }
+            }
+        }
+    }
+}
