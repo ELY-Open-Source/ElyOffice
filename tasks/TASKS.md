@@ -3292,7 +3292,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R29.5 接 R28.40：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
 - [ ] R29.6 接 R28.80：外部 PR #182，head e38da84d，等作者
 - [ ] R29.7 接 R28.95：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；用户 2026-12-12 定不挡发布
-- [ ] R29.8 等报告者：#128（末条 2026-11-26）、#187（2026-12-02）、#195（2026-12-12，请在 0.1.21 上重试）；每次扫描看回复
+- [ ] R29.8 等报告者：#128（末条 2026-11-26）、#187（2026-12-02）、#195（2026-12-12，请在 0.1.21 上重试）、#224（2026-12-12，见 R29.20）；每次扫描看回复
 - [x] R29.9 组件库 pin 跟上 main：526c41e → 906b3861（其间 3 个提交只改组件库的任务与审查记录，无源码）
   - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 已办：2026-12-12，`Cargo.toml`、`Cargo.lock`（31 条组件库 source）与 `AGENTS.md` 换到 906b3861；`cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开；reviewer 第 1 轮 PASS
@@ -3371,6 +3371,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（1 阻断）：只发改动无条件交回连接，绕过“首次全量成功前不看”：新账号首次全量中途失败（未 `set_synced`、未 `skip_arrivals`），标记一封触发 push，下一拍把历史邮件当新信通知并可套规则。顾问 (b)：根因是“已完成首次全量”只隐含在“只有全量成功才交回连接”里，每加一条交回路径就破一次；取 B（判据放在消费处），不取 A（交回处按 run_sync 开头的 `first` 判，会让新账号首次全量成功后不交回、头 10 分钟不看）。改法：`look` 的任务先读 `synced(id)?.at`，为空即 LOGOUT 丢连接、不看、不通知，`looked` 记日志；判据与全量同步的 `first`（`skip_arrivals` 与否）同源。同步开始时在跑的探测：`run_sync` 见 `look` 在跑即延后，二者不并行（R29.18 已有）。已知取舍：`set_synced` 成功而 `skip_arrivals` 失败时基线缺失，全量同步与探测同样受影响，属既有行为
   - 第 3 轮测试：加 `no_look_before_a_first_full_sync_and_one_right_after`（未同步账号首次全量在 LIST 失败，push 交回连接，下一拍只 LOGOUT、不通知、不留连接；随后首次全量成功，下一拍即取新信并通知）；`opened` 加“事先已同步”参数。变异“去判据”即失败。ely-mail 202、ely-mail-engine 全过；clippy、fmt、check.sh、panics.py 过，test-map 无变
   - 第 3 轮 PASS（reviewer：首次全量前只登出不留连接，判据与 `run_sync` 同源；新测试覆盖首次失败后 push 不看、首次成功后即看；已同步账号 push 后复用连接仍在；`set_synced` 成功而 `skip_arrivals` 失败的既有风险已登记）。#223 回复照条目全文发出并关闭
+- [ ] R29.20 新议题 #224（I-have-an-intellectual-disability，2026-12-12T09:25Z，09:25Z 的扫描漏看，11:20Z 补登）：个人 Outlook.com 账号 OAuth 后收信报 `NO User is authenticated but not connected`、发信报 `535 … SmtpClientAuthentication is disabled for the Mailbox`，账号未添加；建议加 Microsoft Graph 后端（delta 收信、sendMail 发信），或明说该账号该用走 Graph 的客户端
+  - 已查：与 #35（R12.20）、#48（R15.8）同一对报错；两条决定都是不改用 Graph；添加对话框已按服务器原话给出 `mail.error.outlook_held`（开 IMAP、account.live.com/activity 确认“这是我”、再找 Microsoft 支持）与 `mail.error.outlook_smtp_disabled`（个人账号无开关，ElyMail 无法发信），八种语言齐
+  - advisor (a)（report ydympq8z3ruczoi25hudw0e8）：0.1.22 不加 Graph 成立；先验证“个人账号 SMTP 被关全在账号一侧”的前提再回复；两项同时被拒时现有提示互相矛盾（收信步骤读作照做即可，发信却说用不了），发信被拒时应先给结论；不点名别的客户端；只收不发地添加账号属产品行为改变，不在本条
+  - 验证（11:40Z）：Microsoft 支持页“POP, IMAP, and SMTP settings for Outlook.com”给的发信主机是 `smtp-mail.outlook.com:587`（STARTTLS，OAuth2），收信 `outlook.office365.com:993`，并写明“POP & IMAP access is disabled by default”；Learn 页写 OAuth2 的 IMAP、POP、SMTP 对 Outlook.com 用户可用，两页都没有个人账号受限或须用 Graph 的话。我方发信用 `smtp.office365.com`。DNS：前者到 `atm.mailtls1.mira`，后者与收信主机同到 `shed.outlook.acdc`；两者 EHLO 都是 `*.outlook.office365.com` 的 Exchange Online 前端，证书同为 CN=outlook.com，能力同为 `AUTH LOGIN XOAUTH2`。无个人账号，换主机能否绕过按邮箱的 `SmtpClientAuthentication` 未查明（信息不足）
+  - 做法：按 advisor 先问报告者是否已在 outlook.live.com 开 IMAP 再试（Microsoft 写明默认关闭），议题标等报告者、不关；提示改写（发信被拒时先给结论）待报告者答复、前提定性后再取 writer 文案。未采纳“非阻塞问用户 Graph 是否进计划”：用户定全程不提问；记为待用户定：Outlook 的 Graph 后端是否进后续计划
+  - 11:55Z 照 writer 的 reply.224 回复（问是否已开 IMAP 再试，收信、发信两行结果回在议题里），议题保持打开，转等报告者；每次扫描看回复
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
