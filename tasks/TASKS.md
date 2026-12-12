@@ -3321,6 +3321,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
+- [x] R29.15 外部 PR #222（pf-sjtu，head c2862981）：为 #221 加 `windows-arm64.yml`（托管 windows-11-arm 上编 ely-mail、ely-tree、ely-agent）与 `build-mupdf.sh` 的 ARM64 分支
+  - 依赖：无
+  - 已办：2026-12-12，不合入、关闭并答复（writer 文案）：维护者 08:19Z 在 #221 答复不考虑 Windows ARM64，常设决定 Linux 与 Windows 不出 arm64；fork 的工作流运行（action_required）不批准
+  - 审查：第 1 轮 PASS；#222 的两次运行 48952235378、48952235418 关单后显示 completed/failure、0 个 job，属未批准的 fork 运行，不在 main
 - [ ] R29.14 批末三机全量（R29.2–R29.4、R29.9–R29.13 合跑，main ac06c643）
   - 依赖：R29.2
   - Omarchy 首跑 2026-12-12 03:19 EST 败于 `OSError: [Errno 28] No space left on device`：根分区 126G 余 0，`~/.cargo/targets` 占 104G（shared-deps 44G、ELY-NSH-Components 17G、ElyOffice 16G、t49a 11G、t48 6.1G、rust-f7547c4f 6.1G）。删本项目的 `ElyOffice-f82c078c/debug`（15G）；NSH 会话删其 17G；t48、t49a 的源目录已不存在、无进程使用，删之（17G）；余 19G 后重跑。Omarchy 也是 Linux 发布机，0.1.22 发布前核其余量
