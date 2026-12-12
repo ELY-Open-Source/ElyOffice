@@ -6,7 +6,7 @@ use std::{
 };
 
 use ely_mail_engine::{
-    AccountId, Auth, Error, Imap, LocalFolder, MailboxId, Protocol, Synced, sync,
+    AccountId, Auth, Error, Imap, LocalFolder, MailboxId, Protocol, Synced, logged, sync,
 };
 use gpui::Context;
 use tokio::{sync::mpsc::UnboundedReceiver, task::AbortHandle};
@@ -31,12 +31,14 @@ pub struct Syncing {
     /// The provider refused the token: sign in again.
     pub signed_out: bool,
     pub folders: Vec<LocalFolder>,
-    /// The last full sync's connection; looks use only it.
+    /// The last sync's connection; looks use only it.
     pub held: Option<Imap>,
     /// The running look; a stopped one keeps only its mail.
     pub look: Option<AbortHandle>,
     /// The inbox as the last look saw it.
     pub seen: Option<sync::Seen>,
+    /// The last look failed: another waits for a full sync.
+    pub look_failed: bool,
 }
 
 pub type Syncs = HashMap<AccountId, Syncing>;
@@ -112,7 +114,18 @@ impl Mail {
         let (told, steps) = tokio::sync::mpsc::unbounded_channel();
         self.follow_steps(id, run, steps, cx);
         let providers = self.providers.clone();
+        // One connection per account: the held one logs out first.
+        let old = self.syncs.get_mut(&id).and_then(|each| each.held.take());
         let work = async move {
+            if let Some(imap) = old
+                && let Err(err) = imap.logout().await
+            {
+                log::warn!(
+                    "mail: account {} held connection did not log out: {}",
+                    id.0,
+                    logged(&err)
+                );
+            }
             let step = move || {
                 if told.send(()).is_err() {
                     log::debug!("mail: a sync step after the window went");
@@ -128,7 +141,7 @@ impl Mail {
             let kept = match (account.protocol, only_changes) {
                 (Protocol::Imap, true) => sync::changes(&account, id, secret, &tls, &store)
                     .await
-                    .map(|_| None)?,
+                    .map(|(_, imap)| Some(imap))?,
                 (Protocol::Imap, false) => {
                     sync::imap(&account, id, secret, &tls, &store, now, &step)
                         .await

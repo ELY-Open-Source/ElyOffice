@@ -12,7 +12,7 @@ use crate::mail::Mail;
 pub const LOOK: Duration = Duration::from_secs(30);
 
 /// A look brings back its connection and what it saw.
-type Looked = Result<(Imap, sync::Seen, Option<Arrivals>), String>;
+type Looked = Result<Option<(Imap, sync::Seen, Option<Arrivals>)>, String>;
 
 impl Mail {
     /// Looks at every inbox each `LOOK` until the window goes.
@@ -60,6 +60,11 @@ impl Mail {
         };
         let seen = syncing.seen;
         let work = async move {
+            // Arrivals count from the first full sync's baseline.
+            if sync::lock(&store)?.synced(id)?.at.is_none() {
+                imap.logout().await?;
+                return Ok(None);
+            }
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_err(|err| Error::Store(format!("the clock: {err}")))?
@@ -70,7 +75,7 @@ impl Mail {
                 Some(_) => Some(sync::lock(&store)?.handle_arrivals(id)?),
                 None => None,
             };
-            Ok::<_, Error>((imap, seen, arrivals))
+            Ok::<_, Error>(Some((imap, seen, arrivals)))
         };
         let task = self.runtime.spawn(work);
         let look = task.abort_handle();
@@ -97,15 +102,20 @@ impl Mail {
             syncing.look = None;
         }
         let (arrivals, failed) = match done {
-            Ok((imap, seen, arrivals)) if current => {
+            Ok(Some((imap, seen, arrivals))) if current => {
                 syncing.seen = Some(seen);
                 syncing.held = Some(imap);
+                syncing.look_failed = false;
                 (arrivals, false)
             }
             // Its mail is handled in the store: still told.
-            Ok((_, _, arrivals)) => {
+            Ok(Some((_, _, arrivals))) => {
                 log::info!("mail: account {} look ended after it was stopped", id.0);
                 (arrivals, false)
+            }
+            Ok(None) => {
+                log::info!("mail: account {} not looked at before a full sync", id.0);
+                (None, false)
             }
             Err(error) => {
                 log::warn!("mail: account {} inbox look failed: {error}", id.0);
@@ -136,7 +146,16 @@ impl Mail {
         };
         let again = std::mem::take(&mut syncing.again);
         let push = std::mem::take(&mut syncing.push);
-        if failed || again {
+        // Twice running: no sync each tick; the timer's brings one.
+        let resync = failed && !syncing.look_failed;
+        syncing.look_failed |= failed;
+        if failed && !resync {
+            log::warn!(
+                "mail: account {} look failed again: waits for the full sync",
+                id.0
+            );
+        }
+        if resync || again {
             // A failed look's connection is gone; the sync brings one.
             log::info!("mail: account {} syncs after its look", id.0);
             self.sync(id, cx);

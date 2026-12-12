@@ -72,12 +72,13 @@ fn told(vcx: &mut gpui::VisualTestContext) -> Vec<String> {
     shown.iter().map(|each| each.body.to_string()).collect()
 }
 
-/// A synced account on `scripts`, one per connection.
+/// An account on `scripts`, one per connection; `before` synced.
 #[track_caller]
 fn opened<'a>(
     cx: &'a mut TestAppContext,
     rt: &tokio::runtime::Runtime,
     scripts: Vec<Vec<Step>>,
+    before: bool,
 ) -> (
     tempfile::TempDir,
     gpui::Entity<Mail>,
@@ -95,7 +96,9 @@ fn opened<'a>(
     store
         .set_folders(id, &[("INBOX", Some(Role::Inbox))])
         .unwrap();
-    store.set_synced(id, 1_792_411_200).unwrap();
+    if before {
+        store.set_synced(id, 1_792_411_200).unwrap();
+    }
     drop(store);
     let keys = Keys::default();
     keys.kept
@@ -104,7 +107,8 @@ fn opened<'a>(
         .insert("account:ann@example.com".into(), "pw".into());
     cx.update(|cx| cx.set_app_identity("ElyOffice.ElyMail", "ElyMail"));
     let (mail, vcx) = window_with(cx, dir.path(), keys, Ok(certs.trusted.clone()));
-    synced(vcx, &mail, id);
+    settle(vcx, |app| mail.read(app).syncs[&id].synced.is_some());
+    settle(vcx, |app| mail.read(app).syncs[&id].task.is_none());
     let ended = async move {
         tokio::time::timeout(Duration::from_secs(60), script)
             .await
@@ -138,12 +142,15 @@ fn runtime() -> tokio::runtime::Runtime {
 #[test]
 fn a_look_on_the_synced_connection_tells_of_new_mail_and_a_failure_syncs() {
     let rt = runtime();
+    let busy = || vec![expect("{tag} EXAMINE \"INBOX\""), send("{tag} NO busy\n")];
     let mut first = one_new();
     first.extend(examined(1));
-    first.extend([expect("{tag} EXAMINE \"INBOX\""), send("{tag} NO busy\n")]);
-    let scripts = vec![synced_then(first), synced_then(vec![])];
+    first.extend(busy());
+    let mut second = examined(1);
+    second.extend(busy());
+    let scripts = vec![synced_then(first), synced_then(second), synced_then(busy())];
     let mut cx = TestAppContext::single();
-    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, scripts);
+    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, scripts, true);
     let look = |vcx: &mut gpui::VisualTestContext| {
         vcx.update(|_, app| mail.update(app, |mail, cx| mail.look(id, cx)));
         settle(vcx, |app| mail.read(app).syncs[&id].look.is_none());
@@ -178,17 +185,30 @@ fn a_look_on_the_synced_connection_tells_of_new_mail_and_a_failure_syncs() {
         assert_eq!(syncing.run, before + 1, "one sync");
         assert!(syncing.held.is_some(), "a new connection");
     });
+    // A good look between: the next failure syncs again.
+    look(vcx);
+    look(vcx);
+    synced(vcx, &mail, id);
+    // Twice running: no sync until the timer's.
+    look(vcx);
+    vcx.update(|_, app| {
+        let syncing = &mail.read(app).syncs[&id];
+        assert_eq!(syncing.run, before + 2, "no sync each tick");
+        assert!(syncing.held.is_none() && syncing.task.is_none());
+    });
     rt.block_on(ended);
 }
 
 #[test]
 fn a_sync_waits_for_the_look_and_pausing_or_removing_stops_it() {
     let rt = runtime();
-    // Slow to open: a sync asked meanwhile waits for it.
+    // One session at a time: the sync logs out first.
     let slow = synced_then(vec![
         expect("{tag} EXAMINE \"INBOX\""),
         Step::Wait(Duration::from_secs(1)),
         send("* 0 EXISTS\n* OK [UIDVALIDITY 7] v\n* OK [UIDNEXT 1] n\n{tag} OK in\n"),
+        expect("{tag} LOGOUT"),
+        send("* BYE\n{tag} OK bye\n"),
     ]);
     // Each hung look tells the test it reached the server.
     let (reached, heard) = std::sync::mpsc::channel();
@@ -204,7 +224,7 @@ fn a_sync_waits_for_the_look_and_pausing_or_removing_stops_it() {
     // The fake serves one connection at a time, in order.
     let scripts = vec![slow, hung(), hung()];
     let mut cx = TestAppContext::single();
-    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, scripts);
+    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, scripts, true);
     let before = vcx.update(|_, app| mail.read(app).syncs[&id].run);
     vcx.update(|_, app| {
         mail.update(app, |mail, cx| {
@@ -268,7 +288,7 @@ fn mail_a_stopped_look_already_handled_is_still_told() {
         reached.send(()).expect("the test listens")
     })));
     let mut cx = TestAppContext::single();
-    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, vec![synced_then(first)]);
+    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, vec![synced_then(first)], true);
     let look = vcx.update(|_, app| {
         mail.update(app, |mail, cx| {
             mail.look(id, cx);
@@ -292,5 +312,51 @@ fn mail_a_stopped_look_already_handled_is_still_told() {
     }
     assert_eq!(told(vcx), ["From b@example.com"], "told though stopped");
     vcx.update(|_, app| assert!(mail.read(app).syncs[&id].held.is_none(), "not kept"));
+    rt.block_on(ended);
+}
+
+#[test]
+fn a_push_hands_its_connection_to_the_next_look() {
+    let rt = runtime();
+    let out = vec![expect("{tag} LOGOUT"), send("* BYE\n{tag} OK bye\n")];
+    // Nothing queued: the push sends nothing, then the look.
+    let scripts = vec![synced_then(out), logged_in(one_new())];
+    let mut cx = TestAppContext::single();
+    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, scripts, true);
+    vcx.update(|_, app| mail.update(app, |mail, cx| mail.push(id, cx)));
+    synced(vcx, &mail, id);
+    vcx.update(|_, app| assert!(mail.read(app).syncs[&id].held.is_some(), "kept"));
+    vcx.update(|_, app| mail.update(app, |mail, cx| mail.look(id, cx)));
+    settle(vcx, |app| mail.read(app).syncs[&id].look.is_none());
+    assert_eq!(told(vcx), ["From b@example.com"], "new mail after a push");
+    rt.block_on(ended);
+}
+
+#[test]
+fn no_look_before_a_first_full_sync_and_one_right_after() {
+    let rt = runtime();
+    // The first sync breaks after login: no baseline yet.
+    let broken = logged_in(vec![expect("{tag} LIST \"\" *"), send("{tag} NO later\n")]);
+    // The push's connection: the look only logs it out.
+    let pushed = logged_in(vec![expect("{tag} LOGOUT"), send("* BYE\n{tag} OK bye\n")]);
+    // Synced at last: the next look tells of new mail.
+    let whole = synced_then(one_new());
+    let mut cx = TestAppContext::single();
+    let (_dir, mail, vcx, id, ended) = opened(&mut cx, &rt, vec![broken, pushed, whole], false);
+    let look = |vcx: &mut gpui::VisualTestContext| {
+        vcx.update(|_, app| mail.update(app, |mail, cx| mail.look(id, cx)));
+        settle(vcx, |app| mail.read(app).syncs[&id].look.is_none());
+    };
+    vcx.update(|_, app| assert!(mail.read(app).syncs[&id].failed.is_some()));
+    vcx.update(|_, app| mail.update(app, |mail, cx| mail.push(id, cx)));
+    settle(vcx, |app| mail.read(app).syncs[&id].task.is_none());
+    vcx.update(|_, app| assert!(mail.read(app).syncs[&id].held.is_some(), "pushed"));
+    look(vcx);
+    vcx.update(|_, app| assert!(mail.read(app).syncs[&id].held.is_none(), "let go"));
+    assert!(told(vcx).is_empty(), "nothing told before a baseline");
+    vcx.update(|_, app| mail.update(app, |mail, cx| mail.sync(id, cx)));
+    synced(vcx, &mail, id);
+    look(vcx);
+    assert_eq!(told(vcx), ["From b@example.com"], "looked right after");
     rt.block_on(ended);
 }

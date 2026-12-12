@@ -14,7 +14,7 @@ const SINCE: &str = "{tag} UID SEARCH SINCE 21-Jul-2026";
 const NAMED: &[u8] =
     b"From: a@example.com\r\nMessage-ID: <m1@example.com>\r\nSubject: Hi\r\n\r\nhello\r\n";
 
-/// Logs in and runs `steps`; the server then hangs up.
+/// Logs in, runs `steps`, logs out; the server hangs up.
 async fn broken(here: &Here, steps: Vec<fake::Step>) -> Error {
     let certs = certs();
     let mut script = vec![
@@ -29,9 +29,11 @@ async fn broken(here: &Here, steps: Vec<fake::Step>) -> Error {
         ..fake::account("ann@example.com")
     };
     let secret = Secret::Password("pw".into());
-    sync::changes(&account, here.id, secret, &certs.trusted, &here.store)
-        .await
-        .unwrap_err()
+    // Its LOGOUT is the caller's: a break there counts too.
+    match sync::changes(&account, here.id, secret, &certs.trusted, &here.store).await {
+        Ok((_, imap)) => imap.logout().await.expect_err("the server hung up"),
+        Err(err) => err,
+    }
 }
 
 /// A whole sync of INBOX alone.

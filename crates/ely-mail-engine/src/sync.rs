@@ -136,18 +136,17 @@ pub async fn look(
     Ok(((opened, last), Some(report)))
 }
 
-/// Only the queue of changes; no mail comes down.
+/// Only the queue of changes; keeps the connection for looks.
 pub async fn changes(
     account: &Account,
     id: AccountId,
     secret: Secret,
     tls: &TlsConnector,
     store: &Mutex<Store>,
-) -> Result<usize> {
+) -> Result<(usize, Imap)> {
     let mut imap = Imap::connect(&account.incoming, &account.login(secret), tls).await?;
     let pushed = push::push(&mut imap, store, id).await?;
-    imap.logout().await?;
-    Ok(pushed)
+    Ok((pushed, imap))
 }
 
 /// New mail by UIDL; copies stay; `step` after the inbox.

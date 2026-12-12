@@ -299,8 +299,6 @@ fn a_sync_tells_a_refused_rule_and_sends_what_rules_did() {
         send("* 1 FETCH (UID 2)\n{tag} OK fetched\n"),
         expect("{tag} UID STORE 2 +FLAGS.SILENT (\\Flagged)"),
         send("{tag} OK stored\n"),
-        expect("{tag} LOGOUT"),
-        send("* BYE\n{tag} OK bye\n"),
     ]);
     let (server, task) = rt.block_on(fake::serve_each(
         &certs,

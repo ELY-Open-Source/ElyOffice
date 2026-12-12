@@ -70,11 +70,10 @@ pub async fn push(here: &Here, steps: Vec<fake::Step>) -> Result<Vec<Dropped>, E
         ..fake::account("ann@example.com")
     };
     let secret = Secret::Password("pw".into());
-    let done = sync::changes(&account, here.id, secret, &certs.trusted, &here.store).await;
-    if done.is_ok() {
-        task.await.unwrap().unwrap();
-    }
-    done.map(|_| dropped(here))
+    let (_, imap) = sync::changes(&account, here.id, secret, &certs.trusted, &here.store).await?;
+    imap.logout().await.unwrap();
+    task.await.unwrap().unwrap();
+    Ok(dropped(here))
 }
 
 pub fn dropped(here: &Here) -> Vec<Dropped> {
