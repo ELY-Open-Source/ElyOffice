@@ -3325,10 +3325,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无
   - 已办：2026-12-12，不合入、关闭并答复（writer 文案）：维护者 08:19Z 在 #221 答复不考虑 Windows ARM64，常设决定 Linux 与 Windows 不出 arm64；fork 的工作流运行（action_required）不批准
   - 审查：第 1 轮 PASS；#222 的两次运行 48952235378、48952235418 关单后显示 completed/failure、0 个 job，属未批准的 fork 运行，不在 main
-- [ ] R29.14 批末三机全量（R29.2–R29.4、R29.9–R29.13 合跑，main ac06c643）
+- [x] R29.14 批末三机全量（R29.2–R29.4、R29.9–R29.13 合跑，main ac06c643）
   - 依赖：R29.2
   - Omarchy 首跑 2026-12-12 03:19 EST 败于 `OSError: [Errno 28] No space left on device`：根分区 126G 余 0，`~/.cargo/targets` 占 104G（shared-deps 44G、ELY-NSH-Components 17G、ElyOffice 16G、t49a 11G、t48 6.1G、rust-f7547c4f 6.1G）。删本项目的 `ElyOffice-f82c078c/debug`（15G）；NSH 会话删其 17G；t48、t49a 的源目录已不存在、无进程使用，删之（17G）；余 19G 后重跑。Omarchy 也是 Linux 发布机，0.1.22 发布前核其余量
   - 本机首跑随会话重启中断，重跑。合入后 `check.sh` 报 `ely_pins.c:83` 注释 11 词（未跟踪时不查），删 “Even” 改为 10 词
+  - 第 2 跑（ac06c643，2026-12-12 03:19–03:40 EST）三机退出码 1，测试组本机 105、Mac 103、Omarchy 103 皆 0 败。本机败 run 与 verify-env：worker 在 03:16 建，f08ec564（03:24）改了 `ely_pins.c`，run 步只重建 ely-pdf，应用核出 worker 的源编号不符而拒开（`is from other sources`），补日志定位，重建 worker 后 sizes.pdf 打开并画出首块；Mac 败 site（本检出缺 v0.1.0–v0.1.8 标签）与 comments；Omarchy 败 clippy、build、panics（起跑漏设 `PKG_CONFIG_PATH`）与 comments。Mac、Omarchy 的 v0.1.18 标签指向旧提交 37e01b50，改取 origin 的 be9ed4d5。皆非代码问题，三机于 97fffc01 第 3 跑
+  - 第 3 跑（97fffc01，03:42–04:03 EST，Omarchy 设 `PKG_CONFIG_PATH`）三机退出码 0：本机 3295 过 0 败 10 忽略，Mac 3297 过 0 败 10 忽略，Omarchy 3348 过 0 败 12 忽略；run 步三机都打开 sizes.pdf 并画出首块。Omarchy 跑后 /home 余 9.9G，0.1.22 发布前再清
+  - 审查：第 1 轮 PASS（本机两份日志逐行核对，worker 源编号按 build.rs 重算由 8a3d3a89 变 2c5d8558）
 扫描 2026-12-12T06:15Z（建节后补扫，T 为 01:22Z）：T 以后只有本方留言：#220 7642182017（02:17Z，关闭）、#195 7645357541、#218 7645357760（05:25Z）；无新议题、PR、review 与报告者回复。gpui-pre 0.3.16 即 crates.io 最新；ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 906b3861 领先 pin 526c41e 三个只改文档的提交（R29.9）。main 4e0863cd 的 pr 48936490820 与 CodeQL 48936492469 success。
 
 扫描 2026-12-12T08:26Z（T 为 06:15Z）：新议题 #221（pf-sjtu，07:46Z，请出 Windows ARM64）维护者 08:19Z 答复本地无 ARM Windows 发布机、不考虑，已以 not planned 关闭，与常设决定（Linux 与 Windows 不出 arm64）一致，不立条；PR #208 已合并并答复（R29.2）；无新 PR，等待项无报告者回复。组件库 main 906b3861、ely-gpui-pre 0.3.16 头 574a5d65 与钉一致。main CI：ac06c643 的 pr checks 败于 `ely_pins.c` 注释超十词，f08ec564 已改（R29.14）
