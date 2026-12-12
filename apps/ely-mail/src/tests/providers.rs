@@ -76,6 +76,63 @@ fn a_gmail_account_takes_an_app_password_and_googles_servers() {
 }
 
 #[test]
+fn a_personal_microsoft_account_sends_through_outlooks_published_server() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    adding(&mail, Kind::Microsoft, cx);
+    for (personal, host) in [
+        (true, "smtp-mail.outlook.com"),
+        (false, "smtp.office365.com"),
+    ] {
+        let account = cx
+            .update(|_, app| {
+                let adding = mail.read(app).adding.as_ref().unwrap();
+                adding.signed("bo@outlook.com", personal, app)
+            })
+            .unwrap();
+        assert_eq!(
+            (account.outgoing.host.as_str(), account.outgoing.port),
+            (host, 587)
+        );
+        assert_eq!(account.incoming.host, "outlook.office365.com");
+        assert_eq!(account.address, "bo@outlook.com");
+    }
+    // Signing in again keeps the stored server.
+    let again = cx.update(|_, app| {
+        mail.update(app, |mail, _| {
+            mail.adding.as_mut().unwrap().again = Some(ely_mail_engine::AccountId(1));
+        });
+        let adding = mail.read(app).adding.as_ref().unwrap();
+        adding.signed("bo@outlook.com", true, app)
+    });
+    assert_eq!(again.unwrap().outgoing.host, "smtp.office365.com");
+}
+
+#[test]
+fn a_typed_server_signed_in_with_microsoft_keeps_its_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    adding(&mail, Kind::Imap, cx);
+    cx.update(|_, app| {
+        mail.update(app, |mail, _| {
+            mail.adding.as_mut().unwrap().auth = Auth::Microsoft
+        });
+    });
+    type_in(&mail, cx, |f| &f.incoming, "imap.example.com");
+    type_in(&mail, cx, |f| &f.outgoing, "smtp.example.com");
+    let account = cx
+        .update(|_, app| {
+            let adding = mail.read(app).adding.as_ref().unwrap();
+            adding.signed("bo@outlook.com", true, app)
+        })
+        .unwrap();
+    assert_eq!(account.outgoing.host, "smtp.example.com");
+    assert_eq!(account.auth, Auth::Microsoft);
+}
+
+#[test]
 fn a_build_without_a_client_id_says_so() {
     if oauth::microsoft().is_ok() {
         return eprintln!("SKIP: this build has a Microsoft client ID");

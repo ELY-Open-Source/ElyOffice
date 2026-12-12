@@ -119,6 +119,9 @@ impl Kind {
     }
 }
 
+/// Microsoft's published outgoing server for personal accounts.
+pub const OUTLOOK_SMTP: &str = "smtp-mail.outlook.com";
+
 /// The usual port for a protocol under a security.
 pub fn port(protocol: Option<Protocol>, security: Security) -> u16 {
     match (protocol, security) {

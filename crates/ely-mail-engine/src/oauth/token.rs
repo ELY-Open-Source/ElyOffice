@@ -129,20 +129,21 @@ pub(crate) fn sent(
 fn granted(body: &str, started: SystemTime) -> Result<Tokens> {
     let granted: Granted = serde_json::from_str(body)
         .map_err(|err| Error::Token(Token::Unreadable(err.to_string())))?;
-    let email = match &granted.id_token {
-        Some(token) => email(token)?,
-        None => None,
+    let (email, personal) = match &granted.id_token {
+        Some(token) => claims(token)?,
+        None => (None, false),
     };
     Ok(Tokens {
         access: granted.access_token,
         expires_at: started + Duration::from_secs(granted.expires_in),
         refresh: granted.refresh_token,
         email,
+        personal,
     })
 }
 
-/// The address claim; the token came straight from the endpoint.
-fn email(token: &str) -> Result<Option<String>> {
+/// The address, and whether the account is personal.
+fn claims(token: &str) -> Result<(Option<String>, bool)> {
     let unreadable = || Error::Token(Token::IdToken);
     let payload = token.split('.').nth(1).ok_or_else(unreadable)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload).map_err(|_| unreadable())?;
@@ -162,5 +163,6 @@ fn email(token: &str) -> Result<Option<String>> {
         None => "no tenant",
     };
     log::info!("oauth: address from {from}, claims differ {differ}, {account} account");
-    Ok(claims.email.or(claims.preferred_username))
+    let personal = claims.tid.as_deref() == Some(PERSONAL);
+    Ok((claims.email.or(claims.preferred_username), personal))
 }

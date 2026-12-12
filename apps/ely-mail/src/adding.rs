@@ -297,6 +297,20 @@ impl Adding {
         Ok(account)
     }
 
+    /// The signed-in account; new personal Microsoft ones send elsewhere.
+    pub fn signed(&self, email: &str, personal: bool, cx: &App) -> Result<Account, SharedString> {
+        let mut account = self.account(Some(email), cx)?;
+        // Typed servers and signing in again keep theirs.
+        if personal && self.kind == Kind::Microsoft && self.again.is_none() {
+            account.outgoing.host = kinds::OUTLOOK_SMTP.into();
+            log::info!(
+                "mail: a personal Microsoft account sends through {}",
+                kinds::OUTLOOK_SMTP
+            );
+        }
+        Ok(account)
+    }
+
     pub fn password(&self, cx: &App) -> Result<String, SharedString> {
         let password = self.fields.password.read(cx).text().to_owned();
         if password.is_empty() {

@@ -183,16 +183,16 @@ impl Mail {
                 .refresh
                 .clone()
                 .ok_or_else(|| Error::SignIn("no refresh token granted".into()))?;
-            Ok::<_, Error>((tokens.access, refresh, email))
+            Ok::<_, Error>((tokens.access, refresh, email, tokens.personal))
         };
         let task = self.on_runtime(cx, work, move |mail, done, cx| {
             if mail.awaiting(asked).is_none() {
                 return log::info!("mail: a stale sign-in dropped");
             }
             let account = match done {
-                Ok(Ok((access, refresh, email))) => mail.adding.as_ref().map(|adding| {
+                Ok(Ok((access, refresh, email, personal))) => mail.adding.as_ref().map(|adding| {
                     adding
-                        .account(Some(&email), cx)
+                        .signed(&email, personal, cx)
                         .map(|account| (account, access, refresh))
                 }),
                 Ok(Err(error)) => Some(Err(unsigned(&error, cx))),

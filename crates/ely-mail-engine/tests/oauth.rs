@@ -102,6 +102,27 @@ async fn the_username_stands_in_for_a_missing_email() {
 }
 
 #[tokio::test]
+async fn only_the_personal_tenant_marks_a_personal_account() {
+    let personal = r#""tid":"9188040d-6c67-4c5b-b112-36a304b66dad""#;
+    let work = r#""tid":"72f988bf-86f1-41af-91ab-2d7cd011db47""#;
+    for (tid, expected) in [(personal, true), (work, false), ("", false)] {
+        let claims = format!(
+            r#"{{"email":"bo@outlook.com"{}{tid}}}"#,
+            if tid.is_empty() { "" } else { "," }
+        );
+        let body = format!(
+            r#"{{"access_token":"at-1","expires_in":3600,"refresh_token":"rt-1","id_token":"{}"}}"#,
+            id_token(&claims)
+        );
+        assert_eq!(
+            signed_in(body).await.unwrap().personal,
+            expected,
+            "{claims}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn refresh_rotates_the_token() {
     let body = r#"{"access_token":"at-2","expires_in":60,"refresh_token":"rt-2"}"#.to_owned();
     let (token, forms) = endpoint(vec![(200, body)]);

@@ -45,46 +45,50 @@ class Created(unittest.TestCase):
         self.assertIsNone(lineage.created(k32, 3))
 
 
+# Made-up pids; a real runner once was 11900.
+APP, WORKER, SYSTEM = [pid for pid in range(4, 1 << 16, 4) if pid not in {os.getpid(), os.getppid()}][:3]
+
+
 class Stopping(unittest.TestCase):
     def app(self, family, gone=()):
         app = object.__new__(run.App)
         app.slug, app.lines = "ely-doc", lambda: []
-        app.process = types.SimpleNamespace(pid=912, wait=lambda: 0)
-        names = {912: "ely-doc.exe", 11900: "ely-lok-worker.exe", 388: "wininit.exe", os.getpid(): "python.exe"}
+        app.process = types.SimpleNamespace(pid=APP, wait=lambda: 0)
+        names = {APP: "ely-doc.exe", WORKER: "ely-lok-worker.exe", SYSTEM: "wininit.exe", os.getpid(): "python.exe"}
         host = types.SimpleNamespace(stopped=lambda lines: None, pids=lambda pid: family, image=names.get,
                                      gone=lambda pid: pid in gone)
         return app, host
 
     def test_a_tree_holding_the_bench_kills_nothing_and_says_so(self):
         for bench in [os.getpid(), os.getppid()]:
-            app, host = self.app({912, 11900, bench})
+            app, host = self.app({APP, WORKER, bench})
             with unittest.mock.patch.object(run, "HOST", host), unittest.mock.patch.object(run.os, "kill") as kill:
                 with self.assertRaisesRegex(RuntimeError, rf"holds the bench or its parent: {bench} "):
                     app.stop()
             kill.assert_not_called()
 
     def test_the_apps_own_tree_is_killed(self):
-        app, host = self.app({912, 11900})
+        app, host = self.app({APP, WORKER})
         with unittest.mock.patch.object(run, "HOST", host), unittest.mock.patch.object(run.os, "kill") as kill:
             app.stop()
-        self.assertEqual(sorted(call.args for call in kill.call_args_list), [(912, 9), (11900, 9)])
+        self.assertEqual(sorted(call.args for call in kill.call_args_list), [(APP, 9), (WORKER, 9)])
 
     def test_a_refused_kill_names_the_process_after_ending_the_rest(self):
-        app, host = self.app({912, 11900, 388})
-        refuse = lambda pid, signal: (_ for _ in ()).throw(PermissionError(13, "denied")) if pid == 388 else None
+        app, host = self.app({APP, WORKER, SYSTEM})
+        refuse = lambda pid, signal: (_ for _ in ()).throw(PermissionError(13, "denied")) if pid == SYSTEM else None
         with unittest.mock.patch.object(run, "HOST", host), unittest.mock.patch.object(run.os, "kill", side_effect=refuse) as kill:
-            with self.assertRaisesRegex(RuntimeError, r"refused for 388 \(wininit.exe\)$"):
+            with self.assertRaisesRegex(RuntimeError, rf"refused for {SYSTEM} \(wininit.exe\)$"):
                 app.stop()
-        self.assertEqual(sorted(call.args[0] for call in kill.call_args_list), [388, 912, 11900])
+        self.assertEqual(sorted(call.args[0] for call in kill.call_args_list), sorted([APP, WORKER, SYSTEM]))
 
     def test_a_refusal_from_a_process_mid_exit_passes_a_live_one_raises(self):
         # ElyMark's git, ending as the app closes (R20.95).
-        refuse = lambda pid, signal: (_ for _ in ()).throw(PermissionError(13, "denied")) if pid == 11900 else None
-        for gone, fails in [({11900}, False), (set(), True)]:
-            app, host = self.app({912, 11900}, gone)
+        refuse = lambda pid, signal: (_ for _ in ()).throw(PermissionError(13, "denied")) if pid == WORKER else None
+        for gone, fails in [({WORKER}, False), (set(), True)]:
+            app, host = self.app({APP, WORKER}, gone)
             with unittest.mock.patch.object(run, "HOST", host), unittest.mock.patch.object(run.os, "kill", side_effect=refuse):
                 if fails:
-                    with self.assertRaisesRegex(RuntimeError, r"refused for 11900 \(ely-lok-worker.exe\)$"):
+                    with self.assertRaisesRegex(RuntimeError, rf"refused for {WORKER} \(ely-lok-worker.exe\)$"):
                         app.stop()
                 else:
                     app.stop()
@@ -95,8 +99,8 @@ class Stopping(unittest.TestCase):
         other = OSError(22, "odd")
         other.winerror = 6
         for error, fails in [(ProcessLookupError(3, "gone"), False), (ended, False), (other, True)]:
-            app, host = self.app({912, 11900})
-            kill = lambda pid, signal, error=error: (_ for _ in ()).throw(error) if pid == 11900 else None
+            app, host = self.app({APP, WORKER})
+            kill = lambda pid, signal, error=error: (_ for _ in ()).throw(error) if pid == WORKER else None
             with unittest.mock.patch.object(run, "HOST", host), unittest.mock.patch.object(run.os, "kill", side_effect=kill):
                 if fails:
                     with self.assertRaises(OSError):

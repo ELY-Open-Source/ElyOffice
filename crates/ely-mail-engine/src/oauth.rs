@@ -30,6 +30,8 @@ pub struct Tokens {
     pub refresh: Option<String>,
     /// The signed-in address, from the ID token.
     pub email: Option<String>,
+    /// Microsoft's personal tenant signed in.
+    pub personal: bool,
 }
 
 /// Outlook.com and Microsoft 365.
