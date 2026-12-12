@@ -3327,6 +3327,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机首跑随会话重启中断，重跑。合入后 `check.sh` 报 `ely_pins.c:83` 注释 11 词（未跟踪时不查），删 “Even” 改为 10 词
 扫描 2026-12-12T06:15Z（建节后补扫，T 为 01:22Z）：T 以后只有本方留言：#220 7642182017（02:17Z，关闭）、#195 7645357541、#218 7645357760（05:25Z）；无新议题、PR、review 与报告者回复。gpui-pre 0.3.16 即 crates.io 最新；ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 906b3861 领先 pin 526c41e 三个只改文档的提交（R29.9）。main 4e0863cd 的 pr 48936490820 与 CodeQL 48936492469 success。
 
+扫描 2026-12-12T08:26Z（T 为 06:15Z）：新议题 #221（pf-sjtu，07:46Z，请出 Windows ARM64）维护者 08:19Z 答复本地无 ARM Windows 发布机、不考虑，已以 not planned 关闭，与常设决定（Linux 与 Windows 不出 arm64）一致，不立条；PR #208 已合并并答复（R29.2）；无新 PR，等待项无报告者回复。组件库 main 906b3861、ely-gpui-pre 0.3.16 头 574a5d65 与钉一致。main CI：ac06c643 的 pr checks 败于 `ely_pins.c` 注释超十词，f08ec564 已改（R29.14）
+
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
