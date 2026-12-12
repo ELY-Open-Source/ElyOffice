@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-12T01:22:00Z
+上次扫描：2026-12-12T06:15:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3258,3 +3258,44 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - `scripts/panics.py` 按表达式原文比对，格式一动即败（R28.25，dev-4 提）：维持现状，rustfmt 换版时手工刷新清单；或加一个只重配表达式、保留理由与条数的刷新命令
 - R28.18 重开：换设计再做一条——发布脚本从不自动删资产（半传的也只报错，由人删），标签以一次请求解到提交。0.1.21 不重打标签即不受影响
 - #205：ElyPDF 导出为 Word、PPT、Excel
+
+## R29 定时扫描与每周发布（2026-12-12 建；流程同 R28 的现行协作：lead 在 main 上亲自实现，reviewer 审至多三轮，advisor 只在四个时刻问，writer 写文案）
+
+冻结时刻：2026-12-18 周五 12:00 纽约（目标版本 0.1.22）
+
+协作：Orca 团队 apgcwdd8no6ismni0ck6t7g0：advisor hiut76fdzdmsq3yfk8jbm79f（claude-code，claude-fable-5-2，medium）、reviewer fdas4ef304my00eld379k3i9（codex，gpt-6.3-astra，high）、writer mian2jvrv1eb0itfnnqbd3t2；自动化 8fa679ba（每 4 小时扫描）、ddaf0503（周五冻结与发布）绑本会话。
+
+延期到下一节：R28 无延期的 PR（R28.90 冻结补扫未记）。
+
+搬自 R28（2026-12-12，R28.91 的“搬进下一节”）：
+- [ ] R29.1 接 R28.18：发布流程拒绝替换已发布版本的同名资产，换设计（见 R28 提案：脚本从不自动删资产，标签一次请求解到提交），并给更正留一条有记录的路（0.1.21 以 `--clobber` 手工替换了 Windows 八份清单与 `.sig`）
+  - 依赖：无。文件：`scripts/ci.sh`、`docs/standing.md`
+- [ ] R29.2 接 R28.27：外部 PR #208（ElyPDF 大图 PDF 加载慢、半页先出），head 43115688；第 8 轮余下的阻断见 R28.27
+  - 依赖：无
+- [ ] R29.3 接 R28.55：`pr.yml` checks 任务里 verify 没有的其余机械检查搬进 verify（余项见 R28.55）
+  - 依赖：无。文件：`scripts/verify.py`、`.github/workflows/pr.yml`
+- [ ] R29.4 接 R28.62：#214（ElyTable，Windows）筛选箭头按住至菜单出现再松开的余项（见 R28.62）
+  - 依赖：无
+- [ ] R29.5 接 R28.40：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
+- [ ] R29.6 接 R28.80：外部 PR #182，head e38da84d，等作者
+- [ ] R29.7 接 R28.95：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；用户 2026-12-12 定不挡发布
+- [ ] R29.8 等报告者：#128（末条 2026-11-26）、#187（2026-12-02）、#195（2026-12-12，请在 0.1.21 上重试）；每次扫描看回复
+- [ ] R29.9 组件库 pin 跟上 main：526c41e → 906b3861（其间 3 个提交只改组件库的任务与审查记录，无源码）
+  - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+- [ ] R29.10 发布核对加一步：清单里的版本与 URL 的标签须与发布的标签相符；`scripts/ci.sh` 核发布运行中检出仍在标签的提交；发布机上不建“到点自起”的一次性计划任务（0.1.21 的 Windows 清单因此写成 0.1.20）
+  - 依赖：无。文件：`scripts/ci.sh`、`packaging/manifest.sh`、`docs/standing.md`
+- [ ] R29.11 发布机的共享状态被发布之外的工作改动而无人知：Omarchy `engines/openssl` 12-09 被以宿主编译器重建；与 R29.10 的计划任务同类。定一个发布前的核对
+  - 依赖：R29.10
+- [ ] R29.12 在 7884 或本机静默安装已发布的 0.1.21 setup.exe，读装出的应用版本，补 R28.91 的直接证据
+- [ ] R29.13 Windows（7884）ElyShow、ElyMail 日常起动 P95 慢过基线三成（859 对 625、344 对 250），查原因
+
+扫描新增（冻结前的新项插在此处，排在发布之前）
+
+扫描 2026-12-12T06:15Z（建节后补扫，T 为 01:22Z）：T 以后只有本方留言：#220 7642182017（02:17Z，关闭）、#195 7645357541、#218 7645357760（05:25Z）；无新议题、PR、review 与报告者回复。gpui-pre 0.3.16 即 crates.io 最新；ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 906b3861 领先 pin 526c41e 三个只改文档的提交（R29.9）。main 4e0863cd 的 pr 48936490820 与 CodeQL 48936492469 success。
+
+- [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
+  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
+  - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
+- [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
+  - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
+  - 依赖：R29.90。文件：`docs/acceptance.md`
