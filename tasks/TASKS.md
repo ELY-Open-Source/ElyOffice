@@ -3321,6 +3321,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
+- [ ] R29.14 批末三机全量（R29.2–R29.4、R29.9–R29.13 合跑，main ac06c643）
+  - 依赖：R29.2
+  - Omarchy 首跑 2026-12-12 03:19 EST 败于 `OSError: [Errno 28] No space left on device`：根分区 126G 余 0，`~/.cargo/targets` 占 104G（shared-deps 44G、ELY-NSH-Components 17G、ElyOffice 16G、t49a 11G、t48 6.1G、rust-f7547c4f 6.1G）。删本项目的 `ElyOffice-f82c078c/debug`（15G）；NSH 会话删其 17G；t48、t49a 的源目录已不存在、无进程使用，删之（17G）；余 19G 后重跑。Omarchy 也是 Linux 发布机，0.1.22 发布前核其余量
+  - 本机首跑随会话重启中断，重跑。合入后 `check.sh` 报 `ely_pins.c:83` 注释 11 词（未跟踪时不查），删 “Even” 改为 10 词
 扫描 2026-12-12T06:15Z（建节后补扫，T 为 01:22Z）：T 以后只有本方留言：#220 7642182017（02:17Z，关闭）、#195 7645357541、#218 7645357760（05:25Z）；无新议题、PR、review 与报告者回复。gpui-pre 0.3.16 即 crates.io 最新；ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 906b3861 领先 pin 526c41e 三个只改文档的提交（R29.9）。main 4e0863cd 的 pr 48936490820 与 CodeQL 48936492469 success。
 
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置

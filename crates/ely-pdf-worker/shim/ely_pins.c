@@ -80,7 +80,7 @@ static void pin_cs(fz_context *ctx, pins *p, fz_colorspace *cs)
 		if (cs == fz_device_gray(ctx) || cs == fz_device_rgb(ctx) || cs == fz_device_bgr(ctx) ||
 			cs == fz_device_cmyk(ctx) || cs == fz_device_lab(ctx))
 			return;
-		/* Even a new tint space may keep older base and function. */
+		/* A new tint space may keep older base and function. */
 		if (cs->type == FZ_COLORSPACE_SEPARATION)
 		{
 			p->bytes = SIZE_MAX;
