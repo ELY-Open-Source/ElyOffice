@@ -14,7 +14,7 @@ use gpui::{
 
 use crate::{Core, Engine, Host, Kind, Load, Recent as _, StartAction, Starting as _, View};
 
-struct Dummy;
+pub(crate) struct Dummy;
 
 impl Engine for Dummy {
     type Worker = ();
@@ -88,10 +88,10 @@ impl Engine for Dummy {
     }
 }
 
-struct Stub {
-    core: Core<Self>,
-    created: usize,
-    opened: Vec<PathBuf>,
+pub(crate) struct Stub {
+    pub(crate) core: Core<Self>,
+    pub(crate) created: usize,
+    pub(crate) opened: Vec<PathBuf>,
 }
 
 impl Host for Stub {

@@ -190,14 +190,20 @@ pub trait Opening: Host {
 
     /// Loads into tab id `id`, taken earlier from `next`.
     fn load_into(&mut self, id: u64, source: Source<ImportOf<Self>>, cx: &mut Context<Self>) {
-        let (path, registry) = match &source {
-            Source::File(path, registry, _) => (path, Some(*registry)),
-            Source::Copy(path) | Source::Locked(path, _) | Source::Import(path, ..) => (path, None),
-        };
-        self.core_mut()
-            .loading
-            .push((id, file_name(path), registry));
+        queued(self, id, &source);
         self.core_mut().asked_front(id);
+        self.start(id, source, cx);
+    }
+
+    /// Loads a recovered copy; a file asked keeps the front.
+    fn load_recovered(&mut self, id: u64, source: Source<ImportOf<Self>>, cx: &mut Context<Self>) {
+        queued(self, id, &source);
+        let core = self.core_mut();
+        if core.front.is_none() && core.active().is_none() {
+            core.asked_front(id);
+        } else {
+            core.asked_behind(id);
+        }
         self.start(id, source, cx);
     }
 
@@ -592,3 +598,14 @@ pub trait Opening: Host {
 }
 
 impl<H: Host> Opening for H {}
+
+/// Lists load `id` as in flight, under its file's name.
+fn queued<H: Host>(host: &mut H, id: u64, source: &Source<ImportOf<H>>) {
+    let (path, registry) = match source {
+        Source::File(path, registry, _) => (path, Some(*registry)),
+        Source::Copy(path) | Source::Locked(path, _) | Source::Import(path, ..) => (path, None),
+    };
+    host.core_mut()
+        .loading
+        .push((id, file_name(path), registry));
+}

@@ -80,7 +80,7 @@ pub(super) fn restore_off<H: Recovering>(
                             .expect("keeping")
                             .reopening
                             .push((copy.clone(), at, kept));
-                        host.load_into(id, Source::Copy(copy), cx);
+                        host.load_recovered(id, Source::Copy(copy), cx);
                         Ok(true)
                     }
                     Ok(None) => Ok(false),

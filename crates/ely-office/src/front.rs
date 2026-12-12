@@ -24,6 +24,8 @@ pub struct Parking<H: Host> {
     inside: Vec<(u64, Arc<AtomicBool>)>,
     /// Running loads whose tab closed, and that flag.
     dropped: Vec<(u64, Arc<AtomicBool>)>,
+    /// Recovered loads that asked no front.
+    behind: Vec<u64>,
 }
 
 impl<H: Host> Default for Parking<H> {
@@ -35,6 +37,7 @@ impl<H: Host> Default for Parking<H> {
             asks: Vec::new(),
             inside: Vec::new(),
             dropped: Vec::new(),
+            behind: Vec::new(),
         }
     }
 }
@@ -76,6 +79,7 @@ impl<H: Host> Core<H> {
 
     /// Load `id` landed in front; a newer load still may.
     pub(crate) fn landed_front(&mut self, id: u64) {
+        self.park.behind.retain(|of| *of != id);
         // Only the user leaves the start panel.
         let before = self.active();
         self.active = Some(id);
@@ -95,9 +99,20 @@ impl<H: Host> Core<H> {
         self.refresh();
     }
 
+    /// Recovered load `id` asked no front; it lands behind one.
+    pub(crate) fn asked_behind(&mut self, id: u64) {
+        self.park.behind.push(id);
+    }
+
+    /// Whether `id` leaving moves the front tab.
+    fn chosen(&self, id: u64) -> bool {
+        self.active == Some(id) || (self.active.is_none() && self.front == Some(id))
+    }
+
     /// Load `id` failed; true when the active tab moved.
     pub(crate) fn failed_front(&mut self, id: u64) -> bool {
-        let chosen = self.active == Some(id);
+        self.park.behind.retain(|of| *of != id);
+        let chosen = self.chosen(id);
         if chosen {
             let before = self.active();
             self.active = self.tabs.last().map(|tab| tab.id);
@@ -112,7 +127,8 @@ impl<H: Host> Core<H> {
 
     /// Tab `id` closed; else the newest waiting tab comes.
     pub(crate) fn closed_front(&mut self, id: u64) {
-        if self.active == Some(id) {
+        self.park.behind.retain(|of| *of != id);
+        if self.chosen(id) {
             let before = self.active();
             self.active = self.tabs.last().map(|tab| tab.id);
             self.turned(before);
@@ -128,7 +144,10 @@ impl<H: Host> Core<H> {
 
     /// Whether load `id` takes the front when it lands.
     pub(crate) fn takes_front(&self, id: u64) -> bool {
-        self.front == Some(id) || self.active.is_none() || self.active == Some(id)
+        // A recovered copy waits behind the file asked.
+        self.front == Some(id)
+            || self.active == Some(id)
+            || (self.active.is_none() && (self.front.is_none() || !self.park.behind.contains(&id)))
     }
 
     /// Whether load `id` runs now rather than wait.
@@ -260,3 +279,6 @@ impl<H: Host> Core<H> {
             .any(|(of, inside)| *of == id && inside.load(Ordering::Acquire))
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -393,6 +393,42 @@ fn a_reopened_copy_names_the_point_it_came_from() {
 }
 
 #[test]
+fn a_recovered_copy_leaves_the_front_to_the_file_asked() {
+    use ely_office::Closing as _;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, kept)) = kept_docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    open_big(&mut cx, &docs, dir.path());
+    type_into(&mut cx, &docs, "big");
+    round(&mut cx, &docs);
+    settle(&cx, |app| points(&kept) == 1 && writing(&docs, app) == 0);
+    let file = dir.path().join("asked.fodt");
+    let fodt = cx.update(|app| crate::files::Template::Report.fodt(app));
+    std::fs::write(&file, fodt).expect("the file writes");
+    // The copy comes back while the file asked loads.
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        let id = docs.core.active().expect("a tab");
+        let taken = docs.take_slot(id, "big.fodt".into()).expect("its slot");
+        docs.release_tab(id, cx);
+        docs.open_file(file, cx);
+        docs.reopen_taken(vec![taken], Vec::new(), cx);
+    });
+    let turns = cx.update(|app| docs.read(app).core.turns());
+    // A file waits for its front; a copy never does.
+    settle(&cx, |app| {
+        let core = &docs.read(app).core;
+        core.tabs.len() == 2 && core.loading.is_empty()
+    });
+    let front = cx.update(|app| docs.read(app).active_tab().map(|tab| tab.name.to_string()));
+    assert_eq!(front.as_deref(), Some("asked.fodt"));
+    // The copy never came in front.
+    assert_eq!(cx.update(|app| docs.read(app).core.turns()), turns + 1);
+}
+
+#[test]
 fn a_document_over_its_space_is_not_snapshotted_again() {
     for locale in ["en-US", "zh-CN"] {
         over_its_space(locale);
