@@ -1,0 +1,75 @@
+# Windows ARM64 builds on GitHub's ARM64 runner. Releases stay in release.yml:
+# this workflow only proves aarch64-pc-windows-msvc compiles and keeps the
+# binaries as an artifact; it publishes nothing.
+name: windows-arm64
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-11-arm
+    timeout-minutes: 180
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Sync the latest upstream main, then build on the merge
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/ELY-Open-Source/ElyOffice.git \
+            || git remote set-url upstream https://github.com/ELY-Open-Source/ElyOffice.git
+          git fetch --no-tags upstream main
+          git merge --no-edit upstream/main \
+            || { echo "windows-arm64: upstream main conflicts with this branch; merge it by hand first" >&2; git status --short; exit 1; }
+          git log --oneline -3
+      - name: Rust, the pinned toolchain for the aarch64 host
+        shell: bash
+        run: |
+          command -v rustc >/dev/null || {
+            curl -fsSL -o rustup-init.exe https://static.rust-lang.org/dist/aarch64-pc-windows-msvc/rustup-init.exe
+            ./rustup-init.exe -y --default-host aarch64-pc-windows-msvc --profile minimal
+            export PATH="$HOME/.cargo/bin:$PATH"
+          }
+          rustc -vV
+          cargo -vV
+      # The doc apps need the LibreOffice kernel and ElyPDF needs MuPDF; both
+      # stay x86_64-only until their ARM64 engines land (issue #221, steps 2-3).
+      # These three apps and their crates need no engine, like pr.yml's set.
+      - name: Build the engine-free apps for aarch64-pc-windows-msvc
+        shell: bash
+        run: |
+          version=$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)
+          cargo build --release --target aarch64-pc-windows-msvc \
+            -p "ely-mail@$version" -p "ely-tree@$version" -p "ely-agent@$version"
+      - name: Every binary is ARM64, not x64 emulation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob, struct, sys
+          from pathlib import Path
+          found = sorted(glob.glob("target/aarch64-pc-windows-msvc/release/*.exe"))
+          want = {"ely-mail.exe", "ely-tree.exe", "ely-agent.exe"}
+          have = {Path(p).name for p in found}
+          if not want <= have:
+              sys.exit(f"windows-arm64: missing {sorted(want - have)} in {found}")
+          for path in found:
+              with open(path, "rb") as f:
+                  f.seek(0x3C)
+                  pe = struct.unpack("<I", f.read(4))[0]
+                  f.seek(pe + 4)
+                  machine = struct.unpack("<H", f.read(2))[0]
+              print(f"{path}: machine {machine:#06x}")
+              if machine != 0xAA64:
+                  sys.exit(f"windows-arm64: {path} is not ARM64 (PE machine {machine:#06x})")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ElyOffice-windows-arm64-${{ github.sha }}
+          path: target/aarch64-pc-windows-msvc/release/*.exe
+          if-no-files-found: error
