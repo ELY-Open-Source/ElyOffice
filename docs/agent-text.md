@@ -136,7 +136,7 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 | 行 | 字节 | 条目 | 类别 | 依据或处置 |
 | --- | ---: | --- | --- | --- |
 | 7 | 756 | 上游版本；gpui 取自 ely-gpui-pre 的 rev | 部分 | `scripts/fetch-references.sh` 是钉住值，扫描第 4 步核换版；gpui 的 rev 在 `Cargo.toml`，`deny.toml` 放行该仓库 |
-| 8 | 2387 | 仓库与发布、发布门 | 部分 | 门由 `scripts/ci.sh`、`release-gate.py`、`release-tests.sh` 强制；四端顺序与设为最新是流程 |
+| 8 | 2550 | 仓库与发布、发布门 | 部分 | 门由 `scripts/ci.sh`、`release-gate.py`、`release-tests.sh` 强制；四端顺序与设为最新是流程 |
 | 9 | 982 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机不核 |
 | 10 | 113 | main 不改写、签名、无署名行 | 机制（署名行） | `tests/scripts/attribution.py` |
 | 11 | 114 | 许可 | 部分 | `scripts/deny.sh` |

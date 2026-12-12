@@ -115,9 +115,21 @@ fi
 # A shared engine may lag the series (R20.60).
 scripts/apply-lo-patches.sh --check engines/lo-src
 
+rebuild=scripts/build-openssl.sh
+[ "$os" != linux ] || rebuild="packaging/linux/container.sh $rebuild"
 if [ -n "$pinned_ssl" ]; then
   [ -f "$root/engines/openssl/lib/pkgconfig/libcrypto.pc" ] || {
-    echo "ci.sh: no pinned OpenSSL in engines/openssl; run scripts/build-openssl.sh" >&2
+    echo "ci.sh: no pinned OpenSSL in engines/openssl; run $rebuild" >&2
+    exit 1
+  }
+fi
+# Linux's OpenSSL built in the container, not on the host.
+if [ "$os" = linux ]; then
+  built="no glibc record"
+  [ ! -f engines/openssl/glibc ] || built=$(cat engines/openssl/glibc)
+  wanted=$("${inside[@]}" getconf GNU_LIBC_VERSION | tr -d '\r')
+  [ "$built" = "$wanted" ] || {
+    echo "ci.sh: engines/openssl has $built, the container $wanted; run $rebuild" >&2
     exit 1
   }
 fi

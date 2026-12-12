@@ -17,6 +17,10 @@ version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
 mkdir -p "$work/share/engines/openssl/lib/pkgconfig" "$work/share/reference" "$work/bin"
 # Intel Macs check for the pinned OpenSSL.
 : >"$work/share/engines/openssl/lib/pkgconfig/libcrypto.pc"
+# Linux's OpenSSL record matches the container's glibc.
+echo "glibc 2.28" >"$work/share/engines/openssl/glibc"
+printf '#!/usr/bin/env bash\necho "glibc 2.28"\n' >"$work/bin/getconf"
+chmod +x "$work/bin/getconf"
 export STATE=$work/uploads
 : >"$STATE"
 

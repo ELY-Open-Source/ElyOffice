@@ -22,21 +22,26 @@ chmod +x "$work/bin/curl"
 # The release check wants huacnlee/cargo; ci-upload.sh tests it.
 printf '#!/usr/bin/env bash\necho "cargo 1.101.0 (huacnlee/cargo 0.102.0-9)"\n' >"$work/bin/cargo"
 chmod +x "$work/bin/cargo"
-# A macOS clone whose packaging stub stops before any upload.
+# The host's glibc, or AlmaLinux 8's inside the container.
+printf '#!/usr/bin/env bash\n[ -n "${INSIDE:-}" ] && echo "glibc 2.28" || echo "glibc 2.42"\n' >"$work/bin/getconf"
+chmod +x "$work/bin/getconf"
+# A clone ($os or macos); packaging stops before uploads.
 attempt() { # name, setup; sets status, writes the output
   local clone=$work/$1
-  mkdir -p "$clone/scripts" "$clone/packaging/macos"
+  mkdir -p "$clone/scripts" "$clone/packaging/macos" "$clone/packaging/linux"
   cp "$root/scripts/ci.sh" "$clone/scripts/"
   mkdir -p "$clone/tests/perf"
   : | tee "$clone/scripts/compatibility.py" "$clone/scripts/release-gate.py" >"$clone/tests/perf/baseline.py"
   git -C "$clone" init -q
   git -C "$clone" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m t
-  printf '#!/usr/bin/env bash\necho "packaging reached"\nexit 1\n' >"$clone/packaging/macos/release.sh"
-  chmod +x "$clone/packaging/macos/release.sh"
+  printf '#!/usr/bin/env bash\necho "packaging reached"\nexit 1\n' | tee "$clone/packaging/macos/release.sh" >"$clone/packaging/linux/package.sh"
+  printf '#!/usr/bin/env bash\nINSIDE=1 "$@"\n' >"$clone/packaging/linux/container.sh"
+  chmod +x "$clone/packaging/macos/release.sh" "$clone/packaging/linux/package.sh" "$clone/packaging/linux/container.sh"
   cp "$root/Cargo.toml" "$root/rust-toolchain.toml" "$clone/"
   cp "$root/packaging/apps.tsv" "$clone/packaging/"
   mkdir -p "$clone/tests/scripts"
-  printf '#!/usr/bin/env bash\n' | tee "$clone/tests/scripts/engine-arch.sh" "$clone/scripts/mac-ready.sh" >"$clone/scripts/release-tests.sh"
+  printf '#!/usr/bin/env bash\n' | tee "$clone/tests/scripts/engine-arch.sh" >"$clone/scripts/mac-ready.sh"
+  printf '#!/usr/bin/env bash\necho "release tests ran"\n' >"$clone/scripts/release-tests.sh"
   chmod +x "$clone/tests/scripts/engine-arch.sh" "$clone/scripts/release-tests.sh" "$clone/scripts/mac-ready.sh"
   # lo-series.sh tests the check itself; here only its call.
   printf '#!/usr/bin/env bash\necho "series check $*"\n[ ! -e "%s/series-lags" ]\n' "$work" >"$clone/scripts/apply-lo-patches.sh"
@@ -44,7 +49,7 @@ attempt() { # name, setup; sets status, writes the output
   (cd "$clone" && eval "$2")
   status=0
   PATH=$work/bin:$PATH ELY_SHARE=$share ELY_RELEASE_TOKEN=unused ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
-    "$clone/scripts/ci.sh" macos "v$version" >"$work/$1.out" 2>&1 ||
+    "$clone/scripts/ci.sh" "${os:-macos}" "v$version" >"$work/$1.out" 2>&1 ||
     status=$?
 }
 # The target as stored plus a newline and x.
@@ -77,4 +82,27 @@ attempt lagging ':'
 [ "$status" -ne 0 ] || fail "a lagging engine exited 0"
 ! grep -q 'packaging reached' "$work/lagging.out" || fail "a lagging engine reached the release step"
 grep -q 'series check --check engines/lo-src' "$work/lagging.out" || fail "the lagging engine was not stopped by the series check"
-echo "ci-share: links pass; own builds, other and newline targets refused; a lagging series stops it"
+rm "$work/series-lags"
+# Linux: OpenSSL built against the container's glibc only.
+for row in "2.28 passes" "2.42 refused" "none refused"; do
+  set -- $row
+  rm -f "$share/engines/openssl/glibc"
+  [ "$1" = none ] || echo "glibc $1" >"$share/engines/openssl/glibc"
+  os=linux attempt "linux-$1" ':'
+  case $2 in
+    passes) grep -q 'release tests ran' "$work/linux-$1.out" && grep -q 'packaging reached' "$work/linux-$1.out" || fail "glibc $1 was refused: $(cat "$work/linux-$1.out")" ;;
+    refused)
+      [ "$status" -ne 0 ] || fail "glibc $1 exited 0"
+      grep -q 'the container glibc 2.28; run packaging/linux/container.sh scripts/build-openssl.sh' "$work/linux-$1.out" || fail "glibc $1 was let through: $(cat "$work/linux-$1.out")"
+      ! grep -q 'release tests ran' "$work/linux-$1.out" || fail "glibc $1 ran the release tests"
+      ;;
+  esac
+done
+# A missing Linux OpenSSL names the container rebuild.
+mv "$share/engines/openssl/lib/pkgconfig/libcrypto.pc" "$work/libcrypto.pc"
+os=linux attempt linux-missing ':'
+mv "$work/libcrypto.pc" "$share/engines/openssl/lib/pkgconfig/"
+[ "$status" -ne 0 ] || fail "a missing OpenSSL exited 0"
+grep -q 'no pinned OpenSSL in engines/openssl; run packaging/linux/container.sh scripts/build-openssl.sh' "$work/linux-missing.out" || fail "a missing OpenSSL was let through: $(cat "$work/linux-missing.out")"
+! grep -q 'release tests ran' "$work/linux-missing.out" || fail "a missing OpenSSL ran the release tests"
+echo "ci-share: links pass; own builds, other and newline targets refused; a lagging series stops it; Linux's OpenSSL must match the container's glibc"

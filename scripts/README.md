@@ -10,7 +10,7 @@ scripts/build-libreoffice.sh [--symbols]  构建钉住的 LibreOffice 加 patche
 scripts/fetch-fonts.sh             内核随附的字体：照 `packaging/libreoffice/fonts/SOURCES.tsv`（文件夹、文件、地址、该文件的 SHA-256、上游原件的 SHA-256；地址带 `#包内路径` 即从该 zip 里取）下载到 engines/fonts；上游原件按散列存在 engines/fonts/.upstream，坏的重取；任一散列不符、取不到或包里没有该成员即失败，不留半成品；已有且相符的跳过
 scripts/build-git.sh           构建钉住的 Git 到 engines/git（随 ElyTree）
 scripts/fetch-git-lfs.sh       取 git-lfs 放进 engines/git（核散列）
-scripts/build-openssl.sh       构建钉住的静态 OpenSSL 至 engines/openssl（Intel Mac 与 Linux 的 MuPDF 用，核散列；Mac 核架构）
+scripts/build-openssl.sh       构建钉住的静态 OpenSSL 至 engines/openssl（Intel Mac 与 Linux 的 MuPDF 用，核散列；Mac 核架构；Linux 记 glibc 于 engines/openssl/glibc）
 scripts/build-bash.sh [目录]   构建钉住的 GNU bash 5.3 为 x86_64，默认装到 ~/ely-share/bash-x86_64（Intel 版发布在 Rosetta 下以它跑 ci.sh；核散列与架构）
 scripts/review.sh ID 轮次 路径  审查一条任务：herdr 里的 Pi（K3.1 Pro，思考 high）审查，结论进 `tasks/reviews/`；审查者的窗格设 `ELY_DATA_ROOT=.work/<ID>-r<轮次>/data/ElyOffice`，有 `.work/bin/cargo` 时把它排在 PATH 最前；细则见 `tests/scripts/README.md` 的 review-rules.sh
 scripts/apply-lo-patches.sh [--check] engines/lo-src  源码已到补丁序列第几个，补上其余（构建脚本调用）；--check 只核不打：须在钉住的提交上且带全序列，否则说缺哪几个并失败（ci.sh 核共享引擎）；两种都拒绝序列之外的已跟踪文件与钉住提交不同的树，并点名这些文件
@@ -23,7 +23,7 @@ packaging/nix.sh 标签          由该发布的每应用清单写 nix/release.j
 packaging/winget.sh 标签       由该发布的 `ely-office-windows-x86_64.json` 写 dist/winget 下一份 WinGet 清单（`ZacharyZhang.ElyOffice`，即统一安装程序；发布后交 winget-pkgs）
 packaging/aur.sh 标签 [--push]  由该发布的 Arch 包 `ely-office-版本-1-x86_64.pkg.tar.zst` 写 dist/aur/ely-office-bin（PKGBUILD、.SRCINFO、安装脚本；描述、依赖、许可、provides 与安装脚本都取自包内的 .PKGINFO、.INSTALL，conflicts 另加 `ely-office`；源地址是 GitHub 发布，散列为整包的 SHA-256）；包名或版本不符即拒；要 zstd；--push 经 `ssh://aur@aur.archlinux.org/ely-office-bin.git` 推上 AUR，要已登记到 AUR 账号的 SSH 密钥（发布后在 Arch 上跑）
 packaging/source.sh dist        本提交的源码包、随包的 copyleft 上游源码（打过补丁的 MuPDF、Git）与 LibreOffice 构建所取的外部库（`packaging/lo-tarballs.tsv`，散列不符即失败）与随内核字体的上游原件（`packaging/libreoffice/fonts/SOURCES.tsv`，先用 engines/fonts/.upstream 的，散列不符即失败），文件名带提交号；有未提交改动即拒绝；发布只上传 Linux 的
-scripts/ci.sh 平台 标签          发布的一端（release.yml 调）：先过门，构建、release-tests.sh、打包；签名前核每份清单的版本是本版、URL 在本标签下；建预发布指定本提交；建发布、每次上传与报成功前核标签与检出都在本提交；已发布的同名文件字节相同即跳过，不同或半传即一个不传并失败，从不删除
+scripts/ci.sh 平台 标签          发布的一端（release.yml 调）：先过门，构建、release-tests.sh、打包；Linux 在 release-tests.sh 之前核 `engines/openssl/glibc` 与容器的 glibc 相符，不符或无记录即停并给 `packaging/linux/container.sh scripts/build-openssl.sh`；签名前核每份清单的版本是本版、URL 在本标签下；建预发布指定本提交；建发布、每次上传与报成功前核标签与检出都在本提交；已发布的同名文件字节相同即跳过，不同或半传即一个不传并失败，从不删除
 scripts/mac-ready.sh 凭据名     Mac 发布前：`coreaudiod` 20 秒内答 `system_profiler SPAudioDataType`（停应时放媒体的测试会挂住），`notarytool` 读得到该公证凭据（登录钥匙串在本会话里锁着即读不到）；任一不行即说明原因与出路并失败（ci.sh 在 macOS 上构建前调）
 scripts/release-tests.sh         发布的门：建好两个 worker 并点名，严格模式跑 `cargo test --workspace`，再跑 vendor 下各 crate 自己的测试（`tests/scripts/vendor-tests.sh`，Linux 经 `dbus-run-session`）（ci.sh 打包前调）
 scripts/compatibility.py [--check]  写 docs/compatibility.md 的版本与内核两行；--check 不符即败（ci.sh、pr.yml）

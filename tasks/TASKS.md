@@ -3295,8 +3295,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.10 发布核对加一步：清单里的版本与 URL 的标签须与发布的标签相符；`scripts/ci.sh` 核发布运行中检出仍在标签的提交；发布机上不建“到点自起”的一次性计划任务（0.1.21 的 Windows 清单因此写成 0.1.20）
   - 依赖：无。文件：`scripts/ci.sh`、`packaging/manifest.sh`、`docs/standing.md`
   - 已办：2026-12-12，与 R29.1 合做。`ci.sh` 签名前核每份清单 `version` 为本版、每个 URL 在本标签的下载路径下，不符即失败、不建发布；`on_tag` 核检出仍在开工时的提交（0.1.21 的 7884 检出被移即属此类）；`packaging/manifest.sh` 不改（版本取自检出的 Cargo.toml，由检出核对保证）；standing 第 8 行写发布机不建到点自起的计划任务，第 36 行发布核对加清单版本与 URL 标签、人工更正后同样核对。测试分开注入错版本与错 URL 标签、移检出，皆不建发布。reviewer 第 1 轮 FAIL（清单测试未分开、发布核对未含版本与标签），第 2 轮 PASS
-- [ ] R29.11 发布机的共享状态被发布之外的工作改动而无人知：Omarchy `engines/openssl` 12-09 被以宿主编译器重建；与 R29.10 的计划任务同类。定一个发布前的核对
+- [x] R29.11 发布机的共享状态被发布之外的工作改动而无人知：Omarchy `engines/openssl` 12-09 被以宿主编译器重建；与 R29.10 的计划任务同类。定一个发布前的核对
   - 依赖：R29.10
+  - 两起：7884 的计划任务移动检出，R29.10 已由 `ci.sh` 的 `on_tag`（每次写入前核检出仍在本次提交）与“发布机不建到点自起的计划任务”管住；本条只做 OpenSSL 一起。假设：共享引擎中会被宿主重建而容器链接即败的只有钉住的 OpenSSL（MuPDF、LibreOffice 由 `ci.sh` 的补丁序列核对与 release-tests 的链接覆盖），取最小核对
+  - 做：`scripts/build-openssl.sh` 在 Linux 上把 `getconf GNU_LIBC_VERSION` 写入 `engines/openssl/glibc`；`scripts/ci.sh`（linux）在建与测之前比它与容器里的 `getconf GNU_LIBC_VERSION`，不同或无记录即停，并给出重建命令；`docs/standing.md` 第 8 行、`scripts/README.md` 记之
+  - 测：`tests/scripts/ci-share.sh` 加 Linux 三例（替身 `getconf` 容器内报 2.28、宿主报 2.42）：记录 2.28 过，2.42 与无记录皆停于打包前、报出重建命令。Omarchy 上跑 PASS；删去 `ci.sh` 的核对后该脚本败（2.42 到了打包）
+  - reviewer 第 1 轮 FAIL：`ci-upload.sh` 的共享夹具无 glibc 记录（Linux 例会停于新核对，pr.yml 红）；缺 libcrypto.pc 时仍叫人直接跑 build-openssl.sh（Linux 上即宿主版）；ci-share 未证核对在 release-tests 前；两份 README 未记。已修：ci-upload 加替身 getconf 与相符记录；`ci.sh` 的重建命令 Linux 上为容器命令，两处报错共用；ci-share 的 release-tests 替身打标记，拒绝例断言未跑、正例断言跑过，加 Linux 缺 libcrypto.pc 一例；README 两处补记。Omarchy 上 ci-share、ci-upload 皆 rc=0；把核对挪到 release-tests 之后，ci-share 败于“glibc 2.42 ran the release tests”
+  - 已办：reviewer 第 1 轮 FAIL，第 2 轮 PASS
+  - 待办：提交后在 Omarchy 的共享检出（`ELY_SHARE`，`~/Documents/Github/ElyOffice`）快进到该提交，以 `packaging/linux/container.sh scripts/build-openssl.sh` 重建，写出 `engines/openssl/glibc`（否则下次 Linux 发布即停于此核对）
 - [x] R29.12 在 7884 或本机静默安装已发布的 0.1.21 setup.exe，读装出的应用版本，补 R28.91 的直接证据
   - 做法：7884 下载已发布的安装包，核摘要与清单；先静默卸载原装（装处三个程序剩 0），再 `/S` 安装取得退出码 0；从包内取出三个程序与装出的比对，读其中的版本字串与卸载项版本；结果写进 `docs/acceptance.md` R28 节的 Windows 清单段（“补证”一行）。第 1 轮打回：首次在原装之上安装且无退出码，已重做
   - 已办：reviewer 第 1 轮 FAIL，第 2 轮 PASS；已发布安装包在未装状态下静默安装退出码 0，装出 0.1.21

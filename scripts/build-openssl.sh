@@ -35,6 +35,8 @@ rm -rf "$out"
 make install_sw
 # Packaging ships the licence from this prefix.
 cp LICENSE.txt "$out/"
+# ci.sh compares it with the container's glibc.
+[ "$(uname)" != Linux ] || getconf GNU_LIBC_VERSION >"$out/glibc"
 if [ "$(uname)" = Darwin ]; then
   built=$(lipo -archs "$out/lib/libcrypto.a")
   [ "$built" = "$arch" ] || {
