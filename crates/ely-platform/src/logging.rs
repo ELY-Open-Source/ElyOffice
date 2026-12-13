@@ -38,14 +38,17 @@ fn wire(meta: &Metadata) -> bool {
     http && meta.level() > Level::Info
 }
 
-/// Picks quote labels: documents' fonts, styles and words too.
+/// Picks quote labels: documents' fonts, styles, words, contacts too.
+const PICKERS: [&str; 5] = [
+    "ely_core::forms::combobox",
+    "ely_core::forms::select",
+    "ely_core::forms::tags",
+    "ely_core::menus::menu",
+    "ely_editor::hints",
+];
+
 fn quoted(meta: &Metadata) -> bool {
-    let pickers = [
-        "ely_core::forms::combobox",
-        "ely_core::forms::select",
-        "ely_core::menus::menu",
-    ];
-    pickers.contains(&meta.target()) && meta.level() >= Level::Info
+    PICKERS.contains(&meta.target()) && meta.level() >= Level::Info
 }
 
 /// html5ever says foster parenting is missing; it is not.
@@ -257,8 +260,11 @@ mod filter_tests {
         let pickers = [
             "ely_core::forms::combobox",
             "ely_core::forms::select",
+            "ely_core::forms::tags",
             "ely_core::menus::menu",
+            "ely_editor::hints",
         ];
+        assert_eq!(pickers, super::PICKERS);
         for picker in pickers {
             for level in [Level::Info, Level::Debug] {
                 let line = logged(picker, level, format_args!("shows \"宋体\""));
