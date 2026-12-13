@@ -3369,6 +3369,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-13T01:17Z（T 为 2026-12-12T21:17Z）：T 以后只有 #225（balupton 23:45Z 新开，R29.23 修好、答复并关）；无新 PR、报告者回复与 review，#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main 0c63e31b 即 pin。main CI：ab6beda5、3dc74679 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-13T05:17Z（T 为 01:17Z）：T 以后无新议题、新 PR、留言与 review；#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 进到 d340e955（只改 `Ely-GPUI-Components/tasks/github.md`），立 R29.24。main CI：905dc270 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3406,6 +3408,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设（取推荐项）：不另拍截图，复用官网现成的短片与海报；文案（节名、引导句、图的替代文字、议题答复）由 writer 写
   - 已办：两份 README 加“See it in action / 实机演示”节，文案取 writer 原文；16 个链接线上皆 200；`scripts/check.sh`、`records.py`、`workflows.py` 过；本机 `python scripts/verify.py` 通过（every check passed）
   - reviewer 第 1 轮 PASS
+- [x] R29.24 组件库 pin 跟上 main：0c63e31b → d340e955（其间 1 个提交只改 `Ely-GPUI-Components/tasks/github.md`，无源码；扫描 2026-12-13T05:17Z 发现）
+  - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+  - 已办：`Cargo.toml`、`Cargo.lock`（31 条组件库 source）与 `AGENTS.md` 换到 d340e955；`CARGO_CHECK_SHARED_DEPS=0 cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开，check.sh 过
+  - 第 1 轮 PASS（reviewer：main d340e955 唯一父提交 0c63e31b，只改 `Ely-GPUI-Components/tasks/github.md`；锁文件只换 31 条 source；全仓无旧 rev 遗留）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
