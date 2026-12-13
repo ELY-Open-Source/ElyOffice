@@ -3397,6 +3397,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：`Cargo.toml`、`Cargo.lock`（31 条组件库 source）与 `AGENTS.md` 换到 0c63e31b；`CARGO_CHECK_SHARED_DEPS=0 cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开，check.sh 过
   - 第 1 轮 PASS（reviewer：main 0c63e31b 唯一父提交 906b3861，只改 `Ely-GPUI-Components/tasks/github.md`；锁文件只换 31 条 source；全仓无旧 rev 遗留）
   - CI：ec149836 的 `pr` 的 checks 败于 records（同 R28.72，两处引组件库文件时漏了仓库名）；补上仓库名后本机 `records.py` 过
+- [x] R29.23 新议题 #225（balupton，23:45Z）：想先看截图或演示视频再装
+  - 依赖：无。文件：`README.md`、`README.zh-CN.md`
+  - 查：官网已有七个应用的演示短片（`site/public/clips/<app>.{mp4,webm,jpg}`，`site/src/tour.ts`）与一支总片（`site/public/film/ely-office.mp4`、`poster.jpg`），线上皆 200；README 只有横幅，无截图、无视频入口
+  - 做：两份 README 在“一眼看懂”表后加一节：总片海报链到总片，七张短片海报各链到其 mp4；图与视频都取官网上的文件，不往仓库加二进制
+  - 假设（取推荐项）：不另拍截图，复用官网现成的短片与海报；文案（节名、引导句、图的替代文字、议题答复）由 writer 写
+  - 已办：两份 README 加“See it in action / 实机演示”节，文案取 writer 原文；16 个链接线上皆 200；`scripts/check.sh`、`records.py`、`workflows.py` 过；本机 `python scripts/verify.py` 通过（every check passed）
+  - reviewer 第 1 轮 PASS
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

@@ -51,6 +51,28 @@ Ely Office is an **offline-first desktop office suite written in Rust and GPUI**
 
 </details>
 
+## See it in action
+
+Click any preview below to watch the video—no installation needed.
+
+<p align="center">
+  <a href="https://office.elygpui.com/film/ely-office.mp4"><img src="https://office.elygpui.com/film/poster.jpg" width="100%" alt="Watch the Ely Office overview video"></a>
+</p>
+
+<table>
+<tr>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/doc.mp4"><img src="https://office.elygpui.com/clips/doc.jpg" width="100%" alt="Watch the ElyDoc demo video"></a><br><b>ElyDoc</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/table.mp4"><img src="https://office.elygpui.com/clips/table.jpg" width="100%" alt="Watch the ElyTable demo video"></a><br><b>ElyTable</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/show.mp4"><img src="https://office.elygpui.com/clips/show.jpg" width="100%" alt="Watch the ElyShow demo video"></a><br><b>ElyShow</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/pdf.mp4"><img src="https://office.elygpui.com/clips/pdf.jpg" width="100%" alt="Watch the ElyPDF demo video"></a><br><b>ElyPDF</b></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/mail.mp4"><img src="https://office.elygpui.com/clips/mail.jpg" width="100%" alt="Watch the ElyMail demo video"></a><br><b>ElyMail</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/tree.mp4"><img src="https://office.elygpui.com/clips/tree.jpg" width="100%" alt="Watch the ElyTree demo video"></a><br><b>ElyTree</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/mark.mp4"><img src="https://office.elygpui.com/clips/mark.jpg" width="100%" alt="Watch the ElyMark demo video"></a><br><b>ElyMark</b></td>
+</tr>
+</table>
+
 ## Local files. Native speed.
 
 - **Works with the network off.** Every app launches offline without sign-in. Document recovery points and local search stay on disk in your data folder.

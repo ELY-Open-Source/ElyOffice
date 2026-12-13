@@ -51,6 +51,28 @@ Ely Office 是一套**离线优先的桌面办公套件，基于 Rust 与 GPUI �
 
 </details>
 
+## 实机演示
+
+点击下方任意预览图即可播放演示视频，无需安装。
+
+<p align="center">
+  <a href="https://office.elygpui.com/film/ely-office.mp4"><img src="https://office.elygpui.com/film/poster.jpg" width="100%" alt="Ely Office 总览视频"></a>
+</p>
+
+<table>
+<tr>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/doc.mp4"><img src="https://office.elygpui.com/clips/doc.jpg" width="100%" alt="ElyDoc 演示视频"></a><br><b>ElyDoc</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/table.mp4"><img src="https://office.elygpui.com/clips/table.jpg" width="100%" alt="ElyTable 演示视频"></a><br><b>ElyTable</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/show.mp4"><img src="https://office.elygpui.com/clips/show.jpg" width="100%" alt="ElyShow 演示视频"></a><br><b>ElyShow</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/pdf.mp4"><img src="https://office.elygpui.com/clips/pdf.jpg" width="100%" alt="ElyPDF 演示视频"></a><br><b>ElyPDF</b></td>
+</tr>
+<tr>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/mail.mp4"><img src="https://office.elygpui.com/clips/mail.jpg" width="100%" alt="ElyMail 演示视频"></a><br><b>ElyMail</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/tree.mp4"><img src="https://office.elygpui.com/clips/tree.jpg" width="100%" alt="ElyTree 演示视频"></a><br><b>ElyTree</b></td>
+<td align="center" width="25%"><a href="https://office.elygpui.com/clips/mark.mp4"><img src="https://office.elygpui.com/clips/mark.jpg" width="100%" alt="ElyMark 演示视频"></a><br><b>ElyMark</b></td>
+</tr>
+</table>
+
 ## 本地优先，原生响应
 
 - **断网照常工作。** 所有应用离线启动不弹登录，崩溃恢复点与本地搜索索引仅保存在本机数据目录。
