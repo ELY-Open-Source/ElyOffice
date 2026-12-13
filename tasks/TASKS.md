@@ -3460,9 +3460,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无
   - 做法：pr.yml 两个装 Linux 库的步骤在 `apt-get update` 前删掉列出 packages.microsoft.com 的源文件（本项目不用该源）；以 `grep -F` 定字面匹配；两处都 `set -o pipefail`，`grep … || test "$?" -eq 1` 只放过无匹配，读源出错仍败（checks 的装库步未设 shell，默认 `bash -e` 不带 pipefail）。`tests/scripts/workflows.py`、check.sh 过
   - 第 1 轮 FAIL：`|| true` 也吞了读错；TASKS 把 pipefail 写反；grep 未用 -F。改如上；第 2 轮 PASS。verify 通过（起跑于第 1 轮前，其后只改 pr.yml 两行与本文件；终稿上 workflows.py 与 check.sh 再过）；见效以下次 main 的 pr 为准
-- [ ] R29.32 组件库 pin 跟上 main：d340e955 → c76a876c 或其后（PR #41–#43、T96a：ely-core 只记 Logged 值，#44 的一半）
+- [x] R29.32 组件库 pin 跟上 main：d340e955 → c76a876c 或其后（PR #41–#43、T96a：ely-core 只记 Logged 值，#44 的一半）
   - 依赖：组件库 main 的 CI 绿（2583f72b、403382c9 红，T97 标 [!]）；只换到 CI 绿的提交
   - 做法：组件库 CI 绿后换 pin，cargo check、clippy、verify；#44 全部落地时并做 R29.30
+  - c76a876c 的组件库 CI 绿（其后 fb775e0a 在跑），换到 c76a876c：Cargo.toml、AGENTS.md 的 pin；Cargo.lock 只换 31 条源（`cargo update -p` 会连带改 arboard 的 windows-sys 与 syn，弃之），`cargo check --workspace --locked` 过。PICKERS 过滤暂留：ely_editor 等 T96 其余部分未落（审查核对 Logged 仍以 module_path 为 target，四个 ely_core 来源仍命中）；第 1 轮 PASS，verify 通过
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
