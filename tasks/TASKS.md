@@ -3373,6 +3373,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-13T09:17Z（T 为 05:17Z）：#226（rplague 09:04Z 新开，ElyDoc/Linux 文档写“宋体”而内核字体列表为“SimSun”时字体框空）立 R29.25；无新 PR、报告者回复与 review，#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main d340e955 即 pin。main CI：008b36ff 的 pr 与 CodeQL 皆绿
 
+补扫 2026-12-13T11:15Z（T 为 09:17Z）：#227（WebbYoung 10:24Z 新开，功能请求：ElyDoc 显示与 MS Office、WPS 一致）立 R29.29；#226 已关（R29.25）。无新 PR 与报告者回复
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3440,6 +3442,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 PASS（reviewer：两处来源与 `PICKERS` 一致，warn、error 照记）
   - 更正：af2cd05a 提交时本机 verify 实为失败（脚本未判退出码即提交，上一行原写“通过”有误）：`ely-lok` 的 `client::tests::held::a_version_file_held_at_start_leaves_the_check_passing` 在 held.rs:48 把内核镜像到临时目录时 Windows 报 Access is denied（os error 5），与本条只改日志过滤无关；照 verify 的设置（`ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER`）单跑 3 次皆过，af2cd05a 上重跑 `python scripts/verify.py` 通过（every check passed）。此前无同例记录；再现即立条查是谁占着内核文件
   - 另记（不在本条修）：组件库许多组件以 info 记所选的值或标签（如 `ely_core::shell::windows` 的窗口标题、`ely_core::forms::mention`、`ely_core::forms::search` 的最近搜索），逐个来源在 ElyOffice 过滤不收敛；长久之计是组件库只记 id 与个数，属组件库仓库的修复，待用户定
+- [ ] R29.29 新议题 #227（WebbYoung，10:24Z，功能请求）：希望 ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致，版面、格式、字体不乱
+  - 依赖：无
+  - 查：未给具体文档、截图或哪处不一致；版式由 LibreOffice 内核排，已知差异与核对过的样本在 `docs/compatibility.md`，缺字体时 ElyDoc 有横幅
+  - 做法（取推荐项）：一次请报告者给出显示不一致的样本文档（或可公开的简化版）、在 Word/WPS 与 ElyDoc 中各一张截图、系统与版本，标等报告者；收到后按具体差异立条修（内核差异照补丁序列）。文案由 writer 写
+  - 11:15Z 照 writer 的 reply.227 回复（请给样本文档、Word 或 WPS 与 ElyDoc 的对比截图、系统与版本、字体是否已装），议题保持打开，转等报告者；每次扫描看回复
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
