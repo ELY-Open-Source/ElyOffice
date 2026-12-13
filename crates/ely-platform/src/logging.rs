@@ -38,9 +38,13 @@ fn wire(meta: &Metadata) -> bool {
     http && meta.level() > Level::Info
 }
 
-/// Picker lines quote values: documents' fonts and styles too.
+/// Picks quote labels: documents' fonts, styles and words too.
 fn quoted(meta: &Metadata) -> bool {
-    let pickers = ["ely_core::forms::combobox", "ely_core::forms::select"];
+    let pickers = [
+        "ely_core::forms::combobox",
+        "ely_core::forms::select",
+        "ely_core::menus::menu",
+    ];
     pickers.contains(&meta.target()) && meta.level() >= Level::Info
 }
 
@@ -250,7 +254,12 @@ mod filter_tests {
 
     #[test]
     fn picker_values_stay_out_and_their_warnings_stay_in() {
-        for picker in ["ely_core::forms::combobox", "ely_core::forms::select"] {
+        let pickers = [
+            "ely_core::forms::combobox",
+            "ely_core::forms::select",
+            "ely_core::menus::menu",
+        ];
+        for picker in pickers {
             for level in [Level::Info, Level::Debug] {
                 let line = logged(picker, level, format_args!("shows \"宋体\""));
                 assert!(line.is_empty(), "{picker} {level}: {line}");
@@ -258,12 +267,10 @@ mod filter_tests {
             let warned = logged(picker, Level::Warn, format_args!("a fault"));
             assert!(warned.contains("a fault"), "{picker}: {warned}");
         }
-        let other = logged(
-            "ely_core::forms::slider",
-            Level::Info,
-            format_args!("moved"),
-        );
-        assert!(other.contains("moved"), "{other}");
+        for other in ["ely_core::forms::slider", "ely_core::menus::bar"] {
+            let line = logged(other, Level::Info, format_args!("moved"));
+            assert!(line.contains("moved"), "{other}: {line}");
+        }
     }
 
     #[test]

@@ -3429,8 +3429,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：`quoted` 兼丢 `ely_core::forms::select` 在 info 及更细的行（选中值、失焦收起），warn 及以上照记；测试改为 `picker_values_stay_out_and_their_warnings_stay_in`（两个来源各核 info、debug 不记，warn 照记，别的组件 info 照记）；变异（只滤 combobox）即败；仓库内无测试与脚本读这两种日志行；clippy -D warnings、fmt、check.sh 过
   - 第 1 轮 PASS（reviewer：两来源 info、debug、trace 皆滤，warn、error 与别的来源照记）；本机 `python scripts/verify.py` 通过
   - 登记（另立 R29.27）：组件库菜单 `Ely-GPUI-Components/crates/ely-core/src/menus/menu.rs` 约 228 行以 info 记 `menu: {label}`；ElyTable 单元格数据验证下拉（`apps/ely-table/src/rules/aids.rs`）的标签是单元格原文，ElyDoc 拼写建议（`apps/ely-doc/src/menu.rs`）的标签取自文档词
-- [ ] R29.27 R29.26 登记：菜单选中项以 info 记标签（`ely_core::menus::menu`），数据验证下拉与拼写建议的标签来自文档，违 R27.65
+- [x] R29.27 R29.26 登记：菜单选中项以 info 记标签（`ely_core::menus::menu`），数据验证下拉与拼写建议的标签来自文档，违 R27.65
   - 依赖：R29.26。文件：`crates/ely-platform/src/logging.rs`
+  - 已办：`quoted` 兼丢 `ely_core::menus::menu` 在 info 及更细的行（选中项的标签；该模块另有的 debug 行只记行号与层级，一并丢）；`menus::bar`、`hosts`、`filter` 是别的来源，照记。测试加菜单来源，并核 `ely_core::menus::bar` 的 info 照记；变异（不滤菜单）即败；仓库内无测试与脚本读 `menu: ` 行；clippy -D warnings、fmt、check.sh 过。代价：日志看不出点了哪个菜单项（同 R27.65 所认的代价）
+  - 第 1 轮 PASS（reviewer：过滤覆盖数据验证与拼写建议，warn、error 与别的模块照记）；本机 `python scripts/verify.py` 通过
+  - 登记（另立 R29.28）：`Ely-GPUI-Components/crates/ely-editor/src/hints.rs` 约 162 行以 info 记公式补全所选标签（Calc 会把文档的命名区域名放进去，经 `crates/ely-lok/src/events/cell.rs` 与 ElyTable 的 `view/formula.rs`）；`Ely-GPUI-Components/crates/ely-core/src/forms/tags.rs` 约 212 行以 info 记收件人建议的完整邮箱（ElyMail 写信的收件人框）
+- [ ] R29.28 R29.27 登记：公式补全（`ely_editor::hints`）与收件人建议（`ely_core::forms::tags`）以 info 记文档的命名区域名与联系人邮箱，违 R27.65
+  - 依赖：R29.27。文件：`crates/ely-platform/src/logging.rs`
+  - 另记（不在本条修）：组件库许多组件以 info 记所选的值或标签（如 `ely_core::shell::windows` 的窗口标题、`ely_core::forms::mention`、`ely_core::forms::search` 的最近搜索），逐个来源在 ElyOffice 过滤不收敛；长久之计是组件库只记 id 与个数，属组件库仓库的修复，待用户定
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
