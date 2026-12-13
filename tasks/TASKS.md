@@ -3424,8 +3424,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：单测 `only_a_real_name_the_list_lacks_is_lacking`、`the_shown_name_sends_nothing_and_a_listed_font_goes`（真画 `font_box`，回车选补入名不发，`down` 重开、再 `down` 移到 SimSun，回车发 `format.font SimSun`）、`combobox_labels_stay_out_and_its_warnings_stay_in`；两处变异（去掉不发的判断、去掉日志过滤）各自即败；clippy -D warnings（ely-office、ely-doc、ely-platform）、fmt、check.sh、panics.py 过
   - 第 2 轮 PASS（reviewer：补入名经点击与回车共用的 `on_change` 拦住，刷新后真列出的恢复派发；`Private` 过滤组件库 combobox 的 info 行，warn、error 照记；三项登记已改）
   - 本机 `python scripts/verify.py` 通过（every check passed）；#226 答复（writer）已贴并关闭
-- [ ] R29.26 R29.25 第 2 轮登记：组件库 `Select` 以 info 记选中值（`Ely-GPUI-Components/crates/ely-core/src/forms/select.rs` 约 404 行），ElyDoc 的样式框（`apps/ely-doc/src/props/styles.rs`）的值是文档给的样式名，违 R27.65；同 R29.25 在 `ely_platform::logging` 过滤
+- [x] R29.26 R29.25 第 2 轮登记：组件库 `Select` 以 info 记选中值（`Ely-GPUI-Components/crates/ely-core/src/forms/select.rs` 约 404 行），ElyDoc 的样式框（`apps/ely-doc/src/props/styles.rs`）的值是文档给的样式名，违 R27.65；同 R29.25 在 `ely_platform::logging` 过滤
   - 依赖：R29.25。文件：`crates/ely-platform/src/logging.rs`
+  - 已办：`quoted` 兼丢 `ely_core::forms::select` 在 info 及更细的行（选中值、失焦收起），warn 及以上照记；测试改为 `picker_values_stay_out_and_their_warnings_stay_in`（两个来源各核 info、debug 不记，warn 照记，别的组件 info 照记）；变异（只滤 combobox）即败；仓库内无测试与脚本读这两种日志行；clippy -D warnings、fmt、check.sh 过
+  - 第 1 轮 PASS（reviewer：两来源 info、debug、trace 皆滤，warn、error 与别的来源照记）；本机 `python scripts/verify.py` 通过
+  - 登记（另立 R29.27）：组件库菜单 `Ely-GPUI-Components/crates/ely-core/src/menus/menu.rs` 约 228 行以 info 记 `menu: {label}`；ElyTable 单元格数据验证下拉（`apps/ely-table/src/rules/aids.rs`）的标签是单元格原文，ElyDoc 拼写建议（`apps/ely-doc/src/menu.rs`）的标签取自文档词
+- [ ] R29.27 R29.26 登记：菜单选中项以 info 记标签（`ely_core::menus::menu`），数据验证下拉与拼写建议的标签来自文档，违 R27.65
+  - 依赖：R29.26。文件：`crates/ely-platform/src/logging.rs`
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

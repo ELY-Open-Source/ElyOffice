@@ -38,9 +38,10 @@ fn wire(meta: &Metadata) -> bool {
     http && meta.level() > Level::Info
 }
 
-/// Combobox lines quote labels, documents' font names among them.
+/// Picker lines quote values: documents' fonts and styles too.
 fn quoted(meta: &Metadata) -> bool {
-    meta.target() == "ely_core::forms::combobox" && meta.level() >= Level::Info
+    let pickers = ["ely_core::forms::combobox", "ely_core::forms::select"];
+    pickers.contains(&meta.target()) && meta.level() >= Level::Info
 }
 
 /// html5ever says foster parenting is missing; it is not.
@@ -248,14 +249,21 @@ mod filter_tests {
     }
 
     #[test]
-    fn combobox_labels_stay_out_and_its_warnings_stay_in() {
-        let combo = "ely_core::forms::combobox";
-        for level in [Level::Info, Level::Debug] {
-            let line = logged(combo, level, format_args!("shows \"宋体\""));
-            assert!(line.is_empty(), "{level}: {line}");
+    fn picker_values_stay_out_and_their_warnings_stay_in() {
+        for picker in ["ely_core::forms::combobox", "ely_core::forms::select"] {
+            for level in [Level::Info, Level::Debug] {
+                let line = logged(picker, level, format_args!("shows \"宋体\""));
+                assert!(line.is_empty(), "{picker} {level}: {line}");
+            }
+            let warned = logged(picker, Level::Warn, format_args!("a fault"));
+            assert!(warned.contains("a fault"), "{picker}: {warned}");
         }
-        let warned = logged(combo, Level::Warn, format_args!("a fault"));
-        assert!(warned.contains("a fault"), "{warned}");
+        let other = logged(
+            "ely_core::forms::slider",
+            Level::Info,
+            format_args!("moved"),
+        );
+        assert!(other.contains("moved"), "{other}");
     }
 
     #[test]
