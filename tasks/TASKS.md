@@ -3367,6 +3367,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-12T21:17Z（T 为 17:21Z）：T 以后无新议题、新 PR、留言与 review；#224 报告者未回。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main 0c63e31b 即 pin。main CI：a1e2276f 皆绿；f2528b4b 的 verify (macos-15) 败于托管机失联（The hosted runner lost communication with the server），重跑即绿
 
+扫描 2026-12-13T01:17Z（T 为 2026-12-12T21:17Z）：T 以后只有 #225（balupton 23:45Z 新开，R29.23 修好、答复并关）；无新 PR、报告者回复与 review，#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main 0c63e31b 即 pin。main CI：ab6beda5、3dc74679 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
