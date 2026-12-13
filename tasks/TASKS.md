@@ -3379,6 +3379,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-13T17:17Z（T 为 13:17Z）：T 以后无新议题、新 PR、留言与 review；#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44（R29.30）开着、无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main d340e955 即 pin。main CI：bd6b9091 的 pr 在 verify (ubuntu-24.04) 败于托管镜像的 apt 源（packages.microsoft.com noble InRelease 403，exit 100，未到构建），重跑失败任务后绿（run 49134026267）；CodeQL 绿
 
+扫描 2026-12-13T21:17Z（T 为 17:17Z）：T 以后无新议题、新 PR、留言与 review；#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 未回复，但其 T96 在修（T96a ely-core 已入 main）。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 c76a876c（PR #41–#43 与 T96a、T96a 的 CI 修复 T97），其 CI 在 2583f72b、403382c9 红、c76a876c 在跑，立 R29.32。main CI：8094d5ad 的 pr 在 checks 又败于托管镜像的 packages.microsoft.com 403（第二次），立 R29.31 优先修；CodeQL 绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3454,6 +3456,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R29.30 组件库日志里的选中值（R29.25–R29.28 的后续）：组件库许多控件在 info 记用户选中、输入或打开的标签、标题、查询与路径，可来自文档与联系人，违反 R27.65；ElyOffice 现只滤五个来源
   - 依赖：组件库 #44
   - 做法（用户 2026-12-13 定：改组件库）：在组件库开 #44（2026-12-13，列出例子与约 187 处），由组件库的 lead 在其 12 小时扫描里修；它落地后，本项目换 pin、删 `ely_platform::logging` 的 PICKERS 过滤与其测试，跑 verify。每次扫描查 #44
+- [x] R29.31 CI：main 的 pr 在托管 Ubuntu 上两次败于 `apt-get update`：镜像自带的 packages.microsoft.com 源回 403 并报“no longer signed”（bd6b9091 的 verify (ubuntu-24.04)，8094d5ad 的 checks），未到构建
+  - 依赖：无
+  - 做法：pr.yml 两个装 Linux 库的步骤在 `apt-get update` 前删掉列出 packages.microsoft.com 的源文件（本项目不用该源）；以 `grep -F` 定字面匹配；两处都 `set -o pipefail`，`grep … || test "$?" -eq 1` 只放过无匹配，读源出错仍败（checks 的装库步未设 shell，默认 `bash -e` 不带 pipefail）。`tests/scripts/workflows.py`、check.sh 过
+  - 第 1 轮 FAIL：`|| true` 也吞了读错；TASKS 把 pipefail 写反；grep 未用 -F。改如上；第 2 轮 PASS。verify 通过（起跑于第 1 轮前，其后只改 pr.yml 两行与本文件；终稿上 workflows.py 与 check.sh 再过）；见效以下次 main 的 pr 为准
+- [ ] R29.32 组件库 pin 跟上 main：d340e955 → c76a876c 或其后（PR #41–#43、T96a：ely-core 只记 Logged 值，#44 的一半）
+  - 依赖：组件库 main 的 CI 绿（2583f72b、403382c9 红，T97 标 [!]）；只换到 CI 绿的提交
+  - 做法：组件库 CI 绿后换 pin，cargo check、clippy、verify；#44 全部落地时并做 R29.30
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
