@@ -3437,7 +3437,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.28 R29.27 登记：公式补全（`ely_editor::hints`）与收件人建议（`ely_core::forms::tags`）以 info 记文档的命名区域名与联系人邮箱，违 R27.65
   - 依赖：R29.27。文件：`crates/ely-platform/src/logging.rs`
   - 已办：过滤的来源列成常量 `PICKERS`，加 `ely_core::forms::tags`（该模块另记的只是个数与“退格删了末项”，一并丢）与 `ely_editor::hints`（只此一行）；测试逐个来源核 info、debug 不记、warn 照记，并核列表与常量一致；变异（只滤前三个来源）即败；仓库内无测试与脚本读这两种行；clippy -D warnings、fmt、check.sh 过
-  - 第 1 轮 PASS（reviewer：两处来源与 `PICKERS` 一致，warn、error 照记）；本机 `python scripts/verify.py` 通过
+  - 第 1 轮 PASS（reviewer：两处来源与 `PICKERS` 一致，warn、error 照记）
+  - 更正：af2cd05a 提交时本机 verify 实为失败（脚本未判退出码即提交，上一行原写“通过”有误）：`ely-lok` 的 `client::tests::held::a_version_file_held_at_start_leaves_the_check_passing` 在 held.rs:48 把内核镜像到临时目录时 Windows 报 Access is denied（os error 5），与本条只改日志过滤无关；照 verify 的设置（`ELY_REQUIRE_ENGINES=1`、`ELY_LOK_WORKER`）单跑 3 次皆过，af2cd05a 上重跑 `python scripts/verify.py` 通过（every check passed）。此前无同例记录；再现即立条查是谁占着内核文件
   - 另记（不在本条修）：组件库许多组件以 info 记所选的值或标签（如 `ely_core::shell::windows` 的窗口标题、`ely_core::forms::mention`、`ely_core::forms::search` 的最近搜索），逐个来源在 ElyOffice 过滤不收敛；长久之计是组件库只记 id 与个数，属组件库仓库的修复，待用户定
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
