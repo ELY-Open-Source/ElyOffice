@@ -3377,6 +3377,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-13T13:17Z（T 为 11:15Z）：T 以后无新议题、新 PR、留言与 review（#227 末条是本方 11:15Z 的提问）；#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main d340e955 即 pin。main CI：1b6f1853、8ba2150b、af2cd05a 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-13T17:17Z（T 为 13:17Z）：T 以后无新议题、新 PR、留言与 review；#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44（R29.30）开着、无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main d340e955 即 pin。main CI：bd6b9091 的 pr 在 verify (ubuntu-24.04) 败于托管镜像的 apt 源（packages.microsoft.com noble InRelease 403，exit 100，未到构建），重跑失败任务后绿（run 49134026267）；CodeQL 绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
