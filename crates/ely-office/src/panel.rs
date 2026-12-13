@@ -213,8 +213,11 @@ pub fn font_box<P: Panel>(
         TextInput::new,
     );
     let owner = this.downgrade();
-    let choices = fonts
+    let name = panel.state(".uno:CharFontName", cx);
+    let lacking = lacking_font(fonts, name.as_deref());
+    let choices = lacking
         .iter()
+        .chain(fonts)
         .map(|font| Choice::new(font.clone(), font.clone()));
     let mut font = Combobox::new(id, &input, choices)
         .size(ControlSize::Sm)
@@ -222,8 +225,12 @@ pub fn font_box<P: Panel>(
         .on_open(move |cx| {
             owner.update(cx, |panel, cx| panel.refresh_fonts(cx)).ok();
         })
-        .on_change(move |value, _, cx| send(&this, "format.font", &[value.as_ref()], cx));
-    let name = panel.state(".uno:CharFontName", cx);
+        .on_change(move |value, _, cx| {
+            // Shown only: the kernel sets listed fonts alone.
+            if lacking.as_ref() != Some(value) {
+                send(&this, "format.font", &[value.as_ref()], cx)
+            }
+        });
     let hint = match name.as_deref() == Some(ely_lok::MIXED) {
         true => text(cx, "office.props.mixed"),
         false => SharedString::default(),
@@ -238,6 +245,13 @@ pub fn font_box<P: Panel>(
         font = font.selected(name);
     }
     font.into_any_element()
+}
+
+/// A document's font name the list lacks, shown first (#226).
+pub fn lacking_font(fonts: &[SharedString], state: Option<&str>) -> Option<SharedString> {
+    state
+        .filter(|name| known(name) && !fonts.iter().any(|font| font == name))
+        .map(SharedString::from)
 }
 
 /// Controls side by side, wrapping when narrow.
@@ -299,5 +313,66 @@ mod tests {
             .map(gpui::SharedString::from)
             .to_vec();
         assert_eq!(super::ordered(sizes), ["9", "10.5", "12", "disabled"]);
+    }
+
+    /// Draws the real font box; keeps the commands it ran.
+    struct Fonts(Vec<Vec<String>>);
+
+    impl super::Panel for Fonts {
+        fn state(&self, uno: &str, _: &gpui::App) -> Option<gpui::SharedString> {
+            (uno == ".uno:CharFontName").then(|| "宋体".into())
+        }
+
+        fn run(&mut self, id: &str, values: &[&str], _: &mut gpui::Context<Self>) {
+            let ran = values.iter().map(|value| value.to_string());
+            self.0
+                .push([id.to_string()].into_iter().chain(ran).collect());
+        }
+
+        fn refresh_fonts(&mut self, _: &mut gpui::Context<Self>) {}
+    }
+
+    impl gpui::Render for Fonts {
+        fn render(
+            &mut self,
+            window: &mut gpui::Window,
+            cx: &mut gpui::Context<Self>,
+        ) -> impl gpui::IntoElement {
+            let fonts = ["SimSun", "Noto Sans"].map(gpui::SharedString::from);
+            super::font_box(self, ("font", "Font".into()), &fonts, window, cx)
+        }
+    }
+
+    #[test]
+    fn the_shown_name_sends_nothing_and_a_listed_font_goes() {
+        let mut cx = gpui::TestAppContext::single();
+        cx.update(ely_gpui_component::init_for_tests);
+        let window = cx.add_window(|_, _| Fonts(Vec::new()));
+        let mut cx = gpui::VisualTestContext::from_window(window.into(), &cx);
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        let ran = |cx: &mut gpui::VisualTestContext| {
+            window
+                .update(cx, |fonts, _, _| fonts.0.clone())
+                .expect("the window lives")
+        };
+        assert_eq!(
+            ran(&mut cx),
+            Vec::<Vec<String>>::new(),
+            "宋体 is shown only"
+        );
+        cx.simulate_keystrokes("down down enter");
+        assert_eq!(ran(&mut cx), [["format.font", "SimSun"]]);
+    }
+
+    #[test]
+    fn only_a_real_name_the_list_lacks_is_lacking() {
+        let fonts = ["SimSun", "Noto Sans"].map(gpui::SharedString::from);
+        let lacking = |state| super::lacking_font(&fonts, state);
+        assert_eq!(lacking(Some("宋体")).as_deref(), Some("宋体"));
+        for state in [None, Some(""), Some("SimSun"), Some(ely_lok::MIXED)] {
+            assert_eq!(lacking(state), None, "{state:?}");
+        }
     }
 }

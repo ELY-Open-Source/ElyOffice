@@ -38,6 +38,11 @@ fn wire(meta: &Metadata) -> bool {
     http && meta.level() > Level::Info
 }
 
+/// Combobox lines quote labels, documents' font names among them.
+fn quoted(meta: &Metadata) -> bool {
+    meta.target() == "ely_core::forms::combobox" && meta.level() >= Level::Info
+}
+
 /// html5ever says foster parenting is missing; it is not.
 fn stale(record: &Record) -> bool {
     record.target() == "html5ever::tree_builder"
@@ -46,7 +51,7 @@ fn stale(record: &Record) -> bool {
 
 impl Log for Private {
     fn enabled(&self, meta: &Metadata) -> bool {
-        !wire(meta) && self.0.enabled(meta)
+        !wire(meta) && !quoted(meta) && self.0.enabled(meta)
     }
 
     fn log(&self, record: &Record) {
@@ -240,6 +245,17 @@ mod filter_tests {
         assert!(other.contains("something else"), "{other}");
         let wire = logged("ureq::unit", Level::Debug, format_args!("bytes"));
         assert!(wire.is_empty(), "{wire}");
+    }
+
+    #[test]
+    fn combobox_labels_stay_out_and_its_warnings_stay_in() {
+        let combo = "ely_core::forms::combobox";
+        for level in [Level::Info, Level::Debug] {
+            let line = logged(combo, level, format_args!("shows \"宋体\""));
+            assert!(line.is_empty(), "{level}: {line}");
+        }
+        let warned = logged(combo, Level::Warn, format_args!("a fault"));
+        assert!(warned.contains("a fault"), "{warned}");
     }
 
     #[test]

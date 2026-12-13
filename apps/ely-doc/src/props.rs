@@ -129,7 +129,7 @@ impl Props {
         self.read_styles(cx);
     }
 
-    /// Logs when the font box stops showing a listed name.
+    /// Logs when the font box stops showing a name.
     fn note_unlisted(&mut self, cx: &App) {
         if self.fonts.is_empty() || self.shown.is_none() {
             return;
@@ -138,15 +138,12 @@ impl Props {
             None => Some("no font state".to_string()),
             Some(name) if name.is_empty() => Some("an empty font state".to_string()),
             Some(name) if name.as_ref() == ely_lok::MIXED => Some("a mixed font state".to_string()),
-            Some(name) if !self.fonts.contains(&name) => {
-                Some(format!("the font state {name:?}, not in the font list"))
-            }
             Some(_) => None,
         };
         if shown != self.unlisted {
             if shown.is_some() {
                 // The name is the document's: not logged.
-                log::warn!("doc: the font box shows a state outside its list");
+                log::warn!("doc: the font box shows no name");
             }
             self.unlisted = shown;
         }

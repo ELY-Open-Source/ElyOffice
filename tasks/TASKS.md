@@ -3371,6 +3371,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-13T05:17Z（T 为 01:17Z）：T 以后无新议题、新 PR、留言与 review；#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 进到 d340e955（只改 `Ely-GPUI-Components/tasks/github.md`），立 R29.24。main CI：905dc270 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-13T09:17Z（T 为 05:17Z）：#226（rplague 09:04Z 新开，ElyDoc/Linux 文档写“宋体”而内核字体列表为“SimSun”时字体框空）立 R29.25；无新 PR、报告者回复与 review，#224、#210、#182、#218、#128、#187、#195 仍等报告者。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main d340e955 即 pin。main CI：008b36ff 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3412,6 +3414,18 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 已办：`Cargo.toml`、`Cargo.lock`（31 条组件库 source）与 `AGENTS.md` 换到 d340e955；`CARGO_CHECK_SHARED_DEPS=0 cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开，check.sh 过
   - 第 1 轮 PASS（reviewer：main d340e955 唯一父提交 0c63e31b，只改 `Ely-GPUI-Components/tasks/github.md`；锁文件只换 31 条 source；全仓无旧 rev 遗留）
+- [x] R29.25 新议题 #226（rplague，09:04Z）：ElyDoc/Linux 文档字体写“宋体”、内核字体列表只有“SimSun”（fontconfig 同一文件）时，工具栏与面板的字体框为空，日志 `state outside its list`
+  - 依赖：无。文件：`crates/ely-office/src/panel.rs`、`apps/ely-doc/src/props.rs`、`crates/ely-platform/src/logging.rs`
+  - 查：组件库 `Combobox` 的 `selected` 不在 choices 里即显示空串（`Ely-GPUI-Components/crates/ely-core/src/forms/combobox.rs`）；`font_box` 只把内核字体列表作 choices，文档里的名字与列表里的名字不同（同一字体的另一语言名）即空。R27.8 未复现的 #152b 症状相同，可能同因（当时无内核状态与列表的对照，不能断定）
+  - 做（第 1 轮后的写法）：`font_box` 的 choices 为 `lacking_font` 给出的名字接内核列表：内核的字体状态是真名（非空、非混合）而列表没有时排在列表首位，框显示文档原名，不改文档；ElyDoc、ElyTable、ElyShow 共用。`note_unlisted` 不再把“列表没有的名字”记为警告，只记无名、空、混合
+  - 假设（取推荐项）：显示文档原名（同 LibreOffice、Word 对未装或别名字体的做法），不经 fontconfig 把“宋体”换成“SimSun”
+  - 第 1 轮 FAIL：① 补入的名字是可选行，选它（打开后直接回车即选中）发 `format.font 宋体`，worker 只认内核列表（`ely-lok/src/worker/input.rs` 的 `font_listed`），必报错；② 组件库 combobox 以 info 记 `shows {label}`、`kept`、所选值，补入后文档给的字体名进日志，违 R27.65（`docs/decisions.md` 不记文档给的字体名）；③ 断为 #152b 根因无证据，改记“可能同因”
+  - 改：① `lacking_font` 给出补入名，`font_box` 的 `on_change` 遇它不发，列表真有的照发；② `ely_platform::logging` 的 `Private` 丢 `ely_core::forms::combobox` 在 info 及更细的行（不看 `ELY_LOG`），warn 及以上照记；各应用的 `Combobox`（字体框、字号框等）都不再把标签写进日志；ElyDoc 的样式框是 `Select`，组件库 `select.rs` 另记选中值，不在此过滤内，另立 R29.26
+  - 已办：单测 `only_a_real_name_the_list_lacks_is_lacking`、`the_shown_name_sends_nothing_and_a_listed_font_goes`（真画 `font_box`，回车选补入名不发，`down` 重开、再 `down` 移到 SimSun，回车发 `format.font SimSun`）、`combobox_labels_stay_out_and_its_warnings_stay_in`；两处变异（去掉不发的判断、去掉日志过滤）各自即败；clippy -D warnings（ely-office、ely-doc、ely-platform）、fmt、check.sh、panics.py 过
+  - 第 2 轮 PASS（reviewer：补入名经点击与回车共用的 `on_change` 拦住，刷新后真列出的恢复派发；`Private` 过滤组件库 combobox 的 info 行，warn、error 照记；三项登记已改）
+  - 本机 `python scripts/verify.py` 通过（every check passed）；#226 答复（writer）已贴并关闭
+- [ ] R29.26 R29.25 第 2 轮登记：组件库 `Select` 以 info 记选中值（`Ely-GPUI-Components/crates/ely-core/src/forms/select.rs` 约 404 行），ElyDoc 的样式框（`apps/ely-doc/src/props/styles.rs`）的值是文档给的样式名，违 R27.65；同 R29.25 在 `ely_platform::logging` 过滤
+  - 依赖：R29.25。文件：`crates/ely-platform/src/logging.rs`
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
