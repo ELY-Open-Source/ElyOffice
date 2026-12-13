@@ -3449,6 +3449,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 查：未给具体文档、截图或哪处不一致；版式由 LibreOffice 内核排，已知差异与核对过的样本在 `docs/compatibility.md`，缺字体时 ElyDoc 有横幅
   - 做法（取推荐项）：一次请报告者给出显示不一致的样本文档（或可公开的简化版）、在 Word/WPS 与 ElyDoc 中各一张截图、系统与版本，标等报告者；收到后按具体差异立条修（内核差异照补丁序列）。文案由 writer 写
   - 11:15Z 照 writer 的 reply.227 回复（请给样本文档、Word 或 WPS 与 ElyDoc 的对比截图、系统与版本、字体是否已装），议题保持打开，转等报告者；每次扫描看回复
+- [ ] R29.30 组件库日志里的选中值（R29.25–R29.28 的后续）：组件库许多控件在 info 记用户选中、输入或打开的标签、标题、查询与路径，可来自文档与联系人，违反 R27.65；ElyOffice 现只滤五个来源
+  - 依赖：组件库 #44
+  - 做法（用户 2026-12-13 定：改组件库）：在组件库开 #44（2026-12-13，列出例子与约 187 处），由组件库的 lead 在其 12 小时扫描里修；它落地后，本项目换 pin、删 `ely_platform::logging` 的 PICKERS 过滤与其测试，跑 verify。每次扫描查 #44
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
