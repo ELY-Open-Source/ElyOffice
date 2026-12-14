@@ -1,0 +1,19 @@
+From: Ely Office
+Subject: LOK Calc: report the cell's vertical alignment
+
+AlignTop, AlignVCenter and AlignBottom had no state for LOK, so a client
+could not show which vertical alignment a cell has, while AlignLeft and
+its kin could. They now report a boolean the same way (Ely R29.40, #233).
+
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1257,6 +1257,9 @@
+         { u"AlignLeft", { PayloadType::IsActivePayload, true } },
+         { u"AlignHorizontalCenter", { PayloadType::IsActivePayload, true } },
+         { u"AlignRight", { PayloadType::IsActivePayload, true } },
++        { u"AlignTop", { PayloadType::IsActivePayload, true } },
++        { u"AlignVCenter", { PayloadType::IsActivePayload, true } },
++        { u"AlignBottom", { PayloadType::IsActivePayload, true } },
+         { u"DocumentRepair", { PayloadType::IsActivePayload, true } },
+         { u"ObjectAlignLeft", { PayloadType::IsActivePayload, true } },
+         { u"ObjectAlignRight", { PayloadType::IsActivePayload, true } },

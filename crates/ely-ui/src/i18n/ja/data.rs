@@ -21,6 +21,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.format.across", "横方向"),
     ("table.format.down", "縦方向"),
     ("table.format.text", "テキスト"),
+    ("table.format.merging", "結合"),
     ("table.format.left", "左"),
     ("table.format.center", "中央"),
     ("table.format.right", "右"),

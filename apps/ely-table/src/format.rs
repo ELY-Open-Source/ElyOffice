@@ -455,6 +455,16 @@ impl Panel {
                 cx,
             ),
         ]);
+        let split = div()
+            .debug_selector(move || format!("{p} cells.split"))
+            .child(ely_office::panel::button(
+                self,
+                "cells.split",
+                "table.cells.split",
+                "table.format.why",
+                cx,
+            ))
+            .into_any_element();
         PropertyGroup::new(label("table.format.alignment"))
             .row(label("table.format.across"), across)
             .row(label("table.format.down"), down)
@@ -462,6 +472,29 @@ impl Panel {
                 label("table.format.text"),
                 self.toggle(p, "cells.wrap", None, "table.format.wrap", cx),
             )
+            .row(
+                label("table.format.merging"),
+                row([self.merge_button(p, cx), split]),
+            )
+    }
+
+    /// Merges as the menu does: asks first over data.
+    fn merge_button(&self, prefix: &'static str, cx: &Context<Self>) -> AnyElement {
+        let state = <Self as ely_office::panel::Panel>::state(self, ".uno:MergeCells", cx);
+        let why =
+            (state.as_deref() == Some("disabled")).then(|| Book::text(cx, "table.format.why", &[]));
+        let book = self.book.clone();
+        let button = Button::new("cells.merge", Book::text(cx, "table.cells.merge", &[]))
+            .size(ControlSize::Sm)
+            .on_click(move |_, _, cx| {
+                book.update(cx, |book, cx| book.merge(book.core.active(), cx))
+                    .ok();
+            });
+        let off = if why.is_some() { " off" } else { "" };
+        div()
+            .debug_selector(move || format!("{prefix} cells.merge{off}"))
+            .child(ely_office::panel::guarded(button, "cells.merge", why))
+            .into_any_element()
     }
 
     fn cell_group(&self, window: &mut Window, cx: &mut Context<Self>) -> PropertyGroup {

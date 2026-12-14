@@ -3517,16 +3517,29 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R29.39 组件库 pin 跟上 main：98fbb441 → aabb7ac1（PR #45、#46：终端、差异、编辑器各自选字体排版；终端告知程序是否设了标题）
   - 依赖：组件库 aabb7ac1 的 CI 绿（现红于 `compat/kit`，T100，组件库维护者处理）
   - 做法：同 R29.35：Cargo.toml、AGENTS.md 的 pin 与 Cargo.lock 的源，`cargo check --workspace --locked`；ElyMark 的 `editor::CodeEditor` 与 ElyTree 的 `git::DiffViewer` 照旧可用
-- [ ] R29.40 新议题 #233 之一（维护者代 B 站用户 lili_p，19:58Z，Windows）：MS、WPS 做的表里原有的上下居中，在 ElyTable 里改对齐只认左右，上下怎么设都不对，只有在 ElyTable 里新设的上下居中才对
+- [x] R29.40 新议题 #233 之一（维护者代 B 站用户 lili_p，19:58Z，Windows）：MS、WPS 做的表里原有的上下居中，在 ElyTable 里改对齐只认左右，上下怎么设都不对，只有在 ElyTable 里新设的上下居中才对
   - 依赖：无
   - 查：对齐按钮如何读当前格的上下对齐、发哪条 UNO 命令；以 Excel 与 WPS 写的上下居中样本重现
   - 另：#233 说 MS、WPS 的表“有点错乱”，无样本无截图，在 #233 问一次（writer 撰），等报告者
-- [ ] R29.41 新议题 #233 之二：合并单元格等常用项只在菜单栏二级菜单里，右键菜单与右侧面板都没有
+  - 查：上下三钮发 `.uno:AlignTop`、`.uno:AlignVCenter`、`.uno:AlignBottom`，Calc 给三者开关状态（`GetTextAttrState`），但 LOK 的状态表只列左右三个，故上下三钮从不亮（已确认）。所疑“再按即复位成默认”未重现：以 make-centered.py 生成、照 Excel 写法的最小样本 `tests/fixtures/table/centered.xlsx`（A1 左右上下皆居中），旧命令下按中（存为 xlsx 仍 `vertical="center"`）、按上、按下皆照设；带 0241 后按已亮的“中”亦仍居中。#233 说的“改不动”可能另有原因（WPS 文件、样式继承等），无真实样本不能核，等报告者的样本
+  - 做法：补丁 0241 把三者以 IsActivePayload 加进 `unoctitm.cxx` 的状态表（与 AlignLeft 等同）；命令不改，仍是与 Excel 相同的开关；`compatibility.md` 改为 233 个
+  - 证据：本机内核 95a3a996（`apply-lo-patches.sh --check` 233 个）；新单测 `an_excel_centered_cell_shows_middle_and_each_press_lights_its_own` 过（开合成样本即亮“中”，按上、按下各亮各的，左右居中不变）；只证状态上报，不证 #233 的编辑现象
+  - 第 1 轮 FAIL：证据把合成样本写成 Excel 的、实测范围写过头（已改上两行）；登记：Writer 也有 AlignTop、AlignBottom（图框），其状态会是 false，ElyDoc 不读这两个键
+- [x] R29.41 新议题 #233 之二：合并单元格等常用项只在菜单栏二级菜单里，右键菜单与右侧面板都没有
   - 依赖：无
   - 推荐做法：右键菜单与右侧面板的对齐区加“合并单元格”“取消合并”（选区只一格时禁用），沿用菜单栏的命令；文案由 writer 写
-- [ ] R29.42 新议题 #233 之三：PDF 图纸的细线与浅灰在 ElyPDF 里比 MS Edge、WPS 淡，后两者在小缩放下会加深
+  - 查：单元格右键菜单自 R5.5 已有“合并单元格”“拆分单元格”（随内核可否），缺的是右侧面板
+  - 做法：面板“对齐”组加一行（`table.format.merging`，writer 撰八种语言）：“合并单元格”走与菜单相同的 `Book::merge`（有数据先问），“拆分单元格”走 `cells.split`；两钮随内核的 `.uno:MergeCells`、`.uno:SplitCell` 可否变灰并说明原因
+  - 证据：新单测 `the_panel_merges_and_splits_a_range` 过（一格时合并不可用；选 E1:F1 点合并后拆分可用，点拆分后又不可用）
+  - 第 1 轮 FAIL：测试只读内核的可否，未证按钮本身变灰、未证有值时先问。修：按钮不可用时调试名带 `off`；测试另核一格时为 `off`、A1、B1 有值时点面板的合并即弹出询问且未合并
+  - 第 2 轮 FAIL：`off` 只看原因有无，绕过禁用的变体仍过。修：测试接上窗口的 toast，一格时点灰的“合并单元格”后无 toast（若点到合并即警告“选多个格”）；把按钮改成不经 `guarded` 的变体，该测试即败（“a grey Merge does nothing”）。R29.40、R29.42 第 2 轮 PASS
+  - 第 3 轮 PASS；本机 verify 通过（内核 95a3a996）。补丁 0241 待在 Omarchy、Mac 两套与发布机 7884 的共享引擎上重建
+- [x] R29.42 新议题 #233 之三：PDF 图纸的细线与浅灰在 ElyPDF 里比 MS Edge、WPS 淡，后两者在小缩放下会加深
   - 依赖：无
   - 推荐做法：MuPDF 渲染设最小线宽（不足一像素的描边按一像素画），与 Edge、WPS 的做法相同；颜色不改。以细线图纸样本对比修前修后
+  - 做法：`ely_mupdf.c` 的 `screen_device` 在建屏幕用的绘制设备时把 MuPDF 的最小线宽设为 1 像素、建好即复原；只用于 `ely_render` 与 `ely_render_list`（含文字编辑预览），PNG 导出、OCR、涂黑检查与 ElyMark 的 PDF 不变；以填充画的细线与文字不受影响
+  - 证据：新单测 `a_hairline_stays_dark_when_zoomed_out` 过（0.1 pt 黑线在 0.25 倍最深 ≤ 128）；去掉修复即败（画成 221）
+  - 第 1 轮 FAIL：图块回放以图块边界裁掉原线宽在块外的线，加宽后本该落进相邻图块的像素丢失（reviewer 以 scroll-vector.pdf 实测）。修：`ely_render_list` 回放的可见范围比图块各边多 2 像素，像素区不变；新单测 `a_widened_hairline_by_a_tile_edge_draws_in_both_tiles` 过，去掉修复即败
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

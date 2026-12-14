@@ -491,6 +491,21 @@ void ely_drop_list(fz_context *ctx, fz_display_list *list)
 	fz_drop_display_list(ctx, list);
 }
 
+/* Screen strokes are at least one pixel, as other viewers. */
+static fz_device *screen_device(fz_context *ctx, fz_pixmap *pix)
+{
+	float was = fz_graphics_min_line_width(ctx);
+	fz_device *dev = NULL;
+	fz_set_graphics_min_line_width(ctx, 1.0f);
+	fz_try(ctx)
+		dev = fz_new_draw_device(ctx, fz_identity, pix);
+	fz_always(ctx)
+		fz_set_graphics_min_line_width(ctx, was);
+	fz_catch(ctx)
+		fz_rethrow(ctx);
+	return dev;
+}
+
 /* Paints device pixels x, y, w, h from a list. */
 int ely_render_list(fz_context *ctx, fz_display_list *list, const float bounds[4], float scale, int rotate,
 	const int tile[4], unsigned char *bgra)
@@ -506,8 +521,9 @@ int ely_render_list(fz_context *ctx, fz_display_list *list, const float bounds[4
 		fz_irect area = fz_make_irect(tile[0], tile[1], tile[0] + tile[2], tile[1] + tile[3]);
 		pix = fz_new_pixmap_with_bbox(ctx, fz_device_bgr(ctx), area, NULL, 0);
 		fz_clear_pixmap_with_value(ctx, pix, 0xff);
-		dev = fz_new_draw_device(ctx, fz_identity, pix);
-		fz_run_display_list(ctx, list, dev, ctm, fz_rect_from_irect(area), NULL);
+		dev = screen_device(ctx, pix);
+		/* Widened hairlines just outside the tile still reach it. */
+		fz_run_display_list(ctx, list, dev, ctm, fz_expand_rect(fz_rect_from_irect(area), 2), NULL);
 		fz_close_device(ctx, dev);
 		copy_bgra(ctx, pix, tile[2], tile[3], bgra);
 	}
@@ -538,7 +554,7 @@ int ely_render(fz_context *ctx, fz_document *doc, int number, float scale, int r
 		fz_irect area = fz_make_irect(tile[0], tile[1], tile[0] + tile[2], tile[1] + tile[3]);
 		pix = fz_new_pixmap_with_bbox(ctx, fz_device_bgr(ctx), area, NULL, 0);
 		fz_clear_pixmap_with_value(ctx, pix, 0xff);
-		dev = fz_new_draw_device(ctx, fz_identity, pix);
+		dev = screen_device(ctx, pix);
 		fz_run_page(ctx, page, dev, ctm, NULL);
 		fz_close_device(ctx, dev);
 		copy_bgra(ctx, pix, tile[2], tile[3], bgra);

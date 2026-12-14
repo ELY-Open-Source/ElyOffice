@@ -439,6 +439,136 @@ fn a_focused_button_stays_whole_as_the_bar_narrows() {
 }
 
 #[test]
+fn the_panel_merges_and_splits_a_range() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|app| ely_ui::settings::panels::show(false, true, app));
+    settle(&cx, |app| {
+        state(app, &book, ".uno:MergeCells").as_deref() == Some("disabled")
+    });
+    // The window's toasts live on its root.
+    let root = shown.update(|window, app| {
+        let root = ely_ui::document_root(
+            ely_platform::AppId::Table,
+            book.clone().into(),
+            &ely_ui::commands::FILE,
+            Vec::new(),
+            window,
+            app,
+        );
+        book.update(app, |book, _| book.core.root = root.downgrade());
+        root
+    });
+    // One cell: a press reaching the merge would warn.
+    click(&mut shown, "table-panel cells.merge off");
+    put(&mut cx, &book, "E1:F1", None);
+    assert!(
+        cx.update(|app| root.read(app).toasts(app)).is_empty(),
+        "a grey Merge does nothing"
+    );
+    settle(&cx, |app| {
+        state(app, &book, ".uno:MergeCells").as_deref() == Some("enabled")
+    });
+    click(&mut shown, "table-panel cells.merge");
+    settle(&cx, |app| {
+        state(app, &book, ".uno:SplitCell").as_deref() == Some("enabled")
+    });
+    click(&mut shown, "table-panel cells.split");
+    settle(&cx, |app| {
+        state(app, &book, ".uno:SplitCell").as_deref() == Some("disabled")
+    });
+    // Two cells with data: the panel asks before merging.
+    put(&mut cx, &book, "A1", Some("one"));
+    put(&mut cx, &book, "B1", Some("two"));
+    put(&mut cx, &book, "A1:B1", None);
+    settle(&cx, |app| {
+        state(app, &book, ".uno:MergeCells").as_deref() == Some("enabled")
+    });
+    click(&mut shown, "table-panel cells.merge");
+    settle(&cx, |app| book.read(app).dialog.is_some());
+    cx.update(|app| {
+        assert_eq!(
+            state(app, &book, ".uno:SplitCell").as_deref(),
+            Some("disabled"),
+            "nothing merged before the answer"
+        );
+    });
+}
+
+/// Clicks `selector`; waits for the kernel to report `uno`.
+fn press(
+    cx: &mut TestAppContext,
+    shown: &mut VisualTestContext,
+    book: &Entity<Book>,
+    (selector, uno): (&'static str, &str),
+) {
+    let revision = |app: &gpui::App| {
+        book.read(app)
+            .active_tab()
+            .map(|tab| tab.view.read(app).changes().0)
+    };
+    let before = cx.update(|app| revision(app));
+    click(shown, selector);
+    settle(cx, |app| {
+        settled(app, book)
+            && revision(app) != before
+            && state(app, book, uno).as_deref() == Some("true")
+    });
+}
+
+#[test]
+fn an_excel_centered_cell_shows_middle_and_each_press_lights_its_own() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((book, mut shown)) = opened(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    // A copy: the kernel locks what it opens.
+    let path = dir.path().join("centered.xlsx");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/table/centered.xlsx");
+    std::fs::copy(fixture, &path).expect("copies");
+    update(&mut cx, &book, |book, cx| book.open_file(path.clone(), cx));
+    settle(&cx, |app| {
+        book.read(app)
+            .active_tab()
+            .is_some_and(|tab| tab.name.contains("centered") && tab.view.read(app).settled())
+    });
+    put(&mut cx, &book, "A1", None);
+    settle(&cx, |app| {
+        state(app, &book, ".uno:AlignVCenter").as_deref() == Some("true")
+    });
+    press(
+        &mut cx,
+        &mut shown,
+        &book,
+        ("table-bar align.top", ".uno:AlignTop"),
+    );
+    press(
+        &mut cx,
+        &mut shown,
+        &book,
+        ("table-bar align.bottom", ".uno:AlignBottom"),
+    );
+    settle(&cx, |app| {
+        state(app, &book, ".uno:AlignTop").as_deref() == Some("false")
+            && state(app, &book, ".uno:AlignVCenter").as_deref() == Some("false")
+    });
+    cx.update(|app| {
+        assert_eq!(
+            state(app, &book, ".uno:AlignHorizontalCenter").as_deref(),
+            Some("true"),
+            "left and right stay as Excel set them"
+        );
+    });
+}
+
+#[test]
 fn tab_keeps_the_focused_button_in_a_narrow_bar() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

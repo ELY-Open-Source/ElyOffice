@@ -21,6 +21,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.format.across", "Horizontal"),
     ("table.format.down", "Vertical"),
     ("table.format.text", "Texto"),
+    ("table.format.merging", "Combinar"),
     ("table.format.left", "Izquierda"),
     ("table.format.center", "Centro"),
     ("table.format.right", "Derecha"),

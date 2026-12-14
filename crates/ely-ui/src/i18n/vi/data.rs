@@ -21,6 +21,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.format.across", "Nằm ngang"),
     ("table.format.down", "Nằm dọc"),
     ("table.format.text", "Văn bản"),
+    ("table.format.merging", "Gộp"),
     ("table.format.left", "Trái"),
     ("table.format.center", "Giữa"),
     ("table.format.right", "Phải"),

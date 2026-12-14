@@ -21,6 +21,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.format.across", "가로"),
     ("table.format.down", "세로"),
     ("table.format.text", "텍스트"),
+    ("table.format.merging", "병합"),
     ("table.format.left", "왼쪽"),
     ("table.format.center", "가운데"),
     ("table.format.right", "오른쪽"),

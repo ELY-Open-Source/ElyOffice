@@ -2,7 +2,10 @@
 
 use std::path::Path;
 
-use ely_pdf_engine::{Doc, Worker, sample::pdf};
+use ely_pdf_engine::{
+    Doc, Worker,
+    sample::{one_page, pdf},
+};
 
 fn worker() -> Worker {
     Worker::spawn_from(Path::new(env!("CARGO_BIN_EXE_ely-pdf-worker"))).expect("the worker")
@@ -374,6 +377,46 @@ fn cached_display_lists_match_whole_page_and_refresh_after_edits() {
         .expect("undone tile")
         .bgra;
     assert_eq!(back, orig_tile, "display list cache cleared on undo");
+}
+
+#[test]
+fn a_hairline_stays_dark_when_zoomed_out() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let page = one_page("", "", "0 0 0 RG 0.1 w 10 400 m 600 400 l S", &[]);
+    let (mut worker, doc) = opened(dir.path(), &page);
+    let (w, h) = (153, 198);
+    let tile = worker
+        .render(doc, 0, (0.25, 0), [0, 0, w, h])
+        .expect("renders")
+        .bgra;
+    let darkest = tile.chunks(4).map(|px| px[1]).min().expect("pixels");
+    assert!(darkest <= 128, "a 0.1 pt line is drawn at {darkest}");
+}
+
+#[test]
+fn a_widened_hairline_by_a_tile_edge_draws_in_both_tiles() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    // At 0.25 it sits at 49.95; widened, it crosses 50.
+    let page = one_page("", "", "0 0 0 RG 0.1 w 199.8 0 m 199.8 792 l S", &[]);
+    let (mut worker, doc) = opened(dir.path(), &page);
+    let (w, h) = (153, 198);
+    let whole = worker
+        .render(doc, 0, (0.25, 0), [0, 0, w, h])
+        .expect("whole page")
+        .bgra;
+    let right = worker
+        .render(doc, 0, (0.25, 0), [50, 0, w - 50, h])
+        .expect("right tile")
+        .bgra;
+    for row in 0..h as usize {
+        let a = (row * w as usize + 50) * 4;
+        let b = row * (w as usize - 50) * 4;
+        assert_eq!(right[b..b + 4], whole[a..a + 4], "row {row} of column 50");
+    }
+    assert!(
+        whole[50 * 4 + 1] < 255,
+        "the widened line reaches column 50"
+    );
 }
 
 /// Builds a two-page PDF with a full-page Flate RGB image.
