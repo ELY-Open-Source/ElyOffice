@@ -172,7 +172,7 @@ pub struct Shared {
     pub author: String,
     /// Asks for a newer release at launch; off unless chosen.
     pub check_updates: bool,
-    /// A system font family; empty is the theme's own.
+    /// A system font family; empty is the system's interface font.
     pub ui_font: String,
     /// Pixels of the interface's body text.
     pub ui_text_size: u32,

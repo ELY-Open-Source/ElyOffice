@@ -78,6 +78,11 @@ struct OwnFont(SharedString);
 
 impl Global for OwnFont {}
 
+/// The interface family when none is chosen, found once.
+struct DefaultFont(SharedString);
+
+impl Global for DefaultFont {}
+
 /// Applies motion and appearance settings, and starts following Omarchy.
 pub fn install(cx: &mut App) {
     cx.set_global(OwnFont(cx.theme().font_family.clone()));
@@ -109,11 +114,51 @@ pub(crate) fn settings_changed(cx: &mut App) {
     crate::commands::sync_theme_menu(cx);
 }
 
+/// The system's interface family, else the theme's own (#228).
+fn default_font(cx: &mut App) -> SharedString {
+    if let Some(found) = cx.try_global::<DefaultFont>() {
+        return found.0.clone();
+    }
+    let started = std::time::Instant::now();
+    // gpui falls back silently, so only its list tells presence.
+    let names = std::cell::OnceCell::new();
+    let installed = |family: &str| {
+        family == ely_platform::interface_font::SYSTEM_UI
+            || names
+                .get_or_init(|| cx.text_system().all_font_names())
+                .iter()
+                .any(|name| name == family)
+    };
+    let found = system_font(ely_platform::interface_font::families(), installed);
+    let family = found.unwrap_or_else(|| {
+        let own = cx.global::<OwnFont>().0.clone();
+        log::warn!("theme: no system interface font is installed; {own} instead");
+        own
+    });
+    log::info!(
+        "theme: default interface font {family}, found in {:?}",
+        started.elapsed()
+    );
+    cx.set_global(DefaultFont(family.clone()));
+    family
+}
+
+/// The first family this system has; later ones go unasked.
+fn system_font(
+    families: impl IntoIterator<Item = String>,
+    installed: impl Fn(&str) -> bool,
+) -> Option<SharedString> {
+    families
+        .into_iter()
+        .find(|family| installed(family))
+        .map(SharedString::from)
+}
+
 /// The interface font and its size.
 fn text(cx: &mut App) {
-    let shared = crate::settings::current(cx);
+    let shared = crate::settings::current(cx).clone();
     let family: SharedString = match shared.ui_font.as_str() {
-        "" => cx.global::<OwnFont>().0.clone(),
+        "" => default_font(cx),
         chosen => chosen.to_string().into(),
     };
     let size = shared.ui_text_size;
@@ -253,5 +298,32 @@ fn window_appearance(mode: Mode) -> WindowAppearance {
     match mode {
         Mode::Light => WindowAppearance::Light,
         Mode::Dark => WindowAppearance::Dark,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::system_font;
+
+    #[test]
+    fn the_default_is_the_first_installed_family_and_stops_there() {
+        let families = || {
+            ["Segoe UI Variable Text", ".SystemUIFont"]
+                .map(String::from)
+                .into_iter()
+                .chain(std::iter::once_with(|| {
+                    panic!("asked past the first found")
+                }))
+        };
+        let only_system = |family: &str| family == ".SystemUIFont";
+        assert_eq!(
+            system_font(families(), only_system).as_deref(),
+            Some(".SystemUIFont")
+        );
+        assert_eq!(
+            system_font(families(), |_| true).as_deref(),
+            Some("Segoe UI Variable Text")
+        );
+        assert_eq!(system_font(Vec::new(), |_| true), None);
     }
 }

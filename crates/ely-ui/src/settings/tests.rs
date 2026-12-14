@@ -55,6 +55,29 @@ fn a_change_on_disk_turns_the_theme_at_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn no_chosen_font_takes_the_system_interface_font(cx: &mut TestAppContext) {
+    let turn = super::SHARED_FILE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let own = cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        super::install_defaults(cx);
+        let own = cx.theme().font_family.clone();
+        crate::theme::install(cx);
+        own
+    });
+    drop(turn);
+    let family = cx.update(|cx| cx.theme().font_family.clone());
+    // Tests' text system lists no fonts, so gpui's name stays.
+    if cfg!(any(windows, target_os = "macos")) {
+        assert_eq!(family.as_ref(), ely_platform::interface_font::SYSTEM_UI);
+    } else {
+        assert_eq!(family, own, "Linux keeps only listed families");
+    }
+    assert_ne!(family.as_ref(), "", "the default names a family");
+}
+
+#[gpui::test]
 fn the_interface_text_follows_the_settings(cx: &mut TestAppContext) {
     let _file = installed(cx);
     let own = cx.update(|cx| cx.theme().font_family.clone());

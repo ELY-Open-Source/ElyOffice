@@ -1842,3 +1842,7 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 ## 2026-12-12 #218 不挡 0.1.21；#220 由本会话在 ely-gpui-pre 修（用户定）
 
 用户答卡片：组件库 #38 的部分修复（a048a9e0，单按左键时滚动停到松开）已钉，0.1.21 照发；#218 保持开启，余两处（刚在一块键入后按另一块仍回中；128 KiB 以上文本按下的块打开晚）搬进下一节。#220 仍挡发布：本会话在 ely-gpui-pre 的 0.3.16 分支修 ely-gpui-pre #1，推上后照 R28.60 换五个 rev，组件库先跟。
+
+## 2026-12-14 默认界面字体随系统（#228，用户定）
+
+用户答卡片：共享设置的界面字体 `ui_font` 为空时，不再用主题自带的 Inter，改用系统的界面字体；Inter 与其余字体仍可在“通用”里选。首次要用默认时定一次并留住（`ely_ui::theme` 的 `default_font`，候选在 `ely_platform::interface_font`；选了字体即不查）：macOS 用 gpui 的 `.SystemUIFont`（即系统字体）；Windows 有 `%WINDIR%\Fonts\SegUIVar.ttf`（Windows 11）时先取 Segoe UI Variable Text，再 Segoe UI，再 `.SystemUIFont`（gpui 取图标标题字体，随语言，如中文系统的 Microsoft YaHei UI）；Linux 上 gpui 的 `.SystemUIFont` 是 IBM Plex Sans 而非桌面字体，故先取 `gsettings` 的 `org.gnome.desktop.interface font-name`（GNOME、Ubuntu，KDE 也写它；取 Pango 描述的第一族，去掉样式词与字号），其族不在时才跑 `fc-match` 的 sans-serif。gpui 找不到字体时静默退回，故 `.SystemUIFont` 以外的候选以 gpui 的字体列表核对（只在有这类候选时列一次，本机 Windows 不到 1 毫秒）；都没有即用 Inter 并记警告。macOS 的默认（`.SystemUIFont`）不在字体列表里，设置里的字体框此时空着，选字照常。

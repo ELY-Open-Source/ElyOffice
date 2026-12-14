@@ -11,6 +11,7 @@ pub mod git;
 pub mod graphics;
 pub mod install;
 pub mod instance;
+pub mod interface_font;
 pub mod locale;
 pub mod lock;
 pub mod logging;

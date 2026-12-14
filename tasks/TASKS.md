@@ -3471,10 +3471,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.33 组件库 pin 跟上 main：c76a876c → fb775e0a（其间 1 个提交只改 `Ely-GPUI-Components/TASKS.md`、`Ely-GPUI-Components/tasks/github.md`，无源码；CI 绿）
   - 做法：Cargo.toml、AGENTS.md 的 pin，Cargo.lock 只换 31 条源；`cargo check --workspace --locked` 过
   - 第 1 轮 FAIL：扫描行与本条把组件库的两个记录文件写成本仓库相对路径，`tests/scripts/records.py` 败；两处改为 `Ely-GPUI-Components/` 开头；第 2 轮 PASS，verify 通过
-- [ ] R29.34 新议题 #228（tooclassyforthisworld，2026-12-14 03:04Z）：默认界面字体应随系统（Windows 为 Segoe UI Variable，macOS 为 SF，Linux 为桌面的无衬线字体），现默认为主题自带的 Inter
+- [x] R29.34 新议题 #228（tooclassyforthisworld，2026-12-14 03:04Z）：默认界面字体应随系统（Windows 为 Segoe UI Variable，macOS 为 SF，Linux 为桌面的无衬线字体），现默认为主题自带的 Inter
   - 依赖：用户定（改变各应用外观的默认）
   - 查：2026-10-22 起（#26，R12.9）共享设置“通用”有界面字体 `ui_font`，空即 Inter，可选任意系统字体
   - 做法：2026-12-14 异步问用户，推荐默认随系统字体（Windows Segoe UI Variable 缺则 Segoe UI，macOS 系统字体，Linux 桌面的无衬线字体），Inter 与其他字体仍可选；另一项为保持 Inter，答复指向设置后关闭。等用户
+  - 用户 2026-12-14 选“随系统字体”。做法：`ely_platform::interface_font::families` 给各平台的候选（macOS `.SystemUIFont`；Windows 有 SegUIVar.ttf 时先 Segoe UI Variable Text，再 `.SystemUIFont`；Linux 的 gpui `.SystemUIFont` 是 IBM Plex Sans，故取 gsettings 的 GNOME 界面字体、再取 fc-match 的 sans-serif）；`ely_ui::theme::default_font` 启动时定一次，非 `.SystemUIFont` 的候选以 gpui 字体列表核对（gpui 缺字体时静默退回），都缺即用 Inter 并警告；决定记 `docs/decisions.md`
+  - 证据：新单测 `a_pango_description_gives_its_family_without_the_size`、`the_default_is_the_first_installed_system_family` 过；本机以空数据目录（`ELY_DATA_ROOT`）起 ElyMark，日志“default interface font Segoe UI Variable Text, found in 431.7µs”，截图菜单与空状态无截断；Omarchy 本会话无登录凭据，Linux 分支以单独的 crate 对 x86_64-unknown-linux-gnu 跑 clippy `-D warnings` 过，PR 的 Ubuntu 任务再核；帮助一行与 #228 的答复由 writer 写
+  - 第 1 轮 FAIL（五项）：Pango 带样式词（`'Cantarell Bold 11'`）解析错；新文件首注释 11 词；Windows 文案“旧版一律 Segoe UI”不实（无文件时走 `.SystemUIFont`，中文系统为 Microsoft YaHei UI）；`Shared::ui_font` 注释仍写空即主题字体；缺经 install 与空设置的测试。另登记两项：macOS 与走 `.SystemUIFont` 的 Windows 字体框空；Linux 两个子进程在首窗前串行。改：Pango 取第一族并去样式词与字号（新例含字重、样式、逗号列表）；Windows 候选加 Segoe UI 于 `.SystemUIFont` 前（字体框有名）；候选改为惰性迭代，找到即停，gsettings 的族在时不跑 fc-match；默认改为首次要用时定（选了字体即不查）；新测 `no_chosen_font_takes_the_system_interface_font`（测试的字体系统不列字体：Windows、macOS 得 `.SystemUIFont`，Linux 得主题字体）与 `the_default_is_the_first_installed_family_and_stops_there`；注释与决定改正；文案交 writer 重写。macOS 的空字体框记于决定
+  - 第 2 轮 FAIL：新文件四行注释各 11 词（未跟踪时注释检查跳过它）；Pango 末尾带可变轴、特性（`'Cantarell Bold 11 @wght=700'`）时取错族；登记 Windows 一行注释失实。顾问额度至 2026-12-16 用尽，第二次打回未能问顾问。改：先截去 `@` 轴段与 `#` 特性段，再分族、去字号与样式（新例三条）；注释缩短，`git add -N` 后注释检查过；第 3 轮 PASS，verify 通过；writer 的答复贴于 #228 并关闭
 - [ ] R29.35 组件库 pin 跟上 main：fb775e0a → 98fbb441（只改 `Ely-GPUI-Components/tasks/github.md`）
   - 依赖：组件库 98fbb441 的 CI 绿
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
