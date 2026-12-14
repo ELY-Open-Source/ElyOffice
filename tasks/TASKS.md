@@ -3385,6 +3385,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-14T05:17Z（T 为 01:17Z）：#228（tooclassyforthisworld 03:04Z 新开：Windows 的默认界面字体应是 Segoe UI Variable，各平台都随系统界面字体）立 R29.34；无新 PR、报告者回复与 review，#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 98fbb441（只改 `Ely-GPUI-Components/tasks/github.md`），其 CI 在跑，立 R29.35。main CI：4757b862 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-14T09:17Z（T 为 05:17Z）：pnexus-wikii 07:34Z 新开三条 ElyMail 议题：#229（登录系统时自动启动）立 R29.36，#230（远程图片“始终载入”的全局选项）立 R29.37，#231（HTML 表格被平铺成竖排文本，附截图）立 R29.38；#228 已关（R29.34）；#155（已关）报告者 08:46Z 回信致谢，无需动作。无新 PR 与 review，#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev，组件库 main 98fbb441 即 pin。main CI：121ce9b0 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3482,6 +3484,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.35 组件库 pin 跟上 main：fb775e0a → 98fbb441（只改 `Ely-GPUI-Components/tasks/github.md`）
   - 依赖：组件库 98fbb441 的 CI 绿（run 已绿）
   - 做法：Cargo.toml、AGENTS.md 的 pin，Cargo.lock 只换 31 条源；`cargo check --workspace --locked` 过；第 1 轮 PASS，verify 通过
+- [ ] R29.36 新议题 #229（pnexus-wikii，2026-12-14 07:34Z，功能请求）：ElyMail 登录系统时自动启动，以便收新信提醒；参照 Thunderbird、Outlook、Foxmail
+  - 依赖：无
+  - 做法（取推荐项）：ElyMail 设置加开关“登录系统时启动”，默认关；Windows 写 HKCU Run，macOS 用登录项，Linux 写 XDG autostart；由登录启动时不弹窗、只进托盘（ElyMail 已有托盘）。文案由 writer 写
+- [ ] R29.37 新议题 #230（pnexus-wikii，07:34Z，功能请求）：远程图片加全局选项“始终／询问（默认）／从不”，保留按发件人信任
+  - 依赖：无
+  - 查：PRD §429 定 HTML 邮件默认阻止远程图片与跟踪资源，可对当前邮件或发件人授权
+  - 做法（取推荐项）：ElyMail 设置加三档，默认“询问”即现状；“始终”载入远程图片但仍不取跟踪像素与隐藏图片；“从不”连按发件人信任也不载入；决定记 decisions。文案由 writer 写
+- [ ] R29.38 新议题 #231（pnexus-wikii，07:34Z，Windows，0.1.18）：QQ 邮箱网页带格式的信在 ElyMail 里 HTML 表格被拆成竖排纯文本，分隔线与颜色也丢
+  - 依赖：无
+  - 查：`ely_mail_engine::page::Block` 无表格，`page/build.rs` 把 table、tr、td 当块边界；阅读区经组件库 `MarkdownBlock` 绘制，它有 `Table`
+  - 做法（取推荐项）：引擎加 `Block::Table`，只内容为行内的数据表成表（排版用的单列表与嵌套表照旧展开成块），阅读区映射为 `MarkdownBlock::Table`；颜色与对齐另议。修后答复（writer 撰）并关闭
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
