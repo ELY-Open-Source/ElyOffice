@@ -49,6 +49,10 @@ pub(super) const DE: &[(&str, &str)] = &[
     ),
     ("mail.reader.blocked", "Bilder aus dem Web blockiert: {n}"),
     ("mail.reader.trackers", "Nie geladene Tracking-Pixel: {n}"),
+    (
+        "mail.reader.never",
+        "Bilder aus dem Web nicht geladen ({n}); durch Ihre Einstellungen blockiert",
+    ),
     ("mail.reader.load", "Bilder laden"),
     ("mail.reader.trust", "Von {sender} immer laden"),
     (

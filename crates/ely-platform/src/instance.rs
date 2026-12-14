@@ -25,6 +25,8 @@ const WAIT: Duration = Duration::from_secs(10);
 pub struct Launch {
     pub files: Vec<PathBuf>,
     pub new_window: bool,
+    /// A login start: into the tray, never handed over.
+    pub tray: bool,
 }
 
 /// What starting a copy found.
@@ -67,6 +69,10 @@ fn running(app: AppId) -> io::Result<PathBuf> {
 fn start(app: AppId, dir: &Path, launch: &Launch) -> io::Result<Start> {
     match take(app, dir) {
         Ok(()) => Ok(Start::First(Door::open(dir)?)),
+        // The running copy is already in the tray or open.
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists && launch.tray => {
+            Ok(Start::Handed)
+        }
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
             match door::hand(dir, launch, WAIT) {
                 Ok(()) => Ok(Start::Handed),
@@ -340,6 +346,7 @@ mod tests {
             &Launch {
                 files: vec![file.clone()],
                 new_window: false,
+                tray: false,
             },
         )
         .expect("handed over");
@@ -393,6 +400,7 @@ mod tests {
             &Launch {
                 files: vec![file.clone()],
                 new_window: false,
+                tray: false,
             },
             WAIT,
         )

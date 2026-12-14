@@ -37,6 +37,10 @@ pub(super) const EN: &[(&str, &str)] = &[
     ),
     ("mail.reader.blocked", "Web pictures blocked: {n}"),
     ("mail.reader.trackers", "Tracking pixels never loaded: {n}"),
+    (
+        "mail.reader.never",
+        "Web pictures not loaded ({n}); blocked by your settings",
+    ),
     ("mail.reader.load", "Load pictures"),
     ("mail.reader.trust", "Always load from {sender}"),
     (
@@ -278,6 +282,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("mail.reader.short", "这封邮件嵌套太深，其余部分不显示。"),
     ("mail.reader.blocked", "已拦下的网络图片：{n}"),
     ("mail.reader.trackers", "从不载入的跟踪像素：{n}"),
+    ("mail.reader.never", "未载入网络图片（{n}）：已按设置拦下"),
     ("mail.reader.load", "载入图片"),
     ("mail.reader.trust", "总是载入 {sender} 的图片"),
     ("mail.reader.trusted", "{sender} 的图片自动载入"),

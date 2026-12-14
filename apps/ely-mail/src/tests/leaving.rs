@@ -11,7 +11,7 @@ use super::{
 use crate::{
     compose::{Compose, file_name},
     mail::Mail,
-    writing::{How, guard_leaving, prepare},
+    writing::{How, guard_leaving, guard_quit, prepare},
 };
 
 /// A message with a PDF here and one not downloaded.
@@ -72,6 +72,7 @@ fn quit_keeps_each_message_then_goes() {
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     cx.update(|window, app| {
         ely_ui::commands::bind_quit(app);
+        guard_quit(mail.downgrade(), app);
         guard_leaving(mail.downgrade(), window, app);
     });
     for count in 1..=2 {
@@ -103,7 +104,10 @@ fn the_main_window_stays_while_a_message_is_sending() {
     seeded(dir.path(), format!("{NOTE}\r\nx").as_bytes(), &[]);
     let mut cx = TestAppContext::single();
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
-    cx.update(|window, app| guard_leaving(mail.downgrade(), window, app));
+    cx.update(|window, app| {
+        guard_quit(mail.downgrade(), app);
+        guard_leaving(mail.downgrade(), window, app);
+    });
     cx.update(|_, app| mail.update(app, |mail, cx| mail.write_new(cx)));
     let compose = opened(cx);
     with(compose, cx, |compose, _, _| compose.sending = true);
@@ -216,7 +220,10 @@ fn the_drawn_close_keeps_as_the_system_close_does() {
     let mut cx = TestAppContext::single();
     let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
     let main = cx.update(|window, _| window.window_handle());
-    cx.update(|window, app| guard_leaving(mail.downgrade(), window, app));
+    cx.update(|window, app| {
+        guard_quit(mail.downgrade(), app);
+        guard_leaving(mail.downgrade(), window, app);
+    });
     cx.update(|_, app| mail.update(app, |mail, cx| mail.write_new(cx)));
     let compose = opened(cx);
     write(compose, "words", cx);
@@ -324,6 +331,7 @@ fn quit_goes_at_once_while_a_setting_writes() {
     let (go, wait) = tokio::sync::oneshot::channel::<()>();
     cx.update(|window, app| {
         ely_ui::commands::bind_quit(app);
+        guard_quit(mail.downgrade(), app);
         guard_leaving(mail.downgrade(), window, app);
         let write = ely_ui::draining::write(app.background_executor().spawn(async move {
             wait.await.ok();

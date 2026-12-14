@@ -10,6 +10,35 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("settings.title", "Einstellungen"),
     ("settings.mail", "E-Mail"),
     ("settings.notify", "Benachrichtigungen bei neuen E-Mails"),
+    ("settings.remote", "Bilder aus dem Web"),
+    (
+        "settings.remote.hint",
+        "Immer lädt Bilder aus dem Web automatisch, Fragen wartet auf Ihre Wahl und Nie blockiert sie; Tracking-Pixel werden nie geladen.",
+    ),
+    ("settings.remote.always", "Immer"),
+    ("settings.remote.ask", "Fragen"),
+    ("settings.remote.never", "Nie"),
+    (
+        "settings.remote.unread",
+        "Die gespeicherte Auswahl ist nicht lesbar, daher gilt Fragen: {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "Die Einstellung für Bilder aus dem Web konnte nicht gespeichert werden: {error}",
+    ),
+    ("settings.login", "Bei der Anmeldung starten"),
+    (
+        "settings.login.hint",
+        "Startet ohne Fenster im Infobereich, synchronisiert E-Mails und zeigt Benachrichtigungen bei neuen E-Mails.",
+    ),
+    (
+        "settings.login.unsaved",
+        "Die Anmelde-Einstellung konnte nicht geändert werden: {error}",
+    ),
+    (
+        "settings.login.unread",
+        "Es konnte nicht gelesen werden, ob der Start bei der Anmeldung aktiv ist: {error}",
+    ),
     (
         "settings.notify.hint",
         "Eine Benachrichtigung nennt den Absender, nie die Nachricht; was der Sperrbildschirm zeigt, entscheidet das System.",

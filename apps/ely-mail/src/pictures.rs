@@ -1,6 +1,10 @@
 //! Web pictures, trusted senders and header blocks, per letter.
 
-use std::{rc::Rc, thread};
+use std::{
+    rc::Rc,
+    sync::atomic::{AtomicU64, Ordering},
+    thread,
+};
 
 use ely_gpui_component::documents::HeldPicture;
 use ely_mail_engine::{MessageId, fetch};
@@ -35,15 +39,26 @@ impl Mail {
         each.and_then(|each| each.open.as_mut().ok())
     }
 
-    /// Fetches a letter's web pictures, once.
+    /// Fetches a letter's web pictures not yet here, once.
     pub fn load_pictures(&mut self, id: MessageId, cx: &mut Context<Self>) {
-        let read = self.reading.read;
+        match self.policy() {
+            None => return log::info!("mail: the web picture choice is not read yet"),
+            Some(crate::remote::Policy::Never) => {
+                return log::info!("mail: web pictures never load, as chosen");
+            }
+            Some(_) => {}
+        }
+        let (read, era) = (self.reading.read, self.remote.era.clone());
+        let began = era.load(Ordering::SeqCst);
         let Some(open) = self.open_mut(id) else {
             return;
         };
         let Some(urls) = open.body().map(|body| body.remote.clone()) else {
             return;
         };
+        let urls: Vec<String> = (urls.into_iter())
+            .filter(|url| !open.pictures.contains_key(url))
+            .collect();
         if open.fetching || urls.is_empty() {
             return;
         }
@@ -54,11 +69,16 @@ impl Mail {
             urls.len()
         );
         let words = words(cx);
-        let fetched = cx.background_spawn(async move { fetch_all(urls, &words) });
+        let fetched = cx.background_spawn(async move {
+            let fetched = fetch_all(urls, &words, &era, began);
+            (fetched, era.load(Ordering::SeqCst) != began)
+        });
         cx.spawn(async move |this, cx| {
-            let fetched = fetched.await;
-            this.update(cx, |mail, cx| mail.pictures_fetched(read, id, fetched, cx))
-                .ok();
+            let (fetched, stopped) = fetched.await;
+            this.update(cx, |mail, cx| {
+                mail.pictures_fetched(read, id, (fetched, stopped), cx)
+            })
+            .ok();
         })
         .detach();
         cx.notify();
@@ -68,7 +88,7 @@ impl Mail {
         &mut self,
         read: u64,
         id: MessageId,
-        fetched: Fetched,
+        (fetched, stopped): (Fetched, bool),
         cx: &mut Context<Self>,
     ) {
         if self.reading.read != read {
@@ -89,6 +109,15 @@ impl Mail {
         let mut pictures = (*open.pictures).clone();
         pictures.extend(fetched);
         open.pictures = Rc::new(pictures);
+        // The choice now in force fetches what Never stopped.
+        if stopped {
+            log::info!("mail: message {}: Never stopped its fetch", id.0);
+            open.fetching = false;
+            let trusted = open.trusted;
+            if self.loads(trusted) {
+                self.load_pictures(id, cx);
+            }
+        }
         cx.notify();
     }
 
@@ -126,7 +155,7 @@ impl Mail {
                 same.push(each.stored.id);
             }
         }
-        if trusted {
+        if self.loads(trusted) {
             for id in same {
                 self.load_pictures(id, cx);
             }
@@ -147,19 +176,23 @@ impl Mail {
 
 type Fetched = Vec<(String, Result<HeldPicture, SharedString>)>;
 
-/// Blocking fetches, a few at once; never logs addresses.
-fn fetch_all(urls: Vec<String>, words: &Words) -> Fetched {
+/// Blocking fetches, a few at once; Never stops them.
+fn fetch_all(urls: Vec<String>, words: &Words, era: &AtomicU64, began: u64) -> Fetched {
     let chunk = urls.len().div_ceil(FETCHERS);
     thread::scope(|scope| {
         let workers: Vec<_> = urls
             .chunks(chunk)
             .map(|urls| {
                 scope.spawn(move || {
-                    let got = urls.iter().map(|url| {
-                        let picture = fetch::picture(url)
-                            .map_err(|err| SharedString::from(err.to_string()))
-                            .and_then(|(kind, bytes)| letter::held(&kind, bytes, words));
-                        (url.clone(), picture)
+                    let going = || era.load(Ordering::SeqCst) == began;
+                    // A stopped one is left out, to fetch later.
+                    let got = urls.iter().map_while(|url| {
+                        let picture = match fetch::picture_while(url, &going) {
+                            Ok(None) => return None,
+                            Ok(Some((kind, bytes))) => letter::held(&kind, bytes, words),
+                            Err(err) => Err(SharedString::from(err.to_string())),
+                        };
+                        Some((url.clone(), picture))
                     });
                     got.collect::<Vec<_>>()
                 })

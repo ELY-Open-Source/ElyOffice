@@ -10,6 +10,35 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("settings.title", "Settings"),
     ("settings.mail", "Mail"),
     ("settings.notify", "New mail notifications"),
+    ("settings.remote", "Web pictures"),
+    (
+        "settings.remote.hint",
+        "Always loads web pictures automatically, Ask waits for your choice, and Never blocks them; tracking pixels never load.",
+    ),
+    ("settings.remote.always", "Always"),
+    ("settings.remote.ask", "Ask"),
+    ("settings.remote.never", "Never"),
+    (
+        "settings.remote.unread",
+        "The saved choice is unreadable, so Ask applies: {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "The web pictures setting was not saved: {error}",
+    ),
+    ("settings.login", "Start when I log in"),
+    (
+        "settings.login.hint",
+        "Starts in the system tray with no window, syncs mail, and shows new-mail alerts.",
+    ),
+    (
+        "settings.login.unsaved",
+        "The login setting could not be changed: {error}",
+    ),
+    (
+        "settings.login.unread",
+        "Could not read whether start at login is on: {error}",
+    ),
     (
         "settings.notify.hint",
         "A notification names the sender, never the message; what the lock screen shows is the system's choice.",
@@ -187,6 +216,26 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("settings.title", "设置"),
     ("settings.mail", "邮件"),
     ("settings.notify", "新邮件通知"),
+    ("settings.remote", "网络图片"),
+    (
+        "settings.remote.hint",
+        "“总是”自动载入，“询问”由你决定，“从不”一律拦下；跟踪像素从不载入。",
+    ),
+    ("settings.remote.always", "总是"),
+    ("settings.remote.ask", "询问"),
+    ("settings.remote.never", "从不"),
+    (
+        "settings.remote.unread",
+        "已存的选项读不出，改按“询问”处理：{error}",
+    ),
+    ("settings.remote.unsaved", "网络图片设置没能存下：{error}"),
+    ("settings.login", "登录时启动"),
+    (
+        "settings.login.hint",
+        "登录后在托盘静默运行，不开窗口，照常同步邮件并弹出新邮件通知。",
+    ),
+    ("settings.login.unsaved", "登录启动设置未能更改：{error}"),
+    ("settings.login.unread", "读不出登录启动是否开启：{error}"),
     (
         "settings.notify.hint",
         "通知只写发件人，不含邮件内容；锁屏上显示什么由系统决定。",

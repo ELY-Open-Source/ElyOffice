@@ -136,6 +136,20 @@ pub(crate) fn window_of<'a>(
     tls: Result<TlsConnector, String>,
     providers: Providers,
 ) -> (Entity<Mail>, &'a mut VisualTestContext) {
+    let parts = parts_of(cx, dir, keys, tls, providers);
+    let (mail, cx) = cx.add_window_view(move |window, cx| Mail::new(parts, Some(window), cx));
+    settle(cx, |app| mail.read(app).accounts.is_some());
+    (mail, cx)
+}
+
+/// The app set up as at start; parts in `dir`.
+pub(crate) fn parts_of(
+    cx: &mut TestAppContext,
+    dir: &Path,
+    keys: Keys,
+    tls: Result<TlsConnector, String>,
+    providers: Providers,
+) -> Parts {
     // A reopened main window reads its frame from settings.
     ely_platform::test_root();
     cx.executor().allow_parking();
@@ -154,7 +168,7 @@ pub(crate) fn window_of<'a>(
         );
         cx.set_menus(menus);
     });
-    let parts = Parts {
+    Parts {
         store: Store::open(dir).map_err(|err| err.to_string()),
         vault: Vault::new(Box::new(keys)),
         tls,
@@ -165,10 +179,7 @@ pub(crate) fn window_of<'a>(
             OPENED.lock().unwrap().push(path.to_path_buf());
             Ok(())
         }),
-    };
-    let (mail, cx) = cx.add_window_view(move |window, cx| Mail::new(parts, window, cx));
-    settle(cx, |app| mail.read(app).accounts.is_some());
-    (mail, cx)
+    }
 }
 
 /// Files the windows opened, in place of their apps.

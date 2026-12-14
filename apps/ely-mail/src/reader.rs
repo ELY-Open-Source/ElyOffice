@@ -204,6 +204,26 @@ impl Mail {
         let trackers = body.trackers.to_string();
         let kept =
             (body.trackers > 0).then(|| text(cx, "mail.reader.trackers", &[("n", &trackers)]));
+        // Pictures already here stay; only the rest are counted.
+        let unloaded = (body.remote.iter())
+            .filter(|url| !open.pictures.contains_key(*url))
+            .count();
+        if self.policy() == Some(crate::remote::Policy::Never) {
+            let count = unloaded.to_string();
+            let never = (unloaded > 0).then(|| {
+                Alert::new(
+                    named("never"),
+                    Severity::Info,
+                    text(cx, "mail.reader.never", &[("n", &count)]),
+                )
+            });
+            return match (never, kept) {
+                (Some(alert), kept) => Some(kept.into_iter().fold(alert, Alert::body)),
+                (None, kept) => {
+                    kept.map(|kept| Alert::new(named("trackers"), Severity::Info, kept))
+                }
+            };
+        }
         if open.trusted {
             let title = text(cx, "mail.reader.trusted", &[("sender", &sender)]);
             let this = cx.weak_entity();
@@ -216,10 +236,10 @@ impl Mail {
             let alert = Alert::new(named("trusted"), Severity::Info, title).action(stop);
             return Some(kept.into_iter().fold(alert, Alert::body));
         }
-        if body.remote.is_empty() || open.fetching {
+        if unloaded == 0 || open.fetching {
             return kept.map(|kept| Alert::new(named("trackers"), Severity::Info, kept));
         }
-        let count = body.remote.len().to_string();
+        let count = unloaded.to_string();
         let title = text(cx, "mail.reader.blocked", &[("n", &count)]);
         let this = cx.weak_entity();
         let load = Button::new(named("load-pictures"), text(cx, "mail.reader.load", &[]))

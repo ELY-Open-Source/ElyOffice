@@ -99,6 +99,13 @@ Var Suite
     MessageBox MB_ICONSTOP "$(Unkeyed)$\r$\nHKCU\${UNINSTALL}\Ely Office ${NAME} ($0)" /SD IDOK
     SetErrorLevel 2
   ${EndIf}
+  ; The app's own start at login, if turned on.
+  System::Call 'advapi32::RegDeleteKeyValueW(p 0x80000001, w "${RUN}", w "Ely Office ${NAME}") i .r0'
+  ${If} $0 != 0
+  ${AndIf} $0 != 2
+    MessageBox MB_ICONSTOP "$(Unrun)$\r$\nHKCU\${RUN}\Ely Office ${NAME} ($0)" /SD IDOK
+    SetErrorLevel 2
+  ${EndIf}
   ClearErrors
   !insertmacro ElyTypesUninstall${NAME}
   ${If} ${Errors}

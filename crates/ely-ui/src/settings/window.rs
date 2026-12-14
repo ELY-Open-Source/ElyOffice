@@ -461,12 +461,16 @@ impl SettingsView {
                 )
                 .name(text(cx, "settings.notify", &[]))
                 .on_change(|on, _, cx| super::switches::set(super::switches::NOTIFY, on, cx));
-                SettingsSection::new(text(cx, "settings.mail", &[]))
-                    .row(
-                        SettingsRow::new(text(cx, "settings.notify", &[]))
-                            .description(text(cx, "settings.notify.hint", &[]))
-                            .control(notify),
-                    )
+                let own = cx
+                    .try_global::<super::MailRows>()
+                    .map_or_else(Vec::new, |rows| (rows.0)(cx));
+                let section = SettingsSection::new(text(cx, "settings.mail", &[])).row(
+                    SettingsRow::new(text(cx, "settings.notify", &[]))
+                        .description(text(cx, "settings.notify.hint", &[]))
+                        .control(notify),
+                );
+                own.into_iter()
+                    .fold(section, |section, row| section.row(row))
                     .into_any_element()
             }
             "storage" => self.storage_page(this, cx),

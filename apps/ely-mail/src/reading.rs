@@ -260,8 +260,8 @@ impl Mail {
                 Built::Kept(id) => was.remove(&id).expect("a kept letter is still shown"),
                 Built::New(new) => {
                     let (stored, letter, trust) = *new;
-                    if trust && letter.is_ok() {
-                        trusted.push(stored.id);
+                    if letter.is_ok() {
+                        trusted.push((stored.id, trust));
                     }
                     each(stored, letter, trust)
                 }
@@ -272,8 +272,10 @@ impl Mail {
             letters.len()
         );
         shown.thread = Some(Ok(Thread { letters, older }));
-        for id in trusted {
-            self.load_pictures(id, cx);
+        for (id, trust) in trusted {
+            if self.loads(trust) {
+                self.load_pictures(id, cx);
+            }
         }
         cx.notify();
     }

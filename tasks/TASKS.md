@@ -3486,15 +3486,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.35 组件库 pin 跟上 main：fb775e0a → 98fbb441（只改 `Ely-GPUI-Components/tasks/github.md`）
   - 依赖：组件库 98fbb441 的 CI 绿（run 已绿）
   - 做法：Cargo.toml、AGENTS.md 的 pin，Cargo.lock 只换 31 条源；`cargo check --workspace --locked` 过；第 1 轮 PASS，verify 通过
-- [ ] R29.36 新议题 #229（pnexus-wikii，2026-12-14 07:34Z，功能请求）：ElyMail 登录系统时自动启动，以便收新信提醒；参照 Thunderbird、Outlook、Foxmail
+- [x] R29.36 新议题 #229（pnexus-wikii，2026-12-14 07:34Z，功能请求）：ElyMail 登录系统时自动启动，以便收新信提醒；参照 Thunderbird、Outlook、Foxmail
   - 依赖：无
   - 推荐做法：ElyMail 设置加开关“登录系统时启动”，默认关；Windows 写 HKCU Run，macOS 用登录项，Linux 写 XDG autostart；由登录启动时不弹窗、只进托盘（ElyMail 已有托盘）。文案由 writer 写
-  - 等用户：做法已异步问用户（2026-12-14），答复前不动
-- [ ] R29.37 新议题 #230（pnexus-wikii，07:34Z，功能请求）：远程图片加全局选项“始终／询问（默认）／从不”，保留按发件人信任
+  - 用户 2026-12-14 选推荐做法
+  - 实现：`crates/ely-platform/src/login_start.rs` 与其 `login_start/` 三端（系统的登记即开关状态）；`--tray` 由 `crates/ely-ui/src/run.rs` 的 `run_with_tray` 接，不建窗口，只留托盘；开关在 `apps/ely-mail/src/login.rs`，只在留托盘时显示；Windows 卸载删同名 Run 值（`packaging/windows/installer.nsi`）。见 decisions 2026-12-14
+  - 第 1 轮 FAIL：X11 无条件映射窗口；登录开关旧写可盖新写；已在运行时 `--tray` 会唤窗；AppImage、Exec 的 `%`、autostart 键的解析、macOS 读错。第 2 轮改为不建窗口（`Seeking.input` 到开窗才建），写登记经 `Login.gate` 串行，`Launch.tray` 遇已运行即静静退出，Exec 经 `/usr/bin/env`；第 2 轮 FAIL：无窗口起时退出不问发件箱，锁的测试测不出。第 3 轮修：`writing::guard_quit` 在起时登记，`tests/tray.rs` 测无窗口退出仍问；第 3 轮 PASS（reviewer）。Windows 实机：`--tray` 无主窗、再起 `--tray` 静退、普通起开窗；Run 值写、读、删经本模块核过
+- [x] R29.37 新议题 #230（pnexus-wikii，07:34Z，功能请求）：远程图片加全局选项“始终／询问（默认）／从不”，保留按发件人信任
   - 依赖：无
   - 查：PRD §429 定 HTML 邮件默认阻止远程图片与跟踪资源，可对当前邮件或发件人授权
   - 推荐做法：ElyMail 设置加三档，默认“询问”即现状；“始终”载入远程图片但仍不取跟踪像素与隐藏图片；“从不”连按发件人信任也不载入；决定记 decisions。文案由 writer 写
-  - 等用户：做法已异步问用户（2026-12-14），答复前不动
+  - 用户 2026-12-14 选推荐做法
+  - 实现：`apps/ely-mail/src/remote.rs`（设置 `remote_pictures`，缺省“询问”，读不出按“询问”）；打开信时 `reading.rs` 与 `pictures.rs` 按它载入；“从不”时 `reader.rs` 的提示不给按钮，正取的一批停下；设置未读完前不载入；`page/build.rs` 的 `pixel` 也看内联样式；设置窗经 `ely_ui::settings::add_mail_rows` 加行。见 decisions 2026-12-14
+  - 第 1 轮 FAIL：设置未读完按“询问”；切“从不”后旧批次照取；只用内联样式的一像素图漏判；提示把已载入的也计入。第 2 轮 FAIL：跳转由 ureq 自动跟随，切“从不”后仍会跟；旧批次未收尾时切回不补取；`!important` 被丢。第 3 轮修后 FAIL 于三条待修（跳转地址解析、每跳重置 20 秒、测试可能挂住）；三轮已满标 `[!]`。其后已修：`fetch::hop` 用 url 包按 RFC 3986 解析再核协议，全部跳转共用一个时限（`picture_within`），测试的等待都有上限；用户 2026-12-14 接受这三处修复（未再审），关闭 #230
 - [x] R29.38 新议题 #231（pnexus-wikii，07:34Z，Windows，0.1.18）：QQ 邮箱网页带格式的信在 ElyMail 里 HTML 表格被拆成竖排纯文本，分隔线与颜色也丢
   - 依赖：无
   - 查：`ely_mail_engine::page::Block` 无表格，`page/build.rs` 把 table、tr、td 当块边界；阅读区经组件库 `MarkdownBlock` 绘制，它有 `Table`

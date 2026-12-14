@@ -31,7 +31,8 @@ const FIELDS: [(&str, &str, Field); 6] = [
 ];
 
 pub struct Seeking {
-    pub input: Entity<TextInput>,
+    /// None until a window opens: a login start has none.
+    pub input: Option<Entity<TextInput>>,
     pub field: Field,
     /// The first and last day picked.
     pub days: Option<(Date, Date)>,
@@ -39,26 +40,37 @@ pub struct Seeking {
     pub unsearched: Option<u64>,
     /// Numbers edits; only the last one searches.
     edits: u64,
-    _typed: Subscription,
+    _typed: Option<Subscription>,
 }
 
 impl Seeking {
-    pub fn new(window: &mut Window, cx: &mut Context<Mail>) -> Self {
-        let (input, typed) = Self::input(String::new(), window, cx);
-        Seeking {
-            input,
+    pub fn new(window: Option<&mut Window>, cx: &mut Context<Mail>) -> Self {
+        let mut seeking = Seeking {
+            input: None,
             field: Field::All,
             days: None,
             unsearched: None,
             edits: 0,
-            _typed: typed,
+            _typed: None,
+        };
+        if let Some(window) = window {
+            seeking.rehome(window, cx);
         }
+        seeking
     }
 
     /// A new window needs a new box: focus is per-window.
     pub fn rehome(&mut self, window: &mut Window, cx: &mut Context<Mail>) {
-        let words = self.input.read(cx).text().to_owned();
-        (self.input, self._typed) = Self::input(words, window, cx);
+        let words = self.words(cx).to_owned();
+        let (input, typed) = Self::input(words, window, cx);
+        (self.input, self._typed) = (Some(input), Some(typed));
+    }
+
+    /// What the box holds; nothing before it exists.
+    fn words<'a>(&self, cx: &'a App) -> &'a str {
+        self.input
+            .as_ref()
+            .map_or("", |input| input.read(cx).text())
     }
 
     fn input(
@@ -89,7 +101,7 @@ impl Seeking {
         held: &[MessageId],
         cx: &App,
     ) -> Result<Option<Search>, String> {
-        let words = self.input.read(cx).text().trim().to_owned();
+        let words = self.words(cx).trim().to_owned();
         if words.is_empty() && self.days.is_none() {
             return Ok(None);
         }
@@ -199,7 +211,10 @@ impl Mail {
             .flex_col()
             .gap_2()
             .p_2()
-            .child(SearchInput::new("mail-search", &self.seeking.input).size(ControlSize::Sm))
+            .children(
+                (self.seeking.input.as_ref())
+                    .map(|input| SearchInput::new("mail-search", input).size(ControlSize::Sm)),
+            )
             .child(
                 div()
                     .flex()
@@ -235,7 +250,8 @@ impl Mail {
     pub fn stop_seeking(&mut self, cx: &mut Context<Self>) {
         self.seeking.field = Field::All;
         self.seeking.days = None;
-        let input = self.seeking.input.clone();
-        input.update(cx, |input, cx| input.set_text("", cx));
+        if let Some(input) = self.seeking.input.clone() {
+            input.update(cx, |input, cx| input.set_text("", cx));
+        }
     }
 }

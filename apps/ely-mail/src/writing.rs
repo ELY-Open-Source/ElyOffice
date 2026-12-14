@@ -183,14 +183,17 @@ fn answered(store: &Store, id: MessageId, how: How) -> Result<Opening> {
     })
 }
 
-/// Quit and closing the main window ask each message first.
-pub fn guard_leaving(mail: WeakEntity<Mail>, window: &mut Window, cx: &mut App) {
-    let quitting = mail.clone();
+/// Quit asks each message, then the Outbox, first.
+pub fn guard_quit(mail: WeakEntity<Mail>, cx: &mut App) {
     ely_ui::commands::route_quit(cx, move |cx| {
-        if may_leave(&quitting, cx) {
+        if may_leave(&mail, cx) {
             ely_ui::draining::quit_now(cx);
         }
     });
+}
+
+/// Closing the main window asks, unless the tray keeps it.
+pub fn guard_leaving(mail: WeakEntity<Mail>, window: &mut Window, cx: &mut App) {
     // A kept window closes to the tray; only quitting asks.
     ely_gpui_component::shell::guard_close(window, cx, move |_, cx| {
         ely_ui::tray::kept(cx) || may_leave(&mail, cx)

@@ -335,3 +335,27 @@ fn a_hostile_href_never_becomes_a_link() {
     };
     assert_eq!(inline.links, [(0..1, "mailto:x@a.example".to_owned())]);
 }
+
+#[test]
+fn a_pixel_sized_by_style_is_a_tracker_too() {
+    let page = page::html(
+        "<img src='https://ex.com/a.png'>\
+         <img src='https://ex.com/p.gif' width='1' height='1'>\
+         <img src='https://ex.com/s.gif' style='WIDTH: 1px; height:0 !important'>\
+         <img src='https://ex.com/big.png' width='1' height='1' style='width:600px;height:300px'>\
+         <img src='https://ex.com/h.png' style='display:none'>\
+         <img src='https://ex.com/i.gif' style='width:1px!important;height:1px !important;width:600px;height:300px'>\
+         <img src='https://ex.com/w.png' style='width:1px;height:1px;width:600px;height:300px'>",
+        &[],
+    );
+    assert_eq!(
+        page.remote,
+        [
+            "https://ex.com/a.png".to_owned(),
+            "https://ex.com/big.png".to_owned(),
+            "https://ex.com/w.png".to_owned()
+        ],
+        "only seen pictures of real size are fetched"
+    );
+    assert_eq!(page.trackers, 4, "three pixels and the hidden one");
+}

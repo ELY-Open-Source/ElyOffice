@@ -34,7 +34,7 @@ pub use ending::at_thread_end;
 pub use opening::install_no_launch_files;
 pub use opening::{Ask, Opened, ask_again, launch_files, mail_link, on_ask, on_open};
 pub use outward::outward;
-pub use run::{run, window_options};
+pub use run::{run, run_with_tray, window_options};
 pub use screen::move_to_display;
 pub use shell::{Root, Shell, blank, document_root, root, set_document_menus, tool_root};
 pub use tasks::{LongTask, TaskState};

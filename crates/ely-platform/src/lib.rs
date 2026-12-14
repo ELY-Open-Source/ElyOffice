@@ -15,6 +15,7 @@ pub mod interface_font;
 pub mod locale;
 pub mod lock;
 pub mod logging;
+pub mod login_start;
 pub mod media;
 pub mod memory;
 pub mod print;

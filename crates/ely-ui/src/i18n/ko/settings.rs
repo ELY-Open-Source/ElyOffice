@@ -10,6 +10,35 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("settings.title", "설정"),
     ("settings.mail", "메일"),
     ("settings.notify", "새 메일 알림"),
+    ("settings.remote", "웹 그림"),
+    (
+        "settings.remote.hint",
+        "항상은 자동으로 불러오고, 묻기는 선택을 기다리며, 안 함은 모두 차단합니다. 추적 픽셀은 불러오지 않습니다.",
+    ),
+    ("settings.remote.always", "항상"),
+    ("settings.remote.ask", "묻기"),
+    ("settings.remote.never", "안 함"),
+    (
+        "settings.remote.unread",
+        "저장된 선택을 읽을 수 없어 묻기를 적용합니다: {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "웹 그림 설정을 저장하지 못했습니다: {error}",
+    ),
+    ("settings.login", "로그인 시 시작"),
+    (
+        "settings.login.hint",
+        "창 없이 트레이에서 시작해 메일을 동기화하고 새 메일 알림을 표시합니다.",
+    ),
+    (
+        "settings.login.unsaved",
+        "로그인 시 시작 설정을 변경하지 못했습니다: {error}",
+    ),
+    (
+        "settings.login.unread",
+        "로그인 시 시작 여부를 읽지 못했습니다: {error}",
+    ),
     (
         "settings.notify.hint",
         "알림에는 보낸 사람만 나오고 메시지 내용은 나오지 않습니다. 잠금 화면에 무엇이 보일지는 시스템이 정합니다.",

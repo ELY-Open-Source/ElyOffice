@@ -18,6 +18,7 @@ mod flow;
 mod identity;
 mod kinds;
 mod letter;
+mod login;
 mod looking;
 mod mail;
 mod markup;
@@ -31,6 +32,7 @@ mod panes;
 mod pictures;
 mod reader;
 mod reading;
+mod remote;
 mod removing;
 mod rules;
 mod seeking;
@@ -48,5 +50,5 @@ mod tests;
 use ely_platform::AppId;
 
 fn main() {
-    ely_ui::run(AppId::Mail, |_, _| {}, mail::open, None);
+    ely_ui::run_with_tray(AppId::Mail, |_, _| {}, mail::open, mail::open_in_tray);
 }

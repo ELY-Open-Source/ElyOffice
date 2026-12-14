@@ -46,6 +46,10 @@ pub(super) const FR: &[(&str, &str)] = &[
         "mail.reader.trackers",
         "Pixels de suivi jamais chargés : {n}",
     ),
+    (
+        "mail.reader.never",
+        "Images web non chargées ({n}) ; bloquées par vos paramètres",
+    ),
     ("mail.reader.load", "Charger les images"),
     ("mail.reader.trust", "Toujours charger depuis {sender}"),
     (

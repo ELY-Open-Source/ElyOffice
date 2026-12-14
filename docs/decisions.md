@@ -1846,3 +1846,11 @@ beta`（`.work/R14.29/window4.ps1`（本机，未入库））。组件库 ely-do
 ## 2026-12-14 默认界面字体随系统（#228，用户定）
 
 用户答卡片：共享设置的界面字体 `ui_font` 为空时，不再用主题自带的 Inter，改用系统的界面字体；Inter 与其余字体仍可在“通用”里选。首次要用默认时定一次并留住（`ely_ui::theme` 的 `default_font`，候选在 `ely_platform::interface_font`；选了字体即不查）：macOS 用 gpui 的 `.SystemUIFont`（即系统字体）；Windows 有 `%WINDIR%\Fonts\SegUIVar.ttf`（Windows 11）时先取 Segoe UI Variable Text，再 Segoe UI，再 `.SystemUIFont`（gpui 取图标标题字体，随语言，如中文系统的 Microsoft YaHei UI）；Linux 上 gpui 的 `.SystemUIFont` 是 IBM Plex Sans 而非桌面字体，故先取 `gsettings` 的 `org.gnome.desktop.interface font-name`（GNOME、Ubuntu，KDE 也写它；取 Pango 描述的第一族，去掉样式词与字号），其族不在时才跑 `fc-match` 的 sans-serif。gpui 找不到字体时静默退回，故 `.SystemUIFont` 以外的候选以 gpui 的字体列表核对（只在有这类候选时列一次，本机 Windows 不到 1 毫秒）；都没有即用 Inter 并记警告。macOS 的默认（`.SystemUIFont`）不在字体列表里，设置里的字体框此时空着，选字照常。
+
+## 2026-12-14 ElyMail 可选登录后启动（#229，用户定）
+
+用户答卡片：ElyMail 设置“邮件”一节加开关“登录时启动”，默认关，只在关窗留在托盘时显示。开关的状态即系统自己的登记，不另存一份（`ely_platform::login_start`）：Windows 为 HKCU `Run` 下的值 `Ely Office ElyMail`；macOS 为 `~/Library/LaunchAgents/ely.zacharyzhang.office.mail.login.plist`（下次登录时 launchd 读，现在不加载）；Linux 为 XDG autostart 的 `ely-mail.desktop`（`[Desktop Entry]` 组内的 `Hidden=true` 或 GNOME 的关闭标记算关；Exec 经 `/usr/bin/env` 起程序，免得 GLib 在展开 `%%` 前找程序；当前程序确在 AppImage 的挂载里时写 `$APPIMAGE ely-mail`，免得指向登录后已卸下的挂载）。登记的命令带 `--tray`：应用经 `ely_ui::run_with_tray` 声明不开窗的起法，ElyMail 不建窗口即起邮件、同步与托盘（X11、Wayland 不理会隐藏窗口，故不建），搜索框到第一次开窗时才建；应用没有托盘时记警告并退出；已在运行时 `--tray` 不转交、静静退出；没有声明的应用照常开窗。Windows 卸载该应用时删同名的值；macOS、Linux 没有卸载程序，删掉应用后留下的登记只是登录时起不来。
+
+## 2026-12-14 ElyMail 网络图片的全局选项（#230，用户定）
+
+用户答卡片：设置“邮件”一节加三档“总是／询问／从不”，存于 ElyMail 的设置 `remote_pictures`，缺省为“询问”，即 PRD 第 429 行的现状（逐封或按发件人允许）。“总是”打开每封信即载入网络图片，跟踪像素与隐藏的图片仍从不取；“从不”连信任的发件人也不载入，阅读区只说还有几张没载入，不给载入按钮；改成“从不”时正在取的一批不再发新请求，跳转也由 Ely 逐跳跟随、每跳前核对（`fetch::picture_while`），被停下的图在改回时补取。设置未读完前什么都不载入；读不出时按“询问”并在该行说明。改选即对已打开的信生效，已载入的图片留着。只用内联样式标成一两像素的图与属性标的一样算跟踪像素，从不取（同一属性先取最后一条 `!important`，否则最后一条）。窗口未开时从托盘退出，照常先问未发的信。

@@ -112,7 +112,7 @@ fn offline_mail_reads_searches_keeps_drafts_and_queues() {
         "nothing opens unfetched"
     );
     cx.update(|_, app| {
-        let input = mail.read(app).seeking.input.clone();
+        let input = mail.read(app).seeking.input.clone().unwrap();
         input.update(app, |input, cx| input.set_text("budget", cx));
     });
     cx.executor().advance_clock(Duration::from_millis(250));

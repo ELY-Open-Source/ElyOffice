@@ -40,6 +40,10 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     ("mail.reader.blocked", "차단된 웹 그림: {n}개"),
     ("mail.reader.trackers", "불러오지 않은 추적 픽셀: {n}개"),
+    (
+        "mail.reader.never",
+        "웹 그림을 불러오지 않았습니다({n}개). 설정에 따라 차단되었습니다.",
+    ),
     ("mail.reader.load", "그림 불러오기"),
     ("mail.reader.trust", "{sender}에게서 항상 불러오기"),
     (

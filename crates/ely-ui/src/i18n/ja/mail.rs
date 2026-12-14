@@ -43,6 +43,10 @@ pub(super) const JA: &[(&str, &str)] = &[
         "mail.reader.trackers",
         "読み込まなかったトラッキングピクセル: {n}",
     ),
+    (
+        "mail.reader.never",
+        "Web 画像を読み込みませんでした（{n}）: 設定により遮断されています",
+    ),
     ("mail.reader.load", "画像を読み込む"),
     ("mail.reader.trust", "{sender} からは常に読み込む"),
     (

@@ -203,6 +203,89 @@ fn allowed_pictures_come_and_a_trusted_sender_needs_no_asking() {
 }
 
 #[test]
+fn always_loads_every_letter_and_never_not_even_a_trusted_one() {
+    use crate::remote::Policy;
+    let (web, served) = pictures();
+    let dir = tempfile::tempdir().unwrap();
+    seeded(dir.path(), &web);
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    mail.update(cx, |mail, cx| mail.set_policy(Policy::Always, cx));
+    pick(&mail, "first", cx);
+    settle(cx, |app| picture_came(&mail, &web, app));
+    assert_eq!(served.load(Ordering::SeqCst), 1);
+    on_picked(&mail, cx, |mail, id, cx| mail.trust_sender(id, true, cx));
+    mail.update(cx, |mail, cx| mail.set_policy(Policy::Never, cx));
+    pick(&mail, "second", cx);
+    on_picked(&mail, cx, Mail::load_pictures);
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        let open = opened(&mail, app).unwrap();
+        assert!(open.trusted && !open.pictures.contains_key(&web) && !open.fetching);
+    });
+    assert_eq!(
+        served.load(Ordering::SeqCst),
+        1,
+        "Never fetched nothing more"
+    );
+    let saved =
+        cx.update(|_, app| ely_platform::settings::Store::at(mail.read(app).settings.clone()));
+    assert_eq!(
+        saved.read().unwrap().get("remote_pictures"),
+        Some(&"never".into())
+    );
+}
+
+#[test]
+fn nothing_loads_before_the_choice_is_read_and_never_stops_a_fetch() {
+    use crate::remote::Policy;
+    let (web, served) = pictures();
+    let dir = tempfile::tempdir().unwrap();
+    seeded(dir.path(), &web);
+    let mut cx = TestAppContext::single();
+    let (mail, cx) = window(&mut cx, dir.path(), Keys::default());
+    pick(&mail, "first", cx);
+    on_picked(&mail, cx, |mail, id, cx| {
+        mail.remote.read = None;
+        mail.load_pictures(id, cx);
+        assert!(!mail.loads(true), "unread loads nothing, trusted or not");
+    });
+    cx.run_until_parked();
+    assert_eq!(served.load(Ordering::SeqCst), 0);
+    // Started, then Never before any request goes.
+    on_picked(&mail, cx, |mail, id, cx| {
+        mail.remote.read = Some(Ok(Policy::Ask));
+        mail.load_pictures(id, cx);
+        mail.set_policy(Policy::Never, cx);
+    });
+    cx.run_until_parked();
+    cx.update(|_, app| {
+        let open = opened(&mail, app).unwrap();
+        assert!(!open.fetching && !open.pictures.contains_key(&web));
+    });
+    assert_eq!(
+        served.load(Ordering::SeqCst),
+        0,
+        "the stopped fetch sent nothing"
+    );
+    mail.update(cx, |mail, cx| mail.set_policy(Policy::Always, cx));
+    settle(cx, |app| picture_came(&mail, &web, app));
+    assert_eq!(served.load(Ordering::SeqCst), 1);
+    // Never, then Always, before the stopped batch ends.
+    mail.update(cx, |mail, cx| mail.set_policy(Policy::Ask, cx));
+    pick(&mail, "second", cx);
+    cx.run_until_parked();
+    cx.update(|_, app| assert!(!picture_came(&mail, &web, app), "Ask waits"));
+    on_picked(&mail, cx, |mail, id, cx| {
+        mail.load_pictures(id, cx);
+        mail.set_policy(Policy::Never, cx);
+        mail.set_policy(Policy::Always, cx);
+    });
+    settle(cx, |app| picture_came(&mail, &web, app));
+    assert_eq!(served.load(Ordering::SeqCst), 2);
+}
+
+#[test]
 fn a_message_with_only_headers_says_so() {
     let dir = tempfile::tempdir().unwrap();
     seeded(dir.path(), "https://example.invalid/a.png");

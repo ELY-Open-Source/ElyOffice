@@ -10,6 +10,35 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("settings.title", "Cài đặt"),
     ("settings.mail", "Thư"),
     ("settings.notify", "Thông báo thư mới"),
+    ("settings.remote", "Ảnh từ web"),
+    (
+        "settings.remote.hint",
+        "Luôn luôn tự động tải ảnh từ web, Hỏi chờ bạn chọn và Không bao giờ chặn hết; điểm ảnh theo dõi không bao giờ được tải.",
+    ),
+    ("settings.remote.always", "Luôn luôn"),
+    ("settings.remote.ask", "Hỏi"),
+    ("settings.remote.never", "Không bao giờ"),
+    (
+        "settings.remote.unread",
+        "Không đọc được lựa chọn đã lưu nên áp dụng Hỏi: {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "Không thể lưu cài đặt ảnh từ web: {error}",
+    ),
+    ("settings.login", "Khởi chạy khi đăng nhập"),
+    (
+        "settings.login.hint",
+        "Khởi chạy trong khay hệ thống không mở cửa sổ, đồng bộ thư và hiện thông báo thư mới.",
+    ),
+    (
+        "settings.login.unsaved",
+        "Không thể thay đổi cài đặt khởi chạy khi đăng nhập: {error}",
+    ),
+    (
+        "settings.login.unread",
+        "Không đọc được trạng thái khởi chạy khi đăng nhập: {error}",
+    ),
     (
         "settings.notify.hint",
         "Thông báo chỉ nêu người gửi, không bao giờ nêu nội dung thư; màn hình khóa hiển thị gì là do hệ thống quyết định.",

@@ -2447,6 +2447,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "ureq",
+ "url",
  "winreg",
 ]
 

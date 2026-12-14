@@ -10,6 +10,35 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("settings.title", "Paramètres"),
     ("settings.mail", "Courrier"),
     ("settings.notify", "Notifications de nouveau courrier"),
+    ("settings.remote", "Images web"),
+    (
+        "settings.remote.hint",
+        "Toujours charge automatiquement les images web, Demander attend votre choix et Jamais les bloque ; les pixels de suivi ne sont jamais chargés.",
+    ),
+    ("settings.remote.always", "Toujours"),
+    ("settings.remote.ask", "Demander"),
+    ("settings.remote.never", "Jamais"),
+    (
+        "settings.remote.unread",
+        "Le choix enregistré est illisible ; Demander s’applique : {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "Le réglage des images web n’a pas pu être enregistré : {error}",
+    ),
+    ("settings.login", "Démarrer à l’ouverture de session"),
+    (
+        "settings.login.hint",
+        "Démarre dans la barre d’état sans fenêtre, synchronise le courrier et affiche les alertes de nouveaux messages.",
+    ),
+    (
+        "settings.login.unsaved",
+        "Impossible de modifier le démarrage à l’ouverture de session : {error}",
+    ),
+    (
+        "settings.login.unread",
+        "Impossible de savoir si le démarrage à l’ouverture de session est activé : {error}",
+    ),
     (
         "settings.notify.hint",
         "Une notification nomme l’expéditeur, jamais le message ; ce que montre l’écran de verrouillage dépend du système.",

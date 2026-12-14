@@ -114,6 +114,7 @@ fn launch_from(args: impl Iterator<Item = OsString>) -> io::Result<Launch> {
     for arg in args {
         match arg.to_str() {
             Some(NEW_WINDOW) => launch.new_window = true,
+            Some(ely_platform::login_start::TRAY) => launch.tray = true,
             _ => launch.files.push(launch_arg(arg)?),
         }
     }
@@ -417,6 +418,17 @@ mod launch_tests {
     }
 
     #[test]
+    fn a_login_start_is_a_flag_not_a_file() {
+        let launch = launch_from(["--tray"].into_iter().map(Into::into)).expect("read");
+        assert!(launch.tray && launch.files.is_empty());
+        assert!(
+            !launch_from(["a.eml"].into_iter().map(Into::into))
+                .expect("read")
+                .tray
+        );
+    }
+
+    #[test]
     fn new_window_is_a_flag_not_a_file() {
         let launch =
             launch_from(["a.xlsx", "--new-window"].into_iter().map(Into::into)).expect("read");
@@ -539,6 +551,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
             new_window: false,
+            tray: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         took
@@ -588,6 +601,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
             new_window: true,
+            tray: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         cx.run_until_parked();
@@ -601,6 +615,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("y.md")],
             new_window: true,
+            tray: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         cx.run_until_parked();
@@ -658,6 +673,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
             new_window: true,
+            tray: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         // Stop once the window is taken, before its files queue.

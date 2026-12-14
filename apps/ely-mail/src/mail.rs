@@ -100,6 +100,8 @@ pub struct Mail {
     /// Mail's storage rows in settings.
     pub cache: crate::storage::Cache,
     pub cap: crate::capacity::Cap,
+    pub remote: crate::remote::Remote,
+    pub login: crate::login::Login,
     pub settings: PathBuf,
     pub syncs: Syncs,
     /// Numbers every sync, even across forgotten accounts.
@@ -149,14 +151,41 @@ pub fn text(cx: &App, key: &str, args: &[(&str, &str)]) -> SharedString {
 }
 
 pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
-    let dir = match ely_platform::data_dir(app) {
-        Ok(dir) => dir,
+    let mail = start(system_parts(app), Some(window), cx);
+    let root = attach(app, &mail, false, window, cx);
+    taken(app, &mail, cx);
+    root
+}
+
+/// A login start: mail syncs and alerts from the tray.
+pub fn open_in_tray(app: AppId, cx: &mut App) {
+    in_tray(app, system_parts(app), cx);
+}
+
+pub(crate) fn in_tray(app: AppId, parts: Parts, cx: &mut App) -> Entity<Mail> {
+    let mail = start(parts, None, cx);
+    taken(app, &mail, cx);
+    mail
+}
+
+fn system_parts(app: AppId) -> Parts {
+    match ely_platform::data_dir(app) {
+        Ok(dir) => Parts::system(&dir),
         Err(error) => ely_platform::startup::fail(app, &format!("{error:#}")),
-    };
-    let parts = Parts::system(&dir);
+    }
+}
+
+fn start(parts: Parts, window: Option<&mut Window>, cx: &mut App) -> Entity<Mail> {
     let mail = cx.new(|cx| Mail::new(parts, window, cx));
     crate::storage::install(mail.downgrade(), cx);
-    let root = attach(app, &mail, false, window, cx);
+    crate::remote::install(mail.downgrade(), cx);
+    // Quitting asks first, with or without a window.
+    crate::writing::guard_quit(mail.downgrade(), cx);
+    mail
+}
+
+/// Takes launch files and keeps the tray.
+fn taken(app: AppId, mail: &Entity<Mail>, cx: &mut App) {
     // Message files open to read; others go into a draft.
     let files = ely_ui::launch_files(cx);
     mail.update(cx, |mail, cx| mail.take_files(files, cx));
@@ -178,7 +207,6 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     if let Err(error) = tray {
         log::warn!("mail: no tray, so closing the window quits: {error:#}");
     }
-    root
 }
 
 const TRAY_PNG: &[u8] = include_bytes!("../../../assets/icons/ely-mail.png");
@@ -204,7 +232,7 @@ pub(crate) fn attach(
 }
 
 impl Mail {
-    pub fn new(parts: Parts, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(parts: Parts, window: Option<&mut Window>, cx: &mut Context<Self>) -> Self {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("mail")
@@ -257,6 +285,8 @@ impl Mail {
             unimporting: None,
             cache: Default::default(),
             cap: Default::default(),
+            remote: Default::default(),
+            login: Default::default(),
             settings: parts.settings,
             syncs: Syncs::new(),
             runs: 0,
@@ -285,6 +315,8 @@ impl Mail {
         };
         mail.read_accounts(cx);
         mail.read_cap(cx);
+        mail.read_remote(cx);
+        mail.read_login(cx);
         Self::sync_on_a_timer(cx);
         Self::look_on_a_timer(cx);
         Self::answer_notices(cx);

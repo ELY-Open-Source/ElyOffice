@@ -386,17 +386,8 @@ fn unseen(attrs: &[(LocalName, String)]) -> bool {
         return false;
     };
     let mut collapsed = (false, false);
-    for declaration in style.split(';') {
-        let Some((key, value)) = declaration.split_once(':') else {
-            continue;
-        };
-        let key = key.trim().to_ascii_lowercase();
-        let value = value.trim().to_ascii_lowercase();
-        let value = match value.strip_suffix("important").map(str::trim_end) {
-            Some(rest) if rest.ends_with('!') => rest[..rest.len() - 1].trim_end(),
-            _ => value.as_str(),
-        };
-        match (key.as_str(), value) {
+    for (key, value, _) in declarations(style) {
+        match (key.as_str(), value.as_str()) {
             ("display", "none") | ("visibility", "hidden") | ("mso-hide", "all") => return true,
             ("max-height", "0" | "0px") => collapsed.0 = true,
             ("overflow", "hidden") => collapsed.1 = true,
@@ -406,10 +397,36 @@ fn unseen(attrs: &[(LocalName, String)]) -> bool {
     collapsed == (true, true)
 }
 
-/// A one- or two-pixel picture is a tracker.
+/// An inline style's declarations, lowercase; and whether `!important`.
+fn declarations(style: &str) -> impl Iterator<Item = (String, String, bool)> + '_ {
+    style.split(';').filter_map(|declaration| {
+        let (key, value) = declaration.split_once(':')?;
+        let value = value.trim().to_ascii_lowercase();
+        let (value, important) = match value.strip_suffix("important").map(str::trim_end) {
+            Some(rest) if rest.ends_with('!') => {
+                (rest[..rest.len() - 1].trim_end().to_owned(), true)
+            }
+            _ => (value, false),
+        };
+        Some((key.trim().to_ascii_lowercase(), value, important))
+    })
+}
+
+/// A one- or two-pixel picture is a tracker; style wins.
 fn pixel(attrs: &[(LocalName, String)]) -> bool {
-    let small = |name| {
-        value(attrs, name).is_some_and(|size| {
+    let styled: Vec<_> =
+        value(attrs, "style").map_or_else(Vec::new, |style| declarations(style).collect());
+    let small = |name: &str| {
+        // The last important one, else the last one.
+        let last = |important: bool| {
+            (styled.iter().rev())
+                .find(|(key, _, marked)| key == name && (*marked || !important))
+                .map(|(_, size, _)| size.as_str())
+        };
+        let size = last(true)
+            .or_else(|| last(false))
+            .or_else(|| value(attrs, name));
+        size.is_some_and(|size| {
             let size = size.trim().trim_end_matches("px");
             size.parse::<f32>().is_ok_and(|size| size <= 2.0)
         })

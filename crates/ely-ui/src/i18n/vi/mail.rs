@@ -40,6 +40,10 @@ pub(super) const VI: &[(&str, &str)] = &[
         "mail.reader.trackers",
         "Điểm ảnh theo dõi không bao giờ được tải: {n}",
     ),
+    (
+        "mail.reader.never",
+        "Không tải ảnh từ web ({n}); đã chặn theo cài đặt của bạn",
+    ),
     ("mail.reader.load", "Tải ảnh"),
     ("mail.reader.trust", "Luôn tải từ {sender}"),
     ("mail.reader.trusted", "Ảnh từ {sender} được tải tự động"),

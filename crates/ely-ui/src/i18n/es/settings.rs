@@ -10,6 +10,35 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("settings.title", "Ajustes"),
     ("settings.mail", "Correo"),
     ("settings.notify", "Notificaciones de correo nuevo"),
+    ("settings.remote", "Imágenes web"),
+    (
+        "settings.remote.hint",
+        "Siempre carga las imágenes web automáticamente, Preguntar espera tu decisión y Nunca las bloquea; los píxeles de seguimiento nunca se cargan.",
+    ),
+    ("settings.remote.always", "Siempre"),
+    ("settings.remote.ask", "Preguntar"),
+    ("settings.remote.never", "Nunca"),
+    (
+        "settings.remote.unread",
+        "No se puede leer la opción guardada, así que se aplica Preguntar: {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "No se pudo guardar el ajuste de imágenes web: {error}",
+    ),
+    ("settings.login", "Iniciar al iniciar sesión"),
+    (
+        "settings.login.hint",
+        "Se inicia en la bandeja sin ventana, sincroniza el correo y muestra avisos de correo nuevo.",
+    ),
+    (
+        "settings.login.unsaved",
+        "No se pudo cambiar el inicio al iniciar sesión: {error}",
+    ),
+    (
+        "settings.login.unread",
+        "No se pudo comprobar si el inicio al iniciar sesión está activado: {error}",
+    ),
     (
         "settings.notify.hint",
         "La notificación muestra el remitente, nunca el mensaje; el sistema decide qué se muestra en la pantalla de bloqueo.",

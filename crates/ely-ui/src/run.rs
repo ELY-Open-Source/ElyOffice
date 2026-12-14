@@ -11,12 +11,35 @@ use gpui::{
 use crate::opener::{Opened, Unopened};
 use crate::theme;
 
+/// Builds an app with no window, into its tray.
+type TrayStart = Box<dyn FnOnce(AppId, &mut App)>;
+
 /// Starts `app`; `more` builds later windows, if any.
 pub fn run<V: Render>(
     app: AppId,
     early: fn(AppId, &[std::path::PathBuf]),
     root: impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
     more: Option<crate::windows::More>,
+) {
+    start(app, early, root, more, None)
+}
+
+/// Like `run`; a login start (`--tray`) builds no window.
+pub fn run_with_tray<V: Render>(
+    app: AppId,
+    early: fn(AppId, &[std::path::PathBuf]),
+    root: impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
+    tray: impl FnOnce(AppId, &mut App) + 'static,
+) {
+    start(app, early, root, None, Some(Box::new(tray)))
+}
+
+fn start<V: Render>(
+    app: AppId,
+    early: fn(AppId, &[std::path::PathBuf]),
+    root: impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
+    more: Option<crate::windows::More>,
+    tray: Option<TrayStart>,
 ) {
     // The AppImage named no app.
     if env::value("ELY_PICK").is_some() {
@@ -33,6 +56,10 @@ pub fn run<V: Render>(
         let logged = format!("a launch argument has no place ({:?})", error.kind());
         startup::fail_shown(app, &logged, &format!("a launch argument has no place: {error}"))
     });
+    // Apps without a tray start open as usual.
+    let unasked = launch.tray && tray.is_none();
+    launch.tray &= tray.is_some();
+    let tray = tray.filter(|_| launch.tray);
     let set_aside = more.is_none() && crate::opening::one_window(&mut launch);
     // Before any lock is taken in the old folder.
     let (moved, admitted) = ely_platform::folder::at_start().unwrap_or_else(|error| {
@@ -50,6 +77,9 @@ pub fn run<V: Render>(
         startup::fail(app, &format!("logging did not start: {error:#}"));
     }
     moved.log();
+    if unasked {
+        log::info!("run: {} has no tray start, so it opens", app.name());
+    }
     if set_aside {
         log::info!(
             "run: {} opens one window; {} is set aside",
@@ -68,7 +98,11 @@ pub fn run<V: Render>(
     startup::guard(app);
     startup::no_window_restore();
     early(app, &launch.files);
-    let smoke = Smoke::from_env();
+    let smoke = match tray {
+        // A tray start draws nothing to smoke-test.
+        Some(_) => Smoke::Off,
+        None => Smoke::from_env(),
+    };
     // Nothing would draw, so nothing would quit.
     if smoke == Smoke::Document && !startup::awaiting() {
         startup::fail(app, "ELY_SMOKE=document needs a launch file in a paged app");
@@ -86,7 +120,7 @@ pub fn run<V: Render>(
     application.on_reopen(|cx| crate::tray::show_main(cx).detach());
     application.run(move |cx: &mut App| {
         let hands = crate::opening::keep(handed, cx);
-        open(app, smoke, (root, more), hands, cx)
+        open(app, (smoke, tray), (root, more), hands, cx)
     });
 }
 
@@ -120,7 +154,7 @@ impl Smoke {
 
 fn open<V: Render>(
     app: AppId,
-    smoke: Smoke,
+    (smoke, tray): (Smoke, Option<TrayStart>),
     (root, more): (
         impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
         Option<crate::windows::More>,
@@ -166,6 +200,10 @@ fn open<V: Render>(
     });
     // Listens before the window: none closes unheard.
     crate::draining::quit_with_last_window(cx);
+    if let Some(tray) = tray {
+        crate::opening::home(app, hands, cx);
+        return into_tray(app, tray, cx);
+    }
     let started = move |opened: Result<AnyWindowHandle, Unopened>, cx: &mut App| {
         crate::opening::home(app, hands, cx);
         match opened {
@@ -192,6 +230,18 @@ fn open<V: Render>(
         }
     };
     main_window(app, smoke, root, started, cx).detach();
+}
+
+/// A login start: no window, only the tray.
+fn into_tray(app: AppId, tray: TrayStart, cx: &mut App) {
+    tray(app, cx);
+    // No frame comes to mark the start.
+    startup::started();
+    if !crate::tray::kept(cx) {
+        log::warn!("run: {} has no tray, so its login start ends", app.name());
+        return crate::draining::quit_now(cx);
+    }
+    log::info!("run: {} started at login, in the tray", app.name());
 }
 
 /// Quits after the frame that showed the document.

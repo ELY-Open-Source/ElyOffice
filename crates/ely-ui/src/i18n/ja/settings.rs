@@ -10,6 +10,35 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("settings.title", "設定"),
     ("settings.mail", "メール"),
     ("settings.notify", "新着メールの通知"),
+    ("settings.remote", "Web 画像"),
+    (
+        "settings.remote.hint",
+        "「常に」は自動読み込み、「確認」は都度確認、「読み込まない」はすべて遮断します。トラッキングピクセルは読み込みません。",
+    ),
+    ("settings.remote.always", "常に"),
+    ("settings.remote.ask", "確認"),
+    ("settings.remote.never", "読み込まない"),
+    (
+        "settings.remote.unread",
+        "保存された設定を読み込めないため「確認」を適用します: {error}",
+    ),
+    (
+        "settings.remote.unsaved",
+        "Web 画像の設定を保存できませんでした: {error}",
+    ),
+    ("settings.login", "ログイン時に起動"),
+    (
+        "settings.login.hint",
+        "ウィンドウを開かずトレイで起動し、メールを同期して新着通知を表示します。",
+    ),
+    (
+        "settings.login.unsaved",
+        "ログイン時起動の設定を変更できませんでした: {error}",
+    ),
+    (
+        "settings.login.unread",
+        "ログイン時起動の状態を読み込めませんでした: {error}",
+    ),
     (
         "settings.notify.hint",
         "通知には差出人だけを表示し、メッセージの内容は表示しません。ロック画面に何を表示するかはシステムが決めます。",

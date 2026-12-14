@@ -80,6 +80,16 @@ pub fn add_document_rows(rows: Drawn<Vec<gpui::AnyElement>>, cx: &mut App) {
     cx.set_global(DocumentRows(rows));
 }
 
+/// ElyMail's own rows on the mail page.
+pub struct MailRows(pub Drawn<Vec<gpui::AnyElement>>);
+
+impl Global for MailRows {}
+
+/// The app's rows join every settings window's mail page.
+pub fn add_mail_rows(rows: Drawn<Vec<gpui::AnyElement>>, cx: &mut App) {
+    cx.set_global(MailRows(rows));
+}
+
 /// The settings every app follows.
 pub fn current(cx: &App) -> &Shared {
     &cx.global::<Current>().shared
