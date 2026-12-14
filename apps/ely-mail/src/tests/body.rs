@@ -37,7 +37,7 @@ fn seeded(dir: &std::path::Path, picture: &str, web: Option<&str>) {
     stored(dir, &bytes);
 }
 
-fn stored(dir: &std::path::Path, bytes: &[u8]) {
+pub(super) fn stored(dir: &std::path::Path, bytes: &[u8]) {
     let mut store = Store::open(dir).unwrap();
     let ann = store.add_account(&account("bo@example.com")).unwrap();
     let [inbox] = store
@@ -63,7 +63,7 @@ fn stored(dir: &std::path::Path, bytes: &[u8]) {
 }
 
 /// The one letter, opened; its body's selector.
-fn shown(mail: &Entity<Mail>, cx: &mut VisualTestContext) -> &'static str {
+pub(super) fn shown(mail: &Entity<Mail>, cx: &mut VisualTestContext) -> &'static str {
     settle(
         cx,
         |app| matches!(&mail.read(app).listing.mails, Some(Ok(rows)) if rows.len() == 1),
@@ -231,7 +231,11 @@ fn linked<'a>(
 }
 
 /// Presses and releases `button` at `at`; no frame between.
-fn pressed_at(at: gpui::Point<gpui::Pixels>, button: MouseButton, cx: &mut VisualTestContext) {
+pub(super) fn pressed_at(
+    at: gpui::Point<gpui::Pixels>,
+    button: MouseButton,
+    cx: &mut VisualTestContext,
+) {
     let modifiers = Modifiers::none();
     let down = MouseDownEvent {
         position: at,

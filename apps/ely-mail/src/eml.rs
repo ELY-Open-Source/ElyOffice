@@ -40,6 +40,7 @@ pub struct Shown {
     blocks: Rc<[MarkdownBlock]>,
     pictures: Rc<Pictures>,
     blocked: usize,
+    room: f32,
     pub files: Vec<Part>,
 }
 
@@ -55,6 +56,7 @@ impl From<Read> for Shown {
             blocks: body.blocks.into(),
             pictures: Rc::new(body.pictures),
             blocked: body.remote.len() + body.trackers,
+            room: body.room,
             files: mail.attachments,
         }
     }
@@ -227,11 +229,14 @@ fn contact(mailbox: &Mailbox) -> Contact {
 impl Render for Eml {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let title = text(cx, "mail.eml.title", &[]);
+        let room = match &self.shown {
+            Some(Ok(shown)) => shown.room,
+            _ => 0.0,
+        };
         Shell::new(title, &self.focus).secondary().child(
-            ScrollArea::new("mail-eml-scroll")
-                .vertical()
+            crate::reader::wide(ScrollArea::new("mail-eml-scroll"), room)
                 .size_full()
-                .child(div().p_6().child(self.page(cx))),
+                .child(crate::reader::widened(div().p_6(), room).child(self.page(cx))),
         )
     }
 }

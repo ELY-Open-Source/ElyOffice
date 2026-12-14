@@ -3486,15 +3486,24 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 做法：Cargo.toml、AGENTS.md 的 pin，Cargo.lock 只换 31 条源；`cargo check --workspace --locked` 过；第 1 轮 PASS，verify 通过
 - [ ] R29.36 新议题 #229（pnexus-wikii，2026-12-14 07:34Z，功能请求）：ElyMail 登录系统时自动启动，以便收新信提醒；参照 Thunderbird、Outlook、Foxmail
   - 依赖：无
-  - 做法（取推荐项）：ElyMail 设置加开关“登录系统时启动”，默认关；Windows 写 HKCU Run，macOS 用登录项，Linux 写 XDG autostart；由登录启动时不弹窗、只进托盘（ElyMail 已有托盘）。文案由 writer 写
+  - 推荐做法：ElyMail 设置加开关“登录系统时启动”，默认关；Windows 写 HKCU Run，macOS 用登录项，Linux 写 XDG autostart；由登录启动时不弹窗、只进托盘（ElyMail 已有托盘）。文案由 writer 写
+  - 等用户：做法已异步问用户（2026-12-14），答复前不动
 - [ ] R29.37 新议题 #230（pnexus-wikii，07:34Z，功能请求）：远程图片加全局选项“始终／询问（默认）／从不”，保留按发件人信任
   - 依赖：无
   - 查：PRD §429 定 HTML 邮件默认阻止远程图片与跟踪资源，可对当前邮件或发件人授权
-  - 做法（取推荐项）：ElyMail 设置加三档，默认“询问”即现状；“始终”载入远程图片但仍不取跟踪像素与隐藏图片；“从不”连按发件人信任也不载入；决定记 decisions。文案由 writer 写
-- [ ] R29.38 新议题 #231（pnexus-wikii，07:34Z，Windows，0.1.18）：QQ 邮箱网页带格式的信在 ElyMail 里 HTML 表格被拆成竖排纯文本，分隔线与颜色也丢
+  - 推荐做法：ElyMail 设置加三档，默认“询问”即现状；“始终”载入远程图片但仍不取跟踪像素与隐藏图片；“从不”连按发件人信任也不载入；决定记 decisions。文案由 writer 写
+  - 等用户：做法已异步问用户（2026-12-14），答复前不动
+- [x] R29.38 新议题 #231（pnexus-wikii，07:34Z，Windows，0.1.18）：QQ 邮箱网页带格式的信在 ElyMail 里 HTML 表格被拆成竖排纯文本，分隔线与颜色也丢
   - 依赖：无
   - 查：`ely_mail_engine::page::Block` 无表格，`page/build.rs` 把 table、tr、td 当块边界；阅读区经组件库 `MarkdownBlock` 绘制，它有 `Table`
   - 做法（取推荐项）：引擎加 `Block::Table`，只内容为行内的数据表成表（排版用的单列表与嵌套表照旧展开成块），阅读区映射为 `MarkdownBlock::Table`；颜色与对齐另议。修后答复（writer 撰）并关闭
+  - 实现：`page/build/grid.rs`。表至少两行、两列（按 colspan 计）、至多 24 列，格内没有可见的表、标题、列表、引用、代码或分隔线，且不是 `role=presentation`／`none`，才成 `Block::Table`；否则照旧展开，内层的数据表仍成表。首行为表头；colspan、rowspan 补空格，超出最宽行的格并入该行末格；列对齐取首个写了 `align` 或 `text-align` 的正文格；`caption` 放在表前；隐藏的行与格不进表，其中的网络图片计为拦下的。回信引用逐行写作“格 | 格”，摘要取格中文字。阅读区与 .eml 窗口映射为组件库的 `MarkdownBlock::Table`。文字颜色不做
+  - 测：`crates/ely-mail-engine/tests/tables.rs` 5 条；仿报告者的 .eml 在 ElyMail 里成四列表，表头与右对齐都在
+  - 第 1 轮 FAIL（reviewer）：隐藏 caption 的图片计两次；rowspan=0 当作 1，跨行越过行组；一格多段时同行后面格的选取与右键链接失效；24 列在窄阅读区被裁且不能横滚；`text-align:right!important` 不认。另记：每行只一格 colspan=2 的排版表也成表，稀疏表展开成大量空格
+  - 第 2 轮修：只走可见的 caption；rowspan 取 0 至 65534，0 到本行组末，换组清空；格内各段并成一段（保留换行与链接），图片在后，格内图片后还有文字的表照旧展开；至多 12 列，且须有一行至少两格；有表时阅读区与 .eml 窗口按最宽表每列 6rem 留最小宽度并可横滚；`!` 前即为对齐值。加 `apps/ely-mail/src/tests/cells.rs`（两段格旁的链接右键得到链接；去掉合并即失败），`tables.rs` 增至 8 条；12 列表在 900 像素宽的 .eml 窗口出横向滚动条，滚到底见第 12 列
+  - 第 2 轮 FAIL（reviewer）：跨行把格推过最宽行时并入末格，图后的字被提到图前；所需宽度只计列数，引用与列表缩进、外层内边距不计，深层引用里的表仍被裁。另记：会话最宽表含折叠的信，纯文字的当前信也被撑宽
+  - 第 3 轮修：先模拟各格的起始列（行组内跨行占位），宽度为实际最宽处，格不再溢出合并，被推出的格自成新列（与浏览器同）；所需宽度改为 rem：每列 6、边框 0.25，每层引用加 1.25，列表加标记列（至少 1.25，有序按末项编号位数各 0.7）与 0.5 的间距，外层 `p_6` 再加 3。`tables.rs` 9 条（加图后字的顺序）；`cells.rs` 加所需宽度的单测。15 层引用内的 12 列表在 982 像素宽（窗口最小宽）的 .eml 窗口横滚到底，末列与表的右边框都在。折叠的信仍计入宽度，未改
+  - 第 3 轮 PASS（reviewer）；另记列表末项按 start+len 估宽，比渲染多一号，跨位数时多留 0.7rem，不裁。verify 通过
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

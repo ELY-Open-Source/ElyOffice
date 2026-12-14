@@ -9,6 +9,8 @@ use crate::{
     html::{self, Data, Node},
 };
 
+mod grid;
+
 pub(super) fn page(text: &str, inline: &[Part]) -> Page {
     let (tree, short) = html::parse(text);
     let nodes = tree.nodes();
@@ -166,6 +168,7 @@ impl Build<'_> {
                 }
             }
             local_name!("blockquote") => self.quote(at, flow, context),
+            local_name!("table") if self.table(at, flow, context) => {}
             local_name!("ul") | local_name!("ol") | local_name!("menu") => {
                 let start = (*name == local_name!("ol")).then(|| {
                     // HTML integers are 32-bit; larger ones count from 1.

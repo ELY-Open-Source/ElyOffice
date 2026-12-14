@@ -23,6 +23,7 @@ use crate::{
 
 mod again;
 mod body;
+mod cells;
 mod chinese;
 mod contacts;
 mod controls;

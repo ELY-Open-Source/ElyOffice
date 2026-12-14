@@ -100,11 +100,13 @@ impl Mail {
             let alert = Alert::new("mail-thread-older", Severity::Info, words);
             div().debug_selector(|| "thread-older".into()).child(alert)
         });
+        let room = (thread.letters.iter())
+            .filter_map(|each| Some(each.open.as_ref().ok()?.body()?.room))
+            .fold(0.0, f32::max);
         let column = div().p_6().flex().flex_col().gap_4();
-        let scroll = ScrollArea::new("mail-reader-scroll")
-            .vertical()
+        let scroll = wide(ScrollArea::new("mail-reader-scroll"), room)
             .size_full()
-            .child(column.children(older).child(view));
+            .child(widened(column, room).children(older).child(view));
         self.body_menu_host(cx)
             .size_full()
             .child(scroll)
@@ -299,4 +301,21 @@ fn message(each: &Each, cx: &mut Context<Mail>) -> Message {
         };
     }
     message.snippet(body.snippet.clone())
+}
+
+/// Scrolls sideways too when a table needs the room (#231).
+pub(crate) fn wide(scroll: ScrollArea, room: f32) -> ScrollArea {
+    match room > 0.0 {
+        true => scroll,
+        false => scroll.vertical(),
+    }
+}
+
+/// A `p_6` column as wide as its tables need.
+pub(crate) fn widened(column: gpui::Div, room: f32) -> gpui::Div {
+    match room > 0.0 {
+        // Its own padding, both sides.
+        true => column.w_full().min_w(gpui::rems(room + 3.0)),
+        false => column,
+    }
 }
