@@ -14,6 +14,11 @@ pub(super) const KO: &[(&str, &str)] = &[
         "settings.notify.hint",
         "알림에는 보낸 사람만 나오고 메시지 내용은 나오지 않습니다. 잠금 화면에 무엇이 보일지는 시스템이 정합니다.",
     ),
+    ("settings.autostart", "로그인 시 ElyMail 시작"),
+    (
+        "settings.autostart.hint",
+        "창을 열지 않고 시작하며 새 메일을 확인합니다.",
+    ),
     ("settings.general", "일반"),
     ("settings.appearance", "모양"),
     ("settings.appearance.system", "시스템"),

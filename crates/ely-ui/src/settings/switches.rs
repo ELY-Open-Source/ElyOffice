@@ -30,6 +30,11 @@ pub const NOTIFY: Choice = Choice {
     key: "notifications",
     default: true,
 };
+/// ElyMail starts at login (#229).
+pub const AUTOSTART: Choice = Choice {
+    key: "autostart",
+    default: false,
+};
 /// Tracked deletions stay struck in the text (#143).
 pub const STRUCK: Choice = Choice {
     key: "deletions_struck",
@@ -40,7 +45,7 @@ pub const BY_KIND: Choice = Choice {
     key: "changes_by_kind",
     default: false,
 };
-const ALL: [Choice; 4] = [AUTOSAVE, NOTIFY, STRUCK, BY_KIND];
+const ALL: [Choice; 5] = [AUTOSAVE, NOTIFY, AUTOSTART, STRUCK, BY_KIND];
 
 /// Each choice and its latest switch.
 struct Switches {
@@ -166,12 +171,13 @@ mod tests {
 
     use ely_platform::settings::Store;
 
-    use super::{AUTOSAVE, NOTIFY, STRUCK, parse, save};
+    use super::{AUTOSAVE, AUTOSTART, NOTIFY, STRUCK, parse, save};
 
     #[test]
     fn a_switch_reads_strictly_and_absent_is_its_default() {
         assert!(!parse(AUTOSAVE, None).unwrap());
         assert!(parse(NOTIFY, None).unwrap());
+        assert!(!parse(AUTOSTART, None).unwrap());
         assert!(parse(AUTOSAVE, Some(&json!(true))).unwrap());
         assert!(!parse(NOTIFY, Some(&json!(false))).unwrap());
         for bad in [json!("yes"), json!(1), json!(null)] {

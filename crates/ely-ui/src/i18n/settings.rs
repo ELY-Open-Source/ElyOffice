@@ -14,6 +14,11 @@ pub(super) const EN: &[(&str, &str)] = &[
         "settings.notify.hint",
         "A notification names the sender, never the message; what the lock screen shows is the system's choice.",
     ),
+    ("settings.autostart", "Start ElyMail at login"),
+    (
+        "settings.autostart.hint",
+        "Starts without a window and checks for new mail.",
+    ),
     ("settings.general", "General"),
     ("settings.appearance", "Appearance"),
     ("settings.appearance.system", "System"),
@@ -190,6 +195,11 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     (
         "settings.notify.hint",
         "通知只写发件人，不含邮件内容；锁屏上显示什么由系统决定。",
+    ),
+    ("settings.autostart", "登录系统时启动 ElyMail"),
+    (
+        "settings.autostart.hint",
+        "不打开窗口，只在后台检查新邮件。",
     ),
     ("settings.general", "通用"),
     ("settings.appearance", "外观"),

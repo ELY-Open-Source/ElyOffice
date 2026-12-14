@@ -14,6 +14,11 @@ pub(super) const VI: &[(&str, &str)] = &[
         "settings.notify.hint",
         "Thông báo chỉ nêu người gửi, không bao giờ nêu nội dung thư; màn hình khóa hiển thị gì là do hệ thống quyết định.",
     ),
+    ("settings.autostart", "Khởi động ElyMail khi đăng nhập"),
+    (
+        "settings.autostart.hint",
+        "Khởi động không có cửa sổ và kiểm tra thư mới.",
+    ),
     ("settings.general", "Chung"),
     ("settings.appearance", "Giao diện"),
     ("settings.appearance.system", "Theo hệ thống"),

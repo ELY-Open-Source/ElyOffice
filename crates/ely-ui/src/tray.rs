@@ -191,6 +191,7 @@ pub fn show_main(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
         (None, Some(reopen)) => crate::run::main_window(
             app,
             crate::run::Smoke::Off,
+            false,
             move |_, window, cx| reopen(window, cx),
             |opened, _| match opened {
                 Ok(_) => log::info!("tray: the main window opened again"),

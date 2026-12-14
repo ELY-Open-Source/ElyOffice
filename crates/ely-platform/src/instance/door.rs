@@ -24,6 +24,8 @@ const ASK: u8 = 6;
 const ANSWER: u8 = 7;
 /// The hand-over wants a window of its own.
 const WINDOW: u8 = 8;
+/// The hand-over was a login start; it shows no window.
+const LOGIN: u8 = 9;
 /// How long a caller waits for an answer.
 const ANSWERING: Duration = Duration::from_secs(90);
 /// How long one caller may take, start to end.
@@ -107,7 +109,7 @@ fn answer(
         ));
     }
     // Names the frames this copy reads beyond the first ones.
-    ely_ipc::write_frame(&mut &*stream, OPEN, 0, &[WINDOW])?;
+    ely_ipc::write_frame(&mut &*stream, OPEN, 0, &[WINDOW, LOGIN])?;
     let mut launch = Launch::default();
     let mut first = Some(next(&mut timed, ASKED)?);
     if let Some((ASK, request)) = &first {
@@ -123,6 +125,7 @@ fn answer(
         match first.take().map_or_else(|| next(&mut timed, LONGEST), Ok)? {
             (PATH, bytes) => launch.files.push(path(bytes)?),
             (WINDOW, _) => launch.new_window = true,
+            (LOGIN, _) => launch.autostart = true,
             (DONE, _) => break,
             (tag, _) => {
                 return Err(io::Error::new(
@@ -133,9 +136,10 @@ fn answer(
         }
     }
     log::info!(
-        "instance: another copy handed over {} files, new window {}",
+        "instance: another copy handed over {} files, new window {}, login {}",
         launch.files.len(),
-        launch.new_window
+        launch.new_window,
+        launch.autostart
     );
     // No receipt: the caller reports the files untaken.
     if !deliver(launch) {
@@ -179,7 +183,12 @@ pub(super) fn hand(dir: &Path, launch: &Launch, wait: Duration) -> io::Result<()
                         "it is an older version that opens no second window; quit it and try again",
                     ));
                 }
-                return give(&stream, launch);
+                let mut launch = launch.clone();
+                if launch.autostart && !known.contains(&LOGIN) {
+                    log::warn!("instance: the running copy does not know a login start");
+                    launch.autostart = false;
+                }
+                return give(&stream, &launch);
             }
             // An old door file; the new one is coming.
             Ok((None, _)) if Instant::now() < deadline => {}
@@ -253,6 +262,9 @@ fn give(stream: &TcpStream, launch: &Launch) -> io::Result<()> {
     }
     if launch.new_window {
         ely_ipc::write_frame(&mut &*stream, WINDOW, 0, &[])?;
+    }
+    if launch.autostart {
+        ely_ipc::write_frame(&mut &*stream, LOGIN, 0, &[])?;
     }
     ely_ipc::write_frame(&mut &*stream, DONE, 0, &[])?;
     // The app may answer after the door's own wait.

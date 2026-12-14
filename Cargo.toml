@@ -66,6 +66,7 @@ objc2-core-foundation = { version = "0.3", default-features = false, features = 
 objc2 = "0.6"
 security-framework = "3.7"
 objc2-pdf-kit = { version = "0.3", default-features = false, features = ["PDFDocument", "PDFPage", "objc2-app-kit"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 imap-proto = "0.17"
 nom = "8"
 mail-builder = { version = "1.0", default-features = false }

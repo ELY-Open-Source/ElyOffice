@@ -14,6 +14,11 @@ pub(super) const DE: &[(&str, &str)] = &[
         "settings.notify.hint",
         "Eine Benachrichtigung nennt den Absender, nie die Nachricht; was der Sperrbildschirm zeigt, entscheidet das System.",
     ),
+    ("settings.autostart", "ElyMail bei der Anmeldung starten"),
+    (
+        "settings.autostart.hint",
+        "Startet ohne Fenster und prüft auf neue E-Mails.",
+    ),
     ("settings.general", "Allgemein"),
     ("settings.appearance", "Erscheinungsbild"),
     ("settings.appearance.system", "System"),

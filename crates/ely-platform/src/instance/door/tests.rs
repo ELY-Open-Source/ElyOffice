@@ -4,6 +4,7 @@ fn files(files: &[PathBuf]) -> Launch {
     Launch {
         files: files.to_vec(),
         new_window: false,
+        autostart: false,
     }
 }
 
@@ -50,9 +51,22 @@ fn a_hand_over_brings_every_path_whole() {
     let window = Launch {
         files,
         new_window: true,
+        autostart: false,
     };
     hand(dir.path(), &window, Duration::from_secs(2)).expect("a window asked");
     assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(window));
+}
+
+#[test]
+fn a_login_start_reaches_a_door_that_knows_it() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let heard = opened(dir.path());
+    let login = Launch {
+        autostart: true,
+        ..Launch::default()
+    };
+    hand(dir.path(), &login, Duration::from_secs(2)).expect("handed");
+    assert_eq!(heard.recv_timeout(Duration::from_secs(2)), Ok(login));
 }
 
 #[test]
@@ -70,6 +84,7 @@ fn an_old_copy_is_told_apart_before_anything_is_sent() {
     let window = Launch {
         files: vec![PathBuf::from("x.md")],
         new_window: true,
+        autostart: false,
     };
     let error = hand(dir.path(), &window, Duration::from_secs(2)).expect_err("an old copy");
     assert_eq!(error.kind(), io::ErrorKind::Unsupported, "{error}");
@@ -89,6 +104,7 @@ fn a_current_refusal_is_not_called_old() {
     let window = Launch {
         files: vec![PathBuf::from("x.md")],
         new_window: true,
+        autostart: false,
     };
     let error = hand(dir.path(), &window, Duration::from_secs(2)).expect_err("refused");
     assert_ne!(error.kind(), io::ErrorKind::Unsupported, "{error}");

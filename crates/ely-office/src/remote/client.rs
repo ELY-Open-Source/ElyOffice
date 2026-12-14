@@ -290,6 +290,7 @@ fn open(app: AppId, file: &str) -> Result<String, Fail> {
     let launch = Launch {
         files: vec![file.into()],
         new_window: false,
+        autostart: false,
     };
     match instance::hand(app, &launch) {
         Ok(()) => log::info!("{}: the command line handed a file over", app.slug()),

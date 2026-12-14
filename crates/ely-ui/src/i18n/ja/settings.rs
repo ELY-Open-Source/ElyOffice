@@ -14,6 +14,11 @@ pub(super) const JA: &[(&str, &str)] = &[
         "settings.notify.hint",
         "通知には差出人だけを表示し、メッセージの内容は表示しません。ロック画面に何を表示するかはシステムが決めます。",
     ),
+    ("settings.autostart", "サインイン時に ElyMail を起動"),
+    (
+        "settings.autostart.hint",
+        "ウィンドウを開かずに起動し、新着メールを確認します。",
+    ),
     ("settings.general", "一般"),
     ("settings.appearance", "外観"),
     ("settings.appearance.system", "システム"),

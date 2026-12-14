@@ -39,6 +39,7 @@ async fn open(cx: &mut TestAppContext) -> AnyWindowHandle {
         crate::run::main_window(
             APP,
             crate::run::Smoke::Off,
+            false,
             |_, window, cx| root(window, cx),
             |_, _| {},
             cx,
@@ -128,6 +129,7 @@ async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) 
         drop(crate::run::main_window(
             APP,
             crate::run::Smoke::Off,
+            false,
             |_, window, cx| root(window, cx),
             |_, _| {},
             cx,
@@ -140,6 +142,45 @@ async fn a_kept_app_closes_to_the_tray_and_opens_again(cx: &mut TestAppContext) 
         (1, 1),
         "the opening window is the one shown"
     );
+}
+
+// AppKit's status item needs the main thread.
+#[cfg(not(target_os = "macos"))]
+#[gpui::test]
+async fn a_login_window_removed_as_it_opens_keeps_the_tray(cx: &mut TestAppContext) {
+    installed(cx);
+    let Some(_host) = host::serve() else {
+        return eprintln!("SKIP: no tray host");
+    };
+    cx.update(crate::draining::quit_with_last_window);
+    let reopened = Rc::new(Cell::new(0));
+    keep(reopened.clone(), cx).expect("the tray shows");
+    cx.update(|cx| {
+        crate::run::main_window(
+            APP,
+            crate::run::Smoke::Off,
+            true,
+            |_, window, cx| root(window, cx),
+            |opened, cx| {
+                if let Ok(main) = opened {
+                    main.update(cx, |_, window, _| window.remove_window())
+                        .expect("the login window closes");
+                }
+            },
+            cx,
+        )
+    })
+    .await
+    .expect("a window");
+    cx.run_until_parked();
+    assert!(
+        cx.update(|cx| cx.windows().is_empty()),
+        "the login window leaves no window"
+    );
+    assert_eq!(cx.quit_requests(), 0, "the tray keeps the app");
+    let shown = cx.update(super::show_main).await;
+    assert!(shown.is_some(), "the tray opens the window again");
+    assert_eq!(reopened.get(), 1, "the main window is built again");
 }
 
 /// No tray host: the app closes as any other.
@@ -192,6 +233,7 @@ async fn a_main_window_closed_as_it_opens_is_never_taken(cx: &mut TestAppContext
         crate::run::main_window(
             APP,
             crate::run::Smoke::Off,
+            false,
             |_, window, cx| root(window, cx),
             |_, _| {},
             cx,

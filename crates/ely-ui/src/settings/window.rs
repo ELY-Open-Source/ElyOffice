@@ -461,17 +461,43 @@ impl SettingsView {
                 )
                 .name(text(cx, "settings.notify", &[]))
                 .on_change(|on, _, cx| super::switches::set(super::switches::NOTIFY, on, cx));
+                let autostart = Switch::new(
+                    "settings-autostart",
+                    super::switches::on(super::switches::AUTOSTART, cx),
+                )
+                .name(text(cx, "settings.autostart", &[]))
+                .on_change(|on, _, cx| set_autostart(on, cx));
                 SettingsSection::new(text(cx, "settings.mail", &[]))
                     .row(
                         SettingsRow::new(text(cx, "settings.notify", &[]))
                             .description(text(cx, "settings.notify.hint", &[]))
                             .control(notify),
                     )
+                    .row(
+                        SettingsRow::new(text(cx, "settings.autostart", &[]))
+                            .description(text(cx, "settings.autostart.hint", &[]))
+                            .control(autostart),
+                    )
                     .into_any_element()
             }
             "storage" => self.storage_page(this, cx),
             "diagnostics" => self.diagnostics_page(this, cx),
             _ => self.general(cx).into_any_element(),
+        }
+    }
+}
+
+/// Registers the login start before the switch shows it on.
+fn set_autostart(on: bool, cx: &mut gpui::App) {
+    match ely_platform::autostart::set(AppId::Mail, on) {
+        Ok(()) => super::switches::set(super::switches::AUTOSTART, on, cx),
+        Err(error) => {
+            log::warn!("settings: the login start stays as it was: {error}");
+            super::unsaved(
+                super::switches::AUTOSTART.key,
+                Some(error.to_string().into()),
+                cx,
+            );
         }
     }
 }

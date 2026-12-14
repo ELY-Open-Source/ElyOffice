@@ -14,6 +14,14 @@ pub(super) const FR: &[(&str, &str)] = &[
         "settings.notify.hint",
         "Une notification nomme l’expéditeur, jamais le message ; ce que montre l’écran de verrouillage dépend du système.",
     ),
+    (
+        "settings.autostart",
+        "Démarrer ElyMail à l’ouverture de session",
+    ),
+    (
+        "settings.autostart.hint",
+        "Démarre sans fenêtre et recherche le nouveau courrier.",
+    ),
     ("settings.general", "Général"),
     ("settings.appearance", "Apparence"),
     ("settings.appearance.system", "Système"),

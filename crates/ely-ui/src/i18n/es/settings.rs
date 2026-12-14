@@ -14,6 +14,11 @@ pub(super) const ES: &[(&str, &str)] = &[
         "settings.notify.hint",
         "La notificación muestra el remitente, nunca el mensaje; el sistema decide qué se muestra en la pantalla de bloqueo.",
     ),
+    ("settings.autostart", "Iniciar ElyMail al iniciar sesión"),
+    (
+        "settings.autostart.hint",
+        "Se inicia sin ventana y comprueba si hay correo nuevo.",
+    ),
     ("settings.general", "General"),
     ("settings.appearance", "Apariencia"),
     ("settings.appearance.system", "Sistema"),

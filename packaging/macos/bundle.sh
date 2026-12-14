@@ -95,6 +95,10 @@ if [ "$slug" = ely-tree ]; then
     file -b "$binary" | grep -q '^Mach-O' && inner+=("$binary")
   done < <(find "$app/Contents/Resources/git" -type f -perm -111)
 fi
+if [ "$slug" = ely-mail ]; then
+  mkdir -p "$app/Contents/Library/LaunchAgents"
+  cp "$root/packaging/macos/ely.zacharyzhang.office.mail.login.plist" "$app/Contents/Library/LaunchAgents/"
+fi
 "$root/packaging/licenses.sh" "$slug" "$app/Contents/Resources/Licenses"
 cat >"$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

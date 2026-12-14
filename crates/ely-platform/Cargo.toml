@@ -37,6 +37,7 @@ objc2-foundation.workspace = true
 objc2-pdf-kit.workspace = true
 objc2.workspace = true
 security-framework.workspace = true
+objc2-service-management.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5.4"

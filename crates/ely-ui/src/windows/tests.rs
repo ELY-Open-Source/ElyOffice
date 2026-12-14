@@ -50,6 +50,7 @@ async fn new_window_from_a_window_opens_one(cx: &mut TestAppContext) {
             crate::run::main_window(
                 APP,
                 crate::run::Smoke::Off,
+                false,
                 |_, window, cx| more(cx, true).expect("built")(window, cx),
                 |_, _| {},
                 cx,
@@ -80,6 +81,7 @@ async fn a_new_window_sits_off_the_front_one_and_quits_last(cx: &mut TestAppCont
             crate::run::main_window(
                 APP,
                 crate::run::Smoke::Off,
+                false,
                 |_, window, cx| more(cx, true).expect("built")(window, cx),
                 |_, _| {},
                 cx,
@@ -134,6 +136,7 @@ async fn closing_the_last_window_while_another_opens_keeps_the_app(cx: &mut Test
             crate::run::main_window(
                 APP,
                 crate::run::Smoke::Off,
+                false,
                 |_, window, cx| more(cx, true).expect("built")(window, cx),
                 |_, _| {},
                 cx,
@@ -159,6 +162,7 @@ async fn a_new_window_closed_as_it_opens_is_never_taken(cx: &mut TestAppContext)
             crate::run::main_window(
                 APP,
                 crate::run::Smoke::Off,
+                false,
                 |_, window, cx| more(cx, true).expect("built")(window, cx),
                 |_, _| {},
                 cx,
@@ -193,6 +197,7 @@ async fn a_window_that_fails_after_the_last_closed_quits(cx: &mut TestAppContext
             crate::run::main_window(
                 APP,
                 crate::run::Smoke::Off,
+                false,
                 |_, window, cx| more(cx, true).expect("built")(window, cx),
                 |_, _| {},
                 cx,
@@ -243,6 +248,7 @@ fn writing_with_one_coming(
         crate::run::main_window(
             APP,
             crate::run::Smoke::Off,
+            false,
             |_, window, cx| more(cx, true).expect("built")(window, cx),
             |_, _| {},
             cx,

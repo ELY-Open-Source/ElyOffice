@@ -1,6 +1,7 @@
 pub mod accessibility;
 mod app_id;
 pub mod apps;
+pub mod autostart;
 pub mod clipboard;
 pub mod cpu;
 pub mod diagnostics;

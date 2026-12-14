@@ -25,6 +25,8 @@ const WAIT: Duration = Duration::from_secs(10);
 pub struct Launch {
     pub files: Vec<PathBuf>,
     pub new_window: bool,
+    /// Started by the login agent.
+    pub autostart: bool,
 }
 
 /// What starting a copy found.
@@ -340,6 +342,7 @@ mod tests {
             &Launch {
                 files: vec![file.clone()],
                 new_window: false,
+                autostart: false,
             },
         )
         .expect("handed over");
@@ -393,6 +396,7 @@ mod tests {
             &Launch {
                 files: vec![file.clone()],
                 new_window: false,
+                autostart: false,
             },
             WAIT,
         )

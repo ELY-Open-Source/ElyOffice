@@ -34,6 +34,7 @@ pub fn run<V: Render>(
         startup::fail_shown(app, &logged, &format!("a launch argument has no place: {error}"))
     });
     let set_aside = more.is_none() && crate::opening::one_window(&mut launch);
+    let login = starts_in_tray(app, &launch);
     // Before any lock is taken in the old folder.
     let (moved, admitted) = ely_platform::folder::at_start().unwrap_or_else(|error| {
         startup::fail(app, &format!("the data folder is not ready: {error}"))
@@ -86,8 +87,13 @@ pub fn run<V: Render>(
     application.on_reopen(|cx| crate::tray::show_main(cx).detach());
     application.run(move |cx: &mut App| {
         let hands = crate::opening::keep(handed, cx);
-        open(app, smoke, (root, more), hands, cx)
+        open(app, smoke, (root, more), hands, login, cx)
     });
+}
+
+/// Whether the start opens no window: ElyMail's fileless login start.
+fn starts_in_tray(app: AppId, launch: &ely_platform::instance::Launch) -> bool {
+    app == AppId::Mail && launch.autostart && launch.files.is_empty()
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -126,6 +132,7 @@ fn open<V: Render>(
         Option<crate::windows::More>,
     ),
     hands: crate::opening::Hands,
+    login: bool,
     cx: &mut App,
 ) {
     // Names the app's system notifications.
@@ -170,13 +177,25 @@ fn open<V: Render>(
         crate::opening::home(app, hands, cx);
         match opened {
             Ok(main) => {
-                if let Some(shown) = shown {
-                    quit_when_shown(app, main, shown, cx);
+                if login {
+                    // Login start shows no window; the tray keeps the app.
+                    if main
+                        .update(cx, |_, window, _| window.remove_window())
+                        .is_err()
+                    {
+                        log::warn!("run: the login window was gone before it closed");
+                    }
+                    startup::started();
+                    log::info!("{} started at login in the tray", app.name());
+                } else {
+                    if let Some(shown) = shown {
+                        quit_when_shown(app, main, shown, cx);
+                    }
+                    if smoke == Smoke::Off {
+                        cx.activate(true);
+                    }
+                    log::info!("{} window open", app.name());
                 }
-                if smoke == Smoke::Off {
-                    cx.activate(true);
-                }
-                log::info!("{} window open", app.name());
             }
             Err(Unopened::Failed(error)) => {
                 startup::fail(app, &format!("the window did not open: {error}"))
@@ -191,7 +210,7 @@ fn open<V: Render>(
             crate::frames::watch(cx);
         }
     };
-    main_window(app, smoke, root, started, cx).detach();
+    main_window(app, smoke, login, root, started, cx).detach();
 }
 
 /// Quits after the frame that showed the document.
@@ -223,12 +242,13 @@ fn quit_when_shown(
 pub(crate) fn main_window<V: Render>(
     app: AppId,
     smoke: Smoke,
+    login: bool,
     root: impl FnOnce(AppId, &mut Window, &mut App) -> Entity<V> + 'static,
     then: impl FnOnce(Result<AnyWindowHandle, Unopened>, &mut App) + 'static,
     cx: &mut App,
 ) -> Task<Opened> {
     let mut options = WindowOptions {
-        focus: smoke == Smoke::Off,
+        focus: smoke == Smoke::Off && !login,
         inactive_frame_interval: (smoke != Smoke::Hold).then_some(Duration::from_millis(250)),
         ..window_options(app, size(px(1100.0), px(720.0)), cx)
     };
@@ -237,7 +257,7 @@ pub(crate) fn main_window<V: Render>(
     }
     // Windows' launcher stays up; the window draws cloaked.
     let hidden = cfg!(windows) && startup::awaiting() && env::value("ELY_SPLASH").is_some();
-    options.show = !hidden;
+    options.show = !hidden && !login;
     let start = move |cx: &mut App| {
         cx.open_window(options, move |window, cx| {
             // The platform shows the window before its root exists.
@@ -316,7 +336,20 @@ pub fn window_options(app: AppId, size: gpui::Size<gpui::Pixels>, cx: &App) -> W
 
 #[cfg(test)]
 mod tests {
-    use super::Smoke;
+    use ely_platform::AppId;
+
+    use super::{Smoke, starts_in_tray};
+
+    #[test]
+    fn only_a_fileless_mail_login_start_waits_in_the_tray() {
+        let mut launch = ely_platform::instance::Launch::default();
+        assert!(!starts_in_tray(AppId::Mail, &launch));
+        launch.autostart = true;
+        assert!(starts_in_tray(AppId::Mail, &launch));
+        assert!(!starts_in_tray(AppId::Doc, &launch));
+        launch.files.push("a.eml".into());
+        assert!(!starts_in_tray(AppId::Mail, &launch));
+    }
 
     #[test]
     fn only_one_hold_and_document_start_a_smoke_run() {

@@ -89,6 +89,7 @@ Var Suite
     MessageBox MB_ICONSTOP "$(Unkeyed)$\r$\n$SMPROGRAMS\${NAME}.lnk" /SD IDOK
     SetErrorLevel 2
   ${EndIf}
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${NAME}"
   !insertmacro ElyUnkey "Software\Ely Office\${NAME}"
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "$(Unkeyed)$\r$\nHKCU\Software\Ely Office\${NAME} ($0)" /SD IDOK

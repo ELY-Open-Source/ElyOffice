@@ -114,6 +114,7 @@ fn launch_from(args: impl Iterator<Item = OsString>) -> io::Result<Launch> {
     for arg in args {
         match arg.to_str() {
             Some(NEW_WINDOW) => launch.new_window = true,
+            Some(ely_platform::autostart::FLAG) => launch.autostart = true,
             _ => launch.files.push(launch_arg(arg)?),
         }
     }
@@ -305,6 +306,11 @@ pub(crate) fn home(app: ely_platform::AppId, hands: Hands, cx: &mut App) {
     .detach();
     cx.spawn(async move |cx| {
         while let Some(hand) = hands.next().await {
+            // Login start with the app running shows no window.
+            if hand.launch.autostart && hand.launch.files.is_empty() {
+                let _ = hand.taken.send(());
+                continue;
+            }
             // No answer: the other copy says the files went untaken.
             let showing = cx.update(|cx| match hand.launch.new_window {
                 true => {
@@ -431,6 +437,19 @@ mod launch_tests {
     }
 
     #[test]
+    fn autostart_is_a_flag_not_a_file() {
+        let launch = launch_from(["--autostart"].into_iter().map(Into::into)).expect("read");
+        assert!(launch.autostart);
+        assert!(launch.files.is_empty());
+        assert!(!launch.new_window);
+        assert!(
+            !launch_from(["a.eml"].into_iter().map(Into::into))
+                .expect("read")
+                .autostart
+        );
+    }
+
+    #[test]
     fn mail_links_stay_whole_and_file_urls_become_paths() {
         let link = "mailto:a@b.c?subject=x%20y";
         assert_eq!(
@@ -539,6 +558,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
             new_window: false,
+            autostart: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         took
@@ -588,6 +608,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
             new_window: true,
+            autostart: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         cx.run_until_parked();
@@ -601,6 +622,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("y.md")],
             new_window: true,
+            autostart: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         cx.run_until_parked();
@@ -658,6 +680,7 @@ mod home_tests {
         let launch = Launch {
             files: vec![PathBuf::from("x.md")],
             new_window: true,
+            autostart: false,
         };
         sender.unbounded_send(Hand { launch, taken }).expect("sent");
         // Stop once the window is taken, before its files queue.
