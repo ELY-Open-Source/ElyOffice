@@ -3383,6 +3383,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-14T01:17Z（T 为 2026-12-13T21:17Z）：T 以后无新议题、新 PR、留言与 review；#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 fb775e0a（只改 `Ely-GPUI-Components/TASKS.md`、`Ely-GPUI-Components/tasks/github.md`，CI 绿），立 R29.33。main CI：e8a52f8b 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-14T05:17Z（T 为 01:17Z）：#228（tooclassyforthisworld 03:04Z 新开：Windows 的默认界面字体应是 Segoe UI Variable，各平台都随系统界面字体）立 R29.34；无新 PR、报告者回复与 review，#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 98fbb441（只改 `Ely-GPUI-Components/tasks/github.md`），其 CI 在跑，立 R29.35。main CI：4757b862 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3469,6 +3471,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.33 组件库 pin 跟上 main：c76a876c → fb775e0a（其间 1 个提交只改 `Ely-GPUI-Components/TASKS.md`、`Ely-GPUI-Components/tasks/github.md`，无源码；CI 绿）
   - 做法：Cargo.toml、AGENTS.md 的 pin，Cargo.lock 只换 31 条源；`cargo check --workspace --locked` 过
   - 第 1 轮 FAIL：扫描行与本条把组件库的两个记录文件写成本仓库相对路径，`tests/scripts/records.py` 败；两处改为 `Ely-GPUI-Components/` 开头；第 2 轮 PASS，verify 通过
+- [ ] R29.34 新议题 #228（tooclassyforthisworld，2026-12-14 03:04Z）：默认界面字体应随系统（Windows 为 Segoe UI Variable，macOS 为 SF，Linux 为桌面的无衬线字体），现默认为主题自带的 Inter
+  - 依赖：用户定（改变各应用外观的默认）
+  - 查：2026-10-22 起（#26，R12.9）共享设置“通用”有界面字体 `ui_font`，空即 Inter，可选任意系统字体
+  - 做法：2026-12-14 异步问用户，推荐默认随系统字体（Windows Segoe UI Variable 缺则 Segoe UI，macOS 系统字体，Linux 桌面的无衬线字体），Inter 与其他字体仍可选；另一项为保持 Inter，答复指向设置后关闭。等用户
+- [ ] R29.35 组件库 pin 跟上 main：fb775e0a → 98fbb441（只改 `Ely-GPUI-Components/tasks/github.md`）
+  - 依赖：组件库 98fbb441 的 CI 绿
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
