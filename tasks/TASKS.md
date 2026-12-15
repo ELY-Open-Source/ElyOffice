@@ -3399,6 +3399,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-15T09:17Z（T 为 05:17Z）：#234（dfdsfg43s 08:15Z 新开，增强）：ElyTable 里 Excel 内嵌的视频（OLE 包）放不了；正文说的内嵌样本未附，所附 zip 是 B2 超链接到同目录 `附件/` 下的 MP4，ElyTable 点它只提示“只打开网页与邮件链接”。立 R29.43（文件链接）、R29.44（内嵌 OLE 包，问一次样本）。无新 PR、review 与报告者回复；#233、#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 21094ed3（`ely-git` 的差异查找与其任务文件），CI 仍红于 gate，R29.39 改跟 21094ed3、照等。main CI：d4ab0e7c 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-15T13:17Z（T 为 09:17Z）：无新议题、新 PR 与 review；#234 报告者 10:26Z 回“好的，感谢”（留言 7731658197），未附内嵌样本，R29.44 照等；#233、#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 仍 21094ed3，CI 仍红于 gate，R29.39 照等。main CI：4e4a9dcb、f5fef4ac、f601175c 的 pr 与 CodeQL 皆绿；0c30627a 的 pr 败于 records（R29.43 写了尚未入库的文件），f601175c 已修；86d23cc6（第 1 次）与 a17632d0（第 2 次）的 pr 只有 verify (macos-15) 因托管机器排不上被取消，不是代码，其后提交的 pr 皆绿，86d23cc6 已重跑一次
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3558,8 +3560,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮 FAIL（`tasks/reviews/R29.43-r3.md`，2 条，皆待修）：链接目标以 `/.` 结尾时 `components()` 丢掉末尾的点，文件后的 `/.` 被当成文件本身；ElyTable 测试里系统拒开的提示与改指的提示同名，旧提示能让后一步通过。三轮已满，照发布前置“余项都是待修时照常合并并合成后续任务”：lead 判根因并修：末尾 `/` 与 `/.` 都要求文件夹（去掉 `/.` 的判断即有单测失败）；拒开一例改用 third.mp4，提示只能来自这一步。修后未再送审，复审合成 R29.45
   - 已合入 main（三轮不过，余项皆待修，照常合并）；R29.45 复审通过（`tasks/reviews/R29.45-r1.md`），改为 `[x]`
   - 证据：本机 `python3 scripts/verify.py` 通过（cargo test 3351 过、0 败、10 忽略；带 ELY_LOK_WORKER、ELY_PDF_WORKER）
-- [ ] R29.44 新议题 #234 之二：Excel 以“插入→对象→由文件创建”内嵌的 MP4（OLE 包，`xl/embeddings/oleObject1.bin`）在 ElyTable 里放不了，Excel 双击用系统播放器打开
+- [!] R29.44 新议题 #234 之二（等报告者）：Excel 以“插入→对象→由文件创建”内嵌的 MP4（OLE 包，`xl/embeddings/oleObject1.bin`）在 ElyTable 里放不了，Excel 双击用系统播放器打开
   - 依赖：报告者的内嵌样本（正文写附了 `excel-embedded-video-sample.xlsx`，实际未附）；2026-12-15 照 writer 的稿在 #234 问了一次（请求留言 7730044400），等报告者；链接部分的进展另报于留言 7731211301
+  - 报告者 10:26Z 回“好的，感谢”（7731658197），未附样本，仍等
   - 推荐做法（样本到后定）：双击内嵌的 OLE 包时取出其中文件，同 R29.43 先问再交系统默认应用打开，可执行类不开
 - [x] R29.45 R29.43 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/outside.rs` 的 `steps` 对末尾 `/.` 加 `Step::Folder`，`outside/tests.rs` 的 `a_step_past_a_file_fails_as_the_system_does` 三个链接目标，ElyTable `links_jump_ask_or_refuse_and_dialogs_say_why` 的 third.mp4 一例；随下一次合审送 reviewer
   - 依赖：R29.43 合入（f5fef4ac）
