@@ -3397,6 +3397,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-15T05:17Z（T 为 01:17Z）：无新议题、PR、review 与报告者回复；#233、#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 仍 aabb7ac1，其 CI 仍红，R29.39 照等。main CI：89166e95 的 pr 与 CodeQL 皆绿
 
+扫描 2026-12-15T09:17Z（T 为 05:17Z）：#234（dfdsfg43s 08:15Z 新开，增强）：ElyTable 里 Excel 内嵌的视频（OLE 包）放不了；正文说的内嵌样本未附，所附 zip 是 B2 超链接到同目录 `附件/` 下的 MP4，ElyTable 点它只提示“只打开网页与邮件链接”。立 R29.43（文件链接）、R29.44（内嵌 OLE 包，问一次样本）。无新 PR、review 与报告者回复；#233、#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 21094ed3（`ely-git` 的差异查找与其任务文件），CI 仍红于 gate，R29.39 改跟 21094ed3、照等。main CI：d4ab0e7c 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3518,8 +3520,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（reviewer）：跨行把格推过最宽行时并入末格，图后的字被提到图前；所需宽度只计列数，引用与列表缩进、外层内边距不计，深层引用里的表仍被裁。另记：会话最宽表含折叠的信，纯文字的当前信也被撑宽
   - 第 3 轮修：先模拟各格的起始列（行组内跨行占位），宽度为实际最宽处，格不再溢出合并，被推出的格自成新列（与浏览器同）；所需宽度改为 rem：每列 6、边框 0.25，每层引用加 1.25，列表加标记列（至少 1.25，有序按末项编号位数各 0.7）与 0.5 的间距，外层 `p_6` 再加 3。`tables.rs` 9 条（加图后字的顺序）；`cells.rs` 加所需宽度的单测。15 层引用内的 12 列表在 982 像素宽（窗口最小宽）的 .eml 窗口横滚到底，末列与表的右边框都在。折叠的信仍计入宽度，未改
   - 第 3 轮 PASS（reviewer）；另记列表末项按 start+len 估宽，比渲染多一号，跨位数时多留 0.7rem，不裁。verify 通过
-- [ ] R29.39 组件库 pin 跟上 main：98fbb441 → aabb7ac1（PR #45、#46：终端、差异、编辑器各自选字体排版；终端告知程序是否设了标题）
-  - 依赖：组件库 aabb7ac1 的 CI 绿（现红于 `compat/kit`，T100，组件库维护者处理）
+- [ ] R29.39 组件库 pin 跟上 main：98fbb441 → 21094ed3（PR #45、#46：终端、差异、编辑器各自选字体排版；终端告知程序是否设了标题；其后 `ely-git` 的差异查找）
+  - 依赖：组件库 main 的 CI 绿（现红于 `compat/kit`，T100，组件库维护者处理）
   - 做法：同 R29.35：Cargo.toml、AGENTS.md 的 pin 与 Cargo.lock 的源，`cargo check --workspace --locked`；ElyMark 的 `editor::CodeEditor` 与 ElyTree 的 `git::DiffViewer` 照旧可用
 - [x] R29.40 新议题 #233 之一（维护者代 B 站用户 lili_p，19:58Z，Windows）：MS、WPS 做的表里原有的上下居中，在 ElyTable 里改对齐只认左右，上下怎么设都不对，只有在 ElyTable 里新设的上下居中才对
   - 依赖：无
@@ -3544,6 +3546,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 做法：`ely_mupdf.c` 的 `screen_device` 在建屏幕用的绘制设备时把 MuPDF 的最小线宽设为 1 像素、建好即复原；只用于 `ely_render` 与 `ely_render_list`（含文字编辑预览），PNG 导出、OCR、涂黑检查与 ElyMark 的 PDF 不变；以填充画的细线与文字不受影响
   - 证据：新单测 `a_hairline_stays_dark_when_zoomed_out` 过（0.1 pt 黑线在 0.25 倍最深 ≤ 128）；去掉修复即败（画成 221）
   - 第 1 轮 FAIL：图块回放以图块边界裁掉原线宽在块外的线，加宽后本该落进相邻图块的像素丢失（reviewer 以 scroll-vector.pdf 实测）。修：`ely_render_list` 回放的可见范围比图块各边多 2 像素，像素区不变；新单测 `a_widened_hairline_by_a_tile_edge_draws_in_both_tiles` 过，去掉修复即败
+- [ ] R29.43 新议题 #234 之一（dfdsfg43s，08:15Z，Windows）：所附表格 B2 是指向同目录 `附件/elytable-video-sample.mp4` 的超链接，Excel 点它用系统播放器打开，ElyTable 点它只提示只开网页与邮件链接
+  - 依赖：无。文件：`crates/ely-office/src/lok.rs` 的 `follow`、新 `crates/ely-office/src/opening.rs`、i18n 八种语言、测试
+  - 查：`ely_ui::outward`（R20.53）只放 http、https、mailto，文件链接一律拒绝；Calc 的 `ScGlobal::OpenURL` 已把相对链接按文档所在文件夹变成绝对的 `file://` 再交给 LOK
+  - 推荐做法（取推荐项，记入 decisions）：ElyDoc、ElyTable、ElyShow 的文档里指向本机文件的链接，先问一次“用默认应用打开 …？”（写明文件名，同 Excel 的安全提示），确认后交系统默认应用打开；可执行与脚本类（exe、bat、cmd、msi、ps1、vbs、js、lnk、app、sh 等）与不存在的文件只提示、不打开；`ely_ui::outward` 不变（ElyMail 仍拒绝文件链接）；ElyPDF、ElyMark 不在本条
+  - 文案：writer
+- [ ] R29.44 新议题 #234 之二：Excel 以“插入→对象→由文件创建”内嵌的 MP4（OLE 包，`xl/embeddings/oleObject1.bin`）在 ElyTable 里放不了，Excel 双击用系统播放器打开
+  - 依赖：报告者的内嵌样本（正文写附了 `excel-embedded-video-sample.xlsx`，实际未附）；在 #234 问一次，等报告者
+  - 推荐做法（样本到后定）：双击内嵌的 OLE 包时取出其中文件，同 R29.43 先问再交系统默认应用打开，可执行类不开
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
