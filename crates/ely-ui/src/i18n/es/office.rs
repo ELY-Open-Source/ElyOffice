@@ -50,13 +50,36 @@ pub(super) const ES: &[(&str, &str)] = &[
         "office.error.dialog_said",
         "El motor abrió un cuadro de diálogo que Ely cerró: {title}. Decía: {body}",
     ),
-    (
-        "office.link.refused",
-        "Ely solo abre enlaces web y de correo.",
-    ),
+    ("office.link.refused", "Ely no abre este tipo de enlace."),
     (
         "office.link.malformed",
         "La dirección de este enlace no es válida y Ely no puede abrirla.",
+    ),
+    ("office.link.open.title", "¿Abrir «{name}»?"),
+    (
+        "office.link.open.detail",
+        "Este archivo se abrirá con la aplicación predeterminada del sistema. Abra solo archivos de confianza.",
+    ),
+    ("office.link.open.open", "Abrir"),
+    (
+        "office.link.missing",
+        "«{name}» no está en este equipo. Puede que se haya movido o que no se haya enviado junto con el documento.",
+    ),
+    (
+        "office.link.program",
+        "Ely no abre programas, scripts ni accesos directos desde enlaces en documentos.",
+    ),
+    (
+        "office.link.elsewhere",
+        "Este enlace apunta a otro equipo o a una carpeta de red; Ely solo abre archivos de este equipo.",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely no puede leer «{name}». Compruebe los permisos o el nombre del archivo.",
+    ),
+    (
+        "office.link.failed",
+        "El sistema no pudo abrir «{name}». Es posible que no haya ninguna aplicación asignada a este tipo de archivo.",
     ),
     (
         "office.recovery.failed",

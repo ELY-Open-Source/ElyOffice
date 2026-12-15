@@ -45,10 +45,39 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     ("office.print.failed", "인쇄하지 못했습니다: {error}"),
     ("office.print.preview", "인쇄 미리 보기"),
-    ("office.link.refused", "Ely는 웹과 메일 링크만 엽니다."),
+    (
+        "office.link.refused",
+        "Ely는 이 종류의 링크를 열지 않습니다.",
+    ),
     (
         "office.link.malformed",
         "이 링크의 주소가 올바르지 않아 Ely가 열 수 없습니다.",
+    ),
+    ("office.link.open.title", "“{name}”을(를) 여시겠습니까?"),
+    (
+        "office.link.open.detail",
+        "이 파일은 시스템 기본 앱으로 열립니다. 신뢰할 수 있는 파일만 여십시오.",
+    ),
+    ("office.link.open.open", "열기"),
+    (
+        "office.link.missing",
+        "이 컴퓨터에 “{name}”이(가) 없습니다. 이동되었거나 문서와 함께 전달되지 않았을 수 있습니다.",
+    ),
+    (
+        "office.link.program",
+        "Ely는 문서의 링크로 프로그램, 스크립트, 바로 가기를 열지 않습니다.",
+    ),
+    (
+        "office.link.elsewhere",
+        "이 링크는 다른 컴퓨터나 네트워크 공유를 가리킵니다. Ely는 이 컴퓨터의 파일만 엽니다.",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely가 “{name}”을(를) 읽을 수 없습니다. 권한이나 파일 이름을 확인하십시오.",
+    ),
+    (
+        "office.link.failed",
+        "시스템이 “{name}”을(를) 열지 못했습니다. 이 파일 형식에 연결된 앱이 없을 수 있습니다.",
     ),
     (
         "office.error.dialog",

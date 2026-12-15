@@ -177,3 +177,39 @@ fn a_writer_link_keeps_its_whole_target() {
     });
     assert_eq!(clicked.links, [mail]);
 }
+
+#[test]
+fn a_relative_file_link_reports_the_file_beside_the_document() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
+    let (book, clip) = (
+        dir.path().join("video-link.xlsx"),
+        dir.path().join("附件/clip.mp4"),
+    );
+    std::fs::create_dir(dir.path().join("附件")).expect("the folder");
+    std::fs::copy(fixtures.join("table/video-link.xlsx"), &book).expect("copies");
+    std::fs::copy(fixtures.join("media/clip.mp4"), &clip).expect("copies");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker.load(&crate::file_url(&book)).expect("loads");
+    let base = poll_until(&mut worker, &doc, &Events::default(), SETTLE, |_| false);
+    let clicked = click(&mut worker, &doc, &base, "B1", 0, |seen| {
+        !seen.links.is_empty()
+    });
+    assert!(
+        clicked.blocked.is_empty(),
+        "no dialog: {:?}",
+        clicked.blocked
+    );
+    let [link] = clicked.links.as_slice() else {
+        panic!("one link: {:?}", clicked.links);
+    };
+    // #234: the kernel makes it whole against the document.
+    let path = crate::ipc::path_of_file_url(link).expect("a file URL");
+    assert_eq!(
+        std::fs::canonicalize(path).expect("there"),
+        std::fs::canonicalize(&clip).expect("there")
+    );
+}

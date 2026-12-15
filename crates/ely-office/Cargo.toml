@@ -27,6 +27,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 ely-ui.workspace = true
 tempfile = { workspace = true, optional = true }
+url.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true

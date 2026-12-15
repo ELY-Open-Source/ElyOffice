@@ -42,10 +42,36 @@ pub(super) const EN: &[(&str, &str)] = &[
     ),
     ("office.print.failed", "Printing failed: {error}"),
     ("office.print.preview", "Print Preview"),
-    ("office.link.refused", "Ely opens only web and mail links."),
+    ("office.link.refused", "Ely doesn’t open this kind of link."),
     (
         "office.link.malformed",
         "This link’s address is broken, so Ely can’t open it.",
+    ),
+    ("office.link.open.title", "Open “{name}”?"),
+    (
+        "office.link.open.detail",
+        "This file opens in the app your system uses for it. Open only files you trust.",
+    ),
+    ("office.link.open.open", "Open"),
+    (
+        "office.link.missing",
+        "“{name}” is not on this computer. It may have moved or not been sent with the document.",
+    ),
+    (
+        "office.link.program",
+        "Ely does not open programs, scripts or shortcuts from links in documents.",
+    ),
+    (
+        "office.link.elsewhere",
+        "This link points to another computer or a network share; Ely opens only files on this computer.",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely can’t read “{name}”. Check its permissions or file name.",
+    ),
+    (
+        "office.link.failed",
+        "The system couldn’t open “{name}”. Check that an app is set for this file type.",
     ),
     (
         "office.error.dialog",
@@ -302,8 +328,34 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("office.error.changed", "文档在此间已改动，请重试"),
     ("office.print.failed", "打印失败：{error}"),
     ("office.print.preview", "打印预览"),
-    ("office.link.refused", "Ely 只打开网页与邮件链接。"),
+    ("office.link.refused", "Ely 不打开这类链接。"),
     ("office.link.malformed", "这个链接的地址有误，Ely 打不开。"),
+    ("office.link.open.title", "打开“{name}”？"),
+    (
+        "office.link.open.detail",
+        "此文件将由系统默认应用打开。请只打开你信任的文件。",
+    ),
+    ("office.link.open.open", "打开"),
+    (
+        "office.link.missing",
+        "本机找不到“{name}”，它可能已移动或未随文档一起发送。",
+    ),
+    (
+        "office.link.program",
+        "Ely 不通过文档里的链接打开程序、脚本或快捷方式。",
+    ),
+    (
+        "office.link.elsewhere",
+        "这个链接指向另一台电脑或网络共享，Ely 只打开本机上的文件。",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely 读不到“{name}”，可能是没有权限或文件名不受系统支持。",
+    ),
+    (
+        "office.link.failed",
+        "系统没能打开“{name}”，可能尚未为这类文件设置默认应用。",
+    ),
     (
         "office.error.dialog",
         "内核打开了一个对话框，Ely 已将其关闭：{title}",

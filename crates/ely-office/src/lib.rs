@@ -16,6 +16,7 @@ pub mod lok;
 pub mod menu;
 pub mod moving;
 mod open;
+pub mod outside;
 pub mod panel;
 #[cfg(windows)]
 mod preview;
@@ -290,6 +291,8 @@ pub struct Core<H: Host> {
     pub saving: Vec<(u64, ely_ui::Ask)>,
     /// Other programs' saves waiting for a typing pause.
     pub asked: Vec<(u64, ely_ui::Ask)>,
+    /// Opens a confirmed linked file; tests swap it.
+    pub opener: fn(&std::path::Path) -> io::Result<()>,
 }
 
 impl<H: Host> Core<H> {
@@ -351,6 +354,7 @@ impl<H: Host> Core<H> {
             quiet: Default::default(),
             saving: Vec::new(),
             asked: Vec::new(),
+            opener: ely_platform::apps::open_default,
         }
     }
 

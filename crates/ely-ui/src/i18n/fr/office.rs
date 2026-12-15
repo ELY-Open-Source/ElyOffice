@@ -45,13 +45,36 @@ pub(super) const FR: &[(&str, &str)] = &[
     ),
     ("office.print.failed", "L’impression a échoué : {error}"),
     ("office.print.preview", "Aperçu avant impression"),
-    (
-        "office.link.refused",
-        "Ely n’ouvre que les liens web et de courrier.",
-    ),
+    ("office.link.refused", "Ely n’ouvre pas ce type de lien."),
     (
         "office.link.malformed",
         "L’adresse de ce lien est invalide, Ely ne peut pas l’ouvrir.",
+    ),
+    ("office.link.open.title", "Ouvrir « {name} » ?"),
+    (
+        "office.link.open.detail",
+        "Ce fichier s’ouvrira dans l’application par défaut du système. N’ouvrez que les fichiers auxquels vous faites confiance.",
+    ),
+    ("office.link.open.open", "Ouvrir"),
+    (
+        "office.link.missing",
+        "« {name} » est introuvable sur cet ordinateur. Le fichier a peut-être été déplacé ou n’a pas été joint au document.",
+    ),
+    (
+        "office.link.program",
+        "Ely n’ouvre pas les programmes, scripts ou raccourcis depuis des liens dans les documents.",
+    ),
+    (
+        "office.link.elsewhere",
+        "Ce lien pointe vers un autre ordinateur ou un partage réseau ; Ely n’ouvre que les fichiers de cet ordinateur.",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely ne peut pas lire « {name} ». Vérifiez ses autorisations ou son nom de fichier.",
+    ),
+    (
+        "office.link.failed",
+        "Le système n’a pas pu ouvrir « {name} ». Aucune application n’est peut-être associée à ce type de fichier.",
     ),
     (
         "office.error.dialog",

@@ -199,18 +199,25 @@ fn a_clicked_local_or_script_link_opens_nothing() {
         eprintln!("SKIP: no LOK build");
         return;
     };
-    let refused = cx.update(|app| Deck::text(app, "office.link.refused", &[]));
     let caret = |app: &gpui::App| {
         deck.read(app)
             .active_tab()
             .is_some_and(|tab| tab.view.read(app).caret())
     };
+    // #234: files open once asked, never programs.
+    let program = dir.path().join("setup.exe");
+    std::fs::write(&program, b"").expect("writes");
+    let program = ely_lok::file_url(&program);
     let unsafe_links = [
-        "file:///etc/passwd",
-        "vnd.sun.star.script:Standard.Module1.Main?language=Basic&location=document",
-        "macro:///Tools.Misc.Run",
+        (program.as_str(), "office.link.program"),
+        (
+            "vnd.sun.star.script:Standard.Module1.Main?language=Basic&location=document",
+            "office.link.refused",
+        ),
+        ("macro:///Tools.Misc.Run", "office.link.refused"),
     ];
-    for address in unsafe_links {
+    for (address, key) in unsafe_links {
+        let refused = cx.update(|app| Deck::text(app, key, &[]));
         on_title(&mut cx, &deck, (7900, 0), "");
         settle(&cx, caret);
         kernel(&mut cx, &deck, |worker, doc| {
@@ -240,5 +247,8 @@ fn a_clicked_local_or_script_link_opens_nothing() {
             "{address}: no refusal toast"
         );
         assert_eq!(cx.opened_url(), None, "{address}");
+        assert_eq!(cx.opened_path(), None, "{address}");
+        let asked = cx.update(|app| deck.read(app).core.dialog.is_some());
+        assert!(!asked, "{address} asks nothing");
     }
 }

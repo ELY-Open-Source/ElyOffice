@@ -47,11 +47,37 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("office.print.preview", "印刷プレビュー"),
     (
         "office.link.refused",
-        "Ely が開くのは Web とメールのリンクだけです。",
+        "Ely はこの種類のリンクを開きません。",
     ),
     (
         "office.link.malformed",
         "このリンクのアドレスが正しくないため、Ely では開けません。",
+    ),
+    ("office.link.open.title", "「{name}」を開きますか？"),
+    (
+        "office.link.open.detail",
+        "このファイルはシステムの既定アプリで開きます。信頼できるファイルだけを開いてください。",
+    ),
+    ("office.link.open.open", "開く"),
+    (
+        "office.link.missing",
+        "「{name}」はこのコンピューターに見つかりません。移動されたか、ドキュメントと一緒に送られていない可能性があります。",
+    ),
+    (
+        "office.link.program",
+        "Ely はドキュメント内のリンクからプログラム、スクリプト、ショートカットを開きません。",
+    ),
+    (
+        "office.link.elsewhere",
+        "このリンクは別のコンピューターやネットワーク共有を指しています。Ely が開くのはこのコンピューター上のファイルだけです。",
+    ),
+    (
+        "office.link.unreadable",
+        "「{name}」を読み取れません。アクセス権またはファイル名を確認してください。",
+    ),
+    (
+        "office.link.failed",
+        "システムが「{name}」を開けませんでした。この種類のファイルを開くアプリが設定されていない可能性があります。",
     ),
     (
         "office.error.dialog",

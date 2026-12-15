@@ -50,11 +50,37 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("office.print.preview", "Druckvorschau"),
     (
         "office.link.refused",
-        "Ely öffnet nur Web- und E-Mail-Links.",
+        "Ely öffnet diese Art von Link nicht.",
     ),
     (
         "office.link.malformed",
         "Die Adresse dieses Links ist fehlerhaft, daher kann Ely ihn nicht öffnen.",
+    ),
+    ("office.link.open.title", "„{name}“ öffnen?"),
+    (
+        "office.link.open.detail",
+        "Diese Datei wird in der Standard-App Ihres Systems geöffnet. Öffnen Sie nur Dateien, denen Sie vertrauen.",
+    ),
+    ("office.link.open.open", "Öffnen"),
+    (
+        "office.link.missing",
+        "„{name}“ befindet sich nicht auf diesem Computer. Die Datei wurde möglicherweise verschoben oder nicht mit dem Dokument gesendet.",
+    ),
+    (
+        "office.link.program",
+        "Ely öffnet keine Programme, Skripte oder Verknüpfungen über Links in Dokumenten.",
+    ),
+    (
+        "office.link.elsewhere",
+        "Dieser Link verweist auf einen anderen Computer oder eine Netzwerkfreigabe; Ely öffnet nur Dateien auf diesem Computer.",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely kann „{name}“ nicht lesen. Prüfen Sie die Berechtigungen oder den Dateinamen.",
+    ),
+    (
+        "office.link.failed",
+        "Das System konnte „{name}“ nicht öffnen. Möglicherweise ist keine App für diesen Dateityp festgelegt.",
     ),
     (
         "office.error.dialog",

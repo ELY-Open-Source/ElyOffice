@@ -307,7 +307,7 @@ impl Engine for Lok {
     }
 }
 
-/// Follows a link: a document place, or web and mail.
+/// Follows a link: a place, a file, web or mail.
 fn follow<H: Host<Engine = Lok>>(
     host: &mut H,
     view: Entity<LokView>,
@@ -320,6 +320,8 @@ fn follow<H: Host<Engine = Lok>>(
         if let Err(error) = view.update(cx, |view, _| view.run("link.jump", &[mark])) {
             host.engine_failed(&error.to_string(), cx);
         }
+    } else if crate::outside::is_file_link(link) {
+        crate::outside::follow(link.to_string(), cx);
     } else {
         match ely_ui::outward(link) {
             Ok(address) => {

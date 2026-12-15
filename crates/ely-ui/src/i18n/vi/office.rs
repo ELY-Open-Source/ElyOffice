@@ -42,13 +42,36 @@ pub(super) const VI: &[(&str, &str)] = &[
     ),
     ("office.print.failed", "In thất bại: {error}"),
     ("office.print.preview", "Xem trước khi in"),
-    (
-        "office.link.refused",
-        "Ely chỉ mở liên kết web và liên kết thư.",
-    ),
+    ("office.link.refused", "Ely không mở loại liên kết này."),
     (
         "office.link.malformed",
         "Địa chỉ của liên kết này không hợp lệ nên Ely không mở được.",
+    ),
+    ("office.link.open.title", "Mở “{name}”?"),
+    (
+        "office.link.open.detail",
+        "Tệp này sẽ mở bằng ứng dụng mặc định của hệ thống. Chỉ mở các tệp bạn tin cậy.",
+    ),
+    ("office.link.open.open", "Mở"),
+    (
+        "office.link.missing",
+        "Không tìm thấy “{name}” trên máy tính này. Tệp có thể đã bị di chuyển hoặc không được gửi kèm tài liệu.",
+    ),
+    (
+        "office.link.program",
+        "Ely không mở chương trình, tập lệnh hay lối tắt từ liên kết trong tài liệu.",
+    ),
+    (
+        "office.link.elsewhere",
+        "Liên kết này trỏ đến máy tính khác hoặc thư mục chia sẻ mạng; Ely chỉ mở tệp trên máy tính này.",
+    ),
+    (
+        "office.link.unreadable",
+        "Ely không đọc được “{name}”. Hãy kiểm tra quyền truy cập hoặc tên tệp.",
+    ),
+    (
+        "office.link.failed",
+        "Hệ thống không mở được “{name}”. Có thể chưa có ứng dụng nào được đặt cho loại tệp này.",
     ),
     (
         "office.error.dialog",
