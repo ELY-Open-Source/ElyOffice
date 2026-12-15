@@ -3546,7 +3546,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 做法：`ely_mupdf.c` 的 `screen_device` 在建屏幕用的绘制设备时把 MuPDF 的最小线宽设为 1 像素、建好即复原；只用于 `ely_render` 与 `ely_render_list`（含文字编辑预览），PNG 导出、OCR、涂黑检查与 ElyMark 的 PDF 不变；以填充画的细线与文字不受影响
   - 证据：新单测 `a_hairline_stays_dark_when_zoomed_out` 过（0.1 pt 黑线在 0.25 倍最深 ≤ 128）；去掉修复即败（画成 221）
   - 第 1 轮 FAIL：图块回放以图块边界裁掉原线宽在块外的线，加宽后本该落进相邻图块的像素丢失（reviewer 以 scroll-vector.pdf 实测）。修：`ely_render_list` 回放的可见范围比图块各边多 2 像素，像素区不变；新单测 `a_widened_hairline_by_a_tile_edge_draws_in_both_tiles` 过，去掉修复即败
-- [!] R29.43 新议题 #234 之一（dfdsfg43s，08:15Z，Windows）：所附表格 B2 是指向同目录 `附件/elytable-video-sample.mp4` 的超链接，Excel 点它用系统播放器打开，ElyTable 点它只提示只开网页与邮件链接
+- [x] R29.43 新议题 #234 之一（dfdsfg43s，08:15Z，Windows；R29.45 复审通过）：所附表格 B2 是指向同目录 `附件/elytable-video-sample.mp4` 的超链接，Excel 点它用系统播放器打开，ElyTable 点它只提示只开网页与邮件链接
   - 依赖：无。文件：`crates/ely-office/src/lok.rs` 的 `follow` 与新的打开模块、i18n 八种语言、测试
   - 查：`ely_ui::outward`（R20.53）只放 http、https、mailto，文件链接一律拒绝；Calc 的 `ScGlobal::OpenURL` 已把相对链接按文档所在文件夹变成绝对的 `file://` 再交给 LOK
   - 推荐做法（取推荐项，记入 decisions）：ElyDoc、ElyTable、ElyShow 的文档里指向本机文件的链接，先问一次“用默认应用打开 …？”（写明文件名，同 Excel 的安全提示），确认后交系统默认应用打开；可执行与脚本类（exe、bat、cmd、msi、ps1、vbs、js、lnk、app、sh 等）与不存在的文件只提示、不打开；`ely_ui::outward` 不变（ElyMail 仍拒绝文件链接）；ElyPDF、ElyMark 不在本条
@@ -3556,13 +3556,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.43-r1.md`，9 条）。修：四斜杠共享在 URL 解析前拒绝；Windows 映射网络盘拒绝（Unix 网络卷不拒，理由见 decisions）；路径逐段不跟随地走、跟随链接到目标、目标在共享即拒、程序按链接与目标两边判；Windows 末尾点与空格、流、设备名、裸盘符按地址有误拒；判断移到后台线程，点“打开”时再判断、变了即不开；打开改经 `open_default`（`Core::opener`），失败只记错误种类；读不到只有 NotFound 报找不到，其余新提示“读不了”，找不到的名字取链接所指的文件；程序类加 pyzw、wsb、appinstaller、ppkg、rdp、theme、themepack、deskthemepack、searchconnector-ms、xll、pyo；ElyTable 测试改为在画出的对话框上点“取消”（不开）与“打开”（交出该路径），并核对问后删去文件再点“打开”即不开、提示找不到。`outside` 单测 8 个（Unix 另 3 个）
   - 第 2 轮 FAIL（`tasks/reviews/R29.43-r2.md`，5 条）。修：`file://主机//共享` 写法（含 localhost）在解析前拒绝；链接目标在交给系统前先查盘符、共享与 Windows 会改读的名字；逐段走时除末段外每段须是文件夹（文件后再有 `..` 或尾斜杠即找不到，同系统）；ElyTable 测试加“问后把链接改指另一文件再点打开”不开、提示打不开（去掉 `path == asked` 即败）；`docs/help.md` 写明 macOS、Linux 已挂载的网络卷按本机处理。`outside` 单测 11 个（Unix 另 3 个）
   - 第 3 轮 FAIL（`tasks/reviews/R29.43-r3.md`，2 条，皆待修）：链接目标以 `/.` 结尾时 `components()` 丢掉末尾的点，文件后的 `/.` 被当成文件本身；ElyTable 测试里系统拒开的提示与改指的提示同名，旧提示能让后一步通过。三轮已满，照发布前置“余项都是待修时照常合并并合成后续任务”：lead 判根因并修：末尾 `/` 与 `/.` 都要求文件夹（去掉 `/.` 的判断即有单测失败）；拒开一例改用 third.mp4，提示只能来自这一步。修后未再送审，复审合成 R29.45
-  - 已合入 main（三轮不过，余项皆待修，照常合并）；R29.45 复审通过后改为 `[x]` 并在标题写“R29.45 复审通过”
+  - 已合入 main（三轮不过，余项皆待修，照常合并）；R29.45 复审通过（`tasks/reviews/R29.45-r1.md`），改为 `[x]`
   - 证据：本机 `python3 scripts/verify.py` 通过（cargo test 3351 过、0 败、10 忽略；带 ELY_LOK_WORKER、ELY_PDF_WORKER）
 - [ ] R29.44 新议题 #234 之二：Excel 以“插入→对象→由文件创建”内嵌的 MP4（OLE 包，`xl/embeddings/oleObject1.bin`）在 ElyTable 里放不了，Excel 双击用系统播放器打开
-  - 依赖：报告者的内嵌样本（正文写附了 `excel-embedded-video-sample.xlsx`，实际未附）；2026-12-15 照 writer 的稿在 #234 问了一次，等报告者
+  - 依赖：报告者的内嵌样本（正文写附了 `excel-embedded-video-sample.xlsx`，实际未附）；2026-12-15 照 writer 的稿在 #234 问了一次（请求留言 7730044400），等报告者；链接部分的进展另报于留言 7731211301
   - 推荐做法（样本到后定）：双击内嵌的 OLE 包时取出其中文件，同 R29.43 先问再交系统默认应用打开，可执行类不开
-- [ ] R29.45 R29.43 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/outside.rs` 的 `steps` 对末尾 `/.` 加 `Step::Folder`，`outside/tests.rs` 的 `a_step_past_a_file_fails_as_the_system_does` 三个链接目标，ElyTable `links_jump_ask_or_refuse_and_dialogs_say_why` 的 third.mp4 一例；随下一次合审送 reviewer
-  - 依赖：R29.43 合入
+- [x] R29.45 R29.43 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/outside.rs` 的 `steps` 对末尾 `/.` 加 `Step::Folder`，`outside/tests.rs` 的 `a_step_past_a_file_fails_as_the_system_does` 三个链接目标，ElyTable `links_jump_ask_or_refuse_and_dialogs_say_why` 的 third.mp4 一例；随下一次合审送 reviewer
+  - 依赖：R29.43 合入（f5fef4ac）
+  - 第 1 轮 PASS（`tasks/reviews/R29.45-r1.md`）；证据同 R29.43 的 verify（复审未改代码）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
