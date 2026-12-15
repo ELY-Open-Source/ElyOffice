@@ -3547,7 +3547,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 证据：新单测 `a_hairline_stays_dark_when_zoomed_out` 过（0.1 pt 黑线在 0.25 倍最深 ≤ 128）；去掉修复即败（画成 221）
   - 第 1 轮 FAIL：图块回放以图块边界裁掉原线宽在块外的线，加宽后本该落进相邻图块的像素丢失（reviewer 以 scroll-vector.pdf 实测）。修：`ely_render_list` 回放的可见范围比图块各边多 2 像素，像素区不变；新单测 `a_widened_hairline_by_a_tile_edge_draws_in_both_tiles` 过，去掉修复即败
 - [ ] R29.43 新议题 #234 之一（dfdsfg43s，08:15Z，Windows）：所附表格 B2 是指向同目录 `附件/elytable-video-sample.mp4` 的超链接，Excel 点它用系统播放器打开，ElyTable 点它只提示只开网页与邮件链接
-  - 依赖：无。文件：`crates/ely-office/src/lok.rs` 的 `follow`、新 `crates/ely-office/src/opening.rs`、i18n 八种语言、测试
+  - 依赖：无。文件：`crates/ely-office/src/lok.rs` 的 `follow` 与新的打开模块、i18n 八种语言、测试
   - 查：`ely_ui::outward`（R20.53）只放 http、https、mailto，文件链接一律拒绝；Calc 的 `ScGlobal::OpenURL` 已把相对链接按文档所在文件夹变成绝对的 `file://` 再交给 LOK
   - 推荐做法（取推荐项，记入 decisions）：ElyDoc、ElyTable、ElyShow 的文档里指向本机文件的链接，先问一次“用默认应用打开 …？”（写明文件名，同 Excel 的安全提示），确认后交系统默认应用打开；可执行与脚本类（exe、bat、cmd、msi、ps1、vbs、js、lnk、app、sh 等）与不存在的文件只提示、不打开；`ely_ui::outward` 不变（ElyMail 仍拒绝文件链接）；ElyPDF、ElyMark 不在本条
   - 文案：writer
