@@ -3410,6 +3410,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-16T05:17Z（T 为 01:17Z）：#235、#236（kubendorphin，01:53Z、03:43Z，Windows，0.1.21）同一报告：ElyShow 打开部分 PPTX 报“文件已损坏”，WPS 能打开，未附样本；#235 报告者自己关闭，#236 立 R29.46（另合成 R29.47 复审、R29.48 顾问的根因项）。其余等报告者的照等；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 仍 051ae873，CI 仍红，R29.39 照等。main CI：b576ef00 的 pr 与 CodeQL 皆绿
 
 扫描 2026-12-16T09:17Z（T 为 05:17Z）：无新议题、PR 与 review；#236 的更新只是维护者 05:59Z 的回复（留言 7760944873），等报告者；其余等报告者的照等；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 c4690279，CI 仍红（只红于 compat/kit），R29.39 照等。main CI：9747f37b 与 08862b3f 的 pr 与 CodeQL 皆绿。开着的 R29.48 本轮做
+扫描 2026-12-16T13:17Z（T 为 09:17Z）：新议题 #237（ywxzm03，10:26Z，macOS，0.1.21，ElyDoc 的 .doc 封面排版错），立 R29.49；无新 PR 与 review，其余等报告者的照等，#236 无新回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 仍为 c4690279、CI 仍红（gate 三端），R29.39 照等。main CI：0836ee60 与 e542dcd4 的 pr 与 CodeQL 皆绿
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3599,6 +3600,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.48-r1.md`，3 条待修）：检查出错时内核已知的风险（ElyDoc 的链接转图片）优先，否则 Unchecked，ElyDoc 的 `a_known_link_loss_shows_when_ely_cannot_check_the_package` 以目录项起始盘号改为 1 的 ole-link-other.docx 核 `Risk::Links` 与只许另存；decisions 与本条删去不成立的例子（65535 条、不认的压缩方式皆内核拒绝），限定为内核载入成功之后；夹具说明改为“压缩长与本地头偏移仍标全 1”
   - 第 2 轮 PASS（`tasks/reviews/R29.48-r2.md`）；verify 通过（3363 passed、0 failed）。#236 已有回复在等报告者，修复随 0.1.22，不另回
   - 测试：`tests/fixtures/show/sections-odd-zip64.pptx`（同目录 make-odd-zip64.py 由 sections-zip64.pptx 生成：演示部件的 zip64 扩展字段写满三项，目录项的原长写出真值、压缩长与本地头偏移仍标全 1，内核按固定位置读得出，Ely 与 Python 按标记依次读则读错）；ElyShow 的 `a_package_ely_cannot_check_opens_and_saves_only_a_copy`（真内核：九张幻灯片、风险为 Unchecked、覆盖保存被拒、另存为后的副本不再有风险、原件不变）；换回旧的“出错即打开失败”即败
+- [ ] R29.49 新议题 #237（ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
+  - 依赖：报告者的 .doc 样本（无样本判不了根因：可能是下划线空格、制表位、文本框或字体替换）；照 writer 的稿在 #237 问一次，问后标等报告者
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
