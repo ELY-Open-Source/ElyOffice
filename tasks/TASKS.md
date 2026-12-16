@@ -3603,7 +3603,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.48-r1.md`，3 条待修）：检查出错时内核已知的风险（ElyDoc 的链接转图片）优先，否则 Unchecked，ElyDoc 的 `a_known_link_loss_shows_when_ely_cannot_check_the_package` 以目录项起始盘号改为 1 的 ole-link-other.docx 核 `Risk::Links` 与只许另存；decisions 与本条删去不成立的例子（65535 条、不认的压缩方式皆内核拒绝），限定为内核载入成功之后；夹具说明改为“压缩长与本地头偏移仍标全 1”
   - 第 2 轮 PASS（`tasks/reviews/R29.48-r2.md`）；verify 通过（3363 passed、0 failed）。#236 已有回复在等报告者，修复随 0.1.22，不另回
   - 测试：`tests/fixtures/show/sections-odd-zip64.pptx`（同目录 make-odd-zip64.py 由 sections-zip64.pptx 生成：演示部件的 zip64 扩展字段写满三项，目录项的原长写出真值、压缩长与本地头偏移仍标全 1，内核按固定位置读得出，Ely 与 Python 按标记依次读则读错）；ElyShow 的 `a_package_ely_cannot_check_opens_and_saves_only_a_copy`（真内核：九张幻灯片、风险为 Unchecked、覆盖保存被拒、另存为后的副本不再有风险、原件不变）；换回旧的“出错即打开失败”即败
-- [!] R29.49 新议题 #237（R29.53 复审中；ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
+- [x] R29.49 新议题 #237（R29.53 复审通过；ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
   - 依赖：报告者的 .doc 样本（无样本判不了根因：可能是下划线空格、制表位、文本框或字体替换）；2026-12-16 照 writer 的稿在 #237 问了一次（留言 7772055793：样本压成 zip 附上、封面由 WPS 还是 Word 做），等报告者
   - 报告者 17:52Z 附样本（留言 7780379703，`test.doc`）；以本机内核转出 PDF 即重现：“班级”“学号”两段的左缩进丢了，四行标签不齐，下划线空格不画
   - 根因（读样本的段落属性）：“班级”“学号”两段是 `sprmPDxaLeft`=1504 缇加 `sprmPDxcLeft1`=198（1.98 字符），内核的 DOC 读法（tdf#80596）见任一按字符的缩进即把全部按缇的缩进归零，左缩进丢了；WPS 与 DOCX 的读法只以按字符的值换掉同一项（OOXML 的 `leftChars` 只盖 `left`，`leftChars="0"` 不盖）。下划线：DOP 兼容选项第 14 位 `fDntULTrlSpc`（不给行尾空格加下划线）为 0，内核的 DOC 读法从不读它，`MsWordUlTrailSpace` 恒为假
@@ -3612,7 +3612,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.49-r1.md`，1 条阻断、2 条待修）：为 0 的按字符值只在按缇值非 0 时才留后者（左 1 字符、悬挂 1 字符的段落 DOC 写出左 0 字符，原先被当成 0 缇而错位），加 `a_hanging_indent_in_characters_survives_a_doc`；`fDntULTrlSpc` 另写进 DOP 第 9 字节的副本（`ww8scan.cxx` 的 `Write`），三份一致；补丁注释改成单行十词以内；内核重建（`engines/lo-build-0242c.log`）
   - 第 2 轮 FAIL（`tasks/reviews/R29.49-r2.md`，1 条阻断）：为 0 的按字符值与非 0 的按缇值不论先后都取后者（先读到 `sprmPDxcLeft`=0 时原先把缺省 0 缇当成 0 字符，再丢掉其后的 `sprmPDxaLeft`）；make-cover-doc.py 另由 cover.doc 换出 `cover-zero-first.doc`、`cover-zero-last.doc`（第二段的 `sprmPDxcLeft1`=198 改为 `sprmPDxcLeft`=0，放在 `sprmPDxaLeft` 前或后），加 `a_zero_in_characters_yields_to_twips_either_side`（两份都在 1504 缇）；第二次打回，问了顾问；内核重建（`engines/lo-build-0242d.log`）
   - 第 3 轮 FAIL（`tasks/reviews/R29.49-r3.md`，1 条待修、2 条登记）：段落继承两字符的样式时，同段的按缇值与 0 字符仍随先后而异（顾问亦指出）。三轮已满，余项皆待修，照“照常合并并合成后续任务”：lead 修根因：段落同时写了一侧的两项时只由这两项定（非 0 字符，否则非 0 缇，都为 0 才交给原来的合并），样式与 Word 6 文档照旧；make-cover-doc.py 另出 `cover-styled-first.doc`、`cover-styled-last.doc`（第二段用两字符的段落样式，两种先后），并入 `a_zero_in_characters_yields_to_twips_either_side`（四份都在 1504 缇）；登记两条（样式同时带两项时只留按字符值；换序样本只核左缩进，审者另测右缩进与首行无误）记进 decisions；内核重建（`engines/lo-build-0242f.log`）；修后未再送审，复审合成 R29.53
-  - 已合入 main（三轮不过，余项皆待修，照常合并）；verify 通过（3367 passed、0 failed、10 ignored）；#237 照 writer 的稿回复对齐已修、下划线另修，议题开着；R29.53 复审通过后改为 `[x]`
+  - 已合入 main（697d4049；三轮不过，余项皆待修，照常合并）；verify 通过（3367 passed、0 failed、10 ignored）；#237 照 writer 的稿回复对齐已修、下划线另修，议题开着（随 R29.52 关）；R29.53 复审通过（`tasks/reviews/R29.53-r1.md`），改为 `[x]`；发布前三台机器的共享引擎须重建 0242
   - 拆出 R29.52：设置开了，屏幕上行尾带下划线的空格仍不画线（DOCX 带 ulTrailSpace 也一样），在内核的排版里，另查
   - 发布前：三台机器的共享引擎须带 0242 重建（standing“新的 LibreOffice 补丁”）
 - [ ] R29.50 新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：滚动条滑块不顾其下的底色，深色主题叠在白色页面（ElyDoc、ElyTable、ElyShow 的 `LokView`，ElyPDF 页面）上约 1.04:1 几乎不见，六套浅色主题常态 1.56–1.61:1、悬停至多 2.71:1，皆不到 WCAG 非文字的 3:1
@@ -3623,8 +3623,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 PASS（`tasks/reviews/R29.51-r1.md`，三条登记：Cargo.toml 末尾空行、UPSTREAM.md 多一个逗号、tests/scripts/README.md 的“四个 crate”，合入时一并改）；verify 通过（3363 passed、0 failed、10 ignored）；以 `--no-ff` 合入 main，PR #240 与 #239 随之关闭
 - [ ] R29.52 R29.49 拆出（#237）：行尾带下划线的空格在屏幕上不画线：`MsWordCompTrailingBlanks` 下段末空格成为 `SwHolePortion`，`MsWordUlTrailSpace` 开时它应带下划线，实际 LOK 图块与 PNG 都无线（cover.docx 带 ulTrailSpace、cover.doc 带 0242 后皆然）；WPS 与 Word 画线
   - 依赖：R29.49。查：`SwHolePortion` 宽为 0，`AddExtraBlankWidth` 与 `Paint` 的条件；测试草稿是以图块核空格下方有墨（R29.49 时写，未入库）
-- [ ] R29.53 R29.49 第 3 轮一条修复的复审（三轮已满后合成的后续任务）：补丁 0242 的 `lcl_PapPair`（`ww8par6.cxx` 的 `Read_LR`：段落同时写了一侧的按字符与按缇两项时只由两项定）；`cover-styled-first.doc`、`cover-styled-last.doc` 与 `a_zero_in_characters_yields_to_twips_either_side` 的两份样式用例
+- [x] R29.53 R29.49 第 3 轮一条修复的复审（三轮已满后合成的后续任务）：补丁 0242 的 `lcl_PapPair`（`ww8par6.cxx` 的 `Read_LR`：段落同时写了一侧的按字符与按缇两项时只由两项定）；`cover-styled-first.doc`、`cover-styled-last.doc` 与 `a_zero_in_characters_yields_to_twips_either_side` 的两份样式用例
   - 依赖：R29.49 合入
+  - 第 1 轮 PASS（`tasks/reviews/R29.53-r1.md`，0 条待修，1 条登记：顺序无关限于非 RTL、同段成对且至少一项非 0，样式限度已在 decisions）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
