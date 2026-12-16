@@ -1866,3 +1866,7 @@ ElyDoc、ElyTable、ElyShow 编辑时点指向本机文件的链接，先问再�
 ## 2026-12-16 Ely 自己读不懂的 Office 包照常打开（R29.48，#236，顾问建议、lead 取推荐项）
 
 宏与章节的风险检查在内核载入之后才读文件（`open.rs`），原先它出错即令打开失败：Ely 的 zip 读法与内核稍有出入（如 zip64 扩展字段：内核按固定位置取，Ely 按标记依次取；目录项的起始盘号内核不看，Ely 只认 0），内核已打开的文件也报“已损坏”。现在它出错时只记错误的键或种类，文档照常打开，标签进 `Risk::Unchecked`：覆盖保存前提醒，“另存为”写副本，原文件不动（同加密文稿的“章节未查”）；内核已知的损失（ElyDoc 的链接转图片）优先显示，同样只许另存。只限内核载入成功之后 Ely 自己的检查失败：内核载入失败（坏包、补丁 0064，含不认的压缩方式与超过 65534 条记录）照旧报错；2026-11-03（R15.38）定的检查错误（如 UTF-32 的 presentation.xml）在内核载入成功时自此进 Unchecked。Ely 读法自身的安全（越界、展开上限、恰为声明原长，R29.46）不变。
+
+## 2026-12-16 gpui 换为 Zed 官方的 0.3.0（R29.51，#239，PR #240，维护者定）
+
+gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方发布的 `gpui`、`gpui_platform` =0.3.0（2026-12-09 发布，与 GPUI Kit 1.0.0 所钉相同；组件库 ADR 0068）。五个补丁 crate 随之改名为 `gpui`、`gpui_platform_windows`、`gpui_platform_macos`、`gpui_platform_linux`、`gpui_renderer_d3d11`，取 ely-gpui-pre 新开的 `gpui-0.3.0` 分支的 c8ea0b55：0.3.16 分支的 83 个修复依次重放，另留 AccessKit 0.25、`zed-xim` 0.4.0-zed 与 oo7 0.6，故 `vendor/` 的 `accesskit_atspi_common`、`xim-ctext` 补丁照用。ElyOffice、ELYTerminal 与组件库一起换。Rust 源码不改。合入时组件库 pin 跟到其 main 22e9664f（PR 所钉 bf1d9a19 之后只有任务文件与 api 快照）。扫描的第 4 步改读 crates.io 的 `gpui`。
