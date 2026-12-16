@@ -352,7 +352,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.60.2",
  "wl-clipboard-rs",
  "x11rb",
 ]
@@ -599,9 +599,9 @@ dependencies = [
 
 [[package]]
 name = "async-task"
-version = "4.7.1"
+version = "4.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b75356056920673b02621b35afd0f7dda9306d03c79a30f5c56c44cf256e3de"
+checksum = "ba73fde82d895a41b0f864a3657264424d9804474e343edc5ca2a4a804218736"
 
 [[package]]
 name = "async-trait"
@@ -682,7 +682,7 @@ dependencies = [
  "log",
  "num-rational",
  "num-traits",
- "pastey",
+ "pastey 0.1.1",
  "rayon",
  "thiserror 2.0.21",
  "v_frame",
@@ -756,11 +756,11 @@ dependencies = [
 
 [[package]]
 name = "bit-set"
-version = "0.10.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09ec2f926cc3060f09db9ebc5b52823d85268d24bb917e472c0c4bea35780a7d"
+checksum = "56d87354e4229f54a44f7bf2435906a4656dba36026ab6eaca629a2c436a691c"
 dependencies = [
- "bit-vec 0.9.1",
+ "bit-vec 0.10.2",
 ]
 
 [[package]]
@@ -775,6 +775,16 @@ version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b71798fca2c1fe1086445a7258a4bc81e6e49dcd24c8d0dd9a1e57395b603f51"
 dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "bit-vec"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72503af1e72be411d74ca45cd6b309878fcb35354e252fc2a3a8bda3a97082a0"
+dependencies = [
+ "borsh",
  "serde",
 ]
 
@@ -876,6 +886,30 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "borsh"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a1f4a482976d8fcdf7c3077aace5d52caadd1a736cd79dbceeb339a934c6706"
+dependencies = [
+ "borsh-derive",
+ "bytes",
+ "cfg_aliases",
+]
+
+[[package]]
+name = "borsh-derive"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1a69e8200f49ed7aa75b19107fae0a78aaf87356cb2383f959e4933a22f44c5"
+dependencies = [
+ "once_cell",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -1153,36 +1187,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
-name = "cocoa"
-version = "0.25.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6140449f97a6e97f9511815c5632d84c8aacf8ac271ad77c559218161a1373c"
-dependencies = [
- "bitflags 1.3.2",
- "block",
- "cocoa-foundation",
- "core-foundation 0.9.4",
- "core-graphics 0.23.2",
- "foreign-types",
- "libc",
- "objc",
-]
-
-[[package]]
-name = "cocoa-foundation"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c6234cbb2e4c785b456c0644748b1ac416dd045799740356f8363dfe00c93f7"
-dependencies = [
- "bitflags 1.3.2",
- "block",
- "core-foundation 0.9.4",
- "core-graphics-types 0.1.3",
- "libc",
- "objc",
-]
-
-[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1325,51 +1329,14 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "core-graphics"
-version = "0.23.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c07782be35f9e1140080c6b96f0d44b739e2278479f64e02fdab4e32dfd8b081"
-dependencies = [
- "bitflags 1.3.2",
- "core-foundation 0.9.4",
- "core-graphics-types 0.1.3",
- "foreign-types",
- "libc",
-]
-
-[[package]]
-name = "core-graphics"
 version = "0.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fa95a34622365fa5bbf40b20b75dba8dfa8c94c734aea8ac9a5ca38af14316f1"
 dependencies = [
  "bitflags 2.13.2",
  "core-foundation 0.10.0",
- "core-graphics-types 0.2.0",
+ "core-graphics-types",
  "foreign-types",
- "libc",
-]
-
-[[package]]
-name = "core-graphics-helmer-fork"
-version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32eb7c354ae9f6d437a6039099ce7ecd049337a8109b23d73e48e8ffba8e9cd5"
-dependencies = [
- "bitflags 2.13.2",
- "core-foundation 0.9.4",
- "core-graphics-types 0.1.3",
- "foreign-types",
- "libc",
-]
-
-[[package]]
-name = "core-graphics-types"
-version = "0.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "45390e6114f68f718cc7a830514a96f903cccd70d02a8f6d9f643ac4ba45afaf"
-dependencies = [
- "bitflags 1.3.2",
- "core-foundation 0.9.4",
  "libc",
 ]
 
@@ -1391,7 +1358,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a593227b66cbd4007b2a050dfdd9e1d1318311409c8d600dc82ba1b15ca9c130"
 dependencies = [
  "core-foundation 0.10.0",
- "core-graphics 0.24.0",
+ "core-graphics",
  "foreign-types",
  "libc",
 ]
@@ -1593,7 +1560,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -1785,16 +1752,16 @@ version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "16f5094c54661b38d03bd7e50df373292118db60b585c08a411c6d840017fe7d"
 dependencies = [
- "dirs-sys 0.5.0",
+ "dirs-sys",
 ]
 
 [[package]]
 name = "dirs"
-version = "5.0.1"
+version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "44c45a9d03d6676652bcb5e724c7e988de1acad23a711b5217ab9cbecbec2225"
+checksum = "c3e8aa94d75141228480295a7d0e7feb620b1a5ad9f12bc40be62411e38cce4e"
 dependencies = [
- "dirs-sys 0.4.1",
+ "dirs-sys",
 ]
 
 [[package]]
@@ -1803,19 +1770,7 @@ version = "7.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d57d423b3c82e89b9a24ca3091fee61f456a26edbd28d26c65906f4bc1dcd8f"
 dependencies = [
- "dirs-sys 0.5.0",
-]
-
-[[package]]
-name = "dirs-sys"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "520f05a5cbd335fae5a99ff7a6ab8627577660ee5cfd6a94a6a929b52ff0321c"
-dependencies = [
- "libc",
- "option-ext",
- "redox_users 0.4.6",
- "windows-sys 0.48.0",
+ "dirs-sys",
 ]
 
 [[package]]
@@ -1826,15 +1781,9 @@ checksum = "e01a3366d27ee9890022452ee61b2b63a67e6f13f58900b651ff5665f0bb1fab"
 dependencies = [
  "libc",
  "option-ext",
- "redox_users 0.5.3",
+ "redox_users",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "dispatch"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd0c93bb4b0c6d9b77f4435b0ae98c24d17f1c45b2ff844c6151a07256ca923b"
 
 [[package]]
 name = "dispatch2"
@@ -1961,10 +1910,10 @@ checksum = "252afb9ae5eaa683babdc6a068b3f5726eb19e05070c731f9b2a23a7c3e8ed34"
 [[package]]
 name = "ely-account"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
 ]
@@ -1981,14 +1930,14 @@ dependencies = [
 [[package]]
 name = "ely-agent"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-chat",
  "ely-collab",
  "ely-core",
  "ely-documents",
  "ely-git",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "smallvec",
@@ -1997,10 +1946,10 @@ dependencies = [
 [[package]]
 name = "ely-calendar"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
 ]
@@ -2008,20 +1957,20 @@ dependencies = [
 [[package]]
 name = "ely-canvas"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "log",
 ]
 
 [[package]]
 name = "ely-charts"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "web-time",
@@ -2030,12 +1979,12 @@ dependencies = [
 [[package]]
 name = "ely-chat"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-documents",
  "ely-editor",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "smallvec",
@@ -2046,11 +1995,11 @@ dependencies = [
 [[package]]
 name = "ely-collab"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-documents",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "similar",
@@ -2060,15 +2009,15 @@ dependencies = [
 [[package]]
 name = "ely-core"
 version = "0.3.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "anyhow",
  "barcoders",
  "block2 0.6.2",
  "emojis",
  "futures",
- "gpui-pre",
- "gpui-pre-platform",
+ "gpui",
+ "gpui_platform",
  "image",
  "iso_currency",
  "isocountry",
@@ -2090,10 +2039,10 @@ dependencies = [
 [[package]]
 name = "ely-dashboard"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
 ]
@@ -2101,11 +2050,11 @@ dependencies = [
 [[package]]
 name = "ely-debug"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-charts",
  "ely-core",
- "gpui-pre",
+ "gpui",
  "log",
  "regex",
 ]
@@ -2113,13 +2062,13 @@ dependencies = [
 [[package]]
 name = "ely-desktop"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "anyhow",
  "ely-core",
  "ely-devtools",
  "futures",
- "gpui-pre",
+ "gpui",
  "image",
  "log",
  "notify",
@@ -2135,13 +2084,13 @@ dependencies = [
 [[package]]
 name = "ely-devtools"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-canvas",
  "ely-chat",
  "ely-core",
  "ely-editor",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "regex",
@@ -2165,7 +2114,7 @@ dependencies = [
  "ely-ui",
  "embed-resource",
  "futures",
- "gpui-pre",
+ "gpui",
  "image",
  "jiff",
  "log",
@@ -2177,14 +2126,14 @@ dependencies = [
 [[package]]
 name = "ely-documents"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "base64 0.22.1",
  "ely-core",
  "ely-editor",
  "emojis",
  "entities",
- "gpui-pre",
+ "gpui",
  "html5ever",
  "image",
  "jiff",
@@ -2207,11 +2156,11 @@ dependencies = [
 [[package]]
 name = "ely-editor"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-charts",
  "ely-core",
- "gpui-pre",
+ "gpui",
  "log",
  "regex",
  "serde_json",
@@ -2239,10 +2188,10 @@ dependencies = [
 [[package]]
 name = "ely-files"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "image",
  "jiff",
  "log",
@@ -2251,11 +2200,11 @@ dependencies = [
 [[package]]
 name = "ely-finance"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-charts",
  "ely-core",
- "gpui-pre",
+ "gpui",
  "iso_currency",
  "jiff",
  "log",
@@ -2264,14 +2213,14 @@ dependencies = [
 [[package]]
 name = "ely-generative"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-charts",
  "ely-chat",
  "ely-core",
  "ely-debug",
  "ely-documents",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "similar",
@@ -2280,11 +2229,11 @@ dependencies = [
 [[package]]
 name = "ely-git"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-editor",
- "gpui-pre",
+ "gpui",
  "log",
  "similar",
 ]
@@ -2292,7 +2241,7 @@ dependencies = [
 [[package]]
 name = "ely-gpui-component"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "anyhow",
  "ely-account",
@@ -2325,16 +2274,16 @@ dependencies = [
  "ely-settings",
  "ely-terminal",
  "ely-tooling",
- "gpui-pre",
+ "gpui",
 ]
 
 [[package]]
 name = "ely-interaction"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "log",
  "smallvec",
 ]
@@ -2371,7 +2320,7 @@ dependencies = [
  "ely-ui",
  "flate2",
  "futures",
- "gpui-pre",
+ "gpui",
  "html5ever",
  "image",
  "libc",
@@ -2394,7 +2343,7 @@ dependencies = [
  "ely-platform",
  "ely-ui",
  "embed-resource",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "serde_json",
@@ -2405,11 +2354,11 @@ dependencies = [
 [[package]]
 name = "ely-mail"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-chat",
  "ely-core",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "smallvec",
@@ -2466,12 +2415,12 @@ dependencies = [
 [[package]]
 name = "ely-maps"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "anyhow",
  "ely-canvas",
  "ely-core",
- "gpui-pre",
+ "gpui",
  "image",
  "isocountry",
  "log",
@@ -2495,7 +2444,7 @@ dependencies = [
  "ely-ui",
  "embed-resource",
  "futures",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "notify",
@@ -2508,12 +2457,12 @@ dependencies = [
 [[package]]
 name = "ely-media"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-documents",
  "ely-generative",
- "gpui-pre",
+ "gpui",
  "image",
  "log",
  "web-time",
@@ -2522,11 +2471,11 @@ dependencies = [
 [[package]]
 name = "ely-messaging"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-media",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "smallvec",
@@ -2536,12 +2485,12 @@ dependencies = [
 [[package]]
 name = "ely-misc"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-canvas",
  "ely-core",
  "ely-media",
- "gpui-pre",
+ "gpui",
  "image",
  "jiff",
  "log",
@@ -2568,7 +2517,7 @@ dependencies = [
  "encoding_rs",
  "flate2",
  "futures",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "notify",
@@ -2583,12 +2532,12 @@ dependencies = [
 [[package]]
 name = "ely-onboarding"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-documents",
  "ely-settings",
- "gpui-pre",
+ "gpui",
  "log",
 ]
 
@@ -2605,7 +2554,7 @@ dependencies = [
  "ely-platform",
  "ely-ui",
  "embed-resource",
- "gpui-pre",
+ "gpui",
  "image",
  "libc",
  "log",
@@ -2691,13 +2640,13 @@ dependencies = [
 [[package]]
 name = "ely-project"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-calendar",
  "ely-core",
  "ely-documents",
  "ely-mail 0.2.0",
- "gpui-pre",
+ "gpui",
  "jiff",
  "log",
  "web-time",
@@ -2706,10 +2655,10 @@ dependencies = [
 [[package]]
 name = "ely-rendering"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
- "gpui-pre",
+ "gpui",
  "image",
  "log",
  "web-time",
@@ -2718,12 +2667,12 @@ dependencies = [
 [[package]]
 name = "ely-settings"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "anyhow",
  "ely-canvas",
  "ely-core",
- "gpui-pre",
+ "gpui",
  "log",
  "serde_json",
 ]
@@ -2741,8 +2690,8 @@ dependencies = [
  "ely-ui",
  "embed-resource",
  "futures",
- "gpui-pre",
- "gpui-pre-platform",
+ "gpui",
+ "gpui_platform",
  "image",
  "jiff",
  "log",
@@ -2773,7 +2722,7 @@ dependencies = [
  "embed-resource",
  "encoding_rs",
  "futures",
- "gpui-pre",
+ "gpui",
  "libc",
  "log",
  "serde_json",
@@ -2785,14 +2734,14 @@ dependencies = [
 [[package]]
 name = "ely-terminal"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "alacritty_terminal",
  "anyhow",
  "ely-core",
  "ely-editor",
  "futures",
- "gpui-pre",
+ "gpui",
  "log",
  "regex",
  "rustix",
@@ -2803,11 +2752,11 @@ dependencies = [
 [[package]]
 name = "ely-tooling"
 version = "0.2.0"
-source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=98fbb441ca33d20cd74b4721cb48458aad52ba0d#98fbb441ca33d20cd74b4721cb48458aad52ba0d"
+source = "git+https://github.com/ELY-Open-Source/Ely-GPUI-Components?rev=bf1d9a19f87ca585f47441cb62e5bd89c784e4b1#bf1d9a19f87ca585f47441cb62e5bd89c784e4b1"
 dependencies = [
  "ely-core",
  "ely-devtools",
- "gpui-pre",
+ "gpui",
  "log",
  "smallvec",
  "web-time",
@@ -2825,7 +2774,7 @@ dependencies = [
  "ely-ui",
  "embed-resource",
  "futures",
- "gpui-pre",
+ "gpui",
  "jiff",
  "libc",
  "log",
@@ -2846,9 +2795,9 @@ dependencies = [
  "ely-platform",
  "ely-start",
  "futures",
- "gpui-pre",
- "gpui-pre-platform",
- "gpui-pre-windows",
+ "gpui",
+ "gpui_platform",
+ "gpui_platform_windows",
  "libc",
  "log",
  "notify",
@@ -2999,7 +2948,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3532,9 +3481,9 @@ dependencies = [
 
 [[package]]
 name = "glow"
-version = "0.17.0"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29038e1c483364cc6bb3cf78feee1816002e127c331a1eec55a4d202b9e1adb5"
+checksum = "263218b0ba2b0715c3370fb04674f5f8aa331594b521c94ff0a8e4a8472d1386"
 dependencies = [
  "js-sys",
  "slotmap",
@@ -3566,9 +3515,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre"
-version = "0.3.16"
-source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=574a5d65c2af810fa252034a404efd0c366e7c22#574a5d65c2af810fa252034a404efd0c366e7c22"
+name = "gpui"
+version = "0.3.0"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=c8ea0b55e96eedc072b68d6348d72ce0d252040f#c8ea0b55e96eedc072b68d6348d72ce0d252040f"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -3582,14 +3531,14 @@ dependencies = [
  "futures",
  "futures-concurrency",
  "getrandom 0.3.4",
- "gpui-pre-bench-metrics",
- "gpui-pre-http-client",
- "gpui-pre-macros",
- "gpui-pre-refineable",
- "gpui-pre-scheduler",
- "gpui-pre-shared-string",
- "gpui-pre-sum-tree",
- "gpui-pre-util",
+ "gpui-macros",
+ "gpui_bench_metrics",
+ "gpui_http_client",
+ "gpui_refineable",
+ "gpui_scheduler",
+ "gpui_shared_string",
+ "gpui_sum_tree",
+ "gpui_util",
  "hdrhistogram",
  "heapless",
  "icu_segmenter",
@@ -3638,49 +3587,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-apple"
-version = "0.3.16"
+name = "gpui-macros"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e1d3d68f8d9ce1558d054012c8585c586a210e27d8b2049fccdcc821cf9db5a"
+checksum = "162fc413a9240af4af03d54e03eb4d0f27854334243891dbcb53bf4a50662dfe"
 dependencies = [
- "anyhow",
- "async-task",
- "block2 0.6.2",
- "cbindgen",
- "core-foundation 0.10.0",
- "core-foundation-sys",
- "core-graphics 0.24.0",
- "core-text",
- "dispatch2",
- "etagere",
- "futures",
- "gpui-pre",
- "gpui-pre-util",
- "image",
- "libc",
- "log",
- "mach2",
- "objc2 0.6.4",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-text",
- "objc2-core-video",
- "objc2-foundation 0.3.2",
- "objc2-metal 0.3.2",
- "objc2-quartz-core 0.3.2",
- "objc2-security",
- "parking_lot",
- "pathfinder_geometry",
- "smallvec",
- "thiserror 2.0.21",
- "zed-font-kit",
+ "heck 0.5.0",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
-name = "gpui-pre-bench-metrics"
-version = "0.3.16"
+name = "gpui_bench_metrics"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f6d6bc96e7cefcb26b201483ac3412014f95db747148760918db25f4f5e8714"
+checksum = "89df62468082126ca5285a4dfe8c4ede72be81cb344f64c78b2a8827d7273123"
 dependencies = [
  "anyhow",
  "criterion",
@@ -3689,27 +3611,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-d3d11"
-version = "0.3.16"
-source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=574a5d65c2af810fa252034a404efd0c366e7c22#574a5d65c2af810fa252034a404efd0c366e7c22"
-dependencies = [
- "anyhow",
- "etagere",
- "find-msvc-tools",
- "gpui-pre",
- "gpui-pre-util",
- "image",
- "itertools 0.14.0",
- "log",
- "parking_lot",
- "windows 0.62.2",
-]
-
-[[package]]
-name = "gpui-pre-derive-refineable"
-version = "0.3.16"
+name = "gpui_derive_refineable"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40660d07bc9d483d920f67e045be885493a8835aaec4e651fa61caba7785a09f"
+checksum = "f0b133cb9d3240776386a31856e5d91c719bad71decc729a76a5ff71082aa902"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3717,10 +3622,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-http-client"
-version = "0.3.16"
+name = "gpui_http_client"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9068982c2c24814a8ef720a3529c8e918127badee235726a2bd515db0650596c"
+checksum = "2d2edae5a297bdf0a19a91d7d6ec370d85ae18cd966690c3aa004d5578b4c85b"
 dependencies = [
  "anyhow",
  "bytes",
@@ -3736,16 +3641,73 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-ios"
-version = "0.3.16"
+name = "gpui_platform"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1c3727fbd23cb2191579220c7dab4f7f68297cd28404eacc5bcfc5946f03359"
+checksum = "7efcdfacb024cdf0e542353fb81900d74208ccf616cae844d9e7442a106d42d1"
+dependencies = [
+ "anyhow",
+ "console_error_panic_hook",
+ "gpui",
+ "gpui_platform_ios",
+ "gpui_platform_linux",
+ "gpui_platform_macos",
+ "gpui_platform_web",
+ "gpui_platform_windows",
+ "gpui_renderer_wgpu",
+]
+
+[[package]]
+name = "gpui_platform_apple"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40c66e5c761edd470af0006b280667165bc660767e4baf1f426eed6315ee7c52"
+dependencies = [
+ "anyhow",
+ "async-task",
+ "block2 0.6.2",
+ "cbindgen",
+ "core-foundation 0.10.0",
+ "core-foundation-sys",
+ "core-graphics",
+ "core-text",
+ "dispatch2",
+ "etagere",
+ "futures",
+ "gpui",
+ "gpui_util",
+ "image",
+ "libc",
+ "log",
+ "mach2",
+ "objc2 0.6.4",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
+ "objc2-core-video",
+ "objc2-foundation 0.3.2",
+ "objc2-metal 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "objc2-security",
+ "parking_lot",
+ "pathfinder_geometry",
+ "serde_json",
+ "smallvec",
+ "thiserror 2.0.21",
+ "zed-font-kit",
+]
+
+[[package]]
+name = "gpui_platform_ios"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68f752d40996a598e51779e512495de347f1e7320c496da2e203b7fc663e5bfd"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
  "futures",
- "gpui-pre",
- "gpui-pre-apple",
+ "gpui",
+ "gpui_platform_apple",
  "log",
  "objc2 0.6.4",
  "objc2-core-foundation",
@@ -3758,9 +3720,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-linux"
-version = "0.3.16"
-source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=574a5d65c2af810fa252034a404efd0c366e7c22#574a5d65c2af810fa252034a404efd0c366e7c22"
+name = "gpui_platform_linux"
+version = "0.3.0"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=c8ea0b55e96eedc072b68d6348d72ce0d252040f#c8ea0b55e96eedc072b68d6348d72ce0d252040f"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -3772,10 +3734,10 @@ dependencies = [
  "calloop-wayland-source",
  "filedescriptor",
  "futures",
- "gpui-pre",
- "gpui-pre-http-client",
- "gpui-pre-util",
- "gpui-pre-wgpu",
+ "gpui",
+ "gpui_http_client",
+ "gpui_renderer_wgpu",
+ "gpui_util",
  "libc",
  "log",
  "notify-rust",
@@ -3801,9 +3763,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-macos"
-version = "0.3.16"
-source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=574a5d65c2af810fa252034a404efd0c366e7c22#574a5d65c2af810fa252034a404efd0c366e7c22"
+name = "gpui_platform_macos"
+version = "0.3.0"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=c8ea0b55e96eedc072b68d6348d72ce0d252040f#c8ea0b55e96eedc072b68d6348d72ce0d252040f"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -3811,15 +3773,15 @@ dependencies = [
  "block2 0.6.2",
  "core-foundation 0.10.0",
  "core-foundation-sys",
- "core-graphics 0.24.0",
+ "core-graphics",
  "ctor",
  "dispatch2",
  "foreign-types",
  "futures",
- "gpui-pre",
- "gpui-pre-apple",
- "gpui-pre-scheduler",
- "gpui-pre-util",
+ "gpui",
+ "gpui_platform_apple",
+ "gpui_scheduler",
+ "gpui_util",
  "image",
  "itertools 0.14.0",
  "log",
@@ -3840,108 +3802,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-macros"
-version = "0.3.16"
+name = "gpui_platform_web"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75d0e322cf805ccb7863004917281eb636dbf56d5645a3367cf384dd4f494f7c"
-dependencies = [
- "heck 0.5.0",
- "proc-macro-crate",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "gpui-pre-platform"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e0c044806b0e1237ef734a5d173290c9460373799c1c4fc2d8f2490eb3138c3"
-dependencies = [
- "anyhow",
- "console_error_panic_hook",
- "gpui-pre",
- "gpui-pre-ios",
- "gpui-pre-linux",
- "gpui-pre-macos",
- "gpui-pre-web",
- "gpui-pre-wgpu",
- "gpui-pre-windows",
-]
-
-[[package]]
-name = "gpui-pre-refineable"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7f932219f6b3786e78495b00443165a3844ebfb1d2f4784a1e09593a8dfc0b9"
-dependencies = [
- "gpui-pre-derive-refineable",
-]
-
-[[package]]
-name = "gpui-pre-scheduler"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f498a92ae38850ca20d343229558c0a2b6755f4124d7e01b1eba307378617412"
-dependencies = [
- "async-task",
- "backtrace",
- "flume",
- "futures",
- "parking_lot",
- "rand 0.9.5",
- "wasm_thread",
- "web-time",
-]
-
-[[package]]
-name = "gpui-pre-shared-string"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f3d985ec9ffb124336bc873598a9a9f32f358c052d80259ba7f8fde6b45a249d"
-dependencies = [
- "schemars",
- "serde",
- "smol_str",
-]
-
-[[package]]
-name = "gpui-pre-sum-tree"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "151c48c8971486d0592134388451afb871d8a586f7c4cefb29a4645e7e83c825"
-dependencies = [
- "heapless",
- "rayon",
-]
-
-[[package]]
-name = "gpui-pre-util"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "933dded6a50f102e84e18d59eb00f60125698b71e979f6c2edf018d4958e215e"
-dependencies = [
- "anyhow",
- "log",
- "rustc-hash 2.1.3",
- "which",
-]
-
-[[package]]
-name = "gpui-pre-web"
-version = "0.3.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54504e145c5f29384818917dadec97e12882b78754f8b965026d6b81045a3111"
+checksum = "2d7d976cfb355527f06b3b5733649b0f0403dbf4187b8fb4c28bd2ce835cf5fa"
 dependencies = [
  "anyhow",
  "async-channel",
  "console_error_panic_hook",
  "futures",
- "gpui-pre",
- "gpui-pre-http-client",
- "gpui-pre-scheduler",
- "gpui-pre-util",
- "gpui-pre-wgpu",
+ "gpui",
+ "gpui_http_client",
+ "gpui_renderer_wgpu",
+ "gpui_scheduler",
+ "gpui_util",
  "js-sys",
  "log",
  "parking_lot",
@@ -3959,17 +3833,71 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-wgpu"
-version = "0.3.16"
+name = "gpui_platform_windows"
+version = "0.3.0"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=c8ea0b55e96eedc072b68d6348d72ce0d252040f#c8ea0b55e96eedc072b68d6348d72ce0d252040f"
+dependencies = [
+ "accesskit",
+ "accesskit_windows",
+ "anyhow",
+ "dunce",
+ "futures",
+ "gpui",
+ "gpui_renderer_d3d11",
+ "gpui_scheduler",
+ "gpui_util",
+ "image",
+ "itertools 0.14.0",
+ "log",
+ "parking_lot",
+ "rand 0.9.5",
+ "raw-window-handle",
+ "smallvec",
+ "uuid",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-numerics 0.3.1",
+ "windows-registry",
+]
+
+[[package]]
+name = "gpui_refineable"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2a6e83b112d4349778d3e4ca71f9b6fa1f3b0751dc73e5502f0aae604377070a"
+checksum = "924741e3deba138f55e8801224f068d6a9c9c5241f05b641d29e1a5589f9c40f"
+dependencies = [
+ "gpui_derive_refineable",
+]
+
+[[package]]
+name = "gpui_renderer_d3d11"
+version = "0.3.0"
+source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=c8ea0b55e96eedc072b68d6348d72ce0d252040f#c8ea0b55e96eedc072b68d6348d72ce0d252040f"
+dependencies = [
+ "anyhow",
+ "etagere",
+ "find-msvc-tools",
+ "gpui",
+ "gpui_util",
+ "image",
+ "itertools 0.14.0",
+ "log",
+ "parking_lot",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "gpui_renderer_wgpu"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e18c61ed6fc8c58788a14d847138a601f80e35298c7a51c03e5063624ab1a60"
 dependencies = [
  "anyhow",
  "bytemuck",
  "cosmic-text",
  "etagere",
- "gpui-pre",
- "gpui-pre-util",
+ "gpui",
+ "gpui_util",
  "image",
  "itertools 0.14.0",
  "js-sys",
@@ -3988,31 +3916,52 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-pre-windows"
-version = "0.3.16"
-source = "git+https://github.com/ELY-Open-Source/ely-gpui-pre.git?rev=574a5d65c2af810fa252034a404efd0c366e7c22#574a5d65c2af810fa252034a404efd0c366e7c22"
+name = "gpui_scheduler"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "888a4074ecd3f9269c411edfa8b57a91cc2c3c10ea241c24d82dcf7ca06eb62d"
 dependencies = [
- "accesskit",
- "accesskit_windows",
- "anyhow",
- "dunce",
+ "async-task",
+ "backtrace",
+ "flume",
  "futures",
- "gpui-pre",
- "gpui-pre-d3d11",
- "gpui-pre-scheduler",
- "gpui-pre-util",
- "image",
- "itertools 0.14.0",
- "log",
  "parking_lot",
  "rand 0.9.5",
- "raw-window-handle",
- "smallvec",
- "uuid",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "windows-numerics 0.3.1",
- "windows-registry",
+ "wasm_thread",
+ "web-time",
+]
+
+[[package]]
+name = "gpui_shared_string"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4c978d41b4790e369ce7b8162a99d4a37eca58e289058caeef73f3d5fe1a2d4c"
+dependencies = [
+ "schemars",
+ "serde",
+ "smol_str",
+]
+
+[[package]]
+name = "gpui_sum_tree"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5cdf681a11f7069d6824434fc2a8e58fb24b3f65e69a1ffdc74142536e70d986"
+dependencies = [
+ "heapless",
+ "rayon",
+]
+
+[[package]]
+name = "gpui_util"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a095d367b36e56d5923ca5fbae008dc35a9b59d18469e00b5847a1a1ca5d90aa"
+dependencies = [
+ "anyhow",
+ "log",
+ "rustc-hash 2.1.3",
+ "which",
 ]
 
 [[package]]
@@ -4826,9 +4775,9 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "libc"
-version = "0.2.189"
+version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "libdbus-sys"
@@ -5036,6 +4985,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
+name = "macro_rules_attribute"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b3ae8f6d608c795738406608304d30a2dfbdc8e58e44f7ba43236da5208ded3c"
+dependencies = [
+ "macro_rules_attribute-proc_macro",
+ "pastey 0.2.3",
+]
+
+[[package]]
+name = "macro_rules_attribute-proc_macro"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc04a4c58212d57930a24bf47d3fa87485264a3a054e9c10e042eb373573ad3c"
+
+[[package]]
 name = "mail-builder"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5164,7 +5129,7 @@ checksum = "c7047791b5bc903b8cd963014b355f71dc9864a9a0b727057676c1dcae5cbc15"
 dependencies = [
  "bitflags 2.13.2",
  "block",
- "core-graphics-types 0.2.0",
+ "core-graphics-types",
  "foreign-types",
  "log",
  "objc",
@@ -5252,12 +5217,12 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "naga"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a616d2fb8c89516ac2723a581f69d6c18576046bed761bd6b305e5618e6ae130"
+checksum = "17ba9a16a6cd50901d4f029de1ad351bd014bcc23d883c66f1911b0f27b7f508"
 dependencies = [
  "arrayvec",
- "bit-set 0.10.0",
+ "bit-set 0.11.1",
  "bitflags 2.13.2",
  "cfg-if",
  "cfg_aliases",
@@ -5278,14 +5243,14 @@ dependencies = [
 
 [[package]]
 name = "naga-types"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "590afbf58a6f4f62873cd5cff4468061844bafa1cdf399cc954537c22d768d49"
+checksum = "2428c828d90a9e4a88a0ad1a1e963136a5ae7e852c3bd9c120d6e0cdafa80cc3"
 dependencies = [
+ "bytemuck",
  "hashbrown 0.17.1",
  "indexmap",
  "rustc-hash 1.1.0",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5561,18 +5526,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "915b1b472bc21c53464d6c8461c9d3af805ba1ef837e1cac254428f4a77177b1"
 dependencies = [
  "malloc_buf",
- "objc_exception",
-]
-
-[[package]]
-name = "objc-foundation"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1add1b659e36c9607c7aab864a76c7a4c2760cd0cd2e120f3fb8b952c7e22bf9"
-dependencies = [
- "block",
- "objc",
- "objc_id",
 ]
 
 [[package]]
@@ -5934,24 +5887,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "objc_exception"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad970fb455818ad6cba4c122ad012fae53ae8b4795f86378bce65e4f6bab2ca4"
-dependencies = [
- "cc",
-]
-
-[[package]]
-name = "objc_id"
-version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c92d4ddb4bd7b50d730c215ff871754d0da6b2178849f8a2a2ab69712d0c073b"
-dependencies = [
- "objc",
-]
-
-[[package]]
 name = "object"
 version = "0.37.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6079,7 +6014,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6141,6 +6076,12 @@ name = "pastey"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35fb2e5f958ec131621fdd531e9fc186ed768cbe395337403ae56c17a74c68ec"
+
+[[package]]
+name = "pastey"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 
 [[package]]
 name = "pathfinder_geometry"
@@ -6614,17 +6555,18 @@ dependencies = [
 
 [[package]]
 name = "proptest"
-version = "1.11.0"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b45fcc2344c680f5025fe57779faef368840d0bd1f42f216291f0dc4ace4744"
+checksum = "b8530004ccb15eae51c7e40009fbe317f341f804db54dc033eec1c50be28cfa0"
 dependencies = [
- "bit-set 0.8.0",
- "bit-vec 0.8.0",
+ "bit-set 0.11.1",
+ "bit-vec 0.10.2",
  "bitflags 2.13.2",
+ "chacha20",
+ "core_detect",
  "num-traits",
  "proptest-macro",
- "rand 0.9.5",
- "rand_chacha 0.9.0",
+ "rand 0.10.3",
  "rand_xorshift",
  "regex-syntax",
  "rusty-fork",
@@ -6634,14 +6576,14 @@ dependencies = [
 
 [[package]]
 name = "proptest-macro"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "efaa288b896cb2b345da7b7f2110ab19e51565b83495b56fcec98a62f8b1f33e"
+checksum = "e99782ea31698c2206c6887c1220d2f594b291c26cb9ec5b6d7cf175320bc212"
 dependencies = [
  "convert_case 0.11.0",
  "proc-macro2",
  "quote",
- "syn 2.0.119",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -6827,11 +6769,11 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "rand_xorshift"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "513962919efc330f829edb2535844d1b912b0fbe2ca165d613e4e8788bb05a5a"
+checksum = "60aa6af80be32871323012e02e6e65f8a7cc7890931ae421d217ad8fe0df2ccf"
 dependencies = [
- "rand_core 0.9.5",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
@@ -7104,17 +7046,6 @@ dependencies = [
 
 [[package]]
 name = "redox_users"
-version = "0.4.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba009ff324d1fc1b900bd1fdb31564febe58a8ccc8a6fdbb93b543d33b13ca43"
-dependencies = [
- "getrandom 0.2.17",
- "libredox",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "redox_users"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
@@ -7380,7 +7311,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7448,7 +7379,7 @@ dependencies = [
  "security-framework 3.7.0",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7547,29 +7478,6 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
-
-[[package]]
-name = "screencapturekit"
-version = "0.2.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a5eeeb57ac94960cfe5ff4c402be6585ae4c8d29a2cf41b276048c2e849d64e"
-dependencies = [
- "screencapturekit-sys",
-]
-
-[[package]]
-name = "screencapturekit-sys"
-version = "0.2.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22411b57f7d49e7fe08025198813ee6fd65e1ee5eff4ebc7880c12c82bde4c60"
-dependencies = [
- "block",
- "dispatch",
- "objc",
- "objc-foundation",
- "objc_id",
- "once_cell",
-]
 
 [[package]]
 name = "seahash"
@@ -8246,18 +8154,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tao-core-video-sys"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "271450eb289cb4d8d0720c6ce70c72c8c858c93dd61fc625881616752e6b98f6"
-dependencies = [
- "cfg-if",
- "core-foundation-sys",
- "libc",
- "objc",
-]
-
-[[package]]
 name = "tao-macros"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8289,7 +8185,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9211,22 +9107,21 @@ checksum = "d4ca08e5ef825b65b056d9efbd95c8750683f0a6d0466d02e96dc2e4e360f3d2"
 
 [[package]]
 name = "wgpu"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "527ccdf43dd5b2e8676eed9984ce00e2bbb0a1b85b70c1969dcb6cd2eb55ab9e"
+checksum = "317ad7329421c30fe5a69a906f730dc07af8a20df6341d9289fcff9af7a9b4cf"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
  "bytemuck",
  "cfg-if",
  "cfg_aliases",
+ "concurrent-queue",
  "document-features",
  "hashbrown 0.17.1",
  "js-sys",
  "log",
  "naga",
- "parking_lot",
- "portable-atomic",
  "profiling",
  "raw-window-handle",
  "smallvec",
@@ -9236,18 +9131,19 @@ dependencies = [
  "web-sys",
  "wgpu-core",
  "wgpu-hal",
+ "wgpu-sync",
  "wgpu-types",
 ]
 
 [[package]]
 name = "wgpu-core"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14c018fce9b6270aa203c2fdd56f3cce996713534bd757e4ea58c8560b121f14"
+checksum = "6db6d9be1e22e62742c9471baaa551f6a24accc60ae49deb1c57e43555072827"
 dependencies = [
  "arrayvec",
- "bit-set 0.10.0",
- "bit-vec 0.9.1",
+ "bit-set 0.11.1",
+ "bit-vec 0.10.2",
  "bitflags 2.13.2",
  "bytemuck",
  "cfg_aliases",
@@ -9257,69 +9153,79 @@ dependencies = [
  "log",
  "naga",
  "naga-types",
- "once_cell",
- "parking_lot",
- "portable-atomic",
+ "num-traits",
  "profiling",
  "raw-window-handle",
  "rustc-hash 1.1.0",
+ "scopeguard",
  "smallvec",
  "thiserror 2.0.21",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
+ "wgpu-core-deps-linux-android-bsd",
  "wgpu-core-deps-wasm",
- "wgpu-core-deps-windows-linux-android",
+ "wgpu-core-deps-windows",
  "wgpu-hal",
  "wgpu-naga-bridge",
+ "wgpu-sync",
  "wgpu-types",
 ]
 
 [[package]]
 name = "wgpu-core-deps-apple"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "061f3d319a40d39d00b1ecc2c33b89fe21d4e6fe01859df3500a3a8ecccd6b68"
+checksum = "a7e39e024e1959e515a4f8d25a9b5210e0dc241d9fba1db8d1dd627dfa3f5b58"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-core-deps-emscripten"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d98b86cf4abf524a902dd35f18ca6a3f08fc2ae9847c8f10b48e30491b1f0b86"
+checksum = "dbc2a9ba7de68873a70ed524f73df471bd8feab47c60993cd265a397972f8dee"
+dependencies = [
+ "wgpu-hal",
+]
+
+[[package]]
+name = "wgpu-core-deps-linux-android-bsd"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6678f1b473c26671bcf09fe0e751e56e99a474292e5db391d4fbd459840c520b"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-core-deps-wasm"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d260ca2ca8adc654f513a869bf3cac0b47f5b8d3f87803d6942015f8de597aae"
+checksum = "87cd8f624ff9d4f905655470cce53738d745f59d68ed8da1909ffbe4e4ae39d7"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
-name = "wgpu-core-deps-windows-linux-android"
-version = "30.0.1"
+name = "wgpu-core-deps-windows"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7586165fd5f6d881cb9ce4bb71f40d6caab2c0f1837e3fc1d9788a197fb6004f"
+checksum = "e74fbf1552b6da5fde02f849a941b88f3758e739f1a4d28eef9a5bce03b7a0c9"
 dependencies = [
  "wgpu-hal",
 ]
 
 [[package]]
 name = "wgpu-hal"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6b7fb58561a792bc237628ba0792e332de418fefe145f13b5ed8201e6d52f58"
+checksum = "97ba5a341557bbb85a670e1f710ea500d069013d4add5b23eea7548a3755e2db"
 dependencies = [
  "android_system_properties",
  "arrayvec",
  "ash",
- "bit-set 0.10.0",
+ "bit-set 0.11.1",
  "bitflags 2.13.2",
  "block2 0.6.2",
  "bytemuck",
@@ -9343,16 +9249,13 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
  "objc2-quartz-core 0.3.2",
- "once_cell",
  "ordered-float",
- "parking_lot",
- "portable-atomic",
- "portable-atomic-util",
  "profiling",
  "range-alloc",
  "raw-window-handle",
  "raw-window-metal",
  "renderdoc-sys",
+ "scopeguard",
  "smallvec",
  "static_assertions",
  "thiserror 2.0.21",
@@ -9360,6 +9263,7 @@ dependencies = [
  "wayland-sys",
  "web-sys",
  "wgpu-naga-bridge",
+ "wgpu-sync",
  "wgpu-types",
  "windows 0.62.2",
  "windows-core 0.62.2",
@@ -9368,24 +9272,39 @@ dependencies = [
 
 [[package]]
 name = "wgpu-naga-bridge"
-version = "30.0.1"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d2f62e73117bb7a62bfd9c5a5841438a823f6566c6442a808ee269d2d055c081"
+checksum = "c4f06350741a4f03d1e075819766f5424b5fd5dafa7b3d150db2d1bda3901229"
 dependencies = [
  "naga",
  "wgpu-types",
 ]
 
 [[package]]
-name = "wgpu-types"
-version = "30.0.1"
+name = "wgpu-sync"
+version = "31.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99dad6f1fbdbbdb4c278a6508b059d44688f5cebddf78d005a46a31340269286"
+checksum = "3d69b34b28350a5c6690d7023ebf72be32c9d1abed381045a0b6bdc067f20ba8"
+dependencies = [
+ "cfg-if",
+ "lock_api",
+ "once_cell",
+ "parking_lot",
+ "portable-atomic",
+ "portable-atomic-util",
+]
+
+[[package]]
+name = "wgpu-types"
+version = "31.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0862eb6089dfbf04cf0a669346e700bd80299dba6c523c648b0d3fa57b155878"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
  "js-sys",
  "log",
+ "macro_rules_attribute",
  "naga-types",
  "raw-window-handle",
  "static_assertions",
@@ -9423,7 +9342,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9701,15 +9620,6 @@ dependencies = [
 
 [[package]]
 name = "windows-sys"
-version = "0.48.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "677d2418bec65e3338edb076e806bc1ec15693c5d0104683f2efe857f61056a9"
-dependencies = [
- "windows-targets 0.48.5",
-]
-
-[[package]]
-name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
@@ -9757,21 +9667,6 @@ dependencies = [
  "windows_x86_64_gnu 0.42.2",
  "windows_x86_64_gnullvm 0.42.2",
  "windows_x86_64_msvc 0.42.2",
-]
-
-[[package]]
-name = "windows-targets"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a2fa6e2155d7247be68c096456083145c183cbbbc2764150dda45a87197940c"
-dependencies = [
- "windows_aarch64_gnullvm 0.48.5",
- "windows_aarch64_msvc 0.48.5",
- "windows_i686_gnu 0.48.5",
- "windows_i686_msvc 0.48.5",
- "windows_x86_64_gnu 0.48.5",
- "windows_x86_64_gnullvm 0.48.5",
- "windows_x86_64_msvc 0.48.5",
 ]
 
 [[package]]
@@ -9842,12 +9737,6 @@ checksum = "597a5118570b68bc08d8d59125332c54f1ba9d9adeedeef5b99b02ba2b0698f8"
 
 [[package]]
 name = "windows_aarch64_gnullvm"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b38e32f0abccf9987a4e3079dfb67dcd799fb61361e53e2882c3cbaf0d905d8"
-
-[[package]]
-name = "windows_aarch64_gnullvm"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3"
@@ -9866,12 +9755,6 @@ checksum = "e08e8864a60f06ef0d0ff4ba04124db8b0fb3be5776a5cd47641e942e58c4d43"
 
 [[package]]
 name = "windows_aarch64_msvc"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc35310971f3b2dbbf3f0690a219f40e2d9afcf64f9ab7cc1be722937c26b4bc"
-
-[[package]]
-name = "windows_aarch64_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469"
@@ -9887,12 +9770,6 @@ name = "windows_i686_gnu"
 version = "0.42.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c61d927d8da41da96a81f029489353e68739737d3beca43145c8afec9a31a84f"
-
-[[package]]
-name = "windows_i686_gnu"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a75915e7def60c94dcef72200b9a8e58e5091744960da64ec734a6c6e9b3743e"
 
 [[package]]
 name = "windows_i686_gnu"
@@ -9926,12 +9803,6 @@ checksum = "44d840b6ec649f480a41c8d80f9c65108b92d89345dd94027bfe06ac444d1060"
 
 [[package]]
 name = "windows_i686_msvc"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f55c233f70c4b27f66c523580f78f1004e8b5a8b659e05a4eb49d4166cca406"
-
-[[package]]
-name = "windows_i686_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66"
@@ -9947,12 +9818,6 @@ name = "windows_x86_64_gnu"
 version = "0.42.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8de912b8b8feb55c064867cf047dda097f92d51efad5b491dfb98f6bbb70cb36"
-
-[[package]]
-name = "windows_x86_64_gnu"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53d40abd2583d23e4718fddf1ebec84dbff8381c07cae67ff7768bbf19c6718e"
 
 [[package]]
 name = "windows_x86_64_gnu"
@@ -9974,12 +9839,6 @@ checksum = "26d41b46a36d453748aedef1486d5c7a85db22e56aff34643984ea85514e94a3"
 
 [[package]]
 name = "windows_x86_64_gnullvm"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b7b52767868a23d5bab768e390dc5f5c55825b6d30b86c844ff2dc7414044cc"
-
-[[package]]
-name = "windows_x86_64_gnullvm"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d"
@@ -9995,12 +9854,6 @@ name = "windows_x86_64_msvc"
 version = "0.42.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9aec5da331524158c6d1a4ac0ab1541149c0b9505fde06423b02f5ef0106b9f0"
-
-[[package]]
-name = "windows_x86_64_msvc"
-version = "0.48.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed94fce61571a4006852b7389a063ab983c02eb1bb37b47f8272ce92d06d9538"
 
 [[package]]
 name = "windows_x86_64_msvc"
@@ -10392,16 +10245,16 @@ dependencies = [
 
 [[package]]
 name = "zed-font-kit"
-version = "0.14.1-zed"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3898e450f36f852edda72e3f985c34426042c4951790b23b107f93394f9bff5"
+checksum = "45d338313a83b800bcf8a90080799024d0dcab5785127b2f2c28e5863c908c74"
 dependencies = [
  "bitflags 2.13.2",
  "byteorder",
  "core-foundation 0.10.0",
- "core-graphics 0.24.0",
+ "core-graphics",
  "core-text",
- "dirs 5.0.1",
+ "dirs 6.0.0",
  "dwrote",
  "float-ord",
  "freetype-sys",
@@ -10417,20 +10270,14 @@ dependencies = [
 
 [[package]]
 name = "zed-scap"
-version = "0.0.8-zed"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6b338d705ae33a43ca00287c11129303a7a0aa57b101b72a1c08c863f698ac8"
+checksum = "29d5b3ed3a2a132c9a30899c847610a15495b79c819072e5bcf46df50cc4ffcd"
 dependencies = [
  "anyhow",
- "cocoa",
- "core-graphics-helmer-fork",
  "log",
- "objc",
  "rand 0.8.8",
- "screencapturekit",
- "screencapturekit-sys",
  "sysinfo",
- "tao-core-video-sys",
  "windows 0.61.3",
  "windows-capture",
  "x11",

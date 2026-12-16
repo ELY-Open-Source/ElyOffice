@@ -9,9 +9,9 @@ fail() {
 }
 
 features=$(cargo tree --locked --manifest-path "$root/Cargo.toml" -p ely-tree -e features \
-  -i gpui-pre-linux --target x86_64-unknown-linux-gnu)
+  -i gpui_platform_linux --target x86_64-unknown-linux-gnu)
 for backend in wayland x11; do
-  grep -q "gpui-pre-linux feature \"$backend\"" <<<"$features" || fail "gpui is built without $backend"
+  grep -q "gpui_platform_linux feature \"$backend\"" <<<"$features" || fail "gpui is built without $backend"
 done
 [ "$(uname)" = Linux ] || {
   echo "SKIP: windows show on Linux only"
