@@ -3424,7 +3424,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - advisor (a)（report ydympq8z3ruczoi25hudw0e8）：0.1.22 不加 Graph 成立；先验证“个人账号 SMTP 被关全在账号一侧”的前提再回复；两项同时被拒时现有提示互相矛盾（收信步骤读作照做即可，发信却说用不了），发信被拒时应先给结论；不点名别的客户端；只收不发地添加账号属产品行为改变，不在本条
   - 验证（11:14Z）：Microsoft 支持页“POP, IMAP, and SMTP settings for Outlook.com”给的发信主机是 `smtp-mail.outlook.com:587`（STARTTLS，OAuth2），收信 `outlook.office365.com:993`，并写明“POP & IMAP access is disabled by default”；Learn 页写 OAuth2 的 IMAP、POP、SMTP 对 Outlook.com 用户可用，两页都没有个人账号受限或须用 Graph 的话。我方发信用 `smtp.office365.com`。DNS：前者到 `atm.mailtls1.mira`，后者与收信主机同到 `shed.outlook.acdc`；两者 EHLO 都是 `*.outlook.office365.com` 的 Exchange Online 前端，证书同为 CN=outlook.com，能力同为 `AUTH LOGIN XOAUTH2`。无个人账号，换主机能否绕过按邮箱的 `SmtpClientAuthentication` 未查明（信息不足）
   - 做法：按 advisor 先问报告者是否已在 outlook.live.com 开 IMAP 再试（Microsoft 写明默认关闭），议题标等报告者、不关；提示改写（发信被拒时先给结论）待报告者答复、前提定性后再取 writer 文案。未采纳“非阻塞问用户 Graph 是否进计划”：用户定全程不提问；记为待用户定：Outlook 的 Graph 后端是否进后续计划
-  - 11:15Z 照 writer 的 reply.224 回复（问是否已开 IMAP 再试，收信、发信两行结果回在议题里），议题保持打开，转等报告者；每次扫描看回复
+  - 11:15Z 照 writer 的 reply.224 回复（问是否已开 IMAP 再试，收信、发信两行结果回在议题里），议题保持打开，转等报告者（回复留言 7760944873）；每次扫描看回复
   - 报告者 12:27Z：开 IMAP 后收信已登录；发信仍 `535 … SmtpClientAuthentication is disabled for the Mailbox`（前端 SE2P216CA0084.KORP216.PROD.OUTLOOK.COM）；已用“添加用于收信”加入；愿验证调整后的发信主机。14:56Z adecubed 推荐其 GigaMail，与修复无关，不答
   - 改（16:15Z）：令牌的 `tid` 为个人租户时 `Tokens.personal` 为真（引擎 `oauth/token.rs` 的 `claims` 取代只取地址的 `email`）；`Adding::signed` 建登录所得账号，个人账号的发信主机改为 Microsoft 公布的 `smtp-mail.outlook.com`（`kinds::OUTLOOK_SMTP`，记 info 日志），工作或学校账号仍 `smtp.office365.com`；只作用于新添加：重新登录沿用已存的服务器，报告者需删除后重新添加
   - 测试：引擎 `only_the_personal_tenant_marks_a_personal_account`（个人租户真、其他租户与无 `tid` 假）；应用 `a_personal_microsoft_account_sends_through_outlooks_published_server`（个人走 smtp-mail.outlook.com:587，工作走 smtp.office365.com:587，收信主机不变）。变异（`==` 改 `!=`）引擎测试即败，已复原。ely-mail 203、ely-mail-engine 全过；clippy、fmt、check.sh、panics.py 过，test-map 180 无变
@@ -3575,19 +3575,20 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.45 R29.43 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/outside.rs` 的 `steps` 对末尾 `/.` 加 `Step::Folder`，`outside/tests.rs` 的 `a_step_past_a_file_fails_as_the_system_does` 三个链接目标，ElyTable `links_jump_ask_or_refuse_and_dialogs_say_why` 的 third.mp4 一例；随下一次合审送 reviewer
   - 依赖：R29.43 合入（f5fef4ac）
   - 第 1 轮 PASS（`tasks/reviews/R29.45-r1.md`）；证据同 R29.43 的 verify（复审未改代码）
-- [!] R29.46 新议题 #236（kubendorphin，03:43Z，Windows，0.1.21；#235 为同一报告、报告者自己关闭）：ElyShow 打开部分 PPTX 报“文件已损坏”，WPS 能打开；未附样本
+- [x] R29.46 新议题 #236（kubendorphin，03:43Z，Windows，0.1.21；R29.47 复审通过；#235 为同一报告、报告者自己关闭）：ElyShow 打开部分 PPTX 报“文件已损坏”，WPS 能打开；未附样本
   - 查到的一类原因：内核载入之后，Ely 自己读 zip 目录做风险检查（宏与章节，`ely_office::files::zip`），原先不认 zip64 记录（目录项的大小、偏移为 0xFFFFFFFF 并由扩展字段给出，或结尾记录指向 zip64 结尾记录），即报已损坏、打开失败，内核其实已载入；三个文档应用都经此
   - 做法：读 zip64 的结尾定位记录、结尾记录与目录项的扩展字段（两个大小、本地头偏移与起始磁盘号，按标记依次取）；结尾记录须恰好接到定位记录，目录须落在结尾记录之前，每条记录连注释都在目录之内，记录数不超过目录长度除以 46，磁盘号须为 0；展开的部件以声明的原长为准（多一字节或少了都算损坏），声明超过 256 MiB 不展开；任何不符一律报已损坏，不 panic
   - 第 1 轮 FAIL（`tasks/reviews/R29.46-r1.md`，4 条待修、1 条登记）：照改；测试移到 `files/zip/tests.rs`，加八种 zip64 字段组合、磁盘号、谎报原长、目录越界与两个大小对调；六种变异（字段次序、磁盘号、原长核对、结尾记录长度、目录界、256 MiB 上限）各令测试失败
   - 第 2 轮 FAIL（`tasks/reviews/R29.46-r2.md`，3 条待修）：普通结尾、定位记录与 zip64 结尾的盘号与本盘记录数都核（只认单卷，保留全 1 标记）；部件的本地头与数据须在目录之前，坏或截短的压缩流报已损坏；上限改为参数（`read_within`）以真实长度测刚好达限与超限，`unpack` 以计数读取核对只读到声明原长加一；十二种单独移除保护的变异各令测试失败
   - 第 3 轮 FAIL（`tasks/reviews/R29.46-r3.md`，2 条，皆待修）：定位记录的总盘数须恰为 1（0 也拒）；普通结尾的本盘数与总数在分支前即核相等，普通总数未标全 1 时须与 zip64 总数相同；各补反例，三种单独移除的变异各令测试失败
-  - 已合入 main（三轮不过，余项皆待修，照常合并）；R29.47 复审通过后改为 `[x]` 并在标题写“R29.47 复审通过”
+  - 已合入 main（9747f37b；三轮不过，余项皆待修，照常合并）；R29.47 复审通过（`tasks/reviews/R29.47-r1.md`），改为 `[x]`
   - #236 照 writer 的稿回复一次：说明修了 zip64 这一类、随 0.1.22，请附打不开的文件或新版后再试；议题保持打开，转等报告者
   - 测试：`tests/fixtures/show/sections-zip64.pptx`（同目录 make-zip64.py 由 sections.pptx 生成，全部记录为 zip64）；`files::zip::tests`，ElyShow 的 `a_zip64_deck_opens_and_its_sections_are_seen`（真内核，九张幻灯片与章节风险）；换回旧读法两者皆败
   - 报告者的文件是否属此类未知：照 writer 的稿在 #236 问一次样本，修复随 0.1.22；内核报坏包（补丁 0064 不修复）的另作一类，样本到后再定
-- [ ] R29.47 R29.46 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/files/zip.rs` 的 `directory` 定位记录总盘数改为须恰为 1，普通结尾本盘数与总数在分支前核相等、普通总数未标全 1 时须与 zip64 总数相同；`files/zip/tests.rs` 补 0 盘与两种计数矛盾的反例
+- [x] R29.47 R29.46 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/files/zip.rs` 的 `directory` 定位记录总盘数改为须恰为 1，普通结尾本盘数与总数在分支前核相等、普通总数未标全 1 时须与 zip64 总数相同；`files/zip/tests.rs` 补 0 盘与两种计数矛盾的反例
   - 依赖：R29.46 合入
   - 完成标准：reviewer 复审 PASS，`python3 scripts/verify.py` 通过
+  - 第 1 轮 PASS（`tasks/reviews/R29.47-r1.md`）；证据为 9747f37b 的 verify（3361 passed、0 failed）
 - [ ] R29.48 Ely 自己的风险检查读不懂 Office 包时不令打开失败（R29.46 顾问的根因建议，#236）：内核已载入（`open.rs` 的 `macro_risk`、`section_risk` 在载入之后），Ely 的 zip 读法与内核有出入时不该再报“已损坏”；越界、上限与原长等自身安全照留
   - 已知比内核严的两处：普通结尾记录数恰为 0xFFFF 而无 zip64 定位记录（内核按 65535 条读）；zip64 扩展字段内核按固定位置取、Ely 按标记依次取，写满三项而只标部分全 1 的文件会被误判
   - 推荐做法：读不懂时记下错误种类，宏与章节按内核的结果判（或按“有风险”提示，须 writer 写八种语言的新文案），不否决打开；样本到后先核 #236 是否属此类
