@@ -3535,9 +3535,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（reviewer）：跨行把格推过最宽行时并入末格，图后的字被提到图前；所需宽度只计列数，引用与列表缩进、外层内边距不计，深层引用里的表仍被裁。另记：会话最宽表含折叠的信，纯文字的当前信也被撑宽
   - 第 3 轮修：先模拟各格的起始列（行组内跨行占位），宽度为实际最宽处，格不再溢出合并，被推出的格自成新列（与浏览器同）；所需宽度改为 rem：每列 6、边框 0.25，每层引用加 1.25，列表加标记列（至少 1.25，有序按末项编号位数各 0.7）与 0.5 的间距，外层 `p_6` 再加 3。`tables.rs` 9 条（加图后字的顺序）；`cells.rs` 加所需宽度的单测。15 层引用内的 12 列表在 982 像素宽（窗口最小宽）的 .eml 窗口横滚到底，末列与表的右边框都在。折叠的信仍计入宽度，未改
   - 第 3 轮 PASS（reviewer）；另记列表末项按 start+len 估宽，比渲染多一号，跨位数时多留 0.7rem，不裁。verify 通过
-- [ ] R29.39 组件库 pin 跟上 main：98fbb441 → 21094ed3（PR #45、#46：终端、差异、编辑器各自选字体排版；终端告知程序是否设了标题；其后 `ely-git` 的差异查找）
+- [x] R29.39 组件库 pin 跟上 main：98fbb441 → 21094ed3（随 R29.51 跟到 22e9664f）（PR #45、#46：终端、差异、编辑器各自选字体排版；终端告知程序是否设了标题；其后 `ely-git` 的差异查找）
   - 依赖：组件库 main 的 CI 绿（现红于 `compat/kit`，T100，组件库维护者处理）
   - 做法：同 R29.35：Cargo.toml、AGENTS.md 的 pin 与 Cargo.lock 的源，`cargo check --workspace --locked`；ElyMark 的 `editor::CodeEditor` 与 ElyTree 的 `git::DiffViewer` 照旧可用
+  - 组件库 main 22e9664f 的 gate 三端转绿（compat/kit 随其换到 gpui 0.3.0 而过）；pin 随 R29.51 跟到 22e9664f，verify 同 R29.51
 - [x] R29.40 新议题 #233 之一（维护者代 B 站用户 lili_p，19:58Z，Windows）：MS、WPS 做的表里原有的上下居中，在 ElyTable 里改对齐只认左右，上下怎么设都不对，只有在 ElyTable 里新设的上下居中才对
   - 依赖：无
   - 查：对齐按钮如何读当前格的上下对齐、发哪条 UNO 命令；以 Excel 与 WPS 写的上下居中样本重现
@@ -3608,8 +3609,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R29.50 新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：滚动条滑块不顾其下的底色，深色主题叠在白色页面（ElyDoc、ElyTable、ElyShow 的 `LokView`，ElyPDF 页面）上约 1.04:1 几乎不见，六套浅色主题常态 1.56–1.61:1、悬停至多 2.71:1，皆不到 WCAG 非文字的 3:1
   - 依赖：组件库 #56（`layout::Scrollbar` 按其下底色取滑块色、常态至少 3:1，可指明底色如 `over(..)`，带测试），且组件库 main 的 CI 绿（同 R29.39）；由组件库维护者做
   - 做法（#56 入组件库 main 后）：随 R29.39 改 pin；`LokView` 的两条滚动条与 ElyPDF 页面栈的滚动条指明页面底色；以六套主题深浅两式核对比度的测试；修后 writer 撰答复并关闭 #238
-- [ ] R29.51 PR #240（维护者，#239）：gpui 由 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0（五个补丁 crate 改名，ely-gpui-pre `gpui-0.3.0` 分支的 c8ea0b55），组件库 pin 到 bf1d9a19；合入时 lead 另把组件库 pin 跟到其 main 22e9664f（其间只有任务文件与 api 快照，即 R29.39）
+- [x] R29.51 PR #240（维护者，#239）：gpui 由 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0（五个补丁 crate 改名，ely-gpui-pre `gpui-0.3.0` 分支的 c8ea0b55），组件库 pin 到 bf1d9a19；合入时 lead 另把组件库 pin 跟到其 main 22e9664f（其间只有任务文件与 api 快照，即 R29.39）
   - 依赖：无。做法：reviewer 审 PR 与 pin 提交；verify 通过后合入（`--no-ff`，保留 PR 的签名提交），`docs/decisions.md` 记这次换版
+  - 第 1 轮 PASS（`tasks/reviews/R29.51-r1.md`，三条登记：Cargo.toml 末尾空行、UPSTREAM.md 多一个逗号、tests/scripts/README.md 的“四个 crate”，合入时一并改）；verify 通过（3363 passed、0 failed、10 ignored）；以 `--no-ff` 合入 main，PR #240 与 #239 随之关闭
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

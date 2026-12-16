@@ -89,7 +89,7 @@ Larger changes to the filters fix real losses too, but each changes what Calc or
 
 ## gpui (ely-gpui-pre, against Zed's `gpui` 0.3.0)
 
-These fixes are commits on the gpui-0.3.0 branch of `ELY-Open-Source/ely-gpui-pre`, carried from its 0.3.16 branch,, which the workspace takes through `[patch.crates-io]`; the numbers are the patches they were here before 2026-12-07. The defects below show in any gpui app; the fixes go to the gpui these crates repackage.
+These fixes are commits on the gpui-0.3.0 branch of `ELY-Open-Source/ely-gpui-pre`, carried from its 0.3.16 branch, which the workspace takes through `[patch.crates-io]`; the numbers are the patches they were here before 2026-12-07. The defects below show in any gpui app; the fixes go to the gpui these crates repackage.
 
 | Patch | Platform | Defect |
 | --- | --- | --- |
