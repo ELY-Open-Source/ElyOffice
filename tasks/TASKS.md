@@ -3600,8 +3600,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.48-r1.md`，3 条待修）：检查出错时内核已知的风险（ElyDoc 的链接转图片）优先，否则 Unchecked，ElyDoc 的 `a_known_link_loss_shows_when_ely_cannot_check_the_package` 以目录项起始盘号改为 1 的 ole-link-other.docx 核 `Risk::Links` 与只许另存；decisions 与本条删去不成立的例子（65535 条、不认的压缩方式皆内核拒绝），限定为内核载入成功之后；夹具说明改为“压缩长与本地头偏移仍标全 1”
   - 第 2 轮 PASS（`tasks/reviews/R29.48-r2.md`）；verify 通过（3363 passed、0 failed）。#236 已有回复在等报告者，修复随 0.1.22，不另回
   - 测试：`tests/fixtures/show/sections-odd-zip64.pptx`（同目录 make-odd-zip64.py 由 sections-zip64.pptx 生成：演示部件的 zip64 扩展字段写满三项，目录项的原长写出真值、压缩长与本地头偏移仍标全 1，内核按固定位置读得出，Ely 与 Python 按标记依次读则读错）；ElyShow 的 `a_package_ely_cannot_check_opens_and_saves_only_a_copy`（真内核：九张幻灯片、风险为 Unchecked、覆盖保存被拒、另存为后的副本不再有风险、原件不变）；换回旧的“出错即打开失败”即败
-- [ ] R29.49 新议题 #237（ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
-  - 依赖：报告者的 .doc 样本（无样本判不了根因：可能是下划线空格、制表位、文本框或字体替换）；照 writer 的稿在 #237 问一次，问后标等报告者
+- [!] R29.49 新议题 #237（等报告者；ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
+  - 依赖：报告者的 .doc 样本（无样本判不了根因：可能是下划线空格、制表位、文本框或字体替换）；2026-12-16 照 writer 的稿在 #237 问了一次（留言 7772055793：样本压成 zip 附上、封面由 WPS 还是 Word 做），等报告者
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
