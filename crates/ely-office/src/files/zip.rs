@@ -20,46 +20,179 @@ fn u32_at(bytes: &[u8], at: usize) -> io::Result<usize> {
         .ok_or_else(bad)
 }
 
+fn u64_at(bytes: &[u8], at: usize) -> io::Result<usize> {
+    bytes
+        .get(at..)
+        .and_then(|rest| rest.first_chunk::<8>())
+        .and_then(|b| usize::try_from(u64::from_le_bytes(*b)).ok())
+        .ok_or_else(bad)
+}
+
+/// A 32-bit field that defers to the zip64 record.
+const WIDE: usize = 0xFFFF_FFFF;
+/// A 16-bit field that defers to the zip64 record.
+const WIDE16: usize = 0xFFFF;
+/// The largest part Ely unpacks itself.
+const MOST: usize = 256 << 20;
+
 /// One central directory record.
 struct Entry {
     name: String,
     method: usize,
     size: usize,
+    plain: usize,
     local: usize,
 }
 
-fn entries(bytes: &[u8]) -> io::Result<Vec<Entry>> {
+/// Bytes from `at` on that start with `sign`.
+fn signed<'a>(bytes: &'a [u8], at: usize, sign: &[u8]) -> io::Result<&'a [u8]> {
+    bytes
+        .get(at..)
+        .filter(|rest| rest.starts_with(sign))
+        .ok_or_else(bad)
+}
+
+/// `len` bytes from `at`, all inside `bytes`.
+fn span(bytes: &[u8], at: usize, len: usize) -> io::Result<&[u8]> {
+    bytes
+        .get(at..)
+        .and_then(|rest| rest.get(..len))
+        .ok_or_else(bad)
+}
+
+/// Whether 16-bit disk fields name only disk 0.
+fn one_disk(fields: &[usize]) -> io::Result<()> {
+    match fields.iter().all(|&disk| disk == 0 || disk == WIDE16) {
+        true => Ok(()),
+        false => Err(bad()),
+    }
+}
+
+/// The record count and directory span, zip64 when marked.
+fn directory(bytes: &[u8], end: usize) -> io::Result<(usize, usize, usize)> {
+    let (count, len, at) = (
+        u16_at(bytes, end + 10)?,
+        u32_at(bytes, end + 12)?,
+        u32_at(bytes, end + 16)?,
+    );
+    one_disk(&[u16_at(bytes, end + 4)?, u16_at(bytes, end + 6)?])?;
+    // One volume holds every record.
+    if u16_at(bytes, end + 8)? != count {
+        return Err(bad());
+    }
+    if count != WIDE16 && len != WIDE && at != WIDE {
+        span(&bytes[..end], at, len)?;
+        return Ok((count, at, len));
+    }
+    let locator = signed(bytes, end.checked_sub(20).ok_or_else(bad)?, b"PK\x06\x07")?;
+    // Disk 0 holds the record; one disk in all.
+    if u32_at(locator, 4)? != 0 || u32_at(locator, 16)? != 1 {
+        return Err(bad());
+    }
+    let found = u64_at(locator, 8)?;
+    let record = signed(&bytes[..end - 20], found, b"PK\x06\x06")?;
+    // The record runs exactly up to the locator.
+    let size = u64_at(record, 4)?;
+    if size < 44 || size.checked_add(12) != Some(record.len()) {
+        return Err(bad());
+    }
+    let short = count;
+    let (count, len, at) = (
+        u64_at(record, 32)?,
+        u64_at(record, 40)?,
+        u64_at(record, 48)?,
+    );
+    // A plain count, when given, agrees with zip64.
+    if short != WIDE16 && short != count {
+        return Err(bad());
+    }
+    if u32_at(record, 16)? != 0 || u32_at(record, 20)? != 0 || u64_at(record, 24)? != count {
+        return Err(bad());
+    }
+    span(&bytes[..found], at, len)?;
+    Ok((count, at, len))
+}
+
+/// The zip64 extra field's data.
+fn wide(extra: &[u8]) -> io::Result<&[u8]> {
+    let mut at = 0;
+    while at + 4 <= extra.len() {
+        let (id, len) = (u16_at(extra, at)?, u16_at(extra, at + 2)?);
+        let data = span(extra, at + 4, len)?;
+        if id == 1 {
+            return Ok(data);
+        }
+        at += 4 + len;
+    }
+    Err(bad())
+}
+
+/// One record's sizes, offset and disk, from zip64 where marked.
+fn widened(record: &[u8], extra: &[u8]) -> io::Result<[usize; 3]> {
+    let mut fields = [
+        u32_at(record, 24)?,
+        u32_at(record, 20)?,
+        u32_at(record, 42)?,
+    ];
+    let mut disk = u16_at(record, 34)?;
+    if fields.contains(&WIDE) || disk == WIDE16 {
+        let data = wide(extra)?;
+        let mut at = 0;
+        for field in fields.iter_mut().filter(|field| **field == WIDE) {
+            *field = u64_at(data, at)?;
+            at += 8;
+        }
+        if disk == WIDE16 {
+            disk = u32_at(data, at)?;
+        }
+    }
+    // One volume: every part is on disk 0.
+    if disk != 0 {
+        return Err(bad());
+    }
+    Ok(fields)
+}
+
+/// The records, and where the directory starts.
+fn entries(bytes: &[u8]) -> io::Result<(Vec<Entry>, usize)> {
     let end = (0..bytes.len().saturating_sub(21))
         .rev()
         .find(|&at| bytes[at..].starts_with(b"PK\x05\x06"))
         .ok_or_else(bad)?;
-    let (count, mut at) = (u16_at(bytes, end + 10)?, u32_at(bytes, end + 16)?);
+    let (count, start, len) = directory(bytes, end)?;
+    let dir = &bytes[start..start + len];
+    // Each record takes at least 46 bytes.
+    if count > dir.len() / 46 {
+        return Err(bad());
+    }
     let mut entries = Vec::with_capacity(count);
+    let mut at = 0;
     for _ in 0..count {
-        if !bytes
-            .get(at..)
-            .is_some_and(|rest| rest.starts_with(b"PK\x01\x02"))
-        {
-            return Err(bad());
-        }
-        let name_len = u16_at(bytes, at + 28)?;
-        let skip = u16_at(bytes, at + 30)? + u16_at(bytes, at + 32)?;
-        let name = bytes.get(at + 46..at + 46 + name_len).ok_or_else(bad)?;
+        let record = signed(dir, at, b"PK\x01\x02")?;
+        let name_len = u16_at(record, 28)?;
+        let extra_len = u16_at(record, 30)?;
+        let whole = 46 + name_len + extra_len + u16_at(record, 32)?;
+        span(record, 0, whole)?;
+        let name = &record[46..46 + name_len];
+        let extra = &record[46 + name_len..46 + name_len + extra_len];
+        let [plain, size, local] = widened(record, extra)?;
         entries.push(Entry {
             // A backslash is a slash, as the kernel reads it.
             name: String::from_utf8_lossy(name).replace('\\', "/"),
-            method: u16_at(bytes, at + 10)?,
-            size: u32_at(bytes, at + 20)?,
-            local: u32_at(bytes, at + 42)?,
+            method: u16_at(record, 10)?,
+            size,
+            plain,
+            local,
         });
-        at += 46 + name_len + skip;
+        at += whole;
     }
-    Ok(entries)
+    Ok((entries, start))
 }
 
 /// The entry names in a zip's central directory.
 pub(super) fn names(bytes: &[u8]) -> io::Result<Vec<String>> {
     Ok(entries(bytes)?
+        .0
         .into_iter()
         .map(|entry| entry.name)
         .collect())
@@ -72,22 +205,25 @@ pub fn part(path: &std::path::Path, name: &str) -> io::Result<Option<Vec<u8>>> {
 
 /// Entry `name`'s bytes, stored or deflated; none if absent.
 pub(super) fn read(bytes: &[u8], name: &str) -> io::Result<Option<Vec<u8>>> {
-    let Some(entry) = entries(bytes)?.into_iter().find(|entry| entry.name == name) else {
+    read_within(bytes, name, MOST)
+}
+
+/// Entry `name`'s bytes, refused past `most`.
+fn read_within(bytes: &[u8], name: &str, most: usize) -> io::Result<Option<Vec<u8>>> {
+    let (entries, dir) = entries(bytes)?;
+    let Some(entry) = entries.into_iter().find(|entry| entry.name == name) else {
         return Ok(None);
     };
-    let header = bytes
-        .get(entry.local..)
-        .filter(|rest| rest.starts_with(b"PK\x03\x04"))
-        .ok_or_else(bad)?;
+    // Parts lie before the directory.
+    let header = signed(&bytes[..dir], entry.local, b"PK\x03\x04")?;
     let start = 30 + u16_at(header, 26)? + u16_at(header, 28)?;
-    let data = header.get(start..start + entry.size).ok_or_else(bad)?;
+    let data = span(header, start, entry.size)?;
+    if entry.plain > most {
+        return Err(bad());
+    }
     match entry.method {
-        0 => Ok(Some(data.to_vec())),
-        8 => {
-            let mut out = Vec::new();
-            flate2::read::DeflateDecoder::new(data).read_to_end(&mut out)?;
-            Ok(Some(out))
-        }
+        0 => unpack(data, entry.plain).map(Some),
+        8 => unpack(flate2::read::DeflateDecoder::new(data), entry.plain).map(Some),
         method => Err(ely_ipc::Worded::error(
             io::ErrorKind::InvalidData,
             "office.error.zip_method",
@@ -95,3 +231,19 @@ pub(super) fn read(bytes: &[u8], name: &str) -> io::Result<Option<Vec<u8>>> {
         )),
     }
 }
+
+/// Exactly `plain` bytes; reads one past it, at most.
+fn unpack(stream: impl Read, plain: usize) -> io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    stream
+        .take(plain as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|_| bad())?;
+    match out.len() == plain {
+        true => Ok(out),
+        false => Err(bad()),
+    }
+}
+
+#[cfg(test)]
+mod tests;

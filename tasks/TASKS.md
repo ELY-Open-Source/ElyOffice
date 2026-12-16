@@ -3407,6 +3407,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-16T01:17Z（T 为 2026-12-15T21:17Z）：无新议题、PR、review 与报告者回复；#234、#233、#227、#224、#210、#182、#218、#128、#187、#195 仍等报告者；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 仍 051ae873，CI 仍红，R29.39 照等。main CI：530c27c7 的 pr 与 CodeQL 皆绿；e54366a1 重跑的 pr 绿
 
+扫描 2026-12-16T05:17Z（T 为 01:17Z）：#235、#236（kubendorphin，01:53Z、03:43Z，Windows，0.1.21）同一报告：ElyShow 打开部分 PPTX 报“文件已损坏”，WPS 能打开，未附样本；#235 报告者自己关闭，#236 立 R29.46（另合成 R29.47 复审、R29.48 顾问的根因项）。其余等报告者的照等；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 仍 051ae873，CI 仍红，R29.39 照等。main CI：b576ef00 的 pr 与 CodeQL 皆绿
+
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
   - 依赖：R29.18。文件：`apps/ely-mail/src/{syncing,looking}.rs` 与 `tests/looking.rs`
@@ -3573,6 +3575,23 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.45 R29.43 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/outside.rs` 的 `steps` 对末尾 `/.` 加 `Step::Folder`，`outside/tests.rs` 的 `a_step_past_a_file_fails_as_the_system_does` 三个链接目标，ElyTable `links_jump_ask_or_refuse_and_dialogs_say_why` 的 third.mp4 一例；随下一次合审送 reviewer
   - 依赖：R29.43 合入（f5fef4ac）
   - 第 1 轮 PASS（`tasks/reviews/R29.45-r1.md`）；证据同 R29.43 的 verify（复审未改代码）
+- [!] R29.46 新议题 #236（kubendorphin，03:43Z，Windows，0.1.21；#235 为同一报告、报告者自己关闭）：ElyShow 打开部分 PPTX 报“文件已损坏”，WPS 能打开；未附样本
+  - 查到的一类原因：内核载入之后，Ely 自己读 zip 目录做风险检查（宏与章节，`ely_office::files::zip`），原先不认 zip64 记录（目录项的大小、偏移为 0xFFFFFFFF 并由扩展字段给出，或结尾记录指向 zip64 结尾记录），即报已损坏、打开失败，内核其实已载入；三个文档应用都经此
+  - 做法：读 zip64 的结尾定位记录、结尾记录与目录项的扩展字段（两个大小、本地头偏移与起始磁盘号，按标记依次取）；结尾记录须恰好接到定位记录，目录须落在结尾记录之前，每条记录连注释都在目录之内，记录数不超过目录长度除以 46，磁盘号须为 0；展开的部件以声明的原长为准（多一字节或少了都算损坏），声明超过 256 MiB 不展开；任何不符一律报已损坏，不 panic
+  - 第 1 轮 FAIL（`tasks/reviews/R29.46-r1.md`，4 条待修、1 条登记）：照改；测试移到 `files/zip/tests.rs`，加八种 zip64 字段组合、磁盘号、谎报原长、目录越界与两个大小对调；六种变异（字段次序、磁盘号、原长核对、结尾记录长度、目录界、256 MiB 上限）各令测试失败
+  - 第 2 轮 FAIL（`tasks/reviews/R29.46-r2.md`，3 条待修）：普通结尾、定位记录与 zip64 结尾的盘号与本盘记录数都核（只认单卷，保留全 1 标记）；部件的本地头与数据须在目录之前，坏或截短的压缩流报已损坏；上限改为参数（`read_within`）以真实长度测刚好达限与超限，`unpack` 以计数读取核对只读到声明原长加一；十二种单独移除保护的变异各令测试失败
+  - 第 3 轮 FAIL（`tasks/reviews/R29.46-r3.md`，2 条，皆待修）：定位记录的总盘数须恰为 1（0 也拒）；普通结尾的本盘数与总数在分支前即核相等，普通总数未标全 1 时须与 zip64 总数相同；各补反例，三种单独移除的变异各令测试失败
+  - 已合入 main（三轮不过，余项皆待修，照常合并）；R29.47 复审通过后改为 `[x]` 并在标题写“R29.47 复审通过”
+  - #236 照 writer 的稿回复一次：说明修了 zip64 这一类、随 0.1.22，请附打不开的文件或新版后再试；议题保持打开，转等报告者
+  - 测试：`tests/fixtures/show/sections-zip64.pptx`（同目录 make-zip64.py 由 sections.pptx 生成，全部记录为 zip64）；`files::zip::tests`，ElyShow 的 `a_zip64_deck_opens_and_its_sections_are_seen`（真内核，九张幻灯片与章节风险）；换回旧读法两者皆败
+  - 报告者的文件是否属此类未知：照 writer 的稿在 #236 问一次样本，修复随 0.1.22；内核报坏包（补丁 0064 不修复）的另作一类，样本到后再定
+- [ ] R29.47 R29.46 第 3 轮两条修复的复审（三轮已满后合成的后续任务）：`crates/ely-office/src/files/zip.rs` 的 `directory` 定位记录总盘数改为须恰为 1，普通结尾本盘数与总数在分支前核相等、普通总数未标全 1 时须与 zip64 总数相同；`files/zip/tests.rs` 补 0 盘与两种计数矛盾的反例
+  - 依赖：R29.46 合入
+  - 完成标准：reviewer 复审 PASS，`python3 scripts/verify.py` 通过
+- [ ] R29.48 Ely 自己的风险检查读不懂 Office 包时不令打开失败（R29.46 顾问的根因建议，#236）：内核已载入（`open.rs` 的 `macro_risk`、`section_risk` 在载入之后），Ely 的 zip 读法与内核有出入时不该再报“已损坏”；越界、上限与原长等自身安全照留
+  - 已知比内核严的两处：普通结尾记录数恰为 0xFFFF 而无 zip64 定位记录（内核按 65535 条读）；zip64 扩展字段内核按固定位置取、Ely 按标记依次取，写满三项而只标部分全 1 的文件会被误判
+  - 推荐做法：读不懂时记下错误种类，宏与章节按内核的结果判（或按“有风险”提示，须 writer 写八种语言的新文案），不否决打开；样本到后先核 #236 是否属此类
+  - 完成标准：读不懂的包（如上两种）照常打开并有测试；reviewer PASS，`python3 scripts/verify.py` 通过
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

@@ -93,3 +93,8 @@ fn utf16_and_encrypted_decks_are_guarded_too() {
     keeps_the_original("sections-locked.pptx", "ely", Risk::Sealed);
     keeps_the_original("sections-locked-tail.pptx", "ely", Risk::Sealed);
 }
+
+#[test]
+fn a_zip64_deck_opens_and_its_sections_are_seen() {
+    keeps_the_original("sections-zip64.pptx", "", Risk::Sections);
+}
