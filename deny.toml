@@ -44,7 +44,7 @@ ignore = true
 multiple-versions = "deny"
 # Groups at R14.35, all two upstream majors; none may join.
 # ely-files 0.1.1 is the component library's own crate.
-# fontdb and harfrust: gpui 0.3.16 pairs them itself (cosmic-text, usvg).
+# fontdb and harfrust: gpui 0.3.0 pairs them itself (cosmic-text, usvg).
 skip = [
     "aes",
     "base64",
@@ -60,7 +60,6 @@ skip = [
     "crypto-common",
     "digest",
     "dirs",
-    "dirs-sys",
     "ely-files",
     "foldhash",
     "font-types",
@@ -88,7 +87,6 @@ skip = [
     "rand",
     "rand_core",
     "read-fonts",
-    "redox_users",
     "r-efi",
     "roxmltree",
     "rustc-hash",
