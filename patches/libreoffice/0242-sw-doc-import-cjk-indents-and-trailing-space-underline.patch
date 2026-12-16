@@ -1,0 +1,196 @@
+From: Ely Office
+Subject: sw DOC import: keep twips indents beside character ones; read fDntULTrlSpc
+
+A DOC paragraph with a twips left indent and a first line indent in
+characters (sprmPDxaLeft plus sprmPDxcLeft1, as WPS writes) lost its left
+indent: any character unit zeroed every twips indent. Each PDxc* now
+replaces only its own PDxa*, and a zero PDxc* yields to a nonzero twips
+one in either order (a paragraph with both of a pair decides from them
+alone), the way DOCX's w:leftChars and w:left are read. Copts bit 14 (fDntULTrlSpc)
+was ignored, so underlined trailing spaces, the blanks of a form, were
+not drawn; clear, it now sets MsWordUlTrailSpace, and export writes it
+back to all three DOP copies (Ely R29.49, #237).
+
+--- a/sw/source/filter/ww8/ww8par6.cxx
++++ b/sw/source/filter/ww8/ww8par6.cxx
+@@ -18,6 +18,7 @@
+  */
+ 
+ #include <stdlib.h>
++#include <optional>
+ #include <o3tl/safeint.hxx>
+ #include <o3tl/unit_conversion.hxx>
+ #include <svl/itemiter.hxx>
+@@ -4281,6 +4282,34 @@
+     return false;
+ }
+ 
++// Ely: a paragraph's pair: nonzero characters, else nonzero twips (#237)
++static std::optional<SvxIndentValue> lcl_PapPair(const WW8PLCFMan* pPlcxMan, sal_uInt16 nCh,
++                                                 sal_uInt16 nTwips, sal_uInt16 nTwips80)
++{
++    WW8PLCFx_Cp_FKP* pPap = pPlcxMan ? pPlcxMan->GetPapPLCF() : nullptr;
++    if (!pPap)
++        return std::nullopt;
++    auto fnValue = [pPap](sal_uInt16 nId) -> std::optional<short>
++    {
++        SprmResult aSprm = pPap->HasSprm(nId);
++        if (!aSprm.pSprm || aSprm.nRemainingData < 2)
++            return std::nullopt;
++        return static_cast<short>(SVBT16ToUInt16(aSprm.pSprm));
++    };
++    std::optional<short> oCh = fnValue(nCh);
++    std::optional<short> oTwips = fnValue(nTwips);
++    if (!oTwips)
++        oTwips = fnValue(nTwips80);
++    // Only both present conflict; otherwise the fold decides.
++    if (!oCh || !oTwips)
++        return std::nullopt;
++    if (*oCh != 0)
++        return SvxIndentValue{ *oCh / 100.0, css::util::MeasureUnit::FONT_CJK_ADVANCE };
++    if (*oTwips != 0)
++        return SvxIndentValue::twips(*oTwips);
++    return std::nullopt;
++}
++
+ // Sprm 16, 17
+ void SwWW8ImplReader::Read_LR( sal_uInt16 nId, const sal_uInt8* pData, short nLen )
+ {
+@@ -4392,9 +4421,23 @@
+     bool bFirstLineOfstSet(false); // #i103711#
+     bool bLeftIndentSet( false ); // #i105414#
+ 
+-    // tdf#80596: PDxc* always overrides PDxa*
++    // Ely: PDxc* replaces its PDxa*; zero yields to twips (#237)
+     auto fnSelectPDxcOverride = [](SvxIndentValue stPrev, SvxIndentValue stNew)
+     {
++        auto fnZeroCh = [](const SvxIndentValue& st)
++        { return st.m_nUnit == css::util::MeasureUnit::FONT_CJK_ADVANCE && st.m_dValue == 0.0; };
++        auto fnTwips = [](const SvxIndentValue& st)
++        { return st.m_nUnit == css::util::MeasureUnit::TWIP && st.m_dValue != 0.0; };
++        if (fnZeroCh(stNew) && fnTwips(stPrev))
++        {
++            return stPrev;
++        }
++
++        if (fnZeroCh(stPrev) && fnTwips(stNew))
++        {
++            return stNew;
++        }
++
+         if (stPrev.m_nUnit == css::util::MeasureUnit::TWIP
+             || stNew.m_nUnit != css::util::MeasureUnit::TWIP)
+         {
+@@ -4404,6 +4447,14 @@
+         return stPrev;
+     };
+ 
++    // Ely: a paragraph's pair, read in either order (#237)
++    auto fnPair = [this](sal_uInt16 nCh, sal_uInt16 nTwips, sal_uInt16 nTwips80)
++    {
++        if (m_pCurrentColl || m_bVer67 || IsRightToLeft())
++            return std::optional<SvxIndentValue>();
++        return lcl_PapPair(m_xPlcxMan.get(), nCh, nTwips, nTwips80);
++    };
++
+     switch (nId)
+     {
+         //sprmPDxaLeft
+@@ -4412,7 +4463,8 @@
+         case NS_sprm::PDxaLeft::val:
+         case NS_sprm::PDxcLeft::val:
+             pLeftMargin->SetTextLeft(
+-                fnSelectPDxcOverride(pLeftMargin->GetTextLeft(), stIndentValue));
++                fnPair(NS_sprm::PDxcLeft::val, NS_sprm::PDxaLeft::val, NS_sprm::PDxaLeft80::val)
++                    .value_or(fnSelectPDxcOverride(pLeftMargin->GetTextLeft(), stIndentValue)));
+             if (m_pCurrentColl && m_nCurrentColl < m_vColl.size())
+             {
+                 m_vColl[m_nCurrentColl].m_bListRelevantIndentSet = true;
+@@ -4457,7 +4509,10 @@
+             }
+ 
+             pFirstLine->SetTextFirstLineOffset(
+-                fnSelectPDxcOverride(pFirstLine->GetTextFirstLineOffset(), stIndentValue));
++                fnPair(NS_sprm::PDxcLeft1::val, NS_sprm::PDxaLeft1::val,
++                       NS_sprm::PDxaLeft180::val)
++                    .value_or(fnSelectPDxcOverride(pFirstLine->GetTextFirstLineOffset(),
++                                                   stIndentValue)));
+ 
+             if (!m_pCurrentColl)
+             {
+@@ -4489,35 +4544,15 @@
+         case NS_sprm::PDxaRight80::val:
+         case NS_sprm::PDxaRight::val:
+         case NS_sprm::PDxcRight::val:
+-            pRightMargin->SetRight(fnSelectPDxcOverride(pRightMargin->GetRight(), stIndentValue));
++            pRightMargin->SetRight(
++                fnPair(NS_sprm::PDxcRight::val, NS_sprm::PDxaRight::val, NS_sprm::PDxaRight80::val)
++                    .value_or(fnSelectPDxcOverride(pRightMargin->GetRight(), stIndentValue)));
+             break;
+         default:
+             return;
+     }
+ 
+-    // tdf#80596: DOC ignores non-Ch indentation if any Ch indentation is set
+-    if (pFirstLine->GetTextFirstLineOffset().m_nUnit == css::util::MeasureUnit::FONT_CJK_ADVANCE
+-        || pLeftMargin->GetTextLeft().m_nUnit == css::util::MeasureUnit::FONT_CJK_ADVANCE
+-        || pRightMargin->GetRight().m_nUnit == css::util::MeasureUnit::FONT_CJK_ADVANCE)
+-    {
+-        SvxIndentValue stCjkZero{ 0.0, css::util::MeasureUnit::FONT_CJK_ADVANCE };
+-
+-        if (pFirstLine->GetTextFirstLineOffset().m_nUnit
+-            != css::util::MeasureUnit::FONT_CJK_ADVANCE)
+-        {
+-            pFirstLine->SetTextFirstLineOffset(stCjkZero);
+-        }
+-
+-        if (pLeftMargin->GetTextLeft().m_nUnit != css::util::MeasureUnit::FONT_CJK_ADVANCE)
+-        {
+-            pLeftMargin->SetTextLeft(stCjkZero);
+-        }
+-
+-        if (pRightMargin->GetRight().m_nUnit != css::util::MeasureUnit::FONT_CJK_ADVANCE)
+-        {
+-            pRightMargin->SetRight(stCjkZero);
+-        }
+-    }
++    // Ely: twips left stays beside first line in characters (#237)
+ 
+     // tdf#80596: DOC stores sprmPDxaLeft and sprmPDxcLeft differently with hanging
+     // indentation. The left margin must be adjusted after applying changes.
+--- a/sw/source/filter/ww8/ww8par.cxx
++++ b/sw/source/filter/ww8/ww8par.cxx
+@@ -1927,6 +1927,9 @@
+         DocumentSettingId::APPLY_PARAGRAPH_MARK_FORMAT_TO_NUMBERING, true);
+     m_rDoc.getIDocumentSettingAccess().set(
+         DocumentSettingId::MS_WORD_COMP_TRAILING_BLANKS, true);
++    // Ely: clear fDntULTrlSpc means Word underlines trailing spaces (#237)
++    m_rDoc.getIDocumentSettingAccess().set(
++        DocumentSettingId::MS_WORD_UL_TRAIL_SPACE, !m_xWDop->fCompatibilityOptions_Unknown1_15);
+     // tdf#128195
+     m_rDoc.getIDocumentSettingAccess().set(
+         DocumentSettingId::HEADER_SPACING_BELOW_LAST_PARA, true);
+--- a/sw/source/filter/ww8/wrtww8.cxx
++++ b/sw/source/filter/ww8/wrtww8.cxx
+@@ -578,6 +578,10 @@
+ 
+     IDocumentSettingAccess& rIDSA = rWrt.m_rDoc.getIDocumentSettingAccess();
+     rDop.fDontBreakWrappedTables = rIDSA.get(DocumentSettingId::DO_NOT_BREAK_WRAPPED_TABLES);
++    // Ely: write fDntULTrlSpc so underlines read back alike (#237)
++    rDop.fCompatibilityOptions_Unknown1_15
++        = rIDSA.get(DocumentSettingId::MS_WORD_COMP_TRAILING_BLANKS)
++          && !rIDSA.get(DocumentSettingId::MS_WORD_UL_TRAIL_SPACE);
+ 
+     rDop.Write( *rWrt.m_pTableStrm, *rWrt.m_pFib );
+ }
+--- a/sw/source/filter/ww8/ww8scan.cxx
++++ b/sw/source/filter/ww8/ww8scan.cxx
+@@ -8125,6 +8125,8 @@
+     if( copts_fShowBreaksInFrames )     a8Bit |= 0x04;
+     if( copts_fSwapBordersFacingPgs )   a8Bit |= 0x08;
+     if( copts_fExpShRtn )               a8Bit |= 0x20;  // #i56856#
++    // Ely: fDntULTrlSpc, same as the Copts copies (#237)
++    if( fCompatibilityOptions_Unknown1_15 ) a8Bit |= 0x40;
+     Set_UInt8( pData, a8Bit );
+ 
+     Set_UInt16( pData, dxaTab );        // 10 0x0a

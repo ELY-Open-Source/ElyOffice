@@ -386,3 +386,135 @@ fn an_auto_first_line_keeps_the_paragraph_font_s_size() {
         auto - plain
     );
 }
+
+fn office(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/office")
+        .join(name)
+}
+
+#[test]
+fn a_doc_keeps_its_twips_left_beside_a_first_line_in_characters() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker
+        .load(&crate::file_url(&office("cover.doc")))
+        .expect("loads");
+    click(&mut worker, &doc, 150, 150);
+    let (twips, _) = cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
+    let (chars, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    let (bare, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+    // Both lines start 2100 twips in (#237).
+    assert!(
+        (twips - bare - 2100).abs() <= 10,
+        "twips line at {} twips",
+        twips - bare
+    );
+    assert!(
+        (chars - twips).abs() <= 10,
+        "the characters line is {} twips off",
+        chars - twips
+    );
+}
+
+/// The document's own trailing space underline setting.
+fn underlines(dir: &tempfile::TempDir, worker: &mut Worker, doc: &Doc, name: &str) -> bool {
+    let xml = saved(dir, worker, doc, name);
+    let at = xml
+        .find("\"MsWordUlTrailSpace\"")
+        .expect("the setting is saved");
+    xml[at..]
+        .split("</config:config-item>")
+        .next()
+        .expect("a value")
+        .ends_with(">true")
+}
+
+#[test]
+fn a_doc_underlines_trailing_spaces_unless_it_says_not_to() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let again = |source: &std::path::Path, name: &str, worker: &mut Worker| {
+        let doc = worker.load(&crate::file_url(source)).expect("loads");
+        let out = dir.path().join(name);
+        doc.save_as(worker, &crate::file_url(&out), "doc")
+            .expect("saves as DOC");
+        let read = worker.load(&crate::file_url(&out)).expect("reloads");
+        (
+            underlines(&dir, worker, &doc, &format!("{name}.fodt")),
+            underlines(&dir, worker, &read, &format!("{name}.read.fodt")),
+        )
+    };
+    // fDntULTrlSpc clear: underlined, and so after a save (#237).
+    let cover = again(&office("cover.doc"), "cover", &mut worker);
+    assert_eq!(cover, (true, true), "cover.doc's trailing spaces");
+    // A DOCX without ulTrailSpace keeps them bare through DOC.
+    let plain = again(&office("char-indent.docx"), "plain", &mut worker);
+    assert_eq!(plain, (false, false), "char-indent.docx's trailing spaces");
+}
+
+/// Left one character, hanging one, as `tdf80596-hanging.fodt` but smaller.
+const HANGING: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+  <style:style style:name="P1" style:family="paragraph"><style:paragraph-properties style:auto-text-indent="false" loext:margin-left="1ic" loext:text-indent="-1ic"/></style:style>
+ </office:automatic-styles>
+ <office:body><office:text><text:p text:style-name="P1">悬挂缩进一个字符</text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn a_hanging_indent_in_characters_survives_a_doc() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (dir, mut worker, doc) = open(HANGING);
+    let out = dir.path().join("hanging.doc");
+    doc.save_as(&mut worker, &crate::file_url(&out), "doc")
+        .expect("saves as DOC");
+    let read = worker.load(&crate::file_url(&out)).expect("reloads");
+    let xml = saved(&dir, &mut worker, &read, "hanging.fodt");
+    // DOC writes left zero and first minus one (#237).
+    assert!(
+        xml.contains("loext:margin-left=\"1ic\"") && xml.contains("loext:text-indent=\"-1ic\""),
+        "the hanging paragraph reads back: {}",
+        xml.split("<style:paragraph-properties")
+            .nth(1)
+            .unwrap_or("")
+    );
+}
+
+#[test]
+fn a_zero_in_characters_yields_to_twips_either_side() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    for name in [
+        "cover-zero-first.doc",
+        "cover-zero-last.doc",
+        "cover-styled-first.doc",
+        "cover-styled-last.doc",
+    ] {
+        let doc = worker.load(&crate::file_url(&office(name))).expect("loads");
+        click(&mut worker, &doc, 150, 150);
+        cursor_after(&mut worker, &doc, &[MOD1 | HOME]);
+        let (left, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+        let (bare, _) = cursor_after(&mut worker, &doc, &[DOWN, HOME]);
+        // Zero characters beside 1504 twips, with or without style (#237).
+        assert!(
+            (left - bare - 1504).abs() <= 10,
+            "{name}: left at {} twips",
+            left - bare
+        );
+    }
+}

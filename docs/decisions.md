@@ -1870,3 +1870,7 @@ ElyDoc、ElyTable、ElyShow 编辑时点指向本机文件的链接，先问再�
 ## 2026-12-16 gpui 换为 Zed 官方的 0.3.0（R29.51，#239，PR #240，维护者定）
 
 gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方发布的 `gpui`、`gpui_platform` =0.3.0（2026-12-09 发布，与 GPUI Kit 1.0.0 所钉相同；组件库 ADR 0068）。五个补丁 crate 随之改名为 `gpui`、`gpui_platform_windows`、`gpui_platform_macos`、`gpui_platform_linux`、`gpui_renderer_d3d11`，取 ely-gpui-pre 新开的 `gpui-0.3.0` 分支的 c8ea0b55：0.3.16 分支的 83 个修复依次重放，另留 AccessKit 0.25、`zed-xim` 0.4.0-zed 与 oo7 0.6，故 `vendor/` 的 `accesskit_atspi_common`、`xim-ctext` 补丁照用。ElyOffice、ELYTerminal 与组件库一起换。Rust 源码不改。合入时组件库 pin 跟到其 main 22e9664f（PR 所钉 bf1d9a19 之后只有任务文件与 api 快照）。扫描的第 4 步改读 crates.io 的 `gpui`。
+
+## 2026-12-16 DOC 的按字符缩进只换掉自己那项（R29.49，#237，lead 取推荐项）
+
+DOC 段落同时有按缇的左缩进（`sprmPDxaLeft`）与按字符的首行缩进（`sprmPDxcLeft1`）时（WPS 即这样写），上游内核（tdf#80596）认为“任一按字符的缩进在，全部按缇的都不算”，把左缩进归零，表单封面的标签因此错位。补丁 0242 改为每个按字符的值只换掉同一项的按缇值、为 0 时不换，与 OOXML 的 `leftChars`/`left` 的读法（内核的 DOCX 读法已如此）和 WPS 的显示一致；上游的 tdf#80596 测试三项皆按字符，结果不变。Word 本身对这种混合怎么排未核（本机无 Word）。为 0 的按字符值不论先后都让位于非 0 的按缇值（R29.49 第 2 轮）。段落同时写了一侧的两项时只由这两项定（非 0 字符，否则非 0 缇），与读入先后和样式无关（R29.49 第 3 轮，顾问的建议）。已知限度：样式本身不经段落属性集，仍按先后合并；样式同时带按缇与非 0 按字符值时只留后者；右缩进与首行同用此规则，样本只核了左缩进。同一补丁读 DOP 的 `fDntULTrlSpc` 设“行尾空格加下划线”并照写回。
