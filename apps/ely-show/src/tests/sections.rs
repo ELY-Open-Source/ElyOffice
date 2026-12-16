@@ -98,3 +98,8 @@ fn utf16_and_encrypted_decks_are_guarded_too() {
 fn a_zip64_deck_opens_and_its_sections_are_seen() {
     keeps_the_original("sections-zip64.pptx", "", Risk::Sections);
 }
+
+#[test]
+fn a_package_ely_cannot_check_opens_and_saves_only_a_copy() {
+    keeps_the_original("sections-odd-zip64.pptx", "", Risk::Unchecked);
+}

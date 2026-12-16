@@ -95,6 +95,11 @@ fn a_linked_section_updates_when_asked_and_says_when_its_file_changes() {
 
 /// Opens `fixture`, whose Word link stays a picture.
 fn keeps_the_original(fixture: &str, password: &str) {
+    keeps_the_original_of(fixture, password, |_| ());
+}
+
+/// Opens `fixture` changed by `edit`; its link loss shows.
+fn keeps_the_original_of(fixture: &str, password: &str, edit: fn(&mut Vec<u8>)) {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();
     let Some(docs) = docs(&mut cx, dir.path()) else {
@@ -104,7 +109,9 @@ fn keeps_the_original(fixture: &str, password: &str) {
         .join("../../tests/fixtures/office")
         .join(fixture);
     let path = dir.path().join("main.docx");
-    std::fs::copy(&source, &path).expect("copies");
+    let mut bytes = std::fs::read(&source).expect("reads");
+    edit(&mut bytes);
+    std::fs::write(&path, &bytes).expect("writes");
     let original = std::fs::read(&path).expect("reads");
     let password = password.to_string();
     with_window(&mut cx, &docs, |docs, _, cx| {
@@ -136,6 +143,18 @@ fn keeps_the_original(fixture: &str, password: &str) {
 fn a_word_link_kept_as_a_picture_saves_only_as_a_copy() {
     keeps_the_original("ole-link-other.docx", "");
     keeps_the_original("ole-link-other-locked.docx", "ely");
+}
+
+#[test]
+fn a_known_link_loss_shows_when_ely_cannot_check_the_package() {
+    // A record on disk 1: Ely refuses, the kernel reads.
+    keeps_the_original_of("ole-link-other.docx", "", |bytes| {
+        let at = bytes
+            .windows(4)
+            .position(|w| w == b"PK\x01\x02")
+            .expect("a record");
+        bytes[at + 34] = 1;
+    });
 }
 
 #[test]

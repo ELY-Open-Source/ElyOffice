@@ -252,9 +252,14 @@ pub(super) const DE: &[(&str, &str)] = &[
         "{name} verknüpft Objekte, die Ely nur als Bilder erhalten kann. Speichern unter schreibt eine {formats}-Kopie mit Bildern an ihrer Stelle; das Original behält seine Verknüpfungen.",
     ),
     ("office.state.unkept", "Verknüpfter Bereich nicht erhalten"),
+    ("office.state.unchecked", "Datei ungeprüft"),
     (
         "office.unkept",
         "{name} hat am Rand einer Tabellenzelle einen verknüpften Bereich, den eine Word-Datei nur als Text erhalten kann. Speichern unter schreibt eine {formats}-Kopie; das Original behält seine Verknüpfung.",
+    ),
+    (
+        "office.unchecked",
+        "Ely konnte das Paket von {name} nicht prüfen und kann daher nicht feststellen, ob es Makros oder Folienabschnitte enthält, die Ely nicht erhalten kann. Speichern unter schreibt eine {formats}-Kopie; das Original bleibt unverändert.",
     ),
     (
         "office.links.unwatched",

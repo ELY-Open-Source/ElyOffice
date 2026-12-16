@@ -234,9 +234,14 @@ pub(super) const KO: &[(&str, &str)] = &[
         "{name}에 Ely가 그림으로만 유지할 수 있는 연결된 개체가 있습니다. 다른 이름으로 저장하면 그 자리에 그림을 넣은 {formats} 사본을 씁니다. 원본의 연결은 그대로입니다.",
     ),
     ("office.state.unkept", "연결된 구역 유지 안 됨"),
+    ("office.state.unchecked", "파일 확인 안 됨"),
     (
         "office.unkept",
         "{name}에 표 셀 가장자리에 연결된 구역이 있어 Word 파일에는 그 텍스트만 유지됩니다. 다른 이름으로 저장하면 {formats} 사본을 씁니다. 원본의 연결은 그대로입니다.",
+    ),
+    (
+        "office.unchecked",
+        "Ely가 {name}의 패키지 구조를 읽지 못해, 유지할 수 없는 매크로나 슬라이드 구역이 있는지 확인할 수 없습니다. 다른 이름으로 저장하면 {formats} 사본을 쓰며, 원본은 그대로 남습니다.",
     ),
     (
         "office.links.unwatched",

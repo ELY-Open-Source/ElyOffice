@@ -129,6 +129,7 @@ pub trait Chrome: Host {
             crate::Risk::Sealed => "office.sealed",
             crate::Risk::Links => "office.unlinked",
             crate::Risk::Unkept => "office.unkept",
+            crate::Risk::Unchecked => "office.unchecked",
         };
         Some(text(cx, key, &[("name", &tab.name), ("formats", &formats)]))
     }

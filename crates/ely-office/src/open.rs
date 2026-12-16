@@ -258,10 +258,14 @@ pub trait Opening: Host {
                 return Ok(None);
             };
             // The file's risks and session are read here too.
-            let risk = match files::macro_risk(&Self::KIND, &written)? {
-                true => Some(crate::Risk::Macros),
-                false => files::section_risk(&Self::KIND, &written)?
-                    .or_else(|| Self::Engine::risk(&loaded)),
+            let risk = match files::risk(&Self::KIND, &written) {
+                Ok(risk) => risk.or_else(|| Self::Engine::risk(&loaded)),
+                // The kernel read it; a known loss outranks unchecked.
+                Err(error) => {
+                    let why = ely_ipc::Worded::logged(&error);
+                    log::warn!("{slug}: tab {id}'s package is unchecked: {why}");
+                    Self::Engine::risk(&loaded).or(Some(crate::Risk::Unchecked))
+                }
             };
             let kept = match registry {
                 Some(_) => {

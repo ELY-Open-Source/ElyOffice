@@ -3591,10 +3591,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R29.46 合入
   - 完成标准：reviewer 复审 PASS，`python3 scripts/verify.py` 通过
   - 第 1 轮 PASS（`tasks/reviews/R29.47-r1.md`）；证据为 9747f37b 的 verify（3361 passed、0 failed）
-- [ ] R29.48 Ely 自己的风险检查读不懂 Office 包时不令打开失败（R29.46 顾问的根因建议，#236）：内核已载入（`open.rs` 的 `macro_risk`、`section_risk` 在载入之后），Ely 的 zip 读法与内核有出入时不该再报“已损坏”；越界、上限与原长等自身安全照留
-  - 已知比内核严的两处：普通结尾记录数恰为 0xFFFF 而无 zip64 定位记录（内核按 65535 条读）；zip64 扩展字段内核按固定位置取、Ely 按标记依次取，写满三项而只标部分全 1 的文件会被误判
+- [x] R29.48 Ely 自己的风险检查读不懂 Office 包时不令打开失败（R29.46 顾问的根因建议，#236）：内核已载入（`open.rs` 的 `macro_risk`、`section_risk` 在载入之后），Ely 的 zip 读法与内核有出入时不该再报“已损坏”；越界、上限与原长等自身安全照留
+  - 已知比内核严的：zip64 扩展字段内核按固定位置取、Ely 按标记依次取，写满三项而只标部分全 1 的文件会被误判；目录项的起始盘号内核不看、Ely 只认 0（顾问另提的“记录数恰为 65535”不成立：内核以 65534 为上限即拒）
   - 推荐做法：读不懂时记下错误种类，宏与章节按内核的结果判（或按“有风险”提示，须 writer 写八种语言的新文案），不否决打开；样本到后先核 #236 是否属此类
   - 完成标准：读不懂的包（如上两种）照常打开并有测试；reviewer PASS，`python3 scripts/verify.py` 通过
+  - 做法（lead 取推荐项）：`files::risk` 合起宏与章节的检查；`open.rs` 里它出错（Ely 自己的读法读不懂，或此时读不到文件）时只记错误的键或种类，标签进新的 `Risk::Unchecked`：覆盖保存前提醒，“另存为”写副本，原文件不动，状态栏与“保存可能丢失什么…”各有新文案（`office.state.unchecked`、`office.unchecked`，writer 写八种语言）；内核自己拒绝的坏包照旧报“已损坏”
+  - 第 1 轮 FAIL（`tasks/reviews/R29.48-r1.md`，3 条待修）：检查出错时内核已知的风险（ElyDoc 的链接转图片）优先，否则 Unchecked，ElyDoc 的 `a_known_link_loss_shows_when_ely_cannot_check_the_package` 以目录项起始盘号改为 1 的 ole-link-other.docx 核 `Risk::Links` 与只许另存；decisions 与本条删去不成立的例子（65535 条、不认的压缩方式皆内核拒绝），限定为内核载入成功之后；夹具说明改为“压缩长与本地头偏移仍标全 1”
+  - 第 2 轮 PASS（`tasks/reviews/R29.48-r2.md`）；verify 通过（3363 passed、0 failed）。#236 已有回复在等报告者，修复随 0.1.22，不另回
+  - 测试：`tests/fixtures/show/sections-odd-zip64.pptx`（同目录 make-odd-zip64.py 由 sections-zip64.pptx 生成：演示部件的 zip64 扩展字段写满三项，目录项的原长写出真值、压缩长与本地头偏移仍标全 1，内核按固定位置读得出，Ely 与 Python 按标记依次读则读错）；ElyShow 的 `a_package_ely_cannot_check_opens_and_saves_only_a_copy`（真内核：九张幻灯片、风险为 Unchecked、覆盖保存被拒、另存为后的副本不再有风险、原件不变）；换回旧的“出错即打开失败”即败
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

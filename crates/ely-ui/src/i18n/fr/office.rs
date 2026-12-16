@@ -243,9 +243,14 @@ pub(super) const FR: &[(&str, &str)] = &[
         "{name} lie des objets qu’Ely ne peut conserver que sous forme d’images. Enregistrer sous écrit une copie {formats} avec des images à leur place ; l’original conserve ses liens.",
     ),
     ("office.state.unkept", "Section liée non conservée"),
+    ("office.state.unchecked", "Fichier non vérifié"),
     (
         "office.unkept",
         "{name} a une section liée au bord d’une cellule de tableau, qu’un fichier Word ne peut conserver que sous forme de texte. Enregistrer sous écrit une copie {formats} ; l’original conserve son lien.",
+    ),
+    (
+        "office.unchecked",
+        "Ely n’a pas pu inspecter le paquet de {name} et ne peut donc pas vérifier s’il contient des macros ou des sections de diapositives qu’Ely ne sait pas conserver. Enregistrer sous écrit une copie {formats} ; l’original reste tel quel.",
     ),
     (
         "office.links.unwatched",

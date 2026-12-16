@@ -222,9 +222,14 @@ pub(super) const VI: &[(&str, &str)] = &[
         "{name} liên kết tới các đối tượng mà Ely chỉ giữ được dưới dạng hình. Lưu thành sẽ ghi ra một bản sao {formats} có hình thay cho chúng; tệp gốc giữ nguyên liên kết.",
     ),
     ("office.state.unkept", "Không giữ phần liên kết"),
+    ("office.state.unchecked", "Chưa kiểm tra tệp"),
     (
         "office.unkept",
         "{name} có một phần liên kết ở mép ô bảng, mà tệp Word chỉ giữ được dưới dạng chữ. Lưu thành sẽ ghi ra một bản sao {formats}; tệp gốc giữ nguyên liên kết.",
+    ),
+    (
+        "office.unchecked",
+        "Ely không đọc được cấu trúc gói của {name}, nên không thể kiểm tra xem tệp có macro hay phân đoạn trang chiếu mà Ely không giữ được hay không. Lưu thành sẽ ghi ra một bản sao {formats}; bản gốc giữ nguyên.",
     ),
     (
         "office.links.unwatched",

@@ -13,6 +13,7 @@
 - show/links.fodp：三张幻灯片，文字链接到幻灯片名、网址与不存在的幻灯片，读放映副本里的链接用
 - show/sections.pptx：t.pptx 加两个章节（p14:sectionLst），sections-utf16.pptx 同而 presentation.xml 为 UTF-16LE，sections-locked.pptx 为其加密版，打开密码 ely，sections-locked-tail.pptx 同而目录移到文件末尾、`EncryptedPackage` 在最后一格
 - show/sections-zip64.pptx：sections.pptx 改写成全部 zip64 记录（目录项的大小与偏移、结尾记录都指向 zip64 字段），由同目录 make-zip64.py 生成
+- show/sections-odd-zip64.pptx：sections-zip64.pptx 里演示部件的目录项写出原长真值、压缩长与本地头偏移仍标为 zip64、扩展字段写满三项（内核读得出，按标记依次读者读错），由同目录 make-odd-zip64.py 生成
 - show/script-link.pptx：故意的恶意样本（R20.50），t.pptx 第 1 张首个形状的点击链接指向 `vnd.sun.star.script:`，由同目录 make-script-link.py 生成
 - tree/launcher-fails、launcher-held、launcher-pwd、launcher-session：ElyTree 终端启动器测试用的可执行脚本（Git 里 100755）
 - git/git-2.39、git-2.40：只报版本的假 Git（版本下限测试），git-fails：报出版本后以 7 失败的假 Git

@@ -249,9 +249,14 @@ pub(super) const JA: &[(&str, &str)] = &[
         "office.state.unkept",
         "リンクされたセクションを保持しません",
     ),
+    ("office.state.unchecked", "ファイル未確認"),
     (
         "office.unkept",
         "{name} には表のセルの端にリンクされたセクションがあり、Word ファイルではその文字列しか保持できません。名前を付けて保存では {formats} のコピーを書き出します。元のファイルのリンクはそのままです。",
+    ),
+    (
+        "office.unchecked",
+        "Ely は {name} のパッケージ構造を読み取れなかったため、保持できないマクロやスライドのセクションが含まれているか確認できません。名前を付けて保存では {formats} のコピーを書き出し、元のファイルはそのまま残ります。",
     ),
     (
         "office.links.unwatched",

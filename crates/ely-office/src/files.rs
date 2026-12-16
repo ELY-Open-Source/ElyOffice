@@ -251,6 +251,14 @@ pub fn sections(path: &Path) -> io::Result<bool> {
     }
 }
 
+/// What Ely's own reading finds: macros, then sections.
+pub fn risk(kind: &Kind, path: &Path) -> io::Result<Option<crate::Risk>> {
+    match macro_risk(kind, path)? {
+        true => Ok(Some(crate::Risk::Macros)),
+        false => section_risk(kind, path),
+    }
+}
+
 /// What ElyShow's file risks: sections, or a seal hiding them.
 pub fn section_risk(kind: &Kind, path: &Path) -> io::Result<Option<crate::Risk>> {
     if kind.app != ely_platform::AppId::Show {
