@@ -3412,6 +3412,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-16T09:17Z（T 为 05:17Z）：无新议题、PR 与 review；#236 的更新只是维护者 05:59Z 的回复（留言 7760944873），等报告者；其余等报告者的照等；组件库 #44 开着、无回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev。组件库 main 进到 c4690279，CI 仍红（只红于 compat/kit），R29.39 照等。main CI：9747f37b 与 08862b3f 的 pr 与 CodeQL 皆绿。开着的 R29.48 本轮做
 扫描 2026-12-16T13:17Z（T 为 09:17Z）：新议题 #237（ywxzm03，10:26Z，macOS，0.1.21，ElyDoc 的 .doc 封面排版错），立 R29.49；无新 PR 与 review，其余等报告者的照等，#236 无新回复。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 仍为 c4690279、CI 仍红（gate 三端），R29.39 照等。main CI：0836ee60 与 e542dcd4 的 pr 与 CodeQL 皆绿
 扫描 2026-12-16T17:17Z（T 为 13:17Z）：新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：各应用滚动条滑块太淡，深色主题下叠在白色页面上几乎不见，六套浅色主题常态皆不到 3:1；根因在组件库 `layout::Scrollbar` 的 `fg.opacity(0.22)`，立 R29.50，修在组件库（照常设“修复在组件库仓库里做”，已开组件库 #56）。#237 只有本方 13:18Z 的提问，等报告者；无新 PR 与 review，其余等报告者的照等。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 进到 a8565ad5（只是其扫描记录），CI 仍红于 gate，R29.39 照等。main CI：dd92b918 与 2d45a789 的 pr 与 CodeQL 皆绿
+扫描 2026-12-16T21:17Z（T 为 17:17Z）：#237 报告者 17:52Z 附了样本（留言 7780379703，WPS 删去个人信息后仍能重现；不知原由 WPS 还是 Word 做），R29.49 改回 [ ] 续做。维护者 18:39Z 开 #239 并提 PR #240（head 1046ce20，已签名）：gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0，五个补丁 crate 改名、取 ely-gpui-pre 新分支 `gpui-0.3.0` 的 c8ea0b55，组件库 pin 到 bf1d9a19（组件库 ADR 0068，三个项目一起换），托管的 pr 与 CodeQL 皆绿；立 R29.51。组件库 main 进到 22e9664f（bf1d9a19 之后只有其任务文件与 api 快照），gate 三端转绿，R29.39 随 R29.51 跟到 22e9664f。组件库 #56 开着、无回复。main CI：a9472861 的 pr 只有 verify (macos-15) 被取消，已重跑；CodeQL 绿
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3601,11 +3602,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.48-r1.md`，3 条待修）：检查出错时内核已知的风险（ElyDoc 的链接转图片）优先，否则 Unchecked，ElyDoc 的 `a_known_link_loss_shows_when_ely_cannot_check_the_package` 以目录项起始盘号改为 1 的 ole-link-other.docx 核 `Risk::Links` 与只许另存；decisions 与本条删去不成立的例子（65535 条、不认的压缩方式皆内核拒绝），限定为内核载入成功之后；夹具说明改为“压缩长与本地头偏移仍标全 1”
   - 第 2 轮 PASS（`tasks/reviews/R29.48-r2.md`）；verify 通过（3363 passed、0 failed）。#236 已有回复在等报告者，修复随 0.1.22，不另回
   - 测试：`tests/fixtures/show/sections-odd-zip64.pptx`（同目录 make-odd-zip64.py 由 sections-zip64.pptx 生成：演示部件的 zip64 扩展字段写满三项，目录项的原长写出真值、压缩长与本地头偏移仍标全 1，内核按固定位置读得出，Ely 与 Python 按标记依次读则读错）；ElyShow 的 `a_package_ely_cannot_check_opens_and_saves_only_a_copy`（真内核：九张幻灯片、风险为 Unchecked、覆盖保存被拒、另存为后的副本不再有风险、原件不变）；换回旧的“出错即打开失败”即败
-- [!] R29.49 新议题 #237（等报告者；ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
+- [ ] R29.49 新议题 #237（ywxzm03，10:26Z，macOS，0.1.21）：.doc 封面“专业、班级、学号、姓名”后的下划线几乎不见、标签缩进不一、跨到两页，WPS 与微信正常，同一内容的 .docx 在 ElyDoc 正常；未附样本
   - 依赖：报告者的 .doc 样本（无样本判不了根因：可能是下划线空格、制表位、文本框或字体替换）；2026-12-16 照 writer 的稿在 #237 问了一次（留言 7772055793：样本压成 zip 附上、封面由 WPS 还是 Word 做），等报告者
+  - 报告者 17:52Z 附样本（留言 7780379703，`test.doc`）；以本机内核转出 PDF 即重现：“班级”“学号”两段的左缩进丢了，四行标签不齐，下划线空格不画
 - [ ] R29.50 新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：滚动条滑块不顾其下的底色，深色主题叠在白色页面（ElyDoc、ElyTable、ElyShow 的 `LokView`，ElyPDF 页面）上约 1.04:1 几乎不见，六套浅色主题常态 1.56–1.61:1、悬停至多 2.71:1，皆不到 WCAG 非文字的 3:1
   - 依赖：组件库 #56（`layout::Scrollbar` 按其下底色取滑块色、常态至少 3:1，可指明底色如 `over(..)`，带测试），且组件库 main 的 CI 绿（同 R29.39）；由组件库维护者做
   - 做法（#56 入组件库 main 后）：随 R29.39 改 pin；`LokView` 的两条滚动条与 ElyPDF 页面栈的滚动条指明页面底色；以六套主题深浅两式核对比度的测试；修后 writer 撰答复并关闭 #238
+- [ ] R29.51 PR #240（维护者，#239）：gpui 由 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0（五个补丁 crate 改名，ely-gpui-pre `gpui-0.3.0` 分支的 c8ea0b55），组件库 pin 到 bf1d9a19；合入时 lead 另把组件库 pin 跟到其 main 22e9664f（其间只有任务文件与 api 快照，即 R29.39）
+  - 依赖：无。做法：reviewer 审 PR 与 pin 提交；verify 通过后合入（`--no-ff`，保留 PR 的签名提交），`docs/decisions.md` 记这次换版
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
