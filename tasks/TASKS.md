@@ -3704,7 +3704,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R29.56。完成标准：ElyShow 不再自有这几样，`cargo test -p ely-show` 与 verify 通过
 - [ ] R29.60 ElyPDF 演示的 Beamer 备注（#242 的第二步，不挡 0.1.22）：Beamer 以 `show notes on second screen=right` 出的 PDF（每页右半为备注），演示时观众屏只显示左半，演讲者视图显示右半备注；需能识别或由用户在菜单里勾选
   - 依赖：R29.56
-- [ ] R29.61 外部 PR #243（OmarGonD，head f7e4b84e，未签名）：ElyTable 列筛选对话框里搜索或“显示值”（重复、唯一）收窄列表后按“筛选”，原先应用全部勾选（含未见的），搜一个值再筛选什么都不少；改为只应用所见且勾选的值（`dialogs::applied`），所见无勾时“筛选”不可点
+- [x] R29.61 外部 PR #243（OmarGonD，head f7e4b84e，未签名）：ElyTable 列筛选对话框里搜索或“显示值”（重复、唯一）收窄列表后按“筛选”，原先应用全部勾选（含未见的），搜一个值再筛选什么都不少；改为只应用所见且勾选的值（`dialogs::applied`），所见无勾时“筛选”不可点
   - 依赖：无
   - 查：与 2026-10-30 的决定（R14.51，#50）相反：当时照 Google 表格，搜索只收窄所见、未见项的勾选照旧并随“筛选”应用。PR 仍在对话框里保留未见项的勾选（清空搜索后按“筛选”照旧应用全部勾选），只在搜索或“显示值”收窄时按所见应用
   - 推荐做法（扫描规定取推荐项，未问用户）：合入。所见即所得：用户搜一个值再按“筛选”，期望只留它（Excel 同此）；未见勾选在清空搜索后仍在，决定的顾虑（悄悄丢掉先前的勾选）不成立。决定追加 decisions，改 R14.51 那条的一部分；以 `--no-ff` 合入、保留作者的提交；writer 撰答复
@@ -3712,7 +3712,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 FAIL（`tasks/reviews/R29.61-r1.md`）三项已改：① 新集成测试 `repeated_and_unique_filter_what_they_show` 点真实的“唯一”“重复”与“筛选”，核内核丢 a、丢 b c（`show` 写死 all 即败）；② 搜索测试改点真实“筛选”：只剩未见勾选时按钮不可点、对话框与勾选仍在，再勾 c 点“筛选”生效（按钮包一层 `table-column-go` 选择器）；③ decisions 写明取舍：未见勾选只在提交前保留，提交后再开只勾已应用的值；删末尾空行。`cargo test -p ely-table tests::data` 6 条过；送第 2 轮
   - 第 2 轮 FAIL（`tasks/reviews/R29.61-r2.md`）：首轮三项已修；测试辅助函数的注释超 10 词、两份审查记录未跟踪，均已改；送第 3 轮
   - 第 3 轮 PASS（`tasks/reviews/R29.61-r3.md`）。`python3 scripts/verify.py` 通过：3386 过、0 败、10 忽略，every check passed
-  - 待办：留言 #243（writer 撰）并确认 PR 显示已合并
+  - 已办：留言 #243（7815038551），PR 显示已合并（2e03cbee，2026-12-17T17:42:48Z）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
