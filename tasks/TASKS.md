@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-17T17:17:00Z
+上次扫描：2026-12-17T21:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3418,6 +3418,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-17T09:17Z（T 为 05:17Z）：无新议题、PR 与 review；#237 报告者 08:09Z 回“好的，感谢修复”（已关闭，无需再办），#241 只有本方的答复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同（另有 0.3.15、0.3.16 分支，与本项目无关）。组件库 main 进到 11be6d25（2f98a008 修 #56 滚动条对比度、关 #56，11be6d25 只改任务文件；CI 与 Showcase 皆绿），立 R29.58 改 pin，R29.50 的依赖解除。main 头 208c8445 的 pr 与 CodeQL 皆 success；Dependabot 无开着的警报
 扫描 2026-12-17T13:17Z（T 为 09:17Z）：无新议题、PR 与 review；#238 只有本方 10:17Z 的答复（已关闭）。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 仍为 11be6d25，与 pin 同。main 头 0246882d 的 pr 与 CodeQL 皆 success（30e9ad49 的 pr 只有 verify (macos-15) 因后一推送被取消）；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报。续做 R29.56
 扫描 2026-12-17T17:17Z（T 为 13:17Z）：新外部 PR #243（OmarGonD，未签名，head f7e4b84e）：ElyTable 自动筛选在搜索或“显示值”收窄列表时，“筛选”只应用所见且勾选的值，立 R29.61；#242 只有本方 14:39Z 的答复（已关闭）；无新议题与 review。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 仍为 11be6d25。main 头 0f000436 与 bd9f74ef 的 pr 与 CodeQL 皆 success；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报
+扫描 2026-12-17T21:17Z（T 为 17:17Z）：无新议题与 review；PR #243 只有本方 17:42Z 的答复（已合并，R29.61 完成）；其余等报告者的照等。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 进到 1709da4b（其 PR #57–#61：编辑器行号栏底色、未换行代码横向滚动与滚动条可见模式、diff 折叠与可拖的分隔线、gutter 列与 blame 布局），立 R29.62 改 pin。main 头 ee1eb92f 与 2e03cbee 的 pr 与 CodeQL 皆 success；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3713,6 +3714,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（`tasks/reviews/R29.61-r2.md`）：首轮三项已修；测试辅助函数的注释超 10 词、两份审查记录未跟踪，均已改；送第 3 轮
   - 第 3 轮 PASS（`tasks/reviews/R29.61-r3.md`）。`python3 scripts/verify.py` 通过：3386 过、0 败、10 忽略，every check passed
   - 已办：留言 #243（7815038551），PR 显示已合并（2e03cbee，2026-12-17T17:42:48Z）
+- [ ] R29.62 组件库 pin 跟上 main：11be6d25 → 1709da4b（其 PR #57–#61 与 T113–T117：编辑器 gutter 列与 blame 布局、未换行代码横向滚动与 `ScrollbarVisibility`、diff 按缩进折叠、并排 diff 分隔线可拖、行号栏可选底色；扫描 2026-12-17T21:17Z 发现）
+  - 依赖：无。做法：改 pin 与锁文件、AGENTS.md 的 pin，核 ElyTree、ElyMark 用到的 `CodeEditor`、`DiffViewer`、`BlameView` 的默认行为不变；reviewer 审，verify 通过即完成
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
