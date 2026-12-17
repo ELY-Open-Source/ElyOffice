@@ -2,6 +2,9 @@
 
 pub(super) const FR: &[(&str, &str)] = &[
     ("menu.app.quit", "Quitter {app}"),
+    ("menu.app.hide", "Masquer {app}"),
+    ("menu.app.hide_others", "Masquer les autres"),
+    ("menu.app.show_all", "Tout afficher"),
     ("tray.open", "Ouvrir {app}"),
     ("updates.failed", "La mise à jour n’a pas abouti : {error}"),
     ("updates.latest", "{app} {version} est la dernière version."),

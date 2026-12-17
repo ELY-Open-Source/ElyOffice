@@ -2,6 +2,9 @@
 
 pub(super) const VI: &[(&str, &str)] = &[
     ("menu.app.quit", "Thoát {app}"),
+    ("menu.app.hide", "Ẩn {app}"),
+    ("menu.app.hide_others", "Ẩn các ứng dụng khác"),
+    ("menu.app.show_all", "Hiển thị tất cả"),
     ("tray.open", "Mở {app}"),
     ("updates.failed", "Cập nhật chưa hoàn tất: {error}"),
     ("updates.latest", "{app} {version} là phiên bản mới nhất."),

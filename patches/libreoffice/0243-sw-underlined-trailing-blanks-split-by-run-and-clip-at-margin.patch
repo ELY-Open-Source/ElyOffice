@@ -1,0 +1,163 @@
+From: Ely Office
+Subject: sw: underlined trailing blanks split by run and stop at the margin
+
+With MsWordUlTrailSpace set, the blanks ending a paragraph become a hole
+portion that shows its underline. When those blanks were runs of their
+own (a form's "Name:" then underlined spaces), the label's portion took
+them all into one hole: measured, clipped and painted in the label's
+font, so no line showed, or one of the wrong length. Such a hole now
+splits at each attribute and script change, each piece measured and
+painted in its own run's font; the blanks still stay out of the width
+alignment sees. They are no longer cut to the line before alignment;
+the painter clips them at the right margin after it, as for left,
+centred and right paragraphs alike. PDF export paints a hole whose font
+draws a line, as on screen (Ely R29.52, #237).
+
+--- a/sw/source/core/text/itrform2.cxx
++++ b/sw/source/core/text/itrform2.cxx
+@@ -387,6 +387,42 @@
+     rInf.SetLast( m_pCurr );
+     rInf.ForcedLeftMargin( 0 );
+ 
++    // Ely: LTR underlined trailing holes split at each run (#237)
++    const bool bUlTrailSpace = !GetTextFrame()->IsRightToLeft() && !GetTextFrame()->IsVertical()
++        && GetTextFrame()->GetDoc().getIDocumentSettingAccess().get(
++            DocumentSettingId::MS_WORD_UL_TRAIL_SPACE);
++    auto fnSplitHole = [this, &rInf](SwTextPortion& rText)
++    {
++        // The line's first portion leaves a copy before the hole.
++        SwLinePortion* pBefore = &rText;
++        if (pBefore == m_pCurr && pBefore->GetNextPortion()
++            && pBefore->GetNextPortion()->InTextGrp())
++            pBefore = pBefore->GetNextPortion();
++        SwLinePortion* pHole = pBefore->GetNextPortion();
++        if (!pHole || !pHole->IsHolePortion()
++            || !static_cast<SwHolePortion*>(pHole)->ShowUnderline())
++            return;
++        const TextFrameIndex nStart = rInf.GetIdx() + pBefore->GetLen();
++        TextFrameIndex nPos = nStart;
++        const TextFrameIndex nEnd = nPos + pHole->GetLen();
++        while (nPos < nEnd)
++        {
++            SeekAndChgAttrIter(nPos, rInf.GetOut());
++            const TextFrameIndex nNext = std::min(
++                { nEnd, GetNextAttr(), m_pScriptInfo->NextScriptChg(nPos) });
++            if (nPos > nStart)
++            {
++                SwHolePortion* pNew = new SwHolePortion(rText, true);
++                pHole->Insert(pNew);
++                pHole = pNew;
++            }
++            pHole->SetLen(nNext - nPos);
++            pHole->ExtraBlankWidth(rInf.GetTextSize(m_pScriptInfo, nPos, nNext - nPos).Width());
++            nPos = nNext;
++        }
++        SeekAndChgAttrIter(rInf.GetIdx(), rInf.GetOut());
++    };
++
+     OSL_ENSURE( m_pCurr->FindLastPortion() == m_pCurr, "pLast supposed to equal pCurr" );
+ 
+     if( !m_pCurr->GetAscent() && !m_pCurr->Height() )
+@@ -638,6 +674,8 @@
+             bFull = BuildMultiPortion( rInf, *static_cast<SwMultiPortion*>(pPor) );
+         else
+             bFull = pPor->Format( rInf );
++        if (bUlTrailSpace && pPor->InTextGrp() && !pPor->InFieldGrp())
++            fnSplitHole(*static_cast<SwTextPortion*>(pPor));
+ 
+         if( rInf.IsRuby() && !rInf.GetRest() )
+             bFull = true;
+--- a/sw/source/core/text/itrpaint.cxx
++++ b/sw/source/core/text/itrpaint.cxx
+@@ -35,6 +35,7 @@
+ #include "porfld.hxx"
+ #include "porfly.hxx"
+ #include "portab.hxx"
++#include "portxt.hxx"
+ #include <txatbase.hxx>
+ #include <charfmt.hxx>
+ #include "redlnitr.hxx"
+@@ -446,6 +447,10 @@
+         }
+         else if( pPor->InTextGrp() || pPor->InFieldGrp() || pPor->InTabGrp() )
+             SeekAndChg( GetInfo() );
++        // Ely: LTR, each underlined trailing hole is one run (#237)
++        else if (pPor->IsHolePortion() && static_cast<SwHolePortion*>(pPor)->ShowUnderline()
++                 && !m_pFrame->IsRightToLeft() && !m_pFrame->IsVertical())
++            SeekAndChg( GetInfo() );
+         else if ( !bFirst && pPor->IsBreakPortion() && GetInfo().GetOpt().IsParagraph() )
+         {
+             // Paragraph symbols should have the same font as the paragraph in front of them,
+@@ -534,7 +539,24 @@
+                             m_pCurr->GetLetterSpacing() * (sal_Int32(m_pCurr->GetLetterCount())) +
+                             m_pCurr->GetScaleWidthSpacing() );
+                 }
+-                pPor->Paint( GetInfo() );
++                if (pPor->IsHolePortion()
++                    && static_cast<SwHolePortion*>(pPor)->ShowUnderline()
++                    && !m_pFrame->IsRightToLeft() && !m_pFrame->IsVertical())
++                {
++                    // Ely: clip only across, at the right margin (#237)
++                    const SwTwips nTall = GetInfo().GetFont()->GetHeight();
++                    const SwRect aRect(
++                        Point(rPaint.Left(), GetInfo().Y() - 2 * nTall),
++                        Size(std::min(rPaint.Right(), Right()) - rPaint.Left(), 4 * nTall));
++                    if (GetInfo().X() < aRect.Right())
++                    {
++                        SwSaveClip aMargin(pOut);
++                        aMargin.ChgClip(aRect);
++                        pPor->Paint( GetInfo() );
++                    }
++                }
++                else
++                    pPor->Paint( GetInfo() );
+             }
+         }
+ 
+--- a/sw/source/core/text/portxt.cxx
++++ b/sw/source/core/text/portxt.cxx
+@@ -851,7 +851,12 @@
+                 SwTwips nExtraWidthOutOfLine(0);
+                 SwTwips nAvailableLineWidth(rInf.GetLineWidth() - Width());
+                 bool bPaintSpaceDecorations(IsPaintTrailingSpaceDecorations(rInf));
+-                if (nExtraWidth > nAvailableLineWidth && bPaintSpaceDecorations)
++                // Ely: left to right, the painter clips after alignment (#237)
++                const SwTextFrame* pFrame = rInf.GetTextFrame();
++                if (nExtraWidth > nAvailableLineWidth && bPaintSpaceDecorations
++                    && (!pFrame->GetDoc().getIDocumentSettingAccess().get(
++                            DocumentSettingId::MS_WORD_UL_TRAIL_SPACE)
++                        || pFrame->IsRightToLeft() || pFrame->IsVertical()))
+                 {
+                     GetLimitedStringPart(rInf, pGuess->BreakPos(), nTotalExtraLen, GetMaxComp(rInf),
+                                          nTotalExtraWidth, nAvailableLineWidth, nExtraLen,
+@@ -1278,13 +1283,19 @@
+         return;
+ 
+     bool bPDFExport = rInf.GetVsh()->GetViewOptions()->IsPDFExport();
++    const SwFont* pOrigFont = rInf.GetFont();
++    // Ely: LTR underlined blanks print too, as Word's PDF (#237)
++    const SwTextFrame* pFrame = rInf.GetTextFrame();
++    const bool bPrintLine = m_bShowUnderline && !pFrame->IsRightToLeft() && !pFrame->IsVertical()
++                            && (pOrigFont->GetUnderline() != LINESTYLE_NONE
++                                || pOrigFont->GetOverline() != LINESTYLE_NONE
++                                || pOrigFont->GetStrikeout() != STRIKEOUT_NONE);
+ 
+     // #i16816# export stuff only needed for tagged pdf support
+-    if (bPDFExport && !SwTaggedPDFHelper::IsExportTaggedPDF( *rInf.GetOut()) )
++    if (bPDFExport && !bPrintLine && !SwTaggedPDFHelper::IsExportTaggedPDF(*rInf.GetOut()))
+         return;
+ 
+     // #i68503# the hole must have no decoration for a consistent visual appearance
+-    const SwFont* pOrigFont = rInf.GetFont();
+     std::unique_ptr<SwFont> pHoleFont;
+     std::optional<SwFontSave> oFontSave;
+     if( !m_bShowUnderline && (pOrigFont->GetUnderline() != LINESTYLE_NONE
+@@ -1298,7 +1309,7 @@
+         oFontSave.emplace( rInf, pHoleFont.get() );
+     }
+ 
+-    if (bPDFExport)
++    if (bPDFExport && !bPrintLine)
+     {
+         rInf.DrawText(u" "_ustr, *this, TextFrameIndex(0), TextFrameIndex(1));
+     }

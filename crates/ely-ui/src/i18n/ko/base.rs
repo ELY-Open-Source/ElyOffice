@@ -2,6 +2,9 @@
 
 pub(super) const KO: &[(&str, &str)] = &[
     ("menu.app.quit", "{app} 종료"),
+    ("menu.app.hide", "{app} 가리기"),
+    ("menu.app.hide_others", "기타 가리기"),
+    ("menu.app.show_all", "모두 보기"),
     ("tray.open", "{app} 열기"),
     ("updates.failed", "업데이트를 마치지 못했습니다: {error}"),
     ("updates.latest", "{app} {version}이(가) 최신 버전입니다."),

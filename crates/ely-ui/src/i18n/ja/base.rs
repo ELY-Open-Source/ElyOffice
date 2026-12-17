@@ -2,6 +2,9 @@
 
 pub(super) const JA: &[(&str, &str)] = &[
     ("menu.app.quit", "{app} を終了"),
+    ("menu.app.hide", "{app} を非表示"),
+    ("menu.app.hide_others", "ほかを非表示"),
+    ("menu.app.show_all", "すべてを表示"),
     ("tray.open", "{app} を開く"),
     ("updates.failed", "更新を完了できませんでした: {error}"),
     ("updates.latest", "{app} {version} は最新バージョンです。"),

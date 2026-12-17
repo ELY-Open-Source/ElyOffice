@@ -3414,7 +3414,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-16T17:17Z（T 为 13:17Z）：新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：各应用滚动条滑块太淡，深色主题下叠在白色页面上几乎不见，六套浅色主题常态皆不到 3:1；根因在组件库 `layout::Scrollbar` 的 `fg.opacity(0.22)`，立 R29.50，修在组件库（照常设“修复在组件库仓库里做”，已开组件库 #56）。#237 只有本方 13:18Z 的提问，等报告者；无新 PR 与 review，其余等报告者的照等。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 进到 a8565ad5（只是其扫描记录），CI 仍红于 gate，R29.39 照等。main CI：dd92b918 与 2d45a789 的 pr 与 CodeQL 皆绿
 扫描 2026-12-16T21:17Z（T 为 17:17Z）：#237 报告者 17:52Z 附了样本（留言 7780379703，WPS 删去个人信息后仍能重现；不知原由 WPS 还是 Word 做），R29.49 改回 [ ] 续做。维护者 18:39Z 开 #239 并提 PR #240（head 1046ce20，已签名）：gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0，五个补丁 crate 改名、取 ely-gpui-pre 新分支 `gpui-0.3.0` 的 c8ea0b55，组件库 pin 到 bf1d9a19（组件库 ADR 0068，三个项目一起换），托管的 pr 与 CodeQL 皆绿；立 R29.51。组件库 main 进到 22e9664f（bf1d9a19 之后只有其任务文件与 api 快照），gate 三端转绿，R29.39 随 R29.51 跟到 22e9664f。组件库 #56 开着、无回复。main CI：a9472861 的 pr 只有 verify (macos-15) 被取消，已重跑；CodeQL 绿
 扫描 2026-12-17T01:17Z（T 为 2026-12-16T21:17Z）：无新议题、PR 与 review；#237 只有本方 22:39Z 的答复（留言 7788114331，对齐已修、下划线待 R29.52），#239 随 PR #240 合并关闭；其余等报告者的照等；组件库 #44、#56 开着、无回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 2d12aaf3 的 pr（三端 verify）与 CodeQL 皆 success；a9472861 的 pr 重跑后 verify (macos-15) 再被取消（已重跑一次，其后提交皆绿，不再跑）
-扫描 2026-12-17T05:17Z（T 为 01:17Z）：新议题 #241（rsspdx，01:20Z，macOS，功能请求：Command-H 不隐藏应用、菜单无“隐藏”），立 R29.55；#242（determined-zhang，04:55Z，功能请求：ElyPDF 演示放映），立 R29.56；两条皆照扫描规定取推荐做法，未问用户；无新 PR、review 与报告者回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 f682d9af 的 pr 与 CodeQL 皆 success；Dependabot 警报 19–23（2026-12-16 开）未立条，立 R29.57
+扫描 2026-12-17T05:17Z（T 为 01:17Z）：新议题 #241（rsspdx，01:20Z，macOS，功能请求：Command-H 不隐藏应用、菜单无“隐藏”），立 R29.55；#242（determined-zhang，04:55Z，功能请求：ElyPDF 演示放映），立 R29.56；两条皆照扫描规定取推荐做法，未问用户；无新 PR、review 与报告者回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 f682d9af 的 pr 与 CodeQL 皆 success；Dependabot 警报 19、20、22、23（2026-12-16 开）未立条，立 R29.57
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3625,19 +3625,49 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 PASS（`tasks/reviews/R29.51-r1.md`，三条登记：Cargo.toml 末尾空行、UPSTREAM.md 多一个逗号、tests/scripts/README.md 的“四个 crate”，合入时一并改）；verify 通过（3363 passed、0 failed、10 ignored）；以 `--no-ff` 合入 main，PR #240 与 #239 随之关闭
 - [ ] R29.52 R29.49 拆出（#237）：行尾带下划线的空格在屏幕上不画线：`MsWordCompTrailingBlanks` 下段末空格成为 `SwHolePortion`，`MsWordUlTrailSpace` 开时它应带下划线，实际 LOK 图块与 PNG 都无线（cover.docx 带 ulTrailSpace、cover.doc 带 0242 后皆然）；WPS 与 Word 画线
   - 依赖：R29.49。查：`SwHolePortion` 宽为 0，`AddExtraBlankWidth` 与 `Paint` 的条件；测试草稿是以图块核空格下方有墨（R29.49 时写，未入库）
+  - 根因：`MsWordUlTrailSpace` 下段末空格成为显示下划线的 `SwHolePortion`（宽 1800 缇、`show-underline` 为真，加打点核实），但 `SwTextPainter::DrawTextLine` 只为文字、域、制表位换字体；空格自成一段（表单的“专业：”后一段带下划线的空格）时，空洞沿用前面标签的字体，无下划线。上游的测试只覆盖与文字同一段的折行空格。另：PDF 导出（无标签时）根本不画空洞
+  - 修（第 1 版，补丁 0243，`itrpaint.cxx`、`portxt.cxx`）：显示下划线的空洞按自己的位置换字体；PDF 导出对它也照屏幕画
+  - 测试：`underlined_trailing_blanks_draw_their_line`（indent.rs）以图块量页面上最长的一道暗线：cover.doc、cover.docx 皆 150 像素（24 个空格 1800 缇），新样本 `cover-plain.docx`（无 ulTrailSpace）23 像素；make-cover-doc.py 另出 cover-plain.docx，cover.doc、cover.docx 重出后不变。报告者的 test.doc 转 PNG 四行下划线都画出
+  - 发布前置：三台机器的共享引擎同 0242 一起重建
+  - 第 1 轮 FAIL（`tasks/reviews/R29.52-r1.md`，2 条待修、1 条登记）：① 标签末尾多一个普通空格则整条线消失，12 个带线加 12 个不带线却画满，红双线与黑单线混成一种；② 字号不同时线穿过页边距（空格大）或画短（标签大）。真根因：`maybeAdjustPositionsForBlockAdjust` 的 `AdjustCutPos` 向后扫空格可越过本段属性，标签那段把后面各段空格全收进自己的空洞，按标签的字体量宽、截到行内、绘制；第 1 版只改了绘制
+  - 修（第 2 版，补丁改名 `0243-sw-underlined-trailing-blanks-keep-their-own-run.patch`，`guess.cxx`、`portxt.cxx`）：设了 `MsWordUlTrailSpace` 时，越过本段末尾的空格不收进本段的空洞，由各自那段在段末建空洞（量宽、截断、字体都是自己的）；撤回 `itrpaint.cxx` 的换字体；PDF 只画字体真有下划线、上划线或删除线的空洞（登记项：无线的尾空格不再进 PDF 文字）。审者五例转 PDF：90、90、45、红双 45 加黑单 45、大空格止于右边距 197.1 磅（边距 198）、大标签 67.4 磅在可用 70.9 磅内；PNG 同
+  - 测试：新样本 `cover-runs.docx`（make-cover-doc.py 出），`trailing_blanks_draw_in_their_own_run_s_font` 逐行量线长与线尾（150、75 像素，后两行不过右边距）；`underlined_trailing_blanks_draw_their_line` 照旧；报告者 test.doc 四行等长；内核重建 `engines/lo-build-0243c.log`
+  - 第 2 轮 FAIL（`tasks/reviews/R29.52-r2.md`，2 条待修、1 条登记）：左对齐的分段与字号已对；① 右对齐、居中时第 2 版把前一段的尾空格算进对齐宽度，标签移动（右对齐 170.7→121.9 磅），无下划线也然；② 右对齐、居中时带线空格画出正文右界乃至纸外（创建空洞时的截断未计对齐位移）；登记：第四段断言拦不住上轮的短线回退。第二次打回，问顾问
+  - 顾问（报告 p3u44a5966d5yrj76rmwopk9）：保留上游的截断位置（`guess.cxx` 撤回），带线空洞在排版时按属性与文字种类分段、各用本段字体量宽，绘制时换字体，对齐之后在 `Right()` 处截断，不在创建时截；Word 右对齐、居中时的表现未核实
+  - 修（第 3 版，补丁改名 `0243-sw-underlined-trailing-blanks-split-by-run-and-clip-at-margin.patch`，`itrform2.cxx`、`itrpaint.cxx`、`portxt.cxx`）：`BuildPortions` 在文字段之后把显示下划线的空洞逐段拆开（行首段被复制时跳过副本）；`DrawTextLine` 为它换字体，非 RTL、非竖排时只在横向截到右边距（大空格的线可垂到行下）；设了 `MsWordUlTrailSpace` 时创建空洞不再按可用宽截断；PDF 只画字体真有线的空洞。审者各例转 PDF 栅格：90、标签后普通空格 90、半带线 45、红双 45 加黑单 45、大空格 98.5 止于边距 198、大标签 71 止于 198、居中 49.5 止于 198，右对齐无线；标签位置不变（右对齐 170.7、居中 121.4 磅，同无下划线）
+  - 限度：右对齐时标签已到右边距，其后空格无线；大字号空格不增加行高；RTL 与竖排不用本补丁，照上游（R29.54）
+  - 测试：`cover-runs.docx` 增至六段（居中；右对齐、前 12 个红色空格，全段无线，只核标签不移），`trailing_blanks_draw_in_their_own_run_s_font` 量得 150、75、165、119、83 像素，后三条线尾在右边距（353.7 像素）的 2 像素内（图块的抗锯齿），右对齐段墨止于边距；报告者 test.doc 转 PDF 四行线等长 187.5 磅；内核重建 `engines/lo-build-0243e.log`
+  - 第 3 轮 FAIL（`tasks/reviews/R29.52-r3.md`，1 条待修、1 条登记）：上轮反例皆过；① 设了 `MsWordUlTrailSpace` 时创建空洞一律不截，但绘制时的截断排除 RTL 与竖排，RTL 表格右格 72 个带线空格的线画过左格与左页边距（0 到 318.5 磅）；登记：末段只有红色、无下划线，记录已改
+  - 修（第 3 轮后）：只在非 RTL、非竖排时撤掉创建空洞的截断，RTL 与竖排照上游以 `GetLimitedStringPart` 截到可用宽；新样本 `cover-rtl.docx`（两格固定宽，右格 bidi），`right_to_left_underlined_blanks_stay_in_their_cell` 核最长的线在右格内。三轮不过，余项皆待修，修后照常合并，复审为 R29.54
+  - 已合入 main（三轮不过，余项皆待修，照常合并，复审为 R29.54）；verify 通过（3371 passed、0 failed、10 ignored，内核 19f838f9，`engines/lo-build-0243h.log`）；导出复测：cover-rtl.pdf 三行线 290.5–318.5、242.5–275、203.5–231 磅，皆在分界 198 右侧，同旧快照；cover-runs.pdf 90、45、98.5、71、49 磅，后三条止于 198；#237 待 R29.54 通过后照 writer 的稿答复并关闭；发布前四台机器的共享引擎须重建 0242、0243
 - [x] R29.53 R29.49 第 3 轮一条修复的复审（三轮已满后合成的后续任务）：补丁 0242 的 `lcl_PapPair`（`ww8par6.cxx` 的 `Read_LR`：段落同时写了一侧的按字符与按缇两项时只由两项定）；`cover-styled-first.doc`、`cover-styled-last.doc` 与 `a_zero_in_characters_yields_to_twips_either_side` 的两份样式用例
   - 依赖：R29.49 合入
   - 第 1 轮 PASS（`tasks/reviews/R29.53-r1.md`，0 条待修，1 条登记：顺序无关限于非 RTL、同段成对且至少一项非 0，样式限度已在 decisions）
+- [ ] R29.54 R29.52 第 3 轮一条修复的复审（三轮已满后合成的后续任务）：补丁 0243 的 `portxt.cxx` 只在非 RTL、非竖排时撤掉尾空洞创建时的截断；`cover-rtl.docx` 与 `right_to_left_underlined_blanks_stay_in_their_cell`
+  - 依赖：R29.52 合入
+  - 第 1 轮 FAIL（`tasks/reviews/R29.54-r1.md`，1 条待修）：RTL 段显式居中、右对齐时线画进左格（居中 161.5–275 磅、右对齐 118–231.5 磅，分界 198）。根因另有一层：`BuildPortions` 的逐段拆分按各段全长重量宽，把创建时已截的宽度又放长（默认对齐也从旧快照的 27 磅长到 113.5 磅，只是恰在格内）
+  - 修（第 1 轮后）：逐段拆分也只在非 RTL、非竖排时做（RTL 与竖排一个空洞、创建时截到可用宽）；`cover-rtl.docx` 增至三行（默认、居中、右对齐），`right_to_left_underlined_blanks_stay_in_their_cell` 逐行核线在右格内且三行都有线；内核重建 `engines/lo-build-0243g.log`
+  - 第 2 轮 FAIL（`tasks/reviews/R29.54-r2.md`，1 条待修、1 条登记）：图块已对，导出仍串格（数值同第 1 轮）：PDF 与 PNG 导出走 `bPrintLine`，按空洞全长画真实空格，不看创建时截过的宽；换字体也仍作用于 RTL；登记：“完全照上游”与绘制路径不符
+  - 修（第 2 轮后）：`bPrintLine` 与 `DrawTextLine` 为空洞换字体也只在非 RTL、非竖排时做，补丁 0243 的四处改动（拆分、不截、换字体与截断、导出画线）都只作用于 LTR 横排，RTL 与竖排与上游相同；`right_to_left_underlined_blanks_stay_in_their_cell` 另把文档导出为 PNG，核每道长线都在两格分界右侧；内核重建 `engines/lo-build-0243h.log`
+  - 导出复测（第 2 轮后的修）：cover-rtl.pdf 三行线皆在分界右侧；`right_to_left_underlined_blanks_stay_in_their_cell` 含 PNG 导出，8 条定向测试与 verify 皆过；送第 3 轮
 - [ ] R29.55 新议题 #241（rsspdx，01:20Z，macOS，功能请求）：macOS 上 Ely 各应用不响应 Command-H 隐藏，应用菜单也没有“隐藏”
   - 依赖：无
-  - 推荐做法（扫描规定取推荐项，未问用户）：macOS 应用菜单加“隐藏 <应用名>”（⌘H）、“隐藏其他”（⌥⌘H）、“全部显示”，接 gpui 的 `hide`、`hide_other_apps`、`unhide_other_apps`，在 `crates/ely-ui/src/menu.rs` 一处给八个应用；Windows、Linux 不加；八种语言的菜单文案由 writer 写；修后 writer 撰答复并关闭 #241
+  - 推荐做法（扫描规定取推荐项，未问用户）：macOS 应用菜单加“隐藏 <应用名>”（⌘H）、“隐藏其他”（⌥⌘H）、“全部显示”，接 gpui 的 `hide`、`hide_other_apps`、`unhide_other_apps`，在 `crates/ely-ui/src/commands.rs` 的 `menus` 一处给八个应用；Windows、Linux 不加；八种语言的菜单文案由 writer 写；修后 writer 撰答复并关闭 #241
+  - 实现：`crates/ely-ui/src/commands.rs` 加 `Hide`、`HideOthers`、`ShowAll` 三个动作（`bind_quit` 里接 gpui 的 `hide`、`hide_other_apps`、`unhide_other_apps`）；macOS 的应用菜单在退出前加三项与分隔线，`cmd-h`、`alt-cmd-h` 只在 macOS 绑定（组件库文本框没有绑定这两组键，不冲突）；三键八种语言取 writer 的稿（`i18n.rs` 与六个 `i18n/<语言>/base.rs`）；`the_app_menu_hides_the_app_only_on_macos`（`commands/tests.rs`）核 macOS 上退出前三项、别处没有
+  - #241 答复（writer 撰）：Thanks for the report! On macOS, Command-H now hides the app, and the application menu includes Hide, Hide Others, and Show All. This ships in the next release.
+  - 第 1 轮 PASS（`tasks/reviews/R29.55-r1.md`，0 条待修，2 条登记：记录里的组件库替换键已改正；非 Mac 分支的测试加排除 Show All）；待编译、测试与 verify（用户占用本机，延后）
+  - 编译、测试过（`commands::` 4 条）；verify 通过（3371 passed、0 failed）
+  - 待办：留言 #241（上面 writer 的稿）、关闭 #241
 - [ ] R29.56 新议题 #242（determined-zhang，04:55Z，功能请求）：ElyPDF 加演示（全屏放映）：F5 从头、Shift+F5 从当前页，一屏一页居中；翻页、Home、End、数字加回车跳页、Esc 退出；B 或句号黑屏、L 激光笔（同 ElyShow）；双屏时另一屏为演讲者视图（当前页、下一页、计时、时钟、页码）；可选把 Beamer 右半的备注拆进演讲者视图
   - 依赖：无
   - 查：PRD 的 PDF-01 至 PDF-14 无放映；ElyShow 的放映在 `apps/ely-show/src/slideshow`（按键、黑屏、激光点、计时、选屏）
   - 推荐做法（扫描规定取推荐项，未问用户）：PRD 加 PDF-15“演示”；ElyShow 放映里与内核无关的部分（按键、黑屏、激光点、计时、选屏与演讲者视图的版式）提成共用，ElyPDF 经 `ely-pdf-worker` 按屏幕像素出整页图；首版做全屏、翻页、跳页、黑屏、激光笔与演讲者视图，Beamer 备注拆分作第二步，另立条；决定记 decisions；文案由 writer 写；首版合入后 writer 撰答复并关闭 #242
-- [ ] R29.57 Dependabot 警报 20、22（critical，2026-12-16T21:43Z）：`site/package.json` 与 `site/pnpm-lock.yaml` 的 vite 8.3.4 落在 >=8.3.0 <8.3.7（开发服务器对网络开放时可远程执行代码，GHSA-p4f5-76q4-ffq7），修于 8.3.7；19、23（medium）：`site/video/update-0.1.5/package-lock.json` 的 semver 落在 >=6.0.0 <6.3.2（范围解析的正则可被拖慢），修于 6.3.2。都只是官网与旧版视频工程的依赖，不进安装包
+- [ ] R29.57 Dependabot 警报 20、22（critical，2026-12-16T21:43Z）：`site/package.json` 与 `site/pnpm-lock.yaml` 的 vite 8.3.4 落在 >=8.3.0 <8.3.7（开发服务器对网络开放时可远程执行代码，GHSA-p4f5-76q4-ffq7），修于 8.3.7；19、23（medium）：`site/video/update-0.1.5/package-lock.json` 的 semver 落在 >=7.0.0 <7.8.6（19）与 >=6.0.0 <6.3.2（23）（范围解析的正则可被拖慢），修于 7.8.6、6.3.2。都只是官网与旧版视频工程的依赖，不进安装包
   - 依赖：无
-  - 做法：vite 钉 8.3.7、`pnpm install` 更新锁文件，官网单测与构建过；视频工程的锁文件把 semver 升到 6.3.2；四条警报关闭即完成
+  - 做法：vite 钉 8.3.7、`pnpm install` 更新锁文件，官网单测与构建过；视频工程的锁文件把两份 semver 升到 7.8.6、6.3.2；四条警报关闭即完成
+  - 改：`site/package.json` 的 vite 钉 8.3.7，`pnpm install` 后锁文件随带 rolldown 1.2.19、postcss 8.5.35；官网单测 25 过、构建过。视频工程：`package.json` 的 overrides 加 `semver@7.5.3` → 7.8.6（`@remotion/cli`、`studio`、`studio-server` 钉死 7.5.3），锁文件 semver 6.3.2（babel 两处）与 7.8.6；拷到 `.work` 以 `npm ci --ignore-scripts` 装过、`npm audit` 0 个漏洞、`npm ls semver` 只有 6.3.2 与 7.8.6，用完即删。警报待推送后由 GitHub 关
+  - 第 1 轮 PASS（`tasks/reviews/R29.57-r1.md`，0 条待修）；待 verify（用户占用本机，延后）
+  - verify 通过；待办：推送后核警报 19、20、22、23 已关
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

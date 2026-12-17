@@ -518,3 +518,195 @@ fn a_zero_in_characters_yields_to_twips_either_side() {
         );
     }
 }
+
+/// Pixels across the top of page one.
+const ACROSS: usize = 1020;
+
+/// The longest dark horizontal run on the cover's page.
+fn longest_rule(worker: &mut Worker, doc: &Doc) -> usize {
+    let tile = doc
+        .paint_tile(worker, (0, 0, 12240, 4800), (ACROSS as u32, 400))
+        .expect("the tile paints");
+    let dark = |px: &[u8; 4]| px[..3].iter().map(|c| u32::from(*c)).sum::<u32>() < 300;
+    tile.pixels
+        .as_chunks::<4>()
+        .0
+        .chunks(ACROSS)
+        // Rows and columns past the border round the page.
+        .skip(60)
+        .map(|row| {
+            row[60..]
+                .chunk_by(|a, b| dark(a) == dark(b))
+                .filter(|run| dark(&run[0]))
+                .map(<[_]>::len)
+                .max()
+                .unwrap_or(0)
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+#[test]
+fn underlined_trailing_blanks_draw_their_line() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let mut rule = |name: &str| {
+        let doc = worker.load(&crate::file_url(&office(name))).expect("loads");
+        longest_rule(&mut worker, &doc)
+    };
+    // 24 blanks are 1800 twips, 150 pixels (#237).
+    for name in ["cover.doc", "cover.docx"] {
+        let px = rule(name);
+        assert!(px > 120, "{name}: the longest rule is {px} pixels");
+    }
+    // Without ulTrailSpace, only the labels' strokes.
+    let px = rule("cover-plain.docx");
+    assert!(px < 60, "cover-plain.docx: a {px} pixel rule");
+}
+
+/// Per ink band: rightmost ink, longest rule's end and length.
+fn rules(worker: &mut Worker, doc: &Doc) -> Vec<(usize, usize, usize)> {
+    const SIDE: usize = 500;
+    let tile = doc
+        .paint_tile(worker, (0, 0, 6000, 6000), (SIDE as u32, SIDE as u32))
+        .expect("the tile paints");
+    let dark = |px: &[u8; 4]| px[..3].iter().map(|c| u32::from(*c)).sum::<u32>() < 300;
+    let mut bands: Vec<(usize, usize, usize)> = Vec::new();
+    let mut inside = false;
+    // Only the page: its border is dark.
+    for row in tile.pixels.as_chunks::<4>().0.chunks(SIDE).skip(30) {
+        let row = &row[30..460];
+        let Some(right) = row.iter().rposition(dark) else {
+            inside = false;
+            continue;
+        };
+        let mut at = 0;
+        let mut best = (0, 0);
+        for run in row.chunk_by(|a, b| dark(a) == dark(b)) {
+            at += run.len();
+            if dark(&run[0]) && run.len() > best.1 {
+                best = (at + 30, run.len());
+            }
+        }
+        let seen = (right + 31, best.0, best.1);
+        match bands.last_mut() {
+            Some(last) if inside => {
+                last.0 = last.0.max(seen.0);
+                if seen.2 > last.2 {
+                    (last.1, last.2) = (seen.1, seen.2);
+                }
+            }
+            _ => bands.push(seen),
+        }
+        inside = true;
+    }
+    bands
+}
+
+#[test]
+fn trailing_blanks_draw_in_their_own_run_s_font() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker
+        .load(&crate::file_url(&office("cover-runs.docx")))
+        .expect("loads");
+    let bands = rules(&mut worker, &doc);
+    let found: Vec<(usize, usize)> = bands
+        .iter()
+        .filter(|band| band.2 > 40)
+        .map(|band| (band.1, band.2))
+        .collect();
+    assert_eq!(found.len(), 5, "five rules: {bands:?}");
+    // The right margin: 284 border plus 3960 twips, 353.7 pixels.
+    let margin = 4244 / 12;
+    let near = |px: usize, want: usize| px.abs_diff(want) <= 4;
+    // A plain blank before leaves the run 1800 twips (#237).
+    assert!(near(found[0].1, 150), "after a plain blank: {bands:?}");
+    // Only the underlined half of 24 blanks.
+    assert!(near(found[1].1, 75), "half underlined: {bands:?}");
+    // Big blanks, big label, centred: each stops at the margin.
+    for (at, want) in [(2, 164), (3, 118), (4, 82)] {
+        assert!(
+            found[at].0 <= margin + 2 && near(found[at].1, want),
+            "rule {at} of {bands:?}"
+        );
+    }
+    // Right aligned, the blanks leave the label at the margin.
+    let last = bands.last().expect("the right aligned label");
+    assert!(
+        last.0 + 6 >= margin,
+        "the label ends at {}: {bands:?}",
+        last.0
+    );
+}
+
+#[test]
+fn right_to_left_underlined_blanks_stay_in_their_cell() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let doc = worker
+        .load(&crate::file_url(&office("cover-rtl.docx")))
+        .expect("loads");
+    const ACROSS_RTL: usize = 700;
+    let tile = doc
+        .paint_tile(&mut worker, (0, 0, 8400, 4200), (ACROSS_RTL as u32, 350))
+        .expect("the tile paints");
+    let dark = |px: &[u8; 4]| px[..3].iter().map(|c| u32::from(*c)).sum::<u32>() < 300;
+    // Each row's longest dark run inside the border: start, end.
+    let mut bands: Vec<(usize, usize)> = Vec::new();
+    let mut inside = false;
+    for row in tile.pixels.as_chunks::<4>().0.chunks(ACROSS_RTL).skip(30) {
+        let mut at = 30;
+        let mut best = (0, 0);
+        for run in row[30..].chunk_by(|a, b| dark(a) == dark(b)) {
+            if dark(&run[0]) && run.len() > best.1 - best.0 {
+                best = (at, at + run.len());
+            }
+            at += run.len();
+        }
+        if best.1 - best.0 <= 30 {
+            inside = false;
+            continue;
+        }
+        // The right cell spans pixels 353.7 to 563.7.
+        assert!(
+            best.0 >= 353 && best.1 <= 565,
+            "a rule spans {} to {} pixels",
+            best.0,
+            best.1
+        );
+        if !inside {
+            bands.push(best);
+        }
+        inside = true;
+    }
+    // Start, centred and right aligned rows (#237).
+    assert_eq!(bands.len(), 3, "{bands:?}");
+    // An export takes another path; its rules stay right too.
+    let png = dir.path().join("cover-rtl.png");
+    doc.save_as(&mut worker, &crate::file_url(&png), "png")
+        .expect("exports a PNG");
+    let page = image::open(&png).expect("reads the PNG").to_rgba8();
+    let width = page.width() as usize;
+    // The cell border: 3960 of 7920 twips, less a pixel.
+    let border = width / 2 - 1;
+    for (y, row) in page.as_raw().as_chunks::<4>().0.chunks(width).enumerate() {
+        let mut at = 0;
+        for run in row.chunk_by(|a, b| dark(a) == dark(b)) {
+            assert!(
+                !dark(&run[0]) || run.len() <= 30 || at >= border,
+                "row {y}: a rule from {at} of {width} pixels"
+            );
+            at += run.len();
+        }
+    }
+}

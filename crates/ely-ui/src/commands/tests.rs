@@ -149,3 +149,38 @@ fn a_theme_group_the_env_fixes_has_no_action(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.update(|cx| assert_eq!(crate::settings::current(cx).theme, ThemePreset::Default));
 }
+
+#[gpui::test]
+fn the_app_menu_hides_the_app_only_on_macos(cx: &mut TestAppContext) {
+    let _root = ely_platform::test_root();
+    let _turn = crate::settings::SHARED_FILE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        crate::settings::install_defaults(cx);
+        crate::theme::install(cx);
+        crate::i18n::install_as("en-US", cx);
+        cx.set_menus(menus(AppId::Doc, &FILE, true, Vec::new(), cx));
+        let menus = cx.get_menus().expect("menus are set");
+        let names: Vec<String> = menus[0]
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                OwnedMenuItem::Action { name, .. } => Some(name.to_string()),
+                _ => None,
+            })
+            .collect();
+        let tail = &names[names.len().saturating_sub(4)..];
+        // Hide, Hide Others, Show All, then Quit (#241).
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                tail,
+                ["Hide ElyDoc", "Hide Others", "Show All", "Quit ElyDoc"]
+            );
+        } else {
+            let mac_only = |name: &String| name.starts_with("Hide") || name == "Show All";
+            assert!(!names.iter().any(mac_only), "{names:?}");
+        }
+    });
+}

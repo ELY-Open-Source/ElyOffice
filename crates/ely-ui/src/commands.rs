@@ -29,7 +29,10 @@ actions!(
         CheckForUpdates,
         ToggleLeftPanel,
         ToggleRightPanel,
-        Quit
+        Quit,
+        Hide,
+        HideOthers,
+        ShowAll
     ]
 );
 
@@ -75,6 +78,10 @@ pub fn route_quit(cx: &mut App, quit: impl Fn(&mut App) + 'static) {
 /// Quit, from any window, goes through `quit`.
 pub fn bind_quit(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| quit(cx));
+    // macOS hides apps; elsewhere these items are absent (#241).
+    cx.on_action(|_: &Hide, cx| cx.hide());
+    cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+    cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
 }
 
 /// Quits through the main window's route, if one is set.
@@ -234,6 +241,17 @@ pub fn menus(
         ));
     }
     first.push(MenuItem::separator());
+    if cfg!(target_os = "macos") {
+        first.extend([
+            MenuItem::action(
+                i18n::text(cx, "menu.app.hide", &[("app", app.name())]),
+                Hide,
+            ),
+            MenuItem::action(i18n::text(cx, "menu.app.hide_others", &[]), HideOthers),
+            MenuItem::action(i18n::text(cx, "menu.app.show_all", &[]), ShowAll),
+            MenuItem::separator(),
+        ]);
+    }
     first.push(MenuItem::action(
         i18n::text(cx, "menu.app.quit", &[("app", app.name())]),
         Quit,
@@ -262,6 +280,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("alt-s"), ToggleLeftPanel, Some(CONTEXT)),
         KeyBinding::new(secondary!("alt-b"), ToggleRightPanel, Some(CONTEXT)),
         KeyBinding::new(secondary!("q"), Quit, None),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-h", Hide, None),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("alt-cmd-h", HideOthers, None),
         KeyBinding::new(secondary!(","), OpenSettings, None),
     ]);
 }

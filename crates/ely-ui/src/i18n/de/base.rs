@@ -2,6 +2,9 @@
 
 pub(super) const DE: &[(&str, &str)] = &[
     ("menu.app.quit", "{app} beenden"),
+    ("menu.app.hide", "{app} ausblenden"),
+    ("menu.app.hide_others", "Andere ausblenden"),
+    ("menu.app.show_all", "Alle einblenden"),
     ("tray.open", "{app} öffnen"),
     (
         "updates.failed",

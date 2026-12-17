@@ -62,6 +62,9 @@ use gpui::{App, SharedString};
 
 const EN: &[(&str, &str)] = &[
     ("menu.app.quit", "Quit {app}"),
+    ("menu.app.hide", "Hide {app}"),
+    ("menu.app.hide_others", "Hide Others"),
+    ("menu.app.show_all", "Show All"),
     ("tray.open", "Open {app}"),
     ("updates.failed", "The update did not finish: {error}"),
     ("updates.latest", "{app} {version} is the latest version."),
@@ -147,6 +150,9 @@ const EN: &[(&str, &str)] = &[
 
 const ZH_CN: &[(&str, &str)] = &[
     ("menu.app.quit", "退出 {app}"),
+    ("menu.app.hide", "隐藏 {app}"),
+    ("menu.app.hide_others", "隐藏其他"),
+    ("menu.app.show_all", "全部显示"),
     ("tray.open", "打开 {app}"),
     ("updates.failed", "更新没有完成：{error}"),
     ("updates.latest", "{app} {version} 已是最新版本。"),
