@@ -460,6 +460,8 @@ impl Book {
             row,
             entries,
             picked,
+            search,
+            show,
             ..
         }) = self.dialog.take()
         else {
@@ -476,7 +478,15 @@ impl Book {
                     }],
                 ),
             ),
-            None => ("data.filter", vec![column_query(column, &entries, &picked)]),
+            None => {
+                let empty = Self::text(cx, "table.filter.empty", &[]);
+                let kept =
+                    dialogs::applied(&entries, &picked, search.read(cx).text(), show, &empty);
+                if kept.is_empty() {
+                    return;
+                }
+                ("data.filter", vec![column_query(column, &entries, &kept)])
+            }
         };
         // The kernel filters the cursor's range: go to the button.
         self.run_read(

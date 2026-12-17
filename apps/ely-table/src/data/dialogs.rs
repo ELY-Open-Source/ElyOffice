@@ -290,6 +290,21 @@ fn merged(
         .collect()
 }
 
+/// The entries kept when Filter is pressed: shown and ticked.
+pub(crate) fn applied(
+    entries: &[Entry],
+    picked: &[SharedString],
+    search: &str,
+    show: &str,
+    empty: &str,
+) -> Vec<SharedString> {
+    listed(shown(entries, search, empty), show, "value")
+        .into_iter()
+        .map(|entry| SharedString::from(entry.text.clone()))
+        .filter(|text| picked.contains(text))
+        .collect()
+}
+
 pub fn column_dialog(
     this: Entity<Book>,
     (column, entries, picked, search): (u32, &[Entry], &[SharedString], &Entity<TextInput>),
@@ -406,7 +421,12 @@ pub fn column_dialog(
         &[("column", &sheet::column_name(column))],
     );
     let label = Book::text(cx, "table.filter.go", &[]);
-    let (applying, none) = (this.clone(), picked.is_empty());
+    let (applying, none) = (
+        this.clone(),
+        !seen
+            .iter()
+            .any(|entry| picked.iter().any(|p| *p == entry.text)),
+    );
     Card::new("table-column", title, dismiss)
         .child(
             div()
@@ -438,12 +458,14 @@ pub fn column_dialog(
         )
         .action(ely_office::cancel(cx))
         .action(move |_| {
-            Button::new("table-column-go", label)
-                .variant(ButtonVariant::Primary)
-                .disabled(none)
-                .on_click(move |_, _, cx| {
-                    applying.update(cx, |book, cx| book.column_asked(None, cx))
-                })
+            div().debug_selector(|| "table-column-go".into()).child(
+                Button::new("table-column-go", label)
+                    .variant(ButtonVariant::Primary)
+                    .disabled(none)
+                    .on_click(move |_, _, cx| {
+                        applying.update(cx, |book, cx| book.column_asked(None, cx))
+                    }),
+            )
         })
 }
 
@@ -558,6 +580,33 @@ mod tests {
         assert_eq!(
             merged(&all, &strings(&["a"]), &picked, &[]),
             strings(&["c"])
+        );
+    }
+
+    #[test]
+    fn applied_keeps_only_shown_and_ticked_entries() {
+        let list = entries(&["990697", "992647", "992709"]);
+        let all = strings(&["990697", "992647", "992709"]);
+        assert_eq!(
+            applied(&list, &all, "992647", "all", "(Empty)"),
+            strings(&["992647"]),
+            "searching narrows what Filter applies"
+        );
+        assert!(
+            applied(
+                &list,
+                &strings(&["990697", "992709"]),
+                "992647",
+                "all",
+                "(Empty)"
+            )
+            .is_empty(),
+            "unticking the only shown match leaves nothing to apply"
+        );
+        assert_eq!(
+            applied(&list, &strings(&["990697", "992709"]), "", "all", "(Empty)"),
+            strings(&["990697", "992709"]),
+            "clearing search applies all ticked entries"
         );
     }
 }

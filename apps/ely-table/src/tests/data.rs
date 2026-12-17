@@ -528,10 +528,77 @@ fn the_column_search_narrows_the_list_and_keeps_hidden_ticks() {
     );
     type_in(shown, "c");
     press(shown, "check c");
-    update(&mut cx, &book, |book, cx| book.column_asked(None, cx));
+    // Only hidden ticks: Filter is off, the dialog stays.
+    press(shown, "table-column-go");
+    assert_eq!(
+        column_state(shown, &book).0,
+        ["a", "b"],
+        "a dimmed Filter keeps the dialog"
+    );
+    press(shown, "check c");
+    press(shown, "table-column-go");
     assert_eq!(
         dropped(&mut cx, &book, 0),
-        ["c"],
-        "the engine drops c alone"
+        ["a", "b"],
+        "filtering while searched keeps only the shown ticked values"
     );
+}
+
+/// Opens column A's filter in a separate window.
+fn column_dialog<'a>(
+    cx: &'a mut TestAppContext,
+    book: &Entity<Book>,
+) -> &'a mut gpui::VisualTestContext {
+    let id = cx.update(|app| book.read(app).core.active().expect("a tab"));
+    update(cx, book, |book, cx| {
+        book.ask_column(
+            id,
+            &Request::Filter {
+                column: 0,
+                row: 0,
+                tab: 0,
+            },
+            cx,
+        )
+    });
+    asked(cx, book, |dialog| matches!(dialog, Dialog::Column { .. }));
+    let watched = book.clone();
+    let window = cx.add_window(move |_, cx| {
+        cx.observe(&watched, |_, _, cx| cx.notify()).detach();
+        Shown(watched.clone())
+    });
+    let shown = gpui::VisualTestContext::from_window(window.into(), cx).into_mut();
+    shown.run_until_parked();
+    shown
+}
+
+#[test]
+fn repeated_and_unique_filter_what_they_show() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    open(&mut cx, &book);
+    run(&mut cx, &book, "cell.goto", &["A1"]);
+    run(&mut cx, &book, "data.autofilter", &[]);
+    let click = |shown: &mut gpui::VisualTestContext, selector: &'static str| {
+        let at = (shown.debug_bounds(selector)).unwrap_or_else(|| panic!("{selector} draws"));
+        shown.simulate_click(at.center(), gpui::Modifiers::none());
+        shown.run_until_parked();
+    };
+    // a twice, b and c once; every value ticked.
+    let shown = column_dialog(&mut cx, &book);
+    assert_eq!(column_state(shown, &book).0, ["a", "b", "c"]);
+    click(shown, "segment unique");
+    click(shown, "table-column-go");
+    assert_eq!(dropped(&mut cx, &book, 0), ["a"], "Unique keeps b and c");
+    let shown = column_dialog(&mut cx, &book);
+    click(shown, "table-column-all");
+    assert_eq!(column_state(shown, &book).0, ["a", "b", "c"]);
+    click(shown, "segment repeated");
+    click(shown, "table-column-go");
+    assert_eq!(dropped(&mut cx, &book, 0), ["b", "c"], "Repeated keeps a");
 }
