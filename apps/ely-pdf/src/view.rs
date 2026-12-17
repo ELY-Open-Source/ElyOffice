@@ -88,6 +88,8 @@ pub struct PdfView {
     pub whole: HashMap<usize, Vec<crate::backdrop::Drawn>>,
     /// The view's size and place, as last painted.
     pub room: gpui::Bounds<gpui::Pixels>,
+    /// A page lies under the bottom bar, the right one.
+    pub paged: (bool, bool),
     /// Trackpad pixels toward the next zoom step.
     pub wheel: f32,
     /// Pinch magnification toward the next zoom step.
@@ -239,6 +241,7 @@ impl PdfView {
             filling: None,
             whole: HashMap::new(),
             room: gpui::Bounds::default(),
+            paged: (false, false),
             wheel: 0.0,
             pinch: 0.0,
             flip: Default::default(),

@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use ely_gpui_component::theme::ActiveTheme as _;
 use gpui::{
-    AnyElement, Context, DispatchPhase, HitboxBehavior, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, PinchEvent, Pixels, Point, RenderImage,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px,
+    AnyElement, Axis, Bounds, Context, DispatchPhase, HitboxBehavior, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, PinchEvent, Pixels, Point, RenderImage,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px, size,
 };
 use image::{Frame, ImageBuffer, Rgba};
 
@@ -460,7 +460,25 @@ impl PdfView {
         let zoom = ely_ui::wheel::zoom_layer(move |event, _, cx| {
             wheeled.update(cx, |view, cx| view.wheel_zoom(event, cx))
         });
-        let bars = crate::bars::bars(&cx.entity());
+        let rem = window.rem_size();
+        let bar = (
+            cx.theme().scrollbar_track().to_pixels(rem),
+            cx.theme().scrollbar_thickness().to_pixels(rem),
+            cx.theme().scrollbar_min_thumb().to_pixels(rem),
+        );
+        let shown = Bounds::new(point(px(left), px(top)), size(px(room.0), px(room.1)));
+        let frames: Vec<Bounds<Pixels>> = (showing.iter())
+            .map(|s| {
+                Bounds::new(
+                    point(px(s.place.x), px(s.place.y)),
+                    size(px(s.place.w), px(s.place.h)),
+                )
+            })
+            .collect();
+        let places =
+            [Axis::Horizontal, Axis::Vertical].map(|axis| crate::bars::place(&self.scroll, axis));
+        self.paged = crate::bars::paged(&frames, shown, bar, places);
+        let bars = crate::bars::bars(&cx.entity(), paper, self.paged);
         let pinched = cx.entity();
         // Each pinch phase arrives, over the pages or not.
         let pinch = canvas(

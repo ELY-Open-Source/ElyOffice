@@ -40,3 +40,5 @@ pub use shell::{Root, Shell, blank, document_root, root, set_document_menus, too
 pub use tasks::{LongTask, TaskState};
 #[cfg(any(test, feature = "test-support"))]
 pub use theme::install as install_theme;
+#[cfg(any(test, feature = "test-support"))]
+pub use theme::presets::palette as preset_palette;

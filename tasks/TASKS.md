@@ -3621,6 +3621,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R29.50 新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：滚动条滑块不顾其下的底色，深色主题叠在白色页面（ElyDoc、ElyTable、ElyShow 的 `LokView`，ElyPDF 页面）上约 1.04:1 几乎不见，六套浅色主题常态 1.56–1.61:1、悬停至多 2.71:1，皆不到 WCAG 非文字的 3:1
   - 依赖：组件库 #56（`layout::Scrollbar` 按其下底色取滑块色、常态至少 3:1，可指明底色如 `over(..)`，带测试），且组件库 main 的 CI 绿（同 R29.39）；由组件库维护者做
   - 做法（#56 入组件库 main 后）：随 R29.39 改 pin；`LokView` 的两条滚动条与 ElyPDF 页面栈的滚动条指明页面底色；以六套主题深浅两式核对比度的测试；修后 writer 撰答复并关闭 #238
+  - 实现（随 R29.58）：组件库 2f98a008 起滑块按底色解出不透明度，未指明时兼顾主题的 ground、surface、sunken、overlay（组件库的测试只覆盖内置明暗、高对比度与深色下的白纸）；本项目在页面上指明页面色。`LokView::bars` 与 ElyPDF 的 `bars` 加 `paper` 与 `paged`：页面盖住某条滑块一半以上时该条 `over(paper)`（ElyDoc 阅读底色即其色），否则用主题默认（画布为 `sunken`）；判定为 `paged(pages, room, (track, thickness, least), places)`，按滑块实际所在的区间（长度与起点同组件库的算法）量页面在滑块中线（轨道内缘加半个粗细）上盖住多少（LokView 在 `scroll.rs`，页框 `page_frames` 与 `prepare` 共用，位置 `bar_place` 与滚动模型共用；ElyPDF 在 `bars.rs`，`place` 与模型共用，以内容坐标在 `page_view` 里算，存于 `PdfView::paged`）
+  - 测试：`view::tests::bars` 两条（几何八例，含滑块在首页上方、只露一线页面、页边恰在滑块中线两侧；文字文档放大 4 倍滚到中间右条在页上、适合的幻灯片两条都不在）；ElyPDF `a_bar_stands_on_white_only_where_a_page_lies_under_it` 按六套主题深浅两式（`ely_ui::preset_palette`，测试用）按轨道内缘与粗细在 `painted_quads` 里分别找底条与右条，读实际绘出的色：适合整页时右条在画布上对 `sunken` 至少 3:1，放大 6 倍两条都在页上、对白至少 3:1；去掉 `over(paper)` 即败（Default Dark 1.05:1）
+  - 第 1 轮 FAIL（`tasks/reviews/R29.58-r1.md`，4 条待修：锁文件降了 windows-sys；只看轨道不看滑块；六套主题测试不实；测试注释超字数），皆已改
+  - 第 2 轮：R29.58 PASS，R29.50 FAIL（`tasks/reviews/R29.58-r2.md`，3 条待修）：中线取轨道中心，而滑块绝对定位在轨道内缘（不受 padding 推移），改为 `right - track + thickness / 2`（`paged` 多收 `thickness`，几何测试加 794/790 两例）；ElyPDF 测试的两条滑块同名，`debug_bounds` 只留一条，改为按轨道内缘与粗细在 `painted_quads` 里分别找底条与右条；12 像素一例原本重叠为 0，改 passed 为 1。登记：答复限定对比度适用的底色（交 writer 改）
+  - 第 3 轮 PASS（`tasks/reviews/R29.58-r3.md`，0 条待修；登记两条：几何测试的 794 换 793 以拦旧公式，已改；本条摘要同步为三元组与八例，已改）
+  - verify 通过（3374 passed、0 failed、10 ignored）
+  - 待办：留言 #238（上面的答复，带 `ely:R29.50:done`）并关闭 #238
+  - #238 答复（writer 撰，第 2 轮登记后改）：Thanks for the report! This is fixed for the next release, 0.1.22. Scrollbar thumbs now maintain at least 3:1 contrast (4.5:1 while hovered or dragged) on the app's own backgrounds in each theme and over document pages—including white pages in ElyDoc, ElyTable, ElyShow, and ElyPDF or ElyDoc's reading tint.
 - [x] R29.51 PR #240（维护者，#239）：gpui 由 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0（五个补丁 crate 改名，ely-gpui-pre `gpui-0.3.0` 分支的 c8ea0b55），组件库 pin 到 bf1d9a19；合入时 lead 另把组件库 pin 跟到其 main 22e9664f（其间只有任务文件与 api 快照，即 R29.39）
   - 依赖：无。做法：reviewer 审 PR 与 pin 提交；verify 通过后合入（`--no-ff`，保留 PR 的签名提交），`docs/decisions.md` 记这次换版
   - 第 1 轮 PASS（`tasks/reviews/R29.51-r1.md`，三条登记：Cargo.toml 末尾空行、UPSTREAM.md 多一个逗号、tests/scripts/README.md 的“四个 crate”，合入时一并改）；verify 通过（3363 passed、0 failed、10 ignored）；以 `--no-ff` 合入 main，PR #240 与 #239 随之关闭
@@ -3671,8 +3679,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：`site/package.json` 的 vite 钉 8.3.7，`pnpm install` 后锁文件随带 rolldown 1.2.19、postcss 8.5.35；官网单测 25 过、构建过。视频工程：`package.json` 的 overrides 加 `semver@7.5.3` → 7.8.6（`@remotion/cli`、`studio`、`studio-server` 钉死 7.5.3），锁文件 semver 6.3.2（babel 两处）与 7.8.6；拷到 `.work` 以 `npm ci --ignore-scripts` 装过、`npm audit` 0 个漏洞、`npm ls semver` 只有 6.3.2 与 7.8.6，用完即删。警报待推送后由 GitHub 关
   - 第 1 轮 PASS（`tasks/reviews/R29.57-r1.md`，0 条待修）；待 verify（用户占用本机，延后）
   - verify 通过；已办：5b4088e3 推送后警报 19、20、22、23 皆为 fixed
-- [ ] R29.58 组件库 pin 跟上 main：22e9664f → 11be6d25（2f98a008 修 #56：`layout::Scrollbar` 滑块按其下底色取色，常态至少 3:1、悬停与拖动 4.5:1；11be6d25 只改任务文件；扫描 2026-12-17T09:17Z 发现）
+- [x] R29.58 组件库 pin 跟上 main：22e9664f → 11be6d25（2f98a008 修 #56：`layout::Scrollbar` 滑块按其下底色取色，常态至少 3:1、悬停与拖动 4.5:1；11be6d25 只改任务文件；扫描 2026-12-17T09:17Z 发现）
   - 依赖：无。做法：改 pin 与锁文件，随 R29.50 一并做（页面上的滚动条指明页面底色）；reviewer 审，verify 通过即完成
+  - 改：`Cargo.toml` 的 rev 与 `Cargo.lock`（只换 31 条源行，第 1 轮时 `cargo update` 顺带降了 windows-sys，已复原）、AGENTS.md 的 pin；与 R29.50 合审
+  - 第 2 轮 PASS（与 R29.50 合审，`tasks/reviews/R29.58-r2.md`）；verify 通过（3374 passed）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

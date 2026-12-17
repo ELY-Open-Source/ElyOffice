@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use ely_gpui_component::layout::{ScrollModel, ScrollPlace, ScrollSource, Scrollbar};
 use gpui::{
-    App, Axis, Bounds, Context, Entity, Pixels, Point, ScrollDelta, ScrollEvent, Window, point, px,
+    App, Axis, Bounds, Context, Entity, Hsla, Pixels, Point, ScrollDelta, ScrollEvent, Window,
+    point, px,
 };
 
 use super::{Geom, LokView, input::Input, panes::Split, reveal::Seen};
@@ -463,16 +464,7 @@ struct Kept(Entity<LokView>);
 
 impl ScrollModel for Kept {
     fn place(&self, axis: Axis, cx: &App) -> Option<ScrollPlace> {
-        let view = self.0.read(cx);
-        let (span, full, at) = view.along(axis);
-        let shown = view.geom.twips_of(span);
-        // Content, or as far as the view went.
-        let full = full.max(at + shown);
-        (span > 0.0 && full > shown).then(|| ScrollPlace {
-            span: px(span),
-            shown: shown as f32 / full as f32,
-            passed: at as f32 / (full - shown) as f32,
-        })
+        self.0.read(cx).bar_place(axis)
     }
 
     fn set(&self, axis: Axis, ratio: f32, cx: &mut App) {
@@ -505,19 +497,88 @@ impl LokView {
         }
     }
 
-    /// A bar each way; none where everything shows.
-    pub(super) fn bars(this: &Entity<Self>) -> [Scrollbar; 2] {
+    /// Where a bar along `axis` stands.
+    pub(super) fn bar_place(&self, axis: Axis) -> Option<ScrollPlace> {
+        let (span, full, at) = self.along(axis);
+        let shown = self.geom.twips_of(span);
+        // Content, or as far as the view went.
+        let full = full.max(at + shown);
+        (span > 0.0 && full > shown).then(|| ScrollPlace {
+            span: px(span),
+            shown: shown as f32 / full as f32,
+            passed: at as f32 / (full - shown) as f32,
+        })
+    }
+
+    /// Both bars; over a page, each stands out on `paper`.
+    pub(super) fn bars(this: &Entity<Self>, paper: Hsla, paged: (bool, bool)) -> [Scrollbar; 2] {
         let kept = Rc::new(Kept(this.clone()));
         let id = this.entity_id().as_u64();
+        let on = |bar: Scrollbar, paged: bool| if paged { bar.over(paper) } else { bar };
         [
-            Scrollbar::new(
-                ("lok-bar-x", id),
-                ScrollSource::Model(kept.clone()),
-                Axis::Horizontal,
+            on(
+                Scrollbar::new(
+                    ("lok-bar-x", id),
+                    ScrollSource::Model(kept.clone()),
+                    Axis::Horizontal,
+                ),
+                paged.0,
             ),
-            Scrollbar::new(("lok-bar-y", id), ScrollSource::Model(kept), Axis::Vertical),
+            on(
+                Scrollbar::new(("lok-bar-y", id), ScrollSource::Model(kept), Axis::Vertical),
+                paged.1,
+            ),
         ]
     }
+
+    /// Page frames in window pixels; a sheet is one frame.
+    pub(super) fn page_frames(&self) -> Vec<Bounds<Pixels>> {
+        if self.pages.is_empty() {
+            let extent = self.extent();
+            return vec![self.tile_area_rect(self.seen(), (0, 0, extent.0, extent.1))];
+        }
+        self.pages
+            .iter()
+            .map(|&page| self.screen_rect(page))
+            .collect()
+    }
+}
+
+/// Whether pages lie under most of each thumb: bottom, right.
+pub(super) fn paged(
+    pages: &[Bounds<Pixels>],
+    room: Bounds<Pixels>,
+    (track, thickness, least): (Pixels, Pixels, Pixels),
+    places: [Option<ScrollPlace>; 2],
+) -> (bool, bool) {
+    let on = |place: &Option<ScrollPlace>, axis: Axis| {
+        let Some(place) = place else {
+            return false;
+        };
+        // Where the bar lays the thumb.
+        let length = (place.span * place.shown).max(least).min(place.span);
+        let start = (place.span - length) * place.passed;
+        let (line, from) = match axis {
+            Axis::Horizontal => (room.bottom() - track + thickness / 2.0, room.left()),
+            Axis::Vertical => (room.right() - track + thickness / 2.0, room.top()),
+        };
+        let (a, b) = (from + start, from + start + length);
+        let covered = pages.iter().fold(Pixels::ZERO, |sum, p| {
+            let ((low, high), (lo, hi)) = match axis {
+                Axis::Horizontal => ((p.top(), p.bottom()), (p.left(), p.right())),
+                Axis::Vertical => ((p.left(), p.right()), (p.top(), p.bottom())),
+            };
+            match low <= line && line <= high {
+                true => sum + (hi.min(b) - lo.max(a)).max(Pixels::ZERO),
+                false => sum,
+            }
+        });
+        covered * 2.0 >= length
+    };
+    (
+        on(&places[0], Axis::Horizontal),
+        on(&places[1], Axis::Vertical),
+    )
 }
 
 /// Keeps a span in the middle three fifths, else centres.

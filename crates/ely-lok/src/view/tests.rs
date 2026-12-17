@@ -1,5 +1,6 @@
 use super::*;
 
+mod bars;
 mod borders;
 mod busy;
 mod clip;
@@ -21,7 +22,7 @@ mod text;
 mod theme;
 mod timing;
 mod zoom;
-use gpui::{App, Bounds, Entity, point, size};
+use gpui::{App, Axis, Bounds, Entity, Pixels, point, size};
 
 pub(super) fn live_view(
     app: &mut App,

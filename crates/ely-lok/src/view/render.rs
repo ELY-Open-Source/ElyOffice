@@ -2,7 +2,7 @@
 
 use ely_gpui_component::theme::ActiveTheme;
 use gpui::{
-    BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, DispatchPhase, Edges,
+    Axis, BorderStyle, Bounds, ContentMask, Context, Corners, CursorStyle, DispatchPhase, Edges,
     ElementInputHandler, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
     ParentElement, Render, Role, StatefulInteractiveElement, Styled, Window, canvas, div, fill,
     outline, px, quad, size, transparent_black,
@@ -77,10 +77,19 @@ impl Render for LokView {
         self.paint_light();
         self.hear(window, cx);
         let this = cx.entity().clone();
-        let bars = Self::bars(&this);
+        let paper = self.page_color();
+        let room = Bounds::new(self.origin, size(px(self.viewport.0), px(self.viewport.1)));
+        let rem = window.rem_size();
+        let bar = (
+            cx.theme().scrollbar_track().to_pixels(rem),
+            cx.theme().scrollbar_thickness().to_pixels(rem),
+            cx.theme().scrollbar_min_thumb().to_pixels(rem),
+        );
+        let places = [Axis::Horizontal, Axis::Vertical].map(|axis| self.bar_place(axis));
+        let paged = super::scroll::paged(&self.page_frames(), room, bar, places);
+        let bars = Self::bars(&this, paper, paged);
         let focus = self.focus.clone();
         let colors = &cx.theme().colors;
-        let paper = self.page_color();
         // Opaque overlays hide glyphs already painted in the tiles.
         let selection_color = colors.selection.alpha(colors.selection.a.min(0.3));
         let found_color = colors.focus.alpha(0.35);
@@ -407,14 +416,7 @@ impl LokView {
         let geom = self.geom;
         let extent = self.extent();
         self.spare = self.slack();
-        let pages = if self.pages.is_empty() {
-            vec![self.tile_area_rect(self.seen(), (0, 0, extent.0, extent.1))]
-        } else {
-            self.pages
-                .iter()
-                .map(|&page| self.screen_rect(page))
-                .collect()
-        };
+        let pages = self.page_frames();
         let (visible, scale) = self.asked();
         let (_, sy, vw, vh) = visible;
         let mut scroll = None;
