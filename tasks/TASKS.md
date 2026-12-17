@@ -3414,7 +3414,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-16T17:17Z（T 为 13:17Z）：新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：各应用滚动条滑块太淡，深色主题下叠在白色页面上几乎不见，六套浅色主题常态皆不到 3:1；根因在组件库 `layout::Scrollbar` 的 `fg.opacity(0.22)`，立 R29.50，修在组件库（照常设“修复在组件库仓库里做”，已开组件库 #56）。#237 只有本方 13:18Z 的提问，等报告者；无新 PR 与 review，其余等报告者的照等。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 进到 a8565ad5（只是其扫描记录），CI 仍红于 gate，R29.39 照等。main CI：dd92b918 与 2d45a789 的 pr 与 CodeQL 皆绿
 扫描 2026-12-16T21:17Z（T 为 17:17Z）：#237 报告者 17:52Z 附了样本（留言 7780379703，WPS 删去个人信息后仍能重现；不知原由 WPS 还是 Word 做），R29.49 改回 [ ] 续做。维护者 18:39Z 开 #239 并提 PR #240（head 1046ce20，已签名）：gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0，五个补丁 crate 改名、取 ely-gpui-pre 新分支 `gpui-0.3.0` 的 c8ea0b55，组件库 pin 到 bf1d9a19（组件库 ADR 0068，三个项目一起换），托管的 pr 与 CodeQL 皆绿；立 R29.51。组件库 main 进到 22e9664f（bf1d9a19 之后只有其任务文件与 api 快照），gate 三端转绿，R29.39 随 R29.51 跟到 22e9664f。组件库 #56 开着、无回复。main CI：a9472861 的 pr 只有 verify (macos-15) 被取消，已重跑；CodeQL 绿
 扫描 2026-12-17T01:17Z（T 为 2026-12-16T21:17Z）：无新议题、PR 与 review；#237 只有本方 22:39Z 的答复（留言 7788114331，对齐已修、下划线待 R29.52），#239 随 PR #240 合并关闭；其余等报告者的照等；组件库 #44、#56 开着、无回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 2d12aaf3 的 pr（三端 verify）与 CodeQL 皆 success；a9472861 的 pr 重跑后 verify (macos-15) 再被取消（已重跑一次，其后提交皆绿，不再跑）
-扫描 2026-12-17T05:17Z（T 为 01:17Z）：新议题 #241（rsspdx，01:20Z，macOS，功能请求：Command-H 不隐藏应用、菜单无“隐藏”），立 R29.55；#242（determined-zhang，04:55Z，功能请求：ElyPDF 演示放映），立 R29.56；两条皆照扫描规定取推荐做法，未问用户；无新 PR、review 与报告者回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 f682d9af 的 pr 与 CodeQL 皆 success
+扫描 2026-12-17T05:17Z（T 为 01:17Z）：新议题 #241（rsspdx，01:20Z，macOS，功能请求：Command-H 不隐藏应用、菜单无“隐藏”），立 R29.55；#242（determined-zhang，04:55Z，功能请求：ElyPDF 演示放映），立 R29.56；两条皆照扫描规定取推荐做法，未问用户；无新 PR、review 与报告者回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 f682d9af 的 pr 与 CodeQL 皆 success；Dependabot 警报 19–23（2026-12-16 开）未立条，立 R29.57
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3635,6 +3635,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无
   - 查：PRD 的 PDF-01 至 PDF-14 无放映；ElyShow 的放映在 `apps/ely-show/src/slideshow`（按键、黑屏、激光点、计时、选屏）
   - 推荐做法（扫描规定取推荐项，未问用户）：PRD 加 PDF-15“演示”；ElyShow 放映里与内核无关的部分（按键、黑屏、激光点、计时、选屏与演讲者视图的版式）提成共用，ElyPDF 经 `ely-pdf-worker` 按屏幕像素出整页图；首版做全屏、翻页、跳页、黑屏、激光笔与演讲者视图，Beamer 备注拆分作第二步，另立条；决定记 decisions；文案由 writer 写；首版合入后 writer 撰答复并关闭 #242
+- [ ] R29.57 Dependabot 警报 20、22（critical，2026-12-16T21:43Z）：`site/package.json` 与 `site/pnpm-lock.yaml` 的 vite 8.3.4 落在 >=8.3.0 <8.3.7（开发服务器对网络开放时可远程执行代码，GHSA-p4f5-76q4-ffq7），修于 8.3.7；19、23（medium）：`site/video/update-0.1.5/package-lock.json` 的 semver 落在 >=6.0.0 <6.3.2（范围解析的正则可被拖慢），修于 6.3.2。都只是官网与旧版视频工程的依赖，不进安装包
+  - 依赖：无
+  - 做法：vite 钉 8.3.7、`pnpm install` 更新锁文件，官网单测与构建过；视频工程的锁文件把 semver 升到 6.3.2；四条警报关闭即完成
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
