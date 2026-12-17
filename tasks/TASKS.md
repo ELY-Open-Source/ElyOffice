@@ -3716,6 +3716,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：留言 #243（7815038551），PR 显示已合并（2e03cbee，2026-12-17T17:42:48Z）
 - [ ] R29.62 组件库 pin 跟上 main：11be6d25 → 1709da4b（其 PR #57–#61 与 T113–T117：编辑器 gutter 列与 blame 布局、未换行代码横向滚动与 `ScrollbarVisibility`、diff 按缩进折叠、并排 diff 分隔线可拖、行号栏可选底色；扫描 2026-12-17T21:17Z 发现）
   - 依赖：无。做法：改 pin 与锁文件、AGENTS.md 的 pin，核 ElyTree、ElyMark 用到的 `CodeEditor`、`DiffViewer`、`BlameView` 的默认行为不变；reviewer 审，verify 通过即完成
+  - 改：`Cargo.toml` 的 rev、AGENTS.md 的 pin、`Cargo.lock`（只换组件库的源行，加 ely-git 新依赖的 `jiff` 一行；`cargo update` 会顺带降 windows-sys，改用直接替换源行）；组件库的 `git::Blame` 新增 `avatar`、`timestamp`、`offset_minutes`，ElyTree `look_pane.rs` 填 None、None、0（照旧用 `when` 文字，不开相对时间刷新）。整个工作区 clippy 无告警；送第 1 轮
+  - 第 1 轮 FAIL（`tasks/reviews/R29.62-r1.md`），两项皆在组件库的新默认路径上：① `CodeEditor` 不换行时每帧量行宽，有自定义高亮（ElyMark 源码视图的 `markdown_highlights`）即绕过缓存、逐行跑高亮取指纹（`ely-editor/src/measure.rs`），光标闪烁、单行编辑都走全文，违反性能常设；② `BlameView` 的作者列不再限宽（原 `w_80`），按最宽作者定全部行的栏宽且 `flex_none`，长作者名把代码挤出视口（`ely-git/src/blame.rs`）。照常设“修复在组件库仓库里做”，本项目不改：pin 照旧 11be6d25，改动已撤回；组件库各开一议题，修好后续做本条。不挡 0.1.22
+  - 待办：在组件库开两个议题（CodeEditor 量宽、BlameView 作者列宽）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
