@@ -3650,14 +3650,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 2 轮 FAIL（`tasks/reviews/R29.54-r2.md`，1 条待修、1 条登记）：图块已对，导出仍串格（数值同第 1 轮）：PDF 与 PNG 导出走 `bPrintLine`，按空洞全长画真实空格，不看创建时截过的宽；换字体也仍作用于 RTL；登记：“完全照上游”与绘制路径不符
   - 修（第 2 轮后）：`bPrintLine` 与 `DrawTextLine` 为空洞换字体也只在非 RTL、非竖排时做，补丁 0243 的四处改动（拆分、不截、换字体与截断、导出画线）都只作用于 LTR 横排，RTL 与竖排与上游相同；`right_to_left_underlined_blanks_stay_in_their_cell` 另把文档导出为 PNG，核每道长线都在两格分界右侧；内核重建 `engines/lo-build-0243h.log`
   - 导出复测（第 2 轮后的修）：cover-rtl.pdf 三行线皆在分界右侧；`right_to_left_underlined_blanks_stay_in_their_cell` 含 PNG 导出，8 条定向测试与 verify 皆过；送第 3 轮
-- [ ] R29.55 新议题 #241（rsspdx，01:20Z，macOS，功能请求）：macOS 上 Ely 各应用不响应 Command-H 隐藏，应用菜单也没有“隐藏”
+- [x] R29.55 新议题 #241（rsspdx，01:20Z，macOS，功能请求）：macOS 上 Ely 各应用不响应 Command-H 隐藏，应用菜单也没有“隐藏”
   - 依赖：无
   - 推荐做法（扫描规定取推荐项，未问用户）：macOS 应用菜单加“隐藏 <应用名>”（⌘H）、“隐藏其他”（⌥⌘H）、“全部显示”，接 gpui 的 `hide`、`hide_other_apps`、`unhide_other_apps`，在 `crates/ely-ui/src/commands.rs` 的 `menus` 一处给八个应用；Windows、Linux 不加；八种语言的菜单文案由 writer 写；修后 writer 撰答复并关闭 #241
   - 实现：`crates/ely-ui/src/commands.rs` 加 `Hide`、`HideOthers`、`ShowAll` 三个动作（`bind_quit` 里接 gpui 的 `hide`、`hide_other_apps`、`unhide_other_apps`）；macOS 的应用菜单在退出前加三项与分隔线，`cmd-h`、`alt-cmd-h` 只在 macOS 绑定（组件库文本框没有绑定这两组键，不冲突）；三键八种语言取 writer 的稿（`i18n.rs` 与六个 `i18n/<语言>/base.rs`）；`the_app_menu_hides_the_app_only_on_macos`（`commands/tests.rs`）核 macOS 上退出前三项、别处没有
   - #241 答复（writer 撰）：Thanks for the report! On macOS, Command-H now hides the app, and the application menu includes Hide, Hide Others, and Show All. This ships in the next release.
   - 第 1 轮 PASS（`tasks/reviews/R29.55-r1.md`，0 条待修，2 条登记：记录里的组件库替换键已改正；非 Mac 分支的测试加排除 Show All）；待编译、测试与 verify（用户占用本机，延后）
   - 编译、测试过（`commands::` 4 条）；verify 通过（3371 passed、0 failed）
-  - 待办：留言 #241（上面 writer 的稿）、关闭 #241
+  - 已办：留言 #241（7799158491，带 `ely:R29.55:done`）、关闭 #241（5b4088e3 合入）
 - [ ] R29.56 新议题 #242（determined-zhang，04:55Z，功能请求）：ElyPDF 加演示（全屏放映）：F5 从头、Shift+F5 从当前页，一屏一页居中；翻页、Home、End、数字加回车跳页、Esc 退出；B 或句号黑屏、L 激光笔（同 ElyShow）；双屏时另一屏为演讲者视图（当前页、下一页、计时、时钟、页码）；可选把 Beamer 右半的备注拆进演讲者视图
   - 依赖：无
   - 查：PRD 的 PDF-01 至 PDF-14 无放映；ElyShow 的放映在 `apps/ely-show/src/slideshow`（按键、黑屏、激光点、计时、选屏）
