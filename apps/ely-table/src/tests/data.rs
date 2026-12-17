@@ -527,11 +527,10 @@ fn the_column_search_narrows_the_list_and_keeps_hidden_ticks() {
         "All ticks every value"
     );
     type_in(shown, "c");
-    press(shown, "check c");
     update(&mut cx, &book, |book, cx| book.column_asked(None, cx));
     assert_eq!(
         dropped(&mut cx, &book, 0),
-        ["c"],
-        "the engine drops c alone"
+        ["a", "b"],
+        "filtering while searched keeps only the shown ticked values"
     );
 }
