@@ -3415,6 +3415,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-16T21:17Z（T 为 17:17Z）：#237 报告者 17:52Z 附了样本（留言 7780379703，WPS 删去个人信息后仍能重现；不知原由 WPS 还是 Word 做），R29.49 改回 [ ] 续做。维护者 18:39Z 开 #239 并提 PR #240（head 1046ce20，已签名）：gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0，五个补丁 crate 改名、取 ely-gpui-pre 新分支 `gpui-0.3.0` 的 c8ea0b55，组件库 pin 到 bf1d9a19（组件库 ADR 0068，三个项目一起换），托管的 pr 与 CodeQL 皆绿；立 R29.51。组件库 main 进到 22e9664f（bf1d9a19 之后只有其任务文件与 api 快照），gate 三端转绿，R29.39 随 R29.51 跟到 22e9664f。组件库 #56 开着、无回复。main CI：a9472861 的 pr 只有 verify (macos-15) 被取消，已重跑；CodeQL 绿
 扫描 2026-12-17T01:17Z（T 为 2026-12-16T21:17Z）：无新议题、PR 与 review；#237 只有本方 22:39Z 的答复（留言 7788114331，对齐已修、下划线待 R29.52），#239 随 PR #240 合并关闭；其余等报告者的照等；组件库 #44、#56 开着、无回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 2d12aaf3 的 pr（三端 verify）与 CodeQL 皆 success；a9472861 的 pr 重跑后 verify (macos-15) 再被取消（已重跑一次，其后提交皆绿，不再跑）
 扫描 2026-12-17T05:17Z（T 为 01:17Z）：新议题 #241（rsspdx，01:20Z，macOS，功能请求：Command-H 不隐藏应用、菜单无“隐藏”），立 R29.55；#242（determined-zhang，04:55Z，功能请求：ElyPDF 演示放映），立 R29.56；两条皆照扫描规定取推荐做法，未问用户；无新 PR、review 与报告者回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 f682d9af 的 pr 与 CodeQL 皆 success；Dependabot 警报 19、20、22、23（2026-12-16 开）未立条，立 R29.57
+扫描 2026-12-17T09:17Z（T 为 05:17Z）：无新议题、PR 与 review；#237 报告者 08:09Z 回“好的，感谢修复”（已关闭，无需再办），#241 只有本方的答复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同（另有 0.3.15、0.3.16 分支，与本项目无关）。组件库 main 进到 11be6d25（2f98a008 修 #56 滚动条对比度、关 #56，11be6d25 只改任务文件；CI 与 Showcase 皆绿），立 R29.58 改 pin，R29.50 的依赖解除。main 头 208c8445 的 pr 与 CodeQL 皆 success；Dependabot 无开着的警报
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3670,6 +3671,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：`site/package.json` 的 vite 钉 8.3.7，`pnpm install` 后锁文件随带 rolldown 1.2.19、postcss 8.5.35；官网单测 25 过、构建过。视频工程：`package.json` 的 overrides 加 `semver@7.5.3` → 7.8.6（`@remotion/cli`、`studio`、`studio-server` 钉死 7.5.3），锁文件 semver 6.3.2（babel 两处）与 7.8.6；拷到 `.work` 以 `npm ci --ignore-scripts` 装过、`npm audit` 0 个漏洞、`npm ls semver` 只有 6.3.2 与 7.8.6，用完即删。警报待推送后由 GitHub 关
   - 第 1 轮 PASS（`tasks/reviews/R29.57-r1.md`，0 条待修）；待 verify（用户占用本机，延后）
   - verify 通过；已办：5b4088e3 推送后警报 19、20、22、23 皆为 fixed
+- [ ] R29.58 组件库 pin 跟上 main：22e9664f → 11be6d25（2f98a008 修 #56：`layout::Scrollbar` 滑块按其下底色取色，常态至少 3:1、悬停与拖动 4.5:1；11be6d25 只改任务文件；扫描 2026-12-17T09:17Z 发现）
+  - 依赖：无。做法：改 pin 与锁文件，随 R29.50 一并做（页面上的滚动条指明页面底色）；reviewer 审，verify 通过即完成
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
