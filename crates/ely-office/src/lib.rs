@@ -18,6 +18,7 @@ pub mod moving;
 mod open;
 pub mod outside;
 pub mod panel;
+pub mod present;
 #[cfg(windows)]
 mod preview;
 mod print;

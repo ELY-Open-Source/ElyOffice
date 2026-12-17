@@ -44,6 +44,8 @@ pub struct Viewer {
     pub finds: u64,
     /// The menu's cover row is ticked.
     pub cover_ticked: bool,
+    /// The show playing, if any.
+    pub present: Option<Entity<crate::present::Present>>,
 }
 
 impl Host for Viewer {
@@ -252,6 +254,7 @@ impl Viewer {
             repair_open: false,
             finds: 0,
             cover_ticked: false,
+            present: None,
         }
     }
 
@@ -372,6 +375,7 @@ impl Render for Viewer {
             .children(self.export_element(cx))
             .children(self.repair_element(cx));
         let root = crate::writes::on(crate::organize::on(crate::keys::on(root, cx), cx), cx);
-        crate::document::on(crate::marking::on(root, cx), cx)
+        let root = crate::document::on(crate::marking::on(root, cx), cx);
+        crate::present::on(root, cx)
     }
 }

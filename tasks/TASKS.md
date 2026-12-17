@@ -3674,6 +3674,21 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无
   - 查：PRD 的 PDF-01 至 PDF-14 无放映；ElyShow 的放映在 `apps/ely-show/src/slideshow`（按键、黑屏、激光点、计时、选屏）
   - 推荐做法（扫描规定取推荐项，未问用户）：PRD 加 PDF-15“演示”；ElyShow 放映里与内核无关的部分（按键、黑屏、激光点、计时、选屏与演讲者视图的版式）提成共用，ElyPDF 经 `ely-pdf-worker` 按屏幕像素出整页图；首版做全屏、翻页、跳页、黑屏、激光笔与演讲者视图，Beamer 备注拆分作第二步，另立条；决定记 decisions；文案由 writer 写；首版合入后 writer 撰答复并关闭 #242
+  - 拆分（lead，2026-12-17）：① `ely_office::present` 放与内核无关的按键、适配、时钟、选屏与全屏窗口；② ElyPDF `present.rs`、`present/screens.rs`：放映实体、观众屏与演讲者视图、取页图、视图菜单两项；③ 文案（writer）：八种语言、帮助、PRD PDF-15；④ Beamer 备注另立 R29.60
+  - 顾问（拆分后，`qvc9bnxb1t6g75ks7ph5m213`）：(a) 共用模块现在写、只 ElyPDF 用，ElyShow 改用另立条到发布后（R29.59）；(b) 改动即结束可以，但要说明原因，重新载入、关标签、拔屏都要走同一出口；多屏取窗口以外最左一块，写进帮助；(c) 翻页不卡、观众屏空闲不重绘、只有演讲者视图每秒走、无切换故无动效、页面有无障碍名、两个窗口各起一份时只许一份、八种语言无缺键、托管 CI 只有一块屏须说明。另建议问用户是否把演讲者视图移到下一节；照扫描规定不问，取整版
+  - 实现：`crates/ely-office/src/present.rs`（`step`、`fit`、`clock`、`pick`、`options`、`cover`，单测 3 条）；`apps/ely-pdf/src/present.rs`：`Present` 按观众屏两倍像素（最长边 2560）经 `PdfView::off` 逐张取当前、下一、上一页，余者退给两窗的 `Retired`；视图改动（`version`）、视图释放、所用屏幕拔掉皆结束并 toast；全应用一份（`Playing` 全局）；`present/screens.rs` 一个 `Screen` 视图分观众与演讲者，键经 `step`，只演讲者视图每秒走；视图菜单加两项，F5、Shift+F5；`AGENTS.md`、`standing.md` 的固定调色板加 ElyPDF 演示的激光点；决定记 decisions；三台测试机都只有一块屏，双屏未实测（选屏以 `pick` 单测）
+  - 文案取 writer 稿（`xmv0ood7gt5iomrgluqvo5nz`、`q507lptom8ajlq4z4rd405ot`）：`pdf.present.*` 十六键与 `pdf.doing.present` 八种语言、`docs/help.md` 的“ElyPDF 的演示”、PRD PDF-15；`docs/agent-text.md` 第 20 行字节数随 standing 改
+  - 测试：`ely_office::present` 3 条（键、选屏、适配与时钟）；`present::tests` 2 条：`a_turned_page_swaps_its_sides`，`a_show_turns_jumps_and_ends_and_an_edit_ends_it`（真 worker 三页 PDF：Shift+F5 从第 2 页、横页图比例、一个放映窗口、再起被拒、翻页、跳页、越界不动、黑屏、End、Esc 关窗；F5 从第 1 页、改动即结束；拔掉所用屏幕即结束）；clippy 与规则检查过；送第 1 轮
+  - 第 1 轮 FAIL（`tasks/reviews/R29.56-r1.md`，7 条待修、2 条登记）
+  - 修（第 1 轮后）：① 退图只给画过它的窗（单屏不进 `retired[1]`，`presenter` 在建时按屏数定）；② 取图核视图版本，`damaged` 照 `side.rs` 调 `found_damage`；③ 取图在 worker 里先读该页真实 bounds 再按旋转出图，真尺寸随图记下，未量页不再按首页截；④ 激光：量位的 canvas 固定在页框内左上，移动事件挂在整窗上，离页即清点；⑤ 视图释放（关标签、重新载入）走 `end_saying("pdf.present.closed")`，toast 延后到主窗更新之外；⑥ 翻到或停在取图失败的页即结束并在主窗报错（`failed_here`），预取失败不再即刻报；⑦ rustfmt。帮助补三块屏以上取最左再最上、关闭或重新载入与无法显示（writer `v7ayv51va41ce2dywd9gkpmc`），新键 `pdf.present.closed` 八种语言
+  - 新测：`a_guessed_size_is_read_and_one_screen_frees_its_own_images`（末页横向而尺寸按首页猜：出图为横、真尺寸替换、单屏 `retired[1]` 空）、`the_laser_dot_follows_the_page_and_goes_off_it`（真放映窗里鼠标移到页心得 (0.5, 0.5)，移到黑边即无点）、`closing_the_tab_ends_the_show`、`turning_onto_a_page_that_failed_ends_the_show`；`present::` 6 条过，clippy、rustfmt、规则检查过；送第 2 轮
+  - 第 2 轮 FAIL（`tasks/reviews/R29.56-r2.md`，1 条待修）：worker 回 stale 时 `landed` 用同一标记再取，同一视图版本下可反复请求、整场黑屏（删页后标记已进而视图未刷新）
+  - 修（第 2 轮后）：stale 即 `end_saying("pdf.present.changed")` 返回，不再取；`a_stale_page_ends_the_show_instead_of_asking_again`；`present::` 7 条过，clippy、rustfmt、规则检查过；送第 3 轮
+  - 第 3 轮 PASS（`tasks/reviews/R29.56-r3.md`，0 条待修；登记：stale 以直接注入测、未核 toast 文字，双屏未实测）
+  - 第一次 verify 只败在格式（八个 i18n 文件的长行）与 test-map（PDF-15 新行），rustfmt 与 `scripts/test-map.py` 后重跑
+  - verify 通过（3384 passed、0 failed、10 ignored，every check passed）
+  - 待办：留言 #242（上条答复，带 `ely:R29.56:done`）并关闭
+  - #242 答复（writer 撰）：Thanks for the request! ElyPDF now has a presentation mode in the View menu—Present from Beginning (F5) and Present from Current Page (Shift+F5)—with full-screen single-page display (respecting view rotation), keyboard and mouse navigation, page-number jump, black screen, laser pointer, and a dual-screen presenter view with current/next page previews, elapsed timer, and clock. Beamer notes split will follow as a later step. This ships in the next release; closing this issue, and feel free to comment or reopen if anything doesn't work as expected.
 - [x] R29.57 Dependabot 警报 20、22（critical，2026-12-16T21:43Z）：`site/package.json` 与 `site/pnpm-lock.yaml` 的 vite 8.3.4 落在 >=8.3.0 <8.3.7（开发服务器对网络开放时可远程执行代码，GHSA-p4f5-76q4-ffq7），修于 8.3.7；19、23（medium）：`site/video/update-0.1.5/package-lock.json` 的 semver 落在 >=7.0.0 <7.8.6（19）与 >=6.0.0 <6.3.2（23）（范围解析的正则可被拖慢），修于 7.8.6、6.3.2。都只是官网与旧版视频工程的依赖，不进安装包
   - 依赖：无
   - 做法：vite 钉 8.3.7、`pnpm install` 更新锁文件，官网单测与构建过；视频工程的锁文件把两份 semver 升到 7.8.6、6.3.2；四条警报关闭即完成
@@ -3684,6 +3699,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。做法：改 pin 与锁文件，随 R29.50 一并做（页面上的滚动条指明页面底色）；reviewer 审，verify 通过即完成
   - 改：`Cargo.toml` 的 rev 与 `Cargo.lock`（只换 31 条源行，第 1 轮时 `cargo update` 顺带降了 windows-sys，已复原）、AGENTS.md 的 pin；与 R29.50 合审
   - 第 2 轮 PASS（与 R29.50 合审，`tasks/reviews/R29.58-r2.md`）；verify 通过（3374 passed）
+- [ ] R29.59 ElyShow 的放映改用 `ely_office::present`（R29.56 顾问建议，发布后做，不挡 0.1.22）：`keys.rs` 的翻页、跳页、黑屏、激光与关闭经 `step`（S、T、R、F 留在 ElyShow），`start.rs` 的窗口选项与 macOS 简单全屏经 `options(.., AppId::Show)`、`cover`，`stage::fit` 与 `presenter::clock` 换成共用的；行为不变，ElyShow 放映的测试照过
+  - 依赖：R29.56。完成标准：ElyShow 不再自有这几样，`cargo test -p ely-show` 与 verify 通过
+- [ ] R29.60 ElyPDF 演示的 Beamer 备注（#242 的第二步，不挡 0.1.22）：Beamer 以 `show notes on second screen=right` 出的 PDF（每页右半为备注），演示时观众屏只显示左半，演讲者视图显示右半备注；需能识别或由用户在菜单里勾选
+  - 依赖：R29.56
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份

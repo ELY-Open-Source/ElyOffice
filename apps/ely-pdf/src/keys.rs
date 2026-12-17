@@ -46,6 +46,7 @@ const STEPS: [f32; 9] = [0.5, 0.67, 0.8, 1.0, ACTUAL, 1.6, 2.0, 3.0, 4.0];
 pub fn bind(cx: &mut App) {
     crate::organize::bind(cx);
     crate::writes::bind(cx);
+    crate::present::bind(cx);
     let at = Some(commands::CONTEXT);
     ely_office::bind_zooms(cx, (ZoomIn, ZoomOut, ActualSize), at);
     cx.bind_keys([
@@ -79,31 +80,38 @@ pub fn menus(book: bool, cx: &App) -> Vec<Menu> {
                 ])
                 .chain(crate::writes::items(cx)),
         ),
-        Menu::new(label("menu.view")).items([
-            MenuItem::action(label("pdf.view.continuous"), Continuous),
-            MenuItem::action(label("pdf.view.single"), SinglePage),
-            MenuItem::action(label("pdf.view.two"), TwoPages),
-            MenuItem::Action {
-                name: label("pdf.view.cover"),
-                action: Box::new(CoverAlone),
-                os_action: None,
-                checked: book,
-                disabled: false,
-            },
-            MenuItem::action(label("pdf.view.horizontal"), Horizontal),
-            MenuItem::separator(),
-            MenuItem::action(label("pdf.view.zoom_in"), ZoomIn),
-            MenuItem::action(label("pdf.view.zoom_out"), ZoomOut),
-            MenuItem::action(label("pdf.view.fit_width"), FitWidth),
-            MenuItem::action(label("pdf.view.fit_page"), FitPage),
-            MenuItem::action(label("pdf.view.actual"), ActualSize),
-            MenuItem::separator(),
-            MenuItem::action(label("pdf.view.rotate_left"), RotateLeft),
-            MenuItem::action(label("pdf.view.rotate_right"), RotateRight),
-            MenuItem::separator(),
-            ely_ui::commands::left_panel_item(cx),
-            ely_ui::commands::right_panel_item(cx),
-        ]),
+        Menu::new(label("menu.view")).items(
+            [
+                MenuItem::action(label("pdf.view.continuous"), Continuous),
+                MenuItem::action(label("pdf.view.single"), SinglePage),
+                MenuItem::action(label("pdf.view.two"), TwoPages),
+                MenuItem::Action {
+                    name: label("pdf.view.cover"),
+                    action: Box::new(CoverAlone),
+                    os_action: None,
+                    checked: book,
+                    disabled: false,
+                },
+                MenuItem::action(label("pdf.view.horizontal"), Horizontal),
+                MenuItem::separator(),
+                MenuItem::action(label("pdf.view.zoom_in"), ZoomIn),
+                MenuItem::action(label("pdf.view.zoom_out"), ZoomOut),
+                MenuItem::action(label("pdf.view.fit_width"), FitWidth),
+                MenuItem::action(label("pdf.view.fit_page"), FitPage),
+                MenuItem::action(label("pdf.view.actual"), ActualSize),
+                MenuItem::separator(),
+                MenuItem::action(label("pdf.view.rotate_left"), RotateLeft),
+                MenuItem::action(label("pdf.view.rotate_right"), RotateRight),
+                MenuItem::separator(),
+            ]
+            .into_iter()
+            .chain(crate::present::items(cx))
+            .chain([
+                MenuItem::separator(),
+                ely_ui::commands::left_panel_item(cx),
+                ely_ui::commands::right_panel_item(cx),
+            ]),
+        ),
         crate::organize::menu(cx),
     ]
     .into_iter()
