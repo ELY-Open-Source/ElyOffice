@@ -3670,7 +3670,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 PASS（`tasks/reviews/R29.55-r1.md`，0 条待修，2 条登记：记录里的组件库替换键已改正；非 Mac 分支的测试加排除 Show All）；待编译、测试与 verify（用户占用本机，延后）
   - 编译、测试过（`commands::` 4 条）；verify 通过（3371 passed、0 failed）
   - 已办：留言 #241（7799158491，带 `ely:R29.55:done`）、关闭 #241（5b4088e3 合入）
-- [ ] R29.56 新议题 #242（determined-zhang，04:55Z，功能请求）：ElyPDF 加演示（全屏放映）：F5 从头、Shift+F5 从当前页，一屏一页居中；翻页、Home、End、数字加回车跳页、Esc 退出；B 或句号黑屏、L 激光笔（同 ElyShow）；双屏时另一屏为演讲者视图（当前页、下一页、计时、时钟、页码）；可选把 Beamer 右半的备注拆进演讲者视图
+- [x] R29.56 新议题 #242（determined-zhang，04:55Z，功能请求）：ElyPDF 加演示（全屏放映）：F5 从头、Shift+F5 从当前页，一屏一页居中；翻页、Home、End、数字加回车跳页、Esc 退出；B 或句号黑屏、L 激光笔（同 ElyShow）；双屏时另一屏为演讲者视图（当前页、下一页、计时、时钟、页码）；可选把 Beamer 右半的备注拆进演讲者视图
   - 依赖：无
   - 查：PRD 的 PDF-01 至 PDF-14 无放映；ElyShow 的放映在 `apps/ely-show/src/slideshow`（按键、黑屏、激光点、计时、选屏）
   - 推荐做法（扫描规定取推荐项，未问用户）：PRD 加 PDF-15“演示”；ElyShow 放映里与内核无关的部分（按键、黑屏、激光点、计时、选屏与演讲者视图的版式）提成共用，ElyPDF 经 `ely-pdf-worker` 按屏幕像素出整页图；首版做全屏、翻页、跳页、黑屏、激光笔与演讲者视图，Beamer 备注拆分作第二步，另立条；决定记 decisions；文案由 writer 写；首版合入后 writer 撰答复并关闭 #242
@@ -3687,7 +3687,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 3 轮 PASS（`tasks/reviews/R29.56-r3.md`，0 条待修；登记：stale 以直接注入测、未核 toast 文字，双屏未实测）
   - 第一次 verify 只败在格式（八个 i18n 文件的长行）与 test-map（PDF-15 新行），rustfmt 与 `scripts/test-map.py` 后重跑
   - verify 通过（3384 passed、0 failed、10 ignored，every check passed）
-  - 待办：留言 #242（上条答复，带 `ely:R29.56:done`）并关闭
+  - 已办：留言 #242（7809471685，带 `ely:R29.56:done`）、关闭 #242（bd9f74ef 合入）
   - #242 答复（writer 撰）：Thanks for the request! ElyPDF now has a presentation mode in the View menu—Present from Beginning (F5) and Present from Current Page (Shift+F5)—with full-screen single-page display (respecting view rotation), keyboard and mouse navigation, page-number jump, black screen, laser pointer, and a dual-screen presenter view with current/next page previews, elapsed timer, and clock. Beamer notes split will follow as a later step. This ships in the next release; closing this issue, and feel free to comment or reopen if anything doesn't work as expected.
 - [x] R29.57 Dependabot 警报 20、22（critical，2026-12-16T21:43Z）：`site/package.json` 与 `site/pnpm-lock.yaml` 的 vite 8.3.4 落在 >=8.3.0 <8.3.7（开发服务器对网络开放时可远程执行代码，GHSA-p4f5-76q4-ffq7），修于 8.3.7；19、23（medium）：`site/video/update-0.1.5/package-lock.json` 的 semver 落在 >=7.0.0 <7.8.6（19）与 >=6.0.0 <6.3.2（23）（范围解析的正则可被拖慢），修于 7.8.6、6.3.2。都只是官网与旧版视频工程的依赖，不进安装包
   - 依赖：无
