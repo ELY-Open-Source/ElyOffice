@@ -3414,6 +3414,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-16T17:17Z（T 为 13:17Z）：新议题 #238（LfufuL，14:42Z，Windows，0.1.21）：各应用滚动条滑块太淡，深色主题下叠在白色页面上几乎不见，六套浅色主题常态皆不到 3:1；根因在组件库 `layout::Scrollbar` 的 `fg.opacity(0.22)`，立 R29.50，修在组件库（照常设“修复在组件库仓库里做”，已开组件库 #56）。#237 只有本方 13:18Z 的提问，等报告者；无新 PR 与 review，其余等报告者的照等。gpui-pre 0.3.16 即最新，ely-gpui-pre 0.3.16 头 574a5d65 即五个 rev；组件库 main 进到 a8565ad5（只是其扫描记录），CI 仍红于 gate，R29.39 照等。main CI：dd92b918 与 2d45a789 的 pr 与 CodeQL 皆绿
 扫描 2026-12-16T21:17Z（T 为 17:17Z）：#237 报告者 17:52Z 附了样本（留言 7780379703，WPS 删去个人信息后仍能重现；不知原由 WPS 还是 Word 做），R29.49 改回 [ ] 续做。维护者 18:39Z 开 #239 并提 PR #240（head 1046ce20，已签名）：gpui 由 crates.io 的 `gpui-pre` =0.3.16 换为 Zed 官方的 `gpui` =0.3.0，五个补丁 crate 改名、取 ely-gpui-pre 新分支 `gpui-0.3.0` 的 c8ea0b55，组件库 pin 到 bf1d9a19（组件库 ADR 0068，三个项目一起换），托管的 pr 与 CodeQL 皆绿；立 R29.51。组件库 main 进到 22e9664f（bf1d9a19 之后只有其任务文件与 api 快照），gate 三端转绿，R29.39 随 R29.51 跟到 22e9664f。组件库 #56 开着、无回复。main CI：a9472861 的 pr 只有 verify (macos-15) 被取消，已重跑；CodeQL 绿
 扫描 2026-12-17T01:17Z（T 为 2026-12-16T21:17Z）：无新议题、PR 与 review；#237 只有本方 22:39Z 的答复（留言 7788114331，对齐已修、下划线待 R29.52），#239 随 PR #240 合并关闭；其余等报告者的照等；组件库 #44、#56 开着、无回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 2d12aaf3 的 pr（三端 verify）与 CodeQL 皆 success；a9472861 的 pr 重跑后 verify (macos-15) 再被取消（已重跑一次，其后提交皆绿，不再跑）
+扫描 2026-12-17T05:17Z（T 为 01:17Z）：新议题 #241（rsspdx，01:20Z，macOS，功能请求：Command-H 不隐藏应用、菜单无“隐藏”），立 R29.55；#242（determined-zhang，04:55Z，功能请求：ElyPDF 演示放映），立 R29.56；两条皆照扫描规定取推荐做法，未问用户；无新 PR、review 与报告者回复。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同，组件库 main 22e9664f 与 pin 同。main 头 f682d9af 的 pr 与 CodeQL 皆 success
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3627,6 +3628,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.53 R29.49 第 3 轮一条修复的复审（三轮已满后合成的后续任务）：补丁 0242 的 `lcl_PapPair`（`ww8par6.cxx` 的 `Read_LR`：段落同时写了一侧的按字符与按缇两项时只由两项定）；`cover-styled-first.doc`、`cover-styled-last.doc` 与 `a_zero_in_characters_yields_to_twips_either_side` 的两份样式用例
   - 依赖：R29.49 合入
   - 第 1 轮 PASS（`tasks/reviews/R29.53-r1.md`，0 条待修，1 条登记：顺序无关限于非 RTL、同段成对且至少一项非 0，样式限度已在 decisions）
+- [ ] R29.55 新议题 #241（rsspdx，01:20Z，macOS，功能请求）：macOS 上 Ely 各应用不响应 Command-H 隐藏，应用菜单也没有“隐藏”
+  - 依赖：无
+  - 推荐做法（扫描规定取推荐项，未问用户）：macOS 应用菜单加“隐藏 <应用名>”（⌘H）、“隐藏其他”（⌥⌘H）、“全部显示”，接 gpui 的 `hide`、`hide_other_apps`、`unhide_other_apps`，在 `crates/ely-ui/src/menu.rs` 一处给八个应用；Windows、Linux 不加；八种语言的菜单文案由 writer 写；修后 writer 撰答复并关闭 #241
+- [ ] R29.56 新议题 #242（determined-zhang，04:55Z，功能请求）：ElyPDF 加演示（全屏放映）：F5 从头、Shift+F5 从当前页，一屏一页居中；翻页、Home、End、数字加回车跳页、Esc 退出；B 或句号黑屏、L 激光笔（同 ElyShow）；双屏时另一屏为演讲者视图（当前页、下一页、计时、时钟、页码）；可选把 Beamer 右半的备注拆进演讲者视图
+  - 依赖：无
+  - 查：PRD 的 PDF-01 至 PDF-14 无放映；ElyShow 的放映在 `apps/ely-show/src/slideshow`（按键、黑屏、激光点、计时、选屏）
+  - 推荐做法（扫描规定取推荐项，未问用户）：PRD 加 PDF-15“演示”；ElyShow 放映里与内核无关的部分（按键、黑屏、激光点、计时、选屏与演讲者视图的版式）提成共用，ElyPDF 经 `ely-pdf-worker` 按屏幕像素出整页图；首版做全屏、翻页、跳页、黑屏、激光笔与演讲者视图，Beamer 备注拆分作第二步，另立条；决定记 decisions；文案由 writer 写；首版合入后 writer 撰答复并关闭 #242
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
