@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-18T13:17:00Z
+上次扫描：2026-12-18T17:00:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3261,7 +3261,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 ## R29 定时扫描与每周发布（2026-12-12 建；流程同 R28 的现行协作：lead 在 main 上亲自实现，reviewer 审至多三轮，advisor 只在四个时刻问，writer 写文案）
 
-冻结时刻：2026-12-18 周五 12:00 纽约（目标版本 0.1.22）
+冻结时刻：2026-12-18 周五 12:00 纽约（已冻结 2026-12-18T17:00Z；目标版本 0.1.22）
 
 协作：Orca 团队 apgcwdd8no6ismni0ck6t7g0：advisor hiut76fdzdmsq3yfk8jbm79f（claude-code，claude-fable-5-2，medium）、reviewer fdas4ef304my00eld379k3i9（codex，gpt-6.3-astra，high）、writer mian2jvrv1eb0itfnnqbd3t2；自动化 8fa679ba（每 4 小时扫描）、ddaf0503（周五冻结与发布）绑本会话。
 
@@ -3423,6 +3423,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-18T05:17Z（T 为 01:17Z）：新议题三条，皆 ochi-y（Windows，0.1.21，ElyDoc），各附样本与其 fork 上的候选修复提交（三者是 6fdff0b7 之上的一条链：17b90cc3 → 848f8eb9 → 99805327；仓库只许协作者开 PR）：#244 含浮动图片的 DOCX 首屏一直不出、页数反复，立 R29.63；#245 横竖混排时纵向页在编辑区偏左，立 R29.64；#246 仿宋_GB2312、楷体_GB2312 都回退到 Noto Serif SC，立 R29.65。#236 报告者 01:48Z 回：删去内容后的副本 ElyShow 能开，原文件不能上传，立 R29.66。无新 PR 与 review。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 进到 8418604f（82980d3d 关 #62、#63，CI 全绿；其后只改任务文件），R29.62 续做。main 头 6fdff0b7 的 pr 与 CodeQL 皆 success，883577af 的 pr 重跑后 success；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报
 扫描 2026-12-18T09:17Z（T 为 05:17Z）：新议题五条：ochi-y 四条（Windows，0.1.21，ElyDoc，共用混淆样本 elydoc-cjk-layout.docx）：#247 首屏等分页约 2.5 秒（候选 cb048666），立 R29.68；#248 未按 `compressPunctuation` 压缩中文标点、表头多换行并多出空页（候选 f4c25ecd、c2d83b18），立 R29.69；#250 快速往返拖纵向滑块时正文停在原页，立 R29.70；#251 格式面板分批补齐、字体字号纸张约晚 2 秒，立 R29.71。like-kk 一条：#249 ElyMark 某文件显示错（附文件与截图），立 R29.72。候选提交在 ochi-y 的 main 上，基于未取的 99805327、be1fba42，只摘所需。#244、#245、#246 只有本方的答复（已关闭），#236 只有本方的答复。无新 PR 与 review。crates.io `gpui` 最新 0.3.0 与钉同（`gpui-pre` 0.3.16 已于 R29.51 弃用）；ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 8418604f 与钉同。main 头 d4afe059 的 pr 红：records 报 R29.64 已勾而末轮未过、未名复审（R29.67 已 PASS 而未写进 R29.64 的条目行），补“R29.67 复审通过”；CodeQL 绿
 扫描 2026-12-18T13:17Z（T 为 09:17Z）：新议题一条：ywenhao #252（功能请求，ElyMark）：查看状态下点任务列表复选框直接切换 `[ ]`/`[x]`，改源文件对应行、记为已修改、可撤销，只读文件不可点，立 R29.73。#247、#248、#250、#251 只有本方 10:59Z 的答复（已关闭）；组件库 #66 仍开、无留言（R29.72 照等）；无新 PR 与 review。crates.io `gpui` 最新 0.3.0 与钉同；ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 8418604f 与钉同。main 头 e29d8ca5 的 pr 与 CodeQL 皆 success
+扫描 2026-12-18T17:00Z（冻结补扫，T 为 13:17Z，截止纽约 12:00 即 17:00Z）：新议题一条：magisk-for-arm #253（13:25Z，功能请求，未指应用）：Doc、PDF 等应用加平滑滚动，手感如 MS Office，立 R29.74；#252 无新留言；组件库 #66、#68 皆开、无留言；无新 PR、review 与留言。crates.io `gpui` 最新 0.3.0 与钉同；ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 8418604f 与钉同。main 头 3403f77b 与 dc82130e 的 pr 红：records 报 R29.73 条下的 `.work/` 路径未标本机，补标；CodeQL 绿
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3780,7 +3781,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因在组件库 `ely-documents` 的 `render/math_text.rs`：整条行内公式是一张图、其下不换行空格串宽于行时被 gpui 强行断开，`place` 只取末行余下宽度，`paint` 以负偏移居中，公式左越正文、其后“）。”叠在公式中部。候选修复（只改该文件：顶层关系符与二元加减号后断开、每段单独排、跨行时从起点画且不取负偏移；`render::` 40 条过、clippy 净）存为补丁，照 #62、#63 的做法开组件库议题附上，由组件库修后改 pin。已办：组件库议题 #66（附补丁），等其修复后改 pin
 - [ ] R29.73 新议题 #252（ywenhao，09:56Z，功能请求）：ElyMark 查看状态下点任务列表复选框直接切换 `[ ]`/`[x]`
   - 做法（推荐，扫描取）：查看状态的复选框可点，只改源文件该项的方括号内一字，经文档的编辑路径记一步撤销、标已修改；只读文件不可点；组件库缺的照 R29.72 的做法开组件库议题；reviewer 审，verify 通过即完成；writer 撰答复
-  - 复选框由组件库 `ely-documents` 的 `render/blocks.rs` 画，查看状态拒一切编辑；候选补丁（只改 `ely-documents`：解析时记各任务框的字节，查看与可视状态点框经正常编辑路径改一字、一步撤销，只读与纯渲染器不可点；647 条单测、31 条文档测试过，clippy 净）存于 `.work/252/task_toggle.patch`。已办：组件库议题 #68（附补丁），等其修复后改 pin
+  - 复选框由组件库 `ely-documents` 的 `render/blocks.rs` 画，查看状态拒一切编辑；候选补丁（只改 `ely-documents`：解析时记各任务框的字节，查看与可视状态点框经正常编辑路径改一字、一步撤销，只读与纯渲染器不可点；647 条单测、31 条文档测试过，clippy 净）存于 `.work/252/task_toggle.patch`（本机，未入库）。已办：组件库议题 #68（附补丁），等其修复后改 pin
+
+- [ ] R29.74 新议题 #253（magisk-for-arm，13:25Z，功能请求）：ElyDoc、ElyTable、ElyShow、ElyPDF 平滑滚动，手感如 MS Office
+  - 做法（推荐，冻结补扫取）：滚轮的整行刻度改为短动画滚到目标（每段不超过 220 毫秒，取 `motion::duration()`，减少动效与软件渲染下即跳），触控板的连续滚动照旧逐帧跟手；先查 LOK 画布与 PDF 页面栈的滚动入口，gpui 缺的照组件库与 ely-gpui-pre 的修法；reviewer 审，verify 通过即完成；writer 撰答复
 
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
