@@ -3802,6 +3802,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
   - 前置（2026-12-18 加）：补丁 0245、0246 随 R29.69、R29.71 进入，四台机器的共享引擎须连同 0242–0244 一起重建
   - 重建（2026-12-18 17:10Z 起）：发布机 7884 `engines/lo-build-0246.log` EXIT 0，内核 25fe8328（Cygwin 的 git 嫌目录属主，构建脚本以环境变量 `safe.directory` 放行，未改机器配置）；本机内核 7d074788 已带 0246；Omarchy 在 AlmaLinux 容器里构建中（`engines/lo-build-0246.log`）
+  - 待办：CI 0a2e6f5b pr 未绿（d7659895、abe7542e 同）：只 verify (ubuntu-24.04) 败，三次运行于 18:26Z 同时起，两次在 ElyPDF 单测中途“runner has received a shutdown signal”（exit 143），一次跑满 63 分钟、日志取不到；两份日志里未完成的共同一条是 `tests::view::a_zoom_on_the_right_hand_page_keeps_its_spot`（本机 3.3 秒过，不经滚轮）；b5f47d7d 的 ubuntu 21 分钟过。先重跑该任务（21:3xZ）看是否复现
   - 待办：Mac mini 的两份共享引擎（`~/ely-share`、`~/ely-share-x86_64`）的 `engines/lo-src` 已无 `workdir`、`instdir` 与配置，arm64 的 `.git` 为本次重建新建（12-14 重建 0241 之后两树被移除，原因未知）；须整套重建。arm64 首次重建在 `autogen.sh` 段错误退出（EXIT 139，`autogen.sh --help` 正常），重跑后 configure 报 `/usr/bin/gperf` 3.0.3 过旧：SSH 下 PATH 中 `/usr/bin` 在 Homebrew 之前（以前树已配置，不跑 configure）；`~/ely-share/rebuild-0246-arm.sh` 前置 `/opt/homebrew/bin` 后重跑 arm64（`~/ely-share/rebuild-0246-arm.log`），Intel 接在其后、同一 PATH（`~/ely-share-x86_64/rebuild-0246.log`），先停了未带 PATH 的 Intel 那次
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
