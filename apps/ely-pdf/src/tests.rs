@@ -19,6 +19,7 @@ mod editing;
 mod epub;
 mod failed_open;
 mod flip;
+mod glide;
 mod input;
 mod locked;
 mod moving;

@@ -74,6 +74,9 @@ impl Render for LokView {
             self.keep_scroll(|view| view.geom.dpi = dpi);
             self.retire_tiles();
         }
+        if self.glide_on() {
+            window.request_animation_frame();
+        }
         self.paint_light();
         self.hear(window, cx);
         let this = cx.entity().clone();

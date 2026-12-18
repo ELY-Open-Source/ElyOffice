@@ -14,29 +14,37 @@ use crate::{Mouse, Rect};
 impl LokView {
     /// Scrolls by view pixels, clamped to the document (LOK-04).
     pub(super) fn scroll_by(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
-        self.scroll.0 -= self.geom.twips_of(dx);
-        self.scroll.1 -= self.geom.twips_of(dy);
-        self.clamp_scroll();
-        cx.notify();
+        let by = [self.geom.twips_of(dx), self.geom.twips_of(dy), 0, 0];
+        self.move_by(by, cx);
     }
 
     /// Keeps the viewport inside the document (LOK-04).
     pub(super) fn clamp_scroll(&mut self) {
+        let ((mx, my), (ox, oy)) = self.scroll_limits();
+        self.scroll = (self.scroll.0.clamp(0, mx), self.scroll.1.clamp(0, my));
+        if let Some(split) = self.split.as_mut() {
+            split.first = (split.first.0.clamp(0, ox), split.first.1.clamp(0, oy));
+        }
+        self.let_go_of_pick();
+    }
+
+    /// The farthest main scroll and first-pane start, in twips.
+    pub(super) fn scroll_limits(&self) -> ((i32, i32), (i32, i32)) {
         let (vw, vh) = (
             self.geom.twips_of(self.viewport.0),
             self.geom.twips_of(self.viewport.1),
         );
         let extent = self.extent();
         let ((fx, fy), (lx, ly)) = (self.frozen_tiles(), self.lead());
-        self.scroll.0 = self.scroll.0.clamp(0, (extent.0 - vw + fx - lx).max(0));
-        self.scroll.1 = self.scroll.1.clamp(0, (extent.1 - vh + fy - ly).max(0));
-        if let Some(split) = self.split.as_mut() {
-            split.first = (
-                split.first.0.clamp(0, (extent.0 - fx).max(0)),
-                split.first.1.clamp(0, (extent.1 - fy).max(0)),
-            );
-        }
-        self.let_go_of_pick();
+        // Wide, so an extent near the integer's end cannot wrap.
+        let room = |parts: [i32; 4]| {
+            let [end, view, first, lead] = parts.map(i64::from);
+            (end - view + first - lead).clamp(0, i64::from(i32::MAX)) as i32
+        };
+        (
+            (room([extent.0, vw, fx, lx]), room([extent.1, vh, fy, ly])),
+            (room([extent.0, 0, -fx, 0]), room([extent.1, 0, -fy, 0])),
+        )
     }
 
     /// Scrolls the wheel in twips, clamped to the document (LOK-04).
@@ -51,29 +59,44 @@ impl LokView {
 
     /// Scrolls by a wheel event; split panes scroll apart.
     pub(super) fn wheel_scroll(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
-        let (dx, dy) = match event.delta {
-            ScrollDelta::Pixels(point) => (f32::from(point.x), f32::from(point.y)),
-            ScrollDelta::Lines(point) => (point.x * 40.0, point.y * 40.0),
+        let ((dx, dy), lines) = match event.delta {
+            ScrollDelta::Pixels(point) => ((f32::from(point.x), f32::from(point.y)), None),
+            ScrollDelta::Lines(point) => ((point.x * 40.0, point.y * 40.0), Some(point)),
         };
         let local = event.position - self.origin;
         let at = (
             f32::from(local.x) - self.spare.0,
             f32::from(local.y) - self.spare.1,
         );
-        let geom = self.geom;
-        let Some(split) = self.split.as_mut() else {
-            return self.scroll_by(dx, dy, cx);
+        let mut by = [self.geom.twips_of(dx), self.geom.twips_of(dy), 0, 0];
+        // The pointer's pane takes each axis's share.
+        if let Some(split) = self.split {
+            if at.0 < split.size.0 {
+                by.swap(0, 2);
+            }
+            if at.1 < split.size.1 {
+                by.swap(1, 3);
+            }
+        }
+        let Some(lines) = lines else {
+            return self.move_by(by, cx);
         };
-        let (mut rest_x, mut rest_y) = (dx, dy);
-        if at.0 < split.size.0 {
-            split.first.0 -= geom.twips_of(dx);
-            rest_x = 0.0;
+        // A notch moves each pane at most what it shows.
+        let ((fx, fy), (vw, vh)) = (
+            self.frozen_tiles(),
+            (
+                self.geom.twips_of(self.viewport.0),
+                self.geom.twips_of(self.viewport.1),
+            ),
+        );
+        let shown = [vw - fx, vh - fy, fx, fy].map(|shown| shown.max(0));
+        let by = std::array::from_fn(|at| by[at].clamp(-shown[at], shown[at]));
+        // Fractions come from touchpads and fine wheels: no glide.
+        let whole = |lines: f32| lines.fract() == 0.0;
+        match whole(lines.x) && whole(lines.y) {
+            true => self.glide_by(by, cx),
+            false => self.move_by(by, cx),
         }
-        if at.1 < split.size.1 {
-            split.first.1 -= geom.twips_of(dy);
-            rest_y = 0.0;
-        }
-        self.scroll_by(rest_x, rest_y, cx);
     }
 
     /// A newly selected object, such as a chart, shows.
@@ -85,6 +108,7 @@ impl LokView {
 
     /// Scrolls print-twips `rect` into view; frozen parts always show.
     pub fn show(&mut self, rect: Rect, cx: &mut Context<Self>) {
+        self.stop_glide();
         let before = (self.scroll, self.reach, self.split);
         let (x, y, w, h) = self.tile_rect(rect);
         let ((fx, fy), (lx, ly)) = (self.frozen_tiles(), self.lead());
@@ -119,6 +143,7 @@ impl LokView {
 
     /// Shows a search match, well clear of the edges.
     pub fn show_found(&mut self, rect: Rect, cx: &mut Context<Self>) {
+        // `show` ends any glide first.
         self.show(rect, cx);
         let (_, y, _, h) = self.tile_rect(rect);
         let ((_, fy), (_, ly)) = (self.frozen_tiles(), self.lead());
@@ -160,6 +185,7 @@ impl LokView {
     /// Freezes before `frozen`, in print twips.
     pub fn set_frozen(&mut self, frozen: (i32, i32), cx: &mut Context<Self>) {
         if self.frozen != frozen {
+            self.stop_glide();
             log::info!("lok: frozen at {frozen:?}");
             // A new freeze ends a split; unfreezing reports stepwise.
             if self.frozen == (0, 0) {
@@ -172,6 +198,7 @@ impl LokView {
 
     /// Splits at the cell cursor, or ends the split.
     pub fn toggle_split(&mut self, cx: &mut Context<Self>) {
+        self.stop_glide();
         if self.split.is_some() {
             // The second panes' cells stay where they are.
             let (fx, fy) = self.frozen_tiles();
@@ -310,9 +337,14 @@ impl LokView {
         // Either pane scrolling ahead extends the sheet.
         let (lx, ly) = self.lead();
         let (ox, oy) = self.split.map_or((0, 0), |split| split.first);
+        // Saturating: a huge wheel step may aim far past it.
+        let ahead = |lead: i32, scroll: i32, first: i32, view: f32| {
+            let twice = self.geom.twips_of(view).saturating_mul(2);
+            lead.saturating_add(scroll).max(first).saturating_add(twice)
+        };
         let ahead = (
-            (lx + self.scroll.0).max(ox) + 2 * self.geom.twips_of(self.viewport.0),
-            (ly + self.scroll.1).max(oy) + 2 * self.geom.twips_of(self.viewport.1),
+            ahead(lx, self.scroll.0, ox, self.viewport.0),
+            ahead(ly, self.scroll.1, oy, self.viewport.1),
         );
         (w.max(ahead.0.min(end.0)), h.max(ahead.1.min(end.1)))
     }
@@ -482,7 +514,7 @@ impl LokView {
 }
 
 /// The view's scroll, as its bars read and move it.
-struct Kept(Entity<LokView>);
+pub(super) struct Kept(pub(super) Entity<LokView>);
 
 impl ScrollModel for Kept {
     fn place(&self, axis: Axis, cx: &App) -> Option<ScrollPlace> {
@@ -491,6 +523,7 @@ impl ScrollModel for Kept {
 
     fn set(&self, axis: Axis, ratio: f32, cx: &mut App) {
         self.0.update(cx, |view, cx| {
+            view.stop_glide();
             let (span, full, at) = view.along(axis);
             let shown = view.geom.twips_of(span);
             let to = (ratio * (full.max(at + shown) - shown) as f32) as i32;

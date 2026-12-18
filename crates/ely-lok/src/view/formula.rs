@@ -20,6 +20,9 @@ pub(super) use completion::Completion;
 impl LokView {
     /// The sheet shown, which reference marks follow.
     pub fn set_part(&mut self, part: usize) {
+        if self.part != part {
+            self.stop_glide();
+        }
         self.part = part;
     }
 

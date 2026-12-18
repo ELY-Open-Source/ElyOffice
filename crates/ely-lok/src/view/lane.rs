@@ -411,6 +411,7 @@ impl LokView {
                         Ok(Some(Back::Copied)) => self.light_ants(),
                         Ok(Some(Back::Shown(part) | Back::Sheet(_, part))) if part != self.part => {
                             // The worker turned in order.
+                            self.stop_glide();
                             self.part = part;
                             self.invalidate(cx);
                         }

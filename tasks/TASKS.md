@@ -3783,13 +3783,26 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 做法（推荐，扫描取）：查看状态的复选框可点，只改源文件该项的方括号内一字，经文档的编辑路径记一步撤销、标已修改；只读文件不可点；组件库缺的照 R29.72 的做法开组件库议题；reviewer 审，verify 通过即完成；writer 撰答复
   - 复选框由组件库 `ely-documents` 的 `render/blocks.rs` 画，查看状态拒一切编辑；候选补丁（只改 `ely-documents`：解析时记各任务框的字节，查看与可视状态点框经正常编辑路径改一字、一步撤销，只读与纯渲染器不可点；647 条单测、31 条文档测试过，clippy 净）存于 `.work/252/task_toggle.patch`（本机，未入库）。已办：组件库议题 #68（附补丁），等其修复后改 pin
 
-- [ ] R29.74 新议题 #253（magisk-for-arm，13:25Z，功能请求）：ElyDoc、ElyTable、ElyShow、ElyPDF 平滑滚动，手感如 MS Office
+- [x] R29.74 新议题 #253（magisk-for-arm，13:25Z，功能请求）：ElyDoc、ElyTable、ElyShow、ElyPDF 平滑滚动，手感如 MS Office；R29.75 复审通过
   - 做法（推荐，冻结补扫取）：滚轮的整行刻度改为短动画滚到目标（每段不超过 220 毫秒，取 `motion::duration()`，减少动效与软件渲染下即跳），触控板的连续滚动照旧逐帧跟手；先查 LOK 画布与 PDF 页面栈的滚动入口，gpui 缺的照组件库与 ely-gpui-pre 的修法；reviewer 审，verify 通过即完成；writer 撰答复
+  - 做：LOK 画布 `crates/ely-lok/src/view/glide.rs`（滚轮刻度经 `glide_by` 加到目标、从当前位置以 `motion::duration(BASE)` 与 `ease_out_cubic` 重新起滑，`render` 开头 `glide_on` 推进，只在滑动中请求下一帧；触控板像素、滚动条、`show`、缩放、`hide` 与夹到边界即止；减少动效即跳）；ElyPDF `apps/ely-pdf/src/glide.rs`（`edge_layer` 的捕获阶段接刻度，目标夹到 `max_offset`，`forget_place` 与 `go_to` 即止，翻页模式照旧）。新测：`view::tests::glide` 7 条、ely-pdf `tests::glide` 8 条与 `glide` 单测 4 条；`view::` 190 条、ely-pdf 243 条过，clippy 净；送第 1 轮
+  - 第 1 轮 FAIL（`tasks/reviews/R29.74-r1.md`）：① LOK 逐档目标未按轴夹限，触边前反向落点错、单轴或分窗触边即停全程；② 同位置的跳页、返回、适配与切工作表不止滑动；③ PDF 触控板与方向键从未到达的目标判边界与步长；④ PDF 的 `Engine::hide` 为空，切回标签跳到旧目标。另登记 Windows 整页滚动的极值须防溢出。改，送第 2 轮
+  - 第 2 轮 FAIL（`tasks/reviews/R29.74-r2.md`）：上轮四条已修；新两条：① LOK 以 ±2^29 twips 截绝对坐标，高于此的合法工作表向下滚反而上跳；② PDF 单页模式 `wheel_turn` 只累计翻页距离时也止滑动，停在未到顶处。改，送第 3 轮
+  - 顾问（第二次打回，报告 z2nf8xi1）：不换结构；PDF 补“末次写下的位置”兜底（别处动了滚动即弃滑动）；LOK 余下三处写滚动的入口显式止滑动；不足一行的滚轮小数照旧即跳；一档至多一屏（Windows 整页滚动）；冻结窗格补测。登记（不在本条做）：只缓动绘制偏移、逻辑位置即跳的结构；高于 `i32::MAX` twips 的表；大表上滑动的帧时实测。范围：ElyShow 幻灯片条、PDF 缩略图与其余 gpui 列表不滑动
+  - 第 3 轮 FAIL（`tasks/reviews/R29.74-r3.md`），三轮不过，lead 读 diff 判根因再修：① LOK 的安全上限仍取半个 i32，行高 1200 twips 的合法表被截，改为 `i32::MAX`、下限 0；② PDF 减少动效直交 gpui，绕过一屏上限，改为同一上限的移动即时落位并消费事件；③ PDF 先限幅后选轴，改为先按原始位移选主轴再限一屏；④ 两边以 `abs >= 1` 判整行，1.5 行仍滑动，改为只整数行滑动。测试：高表改 1200 twips、起点 1,200,000,000；LOK 与 PDF 各加 1.5 行即时移动；PDF 加减少动效的巨档一屏与 `(-16,-17)` 取纵向。四处各还原旧行，对应测试皆败；`view::` 199 条、ely-pdf 250 条过，clippy 净。复审见 R29.75
+
+- [x] R29.75 R29.74 第 3 轮余项的复审：lead 所修四条（LOK 安全上限、PDF 减少动效一屏、PDF 先选轴、只整数行滑动）
+  - 依赖：R29.74。完成标准：reviewer PASS（`tasks/reviews/R29.75-r1.md`），verify 通过
+  - 第 1 轮 PASS（`tasks/reviews/R29.75-r1.md`；登记：PDF 测试名沿用旧实现，已改为 `reduced_motion_moves_a_notch_at_once`）
+  - 全量 verify 败 6 条 ElyDoc `navigate::tests::pages`：其 `wheel` 助手发一档后即读位置，滑动未落地。改助手：发档后推进时钟 5×60 ms 并逐帧绘制，测试原意（滚到第 2 页后返回、跳转）不变；`navigate::` 21 条过
+  - `python3 scripts/verify.py` 通过（3430 过、0 败、10 忽略，内核 7d074788）；待办：#253 回复并关闭（writer 稿，`.work/replies/253.md`（本机，未入库））
 
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
   - 前置（2026-12-18 加）：补丁 0245、0246 随 R29.69、R29.71 进入，四台机器的共享引擎须连同 0242–0244 一起重建
+  - 重建（2026-12-18 17:10Z 起）：发布机 7884 `engines/lo-build-0246.log` EXIT 0，内核 25fe8328（Cygwin 的 git 嫌目录属主，构建脚本以环境变量 `safe.directory` 放行，未改机器配置）；本机内核 7d074788 已带 0246；Omarchy 在 AlmaLinux 容器里构建中（`engines/lo-build-0246.log`）
+  - 待办：Mac mini 的两份共享引擎（`~/ely-share`、`~/ely-share-x86_64`）的 `engines/lo-src` 已无 `workdir`、`instdir` 与配置，arm64 的 `.git` 为本次重建新建（12-14 重建 0241 之后两树被移除，原因未知）；须整套重建。arm64 首次重建在 `autogen.sh` 段错误退出（EXIT 139，`autogen.sh --help` 正常），已重跑（`~/ely-share/rebuild-0246-arm.log`）；Intel 在 Rosetta 下重建中（`~/ely-share-x86_64/rebuild-0246.log`）
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R29.90。文件：`docs/acceptance.md`

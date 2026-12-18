@@ -99,6 +99,7 @@ impl LokView {
 
     /// Rescales, keeping the scrolling pane's start in place.
     pub(super) fn keep_scroll(&mut self, change: impl FnOnce(&mut Self)) {
+        self.stop_glide();
         // The view's own start, not a held screen's.
         let (lx, ly) = self.lead();
         let start = self.print_of((lx + self.scroll.0, ly + self.scroll.1));

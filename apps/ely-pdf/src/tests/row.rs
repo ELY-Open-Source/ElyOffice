@@ -46,7 +46,7 @@ fn shift_and_the_wheel_scroll_a_row_of_pages_across() {
             break;
         }
         cx.simulate_event(notch.clone());
-        frames(cx);
+        super::flip::glided(cx);
     }
     assert!(
         -f32::from(offset(cx).x) >= second,

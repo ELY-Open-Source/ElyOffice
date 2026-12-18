@@ -281,8 +281,12 @@ impl PdfView {
         let (sunken, paper) = (cx.theme().colors.sunken, gpui::white());
         let laid = self.laid_out();
         if let Some((x, y)) = self.go_to.take() {
+            // A jump ends any glide.
+            self.glide = None;
             self.scroll.set_offset(point(px(-x), px(-y)));
         }
+        // Before the pages shown are found, so they follow.
+        self.glide_frame(window, cx);
         let (left, top) = (
             -f32::from(self.scroll.offset().x),
             -f32::from(self.scroll.offset().y),

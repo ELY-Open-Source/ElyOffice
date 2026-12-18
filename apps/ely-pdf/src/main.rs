@@ -13,6 +13,7 @@ mod editing;
 mod edits;
 mod engine;
 mod flip;
+mod glide;
 mod highlight;
 mod history;
 mod keys;

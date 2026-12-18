@@ -21,6 +21,7 @@ mod clock;
 mod edge;
 mod formula;
 mod geom;
+mod glide;
 pub use geom::Geom;
 mod handles;
 mod held;
@@ -66,6 +67,8 @@ pub struct LokView {
     doc: Doc,
     geom: Geom,
     scroll: (i32, i32),
+    /// A wheel notch still gliding to its place.
+    glide: Option<glide::Glide>,
     doc_size: (i32, i32),
     generation: u64,
     tiles: HashMap<(i32, i32), TileEntry>,
@@ -241,6 +244,7 @@ impl LokView {
                 dpi: 1.0,
             },
             scroll: (0, 0),
+            glide: None,
             doc_size: (width as i32, height as i32),
             generation: 0,
             tiles: HashMap::new(),
@@ -338,6 +342,7 @@ impl LokView {
     /// Zooms so one page fits the viewport, from now on.
     pub fn fit_page(&mut self, cx: &mut Context<Self>) {
         if !self.fit {
+            self.stop_glide();
             self.fit = true;
             cx.emit(Zoomed);
             cx.notify();

@@ -85,6 +85,13 @@ fn wheel(shown: &mut VisualTestContext, lines: f32) {
         ..Default::default()
     });
     frame(shown);
+    // A notch glides; let it land.
+    for _ in 0..5 {
+        shown
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(60));
+        frame(shown);
+    }
 }
 
 fn back(shown: &mut VisualTestContext, docs: &Entity<Docs>) {

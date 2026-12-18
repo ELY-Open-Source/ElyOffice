@@ -242,7 +242,8 @@ fn ctrl_and_a_wheel_notch_step_the_zoom_once() {
         cx.update(|_, app| (view.read(app).zoom, view.read(app).scroll.offset().y))
     };
     cx.simulate_event(wheel(other, -3.0));
-    frames(cx);
+    // Past the plain notch's glide.
+    super::flip::glided(cx);
     let (zoom, scrolled) = read(cx);
     assert_eq!(zoom, Zoom::Scale(1.0), "only Ctrl, or Cmd on macOS");
     assert!(scrolled < px(0.0), "a plain wheel scrolls");

@@ -8,17 +8,17 @@ use super::{file, frames, settle, shown, windowed};
 use crate::layout::{Mode, Zoom};
 use crate::view::PdfView;
 
-fn current(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> usize {
+pub(super) fn current(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> usize {
     cx.update(|_, app| view.read(app).current)
 }
 
-fn offset(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> (f32, f32) {
+pub(super) fn offset(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> (f32, f32) {
     let offset = cx.update(|_, app| view.read(app).scroll.offset());
     (-f32::from(offset.x), -f32::from(offset.y))
 }
 
 /// The scroll handle rounds below a thousandth.
-fn near(a: f32, b: f32) -> bool {
+pub(super) fn near(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.01
 }
 
@@ -30,7 +30,14 @@ fn end(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> f32 {
     })
 }
 
-fn set(cx: &mut VisualTestContext, view: &Entity<PdfView>, mode: Mode, zoom: Zoom) {
+/// Past a wheel's glide, drawn where it lands.
+pub(super) fn glided(cx: &mut VisualTestContext) {
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(250));
+    frames(cx);
+}
+
+pub(super) fn set(cx: &mut VisualTestContext, view: &Entity<PdfView>, mode: Mode, zoom: Zoom) {
     cx.update(|_, app| {
         view.update(app, |view, cx| {
             view.change(|view, _| (view.mode, view.zoom) = (mode, zoom), cx)
@@ -39,7 +46,7 @@ fn set(cx: &mut VisualTestContext, view: &Entity<PdfView>, mode: Mode, zoom: Zoo
     frames(cx);
 }
 
-fn opened<'a>(
+pub(super) fn opened<'a>(
     cx: &'a mut TestAppContext,
     dir: &std::path::Path,
 ) -> (Entity<PdfView>, &'a mut VisualTestContext) {
@@ -189,14 +196,17 @@ fn a_wheel_notch_scrolls_as_far_as_in_documents() {
         (6.0, 0.0),
     ] {
         cx.simulate_event(notch(y));
-        frames(cx);
+        glided(cx);
         let got = offset(cx, &view).1;
         assert!(
             near(got, expected),
             "a notch scrolls 120 pixels: {got}, not {expected}"
         );
     }
-    // A notch and trackpad pixels in one frame add up.
+    // Jumps, as reduced motion has: notch and pixels add.
+    cx.update(|_, app| {
+        ely_gpui_component::theme::Theme::update(app, |theme| theme.reduced_motion = true)
+    });
     cx.simulate_event(notch(-3.0));
     cx.simulate_event(ScrollEvent {
         position: at,
@@ -208,10 +218,13 @@ fn a_wheel_notch_scrolls_as_far_as_in_documents() {
     assert!(near(both, 150.0), "both moves count: {both}");
     // The scroll's own end, as a trackpad stops at.
     let bottom = f32::from(cx.update(|_, app| view.read(app).scroll.max_offset()).y);
+    cx.update(|_, app| {
+        ely_gpui_component::theme::Theme::update(app, |theme| theme.reduced_motion = false)
+    });
     for _ in 0..1000 {
         cx.simulate_event(notch(-3.0));
     }
-    frames(cx);
+    glided(cx);
     let got = offset(cx, &view).1;
     assert!(
         near(got, bottom),
@@ -244,7 +257,7 @@ fn a_wheel_forgets_the_place_a_resize_or_restore_would_bring_back() {
     for _ in 0..20 {
         cx.simulate_event(notch.clone());
     }
-    frames(cx);
+    glided(cx);
     assert!(
         cx.update(|_, app| view.read(app).layout_anchor.is_none()),
         "the wheel forgets it"
@@ -262,7 +275,7 @@ fn a_wheel_forgets_the_place_a_resize_or_restore_would_bring_back() {
     });
     let before = offset(cx, &view).1;
     cx.simulate_event(notch);
-    frames(cx);
+    glided(cx);
     assert!(
         cx.update(|_, app| view.read(app).restore_view.is_none()),
         "the wheel drops the restore"

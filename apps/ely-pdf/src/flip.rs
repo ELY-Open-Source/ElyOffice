@@ -34,11 +34,11 @@ pub struct Way {
 }
 
 impl PdfView {
-    /// The scroll, a pending jump first, and its ends.
-    fn spot(&self) -> ((f32, f32), (f32, f32)) {
+    /// The scroll, a jump or notch target first; its ends.
+    pub(crate) fn spot(&self) -> ((f32, f32), (f32, f32)) {
         let offset = self.scroll.offset();
-        let at = self
-            .go_to
+        let at = (self.go_to)
+            .or(self.live_glide().map(|glide| glide.to))
             .unwrap_or((-f32::from(offset.x), -f32::from(offset.y)));
         let laid = self.laid_out();
         let room = (
@@ -113,6 +113,8 @@ impl PdfView {
 
     /// An arrow: one step, or a turn at the edge.
     pub fn arrow(&mut self, way: Way, cx: &mut Context<Self>) {
+        // From where a glide stands, not its target.
+        self.stop_glide(cx);
         let ((x, y), (end_x, end_y)) = self.spot();
         let (at, (low, high)) = match way.across {
             true => (x, self.span_across(end_x)),
@@ -176,7 +178,15 @@ pub fn edge_layer(view: Entity<PdfView>) -> impl IntoElement {
                     && hitbox.should_handle_scroll(window)
                 {
                     let line = px(LINE);
-                    if view.update(cx, |view, cx| view.wheel_turn(event, line, cx)) {
+                    let taken = view.update(cx, |view, cx| {
+                        // Only whole notches go on from the target.
+                        if !crate::glide::whole_notch(event) {
+                            view.stop_glide(cx);
+                        }
+                        // A notch at the edge turns; its jump ends gliding.
+                        view.wheel_turn(event, line, cx) || view.wheel_glide(event, line, cx)
+                    });
+                    if taken {
                         cx.stop_propagation();
                     }
                 }

@@ -78,6 +78,8 @@ pub struct PdfView {
     pub chosen: Option<usize>,
     /// Where to scroll once laid out, (x, y) content pixels.
     pub go_to: Option<(f32, f32)>,
+    /// Wheel notches gliding the pages; any other scroll ends it.
+    pub glide: Option<crate::glide::Glide>,
     /// A tile is on its way from the worker.
     pub painting: bool,
     /// The way pages last turned: 1 on, -1 back.
@@ -236,6 +238,7 @@ impl PdfView {
             found: Vec::new(),
             chosen: None,
             go_to: None,
+            glide: None,
             painting: false,
             heading: 1,
             filling: None,
@@ -392,6 +395,7 @@ impl PdfView {
 
     /// The reader moved; no kept place comes back.
     pub(crate) fn forget_place(&mut self) {
+        self.glide = None;
         self.restore_view = None;
         self.layout_anchor = None;
     }

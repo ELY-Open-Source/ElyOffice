@@ -115,6 +115,7 @@ impl LokView {
 
     /// Puts the view back at `place`, as Back asks.
     pub fn return_to(&mut self, place: ViewPlace, cx: &mut Context<Self>) {
+        self.stop_glide();
         self.scroll = self.tile_of(place.at);
         self.clamp_scroll();
         // A jump still on its way does not scroll here.
@@ -158,6 +159,7 @@ impl LokView {
         let Some(page) = self.pages.get(index).copied() else {
             return log::warn!("lok: no page {index} to show");
         };
+        self.stop_glide();
         let (x, y, w, _) = self.tile_rect(page);
         let across = self.geom.twips_of(self.viewport.0);
         self.scroll = (super::scroll::least(x, w, self.scroll.0, across), y);
@@ -168,6 +170,7 @@ impl LokView {
 
     /// Zooms to `zoom`, centring page `index`; `whole` centres downward too.
     fn fit_to(&mut self, zoom: f32, index: usize, whole: bool, cx: &mut Context<Self>) {
+        self.stop_glide();
         let page = self.pages[index];
         let mid = self
             .print_of((0, self.scroll.1 + self.geom.twips_of(self.viewport.1 / 2.0)))
@@ -201,6 +204,7 @@ impl LokView {
     pub fn zoom_at(&mut self, zoom: f32, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
         // A fit below the least stays reachable.
         let zoom = zoom.clamp(LEAST.min(self.geom.zoom), MOST);
+        self.stop_glide();
         let sheet = self.doc.is_sheet();
         let (mut ax, mut ay) = match at {
             Some(at) => (
