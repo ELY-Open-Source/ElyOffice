@@ -3763,7 +3763,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 根因：状态只由 SfxBindings 的空闲定时器推送（首等 300 ms，有请求排队即再等，每次 10 个按槽号），开文件时图块请求不断，字段分批晚到。改：补丁 0246 加 `.uno:ElyStatesNow`（当前视图 `SfxBindings::Update()`，一次推齐），worker 载入后即调一次（`commands::STATES_NOW`）。测试 `a_loaded_document_reports_its_format_at_once`（载入后 100 ms 内已有字体、字号、段落样式、纸张；去掉调用即败）
 - [ ] R29.72 新议题 #249（like-kk，06:31Z，Windows，0.1.21）：ElyMark 打开附件 `显示错误.md` 显示错（两张截图）；日志有 fontdb 读坏字体的警告
   - 做法（推荐，扫描取）：取附件复现，定位是 ElyMark 还是组件库 Markdown 组件；组件库的修在组件库仓库并改 pin；reviewer 审，verify 通过即完成；writer 撰答复
-  - 根因在组件库 `ely-documents` 的 `render/math_text.rs`：整条行内公式是一张图、其下不换行空格串宽于行时被 gpui 强行断开，`place` 只取末行余下宽度，`paint` 以负偏移居中，公式左越正文、其后“）。”叠在公式中部。候选修复（只改该文件：顶层关系符与二元加减号后断开、每段单独排、跨行时从起点画且不取负偏移；`render::` 40 条过、clippy 净）存为补丁，照 #62、#63 的做法开组件库议题附上，由组件库修后改 pin。待办：开组件库议题
+  - 根因在组件库 `ely-documents` 的 `render/math_text.rs`：整条行内公式是一张图、其下不换行空格串宽于行时被 gpui 强行断开，`place` 只取末行余下宽度，`paint` 以负偏移居中，公式左越正文、其后“）。”叠在公式中部。候选修复（只改该文件：顶层关系符与二元加减号后断开、每段单独排、跨行时从起点画且不取负偏移；`render::` 40 条过、clippy 净）存为补丁，照 #62、#63 的做法开组件库议题附上，由组件库修后改 pin。已办：组件库议题 #66（附补丁），等其修复后改 pin
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
