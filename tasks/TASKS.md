@@ -3724,24 +3724,24 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-18T01:17Z：组件库 c53b7384 修了两项，其 macOS gate 败（ely-editor 单测 SIGSEGV），等其 CI 转绿再改 pin
   - 2026-12-18T05:17Z：组件库 82980d3d 关 #62、#63，CI 全绿，main 8418604f（其后只改任务文件）；改 pin 到 8418604f 续做
   - 第 2 轮 PASS（`tasks/reviews/R29.62-r2.md`，pin 8418604f，组件库两项皆修）；`python3 scripts/verify.py` 通过（3388 过、0 败、10 忽略，内核 cbeaf3c7）；完成
-- [ ] R29.63 新议题 #244（ochi-y，02:29Z，Windows，0.1.21）：ElyDoc 打开含多张上下环绕浮动图片的 DOCX，文件 1.4 秒读完，首屏 40 秒仍不出，页数在 14–40 页间反复；附合成样本 elydoc-244.docx 与候选修复 17b90cc3（首屏未齐时已画两屏的图块仍不齐即撤下排队的绘制、停 200 ms 让 Writer 排版，Table、Show 不走）
+- [x] R29.63 新议题 #244（ochi-y，02:29Z，Windows，0.1.21）：ElyDoc 打开含多张上下环绕浮动图片的 DOCX，文件 1.4 秒读完，首屏 40 秒仍不出，页数在 14–40 页间反复；附合成样本 elydoc-244.docx 与候选修复 17b90cc3（首屏未齐时已画两屏的图块仍不齐即撤下排队的绘制、停 200 ms 让 Writer 排版，Table、Show 不走）
   - 做法（推荐，扫描取）：取报告者的提交（作者照留），三条一并以 `--no-ff` 合入；reviewer 审，本机用样本实测，verify 通过即完成；writer 撰答复
   - 合入：`06bdb10f` 以 `--no-ff` 合 17b90cc3（作者照留，未推）。本机用样本实测（调试构建）：0.99 秒载入，日志一次“first screen yields for pagination”，页数 2→57 即稳，首屏正文出现。`cargo test -p ely-lok --features view --lib view::` 179 条过；送第 1 轮（与 R29.62、R29.65 合审）
   - 第 1 轮 PASS（`tasks/reviews/R29.63-r1.md`）；`python3 scripts/verify.py` 通过（3388 过、0 败、10 忽略，内核 cbeaf3c7）
-  - 待办：照 writer 的稿留言 #244 并关闭
+  - 已办：留言 #244（7832095160）并关闭
 - [ ] R29.64 新议题 #245（ochi-y，02:56Z，Windows，0.1.21）：有更宽的横向页时，纵向页按整份文档宽度定留白而偏左（A4 纵横混排偏 2466 twips）；附样本 mixed-a4.docx 与候选修复 848f8eb9（按页平移纸张与图块，点击、光标、选区与缩放随之换算）
   - 做法同 R29.63
   - 本机实测（150% 缩放，窗口 2400 像素宽，Windows）候选 848f8eb9 不对：不带它时纵向页本已略偏右（左空 355、右空 213，截图像素），带上后再右移约 161（即 2466 twips），贴近右缘（左空 515、右空 52）；报告者在 100% 缩放下见的是偏左。故不合入本批，由 lead 自查本机与报告者环境的差别（先核 `doc_size`、`spare` 与侧栏收起时的视口），改好后另审
-- [ ] R29.65 新议题 #246（ochi-y，03:10Z，Windows，0.1.21）：装了仿宋、楷体而无 GB2312 旧字库时，`仿宋_GB2312`、`楷体_GB2312` 都回退到 Noto Serif SC；附样本 elydoc-246-gb2312.docx 与候选修复 99805327（Windows worker 启动时枚举字体，旧名缺而新名在时经 worker 自己的配置层加替换对，保存仍留原名）
+- [x] R29.65 新议题 #246（ochi-y，03:10Z，Windows，0.1.21）：装了仿宋、楷体而无 GB2312 旧字库时，`仿宋_GB2312`、`楷体_GB2312` 都回退到 Noto Serif SC；附样本 elydoc-246-gb2312.docx 与候选修复 99805327（Windows worker 启动时枚举字体，旧名缺而新名在时经 worker 自己的配置层加替换对，保存仍留原名）
   - 做法同 R29.63
   - 合入：`81c914ec` 以 cherry-pick 取 99805327（作者照留，未推；原提交基于 848f8eb9，与其无关，干净落下）。本机装了 FSGB2312、KTGB2312 旧字库，替换不触发，样本显示仿宋正确（即“旧字库在则不动”一支）；lead 加单测 `only_a_missing_legacy_name_with_its_new_face_is_mapped`（无新字体不映射、旧字库在则跳过、名字不分大小写）；送第 1 轮
   - 第 1 轮 FAIL（`tasks/reviews/R29.65-r1.md`，与 R29.63 合审）：① 启动时见旧名缺即设 `Always=true`，VCL 先替换再找原字（`PhysicalFontCollection.cxx` 的 `ImplFontSubstitute` 在查原名之前），文档内嵌的同名旧字体也会被换掉；② 注释超十词。改法（推荐，扫描取）：不取 99805327（本地 81c914ec 未推，已撤），改为内核补丁 0244：`StripScriptFromName` 的后缀表加 `_gb2312`，原名不中时去后缀再找（`仿宋`、`楷体` 经其他名字找到 FangSong、KaiTi），在通用 CJK 回退之前；已装或内嵌的旧字体照先中，文档照留原名，三端皆然。新测 `a_gb2312_name_draws_in_its_family`（Montserrat_GB2312 画成随内核的 Montserrat，各机可跑）。本机重建内核 `engines/lo-build-0244.log`；发布前四台机器的共享引擎重建 0242–0244
   - 本机重建：首次因 unotools 的预编译头出自旧版编译器而败（`lo-build-0244.log`），删 `precompiled_utl.*` 后过（`lo-build-0244b.log`，内核 e7fff570）。旧内核下新测即败（画成 DejaVu Sans），新内核过；本机无“黑体_GB2312”而装了黑体：内核转 PDF，字体为 SimHei，日志“script suffix dropped”；送第 2 轮
   - 第 2 轮 FAIL（`tasks/reviews/R29.65-r2.md`）：① 本机装了旧字库时，文档要 `FangSong_GB2312`（英文旧名）却画成 FangSong：去后缀前只查主名，旧字库的英文名是其“其他名字”；② `docs/compatibility.md` 未随 0244 更新；③ 合审记录未入库、首行 FAIL 归给了已过的 R29.63。改：0244 在去后缀前先按其他名字找完整旧名（`PhysicalFontCollection.cxx`），找到即用；`compatibility.py` 重写（0001–0244，236 个）；合审记录拆为 `R29.63-r1.md`（PASS）与 `R29.65-r1.md`（FAIL）并入库。内核重建 `engines/lo-build-0244c.log`（预编译头同样删 `precompiled_vcl.*`），内核 cbeaf3c7。转 PDF 实测七种名字：FangSong_GB2312、仿宋_GB2312、FangSong GB2312 皆嵌 FangSong_GB2312，KaiTi_GB2312、楷体_GB2312 皆嵌 KaiTi_GB2312（本机装了旧字库），黑体_GB2312 嵌 SimHei，Montserrat_GB2312 嵌 Montserrat；`cargo test -p ely-doc fonts` 过；送第 3 轮
   - 第 3 轮 PASS（`tasks/reviews/R29.65-r3.md`）；`python3 scripts/verify.py` 通过（3388 过、0 败、10 忽略，内核 cbeaf3c7）；发布前四台机器的共享引擎重建 0242–0244
-  - 待办：照 writer 的稿留言 #246（说明改在内核、不取其提交的原因）并关闭
-- [ ] R29.66 #236 报告者 01:48Z 回：删去内容后的副本 ElyShow 能开，原文件不能上传。做法：writer 撰答复，谢过，请 0.1.22 发布后用原文件再试；转等报告者
-  - 待办：照 writer 的稿留言 #236，转等报告者
+  - 已办：留言 #246（7832095379，说明改在内核、不取其提交的原因）并关闭
+- [x] R29.66 #236 报告者 01:48Z 回：删去内容后的副本 ElyShow 能开，原文件不能上传。做法：writer 撰答复，谢过，请 0.1.22 发布后用原文件再试；转等报告者
+  - 已办：留言 #236（7832095600）；等报告者（0.1.22 后用原文件再试）
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
