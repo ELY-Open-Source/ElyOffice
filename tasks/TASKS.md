@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-18T05:17:00Z
+上次扫描：2026-12-18T09:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3421,6 +3421,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-17T21:17Z（T 为 17:17Z）：无新议题与 review；PR #243 只有本方 17:42Z 的答复（已合并，R29.61 完成）；其余等报告者的照等。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 进到 1709da4b（其 PR #57–#61：编辑器行号栏底色、未换行代码横向滚动与滚动条可见模式、diff 折叠与可拖的分隔线、gutter 列与 blame 布局），立 R29.62 改 pin。main 头 ee1eb92f 与 2e03cbee 的 pr 与 CodeQL 皆 success；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报
 扫描 2026-12-18T01:17Z（T 为 2026-12-17T21:17Z）：无新议题、PR、留言与 review；等报告者的照等。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同。组件库 main 进到 c53b7384（T118、T119：自定义高亮下的编辑器量宽、blame 栏限宽，即组件库 #62、#63 的修复，两议题仍开着），其 CI 的 gate (macos-latest) 败于 ely-editor 单测进程 SIGSEGV、pixels 未完，R29.62 等其转绿再做。main 头 883577af 的 pr 只有 verify (macos-15) 被取消，已重跑；CodeQL 与 b408a518、cd80410e 的 pr、CodeQL 皆 success；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报
 扫描 2026-12-18T05:17Z（T 为 01:17Z）：新议题三条，皆 ochi-y（Windows，0.1.21，ElyDoc），各附样本与其 fork 上的候选修复提交（三者是 6fdff0b7 之上的一条链：17b90cc3 → 848f8eb9 → 99805327；仓库只许协作者开 PR）：#244 含浮动图片的 DOCX 首屏一直不出、页数反复，立 R29.63；#245 横竖混排时纵向页在编辑区偏左，立 R29.64；#246 仿宋_GB2312、楷体_GB2312 都回退到 Noto Serif SC，立 R29.65。#236 报告者 01:48Z 回：删去内容后的副本 ElyShow 能开，原文件不能上传，立 R29.66。无新 PR 与 review。crates.io 的 `gpui` 最新 0.3.0 与钉同，ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 进到 8418604f（82980d3d 关 #62、#63，CI 全绿；其后只改任务文件），R29.62 续做。main 头 6fdff0b7 的 pr 与 CodeQL 皆 success，883577af 的 pr 重跑后 success；Dependabot 无开着的警报，代码扫描无 T 以后新建的警报
+扫描 2026-12-18T09:17Z（T 为 05:17Z）：新议题五条：ochi-y 四条（Windows，0.1.21，ElyDoc，共用混淆样本 elydoc-cjk-layout.docx）：#247 首屏等分页约 2.5 秒（候选 cb048666），立 R29.68；#248 未按 `compressPunctuation` 压缩中文标点、表头多换行并多出空页（候选 f4c25ecd、c2d83b18），立 R29.69；#250 快速往返拖纵向滑块时正文停在原页，立 R29.70；#251 格式面板分批补齐、字体字号纸张约晚 2 秒，立 R29.71。like-kk 一条：#249 ElyMark 某文件显示错（附文件与截图），立 R29.72。候选提交在 ochi-y 的 main 上，基于未取的 99805327、be1fba42，只摘所需。#244、#245、#246 只有本方的答复（已关闭），#236 只有本方的答复。无新 PR 与 review。crates.io `gpui` 最新 0.3.0 与钉同（`gpui-pre` 0.3.16 已于 R29.51 弃用）；ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 与五个 rev 同；组件库 main 8418604f 与钉同。main 头 d4afe059 的 pr 红：records 报 R29.64 已勾而末轮未过、未名复审（R29.67 已 PASS 而未写进 R29.64 的条目行），补“R29.67 复审通过”；CodeQL 绿
 
 
 - [x] R29.19 #223 续（R29.18 第 3 轮未决 2 条）：连续看失败只请求一次全量同步；全量同步与只发改动开始前先登出 `held`
@@ -3729,7 +3730,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 合入：`06bdb10f` 以 `--no-ff` 合 17b90cc3（作者照留，未推）。本机用样本实测（调试构建）：0.99 秒载入，日志一次“first screen yields for pagination”，页数 2→57 即稳，首屏正文出现。`cargo test -p ely-lok --features view --lib view::` 179 条过；送第 1 轮（与 R29.62、R29.65 合审）
   - 第 1 轮 PASS（`tasks/reviews/R29.63-r1.md`）；`python3 scripts/verify.py` 通过（3388 过、0 败、10 忽略，内核 cbeaf3c7）
   - 已办：留言 #244（7832095160）并关闭
-- [x] R29.64 新议题 #245（ochi-y，02:56Z，Windows，0.1.21）：有更宽的横向页时，纵向页按整份文档宽度定留白而偏左（A4 纵横混排偏 2466 twips）；附样本 mixed-a4.docx 与候选修复 848f8eb9（按页平移纸张与图块，点击、光标、选区与缩放随之换算）
+- [x] R29.64 新议题 #245（ochi-y，02:56Z，Windows，0.1.21）：有更宽的横向页时，纵向页按整份文档宽度定留白而偏左（A4 纵横混排偏 2466 twips）；附样本 mixed-a4.docx 与候选修复 848f8eb9（按页平移纸张与图块，点击、光标、选区与缩放随之换算）；R29.67 复审通过
   - 做法同 R29.63
   - 本机实测（150% 缩放，窗口 2400 像素宽，Windows）候选 848f8eb9 不对：不带它时纵向页本已略偏右（左空 355、右空 213，截图像素），带上后再右移约 161（即 2466 twips），贴近右缘（左空 515、右空 52）；报告者在 100% 缩放下见的是偏左。故不合入本批，由 lead 自查本机与报告者环境的差别（先核 `doc_size`、`spare` 与侧栏收起时的视口），改好后另审
   - 更正：上条结论错。截屏的 PowerShell 未声明 DPI 感知，150% 缩放下只截到 5120×2160 屏幕左上的 3413×1440，窗口右半（含右栏与标题栏按钮）在截图外，量得的“偏右”是截残所致。实据：裸视图（真内核，样本转 fodt）在 2057 像素宽时纵向页中心比视口中心偏左 164 逻辑像素，即 2466 twips；声明 DPI 感知后截全屏，带 848f8eb9 时纵向页与横向页的中心都落在编辑区中心（±2 像素）。故照原做法取报告者的提交（作者照留）；`cargo test -p ely-lok --features view --lib view::` 过、clippy 过；送第 1 轮
@@ -3748,6 +3749,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R29.66 #236 报告者 01:48Z 回：删去内容后的副本 ElyShow 能开，原文件不能上传。做法：writer 撰答复，谢过，请 0.1.22 发布后用原文件再试；转等报告者
   - 已办：留言 #236（7832095600）；等报告者（0.1.22 后用原文件再试）
 - [x] R29.67 R29.64 第 3 轮后修复的复审（三轮已满后合成的后续任务）：所拖之框、手柄按 `grip.from` 的页放，表格边线辅助线按 `held.page`；`a_held_handle_and_a_stale_screen_keep_their_page_shift` 核实际 `prepare` 的框与手柄；第 1 轮 PASS（`tasks/reviews/R29.67-r1.md`）
+- [ ] R29.68 新议题 #247（ochi-y，05:50Z，Windows，0.1.21）：#244 之后 ElyDoc 首屏仍等到几乎分页完才画，载入到首个图块约 2.5 秒；候选 cb048666（分页期间先画首屏，再恢复常规绘制；启动到首图块中位数 4.77→1.98 秒）
+  - 做法（推荐，扫描取）：摘取 cb048666（作者照留），与 R29.63 的让步合看；reviewer 审，本机用样本实测，verify 通过即完成；writer 撰答复
+- [ ] R29.69 新议题 #248（ochi-y，05:50Z，Windows，0.1.21）：DOCX 设了 `w:characterSpacingControl` 为 `compressPunctuation`，ElyDoc 不压缩中文标点，样例表头多换一行、多出只剩页码的页（64 页，设压缩后 59 页）；候选 f4c25ecd（worker 读文档设置，只对该文档模型设 `CharacterCompressionType`）、c2d83b18（不因此标为已改）
+  - 做法（推荐，扫描取）：摘取两提交（作者照留）；查 Windows 外是否同样缺、内核导入是否该读而未读，能在内核导入里修即改补丁；reviewer 审，verify 通过即完成；writer 撰答复
+- [ ] R29.70 新议题 #250（ochi-y，06:31Z，Windows，0.1.21）：约 60 页 DOCX 里快速上下拖纵向滑块，正文停在原页，松手才跳到目标；期望拖动中持续更新、反向时先画最新位置
+  - 做法（推荐，扫描取）：查拖动中图块请求是否被旧请求排满、是否先画最新位置；修后实测样本；reviewer 审，verify 通过即完成；writer 撰答复
+- [ ] R29.71 新议题 #251（ochi-y，06:57Z，Windows，0.1.21）：ElyDoc 打开样本后格式面板分批补齐：段落样式约晚 1.7 秒、字体字号首行缩进纸张约晚 2.4 秒，页数早已稳定
+  - 做法（推荐，扫描取）：查格式面板各字段的状态来源与首次查询时机，首屏画出即一次取齐；reviewer 审，verify 通过即完成；writer 撰答复
+- [ ] R29.72 新议题 #249（like-kk，06:31Z，Windows，0.1.21）：ElyMark 打开附件 `显示错误.md` 显示错（两张截图）；日志有 fontdb 读坏字体的警告
+  - 做法（推荐，扫描取）：取附件复现，定位是 ElyMark 还是组件库 Markdown 组件；组件库的修在组件库仓库并改 pin；reviewer 审，verify 通过即完成；writer 撰答复
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
