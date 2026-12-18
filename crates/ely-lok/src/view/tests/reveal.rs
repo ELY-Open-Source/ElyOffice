@@ -70,14 +70,20 @@ fn a_held_screen_keeps_its_border_reach() {
     );
 }
 
-/// Prepares frames until one asks for nothing.
+/// Waits for a painted frame, including deferred retries.
 pub(super) fn settle(cx: &gpui::TestAppContext, view: &Entity<LokView>, bounds: Bounds<Pixels>) {
     let deadline = std::time::Instant::now() + crate::client::tests::HANG;
     while std::time::Instant::now() < deadline {
-        cx.update(|app| view.update(app, |view, _| _ = view.prepare(bounds)));
-        if cx.update(|app| view.read(app).fetching.is_empty()) {
+        let ready = cx.update(|app| {
+            view.update(app, |view, _| {
+                !view.prepare(bounds).tiles.is_empty() && view.fetching.is_empty()
+            })
+        });
+        if ready {
             return;
         }
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(20));
         cx.run_until_parked();
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
