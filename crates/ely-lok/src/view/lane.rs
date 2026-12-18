@@ -234,6 +234,11 @@ impl LokView {
         std::mem::take(&mut self.edited_parts)
     }
 
+    /// Now, on gpui's clock.
+    pub(super) fn now(&self) -> Instant {
+        self.lane.clock.now()
+    }
+
     /// The last key's time, on gpui's clock.
     pub fn typed_at(&self) -> Option<Instant> {
         self.lane.typed

@@ -63,6 +63,14 @@ def equation(path):
     ooxml.check(said == "𝑥−𝑏−𝑐a-b1−2𝟛−𝟜5-6\"alpha\"\"𝑎𝑙𝑝ℎ𝑎\"", f"Word reads {said!r}")
 
 
+def compress(path):
+    """Word's punctuation compression survives a save."""
+    with zipfile.ZipFile(path) as archive:
+        settings = ooxml.xml(archive, "word/settings.xml")
+    found = [e.get(ooxml.W + "val") for e in settings.iter(ooxml.W + "characterSpacingControl")]
+    ooxml.check(found == ["compressPunctuation"], f"settings ask for {found}")
+
+
 def toc_end(path):
     """The TOC field ends alone, last in its content control."""
     with zipfile.ZipFile(path) as archive:
@@ -290,7 +298,7 @@ def ole_link(path):
                 and posixpath.normpath(posixpath.join(folder, images[0].get("Target"))) in names, "the preview is in the package")
 
 
-CASES = {"equation": equation, "toc-end": toc_end, "toc-tail": toc_tail, "toc-shape": toc_shape, "toc-alone": toc_alone,
+CASES = {"equation": equation, "compress": compress, "toc-end": toc_end, "toc-tail": toc_tail, "toc-shape": toc_shape, "toc-alone": toc_alone,
          "toc-native": toc_native, "included": included, "included-cached": included_cached,
          "included-table": included_table, "included-edges": included_edges, "ole-link": ole_link,
          "included-plain-open": included_plain_open, "included-plain-mid": included_plain_mid}
@@ -300,6 +308,10 @@ PLAIN = [
     ("word/document.xml", r"(?s)(<w:r>(?:(?!<w:r>).)*?<w:fldChar w:fldCharType=\"end\"/></w:r>)(.*?>After</w:t></w:r>)", r"\2\1"),
 ]
 MUTATIONS = {
+    "compress": [
+        ("word/settings.xml", r'w:val="compressPunctuation"', 'w:val="doNotCompress"'),
+        ("word/settings.xml", r"<w:characterSpacingControl[^>]*/>", ""),
+    ],
     "included-plain-open": PLAIN,
     "included-plain-mid": PLAIN,
     "ole-link": [

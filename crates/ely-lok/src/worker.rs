@@ -403,6 +403,13 @@ fn load(lok: &Lok, url: &str, password: String, filter: &str) -> io::Result<u64>
     crate::events::watch(id, &doc);
     doc.enable_a11y();
     crate::events::seed_a11y(id, &doc.a11y_paragraph()?);
+    // Panels fill from the first batch, not idle ticks.
+    if let Err(error) = doc.command_values(crate::commands::STATES_NOW) {
+        log::warn!(
+            "lok-worker: states wait for idle: {}",
+            crate::logged(&error)
+        );
+    }
     // Settle the first layout; Writer's runs in the background.
     if doc.kind() != 0 {
         doc.post_uno(".uno:Repaginate", None)?;

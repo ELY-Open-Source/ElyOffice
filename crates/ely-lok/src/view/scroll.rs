@@ -459,7 +459,7 @@ impl LokView {
         self.placed_rect(seen, (x + self.shift_at(seen, y), y, w, h))
     }
 
-    fn placed_rect(
+    pub(super) fn placed_rect(
         &self,
         (scroll, geom, spare, split, _): Seen,
         (x, y, w, h): crate::Rect,

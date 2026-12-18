@@ -122,7 +122,7 @@ tests/perf/bigtable.py 输出 行数 宽 高 jpeg|png inline|anchor|tight [英�
 tests/perf/linux.sh [参数]      Linux 上的 bench.py：容器里的 Xvfb、私有 AT-SPI 总线（atspi.py）；`ELY_PERF_TOOL` 换成 load.py 或 pdfs.py，`ELY_PERF_DISPLAY` 换显示号（几个应用同时跑时各用一个），`ELY_PERF_SCREENS` 给 Xvfb 几块屏；设 `MALLOC_ARENA_MAX=2`（几十个渲染线程各占一块分区，开关的内存因此久不平）；记录的 GPU 取自各应用日志里选中的适配器
 tests/perf/pdfs.py [--docs N]  ElyPDF 同时开 N 份 1000 页的 PDF（默认 20）：翻前台那份、逐个切到其余各份，每份须画出页面，各插入一页空白页、保存并读盘核对，记打开、翻页与内存，结果写 docs/perf/<日期>-<机型>-pdf-load-N.md
 tests/perf/pdfscroll.py        ElyPDF 滚轮滚动：图片、文字、矢量三种样本各先匀速、再快甩，上下各一遍，记帧数、超 8.3 ms 的帧、脏到显示的 P95 与最大值及主线程停顿，结果写 docs/perf/<日期>-<机型>-pdf-scroll.md（frames 发行构建；三端都跑，Linux 经 `ELY_PERF_TOOL=pdfscroll.py tests/perf/linux.sh`）
-tests/scripts/ooxml.py <用例> <文件>  不经 LibreOffice 读 DOCX、XLSX、PPTX 并按自算的预期核对（往返用例调用）；ooxml_pivot.py 同法核对透视表的标签与标题属性，ooxml_motion.py 核对视频的淡入与触发序列，ooxml_formula.py 核对公式文字，ooxml_word.py 核对 Word 公式（减号、双线体）与目录
+tests/scripts/ooxml.py <用例> <文件>  不经 LibreOffice 读 DOCX、XLSX、PPTX 并按自算的预期核对（往返用例调用）；ooxml_pivot.py 同法核对透视表的标签与标题属性，ooxml_motion.py 核对视频的淡入与触发序列，ooxml_formula.py 核对公式文字，ooxml_word.py 核对 Word 公式（减号、双线体）、目录与标点压缩设置
 tests/office/compare.ps1 目录   本机 Microsoft Office 经 COM 写出大而复杂的 DOCX、XLSX、PPTX，Ely 内核打开、写入、另存，新引擎重开核对；Office 读回两份，比内容摘要（文字、公式与重算的值、批注、备注、域的目标、动画，Word 更新域后每页的起始），不符即失败（已知差异钉住前后值；须 ELY_LOK_DIR，只在 Windows）
 tests/scripts/deny-rules.sh    deny.sh：列着的重复组过、多余或无着落的 skip 败、去掉的旧版回来败（临时 crate）
 tests/scripts/panics-rules.sh  panics.py：调用方不设 `CARGO_CHECK_SHARED_DEPS` 也过（clippy 由它自设），编不过的代码报出编译器的错与位置，列着的过、测试模块与 build.rs 不算、新处、增多、消失、无理由皆败（临时 crate）

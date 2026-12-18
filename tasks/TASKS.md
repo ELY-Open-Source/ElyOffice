@@ -3752,21 +3752,35 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R29.68 新议题 #247（ochi-y，05:50Z，Windows，0.1.21）：#244 之后 ElyDoc 首屏仍等到几乎分页完才画，载入到首个图块约 2.5 秒；候选 cb048666（分页期间先画首屏，再恢复常规绘制；启动到首图块中位数 4.77→1.98 秒）
   - 做法（推荐，扫描取）：摘取 cb048666（作者照留），与 R29.63 的让步合看；reviewer 审，本机用样本实测，verify 通过即完成；writer 撰答复
   - 摘取 cb048666（作者照留）：原样每次打开都先画首页快照再停常规绘制至多 5×200 ms，`view::tests::reveal` 四条测试败（快照不带选区、测试的假时钟下绘制不续）。改为只在首屏真要让给分页时（R29.63 的让步点）先画一张首页快照，其余照旧；与 R29.64 的居中合用 `tile_screen_rect` 放快照。本机样本实测（调试构建，内核 7d074788）：载入到首个图块 0.38–0.56 s（三次），日志“first page snapshot ready”后 1.3 s 由常规屏替换；报告者基线 2.5 s。`view::` 181 条过
+  - 第 1 轮 FAIL（`tasks/reviews/R29.68-r1.md`）：快照用 `tile_screen_rect` 先加了首页位移，绘制时按纸再加一次，横竖混排居中时右偏 164.4 px。改：快照照常规图块放在未居中处（`placed_rect`），绘制按纸位移；新测 `a_first_page_picture_lies_under_its_centred_page`（1380 px 宽混排，快照左上角与常规图块同处、纸面相同）；送第 2 轮
+  - 第 2 轮 PASS（`tasks/reviews/R29.68-r2.md`）
+  - `python3 scripts/verify.py` 通过（3395 过、0 败、10 忽略，内核 7d074788）；报告者的 cb048666 保留作者单独提交（b76a8f04），收窄与修复另一提交；待办：回复并关闭 #247
 - [ ] R29.69 新议题 #248（ochi-y，05:50Z，Windows，0.1.21）：DOCX 设了 `w:characterSpacingControl` 为 `compressPunctuation`，ElyDoc 不压缩中文标点，样例表头多换一行、多出只剩页码的页（64 页，设压缩后 59 页）；候选 f4c25ecd（worker 读文档设置，只对该文档模型设 `CharacterCompressionType`）、c2d83b18（不因此标为已改）
   - 做法（推荐，扫描取）：摘取两提交（作者照留）；查 Windows 外是否同样缺、内核导入是否该读而未读，能在内核导入里修即改补丁；reviewer 审，verify 通过即完成；writer 撰答复
   - 不取 f4c25ecd、c2d83b18（只在 Windows x64 经 C++ 符号名调 UNO、改已载入文档）：根因是内核 DOCX 导入读到 `characterSpacingControl` 即丢弃。改为补丁 0245：导入映射到文档的 `CharacterCompressionType`（doNotCompress 0、compressPunctuation 1、compressPunctuationAndJapaneseKana 2，缺即照默认），DOCX 导出写回压缩的两值，存后 Word 与 Ely 排版一致。三端同。新样本 `compress.docx`、测试 `word_punctuation_compression_is_kept`（存两次，`ooxml_word.py` 的 compress 及两条变异）。本机样本 64 页 → 59 页，与报告者所设一致
+  - 第 1 轮 FAIL（`tasks/reviews/R29.69-r1.md`）：只缺 `tests/scripts/README.md` 里 ooxml_word.py 的说明；已补；送第 2 轮
+  - 第 2 轮 PASS（`tasks/reviews/R29.69-r2.md`）
+  - `python3 scripts/verify.py` 通过（3395 过、0 败、10 忽略，内核 7d074788）；待办：回复并关闭 #248
 - [ ] R29.70 新议题 #250（ochi-y，06:31Z，Windows，0.1.21）：约 60 页 DOCX 里快速上下拖纵向滑块，正文停在原页，松手才跳到目标；期望拖动中持续更新、反向时先画最新位置
   - 做法（推荐，扫描取）：查拖动中图块请求是否被旧请求排满、是否先画最新位置；修后实测样本；reviewer 审，verify 通过即完成；writer 撰答复
   - 根因：屏缺图块时一直画上一张完整屏（`Whole`），连续拖动时新屏永远不齐，正文停在拖动前。改：等待中滚动又动（同缩放）且已等 120 ms，即画当前位置的页与已到的图块、到一块画一块，输入与光标同按当前位置换算；单次跳转（翻页）仍等整屏。测试 `a_drag_past_waiting_screens_draws_where_the_thumb_is`（短动仍保持、过 120 ms 跟随、回拖即随、最后整屏）；原有整屏测试照过
+  - 第 1 轮 FAIL（`tasks/reviews/R29.70-r1.md`）：① 120 ms 一到，`drawn` 按时钟自行切到目标而画面未重绘，点击可落到未画出的位置；② 留白、宽度、分窗、缩放变化也算滚动；③ 跟随时也画过期图块。改：是否跟随只在每帧绘制时判定并存下（`Hold.passing`，`note_hold` 在 `prepare` 里），`drawn`、`seen`、`repaint` 读存值；只有其余不变、仅滚动位置变才计数，其余变化即重新计时清零；首屏快照在显示时不跟随；跟随时只画未过期的图块。测试加核：过 120 ms 未有新帧时点击仍按原屏、过期图块不画、缩放后重新开始等待；送第 2 轮
+  - 第 2 轮 FAIL（`tasks/reviews/R29.70-r2.md`）：① 跟随中 `drawn` 仍取即时目标，滑块已动而未画时点击提前换页；② 首页快照显示中一拖即不许跟随，等整屏才放开；③ 测试的过期断言可空过、回拖在缩放后未核实际位置。改：`Hold` 存下末帧所画的 `Seen` 与页表，跟随中 `drawn`、`layout_of` 按它；去掉快照中不跟随的限制（静止分页不滚动，不算移动）；测试改为植入一块可见的过期图块并留一块缺失、只改滚动不画时核点击、缩放前核回拖的纸面即当前位置，另加 `a_drag_over_the_first_page_picture_follows_the_thumb`。`view::` 183 条过，clippy 过；送第 3 轮
+  - 第 3 轮 PASS（`tasks/reviews/R29.70-r3.md`）；登记：120 ms 是下一帧绘制时的判断门槛，无新帧时输入坐标不变
+  - `python3 scripts/verify.py` 通过（3395 过、0 败、10 忽略，内核 7d074788）；待办：回复并关闭 #250
 - [ ] R29.71 新议题 #251（ochi-y，06:57Z，Windows，0.1.21）：ElyDoc 打开样本后格式面板分批补齐：段落样式约晚 1.7 秒、字体字号首行缩进纸张约晚 2.4 秒，页数早已稳定
   - 做法（推荐，扫描取）：查格式面板各字段的状态来源与首次查询时机，首屏画出即一次取齐；reviewer 审，verify 通过即完成；writer 撰答复
   - 根因：状态只由 SfxBindings 的空闲定时器推送（首等 300 ms，有请求排队即再等，每次 10 个按槽号），开文件时图块请求不断，字段分批晚到。改：补丁 0246 加 `.uno:ElyStatesNow`（当前视图 `SfxBindings::Update()`，一次推齐），worker 载入后即调一次（`commands::STATES_NOW`）。测试 `a_loaded_document_reports_its_format_at_once`（载入后 100 ms 内已有字体、字号、段落样式、纸张；去掉调用即败）
+  - 第 1 轮 PASS（`tasks/reviews/R29.71-r1.md`）
+  - 全量 verify 三条 `format::mixed` 测试败：其取载入后见到的首个状态，0246 后那是载入时的值。改测试：先等载入时的状态，全选后再取，3 秒无新值即沿用载入值（内核不重发未变的状态）；`client::tests::format` 28 条过。第 2 轮 PASS（`tasks/reviews/R29.71-r2.md`；登记：初值已是 mixed 的样本此助手不能分辨）
+  - `python3 scripts/verify.py` 通过（3395 过、0 败、10 忽略，内核 7d074788）；待办：回复并关闭 #251
 - [ ] R29.72 新议题 #249（like-kk，06:31Z，Windows，0.1.21）：ElyMark 打开附件 `显示错误.md` 显示错（两张截图）；日志有 fontdb 读坏字体的警告
   - 做法（推荐，扫描取）：取附件复现，定位是 ElyMark 还是组件库 Markdown 组件；组件库的修在组件库仓库并改 pin；reviewer 审，verify 通过即完成；writer 撰答复
   - 根因在组件库 `ely-documents` 的 `render/math_text.rs`：整条行内公式是一张图、其下不换行空格串宽于行时被 gpui 强行断开，`place` 只取末行余下宽度，`paint` 以负偏移居中，公式左越正文、其后“）。”叠在公式中部。候选修复（只改该文件：顶层关系符与二元加减号后断开、每段单独排、跨行时从起点画且不取负偏移；`render::` 40 条过、clippy 净）存为补丁，照 #62、#63 的做法开组件库议题附上，由组件库修后改 pin。已办：组件库议题 #66（附补丁），等其修复后改 pin
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
+  - 前置（2026-12-18 加）：补丁 0245、0246 随 R29.69、R29.71 进入，四台机器的共享引擎须连同 0242–0244 一起重建
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R29.90。文件：`docs/acceptance.md`

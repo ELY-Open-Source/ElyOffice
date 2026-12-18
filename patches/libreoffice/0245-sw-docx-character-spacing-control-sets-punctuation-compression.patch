@@ -1,0 +1,88 @@
+sw: DOCX characterSpacingControl sets punctuation compression
+
+#248: Word's <w:characterSpacingControl w:val="compressPunctuation"/>
+in settings.xml was read and dropped, so Writer laid out CJK
+punctuation at full width. Lines broke later than in Word: a table
+header wrapped one more line and pushed a near-empty page out (64
+pages instead of 59 in the sample). The DOCX import now maps the value
+to the document's CharacterCompressionType (doNotCompress 0,
+compressPunctuation 1, compressPunctuationAndJapaneseKana 2), the way
+the .doc import already maps its typography setting; with the element
+absent the default stays. The DOCX export writes the element back for
+the two compressing values, so a saved file keeps its layout in Word
+and here.
+
+--- a/sw/source/writerfilter/dmapper/SettingsTable.cxx
++++ b/sw/source/writerfilter/dmapper/SettingsTable.cxx
+@@ -240,7 +240,15 @@
+     case NS_ooxml::LN_CT_Settings_noPunctuationKerning: //  92526;
+     break;
+     case NS_ooxml::LN_CT_Settings_characterSpacingControl: //  92527;
+-     // doNotCompress, compressPunctuation, compressPunctuationAndJapaneseKana
++    {
++        // Ely #248: Word compresses CJK punctuation when asked to.
++        if (sStringValue == "doNotCompress")
++            m_oCharacterCompression = sal_Int16(0);
++        else if (sStringValue == "compressPunctuation")
++            m_oCharacterCompression = sal_Int16(1);
++        else if (sStringValue == "compressPunctuationAndJapaneseKana")
++            m_oCharacterCompression = sal_Int16(2);
++    }
+     break;
+     case NS_ooxml::LN_CT_Settings_doNotIncludeSubdocsInStats: //  92554; // Do Not Include Content in Text Boxes, Footnotes, and Endnotes in Document Statistics)
+     break;
+@@ -684,6 +692,11 @@
+         }
+     }
+ 
++    // Ely #248: Word's punctuation compression for this document.
++    if (m_oCharacterCompression)
++        xDocumentSettings->setPropertyValue(u"CharacterCompressionType"_ustr,
++                                            uno::Any(*m_oCharacterCompression));
++
+     if (m_bDoNotBreakWrappedTables)
+     {
+         // Map <w:doNotBreakWrappedTables> to the DoNotBreakWrappedTables compat flag.
+--- a/sw/source/writerfilter/dmapper/SettingsTable.hxx
++++ b/sw/source/writerfilter/dmapper/SettingsTable.hxx
+@@ -133,6 +133,8 @@
+     sal_Int32 m_nWordCompatibilityMode;
+     Id m_nView;
+     bool m_bEvenAndOddHeaders;
++    // Ely #248: <w:characterSpacingControl> as CharacterCompressionType.
++    std::optional<sal_Int16> m_oCharacterCompression;
+     bool m_bUsePrinterMetrics;
+     bool embedTrueTypeFonts;
+     bool embedSystemFonts;
+--- a/sw/source/filter/ww8/docxexport.cxx
++++ b/sw/source/filter/ww8/docxexport.cxx
+@@ -65,6 +65,7 @@
+ 
+ #include <IMark.hxx>
+ #include <IDocumentSettingAccess.hxx>
++#include <svl/asiancfg.hxx>
+ #include <IDocumentLayoutAccess.hxx>
+ #include <IDocumentStylePoolAccess.hxx>
+ #include <IDocumentDrawModelAccess.hxx>
+@@ -1456,6 +1457,21 @@
+     if( m_aSettings.evenAndOddHeaders )
+         pFS->singleElementNS(XML_w, XML_evenAndOddHeaders);
+ 
++    // Ely #248: keep Word's punctuation compression.
++    switch (m_rDoc.getIDocumentSettingAccess().getCharacterCompressionType())
++    {
++        case CharCompressType::PunctuationOnly:
++            pFS->singleElementNS(XML_w, XML_characterSpacingControl, FSNS(XML_w, XML_val),
++                                 "compressPunctuation");
++            break;
++        case CharCompressType::PunctuationAndKana:
++            pFS->singleElementNS(XML_w, XML_characterSpacingControl, FSNS(XML_w, XML_val),
++                                 "compressPunctuationAndJapaneseKana");
++            break;
++        default:
++            break;
++    }
++
+     // Has Footnotes
+     if( m_pAttrOutput->HasFootnotes())
+         m_pAttrOutput->WriteFootnoteEndnotePr( pFS, XML_footnotePr, m_rDoc.GetFootnoteInfo(), XML_footnote );

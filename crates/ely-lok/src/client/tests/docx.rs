@@ -32,6 +32,11 @@ fn equation_minus_signs_save_as_math() {
 }
 
 #[test]
+fn word_punctuation_compression_is_kept() {
+    saved_twice("compress.docx", "compress");
+}
+
+#[test]
 fn titled_toc_field_ends_in_its_own_paragraph() {
     saved_twice("toc.docx", "toc-end");
 }

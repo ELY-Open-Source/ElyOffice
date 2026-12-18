@@ -471,6 +471,26 @@ fn a_long_paragraph_of_styles_answers_its_state_at_once() {
     );
 }
 
+/// #251: the format panel's states come with the load.
+#[test]
+fn a_loaded_document_reports_its_format_at_once() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, worker, doc) = open(EMPTY_SPAN);
+    // Writer's idle update waits 300 ms; this asks sooner.
+    let seen = worker.poll_events(&doc, 0, 100).expect("the poll returns");
+    for uno in [
+        ".uno:CharFontName",
+        ".uno:FontHeight",
+        ".uno:StyleApply",
+        ".uno:AttributePageSize",
+    ] {
+        assert!(state(&seen, uno).is_some(), "{uno} waits for idle");
+    }
+}
+
 /// Two styles under one direct look, and an empty span.
 const EMPTY_SPAN: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">

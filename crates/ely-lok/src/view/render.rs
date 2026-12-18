@@ -489,11 +489,15 @@ impl LokView {
         if let Some(scroll) = scroll {
             self.send(scroll);
         }
+        self.note_hold();
+        // Passing screens show only current tiles.
+        let passing = self.passing();
         let ready = slots
             .into_iter()
             .filter_map(|(key, place, clip)| {
                 self.tiles
                     .get(&key)
+                    .filter(|tile| !(passing && tile.stale))
                     .map(|tile| (place, Arc::clone(&tile.image), clip))
             })
             .collect();

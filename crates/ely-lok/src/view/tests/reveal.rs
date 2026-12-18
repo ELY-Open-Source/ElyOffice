@@ -712,3 +712,149 @@ fn page_keys_turn_parts_like_up_and_down() {
         });
     });
 }
+
+/// #250: a scrollbar drag shows where the thumb is.
+#[test]
+fn a_drag_past_waiting_screens_draws_where_the_thumb_is() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    let before = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
+    assert!(!before.tiles.is_empty(), "a whole first screen");
+    let half = cx.update(|app| view.read(app).extent().1 / 2);
+    let drag = |cx: &gpui::TestAppContext, y: i32| {
+        cx.update(|app| {
+            view.update(app, |view, _| {
+                view.scroll.1 = y;
+                view.prepare(bounds)
+            })
+        })
+    };
+    drag(&cx, half / 3);
+    let held = drag(&cx, 2 * half / 3);
+    assert_eq!(drawn(&held), drawn(&before), "a short move still holds");
+    let view_now = |cx: &gpui::TestAppContext| {
+        cx.update(|app| {
+            let view = view.read(app);
+            (view.passing(), view.drawn(), view.target(), view.seen())
+        })
+    };
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(200));
+    let (moving, input, target, _) = view_now(&cx);
+    assert!(
+        !moving && input != target,
+        "no frame yet: clicks keep the drawn screen"
+    );
+    let passing = drag(&cx, half);
+    let (moving, input, target, seen) = view_now(&cx);
+    assert!(moving, "still dragging, its tiles not in");
+    assert_ne!(
+        passing.pages, before.pages,
+        "the pages under the thumb show"
+    );
+    assert_eq!(
+        (input, seen),
+        (target, target),
+        "clicks and drawing map there"
+    );
+    // Thumb moved, no frame yet: clicks keep the drawn screen.
+    let spot = point(px(100.0), px(100.0));
+    let under = |cx: &gpui::TestAppContext| cx.update(|app| view.read(app).doc_point(spot));
+    let shown_at = under(&cx);
+    cx.update(|app| view.update(app, |view, _| view.scroll.1 = half + 3000));
+    assert_eq!(
+        under(&cx),
+        shown_at,
+        "a scroll not yet drawn moves no click"
+    );
+    // One shown tile stale, one missing: stale stays off.
+    let planted = cx.update(|app| {
+        view.update(app, |view, _| {
+            view.prepare(bounds);
+            let keys = view.on_screen.clone();
+            let frame = image::Frame::new(image::ImageBuffer::new(1, 1));
+            let image = Arc::new(gpui::RenderImage::new([frame]));
+            view.land(keys[0], Arc::clone(&image));
+            view.tiles.get_mut(&keys[0]).expect("planted").stale = true;
+            view.tiles.remove(&keys[1]);
+            image
+        })
+    });
+    let stale = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
+    assert!(view_now(&cx).0, "still following");
+    let mixed = stale
+        .tiles
+        .iter()
+        .any(|tile| Arc::ptr_eq(&tile.1, &planted));
+    assert!(!mixed, "old pictures never mix in");
+    let back = drag(&cx, half / 4);
+    let (moving, input, target, _) = view_now(&cx);
+    assert!(moving && input == target, "turning back follows at once");
+    let papers = cx.update(|app| view.read(app).papers(target).collect::<Vec<_>>());
+    assert_eq!(back.pages, papers, "at the thumb's new place");
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.set_zoom(1.5, cx);
+            view.prepare(bounds)
+        })
+    });
+    assert!(!view_now(&cx).0, "a zoom is no drag: the hold starts over");
+    // The app draws a frame per landed tile.
+    let deadline = std::time::Instant::now() + crate::client::tests::HANG;
+    let whole = loop {
+        let painted = cx.update(|app| view.update(app, |view, _| view.prepare(bounds)));
+        let shown = cx.update(|app| view.read(app).on_screen.len());
+        if painted.tiles.len() == shown || std::time::Instant::now() > deadline {
+            break painted;
+        }
+        cx.run_until_parked();
+        // Real worker paints arrive on their own thread.
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let shown = cx.update(|app| view.read(app).on_screen.len());
+    assert_eq!(whole.tiles.len(), shown, "it ends whole where it stopped");
+    assert!(!view_now(&cx).0, "and the hold is over");
+}
+
+/// A drag over the first-page picture follows the thumb too.
+#[test]
+fn a_drag_over_the_first_page_picture_follows_the_thumb() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    let picture = cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.prepare(bounds);
+            let side = view.geom.tile_pixels();
+            let tile = crate::Tile {
+                generation: view.generation,
+                pixels: vec![255; (side * side * 4) as usize],
+            };
+            view.land_first((0, 0, TILE_TWIPS, TILE_TWIPS), tile, cx);
+            view.tiles.clear();
+            view.prepare(bounds)
+        })
+    });
+    assert_eq!(picture.tiles.len(), 1, "the picture alone shows");
+    let half = cx.update(|app| view.read(app).extent().1 / 2);
+    let drag = |cx: &gpui::TestAppContext, y: i32| {
+        cx.update(|app| {
+            view.update(app, |view, _| {
+                view.scroll.1 = y;
+                view.prepare(bounds)
+            })
+        })
+    };
+    drag(&cx, half / 3);
+    drag(&cx, 2 * half / 3);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(200));
+    let moved = drag(&cx, half);
+    assert!(cx.update(|app| view.read(app).passing()), "it follows");
+    assert_ne!(moved.pages, picture.pages, "off the first page");
+}

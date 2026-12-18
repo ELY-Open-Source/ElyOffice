@@ -1,0 +1,29 @@
+desktop: .uno:ElyStatesNow sends every command state at once
+
+#251: after a DOCX opened, ElyDoc's format panel filled in batches:
+the paragraph style about 1.7 s after the first screen, font, size,
+indents and paper size about 2.4 s after. STATE_CHANGED only comes
+from SfxBindings' idle timer, which first waits 300 ms, waits again
+while any request is queued (0132 makes AnyInput true then, and the
+first screen's paints keep one queued), and updates ten caches a tick
+in slot order. getCommandValues(".uno:ElyStatesNow") runs the current
+view's SfxBindings::Update(), which flushes every dirty cache inline,
+so all states ride the first event batch after load. It answers {};
+the later idle pass sends nothing already sent.
+
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -6952,6 +6952,13 @@
+         }
+         return getFonts(".uno:CharFontName", !gUseCompactFonts);
+     }
++    else if (aCommand == ".uno:ElyStatesNow")
++    {
++        // Ely #251: every state now, not on the idle timer.
++        if (SfxViewShell* pViewShell = SfxViewShell::Current())
++            pViewShell->GetViewFrame().GetBindings().Update();
++        return convertOString("{}"_ostr);
++    }
+     else if (aCommand == ".uno:StyleApply")
+     {
+         return getStyles(pThis, pCommand);

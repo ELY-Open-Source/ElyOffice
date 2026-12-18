@@ -268,6 +268,39 @@ fn mixed_pages_centre_their_tiles_and_hit_tests_independently() {
     }
 }
 
+/// #247: the first-page picture sits where its tiles would.
+#[test]
+fn a_first_page_picture_lies_under_its_centred_page() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let view = cx.update(|app| live_view_of(app, &install, "mixed.fodt", MIXED).0);
+    let room = Bounds::new(point(px(35.0), px(20.0)), size(px(1380.0), px(600.0)));
+    reveal::settle(&cx, &view, room);
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            let tiles = view.prepare(room);
+            let corner = |painted: &super::super::render::Painted| {
+                let first = painted.tiles.iter().map(|tile| tile.0.origin);
+                first.min_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).expect("finite"))
+            };
+            let side = view.geom.tile_pixels();
+            let tile = crate::Tile {
+                generation: view.generation,
+                pixels: vec![255; (side * side * 4) as usize],
+            };
+            view.land_first((0, 0, TILE_TWIPS, TILE_TWIPS), tile, cx);
+            // Its tiles gone, the picture shows alone.
+            view.tiles.clear();
+            let picture = view.prepare(room);
+            assert_eq!(picture.tiles.len(), 1);
+            assert_eq!(corner(&picture), corner(&tiles));
+            assert_eq!(picture.pages, tiles.pages, "on the same centred paper");
+        })
+    });
+}
+
 #[test]
 fn a_held_handle_and_a_stale_screen_keep_their_page_shift() {
     let Some(install) = crate::client::tests::install() else {

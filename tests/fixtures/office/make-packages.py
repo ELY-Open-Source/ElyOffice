@@ -42,12 +42,16 @@ HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 M = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
 
 
-def package(name, body):
+def package(name, body, settings=None):
     parts = {
         "[Content_Types].xml": HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
         "_rels/.rels": HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
         "word/document.xml": HEAD + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' + M + '><w:body>' + body + '<w:sectPr/></w:body></w:document>',
     }
+    if settings is not None:
+        parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace("</Types>", '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>')
+        parts["word/_rels/document.xml.rels"] = HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>'
+        parts["word/settings.xml"] = HEAD + '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' + settings + '</w:settings>'
     with zipfile.ZipFile(os.path.join(sys.argv[1], name), "w", zipfile.ZIP_DEFLATED) as out:
         for part, text in parts.items():
             out.writestr(zipfile.ZipInfo(part, (2026, 11, 1, 0, 0, 0)), text)
@@ -55,6 +59,10 @@ def package(name, body):
 
 # Math, literal, double-struck and normal-text hyphens.
 package("equation.docx", '<w:p><m:oMathPara><m:oMath><m:r><m:t>x</m:t></m:r><m:r><m:t>-</m:t></m:r><m:r><m:t>b-c</m:t></m:r><m:r><m:rPr><m:nor/></m:rPr><m:t>a-b</m:t></m:r><m:r><m:rPr><m:lit/></m:rPr><m:t>1-2</m:t></m:r><m:r><m:rPr><m:scr m:val="double-struck"/></m:rPr><m:t>3-4</m:t></m:r><m:r><m:rPr><m:nor/><m:scr m:val="double-struck"/></m:rPr><m:t>5-6</m:t></m:r><m:r><m:rPr><m:nor/><m:scr m:val="double-struck"/></m:rPr><m:t>"alpha"</m:t></m:r><m:r><m:rPr><m:lit/></m:rPr><m:t>"alpha"</m:t></m:r></m:oMath></m:oMathPara></w:p>')
+# Word's punctuation compression for CJK text (#248).
+package("compress.docx", '<w:p><w:r><w:t>“标点”，压缩。</w:t></w:r></w:p>', '<w:characterSpacingControl w:val="compressPunctuation"/>')
+
+
 def toc(name, title, beta, tail, alone=True, control=True):
     """A TOC, in its content control or bare, then two headings."""
     head = '<w:p><w:pPr><w:pStyle w:val="TOCHeading"/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>' if title else ""

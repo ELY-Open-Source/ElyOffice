@@ -21,13 +21,20 @@ const TAIL: &str = "</office:text></office:body></office:document>";
 /// `uno` with all text selected.
 fn selected(body: &str, uno: &str) -> Option<String> {
     let (_dir, mut worker, doc) = open(&format!("{HEAD}{body}{TAIL}"));
+    // The load's own states come first (0246); skip them.
+    let loaded = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, uno).is_some()
+    });
     worker
         .run(&doc, "edit.select_all", &[])
         .expect("select all");
-    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+    let seen = poll_until(&mut worker, &doc, &loaded, super::SETTLE, |seen| {
         state(seen, uno).is_some()
     });
-    state(&seen, uno).map(str::to_string)
+    // An unchanged state is not sent again.
+    state(&seen, uno)
+        .or(state(&loaded, uno))
+        .map(str::to_string)
 }
 
 fn mixed() -> Option<String> {

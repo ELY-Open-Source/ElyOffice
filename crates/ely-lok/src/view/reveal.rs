@@ -64,6 +64,20 @@ pub(super) struct Whole {
     layout: Vec<super::Rect>,
 }
 
+/// How long a moving scroll keeps the old screen.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(120);
+
+/// Waiting for a whole screen while the scroll moves on.
+pub(super) struct Hold {
+    since: Instant,
+    at: Seen,
+    moves: usize,
+    /// Decided per frame, so input matches the drawing.
+    passing: bool,
+    /// The page table the last frame was placed by.
+    layout: Vec<super::Rect>,
+}
+
 /// Document start, end and view start, across then down.
 pub(super) type Pane = ((i32, i32, i32), (i32, i32, i32));
 
@@ -145,8 +159,8 @@ impl LokView {
         };
         let image = Arc::new(RenderImage::new([Frame::new(image)]));
         let seen = self.target();
-        // Centred pages shift the picture with its page.
-        let place = self.tile_screen_rect(seen, first.area);
+        // Painting shifts it by its page, as other tiles.
+        let place = self.placed_rect(seen, first.area);
         self.whole = Some(Whole {
             origin: self.origin,
             pages: self.papers(seen).collect(),
@@ -158,6 +172,30 @@ impl LokView {
         log::debug!("lok: first page snapshot ready {pw}x{ph}");
         self.opening.settling = true;
         self.pause_paints(5, cx);
+    }
+
+    /// Lands `tile` as the current screen's first-page picture.
+    #[cfg(test)]
+    pub(super) fn land_first(
+        &mut self,
+        area: crate::Rect,
+        tile: crate::Tile,
+        cx: &mut Context<Self>,
+    ) {
+        let side = self.geom.tile_pixels();
+        let pixels = (
+            side * (area.2 / TILE_TWIPS) as u32,
+            side * (area.3 / TILE_TWIPS) as u32,
+        );
+        let (page, asked) = (self.pages[0], self.asked());
+        self.whole = None;
+        self.opening.pending = Some(First {
+            area,
+            pixels,
+            page,
+            asked,
+        });
+        self.finish_first(Some(tile), cx);
     }
 
     /// Resume immediately for navigation and edits.
@@ -172,6 +210,7 @@ impl LokView {
         self.opening.pending = None;
         self.opening.pause = None;
         self.opening.painted = 0;
+        self.hold = None;
         self.clock.hidden();
         self.on_screen.clear();
         self.filling = None;
@@ -183,7 +222,8 @@ impl LokView {
     /// Repaints and reports, unless shown tiles are on their way.
     pub(super) fn repaint(&mut self, cx: &mut Context<Self>) {
         let pending = self.generation < self.awaited;
-        if pending || self.on_screen.iter().any(|key| self.fetching.contains(key)) {
+        let fetching = self.on_screen.iter().any(|key| self.fetching.contains(key));
+        if pending || (fetching && !self.passing()) {
             return;
         }
         if std::mem::take(&mut self.unreported) {
@@ -260,6 +300,12 @@ impl LokView {
         if self.opening.painted < 2 * self.on_screen.len() || !self.waiting() {
             return;
         }
+        // One picture first; only a slow first screen needs it.
+        if self.start_first() {
+            wanted(&self.wanted).1.clear();
+            self.opening.painted = 0;
+            return;
+        }
         self.pause_paints(1, cx);
     }
 
@@ -326,6 +372,7 @@ impl LokView {
         tiles: Vec<Placed>,
     ) -> (Vec<Paper>, Vec<Placed>) {
         if !self.waiting() {
+            self.hold = None;
             if self.opening.settling {
                 log::debug!("lok: first page snapshot replaced");
             }
@@ -338,6 +385,9 @@ impl LokView {
                 seen,
                 layout: self.pages.clone(),
             });
+            return (pages, tiles);
+        }
+        if self.passing() {
             return (pages, tiles);
         }
         let Some(whole) = self.whole.as_ref() else {
@@ -357,6 +407,39 @@ impl LokView {
             whole.pages.iter().map(|(p, dx)| (shift(p), *dx)).collect(),
             tiles,
         )
+    }
+
+    /// Counts scroll moves made while the screen waits.
+    pub(super) fn note_hold(&mut self) {
+        if !self.waiting() {
+            self.hold = None;
+            return;
+        }
+        let (now, target) = (self.now(), self.target());
+        let hold = self.hold.get_or_insert(Hold {
+            since: now,
+            at: target,
+            moves: 0,
+            passing: false,
+            layout: Vec::new(),
+        });
+        if hold.at != target {
+            let (was, is) = (hold.at, target);
+            // Only the scroll counts; any other change starts over.
+            let scrolled = (was.1, was.2, was.3, was.4) == (is.1, is.2, is.3, is.4);
+            hold.since = if scrolled { hold.since } else { now };
+            hold.moves = if scrolled { hold.moves + 1 } else { 0 };
+            hold.passing &= scrolled;
+            hold.at = target;
+        }
+        // Pagination alone never counts: it does not scroll.
+        hold.passing |= hold.moves > 0 && now - hold.since >= HOLD;
+        hold.layout.clone_from(&self.pages);
+    }
+
+    /// A drag past waiting screens shows each as it fills.
+    pub(super) fn passing(&self) -> bool {
+        self.hold.as_ref().is_some_and(|hold| hold.passing)
     }
 
     /// On-screen keys still to come.
@@ -404,14 +487,19 @@ impl LokView {
 
     /// The page table screen `seen` was placed by.
     pub(super) fn layout_of(&self, seen: Seen) -> &[super::Rect] {
-        match &self.whole {
-            Some(whole) if whole.seen == seen => &whole.layout,
+        match (&self.hold, &self.whole) {
+            (Some(hold), _) if hold.passing && hold.at == seen => &hold.layout,
+            (_, Some(whole)) if whole.seen == seen => &whole.layout,
             _ => &self.pages,
         }
     }
 
     /// The screen last drawn; input maps by it.
     pub(super) fn drawn(&self) -> Seen {
+        if let Some(hold) = self.hold.as_ref().filter(|hold| hold.passing) {
+            // The frame drawn, not a scroll since.
+            return hold.at;
+        }
         self.whole
             .as_ref()
             .map_or(self.target(), |whole| whole.seen)
@@ -422,7 +510,11 @@ impl LokView {
         let target = self.target();
         match &self.whole {
             // Read before the next paint too, as headers are.
-            Some(whole) if whole.seen != target && self.lacks(&self.screen_keys()) => whole.seen,
+            Some(whole)
+                if whole.seen != target && !self.passing() && self.lacks(&self.screen_keys()) =>
+            {
+                whole.seen
+            }
             _ => target,
         }
     }
@@ -499,7 +591,7 @@ impl LokView {
 
     /// Publishes the keys the lane may paint, then requests them.
     pub(super) fn want(&mut self, reach: i32, extent: (i32, i32)) {
-        if self.opening.pending.is_some() || self.opening.pause.is_some() || self.start_first() {
+        if self.opening.pending.is_some() || self.opening.pause.is_some() {
             return;
         }
         // The screen first; ahead only once it is whole.

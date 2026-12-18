@@ -120,6 +120,8 @@ pub struct LokView {
     /// Tiles the last frame showed.
     on_screen: Vec<(i32, i32)>,
     whole: Option<reveal::Whole>,
+    /// A wait for a whole screen the scroll keeps passing.
+    hold: Option<reveal::Hold>,
     /// The copied cells, dashed until an edit or Escape.
     ants: Option<ants::Ants>,
     /// The last copy sent was a cut.
@@ -276,6 +278,7 @@ impl LokView {
             wanted,
             on_screen: Vec::new(),
             whole: None,
+            hold: None,
             ants: None,
             cutting: false,
             cursor: None,

@@ -171,6 +171,9 @@ pub fn all() -> impl Iterator<Item = &'static Command> {
 /// The font list, read after any font installed meanwhile (0202).
 pub const FONTS_NOW: &str = ".uno:ElyCharFontNames";
 
+/// Every command state now, not on idle ticks (0246).
+pub const STATES_NOW: &str = ".uno:ElyStatesNow";
+
 /// What holds Writer's idle layout (0234).
 pub const IDLE_LAYOUT: &str = ".uno:ElyIdleLayout";
 
@@ -188,6 +191,7 @@ pub const VALUES: &[&str] = &[
     ".uno:WordCount",
     ".uno:Outline",
     IDLE_LAYOUT,
+    STATES_NOW,
     crate::review::READING,
     crate::review::BODY,
     crate::sheet::GEOMETRY,
