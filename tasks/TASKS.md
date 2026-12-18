@@ -3795,7 +3795,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R29.74。完成标准：reviewer PASS（`tasks/reviews/R29.75-r1.md`），verify 通过
   - 第 1 轮 PASS（`tasks/reviews/R29.75-r1.md`；登记：PDF 测试名沿用旧实现，已改为 `reduced_motion_moves_a_notch_at_once`）
   - 全量 verify 败 6 条 ElyDoc `navigate::tests::pages`：其 `wheel` 助手发一档后即读位置，滑动未落地。改助手：发档后推进时钟 5×60 ms 并逐帧绘制，测试原意（滚到第 2 页后返回、跳转）不变；`navigate::` 21 条过
-  - `python3 scripts/verify.py` 通过（3430 过、0 败、10 忽略，内核 7d074788）；待办：#253 回复并关闭（writer 稿，`.work/replies/253.md`（本机，未入库））
+  - `python3 scripts/verify.py` 通过（3430 过、0 败、10 忽略，内核 7d074788）；已办：#253 已回复（7849616318）并关闭
 
 - [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
