@@ -53,6 +53,8 @@ pub(super) struct Held {
     to: i32,
     table: Table,
     doc: Doc,
+    /// Where it was pressed, down the document.
+    page: i32,
 }
 
 /// The cursor's table as last read, and a held border.
@@ -223,6 +225,7 @@ impl LokView {
             to: at,
             table,
             doc,
+            page: y,
         });
         true
     }
@@ -278,6 +281,12 @@ impl LokView {
         true
     }
 
+    /// The press point of a held handle or border.
+    pub(super) fn held_y(&self) -> Option<i32> {
+        let grip = self.grip.map(|grip| grip.from.1);
+        grip.or_else(|| self.borders.held.as_ref().map(|held| held.page))
+    }
+
     pub(super) fn holds_border(&self) -> bool {
         self.borders.held.is_some()
     }
@@ -299,8 +308,8 @@ impl LokView {
             .find(|&(side, ..)| side == held.side)?;
         Some(if held.side.upright() {
             let (top, bottom) = (
-                self.window_point((held.to, start)),
-                self.window_point((held.to, end)),
+                self.window_point_on((held.to, start), held.page),
+                self.window_point_on((held.to, end), held.page),
             );
             Bounds {
                 origin: top,
@@ -308,8 +317,8 @@ impl LokView {
             }
         } else {
             let (left, right) = (
-                self.window_point((start, held.to)),
-                self.window_point((end, held.to)),
+                self.window_point_on((start, held.to), held.page),
+                self.window_point_on((end, held.to), held.page),
             );
             Bounds {
                 origin: left,

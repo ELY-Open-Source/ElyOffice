@@ -341,7 +341,9 @@ impl LokView {
         let (ax, ay) = self.axes_at(scroll, geom, split);
         let y = ay.doc(geom.twips_of(f32::from(local.y) - spare.1));
         let x = ax.doc(geom.twips_of(f32::from(local.x) - spare.0));
-        ((x - self.shift_at(seen, y), y), geom)
+        // A held handle or border keeps its starting page.
+        let page = self.held_y().unwrap_or(y);
+        ((x - self.shift_at(seen, page), y), geom)
     }
 
     /// The panes of each axis.
@@ -408,6 +410,14 @@ impl LokView {
     pub fn window_point(&self, at: (i32, i32)) -> gpui::Point<Pixels> {
         let seen = self.seen();
         self.tile_window_at(seen, self.tile_at(seen.1, at))
+    }
+
+    /// `at` placed by the page holding `page`; a frame's handles.
+    pub(super) fn window_point_on(&self, at: (i32, i32), page: i32) -> gpui::Point<Pixels> {
+        let seen = self.seen();
+        let (x, y) = self.tile_at(seen.1, at);
+        let dx = self.shift_at(seen, page) - self.shift_at(seen, y);
+        self.tile_window_at(seen, (x + dx, y))
     }
 
     /// Where a print-twips point was last drawn, for hit tests.
@@ -548,8 +558,9 @@ impl LokView {
         if seen.4 == 0 {
             return 0;
         }
-        let next = self.pages.partition_point(|p| p.1 <= y);
-        self.pages
+        let pages = self.layout_of(seen);
+        let next = pages.partition_point(|p| p.1 <= y);
+        pages
             .get(next.saturating_sub(1))
             .map_or(0, |&page| paper_shift(seen, page))
     }

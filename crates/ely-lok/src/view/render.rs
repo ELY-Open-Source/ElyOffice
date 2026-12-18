@@ -508,14 +508,25 @@ impl LokView {
         let caret = self.text_caret(self.seen()).filter(|_| self.cursor_visible);
         let half = self.handle_size / 2.0;
         let frame = self.frame().map(|frame| {
+            // A dragged frame keeps the page it was pressed on.
+            let page = self.grip.map_or(frame.1, |grip| grip.from.1);
+            let (x, y, w, h) = frame;
             let squares = handles::points(frame)
                 .iter()
                 .map(|&(x, y)| Bounds {
-                    origin: self.window_point((x, y)) - point(half, half),
+                    origin: self.window_point_on((x, y), page) - point(half, half),
                     size: size(self.handle_size, self.handle_size),
                 })
                 .collect();
-            (rect(frame), squares, self.cropping)
+            // Sheets and decks keep their pane clipping.
+            let placed = match self.seen().4 {
+                0 => rect(frame),
+                _ => Bounds::from_corners(
+                    self.window_point_on((x, y), page),
+                    self.window_point_on((x + w, y + h), page),
+                ),
+            };
+            (placed, squares, self.cropping)
         });
         Painted {
             pages,

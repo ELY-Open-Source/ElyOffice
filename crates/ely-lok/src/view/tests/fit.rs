@@ -221,7 +221,7 @@ fn mixed_pages_centre_their_tiles_and_hit_tests_independently() {
     };
     let cx = gpui::TestAppContext::single();
     let view = cx.update(|app| live_view_of(app, &install, "mixed.fodt", MIXED).0);
-    for (width, left) in [(1380.0, 0), (880.0, 4000), (800.0, 0)] {
+    for (width, left) in [(1380.0, 0), (880.0, 0), (800.0, 0)] {
         let room = Bounds::new(point(px(35.0), px(20.0)), size(px(width), px(600.0)));
         // Let the initial cursor settle before scrolling.
         reveal::settle(&cx, &view, room);
@@ -244,12 +244,15 @@ fn mixed_pages_centre_their_tiles_and_hit_tests_independently() {
                 let (portrait, dx) = painted.pages[0];
                 let (landscape, wide_dx) = painted.pages[1];
                 let middle = room.left() + room.size.width / 2.0;
-                assert!((portrait.center().x - middle).abs() < px(0.1));
-                assert_ne!(dx, px(0.0));
                 assert_eq!(wide_dx, px(0.0));
                 if width > 1200.0 {
+                    assert!((portrait.center().x - middle).abs() < px(0.1));
                     assert!((landscape.center().x - middle).abs() < px(0.1));
                     assert!((dx - px(view.geom.px_of(view.pages[1].2 - w) / 2.0)).abs() < px(0.1));
+                } else {
+                    // Scrolling sideways, pages keep Writer's left edge.
+                    assert_eq!(dx, px(0.0));
+                    assert_eq!(portrait.left(), landscape.left());
                 }
                 let expected = portrait.left() + px(view.geom.px_of(1200));
                 let cursor = painted.caret.expect("visible caret");
@@ -263,4 +266,71 @@ fn mixed_pages_centre_their_tiles_and_hit_tests_independently() {
             })
         });
     }
+}
+
+#[test]
+fn a_held_handle_and_a_stale_screen_keep_their_page_shift() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let view = cx.update(|app| live_view_of(app, &install, "mixed.fodt", MIXED).0);
+    let room = Bounds::new(point(px(35.0), px(20.0)), size(px(1380.0), px(600.0)));
+    reveal::settle(&cx, &view, room);
+    cx.update(|app| view.update(app, |view, _| view.scroll = (0, view.pages[1].1 - 4500)));
+    reveal::settle(&cx, &view, room);
+    cx.update(|app| {
+        view.update(app, |view, _| {
+            let (x, y, _, h) = view.pages[0];
+            let from = (x + 1200, y + h - 600);
+            // Straight down into the landscape page keeps the x.
+            let start = view.window_point(from);
+            let down = start + point(px(0.0), px(view.geom.px_of(1800)));
+            assert_ne!(
+                view.doc_point(down).0,
+                from.0,
+                "a free pointer takes its page's shift"
+            );
+            view.grip = Some(super::super::handles::Grip {
+                at: 7,
+                from,
+                to: from,
+            });
+            let to = view.doc_point(down);
+            assert_eq!(to.0, from.0);
+            // Its handle draws under the pointer; other overlays keep theirs.
+            let handle = view.window_point_on(to, from.1);
+            assert!((handle.x - down.x).abs() < px(0.1) && (handle.y - down.y).abs() < px(0.1));
+            let wide = view.pages[1].1 + 600;
+            assert_eq!(view.shift_at(view.drawn(), wide), 0);
+            view.grip = None;
+            // Dragged up off the wide page, it keeps that page.
+            view.graphic = Some((view.pages[1].0 + 3000, wide, 2000, 1500));
+            let corner = (view.pages[1].0 + 3000, wide);
+            let up = view.window_point(corner) - point(px(0.0), px(view.geom.px_of(2400)));
+            view.grip = Some(super::super::handles::Grip {
+                at: 0,
+                from: corner,
+                to: corner,
+            });
+            let to = view.doc_point(up);
+            view.grip = view
+                .grip
+                .map(|grip| super::super::handles::Grip { to, ..grip });
+            let painted = view.prepare(room);
+            let (frame, squares, _) = painted.frame.expect("a dragged frame");
+            assert!((frame.left() - up.x).abs() < px(0.1), "{frame:?} {up:?}");
+            let half = view.handle_size / 2.0;
+            assert!((squares[0].origin.x + half - up.x).abs() < px(0.1));
+            view.grip = None;
+            view.graphic = None;
+            // Before new tiles land, the old screen still maps.
+            let drawn = view.drawn();
+            let before = view.shift_at(drawn, from.1);
+            assert_ne!(before, 0);
+            view.pages[0].2 = view.pages[1].2;
+            assert_eq!(view.shift_at(view.drawn(), from.1), before);
+            assert_eq!(view.doc_point(start), from);
+        })
+    });
 }

@@ -49,6 +49,8 @@ pub(super) struct Whole {
     pages: Vec<Paper>,
     tiles: Vec<Placed>,
     seen: Seen,
+    /// The page table its papers were placed by.
+    layout: Vec<super::Rect>,
 }
 
 /// Document start, end and view start, across then down.
@@ -207,6 +209,7 @@ impl LokView {
                 pages: pages.clone(),
                 tiles: tiles.clone(),
                 seen,
+                layout: self.pages.clone(),
             });
             return (pages, tiles);
         }
@@ -261,14 +264,23 @@ impl LokView {
         self.shown != Some(self.asked())
     }
 
-    /// The current layout, including room inside the document.
+    /// The current layout; pages centre only when all fit.
     pub(super) fn target(&self) -> Seen {
-        let across = if self.pages.len() < 2 || self.doc.is_sheet() || self.doc.is_deck() {
+        let fits = self.geom.twips_of(self.viewport.0) >= self.doc_size.0;
+        let across = if self.pages.len() < 2 || self.doc.is_sheet() || self.doc.is_deck() || !fits {
             0
         } else {
-            self.geom.twips_of(self.viewport.0).min(self.doc_size.0)
+            self.doc_size.0
         };
         (self.scroll, self.geom, self.spare, self.split, across)
+    }
+
+    /// The page table screen `seen` was placed by.
+    pub(super) fn layout_of(&self, seen: Seen) -> &[super::Rect] {
+        match &self.whole {
+            Some(whole) if whole.seen == seen => &whole.layout,
+            _ => &self.pages,
+        }
     }
 
     /// The screen last drawn; input maps by it.
@@ -311,26 +323,7 @@ impl LokView {
             start.div_euclid(TILE_TWIPS)..=end.div_euclid(TILE_TWIPS)
         };
         let mut tiling = Vec::new();
-        let mut columns = ax.panes(vw);
-        // Centred pages can need tiles outside the scrolled pane.
-        let seen = self.target();
-        let (left, top) = self.scroll;
-        if seen.4 > 0 {
-            let first = self.pages.partition_point(|p| p.1 + p.3 <= top);
-            let visible = self.pages[first..].iter().take_while(|p| p.1 < top + vh);
-            let right = visible
-                .filter(|&&p| super::scroll::paper_shift(seen, p) != 0)
-                .map(|p| p.0 + p.2)
-                .max();
-            if let Some(end) = right {
-                if left <= end {
-                    columns[0] = (0, end.max(left + vw), -left);
-                } else {
-                    columns.push((0, end, -left));
-                }
-            }
-        }
-        for across in columns {
+        for across in ax.panes(vw) {
             for down in ay.panes(vh) {
                 let keys = span(across)
                     .flat_map(|kx| span(down).map(move |ky| (kx, ky)))

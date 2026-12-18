@@ -460,8 +460,9 @@ impl LokView {
             cx.notify();
             return;
         }
-        if let Some(grip) = self.grip.take() {
-            let to = self.doc_point(event.position);
+        // Mapped while held: the grip keeps its page.
+        let to = self.grip.is_some().then(|| self.doc_point(event.position));
+        if let Some((grip, to)) = self.grip.take().zip(to) {
             log::info!("lok: handle released");
             self.send(Input::Drag {
                 from: grip.from,
