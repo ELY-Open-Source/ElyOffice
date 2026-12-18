@@ -96,3 +96,66 @@ fn a_dropped_shown_tile_is_asked_again_by_the_next_frame() {
     );
     assert_eq!(kernel(), generation, "nor did the kernel change");
 }
+
+/// Repeated invalidations must leave Writer time to paginate.
+#[test]
+fn writer_gets_a_break_then_retries_the_first_screen() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let view = cx.update(|app| live_view(app, &install).0);
+    let bounds = Bounds {
+        origin: point(px(0.0), px(0.0)),
+        size: size(px(255.0), px(255.0)),
+    };
+    let key = (0, 0);
+    let tile = |generation| {
+        Ok(crate::Tile {
+            generation,
+            pixels: vec![0; 256 * 256 * 4],
+        })
+    };
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            // Drive the invalidations here, independently of kernel timing.
+            view.watching = None;
+            for generation in 1..=2 {
+                assert!(view.prepare(bounds).tiles.is_empty());
+                assert!(view.fetching.contains(&key));
+                view.apply_batch(
+                    crate::Events {
+                        generation,
+                        all: true,
+                        ..crate::Events::default()
+                    },
+                    None,
+                    cx,
+                );
+                view.finish_tile(key, view.geom, tile(generation - 1), cx);
+            }
+            assert!(view.prepare(bounds).tiles.is_empty());
+            view.request_tile(key);
+            assert!(view.fetching.is_empty(), "both request paths yield");
+            assert!(super::super::reveal::wanted(&view.wanted).1.is_empty());
+        });
+    });
+    cx.run_until_parked();
+    let notified = std::rc::Rc::new(std::cell::Cell::new(false));
+    let retry = std::rc::Rc::clone(&notified);
+    cx.update(|app| {
+        app.observe(&view, move |_, _| retry.set(true)).detach();
+    });
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(200));
+    cx.run_until_parked();
+    assert!(notified.get(), "the timer requests a frame without input");
+    cx.update(|app| {
+        view.update(app, |view, cx| {
+            assert!(view.prepare(bounds).tiles.is_empty());
+            assert!(view.fetching.contains(&key), "the first screen retries");
+            view.finish_tile(key, view.geom, tile(2), cx);
+            assert_eq!(view.prepare(bounds).tiles.len(), 1);
+        });
+    });
+}

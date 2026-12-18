@@ -72,6 +72,7 @@ pub struct LokView {
     /// Tiles no longer drawn, freed at the next paint.
     retired: ely_gpui_component::primitives::Retired,
     fetching: HashSet<(i32, i32)>,
+    opening: reveal::Opening,
     /// A report held until shown tiles land.
     unreported: bool,
     /// The generation a landed input reached; frames wait for it.
@@ -243,6 +244,7 @@ impl LokView {
             tiles: HashMap::new(),
             retired: Default::default(),
             fetching: HashSet::new(),
+            opening: Default::default(),
             unreported: false,
             awaited: 0,
             heard: (0, Vec::new()),

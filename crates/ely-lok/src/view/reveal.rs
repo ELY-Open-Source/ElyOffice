@@ -7,10 +7,17 @@ use std::{
     time::Instant,
 };
 
-use gpui::{Bounds, Context, Pixels, Point, RenderImage};
+use gpui::{Bounds, Context, Pixels, Point, RenderImage, Task};
 use image::{Frame, ImageBuffer, Rgba};
 
 use super::{Geom, LokError, LokView, Reported, TILE_TWIPS, lane};
+
+/// Repainting can interrupt Writer while it places floating images.
+#[derive(Default)]
+pub(super) struct Opening {
+    painted: usize,
+    pause: Option<Task<()>>,
+}
 
 /// One painted tile; stale ones wait for a repaint.
 pub(super) struct TileEntry {
@@ -49,6 +56,7 @@ pub(super) fn wanted(wanted: &Wanted) -> MutexGuard<'_, (Geom, HashSet<(i32, i32
 impl LokView {
     /// Drawn no more: queued tiles go; drawing asks again.
     pub fn hide(&mut self) {
+        self.opening = Opening::default();
         self.clock.hidden();
         self.on_screen.clear();
         self.filling = None;
@@ -71,6 +79,9 @@ impl LokView {
 
     /// Requests one missing tile on the background executor.
     pub(super) fn request_tile(&mut self, key: (i32, i32)) {
+        if self.opening.pause.is_some() {
+            return;
+        }
         if self.failed.contains(&(key, self.generation)) || !self.fetching.insert(key) {
             return;
         }
@@ -116,7 +127,34 @@ impl LokView {
                 cx.emit(LokError(format!("a page failed to paint: {error}")));
             }
         }
+        if self.whole.is_none() && geom == self.geom && self.on_screen.contains(&key) {
+            self.yield_to_layout(cx);
+        }
         self.repaint(cx);
+    }
+
+    /// Give Writer time after two screens of unsuccessful paints.
+    fn yield_to_layout(&mut self, cx: &mut Context<Self>) {
+        if self.doc.is_sheet() || self.doc.is_deck() || self.opening.pause.is_some() {
+            return;
+        }
+        self.opening.painted += 1;
+        if self.opening.painted < 2 * self.on_screen.len() || !self.waiting() {
+            return;
+        }
+        log::debug!("lok: first screen yields for pagination");
+        // The lane drops queued paints and keeps taking input.
+        wanted(&self.wanted).1.clear();
+        self.opening.painted = 0;
+        self.opening.pause = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(200))
+                .await;
+            let _ = this.update(cx, |view, cx| {
+                view.opening.pause = None;
+                cx.notify();
+            });
+        }));
     }
 
     /// Takes `image` for `key`; it shows with its screen.
@@ -302,6 +340,9 @@ impl LokView {
 
     /// Publishes the keys the lane may paint, then requests them.
     pub(super) fn want(&mut self, reach: i32, extent: (i32, i32)) {
+        if self.opening.pause.is_some() {
+            return;
+        }
         // The screen first; ahead only once it is whole.
         let ahead = if self.waiting() {
             Vec::new()
