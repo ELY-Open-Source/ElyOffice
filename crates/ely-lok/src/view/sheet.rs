@@ -136,7 +136,7 @@ impl LokView {
     /// Where the shown scrolling pane starts, in print twips.
     #[cfg(test)]
     pub fn scrolled_start(&self) -> (i32, i32) {
-        let (scroll, geom, _, split) = self.seen();
+        let (scroll, geom, _, split, _) = self.seen();
         let (lx, ly) = self.lead_at(geom, split);
         self.print_at(geom, (lx + scroll.0, ly + scroll.1))
     }

@@ -227,7 +227,7 @@ impl LokView {
 
     /// Each pane along an axis: its print-twips start and end.
     pub fn panes_along(&self, column: bool) -> Vec<(i32, i32)> {
-        let (scroll, geom, _, split) = self.seen();
+        let (scroll, geom, _, split, _) = self.seen();
         let (ax, ay) = self.axes_at(scroll, geom, split);
         let (axis, view) = if column {
             (ax, self.viewport.0)
@@ -246,7 +246,7 @@ impl LokView {
 
     /// View pixels where print twips `at` shows in `pane`.
     pub fn place_in(&self, column: bool, pane: usize, at: i32) -> f32 {
-        let (scroll, geom, spare, split) = self.seen();
+        let (scroll, geom, spare, split, _) = self.seen();
         let (ax, ay) = self.axes_at(scroll, geom, split);
         let (axis, view, spare) = if column {
             (ax, self.viewport.0, spare.0)
@@ -337,13 +337,11 @@ impl LokView {
     /// The drawn tile-twips point and geom under a position.
     fn seen_point(&self, position: Point<Pixels>) -> ((i32, i32), Geom) {
         let local = position - self.origin;
-        let (scroll, geom, spare, split) = self.drawn();
+        let seen @ (scroll, geom, spare, split, _) = self.drawn();
         let (ax, ay) = self.axes_at(scroll, geom, split);
-        let at = (
-            ax.doc(geom.twips_of(f32::from(local.x) - spare.0)),
-            ay.doc(geom.twips_of(f32::from(local.y) - spare.1)),
-        );
-        (at, geom)
+        let y = ay.doc(geom.twips_of(f32::from(local.y) - spare.1));
+        let x = ax.doc(geom.twips_of(f32::from(local.x) - spare.0));
+        ((x - self.shift_at(seen, y), y), geom)
     }
 
     /// The panes of each axis.
@@ -393,10 +391,17 @@ impl LokView {
         rect.2 > 0 && rect.3 > 0 && self.tile_visible(drawn, rect)
     }
 
-    pub(super) fn tile_visible(&self, (scroll, geom, _, split): Seen, (x, y, w, h): Rect) -> bool {
+    pub(super) fn tile_visible(
+        &self,
+        seen @ (scroll, geom, _, split, _): Seen,
+        (x, y, w, h): Rect,
+    ) -> bool {
         let (ax, ay) = self.axes_at(scroll, geom, split);
-        ax.visible(x, w, geom.twips_of(self.viewport.0))
-            && ay.visible(y, h, geom.twips_of(self.viewport.1))
+        ax.visible(
+            x + self.shift_at(seen, y),
+            w,
+            geom.twips_of(self.viewport.0),
+        ) && ay.visible(y, h, geom.twips_of(self.viewport.1))
     }
 
     /// The window point of a print-twips document point (LOK-04).
@@ -414,11 +419,14 @@ impl LokView {
     /// The window point of a tile-twips point on screen `seen`.
     fn tile_window_at(
         &self,
-        (scroll, geom, spare, split): Seen,
+        seen @ (scroll, geom, spare, split, _): Seen,
         (x, y): (i32, i32),
     ) -> gpui::Point<Pixels> {
         let (ax, ay) = self.axes_at(scroll, geom, split);
-        let (x, y) = (geom.px_of(ax.show(x)), geom.px_of(ay.show(y)));
+        let (x, y) = (
+            geom.px_of(ax.show(x + self.shift_at(seen, y))),
+            geom.px_of(ay.show(y)),
+        );
         self.origin + point(px(spare.0 + x), px(spare.1 + y))
     }
 
@@ -437,9 +445,13 @@ impl LokView {
     }
 
     /// A tile-twips rect in window pixels on screen `seen`.
-    pub(super) fn tile_screen_rect(
+    pub(super) fn tile_screen_rect(&self, seen: Seen, (x, y, w, h): crate::Rect) -> Bounds<Pixels> {
+        self.placed_rect(seen, (x + self.shift_at(seen, y), y, w, h))
+    }
+
+    fn placed_rect(
         &self,
-        (scroll, geom, spare, split): Seen,
+        (scroll, geom, spare, split, _): Seen,
         (x, y, w, h): crate::Rect,
     ) -> Bounds<Pixels> {
         let (ax, ay) = self.axes_at(scroll, geom, split);
@@ -531,16 +543,47 @@ impl LokView {
         ]
     }
 
+    /// Shared by overlays and their inverse hit tests.
+    pub(super) fn shift_at(&self, seen: Seen, y: i32) -> i32 {
+        if seen.4 == 0 {
+            return 0;
+        }
+        let next = self.pages.partition_point(|p| p.1 <= y);
+        self.pages
+            .get(next.saturating_sub(1))
+            .map_or(0, |&page| paper_shift(seen, page))
+    }
+
     /// Page frames in window pixels; a sheet is one frame.
     pub(super) fn page_frames(&self) -> Vec<Bounds<Pixels>> {
-        if self.pages.is_empty() {
-            let extent = self.extent();
-            return vec![self.tile_area_rect(self.seen(), (0, 0, extent.0, extent.1))];
-        }
-        self.pages
-            .iter()
-            .map(|&page| self.screen_rect(page))
-            .collect()
+        self.papers(self.seen()).map(|(bounds, _)| bounds).collect()
+    }
+
+    /// Each page clips its own copy of a shared tile.
+    pub(super) fn papers(&self, seen: Seen) -> impl Iterator<Item = super::reveal::Paper> {
+        let single = self.pages.is_empty().then(|| {
+            let (w, h) = self.extent();
+            (self.tile_area_rect(seen, (0, 0, w, h)), px(0.0))
+        });
+        single
+            .into_iter()
+            .chain(self.pages.iter().map(move |&page| {
+                let dx = paper_shift(seen, page);
+                let (x, y, w, h) = self.tile_rect_at(seen.1, page);
+                (
+                    self.placed_rect(seen, (x + dx, y, w, h)),
+                    px(seen.1.px_of(dx)),
+                )
+            }))
+    }
+}
+
+/// Centre narrower pages within Writer's left-aligned stack.
+pub(super) fn paper_shift((scroll, _, _, _, across): Seen, (x, _, width, _): Rect) -> i32 {
+    if across > 0 && width <= across {
+        scroll.0 + (across - width) / 2 - x
+    } else {
+        0
     }
 }
 

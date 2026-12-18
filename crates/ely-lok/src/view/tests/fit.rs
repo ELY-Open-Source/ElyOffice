@@ -195,3 +195,72 @@ fn zooming_keeps_the_left_page_edge_or_the_pointed_spot() {
         })
     });
 }
+
+const MIXED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+  <style:page-layout style:name="A"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm"/></style:page-layout>
+  <style:page-layout style:name="B"><style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape"/></style:page-layout>
+  <style:style style:name="P2" style:family="paragraph" style:master-page-name="Wide"/>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="A"/>
+  <style:master-page style:name="Wide" style:page-layout-name="B"/>
+ </office:master-styles>
+ <office:body><office:text><text:p>Portrait</text:p><text:p text:style-name="P2">Landscape</text:p></office:text></office:body>
+</office:document>"#;
+
+#[test]
+fn mixed_pages_centre_their_tiles_and_hit_tests_independently() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let view = cx.update(|app| live_view_of(app, &install, "mixed.fodt", MIXED).0);
+    for (width, left) in [(1380.0, 0), (880.0, 4000), (800.0, 0)] {
+        let room = Bounds::new(point(px(35.0), px(20.0)), size(px(width), px(600.0)));
+        // Let the initial cursor settle before scrolling.
+        reveal::settle(&cx, &view, room);
+        cx.update(|app| {
+            view.update(app, |view, _| {
+                assert_eq!(view.pages.len(), 2);
+                assert!(view.pages[0].2 < view.pages[1].2);
+                view.scroll = (left, view.pages[1].1 - 4500);
+            })
+        });
+        reveal::settle(&cx, &view, room);
+        cx.update(|app| {
+            view.update(app, |view, _| {
+                let (x, y, w, h) = view.pages[0];
+                let caret = (x + 1200, y + h - 1800, 15, 300);
+                view.cursor = Some(caret);
+                view.cursor_visible = true;
+                view.selection = vec![caret];
+                let painted = view.prepare(room);
+                let (portrait, dx) = painted.pages[0];
+                let (landscape, wide_dx) = painted.pages[1];
+                let middle = room.left() + room.size.width / 2.0;
+                assert!((portrait.center().x - middle).abs() < px(0.1));
+                assert_ne!(dx, px(0.0));
+                assert_eq!(wide_dx, px(0.0));
+                if width > 1200.0 {
+                    assert!((landscape.center().x - middle).abs() < px(0.1));
+                    assert!((dx - px(view.geom.px_of(view.pages[1].2 - w) / 2.0)).abs() < px(0.1));
+                }
+                let expected = portrait.left() + px(view.geom.px_of(1200));
+                let cursor = painted.caret.expect("visible caret");
+                assert!((cursor.left() - expected).abs() < px(0.1));
+                assert_eq!(painted.selection, vec![cursor]);
+                assert_eq!(view.tile_point(cursor.origin), (caret.0, caret.1));
+                assert_eq!(view.window_point((caret.0, caret.1)), cursor.origin);
+                let below = (view.pages[1].0 + 6000, view.pages[1].1 + 1200);
+                assert_eq!(view.doc_point(view.window_point(below)), below);
+                assert!(view.on_screen.contains(&(0, caret.1 / TILE_TWIPS)));
+            })
+        });
+    }
+}

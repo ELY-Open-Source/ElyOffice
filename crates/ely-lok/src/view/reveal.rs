@@ -28,8 +28,17 @@ pub(super) struct TileEntry {
 /// A tile's place, image and clipping pane.
 pub(super) type Placed = (Bounds<Pixels>, Arc<RenderImage>, Bounds<Pixels>);
 
-/// Scroll, geom, margins and split a screen was drawn at.
-pub(super) type Seen = ((i32, i32), Geom, (f32, f32), Option<super::panes::Split>);
+/// A paper mask and the horizontal translation of its tiles.
+pub(super) type Paper = (Bounds<Pixels>, Pixels);
+
+/// Scroll, geom, margins, split and Writer width at paint.
+pub(super) type Seen = (
+    (i32, i32),
+    Geom,
+    (f32, f32),
+    Option<super::panes::Split>,
+    i32,
+);
 
 /// A visible area in tile twips and its tile scale.
 pub(super) type Asked = ((i32, i32, i32, i32), (u32, i32));
@@ -37,7 +46,7 @@ pub(super) type Asked = ((i32, i32, i32, i32), (u32, i32));
 /// The last whole screen.
 pub(super) struct Whole {
     origin: Point<Pixels>,
-    pages: Vec<Bounds<Pixels>>,
+    pages: Vec<Paper>,
     tiles: Vec<Placed>,
     seen: Seen,
 }
@@ -188,11 +197,11 @@ impl LokView {
     pub(super) fn screen(
         &mut self,
         origin: Point<Pixels>,
-        pages: Vec<Bounds<Pixels>>,
+        pages: Vec<Paper>,
         tiles: Vec<Placed>,
-    ) -> (Vec<Bounds<Pixels>>, Vec<Placed>) {
+    ) -> (Vec<Paper>, Vec<Placed>) {
         if !self.waiting() {
-            let seen = (self.scroll, self.geom, self.spare, self.split);
+            let seen = self.target();
             self.whole = Some(Whole {
                 origin,
                 pages: pages.clone(),
@@ -214,7 +223,10 @@ impl LokView {
             .iter()
             .map(|(place, image, clip)| (shift(place), Arc::clone(image), shift(clip)))
             .collect();
-        (whole.pages.iter().map(shift).collect(), tiles)
+        (
+            whole.pages.iter().map(|(p, dx)| (shift(p), *dx)).collect(),
+            tiles,
+        )
     }
 
     /// On-screen keys still to come.
@@ -249,18 +261,26 @@ impl LokView {
         self.shown != Some(self.asked())
     }
 
+    /// The current layout, including room inside the document.
+    pub(super) fn target(&self) -> Seen {
+        let across = if self.pages.len() < 2 || self.doc.is_sheet() || self.doc.is_deck() {
+            0
+        } else {
+            self.geom.twips_of(self.viewport.0).min(self.doc_size.0)
+        };
+        (self.scroll, self.geom, self.spare, self.split, across)
+    }
+
     /// The screen last drawn; input maps by it.
     pub(super) fn drawn(&self) -> Seen {
         self.whole
             .as_ref()
-            .map_or((self.scroll, self.geom, self.spare, self.split), |whole| {
-                whole.seen
-            })
+            .map_or(self.target(), |whole| whole.seen)
     }
 
     /// The screen the next frame draws; drawing maps by it.
     pub(super) fn seen(&self) -> Seen {
-        let target = (self.scroll, self.geom, self.spare, self.split);
+        let target = self.target();
         match &self.whole {
             // Read before the next paint too, as headers are.
             Some(whole) if whole.seen != target && self.lacks(&self.screen_keys()) => whole.seen,
@@ -291,7 +311,26 @@ impl LokView {
             start.div_euclid(TILE_TWIPS)..=end.div_euclid(TILE_TWIPS)
         };
         let mut tiling = Vec::new();
-        for across in ax.panes(vw) {
+        let mut columns = ax.panes(vw);
+        // Centred pages can need tiles outside the scrolled pane.
+        let seen = self.target();
+        let (left, top) = self.scroll;
+        if seen.4 > 0 {
+            let first = self.pages.partition_point(|p| p.1 + p.3 <= top);
+            let visible = self.pages[first..].iter().take_while(|p| p.1 < top + vh);
+            let right = visible
+                .filter(|&&p| super::scroll::paper_shift(seen, p) != 0)
+                .map(|p| p.0 + p.2)
+                .max();
+            if let Some(end) = right {
+                if left <= end {
+                    columns[0] = (0, end.max(left + vw), -left);
+                } else {
+                    columns.push((0, end, -left));
+                }
+            }
+        }
+        for across in columns {
             for down in ay.panes(vh) {
                 let keys = span(across)
                     .flat_map(|kx| span(down).map(move |ky| (kx, ky)))

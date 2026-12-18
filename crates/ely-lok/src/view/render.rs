@@ -143,17 +143,21 @@ impl Render for LokView {
                     },
                     move |bounds, painted, window, app| {
                         let (mut drawn, mut failed) = (false, false);
-                        for page in &painted.pages {
+                        for (page, dx) in &painted.pages {
                             window.paint_quad(fill(*page, paper));
                             window.with_content_mask(
                                 Some(ContentMask { bounds: *page }),
                                 |window| {
                                     for (rect, image, clip) in &painted.tiles {
-                                        let mask = Some(ContentMask { bounds: *clip });
+                                        // A tile can straddle pages of different widths.
+                                        let (mut rect, mut clip) = (*rect, *clip);
+                                        rect.origin.x += *dx;
+                                        clip.origin.x += *dx;
+                                        let mask = Some(ContentMask { bounds: clip });
                                         let painted = window.with_content_mask(mask, |window| {
                                             window.paint_image(
-                                                *rect,
-                                                *rect,
+                                                rect,
+                                                rect,
                                                 Corners::default(),
                                                 image.clone(),
                                                 0,
@@ -317,7 +321,7 @@ impl Render for LokView {
 /// The page mask, tiles, selection and caret to paint.
 pub(super) struct Painted {
     /// Page frames on screen; tiles show only inside them.
-    pub(super) pages: Vec<Bounds<Pixels>>,
+    pub(super) pages: Vec<super::reveal::Paper>,
     /// Each tile, its place and the pane that clips it.
     pub(super) tiles: Vec<(Bounds<Pixels>, Arc<RenderImage>, Bounds<Pixels>)>,
     pub(super) selection: Vec<Bounds<Pixels>>,
@@ -416,7 +420,7 @@ impl LokView {
         let geom = self.geom;
         let extent = self.extent();
         self.spare = self.slack();
-        let pages = self.page_frames();
+        let pages = self.papers(self.target()).collect();
         let (visible, scale) = self.asked();
         let (_, sy, vw, vh) = visible;
         let mut scroll = None;

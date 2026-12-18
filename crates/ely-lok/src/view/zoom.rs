@@ -217,6 +217,7 @@ impl LokView {
             self.geom.twips_of(ax - spare.0),
             self.geom.twips_of(ay - spare.1),
         );
+        let tx = tx - self.shift_at(self.target(), self.scroll.1 + ty);
         // Over first panes, the second panes' start anchors.
         let ((fx, fy), (lx, ly)) = (self.frozen_tiles(), self.lead());
         let (pin_x, pin_y) = (tx < fx, ty < fy);
