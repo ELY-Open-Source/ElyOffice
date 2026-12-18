@@ -1,0 +1,47 @@
+unotools: a _GB2312 name falls back to its family without the suffix
+
+#246: on Windows with FangSong and KaiTi installed but no separate
+legacy GB2312 faces, a document asking for 仿宋_GB2312 or 楷体_GB2312
+drew both in Noto Serif SC: neither name matched, and the generic CJK
+fallback came before any family of the same design. The suffix is now
+dropped like a script suffix (" CYR", " Greek"), so after the asked
+name misses, 仿宋 and 楷体 are looked up, and found through their
+English names FangSong and KaiTi. Before a suffix is dropped, the
+asked name is looked up among the faces' other names, so an installed
+legacy face asked for by its other language's name (FangSong_GB2312
+for 仿宋_GB2312) still wins over its family. An embedded legacy face
+matches first too, and the document keeps the name it asked for.
+
+diff --git a/unotools/source/misc/fontdefs.cxx b/unotools/source/misc/fontdefs.cxx
+index d1d744d..990d47c 100644
+--- a/unotools/source/misc/fontdefs.cxx
++++ b/unotools/source/misc/fontdefs.cxx
+@@ -38,7 +38,9 @@ OUString StripScriptFromName(const OUString& _aName)
+                               " (arabic)",
+                               " (hebrew)",
+                               " (thai)",
+-                              " (vietnamese)"
++                              " (vietnamese)",
++                              // Ely #246: 仿宋_GB2312 falls to an installed 仿宋.
++                              "_gb2312"
+                             };
+ 
+     OUString aName = _aName;
+diff --git a/vcl/source/font/PhysicalFontCollection.cxx b/vcl/source/font/PhysicalFontCollection.cxx
+index 8e07501..f788ade 100644
+--- a/vcl/source/font/PhysicalFontCollection.cxx
++++ b/vcl/source/font/PhysicalFontCollection.cxx
+@@ -1205,6 +1205,13 @@ PhysicalFontFamily* PhysicalFontCollection::ImplFindFontFamily(FontSelectPattern
+         OUString sStrippedName = StripScriptFromName(rFSD.maTargetName);
+         if (sStrippedName != rFSD.maTargetName)
+         {
++            // An installed face's other name before its family (Ely #246).
++            rWhy = "other name";
++            if (PhysicalFontFamily* pOther = ImplFindFontFamilyByOtherName(rFSD.maSearchName))
++            {
++                rFSD.maTargetName = aOrigName;
++                return pOther;
++            }
+             rFSD.maTargetName = sStrippedName;
+             rFSD.maSearchName = GetEnglishSearchFontName(rFSD.maTargetName);
+             rWhy = "script suffix dropped";
