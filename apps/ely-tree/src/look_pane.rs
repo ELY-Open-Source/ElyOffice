@@ -40,6 +40,9 @@ fn blames(blamed: &Blamed, uncommitted: &SharedString) -> Vec<Blame> {
                 when: SharedString::default(),
                 subject: SharedString::default(),
                 age: 0.0,
+                avatar: None,
+                timestamp: None,
+                offset_minutes: 0,
             },
             false => Blame {
                 commit: owner.commit.clone().into(),
@@ -47,6 +50,9 @@ fn blames(blamed: &Blamed, uncommitted: &SharedString) -> Vec<Blame> {
                 when: when(owner.at),
                 subject: owner.subject.clone().into(),
                 age: (newest - owner.at) as f32 / span,
+                avatar: None,
+                timestamp: None,
+                offset_minutes: 0,
             },
         })
         .collect()
