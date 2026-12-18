@@ -1,14 +1,14 @@
 //! Reading position through the tab lifecycle.
 
 use ely_office::{After, Chrome as _, Closing as _, Opening as _};
-use gpui::{TestAppContext, px};
+use gpui::px;
 
 use super::{file, frames, settle, shown, windowed};
 
 #[test]
 fn closing_and_reopening_restores_each_pdf_and_clamps_shorter_files() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["one"]),
         (612.0, 792.0, &["two"]),
@@ -59,7 +59,7 @@ fn closing_and_reopening_restores_each_pdf_and_clamps_shorter_files() {
 #[test]
 fn manual_navigation_cancels_a_pending_restore() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["one"]), (612.0, 792.0, &["two"])];
     let path = file(dir.path(), "manual.pdf", pages);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
@@ -84,7 +84,7 @@ fn reopening_restores_zoom_mode_rotation_scroll_and_sidebar() {
     };
     use gpui::point;
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let a = file(dir.path(), "full-view.pdf", &[page; 8]);
     let b = file(dir.path(), "other.pdf", &[page; 8]);
@@ -184,7 +184,7 @@ fn fit_width_keeps_the_saved_spot_while_the_sidebar_animates() {
 fn assert_fit_width_restore(page_index: usize) {
     use crate::layout::Zoom;
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let path = file(dir.path(), "fit-width.pdf", &[page; 12]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
@@ -241,7 +241,7 @@ fn assert_fit_width_restore(page_index: usize) {
 #[test]
 fn page_edits_discard_the_previous_layout_anchor() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let mut pages: Vec<(f32, f32, &[&str])> = vec![(612.0, 792.0, &["page"]); 8];
     pages[0] = (612.0, 5000.0, &["tall page"]);
     let path = file(dir.path(), "edited.pdf", &pages);

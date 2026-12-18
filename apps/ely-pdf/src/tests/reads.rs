@@ -1,7 +1,6 @@
 //! Reads that fail are kept, not asked each frame (P-08).
 
 use ely_pdf_engine::sample::{Extras, pdf_with};
-use gpui::TestAppContext;
 
 use super::{settle, shown, windowed};
 
@@ -40,7 +39,7 @@ fn bad_then_good() -> Vec<u8> {
 #[test]
 fn one_bad_page_spares_the_rest_of_its_batch() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("two.pdf");
     std::fs::write(&path, bad_then_good()).expect("writes");
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
@@ -73,7 +72,7 @@ fn one_bad_page_spares_the_rest_of_its_batch() {
 #[test]
 fn a_signature_read_from_before_a_save_counts_for_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("one.pdf");
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["Hello"]);
     std::fs::write(&path, pdf_with(&[page], &[], &Extras::default())).expect("writes");
@@ -103,7 +102,7 @@ fn a_signature_read_from_before_a_save_counts_for_nothing() {
 #[test]
 fn a_failed_read_is_not_asked_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("one.pdf");
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["Hello"]);
     std::fs::write(&path, pdf_with(&[page], &[], &Extras::default())).expect("writes");

@@ -8,7 +8,7 @@ use ely_pdf_engine::{
     sample::{Extras, pdf_with},
 };
 use ely_platform::trust::Trust;
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, VisualTestContext};
 
 use crate::view::PdfView;
 use crate::viewer::Viewer;
@@ -53,7 +53,7 @@ fn signed(dir: &Path) -> PathBuf {
 #[test]
 fn a_signed_file_lists_its_checks_and_saves_as_a_copy() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -91,7 +91,7 @@ fn a_signed_file_lists_its_checks_and_saves_as_a_copy() {
 #[test]
 fn signing_writes_a_signed_copy_and_leaves_the_document() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[plain(dir.path())], true);
     let view = shown(cx, &viewer);
     let at = SignAt {
@@ -123,7 +123,7 @@ fn signing_writes_a_signed_copy_and_leaves_the_document() {
 #[test]
 fn a_place_from_before_an_edit_signs_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[plain(dir.path())], true);
     let view = shown(cx, &viewer);
     let at = SignAt {
@@ -155,7 +155,7 @@ fn a_place_from_before_an_edit_signs_nothing() {
 #[test]
 fn a_finished_signing_clears_only_its_own_place() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (a, b) = (plain(dir.path()), dir.path().join("b.pdf"));
     std::fs::copy(&a, &b).expect("copies");
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[a, b], true);
@@ -259,7 +259,7 @@ fn save_signed_as(
 #[test]
 fn a_signed_file_saved_as_a_copy_reopens_as_the_copy() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -293,7 +293,7 @@ fn a_signed_file_saved_as_a_copy_reopens_as_the_copy() {
 #[test]
 fn signing_after_save_as_signs_the_copy() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -334,7 +334,7 @@ fn signing_after_save_as_signs_the_copy() {
 #[test]
 fn a_failed_save_as_keeps_the_signed_file_and_its_signatures() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -364,7 +364,7 @@ fn a_failed_save_as_keeps_the_signed_file_and_its_signatures() {
 #[test]
 fn reopening_the_dialog_checks_the_file_as_it_is_now() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), std::slice::from_ref(&path), true);
     let view = shown(cx, &viewer);
@@ -395,7 +395,7 @@ fn reopening_the_dialog_checks_the_file_as_it_is_now() {
 #[test]
 fn signing_waits_while_the_tab_holds_what_save_as_left_out() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -450,7 +450,7 @@ fn signing_waits_while_the_tab_holds_what_save_as_left_out() {
 #[test]
 fn a_failed_signature_read_is_tried_again_on_the_next_opening() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), std::slice::from_ref(&path), true);
     let view = shown(cx, &viewer);
@@ -479,7 +479,7 @@ fn a_failed_signature_read_is_tried_again_on_the_next_opening() {
 #[test]
 fn a_second_save_as_keeps_the_reopen_and_signs_the_file_it_wrote() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = signed(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let old = shown(cx, &viewer);
@@ -551,7 +551,7 @@ fn a_second_save_as_keeps_the_reopen_and_signs_the_file_it_wrote() {
 #[test]
 fn a_signed_copy_the_system_refuses_is_worded() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[plain(dir.path())], true);
     let view = shown(cx, &viewer);
     let at = SignAt {

@@ -10,7 +10,7 @@ fn a_book_opens_and_a_change_says_it_only_reads() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let book = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/epub/sample.epub");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[book], true);
     let view = shown(cx, &viewer);
     assert!(
@@ -67,7 +67,7 @@ fn a_file_of_another_kind_says_so_in_chinese_and_spanish() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let note = dir.path().join("note.txt");
     std::fs::write(&note, "plain text").expect("writes");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
     // The window's toasts live on its root.
     let root = cx.update(|window, app| {

@@ -69,7 +69,7 @@ fn every_language_says_why_without_paths(cx: &mut TestAppContext) {
 #[test]
 fn each_handler_words_a_system_error() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["First"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -125,7 +125,7 @@ pub(crate) fn named(
 #[test]
 fn each_step_names_itself_when_it_fails() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["Hello world"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     shown(cx, &viewer);

@@ -57,7 +57,7 @@ fn edit(
 #[test]
 fn a_delete_marks_the_tab_and_undo_clears_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     assert!(!dirty(cx, &viewer));
     edit(cx, &view, |view, cx| {
@@ -80,7 +80,7 @@ fn a_delete_marks_the_tab_and_undo_clears_it() {
 #[test]
 fn a_save_writes_the_edits_and_undo_after_it_is_unsaved_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     edit(cx, &view, |view, cx| {
         view.picked = [2].into();
@@ -112,7 +112,7 @@ fn a_save_writes_the_edits_and_undo_after_it_is_unsaved_again() {
 #[test]
 fn an_edit_queued_behind_another_is_refused() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = three(&mut cx, dir.path());
     cx.update(|_, app| {
         view.update(app, |view, cx| {
@@ -146,7 +146,7 @@ fn an_edit_queued_behind_another_is_refused() {
 #[test]
 fn a_read_from_before_an_edit_is_dropped() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = three(&mut cx, dir.path());
     cx.update(|_, app| {
         view.update(app, |view, cx| {
@@ -165,7 +165,7 @@ fn a_read_from_before_an_edit_is_dropped() {
 #[test]
 fn closing_an_edited_tab_asks_first() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     edit(cx, &view, |view, cx| {
         view.edit(
@@ -188,7 +188,7 @@ fn closing_an_edited_tab_asks_first() {
 #[test]
 fn extract_and_split_write_new_files_and_refuse_to_overwrite() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     let id = cx.update(|_, app| viewer.read(app).core.active().expect("a tab"));
     let part = dir.path().join("part.pdf");
@@ -248,7 +248,7 @@ fn extract_and_split_write_new_files_and_refuse_to_overwrite() {
 #[test]
 fn crop_margins_are_millimetres() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.ask_crop(window, cx)));
     cx.update(|_, app| {
@@ -271,7 +271,7 @@ fn crop_margins_are_millimetres() {
 #[test]
 fn picks_follow_plain_range_and_toggle_clicks() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = three(&mut cx, dir.path());
     let picked = |cx: &mut VisualTestContext| {
         cx.update(|_, app| view.read(app).picked.iter().copied().collect::<Vec<_>>())
@@ -287,7 +287,7 @@ fn picks_follow_plain_range_and_toggle_clicks() {
 #[test]
 fn a_range_pick_starts_over_after_pages_move() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, cx| view.pick(2, (false, false), cx)));
     cx.update(|_, app| viewer.update(app, |viewer, cx| viewer.delete(cx)));
@@ -311,7 +311,7 @@ fn a_range_pick_starts_over_after_pages_move() {
 #[test]
 fn a_failed_edit_lets_a_waiting_save_go() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     let id = cx.update(|_, app| viewer.read(app).core.active().expect("a tab"));
     let ran = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -336,7 +336,7 @@ fn a_failed_edit_lets_a_waiting_save_go() {
 #[test]
 fn a_turned_view_crops_what_is_seen() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, _| view.rotate = 90));
     cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.ask_crop(window, cx)));
@@ -359,7 +359,7 @@ fn a_turned_view_crops_what_is_seen() {
 #[test]
 fn the_window_closes_its_tabs_off_the_window() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     assert!(
         !cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.should_close(window, cx))),
@@ -449,7 +449,7 @@ fn a_dragged_row_lands_where_it_is_let_go() {
     ];
     for (path, end, want) in cases {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = TestAppContext::single();
+        let mut cx = crate::tests::Quitting::single();
         let (viewer, cx, view) = three(&mut cx, dir.path());
         frames(cx);
         let path: Vec<_> = path
@@ -466,7 +466,7 @@ fn a_dragged_row_lands_where_it_is_let_go() {
 #[test]
 fn a_drag_let_go_off_the_list_leaves_nothing_behind() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     frames(cx);
     let (last, page) = (
@@ -486,7 +486,7 @@ fn a_drag_let_go_off_the_list_leaves_nothing_behind() {
 fn the_line_follows_the_hand_and_goes_with_the_drag() {
     use gpui::{Modifiers, MouseButton, px};
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     frames(cx);
     let start = cx.debug_bounds("pdf-thumb-0").expect("the row").center();
@@ -526,7 +526,7 @@ fn the_line_follows_the_hand_and_goes_with_the_drag() {
 fn a_drop_in_place_picks_and_anchors_the_dragged_page() {
     use gpui::{Modifiers, MouseButton};
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = three(&mut cx, dir.path());
     frames(cx);
     let click = |cx: &mut VisualTestContext, page: &'static str, keys: Modifiers| {
@@ -594,7 +594,7 @@ fn named(
 fn a_drop_mid_roll_lands_on_the_line() {
     use gpui::{Modifiers, MouseButton, px};
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = forty(&mut cx, dir.path());
     let start = cx.debug_bounds("pdf-thumb-0").expect("page one").center();
     let list = cx.debug_bounds("pdf-pages-list").expect("the list");
@@ -625,7 +625,7 @@ fn a_drop_mid_roll_lands_on_the_line() {
 fn a_drag_held_at_the_list_foot_rolls_to_the_last_page() {
     use gpui::{Modifiers, MouseButton, px};
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = forty(&mut cx, dir.path());
     let start = cx.debug_bounds("pdf-thumb-0").expect("page one").center();
     let list = cx.debug_bounds("pdf-pages-list").expect("the list");

@@ -57,7 +57,7 @@ fn strokes_fit_by_their_longer_side_and_a_click_places_a_set_width() {
 #[test]
 fn a_drawn_signature_lands_as_ink() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     place(
         cx,
@@ -82,7 +82,7 @@ fn a_drawn_signature_lands_as_ink() {
 #[test]
 fn a_typed_signature_lands_as_text() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     place(
         cx,
@@ -101,7 +101,7 @@ fn a_typed_signature_lands_as_text() {
 #[test]
 fn a_picture_lands_in_its_own_proportions() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     let picture = dir.path().join("sig.png");
     image::RgbImage::from_pixel(40, 10, image::Rgb([0, 0, 0]))
@@ -134,7 +134,7 @@ fn a_picture_lands_in_its_own_proportions() {
 #[test]
 fn the_dialog_hands_a_drawing_to_the_place_tool() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = super::file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["Hello"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -168,7 +168,7 @@ fn the_dialog_hands_a_drawing_to_the_place_tool() {
 #[test]
 fn a_typed_signature_the_font_cannot_draw_says_so_in_chinese_and_spanish() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = super::file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["Hello"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);

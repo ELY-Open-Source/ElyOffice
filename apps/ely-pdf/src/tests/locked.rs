@@ -1,14 +1,13 @@
 //! PDF-11: a locked file asks, refuses a wrong password, opens.
 
 use ely_office::{Dialog, Opening as _};
-use gpui::TestAppContext;
 
 use super::{frames, settle, windowed};
 
 #[test]
 fn a_locked_file_asks_refuses_a_wrong_password_then_opens() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("locked.pdf");
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/fixtures/pdf/aes128.pdf");

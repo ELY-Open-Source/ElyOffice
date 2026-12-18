@@ -2,7 +2,7 @@
 
 use ely_gpui_component::theme::{ActiveTheme as _, Mode as Shade, Theme, contrast};
 use ely_platform::settings::ThemePreset;
-use gpui::{Bounds, Hsla, Modifiers, MouseButton, Pixels, Rgba, TestAppContext, point, px, size};
+use gpui::{Bounds, Hsla, Modifiers, MouseButton, Pixels, Rgba, point, px, size};
 
 use super::{file, frames, settle, shown, windowed};
 use crate::layout::{Mode, Zoom};
@@ -10,7 +10,7 @@ use crate::layout::{Mode, Zoom};
 #[test]
 fn a_dragged_bar_moves_the_pages_and_a_resize_keeps_them() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let pages = vec![page; 30];
     let (viewer, cx) = windowed(
@@ -63,7 +63,7 @@ fn a_dragged_bar_moves_the_pages_and_a_resize_keeps_them() {
 #[test]
 fn resizes_alone_return_to_the_page_read() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let pages = vec![page; 30];
     let (viewer, cx) = windowed(
@@ -99,7 +99,7 @@ fn resizes_alone_return_to_the_page_read() {
 #[test]
 fn a_dragged_bar_moves_the_row_of_pages() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let pages = vec![page; 30];
     let (viewer, cx) = windowed(
@@ -155,7 +155,7 @@ fn a_dragged_bar_moves_the_row_of_pages() {
 #[test]
 fn the_page_list_has_a_bar_that_rolls_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let pages = vec![page; 30];
     let (viewer, cx) = windowed(
@@ -255,7 +255,7 @@ fn onto(fill: Hsla, ground: Hsla) -> Hsla {
 #[test]
 fn a_bar_stands_on_white_only_where_a_page_lies_under_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let pages = vec![page; 3];
     let (viewer, cx) = windowed(

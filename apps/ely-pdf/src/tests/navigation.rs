@@ -2,12 +2,12 @@
 
 use super::{file, frames, settle, shown, windowed};
 use crate::layout::Mode;
-use gpui::{Modifiers, TestAppContext, px};
+use gpui::{Modifiers, px};
 
 #[test]
 fn a_page_jump_reports_the_new_page_in_every_view_mode() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["one"]),
         (612.0, 792.0, &["two"]),
@@ -48,7 +48,7 @@ fn a_page_jump_reports_the_new_page_in_every_view_mode() {
 #[test]
 fn typing_a_page_waits_for_enter_and_respects_the_document_range() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let path = file(dir.path(), "fifteen.pdf", &[page; 15]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
@@ -111,7 +111,7 @@ fn typing_a_page_waits_for_enter_and_respects_the_document_range() {
 #[test]
 fn side_by_side_turns_a_pair_and_the_cover_stands_alone() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let path = file(dir.path(), "book.pdf", &[page; 6]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);

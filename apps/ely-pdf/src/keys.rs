@@ -254,7 +254,7 @@ mod tests {
 
     #[test]
     fn zoom_keys_come_from_the_shared_table() {
-        let cx = gpui::TestAppContext::single();
+        let cx = crate::tests::Quitting::single();
         cx.update(|app| {
             super::bind(app);
             let keymap = app.key_bindings();

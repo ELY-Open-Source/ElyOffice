@@ -82,7 +82,7 @@ pub(super) fn type_in(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, text:
 #[test]
 fn a_block_edits_in_its_own_font_without_a_preview() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     // Hello world's first line sits 72 points down.
     click(cx, &view, (80.0, 66.0));
@@ -106,7 +106,7 @@ fn a_block_edits_in_its_own_font_without_a_preview() {
 #[test]
 fn another_font_shows_the_change_first_and_a_missing_glyph_says_so() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     click(cx, &view, (80.0, 66.0));
     type_in(cx, &viewer, "你好");
@@ -150,7 +150,7 @@ fn another_font_shows_the_change_first_and_a_missing_glyph_says_so() {
 #[test]
 fn an_image_drags_and_scales_from_its_corner() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     let rect =
         |cx: &mut VisualTestContext| cx.update(|_, app| view.read(app).layers[&0].drawn[1].rect);
@@ -191,7 +191,7 @@ fn an_image_drags_and_scales_from_its_corner() {
 #[test]
 fn new_text_lands_where_pressed_and_objects_delete() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, cx| view.set_tool(Tool::AddText, cx)));
     click(cx, &view, (100.0, 150.0));
@@ -219,7 +219,7 @@ fn new_text_lands_where_pressed_and_objects_delete() {
 #[test]
 fn a_text_block_drags_to_a_new_place_in_one_step() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     let hello = |cx: &mut VisualTestContext| {
         cx.update(|_, app| {
@@ -253,7 +253,7 @@ fn a_text_block_drags_to_a_new_place_in_one_step() {
 #[test]
 fn delete_removes_the_aimed_object_and_nothing_else() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     cx.update(|window, app| {
         let focus = view.read(app).focus.clone();
@@ -288,7 +288,7 @@ fn delete_removes_the_aimed_object_and_nothing_else() {
 #[test]
 fn escape_leaves_the_edit_tool() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     cx.update(|window, app| {
         let focus = view.read(app).focus.clone();
@@ -301,7 +301,7 @@ fn escape_leaves_the_edit_tool() {
 #[test]
 fn a_replaced_image_stays_with_its_own_tab() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, a) = editing(&mut cx, dir.path());
     click(cx, &a, (120.0, 267.0));
     let other = super::file(dir.path(), "b.pdf", &[(612.0, 792.0, &["b"])]);
@@ -329,7 +329,7 @@ fn a_replaced_image_stays_with_its_own_tab() {
 #[test]
 fn a_layer_read_from_before_an_edit_is_read_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     // The read starts before the edit lands, returns after.
     cx.update(|_, app| {
@@ -354,7 +354,7 @@ fn a_layer_read_from_before_an_edit_is_read_again() {
 #[test]
 fn escape_from_the_text_field_leaves_the_tool() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     click(cx, &view, (80.0, 66.0));
     frames(cx);
@@ -376,7 +376,7 @@ fn escape_from_the_text_field_leaves_the_tool() {
 #[test]
 fn a_preview_goes_once_anything_else_lands() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     // Twin pages: a stale aim would hit the wrong one.
     let same: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["Hello world", "Second line"]),
@@ -439,7 +439,7 @@ fn a_preview_goes_once_anything_else_lands() {
 #[test]
 fn nothing_aimed_before_a_queued_edit_is_done() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     let version = cx.update(|_, app| view.read(app).version);
     // An edit is queued; old numbers may not hold.
@@ -457,7 +457,7 @@ fn nothing_aimed_before_a_queued_edit_is_done() {
 #[test]
 fn a_second_delete_before_the_first_lands_does_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     click(cx, &view, (310.0, 370.0));
     cx.update(|_, app| {
@@ -487,7 +487,7 @@ fn a_second_delete_before_the_first_lands_does_nothing() {
 #[test]
 fn a_drag_while_an_edit_is_queued_does_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     let (from, to) = (
         over(cx, &view, 0, (122.0, 267.0)),
@@ -506,7 +506,7 @@ fn a_drag_while_an_edit_is_queued_does_nothing() {
 #[test]
 fn the_panel_waits_for_the_drag_so_the_page_stays_put() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     let wide = cx.update(|_, app| view.read(app).room.size.width);
     let (from, to) = (
@@ -536,7 +536,7 @@ fn the_panel_waits_for_the_drag_so_the_page_stays_put() {
 #[test]
 fn an_open_panel_stays_open_through_a_second_drag() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     let wide = cx.update(|_, app| view.read(app).room.size.width);
     click(cx, &view, (122.0, 267.0));
@@ -586,7 +586,7 @@ fn an_open_panel_stays_open_through_a_second_drag() {
 #[test]
 fn a_drag_follows_the_hand_when_the_page_shifts_under_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = editing(&mut cx, dir.path());
     let from = over(cx, &view, 0, (122.0, 267.0));
     cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
@@ -608,7 +608,7 @@ fn a_drag_follows_the_hand_when_the_page_shifts_under_it() {
 #[test]
 fn text_on_a_full_page_picture_aims_at_the_text_and_a_shake_stays_a_click() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("scan.pdf");
     let extras = Extras {
         picture: true,
@@ -662,7 +662,7 @@ fn text_on_a_full_page_picture_aims_at_the_text_and_a_shake_stays_a_click() {
 #[test]
 fn a_small_picture_on_text_under_a_page_form_still_aims() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("layered.pdf");
     // The page-size form comes last, on top of both.
     let content =
@@ -708,7 +708,7 @@ fn a_small_picture_on_text_under_a_page_form_still_aims() {
 fn a_preview_overtaken_by_an_edit_says_so() {
     use ely_gpui_component::primitives::Severity;
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     // The window's toasts live on its root.
     let root = cx.update(|window, app| {

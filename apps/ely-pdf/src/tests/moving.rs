@@ -75,7 +75,7 @@ fn homed(cx: &mut TestAppContext, dir: &std::path::Path) -> (AnyWindowHandle, En
 #[test]
 fn a_moved_pdf_keeps_its_page_and_draws_anew() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "four.pdf", &[PAGE, PAGE, PAGE, PAGE]);
     let (home, viewer) = homed(&mut cx, dir.path());
     cx.update(|app| viewer.update(app, |viewer, cx| viewer.open_file(path.clone(), cx)));
@@ -89,7 +89,7 @@ fn a_moved_pdf_keeps_its_page_and_draws_anew() {
         .update(|app| viewer.read(app).core.active())
         .expect("a tab");
     cx.update(|app| viewer.read(app).side.clone())
-        .update(&mut cx, |side, _| side.pane = crate::side::Pane::Notes);
+        .update(&mut *cx, |side, _| side.pane = crate::side::Pane::Notes);
     cx.update(|app| ely_office::moving::to_new_window(viewer.clone(), id, app));
     wait(&mut cx, |app| !app.windows().contains(&home));
     let other = cx
@@ -123,7 +123,7 @@ fn a_text_write_in_flight_keeps_its_tab() {
     use super::editing::{blocks, click, editing, type_in};
     use ely_office::moving::Moving as _;
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = editing(&mut cx, dir.path());
     click(cx, &view, (80.0, 66.0));
     type_in(cx, &viewer, "Hi world\nSecond line");
@@ -146,7 +146,7 @@ fn a_text_write_in_flight_keeps_its_tab() {
 #[test]
 fn a_closed_window_s_file_goes_to_no_other() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (home, viewer) = homed(&mut cx, dir.path());
     let opening = cx.update(|app| ely_ui::windows::open(true, |_, _| {}, app));
     let other = cx
@@ -163,7 +163,7 @@ fn a_closed_window_s_file_goes_to_no_other() {
     };
     assert!(front(Some(other), &mut cx).is_some_and(|host| host != viewer));
     other
-        .update(&mut cx, |_, window, _| window.remove_window())
+        .update(&mut *cx, |_, window, _| window.remove_window())
         .expect("open");
     cx.update(|app| ely_ui::tray::testing::closed(other, app));
     cx.run_until_parked();

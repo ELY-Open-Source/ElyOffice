@@ -2,7 +2,7 @@
 
 use ely_office::{Saving as _, Tabs as _};
 use ely_pdf_engine::Worker;
-use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, MouseButton, VisualTestContext};
 
 use super::input::over;
 use super::notes::{drag, marking, notes};
@@ -65,7 +65,7 @@ fn right_click(cx: &mut VisualTestContext, view: &Entity<PdfView>, at: (f32, f32
 #[test]
 fn new_highlights_take_the_chosen_colour_into_the_file() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     cx.update(|_, app| viewer.update(app, |viewer, cx| viewer.toggle_tool(Tool::Highlight, cx)));
     drag(cx, &view, (74.0, 66.0), &[(140.0, 66.0)]);
@@ -101,7 +101,7 @@ fn new_highlights_take_the_chosen_colour_into_the_file() {
 #[test]
 fn a_right_click_recolours_a_highlight_in_one_undo_step() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     cx.update(|_, app| viewer.update(app, |viewer, cx| viewer.toggle_tool(Tool::Highlight, cx)));
     drag(cx, &view, (74.0, 66.0), &[(140.0, 66.0)]);

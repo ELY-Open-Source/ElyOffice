@@ -61,7 +61,7 @@ pub(super) fn opened<'a>(
 #[test]
 fn a_single_page_turns_when_the_wheel_goes_past_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     set(cx, &view, Mode::Single, Zoom::Page);
     let at = cx.update(|_, app| view.read(app).room.center());
@@ -129,7 +129,7 @@ fn a_single_page_turns_when_the_wheel_goes_past_it() {
 #[test]
 fn arrows_scroll_and_turn_in_every_view() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     let focus = cx.update(|_, app| view.read(app).focus.clone());
     cx.update(|window, app| window.focus(&focus, app));
@@ -178,7 +178,7 @@ fn arrows_scroll_and_turn_in_every_view() {
 #[test]
 fn a_wheel_notch_scrolls_as_far_as_in_documents() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     set(cx, &view, Mode::Continuous, Zoom::Width);
     let at = cx.update(|_, app| view.read(app).room.center());
@@ -235,7 +235,7 @@ fn a_wheel_notch_scrolls_as_far_as_in_documents() {
 #[test]
 fn a_wheel_forgets_the_place_a_resize_or_restore_would_bring_back() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     set(cx, &view, Mode::Continuous, Zoom::Width);
     let at = cx.update(|_, app| view.read(app).room.center());

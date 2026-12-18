@@ -61,7 +61,7 @@ fn type_in(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, owner: bool, tex
 #[test]
 fn limits_hold_until_the_owner_password_lifts_them() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = limited(&mut cx, dir.path(), may::PRINT);
     assert_eq!(
         cx.update(|_, app| view.read(app).allowed) & (may::ASSEMBLE | may::OWNER),
@@ -97,7 +97,7 @@ fn limits_hold_until_the_owner_password_lifts_them() {
 #[test]
 fn copying_is_refused_where_the_file_forbids_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = limited(&mut cx, dir.path(), may::PRINT);
     cx.update(|_, app| view.update(app, |view, cx| view.page_text(0, cx)));
     settle(cx, |app| view.read(app).text.contains_key(&0));
@@ -117,7 +117,7 @@ fn copying_is_refused_where_the_file_forbids_it() {
 #[test]
 fn protecting_needs_a_distinct_owner_password_and_writes_a_locked_copy() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = super::file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["Hello"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     shown(cx, &viewer);
@@ -150,7 +150,7 @@ fn protecting_needs_a_distinct_owner_password_and_writes_a_locked_copy() {
 #[test]
 fn an_owner_reply_closes_only_its_own_dialog() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = limited(&mut cx, dir.path(), may::PRINT);
     cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.ask_owner(window, cx)));
     type_in(cx, &viewer, true, "owner");
@@ -173,7 +173,7 @@ fn an_owner_reply_closes_only_its_own_dialog() {
 #[test]
 fn a_protected_copy_the_system_refuses_is_worded() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = super::file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["Hello"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     shown(cx, &viewer);
@@ -191,7 +191,7 @@ fn a_protected_copy_the_system_refuses_is_worded() {
 #[test]
 fn a_failed_unlock_names_itself() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, _) = limited(&mut cx, dir.path(), may::PRINT);
     let root = super::rooted(cx, &viewer);
     cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.ask_owner(window, cx)));

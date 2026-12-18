@@ -49,7 +49,6 @@ impl Viewer {
 #[cfg(test)]
 mod tests {
     use ely_platform::settings::Paper;
-    use gpui::TestAppContext;
 
     use super::*;
     use crate::tests::{settle, shown, windowed};
@@ -80,7 +79,7 @@ mod tests {
     #[test]
     fn new_opens_an_untitled_page_that_saves_as_a_pdf() {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = TestAppContext::single();
+        let mut cx = crate::tests::Quitting::single();
         let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
         for (paper, size) in [
             (Paper::A4, (595.276, 841.89)),

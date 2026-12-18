@@ -1,6 +1,6 @@
 //! Presenting a PDF: keys, screens and pages (#242).
 
-use gpui::{Keystroke, TestAppContext, VisualTestContext};
+use gpui::{Keystroke, VisualTestContext};
 
 use ely_office::Closing as _;
 
@@ -32,7 +32,7 @@ fn press(cx: &mut VisualTestContext, present: &gpui::Entity<Present>, text: &'st
 #[test]
 fn a_show_turns_jumps_and_ends_and_an_edit_ends_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: [(f32, f32, &[&str]); 3] = [
         (612.0, 792.0, &["one"]),
         (792.0, 612.0, &["two"]),
@@ -128,7 +128,7 @@ fn a_show_turns_jumps_and_ends_and_an_edit_ends_it() {
 #[test]
 fn a_guessed_size_is_read_and_one_screen_frees_its_own_images() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let mut pages: Vec<(f32, f32, &[&str])> = vec![(612.0, 792.0, &["page"]); 4];
     pages.push((792.0, 612.0, &["wide"]));
     let (viewer, cx) = windowed(
@@ -162,7 +162,7 @@ fn a_guessed_size_is_read_and_one_screen_frees_its_own_images() {
 #[test]
 fn the_laser_dot_follows_the_page_and_goes_off_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: [(f32, f32, &[&str]); 1] = [(612.0, 792.0, &["one"])];
     let (viewer, cx) = windowed(
         &mut cx,
@@ -206,7 +206,7 @@ fn the_laser_dot_follows_the_page_and_goes_off_it() {
 #[test]
 fn closing_the_tab_ends_the_show() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: [(f32, f32, &[&str]); 2] = [(612.0, 792.0, &["one"]), (612.0, 792.0, &["two"])];
     let (viewer, cx) = windowed(
         &mut cx,
@@ -228,7 +228,7 @@ fn closing_the_tab_ends_the_show() {
 #[test]
 fn turning_onto_a_page_that_failed_ends_the_show() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: [(f32, f32, &[&str]); 2] = [(612.0, 792.0, &["one"]), (612.0, 792.0, &["two"])];
     let (viewer, cx) = windowed(
         &mut cx,
@@ -256,7 +256,7 @@ fn turning_onto_a_page_that_failed_ends_the_show() {
 #[test]
 fn a_stale_page_ends_the_show_instead_of_asking_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: [(f32, f32, &[&str]); 2] = [(612.0, 792.0, &["one"]), (612.0, 792.0, &["two"])];
     let (viewer, cx) = windowed(
         &mut cx,

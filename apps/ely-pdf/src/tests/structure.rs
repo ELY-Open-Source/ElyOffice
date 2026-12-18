@@ -84,7 +84,7 @@ fn send(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, change: Change) {
 #[test]
 fn a_click_follows_a_link_and_the_link_tool_adds_retargets_and_deletes() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     // The sample link covers 72..200 across, 692..720 down.
     press(cx, &view, (100.0, 700.0), (100.0, 700.0));
@@ -130,7 +130,7 @@ fn a_click_follows_a_link_and_the_link_tool_adds_retargets_and_deletes() {
 #[test]
 fn bookmarks_add_after_the_pick_rename_and_delete() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     let titles = |cx: &mut VisualTestContext| {
         cx.update(|_, app| {
@@ -174,7 +174,7 @@ fn bookmarks_add_after_the_pick_rename_and_delete() {
 #[test]
 fn a_long_bookmark_list_scrolls_to_its_last_mark() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("long.pdf");
     let titles: Vec<String> = (0..100).map(|n| format!("Chapter {n}")).collect();
     let marks: Vec<_> = titles
@@ -220,7 +220,7 @@ fn a_long_bookmark_list_scrolls_to_its_last_mark() {
 #[test]
 fn properties_show_and_set_what_changed() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.ask_properties(window, cx)));
     settle(cx, |app| viewer.read(app).props.is_some());
@@ -257,7 +257,7 @@ fn properties_show_and_set_what_changed() {
 #[test]
 fn attachments_list_save_and_remove() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     let file = dir.path().join("notes.txt");
     std::fs::write(&file, "notes").expect("writes");
@@ -331,7 +331,7 @@ fn scanned(dir: &std::path::Path) -> std::path::PathBuf {
 #[test]
 fn ocr_reads_the_pages_then_lays_their_text_in_one_step() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = scanned(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -386,7 +386,7 @@ fn ocr_reads_the_pages_then_lays_their_text_in_one_step() {
 #[test]
 fn a_cancelled_ocr_lays_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = scanned(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -406,7 +406,7 @@ fn a_cancelled_ocr_lays_nothing() {
 #[test]
 fn a_cancelled_run_cannot_touch_the_next() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = scanned(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -443,7 +443,7 @@ fn a_cancelled_run_cannot_touch_the_next() {
 fn a_refused_text_layer_reports_no_success() {
     use ely_gpui_component::primitives::Severity;
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = scanned(dir.path());
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -499,7 +499,7 @@ fn a_refused_text_layer_reports_no_success() {
 #[test]
 fn an_attachment_the_system_refuses_is_worded() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     let file = dir.path().join("notes.txt");
     std::fs::write(&file, "notes").expect("writes");

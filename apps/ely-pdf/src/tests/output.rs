@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use ely_office::{Saving as _, Tabs as _};
 use ely_pdf_engine::Optimizing;
-use gpui::TestAppContext;
 
 use super::{file, settle, shown, windowed};
 use crate::output::{Kind, image_names};
@@ -20,7 +19,7 @@ fn image_names_pad_alike() {
 #[test]
 fn pages_export_as_images_and_text() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "doc.pdf",
@@ -63,7 +62,7 @@ fn pages_export_as_images_and_text() {
 #[test]
 fn a_write_the_system_refuses_reports_it_without_a_crash() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["First"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     shown(cx, &viewer);
@@ -88,7 +87,7 @@ fn a_write_the_system_refuses_reports_it_without_a_crash() {
 #[test]
 fn page_images_the_system_refuses_are_worded() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["First"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     shown(cx, &viewer);
@@ -108,7 +107,7 @@ fn page_images_the_system_refuses_are_worded() {
 #[test]
 fn a_damaged_file_opens_repaired_and_saves_as_a_new_file() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "broken.pdf", &[(612.0, 792.0, &["Hello"])]);
     let mut bytes = std::fs::read(&path).expect("reads");
     let at = bytes
@@ -166,7 +165,7 @@ fn a_damaged_file_opens_repaired_and_saves_as_a_new_file() {
 #[test]
 fn an_edit_made_while_saving_stays_and_the_tab_reopens_after_the_next_save() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "broken.pdf", &[(612.0, 792.0, &["Hello"])]);
     let mut bytes = std::fs::read(&path).expect("reads");
     let at = bytes
@@ -228,7 +227,7 @@ fn an_edit_made_while_saving_stays_and_the_tab_reopens_after_the_next_save() {
 #[test]
 fn picked_pages_from_before_an_edit_export_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "doc.pdf",
@@ -282,7 +281,7 @@ fn broken_picture(dir: &std::path::Path, height: f32, y: f32) -> (PathBuf, Vec<u
 #[test]
 fn a_picture_that_breaks_as_it_draws_stops_an_overwrite() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (path, bytes) = broken_picture(dir.path(), 792.0, 600.0);
     let (viewer, cx) = windowed(&mut cx, dir.path(), std::slice::from_ref(&path), true);
     shown(cx, &viewer);
@@ -300,7 +299,7 @@ fn a_picture_that_breaks_as_it_draws_stops_an_overwrite() {
 #[test]
 fn a_picture_never_drawn_is_checked_before_an_overwrite() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (one, _) = broken_picture(dir.path(), 792.0, 600.0);
     // Thirty blank pages first: the picture's page is never drawn.
     let mut worker = ely_pdf_engine::Worker::spawn().expect("the worker");
@@ -339,7 +338,7 @@ fn a_picture_never_drawn_is_checked_before_an_overwrite() {
 #[test]
 fn an_edited_document_does_not_quote_the_files_size() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "doc.pdf", &[(612.0, 792.0, &["First"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let view = shown(cx, &viewer);
@@ -397,7 +396,7 @@ fn an_edited_document_does_not_quote_the_files_size() {
 #[test]
 fn a_sound_file_says_it_has_no_repair_report() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(dir.path(), "sound.pdf", &[(612.0, 792.0, &["Hello"])]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     shown(cx, &viewer);

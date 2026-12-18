@@ -63,7 +63,7 @@ fn text_of(path: &std::path::Path) -> String {
 #[test]
 fn areas_mark_and_a_click_unmarks() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = opened(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, cx| view.set_tool(Tool::RedactArea, cx)));
     drag(cx, &view, (100.0, 300.0), (200.0, 350.0));
@@ -78,7 +78,7 @@ fn areas_mark_and_a_click_unmarks() {
 #[test]
 fn marked_text_is_removed_into_a_new_file() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, cx| view.set_tool(Tool::RedactText, cx)));
     drag(cx, &view, (73.0, 66.0), (110.0, 66.0));
@@ -108,7 +108,7 @@ fn marked_text_is_removed_into_a_new_file() {
 #[test]
 fn an_edit_drops_the_marks_and_none_asks_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     cx.update(|_, app| {
         view.update(app, |view, cx| {
@@ -132,7 +132,7 @@ fn an_edit_drops_the_marks_and_none_asks_nothing() {
 #[test]
 fn cleaning_counts_first_then_writes_a_clean_file() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     cx.update(|_, app| {
         view.update(app, |view, cx| {
@@ -184,7 +184,7 @@ fn cleaning_counts_first_then_writes_a_clean_file() {
 #[test]
 fn marks_changed_after_asking_write_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     cx.update(|_, app| {
         view.update(app, |view, cx| {
@@ -214,7 +214,7 @@ fn marks_changed_after_asking_write_nothing() {
 #[test]
 fn a_scan_for_a_tab_left_behind_opens_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (a, b) = (dir.path().join("a.pdf"), dir.path().join("b.pdf"));
     for path in [&a, &b] {
         std::fs::write(
@@ -245,7 +245,7 @@ fn a_scan_for_a_tab_left_behind_opens_nothing() {
 #[test]
 fn a_redaction_the_system_refuses_is_worded() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = opened(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, cx| view.set_tool(Tool::RedactText, cx)));
     drag(cx, &view, (73.0, 66.0), (110.0, 66.0));

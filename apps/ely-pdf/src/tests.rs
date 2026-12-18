@@ -40,6 +40,38 @@ mod turn;
 mod view;
 mod visible;
 
+/// A test app that quits, freeing its windows, when dropped.
+pub(crate) struct Quitting(TestAppContext);
+
+impl Quitting {
+    pub(crate) fn single() -> Self {
+        Quitting(TestAppContext::single())
+    }
+}
+
+impl std::ops::Deref for Quitting {
+    type Target = TestAppContext;
+
+    fn deref(&self) -> &TestAppContext {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Quitting {
+    fn deref_mut(&mut self) -> &mut TestAppContext {
+        &mut self.0
+    }
+}
+
+impl Drop for Quitting {
+    fn drop(&mut self) {
+        // A failing test keeps its app; quitting could panic again.
+        if !std::thread::panicking() {
+            self.0.quit();
+        }
+    }
+}
+
 /// Steps and redraws until `done`, at most a minute.
 #[track_caller]
 pub(crate) fn settle(cx: &mut VisualTestContext, done: impl Fn(&gpui::App) -> bool) {
@@ -154,7 +186,7 @@ fn opened<'a>(
 #[test]
 fn a_pdf_opens_with_its_pages_and_bookmarks() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = opened(&mut cx, dir.path());
     let view = shown(cx, &viewer);
     let (sizes, marks) = cx.update(|_, app| {
@@ -174,7 +206,7 @@ fn a_pdf_opens_with_its_pages_and_bookmarks() {
 #[test]
 fn find_steps_through_every_hit_across_pages() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = opened(&mut cx, dir.path());
     let view = shown(cx, &viewer);
     cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.open_find(window, cx)));
@@ -211,7 +243,7 @@ fn find_steps_through_every_hit_across_pages() {
 #[test]
 fn a_selection_across_pages_copies_its_lines() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = opened(&mut cx, dir.path());
     let view = shown(cx, &viewer);
     // Ends at real characters: page two's eighth, page one's seventh.
@@ -247,7 +279,7 @@ fn a_selection_across_pages_copies_its_lines() {
 #[test]
 fn a_view_change_keeps_the_page_being_read() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = opened(&mut cx, dir.path());
     let view = shown(cx, &viewer);
     cx.update(|_, app| view.update(app, |view, cx| view.show(2, 0.0, cx)));
@@ -271,7 +303,7 @@ fn a_view_change_keeps_the_page_being_read() {
 #[test]
 fn a_file_with_no_pages_is_refused_and_left_closed() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
     let path = file(dir.path(), "empty.pdf", &[]);
     let worker = cx.update(|_, app| viewer.read(app).core.worker.clone());

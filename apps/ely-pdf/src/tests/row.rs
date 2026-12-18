@@ -1,6 +1,6 @@
 //! A row of pages and which one is current (R13.1).
 
-use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
+use gpui::{Modifiers, ScrollDelta, ScrollEvent, VisualTestContext, point, px};
 
 use super::{file, frames, settle, shown, windowed};
 use crate::layout::{Mode, Zoom};
@@ -8,7 +8,7 @@ use crate::layout::{Mode, Zoom};
 #[test]
 fn shift_and_the_wheel_scroll_a_row_of_pages_across() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["one"]),
         (612.0, 792.0, &["two"]),
@@ -88,7 +88,7 @@ fn shift_and_the_wheel_scroll_a_row_of_pages_across() {
 /// Twenty small pages, several in view along `mode`.
 fn small_pages(mode: Mode) {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: Vec<(f32, f32, &[&str])> =
         (0..20).map(|_| (612.0, 792.0, &["p"] as &[&str])).collect();
     let (viewer, cx) = windowed(
@@ -169,7 +169,7 @@ fn small_pages(mode: Mode) {
 /// A hundred `size` pages, each thinner than the sliver margin.
 fn thin_pages(mode: Mode, size: (f32, f32), zoom: Zoom) {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: Vec<(f32, f32, &[&str])> = (0..100)
         .map(|_| (size.0, size.1, &["p"] as &[&str]))
         .collect();
@@ -219,7 +219,7 @@ fn a_jump_to_a_short_page_down_makes_it_current() {
 #[test]
 fn scrolling_onto_the_end_drops_a_page_left_as_a_sliver() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: Vec<(f32, f32, &[&str])> =
         (0..10).map(|_| (612.0, 792.0, &["p"] as &[&str])).collect();
     let (viewer, cx) = windowed(

@@ -68,7 +68,7 @@ fn column<'a>(
 #[test]
 fn a_notch_glides_over_its_time_and_lands_where_it_jumped() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     notch(cx, &view, true);
     frames(cx);
@@ -91,7 +91,7 @@ fn a_notch_glides_over_its_time_and_lands_where_it_jumped() {
 #[test]
 fn quick_notches_add_up_and_a_reverse_takes_back() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     notch(cx, &view, true);
     after(cx, 50);
@@ -124,7 +124,7 @@ fn quick_notches_add_up_and_a_reverse_takes_back() {
 #[test]
 fn a_glide_stops_at_either_end() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     notch(cx, &view, false);
     frames(cx);
@@ -147,7 +147,7 @@ fn a_glide_stops_at_either_end() {
 #[test]
 fn reduced_motion_moves_a_notch_at_once() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     cx.update(|_, app| {
         ely_gpui_component::theme::Theme::update(app, |theme| theme.reduced_motion = true)
@@ -161,7 +161,7 @@ fn reduced_motion_moves_a_notch_at_once() {
 #[test]
 fn trackpad_pixels_move_at_once_and_end_a_glide() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     let pixels = |y: f32| ScrollDelta::Pixels(point(px(0.0), px(y)));
     wheel(cx, &view, pixels(-30.0));
@@ -186,7 +186,7 @@ fn trackpad_pixels_move_at_once_and_end_a_glide() {
 #[test]
 fn a_jump_a_key_a_drag_or_a_zoom_ends_a_glide() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     let started = |cx: &mut VisualTestContext| {
         notch(cx, &view, true);
@@ -244,7 +244,7 @@ fn a_jump_a_key_a_drag_or_a_zoom_ends_a_glide() {
 #[test]
 fn a_zoom_wheel_zooms_and_never_glides() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     let before = cx.update(|_, app| view.read(app).percent());
     let at = cx.update(|_, app| view.read(app).room.center());
@@ -266,7 +266,7 @@ fn a_zoom_wheel_zooms_and_never_glides() {
 #[test]
 fn a_notch_past_a_single_page_still_turns_it() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     set(cx, &view, Mode::Single, Zoom::Page);
     notch(cx, &view, true);
@@ -294,7 +294,7 @@ fn a_notch_past_a_single_page_still_turns_it() {
 #[test]
 fn trackpad_pixels_near_a_single_page_end_count_from_where_it_stands() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     set(cx, &view, Mode::Single, Zoom::Width);
     let end = f32::from(cx.update(|_, app| view.read(app).scroll.max_offset()).y);
@@ -319,7 +319,7 @@ fn trackpad_pixels_near_a_single_page_end_count_from_where_it_stands() {
 #[test]
 fn a_hidden_tab_keeps_where_its_glide_stood() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["page"]);
     let files = [
         file(dir.path(), "a.pdf", &[page; 6]),
@@ -354,7 +354,7 @@ fn a_hidden_tab_keeps_where_its_glide_stood() {
 #[test]
 fn a_part_line_near_the_top_counts_from_where_the_glide_stands() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = opened(&mut cx, dir.path());
     set(cx, &view, Mode::Single, Zoom::Width);
     cx.update(|_, app| view.update(app, |view, cx| view.show(1, 0.0, cx)));
@@ -378,7 +378,7 @@ fn a_part_line_near_the_top_counts_from_where_the_glide_stands() {
 #[test]
 fn part_lines_move_at_once_and_end_a_glide() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     let half_down = ScrollDelta::Lines(point(0.0, -0.5));
     wheel(cx, &view, half_down);
@@ -413,7 +413,7 @@ fn part_lines_move_at_once_and_end_a_glide() {
 #[test]
 fn another_scroll_or_layout_under_a_glide_wins() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     // The handle moved by something that never stops the glide.
     notch(cx, &view, true);
@@ -452,7 +452,7 @@ fn another_scroll_or_layout_under_a_glide_wins() {
 #[test]
 fn a_huge_notch_moves_one_view_at_most() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = column(&mut cx, dir.path());
     let (high, end) = cx.update(|_, app| {
         let view = view.read(app);

@@ -103,7 +103,7 @@ pub(super) fn kinds(marks: &Marks) -> Vec<String> {
 #[test]
 fn picked_text_highlights_in_one_step() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = marking(&mut cx, dir.path());
     tool(cx, &view, Tool::Highlight);
     drag(cx, &view, (74.0, 66.0), &[(140.0, 66.0)]);
@@ -121,7 +121,7 @@ fn picked_text_highlights_in_one_step() {
 #[test]
 fn shapes_and_ink_land_where_they_were_drawn() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = marking(&mut cx, dir.path());
     tool(cx, &view, Tool::Square);
     drag(cx, &view, (100.0, 400.0), &[(150.0, 420.0), (200.0, 450.0)]);
@@ -149,7 +149,7 @@ fn shapes_and_ink_land_where_they_were_drawn() {
 #[test]
 fn notes_and_stamps_ask_first_then_change_and_go() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     tool(cx, &view, Tool::Note);
     click(cx, &view, (300.0, 300.0));
@@ -218,7 +218,7 @@ fn add_field(
 #[test]
 fn drawn_fields_fill_from_the_page() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     add_field(
         cx,
@@ -264,7 +264,7 @@ fn drawn_fields_fill_from_the_page() {
 #[test]
 fn a_second_radio_joins_the_group_and_one_stays_on() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     add_field(
         cx,
@@ -304,7 +304,7 @@ fn a_second_radio_joins_the_group_and_one_stays_on() {
 #[test]
 fn a_click_on_a_box_while_an_edit_is_queued_does_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     add_field(
         cx,
@@ -327,7 +327,7 @@ fn a_click_on_a_box_while_an_edit_is_queued_does_nothing() {
 #[test]
 fn the_list_reads_every_page_and_jumps_to_a_pick() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("three.pdf");
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["Hello"]);
     std::fs::write(
@@ -379,7 +379,7 @@ fn the_list_reads_every_page_and_jumps_to_a_pick() {
 #[test]
 fn a_field_takes_a_new_name_and_options_and_no_change_is_no_step() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     add_field(
         cx,
@@ -430,7 +430,7 @@ fn a_field_takes_a_new_name_and_options_and_no_change_is_no_step() {
 #[test]
 fn a_highlight_before_the_text_is_read_lands_when_it_arrives() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (_, cx, view) = marking(&mut cx, dir.path());
     tool(cx, &view, Tool::Highlight);
     // A read seems in flight, so none starts yet.
@@ -459,7 +459,7 @@ fn a_highlight_before_the_text_is_read_lands_when_it_arrives() {
 #[test]
 fn a_new_field_on_another_page_gets_a_free_name() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("two.pdf");
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["Hello"]);
     std::fs::write(&path, pdf_with(&[page, page], &[], &Extras::default())).expect("writes");
@@ -514,7 +514,7 @@ fn a_new_field_on_another_page_gets_a_free_name() {
 #[test]
 fn a_default_name_avoids_a_named_parent() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("nested.pdf");
     let extras = Extras {
         fields: &[0],
@@ -556,7 +556,7 @@ fn a_default_name_avoids_a_named_parent() {
 #[test]
 fn a_default_name_avoids_a_field_with_no_widget() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("bare.pdf");
     let extras = Extras {
         bare: Some(("Text1", "Child")),
@@ -599,7 +599,7 @@ fn a_default_name_avoids_a_field_with_no_widget() {
 #[test]
 fn quick_strokes_queue_behind_each_other() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = dir.path().join("one.pdf");
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["Hello"]);
     std::fs::write(&path, pdf_with(&[page], &[], &Extras::default())).expect("writes");

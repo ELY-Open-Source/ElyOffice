@@ -1,6 +1,6 @@
 //! #188: the highlighter stays on; right-click deletes.
 
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Modifiers, MouseButton};
 
 use super::frames;
 use super::input::over;
@@ -10,7 +10,7 @@ use crate::content::Tool;
 #[test]
 fn the_highlighter_marks_each_pick_and_a_right_click_deletes_one() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     let on = |cx: &mut gpui::VisualTestContext, lit: bool| {
         frames(cx);
@@ -64,7 +64,7 @@ fn the_highlighter_marks_each_pick_and_a_right_click_deletes_one() {
 #[test]
 fn a_right_click_between_two_marked_lines_offers_nothing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = marking(&mut cx, dir.path());
     cx.update(|_, app| viewer.update(app, |viewer, cx| viewer.toggle_tool(Tool::Highlight, cx)));
     // One highlight over two lines.

@@ -48,7 +48,7 @@ fn asked<'a>(
 #[test]
 fn a_typed_password_opens_the_file() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, paths) = asked(&mut cx, dir.path());
     // An open file takes any password.
     cx.simulate_input("secret");
@@ -64,7 +64,7 @@ fn a_typed_password_opens_the_file() {
 #[test]
 fn escape_gives_up_each_queued_file_in_turn() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, paths) = asked(&mut cx, dir.path());
     assert_eq!(
         cx.update(|_, app| asking(app, &viewer)),
@@ -100,7 +100,7 @@ fn zoomed_pair<'a>(
 #[test]
 fn two_pages_keep_the_right_hand_page() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["one"]),
         (612.0, 792.0, &["two"]),
@@ -127,7 +127,7 @@ fn two_pages_keep_the_right_hand_page() {
 #[test]
 fn scrolling_across_to_the_right_page_makes_it_current() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = zoomed_pair(&mut cx, dir.path());
     cx.update(|_, app| {
         view.update(app, |view, cx| {
@@ -144,7 +144,7 @@ fn scrolling_across_to_the_right_page_makes_it_current() {
 #[test]
 fn a_jump_to_the_right_page_brings_it_across() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = zoomed_pair(&mut cx, dir.path());
     cx.update(|_, app| view.update(app, |view, cx| view.show(1, 0.0, cx)));
     frames(cx);
@@ -166,7 +166,7 @@ fn a_jump_to_the_right_page_brings_it_across() {
 #[test]
 fn a_jump_to_a_page_barely_in_view_brings_it_across() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (view, cx) = zoomed_pair(&mut cx, dir.path());
     // Only the right page's first 20 pixels show.
     cx.update(|_, app| {
@@ -201,7 +201,7 @@ fn a_jump_to_a_page_barely_in_view_brings_it_across() {
 #[test]
 fn ctrl_and_a_wheel_notch_step_the_zoom_once() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["one"]),
         (612.0, 792.0, &["two"]),
@@ -264,7 +264,7 @@ fn ctrl_and_a_wheel_notch_step_the_zoom_once() {
 #[test]
 fn a_trackpad_pinch_steps_the_zoom() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["one"]), (612.0, 792.0, &["two"])];
     let (viewer, cx) = windowed(
         &mut cx,
@@ -333,7 +333,7 @@ fn a_trackpad_pinch_steps_the_zoom() {
 #[test]
 fn a_pinch_past_the_last_step_keeps_a_fitted_zoom() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[(40.0, 792.0, &["narrow"])];
     let (viewer, cx) = windowed(
         &mut cx,
@@ -383,7 +383,7 @@ fn a_pinch_past_the_last_step_keeps_a_fitted_zoom() {
 fn a_dark_app_shows_the_page_as_the_file_paints_it() {
     use ely_gpui_component::theme::{Mode, Theme};
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
     cx.update(|_, app| Theme::set_mode_now(Mode::Dark, app));
     let path = file(dir.path(), "one.pdf", &[(612.0, 792.0, &["alpha"])]);
@@ -407,7 +407,7 @@ fn a_dark_app_shows_the_page_as_the_file_paints_it() {
 fn a_default_zoom_opens_each_file_at_it() {
     use ely_platform::settings::DocZoom;
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[], true);
     let page: &[(f32, f32, &[&str])] = &[(612.0, 792.0, &["one"])];
     let zooms = [
@@ -475,7 +475,7 @@ fn units(cx: &mut VisualTestContext) -> usize {
 #[test]
 fn the_status_bar_steps_the_zoom() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = super::opened(&mut cx, dir.path());
     cx.update(|_, app| {
         ely_gpui_component::theme::Theme::update(app, |theme| theme.reduced_motion = true)
@@ -523,7 +523,7 @@ fn the_status_bar_steps_the_zoom() {
 #[test]
 fn a_zoom_keeps_the_spot_on_the_page_at_the_top() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let page: (f32, f32, &[&str]) = (612.0, 792.0, &["p"]);
     let path = file(dir.path(), "ten.pdf", &[page; 10]);
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
@@ -638,7 +638,7 @@ fn held<'a>(
 #[test]
 fn zooming_out_near_a_page_bottom_keeps_the_spot() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = held(
         &mut cx,
         dir.path(),
@@ -669,7 +669,7 @@ fn a_wide_page_further_down_takes_no_zoom_from_the_page_read() {
     // Wide page off screen, then just below the page read.
     for (wide, at) in [(9, 100.0), (2, 750.0)] {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = TestAppContext::single();
+        let mut cx = crate::tests::Quitting::single();
         let mut pages = [letter; 10];
         pages[wide] = (792.0, 612.0, &["wide"]);
         // No pan: the wide page reaches further left.
@@ -732,7 +732,7 @@ fn a_long_two_page_row_keeps_its_right_hand_page() {
         .map(|page| if page % 2 == 0 { broad } else { tall })
         .collect();
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = held(
         &mut cx,
         dir.path(),
@@ -758,7 +758,7 @@ fn a_long_two_page_row_keeps_its_right_hand_page() {
 #[test]
 fn a_zoom_keeps_the_spot_across() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, view) = held(
         &mut cx,
         dir.path(),
@@ -795,7 +795,7 @@ fn a_zoom_on_the_right_hand_page_keeps_its_spot() {
         // On the page, then in the gap above its row.
         for at in [(100.0, 50.0), (100.0, -4.0)] {
             let dir = tempfile::tempdir().expect("a temp dir");
-            let mut cx = TestAppContext::single();
+            let mut cx = crate::tests::Quitting::single();
             let (viewer, cx, view) = held(&mut cx, dir.path(), &pages, (Mode::Two, 3, 2.0), at);
             let before = spot(cx, &view);
             assert_eq!(before.0, 3, "by the right-hand page: {before:?}");
@@ -825,7 +825,7 @@ fn a_zoom_beside_a_short_page_keeps_its_place_in_the_row() {
         (Mode::Horizontal, (100.0, -60.0)),
     ] {
         let dir = tempfile::tempdir().expect("a temp dir");
-        let mut cx = TestAppContext::single();
+        let mut cx = crate::tests::Quitting::single();
         let pages = [broad, tall, broad, tall, broad, tall, broad, tall];
         let (viewer, cx, view) = held(&mut cx, dir.path(), &pages, (mode, 2, 2.0), at);
         // Points across page 3, down its row.
@@ -874,7 +874,7 @@ fn single_mode_keeps_the_spot_on_the_tall_page_of_a_pair() {
     let tall: (f32, f32, &[&str]) = (612.0, 792.0, &["p"]);
     let pages = [short, tall, short, tall, short, tall, short, tall];
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     // Left over page 3, top below it on page 4.
     let (_viewer, cx, view) = held(
         &mut cx,

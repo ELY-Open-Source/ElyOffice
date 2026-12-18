@@ -32,7 +32,7 @@ pub(super) fn over(
 #[test]
 fn a_first_drag_picks_text_before_the_page_is_read() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "one.pdf",
@@ -60,7 +60,7 @@ fn a_first_drag_picks_text_before_the_page_is_read() {
 #[test]
 fn a_jump_makes_its_page_the_one_being_read() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let pages: &[(f32, f32, &[&str])] = &[
         (612.0, 792.0, &["one"]),
         (612.0, 792.0, &["two"]),
@@ -131,7 +131,7 @@ fn view_of(cx: &mut VisualTestContext, viewer: &Entity<Viewer>, tab: u64) -> Ent
 #[test]
 fn a_hit_found_late_never_moves_another_tab() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, first, second) = two_tabs(&mut cx, dir.path());
     find_in(cx, &viewer, first, "alpha");
     // Before the batch comes back, the reader turns to B.
@@ -155,7 +155,7 @@ fn a_hit_found_late_never_moves_another_tab() {
 #[test]
 fn a_new_find_box_takes_no_answers_meant_for_the_old() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx, first, second) = two_tabs(&mut cx, dir.path());
     find_in(cx, &viewer, first, "alpha");
     find_in(cx, &viewer, second, "zzz");
@@ -180,7 +180,7 @@ fn a_new_find_box_takes_no_answers_meant_for_the_old() {
 #[test]
 fn a_tile_that_fails_is_not_asked_again() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -218,7 +218,7 @@ fn a_tile_that_fails_is_not_asked_again() {
 #[test]
 fn tiles_scrolled_off_a_long_page_go() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -247,7 +247,7 @@ fn tiles_scrolled_off_a_long_page_go() {
 #[test]
 fn no_worker_runs_before_a_file_opens() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[], false);
     let started = |cx: &mut VisualTestContext| {
         cx.update(|_, app| {
@@ -274,7 +274,7 @@ fn no_worker_runs_before_a_file_opens() {
 #[test]
 fn tiles_beside_the_view_are_neither_asked_nor_kept() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -417,7 +417,7 @@ fn note() -> ely_pdf_engine::NewAnnot {
 #[test]
 fn an_edit_keeps_the_page_drawn_until_its_repaint_lands() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -456,7 +456,7 @@ fn an_edit_keeps_the_page_drawn_until_its_repaint_lands() {
 #[test]
 fn a_new_scale_keeps_the_old_tiles_until_new_ones_land() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -493,7 +493,7 @@ fn an_edit_past_the_first_hundred_sizes_keeps_the_page_drawn() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut pages: Vec<(f32, f32, &[&str])> = vec![(612.0, 792.0, &["Page"]); 100];
     pages.push((612.0, 900.0, &["Taller"]));
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -521,7 +521,7 @@ fn an_edit_on_page_101_keeps_its_measured_size_and_its_tiles() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut pages: Vec<(f32, f32, &[&str])> = vec![(612.0, 792.0, &["Page"]); 100];
     pages.push((612.0, 900.0, &["Taller"]));
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -558,7 +558,7 @@ fn an_edit_on_page_101_keeps_its_measured_size_and_its_tiles() {
 #[test]
 fn old_tiles_are_painted_and_freed_with_their_tab() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),
@@ -627,7 +627,7 @@ fn old_tiles_are_painted_and_freed_with_their_tab() {
 #[test]
 fn an_edit_keeps_page_pictures_until_they_repaint() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(
         &mut cx,
         dir.path(),

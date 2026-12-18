@@ -30,7 +30,7 @@ fn opened<'a>(
 #[test]
 fn the_next_page_is_painted_before_the_turn_and_shows_whole() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     let sf = cx.update(|window, _| window.scale_factor());
     settle(cx, |app| {
@@ -62,7 +62,7 @@ fn the_next_page_is_painted_before_the_turn_and_shows_whole() {
 #[test]
 fn a_new_tile_waits_for_the_rest_of_its_page() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "long.pdf",
@@ -120,7 +120,7 @@ fn drawn(view: &PdfView, sf: f32, page: usize) -> HashSet<usize> {
 #[test]
 fn scrolling_within_a_page_keeps_what_it_showed() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "long.pdf",
@@ -161,7 +161,7 @@ fn scrolling_within_a_page_keeps_what_it_showed() {
 #[test]
 fn a_turned_page_lands_on_its_painted_screen_at_every_rotation() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     let sf = cx.update(|window, _| window.scale_factor());
     for rotate in [0, 90, 180, 270] {
@@ -256,7 +256,7 @@ fn one_lands(
 #[test]
 fn after_an_edit_one_new_tile_waits_for_the_rest() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view, sf, before) = frozen(&mut cx, dir.path());
     let note = ely_pdf_engine::NewAnnot {
         page: 0,
@@ -277,7 +277,7 @@ fn after_an_edit_one_new_tile_waits_for_the_rest() {
 #[test]
 fn after_a_page_move_the_old_page_never_stands_in() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view, sf, _) = frozen(&mut cx, dir.path());
     let doc = cx.update(|_, app| view.read(app).doc);
     cx.update(|_, app| {
@@ -300,7 +300,7 @@ fn after_a_page_move_the_old_page_never_stands_in() {
 #[test]
 fn a_tile_that_left_unshown_does_not_show_on_return() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "long.pdf",
@@ -354,7 +354,7 @@ fn a_tile_that_left_unshown_does_not_show_on_return() {
 #[test]
 fn a_tall_single_page_paints_the_next_screen_ahead() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let path = file(
         dir.path(),
         "tall.pdf",
@@ -385,7 +385,7 @@ fn a_tall_single_page_paints_the_next_screen_ahead() {
 #[test]
 fn thumbnails_wait_while_screen_tiles_are_missing() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     let sf = cx.update(|window, _| window.scale_factor());
     settle(cx, |app| view.read(app).screen_ready(sf));
@@ -410,7 +410,7 @@ fn thumbnails_wait_while_screen_tiles_are_missing() {
 #[test]
 fn a_failed_batch_falls_back_to_solo_tiles() {
     let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (cx, view) = opened(&mut cx, dir.path());
     let sf = cx.update(|window, _| window.scale_factor());
     settle(cx, |app| view.read(app).screen_ready(sf));

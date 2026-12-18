@@ -1,7 +1,6 @@
 //! A held engine is stopped and the tabs reopen.
 
 use ely_office::Stopping as _;
-use gpui::TestAppContext;
 
 use super::{file, settle, windowed};
 
@@ -9,7 +8,7 @@ use super::{file, settle, windowed};
 fn a_swap_stops_the_running_worker_and_reopens_the_tabs() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let path = file(dir.path(), "one.pdf", &[(612.0, 792.0, &["one"])]);
-    let mut cx = TestAppContext::single();
+    let mut cx = crate::tests::Quitting::single();
     let (viewer, cx) = windowed(&mut cx, dir.path(), &[path], true);
     let pid = |cx: &mut gpui::VisualTestContext| {
         cx.update(|_, app| {
