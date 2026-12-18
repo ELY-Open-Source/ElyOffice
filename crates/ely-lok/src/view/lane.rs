@@ -402,6 +402,7 @@ impl LokView {
                     }
                     self.seen_revision(now.unwrap_or(0));
                     match outcome {
+                        Ok(Some(Back::First(tile))) => self.finish_first(tile, cx),
                         Ok(Some(Back::Copied)) => self.light_ants(),
                         Ok(Some(Back::Shown(part) | Back::Sheet(_, part))) if part != self.part => {
                             // The worker turned in order.
@@ -436,11 +437,15 @@ impl LokView {
     pub(super) fn send(&mut self, input: Input) {
         self.see_ants(&input);
         // An edit, key or click lets go of Back's hold.
-        self.holding &= !(input.edits()
+        let active = input.edits()
             || matches!(
                 input,
                 Input::Key { .. } | Input::Mouse(crate::Mouse { kind: 0, .. })
-            ));
+            );
+        self.holding &= !active;
+        if active || matches!(input, Input::Visible(..) | Input::Scrolled(..)) {
+            self.resume_paints();
+        }
         self.sent += 1;
         if input.edits() {
             self.last_edit = self.sent;

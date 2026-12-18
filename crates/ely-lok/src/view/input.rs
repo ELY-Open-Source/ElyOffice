@@ -72,6 +72,8 @@ pub(super) enum Input {
     },
     /// The area shown in twips, and the tile scale.
     Visible(Rect, (u32, i32)),
+    /// One continuous picture while Writer lays out later pages.
+    First(Rect, (u32, u32)),
     /// As `Visible`, a scroll that may wait for tiles.
     Scrolled(Rect, (u32, i32)),
     /// Shows sheet or slide `part`, from 0.
@@ -87,6 +89,7 @@ pub(super) enum Input {
 
 /// What an input gives back.
 pub(super) enum Back {
+    First(Option<crate::Tile>),
     Copied,
     Shown(usize),
     /// A sheet ask's part before and after.
@@ -109,6 +112,7 @@ impl Input {
             Input::Run { commands, .. } => commands.first().map_or("run", |(id, _)| id),
             Input::Drag { .. } => "drag",
             Input::Visible(..) => "visible",
+            Input::First(..) => "first screen",
             Input::Scrolled(..) => "scrolled",
             Input::Part(_) | Input::Turn { .. } => "part",
             Input::Write(_) => "write",
@@ -123,6 +127,7 @@ impl Input {
             | Input::Turn { .. }
             | Input::Copy { cut: false }
             | Input::Visible(..)
+            | Input::First(..)
             | Input::Scrolled(..)
             | Input::Part(_)
             | Input::Theme(_) => false,
@@ -233,7 +238,10 @@ pub(super) fn run(
     input: Input,
 ) -> (io::Result<Option<Back>>, Read, Picture) {
     let (counts, edits) = (
-        !matches!(input, Input::Visible(..) | Input::Scrolled(..)),
+        !matches!(
+            input,
+            Input::Visible(..) | Input::Scrolled(..) | Input::First(..)
+        ),
         input.edits(),
     );
     let state = |worker: &mut Worker| {
@@ -263,6 +271,13 @@ fn apply(worker: &mut Worker, doc: &Doc, input: Input) -> io::Result<Option<Back
         Input::Turn { step, key } => return Ok(worker.turn(doc, step, key)?.map(Back::Shown)),
         Input::Mouse(event) => worker.post_mouse(doc, event),
         Input::Drag { from, to } => worker.drag_graphic(doc, from, to),
+        Input::First(area, pixels) => {
+            let tile = doc
+                .paint_tile(worker, area, pixels)
+                .inspect_err(|e| log::warn!("lok: first screen fallback: {}", crate::logged(e)))
+                .ok();
+            return Ok(Some(Back::First(tile)));
+        }
         Input::Visible(area, scale) | Input::Scrolled(area, scale) => {
             doc.visible_area(worker, area, scale)
         }

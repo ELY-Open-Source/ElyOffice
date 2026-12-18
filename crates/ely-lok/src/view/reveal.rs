@@ -17,6 +17,17 @@ use super::{Geom, LokError, LokView, Reported, TILE_TWIPS, lane};
 pub(super) struct Opening {
     painted: usize,
     pause: Option<Task<()>>,
+    tried: bool,
+    pending: Option<First>,
+    settling: bool,
+}
+
+/// Visible first page at tile scale.
+struct First {
+    area: crate::Rect,
+    pixels: (u32, u32),
+    page: crate::Rect,
+    asked: Asked,
 }
 
 /// One painted tile; stale ones wait for a repaint.
@@ -65,9 +76,102 @@ pub(super) fn wanted(wanted: &Wanted) -> MutexGuard<'_, (Geom, HashSet<(i32, i32
 }
 
 impl LokView {
+    /// Paint the visible first page in one layout pass.
+    fn start_first(&mut self) -> bool {
+        if self.opening.tried {
+            return false;
+        }
+        self.opening.tried = true;
+        if self.whole.is_some()
+            || self.doc.is_sheet()
+            || self.doc.is_deck()
+            || self.last_edit != 0
+            || self.on_screen.is_empty()
+        {
+            return false;
+        }
+        let asked = self.asked();
+        let ((0, 0, vw, vh), _) = asked else {
+            return false;
+        };
+        let [page, _, ..] = self.pages.as_slice() else {
+            return false;
+        };
+        if vh > page.1.saturating_add(page.3) || self.split.is_some() {
+            return false;
+        }
+        // Whole tiles preserve the exact zoom of subsequent paints.
+        let span = |n: i32| n.saturating_add(TILE_TWIPS - 1) / TILE_TWIPS;
+        let cols = span(page.0.saturating_add(vw.min(page.2)));
+        let rows = span(vh);
+        let side = self.geom.tile_pixels();
+        let (pw, ph) = (
+            side.saturating_mul(cols as u32),
+            side.saturating_mul(rows as u32),
+        );
+        // Bound the IPC reply and texture.
+        if pw == 0 || ph == 0 || pw.max(ph) > 4096 || u64::from(pw) * u64::from(ph) > 8_388_608 {
+            return false;
+        }
+        let area = (0, 0, cols * TILE_TWIPS, rows * TILE_TWIPS);
+        let page = *page;
+        self.send(super::input::Input::First(area, (pw, ph)));
+        self.opening.pending = Some(First {
+            area,
+            pixels: (pw, ph),
+            page,
+            asked,
+        });
+        true
+    }
+
+    /// Only regular tiles can acknowledge edits.
+    pub(super) fn finish_first(&mut self, tile: Option<crate::Tile>, cx: &mut Context<Self>) {
+        let Some(first) = self.opening.pending.take() else {
+            return;
+        };
+        cx.notify();
+        if self.asked() != first.asked
+            || self.pages.first() != Some(&first.page)
+            || self.last_edit != 0
+            || self.whole.is_some()
+        {
+            return;
+        }
+        let (pw, ph) = first.pixels;
+        let Some(image) = tile.and_then(|t| ImageBuffer::<Rgba<u8>, _>::from_raw(pw, ph, t.pixels))
+        else {
+            return;
+        };
+        let image = Arc::new(RenderImage::new([Frame::new(image)]));
+        let seen = self.target();
+        // Centred pages shift the picture with its page.
+        let place = self.tile_screen_rect(seen, first.area);
+        self.whole = Some(Whole {
+            origin: self.origin,
+            pages: self.papers(seen).collect(),
+            tiles: vec![(place, Arc::clone(&image), place)],
+            seen,
+            layout: self.pages.clone(),
+        });
+        self.retired.push(image);
+        log::debug!("lok: first page snapshot ready {pw}x{ph}");
+        self.opening.settling = true;
+        self.pause_paints(5, cx);
+    }
+
+    /// Resume immediately for navigation and edits.
+    pub(super) fn resume_paints(&mut self) {
+        if self.opening.settling {
+            self.opening.pause = None;
+        }
+    }
+
     /// Drawn no more: queued tiles go; drawing asks again.
     pub fn hide(&mut self) {
-        self.opening = Opening::default();
+        self.opening.pending = None;
+        self.opening.pause = None;
+        self.opening.painted = 0;
         self.clock.hidden();
         self.on_screen.clear();
         self.filling = None;
@@ -138,13 +242,16 @@ impl LokView {
                 cx.emit(LokError(format!("a page failed to paint: {error}")));
             }
         }
-        if self.whole.is_none() && geom == self.geom && self.on_screen.contains(&key) {
+        if (self.whole.is_none() || self.opening.settling)
+            && geom == self.geom
+            && self.on_screen.contains(&key)
+        {
             self.yield_to_layout(cx);
         }
         self.repaint(cx);
     }
 
-    /// Give Writer time after two screens of unsuccessful paints.
+    /// Let Writer paginate after unsuccessful paints.
     fn yield_to_layout(&mut self, cx: &mut Context<Self>) {
         if self.doc.is_sheet() || self.doc.is_deck() || self.opening.pause.is_some() {
             return;
@@ -153,18 +260,34 @@ impl LokView {
         if self.opening.painted < 2 * self.on_screen.len() || !self.waiting() {
             return;
         }
+        self.pause_paints(1, cx);
+    }
+
+    fn pause_paints(&mut self, rounds: usize, cx: &mut Context<Self>) {
         log::debug!("lok: first screen yields for pagination");
         // The lane drops queued paints and keeps taking input.
         wanted(&self.wanted).1.clear();
         self.opening.painted = 0;
+        let mut pages = self.pages.len();
         self.opening.pause = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(200))
-                .await;
-            let _ = this.update(cx, |view, cx| {
-                view.opening.pause = None;
-                cx.notify();
-            });
+            // Extend the initial pause only while pagination advances.
+            for turn in 1..=rounds {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(200))
+                    .await;
+                let again = this.update(cx, |view, cx| {
+                    if pages != view.pages.len() && turn < rounds {
+                        pages = view.pages.len();
+                        return true;
+                    }
+                    view.opening.pause = None;
+                    cx.notify();
+                    false
+                });
+                if !matches!(again, Ok(true)) {
+                    break;
+                }
+            }
         }));
     }
 
@@ -203,6 +326,10 @@ impl LokView {
         tiles: Vec<Placed>,
     ) -> (Vec<Paper>, Vec<Placed>) {
         if !self.waiting() {
+            if self.opening.settling {
+                log::debug!("lok: first page snapshot replaced");
+            }
+            self.opening.settling = false;
             let seen = self.target();
             self.whole = Some(Whole {
                 origin,
@@ -372,7 +499,7 @@ impl LokView {
 
     /// Publishes the keys the lane may paint, then requests them.
     pub(super) fn want(&mut self, reach: i32, extent: (i32, i32)) {
-        if self.opening.pause.is_some() {
+        if self.opening.pending.is_some() || self.opening.pause.is_some() || self.start_first() {
             return;
         }
         // The screen first; ahead only once it is whole.
