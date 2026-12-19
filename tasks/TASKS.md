@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-19T20:10:00Z
+上次扫描：2026-12-19T21:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3868,6 +3868,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
 扫描 2026-12-19T20:10Z（建 R30 后即扫，T 为 2026-12-18T17:00Z）：T 以后新开 #254、#255、#256；#249、#252、#253 只有本方的关闭答复；等报告者的条目无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 有 0.3.16 分支，`gpui-0.3.0` 头 c8ea0b55 即五个 rev；组件库 main 0dbb432e（合入其 PR #69–#73：差异视图的分栏滚动、按侧 blame、可选光标，滚动条形状，CodeEditor 隐藏光标），落后的 pin 3c87fb10，其 CI 在跑（86f1adb3 败）。main 的 pr 与 CodeQL：f6688895 及以前皆绿，460409ca、c975aaa3 在跑。
+
+扫描 2026-12-19T21:17Z（T 为 20:10Z）：无新议题、PR 与留言；gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 皆同钉版；组件库 main 0dbb432e 的 CI 已绿（R30.20 可做）；main 的 pr 与 CodeQL：cb703229 的 CodeQL 绿、pr 在跑，其前皆绿。
 
 - [ ] R30.17 新议题 #254（SinVC，2026-12-18T17:32Z）：ElyShow 放映时，Agent 生成的形状的低透明度阴影画成不透明的硬阴影；编辑状态正常，ElyShow 里画的带阴影矩形放映也正常；附 test.pptx，Windows，0.1.21
   - 依赖：无。文件：内核放映绘制路径（`patches/libreoffice`）或 ElyShow 放映
