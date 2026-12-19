@@ -3801,7 +3801,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 全量 verify 败 6 条 ElyDoc `navigate::tests::pages`：其 `wheel` 助手发一档后即读位置，滑动未落地。改助手：发档后推进时钟 5×60 ms 并逐帧绘制，测试原意（滚到第 2 页后返回、跳转）不变；`navigate::` 21 条过
   - `python3 scripts/verify.py` 通过（3430 过、0 败、10 忽略，内核 7d074788）；已办：#253 已回复（7849616318）并关闭
 
-- [ ] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
+- [x] R29.90 冻结后修完即发 0.1.22（最新发布 v0.1.21 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.22；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.22 的两份
   - 前置（2026-12-18 加）：补丁 0245、0246 随 R29.69、R29.71 进入，四台机器的共享引擎须连同 0242–0244 一起重建
@@ -3825,6 +3825,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-19T16:55Z：7884 于 4798c043 `release-tests.sh`（去掉 ASKPASS 变量）16:25–16:54Z RT_EXIT=0，121 组；计划任务 `elyrt0122` 已删。三端加 Rosetta 下的 Intel（由 release.yml 的 `ci.sh` 门跑）齐；4798c043 之后只有 TASKS 与审查记录
   - 2026-12-19T17:43Z：da7462c9 的 pr 与 CodeQL 皆 success；冻结前开着的只剩等报告者的与 #218（等组件库），PR #182 等报告者；推 `v0.1.22`（签名标签，指 da7462c9），release 运行 50518975408
   - 2026-12-19T18:30Z：0.1.22 更新短片 `site/video/update-0.1.22/`（照 0.1.21 的工程，九章 60 s，1080p60；七格：#252、#234、#242、#253、ElyTree 差异选词选行、ElyMark 源码长行横滚、#249；#238 等不入画的理由在分镜）。审查第 1 轮 FAIL（`tasks/reviews/R29.90-film-r1.md`：c04 放映两侧未成黑；c03 链接下划线与独立窗口未核），改后第 2 轮 PASS（`tasks/reviews/R29.90-film-r2.md`）；成片 `site/video/out/update-0.1.22.mp4`（本机，未入库）
+  - 2026-12-19T19:05Z：release 运行 50518975408 四端 success（Linux 18:22Z、Intel 18:38Z、Windows 18:42Z、arm64 19:04Z），46 份资产；18 份清单 `.sig` 皆以 `update::KEY` 验签通过，版本皆 0.1.22，URL 皆在 `v0.1.22/` 下，四份统一清单与其包的 GitHub 摘要相符；发布说明（writer，中英，`.work/release-0.1.22.md`（本机，未入库））已贴，设为最新
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R29.90。文件：`docs/acceptance.md`
