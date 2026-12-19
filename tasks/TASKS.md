@@ -3871,10 +3871,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.17 新议题 #254（SinVC，2026-12-18T17:32Z）：ElyShow 放映时，Agent 生成的形状的低透明度阴影画成不透明的硬阴影；编辑状态正常，ElyShow 里画的带阴影矩形放映也正常；附 test.pptx，Windows，0.1.21
   - 依赖：无。文件：内核放映绘制路径（`patches/libreoffice`）或 ElyShow 放映
+  - 根因（2026-12-19 子代理查）：放映走幻灯片分层渲染（补丁 0044 让 Windows、macOS 的层带透明度），带透明度的阴影进 `UnifiedTransparencePrimitive2D`，Windows、macOS 的 `VclPixelProcessor2D` 以 `impBufferDevice` 画，它的缓冲不带透明度、先抄目标再整块以统一透明度贴回（`drawinglayer/source/processor2d/vclhelperbufferdevice.cxx:240,418,556`），层是透明的，模糊的软边丢失，整个缓冲矩形以 22% 贴上，即截图里的灰框；编辑图块不带透明度、底已画，故正常；Linux 走 Cairo 不受影响；上游 master 未修。做法：补丁 0247，目标带透明度时缓冲从透明起、以自身透明度乘所求透明度贴回；夹具 `tests/fixtures/show/shadow.pptx`（脚本生成），`crates/ely-lok/src/client/tests/motion.rs` 加层像素测试（阴影外框角透明度为 0、软边递减）；四台机器的共享引擎须重建
 - [ ] R30.18 新议题 #255（danxcheng，2026-12-19T14:29Z）：Linux GNOME Wayland 下客户端装饰窗口四周的阴影被 10 px 的 client inset 截成硬边灰带，最大化后消失；拖动缩放、最大化与还原卡顿（报告者指向组件库 `shell/frame.rs` 的 `set_client_inset(10px)` 与 Modal 阴影、gpui Wayland 的 `set_opaque_region(None)`）
   - 依赖：组件库或 ely-gpui-pre。文件：`crates/ely-ui/src/run.rs`
+  - 根因（子代理读码核实）：Linux 上 gpui 默认客户端装饰，组件库 `shell/frame.rs` 以 10 px 的 inset 画浮动窗格并投 Modal 阴影，阴影的模糊与下移远超 10 px，在表面边缘被截（深色底边约 37% 不透明）；最大化时边都 tiled，inset 与阴影去掉；macOS、Windows 走服务端装饰无此路。缩放卡：客户端装饰下 ely-gpui-pre 的 Wayland 窗口从不设不透明区域（`gpui_platform_linux/src/linux/wayland/window.rs` 的 `update_window`），合成器整窗混合，两层大阴影每帧整窗着色。做法：组件库加窗口阴影令牌（单层、无偏移、σ 为 inset 的三分之一，同 Zed）并设 `set_client_corner_radii`；ely-gpui-pre 在客户端装饰下把 inset 内的内容设为不透明区域；两边各开议题，修好后本仓库只跟 pin 与 rev；GNOME 上的手感只能请报告者验证
+  - 2026-12-19：开组件库 #74（窗口阴影令牌与圆角）、ely-gpui-pre #2（客户端装饰的不透明区域）；ely-gpui-pre 无他人维护，组件库修好后由 lead 在其中修并推上去，再换五个 rev
 - [ ] R30.19 新议题 #256（Yasser-Cloud，2026-12-19T18:36Z）：ElyTable 打开 `sheetView rightToLeft="1"` 的工作表，格子里的拉丁与阿拉伯文字倒序、列不镜像；编辑栏正常，`rightToLeft="0"` 正常，独立的 LibreOffice Calc 26.8.3 正常；附最小样本
   - 依赖：无。文件：`crates/ely-lok`、内核补丁
+  - 根因（子代理读码）：LOK 下 Calc 坐标恒从左到右，右到左的表由内核把每块图镜像（`sc/source/ui/view/gridwin4.cxx:1638`），约定由客户端翻转视图（`getPartInfo` 报 `rtllayout`）；Ely 未读 `rtllayout`，图块照原样放，故文字成镜像、列不翻；独立 Calc 走非 LOK 路径。做法（只改 Ely，不动内核）：`Sheet` 加 `rtl`，worker 把右到左表的图块逐行反转并标记，`LokView` 加 `mirrored`，屏幕与文档坐标在交界处翻 x（绘制、命中、滚轮、缩放锚点、拆分、滚动条），ElyTable 的列头、行头与填充柄随之翻；测试：内核约定（`rl-tb` 表 A1 红、B1 蓝的图块方向）、自建的 `rightToLeft="1"` xlsx 夹具、视图映射往返与 ElyTable 列头位置
 - [ ] R30.20 组件库 pin 3c87fb10 → 0dbb432e（等其 CI 绿）
   - 依赖：组件库 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
 
