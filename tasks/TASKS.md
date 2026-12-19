@@ -3823,6 +3823,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-19T16:40Z：18ab4513 上重跑 `release-tests.sh`：Omarchy 15:52–16:09Z RT_EXIT=0（124 组），Mac arm64 15:52–16:10Z RT_EXIT=0（119 组）；7884 ely-lok 过，败于 ElyTree `a_refused_credential_says_so`，因计划任务以 Git Bash 登录壳起、带 `SSH_ASKPASS`（同 R28.56），去掉三个 ASKPASS 变量后于 4798c043 重跑。修复审查第 1 轮 FAIL（`tasks/reviews/R29.90-lok-r1.md`：根因成立、产品改动无副作用，缺不推时钟的回归测试）；4798c043 加 `a_whole_screen_ends_the_pause_and_asks_again_at_once`，Mac 上三次过；删去撤暂停即败于“a whole screen ends the pause without the clock”，改到 `screen()` 才撤即败于“and its tiles are wanted again in the same frame”
   - 修复审查第 2 轮 PASS（`tasks/reviews/R29.90-lok-r2.md`）：回归测试能拦住两种回退，缺块暂停与 Writer 让路照旧
   - 2026-12-19T16:55Z：7884 于 4798c043 `release-tests.sh`（去掉 ASKPASS 变量）16:25–16:54Z RT_EXIT=0，121 组；计划任务 `elyrt0122` 已删。三端加 Rosetta 下的 Intel（由 release.yml 的 `ci.sh` 门跑）齐；4798c043 之后只有 TASKS 与审查记录
+  - 2026-12-19T17:43Z：da7462c9 的 pr 与 CodeQL 皆 success；冻结前开着的只剩等报告者的与 #218（等组件库），PR #182 等报告者；推 `v0.1.22`（签名标签，指 da7462c9），release 运行 50518975408
+  - 2026-12-19T18:30Z：0.1.22 更新短片 `site/video/update-0.1.22/`（照 0.1.21 的工程，九章 60 s，1080p60；七格：#252、#234、#242、#253、ElyTree 差异选词选行、ElyMark 源码长行横滚、#249；#238 等不入画的理由在分镜）。审查第 1 轮 FAIL（`tasks/reviews/R29.90-film-r1.md`：c04 放映两侧未成黑；c03 链接下划线与独立窗口未核），改后第 2 轮 PASS（`tasks/reviews/R29.90-film-r2.md`）；成片 `site/video/out/update-0.1.22.mp4`（本机，未入库）
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R29.90。文件：`docs/acceptance.md`
