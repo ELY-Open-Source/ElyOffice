@@ -37,7 +37,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "미리 보기는 읽기 전용입니다. 편집하려면 편집 또는 소스로 전환하십시오",
+        "미리 보기에서는 할 일 확인란만 전환할 수 있습니다. 편집하려면 편집 또는 소스로 전환하십시오",
     ),
     (
         "mark.attach.untitled",

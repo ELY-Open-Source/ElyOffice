@@ -40,7 +40,7 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "La vista previa es de solo lectura; cambie a edición o a código fuente para editar",
+        "En la vista previa solo se pueden marcar casillas de tareas; cambie a edición o a código fuente para editar",
     ),
     (
         "mark.attach.untitled",

@@ -37,7 +37,7 @@ pub(super) const EN: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "Preview is read-only; switch to visual or source to edit",
+        "In preview, only task checkboxes can be toggled; switch to visual or source to edit",
     ),
     (
         "mark.attach.untitled",
@@ -227,7 +227,7 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "预览为只读，请切到可视或源码再编辑",
+        "预览中只能勾选任务框，要编辑请切到可视或源码",
     ),
     ("mark.attach.untitled", "请先保存文档：图片放在它旁边"),
     ("mark.attach.preview", "请切到编辑模式再添加图片"),

@@ -43,7 +43,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "L’aperçu est en lecture seule ; passez en mode édition ou source pour modifier",
+        "Dans l’aperçu, seules les cases de tâches peuvent être cochées ; passez en mode édition ou source pour modifier",
     ),
     (
         "mark.attach.untitled",

@@ -3776,12 +3776,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第 1 轮 PASS（`tasks/reviews/R29.71-r1.md`）
   - 全量 verify 三条 `format::mixed` 测试败：其取载入后见到的首个状态，0246 后那是载入时的值。改测试：先等载入时的状态，全选后再取，3 秒无新值即沿用载入值（内核不重发未变的状态）；`client::tests::format` 28 条过。第 2 轮 PASS（`tasks/reviews/R29.71-r2.md`；登记：初值已是 mixed 的样本此助手不能分辨）
   - `python3 scripts/verify.py` 通过（3395 过、0 败、10 忽略，内核 7d074788）；已办：#251 已回复（7838369113）并关闭
-- [ ] R29.72 新议题 #249（like-kk，06:31Z，Windows，0.1.21）：ElyMark 打开附件 `显示错误.md` 显示错（两张截图）；日志有 fontdb 读坏字体的警告
+- [x] R29.72 新议题 #249（like-kk，06:31Z，Windows，0.1.21）：ElyMark 打开附件 `显示错误.md` 显示错（两张截图）；日志有 fontdb 读坏字体的警告
   - 做法（推荐，扫描取）：取附件复现，定位是 ElyMark 还是组件库 Markdown 组件；组件库的修在组件库仓库并改 pin；reviewer 审，verify 通过即完成；writer 撰答复
   - 根因在组件库 `ely-documents` 的 `render/math_text.rs`：整条行内公式是一张图、其下不换行空格串宽于行时被 gpui 强行断开，`place` 只取末行余下宽度，`paint` 以负偏移居中，公式左越正文、其后“）。”叠在公式中部。候选修复（只改该文件：顶层关系符与二元加减号后断开、每段单独排、跨行时从起点画且不取负偏移；`render::` 40 条过、clippy 净）存为补丁，照 #62、#63 的做法开组件库议题附上，由组件库修后改 pin。已办：组件库议题 #66（附补丁），等其修复后改 pin
-- [ ] R29.73 新议题 #252（ywenhao，09:56Z，功能请求）：ElyMark 查看状态下点任务列表复选框直接切换 `[ ]`/`[x]`
-  - 做法（推荐，扫描取）：查看状态的复选框可点，只改源文件该项的方括号内一字，经文档的编辑路径记一步撤销、标已修改；只读文件不可点；组件库缺的照 R29.72 的做法开组件库议题；reviewer 审，verify 通过即完成；writer 撰答复
+  - 组件库 T124（#66）于其 main ecdfaab1 合入（其第 3 轮 FAIL 后改、未复审，留给维护者）；2026-12-19 pin 8418604f→ecdfaab1（另带其 PR #64、#65、#67），由本仓 reviewer 连同组件库 math_text.rs 的第 3 轮后改动一起审；第 1 轮 FAIL 只一条：`cargo update` 把 7 条无关 windows-sys 降到 0.52.0，已改为 Cargo.lock 只换组件库 rev（`cargo metadata --locked` 过）；组件库 CI 在 ecdfaab1 只 gate (macos-latest) 因托管机无容量被取消（未取到 runner），已重跑
+- [x] R29.73 新议题 #252（ywenhao，09:56Z，功能请求）：ElyMark 查看状态下点任务列表复选框直接切换 `[ ]`/`[x]`
+  - 做法（推荐，扫描取）：查看状态的复选框可点，只改源文件该项的方括号内一字，经文档的编辑路径记一步撤销、标已修改；组件的只读文档不可点（ElyMark 无只读文件模式）；组件库缺的照 R29.72 的做法开组件库议题；reviewer 审，verify 通过即完成；writer 撰答复
   - 复选框由组件库 `ely-documents` 的 `render/blocks.rs` 画，查看状态拒一切编辑；候选补丁（只改 `ely-documents`：解析时记各任务框的字节，查看与可视状态点框经正常编辑路径改一字、一步撤销，只读与纯渲染器不可点；647 条单测、31 条文档测试过，clippy 净）存于 `.work/252/task_toggle.patch`（本机，未入库）。已办：组件库议题 #68（附补丁），等其修复后改 pin
+  - 组件库 T125（#68）同在 ecdfaab1；随 R29.72 的 pin 一起进，查看与可视状态点框改一字、一步撤销；ely-mark 246 条过、clippy 净；本仓 reviewer 审组件库 task.rs 等的第 3 轮后改动
+  - 第 1 轮 FAIL（`tasks/reviews/R29.73-r1.md`）：① 组件库 `task.rs` 的 `preview_history` 在撤销实际发生前就动计数，撤销步数用尽后多按一次即错清重做；② 可视状态开着带未写入输入的块时点框后立即撤销，先把输入写成一步再撤它，留下勾选；两条由 subagent 在组件库修（工作区，未提交），本仓 reviewer 审过后推组件库 main 再改 pin；③ ElyMark 不传只读：ElyMark 本无只读文件模式（只读文件里打字同样变脏），点框与打字一致，不在冻结期新加只读模式，改正做法里“只读文件不可点”为“组件的只读文档不可点”；④ PRD 481、494 行与八语 `mark.preview.read_only` 仍称预览只读，writer 改
+  - 第 2 轮 R29.72、R29.73 皆 PASS（`tasks/reviews/R29.72-r2.md`、`R29.73-r2.md`）；组件库修复提交推为其 main 3c87fb10（`preview_history` 只在编辑器真有步可撤时计数，新增 `CodeEditor::can_redo`；点框先以 `write_open` 把未写入输入写成单独一步），pin 换到 3c87fb10（Cargo.lock 只换 source 行）；其 CI 运行 50427933820 全绿；本仓全量 verify：3430 passed、0 failed、10 ignored（records 只因审查记录未入库而败，入库后过）
 
 - [x] R29.74 新议题 #253（magisk-for-arm，13:25Z，功能请求）：ElyDoc、ElyTable、ElyShow、ElyPDF 平滑滚动，手感如 MS Office；R29.75 复审通过
   - 做法（推荐，冻结补扫取）：滚轮的整行刻度改为短动画滚到目标（每段不超过 220 毫秒，取 `motion::duration()`，减少动效与软件渲染下即跳），触控板的连续滚动照旧逐帧跟手；先查 LOK 画布与 PDF 页面栈的滚动入口，gpui 缺的照组件库与 ely-gpui-pre 的修法；reviewer 审，verify 通过即完成；writer 撰答复

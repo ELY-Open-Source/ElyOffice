@@ -43,7 +43,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "Die Vorschau ist schreibgeschützt; wechseln Sie zum Bearbeiten in die Bearbeitungs- oder Quellcodeansicht",
+        "In der Vorschau lassen sich nur Aufgabenkästchen umschalten; wechseln Sie zum Bearbeiten in die Bearbeitungs- oder Quellcodeansicht",
     ),
     (
         "mark.attach.untitled",

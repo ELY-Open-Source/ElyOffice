@@ -37,7 +37,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ),
     (
         "mark.preview.read_only",
-        "Chế độ xem trước chỉ cho đọc; hãy chuyển sang chế độ trực quan hoặc mã nguồn để sửa",
+        "Trong chế độ xem trước chỉ có thể đánh dấu hộp tác vụ; hãy chuyển sang chế độ trực quan hoặc mã nguồn để sửa",
     ),
     (
         "mark.attach.untitled",
