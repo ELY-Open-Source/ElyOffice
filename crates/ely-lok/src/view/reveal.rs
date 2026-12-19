@@ -198,6 +198,12 @@ impl LokView {
         self.finish_first(Some(tile), cx);
     }
 
+    /// No pause or first-page picture holds tiles back.
+    #[cfg(test)]
+    pub(super) fn opening_idle(&self) -> bool {
+        self.opening.pause.is_none() && self.opening.pending.is_none()
+    }
+
     /// Resume immediately for navigation and edits.
     pub(super) fn resume_paints(&mut self) {
         if self.opening.settling {
@@ -561,6 +567,8 @@ impl LokView {
             self.filling.get_or_insert_with(Instant::now);
             return;
         }
+        // Whole, nothing is left to yield for; `want` republishes next.
+        self.opening.pause = None;
         if let Some(since) = self.filling.take() {
             log::debug!(
                 "lok: screen complete in {} ms, {} tiles",

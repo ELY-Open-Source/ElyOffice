@@ -76,7 +76,10 @@ pub(super) fn settle(cx: &gpui::TestAppContext, view: &Entity<LokView>, bounds: 
     while std::time::Instant::now() < deadline {
         let ready = cx.update(|app| {
             view.update(app, |view, _| {
-                !view.prepare(bounds).tiles.is_empty() && view.fetching.is_empty()
+                // A pause left armed would hold every later request.
+                !view.prepare(bounds).tiles.is_empty()
+                    && view.fetching.is_empty()
+                    && view.opening_idle()
             })
         });
         if ready {
