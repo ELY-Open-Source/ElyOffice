@@ -311,7 +311,7 @@ pub(crate) fn main_window<V: Render>(
                     crate::draining::quit_now(cx);
                 }
             });
-            theme::follow_system(window);
+            theme::follow_system(window, cx);
             theme::follow_renderer(window, cx);
             crate::settings::follow_frame(app, window, cx);
             let root = root(app, window, cx);
@@ -348,6 +348,11 @@ fn longest(window: &mut Window, cx: &mut App) {
 
 /// A window of `app`, `size` large, with Ely's title bar.
 pub fn window_options(app: AppId, size: gpui::Size<gpui::Pixels>, cx: &App) -> WindowOptions {
+    let size = scaled_window_size(
+        size,
+        theme::text_scale(cx),
+        cx.primary_display().map(|display| display.bounds().size),
+    );
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size, cx))),
         titlebar: Some(TitlebarOptions {
@@ -364,9 +369,36 @@ pub fn window_options(app: AppId, size: gpui::Size<gpui::Pixels>, cx: &App) -> W
     }
 }
 
+/// Scales `size` up with `scale`, capped by `display`.
+fn scaled_window_size(
+    size: gpui::Size<gpui::Pixels>,
+    scale: f32,
+    display: Option<gpui::Size<gpui::Pixels>>,
+) -> gpui::Size<gpui::Pixels> {
+    if scale <= 1.0 {
+        return size;
+    }
+    let scaled = gpui::size(size.width * scale, size.height * scale);
+    match display {
+        Some(limit) => gpui::size(
+            scaled
+                .width
+                .min(limit.width)
+                .max(size.width.min(limit.width)),
+            scaled
+                .height
+                .min(limit.height)
+                .max(size.height.min(limit.height)),
+        ),
+        None => scaled,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Smoke;
+    use gpui::{px, size};
+
+    use super::{Smoke, scaled_window_size};
 
     #[test]
     fn only_one_hold_and_document_start_a_smoke_run() {
@@ -376,5 +408,24 @@ mod tests {
         for other in [None, Some("0"), Some(""), Some("true")] {
             assert!(Smoke::from_value(other) == Smoke::Off, "{other:?}");
         }
+    }
+
+    #[test]
+    fn window_size_scales_up_and_stays_within_the_display() {
+        let base = size(px(720.0), px(520.0));
+        assert_eq!(scaled_window_size(base, 1.0, None), base);
+        assert_eq!(scaled_window_size(base, 0.8, None), base);
+        assert_eq!(
+            scaled_window_size(base, 1.5, Some(size(px(2752.0), px(1152.0)))),
+            size(px(1080.0), px(780.0))
+        );
+        assert_eq!(
+            scaled_window_size(
+                size(px(1100.0), px(720.0)),
+                2.0,
+                Some(size(px(1920.0), px(1080.0)))
+            ),
+            size(px(1920.0), px(1080.0))
+        );
     }
 }

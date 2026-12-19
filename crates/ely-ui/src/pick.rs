@@ -59,7 +59,7 @@ fn show(host: AppId, image: PathBuf, args: Vec<OsString>, cx: &mut gpui::App) {
         .detach();
     let start = move |cx: &mut gpui::App| {
         cx.open_window(options, move |window, cx| {
-            crate::theme::follow_system(window);
+            crate::theme::follow_system(window, cx);
             cx.new(|cx| Pick::new(image, args, window, cx))
         })
     };

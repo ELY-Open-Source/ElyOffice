@@ -12,7 +12,7 @@ use ely_platform::{
 };
 use gpui::{
     AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    StatefulInteractiveElement as _, Styled as _, div, rems,
 };
 
 use super::app_theme;
@@ -120,7 +120,7 @@ fn swatch_card(
     let selector = id.clone();
     let preview = div()
         .w_full()
-        .h(px(20.0))
+        .h(rems(20.0 / 16.0))
         .rounded_sm()
         .overflow_hidden()
         .border_1()
@@ -131,13 +131,19 @@ fn swatch_card(
         .justify_between()
         .child(
             div()
-                .w(px(26.0))
+                .w(rems(26.0 / 16.0))
                 .h_full()
                 .bg(surface)
                 .border_r_1()
                 .border_color(colors.border),
         )
-        .child(div().mr_1p5().size(px(10.0)).rounded_full().bg(accent));
+        .child(
+            div()
+                .mr_1p5()
+                .size(rems(10.0 / 16.0))
+                .rounded_full()
+                .bg(accent),
+        );
     let mut foot = div().flex().items_center().justify_between().gap_1().child(
         div()
             .text_size(theme.text_size(TextSize::Xs))
@@ -161,7 +167,7 @@ fn swatch_card(
         .tab_index(0)
         .focus_ring(cx)
         .w_full()
-        .min_w(px(108.0))
+        .min_w(rems(108.0 / 16.0))
         .p_2()
         .rounded_md()
         .border_1()

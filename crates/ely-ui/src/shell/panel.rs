@@ -6,7 +6,7 @@ use ely_gpui_component::{layout::resize_edge, motion, theme::ActiveTheme};
 use gpui::{
     AnyView, App, AppContext as _, Axis, DragMoveEvent, ElementId, EmptyView,
     InteractiveElement as _, IntoElement, ParentElement, Pixels, RenderOnce,
-    StatefulInteractiveElement as _, Styled, Window, div, px,
+    StatefulInteractiveElement as _, Styled, Window, div, px, rems,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,9 +143,9 @@ pub(super) fn slide(
 }
 
 /// What `side` needs beside the content now.
-fn need(side: Side, drawn: &Option<Drawn>) -> Pixels {
+fn need(side: Side, drawn: &Option<Drawn>, rem: Pixels) -> Pixels {
     drawn.as_ref().map_or(px(0.0), |drawn| match drawn.open {
-        true => least(side).min(drawn.full),
+        true => least(side, rem).min(drawn.full),
         false => drawn.taken(),
     })
 }
@@ -179,15 +179,16 @@ pub(super) fn budget(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let rem = window.rem_size();
     let spare = window.viewport_size().width - px(CONTENT_LEAST);
     // A closing panel that no longer fits goes, right first.
     if right.as_ref().is_some_and(|drawn| !drawn.open)
-        && need(Side::Right, right) + need(Side::Left, left) > spare
+        && need(Side::Right, right, rem) + need(Side::Left, left, rem) > spare
     {
         shut(Side::Right, right, window, cx);
     }
     if left.as_ref().is_some_and(|drawn| !drawn.open)
-        && need(Side::Left, left) + need(Side::Right, right) > spare
+        && need(Side::Left, left, rem) + need(Side::Right, right, rem) > spare
     {
         shut(Side::Left, left, window, cx);
     }
@@ -324,32 +325,37 @@ struct Grab {
 }
 
 /// Defaults leave the page most of the window.
-fn default_width(side: Side) -> Pixels {
+fn default_width(side: Side, rem: Pixels) -> Pixels {
     match side {
-        Side::Left => px(220.0),
+        Side::Left => rems(220.0 / 16.0).to_pixels(rem),
         // A name column and an editor beside it.
-        Side::Right => px(320.0),
+        Side::Right => rems(320.0 / 16.0).to_pixels(rem),
     }
 }
 
 /// The user's width, else the default, within bounds.
 pub(super) fn fitted(side: Side, window: &Window, cx: &App) -> Pixels {
     let chosen = crate::settings::panels::width(side == Side::Left, cx);
-    clamp(side, chosen.unwrap_or(default_width(side)), window)
+    clamp(
+        side,
+        chosen.unwrap_or(default_width(side, window.rem_size())),
+        window,
+    )
 }
 
 /// The narrowest a panel works: a list, or properties.
-fn least(side: Side) -> Pixels {
+fn least(side: Side, rem: Pixels) -> Pixels {
     match side {
-        Side::Left => px(160.0),
-        Side::Right => px(280.0),
+        Side::Left => rems(160.0 / 16.0).to_pixels(rem),
+        Side::Right => rems(280.0 / 16.0).to_pixels(rem),
     }
 }
 
 /// At least its least, under half the window.
 fn clamp(side: Side, wanted: Pixels, window: &Window) -> Pixels {
-    let most = (window.viewport_size().width * 0.45).max(least(side));
-    wanted.clamp(least(side), most)
+    let floor = least(side, window.rem_size());
+    let most = (window.viewport_size().width * 0.45).max(floor);
+    wanted.clamp(floor, most)
 }
 
 /// The content keeps this much; panels give way first.
@@ -358,28 +364,32 @@ const CONTENT_LEAST: f32 = 360.0;
 /// Shown widths: shrink both, then hide right, then left.
 pub(super) fn room(
     window: Pixels,
+    rem: Pixels,
     left: Option<Pixels>,
     right: Option<Pixels>,
 ) -> (Option<Pixels>, Option<Pixels>) {
     let spare = window - px(CONTENT_LEAST);
     if let (Some(l), Some(r)) = (left, right) {
-        let r = r.min((spare - l).max(least(Side::Right)));
-        let l = l.min((spare - r).max(least(Side::Left)));
+        let r = r.min((spare - l).max(least(Side::Right, rem)));
+        let l = l.min((spare - r).max(least(Side::Left, rem)));
         if l + r <= spare {
             return (Some(l), Some(r));
         }
-        return (alone(Side::Left, l.max(left.unwrap_or(l)), spare), None);
+        return (
+            alone(Side::Left, l.max(left.unwrap_or(l)), spare, rem),
+            None,
+        );
     }
     (
-        left.and_then(|l| alone(Side::Left, l, spare)),
-        right.and_then(|r| alone(Side::Right, r, spare)),
+        left.and_then(|l| alone(Side::Left, l, spare, rem)),
+        right.and_then(|r| alone(Side::Right, r, spare, rem)),
     )
 }
 
 /// One panel in `spare`, if its least fits.
-fn alone(side: Side, wanted: Pixels, spare: Pixels) -> Option<Pixels> {
+fn alone(side: Side, wanted: Pixels, spare: Pixels, rem: Pixels) -> Option<Pixels> {
     let shown = wanted.min(spare);
-    (shown >= least(side)).then_some(shown)
+    (shown >= least(side, rem)).then_some(shown)
 }
 
 #[cfg(test)]
@@ -468,25 +478,34 @@ mod tests {
     #[test]
     fn panels_give_way_so_the_content_keeps_its_room() {
         let (left, right) = (Some(px(220.0)), Some(px(320.0)));
+        let rem = px(16.0);
         assert_eq!(
-            room(px(1100.0), left, right),
+            room(px(1100.0), rem, left, right),
             (left, right),
             "wide: as chosen"
         );
         // 800 leaves 440: both shrink to their least.
         assert_eq!(
-            room(px(800.0), left, right),
+            room(px(800.0), rem, left, right),
             (Some(px(160.0)), Some(px(280.0)))
         );
         // 640 leaves 280: the right goes, the left stays.
-        assert_eq!(room(px(640.0), left, right), (left, None));
+        assert_eq!(room(px(640.0), rem, left, right), (left, None));
         // A wider left alone shrinks to the spare room.
         assert_eq!(
-            room(px(640.0), Some(px(400.0)), None),
+            room(px(640.0), rem, Some(px(400.0)), None),
             (Some(px(280.0)), None)
         );
         // Too narrow for even the least: hidden.
-        assert_eq!(room(px(500.0), left, None), (None, None));
-        assert_eq!(room(px(640.0), None, right), (None, Some(px(280.0))));
+        assert_eq!(room(px(500.0), rem, left, None), (None, None));
+        assert_eq!(room(px(640.0), rem, None, right), (None, Some(px(280.0))));
+        // Scaled text widens panel defaults and floors together.
+        let scaled = px(24.0);
+        assert_eq!(super::default_width(super::Side::Left, scaled), px(330.0));
+        assert_eq!(super::default_width(super::Side::Right, scaled), px(480.0));
+        assert_eq!(
+            room(px(1400.0), scaled, Some(px(330.0)), Some(px(480.0))),
+            (Some(px(330.0)), Some(px(480.0)))
+        );
     }
 }

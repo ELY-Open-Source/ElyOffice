@@ -81,7 +81,7 @@ fn start(fresh: bool, cx: &mut App) -> anyhow::Result<(AppId, Start)> {
     let build = more(cx, fresh)?;
     let start: Start = Box::new(move |cx| {
         cx.open_window(options, move |window, cx| {
-            crate::theme::follow_system(window);
+            crate::theme::follow_system(window, cx);
             let root = build(window, cx);
             follow(&root, window, cx);
             root

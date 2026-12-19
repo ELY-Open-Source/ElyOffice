@@ -15,7 +15,7 @@ use ely_ui::{commands, menu::Offer};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, rems,
 };
 
 use crate::{Chrome as _, Host, Recent as _, Stopping as _, Tabs as _, files::file_name, text};
@@ -218,7 +218,7 @@ pub trait Starting: Host {
         let content = div()
             .debug_selector(|| "office-start-panel".into())
             .w_full()
-            .max_w(px(860.0))
+            .max_w(rems(860.0 / 16.0))
             .mx_auto()
             .px_8()
             .py_6()
@@ -378,8 +378,8 @@ fn card(action: StartAction, cx: &App) -> AnyElement {
         .tab_index(0)
         .focus_ring(cx)
         // Long names wrap; the card grows.
-        .w(px(164.0))
-        .min_h(px(104.0))
+        .w(rems(164.0 / 16.0))
+        .min_h(rems(104.0 / 16.0))
         .p_4()
         .rounded_lg()
         .border_1()
