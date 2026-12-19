@@ -997,7 +997,7 @@ R29 条目 77 条：`[x]` 66，[!] 2，未做 9（R29.5、R29.6、R29.7、R29.8�
 - #218：用户 2026-12-19 答“以后都不挡”，等上游修的余项一律不挡发布，写进 `docs/standing.md` 发布条前置与 `docs/decisions.md`（2026-12-19），发布记录改引此决定。
 - 冻结后、标签前的修复各自送审：ElyPDF 单测不退出 app（托管 Ubuntu 的 verify 被压垮）改为 `Quitting`，`tasks/reviews/R29.90-r1.md` FAIL（漏三条）、`tasks/reviews/R29.90-r2.md` PASS；ely-lok 首屏让路的暂停在屏幕已整时撤去（release-tests 三端败于 `view::tests`），`tasks/reviews/R29.90-lok-r1.md` FAIL（缺不推时钟的回归测试）、`tasks/reviews/R29.90-lok-r2.md` PASS；R29.72、R29.73 改钉组件库 3c87fb10 第 2 轮 PASS；R29.74 三轮未过，余项复审 R29.75 第 1 轮 PASS。更新短片 `tasks/reviews/R29.90-film-r1.md` FAIL、`tasks/reviews/R29.90-film-r2.md` PASS。
 - 三轮未过而照常合并的见上段；R29.37 的余项未再审（用户接受）。
-- 全节的终审：TASKS 无记录；本表尚未送审。
+- 全节的审查：reviewer 第 1 轮 FAIL（`tasks/reviews/R29.91-r1.md`），改后第 2 轮 PASS（`tasks/reviews/R29.91-r2.md`）；advisor 终审 PASS（`tasks/reviews/R29.91-final.md`），其带进 R30 的十条风险与待办在 R30 节立条。
 
 发布经过：
 - 四台机器的共享引擎带补丁 0242–0246 重建：7884 内核 25fe8328，Mac arm64 1494fdef，Mac Intel 0f63bc0f，Omarchy ee52ba4e（`apply-lo-patches.sh` 报 238 个补丁皆在）；Mac 两份共享引擎的 `engines/lo-src` 已无构建树，整套重建（R29.90 条下）。
@@ -1018,6 +1018,7 @@ GitHub 核对（2026-12-19T19:10–20:00Z，`gh`）：冻结时刻为 2026-12-18
 
 CI 与 verify：
 - main 头 1a0e0f39（2026-12-19T19:05Z 推；与标签所指 da7462c9 只差 `site/video/update-0.1.22/`、TASKS 与两份短片审查记录）：`pr` 50527542437 success，CodeQL（dynamic）50527541594 success（2026-12-19T20:00Z 查）。其前 4363579e 的 pr 50523122583 success、CodeQL 50523121688 success。
+- 其后的提交 f6688895 与本条的提交只改记录（验收表、TASKS、审查记录），CI 以 1a0e0f39 为证。
 - 标签所指 da7462c9：`pr` 50513878633 success，三端 verify 皆汇总为“verify: every check passed”：Ubuntu（任务 155863947371）cargo test 1969 过 0 败 6 忽略，macOS（155863947335）1922 过 0 败 6 忽略，Windows（155863947365）1913 过 0 败 6 忽略；CodeQL 50513878469 success。
 - verify：main 头 1a0e0f39 的 pr 运行 50527542437，三端 verify 皆汇总为“verify: every check passed”：Ubuntu（任务 155906448004）cargo test 1969 过 0 败 6 忽略，macOS（155906448048）1922 过 0 败 6 忽略，Windows（155906448124）1913 过 0 败 6 忽略；checks（155906447803）success。
 - 本机（Windows）于本表写入后跑 `python3 scripts/verify.py --rules .`，末行“verify: every rule holds”；全量 verify 未在本条重跑。带引擎的全部测试以发布的门为证：`release-tests.sh` 于 18ab4513（Omarchy 124 组、Mac arm64 119 组）与 4798c043（7884 121 组）皆 RT_EXIT=0，见上“发布经过”与 R29.90 条下（TASKS 3823、3825）。
