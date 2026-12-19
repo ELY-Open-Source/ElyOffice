@@ -180,8 +180,11 @@ fn the_page_list_has_a_bar_that_rolls_it() {
             theme.scrollbar_thickness().to_pixels(window.rem_size()),
         )
     });
-    // The thumb starts at the track's inner edge.
-    let grip = point(list.right() - track + thickness / 2.0, list.top() + px(6.0));
+    // The thumb's middle, centred in its track.
+    let grip = point(
+        list.right() - track.max(thickness) / 2.0,
+        list.top() + px(6.0),
+    );
     cx.simulate_mouse_move(grip, None, Modifiers::none());
     cx.simulate_mouse_down(grip, MouseButton::Left, Modifiers::none());
     let down = list.size.height / 2.0;
@@ -222,9 +225,11 @@ fn thumbs(cx: &mut gpui::VisualTestContext, room: Bounds<Pixels>) -> [Option<Hsl
         )
     });
     let near = |a: f32, b: f32| (a - b).abs() < 0.5;
+    // The thumb sits centred in its track.
+    let end = (track.max(thickness) + thickness) * 0.5;
     let (right, bottom) = (
-        f32::from(room.right()) - track,
-        f32::from(room.bottom()) - track,
+        f32::from(room.right()) - end,
+        f32::from(room.bottom()) - end,
     );
     let find = |vertical: bool| {
         (quads.iter().rev())

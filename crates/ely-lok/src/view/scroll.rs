@@ -656,9 +656,11 @@ pub(super) fn paged(
         // Where the bar lays the thumb.
         let length = (place.span * place.shown).max(least).min(place.span);
         let start = (place.span - length) * place.passed;
+        // The bar centres its thumb in the track.
+        let middle = track.max(thickness) / 2.0;
         let (line, from) = match axis {
-            Axis::Horizontal => (room.bottom() - track + thickness / 2.0, room.left()),
-            Axis::Vertical => (room.right() - track + thickness / 2.0, room.top()),
+            Axis::Horizontal => (room.bottom() - middle, room.left()),
+            Axis::Vertical => (room.right() - middle, room.top()),
         };
         let (a, b) = (from + start, from + start + length);
         let covered = pages.iter().fold(Pixels::ZERO, |sum, p| {

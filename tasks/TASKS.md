@@ -3883,8 +3883,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：`crates/ely-lok`、内核补丁
   - 根因（子代理读码）：LOK 下 Calc 坐标恒从左到右，右到左的表由内核把每块图镜像（`sc/source/ui/view/gridwin4.cxx:1638`），约定由客户端翻转视图（`getPartInfo` 报 `rtllayout`）；Ely 未读 `rtllayout`，图块照原样放，故文字成镜像、列不翻；独立 Calc 走非 LOK 路径。做法（只改 Ely，不动内核）：`Sheet` 加 `rtl`，worker 把右到左表的图块逐行反转并标记，`LokView` 加 `mirrored`，屏幕与文档坐标在交界处翻 x（绘制、命中、滚轮、缩放锚点、拆分、滚动条），ElyTable 的列头、行头与填充柄随之翻；测试：内核约定（`rl-tb` 表 A1 红、B1 蓝的图块方向）、自建的 `rightToLeft="1"` xlsx 夹具、视图映射往返与 ElyTable 列头位置
   - 2026-12-19T22:00Z：reviewer 第 1 轮 PASS（`tasks/reviews/R30-a-r1.md`，与 R30.17 合审）；本机 verify 测试步 3437 过、0 败、10 忽略，唯 comments 规则败（新测试五行注释超长），改短后 `verify.py --rules` 过，日志 `.work/verify-r30a.log`（本机，未入库）；`ipc::WIRE` 11→12；测试 `client/tests/rtl.rs`、`view/tests/mirror.rs`、ElyTable `tests/rtl.rs` 过；未做真机目视，换表瞬间可能一帧空白
-- [ ] R30.20 组件库 pin 3c87fb10 → 0dbb432e（等其 CI 绿）
+- [x] R30.20 组件库 pin 3c87fb10 → 0dbb432e（等其 CI 绿）
   - 依赖：组件库 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
+  - 2026-12-19：`Cargo.toml`、`Cargo.lock`（31 条组件库 source）、`AGENTS.md` 换到 0dbb432e；`cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开。组件库滚动条新默认 `inset` 把拇指居中于轨道（旧版贴轨道内缘）：全量 verify 第一次 3436 过 1 败（ElyPDF `a_bar_stands_on_white_only_where_a_page_lies_under_it` 按旧位置找拇指）；ElyPDF `bars.rs` 与 ely-lok `view/scroll.rs` 的 `paged` 把拇指线改为轨道中线，三处测试（ElyPDF 找拇指与拖动起点、ely-lok `view/tests/bars.rs` 的边界 794/793、`view/tests/edge.rs` 的底部拇指起点）随之改。reviewer 第 1 轮 PASS（误判几何等价）、第 2 轮 FAIL（`paged` 两处与拖动起点）、第 3 轮 FAIL（edge.rs 起点），`tasks/reviews/R30.20-r1.md`–`r3.md`；第 3 轮后的修复由 R30.21 复审
+- [x] R30.21 R30.20 第 3 轮后修复的复审（三轮已满后合成的后续任务）：edge.rs 的底部拇指起点取中线 `300 − thumb.size.width`；全仓再无以旧贴边几何定位拇指之处；第 1 轮 PASS（`tasks/reviews/R30.21-r1.md`）；本机 verify 3437 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30c.log`（本机，未入库）
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

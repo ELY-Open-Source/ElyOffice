@@ -36,9 +36,9 @@ fn a_bar_stands_on_the_page_only_where_its_thumb_does() {
     assert!(right(&low, 0.01, 1.0), "the thumb at 570–600");
     // A sliver of page under the thumb is not enough.
     assert!(!right(&[at(0.0, 588.0, 800.0, 900.0)], 0.3, 1.0));
-    // The thumb's line: 3 px past the track's inner edge.
-    assert!(right(&[at(0.0, 0.0, 793.0, 600.0)], 0.5, 0.5));
-    assert!(!right(&[at(0.0, 0.0, 790.0, 600.0)], 0.5, 0.5));
+    // The thumb's line: the track's middle, 6 px in.
+    assert!(right(&[at(0.0, 0.0, 794.0, 600.0)], 0.5, 0.5));
+    assert!(!right(&[at(0.0, 0.0, 793.0, 600.0)], 0.5, 0.5));
     // No bar, no page under it.
     assert_eq!(paged(&wide, room, bar, [None, None]), (false, false));
 }

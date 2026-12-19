@@ -170,8 +170,8 @@ fn a_wide_sheet_has_a_bar_that_scrolls_it() {
         thumb.size.height > thumb.size.width,
         "the first thumb stands: {thumb:?}"
     );
-    // The bottom thumb starts left, atop a two-thickness track.
-    let grip = point(px(20.0), px(300.0) - thumb.size.width * 1.5);
+    // The bottom thumb's middle, centred in a two-thickness track.
+    let grip = point(px(20.0), px(300.0) - thumb.size.width);
     vcx.simulate_mouse_move(grip, None, gpui::Modifiers::default());
     vcx.simulate_mouse_down(grip, gpui::MouseButton::Left, gpui::Modifiers::default());
     // The first move starts the drag, the next anchors it.
