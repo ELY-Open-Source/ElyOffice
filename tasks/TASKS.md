@@ -3291,7 +3291,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：2026-12-12，reviewer 第 2 轮 PASS；wire11 与混用测试补齐。Unix 端实跑待批末三机全量
 - [ ] R29.5 接 R28.40：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
 - [ ] R29.6 接 R28.80：外部 PR #182，head e38da84d，等作者
-- [ ] R29.7 接 R28.95：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；用户 2026-12-12 定不挡发布
+- [ ] R29.7 接 R28.95：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；用户 2026-12-12 定不挡 0.1.21，2026-12-19 定等上游的余项一律不挡发布
 - [ ] R29.8 等报告者：#128（末条 2026-11-26）、#187（2026-12-02）、#195（2026-12-12，请在 0.1.21 上重试）、#224（2026-12-12，见 R29.20）；每次扫描看回复
 - [x] R29.9 组件库 pin 跟上 main：526c41e → 906b3861（其间 3 个提交只改组件库的任务与审查记录，无源码）
   - 依赖：无。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
@@ -3809,6 +3809,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：CI 0a2e6f5b pr 未绿（d7659895、abe7542e 同）：只 verify (ubuntu-24.04) 败，三次运行于 18:26Z 同时起，两次在 ElyPDF 单测中途“runner has received a shutdown signal”（exit 143），一次跑满 63 分钟、日志取不到；两份日志里未完成的共同一条是 `tests::view::a_zoom_on_the_right_hand_page_keeps_its_spot`（本机 3.3 秒过，不经滚轮）；b5f47d7d 的 ubuntu 21 分钟过。先重跑该任务（21:3xZ）看是否复现；47dd7463 重跑仍败（运行 50390670667，exit 143，macOS 任务同被取消）。根因：ElyPDF 单测以 `TestAppContext::single()` 建 app 而从不 `quit()`，每条测试的窗口、页面与 ely-pdf-worker 留到测试程序退出；Omarchy 上四线程跑全量 ElyPDF 单测，worker 同时 200 多个，进程峰值 5G 加 12G 交换（b5f47d7d 基线 5G 加 12G，#253 多了 19 条测试后压垮托管机器）。修复：`apps/ely-pdf/src/tests.rs` 的 `Quitting`，丢弃时退出 app；212 处改用；审查 R29.90-r1 FAIL（`failed_open.rs` 三条 `#[gpui::test]` 漏改）、R29.90-r2 PASS；修后 Omarchy 全量 257 过、峰值 4.3G（含编译）无交换，本机同时 worker 至多 12；本机 `python3 scripts/verify.py` 通过（`.work/verify-ending.log`（本机，未入库））。4ef067a3 的 pr 运行 50405432067 第 3 次全绿（windows-2025 前两次在取 MuPDF 第三方子模块时连不上 github.com，测试未开跑），CodeQL 绿
   - 已办：Mac mini 的两份共享引擎（`~/ely-share`、`~/ely-share-x86_64`）的 `engines/lo-src` 已无 `workdir`、`instdir` 与配置，arm64 的 `.git` 为本次重建新建（12-14 重建 0241 之后两树被移除，原因未知）；须整套重建。arm64 首次重建在 `autogen.sh` 段错误退出（EXIT 139，`autogen.sh --help` 正常），重跑后 configure 报 `/usr/bin/gperf` 3.0.3 过旧：SSH 下 PATH 中 `/usr/bin` 在 Homebrew 之前（以前树已配置，不跑 configure）；`~/ely-share/rebuild-0246-arm.sh` 前置 `/opt/homebrew/bin` 后重跑 arm64（`~/ely-share/rebuild-0246-arm.log`），Intel 接在其后、同一 PATH（`~/ely-share-x86_64/rebuild-0246.log`），先停了未带 PATH 的 Intel 那次；arm64 EXIT 0，内核 1494fdef；Intel EXIT 0，内核 0f63bc0f
   - 2026-12-19：版本改 0.1.22（`Cargo.toml`、`Cargo.lock` 只改本仓库 20 个包的版本、`docs/compatibility.md`）；更新日志 `site/changelog/0.1.22.md`（writer 撰，report fo7etqqitwjnn8x87x4r86n4，日期定 2026-12-19）；发布记录 `docs/releases/0.1.22.md`；`release-gate.py 0.1.22` 过；更新日志交 reviewer 核事实
+  - 2026-12-19T03:1xZ：三端全量基准于 de47a3b3 起跑：Omarchy `systemd-run --user`（单元 ely-bench22，`tests/perf/linux.sh --keep .work/bench22.json`）；Mac 6632 screen `bench22`（`~/Documents/Github/ElyOffice` 原为游离 HEAD b5f47d7d，切回 main 拉到 de47a3b3）；7884 计划任务 `elybench22`（交互会话、无触发器、只手动起，在开发检出 `Documents/Github/ElyOffice`，不碰发布任务的 `ely-ci`；完后删任务）
+  - 发布准备第 1 轮 FAIL（`tasks/reviews/R29.90-notes-r1.md`）：② 至 ⑪ 为更新日志条件说宽，退 writer 照审查收窄、补 ElyTree 双击选词三击选行与长行横滚；① #218 的放行依据只写 0.1.21（`docs/decisions.md` 2026-12-12），2026-12-19 以异步卡片问用户 0.1.22 是否照发（推荐不挡）
+  - 已办：#218 是否挡 0.1.22：用户 2026-12-19 答“以后都不挡”，等上游修的余项一律不挡发布，写进 `docs/standing.md` 发布条前置与 `docs/decisions.md`；发布记录改引此决定
   - 待办：三端 `bench.py` 全量基准与 `firsts.py install`（Mac 6632、Omarchy、7884），7884 另跑 `firsts.py reboot`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.22` 三端过；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
