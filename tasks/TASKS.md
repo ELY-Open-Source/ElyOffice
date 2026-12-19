@@ -3826,6 +3826,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-19T17:43Z：da7462c9 的 pr 与 CodeQL 皆 success；冻结前开着的只剩等报告者的与 #218（等组件库），PR #182 等报告者；推 `v0.1.22`（签名标签，指 da7462c9），release 运行 50518975408
   - 2026-12-19T18:30Z：0.1.22 更新短片 `site/video/update-0.1.22/`（照 0.1.21 的工程，九章 60 s，1080p60；七格：#252、#234、#242、#253、ElyTree 差异选词选行、ElyMark 源码长行横滚、#249；#238 等不入画的理由在分镜）。审查第 1 轮 FAIL（`tasks/reviews/R29.90-film-r1.md`：c04 放映两侧未成黑；c03 链接下划线与独立窗口未核），改后第 2 轮 PASS（`tasks/reviews/R29.90-film-r2.md`）；成片 `site/video/out/update-0.1.22.mp4`（本机，未入库）
   - 2026-12-19T19:05Z：release 运行 50518975408 四端 success（Linux 18:22Z、Intel 18:38Z、Windows 18:42Z、arm64 19:04Z），46 份资产；18 份清单 `.sig` 皆以 `update::KEY` 验签通过，版本皆 0.1.22，URL 皆在 `v0.1.22/` 下，四份统一清单与其包的 GitHub 摘要相符；发布说明（writer，中英，`.work/release-0.1.22.md`（本机，未入库））已贴，设为最新
+  - 2026-12-19T20:05Z：官网 `pnpm run deploy`（Cloudflare 版本 226b8f79）；https://office.elygpui.com/changelog 列到 0.1.22，`/release.json` 为 0.1.22
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R29.90。文件：`docs/acceptance.md`
