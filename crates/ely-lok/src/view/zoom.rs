@@ -206,7 +206,7 @@ impl LokView {
         let zoom = zoom.clamp(LEAST.min(self.geom.zoom), MOST);
         self.stop_glide();
         let sheet = self.doc.is_sheet();
-        let (mut ax, mut ay) = match at {
+        let (mut ax, mut ay) = match at.map(|at| self.flip(at)) {
             Some(at) => (
                 f32::from(at.x - self.origin.x),
                 f32::from(at.y - self.origin.y),

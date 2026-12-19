@@ -91,6 +91,7 @@ pub(crate) mod reading;
 mod refs;
 mod resize;
 mod roundtrip;
+pub(crate) mod rtl;
 mod rules;
 mod scaled_pictures;
 mod scripted;

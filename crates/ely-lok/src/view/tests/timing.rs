@@ -141,6 +141,7 @@ fn an_old_part_s_tile_does_not_mark_the_switch_landed() {
             let side = geom.tile_pixels();
             let tile = |generation| crate::Tile {
                 pixels: vec![255u8; (side * side * 4) as usize],
+                rtl: false,
                 generation,
             };
             // The last move already logged its first tile.
@@ -196,6 +197,7 @@ fn a_superseded_switch_s_answer_does_not_time_the_last() {
             let side = geom.tile_pixels();
             let tile = |generation| crate::Tile {
                 pixels: vec![255u8; (side * side * 4) as usize],
+                rtl: false,
                 generation,
             };
             let answer = |seq| {
@@ -250,6 +252,7 @@ fn a_switch_that_did_not_happen_times_nothing() {
             let side = geom.tile_pixels();
             let tile = |generation| crate::Tile {
                 pixels: vec![255u8; (side * side * 4) as usize],
+                rtl: false,
                 generation,
             };
             (view.filling, view.landed) = (Some(std::time::Instant::now()), false);
@@ -341,6 +344,7 @@ fn a_same_part_ask_behind_a_switch_times_the_switch() {
             let side = geom.tile_pixels();
             let tile = |generation| crate::Tile {
                 pixels: vec![255u8; (side * side * 4) as usize],
+                rtl: false,
                 generation,
             };
             view.landed = true;
@@ -399,6 +403,7 @@ fn a_same_part_ask_after_a_switch_keeps_its_timing() {
             let side = geom.tile_pixels();
             let tile = |generation| crate::Tile {
                 pixels: vec![255u8; (side * side * 4) as usize],
+                rtl: false,
                 generation,
             };
             view.landed = true;

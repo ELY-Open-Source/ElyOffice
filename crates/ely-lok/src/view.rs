@@ -29,6 +29,7 @@ pub use held::bound_keys;
 mod ime;
 mod input;
 mod lane;
+mod mirror;
 mod notes;
 mod off;
 mod panes;
@@ -91,6 +92,8 @@ pub struct LokView {
     origin: Point<Pixels>,
     /// Pixels a small document sits in: left, top.
     spare: (f32, f32),
+    /// A right-to-left sheet: x flips at the screen.
+    mirrored: bool,
     /// Frozen columns and rows in twips, or a plain split.
     frozen: (i32, i32),
     split: Option<panes::Split>,
@@ -260,6 +263,7 @@ impl LokView {
             viewport: (0.0, 0.0),
             origin: Point::default(),
             spare: (0.0, 0.0),
+            mirrored: false,
             frozen: (0, 0),
             split: None,
             sheet: None,

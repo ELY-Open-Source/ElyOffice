@@ -153,6 +153,7 @@ impl LokView {
             return;
         }
         let (pw, ph) = first.pixels;
+        let tile = tile.filter(|tile| tile.rtl == self.mirrored);
         let Some(image) = tile.and_then(|t| ImageBuffer::<Rgba<u8>, _>::from_raw(pw, ph, t.pixels))
         else {
             return;
@@ -267,6 +268,11 @@ impl LokView {
     ) {
         self.fetching.remove(&key);
         match tile {
+            // The other direction's sheet; `set_mirrored` asks again.
+            Ok(tile) if tile.rtl != self.mirrored && tile.generation >= self.generation => {
+                log::debug!("lok: tile {key:?} dropped: rtl {}", tile.rtl);
+                self.failed.insert((key, self.generation));
+            }
             Ok(tile) if tile.generation >= self.generation && geom == self.geom => {
                 let side = geom.tile_pixels();
                 // LOK and RenderImage both take BGRA bytes.

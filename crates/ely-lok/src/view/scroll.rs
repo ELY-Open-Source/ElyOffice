@@ -12,8 +12,9 @@ use super::{Geom, LokView, input::Input, panes::Split, reveal::Seen};
 use crate::{Mouse, Rect};
 
 impl LokView {
-    /// Scrolls by view pixels, clamped to the document (LOK-04).
+    /// Scrolls by screen pixels, clamped to the document (LOK-04).
     pub(super) fn scroll_by(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
+        let dx = self.along_x(dx);
         let by = [self.geom.twips_of(dx), self.geom.twips_of(dy), 0, 0];
         self.move_by(by, cx);
     }
@@ -63,7 +64,8 @@ impl LokView {
             ScrollDelta::Pixels(point) => ((f32::from(point.x), f32::from(point.y)), None),
             ScrollDelta::Lines(point) => ((point.x * 40.0, point.y * 40.0), Some(point)),
         };
-        let local = event.position - self.origin;
+        let dx = self.along_x(dx);
+        let local = self.flip(event.position) - self.origin;
         let at = (
             f32::from(local.x) - self.spare.0,
             f32::from(local.y) - self.spare.1,
@@ -211,7 +213,7 @@ impl LokView {
         let Some(cursor) = self.cell.cursor else {
             return log::warn!("lok: no cell cursor to split at");
         };
-        let at = self.place((cursor.0, cursor.1));
+        let at = self.flip(self.window_point((cursor.0, cursor.1))) - self.origin;
         let (x, y) = (
             f32::from(at.x) - self.spare.0,
             f32::from(at.y) - self.spare.1,
@@ -238,7 +240,7 @@ impl LokView {
 
     /// A shared cell shows in the pane clicked last.
     pub(super) fn activate_pane(&mut self, position: Point<Pixels>) {
-        let local = position - self.origin;
+        let local = self.flip(position) - self.origin;
         if let Some(split) = self.split.as_mut() {
             split.active = (
                 f32::from(local.x) - self.spare.0 < split.size.0,
@@ -271,7 +273,7 @@ impl LokView {
             .collect()
     }
 
-    /// View pixels where print twips `at` shows in `pane`.
+    /// Pixels from the start edge where `at` shows in `pane`.
     pub fn place_in(&self, column: bool, pane: usize, at: i32) -> f32 {
         let (scroll, geom, spare, split, _) = self.seen();
         let (ax, ay) = self.axes_at(scroll, geom, split);
@@ -368,7 +370,7 @@ impl LokView {
 
     /// The drawn tile-twips point and geom under a position.
     fn seen_point(&self, position: Point<Pixels>) -> ((i32, i32), Geom) {
-        let local = position - self.origin;
+        let local = self.flip(position) - self.origin;
         let seen @ (scroll, geom, spare, split, _) = self.drawn();
         let (ax, ay) = self.axes_at(scroll, geom, split);
         let y = ay.doc(geom.twips_of(f32::from(local.y) - spare.1));
@@ -469,7 +471,7 @@ impl LokView {
             geom.px_of(ax.show(x + self.shift_at(seen, y))),
             geom.px_of(ay.show(y)),
         );
-        self.origin + point(px(spare.0 + x), px(spare.1 + y))
+        self.flip(self.origin + point(px(spare.0 + x), px(spare.1 + y)))
     }
 
     /// A document rect in window pixels, panes applied.
@@ -480,10 +482,9 @@ impl LokView {
 
     /// A tile-twips area in window pixels across every pane.
     pub(super) fn tile_area_rect(&self, seen: Seen, (x, y, w, h): crate::Rect) -> Bounds<Pixels> {
-        Bounds::from_corners(
-            self.tile_window_at(seen, (x, y)),
-            self.tile_window_at(seen, (x + w, y + h)),
-        )
+        // Corners in document order; the whole rect flips once.
+        let corner = |at| self.flip(self.tile_window_at(seen, at));
+        self.flip_bounds(Bounds::from_corners(corner((x, y)), corner((x + w, y + h))))
     }
 
     /// A tile-twips rect in window pixels on screen `seen`.
@@ -501,7 +502,7 @@ impl LokView {
         let corner = |x: i32, y: i32| {
             self.origin + point(px(spare.0 + geom.px_of(x)), px(spare.1 + geom.px_of(y)))
         };
-        Bounds::from_corners(corner(x0, y0), corner(x1, y1))
+        self.flip_bounds(Bounds::from_corners(corner(x0, y0), corner(x1, y1)))
     }
 
     /// The cursor rect in window pixels, on the drawn screen.
@@ -526,6 +527,11 @@ impl ScrollModel for Kept {
             view.stop_glide();
             let (span, full, at) = view.along(axis);
             let shown = view.geom.twips_of(span);
+            // A mirrored sheet's bar runs from the right.
+            let ratio = match axis {
+                Axis::Horizontal if view.mirrored => 1.0 - ratio,
+                _ => ratio,
+            };
             let to = (ratio * (full.max(at + shown) - shown) as f32) as i32;
             match axis {
                 Axis::Horizontal => view.scroll.0 = to,
@@ -558,10 +564,15 @@ impl LokView {
         let shown = self.geom.twips_of(span);
         // Content, or as far as the view went.
         let full = full.max(at + shown);
+        let passed = at as f32 / (full - shown) as f32;
+        let passed = match axis {
+            Axis::Horizontal if self.mirrored => 1.0 - passed,
+            _ => passed,
+        };
         (span > 0.0 && full > shown).then(|| ScrollPlace {
             span: px(span),
             shown: shown as f32 / full as f32,
-            passed: at as f32 / (full - shown) as f32,
+            passed,
         })
     }
 

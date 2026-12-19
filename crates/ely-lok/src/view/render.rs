@@ -471,17 +471,15 @@ impl LokView {
         self.on_screen.clear();
         for (((dx0, dx1, vx), (dy0, dy1, vy)), keys) in self.tiling((vw, vh), extent) {
             let clip = Bounds::from_corners(at(vx, vy), at(vx + dx1 - dx0, vy + dy1 - dy0));
+            let clip = self.flip_bounds(clip);
             for key in keys {
                 self.on_screen.push(key);
                 let origin = at(vx + key.0 * TILE_TWIPS - dx0, vy + key.1 * TILE_TWIPS - dy0);
-                slots.push((
-                    key,
-                    Bounds {
-                        origin,
-                        size: size(side, side),
-                    },
-                    clip,
-                ));
+                let place = Bounds {
+                    origin,
+                    size: size(side, side),
+                };
+                slots.push((key, self.flip_bounds(place), clip));
             }
         }
         self.keep_near((vw, vh));

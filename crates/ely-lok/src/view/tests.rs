@@ -15,6 +15,7 @@ mod heard;
 mod hold;
 mod input;
 mod large;
+mod mirror;
 mod reask;
 mod reveal;
 mod show_borders;
@@ -184,6 +185,7 @@ fn tiles_paint_in_logical_pixels_at_2x() {
                 let tile = crate::Tile {
                     generation: 0,
                     pixels: vec![255u8; side * side * 4],
+                    rtl: false,
                 };
                 view.finish_tile(key, view.geom, Ok(tile), cx);
             }
@@ -218,6 +220,7 @@ fn a_red_tile_stays_red_in_the_render_image() {
             let tile = crate::Tile {
                 generation: 0,
                 pixels: red_bgra.repeat(side * side),
+                rtl: false,
             };
             view.finish_tile((0, 0), view.geom, Ok(tile), cx);
             let image = &view.tiles[&(0, 0)].image;
@@ -251,6 +254,7 @@ fn the_view_clamps_scroll_and_guards_generations() {
                 Ok(crate::Tile {
                     generation,
                     pixels: vec![0u8; side * side * 4],
+                    rtl: false,
                 })
             };
             view.finish_tile((0, 0), geom, painted(0), cx);
@@ -440,6 +444,7 @@ fn a_closing_view_hands_over_every_image() {
                 Ok(crate::Tile {
                     generation,
                     pixels: vec![0; side * side * 4],
+                    rtl: false,
                 })
             };
             let (geom, generation) = (view.geom, view.generation);

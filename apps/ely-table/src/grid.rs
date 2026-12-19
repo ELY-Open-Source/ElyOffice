@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FontWeight, InteractiveElement as _,
     IntoElement, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Window, div,
-    px, transparent_black,
+    point, prelude::FluentBuilder as _, px, transparent_black,
 };
 
 mod fill;
@@ -61,6 +61,8 @@ impl Book {
         let (border, sunken, hover) =
             (theme.colors.border, theme.colors.sunken, theme.colors.hover);
         let headers = !self.active_tab().is_some_and(|tab| tab.extra.bare);
+        // A right-to-left sheet keeps its headers on the right.
+        let mirrored = view.read(cx).mirrored();
         let column_strip = headers.then(|| self.strip(&view, &columns, true, cx));
         let row_strip = headers.then(|| self.strip(&view, &rows, false, cx));
         let top = column_strip.map(|strip| {
@@ -71,7 +73,8 @@ impl Book {
                 .aria_label(Book::text(cx, "table.grid.select_all", &[]))
                 .w_12()
                 .h_6()
-                .border_r_1()
+                .when(mirrored, |corner| corner.border_l_1())
+                .when(!mirrored, |corner| corner.border_r_1())
                 .border_b_1()
                 .border_color(border)
                 .focus_ring(cx)
@@ -90,6 +93,7 @@ impl Book {
             div()
                 .debug_selector(|| "table-headers".into())
                 .flex()
+                .when(mirrored, |row| row.flex_row_reverse())
                 .child(corner)
                 .child(strip)
         });
@@ -113,18 +117,24 @@ impl Book {
             )
             .children(top)
             .child(
-                div().flex_1().min_h_0().flex().children(row_strip).child(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .min_w_0()
-                        .child(view.clone())
-                        .children(crate::view::split_bars(&view, cx))
-                        .children(self.guide(&view, cx))
-                        .children(self.fill_handle(&view, cx))
-                        .children(self.cell_aids(&view, cx))
-                        .children(self.find_box(cx)),
-                ),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .when(mirrored, |row| row.flex_row_reverse())
+                    .children(row_strip)
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .child(view.clone())
+                            .children(crate::view::split_bars(&view, cx))
+                            .children(self.guide(&view, cx))
+                            .children(self.fill_handle(&view, cx))
+                            .children(self.cell_aids(&view, cx))
+                            .children(self.find_box(cx)),
+                    ),
             )
             .into_any_element()
     }
@@ -168,9 +178,16 @@ impl Book {
             }
         }
         let (selection, cursor) = (read.selection(), read.cell().cursor);
+        let mirrored = read.mirrored();
         let spans: Vec<(u32, f32, f32, bool)> = spans
             .into_iter()
             .map(|(index, start, size)| {
+                // Columns run from the right on a mirrored sheet.
+                let start = if column && mirrored {
+                    length - start - size
+                } else {
+                    start
+                };
                 let active = fill::active_span(selection, cursor, axis, column, index);
                 (index, start, size, active)
             })
@@ -192,7 +209,12 @@ impl Book {
         if column {
             strip.flex_1().h_6().border_b_1().into_any_element()
         } else {
-            strip.w_12().h_full().border_r_1().into_any_element()
+            strip
+                .w_12()
+                .h_full()
+                .when(mirrored, |strip| strip.border_l_1())
+                .when(!mirrored, |strip| strip.border_r_1())
+                .into_any_element()
         }
     }
 
@@ -249,6 +271,9 @@ impl Book {
         } else {
             (theme.colors.border, theme.colors.fg_muted)
         };
+        let mirrored = self
+            .active_tab()
+            .is_some_and(|tab| tab.view.read(cx).mirrored());
         let label = if column {
             column_name(index)
         } else {
@@ -278,7 +303,9 @@ impl Book {
                     });
                 }),
             );
-        let edge = if column {
+        let edge = if column && mirrored {
+            edge.top_0().left_0().h_full().w(px(EDGE))
+        } else if column {
             edge.top_0().right_0().h_full().w(px(EDGE))
         } else {
             edge.left_0().bottom_0().w_full().h(px(EDGE))
@@ -336,7 +363,9 @@ impl Book {
                 }
             }))
             .child(label);
+        let selector = format!("{}-{index}", id.0);
         let mut cell = div()
+            .debug_selector(move || selector)
             .absolute()
             .overflow_hidden()
             .text_xs()
@@ -357,7 +386,8 @@ impl Book {
                 .left(px(start))
                 .w(px(size))
                 .h_full()
-                .border_r_1()
+                .when(mirrored, |cell| cell.border_l_1())
+                .when(!mirrored, |cell| cell.border_r_1())
         } else {
             cell.left_0()
                 .top(px(start))
@@ -389,6 +419,11 @@ impl Book {
         if corner.x <= start.x || corner.y <= start.y {
             return None;
         }
+        // A mirrored sheet fills from the bottom left.
+        let corner = match read.mirrored() {
+            true => point(start.x, corner.y),
+            false => corner,
+        };
         let theme = cx.theme();
         let (fill, edge) = (theme.colors.focus, theme.colors.bg);
         let preview = match &self.drag {

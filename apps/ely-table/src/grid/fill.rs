@@ -107,11 +107,13 @@ pub(super) fn span(rects: &[Rect]) -> Option<Rect> {
 
 /// A frame from `from` to `to`, view-local.
 pub(super) fn outline(from: Point<Pixels>, to: Point<Pixels>, color: gpui::Hsla) -> AnyElement {
+    // A mirrored sheet's corners come right to left.
+    let (left, right) = (from.x.min(to.x), from.x.max(to.x));
     div()
         .absolute()
-        .left(from.x)
+        .left(left)
         .top(from.y)
-        .w(to.x - from.x)
+        .w(right - left)
         .h(to.y - from.y)
         .border_2()
         .border_color(color)

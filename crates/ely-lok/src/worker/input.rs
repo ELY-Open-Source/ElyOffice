@@ -17,8 +17,8 @@ pub(super) fn invalid(what: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, what.to_string())
 }
 
-/// One tile and the generation it was painted at (LOK-03).
-fn paint(unpack: &mut Unpack) -> io::Result<(u64, Vec<u8>)> {
+/// One tile, its generation and whether it was mirrored back.
+fn paint(unpack: &mut Unpack) -> io::Result<(u64, Vec<u8>, bool)> {
     let id = unpack.u64()?;
     let (x, y, w, h) = (unpack.i64()?, unpack.i64()?, unpack.i64()?, unpack.i64()?);
     let (pw, ph) = (unpack.i64()?, unpack.i64()?);
@@ -39,13 +39,32 @@ fn paint(unpack: &mut Unpack) -> io::Result<(u64, Vec<u8>)> {
     // Read first: an invalidation mid-paint must outdate it.
     let generation = crate::events::generation(id);
     let rect = (x as i32, y as i32, w as i32, h as i32);
-    let (at, tile) = with_doc(id, |doc| {
+    let (at, tile, rtl) = with_doc(id, |doc| {
         let mut tile = vec![0u8; len as usize];
         doc.paint_rect(&mut tile, (pw as i32, ph as i32), rect);
-        ((doc.part(), doc.edit_mode()), tile)
+        // Calc mirrors a right-to-left sheet's tiles; flip them back.
+        let rtl = doc.kind() == 1 && right_to_left(doc, doc.part());
+        if rtl {
+            mirror(&mut tile, pw as usize);
+        }
+        ((doc.part(), doc.edit_mode()), tile, rtl)
     })?;
     crate::events::painted(id, at, rect);
-    Ok((generation, tile))
+    Ok((generation, tile, rtl))
+}
+
+/// Whether sheet `part` is laid out right to left (#256).
+fn right_to_left(doc: &Document, part: i32) -> bool {
+    let info = doc.part_info(part).unwrap_or_default();
+    serde_json::from_str::<serde_json::Value>(&info)
+        .is_ok_and(|info| info["rtllayout"].as_u64() == Some(1))
+}
+
+/// Reverses each row of `width` four-byte pixels.
+fn mirror(pixels: &mut [u8], width: usize) {
+    for row in pixels.chunks_exact_mut(width * 4) {
+        row.as_chunks_mut::<4>().0.reverse();
+    }
 }
 
 /// One slide's whole picture at the asked pixels.
@@ -74,8 +93,8 @@ pub(super) fn part_painted(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
 
 /// A painted tile behind its generation.
 pub(super) fn painted(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
-    let (generation, tile) = paint(unpack)?;
-    let mut body = Pack::new().u64(generation).bytes();
+    let (generation, tile, rtl) = paint(unpack)?;
+    let mut body = Pack::new().u64(generation).u64(u64::from(rtl)).bytes();
     body.extend_from_slice(&tile);
     Ok(body)
 }

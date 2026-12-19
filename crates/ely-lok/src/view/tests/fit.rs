@@ -289,6 +289,7 @@ fn a_first_page_picture_lies_under_its_centred_page() {
             let tile = crate::Tile {
                 generation: view.generation,
                 pixels: vec![255; (side * side * 4) as usize],
+                rtl: false,
             };
             view.land_first((0, 0, TILE_TWIPS, TILE_TWIPS), tile, cx);
             // Its tiles gone, the picture shows alone.

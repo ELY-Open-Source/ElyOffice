@@ -1,0 +1,125 @@
+drawinglayer: a buffer on an alpha target starts transparent
+
+#254: in ElyShow's slideshow a 22% blurred shadow showed as a grey
+box. Slide layers paint into a device with alpha that starts
+transparent (0044). A semi-transparent shadow goes through
+UnifiedTransparencePrimitive2D, which VclPixelProcessor2D paints via
+impBufferDevice: its buffer has no alpha, starts as a copy of the
+target and goes back as one rectangle at the shadow's transparency.
+Copied from a transparent layer the background has no alpha, so the
+soft edge was lost and the whole buffer rectangle landed at 22%.
+
+Under LOK, when the target has alpha and paints OverPaint, the buffer
+is now its own device with alpha that starts transparent, and paint()
+puts it back with its own alpha times the mask or the transparency.
+Tiles, windows and every other target keep the old path.
+
+diff --git a/drawinglayer/source/processor2d/vclhelperbufferdevice.cxx b/drawinglayer/source/processor2d/vclhelperbufferdevice.cxx
+index 9cb5522c0..64c3949d0 100644
+--- a/drawinglayer/source/processor2d/vclhelperbufferdevice.cxx
++++ b/drawinglayer/source/processor2d/vclhelperbufferdevice.cxx
+@@ -35,6 +35,7 @@
+ #include <tools/lazydelete.hxx>
+ #include <vcl/dibtools.hxx>
+ #include <vcl/skia/SkiaHelper.hxx>
++#include <comphelper/lok.hxx>
+ #include <mutex>
+ 
+ #ifdef DBG_UTIL
+@@ -395,6 +396,7 @@ impBufferDevice::impBufferDevice(OutputDevice& rOutDev, const tools::Rectangle&
+     , mpContent(nullptr)
+     , mpAlpha(nullptr)
+     , maDestPixel(rDestPixel)
++    , mbAlphaTarget(false)
+ {
+     auto aRangePixel = vcl::unotools::b2DRectangleFromRectangle(maDestPixel);
+     aRangePixel.transform(mrOutDev.GetViewTransformation());
+@@ -404,7 +406,17 @@ impBufferDevice::impBufferDevice(OutputDevice& rOutDev, const tools::Rectangle&
+     if (!isVisible())
+         return;
+ 
+-    mpContent = getVDevBuffer().alloc(mrOutDev, maDestPixel.GetSize());
++    // Ely #254: a copied transparent target loses alpha; start transparent.
++    mbAlphaTarget = comphelper::LibreOfficeKit::isActive() && mrOutDev.HasAlpha()
++                    && mrOutDev.GetRasterOp() == RasterOp::OverPaint;
++    if (mbAlphaTarget)
++    {
++        mpContent = VclPtr<VirtualDevice>::Create(mrOutDev, DeviceFormat::WITH_ALPHA);
++        mpContent->SetBackground(Wallpaper(COL_TRANSPARENT));
++        mpContent->SetOutputSizePixel(maDestPixel.GetSize(), true, true);
++    }
++    else
++        mpContent = getVDevBuffer().alloc(mrOutDev, maDestPixel.GetSize());
+ 
+     // #i93485# assert when copying from window to VDev is used
+     SAL_WARN_IF(
+@@ -415,8 +427,9 @@ impBufferDevice::impBufferDevice(OutputDevice& rOutDev, const tools::Rectangle&
+     // transparence/ copying back
+     const bool bWasEnabledSrc(mrOutDev.IsMapModeEnabled());
+     mrOutDev.EnableMapMode(false);
+-    mpContent->DrawOutDev(Point(), maDestPixel.GetSize(), maDestPixel.TopLeft(),
+-                          maDestPixel.GetSize(), mrOutDev);
++    if (!mbAlphaTarget)
++        mpContent->DrawOutDev(Point(), maDestPixel.GetSize(), maDestPixel.TopLeft(),
++                              maDestPixel.GetSize(), mrOutDev);
+     mrOutDev.EnableMapMode(bWasEnabledSrc);
+ 
+     MapMode aNewMapMode(mrOutDev.GetMapMode());
+@@ -435,7 +448,11 @@ impBufferDevice::impBufferDevice(OutputDevice& rOutDev, const tools::Rectangle&
+ 
+ impBufferDevice::~impBufferDevice()
+ {
+-    if (mpContent)
++    if (mpContent && mbAlphaTarget)
++    {
++        mpContent.disposeAndClear();
++    }
++    else if (mpContent)
+     {
+         getVDevBuffer().free(*mpContent);
+     }
+@@ -475,7 +492,30 @@ void impBufferDevice::paint(double fTrans)
+     const RasterOp aOrigRasterOp(mrOutDev.GetRasterOp());
+     mrOutDev.SetRasterOp(RasterOp::OverPaint);
+ 
+-    if (mpAlpha)
++    if (mbAlphaTarget)
++    {
++        // Ely #254: the content's own alpha, times mask or fTrans.
++        const Bitmap aBuffer(mpContent->GetBitmap(aEmptyPoint, aSizePixel));
++        std::pair<Bitmap, AlphaMask> aSplit(aBuffer.HasAlpha()
++                                                ? aBuffer.SplitIntoColorAndAlpha()
++                                                : std::make_pair(aBuffer, AlphaMask(aSizePixel)));
++
++        if (mpAlpha)
++        {
++            mpAlpha->EnableMapMode(false);
++            AlphaMask aMask(mpAlpha->GetBitmap(aEmptyPoint, aSizePixel));
++            aMask.Invert();
++            aSplit.second.BlendWith(aMask);
++        }
++        else if (0.0 != fTrans)
++        {
++            sal_uInt8 nMaskValue(static_cast<sal_uInt8>(basegfx::fround(fTrans * 255.0)));
++            aSplit.second.BlendWith(AlphaMask(aSizePixel, &nMaskValue));
++        }
++
++        mrOutDev.DrawBitmap(maDestPixel.TopLeft(), Bitmap(aSplit.first, aSplit.second));
++    }
++    else if (mpAlpha)
+     {
+         mpAlpha->EnableMapMode(false);
+         AlphaMask aAlphaMask(mpAlpha->GetBitmap(aEmptyPoint, aSizePixel));
+diff --git a/drawinglayer/source/processor2d/vclhelperbufferdevice.hxx b/drawinglayer/source/processor2d/vclhelperbufferdevice.hxx
+index ebdc75d57..fc5466210 100644
+--- a/drawinglayer/source/processor2d/vclhelperbufferdevice.hxx
++++ b/drawinglayer/source/processor2d/vclhelperbufferdevice.hxx
+@@ -97,6 +97,8 @@ class impBufferDevice
+     VclPtr<VirtualDevice> mpContent;
+     VclPtr<VirtualDevice> mpAlpha;
+     tools::Rectangle maDestPixel;
++    // Ely #254: own content device, transparent at first.
++    bool mbAlphaTarget;
+ 
+ public:
+     impBufferDevice(OutputDevice& rOutDev, const tools::Rectangle& rDestPixel);

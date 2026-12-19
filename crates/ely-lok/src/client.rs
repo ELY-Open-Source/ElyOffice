@@ -73,6 +73,8 @@ pub struct Worker {
 pub struct Tile {
     pub generation: u64,
     pub pixels: Vec<u8>,
+    /// Flipped from a right-to-left sheet's mirror; shows as is.
+    pub rtl: bool,
 }
 
 /// One LOK mouse event; coordinates in twips.

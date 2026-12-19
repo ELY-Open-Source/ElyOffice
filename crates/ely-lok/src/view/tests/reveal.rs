@@ -837,6 +837,7 @@ fn a_drag_over_the_first_page_picture_follows_the_thumb() {
             let tile = crate::Tile {
                 generation: view.generation,
                 pixels: vec![255; (side * side * 4) as usize],
+                rtl: false,
             };
             view.land_first((0, 0, TILE_TWIPS, TILE_TWIPS), tile, cx);
             view.tiles.clear();
@@ -877,6 +878,7 @@ fn a_whole_screen_ends_the_pause_and_asks_again_at_once() {
             let tile = crate::Tile {
                 generation: view.generation,
                 pixels: vec![255; (side * side * 4) as usize],
+                rtl: false,
             };
             // Paused with the screen's own tiles kept.
             view.land_first((0, 0, TILE_TWIPS, TILE_TWIPS), tile, cx);

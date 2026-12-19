@@ -325,3 +325,40 @@ fn closing_a_deck_drops_its_waiting_layers() {
         "no layer outlives its deck"
     );
 }
+
+/// #254: a 22% blurred shadow, not a grey box.
+#[test]
+fn a_soft_transparent_shadow_stays_soft_in_slide_layers() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let path = dir.path().join("shadow.pptx");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/show/shadow.pptx");
+    std::fs::copy(fixture, &path).expect("copies");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let w = 1280;
+    let layers = doc
+        .slide_layers(&mut worker, 0, (1280, 720))
+        .expect("layers");
+    // The shapes' layer: both rectangles, nothing at the slide's corner.
+    let alpha = |layer: &show::Layer, x: usize, y: usize| layer.pixels[(y * w + x) * 4 + 3];
+    let layer = (layers.list.iter())
+        .find(|l| alpha(l, 360, 240) == 255 && alpha(l, 920, 240) == 255 && alpha(l, 5, 5) == 0)
+        .expect("the shapes' layer");
+    let a = |x: usize, y: usize| alpha(layer, x, y);
+    // The shadow's buffer spans about x 185..530, y 144..343.
+    assert_eq!(a(188, 147), 0, "the buffer's corner, far from the shadow");
+    assert_eq!(a(527, 340), 0, "the other corner");
+    let below: Vec<u8> = (321..346).map(|y| a(360, y)).collect();
+    assert!(below.iter().all(|&v| v <= 59), "at most 22%: {below:?}");
+    assert!(below.iter().any(|&v| v > 0), "some shadow: {below:?}");
+    assert!(
+        below.windows(2).all(|pair| pair[1] <= pair[0]) && below[2] > below[12],
+        "fading away from the shape: {below:?}"
+    );
+    assert_eq!(a(920, 330), 0, "no shadow under the plain rectangle");
+}

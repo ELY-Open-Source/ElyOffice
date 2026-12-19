@@ -25,6 +25,7 @@
 - centered.xlsx：照 Excel 写法的最小 XLSX，A1 左右与上下皆居中（`alignment horizontal="center" vertical="center"`），B1 无对齐，由同目录 make-centered.py 生成（#233）
 - video-link.xlsx：B1 是指向同目录 `附件/clip.mp4` 的超链接（同 #234 所附样本的写法），由同目录 make-video-link.py 生成；测试把它与 `media/clip.mp4` 照此摆进临时目录
 - links.xlsx：两张表的超链接，一个 `location` 自带 `#`（第三方导出工具的写法）、一个不带、一个外部网址，由同目录 make-links.py 生成
+- rtl.xlsx：照 Excel 写法的两张表，RTL 的 `sheetView` 为 `rightToLeft="1"`、LTR 无此属性，A1 阿拉伯文、B1 拉丁文，由同目录 make-rtl.py 生成（#256）
 - office/backslash.docx、backslash.xlsx：腾讯文档式的反斜杠目录条目，broken.docx：名字含问号的坏包，malformed.docx：正文 XML 截断一半（内核在导入中问是否修复），equation.docx：公式里数学连字符（Word 显示为减号）与一段普通文字的连字符，compress.docx：设置里要求压缩标点（`compressPunctuation`）的一段中文，toc.docx：内容控件里有标题的目录、域结束独占末段，toc-untitled.docx 同而无标题，toc-bare.docx 同而无内容控件（裸目录域），toc-native.fodt：Writer 自建的无标题目录，其后是标题与正文，toc-tail.docx 与 toc-tail-untitled.docx：有、无标题的目录，域结束后同段还有正文，toc-tail-entry.docx 与 toc-tail-entry-untitled.docx 同而域结束在末条目录里、其后同段是正文，toc-shape.docx 与 toc-shape-untitled.docx 同而其后同段只有浮动文本框，toc-inline.docx：目录条目在行内内容控件里，redline.docx：书签、指向它的 PAGEREF 与一处插入一处删除（打开后不得算已修改），includetext.docx：INCLUDETEXT 独占一段（带 `\* MERGEFORMAT`）、同段另有文字、跨两段（带 `\!`）各一处（其源 include.docx 由测试现写），ole-link.docx：Word 写法的链接工作表（LINK 域里 `Type="Link"` 的对象，外部目标 source.xlsx，预览图），ole-link-other.docx 同而为未知种类（`AcroExch.Document.DC`，Ely 只能存成图片），ole-link-other-locked.docx 为其由 Word 加密的版本（打开密码 ely），测试另以 Word 的绝对目标（`file:///C:\...`）现写 ole-link-word.docx，皆由同目录 make-packages.py 生成
 - office/alias.ttf：DejaVu Sans 截到 ASCII、改名的字体，家族名英文为 Ely Alias Sans、简体中文为“别名黑体”（DejaVu 的许可要求改过的字体换名），由同目录 make-alias.py 以 DejaVuSans.ttf 生成；Linux 的字体测试把它放进 worker 配置目录的 `user/fonts`
 - ui/gap.ttf：alias.ttf 加一个 em 的行距（hhea 与 typo 的 lineGap，去掉 USE_TYPO_METRICS），改名 Ely Gap Sans，由同目录 make-gap.py 生成；`crates/ely-ui/tests/line_gap.rs` 用它核对一行的上下伸部不含行距
@@ -39,5 +40,6 @@
 - office/eq-cached-picture.docx：一个 EQ 分数域，separate 之后是 Word 缓存的图片（red.png），手写
 - office/eq-cached-kinds.docx：十二个 EQ 分数域，separate 之后各是一种 Word 缓存：嵌套的 PAGE、QUOTE 域，DrawingML 文本框与形状，VML 文本框与图片，OMML，换行与制表，链接的 OLE 对象，带范围的批注，脚注与尾注引用；末段另引一个真脚注、一个真尾注；由同目录 make-packages.py 生成
 - show/video.pptx：1 秒的 clip.mp4、其淡入与点击即播放暂停的触发序列（PowerPoint 的写法），由同目录 make-media.py 生成
+- show/shadow.pptx：浅色不透明底，一个转 `rot="21390000"` 的矩形带 7.5 磅模糊、下移 3 磅、111311 色 22% 的外阴影，旁边一个无阴影的对照矩形，放映分层的阴影透明度测试用（#254），由同目录 make-shadow.py 生成
 - epub/sample.epub：两章、目录、中文与一张缺失的图片（MuPDF 排版时警告），由同目录 make-sample.py 生成
 - mail/sample.eml：带编码主题、分组抄送、纯文本加 HTML、cid 图片与附件的邮件，LF 行尾，测试换成 CRLF

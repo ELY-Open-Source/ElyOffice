@@ -54,6 +54,7 @@ fn a_dropped_shown_tile_is_asked_again_by_the_next_frame() {
             let old = crate::Tile {
                 generation: view.generation - 1,
                 pixels: vec![0; side * side * 4],
+                rtl: false,
             };
             view.finish_tile(key, view.geom, Ok(old), cx);
             (key, view.generation)
@@ -114,6 +115,7 @@ fn writer_gets_a_break_then_retries_the_first_screen() {
         Ok(crate::Tile {
             generation,
             pixels: vec![0; 256 * 256 * 4],
+            rtl: false,
         })
     };
     cx.update(|app| {

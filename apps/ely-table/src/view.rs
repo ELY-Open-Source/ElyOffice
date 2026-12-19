@@ -63,8 +63,14 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
 
 /// The split's dividers over the sheet.
 pub fn split_bars(view: &Entity<ely_lok::LokView>, cx: &App) -> Vec<AnyElement> {
-    let Some((x, y)) = view.read(cx).split() else {
+    let read = view.read(cx);
+    let Some((x, y)) = read.split() else {
         return Vec::new();
+    };
+    // A mirrored sheet's first panes sit on the right.
+    let x = match (read.mirrored(), x > 0.0) {
+        (true, true) => read.viewport().0 - x,
+        _ => x,
     };
     let color = cx.theme().colors.border;
     let bar = |id: &'static str| {

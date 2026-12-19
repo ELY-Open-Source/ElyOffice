@@ -31,6 +31,7 @@ fn a_tall_sheet_paints_and_keeps_only_tiles_near_the_screen() {
                 Ok(crate::Tile {
                     generation,
                     pixels: vec![0u8; side * side * 4],
+                    rtl: false,
                 })
             };
             // 800 by 600 needs 5 by 4 tiles.

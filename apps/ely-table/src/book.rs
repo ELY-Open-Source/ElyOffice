@@ -292,8 +292,13 @@ impl Book {
                 match read {
                     Ok((sheets, geometry, at)) => {
                         log::info!("table: tab {id} has {} sheets", sheets.list.len());
+                        let rtl = sheets
+                            .list
+                            .get(sheets.current)
+                            .is_some_and(|sheet| sheet.rtl);
                         view.update(cx, |view, cx| {
                             view.set_part(sheets.current);
+                            view.set_mirrored(rtl, cx);
                             view.set_geometry(geometry.clone(), cx);
                         });
                         let extra = &mut tab.extra;

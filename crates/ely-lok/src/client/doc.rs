@@ -58,11 +58,13 @@ pub struct Pdf {
     pub range: Option<[u32; 5]>,
 }
 
-/// One sheet: its name and whether it shows.
+/// One sheet: its name, whether it shows, its direction.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sheet {
     pub name: String,
     pub visible: bool,
+    /// Laid out right to left; its view mirrors (#256).
+    pub rtl: bool,
 }
 
 /// The sheets of a spreadsheet and the shown one.
@@ -90,7 +92,8 @@ impl Doc {
                     Some(0) => false,
                     _ => return Err(io::Error::other(format!("no visibility: {info}"))),
                 };
-                Ok(Sheet { name, visible })
+                let rtl = info["rtllayout"].as_u64() == Some(1);
+                Ok(Sheet { name, visible, rtl })
             })
             .collect::<io::Result<_>>()?;
         Ok(Sheets { current, list })
@@ -248,10 +251,11 @@ impl Doc {
                 .bytes(),
         )?;
         let mut unpack = Unpack::new(&payload);
-        let generation = unpack.u64()?;
+        let (generation, rtl) = (unpack.u64()?, unpack.u64()? != 0);
         Ok(Tile {
             generation,
             pixels: unpack.rest().to_vec(),
+            rtl,
         })
     }
 
