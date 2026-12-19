@@ -3831,3 +3831,45 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R29.90。文件：`docs/acceptance.md`
   - 2026-12-19T20:30Z：`docs/acceptance.md` 的 R29 节（f6688895）；reviewer 第 1 轮 FAIL（`tasks/reviews/R29.91-r1.md`：R29.37 未决、官网未部署），改后第 2 轮 PASS（`tasks/reviews/R29.91-r2.md`）；advisor 终审 PASS（`tasks/reviews/R29.91-final.md`），带进 R30 十条
+
+## R30 定时扫描与每周发布（2026-12-19 建；流程同 R29：lead 在 main 上亲自实现，reviewer 审至多三轮，advisor 只在四个时刻问，writer 写文案）
+
+冻结时刻：2026-12-25 周五 12:00 纽约
+
+协作：Orca 团队同 R29：advisor hiut76fdzdmsq3yfk8jbm79f、reviewer fdas4ef304my00eld379k3i9、writer mian2jvrv1eb0itfnnqbd3t2；自动化 8fa679ba（每 4 小时扫描）、ddaf0503（周五冻结与发布）绑本会话。
+
+延期到下一节：R29 无延期的 PR（R29 冻结补扫未记）。
+
+搬自 R29（2026-12-19，R29.91 的验收与终审）：
+- [ ] R30.1 接 R29.5：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
+- [ ] R30.2 接 R29.6：外部 PR #182，head e38da84d，等作者
+- [ ] R30.3 接 R29.7：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；等上游的余项不挡发布（用户 2026-12-19 定）
+- [ ] R30.4 等报告者：#128、#187、#195、#224（见 R29.20）、#233、#236；每次扫描看回复
+- [ ] R30.5 接 R29.29：#227（功能请求）ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致
+- [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定
+- [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
+- [ ] R30.8 接 R29.59：ElyShow 的放映改用 `ely_office::present`
+- [ ] R30.9 接 R29.60：ElyPDF 演示的 Beamer 备注（#242 的第二步）
+- [ ] R30.10 Windows ElyMail 键到帧 P95 17 → 32 ms，同提交重跑 68，P50 不变，原因未明（R29.91 终审第 1 条）：先在空闲的 7884 上以 `--only PERF-02` 量三次，与 0.1.21 的提交同机对照；查不出即写明量法与机器状态
+  - 依赖：无。文件：`tests/perf/`、ElyMail
+- [ ] R30.11 带引擎的测试不只在发布门上跑（终审第 2 条）：17b90cc3 的回归到发布当天才由 `release-tests.sh` 查出，因本机 verify 缺内核即跳过 `view::tests`。每批修复后至少在一台带引擎的机器上跑 ely-lok 与 ely-office 的单测，写进 `docs/standing.md` 的审查步骤
+  - 依赖：无。文件：`docs/standing.md`
+- [ ] R30.12 ElyPDF 双屏演讲者视图从未在两块屏上跑过（终审第 3 条）：找一台双屏机器实测一次，或在帮助里写明未经双屏验证
+  - 依赖：无。文件：`docs/help.md`
+- [ ] R30.13 Mac 两份共享引擎（`~/ely-share`、`~/ely-share-x86_64`）的构建树 12-14 后无故消失（终审第 4 条，同类于 R29.11 的 Omarchy OpenSSL）：查谁、何时动的，或给共享引擎加完整性检查
+  - 依赖：无。文件：`scripts/`
+- [ ] R30.14 `release-tests.sh` 在带 `SSH_ASKPASS`、`GIT_ASKPASS` 的环境里，ElyTree 的 `a_refused_credential_says_so` 败（第二次，前为 R28.56；终审第 5 条）：让测试或 `release-tests.sh` 自己清这些变量
+  - 依赖：无。文件：`scripts/release-tests.sh`、`apps/ely-tree/src/tests/recovery.rs`
+- [ ] R30.15 直接核对已发布的 0.1.22 安装包（终审第 6 条）：静默安装已发布的 setup.exe 并读出版本，另验证 0.1.21 经清单更新到 0.1.22
+  - 依赖：无
+- [ ] R30.16 基准的机器状态（终审第 7、8 条）：7884 跑全量前先核空闲；Windows 上 `bench.py --redo` 因 ElyMail、ElyMark 的 exe 每次链接哈希不同而不可用，只能全量重跑，近三小时
+  - 依赖：无。文件：`tests/perf/bench.py`
+
+扫描新增（冻结前的新项插在此处，排在发布之前）
+
+- [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
+  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
+  - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
+- [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
+  - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
+  - 依赖：R30.90。文件：`docs/acceptance.md`
