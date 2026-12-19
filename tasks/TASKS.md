@@ -3811,6 +3811,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-19：版本改 0.1.22（`Cargo.toml`、`Cargo.lock` 只改本仓库 20 个包的版本、`docs/compatibility.md`）；更新日志 `site/changelog/0.1.22.md`（writer 撰，report fo7etqqitwjnn8x87x4r86n4，日期定 2026-12-19）；发布记录 `docs/releases/0.1.22.md`；`release-gate.py 0.1.22` 过；更新日志交 reviewer 核事实
   - 2026-12-19T03:1xZ：三端全量基准于 de47a3b3 起跑：Omarchy `systemd-run --user`（单元 ely-bench22，`tests/perf/linux.sh --keep .work/bench22.json`（本机，未入库））；Mac 6632 screen `bench22`（`~/Documents/Github/ElyOffice` 原为游离 HEAD b5f47d7d，切回 main 拉到 de47a3b3）；7884 计划任务 `elybench22`（交互会话、无触发器、只手动起，在开发检出 `Documents/Github/ElyOffice`，不碰发布任务的 `ely-ci`；完后删任务）
   - 发布准备第 1 轮 FAIL（`tasks/reviews/R29.90-notes-r1.md`）：② 至 ⑪ 为更新日志条件说宽，退 writer 照审查收窄、补 ElyTree 双击选词三击选行与长行横滚；① #218 的放行依据只写 0.1.21（`docs/decisions.md` 2026-12-12），2026-12-19 以异步卡片问用户 0.1.22 是否照发（推荐不挡）
+  - 更新日志第 2 轮 FAIL（`tasks/reviews/R29.90-notes-r2.md`：#234、#253、#238 三处用词）；writer 改后第 3 轮 PASS（`tasks/reviews/R29.90-notes-r3.md`），release-gate rc=0
   - 已办：#218 是否挡 0.1.22：用户 2026-12-19 答“以后都不挡”，等上游修的余项一律不挡发布，写进 `docs/standing.md` 发布条前置与 `docs/decisions.md`；发布记录改引此决定
   - 待办：三端 `bench.py` 全量基准与 `firsts.py install`（Mac 6632、Omarchy、7884），7884 另跑 `firsts.py reboot`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.22` 三端过；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
 - [ ] R29.91 0.1.22 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
