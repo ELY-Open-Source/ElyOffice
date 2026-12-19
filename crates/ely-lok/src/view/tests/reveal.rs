@@ -861,3 +861,46 @@ fn a_drag_over_the_first_page_picture_follows_the_thumb() {
     assert!(cx.update(|app| view.read(app).passing()), "it follows");
     assert_ne!(moved.pages, picture.pages, "off the first page");
 }
+
+/// A whole screen ends the pause at once, clock still.
+#[test]
+fn a_whole_screen_ends_the_pause_and_asks_again_at_once() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let cx = gpui::TestAppContext::single();
+    let (view, bounds) = long_view(&cx, &install);
+    let (idle, wanted) = cx.update(|app| {
+        view.update(app, |view, cx| {
+            view.prepare(bounds);
+            let side = view.geom.tile_pixels();
+            let tile = crate::Tile {
+                generation: view.generation,
+                pixels: vec![255; (side * side * 4) as usize],
+            };
+            // Paused with the screen's own tiles kept.
+            view.land_first((0, 0, TILE_TWIPS, TILE_TWIPS), tile, cx);
+            (view.opening_idle(), wanted_now(view))
+        })
+    });
+    assert!(!idle && wanted.is_empty(), "the picture pauses requests");
+    let (idle, wanted, shown) = cx.update(|app| {
+        view.update(app, |view, _| {
+            view.prepare(bounds);
+            (
+                view.opening_idle(),
+                wanted_now(view),
+                view.on_screen.clone(),
+            )
+        })
+    });
+    assert!(idle, "a whole screen ends the pause without the clock");
+    assert!(
+        shown.iter().all(|key| wanted.contains(key)),
+        "and its tiles are wanted again in the same frame"
+    );
+}
+
+fn wanted_now(view: &LokView) -> std::collections::HashSet<(i32, i32)> {
+    super::super::reveal::wanted(&view.wanted).1.clone()
+}
