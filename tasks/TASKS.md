@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-20T03:48:00Z
+上次扫描：2026-12-20T05:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3849,7 +3849,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定
 - [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
 - [ ] R30.8 接 R29.59：ElyShow 的放映改用 `ely_office::present`
+  - 2026-12-20：`slideshow/keys.rs` 的翻页、跳页、黑屏、激光、清除与关闭经 `ely_office::present::step`，S、T、R、F 留在 `own_key`；`start.rs` 的窗口选项与 macOS 简单全屏改用 `present::options(.., AppId::Show)`、`present::cover`；`stage::fit`、`presenter::clock` 删去，各处改用 `present::fit`、`present::clock`；原 `start/tests.rs` 的全屏边界测试移到 `ely_office::present` 的 `a_show_window_covers_its_display_on_every_platform`（测试平台的显示器，另核 display_id、app_id、无标题栏、聚焦）。行为差异一处：共用的 `step` 拒绝带 fn 修饰的键，gpui 在 macOS 只给非功能键的 fn 组合置 `function`（方向、F 键、Home、End 不置），故只影响 fn 加字母或数字。本机带引擎 `cargo test -p ely-show` 233 过、`-p ely-office --lib present` 5 过，clippy `-D warnings` 过
 - [ ] R30.9 接 R29.60：ElyPDF 演示的 Beamer 备注（#242 的第二步）
+  - 2026-12-20：自动识别，无开关（假设：#242 只举 `show notes on second screen=right`，取其右半；left、bottom 等其余位置不认）。文档 Creator 以 “LaTeX with Beamer class” 开头、且转后页宽大于高两倍的页视右半为备注：`present.rs` 首次取页时读一次 `worker.properties`，存入 `beamer`；`scaled` 按左半适配，图块仍画整页；`screens.rs` 的 `page` 以绝对定位的两倍宽图裁出一半，观众屏、当前页与下一页取左半，演讲者视图右栏多一块当前页右半（`pdf.present.notes`，八语言由 writer 写）；`sample::Extras` 加 `creator`（写入 /Info）。测试 `beamer_notes_on_the_right_show_only_the_slide_half` 核 Beamer、hyperref、无 Creator 三种的 split、可见尺寸、整页图与激光点在页顶的落点；去掉 split 即败。本机带 worker `cargo test -p ely-pdf -p ely-pdf-engine -p ely-pdf-worker` 全过，clippy 过；help.md 加一条（writer）
 - [ ] R30.10 Windows ElyMail 键到帧 P95 17 → 32 ms，同提交重跑 68，P50 不变，原因未明（R29.91 终审第 1 条）：先在空闲的 7884 上以 `--only PERF-02` 量三次，与 0.1.21 的提交同机对照；查不出即写明量法与机器状态
   - 依赖：无。文件：`tests/perf/`、ElyMail
 - [x] R30.11 带引擎的测试不只在发布门上跑（终审第 2 条）：17b90cc3 的回归到发布当天才由 `release-tests.sh` 查出，因本机 verify 缺内核即跳过 `view::tests`。每批修复后至少在一台带引擎的机器上跑 ely-lok 与 ely-office 的单测，写进 `docs/standing.md` 的审查步骤
@@ -3906,6 +3908,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-20：本地 `git merge --no-ff` 合入 c44d7c74，lead 加修：各应用自建的窗口（ElyMail 邮件文件与写信、ElyPDF 演示、ElyShow 演讲者与观众）在 `open_window` 构建闭包开头调 `ely_ui::scale_window`，首帧即缩放（`scale_window` 改为公开导出）。reviewer 第 1 轮 FAIL（这些窗口首帧未缩放）、第 2 轮 FAIL（更新对话框经组件库 `open_hosted` 首帧未缩放）、第 3 轮 PASS（余项本仓库修不了，记为 R30.23、组件库 #75），`tasks/reviews/R30.22-r1.md`–`r3.md`；本机 verify 测试步 3440 过、0 败、10 忽略，唯 format 败（`eml.rs`、`lib.rs` 未经 rustfmt），`cargo fmt --all` 后 fmt、`verify.py --rules` 与 clippy 过，日志 `.work/verify-r30d.log`（本机，未入库）
 
 扫描 2026-12-20T03:48Z（T 为 01:17Z）：#257 合入后已答复关闭，此外无新议题、PR 与留言；等报告者的条目无回复；组件库 #74、#75、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 df41db3e 的 pr 与 CodeQL 皆绿。
+扫描 2026-12-20T05:17Z（T 为 03:48Z）：无新议题、PR 与留言；#227 的报告者无回复；组件库 #74、#75、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 c5c779a7 的 CodeQL 绿，pr 在跑。
 
 - [ ] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
   - 依赖：组件库 #75。文件：`crates/ely-ui/src/updates/view.rs`
