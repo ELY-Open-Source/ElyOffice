@@ -3904,7 +3904,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - d2 不交：Writer 拖动中不报框（svx `SdrDragView::MovDragObj` 不调 `SetMarkHandles`，只在 `EndDragObj`、`BrkDragObj` 报），照 advisor 留待办
   - 测试：`shapes_sit_in_their_own_submenu`、`insert_media_shows_only_where_it_plays`、`a_picked_color_goes_out_as_its_own_rgb`、`a_shape_reports_and_takes_any_fill_and_outline_color`（内核 0248）、`two_shapes_merge_into_one_and_undo_brings_both_back`、`the_copy_takes_only_the_tiles_under_the_pressed_frame`（图块未到、页面平移）、`a_dragged_object_follows_snaps_and_lands_where_dropped` 加影子的位置与松手即无（像素部分只在 macOS 跑）；reviewer 第 1 轮 a、b、c PASS，d FAIL（多选、旋转、部分在视口外无测试，`tasks/reviews/R30-h-r1.md`），补 `a_selection_or_a_turned_shape_drags_its_copy`（两个选中、转 30° 的形状）与 shade 单测的部分在视口外一例；第 2 轮 PASS（`tasks/reviews/R30-h-r2.md`）
   - 本机 verify 通过：测试 3451 过、0 败、10 忽略，日志 `.work/verify-r3027.log`（本机，未入库）
-  - 待办：#260 答复（writer 撰 `github.260.done`，带 `<!-- ely:R30.27:done -->`）并关闭
+  - 已办：#260 答复（writer 撰 `github.260.done`，带 `<!-- ely:R30.27:done -->`），留言 7888483466，已关闭
 - [ ] R30.27e ElyDoc 的合并形状：Writer 无 `SID_POLY_MERGE`，要内核补丁（形状的 SwDrawContact 与框架格式）；不排期
 - [ ] R30.27f ElyDoc 拖动时的半透明副本：内核拖动中不报框，要补丁让 `MovDragObj` 报，或 ElyDoc 改走 carry；不排期
 
