@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-20T13:17:00Z
+上次扫描：2026-12-20T17:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3844,7 +3844,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.1 接 R29.5：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
 - [ ] R30.2 接 R29.6：外部 PR #182，head e38da84d，等作者
 - [ ] R30.3 接 R29.7：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；等上游的余项不挡发布（用户 2026-12-19 定）
-- [ ] R30.4 等报告者：#128、#187、#195、#224（见 R29.20）、#233、#236；每次扫描看回复
+- [ ] R30.4 等报告者：#128、#187、#195、#233、#236；每次扫描看回复（#224 报告者 2026-12-20T17:01Z 自行关闭、无留言，移出）
 - [ ] R30.5 接 R29.29：#227（功能请求）ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致
 - [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定
 - [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
@@ -3942,6 +3942,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-20T03:48Z（T 为 01:17Z）：#257 合入后已答复关闭，此外无新议题、PR 与留言；等报告者的条目无回复；组件库 #74、#75、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 df41db3e 的 pr 与 CodeQL 皆绿。
 扫描 2026-12-20T05:17Z（T 为 03:48Z）：无新议题、PR 与留言；#227 的报告者无回复；组件库 #74、#75、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 c5c779a7 的 CodeQL 绿，pr 在跑。
 扫描 2026-12-20T13:17Z（T 为 09:17Z）：无新议题、PR 与 review；#260 报告者 11:35Z 的回复已转 R30.27a 至 f；#258、#259 只有本方的关闭答复；#227、PR #182 的作者无回复；组件库 #74、#75、#44、#38、ely-gpui-pre #2 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 cd00b8d2 的 CodeQL 绿，pr 在跑。
+扫描 2026-12-20T17:17Z（T 为 13:17Z）：无新议题、PR 与 review；#260 只有本方的关闭答复；#224 报告者 17:01Z 自行关闭、无留言；PR #182 头仍 e38da84d；组件库 #74、#75、#44、#38、ely-gpui-pre #2 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 9c2fdcb7 的 pr 与 CodeQL 皆绿。
 
 - [ ] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
   - 依赖：组件库 #75。文件：`crates/ely-ui/src/updates/view.rs`
