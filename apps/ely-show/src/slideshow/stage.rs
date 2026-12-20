@@ -1,18 +1,12 @@
 //! The shown slide at a size: transition, effects, black, laser.
 
-use gpui::{AnyElement, App, IntoElement, ParentElement as _, Pixels, Styled as _, div, px};
+use gpui::{AnyElement, App, IntoElement, ParentElement as _, Pixels, Styled as _, div};
 
 use super::{Show, steps};
 use crate::preview::{compose, transition};
 
 /// The laser dot's width as a share of the slide.
 const DOT: f32 = 0.012;
-
-/// The largest slide size within `room`.
-pub fn fit(slide: (f32, f32), room: (Pixels, Pixels)) -> (Pixels, Pixels) {
-    let scale = (f32::from(room.0) / slide.0).min(f32::from(room.1) / slide.1);
-    (px(slide.0 * scale), px(slide.1 * scale))
-}
 
 fn black((w, h): (Pixels, Pixels)) -> AnyElement {
     div().w(w).h(h).bg(gpui::black()).into_any_element()

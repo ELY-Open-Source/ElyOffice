@@ -48,6 +48,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     ("pdf.present.current", "현재 페이지"),
     ("pdf.present.upcoming", "다음 페이지"),
+    ("pdf.present.notes", "발표자 노트"),
     ("pdf.doing.present", "페이지 표시"),
     ("menu.pages", "페이지"),
     ("pdf.undo", "실행 취소"),

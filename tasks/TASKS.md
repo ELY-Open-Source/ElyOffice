@@ -3848,10 +3848,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.5 接 R29.29：#227（功能请求）ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致
 - [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定
 - [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
-- [ ] R30.8 接 R29.59：ElyShow 的放映改用 `ely_office::present`
+- [x] R30.8 接 R29.59：ElyShow 的放映改用 `ely_office::present`
   - 2026-12-20：`slideshow/keys.rs` 的翻页、跳页、黑屏、激光、清除与关闭经 `ely_office::present::step`，S、T、R、F 留在 `own_key`；`start.rs` 的窗口选项与 macOS 简单全屏改用 `present::options(.., AppId::Show)`、`present::cover`；`stage::fit`、`presenter::clock` 删去，各处改用 `present::fit`、`present::clock`；原 `start/tests.rs` 的全屏边界测试移到 `ely_office::present` 的 `a_show_window_covers_its_display_on_every_platform`（测试平台的显示器，另核 display_id、app_id、无标题栏、聚焦）。行为差异一处：共用的 `step` 拒绝带 fn 修饰的键，gpui 在 macOS 只给非功能键的 fn 组合置 `function`（方向、F 键、Home、End 不置），故只影响 fn 加字母或数字。本机带引擎 `cargo test -p ely-show` 233 过、`-p ely-office --lib present` 5 过，clippy `-D warnings` 过
-- [ ] R30.9 接 R29.60：ElyPDF 演示的 Beamer 备注（#242 的第二步）
+  - 2026-12-20T06:40Z：R30.8、R30.9 合审，reviewer 第 1 轮皆 PASS（`tasks/reviews/R30-c-r1.md`）；本机（有内核）verify 3442 过、0 败、10 忽略，首跑只败于 `panics`（R30.8 删去 `keys.rs` 的 `typed digits only`，`scripts/panics.tsv` 去掉该行后 `panics.py` 过）
+- [x] R30.9 接 R29.60：ElyPDF 演示的 Beamer 备注（#242 的第二步）
   - 2026-12-20：自动识别，无开关（假设：#242 只举 `show notes on second screen=right`，取其右半；left、bottom 等其余位置不认）。文档 Creator 以 “LaTeX with Beamer class” 开头、且转后页宽大于高两倍的页视右半为备注：`present.rs` 首次取页时读一次 `worker.properties`，存入 `beamer`；`scaled` 按左半适配，图块仍画整页；`screens.rs` 的 `page` 以绝对定位的两倍宽图裁出一半，观众屏、当前页与下一页取左半，演讲者视图右栏多一块当前页右半（`pdf.present.notes`，八语言由 writer 写）；`sample::Extras` 加 `creator`（写入 /Info）。测试 `beamer_notes_on_the_right_show_only_the_slide_half` 核 Beamer、hyperref、无 Creator 三种的 split、可见尺寸、整页图与激光点在页顶的落点；去掉 split 即败。本机带 worker `cargo test -p ely-pdf -p ely-pdf-engine -p ely-pdf-worker` 全过，clippy 过；help.md 加一条（writer）
+  - 2026-12-20T06:40Z：R30.8、R30.9 合审，reviewer 第 1 轮皆 PASS（`tasks/reviews/R30-c-r1.md`）；本机（有内核）verify 3442 过、0 败、10 忽略，首跑只败于 `panics`（R30.8 删去 `keys.rs` 的 `typed digits only`，`scripts/panics.tsv` 去掉该行后 `panics.py` 过）
 - [ ] R30.10 Windows ElyMail 键到帧 P95 17 → 32 ms，同提交重跑 68，P50 不变，原因未明（R29.91 终审第 1 条）：先在空闲的 7884 上以 `--only PERF-02` 量三次，与 0.1.21 的提交同机对照；查不出即写明量法与机器状态
   - 依赖：无。文件：`tests/perf/`、ElyMail
 - [x] R30.11 带引擎的测试不只在发布门上跑（终审第 2 条）：17b90cc3 的回归到发布当天才由 `release-tests.sh` 查出，因本机 verify 缺内核即跳过 `view::tests`。每批修复后至少在一台带引擎的机器上跑 ely-lok 与 ely-office 的单测，写进 `docs/standing.md` 的审查步骤

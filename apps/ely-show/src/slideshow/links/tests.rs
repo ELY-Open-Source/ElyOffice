@@ -115,7 +115,7 @@ fn click(cx: &mut gpui::TestAppContext, show: &gpui::Entity<Show>, (x, y): (f32,
     let window = cx.update(|app| show.read(app).windows[0]);
     let cx = &mut gpui::VisualTestContext::from_window(window, cx);
     let (room, slide) = cx.update(|window, app| (window.viewport_size(), show.read(app).slide));
-    let size = super::super::stage::fit(slide, (room.width, room.height));
+    let size = ely_office::present::fit(slide, (room.width, room.height));
     let at = point(
         (room.width - size.0) / 2.0 + size.0 * (x / slide.0),
         (room.height - size.1) / 2.0 + size.1 * (y / slide.1),
@@ -350,7 +350,7 @@ fn pixel(cx: &mut gpui::TestAppContext, show: &gpui::Entity<Show>) -> f32 {
     let window = cx.update(|app| show.read(app).windows[0]);
     let cx = &mut gpui::VisualTestContext::from_window(window, cx);
     let (room, slide) = cx.update(|window, app| (window.viewport_size(), show.read(app).slide));
-    let size = super::super::stage::fit(slide, (room.width, room.height));
+    let size = ely_office::present::fit(slide, (room.width, room.height));
     slide.0 / f32::from(size.0)
 }
 

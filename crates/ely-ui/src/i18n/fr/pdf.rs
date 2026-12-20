@@ -51,6 +51,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ),
     ("pdf.present.current", "Page actuelle"),
     ("pdf.present.upcoming", "Page suivante"),
+    ("pdf.present.notes", "Notes de l’orateur"),
     ("pdf.doing.present", "Affichage de la page"),
     ("menu.pages", "Pages"),
     ("pdf.undo", "Annuler"),

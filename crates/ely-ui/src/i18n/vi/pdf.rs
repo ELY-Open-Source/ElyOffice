@@ -51,6 +51,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ),
     ("pdf.present.current", "Trang hiện tại"),
     ("pdf.present.upcoming", "Trang tiếp theo"),
+    ("pdf.present.notes", "Ghi chú diễn giả"),
     ("pdf.doing.present", "Hiển thị trang"),
     ("menu.pages", "Trang"),
     ("pdf.undo", "Hoàn tác"),

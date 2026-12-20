@@ -36,6 +36,8 @@ pub struct Extras<'a> {
     pub bare: Option<(&'a str, &'a str)>,
     /// Page one: a file annotation, name and bytes, no /Size.
     pub attached: Option<(&'a str, &'a [u8])>,
+    /// The document's /Creator, in an info dictionary.
+    pub creator: Option<&'a str>,
 }
 
 /// A PDF of `pages` (width, height, lines), with bookmarks.
@@ -258,7 +260,11 @@ pub fn pdf_with(pages: &[(f32, f32, &[&str])], marks: &[Mark], extras: &Extras) 
         file.extend_from_slice(b"\nendstream");
         objs.push(file);
     }
-    file(&objs)
+    let info = extras.creator.map(|creator| {
+        objs.push(format!("<< /Creator ({creator}) >>").into_bytes());
+        objs.len()
+    });
+    file_with(&objs, info)
 }
 
 /// Page one's form and image draws, and their resources.
@@ -297,6 +303,11 @@ pub fn scan((w, h): (f32, f32), (pw, ph): (u32, u32), gray: &[u8]) -> Vec<u8> {
 
 /// Numbered objects as a whole PDF file.
 pub fn file(objs: &[Vec<u8>]) -> Vec<u8> {
+    file_with(objs, None)
+}
+
+/// The same, its trailer naming object `info` as /Info.
+fn file_with(objs: &[Vec<u8>], info: Option<usize>) -> Vec<u8> {
     let mut body = b"%PDF-1.7\n".to_vec();
     let mut offsets = Vec::new();
     for (n, obj) in objs.iter().enumerate() {
@@ -312,8 +323,9 @@ pub fn file(objs: &[Vec<u8>]) -> Vec<u8> {
     }
     body.extend_from_slice(
         format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            objs.len() + 1
+            "trailer\n<< /Size {} /Root 1 0 R{} >>\nstartxref\n{xref}\n%%EOF\n",
+            objs.len() + 1,
+            info.map_or_else(String::new, |id| format!(" /Info {id} 0 R"))
         )
         .as_bytes(),
     );

@@ -1,6 +1,7 @@
 //! The Slide Show menu and a running show's keys.
 
 use ely_gpui_component::{primitives::IconName, shell::StatusBarItem};
+use ely_office::present::{DIGITS, Step, step};
 use ely_ui::commands;
 use gpui::{
     App, Context, Div, InteractiveElement as _, KeyBinding, Keystroke, Menu, MenuItem, actions,
@@ -20,9 +21,6 @@ actions!(
         SlideTimer
     ]
 );
-
-/// Slide numbers past this many digits are not typed.
-const DIGITS: usize = 6;
 
 /// The Slide Show menu.
 pub fn menu(cx: &App) -> Menu {
@@ -67,42 +65,48 @@ pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
 impl Show {
     /// Show keys; true when taken.
     pub fn key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let held = &keystroke.modifiers;
-        if held.platform || held.control || held.alt {
-            return false;
-        }
-        match keystroke.key.as_str() {
-            "right" | "down" | "space" | "pagedown" | "n" => self.next(cx),
-            "enter" if self.typed.is_empty() => self.next(cx),
-            "enter" => {
-                let number = self.typed.parse().expect("typed digits only");
-                self.jump(number, cx);
-            }
-            "left" | "up" | "pageup" | "backspace" | "p" => self.previous(cx),
-            "home" => self.jump(1, cx),
-            "end" => {
+        let Some(step) = step(keystroke, &self.typed) else {
+            return self.own_key(keystroke, cx);
+        };
+        match step {
+            Step::Next => self.next(cx),
+            Step::Previous => self.previous(cx),
+            Step::First => self.jump(1, cx),
+            Step::Last => {
                 let last = (0..self.slides.len())
                     .rev()
                     .find(|at| !self.slides[*at].hidden);
                 self.jump(last.map_or(0, |at| at + 1), cx);
             }
-            "b" | "." => self.toggle_black(cx),
-            "l" => self.toggle_laser(cx),
+            Step::Jump(number) => self.jump(number, cx),
+            Step::Digit(digit) => {
+                if self.typed.len() < DIGITS {
+                    self.typed.push(digit);
+                    cx.notify();
+                }
+            }
+            Step::Clear => {
+                self.typed.clear();
+                cx.notify();
+            }
+            Step::Black => self.toggle_black(cx),
+            Step::Laser => self.toggle_laser(cx),
+            Step::Close => self.close(cx),
+        }
+        true
+    }
+
+    /// The scoreboard's and timer's keys, which only ElyShow has.
+    fn own_key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let held = &keystroke.modifiers;
+        if held.platform || held.control || held.alt || held.function {
+            return false;
+        }
+        match keystroke.key.as_str() {
             "s" => self.cycle_scores(cx),
             "t" => self.toggle_timer(cx),
             "r" => self.reset_timer(cx),
             "f" => self.swap_focus(cx),
-            "escape" if !self.typed.is_empty() => {
-                self.typed.clear();
-                cx.notify();
-            }
-            "escape" => self.close(cx),
-            digit if digit.len() == 1 && digit.chars().all(|c| c.is_ascii_digit()) => {
-                if self.typed.len() < DIGITS {
-                    self.typed.push_str(digit);
-                    cx.notify();
-                }
-            }
             _ => return false,
         }
         true

@@ -19,9 +19,8 @@ use ely_office::prelude::*;
 use ely_platform::AppId;
 use ely_ui::opener::{Opened, Unopened};
 use gpui::{
-    AnyElement, AnyWindowHandle, App, AppContext as _, Bounds, Context, DisplayId, Entity,
-    EntityId, IntoElement, ParentElement as _, Pixels, PlatformDisplay, Task, WeakEntity, Window,
-    WindowBounds, WindowHandle, WindowOptions,
+    AnyElement, AnyWindowHandle, App, AppContext as _, Context, DisplayId, Entity, EntityId,
+    IntoElement, ParentElement as _, PlatformDisplay, Task, WeakEntity, Window, WindowHandle,
 };
 
 use super::{
@@ -107,35 +106,6 @@ fn paired(slides: &[ShowSlide], links: &[Vec<Link>]) -> io::Result<()> {
     }
 }
 
-/// macOS covers its menu bar and Dock by simple fullscreen.
-const SIMPLE: bool = cfg!(target_os = "macos");
-
-/// A show window's bounds: fullscreen, or macOS's simple kind.
-fn bounds(area: Bounds<Pixels>) -> WindowBounds {
-    match SIMPLE {
-        true => WindowBounds::Windowed(area),
-        false => WindowBounds::Fullscreen(area),
-    }
-}
-
-fn options(display: &Rc<dyn PlatformDisplay>) -> WindowOptions {
-    WindowOptions {
-        window_bounds: Some(bounds(display.bounds())),
-        display_id: Some(display.id()),
-        titlebar: None,
-        focus: true,
-        app_id: Some(AppId::Show.slug().into()),
-        ..Default::default()
-    }
-}
-
-/// Hides the menu bar and Dock over a macOS show.
-fn cover(window: &mut Window) {
-    if SIMPLE {
-        window.toggle_simple_fullscreen();
-    }
-}
-
 /// Logs whether a show window holds the keyboard.
 fn log_keys<V: 'static>(view: &Entity<V>, name: &'static str, window: &mut Window, cx: &mut App) {
     view.update(cx, |_, cx| {
@@ -158,7 +128,7 @@ pub fn show_window(
     presenter: bool,
     cx: &mut App,
 ) -> Task<Opened> {
-    let options = options(display);
+    let options = ely_office::present::options(display, AppId::Show);
     let (built, joins, ends) = (show.clone(), show.clone(), show.downgrade());
     // An ended show closes a late window.
     let join = move |opened: Opened, cx: &mut App| {
@@ -171,7 +141,7 @@ pub fn show_window(
             let start = move |cx: &mut App| {
                 cx.open_window(options, |window, cx| {
                     ely_ui::scale_window(window, cx);
-                    cover(window);
+                    ely_office::present::cover(window);
                     let view = cx.new(|cx| Presenter::new(built, cx));
                     end_with(ends, &view, window, cx);
                     window.focus(&view.read(cx).focus.clone(), cx);
@@ -188,7 +158,7 @@ pub fn show_window(
             let start = move |cx: &mut App| {
                 cx.open_window(options, |window, cx| {
                     ely_ui::scale_window(window, cx);
-                    cover(window);
+                    ely_office::present::cover(window);
                     let view = cx.new(|cx| Audience::new(built, cx));
                     end_with(ends, &view, window, cx);
                     window.focus(&view.read(cx).focus.clone(), cx);
@@ -370,7 +340,7 @@ impl Deck {
         let slide = crate::design::mm100(tab.extra.size);
         let slide = (slide.0 as f32, slide.1 as f32);
         let room = audience.bounds().size;
-        let fitted = super::stage::fit(slide, (room.width, room.height));
+        let fitted = ely_office::present::fit(slide, (room.width, room.height));
         let width = (f32::from(fitted.0) * 2.0).min(WIDEST).round() as u32;
         let pixels = (width, (width as f32 * slide.1 / slide.0).round() as u32);
         let deck = cx.weak_entity();

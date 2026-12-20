@@ -1,16 +1,6 @@
 //! The show start: bounds, links and screens.
 
-use gpui::{Bounds, DisplayId, WindowBounds, point, px, size};
-
-#[test]
-fn a_show_covers_the_display_on_every_platform() {
-    let area = Bounds::new(point(px(0.), px(0.)), size(px(1920.), px(1080.)));
-    let want = match cfg!(target_os = "macos") {
-        true => WindowBounds::Windowed(area),
-        false => WindowBounds::Fullscreen(area),
-    };
-    assert_eq!(super::bounds(area), want);
-}
+use gpui::DisplayId;
 
 #[test]
 fn the_kernels_copy_gives_each_slide_its_links() {

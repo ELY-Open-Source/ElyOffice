@@ -275,3 +275,69 @@ fn a_stale_page_ends_the_show_instead_of_asking_again() {
         viewer.read(app).present.is_none() && app.windows().len() == before
     });
 }
+
+/// A two-page PDF of wide pages, made by `creator`.
+fn wide(dir: &std::path::Path, creator: Option<&str>) -> std::path::PathBuf {
+    let pages: [(f32, f32, &[&str]); 2] = [(1024.0, 384.0, &["one"]), (1024.0, 384.0, &["two"])];
+    let extras = ely_pdf_engine::sample::Extras {
+        creator,
+        ..Default::default()
+    };
+    let path = dir.join("wide.pdf");
+    std::fs::write(
+        &path,
+        ely_pdf_engine::sample::pdf_with(&pages, &[], &extras),
+    )
+    .expect("writes");
+    path
+}
+
+#[test]
+fn beamer_notes_on_the_right_show_only_the_slide_half() {
+    for (creator, split) in [
+        (Some("LaTeX with Beamer class version 3.71"), true),
+        (Some("LaTeX with hyperref"), false),
+        (None, false),
+    ] {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = crate::tests::Quitting::single();
+        let (viewer, cx) = windowed(&mut cx, dir.path(), &[wide(dir.path(), creator)], true);
+        cx.update(|window, app| viewer.update(app, |viewer, cx| viewer.present(false, window, cx)));
+        let present = playing(cx, &viewer);
+        settle(cx, |app| {
+            present.read(app).windows.len() == 1 && present.read(app).picture(0).is_some()
+        });
+        let (read, seen, picture) = cx.update(|_, app| {
+            let present = present.read(app);
+            let size = present.picture(0).expect("page one").size(0);
+            (present.split(0, app), present.seen(0, app), size)
+        });
+        assert_eq!(read, split, "{creator:?}");
+        let half = if split {
+            (512.0, 384.0)
+        } else {
+            (1024.0, 384.0)
+        };
+        assert_eq!(seen, half, "{creator:?}");
+        let (w, h) = (picture.width.0 as f32, picture.height.0 as f32);
+        assert!(
+            (w / h - 1024.0 / 384.0).abs() < 0.02,
+            "the whole page is drawn: {w} by {h}"
+        );
+        // Near the top lies only on a half page.
+        press(cx, &present, "l");
+        let handle = cx.update(|_, app| present.read(app).windows[0]);
+        let mut show = VisualTestContext::from_window(handle, &cx.cx);
+        frames(&mut show);
+        let room = show.update(|window, _| window.viewport_size());
+        let high = gpui::point(room.width / 2.0, room.height * 0.05);
+        show.simulate_mouse_move(high, None, gpui::Modifiers::none());
+        frames(&mut show);
+        let pointer = cx.update(|_, app| present.read(app).pointer);
+        assert_eq!(
+            pointer.is_some(),
+            split,
+            "{creator:?} in {room:?}: {pointer:?}"
+        );
+    }
+}

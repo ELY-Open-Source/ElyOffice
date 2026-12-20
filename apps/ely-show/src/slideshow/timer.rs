@@ -5,10 +5,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use ely_office::present::clock;
 use ely_platform::media::Player;
 use gpui::{App, Context, Entity, EventEmitter, Task};
 
-use super::{Show, presenter::clock};
+use super::Show;
 
 pub(crate) mod dialog;
 mod drag;

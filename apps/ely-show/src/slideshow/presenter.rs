@@ -47,15 +47,6 @@ impl Presenter {
     }
 }
 
-/// `m:ss`, or `h:mm:ss` past an hour.
-pub fn clock(seconds: u64) -> String {
-    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
-    match h {
-        0 => format!("{m}:{s:02}"),
-        _ => format!("{h}:{m:02}:{s:02}"),
-    }
-}
-
 fn button(
     show: &Entity<Show>,
     (id, label): (&'static str, gpui::SharedString),
@@ -121,7 +112,7 @@ impl Presenter {
             )
             .child(
                 row()
-                    .child(clock(show.began.elapsed().as_secs()))
+                    .child(ely_office::present::clock(show.began.elapsed().as_secs()))
                     .child(div().text_color(cx.theme().palette().fg_muted).child(now)),
             )
             .child(
@@ -194,8 +185,8 @@ impl Render for Presenter {
             window.request_animation_frame();
         }
         let theme = cx.theme();
-        let big = stage::fit(show.slide, (room.width * 0.6, room.height * 0.8));
-        let small = stage::fit(show.slide, (room.width * 0.3, room.height * 0.35));
+        let big = ely_office::present::fit(show.slide, (room.width * 0.6, room.height * 0.8));
+        let small = ely_office::present::fit(show.slide, (room.width * 0.3, room.height * 0.35));
         let next = match show.upcoming() {
             Some(part) => stage::still(show, part, small),
             None => div().w(small.0).h(small.1).into_any_element(),

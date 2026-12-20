@@ -66,19 +66,33 @@ fn turned((w, h): (f32, f32), rotate: i32) -> (f32, f32) {
     }
 }
 
+/// Beamer's notes-on-the-right pages: twice as wide as high.
+fn split(beamer: bool, (w, h): (f32, f32)) -> bool {
+    beamer && w > 2.0 * h
+}
+
+/// The part of a page the audience sees.
+fn seen((w, h): (f32, f32), split: bool) -> (f32, f32) {
+    match split {
+        true => (w / 2.0, h),
+        false => (w, h),
+    }
+}
+
 /// A page's picture scale and tile for an audience `room`.
-fn scaled((w, h): (f32, f32), room: (Pixels, Pixels)) -> (f32, [i32; 4]) {
-    let shown = fit((w, h), room);
+fn scaled((w, h): (f32, f32), split: bool, room: (Pixels, Pixels)) -> (f32, [i32; 4]) {
+    let part = seen((w, h), split);
+    let shown = fit(part, room);
     let wide = (f32::from(shown.0) * 2.0).max(1.0);
-    let scale = (wide / w).min(LONGEST / w.max(h));
+    let scale = (wide / part.0).min(LONGEST / w.max(h));
     (
         scale,
         [0, 0, (w * scale).ceil() as i32, (h * scale).ceil() as i32],
     )
 }
 
-/// A drawn page: turned size and picture; None when stale.
-type Drawn = Option<io::Result<((f32, f32), Arc<RenderImage>)>>;
+/// A drawn page: turned size, picture, Beamer's; None when stale.
+type Drawn = Option<io::Result<((f32, f32), Arc<RenderImage>, bool)>>;
 
 pub struct Present {
     view: WeakEntity<PdfView>,
@@ -103,6 +117,8 @@ pub struct Present {
     /// Turned page sizes, read with their pictures.
     sizes: HashMap<usize, (f32, f32)>,
     asking: Option<usize>,
+    /// Whether Beamer made it; read with the first page.
+    beamer: Option<bool>,
     /// Pages that could not be drawn, and why.
     failed: HashMap<usize, io::Error>,
     /// Per window, audience then presenter: images to free.
@@ -159,6 +175,7 @@ impl Present {
             pictures: HashMap::new(),
             sizes: HashMap::new(),
             asking: None,
+            beamer: None,
             failed: HashMap::new(),
             retired: Default::default(),
             screens,
@@ -183,6 +200,16 @@ impl Present {
             .and_then(|view| view.read(cx).sizes.get(page).copied())
             .unwrap_or((612.0, 792.0));
         turned(size, self.rotate)
+    }
+
+    /// Whether page `page`'s right half is notes.
+    pub fn split(&self, page: usize, cx: &App) -> bool {
+        split(self.beamer == Some(true), self.size(page, cx))
+    }
+
+    /// Page `page`'s size as the audience sees it.
+    pub fn seen(&self, page: usize, cx: &App) -> (f32, f32) {
+        seen(self.size(page, cx), self.split(page, cx))
     }
 
     pub fn picture(&self, page: usize) -> Option<Arc<RenderImage>> {
@@ -228,6 +255,7 @@ impl Present {
             return;
         };
         let (room, rotate, version, me) = (self.room, self.rotate, self.version, cx.weak_entity());
+        let known = self.beamer;
         self.asking = Some(page);
         view.update(cx, |view, cx| {
             let doc = view.doc;
@@ -238,8 +266,14 @@ impl Present {
                     .first()
                     .ok_or_else(|| io::Error::other("a page without bounds"))?;
                 let size = turned((b[2] - b[0], b[3] - b[1]), rotate);
-                let (scale, tile) = scaled(size, room);
-                Ok((size, tile, worker.render(doc, page, (scale, rotate), tile)?))
+                let beamer = match known {
+                    Some(beamer) => beamer,
+                    None => (worker.properties(doc)?.creator)
+                        .is_some_and(|by| by.starts_with("LaTeX with Beamer class")),
+                };
+                let (scale, tile) = scaled(size, split(beamer, size), room);
+                let painted = worker.render(doc, page, (scale, rotate), tile)?;
+                Ok((size, tile, painted, beamer))
             };
             view.off(
                 work,
@@ -248,13 +282,13 @@ impl Present {
                         _ if view.version != version => None,
                         Err(error) if ely_pdf_engine::is_stale(&error) => None,
                         Err(error) => Some(Err(error)),
-                        Ok((size, tile, painted)) => {
+                        Ok((size, tile, painted, beamer)) => {
                             if painted.damaged {
                                 view.found_damage(cx);
                             }
                             let pixels = (tile[2] as u32, tile[3] as u32);
                             Some(match crate::pages::picture(pixels, painted.bgra) {
-                                Some(image) => Ok((size, image)),
+                                Some(image) => Ok((size, image, beamer)),
                                 None => Err(io::Error::other("a page picture of the wrong size")),
                             })
                         }
@@ -281,7 +315,11 @@ impl Present {
                 log::info!("pdf: a show page is stale, so the show ends");
                 return self.end_saying("pdf.present.changed", cx);
             }
-            Some(Ok((size, image))) => {
+            Some(Ok((size, image, beamer))) => {
+                if self.beamer.is_none() {
+                    log::info!("pdf: the show reads Beamer notes: {beamer}");
+                }
+                self.beamer = Some(beamer);
                 self.sizes.insert(page, size);
                 if let Some(old) = self.pictures.insert(page, image) {
                     self.retire(old);

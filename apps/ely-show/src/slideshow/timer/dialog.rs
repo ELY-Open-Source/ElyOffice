@@ -20,7 +20,7 @@ use gpui::{
 use super::{Alarm, ENDINGS, SOUNDS, Sound, Spot, Timer, length};
 use crate::deck::Deck;
 use crate::dialog::{Dialog, edit};
-use crate::slideshow::presenter::clock;
+use ely_office::present::clock;
 
 /// The shown slide's countdown, as the dialog edits it.
 pub struct Setting {

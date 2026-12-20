@@ -35,7 +35,7 @@ impl Render for Audience {
         self.show.update(cx, |show, _| show.free(0, window));
         let show = self.show.read(cx);
         let room = window.viewport_size();
-        let size = stage::fit(show.slide, (room.width, room.height));
+        let size = ely_office::present::fit(show.slide, (room.width, room.height));
         let origin = ((room.width - size.0) / 2.0, (room.height - size.1) / 2.0);
         if show.moving() {
             window.request_animation_frame();

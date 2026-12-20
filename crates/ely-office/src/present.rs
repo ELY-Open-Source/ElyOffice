@@ -156,6 +156,24 @@ mod tests {
     }
 
     #[test]
+    fn a_show_window_covers_its_display_on_every_platform() {
+        let cx = gpui::TestAppContext::single();
+        cx.update(|cx| {
+            let display = cx.primary_display().expect("a display");
+            let options = super::options(&display, ely_platform::AppId::Show);
+            let area = display.bounds();
+            let want = match cfg!(target_os = "macos") {
+                true => gpui::WindowBounds::Windowed(area),
+                false => gpui::WindowBounds::Fullscreen(area),
+            };
+            assert_eq!(options.window_bounds, Some(want));
+            assert_eq!(options.display_id, Some(display.id()));
+            assert_eq!(options.app_id.as_deref(), Some("ely-show"));
+            assert!(options.titlebar.is_none() && options.focus);
+        });
+    }
+
+    #[test]
     fn pages_fit_and_the_clock_reads() {
         let (w, h) = fit((612.0, 792.0), (px(1920.0), px(1080.0)));
         assert_eq!(h, px(1080.0), "a portrait page fills the height");

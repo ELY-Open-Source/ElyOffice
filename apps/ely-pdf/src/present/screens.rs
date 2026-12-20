@@ -56,10 +56,16 @@ impl Screen {
     }
 }
 
-/// Page `page` at `size`, black while drawing.
-fn page(present: &Present, page: usize, size: (Pixels, Pixels), label: SharedString) -> AnyElement {
+/// Page `page` at `size`; `notes` shows its right half.
+fn page(
+    present: &Present,
+    (page, notes): (usize, bool),
+    size: (Pixels, Pixels),
+    label: SharedString,
+    cx: &App,
+) -> AnyElement {
     let frame = div()
-        .id(("pdf-show-page", page))
+        .id(("pdf-show-page", page * 2 + usize::from(notes)))
         .role(Role::Image)
         .aria_label(label)
         .relative()
@@ -67,10 +73,19 @@ fn page(present: &Present, page: usize, size: (Pixels, Pixels), label: SharedStr
         .h(size.1)
         .overflow_hidden()
         .bg(gpui::black());
-    match present.picture(page) {
-        Some(picture) => frame.child(img(picture).size_full()).into_any_element(),
-        None => frame.into_any_element(),
-    }
+    let Some(picture) = present.picture(page) else {
+        return frame.into_any_element();
+    };
+    let shown = match present.split(page, cx) {
+        true => img(picture)
+            .absolute()
+            .top_0()
+            .left(size.0 * -f32::from(u8::from(notes)))
+            .w(size.0 * 2.0)
+            .h(size.1),
+        false => img(picture).size_full(),
+    };
+    frame.child(shown).into_any_element()
 }
 
 /// The page now; `seen` keeps where it lies.
@@ -79,10 +94,11 @@ fn stage(
     size: (Pixels, Pixels),
     label: SharedString,
     seen: &Rc<Cell<Bounds<Pixels>>>,
+    cx: &App,
 ) -> AnyElement {
     let shown = match present.black {
         true => div().size_full().bg(gpui::black()).into_any_element(),
-        false => page(present, present.page, size, label),
+        false => page(present, (present.page, false), size, label, cx),
     };
     let dot = (present.pointer)
         .filter(|_| present.laser && !present.black)
@@ -223,7 +239,7 @@ impl Screen {
     fn audience(&self, window: &Window, cx: &App) -> AnyElement {
         let present = self.present.read(cx);
         let room = window.viewport_size();
-        let size = fit(present.size(present.page, cx), (room.width, room.height));
+        let size = fit(present.seen(present.page, cx), (room.width, room.height));
         let (click, back) = (self.present.clone(), self.present.clone());
         div()
             .id("pdf-show-audience")
@@ -239,7 +255,7 @@ impl Screen {
                 back.update(cx, |present, cx| present.previous(cx))
             })
             .on_mouse_move(self.moves())
-            .child(stage(present, size, place(present, cx), &self.shown_at))
+            .child(stage(present, size, place(present, cx), &self.shown_at, cx))
             .into_any_element()
     }
 
@@ -248,18 +264,27 @@ impl Screen {
         let theme = cx.theme();
         let room = window.viewport_size();
         let big = fit(
-            present.size(present.page, cx),
+            present.seen(present.page, cx),
             (room.width * 0.6, room.height * 0.8),
         );
         let current = Viewer::text(cx, "pdf.present.current", &[]);
+        let notes = present.split(present.page, cx).then(|| {
+            let size = fit(
+                present.seen(present.page, cx),
+                (room.width * 0.3, room.height * 0.4),
+            );
+            let label = Viewer::text(cx, "pdf.present.notes", &[]);
+            page(present, (present.page, true), size, label, cx)
+        });
         let next = match present.upcoming() {
             Some(at) => {
-                let small = fit(present.size(at, cx), (room.width * 0.3, room.height * 0.35));
+                let small = fit(present.seen(at, cx), (room.width * 0.3, room.height * 0.35));
                 page(
                     present,
-                    at,
+                    (at, false),
                     small,
                     Viewer::text(cx, "pdf.present.upcoming", &[]),
+                    cx,
                 )
             }
             None => div()
@@ -285,8 +310,8 @@ impl Screen {
                     .gap_6()
                     .flex_1()
                     .min_h_0()
-                    .child(stage(present, big, current, &self.shown_at))
-                    .child(div().flex().flex_col().gap_2().child(next)),
+                    .child(stage(present, big, current, &self.shown_at, cx))
+                    .child(div().flex().flex_col().gap_2().child(next).children(notes)),
             )
             .into_any_element()
     }

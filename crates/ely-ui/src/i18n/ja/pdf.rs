@@ -54,6 +54,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ),
     ("pdf.present.current", "現在のページ"),
     ("pdf.present.upcoming", "次のページ"),
+    ("pdf.present.notes", "発表者のノート"),
     ("pdf.doing.present", "ページの表示"),
     ("menu.pages", "ページ"),
     ("pdf.undo", "元に戻す"),
