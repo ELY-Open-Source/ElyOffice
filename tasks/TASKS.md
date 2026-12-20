@@ -3846,7 +3846,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.3 接 R29.7：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；等上游的余项不挡发布（用户 2026-12-19 定）
 - [ ] R30.4 等报告者：#128、#187、#195、#233、#236；每次扫描看回复（#224 报告者 2026-12-20T17:01Z 自行关闭、无留言，移出）
 - [ ] R30.5 接 R29.29：#227（功能请求）ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致
-- [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定
+- [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定（2026-12-20 已异步问用户，选项：只记 id 与个数（推荐）、info 不记只在 debug 记、随 #44；未答前取推荐项）
 - [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
 - [x] R30.8 接 R29.59：ElyShow 的放映改用 `ely_office::present`
   - 2026-12-20：`slideshow/keys.rs` 的翻页、跳页、黑屏、激光、清除与关闭经 `ely_office::present::step`，S、T、R、F 留在 `own_key`；`start.rs` 的窗口选项与 macOS 简单全屏改用 `present::options(.., AppId::Show)`、`present::cover`；`stage::fit`、`presenter::clock` 删去，各处改用 `present::fit`、`present::clock`；原 `start/tests.rs` 的全屏边界测试移到 `ely_office::present` 的 `a_show_window_covers_its_display_on_every_platform`（测试平台的显示器，另核 display_id、app_id、无标题栏、聚焦）。行为差异一处：共用的 `step` 拒绝带 fn 修饰的键，gpui 在 macOS 只给非功能键的 fn 组合置 `function`（方向、F 键、Home、End 不置），故只影响 fn 加字母或数字。本机带引擎 `cargo test -p ely-show` 233 过、`-p ely-office --lib present` 5 过，clippy `-D warnings` 过
