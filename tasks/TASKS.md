@@ -3856,7 +3856,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-20T06:40Z：R30.8、R30.9 合审，reviewer 第 1 轮皆 PASS（`tasks/reviews/R30-c-r1.md`）；本机（有内核）verify 3442 过、0 败、10 忽略，首跑只败于 `panics`（R30.8 删去 `keys.rs` 的 `typed digits only`，`scripts/panics.tsv` 去掉该行后 `panics.py` 过）
 - [x] R30.10 Windows ElyMail 键到帧 P95 17 → 32 ms，同提交重跑 68，P50 不变，原因未明（R29.91 终审第 1 条）：先在空闲的 7884 上以 `--only PERF-02` 量三次，与 0.1.21 的提交同机对照；查不出即写明量法与机器状态
   - 依赖：无。文件：`tests/perf/`、ElyMail
-  - 2026-12-20T07:21Z：7884（i5-13500H，空闲：无 cargo、rustc，CPU 14%，控制台会话已登录）以一次性计划任务 `elyr3010`（交互会话，开发检出，不碰 `ely-ci`）各跑三次 `bench.py --only PERF-02 --apps ely-mail`（每次 30 键，各自重建）。0.1.21 的 e3ca371b：键到帧 P50 9、7、9，P95 30、17、25 ms；main a0427feb（ElyMail 自 0.1.22 无改动）：P50 12、6、7，P95 23、17、16 ms；主线程忙 >100 ms 两边都有 0 到 2 次（old 279、219，new 507、260、250 ms），计时器饿死 0。结论：同机同日 0.1.21 自身的 P95 就在 17 到 30 之间，main 不比它慢，0.1.22 记录的 32（重跑 68）未复现，不是代码的回退；尾部来自单次 30 键里一两个慢键（与 >100 ms 的忙段同在）。慢键的成因未定位（信息不足：未抓 ETW），不改代码。任务 `elyr3010` 与远端 `.work/r3010` 已删；结果表未入库；reviewer 第 1 轮 PASS（`tasks/reviews/R30-e-r1.md`）；只改 TASKS.md，无代码，未另跑 verify
+  - 2026-12-20T07:21Z：7884（i5-13500H，空闲：无 cargo、rustc，CPU 14%，控制台会话已登录）以一次性计划任务 `elyr3010`（交互会话，开发检出，不碰 `ely-ci`）各跑三次 `bench.py --only PERF-02 --apps ely-mail`（每次 30 键，各自重建）。0.1.21 的 e3ca371b：键到帧 P50 9、7、9，P95 30、17、25 ms；main a0427feb（ElyMail 自 0.1.22 无改动）：P50 12、6、7，P95 23、17、16 ms；主线程忙 >100 ms 两边都有 0 到 2 次（old 279、219，new 507、260、250 ms），计时器饿死 0。结论：同机同日 0.1.21 自身的 P95 就在 17 到 30 之间，main 不比它慢，0.1.22 记录的 32（重跑 68）未复现，不是代码的回退；尾部来自单次 30 键里一两个慢键（与 >100 ms 的忙段同在）。慢键的成因未定位（信息不足：未抓 ETW），不改代码。任务 `elyr3010` 与 7884 上该次的结果目录已删；结果表未入库；reviewer 第 1 轮 PASS（`tasks/reviews/R30-e-r1.md`）；只改 TASKS.md，无代码，未另跑 verify
 - [x] R30.11 带引擎的测试不只在发布门上跑（终审第 2 条）：17b90cc3 的回归到发布当天才由 `release-tests.sh` 查出，因本机 verify 缺内核即跳过 `view::tests`。每批修复后至少在一台带引擎的机器上跑 ely-lok 与 ely-office 的单测，写进 `docs/standing.md` 的审查步骤
   - 依赖：无。文件：`docs/standing.md`
   - 2026-12-20：`docs/standing.md` 的“批”一条加：本机缺内核时 verify 跳过带内核的单测，每批至少在一台有内核的机器上以 `ELY_REQUIRE_ENGINES=1`、设好两个 worker 路径跑 `release-tests.sh` 或其中 ely-lok（`--features view`）与 ely-office 的单测，批末记机器、提交与退出码，未跑不勾该批；“审查”一条同步新团队 pig2nh3c 与 reviewer 模型 gpt-6.3-astra（agent-text 表的四个行长随之改）
@@ -3887,6 +3887,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [x] R30.24 main 的 pr.yml 红（dec74465，运行 50591144846）：checks 与 ubuntu、macOS 的 verify 皆败于 `test_build_tools_are_named_once_whatever_their_path_or_case`，测试拿 `C:\tools\rustc.exe` 当路径，Linux、macOS 的 `os.path.basename` 不拆反斜杠；Windows 的 Toolhelp 本就只给 exe 名。改测试：Unix 路径一例、Windows 只给名字一例；本机与 Omarchy（main 的 tests/perf 加本改动）`tests/perf` 皆过
   - reviewer 第 1 轮 PASS（`tasks/reviews/R30-f-r1.md`）；只改测试数据，未另跑 verify，以推送后的 pr.yml 为证
+  - b4cccce1 的 pr.yml（运行 50596441141）四个任务仍败，换成 `records`：R30.10 的说明写了 7884 上的 `.work` 路径而未标本机（records.py 只认“（本机，未入库）”）；改为不写该路径。本机 records.py、test-map --check、verify --rules 过。教训：只改 TASKS.md 的提交也跑 `tests/scripts/records.py`；第 2 轮 PASS（`tasks/reviews/R30-f-r2.md`）
 
 扫描 2026-12-19T20:10Z（建 R30 后即扫，T 为 2026-12-18T17:00Z）：T 以后新开 #254、#255、#256；#249、#252、#253 只有本方的关闭答复；等报告者的条目无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 有 0.3.16 分支，`gpui-0.3.0` 头 c8ea0b55 即五个 rev；组件库 main 0dbb432e（合入其 PR #69–#73：差异视图的分栏滚动、按侧 blame、可选光标，滚动条形状，CodeEditor 隐藏光标），落后的 pin 3c87fb10，其 CI 在跑（86f1adb3 败）。main 的 pr 与 CodeQL：f6688895 及以前皆绿，460409ca、c975aaa3 在跑。
 
