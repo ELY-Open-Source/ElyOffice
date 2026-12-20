@@ -3893,6 +3893,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：留言 7884559046（writer 撰，带 `<!-- ely:R30.26:done -->`），#258 已关闭（completed）
 - [!] R30.27 新议题 #260（magisk-for-arm，2026-12-20T08:50Z，enhancement，App 填 ElyOffice）：插入图形四项：形状放进插入菜单的二级菜单；插入时可选自定义颜色；“蒙版的组合”；移动图形时图形与选框一起动（PRD §10 SHOW-04）。未写哪个应用；第三、四项所指不明，先问报告者（哪个应用、第三项要的效果、第四项现在的样子）
   - 已办：#260 留言提问（writer 撰 `github.260.ask`，带 `<!-- ely:R30.27:ask -->`），请求留言 7884152629；[!] 等报告者回复，不挡发布
+  - 2026-12-20T11:35Z 报告者答（留言 7885948184）：要 Doc 与 Show；要“合并形状”的联合、相交、剪除；移动时图形跟随鼠标。转为可做，拆成 R30.27a 至 d，动手前问 advisor（拆分后）
+  - [ ] R30.27a 插入菜单的“形状”二级菜单：ElyDoc 的矩形、椭圆、三角形（`apps/ely-doc/src/objects.rs` 的 `items`），ElyShow 的矩形、椭圆、三角形、直线、箭头、连接线（`apps/ely-show/src/insert.rs` 的 `menus`）；文本框留在一级；新 key `doc.insert.shape`、`show.insert.shape`（writer 撰）
+  - [ ] R30.27b 自定义颜色：共用的 `ely_office::panel::palette` 弹层在色板下加组件库 `forms::ColorPicker`（ElyDoc `tint.rs` 已用），取定即发同一命令；ElyShow 的填充、线条随之可选任意色。ElyDoc 的对象组现无填充、线条行：查 Writer 的 `.uno:FillColor`、`.uno:XLineColor` 对绘图形状是否可用，可用即在形状选中时加这两行
+  - [ ] R30.27c 合并形状：ElyShow 选中两个以上形状时，对象面板与格式菜单给联合（`.uno:Merge`）、相交（`.uno:Intersect`）、剪除（`.uno:Substract`），即 sd 的 `SID_POLY_MERGE` 等。ElyDoc：Writer 的 sw/sdi 与 `drawsh.cxx` 无这三个槽（engines/lo-src 查过），要内核补丁才有
+  - [ ] R30.27d 拖动时图形随指针：ElyShow 的 carry（`crates/ely-lok/src/view/carry.rs`）拖动中只移框（`handles.rs` 的 `frame`），图形松手才到。ElyDoc 不走 carry，拖动交给内核，过程中只有内核的框。做法待 advisor 定
 
 - [x] R30.24 main 的 pr.yml 红（dec74465，运行 50591144846）：checks 与 ubuntu、macOS 的 verify 皆败于 `test_build_tools_are_named_once_whatever_their_path_or_case`，测试拿 `C:\tools\rustc.exe` 当路径，Linux、macOS 的 `os.path.basename` 不拆反斜杠；Windows 的 Toolhelp 本就只给 exe 名。改测试：Unix 路径一例、Windows 只给名字一例；本机与 Omarchy（main 的 tests/perf 加本改动）`tests/perf` 皆过
   - reviewer 第 1 轮 PASS（`tasks/reviews/R30-f-r1.md`）；只改测试数据，未另跑 verify，以推送后的 pr.yml 为证
