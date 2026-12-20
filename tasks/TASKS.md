@@ -3898,6 +3898,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - [ ] R30.27b 自定义颜色：共用的 `ely_office::panel::palette` 弹层在色板下加组件库 `forms::ColorPicker`（ElyDoc `tint.rs` 已用），取定即发同一命令；ElyShow 的填充、线条随之可选任意色。ElyDoc 的对象组现无填充、线条行：查 Writer 的 `.uno:FillColor`、`.uno:XLineColor` 对绘图形状是否可用，可用即在形状选中时加这两行
   - [ ] R30.27c 合并形状：ElyShow 选中两个以上形状时，对象面板与格式菜单给联合（`.uno:Merge`）、相交（`.uno:Intersect`）、剪除（`.uno:Substract`），即 sd 的 `SID_POLY_MERGE` 等。ElyDoc：Writer 的 sw/sdi 与 `drawsh.cxx` 无这三个槽（engines/lo-src 查过），要内核补丁才有
   - [ ] R30.27d 拖动时图形随指针：ElyShow 的 carry（`crates/ely-lok/src/view/carry.rs`）拖动中只移框（`handles.rs` 的 `frame`），图形松手才到。ElyDoc 不走 carry，拖动交给内核，过程中只有内核的框。做法待 advisor 定
+  - advisor (a)（2026-12-20）：拆分与顺序 a→b→c→d 照做。b 的五处 palette 调用逐处核对能收任意色。c 只做 ElyShow，命令进 `COMMANDS`，可用与否读命令状态，测一步撤销；ElyDoc 不做内核补丁（Writer 的形状要 SwDrawContact 与框架格式，svx 的合并裸插对象），答复报告者并另记待办、不排期。d 取图块裁剪画成半透明影子（约 60%），原处留到松手；ElyShow（d1，carry 的框）与 ElyDoc（d2，内核拖动中报的框）同批，ElyDoc 不改走 carry；d2 的框不够密或按下时框未到即只交 d1，d2 留待办。d 测多选、旋转、部分在视口外或图块未到。b、c 的文案八语，`docs/help.md` 补一句
+  - 文案（writer 撰，八语）：`doc.insert.shape`、`show.insert.shape`、`office.props.custom`、`office.props.apply`、`doc.props.fill`、`doc.props.line`、`doc.props.no_fill`、`doc.props.no_line`、`show.object.combine`、`show.object.union`、`show.object.intersect`、`show.object.subtract`、`show.why.combine`
 
 - [x] R30.24 main 的 pr.yml 红（dec74465，运行 50591144846）：checks 与 ubuntu、macOS 的 verify 皆败于 `test_build_tools_are_named_once_whatever_their_path_or_case`，测试拿 `C:\tools\rustc.exe` 当路径，Linux、macOS 的 `os.path.basename` 不拆反斜杠；Windows 的 Toolhelp 本就只给 exe 名。改测试：Unix 路径一例、Windows 只给名字一例；本机与 Omarchy（main 的 tests/perf 加本改动）`tests/perf` 皆过
   - reviewer 第 1 轮 PASS（`tasks/reviews/R30-f-r1.md`）；只改测试数据，未另跑 verify，以推送后的 pr.yml 为证
