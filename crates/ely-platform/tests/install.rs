@@ -86,6 +86,27 @@ fn a_windows_setup_runs_silent_into_the_folder_then_the_app_reopens() {
 
 #[cfg(windows)]
 #[test]
+fn a_setup_that_leaves_engines_running_still_reopens_the_app() {
+    // As the real setup does: it warms engines that stay.
+    let setup = "@powershell -NoProfile -Command \"$p = Start-Process ping -ArgumentList '-n','121','127.0.0.1' -WindowStyle Hidden -PassThru; Set-Content -LiteralPath '%~dp0linger.pid' $p.Id\"\r\n@exit /b 0\r\n";
+    let start = Instant::now();
+    let (root, note, opened) = windows_install(setup, false);
+    let took = start.elapsed();
+    let linger =
+        std::fs::read_to_string(root.path().join("linger.pid")).expect("the engine started");
+    let _ = Command::new("taskkill")
+        .args(["/F", "/PID", linger.trim()])
+        .output();
+    assert!(opened, "the app reopens");
+    assert!(
+        took < Duration::from_secs(60),
+        "it waited {took:?} for the engines"
+    );
+    assert!(!note.exists(), "no failure");
+}
+
+#[cfg(windows)]
+#[test]
 fn a_failed_windows_setup_leaves_a_note_and_still_reopens() {
     let (_root, note, opened) = windows_install("@exit /b 3\r\n", false);
     assert!(opened, "the old version reopens");

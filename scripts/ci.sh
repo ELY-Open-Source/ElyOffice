@@ -112,8 +112,8 @@ else
   ${inside[@]+"${inside[@]}"} scripts/fetch-tessdata.sh
   ${inside[@]+"${inside[@]}"} scripts/build-libreoffice.sh
 fi
-# A shared engine may lag the series (R20.60).
-scripts/apply-lo-patches.sh --check engines/lo-src
+# Shared engines may lag the series or lose their tree.
+scripts/share-check.sh engines/lo-src
 
 rebuild=scripts/build-openssl.sh
 [ "$os" != linux ] || rebuild="packaging/linux/container.sh $rebuild"

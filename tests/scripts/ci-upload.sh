@@ -89,7 +89,7 @@ clone() { # os
   write tests/scripts/linux-glibc.sh '[ -z "${GLIBC_FAILS:-}" ]'
   write scripts/mac-ready.sh '[ -z "${MAC_NOT_READY:-}" ]'
   # lo-series.sh tests the series check.
-  write scripts/apply-lo-patches.sh :
+  write scripts/share-check.sh :
   # $MOVE_CHECKOUT moves the checkout mid-release, as 0.1.21's did.
   write packaging/sign.sh 'for f; do echo signed >"$f.sig"; done; [ -z "${MOVE_CHECKOUT:-}" ] || git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m moved'
   write packaging/macos/release.sh "mkdir -p dist; touch dist/App-$1.pkg; fake-manifest dist/app-$1.json; packaging/source.sh dist"

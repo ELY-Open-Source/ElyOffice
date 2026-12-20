@@ -7,6 +7,8 @@ cd "$root"
 export ELY_REQUIRE_ENGINES=1
 # No incremental cache: repeated runs would fill the disk.
 export CARGO_INCREMENTAL=0
+# A shell's askpass would answer Git in ElyTree's tests.
+unset SSH_ASKPASS GIT_ASKPASS
 # Linux's MuPDF links the pinned static OpenSSL.
 [ "$(uname -s)" != Linux ] || export PKG_CONFIG_PATH=$root/engines/openssl/lib/pkgconfig
 # Tests run the workers; they never rebuild them.

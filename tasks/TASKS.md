@@ -3852,16 +3852,27 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.9 接 R29.60：ElyPDF 演示的 Beamer 备注（#242 的第二步）
 - [ ] R30.10 Windows ElyMail 键到帧 P95 17 → 32 ms，同提交重跑 68，P50 不变，原因未明（R29.91 终审第 1 条）：先在空闲的 7884 上以 `--only PERF-02` 量三次，与 0.1.21 的提交同机对照；查不出即写明量法与机器状态
   - 依赖：无。文件：`tests/perf/`、ElyMail
-- [ ] R30.11 带引擎的测试不只在发布门上跑（终审第 2 条）：17b90cc3 的回归到发布当天才由 `release-tests.sh` 查出，因本机 verify 缺内核即跳过 `view::tests`。每批修复后至少在一台带引擎的机器上跑 ely-lok 与 ely-office 的单测，写进 `docs/standing.md` 的审查步骤
+- [x] R30.11 带引擎的测试不只在发布门上跑（终审第 2 条）：17b90cc3 的回归到发布当天才由 `release-tests.sh` 查出，因本机 verify 缺内核即跳过 `view::tests`。每批修复后至少在一台带引擎的机器上跑 ely-lok 与 ely-office 的单测，写进 `docs/standing.md` 的审查步骤
   - 依赖：无。文件：`docs/standing.md`
-- [ ] R30.12 ElyPDF 双屏演讲者视图从未在两块屏上跑过（终审第 3 条）：找一台双屏机器实测一次，或在帮助里写明未经双屏验证
+  - 2026-12-20：`docs/standing.md` 的“批”一条加：本机缺内核时 verify 跳过带内核的单测，每批至少在一台有内核的机器上以 `ELY_REQUIRE_ENGINES=1`、设好两个 worker 路径跑 `release-tests.sh` 或其中 ely-lok（`--features view`）与 ely-office 的单测，批末记机器、提交与退出码，未跑不勾该批；“审查”一条同步新团队 pig2nh3c 与 reviewer 模型 gpt-6.3-astra（agent-text 表的四个行长随之改）
+  - 2026-12-20T07:00Z：与 R30.11–R30.15 合审，reviewer 第 1 轮 R30.13 FAIL（share-check-rules 未测 lo-configured 的调用）、其余 PASS，第 2 轮 R30.13 PASS（`tasks/reviews/R30-b-r1.md`、`R30-b-r2.md`）；本机（有内核）verify 3441 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30e.log`（本机，未入库）
+- [x] R30.12 ElyPDF 双屏演讲者视图从未在两块屏上跑过（终审第 3 条）：找一台双屏机器实测一次，或在帮助里写明未经双屏验证
   - 依赖：无。文件：`docs/help.md`
-- [ ] R30.13 Mac 两份共享引擎（`~/ely-share`、`~/ely-share-x86_64`）的构建树 12-14 后无故消失（终审第 4 条，同类于 R29.11 的 Omarchy OpenSSL）：查谁、何时动的，或给共享引擎加完整性检查
+  - 2026-12-20：无双屏机器（Mac mini、7884、Omarchy 皆远程单屏）；`docs/help.md`“ElyPDF 的演示”第三条句末加 writer 的一句（key help.pdf.present.unverified）：未在两块真实屏幕上验证，问题请到 GitHub 议题反馈
+  - 2026-12-20T07:00Z：与 R30.11–R30.15 合审，reviewer 第 1 轮 R30.13 FAIL（share-check-rules 未测 lo-configured 的调用）、其余 PASS，第 2 轮 R30.13 PASS（`tasks/reviews/R30-b-r1.md`、`R30-b-r2.md`）；本机（有内核）verify 3441 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30e.log`（本机，未入库）
+- [x] R30.13 Mac 两份共享引擎（`~/ely-share`、`~/ely-share-x86_64`）的构建树 12-14 后无故消失（终审第 4 条，同类于 R29.11 的 Omarchy OpenSSL）：查谁、何时动的，或给共享引擎加完整性检查
   - 依赖：无。文件：`scripts/`
-- [ ] R30.14 `release-tests.sh` 在带 `SSH_ASKPASS`、`GIT_ASKPASS` 的环境里，ElyTree 的 `a_refused_credential_says_so` 败（第二次，前为 R28.56；终审第 5 条）：让测试或 `release-tests.sh` 自己清这些变量
+  - 2026-12-20 查：Mac 上两棵 `lo-src` 的出生时刻为 12-18 12:03 与 12:42（本方的 `rebuild-0246*.sh` 重建所建），12-14 至 12-18 间删它的事无迹：两个 runner（`actions-runner-macos` 跑 ELYTerminal、`actions-runner-signing` 跑 ELYAgent 与 ElyOffice）的 Worker 日志不含 `lo-src`、`ely-share`；本仓库脚本无删 `lo-src` 之处（`build-libreoffice.sh` 只在缺 `.git` 时新建）；无 crontab，`~/.zsh_history` 无相关命令；cargo-guard 只看 `~/.cargo/bin`。谁删的：信息不足。改做完整性检查：`scripts/share-check.sh` 核 `.git`、`config_host.mk`、`workdir`、内核编号、配置路径与补丁序列，缺即点名并给重建命令；`ci.sh` 以它取代单独的 `apply-lo-patches.sh --check`；standing 的发布条前置加“冻结当时四棵树各跑一次”；测试 `tests/scripts/share-check-rules.sh`（pr.yml 跑），`ci-share.sh`、`ci-upload.sh` 的替身随之改名，Omarchy 上四个脚本测试与 `workflows.py` 过。现跑：Mac arm64 1494fdef、Intel 0f63bc0f、Omarchy ee52ba4e 皆 whole（各自检出的 238 个补丁；0247 待随发布前重建）
+  - 2026-12-20T07:00Z：与 R30.11–R30.15 合审，reviewer 第 1 轮 R30.13 FAIL（share-check-rules 未测 lo-configured 的调用）、其余 PASS，第 2 轮 R30.13 PASS（`tasks/reviews/R30-b-r1.md`、`R30-b-r2.md`）；本机（有内核）verify 3441 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30e.log`（本机，未入库）
+- [x] R30.14 `release-tests.sh` 在带 `SSH_ASKPASS`、`GIT_ASKPASS` 的环境里，ElyTree 的 `a_refused_credential_says_so` 败（第二次，前为 R28.56；终审第 5 条）：让测试或 `release-tests.sh` 自己清这些变量
   - 依赖：无。文件：`scripts/release-tests.sh`、`apps/ely-tree/src/tests/recovery.rs`
-- [ ] R30.15 直接核对已发布的 0.1.22 安装包（终审第 6 条）：静默安装已发布的 setup.exe 并读出版本，另验证 0.1.21 经清单更新到 0.1.22
+  - 2026-12-20：`release-tests.sh` 起头 `unset SSH_ASKPASS GIT_ASKPASS`（同 verify.py）；测试 `tests/scripts/release-tests-env.sh`（替身 cargo 记 cargo test 所见的两个变量，pr.yml 跑），本机与 Omarchy 过，去掉改动即败（“cargo test saw: SSH_ASKPASS=askpass GIT_ASKPASS=askpass”）
+  - 2026-12-20T07:00Z：与 R30.11–R30.15 合审，reviewer 第 1 轮 R30.13 FAIL（share-check-rules 未测 lo-configured 的调用）、其余 PASS，第 2 轮 R30.13 PASS（`tasks/reviews/R30-b-r1.md`、`R30-b-r2.md`）；本机（有内核）verify 3441 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30e.log`（本机，未入库）
+- [x] R30.15 直接核对已发布的 0.1.22 安装包（终审第 6 条）：静默安装已发布的 setup.exe 并读出版本，另验证 0.1.21 经清单更新到 0.1.22
   - 依赖：无
+  - 2026-12-20（7884，04:10–04:45Z）：本机取 `latest/download` 的 `ely-office-windows-x86_64.json` 与 `.sig`，以 0.1.21 源码里的公钥（`update/signature.rs` 的 KEY，v0.1.21 与 main 相同）验签通过，清单 0.1.22、URL 指 v0.1.22 的 setup.exe、sha256 a9745256…。7884 原装 0.1.22；照清单下 0.1.21 的 setup（sha256 7dedfa3a… 与其清单符）静默装回，DisplayVersion 0.1.21，`ElyDoc\ely-doc.exe`、`ElyPDF\ely-pdf.exe`、`Kernel\ely-login.exe` 的 SHA-256 前缀 6F1350E6、DA86A870、F8B4C2FB 与 R29.12 所记同；再照 0.1.22 清单下 setup（摘要符），以更新程序的同一调用 `/S /D=<装处>` 安装，退出码 0、一次即成，DisplayVersion 0.1.22，三者含“0.1.22”6、5、1 处，SHA-256 DEEB44A9、B8DC75D4、C085C3A9 与 7-Zip 从该 setup 取出的同名文件相同。下载与脚本已删
+  - 查出：更新程序（`crates/ely-platform/src/install/after.rs` 的 Windows 脚本）以 `Start-Process -Wait` 等安装程序，Windows PowerShell 5.1 的 `-Wait` 连子孙进程一并等；安装程序末尾经 `ely-login` 起常驻引擎，引擎不退，脚本永不返回，应用不重开、失败说明不写，隐藏的 powershell 一直留着（7884 上首跑即挂住，R29.12 的 900 秒超时同因）。修：改为 `-PassThru` 后 `WaitForExit()`（先取 `Handle` 以读退出码）；测试 `a_setup_that_leaves_engines_running_still_reopens_the_app`（假 setup 留一个 120 秒的子进程，一分钟内须重开），去掉修复即败（等了 122 秒），`cargo test -p ely-platform --test install` 5 过。已装的 0.1.22 及以前经应用内更新到 0.1.23 时仍走旧脚本：装好但不自动重开，须用户自己再开
+  - 2026-12-20T07:00Z：与 R30.11–R30.15 合审，reviewer 第 1 轮 R30.13 FAIL（share-check-rules 未测 lo-configured 的调用）、其余 PASS，第 2 轮 R30.13 PASS（`tasks/reviews/R30-b-r1.md`、`R30-b-r2.md`）；本机（有内核）verify 3441 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30e.log`（本机，未入库）
 - [ ] R30.16 基准的机器状态（终审第 7、8 条）：7884 跑全量前先核空闲；Windows 上 `bench.py --redo` 因 ElyMail、ElyMark 的 exe 每次链接哈希不同而不可用，只能全量重跑，近三小时
   - 依赖：无。文件：`tests/perf/bench.py`
 

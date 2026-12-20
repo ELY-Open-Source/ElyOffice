@@ -16,7 +16,10 @@ $said = $null
 try {
   # Exit 2: a file in use, perhaps a lingering worker.
   for ($try = 1; ; $try++) {
-    $setup = Start-Process -FilePath $env:ELY_SETUP -ArgumentList '/S', ('/D=' + $env:ELY_DIR) -Wait -PassThru
+    # -Wait would also wait for the engines setup starts.
+    $setup = Start-Process -FilePath $env:ELY_SETUP -ArgumentList '/S', ('/D=' + $env:ELY_DIR) -PassThru
+    $null = $setup.Handle
+    $setup.WaitForExit()
     if ($setup.ExitCode -ne 2 -or $try -ge 20) { break }
     Start-Sleep -Seconds 1
   }
