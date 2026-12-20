@@ -20,7 +20,7 @@ jiff = "0.2"
 anyhow = "1"
 directories = "6"
 dunce = "1"
-ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "0dbb432e8f9f212ad031d4a1349139aef992289c" }
+ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "c7709f71f20cdfcd39f18f6001868252c98af6d9" }
 env_logger = "0.11"
 gpui = { version = "=0.3.0", default-features = false, features = ["stacker"] }
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] }
@@ -97,11 +97,11 @@ all = { level = "warn", priority = -1 }
 [patch.crates-io]
 arboard = { path = "vendor/arboard" }
 accesskit_atspi_common = { path = "vendor/accesskit_atspi_common" }
-gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
-gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
-gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
-gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
-gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "c8ea0b55e96eedc072b68d6348d72ce0d252040f" }
+gpui = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
+gpui_renderer_d3d11 = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
+gpui_platform_linux = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
+gpui_platform_macos = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
+gpui_platform_windows = { git = "https://github.com/ELY-Open-Source/ely-gpui-pre.git", rev = "ade769f7d412d659060cad217ebc63d29b592494" }
 mail-parser = { path = "vendor/mail-parser" }
 pulldown-cmark = { path = "vendor/pulldown-cmark" }
 zbus = { path = "vendor/zbus" }

@@ -106,7 +106,13 @@ pub(super) fn open(this: &Entity<Updates>, cx: &mut App) {
         // The offer may have moved while it opened.
         follow(&this, handle, cx);
     };
-    crate::opener::open(Some(KEY), |cx| dialog.open(cx), done, cx).detach();
+    crate::opener::open(
+        Some(KEY),
+        |cx| dialog.open(crate::theme::rem_size(cx), cx),
+        done,
+        cx,
+    )
+    .detach();
 }
 
 /// The update dialog's opening key.

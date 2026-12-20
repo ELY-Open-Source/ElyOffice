@@ -3846,7 +3846,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.3 接 R29.7：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；等上游的余项不挡发布（用户 2026-12-19 定）
 - [ ] R30.4 等报告者：#128、#187、#195、#233、#236；每次扫描看回复（#224 报告者 2026-12-20T17:01Z 自行关闭、无留言，移出）
 - [ ] R30.5 接 R29.29：#227（功能请求）ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致
-- [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；只记 id 与个数待用户定（2026-12-20 已异步问用户，选项：只记 id 与个数（推荐）、info 不记只在 debug 记、随 #44；未答前取推荐项）
+- [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；记什么由 #44 定（用户 2026-12-20 答：随组件库 #44 的做法）
 - [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
 - [x] R30.8 接 R29.59：ElyShow 的放映改用 `ely_office::present`
   - 2026-12-20：`slideshow/keys.rs` 的翻页、跳页、黑屏、激光、清除与关闭经 `ely_office::present::step`，S、T、R、F 留在 `own_key`；`start.rs` 的窗口选项与 macOS 简单全屏改用 `present::options(.., AppId::Show)`、`present::cover`；`stage::fit`、`presenter::clock` 删去，各处改用 `present::fit`、`present::clock`；原 `start/tests.rs` 的全屏边界测试移到 `ely_office::present` 的 `a_show_window_covers_its_display_on_every_platform`（测试平台的显示器，另核 display_id、app_id、无标题栏、聚焦）。行为差异一处：共用的 `step` 拒绝带 fn 修饰的键，gpui 在 macOS 只给非功能键的 fn 组合置 `function`（方向、F 键、Home、End 不置），故只影响 fn 加字母或数字。本机带引擎 `cargo test -p ely-show` 233 过、`-p ely-office --lib present` 5 过，clippy `-D warnings` 过
@@ -3920,10 +3920,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：无。文件：内核放映绘制路径（`patches/libreoffice`）或 ElyShow 放映
   - 根因（2026-12-19 子代理查）：放映走幻灯片分层渲染（补丁 0044 让 Windows、macOS 的层带透明度），带透明度的阴影进 `UnifiedTransparencePrimitive2D`，Windows、macOS 的 `VclPixelProcessor2D` 以 `impBufferDevice` 画，它的缓冲不带透明度、先抄目标再整块以统一透明度贴回（`drawinglayer/source/processor2d/vclhelperbufferdevice.cxx:240,418,556`），层是透明的，模糊的软边丢失，整个缓冲矩形以 22% 贴上，即截图里的灰框；编辑图块不带透明度、底已画，故正常；Linux 走 Cairo 不受影响；上游 master 未修。做法：补丁 0247，目标带透明度时缓冲从透明起、以自身透明度乘所求透明度贴回；夹具 `tests/fixtures/show/shadow.pptx`（脚本生成），`crates/ely-lok/src/client/tests/motion.rs` 加层像素测试（阴影外框角透明度为 0、软边递减）；四台机器的共享引擎须重建
   - 2026-12-19T22:00Z：reviewer 第 1 轮 PASS（`tasks/reviews/R30-a-r1.md`，与 R30.19 合审）；本机 verify 测试步 3437 过、0 败、10 忽略，唯 comments 规则败（新测试五行注释超长），改短后 `verify.py --rules` 过，日志 `.work/verify-r30a.log`（本机，未入库）；补丁 0247，本机内核带它重建（内核编号 253823f7），新测试 `a_soft_transparent_shadow_stays_soft_in_slide_layers` 过，旧内核上整块缓冲为平的 22%；macOS 未实测；Omarchy、Mac 两套、7884 的共享引擎待随下次发布前重建
-- [ ] R30.18 新议题 #255（danxcheng，2026-12-19T14:29Z）：Linux GNOME Wayland 下客户端装饰窗口四周的阴影被 10 px 的 client inset 截成硬边灰带，最大化后消失；拖动缩放、最大化与还原卡顿（报告者指向组件库 `shell/frame.rs` 的 `set_client_inset(10px)` 与 Modal 阴影、gpui Wayland 的 `set_opaque_region(None)`）
+- [x] R30.18 新议题 #255（danxcheng，2026-12-19T14:29Z）：Linux GNOME Wayland 下客户端装饰窗口四周的阴影被 10 px 的 client inset 截成硬边灰带，最大化后消失；拖动缩放、最大化与还原卡顿（报告者指向组件库 `shell/frame.rs` 的 `set_client_inset(10px)` 与 Modal 阴影、gpui Wayland 的 `set_opaque_region(None)`）
   - 依赖：组件库或 ely-gpui-pre。文件：`crates/ely-ui/src/run.rs`
   - 根因（子代理读码核实）：Linux 上 gpui 默认客户端装饰，组件库 `shell/frame.rs` 以 10 px 的 inset 画浮动窗格并投 Modal 阴影，阴影的模糊与下移远超 10 px，在表面边缘被截（深色底边约 37% 不透明）；最大化时边都 tiled，inset 与阴影去掉；macOS、Windows 走服务端装饰无此路。缩放卡：客户端装饰下 ely-gpui-pre 的 Wayland 窗口从不设不透明区域（`gpui_platform_linux/src/linux/wayland/window.rs` 的 `update_window`），合成器整窗混合，两层大阴影每帧整窗着色。做法：组件库加窗口阴影令牌（单层、无偏移、σ 为 inset 的三分之一，同 Zed）并设 `set_client_corner_radii`；ely-gpui-pre 在客户端装饰下把 inset 内的内容设为不透明区域；两边各开议题，修好后本仓库只跟 pin 与 rev；GNOME 上的手感只能请报告者验证
   - 2026-12-19：开组件库 #74（窗口阴影令牌与圆角）、ely-gpui-pre #2（客户端装饰的不透明区域）；ely-gpui-pre 无他人维护，组件库修好后由 lead 在其中修并推上去，再换五个 rev
+  - 2026-12-20：组件库 85663de0 修 #74：浮动时画 `Theme::window_shadow(rem)`（单层、无下移、模糊 inset/3），阴影止于 10 px inset 内，并把窗格圆角经 `set_client_corner_radii` 告诉平台。ely-gpui-pre：`update_window` 的不透明区域抽成 `add_opaque_region`，客户端装饰、背景不透明时取 inset 内的窗格，未贴边的边再缩 1 px（抗锯齿与分数缩放），按 `client_corner_radii` 圆角；最大化或贴满即整个表面；透明与模糊照旧不给。四个单测（服务端、浮动客户端、最大化、透明）；Omarchy 上该包 8 个测试过、clippy 无告警（ElyOffice 的 `[patch.crates-io]` 临时指向 `.work/gpui-pre`（本机，未入库），测完还原）；本地提交 4655c83，审后推上 `gpui-0.3.0` 再换五个 rev。GNOME 上的实测与 `WAYLAND_DEBUG` 核同帧：本方无 GNOME 机器，信息不足，答复里请报告者验
+  - reviewer 第 1 轮：R30.18 FAIL（贴满时残留的非零圆角仍让四角漏报：configure 先改 tiling 并即更新区域，组件库下一帧才把圆角置零），R30.23、R30.28 PASS（`tasks/reviews/R30-i-r1.md`）；ade769f 把与贴边相邻的角的半径置 0，测试加贴满时 8 px 圆角一例（旧代码即败）与只贴左边一例，Omarchy 上 9 个测试过；第 2 轮 PASS（`tasks/reviews/R30-i-r2.md`）。ely-gpui-pre `gpui-0.3.0` 推到 ade769f，#2 已关；本仓库五个 rev 换到 ade769f，`docs/compatibility.md` 随之
+  - 本机 verify（组件库 c7709f71、gpui 仍 c8ea0b55）通过：测试 3451 过、0 败、10 忽略，日志 `.work/verify-r3028.log`（本机，未入库）；其后只换 gpui 的五个 rev（ade769f 只改 `gpui_platform_linux`，Windows 不编），`cargo check --workspace` 过，Linux 以推送后的 pr.yml 为证
+  - 待办：#255 答复（writer 撰 `github.255.done`，带 `<!-- ely:R30.18:done -->`）并关闭
 - [x] R30.19 新议题 #256（Yasser-Cloud，2026-12-19T18:36Z）：ElyTable 打开 `sheetView rightToLeft="1"` 的工作表，格子里的拉丁与阿拉伯文字倒序、列不镜像；编辑栏正常，`rightToLeft="0"` 正常，独立的 LibreOffice Calc 26.8.3 正常；附最小样本
   - 依赖：无。文件：`crates/ely-lok`、内核补丁
   - 根因（子代理读码）：LOK 下 Calc 坐标恒从左到右，右到左的表由内核把每块图镜像（`sc/source/ui/view/gridwin4.cxx:1638`），约定由客户端翻转视图（`getPartInfo` 报 `rtllayout`）；Ely 未读 `rtllayout`，图块照原样放，故文字成镜像、列不翻；独立 Calc 走非 LOK 路径。做法（只改 Ely，不动内核）：`Sheet` 加 `rtl`，worker 把右到左表的图块逐行反转并标记，`LokView` 加 `mirrored`，屏幕与文档坐标在交界处翻 x（绘制、命中、滚轮、缩放锚点、拆分、滚动条），ElyTable 的列头、行头与填充柄随之翻；测试：内核约定（`rl-tb` 表 A1 红、B1 蓝的图块方向）、自建的 `rightToLeft="1"` xlsx 夹具、视图映射往返与 ElyTable 列头位置
@@ -3945,10 +3949,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-20T17:17Z（T 为 13:17Z）：无新议题、PR 与 review；#260 只有本方的关闭答复；#224 报告者 17:01Z 自行关闭、无留言；PR #182 头仍 e38da84d；组件库 #74、#75、#44、#38、ely-gpui-pre #2 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 9c2fdcb7 的 pr 与 CodeQL 皆绿。
 扫描 2026-12-20T21:17Z（T 为 17:17Z）：无新议题、PR、留言与 review；PR #182 头仍 e38da84d。组件库 main 0dbb432e → eee09822（8 个提交：85663de0 修 #74 窗口阴影在 inset 内、#75 `open_hosted` 首帧前设 rem，均已关；合入其 PR #76–#78 与复审修复），eee09822 的 CI 在跑，立 R30.28；组件库 #44、#38、ely-gpui-pre #2 仍开。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 同钉版。main 头 d738360f 的 pr 与 CodeQL 皆绿。
 
-- [ ] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
+- [x] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
   - 依赖：组件库 #75。文件：`crates/ely-ui/src/updates/view.rs`
-- [ ] R30.28 组件库 pin 0dbb432e → eee09822（等其 CI 绿）：带来 #74（R30.18 的阴影）与 #75（R30.23 的 rem）的修复
+  - 2026-12-20：组件库 85663de0 的 `open_hosted(title, size, rem, ..)` 在首帧前设 rem、尺寸乘 `rem / base_rem`；`view.rs` 传 `theme::rem_size(cx)`（基准 rem 乘系统文本缩放）。gpui 测试平台的文本缩放恒为 1，首帧未缩放之例由组件库 `shell/tests/hosted.rs` 测（其变体“开后才设 rem”即败），本仓库不另测
+- [x] R30.28 组件库 pin 0dbb432e → c7709f71（等其 CI 绿）：带来 #74（R30.18 的阴影）与 #75（R30.23 的 rem）的修复
   - 依赖：组件库 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`；随后做 R30.23 的 `updates/view.rs`，R30.18 余 ely-gpui-pre #2
+  - 2026-12-20：eee09822 的 CI 只败于 pixels（PR #76–#78 的新故事页与 blame 列改版），其后 c7709f71 收下截图，pin 取 c7709f71；`Cargo.toml`、`Cargo.lock`（31 条）、`AGENTS.md` 已换，`cargo check --workspace` 过。组件库的破坏性改动只有 `AboutDialog`、`UpdateDialog`、`CrashReporter`、`SplashScreen` 的 `open(rem, cx)`，本仓库只用 `UpdateDialog`（R30.23）
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
