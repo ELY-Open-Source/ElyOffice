@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-20T05:17:00Z
+上次扫描：2026-12-20T09:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3884,6 +3884,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-20T07:30Z：reviewer 第 1 轮 FAIL（builders 漏 gcc、g++、cc、clang++、clang-cl 与带版本的变体，`tasks/reviews/R30-d-r1.md`），补表与去版本、目标前缀后第 2 轮 PASS（`R30-d-r2.md`）；本机（有内核，`/Brepro` 后全量重建）verify 3442 过、0 败、10 忽略，退出码 0
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
+
+- [ ] R30.25 新议题 #259（StarsInDmajor，2026-12-20T07:34Z，bug，0.1.20，Linux Wayland）：ElyShow 由不读管道的父进程（xdg-open 等）起时，日志同步镜像到 stderr，写满 64 KiB 管道后 `write(2)` 阻塞界面线程，窗口与恢复点计时一起冻住（性能常设：界面线程不等）。查：`crates/ely-platform/src/logging.rs` 的 `Tee` 每行先写 `ely.log` 再 `io::stderr().write_all`，八个应用与 `ely-login`、`ely-pick` 共用。做：只在 stderr 是终端时镜像，否则只写文件（报告者的第一种建议；不加环境变量开关）；回归测试以子进程起日志、stderr 接不读的管道，写过管道容量仍按时退出、末行在文件里
+- [ ] R30.26 新议题 #258（hiwt88-dotcom，2026-12-20T07:21Z，enhancement）：ElyTable 设货币格式要自己输代码，请改成 Office 那样的下拉选择（PRD §9 TABLE-07）。查：格式面板 `apps/ely-table/src/format.rs` 的“货币”只发 `.uno:NumberFormatCurrency`（按 en-US 区域即 $），别的币种只能在代码框里输
+- [ ] R30.27 新议题 #260（magisk-for-arm，2026-12-20T08:50Z，enhancement，App 填 ElyOffice）：插入图形四项：形状放进插入菜单的二级菜单；插入时可选自定义颜色；“蒙版的组合”；移动图形时图形与选框一起动（PRD §10 SHOW-04）。未写哪个应用；第三、四项所指不明，先问报告者（哪个应用、第三项要的效果、第四项现在的样子）
 
 - [x] R30.24 main 的 pr.yml 红（dec74465，运行 50591144846）：checks 与 ubuntu、macOS 的 verify 皆败于 `test_build_tools_are_named_once_whatever_their_path_or_case`，测试拿 `C:\tools\rustc.exe` 当路径，Linux、macOS 的 `os.path.basename` 不拆反斜杠；Windows 的 Toolhelp 本就只给 exe 名。改测试：Unix 路径一例、Windows 只给名字一例；本机与 Omarchy（main 的 tests/perf 加本改动）`tests/perf` 皆过
   - reviewer 第 1 轮 PASS（`tasks/reviews/R30-f-r1.md`）；只改测试数据，未另跑 verify，以推送后的 pr.yml 为证
