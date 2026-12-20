@@ -192,3 +192,38 @@ fn a_format_code_lands_in_the_workbook_that_asked() {
     assert_eq!(code(&mut cx, first), "0.000", "the asking workbook");
     assert_ne!(code(&mut cx, second), "0.000", "not the active one");
 }
+
+#[test]
+fn each_listed_currency_sets_a_currency_code_the_row_names() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    open(&mut cx, &book);
+    update(&mut cx, &book, |book, cx| {
+        let tab = book.active_tab().expect("a tab");
+        let (view, doc) = (tab.view.clone(), tab.doc.clone());
+        book.panel
+            .update(cx, |panel, cx| panel.show(Some((&view, &doc)), cx));
+    });
+    run(&mut cx, &book, "cell.goto", &["A1"]);
+    run(&mut cx, &book, "number.currency", &[]);
+    let number = |app: &gpui::App| book.read(app).panel.read(app).number.clone();
+    // The toolbar's currency reads as US dollars.
+    settle(&cx, |app| {
+        number(app).is_some_and(|(read, kind)| {
+            kind == "currency" && crate::format::currency(&read) == Some("$ USD")
+        })
+    });
+    let panel = cx.update(|app| book.read(app).panel.clone());
+    for (name, code) in crate::format::CURRENCIES {
+        cx.update(|app| panel.update(app, |panel, cx| panel.apply_code(code, cx)));
+        settle(&cx, |app| {
+            number(app).is_some_and(|(read, kind)| {
+                read == code && kind == "currency" && crate::format::currency(&read) == Some(name)
+            })
+        });
+    }
+}

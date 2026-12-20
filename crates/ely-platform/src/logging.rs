@@ -1,6 +1,6 @@
 use std::{
     fs::{self, File, OpenOptions},
-    io::{self, Write},
+    io::{self, IsTerminal as _, Write},
     panic,
     path::{Path, PathBuf},
     sync::OnceLock,
@@ -108,7 +108,7 @@ fn built(builder: &mut Builder, target: Target) -> Logger {
     builder.format_timestamp_millis().target(target).build()
 }
 
-/// Logs to stderr and a file. `ELY_LOG` sets level.
+/// Logs to a file and terminal stderr. `ELY_LOG` sets level.
 pub fn init(app: AppId) -> Result<()> {
     init_in(app, &data_dir(app)?)
 }
@@ -160,9 +160,14 @@ fn attach(name: &str, path: PathBuf) -> Result<()> {
         .append(true)
         .open(&path)
         .with_context(|| format!("cannot open {}", path.display()))?;
+    // A pipe nobody drains would block each line (#259).
+    let sink: Box<dyn Write + Send> = match io::stderr().is_terminal() {
+        true => Box::new(Tee(file)),
+        false => Box::new(file),
+    };
     let logger = built(
         &mut Builder::from_env(Env::new().filter_or("ELY_LOG", DEFAULT)),
-        Target::Pipe(Box::new(Tee(file))),
+        Target::Pipe(sink),
     );
     let level = logger.filter();
     log::set_boxed_logger(Box::new(Private(logger))).context("a logger is already set")?;

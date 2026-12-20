@@ -69,6 +69,29 @@ const KINDS: [(&str, &str, &str, &[&str]); 6] = [
     ("text", "number.code", "table.format.text", &["@"]),
 ];
 
+/// Currencies the symbol row sets; a token leads each code.
+pub(crate) const CURRENCIES: [(&str, &str); 7] = [
+    ("$ USD", "[$$-409]#,##0.00"),
+    ("¥ CNY", "[$¥-804]#,##0.00"),
+    ("€ EUR", "[$€-1809]#,##0.00"),
+    ("£ GBP", "[$£-809]#,##0.00"),
+    ("¥ JPY", "[$¥-411]#,##0"),
+    ("₩ KRW", "[$₩-412]#,##0"),
+    ("₫ VND", "[$₫-42A]#,##0"),
+];
+
+/// The listed currency a format code is in.
+pub(crate) fn currency(code: &str) -> Option<&'static str> {
+    CURRENCIES
+        .iter()
+        .find(|(_, own)| {
+            own.split_inclusive(']')
+                .next()
+                .is_some_and(|token| code.starts_with(token))
+        })
+        .map(|(name, _)| *name)
+}
+
 /// The workbook the panel formats.
 struct Shown {
     view: Entity<LokView>,
@@ -387,8 +410,13 @@ impl Panel {
                     panel.update(cx, |panel, cx| panel.choose(kind, cx)).ok();
                 }
             });
-        PropertyGroup::new(label("table.format.number"))
-            .row(label("table.format.kind"), kinds)
+        let group =
+            PropertyGroup::new(label("table.format.number")).row(label("table.format.kind"), kinds);
+        let group = match kind {
+            "currency" => group.row(label("table.format.symbol"), self.symbols(cx)),
+            _ => group,
+        };
+        group
             .row(
                 label("table.format.decimals"),
                 self.decimals_row("table-panel", cx),
@@ -397,6 +425,30 @@ impl Panel {
                 label("table.format.code"),
                 Input::new(&self.code).size(ControlSize::Sm),
             )
+    }
+
+    fn symbols(&self, cx: &Context<Self>) -> Select {
+        let choices: Vec<Choice> = CURRENCIES
+            .iter()
+            .map(|(name, _)| Choice::new(*name, *name))
+            .collect();
+        let code = self.number.as_ref().map_or("", |(code, _)| code.as_str());
+        let panel = cx.weak_entity();
+        let select = Select::new("table-format-symbol", choices)
+            .label(Book::text(cx, "table.format.symbol", &[]))
+            .size(ControlSize::Sm)
+            .on_change(move |value, _, cx| {
+                if let Some((_, code)) = CURRENCIES.iter().find(|(name, _)| *name == value.as_ref())
+                {
+                    panel
+                        .update(cx, |panel, cx| panel.apply_code(code, cx))
+                        .ok();
+                }
+            });
+        match currency(code) {
+            Some(name) => select.selected(name),
+            None => select,
+        }
     }
 
     fn align_group(&self, cx: &Context<Self>) -> PropertyGroup {

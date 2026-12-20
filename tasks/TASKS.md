@@ -3885,8 +3885,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
-- [ ] R30.25 新议题 #259（StarsInDmajor，2026-12-20T07:34Z，bug，0.1.20，Linux Wayland）：ElyShow 由不读管道的父进程（xdg-open 等）起时，日志同步镜像到 stderr，写满 64 KiB 管道后 `write(2)` 阻塞界面线程，窗口与恢复点计时一起冻住（性能常设：界面线程不等）。查：`crates/ely-platform/src/logging.rs` 的 `Tee` 每行先写 `ely.log` 再 `io::stderr().write_all`，八个应用与 `ely-login`、`ely-pick` 共用。做：只在 stderr 是终端时镜像，否则只写文件（报告者的第一种建议；不加环境变量开关）；回归测试以子进程起日志、stderr 接不读的管道，写过管道容量仍按时退出、末行在文件里
-- [ ] R30.26 新议题 #258（hiwt88-dotcom，2026-12-20T07:21Z，enhancement）：ElyTable 设货币格式要自己输代码，请改成 Office 那样的下拉选择（PRD §9 TABLE-07）。查：格式面板 `apps/ely-table/src/format.rs` 的“货币”只发 `.uno:NumberFormatCurrency`（按 en-US 区域即 $），别的币种只能在代码框里输
+- [x] R30.25 新议题 #259（StarsInDmajor，2026-12-20T07:34Z，bug，0.1.20，Linux Wayland）：ElyShow 由不读管道的父进程（xdg-open 等）起时，日志同步镜像到 stderr，写满 64 KiB 管道后 `write(2)` 阻塞界面线程，窗口与恢复点计时一起冻住（性能常设：界面线程不等）。查：`crates/ely-platform/src/logging.rs` 的 `Tee` 每行先写 `ely.log` 再 `io::stderr().write_all`，八个应用与 `ely-login`、`ely-pick` 共用。做：只在 stderr 是终端时镜像，否则只写文件（报告者的第一种建议；不加环境变量开关）；回归测试以子进程起日志、stderr 接不读的管道，写过管道容量仍按时退出、末行在文件里
+  - 已做：日志只在 stderr 是终端时镜像，否则只写 `ely.log`；回归测试 `an_undrained_stderr_pipe_never_blocks_logging`（旧行为下失败）；审查 `tasks/reviews/R30-g-r1.md` 通过；verify 3445 通过、0 失败
+  - 待办：#259 留言（writer 撰 `github.259.done`，带 `<!-- ely:R30.25:done -->`）并关闭
+- [x] R30.26 新议题 #258（hiwt88-dotcom，2026-12-20T07:21Z，enhancement）：ElyTable 设货币格式要自己输代码，请改成 Office 那样的下拉选择（PRD §9 TABLE-07）。查：格式面板 `apps/ely-table/src/format.rs` 的“货币”只发 `.uno:NumberFormatCurrency`（按 en-US 区域即 $），别的币种只能在代码框里输
+  - 已做：格式为货币时多“货币符号”下拉（`CURRENCIES` 七种，经 `apply_code` 校验套用，按代码前缀回显）；key `table.format.symbol` 八语（writer 撰）；测试 `each_listed_currency_sets_a_currency_code_the_row_names`；审查 `tasks/reviews/R30-g-r1.md` 通过；verify 3445 通过、0 失败
+  - 待办：#258 留言（writer 撰 `github.258.done`，带 `<!-- ely:R30.26:done -->`）并关闭
 - [!] R30.27 新议题 #260（magisk-for-arm，2026-12-20T08:50Z，enhancement，App 填 ElyOffice）：插入图形四项：形状放进插入菜单的二级菜单；插入时可选自定义颜色；“蒙版的组合”；移动图形时图形与选框一起动（PRD §10 SHOW-04）。未写哪个应用；第三、四项所指不明，先问报告者（哪个应用、第三项要的效果、第四项现在的样子）
   - 已办：#260 留言提问（writer 撰 `github.260.ask`，带 `<!-- ely:R30.27:ask -->`），请求留言 7884152629；[!] 等报告者回复，不挡发布
 

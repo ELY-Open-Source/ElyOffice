@@ -10,6 +10,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.format.general", "標準"),
     ("table.format.decimal", "数値"),
     ("table.format.currency", "通貨"),
+    ("table.format.symbol", "通貨記号"),
     ("table.format.percent", "パーセント"),
     ("table.format.date", "日付"),
     ("table.format.custom", "ユーザー定義"),

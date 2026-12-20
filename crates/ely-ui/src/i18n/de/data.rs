@@ -10,6 +10,7 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.format.general", "Standard"),
     ("table.format.decimal", "Zahl"),
     ("table.format.currency", "Währung"),
+    ("table.format.symbol", "Symbol"),
     ("table.format.percent", "Prozent"),
     ("table.format.date", "Datum"),
     ("table.format.custom", "Benutzerdefiniert"),

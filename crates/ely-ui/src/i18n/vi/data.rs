@@ -10,6 +10,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("table.format.general", "Chung"),
     ("table.format.decimal", "Số"),
     ("table.format.currency", "Tiền tệ"),
+    ("table.format.symbol", "Ký hiệu"),
     ("table.format.percent", "Phần trăm"),
     ("table.format.date", "Ngày"),
     ("table.format.custom", "Tùy chỉnh"),

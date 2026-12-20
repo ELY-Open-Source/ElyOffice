@@ -10,6 +10,7 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.format.general", "일반"),
     ("table.format.decimal", "숫자"),
     ("table.format.currency", "통화"),
+    ("table.format.symbol", "통화 기호"),
     ("table.format.percent", "백분율"),
     ("table.format.date", "날짜"),
     ("table.format.custom", "사용자 정의"),
