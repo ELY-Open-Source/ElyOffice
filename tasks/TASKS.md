@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-19T21:17:00Z
+上次扫描：2026-12-20T01:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3887,6 +3887,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：组件库 CI。文件：`Cargo.toml`、`Cargo.lock`、`AGENTS.md`
   - 2026-12-19：`Cargo.toml`、`Cargo.lock`（31 条组件库 source）、`AGENTS.md` 换到 0dbb432e；`cargo check --workspace --locked` 过，`agents_md.py` 141 个名字皆公开。组件库滚动条新默认 `inset` 把拇指居中于轨道（旧版贴轨道内缘）：全量 verify 第一次 3436 过 1 败（ElyPDF `a_bar_stands_on_white_only_where_a_page_lies_under_it` 按旧位置找拇指）；ElyPDF `bars.rs` 与 ely-lok `view/scroll.rs` 的 `paged` 把拇指线改为轨道中线，三处测试（ElyPDF 找拇指与拖动起点、ely-lok `view/tests/bars.rs` 的边界 794/793、`view/tests/edge.rs` 的底部拇指起点）随之改。reviewer 第 1 轮 PASS（误判几何等价）、第 2 轮 FAIL（`paged` 两处与拖动起点）、第 3 轮 FAIL（edge.rs 起点），`tasks/reviews/R30.20-r1.md`–`r3.md`；第 3 轮后的修复由 R30.21 复审
 - [x] R30.21 R30.20 第 3 轮后修复的复审（三轮已满后合成的后续任务）：edge.rs 的底部拇指起点取中线 `300 − thumb.size.width`；全仓再无以旧贴边几何定位拇指之处；第 1 轮 PASS（`tasks/reviews/R30.21-r1.md`）；本机 verify 3437 过、0 败、10 忽略，退出码 0，日志 `.work/verify-r30c.log`（本机，未入库）
+
+扫描 2026-12-20T01:17Z（T 为 2026-12-19T21:17Z）：新 PR #257；#254、#256 只有本方的关闭答复；等报告者的条目无回复；组件库 #74、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 54428a0f 的 pr 与 CodeQL 皆绿（其前 464d2fcc 的 pr 败于 records.py 的复审记录，54428a0f 已改）。
+
+- [ ] R30.22 外部 PR #257（OmarGonD，2026-12-19T23:02Z，head c44d7c74，+215 −49，CI 四项皆过）：ely-ui 照系统的文本缩放（GNOME `text-scaling-factor`，经 gpui 的 `cx.text_scale_factor()`）放大各窗口的 `rem_size` 并随其实时改变；窗口初始尺寸随之放大、限在主屏内；若干固定 px 尺寸改为 rem（右侧面板标题高、侧栏宽、主题色样、开始页卡片、ElyDoc 选中工具条分隔线）；`ely-ui` 加单测
+  - 依赖：无。文件：`crates/ely-ui/src/theme/mod.rs`、`run.rs`、`opener.rs`、`shell/`、`settings/`、`crates/ely-office/src/start.rs`、`apps/ely-doc/src/minibar.rs`
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
