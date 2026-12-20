@@ -3885,6 +3885,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描新增（冻结前的新项插在此处，排在发布之前）
 
+- [x] R30.24 main 的 pr.yml 红（dec74465，运行 50591144846）：checks 与 ubuntu、macOS 的 verify 皆败于 `test_build_tools_are_named_once_whatever_their_path_or_case`，测试拿 `C:\tools\rustc.exe` 当路径，Linux、macOS 的 `os.path.basename` 不拆反斜杠；Windows 的 Toolhelp 本就只给 exe 名。改测试：Unix 路径一例、Windows 只给名字一例；本机与 Omarchy（main 的 tests/perf 加本改动）`tests/perf` 皆过
+  - reviewer 第 1 轮 PASS（`tasks/reviews/R30-f-r1.md`）；只改测试数据，未另跑 verify，以推送后的 pr.yml 为证
+
 扫描 2026-12-19T20:10Z（建 R30 后即扫，T 为 2026-12-18T17:00Z）：T 以后新开 #254、#255、#256；#249、#252、#253 只有本方的关闭答复；等报告者的条目无回复。gpui-pre 0.3.16 即 crates.io 最新，ely-gpui-pre 有 0.3.16 分支，`gpui-0.3.0` 头 c8ea0b55 即五个 rev；组件库 main 0dbb432e（合入其 PR #69–#73：差异视图的分栏滚动、按侧 blame、可选光标，滚动条形状，CodeEditor 隐藏光标），落后的 pin 3c87fb10，其 CI 在跑（86f1adb3 败）。main 的 pr 与 CodeQL：f6688895 及以前皆绿，460409ca、c975aaa3 在跑。
 
 扫描 2026-12-19T21:17Z（T 为 20:10Z）：无新议题、PR 与留言；gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 皆同钉版；组件库 main 0dbb432e 的 CI 已绿（R30.20 可做）；main 的 pr 与 CodeQL：cb703229 的 CodeQL 绿、pr 在跑，其前皆绿。

@@ -424,7 +424,7 @@ class Windows(unittest.TestCase):
             self.assertEqual(os.listdir(out), ["raw.json"])
 
     def test_build_tools_are_named_once_whatever_their_path_or_case(self):
-        images = [r"C:\\tools\\rustc.exe", "Cargo.EXE", "cargo.exe", "/usr/bin/ld.lld", "/usr/libexec/gcc/cc1plus",
+        images = ["/home/u/.rustup/toolchains/x/bin/rustc", "rustc.exe", "Cargo.EXE", "cargo.exe", "/usr/bin/ld.lld", "/usr/libexec/gcc/cc1plus",
                   "ely-mail.exe", "linker", "explorer.exe"]
         self.assertEqual(bench.builders(images), ["cargo", "cc1plus", "ld", "rustc"])
         compilers = ["gcc", "g++-14", "cc", "c++", "clang++", "clang-cl.exe", "clang-19", "x86_64-linux-gnu-gcc-14"]
