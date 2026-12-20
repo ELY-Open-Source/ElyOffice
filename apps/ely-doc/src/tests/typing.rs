@@ -198,3 +198,53 @@ fn a_watermark_goes_into_the_page_and_comes_out() {
         "the mark is gone"
     );
 }
+
+#[test]
+fn a_shape_reports_and_takes_any_fill_and_outline_color() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    let state = |app: &gpui::App, uno: &str| {
+        let tab = docs.read(app).active_tab()?;
+        let state = tab.view.read(app).state(uno)?;
+        Some(state.to_string())
+    };
+    let color = |app: &gpui::App, uno: &str| state(app, uno).and_then(|s| s.parse::<u32>().ok());
+    // Text reports no line color, so no shape rows.
+    settled(&cx, &docs);
+    assert_eq!(cx.update(|app| color(app, ".uno:XLineColor")), None);
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_rectangle(&InsertRectangle, window, cx)
+    });
+    settled(&cx, &docs);
+    crate::tests::settle(&cx, |app| color(app, ".uno:XLineColor").is_some());
+    for (command, uno, value) in [
+        ("object.fill", ".uno:FillColor", 0x12_3456),
+        ("object.line_color", ".uno:XLineColor", 0xAB_CDEF),
+    ] {
+        update_docs(&mut cx, &docs, command, value);
+        crate::tests::settle(&cx, |app| color(app, uno) == Some(value));
+    }
+    let path = dir.path().join("colors.odt");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let flat = text_of(&mut cx, &docs, &path);
+    assert!(
+        flat.contains("#123456") && flat.contains("#abcdef"),
+        "both colors saved"
+    );
+}
+
+fn update_docs(cx: &mut TestAppContext, docs: &gpui::Entity<Docs>, command: &str, value: u32) {
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.run_active(command, &[&value.to_string()], cx)
+        })
+    });
+}

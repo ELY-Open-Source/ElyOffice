@@ -40,12 +40,14 @@ pub fn menus((grid, guides, remarks): (bool, bool, bool), cx: &App) -> [Menu; 2]
     let insert = [
         MenuItem::action(label("show.insert.text"), InsertTextBox),
         MenuItem::separator(),
-        MenuItem::action(label("show.insert.rectangle"), InsertRectangle),
-        MenuItem::action(label("show.insert.ellipse"), InsertEllipse),
-        MenuItem::action(label("show.insert.triangle"), InsertTriangle),
-        MenuItem::action(label("show.insert.line"), InsertLine),
-        MenuItem::action(label("show.insert.arrow"), InsertArrow),
-        MenuItem::action(label("show.insert.connector"), InsertConnector),
+        MenuItem::submenu(Menu::new(label("show.insert.shape")).items([
+            MenuItem::action(label("show.insert.rectangle"), InsertRectangle),
+            MenuItem::action(label("show.insert.ellipse"), InsertEllipse),
+            MenuItem::action(label("show.insert.triangle"), InsertTriangle),
+            MenuItem::action(label("show.insert.line"), InsertLine),
+            MenuItem::action(label("show.insert.arrow"), InsertArrow),
+            MenuItem::action(label("show.insert.connector"), InsertConnector),
+        ])),
         MenuItem::separator(),
         MenuItem::action(label("show.insert.picture"), InsertPicture),
     ]
@@ -213,16 +215,25 @@ mod tests {
             ely_ui::i18n::install_as("en-US", cx);
             let media = crate::deck::Deck::text(cx, "show.insert.media", &[]);
             let link = crate::deck::Deck::text(cx, "doc.insert.link", &[]);
+            let shape = crate::deck::Deck::text(cx, "show.insert.shape", &[]);
             let [insert, _] = super::menus((false, false, false), cx);
-            let names = insert.items.iter().filter_map(|item| match item {
-                gpui::MenuItem::Action { name, .. } => Some(name.clone()),
+            let names = |items: &[gpui::MenuItem]| -> Vec<_> {
+                let names = items.iter().filter_map(|item| match item {
+                    gpui::MenuItem::Action { name, .. } => Some(name.clone()),
+                    _ => None,
+                });
+                names.collect()
+            };
+            let shapes = insert.items.iter().find_map(|item| match item {
+                gpui::MenuItem::Submenu(menu) if menu.name == shape => Some(names(&menu.items)),
                 _ => None,
             });
-            let names: Vec<_> = names.collect();
+            assert_eq!(shapes.map(|shapes| shapes.len()), Some(6), "six shapes");
+            let names = names(&insert.items);
             assert!(names.contains(&link), "Insert offers a hyperlink");
             (names.contains(&media), names.len())
         });
         assert_eq!(offered, ely_platform::media::BUILT);
-        assert!(total >= 12, "the rest stay: {total}");
+        assert!(total >= 6, "the rest stay: {total}");
     }
 }

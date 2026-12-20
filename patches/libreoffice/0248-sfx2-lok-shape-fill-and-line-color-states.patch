@@ -1,0 +1,20 @@
+sfx2: LOK sends a shape's fill and line color states
+
+#260: ElyDoc's object panel needs a shape's fill and line colors to
+show them and to offer the custom color picker. .uno:FillColor and
+.uno:XLineColor were not in the LOK state list, so no STATE_CHANGED
+carried them. Both now go out as color payloads, the same as
+BackgroundColor: the color as a number, -1 when unset or disabled.
+
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -1291,6 +1291,9 @@
+         { u"ElyListLevels", { PayloadType::StringPayload, true } },
+         { u"ElyNumberFrom", { PayloadType::StringPayload, true } },
+         { u"ElyNumberJoin", { PayloadType::EnabledPayload, true } },
++        // Ely #260: a shape's fill and line, for ElyDoc's panel.
++        { u"FillColor", { PayloadType::ColorPayload, true } },
++        { u"XLineColor", { PayloadType::ColorPayload, true } },
+         { u"AttributePageSize", { PayloadType::SizePayload, true } },
+         { u"AttributePage", { PayloadType::PageItemPayload, true } },
+         { u"PageLRMargin", { PayloadType::MarginsPayload, true } },

@@ -293,3 +293,48 @@ fn a_text_box_takes_character_formats() {
     });
     settle(&cx, state(".uno:DefaultBullet", "true"));
 }
+
+#[test]
+fn two_shapes_merge_into_one_and_undo_brings_both_back() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let count = |n: usize| move |o: &Objects| o.objects.len() == n;
+    act(
+        &mut cx,
+        &deck,
+        ("draw.shape", &["rectangle", "true"]),
+        count(3),
+    );
+    act(
+        &mut cx,
+        &deck,
+        ("draw.shape", &["ellipse", "true"]),
+        count(4),
+    );
+    let merge = |app: &gpui::App| {
+        let tab = deck.read(app).active_tab()?;
+        let state = tab.view.read(app).state(".uno:Merge")?;
+        Some(state.to_string())
+    };
+    // One shape alone: the kernel refuses a merge.
+    settle(&cx, |app| merge(app).as_deref() == Some("disabled"));
+    update(&mut cx, &deck, |deck, cx| {
+        deck.select_objects(&["2".into(), "3".into()], cx)
+    });
+    settle(&cx, |app| merge(app).as_deref() == Some("enabled"));
+    for id in ["object.union", "object.intersect", "object.subtract"] {
+        act(&mut cx, &deck, (id, &[]), count(3));
+        update(&mut cx, &deck, |deck, cx| {
+            deck.run_active("edit.undo", &[], cx)
+        });
+        settle(&cx, |app| objects(app, &deck).is_some_and(|o| count(4)(&o)));
+        update(&mut cx, &deck, |deck, cx| {
+            deck.select_objects(&["2".into(), "3".into()], cx)
+        });
+        settle(&cx, |app| merge(app).as_deref() == Some("enabled"));
+    }
+}

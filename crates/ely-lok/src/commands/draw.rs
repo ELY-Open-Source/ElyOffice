@@ -185,6 +185,9 @@ pub(super) const ROWS: &[Command] = &[
     ),
     command("object.group", ".uno:FormatGroup", &[], Check::Undoable),
     command("object.ungroup", ".uno:FormatUngroup", &[], Check::Undoable),
+    command("object.union", ".uno:Merge", &[], Check::Undoable),
+    command("object.intersect", ".uno:Intersect", &[], Check::Undoable),
+    command("object.subtract", ".uno:Substract", &[], Check::Undoable),
     command(
         "text.fit",
         ".uno:TextAutoFitToSize",

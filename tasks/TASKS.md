@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-20T09:17:00Z
+上次扫描：2026-12-20T13:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3891,15 +3891,22 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [x] R30.26 新议题 #258（hiwt88-dotcom，2026-12-20T07:21Z，enhancement）：ElyTable 设货币格式要自己输代码，请改成 Office 那样的下拉选择（PRD §9 TABLE-07）。查：格式面板 `apps/ely-table/src/format.rs` 的“货币”只发 `.uno:NumberFormatCurrency`（按 en-US 区域即 $），别的币种只能在代码框里输
   - 已做：格式为货币时多“货币符号”下拉（`CURRENCIES` 七种，经 `apply_code` 校验套用，按代码前缀回显）；key `table.format.symbol` 八语（writer 撰）；测试 `each_listed_currency_sets_a_currency_code_the_row_names`；审查 `tasks/reviews/R30-g-r1.md` 通过；verify 3445 通过、0 失败
   - 已办：留言 7884559046（writer 撰，带 `<!-- ely:R30.26:done -->`），#258 已关闭（completed）
-- [!] R30.27 新议题 #260（magisk-for-arm，2026-12-20T08:50Z，enhancement，App 填 ElyOffice）：插入图形四项：形状放进插入菜单的二级菜单；插入时可选自定义颜色；“蒙版的组合”；移动图形时图形与选框一起动（PRD §10 SHOW-04）。未写哪个应用；第三、四项所指不明，先问报告者（哪个应用、第三项要的效果、第四项现在的样子）
+- [x] R30.27 新议题 #260（magisk-for-arm，2026-12-20T08:50Z，enhancement，App 填 ElyOffice）：插入图形四项：形状放进插入菜单的二级菜单；插入时可选自定义颜色；“蒙版的组合”；移动图形时图形与选框一起动（PRD §10 SHOW-04）。未写哪个应用；第三、四项所指不明，先问报告者（哪个应用、第三项要的效果、第四项现在的样子）
   - 已办：#260 留言提问（writer 撰 `github.260.ask`，带 `<!-- ely:R30.27:ask -->`），请求留言 7884152629；[!] 等报告者回复，不挡发布
   - 2026-12-20T11:35Z 报告者答（留言 7885948184）：要 Doc 与 Show；要“合并形状”的联合、相交、剪除；移动时图形跟随鼠标。转为可做，拆成 R30.27a 至 d，动手前问 advisor（拆分后）
-  - [ ] R30.27a 插入菜单的“形状”二级菜单：ElyDoc 的矩形、椭圆、三角形（`apps/ely-doc/src/objects.rs` 的 `items`），ElyShow 的矩形、椭圆、三角形、直线、箭头、连接线（`apps/ely-show/src/insert.rs` 的 `menus`）；文本框留在一级；新 key `doc.insert.shape`、`show.insert.shape`（writer 撰）
-  - [ ] R30.27b 自定义颜色：共用的 `ely_office::panel::palette` 弹层在色板下加组件库 `forms::ColorPicker`（ElyDoc `tint.rs` 已用），取定即发同一命令；ElyShow 的填充、线条随之可选任意色。ElyDoc 的对象组现无填充、线条行：查 Writer 的 `.uno:FillColor`、`.uno:XLineColor` 对绘图形状是否可用，可用即在形状选中时加这两行
-  - [ ] R30.27c 合并形状：ElyShow 选中两个以上形状时，对象面板与格式菜单给联合（`.uno:Merge`）、相交（`.uno:Intersect`）、剪除（`.uno:Substract`），即 sd 的 `SID_POLY_MERGE` 等。ElyDoc：Writer 的 sw/sdi 与 `drawsh.cxx` 无这三个槽（engines/lo-src 查过），要内核补丁才有
-  - [ ] R30.27d 拖动时图形随指针：ElyShow 的 carry（`crates/ely-lok/src/view/carry.rs`）拖动中只移框（`handles.rs` 的 `frame`），图形松手才到。ElyDoc 不走 carry，拖动交给内核，过程中只有内核的框。做法待 advisor 定
+  - [x] R30.27a 插入菜单的“形状”二级菜单：ElyDoc 的矩形、椭圆、三角形（`apps/ely-doc/src/objects.rs` 的 `items`），ElyShow 的矩形、椭圆、三角形、直线、箭头、连接线（`apps/ely-show/src/insert.rs` 的 `menus`）；文本框留在一级；新 key `doc.insert.shape`、`show.insert.shape`（writer 撰）
+  - [x] R30.27b 自定义颜色：共用的 `ely_office::panel::palette` 弹层在色板下加组件库 `forms::ColorPicker`（ElyDoc `tint.rs` 已用），取定即发同一命令；ElyShow 的填充、线条随之可选任意色。ElyDoc 的对象组现无填充、线条行：查 Writer 的 `.uno:FillColor`、`.uno:XLineColor` 对绘图形状是否可用，可用即在形状选中时加这两行
+  - [x] R30.27c 合并形状：ElyShow 选中两个以上形状时，对象面板与格式菜单给联合（`.uno:Merge`）、相交（`.uno:Intersect`）、剪除（`.uno:Substract`），即 sd 的 `SID_POLY_MERGE` 等。ElyDoc：Writer 的 sw/sdi 与 `drawsh.cxx` 无这三个槽（engines/lo-src 查过），要内核补丁才有
+  - [x] R30.27d 拖动时图形随指针：ElyShow 的 carry（`crates/ely-lok/src/view/carry.rs`）拖动中只移框（`handles.rs` 的 `frame`），图形松手才到。ElyDoc 不走 carry，拖动交给内核，过程中只有内核的框。做法待 advisor 定
   - advisor (a)（2026-12-20）：拆分与顺序 a→b→c→d 照做。b 的五处 palette 调用逐处核对能收任意色。c 只做 ElyShow，命令进 `COMMANDS`，可用与否读命令状态，测一步撤销；ElyDoc 不做内核补丁（Writer 的形状要 SwDrawContact 与框架格式，svx 的合并裸插对象），答复报告者并另记待办、不排期。d 取图块裁剪画成半透明影子（约 60%），原处留到松手；ElyShow（d1，carry 的框）与 ElyDoc（d2，内核拖动中报的框）同批，ElyDoc 不改走 carry；d2 的框不够密或按下时框未到即只交 d1，d2 留待办。d 测多选、旋转、部分在视口外或图块未到。b、c 的文案八语，`docs/help.md` 补一句
-  - 文案（writer 撰，八语）：`doc.insert.shape`、`show.insert.shape`、`office.props.custom`、`office.props.apply`、`doc.props.fill`、`doc.props.line`、`doc.props.no_fill`、`doc.props.no_line`、`show.object.combine`、`show.object.union`、`show.object.intersect`、`show.object.subtract`、`show.why.combine`
+  - 文案（writer 撰，八语）：`doc.insert.shape`、`show.insert.shape`、`office.props.custom`、`office.props.apply`、`doc.props.fill`、`doc.props.line`、`doc.props.no_fill`、`doc.props.no_line`、`show.object.combine`、`show.object.union`、`show.object.intersect`、`show.object.subtract`、`show.why.combine`；`doc.props.line` 与已有的行距键重名，改名 `doc.props.outline`，正文不变；`docs/help.md` 新节“ElyDoc、ElyShow 的形状”与答复 `github.260.done`（writer 撰；第 3 条初稿“效果同 PowerPoint”与“占位符、图片、表格不可用”是 lead 给错的事实，内核 `ImpCanConvertForCombine1` 只拒不能转路径的对象，退回重写）
+  - 实现（2026-12-20）：a 两个应用的子菜单。b `ely_office::panel::palette` 加 `ColorPicker` 与“应用”，六处调用的参数范围收 0 至 0xFFFFFF；ElyDoc 的填充、轮廓两行要内核报形状的颜色，`FillColor`、`XLineColor` 不在 LOK 的状态表（`unoctitm.cxx` 的 `GetKitUnoCommandList`），加补丁 0248（advisor 的 (a) 说本轮不需新补丁，指 c；b 的这两行要它，未另问）；本机内核带 0248 重建（内核编号 8b628fab），Omarchy、Mac 两套、7884 的共享引擎发布前须重建到 0248。c `COMMANDS` 加 `object.union`、`object.intersect`、`object.subtract`，对象面板“排列”组与右键菜单的二级菜单，可用与否读内核状态。d1 `crates/ely-lok/src/view/shade.rs`：拖动中按按下时的框裁出图块，以 60% 不透明画在 carry 的框里，松手即无；图块未到时不画
+  - d2 不交：Writer 拖动中不报框（svx `SdrDragView::MovDragObj` 不调 `SetMarkHandles`，只在 `EndDragObj`、`BrkDragObj` 报），照 advisor 留待办
+  - 测试：`shapes_sit_in_their_own_submenu`、`insert_media_shows_only_where_it_plays`、`a_picked_color_goes_out_as_its_own_rgb`、`a_shape_reports_and_takes_any_fill_and_outline_color`（内核 0248）、`two_shapes_merge_into_one_and_undo_brings_both_back`、`the_copy_takes_only_the_tiles_under_the_pressed_frame`（图块未到、页面平移）、`a_dragged_object_follows_snaps_and_lands_where_dropped` 加影子的位置与松手即无（像素部分只在 macOS 跑）；reviewer 第 1 轮 a、b、c PASS，d FAIL（多选、旋转、部分在视口外无测试，`tasks/reviews/R30-h-r1.md`），补 `a_selection_or_a_turned_shape_drags_its_copy`（两个选中、转 30° 的形状）与 shade 单测的部分在视口外一例；第 2 轮 PASS（`tasks/reviews/R30-h-r2.md`）
+  - 本机 verify 通过：测试 3451 过、0 败、10 忽略，日志 `.work/verify-r3027.log`（本机，未入库）
+  - 待办：#260 答复（writer 撰 `github.260.done`，带 `<!-- ely:R30.27:done -->`）并关闭
+- [ ] R30.27e ElyDoc 的合并形状：Writer 无 `SID_POLY_MERGE`，要内核补丁（形状的 SwDrawContact 与框架格式）；不排期
+- [ ] R30.27f ElyDoc 拖动时的半透明副本：内核拖动中不报框，要补丁让 `MovDragObj` 报，或 ElyDoc 改走 carry；不排期
 
 - [x] R30.24 main 的 pr.yml 红（dec74465，运行 50591144846）：checks 与 ubuntu、macOS 的 verify 皆败于 `test_build_tools_are_named_once_whatever_their_path_or_case`，测试拿 `C:\tools\rustc.exe` 当路径，Linux、macOS 的 `os.path.basename` 不拆反斜杠；Windows 的 Toolhelp 本就只给 exe 名。改测试：Unix 路径一例、Windows 只给名字一例；本机与 Omarchy（main 的 tests/perf 加本改动）`tests/perf` 皆过
   - reviewer 第 1 轮 PASS（`tasks/reviews/R30-f-r1.md`）；只改测试数据，未另跑 verify，以推送后的 pr.yml 为证
@@ -3934,6 +3941,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-20T03:48Z（T 为 01:17Z）：#257 合入后已答复关闭，此外无新议题、PR 与留言；等报告者的条目无回复；组件库 #74、#75、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 df41db3e 的 pr 与 CodeQL 皆绿。
 扫描 2026-12-20T05:17Z（T 为 03:48Z）：无新议题、PR 与留言；#227 的报告者无回复；组件库 #74、#75、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 c5c779a7 的 CodeQL 绿，pr 在跑。
+扫描 2026-12-20T13:17Z（T 为 09:17Z）：无新议题、PR 与 review；#260 报告者 11:35Z 的回复已转 R30.27a 至 f；#258、#259 只有本方的关闭答复；#227、PR #182 的作者无回复；组件库 #74、#75、#44、#38、ely-gpui-pre #2 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 cd00b8d2 的 CodeQL 绿，pr 在跑。
 
 - [ ] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
   - 依赖：组件库 #75。文件：`crates/ely-ui/src/updates/view.rs`

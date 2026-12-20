@@ -61,6 +61,40 @@ fn drag(
     }
 }
 
+/// The carried copy's tile count and place.
+fn shade(
+    cx: &mut VisualTestContext,
+    deck: &Entity<Deck>,
+) -> Option<(usize, gpui::Bounds<gpui::Pixels>)> {
+    cx.update(|_, app| {
+        deck.read(app)
+            .active_tab()
+            .expect("a tab")
+            .view
+            .read(app)
+            .shade_now()
+    })
+}
+
+/// The copy, cut from tiles, sits in the carried frame.
+fn copy_follows(cx: &mut VisualTestContext, deck: &Entity<Deck>) {
+    let (tiles, copy) = shade(cx, deck).expect("a see-through copy follows");
+    let drawn = cx.update(|_, app| {
+        let view = deck.read(app).active_tab().expect("a tab").view.clone();
+        let frame = view.read(app).carried_now().expect("carried").0;
+        view.read(app).screen_rect(frame)
+    });
+    assert!(tiles > 0, "the copy is cut from the slide's tiles");
+    let near = |a: gpui::Pixels, b: gpui::Pixels| (f32::from(a) - f32::from(b)).abs() <= 2.0;
+    assert!(
+        near(copy.origin.x, drawn.origin.x)
+            && near(copy.origin.y, drawn.origin.y)
+            && near(copy.size.width, drawn.size.width)
+            && near(copy.size.height, drawn.size.height),
+        "the copy sits in the carried frame: {copy:?} {drawn:?}"
+    );
+}
+
 fn release(cx: &mut VisualTestContext, deck: &Entity<Deck>, at: (i64, i64), keys: Modifiers) {
     let at = spot(cx, deck, at);
     cx.simulate_mouse_up(at, MouseButton::Left, keys);
@@ -108,6 +142,7 @@ fn a_dragged_object_follows_snaps_and_lands_where_dropped() {
         ..Modifiers::none()
     };
     drag(&mut shown, &deck, centre, (2_000, 1_500), alt);
+    copy_follows(&mut shown, &deck);
     let (held, lines) = carried(&mut shown, &deck).expect("carried");
     assert_eq!(lines, 0, "Alt shows no lines");
     assert!(
@@ -120,6 +155,7 @@ fn a_dragged_object_follows_snaps_and_lands_where_dropped() {
         "the kernel waits for the drop"
     );
     release(&mut shown, &deck, (centre.0 + 2_000, centre.1 + 1_500), alt);
+    assert!(shade(&mut shown, &deck).is_none(), "the drop ends the copy");
     settle(&cx, |app| {
         objects(app, &deck).is_some_and(|o| o.objects[b].rect != before)
     });
@@ -167,6 +203,67 @@ fn a_dragged_object_follows_snaps_and_lands_where_dropped() {
     });
     assert_eq!(frame(&mut shown, &deck, b), b_now, "a click moves nothing");
     assert!(carried(&mut shown, &deck).is_none());
+}
+
+/// PAIR and a turned rectangle C.
+const TURNED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:body><office:presentation>
+ <draw:page draw:name="One"><draw:rect svg:x="2cm" svg:y="10cm" svg:width="8cm" svg:height="4cm"/><draw:rect svg:x="16cm" svg:y="3cm" svg:width="8cm" svg:height="4cm"/><draw:rect draw:transform="rotate(0.5236) translate(14cm 16cm)" svg:width="6cm" svg:height="3cm"/></draw:page>
+ </office:presentation></office:body>
+</office:document>"#;
+
+#[test]
+fn a_selection_or_a_turned_shape_drags_its_copy() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = super::deck(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|cx| Theme::update(cx, |theme| theme.reduced_motion = true));
+    let path = dir.path().join("turned.fodp");
+    std::fs::write(&path, TURNED).expect("writes");
+    super::update(&mut cx, &deck, |deck, cx| deck.open_file(path.clone(), cx));
+    settle(&cx, |app| {
+        objects(app, &deck).is_some_and(|o| o.objects.len() == 3)
+    });
+    act(&mut cx, &deck, ("object.select", &["0", "false"]), |o| {
+        o.objects[0].selected
+    });
+    act(&mut cx, &deck, ("object.select", &["1", "true"]), |o| {
+        o.objects[0].selected && o.objects[1].selected
+    });
+    let window = cx.add_window(|_, _| Host(deck.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    let alt = Modifiers {
+        alt: true,
+        ..Modifiers::none()
+    };
+    // Both selected: one copy over the pair's frame.
+    let a = frame(&mut shown, &deck, 0);
+    let on_a = (a.0 + a.2 / 2, a.1 + a.3 / 2);
+    drag(&mut shown, &deck, on_a, (1_000, -1_000), alt);
+    copy_follows(&mut shown, &deck);
+    let (held, _) = carried(&mut shown, &deck).expect("carried");
+    assert!(held.2 > tw(a.2) * 2, "the pair is carried: {held:?}");
+    release(&mut shown, &deck, (on_a.0 + 1_000, on_a.1 - 1_000), alt);
+    assert!(shade(&mut shown, &deck).is_none(), "the drop ends the copy");
+    super::quiet(&cx, &deck);
+    // A turned shape: the copy covers its upright bounds.
+    act(&mut cx, &deck, ("object.select", &["2", "false"]), |o| {
+        o.objects[2].selected && !o.objects[0].selected
+    });
+    let c = frame(&mut shown, &deck, 2);
+    assert!(c.3 > 3_000, "C's bounds are taller than its side: {c:?}");
+    let on_c = (c.0 + c.2 / 2, c.1 + c.3 / 2);
+    drag(&mut shown, &deck, on_c, (-1_500, -1_000), alt);
+    copy_follows(&mut shown, &deck);
+    release(&mut shown, &deck, (on_c.0 - 1_500, on_c.1 - 1_000), alt);
+    assert!(shade(&mut shown, &deck).is_none(), "the drop ends the copy");
 }
 
 #[test]

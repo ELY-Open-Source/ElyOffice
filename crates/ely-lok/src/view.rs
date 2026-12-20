@@ -42,6 +42,7 @@ mod reveal;
 mod zoom;
 pub use zoom::{ViewPlace, ZOOM_STEPS, Zoomed};
 mod scroll;
+mod shade;
 mod sheet;
 mod snap;
 mod states;
@@ -164,6 +165,8 @@ pub struct LokView {
     grip: Option<handles::Grip>,
     slide: Option<carry::Slide>,
     carry: Option<carry::Carry>,
+    /// The carried copy this frame paints.
+    shade: Option<shade::Shade>,
     borders: borders::Borders,
     handle_size: Pixels,
     states: states::States,
@@ -311,6 +314,7 @@ impl LokView {
             grip: None,
             slide: None,
             carry: None,
+            shade: None,
             borders: Default::default(),
             handle_size: px(6.0),
             states: Default::default(),

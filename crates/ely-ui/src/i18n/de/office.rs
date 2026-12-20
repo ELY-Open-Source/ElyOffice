@@ -285,6 +285,8 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("office.untitled", "Unbenannt {n}"),
     ("office.props.automatic", "Automatisch"),
     ("office.props.mixed", "Gemischt"),
+    ("office.props.custom", "Eigene Farbe"),
+    ("office.props.apply", "Übernehmen"),
     ("office.props.disabled_named", "{action}: {why}"),
     ("office.view.text", "Dokument"),
     ("office.view.sheet", "Tabellendokument"),

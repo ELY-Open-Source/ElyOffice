@@ -376,11 +376,18 @@ impl Panel {
                 sel.can_ungroup,
             ),
         ]);
+        let combine = row([
+            ("object.union", "show.object.union"),
+            ("object.intersect", "show.object.intersect"),
+            ("object.subtract", "show.object.subtract"),
+        ]
+        .map(|(id, key)| kernel::button(self, id, key, "show.why.combine", cx)));
         let tip = |key: &str| Deck::text(cx, key, &[]);
         PropertyGroup::new(tip("show.object.arrange"))
             .row(tip("show.object.order"), order)
             .row(tip("show.object.align_to"), align)
             .row(tip("show.object.spread"), spread)
             .row(tip("show.object.grouping"), group)
+            .row(tip("show.object.combine"), combine)
     }
 }

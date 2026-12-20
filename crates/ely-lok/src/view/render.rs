@@ -80,6 +80,7 @@ impl Render for LokView {
         self.paint_light();
         self.hear(window, cx);
         let this = cx.entity().clone();
+        let shade = self.shade_layer(this.clone());
         let paper = self.page_color();
         let room = Bounds::new(self.origin, size(px(self.viewport.0), px(self.viewport.1)));
         let rem = window.rem_size();
@@ -178,6 +179,15 @@ impl Render for LokView {
                                 },
                             );
                         }
+                        let shade = painted.shade.map(|(from, to)| {
+                            let page = painted
+                                .pages
+                                .iter()
+                                .find(|(page, _)| page.intersects(&from));
+                            let dx = page.map_or(px(0.0), |(_, dx)| *dx);
+                            super::shade::Shade::cut(&painted.tiles, dx, (from, to))
+                        });
+                        this.update(app, |view, _| view.shade = shade);
                         if this.read(app).clock.waiting() {
                             this.update(app, |view, _| view.clock.painted(painted.shows, failed));
                         }
@@ -315,6 +325,7 @@ impl Render for LokView {
                 )
                 .size_full(),
             )
+            .children(shade)
             .children(self.tip_areas())
             .children(self.hints(cx))
             .children(bars)
@@ -337,6 +348,8 @@ pub(super) struct Painted {
     pub(super) cell: Option<Bounds<Pixels>>,
     /// The selected object's frame and handle squares.
     pub(super) frame: Option<(Bounds<Pixels>, Vec<Bounds<Pixels>>, bool)>,
+    /// A carried object's pressed and carried frames.
+    pub(super) shade: Option<(Bounds<Pixels>, Bounds<Pixels>)>,
     /// The references of a formula being typed.
     pub(super) marks: Vec<(Bounds<Pixels>, gpui::Hsla)>,
     /// A held table border's guide line.
@@ -512,10 +525,20 @@ impl LokView {
         let rect = |rect: Rect| self.screen_rect(rect);
         let caret = self.text_caret(self.seen()).filter(|_| self.cursor_visible);
         let half = self.handle_size / 2.0;
+        // Sheets and decks keep their pane clipping.
+        let place = |frame: Rect, page: i32| {
+            let (x, y, w, h) = frame;
+            match self.seen().4 {
+                0 => rect(frame),
+                _ => Bounds::from_corners(
+                    self.window_point_on((x, y), page),
+                    self.window_point_on((x + w, y + h), page),
+                ),
+            }
+        };
         let frame = self.frame().map(|frame| {
             // A dragged frame keeps the page it was pressed on.
             let page = self.grip.map_or(frame.1, |grip| grip.from.1);
-            let (x, y, w, h) = frame;
             let squares = handles::points(frame)
                 .iter()
                 .map(|&(x, y)| Bounds {
@@ -523,16 +546,11 @@ impl LokView {
                     size: size(self.handle_size, self.handle_size),
                 })
                 .collect();
-            // Sheets and decks keep their pane clipping.
-            let placed = match self.seen().4 {
-                0 => rect(frame),
-                _ => Bounds::from_corners(
-                    self.window_point_on((x, y), page),
-                    self.window_point_on((x + w, y + h), page),
-                ),
-            };
-            (placed, squares, self.cropping)
+            (place(frame, page), squares, self.cropping)
         });
+        let shade = self
+            .shadow()
+            .map(|(from, to)| (place(from, from.1), place(to, from.1)));
         Painted {
             pages,
             tiles,
@@ -542,6 +560,7 @@ impl LokView {
             caret,
             cell: self.cell.cursor.map(rect),
             frame,
+            shade,
             marks: self.marks(),
             guide: self.guide(),
             lines: self

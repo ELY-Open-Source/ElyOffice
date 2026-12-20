@@ -62,9 +62,14 @@ pub enum Pick {
     DeleteColumns,
     DeleteTable,
     Merge,
+    Union,
+    Intersect,
+    Subtract,
 }
 
 const CLIPBOARD: [Pick; 3] = [Pick::Cut, Pick::Copy, Pick::Paste];
+
+const COMBINE: [Pick; 3] = [Pick::Union, Pick::Intersect, Pick::Subtract];
 
 const LAYOUT_PICKS: [Pick; 12] = [
     Pick::Layout(0),
@@ -99,6 +104,7 @@ const TEXT: &[Entry<Pick>] = &[
 const OBJECT: &[Entry<Pick>] = &[
     Entry::Line,
     Entry::Sub("show.object.grouping", &[Pick::Group, Pick::Ungroup]),
+    Entry::Sub("show.object.combine", &COMBINE),
     Entry::Sub("office.menu.front", &[Pick::Front, Pick::Forward]),
     Entry::Sub("office.menu.back", &[Pick::Back, Pick::Backward]),
     Entry::Line,
@@ -165,6 +171,9 @@ impl menu::Pick for Pick {
             Pick::Numbering => ("doc.props.numbering", ".uno:DefaultNumbering"),
             Pick::Group => ("show.object.group", ".uno:FormatGroup"),
             Pick::Ungroup => ("show.object.ungroup", ".uno:FormatUngroup"),
+            Pick::Union => ("show.object.union", ".uno:Merge"),
+            Pick::Intersect => ("show.object.intersect", ".uno:Intersect"),
+            Pick::Subtract => ("show.object.subtract", ".uno:Substract"),
             Pick::Front => ("office.menu.front", ".uno:BringToFront"),
             Pick::Forward => ("office.menu.forward", ".uno:ObjectForwardOne"),
             Pick::Back => ("office.menu.back", ".uno:SendToBack"),
@@ -298,6 +307,9 @@ impl Deck {
             Pick::DeleteColumns => "table.delete_columns",
             Pick::DeleteTable => "table.delete",
             Pick::Merge => "table.merge",
+            Pick::Union => "object.union",
+            Pick::Intersect => "object.intersect",
+            Pick::Subtract => "object.subtract",
         };
         self.object_command(id, &[], cx);
     }

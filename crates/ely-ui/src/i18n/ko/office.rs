@@ -270,6 +270,8 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("office.untitled", "제목 없음 {n}"),
     ("office.props.automatic", "자동"),
     ("office.props.mixed", "혼합"),
+    ("office.props.custom", "맞춤 색상"),
+    ("office.props.apply", "적용"),
     ("office.props.disabled_named", "{action}: {why}"),
     ("office.view.text", "문서"),
     ("office.view.sheet", "스프레드시트"),

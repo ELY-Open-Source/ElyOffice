@@ -190,6 +190,12 @@ impl LokView {
         self.carry.as_ref()?.moved.as_ref()
     }
 
+    /// The pressed frame and its carried place, once moved.
+    pub(super) fn shadow(&self) -> Option<(Rect, Rect)> {
+        let carry = self.carry.as_ref()?;
+        carry.moved.as_ref().map(|(to, _)| (carry.frame, *to))
+    }
+
     /// The carried frame and how many lines show (tests).
     #[cfg(any(test, feature = "test-support"))]
     pub fn carried_now(&self) -> Option<(Rect, usize)> {

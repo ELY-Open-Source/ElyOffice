@@ -2,7 +2,7 @@
 
 use ely_gpui_component::{
     buttons::{Button, ToggleButton, ToggleItem},
-    forms::{Choice, ColorPalette, ColorSwatch, Combobox, TextInput},
+    forms::{Choice, ColorPalette, ColorPicker, ColorSwatch, Combobox, TextInput},
     overlays::Popover,
     primitives::{IconName, Tooltip},
     theme::{ActiveTheme as _, ControlSize},
@@ -10,8 +10,8 @@ use ely_gpui_component::{
 use ely_lok::show::Paint;
 use gpui::{
     AnyElement, App, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    rgb,
+    ParentElement as _, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    div, rgb,
 };
 
 mod size;
@@ -22,6 +22,13 @@ pub const COLORS: [u32; 10] = [
     0x000000, 0x808080, 0xFF0000, 0xFF8000, 0xFFFF00, 0x00A933, 0x00FFFF, 0x2A6099, 0x800080,
     0xFFFFFF,
 ];
+
+/// `color` as 0xRRGGBB.
+pub fn rgb_of(color: Hsla) -> u32 {
+    let Rgba { r, g, b, .. } = Rgba::from(color);
+    let byte = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
+    (byte(r) << 16) | (byte(g) << 8) | byte(b)
+}
 
 /// A panel that edits one document through table commands.
 pub trait Panel: Sized + 'static {
@@ -145,7 +152,42 @@ pub fn palette<P: Panel>(
                 .tooltip(tip)
                 .on_click(move |window, cx| toggle(window, cx))
         },
-        move |close, _, _| {
+        move |close, window, cx| {
+            let start = match current {
+                Paint::Color(color) => Hsla::from(rgb(color)),
+                _ => gpui::black(),
+            };
+            let custom = window.use_keyed_state(
+                SharedString::from(format!("{command}-custom")),
+                cx,
+                |_, _| start,
+            );
+            let shown = *custom.read(cx);
+            let picker = ColorPicker::new(SharedString::from(format!("{command}-picker")), shown)
+                .opaque()
+                .on_change({
+                    let custom = custom.clone();
+                    move |color, _, cx| {
+                        custom.update(cx, |custom, cx| {
+                            *custom = color;
+                            cx.notify();
+                        })
+                    }
+                });
+            let apply = Button::new(
+                SharedString::from(format!("{command}-apply")),
+                text(cx, "office.props.apply"),
+            )
+            .size(ControlSize::Sm)
+            .on_click({
+                let (close, this) = (close.clone(), this.clone());
+                move |_, window, cx| {
+                    let color = rgb_of(*custom.read(cx));
+                    log::info!("panel: {command} takes custom #{color:06X}");
+                    close(window, cx);
+                    send(&this, command, &[&color.to_string()], cx)
+                }
+            });
             let swatches = COLORS.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
             let picked = this.clone();
             let mut palette = ColorPalette::new(SharedString::from(command), swatches.clone())
@@ -181,6 +223,9 @@ pub fn palette<P: Panel>(
                 .gap_2()
                 .p_2()
                 .child(palette)
+                .child(muted(text(cx, "office.props.custom"), cx))
+                .child(picker)
+                .child(apply)
                 .children(clear)
         },
     );
@@ -373,6 +418,13 @@ mod tests {
         assert_eq!(lacking(Some("宋体")).as_deref(), Some("宋体"));
         for state in [None, Some(""), Some("SimSun"), Some(ely_lok::MIXED)] {
             assert_eq!(lacking(state), None, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_picked_color_goes_out_as_its_own_rgb() {
+        for color in [0x000000, 0x123456, 0xABCDEF, 0xFFFFFF] {
+            assert_eq!(super::rgb_of(gpui::Hsla::from(gpui::rgb(color))), color);
         }
     }
 }

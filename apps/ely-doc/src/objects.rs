@@ -1,6 +1,6 @@
 //! Insert text box and basic shapes (DOC-08).
 
-use gpui::{Context, Div, InteractiveElement as _, MenuItem, Window, actions};
+use gpui::{Context, Div, InteractiveElement as _, Menu, MenuItem, Window, actions};
 
 use crate::docs::Docs;
 
@@ -19,9 +19,11 @@ pub fn items(cx: &gpui::App) -> Vec<MenuItem> {
     let label = |key: &str| Docs::text(cx, key, &[]);
     vec![
         MenuItem::action(label("doc.insert.text_box"), InsertTextBox),
-        MenuItem::action(label("doc.insert.rectangle"), InsertRectangle),
-        MenuItem::action(label("doc.insert.ellipse"), InsertEllipse),
-        MenuItem::action(label("doc.insert.triangle"), InsertTriangle),
+        MenuItem::submenu(Menu::new(label("doc.insert.shape")).items([
+            MenuItem::action(label("doc.insert.rectangle"), InsertRectangle),
+            MenuItem::action(label("doc.insert.ellipse"), InsertEllipse),
+            MenuItem::action(label("doc.insert.triangle"), InsertTriangle),
+        ])),
     ]
 }
 
@@ -63,5 +65,29 @@ impl Docs {
         cx: &mut Context<Self>,
     ) {
         self.run_active("draw.shape", &["isosceles-triangle", "true"], cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn shapes_sit_in_their_own_submenu() {
+        let cx = gpui::TestAppContext::single();
+        cx.update(ely_gpui_component::init_for_tests);
+        cx.update(|cx| {
+            ely_ui::settings::install_defaults(cx);
+            ely_ui::i18n::install_as("en-US", cx);
+            let shape = crate::docs::Docs::text(cx, "doc.insert.shape", &[]);
+            let items = super::items(cx);
+            assert!(
+                matches!(&items[0], gpui::MenuItem::Action { .. }),
+                "text box first"
+            );
+            let shapes = items.iter().find_map(|item| match item {
+                gpui::MenuItem::Submenu(menu) if menu.name == shape => Some(menu.items.len()),
+                _ => None,
+            });
+            assert_eq!(shapes, Some(3), "rectangle, ellipse, triangle");
+        });
     }
 }
