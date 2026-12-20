@@ -221,7 +221,7 @@ impl MiniBar {
             cx,
         );
         let border = cx.theme().colors.border;
-        let sep = || div().w(px(1.0)).h(px(16.0)).mx_0p5().bg(border);
+        let sep = || div().w(px(1.0)).h(gpui::rems(1.0)).mx_0p5().bg(border);
         // Keys and the pointer stay with the page's selection.
         let tools = div()
             .debug_selector(|| "doc-selection-bar".into())

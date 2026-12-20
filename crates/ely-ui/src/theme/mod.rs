@@ -1,7 +1,7 @@
 use ely_gpui_component::theme::{ActiveTheme as _, Mode, Theme};
 use ely_platform::settings::{Appearance, Shared, ThemePreset, UI_TEXT_SIZES};
 use ely_platform::{accessibility, env, omarchy_current_dir};
-use gpui::{App, Global, SharedString, Window, WindowAppearance};
+use gpui::{App, Global, Pixels, SharedString, Window, WindowAppearance, px};
 
 pub mod omarchy;
 pub mod presets;
@@ -99,6 +99,11 @@ pub fn install(cx: &mut App) {
         None => log::info!("theme: no Omarchy on this machine"),
     }
     apply(cx, true);
+    cx.on_text_scale_factor_change(scale_windows).detach();
+    let scale = text_scale(cx);
+    if scale != 1.0 {
+        log::info!("theme: text scale {scale}");
+    }
 }
 
 /// Follows changed settings: text, motion, appearance and Omarchy sync.
@@ -222,8 +227,57 @@ fn scrollbars(cx: &mut App) {
     );
 }
 
-/// Re-applies the theme when the system appearance changes.
-pub fn follow_system(window: &mut Window) {
+/// The system's text scale, defaulting to 1.0 if unusable.
+pub(crate) fn text_scale(cx: &App) -> f32 {
+    sanitize_scale(cx.text_scale_factor())
+}
+
+fn sanitize_scale(scale: f32) -> f32 {
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
+/// One rem at the system's text scale.
+pub(crate) fn rem_size(cx: &App) -> Pixels {
+    let base = cx
+        .try_global::<Theme>()
+        .map_or(px(16.0), |theme| theme.base_rem());
+    base * text_scale(cx)
+}
+
+/// Applies the system's text scale to `window`.
+pub fn scale_window(window: &mut Window, cx: &App) {
+    let target = rem_size(cx);
+    if window.rem_size() != target {
+        window.set_rem_size(target);
+        window.refresh();
+    }
+}
+
+fn scale_windows(cx: &mut App) {
+    let factor = text_scale(cx);
+    let target = rem_size(cx);
+    log::info!("theme: text scale {factor}, rem {target:?}");
+    apply_rem_size(target, cx);
+}
+
+fn apply_rem_size(target: Pixels, cx: &mut App) {
+    for handle in cx.windows() {
+        let _ = handle.update(cx, |_, window, _| {
+            if window.rem_size() != target {
+                window.set_rem_size(target);
+                window.refresh();
+            }
+        });
+    }
+}
+
+/// Follows system appearance and applies system text scale.
+pub fn follow_system(window: &mut Window, cx: &App) {
+    scale_window(window, cx);
     window
         .observe_window_appearance(|_, cx| apply(cx, false))
         .detach();
@@ -303,7 +357,9 @@ fn window_appearance(mode: Mode) -> WindowAppearance {
 
 #[cfg(test)]
 mod tests {
-    use super::system_font;
+    use gpui::{EmptyView, TestAppContext, px};
+
+    use super::{apply_rem_size, sanitize_scale, system_font};
 
     #[test]
     fn the_default_is_the_first_installed_family_and_stops_there() {
@@ -325,5 +381,32 @@ mod tests {
             Some("Segoe UI Variable Text")
         );
         assert_eq!(system_font(Vec::new(), |_| true), None);
+    }
+
+    #[test]
+    fn system_text_scale_rejects_unusable_factors() {
+        assert_eq!(sanitize_scale(1.0), 1.0);
+        assert_eq!(sanitize_scale(1.6364), 1.6364);
+        assert_eq!(sanitize_scale(0.75), 0.75);
+        assert_eq!(sanitize_scale(0.0), 1.0);
+        assert_eq!(sanitize_scale(-1.5), 1.0);
+        assert_eq!(sanitize_scale(f32::NAN), 1.0);
+        assert_eq!(sanitize_scale(f32::INFINITY), 1.0);
+    }
+
+    #[gpui::test]
+    fn text_scale_updates_every_open_window(cx: &mut TestAppContext) {
+        let first = cx.add_window(|_, _| EmptyView);
+        let second = cx.add_window(|_, _| EmptyView);
+        let target = px(16.0 * 1.6364);
+        cx.update(|cx| apply_rem_size(target, cx));
+        assert_eq!(
+            first.update(cx, |_, window, _| window.rem_size()).unwrap(),
+            target
+        );
+        assert_eq!(
+            second.update(cx, |_, window, _| window.rem_size()).unwrap(),
+            target
+        );
     }
 }

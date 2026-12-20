@@ -496,6 +496,7 @@ fn open(
     let (built, joins, ends) = (present.clone(), present.clone(), present.downgrade());
     let start = move |cx: &mut App| {
         cx.open_window(options, move |window, cx| {
+            ely_ui::scale_window(window, cx);
             ely_office::present::cover(window);
             let handle = window.window_handle();
             let view = cx.new(|cx| screens::Screen::new(built, presenter, cx));

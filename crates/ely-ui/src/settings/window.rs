@@ -51,6 +51,7 @@ pub fn open(app: AppId, cx: &mut gpui::App) {
     }
     let start = move |cx: &mut gpui::App| {
         cx.open_window(options, move |window, cx| {
+            crate::theme::follow_system(window, cx);
             cx.new(|cx| SettingsView::new(app, window, cx))
         })
     };

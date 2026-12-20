@@ -127,8 +127,12 @@ impl Mail {
         if let (Some(bar), Some(name)) = (options.titlebar.as_mut(), path.file_name()) {
             bar.title = Some(name.to_string_lossy().into_owned().into());
         }
-        let start =
-            move |cx: &mut App| cx.open_window(options, |_, cx| cx.new(|cx| Eml::new(path, cx)));
+        let start = move |cx: &mut App| {
+            cx.open_window(options, |window, cx| {
+                ely_ui::scale_window(window, cx);
+                cx.new(|cx| Eml::new(path, cx))
+            })
+        };
         let this = cx.weak_entity();
         let done = move |opened: Result<WindowHandle<Eml>, Unopened>, cx: &mut App| match opened {
             Ok(_) => log::info!("mail: a message file opened"),

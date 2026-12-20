@@ -170,6 +170,7 @@ pub fn show_window(
         true => {
             let start = move |cx: &mut App| {
                 cx.open_window(options, |window, cx| {
+                    ely_ui::scale_window(window, cx);
                     cover(window);
                     let view = cx.new(|cx| Presenter::new(built, cx));
                     end_with(ends, &view, window, cx);
@@ -186,6 +187,7 @@ pub fn show_window(
         false => {
             let start = move |cx: &mut App| {
                 cx.open_window(options, |window, cx| {
+                    ely_ui::scale_window(window, cx);
                     cover(window);
                     let view = cx.new(|cx| Audience::new(built, cx));
                     end_with(ends, &view, window, cx);

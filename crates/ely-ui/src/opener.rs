@@ -66,7 +66,9 @@ pub fn open<V: 'static>(
                 cx.default_global::<Under>().0.remove(key);
             }
             let opened = match opened {
-                Ok(handle) => match handle.update(cx, |_, _, _| ()) {
+                Ok(handle) => match handle.update(cx, |_, window, cx| {
+                    crate::theme::scale_window(window, cx);
+                }) {
                     Ok(()) => Ok(handle),
                     Err(_) => Err(Unopened::Closed),
                 },

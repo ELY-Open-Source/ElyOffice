@@ -199,8 +199,10 @@ impl RenderOnce for Shell {
             panel::fitted(Side::Left, window, cx),
             panel::fitted(Side::Right, window, cx),
         );
+        let rem = window.rem_size();
         let (shown_left, shown_right) = panel::room(
             window.viewport_size().width,
+            rem,
             left_view.as_ref().map(|_| left),
             right_view.as_ref().map(|_| right),
         );
@@ -212,6 +214,7 @@ impl RenderOnce for Shell {
         let back = hidden_right
             && panel::room(
                 window.viewport_size().width,
+                rem,
                 left_view.as_ref().map(|_| left),
                 Some(right),
             )

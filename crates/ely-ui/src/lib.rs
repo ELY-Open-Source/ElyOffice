@@ -42,3 +42,4 @@ pub use tasks::{LongTask, TaskState};
 pub use theme::install as install_theme;
 #[cfg(any(test, feature = "test-support"))]
 pub use theme::presets::palette as preset_palette;
+pub use theme::scale_window;

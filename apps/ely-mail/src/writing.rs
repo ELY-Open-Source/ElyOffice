@@ -320,6 +320,7 @@ impl Mail {
         let (this, mail) = (cx.weak_entity(), cx.weak_entity());
         let start = move |cx: &mut App| {
             cx.open_window(options, |window, cx| {
+                ely_ui::scale_window(window, cx);
                 cx.new(|cx| Compose::new(this, opening, window, cx))
             })
         };

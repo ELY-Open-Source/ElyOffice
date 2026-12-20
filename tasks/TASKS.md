@@ -3890,9 +3890,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-20T01:17Z（T 为 2026-12-19T21:17Z）：新 PR #257；#254、#256 只有本方的关闭答复；等报告者的条目无回复；组件库 #74、ely-gpui-pre #2 仍开、无回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 54428a0f 的 pr 与 CodeQL 皆绿（其前 464d2fcc 的 pr 败于 records.py 的复审记录，54428a0f 已改）。
 
-- [ ] R30.22 外部 PR #257（OmarGonD，2026-12-19T23:02Z，head c44d7c74，+215 −49，CI 四项皆过）：ely-ui 照系统的文本缩放（GNOME `text-scaling-factor`，经 gpui 的 `cx.text_scale_factor()`）放大各窗口的 `rem_size` 并随其实时改变；窗口初始尺寸随之放大、限在主屏内；若干固定 px 尺寸改为 rem（右侧面板标题高、侧栏宽、主题色样、开始页卡片、ElyDoc 选中工具条分隔线）；`ely-ui` 加单测
+- [x] R30.22 外部 PR #257（OmarGonD，2026-12-19T23:02Z，head c44d7c74，+215 −49，CI 四项皆过）：ely-ui 照系统的文本缩放（GNOME `text-scaling-factor`，经 gpui 的 `cx.text_scale_factor()`）放大各窗口的 `rem_size` 并随其实时改变；窗口初始尺寸随之放大、限在主屏内；若干固定 px 尺寸改为 rem（右侧面板标题高、侧栏宽、主题色样、开始页卡片、ElyDoc 选中工具条分隔线）；`ely-ui` 加单测
   - 依赖：无。文件：`crates/ely-ui/src/theme/mod.rs`、`run.rs`、`opener.rs`、`shell/`、`settings/`、`crates/ely-office/src/start.rs`、`apps/ely-doc/src/minibar.rs`
+  - 2026-12-20：本地 `git merge --no-ff` 合入 c44d7c74，lead 加修：各应用自建的窗口（ElyMail 邮件文件与写信、ElyPDF 演示、ElyShow 演讲者与观众）在 `open_window` 构建闭包开头调 `ely_ui::scale_window`，首帧即缩放（`scale_window` 改为公开导出）。reviewer 第 1 轮 FAIL（这些窗口首帧未缩放）、第 2 轮 FAIL（更新对话框经组件库 `open_hosted` 首帧未缩放）、第 3 轮 PASS（余项本仓库修不了，记为 R30.23、组件库 #75），`tasks/reviews/R30.22-r1.md`–`r3.md`；本机 verify 测试步 3440 过、0 败、10 忽略，唯 format 败（`eml.rs`、`lib.rs` 未经 rustfmt），`cargo fmt --all` 后 fmt、`verify.py --rules` 与 clippy 过，日志 `.work/verify-r30d.log`（本机，未入库）
 
+- [ ] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
+  - 依赖：组件库 #75。文件：`crates/ely-ui/src/updates/view.rs`
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份

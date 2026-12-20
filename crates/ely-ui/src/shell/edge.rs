@@ -8,7 +8,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     AnyElement, AnyView, App, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
-    Styled as _, Window, div, px, rems,
+    Styled as _, Window, div, rems,
 };
 
 /// The right panel's header, with its hide button.
@@ -22,8 +22,9 @@ pub(super) fn bar(cx: &App) -> AnyElement {
             crate::settings::panels::show(false, false, cx);
             window.refresh();
         });
+    let height = cx.theme().control_height(ControlSize::Md);
     div()
-        .h(px(28.0))
+        .h(height)
         .px_2()
         .flex_none()
         .flex()
@@ -50,7 +51,7 @@ pub(super) fn peek(view: AnyView, width: Pixels, window: &Window, cx: &App) -> A
             window.refresh();
         });
     let header = div()
-        .h(px(28.0))
+        .h(cx.theme().control_height(ControlSize::Md))
         .px_2()
         .flex_none()
         .flex()
