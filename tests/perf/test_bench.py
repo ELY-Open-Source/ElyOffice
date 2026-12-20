@@ -423,6 +423,30 @@ class Windows(unittest.TestCase):
                 self.assertEqual(json.load(raw), kept, "--keep is untouched")
             self.assertEqual(os.listdir(out), ["raw.json"])
 
+    def test_build_tools_are_named_once_whatever_their_path_or_case(self):
+        images = [r"C:\\tools\\rustc.exe", "Cargo.EXE", "cargo.exe", "/usr/bin/ld.lld", "/usr/libexec/gcc/cc1plus",
+                  "ely-mail.exe", "linker", "explorer.exe"]
+        self.assertEqual(bench.builders(images), ["cargo", "cc1plus", "ld", "rustc"])
+        compilers = ["gcc", "g++-14", "cc", "c++", "clang++", "clang-cl.exe", "clang-19", "x86_64-linux-gnu-gcc-14"]
+        self.assertEqual(bench.builders(compilers), ["c++", "cc", "clang", "clang++", "clang-cl", "g++", "gcc"])
+        idle = ["explorer.exe", "python.exe", "python3.12", "powershell.exe", "ely-mail.exe", "ely-pdf-worker", "clangd"]
+        self.assertEqual(bench.builders(idle), [])
+
+    def test_another_build_after_its_own_stops_the_run_before_any_case(self):
+        touched = []
+        host = types.SimpleNamespace(images=lambda: ["System", "rustc.exe", "link.exe"])
+        with tempfile.TemporaryDirectory() as work, \
+             unittest.mock.patch.object(sys, "argv", ["bench.py", "--only", "PERF-02"]), \
+             unittest.mock.patch.object(bench.tempfile, "mkdtemp", lambda: work), \
+             unittest.mock.patch.object(bench.drive, "sh", lambda *a, **k: touched.append("build")), \
+             unittest.mock.patch.object(bench.drive, "host", lambda *a: host), \
+             unittest.mock.patch.object(bench.drive, "frames_apart", lambda *a: touched.append("frames")), \
+             unittest.mock.patch.object(bench.samples, "made", lambda *a: touched.append("samples")), \
+             unittest.mock.patch.object(bench.Cases, "run", lambda *a, **k: touched.append("case")):
+            with self.assertRaisesRegex(SystemExit, r"other builds are running \(link, rustc\)"):
+                bench.main()
+        self.assertEqual(touched, ["build", "build", "build", "frames", "build"], "built, then stopped")
+
     def test_a_redo_runs_only_its_case_after_its_setup_and_prints_its_window(self):
         done = {"A": {"rows": [["P", "a", [1], None]]}, "B": {"rows": [["P", "b", [2], None]]}}
         cases, order = bench.Cases(done, ["B"]), []

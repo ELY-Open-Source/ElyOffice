@@ -1,5 +1,6 @@
+# Brepro: the same input links to the same bytes.
 [target.'cfg(all(windows, target_env = "msvc"))']
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/Brepro"]
 
 # As Info.plist; lower links Swift overlays by @rpath.
 [env]

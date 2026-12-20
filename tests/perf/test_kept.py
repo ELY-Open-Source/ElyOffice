@@ -56,7 +56,7 @@ class Kept(unittest.TestCase):
         parent = os.path.join(scratch.name, "docs")
         os.makedirs(parent)
         prepare(parent)
-        host = types.SimpleNamespace(name="Linux", git=lambda: "git")
+        host = types.SimpleNamespace(name="Linux", git=lambda: "git", images=lambda: [])
         said, ended = [], None
         self.scratch = scratch.name
         argv = ["bench.py", "--out", os.path.join(parent, "perf"), "--only", "none", *more(scratch.name)]

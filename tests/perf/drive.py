@@ -69,6 +69,10 @@ class Host:
     def image(self, pid):
         return sh("ps", "-o", "comm=", "-p", str(pid)).strip()
 
+    def images(self):
+        """Every running process's executable."""
+        return sh("ps", "-A", "-o", "comm=").splitlines()
+
     def gone(self, pid):
         """A refusal on Unix is another user's live process."""
         return False
@@ -354,6 +358,9 @@ class Windows(Host):
 
     def image(self, pid):
         return lineage.image(self.k32, pid)
+
+    def images(self):
+        return [exe for _, _, exe in lineage.listing(self.k32)]
 
     def gone(self, pid):
         return lineage.gone(self.k32, pid)

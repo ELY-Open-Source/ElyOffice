@@ -184,6 +184,25 @@ def machine():
     return env
 
 
+# Compilers and linkers: another build slows every timed case.
+BUILDERS = {"cargo", "rustc", "link", "lld-link", "rust-lld", "ld", "cl", "clang-cl", "cc1", "cc1plus",
+            "cc", "c++", "gcc", "g++", "clang", "clang++"}
+
+
+def builders(images):
+    """Build tools among `images`, without versions or target prefixes."""
+    found = set()
+    for image in images:
+        name = os.path.basename(image).lower().removesuffix(".exe")
+        name = re.sub(r"-[0-9][0-9.]*$", "", name)
+        while name not in BUILDERS and "-" in name:
+            name = name.split("-", 1)[1]
+        name = name if name in BUILDERS else name.split(".")[0]
+        if name in BUILDERS:
+            found.add(name)
+    return sorted(found)
+
+
 def built():
     return {slug: hashlib.sha256(open(run.HOST.exe(slug), "rb").read()).hexdigest()[:16] for slug in APPS}
 
@@ -238,6 +257,9 @@ def main():
     drive.sh(*build, "--features", "ely-ui/frames", *packages, cwd=run.ROOT)
     drive.frames_apart([*APPS, "ely-lok-worker", "ely-pdf-worker"])
     drive.sh(*build, *packages, cwd=run.ROOT)
+    running = builders(run.HOST.images())
+    if running:
+        sys.exit(f"bench: other builds are running ({', '.join(running)}); time on an idle machine")
     found = samples.made(os.path.join(run.ROOT, "engines", "bench"), run.HOST.git())
     if kept:
         matched(kept["env"], built(), found)
