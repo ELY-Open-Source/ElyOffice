@@ -3961,7 +3961,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
   - 共享引擎重建到 0248（2026-12-21T01:01Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，240 个补丁皆在）：Omarchy 内核 2db76da8，Mac arm64 c017bd91，Mac Intel 851d6d4f，7884 841b094b；冻结前再有新内核补丁则须重建
-  - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量；Mac arm64 的全量 verify 在跑
+  - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量。Mac arm64 以新内核（c017bd91）、严格模式跑全量 verify（bc7e4d54）：3451 过、0 败、10 忽略，含 R30.17 的阴影测试与 ElyShow 拖动副本、`compose` 的像素核对；site、comments 两步因该检出未装 `site/node_modules` 而败，装后单跑皆过（site 25 过）；Mac Intel 与 7884 的新内核未跑测试，由发布门跑
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
