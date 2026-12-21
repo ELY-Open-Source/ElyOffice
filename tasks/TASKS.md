@@ -3966,21 +3966,21 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 限：Arial、Calibri、Times New Roman 等由 vcl 的等宽替代先行，用户规则对它们无效，ElyDoc 里所选的有效；写进 `docs/help.md`
   - reviewer 第 1 轮 2026-12-21：打回一处，系统的 fontconfig 文件缺失或损坏时回退路径把 Ely 的规则放到用户之后。改为先载入 Ely 的，再载入 fontconfig 自己的回退配置，加测试 `a_system_without_fontconfig_files_keeps_the_order_of_rules`
   - 证据 2026-12-21：该测试在旧内核上败、新内核 67c7da47（Omarchy）上过；Omarchy 上 ely-lok 764、文档应用与公用 crate 全过；本机 verify 3457 过 0 败。reviewer 第 2 轮：过
-  - 待办：#262 答复并关闭（writer 撰 `github.262.done`，带 `<!-- ely:R30.29:done -->`）
+  - 已办：#262 答复（writer 撰 `github.262.done`，带 `<!-- ely:R30.29:done -->`），留言 7904674439，已关闭
 - [x] R30.30 新议题 #263（同上，2026-12-21T03:49Z）：装字体或改 fontconfig 后重开 ElyDoc，常驻引擎仍用旧字体
   - 2026-12-21 在 Omarchy 以新测试 `a_waiting_engine_follows_new_fonts_and_rules` 复现（0248 内核败）：新装的字体其实已被重读；读不到的是首次建的用户规则、只改规则而字体不变，以及进程内缓存的替代结果。补丁 0249 三处皆改。`fc-cache` 不需要
   - reviewer 第 1 轮 2026-12-21：过
-  - 待办：#263 答复并关闭（writer 撰 `github.263.done`，带 `<!-- ely:R30.30:done -->`）
+  - 已办：#263 答复（writer 撰 `github.263.done`，带 `<!-- ely:R30.30:done -->`），留言 7904675157，已关闭
 - [x] R30.31 新议题 #264（同上，2026-12-21T03:50Z，feature）：ElyDoc 顶部“本机缺少字体”提示可点，选替代字体并记住，当前文档即重排（DOC-02，FILE-10）。做法待 advisor 定
   - advisor：沿用 vcl 的替换表；选择全局生效、不分文档，不做预览；只 ElyDoc 的提示有入口，三个引擎都用；载入时的缺失清单不重算
   - 做法：补丁 0251 收“缺的字体→所选”，原字体一装即用原字体，所选未装即不变；存在共享设置 `font_picks`，每次接手引擎都送
   - reviewer 第 1 轮 2026-12-21：过
-  - 待办：#264 答复并关闭（writer 撰 `github.264.done`，带 `<!-- ely:R30.31:done -->`）
+  - 已办：#264 答复（writer 撰 `github.264.done`，带 `<!-- ely:R30.31:done -->`），留言 7904675967，已关闭
 - [x] R30.32 新议题 #261（Rosmeowtis，2026-12-21T01:37Z，enhancement）：ElyTable 设置里可选单元格内容的默认字体，打开 CSV 即用（TABLE-07、TABLE-12）。做法待 advisor 定；xlsx、ods 自带字体，照文件不改（假设）
   - advisor：默认字体在读入单元格之前设进 Default 样式，中日韩与复杂文字同设，不占撤销
   - 做法：补丁 0252 的导入选项带字体名；存在共享设置 `sheet_font`；空白工作簿的 Default 样式同用
   - reviewer 第 1 轮 2026-12-21：过
-  - 待办：#261 答复并关闭（writer 撰 `github.261.done`，带 `<!-- ely:R30.32:done -->`）
+  - 已办：#261 答复（writer 撰 `github.261.done`，带 `<!-- ely:R30.32:done -->`），留言 7904673625，已关闭
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
