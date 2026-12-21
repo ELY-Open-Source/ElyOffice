@@ -41,6 +41,21 @@ fn pass(cx: &mut VisualTestContext, ms: u64) {
     }
 }
 
+/// Frames each of three redraws at rest asks for.
+fn asked(cx: &mut VisualTestContext) -> [usize; 3] {
+    let mut draw = || {
+        cx.executor().advance_clock(Duration::from_millis(40));
+        cx.update(|window, app| {
+            let asked = window.simulate_next_frame(app);
+            window.draw(app).clear(app);
+            asked
+        })
+    };
+    // Takes what earlier draws asked.
+    draw();
+    [draw(), draw(), draw()]
+}
+
 fn scroll(cx: &mut VisualTestContext, view: &Entity<LokView>) -> i32 {
     cx.update(|_, app| view.read(app).scroll.1)
 }
@@ -86,25 +101,61 @@ fn a_middle_click_scrolls_by_distance_until_the_next_click() {
     assert!(scroll(cx, &view) < held, "up above the mark");
     hover(cx, below(-280.0), 3000);
     assert_eq!(scroll(cx, &view), 0, "the top stops it");
-    let asked: Vec<usize> = (0..4)
-        .map(|_| {
-            cx.executor().advance_clock(Duration::from_millis(40));
-            cx.update(|window, app| {
-                let asked = window.simulate_next_frame(app);
-                window.draw(app).clear(app);
-                asked
-            })
+    assert_eq!(asked(cx), [0; 3], "at the top no redraw asks another");
+    let end = cx.update(|_, app| {
+        view.update(app, |view, _| {
+            let end = view.scroll_limits().0.1;
+            view.scroll.1 = end - 300;
+            end
         })
-        .collect();
-    assert_eq!(
-        asked[3], 0,
-        "at the top no more frames are asked: {asked:?}"
-    );
+    });
+    // Down, back up and down again.
+    for _ in 0..2 {
+        hover(cx, below(200.0), 1000);
+        assert_eq!(scroll(cx, &view), end, "the bottom stops it");
+        assert_eq!(asked(cx), [0; 3], "nor at the bottom");
+        hover(cx, below(-200.0), 100);
+        assert!(scroll(cx, &view) < end, "a turn back moves");
+    }
+    hover(cx, below(-280.0), 6000);
+    assert_eq!(scroll(cx, &view), 0);
     assert_eq!(sent(cx), before, "the kernel hears none of the moves");
     click(cx, below(100.0), MouseButton::Middle);
     assert!(!on(cx, &view), "a second click ends it");
     hover(cx, below(200.0), 200);
     assert_eq!(scroll(cx, &view), 0, "it stays where it ended");
+}
+
+#[test]
+fn a_find_that_scrolls_back_is_no_end() {
+    let Some(install) = crate::client::tests::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    if !ely_ui::autoscroll::ON {
+        return eprintln!("SKIP: only Windows scrolls by the middle button");
+    }
+    let mut cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    let (view, _) = long_view(&cx, &install);
+    let (_, cx) = cx.add_window_view(|_, _| Host(view.clone()));
+    cx.simulate_resize(size(px(800.0), px(600.0)));
+    cx.run_until_parked();
+    cx.update(|_, app| view.update(app, |view, _| view.scroll = (0, 0)));
+    let from = point(px(400.0), px(300.0));
+    click(cx, from, MouseButton::Middle);
+    cx.simulate_mouse_move(from + point(px(0.0), px(200.0)), None, Modifiers::none());
+    cx.executor().advance_clock(Duration::from_millis(40));
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            assert!(view.autoscroll_on());
+            assert!(view.scroll.1 > 0, "a first step down");
+            // A match near the top lands before the next frame.
+            view.show_found((1000, 1000, 500, 240), cx);
+            assert_eq!(view.scroll.1, 0, "back to the top");
+        })
+    });
+    pass(cx, 200);
+    assert!(scroll(cx, &view) > 0, "and down again");
 }
 
 #[test]

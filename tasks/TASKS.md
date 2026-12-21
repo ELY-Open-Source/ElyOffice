@@ -4013,6 +4013,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.36 组件库 pin c7709f71 → c7fe5bf6（其 main 于 2026-12-21T18:54Z 前进两个提交）
   - 组件库的两个提交只把其自身的五个 gpui rev 换到 ely-gpui-pre `gpui-0.3.0` 头 ade769f7（本仓库已用）并改其文档；库源码无改动。组件库该提交的 CI 十四项皆 success
   - 文件：`Cargo.toml`、`Cargo.lock`（31 条）、`AGENTS.md`；`cargo check --workspace` 过
+  - 审 r1 通过（`tasks/reviews/R30-l-r1.md`）；第一次全量 verify 败于 ely-lok 的 `a_middle_click_scrolls_by_distance_until_the_next_click`，是 R30.35 的缺陷，与换 pin 无关，立 R30.37；修后两条一起重跑
+- [x] R30.37 R30.35 的缺陷（第 3 轮后的修复经 R30.38 复审通过）：中键自动滚动停在文档头或尾时，每次别处引起的重画都多要一帧（ElyDoc、ElyPDF）；ElyPDF 的底端不是整像素时一直要帧
+  - 因：到头时 `stand` 清掉上一步的时刻，下一次重画的 `step` 从零时长起步，返回 `Some(0.0)`，被当成仍在滚而再要一帧，那一帧才又停。原测试只看第四帧，靠奇偶过
+  - 改（advisor 定，第 2 次打回后）：不预测底端，只看结果——上一步走了整像素而位置、底端、方向都没变，就停住，直到三者之一变了再试；两个应用同用 `Autoscroll::step(now, place)`。ElyPDF 另两处：f32 放不下的步子还回去攒着（`keep`，2^24 px 以下的文档用不到）；跳转后清掉上一步的记录（R30.38 换成按绘制结果判断）。文件：`crates/ely-ui/src/autoscroll.rs`、`crates/ely-lok/src/view/autoscroll.rs`、`apps/ely-pdf/src/autoscroll.rs`
+  - 测：`ely-ui` 两条（没走动即停、变了即续；攒步与 `keep` 不算到头）；ElyPDF 四条（底端差零点几像素与整 1 px、2^24 px 以上的慢滚、停住后变长或反向再续、爬行与跳回原处）；两条 `a_middle_click_scrolls_*` 加顶端与底端。前两轮的实现上各有测试败，不清记录也败
+  - 限：2^24 px 以上（400% 缩放约 3700 页）的慢滚因 f32 舍入最多快一倍
+  - 审 r1 打回一处（底端按理论高度比，`tasks/reviews/R30-m-r1.md`），r2 打回两处（1 px 容差不够、f32 吞步，`tasks/reviews/R30-m-r2.md`），r3 打回两处（`tasks/reviews/R30-m-r3.md`），三轮已满，修复与复审在 R30.38
+- [x] R30.38 R30.37 第 3 轮后修复的复审（三轮已满后合成的后续任务）
+  - ElyDoc 的误停：写入滚动后当场就知道动没动，动了即清掉上一步的记录（`moved`），别处随后怎么改滚动都不再误判；新测试 `a_find_that_scrolls_back_is_no_end`
+  - 静止区边缘的漏停：超出静止区不足半像素仍算静止（12.5 px 处的速度约 1 px/s）；`farther_is_faster_both_ways_and_the_mark_rests` 加 125% 缩放的例子
+  - 审 r1 打回一处（`tasks/reviews/R30-n-r1.md`）：ElyPDF 拖着滚动条滑块时，偏移被直接写回，不经 `go_to`。改：记下每次写入的起止（`wrote`），下一帧按 gpui 刚绘制的底端照样夹一次（`painted`），不等于起点就是动过，之后谁把它拉回都不算到头；`pages.rs` 里只管跳转的那处去掉。`a_crawl_and_a_jump_back_are_no_end` 加拉回的例子
+  - 三条测试都是改前败、改后过；`ely-ui` 三条、ElyDoc 五条、ElyPDF 十一条皆过
+  - 审 r2 通过（`tasks/reviews/R30-n-r2.md`）；左键拖滑块加中键的组合未在真窗口里试过；本机全量 verify 3477 过、0 败、10 忽略，退出码 0（与 R30.36 同一棵树）
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

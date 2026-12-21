@@ -30,6 +30,21 @@ fn on(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> bool {
     cx.update(|_, app| view.read(app).autoscroll.is_some())
 }
 
+/// Frames two steps of the scroll alone ask for.
+fn asks(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> usize {
+    cx.executor().advance_clock(Duration::from_millis(40));
+    cx.update(|window, app| {
+        // Other parts' frames go first.
+        window.simulate_next_frame(app);
+        // A false stop asks at one of the two.
+        view.update(app, |view, cx| {
+            view.autoscroll_frame(window, cx);
+            view.autoscroll_frame(window, cx);
+        });
+        window.simulate_next_frame(app)
+    })
+}
+
 fn tool(cx: &mut VisualTestContext, view: &Entity<PdfView>, tool: Tool) {
     cx.update(|_, app| view.update(app, |view, cx| view.set_tool(tool, cx)));
     frames(cx);
@@ -166,11 +181,177 @@ fn a_middle_click_scrolls_across_pages_until_the_next_click() {
     assert!(near(offset(cx, &view).1, held), "back at the mark it rests");
     hover(cx, below(-250.0), 200);
     assert!(offset(cx, &view).1 < held, "up above the mark");
+    hover(cx, below(-250.0), 6000);
+    assert!(near(offset(cx, &view).1, 0.0), "the top stops it");
+    assert_eq!(asks(cx, &view), 0, "at the top no redraw asks another");
+    let end = cx.update(|_, app| view.read(app).spot().1.1);
+    cx.update(|_, app| view.update(app, |view, _| view.go_to = Some((0.0, end - 50.0))));
+    hover(cx, below(250.0), 1000);
+    assert!(near(offset(cx, &view).1, end), "the bottom stops it");
+    assert_eq!(asks(cx, &view), 0, "nor at the bottom");
     click(cx, below(-250.0));
     assert!(!on(cx, &view), "a second click ends it");
     let ended = offset(cx, &view).1;
     hover(cx, below(250.0), 200);
     assert!(near(offset(cx, &view).1, ended), "it stays where it ended");
+}
+
+/// Pages scrolled to `up` pixels off the painted bottom.
+fn low<'a>(
+    cx: &'a mut gpui::TestAppContext,
+    dir: &std::path::Path,
+    (count, size, scale): (usize, (f32, f32), f32),
+    (height, up): (f32, f32),
+) -> (Entity<PdfView>, &'a mut VisualTestContext) {
+    let page: (f32, f32, &[&str]) = (size.0, size.1, &["page"]);
+    let files = [file(dir, "low.pdf", &vec![page; count])];
+    let (viewer, cx) = windowed(cx, dir, &files, true);
+    cx.simulate_resize(gpui::size(px(1000.0), px(height)));
+    let view = shown(cx, &viewer);
+    settle(cx, |app| {
+        let view = view.read(app);
+        view.room.size.width > px(100.0) && view.measured == count
+    });
+    set(cx, &view, Mode::Continuous, Zoom::Scale(scale));
+    let to = ends(cx, &view).1 - up;
+    cx.update(|_, app| view.update(app, |view, _| view.go_to = Some((0.0, to))));
+    frames(cx);
+    (view, cx)
+}
+
+/// The bottom the layout reckons, and the one gpui paints.
+fn ends(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> (f32, f32) {
+    cx.update(|_, app| {
+        let view = view.read(app);
+        (view.spot().1.1, f32::from(view.scroll.max_offset().y))
+    })
+}
+
+/// Clicks amid the view; gives where.
+fn mark(cx: &mut VisualTestContext, view: &Entity<PdfView>) -> Point<Pixels> {
+    let from = cx.update(|_, app| view.read(app).room.center());
+    click(cx, from);
+    from
+}
+
+fn down(by: f32) -> Point<Pixels> {
+    point(px(0.0), px(by))
+}
+
+#[test]
+fn a_bottom_gpui_rounds_still_rests() {
+    if !ely_ui::autoscroll::ON {
+        return eprintln!("SKIP: only Windows scrolls by the middle button");
+    }
+    // Part of a pixel off, then a whole one.
+    for (pages, height, off) in [
+        ((2, (595.0, 842.0), 1.3), 700.0, 0.1),
+        ((190, (100.0, 14400.0), 4.0), 694.0, 1.0),
+    ] {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = crate::tests::Quitting::single();
+        let (view, cx) = low(&mut cx, dir.path(), pages, (height, 50.0));
+        let (laid, painted) = ends(cx, &view);
+        assert!(laid - painted >= off, "gpui rounds it: {painted}, {laid}");
+        let from = mark(cx, &view);
+        hover(cx, from + down(200.0), 1000);
+        assert!(near(offset(cx, &view).1, painted), "down to the bottom");
+        assert_eq!(asks(cx, &view), 0, "the bottom rests");
+    }
+}
+
+#[test]
+fn a_slow_scroll_moves_where_f32_holds_no_single_pixel() {
+    if !ely_ui::autoscroll::ON {
+        return eprintln!("SKIP: only Windows scrolls by the middle button");
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = crate::tests::Quitting::single();
+    let pages = (300, (100.0, 14400.0), 4.0);
+    let (view, cx) = low(&mut cx, dir.path(), pages, (700.0, 400.0));
+    let start = offset(cx, &view).1;
+    assert_eq!(start - 1.0, start, "past what f32 counts by one");
+    let from = mark(cx, &view);
+    hover(cx, from + down(-20.0), 2000);
+    let up = offset(cx, &view).1;
+    // 35 pixels, and up to twice that by f32's rounding.
+    assert!((start - 70.0..start - 20.0).contains(&up), "{start}, {up}");
+    hover(cx, from + down(250.0), 2000);
+    assert!(near(offset(cx, &view).1, ends(cx, &view).1), "the bottom");
+    assert_eq!(asks(cx, &view), 0, "the bottom rests");
+}
+
+#[test]
+fn a_rest_at_the_bottom_ends_with_a_longer_page_or_a_turn_back() {
+    if !ely_ui::autoscroll::ON {
+        return eprintln!("SKIP: only Windows scrolls by the middle button");
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = crate::tests::Quitting::single();
+    let pages = (2, (595.0, 842.0), 1.3);
+    let (view, cx) = low(&mut cx, dir.path(), pages, (700.0, 50.0));
+    let from = mark(cx, &view);
+    hover(cx, from + down(200.0), 1000);
+    let was = ends(cx, &view).1;
+    assert_eq!(asks(cx, &view), 0);
+    // Longer, the scroll left where it was.
+    cx.update(|_, app| {
+        view.update(app, |view, cx| {
+            view.sizes[1].1 += 100.0;
+            cx.notify();
+        })
+    });
+    hover(cx, from + down(200.0), 1000);
+    let now = ends(cx, &view).1;
+    assert!(now > was + 100.0, "longer: {was}, {now}");
+    assert!(near(offset(cx, &view).1, now), "on to the new bottom");
+    assert_eq!(asks(cx, &view), 0);
+    hover(cx, from + down(-200.0), 200);
+    assert!(offset(cx, &view).1 < now, "a turn back moves");
+    hover(cx, from + down(200.0), 1000);
+    assert!(near(offset(cx, &view).1, now), "and down again");
+    assert_eq!(asks(cx, &view), 0);
+}
+
+#[test]
+fn a_crawl_and_a_jump_back_are_no_end() {
+    if !ely_ui::autoscroll::ON {
+        return eprintln!("SKIP: only Windows scrolls by the middle button");
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = crate::tests::Quitting::single();
+    let pages = (2, (595.0, 842.0), 1.3);
+    let (view, cx) = low(&mut cx, dir.path(), pages, (700.0, 900.0));
+    let from = mark(cx, &view);
+    let start = offset(cx, &view).1;
+    // Under a tenth of a pixel a frame.
+    hover(cx, from + down(13.0), 2000);
+    assert!(offset(cx, &view).1 > start, "it crawls");
+    assert!(asks(cx, &view) > 0, "and goes on");
+    hover(cx, from + down(200.0), 40);
+    let before = offset(cx, &view).1;
+    cx.executor().advance_clock(Duration::from_millis(40));
+    cx.update(|window, app| {
+        view.update(app, |view, cx| {
+            view.autoscroll_frame(window, cx);
+            assert!(-f32::from(view.scroll.offset().y) > before, "it moved");
+            view.go_to = Some((0.0, before));
+            cx.notify();
+        });
+        window.draw(app).clear(app);
+    });
+    assert!(asks(cx, &view) > 0, "back by a jump, it goes on");
+    // The bar's drag writes the scroll itself, between frames.
+    let before = offset(cx, &view);
+    cx.executor().advance_clock(Duration::from_millis(40));
+    cx.update(|window, app| {
+        window.refresh();
+        window.draw(app).clear(app);
+        let scroll = &view.read(app).scroll;
+        assert!(-f32::from(scroll.offset().y) > before.1, "it moved");
+        scroll.set_offset(point(px(-before.0), px(-before.1)));
+    });
+    assert!(asks(cx, &view) > 0, "back by the bar, it goes on");
 }
 
 #[test]

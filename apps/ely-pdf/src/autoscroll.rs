@@ -28,20 +28,26 @@ impl PdfView {
 
     /// Moves the scroll to now; asks the next frame.
     pub(crate) fn autoscroll_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.autoscroll.is_none() {
+            return;
+        }
         let now = cx.background_executor().now();
-        let Some(by) = self.autoscroll.as_mut().and_then(|auto| auto.step(now)) else {
+        let ((x, y), (_, end)) = self.spot();
+        let Some(auto) = self.autoscroll.as_mut() else {
             return;
         };
-        if by != 0.0 {
-            self.forget_place();
-            let ((x, y), (_, end)) = self.spot();
+        // gpui cut the last write to the end it painted.
+        auto.painted(self.scroll.max_offset().y.into());
+        let Some(by) = auto.step(now, (y.into(), end.into())) else {
+            return;
+        };
+        if y + by == y {
+            // Far down, f32 holds no single pixel.
+            auto.keep(by);
+        } else {
             let to = (y + by).clamp(0.0, end);
-            // At an end no more frames are asked.
-            if to == y
-                && let Some(auto) = self.autoscroll.as_mut()
-            {
-                return auto.stand();
-            }
+            auto.wrote(y, to);
+            self.forget_place();
             self.scroll.set_offset(point(px(-x), px(-to)));
         }
         cx.on_next_frame(window, |_, _, cx| cx.notify());

@@ -32,23 +32,25 @@ impl LokView {
 
     /// Moves the scroll on; true while more remains.
     pub(super) fn autoscroll_on(&mut self) -> bool {
-        let now = self.now();
-        let Some(by) = self.autoscroll.as_mut().and_then(|auto| auto.step(now)) else {
+        if self.autoscroll.is_none() {
+            return false;
+        }
+        let (now, y) = (self.now(), self.scroll.1);
+        let place = (f64::from(y), f64::from(self.scroll_limits().0.1));
+        let step = (self.autoscroll.as_mut()).and_then(|auto| auto.step(now, place));
+        let Some(by) = step else {
             return false;
         };
-        if by == 0.0 {
-            return true;
-        }
-        self.stop_glide();
-        let before = self.scroll;
-        self.scroll.1 = before.1.saturating_add(self.geom.twips_of(by));
-        self.clamp_scroll();
-        // At an end no more frames are asked.
-        if self.scroll == before
-            && let Some(auto) = self.autoscroll.as_mut()
-        {
-            auto.stand();
-            return false;
+        if by != 0.0 {
+            self.stop_glide();
+            self.scroll.1 = y.saturating_add(self.geom.twips_of(by));
+            self.clamp_scroll();
+            // Known at once here, whoever scrolls next.
+            if self.scroll.1 != y
+                && let Some(auto) = self.autoscroll.as_mut()
+            {
+                auto.moved();
+            }
         }
         true
     }

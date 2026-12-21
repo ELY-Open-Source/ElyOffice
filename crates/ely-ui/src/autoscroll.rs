@@ -31,18 +31,60 @@ pub type Slot<V> = fn(&mut V) -> &mut Option<Autoscroll>;
 pub struct Autoscroll {
     from: Point<Pixels>,
     at: Point<Pixels>,
-    /// The last step; None while at rest.
-    last: Option<Instant>,
-    /// Part of a pixel not yet moved.
-    rest: f32,
+    pace: Pace,
+    /// A write from and to, not yet painted.
+    wrote: Option<(f32, f32)>,
     /// The click that ends it is down.
     pressed: bool,
     _ends: [Subscription; 2],
 }
 
+/// Where a view stands and its own reckoned end.
+pub type Place = (f64, f64);
+
+/// Steps over time, resting where they move nothing.
+#[derive(Default)]
+struct Pace {
+    /// The last step; None while at rest.
+    last: Option<Instant>,
+    /// Part of a pixel not yet moved.
+    rest: f32,
+    /// Where the last whole step began, and if down.
+    tried: Option<(Place, bool)>,
+}
+
+impl Pace {
+    fn step(&mut self, speed: f32, now: Instant, place: Place) -> Option<f32> {
+        let here = Some((place, speed > 0.0));
+        // The last step moved nothing: an end.
+        if speed == 0.0 || self.tried == here {
+            (self.last, self.rest) = (None, 0.0);
+            return None;
+        }
+        let since = self
+            .last
+            .map_or(Duration::ZERO, |last| now.saturating_duration_since(last));
+        self.last = Some(now);
+        self.rest += speed * since.min(LONGEST).as_secs_f32();
+        let whole = self.rest.trunc();
+        self.rest -= whole;
+        self.tried = here.filter(|_| whole != 0.0);
+        Some(whole)
+    }
+
+    fn keep(&mut self, by: f32) {
+        self.rest += by;
+        self.tried = None;
+    }
+}
+
 /// Pixels a second, `away` pixels below the mark.
 fn speed(away: f32) -> f32 {
-    let past = (away.abs() - REST).max(0.0);
+    let past = away.abs() - REST;
+    // f32 leaves a hair over at the edge.
+    if past < 0.5 {
+        return 0.0;
+    }
     away.signum() * past * (2.0 + past / 40.0)
 }
 
@@ -76,33 +118,44 @@ impl Autoscroll {
         Self {
             from,
             at: from,
-            last: None,
-            rest: 0.0,
+            pace: Pace::default(),
+            wrote: None,
             pressed: false,
             _ends: [keys, switched],
         }
     }
 
-    /// Whole pixels to go down by `now`; None at rest.
-    pub fn step(&mut self, now: Instant) -> Option<f32> {
-        let speed = speed(f32::from(self.at.y - self.from.y));
-        if speed == 0.0 || self.pressed {
-            self.stand();
-            return None;
-        }
-        let since = self
-            .last
-            .map_or(Duration::ZERO, |last| now.saturating_duration_since(last));
-        self.last = Some(now);
-        self.rest += speed * since.min(LONGEST).as_secs_f32();
-        let whole = self.rest.trunc();
-        self.rest -= whole;
-        Some(whole)
+    /// Whole pixels down by `now`; None at rest.
+    pub fn step(&mut self, now: Instant, place: Place) -> Option<f32> {
+        let speed = match self.pressed {
+            true => 0.0,
+            false => speed(f32::from(self.at.y - self.from.y)),
+        };
+        self.pace.step(speed, now, place)
     }
 
-    /// Nothing moves: the next step starts afresh.
-    pub fn stand(&mut self) {
-        (self.last, self.rest) = (None, 0.0);
+    /// Takes back a step too small for the view's scroll.
+    pub fn keep(&mut self, by: f32) {
+        self.pace.keep(by);
+    }
+
+    /// Notes a write that the paint may cut short.
+    pub fn wrote(&mut self, from: f32, to: f32) {
+        self.wrote = Some((from, to));
+    }
+
+    /// The last write was painted within `end`.
+    pub fn painted(&mut self, end: f32) {
+        if let Some((from, to)) = self.wrote.take()
+            && to.clamp(0.0, end) != from
+        {
+            self.moved();
+        }
+    }
+
+    /// The view moved, so its last step met no end.
+    pub fn moved(&mut self) {
+        self.pace.tried = None;
     }
 
     /// The mark, over a view that hears no mouse.
@@ -180,7 +233,52 @@ impl Autoscroll {
 
 #[cfg(test)]
 mod tests {
-    use super::{REST, speed};
+    use std::time::{Duration, Instant};
+
+    use super::{Pace, REST, speed};
+
+    /// Steps 10 ms on at 1000 pixels a second.
+    fn on(pace: &mut Pace, now: &mut Instant, down: bool, place: (f64, f64)) -> Option<f32> {
+        *now += Duration::from_millis(10);
+        pace.step(if down { 1000.0 } else { -1000.0 }, *now, place)
+    }
+
+    #[test]
+    fn a_step_that_moved_nothing_rests_until_something_changes() {
+        let (mut pace, mut now) = (Pace::default(), Instant::now());
+        assert_eq!(on(&mut pace, &mut now, true, (90.0, 100.0)), Some(0.0));
+        assert_eq!(on(&mut pace, &mut now, true, (90.0, 100.0)), Some(10.0));
+        assert_eq!(on(&mut pace, &mut now, true, (99.0, 100.0)), Some(10.0));
+        for _ in 0..4 {
+            assert_eq!(on(&mut pace, &mut now, true, (99.0, 100.0)), None);
+        }
+        // Each starts afresh, then moves again.
+        for (down, place) in [
+            (true, (98.0, 100.0)),
+            (true, (98.0, 200.0)),
+            (false, (98.0, 200.0)),
+        ] {
+            assert_eq!(on(&mut pace, &mut now, down, place), Some(0.0));
+            let by = if down { 10.0 } else { -10.0 };
+            assert_eq!(on(&mut pace, &mut now, down, place), Some(by));
+            assert_eq!(on(&mut pace, &mut now, down, place), None);
+        }
+    }
+
+    #[test]
+    fn a_step_gathered_or_kept_is_no_end() {
+        let (mut pace, mut now) = (Pace::default(), Instant::now());
+        let place = (5.0, 100.0);
+        let mut slow = |pace: &mut Pace| {
+            now += Duration::from_millis(10);
+            pace.step(40.0, now, place)
+        };
+        let steps = [(); 4].map(|()| slow(&mut pace));
+        assert_eq!(steps, [Some(0.0), Some(0.0), Some(0.0), Some(1.0)]);
+        pace.keep(1.0);
+        let steps = [(); 3].map(|()| slow(&mut pace));
+        assert_eq!(steps, [Some(1.0), None, None], "kept, then an end");
+    }
 
     #[test]
     fn farther_is_faster_both_ways_and_the_mark_rests() {
@@ -190,5 +288,10 @@ mod tests {
         let down = [20.0, 60.0, 200.0, 500.0].map(speed);
         assert!(down[0] > 0.0 && down.is_sorted_by(|a, b| a < b), "{down:?}");
         assert_eq!(speed(-200.0), -speed(200.0));
+        // 12 pixels at 125%, a hair more in f32.
+        let edge = 324.0_f32 / 1.25 - 309.0_f32 / 1.25;
+        assert!(edge > REST);
+        assert_eq!((speed(edge), speed(-edge)), (0.0, 0.0));
+        assert!(speed(REST + 0.5) >= 1.0, "a pixel within a second");
     }
 }
