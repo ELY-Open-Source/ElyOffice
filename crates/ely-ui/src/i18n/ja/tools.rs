@@ -120,6 +120,13 @@ pub(super) const JA: &[(&str, &str)] = &[
         "doc.fonts.missing",
         "このコンピューターにないフォント: {fonts}。行やページの位置が変わることがあります。",
     ),
+    ("doc.fonts.pick", "代替フォントを選択…"),
+    ("doc.fonts.pick.title", "代替フォント"),
+    (
+        "doc.fonts.pick.hint",
+        "選択はすぐに反映され、今後開く文書にも適用されます。元のフォントをインストールすると、元のフォントが使われます。",
+    ),
+    ("doc.fonts.pick.for", "{font} の代替フォント"),
     ("fonts.instead", "{font}（{used} で代用）"),
     ("doc.merge.open", "差し込み印刷…"),
     ("doc.merge.title", "差し込み印刷"),

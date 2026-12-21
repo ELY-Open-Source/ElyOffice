@@ -123,6 +123,13 @@ pub(super) const ES: &[(&str, &str)] = &[
         "doc.fonts.missing",
         "Fuentes que no están en este equipo: {fonts}. Las líneas y las páginas pueden cambiar.",
     ),
+    ("doc.fonts.pick", "Elegir sustitutas…"),
+    ("doc.fonts.pick.title", "Fuentes sustitutas"),
+    (
+        "doc.fonts.pick.hint",
+        "Los cambios se aplican de inmediato y se guardan para futuros documentos. Si instala la fuente original más adelante, se usará esa.",
+    ),
+    ("doc.fonts.pick.for", "Fuente sustituta para {font}"),
     ("fonts.instead", "{font} (sustituida por {used})"),
     ("doc.merge.open", "Combinar correspondencia…"),
     ("doc.merge.title", "Combinar correspondencia"),

@@ -31,6 +31,7 @@ pub(super) fn import(lok: &Lok, unpack: &mut Unpack) -> io::Result<u64> {
         quote,
         encoding,
         columns,
+        font: unpack.str()?,
     };
     let filter = format!("FilterName=Text - txt - csv (StarCalc),{}", how.filter());
     let id = load(lok, &url, String::new(), &filter)?;
@@ -43,6 +44,21 @@ pub(super) fn import(lok: &Lok, unpack: &mut Unpack) -> io::Result<u64> {
         )));
     }
     Ok(id)
+}
+
+/// Hands the kernel what draws each missing font.
+pub(super) fn font_picks(lok: &Lok, unpack: &mut Unpack) -> io::Result<()> {
+    let mut lines = String::new();
+    for _ in 0..unpack.u64()? {
+        let (font, pick) = (unpack.str()?, unpack.str()?);
+        // The kernel splits at tabs and line ends.
+        if format!("{font}{pick}").contains(['\t', '\n']) {
+            log::warn!("lok-worker: a font name with a tab or line end is skipped");
+            continue;
+        }
+        lines += &format!("{font}\t{pick}\n");
+    }
+    lok.set_option("fontpicks", &lines)
 }
 
 /// Writes the shown sheet as text from a typed separator.

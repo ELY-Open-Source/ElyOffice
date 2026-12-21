@@ -73,6 +73,7 @@ impl Pending {
             quote: Some('"'),
             encoding: guess_encoding(&bytes, legacy),
             columns: Vec::new(),
+            font: String::new(),
         };
         Pending {
             path,
@@ -306,19 +307,17 @@ impl Book {
         }) else {
             return;
         };
-        let how = &pending.how;
+        let how = Import {
+            font: ely_ui::settings::fonts::sheet(cx),
+            ..pending.how.clone()
+        };
         log::info!(
             "table: imports as {:?}, {:?}, quote {:?}",
             how.encoding,
             how.separator,
             how.quote
         );
-        self.import_text(
-            &pending.path,
-            Arc::clone(&pending.bytes),
-            pending.how.clone(),
-            cx,
-        );
+        self.import_text(&pending.path, Arc::clone(&pending.bytes), how, cx);
         cx.notify();
     }
 }
@@ -416,6 +415,7 @@ mod tests {
             quote: Some('"'),
             encoding: Encoding::Utf8,
             columns: Vec::new(),
+            font: String::new(),
         };
         let mut text = "Name,Note\n\"Doe, J\",1\n".to_string();
         text.push_str(&"Ada,123\n".repeat(20_000));

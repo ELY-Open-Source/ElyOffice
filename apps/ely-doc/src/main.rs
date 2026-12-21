@@ -21,6 +21,7 @@ mod props;
 mod refs;
 mod remote;
 mod review;
+mod stand_ins;
 mod status;
 mod symbols;
 mod tint;

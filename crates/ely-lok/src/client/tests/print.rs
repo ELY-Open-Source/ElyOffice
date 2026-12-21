@@ -65,6 +65,7 @@ fn csv_imports_keep_codes_and_leave_formulas_as_text() {
             Column::Standard,
             Column::DateYmd,
         ],
+        font: String::new(),
     };
     let doc = import(dir.path(), &mut worker, text.as_bytes(), &how);
     let xml = flat(&mut worker, &doc, dir.path());
@@ -104,6 +105,7 @@ fn csv_imports_take_the_encoding_separator_and_quote() {
         quote: Some('\''),
         encoding: Encoding::Gb18030,
         columns: Vec::new(),
+        font: String::new(),
     };
     let doc = import(dir.path(), &mut worker, &bytes, &how);
     let xml = flat(&mut worker, &doc, dir.path());
@@ -131,6 +133,7 @@ fn shift_jis_imports_as_excel_writes_it() {
         quote: Some('"'),
         encoding: Encoding::ShiftJis,
         columns: Vec::new(),
+        font: String::new(),
     };
     let doc = import(dir.path(), &mut worker, &bytes, &how);
     let xml = flat(&mut worker, &doc, dir.path());
@@ -156,6 +159,7 @@ fn csv_imports_read_vietnamese_windows_1258() {
         quote: Some('"'),
         encoding: Encoding::Windows1258,
         columns: Vec::new(),
+        font: String::new(),
     };
     let doc = import(dir.path(), &mut worker, &bytes, &how);
     let xml = flat(&mut worker, &doc, dir.path());
@@ -175,6 +179,7 @@ fn a_txt_file_imports_as_a_sheet() {
         quote: Some('"'),
         encoding: Encoding::Utf8,
         columns: vec![Column::Text],
+        font: String::new(),
     };
     let doc = import_as(
         "notes.txt",
@@ -389,4 +394,47 @@ fn linked_values_stay_as_saved_and_are_named() {
     let plain = crate::links::sources(&worker.values(&doc, crate::links::LIST).expect("reads"))
         .expect("parses");
     assert!(plain.is_empty());
+}
+
+// The Default style takes it before the rows (#261).
+#[test]
+fn csv_imports_take_the_cells_font_and_nothing_to_undo() {
+    if skip() {
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let mut how = Import {
+        separator: ',',
+        quote: Some('"'),
+        encoding: Encoding::Utf8,
+        columns: Vec::new(),
+        font: "Liberation Mono".into(),
+    };
+    let text = "Name,名称\n1,2\n".as_bytes();
+    let doc = import(dir.path(), &mut worker, text, &how);
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        seen.states.iter().any(|(state, _)| state == ".uno:Undo")
+    });
+    let undo = seen.states.iter().rfind(|(state, _)| state == ".uno:Undo");
+    let undo = undo.map(|(_, value)| value.as_str());
+    assert_eq!(undo, Some("disabled"), "the font is no step");
+    let xml = flat(&mut worker, &doc, dir.path());
+    let style = |xml: &str| {
+        let from = xml
+            .find(r#"<style:style style:name="Default""#)
+            .expect("a style");
+        let to = xml[from..].find("</style:style>").expect("its end");
+        xml[from..from + to].to_string()
+    };
+    let named = style(&xml);
+    for script in ["", "-asian", "-complex"] {
+        let font = format!(r#"style:font-name{script}="Liberation Mono""#);
+        assert!(named.contains(&font), "{font} in {named}");
+    }
+    // Without one, the kernel's default stays.
+    how.font.clear();
+    let doc = import_as("plain.csv", dir.path(), &mut worker, text, &how);
+    let xml = flat(&mut worker, &doc, dir.path());
+    assert!(!style(&xml).contains("Liberation Mono"), "{}", style(&xml));
 }

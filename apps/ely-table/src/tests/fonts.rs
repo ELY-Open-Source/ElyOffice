@@ -80,3 +80,63 @@ impl gpui::Render for Drawn {
         gpui::div().size_full().child(self.0.clone())
     }
 }
+
+/// The "Default" cell style of `file`, saved as flat ODF.
+fn default_style(cx: &mut TestAppContext, book: &Entity<Book>, dir: &Path) -> String {
+    let out = dir.join("out.fods");
+    let (worker, doc) = cx.update(|app| {
+        let book = book.read(app);
+        let tab = book.active_tab().expect("a tab");
+        (std::sync::Arc::clone(&book.core.worker), tab.doc.clone())
+    });
+    doc.save_as(
+        &mut worker.lock().expect("the worker"),
+        &ely_lok::file_url(&out),
+        "fods",
+    )
+    .expect("saves");
+    let xml = std::fs::read_to_string(out).expect("reads");
+    let from = xml
+        .find(r#"<style:style style:name="Default""#)
+        .expect("the style");
+    let to = xml[from..].find("</style:style>").expect("its end");
+    xml[from..from + to].to_string()
+}
+
+#[test]
+fn new_workbooks_and_text_imports_take_the_chosen_cell_font() {
+    ely_platform::test_root();
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|app| {
+        ely_gpui_component::init_for_tests(app);
+        ely_ui::install_theme(app);
+    });
+    let mono = r#"style:font-name="Liberation Mono""#;
+    cx.update(|app| ely_ui::settings::fonts::set_sheet(Some("Liberation Mono"), app));
+    blank(&mut cx, &book);
+    let style = default_style(&mut cx, &book, dir.path());
+    assert!(style.contains(mono), "a new workbook: {style}");
+    let path = dir.path().join("list.csv");
+    std::fs::write(&path, "Name,Count\nPear,3\n").expect("writes");
+    update(&mut cx, &book, |book, cx| book.ask_import(path.clone(), cx));
+    super::data::asked(
+        &cx,
+        &book,
+        |dialog| matches!(dialog, Dialog::Import(pending) if !pending.reading),
+    );
+    update(&mut cx, &book, |book, cx| book.import_asked(cx));
+    settle(&cx, |app| {
+        (book.read(app).active_tab()).is_some_and(|tab| tab.name == "list.csv")
+    });
+    let style = default_style(&mut cx, &book, dir.path());
+    assert!(style.contains(mono), "an import: {style}");
+    cx.update(|app| ely_ui::settings::fonts::set_sheet(None, app));
+    settle(&cx, |app| {
+        ely_ui::settings::current(app).sheet_font.is_empty()
+    });
+}

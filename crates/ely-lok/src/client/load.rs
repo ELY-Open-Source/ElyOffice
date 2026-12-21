@@ -36,7 +36,7 @@ impl Worker {
         let pack = how.columns.iter().fold(pack, |pack, column| {
             pack.u64(at(COLUMNS.iter().position(|c| c == column)))
         });
-        let payload = self.request(tag::IMPORT, &pack.bytes())?;
+        let payload = self.request(tag::IMPORT, &pack.str(&how.font).bytes())?;
         self.opened(&payload)
     }
 

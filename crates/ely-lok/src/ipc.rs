@@ -13,6 +13,11 @@ pub fn file_url_of(path: &std::path::Path) -> String {
     };
     #[cfg(not(windows))]
     let text = format!("file://{text}");
+    percent_encoded(&text)
+}
+
+/// `text` as UTF-8 with all but URL letters escaped.
+pub fn percent_encoded(text: &str) -> String {
     let mut url = String::new();
     for byte in text.as_bytes() {
         match *byte {
@@ -58,7 +63,7 @@ pub const DAMAGED: &str = "the file is damaged";
 pub const STOPPED: &str = "the snapshot gave way to input";
 
 /// Frame layout version, sent in the hello.
-pub const WIRE: u32 = 12;
+pub const WIRE: u32 = 13;
 
 /// Request tags from the client.
 pub mod tag {
@@ -119,6 +124,8 @@ pub mod tag {
     pub const DELETE_READ: u8 = 44;
     /// Dev only: the timed state waits begun so far.
     pub const TIMED_WAITS: u8 = 45;
+    /// Missing fonts, each with the family the user picked.
+    pub const SET_FONT_PICKS: u8 = 46;
     pub const OK: u8 = 100;
     pub const ERR: u8 = 101;
 }

@@ -26,6 +26,8 @@ pub struct Extra {
     pub counted: Option<Option<String>>,
     /// A count is on its way.
     pub counting: bool,
+    /// Missing fonts picked for since it loaded (#264).
+    pub repicked: std::collections::BTreeSet<String>,
 }
 
 pub struct Docs {

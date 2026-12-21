@@ -1,6 +1,6 @@
 //! The fields every app reads from the shared file.
 
-use std::io;
+use std::{collections::BTreeMap, io};
 
 use serde_json::{Map, Value};
 
@@ -74,6 +74,10 @@ pub const ALWAYS_SCROLLBARS: &str = "always_scrollbars";
 pub const AUTHOR: &str = "author";
 pub const CHECK_UPDATES: &str = "check_updates";
 pub const UI_FONT: &str = "ui_font";
+/// What draws each font this computer lacks (#264).
+pub const FONT_PICKS: &str = "font_picks";
+/// The cells' font of new workbooks and text imports (#261).
+pub const SHEET_FONT: &str = "sheet_font";
 pub const UI_TEXT_SIZE: &str = "ui_text_size";
 /// Interface text in pixels: least, most, default.
 pub const UI_TEXT_SIZES: (u32, u32, u32) = (12, 16, 13);
@@ -174,6 +178,10 @@ pub struct Shared {
     pub check_updates: bool,
     /// A system font family; empty is the system's interface font.
     pub ui_font: String,
+    /// Missing font families, and the family picked for each.
+    pub font_picks: BTreeMap<String, String>,
+    /// Empty is the document engine's default font.
+    pub sheet_font: String,
     /// Pixels of the interface's body text.
     pub ui_text_size: u32,
     pub doc_zoom: DocZoom,
@@ -193,6 +201,8 @@ impl Default for Shared {
             author: String::new(),
             check_updates: false,
             ui_font: String::new(),
+            font_picks: BTreeMap::new(),
+            sheet_font: String::new(),
             ui_text_size: UI_TEXT_SIZES.2,
             doc_zoom: DocZoom::Auto,
             two_sided: Sides::Printer,
@@ -333,6 +343,17 @@ impl Shared {
                 None => defaults.ui_font,
                 Some(Value::String(family)) => family.trim().to_string(),
                 Some(other) => return Err(wrong(UI_FONT, other)),
+            },
+            font_picks: match fields.get(FONT_PICKS) {
+                None => defaults.font_picks,
+                Some(value) => {
+                    serde_json::from_value(value.clone()).map_err(|_| wrong(FONT_PICKS, value))?
+                }
+            },
+            sheet_font: match fields.get(SHEET_FONT) {
+                None => defaults.sheet_font,
+                Some(Value::String(family)) => family.trim().to_string(),
+                Some(other) => return Err(wrong(SHEET_FONT, other)),
             },
             ui_text_size: match fields.get(UI_TEXT_SIZE) {
                 None => defaults.ui_text_size,

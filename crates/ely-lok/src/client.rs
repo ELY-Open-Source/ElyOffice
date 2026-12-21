@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     io,
     path::{Path, PathBuf},
     sync::mpsc,
@@ -59,6 +59,8 @@ pub struct Worker {
     pub(crate) stopper: Stopper,
     /// The name new comments sign with, once set.
     author: Option<String>,
+    /// What draws each missing font, as the user picked.
+    font_picks: BTreeMap<String, String>,
     /// The build, profile and probes it started with.
     pub(crate) start: (PathBuf, PathBuf, bool),
     /// The module the start check loads.
@@ -202,6 +204,7 @@ impl Worker {
             stderr,
             check: Check::Pending(start.1.clone()),
             author: None,
+            font_picks: BTreeMap::new(),
             copied: HashMap::new(),
             start,
             probe: crate::Probe::default(),
@@ -227,6 +230,22 @@ impl Worker {
     /// The name last asked for; a restart signs with it.
     pub fn author(&self) -> Option<&str> {
         self.author.as_deref()
+    }
+
+    /// The families the user picked for missing fonts (#264).
+    pub fn set_font_picks(&mut self, picks: &BTreeMap<String, String>) -> io::Result<()> {
+        log::info!("lok: {} fonts have a stand-in picked", picks.len());
+        // Wanted even if this worker fails; a restart sends it.
+        self.font_picks = picks.clone();
+        let pack = Pack::new().u64(picks.len() as u64);
+        let pack = (picks.iter()).fold(pack, |pack, (font, pick)| pack.str(font).str(pick));
+        self.request(tag::SET_FONT_PICKS, &pack.bytes())?;
+        Ok(())
+    }
+
+    /// The picks last asked for; a restart sends them.
+    pub fn font_picks(&self) -> &BTreeMap<String, String> {
+        &self.font_picks
     }
 
     /// Runs a macro by its URL (LOK-11 probe).

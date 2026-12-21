@@ -106,6 +106,8 @@ pub struct Import {
     pub encoding: Encoding,
     /// Kinds of the first columns; the rest are standard.
     pub columns: Vec<Column>,
+    /// The cells' family; empty is the kernel's default.
+    pub font: String,
 }
 
 impl Import {
@@ -130,6 +132,7 @@ impl Import {
             "0".into(),
             // Formulas stay text; no BOM; scientific numbers read.
             "false,false,true".into(),
+            crate::ipc::percent_encoded(&self.font),
         ]
         .join(",")
     }
@@ -163,10 +166,11 @@ mod tests {
             quote: Some('"'),
             encoding: Encoding::Gb18030,
             columns: vec![Column::Text, Column::Standard, Column::DateYmd],
+            font: "思源, B".into(),
         };
         assert_eq!(
             import.filter(),
-            "9,34,85,1,1/2/2/1/3/5,1033,false,false,false,false,false,0,false,false,true"
+            "9,34,85,1,1/2/2/1/3/5,1033,false,false,false,false,false,0,false,false,true,%E6%80%9D%E6%BA%90%2C%20B"
         );
         let bare = Import {
             quote: None,

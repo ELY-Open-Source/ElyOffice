@@ -1,0 +1,169 @@
+vcl: fontconfig rules changed while the engine runs take effect
+
+#263: a waiting engine read a font installed after it started, yet
+kept drawing a missing font as before once the user wrote a rule for it
+in ~/.config/fontconfig; only killing the engine helped. Three causes.
+Fontconfig lists the user's conf.d and fonts.conf only if they existed
+at its last read, so the first rule went unnoticed: both are now always
+compared. A reread that found the same faces told nobody, so changed
+rules alone never rebuilt the font data: changed rule files now count.
+The prematch hook kept its answers for the life of the process, through
+rereads: a rebuilt font list now drops them.
+
+diff --git a/vcl/inc/unx/fontmanager.hxx b/vcl/inc/unx/fontmanager.hxx
+--- a/vcl/inc/unx/fontmanager.hxx
++++ b/vcl/inc/unx/fontmanager.hxx
+@@ -72,6 +72,8 @@ class VCL_PLUGIN_PUBLIC PrintFontManager
+     fontID                                      m_nNextFontID;
+     /// Fontconfig's files and folders as last read, to the nanosecond.
+     OString                                     m_aFontconfigTimes;
++    /// The part of those times that is rules, not fonts.
++    OString                                     m_aRuleTimes;
+     /// When that read began, in seconds.
+     sal_Int64                                   m_nScanStart = 0;
+     std::unordered_map< fontID, PrintFont >     m_aFonts;
+@@ -144,9 +146,9 @@ public:
+     void removeFontFile( std::u16string_view rFileUrl );
+ 
+     void initialize();
+-    /// Rereads if fontconfig changed; true if the faces did.
++    /// Rereads if fontconfig changed; true if faces or rules did.
+     bool updateFontconfig();
+-    static OString fontconfigTimes(sal_Int64 nSince, bool& rRecent);
++    static OString fontconfigTimes(sal_Int64 nSince, bool& rRecent, OString& rRules);
+ 
+     const PrintFont* getFont( fontID nID ) const
+     {
+diff --git a/vcl/unx/generic/fontmanager/fontconfig.cxx b/vcl/unx/generic/fontmanager/fontconfig.cxx
+--- a/vcl/unx/generic/fontmanager/fontconfig.cxx
++++ b/vcl/unx/generic/fontmanager/fontconfig.cxx
+@@ -831,42 +831,57 @@ void PrintFontManager::removeFontconfigFile(std::string_view aFileName)
+ }
+ 
+ // Nanoseconds, caches too: fc-cache may touch only those.
+-OString PrintFontManager::fontconfigTimes(sal_Int64 nSince, bool& rRecent)
++OString PrintFontManager::fontconfigTimes(sal_Int64 nSince, bool& rRecent, OString& rRules)
+ {
+     const sal_Int64 nNow = time(nullptr);
+     FcConfig* pConfig = FcConfigGetCurrent();
+     OStringBuffer aTimes;
+-    // The scan writes caches: those count only when different.
+-    for (auto [pList, bScanned] : { std::pair(FcConfigGetConfigFiles(pConfig), true),
+-                                    std::pair(FcConfigGetConfigDirs(pConfig), true),
+-                                    std::pair(FcConfigGetFontDirs(pConfig), true),
+-                                    std::pair(FcConfigGetCacheDirs(pConfig), false) })
+-    {
+-        if (!pList)
+-            continue;
+-        while (FcChar8* pPath = FcStrListNext(pList))
++    auto add = [&](const char* pPath, bool bScanned) {
++        struct stat aStat;
++        aTimes.append(pPath);
++        if (stat(pPath, &aStat) == 0)
+         {
+-            struct stat aStat;
+-            aTimes.append(reinterpret_cast<char*>(pPath));
+-            if (stat(reinterpret_cast<char*>(pPath), &aStat) == 0)
+-            {
+-                aTimes.append(":" + OString::number(sal_Int64(aStat.st_mtim.tv_sec)) + "."
+-                              + OString::number(sal_Int64(aStat.st_mtim.tv_nsec)));
+-                // Changed since the scan began: it may have missed it.
+-                if (bScanned && aStat.st_mtim.tv_sec >= nSince && aStat.st_mtim.tv_sec <= nNow)
+-                    rRecent = true;
+-            }
+-            aTimes.append('\n');
++            aTimes.append(":" + OString::number(sal_Int64(aStat.st_mtim.tv_sec)) + "."
++                          + OString::number(sal_Int64(aStat.st_mtim.tv_nsec)));
++            // Changed since the scan began: it may have missed it.
++            if (bScanned && aStat.st_mtim.tv_sec >= nSince && aStat.st_mtim.tv_sec <= nNow)
++                rRecent = true;
+         }
++        aTimes.append('\n');
++    };
++    auto addAll = [&add](FcStrList* pList, bool bScanned) {
++        if (!pList)
++            return;
++        while (FcChar8* pPath = FcStrListNext(pList))
++            add(reinterpret_cast<char*>(pPath), bScanned);
+         FcStrListDone(pList);
+-    }
++    };
++    // Fontconfig lists the user's rules only once they exist.
++    const char* pConfigHome = getenv("XDG_CONFIG_HOME");
++    const char* pHome = getenv("HOME");
++    OString aUser;
++    if (pConfigHome && *pConfigHome)
++        aUser = OString::Concat(pConfigHome) + "/fontconfig";
++    else if (pHome)
++        aUser = OString::Concat(pHome) + "/.config/fontconfig";
++    if (!aUser.isEmpty())
++        for (const char* pName : { "/conf.d", "/fonts.conf" })
++            add(OString(aUser + pName).getStr(), true);
++    addAll(FcConfigGetConfigFiles(pConfig), true);
++    addAll(FcConfigGetConfigDirs(pConfig), true);
++    rRules = aTimes.toString();
++    addAll(FcConfigGetFontDirs(pConfig), true);
++    // The scan writes caches: those count only when different.
++    addAll(FcConfigGetCacheDirs(pConfig), false);
+     return aTimes.makeStringAndClear();
+ }
+ 
+ bool PrintFontManager::updateFontconfig()
+ {
+     bool bRecent = false;
+-    if (fontconfigTimes(m_nScanStart, bRecent) == m_aFontconfigTimes && !bRecent)
++    const OString aRulesBefore = m_aRuleTimes;
++    OString aRulesNow;
++    if (fontconfigTimes(m_nScanStart, bRecent, aRulesNow) == m_aFontconfigTimes && !bRecent)
+         return false;
+     const sal_Int64 nStart = time(nullptr);
+     // Faces by file, index, family: a real change shows.
+@@ -917,11 +932,13 @@ bool PrintFontManager::updateFontconfig()
+         FcConfigAppFontAddFile(FcConfigGetCurrent(), reinterpret_cast<FcChar8 const*>(rFile.getStr()));
+     initialize();
+     m_nScanStart = nStart;
+-    const bool bChanged = faces() != aBefore;
++    const bool bFaces = faces() != aBefore;
++    const bool bRules = m_aRuleTimes != aRulesBefore;
+     ELY_INFO("vcl.fonts", "fontconfig changed: reread " << m_aFonts.size() << " faces, kept "
+                               << aKept.size() << " added at run time, faces "
+-                              << (bChanged ? "changed" : "the same"));
+-    return bChanged;
++                              << (bFaces ? "changed" : "the same") << ", rules "
++                              << (bRules ? "changed" : "the same"));
++    return bFaces || bRules;
+ }
+ 
+ static void addtopattern(FcPattern *pPattern,
+diff --git a/vcl/unx/generic/fontmanager/fontmanager.cxx b/vcl/unx/generic/fontmanager/fontmanager.cxx
+--- a/vcl/unx/generic/fontmanager/fontmanager.cxx
++++ b/vcl/unx/generic/fontmanager/fontmanager.cxx
+@@ -428,7 +428,7 @@ void PrintFontManager::initialize()
+ 
+     countFontconfigFonts();
+     bool bRecent = false;
+-    m_aFontconfigTimes = fontconfigTimes(0, bRecent);
++    m_aFontconfigTimes = fontconfigTimes(0, bRecent, m_aRuleTimes);
+ 
+ #if OSL_DEBUG_LEVEL > 1
+     aStep1 = times( &tms );
+diff --git a/vcl/unx/generic/fontmanager/fontsubst.cxx b/vcl/unx/generic/fontmanager/fontsubst.cxx
+--- a/vcl/unx/generic/fontmanager/fontsubst.cxx
++++ b/vcl/unx/generic/fontmanager/fontsubst.cxx
+@@ -33,6 +33,7 @@ class FcPreMatchSubstitution
+ {
+ public:
+     bool FindFontSubstitute( vcl::font::FontSelectPattern& ) const override;
++    void forget() { maCachedFontMap.clear(); }
+     typedef ::std::pair<vcl::font::FontSelectPattern, vcl::font::FontSelectPattern> value_type;
+ private:
+     typedef ::std::list<value_type> CachedFontMapType;
+@@ -53,6 +54,8 @@ void SalGenericInstance::RegisterFontSubstitutors(vcl::font::PhysicalFontCollect
+ {
+     // register font fallback substitutions
+     static FcPreMatchSubstitution aSubstPreMatch;
++    // A new font list: earlier answers may be stale (Ely #263).
++    aSubstPreMatch.forget();
+     pFontCollection->SetPreMatchHook( &aSubstPreMatch );
+ 
+     // register glyph fallback substitutions

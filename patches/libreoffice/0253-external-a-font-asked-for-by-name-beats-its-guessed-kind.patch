@@ -1,0 +1,99 @@
+external: a font asked for by name beats its guessed kind
+
+The bundled fontconfig 2.18.0 compares a font's generic kind (serif,
+monospace, fangsong) before the family names a rule gives, so FandolFang
+installed, and named by a rule for 仿宋, lost to a font whose kind fits
+(#262). Two upstream commits, both in 2.18.1, put the kind after the
+names and count it as fitting or not, not by the distance of its number.
+
+diff --git a/external/fontconfig/UnpackedTarball_fontconfig.mk b/external/fontconfig/UnpackedTarball_fontconfig.mk
+--- a/external/fontconfig/UnpackedTarball_fontconfig.mk
++++ b/external/fontconfig/UnpackedTarball_fontconfig.mk
+@@ -16,6 +16,7 @@ $(eval $(call gb_UnpackedTarball_set_patchlevel,fontconfig,0))
+ $(eval $(call gb_UnpackedTarball_add_patches,fontconfig,\
+ 	external/fontconfig/fontconfig-2.12.1.patch.1 \
+ 	external/fontconfig/nowarnnoconfig.patch.1 \
++	external/fontconfig/family-before-generic.patch.1 \
+ ))
+ 
+ ifneq ($(OS),MACOSX)
+diff --git b/external/fontconfig/family-before-generic.patch.1 b/external/fontconfig/family-before-generic.patch.1
+new file mode 100644
+--- /dev/null
++++ b/external/fontconfig/family-before-generic.patch.1
+@@ -0,0 +1,75 @@
++# Upstream ec3ac560: Fix not matching with a font family name.
++--- fontconfig/src/fcmatch.c
+++++ fontconfig/src/fcmatch.c
++@@ -330,8 +330,8 @@ typedef enum _FcMatcherPriority {
++     PRI1 (COLOR),
++     PRI1 (FOUNDRY),
++     PRI1 (CHARSET),
++-    PRI1 (GENERIC_FAMILY),
++     PRI_FAMILY_STRONG,
+++    PRI1 (GENERIC_FAMILY),
++     PRI_POSTSCRIPT_NAME_STRONG,
++     PRI1 (LANG),
++     PRI_FAMILY_WEAK,
++# Upstream e17806af: Fix another font matching issue.
++--- fontconfig/src/fcmatch.c
+++++ fontconfig/src/fcmatch.c
++@@ -164,6 +164,41 @@ FcCompareBool (const FcValue *v1, const FcValue *v2, FcValue *bestValue)
++     return (double)((v2->u.b ^ v1->u.b) == 1);
++ }
++ 
+++static double
+++FcCompareEqual (const FcValue *value1, const FcValue *value2, FcValue *bestValue)
+++{
+++    double v1, v2, v;
+++
+++    switch ((int)value1->type) {
+++    case FcTypeInteger:
+++	v1 = (double)value1->u.i;
+++	break;
+++    case FcTypeDouble:
+++	v1 = value1->u.d;
+++	break;
+++    case FcTypeBool:
+++	return FcCompareBool (value1, value2, bestValue);
+++    default:
+++	return -1.0;
+++    }
+++    switch ((int)value2->type) {
+++    case FcTypeInteger:
+++	v2 = (double)value2->u.i;
+++	break;
+++    case FcTypeDouble:
+++	v2 = value2->u.d;
+++	break;
+++    case FcTypeBool:
+++	return FcCompareBool (value1, value2, bestValue);
+++    default:
+++	return -1.0;
+++    }
+++    v = !(v1 == v2);
+++    *bestValue = FcValueCanonicalize (value2);
+++
+++    return v;
+++}
+++
++ static double
++ FcCompareCharSet (const FcValue *v1, const FcValue *v2, FcValue *bestValue)
++ {
++@@ -296,6 +331,7 @@ FcCompareFilename (const FcValue *v1, const FcValue *v2, FcValue *bestValue)
++ #define PRI_FcCompareFamily(n)     PRI1 (n)
++ #define PRI_FcCompareString(n)     PRI1 (n)
++ #define PRI_FcCompareNumber(n)     PRI1 (n)
+++#define PRI_FcCompareEqual(n)      PRI1 (n)
++ #define PRI_FcCompareBool(n)       PRI1 (n)
++ #define PRI_FcCompareFilename(n)   PRI1 (n)
++ #define PRI_FcCompareCharSet(n)    PRI1 (n)
++--- fontconfig/src/fcobjs.h
+++++ fontconfig/src/fcobjs.h
++@@ -77,5 +77,5 @@ FC_OBJECT (ORDER,		FcTypeInteger,	FcCompareNumber)
++ FC_OBJECT (DESKTOP_NAME,	FcTypeString,	NULL)
++ FC_OBJECT (NAMED_INSTANCE,	FcTypeBool,	FcCompareBool)
++ FC_OBJECT (FONT_WRAPPER,	FcTypeString,	FcCompareString)
++-FC_OBJECT (GENERIC_FAMILY,	FcTypeInteger,	FcCompareNumber)
+++FC_OBJECT (GENERIC_FAMILY,	FcTypeInteger,	FcCompareEqual)
++ /* ^-------------- Add new objects here. */

@@ -1,0 +1,88 @@
+sc: a text import names its cells' font
+
+#261: a CSV file carries no font, so its cells took the locale's default,
+which the user could not choose. The text filter's options take one more
+token, the family percent-encoded; it is set in the Default cell style
+for Western, Asian and complex text before the rows are read, so their
+heights fit it and there is nothing to undo.
+
+diff --git a/sc/source/ui/dbgui/asciiopt.cxx b/sc/source/ui/dbgui/asciiopt.cxx
+--- a/sc/source/ui/dbgui/asciiopt.cxx
++++ b/sc/source/ui/dbgui/asciiopt.cxx
+@@ -21,6 +21,7 @@
+ #include <asciiopt.hxx>
+ #include <comphelper/string.hxx>
+ #include <osl/thread.h>
++#include <rtl/uri.hxx>
+ #include <o3tl/string_view.hxx>
+ #include <sfx2/objsh.hxx>
+ 
+@@ -227,6 +228,10 @@ void ScAsciiOptions::ReadFromString( std::u16string_view rString, SvStream* pStr
+     else
+         bDetectScientificNumber = true;    // default of versions that didn't add the parameter
+ 
++    // Token 15 (Ely): the cells' font family, percent-encoded.
++    maCellFont = nPos < 0 ? OUString()
++                          : rtl::Uri::decode(OUString(o3tl::getToken(rString, 0, ',', nPos)),
++                                             rtl_UriDecodeWithCharset, RTL_TEXTENCODING_UTF8);
+ }
+ 
+ OUString ScAsciiOptions::WriteToString() const
+diff --git a/sc/source/ui/docshell/docsh.cxx b/sc/source/ui/docshell/docsh.cxx
+--- a/sc/source/ui/docshell/docsh.cxx
++++ b/sc/source/ui/docshell/docsh.cxx
+@@ -53,6 +53,7 @@
+ #include <svl/fstathelper.hxx>
+ #include <svl/sharecontrolfile.hxx>
+ #include <svl/urihelper.hxx>
++#include <editeng/fontitem.hxx>
+ #include <osl/file.hxx>
+ #include <chgtrack.hxx>
+ #include <chgviset.hxx>
+@@ -100,6 +101,7 @@
+ #include <scerrors.hxx>
+ #include <brdcst.hxx>
+ #include <stlpool.hxx>
++#include <stlsheet.hxx>
+ #include <autostyl.hxx>
+ #include <attrib.hxx>
+ #include <asciiopt.hxx>
+@@ -1389,6 +1391,18 @@ bool ScDocShell::ConvertFrom( SfxMedium& rMedium )
+             bool bOverflowRow, bOverflowCol, bOverflowCell;
+             bOverflowRow = bOverflowCol = bOverflowCell = false;
+ 
++            // Ely: the cells' font, before their rows take a height.
++            if (const OUString& rFont = aOptions.GetCellFont(); !rFont.isEmpty())
++            {
++                SfxStyleSheetBase* pStyle = m_pDocument->GetStyleSheetPool()->Find(
++                    ScResId(STR_STYLENAME_STANDARD), SfxStyleFamily::Para);
++                for (sal_uInt16 nWhich : { ATTR_FONT, ATTR_CJK_FONT, ATTR_CTL_FONT })
++                    pStyle->GetItemSet().Put(SvxFontItem(FAMILY_DONTKNOW, rFont, OUString(),
++                                                         PITCH_DONTKNOW, RTL_TEXTENCODING_DONTKNOW,
++                                                         nWhich));
++                m_pDocument->getCellAttributeHelper().UpdateAllStyleSheets(*m_pDocument);
++            }
++
+             if( ! rMedium.IsStorage() )
+             {
+                 ScImportExport  aImpEx( *m_pDocument );
+diff --git a/sc/source/ui/inc/asciiopt.hxx b/sc/source/ui/inc/asciiopt.hxx
+--- a/sc/source/ui/inc/asciiopt.hxx
++++ b/sc/source/ui/inc/asciiopt.hxx
+@@ -46,6 +46,7 @@ private:
+     sal_Int32   nStartRow;
+     std::vector<sal_Int32> mvColStart;
+     std::vector<sal_uInt8> mvColFormat;
++    OUString    maCellFont;
+ 
+ public:
+                     ScAsciiOptions();
+@@ -72,6 +73,8 @@ public:
+     const sal_uInt8*    GetColFormat() const    { return mvColFormat.data(); }
+     sal_Int32           GetStartRow() const     { return nStartRow; }
+     LanguageType        GetLanguage() const     { return eLang; }
++    /// Ely: the family of the imported cells, empty for the default.
++    const OUString&     GetCellFont() const     { return maCellFont; }
+ 
+     void    SetCharSet( rtl_TextEncoding eNew ) { eCharSet = eNew; }
+     void    SetCharSetSystem( bool bSet )       { bCharSetSystem = bSet; }

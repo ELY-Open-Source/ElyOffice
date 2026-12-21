@@ -57,21 +57,22 @@ fn install(fonts: &Path, fixture: &str) {
     std::fs::copy(source, fonts.join(name)).expect("installs");
 }
 
-// Fontconfig reads the user's fonts under XDG_DATA_HOME.
-#[test]
-fn a_font_installed_while_the_engine_runs_is_read() {
+/// Runs `test` in a process whose fontconfig folders are new.
+fn alone(test: &str, env: &[(&str, &str)]) {
     let home = tempfile::tempdir().expect("a temp dir");
     let mut child = std::process::Command::new(std::env::current_exe().expect("this test"));
     child.args([
         "--exact",
-        "client::tests::installed::installed_alone",
+        &format!("client::tests::installed::{test}"),
         "--nocapture",
         "--include-ignored",
     ]);
     child
         .env("XDG_DATA_HOME", home.path())
+        .env("XDG_CONFIG_HOME", home.path().join("config"))
         .env("XDG_CACHE_HOME", home.path().join("cache"))
-        .env(HOME, home.path());
+        .env(HOME, home.path())
+        .envs(env.iter().copied());
     let out = child.output().expect("the child runs");
     // A SKIP shows here as it does in other tests.
     eprint!("{}", String::from_utf8_lossy(&out.stderr));
@@ -80,6 +81,102 @@ fn a_font_installed_while_the_engine_runs_is_read() {
         out.status.success() && stdout.contains("1 passed"),
         "the child: {stdout}"
     );
+}
+
+// Fontconfig reads the user's fonts under XDG_DATA_HOME.
+#[test]
+fn a_font_installed_while_the_engine_runs_is_read() {
+    alone("installed_alone", &[]);
+}
+
+// The user's fonts and rules folders come later (#263).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_waiting_engine_follows_new_fonts_and_rules() {
+    alone("waiting_alone", &[]);
+}
+
+// The user's rules lead there too (#262).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_system_without_fontconfig_files_keeps_the_order_of_rules() {
+    alone("waiting_alone", &[("FONTCONFIG_FILE", "/nonexistent")]);
+}
+
+/// What draws `font` in a document `worker` loads now.
+#[cfg(target_os = "linux")]
+fn drawn_by(worker: &mut Worker, dir: &Path, name: &str, font: &str) -> Vec<String> {
+    let source = dir.join(name);
+    std::fs::write(&source, in_font(font)).expect("writes");
+    let doc = worker.load(&crate::file_url(&source)).expect("loads");
+    let seen = poll_until(
+        worker,
+        &doc,
+        &Events::default(),
+        std::time::Duration::from_secs(5),
+        |seen| !seen.fonts.is_empty(),
+    );
+    worker.close_doc(doc).expect("closes");
+    let found = seen.fonts.into_iter().find(|(asked, _)| asked == font);
+    found.map(|(_, by)| by).unwrap_or_default()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "runs alone, from a_waiting_engine_follows_new_fonts_and_rules"]
+fn waiting_alone() {
+    // Run directly, the folders may be the user's own.
+    let Some(home) = std::env::var_os(HOME) else {
+        return eprintln!("SKIP: waiting_alone runs only from its parent test");
+    };
+    let Some(install_dir) = super::install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let home = Path::new(&home);
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let profile = dir.path().join("profile");
+    let app = format!("rules-{}", std::process::id());
+    let probe = crate::Probe::default();
+    let log = std::fs::File::create(dir.path().join("engine.log")).expect("the log");
+    let start = crate::Start::wait(&profile).expect("the start");
+    Worker::idle(&start, &install_dir, probe, &app, log)
+        .and_then(Worker::release)
+        .expect("an engine waits");
+    drop(start);
+    install(&home.join("fonts"), "office/alias.ttf");
+    let mut worker = Worker::adopt(&install_dir, &profile, &app, probe).expect("it is taken");
+    let mut drawn = |name: &str, font: &str| drawn_by(&mut worker, dir.path(), name, font);
+    assert_eq!(
+        drawn("installed.fodt", "Ely Alias Sans"),
+        Vec::<String>::new(),
+        "a font installed while the engine waited"
+    );
+    let before = drawn("before.fodt", "Ely Nobody");
+    assert_ne!(before, ["Ely Alias Sans"], "no rule names it yet");
+    // Ely's own rule holds until the user writes one (#262).
+    let own = drawn("own.fodt", "仿宋");
+    assert!(own.contains(&"Noto Serif SC".to_string()), "{own:?}");
+    let rules = home.join("config/fontconfig/conf.d");
+    std::fs::create_dir_all(&rules).expect("the rules folder");
+    let asked = [
+        ("Ely Nobody", "Liberation Mono"),
+        ("Ely Nobody", "Ely Alias Sans"),
+        ("仿宋", "Ely Alias Sans"),
+        ("Georgia", "Ely Alias Sans"),
+    ];
+    for (at, (font, by)) in asked.iter().enumerate() {
+        let rule = format!(
+            r#"<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><alias binding="same"><family>{font}</family><accept><family>{by}</family></accept></alias></fontconfig>"#
+        );
+        std::fs::write(rules.join("31-user.conf"), rule).expect("the rule");
+        let now = drawn(&format!("rule{at}.fodt"), font);
+        // Another font lends the marks Ely Alias Sans lacks.
+        assert!(
+            now.iter().any(|used| used == by) && !(at == 1 && now.contains(&asked[0].1.into())),
+            "{font}: the user's rule, written while the engine ran: {now:?}"
+        );
+    }
+    worker.shutdown().expect("the engine shuts down");
 }
 
 #[test]

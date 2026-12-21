@@ -15,14 +15,35 @@ const STAND_INS: [(&str, &str); 6] = [
     ("Lucida Console", "Liberation Mono"),
 ];
 
-/// A Chinese Word font's two names, and its stand-in.
-const CHINESE: [(&str, &str, &str); 6] = [
-    ("宋体", "SimSun", "Noto Serif SC"),
-    ("仿宋", "FangSong", "Noto Serif SC"),
-    ("楷体", "KaiTi", "Noto Serif SC"),
-    ("黑体", "SimHei", "Noto Sans SC"),
-    ("微软雅黑", "Microsoft YaHei", "Noto Sans SC"),
-    ("等线", "DengXian", "Noto Sans SC"),
+/// A Chinese font's two names, its stand-ins in order.
+const CHINESE: [(&str, &str, &[&str]); 6] = [
+    ("宋体", "SimSun", SONG),
+    ("仿宋", "FangSong", FANG),
+    ("楷体", "KaiTi", KAI),
+    ("黑体", "SimHei", HEI),
+    ("微软雅黑", "Microsoft YaHei", &["Noto Sans SC"]),
+    ("等线", "DengXian", &["Noto Sans SC"]),
+];
+
+// The last of each comes with the engine (#262).
+const SONG: &[&str] = &[
+    "FandolSong",
+    "Source Han Serif SC",
+    "Noto Serif CJK SC",
+    "Noto Serif SC",
+];
+const FANG: &[&str] = &[
+    "FandolFang",
+    "Zhuque Fangsong",
+    "Zhuque Fangsong (technical preview)",
+    "Noto Serif SC",
+];
+const KAI: &[&str] = &["FandolKai", "LXGW WenKai", "AR PL UKai CN", "Noto Serif SC"];
+const HEI: &[&str] = &[
+    "FandolHei",
+    "Source Han Sans SC",
+    "WenQuanYi Zen Hei",
+    "Noto Sans SC",
 ];
 
 /// The families fontconfig lists on this machine.
@@ -111,11 +132,16 @@ fn missing_word_fonts_draw_as_the_nearest_free_font() {
     assert!(checked > 0, "some stand-in was needed: {missing:?}");
     // Another font may draw their Latin letters.
     let mut checked = 0;
-    for (zh, en, family) in CHINESE {
+    for (zh, en, chain) in CHINESE {
+        let (last, local) = chain.split_last().expect("a stand-in");
+        let family = local.iter().find(|font| installed(font)).unwrap_or(last);
         for font in [zh, en] {
             match drawn(font) {
                 Some(drawn) => {
-                    assert!(drawn.iter().any(|used| used == family), "{font}: {drawn:?}");
+                    assert!(
+                        drawn.iter().any(|used| used.starts_with(family)),
+                        "{font}, not in {family}: {drawn:?}"
+                    );
                     checked += 1;
                 }
                 // The kernel takes either name for the other.

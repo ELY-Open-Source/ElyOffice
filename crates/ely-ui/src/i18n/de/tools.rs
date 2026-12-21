@@ -123,6 +123,13 @@ pub(super) const DE: &[(&str, &str)] = &[
         "doc.fonts.missing",
         "Schriftarten, die auf diesem Computer fehlen: {fonts}. Zeilen und Seiten können sich verschieben.",
     ),
+    ("doc.fonts.pick", "Ersatz wählen…"),
+    ("doc.fonts.pick.title", "Ersatzschriftarten"),
+    (
+        "doc.fonts.pick.hint",
+        "Die Auswahl gilt sofort und bleibt für künftige Dokumente gespeichert. Wird die Originalschriftart später installiert, wird wieder sie verwendet.",
+    ),
+    ("doc.fonts.pick.for", "Ersatzschriftart für {font}"),
     ("fonts.instead", "{font} (ersetzt durch {used})"),
     ("doc.merge.open", "Serienbrief…"),
     ("doc.merge.title", "Serienbrief"),

@@ -1,0 +1,113 @@
+vcl: the office's fontconfig rules load before the user's
+
+#262: on Linux a user's own fontconfig rule (仿宋 drawn as FandolFang,
+say) lost to the one in the office's fc_local.conf. An accept rule puts
+its families right after the asked one, so the rules loaded last end up
+nearest to it, and fc_local.conf was added to the finished
+configuration. Appending at the list's end instead (append_last) loses
+to any system rule that gives a generic family a strong binding, as
+Omarchy's do. The configuration is now built here, fc_local.conf first,
+then fontconfig's default files with the user's: a missing font tries
+the user's families, then the office's, then the system's generic ones.
+A system whose fontconfig files are missing or broken gets fontconfig's
+own fallback, in the same order.
+
+diff --git a/vcl/unx/generic/fontmanager/fontconfig.cxx b/vcl/unx/generic/fontmanager/fontconfig.cxx
+--- a/vcl/unx/generic/fontmanager/fontconfig.cxx
++++ b/vcl/unx/generic/fontmanager/fontconfig.cxx
+@@ -48,6 +48,7 @@
+ #include <cstdio>
+ #include <ctime>
+ #include <sys/stat.h>
++#include <unistd.h>
+ 
+ #include <unotools/configmgr.hxx>
+ #include <unotools/fontdefs.hxx>
+@@ -209,11 +210,52 @@ private:
+ 
+ }
+ 
++// The office's rules load first, so the user's insert ahead of them.
++static bool loadFontconfig()
++{
++    auto addOffice = [](FcConfig* pConfig) {
++        const OString aPath = OUStringToOString(psp::getFontPath(), osl_getThreadTextEncoding());
++        for (sal_Int32 nIndex = 0; nIndex >= 0;)
++        {
++            OString aDir = aPath.getToken(0, ';', nIndex);
++            psp::normPath(aDir);
++            const OString aFile = aDir + "/fc_local.conf";
++            if (aDir.isEmpty() || access(aFile.getStr(), F_OK) != 0)
++                continue;
++            if (!FcConfigParseAndLoad(pConfig, reinterpret_cast<FcChar8 const*>(aFile.getStr()), FcTrue))
++                ELY_WARN("vcl.fonts", "the office's fontconfig rules are unreadable");
++        }
++    };
++    FcConfig* pConfig = FcConfigCreate();
++    addOffice(pConfig);
++    if (!FcConfigParseAndLoad(pConfig, nullptr, FcTrue))
++    {
++        ELY_WARN("vcl.fonts", "no system fontconfig rules, fontconfig's built-in ones are used");
++        FcConfigDestroy(pConfig);
++        pConfig = FcConfigCreate();
++        addOffice(pConfig);
++        // As fontconfig's FcInitFallbackConfig.
++        FcConfigParseAndLoadFromMemory(pConfig, reinterpret_cast<FcChar8 const*>(
++            "<fontconfig><dir>/usr/share/fonts</dir><dir prefix=\"xdg\">fonts</dir>"
++            "<cachedir>/usr/lib/fontconfig/cache</cachedir>"
++            "<cachedir prefix=\"xdg\">fontconfig</cachedir>"
++            "<include ignore_missing=\"yes\">/etc/fonts/conf.d</include>"
++            "<include ignore_missing=\"yes\" prefix=\"xdg\">fontconfig/conf.d</include>"
++            "<include ignore_missing=\"yes\" prefix=\"xdg\">fontconfig/fonts.conf</include>"
++            "</fontconfig>"), FcFalse);
++    }
++    // Setting it builds the font list, and takes its own reference.
++    const bool bSet = FcConfigSetCurrent(pConfig);
++    FcConfigDestroy(pConfig);
++    return bSet;
++}
++
+ FontCfgWrapper::FontCfgWrapper()
+     : m_pFontSet(nullptr)
+     , m_bRestrictFontSetToApplicationFonts(false)
+ {
+-    FcInit();
++    if (!loadFontconfig())
++        ELY_WARN("vcl.fonts", "fontconfig failed to load");
+ }
+ 
+ #ifndef FC_FONT_WRAPPER
+@@ -761,24 +803,6 @@ void PrintFontManager::addFontconfigDir( const OString& rDirName )
+ 
+     SAL_INFO("vcl.fonts", "FcConfigAppFontAddDir( \"" << pDirName << "\") => " << bDirOk);
+ 
+-    if( !bDirOk )
+-        return;
+-
+-    // load dir-specific fc-config file too if available
+-    const OString aConfFileName = rDirName + "/fc_local.conf";
+-    FILE* pCfgFile = fopen( aConfFileName.getStr(), "rb" );
+-    if( pCfgFile )
+-    {
+-        fclose( pCfgFile);
+-        bool bCfgOk = FcConfigParseAndLoad(FcConfigGetCurrent(),
+-                        reinterpret_cast<FcChar8 const *>(aConfFileName.getStr()), FcTrue);
+-
+-        SAL_INFO_IF(!bCfgOk,
+-                "vcl.fonts", "FcConfigParseAndLoad( \""
+-                << aConfFileName << "\") => " << bCfgOk);
+-    } else {
+-        SAL_INFO("vcl.fonts", "cannot open " << aConfFileName);
+-    }
+ }
+ 
+ void PrintFontManager::addFontconfigFile( const OString& rFileName )
+@@ -923,7 +947,7 @@ bool PrintFontManager::updateFontconfig()
+         }
+     }
+ 
+-    if (!FcInitReinitialize())
++    if (!loadFontconfig())
+     {
+         ELY_WARN("vcl.fonts", "system fonts changed, fontconfig failed to reread them");
+         return false;

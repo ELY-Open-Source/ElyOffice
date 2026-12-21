@@ -113,6 +113,11 @@ pub(super) const DE: &[(&str, &str)] = &[
     ),
     ("menu.sheet", "Tabelle"),
     ("menu.cells", "Zellen"),
+    ("table.settings.font", "Standardschriftart für Zellen"),
+    (
+        "table.settings.font.hint",
+        "Gilt für künftige neue leere Arbeitsmappen sowie geöffnete CSV- und TSV-Dateien; bereits geöffnete Mappen und Dateien mit eigener Schriftart (wie XLSX, ODS) bleiben unverändert.",
+    ),
     ("table.sheet.default", "Tabelle{n}"),
     ("table.sheet.insert", "Tabelle einfügen"),
     ("table.sheet.rename", "Tabelle umbenennen…"),

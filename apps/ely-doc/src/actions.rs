@@ -79,6 +79,11 @@ pub enum Dialog {
         tab: u64,
         view: Entity<ely_lok::LokView>,
     },
+    /// What draws the fonts tab `tab` lacks (#264).
+    Fonts {
+        tab: u64,
+        view: Entity<ely_lok::LokView>,
+    },
     /// The reading colour being picked (#189).
     Tint {
         color: gpui::Hsla,
@@ -90,6 +95,7 @@ impl Dialog {
     pub fn key(&self) -> (std::mem::Discriminant<Dialog>, Option<u64>) {
         let at = match self {
             Dialog::GoToPage { tab, .. }
+            | Dialog::Fonts { tab, .. }
             | Dialog::Link { tab, .. }
             | Dialog::Output { tab, .. } => Some(*tab),
             _ => self.opened(),
@@ -117,9 +123,9 @@ impl Dialog {
     /// The tab and view it serves.
     pub fn over(&self) -> Option<(u64, &Entity<ely_lok::LokView>)> {
         match self {
-            Dialog::GoToPage { tab, view, .. } | Dialog::Link { tab, view, .. } => {
-                Some((*tab, view))
-            }
+            Dialog::GoToPage { tab, view, .. }
+            | Dialog::Fonts { tab, view }
+            | Dialog::Link { tab, view, .. } => Some((*tab, view)),
             Dialog::Table { over, .. }
             | Dialog::Section { over }
             | Dialog::Symbols { over }
@@ -180,6 +186,9 @@ impl Docs {
                     crate::review::delete_comments_dialog(this, *count, dismiss, cx)
                         .into_any_element(),
                 );
+            }
+            Dialog::Fonts { view, .. } => {
+                crate::stand_ins::dialog(this, (view, &self.props), dismiss, cx)
             }
             Dialog::Tint { color } => crate::tint::tint_dialog(this, *color, dismiss, cx),
             Dialog::Symbols { over } => crate::symbols::symbol_dialog(this, over, dismiss, cx),

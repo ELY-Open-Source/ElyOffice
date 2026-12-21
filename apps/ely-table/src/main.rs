@@ -5,6 +5,7 @@ mod analysis;
 mod annotate;
 mod bars;
 mod book;
+mod cell_font;
 mod cells;
 mod data;
 mod dialog;

@@ -112,16 +112,16 @@ pub(super) fn doc() -> Option<ely_lok::Doc> {
     early.loaded.as_ref().ok().map(|loaded| loaded.doc.clone())
 }
 
-/// The author the shared settings name at launch.
-pub(super) fn author() -> String {
+/// The author and font picks at launch.
+pub(super) fn kept() -> super::Kept {
     match ely_platform::settings::Shared::load() {
-        Ok(shared) => shared.author,
+        Ok(shared) => super::Kept::of(&shared),
         Err(error) => {
             log::error!(
                 "lok: settings unreadable, the login name signs: {}",
                 ely_lok::logged(&error)
             );
-            ely_platform::settings::Shared::default().author
+            super::Kept::of(&ely_platform::settings::Shared::default())
         }
     }
 }

@@ -113,6 +113,11 @@ pub(super) const FR: &[(&str, &str)] = &[
     ),
     ("menu.sheet", "Feuille"),
     ("menu.cells", "Cellules"),
+    ("table.settings.font", "Police par défaut des cellules"),
+    (
+        "table.settings.font.hint",
+        "S’applique aux nouveaux classeurs vierges et aux fichiers CSV ou TSV ouverts ensuite ; sans effet sur les classeurs déjà ouverts ni sur les fichiers ayant leur propre police (XLSX, ODS).",
+    ),
     ("table.sheet.default", "Feuille{n}"),
     ("table.sheet.insert", "Insérer une feuille"),
     ("table.sheet.rename", "Renommer la feuille…"),

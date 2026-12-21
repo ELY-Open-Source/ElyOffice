@@ -126,6 +126,13 @@ pub(super) const FR: &[(&str, &str)] = &[
         "doc.fonts.missing",
         "Polices absentes de cet ordinateur : {fonts}. Les lignes et les pages peuvent bouger.",
     ),
+    ("doc.fonts.pick", "Remplacer les polices…"),
+    ("doc.fonts.pick.title", "Polices de remplacement"),
+    (
+        "doc.fonts.pick.hint",
+        "Les choix s’appliquent aussitôt et sont conservés pour les documents suivants. Si la police d’origine est installée ensuite, elle est utilisée.",
+    ),
+    ("doc.fonts.pick.for", "Police de remplacement pour {font}"),
     ("fonts.instead", "{font} (remplacée par {used})"),
     ("doc.merge.open", "Publipostage…"),
     ("doc.merge.title", "Publipostage"),

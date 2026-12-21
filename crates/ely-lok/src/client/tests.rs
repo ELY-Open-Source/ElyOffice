@@ -30,6 +30,7 @@ mod docx;
 mod draft;
 mod fallback;
 mod filter;
+mod font_picks;
 mod fonts;
 mod format;
 mod formula;

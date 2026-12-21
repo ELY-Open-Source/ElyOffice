@@ -12,9 +12,9 @@ use crate::{AppId, lock::FileLock};
 mod shared;
 pub use shared::{
     ALWAYS_SCROLLBARS, APP_THEME, APPEARANCE, AUTHOR, AppTheme, Appearance, CHECK_UPDATES,
-    DOC_ZOOM, DOC_ZOOMS, DocZoom, LANGUAGE, LANGUAGES, Language, MOTION, Motion, OMARCHY_SYNC,
-    PAPER, Paper, Shared, Sides, THEME, TWO_SIDED, ThemePreset, UI_FONT, UI_TEXT_SIZE,
-    UI_TEXT_SIZES, word,
+    DOC_ZOOM, DOC_ZOOMS, DocZoom, FONT_PICKS, LANGUAGE, LANGUAGES, Language, MOTION, Motion,
+    OMARCHY_SYNC, PAPER, Paper, SHEET_FONT, Shared, Sides, THEME, TWO_SIDED, ThemePreset, UI_FONT,
+    UI_TEXT_SIZE, UI_TEXT_SIZES, word,
 };
 
 /// The layout this build reads and writes.

@@ -3959,10 +3959,28 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-20：eee09822 的 CI 只败于 pixels（PR #76–#78 的新故事页与 blame 列改版），其后 c7709f71 收下截图，pin 取 c7709f71；`Cargo.toml`、`Cargo.lock`（31 条）、`AGENTS.md` 已换，`cargo check --workspace` 过。组件库的破坏性改动只有 `AboutDialog`、`UpdateDialog`、`CrashReporter`、`SplashScreen` 的 `open(rem, cx)`，本仓库只用 `UpdateDialog`（R30.23）
 扫描 2026-12-21T05:17Z（T 为 01:17Z）：新开 #261、#262、#263、#264（皆字体），立 R30.29 至 R30.32；无新 PR、留言与 review；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7709f71 皆同钉版。main 头 4ecb8421 及以前的 pr 与 CodeQL 皆绿。
 
-- [ ] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
-- [ ] R30.30 新议题 #263（同上，2026-12-21T03:49Z）：装字体或改 fontconfig 后重开 ElyDoc，常驻引擎仍用旧字体。查：补丁 0202 在每次载入文档时比对字体目录、配置与缓存的时刻并重读，报告的日志却在载入后 19 秒才重读；疑点（未证）：引擎起时尚不存在的目录（首次建 `~/.local/share/fonts` 或 `~/.config/fontconfig/conf.d`）不在 fontconfig 的目录表里，建了也比不出。先在 Omarchy 复现
-- [ ] R30.31 新议题 #264（同上，2026-12-21T03:50Z，feature）：ElyDoc 顶部“本机缺少字体”提示可点，选替代字体并记住，当前文档即重排（DOC-02，FILE-10）。做法待 advisor 定
-- [ ] R30.32 新议题 #261（Rosmeowtis，2026-12-21T01:37Z，enhancement）：ElyTable 设置里可选单元格内容的默认字体，打开 CSV 即用（TABLE-07、TABLE-12）。做法待 advisor 定；xlsx、ods 自带字体，照文件不改（假设）
+- [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
+  - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
+  - 2026-12-21 根因有二：Ely 的规则在用户的之后载入，`<accept>` 紧跟原名，后载入的反在前面（补丁 0250 改为先载入 Ely 的，再载入 fontconfig 默认文件与用户的）；随内核的 fontconfig 2.18.0 把字体的“通用类别”排在族名之前比较，点名的字体类别不合即落选（补丁 0253 回移上游 2.18.1 的 ec3ac560、e17806af）。R28.92 为仿宋加的类别改写随之删去。`append_last` 之法试过：Omarchy 的通用规则是强绑定，仍输，弃
+  - 候选链：宋体 FandolSong、思源宋体、Noto Serif CJK SC；仿宋 FandolFang、朱雀仿宋；楷体 FandolKai、霞鹜文楷、AR PL UKai；黑体 FandolHei、思源黑体、文泉驿正黑；末位皆随带的 Noto。装有这些字体的机器上，缺字体的文档换行会变，更新说明须写明
+  - 限：Arial、Calibri、Times New Roman 等由 vcl 的等宽替代先行，用户规则对它们无效，ElyDoc 里所选的有效；写进 `docs/help.md`
+  - reviewer 第 1 轮 2026-12-21：打回一处，系统的 fontconfig 文件缺失或损坏时回退路径把 Ely 的规则放到用户之后。改为先载入 Ely 的，再载入 fontconfig 自己的回退配置，加测试 `a_system_without_fontconfig_files_keeps_the_order_of_rules`
+  - 证据 2026-12-21：该测试在旧内核上败、新内核 67c7da47（Omarchy）上过；Omarchy 上 ely-lok 764、文档应用与公用 crate 全过；本机 verify 3457 过 0 败。reviewer 第 2 轮：过
+  - 待办：#262 答复并关闭（writer 撰 `github.262.done`，带 `<!-- ely:R30.29:done -->`）
+- [x] R30.30 新议题 #263（同上，2026-12-21T03:49Z）：装字体或改 fontconfig 后重开 ElyDoc，常驻引擎仍用旧字体
+  - 2026-12-21 在 Omarchy 以新测试 `a_waiting_engine_follows_new_fonts_and_rules` 复现（0248 内核败）：新装的字体其实已被重读；读不到的是首次建的用户规则、只改规则而字体不变，以及进程内缓存的替代结果。补丁 0249 三处皆改。`fc-cache` 不需要
+  - reviewer 第 1 轮 2026-12-21：过
+  - 待办：#263 答复并关闭（writer 撰 `github.263.done`，带 `<!-- ely:R30.30:done -->`）
+- [x] R30.31 新议题 #264（同上，2026-12-21T03:50Z，feature）：ElyDoc 顶部“本机缺少字体”提示可点，选替代字体并记住，当前文档即重排（DOC-02，FILE-10）。做法待 advisor 定
+  - advisor：沿用 vcl 的替换表；选择全局生效、不分文档，不做预览；只 ElyDoc 的提示有入口，三个引擎都用；载入时的缺失清单不重算
+  - 做法：补丁 0251 收“缺的字体→所选”，原字体一装即用原字体，所选未装即不变；存在共享设置 `font_picks`，每次接手引擎都送
+  - reviewer 第 1 轮 2026-12-21：过
+  - 待办：#264 答复并关闭（writer 撰 `github.264.done`，带 `<!-- ely:R30.31:done -->`）
+- [x] R30.32 新议题 #261（Rosmeowtis，2026-12-21T01:37Z，enhancement）：ElyTable 设置里可选单元格内容的默认字体，打开 CSV 即用（TABLE-07、TABLE-12）。做法待 advisor 定；xlsx、ods 自带字体，照文件不改（假设）
+  - advisor：默认字体在读入单元格之前设进 Default 样式，中日韩与复杂文字同设，不占撤销
+  - 做法：补丁 0252 的导入选项带字体名；存在共享设置 `sheet_font`；空白工作簿的 Default 样式同用
+  - reviewer 第 1 轮 2026-12-21：过
+  - 待办：#261 答复并关闭（writer 撰 `github.261.done`，带 `<!-- ely:R30.32:done -->`）
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

@@ -114,6 +114,13 @@ pub(super) const VI: &[(&str, &str)] = &[
         "doc.fonts.missing",
         "Máy tính này không có các phông chữ: {fonts}. Dòng và trang có thể xê dịch.",
     ),
+    ("doc.fonts.pick", "Chọn phông thay thế…"),
+    ("doc.fonts.pick.title", "Phông chữ thay thế"),
+    (
+        "doc.fonts.pick.hint",
+        "Lựa chọn có hiệu lực ngay và được lưu cho các tài liệu mở sau này. Nếu cài lại phông chữ gốc, phông gốc sẽ được dùng.",
+    ),
+    ("doc.fonts.pick.for", "Phông chữ thay thế cho {font}"),
     ("fonts.instead", "{font} (thay bằng {used})"),
     ("doc.merge.open", "Trộn thư…"),
     ("doc.merge.title", "Trộn thư"),

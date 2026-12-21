@@ -113,6 +113,11 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("table.r.selection", "選択範囲を R に渡せません: {error}"),
     ("menu.sheet", "シート"),
     ("menu.cells", "セル"),
+    ("table.settings.font", "セルの既定フォント"),
+    (
+        "table.settings.font.hint",
+        "今後新規作成する空白ブックと開く CSV・TSV に適用されます。すでに開いているブックや XLSX・ODS などフォント指定のあるファイルには影響しません。",
+    ),
     ("table.sheet.default", "Sheet{n}"),
     ("table.sheet.insert", "シートの挿入"),
     ("table.sheet.rename", "シートの名前を変更…"),

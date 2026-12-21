@@ -110,6 +110,11 @@ pub(super) const VI: &[(&str, &str)] = &[
     ),
     ("menu.sheet", "Trang tính"),
     ("menu.cells", "Ô"),
+    ("table.settings.font", "Phông chữ ô mặc định"),
+    (
+        "table.settings.font.hint",
+        "Dùng cho bảng tính trống tạo mới và tệp CSV, TSV mở sau này; không ảnh hưởng bảng tính đang mở hay tệp có phông riêng như XLSX, ODS.",
+    ),
     ("table.sheet.default", "Trang tính{n}"),
     ("table.sheet.insert", "Chèn trang tính"),
     ("table.sheet.rename", "Đổi tên trang tính…"),

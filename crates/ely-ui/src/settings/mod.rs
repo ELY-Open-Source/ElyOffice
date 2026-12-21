@@ -18,6 +18,7 @@ use serde_json::Value;
 pub mod app_theme;
 mod diagnostics;
 mod folder;
+pub mod fonts;
 mod frame;
 pub mod highlight;
 pub mod panels;

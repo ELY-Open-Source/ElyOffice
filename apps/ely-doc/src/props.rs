@@ -149,6 +149,11 @@ impl Props {
         }
     }
 
+    /// The kernel's fonts, once read.
+    pub(crate) fn fonts(&self) -> &[SharedString] {
+        &self.fonts
+    }
+
     /// The installed fonts, read off the window thread.
     fn read_fonts(&mut self, doc: &Doc, cx: &mut Context<Self>) {
         ely_lok::read_off(

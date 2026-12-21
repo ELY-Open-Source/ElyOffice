@@ -117,6 +117,13 @@ pub(super) const KO: &[(&str, &str)] = &[
         "doc.fonts.missing",
         "이 컴퓨터에 없는 글꼴: {fonts}. 줄과 페이지가 바뀔 수 있습니다.",
     ),
+    ("doc.fonts.pick", "대체 글꼴 선택…"),
+    ("doc.fonts.pick.title", "대체 글꼴"),
+    (
+        "doc.fonts.pick.hint",
+        "선택 즉시 적용되며 앞으로 여는 문서에도 유지됩니다. 원래 글꼴을 나중에 설치하면 원래 글꼴이 사용됩니다.",
+    ),
+    ("doc.fonts.pick.for", "{font}의 대체 글꼴"),
     ("fonts.instead", "{font}({used}(으)로 대체)"),
     ("doc.merge.open", "편지 병합…"),
     ("doc.merge.title", "편지 병합"),

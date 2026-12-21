@@ -110,6 +110,11 @@ pub(super) const ES: &[(&str, &str)] = &[
     ),
     ("menu.sheet", "Hoja"),
     ("menu.cells", "Celdas"),
+    ("table.settings.font", "Fuente predeterminada de celda"),
+    (
+        "table.settings.font.hint",
+        "Se usa en libros en blanco nuevos y archivos CSV o TSV que abra después; no afecta a los libros ya abiertos ni a archivos con fuente propia como XLSX y ODS.",
+    ),
     ("table.sheet.default", "Hoja{n}"),
     ("table.sheet.insert", "Insertar hoja"),
     ("table.sheet.rename", "Cambiar nombre de hoja…"),

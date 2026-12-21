@@ -1,6 +1,7 @@
 //! LibreOfficeKit as the shell's engine (§7).
 
 use std::{
+    collections::BTreeMap,
     io,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, mpsc},
@@ -219,6 +220,7 @@ impl Engine for Lok {
         let mut fresh = worker.relaunch()?;
         fresh.ready()?;
         fresh.set_author(&author)?;
+        fresh.set_font_picks(worker.font_picks())?;
         *worker = fresh;
         Ok(())
     }
@@ -365,7 +367,7 @@ pub fn take_engine(app: AppId, files: &[PathBuf]) {
             }
             let ready = held
                 .ready()
-                .and_then(|()| sign(&mut held, &Mutex::new(early::author())));
+                .and_then(|()| sign(&mut held, &Mutex::new(early::kept())));
             match ready {
                 Ok(()) => log::info!(
                     "{}: engine ready {} ms after the take began",
@@ -414,15 +416,32 @@ pub fn start(app: AppId, cx: &mut App) -> io::Result<(Arc<Mutex<Worker>>, Option
     let taken = taken.ok_or_else(|| io::Error::other("no engine was taken before the window"))?;
     let (worker, stop) = taken;
     // The take signed the launch settings' name.
-    let wanted = Arc::new(Mutex::new(ely_ui::settings::current(cx).author.clone()));
-    follow_author(&worker, wanted, cx);
+    let wanted = Arc::new(Mutex::new(Kept::of(ely_ui::settings::current(cx))));
+    follow_kept(&worker, wanted, cx);
     Ok((worker, stop, work))
 }
 
-/// Sends the newest wanted name, read under the worker lock.
-fn sign(worker: &mut Worker, wanted: &Mutex<String>) -> io::Result<()> {
-    let author = wanted.lock().expect("the author lock").clone();
-    worker.set_author(&ely_platform::user::named(&author)?)
+/// The shared settings the engine keeps.
+#[derive(Clone, PartialEq)]
+struct Kept {
+    author: String,
+    font_picks: BTreeMap<String, String>,
+}
+
+impl Kept {
+    fn of(shared: &ely_platform::settings::Shared) -> Self {
+        Self {
+            author: shared.author.clone(),
+            font_picks: shared.font_picks.clone(),
+        }
+    }
+}
+
+/// Sends the newest wanted settings, read under the worker lock.
+fn sign(worker: &mut Worker, wanted: &Mutex<Kept>) -> io::Result<()> {
+    let kept = wanted.lock().expect("the kept lock").clone();
+    worker.set_author(&ely_platform::user::named(&kept.author)?)?;
+    worker.set_font_picks(&kept.font_picks)
 }
 
 /// The idle engine, else a new one; checked later.
@@ -441,22 +460,22 @@ fn spawn(app: AppId) -> io::Result<Worker> {
 }
 
 /// A new author name signs from the next comment on.
-fn follow_author(worker: &Arc<Mutex<Worker>>, wanted: Arc<Mutex<String>>, cx: &mut App) {
+fn follow_kept(worker: &Arc<Mutex<Worker>>, wanted: Arc<Mutex<Kept>>, cx: &mut App) {
     let worker = Arc::clone(worker);
     cx.observe_global::<ely_ui::settings::Current>(move |cx| {
-        let author = ely_ui::settings::current(cx).author.clone();
-        if *wanted.lock().expect("the author lock") == author {
+        let kept = Kept::of(ely_ui::settings::current(cx));
+        if *wanted.lock().expect("the kept lock") == kept {
             return;
         }
-        *wanted.lock().expect("the author lock") = author;
+        *wanted.lock().expect("the kept lock") = kept;
         let (worker, wanted) = (Arc::clone(&worker), Arc::clone(&wanted));
         cx.background_executor()
             .spawn(async move {
-                // Any order of these tasks ends on the newest name.
+                // Any order of these tasks ends on the newest settings.
                 let set = sign(&mut worker.lock().expect("the worker lock"), &wanted);
                 if let Err(error) = set {
                     log::error!(
-                        "lok: the new author name is not set: {}",
+                        "lok: the new author and font picks are not set: {}",
                         ely_lok::logged(&error)
                     );
                 }
@@ -598,3 +617,6 @@ pub fn test_worker(install: &Path) -> (Arc<Mutex<Worker>>, Option<Stop>) {
     });
     (worker, stop)
 }
+
+#[cfg(test)]
+mod tests;

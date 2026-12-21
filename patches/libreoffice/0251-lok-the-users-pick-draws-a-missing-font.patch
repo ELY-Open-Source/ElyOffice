@@ -1,0 +1,141 @@
+lok: the user's pick draws a missing font
+
+#264: Ely lets the user choose what draws a font the system lacks. The
+kit takes them as the option "fontpicks", one line per font: its name,
+a tab, the family picked. They join vcl's own replacement table with no
+flags, which its fallback search already reads as "only when the font is
+missing". That search came after the metric-compatible fonts and
+fontconfig, which always name something, so on Linux it was never
+reached; the picks are now tried first once the font is missing under
+every name it has. An installed font, or a pick that is not installed,
+changes nothing. Font data is rebuilt and open Writer documents lay out
+again; Impress would end a text edit, so its decks follow when loaded.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -149,6 +149,7 @@
+ #include <sfx2/app.hxx>
+ #endif
+ #include <sfx2/objsh.hxx>
++#include <sfx2/docfac.hxx>
+ #include <sfx2/docfilt.hxx>
+ #include <sfx2/docfile.hxx>
+ #include <sfx2/viewsh.hxx>
+@@ -5423,6 +5424,32 @@ static void lo_setOption(LibreOfficeKit* /*pThis*/, const char *pOption, const c
+         aOptions.SetToken(UserOptToken::FirstName, OUString::fromUtf8(pValue));
+         aOptions.SetToken(UserOptToken::LastName, OUString());
+     }
++    else if (strcmp(pOption, "fontpicks") == 0)
++    {
++        // Ely: per line a missing font, a tab, the user's pick for it.
++        SolarMutexGuard aGuard;
++        static OString aSet;
++        if (aSet == pValue)
++            return;
++        aSet = pValue;
++        const OUString aPicks = OUString::fromUtf8(pValue);
++        OutputDevice::RemoveFontsSubstitute();
++        for (sal_Int32 nLine = 0; nLine >= 0;)
++        {
++            const OUString aLine = aPicks.getToken(0, '\n', nLine);
++            const sal_Int32 nTab = aLine.indexOf('\t');
++            if (nTab > 0)
++                OutputDevice::AddFontSubstitute(aLine.copy(0, nTab), aLine.copy(nTab + 1),
++                                                AddFontSubstituteFlags::NONE);
++        }
++        OutputDevice::ImplClearAllFontData(true);
++        OutputDevice::ImplRefreshAllFontData(true);
++        // Impress would end a text edit; its layout follows at the next load.
++        for (SfxViewShell* pView = SfxViewShell::GetFirst(false); pView;
++             pView = SfxViewShell::GetNext(*pView, false))
++            if (pView->GetObjectShell()->GetFactory().GetFactoryName().startsWith("swriter"))
++                Application::NotifyFontsChanged(pView->GetViewFrame().GetWindow());
++    }
+ #ifdef LINUX
+     else if (strcmp(pOption, "addfont") == 0)
+     {
+diff --git a/vcl/inc/font/DirectFontSubstitution.hxx b/vcl/inc/font/DirectFontSubstitution.hxx
+--- a/vcl/inc/font/DirectFontSubstitution.hxx
++++ b/vcl/inc/font/DirectFontSubstitution.hxx
+@@ -61,7 +61,9 @@ public:
+     void AddFontSubstitute(const OUString& rFontName, const OUString& rSubstName,
+                            AddFontSubstituteFlags nFlags);
+     void RemoveFontsSubstitute();
+-    bool FindFontSubstitute(OUString& rSubstName, std::u16string_view rFontName) const;
++    /// An entry flagged ALWAYS, or with bMissing one used only for a missing font.
++    bool FindFontSubstitute(OUString& rSubstName, std::u16string_view rFontName,
++                            bool bMissing = false) const;
+ };
+ }
+ 
+diff --git a/vcl/inc/font/fontsubstitution.hxx b/vcl/inc/font/fontsubstitution.hxx
+--- a/vcl/inc/font/fontsubstitution.hxx
++++ b/vcl/inc/font/fontsubstitution.hxx
+@@ -65,6 +65,8 @@ public:
+ };
+ 
+ void ImplFontSubstitute(OUString& rFontName);
++/// Turns a missing font's name into the user's pick for it, if any.
++bool ImplMissingFontSubstitute(OUString& rFontName);
+ }
+ 
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab cinoptions=b1,g0,N-s cinkeys+=0=break: */
+diff --git a/vcl/source/font/DirectFontSubstitution.cxx b/vcl/source/font/DirectFontSubstitution.cxx
+--- a/vcl/source/font/DirectFontSubstitution.cxx
++++ b/vcl/source/font/DirectFontSubstitution.cxx
+@@ -38,12 +38,15 @@ void DirectFontSubstitution::AddFontSubstitute(const OUString& rFontName,
+ void DirectFontSubstitution::RemoveFontsSubstitute() { maFontSubstList.clear(); }
+ 
+ bool DirectFontSubstitution::FindFontSubstitute(OUString& rSubstName,
+-                                                std::u16string_view rSearchName) const
++                                                std::u16string_view rSearchName,
++                                                bool bMissing) const
+ {
+     // TODO: get rid of O(N) searches
+     std::vector<FontSubstEntry>::const_iterator it = std::find_if(
+         maFontSubstList.begin(), maFontSubstList.end(), [&](const FontSubstEntry& s) {
+-            return (s.mnFlags & AddFontSubstituteFlags::ALWAYS) && (s.maSearchName == rSearchName);
++            const bool bFits = bMissing ? s.mnFlags == AddFontSubstituteFlags::NONE
++                                        : bool(s.mnFlags & AddFontSubstituteFlags::ALWAYS);
++            return bFits && (s.maSearchName == rSearchName);
+         });
+     if (it != maFontSubstList.end())
+     {
+@@ -66,6 +69,12 @@ void ImplFontSubstitute(OUString& rFontName)
+         return;
+     }
+ }
++
++bool ImplMissingFontSubstitute(OUString& rFontName)
++{
++    const DirectFontSubstitution* pSubst = ImplGetSVData()->maGDIData.mpDirectFontSubst;
++    return pSubst && pSubst->FindFontSubstitute(rFontName, rFontName, true);
++}
+ }
+ 
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab cinoptions=b1,g0,N-s cinkeys+=0=break: */
+diff --git a/vcl/source/font/PhysicalFontCollection.cxx b/vcl/source/font/PhysicalFontCollection.cxx
+--- a/vcl/source/font/PhysicalFontCollection.cxx
++++ b/vcl/source/font/PhysicalFontCollection.cxx
+@@ -1187,6 +1187,20 @@ PhysicalFontFamily* PhysicalFontCollection::ImplFindFontFamily(FontSelectPattern
+         if (PhysicalFontFamily* pFoundData = ImplFindFontFamilyBySearchName(rFSD.maSearchName))
+             return pFoundData;
+ 
++        // Missing under every name: the user's pick first (Ely #264).
++        OUString aPicked = aAskedName;
++        if (ImplMissingFontSubstitute(aPicked))
++        {
++            rWhy = "other name";
++            if (PhysicalFontFamily* pOther = ImplFindFontFamilyByOtherName(aAskedName))
++                return pOther;
++            rWhy = "the user's pick";
++            if (PhysicalFontFamily* pFoundData = ImplFindFontFamilyBySearchName(aPicked))
++                return pFoundData;
++            if (PhysicalFontFamily* pOther = ImplFindFontFamilyByOtherName(aPicked))
++                return pOther;
++        }
++
+         rWhy = "metric-compatible";
+         if (PhysicalFontFamily* pFoundData = FindMetricCompatibleFont(rFSD))
+             return pFoundData;

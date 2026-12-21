@@ -319,6 +319,7 @@ fn answer(lok: &Lok, tag: u8, id: u64, payload: &[u8]) {
             .str()
             .and_then(|name| lok.set_option("author", &name))
             .map(|()| Vec::new()),
+        tag::SET_FONT_PICKS => text::font_picks(lok, unpack).map(|()| Vec::new()),
         other => Err(io::Error::other(format!("unknown request {other}"))),
     };
     let reply = match outcome {

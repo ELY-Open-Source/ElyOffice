@@ -113,6 +113,11 @@ pub(super) const KO: &[(&str, &str)] = &[
     ),
     ("menu.sheet", "시트"),
     ("menu.cells", "셀"),
+    ("table.settings.font", "기본 셀 글꼴"),
+    (
+        "table.settings.font.hint",
+        "앞으로 새로 만드는 빈 통합 문서와 여는 CSV, TSV 파일에 적용됩니다. 이미 열린 통합 문서나 XLSX, ODS처럼 자체 글꼴이 있는 파일에는 영향을 주지 않습니다.",
+    ),
     ("table.sheet.default", "시트{n}"),
     ("table.sheet.insert", "시트 삽입"),
     ("table.sheet.rename", "시트 이름 바꾸기…"),

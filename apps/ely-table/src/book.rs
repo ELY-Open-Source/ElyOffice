@@ -175,6 +175,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     };
     let book = crate::window::book(|cx| Core::new(worker, stop, work, cx), window, cx);
     crate::keys::bind(cx);
+    crate::cell_font::settings_row(cx);
     let root = crate::window::root(&book, window, cx);
     let launched = ely_ui::launch_files(cx);
     book.update(cx, |book, cx| match launched.is_empty() {

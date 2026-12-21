@@ -107,6 +107,11 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.r.selection", "The selection cannot go to R: {error}"),
     ("menu.sheet", "Sheet"),
     ("menu.cells", "Cells"),
+    ("table.settings.font", "Default cell font"),
+    (
+        "table.settings.font.hint",
+        "Used for new blank workbooks and opened CSV or TSV files; does not affect already open workbooks or files with their own fonts such as XLSX and ODS.",
+    ),
     ("table.sheet.default", "Sheet{n}"),
     ("table.sheet.insert", "Insert Sheet"),
     ("table.sheet.rename", "Rename Sheet…"),
@@ -322,6 +327,11 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.r.selection", "选区无法交给 R：{error}"),
     ("menu.sheet", "工作表"),
     ("menu.cells", "单元格"),
+    ("table.settings.font", "单元格默认字体"),
+    (
+        "table.settings.font.hint",
+        "用于此后新建的空白工作簿与打开的 CSV、TSV；不影响已打开的工作簿，XLSX、ODS 等仍照文件自带字体。",
+    ),
     ("table.sheet.default", "工作表{n}"),
     ("table.sheet.insert", "插入工作表"),
     ("table.sheet.rename", "重命名工作表…"),
