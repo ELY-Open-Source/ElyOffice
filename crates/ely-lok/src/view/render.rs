@@ -74,7 +74,7 @@ impl Render for LokView {
             self.keep_scroll(|view| view.geom.dpi = dpi);
             self.retire_tiles();
         }
-        if self.glide_on() {
+        if self.glide_on() | self.autoscroll_on() {
             window.request_animation_frame();
         }
         self.paint_light();
@@ -329,6 +329,7 @@ impl Render for LokView {
             .children(self.tip_areas())
             .children(self.hints(cx))
             .children(bars)
+            .children(self.autoscroll_layer(cx))
     }
 }
 

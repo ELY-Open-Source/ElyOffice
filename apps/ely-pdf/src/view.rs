@@ -80,6 +80,8 @@ pub struct PdfView {
     pub go_to: Option<(f32, f32)>,
     /// Wheel notches gliding the pages; any other scroll ends it.
     pub glide: Option<crate::glide::Glide>,
+    /// A middle click's scroll, while it lasts.
+    pub autoscroll: Option<ely_ui::autoscroll::Autoscroll>,
     /// A tile is on its way from the worker.
     pub painting: bool,
     /// The way pages last turned: 1 on, -1 back.
@@ -239,6 +241,7 @@ impl PdfView {
             chosen: None,
             go_to: None,
             glide: None,
+            autoscroll: None,
             painting: false,
             heading: 1,
             filling: None,

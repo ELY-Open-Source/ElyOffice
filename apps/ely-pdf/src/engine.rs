@@ -208,9 +208,12 @@ impl Engine for Pdf {
         view.update(cx, |view, _| view.retire_all())
     }
 
-    /// A hidden tab's glide stops where it stands.
+    /// A hidden tab stops scrolling where it stands.
     fn hide(view: &Entity<PdfView>, cx: &mut App) {
-        view.update(cx, |view, cx| view.stop_glide(cx));
+        view.update(cx, |view, cx| {
+            view.stop_glide(cx);
+            view.autoscroll = None;
+        });
     }
 
     fn ended(worker: &mut Mupdf) -> Option<String> {

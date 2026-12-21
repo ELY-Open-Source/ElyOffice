@@ -4,6 +4,7 @@
 mod annotate;
 mod ask;
 mod attach;
+mod autoscroll;
 mod backdrop;
 mod bars;
 mod blank;

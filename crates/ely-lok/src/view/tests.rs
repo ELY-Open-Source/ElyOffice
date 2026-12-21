@@ -1,5 +1,6 @@
 use super::*;
 
+mod autoscroll;
 mod bars;
 mod borders;
 mod busy;

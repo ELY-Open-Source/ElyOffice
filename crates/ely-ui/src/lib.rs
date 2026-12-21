@@ -1,3 +1,4 @@
+pub mod autoscroll;
 pub mod commands;
 pub mod draining;
 mod dropping;

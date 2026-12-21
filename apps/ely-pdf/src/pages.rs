@@ -5,8 +5,9 @@ use std::sync::Arc;
 use ely_gpui_component::theme::ActiveTheme as _;
 use gpui::{
     AnyElement, Axis, Bounds, Context, DispatchPhase, HitboxBehavior, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, PinchEvent, Pixels, Point, RenderImage,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px, size,
+    IntoElement, MouseButton, MouseDownEvent, ParentElement as _, PinchEvent, Pixels, Point,
+    RenderImage, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point, px,
+    size,
 };
 use image::{Frame, ImageBuffer, Rgba};
 
@@ -287,6 +288,7 @@ impl PdfView {
         }
         // Before the pages shown are found, so they follow.
         self.glide_frame(window, cx);
+        self.autoscroll_frame(window, cx);
         let (left, top) = (
             -f32::from(self.scroll.offset().x),
             -f32::from(self.scroll.offset().y),
@@ -397,7 +399,7 @@ impl PdfView {
             .collect();
         let this = cx.entity();
         let (down, moved, up, wheeled) = (this.clone(), this.clone(), this.clone(), this.clone());
-        let right = this.clone();
+        let (right, up_out) = (this.clone(), this.clone());
         let pages = div()
             .id("pdf-pages")
             .size_full()
@@ -425,15 +427,21 @@ impl PdfView {
                     })
                 }
             })
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(|view, event: &MouseDownEvent, window, cx| {
+                    view.start_autoscroll(event.position, window, cx)
+                }),
+            )
             .on_mouse_down(MouseButton::Right, move |event, _, cx| {
                 right.update(cx, |view, cx| view.point_menu(event.position, cx))
             })
             .on_mouse_up(MouseButton::Left, move |event, _, cx| {
-                up.update(cx, |view, cx| match view.tool {
-                    tool if tool.selects() => view.finish_select(event.position, cx),
-                    tool if tool.edits() => view.release(cx),
-                    _ => view.sketch_end(cx),
-                })
+                up.update(cx, |view, cx| view.let_go(Some(event.position), cx))
+            })
+            // Off the pages, or under the autoscroll's layer.
+            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                up_out.update(cx, |view, cx| view.let_go(None, cx))
             })
             .on_scroll(cx.listener(|view, _, _, cx| {
                 view.forget_place();
@@ -510,8 +518,18 @@ impl PdfView {
             .child(crate::flip::edge_layer(cx.entity()))
             .children(bars)
             .children(self.annot_menu(cx))
+            .children(self.autoscroll_layer(cx))
             .into_any_element();
         (view, pages_shown)
+    }
+
+    /// The left button came up, `at` if on the pages.
+    fn let_go(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        match self.tool {
+            tool if tool.selects() => self.finish_select(at, cx),
+            tool if tool.edits() => self.release(cx),
+            _ => self.sketch_end(cx),
+        }
     }
 
     /// Asks for one batched region of missing tiles.

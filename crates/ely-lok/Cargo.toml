@@ -15,12 +15,13 @@ log.workspace = true
 gpui = { workspace = true, optional = true }
 ely-gpui-component = { workspace = true, optional = true }
 ely-platform = { workspace = true, optional = true }
+ely-ui = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 image.workspace = true
 html5ever.workspace = true
 
 [features]
-view = ["dep:gpui", "dep:ely-gpui-component", "dep:ely-platform", "dep:futures"]
+view = ["dep:gpui", "dep:ely-gpui-component", "dep:ely-platform", "dep:ely-ui", "dep:futures"]
 test-support = []
 
 [target.'cfg(unix)'.dependencies]

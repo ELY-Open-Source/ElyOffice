@@ -16,6 +16,7 @@ mod ants;
 mod borders;
 mod carry;
 pub use carry::Slide;
+mod autoscroll;
 mod clip;
 mod clock;
 mod edge;
@@ -71,6 +72,8 @@ pub struct LokView {
     scroll: (i32, i32),
     /// A wheel notch still gliding to its place.
     glide: Option<glide::Glide>,
+    /// A middle click's scroll, while it lasts.
+    autoscroll: Option<ely_ui::autoscroll::Autoscroll>,
     doc_size: (i32, i32),
     generation: u64,
     tiles: HashMap<(i32, i32), TileEntry>,
@@ -251,6 +254,7 @@ impl LokView {
             },
             scroll: (0, 0),
             glide: None,
+            autoscroll: None,
             doc_size: (width as i32, height as i32),
             generation: 0,
             tiles: HashMap::new(),

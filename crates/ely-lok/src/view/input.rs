@@ -444,6 +444,9 @@ impl LokView {
             return;
         };
         window.focus(&self.focus, cx);
+        if event.button == MouseButton::Middle && self.autoscrolls() {
+            return self.start_autoscroll(event.position, window, cx);
+        }
         self.activate_pane(event.position);
         self.right_at = (event.button == MouseButton::Right).then_some(event.position);
         if event.button == MouseButton::Left
@@ -470,6 +473,10 @@ impl LokView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The kernel never saw this button go down.
+        if event.button == MouseButton::Middle && self.autoscrolls() {
+            return;
+        }
         if self.drop_border(event.position, cx)
             || self.drop_carry(event.position, event.click_count, &event.modifiers)
         {

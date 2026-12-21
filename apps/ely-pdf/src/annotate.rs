@@ -195,20 +195,25 @@ impl PdfView {
         );
     }
 
-    /// Ends a text pick: marks it, or clicks.
-    pub fn finish_select(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        self.select_to(at, cx);
+    /// Ends a text pick; only one let go `at` clicks.
+    pub fn finish_select(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let Some(from) = self.pressed.take() else {
+            return;
+        };
+        // Elsewhere the pick stays as last shown.
+        if let Some(at) = at {
+            self.select_to(at, cx);
+        }
         let Some(selection) = self.selection else {
             return;
         };
         // A hand that shakes a little still clicks.
-        let moved = self
-            .pressed
-            .take()
-            .map(|from| f32::from((at.x - from.x).abs() + (at.y - from.y).abs()));
-        let still = moved.is_some_and(|moved| moved < CLICK);
+        let still = match at {
+            Some(at) => f32::from((at.x - from.x).abs() + (at.y - from.y).abs()) < CLICK,
+            None => selection.anchor == selection.head,
+        };
         match self.tool {
-            Tool::Read if still => {
+            Tool::Read if still && at.is_some() => {
                 self.selection = None;
                 self.click(selection.anchor, cx)
             }
