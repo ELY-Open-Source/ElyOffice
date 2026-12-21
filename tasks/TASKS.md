@@ -4010,10 +4010,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r3 通过（`tasks/reviews/R30-k-r1.md` 至 `-r3.md`）；本机全量 verify 3470 过、0 败、10 忽略
   - 已办：#267 答复（writer 撰 `reply_267`，带 `<!-- ely:R30.35:done -->`），留言 7921608060，已关闭
 
-- [ ] R30.36 组件库 pin c7709f71 → c7fe5bf6（其 main 于 2026-12-21T18:54Z 前进两个提交）
+- [x] R30.36 组件库 pin c7709f71 → c7fe5bf6（其 main 于 2026-12-21T18:54Z 前进两个提交）
   - 组件库的两个提交只把其自身的五个 gpui rev 换到 ely-gpui-pre `gpui-0.3.0` 头 ade769f7（本仓库已用）并改其文档；库源码无改动。组件库该提交的 CI 十四项皆 success
   - 文件：`Cargo.toml`、`Cargo.lock`（31 条）、`AGENTS.md`；`cargo check --workspace` 过
-  - 审 r1 通过（`tasks/reviews/R30-l-r1.md`）；第一次全量 verify 败于 ely-lok 的 `a_middle_click_scrolls_by_distance_until_the_next_click`，是 R30.35 的缺陷，与换 pin 无关，立 R30.37；修后两条一起重跑
+  - 审 r1 通过（`tasks/reviews/R30-l-r1.md`）；第一次全量 verify 败于 ely-lok 的 `a_middle_click_scrolls_by_distance_until_the_next_click`，是 R30.35 的缺陷，与换 pin 无关，立 R30.37；修后两条一起跑，3477 过、0 败、10 忽略
 - [x] R30.37 R30.35 的缺陷（第 3 轮后的修复经 R30.38 复审通过）：中键自动滚动停在文档头或尾时，每次别处引起的重画都多要一帧（ElyDoc、ElyPDF）；ElyPDF 的底端不是整像素时一直要帧
   - 因：到头时 `stand` 清掉上一步的时刻，下一次重画的 `step` 从零时长起步，返回 `Some(0.0)`，被当成仍在滚而再要一帧，那一帧才又停。原测试只看第四帧，靠奇偶过
   - 改（advisor 定，第 2 次打回后）：不预测底端，只看结果——上一步走了整像素而位置、底端、方向都没变，就停住，直到三者之一变了再试；两个应用同用 `Autoscroll::step(now, place)`。ElyPDF 另两处：f32 放不下的步子还回去攒着（`keep`，2^24 px 以下的文档用不到）；跳转后清掉上一步的记录（R30.38 换成按绘制结果判断）。文件：`crates/ely-ui/src/autoscroll.rs`、`crates/ely-lok/src/view/autoscroll.rs`、`apps/ely-pdf/src/autoscroll.rs`
