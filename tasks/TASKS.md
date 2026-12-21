@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-20T21:17:00Z
+上次扫描：2026-12-21T01:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3949,6 +3949,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-20T17:17Z（T 为 13:17Z）：无新议题、PR 与 review；#260 只有本方的关闭答复；#224 报告者 17:01Z 自行关闭、无留言；PR #182 头仍 e38da84d；组件库 #74、#75、#44、#38、ely-gpui-pre #2 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55、组件库 main 0dbb432e 皆同钉版。main 头 9c2fdcb7 的 pr 与 CodeQL 皆绿。
 扫描 2026-12-20T21:17Z（T 为 17:17Z）：无新议题、PR、留言与 review；PR #182 头仍 e38da84d。组件库 main 0dbb432e → eee09822（8 个提交：85663de0 修 #74 窗口阴影在 inset 内、#75 `open_hosted` 首帧前设 rem，均已关；合入其 PR #76–#78 与复审修复），eee09822 的 CI 在跑，立 R30.28；组件库 #44、#38、ely-gpui-pre #2 仍开。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 c8ea0b55 同钉版。main 头 d738360f 的 pr 与 CodeQL 皆绿。
 
+扫描 2026-12-21T01:17Z（T 为 21:17Z）：无新议题、PR 与 review；#255 只有本方的关闭答复；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7709f71 皆同钉版。main 的 pr 与 CodeQL：610cf8cc 及以前皆绿，bc7e4d54 在跑。
+
 - [x] R30.23 R30.22 的余项（等上游）：更新对话框经组件库 `open_hosted` 开窗，构建闭包在组件库内，系统文本缩放 ≠1 时首帧未缩放、固定像素尺寸不随 rem 放大；本仓库 opener 只能事后补设 rem。开组件库 #75（给 `open_hosted` 首帧前设 rem 的入口，尺寸随 rem）；修好后跟 pin，在 `updates/view.rs` 传入 `ely_ui::scale_window` 的 rem；等上游不挡发布（用户 2026-12-19 定）
   - 依赖：组件库 #75。文件：`crates/ely-ui/src/updates/view.rs`
   - 2026-12-20：组件库 85663de0 的 `open_hosted(title, size, rem, ..)` 在首帧前设 rem、尺寸乘 `rem / base_rem`；`view.rs` 传 `theme::rem_size(cx)`（基准 rem 乘系统文本缩放）。gpui 测试平台的文本缩放恒为 1，首帧未缩放之例由组件库 `shell/tests/hosted.rs` 测（其变体“开后才设 rem”即败），本仓库不另测
@@ -3959,6 +3961,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
   - 共享引擎重建到 0248（2026-12-21T01:01Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，240 个补丁皆在）：Omarchy 内核 2db76da8，Mac arm64 c017bd91，Mac Intel 851d6d4f，7884 841b094b；冻结前再有新内核补丁则须重建
+  - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量；Mac arm64 的全量 verify 在跑
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
