@@ -1,8 +1,6 @@
 //! What draws the fonts this computer lacks (#264).
 
-use ely_gpui_component::{
-    buttons::Button, feedback::Banner, overlays::Dialog as Card, primitives::Severity,
-};
+use ely_gpui_component::{buttons::Button, overlays::Dialog as Card};
 use ely_lok::LokView;
 use ely_office::{panel::Panel as _, prelude::*};
 use ely_ui::settings::fonts::{self, FontBox};
@@ -33,18 +31,6 @@ impl Docs {
             })
             .collect();
         (!named.is_empty()).then(|| named.join(", "))
-    }
-
-    pub(crate) fn fonts_banner(&self, cx: &mut Context<Self>) -> Option<Banner> {
-        let fonts = self.stand_ins(cx)?;
-        let warning = Self::text(cx, "doc.fonts.missing", &[("fonts", &fonts)]);
-        let this = cx.entity();
-        Some(
-            Banner::new("doc-fonts", Severity::Warning, warning)
-                .action(Self::text(cx, "doc.fonts.pick", &[]), move |_, cx| {
-                    this.update(cx, |docs, cx| docs.ask_fonts(cx))
-                }),
-        )
     }
 
     /// Asks what draws each font the active tab lacks.

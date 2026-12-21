@@ -81,7 +81,7 @@ diff --git a/sc/source/ui/inc/asciiopt.hxx b/sc/source/ui/inc/asciiopt.hxx
      const sal_uInt8*    GetColFormat() const    { return mvColFormat.data(); }
      sal_Int32           GetStartRow() const     { return nStartRow; }
      LanguageType        GetLanguage() const     { return eLang; }
-+    /// Ely: the family of the imported cells, empty for the default.
++    /// Ely: the imported cells' font, empty for the default.
 +    const OUString&     GetCellFont() const     { return maCellFont; }
  
      void    SetCharSet( rtl_TextEncoding eNew ) { eCharSet = eNew; }

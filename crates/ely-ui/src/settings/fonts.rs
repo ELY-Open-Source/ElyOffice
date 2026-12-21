@@ -30,7 +30,7 @@ pub fn set_pick(font: &str, family: Option<&str>, cx: &mut App) {
     pick(FONT_PICKS, serde_json::json!(picks), cx);
 }
 
-/// The cells' font of new workbooks and text imports; empty is automatic.
+/// New workbooks' and text imports' font; empty is automatic.
 pub fn sheet(cx: &App) -> String {
     match waiting(SHEET_FONT, cx) {
         Some(Value::String(family)) => family,

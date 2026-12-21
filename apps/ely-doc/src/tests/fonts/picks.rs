@@ -84,7 +84,7 @@ fn a_picked_stand_in_is_saved_and_named_until_automatic_again() {
         .debug_bounds("doc-fonts-list")
         .expect("the font's list is drawn");
     drawn.simulate_click(field.center(), gpui::Modifiers::none());
-    drawn.simulate_keystrokes("ctrl-a");
+    drawn.simulate_keystrokes("secondary-a");
     drawn.simulate_input("Liberation Mono");
     drawn.simulate_keystrokes("enter");
     settle(&cx, |app| {

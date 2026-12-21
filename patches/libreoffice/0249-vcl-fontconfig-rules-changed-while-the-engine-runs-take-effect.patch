@@ -162,7 +162,7 @@ diff --git a/vcl/unx/generic/fontmanager/fontsubst.cxx b/vcl/unx/generic/fontman
  {
      // register font fallback substitutions
      static FcPreMatchSubstitution aSubstPreMatch;
-+    // A new font list: earlier answers may be stale (Ely #263).
++    // A new font list: earlier answers may be stale.
 +    aSubstPreMatch.forget();
      pFontCollection->SetPreMatchHook( &aSubstPreMatch );
  

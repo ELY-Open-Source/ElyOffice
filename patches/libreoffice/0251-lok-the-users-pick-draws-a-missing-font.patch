@@ -28,7 +28,7 @@ diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
      }
 +    else if (strcmp(pOption, "fontpicks") == 0)
 +    {
-+        // Ely: per line a missing font, a tab, the user's pick for it.
++        // Ely: per line a missing font, a tab, its pick.
 +        SolarMutexGuard aGuard;
 +        static OString aSet;
 +        if (aSet == pValue)
@@ -46,7 +46,7 @@ diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
 +        }
 +        OutputDevice::ImplClearAllFontData(true);
 +        OutputDevice::ImplRefreshAllFontData(true);
-+        // Impress would end a text edit; its layout follows at the next load.
++        // Impress would end a text edit, so it waits.
 +        for (SfxViewShell* pView = SfxViewShell::GetFirst(false); pView;
 +             pView = SfxViewShell::GetNext(*pView, false))
 +            if (pView->GetObjectShell()->GetFactory().GetFactoryName().startsWith("swriter"))
@@ -63,7 +63,7 @@ diff --git a/vcl/inc/font/DirectFontSubstitution.hxx b/vcl/inc/font/DirectFontSu
                             AddFontSubstituteFlags nFlags);
      void RemoveFontsSubstitute();
 -    bool FindFontSubstitute(OUString& rSubstName, std::u16string_view rFontName) const;
-+    /// An entry flagged ALWAYS, or with bMissing one used only for a missing font.
++    /// An entry flagged ALWAYS, or NONE with bMissing.
 +    bool FindFontSubstitute(OUString& rSubstName, std::u16string_view rFontName,
 +                            bool bMissing = false) const;
  };
@@ -76,7 +76,7 @@ diff --git a/vcl/inc/font/fontsubstitution.hxx b/vcl/inc/font/fontsubstitution.h
  };
  
  void ImplFontSubstitute(OUString& rFontName);
-+/// Turns a missing font's name into the user's pick for it, if any.
++/// Turns a missing font's name into the user's pick.
 +bool ImplMissingFontSubstitute(OUString& rFontName);
  }
  

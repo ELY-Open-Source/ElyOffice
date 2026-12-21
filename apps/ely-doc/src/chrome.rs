@@ -1,9 +1,10 @@
 //! Tabs, page, status line and side panel.
 
 use ely_gpui_component::{
+    feedback::Banner,
     forms::Choice,
     navigation::Tabs as TabStrip,
-    primitives::IconName,
+    primitives::{IconName, Severity},
     shell::{StatusBar, StatusBarItem},
 };
 use ely_lok::LokView;
@@ -48,6 +49,18 @@ impl Docs {
             status.right(width).right(page)
         });
         status.when_some(self.zoom_control(cx), |status, zoom| status.right(zoom))
+    }
+
+    fn fonts_banner(&self, cx: &mut Context<Self>) -> Option<Banner> {
+        let fonts = self.stand_ins(cx)?;
+        let warning = Self::text(cx, "doc.fonts.missing", &[("fonts", &fonts)]);
+        let this = cx.entity();
+        Some(
+            Banner::new("doc-fonts", Severity::Warning, warning)
+                .action(Self::text(cx, "doc.fonts.pick", &[]), move |_, cx| {
+                    this.update(cx, |docs, cx| docs.ask_fonts(cx))
+                }),
+        )
     }
 
     pub(crate) fn body(&self, cx: &mut Context<Self>) -> AnyElement {
