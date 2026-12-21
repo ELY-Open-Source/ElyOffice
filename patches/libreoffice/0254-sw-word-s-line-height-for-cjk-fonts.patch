@@ -1,0 +1,148 @@
+sw: a CJK font's line height is Word's
+
+A font that covers a CJK code page got 1.27 times its height, and its
+external leading on top: SimSun, whose leading is 0.14 em, took 1.41 em
+a line. A one-page table in SimSun ran on to a second page (GitHub
+ElyOffice #265).
+
+Word 16.0.20625 and WPS set the line to 1.3 times the font's height,
+half of the extra above and half below, and add no leading: measured
+without a grid at 10.5, 12 and 22 points, SimSun, SimHei, KaiTi,
+FangSong and MS Gothic take 1.29 to 1.30 em, Microsoft YaHei 1.72,
+DengXian 1.36, Malgun Gothic and Microsoft JhengHei 1.73. A leading
+above 0.3 of the height (Yu Gothic) keeps the part above it.
+
+--- a/sw/source/core/txtnode/fntcache.cxx
++++ b/sw/source/core/txtnode/fntcache.cxx
+@@ -92,6 +92,7 @@
+     , m_pPrinter(nullptr)
+     , m_nGuessedLeading(USHRT_MAX)
+     , m_nExtLeading(USHRT_MAX)
++    , m_nCjkLeading(USHRT_MAX)
+     , m_nScrAscent(0)
+     , m_nPrtAscent(USHRT_MAX)
+     , m_nScrHeight(0)
+@@ -267,28 +268,29 @@
+ 
+ // tdf#129808: Oddly, Word scales up ascent and line height for *fonts* that self-report
+ // coverage for certain specific CJK code pages, even when that font isn't used for CJK
+-// text. Apply this scale when necessary.
+-static sal_uInt16 lcl_ApplyCjkHeightAdjustment(sal_uInt16 nBase, const SwViewShell* pSh,
+-                                               const OutputDevice& rDev)
+-{
+-    if (!pSh || !pSh->getIDocumentSettingAccess().get(DocumentSettingId::MS_WORD_COMP_GRID_METRICS))
+-    {
+-        return nBase;
+-    }
+-
+-    vcl::FontCapabilities stCaps;
+-    if (rDev.GetFontCapabilities(stCaps) && stCaps.oCodePageRange.has_value())
+-    {
+-        if (stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP932)
+-            || stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP936)
+-            || stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP949)
+-            || stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP950))
+-        {
+-            return (nBase * 127) / 100;
+-        }
+-    }
+-
+-    return nBase;
++// text. Ely #265: 30%, half above, half below.
++sal_uInt16 SwFntObj::GetCjkLeading(const SwViewShell& rSh)
++{
++    if (!rSh.getIDocumentSettingAccess().get(DocumentSettingId::MS_WORD_COMP_GRID_METRICS))
++        return 0;
++
++    if (m_nCjkLeading == USHRT_MAX)
++    {
++        OutputDevice& rRefDev = rSh.GetRefDev();
++        const vcl::Font aOldFnt(rRefDev.GetFont());
++        rRefDev.SetFont(*m_pPrtFont);
++        vcl::FontCapabilities stCaps;
++        const bool bCjk = rRefDev.GetFontCapabilities(stCaps) && stCaps.oCodePageRange.has_value()
++                          && (stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP932)
++                              || stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP936)
++                              || stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP949)
++                              || stCaps.oCodePageRange->test(vcl::CodePageCoverage::CP950));
++        m_nCjkLeading
++            = bCjk ? o3tl::narrowing<sal_uInt16>(rRefDev.GetTextHeight() * 30 / 100) : 0;
++        rRefDev.SetFont(aOldFnt);
++    }
++
++    return m_nCjkLeading;
+ }
+ 
+ // Returns the Ascent of the Font on the given output device;
+@@ -320,11 +322,12 @@
+         nRet = m_nPrtAscent;
+     }
+ 
+-    nRet = lcl_ApplyCjkHeightAdjustment(nRet, pSh, rRefDev);
++    const sal_uInt16 nCjkLeading = pSh ? GetCjkLeading(*pSh) : 0;
++    nRet += nCjkLeading / 2;
+ 
+ #if !defined(MACOSX) // #i89844# extleading is below the line for Mac
+     // TODO: move extleading below the line for all platforms too
+-    nRet += GetFontLeading( pSh, rRefDev );
++    nRet += GetFontLeading( pSh, rRefDev ) - nCjkLeading;
+ #endif
+ 
+     OSL_ENSURE( USHRT_MAX != nRet, "GetFontAscent returned USHRT_MAX" );
+@@ -343,8 +346,7 @@
+         CreateScrFont( *pSh, rOut );
+         OSL_ENSURE( USHRT_MAX != m_nScrHeight, "nScrHeight is going berzerk" );
+ 
+-        nRet = lcl_ApplyCjkHeightAdjustment(m_nScrHeight, pSh, rRefDev)
+-               + GetFontLeading(pSh, rRefDev);
++        nRet = m_nScrHeight + GetFontLeading( pSh, rRefDev );
+     }
+     else
+     {
+@@ -367,8 +369,7 @@
+             const_cast<OutputDevice&>(rRefDev).SetFont( aOldFnt );
+         }
+ 
+-        nRet = lcl_ApplyCjkHeightAdjustment(m_nPrtHeight, pSh, rRefDev)
+-               + GetFontLeading(pSh, rRefDev);
++        nRet = m_nPrtHeight + GetFontLeading( pSh, rRefDev );
+     }
+ 
+     OSL_ENSURE( USHRT_MAX != nRet, "GetFontHeight returned USHRT_MAX" );
+@@ -427,6 +428,9 @@
+             nRet = m_nExtLeading;
+         else
+             nRet = m_nGuessedLeading;
++
++        // Ely #265: Word's extra height holds the leading.
++        nRet = std::max(nRet, GetCjkLeading(*pSh));
+     }
+ 
+     OSL_ENSURE( USHRT_MAX != nRet, "GetFontLeading returned USHRT_MAX" );
+@@ -2124,6 +2128,7 @@
+                 pFntObj->m_pScrFont = nullptr;
+                 pFntObj->m_nGuessedLeading = USHRT_MAX;
+                 pFntObj->m_nExtLeading = USHRT_MAX;
++                pFntObj->m_nCjkLeading = USHRT_MAX;
+                 pFntObj->m_nPrtAscent = USHRT_MAX;
+                 pFntObj->m_nPrtHeight = USHRT_MAX;
+             }
+--- a/sw/source/core/inc/fntcache.hxx
++++ b/sw/source/core/inc/fntcache.hxx
+@@ -69,6 +69,8 @@
+     VclPtr<OutputDevice> m_pPrinter;
+     sal_uInt16 m_nGuessedLeading;
+     sal_uInt16 m_nExtLeading;
++    // Ely: Word's extra height for CJK fonts.
++    sal_uInt16 m_nCjkLeading;
+     sal_uInt16 m_nScrAscent;
+     sal_uInt16 m_nPrtAscent;
+     sal_uInt16 m_nScrHeight;
+@@ -100,6 +102,7 @@
+     sal_uInt16 GetFontHeight( const SwViewShell *pSh, const OutputDevice& rOut );
+     sal_uInt16 GetFontLeading( const SwViewShell *pSh, const OutputDevice& rOut );
+     sal_uInt16 GetFontHangingBaseline( const SwViewShell *pSh, const OutputDevice& rOut );
++    sal_uInt16 GetCjkLeading(const SwViewShell& rSh);
+ 
+     void GuessLeading( const SwViewShell& rSh, const FontMetric& rMet );
+ 
