@@ -4005,6 +4005,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量。Mac arm64 以新内核（c017bd91）、严格模式跑全量 verify（bc7e4d54）：3451 过、0 败、10 忽略，含 R30.17 的阴影测试与 ElyShow 拖动副本、`compose` 的像素核对；site、comments 两步因该检出未装 `site/node_modules` 而败，装后单跑皆过（site 25 过）；Mac Intel 与 7884 的新内核未跑测试，由发布门跑
   - 共享引擎重建到 0253（2026-12-21T07:55Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，245 个补丁皆在）：Omarchy 内核 a4e53bf7，Mac arm64 088128da，Mac Intel b9e15e99，7884 a341f3d2；冻结前再有新内核补丁则须重建。上一轮 0253 与此只差补丁里的注释
   - 0253 内核上的测试（严格模式）：Omarchy ely-lok 764、文档应用与公用 crate 全过；本机 verify 3457 过；Mac arm64 verify 3456 过 1 败，败的是新测试以 Ctrl-A 全选（macOS 上是 Cmd-A），改用 `secondary-a` 后在 Mac 单跑过；注释与横幅两条规则首次提交后才查出（只查已跟踪的文件），6eb0a0ac 改。Mac Intel 与 7884 未跑测试，由发布门跑
+  - 共享引擎重建到 0254（2026-12-21，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，246 个补丁皆在）：Omarchy 内核 9376bdbc，Mac arm64 94ae3736，Mac Intel d4b65387，7884 5fb7805b；冻结前再有新内核补丁则须重建
+  - 0254 内核上的测试（严格模式）：本机（e850879e）与 Mac arm64 全量 verify 各 3458 过、0 败、10 忽略；Omarchy ely-lok 765 过、0 败、5 忽略，其余应用未跑；Mac Intel 与 7884 未跑测试，由发布门跑
+  - 更新说明须写：以中文、日文、韩文字体写的 Word 文档每行变矮，与 Word 相同，页数可能变少（R30.33）
   - 更新说明须写：装有 Fandol、思源、朱雀仿宋、霞鹜文楷等字体的机器上，缺中文字体的文档换行会变（R30.29）
   - Omarchy 的盘（Linux 发布在此构建）余 8.5 GB：删去 R27.125 已用完的两棵测试树 `engines/r27125/clean`、`engines/r27125/stock`（该机，未入库；改动皆出自补丁序列，无进程与链接用它，日志与脚本留着），余 14 GB，`share-check.sh` 仍过；其余占用（组件库的 cargo 目标、Docker 构建缓存 19 GB）属别的项目，未动
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
