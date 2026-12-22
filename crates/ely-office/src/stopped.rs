@@ -1,18 +1,47 @@
 //! The engine ended: say so, then reopen (§6.3).
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant},
     feedback::{EmptyState, ErrorView},
     primitives::IconName,
 };
+use futures::channel::oneshot;
 use gpui::{AnyElement, AppContext as _, Context, IntoElement as _, TaskExt as _};
 
 use crate::{Closing as _, Engine, Host, Opening as _, Recovering as _, recover::clock, text};
 
 /// How long a closed tab's load may keep the engine.
 pub(crate) const LET_GO: Duration = Duration::from_secs(2);
+
+/// An engine turn a closed tab still takes.
+pub struct Held {
+    /// Set only while the engine runs it.
+    pub(crate) inside: Arc<AtomicBool>,
+    /// Told as it enters; without it the count starts now.
+    pub(crate) entered: Option<oneshot::Receiver<()>>,
+}
+
+impl Held {
+    /// Whether it still runs `LET_GO` after it entered.
+    async fn outlasts(self, clock: gpui::BackgroundExecutor) -> bool {
+        if let Some(entered) = self.entered
+            && entered.await.is_err()
+        {
+            return false;
+        }
+        clock.timer(LET_GO).await;
+        self.inside.load(Ordering::Acquire)
+    }
+}
 
 /// Why the engine ended, and whether it is coming back.
 pub struct Stopped {
@@ -53,12 +82,12 @@ pub trait Stopping: Host {
         .detach();
     }
 
-    /// Swaps engines if closed load `id` outlasts `LET_GO`.
-    fn watch_let_go(&mut self, id: u64, cx: &mut Context<Self>) {
+    /// Swaps engines if dropped load `id` outlasts `LET_GO`.
+    fn watch_let_go(&mut self, id: u64, held: Held, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(LET_GO).await;
+            let outlasts = held.outlasts(cx.background_executor().clone()).await;
             this.update(cx, |host, cx| {
-                if host.core().holding(id) {
+                if outlasts && host.core().dropped(id) {
                     host.swap_engine(id, cx);
                 }
             })
@@ -285,3 +314,52 @@ pub trait Stopping: Host {
 }
 
 impl<H: Host> Stopping for H {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whether a held turn outlasts; `act` runs after 1.9 s.
+    fn outlasts(entered: Option<oneshot::Receiver<()>>, act: impl FnOnce(&AtomicBool)) -> bool {
+        let cx = gpui::TestAppContext::single();
+        let inside = Arc::new(AtomicBool::new(entered.is_none()));
+        let held = Held {
+            inside: Arc::clone(&inside),
+            entered,
+        };
+        let task = cx.executor().spawn(held.outlasts(cx.executor()));
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(1900));
+        act(&inside);
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(1900));
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(200));
+        futures::executor::block_on(task)
+    }
+
+    #[test]
+    fn a_load_that_left_the_engine_in_time_swaps_nothing() {
+        let left = |inside: &AtomicBool| inside.store(false, Ordering::Release);
+        assert!(!outlasts(None, left));
+        assert!(outlasts(None, |_| {}), "one still inside does");
+    }
+
+    #[test]
+    fn a_queued_close_counts_from_its_turn() {
+        let (tell, entered) = oneshot::channel();
+        let brief = |inside: &AtomicBool| {
+            tell.send(()).expect("the watch hears");
+            inside.store(false, Ordering::Release);
+        };
+        assert!(!outlasts(Some(entered), brief), "late in, soon out");
+        let (tell, entered) = oneshot::channel();
+        let stuck = |inside: &AtomicBool| {
+            inside.store(true, Ordering::Release);
+            tell.send(()).expect("the watch hears");
+        };
+        assert!(outlasts(Some(entered), stuck), "stuck after a late turn");
+        let (tell, entered) = oneshot::channel::<()>();
+        assert!(!outlasts(Some(entered), |_| drop(tell)), "never entered");
+    }
+}

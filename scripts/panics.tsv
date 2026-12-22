@@ -166,19 +166,6 @@ crates/ely-lok/src/events.rs	expect_used	signal() .wait_timeout(slots, deadline 
 crates/ely-lok/src/events.rs	expect_used	signal() .wait_timeout(slots, deadline - now) .expect("the events wait")	linux,macos,windows	the events wait
 crates/ely-lok/src/events.rs	expect_used	signal().wait(slots).expect("the events wait")	linux,macos,windows	the events wait
 crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots() .lock() .expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots() .lock() .expect("the events lock")	linux,macos,windows	the events lock
-crates/ely-lok/src/events.rs	expect_used	slots() .lock() .expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events/cell.rs	expect_used	super::slots().lock().expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events/painted.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock
 crates/ely-lok/src/events/painted.rs	expect_used	slots().lock().expect("the events lock")	linux,macos,windows	the events lock

@@ -2,7 +2,7 @@ use super::*;
 use gpui::TestAppContext;
 
 /// Steps the scheduler until `done` or a minute passes.
-fn settle(cx: &TestAppContext, done: impl Fn(&App) -> bool) -> bool {
+pub(super) fn settle(cx: &TestAppContext, done: impl Fn(&App) -> bool) -> bool {
     let deadline = std::time::Instant::now() + crate::client::tests::HANG;
     while std::time::Instant::now() < deadline {
         for _ in 0..20 {

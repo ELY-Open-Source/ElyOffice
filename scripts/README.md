@@ -19,7 +19,7 @@ scripts/lo-configured.sh engines/lo-src  该树是否在此处配置的：`confi
 packaging/linux/container.sh 命令  在 AlmaLinux 8 镜像里运行（glibc 2.28，gcc-toolset-15 把新的 libstdc++ 符号静态链入；cargo 是镜像里从源码建的 huacnlee/cargo，其发布版要 glibc 2.34；产物与本机同在 target/release，镜像里再建即换回）
 packaging/linux/package.sh 应用  出该应用的 AppDir 与包的依赖（在容器里运行）；依赖带 glibc 的版本下限（包内文件所需的最高版本）；libdbus 与它载入的库用系统的；`bundle.sh` 再出装全部应用的 `ely-office` 包（deb、rpm、Arch）与一个 `ElyOffice-版本-linux-架构.AppImage`，三个文档应用共用一份内核
 packaging/sign.sh 清单...       以 ELY_UPDATE_KEY 写出每份更新清单的 .sig（ci.sh 上传前调）
-packaging/nix.sh 标签          由该发布的每应用清单写 nix/release.json（flake.nix 读它；发后提交）；首个统一发布前须换成读 `ely-office-linux-x86_64.json`，否则对它即失败
+packaging/nix.sh 标签          由该发布的 `ely-office-linux-x86_64.json` 写 nix/release.json（flake.nix 读它；发布设为最新后跑，提交）
 packaging/winget.sh 标签       由该发布的 `ely-office-windows-x86_64.json` 写 dist/winget 下一份 WinGet 清单（`ZacharyZhang.ElyOffice`，即统一安装程序；发布后交 winget-pkgs）
 packaging/aur.sh 标签 [--push]  由该发布的 Arch 包 `ely-office-版本-1-x86_64.pkg.tar.zst` 写 dist/aur/ely-office-bin（PKGBUILD、.SRCINFO、安装脚本；描述、依赖、许可、provides 与安装脚本都取自包内的 .PKGINFO、.INSTALL，conflicts 另加 `ely-office`；源地址是 GitHub 发布，散列为整包的 SHA-256）；包名或版本不符即拒；要 zstd；--push 经 `ssh://aur@aur.archlinux.org/ely-office-bin.git` 推上 AUR，要已登记到 AUR 账号的 SSH 密钥（发布后在 Arch 上跑）
 packaging/source.sh dist        本提交的源码包、随包的 copyleft 上游源码（打过补丁的 MuPDF、Git）与 LibreOffice 构建所取的外部库（`packaging/lo-tarballs.tsv`，散列不符即失败）与随内核字体的上游原件（`packaging/libreoffice/fonts/SOURCES.tsv`，先用 engines/fonts/.upstream 的，散列不符即失败），文件名带提交号；有未提交改动即拒绝；发布只上传 Linux 的

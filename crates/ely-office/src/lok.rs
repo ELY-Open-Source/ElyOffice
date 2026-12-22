@@ -295,6 +295,9 @@ impl Engine for Lok {
             cx.subscribe(view, |host, _, dropped: &ely_lok::Dropped, cx| {
                 ely_ui::open_dropped(H::KIND.app, &dropped.0, host.core().window, cx)
             }),
+            cx.subscribe(view, |host, view, _: &ely_lok::FormulaOpened, cx| {
+                host.formula_opened(&view, cx)
+            }),
             // The next start finds an engine waiting.
             cx.subscribe(view, |_, _, _: &ely_lok::Drawn, _| {
                 crate::resident::successor(H::KIND.app)

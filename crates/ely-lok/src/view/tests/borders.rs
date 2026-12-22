@@ -2,7 +2,7 @@ use super::*;
 use crate::client::tests::{HANG, poll_until};
 use gpui::{CursorStyle, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext};
 
-const TABLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+pub(super) const TABLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
  <office:body><office:text>
  <table:table table:name="T"><table:table-column table:number-columns-repeated="2"/>
@@ -12,7 +12,7 @@ const TABLE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </office:document>"#;
 
 /// The view takes the cursor's table the kernel reports.
-fn borders_read(view: &mut LokView) -> crate::table::Table {
+pub(super) fn borders_read(view: &mut LokView) -> crate::table::Table {
     let doc = view.doc.clone();
     let mut worker = view.worker.lock().expect("the worker lock");
     worker

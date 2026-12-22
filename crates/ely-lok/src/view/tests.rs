@@ -16,6 +16,7 @@ mod heard;
 mod hold;
 mod input;
 mod large;
+mod math;
 mod mirror;
 mod reask;
 mod reveal;

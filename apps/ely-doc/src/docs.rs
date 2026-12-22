@@ -103,6 +103,13 @@ impl Host for Docs {
         self.offer_menu(id, view, cx);
     }
 
+    fn formula_opened(&mut self, view: &Entity<LokView>, cx: &mut Context<Self>) {
+        // Its own page, still in front.
+        if self.displayed_view(cx).as_ref() == Some(view) {
+            self.edit_formula(false, cx);
+        }
+    }
+
     /// A dialog about a closed tab goes with it.
     fn tab_closed(
         &mut self,

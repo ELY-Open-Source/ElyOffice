@@ -32,6 +32,88 @@ fn equation_minus_signs_save_as_math() {
 }
 
 #[test]
+fn word_formulas_save_as_word_formulas() {
+    saved_twice("formulas.docx", "formulas");
+}
+
+#[test]
+fn a_formula_from_word_is_edited_in_its_place() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let source =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/office/formulas.docx");
+    let doc = worker.load(&crate::file_url(&source)).expect("loads");
+    let formula = |worker: &mut Worker| {
+        let json = worker.values(&doc, ".uno:Formula").expect("it reads");
+        crate::review::formula(&json).expect("it parses")
+    };
+    // Along the first line, from its caret to its formula.
+    let start = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        seen.cursor.is_some()
+    });
+    let (left, top, _, height) = start.cursor.expect("the caret on the first line");
+    let mut seen = start;
+    for x in (left..left + 4000).step_by(100) {
+        for kind in [0, 1] {
+            let click = Mouse {
+                kind,
+                x,
+                y: top + height / 2,
+                count: 1,
+                buttons: 1,
+                modifiers: 0,
+            };
+            worker.post_mouse(&doc, click).expect("the click posts");
+        }
+        let before = Events {
+            cursor: None,
+            ..seen
+        };
+        seen = poll_until(&mut worker, &doc, &before, HANG, |seen| {
+            seen.formula || seen.cursor.is_some()
+        });
+        if seen.formula {
+            break;
+        }
+    }
+    assert!(seen.formula, "a click selects Word's formula");
+    let was = formula(&mut worker).expect("its text");
+    assert!(was.contains("over"), "{was}");
+    worker
+        .run(&doc, "formula.insert", &["c over d"])
+        .expect("the edit goes in");
+    let out = dir.path().join("out.docx");
+    doc.save_as(&mut worker, &crate::file_url(&out), "docx")
+        .expect("saves");
+    read_with("ooxml_word.py", &out, "formula-edited");
+}
+
+#[test]
+fn an_edited_formula_saves_as_word_s_own() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
+    let source = dir.path().join("note.fodt");
+    std::fs::write(&source, FODT).expect("writes");
+    let doc = worker.load(&crate::file_url(&source)).expect("loads");
+    // The second replaces the first, still selected.
+    for formula in ["a over b", "c over d"] {
+        worker
+            .run(&doc, "formula.insert", &[formula])
+            .expect("the formula goes in");
+    }
+    let out = dir.path().join("out.docx");
+    doc.save_as(&mut worker, &crate::file_url(&out), "docx")
+        .expect("saves");
+    read_with("ooxml_word.py", &out, "one-formula");
+}
+
+#[test]
 fn word_punctuation_compression_is_kept() {
     saved_twice("compress.docx", "compress");
 }

@@ -261,11 +261,17 @@ impl Docs {
     }
 
     pub fn on_formula(&mut self, _: &InsertFormula, _: &mut Window, cx: &mut Context<Self>) {
+        self.edit_formula(true, cx);
+    }
+
+    /// Edits the selected formula, `or_new` when there is none.
+    pub(crate) fn edit_formula(&mut self, or_new: bool, cx: &mut Context<Self>) {
         self.read_then(
             ".uno:Formula",
-            |docs, json, window, cx| match ely_lok::review::formula(&json) {
+            move |docs, json, window, cx| match ely_lok::review::formula(&json) {
                 Ok(Some(formula)) => docs.ask(Ask::Formula(true), &formula, window, cx),
-                Ok(None) => docs.ask(Ask::Formula(false), "", window, cx),
+                Ok(None) if or_new => docs.ask(Ask::Formula(false), "", window, cx),
+                Ok(None) => log::info!("doc: the opened formula is gone"),
                 Err(error) => docs.engine_failed(&error.to_string(), cx),
             },
             cx,

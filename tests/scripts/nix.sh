@@ -17,31 +17,25 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 apps=$root/packaging/apps.tsv
 
-# Fake manifests for every first-batch app.
+# A fake manifest of the one Linux image.
 mkdir -p "$work/root/packaging" "$work/root/nix" "$work/dl/v9.9.9"
 cp "$root/packaging/nix.sh" "$apps" "$work/root/packaging/"
-awk -F'\t' '$4 == 1 { print $1 }' "$apps" | while read -r slug; do
-  sha=$(printf %s "$slug" | sha256sum | cut -d' ' -f1)
-  printf '{"version":"9.9.9","assets":{"linux-x86_64":{"url":"https://x/%s.AppImage","sha256":"%s"}}}\n' \
-    "$slug" "$sha" >"$work/dl/v9.9.9/$slug-linux-x86_64.json"
-done
+sha=$(printf suite | sha256sum | cut -d' ' -f1)
+printf '{"version":"9.9.9","assets":{"linux-x86_64":{"url":"https://x/suite.AppImage","sha256":"%s"}}}\n' \
+  "$sha" >"$work/dl/v9.9.9/ely-office-linux-x86_64.json"
 ELY_NIX_DOWNLOAD="file://$work/dl" "$work/root/packaging/nix.sh" v9.9.9 >/dev/null
-python3 - "$apps" "$work/root/nix/release.json" <<'EOF' || fail "nix.sh wrote the wrong release"
-import hashlib, json, sys
-rows = [r.split("\t") for r in open(sys.argv[1]).read().splitlines()]
+python3 - "$apps" "$work/root/nix/release.json" "$sha" <<'EOF' || fail "nix.sh wrote the wrong release"
+import json, sys
+rows = [r.split("\t") for r in open(sys.argv[1], encoding="utf-8").read().splitlines()]
 release = json.load(open(sys.argv[2]))
 assert release["version"] == "9.9.9", release["version"]
-first = {r[0]: r for r in rows if r[3] == "1"}
-assert set(release["apps"]) == set(first), sorted(release["apps"])
-for slug, app in release["apps"].items():
-    assert app["name"] == first[slug][1], slug
-    assert app["license"] == first[slug][4], (slug, app["license"])
-    assert app["url"] == f"https://x/{slug}.AppImage", slug
-    assert app["sha256"] == hashlib.sha256(slug.encode()).hexdigest(), slug
+assert (release["url"], release["sha256"]) == ("https://x/suite.AppImage", sys.argv[3])
+want = {r[0]: {"name": r[1], "license": r[4]} for r in rows if r[3] == "1"}
+assert release["apps"] == want, release["apps"]
 EOF
 # A manifest of another version refuses and keeps the file.
 written=$(sha256sum <"$work/root/nix/release.json")
-sed -i 's/9\.9\.9/9.9.8/' "$work/dl/v9.9.9/ely-mark-linux-x86_64.json"
+sed -i 's/9\.9\.9/9.9.8/' "$work/dl/v9.9.9/ely-office-linux-x86_64.json"
 if ELY_NIX_DOWNLOAD="file://$work/dl" "$work/root/packaging/nix.sh" v9.9.9 >/dev/null 2>&1; then
   fail "nix.sh took a manifest of another version"
 fi

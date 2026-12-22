@@ -275,12 +275,12 @@ impl<H: Host> Core<H> {
         self.park.dropped.retain(|(of, _)| *of != id);
     }
 
-    /// Whether dropped load `id` still runs inside the engine.
-    pub(crate) fn holding(&self, id: u64) -> bool {
-        self.park
-            .dropped
-            .iter()
-            .any(|(of, inside)| *of == id && inside.load(Ordering::Acquire))
+    /// Dropped load `id`'s mark, set while the engine loads it.
+    pub(crate) fn mark(&self, id: u64) -> Arc<AtomicBool> {
+        let found = self.park.dropped.iter().find(|(of, _)| *of == id);
+        found
+            .map(|(_, inside)| Arc::clone(inside))
+            .unwrap_or_default()
     }
 }
 

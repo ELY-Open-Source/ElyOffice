@@ -3,7 +3,7 @@
 use std::{
     collections::{HashMap, HashSet},
     ffi::{CStr, c_char, c_void},
-    sync::{Condvar, Mutex, OnceLock},
+    sync::{Condvar, Mutex, MutexGuard, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -56,6 +56,14 @@ pub struct Events {
     pub graphic: Option<Rect>,
     /// The selected image is in crop mode.
     pub cropping: bool,
+    /// The selected object is a formula.
+    pub formula: bool,
+    /// The kernel edits the selected object in place.
+    pub in_place: bool,
+    /// Bumps when the user opens the selected formula.
+    pub opened: u64,
+    /// The left press under way was kept from the kernel.
+    pub held: bool,
     /// Bumps on comment and tracked-change events.
     pub review: u64,
     /// Bumps on each search outcome.
@@ -102,6 +110,8 @@ struct Slot {
     zoom: (i32, i32),
     /// A spreadsheet: its links carry the click position.
     sheet: bool,
+    /// A text document: Ely edits its formulas itself.
+    text: bool,
     /// Size notifications from the kernel; zooms excluded.
     sized: u64,
     painted: painted::Painted,
@@ -127,6 +137,10 @@ fn slots() -> &'static Mutex<HashMap<u64, Slot>> {
     SLOTS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+fn locked() -> MutexGuard<'static, HashMap<u64, Slot>> {
+    slots().lock().expect("the events lock")
+}
+
 fn signal() -> &'static Condvar {
     static SIGNAL: OnceLock<Condvar> = OnceLock::new();
     SIGNAL.get_or_init(Condvar::new)
@@ -145,7 +159,7 @@ unsafe extern "C" fn on_event(kind: i32, payload: *const c_char, data: *mut c_vo
             .into_owned()
     };
     let close = {
-        let mut slots = slots().lock().expect("the events lock");
+        let mut slots = locked();
         let Some(slot) = slots.get_mut(&id) else {
             return;
         };
@@ -167,6 +181,27 @@ fn rect_in(batch: &mut Events, what: &str, text: &str) -> Option<Rect> {
     })
 }
 
+/// Folds a selected object in, with its in-place edit.
+fn graphic_in(batch: &mut Events, writer: bool, text: &str) {
+    if text == "INPLACE EXIT" {
+        batch.in_place = false;
+        // Writer keeps the object selected and says no more.
+        if !writer {
+            (batch.graphic, batch.cropping, batch.formula) = (None, false, false);
+        }
+        return;
+    }
+    batch.graphic = rect_in(batch, "graphic selection", text);
+    batch.cropping = batch.graphic.is_some() && text.contains("\"isCropMode\": true");
+    // Its start names the frame alone.
+    if batch.graphic.is_some() && text.ends_with("\"INPLACE\"") {
+        batch.in_place = true;
+        return;
+    }
+    batch.formula = batch.graphic.is_some() && text.contains("\"isMathObject\": true");
+    batch.in_place &= batch.graphic.is_some();
+}
+
 /// Folds one callback in; returns a dialog to close.
 fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
     let batch = &mut slot.batch;
@@ -185,10 +220,7 @@ fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
         SELECTION => text::selection(batch, text),
         CURSOR_VISIBLE => batch.cursor_visible = text == "true",
         MOUSE_POINTER => batch.pointer = text.to_string(),
-        GRAPHIC => {
-            batch.graphic = rect_in(batch, "graphic selection", text);
-            batch.cropping = batch.graphic.is_some() && text.contains("\"isCropMode\": true");
-        }
+        GRAPHIC => graphic_in(batch, slot.text, text),
         STATE => {
             if let Some(state) = state_of(text) {
                 slot.known.insert(state.0.clone(), state.1.clone());
@@ -304,7 +336,8 @@ pub fn watch(id: u64, doc: &Document) {
     let mut slot = Slot::default();
     slot.batch.cursor_visible = true;
     slot.sheet = doc.kind() == 1;
-    slots().lock().expect("the events lock").insert(id, slot);
+    slot.text = doc.kind() == 0;
+    locked().insert(id, slot);
     doc.initialize_for_rendering();
     doc.set_callback(Some(on_event), data.cast());
 }
@@ -312,7 +345,7 @@ pub fn watch(id: u64, doc: &Document) {
 /// Stops the trampoline and drops the slot.
 pub fn unwatch(id: u64, doc: &Document) {
     doc.set_callback(None, std::ptr::null_mut());
-    slots().lock().expect("the events lock").remove(&id);
+    locked().remove(&id);
     signal().notify_all();
 }
 
@@ -321,7 +354,7 @@ pub fn stop_all(docs: &HashMap<u64, Document>) {
     for doc in docs.values() {
         doc.set_callback(None, std::ptr::null_mut());
     }
-    slots().lock().expect("the events lock").clear();
+    locked().clear();
     signal().notify_all();
 }
 
@@ -346,6 +379,58 @@ pub fn picked(id: u64) -> bool {
     })
 }
 
+/// Opens `id`'s selected formula, if one is.
+pub fn open_formula(id: u64) -> bool {
+    formula(id, None, true)
+}
+
+/// The `count`th left press at `at`; true if kept.
+pub fn press_formula(id: u64, at: (i32, i32), count: i32) -> bool {
+    let held = count > 1 && formula(id, Some(at), count == 2);
+    hold(id, held);
+    held
+}
+
+/// Whether the left button's press was kept; `up` ends it.
+pub fn held_press(id: u64, up: bool) -> bool {
+    let held = batch(id, |batch| batch.is_some_and(|batch| batch.held));
+    if up {
+        hold(id, false);
+    }
+    held
+}
+
+/// Notes whether the kernel is spared the press under way.
+fn hold(id: u64, held: bool) {
+    let mut slots = locked();
+    if let Some(slot) = slots.get_mut(&id).filter(|slot| slot.batch.held != held) {
+        slot.batch.held = held;
+        slot.batch.seq += 1;
+        drop(slots);
+        signal().notify_all();
+    }
+}
+
+/// Whether a formula is selected at `at`; `opens` counts it.
+fn formula(id: u64, at: Option<(i32, i32)>, opens: bool) -> bool {
+    let mut slots = locked();
+    let Some(slot) = slots.get_mut(&id).filter(|slot| slot.text) else {
+        return false;
+    };
+    let batch = &mut slot.batch;
+    let on = batch.graphic.is_some_and(|(x, y, w, h)| {
+        at.is_none_or(|(left, top)| (x..=x + w).contains(&left) && (y..=y + h).contains(&top))
+    });
+    let found = batch.formula && !batch.in_place && on;
+    if found && opens {
+        batch.opened += 1;
+        batch.seq += 1;
+        drop(slots);
+        signal().notify_all();
+    }
+    found
+}
+
 /// Whether `id` has an object selected.
 pub fn graphic(id: u64) -> bool {
     batch(id, |batch| {
@@ -354,18 +439,12 @@ pub fn graphic(id: u64) -> bool {
 }
 
 fn batch<T>(id: u64, read: impl FnOnce(Option<&Events>) -> T) -> T {
-    read(
-        slots()
-            .lock()
-            .expect("the events lock")
-            .get(&id)
-            .map(|slot| &slot.batch),
-    )
+    read(locked().get(&id).map(|slot| &slot.batch))
 }
 
 /// Blocks until documents have unpushed events.
 pub fn wait_unpushed() {
-    let mut slots = slots().lock().expect("the events lock");
+    let mut slots = locked();
     while !slots.values().any(|slot| slot.batch.seq > slot.pushed) {
         slots = signal().wait(slots).expect("the events wait");
     }
@@ -373,7 +452,7 @@ pub fn wait_unpushed() {
 
 /// Drains the documents with unpushed events.
 pub fn unpushed() -> Vec<(u64, Events)> {
-    let mut slots = slots().lock().expect("the events lock");
+    let mut slots = locked();
     slots
         .iter_mut()
         .filter(|(_, slot)| slot.batch.seq > slot.pushed)
@@ -386,19 +465,14 @@ pub fn unpushed() -> Vec<(u64, Events)> {
 
 /// Forgets the last completion before a dispatch.
 pub fn clear_result(id: u64) {
-    if let Some(slot) = slots().lock().expect("the events lock").get_mut(&id) {
+    if let Some(slot) = locked().get_mut(&id) {
         slot.result = None;
     }
 }
 
 /// The completion the last dispatch reported.
 pub fn take_result(id: u64) -> Option<(String, bool)> {
-    slots()
-        .lock()
-        .expect("the events lock")
-        .get_mut(&id)?
-        .result
-        .take()
+    locked().get_mut(&id)?.result.take()
 }
 
 /// Timed waits for a kernel state, begun since start.
@@ -413,7 +487,7 @@ pub fn timed_waits() -> u64 {
 pub fn wait_state(id: u64, uno: &str, want: &str, timeout: Duration) -> Option<String> {
     TIMED_WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let deadline = Instant::now() + timeout;
-    let mut slots = slots().lock().expect("the events lock");
+    let mut slots = locked();
     loop {
         let state = slots.get(&id)?.known.get(uno).cloned();
         let now = Instant::now();
@@ -431,7 +505,7 @@ pub fn wait_state(id: u64, uno: &str, want: &str, timeout: Duration) -> Option<S
 pub fn wait_cropping(id: u64, timeout: Duration) -> bool {
     TIMED_WAITS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let deadline = Instant::now() + timeout;
-    let mut slots = slots().lock().expect("the events lock");
+    let mut slots = locked();
     loop {
         let cropping = slots.get(&id).is_some_and(|slot| slot.batch.cropping);
         let now = Instant::now();
@@ -456,16 +530,12 @@ pub fn sized(id: u64) -> u64 {
 
 /// The client zoom last set on `id`, in tile units.
 pub fn zoom(id: u64) -> (i32, i32) {
-    slots()
-        .lock()
-        .expect("the events lock")
-        .get(&id)
-        .map_or((0, 0), |slot| slot.zoom)
+    locked().get(&id).map_or((0, 0), |slot| slot.zoom)
 }
 
 /// A new client zoom resizes the document unannounced (Calc).
 pub fn rescaled(id: u64, zoom: (i32, i32)) {
-    if let Some(slot) = slots().lock().expect("the events lock").get_mut(&id)
+    if let Some(slot) = locked().get_mut(&id)
         && slot.zoom != zoom
     {
         slot.zoom = zoom;
@@ -477,7 +547,7 @@ pub fn rescaled(id: u64, zoom: (i32, i32)) {
 
 /// Seeds the a11y text from the kernel's snapshot (§7 tail).
 pub fn seed_a11y(id: u64, paragraph: &str) {
-    if let Some(slot) = slots().lock().expect("the events lock").get_mut(&id) {
+    if let Some(slot) = locked().get_mut(&id) {
         a11y_update(&mut slot.batch.a11y, A11Y_FOCUS, paragraph);
         slot.batch.seq += 1;
     }

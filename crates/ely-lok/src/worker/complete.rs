@@ -33,7 +33,9 @@ pub(super) fn complete(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
         with_doc(id, |doc| doc.complete_function(&name))??;
         return Ok(Pack::new().u64(1).bytes());
     }
-    if key_code != 0 {
+    // Return opens a selected formula in the app (#270).
+    let opened = key_code == 1280 && crate::events::open_formula(id);
+    if key_code != 0 && !opened {
         with_doc(id, |doc| {
             doc.post_key(0, char_code as i32, key_code as i32);
             doc.post_key(1, char_code as i32, key_code as i32);

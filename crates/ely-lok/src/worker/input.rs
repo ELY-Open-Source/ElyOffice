@@ -111,12 +111,19 @@ pub(super) fn key(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
             "key {key_code} closes the kernel's frame"
         )));
     }
+    // Return opens a selected formula in the app (#270).
+    if key_code == RETURN && crate::events::open_formula(id) {
+        return Ok(Vec::new());
+    }
     with_doc(id, |doc| {
         doc.post_key(0, char_code as i32, key_code as i32);
         doc.post_key(1, char_code as i32, key_code as i32);
     })?;
     Ok(Vec::new())
 }
+
+/// Return, with no modifier.
+const RETURN: i64 = 1280;
 
 /// Turns `step` parts in order, or posts the arrow (-1).
 pub(super) fn turn(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
@@ -151,7 +158,16 @@ pub(super) fn mouse(unpack: &mut Unpack) -> io::Result<Vec<u8>> {
     if !(0..=2).contains(&event[0]) {
         return Err(invalid("bad mouse event"));
     }
-    with_doc(id, |doc| doc.post_mouse(event))?;
+    let [kind, x, y, count, buttons, modifiers] = event;
+    // A double click opens a formula in the app (#270).
+    let kept = buttons == 1
+        && match kind {
+            0 => crate::events::press_formula(id, (x, y), if modifiers == 0 { count } else { 1 }),
+            kind => crate::events::held_press(id, kind == 1),
+        };
+    if !kept {
+        with_doc(id, |doc| doc.post_mouse(event))?;
+    }
     Ok(Vec::new())
 }
 

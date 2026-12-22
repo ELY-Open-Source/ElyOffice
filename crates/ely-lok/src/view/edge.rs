@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui::{Context, Modifiers, Pixels, Point, point, px};
+use gpui::{Context, Modifiers, MouseButton, Pixels, Point, point, px};
 
 use super::LokView;
 
@@ -16,6 +16,10 @@ const FASTEST: f32 = 120.0;
 pub(super) struct Edge {
     at: Option<(Point<Pixels>, Modifiers)>,
     ticking: bool,
+    /// A press the worker may keep, until it answers.
+    unsure: Option<u64>,
+    /// This press opened a formula: the page stays.
+    still: bool,
 }
 
 impl LokView {
@@ -32,7 +36,7 @@ impl LokView {
         self.edge.at = Some((at, modifiers));
         let inside = self.inside(at);
         self.mouse(2, inside, 1, 1, &modifiers);
-        if inside != at && !self.edge.ticking {
+        if inside != at && !self.edge.ticking && !self.edge.still {
             log::info!("lok: a drag past the edge scrolls");
             self.edge.ticking = true;
             cx.spawn(async move |this, cx| {
@@ -49,18 +53,52 @@ impl LokView {
     }
 
     /// One scroll toward the pointer; false ends the ticks.
-    fn edge_tick(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(super) fn edge_tick(&mut self, cx: &mut Context<Self>) -> bool {
         let held = self.edge.at.filter(|_| self.dragging);
         let Some((at, modifiers)) = held.filter(|(at, _)| self.inside(*at) != *at) else {
             self.edge.ticking = false;
             return false;
         };
+        // A press on a formula opens it; the page stays.
+        if self.edge.unsure.is_some_and(|press| !self.reported(press)) {
+            return true;
+        }
+        self.edge.still |= self.edge.unsure.is_some() && self.press_held();
+        if self.edge.still {
+            self.edge.ticking = false;
+            return false;
+        }
         let inside = self.inside(at);
         // Farther out, faster.
         let step = |by: Pixels| f32::from(by).clamp(-FASTEST, FASTEST);
         self.scroll_by(step(inside.x - at.x), step(inside.y - at.y), cx);
         self.mouse(2, inside, 1, 1, &modifiers);
         true
+    }
+
+    /// A left press forgets the last, its release perhaps lost.
+    pub(super) fn forget_press(&mut self, button: MouseButton) {
+        if button == MouseButton::Left {
+            self.end_drag();
+            self.edge.unsure = None;
+            self.edge.still = false;
+        }
+    }
+
+    /// The left press sent, the `count`th; a formula's perhaps.
+    pub(super) fn pressed(&mut self, count: usize) {
+        let text = !self.doc.is_sheet() && !self.doc.is_deck();
+        self.edge.unsure = (text && count > 1).then_some(self.sent);
+    }
+
+    /// The held press, if any, began an in-place edit.
+    pub(super) fn began_in_place(&mut self) {
+        self.edge.still = self.dragging && self.edge.unsure.is_some();
+    }
+
+    #[cfg(test)]
+    pub(super) fn edge_runs(&self) -> bool {
+        self.edge.ticking
     }
 
     /// `at` pulled a pixel inside the view.

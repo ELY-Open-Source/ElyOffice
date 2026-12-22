@@ -168,6 +168,7 @@ pub trait Closing: Host {
 
     /// Releases the kernel document, registry entry and scratch folder.
     fn close_tab(&mut self, id: u64, cx: &mut Context<Self>) {
+        let work = self.tab(id).map(|tab| tab.work.clone());
         let Some(doc) = self.release_tab(id, cx) else {
             return;
         };
@@ -176,7 +177,12 @@ pub trait Closing: Host {
         cx.spawn(async move |this, cx| {
             let closed = cx
                 .background_spawn(async move {
-                    ely_lok::behind(&worker, |worker| Self::Engine::close(worker, doc)).await
+                    let closed =
+                        ely_lok::behind(&worker, |worker| Self::Engine::close(worker, doc)).await;
+                    // Windows keeps files the engine still held.
+                    let left = work.filter(|work| work.exists());
+                    crate::forget_scratch(Self::KIND.app.slug(), left);
+                    closed
                 })
                 .await;
             if let Err(error) = closed
@@ -202,7 +208,11 @@ pub trait Closing: Host {
             ask.answer(Err(format!("tab {id} closed while it loaded")));
         }
         if running {
-            crate::Stopping::watch_let_go(self, id, cx);
+            let held = crate::stopped::Held {
+                inside: self.core().mark(id),
+                entered: None,
+            };
+            crate::Stopping::watch_let_go(self, id, held, cx);
         }
         crate::hold::forget(self, id, cx);
         let core = self.core_mut();

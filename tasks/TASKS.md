@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-22T09:17:00Z
+上次扫描：2026-12-22T13:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3965,6 +3965,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-22T01:17Z（T 为 2026-12-21T21:17Z）：无新议题、PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 4969a0fc 的 pr（运行 50916434931）与 CodeQL（运行 50916433950）皆绿，CodeQL 无新告警。
 扫描 2026-12-22T05:21Z（T 为 01:17Z）：新开 #268（Windows，“打开方式”起 ElyDoc 报错），立 R30.39；无新 PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 0190311d 的 pr（运行 50943297182）与 CodeQL（运行 50943296319）皆绿，CodeQL 无新告警。
 扫描 2026-12-22T09:17Z（T 为 05:21Z）：新开 #269（Nix 弃用告警）、#270（ElyDoc 点公式报错）、#271（公式功能请求），立 R30.40 至 R30.42；#236 报告者 07:05Z 回仍打不开，立 R30.43；#268 只有本方的答复（已关闭）；无新 PR 与 review；其余等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 7dd28c09（其 #79），CI 未全绿，立 R30.44。main 头 dba47f7d 的 pr（运行 50986257982）与 CodeQL（运行 50986257576）皆绿；270fc7f3 的 macOS 任务因 GitHub 无机可分被取消，重跑后绿；CodeQL 无新告警。
+扫描 2026-12-22T13:17Z（T 为 09:17Z）：无新议题、PR、留言与 review，只有本方在 #236 的提问（留言 7946777171，12:25Z 改过一句）；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 71b2f603（比 7dd28c09 只多其任务记录），并进 R30.44。main 头 866dd49e 的 pr（运行 51031438196）与 CodeQL（运行 51031438097）皆绿，CodeQL 无新告警；f2863529 的 pr（运行 51021025821）因 macOS 任务没分到托管机器而未开始，其余三个任务过，已重跑一次。
 
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
@@ -4044,29 +4045,86 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 文件：`flake.nix`。仓库无 `flake.lock`，用户照 nixos-unstable 或自己的 nixpkgs 求值。`extract` 在 nixos-26.05、26.11、unstable 都有，参数相同（25.11 只读了源码）
   - 测：WSL 里以一次性的静态 Nix 求值（`ely-office` 的 drvPath）：三个分支皆成；unstable 上新旧写法得出同一个推导，旧写法有告警、新写法没有。只求值，没有构建
   - 审 r1 通过（`tasks/reviews/R30-p-r1.md`）
+  - 待办：#269 答复（writer 撰 `reply_269`，带 `<!-- ely:R30.40:done -->`）并关闭；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
 
-- [>] R30.41 新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
+- [!] R30.41 新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
   - 查（真内核实测，本机）：双击选中的公式或按回车，内核进入就地编辑，页面上看不出来，键入会悄悄改公式；离开时以 `LOK_CALLBACK_GRAPHIC_SELECTION` 发 `INPLACE EXIT`，被当成故障弹出。就地编辑中从菜单改公式，`formula.insert` 也会失败
-  - 改：文字文档里双击或回车选中的公式，不再交给内核，直接打开已有的“编辑公式”框（`view/math.rs` 的 `FormulaOpened`，经 `Host::formula_opened` 到 ElyDoc）；选区还没报到、内核已进入就地编辑的，发 Esc 让它退出，再打开编辑框；`INPLACE EXIT` 不再算故障（三个应用同此）。事件多带“是公式”“就地编辑中”两项，`ipc::WIRE` 13→14；无内核补丁
-  - 测：`leaving_a_formula_s_in_place_edit_is_no_fault`、`a_double_click_and_return_open_the_formula_once`、`an_in_place_edit_the_kernel_began_ends_and_opens_it`、ElyDoc 的 `a_double_clicked_formula_opens_its_editor`；双击、回车、退出就地编辑三处各自改坏，对应的测试即败
+  - 改（advisor 定，第 2 次打回后重写）：由 worker 在执行每个输入的当时判断。文字文档里选中的是公式时，无修饰的回车、公式框内双击的第二击（连同其拖动与松开）不投给内核，事件里“公式被打开”加一，前端据此打开已有的“编辑公式”框（`FormulaOpened`，经 `Host::formula_opened` 到 ElyDoc）。前端只多一条：双击公式时不抢缩放手柄。仍进了就地编辑的（按着 Ctrl 双击），发 Esc 让它退出再打开编辑框；`INPLACE EXIT` 不再算故障，文字文档里选区照留（内核不重发）。`ipc::WIRE` 13→14；无内核补丁
+  - 测：客户端 `return_and_a_double_click_open_a_formula_never_in_place`、`return_after_leaving_a_formula_breaks_the_line`、`leaving_the_kernel_s_in_place_edit_keeps_the_formula_selected`；视图 `view/tests/math.rs` 四条（一次更新里连发，夹悬停、右键、先删或先点别处；大小两种公式）；ElyDoc 的 `a_double_clicked_formula_opens_its_editor`。清掉选区、手柄抢走双击两处各自改坏即败
   - 限：ElyShow、ElyTable 里双击公式对象仍由内核就地编辑，两者没有公式编辑框；只去掉了离开时的报错
-  - 审 r1 打回两处（`tasks/reviews/R30-p-r1.md`）：回车只在先前的输入都已报到时才截留，否则照常送内核；截留标志只由左键改动。两条新测试 `return_right_after_a_click_elsewhere_goes_to_the_text`、`a_right_press_meanwhile_keeps_the_release_of_a_double_click`，改前败、改后过
+  - 审 r1、r2 各打回两处（`tasks/reviews/R30-p-r1.md`、`tasks/reviews/R30-p-r2.md`），同一类：前端凭可能过时的选区截留，把该送正文的键或点击吞掉；重写后前端不再判断
+  - 审 r3 打回一处（`tasks/reviews/R30-p-r3.md`），三轮已满，修复与复审在 R30.49
+  - 待办：#270 答复（writer 撰 `reply_270`，带 `<!-- ely:R30.41:done -->`）并关闭；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
 
-- [>] R30.42 新议题 #271（同上，2026-12-22T05:49Z，feature）之一：Word 原生公式（OMML）打开、编辑、存回仍是可编辑公式（DOC-10）。advisor 定（拆分后，2026-12-22）：本版只做这一项，LaTeX 输入与命令行进下一节（R30.46、R30.47）
+- [x] R30.49 （R30.53 复审通过）R30.41 第 3 轮后修复的复审（三轮已满后合成的后续任务）：双击公式的第二下按住并拖出视图，编辑框背后的页面一直滚
+  - 改：worker 在事件里报告“当前这次左键按下是否被截留”（`held`）；前端不再因公式被打开而结束拖动，只据此决定边缘滚动：文字文档里第二击及以后，未得答复先不滚，被截留或内核进了就地编辑即不滚，下一次左键按下重新判断（`view/edge.rs`）
+  - 测：`a_press_kept_for_a_formula_never_scrolls_the_page`（已选中、未选中、按着 Ctrl、第三击）、`a_formula_opened_late_leaves_the_next_drag_alone`，改前皆败
+  - 审 r1 打回三处（`tasks/reviews/R30-s-r1.md`），即按上面改
+  - 审 r2 打回一处（`tasks/reviews/R30-s-r2.md`）：每次左键按下都清掉上一击的指针位置；`a_press_after_a_lost_release_starts_where_it_is`，改前败、改后过
+  - advisor（第二次打回后）又指出两处，已改：上一击松开丢失后，按在手柄、表格边框或可搬对象上的左键不清上一击的拖动（`forget_press`，一进 `on_mouse_down` 就清）；就地编辑的回报迟到会关掉下一次拖动的边缘滚动（只在可能打开公式的那一击还按着时才算）。`a_handle_or_border_held_after_a_lost_release_keeps_the_page`、`an_in_place_report_come_late_leaves_the_next_drag_alone`，改前皆败；可搬对象一路没有单独的测试
+  - 限制：带修饰键的双击之后，一次往返之内又双击并拖出视图，这一次拖动可能不自动滚，再按一次即恢复
+  - 审 r3 打回一处（`tasks/reviews/R30-s-r3.md`），三轮已满，修复另立 R30.53
+
+- [x] R30.53 R30.49 第 3 轮后修复的复审（三轮已满后合成的后续任务）：双击公式被截留、松开又丢失时，边缘滚动的计时器一直空转
+  - 改：这一击确认打开了公式即停计时器并记下（`still`），同一击再移出视图也不重新起；下一次左键按下重新判断（`view/edge.rs`）
+  - 测：`a_kept_press_stops_the_timer_its_release_lost_or_not`（普通双击与按着 Ctrl 各一遍），改前败、改后过；视图测试 156 条全过
+  - 审 r1 通过（2026-12-22，reviewer 回报，只读）
+  - 2026-12-22 全量 verify 只败在 panics.py（R30.41 在 `events.rs` 多了两处取锁的 `expect`，测试 3518 条全过）：该文件的取锁收进一个 `locked()`，`scripts/panics.tsv` 少 13 行；补改审过（2026-12-22，reviewer 回报，只读）
+  - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+
+- [x] R30.42 新议题 #271（同上，2026-12-22T05:49Z，feature）之一：Word 原生公式（OMML）打开、编辑、存回仍是可编辑公式（DOC-10）。advisor 定（拆分后，2026-12-22）：本版只做这一项，LaTeX 输入与命令行进下一节（R30.46、R30.47）
   - 现状（真内核实测）：插入的公式存 DOCX 写出 `m:oMath`，没有嵌入对象
   - 做：取结构尽量全的 OMML 不改动存回，逐个比元素骨架，会变的写进 `docs/compatibility.md` 的限制；改其中一个再存仍是 `m:oMath`；把“未验证”一句换成实际核过的
+  - 结果（真内核，24 种结构各一段，不改动存回两次）：全是 `m:oMath`，没有图片与嵌入对象；7 种结构会变，其中方框与边框去掉、隐形占位的内容丢失，写进 `docs/compatibility.md`。桌面版 Word 未核对（本机没有）
+  - 测：`word_formulas_save_as_word_formulas`（样本 `tests/fixtures/office/formulas.docx`，已知的变化逐条列在 `tests/scripts/ooxml_word.py`）、`an_edited_formula_saves_as_word_s_own`
+  - 审 r1 打回一处（`tasks/reviews/R30-q-r1.md`）：补 `a_formula_from_word_is_edited_in_its_place`，点选样本里 Word 写的分数、改掉、存回：只有它变，其余 23 个照旧；审 r2 通过（`tasks/reviews/R30-q-r2.md`）
+  - 待办：#271 答复（writer 撰 `reply_271`，带 `<!-- ely:R30.42:part -->`），不关闭，等 R30.46、R30.47
 
-- [>] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
-  - 查：报错是内核判包损坏（补丁 0064 拒绝修复询问）。内核读目录（`package/source/zipapi/ZipFile.cxx`）比别的程序严：把 `sections.pptx` 重写成六种异常布局（条目间空隙、未置标志位的数据描述符、开头前缀、重复条目两种、目录前空隙），内核全部拒绝。报告者的文件是否属此类未知
-  - 做（advisor 定）：内核拒绝时，Ely 照目录逐条解出并核对 CRC，全部相符、名字不重、互不重叠的演示文稿改写成干净副本再开，照常可保存；真损坏的仍报损坏。类别记进日志，不含文件名与条目名。内核修复模式不用：它不读目录，会显示旧内容
-  - 不做：DOCX、XLSX、ODF 只记日志（相对外链会按副本的位置解析，要内核补丁）；有相对外链的演示文稿不修
-  - 不据此关 #236：先请报告者贴日志两行
+- [!] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
+  - 查：报错是内核判包损坏（补丁 0064 拒绝修复询问）。内核读目录（`package/source/zipapi/ZipFile.cxx`）比别的程序严：把 `sections.pptx` 重写成六种异常布局，内核全部拒绝。报告者的文件是否属此类未知
+  - 试过：内核拒绝时由 Ely 照目录核对每件，改写成干净副本再开（advisor 定）。三轮审查（`tasks/reviews/R30-q-r1.md`、`tasks/reviews/R30-q-r2.md`、`tasks/reviews/R30-q-r3.md`）与 R30.50 的第 1 轮都查出会悄悄丢内容的情形，根因是目录自己也可能坏，CRC 证明不了没丢；本版不带修复，另立 R30.51
+  - 已请报告者贴日志两行并说明文件由什么程序生成（writer 撰 `ask_236`，带 `<!-- ely:R30.43:ask -->`），请求留言 7946777171（2026-12-22T12:25Z 改一句：0.1.23 不放宽，仍报损坏，只多记一行日志；writer 撰）；#236 不关
 
-- [ ] R30.44 组件库 pin c7fe5bf6 → 7dd28c09（其 #79：`Choice::keys`，选项的快捷键画成键帽），等其 CI 绿
+- [x] R30.50 （R30.54 复审通过）R30.43 收窄为诊断：内核拒绝的包在日志里记下异常的种类与计数，不含文件名与条目名；打开的行为不变，仍报损坏
+  - 改：`crates/ely-office/src/files/zip/refused.rs`（只计数）。同批留下两处与修复无关的改进：关标签后，内核关了文档再清一次工作目录（Windows 上原先会剩 `save.pptx` 到下次启动）；引擎只在真正运行该标签的载入或关闭时才算被占，监视从轮到它起算两秒（`open.rs`、`stopped.rs`、`front.rs`、`close.rs`）
+  - 测：`refused` 三条单元测试（每种异常各计各的、损坏与未列的件、任意截断与翻转不 panic）、`stopped` 两条（监视的时序）；ElyShow 真内核两条（被拒的不留残余、保存过再关的不留残余）
+  - 审 r1 打回（`tasks/reviews/R30-t-r1.md`）：审的是带修复的那版，修复即撤
+  - 审 r2 打回四处（`tasks/reviews/R30-t-r2.md`），已改：日志不写扩展名；文件超过 256 MiB 或条目超过 65536 不看；指不到件（`lost`）、长度伸进目录（`cut`）、没有条目指向的完整件头（`strays`）分开计；标志、zip64 字段与描述符按内容核对（`heads`、`unflagged`、`bare`）。单元测试由三条增为七条
+  - advisor（第二次打回后，对照内核 `ZipFile.cxx` 与 `IsValidZipEntryFileName`）指出五处，都已改：结束记录后的字节单独记（`after`，内核只容 512）；内核不收的名字计数（`names`）；查重只存散列；目录中途读不通即停并记下（`stuck`），已数的照报；比标志时放过内核不比的三位。单元测试增为十条
+  - `heads` 含内核容忍的差别（如件头值为 0 而没带标志）；全零的一行只表示没有上述各类，不表示内核会收：内核的规则没有全抄，已知不报的有描述符宽度与件头不符、Info-ZIP 的 Unicode 路径扩展、没有 0xffffffff 却带 zip64 扩展、长度字段不小于 32768
+  - 审 r3 打回四处（`tasks/reviews/R30-t-r3.md`），三轮已满，修复另立 R30.54
 
-- [ ] R30.45 Nix 停在 0.1.16（R30.40 查出）：`nix/release.json` 自 0.1.17 改成统一包后没再更新，用 flake 的人装到的是旧版；`packaging/nix.sh` 须能写统一发布，发布步骤补上这一步
-  - 现状：0.1.22 的各应用清单都指向同一个 `ElyOffice-0.1.22-linux-x86_64.AppImage`；flake 给每个应用各包一层并从包里取 `<slug>.desktop`，统一包里是否都有、起来的是不是该应用，待核
-  - 文件：`flake.nix`、`packaging/nix.sh`、`nix/release.json`、`tests/scripts/nix.sh`、`docs/standing.md` 的发布条
+- [x] R30.54 R30.50 第 3 轮后修复的复审（三轮已满后合成的后续任务）
+  - 改：目录中途读不通即不再数空隙与漏列；工作量按压缩与解出的字节合计，上限 512 MiB，每件至多比声明的长度多解一个字节
+  - 定（lead 取推荐项）：另两处不补规则，改正条目里对全零一行的解释。手抄内核的规则总会漏，与内核完全一致的原因由 R30.51 的内核补丁报
+  - 测：`a_record_that_does_not_read_calls_no_part_unlisted`、`a_part_unpacks_one_byte_past_its_told_size_at_most`、`packed_bytes_count_toward_the_work`，改前皆败、改后过
+  - 审 r1 打回一处（`tasks/reviews/R30-u-r1.md`），已改：长度伸进目录的件只当它盖到下一件为止，不丢更早的件已盖的范围；`a_cut_part_leaves_what_an_earlier_one_covers`，改前败、改后过
+  - 审 r2 通过（2026-12-22，reviewer 回报，只读；另以 201376 组小范围排列独立比对空隙与重叠，全部一致）
+  - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+
+- [x] R30.44 组件库 pin c7fe5bf6 → 7dd28c09（其 #79：`Choice::keys`，选项的快捷键画成键帽）
+  - 7dd28c09 的 CI 全绿；其 main 头 71b2f603 只多任务记录，且有一个 macOS 任务被取消，不钉它
+  - 只换 pin（`Cargo.toml`、`Cargo.lock`、`AGENTS.md`），Ely 没有用到新加的接口
+  - 审 r1 通过（2026-12-22，reviewer 回报，只读；没有在真窗口里看过命令面板）
+  - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+
+- [x] R30.45 Nix 停在 0.1.16（R30.40 查出）：`nix/release.json` 自 0.1.17 改成统一包后没再更新，用 flake 的人装到的是旧版
+  - 改：`packaging/nix.sh` 改读统一包的清单 `ely-office-linux-x86_64.json`，`nix/release.json` 只记一个地址与散列，现指向 0.1.22；`flake.nix` 解一次包，各应用直接起 `<slug>/bin/<slug>`，不经 AppRun（它会往用户目录写菜单、内核与服务）；`tests/scripts/nix.sh`、`scripts/README.md` 随改；`docs/standing.md` 的发布条加上发后这一步
+  - 测：`tests/scripts/nix.sh` 的脚本部分在 WSL 过（flake 部分要 docker，SKIP）；另在 WSL 以一次性的静态 Nix 真构建 `ely-office`（nixos-unstable），许可与桌面项照旧，七个应用在 Xvfb 下都打开窗口，文档应用的内核起来，用户目录没有写菜单、服务与内核
+  - 限：试的是发布里的 0.1.22；没有在 NixOS 上试
+  - 审 r1 打回一处（`tasks/reviews/R30-q-r1.md`）：给带内核的三个应用各装一个 `etc/xdg/autostart` 自启项，登录后跑 `<slug> engine`；WSL 里再构建核对过自启项的内容与路径。照它起引擎在 WSL 上失败，原因是 R30.48；有 autogroup 的系统上没有实测
+  - 审 r2 通过（`tasks/reviews/R30-r-r1.md`）
+  - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+
+- [>] R30.48 Linux 内核没开 autogroup（如 WSL）时空闲引擎起不来（R30.45 实测查出）：`<slug> engine` 退出码 1，`idle.log` 写 `background priority: /proc/self/autogroup: No such file or directory`；与安装方式无关，应用自己起的引擎不受影响
+  - 改：`crates/ely-lok/src/priority.rs` 缺这个文件即记一行、照常启动，只设 I/O 优先级；别的写入错误照旧失败
+  - 测：`a_kernel_without_autogroups_is_no_error`（只在 Linux 编，由 pr.yml 的 Ubuntu 跑）；修后的程序没有在 WSL 上实跑
+  - 审 r1 通过（`tasks/reviews/R30-r-r1.md`）
+  - 等 pr.yml 的 Ubuntu 跑过测试再勾
+
+- [ ] R30.51 #236 之二：打开内核判为损坏、实际完好的包（下一节做，不挡 0.1.23）。先等报告者的日志确认属哪一类。判据须更严：目录与每件本地头的名字、方法、CRC、长度全部一致，空隙里没有任何部件头，不合并重复；拿不准的只许另存。撤下的实现存在本机 `.work/r3043-mend.patch`（本机，未入库）。advisor 建议：先以内核补丁把 ZipException 的原因报出来，与内核完全一致，再定修复
+
+- [ ] R30.52 左键松开丢失（如窗口失去鼠标捕获）后，旧的手柄、搬动与表格边框还留着（原有问题，advisor 审 R30.49 时指出，读代码所得、未复现；下一节做，不挡 0.1.23）：其后的移动或松开仍按旧的那一次处理，内核收不到新一击的松开。做法：左键按下时一并清掉，先写会败的测试
 
 - [ ] R30.46 #271 之二：ElyDoc 公式框收 LaTeX（下一节做，不挡 0.1.23）。advisor 定：用 Rust 把 ratex-parser 的语法树译成 StarMath，白名单，译不了的报出命令名；框上明选 LaTeX 或 StarMath，不按内容猜；只作输入，再打开显示 StarMath
 
@@ -4082,6 +4140,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 共享引擎重建到 0254（2026-12-21，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，246 个补丁皆在）：Omarchy 内核 9376bdbc，Mac arm64 94ae3736，Mac Intel d4b65387，7884 5fb7805b；冻结前再有新内核补丁则须重建
   - 0254 内核上的测试（严格模式）：本机（e850879e）与 Mac arm64 全量 verify 各 3458 过、0 败、10 忽略；Omarchy ely-lok 765 过、0 败、5 忽略，其余应用未跑；Mac Intel 与 7884 未跑测试，由发布门跑
   - 更新说明须写：以中文、日文、韩文字体写的 Word 文档每行变矮，与 Word 相同，页数可能变少（R30.33）
+  - 设为最新后跑 `packaging/nix.sh v0.1.23` 并提交 `nix/release.json`（R30.45）
   - 更新说明须写：装有 Fandol、思源、朱雀仿宋、霞鹜文楷等字体的机器上，缺中文字体的文档换行会变（R30.29）
   - Omarchy 的盘（Linux 发布在此构建）余 8.5 GB：删去 R27.125 已用完的两棵测试树 `engines/r27125/clean`、`engines/r27125/stock`（该机，未入库；改动皆出自补丁序列，无进程与链接用它，日志与脚本留着），余 14 GB，`share-check.sh` 仍过；其余占用（组件库的 cargo 目标、Docker 构建缓存 19 GB）属别的项目，未动
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出

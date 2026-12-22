@@ -251,9 +251,17 @@ pub trait Opening: Host {
                     "{slug}: tab {id} loaded in {} ms",
                     began.elapsed().as_millis()
                 );
+                // Reading the file from here on holds no engine.
+                inside.store(false, std::sync::atomic::Ordering::Release);
                 loaded.map(Some)
             })
-            .await?;
+            .await;
+            if let Err(error) = &loaded
+                && files::refused_package(error)
+            {
+                files::tell_refused(&written);
+            }
+            let loaded = loaded?;
             let Some(loaded) = loaded else {
                 return Ok(None);
             };
@@ -326,11 +334,30 @@ pub trait Opening: Host {
         let Some((loaded, work)) = loaded else {
             return self.core_mut().let_go(id);
         };
-        crate::forget_scratch(slug, work);
+        crate::forget_scratch(slug, work.clone());
         let worker = Arc::clone(&self.core().worker);
-        // Held until the engine closes it; the watch sees that.
+        // Held while the engine closes it; the watch sees that.
+        let inside = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (enter, entered) = futures::channel::oneshot::channel();
+        let held = crate::stopped::Held {
+            inside: Arc::clone(&inside),
+            entered: Some(entered),
+        };
+        crate::Stopping::watch_let_go(self, id, held, cx);
         let closing = cx.background_spawn(async move {
-            ely_lok::behind(&worker, move |worker| Self::Engine::discard(worker, loaded)).await
+            let closed = ely_lok::behind(&worker, move |worker| {
+                inside.store(true, std::sync::atomic::Ordering::Release);
+                if enter.send(()).is_err() {
+                    log::info!("{slug}: tab {id} closes after its window");
+                }
+                let closed = Self::Engine::discard(worker, loaded);
+                inside.store(false, std::sync::atomic::Ordering::Release);
+                closed
+            })
+            .await;
+            // Windows keeps files the engine still held.
+            crate::forget_scratch(slug, work.filter(|work| work.exists()));
+            closed
         });
         cx.spawn(async move |this, cx| {
             match closing.await {

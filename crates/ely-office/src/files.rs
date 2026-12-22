@@ -16,7 +16,10 @@ use quick_xml::{
 use crate::{Engine, Kind};
 
 mod zip;
+#[cfg(feature = "test-support")]
+pub use zip::odd;
 pub use zip::part;
+pub(crate) use zip::tell_refused;
 
 /// The lowercase extension of `path`.
 fn extension(path: &Path) -> String {
@@ -103,6 +106,13 @@ pub(crate) fn asks_password(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(|inner| inner.is::<ely_ipc::Locked>())
+}
+
+/// Whether the kernel refused the file's package as broken.
+pub(crate) fn refused_package(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.is::<ely_lok::Damaged>())
 }
 
 /// Whether `path` carries macros Ely will not round-trip (LOK-11).

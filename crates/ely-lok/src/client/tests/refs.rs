@@ -280,3 +280,142 @@ fn comments_and_changes_review() {
     }
     assert!(!text.contains("Dropped"), "the rejected words go");
 }
+
+/// Wide enough that its middle is no handle.
+const WIDE: &str = "{a + b + c + d} over {e + f + g + h}";
+
+/// A document whose one formula, `WIDE`, is selected.
+fn with_formula() -> (tempfile::TempDir, Worker, Doc, Events) {
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "formula.insert", &[WIDE]);
+    // Its frame comes first unplaced, then laid out.
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        seen.formula && seen.graphic.is_some_and(|frame| frame.0 < 100_000)
+    });
+    assert!(seen.formula && !seen.in_place && seen.opened == 0);
+    (dir, worker, doc, seen)
+}
+
+/// Mouse events of the left button: kind, count, modifiers.
+fn mouse(worker: &mut Worker, doc: &Doc, at: (i32, i32), events: &[(i32, i32, i32)]) {
+    for &(kind, count, modifiers) in events {
+        let event = Mouse {
+            kind,
+            x: at.0,
+            y: at.1,
+            count,
+            // A move before the second press only hovers.
+            buttons: i32::from(count > 0),
+            modifiers,
+        };
+        worker.post_mouse(doc, event).expect("the event posts");
+    }
+}
+
+/// Reads what the kernel holds selected as a formula.
+fn formula_of(worker: &mut Worker, doc: &Doc) -> Option<String> {
+    review::formula(&values(worker, doc, ".uno:Formula")).expect("the formula parses")
+}
+
+#[test]
+fn return_and_a_double_click_open_a_formula_never_in_place() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, picked) = with_formula();
+    let (x, y, w, h) = picked.graphic.expect("its frame");
+    let at = (x + w / 2, y + h / 2);
+    worker.post_key(&doc, 13, 1280).expect("Return posts");
+    // Typing right behind it changes nothing.
+    type_in(&mut worker, &doc, "x");
+    let once = poll_until(&mut worker, &doc, &picked, HANG, |seen| seen.opened == 1);
+    assert_eq!(formula_of(&mut worker, &doc).as_deref(), Some(WIDE));
+    // The second press is kept, with its drag and release.
+    mouse(
+        &mut worker,
+        &doc,
+        at,
+        &[
+            (0, 1, 0),
+            (1, 1, 0),
+            (2, 0, 0),
+            (0, 2, 0),
+            (2, 2, 0),
+            (1, 2, 0),
+        ],
+    );
+    let twice = poll_until(&mut worker, &doc, &once, HANG, |seen| seen.opened == 2);
+    assert_eq!((once.opened, twice.opened), (1, 2));
+    assert!(!twice.in_place && twice.formula);
+    assert_eq!(formula_of(&mut worker, &doc).as_deref(), Some(WIDE));
+    // A release that never came leaves the next click whole.
+    mouse(&mut worker, &doc, at, &[(0, 1, 0), (1, 1, 0), (0, 2, 0)]);
+    mouse(
+        &mut worker,
+        &doc,
+        (12000, y + h / 2),
+        &[(0, 1, 0), (1, 1, 0)],
+    );
+    let away = poll_until(&mut worker, &doc, &twice, HANG, |seen| {
+        !seen.formula && seen.cursor.is_some()
+    });
+    assert!(!away.formula && away.opened == 3, "the click leaves it");
+    assert_eq!(formula_of(&mut worker, &doc), None);
+}
+
+#[test]
+fn return_after_leaving_a_formula_breaks_the_line() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc, picked) = with_formula();
+    let (_, y, _, h) = picked.graphic.expect("its frame");
+    let lines = |worker: &mut Worker, name: &str| {
+        let text = saved(&dir, worker, &doc, name);
+        text.matches("<text:p").count()
+    };
+    let before = lines(&mut worker, "before.fodt");
+    mouse(
+        &mut worker,
+        &doc,
+        (12000, y + h / 2),
+        &[(0, 1, 0), (1, 1, 0)],
+    );
+    worker.post_key(&doc, 13, 1280).expect("Return posts");
+    assert_eq!(lines(&mut worker, "after.fodt"), before + 1);
+    let seen = poll_until(&mut worker, &doc, &picked, HANG, |seen| !seen.formula);
+    assert_eq!(seen.opened, 0, "no formula opens");
+}
+
+#[test]
+fn leaving_the_kernel_s_in_place_edit_keeps_the_formula_selected() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc, picked) = with_formula();
+    let (x, y, w, h) = picked.graphic.expect("its frame");
+    // With Ctrl the kernel still gets the double click.
+    let ctrl = 0x2000;
+    let twice = [(0, 1, ctrl), (1, 1, ctrl), (0, 2, ctrl), (1, 2, ctrl)];
+    mouse(&mut worker, &doc, (x + w / 2, y + h / 2), &twice);
+    let edited = poll_until(&mut worker, &doc, &picked, HANG, |seen| seen.in_place);
+    assert!(edited.in_place, "the kernel edits it");
+    worker.post_key(&doc, 27, 1281).expect("Escape posts");
+    let left = poll_until(&mut worker, &doc, &edited, HANG, |seen| {
+        !seen.in_place || !seen.faults.is_empty()
+    });
+    assert_eq!(left.faults, Vec::<String>::new());
+    assert!(left.formula && left.graphic.is_some(), "still selected");
+    assert_eq!(formula_of(&mut worker, &doc).as_deref(), Some(WIDE));
+    worker.post_key(&doc, 13, 1280).expect("Return posts");
+    let opened = poll_until(&mut worker, &doc, &left, HANG, |seen| seen.opened == 1);
+    assert!(opened.opened == 1 && !opened.in_place, "Return opens it");
+    run(&mut worker, &doc, "formula.insert", &["c over d"]);
+    let text = saved(&dir, &mut worker, &doc, "one.fodt");
+    assert_eq!(text.matches("<draw:object").count(), 1, "it is replaced");
+    assert!(text.contains("c over d"));
+}

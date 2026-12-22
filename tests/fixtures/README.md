@@ -39,6 +39,7 @@
 - office/cover-rtl.docx：页宽 7920 缇、左右边距各 1440 缇，三行两格固定各 2520 缇，左格 `Left Cell`，右格 bidi 段落（默认、居中、右对齐各一行） `Lab:` 加 72 个带下划线空格（同一段）；`right_to_left_underlined_blanks_stay_in_their_cell` 核线不出右格（#237）
 - office/list-level.docx：五个编号项，列表第一级 425/425、第二级 567/567；样式级别照 Word 的多级标题写法：样式的 numPr 带 ilvl，级别以 `w:pStyle` 连回样式（第一级连 NumChild，第二级连 Level2），依次：RightFirst（直接第二级，样式右缩进 200、首行 200）、StyleLeft（Level2 样式给级别，直接 `w:left=425`）、DirectRight（直接第一级、直接 `w:right=200`）、DirectHanging（直接第二级、直接 `w:hanging=300`）、StyleRight（NumChild 样式给编号，基样式只有右缩进 200）、DeepRight 与 DeepPlain（Leaf 样式，经 Mid 继承带编号与左 900、首行 200 的 NumBase；前者另有直接右缩进 200）、AboveList（Leaf2 样式，编号在 NumMid，左 900、首行 200 在其上的 Top）、LongRight（Chain0 起 66 层样式链到 NumBase，直接右缩进 200）、TableRight（表格样式 Indented 左 900、悬挂 200、左 300 字符、悬挂 100 字符，格内段落 NumChild 样式编号、直接右缩进 200），表格后一个空段落；NumBase 与 NumMid 各用自己的列表（第一级 425/425，`w:pStyle` 连回各自样式）；文字皆为“Item”，由同目录 make-list-level.py 生成（R27.95）
 - office/eq-cached-picture.docx：一个 EQ 分数域，separate 之后是 Word 缓存的图片（red.png），手写
+- office/formulas.docx：一段一种 Word 公式结构，共 24 种（同目录 make-formulas.py 生成）。
 - office/eq-cached-kinds.docx：十二个 EQ 分数域，separate 之后各是一种 Word 缓存：嵌套的 PAGE、QUOTE 域，DrawingML 文本框与形状，VML 文本框与图片，OMML，换行与制表，链接的 OLE 对象，带范围的批注，脚注与尾注引用；末段另引一个真脚注、一个真尾注；由同目录 make-packages.py 生成
 - show/video.pptx：1 秒的 clip.mp4、其淡入与点击即播放暂停的触发序列（PowerPoint 的写法），由同目录 make-media.py 生成
 - show/shadow.pptx：浅色不透明底，一个转 `rot="21390000"` 的矩形带 7.5 磅模糊、下移 3 磅、111311 色 22% 的外阴影，旁边一个无阴影的对照矩形，放映分层的阴影透明度测试用（#254），由同目录 make-shadow.py 生成

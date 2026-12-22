@@ -18,29 +18,33 @@ mod os {
         if unsafe { libc::setsid() } < 0 {
             return Err(io::Error::last_os_error());
         }
-        group("19")?;
+        group(GROUP, "19")?;
         io_class(CLASS_IDLE)
     }
 
     pub(super) fn foreground() -> io::Result<()> {
         // Raising an autogroup back to 0 needs no privilege.
-        group("0")?;
+        group(GROUP, "0")?;
         io_class(CLASS_NONE)
     }
 
     /// The kernel takes one write per 100 ms, system-wide.
-    fn group(nice: &str) -> io::Result<()> {
+    fn group(path: &str, nice: &str) -> io::Result<()> {
         let mut tries = 0;
         loop {
-            match std::fs::write(GROUP, nice) {
+            match std::fs::write(path, nice) {
                 Err(error) if error.raw_os_error() == Some(libc::EAGAIN) && tries < 20 => {
                     tries += 1;
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
+                // A kernel built without autogroups, as WSL's.
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    log::info!("lok-worker: no autogroup here; CPU priority stays");
+                    return Ok(());
+                }
                 done => {
-                    return done.map_err(|error| {
-                        io::Error::new(error.kind(), format!("{GROUP}: {error}"))
-                    });
+                    return done
+                        .map_err(|error| io::Error::new(error.kind(), format!("{path}: {error}")));
                 }
             }
         }
@@ -51,6 +55,19 @@ mod os {
             return Err(io::Error::last_os_error());
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn a_kernel_without_autogroups_is_no_error() {
+            let gone = "/proc/self/ely-no-autogroup";
+            super::group(gone, "19").expect("the engine starts all the same");
+            assert!(
+                super::group("/proc/self/stat", "19").is_err(),
+                "others fail"
+            );
+        }
     }
 }
 

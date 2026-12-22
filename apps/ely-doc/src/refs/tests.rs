@@ -184,6 +184,62 @@ fn formulas_edit_in_place_and_take_captions() {
     }
 }
 
+/// The view alone, laid out in a window.
+struct Page(Entity<ely_lok::LokView>);
+
+impl gpui::Render for Page {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl gpui::IntoElement {
+        div().size_full().child(self.0.clone())
+    }
+}
+
+#[test]
+fn a_double_clicked_formula_opens_its_editor() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Ratio");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_formula(&InsertFormula, window, cx)
+    });
+    answer(&mut cx, &docs, "a over b");
+    settle(&cx, |app| graphic(app, &docs));
+    let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
+    let window = cx.add_window(|_, _| Page(view.clone()));
+    let mut shown = gpui::VisualTestContext::from_window(window.into(), &cx);
+    shown.run_until_parked();
+    let at = shown.update(|_, app| {
+        let view = view.read(app);
+        let (x, y, w, h) = view.graphic().expect("selected");
+        view.place((x + w / 2, y + h / 2)) + view.origin()
+    });
+    for click_count in [1, 2] {
+        shown.simulate_event(gpui::MouseDownEvent {
+            position: at,
+            button: gpui::MouseButton::Left,
+            click_count,
+            ..Default::default()
+        });
+        shown.simulate_event(gpui::MouseUpEvent {
+            position: at,
+            button: gpui::MouseButton::Left,
+            click_count,
+            ..Default::default()
+        });
+        settle(&cx, |app| view.read(app).settled());
+    }
+    settle(&cx, |app| docs.read(app).dialog.is_some());
+    let (ask, field) = asked(&cx, &docs);
+    assert!(matches!(ask, Ask::Formula(true)), "it edits the formula");
+    let text = cx.update(|app| field.read(app).text().to_string());
+    assert_eq!(text, "a over b");
+}
+
 #[test]
 fn prompts_refuse_empty_and_taken_answers() {
     let taken = Ask::Bookmark(vec!["Here".into()]);

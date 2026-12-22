@@ -38,7 +38,9 @@ const MOST: usize = 256 << 20;
 /// One central directory record.
 struct Entry {
     name: String,
+    flags: usize,
     method: usize,
+    crc: usize,
     size: usize,
     plain: usize,
     local: usize,
@@ -68,8 +70,8 @@ fn one_disk(fields: &[usize]) -> io::Result<()> {
     }
 }
 
-/// The record count and directory span, zip64 when marked.
-fn directory(bytes: &[u8], end: usize) -> io::Result<(usize, usize, usize)> {
+/// The count, start and length told, then the end record.
+fn directory(bytes: &[u8], end: usize) -> io::Result<[usize; 4]> {
     let (count, len, at) = (
         u16_at(bytes, end + 10)?,
         u32_at(bytes, end + 12)?,
@@ -82,7 +84,7 @@ fn directory(bytes: &[u8], end: usize) -> io::Result<(usize, usize, usize)> {
     }
     if count != WIDE16 && len != WIDE && at != WIDE {
         span(&bytes[..end], at, len)?;
-        return Ok((count, at, len));
+        return Ok([count, at, len, end]);
     }
     let locator = signed(bytes, end.checked_sub(20).ok_or_else(bad)?, b"PK\x06\x07")?;
     // Disk 0 holds the record; one disk in all.
@@ -110,7 +112,7 @@ fn directory(bytes: &[u8], end: usize) -> io::Result<(usize, usize, usize)> {
         return Err(bad());
     }
     span(&bytes[..found], at, len)?;
-    Ok((count, at, len))
+    Ok([count, at, len, found])
 }
 
 /// The zip64 extra field's data.
@@ -153,14 +155,60 @@ fn widened(record: &[u8], extra: &[u8]) -> io::Result<[usize; 3]> {
     Ok(fields)
 }
 
-/// The records, and where the directory starts.
-fn entries(bytes: &[u8]) -> io::Result<(Vec<Entry>, usize)> {
+/// A package's central directory, as its end record tells it.
+struct Tail<'a> {
+    dir: &'a [u8],
+    start: usize,
+    count: usize,
+    /// It runs up to the end record.
+    joined: bool,
+    /// Bytes behind the end record.
+    after: usize,
+}
+
+fn tail(bytes: &[u8]) -> io::Result<Tail<'_>> {
     let end = (0..bytes.len().saturating_sub(21))
         .rev()
         .find(|&at| bytes[at..].starts_with(b"PK\x05\x06"))
         .ok_or_else(bad)?;
-    let (count, start, len) = directory(bytes, end)?;
-    let dir = &bytes[start..start + len];
+    let [count, start, len, limit] = directory(bytes, end)?;
+    Ok(Tail {
+        dir: &bytes[start..start + len],
+        start,
+        count,
+        joined: start + len == limit,
+        after: bytes.len() - end - 22,
+    })
+}
+
+/// The record at `at` of directory `dir`, and its length.
+fn record(dir: &[u8], at: usize) -> io::Result<(Entry, usize)> {
+    let record = signed(dir, at, b"PK\x01\x02")?;
+    let name_len = u16_at(record, 28)?;
+    let extra_len = u16_at(record, 30)?;
+    let whole = 46 + name_len + extra_len + u16_at(record, 32)?;
+    span(record, 0, whole)?;
+    let name = &record[46..46 + name_len];
+    let extra = &record[46 + name_len..46 + name_len + extra_len];
+    let [plain, size, local] = widened(record, extra)?;
+    let entry = Entry {
+        // A backslash is a slash, as the kernel reads it.
+        name: String::from_utf8_lossy(name).replace('\\', "/"),
+        flags: u16_at(record, 8)?,
+        method: u16_at(record, 10)?,
+        crc: u32_at(record, 16)?,
+        size,
+        plain,
+        local,
+    };
+    Ok((entry, whole))
+}
+
+/// The records, and where the directory starts.
+fn entries(bytes: &[u8]) -> io::Result<(Vec<Entry>, usize)> {
+    let Tail {
+        dir, start, count, ..
+    } = tail(bytes)?;
     // Each record takes at least 46 bytes.
     if count > dir.len() / 46 {
         return Err(bad());
@@ -168,22 +216,8 @@ fn entries(bytes: &[u8]) -> io::Result<(Vec<Entry>, usize)> {
     let mut entries = Vec::with_capacity(count);
     let mut at = 0;
     for _ in 0..count {
-        let record = signed(dir, at, b"PK\x01\x02")?;
-        let name_len = u16_at(record, 28)?;
-        let extra_len = u16_at(record, 30)?;
-        let whole = 46 + name_len + extra_len + u16_at(record, 32)?;
-        span(record, 0, whole)?;
-        let name = &record[46..46 + name_len];
-        let extra = &record[46 + name_len..46 + name_len + extra_len];
-        let [plain, size, local] = widened(record, extra)?;
-        entries.push(Entry {
-            // A backslash is a slash, as the kernel reads it.
-            name: String::from_utf8_lossy(name).replace('\\', "/"),
-            method: u16_at(record, 10)?,
-            size,
-            plain,
-            local,
-        });
+        let (entry, whole) = record(dir, at)?;
+        entries.push(entry);
         at += whole;
     }
     Ok((entries, start))
@@ -244,6 +278,11 @@ fn unpack(stream: impl Read, plain: usize) -> io::Result<Vec<u8>> {
         false => Err(bad()),
     }
 }
+
+mod refused;
+#[cfg(any(test, feature = "test-support"))]
+pub use refused::odd;
+pub(crate) use refused::tell_refused;
 
 #[cfg(test)]
 mod tests;

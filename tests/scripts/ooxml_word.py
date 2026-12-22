@@ -63,6 +63,67 @@ def equation(path):
     ooxml.check(said == "𝑥−𝑏−𝑐a-b1−2𝟛−𝟜5-6\"alpha\"\"𝑎𝑙𝑝ℎ𝑎\"", f"Word reads {said!r}")
 
 
+def skeleton(node):
+    """A formula's structure, its text without spaces."""
+    tag = node.tag.removeprefix(ooxml.MATH)
+    if tag == "r":
+        return "".join(ooxml.texts(node, ooxml.MATH + "t").split())
+    if tag.endswith("Pr"):
+        return ""
+    inside = ""
+    for part in (skeleton(child) for child in node if child.tag.startswith(ooxml.MATH)):
+        # Text split over runs reads as one.
+        inside += " " + part if inside.endswith(")") and part else part
+    return f"{tag}({inside})"
+
+
+# Structures the kernel rewrites; the rest stay.
+REWRITTEN = {
+    "bar-less": "eqArr(e(n) e(k))",
+    "function": "sinx",
+    "limit": "func(fName(limLow(e(lim) lim(n))) e())",
+    "brace": "limLow(e(groupChr(e(x))) lim())",
+    "box": "x",
+    "border": "x",
+    "phantom": "",
+}
+
+
+def formula_edited(path):
+    """One formula is edited in its place; the others stay."""
+    formulas(path, {"fraction": "f(num(c) den(d))"})
+
+
+def formulas(path, edited=None):
+    """Word's formulas stay formulas, changed only where known."""
+    def read(file):
+        with zipfile.ZipFile(file) as archive:
+            body = ooxml.xml(archive, "word/document.xml")
+            packed = [name for name in archive.namelist() if "embeddings" in name or "media" in name]
+        found = {}
+        for para in body.iter(ooxml.W + "p"):
+            name = ooxml.texts(para, ooxml.W + "t").split(":")[0]
+            found[name] = [skeleton(math)[6:-1] for math in para.iter(ooxml.MATH + "oMath")]
+        return found, packed
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    want, _ = read(os.path.join(here, "../fixtures/office/formulas.docx"))
+    got, packed = read(path)
+    want.update({name: [text] for name, text in {**REWRITTEN, **(edited or {})}.items()})
+    ooxml.check(packed == [], f"no formula turns into {packed}")
+    for name, shape in want.items():
+        ooxml.check(got.get(name) == shape, f"{name}: {got.get(name)}, not {shape}")
+
+
+def one_formula(path):
+    """The edited formula is Word's own, one fraction."""
+    with zipfile.ZipFile(path) as archive:
+        body = ooxml.xml(archive, "word/document.xml")
+        packed = [name for name in archive.namelist() if "embeddings" in name]
+    found = [skeleton(math) for math in body.iter(ooxml.MATH + "oMath")]
+    ooxml.check((found, packed) == (["oMath(f(num(c) den(d)))"], []), f"saved {found}, {packed}")
+
+
 def compress(path):
     """Word's punctuation compression survives a save."""
     with zipfile.ZipFile(path) as archive:
@@ -298,7 +359,7 @@ def ole_link(path):
                 and posixpath.normpath(posixpath.join(folder, images[0].get("Target"))) in names, "the preview is in the package")
 
 
-CASES = {"equation": equation, "compress": compress, "toc-end": toc_end, "toc-tail": toc_tail, "toc-shape": toc_shape, "toc-alone": toc_alone,
+CASES = {"formulas": formulas, "formula-edited": formula_edited, "one-formula": one_formula, "equation": equation, "compress": compress, "toc-end": toc_end, "toc-tail": toc_tail, "toc-shape": toc_shape, "toc-alone": toc_alone,
          "toc-native": toc_native, "included": included, "included-cached": included_cached,
          "included-table": included_table, "included-edges": included_edges, "ole-link": ole_link,
          "included-plain-open": included_plain_open, "included-plain-mid": included_plain_mid}
@@ -342,6 +403,16 @@ MUTATIONS = {
         ("word/document.xml", r"Line two", "Line one"),
         ("word/document.xml", r"(<w:t[^>]*>Before</w:t></w:r></w:p>)", r"\1<w:p/>"),
         ("word/document.xml", r" \\!", ""),
+    ],
+    "formulas": [
+        ("word/document.xml", r"(?s)<m:num>.*?</m:num>", ""),
+        ("word/document.xml", r"(?s)<m:oMath[ >].*?</m:oMath>", ""),
+    ],
+    "formula-edited": [
+        ("word/document.xml", r"<m:t([^>]*)>c</m:t>", r"<m:t\1>a</m:t>"),
+    ],
+    "one-formula": [
+        ("word/document.xml", r"(?s)<m:oMath[ >].*?</m:oMath>", ""),
     ],
     "equation": [
         ("word/document.xml", r"<m:r>(<m:t[^>]*>)[-−](</m:t>)", r"<m:r><m:rPr><m:nor/></m:rPr>\1-\2"),

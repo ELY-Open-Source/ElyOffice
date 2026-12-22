@@ -24,6 +24,7 @@ mod play_more;
 mod play_time;
 mod present;
 mod queued;
+mod refused;
 mod remote;
 mod remote_image;
 mod remote_slides;
