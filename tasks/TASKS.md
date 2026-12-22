@@ -4109,7 +4109,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 通过（2026-12-22，reviewer 回报，只读；没有在真窗口里看过命令面板）
   - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
 
-- [ ] R30.55 组件库 pin 7dd28c09 → fab09897（2026-12-22T17:17Z 首次扫到；只多其 `TASKS.md` 与 `tasks/github.md` 的记录，代码相同），等其 CI 绿；没有代码变化，与下一批合跑 verify，冻结前没有下一批即单独跑
+- [ ] R30.55 组件库 pin 7dd28c09 → fab09897（2026-12-22T17:17Z 首次扫到；只多其任务记录，代码相同），等其 CI 绿；没有代码变化，与下一批合跑 verify，冻结前没有下一批即单独跑
 
 - [x] R30.45 Nix 停在 0.1.16（R30.40 查出）：`nix/release.json` 自 0.1.17 改成统一包后没再更新，用 flake 的人装到的是旧版
   - 改：`packaging/nix.sh` 改读统一包的清单 `ely-office-linux-x86_64.json`，`nix/release.json` 只记一个地址与散列，现指向 0.1.22；`flake.nix` 解一次包，各应用直接起 `<slug>/bin/<slug>`，不经 AppRun（它会往用户目录写菜单、内核与服务）；`tests/scripts/nix.sh`、`scripts/README.md` 随改；`docs/standing.md` 的发布条加上发后这一步
