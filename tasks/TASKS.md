@@ -4116,11 +4116,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（`tasks/reviews/R30-r-r1.md`）
   - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
 
-- [>] R30.48 Linux 内核没开 autogroup（如 WSL）时空闲引擎起不来（R30.45 实测查出）：`<slug> engine` 退出码 1，`idle.log` 写 `background priority: /proc/self/autogroup: No such file or directory`；与安装方式无关，应用自己起的引擎不受影响
+- [x] R30.48 Linux 内核没开 autogroup（如 WSL）时空闲引擎起不来（R30.45 实测查出）：`<slug> engine` 退出码 1，`idle.log` 写 `background priority: /proc/self/autogroup: No such file or directory`；与安装方式无关，应用自己起的引擎不受影响
   - 改：`crates/ely-lok/src/priority.rs` 缺这个文件即记一行、照常启动，只设 I/O 优先级；别的写入错误照旧失败
-  - 测：`a_kernel_without_autogroups_is_no_error`（只在 Linux 编，由 pr.yml 的 Ubuntu 跑）；修后的程序没有在 WSL 上实跑
+  - 测：`a_kernel_without_autogroups_is_no_error`（只在 Linux 编；pr.yml 排除 ely-lok，CI 不跑它，发布的门 `release-tests.sh` 在 Linux 上跑）；修后的程序没有在 WSL 上实跑
   - 审 r1 通过（`tasks/reviews/R30-r-r1.md`）
-  - 等 pr.yml 的 Ubuntu 跑过测试再勾
+  - 完成：2026-12-22 在 Omarchy（eb16b319）上编译并跑过该测试；本机全量 verify 3518 过、0 败、10 忽略（同批）
 
 - [ ] R30.51 #236 之二：打开内核判为损坏、实际完好的包（下一节做，不挡 0.1.23）。先等报告者的日志确认属哪一类。判据须更严：目录与每件本地头的名字、方法、CRC、长度全部一致，空隙里没有任何部件头，不合并重复；拿不准的只许另存。撤下的实现存在本机 `.work/r3043-mend.patch`（本机，未入库）。advisor 建议：先以内核补丁把 ZipException 的原因报出来，与内核完全一致，再定修复
 
