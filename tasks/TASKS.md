@@ -4040,20 +4040,37 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（`tasks/reviews/R30-o-r2.md`）；本机全量 verify 3483 过、0 败、10 忽略，退出码 0
   - 已办：#268 答复（writer 撰 `reply_268`，带 `<!-- ely:R30.39:done -->`），留言 7939120530，已关闭；报告者若回文件仍不打开，重开
 
-- [ ] R30.40 新议题 #269（Mooling0602，2026-12-22T05:44Z，Linux，Nix）：`flake.nix` 用的 `appimageTools.extractType2` 在当前 nixos-unstable 已弃用，求值时告警；改为 `extract`
-  - 文件：`flake.nix`。仓库无 `flake.lock`，用户照 nixos-unstable 或自己的 nixpkgs 求值；动手前核对 `extract` 在旧版 nixpkgs 里是否也有、参数是否相同
+- [>] R30.40 新议题 #269（Mooling0602，2026-12-22T05:44Z，Linux，Nix）：`flake.nix` 用的 `appimageTools.extractType2` 在当前 nixos-unstable 已弃用，求值时告警；改为 `extract`
+  - 文件：`flake.nix`。仓库无 `flake.lock`，用户照 nixos-unstable 或自己的 nixpkgs 求值。`extract` 在 nixos-26.05、26.11、unstable 都有，参数相同（25.11 只读了源码）
+  - 测：WSL 里以一次性的静态 Nix 求值（`ely-office` 的 drvPath）：三个分支皆成；unstable 上新旧写法得出同一个推导，旧写法有告警、新写法没有。只求值，没有构建
+  - 审 r1 通过（`tasks/reviews/R30-p-r1.md`）
 
-- [ ] R30.41 新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
-  - 查：内核离开就地编辑时以 `LOK_CALLBACK_GRAPHIC_SELECTION` 发 `INPLACE EXIT`（`sfx2/source/view/ipclient.cxx:387`），`crates/ely-lok/src/events/parse.rs` 的 `rect_of` 只认矩形与 `EMPTY`，当成故障上报
-  - 文件：`crates/ely-lok/src/events.rs`、`events/parse.rs`，ElyDoc 点公式进入编辑的路径待查
+- [>] R30.41 新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
+  - 查（真内核实测，本机）：双击选中的公式或按回车，内核进入就地编辑，页面上看不出来，键入会悄悄改公式；离开时以 `LOK_CALLBACK_GRAPHIC_SELECTION` 发 `INPLACE EXIT`，被当成故障弹出。就地编辑中从菜单改公式，`formula.insert` 也会失败
+  - 改：文字文档里双击或回车选中的公式，不再交给内核，直接打开已有的“编辑公式”框（`view/math.rs` 的 `FormulaOpened`，经 `Host::formula_opened` 到 ElyDoc）；选区还没报到、内核已进入就地编辑的，发 Esc 让它退出，再打开编辑框；`INPLACE EXIT` 不再算故障（三个应用同此）。事件多带“是公式”“就地编辑中”两项，`ipc::WIRE` 13→14；无内核补丁
+  - 测：`leaving_a_formula_s_in_place_edit_is_no_fault`、`a_double_click_and_return_open_the_formula_once`、`an_in_place_edit_the_kernel_began_ends_and_opens_it`、ElyDoc 的 `a_double_clicked_formula_opens_its_editor`；双击、回车、退出就地编辑三处各自改坏，对应的测试即败
+  - 限：ElyShow、ElyTable 里双击公式对象仍由内核就地编辑，两者没有公式编辑框；只去掉了离开时的报错
+  - 审 r1 打回两处（`tasks/reviews/R30-p-r1.md`）：回车只在先前的输入都已报到时才截留，否则照常送内核；截留标志只由左键改动。两条新测试 `return_right_after_a_click_elsewhere_goes_to_the_text`、`a_right_press_meanwhile_keeps_the_release_of_a_double_click`，改前败、改后过
 
-- [ ] R30.42 新议题 #271（同上，2026-12-22T05:49Z，feature）：Word 原生公式（OMML）打开、编辑、存回仍可编辑；LaTeX 一类更直观的输入；命令行读写公式（DOC-10）
-  - 先核现状再拆分，拆分后问 advisor
+- [>] R30.42 新议题 #271（同上，2026-12-22T05:49Z，feature）之一：Word 原生公式（OMML）打开、编辑、存回仍是可编辑公式（DOC-10）。advisor 定（拆分后，2026-12-22）：本版只做这一项，LaTeX 输入与命令行进下一节（R30.46、R30.47）
+  - 现状（真内核实测）：插入的公式存 DOCX 写出 `m:oMath`，没有嵌入对象
+  - 做：取结构尽量全的 OMML 不改动存回，逐个比元素骨架，会变的写进 `docs/compatibility.md` 的限制；改其中一个再存仍是 `m:oMath`；把“未验证”一句换成实际核过的
 
-- [ ] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
-  - 查 ElyShow 打开时还有哪些路径报“已损坏”，能否让报告者只给不含内容的信息（日志行、包内条目名）
+- [>] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
+  - 查：报错是内核判包损坏（补丁 0064 拒绝修复询问）。内核读目录（`package/source/zipapi/ZipFile.cxx`）比别的程序严：把 `sections.pptx` 重写成六种异常布局（条目间空隙、未置标志位的数据描述符、开头前缀、重复条目两种、目录前空隙），内核全部拒绝。报告者的文件是否属此类未知
+  - 做（advisor 定）：内核拒绝时，Ely 照目录逐条解出并核对 CRC，全部相符、名字不重、互不重叠的演示文稿改写成干净副本再开，照常可保存；真损坏的仍报损坏。类别记进日志，不含文件名与条目名。内核修复模式不用：它不读目录，会显示旧内容
+  - 不做：DOCX、XLSX、ODF 只记日志（相对外链会按副本的位置解析，要内核补丁）；有相对外链的演示文稿不修
+  - 不据此关 #236：先请报告者贴日志两行
 
 - [ ] R30.44 组件库 pin c7fe5bf6 → 7dd28c09（其 #79：`Choice::keys`，选项的快捷键画成键帽），等其 CI 绿
+
+- [ ] R30.45 Nix 停在 0.1.16（R30.40 查出）：`nix/release.json` 自 0.1.17 改成统一包后没再更新，用 flake 的人装到的是旧版；`packaging/nix.sh` 须能写统一发布，发布步骤补上这一步
+  - 现状：0.1.22 的各应用清单都指向同一个 `ElyOffice-0.1.22-linux-x86_64.AppImage`；flake 给每个应用各包一层并从包里取 `<slug>.desktop`，统一包里是否都有、起来的是不是该应用，待核
+  - 文件：`flake.nix`、`packaging/nix.sh`、`nix/release.json`、`tests/scripts/nix.sh`、`docs/standing.md` 的发布条
+
+- [ ] R30.46 #271 之二：ElyDoc 公式框收 LaTeX（下一节做，不挡 0.1.23）。advisor 定：用 Rust 把 ratex-parser 的语法树译成 StarMath，白名单，译不了的报出命令名；框上明选 LaTeX 或 StarMath，不按内容猜；只作输入，再打开显示 StarMath
+
+- [ ] R30.47 #271 之三：`ely-doc formula insert|list|set`（下一节做，不挡 0.1.23）。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
