@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-22T13:17:00Z
+上次扫描：2026-12-22T17:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3966,6 +3966,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-22T05:21Z（T 为 01:17Z）：新开 #268（Windows，“打开方式”起 ElyDoc 报错），立 R30.39；无新 PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 0190311d 的 pr（运行 50943297182）与 CodeQL（运行 50943296319）皆绿，CodeQL 无新告警。
 扫描 2026-12-22T09:17Z（T 为 05:21Z）：新开 #269（Nix 弃用告警）、#270（ElyDoc 点公式报错）、#271（公式功能请求），立 R30.40 至 R30.42；#236 报告者 07:05Z 回仍打不开，立 R30.43；#268 只有本方的答复（已关闭）；无新 PR 与 review；其余等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 7dd28c09（其 #79），CI 未全绿，立 R30.44。main 头 dba47f7d 的 pr（运行 50986257982）与 CodeQL（运行 50986257576）皆绿；270fc7f3 的 macOS 任务因 GitHub 无机可分被取消，重跑后绿；CodeQL 无新告警。
 扫描 2026-12-22T13:17Z（T 为 09:17Z）：无新议题、PR、留言与 review，只有本方在 #236 的提问（留言 7946777171，12:25Z 改过一句）；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 71b2f603（比 7dd28c09 只多其任务记录），并进 R30.44。main 头 866dd49e 的 pr（运行 51031438196）与 CodeQL（运行 51031438097）皆绿，CodeQL 无新告警；f2863529 的 pr（运行 51021025821）因 macOS 任务没分到托管机器而未开始，其余三个任务过，已重跑一次。
+扫描 2026-12-22T17:17Z（T 为 13:17Z）：无新议题、PR 与 review，留言只有本方对 #269、#270（皆已关闭）、#271 的答复；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 fab09897，立 R30.55。main 的 CI：f2863529、0b8649bd、eb16b319 的 pr 都因 macOS 任务没分到托管机器而重跑一次，皆绿；头 05e944ca 的 pr（运行 51101564674）同因重跑，还在跑，其余任务与 CodeQL 皆绿，CodeQL 无新告警。
 
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
@@ -4107,6 +4108,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 只换 pin（`Cargo.toml`、`Cargo.lock`、`AGENTS.md`），Ely 没有用到新加的接口
   - 审 r1 通过（2026-12-22，reviewer 回报，只读；没有在真窗口里看过命令面板）
   - 完成；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+
+- [ ] R30.55 组件库 pin 7dd28c09 → fab09897（2026-12-22T17:17Z 首次扫到；只多其 `TASKS.md` 与 `tasks/github.md` 的记录，代码相同），等其 CI 绿；没有代码变化，与下一批合跑 verify，冻结前没有下一批即单独跑
 
 - [x] R30.45 Nix 停在 0.1.16（R30.40 查出）：`nix/release.json` 自 0.1.17 改成统一包后没再更新，用 flake 的人装到的是旧版
   - 改：`packaging/nix.sh` 改读统一包的清单 `ely-office-linux-x86_64.json`，`nix/release.json` 只记一个地址与散列，现指向 0.1.22；`flake.nix` 解一次包，各应用直接起 `<slug>/bin/<slug>`，不经 AppRun（它会往用户目录写菜单、内核与服务）；`tests/scripts/nix.sh`、`scripts/README.md` 随改；`docs/standing.md` 的发布条加上发后这一步
