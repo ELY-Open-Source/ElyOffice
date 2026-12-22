@@ -4029,9 +4029,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 三条测试都是改前败、改后过；`ely-ui` 三条、ElyDoc 五条、ElyPDF 十一条皆过
   - 审 r2 通过（`tasks/reviews/R30-n-r2.md`）；左键拖滑块加中键的组合未在真窗口里试过；本机全量 verify 3477 过、0 败、10 忽略，退出码 0（与 R30.36 同一棵树）
 
-- [ ] R30.39 新议题 #268（pnexus-wikii，2026-12-22T05:16Z，Windows 11，0.1.21）：微信里“打开方式→其他应用→ElyDoc”弹出 `usage: ely-start <slug> <name> [args...]`，文件没打开；双击正常。六个应用同此
-  - 查：`<slug>-start.exe` 要先收到 slug 与名字两个参数，只有 `types.sh` 登记的打开命令带着；别的程序直接以“程序 文件”起它即报错。报告者另指 `Applications\<slug>-start.exe` 下没有打开命令
-  - 文件：`crates/ely-start/src/main.rs`、`crates/ely-start/tests/start.rs`、`packaging/windows/types.sh`、`tests/scripts/windows-types.sh`
+- [x] R30.39 新议题 #268（pnexus-wikii，2026-12-22T05:16Z，Windows 11，0.1.21）：微信里“打开方式→其他应用→ElyDoc”弹出 `usage: ely-start <slug> <name> [args...]`，文件没打开；双击正常。带启动器的应用皆同此
+  - 查：`<slug>-start.exe` 要先收到 slug 与名字两个参数，只有 `types.sh` 登记的打开命令带着。本机以探针类型实测：系统的“打开方式”列表给出的程序路径就是启动器；经系统调用时参数齐全，以“程序 文件”直接起时只有文件，即报错
+  - 不照报告者的提议在 `Applications\<slug>-start.exe` 下补打开命令：实测直接起程序的不读它，且补了以后 `.txt` 等不支持的类型也会列出应用
+  - 改：启动器从自己的文件名认出应用（名字取 `packaging/apps.tsv`），开头的 slug 与名字有则略去、无则照常；文件名认不出的照旧要这两个参数。文件：`crates/ely-start/src/asked.rs`、`main.rs`、`lib.rs`、`tests/start.rs`
+  - 测：`a_launcher_named_for_its_app_needs_only_the_file` 起真的启动器，旧启动器上败；另两条单元测试
+  - 未验证：微信起启动器时传不传文件。旧启动器在零参数与只有文件时报同样的 usage，报告者在命令行复现的是零参数；若微信不传文件，改后只打开应用、文件仍不打开。答复里写明并请报告者更新后回报
+  - 审 r1 打回一处（`tasks/reviews/R30-o-r1.md`）：`docs/decisions.md` 把微信传文件写成已知事实；已改，答复随之改
+  - 审 r2 通过（`tasks/reviews/R30-o-r2.md`）；本机全量 verify 3483 过、0 败、10 忽略，退出码 0
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下

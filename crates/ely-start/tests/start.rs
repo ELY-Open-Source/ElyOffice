@@ -62,6 +62,47 @@ fn a_missing_app_is_named_and_fails() {
     );
 }
 
+/// What ElyDoc gets when its launcher runs with `args`.
+fn passed(args: &[&str]) -> Vec<String> {
+    let me = std::env::current_exe().expect("the test exe");
+    let dir = folder(Some(&me));
+    let at = |name: &str| dir.path().join(name);
+    for (from, to) in [
+        ("ely-start.exe", "ely-doc-start.exe"),
+        ("probe.exe", "ely-doc.exe"),
+        ("probe.ico", "ely-doc.ico"),
+    ] {
+        std::fs::rename(at(from), at(to)).expect("the file takes the app's name");
+    }
+    let mut launcher = Command::new(at("ely-doc-start.exe"))
+        .args(args)
+        .env("ELY_START_ARGS", at("args"))
+        .env("ELY_NO_DIALOG", "1")
+        .spawn()
+        .expect("the launcher starts");
+    assert_eq!(ended(&mut launcher).code(), Some(0), "{args:?}");
+    let got = std::fs::read_to_string(at("args")).expect("the app ran");
+    got.lines().map(str::to_owned).collect()
+}
+
+/// Some programs give Open With's exe the file alone (#268).
+#[test]
+fn a_launcher_named_for_its_app_needs_only_the_file() {
+    let file = "child_notes_its_arguments";
+    assert_eq!(passed(&["ely-doc", "ElyDoc", file]), [file]);
+    assert_eq!(passed(&[file]), [file]);
+}
+
+/// The app's side: it writes what it was given.
+#[test]
+fn child_notes_its_arguments() {
+    let Some(to) = std::env::var_os("ELY_START_ARGS") else {
+        return;
+    };
+    let given: Vec<String> = std::env::args().skip(1).collect();
+    std::fs::write(to, given.join("\n")).expect("the arguments write");
+}
+
 #[test]
 fn an_app_that_exits_ends_the_splash() {
     let dir = folder(Some(Path::new(r"C:\Windows\System32\whoami.exe")));

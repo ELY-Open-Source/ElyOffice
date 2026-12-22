@@ -13,13 +13,13 @@ fn main() {
 #[cfg(windows)]
 fn main() {
     use std::time::{Instant, SystemTime, UNIX_EPOCH};
-    let mut args = std::env::args_os().skip(1);
-    let (Some(slug), Some(name)) = (args.next(), args.next()) else {
+    let exe = std::env::current_exe()
+        .unwrap_or_else(|error| fail("ely-start", &format!("its own path is unknown: {error}")));
+    let stem = exe.file_stem().unwrap_or_default().to_string_lossy();
+    let Some(asked) = ely_start::asked::asked(&stem, std::env::args_os().skip(1)) else {
         fail("ely-start", "usage: ely-start <slug> <name> [args...]");
     };
-    let name = name.to_string_lossy().into_owned();
-    let exe = std::env::current_exe()
-        .unwrap_or_else(|error| fail(&name, &format!("its own path is unknown: {error}")));
+    let (slug, name) = (asked.slug, asked.name.to_string_lossy().into_owned());
     let Some(dir) = exe.parent() else {
         fail(&name, &format!("{} has no folder", exe.display()));
     };
@@ -32,7 +32,7 @@ fn main() {
         .unwrap_or_else(|error| fail(&name, &format!("the clock is before 1970: {error}")));
     let mut command = std::process::Command::new(&app);
     command
-        .args(args)
+        .args(asked.rest)
         .env("ELY_START", at.as_millis().to_string());
     match splash::run(&name, &icon, command, began) {
         Err(error) => fail(&name, &format!("{}: {error}", app.display())),
