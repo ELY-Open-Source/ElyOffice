@@ -4037,6 +4037,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 未验证：微信起启动器时传不传文件。旧启动器在零参数与只有文件时报同样的 usage，报告者在命令行复现的是零参数；若微信不传文件，改后只打开应用、文件仍不打开。答复里写明并请报告者更新后回报
   - 审 r1 打回一处（`tasks/reviews/R30-o-r1.md`）：`docs/decisions.md` 把微信传文件写成已知事实；已改，答复随之改
   - 审 r2 通过（`tasks/reviews/R30-o-r2.md`）；本机全量 verify 3483 过、0 败、10 忽略，退出码 0
+  - 已办：#268 答复（writer 撰 `reply_268`，带 `<!-- ely:R30.39:done -->`），留言 7939120530，已关闭；报告者若回文件仍不打开，重开
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
