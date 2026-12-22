@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-22T01:17:00Z
+上次扫描：2026-12-22T05:21:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3963,6 +3963,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-21T17:17Z（T 为 13:17Z）：新开 #267（功能请求，中键自动滚动），立 R30.35；无新 PR 与 review；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7709f71 皆同钉版。main 头 a9dbe3f2 及以前的 pr 与 Push on main 皆绿，CodeQL 无新告警（此行 21:17Z 补记）。
 扫描 2026-12-21T21:17Z（T 为 17:17Z）：无新议题、PR、留言与 review，只有本方对 #267 的答复（已关闭）；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 c7fe5bf6，立 R30.36。main 头 a734b79b 及以前的 pr 与 Push on main 皆绿，CodeQL 无新告警（最新 2026-12-16）。
 扫描 2026-12-22T01:17Z（T 为 2026-12-21T21:17Z）：无新议题、PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 4969a0fc 的 pr（运行 50916434931）与 CodeQL（运行 50916433950）皆绿，CodeQL 无新告警。
+扫描 2026-12-22T05:21Z（T 为 01:17Z）：新开 #268（Windows，“打开方式”起 ElyDoc 报错），立 R30.39；无新 PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 0190311d 的 pr（运行 50943297182）与 CodeQL（运行 50943296319）皆绿，CodeQL 无新告警。
 
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
@@ -4027,6 +4028,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回一处（`tasks/reviews/R30-n-r1.md`）：ElyPDF 拖着滚动条滑块时，偏移被直接写回，不经 `go_to`。改：记下每次写入的起止（`wrote`），下一帧按 gpui 刚绘制的底端照样夹一次（`painted`），不等于起点就是动过，之后谁把它拉回都不算到头；`pages.rs` 里只管跳转的那处去掉。`a_crawl_and_a_jump_back_are_no_end` 加拉回的例子
   - 三条测试都是改前败、改后过；`ely-ui` 三条、ElyDoc 五条、ElyPDF 十一条皆过
   - 审 r2 通过（`tasks/reviews/R30-n-r2.md`）；左键拖滑块加中键的组合未在真窗口里试过；本机全量 verify 3477 过、0 败、10 忽略，退出码 0（与 R30.36 同一棵树）
+
+- [ ] R30.39 新议题 #268（pnexus-wikii，2026-12-22T05:16Z，Windows 11，0.1.21）：微信里“打开方式→其他应用→ElyDoc”弹出 `usage: ely-start <slug> <name> [args...]`，文件没打开；双击正常。六个应用同此
+  - 查：`<slug>-start.exe` 要先收到 slug 与名字两个参数，只有 `types.sh` 登记的打开命令带着；别的程序直接以“程序 文件”起它即报错。报告者另指 `Applications\<slug>-start.exe` 下没有打开命令
+  - 文件：`crates/ely-start/src/main.rs`、`crates/ely-start/tests/start.rs`、`packaging/windows/types.sh`、`tests/scripts/windows-types.sh`
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
