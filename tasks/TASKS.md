@@ -4041,20 +4041,20 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（`tasks/reviews/R30-o-r2.md`）；本机全量 verify 3483 过、0 败、10 忽略，退出码 0
   - 已办：#268 答复（writer 撰 `reply_268`，带 `<!-- ely:R30.39:done -->`），留言 7939120530，已关闭；报告者若回文件仍不打开，重开
 
-- [>] R30.40 新议题 #269（Mooling0602，2026-12-22T05:44Z，Linux，Nix）：`flake.nix` 用的 `appimageTools.extractType2` 在当前 nixos-unstable 已弃用，求值时告警；改为 `extract`
+- [x] R30.40 新议题 #269（Mooling0602，2026-12-22T05:44Z，Linux，Nix）：`flake.nix` 用的 `appimageTools.extractType2` 在当前 nixos-unstable 已弃用，求值时告警；改为 `extract`
   - 文件：`flake.nix`。仓库无 `flake.lock`，用户照 nixos-unstable 或自己的 nixpkgs 求值。`extract` 在 nixos-26.05、26.11、unstable 都有，参数相同（25.11 只读了源码）
   - 测：WSL 里以一次性的静态 Nix 求值（`ely-office` 的 drvPath）：三个分支皆成；unstable 上新旧写法得出同一个推导，旧写法有告警、新写法没有。只求值，没有构建
   - 审 r1 通过（`tasks/reviews/R30-p-r1.md`）
-  - 待办：#269 答复（writer 撰 `reply_269`，带 `<!-- ely:R30.40:done -->`）并关闭；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+  - 已办：#269 答复（writer 撰 `reply_269`，带 `<!-- ely:R30.40:done -->`），留言 7954375411，已关闭；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
 
-- [!] R30.41 新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
+- [x] R30.41 （R30.49、R30.53 复审通过）新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
   - 查（真内核实测，本机）：双击选中的公式或按回车，内核进入就地编辑，页面上看不出来，键入会悄悄改公式；离开时以 `LOK_CALLBACK_GRAPHIC_SELECTION` 发 `INPLACE EXIT`，被当成故障弹出。就地编辑中从菜单改公式，`formula.insert` 也会失败
   - 改（advisor 定，第 2 次打回后重写）：由 worker 在执行每个输入的当时判断。文字文档里选中的是公式时，无修饰的回车、公式框内双击的第二击（连同其拖动与松开）不投给内核，事件里“公式被打开”加一，前端据此打开已有的“编辑公式”框（`FormulaOpened`，经 `Host::formula_opened` 到 ElyDoc）。前端只多一条：双击公式时不抢缩放手柄。仍进了就地编辑的（按着 Ctrl 双击），发 Esc 让它退出再打开编辑框；`INPLACE EXIT` 不再算故障，文字文档里选区照留（内核不重发）。`ipc::WIRE` 13→14；无内核补丁
   - 测：客户端 `return_and_a_double_click_open_a_formula_never_in_place`、`return_after_leaving_a_formula_breaks_the_line`、`leaving_the_kernel_s_in_place_edit_keeps_the_formula_selected`；视图 `view/tests/math.rs` 四条（一次更新里连发，夹悬停、右键、先删或先点别处；大小两种公式）；ElyDoc 的 `a_double_clicked_formula_opens_its_editor`。清掉选区、手柄抢走双击两处各自改坏即败
   - 限：ElyShow、ElyTable 里双击公式对象仍由内核就地编辑，两者没有公式编辑框；只去掉了离开时的报错
   - 审 r1、r2 各打回两处（`tasks/reviews/R30-p-r1.md`、`tasks/reviews/R30-p-r2.md`），同一类：前端凭可能过时的选区截留，把该送正文的键或点击吞掉；重写后前端不再判断
   - 审 r3 打回一处（`tasks/reviews/R30-p-r3.md`），三轮已满，修复与复审在 R30.49
-  - 待办：#270 答复（writer 撰 `reply_270`，带 `<!-- ely:R30.41:done -->`）并关闭；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
+  - 已办：#270 答复（writer 撰 `reply_270`，带 `<!-- ely:R30.41:done -->`），留言 7954375854，已关闭；本机全量 verify 3518 过、0 败、10 忽略，退出码 0（2026-12-22，同批）
 
 - [x] R30.49 （R30.53 复审通过）R30.41 第 3 轮后修复的复审（三轮已满后合成的后续任务）：双击公式的第二下按住并拖出视图，编辑框背后的页面一直滚
   - 改：worker 在事件里报告“当前这次左键按下是否被截留”（`held`）；前端不再因公式被打开而结束拖动，只据此决定边缘滚动：文字文档里第二击及以后，未得答复先不滚，被截留或内核进了就地编辑即不滚，下一次左键按下重新判断（`view/edge.rs`）
@@ -4078,7 +4078,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 结果（真内核，24 种结构各一段，不改动存回两次）：全是 `m:oMath`，没有图片与嵌入对象；7 种结构会变，其中方框与边框去掉、隐形占位的内容丢失，写进 `docs/compatibility.md`。桌面版 Word 未核对（本机没有）
   - 测：`word_formulas_save_as_word_formulas`（样本 `tests/fixtures/office/formulas.docx`，已知的变化逐条列在 `tests/scripts/ooxml_word.py`）、`an_edited_formula_saves_as_word_s_own`
   - 审 r1 打回一处（`tasks/reviews/R30-q-r1.md`）：补 `a_formula_from_word_is_edited_in_its_place`，点选样本里 Word 写的分数、改掉、存回：只有它变，其余 23 个照旧；审 r2 通过（`tasks/reviews/R30-q-r2.md`）
-  - 待办：#271 答复（writer 撰 `reply_271`，带 `<!-- ely:R30.42:part -->`），不关闭，等 R30.46、R30.47
+  - 已办：#271 答复（writer 撰 `reply_271`，带 `<!-- ely:R30.42:part -->`），留言 7954377050，不关闭，等 R30.46、R30.47
 
 - [!] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
   - 查：报错是内核判包损坏（补丁 0064 拒绝修复询问）。内核读目录（`package/source/zipapi/ZipFile.cxx`）比别的程序严：把 `sections.pptx` 重写成六种异常布局，内核全部拒绝。报告者的文件是否属此类未知
