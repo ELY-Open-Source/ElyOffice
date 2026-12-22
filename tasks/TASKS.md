@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-22T05:21:00Z
+上次扫描：2026-12-22T09:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3844,7 +3844,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.1 接 R29.5：#210 等报告者（末条 2026-12-08，未复现）；每次扫描看回复
 - [ ] R30.2 接 R29.6：外部 PR #182，head e38da84d，等作者
 - [ ] R30.3 接 R29.7：#218 余项（刚在一块键入后按另一块仍居中；超 128 KiB 的文档按下后仍延迟滚动），等组件库 #38；等上游的余项不挡发布（用户 2026-12-19 定）
-- [ ] R30.4 等报告者：#128、#187、#195、#233、#236；每次扫描看回复（#224 报告者 2026-12-20T17:01Z 自行关闭、无留言，移出）
+- [ ] R30.4 等报告者：#128、#187、#195、#233（#236 已回，转 R30.43）；每次扫描看回复（#224 报告者 2026-12-20T17:01Z 自行关闭、无留言，移出）
 - [ ] R30.5 接 R29.29：#227（功能请求）ElyDoc 显示 Word、WPS 建的文档与 MS Office、WPS 一致
 - [ ] R30.6 接 R29.30：组件库控件在 info 日志里记用户选中、输入或打开的值（违反 R27.65），等组件库 #44；记什么由 #44 定（用户 2026-12-20 答：随组件库 #44 的做法）
 - [ ] R30.7 接 R29.44：#234 之二，Excel 内嵌的 MP4（OLE 包）在 ElyTable 里放不了，等报告者的样本
@@ -3964,6 +3964,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-21T21:17Z（T 为 17:17Z）：无新议题、PR、留言与 review，只有本方对 #267 的答复（已关闭）；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 c7fe5bf6，立 R30.36。main 头 a734b79b 及以前的 pr 与 Push on main 皆绿，CodeQL 无新告警（最新 2026-12-16）。
 扫描 2026-12-22T01:17Z（T 为 2026-12-21T21:17Z）：无新议题、PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 4969a0fc 的 pr（运行 50916434931）与 CodeQL（运行 50916433950）皆绿，CodeQL 无新告警。
 扫描 2026-12-22T05:21Z（T 为 01:17Z）：新开 #268（Windows，“打开方式”起 ElyDoc 报错），立 R30.39；无新 PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main c7fe5bf6 皆同钉版。main 头 0190311d 的 pr（运行 50943297182）与 CodeQL（运行 50943296319）皆绿，CodeQL 无新告警。
+扫描 2026-12-22T09:17Z（T 为 05:21Z）：新开 #269（Nix 弃用告警）、#270（ElyDoc 点公式报错）、#271（公式功能请求），立 R30.40 至 R30.42；#236 报告者 07:05Z 回仍打不开，立 R30.43；#268 只有本方的答复（已关闭）；无新 PR 与 review；其余等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 7dd28c09（其 #79），CI 未全绿，立 R30.44。main 头 dba47f7d 的 pr（运行 50986257982）与 CodeQL（运行 50986257576）皆绿；270fc7f3 的 macOS 任务因 GitHub 无机可分被取消，重跑后绿；CodeQL 无新告警。
 
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
@@ -4038,6 +4039,21 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回一处（`tasks/reviews/R30-o-r1.md`）：`docs/decisions.md` 把微信传文件写成已知事实；已改，答复随之改
   - 审 r2 通过（`tasks/reviews/R30-o-r2.md`）；本机全量 verify 3483 过、0 败、10 忽略，退出码 0
   - 已办：#268 答复（writer 撰 `reply_268`，带 `<!-- ely:R30.39:done -->`），留言 7939120530，已关闭；报告者若回文件仍不打开，重开
+
+- [ ] R30.40 新议题 #269（Mooling0602，2026-12-22T05:44Z，Linux，Nix）：`flake.nix` 用的 `appimageTools.extractType2` 在当前 nixos-unstable 已弃用，求值时告警；改为 `extract`
+  - 文件：`flake.nix`。仓库无 `flake.lock`，用户照 nixos-unstable 或自己的 nixpkgs 求值；动手前核对 `extract` 在旧版 nixpkgs 里是否也有、参数是否相同
+
+- [ ] R30.41 新议题 #270（yaoyao368345，2026-12-22T05:49Z，Linux，0.1.22 deb）：ElyDoc 插入公式后再点它，弹出 `an unreadable graphic selection: INPLACE EXIT`，且无法编辑（DOC-10）
+  - 查：内核离开就地编辑时以 `LOK_CALLBACK_GRAPHIC_SELECTION` 发 `INPLACE EXIT`（`sfx2/source/view/ipclient.cxx:387`），`crates/ely-lok/src/events/parse.rs` 的 `rect_of` 只认矩形与 `EMPTY`，当成故障上报
+  - 文件：`crates/ely-lok/src/events.rs`、`events/parse.rs`，ElyDoc 点公式进入编辑的路径待查
+
+- [ ] R30.42 新议题 #271（同上，2026-12-22T05:49Z，feature）：Word 原生公式（OMML）打开、编辑、存回仍可编辑；LaTeX 一类更直观的输入；命令行读写公式（DOC-10）
+  - 先核现状再拆分，拆分后问 advisor
+
+- [ ] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
+  - 查 ElyShow 打开时还有哪些路径报“已损坏”，能否让报告者只给不含内容的信息（日志行、包内条目名）
+
+- [ ] R30.44 组件库 pin c7fe5bf6 → 7dd28c09（其 #79：`Choice::keys`，选项的快捷键画成键帽），等其 CI 绿
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
