@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-23T09:17:00Z
+上次扫描：2026-12-23T13:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3972,6 +3972,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-23T05:17Z（T 为 01:17Z）：#236 报告者 02:47Z 回了日志（留言 7976895968），记在 R30.43；无新议题、PR 与 review，其余等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 仍 d1f40b8b，其 CI（运行 51202642880，第三次）全绿，R30.55 可交。main 头 52538084 的 pr 与 CodeQL 皆绿，CodeQL 无新告警。
 扫描 2026-12-23T09:17Z（T 为 05:17Z）：新开 #273（ElyShow 放映与动画四处，带样本，留言 7981190216），立 R30.59；其余留言只有本方对 #267、#272（皆已关闭）、#236 的答复；无新 PR 与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main d1f40b8b 皆同钉版。main 头 90789177 的 pr（运行 51255219755）与 CodeQL（运行 51255219364）皆绿，CodeQL 无新告警。
 
+扫描 2026-12-23T13:17Z（T 为 09:17Z）：新开 #274（ElyPDF 打印：双面、奇偶页、设置与预览联动，功能请求），立 R30.63；留言只有本方对 #273（已关闭）的答复；无新 PR 与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库无新议题与回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main d1f40b8b 皆同钉版。4628095a 的 pr（运行 51331327481）与 873df76a 的 pr（运行 51296079726）只 macOS 任务没分到机器（一步未跑），其余三个任务与 CodeQL 皆绿，两个都已重跑；CodeQL 无新告警。
+
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
   - 2026-12-21 根因有二：Ely 的规则在用户的之后载入，`<accept>` 紧跟原名，后载入的反在前面（补丁 0250 改为先载入 Ely 的，再载入 fontconfig 默认文件与用户的）；随内核的 fontconfig 2.18.0 把字体的“通用类别”排在族名之前比较，点名的字体类别不合即落选（补丁 0253 回移上游 2.18.1 的 ec3ac560、e17806af）。R28.92 为仿宋加的类别改写随之删去。`append_last` 之法试过：Omarchy 的通用规则是强绑定，仍输，弃
@@ -4159,6 +4161,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 核对（2026-12-23，Omarchy，内核 881ff126）：样本 20 页在 Xvfb 的真窗口里放完并逐页看截图，四处都不再出现：棋盘过渡铺满 2.5 秒，放大从自身中心展开，擦除与飞入有方向，半透明不发暗；第 2 页的对象位置与文件坐标相符。翻页由临时探针触发（未入库，已还原），按键翻页与真实显示器未试
   - 测：Omarchy ElyShow 251 过；Mac arm64 ElyShow 248 过、`apps/ely-show/tests/compose.rs` 的像素核对过；两处 ely-lok 的动画与图层测试皆过
   - 本机全量 verify（内核带 0255）：3545 过、0 败、10 忽略；只 `compatibility` 一项败（`docs/compatibility.md` 的补丁数仍写 0254），改后该项与规则检查过，代码未变，未重跑测试
+  - 已办：4628095a 推送，#273 已回复（7992414324，writer 撰）并关闭（completed）
+
+- [ ] R30.63 新议题 #274（Leightan，2026-12-23T10:17Z，Windows，功能请求）：打印页能选双面（长边、短边翻转）与只印奇数页、偶数页，改设置即见预览，常用设置在 Ely 里定完直接打印（PDF-13，§19.3）
+  - 查：Doc、Table、Show、PDF、Mark 都经 `ely_office::print_later`；Windows 先出 Ely 的预览（`crates/ely-office/src/preview.rs`，组件库 `PrintPreview::laid_out`，只能看），按打印再调系统对话框（`crates/ely-platform/src/print/win.rs`），双面只在设置“文档”页。macOS 的打印面板与 Linux 的 GTK 对话框本有双面与奇偶页，故只做 Windows，五个应用一起有
+  - 做：预览旁加打印机、份数、页面（全部、奇数页、偶数页、自定范围）、双面；预览随所选页面变；打印直接送出，另留“系统对话框”作高级设置。纸张照文档、不裁切不变
+  - 验：真打印机驱动（Microsoft Print to PDF）写出的文件只含所选的页；页面选择、双面与份数的单测；五个应用的打印入口不变
 
 - [ ] R30.60 #273 之二：逐字、逐词错峰的动画（`<p:iterate>`）与重复播放（下一节做，不挡 0.1.23）：两者的总时长内核另有 `getAbsoluteDuration`，现在只读到单次时长，其后的动画会提前开始；内核的图层只到段落，要先定怎样得到单字的图层；动画的读取也不带 iterate
 
