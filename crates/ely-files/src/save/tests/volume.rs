@@ -11,10 +11,12 @@ fn a_volume_is_named_by_its_kind() {
         volume_kind(Path::new(r"\\localhost\C$\Users")),
         "network drive"
     );
-    // A letter with no drive behind it.
+    // A network drive that is away still has its letter.
+    let taken = unsafe { windows_sys::Win32::Storage::FileSystem::GetLogicalDrives() };
+    assert_ne!(taken, 0, "the drives are listed");
     let free = ('D'..='Z')
         .rev()
-        .find(|letter| !Path::new(&format!(r"{letter}:\")).exists())
+        .find(|&letter| taken & (1 << (letter as u32 - 'A' as u32)) == 0)
         .expect("a free letter");
     assert_eq!(
         volume_kind(Path::new(&format!(r"{free}:\file.pdf"))),
