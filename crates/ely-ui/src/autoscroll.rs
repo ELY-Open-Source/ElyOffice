@@ -125,6 +125,11 @@ impl Autoscroll {
         }
     }
 
+    /// Where the click that started it was.
+    pub fn from(&self) -> Point<Pixels> {
+        self.from
+    }
+
     /// Whole pixels down by `now`; None at rest.
     pub fn step(&mut self, now: Instant, place: Place) -> Option<f32> {
         let speed = match self.pressed {

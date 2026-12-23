@@ -131,8 +131,12 @@ impl Book {
                             .child(view.clone())
                             .children(crate::view::split_bars(&view, cx))
                             .children(self.guide(&view, cx))
-                            .children(self.fill_handle(&view, cx))
-                            .children(self.cell_aids(&view, cx))
+                            // The click that ends a scroll meets no handle.
+                            .when(!view.read(cx).autoscrolling(), |cells| {
+                                cells
+                                    .children(self.fill_handle(&view, cx))
+                                    .children(self.cell_aids(&view, cx))
+                            })
                             .children(self.find_box(cx)),
                     ),
             )

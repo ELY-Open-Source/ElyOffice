@@ -218,8 +218,7 @@ impl LokView {
         self.opening.pause = None;
         self.opening.painted = 0;
         self.hold = None;
-        self.stop_glide();
-        self.autoscroll = None;
+        self.stop_moving();
         self.clock.hidden();
         self.on_screen.clear();
         self.filling = None;

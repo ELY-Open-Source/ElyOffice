@@ -93,6 +93,46 @@ fn ctrl_and_the_wheel_over_the_fill_handle_zoom() {
 }
 
 #[test]
+fn the_click_that_ends_a_scroll_takes_no_fill_handle() {
+    if !ely_ui::autoscroll::ON {
+        return eprintln!("SKIP: only Windows scrolls by the middle button");
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_window, book)) = book(&mut cx, dir.path()) else {
+        return eprintln!("SKIP: no LOK build");
+    };
+    cx.update(ely_gpui_component::init_for_tests);
+    open(&mut cx, &book);
+    let window = cx.add_window(|_, _| Grid(book.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    frames(&mut shown);
+    let (view, handle) = shown.update(|_, app| {
+        let view = book.read(app).active_tab().expect("a tab").view.clone();
+        let read = view.read(app);
+        let (x, y, w, h) = read.cell().cursor.expect("the cell cursor");
+        let corner = read.origin() + read.place((x + w, y + h));
+        (view.clone(), corner - point(px(1.0), px(1.0)))
+    });
+    let none = Modifiers::none();
+    let left = gpui::MouseButton::Left;
+    let held = |shown: &mut VisualTestContext| shown.update(|_, app| book.read(app).drag.is_some());
+    let apart = handle + point(px(0.0), px(5.0));
+    shown.simulate_mouse_down(apart, gpui::MouseButton::Middle, none);
+    shown.simulate_mouse_up(apart, gpui::MouseButton::Middle, none);
+    frames(&mut shown);
+    assert!(shown.update(|_, app| view.read(app).autoscrolling()));
+    shown.simulate_mouse_down(handle, left, none);
+    assert!(!held(&mut shown), "no fill starts");
+    shown.simulate_mouse_up(handle, left, none);
+    frames(&mut shown);
+    assert!(!shown.update(|_, app| view.read(app).autoscrolling()));
+    shown.simulate_mouse_down(handle, left, none);
+    assert!(held(&mut shown), "the handle is back");
+    shown.simulate_mouse_up(handle, left, none);
+}
+
+#[test]
 fn validation_choices_close_when_the_view_moves_and_can_reopen() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

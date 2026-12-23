@@ -65,20 +65,14 @@ impl LokView {
             ScrollDelta::Lines(point) => ((point.x * 40.0, point.y * 40.0), Some(point)),
         };
         let dx = self.along_x(dx);
-        let local = self.flip(event.position) - self.origin;
-        let at = (
-            f32::from(local.x) - self.spare.0,
-            f32::from(local.y) - self.spare.1,
-        );
         let mut by = [self.geom.twips_of(dx), self.geom.twips_of(dy), 0, 0];
         // The pointer's pane takes each axis's share.
-        if let Some(split) = self.split {
-            if at.0 < split.size.0 {
-                by.swap(0, 2);
-            }
-            if at.1 < split.size.1 {
-                by.swap(1, 3);
-            }
+        let (left, upper) = self.first_panes(event.position);
+        if left {
+            by.swap(0, 2);
+        }
+        if upper {
+            by.swap(1, 3);
         }
         let Some(lines) = lines else {
             return self.move_by(by, cx);
@@ -240,13 +234,21 @@ impl LokView {
 
     /// A shared cell shows in the pane clicked last.
     pub(super) fn activate_pane(&mut self, position: Point<Pixels>) {
-        let local = self.flip(position) - self.origin;
+        let active = self.first_panes(position);
         if let Some(split) = self.split.as_mut() {
-            split.active = (
+            split.active = active;
+        }
+    }
+
+    /// Per axis, whether `position` lies in a split's first pane.
+    pub(super) fn first_panes(&self, position: Point<Pixels>) -> (bool, bool) {
+        let local = self.flip(position) - self.origin;
+        self.split.map_or((false, false), |split| {
+            (
                 f32::from(local.x) - self.spare.0 < split.size.0,
                 f32::from(local.y) - self.spare.1 < split.size.1,
-            );
-        }
+            )
+        })
     }
 
     /// The split's first panes' size in pixels, if split.

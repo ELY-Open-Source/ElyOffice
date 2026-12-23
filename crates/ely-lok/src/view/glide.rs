@@ -96,6 +96,12 @@ impl LokView {
         self.glide = None;
     }
 
+    /// Ends every scroll under way: another sheet or none shows.
+    pub(super) fn stop_moving(&mut self) {
+        self.stop_glide();
+        self.autoscroll = None;
+    }
+
     /// Moves a glide on; true while more remains.
     pub(super) fn glide_on(&mut self) -> bool {
         let Some(mut glide) = self.glide.take() else {

@@ -90,6 +90,9 @@ pub struct MarkView {
     /// The last right-click menu asked.
     offer: Option<ely_ui::menu::Offer<menu::Asked>>,
     web: web::Web,
+    /// A middle click's scroll, and the view's corner.
+    autoscroll: Option<ely_ui::autoscroll::Autoscroll>,
+    origin: gpui::Point<gpui::Pixels>,
     pub focus: FocusHandle,
 }
 
@@ -138,6 +141,8 @@ impl MarkView {
             wheel: 0.0,
             offer: None,
             web: web::Web::default(),
+            autoscroll: None,
+            origin: gpui::Point::default(),
             focus,
         }
     }
@@ -330,7 +335,13 @@ impl MarkView {
 
 impl Render for MarkView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.autoscroll_frame(window, cx);
         let view = cx.entity();
+        let placed = view.clone();
+        let corner = gpui::canvas(
+            move |bounds, _, cx| placed.update(cx, |view, _| view.origin = bounds.origin),
+            |_, _, _, _| {},
+        );
         // Ctrl and the wheel size text, as Ctrl+= does.
         let zoom = ely_ui::wheel::zoom_layer(move |event, window, cx| {
             let steps = view.update(cx, |view, _| ely_ui::wheel::steps(event, &mut view.wheel));
@@ -349,12 +360,16 @@ impl Render for MarkView {
                 MouseButton::Right,
                 cx.listener(|view, event, _, cx| view.pressed(event, cx)),
             )
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::start_autoscroll))
             .child(self.document.clone())
+            .child(corner.absolute().size_full())
             .child(zoom)
+            .children(self.autoscroll_layer(cx))
             .children(self.context_menu(window, cx))
     }
 }
 
+mod autoscroll;
 mod menu;
 #[cfg(test)]
 mod tests;

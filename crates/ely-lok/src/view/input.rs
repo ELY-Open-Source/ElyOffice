@@ -336,7 +336,7 @@ impl LokView {
     /// Shows part `part` after the input queued before it.
     pub fn show_part(&mut self, part: usize) {
         log::info!("lok: shows part {part}");
-        self.stop_glide();
+        self.stop_moving();
         self.part = part;
         self.send(Input::Part(part));
         // Timed from the last ask; armed by its own answer.

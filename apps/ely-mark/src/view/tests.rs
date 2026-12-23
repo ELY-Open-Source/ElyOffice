@@ -6,7 +6,7 @@ use super::{MarkView, Mode, Reported};
 use crate::engine::{Text, mark};
 use crate::text::Source;
 
-fn open<'a>(
+pub(super) fn open<'a>(
     text: &str,
     cx: &'a mut TestAppContext,
 ) -> (Entity<MarkView>, &'a mut VisualTestContext) {

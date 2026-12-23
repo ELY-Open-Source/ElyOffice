@@ -111,6 +111,11 @@ impl Engine for Mark {
         ely_gpui_component::primitives::Retired::default()
     }
 
+    /// A hidden tab stops scrolling where it stands.
+    fn hide(view: &Entity<MarkView>, cx: &mut App) {
+        view.update(cx, |view, _| view.hide());
+    }
+
     fn settled(view: &MarkView) -> bool {
         view.settled()
     }
