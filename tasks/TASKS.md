@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-23T17:17:00Z
+上次扫描：2026-12-23T21:17:00Z
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -3976,6 +3976,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-23T17:17Z（T 为 13:17Z）：无新议题、PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库无新议题与回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main d1f40b8b 皆同钉版。main 头 9498f41f 与 4628095a 的 pr、CodeQL 皆绿（后者的 macOS 任务重跑后分到机器）；873df76a 的 pr（运行 51296079726）仍红：macOS 任务两次都没分到机器，一步未跑，其余皆绿，它只改了任务记录，其后两个提交已全绿，不再重跑。CodeQL 无新告警。
 
+扫描 2026-12-23T21:17Z（T 为 17:17Z）：无新议题、PR 与 review，留言只有本方对 #274（已关闭）的答复；等报告者的照等；PR #182 头仍 e38da84d。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 9f9e583b，立 R30.66。main 头 b9f0315d 的 pr（运行 51423936293）与 CodeQL（运行 51423935279）皆绿，CodeQL 无新告警。
+
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
   - 2026-12-21 根因有二：Ely 的规则在用户的之后载入，`<accept>` 紧跟原名，后载入的反在前面（补丁 0250 改为先载入 Ely 的，再载入 fontconfig 默认文件与用户的）；随内核的 fontconfig 2.18.0 把字体的“通用类别”排在族名之前比较，点名的字体类别不合即落选（补丁 0253 回移上游 2.18.1 的 ec3ac560、e17806af）。R28.92 为仿宋加的类别改写随之删去。`append_last` 之法试过：Omarchy 的通用规则是强绑定，仍输，弃
@@ -4186,7 +4188,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回一处（`tasks/reviews/R30-z-r1.md`），已改：页的尺寸只在 `crates/ely-platform/src/print/win.rs` 的 `points` 一处换成磅，预览问打印机与打印用同一个数
   - 审 r2 通过（`tasks/reviews/R30-z-r2.md`）
   - 全量 verify（2026-12-23）：本机被别的项目占满，两小时未跑完，其间 PERF-05 计时一条超时（3.6 秒，限 3 秒）；改在空闲的 7884（内核 8a0838e6）跑同一改动：3556 过、1 败、10 忽略，PERF-05 过，其余步骤皆过；败的一条与本条无关，见 R30.65；修后在 7884 重跑全量：3557 过、0 败、10 忽略，全部检查过
-  - 待办：推送后留言 #274（writer 撰，带 `<!-- ely:R30.63:done -->`）并关闭
+  - 已办：b9f0315d 推送，#274 已回复（8006649224，writer 撰）并关闭（completed）
 
 - [x] R30.65 测试 `a_volume_is_named_by_its_kind` 把暂时连不上的网络盘当成空字母（原有，R30.63 的 verify 在 7884 上查出；`release-tests.sh` 也在那里跑，会挡发布）
   - 查：7884 的 Z: 是映射的网络盘；测试以路径是否存在找空字母，盘断开的一刻即选中它，得到 `network drive`。事后 Z: 可达，断开的一刻是推断，未重现；产品代码无误
@@ -4194,6 +4196,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回一处（`tasks/reviews/R30-aa-r1.md`），已改：枚举失败（返回 0）即断言失败
   - 审 r2 通过（`tasks/reviews/R30-aa-r2.md`）
   - 测：上面那次全量不含最后加的断言；含它的 `ely-files` 在 7884 补跑 128 过，本机相关 5 条过
+
+- [ ] R30.66 组件库 pin d1f40b8b → 9f9e583b（其 T139、#80：滚动区可不留滚动条的位置，`ScrollArea::gutter(false)`；默认不变，本仓库未用到）
+  - 只换 pin（`Cargo.toml`、`Cargo.lock`、`AGENTS.md`），等其 CI 全绿才换；到冻结时未绿即不换，不挡 0.1.23
 
 - [ ] R30.60 #273 之二：逐字、逐词错峰的动画（`<p:iterate>`）与重复播放（下一节做，不挡 0.1.23）：两者的总时长内核另有 `getAbsoluteDuration`，现在只读到单次时长，其后的动画会提前开始；内核的图层只到段落，要先定怎样得到单字的图层；动画的读取也不带 iterate
 
