@@ -4084,12 +4084,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回一处（`tasks/reviews/R30-q-r1.md`）：补 `a_formula_from_word_is_edited_in_its_place`，点选样本里 Word 写的分数、改掉、存回：只有它变，其余 23 个照旧；审 r2 通过（`tasks/reviews/R30-q-r2.md`）
   - 已办：#271 答复（writer 撰 `reply_271`，带 `<!-- ely:R30.42:part -->`），留言 7954377050，不关闭，等 R30.46、R30.47
 
-- [ ] R30.43 接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
+- [!] R30.43 （等报告者）接 R30.4：#236 报告者 2026-12-22T07:05Z 回（留言 7940678688）：0.1.22 上原文件仍报错；删去内容的副本能开，原文件不能给
   - 查：报错是内核判包损坏（补丁 0064 拒绝修复询问）。内核读目录（`package/source/zipapi/ZipFile.cxx`）比别的程序严：把 `sections.pptx` 重写成六种异常布局，内核全部拒绝。报告者的文件是否属此类未知
   - 试过：内核拒绝时由 Ely 照目录核对每件，改写成干净副本再开（advisor 定）。三轮审查（`tasks/reviews/R30-q-r1.md`、`tasks/reviews/R30-q-r2.md`、`tasks/reviews/R30-q-r3.md`）与 R30.50 的第 1 轮都查出会悄悄丢内容的情形，根因是目录自己也可能坏，CRC 证明不了没丢；本版不带修复，另立 R30.51
   - 已请报告者贴日志两行并说明文件由什么程序生成（writer 撰 `ask_236`，带 `<!-- ely:R30.43:ask -->`），请求留言 7946777171（2026-12-22T12:25Z 改一句：0.1.23 不放宽，仍报损坏，只多记一行日志；writer 撰）；#236 不关
   - 报告者 2026-12-23T02:47Z 回（留言 7976895968）：不知由什么程序制作，WPS 重存后能开；所贴日志是 0.1.21 的，有 `the kernel reported a brokenpackage error`，确认是内核判包损坏，属哪种异常仍不知
-  - 待办：答复 #236（writer 撰，带 `<!-- ely:R30.43:ask2 -->`），请对方更新到 0.1.23 后再开一次，贴 `a refused package` 那一行；修复在 R30.51
+  - 已办：答复 #236（writer 撰，带 `<!-- ely:R30.43:ask2 -->`），请求留言 7980574325，不关闭；请对方更新到 0.1.23 后再开一次，贴 `a refused package` 那一行；修复在 R30.51
 
 - [x] R30.50 （R30.54 复审通过）R30.43 收窄为诊断：内核拒绝的包在日志里记下异常的种类与计数，不含文件名与条目名；打开的行为不变，仍报损坏
   - 改：`crates/ely-office/src/files/zip/refused.rs`（只计数）。同批留下两处与修复无关的改进：关标签后，内核关了文档再清一次工作目录（Windows 上原先会剩 `save.pptx` 到下次启动）；引擎只在真正运行该标签的载入或关闭时才算被占，监视从轮到它起算两秒（`open.rs`、`stopped.rs`、`front.rs`、`close.rs`）
@@ -4119,15 +4119,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 本机全量 verify 3528 过、0 败、10 忽略，全部检查过（2026-12-22，R30.55 至 R30.57 同批；其后只加了决定与记录）
   - 完成：d1f40b8b 的 CI 全绿（2026-12-23T05:17Z 核）
 
-- [>] R30.56 新议题 #272（luth1nk，2026-12-22T20:20Z，Windows，0.1.22）：七个 `ely-*-start.exe` 没有内嵌图标，“打开方式”里显示系统通用图标
+- [x] R30.56 新议题 #272（luth1nk，2026-12-22T20:20Z，Windows，0.1.22）：七个 `ely-*-start.exe` 没有内嵌图标，“打开方式”里显示系统通用图标
   - 查：`packaging/stage.sh` 把同一个 `ely-start.exe` 复制成 `<slug>-start.exe`，`crates/ely-start` 没有构建脚本，不带任何资源
   - 改：`packaging/stage.sh` 以 `ELY_LAUNCHES=<slug>` 逐个应用建启动器，共用的构建脚本 `packaging/windows/icon.rs` 把 `assets/icons/<slug>.ico` 编成资源 1；不点名应用即不带图标。不加版本信息（议题只求图标，应用本身也没有）
   - 打包时以 `packaging/windows/start-icon.py` 核对刚复制的启动器，图标不符即不出包（advisor 定：不靠构建缓存）
   - 测：`tests/scripts/windows-start-icons.py`，八个应用逐个建、内嵌图标与 `.ico` 逐字节相同，不认识的应用建不出；没有在装好的包里看过“打开方式”，验收时在 0.1.22 升上来的机器上看一次
   - 审 r1 通过（`tasks/reviews/R30-v-r1.md`）；本机全量 verify 3528 过、0 败、10 忽略，全部检查过（2026-12-22，R30.55 至 R30.57 同批；其后只加了决定与记录）
-  - 待办：#272 答复（writer 撰 `reply_272`，带 `<!-- ely:R30.56:done -->`）并关闭
+  - 已办：#272 答复（writer 撰 `reply_272`，带 `<!-- ely:R30.56:done -->`），留言 7980552155，已关闭；提交 a7116bc4
 
-- [>] R30.57 #267 之二（报告者 2026-12-22T19:26Z，留言 7964605545；维护者 20:55Z 重开）：ElyMark 与 ElyTable 也支持中键自动滚动
+- [x] R30.57 #267 之二（报告者 2026-12-22T19:26Z，留言 7964605545；维护者 20:55Z 重开）：ElyMark 与 ElyTable 也支持中键自动滚动
   - 沿用 R30.35 的共用部分（`crates/ely-ui/src/autoscroll.rs`）与规矩：仅 Windows、只上下滚、再单击或按键即退出
   - a（ElyTable）：`crates/ely-lok/src/view/autoscroll.rs` 放开表格；拆分窗格滚点击处所在的那一格，不改活动窗格（判窗格与滚轮、点击共用 `first_panes`）；切换工作表即止（`stop_moving`）；滚动期间不画填充柄与单元格下拉（`apps/ely-table/src/grid.rs`），退出的那次单击不会按到它们
   - b（ElyMark）：组件库的 `MarkdownDocument` 加 `scrolled` 与 `scroll_by`（其 T138），`apps/ely-mark/src/view/autoscroll.rs` 接上；一步不越过已量出的正文（advisor 指出：gpui 的列表往下不夹，超出即跳到文末）；标签隐藏即止
@@ -4135,7 +4135,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1（`tasks/reviews/R30-v-r1.md`，与 R30.56 合审）：R30.56 与 a 通过；b 打回一处，已改：f32 存不下的步子攒到存得下再写，`far_down_a_slow_scroll_gathers_what_f32_drops`，改前败、改后过
   - 审 r2 通过（`tasks/reviews/R30-v-r2.md`），组件库 T138 同过
   - 文案（writer）：`docs/help.md` 两条，答复 `reply_267`、`reply_272`；本机全量 verify 3528 过、0 败、10 忽略，全部检查过（2026-12-22，R30.55 至 R30.57 同批；其后只加了决定与记录）
-  - 待办：#267 答复（带 `<!-- ely:R30.57:done -->`）并关闭
+  - 已办：#267 答复（带 `<!-- ely:R30.57:done -->`），留言 7980551254，已关闭；提交 29a399df
 
 - [ ] R30.58 ElyMark 可视模式：正在编辑的块滚出去（滚轮 60 像素即可）再滚回来，键入不再进正文，焦点仍在（做 R30.57 时在测试里查出，原有问题，未在真窗口里核过；下一节做，不挡 0.1.23）
 
