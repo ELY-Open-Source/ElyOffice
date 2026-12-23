@@ -92,40 +92,40 @@
 | 9–20 | 各层选型 | 判断，部分复述 `Cargo.toml` | 消融定 |
 | 22–40 | 各目录用途 | 复述 | `ls` 与各 README；只留 `reference/`、`engines/` 不审查 |
 | 42–62 | 组件库 pin 与“需要什么用哪个名字” | 判断；pin 复述 `Cargo.toml` | 名字由 `tests/scripts/agents_md.py` 核对（要旁边的检出，CI 不跑）；消融定 |
-| 64–89 | 组件库缺什么、在哪建 | 复述 | `docs/gaps.md`；删 |
-| 91–93 | gpui 规则的出处 | 复述 | 组件库 `AGENTS.md`；删 |
-| 95 | 首帧 `set_mode_now`，之后 `set_mode` | 判断 | 消融定 |
-| 96 | 根元素 `FocusScope`、`.root()`、聚焦其句柄 | 判断 | 消融定 |
-| 97 | 渲染外改状态调 `notify`；绘制中改再 `request_animation_frame`；不轮询 | 判断 | 消融定 |
-| 98 | 颜色、尺寸、圆角、阴影取主题，rem 间距，`border_1` | 判断 | 消融定 |
-| 99 | 覆盖层走 `raise`、对话框走 `Dialog`、每窗一个 `Toaster` 与一个 `ToastViewport` | 判断 | 消融定 |
-| 100 | 可按压元素是 Tab 停靠点：`tab_index(0)` 加 `focus_ring`；`hover` 需 id | 判断 | 消融定 |
-| 101 | 动效时长取 `motion::duration`；减少动效下重复动画静止；动画只包移动部分，动画 id 传给子孙、换 id 重建其焦点与拖动 | 判断 | 消融定 |
-| 102 | 文本框是 `TextInput` 实体；文案走 `I18n`，缺键即失败 | 部分 | `every_catalog_holds_the_same_keys_and_singulars` 只查各语言键集一致，代码用而各语言都缺的键不查 |
-| 103 | 可复用组件的 id 带属主 id；`uniform_list` 行 `w_full`；`block_mouse_except_scroll` | 判断 | 消融定 |
-| 105–126 | 常用命令 | 复述，含判断 | `scripts/README.md`；huacnlee/cargo、`ELY_LOK_WORKER`、`CARGO_CHECK_SHARED_DEPS`、删增量目录消融定 |
-| 128–130 | 常设决定的出处与同步要求 | 判断 | 全文在 `docs/standing.md`；改常规时两处同改（无检查） |
-| 132 | 上游版本 | 部分 | `scripts/fetch-references.sh` 是钉住值 |
-| 133 | 仓库与发布 | 部分 | `scripts/ci.sh` 的门与 `release.yml` |
-| 134 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机与 PR 不核 |
-| 135 | main 不改写、提交签名 | 判断 | 署名行一句已转 `tests/scripts/attribution.py`（T29）并删 |
-| 136 | 许可 | 部分 | `scripts/deny.sh` |
-| 137 | macOS 签名与公证 | 机制 | `ci.sh` 缺即失败；删 |
-| 138–140 | 首批应用、安装包、常驻引擎 | 判断 | 消融定 |
-| 141 | 横幅只留字体缺失 | 部分 | `tests/scripts/banners.py` 只认路径、id 与 `Banner::new`，验不了内容 |
-| 142 | 数据只在 `data_dir`，不碰用户文档，卸载先问 | 判断 | 消融定 |
-| 143 | 文件类型只进“打开方式”，不挂载 LibreOffice 镜像 | 判断 | LibreOffice 一句已转 `tests/scripts/guides.py`（T29）并删 |
-| 144 | 八种语言、预览标记、公式 en-US | 部分 | 键集一致由测试保证 |
-| 145–146 | 外观、性能 | 判断 | 消融定 |
-| 147 | 动效 220 毫秒、减少动效、CPU 渲染时同样减少（设置里明选完整动效除外）、等待中的进度动画可循环到等待结束而减少动效下静止、空闲不重绘 | 判断 | 消融定 |
-| 148 | LOK 只经 `COMMANDS` 发 UNO；其余（链接、对话框、补丁、启动、端点） | 部分 | 一般执行只收 `commands::find` 的 id；复制、剪切、粘贴入口直接发 UNO；读状态用原名 |
-| 149 | 更新清单签名 | 部分 | 验签代码与测试 |
-| 150–155 | 单实例、命令行、R 宏、ElyMark、ElyMail、ElyAgent | 判断 | 消融定 |
-| 156 | 合并前 `pr.yml` 跑什么 | 复述 | `.github/workflows/pr.yml`；删 |
-| 157–158 | 审查、定时扫描与每周发布 | 判断（流程） | 全文在 `docs/standing.md`；消融定 |
-| 160–168 | 门禁：verify 通过是完成的唯一证据，三端同一条命令，可在多个 worktree 同时跑；单文件 1000 行与未使用代码由 verify 查 | 机制 | 用户 2026-12-06 定；命令由 T1 写入 |
-| 170–185 | 规则 12 条：不猜、只做要求的、错误暴露与日志、先写失败测试、不放宽检查、不出项目目录、文案用原文、注释一行十字、worktree 与分支、组件库优先、无大框套小框、未验证不写成已完成 | 判断 | 用户 2026-12-06 定；原“规则”10 条并入（重复的删，注释取更严的） |
-| 187–189 | 自进化：同类问题两次即转为 verify 的检查；放宽或删除检查只能提案 | 判断（流程） | 用户 2026-12-06 定 |
+| 64–90 | 组件库缺什么、在哪建 | 复述 | `docs/gaps.md`；删 |
+| 92–94 | gpui 规则的出处 | 复述 | 组件库 `AGENTS.md`；删 |
+| 96 | 首帧 `set_mode_now`，之后 `set_mode` | 判断 | 消融定 |
+| 97 | 根元素 `FocusScope`、`.root()`、聚焦其句柄 | 判断 | 消融定 |
+| 98 | 渲染外改状态调 `notify`；绘制中改再 `request_animation_frame`；不轮询 | 判断 | 消融定 |
+| 99 | 颜色、尺寸、圆角、阴影取主题，rem 间距，`border_1` | 判断 | 消融定 |
+| 100 | 覆盖层走 `raise`、对话框走 `Dialog`、每窗一个 `Toaster` 与一个 `ToastViewport` | 判断 | 消融定 |
+| 101 | 可按压元素是 Tab 停靠点：`tab_index(0)` 加 `focus_ring`；`hover` 需 id | 判断 | 消融定 |
+| 102 | 动效时长取 `motion::duration`；减少动效下重复动画静止；动画只包移动部分，动画 id 传给子孙、换 id 重建其焦点与拖动 | 判断 | 消融定 |
+| 103 | 文本框是 `TextInput` 实体；文案走 `I18n`，缺键即失败 | 部分 | `every_catalog_holds_the_same_keys_and_singulars` 只查各语言键集一致，代码用而各语言都缺的键不查 |
+| 104 | 可复用组件的 id 带属主 id；`uniform_list` 行 `w_full`；`block_mouse_except_scroll` | 判断 | 消融定 |
+| 106–127 | 常用命令 | 复述，含判断 | `scripts/README.md`；huacnlee/cargo、`ELY_LOK_WORKER`、`CARGO_CHECK_SHARED_DEPS`、删增量目录消融定 |
+| 129–131 | 常设决定的出处与同步要求 | 判断 | 全文在 `docs/standing.md`；改常规时两处同改（无检查） |
+| 133 | 上游版本 | 部分 | `scripts/fetch-references.sh` 是钉住值 |
+| 134 | 仓库与发布 | 部分 | `scripts/ci.sh` 的门与 `release.yml` |
+| 135 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机与 PR 不核 |
+| 136 | main 不改写、提交签名 | 判断 | 署名行一句已转 `tests/scripts/attribution.py`（T29）并删 |
+| 137 | 许可 | 部分 | `scripts/deny.sh` |
+| 138 | macOS 签名与公证 | 机制 | `ci.sh` 缺即失败；删 |
+| 139–141 | 首批应用、安装包、常驻引擎 | 判断 | 消融定 |
+| 142 | 横幅只留字体缺失 | 部分 | `tests/scripts/banners.py` 只认路径、id 与 `Banner::new`，验不了内容 |
+| 143 | 数据只在 `data_dir`，不碰用户文档，卸载先问 | 判断 | 消融定 |
+| 144 | 文件类型只进“打开方式”，不挂载 LibreOffice 镜像 | 判断 | LibreOffice 一句已转 `tests/scripts/guides.py`（T29）并删 |
+| 145 | 八种语言、预览标记、公式 en-US | 部分 | 键集一致由测试保证 |
+| 146–147 | 外观、性能 | 判断 | 消融定 |
+| 148 | 动效 220 毫秒、减少动效、CPU 渲染时同样减少（设置里明选完整动效除外）、等待中的进度动画可循环到等待结束而减少动效下静止、空闲不重绘 | 判断 | 消融定 |
+| 149 | LOK 只经 `COMMANDS` 发 UNO；其余（链接、对话框、补丁、启动、端点） | 部分 | 一般执行只收 `commands::find` 的 id；复制、剪切、粘贴入口直接发 UNO；读状态用原名 |
+| 150 | 更新清单签名 | 部分 | 验签代码与测试 |
+| 151–156 | 单实例、命令行、R 宏、ElyMark、ElyMail、ElyAgent | 判断 | 消融定 |
+| 157 | 合并前 `pr.yml` 跑什么 | 复述 | `.github/workflows/pr.yml`；删 |
+| 158–159 | 审查、定时扫描与每周发布 | 判断（流程） | 全文在 `docs/standing.md`；消融定 |
+| 161–169 | 门禁：verify 通过是完成的唯一证据，三端同一条命令，可在多个 worktree 同时跑；单文件 1000 行与未使用代码由 verify 查 | 机制 | 用户 2026-12-06 定；命令由 T1 写入 |
+| 171–186 | 规则 12 条：不猜、只做要求的、错误暴露与日志、先写失败测试、不放宽检查、不出项目目录、文案用原文、注释一行十字、worktree 与分支、组件库优先、无大框套小框、未验证不写成已完成 | 判断 | 用户 2026-12-06 定；原“规则”10 条并入（重复的删，注释取更严的） |
+| 188–190 | 自进化：同类问题两次即转为 verify 的检查；放宽或删除检查只能提案 | 判断（流程） | 用户 2026-12-06 定 |
 
 T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`，由 `clippy.toml` 禁七个自起 gpui 的入口、只许 `ely-ui` 的 run.rs、pick.rs（文件选择器）与启动测试各起一处；关窗询问不用 `on_window_should_close`，由 `tests/scripts/guides.py` 禁该名。
 

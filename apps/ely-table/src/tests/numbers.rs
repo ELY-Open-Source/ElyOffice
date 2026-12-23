@@ -134,7 +134,7 @@ fn a_windows_print_shows_its_pages_then_prints() {
     });
     settle(
         &cx,
-        |app| matches!(&book.read(app).core.dialog, Some(ely_office::Dialog::Print { pages, .. }) if pages.len() == 2),
+        |app| matches!(&book.read(app).core.dialog, Some(ely_office::Dialog::Print { panel }) if panel.read(app).ready(app) && panel.read(app).picked(app).len() == 2),
     );
     let mut shown = gpui::VisualTestContext::from_window(window.into(), &cx);
     // The pictures load off the app thread; frames draw them.

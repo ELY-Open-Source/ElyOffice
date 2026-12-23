@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use anyhow::Context as _;
 use windows::{Data::Pdf::PdfPageRenderOptions, Graphics::Imaging::BitmapEncoder};
 
-use super::{open, rendered, winrt};
+use super::{open, points, rendered, winrt};
 
 /// Picture width in DIPs; Windows scales it.
 const WIDE: u32 = 480;
@@ -14,7 +14,7 @@ const WIDE: u32 = 480;
 #[derive(Clone, Debug)]
 pub struct Sheet {
     pub picture: PathBuf,
-    pub size: (f32, f32),
+    pub size: (f64, f64),
 }
 
 /// Draws each page of `pdf` into `folder` as a PNG.
@@ -27,21 +27,17 @@ fn pages(pdf: &Path, folder: &Path) -> anyhow::Result<Vec<Sheet>> {
     std::fs::create_dir_all(folder)
         .with_context(|| format!("{} cannot be made", folder.display()))?;
     let document = open(pdf)?;
-    let points = |dips: f32| dips * 72.0 / 96.0;
     let sheets = (0..document.PageCount()?)
         .map(|n| {
             let page = document.GetPage(n)?;
-            let size = page.Size()?;
+            let size = points(page.Size()?);
             let options = PdfPageRenderOptions::new()?;
             options.SetDestinationWidth(WIDE)?;
             let png = rendered(&page, &options, BitmapEncoder::PngEncoderId()?)?;
             let picture = folder.join(format!("page-{}.png", n + 1));
             std::fs::write(&picture, png)
                 .with_context(|| format!("{} cannot be written", picture.display()))?;
-            Ok(Sheet {
-                picture,
-                size: (points(size.Width), points(size.Height)),
-            })
+            Ok(Sheet { picture, size })
         })
         .collect::<anyhow::Result<Vec<_>>>()?;
     log::info!("print: {} pages drawn to preview", sheets.len());

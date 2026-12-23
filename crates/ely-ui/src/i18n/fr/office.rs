@@ -45,6 +45,42 @@ pub(super) const FR: &[(&str, &str)] = &[
     ),
     ("office.print.failed", "L’impression a échoué : {error}"),
     ("office.print.preview", "Aperçu avant impression"),
+    ("office.print.printer", "Imprimante"),
+    ("office.print.printer.none", "Aucune imprimante installée"),
+    (
+        "office.print.printer.unread",
+        "L’imprimante sélectionnée est indisponible : {error}",
+    ),
+    (
+        "office.print.copies.single",
+        "Cette imprimante n’imprime qu’une copie à la fois",
+    ),
+    ("office.print.range", "Plage de pages"),
+    ("office.print.range.all", "Toutes les pages"),
+    ("office.print.range.some", "Personnalisée"),
+    ("office.print.range.hint", "ex. 1-5, 8"),
+    (
+        "office.print.range.bad",
+        "Plage invalide ou aucune page dans cette plage",
+    ),
+    ("office.print.subset", "Paires et impaires"),
+    ("office.print.subset.all", "Impaires et paires"),
+    ("office.print.subset.odd", "Impaires seulement"),
+    ("office.print.subset.even", "Paires seulement"),
+    (
+        "office.print.subset.none",
+        "Aucune page correspondante dans la plage",
+    ),
+    (
+        "office.print.sides.single",
+        "Impression recto seul pour les pages impaires ou paires uniquement",
+    ),
+    (
+        "office.print.count",
+        "Pages : {pages} · Feuilles : {sheets}",
+    ),
+    ("office.print.system", "Dialogue système…"),
+    ("office.print.sent", "Envoyé à l’imprimante"),
     ("office.link.refused", "Ely n’ouvre pas ce type de lien."),
     (
         "office.link.malformed",

@@ -20,7 +20,8 @@ pub fn print_later<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
 }
 
 /// Opens the print panel after GPUI releases the app.
-pub(crate) fn print_now<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
+#[cfg(not(windows))]
+fn print_now<H: Tabs>(pdf: std::path::PathBuf, cx: &mut Context<H>) {
     let sides = ely_ui::settings::current(cx).two_sided;
     // The panel's modal loop calls back into GPUI.
     cx.spawn(async move |this, cx| {

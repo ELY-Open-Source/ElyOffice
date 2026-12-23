@@ -5,6 +5,8 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(windows)]
+pub mod pages;
+#[cfg(windows)]
 mod win;
 
 #[cfg(target_os = "linux")]
@@ -12,7 +14,10 @@ pub use linux::print_pdf;
 #[cfg(target_os = "macos")]
 pub use mac::print_pdf;
 #[cfg(windows)]
-pub use win::{Sheet, preview_pages, print_pdf};
+pub use win::{
+    Abilities, Fate, Order, Printer, Sheet, Tie, abilities, preview_pages, print_dialog,
+    print_with, printers,
+};
 
 /// Paper sizes round to whole points at worst.
 #[cfg(not(target_os = "macos"))]
@@ -28,7 +33,7 @@ fn holds((across, down): (f64, f64), (short, long): (f64, f64)) -> bool {
 }
 
 /// One paper holding every page, turned as needed.
-fn paper_for(sizes: &[(f64, f64)]) -> Option<(f64, f64)> {
+pub fn paper_for(sizes: &[(f64, f64)]) -> Option<(f64, f64)> {
     let long = sizes
         .iter()
         .map(|(w, h)| w.max(*h))

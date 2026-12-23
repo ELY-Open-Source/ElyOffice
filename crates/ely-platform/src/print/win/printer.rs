@@ -6,29 +6,34 @@ use windows::{
         Foundation::{GlobalFree, HGLOBAL, POINT},
         Graphics::{
             Gdi::{
-                DEVMODE_DUPLEX, DEVMODEW, DM_DUPLEX, DM_IN_BUFFER, DM_ORIENTATION, DM_OUT_BUFFER,
-                DM_PAPERLENGTH, DM_PAPERSIZE, DM_PAPERWIDTH, DMDUP_HORIZONTAL, DMDUP_SIMPLEX,
-                DMDUP_VERTICAL, DMORIENT_LANDSCAPE, DMORIENT_PORTRAIT, DMPAPER_USER,
+                DEVMODE_DUPLEX, DEVMODEW, DM_COLLATE, DM_COPIES, DM_DUPLEX, DM_IN_BUFFER,
+                DM_ORIENTATION, DM_OUT_BUFFER, DM_PAPERLENGTH, DM_PAPERSIZE, DM_PAPERWIDTH,
+                DMCOLLATE_TRUE, DMDUP_HORIZONTAL, DMDUP_SIMPLEX, DMDUP_VERTICAL,
+                DMORIENT_LANDSCAPE, DMORIENT_PORTRAIT, DMPAPER_USER,
             },
             Printing::{
-                ClosePrinter, DocumentPropertiesW, GetDefaultPrinterW, OpenPrinterW, PRINTER_HANDLE,
+                ClosePrinter, DocumentPropertiesW, EnumPrintersW, GetDefaultPrinterW, OpenPrinterW,
+                PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_HANDLE, PRINTER_INFO_4W,
             },
         },
-        Storage::Xps::{DC_PAPERS, DC_PAPERSIZE, DeviceCapabilitiesW},
+        Storage::Xps::{
+            DC_COLLATE, DC_COPIES, DC_DUPLEX, DC_PAPERS, DC_PAPERSIZE, DeviceCapabilitiesW,
+        },
         System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock},
         UI::Controls::Dialogs::DEVNAMES,
     },
     core::{PCWSTR, PWSTR},
 };
 
-use super::wide;
+use super::{Abilities, wide};
 use crate::settings::Sides;
 
-/// `printer`'s settings, set to the document's paper and sides.
+/// `printer`'s settings, set to the paper, sides and copies.
 pub(super) fn settings(
     printer: &[u16],
     (width, height): (f64, f64),
     sides: Sides,
+    copies: u32,
 ) -> anyhow::Result<Devmode> {
     let name = PCWSTR(printer.as_ptr());
     let mut handle = PRINTER_HANDLE::default();
@@ -88,8 +93,11 @@ pub(super) fn settings(
             } else {
                 DMORIENT_PORTRAIT
             } as i16;
+            // The printer's own default may be more than one.
+            paper.dmCopies = i16::try_from(copies).context("too many copies")?;
         }
-        fields.dmFields |= DM_ORIENTATION;
+        fields.dmCollate = DMCOLLATE_TRUE;
+        fields.dmFields |= DM_ORIENTATION | DM_COPIES | DM_COLLATE;
         if let Some(duplex) = duplex(sides) {
             fields.dmDuplex = duplex;
             fields.dmFields |= DM_DUPLEX;
@@ -117,6 +125,56 @@ pub(super) fn settings(
     settings
 }
 
+/// Fails when the driver changed the sides or copies asked.
+pub(super) fn kept(settings: &mut Devmode, sides: Sides, copies: u32) -> anyhow::Result<()> {
+    let now = settings.duplex();
+    if duplex(sides).is_some_and(|asked| asked != now) {
+        bail!("the printer does not keep the sides chosen");
+    }
+    if settings.copies() != (i16::try_from(copies)?, true) {
+        bail!("the printer does not keep the copies chosen");
+    }
+    Ok(())
+}
+
+/// Sets one side in the dialog's `settings`; the rest stays.
+pub(super) fn one_sided(printer: &[u16], settings: &mut Devmode) -> anyhow::Result<()> {
+    let name = PCWSTR(printer.as_ptr());
+    let copies = settings.copies();
+    let fields = settings.fields();
+    fields.dmDuplex = DMDUP_SIMPLEX;
+    fields.dmFields |= DM_DUPLEX;
+    let mut handle = PRINTER_HANDLE::default();
+    unsafe { OpenPrinterW(name, &mut handle, None) }.context("the printer cannot be opened")?;
+    let set = || -> anyhow::Result<Devmode> {
+        // The driver may have changed since the dialog.
+        let bytes = unsafe { DocumentPropertiesW(None, handle, name, None, None, 0) };
+        let bytes = usize::try_from(bytes).context("the printer gives no settings")?;
+        let mut merged = Devmode::zeroed(bytes.max(settings.bytes));
+        answered(unsafe {
+            DocumentPropertiesW(
+                None,
+                handle,
+                name,
+                Some(merged.as_mut_ptr()),
+                Some(settings.as_ptr()),
+                DM_IN_BUFFER.0 | DM_OUT_BUFFER.0,
+            )
+        })?;
+        Ok(merged)
+    };
+    let merged = set();
+    unsafe { ClosePrinter(handle) }?;
+    *settings = merged?;
+    if settings.duplex() != DMDUP_SIMPLEX {
+        bail!("the printer does not keep the sides chosen");
+    }
+    if settings.copies() != copies {
+        bail!("the printer does not keep the copies chosen");
+    }
+    Ok(())
+}
+
 /// Windows calls long-edge binding vertical.
 fn duplex(sides: Sides) -> Option<DEVMODE_DUPLEX> {
     match sides {
@@ -127,47 +185,94 @@ fn duplex(sides: Sides) -> Option<DEVMODE_DUPLEX> {
     }
 }
 
+/// Ids are 16 bits: more forms would repeat one.
+const FORMS: usize = 1 << 16;
+
 /// The printer's forms: id, then size in tenth millimetres.
 fn forms(printer: PCWSTR, settings: &Devmode) -> anyhow::Result<Vec<(u16, i32, i32)>> {
-    let count = unsafe {
+    // Neither answer takes a length, and forms come and go.
+    let mut ids = vec![0u16; FORMS];
+    let mut sizes = vec![POINT::default(); FORMS];
+    let ask = |what, into| unsafe {
         DeviceCapabilitiesW(
             printer,
             PCWSTR::null(),
-            DC_PAPERS,
-            None,
+            what,
+            Some(into),
             Some(settings.as_ptr()),
         )
     };
-    let count = usize::try_from(count).context("the printer lists no forms")?;
-    let mut ids = vec![0u16; count];
-    let mut sizes = vec![POINT::default(); count];
-    let listed = [
-        unsafe {
-            DeviceCapabilitiesW(
-                printer,
-                PCWSTR::null(),
-                DC_PAPERS,
-                Some(PWSTR(ids.as_mut_ptr())),
-                Some(settings.as_ptr()),
-            )
-        },
-        unsafe {
-            DeviceCapabilitiesW(
-                printer,
-                PCWSTR::null(),
-                DC_PAPERSIZE,
-                Some(PWSTR(sizes.as_mut_ptr().cast())),
-                Some(settings.as_ptr()),
-            )
-        },
-    ];
-    if listed != [count as i32; 2] {
+    let listed = ask(DC_PAPERS, PWSTR(ids.as_mut_ptr()));
+    let sized = ask(DC_PAPERSIZE, PWSTR(sizes.as_mut_ptr().cast()));
+    let count = usize::try_from(listed).context("the printer lists no forms")?;
+    if listed != sized {
         bail!("the printer's forms changed while read");
     }
     Ok(ids
         .into_iter()
         .zip(sizes)
+        .take(count)
         .map(|(id, size)| (id, size.x, size.y))
+        .collect())
+}
+
+/// What the driver does on `paper`; fails when away.
+pub(super) fn speaks(printer: &[u16], paper: (f64, f64)) -> anyhow::Result<Abilities> {
+    let ask = |what| unsafe {
+        DeviceCapabilitiesW(PCWSTR(printer.as_ptr()), PCWSTR::null(), what, None, None)
+    };
+    let two_sided = match ask(DC_DUPLEX) {
+        0 => false,
+        1 => true,
+        _ => bail!("the printer does not answer"),
+    };
+    let copies = match ask(DC_COLLATE) {
+        1 => ask(DC_COPIES).max(1) as u32,
+        _ => 1,
+    };
+    // An envelope may have one side where A4 has two.
+    let mut own = settings(printer, paper, Sides::Printer, 1)?;
+    let both = two_sided && own.duplex() != DMDUP_SIMPLEX;
+    Ok(Abilities {
+        two_sided,
+        both,
+        copies,
+    })
+}
+
+/// Each installed printer's name, ending in a nul.
+pub(super) fn listed() -> anyhow::Result<Vec<Vec<u16>>> {
+    let flags = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS;
+    let (mut needed, mut count) = (0, 0);
+    // Level 4 comes from the registry; no printer is asked.
+    let _ = unsafe { EnumPrintersW(flags, PCWSTR::null(), 4, None, &mut needed, &mut count) };
+    if needed == 0 {
+        return Ok(Vec::new());
+    }
+    let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
+    let bytes = unsafe {
+        std::slice::from_raw_parts_mut(buffer.as_mut_ptr().cast::<u8>(), needed as usize)
+    };
+    unsafe {
+        EnumPrintersW(
+            flags,
+            PCWSTR::null(),
+            4,
+            Some(bytes),
+            &mut needed,
+            &mut count,
+        )
+    }
+    .context("the printers cannot be listed")?;
+    let infos = unsafe {
+        std::slice::from_raw_parts(buffer.as_ptr().cast::<PRINTER_INFO_4W>(), count as usize)
+    };
+    Ok(infos
+        .iter()
+        .map(|info| {
+            let name = unsafe { info.pPrinterName.as_wide() };
+            name.iter().copied().chain([0]).collect()
+        })
         .collect())
 }
 
@@ -249,6 +354,10 @@ impl Devmode {
             )
         };
         unlock(block);
+        let fields = settings.fields();
+        if usize::from(fields.dmSize) + usize::from(fields.dmDriverExtra) > bytes {
+            bail!("the dialog gave broken printer settings");
+        }
         Ok(settings)
     }
 
@@ -258,6 +367,28 @@ impl Devmode {
 
     fn as_mut_ptr(&mut self) -> *mut DEVMODEW {
         self.words.as_mut_ptr().cast()
+    }
+
+    /// The sides it prints; unset or unknown is one.
+    fn duplex(&mut self) -> DEVMODE_DUPLEX {
+        let fields = self.fields();
+        match fields.dmDuplex {
+            both @ (DMDUP_VERTICAL | DMDUP_HORIZONTAL) if fields.dmFields.contains(DM_DUPLEX) => {
+                both
+            }
+            _ => DMDUP_SIMPLEX,
+        }
+    }
+
+    /// How many copies, and whether each stays together.
+    fn copies(&mut self) -> (i16, bool) {
+        let fields = self.fields();
+        let made = match fields.dmFields.contains(DM_COPIES) {
+            true => unsafe { fields.Anonymous1.Anonymous1.dmCopies },
+            false => 1,
+        };
+        let together = fields.dmFields.contains(DM_COLLATE) && fields.dmCollate == DMCOLLATE_TRUE;
+        (made, together || made == 1)
     }
 
     fn fields(&mut self) -> &mut DEVMODEW {
@@ -323,66 +454,17 @@ fn answered(code: i32) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use windows::{
-        Win32::{
-            Graphics::{
-                Gdi::{DMDUP_HORIZONTAL, DMDUP_SIMPLEX, DMDUP_VERTICAL},
-                Printing::{
-                    EnumPrintersW, PRINTER_ENUM_CONNECTIONS, PRINTER_ENUM_LOCAL, PRINTER_INFO_4W,
-                },
-            },
-            Storage::Xps::{DC_DUPLEX, DeviceCapabilitiesW},
-        },
-        core::PCWSTR,
-    };
+    use windows::Win32::Graphics::Gdi::{DMDUP_HORIZONTAL, DMDUP_SIMPLEX, DMDUP_VERTICAL};
 
-    use super::{duplex, settings};
+    use super::{duplex, kept, listed, one_sided, settings, speaks};
     use crate::settings::Sides;
+
+    const A4: (f64, f64) = (595.0, 842.0);
 
     /// An installed printer whose driver prints both sides.
     fn two_sided() -> Option<Vec<u16>> {
-        let flags = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS;
-        let (mut needed, mut count) = (0, 0);
-        // Asked with no buffer, it fails and gives the size.
-        let _ = unsafe { EnumPrintersW(flags, PCWSTR::null(), 4, None, &mut needed, &mut count) };
-        let mut buffer = vec![0u64; (needed as usize).div_ceil(8)];
-        let bytes = unsafe {
-            std::slice::from_raw_parts_mut(buffer.as_mut_ptr().cast::<u8>(), needed as usize)
-        };
-        unsafe {
-            EnumPrintersW(
-                flags,
-                PCWSTR::null(),
-                4,
-                Some(bytes),
-                &mut needed,
-                &mut count,
-            )
-        }
-        .expect("printers listed");
-        let infos = unsafe {
-            std::slice::from_raw_parts(buffer.as_ptr().cast::<PRINTER_INFO_4W>(), count as usize)
-        };
-        infos
-            .iter()
-            .map(|info| {
-                unsafe { info.pPrinterName.as_wide() }
-                    .iter()
-                    .copied()
-                    .chain([0])
-                    .collect::<Vec<u16>>()
-            })
-            .find(|name| {
-                1 == unsafe {
-                    DeviceCapabilitiesW(
-                        PCWSTR(name.as_ptr()),
-                        PCWSTR::null(),
-                        DC_DUPLEX,
-                        None,
-                        None,
-                    )
-                }
-            })
+        let mut printers = listed().expect("printers listed").into_iter();
+        printers.find(|name| speaks(name, A4).is_ok_and(|able| able.two_sided))
     }
 
     #[test]
@@ -390,21 +472,39 @@ mod tests {
         let Some(printer) = two_sided() else {
             return eprintln!("SKIP: no printer here prints both sides");
         };
-        let a4 = (595.0, 842.0);
         for (sides, duplex) in [
             (Sides::Long, DMDUP_VERTICAL),
             (Sides::Short, DMDUP_HORIZONTAL),
             (Sides::One, DMDUP_SIMPLEX),
         ] {
-            assert_eq!(
-                settings(&printer, a4, sides)
-                    .expect("settings")
-                    .fields()
-                    .dmDuplex,
-                duplex,
-                "{sides:?}"
-            );
+            let mut settings = settings(&printer, A4, sides, 1).expect("settings");
+            assert_eq!(settings.fields().dmDuplex, duplex, "{sides:?}");
+            kept(&mut settings, sides, 1).expect("the driver keeps them");
+            let other = match sides {
+                Sides::One => Sides::Long,
+                _ => Sides::One,
+            };
+            kept(&mut settings, other, 1).expect_err("other sides than set");
+            one_sided(&printer, &mut settings).expect("one side again");
+            kept(&mut settings, Sides::One, 1).expect("whatever the dialog set");
+            let most = speaks(&printer, A4).expect("answers").copies.min(3);
+            let mut settings = super::settings(&printer, A4, sides, most).expect("settings");
+            one_sided(&printer, &mut settings).expect("one side again");
+            kept(&mut settings, Sides::One, most).expect("the copies stay");
         }
         assert_eq!(duplex(Sides::Printer), None, "the printer's own stays");
+    }
+
+    #[test]
+    fn a_printer_keeps_the_copies_it_says_it_makes() {
+        for printer in listed().expect("printers listed") {
+            let Ok(able) = speaks(&printer, A4) else {
+                continue;
+            };
+            let copies = able.copies.min(3);
+            let mut settings = settings(&printer, A4, Sides::One, copies).expect("settings");
+            kept(&mut settings, Sides::One, copies).expect("copies kept together");
+            kept(&mut settings, Sides::One, copies + 1).expect_err("another count");
+        }
     }
 }

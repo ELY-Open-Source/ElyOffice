@@ -52,7 +52,7 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 | 对话框 | `overlays::{Dialog, ConfirmDialog, AlertDialog, PromptDialog, Popover}` |
 | 反馈 | `feedback::{Toaster, ToastViewport, SaveState, SavingIndicator, SyncStatus, Alert, Banner, EmptyState, ErrorView}` `shell::{OfflineIndicator, CrashReporter, UpdateDialog}` |
 | 设置 | `settings::{SettingsLayout, SettingsSection, SettingsRow, ThemeSelector, KeyboardShortcutsList, StorageSettings, PrivacySettings}` |
-| Doc | `documents::{PrintPreview, TemplatePicker, WordCount, PageThumbnailList}` `editor::{FindWidget}` `collab::{CommentSidebar, Thread, Comment, Peer}` `lists::{List, ListItem}` |
+| Doc | `documents::{TemplatePicker, WordCount, PageThumbnailList}` `editor::{FindWidget}` `collab::{CommentSidebar, Thread, Comment, Peer}` `lists::{List, ListItem}` |
 | Table | `tables::{PivotTable, FilterBuilder, SortBuilder}` `misc::{CsvImporter, ExportDialog}` `editor::{CompletionMenu, SignatureHelp, FindWidget}` `forms::{CheckboxGroup, ColorPalette}` |
 | Mail | `mail::{MailboxList, MailList, MailThreadView, MailReader, MailComposer, SignatureEditor, ScheduleSend}`；正文以 `documents::{MarkdownRenderer, RightPress}` 的 `selectable` 选中复制，右键菜单由 ElyMail 建 |
 | Tree | `git::{ChangesList, CommitInput, CommitList, lanes, DiffViewer, ConflictResolver, BlameView, BranchList, TagList, StashList, FileHistory}` |
@@ -78,6 +78,7 @@ site/        官网（Vite、pnpm、TypeScript，无框架）；site/video 是�
 | Doc 工具栏 | ElyDoc 的 `props/bar.rs` |
 | CSV 导入的编码、分隔符、引号、列类型 | `apps/ely-table` 的 `text.rs` |
 | 导出格式与说明 | 各 app，用 `overlays::Dialog` 组合 |
+| Windows 打印预览的设置 | `ely_office` 的 `preview/` |
 | 幻灯片缩略图条 | `apps/ely-show` 的 `slides.rs` |
 | PDF 页面缩略图 | `apps/ely-pdf` 的 `side.rs` |
 | 演示的参考线 | 补丁 0027，`apps/ely-show` 的 `guides.rs` |

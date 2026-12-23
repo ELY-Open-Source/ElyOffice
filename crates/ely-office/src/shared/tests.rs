@@ -11,7 +11,7 @@ use gpui::{App, AppContext as _, Context, Entity, FocusHandle, TestAppContext, W
 use crate::{Core, Engine, Host, Keeping, Kind, Load, Recovering as _, Stopping as _, View};
 
 /// An engine that only counts its restarts.
-struct Counter;
+pub(crate) struct Counter;
 
 impl Engine for Counter {
     type Worker = usize;
@@ -86,8 +86,8 @@ impl Engine for Counter {
     }
 }
 
-struct Pane {
-    core: Core<Self>,
+pub(crate) struct Pane {
+    pub(crate) core: Core<Self>,
 }
 
 impl Host for Pane {
@@ -112,7 +112,7 @@ impl Host for Pane {
 }
 
 /// Two windows over one record kept in `dir`.
-fn panes(dir: &Path, cx: &mut TestAppContext) -> [Entity<Pane>; 2] {
+pub(crate) fn panes(dir: &Path, cx: &mut TestAppContext) -> [Entity<Pane>; 2] {
     cx.update(ely_gpui_component::init_for_tests);
     cx.update(|cx| ely_ui::i18n::install_as("en-US", cx));
     let stop: crate::Stop = Arc::new(|| Ok(()));

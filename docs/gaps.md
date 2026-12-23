@@ -16,6 +16,7 @@
 | CSV 导入的编码、分隔符、引号、列类型（`misc::CsvImporter` 只读逗号 CSV、映射到属主字段，文案写死英文） | `apps/ely-table` 的 `text.rs`，内核按选项导入 |
 | 导出格式与说明（`misc::ExportDialog` 无 TSV，文案写死英文，不能附说明） | 各 app，用 `overlays::Dialog` 组合 |
 | 幻灯片缩略图条（`documents::PageThumbnailList` 只收图片路径，无隐藏标记、右键菜单与重排） | `apps/ely-show` 的 `slides.rs`，内核按页绘制到内存图 |
+| Windows 打印预览的设置：`documents::PrintPreview::laid_out` 只有页图与打印、取消，放不进打印机、页面范围、奇偶页与双面，也不能只显示选中的页 | `ely_office` 的 `preview/`，桌面照组件的布局画，控件用组件库的 `Select`、`NumberInput`、`TextInput`；待回到组件库 |
 | PDF 页面缩略图（同上，且一次铺全部页，不合 PERF-05） | `apps/ely-pdf` 的 `side.rs`，`uniform_list` 只画可见行，worker 按需渲染 |
 | 演示的参考线：LOK 不把参考线画进图块，也无参考线接口 | 补丁 0027 读写参考线；`apps/ely-show` 的 `guides.rs` 画在画布上，拖动移动，拖出幻灯片即删除 |
 | 倒计时的警示色：主题的深色警告色上白字只有 1.9:1（危险色 3.0:1），大号数字要 3:1 | ElyShow 的 `timer/draw.rs` 用固定的橙 `#e05d00`（3.7:1）与红 `#d32626`（5.2:1）配白字，时钟在幻灯片上，幻灯片照文件原色、不随深浅色；到时效果的彩纸与气球同为固定色（`timer/ending.rs`） |

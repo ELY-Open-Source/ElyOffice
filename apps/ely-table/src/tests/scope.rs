@@ -110,7 +110,7 @@ fn a_selection_sends_its_one_range_on_any_sheet() {
     #[cfg(windows)]
     settle(
         &cx,
-        |app| matches!(&book.read(app).core.dialog, Some(ely_office::Dialog::Print { pages, .. }) if pages.len() == 1),
+        |app| matches!(&book.read(app).core.dialog, Some(ely_office::Dialog::Print { panel }) if panel.read(app).picked(app).len() == 1),
     );
     #[cfg(target_os = "linux")]
     {

@@ -42,12 +42,10 @@ pub enum Dialog {
         link: String,
         path: PathBuf,
     },
-    /// Windows: the pages before the system print dialog.
+    /// Windows: the pages and how they print.
     #[cfg(windows)]
     Print {
-        pdf: PathBuf,
-        folder: PathBuf,
-        pages: Rc<Vec<ely_gpui_component::documents::DocPage>>,
+        panel: Entity<crate::preview::Panel>,
     },
 }
 
@@ -164,9 +162,7 @@ pub trait Dialogs: Host {
                     })
             }
             #[cfg(windows)]
-            Dialog::Print { pdf, folder, pages } => {
-                return Some(crate::preview::card(this, (pdf, folder, pages), cx));
-            }
+            Dialog::Print { panel } => return Some(crate::preview::card(this, panel, cx)),
             Dialog::Unsaved { tab, after } => {
                 let (tab, after) = (*tab, *after);
                 let title = text(cx, "office.unsaved.title", &[("name", &name(tab))]);

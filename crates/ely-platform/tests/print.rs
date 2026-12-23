@@ -6,14 +6,21 @@ use std::path::Path;
 /// Pages of `sizes` points, each with an inch square.
 #[cfg(not(target_os = "macos"))]
 fn fixture(path: &Path, sizes: &[(f32, f32)]) {
+    let pages: Vec<_> = sizes.iter().map(|&size| (size, 72)).collect();
+    squares(path, &pages);
+}
+
+/// Pages by size, each with a square that far in.
+#[cfg(not(target_os = "macos"))]
+fn squares(path: &Path, pages: &[((f32, f32), i64)]) {
     use lopdf::{Document, Object, Stream, dictionary};
 
     let mut document = Document::with_version("1.7");
     let tree = document.new_object_id();
-    let kids: Vec<Object> = sizes
+    let kids: Vec<Object> = pages
         .iter()
-        .map(|&(width, height)| {
-            let square = format!("0 g 72 {} 72 72 re f", height - 144.0);
+        .map(|&((width, height), left)| {
+            let square = format!("0 g {left} {} 72 72 re f", height - 144.0);
             let content = document.add_object(Stream::new(dictionary! {}, square.into_bytes()));
             let media: Vec<Object> = vec![0.into(), 0.into(), width.into(), height.into()];
             document
@@ -70,11 +77,7 @@ fn main() {
     fixture(&source, &[(1000.0, 600.0)]);
     let job = folder.path().join("custom-job.pdf");
     unsafe { std::env::set_var("ELY_PRINT_TO", &job) };
-    let error = futures::executor::block_on(ely_platform::print::print_pdf(
-        &source,
-        ely_platform::settings::Sides::Printer,
-    ))
-    .expect_err("no such paper");
+    let error = send(&source, order(0..1)).expect_err("no such paper");
     assert!(
         error
             .to_string()
@@ -84,11 +87,7 @@ fn main() {
     assert!(!job.exists(), "nothing printed");
     // 1.6 mm past A4: refused, not cut.
     fixture(&source, &[(600.0, 842.0)]);
-    let error = futures::executor::block_on(ely_platform::print::print_pdf(
-        &source,
-        ely_platform::settings::Sides::Printer,
-    ))
-    .expect_err("past A4");
+    let error = send(&source, order(0..1)).expect_err("past A4");
     assert!(
         error
             .to_string()
@@ -96,7 +95,80 @@ fn main() {
         "{error}"
     );
     assert!(!job.exists(), "nothing printed");
+    chosen(folder.path());
     println!("print: windows ok");
+}
+
+/// Only the chosen pages print, on the paper they need.
+#[cfg(windows)]
+fn chosen(folder: &Path) {
+    use ely_platform::{print::pages, settings::Sides};
+    let source = folder.join("five.pdf");
+    let (a4, a3) = ((595.0, 842.0), (842.0, 1191.0));
+    // Page n's square is n inches in; four is A3.
+    let five = [(a4, 72), (a4, 144), (a4, 216), (a3, 288), (a4, 360)];
+    squares(&source, &five);
+    let job = folder.join("five-job.pdf");
+    unsafe { std::env::set_var("ELY_PRINT_TO", &job) };
+    let odd = |pages: Vec<u32>| {
+        let pages = pages.into_iter().filter(|&n| pages::Subset::Odd.holds(n));
+        order(pages)
+    };
+    assert!(send(&source, odd((0..5).collect())).expect("prints"));
+    assert_eq!(papers(&job), [(595, 842); 3], "no A3 for pages left out");
+    let marks = |page: u32| -> Vec<u32> {
+        (1..=5)
+            .filter(|&inch| windows_page::dark(&job, page, (72 * inch + 36, 108)))
+            .collect()
+    };
+    assert_eq!([marks(0), marks(1), marks(2)], [[1], [3], [5]]);
+    std::fs::remove_file(&job).expect("the job is ours");
+    let range = pages::named("2-5", 5).expect("a range");
+    assert!(send(&source, odd(range)).expect("prints"));
+    assert_eq!([marks(0), marks(1)], [[3], [5]], "odd pages of 2-5");
+    std::fs::remove_file(&job).expect("the job is ours");
+    // The file printer has one side: refused before it starts.
+    let both = ely_platform::print::Order {
+        sides: Sides::Long,
+        ..order(0..3)
+    };
+    let error = send(&source, both).expect_err("one side only");
+    assert!(error.to_string().contains("both sides"), "{error}");
+    assert!(!job.exists(), "nothing printed");
+    // A preview closed first leaves nothing to print.
+    let (begun, mut told) = futures::channel::oneshot::channel();
+    let fate = std::sync::Arc::new(ely_platform::print::Fate::default());
+    fate.leave();
+    let tie = ely_platform::print::Tie { begun, fate };
+    let printed =
+        futures::executor::block_on(ely_platform::print::print_with(&source, order(0..3), tie));
+    assert!(!printed.expect("ends"), "not printed");
+    assert!(told.try_recv().is_err() && !job.exists(), "never began");
+}
+
+/// `pages` once, one-sided, on the default printer.
+#[cfg(windows)]
+fn order(pages: impl IntoIterator<Item = u32>) -> ely_platform::print::Order {
+    ely_platform::print::Order {
+        printer: String::new(),
+        copies: 1,
+        sides: ely_platform::settings::Sides::Printer,
+        pages: pages.into_iter().collect(),
+    }
+}
+
+/// Prints; the start is told exactly when it printed.
+#[cfg(windows)]
+fn send(source: &Path, order: ely_platform::print::Order) -> anyhow::Result<bool> {
+    let (begun, mut told) = futures::channel::oneshot::channel();
+    let tie = ely_platform::print::Tie {
+        begun,
+        fate: Default::default(),
+    };
+    let printed = futures::executor::block_on(ely_platform::print::print_with(source, order, tie));
+    let began = matches!(told.try_recv(), Ok(Some(())));
+    assert_eq!(began, matches!(printed, Ok(true)), "the start is told");
+    printed
 }
 
 /// Prints `sizes` through the file printer; the job's PDF.
@@ -107,14 +179,8 @@ fn printed(folder: &Path, name: &str, sizes: &[(f32, f32)]) -> std::path::PathBu
     let job = folder.join(format!("{name}-job.pdf"));
     // Before any thread starts: the job goes to a file.
     unsafe { std::env::set_var("ELY_PRINT_TO", &job) };
-    assert!(
-        futures::executor::block_on(ely_platform::print::print_pdf(
-            &source,
-            ely_platform::settings::Sides::Printer
-        ))
-        .expect("prints"),
-        "printed"
-    );
+    let every = order(0..sizes.len() as u32);
+    assert!(send(&source, every).expect("prints"), "printed");
     job
 }
 

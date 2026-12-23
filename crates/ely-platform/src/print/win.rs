@@ -1,8 +1,8 @@
-//! Windows: the system print dialog; Windows' PDF renderer draws.
+//! Windows: the print job and dialog; Windows' PDF renderer draws.
 
 use std::path::Path;
 
-use anyhow::{Context as _, anyhow, bail};
+use anyhow::{Context as _, bail};
 use windows::{
     Data::Pdf::{PdfDocument, PdfPage, PdfPageRenderOptions},
     Foundation::{Rect, Size},
@@ -12,7 +12,7 @@ use windows::{
         Streams::{DataReader, InMemoryRandomAccessStream},
     },
     Win32::{
-        Foundation::ERROR_CANCELLED,
+        Foundation::{ERROR_CANCELLED, HWND},
         Graphics::Gdi::{
             BITMAPINFO, CreateDCW, DIB_RGB_COLORS, DeleteDC, GM_ADVANCED, GetDeviceCaps, HDC,
             LOGPIXELSX, LOGPIXELSY, PHYSICALHEIGHT, PHYSICALOFFSETX, PHYSICALOFFSETY,
@@ -32,14 +32,16 @@ use windows::{
     core::{GUID, HSTRING, PCWSTR},
 };
 
+mod direct;
 mod preview;
 mod printer;
 
+pub use direct::{
+    Abilities, Fate, Order, Printer, Tie, abilities, print_dialog, print_with, printers,
+};
 pub use preview::{Sheet, preview_pages};
 
-use printer::{Devmode, default_printer, device, free, global, names, settings};
-
-use crate::settings::Sides;
+use printer::{Devmode, device, free, global, names};
 
 /// The printer tests write their job to a file with.
 const TO_FILE: &str = "Microsoft Print to PDF";
@@ -48,43 +50,7 @@ const BAND: usize = 32 << 20;
 /// The probe's width, in pixels asked.
 const PROBE: u32 = 200;
 
-/// Shows the print dialog, then prints; false when cancelled.
-pub async fn print_pdf(pdf: &Path, sides: Sides) -> anyhow::Result<bool> {
-    let pdf = std::path::absolute(pdf)?;
-    let sizes = {
-        let pdf = pdf.clone();
-        super::off(move || winrt(|| sizes(&open(&pdf)?))).await?
-    };
-    let paper =
-        super::paper_for(&sizes).ok_or_else(|| anyhow!("{} has no pages", pdf.display()))?;
-    log::info!("print: paper {}x{} points", paper.0, paper.1);
-    let every = (0..sizes.len() as u32).collect();
-    // Tests read the real job: written by the file printer.
-    let job = match crate::env::value("ELY_PRINT_TO") {
-        Some(to) => {
-            let printer = wide(TO_FILE);
-            let settings = settings(&printer, paper, sides)?;
-            Job {
-                printer,
-                settings,
-                pages: every,
-                output: Some(wide(&to)),
-            }
-        }
-        None => match ask(every, paper, sides)? {
-            Some(job) => job,
-            None => {
-                log::info!("print: the dialog was cancelled");
-                return Ok(false);
-            }
-        },
-    };
-    let printed = super::off(move || winrt(|| job.print(&pdf))).await?;
-    log::info!("print: the job ended, printed {printed}");
-    Ok(printed)
-}
-
-/// What the dialog chose.
+/// A print ready to start.
 struct Job {
     printer: Vec<u16>,
     settings: Devmode,
@@ -94,8 +60,7 @@ struct Job {
 
 impl Job {
     /// Draws the chosen pages; false when its save prompt cancels.
-    fn print(self, pdf: &Path) -> anyhow::Result<bool> {
-        let document = open(pdf)?;
+    fn print(self, document: &PdfDocument, tie: Tie) -> anyhow::Result<bool> {
         let dc = unsafe {
             CreateDCW(
                 PCWSTR::null(),
@@ -110,14 +75,14 @@ impl Job {
                 std::io::Error::last_os_error()
             );
         }
-        let printed = self.draw(&document, dc);
+        let printed = self.draw(document, dc, tie);
         if !unsafe { DeleteDC(dc) }.as_bool() {
             log::warn!("print: the printer's context stays open");
         }
         printed
     }
 
-    fn draw(&self, document: &PdfDocument, dc: HDC) -> anyhow::Result<bool> {
+    fn draw(&self, document: &PdfDocument, dc: HDC, tie: Tie) -> anyhow::Result<bool> {
         // The driver may have swapped our paper; nothing is cut.
         let paper = Paper::of(dc);
         for &n in &self.pages {
@@ -143,12 +108,25 @@ impl Job {
                 .map_or(PCWSTR::null(), |output| PCWSTR(output.as_ptr())),
             ..Default::default()
         };
+        if tie.fate.left() {
+            log::info!("print: the preview closed before the job began");
+            return Ok(false);
+        }
         if unsafe { StartDocW(dc, &info) } <= 0 {
             let error = std::io::Error::last_os_error();
             if error.raw_os_error() == Some(ERROR_CANCELLED.0 as i32) {
                 return Ok(false);
             }
             bail!("the printer refused the job: {error}");
+        }
+        // A slow printer may answer after the preview closed.
+        if !tie.fate.begin() {
+            unsafe { AbortDoc(dc) };
+            log::info!("print: the preview closed before the printer answered");
+            return Ok(false);
+        }
+        if tie.begun.send(()).is_err() {
+            log::info!("print: the job began after its window closed");
         }
         let drawn = scale(document).and_then(|scale| {
             self.pages
@@ -169,25 +147,64 @@ impl Job {
     }
 }
 
-/// Shows the dialog over the active window; None when cancelled.
-fn ask(every: Vec<u32>, paper: (f64, f64), sides: Sides) -> anyhow::Result<Option<Job>> {
+/// What the dialog starts on.
+struct Ready {
+    printer: Vec<u16>,
+    settings: Devmode,
+    pages: Vec<u32>,
+    count: u32,
+}
+
+/// The window in front, to own the dialog.
+fn owner() -> anyhow::Result<HWND> {
     let owner = unsafe { GetActiveWindow() };
     if owner.is_invalid() {
         bail!("no window is active to own the print dialog");
     }
-    let printer = default_printer()?;
-    let settings = settings(&printer, paper, sides)?;
-    let mut ranges = [PRINTPAGERANGE::default(); 32];
+    Ok(owner)
+}
+
+/// The dialog's ranges for `pages`, none for all `count`.
+fn slots(pages: &[u32], count: u32) -> Vec<PRINTPAGERANGE> {
+    if pages.len() as u32 == count {
+        return Vec::new();
+    }
+    super::pages::runs(pages)
+        .into_iter()
+        .map(|(first, last)| PRINTPAGERANGE {
+            nFromPage: first,
+            nToPage: last,
+        })
+        .collect()
+}
+
+/// The dialog on `ready`; None when cancelled.
+fn ask(owner: HWND, ready: Ready) -> anyhow::Result<Option<Job>> {
+    let Ready {
+        printer,
+        settings,
+        pages,
+        count,
+    } = ready;
+    let mut ranges = slots(&pages, count);
+    let given = ranges.len();
+    let mut flags = PD_NOSELECTION | PD_NOCURRENTPAGE | PD_USEDEVMODECOPIESANDCOLLATE;
+    if given > 0 {
+        flags |= PD_PAGENUMS;
+    }
+    // Room for more than were given.
+    ranges.resize(given.max(32), PRINTPAGERANGE::default());
     let mut dialog = PRINTDLGEXW {
         lStructSize: size_of::<PRINTDLGEXW>() as u32,
         hwndOwner: owner,
         hDevMode: global(settings.bytes())?,
         hDevNames: global(&names(&printer))?,
-        Flags: PD_NOSELECTION | PD_NOCURRENTPAGE | PD_USEDEVMODECOPIESANDCOLLATE,
+        Flags: flags,
+        nPageRanges: given as u32,
         nMaxPageRanges: ranges.len() as u32,
         lpPageRanges: ranges.as_mut_ptr(),
         nMinPage: 1,
-        nMaxPage: every.len() as u32,
+        nMaxPage: count,
         nCopies: 1,
         nStartPage: START_PAGE_GENERAL,
         ..Default::default()
@@ -197,11 +214,10 @@ fn ask(every: Vec<u32>, paper: (f64, f64), sides: Sides) -> anyhow::Result<Optio
         if dialog.dwResultAction != PD_RESULT_PRINT {
             return Ok(None);
         }
-        let (pages, output) = chosen(
-            dialog.Flags,
-            &ranges[..dialog.nPageRanges as usize],
-            every.len() as u32,
-        );
+        let ranges = ranges
+            .get(..dialog.nPageRanges as usize)
+            .context("the dialog gave more ranges than it had room for")?;
+        let (pages, output) = chosen(dialog.Flags, ranges, count);
         Ok(Some(Job {
             printer: device(dialog.hDevNames)?,
             settings: Devmode::copied(dialog.hDevMode)?,
@@ -460,13 +476,15 @@ fn open(pdf: &Path) -> anyhow::Result<PdfDocument> {
 
 /// Each page's size in points, as it shows.
 fn sizes(document: &PdfDocument) -> anyhow::Result<Vec<(f64, f64)>> {
-    let points = |dips: f32| f64::from(dips) * 72.0 / 96.0;
     (0..document.PageCount()?)
-        .map(|n| {
-            let size = document.GetPage(n)?.Size()?;
-            Ok((points(size.Width), points(size.Height)))
-        })
+        .map(|n| Ok(points(document.GetPage(n)?.Size()?)))
         .collect()
+}
+
+/// A page in points, the same to preview and job.
+fn points(size: Size) -> (f64, f64) {
+    let points = |dips: f32| f64::from(dips) * 72.0 / 96.0;
+    (points(size.Width), points(size.Height))
 }
 
 /// Runs `work` with the thread joined to the Windows Runtime.
@@ -487,7 +505,16 @@ mod tests {
         PD_PAGENUMS, PD_PRINTTOFILE, PRINTDLGEX_FLAGS, PRINTPAGERANGE,
     };
 
-    use super::{chosen, wide};
+    use super::{chosen, slots, wide};
+
+    #[test]
+    fn the_dialog_is_given_every_range_chosen() {
+        let odd: Vec<u32> = (0..66).step_by(2).collect();
+        let ranges = slots(&odd, 66);
+        assert_eq!(ranges.len(), 33, "more than the dialog's usual 32");
+        assert_eq!(chosen(PD_PAGENUMS, &ranges, 66).0, odd);
+        assert!(slots(&[0, 1, 2], 3).is_empty(), "every page needs none");
+    }
 
     #[test]
     fn the_dialog_answer_picks_pages_and_output() {

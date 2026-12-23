@@ -132,7 +132,7 @@ impl<H: Host> Handle<H> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// An emptied scratch root under an app's data folder.
 pub fn fresh_work(data: &std::path::Path) -> io::Result<PathBuf> {
