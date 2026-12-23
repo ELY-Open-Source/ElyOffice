@@ -1,4 +1,4 @@
-//! Each app's build script: its icon as resource 1 on Windows.
+//! Each app's and its launcher's icon, as resource 1 on Windows.
 
 use std::{env, fs, path::PathBuf};
 
@@ -6,7 +6,16 @@ fn main() {
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    let app = env::var("CARGO_PKG_NAME").expect("cargo names the package");
+    let mut app = env::var("CARGO_PKG_NAME").expect("cargo names the package");
+    if app == "ely-start" {
+        // stage.sh builds the launcher once per app (#272).
+        println!("cargo:rerun-if-env-changed=ELY_LAUNCHES");
+        app = match env::var("ELY_LAUNCHES") {
+            Ok(app) => app,
+            Err(env::VarError::NotPresent) => return,
+            Err(error) => panic!("ELY_LAUNCHES: {error}"),
+        };
+    }
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo names the folder"));
     let icon = root.join("../../assets/icons").join(format!("{app}.ico"));
     let icon =

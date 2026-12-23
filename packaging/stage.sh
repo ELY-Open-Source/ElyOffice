@@ -33,8 +33,10 @@ build -p "$(cargo pkgid --manifest-path "$root/apps/$slug/Cargo.toml")"
 cp "$release/$slug$exe" "$out/"
 # Windows opens through a splash launcher named per app.
 if [ -n "$exe" ]; then
-  build -p ely-start
+  ELY_LAUNCHES=$slug build -p ely-start
   cp "$release/ely-start.exe" "$out/$slug-start.exe"
+  # "Open with" shows the launcher's own icon (#272).
+  python3 "$root/packaging/windows/start-icon.py" "$out/$slug-start.exe" "$root/assets/icons/$slug.ico"
 fi
 if uses ely-lok; then
   lo=${ELY_LO_DIR:-$root/engines/lo-src/instdir}
