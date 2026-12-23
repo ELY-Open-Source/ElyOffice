@@ -23,6 +23,19 @@ fn owned(raw: *mut c_char) -> io::Result<String> {
     Ok(text)
 }
 
+/// Divides each color by its alpha, as gpui blends them.
+fn undo_alpha(pixels: &mut [u8]) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        let alpha = u32::from(pixel[3]);
+        if alpha == 0 || alpha == 255 {
+            continue;
+        }
+        for color in &mut pixel[..3] {
+            *color = ((u32::from(*color) * 255 + alpha / 2) / alpha).min(255) as u8;
+        }
+    }
+}
+
 impl Document {
     /// Slide `part`'s layers at about `pixels`; gives the size used.
     pub fn slide_layers(
@@ -86,6 +99,10 @@ impl Document {
                 Ok(json) => json,
                 Err(error) => break Err(error),
             };
+            // Cairo's colors come multiplied by their alpha (#273).
+            if bitmap && cfg!(target_os = "linux") {
+                undo_alpha(&mut pixels);
+            }
             total += json.len() + if bitmap { size } else { 0 };
             if total > max_bytes {
                 break Err(io::Error::other(format!(
@@ -99,5 +116,19 @@ impl Document {
         };
         call!(class, 76, Cleanup, self.doc);
         result.map(|()| ((width, height), layers))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn colors_come_back_from_their_alpha() {
+        // #DDE9E8 at 56%, as Linux sends it.
+        let mut pixels = vec![130, 130, 124, 143, 1, 2, 3, 0, 9, 8, 7, 255, 90, 9, 0, 80];
+        super::undo_alpha(&mut pixels);
+        assert_eq!(pixels[..4], [232, 232, 221, 143]);
+        assert_eq!(pixels[4..8], [1, 2, 3, 0], "nothing shows there");
+        assert_eq!(pixels[8..12], [9, 8, 7, 255], "opaque stays");
+        assert_eq!(pixels[12..], [255, 29, 0, 80], "never past white");
     }
 }

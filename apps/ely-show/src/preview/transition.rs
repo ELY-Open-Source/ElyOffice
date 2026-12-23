@@ -1,4 +1,4 @@
-//! How two slides meet in each transition Ely offers.
+//! How two slides meet in each transition Ely draws.
 
 /// Where a slide shows: x0, y0, x1, y1 as shares.
 pub type Area = (f32, f32, f32, f32);
@@ -21,6 +21,9 @@ pub struct Frame {
 /// Dissolve's squares a side.
 const GRID: usize = 12;
 
+/// The checkerboard's squares a side, as Impress has it.
+const BOARD: usize = 10;
+
 /// The new slide alone, in place.
 pub fn done() -> Frame {
     Frame {
@@ -38,10 +41,6 @@ pub fn frame(preset: &str, p: f32) -> Frame {
     let p = p.clamp(0.0, 1.0);
     let base = done();
     match preset {
-        "fade-smoothly" => Frame {
-            to_opacity: p,
-            ..base
-        },
         // Down to black, then up from it.
         "fade-through-black" => Frame {
             to_opacity: if p < 0.5 { 0.0 } else { 1.0 },
@@ -80,9 +79,39 @@ pub fn frame(preset: &str, p: f32) -> Frame {
             to_areas: dissolved(p),
             ..base
         },
-        // No transition, and ones the preview does not draw.
-        _ => base,
+        "checkerboard-across" => Frame {
+            to_areas: board(p),
+            ..base
+        },
+        "checkerboard-down" => Frame {
+            to_areas: (board(p).into_iter())
+                // A quarter turn, as the kernel makes it.
+                .map(|(x0, y0, x1, y1)| (1.0 - y1, x0, 1.0 - y0, x1))
+                .collect(),
+            ..base
+        },
+        "" => base,
+        // Also for any Ely does not draw (#273).
+        _ => Frame {
+            to_opacity: p,
+            ..base
+        },
     }
+}
+
+/// Bars growing right, even rows a square behind.
+fn board(p: f32) -> Vec<Area> {
+    let side = 1.0 / BOARD as f32;
+    (0..BOARD)
+        .flat_map(|row| (0..=BOARD / 2).map(move |bar| (row, bar)))
+        .filter_map(|(row, bar)| {
+            let behind = 1 - row % 2;
+            let from = (2 * bar) as f32 * side - behind as f32 * side;
+            let (x0, x1) = (from.max(0.0), (from + 2.0 * side * p).min(1.0));
+            let y = row as f32 * side;
+            (x1 > x0).then_some((x0, y, x1, y + side))
+        })
+        .collect()
 }
 
 /// The new slide's squares shown at `p`, fixed scatter.
@@ -102,11 +131,15 @@ fn dissolved(p: f32) -> Vec<Area> {
 
 #[cfg(test)]
 mod tests {
+    use ely_lok::show::TRANSITIONS;
+
     use super::*;
+
+    const BOARDS: [&str; 2] = ["checkerboard-across", "checkerboard-down"];
 
     #[test]
     fn every_offered_transition_ends_on_the_new_slide_alone() {
-        for preset in ely_lok::show::TRANSITIONS {
+        for preset in TRANSITIONS.into_iter().chain(BOARDS) {
             let end = frame(preset, 1.0);
             assert_eq!(
                 (end.to_shift, end.to_opacity, end.black),
@@ -120,7 +153,7 @@ mod tests {
 
     #[test]
     fn only_uncover_lays_the_old_slide_on_top() {
-        for preset in ely_lok::show::TRANSITIONS {
+        for preset in TRANSITIONS.into_iter().chain(BOARDS) {
             assert_eq!(
                 frame(preset, 0.5).old_on_top,
                 preset == "uncover-left",
@@ -144,5 +177,41 @@ mod tests {
         cells.sort();
         cells.dedup();
         assert_eq!(cells.len(), GRID * GRID, "no square twice");
+    }
+
+    #[test]
+    fn one_not_drawn_fades_and_none_stays_still() {
+        for preset in ["fade-smoothly", "other", "venetian-blinds-vertical"] {
+            assert_eq!(frame(preset, 0.4).to_opacity, 0.4, "{preset}");
+        }
+        assert_eq!(frame("", 0.4), done());
+    }
+
+    #[test]
+    fn a_checkerboard_covers_its_share_without_overlap() {
+        for (p, share) in [(0.0, 0.0), (0.25, 0.25), (0.5, 0.5), (1.0, 1.0)] {
+            for preset in BOARDS {
+                let areas = frame(preset, p).to_areas;
+                let size = |a: &Area| (a.2 - a.0) * (a.3 - a.1);
+                let covered: f32 = areas.iter().map(size).sum();
+                assert!((covered - share).abs() < 0.03, "{preset} {p}: {covered}");
+            }
+        }
+        // As in Impress, the first row lies behind.
+        for (preset, first) in [("checkerboard-across", false), ("checkerboard-down", true)] {
+            let half = frame(preset, 0.5).to_areas;
+            let shown =
+                |x: f32, y: f32| (half.iter()).any(|a| a.0 < x && x < a.2 && a.1 < y && y < a.3);
+            assert_eq!(
+                [shown(0.05, 0.05), shown(0.15, 0.15)],
+                [first; 2],
+                "{preset}"
+            );
+            assert_eq!(
+                [shown(0.15, 0.05), shown(0.05, 0.15)],
+                [!first; 2],
+                "{preset}"
+            );
+        }
     }
 }

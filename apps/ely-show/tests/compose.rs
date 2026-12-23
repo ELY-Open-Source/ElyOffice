@@ -99,6 +99,7 @@ fn main() {
             hash: "gone".into(),
             visible: true,
             bounds: (0, 0, 400, 800),
+            ink: None,
         };
         vec![
             (Part::Still, picture([0, 0, 0, 0], |_| true)),
@@ -108,6 +109,8 @@ fn main() {
     let exit = timeline::Run {
         hash: "gone".into(),
         preset: "ooo-exit-disappear".into(),
+        class: "exit".into(),
+        direction: String::new(),
         begin: 0.0,
         end: 0.5,
     };

@@ -17,10 +17,12 @@ pub enum Part {
         visible: bool,
         /// x, y, width, height on the slide, 1/100 mm.
         bounds: (i64, i64, i64, i64),
+        /// One paragraph's ink, as shares; `bounds` is its box's.
+        ink: Option<(f32, f32, f32, f32)>,
     },
 }
 
-/// One layer with tile-format pixels.
+/// One layer's pixels, their color not darkened by alpha.
 pub struct Layer {
     pub part: Part,
     pub pixels: Vec<u8>,
@@ -55,6 +57,32 @@ pub(crate) fn sized(pixels: &[u8], (width, height): (u32, u32)) -> io::Result<()
     Ok(())
 }
 
+/// Where a layer has ink, as shares.
+fn ink(pixels: &[u8], (width, height): (u32, u32)) -> Option<(f32, f32, f32, f32)> {
+    let shown = |pixel: &[u8; 4]| pixel[3] != 0;
+    if width == 0 {
+        return None;
+    }
+    let (mut left, mut right, mut top, mut bottom) = (usize::MAX, 0, None, 0);
+    for (y, row) in pixels.chunks_exact(width as usize * 4).enumerate() {
+        let row = row.as_chunks::<4>().0;
+        let Some(first) = row.iter().position(shown) else {
+            continue;
+        };
+        let last = row.iter().rposition(shown).unwrap_or(first);
+        (left, right) = (left.min(first), right.max(last + 1));
+        top = top.or(Some(y));
+        bottom = y + 1;
+    }
+    let (w, h, top) = (width as f32, height as f32, top?);
+    Some((
+        left as f32 / w,
+        top as f32 / h,
+        (right - left) as f32 / w,
+        (bottom - top) as f32 / h,
+    ))
+}
+
 fn sent(json: &Value) -> io::Result<Sent> {
     let bad = || io::Error::other(format!("bad layer {json}"));
     let content = &json["content"];
@@ -65,11 +93,16 @@ fn sent(json: &Value) -> io::Result<Sent> {
     match json["type"].as_str() {
         Some("bitmap") => Ok(Sent::Layer(Part::Still)),
         Some("animated") => {
-            let at = |key: &str| content["bounds"][key].as_i64().ok_or_else(bad);
+            // The kernel sends twips.
+            let at = |key: &str| {
+                let twips = content["bounds"][key].as_i64().ok_or_else(bad)?;
+                Ok::<_, io::Error>((twips * 127 + 36).div_euclid(72))
+            };
             Ok(Sent::Layer(Part::Moving {
                 hash: hash()?,
                 visible: content["initVisible"].as_bool().ok_or_else(bad)?,
                 bounds: (at("x")?, at("y")?, at("width")?, at("height")?),
+                ink: None,
             }))
         }
         Some("placeholder") => Ok(Sent::Placeholder(hash()?)),
@@ -89,12 +122,18 @@ pub fn layers(payload: &[u8]) -> io::Result<Layers> {
     for _ in 0..count {
         let json: Value = serde_json::from_str(&unpack.str()?).map_err(io::Error::other)?;
         let pixels = (unpack.u64()? != 0).then(|| unpack.blob()).transpose()?;
-        let kind = sent(&json)?;
+        let mut kind = sent(&json)?;
         if pixels.is_some() == matches!(kind, Sent::Placeholder(_)) {
             return Err(io::Error::other(format!("pixels do not fit layer {json}")));
         }
         if let Some(pixels) = &pixels {
             sized(pixels, (width, height))?;
+            // Only a paragraph's layer names a font color.
+            if let Sent::Layer(Part::Moving { ink: own, .. }) = &mut kind
+                && json["content"]["fontColor"].is_string()
+            {
+                *own = ink(pixels, (width, height));
+            }
         }
         sent_list.push((kind, pixels));
     }
@@ -138,6 +177,18 @@ mod tests {
             .u64(1)
             .blob(pixels)
             .bytes()
+    }
+
+    #[test]
+    fn a_paragraph_lies_where_its_ink_is() {
+        let mut pixels = vec![0; 8 * 4 * 4];
+        for (x, y) in [(2, 1), (5, 2)] {
+            pixels[(y * 8 + x) * 4 + 3] = 9;
+        }
+        let found = super::ink(&pixels, (8, 4));
+        assert_eq!(found, Some((0.25, 0.25, 0.5, 0.5)));
+        assert_eq!(super::ink(&[0; 32], (4, 2)), None, "nothing shows");
+        assert_eq!(super::ink(&[], (0, 1)), None, "no pixels at all");
     }
 
     #[test]

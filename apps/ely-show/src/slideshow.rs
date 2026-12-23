@@ -38,9 +38,6 @@ pub(crate) use overlays::overlays;
 /// A slide's layers as pictures, bottom first.
 pub type Stack = Arc<Vec<(Part, Arc<RenderImage>)>>;
 
-/// Clicks long done: a slide shown fully built.
-const BUILT: f64 = -1.0e6;
-
 /// The slide left, as it looked when left.
 pub struct Leaving {
     pub stack: Stack,
@@ -198,7 +195,7 @@ impl Show {
                 self.entered = Instant::now();
                 self.waiting = !self.layers.contains_key(&part);
                 self.clicks = match how {
-                    How::Back => vec![BUILT; clicks + 1],
+                    How::Back => steps::built(&self.slides[part].effects, clicks),
                     _ => vec![lead],
                 };
                 self.drop_media();

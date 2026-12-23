@@ -196,6 +196,7 @@ fn an_animated_object_is_its_own_layer_under_its_effect_hash() {
                 hash,
                 visible,
                 bounds,
+                ..
             } => Some((hash.as_str(), *visible, bounds.2)),
             _ => None,
         })
@@ -361,4 +362,136 @@ fn a_soft_transparent_shadow_stays_soft_in_slide_layers() {
         "fading away from the shape: {below:?}"
     );
     assert_eq!(a(920, 330), 0, "no shadow under the plain rectangle");
+}
+
+const GLASS: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation">
+ <office:automatic-styles>
+ <style:page-layout style:name="PM"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout>
+ <style:style style:name="g" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#dde9e8" draw:opacity="56%"/></style:style>
+ <style:style style:name="t" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="none"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles><style:master-page style:name="M" style:page-layout-name="PM"/></office:master-styles>
+ <office:body><office:presentation><draw:page draw:name="p1" draw:master-page-name="M">
+ <draw:rect draw:style-name="g" svg:x="16cm" svg:y="9cm" svg:width="7cm" svg:height="3cm"/>
+ </draw:page></office:presentation></office:body>
+</office:document>"##;
+
+/// #273: a see-through shape keeps its color and place.
+#[test]
+fn a_moving_layer_has_its_own_color_and_lies_in_its_bounds() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("p")).expect("up");
+    let path = dir.path().join("glass.fodp");
+    std::fs::write(&path, GLASS).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let seen = worker.now(&doc).expect("the state");
+    worker
+        .run(&seen, "object.select", &["0", "false"])
+        .expect("picks it");
+    let json = serde_json::json!({ "preset": "ooo-entrance-zoom" }).to_string();
+    worker.run(&doc, "animation.add", &[&json]).expect("adds");
+    let (w, h) = (1280usize, 720usize);
+    let layers = doc
+        .slide_layers(&mut worker, 0, (w as u32, h as u32))
+        .expect("layers");
+    let (pixels, bounds) = (layers.list.iter())
+        .find_map(|layer| match &layer.part {
+            show::Part::Moving { bounds, .. } => Some((&layer.pixels, *bounds)),
+            show::Part::Still => None,
+        })
+        .expect("its own layer");
+    // Its middle, on a slide 28 by 15.75 cm.
+    let middle = (
+        (bounds.0 + bounds.2 / 2) as f64 / 28000.0,
+        (bounds.1 + bounds.3 / 2) as f64 / 15750.0,
+    );
+    let off = (middle.0 - 19.5 / 28.0, middle.1 - 10.5 / 15.75);
+    assert!(off.0.abs() < 0.002 && off.1.abs() < 0.002, "{bounds:?}");
+    let at = ((middle.1 * h as f64) as usize * w + (middle.0 * w as f64) as usize) * 4;
+    let pixel = &pixels[at..at + 4];
+    // Blue, green, red, then alpha; not darkened by it.
+    for (got, want) in pixel.iter().zip([0xe8u8, 0xe9, 0xdd, 143]) {
+        assert!(got.abs_diff(want) <= 3, "{pixel:?}");
+    }
+}
+
+/// Three lines: one flies in, their box wipes out.
+fn lines() -> String {
+    let effect = |start: &str, class: &str, id: &str, way: &str, target: &str| {
+        format!(
+            r#"<anim:par smil:begin="{start}"><anim:par smil:begin="0s"><anim:par smil:begin="0s" smil:fill="hold" presentation:node-type="on-click" presentation:preset-class="{class}" presentation:preset-id="{id}" presentation:preset-sub-type="{way}"><anim:set smil:begin="0s" smil:dur="0.5s" smil:fill="hold" smil:targetElement="{target}" anim:sub-item="{sub}" smil:attributeName="visibility" smil:to="{to}"/></anim:par></anim:par></anim:par>"#,
+            sub = if target == "line" { "text" } else { "whole" },
+            to = if class == "exit" { "hidden" } else { "visible" },
+        )
+    };
+    let effects = [
+        effect(
+            "next",
+            "entrance",
+            "ooo-entrance-fly-in",
+            "from-top",
+            "line",
+        ),
+        effect("next", "exit", "ooo-exit-wipe", "from-left", "box"),
+    ];
+    let page = format!(
+        r#"<draw:frame draw:style-name="t" draw:id="box" xml:id="box" svg:x="2cm" svg:y="2cm" svg:width="20cm" svg:height="12cm"><draw:text-box><text:p>One</text:p><text:p text:id="line" xml:id="line">Two</text:p><text:p>Three</text:p></draw:text-box></draw:frame>
+ <anim:par presentation:node-type="timing-root"><anim:seq presentation:node-type="main-sequence">{}</anim:seq></anim:par>"#,
+        effects.concat()
+    );
+    let spaces = r#"<office:document xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" "#;
+    let start = GLASS.find(" <draw:rect").expect("the shape");
+    let end = GLASS.find(" </draw:page>").expect("the page");
+    let deck = format!("{}{page}\n{}", &GLASS[..start], &GLASS[end..]);
+    deck.replacen("<office:document ", spaces, 1)
+}
+
+/// #273: directions come along, a line has its place.
+#[test]
+fn an_effect_tells_its_direction_and_a_line_its_own_place() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install, &dir.path().join("p")).expect("up");
+    let path = dir.path().join("lines.fodp");
+    std::fs::write(&path, lines()).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let ways: Vec<_> = (effects(&mut worker, &doc).into_iter())
+        .map(|effect| (effect.preset, effect.direction))
+        .collect();
+    let want = [
+        ("ooo-entrance-fly-in", "from-top"),
+        ("ooo-exit-wipe", "from-left"),
+    ];
+    assert_eq!(ways, want.map(|(a, b)| (a.to_string(), b.to_string())));
+    let layers = doc
+        .slide_layers(&mut worker, 0, (1280, 720))
+        .expect("layers");
+    let lines: Vec<_> = (layers.list.iter())
+        .filter_map(|layer| match layer.part {
+            show::Part::Moving { ink: Some(ink), .. } => Some(ink),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 1, "one line is its own layer");
+    let (x, y, w, h) = lines[0];
+    // The box spans most of the slide.
+    assert!(x > 0.06 && w > 0.0 && w < 0.3, "{:?}", lines[0]);
+    assert!(y > 0.14 && h > 0.0 && h < 0.2, "{:?}", lines[0]);
+    // One added here says where it comes from too.
+    let seen = worker.now(&doc).expect("the state");
+    worker
+        .run(&seen, "object.select", &["0", "false"])
+        .expect("picks the box");
+    for preset in ["ooo-entrance-fly-in", "ooo-entrance-wipe"] {
+        let json = serde_json::json!({ "preset": preset }).to_string();
+        worker.run(&doc, "animation.add", &[&json]).expect("adds");
+        let way = effects(&mut worker, &doc).pop().expect("one").direction;
+        assert!(way.starts_with("from-"), "{preset}: {way:?}");
+    }
 }

@@ -1,0 +1,17 @@
+sd: an animation read tells its direction
+
+The effects a slide show plays named no direction, so Ely drew every
+fly-in from the bottom and every wipe upward (GitHub ElyOffice #273).
+The preset's sub type goes along as the kernel keeps it.
+
+--- a/sd/source/ui/view/drviewskit.cxx
++++ b/sd/source/ui/view/drviewskit.cxx
+@@ -299,6 +299,8 @@
+         rJson.put("start", OUString(aStart));
+         rJson.put("duration", pEffect->getDuration());
+         rJson.put("delay", pEffect->getBegin());
++        // from-left, to-top and such; a number where no name fits.
++        rJson.put("direction", pEffect->getPresetSubType());
+     }
+ }
+ }

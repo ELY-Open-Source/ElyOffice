@@ -94,12 +94,16 @@ pub fn effects(
                 hash,
                 visible,
                 bounds,
+                ink,
             } => {
-                let (x, y) = (bounds.0 as f32 / slide.0, bounds.1 as f32 / slide.1);
-                let (bw, bh) = (bounds.2 as f32 / slide.0, bounds.3 as f32 / slide.1);
-                let look = timeline::object_look(runs, hash, *visible, t, y);
-                look.visible
-                    .then(|| moved(image, look, (x, y, bw, bh), (w, h)))
+                let at = ink.unwrap_or((
+                    bounds.0 as f32 / slide.0,
+                    bounds.1 as f32 / slide.1,
+                    bounds.2 as f32 / slide.0,
+                    bounds.3 as f32 / slide.1,
+                ));
+                let look = timeline::object_look(runs, hash, *visible, t, at);
+                look.visible.then(|| moved(image, look, at, (w, h)))
             }
         }
     });
@@ -118,17 +122,28 @@ fn moved(
     // Scaling the whole layer about the object's centre.
     let left = w * ((cx - cx * s) + look.shift.0);
     let top = h * ((cy - cy * s) + look.shift.1);
-    let clip_top = y + bh * (1.0 - look.reveal);
-    let picture = img(image.clone()).absolute().left(left).w(w * s).h(h * s);
+    // An uncut side shows a shadow past it too.
+    let from = |cut: f32, start: f32, size: f32| match cut > 0.0 {
+        true => start + size * cut,
+        false => 0.0,
+    };
+    let to = |cut: f32, start: f32, size: f32| match cut < 1.0 {
+        true => start + size * cut,
+        false => 1.0,
+    };
+    let (l, t, r, b) = look.clip;
+    let (x0, y0) = (from(l, x, bw), from(t, y, bh));
+    let (x1, y1) = (to(r, x, bw), to(b, y, bh));
+    let picture = img(image.clone()).absolute().w(w * s).h(h * s);
     div()
         .absolute()
-        .left(px(0.0))
-        .top(h * clip_top)
-        .w(w)
-        .h(h * (1.0 - clip_top))
+        .left(w * x0)
+        .top(h * y0)
+        .w(w * (x1 - x0).max(0.0))
+        .h(h * (y1 - y0).max(0.0))
         .overflow_hidden()
         .opacity(look.opacity)
-        .child(picture.top(top - h * clip_top))
+        .child(picture.left(left - w * x0).top(top - h * y0))
         .into_any_element()
 }
 

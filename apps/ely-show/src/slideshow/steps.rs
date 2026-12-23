@@ -73,6 +73,22 @@ pub fn runs(effects: &[Effect], started: &[f64]) -> Vec<Run> {
         .collect()
 }
 
+/// When each group up to `clicks` began, all over.
+pub fn built(effects: &[Effect], clicks: usize) -> Vec<f64> {
+    let groups = groups(effects);
+    let lengths: Vec<f64> = (groups.iter().take(clicks + 1))
+        .map(|group| length(&schedule(group)))
+        .collect();
+    let mut next = -1.0 - lengths.iter().sum::<f64>();
+    (lengths.into_iter())
+        .map(|length| {
+            let start = next;
+            next += length;
+            start
+        })
+        .collect()
+}
+
 /// A click group starts now or once all before end.
 pub fn click_at(effects: &[Effect], clicks: &[f64], now: f64) -> f64 {
     let before = clicks.iter().copied().fold(now, f64::max);
@@ -94,6 +110,7 @@ mod tests {
             start: start.into(),
             duration: 1.0,
             delay: 0.0,
+            direction: String::new(),
         }
     }
 
@@ -182,5 +199,32 @@ mod tests {
             .map(|r| (r.begin, r.end))
             .collect();
         assert_eq!(times, [(0.0, 1.0), (5.0, 6.0), (6.0, 7.0)]);
+    }
+
+    #[test]
+    fn a_slide_gone_back_to_keeps_its_clicks_in_order() {
+        let one = |preset: &str, start: &str, delay| Effect {
+            preset: format!("ooo-{preset}"),
+            class: preset.split('-').next().expect("a class").into(),
+            hash: "one".into(),
+            delay,
+            ..effect(start)
+        };
+        let after = |list: &[Effect], visible| {
+            let runs = runs(list, &built(list, 1));
+            crate::preview::timeline::object_look(&runs, "one", visible, 0.0, (0.0, 0.0, 1.0, 1.0))
+        };
+        // The first group ends late; the click still counts.
+        let (come, go) = ("entrance-fade-in", "exit-fade-out");
+        assert!(!after(&[one(come, "with", 2.0), one(go, "click", 0.0)], false).visible);
+        assert!(after(&[one(go, "with", 2.0), one(come, "click", 0.0)], true).visible);
+        let slow = |start| Effect {
+            delay: 600_000.0,
+            ..effect(start)
+        };
+        let effects = [slow("click"), slow("click"), slow("click")];
+        let starts = built(&effects, 2);
+        assert_eq!(starts.len(), 3);
+        assert!(length(&runs(&effects, &starts)) <= 0.0, "all long done");
     }
 }

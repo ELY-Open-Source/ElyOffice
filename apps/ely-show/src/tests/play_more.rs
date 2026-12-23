@@ -206,7 +206,7 @@ fn a_finished_exit_stays_gone_as_the_slide_leaves() {
         let hash = show.slides[0].effects[0].hash.clone();
         let leaving = show.leaving.as_ref().expect("covered");
         (
-            object_look(&leaving.runs, &hash, true, leaving.at, 0.5),
+            object_look(&leaving.runs, &hash, true, leaving.at, (0.0, 0.5, 1.0, 0.1)),
             hash,
         )
     });

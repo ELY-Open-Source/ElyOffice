@@ -86,7 +86,7 @@ fn back_shows_a_slide_fully_built_even_without_clicks() {
         let runs = steps::runs(&show.slides[0].effects, &show.clicks);
         let t = show.entered.elapsed().as_secs_f64();
         (
-            object_look(&runs, &effect.hash, false, t, 0.5),
+            object_look(&runs, &effect.hash, false, t, (0.0, 0.5, 1.0, 0.1)),
             show.moving(),
         )
     });

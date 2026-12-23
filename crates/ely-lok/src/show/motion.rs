@@ -68,6 +68,8 @@ pub struct Effect {
     pub start: String,
     pub duration: f64,
     pub delay: f64,
+    /// from-left, to-top and such; else the kernel's own word.
+    pub direction: String,
 }
 
 fn error(what: &str, value: &Value) -> io::Error {
@@ -136,6 +138,7 @@ pub(super) fn effects_of(value: &Value) -> io::Result<Vec<Effect>> {
                 start: text(item, "start")?,
                 duration: number(item, "duration")?,
                 delay: number(item, "delay")?,
+                direction: text(item, "direction")?,
             })
         })
         .collect()
