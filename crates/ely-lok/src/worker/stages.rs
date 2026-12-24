@@ -6,7 +6,7 @@ use std::{
         Mutex,
         atomic::{AtomicBool, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 /// The OS's counters for this process, since it began.
@@ -14,7 +14,7 @@ use std::{
 pub(super) struct Usage {
     /// Faults that read the disk; on Windows, every fault.
     faults: u64,
-    /// Reads from storage: blocks on Unix, bytes on Windows.
+    /// Storage blocks on Unix; on Windows, every byte read.
     input: u64,
 }
 
@@ -27,16 +27,22 @@ const SAID: (&str, &str) = ("page faults, soft and hard", "bytes read");
 pub(super) struct Mark {
     at: Instant,
     usage: Option<Usage>,
+    /// Every thread's time on a processor.
+    cpu: Option<Duration>,
 }
 
 impl Mark {
     pub(super) fn now() -> Self {
         let usage = usage()
-            .map_err(|error| log::warn!("lok-worker: start counters unread: {error}"))
+            .map_err(|error| log::warn!("lok-worker: counters unread: {error}"))
+            .ok();
+        let cpu = cpu()
+            .map_err(|error| log::warn!("lok-worker: processor time unread: {error}"))
             .ok();
         Self {
             at: Instant::now(),
             usage,
+            cpu,
         }
     }
 }
@@ -75,9 +81,43 @@ pub(super) fn first_document(began: &Mark) {
     }
 }
 
+/// A save this long says what it spent (R30.68).
+const SLOW: Duration = Duration::from_secs(1);
+
+/// Logs a slow save, done or stopped, from `began`.
+pub(super) fn saved(began: &Mark) {
+    if let Some(said) = slow(began, &Mark::now()) {
+        log::info!("{said}");
+    }
+}
+
+/// Little processor time in a long save hints it waited.
+fn slow(before: &Mark, after: &Mark) -> Option<String> {
+    let took = after.at.duration_since(before.at);
+    let cpu = match (before.cpu, after.cpu) {
+        (Some(b), Some(a)) => a.saturating_sub(b).as_millis().to_string(),
+        _ => "unread".to_string(),
+    };
+    (took >= SLOW).then(|| {
+        format!(
+            "lok-worker: a save took {} ms, processor ms {cpu}, {}",
+            took.as_millis(),
+            counted(before, after)
+        )
+    })
+}
+
 fn line(name: &str, before: &Mark, after: &Mark) -> String {
     let ms = after.at.duration_since(before.at).as_millis();
-    let counted = match (before.usage, after.usage) {
+    format!(
+        "lok-worker: start {name} in {ms} ms, {}",
+        counted(before, after)
+    )
+}
+
+/// The faults and reads between two moments.
+fn counted(before: &Mark, after: &Mark) -> String {
+    match (before.usage, after.usage) {
         (Some(b), Some(a)) => {
             match (a.faults.checked_sub(b.faults), a.input.checked_sub(b.input)) {
                 (Some(faults), Some(input)) => format!("{faults} {}, {input} {}", SAID.0, SAID.1),
@@ -85,23 +125,36 @@ fn line(name: &str, before: &Mark, after: &Mark) -> String {
             }
         }
         _ => "counters unread".to_string(),
-    };
-    format!("lok-worker: start {name} in {ms} ms, {counted}")
+    }
 }
 
 #[cfg(unix)]
-fn usage() -> io::Result<Usage> {
+fn rusage() -> io::Result<libc::rusage> {
     let mut ru = std::mem::MaybeUninit::<libc::rusage>::zeroed();
     // SAFETY: a zeroed rusage the call fills.
     if unsafe { libc::getrusage(libc::RUSAGE_SELF, ru.as_mut_ptr()) } != 0 {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: getrusage succeeded and filled it.
-    let ru = unsafe { ru.assume_init() };
+    Ok(unsafe { ru.assume_init() })
+}
+
+#[cfg(unix)]
+fn usage() -> io::Result<Usage> {
+    let ru = rusage()?;
     Ok(Usage {
         faults: ru.ru_majflt as u64,
         input: ru.ru_inblock as u64,
     })
+}
+
+#[cfg(unix)]
+fn cpu() -> io::Result<Duration> {
+    let ru = rusage()?;
+    let time = |at: libc::timeval| {
+        Duration::from_secs(at.tv_sec as u64) + Duration::from_micros(at.tv_usec as u64)
+    };
+    Ok(time(ru.ru_utime) + time(ru.ru_stime))
 }
 
 #[cfg(windows)]
@@ -130,6 +183,34 @@ fn usage() -> io::Result<Usage> {
     })
 }
 
+#[cfg(windows)]
+fn cpu() -> io::Result<Duration> {
+    use windows_sys::Win32::{
+        Foundation::FILETIME,
+        System::Threading::{GetCurrentProcess, GetProcessTimes},
+    };
+    let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+    // SAFETY: this process's pseudo-handle and four structs to fill.
+    let read = unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &mut made,
+            &mut ended,
+            &mut kernel,
+            &mut user,
+        )
+    };
+    if read == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // Windows counts these in 100 ns.
+    let time = |at: FILETIME| {
+        let ticks = u64::from(at.dwHighDateTime) << 32 | u64::from(at.dwLowDateTime);
+        Duration::from_micros(ticks / 10)
+    };
+    Ok(time(kernel) + time(user))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +219,7 @@ mod tests {
         Mark {
             at: Instant::now(),
             usage: Some(Usage { faults, input }),
+            cpu: Some(Duration::ZERO),
         }
     }
 
@@ -159,18 +241,44 @@ mod tests {
         let unread = Mark {
             at: Instant::now(),
             usage: None,
+            cpu: None,
         };
         assert!(line("x", &unread, &at(1, 1)).ends_with("counters unread"));
         assert!(line("x", &at(5, 5), &at(4, 6)).ends_with("counters went back"));
     }
 
     #[test]
+    fn only_a_slow_save_says_what_it_spent() {
+        let before = at(10, 100);
+        let mut after = at(15, 160);
+        after.at = before.at + Duration::from_millis(999);
+        assert_eq!(slow(&before, &after), None);
+        after.at = before.at + Duration::from_millis(2500);
+        after.cpu = Some(Duration::from_millis(40));
+        let said = slow(&before, &after).expect("slow");
+        assert!(
+            said.starts_with("lok-worker: a save took 2500 ms, processor ms 40, 5 "),
+            "{said}"
+        );
+        // One unread leaves the other.
+        after.cpu = None;
+        let said = slow(&before, &after).expect("slow");
+        assert!(said.contains("processor ms unread, 5 "), "{said}");
+    }
+
+    #[test]
     fn this_process_s_counters_read() {
         let first = usage().expect("the counters");
+        let spent = cpu().expect("the time");
+        let busy = Instant::now();
+        while busy.elapsed() < Duration::from_millis(100) {
+            std::hint::spin_loop();
+        }
         let second = usage().expect("the counters");
         assert!(
             second.faults >= first.faults && second.input >= first.input,
             "{first:?} then {second:?}"
         );
+        assert!(cpu().expect("the time") > spent, "a busy loop counts");
     }
 }

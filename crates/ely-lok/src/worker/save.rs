@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
-use super::{dev_mode, lok, waits, with_doc};
+use super::{dev_mode, lok, stages, waits, with_doc};
 use crate::ipc::{self, Unpack};
 
 /// The kernel's word for a snapshot it stopped.
@@ -42,7 +42,9 @@ pub(super) fn save(unpack: &mut Unpack) -> io::Result<()> {
         Some(password) => format!("{options},Password={password}{PASSWORD_END}"),
         None => options.clone(),
     };
+    let began = stages::Mark::now();
     let saved = with_doc(id, |doc| doc.save_as(&url, &format, &sent));
+    stages::saved(&began);
     if let Some(probe) = probed {
         log::info!(
             "lok-worker: a probed snapshot ({probe:?}), saw {} checks",
