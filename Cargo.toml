@@ -20,7 +20,7 @@ jiff = "0.2"
 anyhow = "1"
 directories = "6"
 dunce = "1"
-ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "9f9e583b71f0109db784b5b325e893885417888b" }
+ely-gpui-component = { git = "https://github.com/ELY-Open-Source/Ely-GPUI-Components", rev = "0cc3a837e1759833d2e7f5a12fba0c20a087bfba" }
 env_logger = "0.11"
 gpui = { version = "=0.3.0", default-features = false, features = ["stacker"] }
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"] }
