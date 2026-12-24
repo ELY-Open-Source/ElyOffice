@@ -4,8 +4,23 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
-/// No resize this long: the idle layout has ended.
+/// Enough pages and no resize this long: laid out.
 const SETTLED: Duration = Duration::from_secs(2);
+
+/// A waiting request interrupts the idle layout: asked this seldom.
+const ASK: Duration = Duration::from_secs(1);
+
+/// A loaded machine may take many seconds for one page.
+const STUCK: Duration = Duration::from_secs(3 * HANG.as_secs());
+
+/// Whether Writer still owes `doc` idle work, spelling too (0234).
+fn pending(worker: &mut Worker, doc: &Doc) -> bool {
+    let json = worker
+        .values(doc, crate::commands::IDLE_LAYOUT)
+        .expect("the layout state reads");
+    let state: serde_json::Value = serde_json::from_str(&json).expect("the state is JSON");
+    state["pending"].as_bool().expect("the state has pending")
+}
 
 /// Flowing text over hundreds of pages, no page breaks.
 fn long_fodt() -> String {
@@ -29,23 +44,44 @@ fn a_long_document_loads_before_its_layout_ends() {
         .load(&crate::file_url(&path))
         .expect("the document loads");
     let early = doc.pages(&mut worker).expect("pages at load").len();
-    let deadline = Instant::now() + HANG;
-    let mut seen = Events::default();
-    let mut resized_at = Instant::now();
-    while resized_at.elapsed() < SETTLED {
-        assert!(Instant::now() < deadline, "the idle layout never settles");
-        let batch = worker
+    let wanted = 100.max(early * 10);
+    let (mut seen, mut laid, mut most) = (Events::default(), early, early);
+    let (mut changed, mut grown) = (Instant::now(), Instant::now());
+    let (mut resized, mut owed) = (0, true);
+    let mut asked: Option<Instant> = None;
+    loop {
+        if asked.is_none_or(|at| at.elapsed() >= ASK) {
+            // Asked before the count: once ended, the count is final.
+            owed = pending(&mut worker, &doc);
+            let pages = doc.pages(&mut worker).expect("pages while idle").len();
+            let waited = grown.elapsed();
+            assert!(
+                waited < STUCK,
+                "{pages} pages, most {most}, owed {owed}: {waited:?}"
+            );
+            if pages != laid {
+                (laid, changed) = (pages, Instant::now());
+            }
+            if laid > most {
+                (most, grown) = (laid, Instant::now());
+            }
+            asked = Some(Instant::now());
+        }
+        seen = worker
             .poll_events(&doc, seen.seq, 250)
             .expect("the poll returns");
-        if batch.resized != seen.resized {
-            resized_at = Instant::now();
+        // Two resizes between counts may leave them the same.
+        if seen.resized != resized {
+            (resized, changed) = (seen.resized, Instant::now());
         }
-        seen = batch;
+        if !owed || (laid > wanted && changed.elapsed() >= SETTLED) {
+            break;
+        }
     }
-    let laid = doc.pages(&mut worker).expect("pages once idle").len();
-    assert!(laid > 100, "the idle layout reached {laid} pages");
+    // The last count may predate an unseen resize.
+    let laid = doc.pages(&mut worker).expect("pages at the end").len();
     assert!(
-        early * 10 < laid,
-        "the load laid out {early} of {laid} pages"
+        laid > wanted,
+        "the idle layout ended at {laid} pages, {early} at load"
     );
 }
