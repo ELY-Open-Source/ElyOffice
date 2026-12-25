@@ -4299,7 +4299,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 迁移（用户 2026-12-24 21:08 纽约定：协作与定时任务回到 Lody；Windows x64 在 ExoRig `wrk-95b18882`，Linux x86_64 在 ExoRig Linux，Linux arm64 在 Lody 云机器雷电芽衣，macOS 仍在 Mac；GitHub 工作流迁到这些机器；环境配好后先跑一次全量编译与测试）。顺序自上而下。假设，查不到确认处，取推荐项：
 - 假设 A：用户点名 Linux arm64，即恢复该端，取代 2026-11-16“Linux 不出 arm64”；从 0.1.24 起发（advisor：带引擎的全量测试没跑过，更新清单一旦发出就得一直供）；Windows arm64 仍不出
-- 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
+- 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00（用户 2026-12-24 21:28 纽约再定：三台先完整开始编译，再改其他的）；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
 - 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
 - 假设 D：`ELY_UPDATE_KEY` 不放到租来的机器；云机器只编译、测试、出包，清单在台式机上签名与上传
 - 0.1.23 照 6c56bfa3 的安排发（Mac 两个任务，台式机的 Windows 与 WSL Ubuntu；Linux 只出 x86_64）。R30.80 至 R30.83 不挡它：冻结后先做挡发布的余项，轮到 90 时这四条没做完的即跳过，在建下一节的那次提交里搬进下一节续做；冻结时没有 `release-tests.sh` 通过记录的云机器，本版不用（advisor）
@@ -4317,6 +4317,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：用户 2026-12-25 约 02:12Z 按下创建，`lody_catalog` 列出 `ely-daily-scan-20261225` 与 `ely-friday-freeze-20261225`，皆启用，时区 America/New_York，绑定主会话
   - 改：AGENTS.md 的审查行；`docs/standing.md` 的审查行、定时任务行与执行者行
   - 审 r1 打回三处（`tasks/reviews/R30-am-r1.md`），已改：R30 节的协作行仍指 Cindy；`docs/standing.md` 的批一行仍写每条各自送审；AGENTS.md 的命令表仍列 `scripts/review.sh`
+  - 审 r2 打回一处（`tasks/reviews/R30-am-r2.md`）：`docs/agent-text.md` 的归类表有三行指向 2026-12-08 已从 AGENTS.md 删去的三节。因（advisor 同意）：`agent-text.py --check` 不查越过文件末尾的行段，平移行号时也没核内容。改：删三行，`--check` 遇越界行段即失败，`agent-text-rules.sh` 加例（改前败、改后过）；advisor 另指两处一并改：standing 目录里的 `review.sh`、执行者行缺两条自动化的编号
   - 限：Cindy 的两条自动化本会话停不了，是否已停未知；它读到执行者行即应退出，这是指令，不是控制
   - 完成标准：`lody_catalog` 列出两条；standing 写明 Cindy 的 `e1ac3b8f`、`ddf3fab9` 不再是执行者（本会话停不了 Cindy 的自动化，靠执行者规则使其退出，须用户在 Cindy 里停用）
 
@@ -4325,6 +4326,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
 
 - [ ] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
+  - 进行中：Lody 会话 294f6aea，02:36Z 起从头建内核、全量编译、出包、全量测试，提交 daadef83 加恢复的六个文件
   - 已测（2026-12-24T21:52Z，6aa05aba 加该改动）：引擎、七个应用与四种包建成，1 小时 18 分，最高 GLIBC_2.28，`scripts/share-check.sh` 过；带引擎的全量测试未跑
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
@@ -4332,10 +4334,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
+  - 已探：停机恢复后整块系统盘都在（2026-12-25T02:24Z）。进行中：02:38Z 起装工具、建引擎、全量编译与测试，提交 daadef83；该机的 Codex 只收到提示的第一行，派活须写成一行
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：`packaging/linux/container.sh` 在没有 Docker 时以用户命名空间进入同一个 AlmaLinux 8 环境；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
+  - 已探：停机恢复只保住 `/workspace`。进行中：原机 `wrk-dac5dcac` 的沙箱已无会话，换新机 `wrk-02acaa3d`（24 小时），02:43Z 起建环境、引擎、全量编译与测试，提交 daadef83。限：02:29Z 开机曾因 ExoRig 的 Modal 账户超出花费上限被拒，约 12 分钟后又成，发布不能只靠它
   - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时

@@ -120,11 +120,14 @@ def coverage(text: str) -> list[str]:
     problems = []
     for heading, name, sized, span in TABLES:
         section = text.split(heading, 1)[1].split("\n## ", 1)[0]
-        guide = (root / name).read_text(encoding="utf-8").split("\n")
+        guide = (root / name).read_text(encoding="utf-8").removesuffix("\n").split("\n")
         seen: Counter = Counter()
         rows = re.findall(r"^\| ([0-9–、,]+) \| ([0-9]+ \| )?", section, re.M)
         for cell, size in rows:
             numbers = ranges(cell)
+            if max(numbers) > len(guide):
+                problems.append(f"{name} lines {cell} pass its last line")
+                continue
             seen.update(set(numbers))
             if sized and sum(len(guide[n - 1].encode()) for n in numbers) != int(size.strip(" |")):
                 problems.append(f"{name} lines {cell} are not {size.strip(' |')} bytes")
