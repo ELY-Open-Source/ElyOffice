@@ -4305,7 +4305,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 0.1.23 照 6c56bfa3 的安排发（Mac 两个任务，台式机的 Windows 与 WSL Ubuntu；Linux 只出 x86_64）。R30.80 至 R30.83 不挡它：冻结后先做挡发布的余项，轮到 90 时这四条没做完的即跳过，在建下一节的那次提交里搬进下一节续做；冻结时没有 `release-tests.sh` 通过记录的云机器，本版不用（advisor）
 - 已知限制：ExoRig 机器最长开 24 小时、空闲 60 分钟即停，没有 SSH，只能经它的 Codex 代理下命令
 
-- [ ] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks 与 ubuntu、Windows、macOS 的 verify，四个任务同一条测试，运行 51703014047）
+- [!] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks 与 ubuntu、Windows、macOS 的 verify，四个任务同一条测试，运行 51703014047）
   - 查：本机重跑同一套单测，163 条里 1 条 error，`argparse` 以退出码 2 结束；起自 365d8235（R30.73）对 `tests/perf/firsts.py`、`tests/perf/baseline.py` 的改动，败的是 `test_firsts.py` 的 `test_a_failed_office_open_keeps_elys_record`
   - 因：R30.73 去掉了 `firsts.py` 的 `install`、`reboot` 参数，这条测试还在传 `install`
   - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
@@ -4313,6 +4313,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（62171cce，`tasks/reviews/R30-al-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
   - 推送后 daadef83 的 pr（运行 51708534228）：checks 过；ubuntu 的 verify 败在取 OCR 数据（raw.githubusercontent.com 回 503，curl 退出码 22，无重试）；macOS 的 verify 等 15 分钟没分到托管机器，被取消（GitHub 注明该类机器容量不足）。两处都在测试开始之前
   - 改：CI 每次都跑的 `scripts/fetch-tessdata.sh`、`scripts/build-openssl.sh` 取文件加 `--retry 3`，散列照旧核对。测（本机，替身服务器）：回两次 503，改前退出码 22，改后取到；一直 503，仍以 22 退出
+  - 审 r3 打回一处（`tasks/reviews/R30-al-r3.md`），三轮用满未过：未解决的是 `scripts/README.md` 没写两个脚本会重试；修复与完成标准见 R30.87
+
+- [ ] R30.87 R30.76 第 3 轮的修复：`scripts/README.md` 写明两个下载脚本的重试
+  - 因（advisor 确认）：改脚本时没查 `AGENTS.md`“加了、改了脚本，改那里”的规定；不为此加自动检查，会误报
+  - 改：`scripts/README.md` 的 fetch-tessdata.sh、build-openssl.sh 两行。只有这两个：`pr.yml` 跑到的构建脚本里，只有它们用 curl 下载；MuPDF 走 `git clone`，没有失败过，不动
+  - macOS 的 verify 分不到托管机器时不改代码，重跑该次失败的任务
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
 - [x] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
