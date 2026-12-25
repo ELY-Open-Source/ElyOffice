@@ -4392,6 +4392,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改后再测（Mac arm64）：同样三条过，两个 crate 的 clippy 过；Linux 上仍未编译、未跑
   - 审 r2 打回一处（`tasks/reviews/R30-ar-r2.md`），代码无缺陷：R30.79 的完成标准仍写在本机跑 verify，已改
   - 因（advisor 核过）：上轮以“台式机、WSL”等词查一个意思上的矛盾，写“本机”的那行便漏；且在哪里跑散写在各条里。这次把本节未完条目写到机器、verify、时段的行逐条看过，规定只写在 `docs/standing.md`，其中审查与批两行原写的“本机、Mac、WSL Ubuntu”同改；讲发布脚本的行归 R30.96
+  - 审 r3 通过（20a350c5，`tasks/reviews/R30-ar-r3.md`）。待办：两台 Linux 的全量测试过后勾选
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
 - [ ] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
