@@ -4449,6 +4449,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（325dd939，`tasks/reviews/R30-az-r2.md`）；已推送，待两边的 CI
   - 完成标准：reviewer 过审，推送后 main 的 CI 与组件库的 CI 为绿
 
+- [ ] R30.103 Windows 云机器测试与内核查出的两处（挡 0.1.23）：ElyDoc 选替代字体的测试点错行；厂商名变了，内核文件的“公司”一栏不变
+  - 因一：对话框里每个缺失字体一行，各行共用一个测试标记，缺两种以上时点到的是最后一行；断言又写死只缺一种。该机多缺一种界面字体，故必败，与账户无关
+  - 因二：LibreOffice 的 `.res` 只依赖 `.rc`，厂商名由命令行传入，变了 make 不知道；重新配置后 306 个 `.res` 照旧
+  - 改：行的标记带上字体名（`apps/ely-doc/src/stand_ins.rs`），测试文档缺两种字体；`scripts/lo-resources.sh` 在 make 前见到比配置旧的资源即更新 `include/default.rc` 的时间，不删任何文件，由 `scripts/build-libreoffice.sh` 调用
+  - 测：`tests/scripts/lo-resources.sh` 在 Windows、WSL、Mac 过，已接进 `pr.yml`；`a_picked_stand_in_is_saved_and_named_until_automatic_again` 用两种缺失字体的文档，在 Mac arm64 带内核跑：旧标记败（等不到所选字体存下），改后字体四条全过，`ely-doc` clippy 过
+  - 待办：Windows 云机器上增量重编内核，核 `soffice.bin`、`sal3.dll`、`mergedlo.dll` 的“公司”为厂商名，`scripts/share-check.sh` 过；该测试在那里过
+  - 完成标准：reviewer 过审，上面待办做完
+
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
   - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去
@@ -4546,3 +4554,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 依赖：R30.90。文件：`docs/acceptance.md`
 
 - [ ] R30.85 （下一节做，不挡 0.1.23，在建下一节的那次提交里搬过去）其余 GitHub 工作流迁到上述机器（假设 C）；发布的云上编译与 Mac 签名上传在 R30.96 做；`tests/scripts/workflows.py` 随改
+  - 用户 2026-12-25 定：CI 也移到这两台云机器
+  - Linux 演练（ExoRig Linux，6307d532，AlmaLinux 8 根里手动跑 `pr.yml` 的 checks 与 verify，2026-12-25T08:32Z 报告）：两个任务都没全过；verify 测试 1996 过 1 败，失败全来自机器，不是项目：
+    - Python 3.11 读不了四个文件的 f-string 写法，要 3.12 以上；没装 git-lfs，ElyTree 一条败
+    - `CARGO_HOME` 在检出里，`scripts/panics.py` 把依赖当成本项目，要挪出检出
+    - 沙箱（gVisor）没有 `/proc/vmstat`、`schedstat`、`RssAnon`，性能单测三条败；没有 `/sys/fs/cgroup`，AppRun 的 systemd 核对败；这几条在该机上补不出
+  - Windows 所查：`pr.yml` 有一步要开 ElyPDF 的窗口，该机没有登录着的桌面
+  - 在测：任务之外的进程能否让机器不因空闲 60 分钟停机（08:31Z 起每分钟记一次时间）

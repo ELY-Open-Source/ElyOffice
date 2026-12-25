@@ -73,6 +73,7 @@ pub(crate) fn dialog(
     let missing = view.read(cx).missing_fonts();
     let rows = missing.iter().map(|(font, _)| {
         let (this, props, asked) = (this.clone(), props.clone(), font.clone());
+        let row = format!("doc-fonts-list {font}");
         let list = FontBox::new(
             format!("doc-fonts-{font}"),
             Docs::text(cx, "doc.fonts.pick.for", &[("font", font)]),
@@ -96,7 +97,7 @@ pub(crate) fn dialog(
             )
             .child(
                 div()
-                    .debug_selector(|| "doc-fonts-list".into())
+                    .debug_selector(move || row)
                     .w_64()
                     .flex_none()
                     .child(list),

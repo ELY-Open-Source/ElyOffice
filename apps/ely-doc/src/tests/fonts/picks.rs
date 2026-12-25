@@ -10,8 +10,9 @@ use crate::{
     tests::{docs, settle, settled, with_window},
 };
 
+/// Lacks two fonts, so the dialog draws two rows.
 const LACKED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:font-face-decls><style:font-face style:name="F" svg:font-family="&apos;Ely Nobody&apos;"/></office:font-face-decls><office:styles><style:default-style style:family="paragraph"><style:text-properties style:font-name="F"/></style:default-style></office:styles><office:body><office:text><text:p>word</text:p></office:text></office:body></office:document>"#;
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text"><office:font-face-decls><style:font-face style:name="F" svg:font-family="&apos;Ely Nobody&apos;"/><style:font-face style:name="G" svg:font-family="&apos;Ely Somebody&apos;"/></office:font-face-decls><office:styles><style:default-style style:family="paragraph"><style:text-properties style:font-name="F"/></style:default-style></office:styles><office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties style:font-name="G"/></style:style></office:automatic-styles><office:body><office:text><text:p>word <text:span text:style-name="T1">other</text:span></text:p></office:text></office:body></office:document>"#;
 
 /// Draws the open dialog.
 struct Shown(Entity<Docs>);
@@ -52,7 +53,9 @@ fn a_picked_stand_in_is_saved_and_named_until_automatic_again() {
     settled(&cx, &docs);
     let said = |cx: &TestAppContext| cx.update(|app| docs.read(app).stand_ins(app));
     let drawn = said(&cx).expect("a missing font");
-    assert!(drawn.starts_with("Ely Nobody (shown in "), "{drawn}");
+    for font in ["Ely Nobody", "Ely Somebody"] {
+        assert!(drawn.contains(&format!("{font} (shown in ")), "{drawn}");
+    }
     cx.update(|app| docs.update(app, |docs, cx| docs.ask_fonts(cx)));
     assert!(cx.update(|app| matches!(docs.read(app).dialog, Some(Dialog::Fonts { .. }))));
     let saved = |family: Option<&'static str>, cx: &TestAppContext| {
@@ -81,7 +84,7 @@ fn a_picked_stand_in_is_saved_and_named_until_automatic_again() {
     drawn.update(|window, _| window.refresh());
     drawn.run_until_parked();
     let field = drawn
-        .debug_bounds("doc-fonts-list")
+        .debug_bounds("doc-fonts-list Ely Nobody")
         .expect("the font's list is drawn");
     drawn.simulate_click(field.center(), gpui::Modifiers::none());
     drawn.simulate_keystrokes("secondary-a");
@@ -91,13 +94,14 @@ fn a_picked_stand_in_is_saved_and_named_until_automatic_again() {
         let kept = &ely_ui::settings::current(app).font_picks;
         kept.get("Ely Nobody").map(String::as_str) == Some("Liberation Mono")
     });
+    let named = said(&cx).expect("a missing font");
     let shown = "Ely Nobody (shown in Liberation Mono)";
-    assert_eq!(said(&cx).as_deref(), Some(shown));
+    assert!(named.contains(shown), "{named}");
     saved(None, &cx);
-    assert_eq!(
-        said(&cx).as_deref(),
-        Some("Ely Nobody"),
-        "what draws it now is not known"
+    let named = said(&cx).expect("a missing font");
+    assert!(
+        named.contains("Ely Nobody") && !named.contains("Ely Nobody ("),
+        "what draws it now is not known: {named}"
     );
     assert!(cx.update(|app| fonts::picks(app).is_empty()));
 }

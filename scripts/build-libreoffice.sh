@@ -148,6 +148,7 @@ fi
 if [ ! -f config_host.mk ] || ! printf '%s\n' "${options[@]}" | cmp -s - autogen.lastrun; then
   ./autogen.sh "${options[@]}"
 fi
+"$root/scripts/lo-resources.sh" "$src"
 make -j"$jobs"
 
 # A bare make brings back what this prunes.
