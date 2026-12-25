@@ -4602,6 +4602,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 空机试跑第 3 次（同一台，db6b1d2f，2026-12-25T18:57Z 至 19:02Z）：前 11 段过，败在 `openssl`。因：预放的 7zr 叫 `7zr.exe`，vcpkg 对没有 `archive` 名的工具找的是“SHA-512 前 8 位-可执行名”（`dfdcf16e-7zr.exe`），找不到就自己下载，得 SSL 错误 35。已改清单里的名字，其余四个工具的名字与 vcpkg 的清单逐个对过
   - 空机试跑第 4 次（同一台，1a0990ce，2026-12-25T19:07:38Z 至 21:19:56Z，2 小时 12 分）：退出码 0。内核编译 1 小时 27 分，`scripts/share-check.sh` 过，247 个补丁皆在，内核 48929285；`scripts/release-tests.sh` 25 分，4885 过、0 败、10 忽略；cargo 0.103.0-5，检出干净。接着前三次的环境跑：Visual Studio、Cygwin、Rust 三段是跳过，它们在第 2 次真跑过；故不算空机从头跑通。待办：末轮审过后，另开一台空机整份跑一遍
   - 审 r1 打回四处（`tasks/reviews/R30-bg-r3.md` 的第 1、2、3、5 处），皆属实，已改，与 R30.90 的装机脚本待办同一提交；这是第 1 轮，下一轮为第 2 轮。Cygwin 工具名单与 `rustfmt`、`clippy-driver` 的核对还没有在 Windows 机上跑过
+  - 审 r2 打回四处（`tasks/reviews/R30-bj-r1.md`），两处与 R30.90 的待办共同，另两处属本脚本，已改：vcpkg 除提交外再核文件齐全，不齐即删掉重取；Cygwin 核对不过时，是本脚本装的即删掉 `C:\cygwin64` 从本地镜像重装，不是本脚本装的即停下说明。待办：在 `wrk-8985c8ac` 上核装好的 vcpkg 不会被误判，并删掉 `curl.exe` 重跑一遍，过了才送第 3 轮（末轮）
   - 完成标准：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时与退出码，跑完只删这一台；reviewer 过审
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
@@ -4718,6 +4719,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 上条的测试（Mac arm64，只重编 starmath 与 Writer 模块，2026-12-25T20:39Z）：`tests::formulas` 13 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过；三处修复逐处去掉，各有一条变败。在应用里键入太深的公式仍会让引擎退出（原有问题，另记在 R30.47）
   - 待办（不挡发布，见 `docs/decisions.md` 2026-12-25）：三份装机脚本末轮打回六处的修复，换新审查编号送审。根因是中断后重跑走错分支。`scripts/build-libreoffice.sh`：打补丁前先删 `ely-kernel-id`，建完才写回，中断后 `scripts/share-check.sh` 即败（发布用的树同样受益）；`.git` 没有提交时重取源码。`machine-linux.sh`：引擎各段与内核不再有跳过条件；克隆检出到一半可续（自查所得，不在六处里）。`machine-windows.sh`：内核每次都跑；Cygwin 核到后面要用的程序；vcpkg 钉到提交，不符即重取。`machine-arm.sh`：Node 改取 nodejs.org 的定版包并核散列，不再以 root 跑下载来的脚本；pnpm 定版
   - 上条已测（本机 Git Bash，抽出各段，上游以本地仓库代替，14 种情形）：旧版在取源码失败后重跑、检出到一半（内核与 Linux 克隆各一）、构建中断后编号仍在、vcpkg 半截克隆、vcpkg 在别的提交六处出错，新版 14 项都对。没有测：缺 `libmupdf-third.a` 时重跑（须在 Linux 机上）、Node 与 pnpm 的安装分支、整份脚本；三份脚本从头跑通的记录都是改之前的提交
+  - 上条审 r1 打回（`tasks/reviews/R30-bj-r1.md`，2026-12-25T22:01Z，与 R30.110 的第 2 轮合审，四处皆属实），问过 advisor 后改。定的边界：某段核对不过，就整段删掉重做，或报错并写出要删什么，不承诺修好任意损坏。取内核源码与 Linux 克隆：没有提交即删 `.git` 重来（连同留下的 `index.lock`），判据用 `--git-dir`，不再向上认到外层仓库；已配置过的内核树没有提交时只报错，不动它；没配置过的树重取词典。自查另改：`scripts/fetch-references.sh` 的 MuPDF 子模块取不到时写出要删的目录
+  - 上条已测（本机 Git Bash，台架加到 23 项）：ff5fa086 败 7 项，新版全对。缺 `libmupdf-third.a` 时重跑已在 Linux 临时机上证实补回（`wrk-462fb80e`，ff5fa086，2026-12-25T21:58Z，该机 `ely2/revision` 先手工改成新提交）
   - 待办：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
   - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出

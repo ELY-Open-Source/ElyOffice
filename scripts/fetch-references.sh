@@ -25,7 +25,7 @@ fetch() { # name url rev [sparse paths...]
   shift 3
   wanted "$name" || return 0
   local dir="$ref/$name"
-  if [ -d "$dir/.git" ] && [ "$(git -C "$dir" rev-parse HEAD)" = "$rev" ] && sparse_ok "$dir" "$@"; then
+  if [ -d "$dir/.git" ] && [ "$(git --git-dir="$dir/.git" rev-parse HEAD)" = "$rev" ] && sparse_ok "$dir" "$@"; then
     echo "ok    $name $rev"
     return
   fi
@@ -52,7 +52,10 @@ fetch libreoffice-core https://github.com/LibreOffice/core.git 8221e31b3ac356a16
   include/LibreOfficeKit libreofficekit desktop/source/lib desktop/inc \
   officecfg/registry/data/org/openoffice/Office/UI
 fetch mupdf https://github.com/ArtifexSoftware/mupdf.git 8ad45e92f0935d3d87f1db3f873086472a5e1b24
-! wanted mupdf || git -C "$ref/mupdf" submodule update --init --depth 1 --recursive
+! wanted mupdf || git -C "$ref/mupdf" submodule update --init --depth 1 --recursive || {
+  echo "fetch-references.sh: MuPDF's submodules did not come; if this repeats, delete $ref/mupdf" >&2
+  exit 1
+}
 fetch git https://github.com/git/git.git a018953688f1b10bddf91bff8747068f5f4746a4
 fetch tesseract https://github.com/tesseract-ocr/tesseract.git db0ec62f81b0737fbbe184d8fea40af5738f8eef
 fetch marktext https://github.com/marktext/marktext.git b29cb5621e12cedb801c1cd886d9005159feaa2e

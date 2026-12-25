@@ -92,12 +92,15 @@ ok_clone(){
 clone(){
   local force=()
   # Not git clone: enter may have made target/ here.
-  git init -q "$R"
+  if ! git --git-dir="$R/.git" rev-parse -q --verify HEAD; then
+    # Checkout writes HEAD last; without one, start again.
+    rm -rf "$R/.git"
+    git init -q "$R"
+    force=(-f)
+  fi
   git -C "$R" config remote.origin.url https://github.com/ELY-Open-Source/ElyOffice.git
   git -C "$R" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
   git -C "$R" fetch --tags origin
-  # A checkout cut short leaves files but no commit.
-  git -C "$R" rev-parse -q --verify HEAD || force=(-f)
   git -C "$R" checkout "${force[@]}" --detach "$rev"
   ok_clone
 }
@@ -207,7 +210,7 @@ ok_refs(){
   local cmd name url sha rest
   [[ -f .refs ]] || return 1
   while read -r cmd name url sha rest; do
-    if [[ $cmd == fetch ]]; then [[ $(git -C "$R/reference/$name" rev-parse HEAD) == "$sha" ]] || return 1; fi
+    if [[ $cmd == fetch ]]; then [[ $(git --git-dir="$R/reference/$name/.git" rev-parse HEAD) == "$sha" ]] || return 1; fi
   done <"$R/scripts/fetch-references.sh"
 }
 refs(){ "$R/scripts/fetch-references.sh"; touch .refs; }

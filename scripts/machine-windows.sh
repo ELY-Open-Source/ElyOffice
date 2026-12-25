@@ -100,6 +100,13 @@ packages=autoconf,automake,bison,bsdtar,cabextract,doxygen,flex,gawk,gettext-dev
 cygwin_tools() { cyg 'for tool in autoconf automake bison curl flex gawk git gperf make patch perl pkg-config python3 rsync shasum unzip zip; do [ -x "/usr/bin/$tool" ] || { echo "no /usr/bin/$tool"; exit 1; }; done'; }
 ok_cygwin() { [ -f "$T/.cygwin" ] && [ "$(cat "$T/.cygwin")" = "$packages" ] && cygwin_tools; }
 cygwin() {
+  # Setup never restores a lost file; start anew.
+  if [ -e "$T/.cygwin" ]; then
+    rm -rf /c/cygwin64
+  elif [ -e /c/cygwin64 ]; then
+    fail "C:\\cygwin64 is not from this script; remove it first"
+  fi
+  : >"$T/.cygwin"
   # Its own downloads gave up there; setup checks this mirror.
   online "$pins/cygwin.py" "$W\\cygwin-mirror" "$packages"
   "$T/inputs/setup-x86_64.exe" -q -n -N -d -L -R 'C:\cygwin64' -l "$W\\cygwin-mirror" -P "$packages"
@@ -148,7 +155,8 @@ rust() {
 openssl() {
   # vcpkg's release 2026.07.29.
   local at=9e593bb18ea69cc5095e012465dcd675a822ed0d
-  if [ ! -d engines/vcpkg/.git ] || [ "$(git -C engines/vcpkg rev-parse -q --verify HEAD)" != "$at" ]; then
+  local repo=(git --git-dir=engines/vcpkg/.git --work-tree=engines/vcpkg)
+  if [ "$("${repo[@]}" rev-parse -q --verify HEAD)" != "$at" ] || ! "${repo[@]}" diff --quiet HEAD; then
     # Another commit's packages would count as installed.
     rm -rf engines/vcpkg
     git init -q engines/vcpkg
