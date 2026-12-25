@@ -113,7 +113,6 @@ scripts/check.sh [根]          规则检查：文件行数、本文件字节数
 scripts/deny.sh                cargo-deny：安全公告、yanked、许可、来源、重复版本
 scripts/panics.py              非测试代码的 expect、unwrap、panic! 与 scripts/panics.tsv 相符
 scripts/test-map.py            写 docs/test-map.md（勾任务的提交前跑）
-scripts/review.sh ID 轮次 路径  审查一条任务，结论进 tasks/reviews/
 scripts/release-tests.sh       发布的门：建好两个 worker，严格模式跑全部测试
 CARGO_CHECK_SHARED_DEPS=0 cargo check --workspace   clippy 同
 cargo test --workspace         `-p` 的 ely-files、ely-mail、ely-agent 与组件库的包重名，写 `ely-mail@0.1`

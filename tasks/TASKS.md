@@ -1,6 +1,6 @@
 # Tasks
 
-目标（R28，用户 2026-12-06 定）：全自动合并新 PR、解决新议题，每条回复并关闭；每 4 小时扫描议题、PR、用户与报告者的回复、gpui-pre 与组件库版本；main 的 CI 全绿；纽约时间周五 12:00 冻结，修完即发当前版本加 1。当前节是文件末尾的 `## R28`，续跑以它为准。
+目标（R28，用户 2026-12-06 定）：全自动合并新 PR、解决新议题，每条回复并关闭；每 4 小时扫描议题、PR、用户与报告者的回复、gpui-pre 与组件库版本；main 的 CI 全绿；纽约时间周五 12:00 冻结，修完即发当前版本加 1。当前节是文件里最后一个 `## R` 节，续跑以它为准；扫描的时刻以 `docs/standing.md` 为准（现为纽约时间每天 01:00）。
 - 基线（2026-12-07T02:00Z）：开着的议题 14 个（未答复的新议题 3 个：#204、#205、#206），开着的 PR 1 个（#182，等作者）；main 9ca1cee6 的 pr 与 CodeQL 皆绿；`gpui-pre` 0.3.15 即 crates.io 最新，组件库 pin a1de65b 即其 main；verify 命令未定；最新发布 v0.1.20
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
@@ -3838,7 +3838,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 冻结时刻：2026-12-25 周五 12:00 纽约
 
-协作：2026-12-20T03:48Z 起新会话 b7a02825 为 lead；Orca 团队 pig2nh3c：advisor wyegnafg8hli1xvqmbmz391q、reviewer qwu93e9p8lakr20njpm963y8、writer ul77fuzwcqkdy80st3k8cosk；自动化 e1ac3b8f（每 4 小时扫描）、ddf3fab9（周五冻结与发布）改绑本会话并恢复；8fa679ba、ddaf0503 已不在本机列表。
+协作：2026-12-25T02:12Z 起照文件顶部的“Lody 协作”与 `docs/standing.md` 的执行者行（R30.77）。以下为沿革，不再执行：2026-12-20T03:48Z 起 Cindy 会话 b7a02825 为 lead；Orca 团队 pig2nh3c：advisor wyegnafg8hli1xvqmbmz391q、reviewer qwu93e9p8lakr20njpm963y8、writer ul77fuzwcqkdy80st3k8cosk；自动化 e1ac3b8f（每 4 小时扫描）、ddf3fab9（周五冻结与发布）改绑本会话并恢复；8fa679ba、ddaf0503 已不在本机列表。
 
 延期到下一节：R29 无延期的 PR（R29 冻结补扫未记）。
 
@@ -4316,6 +4316,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
   - 已办：用户 2026-12-25 约 02:12Z 按下创建，`lody_catalog` 列出 `ely-daily-scan-20261225` 与 `ely-friday-freeze-20261225`，皆启用，时区 America/New_York，绑定主会话
   - 改：AGENTS.md 的审查行；`docs/standing.md` 的审查行、定时任务行与执行者行
+  - 审 r1 打回三处（`tasks/reviews/R30-am-r1.md`），已改：R30 节的协作行仍指 Cindy；`docs/standing.md` 的批一行仍写每条各自送审；AGENTS.md 的命令表仍列 `scripts/review.sh`
   - 限：Cindy 的两条自动化本会话停不了，是否已停未知；它读到执行者行即应退出，这是指令，不是控制
   - 完成标准：`lody_catalog` 列出两条；standing 写明 Cindy 的 `e1ac3b8f`、`ddf3fab9` 不再是执行者（本会话停不了 Cindy 的自动化，靠执行者规则使其退出，须用户在 Cindy 里停用）
 
