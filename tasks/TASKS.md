@@ -4288,6 +4288,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.47 #271 之三：`ely-doc formula insert|list|set`。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
   - 改（2026-12-25）：挡 0.1.23。原写“下一节做，不挡”是 lead 照 advisor 的拆分定的，不是用户定；#271 于冻结前开，照 `docs/standing.md` 的发布条前置须修好、回复并关闭才发（R30.90 的更新日志审 r1 指出）
   - 拆分（2026-12-25，advisor 审过）：内核补丁按文档次序列出全部公式，按序号改写，按原文位置插入；不动用户的光标与选区，每次一步撤销
+  - 改：补丁 0256。`.uno:Formulas` 按正文次序列出公式，修订里删去的不列；`.uno:ElyFormula` 在文末或命中段后另起一段插入，或按序号改写：复制旧公式的框再换文字，字体、样式、位置、说明都留，旧的随后删去。引擎命令 `text.formula`，读法 `review::formulas`；命令行 `apps/ely-doc/src/remote/formula.rs`，文案取自 writer
+  - 语法：`formula insert 文件 公式 [--after 原文]`、`formula list 文件 [--json]`、`formula set 文件 序号 公式`。LaTeX 归 R30.46
+  - 限：页眉、页脚、脚注、文本框里的与按页面定位的公式不列；修订开启时新公式不带插入标记，与手工键入的相同，全部拒绝后新旧两个都在（有测试记着）；按段落定位的旧公式直接删去，不留修订，没有测试
+  - 测（Mac arm64，内核在 0255 那棵树上只重编 Writer 模块，未整体重编，内核编号没有更新）：clippy 过；`ely-lok` 名含 formula 的 35 过、0 败；`ely-doc` 名含 remote 的 25 过、0 败；`tests/scripts/doc-cli.sh` 退出码 0（该机没有 `python`，跑时临时指向 `python3`）。其余三端没有编过
+  - 那棵树此刻带着 0256 而编号是旧的，不能用于发布；与 R30.60、R30.61 的补丁一起整体重编后再核 `scripts/share-check.sh`
   - 完成标准：三个命令各有带内核的测试，含光标、选区与撤销；写进 `docs/help.md`、`AGENTS.md` 与 `docs/standing.md` 的命令行那条
 
 - [!] R30.72 发布的 Windows、Linux 两端在台式机上直接跑（R30.90 第 3 轮后的替换）

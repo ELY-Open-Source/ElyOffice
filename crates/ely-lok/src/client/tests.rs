@@ -34,6 +34,7 @@ mod font_picks;
 mod fonts;
 mod format;
 mod formula;
+mod formulas;
 mod freed;
 mod gone;
 #[cfg(windows)]

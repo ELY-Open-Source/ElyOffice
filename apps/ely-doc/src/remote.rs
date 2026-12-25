@@ -15,6 +15,7 @@ use crate::docs::Docs;
 use crate::output::Format;
 
 mod format;
+mod formula;
 mod image;
 mod table;
 mod text;
@@ -30,6 +31,9 @@ const USAGE: &str = "usage: ely-doc docs
        ely-doc format FILE FIND PROPERTY=VALUE ...
        ely-doc table insert FILE DATA [--after FIND] [--header]
        ely-doc image insert FILE IMAGE [--after FIND] [--width SIZE]
+       ely-doc formula insert FILE FORMULA [--after FIND]
+       ely-doc formula list FILE [--json]
+       ely-doc formula set FILE N FORMULA
 open and new start ElyDoc if needed; the rest require it running (with FILE open).
 get prints the body text, one paragraph per line; notes, comments and frames are left out.
 With --json, get prints a JSON array of {\"style\", \"text\"} objects.
@@ -39,6 +43,9 @@ format styles every exact, case-matched FIND (one undo): bold, italic, underline
 size (1-999), color (#RRGGBB|none), style (English paragraph style for each matching paragraph).
 table insert adds a JSON/TSV table at end or --after FIND (--header repeats row 1; one undo).
 image insert embeds IMAGE at end or --after FIND (--width SIZE: cm/mm/in/pt, 1pt-100cm; one undo).
+formula insert adds a StarMath formula in a new paragraph at end or --after FIND (one undo).
+formula list prints body and table formulas as N<TAB>FORMULA (--json: [{\"n\", \"formula\"}]).
+formula set replaces formula N from list (1-based), keeping position and alignment (one undo).
 Any argument written as - is read from standard input, up to 64 MiB.
 Exit codes: 0 success, 1 failed, 2 wrong usage, 3 not running.";
 
@@ -51,7 +58,7 @@ const WHOLE: Pdf = Pdf {
     range: None,
 };
 
-/// `ely-doc open|new|export|text|format|table|image ...`; its exit code.
+/// `ely-doc open|new|export|text|format|table|image|formula ...`; its exit code.
 pub fn command_line() -> Option<i32> {
     remote::command_line(&Cli {
         app: AppId::Doc,
@@ -60,6 +67,7 @@ pub fn command_line() -> Option<i32> {
             ("format", format::request),
             ("table", table::request),
             ("image", image::request),
+            ("formula", formula::request),
         ],
         usage: USAGE,
         exact: &[],
@@ -269,6 +277,9 @@ impl Docs {
                     },
                     cx,
                 );
+            }
+            [verb, ..] if verb.starts_with("formula.") => {
+                self.answer_formula(id, &words, ask, cx)
             }
             [verb, _, target] if verb == "export" => {
                 self.export_for(id, PathBuf::from(target), ask, cx)

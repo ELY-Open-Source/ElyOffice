@@ -125,7 +125,10 @@ ElyDoc 开着、文件已打开时，别的程序可经命令行读取、替换�
 - 默认插在文末，`--after 原文` 插在首处匹配段后，`--header` 设首行为跨页标题行；一步撤销，不动光标与选区。例：`ely-doc table insert 文件 - --header`。
 - `ely-doc image insert 文件 图片 [--after 原文] [--width 宽度]` 嵌入图片（独立新段、随文，PNG/JPEG/GIF/SVG/BMP/TIFF/WebP 等）；一步撤销，不动光标与选区。
 - 默认文末，超宽缩版心；`--after` 在首匹配段（表内整表）后；`--width`：cm/mm/in/pt（1pt–100cm，等比）。例：`ely-doc image insert 文件 图.png --width 8cm`。
-- `format`、`table insert --after` 与 `image insert --after` 同样按去掉删除修订后的正文匹配原文，且不改变当前修订的显示状态。
+- `ely-doc formula insert 文件 公式 [--after 原文]` 插入 StarMath 公式（独立新段、随文，公式不为空，可写 `-` 走标准输入，存 `.docx` 为 Word 原生公式）；默认文末，`--after` 在首匹配段（表内整表）后；一步撤销，不动光标与选区。例：`ely-doc formula insert 文件 "a over b"`。
+- `ely-doc formula list 文件 [--json]` 按正文次序列出正文与表格中的公式（每行 `序号<TAB>公式`，公式内换行印成空格；`--json` 输出 `[{"n", "formula"}]`，读不出时 `formula` 为 `null`、普通输出为空）；不含页眉、页脚、脚注、文本框、按页面定位及修订已删的公式。
+- `ely-doc formula set 文件 序号 公式` 按 `list` 序号（从 1 起）替换公式，保留字体、位置、对齐与说明，大小随新公式，一步撤销；开启修订时随文的旧公式标为删除，新公式不带插入标记。
+- `format`、`table insert --after`、`image insert --after` 与 `formula insert --after` 同样按去掉删除修订后的正文匹配原文，且不改变当前修订的显示状态。
 
 ## ElyShow 的母版
 

@@ -57,6 +57,16 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Url"), Arg::Loose("After"), Arg::Loose("Width")],
         Check::Undoable,
     ),
+    command(
+        "text.formula",
+        ".uno:ElyFormula",
+        &[
+            Arg::Loose("Formula"),
+            Arg::Loose("After"),
+            Arg::Loose("Index"),
+        ],
+        Check::Undoable,
+    ),
     command("format.superscript", ".uno:SuperScript", &[], Check::Result),
     command("format.subscript", ".uno:SubScript", &[], Check::Result),
     command("format.clear", ".uno:ResetAttributes", &[], Check::Result),

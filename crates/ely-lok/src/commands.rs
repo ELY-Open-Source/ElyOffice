@@ -194,6 +194,7 @@ pub const VALUES: &[&str] = &[
     STATES_NOW,
     crate::review::READING,
     crate::review::BODY,
+    crate::review::FORMULAS,
     crate::sheet::GEOMETRY,
     crate::sheet::NAMES,
     crate::sheet::SELECTED,

@@ -109,3 +109,18 @@ if "$doc" image insert "$file" "$work/fake.png" 2>"$work/err"; then fail "a file
 grep -q 'cannot read as an image' "$work/err" || fail "the picture refusal says $(cat "$work/err")"
 [ "$(count)" = $((before + 2)) ] || fail "a refused picture changed the document"
 echo "ok: ElyDoc inserted pictures at the end and after a match; a missing file and a non-picture were refused"
+"$doc" formula insert "$file" 'a over b' || fail "inserting a formula at the end"
+printf 'x^2' | "$doc" formula insert "$file" - --after 'two &' || fail "inserting a formula after a match"
+[ "$("$doc" formula list "$file" | tr -d '\r')" = "$(printf '1\tx^2\n2\ta over b')" ] || fail "formula list reads $("$doc" formula list "$file")"
+"$doc" formula set "$file" 2 'c over d' || fail "setting a formula"
+"$doc" formula list "$file" --json | python -c 'import json, sys; sys.exit(json.load(sys.stdin) != [{"n": 1, "formula": "x^2"}, {"n": 2, "formula": "c over d"}])' || fail "after formula set, list --json reads $("$doc" formula list "$file" --json)"
+if "$doc" formula set "$file" 3 x 2>"$work/err"; then fail "a formula that is not there was set"; fi
+grep -q 'formula 3 does not exist (document has 2)' "$work/err" || fail "the number refusal says $(cat "$work/err")"
+if "$doc" formula insert "$file" x --after zebra 2>"$work/err"; then fail "a formula went after a missing word"; fi
+grep -q 'no match for "zebra"' "$work/err" || fail "the formula refusal says $(cat "$work/err")"
+for bad in "insert|$file| " "set|$file|0|x"; do
+  IFS='|' read -r -a words <<<"$bad"
+  rc=0; "$doc" formula "${words[@]}" 2>/dev/null || rc=$?
+  [ "$rc" = 2 ] || fail "formula ${words[0]} with a bad word exited $rc, not 2"
+done
+echo "ok: ElyDoc inserted, listed and set formulas; a missing number or word, an empty formula and a bad number were refused"

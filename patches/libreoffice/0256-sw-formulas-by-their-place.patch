@@ -1,0 +1,375 @@
+sw: formulas are listed, inserted and set by their place
+
+ely-doc's command line had no way to read or write formulas (GitHub
+ElyOffice #271): .uno:InsertObjectStarMath and .uno:Formula work on the
+user's own cursor and selection.
+
+.uno:Formulas lists the body's formulas in reading order, tracked
+deletions left out. .uno:ElyFormula puts one in a paragraph of its own,
+at the end or after a match, or gives the numbered one a new text: a
+copy takes its place, so its fonts, style, place and description stay
+and the step can be undone. The cursor and selection do not move.
+
+--- a/sw/inc/cmdid.h
++++ b/sw/inc/cmdid.h
+@@ -705,6 +705,8 @@ class SwUINumRuleItem;
+ #define FN_ELY_INSERT_TABLE (FN_EXTRA2 + 136)
+ // Ely: a picture after the body or a match.
+ #define FN_ELY_INSERT_IMAGE (FN_EXTRA2 + 137)
++// Ely: a formula put in place, or changed.
++#define FN_ELY_FORMULA (FN_EXTRA2 + 138)
+ 
+ // Area: Help
+ // Region: Traveling & Selection
+--- a/sw/sdi/_basesh.sdi
++++ b/sw/sdi/_basesh.sdi
+@@ -24,6 +24,12 @@ interface BaseTextSelection
+         DisableFlags="SfxDisableFlags::SwOnProtectedCursor";
+     ]
+ 
++    FN_ELY_FORMULA
++    [
++        ExecMethod = Execute ;
++        StateMethod = NoState ;
++    ]
++
+     FN_ELY_INSERT_IMAGE
+     [
+         ExecMethod = Execute ;
+--- a/sw/sdi/swriter.sdi
++++ b/sw/sdi/swriter.sdi
+@@ -5469,6 +5469,23 @@ SfxVoidItem ElyFormatMatches FN_ELY_FORMAT_MATCHES
+     GroupId = SfxGroupId::Format;
+ ]
+ 
++SfxVoidItem ElyFormula FN_ELY_FORMULA
++(SfxStringItem Formula FN_PARAM_1, SfxStringItem After FN_PARAM_2, SfxStringItem Index FN_PARAM_3)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = FALSE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::Insert;
++]
++
+ SfxVoidItem ElyInsertImage FN_ELY_INSERT_IMAGE
+ (SfxStringItem Url FN_PARAM_1, SfxStringItem After FN_PARAM_2, SfxStringItem Width FN_PARAM_3)
+ [
+--- a/sw/source/uibase/inc/wrtsh.hxx
++++ b/sw/source/uibase/inc/wrtsh.hxx
+@@ -25,6 +25,7 @@
+ #include <IMark.hxx>
+ #include "navmgr.hxx"
+ #include <optional>
++#include <vector>
+ #include <com/sun/star/embed/EmbedVerbs.hpp>
+ #include <o3tl/typed_flags_set.hxx>
+ #include <svx/swframetypes.hxx>
+@@ -363,6 +364,10 @@ typedef bool (SwWrtShell::*FNSimpleMove)();
+     bool    IsOLEMath();
+     // Turns the text into a formula object, replacing the selection.
+     void    InsertFormula(const OUString& rFormula);
++    // The body's formulas in reading order, tracked deletions left out.
++    std::vector<SwFrameFormat*> GetFormulas();
++    // A formula's text; none if its object cannot run.
++    static std::optional<OUString> GetFormulaText(const SwFrameFormat& rFormat);
+     virtual void MoveObjectIfActive( svt::EmbeddedObjectRef& xObj, const Point& rOffset ) override;
+     virtual void CalcAndSetScale( svt::EmbeddedObjectRef& xObj,
+                                   const SwRect *pFlyPrtRect = nullptr,
+--- a/sw/source/uibase/shells/basesh.cxx
++++ b/sw/source/uibase/shells/basesh.cxx
+@@ -131,6 +131,21 @@
+ #include <frmatr.hxx>
+ #include <editeng/lrspitem.hxx>
+ #include <vcl/graphicfilter.hxx>
++#include <comphelper/classids.hxx>
++#include <comphelper/embeddedobjectcontainer.hxx>
++#include <comphelper/storagehelper.hxx>
++#include <com/sun/star/container/XChild.hpp>
++#include <com/sun/star/text/VertOrientation.hpp>
++#include <editeng/ulspitem.hxx>
++#include <fmtcntnt.hxx>
++#include <fmtornt.hxx>
++#include <ndole.hxx>
++#include <IDocumentLayoutAccess.hxx>
++#include <comphelper/types.hxx>
++#include <o3tl/safeint.hxx>
++#include <o3tl/unit_conversion.hxx>
++#include <svtools/embedhlp.hxx>
++#include <algorithm>
+ #include <vcl/svapp.hxx>
+ #include <itabenum.hxx>
+ #include <com/sun/star/text/HoriOrientation.hpp>
+@@ -1205,6 +1220,126 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
+     return rPage.GetFrameSize().GetWidth() - rLR.ResolveLeft({}) - rLR.ResolveRight({});
+ }
+ 
++/// Ely: a formula object's properties; none if it cannot run.
++uno::Reference<beans::XPropertySet> lcl_ElyFormulaSet(const uno::Reference<embed::XEmbeddedObject>& xObject)
++{
++    if (!svt::EmbeddedObjectRef::TryRunningState(xObject))
++        return {};
++    return uno::Reference<beans::XPropertySet>(xObject->getComponent(), uno::UNO_QUERY);
++}
++
++/// Ely: writes `rFormula`; the object's size, empty if it failed.
++Size lcl_ElyWriteFormula(const svt::EmbeddedObjectRef& rObject, const OUString& rFormula)
++{
++    const uno::Reference<beans::XPropertySet> xSet = lcl_ElyFormulaSet(rObject.GetObject());
++    if (!xSet)
++        return {};
++    xSet->setPropertyValue(u"Formula"_ustr, uno::Any(rFormula));
++    const MapMode aTwip(MapUnit::MapTwip);
++    return rObject.GetSize(&aTwip);
++}
++
++/// Ely: the object a formula's frame holds.
++SwOLENode& lcl_ElyFormulaNode(const SwFrameFormat& rFormat)
++{
++    return *rFormat.GetDoc().GetNodes()[rFormat.GetContent().GetContentIdx()->GetIndex() + 1]->GetOLENode();
++}
++
++/// Ely: a frame takes its formula's size and baseline.
++void lcl_ElyFitFormula(SwDoc& rDoc, SwFrameFormat& rFormat, const Size& rSize)
++{
++    SwOLENode& rNode = lcl_ElyFormulaNode(rFormat);
++    // No wider than the text, as an inserted one is.
++    const sal_Int64 nWide = std::min<sal_Int64>(rSize.Width(), lcl_ElyTextWidth(rDoc));
++    const auto lcl_Scaled = [&rSize, nWide](sal_Int64 n) { return n * nWide / rSize.Width(); };
++    rFormat.SetFormatAttr(SwFormatFrameSize(SwFrameSize::Fixed, nWide, std::max<sal_Int64>(1, lcl_Scaled(rSize.Height()))));
++    // Or the view would size a copy again.
++    rNode.SetOLESizeInvalid(false);
++    // Its baseline on the line's, unless placed by hand.
++    const SwFormatVertOrient* pPlaced = rFormat.GetItemIfSet(RES_VERT_ORIENT, false);
++    if (rFormat.GetAnchor().GetAnchorId() != RndStdIds::FLY_AS_CHAR
++        || !rDoc.getIDocumentSettingAccess().get(DocumentSettingId::MATH_BASELINE_ALIGNMENT)
++        || (pPlaced && pPlaced->GetVertOrient() != text::VertOrientation::NONE))
++        return;
++    const uno::Reference<beans::XPropertySet> xSet = lcl_ElyFormulaSet(rNode.GetOLEObj().GetOleRef());
++    if (!xSet)
++        return;
++    const sal_Int64 nBase = o3tl::toTwips(comphelper::getINT32(xSet->getPropertyValue(u"BaseLine"_ustr)), o3tl::Length::mm100);
++    rFormat.SetFormatAttr(SwFormatVertOrient(-(lcl_Scaled(nBase) + rFormat.GetULSpace().GetUpper()), text::VertOrientation::NONE));
++}
++
++/// Ely: `rFormula` in a new paragraph, as a character.
++bool lcl_ElyInsertFormula(SwDoc& rDoc, const OUString& rFormula, const OUString& rAfter)
++{
++    SwNode* pBefore = rAfter.isEmpty() ? &rDoc.GetNodes().GetEndOfContent() : lcl_ElyAfterMatch(rDoc, rAfter);
++    if (!pBefore)
++        return false;
++    comphelper::EmbeddedObjectContainer aStore(comphelper::OStorageHelper::GetTemporaryStorage());
++    OUString aName;
++    const svt::EmbeddedObjectRef xObject(aStore.CreateEmbeddedObject(SvGlobalName(SO3_SM_CLASSID).GetByteSequence(), aName),
++                                         embed::Aspects::MSOLE_CONTENT);
++    // Its size comes from the document's printer.
++    if (uno::Reference<container::XChild> xChild{ xObject.GetObject(), uno::UNO_QUERY })
++        xChild->setParent(rDoc.GetDocShell()->GetModel());
++    // Before the paragraph, so a failure leaves none.
++    const Size aSize = xObject.is() ? lcl_ElyWriteFormula(xObject, rFormula) : Size();
++    if (aSize.IsEmpty())
++        return false;
++    rDoc.GetIDocumentUndoRedo().StartUndo(SwUndoId::INSERT, nullptr);
++    SwPosition aPos(*pBefore, SwNodeOffset(-1));
++    rDoc.getIDocumentContentOperations().AppendTextNode(aPos);
++    rDoc.SetTextFormatColl(SwPaM(aPos), rDoc.getIDocumentStylePoolAccess().GetTextCollFromPool(RES_POOLCOLL_STANDARD), true, true);
++    SfxItemSetFixed<RES_FRMATR_BEGIN, RES_FRMATR_END - 1> aFly(rDoc.GetAttrPool());
++    aFly.Put(SwFormatAnchor(RndStdIds::FLY_AS_CHAR));
++    SwFrameFormat* pNew = rDoc.getIDocumentContentOperations().InsertEmbObject(SwPaM(aPos), xObject, &aFly);
++    if (pNew)
++        lcl_ElyFitFormula(rDoc, *pNew, aSize);
++    rDoc.GetIDocumentUndoRedo().EndUndo(SwUndoId::INSERT, nullptr);
++    return pNew != nullptr;
++}
++
++/// Ely: a formula leaves, marked deleted if inline and recorded.
++void lcl_ElyDropFormula(SwDoc& rDoc, SwFrameFormat& rFormat)
++{
++    if (rFormat.GetAnchor().GetAnchorId() != RndStdIds::FLY_AS_CHAR)
++    {
++        rDoc.getIDocumentLayoutAccess().DelLayoutFormat(&rFormat);
++        return;
++    }
++    const SwPosition aAt(*rFormat.GetAnchor().GetContentAnchor());
++    SwPaM aCharacter(aAt.GetNode(), aAt.GetContentIndex(), aAt.GetNode(), aAt.GetContentIndex() + 1);
++    rDoc.getIDocumentContentOperations().DeleteAndJoin(aCharacter);
++}
++
++/// Ely: the body's `nIndex`th formula, from 1, becomes `rFormula`.
++bool lcl_ElySetFormula(SwWrtShell& rSh, const OUString& rFormula, sal_Int32 nIndex)
++{
++    const std::vector<SwFrameFormat*> aFormulas = rSh.GetFormulas();
++    if (nIndex < 1 || o3tl::make_unsigned(nIndex) > aFormulas.size())
++        return false;
++    SwFrameFormat& rOld = *aFormulas[nIndex - 1];
++    if (!SwWrtShell::GetFormulaText(rOld))
++        return false;
++    SwDoc& rDoc = *rSh.GetDoc();
++    // After the old one, which leaves last.
++    SwFormatAnchor aAnchor(rOld.GetAnchor());
++    SwPosition aPos(*aAnchor.GetContentAnchor());
++    if (aAnchor.GetAnchorId() == RndStdIds::FLY_AS_CHAR)
++        aPos.AdjustContent(1);
++    aAnchor.SetAnchor(&aPos);
++    rDoc.GetIDocumentUndoRedo().StartUndo(SwUndoId::REPLACE, nullptr);
++    // A copy keeps its fonts, style, place and description.
++    SwFrameFormat* pNew = rDoc.getIDocumentLayoutAccess().CopyLayoutFormat(rOld, aAnchor, true, true);
++    const Size aSize = pNew ? lcl_ElyWriteFormula(lcl_ElyFormulaNode(*pNew).GetOLEObj().GetObject(), rFormula) : Size();
++    const bool bDone = !aSize.IsEmpty();
++    if (bDone)
++        lcl_ElyFitFormula(rDoc, *pNew, aSize);
++    if (pNew)
++        lcl_ElyDropFormula(rDoc, bDone ? rOld : *pNew);
++    rDoc.GetIDocumentUndoRedo().EndUndo(SwUndoId::REPLACE, nullptr);
++    return bDone;
++}
++
+ /// Ely: `rUrl`'s picture in a new paragraph, as a character.
+ bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfter, tools::Long nWidth)
+ {
+@@ -1247,6 +1382,22 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+     sal_uInt16 nSlot = rReq.GetSlot();
+     switch(nSlot)
+     {
++        case FN_ELY_FORMULA:
++            {
++                const SfxStringItem* pFormula = rReq.GetArg<SfxStringItem>(FN_PARAM_1);
++                const SfxStringItem* pAfter = rReq.GetArg<SfxStringItem>(FN_PARAM_2);
++                const SfxStringItem* pIndex = rReq.GetArg<SfxStringItem>(FN_PARAM_3);
++                const bool bText = pFormula && !pFormula->GetValue().isEmpty();
++                const bool bSet = pIndex && !pIndex->GetValue().isEmpty();
++                // The user's cursor and selection stay where they are.
++                if (bText
++                    && (bSet ? lcl_ElySetFormula(rSh, pFormula->GetValue(), pIndex->GetValue().toInt32())
++                             : lcl_ElyInsertFormula(*rSh.GetDoc(), pFormula->GetValue(), pAfter ? pAfter->GetValue() : OUString())))
++                    rReq.Done();
++                else
++                    rReq.Ignore();
++            }
++            break;
+         case FN_ELY_INSERT_IMAGE:
+             {
+                 const SfxStringItem* pUrl = rReq.GetArg<SfxStringItem>(FN_PARAM_1);
+--- a/sw/source/uibase/uno/loktxdoc.cxx
++++ b/sw/source/uibase/uno/loktxdoc.cxx
+@@ -1130,6 +1130,21 @@ void GetDocStructure(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell,
+         GetDocStructureTrackChanges(rJsonWriter, pDocShell, o3tl::trim(rest));
+ }
+ 
++/// Implements getCommandValues(".uno:Formulas"); one that cannot run has no text.
++void GetFormulas(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
++{
++    SwWrtShell* pWrtShell = pDocShell->GetWrtShell();
++    if (!pWrtShell)
++        return;
++    auto aFormulas = rJsonWriter.startArray("formulas");
++    for (const SwFrameFormat* pFormat : pWrtShell->GetFormulas())
++    {
++        auto aFormula = rJsonWriter.startStruct();
++        if (const std::optional<OUString> oText = SwWrtShell::GetFormulaText(*pFormat))
++            rJsonWriter.put("formula", *oText);
++    }
++}
++
+ /// Implements getCommandValues(".uno:Formula").
+ void GetFormula(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
+ {
+@@ -1481,7 +1496,7 @@ bool SwXTextDocument::supportsCommand(std::u16string_view rCommand)
+         = { u"TextFormFields", u"TextFormField", u"SetDocumentProperties",
+             u"Bookmarks",      u"Fields",        u"Sections",
+             u"Bookmark",       u"Field",         u"Layout",
+-            u"Formula",        u"WordCount",     u"Outline",
++            u"Formula",       u"Formulas",        u"WordCount",     u"Outline",
+             u"CharFonts",      u"ExternalLinks", u"ElyUpdateLinks",
+             u"ElyReading",     u"ElyBody",       u"ElyIdleLayout" };
+ 
+@@ -1594,6 +1609,10 @@ void SwXTextDocument::getCommandValues(tools::JsonWriter& rJsonWriter, std::stri
+     {
+         GetCharFonts(rJsonWriter, m_pDocShell);
+     }
++    else if (o3tl::starts_with(rCommand, ".uno:Formulas"sv))
++    {
++        GetFormulas(rJsonWriter, m_pDocShell);
++    }
+     else if (o3tl::starts_with(rCommand, ".uno:Formula"sv))
+     {
+         GetFormula(rJsonWriter, m_pDocShell);
+--- a/sw/source/uibase/wrtsh/wrtsh1.cxx
++++ b/sw/source/uibase/wrtsh/wrtsh1.cxx
+@@ -53,6 +53,14 @@
+ #include <svx/fontworkbar.hxx>
+ #include <dialoghelp.hxx>
+ #include <frmfmt.hxx>
++#include <frameformats.hxx>
++#include <fmtcntnt.hxx>
++#include <ndole.hxx>
++#include <docary.hxx>
++#include <ndindex.hxx>
++#include <redline.hxx>
++#include <tools/globname.hxx>
++#include <algorithm>
+ #include <fmtanchr.hxx>
+ #include <fmtornt.hxx>
+ #include <fmtftn.hxx>
+@@ -681,6 +689,54 @@ bool SwWrtShell::IsOLEMath() {
+     return false;
+ }
+ 
++std::vector<SwFrameFormat*> SwWrtShell::GetFormulas()
++{
++    SwDoc& rDoc = *GetDoc();
++    const SwRedlineTable& rRedlines = rDoc.getIDocumentRedlineAccess().GetRedlineTable();
++    const auto lcl_Deleted = [&rRedlines](const SwPosition& rPos) {
++        return std::any_of(rRedlines.begin(), rRedlines.end(), [&rPos](const SwRangeRedline* pRedline) {
++            if (rPos < *pRedline->Start() || *pRedline->End() <= rPos)
++                return false;
++            for (sal_uInt16 n = 0; n < pRedline->GetStackCount(); ++n)
++            {
++                if (pRedline->GetType(n) == RedlineType::Delete)
++                    return true;
++            }
++            return false;
++        });
++    };
++    std::vector<std::pair<SwPosition, SwFrameFormat*>> aFound;
++    for (sw::SpzFrameFormat* pFormat : *rDoc.GetSpzFrameFormats())
++    {
++        const SwPosition* pAnchor = pFormat->GetAnchor().GetContentAnchor();
++        const SwNodeIndex* pContent = pFormat->Which() == RES_FLYFRMFMT ? pFormat->GetContent().GetContentIdx() : nullptr;
++        // Headers, notes and frames come before the body.
++        if (!pAnchor || !pContent || pAnchor->GetNodeIndex() <= rDoc.GetNodes().GetEndOfExtras().GetIndex())
++            continue;
++        SwOLENode* pObject = rDoc.GetNodes()[pContent->GetIndex() + 1]->GetOLENode();
++        if (!pObject || lcl_Deleted(*pAnchor))
++            continue;
++        const uno::Reference<embed::XEmbeddedObject>& xObject = pObject->GetOLEObj().GetOleRef();
++        if (xObject.is() && SotExchange::IsMath(SvGlobalName(xObject->getClassID())))
++            aFound.emplace_back(*pAnchor, pFormat);
++    }
++    std::stable_sort(aFound.begin(), aFound.end(), [](const auto& rA, const auto& rB) { return rA.first < rB.first; });
++    std::vector<SwFrameFormat*> aFormulas;
++    for (const auto& rFound : aFound)
++        aFormulas.push_back(rFound.second);
++    return aFormulas;
++}
++
++std::optional<OUString> SwWrtShell::GetFormulaText(const SwFrameFormat& rFormat)
++{
++    SwOLENode* pObject = rFormat.GetDoc().GetNodes()[rFormat.GetContent().GetContentIdx()->GetIndex() + 1]->GetOLENode();
++    const uno::Reference<embed::XEmbeddedObject> xObject = pObject->GetOLEObj().GetOleRef();
++    if (!svt::EmbeddedObjectRef::TryRunningState(xObject))
++        return std::nullopt;
++    uno::Reference<beans::XPropertySet> xSet(xObject->getComponent(), uno::UNO_QUERY_THROW);
++    return xSet->getPropertyValue(u"Formula"_ustr).get<OUString>();
++}
++
+ void SwWrtShell::InsertFormula(const OUString& rFormula)
+ {
+     StartUndo(SwUndoId::INSERT);

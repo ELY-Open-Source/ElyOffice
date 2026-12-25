@@ -10,6 +10,7 @@ use crate::review::TrackChanges;
 use crate::tests::{blank, docs, settle, settled, text_of, type_into, with_window};
 
 mod body;
+mod formula;
 
 /// The answer to `words`, once it comes.
 fn ask(cx: &mut TestAppContext, docs: &Entity<Docs>, words: &[&str]) -> Result<String, String> {

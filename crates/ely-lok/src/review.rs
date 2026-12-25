@@ -129,6 +129,22 @@ pub fn body(json: &str) -> io::Result<Vec<Paragraph>> {
         .collect()
 }
 
+/// The kernel's list: the body's formulas, tracked deletions left out.
+pub const FORMULAS: &str = ".uno:Formulas";
+
+/// What `FORMULAS` lists; None for one that cannot run.
+pub fn formulas(json: &str) -> io::Result<Vec<Option<String>>> {
+    let list = parse(json)?;
+    entries(&list, "formulas")?
+        .iter()
+        .map(|entry| match &entry["formula"] {
+            serde_json::Value::Null => Ok(None),
+            serde_json::Value::String(formula) => Ok(Some(formula.clone())),
+            _ => Err(invalid("a bad listed formula".to_string())),
+        })
+        .collect()
+}
+
 /// A heading from `.uno:Outline`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heading {
