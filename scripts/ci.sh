@@ -24,6 +24,8 @@ python3 "$root/scripts/release-gate.py" "$version"
 # This system's benchmark of this version, slowdowns explained.
 python3 "$root/tests/perf/baseline.py" --check "$version" "$os"
 : "${ELY_RELEASE_TOKEN:?the GitHub token that uploads}"
+# Only this script uploads: builds and tests never see it.
+export -n ELY_RELEASE_TOKEN
 repo=ELY-Open-Source/ElyOffice
 api=https://api.github.com/repos/$repo
 auth=(-H "Authorization: Bearer $ELY_RELEASE_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")

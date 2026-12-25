@@ -163,7 +163,7 @@ cargo run -p ely-doc              # or ely-table, ely-show, ely-pdf, ely-mail, e
 <summary>Tests and release process</summary>
 
 - **Tests:** Run `cargo test --workspace`, script checks in [tests/scripts/README.md](tests/scripts/README.md), benchmarks (`tests/perf/bench.py`, `tests/perf/folder-search.rs`), first-open records (`tests/perf/firsts.py`), idle engine checks (`tests/perf/idle.py`) and load tests (`tests/perf/load.py`, `tests/perf/pdfs.py`, on Linux via `tests/perf/linux.sh`). See [docs/qa.md](docs/qa.md), [docs/test-map.md](docs/test-map.md) and [docs/compatibility.md](docs/compatibility.md#已知限制).
-- **Release:** Pushing a `v*` tag triggers `.github/workflows/release.yml` across four independent self-hosted jobs (macOS arm64, macOS Intel under Rosetta, Windows x64, Linux x86_64 in the AlmaLinux 8 container). Each job runs `scripts/ci.sh` with [huacnlee/cargo](https://huacnlee.github.io/cargo/) and checks release gates (`scripts/release-gate.py`, `tests/perf/baseline.py`, `pr.yml` status and `scripts/release-tests.sh`) before packaging, signing and uploading installers and update manifests.
+- **Release:** Pushing a `v*` tag triggers `.github/workflows/release.yml` for macOS (arm64, and Intel under Rosetta); `scripts/release-here.sh` builds Windows x64 and Linux x86_64 (in the AlmaLinux 8 container) on the maintainer's PC. Each runs `scripts/ci.sh` with [huacnlee/cargo](https://huacnlee.github.io/cargo/) and checks release gates (`scripts/release-gate.py`, `tests/perf/baseline.py`, `pr.yml` status and `scripts/release-tests.sh`) before packaging, signing and uploading installers and update manifests.
 
 </details>
 

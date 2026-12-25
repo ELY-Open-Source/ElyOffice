@@ -89,7 +89,7 @@ def kept(folder, name, env):
 
 
 class Exceptions(unittest.TestCase):
-    def test_windows_018_keeps_017s_bench_and_needs_no_reboot(self):
+    def test_windows_018_keeps_017s_bench(self):
         with tempfile.TemporaryDirectory() as folder:
             box = "Box-Windows"
             kept(folder, "2000-01-01-a.md", {"machine": box, "version": "0.1.17"})

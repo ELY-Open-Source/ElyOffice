@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Installed apps' first opens after install and reboot."""
+"""Installed apps' first opens after install."""
 
 import argparse
 import ctypes
@@ -25,8 +25,6 @@ CASES = [("ely-doc", "doc.docx", samples.docx), ("ely-table", "sheet.xlsx", samp
 # Microsoft Office's program for each sample, Windows only.
 OFFICE = {"doc.docx": "WINWORD.EXE", "sheet.xlsx": "EXCEL.EXE", "deck.pptx": "POWERPNT.EXE"}
 OFFICE_DIR = r"C:\Program Files\Microsoft Office\root\Office16"
-# "After reboot" means within this of the boot.
-BOOTED_S = 900
 TIMEOUT_S = 120
 
 
@@ -52,16 +50,6 @@ def log_of(slug):
     else:
         base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
     return os.path.join(base, "ElyOffice", slug, "ely.log")
-
-
-def uptime_s():
-    if sys.platform == "win32":
-        ctypes.windll.kernel32.GetTickCount64.restype = ctypes.c_ulonglong
-        return ctypes.windll.kernel32.GetTickCount64() / 1000
-    if sys.platform == "darwin":
-        booted = re.search(r"sec = (\d+)", drive.sh("sysctl", "-n", "kern.boottime")).group(1)
-        return time.time() - int(booted)
-    return float(open("/proc/uptime").read().split()[0])
 
 
 def opened(slug, path):
@@ -188,11 +176,8 @@ def watcher(work):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("when", choices=["install", "reboot"])
     parser.add_argument("--out", default=os.path.join(run.ROOT, "docs", "perf"))
     args = parser.parse_args()
-    if args.when == "reboot" and uptime_s() > BOOTED_S:
-        sys.exit(f"firsts: booted {uptime_s():.0f} s ago; reboot, then run this within {BOOTED_S} s")
     work = tempfile.mkdtemp()
     run.HOST = watcher(work)
     try:
@@ -203,10 +188,10 @@ def main():
             took, version, pid = opened(slug, path)
             closed(slug, pid)
             versions.add(version)
-            rows.append(("PERF-01", f"{run.APPS[slug]} {name} first open after {args.when}", [took], None))
+            rows.append(("PERF-01", f"{run.APPS[slug]} {name} first open after install", [took], None))
         if len(versions) != 1:
             sys.exit(f"firsts: the installed apps are of versions {sorted(versions)}")
-        env = {**bench.machine(), "version": versions.pop(), "kind": args.when}
+        env = {**bench.machine(), "version": versions.pop(), "kind": "install"}
         record = report.write(args.out, env, rows, [], 1)
         if sys.platform == "win32":
             compare(work, record)

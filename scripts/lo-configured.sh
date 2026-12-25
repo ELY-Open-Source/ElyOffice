@@ -8,7 +8,7 @@ config=$src/config_host.mk
 was=$(sed -n 's/^export SRCDIR=//p' "$config")
 here=$(cd "$src" && pwd -P)
 case $(uname) in
-  CYGWIN*) here=$(cygpath -m "$here") ;;
+  CYGWIN* | MINGW* | MSYS*) here=$(cygpath -m "$here") ;;
 esac
 [ "$was" = "$here" ] || {
   echo "lo-configured.sh: $src was configured at '$was', not '$here'; remove its config_host.mk, workdir and instdir, then build again" >&2

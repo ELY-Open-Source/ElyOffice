@@ -19,8 +19,8 @@ VERIFY_CALL = re.compile(r"\s*(?:xvfb-run -a )?python3? scripts/verify\.py\s*")
 ENGINE_LIST = "tests/engine-crates.txt"
 # Checks' one cargo test line, excluding the shared list.
 NO_ENGINE_TESTS = "ELY_GIT=$(command -v git) cargo test --workspace $(awk '!/^#/ && NF {print \"--exclude\", $1}' " + ENGINE_LIST + ")"
-# The release jobs, all on our own machines.
-RELEASES = {"macos", "macos-intel", "windows", "linux"}
+# The release jobs; the desktop PC builds the rest itself.
+RELEASES = {"macos", "macos-intel"}
 BASE = "${{ github.event.pull_request.base.sha || github.event.before }}"
 PANICS_CALL = 'git fetch -q --depth 1 origin "$PANICS_BASE" && python3 scripts/panics.py'
 # Each release job's one ci.sh line, whole.
@@ -28,8 +28,6 @@ TAG = '"${{ github.ref_name }}"'
 RELEASE_CALLS = {
     "macos": f'/opt/homebrew/bin/bash "$dir/scripts/ci.sh" macos {TAG}',
     "macos-intel": f'arch -x86_64 /Users/zacharyzhang/ely-share/bash-x86_64/bin/bash "$dir/scripts/ci.sh" macos {TAG}',
-    "windows": f'"$dir/scripts/ci.sh" windows {TAG}',
-    "linux": f'ELY_SHARE=$HOME/Documents/Github/ElyOffice "$dir/scripts/ci.sh" linux {TAG}',
 }
 
 
@@ -109,13 +107,13 @@ failed = []
 jobs = yaml.safe_load(read(".github", "workflows", "release.yml"))["jobs"]
 failed += fleet_faults(jobs)
 bad = copy.deepcopy(jobs)
-bad["linux"]["runs-on"] = "ubuntu-24.04"
+bad["macos"]["runs-on"] = "macos-15"
 if not fleet_faults(bad):
-    failed.append("release linux on GitHub's host passes")
+    failed.append("release macos on GitHub's host passes")
 bad = copy.deepcopy(jobs)
-bad["linux-arm64"] = copy.deepcopy(bad["linux"])
+bad["windows"] = copy.deepcopy(bad["macos"])
 if not fleet_faults(bad):
-    failed.append("a fifth release job passes")
+    failed.append("a third release job passes")
 
 
 def call_faults(jobs):
@@ -176,29 +174,6 @@ for name, call in MAC_CI.items():
         if not mac_faults(bad):
             failed.append(f"release {name} starting ci.sh {how} passes")
 
-
-# Linux x86_64 on the Omarchy host.
-LINUX_RUNNER = ["self-hosted", "omarchy-amd64"]
-LINUX_CALL = '"$dir/scripts/ci.sh" linux "${{ github.ref_name }}"'
-
-
-def linux_faults(jobs):
-    job = jobs["linux"]
-    faults = []
-    if job.get("runs-on") != LINUX_RUNNER:
-        faults.append(f"release linux runs on {job.get('runs-on')!r}, not {LINUX_RUNNER!r}")
-    if not any(line.strip().endswith(LINUX_CALL) for line in runs(job).splitlines()):
-        faults.append(f"release linux does not start ci.sh for its platform ({LINUX_CALL})")
-    return faults
-
-
-failed += linux_faults(jobs)
-bad = copy.deepcopy(jobs)
-for step in bad["linux"]["steps"]:
-    if "run" in step:
-        step["run"] = step["run"].replace(LINUX_CALL, LINUX_CALL.replace(" linux ", " macos "))
-if bad == jobs or not linux_faults(bad):
-    failed.append("release linux started as another platform passes")
 
 ci = read("scripts", "ci.sh")
 gate, package = ci.find("\nscripts/release-tests.sh\n"), ci.find("\ndist=$root/dist\n")

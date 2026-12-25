@@ -125,23 +125,20 @@ first 2026-11-01 0.1.9 install 1000
 ! base 0.2.0 linux || fail "no record of this version"
 record 2026-11-20 0.2.0 120 9 ''
 ! base 0.2.0 linux || fail "a release with no first open after install"
-grep -q "no install record of 0.2.0 on linux .* run tests/perf/firsts.py install" "$work/base.err" || fail "the missing first open is not named: $(cat "$work/base.err")"
+grep -q "no install record of 0.2.0 on linux .* run tests/perf/firsts.py there" "$work/base.err" || fail "the missing first open is not named: $(cat "$work/base.err")"
 first 2026-11-20 0.2.0 install 1100
-# The user, 2026-11-20: after reboot is Windows only.
-base 0.2.0 linux || fail "Linux refused for no first open after reboot: $(cat "$work/base.err")"
+base 0.2.0 linux || fail "Linux refused with both records: $(cat "$work/base.err")"
 ! base 0.2.0 macos || fail "a Linux record stood in for macOS"
 box=Box-Windows
 record 2026-11-01 0.1.9 100 6 ''
 first 2026-11-01 0.1.9 install 1000
-first 2026-11-01 0.1.9 reboot 2000
 record 2026-11-20 0.2.0 120 9 ''
+! base 0.2.0 windows || fail "Windows with no first open after install"
+first 2026-11-20 0.2.0 install 1450
+! base 0.2.0 windows || fail "a first open after install 45% slower with no reason"
+grep -q "PERF-01 app first open after install" "$work/base.err" || fail "the slow first open is not named: $(cat "$work/base.err")"
+# The user, 2026-12-24: nothing is timed after a reboot.
 first 2026-11-20 0.2.0 install 1100
-! base 0.2.0 windows || fail "Windows with no first open after reboot"
-grep -q "no reboot record of 0.2.0 on windows .* run tests/perf/firsts.py reboot" "$work/base.err" || fail "the missing reboot is not named: $(cat "$work/base.err")"
-first 2026-11-20 0.2.0 reboot 2900
-! base 0.2.0 windows || fail "a first open after reboot 45% slower with no reason"
-grep -q "PERF-01 app first open after reboot" "$work/base.err" || fail "the slow first open is not named: $(cat "$work/base.err")"
-first 2026-11-20 0.2.0 reboot 2100
 base 0.2.0 windows || fail "a fifth slower, and three milliseconds: $(cat "$work/base.err")"
 box=Box-Linux
 record 2026-11-20 0.2.0 140 6 ''
@@ -193,4 +190,4 @@ for system in macos linux; do
   grep -q "$system 0.1.17 has no bench record of its own and uses 2026-11-12-$box.md (0.1.16)" "$work/base.out" || fail "$system: the stand-in is not said: $(cat "$work/base.out")"
   ! base 0.1.19 "$system" || fail "$system: a version outside the decision took an earlier record"
 done
-echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install, and after reboot on Windows, are required; a record timed while paging is refused; the user's 0.1.17 exceptions hold and go no further"
+echo "release-gate: notes hold only New and Fixes; the record counts unreviewed fixes; a short gap and a slowdown each want a reason, the gap line matching the notes' day and absent after a week; first opens after install are required, none after a reboot; a record timed while paging is refused; the user's 0.1.17 exceptions hold and go no further"

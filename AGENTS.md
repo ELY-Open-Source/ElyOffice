@@ -131,7 +131,7 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 每条只写规定；全文（实现、范围、任务编号）在 `docs/standing.md`，按日期的完整记录在 `docs/decisions.md`。新的决定追加到 decisions；改变下列常规的，同时改本节与 standing.md。
 
 - 上游：LibreOffice 26.2.6、MuPDF 1.28.5、Git 2.56.0 加 git-lfs 3.8.0，以 `scripts/fetch-references.sh` 为准；组件库跟随其 main，修复在组件库仓库里做并推上去，再改 pin。gpui：`gpui`、`gpui_renderer_d3d11`、`gpui_platform_linux`、`gpui_platform_macos`、`gpui_platform_windows` 经 `[patch.crates-io]` 取自 `ELY-Open-Source/ely-gpui-pre` 的 gpui-0.3.0 分支的同一个 rev，ELYTerminal、ElyOffice、Ely-GPUI-Components 三个项目共用；gpui 的修复只在 ely-gpui-pre 里做并推上去，再改这里的 rev，不放进 `vendor/`；上游升级时在 ely-gpui-pre 开新版本分支，三个项目一起换。
-- 仓库与发布：GitHub 组织 ELY-Open-Source。推 `v*` 标签即由 `release.yml` 的四个任务（macOS arm64、Intel，Windows，Linux x86_64，Linux 与 Windows 都不出 arm64，用户 2026-11-16 定）在自托管机器上以 `scripts/ci.sh` 构建并上传；cargo 不是 huacnlee/cargo 即不建；`ci.sh` 先过门（更新日志只许新功能与修复、发布记录、基准记录、该提交的 `pr.yml`、`release-tests.sh`），不过即不建；各端都上传并核对后才设为最新。新的 LibreOffice 补丁须先在各机的共享引擎（`ELY_SHARE`）上重建。
+- 仓库与发布：GitHub 组织 ELY-Open-Source。推 `v*` 标签后，四端（macOS arm64、Intel，Windows，Linux x86_64，Linux 与 Windows 都不出 arm64，用户 2026-11-16 定）以 `scripts/ci.sh` 构建并上传：macOS 由 `release.yml` 在 Mac 上，Windows 在用户的台式机、Linux 在同机的 WSL Ubuntu，由 lead 跑 `scripts/release-here.sh`（用户 2026-12-24 定）；cargo 不是 huacnlee/cargo 即不建；`ci.sh` 先过门（更新日志只许新功能与修复、发布记录、基准记录、该提交的 `pr.yml`、`release-tests.sh`），不过即不建；各端都上传并核对后才设为最新。新的 LibreOffice 补丁须先在各机的共享引擎（`ELY_SHARE`）上重建。
 - 构建一律用 [huacnlee/cargo](https://huacnlee.github.io/cargo/)；带内核的单测须设 `ELY_LOK_WORKER`、`ELY_PDF_WORKER`，`cargo check` 与 clippy 须设 `CARGO_CHECK_SHARED_DEPS=0`；PR 的机器（GitHub 托管）是标准 Cargo，脚本两者都得过。
 - Git：main 的历史不改写；提交签名。
 - 许可：自有代码 MIT；随包引擎照各自的许可，Linux 包的许可字段取 `packaging/apps.tsv`。
@@ -156,6 +156,6 @@ rm -rf target/debug/incremental   标准 Cargo 下每次构建或测试后都删
 - ElyAgent 以 Rust 依赖直接嵌入 Kigi CLI，不用 ACP。
 - 合并前：`pr.yml` 在每个 PR 与 main 的推送上跑 check.sh、deny.sh、panics.py、整个工作区的 clippy（告警即败）、官网的单测与不需引擎的测试，并在托管的 Ubuntu、Windows、macOS 上各跑一遍 verify（无 LOK 内核）；PR 从不上自托管机器，带引擎的全部测试是发布的门。
 - 审查：lead 在 main 上亲自实现（不建 worktree、分支，至多 3 个 subagent 并行，verify 跑测试时同一检出不跑别的 cargo），Cindy 团队的 Worker reviewer 审、advisor 只在拆分后、第二次打回、排错两轮无根因、终审时问、writer 写文案，三者只读（用户 2026-12-08 定，前为 dev Worker 在 worktree 做）；至多三轮，三轮不过标 `[!]`；日常议题与 PR 至多 8 条合审一次、6 条合跑一次全量测试；完成的证据是 `python3 scripts/verify.py` 通过。
-- 定时扫描与每周发布：纽约时间每天 01:00 扫描新 PR、新议题、报告者与维护者的回复、main 的 CI 与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节，扫完即修；纽约时间周五 12:00 冻结该节（不再加新条，阻塞只写成发布条下的待办，CI 未绿即挡发布），本节全部修完即发当前版本加 1，发布与验收后才建新节、扫描续修，带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。
+- 定时扫描与每周发布：纽约时间每天 01:00 扫描新 PR、新议题、报告者与维护者的回复、main 的 CI 与 gpui、组件库的版本，新的进 `tasks/TASKS.md` 最后一节，扫完即修；纽约时间周五 12:00 冻结该节（不再加新条，阻塞只写成发布条下的待办，CI 未绿即挡发布），本节全部修完即发当前版本加 1；编译、建内核、全量测试、推标签与发布只在纽约时间 01:00 至 09:00（用户 2026-12-24 定）；发布与验收后才建新节、扫描续修，带中英双语说明与约 1 分钟的更新视频；步骤只在 `docs/standing.md`。
 
 

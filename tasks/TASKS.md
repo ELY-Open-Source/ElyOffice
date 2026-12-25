@@ -4268,8 +4268,22 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.47 #271 之三：`ely-doc formula insert|list|set`（下一节做，不挡 0.1.23）。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
 
+- [!] R30.72 发布的 Windows、Linux 两端在台式机上直接跑（R30.90 第 3 轮后的替换）
+  - 改：`scripts/release-here.sh`，`release.yml` 只留 macOS 两个任务；`scripts/ci.sh` 不把上传令牌传给构建与测试；`packaging/linux/container.sh` 带 `--init`，不再传令牌
+  - 审 r1 打回八处（`tasks/reviews/R30-ah-r1.md`），都改：限时从头包住取代码到上传，09:00 按时区算出时刻；同一端已在跑即拒绝；先建日志与目录；清掉 GH_TOKEN、GITHUB_TOKEN；三处漏改的说明
+  - 审 r2 打回五处（`tasks/reviews/R30-ah-r2.md`），都改：到点的时刻交给构建的 shell 自己算，已过即不起；是否在跑看真实进程（Ubuntu 以 `flock` 由构建各进程持有，Windows 查带标记的进程），不再记 pid；启动以建目录互斥
+  - 测（替身 `ci.sh`，两端）：已过点即不起；同时起两份只有一份构建；强杀启动者（Linux 连 `wsl.exe` 一起）后再起被拒，构建到点自己停；其后能重新起；子进程看不到上传令牌。没有以真的 `ci.sh` 跑过
+  - 审 r3 打回三处（`tasks/reviews/R30-ah-r3.md`），三轮用满未过；修复见 R30.73
+
+- [ ] R30.73 R30.72 第 3 轮的修复：`scripts/release-here.sh` 判断是否在跑
+  - 改：占位目录 `~/ely-ci/<端>.running` 从启动持有到写完末行；Windows 的标记按整个参数精确匹配，进程信息读不到即按在跑拒绝
+  - 测（替身 `ci.sh`，两端）：旁边有参数含同样字样的进程时照常能起；同时起两份只有一份构建；启动者被强杀后再起被拒，占位目录被提早删掉也被拒；到点停后能重新起，无残留
+  - 审 r1 打回一处（`tasks/reviews/R30-ai-r1.md`），已改：进程只查一次，结果里找不到脚本自己即按在跑拒绝
+  - 审 r2 打回一处（`tasks/reviews/R30-ai-r2.md`），已改：参数里自带的换行先换掉，再按参数拆开
+  - 审 r3 通过（`tasks/reviews/R30-ai-r3.md`）。待办：首次真发布两端都成后勾选
+
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
-  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行四个任务皆 success；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
+  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行两个 macOS 任务皆 success，台式机 Windows、Linux 两端的日志按 `docs/standing.md` 的续做协议为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
   - 共享引擎重建到 0248（2026-12-21T01:01Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，240 个补丁皆在）：Omarchy 内核 2db76da8，Mac arm64 c017bd91，Mac Intel 851d6d4f，7884 841b094b；冻结前再有新内核补丁则须重建
   - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量。Mac arm64 以新内核（c017bd91）、严格模式跑全量 verify（bc7e4d54）：3451 过、0 败、10 忽略，含 R30.17 的阴影测试与 ElyShow 拖动副本、`compose` 的像素核对；site、comments 两步因该检出未装 `site/node_modules` 而败，装后单跑皆过（site 25 过）；Mac Intel 与 7884 的新内核未跑测试，由发布门跑
@@ -4288,6 +4302,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 查（2026-12-24 15:00，纽约）：原因仍未知。7884 于 13:47:15 启动，Omarchy 的日志在 13:47:40 突然中断，没有关机记录，也没有内存或内核错误；由用户重启，14:36:47 起来。曾疑两台合计超出宿主内存（用户先答 32 GB，后更正为 48 GB）：7884 分到 24 GB、Omarchy 约 10 GB，合计 34 GB 没有超出 48 GB，此说不成立，除非宿主上另有大户（未见宿主数据）。其间试过在 Windows 里限内存（`bcdedit` 的 `truncatememory`），14:45 冷启动后没有生效，已撤掉。用户定 Omarchy 照开；在 7884 上以同样限额（4 线程）重跑全量 verify，每 5 秒记负载，断线时即查 Omarchy
   - 2026-12-24 15:20（纽约）：该次 verify 跑到测试步约 20 分钟、无失败时中断，末次负载 15:15:52（CPU 41%，空闲内存 19.2 GB）；用户当时在卸载重装这台 Windows，故不算一次断线，结果作废。新机定为 6 核、16 GB（原 8 核、24 GB），待办：用户装好并开 SSH 后，先满载试跑看断不断，再装工具链、取代码、建内核（补丁到 0255）、注册 `windows-build` 运行器、配 `ely-ci` 检出，补 R30.67、R30.68 的 Windows 全量 verify；Windows 基准换了核数，与 0.1.22 比时要写明。原计划清理的计划任务与 `r3090v` 目录随旧系统没了
   - 首要怀疑（2026-12-24 15:30，纽约，用户查到，未证实）：LazyCat 上的 magpie 吃光内存。用户贴的内存页记 claude 41 GB、magpie 23 GB，两数之和超出整机 48 GB，但不知是否重复计算、是否为实际驻留；magpie 自列的各部分合计不到 1 GB，其余约 22 GB 没有归属。若宿主内存不足，系统结束虚拟机容器与三次断线的现象相符，但没有断线当时的宿主内存数据或结束记录。新机换了核数、内存与系统，满载试跑只能说明新机稳不稳，不能证实旧机断线的原因。magpie 是本项目各 Worker 的模型网关，重启它会断开所有会话
+  - 用户 2026-12-24 定（取代上面 7884 与 Omarchy 的待办）：Windows 在台式机、Linux 在同机 WSL `Ubuntu-26.04`（huacnlee/cargo，AlmaLinux 8 容器）构建；编译与发布只在纽约时间 01:00 至 09:00；周五 12:00 只冻结
+  - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，`ci.sh` 每次发布都跑它；待办：`scripts/apply-lo-patches.sh --check` 改为一次取出各文件、一次打完全部补丁，不再逐个起进程
+  - 待办（12-25 01:00 起）：WSL Ubuntu 建容器镜像、OpenSSL、MuPDF、Git、git-lfs、Tessdata、带 247 个补丁的内核，`scripts/share-check.sh` 过；台式机跑全量 verify，补 R30.67、R30.68、R30.71 的 Windows 结果
+  - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh` 直接跑 `ci.sh`，另立 R30.72 复审
+  - 待办：发布前的全量测试经发布的同一种会话跑（Linux 用 `wsl.exe -d Ubuntu-26.04 -e bash -lc`，Windows 用 Git Bash，都不在交互终端里），先查出环境问题；`scripts/release-here.sh` 只以替身构建试过，首次真发布才能证实
+  - 待办：0.1.23 的基准与装后首开记录在台式机与 WSL 上量（换了机器，与 0.1.22 不可比，写明）；重启后首开不再量（用户 2026-12-24 定，0.1.23 起永久），门与 `tests/perf/firsts.py` 里已去掉
   - 7884 的运行器起不来是另一件事，已修：虚拟机时钟快五小时，GitHub 拒发令牌；设 `RealTimeIsUniversal`=1 后运行器曾上线，随第三次失联又离线
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
