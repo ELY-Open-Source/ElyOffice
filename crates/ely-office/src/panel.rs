@@ -393,10 +393,22 @@ mod tests {
         }
     }
 
+    /// Speaks Chinese; `alias.ttf` alone is installed.
+    fn one_font() -> gpui::TestAppContext {
+        let cx = gpui::TestAppContext::single();
+        cx.update(|cx| {
+            ely_gpui_component::init_for_tests(cx);
+            ely_ui::i18n::install_as("zh-CN", cx);
+            let font = "../../tests/fixtures/office/alias.ttf";
+            let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(font);
+            super::fonts::set_names_of(&font, cx);
+        });
+        cx
+    }
+
     #[test]
     fn the_shown_name_sends_nothing_and_a_listed_font_goes() {
-        let mut cx = gpui::TestAppContext::single();
-        cx.update(ely_gpui_component::init_for_tests);
+        let mut cx = one_font();
         let window = cx.add_window(|_, _| Fonts(Vec::new()));
         let mut cx = gpui::VisualTestContext::from_window(window.into(), &cx);
         cx.update(|window, cx| window.focus_next(cx));
@@ -419,14 +431,7 @@ mod tests {
     #[test]
     fn a_font_is_found_by_either_name_and_goes_out_as_listed() {
         for typed in ["别名", "alias"] {
-            let mut cx = gpui::TestAppContext::single();
-            cx.update(|cx| {
-                ely_gpui_component::init_for_tests(cx);
-                ely_ui::i18n::install_as("zh-CN", cx);
-                let font = "../../tests/fixtures/office/alias.ttf";
-                let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(font);
-                super::fonts::set_names_of(&font, cx);
-            });
+            let mut cx = one_font();
             let window = cx.add_window(|_, _| Fonts(Vec::new()));
             let mut cx = gpui::VisualTestContext::from_window(window.into(), &cx);
             cx.update(|window, cx| window.focus_next(cx));

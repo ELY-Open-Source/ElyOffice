@@ -4404,6 +4404,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 组件库同修：`forms::Combobox` 只在选中的值变时换框内文字，名字晚到即把旧文字当搜索词；改为已选行换了标签、框内文字没被改过时随之换。过审后推其 main，再换本仓库的 pin
   - 假设：文档原名不在内核列表时，首行仍照 R29.25 显示原名、选它不发命令，故“宋体”段落的列表里会有原名一行与“宋体 SimSun”一行；字体有排印家族名（编号 16）时 `fontdb` 只读它，与内核列的编号 1 对不上的照旧显示
   - 已测（2026-12-25，Mac arm64，6307d532 加本改动）：clippy -D warnings（ely-ui、ely-office）过；`ely-ui` 的 settings 42 过、`ely-office` 的 panel 10 过，新增 `a_family_shows_in_the_windows_language_beside_its_other_name`、`a_font_is_found_by_either_name_and_goes_out_as_listed`；组件库 8756fcc6 上新增三条，改前两条败，改后 `ely-core` 的 forms 176 过。本机宋体、新宋体、黑体、微软雅黑、仿宋的名字表核过，皆有 Unicode 编码的中文名
+  - 审 r1 打回七处（`tasks/reviews/R30-av-r1.md`），皆属实，已改：读取途中又要求读的，读完再读一次；同一家族各字面的名字合并；另一名依次取内核列的、英文的、字体自带的任一名，各界面语言都能搜到；字体框的测试只用样本字体；组件库改为聚焦时不动框内文字，旧标签不当搜索词，失焦再换，选中值变了照原逻辑。新增测试在组件库上一版修复上败三条，改后 forms 179 过；`ely-ui` settings 44 过、`ely-office` panel 10 过，clippy 过（Mac arm64）
   - 待办：审过后推组件库、换 pin；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
