@@ -49,6 +49,15 @@ fn formulas_go_in_list_and_set_with_the_cursor_kept() {
         ask(&mut cx, &docs, &["formula.set", &file, "3", "x"]),
         Err("formula 3 does not exist (document has 2)".into())
     );
+    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+    assert_eq!(
+        ask(&mut cx, &docs, &["formula.set", &file, "2", &deep]),
+        Err("formula 2: cannot set formula; nothing was changed".into())
+    );
+    assert_eq!(
+        ask(&mut cx, &docs, &["formula.insert", &file, &deep, ""]),
+        Err("cannot insert formula; nothing was inserted".into())
+    );
     assert_eq!(
         ask(&mut cx, &docs, &["formula.insert", &file, "x", "zebra"]),
         Err(format!("{file}: no match for \"zebra\""))

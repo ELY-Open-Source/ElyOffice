@@ -96,7 +96,7 @@ changes leave no mark on it. A match is looked for in the text
                                    const SwRect *pFlyPrtRect = nullptr,
 --- a/sw/source/uibase/shells/basesh.cxx
 +++ b/sw/source/uibase/shells/basesh.cxx
-@@ -131,11 +131,32 @@
+@@ -131,11 +131,34 @@
  #include <frmatr.hxx>
  #include <editeng/lrspitem.hxx>
  #include <vcl/graphicfilter.hxx>
@@ -118,6 +118,8 @@ changes leave no mark on it. A match is looked for in the text
 +#include <IDocumentLayoutAccess.hxx>
 +#include <comphelper/types.hxx>
 +#include <o3tl/safeint.hxx>
++#include <section.hxx>
++#include <stdexcept>
 +#include <o3tl/unit_conversion.hxx>
 +#include <svtools/embedhlp.hxx>
  #include <vcl/svapp.hxx>
@@ -129,7 +131,7 @@ changes leave no mark on it. A match is looked for in the text
  #include <fmtrfmrk.hxx>
  #include <txtrfmrk.hxx>
  #include <translatehelper.hxx>
-@@ -1133,14 +1154,14 @@ SwNode* lcl_ElyAfterMatch(SwDoc& rDoc, const OUString& rFind)
+@@ -1133,16 +1156,21 @@ SwNode* lcl_ElyAfterMatch(SwDoc& rDoc, const OUString& rFind)
  {
      SwNodes& rNodes = rDoc.GetNodes();
      const SwNode* pBody = rNodes.GetEndOfContent().StartOfSectionNode();
@@ -143,13 +145,23 @@ changes leave no mark on it. A match is looked for in the text
 -        if (!pText || lcl_ElyKeptText(*pText, aAt).indexOf(rFind) < 0)
 +        if (rRead.aText.indexOf(rFind) < 0)
              continue;
-         // A match in a table: after the whole table.
+-        // A match in a table: after the whole table.
 -        const SwNode* pTop = pText;
+-        while (pTop->StartOfSectionNode() != pBody)
+-            pTop = pTop->StartOfSectionNode();
++        // After a whole table, or a section not for writing.
 +        const SwNode* pTop = rNodes[rRead.nLast];
-         while (pTop->StartOfSectionNode() != pBody)
-             pTop = pTop->StartOfSectionNode();
++        for (const SwNode* pAround = pTop->StartOfSectionNode(); pAround != pBody; pAround = pAround->StartOfSectionNode())
++        {
++            const SwSectionNode* pSection = pAround->GetSectionNode();
++            if (pAround->IsTableNode()
++                || (pSection && (pSection->GetSection().GetType() != SectionType::Content || pSection->GetSection().IsProtectFlag())))
++                pTop = pAround;
++        }
          const SwNodeOffset nLast = pTop->IsStartNode() ? pTop->EndOfSectionIndex() : pTop->GetIndex();
-@@ -1205,6 +1226,189 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
+         return rNodes[nLast + 1];
+     }
+@@ -1205,6 +1233,198 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
      return rPage.GetFrameSize().GetWidth() - rLR.ResolveLeft({}) - rLR.ResolveRight({});
  }
  
@@ -167,7 +179,15 @@ changes leave no mark on it. A match is looked for in the text
 +    const uno::Reference<beans::XPropertySet> xSet = lcl_ElyFormulaSet(rObject.GetObject());
 +    if (!xSet)
 +        return {};
-+    xSet->setPropertyValue(u"Formula"_ustr, uno::Any(rFormula));
++    try
++    {
++        xSet->setPropertyValue(u"Formula"_ustr, uno::Any(rFormula));
++    }
++    catch (const std::range_error& rError)
++    {
++        SAL_WARN("sw.ui", "a formula nested too deep: " << rError.what());
++        return {};
++    }
 +    const MapMode aTwip(MapUnit::MapTwip);
 +    return rObject.GetSize(&aTwip);
 +}
@@ -319,12 +339,13 @@ changes leave no mark on it. A match is looked for in the text
 +    {
 +        // Laid out here, the view's own resize adds no step.
 +        ::sw::UndoGuard const aNoUndo(rDoc.GetIDocumentUndoRedo());
-+        rSh.StartAllAction();
 +        const Size aSize = lcl_ElyWriteFormula(rObject, rFormula);
 +        bDone = !aSize.IsEmpty();
 +        if (!bDone)
 +            lcl_ElyWriteFormula(rObject, *oText);
-+        lcl_ElyFrameFormula(rFormat, bDone ? lcl_ElyFitFormula(rFormat, aOld, aSize) : aOld);
++        const ElyFormula aFit = bDone ? lcl_ElyFitFormula(rFormat, aOld, aSize) : aOld;
++        rSh.StartAllAction();
++        lcl_ElyFrameFormula(rFormat, aFit);
 +        rSh.EndAllAction();
 +    }
 +    if (!bDone)
@@ -339,7 +360,7 @@ changes leave no mark on it. A match is looked for in the text
  /// Ely: `rUrl`'s picture in a new paragraph, as a character.
  bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfter, tools::Long nWidth)
  {
-@@ -1247,6 +1451,23 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+@@ -1247,6 +1467,23 @@ void SwBaseShell::Execute(SfxRequest &rReq)
      sal_uInt16 nSlot = rReq.GetSlot();
      switch(nSlot)
      {
@@ -553,7 +574,7 @@ changes leave no mark on it. A match is looked for in the text
  #include <fmtanchr.hxx>
  #include <fmtornt.hxx>
  #include <fmtftn.hxx>
-@@ -681,6 +689,54 @@ bool SwWrtShell::IsOLEMath() {
+@@ -681,6 +689,56 @@ bool SwWrtShell::IsOLEMath() {
      return false;
  }
  
@@ -601,7 +622,9 @@ changes leave no mark on it. A match is looked for in the text
 +    const uno::Reference<embed::XEmbeddedObject> xObject = pObject->GetOLEObj().GetOleRef();
 +    if (!svt::EmbeddedObjectRef::TryRunningState(xObject))
 +        return std::nullopt;
-+    uno::Reference<beans::XPropertySet> xSet(xObject->getComponent(), uno::UNO_QUERY_THROW);
++    const uno::Reference<beans::XPropertySet> xSet(xObject->getComponent(), uno::UNO_QUERY);
++    if (!xSet)
++        return std::nullopt;
 +    return xSet->getPropertyValue(u"Formula"_ustr).get<OUString>();
 +}
 +

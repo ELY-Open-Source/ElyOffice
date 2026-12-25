@@ -4299,6 +4299,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改时另查出一处：公式宽过版心时收窄框，内核随后按公式自然尺寸调回并多记一步撤销。内核不许公式框缩放，故插入与改写都用自然尺寸，很长的公式会超出版心
   - 测（Mac arm64，只重编 Writer 模块，2026-12-25T20:04Z）：`tests::formulas` 9 过、`ely-doc` 名含 remote 的 26 过（含图片、表格的 `--after`），0 败，clippy 过。逐处去掉修复：返回值、不记撤销的范围、范围内排版、撤销名称、撤销恢复框、基线、已删不列、`--after` 的读法，各有一条变败
   - 没有测试的：框高计入边框与内距（去掉后内核自己补齐，测试照过）；写公式中途失败的恢复；插入后 `InsertEmbObject` 返回空，查源码在正文的新空段落里不会发生，以 `assert` 记着
+  - 审 r2 打回 3 处（`tasks/reviews/R30-bh-r2.md`），问过 advisor 后改：① 公式嵌套太深时内核抛 `std::range_error`，`lcl_ElyWriteFormula` 接住，换回原文，不记步，命令行说明没有改动；② 上外间距与基线：不改。带 `fo:margin-top="0.2cm"` 的随文公式，`set` 与内核自己对齐（选中后 `formula.insert`）都得 `svg:y` -0.2445in，加上外间距则是 -0.3228in；上游 `AlignFormulaToBaseline`（`sw/source/core/frmedt/fefly1.cxx`）只加框内的边框与内距，加测试守住；③ `--after` 只跳出整张表与目录、索引、链接、受保护的分节，普通分节里就落在命中段后，图片与表格同用
+  - 逐处去掉上述修复：不接异常则引擎以 SIGABRT 退出；不换回原文、上溯到整节、不管受保护、不管目录、加上外间距，各有一条变败
+  - 测（Mac arm64，只重编 Writer 模块，2026-12-25T20:24Z）：`tests::formulas` 12 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过，`tests/scripts/doc-cli.sh` 退出码 0。链接进来的分节没有单独测试，与目录走同一判断
+  - 原有问题，发布后在下一节立条（冻结期不加新条），不挡 0.1.23：在应用里键入（`formula.insert`）嵌套太深的公式，引擎以 SIGABRT 退出（Mac arm64 实测，800 层花括号）；上游 `InsertOleObject` 只接 `uno::Exception`。另：`table insert --after` 出任何错都说成没有匹配，worker 断开也是
   - 完成标准：三个命令各有带内核的测试，含光标、选区与撤销；写进 `docs/help.md`、`AGENTS.md` 与 `docs/standing.md` 的命令行那条
 
 - [!] R30.72 发布的 Windows、Linux 两端在台式机上直接跑（R30.90 第 3 轮后的替换）
@@ -4581,6 +4585,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
   - 审 r2（`tasks/reviews/R30-bg-r2.md`）里属本脚本的三处已改：同机只许一份在跑，两份不再共用 dockerd；rustup 只认 `~/.cargo/bin` 里的，不动系统包装的；PATH 上先找到的 Node 仍旧即停下并写出路径。WSL Ubuntu 上对照：旧版三种情形或放行或在 `mv` 失败，新版都对
   - 装机脚本在新克隆上整份跑完（雷电芽衣，Debian 12 arm64，16 核，31 GB，`~/ely-fresh/ElyOffice`，c7c27243，2026-12-25T18:22:08Z 至 19:52:29Z，1 小时 30 分 21 秒）：14 段退出码皆 0；内核从头建 38 分，`scripts/share-check.sh` 过，内核 efb02fd6；`scripts/release-tests.sh` 工作区 3604 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；四种包建成，最高 GLIBC_2.28；内存最低余 8.61 GiB。不是空机：系统包、Node、pnpm、rustup、huacnlee/cargo、Docker 与构建镜像原已装好，这几段的安装分支没有走到；工作区编译用了原有的共享缓存
+  - 开窗的提醒（Ely-GPUI-Components 会话 2026-12-25 实测，本项目没有试过）：该机的软件 Vulkan（lavapipe，Mesa 22.3.6）画出全黑且不报错，根因未查到；装 `libegl1` 并设 `VK_ICD_FILENAMES=/nonexistent.json`，gpui 改走 OpenGL 的 llvmpipe 即能画。该机上开窗截图须看图的内容，退出码与文件非空都不算数。该会话会在该机装 `libegl1`、`libegl-mesa0`、`libgbm1`、`libwayland-server0`，模拟结果不升级、不删除已有的包
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 - [ ] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
@@ -4686,6 +4691,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 定（用户 2026-12-25 改）：现有机器继续用，不主动停、不删；到 24 小时上限后环境没保住，才新开一台 Linux 机，照 `scripts/machine-linux.sh` 从头建（上次 1 小时 7 分），再跑 `ci.sh linux`（演练 45 分钟）。原定发版那晚必新开一台，作废
   - 待办（2026-12-25 晚）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
   - Windows 机 `C:\ely` 的权限（2026-12-25T19:57Z，组件库会话以新账户 `ely-desktop` 逐项试开）：1,051,088 项里 580,596 项能写，几乎全在 `ElyOffice\engines\lo-src` 与 `scratch-f401`；那些文件各自关了继承并写明 Users 可写，上层加的拒绝到不了。推断是 Cygwin 把 `C:\ely` 从 `C:\` 继承来的 Users 新建权折成了文件权限，未核实。定：`lo-src` 与 `scratch-f401` 上已加的拒绝由该会话按备份撤回并逐项核 SDDL；自动登录保持关闭，`ely-desktop` 名下不登记运行器
+  - 上述撤回还没做：该会话的自动模式要用户本人同意，在等；01:00Z 前等不到就留到恢复之后。恢复后先核撤回做没做，再动权限
   - 待办（该机恢复并核完之后，由 lead 做）：先导出权限，删 `C:\ely\scratch-f401`（核引擎包时解开的副本，已核过，原件在 Mac）；先在小目录上试出去掉 Users 写权的办法，确认新编出的文件也不再带，且 make 不因此重编，再用到 `lo-src` 与 `engines\fonts`；过 `scripts/share-check.sh` 后请该会话再整查一遍，查清才开自动登录
   - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端

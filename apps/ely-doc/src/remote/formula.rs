@@ -13,6 +13,7 @@ const NUMBER: &str = "invalid formula number \"{n}\" (use a positive integer sta
 const GONE: &str = "formula {n} does not exist (document has {count})";
 const UNREAD: &str = "formula {n}: cannot read formula; nothing was changed";
 const REFUSED: &str = "cannot insert formula; nothing was inserted";
+const UNSET: &str = "formula {n}: cannot set formula; nothing was changed";
 
 /// Sent: verb, file, then what the verb takes.
 pub(super) fn request(words: &[&str]) -> Result<Vec<String>, String> {
@@ -88,10 +89,10 @@ fn unset(formulas: &[Option<String>], n: &str) -> Option<String> {
     }
 }
 
-/// Only the kernel's own refusal means nothing went in.
-fn inserted(done: std::io::Result<()>) -> std::io::Result<Result<(), String>> {
+/// Only the kernel's own refusal is told as `refused`.
+fn answered(done: std::io::Result<()>, refused: &str) -> std::io::Result<Result<(), String>> {
     match done {
-        Err(error) if ely_lok::is_nothing(&error) => Ok(Err(REFUSED.into())),
+        Err(error) if ely_lok::is_nothing(&error) => Ok(Err(refused.into())),
         done => done.map(Ok),
     }
 }
@@ -135,7 +136,8 @@ impl Docs {
                         if !after.is_empty() && !joined(&body(worker, doc)?).contains(&after) {
                             return Ok(Err(nothing));
                         }
-                        inserted(worker.run(doc, "text.formula", &[&formula, &after, ""]))
+                        let done = worker.run(doc, "text.formula", &[&formula, &after, ""]);
+                        answered(done, REFUSED)
                     },
                     ely_office::wrote_checked,
                     move |_, done, _, _| {
@@ -156,7 +158,8 @@ impl Docs {
                         if let Some(why) = unset(&listed, &n) {
                             return Ok(Err(why));
                         }
-                        worker.run(doc, "text.formula", &[&formula, "", &n]).map(Ok)
+                        let done = worker.run(doc, "text.formula", &[&formula, "", &n]);
+                        answered(done, &UNSET.replace("{n}", &n))
                     },
                     ely_office::wrote_checked,
                     move |_, done, _, _| {
@@ -226,12 +229,12 @@ mod tests {
 
     #[test]
     fn only_the_kernels_refusal_says_nothing_went_in() {
-        let refused = inserted(Err(std::io::Error::other("nothing: no change")));
+        let refused = answered(Err(std::io::Error::other("nothing: no change")), REFUSED);
         assert_eq!(refused.expect("an answer"), Err(REFUSED.into()));
         let lost = std::io::Error::from(std::io::ErrorKind::UnexpectedEof);
-        let lost = inserted(Err(lost)).expect_err("the worker is gone");
+        let lost = answered(Err(lost), REFUSED).expect_err("the worker is gone");
         assert_eq!(lost.kind(), std::io::ErrorKind::UnexpectedEof);
-        assert_eq!(inserted(Ok(())).expect("went in"), Ok(()));
+        assert_eq!(answered(Ok(()), REFUSED).expect("went in"), Ok(()));
     }
 
     #[test]

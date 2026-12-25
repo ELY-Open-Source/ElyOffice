@@ -181,6 +181,7 @@ fn holding(frames: &str) -> String {
  xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
  <office:automatic-styles>
   <style:style style:name="Plain" style:family="graphic"><style:graphic-properties style:vertical-pos="from-top" style:vertical-rel="baseline" fo:border="none" fo:padding="0cm"/></style:style>
+  <style:style style:name="Spaced" style:family="graphic"><style:graphic-properties style:vertical-pos="from-top" style:vertical-rel="baseline" fo:border="none" fo:padding="0cm" fo:margin-top="0.2cm"/></style:style>
   <style:style style:name="Boxed" style:family="graphic"><style:graphic-properties style:vertical-pos="from-top" style:vertical-rel="baseline" fo:border="0.1cm solid #000000" fo:padding="0.4cm"/></style:style>
  </office:automatic-styles>
  <office:body><office:text><text:p>{frames}held</text:p></office:text></office:body>
@@ -272,6 +273,26 @@ fn a_border_and_padding_count_in_size_and_baseline() {
     assert_eq!(again, set, "redo brings them back");
 }
 
+/// Clicks the formula `x`, `y` twips into the text.
+fn select(worker: &mut Worker, doc: &Doc, x: i32, y: i32) {
+    for kind in [0, 1] {
+        let click = Mouse {
+            kind,
+            // The page border, then its margin.
+            x: 284 + 1134 + x,
+            y: 284 + 1134 + y,
+            count: 1,
+            buttons: 1,
+            modifiers: 0,
+        };
+        worker.post_mouse(doc, click).expect("the click posts");
+    }
+    let seen = poll_until(worker, doc, &Events::default(), HANG, |seen| {
+        seen.graphic.is_some()
+    });
+    assert!(seen.graphic.is_some(), "the click selects the formula");
+}
+
 #[test]
 fn a_selected_formula_stays_selected_when_set() {
     if install().is_none() {
@@ -279,22 +300,8 @@ fn a_selected_formula_stays_selected_when_set() {
     }
     let (_dir, mut worker, doc) = open(TEXT);
     put(&mut worker, &doc, "a over b", "first", "").expect("one");
-    // Page at the 284-twip border, 1134 margins, second line.
-    for kind in [0, 1] {
-        let click = Mouse {
-            kind,
-            x: 284 + 1134 + 150,
-            y: 284 + 1134 + 276 + 250,
-            count: 1,
-            buttons: 1,
-            modifiers: 0,
-        };
-        worker.post_mouse(&doc, click).expect("the click posts");
-    }
-    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
-        seen.graphic.is_some()
-    });
-    assert!(seen.graphic.is_some(), "the click selects the formula");
+    // On the second line.
+    select(&mut worker, &doc, 150, 276 + 250);
     put(&mut worker, &doc, "c over d", "", "1").expect("set");
     assert_eq!(listed(&mut worker, &doc), ["c over d"]);
     worker.post_key(&doc, 0, DELETE).expect("a key");
@@ -383,4 +390,129 @@ fn a_formula_marked_deleted_is_not_listed() {
     assert!(listed(&mut worker, &doc).is_empty(), "it is deleted");
     worker.run(&doc, "track.reject_all", &[]).expect("rejected");
     assert_eq!(listed(&mut worker, &doc), ["a"], "it is back");
+}
+
+#[test]
+fn a_formula_spaced_above_sits_as_a_typed_one() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let text = holding(&framed("as-char", "Spaced", "a"));
+    let (dir, mut worker, doc) = open(&text);
+    put(&mut worker, &doc, "a over b", "", "1").expect("set");
+    let set = frames(&saved(&dir, &mut worker, &doc, "set.fodt"));
+    // Typed over, it keeps its spacing; Writer places it.
+    select(&mut worker, &doc, 85, 113 + 250);
+    worker
+        .run(&doc, "formula.insert", &["a over b"])
+        .expect("typed over");
+    let xml = saved(&dir, &mut worker, &doc, "typed.fodt");
+    assert_eq!(listed(&mut worker, &doc), ["a over b"]);
+    let spaced = |xml: &str| -> Vec<String> {
+        let above = xml.split("fo:margin-top=\"").skip(1);
+        above
+            .map(|it| it[..it.find('"').expect("closed")].to_owned())
+            .collect()
+    };
+    let above = spaced(&xml);
+    assert!(above.iter().any(|it| it.starts_with("0.07")), "{above:?}");
+    assert_eq!(frames(&xml), set);
+}
+
+#[test]
+fn a_formula_nested_too_deep_changes_nothing() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+    let (dir, mut worker, doc) = open(TEXT);
+    put(&mut worker, &doc, "a over b", "first", "").expect("one");
+    let shapes = frames(&saved(&dir, &mut worker, &doc, "was.fodt"));
+    let (body, before) = (lines(&mut worker, &doc), steps(&mut worker, &doc));
+    for (after, index) in [("", "1"), ("", ""), ("second", "")] {
+        let refused = put(&mut worker, &doc, &deep, after, index).expect_err("too deep");
+        assert!(crate::is_nothing(&refused), "{refused}");
+        assert_eq!(listed(&mut worker, &doc), ["a over b"]);
+        assert_eq!(lines(&mut worker, &doc), body);
+        assert_eq!(steps(&mut worker, &doc), before, "no step");
+    }
+    let kept = frames(&saved(&dir, &mut worker, &doc, "kept.fodt"));
+    assert_eq!(kept, shapes);
+    put(&mut worker, &doc, "c", "", "1").expect("the next one is set");
+    worker.run(&doc, "edit.undo", &[]).expect("undone");
+    assert_eq!(listed(&mut worker, &doc), ["a over b"]);
+}
+
+#[test]
+fn what_goes_after_a_match_stays_in_its_section() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let table = |inside: &str| {
+        format!(
+            r#"<table:table><table:table-column/><table:table-row><table:table-cell office:value-type="string">{inside}</table:table-cell></table:table-row></table:table>"#
+        )
+    };
+    let text = TEXT
+        .replace("office:version", "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" office:version")
+        .replace(
+            "<text:p>second line</text:p>",
+            &format!(
+                r#"<text:section text:name="Plain"><text:p>one</text:p><text:p>two</text:p>{}<text:p>three</text:p><text:p>four</text:p></text:section><text:section text:name="Kept" text:protected="true"><text:p>five</text:p><text:p>six</text:p></text:section><text:p>seven</text:p><text:table-of-content text:name="Contents"><text:table-of-content-source/><text:index-body><text:p>eight</text:p><text:p>nine</text:p></text:index-body></text:table-of-content><text:p>ten</text:p>"#,
+                table(&format!("<text:p>cell</text:p>{}<text:p>rest</text:p>", table("<text:p>deep</text:p>")))
+            ),
+        );
+    let (dir, mut worker, doc) = open(&text);
+    let picture = dir.path().join("dot.svg");
+    std::fs::write(&picture, r#"<svg xmlns="http://www.w3.org/2000/svg" width="20pt" height="20pt"><rect width="100%" height="100%"/></svg>"#).expect("a picture");
+    let url = crate::file_url(&picture);
+    let body = lines(&mut worker, &doc);
+    assert_eq!(
+        body,
+        [
+            "first line",
+            "one",
+            "two",
+            "cell",
+            "deep",
+            "rest",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten"
+        ]
+    );
+    // Where each lands, and whether the first section holds it.
+    for (find, at, inside) in [
+        ("one", 2, true),
+        ("cell", 6, true),
+        ("deep", 6, true),
+        ("four", 8, true),
+        ("five", 10, false),
+        ("eight", 13, false),
+    ] {
+        for (command, args, shown) in [
+            ("text.formula", ["x", find, ""], ""),
+            ("text.image", [&*url, find, ""], ""),
+            ("text.table", ["new", find, "false"], "new"),
+        ] {
+            worker.run(&doc, command, &args).expect(command);
+            let mut wanted: Vec<&str> = body.iter().map(String::as_str).collect();
+            wanted.insert(at, shown);
+            assert_eq!(lines(&mut worker, &doc), wanted, "{command} {find}");
+            let xml = saved(&dir, &mut worker, &doc, "out.fodt");
+            let new = match command {
+                "text.table" => xml.find(">new<"),
+                _ => xml.find("<draw:frame "),
+            };
+            let end = xml.find("</text:section>").expect("a section");
+            assert_eq!(new.expect("the new one") < end, inside, "{command} {find}");
+            worker.run(&doc, "edit.undo", &[]).expect("undone");
+            assert_eq!(lines(&mut worker, &doc), body, "{command} {find} undone");
+        }
+    }
 }
