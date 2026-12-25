@@ -4576,6 +4576,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 装机脚本 `scripts/machine-arm.sh`（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
   - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
   - 审 r2（`tasks/reviews/R30-bg-r2.md`）里属本脚本的三处已改：同机只许一份在跑，两份不再共用 dockerd；rustup 只认 `~/.cargo/bin` 里的，不动系统包装的；PATH 上先找到的 Node 仍旧即停下并写出路径。WSL Ubuntu 上对照：旧版三种情形或放行或在 `mv` 失败，新版都对
+  - 装机脚本在新克隆上整份跑完（雷电芽衣，Debian 12 arm64，16 核，31 GB，`~/ely-fresh/ElyOffice`，c7c27243，2026-12-25T18:22:08Z 至 19:52:29Z，1 小时 30 分 21 秒）：14 段退出码皆 0；内核从头建 38 分，`scripts/share-check.sh` 过，内核 efb02fd6；`scripts/release-tests.sh` 工作区 3604 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；四种包建成，最高 GLIBC_2.28；内存最低余 8.61 GiB。不是空机：系统包、Node、pnpm、rustup、huacnlee/cargo、Docker 与构建镜像原已装好，这几段的安装分支没有走到；工作区编译用了原有的共享缓存
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 - [ ] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
