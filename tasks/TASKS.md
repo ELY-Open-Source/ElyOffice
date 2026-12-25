@@ -4346,9 +4346,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 通过（bf480aca，`tasks/reviews/R30-an-r1.md`）
   - 已办：#275 答复（writer 撰 `reply_275`，带 `<!-- ely:R30.78:done -->`），留言 8053946512，已关闭
 
-- [ ] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
+- [x] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin，皆为 8756fcc6；两提交之间只有组件库的扫描记录多一行，无代码。`cargo metadata --locked` 过，31 个包都在新提交
   - 审 r1 通过（93beaf32，`tasks/reviews/R30-ao-r1.md`，与 R30.86 合审）；已推送，待 verify
+  - Mac arm64 上 `python3 scripts/verify.py` 通过（c628abe1，内核 d500aafe，2026-12-25T08:59:27Z 至 09:22:54Z，退出码 0）：3547 过、0 败、10 忽略；该提交的 pin 已由 R30.102 换到 b9ea75c1
   - 完成标准：reviewer 过审，`python3 scripts/verify.py` 通过
 
 - [x] R30.86 Dependabot 警报 24（medium，2026-12-23T05:19Z，GHSA-67xj-gfww-g738）：`site/video/update-0.1.5/package-lock.json` 的 postcss-selector-parser 7.1.6 落在 >=7.0.0 <7.1.8（选择器解析可被拖慢），修于 7.1.8。只是旧版视频工程的依赖，不进安装包、官网
@@ -4356,7 +4357,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 通过（0f40f34a，`tasks/reviews/R30-ao-r1.md`）；已推送，警报 24 为 fixed
   - 完成标准：reviewer 过审，推送后警报 24 为 fixed
 
-- [ ] R30.88 测试 `a_layout_held_after_it_grew_is_noted_too` 在机器忙时败（Mac Intel 全量测试查出，会挡发布门）
+- [x] R30.88 测试 `a_layout_held_after_it_grew_is_noted_too` 在机器忙时败（Mac Intel 全量测试查出，会挡发布门）
   - 所见（2026-12-25，Mac Intel，05e7417e，内核 622a3cf7）：`scripts/release-tests.sh` 退出 101，ely-lok 790 过 1 败 2 忽略，其后各组未跑；报 `held at 11, from 2 of 11 pages`。同一测试在 arm64 的全量里过
   - 复现：同一测试程序单独连跑 5 次皆过；8 个同时跑，5 个以同一条断言败
   - 因（Mac Intel 上加读数量得）：测试放开等待、见到头一次变长即再按住，要停在半途。单独跑时 37 毫秒见到变长，约 2 毫秒后已按住在 4 页；8 个同时跑时，从见到变长到按住生效要 80 至 260 毫秒，其间已全部排完。赶上的一次停在 58 页，其后 1 秒与 10 秒都没再动：按住有效，产品无错
@@ -4366,6 +4367,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回两处（`tasks/reviews/R30-aq-r1.md`），已改：`noted` 从最后一次载入起收集，重开前那份文档的日志不算；`released` 只有页数超过已见最大值才重新计时
   - 改后同样再测（Mac Intel）：单独 2 次、8 个同时跑 16 次、16 个同时跑 16 次皆过，1 次用到重开；`paged`、`stalled` 五条同跑过
   - 审 r2 通过（f0b17296，`tasks/reviews/R30-aq-r2.md`）
+  - Mac arm64 上 `python3 scripts/verify.py` 通过（c628abe1，内核 d500aafe，2026-12-25T08:59:27Z 至 09:22:54Z，退出码 0）：3547 过、0 败、10 忽略，本条的测试在内；Mac Intel 的 `scripts/release-tests.sh` 见 R30.83
   - 完成标准：reviewer 过审；`python3 scripts/verify.py` 通过
 
 - [x] R30.89 发布的 Linux 端在 WSL 上过不了测试门：`an_app_takes_the_checked_idle_engine_once` 读引擎的 autogroup，WSL 的内核没有这个文件（挡 0.1.23 的 Linux 端）
@@ -4388,6 +4390,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（10b6fd24，`tasks/reviews/R30-aq-r3.md`）
   - 待办：发布用的四棵树（Mac arm64、Mac Intel、ExoRig Windows、ExoRig Linux）以带厂商名的配置重建；ExoRig Linux 与雷电芽衣已重建（见 R30.81、R30.82）。Windows 重建后核内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。台式机与 WSL 不再为发布重建（R30.96）
   - Mac 两棵树已重建（6307d532，2026-12-25T07:29:56Z 至 07:31:42Z，增量）：`scripts/share-check.sh` 皆过，厂商名只一行且相符；内核 arm64 d500aafe、Intel d02f2f4c。只剩 ExoRig Windows，见 R30.105
+  - 四棵发布用的树都已重建，`scripts/share-check.sh` 皆过；ExoRig Windows 见 R30.105。只剩 0.1.23 的安装包，打成后核
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 
 - [x] R30.95 云机器上的测试环境：没有 `/proc/thread-self/schedstat`（gVisor）时 ely-ui `stalls` 三条必败；没有 systemd 时 zbus 的 `fdpass_systemd` 必败（挡 0.1.23 的 Linux 端）
@@ -4468,9 +4471,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.104 （下一节做，不挡 0.1.23）`tests/scripts/records.py` 对以批次命名的审查记录（如 R30-ba 对 R30.103）查不出“已勾选而末轮未过”的条目：它按任务编号找记录；以任务编号命名的（如 R30.20 至 R30.22）查得出；缺首行结论也不报（R30.103 审 r2 与 advisor 查出）
   - 完成标准：批次记录能对到任务，已勾而末轮未过即败，有反例测试；旧记录缺首行的（2026-12-25 有 282 份）怎么办先定
 
-- [ ] R30.105 R30.103 第 3 轮的修复：R30.104 的描述只及以批次命名的记录；R30.103 在 Windows 云机器上的核对（挡 0.1.23）
+- [x] R30.105 R30.103 第 3 轮的修复：R30.104 的描述只及以批次命名的记录；R30.103 在 Windows 云机器上的核对（挡 0.1.23）
   - 审 r1 通过（f401c9ca，`tasks/reviews/R30-ba-r4.md`）；已推送。Windows 的核对 2026-12-25T08:51Z 起在 f401c9ca 上跑
   - 待办：Windows 云机器上增量重编内核，核 `soffice.bin`、`sal3.dll`、`mergedlo.dll` 的“公司”为厂商名，`scripts/share-check.sh` 过；该测试在那里过
+  - ExoRig Windows 核对过（f401c9ca，2026-12-25T08:51Z 至 09:50Z，SYSTEM 账户）：增量重编 53 分 8 秒，资源随配置重编；`scripts/share-check.sh` 过，内核 77e770f0，厂商名只一行且相符；`soffice.bin`、`sal3.dll`、`mergedlo.dll` 的“公司”由 SYSTEM 换为 ZacharyZhang，`instdir` 下 328 个 exe、dll、bin 没有一个写着本机账户名
+  - ElyDoc 选替代字体的测试在那里过；同跑的 `the_free_fonts_are_not_missing_but_an_unknown_font_is` 败，多出 `MS Shell Dlg`，是 SYSTEM 账户的界面字体，属 R30.80
   - 完成标准：reviewer 过审，上面待办做完
 
 - [ ] R30.106 main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.23：CI 不绿即不发）
@@ -4511,9 +4516,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 全量测试通过（d233d58f 加恢复的六个文件，2026-12-25T05:32Z 至 05:49Z，约 17 分）：`scripts/release-tests.sh` 退出码 0，工作区 3598 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d6f668dd；`CARGO_BUILD_JOBS=8` 时内存最低余 9.9 GiB
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
-- [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
+- [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
   - Intel（Rosetta）过（2026-12-25T03:56:40Z 至 04:20:45Z，05e7417e，内核 622a3cf7，同样的工具与并行数）：`scripts/share-check.sh` 过；工作区全部测试（`--no-fail-fast`）与 `tests/scripts/vendor-tests.sh` 退出码皆 0，119 组 4863 过、0 败、10 忽略。此前 03:25Z 的 `scripts/release-tests.sh` 退出 101，败一条，见 R30.88
+  - 两棵树以带厂商名的内核再跑（c628abe1）：arm64 见 R30.88；Intel（内核 d02f2f4c，2026-12-25T09:22:54Z 至 09:49:15Z，26 分 21 秒）`scripts/release-tests.sh` 退出码 0，4868 过、0 败、10 忽略
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
@@ -4527,6 +4533,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 所查（07:22Z）：`python3` 已补在 Python 3.12 旁；该机只有 Administrator，没有普通用户；02:00Z 前后的桌面会话是 Amazon DCV 以它登录的，重启后无人登录
   - 进行中（07:30Z 起）：6307d532 上增量重编内核（厂商名），重跑缺 `python3` 的几条，SYSTEM 账户
   - 待用户定：以普通用户跑全量测试，须在该机新建本地用户、给它批处理登录权与 `C:\ely` 的修改权；自动模式的权限检查拦下了，没有做。不建则 `scripts/release-tests.sh` 在该机过不了，挡 0.1.23
+  - 内核已重编（见 R30.105）。全量测试仍等以普通用户跑；ElyDoc 四条字体测试在 SYSTEM 账户下 3 过 1 败（f401c9ca），败的一条多出 `MS Shell Dlg`
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
