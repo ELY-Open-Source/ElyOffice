@@ -606,3 +606,34 @@ fn what_goes_after_a_match_stays_in_its_section() {
         }
     }
 }
+
+#[test]
+fn a_document_with_formulas_is_unsaved_until_it_is_saved() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (dir, mut worker, doc) = open(TEXT);
+    let (mut seen, _) = marks(&mut worker, &doc, &Events::default());
+    let last = |marks: &[String]| marks.last().cloned();
+    // The first dirties the document, the second does not again.
+    for nth in ["first", "second"] {
+        worker
+            .run(&doc, "formula.insert", &["a over b"])
+            .expect("a typed one");
+        let (next, now) = marks(&mut worker, &doc, &seen);
+        assert_eq!(last(&now).as_deref(), Some("true"), "{nth}: {now:?}");
+        seen = next;
+    }
+    // Past some twenty, Writer stores and unloads the oldest.
+    for n in 0..45 {
+        put(&mut worker, &doc, &format!("x_{n}"), "", "").expect("one more");
+    }
+    let (seen, _) = marks(&mut worker, &doc, &seen);
+    listed(&mut worker, &doc);
+    let (seen, read) = marks(&mut worker, &doc, &seen);
+    assert!(!read.contains(&"false".into()), "listed: {read:?}");
+    let url = crate::file_url(&dir.path().join("out.odt"));
+    doc.save_owned(&mut worker, &url, "odt").expect("saves");
+    let (_, stored) = marks(&mut worker, &doc, &seen);
+    assert_eq!(last(&stored).as_deref(), Some("false"), "{stored:?}");
+}

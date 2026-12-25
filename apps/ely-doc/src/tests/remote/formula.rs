@@ -64,3 +64,26 @@ fn formulas_go_in_list_and_set_with_the_cursor_kept() {
     );
     assert_eq!(list(&mut cx), Ok("1\tx^2\n2\tc over d".into()));
 }
+
+#[test]
+fn a_second_formula_leaves_the_document_unsaved() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    settled(&cx, &docs);
+    for nth in ["first", "second"] {
+        with_window(&mut cx, &docs, |docs, _, cx| {
+            docs.run_active("formula.insert", &["a over b"], cx)
+        });
+        settled(&cx, &docs);
+        // The kernel's report comes after the command's answer.
+        let late = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        settle(&cx, |_| std::time::Instant::now() >= late);
+        let state = cx.update(|app| docs.read(app).active_tab().expect("a tab").state_key(app));
+        assert_eq!(state, "office.state.dirty", "{nth}");
+    }
+}

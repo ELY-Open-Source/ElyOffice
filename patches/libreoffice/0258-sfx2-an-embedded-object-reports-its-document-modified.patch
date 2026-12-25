@@ -1,0 +1,25 @@
+sfx2: an embedded object's modified state is its document's
+
+SfxObjectShell::ModifyChanged tells every view .uno:ModifiedStatus, for
+an embedded object's shell too. Storing a formula clears the object's
+own flag, so from a document's second formula on, and whenever Writer
+puts one out of its object cache, the views heard false while the
+document was still unsaved, and Ely took it for saved. The state sent is
+now that of the outermost document.
+
+--- a/sfx2/source/doc/objmisc.cxx
++++ b/sfx2/source/doc/objmisc.cxx
+@@ -346,8 +346,12 @@ void SfxObjectShell::ModifyChanged()
+     // Don't wait to get this important state via binding notification timeout.
+     if ( comphelper::LibreOfficeKit::isActive() )
+     {
++        // Ely: an embedded object's saving does not save its document.
++        SfxObjectShell* pDocument = this;
++        while (SfxObjectShell* pParent = GetParentShell(pDocument->GetModel()))
++            pDocument = pParent;
+         OString aStatus = ".uno:ModifiedStatus="_ostr;
+-        aStatus += IsModified() ? "true" : "false";
++        aStatus += pDocument->IsModified() ? "true" : "false";
+         SfxLokHelper::notifyAllViews(LOK_CALLBACK_STATE_CHANGED, aStatus);
+     }
+ }
