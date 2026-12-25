@@ -4578,8 +4578,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 空机试跑第 1 次（`wrk-8985c8ac`，Windows Server 2022，8 线程，15.7 GiB，c7c27243，2026-12-25T18:27:43Z 起）：`settings` 退出 0，`inputs` 11 秒后退出 1，报 `CERTIFICATE_VERIFY_FAILED`。因：新装的 Windows 只有 27 个根证书，其余由系统用到时才取，而 Python 只读库里已有的
   - 已改：`fetch.py` 与 `cygwin.py` 以 `SSL_CERT_FILE` 加用 Git for Windows 自带的证书包，照样核证书。已测：本机去掉系统证书库后，改前报同样的错、改后取回；同一台空机上根证书 27 变 134，`tools.tsv` 的 11 个下载全部取回，退出 0。整份仍没有跑过
   - 空机试跑第 2 次（同一台，0319bd68，2026-12-25T18:34Z 至 18:52:15Z）：Visual Studio、Cygwin、工具、Rust、`doctor.sh`、上游源码各段退出 0；`git` 退出 2。因：新克隆没有 `engines/`，Cygwin 的 `unzip` 不建上级目录。已改 `scripts/build-git.sh`，先建目录
+  - 空机试跑第 3 次（同一台，db6b1d2f，2026-12-25T18:57Z 至 19:02Z）：前 11 段过，败在 `openssl`。因：预放的 7zr 叫 `7zr.exe`，vcpkg 对没有 `archive` 名的工具找的是“SHA-512 前 8 位-可执行名”（`dfdcf16e-7zr.exe`），找不到就自己下载，得 SSL 错误 35。已改清单里的名字，其余四个工具的名字与 vcpkg 的清单逐个对过
   - 完成标准：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时与退出码，跑完只删这一台；reviewer 过审
-
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
   - Intel（Rosetta）过（2026-12-25T03:56:40Z 至 04:20:45Z，05e7417e，内核 622a3cf7，同样的工具与并行数）：`scripts/share-check.sh` 过；工作区全部测试（`--no-fail-fast`）与 `tests/scripts/vendor-tests.sh` 退出码皆 0，119 组 4863 过、0 败、10 忽略。此前 03:25Z 的 `scripts/release-tests.sh` 退出 101，败一条，见 R30.88
@@ -4690,8 +4690,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Linux 演练（ExoRig Linux，6307d532，AlmaLinux 8 根里手动跑 `pr.yml` 的 checks 与 verify，2026-12-25T08:32Z 报告）：两个任务都没全过；verify 测试 1996 过 1 败，失败全来自机器，不是项目：
     - Python 3.11 读不了四个文件的 f-string 写法，要 3.12 以上；没装 git-lfs，ElyTree 一条败
     - `CARGO_HOME` 在检出里，`scripts/panics.py` 把依赖当成本项目，要挪出检出
+    - 开 ElyPDF 窗口的一步也败（原漏记）：`No GPU adapters found`，lavapipe 的 `vkCreateInstance` 返回 -3，GL 一路缺 `swrast_dri.so`
+    - 解法由 Ely-GPUI-Components 的会话在同一台机器上查得并实测，ElyPDF 未试：不设 `RH_SW_VULKAN`（设 1 能开窗，截图全黑），把 `mesa-dri-drivers-23.1.4-4.el8_10.alma.1.x86_64.rpm`（SHA-256 780251a41bbb0d2a9b1fbf50203fddfa974f8001a6fcfbca849595121ad1a184）解包到检出的 `target/mesa-dri`，不装进共用的 `alma`，设 `LIBGL_DRIVERS_PATH` 指向其 `usr/lib64/dri`，走 OpenGL 的 llvmpipe。只查截图非空会放过黑图
     - 沙箱（gVisor）没有 `/proc/vmstat`、`schedstat`、`RssAnon`，性能单测三条败；没有 `/sys/fs/cgroup`，AppRun 的 systemd 核对败；这几条在该机上补不出
   - Windows 所查：`pr.yml` 有一步要开 ElyPDF 的窗口，该机没有登录着的桌面
   - 已测：任务 08:32Z 结束后只留每分钟记一次时间的进程，到 10:20Z 机器仍为 running，没有因空闲 60 分钟停机；没有该进程时会不会停，未测
   - 用户 2026-12-25 又要“配置好 GitHub”。假设：先做装机脚本，再处理运行器；`pr.yml` 在两台机器跑绿之前不改，否则机器一离线或缺项，main 就不绿并挡发布；外部 PR 留在托管机器
-  - 阻塞：登记运行器要把登记令牌交给云机器，与“令牌不发给别的会话”相抵，须用户定
+  - 阻塞已解（据 Ely-GPUI-Components 会话 2026-12-25 转来的用户原话“同意。”与“可以对我们组织内的所有项目开放。”）：由该会话把三台登记为组织 Default 组的运行器，令牌用机器上生成的公钥加密后传；标签 `ely-windows-x64`、`ely-linux-x64`、`ely-linux-arm64`，本条不另登记。两台 ExoRig 等到限恢复、核完环境后再登记；本项目在该机重编或跑发布测试前，先请它停运行器
+  - Windows 的桌面：用户同意新建无管理员权限的本地账户并开自动登录，由该会话做；不单独重启，随到限后的恢复生效
