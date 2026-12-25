@@ -4400,6 +4400,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
   - 所知（读代码）：内核固定以 `Language=en-US` 载入（`crates/ely-lok/src/worker.rs`），字体列表 `.uno:ElyCharFontNames` 的键即英文家族名；`ely_office::panel::font_box` 把同一字符串作值与显示名，三个文档应用共用；#226（R29.25）只补了当前段落的名字
   - 待办：下拉项按界面语言显示字体自带的家族名，中英文名都能搜到，提交给内核的仍是内核列出的名字；文档里的原名不动
+  - 改：`crates/ely-ui/src/settings/fonts/names.rs`（新）在后台以 `fontdb` 0.23（锁文件里已有，此前只是间接依赖）读系统字体各语言的家族名，行的标签取界面语言的名字，另一名作注，值仍是内核列出的名字；`ely_office::panel::font_box` 与 `ely_ui` 的 `FontBox`（ElyDoc 的替代字体、ElyTable 设置的默认字体）共用；第一次画字体框时读一次，每次打开列表再读
+  - 组件库同修：`forms::Combobox` 只在选中的值变时换框内文字，名字晚到即把旧文字当搜索词；改为已选行换了标签、框内文字没被改过时随之换。过审后推其 main，再换本仓库的 pin
+  - 假设：文档原名不在内核列表时，首行仍照 R29.25 显示原名、选它不发命令，故“宋体”段落的列表里会有原名一行与“宋体 SimSun”一行；字体有排印家族名（编号 16）时 `fontdb` 只读它，与内核列的编号 1 对不上的照旧显示
+  - 已测（2026-12-25，Mac arm64，6307d532 加本改动）：clippy -D warnings（ely-ui、ely-office）过；`ely-ui` 的 settings 42 过、`ely-office` 的 panel 10 过，新增 `a_family_shows_in_the_windows_language_beside_its_other_name`、`a_font_is_found_by_either_name_and_goes_out_as_listed`；组件库 8756fcc6 上新增三条，改前两条败，改后 `ely-core` 的 forms 176 过。本机宋体、新宋体、黑体、微软雅黑、仿宋的名字表核过，皆有 Unicode 编码的中文名
+  - 待办：审过后推组件库、换 pin；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）

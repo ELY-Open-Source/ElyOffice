@@ -2797,6 +2797,7 @@ dependencies = [
  "ely-ipc",
  "ely-platform",
  "ely-start",
+ "fontdb 0.23.0",
  "futures",
  "gpui",
  "gpui_platform",

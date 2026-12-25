@@ -8,6 +8,7 @@ use ely_gpui_component::{
     theme::{ActiveTheme as _, ControlSize},
 };
 use ely_lok::show::Paint;
+use ely_ui::settings::fonts;
 use gpui::{
     AnyElement, App, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
@@ -247,10 +248,11 @@ pub fn color_state<P: Panel>(panel: &P, uno: &str, cx: &App) -> Paint {
 pub fn font_box<P: Panel>(
     panel: &P,
     (id, label): (&'static str, SharedString),
-    fonts: &[SharedString],
+    families: &[SharedString],
     window: &mut Window,
     cx: &mut Context<P>,
 ) -> AnyElement {
+    fonts::need_names(cx);
     let this = cx.entity();
     let input = window.use_keyed_state(
         SharedString::from(format!("{id}-input")),
@@ -259,15 +261,18 @@ pub fn font_box<P: Panel>(
     );
     let owner = this.downgrade();
     let name = panel.state(".uno:CharFontName", cx);
-    let lacking = lacking_font(fonts, name.as_deref());
-    let choices = lacking
+    let lacking = lacking_font(families, name.as_deref());
+    // The document's own name shows as it is.
+    let own = lacking
         .iter()
-        .chain(fonts)
         .map(|font| Choice::new(font.clone(), font.clone()));
+    let listed = families.iter().map(|font| fonts::choice(font, cx));
+    let choices: Vec<Choice> = own.chain(listed).collect();
     let mut font = Combobox::new(id, &input, choices)
         .size(ControlSize::Sm)
         // Fonts installed since the last list (#183).
         .on_open(move |cx| {
+            fonts::read_names(cx);
             owner.update(cx, |panel, cx| panel.refresh_fonts(cx)).ok();
         })
         .on_change(move |value, _, cx| {
@@ -383,7 +388,7 @@ mod tests {
             window: &mut gpui::Window,
             cx: &mut gpui::Context<Self>,
         ) -> impl gpui::IntoElement {
-            let fonts = ["SimSun", "Noto Sans"].map(gpui::SharedString::from);
+            let fonts = ["SimSun", "Noto Sans", "Ely Alias Sans"].map(gpui::SharedString::from);
             super::font_box(self, ("font", "Font".into()), &fonts, window, cx)
         }
     }
@@ -409,6 +414,30 @@ mod tests {
         );
         cx.simulate_keystrokes("down down enter");
         assert_eq!(ran(&mut cx), [["format.font", "SimSun"]]);
+    }
+
+    #[test]
+    fn a_font_is_found_by_either_name_and_goes_out_as_listed() {
+        for typed in ["别名", "alias"] {
+            let mut cx = gpui::TestAppContext::single();
+            cx.update(|cx| {
+                ely_gpui_component::init_for_tests(cx);
+                ely_ui::i18n::install_as("zh-CN", cx);
+                let font = "../../tests/fixtures/office/alias.ttf";
+                let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(font);
+                super::fonts::set_names_of(&font, cx);
+            });
+            let window = cx.add_window(|_, _| Fonts(Vec::new()));
+            let mut cx = gpui::VisualTestContext::from_window(window.into(), &cx);
+            cx.update(|window, cx| window.focus_next(cx));
+            cx.simulate_keystrokes("secondary-a");
+            cx.simulate_input(typed);
+            cx.simulate_keystrokes("enter");
+            let ran = window
+                .update(&mut cx, |fonts, _, _| fonts.0.clone())
+                .expect("the window lives");
+            assert_eq!(ran, [["format.font", "Ely Alias Sans"]], "{typed}");
+        }
     }
 
     #[test]

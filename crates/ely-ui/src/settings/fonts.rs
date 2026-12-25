@@ -10,6 +10,12 @@ use serde_json::Value;
 use super::picks::{pick, waiting};
 use crate::i18n::text;
 
+mod names;
+
+#[cfg(any(test, feature = "test-support"))]
+pub use names::set_names_of;
+pub use names::{choice, need_names, read_names};
+
 /// What draws each missing font, a pick being saved included.
 pub fn picks(cx: &App) -> BTreeMap<String, String> {
     match waiting(FONT_PICKS, cx) {
@@ -88,6 +94,7 @@ impl FontBox {
 
 impl RenderOnce for FontBox {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        need_names(cx);
         let input = window.use_keyed_state(
             SharedString::from(format!("{}-input", self.id)),
             cx,
@@ -102,10 +109,8 @@ impl RenderOnce for FontBox {
             .iter()
             .filter(|chosen| !self.families.contains(chosen));
         let choices = std::iter::once(Choice::new("", text(cx, "office.props.automatic", &[])))
-            .chain(
-                gone.chain(&self.families)
-                    .map(|family| Choice::new(family.clone(), family.clone())),
-            );
+            .chain(gone.chain(&self.families).map(|family| choice(family, cx)))
+            .collect::<Vec<_>>();
         let on_pick = self.on_pick;
         let list = Combobox::new(self.id, &input, choices)
             .selected(self.chosen.clone().unwrap_or_default())
@@ -115,9 +120,12 @@ impl RenderOnce for FontBox {
                     cx,
                 )
             });
-        match self.on_open {
-            Some(on_open) => list.on_open(move |cx| on_open(cx)),
-            None => list,
-        }
+        let on_open = self.on_open;
+        list.on_open(move |cx| {
+            read_names(cx);
+            if let Some(on_open) = &on_open {
+                on_open(cx);
+            }
+        })
     }
 }
