@@ -4480,12 +4480,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - ElyDoc 选替代字体的测试在那里过；同跑的 `the_free_fonts_are_not_missing_but_an_unknown_font_is` 败，多出 `MS Shell Dlg`，是 SYSTEM 账户的界面字体，属 R30.80
   - 完成标准：reviewer 过审，上面待办做完
 
-- [ ] R30.106 main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.23：CI 不绿即不发）
+- [x] R30.106 main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.23：CI 不绿即不发）
   - 所见：c628abe1 的 pr（运行 51758957709）windows 的 verify 首次败在 `scripts/fetch-tessdata.sh`，`--retry 3` 约 7 秒内用完仍是 503；同一原因此前败过两次（R30.76、93beaf32）
   - 改：`pr.yml` 的 verify 以 `actions/cache`（v6.1.0，钉提交）缓存 `engines/tessdata`，键含系统与该脚本的散列；取回后脚本照旧逐个核散列，不符即重取。各系统头一次成功的运行才存下，在那之前仍会遇到 503
   - 审 r1 通过（1ee82604，`tasks/reviews/R30-bb-r1.md`，与 R30.107 合审）
   - 已推送（baafb7f8，运行 51769264458）：checks、ubuntu、windows 过，三个系统的缓存都已存下（macOS 至第 4 次才分到机器）；取回看 2c0ffc32（运行 51782261471）
   - 假设：仓库缓存已 10.8 GB（多为 CodeQL 的数据库），过了默认的 10 GB 上限，按最久未用的先清；本条 8.6 MB、每次运行都用，不会先被清
+  - 2c0ffc32 的 pr（运行 51782261471，第 1 次）四个任务皆过；macOS、Windows、Ubuntu 的日志都有 `Cache hit for: tessdata-`
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，其后一次运行的日志里三个系统都从缓存取回
 
 - [!] R30.107 组件库 main 的 CI 红（b9ea75c1，运行 51754228831），两处，都不影响产品
