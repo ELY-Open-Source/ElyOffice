@@ -4564,7 +4564,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 全量测试第二遍 3589 过、8 败、13 忽略，第三遍在跑（补了中文字体与“文档”目录）。gVisor 没有 `/proc/thread-self/schedstat` 与 autogroup：前者使 ely-ui `stalls` 的三条测试必败，后者见 R30.89
   - 第三遍（daadef83，补齐字体与“文档”目录）：工作区 3593 过、4 败、13 忽略，vendor 1363 过、1 败、3 忽略；五条皆因 gVisor 缺 `/proc` 文件或没有 systemd：autogroup 一条见 R30.89，其余四条见 R30.95
   - 990fbfe7 的内核重编成（2026-12-25T05:23Z 前，增量 1 分 34 秒）：`scripts/share-check.sh` 过，内核 d65ff6ec，厂商名只一行且相符；引擎存档已换
-  - 环境已搬进 `/workspace/ely`（2026-12-25T06:12Z，`$HOME/ely` 改为指向它的链接，散列核过，工作区编译过）；停机恢复后能否照用，未试
+  - 环境已搬进 `/workspace/ely`（2026-12-25T06:12Z，`$HOME/ely` 改为指向它的链接，散列核过，工作区编译过）；停机恢复后不能照用，见 R30.90
   - 全量测试通过（d233d58f，`wrk-02acaa3d`，2026-12-25T05:32Z 至 05:49Z，17 分 7 秒）：`scripts/release-tests.sh` 退出码 0，工作区 3597 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d65ff6ec。沙箱没有 schedstat、autogroup、systemd，相应的断言未跑
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 改：该机宿主没有编译器与 cargo，`ci.sh` 连测试在内都得在它的 AlmaLinux 8 环境里跑（`/workspace/ely/enter`，`unshare` 加 `chroot`，机器自己的脚本，重建办法在该机 `/workspace/ely-cache`），故 `packaging/linux/container.sh` 发现已在 AlmaLinux 8 里即就地执行、环境清空后只带所需变量，别处照旧进 Docker；`ci.sh` 另放行 `CARGO_FORK_AUTO_UPDATE`。测：`tests/scripts/container-rules.sh`（新，WSL），改前败
@@ -4602,8 +4602,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 基准未量（2026-12-25T10:24Z 查）：台式机上另一个项目在编译（CPU 79%），此时量出的数不可信；0.1.22 是 238 个内核补丁，现为 247 个，要比得先在它自己的树里另建 0.1.22 的内核。待台式机空闲再量
   - 待办：0.1.23 的基准与装后首开记录在哪里量，随 R30.96 定（云机器没有显卡）；换了机器即与 0.1.22 不可比，写明；重启后首开不再量（用户 2026-12-24 定，0.1.23 起永久），门与 `tests/perf/firsts.py` 里已去掉
   - 7884 的运行器起不来是另一件事，已修：虚拟机时钟快五小时，GitHub 拒发令牌；设 `RealTimeIsUniversal`=1 后运行器曾上线，随第三次失联又离线
-  - 停机再恢复（ExoRig Linux，2026-12-25T10:20Z 至 10:22Z）：停机快照存成（第 25 份），46 秒恢复为 running；但 `./enter` 退出 32：`mount: alma/proc: mount point does not exist`，恢复后少了这个挂载点。10:24Z 起在该机上查快照丢了哪些、补上，并写恢复脚本，之后须再停机恢复一次
-  - 待办：发布前在 ExoRig 的 Linux 机上停机再恢复一次，核对 `/workspace/ely` 的环境与引擎照用，或在新开的机器上照 `/workspace/ely-cache` 重建；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
+  - 停机再恢复（ExoRig Linux，2026-12-25T10:20Z 至 10:22Z）：停机快照存成（第 25 份），46 秒恢复为 running；但 `./enter` 退出 32：`mount: alma/proc: mount point does not exist`，恢复后少了这个挂载点
+  - 查明（该机，2026-12-25T10:27Z）：停机恢复保不住编译环境，不止空目录。`/workspace/ely` 停机前 521052 个文件、56500 个目录，恢复后整个 `/workspace` 只剩 34440 个文件、3573 个目录；符号链接、硬链接、`.git`、引擎、内核源码与构建树、`target` 全无，抽核的 201 个散列缺 193 个。所见的规则：约 50 MiB 以上的文件、符号链接、硬链接、空目录、`node_modules`、`__pycache__` 不存，时间戳不留；ExoRig 的实现未知
+  - 我的错：停机前只核过 `/workspace` 读得全、快照报成功，没有先把引擎取到别处；该机的引擎与环境因此全失，须重建。0.1.22 演练的安装包早已取到 Mac，不受影响
+  - 改：不再靠停机保留。10:29Z 起该机写 `/workspace/boot/bootstrap.sh`（空机器一次建到能跑 `ci.sh linux`）并从头真跑，引擎切成不超 45 MiB 的块存 `/workspace/boot/engines`，再跑全量测试；发版那晚在新开或恢复的机器上照它重建
+  - 待办：`bootstrap.sh` 跑通后取回本机存一份（引擎块取到 Mac），再决定发版那晚用恢复的机器还是新开的；Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
