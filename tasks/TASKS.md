@@ -4303,6 +4303,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 逐处去掉上述修复：不接异常则引擎以 SIGABRT 退出；不换回原文、上溯到整节、不管受保护、不管目录、加上外间距，各有一条变败
   - 测（Mac arm64，只重编 Writer 模块，2026-12-25T20:24Z）：`tests::formulas` 12 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过，`tests/scripts/doc-cli.sh` 退出码 0。链接进来的分节没有单独测试，与目录走同一判断
   - 审 r3（末轮）打回 2 处（`tasks/reviews/R30-bh-r3.md`），皆属实，三轮用满未过，标 `[!]`；余项是 #271 的，照发布条前置由 lead 判根因再修，不以 `[!]` 放行，写在 R30.90 的待办。12db31a8 等提交修好前不推送
+  - 推送后查出两处漏改，已改：① b05ef5ba 的 pr（运行 51847568258）败于官网单测，命令行页没列三个 `formula` 命令，补上用法与说明（writer 撰），此前送审没有跑 `site` 的单测；② `ely-lok` 的命令计数测试仍写 330，加 `text.formula` 后是 331，此前只跑名字含 formula 等的测试，没有跑全。发布提交的四端全量测试之前，先在 Mac arm64 跑一遍 `ely-lok` 全部
   - 原有问题，发布后在下一节立条（冻结期不加新条），不挡 0.1.23：在应用里键入（`formula.insert`）嵌套太深的公式，引擎以 SIGABRT 退出（Mac arm64 实测，800 层花括号）；上游 `InsertOleObject` 只接 `uno::Exception`。另：`table insert --after` 出任何错都说成没有匹配，worker 断开也是
   - 完成标准：三个命令各有带内核的测试，含光标、选区与撤销；写进 `docs/help.md`、`AGENTS.md` 与 `docs/standing.md` 的命令行那条
 
