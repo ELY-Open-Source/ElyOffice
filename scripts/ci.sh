@@ -20,7 +20,7 @@ version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
 # A cloud build takes no secret and no stray setting.
 if [ "$os" != macos ]; then
   for name in $(compgen -e | grep -E '^(ELY_|CARGO_|RUSTFLAGS$|RUSTUP_TOOLCHAIN$|GH_TOKEN$|GITHUB_TOKEN$)' |
-    grep -vxE 'ELY_(SHARE|PATH|MICROSOFT_CLIENT_ID)|CARGO_(HOME|BUILD_JOBS)'); do
+    grep -vxE 'ELY_(SHARE|PATH|MICROSOFT_CLIENT_ID)|CARGO_(HOME|BUILD_JOBS|FORK_AUTO_UPDATE)'); do
     echo "ci.sh: $name is not for a $os build; unset it" >&2
     exit 1
   done

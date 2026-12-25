@@ -4457,7 +4457,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 环境已搬进 `/workspace/ely`（2026-12-25T06:12Z，`$HOME/ely` 改为指向它的链接，散列核过，工作区编译过）；停机恢复后能否照用，未试
   - 全量测试通过（d233d58f，`wrk-02acaa3d`，2026-12-25T05:32Z 至 05:49Z，17 分 7 秒）：`scripts/release-tests.sh` 退出码 0，工作区 3597 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d65ff6ec。沙箱没有 schedstat、autogroup、systemd，相应的断言未跑
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
-  - 待办（挡 0.1.23）：`packaging/linux/container.sh` 没有 Docker 时改以 `unshare` 加 `chroot` 进 AlmaLinux 8，否则 `ci.sh linux` 在该机上停在核 cargo 那步
+  - 改：该机宿主没有编译器与 cargo，`ci.sh` 连测试在内都得在它的 AlmaLinux 8 环境里跑（`/workspace/ely/enter`，`unshare` 加 `chroot`，机器自己的脚本，重建办法在该机 `/workspace/ely-cache`），故 `packaging/linux/container.sh` 发现已在 AlmaLinux 8 里即就地执行、环境清空后只带所需变量，别处照旧进 Docker；`ci.sh` 另放行 `CARGO_FORK_AUTO_UPDATE`。测：`tests/scripts/container-rules.sh`（新，WSL），改前败
+  - 待办（挡 0.1.23）：在该机以新克隆跑完 `ci.sh linux v0.1.22`（演练，不上传），记结果
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置

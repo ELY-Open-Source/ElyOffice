@@ -121,7 +121,7 @@ go() { # os
   build "$1" && fetch "$1" && publish "$1"
 }
 build() { # os
-  env CARGO_BUILD_JOBS=8 V="$version" CI_OS="$1" PATH="$work/bin:$PATH" ELY_SHARE="$work/share" \
+  env CARGO_BUILD_JOBS=8 CARGO_FORK_AUTO_UPDATE=0 V="$version" CI_OS="$1" PATH="$work/bin:$PATH" ELY_SHARE="$work/share" \
     ELY_MICROSOFT_CLIENT_ID=unused "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
 }
 fetch() { # os; $TAMPER runs in the arrived folder
