@@ -4330,6 +4330,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：#275 答复（writer 撰 `reply_275`，带 `<!-- ely:R30.78:done -->`），留言 8053946512，已关闭
 
 - [ ] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
+  - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin，皆为 8756fcc6；两提交之间只有组件库 `tasks/github.md` 一行，无代码。`cargo metadata --locked` 过，31 个包都在新提交
+  - 完成标准：reviewer 过审，`python3 scripts/verify.py` 通过（编译只在纽约 01:00 起跑，本机届时跑）
+
+- [ ] R30.86 Dependabot 警报 24（medium，2026-12-23T05:19Z，GHSA-67xj-gfww-g738）：`site/video/update-0.1.5/package-lock.json` 的 postcss-selector-parser 7.1.6 落在 >=7.0.0 <7.1.8（选择器解析可被拖慢），修于 7.1.8。只是旧版视频工程的依赖，不进安装包、官网
+  - 改：锁文件换 7.1.8；它不再依赖 cssesc，该条随删。拷到 `.work` 以 `npm ci --ignore-scripts` 装过、`npm audit` 0 个漏洞、`npm ls` 只有 7.1.8、`npm install --package-lock-only` 不再改锁文件，用完即删
+  - 完成标准：reviewer 过审，推送后警报 24 为 fixed
 
 - [ ] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
   - 进行中：Lody 会话 294f6aea，02:36Z 起从头建内核、全量编译、出包、全量测试，提交 daadef83 加恢复的六个文件
