@@ -4358,6 +4358,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 试过不够：文档加到 1000 段（82 页），8 个同时跑 16 次败 4 次；4000 段（327 页），8 个同时跑 16 次皆过，16 个同时跑败 2 次
   - 改：文档 4000 段；按住前已排完即关掉重开，至多 5 次，断言不放宽；`released` 改为 60 秒没有新页才算停住
   - 测（Mac Intel，内核 622a3cf7）：单独 2 次、8 个同时跑 16 次、16 个同时跑（负载约 50）16 次皆过，其中 4 次头一遍已排完、第二遍按住；`paged`、`stalled` 五条同跑过
+  - 审 r1 打回两处（`tasks/reviews/R30-aq-r1.md`），已改：`noted` 从最后一次载入起收集，重开前那份文档的日志不算；`released` 只有页数超过已见最大值才重新计时
+  - 改后同样再测（Mac Intel）：单独 2 次、8 个同时跑 16 次、16 个同时跑 16 次皆过，1 次用到重开；`paged`、`stalled` 五条同跑过
   - 完成标准：reviewer 过审；`python3 scripts/verify.py` 通过
 
 - [ ] R30.89 发布的 Linux 端在 WSL 上过不了测试门：`an_app_takes_the_checked_idle_engine_once` 读引擎的 autogroup，WSL 的内核没有这个文件（挡 0.1.23 的 Linux 端）
@@ -4365,7 +4367,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：没有 autogroup 的内核上不核优先级，其余断言照旧
   - 未测：改后的测试还没有在 Linux 上编译或运行；待 ExoRig 的 Linux 机或 01:00 后的 WSL 跑
   - 待办（要用户的 sudo 密码）：WSL 缺 `gstreamer1.0-libav`（`pr.yml` 的 ubuntu 任务装了它；ExoRig 上放映媒体的测试缺 H.264、AAC 解码器），也没有 `~/.config/user-dirs.dirs`（ExoRig 上没设“文档”目录时三条保存、导出的测试败）。命令：`sudo apt install gstreamer1.0-libav && xdg-user-dirs-update`
+  - 上一条命令少写了中文字体：WSL 没有任何中文字体，ExoRig 上缺它时 `a_missing_chinese_font_falls_to_a_text_face_of_its_kind` 败，装后过。应为 `sudo apt install gstreamer1.0-libav fonts-noto-cjk && xdg-user-dirs-update`；04:40Z 查看时还没装
+  - 审 r1 通过（16b0d53f，`tasks/reviews/R30-aq-r1.md`）
   - 完成标准：reviewer 过审；WSL 上 `scripts/release-tests.sh` 退出码 0
+
+- [ ] R30.93 发布包里的 LibreOffice 内核带着构建机的账户名（R30.80 建内核时查出）
+  - 所见：本机装着的发布版（文件日期 2026-12-11），`version.ini` 与 `main.xcd` 的厂商名、181 个内核文件的“公司”一栏都是构建机的账户名；本机与 Mac 两棵共享引擎树里也是各自的账户名。已发布的包改不了
+  - 因：`scripts/build-libreoffice.sh` 没给 `--with-vendor`，LibreOffice 的 configure 便取 `USERNAME` 或 `USER`
+  - 改：配置项加 `--with-vendor=ZacharyZhang`（安装程序、winget、deb 已用的发行者名）；`scripts/share-check.sh` 核版本文件里的厂商名，不符即拒，故没重建的共享引擎过不了发布的门
+  - 测：`tests/scripts/share-check-rules.sh` 改前败、改后在 Windows、WSL、Mac 皆过；`tests/scripts/ci-share.sh`、`tests/scripts/lo-configured.sh` 在 WSL 过；本机与 Mac arm64 的旧内核如预期被拒。`ci-share.sh` 在本机的 Git Bash 败于建不了符号链接
+  - 待办（12-25 01:00 起）：台式机、Mac 两棵树重建，WSL 新建；重建后核 Windows 内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。各云机器上 daadef83 建的内核同样要重建，才能过新的检查
+  - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
+
+- [ ] R30.94 （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含 `C:/Users/<账户>/` 一类路径（应用、内核与 worker 都有）。Rust 的 `--remap-path-prefix` 与内核的编译选项如何处理，未查
 
 - [ ] R30.92 （下一节做，不挡 0.1.23）Linux 没设“文档”目录（没有 `~/.config/user-dirs.dirs`）时，新文档不能保存、导出：`ely_office::folder` 回 None，应用报 `error.no_documents` 即止；ElyMail 的导入导出在同样情形下用用户目录。R30.81 的测试查出
 

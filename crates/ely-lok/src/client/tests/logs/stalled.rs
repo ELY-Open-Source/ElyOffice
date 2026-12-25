@@ -11,14 +11,14 @@ const AFTER: Duration = Duration::from_secs(10);
 /// The worker skips a document edited this recently.
 const IDLE: Duration = Duration::from_secs(1);
 
-/// What this worker said about pending layouts since loading `name`.
+/// What this worker said about pending layouts since last loading `name`.
 fn noted(mut worker: Worker, name: &str) -> Vec<String> {
     worker.shutdown().expect("the worker stops");
     let said = worker.stderr.said().lines;
     // Its load line kept: nothing after it fell out.
     let load = said
         .iter()
-        .position(|line| line.contains("lok-worker: loaded file:") && line.contains(name));
+        .rposition(|line| line.contains("lok-worker: loaded file:") && line.contains(name));
     let Some(load) = load else {
         panic!("the relay dropped the load of {name}: {said:?}");
     };
@@ -78,11 +78,10 @@ fn released(worker: &mut Worker, waiter: &Waiter, doc: &Doc, full: usize) -> usi
         let batch = worker.poll_events(doc, seen.seq, 250).expect("polls");
         if batch.resized != seen.resized || late == 0 {
             let now = doc.pages(worker).expect("pages on resize").len();
-            // Each new page restarts the wait.
+            // Only a new most restarts the wait.
             if now > late {
-                deadline = Instant::now() + HANG;
+                (late, deadline) = (now, Instant::now() + HANG);
             }
-            late = now;
         }
         seen = batch;
     }
