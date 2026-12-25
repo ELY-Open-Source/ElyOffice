@@ -1,7 +1,7 @@
 //! Font families named in the window's language (#276).
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap},
     time::Instant,
 };
 
@@ -9,8 +9,17 @@ use ely_gpui_component::{forms::Choice, i18n::I18n};
 use fontdb::{Database, Language};
 use gpui::{App, Global, SharedString};
 
-/// Every name one font gives its family.
-type Family = Vec<(SharedString, Language)>;
+/// One name of a family, and its language.
+type Name = (SharedString, Language);
+
+/// What the fonts tell of one name's family.
+#[derive(Clone, PartialEq)]
+struct Family {
+    /// From the faces bearing that name.
+    own: Vec<Name>,
+    /// From the family's other faces: searched, never the label.
+    kin: Vec<SharedString>,
+}
 
 /// The installed families, under each of their names.
 #[derive(Default)]
@@ -67,38 +76,101 @@ pub fn read_names(cx: &mut App) {
     .detach();
 }
 
-/// Each family's names, under every name that is its alone.
+/// Whether both have names in one language, none in common.
+fn clash(one: &[Name], other: &[Name]) -> bool {
+    one.iter().any(|(_, language)| {
+        let spoken = language.primary_language();
+        let mut theirs = other
+            .iter()
+            .filter(|(_, language)| language.primary_language() == spoken)
+            .peekable();
+        let ours = |name: &SharedString| {
+            one.iter()
+                .any(|(own, language)| own == name && language.primary_language() == spoken)
+        };
+        theirs.peek().is_some() && !theirs.any(|(name, _)| ours(name))
+    })
+}
+
+/// Each name's family; a name of clashing faces has none.
 fn families<'a>(
     faces: impl IntoIterator<Item = &'a [(String, Language)]>,
 ) -> HashMap<SharedString, Family> {
-    let mut families: HashMap<SharedString, Family> = HashMap::new();
-    for names in faces {
-        // `fontdb` puts the English name first.
-        let Some((first, _)) = names.first() else {
+    let named = |(name, language): &(String, Language)| (SharedString::from(name), *language);
+    let mut faces: Vec<Vec<Name>> = faces
+        .into_iter()
+        .map(|names| names.iter().map(named).collect())
+        .collect();
+    // The order the fonts were read in changes nothing.
+    faces.sort_by_cached_key(|names| {
+        let key = names
+            .iter()
+            .map(|(name, language)| (name.clone(), *language as usize));
+        key.collect::<Vec<_>>()
+    });
+    faces.dedup();
+    let mut bearers: HashMap<&SharedString, BTreeSet<usize>> = HashMap::new();
+    for (face, names) in faces.iter().enumerate() {
+        for (name, _) in names {
+            bearers.entry(name).or_default().insert(face);
+        }
+    }
+    let clash = |one: usize, other: usize| clash(&faces[one], &faces[other]);
+    let split = |set: &BTreeSet<usize>| {
+        set.iter()
+            .any(|one| set.iter().any(|other| clash(*one, *other)))
+    };
+    // The faces each could be one family with.
+    let near: Vec<BTreeSet<usize>> = faces
+        .iter()
+        .enumerate()
+        .map(|(face, names)| {
+            let sharing = names.iter().flat_map(|(name, _)| &bearers[name]).copied();
+            sharing
+                .filter(|other| *other != face && !clash(face, *other))
+                .collect()
+        })
+        .collect();
+    // These could belong to either of two families.
+    let torn: Vec<bool> = near.iter().map(split).collect();
+    let mut families = HashMap::new();
+    for (name, bearing) in &bearers {
+        if split(bearing) {
             continue;
-        };
-        let family = families.entry(first.into()).or_default();
-        for (name, language) in names {
-            let name = (SharedString::from(name), *language);
-            if !family.contains(&name) {
-                family.push(name);
+        }
+        let mut family = bearing.clone();
+        let mut refused = BTreeSet::new();
+        loop {
+            let next: BTreeSet<usize> = family
+                .iter()
+                .flat_map(|face| &near[*face])
+                .copied()
+                .filter(|face| !family.contains(face) && !refused.contains(face) && !torn[*face])
+                .filter(|face| !family.iter().any(|member| clash(*member, *face)))
+                .collect();
+            if next.is_empty() {
+                break;
+            }
+            let (rivals, joined): (Vec<usize>, Vec<usize>) = next
+                .iter()
+                .partition(|face| next.iter().any(|other| clash(**face, *other)));
+            refused.extend(rivals);
+            family.extend(joined);
+        }
+        let mut own: Vec<Name> = Vec::new();
+        for name in bearing.iter().flat_map(|face| &faces[*face]) {
+            if !own.contains(name) {
+                own.push(name.clone());
             }
         }
-    }
-    let mut others: HashMap<SharedString, Option<Family>> = HashMap::new();
-    for family in families.values() {
-        let names: HashSet<_> = family.iter().map(|(name, _)| name).collect();
-        for name in names {
-            if !families.contains_key(name) {
-                others
-                    .entry(name.clone())
-                    .and_modify(|shared| *shared = None)
-                    .or_insert_with(|| Some(family.clone()));
+        let mut kin: Vec<SharedString> = Vec::new();
+        for (name, _) in family.difference(bearing).flat_map(|face| &faces[*face]) {
+            if !kin.contains(name) && !own.iter().any(|(own, _)| own == name) {
+                kin.push(name.clone());
             }
         }
+        families.insert((*name).clone(), Family { own, kin });
     }
-    let others = others.into_iter();
-    families.extend(others.filter_map(|(name, family)| Some((name, family?))));
     families
 }
 
@@ -120,8 +192,8 @@ pub fn choice(family: &SharedString, cx: &App) -> Choice {
 
 /// The name in the language of `tag`, then the others.
 fn shown(
-    family: &SharedString,
-    names: &[(SharedString, Language)],
+    listed: &SharedString,
+    family: &Family,
     tag: &str,
 ) -> (SharedString, Option<SharedString>) {
     let wanted = match tag {
@@ -135,19 +207,20 @@ fn shown(
         _ => Language::English_UnitedStates,
     };
     let named = |fits: &dyn Fn(Language) -> bool| {
-        let named = names.iter().find(|(_, language)| fits(*language));
+        let named = family.own.iter().find(|(_, language)| fits(*language));
         named.map(|(name, _)| name.clone())
     };
     let label = named(&|language| language == wanted)
         .or_else(|| named(&|language| language.primary_language() == wanted.primary_language()))
-        .unwrap_or_else(|| family.clone());
+        .unwrap_or_else(|| listed.clone());
     // All are searched: the kernel's, the English one, the rest.
     let english = named(&|language| language == Language::English_UnitedStates);
     let mut others: Vec<SharedString> = Vec::new();
-    for other in [Some(family.clone()), english]
+    for other in [Some(listed.clone()), english]
         .into_iter()
         .flatten()
-        .chain(names.iter().map(|(name, _)| name.clone()))
+        .chain(family.own.iter().map(|(name, _)| name.clone()))
+        .chain(family.kin.iter().cloned())
     {
         if other != label && !others.contains(&other) {
             others.push(other);
@@ -174,7 +247,7 @@ pub fn set_names_of(path: &std::path::Path, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use std::{cell::RefCell, path::Path, rc::Rc};
+    use std::{cell::RefCell, collections::HashMap, path::Path, rc::Rc};
 
     use gpui::{
         Context, IntoElement, ParentElement as _, SharedString, Styled as _, TestAppContext,
@@ -216,42 +289,178 @@ mod tests {
         assert_eq!(state(&cx), (false, false));
     }
 
-    #[test]
-    fn a_family_takes_the_names_of_all_its_faces() {
-        use fontdb::Language as L;
-        let named = |name: &str, language| (name.to_string(), language);
-        let english = named("SimSun", L::English_UnitedStates);
-        let chinese = named("宋体", L::Chinese_PeoplesRepublicOfChina);
-        let japanese = named("ソン", L::Japanese_Japan);
-        let regular = [english.clone(), chinese];
-        let bold = [english.clone(), japanese];
-        let families = super::families([std::slice::from_ref(&english), &regular, &bold]);
-        for (listed, tag, label, note) in [
-            ("SimSun", "zh-CN", "宋体", "SimSun · ソン"),
-            ("宋体", "ja-JP", "ソン", "宋体 · SimSun"),
-        ] {
-            let shown = super::shown(&listed.into(), &families[listed], tag);
-            assert_eq!(shown, (label.into(), Some(note.into())), "{listed}");
+    type Face = Vec<(String, fontdb::Language)>;
+
+    /// The families, the same whatever order the faces come in.
+    fn in_any_order(faces: &[Face]) -> HashMap<SharedString, super::Family> {
+        fn orders(rest: &[Face], taken: &mut Vec<Face>, each: &mut dyn FnMut(&[Face])) {
+            if rest.is_empty() {
+                each(taken);
+            }
+            for at in 0..rest.len() {
+                let mut rest = rest.to_vec();
+                taken.push(rest.remove(at));
+                orders(&rest, taken, each);
+                taken.pop();
+            }
         }
+        let read = |faces: &[Face]| super::families(faces.iter().map(Vec::as_slice));
+        let families = read(faces);
+        orders(faces, &mut Vec::new(), &mut |faces| {
+            assert!(read(faces) == families, "{faces:?} give other families");
+        });
+        families
     }
 
     #[test]
-    fn families_sharing_a_translated_name_stay_apart() {
-        use fontdb::Language as L;
-        let shared = "示例黑体";
-        let faces = ["Alpha Sans", "Beta Sans"].map(|english| {
-            [
-                (english.to_string(), L::English_UnitedStates),
-                (shared.to_string(), L::Chinese_PeoplesRepublicOfChina),
-            ]
-        });
-        let families = super::families(faces.iter().map(|face| face.as_slice()));
-        for english in ["Alpha Sans", "Beta Sans"] {
-            let row = |tag| super::shown(&english.into(), &families[english], tag);
-            assert_eq!(row("en-US"), (english.into(), Some(shared.into())));
-            assert_eq!(row("zh-CN"), (shared.into(), Some(english.into())));
+    fn faces_are_one_family_by_a_shared_name_and_no_clash() {
+        use fontdb::Language::{
+            Chinese_PeoplesRepublicOfChina as CN, Chinese_Taiwan as TW,
+            English_UnitedKingdom as GB, English_UnitedStates as US, Japanese_Japan as JA, Unknown,
+        };
+        let (alpha, beta, shared) = ("Alpha Sans", "Beta Sans", "示例黑体");
+        type Row<'a> = (&'a str, &'a str, &'a str, Option<&'a str>);
+        type Bears<'a> = Vec<(&'a str, fontdb::Language)>;
+        type Case<'a> = (&'a str, Vec<Bears<'a>>, Vec<Row<'a>>);
+        let cases: [Case; 11] = [
+            (
+                "each face has its own translation",
+                vec![
+                    vec![("SimSun", US)],
+                    vec![("SimSun", US), ("宋体", CN)],
+                    vec![("SimSun", US), ("ソン", JA)],
+                ],
+                vec![
+                    ("SimSun", "zh-CN", "宋体", Some("SimSun · ソン")),
+                    ("宋体", "ja-JP", "宋体", Some("SimSun · ソン")),
+                    ("ソン", "zh-CN", "ソン", Some("SimSun · 宋体")),
+                ],
+            ),
+            (
+                "two fonts share a translation",
+                vec![
+                    vec![(alpha, US), (shared, CN)],
+                    vec![(beta, US), (shared, CN)],
+                ],
+                vec![
+                    (alpha, "zh-CN", shared, Some(alpha)),
+                    (beta, "en-US", beta, Some(shared)),
+                    (shared, "en-US", shared, None),
+                ],
+            ),
+            (
+                "one face has the translation alone",
+                vec![vec![("SimSun", US), ("宋体", CN)], vec![("宋体", CN)]],
+                vec![
+                    ("宋体", "en-US", "SimSun", Some("宋体")),
+                    ("SimSun", "zh-CN", "宋体", Some("SimSun")),
+                ],
+            ),
+            (
+                "the shared translation comes first",
+                vec![
+                    vec![(shared, CN), (alpha, GB)],
+                    vec![(shared, CN), (beta, GB)],
+                ],
+                vec![
+                    (alpha, "zh-CN", shared, Some(alpha)),
+                    (shared, "en-US", shared, None),
+                ],
+            ),
+            (
+                "a face between two fonts joins neither",
+                vec![
+                    vec![(alpha, US), (shared, CN)],
+                    vec![(beta, US), (shared, CN)],
+                    vec![(shared, CN), ("例", JA)],
+                ],
+                vec![
+                    (alpha, "ja-JP", alpha, Some(shared)),
+                    ("例", "en-US", "例", Some(shared)),
+                ],
+            ),
+            (
+                "of two rivals neither joins",
+                vec![
+                    vec![("SimSun", US), ("ソン", JA)],
+                    vec![("SimSun", US), ("宋体", CN)],
+                    vec![("SimSun", US), ("新宋体", CN)],
+                ],
+                vec![
+                    ("ソン", "en-US", "SimSun", Some("ソン")),
+                    ("宋体", "ja-JP", "宋体", Some("SimSun")),
+                    ("SimSun", "zh-CN", "SimSun", None),
+                ],
+            ),
+            (
+                "regions of one language clash",
+                vec![
+                    vec![(alpha, US), (shared, CN)],
+                    vec![(beta, GB), (shared, CN)],
+                ],
+                vec![
+                    (alpha, "en-US", alpha, Some(shared)),
+                    (shared, "en-US", shared, None),
+                ],
+            ),
+            (
+                "two Chinese spellings of one font only lose an alias",
+                vec![
+                    vec![("SimSun", US), ("宋体", CN)],
+                    vec![("SimSun", US), ("宋體", TW)],
+                ],
+                vec![
+                    ("宋体", "en-US", "SimSun", Some("宋体")),
+                    ("SimSun", "zh-CN", "SimSun", None),
+                ],
+            ),
+            (
+                "an unknown language is one of its own",
+                vec![
+                    vec![(alpha, Unknown), (shared, CN)],
+                    vec![(beta, Unknown), (shared, CN)],
+                ],
+                vec![
+                    (alpha, "zh-CN", shared, Some(alpha)),
+                    (shared, "en-US", shared, None),
+                ],
+            ),
+            (
+                "one of two names in a language is enough",
+                vec![
+                    vec![(alpha, US), ("Alpha Old", US)],
+                    vec![("Alpha Old", US), (shared, CN)],
+                ],
+                vec![(alpha, "zh-CN", alpha, Some("Alpha Old · 示例黑体"))],
+            ),
+            (
+                "nothing tells these apart: only a note is wrong",
+                vec![
+                    vec![(alpha, US), (shared, CN)],
+                    vec![("ベータ", JA), (shared, CN)],
+                ],
+                vec![
+                    (alpha, "ja-JP", alpha, Some("示例黑体 · ベータ")),
+                    ("ベータ", "en-US", "ベータ", Some("示例黑体 · Alpha Sans")),
+                ],
+            ),
+        ];
+        for (case, faces, rows) in cases {
+            let owned = |(name, language): (&str, _)| (name.to_string(), language);
+            let faces: Vec<Face> = faces
+                .into_iter()
+                .map(|names| names.into_iter().map(owned).collect())
+                .collect();
+            let families = in_any_order(&faces);
+            for (listed, tag, label, note) in rows {
+                let shown = families.get(listed).map_or_else(
+                    || (listed.into(), None),
+                    |family| super::shown(&listed.into(), family, tag),
+                );
+                let wanted = (label.into(), note.map(SharedString::from));
+                assert_eq!(shown, wanted, "{case}: {listed} in {tag}");
+            }
         }
-        assert!(!families.contains_key(shared), "it names neither alone");
     }
 
     /// Lists one family of four names, 160 px wide.
