@@ -117,15 +117,24 @@ fn families<'a>(
         let names = names.iter().map(|(name, _)| name.clone());
         names.collect::<BTreeSet<_>>()
     };
-    // Without one, a face joins whichever has all its names.
+    // Without one, a face joins the family having its names.
     alone.sort_by_cached_key(|names| std::cmp::Reverse(distinct(names).len()));
     for face in alone {
-        let has = |family: &Family, name| family.iter().any(|(own, _)| own == name);
-        if !families
-            .iter()
-            .any(|family| face.iter().all(|(name, _)| has(family, name)))
-        {
-            families.push(face);
+        let names = distinct(&face);
+        let mut holders = families
+            .iter_mut()
+            .filter(|family| names.is_subset(&distinct(family)));
+        match (holders.next(), holders.next()) {
+            (None, _) => families.push(face),
+            (Some(family), None) => {
+                for name in face {
+                    if !family.contains(&name) {
+                        family.push(name);
+                    }
+                }
+            }
+            // Its names are shared, so no row shows them.
+            (Some(_), Some(_)) => {}
         }
     }
     let mut under: HashMap<SharedString, Option<&Family>> = HashMap::new();
@@ -294,7 +303,7 @@ mod tests {
         type Row<'a> = (&'a str, &'a str, &'a str, Option<&'a str>);
         type Bears<'a> = Vec<(&'a str, fontdb::Language)>;
         type Case<'a> = (&'a str, Vec<Bears<'a>>, Vec<Row<'a>>);
-        let cases: [Case; 12] = [
+        let cases: [Case; 13] = [
             (
                 "each face has its own translation",
                 vec![
@@ -417,6 +426,11 @@ mod tests {
                         Some("示例黑体 · Alpha Sans · Old Alpha · Tied"),
                     ),
                 ],
+            ),
+            (
+                "a face alone tells the language of a name",
+                vec![vec![("SimSun", US), ("宋体", Unknown)], vec![("宋体", CN)]],
+                vec![("SimSun", "zh-CN", "宋体", Some("SimSun"))],
             ),
             (
                 "without English the fuller face counts",
