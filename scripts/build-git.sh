@@ -21,6 +21,7 @@ case $(uname -s) in
       exit 1
     }
     rm -rf "$out"
+    mkdir -p "$out"
     unzip -q "$work/$asset" -d "$out"
     "$out/cmd/git.exe" --version
     exit 0

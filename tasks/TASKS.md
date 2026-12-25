@@ -4577,6 +4577,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已测（本机）：`tools.tsv`、`vcpkg.tsv` 所列下载的散列皆相符；`fetch.py` 散列不符即退出 1；`cygwin.py` 由当天的索引算出 189 个包，与 R30.80 那台装的名字相同；锁拦住第二份；Visual Studio 的八个组件名都有效。整份没有跑过
   - 空机试跑第 1 次（`wrk-8985c8ac`，Windows Server 2022，8 线程，15.7 GiB，c7c27243，2026-12-25T18:27:43Z 起）：`settings` 退出 0，`inputs` 11 秒后退出 1，报 `CERTIFICATE_VERIFY_FAILED`。因：新装的 Windows 只有 27 个根证书，其余由系统用到时才取，而 Python 只读库里已有的
   - 已改：`fetch.py` 与 `cygwin.py` 以 `SSL_CERT_FILE` 加用 Git for Windows 自带的证书包，照样核证书。已测：本机去掉系统证书库后，改前报同样的错、改后取回；同一台空机上根证书 27 变 134，`tools.tsv` 的 11 个下载全部取回，退出 0。整份仍没有跑过
+  - 空机试跑第 2 次（同一台，0319bd68，2026-12-25T18:34Z 至 18:52:15Z）：Visual Studio、Cygwin、工具、Rust、`doctor.sh`、上游源码各段退出 0；`git` 退出 2。因：新克隆没有 `engines/`，Cygwin 的 `unzip` 不建上级目录。已改 `scripts/build-git.sh`，先建目录
   - 完成标准：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时与退出码，跑完只删这一台；reviewer 过审
 
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
