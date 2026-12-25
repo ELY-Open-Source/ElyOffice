@@ -4457,6 +4457,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（325dd939，`tasks/reviews/R30-az-r2.md`）；已推送，待两边的 CI
   - 推送后 main 的 pr 败（0a2e1568，运行 51755424702，ubuntu 的 verify 只败在 format）：本条新加的测试代码（`crates/ely-office/src/panel.rs` 两处）没过 `cargo fmt --check`，600a66fd、f401c9ca 同样会败；已按 rustfmt 换行，全仓 `cargo fmt --all -- --check` 过，代码内容不变。同一次运行的 macOS 任务是没分到机器
   - 审 r3 通过（4d0b56db，`tasks/reviews/R30-az-r3.md`）；已推送，待两边的 CI
+  - main 的 CI 绿：c628abe1 的 pr（运行 51758957709，第 2 次）四个任务皆过；组件库的看 0201e1c8（运行 51769420687）
   - 完成标准：reviewer 过审，推送后 main 的 CI 与组件库的 CI 为绿
 
 - [!] R30.103 Windows 云机器测试与内核查出的两处（挡 0.1.23）：ElyDoc 选替代字体的测试点错行；厂商名变了，内核文件的“公司”一栏不变
@@ -4482,6 +4483,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 所见：c628abe1 的 pr（运行 51758957709）windows 的 verify 首次败在 `scripts/fetch-tessdata.sh`，`--retry 3` 约 7 秒内用完仍是 503；同一原因此前败过两次（R30.76、93beaf32）
   - 改：`pr.yml` 的 verify 以 `actions/cache`（v6.1.0，钉提交）缓存 `engines/tessdata`，键含系统与该脚本的散列；取回后脚本照旧逐个核散列，不符即重取。各系统头一次成功的运行才存下，在那之前仍会遇到 503
   - 审 r1 通过（1ee82604，`tasks/reviews/R30-bb-r1.md`，与 R30.107 合审）
+  - 已推送（baafb7f8，运行 51769264458）：checks、ubuntu、windows 过，Linux 与 Windows 的缓存已存下；macOS 没分到机器，第 2 次在跑
   - 假设：仓库缓存已 10.8 GB（多为 CodeQL 的数据库），过了默认的 10 GB 上限，按最久未用的先清；本条 8.6 MB、每次运行都用，不会先被清
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，其后一次运行的日志里三个系统都从缓存取回
 
