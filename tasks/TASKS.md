@@ -4435,8 +4435,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改（组件库 `forms/tests/choices.rs` 的 `searched`）：回车前清掉先前点选留下的值
   - 已测（Mac arm64）：把组件改坏成同一输入框第二次选中时不送出，上一版的表照过，改后在“点选后重开”一例上败；没改坏的 forms 189 过，clippy、`cargo fmt --check` 过；产品代码没有动
   - 审 r1 打回一处（`tasks/reviews/R30-ay-r1.md`），属实，已改：组件库更新日志漏写移到的行被禁用时也不再保留；测试的修复已过
-  - 待办：审过后推组件库、换 pin；换 pin 时加一条用例：当前字体“新宋体”，字体框键入“宋体”回车，送出 SimSun；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
+  - 审 r2 通过（cabae700，组件库 b9ea75c1，`tasks/reviews/R30-ay-r2.md`）；组件库已推上 main
+  - 推前另测（Mac arm64，b9ea75c1）：`cargo test -p ely-core --features test-support` 全过（721、338、4），全工作区 clippy（全特性）过
+  - 待办：R30.102 过审后推送；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
+
+- [ ] R30.102 组件库 pin b9ea75c1，字体框的端到端用例（#276，挡 0.1.23）
+  - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；8756fcc6 至 b9ea75c1 是 R30.97 至 R30.101 审过的 9 个提交，只动 `Combobox`、选项行的测试标记与更新日志。`cargo metadata --locked` 过，31 个包都在新提交
+  - 测（`crates/ely-office/src/panel.rs`）：真的字体框里，当前字体的名字含着要搜的名字、又排在前面（即“新宋体”与“宋体”的情形；样本字体只有 alias.ttf，故以“新别名黑体”与“别名黑体”代），键入后回车，内核收到的是所搜字体列出的名字
+  - 已测（Mac arm64，6307d532 加本改动）：新用例在 pin 8756fcc6 上败（送出当前字体），b9ea75c1 上过；`ely-office` panel 10 过、`ely-ui` settings 45 过，全工作区 clippy -D warnings 过
+  - 完成标准：reviewer 过审，推送后 main 的 CI 与组件库的 CI 为绿
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时

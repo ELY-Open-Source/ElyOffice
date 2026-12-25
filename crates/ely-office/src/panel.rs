@@ -365,12 +365,18 @@ mod tests {
         assert_eq!(super::ordered(sizes), ["9", "10.5", "12", "disabled"]);
     }
 
-    /// Draws the real font box; keeps the commands it ran.
-    struct Fonts(Vec<Vec<String>>);
+    /// The real font box; keeps the commands it ran.
+    struct Fonts(Vec<Vec<String>>, &'static str, Vec<gpui::SharedString>);
+
+    fn fonts(now: &'static str, listed: &[&'static str]) -> Fonts {
+        Fonts(Vec::new(), now, listed.iter().map(|&font| font.into()).collect())
+    }
+
+    const LISTED: [&str; 3] = ["SimSun", "Noto Sans", "Ely Alias Sans"];
 
     impl super::Panel for Fonts {
         fn state(&self, uno: &str, _: &gpui::App) -> Option<gpui::SharedString> {
-            (uno == ".uno:CharFontName").then(|| "宋体".into())
+            (uno == ".uno:CharFontName").then(|| self.1.into())
         }
 
         fn run(&mut self, id: &str, values: &[&str], _: &mut gpui::Context<Self>) {
@@ -388,7 +394,7 @@ mod tests {
             window: &mut gpui::Window,
             cx: &mut gpui::Context<Self>,
         ) -> impl gpui::IntoElement {
-            let fonts = ["SimSun", "Noto Sans", "Ely Alias Sans"].map(gpui::SharedString::from);
+            let fonts = self.2.clone();
             super::font_box(self, ("font", "Font".into()), &fonts, window, cx)
         }
     }
@@ -409,7 +415,7 @@ mod tests {
     #[test]
     fn the_shown_name_sends_nothing_and_a_listed_font_goes() {
         let mut cx = one_font();
-        let window = cx.add_window(|_, _| Fonts(Vec::new()));
+        let window = cx.add_window(|_, _| fonts("宋体", &LISTED));
         let mut cx = gpui::VisualTestContext::from_window(window.into(), &cx);
         cx.update(|window, cx| window.focus_next(cx));
         cx.run_until_parked();
@@ -430,9 +436,16 @@ mod tests {
 
     #[test]
     fn a_font_is_found_by_either_name_and_goes_out_as_listed() {
-        for typed in ["别名", "alias"] {
+        // Chosen, the first holds the name typed.
+        let alike = ["新别名黑体", "SimSun", "Ely Alias Sans"];
+        let searches = [
+            ("宋体", LISTED, "别名"),
+            ("宋体", LISTED, "alias"),
+            ("新别名黑体", alike, "别名黑体"),
+        ];
+        for (now, listed, typed) in searches {
             let mut cx = one_font();
-            let window = cx.add_window(|_, _| Fonts(Vec::new()));
+            let window = cx.add_window(|_, _| fonts(now, &listed));
             let mut cx = gpui::VisualTestContext::from_window(window.into(), &cx);
             cx.update(|window, cx| window.focus_next(cx));
             cx.simulate_keystrokes("secondary-a");
@@ -441,7 +454,7 @@ mod tests {
             let ran = window
                 .update(&mut cx, |fonts, _, _| fonts.0.clone())
                 .expect("the window lives");
-            assert_eq!(ran, [["format.font", "Ely Alias Sans"]], "{typed}");
+            assert_eq!(ran, [["format.font", "Ely Alias Sans"]], "{typed} from {now}");
         }
     }
 
