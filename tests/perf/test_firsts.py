@@ -99,7 +99,7 @@ class Office(unittest.TestCase):
                 unittest.mock.patch.object(firsts.drive, "host", lambda work: None), \
                 unittest.mock.patch.object(firsts, "office", broken), \
                 unittest.mock.patch.object(sys, "platform", "win32"), \
-                unittest.mock.patch.object(sys, "argv", ["firsts.py", "install", "--out", out]):
+                unittest.mock.patch.object(sys, "argv", ["firsts.py", "--out", out]):
             firsts.main()
         with open(record) as file:
             text = file.read()
