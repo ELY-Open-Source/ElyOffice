@@ -52,7 +52,9 @@ fn the_free_fonts_are_not_missing_but_an_unknown_font_is() {
     // The unknown font proves the report came before the check.
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab();
-        tab.is_some_and(|tab| !tab.view.read(app).missing_fonts().is_empty())
+        tab.is_some_and(|tab| {
+            !ely_lok::document_fonts(tab.view.read(app).missing_fonts()).is_empty()
+        })
     });
     settled(&cx, &docs);
     let missing: Vec<String> = cx.update(|app| {

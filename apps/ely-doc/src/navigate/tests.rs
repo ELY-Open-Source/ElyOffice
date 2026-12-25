@@ -419,7 +419,7 @@ fn a_font_found_by_its_search_name_is_not_missing() {
     open_text(&mut cx, &docs, &dir.path().join("spelled.fodt"), SPELLED);
     settle(&cx, |app| {
         let tab = docs.read(app).active_tab().expect("a tab");
-        !tab.view.read(app).missing_fonts().is_empty()
+        !ely_lok::document_fonts(tab.view.read(app).missing_fonts()).is_empty()
     });
     let missing = cx.update(|app| {
         let tab = docs.read(app).active_tab().expect("a tab");
