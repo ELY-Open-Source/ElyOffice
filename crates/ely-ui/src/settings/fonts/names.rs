@@ -1,7 +1,7 @@
 //! Font families named in the window's language (#276).
 
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, hash_map::Entry},
     time::Instant,
 };
 
@@ -12,14 +12,8 @@ use gpui::{App, Global, SharedString};
 /// One name of a family, and its language.
 type Name = (SharedString, Language);
 
-/// What the fonts tell of one name's family.
-#[derive(Clone, PartialEq)]
-struct Family {
-    /// From the faces bearing that name.
-    own: Vec<Name>,
-    /// From the family's other faces: searched, never the label.
-    kin: Vec<SharedString>,
-}
+/// Every name of one family.
+type Family = Vec<Name>;
 
 /// The installed families, under each of their names.
 #[derive(Default)]
@@ -76,28 +70,12 @@ pub fn read_names(cx: &mut App) {
     .detach();
 }
 
-/// Whether both have names in one language, none in common.
-fn clash(one: &[Name], other: &[Name]) -> bool {
-    one.iter().any(|(_, language)| {
-        let spoken = language.primary_language();
-        let mut theirs = other
-            .iter()
-            .filter(|(_, language)| language.primary_language() == spoken)
-            .peekable();
-        let ours = |name: &SharedString| {
-            one.iter()
-                .any(|(own, language)| own == name && language.primary_language() == spoken)
-        };
-        theirs.peek().is_some() && !theirs.any(|(name, _)| ours(name))
-    })
-}
-
-/// Each name's family; a name of clashing faces has none.
+/// Each family under the names it alone has.
 fn families<'a>(
     faces: impl IntoIterator<Item = &'a [(String, Language)]>,
 ) -> HashMap<SharedString, Family> {
     let named = |(name, language): &(String, Language)| (SharedString::from(name), *language);
-    let mut faces: Vec<Vec<Name>> = faces
+    let mut faces: Vec<Family> = faces
         .into_iter()
         .map(|names| names.iter().map(named).collect())
         .collect();
@@ -109,69 +87,62 @@ fn families<'a>(
         key.collect::<Vec<_>>()
     });
     faces.dedup();
-    let mut bearers: HashMap<&SharedString, BTreeSet<usize>> = HashMap::new();
-    for (face, names) in faces.iter().enumerate() {
-        for (name, _) in names {
-            bearers.entry(name).or_default().insert(face);
+    // A shared English name makes faces one family.
+    let english = |(_, language): &&Name| language.primary_language() == "English";
+    let (tied, mut alone): (Vec<Family>, Vec<Family>) = faces
+        .into_iter()
+        .partition(|names| names.iter().any(|name| english(&name)));
+    let mut families: Vec<Family> = Vec::new();
+    let mut of: HashMap<SharedString, usize> = HashMap::new();
+    for face in tied {
+        let at: BTreeSet<usize> = face
+            .iter()
+            .filter(english)
+            .filter_map(|(name, _)| of.get(name).copied())
+            .collect();
+        // It may tie families that were apart.
+        let mut family: Family = Vec::new();
+        let apart = at.iter().flat_map(|at| std::mem::take(&mut families[*at]));
+        for name in apart.collect::<Vec<_>>().into_iter().chain(face) {
+            if !family.contains(&name) {
+                family.push(name);
+            }
         }
+        for (name, _) in family.iter().filter(english) {
+            of.insert(name.clone(), families.len());
+        }
+        families.push(family);
     }
-    let clash = |one: usize, other: usize| clash(&faces[one], &faces[other]);
-    let split = |set: &BTreeSet<usize>| {
-        set.iter()
-            .any(|one| set.iter().any(|other| clash(*one, *other)))
+    let distinct = |names: &Family| {
+        let names = names.iter().map(|(name, _)| name.clone());
+        names.collect::<BTreeSet<_>>()
     };
-    // The faces each could be one family with.
-    let near: Vec<BTreeSet<usize>> = faces
-        .iter()
-        .enumerate()
-        .map(|(face, names)| {
-            let sharing = names.iter().flat_map(|(name, _)| &bearers[name]).copied();
-            sharing
-                .filter(|other| *other != face && !clash(face, *other))
-                .collect()
-        })
-        .collect();
-    // These could belong to either of two families.
-    let torn: Vec<bool> = near.iter().map(split).collect();
-    let mut families = HashMap::new();
-    for (name, bearing) in &bearers {
-        if split(bearing) {
-            continue;
+    // Without one, a face joins whichever has all its names.
+    alone.sort_by_cached_key(|names| std::cmp::Reverse(distinct(names).len()));
+    for face in alone {
+        let has = |family: &Family, name| family.iter().any(|(own, _)| own == name);
+        if !families
+            .iter()
+            .any(|family| face.iter().all(|(name, _)| has(family, name)))
+        {
+            families.push(face);
         }
-        let mut family = bearing.clone();
-        let mut refused = BTreeSet::new();
-        loop {
-            let next: BTreeSet<usize> = family
-                .iter()
-                .flat_map(|face| &near[*face])
-                .copied()
-                .filter(|face| !family.contains(face) && !refused.contains(face) && !torn[*face])
-                .filter(|face| !family.iter().any(|member| clash(*member, *face)))
-                .collect();
-            if next.is_empty() {
-                break;
-            }
-            let (rivals, joined): (Vec<usize>, Vec<usize>) = next
-                .iter()
-                .partition(|face| next.iter().any(|other| clash(**face, *other)));
-            refused.extend(rivals);
-            family.extend(joined);
-        }
-        let mut own: Vec<Name> = Vec::new();
-        for name in bearing.iter().flat_map(|face| &faces[*face]) {
-            if !own.contains(name) {
-                own.push(name.clone());
-            }
-        }
-        let mut kin: Vec<SharedString> = Vec::new();
-        for (name, _) in family.difference(bearing).flat_map(|face| &faces[*face]) {
-            if !kin.contains(name) && !own.iter().any(|(own, _)| own == name) {
-                kin.push(name.clone());
-            }
-        }
-        families.insert((*name).clone(), Family { own, kin });
     }
-    families
+    let mut under: HashMap<SharedString, Option<&Family>> = HashMap::new();
+    for family in &families {
+        for name in distinct(family) {
+            match under.entry(name) {
+                Entry::Occupied(mut shared) => *shared.get_mut() = None,
+                Entry::Vacant(free) => {
+                    free.insert(Some(family));
+                }
+            }
+        }
+    }
+    let under = under.into_iter();
+    under
+        .filter_map(|(name, family)| Some((name, family?.clone())))
+        .collect()
 }
 
 /// The row of a listed `family`, found by either name.
@@ -193,7 +164,7 @@ pub fn choice(family: &SharedString, cx: &App) -> Choice {
 /// The name in the language of `tag`, then the others.
 fn shown(
     listed: &SharedString,
-    family: &Family,
+    family: &[Name],
     tag: &str,
 ) -> (SharedString, Option<SharedString>) {
     let wanted = match tag {
@@ -207,7 +178,9 @@ fn shown(
         _ => Language::English_UnitedStates,
     };
     let named = |fits: &dyn Fn(Language) -> bool| {
-        let named = family.own.iter().find(|(_, language)| fits(*language));
+        // The listed name first, should it fit.
+        let listed = family.iter().filter(|(name, _)| name == listed);
+        let named = listed.chain(family).find(|(_, language)| fits(*language));
         named.map(|(name, _)| name.clone())
     };
     let label = named(&|language| language == wanted)
@@ -219,8 +192,7 @@ fn shown(
     for other in [Some(listed.clone()), english]
         .into_iter()
         .flatten()
-        .chain(family.own.iter().map(|(name, _)| name.clone()))
-        .chain(family.kin.iter().cloned())
+        .chain(family.iter().map(|(name, _)| name.clone()))
     {
         if other != label && !others.contains(&other) {
             others.push(other);
@@ -313,7 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn faces_are_one_family_by_a_shared_name_and_no_clash() {
+    fn faces_are_one_family_by_an_english_name() {
         use fontdb::Language::{
             Chinese_PeoplesRepublicOfChina as CN, Chinese_Taiwan as TW,
             English_UnitedKingdom as GB, English_UnitedStates as US, Japanese_Japan as JA, Unknown,
@@ -322,7 +294,7 @@ mod tests {
         type Row<'a> = (&'a str, &'a str, &'a str, Option<&'a str>);
         type Bears<'a> = Vec<(&'a str, fontdb::Language)>;
         type Case<'a> = (&'a str, Vec<Bears<'a>>, Vec<Row<'a>>);
-        let cases: [Case; 11] = [
+        let cases: [Case; 12] = [
             (
                 "each face has its own translation",
                 vec![
@@ -332,8 +304,8 @@ mod tests {
                 ],
                 vec![
                     ("SimSun", "zh-CN", "宋体", Some("SimSun · ソン")),
-                    ("宋体", "ja-JP", "宋体", Some("SimSun · ソン")),
-                    ("ソン", "zh-CN", "ソン", Some("SimSun · 宋体")),
+                    ("宋体", "ja-JP", "ソン", Some("宋体 · SimSun")),
+                    ("ソン", "zh-CN", "宋体", Some("ソン · SimSun")),
                 ],
             ),
             (
@@ -380,20 +352,19 @@ mod tests {
                 ],
             ),
             (
-                "of two rivals neither joins",
+                "one English name, two Chinese ones",
                 vec![
                     vec![("SimSun", US), ("ソン", JA)],
                     vec![("SimSun", US), ("宋体", CN)],
                     vec![("SimSun", US), ("新宋体", CN)],
                 ],
                 vec![
-                    ("ソン", "en-US", "SimSun", Some("ソン")),
-                    ("宋体", "ja-JP", "宋体", Some("SimSun")),
-                    ("SimSun", "zh-CN", "SimSun", None),
+                    ("宋体", "zh-CN", "宋体", Some("SimSun · ソン · 新宋体")),
+                    ("新宋体", "zh-CN", "新宋体", Some("SimSun · ソン · 宋体")),
                 ],
             ),
             (
-                "regions of one language clash",
+                "English of two regions names two fonts",
                 vec![
                     vec![(alpha, US), (shared, CN)],
                     vec![(beta, GB), (shared, CN)],
@@ -404,18 +375,18 @@ mod tests {
                 ],
             ),
             (
-                "two Chinese spellings of one font only lose an alias",
+                "two Chinese spellings of one font",
                 vec![
                     vec![("SimSun", US), ("宋体", CN)],
                     vec![("SimSun", US), ("宋體", TW)],
                 ],
                 vec![
-                    ("宋体", "en-US", "SimSun", Some("宋体")),
-                    ("SimSun", "zh-CN", "SimSun", None),
+                    ("宋体", "en-US", "SimSun", Some("宋体 · 宋體")),
+                    ("宋體", "zh-CN", "宋体", Some("宋體 · SimSun")),
                 ],
             ),
             (
-                "an unknown language is one of its own",
+                "a name in an unknown language ties nothing",
                 vec![
                     vec![(alpha, Unknown), (shared, CN)],
                     vec![(beta, Unknown), (shared, CN)],
@@ -426,22 +397,42 @@ mod tests {
                 ],
             ),
             (
-                "one of two names in a language is enough",
+                "a face with both names ties two families",
                 vec![
-                    vec![(alpha, US), ("Alpha Old", US)],
-                    vec![("Alpha Old", US), (shared, CN)],
+                    vec![(alpha, US), ("アルファ", JA)],
+                    vec![("Old Alpha", US), (shared, CN)],
+                    vec![("Tied", GB), (alpha, US), ("Old Alpha", US)],
                 ],
-                vec![(alpha, "zh-CN", alpha, Some("Alpha Old · 示例黑体"))],
+                vec![
+                    (
+                        alpha,
+                        "zh-CN",
+                        shared,
+                        Some("Alpha Sans · アルファ · Old Alpha · Tied"),
+                    ),
+                    (
+                        shared,
+                        "ja-JP",
+                        "アルファ",
+                        Some("示例黑体 · Alpha Sans · Old Alpha · Tied"),
+                    ),
+                ],
             ),
             (
-                "nothing tells these apart: only a note is wrong",
+                "without English the fuller face counts",
+                vec![vec![(shared, CN)], vec![(shared, CN), ("例", JA)]],
+                vec![(shared, "ja-JP", "例", Some(shared))],
+            ),
+            (
+                "a translation alone ties nothing",
                 vec![
                     vec![(alpha, US), (shared, CN)],
                     vec![("ベータ", JA), (shared, CN)],
                 ],
                 vec![
-                    (alpha, "ja-JP", alpha, Some("示例黑体 · ベータ")),
-                    ("ベータ", "en-US", "ベータ", Some("示例黑体 · Alpha Sans")),
+                    (alpha, "ja-JP", alpha, Some(shared)),
+                    ("ベータ", "en-US", "ベータ", Some(shared)),
+                    (shared, "zh-CN", shared, None),
                 ],
             ),
         ];
