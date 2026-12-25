@@ -5,12 +5,12 @@
 ```text
 scripts/doctor.sh              本系统构建所需的工具与系统包（与 README 的 Build 逐项对应）
 scripts/fetch-references.sh [名字...]  取上游源码到 reference/；给了名字只取那几个（pr.yml 只取 mupdf），名字不认识即报错、不取
-scripts/fetch-tessdata.sh      取 OCR 语言数据到 engines/tessdata（钉提交，核散列；下载遇临时错误，如超时、HTTP 5xx，至多重试 3 次）
+scripts/fetch-tessdata.sh      取 OCR 语言数据到 engines/tessdata（钉提交，核散列；下载遇超时或 HTTP 408、429、500、502、503、504 至多重试 3 次）
 scripts/build-libreoffice.sh [--symbols]  构建钉住的 LibreOffice 加 patches/libreoffice 到 engines/lo-src；Linux 上把 `packaging/libreoffice/ely-fonts.conf` 的字体别名插进内核 `share/fonts/truetype/fc_local.conf` 的 `</fontconfig>` 前（已有 Ely 的别名即换成当前的，该文件缺即失败），在写内核编号之前；先跑 fetch-fonts.sh，把 `packaging/libreoffice/fonts/SOURCES.tsv` 列的字体放进内核的 `fonts/truetype`；Windows（Cygwin）上新建 engines/lo-src 时设 core.filemode、core.symlinks 为 false，使 Git for Windows 看到的树干净；此前建的树补设这两项，再从钉住的提交检出模式为 120000 的链接；--symbols 另建带符号的一份到 engines/lo-sym，只供采样，不进发布
 scripts/fetch-fonts.sh             内核随附的字体：照 `packaging/libreoffice/fonts/SOURCES.tsv`（文件夹、文件、地址、该文件的 SHA-256、上游原件的 SHA-256；地址带 `#包内路径` 即从该 zip 里取）下载到 engines/fonts；上游原件按散列存在 engines/fonts/.upstream，坏的重取；任一散列不符、取不到或包里没有该成员即失败，不留半成品；已有且相符的跳过
 scripts/build-git.sh           构建钉住的 Git 到 engines/git（随 ElyTree）
 scripts/fetch-git-lfs.sh       取 git-lfs 放进 engines/git（核散列）
-scripts/build-openssl.sh       构建钉住的静态 OpenSSL 至 engines/openssl（Intel Mac 与 Linux 的 MuPDF 用，核散列；下载遇临时错误，如超时、HTTP 5xx，至多重试 3 次；Mac 核架构；Linux 记 glibc 于 engines/openssl/glibc）
+scripts/build-openssl.sh       构建钉住的静态 OpenSSL 至 engines/openssl（Intel Mac 与 Linux 的 MuPDF 用，核散列；下载遇超时或 HTTP 408、429、500、502、503、504 至多重试 3 次；Mac 核架构；Linux 记 glibc 于 engines/openssl/glibc）
 scripts/build-bash.sh [目录]   构建钉住的 GNU bash 5.3 为 x86_64，默认装到 ~/ely-share/bash-x86_64（Intel 版发布在 Rosetta 下以它跑 ci.sh；核散列与架构）
 scripts/review.sh ID 轮次 路径  已停用，现行审查见 `docs/standing.md` 的审查行；原为审查一条任务：herdr 里的 Pi（K3.1 Pro，思考 high）审查，结论进 `tasks/reviews/`；审查者的窗格设 `ELY_DATA_ROOT=.work/<ID>-r<轮次>/data/ElyOffice`，有 `.work/bin/cargo` 时把它排在 PATH 最前；细则见 `tests/scripts/README.md` 的 review-rules.sh
 scripts/apply-lo-patches.sh [--check] engines/lo-src  源码已到补丁序列第几个，补上其余（构建脚本调用）；--check 只核不打：须在钉住的提交上且带全序列，否则说缺哪几个并失败（ci.sh 核共享引擎）；两种都拒绝序列之外的已跟踪文件与钉住提交不同的树，并点名这些文件

@@ -4310,14 +4310,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 因：R30.73 去掉了 `firsts.py` 的 `install`、`reboot` 参数，这条测试还在传 `install`
   - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
   - 审 r1 打回三处（`tasks/reviews/R30-al-r1.md`），都在记录里，已改：漏记 Windows 的 verify；把假设 A、D 写成用户所定；R30.85 排在发布前却要发布后才做。测试的改动无缺陷
-  - 审 r2 通过（62171cce，`tasks/reviews/R30-al-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
+  - 审 r2 通过（62171cce，`tasks/reviews/R30-al-r2.md`），已推送
   - 推送后 daadef83 的 pr（运行 51708534228）：checks 过；ubuntu 的 verify 败在取 OCR 数据（raw.githubusercontent.com 回 503，curl 退出码 22，无重试）；macOS 的 verify 等 15 分钟没分到托管机器，被取消（GitHub 注明该类机器容量不足）。两处都在测试开始之前
   - 改：CI 每次都跑的 `scripts/fetch-tessdata.sh`、`scripts/build-openssl.sh` 取文件加 `--retry 3`，散列照旧核对。测（本机，替身服务器）：回两次 503，改前退出码 22，改后取到；一直 503，仍以 22 退出
   - 审 r3 打回一处（`tasks/reviews/R30-al-r3.md`），三轮用满未过：未解决的是 `scripts/README.md` 没写两个脚本会重试；修复与完成标准见 R30.87
 
 - [ ] R30.87 R30.76 第 3 轮的修复：`scripts/README.md` 写明两个下载脚本的重试
   - 因（advisor 确认）：改脚本时没查 `AGENTS.md`“加了、改了脚本，改那里”的规定；不为此加自动检查，会误报
-  - 改：`scripts/README.md` 的 fetch-tessdata.sh、build-openssl.sh 两行。只有这两个：`pr.yml` 跑到的构建脚本里，只有它们用 curl 下载；MuPDF 走 `git clone`，没有失败过，不动
+  - 改：`scripts/README.md` 的 fetch-tessdata.sh、build-openssl.sh 两行。只有这两个：`pr.yml` 跑到的构建脚本里，只有它们用 curl 下载；MuPDF 由 `scripts/fetch-references.sh` 以 `git fetch` 与子模块更新取，这次没有失败，不动
+  - 测（本机，curl 8.23.0，替身服务器）：`--retry 3` 对 408、429、500、502、503、504 各请求 4 次，对 404、501、505 只请求 1 次
+  - 审 r1 打回三处（`tasks/reviews/R30-ap-r1.md`），都在说明与记录里，已改：重试的状态码写宽了；MuPDF 的取法写错；R30.76 还留着旧待办
   - macOS 的 verify 分不到托管机器时不改代码，重跑该次失败的任务
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
