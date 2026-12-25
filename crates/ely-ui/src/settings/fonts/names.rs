@@ -1,6 +1,9 @@
 //! Font families named in the window's language (#276).
 
-use std::{collections::HashMap, time::Instant};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Instant,
+};
 
 use ely_gpui_component::{forms::Choice, i18n::I18n};
 use fontdb::{Database, Language};
@@ -38,7 +41,7 @@ pub fn read_names(cx: &mut App) {
         let began = Instant::now();
         let mut fonts = Database::new();
         fonts.load_system_fonts();
-        let families = families(&fonts);
+        let families = families(fonts.faces().map(|face| face.families.as_slice()));
         log::info!(
             "fonts: {} faces name their families in {} ways, read in {:?}",
             fonts.len(),
@@ -64,27 +67,39 @@ pub fn read_names(cx: &mut App) {
     .detach();
 }
 
-fn families(fonts: &Database) -> HashMap<SharedString, Family> {
-    let mut families = HashMap::new();
-    for face in fonts.faces() {
-        add_face(&mut families, &face.families);
-    }
-    families
-}
-
-/// Adds one face's names under every name of its family.
-fn add_face(families: &mut HashMap<SharedString, Family>, names: &[(String, Language)]) {
-    let known = names.iter().filter_map(|(key, _)| families.get(key.as_str()));
-    let face = names.iter().map(|(name, language)| (name.into(), *language));
-    let mut family = Family::new();
-    for name in known.flatten().cloned().chain(face) {
-        if !family.contains(&name) {
-            family.push(name);
+/// Each family's names, under every name that is its alone.
+fn families<'a>(
+    faces: impl IntoIterator<Item = &'a [(String, Language)]>,
+) -> HashMap<SharedString, Family> {
+    let mut families: HashMap<SharedString, Family> = HashMap::new();
+    for names in faces {
+        // `fontdb` puts the English name first.
+        let Some((first, _)) = names.first() else {
+            continue;
+        };
+        let family = families.entry(first.into()).or_default();
+        for (name, language) in names {
+            let name = (SharedString::from(name), *language);
+            if !family.contains(&name) {
+                family.push(name);
+            }
         }
     }
-    for (key, _) in &family {
-        families.insert(key.clone(), family.clone());
+    let mut others: HashMap<SharedString, Option<Family>> = HashMap::new();
+    for family in families.values() {
+        let names: HashSet<_> = family.iter().map(|(name, _)| name).collect();
+        for name in names {
+            if !families.contains_key(name) {
+                others
+                    .entry(name.clone())
+                    .and_modify(|shared| *shared = None)
+                    .or_insert_with(|| Some(family.clone()));
+            }
+        }
     }
+    let others = others.into_iter();
+    families.extend(others.filter_map(|(name, family)| Some((name, family?))));
+    families
 }
 
 /// The row of a listed `family`, found by either name.
@@ -150,7 +165,7 @@ pub fn set_names_of(path: &std::path::Path, cx: &mut App) {
     let mut fonts = Database::new();
     fonts.load_font_file(path).expect("the font reads");
     cx.set_global(Names {
-        families: families(&fonts),
+        families: families(fonts.faces().map(|face| face.families.as_slice())),
         // No later read replaces them.
         reading: true,
         again: false,
@@ -203,20 +218,40 @@ mod tests {
 
     #[test]
     fn a_family_takes_the_names_of_all_its_faces() {
-        use fontdb::Language::{Chinese_PeoplesRepublicOfChina as CHINESE, English_UnitedStates};
-        let english = ("SimSun".to_string(), English_UnitedStates);
-        let mut families = Default::default();
-        super::add_face(&mut families, std::slice::from_ref(&english));
-        super::add_face(&mut families, &[english, ("宋体".into(), CHINESE)]);
-        let shown = super::shown(&"SimSun".into(), &families["SimSun"], "zh-CN");
-        assert_eq!(shown, ("宋体".into(), Some("SimSun".into())));
-        let bold = [
-            ("SimSun".into(), English_UnitedStates),
-            ("ソン".into(), fontdb::Language::Japanese_Japan),
-        ];
-        super::add_face(&mut families, &bold);
-        let shown = super::shown(&"宋体".into(), &families["宋体"], "ja-JP");
-        assert_eq!(shown, ("ソン".into(), Some("宋体 · SimSun".into())));
+        use fontdb::Language as L;
+        let named = |name: &str, language| (name.to_string(), language);
+        let english = named("SimSun", L::English_UnitedStates);
+        let chinese = named("宋体", L::Chinese_PeoplesRepublicOfChina);
+        let japanese = named("ソン", L::Japanese_Japan);
+        let regular = [english.clone(), chinese];
+        let bold = [english.clone(), japanese];
+        let families = super::families([std::slice::from_ref(&english), &regular, &bold]);
+        for (listed, tag, label, note) in [
+            ("SimSun", "zh-CN", "宋体", "SimSun · ソン"),
+            ("宋体", "ja-JP", "ソン", "宋体 · SimSun"),
+        ] {
+            let shown = super::shown(&listed.into(), &families[listed], tag);
+            assert_eq!(shown, (label.into(), Some(note.into())), "{listed}");
+        }
+    }
+
+    #[test]
+    fn families_sharing_a_translated_name_stay_apart() {
+        use fontdb::Language as L;
+        let shared = "示例黑体";
+        let faces = ["Alpha Sans", "Beta Sans"].map(|english| {
+            [
+                (english.to_string(), L::English_UnitedStates),
+                (shared.to_string(), L::Chinese_PeoplesRepublicOfChina),
+            ]
+        });
+        let families = super::families(faces.iter().map(|face| face.as_slice()));
+        for english in ["Alpha Sans", "Beta Sans"] {
+            let row = |tag| super::shown(&english.into(), &families[english], tag);
+            assert_eq!(row("en-US"), (english.into(), Some(shared.into())));
+            assert_eq!(row("zh-CN"), (shared.into(), Some(english.into())));
+        }
+        assert!(!families.contains_key(shared), "it names neither alone");
     }
 
     /// Lists one family of four names, 160 px wide.
@@ -250,8 +285,7 @@ mod tests {
             cx.update(|cx| {
                 ely_gpui_component::init_for_tests(cx);
                 crate::i18n::install_as("ja-JP", cx);
-                let mut families = Default::default();
-                super::add_face(&mut families, &names);
+                let families = super::families([names.as_slice()]);
                 cx.set_global(super::Names {
                     families,
                     reading: true,

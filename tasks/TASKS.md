@@ -4412,6 +4412,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.99 R30.97 第 3 轮的修复：同一家族的名字合成一份；点选别的行后不再跟随原行（#276，挡 0.1.23）
   - 改：`add_face` 把已知的与本字面的名字合成一份，记到其中每个名字下；组件库 `Combobox` 点选或步进到别的值时即清掉“组件填的文字”，等属主接受
   - 已测（Mac arm64）：组件库的新用例在 2cddc064 上败，改后 forms 182 过，`cargo fmt --check` 过；`ely-ui` settings 45 过，`ely-office` panel 10 过，clippy 过
+  - 审 r1 打回一处（`tasks/reviews/R30-aw-r1.md`），属实，已改：不再凭任一译名相同就合并。`fontdb` 把英文名放在首位，首名相同的字面才算一个家族；几个家族共用的译名不拿来认字体，内核若列的正是它，照原样显示
+  - 已测（Mac arm64）：新用例 `families_sharing_a_translated_name_stay_apart` 在上一版实现上败，改后 `ely-ui` settings 46 过、`ely-office` panel 10 过，clippy 过；组件库没有再动
   - 待办：审过后推组件库、换 pin；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
