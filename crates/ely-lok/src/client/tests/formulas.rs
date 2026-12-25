@@ -420,27 +420,63 @@ fn a_formula_spaced_above_sits_as_a_typed_one() {
 }
 
 #[test]
-fn a_formula_nested_too_deep_changes_nothing() {
+fn a_formula_too_deep_changes_nothing() {
     if install().is_none() {
         return eprintln!("SKIP: no pinned LOK build");
     }
-    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
-    let (dir, mut worker, doc) = open(TEXT);
-    put(&mut worker, &doc, "a over b", "first", "").expect("one");
-    let shapes = frames(&saved(&dir, &mut worker, &doc, "was.fodt"));
-    let (body, before) = (lines(&mut worker, &doc), steps(&mut worker, &doc));
-    for (after, index) in [("", "1"), ("", ""), ("second", "")] {
-        let refused = put(&mut worker, &doc, &deep, after, index).expect_err("too deep");
-        assert!(crate::is_nothing(&refused), "{refused}");
-        assert_eq!(listed(&mut worker, &doc), ["a over b"]);
-        assert_eq!(lines(&mut worker, &doc), body);
-        assert_eq!(steps(&mut worker, &doc), before, "no step");
+    // Two stop the parser, two only the layout.
+    for deep in [
+        format!("{}a{}", "{".repeat(800), "}".repeat(800)),
+        vec!["a"; 1600].join("+"),
+        vec!["a"; 1200].join("+"),
+        vec!["a"; 1200].join(" cdot "),
+    ] {
+        let kind = format!("{} long, {}", deep.len(), &deep[..8]);
+        let (dir, mut worker, doc) = open(TEXT);
+        put(&mut worker, &doc, "a over b", "first", "").expect("one");
+        let shapes = frames(&saved(&dir, &mut worker, &doc, "was.fodt"));
+        let (body, before) = (lines(&mut worker, &doc), steps(&mut worker, &doc));
+        for (after, index) in [("", "1"), ("", "1"), ("", ""), ("second", "")] {
+            let refused = put(&mut worker, &doc, &deep, after, index).expect_err("too deep");
+            assert!(crate::is_nothing(&refused), "{kind}: {refused}");
+            assert_eq!(listed(&mut worker, &doc), ["a over b"], "{kind}");
+            assert_eq!(lines(&mut worker, &doc), body, "{kind}");
+            assert_eq!(steps(&mut worker, &doc), before, "{kind}: no step");
+        }
+        let kept = frames(&saved(&dir, &mut worker, &doc, "kept.fodt"));
+        assert_eq!(kept, shapes, "{kind}");
+        put(&mut worker, &doc, "c", "", "1").expect("the next one is set");
+        worker.run(&doc, "edit.undo", &[]).expect("undone");
+        assert_eq!(listed(&mut worker, &doc), ["a over b"], "{kind}");
+        worker.run(&doc, "edit.redo", &[]).expect("redone");
+        let out = dir.path().join("out.odt");
+        doc.save_as(&mut worker, &crate::file_url(&out), "odt")
+            .expect("saves");
+        let again = worker.load(&crate::file_url(&out)).expect("loads");
+        assert_eq!(listed(&mut worker, &again), ["c"], "{kind}: saved");
     }
-    let kept = frames(&saved(&dir, &mut worker, &doc, "kept.fodt"));
-    assert_eq!(kept, shapes);
+}
+
+#[test]
+fn a_formula_set_after_a_refusal_outlives_the_cache() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    // Writer keeps the last 20 running, and stores changed ones.
+    let many: Vec<String> = (0..45).map(|n| format!("x_{n}")).collect();
+    for formula in &many {
+        put(&mut worker, &doc, formula, "", "").expect("one more");
+    }
+    assert_eq!(listed(&mut worker, &doc), many);
+    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+    put(&mut worker, &doc, &deep, "", "1").expect_err("too deep");
     put(&mut worker, &doc, "c", "", "1").expect("the next one is set");
-    worker.run(&doc, "edit.undo", &[]).expect("undone");
-    assert_eq!(listed(&mut worker, &doc), ["a over b"]);
+    let mut wanted = many;
+    wanted[0] = "c".into();
+    for _ in 0..2 {
+        assert_eq!(listed(&mut worker, &doc), wanted);
+    }
 }
 
 #[test]

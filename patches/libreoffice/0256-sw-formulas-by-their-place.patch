@@ -161,7 +161,7 @@ changes leave no mark on it. A match is looked for in the text
          const SwNodeOffset nLast = pTop->IsStartNode() ? pTop->EndOfSectionIndex() : pTop->GetIndex();
          return rNodes[nLast + 1];
      }
-@@ -1205,6 +1233,198 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
+@@ -1205,6 +1233,199 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
      return rPage.GetFrameSize().GetWidth() - rLR.ResolveLeft({}) - rLR.ResolveRight({});
  }
  
@@ -321,35 +321,36 @@ changes leave no mark on it. A match is looked for in the text
 +    return true;
 +}
 +
-+/// Ely: the body's `nIndex`th formula, from 1, becomes `rFormula`.
++/// Ely: sets formula `nIndex`, from 1; false if left broken.
 +bool lcl_ElySetFormula(SwWrtShell& rSh, const OUString& rFormula, sal_Int32 nIndex)
 +{
 +    const std::vector<SwFrameFormat*> aFormulas = rSh.GetFormulas();
 +    if (nIndex < 1 || o3tl::make_unsigned(nIndex) > aFormulas.size())
-+        return false;
++        return true;
 +    SwFrameFormat& rFormat = *aFormulas[nIndex - 1];
 +    const std::optional<OUString> oText = SwWrtShell::GetFormulaText(rFormat);
 +    if (!oText)
-+        return false;
++        return true;
 +    SwDoc& rDoc = *rSh.GetDoc();
 +    // In place: its frame, order, fonts and the selection stay.
 +    const ElyFormula aOld = lcl_ElyFormulaNow(rFormat, *oText);
 +    svt::EmbeddedObjectRef& rObject = lcl_ElyFormulaNode(rFormat).GetOLEObj().GetObject();
 +    bool bDone;
++    bool bWhole = true;
 +    {
 +        // Laid out here, the view's own resize adds no step.
 +        ::sw::UndoGuard const aNoUndo(rDoc.GetIDocumentUndoRedo());
 +        const Size aSize = lcl_ElyWriteFormula(rObject, rFormula);
 +        bDone = !aSize.IsEmpty();
 +        if (!bDone)
-+            lcl_ElyWriteFormula(rObject, *oText);
++            bWhole = !lcl_ElyWriteFormula(rObject, *oText).IsEmpty() || oText->isEmpty();
 +        const ElyFormula aFit = bDone ? lcl_ElyFitFormula(rFormat, aOld, aSize) : aOld;
 +        rSh.StartAllAction();
 +        lcl_ElyFrameFormula(rFormat, aFit);
 +        rSh.EndAllAction();
 +    }
 +    if (!bDone)
-+        return false;
++        return bWhole;
 +    if (rDoc.GetIDocumentUndoRedo().DoesUndo())
 +        rDoc.GetIDocumentUndoRedo().AppendUndo(
 +            std::make_unique<ElyUndoFormula>(rFormat, aOld, lcl_ElyFormulaNow(rFormat, rFormula)));
@@ -360,7 +361,7 @@ changes leave no mark on it. A match is looked for in the text
  /// Ely: `rUrl`'s picture in a new paragraph, as a character.
  bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfter, tools::Long nWidth)
  {
-@@ -1247,6 +1467,23 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+@@ -1247,6 +1468,24 @@ void SwBaseShell::Execute(SfxRequest &rReq)
      sal_uInt16 nSlot = rReq.GetSlot();
      switch(nSlot)
      {
@@ -372,12 +373,13 @@ changes leave no mark on it. A match is looked for in the text
 +                const bool bText = pFormula && !pFormula->GetValue().isEmpty();
 +                const bool bSet = pIndex && !pIndex->GetValue().isEmpty();
 +                // The user's cursor and selection stay where they are.
++                bool bWhole = true;
 +                if (bText && bSet)
-+                    lcl_ElySetFormula(rSh, pFormula->GetValue(), pIndex->GetValue().toInt32());
++                    bWhole = lcl_ElySetFormula(rSh, pFormula->GetValue(), pIndex->GetValue().toInt32());
 +                else if (bText)
 +                    lcl_ElyInsertFormula(*rSh.GetDoc(), pFormula->GetValue(), pAfter ? pAfter->GetValue() : OUString());
 +                // It ran; without an undo step it was refused.
-+                rReq.SetReturnValue(SfxBoolItem(nSlot, true));
++                rReq.SetReturnValue(SfxBoolItem(nSlot, bWhole));
 +                rReq.Done();
 +            }
 +            break;

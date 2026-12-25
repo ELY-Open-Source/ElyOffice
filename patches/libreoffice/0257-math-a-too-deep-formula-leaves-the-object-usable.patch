@@ -1,0 +1,61 @@
+starmath: a formula given up as too deep leaves the object usable
+
+The parser throws std::range_error past its depth limit. SmParser5 kept
+the count it had reached, so the object refused every later formula,
+the old one too, and saving it crashed. SmDocShell::SetText skipped
+EnableSetModified, so later changes were not reported and were lost
+once Writer dropped the object from its cache. A long sum parses but is
+too deep to lay out: that throw came in a listener redrawing the object,
+inside a noexcept function, and ended the process. SetText now throws it
+before telling anyone. Ely's .uno:ElyFormula catches the error and puts
+the old text back (GitHub ElyOffice #271).
+
+--- a/starmath/source/document.cxx
++++ b/starmath/source/document.cxx
+@@ -25,6 +25,7 @@
+ #include <comphelper/fileformat.h>
+ #include <comphelper/accessibletexthelper.hxx>
+ #include <comphelper/string.hxx>
++#include <comphelper/scopeguard.hxx>
+ #include <rtl/ustrbuf.hxx>
+ #include <rtl/ustring.hxx>
+ #include <sal/log.hxx>
+@@ -144,11 +145,18 @@ void SmDocShell::SetText(const OUString& rBuffer)
+     bool bIsEnabled = IsEnableSetModified();
+     if( bIsEnabled )
+         EnableSetModified( false );
++    // Also when the parser gives a too deep formula up.
++    comphelper::ScopeGuard aEnable([this, bIsEnabled] {
++        if (bIsEnabled)
++            EnableSetModified();
++    });
+ 
+     maText = rBuffer;
+     SetFormulaArranged( false );
+ 
+     Parse();
++    // Throws here, not in a listener, if too deep.
++    mpTree->Prepare(GetFormat(), *this, 0);
+ 
+     SmViewShell *pViewSh = SmGetActiveView();
+     if (pViewSh)
+--- a/starmath/source/parse5.cxx
++++ b/starmath/source/parse5.cxx
+@@ -2799,6 +2799,8 @@ std::unique_ptr<SmTableNode> SmParser5::Parse(const OUString& rBuffer)
+     m_nRow = 0;
+     m_nColOff = 0;
+     m_nCurError = -1;
++    // A parse given up as too deep leaves its count.
++    m_nParseDepth = 0;
+ 
+     m_aErrDescList.clear();
+ 
+@@ -2814,6 +2816,8 @@ std::unique_ptr<SmNode> SmParser5::ParseExpression(const OUString& rBuffer)
+     m_nRow = 0;
+     m_nColOff = 0;
+     m_nCurError = -1;
++    // A parse given up as too deep leaves its count.
++    m_nParseDepth = 0;
+ 
+     m_aErrDescList.clear();
+ 
