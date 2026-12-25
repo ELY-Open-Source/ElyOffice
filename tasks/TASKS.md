@@ -7,7 +7,9 @@
 
 上次扫描：2026-12-24T06:00:00Z
 
-Lody 协作（2026-12-04 18:24Z 起，取代 Amp）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
+Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/07fad421-27fb-40e8-bc47-30e47676ee9a?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/92a67209-3efa-4989-a4af-c2e78bb78bb0?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
+
+Lody 协作（2026-12-04 18:24Z 起，取代 Amp；会话已归档）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
 
 Worker 线程（Amp，2026-12-04 16:53Z 起，18:24Z 后由 Lody 取代）：主线程 T-01a241f4-de5a-759c-9904-7ac0dfed606f，机器 Windows（RaidenMei，runner `raidenmei-amp-app`）；ElyOffice-advisor T-01a241f9-3e57-7578-a4ff-c32733f3a1c6、ElyOffice-reviewer T-01a241f9-4682-70da-a43e-7151217f04c8、ElyOffice-writer T-01a241f9-662b-77c4-9f88-d86946757b4b；Amp 定时任务“ElyOffice 4-hour scan”（e32c0c44，纽约每 4 小时第 17 分）在主线程；“ElyOffice Friday freeze and release”（46275ac9，周五 12:00）在 advisor 线程，只把冻结指令转发主线程（一个线程只能挂一条定时任务）。前一组（主线程 T-01a2419d，Worker T-01a241a2-*，定时任务 797fff23、cff41f65）：线程已归档，定时任务已不在列表里。测试机：本机 Windows；7888 即本机（主机名 RaidenMei）；另用 Mac（6632）与 Omarchy（6689），隧道只收密码。
@@ -4294,6 +4296,46 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：打实树也不受用户的空白设置影响；序列外改动经文件比较，失败即停；不带 `--check` 时也须在钉住的提交上；比较读取出错即停
   - 审 r1 通过（`tasks/reviews/R30-ak-r1.md`）
   - 测：真序列 `tests/scripts/lo-patches.sh`、`tests/scripts/lo-series.sh`（Windows、WSL Ubuntu）过；台式机真内核 247 个补丁皆在，约 20 秒（原 4156 秒）。只动核补丁的脚本，不涉 Rust，未另跑全量 verify
+
+迁移（用户 2026-12-24 21:08 纽约定：协作与定时任务回到 Lody；Windows x64 在 ExoRig `wrk-95b18882`，Linux x86_64 在 ExoRig Linux，Linux arm64 在 Lody 云机器雷电芽衣，macOS 仍在 Mac；GitHub 工作流迁到这些机器；环境配好后先跑一次全量编译与测试）。顺序自上而下。假设，查不到确认处，取推荐项：
+- 假设 A：用户点名 Linux arm64，即恢复该端，取代 2026-11-16“Linux 不出 arm64”；从 0.1.24 起发（advisor：带引擎的全量测试没跑过，更新清单一旦发出就得一直供）；Windows arm64 仍不出
+- 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
+- 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
+- 假设 D：`ELY_UPDATE_KEY` 不放到租来的机器；云机器只编译、测试、出包，清单在台式机上签名与上传
+- 0.1.23 照 6c56bfa3 的安排发（Mac 两个任务，台式机的 Windows 与 WSL Ubuntu，只出 x86_64），R30.80 至 R30.85 不挡它；冻结时没有 `release-tests.sh` 通过记录的云机器，本版不用（advisor）
+- 已知限制：ExoRig 机器最长开 24 小时、空闲 60 分钟即停，没有 SSH，只能经它的 Codex 代理下命令
+
+- [ ] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks、ubuntu 与 macOS 的 verify）
+  - 查：本机重跑同一套单测，163 条里 1 条 error，`argparse` 以退出码 2 结束；起自 365d8235（R30.73）对 `tests/perf/firsts.py`、`tests/perf/baseline.py` 的改动，败的是 `test_firsts.py` 的 `test_a_failed_office_open_keeps_elys_record`
+  - 因：R30.73 去掉了 `firsts.py` 的 `install`、`reboot` 参数，这条测试还在传 `install`
+  - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
+  - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
+
+- [ ] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
+  - 完成标准：用户按下创建后 `lody_catalog` 列出两条；standing 写明 Cindy 的 `e1ac3b8f`、`ddf3fab9` 不再是执行者（本会话停不了 Cindy 的自动化，靠执行者规则使其退出，须用户在 Cindy 里停用）
+
+- [ ] R30.78 新议题 #275（Raiden-MeixElysia，2026-12-24T16:37Z，缺陷，Linux）：所有应用的右键菜单缺图标
+
+- [ ] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
+
+- [ ] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
+  - 已测（2026-12-24T21:52Z，6aa05aba 加该改动）：引擎、七个应用与四种包建成，1 小时 18 分，最高 GLIBC_2.28，`scripts/share-check.sh` 过；带引擎的全量测试未跑
+  - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+
+- [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
+  - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+
+- [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
+  - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
+  - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+
+- [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：`packaging/linux/container.sh` 在没有 Docker 时以用户命名空间进入同一个 AlmaLinux 8 环境；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
+  - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
+  - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
+  - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+
+- [ ] R30.85 0.1.23 发出后做：GitHub 工作流迁到上述机器（假设 C、D），由主会话派活，照 `scripts/release-here.sh` 的做法；`ci.sh` 拆成云上建到 `dist`、台式机签名上传；`tests/scripts/workflows.py` 随改
+  - 未定：产物怎样从 ExoRig 机器回到台式机并核对
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行两个 macOS 任务皆 success，台式机 Windows、Linux 两端的日志按 `docs/standing.md` 的续做协议为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
