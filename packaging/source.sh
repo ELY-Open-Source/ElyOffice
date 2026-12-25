@@ -28,7 +28,9 @@ upstream=$dist/ElyOffice-$version-$commit-upstream-source.tar.gz
   echo "source.sh: no reference/git; run scripts/fetch-references.sh" >&2
   exit 1
 }
-tar -czf "$upstream" --exclude .git --exclude .DS_Store -C "$root/engines" mupdf-src -C "$root/reference" git
+# No macOS metadata files, no time in the gzip header.
+export COPYFILE_DISABLE=1
+tar -cf - --exclude .git --exclude .DS_Store -C "$root/engines" mupdf-src -C "$root/reference" git | gzip -n >"$upstream"
 echo "$upstream"
 # Libraries LibreOffice's builds fetch, every platform's; hashes checked.
 external=$dist/ElyOffice-$version-$commit-libreoffice-external-source.tar
@@ -78,5 +80,7 @@ while IFS=$'\t' read -r _ _ url _ hash; do
     exit 1
   }
 done < <(tail -n +2 "$root/packaging/libreoffice/fonts/SOURCES.tsv")
+# Fixed times: a rerun writes the same bytes.
+find "$pack" \( -type d -o -type f \) -exec touch -t 202001010000 {} +
 tar -chf "$external" -C "$pack" libreoffice-external
 echo "$external"

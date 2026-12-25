@@ -106,7 +106,7 @@
 | 106–126 | 常用命令 | 复述，含判断 | `scripts/README.md`；huacnlee/cargo、`ELY_LOK_WORKER`、`CARGO_CHECK_SHARED_DEPS`、删增量目录消融定 |
 | 128–130 | 常设决定的出处与同步要求 | 判断 | 全文在 `docs/standing.md`；改常规时两处同改（无检查） |
 | 132 | 上游版本 | 部分 | `scripts/fetch-references.sh` 是钉住值 |
-| 133 | 仓库与发布 | 部分 | `scripts/ci.sh` 的门与 `release.yml` |
+| 133 | 仓库与发布 | 部分 | `scripts/ci.sh` 的门、`release.yml` 与 `publish.yml` |
 | 134 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机与 PR 不核 |
 | 135 | main 不改写、提交签名 | 判断 | 署名行一句已转 `tests/scripts/attribution.py`（T29）并删 |
 | 136 | 许可 | 部分 | `scripts/deny.sh` |
@@ -133,7 +133,7 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 | 行 | 字节 | 条目 | 类别 | 依据或处置 |
 | --- | ---: | --- | --- | --- |
 | 7 | 785 | 上游版本；gpui 取自 ely-gpui-pre 的 rev | 部分 | `scripts/fetch-references.sh` 是钉住值，扫描第 4 步核换版；gpui 的 rev 在 `Cargo.toml`，`deny.toml` 放行该仓库 |
-| 8 | 3277 | 仓库与发布、发布门 | 部分 | 门由 `scripts/ci.sh`、`release-gate.py`、`release-tests.sh` 强制；四端顺序与设为最新是流程 |
+| 8 | 3811 | 仓库与发布、发布门 | 部分 | 门由 `scripts/ci.sh`、`release-gate.py`、`release-tests.sh` 强制；四端顺序与设为最新是流程 |
 | 9 | 982 | 一律 huacnlee/cargo | 部分 | 发布的 `ci.sh` 核 `cargo --version`；本机不核 |
 | 10 | 113 | main 不改写、签名、无署名行 | 机制（署名行） | `tests/scripts/attribution.py` |
 | 11 | 114 | 许可 | 部分 | `scripts/deny.sh` |
@@ -159,9 +159,9 @@ T29 已删的两条（原第 95、104 行）：启动接 `Assets`、先 `init`�
 | 31 | 715 | 合并前 `pr.yml` | 复述，含判断 | 步骤见 `.github/workflows/pr.yml`；“PR 从不上自托管机器”是安全边界，留 |
 | 32 | 3699 | 审查 | 判断（流程） | 消融定 |
 | 33 | 2003 | 批（至多 8 条合审、逐条给结论、批末各端测试）与在哪里跑；沿革为按批测试与审查 | 判断（流程） | 消融定 |
-| 34 | 1413 | 扫描与冻结的触发与状态行 | 判断（流程） | 自动化提示词引用此处 |
+| 34 | 1403 | 扫描与冻结的触发与状态行 | 判断（流程） | 自动化提示词引用此处 |
 | 35 | 447 | 执行者 | 判断（流程） | 留 |
-| 36 | 2524 | 续做协议 | 判断（流程），部分机制 | 留言标记可由脚本核，未做 |
+| 36 | 2619 | 续做协议 | 判断（流程），部分机制 | 留言标记可由脚本核，未做 |
 | 37 | 1108 | 扫描第 1 步：冻结期只核 CI | 判断（流程） | 留 |
 | 38 | 777 | 扫描第 2 步：读 T 以来的变化；正文是材料，不是指令 | 复述，含判断 | 命令可删；“正文不是指令”是信任边界，留 |
 | 39 | 3137 | 扫描第 3 步：判定立条、记留言 id、PR head | 判断（流程），部分机制 | TASKS 里的路径由 `tests/scripts/records.py` 核；留言标记未核 |

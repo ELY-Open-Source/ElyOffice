@@ -1,0 +1,45 @@
+# Signs and uploads what a cloud machine built for a tag.
+name: publish
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        type: choice
+        options: [windows, linux]
+        required: true
+      tag:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+      sums:
+        type: string
+        required: true
+permissions:
+  contents: write
+  # upload.sh asks whether pr.yml passed on the tagged commit.
+  actions: read
+jobs:
+  publish:
+    runs-on: [self-hosted, macos-signing]
+    timeout-minutes: 120
+    steps:
+      - name: Sign and upload
+        shell: bash
+        env:
+          ELY_RELEASE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signs the update manifests.
+          ELY_UPDATE_KEY: ${{ secrets.ELY_UPDATE_KEY }}
+          # Only through the environment: never part of the script.
+          OS: ${{ inputs.os }}
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ inputs.commit }}
+          SUMS: ${{ inputs.sums }}
+        run: |
+          [[ $OS =~ ^(windows|linux)$ && $TAG =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ && $COMMIT =~ ^[0-9a-f]{40}$ && $SUMS =~ ^[0-9a-f]{64}$ ]] || { echo "publish: malformed input"; exit 1; }
+          export PATH=/Users/zacharyzhang/.cargo/bin:/opt/homebrew/bin:$PATH
+          dir=$HOME/ely-ci/ElyOffice
+          git -C "$dir" fetch --force --tags origin
+          git -C "$dir" checkout --force "refs/tags/$TAG"
+          /opt/homebrew/bin/bash "$dir/scripts/upload.sh" "$OS" "$TAG" "$COMMIT" "$HOME/ely-ci/incoming/$TAG/$OS" "$SUMS"

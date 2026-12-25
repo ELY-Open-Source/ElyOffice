@@ -19,7 +19,7 @@ VERIFY_CALL = re.compile(r"\s*(?:xvfb-run -a )?python3? scripts/verify\.py\s*")
 ENGINE_LIST = "tests/engine-crates.txt"
 # Checks' one cargo test line, excluding the shared list.
 NO_ENGINE_TESTS = "ELY_GIT=$(command -v git) cargo test --workspace $(awk '!/^#/ && NF {print \"--exclude\", $1}' " + ENGINE_LIST + ")"
-# The release jobs; the desktop PC builds the rest itself.
+# The release jobs; publish.yml uploads what the clouds build.
 RELEASES = {"macos", "macos-intel"}
 BASE = "${{ github.event.pull_request.base.sha || github.event.before }}"
 PANICS_CALL = 'git fetch -q --depth 1 origin "$PANICS_BASE" && python3 scripts/panics.py'
@@ -175,6 +175,40 @@ for name, call in MAC_CI.items():
             failed.append(f"release {name} starting ci.sh {how} passes")
 
 
+PUBLISH_CALL = '/opt/homebrew/bin/bash "$dir/scripts/upload.sh" "$OS" "$TAG" "$COMMIT" "$HOME/ely-ci/incoming/$TAG/$OS" "$SUMS"'
+
+
+def publish_faults(flow):
+    """Started by hand, on the signing Mac."""
+    faults = []
+    # YAML 1.1 reads the key `on` as true.
+    if list(flow[True]) != ["workflow_dispatch"]:
+        faults.append(f"publish starts on {list(flow[True])}, not by hand alone")
+    if list(flow["jobs"]) != ["publish"] or flow["jobs"]["publish"].get("runs-on") != ["self-hosted", "macos-signing"]:
+        faults.append("publish is not one job on the signing Mac")
+        return faults
+    job = flow["jobs"]["publish"]
+    if "${{" in runs(job):
+        faults.append("publish puts an expression into its script")
+    if lines(job, "upload.sh") != [PUBLISH_CALL]:
+        faults.append(f"publish does not call upload.sh once, whole: {lines(job, 'upload.sh')!r}")
+    return faults
+
+
+publish = yaml.safe_load(read(".github", "workflows", "publish.yml"))
+failed += publish_faults(publish)
+for how, change in {
+    "started by a push": lambda flow: flow[True].update(push={"branches": ["main"]}),
+    "on GitHub's host": lambda flow: flow["jobs"]["publish"].update({"runs-on": "macos-15"}),
+    "with an input in its script": lambda flow: flow["jobs"]["publish"]["steps"][0].update(run=flow["jobs"]["publish"]["steps"][0]["run"] + "\necho ${{ inputs.tag }}"),
+    "without upload.sh": lambda flow: flow["jobs"]["publish"]["steps"][0].update(run="true"),
+    "with a second job": lambda flow: flow["jobs"].update(other=copy.deepcopy(flow["jobs"]["publish"])),
+}.items():
+    bad = copy.deepcopy(publish)
+    change(bad)
+    if not publish_faults(bad):
+        failed.append(f"publish {how} passes")
+
 ci = read("scripts", "ci.sh")
 gate, package = ci.find("\nscripts/release-tests.sh\n"), ci.find("\ndist=$root/dist\n")
 if gate < 0 or package < 0 or gate > package:
@@ -277,5 +311,6 @@ for how, swap in {"only in a comment": lambda run: f"true # {PANICS_CALL}", "ech
 if failed:
     sys.exit("FAIL: " + "; ".join(failed))
 print(f"PASS: {len(jobs)} release jobs stand alone behind the test gate, macOS under bash 5, all on our own machines; "
+      "publish runs by hand on the signing Mac; "
       f"pr checks stays on {HOSTED}, installs README's libraries and counts panics against the base; "
       f"pr verify runs scripts/verify.py on {', '.join(VERIFY_HOSTS)}")

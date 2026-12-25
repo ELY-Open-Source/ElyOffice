@@ -23,23 +23,15 @@ python3 "$root/scripts/compatibility.py" --check
 python3 "$root/scripts/release-gate.py" "$version"
 # This system's benchmark of this version, slowdowns explained.
 python3 "$root/tests/perf/baseline.py" --check "$version" "$os"
-: "${ELY_RELEASE_TOKEN:?the GitHub token that uploads}"
-# Only this script uploads: builds and tests never see it.
-export -n ELY_RELEASE_TOKEN
-repo=ELY-Open-Source/ElyOffice
-api=https://api.github.com/repos/$repo
-auth=(-H "Authorization: Bearer $ELY_RELEASE_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
-# pr.yml passed on this commit, or nothing ships.
 sha=$(git -C "$root" rev-parse HEAD)
-passed=$(curl -fsS "${auth[@]}" "$api/actions/workflows/pr.yml/runs?head_sha=$sha&status=success" |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["total_count"])' | tr -d '\r')
-[ "$passed" -ge 1 ] || {
-  echo "ci.sh: pr.yml has not passed on $sha; nothing is built" >&2
-  exit 1
-}
 : "${ELY_MICROSOFT_CLIENT_ID:?the Microsoft OAuth client ID}"
-: "${ELY_UPDATE_KEY:?the release key that signs update manifests}"
+# Windows and Linux only build; the Mac signs.
 if [ "$os" = macos ]; then
+  : "${ELY_RELEASE_TOKEN:?the GitHub token that uploads}"
+  : "${ELY_UPDATE_KEY:?the release key that signs update manifests}"
+  "$root/scripts/pr-passed.sh" "$sha"
+  # Only upload.sh uploads: builds and tests never see it.
+  export -n ELY_RELEASE_TOKEN
   : "${ELY_SIGN_IDENTITY:?the Developer ID Application certificate}"
   : "${ELY_NOTARY_PROFILE:?the notarytool keychain profile}"
   : "${ELY_INSTALLER_IDENTITY:?the Developer ID Installer certificate}"
@@ -162,85 +154,21 @@ case $os in
     ;;
 esac
 
-# Windows checkouts flatten symlinks; macOS and x86_64 Linux write source.
-if [ "$os" = linux ]; then
-  packaging/source.sh "$dist"
-fi
-
-# Each manifest names this version and this tag's files.
-for manifest in "$dist"/*.json; do
-  [ -e "$manifest" ] || continue
-  python3 -c 'import json, sys
-m = json.load(open(sys.argv[1], encoding="utf-8"))
-base = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/%s/" % sys.argv[3]
-bad = [a["url"] for a in m["assets"].values() if not a["url"].startswith(base)]
-if m["version"] != sys.argv[2] or bad:
-    sys.exit("ci.sh: %s says %s at %s, not %s under %s" % (sys.argv[1], m["version"], bad, sys.argv[2], base))' "$manifest" "$version" "$tag"
-done
-# The apps take no manifest without its signature.
-manifests=()
-for manifest in "$dist"/*.json; do
-  if [ -e "$manifest" ]; then manifests+=("$manifest"); fi
-done
-[ ${#manifests[@]} = 0 ] || ${inside[@]+"${inside[@]}"} packaging/sign.sh "${manifests[@]}"
-
-# Before each write: tag and checkout still on this commit.
-on_tag() {
-  local at head
-  at=$(curl -fsS "${auth[@]}" "$api/commits/refs/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])' | tr -d '\r')
-  head=$(git -C "$root" rev-parse HEAD)
-  [ "$at" = "$sha" ] && [ "$head" = "$sha" ] || {
-    echo "ci.sh: $tag is at $at and the checkout at $head, not $sha; nothing more is written" >&2
-    exit 1
-  }
+# A checkout moved while building ships nothing.
+head=$(git rev-parse HEAD)
+[ "$head" = "$sha" ] || {
+  echo "ci.sh: the checkout moved from $sha to $head while building" >&2
+  exit 1
 }
-# A pre-release, made by whichever platform comes first.
-release_id() { curl -fsS "${auth[@]}" "$api/releases/tags/$tag" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' | tr -d '\r'; }
-if ! id=$(release_id 2>/dev/null); then
-  on_tag
-  body="{\"tag_name\": \"$tag\", \"target_commitish\": \"$sha\", \"name\": \"Ely Office $version\", \"prerelease\": true}"
-  # Another platform may make it first (422); the read decides.
-  curl -fsS "${auth[@]}" -H "Content-Type: application/json" -d "$body" "$api/releases" >/dev/null || true
-  id=$(release_id)
+if [ "$os" = macos ]; then
+  ELY_RELEASE_TOKEN=$ELY_RELEASE_TOKEN scripts/upload.sh macos "$tag" "$sha"
+  exit
 fi
-names=()
-for file in "$dist"/*; do
-  [ -f "$file" ] || continue
-  name=$(basename "$file")
-  # Only x86_64 Linux publishes the source.
-  if [ "$os" != linux ] && [[ $name == *-source.tar* ]]; then
-    echo "ci.sh: $name is x86_64 Linux's to upload"
-    continue
-  fi
-  names+=("$name")
-done
-# Asset names, states and digests, 100 per page; strip CRLF.
-have=
-for ((page = 1; ; page++)); do
-  got=$(curl -fsS "${auth[@]}" "$api/releases/$id/assets?per_page=100&page=$page" |
-    python3 -c 'import json, sys; print("\n".join("%s\t%s\t%s" % (a["name"], a["state"], a.get("digest") or "") for a in json.load(sys.stdin)))' | tr -d '\r')
-  [ -n "$got" ] || break
-  have+=$got$'\n'
-done
-# Never replace a published file; same bytes skip, others stop.
+# The Mac compares what arrives with these.
 cd "$dist"
-send=()
-for name in "${names[@]}"; do
-  old=$(awk -F'\t' -v name="$name" '$1 == name { print $2 " " $3 }' <<<"$have")
-  if [ -z "$old" ]; then
-    send+=("$name")
-  elif [ "$old" = "uploaded sha256:$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$name")" ]; then
-    echo "ci.sh: $name is already in $tag"
-  else
-    echo "ci.sh: $name is in $tag as $old, not these bytes; nothing is uploaded (a correction is by hand, docs/standing.md)" >&2
-    exit 1
-  fi
+files=()
+for file in *; do
+  if [ -f "$file" ]; then files+=("$file"); fi
 done
-for name in ${send[@]+"${send[@]}"}; do
-  on_tag
-  echo "ci.sh: uploading $name"
-  curl -fsS "${auth[@]}" -H "Content-Type: application/octet-stream" --data-binary "@$name" \
-    "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" >/dev/null
-done
-on_tag
-echo "ci.sh: $os uploaded to $tag"
+sha256sum "${files[@]}" >SHA256SUMS
+echo "ci.sh: $os built from $sha, SHA256SUMS $(sha256sum SHA256SUMS | cut -d ' ' -f 1)"

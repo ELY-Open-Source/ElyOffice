@@ -4271,13 +4271,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.47 #271 之三：`ely-doc formula insert|list|set`（下一节做，不挡 0.1.23）。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
 
 - [!] R30.72 发布的 Windows、Linux 两端在台式机上直接跑（R30.90 第 3 轮后的替换）
-  - 改：`scripts/release-here.sh`，`release.yml` 只留 macOS 两个任务；`scripts/ci.sh` 不把上传令牌传给构建与测试；`packaging/linux/container.sh` 带 `--init`，不再传令牌
+  - 改：`scripts/release-here.sh`（已移除），`release.yml` 只留 macOS 两个任务；`scripts/ci.sh` 不把上传令牌传给构建与测试；`packaging/linux/container.sh` 带 `--init`，不再传令牌
   - 审 r1 打回八处（`tasks/reviews/R30-ah-r1.md`），都改：限时从头包住取代码到上传，09:00 按时区算出时刻；同一端已在跑即拒绝；先建日志与目录；清掉 GH_TOKEN、GITHUB_TOKEN；三处漏改的说明
   - 审 r2 打回五处（`tasks/reviews/R30-ah-r2.md`），都改：到点的时刻交给构建的 shell 自己算，已过即不起；是否在跑看真实进程（Ubuntu 以 `flock` 由构建各进程持有，Windows 查带标记的进程），不再记 pid；启动以建目录互斥
   - 测（替身 `ci.sh`，两端）：已过点即不起；同时起两份只有一份构建；强杀启动者（Linux 连 `wsl.exe` 一起）后再起被拒，构建到点自己停；其后能重新起；子进程看不到上传令牌。没有以真的 `ci.sh` 跑过
   - 审 r3 打回三处（`tasks/reviews/R30-ah-r3.md`），三轮用满未过；修复见 R30.73
 
-- [ ] R30.73 R30.72 第 3 轮的修复：`scripts/release-here.sh` 判断是否在跑
+- [ ] R30.73 R30.72 第 3 轮的修复：`scripts/release-here.sh`（已移除） 判断是否在跑
   - 改：占位目录 `~/ely-ci/<端>.running` 从启动持有到写完末行；Windows 的标记按整个参数精确匹配，进程信息读不到即按在跑拒绝
   - 测（替身 `ci.sh`，两端）：旁边有参数含同样字样的进程时照常能起；同时起两份只有一份构建；启动者被强杀后再起被拒，占位目录被提早删掉也被拒；到点停后能重新起，无残留
   - 审 r1 打回一处（`tasks/reviews/R30-ai-r1.md`），已改：进程只查一次，结果里找不到脚本自己即按在跑拒绝
@@ -4397,7 +4397,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
-  - 待办：拆法先问 advisor；`scripts/release-here.sh`、`tests/scripts/workflows.py`、AGENTS.md、`docs/standing.md`、`docs/decisions.md`、两份 README 随改
+  - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去
+  - 已测（2026-12-25，WSL）：`ci-upload.sh`、`ci-share.sh`、`source-rules.sh`、`workflows.py` 皆过，新加取回的包被改、缺件、换散列、名字带路径与 `pr.yml` 未过的反例
+  - 2026-12-25 00:38（纽约）台式机非正常关机，`scripts/ci.sh`、`tests/scripts/workflows.py` 与两份 README 未提交的改动成了空字节；按原文重建，字节数与原来逐一相同，下面的测试在重建后重跑
+  - 待办：`publish.yml` 未在真的运行器上跑过；`container.sh` 只认 Docker，ExoRig 的 Linux 机没有，见 R30.81；过审后 R30.73 随脚本删去一并勾选
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 
 - [ ] R30.94 （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含 `C:/Users/<账户>/` 一类路径（应用、内核与 worker 都有）。Rust 的 `--remap-path-prefix` 与内核的编译选项如何处理，未查
@@ -4433,6 +4436,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 第三遍（daadef83，补齐字体与“文档”目录）：工作区 3593 过、4 败、13 忽略，vendor 1363 过、1 败、3 忽略；五条皆因 gVisor 缺 `/proc` 文件或没有 systemd：autogroup 一条见 R30.89，其余四条见 R30.95
   - 990fbfe7 的内核重编成（2026-12-25T05:23Z 前，增量 1 分 34 秒）：`scripts/share-check.sh` 过，内核 d65ff6ec，厂商名只一行且相符；引擎存档已换。待办：以修好 R30.95 的提交重跑全量测试
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
+  - 待办（挡 0.1.23）：`packaging/linux/container.sh` 没有 Docker 时改以 `unshare` 加 `chroot` 进 AlmaLinux 8，否则 `ci.sh linux` 在该机上停在核 cargo 那步
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
@@ -4458,7 +4462,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 用户 2026-12-24 定（取代上面 7884 与 Omarchy 的待办；其中构建机一项又由用户 2026-12-25 的决定取代，见 R30.96，时段与冻结照旧）：Windows 在台式机、Linux 在同机 WSL `Ubuntu-26.04`（huacnlee/cargo，AlmaLinux 8 容器）构建；编译与发布只在纽约时间 01:00 至 09:00；周五 12:00 只冻结
   - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，已由 R30.74 改快
   - 已由 R30.96 取代：WSL Ubuntu 建引擎与台式机跑全量 verify 都不再做；R30.67、R30.68、R30.71 欠的 Windows 结果由 ExoRig Windows 的全量测试补（R30.80）
-  - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh` 直接跑 `ci.sh`，另立 R30.72 复审
+  - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh`（已移除） 直接跑 `ci.sh`，另立 R30.72 复审
   - 待办：发布前的全量测试在发布用的机器上、经发布的同一种会话跑（两台 ExoRig 机器经其代理，Mac 经自托管 worker），先查出环境问题
   - 待办：0.1.23 的基准与装后首开记录在哪里量，随 R30.96 定（云机器没有显卡）；换了机器即与 0.1.22 不可比，写明；重启后首开不再量（用户 2026-12-24 定，0.1.23 起永久），门与 `tests/perf/firsts.py` 里已去掉
   - 7884 的运行器起不来是另一件事，已修：虚拟机时钟快五小时，GitHub 拒发令牌；设 `RealTimeIsUniversal`=1 后运行器曾上线，随第三次失联又离线

@@ -73,7 +73,7 @@ chmod +x "$work/bin/dbus-run-session"
 clone() { # os
   local at=$work/$1 source='d=$1; touch "$d/ElyOffice-V-c0ffee-source.tar.gz" "$d/ElyOffice-V-c0ffee-upstream-source.tar.gz" "$d/ElyOffice-V-c0ffee-libreoffice-external-source.tar"'
   mkdir -p "$at/scripts" "$at/packaging/macos" "$at/packaging/linux"
-  cp "$root/scripts/ci.sh" "$root/scripts/release-tests.sh" "$at/scripts/"
+  cp "$root/scripts/ci.sh" "$root/scripts/upload.sh" "$root/scripts/pr-passed.sh" "$root/scripts/release-tests.sh" "$at/scripts/"
   # The gates' own rules are release-gate.sh's to test.
   mkdir -p "$at/tests/perf"
   printf 'import os, sys\nsys.exit(1 if os.environ.get("GATE_FAILS") == sys.argv[0].rsplit("/", 1)[1] else 0)\n' |
@@ -98,13 +98,33 @@ clone() { # os
   write packaging/linux/package.sh :
   write packaging/linux/bundle.sh 'mkdir -p dist; echo "${BYTES:-a}" >dist/ely-office-'"$1"'.deb; touch dist/ElyOffice-'"$1"'.AppImage; fake-manifest dist/ely-office-'"$1"'.json; fake-manifest dist/ely-doc-'"$1"'.json'
 }
+# macOS in one run; Linux builds, then uploads.
 go() { # os
   rm -f "$STATE.moved"
-  TAG_AT=${TAG_AT:-$(git -C "$work/$1" rev-parse HEAD)} V=$version \
-    CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
-    ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused \
-    ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
-    "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
+  if [ "$1" = macos ]; then
+    TAG_AT=${TAG_AT:-$(git -C "$work/$1" rev-parse HEAD)} V=$version \
+      CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
+      ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused \
+      ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
+      "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
+    return
+  fi
+  build "$1" && fetch "$1" && publish "$1"
+}
+build() { # os
+  env -u ELY_RELEASE_TOKEN -u ELY_UPDATE_KEY V="$version" CI_OS="$1" PATH="$work/bin:$PATH" ELY_SHARE="$work/share" \
+    ELY_MICROSOFT_CLIENT_ID=unused "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
+}
+fetch() { # os; $TAMPER runs in the arrived folder
+  rm -rf "$work/arrived"
+  cp -r "$work/$1/dist" "$work/arrived"
+  (cd "$work/arrived" && eval "${TAMPER:-:}")
+}
+publish() { # os
+  local sha sums
+  read -r sha sums < <(sed -n "s/^ci.sh: $1 built from \\([0-9a-f]*\\), SHA256SUMS \\([0-9a-f]*\\)$/\\1 \\2/p" "$work/$1.out")
+  TAG_AT=${TAG_AT:-$sha} V=$version CI_OS=$1 PATH=$work/bin:$PATH ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused \
+    "$work/$1/scripts/upload.sh" "$1" "v$version" "$sha" "$work/arrived" "${SUMS:-$sums}" >>"$work/$1.out" 2>&1
 }
 run() { # os
   clone "$1"
@@ -132,17 +152,26 @@ for os in macos linux; do
   done
 done
 # A failed gate, or pr.yml not passed, builds nothing.
-for check in compatibility.py release-gate.py baseline.py pr; do
-  clone linux
-  : >"$CARGO_LOG"
-  case $check in
-    pr) ! PR_PASSED=0 go linux || fail "linux released a commit pr.yml did not pass" ;;
-    *) ! GATE_FAILS=$check go linux || fail "linux released past a failing $check" ;;
-  esac
-  [ ! -s "$CARGO_LOG" ] || fail "linux built past a failing $check: $(cat "$CARGO_LOG")"
-  [ ! -s "$STATE" ] || fail "linux uploaded past a failing $check: $(cat "$STATE")"
-  rm -rf "${work:?}/linux"
+for os in macos linux; do
+  for check in compatibility.py release-gate.py baseline.py; do
+    clone "$os"
+    : >"$CARGO_LOG"
+    ! GATE_FAILS=$check go "$os" || fail "$os released past a failing $check"
+    [ ! -s "$CARGO_LOG" ] || fail "$os built past a failing $check: $(cat "$CARGO_LOG")"
+    [ ! -s "$STATE" ] || fail "$os uploaded past a failing $check: $(cat "$STATE")"
+    rm -rf "${work:?}/$os"
+  done
 done
+clone macos
+: >"$CARGO_LOG"
+! PR_PASSED=0 go macos || fail "macos released a commit pr.yml did not pass"
+[ ! -s "$CARGO_LOG" ] || fail "macos built a commit pr.yml did not pass: $(cat "$CARGO_LOG")"
+# Linux builds without a token to ask; its upload asks.
+clone linux
+! PR_PASSED=0 go linux || fail "linux uploaded a commit pr.yml did not pass"
+grep -q "pr.yml has not passed on" "$work/linux.out" || fail "linux stopped elsewhere: $(cat "$work/linux.out")"
+[ ! -s "$STATE" ] && [ ! -s "$STATE.made" ] || fail "uploaded a commit pr.yml did not pass: $(cat "$STATE")"
+rm -rf "${work:?}/macos" "${work:?}/linux"
 # Standard Cargo, on a host or inside, builds nothing.
 while read -r os host inside where; do
   clone "$os"
@@ -243,6 +272,21 @@ made_none() { [ ! -s "$STATE.made" ] || fail "a release made $1: $(cat "$STATE.m
 refused "with its tag elsewhere" TAG_AT=0000000000000000000000000000000000000000
 grep -q "nothing more is written" "$work/linux.out" || fail "tag elsewhere: $(cat "$work/linux.out")"
 made_none "with the tag elsewhere"
+# What arrives must be what the build's log names.
+refused "with a changed package" 'TAMPER=echo b >ely-office-linux.deb'
+grep -q "ely-office-linux.deb: FAILED" "$work/linux.out" || fail "changed package: $(cat "$work/linux.out")"
+made_none "with a changed package"
+refused "with a missing package" 'TAMPER=rm ely-office-linux.deb'
+made_none "with a missing package"
+refused "with new sums over a changed package" 'TAMPER=echo b >ely-office-linux.deb; sha256sum ely* Ely* >SHA256SUMS'
+grep -q "SHA256SUMS has sha256" "$work/linux.out" || fail "changed sums: $(cat "$work/linux.out")"
+made_none "with new sums over a changed package"
+outside=$(printf '%064d  ../outside\n' 0 | tee "$work/outside" | sha256sum | cut -d ' ' -f 1)
+export SUMS=$outside
+refused "with a file outside its folder" "TAMPER=cp $work/outside SHA256SUMS"
+unset SUMS
+grep -q "names '../outside', not a plain file" "$work/linux.out" || fail "file outside: $(cat "$work/linux.out")"
+made_none "with a file outside its folder"
 refused "from a checkout moved mid-release" MOVE_CHECKOUT=1
 grep -q "nothing more is written" "$work/linux.out" || fail "checkout moved: $(cat "$work/linux.out")"
 made_none "from a moved checkout"
@@ -252,4 +296,4 @@ made_none "with a stale manifest version"
 refused "with manifest URLs under another tag" MANIFEST_TAG=v0.0.1
 grep -q "download/v0.0.1/x" "$work/linux.out" || fail "stale URL tag: $(cat "$work/linux.out")"
 made_none "with manifest URLs under another tag"
-echo "ci-upload: strict gate first; x86_64 Linux alone uploads source; a published file is never replaced; each write checks the tag and the checkout"
+echo "ci-upload: strict gate first; Linux builds without secrets and uploads only the bytes its log names; x86_64 Linux alone uploads source; a published file is never replaced; each write checks the tag and the checkout"

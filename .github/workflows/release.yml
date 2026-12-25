@@ -1,4 +1,4 @@
-# Tags build macOS; scripts/release-here.sh builds Windows and Linux.
+# Tags build macOS; publish.yml uploads Windows and Linux.
 name: release
 on:
   push:

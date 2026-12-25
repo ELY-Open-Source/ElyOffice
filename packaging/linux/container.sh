@@ -19,5 +19,4 @@ docker run --rm --init --user "$(id -u):$(id -g)" -v "$root:$root" ${share[@]+"$
   -e HOME="$root/target/alma8-home" -e CARGO_HOME="$root/target/alma8-cargo" \
   -e PKG_CONFIG_PATH="$root/engines/openssl/lib/pkgconfig" \
   -e ELY_MICROSOFT_CLIENT_ID \
-  -e ELY_UPDATE_KEY \
   "$image" "$@"

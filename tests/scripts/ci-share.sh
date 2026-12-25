@@ -29,7 +29,7 @@ chmod +x "$work/bin/getconf"
 attempt() { # name, setup; sets status, writes the output
   local clone=$work/$1
   mkdir -p "$clone/scripts" "$clone/packaging/macos" "$clone/packaging/linux"
-  cp "$root/scripts/ci.sh" "$clone/scripts/"
+  cp "$root/scripts/ci.sh" "$root/scripts/pr-passed.sh" "$clone/scripts/"
   mkdir -p "$clone/tests/perf"
   : | tee "$clone/scripts/compatibility.py" "$clone/scripts/release-gate.py" >"$clone/tests/perf/baseline.py"
   git -C "$clone" init -q
