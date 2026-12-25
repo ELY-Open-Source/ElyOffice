@@ -4481,13 +4481,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.106 main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.23：CI 不绿即不发）
   - 所见：c628abe1 的 pr（运行 51758957709）windows 的 verify 首次败在 `scripts/fetch-tessdata.sh`，`--retry 3` 约 7 秒内用完仍是 503；同一原因此前败过两次（R30.76、93beaf32）
   - 改：`pr.yml` 的 verify 以 `actions/cache`（v6.1.0，钉提交）缓存 `engines/tessdata`，键含系统与该脚本的散列；取回后脚本照旧逐个核散列，不符即重取。各系统头一次成功的运行才存下，在那之前仍会遇到 503
+  - 审 r1 通过（1ee82604，`tasks/reviews/R30-bb-r1.md`，与 R30.107 合审）
   - 假设：仓库缓存已 10.8 GB（多为 CodeQL 的数据库），过了默认的 10 GB 上限，按最久未用的先清；本条 8.6 MB、每次运行都用，不会先被清
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，其后一次运行的日志里三个系统都从缓存取回
 
 - [ ] R30.107 组件库 main 的 CI 红（b9ea75c1，运行 51754228831），两处，都不影响产品
   - 所见：ubuntu 的 gate 败于 ely-core 的 forms 测试 choices 模块 1097 行，过了它的 1000 行上限，是 R30.97 至 R30.101 加的下拉框用例；推送前只跑了测试与 clippy，没跑它的行数规则。windows 的 gate 败于 `references_and_long_runs_read_as_a_browser_reads_them`：读时钟，限 2 秒，托管机器用了 2.13 秒。macOS 的 gate 被取消
-  - 改（组件库 b9ea75c1..6f852d37，本地两个提交）：下拉框的用例与辅助代码原样移到新的 combobox 模块（原文件 579 行，新文件 525 行）；计时改为该库已有的数步（`work::linear`：输入 4 倍，步数须少于 8 倍），数的是 `guarded` 的循环与 `html::reference` 扫过的长度
+  - 改（组件库 b9ea75c1..6c2c32c4，三个提交）：下拉框的用例与辅助代码原样移到新的 combobox 模块（原文件 579 行，新文件 525 行）；计时改为该库已有的数步（`work::linear`：输入 4 倍，步数须少于 8 倍），数的是 `guarded` 的循环与 `html::reference` 扫过的长度
   - 测（Mac arm64，Rust 1.100.1）：移动前后 ely-core 的测试名相同，皆 721 条；ely-core 721 过、ely-documents 664 过；全工作区 clippy -D warnings、fmt 过。反例：让 `reference` 一直扫到分号，新测试败（输入 4 倍，步数 16 倍）
+  - 审 r1 打回一处（`tasks/reviews/R30-bb-r1.md`），属实，已改：组件库 ely-core 的 AGENTS.md 列着读时钟的测试，仍算上这一条；去掉它，八处十二条改为七处十一条
   - 假设：只动测试与只在测试里计数的调用，本仓库的 pin 不为它再换，仍在 b9ea75c1；下次扫描按常规跟上
   - 完成标准：reviewer 过审，推送后组件库 main 的 CI 为绿
 
