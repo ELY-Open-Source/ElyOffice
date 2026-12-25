@@ -4516,6 +4516,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 其间三个提交是 R30.107、R30.108 审过的：`Combobox` 的测试移到单独的文件，另加记录；产品代码无变化。组件库该提交的 CI 绿（运行 51769420687，第 3 次）
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；`cargo metadata --locked` 过，31 个包都在新提交
   - 审 r1 打回三处（`tasks/reviews/R30-be-r1.md`），皆属实，已改：补扫记录漏了被取消的 CodeQL 与 4c6c032f 的失败，本条的完成标准漏了 verify
+  - 审 r2 通过（3a34c78d，`tasks/reviews/R30-be-r2.md`）；已推送，待 main 的 CI 与有内核的 verify
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，有内核的机器上 `python3 scripts/verify.py` 通过；四端的全量测试随发布的提交跑
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
