@@ -369,7 +369,11 @@ mod tests {
     struct Fonts(Vec<Vec<String>>, &'static str, Vec<gpui::SharedString>);
 
     fn fonts(now: &'static str, listed: &[&'static str]) -> Fonts {
-        Fonts(Vec::new(), now, listed.iter().map(|&font| font.into()).collect())
+        Fonts(
+            Vec::new(),
+            now,
+            listed.iter().map(|&font| font.into()).collect(),
+        )
     }
 
     const LISTED: [&str; 3] = ["SimSun", "Noto Sans", "Ely Alias Sans"];
@@ -454,7 +458,11 @@ mod tests {
             let ran = window
                 .update(&mut cx, |fonts, _, _| fonts.0.clone())
                 .expect("the window lives");
-            assert_eq!(ran, [["format.font", "Ely Alias Sans"]], "{typed} from {now}");
+            assert_eq!(
+                ran,
+                [["format.font", "Ely Alias Sans"]],
+                "{typed} from {now}"
+            );
         }
     }
 

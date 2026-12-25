@@ -4447,6 +4447,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已测（Mac arm64，6307d532 加本改动）：新用例在 pin 8756fcc6 上败（送出当前字体），b9ea75c1 上过；`ely-office` panel 10 过、`ely-ui` settings 45 过，全工作区 clippy -D warnings 过
   - 审 r1 打回一处（`tasks/reviews/R30-az-r1.md`），属实，已改：上面“测”一行原写成内核收到
   - 审 r2 通过（325dd939，`tasks/reviews/R30-az-r2.md`）；已推送，待两边的 CI
+  - 推送后 main 的 pr 败（0a2e1568，运行 51755424702，ubuntu 的 verify 只败在 format）：本条新加的测试代码（`crates/ely-office/src/panel.rs` 两处）没过 `cargo fmt --check`，600a66fd、f401c9ca 同样会败；已按 rustfmt 换行，全仓 `cargo fmt --all -- --check` 过，代码内容不变。同一次运行的 macOS 任务是没分到机器
   - 完成标准：reviewer 过审，推送后 main 的 CI 与组件库的 CI 为绿
 
 - [!] R30.103 Windows 云机器测试与内核查出的两处（挡 0.1.23）：ElyDoc 选替代字体的测试点错行；厂商名变了，内核文件的“公司”一栏不变
