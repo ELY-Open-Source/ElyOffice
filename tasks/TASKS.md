@@ -4321,6 +4321,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测（本机，curl 8.23.0，替身服务器）：`--retry 3` 对 408、429、500、502、503、504 各请求 4 次，对 404、501、505 只请求 1 次
   - 审 r1 打回三处（`tasks/reviews/R30-ap-r1.md`），都在说明与记录里，已改：重试的状态码写宽了；MuPDF 的取法写错；R30.76 还留着旧待办
   - 审 r2 通过（f509a3ff，`tasks/reviews/R30-ap-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
+  - 又见（加重试之前的提交）：93beaf32 的 Windows verify 同样败在取 OCR 数据的 503；bf480aca 的 macOS verify 没分到机器
   - macOS 的 verify 分不到托管机器时不改代码，重跑该次失败的任务
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
@@ -4356,11 +4357,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
-  - 进行中：2026-12-25T03:00Z 起在 `~/ely-ci/ElyOffice` 跑 `scripts/share-check.sh` 与 `scripts/release-tests.sh`（796bf4c3，内核 ebd71f99，6 个并行任务，盘余低于 15 GB 即停），日志在该检出的 `.work/full.log`（本机，未入库）、`.work/full.status`（本机，未入库）
+  - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
   - 已探：停机恢复后整块系统盘都在（2026-12-25T02:24Z）。进行中：02:38Z 起装工具、建引擎、全量编译与测试，提交 daadef83；该机的 Codex 只收到提示的第一行，派活须写成一行
+  - 第一轮（2026-12-25T02:38Z 至 03:16Z）：Visual Studio 没装上（安装程序退出 5003，`0x80096004`，签名证书 PartialChain），故没有 `link.exe`，工作区编译退出 101，没有测试跑起来；huacnlee/cargo、CMake、Cygwin、MinGit、git-lfs 等已装好
+  - 因：该机 80 端口出不去（www.microsoft.com 与 crl.microsoft.com 的 80 不通、443 通），取不到中间证书与吊销列表。已从微软的 HTTPS 地址补中间证书与吊销列表，PartialChain 已消，联网查吊销仍不过。下一轮已排：由安装程序自己验签重试，不关任何校验、不加根证书
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
