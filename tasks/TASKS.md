@@ -4484,6 +4484,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设：仓库缓存已 10.8 GB（多为 CodeQL 的数据库），过了默认的 10 GB 上限，按最久未用的先清；本条 8.6 MB、每次运行都用，不会先被清
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，其后一次运行的日志里三个系统都从缓存取回
 
+- [ ] R30.107 组件库 main 的 CI 红（b9ea75c1，运行 51754228831），两处，都不影响产品
+  - 所见：ubuntu 的 gate 败于 ely-core 的 forms 测试 choices 模块 1097 行，过了它的 1000 行上限，是 R30.97 至 R30.101 加的下拉框用例；推送前只跑了测试与 clippy，没跑它的行数规则。windows 的 gate 败于 `references_and_long_runs_read_as_a_browser_reads_them`：读时钟，限 2 秒，托管机器用了 2.13 秒。macOS 的 gate 被取消
+  - 改（组件库 b9ea75c1..6f852d37，本地两个提交）：下拉框的用例与辅助代码原样移到新的 combobox 模块（原文件 579 行，新文件 525 行）；计时改为该库已有的数步（`work::linear`：输入 4 倍，步数须少于 8 倍），数的是 `guarded` 的循环与 `html::reference` 扫过的长度
+  - 测（Mac arm64，Rust 1.100.1）：移动前后 ely-core 的测试名相同，皆 721 条；ely-core 721 过、ely-documents 664 过；全工作区 clippy -D warnings、fmt 过。反例：让 `reference` 一直扫到分号，新测试败（输入 4 倍，步数 16 倍）
+  - 假设：只动测试与只在测试里计数的调用，本仓库的 pin 不为它再换，仍在 b9ea75c1；下次扫描按常规跟上
+  - 完成标准：reviewer 过审，推送后组件库 main 的 CI 为绿
+
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
   - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去
