@@ -4455,8 +4455,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：行的标记带上字体名（`apps/ely-doc/src/stand_ins.rs`），测试文档缺两种字体；`scripts/lo-resources.sh` 在 make 前见到 `include/default.rc` 不比配置新，即更新它的时间，每次配置只一回，不删任何文件，由 `scripts/build-libreoffice.sh` 调用
   - 测：`tests/scripts/lo-resources.sh` 在 Windows、WSL、Mac 过，已接进 `pr.yml`；`a_picked_stand_in_is_saved_and_named_until_automatic_again` 用两种缺失字体的文档，在 Mac arm64 带内核跑：旧标记败（等不到所选字体存下），改后字体四条全过，`ely-doc` clippy 过
   - 审 r1 打回一处（`tasks/reviews/R30-ba-r1.md`），属实，已改：原以资源文件与配置比新旧，停建目标遗留的旧资源会使每次构建都重编；改为只比 `default.rc` 与配置。新用例在上一版脚本上败，改后在 Windows、WSL、Mac 过
+  - 审 r2 打回一处（`tasks/reviews/R30-ba-r2.md`），属实，已改：第 1 轮记录缺首行结论；代码无异议。advisor：根因是记录漏写，另 282 份旧记录的结论要逐份考证，不在本条
   - 待办：Windows 云机器上增量重编内核，核 `soffice.bin`、`sal3.dll`、`mergedlo.dll` 的“公司”为厂商名，`scripts/share-check.sh` 过；该测试在那里过
   - 完成标准：reviewer 过审，上面待办做完
+
+- [ ] R30.104 （下一节做，不挡 0.1.23）`tests/scripts/records.py` 查不到 R30 节“已勾选而末轮未过”的条目：它按任务编号找审查记录，本节的记录以批次命名（如 R30-ba 对 R30.103）；缺首行结论也不报（R30.103 审 r2 与 advisor 查出）
+  - 完成标准：批次记录能对到任务，已勾而末轮未过即败，有反例测试；旧记录缺首行的（2026-12-25 有 282 份）怎么办先定
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
