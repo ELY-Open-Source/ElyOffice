@@ -4301,8 +4301,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 假设 A：用户点名 Linux arm64，即恢复该端，取代 2026-11-16“Linux 不出 arm64”；从 0.1.24 起发（advisor：带引擎的全量测试没跑过，更新清单一旦发出就得一直供）；Windows arm64 仍不出
 - 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00（用户 2026-12-24 21:28 纽约再定：三台先完整开始编译，再改其他的）；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
 - 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
-- 假设 D：`ELY_UPDATE_KEY` 不放到租来的机器；云机器只编译、测试、出包，清单在台式机上签名与上传
-- 0.1.23 照 6c56bfa3 的安排发（Mac 两个任务，台式机的 Windows 与 WSL Ubuntu；Linux 只出 x86_64）。R30.80 至 R30.83 不挡它：冻结后先做挡发布的余项，轮到 90 时这四条没做完的即跳过，在建下一节的那次提交里搬进下一节续做；冻结时没有 `release-tests.sh` 通过记录的云机器，本版不用（advisor）
+- 用户 2026-12-25 00:15 纽约定（取代原假设 D）：0.1.23 起 Windows x64、Linux x86_64 就在云机器上编译与全量测试，不用台式机与 WSL；签名密钥不放上云，签名只在 Mac 的 worker 上做
+- 0.1.23 由 Mac 与云机器发（上一行），故 R30.80、R30.81 与 R30.96 挡 0.1.23；先前依 advisor 定的“0.1.23 照 6c56bfa3 的安排、云机器不挡它”作废
 - 已知限制：ExoRig 机器最长开 24 小时、空闲 60 分钟即停，没有 SSH，只能经它的 Codex 代理下命令
 
 - [!] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks 与 ubuntu、Windows、macOS 的 verify，四个任务同一条测试，运行 51703014047）
@@ -4383,6 +4383,17 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办（12-25 01:00 起）：台式机、Mac 两棵树重建，WSL 新建；重建后核 Windows 内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。各云机器上 daadef83 建的内核同样要重建，才能过新的检查
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 
+- [ ] R30.95 云机器上的测试环境：没有 `/proc/thread-self/schedstat`（gVisor）时 ely-ui `stalls` 三条必败；没有 systemd 时 zbus 的 `fdpass_systemd` 必败（挡 0.1.23 的 Linux 端）
+  - 因：`ely_platform::cpu::thread_waited` 在 Linux 上把“没有这个文件”当成出错，卡顿监视随即停下；macOS 与 Windows 不提供等待时间，本就报“held”
+  - 改：Linux 上没有该文件即回 None，与 macOS、Windows 同样处理，其余读取错误照旧报错；两条测试按有没有等待时间核对，饥饿那条在没有时报 SKIP；`tests/scripts/vendor-tests.sh` 在没有 `/run/systemd/system` 时跳过 `fdpass_systemd` 并报 SKIP
+  - 测（Mac arm64，990fbfe7 加本条改动）：`stalls` 两条与 `cpu` 一条过，两个 crate 的 clippy 过；macOS 走的就是没有等待时间的分支。Linux 上未编译、未跑，随云机器的全量测试跑
+  - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
+
+- [ ] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
+  - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
+  - 待办：拆法先问 advisor；`scripts/release-here.sh`、`tests/scripts/workflows.py`、AGENTS.md、`docs/standing.md`、`docs/decisions.md`、两份 README 随改
+  - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
+
 - [ ] R30.94 （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含 `C:/Users/<账户>/` 一类路径（应用、内核与 worker 都有）。Rust 的 `--remap-path-prefix` 与内核的编译选项如何处理，未查
 
 - [ ] R30.92 （下一节做，不挡 0.1.23）Linux 没设“文档”目录（没有 `~/.config/user-dirs.dirs`）时，新文档不能保存、导出：`ely_office::folder` 回 None，应用报 `error.no_documents` 即止；ElyMail 的导入导出在同样情形下用用户目录。R30.81 的测试查出
@@ -4390,6 +4401,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
   - 进行中：Lody 会话 294f6aea，02:36Z 起从头建内核、全量编译、出包、全量测试，提交 daadef83 加恢复的六个文件
   - 已测（2026-12-24T21:52Z，6aa05aba 加该改动）：引擎、七个应用与四种包建成，1 小时 18 分，最高 GLIBC_2.28，`scripts/share-check.sh` 过；带引擎的全量测试未跑
+  - 又测（daadef83，2026-12-25T02:37Z 至 04:36Z）：内核从头建 38 分 31 秒，工作区编译 5 分 51 秒，四种包建成且 glibc 核过；全量测试 3597 过、1 败、13 忽略，败的一条因没有衬线中文字体；vendor 只败 `fdpass_systemd`，见 R30.95。环境须设 `XDG_RUNTIME_DIR`、`LANG=C.UTF-8`、“文档”目录并清掉 `GIT_*`；16 路并行链接时曾因内存用尽被杀
+  - 990fbfe7 的内核重编中（2026-12-25T05:16Z 起），已让它装 Noto CJK
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
@@ -4411,6 +4424,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
   - 进展（daadef83）：内核 37 分 17 秒建成，`scripts/share-check.sh` 过，247 个补丁皆在；工作区编译 1 分 42 秒；四种安装包打成，`tests/scripts/linux-glibc.sh` 核 338 个 ELF 皆不超 GLIBC 2.28。引擎已存进 `/workspace`
   - 全量测试第二遍 3589 过、8 败、13 忽略，第三遍在跑（补了中文字体与“文档”目录）。gVisor 没有 `/proc/thread-self/schedstat` 与 autogroup：前者使 ely-ui `stalls` 的三条测试必败，后者见 R30.89
+  - 第三遍（daadef83，补齐字体与“文档”目录）：工作区 3593 过、4 败、13 忽略，vendor 1363 过、1 败、3 忽略；五条皆因 gVisor 缺 `/proc` 文件或没有 systemd：autogroup 一条见 R30.89，其余四条见 R30.95
+  - 990fbfe7 的内核重编中（2026-12-25T05:16Z 起）；其后以修好 R30.95 的提交重跑全量测试
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
