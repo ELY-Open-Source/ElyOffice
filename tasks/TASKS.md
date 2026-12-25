@@ -4397,7 +4397,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r3 通过（20a350c5，`tasks/reviews/R30-ar-r3.md`）。待办：两台 Linux 的全量测试过后勾选
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
-- [ ] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
+- [!] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
   - 所知（读代码）：内核固定以 `Language=en-US` 载入（`crates/ely-lok/src/worker.rs`），字体列表 `.uno:ElyCharFontNames` 的键即英文家族名；`ely_office::panel::font_box` 把同一字符串作值与显示名，三个文档应用共用；#226（R29.25）只补了当前段落的名字
   - 待办：下拉项按界面语言显示字体自带的家族名，中英文名都能搜到，提交给内核的仍是内核列出的名字；文档里的原名不动
   - 改：`crates/ely-ui/src/settings/fonts/names.rs`（新）在后台以 `fontdb` 0.23（锁文件里已有，此前只是间接依赖）读系统字体各语言的家族名，行的标签取界面语言的名字，另一名作注，值仍是内核列出的名字；`ely_office::panel::font_box` 与 `ely_ui` 的 `FontBox`（ElyDoc 的替代字体、ElyTable 设置的默认字体）共用；第一次画字体框时读一次，每次打开列表再读
@@ -4407,6 +4407,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回七处（`tasks/reviews/R30-av-r1.md`），皆属实，已改：读取途中又要求读的，读完再读一次；同一家族各字面的名字合并；另一名依次取内核列的、英文的、字体自带的任一名，各界面语言都能搜到；字体框的测试只用样本字体；组件库改为聚焦时不动框内文字，旧标签不当搜索词，失焦再换，选中值变了照原逻辑。新增测试在组件库上一版修复上败三条，改后 forms 179 过；`ely-ui` settings 44 过、`ely-office` panel 10 过，clippy 过（Mac arm64）
   - 审 r2 打回三处（`tasks/reviews/R30-av-r2.md`），皆属实；第 2 次打回，已问 advisor：根因是记了“上次画出的标签”，该记“组件自己填进框里、没被动过的文字”。已照改：每帧框内文字不是组件填的即不再跟随，未聚焦才换；点选别的行不算填过；选项晚到时非 `free` 的框填上标签。注里列出其余全部名字。advisor 要求的六组状态各有测试
   - 已测（Mac arm64）：组件库新测试在上一版修复上败三条，改后 forms 182 过，`cargo fmt --check` 过；四个名字的字体在日文界面以任一名字都搜到、送出内核的名字，160 px 宽的框里标签未被注挤掉；`ely-ui` settings 45 过、`ely-office` panel 10 过，clippy 过
+  - 审 r3 打回两处（`tasks/reviews/R30-av-r3.md`），三轮用满未过：未解决的是同一家族各字面的译名没有并到每个名字下，以及 `free` 模式下标签相同的两行之间点选后会被改名覆盖；修复、余下的待办与完成标准见 R30.99
+
+- [ ] R30.99 R30.97 第 3 轮的修复：同一家族的名字合成一份；点选别的行后不再跟随原行（#276，挡 0.1.23）
+  - 改：`add_face` 把已知的与本字面的名字合成一份，记到其中每个名字下；组件库 `Combobox` 点选或步进到别的值时即清掉“组件填的文字”，等属主接受
+  - 已测（Mac arm64）：组件库的新用例在 2cddc064 上败，改后 forms 182 过，`cargo fmt --check` 过；`ely-ui` settings 45 过，`ely-office` panel 10 过，clippy 过
   - 待办：审过后推组件库、换 pin；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
@@ -4454,7 +4459,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 内核头一次编译退出 2：没设厂商名时 LibreOffice 取 `USERNAME`，该机的账户名以 `$` 结尾，吃掉了 Make 里的引号。只在该进程里设 `USERNAME=SYSTEM` 后重编，04:24Z 在编 C++
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 全量测试第一遍（daadef83，2026-12-25T06:06Z 至 06:27Z，SYSTEM 账户、会话 0）：3527 过、30 败、10 忽略；vendor 1321 过、0 败。多数因引擎用了 `C:\Windows\SystemTemp`，清理拒绝；数条缺 `python3`；字体类多出 `MS Shell Dlg`（SYSTEM 的界面字体即它），ElyDoc 四条单独跑三轮皆败；`ely-platform` 一条是账户名。桌面用户下的对照没跑：没有人登录
-  - 待办：装 `python3`；以登录着的普通用户重跑全量测试，仍败的再逐条查根因
+  - 所查（07:22Z）：`python3` 已补在 Python 3.12 旁；该机只有 Administrator，没有普通用户；02:00Z 前后的桌面会话是 Amazon DCV 以它登录的，重启后无人登录
+  - 进行中（07:30Z 起）：6307d532 上增量重编内核（厂商名），重跑缺 `python3` 的几条，SYSTEM 账户
+  - 待用户定：以普通用户跑全量测试，须在该机新建本地用户、给它批处理登录权与 `C:\ely` 的修改权；自动模式的权限检查拦下了，没有做。不建则 `scripts/release-tests.sh` 在该机过不了，挡 0.1.23
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过

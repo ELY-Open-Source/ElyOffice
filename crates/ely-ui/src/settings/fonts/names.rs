@@ -72,16 +72,18 @@ fn families(fonts: &Database) -> HashMap<SharedString, Family> {
     families
 }
 
-/// Adds one face's names to its family's.
+/// Adds one face's names under every name of its family.
 fn add_face(families: &mut HashMap<SharedString, Family>, names: &[(String, Language)]) {
-    for (key, _) in names {
-        let family = families.entry(key.into()).or_default();
-        for (name, language) in names {
-            let name = (SharedString::from(name), *language);
-            if !family.contains(&name) {
-                family.push(name);
-            }
+    let known = names.iter().filter_map(|(key, _)| families.get(key.as_str()));
+    let face = names.iter().map(|(name, language)| (name.into(), *language));
+    let mut family = Family::new();
+    for name in known.flatten().cloned().chain(face) {
+        if !family.contains(&name) {
+            family.push(name);
         }
+    }
+    for (key, _) in &family {
+        families.insert(key.clone(), family.clone());
     }
 }
 
@@ -208,6 +210,13 @@ mod tests {
         super::add_face(&mut families, &[english, ("宋体".into(), CHINESE)]);
         let shown = super::shown(&"SimSun".into(), &families["SimSun"], "zh-CN");
         assert_eq!(shown, ("宋体".into(), Some("SimSun".into())));
+        let bold = [
+            ("SimSun".into(), English_UnitedStates),
+            ("ソン".into(), fontdb::Language::Japanese_Japan),
+        ];
+        super::add_face(&mut families, &bold);
+        let shown = super::shown(&"宋体".into(), &families["宋体"], "ja-JP");
+        assert_eq!(shown, ("ソン".into(), Some("宋体 · SimSun".into())));
     }
 
     /// Lists one family of four names, 160 px wide.
