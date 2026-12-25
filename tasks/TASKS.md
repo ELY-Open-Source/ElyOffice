@@ -4313,11 +4313,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（62171cce，`tasks/reviews/R30-al-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
-- [ ] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
+- [x] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
   - 已办：用户 2026-12-25 约 02:12Z 按下创建，`lody_catalog` 列出 `ely-daily-scan-20261225` 与 `ely-friday-freeze-20261225`，皆启用，时区 America/New_York，绑定主会话
   - 改：AGENTS.md 的审查行；`docs/standing.md` 的审查行、定时任务行与执行者行
   - 审 r1 打回三处（`tasks/reviews/R30-am-r1.md`），已改：R30 节的协作行仍指 Cindy；`docs/standing.md` 的批一行仍写每条各自送审；AGENTS.md 的命令表仍列 `scripts/review.sh`
   - 审 r2 打回一处（`tasks/reviews/R30-am-r2.md`）：`docs/agent-text.md` 的归类表有三行指向 2026-12-08 已从 AGENTS.md 删去的三节。因（advisor 同意）：`agent-text.py --check` 不查越过文件末尾的行段，平移行号时也没核内容。改：删三行，`--check` 遇越界行段即失败，`agent-text-rules.sh` 加例（改前败、改后过）；advisor 另指两处一并改：standing 目录里的 `review.sh`、执行者行缺两条自动化的编号
+  - 审 r3 通过（bdc2a294，`tasks/reviews/R30-am-r3.md`）
   - 限：Cindy 的两条自动化本会话停不了，是否已停未知；它读到执行者行即应退出，这是指令，不是控制
   - 完成标准：`lody_catalog` 列出两条；standing 写明 Cindy 的 `e1ac3b8f`、`ddf3fab9` 不再是执行者（本会话停不了 Cindy 的自动化，靠执行者规则使其退出，须用户在 Cindy 里停用）
 
