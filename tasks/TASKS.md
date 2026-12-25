@@ -4459,6 +4459,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 改：该机宿主没有编译器与 cargo，`ci.sh` 连测试在内都得在它的 AlmaLinux 8 环境里跑（`/workspace/ely/enter`，`unshare` 加 `chroot`，机器自己的脚本，重建办法在该机 `/workspace/ely-cache`），故 `packaging/linux/container.sh` 发现已在 AlmaLinux 8 里即就地执行、环境清空后只带所需变量，别处照旧进 Docker；`ci.sh` 另放行 `CARGO_FORK_AUTO_UPDATE`。测：`tests/scripts/container-rules.sh`（新，WSL），改前败
   - 审 r1 打回三处（`tasks/reviews/R30-au-r1.md`），皆属实，已改：新测试在真的 AlmaLinux 8 上误报；`doctor.sh` 在 AlmaLinux 8 上不再要 Docker，两份 README 随改（文案取自 writer）；两处旧说法改正
+  - 审 r2 通过（2d12ca7a，`tasks/reviews/R30-au-r2.md`）；真的 AlmaLinux 8 上的 `container-rules.sh` 与真的 Docker 分支改后都没跑过
   - 待办（挡 0.1.23）：在该机以新克隆跑完 `ci.sh linux v0.1.22`（演练，不上传），记结果
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
