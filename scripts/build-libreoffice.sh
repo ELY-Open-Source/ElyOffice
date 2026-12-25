@@ -48,6 +48,7 @@ options=(
   --disable-lpsolve
   --without-doxygen
   --with-myspell-dicts
+  --with-vendor=ZacharyZhang
 )
 [ -z "$symbols" ] || options+=(--enable-symbols)
 

@@ -12,10 +12,15 @@ fail() {
 [ -f "$src/config_host.mk" ] || fail "is not configured"
 [ -d "$src/workdir" ] || fail "has no workdir"
 case $(uname) in
-  Darwin) id=$src/instdir/LibreOffice.app/Contents/Resources/ely-kernel-id ;;
-  *) id=$src/instdir/program/ely-kernel-id ;;
+  Darwin) id=$src/instdir/LibreOffice.app/Contents/Resources/ely-kernel-id version=versionrc ;;
+  Linux) id=$src/instdir/program/ely-kernel-id version=versionrc ;;
+  *) id=$src/instdir/program/ely-kernel-id version=version.ini ;;
 esac
 [ -s "$id" ] || fail "has no built kernel ($id)"
+# Unset, configure ships the builder's account name.
+vendor=$(sed -n 's/^  --with-vendor=//p' "$root/scripts/build-libreoffice.sh")
+[ -n "$vendor" ] && tr -d '\r' <"$(dirname "$id")/$version" | grep -qxF "Vendor=$vendor" ||
+  fail "does not name $vendor as its vendor"
 "$root/scripts/lo-configured.sh" "$src"
 "$root/scripts/apply-lo-patches.sh" --check "$src"
 echo "share-check.sh: $src is whole, kernel $(cat "$id")"

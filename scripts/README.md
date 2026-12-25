@@ -6,7 +6,7 @@
 scripts/doctor.sh              本系统构建所需的工具与系统包（与 README 的 Build 逐项对应）
 scripts/fetch-references.sh [名字...]  取上游源码到 reference/；给了名字只取那几个（pr.yml 只取 mupdf），名字不认识即报错、不取
 scripts/fetch-tessdata.sh      取 OCR 语言数据到 engines/tessdata（钉提交，核散列；下载遇超时或 HTTP 408、429、500、502、503、504 至多重试 3 次）
-scripts/build-libreoffice.sh [--symbols]  构建钉住的 LibreOffice 加 patches/libreoffice 到 engines/lo-src；Linux 上把 `packaging/libreoffice/ely-fonts.conf` 的字体别名插进内核 `share/fonts/truetype/fc_local.conf` 的 `</fontconfig>` 前（已有 Ely 的别名即换成当前的，该文件缺即失败），在写内核编号之前；先跑 fetch-fonts.sh，把 `packaging/libreoffice/fonts/SOURCES.tsv` 列的字体放进内核的 `fonts/truetype`；Windows（Cygwin）上新建 engines/lo-src 时设 core.filemode、core.symlinks 为 false，使 Git for Windows 看到的树干净；此前建的树补设这两项，再从钉住的提交检出模式为 120000 的链接；--symbols 另建带符号的一份到 engines/lo-sym，只供采样，不进发布
+scripts/build-libreoffice.sh [--symbols]  构建钉住的 LibreOffice 加 patches/libreoffice 到 engines/lo-src；配置项变了即重新配置；厂商名固定为 `ZacharyZhang`；Linux 上把 `packaging/libreoffice/ely-fonts.conf` 的字体别名插进内核 `share/fonts/truetype/fc_local.conf` 的 `</fontconfig>` 前（已有 Ely 的别名即换成当前的，该文件缺即失败），在写内核编号之前；先跑 fetch-fonts.sh，把 `packaging/libreoffice/fonts/SOURCES.tsv` 列的字体放进内核的 `fonts/truetype`；Windows（Cygwin）上新建 engines/lo-src 时设 core.filemode、core.symlinks 为 false，使 Git for Windows 看到的树干净；此前建的树补设这两项，再从钉住的提交检出模式为 120000 的链接；--symbols 另建带符号的一份到 engines/lo-sym，只供采样，不进发布
 scripts/fetch-fonts.sh             内核随附的字体：照 `packaging/libreoffice/fonts/SOURCES.tsv`（文件夹、文件、地址、该文件的 SHA-256、上游原件的 SHA-256；地址带 `#包内路径` 即从该 zip 里取）下载到 engines/fonts；上游原件按散列存在 engines/fonts/.upstream，坏的重取；任一散列不符、取不到或包里没有该成员即失败，不留半成品；已有且相符的跳过
 scripts/build-git.sh           构建钉住的 Git 到 engines/git（随 ElyTree）
 scripts/fetch-git-lfs.sh       取 git-lfs 放进 engines/git（核散列）
@@ -26,7 +26,7 @@ packaging/source.sh dist        本提交的源码包、随包的 copyleft 上�
 scripts/ci.sh 平台 标签          发布的一端（macOS 由 release.yml 调，Windows 与 Linux 由 release-here.sh 调）：先过门，构建、release-tests.sh、打包；Linux 在 release-tests.sh 之前核 `engines/openssl/glibc` 与容器的 glibc 相符，不符或无记录即停并给 `packaging/linux/container.sh scripts/build-openssl.sh`；签名前核每份清单的版本是本版、URL 在本标签下；建预发布指定本提交；建发布、每次上传与报成功前核标签与检出都在本提交；已发布的同名文件字节相同即跳过，不同或半传即一个不传并失败，从不删除
 scripts/release-here.sh windows|linux 标签  在台式机的 Git Bash 里跑发布的一端：Windows 在本机，Linux 在 WSL Ubuntu-26.04；取标签的检出 ~/ely-ci/ElyOffice，读本机的 gh 令牌、cred.txt 与 update-key.txt，跑 ci.sh；只在纽约时间 01:00 至 09:00 起，到 09:00 停；同一端已在跑即拒绝；日志 ~/ely-ci/<端>-<标签>.log，末行 EXIT=0 且其前有 ci.sh 的 uploaded 一行才算成
 scripts/mac-ready.sh 凭据名     Mac 发布前：`coreaudiod` 20 秒内答 `system_profiler SPAudioDataType`（停应时放媒体的测试会挂住），`notarytool` 读得到该公证凭据（登录钥匙串在本会话里锁着即读不到）；任一不行即说明原因与出路并失败（ci.sh 在 macOS 上构建前调）
-scripts/share-check.sh [lo-src]  共享引擎的内核树完整：有 `.git`、配置、`workdir` 与内核编号，配置在本处，补丁序列齐；缺即点名并给重建命令（ci.sh 在构建前调，冻结时四棵树各跑一次）
+scripts/share-check.sh [lo-src]  共享引擎的内核树完整：有 `.git`、配置、`workdir` 与内核编号，配置在本处，补丁序列齐，版本文件里的厂商名与 build-libreoffice.sh 的 `--with-vendor` 相同（不设时是构建机的账户名）；缺即点名并给重建命令（ci.sh 在构建前调，冻结时四棵树各跑一次）
 scripts/release-tests.sh         发布的门：建好两个 worker 并点名，严格模式跑 `cargo test --workspace`，再跑 vendor 下各 crate 自己的测试（`tests/scripts/vendor-tests.sh`，Linux 经 `dbus-run-session`）（ci.sh 打包前调）
 scripts/compatibility.py [--check]  写 docs/compatibility.md 的版本与内核两行；--check 不符即败（ci.sh、pr.yml）
 scripts/agent-text.py 会话记录的 glob | --check  写 docs/agent-text.md 的盘点表：入库 Markdown（去掉记录类目录）与组件库 AGENTS 三份副本、字节数、载入方式、Read 次数与点名次数（Bash、PowerShell、Grep、Glob 参数里的 .md 路径，按记录的 cwd 与真实根目录归档）；--check（check.sh 只对本仓库调用）核 AGENTS.md 与 docs/standing.md 两张归类表的行段恰好覆盖工作区文件的每个内容行，standing 表的字节列与该行相符
