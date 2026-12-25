@@ -4379,6 +4379,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测：`tests/scripts/share-check-rules.sh` 改前败、改后在 Windows、WSL、Mac 皆过；`tests/scripts/ci-share.sh`、`tests/scripts/lo-configured.sh` 在 WSL 过；本机与 Mac arm64 的旧内核如预期被拒。`ci-share.sh` 在本机的 Git Bash 败于建不了符号链接
   - 审 r1 打回两处（`tasks/reviews/R30-aq-r2.md`），已改：`scripts/ci.sh` 见到 `ELY_LO_APP` 或 `ELY_LO_DIR`（后者是 Windows、Linux 打包的同类变量）即拒绝，打包用的就是核过的内核；`scripts/share-check.sh` 要求厂商名只有一行且相符
   - 改后再测：两处的用例改前皆败；改后 `tests/scripts/share-check-rules.sh` 在 Windows 与 WSL 过，`tests/scripts/ci-share.sh`、`tests/scripts/ci-upload.sh`、`tests/scripts/lo-configured.sh` 在 WSL 过；Mac 上没有再跑
+  - 审 r2 通过（10b6fd24，`tasks/reviews/R30-aq-r3.md`）
   - 待办（12-25 01:00 起）：台式机、Mac 两棵树重建，WSL 新建；重建后核 Windows 内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。各云机器上 daadef83 建的内核同样要重建，才能过新的检查
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 
