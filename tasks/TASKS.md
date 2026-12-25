@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-25T06:01:05Z
+上次扫描：2026-12-25T17:00:00Z
 
 Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/07fad421-27fb-40e8-bc47-30e47676ee9a?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/92a67209-3efa-4989-a4af-c2e78bb78bb0?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
 
@@ -3836,7 +3836,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 ## R30 定时扫描与每周发布（2026-12-19 建；流程同 R29：lead 在 main 上亲自实现，reviewer 审至多三轮，advisor 只在四个时刻问，writer 写文案）
 
-冻结时刻：2026-12-25 周五 12:00 纽约
+冻结时刻：2026-12-25 周五 12:00 纽约（已冻结 2026-12-25T17:00Z；目标版本 0.1.23）
 
 协作：2026-12-25T02:12Z 起照文件顶部的“Lody 协作”与 `docs/standing.md` 的执行者行（R30.77）。以下为沿革，不再执行：2026-12-20T03:48Z 起 Cindy 会话 b7a02825 为 lead；Orca 团队 pig2nh3c：advisor wyegnafg8hli1xvqmbmz391q、reviewer qwu93e9p8lakr20njpm963y8、writer ul77fuzwcqkdy80st3k8cosk；自动化 e1ac3b8f（每 4 小时扫描）、ddf3fab9（周五冻结与发布）改绑本会话并恢复；8fa679ba、ddaf0503 已不在本机列表。
 
@@ -3983,6 +3983,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 扫描 2026-12-24T06:00Z（T 为 2026-12-23T21:17Z；自本次起每天一次）：无新议题、PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 0cc3a837，立 R30.67。main 头 2448e131 的 pr（运行 51470405541，macOS 任务第三次才分到机器）与 CodeQL（运行 51470404506）皆绿，CodeQL 无新告警。
 
 扫描 2026-12-25T06:01Z（T 为 2026-12-24T06:00Z）：新开 #276（ElyDoc/Linux 字体列表只有英文名），立 R30.97；#275 已在 R30.78 办完；无新 PR、报告者回复与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #38、#44 仍开、无新回复。gpui 0.3.0、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main 8756fcc6 皆同钉版。main 上 5127077f、796bf4c3 的 pr 与 CodeQL 皆绿；其间 6c56bfa3 见 R30.76，daadef83、93beaf32 败于下载 503（b4daf129 已加重试），ed129de9、bf480aca、05e7417e 只有 macOS 任务没分到机器、一步未跑；990fbfe7、d233d58f 的 pr 还在跑，后者的 macOS 任务没分到机器，跑完后重跑。CodeQL 无新告警。
+
+扫描 2026-12-25T17:00Z（冻结补扫，T 为 06:01Z，截止纽约 12:00 即 17:00Z）：无新议题、PR、报告者回复与 review；#276 已在 R30.101 办完；等报告者的照等；PR #182 头仍 e38da84d。gpui 0.3.0、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 0201e1c8，立 R30.109。main 上 baafb7f8、2c0ffc32、2840a1a6、c610fd08 的 pr 皆绿；0a2e1568、600a66fd、f401c9ca 的失败见 R30.102，已修；4c6c032f、c420df46 只有 macOS 任务没分到机器，后者已重跑，未完；CodeQL 皆绿，无新告警，Dependabot 无未结告警。
 
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
@@ -4509,6 +4511,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 通过（baafb7f8 与组件库 0201e1c8，`tasks/reviews/R30-bb-r4.md`）；组件库已推送，待其 CI
   - 组件库 0201e1c8 的 CI 绿（运行 51769420687，第 3 次）：前两次只有 macOS 的 gate 与 msrv 因没分到机器被取消，没有测试失败，计时测试没有超时；三个系统的 gate 都有结果
   - 完成标准：reviewer 过审，推送后组件库 main 的 CI 为绿，三个系统的 gate 都有结果；绿若得自重跑，写明是第几次
+
+- [ ] R30.109 组件库 main 在 0201e1c8（pin 为 b9ea75c1）：换 pin（冻结补扫）
+  - 其间三个提交是 R30.107、R30.108 审过的：`Combobox` 的测试移到单独的文件，另加记录；产品代码无变化。组件库该提交的 CI 绿（运行 51769420687，第 3 次）
+  - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；`cargo metadata --locked` 过，31 个包都在新提交
+  - 完成标准：reviewer 过审，推送后 main 的 CI 为绿；全量测试随发布的提交在四端跑
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
