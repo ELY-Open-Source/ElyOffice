@@ -4414,6 +4414,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r3 打回两处（`tasks/reviews/R30-as-r3.md`），三轮用满未过：未解决的是 macOS 端人工补齐后仍判不了已成，以及扫描会重跑被取消的 `publish.yml`；修复、余下的待办与完成标准见 R30.98
 
 - [ ] R30.98 R30.96 第 3 轮的修复：人工补齐的端算已成；`publish.yml` 不作 main 的 CI（挡 0.1.23）
+  - 因：改续做协议时只顾停在哪，没有顺着走到转正式；加手动触发的工作流时，没查谁会读 main 的全部运行
+  - 改：macOS 端有人工补齐的已办行即已成；“四端都 success”改为“四端都已成”；Windows、Linux 更正后再触发一次的条件写明；CI 为绿的定义与扫描都除去 `publish.yml`；R30.90 的完成标准随之改
   - 待办：`publish.yml` 未在真的运行器上跑过；`container.sh` 只认 Docker，ExoRig 的 Linux 机没有，见 R30.81；过审后 R30.73 随脚本删去一并勾选
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 
@@ -4457,7 +4459,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
-  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行两个 macOS 任务皆 success，Windows、Linux 两端由云机器编译并过全量测试、由 Mac 的 worker 签名上传，状态按 R30.96 改后的 `docs/standing.md` 判为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
+  - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；Windows、Linux 两端由云机器编译并过全量测试、由 Mac 的 worker 签名上传；四端的状态都按 `docs/standing.md` 的续做协议判为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
   - 共享引擎重建到 0248（2026-12-21T01:01Z 毕，四处构建皆 EXIT 0，`scripts/share-check.sh` 皆过，240 个补丁皆在）：Omarchy 内核 2db76da8，Mac arm64 c017bd91，Mac Intel 851d6d4f，7884 841b094b；冻结前再有新内核补丁则须重建
   - Omarchy 以新内核（2db76da8）、严格模式测（bc7e4d54）：ely-lok 759 过、0 败、4 忽略；ElyShow 236 过、0 败（`tests/compose.rs` 的像素核对只在 macOS 跑，SKIP）；ElyDoc `a_shape_reports_and_takes_any_fill_and_outline_color` 过；盘余 8.4 GB，未跑全量。Mac arm64 以新内核（c017bd91）、严格模式跑全量 verify（bc7e4d54）：3451 过、0 败、10 忽略，含 R30.17 的阴影测试与 ElyShow 拖动副本、`compose` 的像素核对；site、comments 两步因该检出未装 `site/node_modules` 而败，装后单跑皆过（site 25 过）；Mac Intel 与 7884 的新内核未跑测试，由发布门跑
