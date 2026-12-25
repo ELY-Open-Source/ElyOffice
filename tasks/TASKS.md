@@ -5,7 +5,7 @@
 - 目标值：冻结前开的议题与 PR 都已关闭或标“等报告者”（末条留言是本方的）；`gh run list --branch main` 头提交的 pr 与 CodeQL 为 success；两个 pin 等于上游；AGENTS.md“门禁”所写的 verify 在 main 上退出码 0；v0.1.21 四端发布并设为最新
 - 状态（R28 起）：`[ ]` 待做　`[>]` 进行中　`[x]` 完成　`[!]` 未过　`[~]` 因依赖未过而跳过；R27 及以前的标记照下文原义
 
-上次扫描：2026-12-24T06:00:00Z
+上次扫描：2026-12-25T06:01:05Z
 
 Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/07fad421-27fb-40e8-bc47-30e47676ee9a?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/92a67209-3efa-4989-a4af-c2e78bb78bb0?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
 
@@ -3982,6 +3982,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-24T06:00Z（T 为 2026-12-23T21:17Z；自本次起每天一次）：无新议题、PR、留言与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #44、#38 仍开、无新回复。gpui 0.3.0、gpui-pre 0.3.16、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 0cc3a837，立 R30.67。main 头 2448e131 的 pr（运行 51470405541，macOS 任务第三次才分到机器）与 CodeQL（运行 51470404506）皆绿，CodeQL 无新告警。
 
+扫描 2026-12-25T06:01Z（T 为 2026-12-24T06:00Z）：新开 #276（ElyDoc/Linux 字体列表只有英文名），立 R30.97；#275 已在 R30.78 办完；无新 PR、报告者回复与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #38、#44 仍开、无新回复。gpui 0.3.0、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main 8756fcc6 皆同钉版。main 上 5127077f、796bf4c3 的 pr 与 CodeQL 皆绿；其间 6c56bfa3 见 R30.76，daadef83、93beaf32 败于下载 503（b4daf129 已加重试），ed129de9、bf480aca、05e7417e 只有 macOS 任务没分到机器、一步未跑；990fbfe7、d233d58f 的 pr 还在跑，后者的 macOS 任务没分到机器，跑完后重跑。CodeQL 无新告警。
+
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
   - 2026-12-21 根因有二：Ely 的规则在用户的之后载入，`<accept>` 紧跟原名，后载入的反在前面（补丁 0250 改为先载入 Ely 的，再载入 fontconfig 默认文件与用户的）；随内核的 fontconfig 2.18.0 把字体的“通用类别”排在族名之前比较，点名的字体类别不合即落选（补丁 0253 回移上游 2.18.1 的 ec3ac560、e17806af）。R28.92 为仿宋加的类别改写随之删去。`append_last` 之法试过：Omarchy 的通用规则是强绑定，仍输，弃
@@ -4395,6 +4397,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r3 通过（20a350c5，`tasks/reviews/R30-ar-r3.md`）。待办：两台 Linux 的全量测试过后勾选
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
+- [ ] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
+  - 所知（读代码）：内核固定以 `Language=en-US` 载入（`crates/ely-lok/src/worker.rs`），字体列表 `.uno:ElyCharFontNames` 的键即英文家族名；`ely_office::panel::font_box` 把同一字符串作值与显示名，三个文档应用共用；#226（R29.25）只补了当前段落的名字
+  - 待办：下拉项按界面语言显示字体自带的家族名，中英文名都能搜到，提交给内核的仍是内核列出的名字；文档里的原名不动
+  - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
+
 - [ ] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
   - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去
@@ -4434,7 +4441,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进展（daadef83）：内核 37 分 17 秒建成，`scripts/share-check.sh` 过，247 个补丁皆在；工作区编译 1 分 42 秒；四种安装包打成，`tests/scripts/linux-glibc.sh` 核 338 个 ELF 皆不超 GLIBC 2.28。引擎已存进 `/workspace`
   - 全量测试第二遍 3589 过、8 败、13 忽略，第三遍在跑（补了中文字体与“文档”目录）。gVisor 没有 `/proc/thread-self/schedstat` 与 autogroup：前者使 ely-ui `stalls` 的三条测试必败，后者见 R30.89
   - 第三遍（daadef83，补齐字体与“文档”目录）：工作区 3593 过、4 败、13 忽略，vendor 1363 过、1 败、3 忽略；五条皆因 gVisor 缺 `/proc` 文件或没有 systemd：autogroup 一条见 R30.89，其余四条见 R30.95
-  - 990fbfe7 的内核重编成（2026-12-25T05:23Z 前，增量 1 分 34 秒）：`scripts/share-check.sh` 过，内核 d65ff6ec，厂商名只一行且相符；引擎存档已换。待办：以修好 R30.95 的提交重跑全量测试
+  - 990fbfe7 的内核重编成（2026-12-25T05:23Z 前，增量 1 分 34 秒）：`scripts/share-check.sh` 过，内核 d65ff6ec，厂商名只一行且相符；引擎存档已换
+  - 全量测试通过（d233d58f，`wrk-02acaa3d`，2026-12-25T05:32Z 至 05:49Z，17 分 7 秒）：`scripts/release-tests.sh` 退出码 0，工作区 3597 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d65ff6ec。沙箱没有 schedstat、autogroup、systemd，相应的断言未跑
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 待办（挡 0.1.23）：`packaging/linux/container.sh` 没有 Docker 时改以 `unshare` 加 `chroot` 进 AlmaLinux 8，否则 `ci.sh linux` 在该机上停在核 cargo 那步
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
