@@ -4405,6 +4405,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 假设：文档原名不在内核列表时，首行仍照 R29.25 显示原名、选它不发命令，故“宋体”段落的列表里会有原名一行与“宋体 SimSun”一行；字体有排印家族名（编号 16）时 `fontdb` 只读它，与内核列的编号 1 对不上的照旧显示
   - 已测（2026-12-25，Mac arm64，6307d532 加本改动）：clippy -D warnings（ely-ui、ely-office）过；`ely-ui` 的 settings 42 过、`ely-office` 的 panel 10 过，新增 `a_family_shows_in_the_windows_language_beside_its_other_name`、`a_font_is_found_by_either_name_and_goes_out_as_listed`；组件库 8756fcc6 上新增三条，改前两条败，改后 `ely-core` 的 forms 176 过。本机宋体、新宋体、黑体、微软雅黑、仿宋的名字表核过，皆有 Unicode 编码的中文名
   - 审 r1 打回七处（`tasks/reviews/R30-av-r1.md`），皆属实，已改：读取途中又要求读的，读完再读一次；同一家族各字面的名字合并；另一名依次取内核列的、英文的、字体自带的任一名，各界面语言都能搜到；字体框的测试只用样本字体；组件库改为聚焦时不动框内文字，旧标签不当搜索词，失焦再换，选中值变了照原逻辑。新增测试在组件库上一版修复上败三条，改后 forms 179 过；`ely-ui` settings 44 过、`ely-office` panel 10 过，clippy 过（Mac arm64）
+  - 审 r2 打回三处（`tasks/reviews/R30-av-r2.md`），皆属实；第 2 次打回，已问 advisor：根因是记了“上次画出的标签”，该记“组件自己填进框里、没被动过的文字”。已照改：每帧框内文字不是组件填的即不再跟随，未聚焦才换；点选别的行不算填过；选项晚到时非 `free` 的框填上标签。注里列出其余全部名字。advisor 要求的六组状态各有测试
+  - 已测（Mac arm64）：组件库新测试在上一版修复上败三条，改后 forms 182 过，`cargo fmt --check` 过；四个名字的字体在日文界面以任一名字都搜到、送出内核的名字，160 px 宽的框里标签未被注挤掉；`ely-ui` settings 45 过、`ely-office` panel 10 过，clippy 过
   - 待办：审过后推组件库、换 pin；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
@@ -4451,6 +4453,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Visual Studio 装上了（03:39Z，安装程序自己验签，退出 0，没有关任何校验）：MSVC 14.44.35207、clang-cl 19.1.5、SDK 26100，`scripts/doctor.sh` 退出 0；静态 OpenSSL、MuPDF 退出 0
   - 内核头一次编译退出 2：没设厂商名时 LibreOffice 取 `USERNAME`，该机的账户名以 `$` 结尾，吃掉了 Make 里的引号。只在该进程里设 `USERNAME=SYSTEM` 后重编，04:24Z 在编 C++
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
+  - 全量测试第一遍（daadef83，2026-12-25T06:06Z 至 06:27Z，SYSTEM 账户、会话 0）：3527 过、30 败、10 忽略；vendor 1321 过、0 败。多数因引擎用了 `C:\Windows\SystemTemp`，清理拒绝；数条缺 `python3`；字体类多出 `MS Shell Dlg`（SYSTEM 的界面字体即它），ElyDoc 四条单独跑三轮皆败；`ely-platform` 一条是账户名。桌面用户下的对照没跑：没有人登录
+  - 待办：装 `python3`；以登录着的普通用户重跑全量测试，仍败的再逐条查根因
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过

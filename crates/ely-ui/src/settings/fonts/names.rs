@@ -101,7 +101,7 @@ pub fn choice(family: &SharedString, cx: &App) -> Choice {
     }
 }
 
-/// The name in the language of `tag`, then another.
+/// The name in the language of `tag`, then the others.
 fn shown(
     family: &SharedString,
     names: &[(SharedString, Language)],
@@ -124,14 +124,22 @@ fn shown(
     let label = named(&|language| language == wanted)
         .or_else(|| named(&|language| language.primary_language() == wanted.primary_language()))
         .unwrap_or_else(|| family.clone());
-    // The kernel's name, then the English one, then any.
+    // All are searched: the kernel's, the English one, the rest.
     let english = named(&|language| language == Language::English_UnitedStates);
-    let other = [Some(family.clone()), english]
+    let mut others: Vec<SharedString> = Vec::new();
+    for other in [Some(family.clone()), english]
         .into_iter()
         .flatten()
         .chain(names.iter().map(|(name, _)| name.clone()))
-        .find(|other| *other != label);
-    (label, other)
+    {
+        if other != label && !others.contains(&other) {
+            others.push(other);
+        }
+    }
+    (
+        label,
+        (!others.is_empty()).then(|| others.join(" · ").into()),
+    )
 }
 
 /// Knows only the font file at `path`.
@@ -149,9 +157,14 @@ pub fn set_names_of(path: &std::path::Path, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::{cell::RefCell, path::Path, rc::Rc};
 
-    use gpui::{SharedString, TestAppContext};
+    use gpui::{
+        Context, IntoElement, ParentElement as _, SharedString, Styled as _, TestAppContext,
+        VisualTestContext, Window, div, px,
+    };
+
+    use super::super::FontBox;
 
     /// `family`'s label and note, `alias.ttf` alone installed.
     fn row(family: &str, tag: &'static str) -> (String, Option<String>) {
@@ -195,6 +208,56 @@ mod tests {
         super::add_face(&mut families, &[english, ("宋体".into(), CHINESE)]);
         let shown = super::shown(&"SimSun".into(), &families["SimSun"], "zh-CN");
         assert_eq!(shown, ("宋体".into(), Some("SimSun".into())));
+    }
+
+    /// Lists one family of four names, 160 px wide.
+    struct Fonts(Rc<RefCell<Vec<String>>>);
+
+    impl gpui::Render for Fonts {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let picked = self.0.clone();
+            let list = FontBox::new(
+                "fonts",
+                "Font".into(),
+                vec!["Four Sans".into()],
+                move |family, _| picked.borrow_mut().extend(family.map(str::to_string)),
+            );
+            div().child(div().w(px(160.0)).child(list))
+        }
+    }
+
+    #[test]
+    fn each_of_four_names_finds_the_family_in_any_language() {
+        use fontdb::Language as L;
+        let names = [
+            ("Four Sans", L::English_UnitedStates),
+            ("フォー", L::Japanese_Japan),
+            ("四名黑体", L::Chinese_PeoplesRepublicOfChina),
+            ("네이름", L::Korean_Korea),
+        ];
+        let names = names.map(|(name, language)| (name.to_string(), language));
+        for (typed, _) in &names {
+            let mut cx = TestAppContext::single();
+            cx.update(|cx| {
+                ely_gpui_component::init_for_tests(cx);
+                crate::i18n::install_as("ja-JP", cx);
+                let mut families = Default::default();
+                super::add_face(&mut families, &names);
+                cx.set_global(super::Names {
+                    families,
+                    reading: true,
+                    again: false,
+                });
+            });
+            let picked = Rc::new(RefCell::new(Vec::new()));
+            let window = cx.add_window(|_, _| Fonts(picked.clone()));
+            let mut cx = VisualTestContext::from_window(window.into(), &cx);
+            cx.update(|window, cx| window.focus_next(cx));
+            cx.simulate_keystrokes("secondary-a");
+            cx.simulate_input(typed);
+            cx.simulate_keystrokes("enter");
+            assert_eq!(*picked.borrow(), ["Four Sans"], "{typed}");
+        }
     }
 
     #[test]
