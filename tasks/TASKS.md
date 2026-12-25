@@ -4305,7 +4305,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
 - 用户 2026-12-25 00:15 纽约定（取代原假设 D）：0.1.23 起 Windows x64、Linux x86_64 就在云机器上编译与全量测试，不用台式机与 WSL；签名密钥不放上云，签名只在 Mac 的 worker 上做
 - 本节没写在哪台机器跑的 verify 与全量测试，照 `docs/standing.md`“在哪里跑”
-- 0.1.23 由 Mac 与云机器发（上一行），故 R30.80、R30.81 与 R30.96 挡 0.1.23；先前依 advisor 定的“0.1.23 照 6c56bfa3 的安排、云机器不挡它”作废
+- 0.1.23 由 Mac 与云机器发（上一行），故 R30.80、R30.81 与 R30.98（接 R30.96）挡 0.1.23；先前依 advisor 定的“0.1.23 照 6c56bfa3 的安排、云机器不挡它”作废
 - 已知限制：ExoRig 机器最长开 24 小时、空闲 60 分钟即停，没有 SSH，只能经它的 Codex 代理下命令
 
 - [!] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks 与 ubuntu、Windows、macOS 的 verify，四个任务同一条测试，运行 51703014047）
@@ -4402,7 +4402,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：下拉项按界面语言显示字体自带的家族名，中英文名都能搜到，提交给内核的仍是内核列出的名字；文档里的原名不动
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
-- [ ] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
+- [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
   - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去
   - 已测（2026-12-25，WSL）：`ci-upload.sh`、`ci-share.sh`、`source-rules.sh`、`workflows.py` 皆过，新加取回的包被改、缺件、换散列、名字带路径与 `pr.yml` 未过的反例
@@ -4411,6 +4411,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 打回两处（`tasks/reviews/R30-as-r2.md`），皆属实。因（advisor 核过）：删 release-here.sh 时只搬了主流程，没逐项核对它的防护；续做协议按运行状态分支，没对照 `upload.sh` 的每种拒绝
   - 已改：云机器上设了四个机密变量或会改变产物的 `ELY_*`、`CARGO_*`、`RUSTFLAGS`、`RUSTUP_TOOLCHAIN` 即拒绝；`GH_TOKEN`、`GITHUB_TOKEN` 在两个脚本开头清掉；续做协议遇必然的拒绝、标签被移、该端已有资产即写待办停下；`publish.yml` 改用自己的检出（advisor 查出：原与 macOS arm64 共用，会清掉它待补传的包）；新克隆、到点停、查重、输入与退出码写进 `docs/standing.md` 第 8 行
   - 覆盖减少：到点停与防重入原由 release-here.sh 的测试保证，现只是规程
+  - 审 r3 打回两处（`tasks/reviews/R30-as-r3.md`），三轮用满未过：未解决的是 macOS 端人工补齐后仍判不了已成，以及扫描会重跑被取消的 `publish.yml`；修复、余下的待办与完成标准见 R30.98
+
+- [ ] R30.98 R30.96 第 3 轮的修复：人工补齐的端算已成；`publish.yml` 不作 main 的 CI（挡 0.1.23）
   - 待办：`publish.yml` 未在真的运行器上跑过；`container.sh` 只认 Docker，ExoRig 的 Linux 机没有，见 R30.81；过审后 R30.73 随脚本删去一并勾选
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 
