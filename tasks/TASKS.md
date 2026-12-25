@@ -4320,6 +4320,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：`scripts/README.md` 的 fetch-tessdata.sh、build-openssl.sh 两行。只有这两个：`pr.yml` 跑到的构建脚本里，只有它们用 curl 下载；MuPDF 由 `scripts/fetch-references.sh` 以 `git fetch` 与子模块更新取，这次没有失败，不动
   - 测（本机，curl 8.23.0，替身服务器）：`--retry 3` 对 408、429、500、502、503、504 各请求 4 次，对 404、501、505 只请求 1 次
   - 审 r1 打回三处（`tasks/reviews/R30-ap-r1.md`），都在说明与记录里，已改：重试的状态码写宽了；MuPDF 的取法写错；R30.76 还留着旧待办
+  - 审 r2 通过（f509a3ff，`tasks/reviews/R30-ap-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
   - macOS 的 verify 分不到托管机器时不改代码，重跑该次失败的任务
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
