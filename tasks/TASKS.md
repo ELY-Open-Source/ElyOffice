@@ -4643,6 +4643,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
   - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
   - 冻结后核四棵共享引擎树（2026-12-25T17:04Z 至 17:06Z，247 个补丁皆在），`scripts/share-check.sh` 退出码皆 0：Mac arm64 内核 d500aafe，Mac Intel d02f2f4c，ExoRig Windows 77e770f0，ExoRig Linux f3a096f1
+  - 2026-12-25：版本改 0.1.23（`Cargo.toml`、`Cargo.lock` 只改本仓库的包、`docs/compatibility.md`）；更新日志 `site/changelog/0.1.23.md`（中英各 20 条，writer 撰，日期定 2026-12-25）；发布记录 `docs/releases/0.1.23.md`；`release-gate.py 0.1.23` 过；更新日志交 reviewer 核事实
+  - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
