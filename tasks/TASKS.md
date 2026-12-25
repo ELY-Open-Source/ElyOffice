@@ -4437,7 +4437,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回一处（`tasks/reviews/R30-ay-r1.md`），属实，已改：组件库更新日志漏写移到的行被禁用时也不再保留；测试的修复已过
   - 审 r2 通过（cabae700，组件库 b9ea75c1，`tasks/reviews/R30-ay-r2.md`）；组件库已推上 main
   - 推前另测（Mac arm64，b9ea75c1）：`cargo test -p ely-core --features test-support` 全过（721、338、4），全工作区 clippy（全特性）过
-  - 待办：R30.102 过审后推送；Linux 上带内核测；回复（writer，`.work/replies/276.md`（本机，未入库））贴出并关闭 #276
+  - 真内核已测（0a2e1568，一次性测试，未入库；2026-12-25T08:36Z 雷电芽衣 Linux aarch64，内核带全部补丁；同一测试在 Mac arm64 也过）：中文界面，样本字体 alias.ttf 装进用户字体目录；Linux 内核列 74 个字体，只列英文名 “Ely Alias Sans”；该行显示“别名黑体”、注里有英文名；字体框里输入“别名黑体”或英文名后回车，内核答的字体都是 “Ely Alias Sans”；DejaVu Sans 照旧
+  - 待办：留言 #276（writer，`.work/replies/276.md`（本机，未入库），带 `<!-- ely:R30.101:done -->`）、关闭 #276
   - 完成标准：在 Linux 上以带中英两个家族名的字体测：中文界面输入中文名、英文名都有候选，选中后内核收到它列出的名字；只有英文名的字体照旧
 
 - [ ] R30.102 组件库 pin b9ea75c1，字体框的端到端用例（#276，挡 0.1.23）
