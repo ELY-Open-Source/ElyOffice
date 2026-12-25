@@ -4548,7 +4548,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 两棵树以带厂商名的内核再跑（c628abe1）：arm64 见 R30.88；Intel（内核 d02f2f4c，2026-12-25T09:22:54Z 至 09:49:15Z，26 分 21 秒）`scripts/release-tests.sh` 退出码 0，4868 过、0 败、10 忽略
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
-- [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
+- [x] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
   - 已探：停机恢复后整块系统盘都在（2026-12-25T02:24Z）。进行中：02:38Z 起装工具、建引擎、全量编译与测试，提交 daadef83；该机的 Codex 只收到提示的第一行，派活须写成一行
   - 第一轮（2026-12-25T02:38Z 至 03:16Z）：Visual Studio 没装上（安装程序退出 5003，`0x80096004`，签名证书 PartialChain），故没有 `link.exe`，工作区编译退出 101，没有测试跑起来；huacnlee/cargo、CMake、Cygwin、MinGit、git-lfs 等已装好
   - 因：该机 80 端口出不去（www.microsoft.com 与 crl.microsoft.com 的 80 不通、443 通），取不到中间证书与吊销列表。已从微软的 HTTPS 地址补中间证书与吊销列表，PartialChain 已消，联网查吊销仍不过。下一轮已排：由安装程序自己验签重试，不关任何校验、不加根证书
@@ -4570,7 +4570,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回两处（`tasks/reviews/R30-bd-r1.md`），皆属实：① 内核只按名字报，应用分不清是界面还是文档要的，文档真点名界面字体时会漏报，违反 PRD 的 SHOW-14 与缺失字体可见；② 两遍总数口径不同，见上。改：产品照旧全报，撤掉过滤；`crates/ely-lok/src/interface.rs` 只随测试编译（`test`、`test-support`），`ely-lok` 的 `poll_until` 与 ElyDoc 三条测试经它不计本机 Windows 当前的界面字体，取代上面 ② 的单条过滤（此判据已由下面 r2 一行取代）
   - 审 r2 打回一处（`tasks/reviews/R30-bd-r2.md`），属实：当前的界面字体可以正是测试要核的那个（`Inter`、`Malgun Gothic`），不计它会让断言误过。advisor 确认根因。改：判据换成常量，只在 Windows 上不计全等的 `MS Shell Dlg`，删去读系统设置的代码；ElyDoc 两处等待也改看同一份清单，免得别名先到时提前结束。新单测在旧判据上败、新判据上过（本机）
   - 已知限制：界面字体没装的 Windows 账户（如 SYSTEM）会多看到一条文档里没有的缺字体，照旧不改；要分清须改内核的记录处并四端重编，不为 0.1.23 做。假设：没有测试样本点名 `MS Shell Dlg`，将来有的话须换做法
-  - 进行中：该机在跑 660b7b55 的一遍（15:30Z 起，测的是已撤的产品过滤，不作完成证据），之后以 9886d4b4 的代码重跑 clippy 与 `scripts/release-tests.sh`，还没有结果
+  - 660b7b55 的一遍（2026-12-25T15:30Z 至 15:55Z，SYSTEM 账户，内核 77e770f0）：clippy 与 `scripts/release-tests.sh` 皆退出 0；工作区 3560 过、vendor 1321 过，0 败、10 忽略（该机报告已扣去 5 条子进程小结，日志原数 4886）。测的是已撤的产品过滤，不作完成证据
+  - 先前排队的带补丁的工单没有启动：“The command line is too long”。工单须短于 8191 字符，代码先推送再派
+  - 完成证据（该机，4c6c032f，检出干净、不带补丁，2026-12-25T15:57Z 至 16:21Z，SYSTEM 账户，内核 77e770f0）：`scripts/share-check.sh` 过；整个工作区 clippy 44.6 秒、`scripts/release-tests.sh` 22 分 1 秒，皆退出 0；日志里每条 `test result` 相加，工作区 3564 过、vendor 1321 过，0 败、10 忽略
   - Mac arm64（c610fd08 加 9886d4b4 的代码）：缺字体与跳转的测试 `ely-lok` 36 过、ElyDoc 25 过，0 败；两个包的 clippy 退出 0
   - 审 r3 通过（`tasks/reviews/R30-bd-r3.md`）
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
