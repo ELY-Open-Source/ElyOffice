@@ -65,7 +65,7 @@ pub(super) const ROWS: &[Command] = &[
             Arg::Loose("After"),
             Arg::Loose("Index"),
         ],
-        Check::Undoable,
+        Check::Changed,
     ),
     command("format.superscript", ".uno:SuperScript", &[], Check::Result),
     command("format.subscript", ".uno:SubScript", &[], Check::Result),

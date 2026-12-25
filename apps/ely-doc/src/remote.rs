@@ -45,7 +45,7 @@ table insert adds a JSON/TSV table at end or --after FIND (--header repeats row 
 image insert embeds IMAGE at end or --after FIND (--width SIZE: cm/mm/in/pt, 1pt-100cm; one undo).
 formula insert adds a StarMath formula in a new paragraph at end or --after FIND (one undo).
 formula list prints body and table formulas as N<TAB>FORMULA (--json: [{\"n\", \"formula\"}]).
-formula set replaces formula N from list (1-based), keeping position and alignment (one undo).
+formula set edits formula N from list (1-based) in place, keeping position and alignment (one undo).
 Any argument written as - is read from standard input, up to 64 MiB.
 Exit codes: 0 success, 1 failed, 2 wrong usage, 3 not running.";
 
@@ -278,9 +278,7 @@ impl Docs {
                     cx,
                 );
             }
-            [verb, ..] if verb.starts_with("formula.") => {
-                self.answer_formula(id, &words, ask, cx)
-            }
+            [verb, ..] if verb.starts_with("formula.") => self.answer_formula(id, &words, ask, cx),
             [verb, _, target] if verb == "export" => {
                 self.export_for(id, PathBuf::from(target), ask, cx)
             }

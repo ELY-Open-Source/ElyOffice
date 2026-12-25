@@ -127,7 +127,7 @@ ElyDoc 开着、文件已打开时，别的程序可经命令行读取、替换�
 - 默认文末，超宽缩版心；`--after` 在首匹配段（表内整表）后；`--width`：cm/mm/in/pt（1pt–100cm，等比）。例：`ely-doc image insert 文件 图.png --width 8cm`。
 - `ely-doc formula insert 文件 公式 [--after 原文]` 插入 StarMath 公式（独立新段、随文，公式不为空，可写 `-` 走标准输入，存 `.docx` 为 Word 原生公式）；默认文末，`--after` 在首匹配段（表内整表）后；一步撤销，不动光标与选区。例：`ely-doc formula insert 文件 "a over b"`。
 - `ely-doc formula list 文件 [--json]` 按正文次序列出正文与表格中的公式（每行 `序号<TAB>公式`，公式内换行印成空格；`--json` 输出 `[{"n", "formula"}]`，读不出时 `formula` 为 `null`、普通输出为空）；不含页眉、页脚、脚注、文本框、按页面定位及修订已删的公式。
-- `ely-doc formula set 文件 序号 公式` 按 `list` 序号（从 1 起）替换公式，保留字体、位置、对齐与说明，大小随新公式，一步撤销；开启修订时随文的旧公式标为删除，新公式不带插入标记。
+- `ely-doc formula set 文件 序号 公式` 按 `list` 序号（从 1 起）直接改原公式文字，保留次序、字体、位置、对齐与说明，大小随新公式，不动光标与选区，一步撤销；开启修订时不留修订标记，全部接受或拒绝均不回退，须撤销恢复。
 - `format`、`table insert --after`、`image insert --after` 与 `formula insert --after` 同样按去掉删除修订后的正文匹配原文，且不改变当前修订的显示状态。
 
 ## ElyShow 的母版

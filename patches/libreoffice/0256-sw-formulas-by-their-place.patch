@@ -6,9 +6,11 @@ user's own cursor and selection.
 
 .uno:Formulas lists the body's formulas in reading order, tracked
 deletions left out. .uno:ElyFormula puts one in a paragraph of its own,
-at the end or after a match, or gives the numbered one a new text: a
-copy takes its place, so its fonts, style, place and description stay
-and the step can be undone. The cursor and selection do not move.
+at the end or after a match, or gives the numbered one a new text: the
+object itself changes, so its fonts, style, place, order and selection
+stay, and an undo step of its own brings the old one back. Tracked
+changes leave no mark on it. A match is looked for in the text
+.uno:ElyBody gives, which images and tables after a match share.
 
 --- a/sw/inc/cmdid.h
 +++ b/sw/inc/cmdid.h
@@ -72,10 +74,19 @@ and the step can be undone. The cursor and selection do not move.
  #include <com/sun/star/embed/EmbedVerbs.hpp>
  #include <o3tl/typed_flags_set.hxx>
  #include <svx/swframetypes.hxx>
-@@ -363,6 +364,10 @@ typedef bool (SwWrtShell::*FNSimpleMove)();
+@@ -363,6 +364,19 @@ typedef bool (SwWrtShell::*FNSimpleMove)();
      bool    IsOLEMath();
      // Turns the text into a formula object, replacing the selection.
      void    InsertFormula(const OUString& rFormula);
++    // A body paragraph as read, and its last node.
++    struct BodyText
++    {
++        OUString aText;
++        const SwTextNode* pStyled;
++        SwNodeOffset nLast;
++    };
++    // The body's paragraphs, tracked deletions left out.
++    static std::vector<BodyText> GetBodyTexts(const SwDoc& rDoc, const SwRootFrame* pLayout);
 +    // The body's formulas in reading order, tracked deletions left out.
 +    std::vector<SwFrameFormat*> GetFormulas();
 +    // A formula's text; none if its object cannot run.
@@ -85,7 +96,7 @@ and the step can be undone. The cursor and selection do not move.
                                    const SwRect *pFlyPrtRect = nullptr,
 --- a/sw/source/uibase/shells/basesh.cxx
 +++ b/sw/source/uibase/shells/basesh.cxx
-@@ -131,6 +131,21 @@
+@@ -131,11 +131,32 @@
  #include <frmatr.hxx>
  #include <editeng/lrspitem.hxx>
  #include <vcl/graphicfilter.hxx>
@@ -98,16 +109,47 @@ and the step can be undone. The cursor and selection do not move.
 +#include <fmtcntnt.hxx>
 +#include <fmtornt.hxx>
 +#include <ndole.hxx>
++#include <optional>
++#include <undobj.hxx>
++#include <viewsh.hxx>
++#include <flyfrm.hxx>
++#include <calbck.hxx>
++#include <IDocumentState.hxx>
 +#include <IDocumentLayoutAccess.hxx>
 +#include <comphelper/types.hxx>
 +#include <o3tl/safeint.hxx>
 +#include <o3tl/unit_conversion.hxx>
 +#include <svtools/embedhlp.hxx>
-+#include <algorithm>
  #include <vcl/svapp.hxx>
  #include <itabenum.hxx>
  #include <com/sun/star/text/HoriOrientation.hpp>
-@@ -1205,6 +1220,126 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
+ #include <climits>
+ #include <UndoManager.hxx>
++#include <UndoCore.hxx>
+ #include <fmtrfmrk.hxx>
+ #include <txtrfmrk.hxx>
+ #include <translatehelper.hxx>
+@@ -1133,14 +1154,14 @@ SwNode* lcl_ElyAfterMatch(SwDoc& rDoc, const OUString& rFind)
+ {
+     SwNodes& rNodes = rDoc.GetNodes();
+     const SwNode* pBody = rNodes.GetEndOfContent().StartOfSectionNode();
+-    for (SwNodeOffset n = rNodes.GetEndOfExtras().GetIndex() + 1; n < rNodes.GetEndOfContent().GetIndex(); ++n)
++    // Read as .uno:ElyBody gives it to the caller.
++    for (const SwWrtShell::BodyText& rRead :
++         SwWrtShell::GetBodyTexts(rDoc, rDoc.getIDocumentLayoutAccess().GetCurrentLayout()))
+     {
+-        SwTextNode* pText = rNodes[n]->GetTextNode();
+-        std::vector<sal_Int32> aAt;
+-        if (!pText || lcl_ElyKeptText(*pText, aAt).indexOf(rFind) < 0)
++        if (rRead.aText.indexOf(rFind) < 0)
+             continue;
+         // A match in a table: after the whole table.
+-        const SwNode* pTop = pText;
++        const SwNode* pTop = rNodes[rRead.nLast];
+         while (pTop->StartOfSectionNode() != pBody)
+             pTop = pTop->StartOfSectionNode();
+         const SwNodeOffset nLast = pTop->IsStartNode() ? pTop->EndOfSectionIndex() : pTop->GetIndex();
+@@ -1205,6 +1226,189 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
      return rPage.GetFrameSize().GetWidth() - rLR.ResolveLeft({}) - rLR.ResolveRight({});
  }
  
@@ -136,28 +178,97 @@ and the step can be undone. The cursor and selection do not move.
 +    return *rFormat.GetDoc().GetNodes()[rFormat.GetContent().GetContentIdx()->GetIndex() + 1]->GetOLENode();
 +}
 +
-+/// Ely: a frame takes its formula's size and baseline.
-+void lcl_ElyFitFormula(SwDoc& rDoc, SwFrameFormat& rFormat, const Size& rSize)
++/// Ely: a formula's text, and its frame's size and place.
++struct ElyFormula
 +{
-+    SwOLENode& rNode = lcl_ElyFormulaNode(rFormat);
-+    // No wider than the text, as an inserted one is.
-+    const sal_Int64 nWide = std::min<sal_Int64>(rSize.Width(), lcl_ElyTextWidth(rDoc));
-+    const auto lcl_Scaled = [&rSize, nWide](sal_Int64 n) { return n * nWide / rSize.Width(); };
-+    rFormat.SetFormatAttr(SwFormatFrameSize(SwFrameSize::Fixed, nWide, std::max<sal_Int64>(1, lcl_Scaled(rSize.Height()))));
-+    // Or the view would size a copy again.
-+    rNode.SetOLESizeInvalid(false);
-+    // Its baseline on the line's, unless placed by hand.
-+    const SwFormatVertOrient* pPlaced = rFormat.GetItemIfSet(RES_VERT_ORIENT, false);
-+    if (rFormat.GetAnchor().GetAnchorId() != RndStdIds::FLY_AS_CHAR
-+        || !rDoc.getIDocumentSettingAccess().get(DocumentSettingId::MATH_BASELINE_ALIGNMENT)
-+        || (pPlaced && pPlaced->GetVertOrient() != text::VertOrientation::NONE))
-+        return;
-+    const uno::Reference<beans::XPropertySet> xSet = lcl_ElyFormulaSet(rNode.GetOLEObj().GetOleRef());
-+    if (!xSet)
-+        return;
-+    const sal_Int64 nBase = o3tl::toTwips(comphelper::getINT32(xSet->getPropertyValue(u"BaseLine"_ustr)), o3tl::Length::mm100);
-+    rFormat.SetFormatAttr(SwFormatVertOrient(-(lcl_Scaled(nBase) + rFormat.GetULSpace().GetUpper()), text::VertOrientation::NONE));
++    OUString aText;
++    SwFormatFrameSize aSize;
++    std::optional<SwFormatVertOrient> oPlace;
++};
++
++/// Ely: a frame's formula as it is.
++ElyFormula lcl_ElyFormulaNow(const SwFrameFormat& rFormat, const OUString& rText)
++{
++    std::optional<SwFormatVertOrient> oPlace;
++    if (const SwFormatVertOrient* pPlaced = rFormat.GetItemIfSet(RES_VERT_ORIENT, false))
++        oPlace.emplace(*pPlaced);
++    return { rText, rFormat.GetFrameSize(), oPlace };
 +}
++
++/// Ely: `rNow`, sized and placed for an `rSize` object.
++ElyFormula lcl_ElyFitFormula(const SwFrameFormat& rFormat, const ElyFormula& rNow, const Size& rSize)
++{
++    // The frame holds its border, padding and shadow too.
++    const auto lcl_Side = [&rFormat](SvxBoxItemLine eLine, SvxShadowItemSide eShadow) -> sal_Int64 {
++        return rFormat.GetBox().CalcLineSpace(eLine, true) + rFormat.GetShadow().CalcShadowSpace(eShadow);
++    };
++    const sal_Int64 nTop = lcl_Side(SvxBoxItemLine::TOP, SvxShadowItemSide::TOP);
++    const sal_Int64 nHigh = nTop + lcl_Side(SvxBoxItemLine::BOTTOM, SvxShadowItemSide::BOTTOM);
++    const sal_Int64 nSides = lcl_Side(SvxBoxItemLine::LEFT, SvxShadowItemSide::LEFT)
++                             + lcl_Side(SvxBoxItemLine::RIGHT, SvxShadowItemSide::RIGHT);
++    // Unscaled: the view would undo any other size.
++    const SwFormatFrameSize aSize(SwFrameSize::Fixed, rSize.Width() + nSides, rSize.Height() + nHigh);
++    std::optional<SwFormatVertOrient> oPlace(rNow.oPlace);
++    // Its baseline on the line's, unless placed by hand.
++    if (rFormat.GetAnchor().GetAnchorId() != RndStdIds::FLY_AS_CHAR
++        || !rFormat.GetDoc().getIDocumentSettingAccess().get(DocumentSettingId::MATH_BASELINE_ALIGNMENT)
++        || (oPlace && oPlace->GetVertOrient() != text::VertOrientation::NONE))
++        return { rNow.aText, aSize, oPlace };
++    if (const uno::Reference<beans::XPropertySet> xSet = lcl_ElyFormulaSet(lcl_ElyFormulaNode(rFormat).GetOLEObj().GetOleRef()))
++    {
++        const sal_Int64 nBase = o3tl::toTwips(comphelper::getINT32(xSet->getPropertyValue(u"BaseLine"_ustr)), o3tl::Length::mm100);
++        oPlace.emplace(-(nBase + nTop), text::VertOrientation::NONE);
++    }
++    return { rNow.aText, aSize, oPlace };
++}
++
++/// Ely: sizes, places and redraws a formula's frame.
++void lcl_ElyFrameFormula(SwFrameFormat& rFormat, const ElyFormula& rTo)
++{
++    rFormat.SetFormatAttr(rTo.aSize);
++    if (rTo.oPlace)
++        rFormat.SetFormatAttr(*rTo.oPlace);
++    else
++        rFormat.ResetFormatAttr(RES_VERT_ORIENT);
++    // One of the same size is not drawn otherwise.
++    if (SwFlyFrame* pFly = SwIterator<SwFlyFrame, SwFormat>(rFormat).First())
++        if (SwViewShell* pShell = pFly->getRootFrame()->GetCurrShell())
++            pShell->InvalidateWindows(pFly->getFrameArea());
++}
++
++/// Ely: undoes a formula changed in its own frame.
++class ElyUndoFormula final : public SwUndo
++{
++    SwFrameFormat& m_rFormat;
++    const ElyFormula m_aOld;
++    const ElyFormula m_aNew;
++
++    void Put(const ElyFormula& rTo)
++    {
++        if (lcl_ElyWriteFormula(lcl_ElyFormulaNode(m_rFormat).GetOLEObj().GetObject(), rTo.aText).IsEmpty())
++            SAL_WARN("sw.ui", "ElyUndoFormula: the formula object does not run");
++        lcl_ElyFrameFormula(m_rFormat, rTo);
++    }
++
++public:
++    ElyUndoFormula(SwFrameFormat& rFormat, ElyFormula aOld, ElyFormula aNew)
++        : SwUndo(SwUndoId::REPLACE, rFormat.GetDoc())
++        , m_rFormat(rFormat)
++        , m_aOld(std::move(aOld))
++        , m_aNew(std::move(aNew))
++    {
++    }
++    void UndoImpl(::sw::UndoRedoContext&) override { Put(m_aOld); }
++    void RedoImpl(::sw::UndoRedoContext&) override { Put(m_aNew); }
++    SwRewriter GetRewriter() const override
++    {
++        SwRewriter aNames;
++        aNames.AddRule(UndoArg1, ShortenString(m_aOld.aText, nUndoStringLength, SwResId(STR_LDOTS)));
++        aNames.AddRule(UndoArg2, SwResId(STR_YIELDS));
++        aNames.AddRule(UndoArg3, ShortenString(m_aNew.aText, nUndoStringLength, SwResId(STR_LDOTS)));
++        return aNames;
++    }
++};
 +
 +/// Ely: `rFormula` in a new paragraph, as a character.
 +bool lcl_ElyInsertFormula(SwDoc& rDoc, const OUString& rFormula, const OUString& rAfter)
@@ -183,23 +294,11 @@ and the step can be undone. The cursor and selection do not move.
 +    SfxItemSetFixed<RES_FRMATR_BEGIN, RES_FRMATR_END - 1> aFly(rDoc.GetAttrPool());
 +    aFly.Put(SwFormatAnchor(RndStdIds::FLY_AS_CHAR));
 +    SwFrameFormat* pNew = rDoc.getIDocumentContentOperations().InsertEmbObject(SwPaM(aPos), xObject, &aFly);
-+    if (pNew)
-+        lcl_ElyFitFormula(rDoc, *pNew, aSize);
++    // Only headers and full paragraphs refuse one.
++    assert(pNew);
++    lcl_ElyFrameFormula(*pNew, lcl_ElyFitFormula(*pNew, lcl_ElyFormulaNow(*pNew, rFormula), aSize));
 +    rDoc.GetIDocumentUndoRedo().EndUndo(SwUndoId::INSERT, nullptr);
-+    return pNew != nullptr;
-+}
-+
-+/// Ely: a formula leaves, marked deleted if inline and recorded.
-+void lcl_ElyDropFormula(SwDoc& rDoc, SwFrameFormat& rFormat)
-+{
-+    if (rFormat.GetAnchor().GetAnchorId() != RndStdIds::FLY_AS_CHAR)
-+    {
-+        rDoc.getIDocumentLayoutAccess().DelLayoutFormat(&rFormat);
-+        return;
-+    }
-+    const SwPosition aAt(*rFormat.GetAnchor().GetContentAnchor());
-+    SwPaM aCharacter(aAt.GetNode(), aAt.GetContentIndex(), aAt.GetNode(), aAt.GetContentIndex() + 1);
-+    rDoc.getIDocumentContentOperations().DeleteAndJoin(aCharacter);
++    return true;
 +}
 +
 +/// Ely: the body's `nIndex`th formula, from 1, becomes `rFormula`.
@@ -208,33 +307,39 @@ and the step can be undone. The cursor and selection do not move.
 +    const std::vector<SwFrameFormat*> aFormulas = rSh.GetFormulas();
 +    if (nIndex < 1 || o3tl::make_unsigned(nIndex) > aFormulas.size())
 +        return false;
-+    SwFrameFormat& rOld = *aFormulas[nIndex - 1];
-+    if (!SwWrtShell::GetFormulaText(rOld))
++    SwFrameFormat& rFormat = *aFormulas[nIndex - 1];
++    const std::optional<OUString> oText = SwWrtShell::GetFormulaText(rFormat);
++    if (!oText)
 +        return false;
 +    SwDoc& rDoc = *rSh.GetDoc();
-+    // After the old one, which leaves last.
-+    SwFormatAnchor aAnchor(rOld.GetAnchor());
-+    SwPosition aPos(*aAnchor.GetContentAnchor());
-+    if (aAnchor.GetAnchorId() == RndStdIds::FLY_AS_CHAR)
-+        aPos.AdjustContent(1);
-+    aAnchor.SetAnchor(&aPos);
-+    rDoc.GetIDocumentUndoRedo().StartUndo(SwUndoId::REPLACE, nullptr);
-+    // A copy keeps its fonts, style, place and description.
-+    SwFrameFormat* pNew = rDoc.getIDocumentLayoutAccess().CopyLayoutFormat(rOld, aAnchor, true, true);
-+    const Size aSize = pNew ? lcl_ElyWriteFormula(lcl_ElyFormulaNode(*pNew).GetOLEObj().GetObject(), rFormula) : Size();
-+    const bool bDone = !aSize.IsEmpty();
-+    if (bDone)
-+        lcl_ElyFitFormula(rDoc, *pNew, aSize);
-+    if (pNew)
-+        lcl_ElyDropFormula(rDoc, bDone ? rOld : *pNew);
-+    rDoc.GetIDocumentUndoRedo().EndUndo(SwUndoId::REPLACE, nullptr);
-+    return bDone;
++    // In place: its frame, order, fonts and the selection stay.
++    const ElyFormula aOld = lcl_ElyFormulaNow(rFormat, *oText);
++    svt::EmbeddedObjectRef& rObject = lcl_ElyFormulaNode(rFormat).GetOLEObj().GetObject();
++    bool bDone;
++    {
++        // Laid out here, the view's own resize adds no step.
++        ::sw::UndoGuard const aNoUndo(rDoc.GetIDocumentUndoRedo());
++        rSh.StartAllAction();
++        const Size aSize = lcl_ElyWriteFormula(rObject, rFormula);
++        bDone = !aSize.IsEmpty();
++        if (!bDone)
++            lcl_ElyWriteFormula(rObject, *oText);
++        lcl_ElyFrameFormula(rFormat, bDone ? lcl_ElyFitFormula(rFormat, aOld, aSize) : aOld);
++        rSh.EndAllAction();
++    }
++    if (!bDone)
++        return false;
++    if (rDoc.GetIDocumentUndoRedo().DoesUndo())
++        rDoc.GetIDocumentUndoRedo().AppendUndo(
++            std::make_unique<ElyUndoFormula>(rFormat, aOld, lcl_ElyFormulaNow(rFormat, rFormula)));
++    rDoc.getIDocumentState().SetModified();
++    return true;
 +}
 +
  /// Ely: `rUrl`'s picture in a new paragraph, as a character.
  bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfter, tools::Long nWidth)
  {
-@@ -1247,6 +1382,22 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+@@ -1247,6 +1451,23 @@ void SwBaseShell::Execute(SfxRequest &rReq)
      sal_uInt16 nSlot = rReq.GetSlot();
      switch(nSlot)
      {
@@ -246,12 +351,13 @@ and the step can be undone. The cursor and selection do not move.
 +                const bool bText = pFormula && !pFormula->GetValue().isEmpty();
 +                const bool bSet = pIndex && !pIndex->GetValue().isEmpty();
 +                // The user's cursor and selection stay where they are.
-+                if (bText
-+                    && (bSet ? lcl_ElySetFormula(rSh, pFormula->GetValue(), pIndex->GetValue().toInt32())
-+                             : lcl_ElyInsertFormula(*rSh.GetDoc(), pFormula->GetValue(), pAfter ? pAfter->GetValue() : OUString())))
-+                    rReq.Done();
-+                else
-+                    rReq.Ignore();
++                if (bText && bSet)
++                    lcl_ElySetFormula(rSh, pFormula->GetValue(), pIndex->GetValue().toInt32());
++                else if (bText)
++                    lcl_ElyInsertFormula(*rSh.GetDoc(), pFormula->GetValue(), pAfter ? pAfter->GetValue() : OUString());
++                // It ran; without an undo step it was refused.
++                rReq.SetReturnValue(SfxBoolItem(nSlot, true));
++                rReq.Done();
 +            }
 +            break;
          case FN_ELY_INSERT_IMAGE:
@@ -281,7 +387,136 @@ and the step can be undone. The cursor and selection do not move.
  /// Implements getCommandValues(".uno:Formula").
  void GetFormula(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
  {
-@@ -1481,7 +1496,7 @@ bool SwXTextDocument::supportsCommand(std::u16string_view rCommand)
+@@ -1266,62 +1281,14 @@ const SwRangeRedline* ElyDeletionAt(const IDocumentRedlineAccess& rIDRA, const S
+ void GetBody(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
+ {
+     SwWrtShell* pWrtShell = pDocShell->GetWrtShell();
+-    const SwDoc& rDoc = *pDocShell->GetDoc();
+-    const SwNodes& rNodes = rDoc.GetNodes();
+-    const IDocumentRedlineAccess& rIDRA = rDoc.getIDocumentRedlineAccess();
+-    SwRootFrame const* pLayout = pWrtShell ? pWrtShell->GetLayout() : nullptr;
+     auto aParagraphs = rJsonWriter.startArray("paragraphs");
+-    OUStringBuffer aText;
+-    const SwTextNode* pFirst = nullptr;
+-    // Footnotes, headers and frames lie before the body.
+-    for (SwNodeOffset n = rNodes.GetEndOfExtras().GetIndex() + 1;
+-         n < rNodes.GetEndOfContent().GetIndex(); ++n)
++    for (const SwWrtShell::BodyText& rRead :
++         SwWrtShell::GetBodyTexts(*pDocShell->GetDoc(), pWrtShell ? pWrtShell->GetLayout() : nullptr))
+     {
+-        const SwTextNode* pText = rNodes[n]->GetTextNode();
+-        if (!pText)
+-            continue;
+-        // A paragraph deleted from its start takes the next style.
+-        if (!pFirst && !(pText->Len() && ElyDeletionAt(rIDRA, SwPosition(*pText, 0))))
+-            pFirst = pText;
+-        const ModelToViewHelper aView(*pText, pLayout,
+-            ExpandMode::ExpandFields | ExpandMode::HideFieldmarkCommands);
+-        // HideDeletions misses a deletion under a format change.
+-        std::vector<std::pair<sal_Int32, sal_Int32>> aGone;
+-        for (auto nAct = rIDRA.GetRedlinePos(*pText, RedlineType::Any);
+-             nAct < rIDRA.GetRedlineTable().size(); ++nAct)
+-        {
+-            const SwRangeRedline* pRedline = rIDRA.GetRedlineTable()[nAct];
+-            if (pRedline->Start()->GetNode() > *pText)
+-                break;
+-            sal_Int32 nStart, nEnd;
+-            pRedline->CalcStartEnd(pText->GetIndex(), nStart, nEnd);
+-            if (ElyDeletes(*pRedline) && nEnd > nStart)
+-                aGone.emplace_back(nStart, nEnd);
+-        }
+-        const OUString& rShown = aView.getViewText();
+-        for (sal_Int32 i = 0; i < rShown.getLength(); ++i)
+-        {
+-            const sal_Int32 nAt = aView.ConvertToModelPosition(i).mnPos;
+-            const sal_Unicode c = rShown[i];
+-            // Input field and form marks.
+-            if (c == CH_TXT_ATR_INPUTFIELDSTART || c == CH_TXT_ATR_INPUTFIELDEND
+-                || c == CH_TXT_ATR_FORMELEMENT
+-                || std::any_of(aGone.begin(), aGone.end(),
+-                               [nAt](const auto& r) { return nAt >= r.first && nAt < r.second; }))
+-                continue;
+-            aText.append(c);
+-        }
+-        // A deleted break joins this paragraph to the next.
+-        const SwRangeRedline* pBreak = ElyDeletionAt(rIDRA, SwPosition(*pText, pText->Len()));
+-        const SwTextNode* pNext = rNodes[n + 1]->GetTextNode();
+-        if (pBreak && pNext && pBreak->End()->GetNodeIndex() > n)
+-            continue;
+-        const SwTextNode* pStyled = pFirst ? pFirst : pText;
+         auto aParagraph = rJsonWriter.startStruct();
+         rJsonWriter.put("style", SwStyleNameMapper::GetProgName(
+-            pStyled->GetTextColl()->GetName(), SwGetPoolIdFromName::TxtColl).toString());
+-        rJsonWriter.put("text", aText.makeStringAndClear());
+-        pFirst = nullptr;
++            rRead.pStyled->GetTextColl()->GetName(), SwGetPoolIdFromName::TxtColl).toString());
++        rJsonWriter.put("text", rRead.aText);
+     }
+ }
+ 
+@@ -1475,13 +1442,69 @@ void UpdateExternalLinks(tools::JsonWriter& rJsonWriter, SwDocShell* pDocShell)
+ }
+ }
+ 
++std::vector<SwWrtShell::BodyText> SwWrtShell::GetBodyTexts(const SwDoc& rDoc, const SwRootFrame* pLayout)
++{
++    const SwNodes& rNodes = rDoc.GetNodes();
++    const IDocumentRedlineAccess& rIDRA = rDoc.getIDocumentRedlineAccess();
++    std::vector<BodyText> aRead;
++    OUStringBuffer aText;
++    const SwTextNode* pFirst = nullptr;
++    // Footnotes, headers and frames lie before the body.
++    for (SwNodeOffset n = rNodes.GetEndOfExtras().GetIndex() + 1;
++         n < rNodes.GetEndOfContent().GetIndex(); ++n)
++    {
++        const SwTextNode* pText = rNodes[n]->GetTextNode();
++        if (!pText)
++            continue;
++        // A paragraph deleted from its start takes the next style.
++        if (!pFirst && !(pText->Len() && ElyDeletionAt(rIDRA, SwPosition(*pText, 0))))
++            pFirst = pText;
++        const ModelToViewHelper aView(*pText, pLayout,
++            ExpandMode::ExpandFields | ExpandMode::HideFieldmarkCommands);
++        // HideDeletions misses a deletion under a format change.
++        std::vector<std::pair<sal_Int32, sal_Int32>> aGone;
++        for (auto nAct = rIDRA.GetRedlinePos(*pText, RedlineType::Any);
++             nAct < rIDRA.GetRedlineTable().size(); ++nAct)
++        {
++            const SwRangeRedline* pRedline = rIDRA.GetRedlineTable()[nAct];
++            if (pRedline->Start()->GetNode() > *pText)
++                break;
++            sal_Int32 nStart, nEnd;
++            pRedline->CalcStartEnd(pText->GetIndex(), nStart, nEnd);
++            if (ElyDeletes(*pRedline) && nEnd > nStart)
++                aGone.emplace_back(nStart, nEnd);
++        }
++        const OUString& rShown = aView.getViewText();
++        for (sal_Int32 i = 0; i < rShown.getLength(); ++i)
++        {
++            const sal_Int32 nAt = aView.ConvertToModelPosition(i).mnPos;
++            const sal_Unicode c = rShown[i];
++            // Input field and form marks.
++            if (c == CH_TXT_ATR_INPUTFIELDSTART || c == CH_TXT_ATR_INPUTFIELDEND
++                || c == CH_TXT_ATR_FORMELEMENT
++                || std::any_of(aGone.begin(), aGone.end(),
++                               [nAt](const auto& r) { return nAt >= r.first && nAt < r.second; }))
++                continue;
++            aText.append(c);
++        }
++        // A deleted break joins this paragraph to the next.
++        const SwRangeRedline* pBreak = ElyDeletionAt(rIDRA, SwPosition(*pText, pText->Len()));
++        const SwTextNode* pNext = rNodes[n + 1]->GetTextNode();
++        if (pBreak && pNext && pBreak->End()->GetNodeIndex() > n)
++            continue;
++        aRead.push_back({ aText.makeStringAndClear(), pFirst ? pFirst : pText, n });
++        pFirst = nullptr;
++    }
++    return aRead;
++}
++
+ bool SwXTextDocument::supportsCommand(std::u16string_view rCommand)
+ {
+     static const std::initializer_list<std::u16string_view> vForward
          = { u"TextFormFields", u"TextFormField", u"SetDocumentProperties",
              u"Bookmarks",      u"Fields",        u"Sections",
              u"Bookmark",       u"Field",         u"Layout",
@@ -290,7 +525,7 @@ and the step can be undone. The cursor and selection do not move.
              u"CharFonts",      u"ExternalLinks", u"ElyUpdateLinks",
              u"ElyReading",     u"ElyBody",       u"ElyIdleLayout" };
  
-@@ -1594,6 +1609,10 @@ void SwXTextDocument::getCommandValues(tools::JsonWriter& rJsonWriter, std::stri
+@@ -1594,6 +1617,10 @@ void SwXTextDocument::getCommandValues(tools::JsonWriter& rJsonWriter, std::stri
      {
          GetCharFonts(rJsonWriter, m_pDocShell);
      }

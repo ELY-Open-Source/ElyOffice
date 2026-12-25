@@ -16,6 +16,8 @@ const TEXT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 
 /// Shift and the right arrow.
 const EXTEND: i32 = 4096 | 1027;
+const END: i32 = 1029;
+const DELETE: i32 = 1286;
 
 fn listed(worker: &mut Worker, doc: &Doc) -> Vec<String> {
     let json = worker.values(doc, review::FORMULAS).expect("the formulas");
@@ -82,7 +84,8 @@ fn formulas_go_in_by_place_and_leave_the_selection() {
     let kept = doc.selection_text(&mut worker).expect("the selection");
     assert_eq!(kept, "first", "the selection stays");
 
-    put(&mut worker, &doc, "y", "zebra", "").expect_err("no such text");
+    let refused = put(&mut worker, &doc, "y", "zebra", "").expect_err("no such text");
+    assert!(crate::is_nothing(&refused), "{refused}");
     assert_eq!(lines(&mut worker, &doc), body, "a refusal changes nothing");
     assert_eq!(steps(&mut worker, &doc), before + 2, "nor adds a step");
 
@@ -137,25 +140,247 @@ fn a_formula_from_word_is_set_by_its_number() {
 }
 
 #[test]
-fn a_recorded_set_marks_only_the_old_formula() {
+fn a_recorded_set_leaves_no_mark() {
     if install().is_none() {
         return eprintln!("SKIP: no pinned LOK build");
     }
-    // As typing one does: the new one carries no mark.
-    for (answer, want) in [
-        ("track.accept_all", &["c", "b"][..]),
-        ("track.reject_all", &["a", "c", "b"]),
-    ] {
+    // As changing one by hand does.
+    for answer in ["track.accept_all", "track.reject_all"] {
         let (_dir, mut worker, doc) = open(TEXT);
         put(&mut worker, &doc, "a", "first", "").expect("one");
         put(&mut worker, &doc, "b", "", "").expect("another");
         worker.run(&doc, "track.toggle", &[]).expect("recording");
+        // A change to answer: the first letter goes.
+        worker.post_key(&doc, 0, DELETE).expect("a key");
+        let start = std::time::Instant::now();
+        while lines(&mut worker, &doc)[0] != "irst line" {
+            assert!(start.elapsed() < HANG, "the letter is marked deleted");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
         put(&mut worker, &doc, "c", "", "1").expect("set");
-        assert_eq!(listed(&mut worker, &doc), ["c", "b"], "the old one hides");
-        put(&mut worker, &doc, "d", "", "2").expect("numbers skip the old one");
-        assert_eq!(listed(&mut worker, &doc), ["c", "d"]);
-        worker.run(&doc, "edit.undo", &[]).expect("undone");
+        assert_eq!(listed(&mut worker, &doc), ["c", "b"]);
         worker.run(&doc, answer, &[]).expect(answer);
-        assert_eq!(listed(&mut worker, &doc), want, "{answer}");
+        assert_eq!(listed(&mut worker, &doc), ["c", "b"], "{answer}");
     }
+}
+
+/// A formula frame, `text` as its StarMath.
+fn framed(anchor: &str, style: &str, text: &str) -> String {
+    format!(
+        r#"<draw:frame draw:style-name="{style}" text:anchor-type="{anchor}" svg:width="1cm" svg:height="1cm" svg:y="-0.5cm"><draw:object><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>{text}</mi><annotation encoding="StarMath 5.0">{text}</annotation></semantics></math></draw:object></draw:frame>"#
+    )
+}
+
+/// A document whose one paragraph holds `frames`.
+fn holding(frames: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+  <style:style style:name="Plain" style:family="graphic"><style:graphic-properties style:vertical-pos="from-top" style:vertical-rel="baseline" fo:border="none" fo:padding="0cm"/></style:style>
+  <style:style style:name="Boxed" style:family="graphic"><style:graphic-properties style:vertical-pos="from-top" style:vertical-rel="baseline" fo:border="0.1cm solid #000000" fo:padding="0.4cm"/></style:style>
+ </office:automatic-styles>
+ <office:body><office:text><text:p>{frames}held</text:p></office:text></office:body>
+</office:document>"#
+    )
+}
+
+#[test]
+fn formulas_at_one_paragraph_keep_their_order() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let text = holding(
+        &["a", "b", "c"]
+            .map(|it| framed("paragraph", "Plain", it))
+            .join(""),
+    );
+    let (_dir, mut worker, doc) = open(&text);
+    assert_eq!(listed(&mut worker, &doc), ["a", "b", "c"]);
+    let before = steps(&mut worker, &doc);
+    put(&mut worker, &doc, "x", "", "1").expect("set");
+    assert_eq!(listed(&mut worker, &doc), ["x", "b", "c"]);
+    put(&mut worker, &doc, "y", "", "1").expect("set again");
+    assert_eq!(listed(&mut worker, &doc), ["y", "b", "c"]);
+    assert_eq!(steps(&mut worker, &doc), before + 2, "one step each");
+    let named = worker.values(&doc, ".uno:Undo").expect("the history");
+    assert!(!named.contains('$'), "{named}");
+    for _ in 0..2 {
+        worker.run(&doc, "edit.undo", &[]).expect("undone");
+    }
+    assert_eq!(listed(&mut worker, &doc), ["a", "b", "c"]);
+    worker.run(&doc, "edit.redo", &[]).expect("redone");
+    assert_eq!(listed(&mut worker, &doc), ["x", "b", "c"]);
+}
+
+#[test]
+fn a_border_and_padding_count_in_size_and_baseline() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let text = holding(
+        &["Plain", "Boxed"]
+            .map(|it| framed("as-char", it, "a"))
+            .join(""),
+    );
+    let (dir, mut worker, doc) = open(&text);
+    let before = steps(&mut worker, &doc);
+    let was = frames(&saved(&dir, &mut worker, &doc, "was.fodt"));
+    // At first set the frames leave the file's made-up size.
+    for index in ["1", "2"] {
+        put(&mut worker, &doc, "a", "", index).expect("set");
+    }
+    let fitted = frames(&saved(&dir, &mut worker, &doc, "fitted.fodt"));
+    for index in ["1", "2"] {
+        put(&mut worker, &doc, "a over b", "", index).expect("set");
+    }
+    let set = frames(&saved(&dir, &mut worker, &doc, "set.fodt"));
+    assert_ne!(set, fitted, "a fraction is taller");
+    assert_eq!(steps(&mut worker, &doc), before + 4, "one step each");
+    let [plain, boxed]: [[String; 3]; 2] = set.clone().try_into().expect("two frames");
+    let cm = |it: &str| -> f64 {
+        let (n, unit) = it.split_at(it.len() - 2);
+        n.parse::<f64>().expect("a length") * if unit == "in" { 2.54 } else { 1.0 }
+    };
+    // 0.1 of line and 0.4 of padding a side.
+    for (side, more) in [(0, 1.0), (1, 1.0), (2, -0.5)] {
+        let got = cm(&boxed[side]) - cm(&plain[side]);
+        assert!((got - more).abs() < 0.02, "{side}: {plain:?} {boxed:?}");
+    }
+    for _ in 0..2 {
+        worker.run(&doc, "edit.undo", &[]).expect("undone");
+    }
+    let back = frames(&saved(&dir, &mut worker, &doc, "back.fodt"));
+    assert_eq!(back, fitted, "undo brings the size and place back");
+    for _ in 0..2 {
+        worker.run(&doc, "edit.undo", &[]).expect("undone");
+    }
+    // Writer's own refit must add no step.
+    let first = frames(&saved(&dir, &mut worker, &doc, "first.fodt"));
+    let place = |all: &[[String; 3]]| all.iter().map(|it| it[2].clone()).collect::<Vec<_>>();
+    assert_ne!(place(&was), place(&fitted), "the file has its own place");
+    assert_eq!(place(&first), place(&was), "which undo brings back");
+    assert_eq!(steps(&mut worker, &doc), before, "all undone");
+    for _ in 0..4 {
+        worker.run(&doc, "edit.redo", &[]).expect("redone");
+    }
+    assert_eq!(listed(&mut worker, &doc), ["a over b", "a over b"]);
+    let again = frames(&saved(&dir, &mut worker, &doc, "again.fodt"));
+    assert_eq!(again, set, "redo brings them back");
+}
+
+#[test]
+fn a_selected_formula_stays_selected_when_set() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    put(&mut worker, &doc, "a over b", "first", "").expect("one");
+    // Page at the 284-twip border, 1134 margins, second line.
+    for kind in [0, 1] {
+        let click = Mouse {
+            kind,
+            x: 284 + 1134 + 150,
+            y: 284 + 1134 + 276 + 250,
+            count: 1,
+            buttons: 1,
+            modifiers: 0,
+        };
+        worker.post_mouse(&doc, click).expect("the click posts");
+    }
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        seen.graphic.is_some()
+    });
+    assert!(seen.graphic.is_some(), "the click selects the formula");
+    put(&mut worker, &doc, "c over d", "", "1").expect("set");
+    assert_eq!(listed(&mut worker, &doc), ["c over d"]);
+    worker.post_key(&doc, 0, DELETE).expect("a key");
+    let start = std::time::Instant::now();
+    while !listed(&mut worker, &doc).is_empty() {
+        assert!(start.elapsed() < HANG, "Delete takes the selected formula");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let body = lines(&mut worker, &doc);
+    assert_eq!((&*body[0], &*body[2]), ("first line", "second line"));
+}
+
+#[test]
+fn a_match_over_a_deleted_break_takes_the_formula_after_it() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let text = TEXT.replace(
+        "<text:p>second line</text:p>",
+        "<text:p>second line</text:p><text:p>linesecond again</text:p>",
+    );
+    let (_dir, mut worker, doc) = open(&text);
+    worker.run(&doc, "track.toggle", &[]).expect("recording");
+    for key in [END, DELETE] {
+        worker.post_key(&doc, 0, key).expect("a key");
+    }
+    let start = std::time::Instant::now();
+    while lines(&mut worker, &doc)[0] != "first linesecond line" {
+        assert!(start.elapsed() < HANG, "the break is marked deleted");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    put(&mut worker, &doc, "x", "linesecond", "").expect("the first match");
+    let body = lines(&mut worker, &doc);
+    assert_eq!(body.len(), 3, "{body:?}");
+    assert_eq!(
+        (&*body[0], &*body[2]),
+        ("first linesecond line", "linesecond again")
+    );
+}
+
+#[test]
+fn a_formula_wider_than_the_text_is_one_step() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let long = vec!["alpha"; 60].join(" + ");
+    let (dir, mut worker, doc) = open(TEXT);
+    put(&mut worker, &doc, "a", "first", "").expect("a short one");
+    let short = frames(&saved(&dir, &mut worker, &doc, "short.fodt"));
+    let before = steps(&mut worker, &doc);
+    put(&mut worker, &doc, &long, "", "1").expect("set");
+    let set = frames(&saved(&dir, &mut worker, &doc, "set.fodt"));
+    assert_eq!(steps(&mut worker, &doc), before + 1, "set: {set:?}");
+    put(&mut worker, &doc, &long, "", "").expect("inserted");
+    let both = frames(&saved(&dir, &mut worker, &doc, "both.fodt"));
+    assert_eq!(steps(&mut worker, &doc), before + 2, "inserted: {both:?}");
+    assert_eq!(both[0], both[1], "set as inserted");
+    for _ in 0..2 {
+        worker.run(&doc, "edit.undo", &[]).expect("undone");
+    }
+    let back = frames(&saved(&dir, &mut worker, &doc, "back.fodt"));
+    assert_eq!(back, short, "undone");
+    for _ in 0..2 {
+        worker.run(&doc, "edit.redo", &[]).expect("redone");
+    }
+    let again = frames(&saved(&dir, &mut worker, &doc, "again.fodt"));
+    assert_eq!(again, both, "redone");
+    assert_eq!(steps(&mut worker, &doc), before + 2, "no more steps");
+}
+
+#[test]
+fn a_formula_marked_deleted_is_not_listed() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    put(&mut worker, &doc, "a", "first", "").expect("one");
+    worker.run(&doc, "track.toggle", &[]).expect("recording");
+    worker.run(&doc, "edit.select_all", &[]).expect("all");
+    worker.post_key(&doc, 0, DELETE).expect("a key");
+    let start = std::time::Instant::now();
+    while !lines(&mut worker, &doc).concat().is_empty() {
+        assert!(start.elapsed() < HANG, "the text is marked deleted");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(listed(&mut worker, &doc).is_empty(), "it is deleted");
+    worker.run(&doc, "track.reject_all", &[]).expect("rejected");
+    assert_eq!(listed(&mut worker, &doc), ["a"], "it is back");
 }

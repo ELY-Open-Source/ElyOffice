@@ -88,6 +88,14 @@ fn unset(formulas: &[Option<String>], n: &str) -> Option<String> {
     }
 }
 
+/// Only the kernel's own refusal means nothing went in.
+fn inserted(done: std::io::Result<()>) -> std::io::Result<Result<(), String>> {
+    match done {
+        Err(error) if ely_lok::is_nothing(&error) => Ok(Err(REFUSED.into())),
+        done => done.map(Ok),
+    }
+}
+
 impl Docs {
     /// Answers the `formula` verbs.
     pub(super) fn answer_formula(
@@ -127,15 +135,7 @@ impl Docs {
                         if !after.is_empty() && !joined(&body(worker, doc)?).contains(&after) {
                             return Ok(Err(nothing));
                         }
-                        Ok(worker
-                            .run(doc, "text.formula", &[&formula, &after, ""])
-                            .map_err(|error| {
-                                log::info!(
-                                    "doc: another program's formula did not go in: {}",
-                                    ely_lok::logged(&error)
-                                );
-                                REFUSED.to_owned()
-                            }))
+                        inserted(worker.run(doc, "text.formula", &[&formula, &after, ""]))
                     },
                     ely_office::wrote_checked,
                     move |_, done, _, _| {
@@ -222,6 +222,16 @@ mod tests {
         ] {
             assert!(request(words).is_err(), "{words:?}");
         }
+    }
+
+    #[test]
+    fn only_the_kernels_refusal_says_nothing_went_in() {
+        let refused = inserted(Err(std::io::Error::other("nothing: no change")));
+        assert_eq!(refused.expect("an answer"), Err(REFUSED.into()));
+        let lost = std::io::Error::from(std::io::ErrorKind::UnexpectedEof);
+        let lost = inserted(Err(lost)).expect_err("the worker is gone");
+        assert_eq!(lost.kind(), std::io::ErrorKind::UnexpectedEof);
+        assert_eq!(inserted(Ok(())).expect("went in"), Ok(()));
     }
 
     #[test]
