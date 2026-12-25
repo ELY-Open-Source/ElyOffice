@@ -4693,7 +4693,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 定（用户 2026-12-25 改）：现有机器继续用，不主动停、不删；到 24 小时上限后环境没保住，才新开一台 Linux 机，照 `scripts/machine-linux.sh` 从头建（上次 1 小时 7 分），再跑 `ci.sh linux`（演练 45 分钟）。原定发版那晚必新开一台，作废
   - 待办（2026-12-25 晚）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
   - Windows 机 `C:\ely` 的权限（2026-12-25T19:57Z，组件库会话以新账户 `ely-desktop` 逐项试开）：1,051,088 项里 580,596 项能写，几乎全在 `ElyOffice\engines\lo-src` 与 `scratch-f401`；那些文件各自关了继承并写明 Users 可写，上层加的拒绝到不了。推断是 Cygwin 把 `C:\ely` 从 `C:\` 继承来的 Users 新建权折成了文件权限，未核实。定：`lo-src` 与 `scratch-f401` 上已加的拒绝由该会话按备份撤回并逐项核 SDDL；自动登录保持关闭，`ely-desktop` 名下不登记运行器
-  - 上述撤回还没做：该会话的自动模式要用户本人同意，在等；01:00Z 前等不到就留到恢复之后。恢复后先核撤回做没做，再动权限
+  - 上述撤回已做（该会话，用户本人同意，2026-12-25T21:07Z 至 21:09Z）：275 处的条目与顺序都同备份，只多出系统加的“自动继承”标记（`D:P` 成 `D:PAI`），继承仍关着；`C:\ely` 顶层、`bin`、`cargo`、`rustup`、`git-tools`、`npm`、`logs`、`C:\ProgramData\npm` 与 `C:\cygwin64` 的拒绝保留；Cygwin 以 SYSTEM 核过。记录在该机 `C:\ProgramData\ely-acl\`。lead 说完成之前该会话不再动权限
   - 待办（该机恢复并核完之后，由 lead 做）：先导出权限，删 `C:\ely\scratch-f401`（核引擎包时解开的副本，已核过，原件在 Mac）；先在小目录上试出去掉 Users 写权的办法，确认新编出的文件也不再带，且 make 不因此重编，再用到 `lo-src` 与 `engines\fonts`；过 `scripts/share-check.sh` 后请该会话再整查一遍，查清才开自动登录
   - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
@@ -4708,6 +4708,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回 1 处（`tasks/reviews/R30-bi-r1.md`）：写回原文把干净文档的公式对象标为已修改。事后清标记也不行：对象的 `ModifyChanged` 向所有视图发 `.uno:ModifiedStatus`，清时发出的 `false` 会盖掉文档原有的未保存状态。改为写回期间以 `XModifiable2` 停掉对象的修改通知，被拒即返回，不再写框、不排版；加测试，先在旧补丁上看它变败
   - 上条实测（Mac arm64）：新测试 `a_refused_formula_leaves_the_modified_state_alone` 在旧补丁上变败（ODT 报 `true`），新补丁上过；`tests::formulas` 14 过，公式与 Word 相关 74 过，`ely-doc` 的 remote 26 过、formula 8 过，`doc-cli.sh` 与 clippy 过
   - 待办：内嵌对象报的“未修改”盖掉文档的未保存状态。原有问题，做上条时查出：用 `formula.insert` 连插约 19 个公式后，Writer 把旧公式移出对象缓存并存进文档存储，公式对象的 `ModifyChanged` 向所有视图发 `.uno:ModifiedStatus=false`，文档自己仍是已修改；Ely 随之把标签当成已保存（`Session::reverted`），此时关闭不问，直到下一次编辑。会丢未保存的内容，`formula list` 也会触发，故挡 0.1.23；内核反正要重编，修在 sfx2，另立补丁 0258，单独送审
+  - 上条更正（2026-12-25T21:12Z）：实测的只有“连插到第 19 个时内核最后报的是 `false`，文档并未保存”，中间没有逐个量，“约 19 个”与“因移出缓存”是推断，未证实。0258 草稿的第一次对照不算数：`SfxObjectShell` 在 `libmergedlo` 里，只编 `sfx2.build` 不会重新链接它，且所写的测试在旧内核上也过。改为逐个插入、逐次读状态重量，编时加 `Library_merged`
   - 上条的测试（Mac arm64，只重编 starmath 与 Writer 模块，2026-12-25T20:39Z）：`tests::formulas` 13 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过；三处修复逐处去掉，各有一条变败。在应用里键入太深的公式仍会让引擎退出（原有问题，另记在 R30.47）
   - 待办：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
   - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
