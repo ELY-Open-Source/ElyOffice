@@ -4279,12 +4279,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测（替身 `ci.sh`，两端）：已过点即不起；同时起两份只有一份构建；强杀启动者（Linux 连 `wsl.exe` 一起）后再起被拒，构建到点自己停；其后能重新起；子进程看不到上传令牌。没有以真的 `ci.sh` 跑过
   - 审 r3 打回三处（`tasks/reviews/R30-ah-r3.md`），三轮用满未过；修复见 R30.73
 
-- [ ] R30.73 R30.72 第 3 轮的修复：`scripts/release-here.sh`（已移除） 判断是否在跑
+- [x] R30.73 R30.72 第 3 轮的修复：`scripts/release-here.sh`（已移除） 判断是否在跑
   - 改：占位目录 `~/ely-ci/<端>.running` 从启动持有到写完末行；Windows 的标记按整个参数精确匹配，进程信息读不到即按在跑拒绝
   - 测（替身 `ci.sh`，两端）：旁边有参数含同样字样的进程时照常能起；同时起两份只有一份构建；启动者被强杀后再起被拒，占位目录被提早删掉也被拒；到点停后能重新起，无残留
   - 审 r1 打回一处（`tasks/reviews/R30-ai-r1.md`），已改：进程只查一次，结果里找不到脚本自己即按在跑拒绝
   - 审 r2 打回一处（`tasks/reviews/R30-ai-r2.md`），已改：参数里自带的换行先换掉，再按参数拆开
   - 审 r3 通过（`tasks/reviews/R30-ai-r3.md`）。原定首次真发布两端都成后勾选；用户 2026-12-25 改由云机器发，不会再有这样的发布，随 R30.96 处置该脚本时一并了结
+  - 了结：该脚本已随 R30.96 删去，首次真发布的条件不再适用
 
 - [!] R30.74 `scripts/apply-lo-patches.sh` 核补丁在 Windows 上要一个多小时（原有；台式机满载时 4156 秒，`ci.sh` 每次发布都跑）
   - 因：为 350 个文件与 247 个补丁各起一个以上进程，Windows 起进程慢
@@ -4318,7 +4319,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：CI 每次都跑的 `scripts/fetch-tessdata.sh`、`scripts/build-openssl.sh` 取文件加 `--retry 3`，散列照旧核对。测（本机，替身服务器）：回两次 503，改前退出码 22，改后取到；一直 503，仍以 22 退出
   - 审 r3 打回一处（`tasks/reviews/R30-al-r3.md`），三轮用满未过：未解决的是 `scripts/README.md` 没写两个脚本会重试；修复与完成标准见 R30.87
 
-- [ ] R30.87 R30.76 第 3 轮的修复：`scripts/README.md` 写明两个下载脚本的重试
+- [x] R30.87 R30.76 第 3 轮的修复：`scripts/README.md` 写明两个下载脚本的重试
   - 因（advisor 确认）：改脚本时没查 `AGENTS.md`“加了、改了脚本，改那里”的规定；不为此加自动检查，会误报
   - 改：`scripts/README.md` 的 fetch-tessdata.sh、build-openssl.sh 两行。只有这两个：`pr.yml` 跑到的构建脚本里，只有它们用 curl 下载；MuPDF 由 `scripts/fetch-references.sh` 以 `git fetch` 与子模块更新取，这次没有失败，不动
   - 测（本机，curl 8.23.0，替身服务器）：`--retry 3` 对 408、429、500、502、503、504 各请求 4 次，对 404、501、505 只请求 1 次
@@ -4326,6 +4327,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（f509a3ff，`tasks/reviews/R30-ap-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
   - 又见（加重试之前的提交）：93beaf32 的 Windows verify 同样败在取 OCR 数据的 503；bf480aca 的 macOS verify 没分到机器
   - macOS 的 verify 分不到托管机器时不改代码，重跑该次失败的任务
+  - main 的 CI 绿（6307d532，含本条改动）：`pr` 运行 51742144988 与 CodeQL 运行 51742144156 皆 success
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
 - [x] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
@@ -4366,13 +4368,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（f0b17296，`tasks/reviews/R30-aq-r2.md`）
   - 完成标准：reviewer 过审；`python3 scripts/verify.py` 通过
 
-- [ ] R30.89 发布的 Linux 端在 WSL 上过不了测试门：`an_app_takes_the_checked_idle_engine_once` 读引擎的 autogroup，WSL 的内核没有这个文件（挡 0.1.23 的 Linux 端）
+- [x] R30.89 发布的 Linux 端在 WSL 上过不了测试门：`an_app_takes_the_checked_idle_engine_once` 读引擎的 autogroup，WSL 的内核没有这个文件（挡 0.1.23 的 Linux 端）
   - 所见（2026-12-25）：WSL `Ubuntu-26.04`（6.18.58.1-microsoft-standard-WSL2）没有 `/proc/self/autogroup`；ExoRig 的 Linux 机同样没有，这条测试在那里败。R30.48 已让产品在这种内核上照常起引擎，测试没有跟着改
   - 改：没有 autogroup 的内核上不核优先级，其余断言照旧
   - 未测：改后的测试还没有在 Linux 上编译或运行；待 ExoRig 的 Linux 机跑
   - 已作废（0.1.23 不用 WSL，见 R30.96；下一行同）：WSL 缺 `gstreamer1.0-libav`（`pr.yml` 的 ubuntu 任务装了它；ExoRig 上放映媒体的测试缺 H.264、AAC 解码器），也没有 `~/.config/user-dirs.dirs`（ExoRig 上没设“文档”目录时三条保存、导出的测试败）。命令：`sudo apt install gstreamer1.0-libav && xdg-user-dirs-update`
   - 上一条命令少写了中文字体：WSL 没有任何中文字体，ExoRig 上缺它时 `a_missing_chinese_font_falls_to_a_text_face_of_its_kind` 败，装后过。应为 `sudo apt install gstreamer1.0-libav fonts-noto-cjk && xdg-user-dirs-update`；04:40Z 查看时还没装
   - 审 r1 通过（16b0d53f，`tasks/reviews/R30-aq-r1.md`）
+  - ExoRig 的 Linux 机全量测试过（d233d58f，含本条改动）：`scripts/release-tests.sh` 退出码 0，见 R30.81
   - 完成标准：reviewer 过审；ExoRig 的 Linux 机上 `scripts/release-tests.sh` 退出码 0
 
 - [ ] R30.93 发布包里的 LibreOffice 内核带着构建机的账户名（R30.80 建内核时查出）
@@ -4384,9 +4387,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改后再测：两处的用例改前皆败；改后 `tests/scripts/share-check-rules.sh` 在 Windows 与 WSL 过，`tests/scripts/ci-share.sh`、`tests/scripts/ci-upload.sh`、`tests/scripts/lo-configured.sh` 在 WSL 过；Mac 上没有再跑
   - 审 r2 通过（10b6fd24，`tasks/reviews/R30-aq-r3.md`）
   - 待办：发布用的四棵树（Mac arm64、Mac Intel、ExoRig Windows、ExoRig Linux）以带厂商名的配置重建；ExoRig Linux 与雷电芽衣已重建（见 R30.81、R30.82）。Windows 重建后核内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。台式机与 WSL 不再为发布重建（R30.96）
+  - Mac 两棵树已重建（6307d532，2026-12-25T07:29:56Z 至 07:31:42Z，增量）：`scripts/share-check.sh` 皆过，厂商名只一行且相符；内核 arm64 d500aafe、Intel d02f2f4c。只剩 ExoRig Windows，见 R30.105
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 
-- [ ] R30.95 云机器上的测试环境：没有 `/proc/thread-self/schedstat`（gVisor）时 ely-ui `stalls` 三条必败；没有 systemd 时 zbus 的 `fdpass_systemd` 必败（挡 0.1.23 的 Linux 端）
+- [x] R30.95 云机器上的测试环境：没有 `/proc/thread-self/schedstat`（gVisor）时 ely-ui `stalls` 三条必败；没有 systemd 时 zbus 的 `fdpass_systemd` 必败（挡 0.1.23 的 Linux 端）
   - 因：`ely_platform::cpu::thread_waited` 在 Linux 上把“没有这个文件”当成出错，卡顿监视随即停下；macOS 与 Windows 不提供等待时间，本就报“held”
   - 改：Linux 上没有该文件即回 None，与 macOS、Windows 同样处理，其余读取错误照旧报错；两条测试自己看有没有 schedstat 文件，据此核对“blocked”或“held”，饥饿那条在没有时报 SKIP；`tests/scripts/vendor-tests.sh` 在没有 `/run/systemd/system` 时跳过 `fdpass_systemd` 并报 SKIP
   - 测（Mac arm64，990fbfe7 加本条改动）：`stalls` 两条与 `cpu` 一条过，两个 crate 的 clippy 过；macOS 走的就是没有等待时间的分支。Linux 上未编译、未跑，随云机器的全量测试跑
@@ -4395,6 +4399,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 打回一处（`tasks/reviews/R30-ar-r2.md`），代码无缺陷：R30.79 的完成标准仍写在本机跑 verify，已改
   - 因（advisor 核过）：上轮以“台式机、WSL”等词查一个意思上的矛盾，写“本机”的那行便漏；且在哪里跑散写在各条里。这次把本节未完条目写到机器、verify、时段的行逐条看过，规定只写在 `docs/standing.md`，其中审查与批两行原写的“本机、Mac、WSL Ubuntu”同改；讲发布脚本的行归 R30.96
   - 审 r3 通过（20a350c5，`tasks/reviews/R30-ar-r3.md`）。待办：两台 Linux 的全量测试过后勾选
+  - 两台 Linux 的全量测试皆过（d233d58f，2026-12-25T05:32Z 至 05:49Z）：`scripts/release-tests.sh` 退出码 0，见 R30.81、R30.82
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
 - [!] R30.97 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文界面的字体下拉只列 `SimSun`、`SimHei`，输入“宋体”“黑体”没有候选
@@ -4479,12 +4484,13 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 覆盖减少：到点停与防重入原由 release-here.sh 的测试保证，现只是规程
   - 审 r3 打回两处（`tasks/reviews/R30-as-r3.md`），三轮用满未过：未解决的是 macOS 端人工补齐后仍判不了已成，以及扫描会重跑被取消的 `publish.yml`；修复、余下的待办与完成标准见 R30.98
 
-- [ ] R30.98 R30.96 第 3 轮的修复：人工补齐的端算已成；`publish.yml` 不作 main 的 CI（挡 0.1.23）
+- [x] R30.98 R30.96 第 3 轮的修复：人工补齐的端算已成；`publish.yml` 不作 main 的 CI（挡 0.1.23）
   - 因：改续做协议时只顾停在哪，没有顺着走到转正式；加手动触发的工作流时，没查谁会读 main 的全部运行
   - 改：macOS 端有人工补齐的已办行即已成；“四端都 success”改为“四端都已成”；Windows、Linux 更正后再触发一次的条件写明；CI 为绿的定义与扫描都除去 `publish.yml`；R30.90 的完成标准随之改
   - 审 r1 打回两处（`tasks/reviews/R30-at-r1.md`），皆属实，已改：人工补齐只数 `upload.sh` 会传的顶层普通文件；转正式前每份清单须验签（0.1.20 至 0.1.22 都验过，协议漏写）
   - 审 r2 通过（ec10124f，`tasks/reviews/R30-at-r2.md`）
-  - 待办：`publish.yml` 未在真的运行器上跑过；ExoRig 的 Linux 机上完整跑一遍 `ci.sh`，见 R30.81；过审后 R30.73 随脚本删去一并勾选
+  - 不发布的版本走完一遍：云上建成见 R30.81；包切成 200 MB 以内的块取回 Mac，散列逐个核过后拼回；Mac 上以一次性密钥给 8 份清单签名，原文件没变；没有上传
+  - `publish.yml` 只有真的发布才能在运行器上跑，头一次即 0.1.23，移到 R30.90 的待办
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 
 - [ ] R30.94 （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含 `C:/Users/<账户>/` 一类路径（应用、内核与 worker 都有）。Rust 的 `--remap-path-prefix` 与内核的编译选项如何处理，未查
@@ -4517,7 +4523,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待用户定：以普通用户跑全量测试，须在该机新建本地用户、给它批处理登录权与 `C:\ely` 的修改权；自动模式的权限检查拦下了，没有做。不建则 `scripts/release-tests.sh` 在该机过不了，挡 0.1.23
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
-- [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
+- [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
   - 已探：停机恢复只保住 `/workspace`。进行中：原机 `wrk-dac5dcac` 的沙箱已无会话，换新机 `wrk-02acaa3d`（24 小时），02:43Z 起建环境、引擎、全量编译与测试，提交 daadef83。限：02:29Z 开机曾因 ExoRig 的 Modal 账户超出花费上限被拒，约 12 分钟后又成，发布不能只靠它
   - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
   - 进展（daadef83）：内核 37 分 17 秒建成，`scripts/share-check.sh` 过，247 个补丁皆在；工作区编译 1 分 42 秒；四种安装包打成，`tests/scripts/linux-glibc.sh` 核 338 个 ELF 皆不超 GLIBC 2.28。引擎已存进 `/workspace`
@@ -4530,7 +4536,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：该机宿主没有编译器与 cargo，`ci.sh` 连测试在内都得在它的 AlmaLinux 8 环境里跑（`/workspace/ely/enter`，`unshare` 加 `chroot`，机器自己的脚本，重建办法在该机 `/workspace/ely-cache`），故 `packaging/linux/container.sh` 发现已在 AlmaLinux 8 里即就地执行、环境清空后只带所需变量，别处照旧进 Docker；`ci.sh` 另放行 `CARGO_FORK_AUTO_UPDATE`。测：`tests/scripts/container-rules.sh`（新，WSL），改前败
   - 审 r1 打回三处（`tasks/reviews/R30-au-r1.md`），皆属实，已改：新测试在真的 AlmaLinux 8 上误报；`doctor.sh` 在 AlmaLinux 8 上不再要 Docker，两份 README 随改（文案取自 writer）；两处旧说法改正
   - 审 r2 通过（2d12ca7a，`tasks/reviews/R30-au-r2.md`）；真的 AlmaLinux 8 上的 `container-rules.sh` 与真的 Docker 分支改后都没跑过
-  - 待办（挡 0.1.23）：在该机以新克隆跑完 `ci.sh linux v0.1.22`（演练，不上传），记结果
+  - 演练过（2026-12-25T06:41:01Z 至 07:25:48Z，44 分 47 秒，新克隆 901eff38 加 R30.81 的改动）：`scripts/ci.sh linux v0.1.22` 退出码 0，工作区 3597 过、vendor 1363 过，0 败；四种包与清单齐，338 个 ELF 皆不超 GLIBC 2.28；`SHA256SUMS` 的散列 720099c7；内存最高 6.43 GiB；没有上传，没有放密钥
+  - 停机恢复没有在搬进 `/workspace/ely` 之后试过，移到 R30.90 的待办
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
@@ -4560,6 +4567,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：发布前的全量测试在发布用的机器上、经发布的同一种会话跑（两台 ExoRig 机器经其代理，Mac 经自托管 worker），先查出环境问题
   - 待办：0.1.23 的基准与装后首开记录在哪里量，随 R30.96 定（云机器没有显卡）；换了机器即与 0.1.22 不可比，写明；重启后首开不再量（用户 2026-12-24 定，0.1.23 起永久），门与 `tests/perf/firsts.py` 里已去掉
   - 7884 的运行器起不来是另一件事，已修：虚拟机时钟快五小时，GitHub 拒发令牌；设 `RealTimeIsUniversal`=1 后运行器曾上线，随第三次失联又离线
+  - 待办：发布前在 ExoRig 的 Linux 机上停机再恢复一次，核对 `/workspace/ely` 的环境与引擎照用，或在新开的机器上照 `/workspace/ely-cache` 重建；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
+  - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
