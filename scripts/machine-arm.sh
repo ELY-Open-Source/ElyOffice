@@ -38,21 +38,23 @@ trap finish EXIT
 at packages
 sudo apt-get update -q
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
-  build-essential pkg-config git curl procps python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev \
+  build-essential pkg-config git curl xz-utils procps python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev \
   perl dbus-daemon libglib2.0-bin desktop-file-utils xdg-user-dirs xvfb mesa-vulkan-drivers fonts-noto-cjk \
   libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
 least=$(awk '$1 == "least" && $2 == "node" { print "v" $3 }' scripts/doctor.sh)
 recent() { command -v npm >/dev/null && printf '%s\n' "$least" "$(node --version)" | sort -VC; }
 if ! recent; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-  sudo apt-get install -y -q nodejs
+  node=node-v22.24.0-linux-arm64
+  curl -fsSL --retry 3 -o target/node.tar.xz "https://nodejs.org/dist/v22.24.0/$node.tar.xz"
+  echo "2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152  target/node.tar.xz" | sha256sum -c -
+  sudo tar -xJf target/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner "$node"/{bin,include,lib,share}
   hash -r
   recent || {
     echo "machine-arm.sh: want node $least; PATH finds $(command -v node) $(node --version), npm $(command -v npm)" >&2
     exit 1
   }
 fi
-command -v pnpm >/dev/null || sudo npm install -g pnpm
+command -v pnpm >/dev/null || sudo npm install -g pnpm@12.30.1
 xdg-user-dirs-update
 
 at rust

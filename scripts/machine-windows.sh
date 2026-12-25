@@ -97,7 +97,7 @@ visual_studio() {
 }
 
 packages=autoconf,automake,bison,bsdtar,cabextract,doxygen,flex,gawk,gettext-devel,git,gnupg,gperf,libxml2-devel,libpng-devel,make,mintty,nano,nasm,openssh,openssl,patch,perl,pkg-config,rsync,unzip,wget,zip,perl-Archive-Zip,perl-Font-TTF,perl-IO-String,python3,curl,which,diffutils,file,findutils,tar,xz,util-linux
-cygwin_tools() { cyg 'set -e; for tool in autoconf automake bison flex gperf perl rsync unzip zip; do command -v "$tool"; done'; }
+cygwin_tools() { cyg 'for tool in autoconf automake bison curl flex gawk git gperf make patch perl pkg-config python3 rsync shasum unzip zip; do [ -x "/usr/bin/$tool" ] || { echo "no /usr/bin/$tool"; exit 1; }; done'; }
 ok_cygwin() { [ -f "$T/.cygwin" ] && [ "$(cat "$T/.cygwin")" = "$packages" ] && cygwin_tools; }
 cygwin() {
   # Its own downloads gave up there; setup checks this mirror.
@@ -133,31 +133,36 @@ tools() {
   pnpm --version
 }
 
-ok_rust() { [[ $(rustc --version) == "rustc $channel "* && $(cargo --version) == *"(${rev:0:7}"*huacnlee/cargo* ]]; }
+ok_rust() { [[ $(rustc --version) == "rustc $channel "* && $(cargo --version) == *"(${rev:0:7}"*huacnlee/cargo* ]] && rustfmt --version && clippy-driver --version; }
 rust() {
   "$T/inputs/rustup-init.exe" -y --no-modify-path --profile minimal --default-toolchain "$channel" -c rustfmt,clippy
   python -I -m zipfile -e "$W\\inputs\\cargo.zip" "$W\\inputs\\cargo"
+  rustup set auto-self-update disable
   # Moved, not written over: it is a link to rustup.
   mv "$T/cargo/bin/cargo.exe" "$T/cargo/bin/cargo.rustup.exe"
   cp "$T/inputs/cargo/cargo.exe" "$T/cargo/bin/cargo.exe"
-  rustup set auto-self-update disable
   cargo --version
   ok_rust
 }
 
 openssl() {
-  mkdir -p engines
-  [ -d engines/vcpkg/.git ] ||
-    git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg
+  # vcpkg's release 2026.07.29.
+  local at=9e593bb18ea69cc5095e012465dcd675a822ed0d
+  if [ ! -d engines/vcpkg/.git ] || [ "$(git -C engines/vcpkg rev-parse -q --verify HEAD)" != "$at" ]; then
+    # Another commit's packages would count as installed.
+    rm -rf engines/vcpkg
+    git init -q engines/vcpkg
+    git -C engines/vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$at"
+    git -C engines/vcpkg checkout -q --detach "$at"
+  fi
   engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics
   # vcpkg's own downloads failed there; it checks these again.
   online "$pins/fetch.py" "$pins/vcpkg.tsv" "$(cygpath -w engines/vcpkg/downloads)"
   engines/vcpkg/vcpkg.exe install openssl:x64-windows-static
 }
-ok_kernel() { scripts/share-check.sh engines/lo-src; }
 kernel() {
   cyg "cd '$(cygpath -m "$root")' && scripts/build-libreoffice.sh"
-  ok_kernel
+  scripts/share-check.sh engines/lo-src
 }
 
 stage settings settings

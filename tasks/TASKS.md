@@ -4586,6 +4586,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 装机脚本 `scripts/machine-arm.sh`（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
   - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
   - 审 r2（`tasks/reviews/R30-bg-r2.md`）里属本脚本的三处已改：同机只许一份在跑，两份不再共用 dockerd；rustup 只认 `~/.cargo/bin` 里的，不动系统包装的；PATH 上先找到的 Node 仍旧即停下并写出路径。WSL Ubuntu 上对照：旧版三种情形或放行或在 `mv` 失败，新版都对
+  - `[!]` 装机脚本三轮审查未过（末轮 `tasks/reviews/R30-bg-r3.md`，2026-12-25T21:50Z）：属本脚本的两处属实，修复与重审见 R30.90 的待办，不送第 4 轮
   - 装机脚本在新克隆上整份跑完（雷电芽衣，Debian 12 arm64，16 核，31 GB，`~/ely-fresh/ElyOffice`，c7c27243，2026-12-25T18:22:08Z 至 19:52:29Z，1 小时 30 分 21 秒）：14 段退出码皆 0；内核从头建 38 分，`scripts/share-check.sh` 过，内核 efb02fd6；`scripts/release-tests.sh` 工作区 3604 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；四种包建成，最高 GLIBC_2.28；内存最低余 8.61 GiB。不是空机：系统包、Node、pnpm、rustup、huacnlee/cargo、Docker 与构建镜像原已装好，这几段的安装分支没有走到；工作区编译用了原有的共享缓存
   - 开窗的提醒（Ely-GPUI-Components 会话 2026-12-25 实测，本项目没有试过）：该机的软件 Vulkan（lavapipe，Mesa 22.3.6）画出全黑且不报错，根因未查到；装 `libegl1` 并设 `VK_ICD_FILENAMES=/nonexistent.json`，gpui 改走 OpenGL 的 llvmpipe 即能画。该机上开窗截图须看图的内容，退出码与文件非空都不算数。该会话原说会在该机装四个系统包，后来没有装
   - 该机共用的 cargo 于 2026-12-25T20:21:52Z 由 0.103.0-5（15a936ea）变为 0.103.0-6（50f80389），据 Ely-GPUI-Components 会话，多半是跑 `cargo --version` 时没设 `CARGO_FORK_AUTO_UPDATE=0` 自动更新的。定：留着，不换回；上面的测试都是在 -5 上跑的。`scripts/machine-arm.sh` 按 Dockerfile 里钉的提交核对，再跑会装回 -5；换钉版留到 0.1.23 之后。两台 ExoRig 与临时机仍须是 -5，凡跑 cargo 先设该变量
@@ -4600,6 +4601,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 空机试跑第 2 次（同一台，0319bd68，2026-12-25T18:34Z 至 18:52:15Z）：Visual Studio、Cygwin、工具、Rust、`doctor.sh`、上游源码各段退出 0；`git` 退出 2。因：新克隆没有 `engines/`，Cygwin 的 `unzip` 不建上级目录。已改 `scripts/build-git.sh`，先建目录
   - 空机试跑第 3 次（同一台，db6b1d2f，2026-12-25T18:57Z 至 19:02Z）：前 11 段过，败在 `openssl`。因：预放的 7zr 叫 `7zr.exe`，vcpkg 对没有 `archive` 名的工具找的是“SHA-512 前 8 位-可执行名”（`dfdcf16e-7zr.exe`），找不到就自己下载，得 SSL 错误 35。已改清单里的名字，其余四个工具的名字与 vcpkg 的清单逐个对过
   - 空机试跑第 4 次（同一台，1a0990ce，2026-12-25T19:07:38Z 至 21:19:56Z，2 小时 12 分）：退出码 0。内核编译 1 小时 27 分，`scripts/share-check.sh` 过，247 个补丁皆在，内核 48929285；`scripts/release-tests.sh` 25 分，4885 过、0 败、10 忽略；cargo 0.103.0-5，检出干净。接着前三次的环境跑：Visual Studio、Cygwin、Rust 三段是跳过，它们在第 2 次真跑过；故不算空机从头跑通。待办：末轮审过后，另开一台空机整份跑一遍
+  - 审 r1 打回四处（`tasks/reviews/R30-bg-r3.md` 的第 1、2、3、5 处），皆属实，已改，与 R30.90 的装机脚本待办同一提交；这是第 1 轮，下一轮为第 2 轮。Cygwin 工具名单与 `rustfmt`、`clippy-driver` 的核对还没有在 Windows 机上跑过
   - 完成标准：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时与退出码，跑完只删这一台；reviewer 过审
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
@@ -4654,6 +4656,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 装机脚本入库（用户 2026-12-25 要）：`scripts/machine-linux.sh`，取自该机重建时用的脚本，包名单移到 `packaging/linux/machine/`，huacnlee/cargo 的版本改从 `packaging/linux/Dockerfile` 读（两处统一为 0.103.0-5）。只作备用：现有机器不停、不删，到时限后环境没保住才用。待办：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时，跑完只删这一台
   - 审 r1 打回九处（`tasks/reviews/R30-bg-r1.md`，与 R30.82 合审），已改。本脚本：提交取自脚本自己的检出，不再作参数，检出不干净即拒；先建 `/workspace/boot`；克隆改为就地 `git init` 加 `fetch`，可重跑；引擎块与头文件归档一起写好才移到位，核不过的旧块移开；源码树有改动即拒；huacnlee/cargo 核到提交号。在 WSL Ubuntu 上抽出克隆与打包的函数对照：旧版在“目录已有 target/”“树有改动”“打包断在头文件”三种情形出错，新版九项都对。整份脚本仍没有跑过
   - 审 r2 打回五处（`tasks/reviews/R30-bg-r2.md`，与 R30.82 合审），问过 advisor 后改。本脚本：删去引擎打包、核对、`--reuse` 与 `--unpack`（取代上一行关于引擎块的改法；`--reuse` 建出的环境没有内核源码，不能发布，备用只从头建）；工作区编译与全量测试不再有跳过条件，每次都跑；加锁，同机只许一份
+  - `[!]` 装机脚本三轮审查未过（末轮 `tasks/reviews/R30-bg-r3.md`，2026-12-25T21:50Z）：属本脚本的两处属实，修复与重审见 R30.90 的待办，不送第 4 轮
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
   - 装机脚本在空机上整份跑通（临时机 `wrk-462fb80e`，ExoRig 的 Modal 沙箱，20 核，c7c27243，2026-12-25T18:23:04Z 至 19:30:28Z，1 小时 7 分 24 秒）：18 段都是真跑，退出码 0；内核编译 40 分，`scripts/share-check.sh` 过，内核 f2feac5a；`scripts/release-tests.sh` 工作区 3604 过、vendor 1363 过，0 败、16 忽略。这台没有删：删除被自动检查拦下，待用户定
 
@@ -4713,6 +4716,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 上条更正（2026-12-25T21:12Z）：实测的只有“连插到第 19 个时内核最后报的是 `false`，文档并未保存”，中间没有逐个量，“约 19 个”与“因移出缓存”是推断，未证实。0258 草稿的第一次对照不算数：`SfxObjectShell` 在 `libmergedlo` 里，只编 `sfx2.build` 不会重新链接它，且所写的测试在旧内核上也过。改为逐个插入、逐次读状态重量，编时加 `Library_merged`
   - 逐个量过（Mac arm64，2026-12-25T21:26Z 至 21:41Z，内核 0257）：`formula.insert` 与 `text.formula` 都从文档里的第 2 个公式起就报 `false`；45 个公式存盘重开后，改一个报 `true`，再列一遍、旧的移出缓存时又报 `false`。补丁 0258 改为报最外层文档的状态，重新链接 `libmergedlo` 后两种都不再误报
   - 上条的测试（Mac arm64，只重编 starmath 与 Writer 模块，2026-12-25T20:39Z）：`tests::formulas` 13 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过；三处修复逐处去掉，各有一条变败。在应用里键入太深的公式仍会让引擎退出（原有问题，另记在 R30.47）
+  - 待办（不挡发布，见 `docs/decisions.md` 2026-12-25）：三份装机脚本末轮打回六处的修复，换新审查编号送审。根因是中断后重跑走错分支。`scripts/build-libreoffice.sh`：打补丁前先删 `ely-kernel-id`，建完才写回，中断后 `scripts/share-check.sh` 即败（发布用的树同样受益）；`.git` 没有提交时重取源码。`machine-linux.sh`：引擎各段与内核不再有跳过条件；克隆检出到一半可续（自查所得，不在六处里）。`machine-windows.sh`：内核每次都跑；Cygwin 核到后面要用的程序；vcpkg 钉到提交，不符即重取。`machine-arm.sh`：Node 改取 nodejs.org 的定版包并核散列，不再以 root 跑下载来的脚本；pnpm 定版
+  - 上条已测（本机 Git Bash，抽出各段，上游以本地仓库代替，14 种情形）：旧版在取源码失败后重跑、检出到一半（内核与 Linux 克隆各一）、构建中断后编号仍在、vcpkg 半截克隆、vcpkg 在别的提交六处出错，新版 14 项都对。没有测：缺 `libmupdf-third.a` 时重跑（须在 Linux 机上）、Node 与 pnpm 的安装分支、整份脚本；三份脚本从头跑通的记录都是改之前的提交
   - 待办：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
   - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出

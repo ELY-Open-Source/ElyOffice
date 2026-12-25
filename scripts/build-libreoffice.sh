@@ -105,7 +105,8 @@ case $(uname) in
     exit 1
     ;;
 esac
-if [ ! -d "$src/.git" ]; then
+# A fetch cut short leaves .git without a commit.
+if [ ! -d "$src/.git" ] || ! git -C "$src" rev-parse -q --verify HEAD >/dev/null; then
   git init -q "$src"
   # Cygwin's git sets modes and links Git for Windows flags.
   case $(uname) in
@@ -114,9 +115,9 @@ if [ ! -d "$src/.git" ]; then
       git -C "$src" config core.symlinks false
       ;;
   esac
-  git -C "$src" remote add origin https://github.com/LibreOffice/core.git
+  git -C "$src" config remote.origin.url https://github.com/LibreOffice/core.git
   git -C "$src" fetch -q --depth 1 origin "$pin"
-  git -C "$src" checkout -q FETCH_HEAD
+  git -C "$src" checkout -q -f FETCH_HEAD
 fi
 # The bundled spelling dictionaries (DOC-12).
 git -C "$src" config submodule.dictionaries.url https://github.com/LibreOffice/dictionaries.git
@@ -125,6 +126,12 @@ git -C "$src" submodule update -q --init --depth 1 dictionaries
   echo "build-libreoffice.sh: $src is not at $pin" >&2
   exit 1
 }
+case $(uname) in
+  Darwin) kernel=$src/instdir/LibreOffice.app/Contents id=$src/instdir/LibreOffice.app/Contents/Resources/ely-kernel-id ;;
+  *) kernel=$src/instdir id=$src/instdir/program/ely-kernel-id ;;
+esac
+# Until this build ends, share-check.sh finds no kernel.
+rm -f "$id"
 # A moved tree keeps old paths; make fails there.
 "$root/scripts/lo-configured.sh" "$src"
 "$root/scripts/apply-lo-patches.sh" "$src"
@@ -221,7 +228,4 @@ if [ "$(uname)" = Darwin ]; then
   "$root/scripts/inert-lo.sh" "$src/instdir/LibreOffice.app"
 fi
 # The id the engine and the app agree on.
-case $(uname) in
-  Darwin) "$root/scripts/kernel-id.sh" "$src/instdir/LibreOffice.app/Contents" "$src/instdir/LibreOffice.app/Contents/Resources/ely-kernel-id" ;;
-  *) "$root/scripts/kernel-id.sh" "$src/instdir" "$src/instdir/program/ely-kernel-id" ;;
-esac
+"$root/scripts/kernel-id.sh" "$kernel" "$id"

@@ -82,8 +82,6 @@ HELP
 stage setup setup
 cd -L ~/ely
 R=$PWD/ElyOffice
-E=$R/engines
-K=$E/lo-src/instdir/program/ely-kernel-id
 ok_clone(){
   local dirty
   [[ -d $R/.git && $(git -C "$R" rev-parse HEAD) == "$rev" && $(git -C "$R" rev-parse --is-shallow-repository) == false ]] || return 1
@@ -92,12 +90,15 @@ ok_clone(){
   [[ -z $dirty ]]
 }
 clone(){
+  local force=()
   # Not git clone: enter may have made target/ here.
   git init -q "$R"
   git -C "$R" config remote.origin.url https://github.com/ELY-Open-Source/ElyOffice.git
   git -C "$R" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
   git -C "$R" fetch --tags origin
-  git -C "$R" checkout --detach "$rev"
+  # A checkout cut short leaves files but no commit.
+  git -C "$R" rev-parse -q --verify HEAD || force=(-f)
+  git -C "$R" checkout "${force[@]}" --detach "$rev"
   ok_clone
 }
 download(){
@@ -245,11 +246,6 @@ base_job(){ stage image image; stage packages packages; stage rust rust; }
 media_job(){ stage media media; }
 inputs(){ parallel source_job media_job; }
 inside(){ ./enter env CARGO_BUILD_JOBS=8 OMP_NUM_THREADS=8 "$@"; }
-ok_openssl(){ [[ -s $E/openssl/lib/libcrypto.a && -s $E/openssl/glibc ]]; }
-ok_mupdf(){ [[ -s $E/mupdf-build/libmupdf.a && -s $E/mupdf-build/.flags ]]; }
-ok_git(){ [[ -x $E/git/bin/git && -s $E/git/.flags ]]; }
-ok_lfs(){ [[ -x $E/git/libexec/git-core/git-lfs && -s $E/git/share/doc/git-lfs/LICENSE.md ]]; }
-ok_kernel(){ [[ -s $K ]] && inside scripts/share-check.sh engines/lo-src; }
 passed(){
   local f=$D/bootstrap-$1.exit
   [[ $f -nt $W/revision && $(cat "$f") == 0 ]]
