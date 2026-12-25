@@ -4330,7 +4330,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已办：#275 答复（writer 撰 `reply_275`，带 `<!-- ely:R30.78:done -->`），留言 8053946512，已关闭
 
 - [ ] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
-  - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin，皆为 8756fcc6；两提交之间只有组件库 `tasks/github.md` 一行，无代码。`cargo metadata --locked` 过，31 个包都在新提交
+  - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin，皆为 8756fcc6；两提交之间只有组件库的扫描记录多一行，无代码。`cargo metadata --locked` 过，31 个包都在新提交
   - 完成标准：reviewer 过审，`python3 scripts/verify.py` 通过（编译只在纽约 01:00 起跑，本机届时跑）
 
 - [ ] R30.86 Dependabot 警报 24（medium，2026-12-23T05:19Z，GHSA-67xj-gfww-g738）：`site/video/update-0.1.5/package-lock.json` 的 postcss-selector-parser 7.1.6 落在 >=7.0.0 <7.1.8（选择器解析可被拖慢），修于 7.1.8。只是旧版视频工程的依赖，不进安装包、官网
