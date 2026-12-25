@@ -124,7 +124,7 @@ One installer per platform includes all seven apps (macOS `.pkg`, Windows setup,
 
 Install Rust with [rustup](https://rustup.rs) (`rust-toolchain.toml` pins the version), then install system dependencies. Every system also needs Git, Python 3, curl, Node.js 22.18 or newer (for unflagged TypeScript site tests) and pnpm (`check.sh` and `site/` use both).
 
-Linux packages (one line per family, then pnpm; engines build inside `packaging/linux/container.sh`, which uses Docker):
+Linux packages (one line per family, then pnpm; engines build via `packaging/linux/container.sh`, using Docker except on AlmaLinux 8 hosts where it runs directly):
 
 ```sh
 sudo apt install build-essential pkg-config git curl python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev
@@ -154,7 +154,7 @@ cargo run -p ely-doc              # or ely-table, ely-show, ely-pdf, ely-mail, e
 
 - **macOS:** Install Xcode (gpui compiles Metal shaders at runtime, so the separate Metal toolchain is not needed), then run `brew install cmake ninja pkg-config openssl make gnu-sed bison flex gettext autoconf automake node pnpm bash` with Homebrew on `PATH` (scripts require bash 5). Apple silicon links MuPDF against Homebrew’s OpenSSL via `pkg-config`; Intel uses `scripts/build-openssl.sh` and builds an x86_64 bash 5 into `~/ely-share/bash-x86_64` via `scripts/build-bash.sh`.
 - **Windows:** Visual Studio 2022 with the C++ workload (MSVC, Windows SDK, CMake, Ninja) and `clang-cl` (from “C++ Clang tools” or LLVM in `C:\Program Files\LLVM`); gpui compiles shaders with `fxc.exe`. Run scripts from Git for Windows bash. MuPDF links static OpenSSL from vcpkg in `engines/vcpkg`: `git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg`, then `engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics` and `engines/vcpkg/vcpkg install openssl:x64-windows-static`. `scripts/build-git.sh` fetches MinGit on Windows. LibreOffice builds under Cygwin in `C:\cygwin64` (`ELY_CYGWIN` elsewhere) per its [Windows build guide](https://wiki.documentfoundation.org/Development/BuildingOnWindows), and MuPDF builds with MSBuild.
-- **Linux container:** Run engine build scripts inside `packaging/linux/container.sh` (for example `packaging/linux/container.sh scripts/build-mupdf.sh`), an AlmaLinux 8 image that keeps binaries on glibc 2.28. Cargo runs on the host.
+- **Linux container:** Run engine build scripts via `packaging/linux/container.sh` (for example `packaging/linux/container.sh scripts/build-mupdf.sh`) to keep binaries on glibc 2.28. On AlmaLinux 8 hosts it runs directly without Docker; on other systems it uses an AlmaLinux 8 Docker image and Cargo runs on the host.
 - **ElyMail Microsoft sign-in:** Needs a client ID at build time via `ELY_MICROSOFT_CLIENT_ID=<id>` in `cred.txt` (gitignored) or as an environment variable. Local builds still compile without it; `scripts/ci.sh` refuses to build a release without it.
 
 </details>

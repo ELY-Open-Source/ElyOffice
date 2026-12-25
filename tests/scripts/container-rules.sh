@@ -20,12 +20,15 @@ printf '#!/usr/bin/env bash\necho "docker $*" >>"%s/docker.log"\n' "$work" >"$wo
 chmod +x "$work/bin/docker"
 : >"$work/docker.log"
 export PATH=$work/bin:$PATH STRAY=1 ELY_LO_DIR=/elsewhere CARGO_BUILD_JOBS=3 ELY_MICROSOFT_CLIENT_ID=id
-"$at/packaging/linux/container.sh" env >"$work/out"
-grep -q "^docker run .* -e CARGO_BUILD_JOBS .*env$" "$work/docker.log" || fail "no Docker run: $(cat "$work/docker.log")"
-[ ! -s "$work/out" ] || fail "ran beside Docker: $(cat "$work/out")"
+# A real AlmaLinux 8 tests Docker by private mount only.
+if [ "$(. /etc/os-release && echo "$ID ${VERSION_ID%%.*}")" != "almalinux 8" ]; then
+  "$at/packaging/linux/container.sh" env >"$work/out"
+  grep -q "^docker run .* -e CARGO_BUILD_JOBS .*env$" "$work/docker.log" || fail "no Docker run: $(cat "$work/docker.log")"
+  [ ! -s "$work/out" ] || fail "ran beside Docker: $(cat "$work/out")"
+fi
 # A private mount makes this system AlmaLinux 8.
 unshare --user --map-root-user --mount true 2>/dev/null || {
-  echo "SKIP: no user namespace for the in-place half; the Docker half passed"
+  echo "SKIP: no user namespace to change the system's name in"
   exit 0
 }
 as_release() { # id, version, then the command
@@ -49,4 +52,8 @@ for release in "almalinux 9.4" "debian 12"; do
   as_release $release "$at/packaging/linux/container.sh" env >"$work/out"
   [ -s "$work/docker.log" ] && [ ! -s "$work/out" ] || fail "$release ran in place"
 done
-echo "container-rules: Docker elsewhere, in place on AlmaLinux 8 with only its own settings; a failure is passed on"
+# doctor.sh wants Docker only where container.sh does.
+wants() { grep -cE '^((MISSING|BROKEN) +)?docker' <<<"$1" || true; }
+[ "$(wants "$(as_release almalinux 8.10 bash "$root/scripts/doctor.sh" || true)")" = 0 ] || fail "doctor.sh wants Docker on AlmaLinux 8"
+[ "$(wants "$(as_release debian 12 bash "$root/scripts/doctor.sh" || true)")" = 1 ] || fail "doctor.sh wants no Docker on Debian"
+echo "container-rules: Docker elsewhere, in place on AlmaLinux 8 with only its own settings; a failure is passed on; doctor.sh agrees"

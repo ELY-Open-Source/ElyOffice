@@ -116,7 +116,8 @@ case $(uname -s) in
     check cc --version
     check make --version
     check pkg-config --version
-    check docker --version
+    # container.sh needs none inside AlmaLinux 8.
+    [ "$(. /etc/os-release && echo "$ID ${VERSION_ID%%.*}")" = "almalinux 8" ] || check docker --version
     for lib in dbus-1 fontconfig xcb xkbcommon xkbcommon-x11; do
       need "$lib" pkg-config --modversion "$lib"
     done

@@ -4418,7 +4418,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：macOS 端有人工补齐的已办行即已成；“四端都 success”改为“四端都已成”；Windows、Linux 更正后再触发一次的条件写明；CI 为绿的定义与扫描都除去 `publish.yml`；R30.90 的完成标准随之改
   - 审 r1 打回两处（`tasks/reviews/R30-at-r1.md`），皆属实，已改：人工补齐只数 `upload.sh` 会传的顶层普通文件；转正式前每份清单须验签（0.1.20 至 0.1.22 都验过，协议漏写）
   - 审 r2 通过（ec10124f，`tasks/reviews/R30-at-r2.md`）
-  - 待办：`publish.yml` 未在真的运行器上跑过；`container.sh` 只认 Docker，ExoRig 的 Linux 机没有，见 R30.81；过审后 R30.73 随脚本删去一并勾选
+  - 待办：`publish.yml` 未在真的运行器上跑过；ExoRig 的 Linux 机上完整跑一遍 `ci.sh`，见 R30.81；过审后 R30.73 随脚本删去一并勾选
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 
 - [ ] R30.94 （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含 `C:/Users/<账户>/` 一类路径（应用、内核与 worker 都有）。Rust 的 `--remap-path-prefix` 与内核的编译选项如何处理，未查
@@ -4447,7 +4447,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
-- [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：`packaging/linux/container.sh` 在没有 Docker 时以用户命名空间进入同一个 AlmaLinux 8 环境；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
+- [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
   - 已探：停机恢复只保住 `/workspace`。进行中：原机 `wrk-dac5dcac` 的沙箱已无会话，换新机 `wrk-02acaa3d`（24 小时），02:43Z 起建环境、引擎、全量编译与测试，提交 daadef83。限：02:29Z 开机曾因 ExoRig 的 Modal 账户超出花费上限被拒，约 12 分钟后又成，发布不能只靠它
   - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
   - 进展（daadef83）：内核 37 分 17 秒建成，`scripts/share-check.sh` 过，247 个补丁皆在；工作区编译 1 分 42 秒；四种安装包打成，`tests/scripts/linux-glibc.sh` 核 338 个 ELF 皆不超 GLIBC 2.28。引擎已存进 `/workspace`
@@ -4458,6 +4458,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 全量测试通过（d233d58f，`wrk-02acaa3d`，2026-12-25T05:32Z 至 05:49Z，17 分 7 秒）：`scripts/release-tests.sh` 退出码 0，工作区 3597 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d65ff6ec。沙箱没有 schedstat、autogroup、systemd，相应的断言未跑
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 改：该机宿主没有编译器与 cargo，`ci.sh` 连测试在内都得在它的 AlmaLinux 8 环境里跑（`/workspace/ely/enter`，`unshare` 加 `chroot`，机器自己的脚本，重建办法在该机 `/workspace/ely-cache`），故 `packaging/linux/container.sh` 发现已在 AlmaLinux 8 里即就地执行、环境清空后只带所需变量，别处照旧进 Docker；`ci.sh` 另放行 `CARGO_FORK_AUTO_UPDATE`。测：`tests/scripts/container-rules.sh`（新，WSL），改前败
+  - 审 r1 打回三处（`tasks/reviews/R30-au-r1.md`），皆属实，已改：新测试在真的 AlmaLinux 8 上误报；`doctor.sh` 在 AlmaLinux 8 上不再要 Docker，两份 README 随改（文案取自 writer）；两处旧说法改正
   - 待办（挡 0.1.23）：在该机以新克隆跑完 `ci.sh linux v0.1.22`（演练，不上传），记结果
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 

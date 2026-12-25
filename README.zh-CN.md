@@ -124,7 +124,7 @@ Ely Office 是一套**离线优先的桌面办公套件，基于 Rust 与 GPUI �
 
 先通过 [rustup](https://rustup.rs) 安装 Rust（版本钉在 `rust-toolchain.toml`），再安装系统依赖。各平台还需 Git、Python 3、curl、Node.js 22.18 及以上（运行官网 TypeScript 测试）与 pnpm（`check.sh` 与 `site/` 使用）。
 
-Linux 依赖（按发行版选一行，再安装 pnpm；引擎在 `packaging/linux/container.sh` 容器内构建，需要 Docker）：
+Linux 依赖（按发行版选一行，再安装 pnpm；引擎经 `packaging/linux/container.sh` 构建，AlmaLinux 8 宿主机直接执行，其余系统用 Docker）：
 
 ```sh
 sudo apt install build-essential pkg-config git curl python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev
@@ -154,7 +154,7 @@ cargo run -p ely-doc              # 或 ely-table、ely-show、ely-pdf、ely-mai
 
 - **macOS：** 安装 Xcode（gpui 启动时编译 Metal 着色器，无需单独安装 Metal 工具链），并在含 Homebrew 的 `PATH` 下运行 `brew install cmake ninja pkg-config openssl make gnu-sed bison flex gettext autoconf automake node pnpm bash`（脚本需要 bash 5）。Apple 芯片通过 `pkg-config` 链接 Homebrew 的 OpenSSL；Intel 使用 `scripts/build-openssl.sh`，并通过 `scripts/build-bash.sh` 将 x86_64 bash 5 构建至 `~/ely-share/bash-x86_64`。
 - **Windows：** 安装 Visual Studio 2022（含 C++ 工作负载、Windows SDK、CMake、Ninja）及 `clang-cl`（“C++ Clang 工具”组件或 `C:\Program Files\LLVM`）；gpui 使用 `fxc.exe` 编译着色器。在 Git for Windows 的 bash 中运行脚本。MuPDF 链接 `engines/vcpkg` 下的静态 OpenSSL：`git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg`，随后运行 `engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics` 与 `engines/vcpkg/vcpkg install openssl:x64-windows-static`。Windows 上 `scripts/build-git.sh` 拉取 MinGit；LibreOffice 按其 [Windows 构建指南](https://wiki.documentfoundation.org/Development/BuildingOnWindows) 在 `C:\cygwin64`（或 `ELY_CYGWIN`）的 Cygwin 下构建；MuPDF 使用 MSBuild 构建。
-- **Linux 容器：** 引擎构建脚本须在 `packaging/linux/container.sh`（AlmaLinux 8，保持二进制兼容 glibc 2.28）中执行，如 `packaging/linux/container.sh scripts/build-mupdf.sh`；Cargo 在宿主机运行。
+- **Linux 容器：** 引擎构建脚本经 `packaging/linux/container.sh` 执行（如 `packaging/linux/container.sh scripts/build-mupdf.sh`），以保持产物兼容 glibc 2.28。本机为 AlmaLinux 8 时直接执行，无需 Docker；其余系统在 AlmaLinux 8 Docker 容器内执行，Cargo 在宿主机运行。
 - **ElyMail Microsoft 登录：** 构建时须提供客户端 ID，可写入仓库根目录 `cred.txt`（已加入 gitignore）的 `ELY_MICROSOFT_CLIENT_ID=<id>` 或设为环境变量。未配置时本地仍可编译，但 `scripts/ci.sh` 发布构建会拒绝执行。
 
 </details>
