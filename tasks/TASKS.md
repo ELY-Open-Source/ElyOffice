@@ -4270,9 +4270,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.52 左键松开丢失（如窗口失去鼠标捕获）后，旧的手柄、搬动与表格边框还留着（原有问题，advisor 审 R30.49 时指出，读代码所得、未复现；下一节做，不挡 0.1.23）：其后的移动或松开仍按旧的那一次处理，内核收不到新一击的松开。做法：左键按下时一并清掉，先写会败的测试
 
-- [ ] R30.46 #271 之二：ElyDoc 公式框收 LaTeX（下一节做，不挡 0.1.23）。advisor 定：用 Rust 把 ratex-parser 的语法树译成 StarMath，白名单，译不了的报出命令名；框上明选 LaTeX 或 StarMath，不按内容猜；只作输入，再打开显示 StarMath
+- [ ] R30.46 #271 之二：ElyDoc 公式框收 LaTeX。advisor 定：用 Rust 把 ratex-parser 的语法树译成 StarMath，白名单，译不了的报出命令名；框上明选 LaTeX 或 StarMath，不按内容猜；只作输入，再打开显示 StarMath
+  - 改（2026-12-25）：挡 0.1.23。原写“下一节做，不挡”是 lead 照 advisor 的拆分定的，不是用户定；#271 于冻结前开，照 `docs/standing.md` 的发布条前置须修好、回复并关闭才发（R30.90 的更新日志审 r1 指出）
 
-- [ ] R30.47 #271 之三：`ely-doc formula insert|list|set`（下一节做，不挡 0.1.23）。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
+- [ ] R30.47 #271 之三：`ely-doc formula insert|list|set`。现有 `formula.insert` 插在用户光标处，按原文定位与列出全部都要新内核补丁；语法与 R30.46 一起定
+  - 改（2026-12-25）：挡 0.1.23。原写“下一节做，不挡”是 lead 照 advisor 的拆分定的，不是用户定；#271 于冻结前开，照 `docs/standing.md` 的发布条前置须修好、回复并关闭才发（R30.90 的更新日志审 r1 指出）
 
 - [!] R30.72 发布的 Windows、Linux 两端在台式机上直接跑（R30.90 第 3 轮后的替换）
   - 改：`scripts/release-here.sh`（已移除），`release.yml` 只留 macOS 两个任务；`scripts/ci.sh` 不把上传令牌传给构建与测试；`packaging/linux/container.sh` 带 `--init`，不再传令牌
@@ -4644,6 +4646,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
   - 冻结后核四棵共享引擎树（2026-12-25T17:04Z 至 17:06Z，247 个补丁皆在），`scripts/share-check.sh` 退出码皆 0：Mac arm64 内核 d500aafe，Mac Intel d02f2f4c，ExoRig Windows 77e770f0，ExoRig Linux f3a096f1
   - 2026-12-25：版本改 0.1.23（`Cargo.toml`、`Cargo.lock` 只改本仓库的包、`docs/compatibility.md`）；更新日志 `site/changelog/0.1.23.md`（中英各 20 条，writer 撰，日期定 2026-12-25）；发布记录 `docs/releases/0.1.23.md`；`release-gate.py 0.1.23` 过；更新日志交 reviewer 核事实
+  - 审 r1 打回九处（`tasks/reviews/R30-bf-r1.md`），皆属实，已改：`[!]` 行数 160；更新日志改 5 条、补 2 条（Windows 应用内更新后不重开、Linux 没有 autogroup 时常驻引擎起不来），文案取自 writer，中英各 22 条；#271 的余项 R30.46、R30.47 改为挡本版
+  - 待办：R30.46、R30.47 做完后，更新日志加 #271 的条目、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
   - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
