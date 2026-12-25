@@ -4562,6 +4562,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 内核已重编（见 R30.105）。全量测试仍等以普通用户跑；ElyDoc 四条字体测试在 SYSTEM 账户下 3 过 1 败（f401c9ca），败的一条多出 `MS Shell Dlg`
   - 改（2026-12-25 上午，纽约）：不建用户，改从根因修，全量仍在该机现有的 SYSTEM 账户下跑，取代上面“待用户定”。① `crates/ely-lok/src/worker/teardown.rs` 收尾时用 `std::env::temp_dir()` 取临时目录，Windows 对 SYSTEM 不看 `TMP`，回 `C:\Windows\SystemTemp`，与应用给的目录不符即拒；改为读应用设的 `TMPDIR`，“须在本 profile 的 `tmp` 下”的检查不变。② ElyDoc 的 `the_free_fonts_are_not_missing_but_an_unknown_font_is` 不计 `MS Shell Dlg`（SYSTEM 的界面字体，不是文档的）。③ `ely-platform` 的账户名测试比的是 `USERNAME`，该机它是以 `$` 结尾的机器账户名，只在测试进程里设 `USERNAME=SYSTEM`
   - 自动模式的权限检查两次拦下新建用户，没有做；进行中：在 2840a1a6 加上述改动上跑 clippy 与 `scripts/release-tests.sh`
+  - 审 r1 打回两处（`tasks/reviews/R30-bc-r1.md`），都在记录里，已改：R30.90 仍写着旧时段；三小时的时限是 lead 取的，却记成用户定。代码未查出问题
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
@@ -4601,7 +4602,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 查（2026-12-24 15:00，纽约）：原因仍未知。7884 于 13:47:15 启动，Omarchy 的日志在 13:47:40 突然中断，没有关机记录，也没有内存或内核错误；由用户重启，14:36:47 起来。曾疑两台合计超出宿主内存（用户先答 32 GB，后更正为 48 GB）：7884 分到 24 GB、Omarchy 约 10 GB，合计 34 GB 没有超出 48 GB，此说不成立，除非宿主上另有大户（未见宿主数据）。其间试过在 Windows 里限内存（`bcdedit` 的 `truncatememory`），14:45 冷启动后没有生效，已撤掉。用户定 Omarchy 照开；在 7884 上以同样限额（4 线程）重跑全量 verify，每 5 秒记负载，断线时即查 Omarchy
   - 2026-12-24 15:20（纽约）：该次 verify 跑到测试步约 20 分钟、无失败时中断，末次负载 15:15:52（CPU 41%，空闲内存 19.2 GB）；用户当时在卸载重装这台 Windows，故不算一次断线，结果作废。新机定为 6 核、16 GB（原 8 核、24 GB），待办：用户装好并开 SSH 后，先满载试跑看断不断，再装工具链、取代码、建内核（补丁到 0255）、注册 `windows-build` 运行器、配 `ely-ci` 检出，补 R30.67、R30.68 的 Windows 全量 verify；Windows 基准换了核数，与 0.1.22 比时要写明。原计划清理的计划任务与 `r3090v` 目录随旧系统没了
   - 首要怀疑（2026-12-24 15:30，纽约，用户查到，未证实）：LazyCat 上的 magpie 吃光内存。用户贴的内存页记 claude 41 GB、magpie 23 GB，两数之和超出整机 48 GB，但不知是否重复计算、是否为实际驻留；magpie 自列的各部分合计不到 1 GB，其余约 22 GB 没有归属。若宿主内存不足，系统结束虚拟机容器与三次断线的现象相符，但没有断线当时的宿主内存数据或结束记录。新机换了核数、内存与系统，满载试跑只能说明新机稳不稳，不能证实旧机断线的原因。magpie 是本项目各 Worker 的模型网关，重启它会断开所有会话
-  - 用户 2026-12-24 定（取代上面 7884 与 Omarchy 的待办；其中构建机一项又由用户 2026-12-25 的决定取代，见 R30.96，时段与冻结照旧）：Windows 在台式机、Linux 在同机 WSL `Ubuntu-26.04`（huacnlee/cargo，AlmaLinux 8 容器）构建；编译与发布只在纽约时间 01:00 至 09:00；周五 12:00 只冻结
+  - 用户 2026-12-24 定（取代上面 7884 与 Omarchy 的待办；其中构建机一项又由用户 2026-12-25 的决定取代，见 R30.96；时段由用户 2026-12-25 取消，24 小时都可以；冻结照旧）：Windows 在台式机、Linux 在同机 WSL `Ubuntu-26.04`（huacnlee/cargo，AlmaLinux 8 容器）构建；周五 12:00 冻结，冻结后即接着做余项与发布
   - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，已由 R30.74 改快
   - 已由 R30.96 取代：WSL Ubuntu 建引擎与台式机跑全量 verify 都不再做；R30.67、R30.68、R30.71 欠的 Windows 结果由 ExoRig Windows 的全量测试补（R30.80）
   - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh`（已移除） 直接跑 `ci.sh`，另立 R30.72 复审
