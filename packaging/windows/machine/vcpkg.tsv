@@ -1,0 +1,11 @@
+6745fa76dc2ea031596d8678f6f6b99c3c1b435b4164a63485adbbc7b8d82ef0	7z2602-x64.7z.exe	https://github.com/ip7z/7zip/releases/download/26.02/7z2602-x64.exe
+56b8cc9f4971cef253644fafe54063ed7fdca551d4dee0f8c6baa81b855acd72	7zr.exe	https://github.com/ip7z/7zip/releases/download/26.02/7zr.exe
+156d70eb7625a7b469444df7d0861d2af8d5d0a437fce32c350372b08f5620e8	cmake-4.4.0-windows-x86_64.zip	https://github.com/Kitware/CMake/releases/download/v4.4.0/cmake-4.4.0-windows-x86_64.zip
+4c8af345586a9a08fbfd2f613fcac748226d91a75627aa3581b297dd513046fe	jom_1_1_7.zip	https://download.qt.io/official_releases/jom/jom_1_1_7.zip
+9faee63c5288908333aeaed390fd9b78b2c4c5dfb6d8f452e54dea03938fc39a	msys2-mingw-w64-x86_64-pkgconf-1~2.5.1-1-any.pkg.tar.zst	https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-pkgconf-1~2.5.1-1-any.pkg.tar.zst
+16a1729511b553314bed8d9af6d52ae4489007c35a6b4752205869f321963d9d	msys2-msys2-runtime-3.6.5-1-x86_64.pkg.tar.zst	https://repo.msys2.org/msys/x86_64/msys2-runtime-3.6.5-1-x86_64.pkg.tar.zst
+e0ba5157007abc7b1a65118a96657a961ddf55f7e3f632ee035366dfce039ca4	nasm-3.01-win64.zip	https://www.nasm.us/pub/nasm/releasebuilds/3.01/win64/nasm-3.01-win64.zip
+07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65	ninja-win-1.13.2.zip	https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip
+c5524dd6bfaa8e8ff0f1be885c390d14f3ff0bd2de62a7311b65fcbb75cb7546	openssl-openssl-openssl-3.6.3.tar.gz	https://github.com/openssl/openssl/archive/openssl-3.6.3.tar.gz
+07ddb0d00b660459560ef82a9841da7705b27cd5dcca5a0d7b025a98eca29eca	PowerShell-7.6.3-win-x64.zip	https://github.com/PowerShell/PowerShell/releases/download/v7.6.3/PowerShell-7.6.3-win-x64.zip
+32d83be90cf04b807cfb9477482bc36302cdee6f5b04cf57e81adecbd8f07898	strawberry-perl-5.42.2.1-64bit-portable.zip	https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54221_64bit/strawberry-perl-5.42.2.1-64bit-portable.zip

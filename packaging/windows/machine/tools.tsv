@@ -1,0 +1,11 @@
+0dc87b5146cae6cc2f7dd73ba0c44d5937cdbb50b3937d6a5bb3b9a8f303876b	rustup-init.exe	https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-pc-windows-msvc/rustup-init.exe
+dd65d7ee5bd88419b8b734da3c17ba27867b012e033bb479c37989edec83934b	cargo.zip	https://github.com/huacnlee/cargo/releases/download/v0.103.0-5/cargo-0.103.0-5-x86_64-pc-windows-msvc.zip
+9d31ffc08b14eaaf5ddf15799a934f6bc1be3d87ed986736cb1980c508ed9502	setup-x86_64.exe	https://cygwin.com/setup/setup-2.941.x86_64.exe
+38d49f8fe09b1c332b01d0940e57b7258f4447733643273a01c59959ad9d3b0a	nsis.exe	https://downloads.sourceforge.net/project/nsis/NSIS%203/3.11/nsis-3.11-setup.exe
+3cbf585a213001fbdedc5269621a3617d5067aba8f9dc8947054b76f30035e3d	make.exe	https://dev-www.libreoffice.org/extern/make-4.4.1-msvc.exe
+791cd6dbc56f7268fbf9c4652d6634b0f5c59687ab4e504565e58245952edd41	pkgconf-2.4.3.exe	https://dev-www.libreoffice.org/extern/pkgconf-2.4.3.exe
+d533c1ef49214229681e90196ed2094691e8c4a0a0bef0b2c901debcb562682b	jom_1_1_4.zip	https://download.qt.io/official_releases/jom/jom_1_1_4.zip
+258c7d1076e435511cf2fdf94e2281eadbdb9e3003fd57f356f446e2bce3119e	nasm-2.15.05-win32.zip	https://www.nasm.us/pub/nasm/releasebuilds/2.15.05/win32/nasm-2.15.05-win32.zip
+4d40d63aa748a9c139cc41ab9bffe43edd113c5639d78bde81544ca955aea890	meson-1.7.2.tar.gz	https://github.com/mesonbuild/meson/releases/download/1.7.2/meson-1.7.2.tar.gz
+81aa9964dbabd71fe02e7ec50472fd3ad56138c49944515ece9001efbff8d719	cmake-3.31.8-windows-x86_64.zip	https://github.com/Kitware/CMake/releases/download/v3.31.8/cmake-3.31.8-windows-x86_64.zip
+26a40fa8595694dec2fad4911e62d29e10525d2133c9a4230b66397774ae25bf	ninja-win.zip	https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-win.zip

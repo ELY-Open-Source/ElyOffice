@@ -4568,7 +4568,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 构建分支已恢复入库（2026-12-25）：Dockerfile、`bundle.sh`、`package.sh`、`depends.tsv`、`build-openssl.sh`、`fetch-git-lfs.sh`；`tests/scripts/linux-pins.sh` 核两种架构的 8 个下载，它原在 `package.sh` 里找早已移到 `bundle.sh` 的 `--runtime-file`，一并改正。只恢复构建，发布与更新清单未加，“不出 arm64”的决定不动
   - 装机脚本 `scripts/machine-arm.sh`（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
   - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
+  - 审 r2（`tasks/reviews/R30-bg-r2.md`）里属本脚本的三处已改：同机只许一份在跑，两份不再共用 dockerd；rustup 只认 `~/.cargo/bin` 里的，不动系统包装的；PATH 上先找到的 Node 仍旧即停下并写出路径。WSL Ubuntu 上对照：旧版三种情形或放行或在 `mv` 失败，新版都对
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+- [ ] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
+  - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
+  - 假设：机器已有 Git for Windows、Python 3.12 与 Node，ExoRig 的 Windows 镜像自带，脚本只核不装
+  - 所查：Cygwin 的 setup 以 `-L` 从本地装时照样核 `setup.xz.sig`（其 `ini.cc`）；R30.80 那台机器 2026-12-25T18:12Z 实测 `cargo fetch` 直连 crates.io 退出 0（243 秒，超时重试一次），故不搬本地 registry
+  - 已测（本机）：`tools.tsv`、`vcpkg.tsv` 所列下载的散列皆相符；`fetch.py` 散列不符即退出 1；`cygwin.py` 由当天的索引算出 189 个包，与 R30.80 那台装的名字相同；锁拦住第二份；Visual Studio 的八个组件名都有效。整份没有跑过
+  - 完成标准：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时与退出码，跑完只删这一台；reviewer 过审
 
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
@@ -4622,6 +4629,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 停机恢复没有在搬进 `/workspace/ely` 之后试过，移到 R30.90 的待办
   - 装机脚本入库（用户 2026-12-25 要）：`scripts/machine-linux.sh`，取自该机重建时用的脚本，包名单移到 `packaging/linux/machine/`，huacnlee/cargo 的版本改从 `packaging/linux/Dockerfile` 读（两处统一为 0.103.0-5）。只作备用：现有机器不停、不删，到时限后环境没保住才用。待办：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时，跑完只删这一台
   - 审 r1 打回九处（`tasks/reviews/R30-bg-r1.md`，与 R30.82 合审），已改。本脚本：提交取自脚本自己的检出，不再作参数，检出不干净即拒；先建 `/workspace/boot`；克隆改为就地 `git init` 加 `fetch`，可重跑；引擎块与头文件归档一起写好才移到位，核不过的旧块移开；源码树有改动即拒；huacnlee/cargo 核到提交号。在 WSL Ubuntu 上抽出克隆与打包的函数对照：旧版在“目录已有 target/”“树有改动”“打包断在头文件”三种情形出错，新版九项都对。整份脚本仍没有跑过
+  - 审 r2 打回五处（`tasks/reviews/R30-bg-r2.md`，与 R30.82 合审），问过 advisor 后改。本脚本：删去引擎打包、核对、`--reuse` 与 `--unpack`（取代上一行关于引擎块的改法；`--reuse` 建出的环境没有内核源码，不能发布，备用只从头建）；工作区编译与全量测试不再有跳过条件，每次都跑；加锁，同机只许一份
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置

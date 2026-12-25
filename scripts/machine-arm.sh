@@ -14,6 +14,9 @@ export LANG=C.UTF-8 CARGO_FORK_AUTO_UPDATE=0
 # Sixteen links at once ran 31 GB out of memory.
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
 inside=packaging/linux/container.sh
+# One per machine: two would share, then stop, one dockerd.
+exec 9>/tmp/ely-machine-arm.lock
+flock -n 9 || { echo "machine-arm.sh: another run holds /tmp/ely-machine-arm.lock" >&2; exit 1; }
 mkdir -p target
 times=$root/target/machine-arm.tsv
 pidfile=$root/target/dockerd.pid
@@ -39,9 +42,15 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
   perl dbus-daemon libglib2.0-bin desktop-file-utils xdg-user-dirs xvfb mesa-vulkan-drivers fonts-noto-cjk \
   libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
 least=$(awk '$1 == "least" && $2 == "node" { print "v" $3 }' scripts/doctor.sh)
-if ! command -v npm >/dev/null || ! printf '%s\n' "$least" "$(node --version)" | sort -VC; then
+recent() { command -v npm >/dev/null && printf '%s\n' "$least" "$(node --version)" | sort -VC; }
+if ! recent; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
   sudo apt-get install -y -q nodejs
+  hash -r
+  recent || {
+    echo "machine-arm.sh: want node $least; PATH finds $(command -v node) $(node --version), npm $(command -v npm)" >&2
+    exit 1
+  }
 fi
 command -v pnpm >/dev/null || sudo npm install -g pnpm
 xdg-user-dirs-update
@@ -49,7 +58,8 @@ xdg-user-dirs-update
 at rust
 export PATH=$HOME/.cargo/bin:$PATH
 dockerfile=packaging/linux/Dockerfile
-if ! command -v rustup >/dev/null; then
+# The fork replaces this cargo, never a system one.
+if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
   sum=$(sed -nE 's/^ *aarch64\) sum=([0-9a-f]{64}) .*/\1/p' "$dockerfile")
   url=$(grep -oE 'https://static\.rust-lang\.org/rustup/archive/[0-9.]+' "$dockerfile")
   curl -fsSL --retry 3 -o target/rustup-init "$url/aarch64-unknown-linux-gnu/rustup-init"
@@ -80,7 +90,7 @@ if ! docker info >/dev/null 2>&1; then
   data=/var/lib/docker
   [ ! -d /scratch ] || data=/scratch/docker
   sudo rm -f "$pidfile"
-  sudo dockerd --pidfile "$pidfile" --data-root "$data" -G "$(id -gn)" >target/dockerd.log 2>&1 &
+  sudo dockerd --pidfile "$pidfile" --data-root "$data" -G "$(id -gn)" >target/dockerd.log 2>&1 9>&- &
   daemon=1
   for _ in $(seq 60); do
     docker info >/dev/null 2>&1 && break

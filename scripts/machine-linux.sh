@@ -1,11 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 # A Linux x86_64 sandbox without root, made ready to release.
-mode=${1:-build}
-[[ $mode == build || $mode == --reuse || $mode == --unpack ]] || {
-  echo "usage: machine-linux.sh [--reuse | --unpack new-directory]" >&2
-  exit 1
-}
 [[ $EUID == 1000 && $HOME == /home/exorig && $(uname -m) == x86_64 ]] || {
   echo "machine-linux.sh: only for the x86_64 sandbox whose user is exorig, 1000" >&2
   exit 1
@@ -18,11 +13,11 @@ dirty=$(git -C "$here" status --porcelain)
 pins=$here/packaging/linux/machine
 fork_rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' "$here/packaging/linux/Dockerfile")
 [[ $fork_rev =~ ^[0-9a-f]{40}$ ]] || { echo "machine-linux.sh: no cargo revision in the Dockerfile" >&2; exit 1; }
-B=/workspace/boot
 D=/workspace/ely-logs
-A=$B/engines
 W=/workspace/ely2
-mkdir -p "$D" "$B"
+mkdir -p "$D"
+exec 9>"$D/machine-linux.lock"
+flock -n 9 || { echo "machine-linux.sh: another run holds $D/machine-linux.lock" >&2; exit 1; }
 export LC_ALL=C
 stamp(){ date -u +%FT%TZ; }
 stage() (
@@ -39,24 +34,6 @@ stage() (
     "$@" >>"$flag.log" 2>&1
   fi
 )
-parts(){
-  cd "$A" || return 1
-  grep -Fx "# commit $rev" SHA256SUMS || return 1
-  sha256sum --strict -c SHA256SUMS || return 1
-  awk '!/^#/ {print $2}' SHA256SUMS >"$D/bootstrap-listed" || return 1
-  printf '%s\n' piece-* headers.zst >"$D/bootstrap-found" || return 1
-  cmp "$D/bootstrap-listed" "$D/bootstrap-found"
-}
-unpack(){
-  local dest=$1
-  [[ $dest == /* && ! -e $dest ]]
-  parts
-  mkdir -p "$dest"
-  cat piece-* | zstd -dc | tar -xpf - -C "$dest"
-  zstd -dc headers.zst | tar -xpf - -C "$dest"
-  grep -Fx "# kernel $(cat "$dest/engines/lo-src/instdir/program/ely-kernel-id")" SHA256SUMS
-}
-if [[ $mode == --unpack ]]; then stage unpack unpack "${2:?new absolute destination}"; exit 0; fi
 ok_setup(){ [[ -L ~/ely && $(readlink -f ~/ely) == "$W" && -x $W/enter && -x $W/testenv && -x $W/withmedia && -x $W/skcmd ]] && grep -Fx "$rev" "$W/revision"; }
 setup(){
   if [[ ! -d $W ]]; then mkdir "$W"; echo "$rev" >"$W/revision"; fi
@@ -263,7 +240,7 @@ parallel(){
   if ((a)); then return "$a"; fi
   return "$b"
 }
-source_job(){ stage clone clone; if [[ $mode == build ]]; then stage refs refs; fi; }
+source_job(){ stage clone clone; stage refs refs; }
 base_job(){ stage image image; stage packages packages; stage rust rust; }
 media_job(){ stage media media; }
 inputs(){ parallel source_job media_job; }
@@ -272,52 +249,7 @@ ok_openssl(){ [[ -s $E/openssl/lib/libcrypto.a && -s $E/openssl/glibc ]]; }
 ok_mupdf(){ [[ -s $E/mupdf-build/libmupdf.a && -s $E/mupdf-build/.flags ]]; }
 ok_git(){ [[ -x $E/git/bin/git && -s $E/git/.flags ]]; }
 ok_lfs(){ [[ -x $E/git/libexec/git-core/git-lfs && -s $E/git/share/doc/git-lfs/LICENSE.md ]]; }
-ok_ocr(){ [[ -s $E/tessdata/chi_tra.traineddata && -s $E/tessdata/chi_sim.traineddata && -s $E/tessdata/eng.traineddata ]]; }
 ok_kernel(){ [[ -s $K ]] && inside scripts/share-check.sh engines/lo-src; }
-stream(){
-  tar --format=pax --sort=name --pax-option=delete=atime,delete=ctime,exthdr.name=%d/PaxHeaders/%f \
-    --exclude='*.o' --exclude='*.d' --exclude='*.obj' --exclude='*.lo' -cf - \
-    engines/{lo-src/instdir,mupdf-build/*.a,mupdf-build/.flags,openssl,git,tessdata,fonts}
-}
-header_stream(){
-  tar --format=pax --sort=name --pax-option=delete=atime,delete=ctime,exthdr.name=%d/PaxHeaders/%f -cf - engines/mupdf-src/include
-}
-pack(){
-  cd "$R"
-  local out
-  out=$(mktemp -d "$W/pack.XXXXXXXX")
-  stream | zstd -T6 -5 | split -b 45M -d -a 4 - "$out/piece-"
-  # The PDF worker builds C against these patched headers.
-  header_stream | zstd -5 >"$out/headers.zst"
-  cd "$out"
-  [[ $(stat -c%s headers.zst) -le 47185920 ]]
-  { echo "# commit $rev"; echo "# kernel $(cat "$K")"; sha256sum piece-* headers.zst; } >SHA256SUMS
-  # One that failed ok_pack makes way.
-  [[ ! -e $A ]] || mv -T "$A" "$(mktemp -d "$W/replaced.XXXXXXXX")"
-  mv -T "$out" "$A"
-}
-ok_pack(){ [[ -s $A/SHA256SUMS ]] && (parts && grep -Fx "# kernel $(cat "$K")" SHA256SUMS); }
-compare(){
-  local scratch
-  scratch=$(mktemp -d "$W/verify.XXXXXXXX")
-  bash "$here/scripts/machine-linux.sh" --unpack "$scratch/tree"
-  (cd "$R"; stream | sha256sum) >"$scratch/original"
-  (cd "$scratch/tree"; stream | sha256sum) >"$scratch/restored"
-  cat "$scratch/original" "$scratch/restored"
-  cmp "$scratch/original" "$scratch/restored"
-  (cd "$R"; header_stream | sha256sum) >"$scratch/source-h"
-  (cd "$scratch/tree"; header_stream | sha256sum) >"$scratch/restored-h"
-  cat "$scratch/source-h" "$scratch/restored-h"
-  cmp "$scratch/source-h" "$scratch/restored-h"
-}
-reuse(){
-  local scratch
-  scratch=$(mktemp -d "$W/reuse.XXXXXXXX")
-  unpack "$scratch/tree"
-  [[ ! -e $E ]]
-  mv -T "$scratch/tree/engines" "$E"
-}
-ok_reuse(){ [[ -s $K ]] && ok_pack; }
 passed(){
   local f=$D/bootstrap-$1.exit
   [[ $f -nt $W/revision && $(cat "$f") == 0 ]]
@@ -326,31 +258,15 @@ ok_runtime(){
   passed runtime && [[ -d alma/run/user/1000 ]] &&
   ./withmedia bash -ec 'test "$(id -u)" = 1000; gst-inspect-1.0 avdec_h264 >/dev/null; gst-inspect-1.0 avdec_aac >/dev/null'
 }
-ok_workspace(){
-  passed workspace && [[ $D/bootstrap-workspace.exit -nt $K ]] &&
-  git -C "$R" diff --exit-code HEAD &&
-  [[ -x $R/target/debug/ely-lok-worker && -x $R/target/debug/ely-pdf-worker && -x $R/target/debug/ely-doc ]]
-}
-ok_gate(){
-  passed gate && ok_workspace && [[ $D/bootstrap-gate.exit -nt $R/target/debug/ely-lok-worker ]] &&
-  grep -E '^vendor-tests: .* pass on linux$' "$D/bootstrap-gate.log"
-}
 parallel inputs base_job
 stage fork fork
 stage runtime runtime_check
-if [[ $mode == build ]]; then
-  stage openssl inside scripts/build-openssl.sh
-  stage mupdf inside scripts/build-mupdf.sh
-  stage git inside scripts/build-git.sh
-  stage lfs inside scripts/fetch-git-lfs.sh
-  stage ocr inside scripts/fetch-tessdata.sh
-  stage kernel inside scripts/build-libreoffice.sh
-  stage share inside scripts/share-check.sh engines/lo-src
-  stage pack pack
-  stage compare compare
-else
-  # The pack has no kernel tree for share-check.sh.
-  stage reuse reuse
-fi
+stage openssl inside scripts/build-openssl.sh
+stage mupdf inside scripts/build-mupdf.sh
+stage git inside scripts/build-git.sh
+stage lfs inside scripts/fetch-git-lfs.sh
+stage ocr inside scripts/fetch-tessdata.sh
+stage kernel inside scripts/build-libreoffice.sh
+stage share inside scripts/share-check.sh engines/lo-src
 stage workspace inside cargo build --workspace
 stage gate ./testenv scripts/release-tests.sh

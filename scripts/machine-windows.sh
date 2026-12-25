@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# A Windows x64 machine, made ready to release.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root"
+fail() {
+  echo "machine-windows.sh: $*" >&2
+  exit 1
+}
+[[ $(uname -s)-$(uname -m) == MINGW*-x86_64 ]] || fail "only for Windows x64, from Git for Windows' bash"
+# LibreOffice's build takes no space in its path.
+[[ $root =~ ^/[a-z]/[A-Za-z0-9/_.-]+$ ]] || fail "$root: want a plain path on a drive, such as /c/ely/ElyOffice"
+powershell -NoProfile -Command 'if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 1 }' ||
+  fail "needs an administrator"
+dirty=$(git status --porcelain)
+[ -z "$dirty" ] || fail "$root is not clean: $dirty"
+python -c 'import sys; sys.exit(sys.version_info < (3, 12))' || fail "needs Python 3.12 on PATH"
+npm --version >/dev/null || fail "needs Node with npm on PATH"
+
+T=/c/ely
+W='C:\ely'
+pins=$root/packaging/windows/machine
+logs=$T/logs
+vs="/c/Program Files/Microsoft Visual Studio/2022/Community"
+rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' packaging/linux/Dockerfile)
+[[ $rev =~ ^[0-9a-f]{40}$ ]] || fail "no cargo revision in the Dockerfile"
+channel=$(awk -F'"' '$1 ~ /^channel/ { print $2 }' rust-toolchain.toml)
+mkdir -p "$logs" "$T/bin" "$T/git-tools" "$T/inputs"
+# Git Bash has no flock.
+mkdir "$T/machine-windows.lock" || fail "another run is on, or one was killed: then remove $T/machine-windows.lock"
+trap 'rmdir "$T/machine-windows.lock"' EXIT
+
+# Later builds on this machine source these two as well.
+cat >"$T/env.sh" <<ENV
+export CARGO_HOME='$W\\cargo' RUSTUP_HOME='$W\\rustup' CARGO_FORK_AUTO_UPDATE=0
+# LibreOffice's make breaks on a machine account's dollar sign.
+USERNAME=\$(id -un)
+export USERNAME
+export PATH="$T/bin:$T/cargo/bin:$T/npm:$T/cmake-3.31.8-windows-x86_64/bin:$(dirname "$(command -v python)"):\$PATH"
+ENV
+# Rust's: MSVC's link and Cygwin's curl before Git's.
+cat >"$T/rust.sh" <<ENV
+. $T/env.sh
+vc=\$(compgen -G "$vs/VC/Tools/MSVC/14.44.*" | sort -V | tail -1)
+sdk=\$(compgen -G "/c/Program Files (x86)/Windows Kits/10/bin/10.0.*/x64" | sort -V | tail -1)
+export PATH="\$vc/bin/Hostx64/x64:\$sdk:$T/git-tools:\$PATH"
+ENV
+. "$T/env.sh"
+
+stamp() { date -u +%FT%TZ; }
+stage() ( # name, then its command; skipped if ok_name holds
+  set -euo pipefail
+  name=$1 start=$(stamp) result=ran
+  shift
+  trap 'code=$?; printf "%s\t%s\t%s\t%s\t%s\n" "$name" "$start" "$(stamp)" "$code" "$result" | tee -a "$logs/machine-windows.tsv"' EXIT
+  echo "== $name $start"
+  if declare -F "ok_$name" >/dev/null && "ok_$name" >>"$logs/$name.log" 2>&1; then
+    result=skipped
+  else
+    "$@" >>"$logs/$name.log" 2>&1 </dev/null
+  fi
+)
+# ci.sh refuses the variable, so rust.sh leaves it out.
+rusted() { CARGO_NET_RETRY=10 bash -c ". $T/rust.sh"' && type -P link curl cargo && "$@"' rusted "$@"; }
+# Cygwin's login shell, without Git Bash's folders and HOME.
+cyg() {
+  local plain
+  plain=$(tr ':' '\n' <<<"$PATH" | grep -vE '^(/usr/local/bin|/usr/bin|/bin|/mingw64/bin|/c/Program Files/Git/(usr|mingw64)/bin)$' | paste -sd: -)
+  MSYS2_ARG_CONV_EXCL='*' env -u HOME PATH="$plain" /c/cygwin64/bin/bash.exe -lc "$1"
+}
+
+settings() {
+  # The references hold paths over 260 characters.
+  powershell -NoProfile -Command '$ErrorActionPreference = "Stop"; Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 1'
+  git config --system core.longpaths true
+}
+inputs() { python -I "$pins/fetch.py" "$pins/tools.tsv" "$W\\inputs"; }
+
+vs_id=Microsoft.VisualStudio.Component
+parts=Microsoft.VisualStudio.Workload.NativeDesktop,$vs_id.VC.Tools.x86.x64,$vs_id.VC.14.44.17.14.x86.x64,$vs_id.VC.ATL,$vs_id.VC.ATLMFC,$vs_id.VC.CMake.Project,$vs_id.VC.Llvm.Clang,$vs_id.Windows11SDK.26100
+ok_visual_studio() {
+  local found
+  found=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -products '*' -version '[17.0,18.0)' \
+    -requires ${parts//,/ } -property installationPath)
+  echo "$found"
+  [ -n "$found" ]
+}
+visual_studio() {
+  powershell -NoProfile -File "$(cygpath -w "$pins/visual-studio.ps1")" -Folder "$W\\inputs" -Parts "$parts"
+  ok_visual_studio
+}
+
+packages=autoconf,automake,bison,bsdtar,cabextract,doxygen,flex,gawk,gettext-devel,git,gnupg,gperf,libxml2-devel,libpng-devel,make,mintty,nano,nasm,openssh,openssl,patch,perl,pkg-config,rsync,unzip,wget,zip,perl-Archive-Zip,perl-Font-TTF,perl-IO-String,python3,curl,which,diffutils,file,findutils,tar,xz,util-linux
+cygwin_tools() { cyg 'set -e; for tool in autoconf automake bison flex gperf perl rsync unzip zip; do command -v "$tool"; done'; }
+ok_cygwin() { [ -f "$T/.cygwin" ] && [ "$(cat "$T/.cygwin")" = "$packages" ] && cygwin_tools; }
+cygwin() {
+  # Its own downloads gave up there; setup checks this mirror.
+  python -I "$pins/cygwin.py" "$W\\cygwin-mirror" "$packages"
+  "$T/inputs/setup-x86_64.exe" -q -n -N -d -L -R 'C:\cygwin64' -l "$W\\cygwin-mirror" -P "$packages"
+  cygwin_tools
+  echo "$packages" >"$T/.cygwin"
+}
+
+tools() {
+  local lo=/c/cygwin64/opt/lo python
+  mkdir -p "$lo/bin"
+  python -I -m zipfile -e "$W\\inputs\\cmake-3.31.8-windows-x86_64.zip" "$W"
+  python -I -m zipfile -e "$W\\inputs\\ninja-win.zip" "$W\\bin"
+  python -I -m zipfile -e "$W\\inputs\\jom_1_1_4.zip" "$W\\inputs\\jom"
+  python -I -m zipfile -e "$W\\inputs\\nasm-2.15.05-win32.zip" "$W\\inputs"
+  python -I -m tarfile --filter data -e "$W\\inputs\\meson-1.7.2.tar.gz" 'C:\cygwin64\opt\lo'
+  cp "$T"/inputs/{make.exe,pkgconf-2.4.3.exe,jom/jom.exe,nasm-2.15.05/nasm.exe} "$lo/bin/"
+  printf '#!/bin/bash\nexec python3 /opt/lo/meson-1.7.2/meson.py "$@"\n' >"$lo/bin/meson"
+  # Native make goes before Cygwin's.
+  echo 'export PATH=/opt/lo/bin:$PATH' >/c/cygwin64/etc/profile.d/ely-tools.sh
+  # Git's curl fails there: no revocation list over port 80.
+  printf '#!/bin/bash\nexec /c/cygwin64/bin/curl.exe "$@"\n' >"$T/git-tools/curl"
+  printf '#!/bin/bash\nexec /c/cygwin64/bin/unzip.exe "$@"\n' >"$T/git-tools/unzip"
+  printf '#!/bin/bash\nexec /c/cygwin64/bin/perl.exe C:/cygwin64/bin/shasum "$@"\n' >"$T/git-tools/shasum"
+  # Rust's tests start python3, which must be a program.
+  python=$(dirname "$(command -v python)")
+  [ -e "$python/python3.exe" ] || cp "$python/python.exe" "$python/python3.exe"
+  python3 --version
+  MSYS2_ARG_CONV_EXCL='*' "$T/inputs/nsis.exe" /S
+  "/c/Program Files (x86)/NSIS/makensis.exe" -VERSION
+  npm install -g --prefix "$W\\npm" pnpm@12.30.1
+  pnpm --version
+}
+
+ok_rust() { [[ $(rustc --version) == "rustc $channel "* && $(cargo --version) == *"(${rev:0:7}"*huacnlee/cargo* ]]; }
+rust() {
+  "$T/inputs/rustup-init.exe" -y --no-modify-path --profile minimal --default-toolchain "$channel" -c rustfmt,clippy
+  python -I -m zipfile -e "$W\\inputs\\cargo.zip" "$W\\inputs\\cargo"
+  # Moved, not written over: it is a link to rustup.
+  mv "$T/cargo/bin/cargo.exe" "$T/cargo/bin/cargo.rustup.exe"
+  cp "$T/inputs/cargo/cargo.exe" "$T/cargo/bin/cargo.exe"
+  rustup set auto-self-update disable
+  cargo --version
+  ok_rust
+}
+
+openssl() {
+  mkdir -p engines
+  [ -d engines/vcpkg/.git ] ||
+    git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg
+  engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+  # vcpkg's own downloads failed there; it checks these again.
+  python -I "$pins/fetch.py" "$pins/vcpkg.tsv" "$(cygpath -w engines/vcpkg/downloads)"
+  engines/vcpkg/vcpkg.exe install openssl:x64-windows-static
+}
+ok_kernel() { scripts/share-check.sh engines/lo-src; }
+kernel() {
+  cyg "cd '$(cygpath -m "$root")' && scripts/build-libreoffice.sh"
+  ok_kernel
+}
+
+stage settings settings
+stage inputs inputs
+stage visual_studio visual_studio
+stage cygwin cygwin
+stage tools tools
+stage rust rust
+stage doctor scripts/doctor.sh
+stage references scripts/fetch-references.sh
+stage git rusted scripts/build-git.sh
+stage lfs rusted scripts/fetch-git-lfs.sh
+stage ocr rusted scripts/fetch-tessdata.sh
+stage openssl openssl
+stage mupdf scripts/build-mupdf.sh
+stage crates rusted cargo fetch --locked
+stage kernel kernel
+stage workspace rusted cargo build --workspace
+stage gate rusted scripts/release-tests.sh
