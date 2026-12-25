@@ -4563,7 +4563,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改（2026-12-25 上午，纽约）：不建用户，改从根因修，全量仍在该机现有的 SYSTEM 账户下跑，取代上面“待用户定”。① `crates/ely-lok/src/worker/teardown.rs` 收尾时用 `std::env::temp_dir()` 取临时目录，Windows 对 SYSTEM 不看 `TMP`，回 `C:\Windows\SystemTemp`，与应用给的目录不符即拒；改为读应用设的 `TMPDIR`，“须在本 profile 的 `tmp` 下”的检查不变。② ElyDoc 的 `the_free_fonts_are_not_missing_but_an_unknown_font_is` 不计 `MS Shell Dlg`（SYSTEM 的界面字体，不是文档的）。③ `ely-platform` 的账户名测试比的是 `USERNAME`，该机它是以 `$` 结尾的机器账户名，只在测试进程里设 `USERNAME=SYSTEM`
   - 自动模式的权限检查两次拦下新建用户，没有做；进行中：在 2840a1a6 加上述改动上跑 clippy 与 `scripts/release-tests.sh`
   - 审 r1 打回两处（`tasks/reviews/R30-bc-r1.md`），都在记录里，已改：R30.90 仍写着旧时段；三小时的时限是 lead 取的，却记成用户定。代码未查出问题
-  - 审 r2 通过（`tasks/reviews/R30-bc-r2.md`）；待办：Windows 全量测试的结果
+  - 审 r2 通过（`tasks/reviews/R30-bc-r2.md`）
+  - Windows 全量第二遍（2840a1a6 加上面三处，2026-12-25T13:35Z 至 14:06Z，SYSTEM 账户）：clippy 退出 0；工作区 3552 过、6 败、10 忽略，vendor 1321 过、0 败。30 败降到 6，临时目录、`python3`、账户名三类都过了；6 条都是缺字体清单里多出 `MS Shell Dlg`（ElyDoc 2 条、`ely-lok` 4 条）
+  - 因：内核在装载文档期间读系统设置（`vcl/win/window/salframe.cxx` 的 `lfMenuFont`、`lfMessageFont` 等），界面字体也记进了这份文档的字体替换。平常账户的界面字体装着，不显；SYSTEM 的是别名 `MS Shell Dlg`，内核当它缺。界面字体没装的用户会在 ElyDoc 看到一条文档里没有的缺字体
+  - 改：`crates/ely-lok/src/events/interface.rs` 收到清单时去掉系统当前的界面字体（`SPI_GETNONCLIENTMETRICS` 的五种），只在 Windows；文档点名 `MS Shell Dlg` 而它不是界面字体时照旧报。上面 ② 的单条过滤撤掉
+  - 假设：文档点名的字体恰好就是没装的界面字体时，不报它缺；不改内核，免得四端为此重编
+  - 进行中：c610fd08 加这处改动，在该机重跑 clippy 与 `scripts/release-tests.sh`；Mac 上跑缺字体的测试与两个包的 clippy
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
