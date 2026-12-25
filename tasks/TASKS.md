@@ -4282,6 +4282,19 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 打回一处（`tasks/reviews/R30-ai-r2.md`），已改：参数里自带的换行先换掉，再按参数拆开
   - 审 r3 通过（`tasks/reviews/R30-ai-r3.md`）。待办：首次真发布两端都成后勾选
 
+- [!] R30.74 `scripts/apply-lo-patches.sh` 核补丁在 Windows 上要一个多小时（原有；台式机满载时 4156 秒，`ci.sh` 每次发布都跑）
+  - 因：为 350 个文件与 247 个补丁各起一个以上进程，Windows 起进程慢
+  - 审 r1 打回四处（`tasks/reviews/R30-aj-r1.md`），都改：头一版把文件取出来比，会受检出过滤器影响，准备步骤失败也没拦
+  - 审 r2 打回六处（`tasks/reviews/R30-aj-r2.md`），都改：每次比较用全新的索引与清单；补丁打不上钉住的提交即停，不当成不相符；半途失败有两道拦截（读取失败即停；漏了文件则补丁打不上，也停），测试在两道都去掉时败，只去一道时仍安全
+  - 改：不落地成文件，在临时裸仓库的索引里打补丁（每 50 个一批），与实树各文件的原始字节比散列；任何准备步骤失败即停
+  - 测：台式机真内核 `scripts/share-check.sh` 11 秒，247 个补丁皆在
+  - 审 r3 打回四处（`tasks/reviews/R30-aj-r3.md`），三轮用满未过；修复见 R30.75
+
+- [x] R30.75 R30.74 第 3 轮的修复：`scripts/apply-lo-patches.sh`
+  - 改：打实树也不受用户的空白设置影响；序列外改动经文件比较，失败即停；不带 `--check` 时也须在钉住的提交上；比较读取出错即停
+  - 审 r1 通过（`tasks/reviews/R30-ak-r1.md`）
+  - 测：真序列 `tests/scripts/lo-patches.sh`、`tests/scripts/lo-series.sh`（Windows、WSL Ubuntu）过；台式机真内核 247 个补丁皆在，约 20 秒（原 4156 秒）。只动核补丁的脚本，不涉 Rust，未另跑全量 verify
+
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行两个 macOS 任务皆 success，台式机 Windows、Linux 两端的日志按 `docs/standing.md` 的续做协议为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
   - 依赖：冻结前开的议题所属条目 `[x]`。文件：`Cargo.toml`、`Cargo.lock`、`site/changelog/` 与 `docs/releases/` 下 0.1.23 的两份
@@ -4303,7 +4316,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-24 15:20（纽约）：该次 verify 跑到测试步约 20 分钟、无失败时中断，末次负载 15:15:52（CPU 41%，空闲内存 19.2 GB）；用户当时在卸载重装这台 Windows，故不算一次断线，结果作废。新机定为 6 核、16 GB（原 8 核、24 GB），待办：用户装好并开 SSH 后，先满载试跑看断不断，再装工具链、取代码、建内核（补丁到 0255）、注册 `windows-build` 运行器、配 `ely-ci` 检出，补 R30.67、R30.68 的 Windows 全量 verify；Windows 基准换了核数，与 0.1.22 比时要写明。原计划清理的计划任务与 `r3090v` 目录随旧系统没了
   - 首要怀疑（2026-12-24 15:30，纽约，用户查到，未证实）：LazyCat 上的 magpie 吃光内存。用户贴的内存页记 claude 41 GB、magpie 23 GB，两数之和超出整机 48 GB，但不知是否重复计算、是否为实际驻留；magpie 自列的各部分合计不到 1 GB，其余约 22 GB 没有归属。若宿主内存不足，系统结束虚拟机容器与三次断线的现象相符，但没有断线当时的宿主内存数据或结束记录。新机换了核数、内存与系统，满载试跑只能说明新机稳不稳，不能证实旧机断线的原因。magpie 是本项目各 Worker 的模型网关，重启它会断开所有会话
   - 用户 2026-12-24 定（取代上面 7884 与 Omarchy 的待办）：Windows 在台式机、Linux 在同机 WSL `Ubuntu-26.04`（huacnlee/cargo，AlmaLinux 8 容器）构建；编译与发布只在纽约时间 01:00 至 09:00；周五 12:00 只冻结
-  - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，`ci.sh` 每次发布都跑它；待办：`scripts/apply-lo-patches.sh --check` 改为一次取出各文件、一次打完全部补丁，不再逐个起进程
+  - 台式机的内核：`scripts/share-check.sh` 过（2026-12-24 18:24，纽约；247 个补丁皆在，内核 e42b73ce），本机满载时用了 4156 秒，已由 R30.74 改快
   - 待办（12-25 01:00 起）：WSL Ubuntu 建容器镜像、OpenSSL、MuPDF、Git、git-lfs、Tessdata、带 247 个补丁的内核，`scripts/share-check.sh` 过；台式机跑全量 verify，补 R30.67、R30.68、R30.71 的 Windows 结果
   - 审 r1 至 r3 皆打回（`tasks/reviews/R30-ag-r1.md`、`R30-ag-r2.md`、`R30-ag-r3.md`），三轮用满：问题都出在临时登记的 GitHub 运行器，已弃，改为 `scripts/release-here.sh` 直接跑 `ci.sh`，另立 R30.72 复审
   - 待办：发布前的全量测试经发布的同一种会话跑（Linux 用 `wsl.exe -d Ubuntu-26.04 -e bash -lc`，Windows 用 Git Bash，都不在交互终端里），先查出环境问题；`scripts/release-here.sh` 只以替身构建试过，首次真发布才能证实

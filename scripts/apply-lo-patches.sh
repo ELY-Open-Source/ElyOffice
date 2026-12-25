@@ -11,46 +11,62 @@ files=$(sed -n 's|^+++ b/||p' "${patches[@]}" | cut -f1 | sort -u)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+broken() {
+  echo "apply-lo-patches.sh: could not compare $src with the series: $*" >&2
+  exit 1
+}
+# Patched in an index alone: no checkout converts a file.
+format=$(git -C "$src" rev-parse --show-object-format)
+git init -q --bare --object-format="$format" "$work/repo"
+git -C "$src" rev-parse --path-format=absolute --git-path objects >"$work/repo/objects/info/alternates"
+git -C "$src" -c core.quotePath=false ls-tree -r HEAD >"$work/tree"
+echo "$files" >"$work/files"
+awk 'NR == FNR { want[$0]; next } { path = $0; sub(/^[^\t]*\t/, "", path); if (path in want) print }' \
+  "$work/files" "$work/tree" >"$work/pinned"
+
 # Whether $src is HEAD plus the first $1 patches.
 holds() {
-  local n=$1 base=$work/base f i
-  rm -rf "$base"
-  mkdir -p "$base"
-  git -C "$base" init -q
-  # LF, as every tree here; Windows defaults convert.
-  git -C "$base" config core.autocrlf false
+  local n=$1 at f i
+  # Its own files each time: nothing old to mistake.
+  at=$(mktemp -d "$work/XXXXXX") || broken "no room to work in"
+  local -x GIT_INDEX_FILE=$at/index
+  git --git-dir="$work/repo" update-index --index-info <"$work/pinned" || broken "no index"
+  # In batches: one process each takes Windows an hour.
+  for ((i = 0; i < n; i += 50)); do
+    git --git-dir="$work/repo" apply --cached --whitespace=nowarn "${patches[@]:$i:$((n - i < 50 ? n - i : 50))}" ||
+      broken "the first $n patches do not apply to its commit"
+  done
+  git --git-dir="$work/repo" -c core.quotePath=false ls-files -s >"$at/listed" || broken "no list of blobs"
+  awk '{ id = $2; sub(/^[^\t]*\t/, ""); print id " " $0 }' "$at/listed" >"$at/blobs" || broken "no list of blobs"
+  unset GIT_INDEX_FILE
   for f in $files; do
-    if git -C "$src" cat-file -e "HEAD:$f" 2>/dev/null; then
-      mkdir -p "$base/$(dirname "$f")"
-      git -C "$src" show "HEAD:$f" >"$base/$f"
-    fi
-  done
-  for ((i = 0; i < n; i++)); do
-    git -C "$base" apply "${patches[$i]}" 2>/dev/null || return 1
-  done
-  for f in $files; do
-    if [ -e "$base/$f" ]; then
-      cmp -s "$base/$f" "$src/$f" || return 1
-    elif [ -e "$src/$f" ]; then
-      return 1
-    fi
-  done
+    if [ -e "$src/$f" ]; then echo "$f" || broken "no list of files"; fi
+  done >"$at/present" || broken "no list of files"
+  git -C "$src" hash-object --no-filters --stdin-paths <"$at/present" >"$at/ids" || broken "a file cannot be read"
+  paste -d ' ' "$at/ids" "$at/present" >"$at/files" || broken "no list of files"
+  LC_ALL=C sort "$at/blobs" >"$at/want" && LC_ALL=C sort "$at/files" >"$at/have" || broken "no sorted lists"
+  local same=0
+  cmp -s "$at/want" "$at/have" || same=$?
+  [ "$same" -le 1 ] || broken "the lists cannot be read"
+  return "$same"
 }
 
 pin=$(sed -n 's/^fetch libreoffice-core [^ ]* \([0-9a-f]\{40\}\).*/\1/p' "$root/scripts/fetch-references.sh")
 [ -n "$pin" ] || { echo "apply-lo-patches.sh: no libreoffice-core pin in fetch-references.sh" >&2; exit 1; }
 # Files no patch touches stay as the pin has them.
-changed=$(git -C "$src" diff --name-only --no-renames --ignore-submodules=dirty "$pin")
-stray=$(export LC_ALL=C; comm -23 <(sort <<<"$changed") <(sort <<<"$files") | sed '/^$/d')
+git -C "$src" diff --name-only --no-renames --ignore-submodules=dirty "$pin" >"$work/diff"
+LC_ALL=C sort "$work/diff" >"$work/changed"
+LC_ALL=C sort "$work/files" >"$work/touched"
+stray=$(LC_ALL=C comm -23 "$work/changed" "$work/touched")
 if [ -n "$stray" ]; then
   echo "apply-lo-patches.sh: $src changes files no patch in the series touches:" $stray >&2
   exit 1
 fi
 
+head=$(git -C "$src" rev-parse HEAD)
+[ "$head" = "$pin" ] || { echo "apply-lo-patches.sh: $src is at $head, not the pinned $pin" >&2; exit 1; }
 # --check: the pinned commit plus the whole series, applying nothing.
 if [ -n "$check" ]; then
-  head=$(git -C "$src" rev-parse HEAD)
-  [ "$head" = "$pin" ] || { echo "apply-lo-patches.sh: $src is at $head, not the pinned $pin" >&2; exit 1; }
   if holds "${#patches[@]}"; then
     echo "apply-lo-patches.sh: $src holds all ${#patches[@]} patches"
     exit 0
@@ -72,6 +88,7 @@ if [ -n "$check" ]; then
   exit 1
 fi
 for ((i = n; i < ${#patches[@]}; i++)); do
-  git -C "$src" apply "${patches[$i]}"
+  # The user's whitespace setting must not alter the tree.
+  git -C "$src" apply --whitespace=nowarn "${patches[$i]}"
   echo "apply-lo-patches.sh: applied ${patches[$i]##*/}"
 done

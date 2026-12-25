@@ -82,6 +82,31 @@ check edited
 [ "$status" -ne 0 ] || fail "an edited tree passed"
 grep -q "matches no prefix" <<<"$out" || fail "the edited tree is not named: $out"
 
+# A filter adding the same line must not hide it.
+upto filtered 3
+sed -i '1i extra' "$work/filtered/a.txt"
+echo 'a.txt filter=extra' >"$work/filtered/.git/info/attributes"
+git -C "$work/filtered" config filter.extra.smudge "sed '1i extra'"
+check filtered
+[ "$status" -ne 0 ] || fail "a line its own checkout filter adds passed"
+
+# The caller's hash choice changes nothing.
+GIT_DEFAULT_HASH=sha256 check whole
+[ "$status" -eq 0 ] || fail "a whole tree was refused under SHA-256: $out"
+
+# A git that fails midway stops it before it applies.
+upto halfread 0
+rm "$work/halfread/Z.txt"
+mkdir -p "$work/bin"
+real=$(command -v git)
+printf '#!/usr/bin/env bash\ncase " $* " in *" ls-tree "*) "%s" "$@" | grep -v Z.txt; exit 1 ;; esac\nexec "%s" "$@"\n' "$real" "$real" >"$work/bin/git"
+chmod +x "$work/bin/git"
+before=$(cat "$work/halfread/a.txt")
+status=0
+out=$(PATH=$work/bin:$PATH "$fake/scripts/apply-lo-patches.sh" "$work/halfread" 2>&1) || status=$?
+[ "$status" -ne 0 ] || fail "a half-read tree passed: $out"
+[ "$(cat "$work/halfread/a.txt")" = "$before" ] || fail "a half-read tree was patched"
+
 # A removed patch leaves a file outside the series changed.
 upto stray 3
 echo left >>"$work/stray/b.txt"
@@ -113,8 +138,27 @@ out=$("$fake/scripts/apply-lo-patches.sh" "$work/committed" 2>&1) || status=$?
 [ "$status" -ne 0 ] || fail "applying over a committed stray change passed"
 grep -q "touches: b.txt" <<<"$out" || fail "the committed stray file is not named: $out"
 
+# A commit inside the series' own files is refused too.
+tree inside
+echo note >>"$work/inside/Z.txt"
+git -C "$work/inside" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qam inside
+status=0
+out=$("$fake/scripts/apply-lo-patches.sh" "$work/inside" 2>&1) || status=$?
+[ "$status" -ne 0 ] || fail "applying over another commit passed"
+grep -q "not the pinned $pin" <<<"$out" || fail "the other commit is not named: $out"
+
+# A patch's trailing space stays, whatever the user's setting.
+cp -r "$fake" "$work/spaced"
+printf -- '--- a/b.txt\n+++ b/b.txt\n@@ -1 +1,2 @@\n other\n+ \n' >"$work/spaced/patches/libreoffice/0004-p4.patch"
+for setting in fix error; do
+  upto "space-$setting" 3
+  git -C "$work/space-$setting" config apply.whitespace "$setting"
+  "$work/spaced/scripts/apply-lo-patches.sh" "$work/space-$setting" >/dev/null || fail "a trailing space stopped it under $setting"
+  "$work/spaced/scripts/apply-lo-patches.sh" --check "$work/space-$setting" >/dev/null || fail "a trailing space was lost under $setting"
+done
+
 # Without --check it still applies the rest.
 "$fake/scripts/apply-lo-patches.sh" "$work/lagging" >/dev/null
 check lagging
 [ "$status" -eq 0 ] || fail "applying did not complete the series: $out"
-echo "lo-series ($LC_ALL): the whole series passes; a lagging, moved, edited or stray tree is refused and named"
+echo "lo-series ($LC_ALL): the whole series passes; a lagging, moved, edited, filtered, half-read or stray tree is refused"
