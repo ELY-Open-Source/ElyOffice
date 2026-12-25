@@ -4486,12 +4486,16 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，其后一次运行的日志里三个系统都从缓存取回
 
 - [ ] R30.107 组件库 main 的 CI 红（b9ea75c1，运行 51754228831），两处，都不影响产品
-  - 所见：ubuntu 的 gate 败于 ely-core 的 forms 测试 choices 模块 1097 行，过了它的 1000 行上限，是 R30.97 至 R30.101 加的下拉框用例；推送前只跑了测试与 clippy，没跑它的行数规则。windows 的 gate 败于 `references_and_long_runs_read_as_a_browser_reads_them`：读时钟，限 2 秒，托管机器用了 2.13 秒。macOS 的 gate 被取消
-  - 改（组件库 b9ea75c1..6c2c32c4，三个提交）：下拉框的用例与辅助代码原样移到新的 combobox 模块（原文件 579 行，新文件 525 行）；计时改为该库已有的数步（`work::linear`：输入 4 倍，步数须少于 8 倍），数的是 `guarded` 的循环与 `html::reference` 扫过的长度
-  - 测（Mac arm64，Rust 1.100.1）：移动前后 ely-core 的测试名相同，皆 721 条；ely-core 721 过、ely-documents 664 过；全工作区 clippy -D warnings、fmt 过。反例：让 `reference` 一直扫到分号，新测试败（输入 4 倍，步数 16 倍）
-  - 审 r1 打回一处（`tasks/reviews/R30-bb-r1.md`），属实，已改：组件库 ely-core 的 AGENTS.md 列着读时钟的测试，仍算上这一条；去掉它，八处十二条改为七处十一条
-  - 假设：只动测试与只在测试里计数的调用，本仓库的 pin 不为它再换，仍在 b9ea75c1；下次扫描按常规跟上
-  - 完成标准：reviewer 过审，推送后组件库 main 的 CI 为绿
+  - 所见：ubuntu 的 gate 败于 ely-core 的 forms 测试 choices 模块 1097 行，过了它的 1000 行上限，是 R30.97 至 R30.101 加的下拉框用例；推送前只跑了测试与 clippy，没跑它的行数规则。windows 的 gate 败于 `references_and_long_runs_read_as_a_browser_reads_them`：读时钟，限 2 秒，托管机器用了 2.134 秒；2026-12-09 在 ubuntu 上也过了一次，2.156 秒（组件库 T83）。macOS 的 gate 被取消
+  - 改（组件库 b9ea75c1..dcdf2588，两个提交）：47efd74d 把下拉框的用例与辅助代码原样移到新的 combobox 模块（原文件 579 行，新文件 525 行）；dcdf2588 照 T83 的先例在组件库的任务表里记下这次超时（T140）与审查各轮，不动代码
+  - 计时的那条不改：用户 2026-12-10 定 2 秒上限保留，败了就报告，不掩盖（组件库 T83 与其验收记录）；要不要放宽由用户定
+  - 测（Mac arm64，Rust 1.100.1）：移动前后 ely-core 的测试名相同，皆 721 条，全过；组件库的整套 `cargo verify` 在 dcdf2588 上 退出码 0（2026-12-25T10:05:30Z 至 10:15:13Z），行数上限在内，计时的那条也过
+  - 审 r1 打回一处（`tasks/reviews/R30-bb-r1.md`），其修改随下一行的撤回作废
+  - 审 r2 打回一处（`tasks/reviews/R30-bb-r2.md`），属实：把计时改成数步，换掉了用户定下保留的检查，html5ever 内部变慢时步数看不出来。改它的 6f852d37 与 6c2c32c4 没有推送过，已弃，克隆退回 47efd74d
+  - 因（advisor 核过）：换一条检查的判据之前，没有在那个仓库的任务与决定记录里查它的来历；固定上限只能提议放宽，不能自己换掉
+  - 重跑的规矩：windows 的 gate 若又只败在它，重跑失败的任务，每次记运行号、第几次、用时；连着两次败在它即停，写待办并报告用户
+  - 假设：只动测试与记录，本仓库的 pin 不为它再换，仍在 b9ea75c1；下次扫描按常规跟上
+  - 完成标准：reviewer 过审，推送前 `cargo verify` 退出码 0，推送后组件库 main 的 CI 为绿，三个系统的 gate 都有结果；绿若得自重跑，写明是第几次
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
