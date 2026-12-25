@@ -29,7 +29,7 @@ pub(crate) enum Late {
         ran: Duration,
         waited: Duration,
     },
-    /// Off the CPU; macOS and Windows keep no run delay.
+    /// Off the CPU; this system keeps no run delay.
     Held { late: Duration, ran: Duration },
 }
 

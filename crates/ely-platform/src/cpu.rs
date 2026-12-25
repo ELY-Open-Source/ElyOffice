@@ -46,7 +46,12 @@ pub fn thread_time() -> io::Result<Duration> {
 #[cfg(target_os = "linux")]
 pub fn thread_waited() -> io::Result<Option<Duration>> {
     // Fields: ns on a CPU, ns waiting to run, slices.
-    let stat = std::fs::read_to_string("/proc/thread-self/schedstat")?;
+    let stat = match std::fs::read_to_string("/proc/thread-self/schedstat") {
+        Ok(stat) => stat,
+        // Kernels without schedstats, such as gVisor, keep no file.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
     let waited = stat
         .split_whitespace()
         .nth(1)

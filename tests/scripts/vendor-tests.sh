@@ -18,6 +18,11 @@ mkdir -p target
 while read -r on crate args; do
   case $on in "" | "#"*) continue ;; esac
   [ "$on" = any ] || [ "$on" = "$host" ] || continue
+  # fdpass_systemd asks systemd itself; sandboxes run none.
+  if [ "$crate" = zbus ] && [ ! -d /run/systemd/system ]; then
+    echo "SKIP: zbus fdpass_systemd, no systemd runs here"
+    args="$args -- --skip fdpass_systemd"
+  fi
   log=target/vendor-tests-$crate.log
   # shellcheck disable=SC2086
   cargo test --quiet -p "$crate" $args </dev/null 2>&1 | tee "$log" || { echo "FAIL: vendor/$crate's tests"; exit 1; }

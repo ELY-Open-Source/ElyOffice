@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use ely_platform::cpu::thread_time;
+use ely_platform::cpu::{thread_time, thread_waited};
 
 use super::{Beat, Late};
 
@@ -61,10 +61,14 @@ fn a_thread_blocked_on_a_lock_stalls() {
         !matches!(late, Late::Starved { .. }),
         "a block is a stall: {late}"
     );
-    #[cfg(target_os = "linux")]
+    let (told, says) = match thread_waited().expect("a run delay") {
+        Some(_) => (matches!(late, Late::Blocked { .. }), "blocked"),
+        None => (matches!(late, Late::Held { .. }), "held"),
+    };
     assert!(
-        matches!(late, Late::Blocked { .. })
-            && late.to_string().starts_with("the main thread was blocked "),
+        told && late
+            .to_string()
+            .starts_with(&format!("the main thread was {says} ")),
         "{late}"
     );
 }
@@ -74,6 +78,10 @@ fn a_thread_blocked_on_a_lock_stalls() {
 fn a_thread_kept_off_its_cpu_is_starved_not_a_stall() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
+    if thread_waited().expect("a run delay").is_none() {
+        eprintln!("SKIP: this kernel keeps no run delay");
+        return;
+    }
     /// Pins the calling thread to `cpu`.
     fn pin(cpu: usize) {
         let mut set: libc::cpu_set_t = unsafe { std::mem::zeroed() };
