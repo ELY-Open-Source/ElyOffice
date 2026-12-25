@@ -59,8 +59,11 @@ fn an_app_takes_the_checked_idle_engine_once() {
         endpoint::idle_waits(&profile).expect("the lock reads"),
         "probing leaves the lock held"
     );
+    // WSL's kernel has no autogroups.
     #[cfg(target_os = "linux")]
-    {
+    let grouped = std::path::Path::new("/proc/self/autogroup").exists();
+    #[cfg(target_os = "linux")]
+    if grouped {
         let pid = starter.child.get().expect("the engine process").id();
         let idle = std::fs::read_to_string(format!("/proc/{pid}/autogroup"))
             .expect("the engine's autogroup");
@@ -85,7 +88,7 @@ fn an_app_takes_the_checked_idle_engine_once() {
     );
     #[cfg(target_os = "linux")]
     assert!(
-        group().ends_with("nice 0\n"),
+        !grouped || group().ends_with("nice 0\n"),
         "taken, it works at normal priority: {}",
         group()
     );

@@ -40,15 +40,49 @@ fn busy_past_the_check(worker: &mut Worker, doc: &Doc, since: Instant) {
     }
 }
 
+/// Loads `docx`, lets it grow once, then holds it again.
+fn held_midway(
+    worker: &mut Worker,
+    waiter: &Waiter,
+    docx: &std::path::Path,
+    full: usize,
+) -> (Doc, Instant, usize) {
+    let mut tries = 1;
+    loop {
+        let doc = worker.load(&crate::file_url(docx)).expect("the docx loads");
+        let loaded = Instant::now();
+        let at_load = doc.pages(worker).expect("pages at load").len();
+        waiter.note(false);
+        let (mut seen, deadline) = (Events::default(), Instant::now() + HANG);
+        while seen.resized == 0 && Instant::now() < deadline {
+            seen = worker.poll_events(&doc, seen.seq, 250).expect("polls");
+        }
+        waiter.note(true);
+        assert!(seen.resized > 0, "the layout did not grow");
+        // A busy machine may finish it before the hold.
+        if tries == 5 || doc.pages(worker).expect("pages").len() < full {
+            return (doc, loaded, at_load);
+        }
+        eprintln!("try {tries}: all {full} pages came before the hold");
+        worker.close_doc(doc).expect("closes");
+        tries += 1;
+    }
+}
+
 /// Lets the layout go on until `doc` has `full` pages.
 fn released(worker: &mut Worker, waiter: &Waiter, doc: &Doc, full: usize) -> usize {
     waiter.note(false);
     let (mut seen, mut late) = (Events::default(), 0);
-    let deadline = Instant::now() + HANG;
+    let mut deadline = Instant::now() + HANG;
     while late < full && Instant::now() < deadline {
         let batch = worker.poll_events(doc, seen.seq, 250).expect("polls");
         if batch.resized != seen.resized || late == 0 {
-            late = doc.pages(worker).expect("pages on resize").len();
+            let now = doc.pages(worker).expect("pages on resize").len();
+            // Each new page restarts the wait.
+            if now > late {
+                deadline = Instant::now() + HANG;
+            }
+            late = now;
         }
         seen = batch;
     }
@@ -99,7 +133,7 @@ fn a_layout_held_by_a_waiting_client_is_noted_once() {
     }
     let dir = tempfile::tempdir().expect("a temp dir");
     let install = install().expect("the pinned LOK build");
-    let (docx, full) = long_docx(&install, dir.path());
+    let (docx, full) = long_docx(&install, dir.path(), 125);
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     worker.build_id().expect("the worker answers");
     // A client stuck waiting keeps the idle layout yielding.
@@ -136,7 +170,7 @@ fn a_layout_held_while_paging_and_clicking_is_noted() {
     }
     let dir = tempfile::tempdir().expect("a temp dir");
     let install = install().expect("the pinned LOK build");
-    let (docx, full) = long_docx(&install, dir.path());
+    let (docx, full) = long_docx(&install, dir.path(), 125);
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     worker.build_id().expect("the worker answers");
     let waiter = worker.waiter();
@@ -182,24 +216,12 @@ fn a_layout_held_after_it_grew_is_noted_too() {
     }
     let dir = tempfile::tempdir().expect("a temp dir");
     let install = install().expect("the pinned LOK build");
-    let (docx, full) = long_docx(&install, dir.path());
+    let (docx, full) = long_docx(&install, dir.path(), 4000);
     let mut worker = Worker::spawn(&install, &dir.path().join("profile")).expect("the worker");
     worker.build_id().expect("the worker answers");
     let waiter = worker.waiter();
     waiter.note(true);
-    let doc = worker
-        .load(&crate::file_url(&docx))
-        .expect("the docx loads");
-    let loaded = Instant::now();
-    let at_load = doc.pages(&mut worker).expect("pages at load").len();
-    // Let it grow once, then hold it again.
-    waiter.note(false);
-    let (mut seen, deadline) = (Events::default(), Instant::now() + HANG);
-    while seen.resized == 0 && Instant::now() < deadline {
-        seen = worker.poll_events(&doc, seen.seq, 250).expect("polls");
-    }
-    waiter.note(true);
-    assert!(seen.resized > 0, "the layout did not grow");
+    let (doc, loaded, at_load) = held_midway(&mut worker, &waiter, &docx, full);
     busy_past_the_check(&mut worker, &doc, loaded);
     let held = doc.pages(&mut worker).expect("pages held").len();
     assert!(

@@ -5,10 +5,10 @@ use std::time::Instant;
 
 use super::*;
 
-/// A 125-paragraph docx and its page count.
-pub(super) fn long_docx(install: &Path, dir: &Path) -> (PathBuf, usize) {
+/// A docx of so many paragraphs, and its page count.
+pub(super) fn long_docx(install: &Path, dir: &Path, paragraphs: usize) -> (PathBuf, usize) {
     let line = "Ely lays out the first pages now, the rest while idle. ".repeat(6);
-    let body: String = (0..125)
+    let body: String = (0..paragraphs)
         .map(|n| format!("<text:p>{n} {line}</text:p>"))
         .collect();
     let source = dir.join("long.fodt");
@@ -115,7 +115,7 @@ fn a_long_docx_lays_out_every_page_after_any_start() {
         return eprintln!("SKIP: no pinned LOK build");
     };
     let dir = tempfile::tempdir().expect("a temp dir");
-    let (docx, full) = long_docx(&install, dir.path());
+    let (docx, full) = long_docx(&install, dir.path(), 125);
     assert!(full > 2, "the docx spans {full} pages");
     let befores: [(&str, Before); 8] = [
         ("nothing", nothing),

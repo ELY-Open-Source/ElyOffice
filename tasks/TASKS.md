@@ -4351,6 +4351,24 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 通过（0f40f34a，`tasks/reviews/R30-ao-r1.md`）；已推送，警报 24 为 fixed
   - 完成标准：reviewer 过审，推送后警报 24 为 fixed
 
+- [ ] R30.88 测试 `a_layout_held_after_it_grew_is_noted_too` 在机器忙时败（Mac Intel 全量测试查出，会挡发布门）
+  - 所见（2026-12-25，Mac Intel，05e7417e，内核 622a3cf7）：`scripts/release-tests.sh` 退出 101，ely-lok 790 过 1 败 2 忽略，其后各组未跑；报 `held at 11, from 2 of 11 pages`。同一测试在 arm64 的全量里过
+  - 复现：同一测试程序单独连跑 5 次皆过；8 个同时跑，5 个以同一条断言败
+  - 因（Mac Intel 上加读数量得）：测试放开等待、见到头一次变长即再按住，要停在半途。单独跑时 37 毫秒见到变长，约 2 毫秒后已按住在 4 页；8 个同时跑时，从见到变长到按住生效要 80 至 260 毫秒，其间已全部排完。赶上的一次停在 58 页，其后 1 秒与 10 秒都没再动：按住有效，产品无错
+  - 试过不够：文档加到 1000 段（82 页），8 个同时跑 16 次败 4 次；4000 段（327 页），8 个同时跑 16 次皆过，16 个同时跑败 2 次
+  - 改：文档 4000 段；按住前已排完即关掉重开，至多 5 次，断言不放宽；`released` 改为 60 秒没有新页才算停住
+  - 测（Mac Intel，内核 622a3cf7）：单独 2 次、8 个同时跑 16 次、16 个同时跑（负载约 50）16 次皆过，其中 4 次头一遍已排完、第二遍按住；`paged`、`stalled` 五条同跑过
+  - 完成标准：reviewer 过审；`python3 scripts/verify.py` 通过
+
+- [ ] R30.89 发布的 Linux 端在 WSL 上过不了测试门：`an_app_takes_the_checked_idle_engine_once` 读引擎的 autogroup，WSL 的内核没有这个文件（挡 0.1.23 的 Linux 端）
+  - 所见（2026-12-25）：WSL `Ubuntu-26.04`（6.18.58.1-microsoft-standard-WSL2）没有 `/proc/self/autogroup`；ExoRig 的 Linux 机同样没有，这条测试在那里败。R30.48 已让产品在这种内核上照常起引擎，测试没有跟着改
+  - 改：没有 autogroup 的内核上不核优先级，其余断言照旧
+  - 未测：改后的测试还没有在 Linux 上编译或运行；待 ExoRig 的 Linux 机或 01:00 后的 WSL 跑
+  - 待办（要用户的 sudo 密码）：WSL 缺 `gstreamer1.0-libav`（`pr.yml` 的 ubuntu 任务装了它；ExoRig 上放映媒体的测试缺 H.264、AAC 解码器），也没有 `~/.config/user-dirs.dirs`（ExoRig 上没设“文档”目录时三条保存、导出的测试败）。命令：`sudo apt install gstreamer1.0-libav && xdg-user-dirs-update`
+  - 完成标准：reviewer 过审；WSL 上 `scripts/release-tests.sh` 退出码 0
+
+- [ ] R30.92 （下一节做，不挡 0.1.23）Linux 没设“文档”目录（没有 `~/.config/user-dirs.dirs`）时，新文档不能保存、导出：`ely_office::folder` 回 None，应用报 `error.no_documents` 即止；ElyMail 的导入导出在同样情形下用用户目录。R30.81 的测试查出
+
 - [ ] R30.82 Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六个文件，17 行增、2 行删），加该端的发布与更新清单，改 AGENTS.md、README、`docs/standing.md`、`docs/decisions.md` 里“不出 arm64”的话
   - 进行中：Lody 会话 294f6aea，02:36Z 起从头建内核、全量编译、出包、全量测试，提交 daadef83 加恢复的六个文件
   - 已测（2026-12-24T21:52Z，6aa05aba 加该改动）：引擎、七个应用与四种包建成，1 小时 18 分，最高 GLIBC_2.28，`scripts/share-check.sh` 过；带引擎的全量测试未跑
@@ -4358,18 +4376,23 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
+  - Intel（Rosetta）过（2026-12-25T03:56:40Z 至 04:20:45Z，05e7417e，内核 622a3cf7，同样的工具与并行数）：`scripts/share-check.sh` 过；工作区全部测试（`--no-fail-fast`）与 `tests/scripts/vendor-tests.sh` 退出码皆 0，119 组 4863 过、0 败、10 忽略。此前 03:25Z 的 `scripts/release-tests.sh` 退出 101，败一条，见 R30.88
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
   - 已探：停机恢复后整块系统盘都在（2026-12-25T02:24Z）。进行中：02:38Z 起装工具、建引擎、全量编译与测试，提交 daadef83；该机的 Codex 只收到提示的第一行，派活须写成一行
   - 第一轮（2026-12-25T02:38Z 至 03:16Z）：Visual Studio 没装上（安装程序退出 5003，`0x80096004`，签名证书 PartialChain），故没有 `link.exe`，工作区编译退出 101，没有测试跑起来；huacnlee/cargo、CMake、Cygwin、MinGit、git-lfs 等已装好
   - 因：该机 80 端口出不去（www.microsoft.com 与 crl.microsoft.com 的 80 不通、443 通），取不到中间证书与吊销列表。已从微软的 HTTPS 地址补中间证书与吊销列表，PartialChain 已消，联网查吊销仍不过。下一轮已排：由安装程序自己验签重试，不关任何校验、不加根证书
+  - Visual Studio 装上了（03:39Z，安装程序自己验签，退出 0，没有关任何校验）：MSVC 14.44.35207、clang-cl 19.1.5、SDK 26100，`scripts/doctor.sh` 退出 0；静态 OpenSSL、MuPDF 退出 0
+  - 内核头一次编译退出 2：没设厂商名时 LibreOffice 取 `USERNAME`，该机的账户名以 `$` 结尾，吃掉了 Make 里的引号。只在该进程里设 `USERNAME=SYSTEM` 后重编，04:24Z 在编 C++
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：`packaging/linux/container.sh` 在没有 Docker 时以用户命名空间进入同一个 AlmaLinux 8 环境；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
   - 已探：停机恢复只保住 `/workspace`。进行中：原机 `wrk-dac5dcac` 的沙箱已无会话，换新机 `wrk-02acaa3d`（24 小时），02:43Z 起建环境、引擎、全量编译与测试，提交 daadef83。限：02:29Z 开机曾因 ExoRig 的 Modal 账户超出花费上限被拒，约 12 分钟后又成，发布不能只靠它
   - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
+  - 进展（daadef83）：内核 37 分 17 秒建成，`scripts/share-check.sh` 过，247 个补丁皆在；工作区编译 1 分 42 秒；四种安装包打成，`tests/scripts/linux-glibc.sh` 核 338 个 ELF 皆不超 GLIBC 2.28。引擎已存进 `/workspace`
+  - 全量测试第二遍 3589 过、8 败、13 忽略，第三遍在跑（补了中文字体与“文档”目录）。gVisor 没有 `/proc/thread-self/schedstat` 与 autogroup：前者使 ely-ui `stalls` 的三条测试必败，后者见 R30.89
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
