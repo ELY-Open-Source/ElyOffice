@@ -4681,6 +4681,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - `bootstrap.sh`（SHA-256 aa66c357）存在 `.work/r3090/boot/`（本机，未入库）与 Mac 的 `~/ely-ci/cloud-engines/linux-baafb7f8`（该机，未入库），引擎块同在后者。未核：脚本中途补过一行，改后的整份没有在另一台空机器上从头跑过；引擎块不含内核的源码与配置，过不了 `share-check.sh`，不能单靠它发版
   - 定（用户 2026-12-25 改）：现有机器继续用，不主动停、不删；到 24 小时上限后环境没保住，才新开一台 Linux 机，照 `scripts/machine-linux.sh` 从头建（上次 1 小时 7 分），再跑 `ci.sh linux`（演练 45 分钟）。原定发版那晚必新开一台，作废
   - 待办（2026-12-25 晚）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
+  - Windows 机 `C:\ely` 的权限（2026-12-25T19:57Z，组件库会话以新账户 `ely-desktop` 逐项试开）：1,051,088 项里 580,596 项能写，几乎全在 `ElyOffice\engines\lo-src` 与 `scratch-f401`；那些文件各自关了继承并写明 Users 可写，上层加的拒绝到不了。推断是 Cygwin 把 `C:\ely` 从 `C:\` 继承来的 Users 新建权折成了文件权限，未核实。定：`lo-src` 与 `scratch-f401` 上已加的拒绝由该会话按备份撤回并逐项核 SDDL；自动登录保持关闭，`ely-desktop` 名下不登记运行器
+  - 待办（该机恢复并核完之后，由 lead 做）：先导出权限，删 `C:\ely\scratch-f401`（核引擎包时解开的副本，已核过，原件在 Mac）；先在小目录上试出去掉 Users 写权的办法，确认新编出的文件也不再带，且 make 不因此重编，再用到 `lo-src` 与 `engines\fonts`；过 `scripts/share-check.sh` 后请该会话再整查一遍，查清才开自动登录
   - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
   - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
