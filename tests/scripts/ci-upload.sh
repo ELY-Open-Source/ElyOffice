@@ -11,6 +11,8 @@ command -v python3 >/dev/null || {
   echo "SKIP: no python3"
   exit 0
 }
+# The caller's settings must not reach these builds.
+for name in $(compgen -e | grep -E '^(ELY_|CARGO_|RUSTFLAGS$|RUSTUP_TOOLCHAIN$|GH_TOKEN$|GITHUB_TOKEN$)'); do unset "$name"; done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
@@ -49,19 +51,19 @@ case $method:$url in
 esac
 EOF
 chmod +x "$work/bin/curl"
-# Notes a caller that can read either secret.
+# Notes a caller that can read any secret.
 : >"$STATE.leaks"
-printf '#!/usr/bin/env bash\n[ -z "${ELY_UPDATE_KEY:-}${ELY_RELEASE_TOKEN:-}" ] || echo "$*" >>"$STATE.leaks"\n' >"$work/bin/leak"
+printf '#!/usr/bin/env bash\n[ -z "${ELY_UPDATE_KEY:-}${ELY_RELEASE_TOKEN:-}${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] || echo "$*" >>"$STATE.leaks"\n' >"$work/bin/leak"
 chmod +x "$work/bin/leak"
-# Fake cargo: logs each call; $CARGO_FAILS names the failing one.
-export CARGO_LOG=$work/cargo.log CARGO_BUILT=$work/built
+# Fake cargo: logs each call; $STEP_FAILS names the failing one.
+export RAN_LOG=$work/cargo.log BUILT_AT=$work/built
 cat >"$work/bin/cargo" <<'EOF'
 #!/usr/bin/env bash
 leak "cargo $1"
-[ "$1" != metadata ] || { echo "{\"target_directory\": \"$CARGO_BUILT\"}"; exit 0; }
-[ "$1" != --version ] || { echo "cargo 1.101.0 (${CARGO_IS:-huacnlee/cargo 0.102.0-9})"; exit 0; }
-echo "$* | engines=${ELY_REQUIRE_ENGINES:-} incremental=${CARGO_INCREMENTAL:-} workers=${ELY_LOK_WORKER:-},${ELY_PDF_WORKER:-}" >>"$CARGO_LOG"
-[ "$1" != "${CARGO_FAILS:-}" ] || { echo "cargo $1 failed"; exit 101; }
+[ "$1" != metadata ] || { echo "{\"target_directory\": \"$BUILT_AT\"}"; exit 0; }
+[ "$1" != --version ] || { echo "cargo 1.101.0 (${FORK_IS:-huacnlee/cargo 0.102.0-9})"; exit 0; }
+echo "$* | engines=${ELY_REQUIRE_ENGINES:-} incremental=${CARGO_INCREMENTAL:-} workers=${ELY_LOK_WORKER:-},${ELY_PDF_WORKER:-}" >>"$RAN_LOG"
+[ "$1" != "${STEP_FAILS:-}" ] || { echo "cargo $1 failed"; exit 101; }
 EOF
 chmod +x "$work/bin/cargo"
 # A manifest; $MANIFEST_VERSION, _TAG and _PLATFORM override its parts.
@@ -92,7 +94,7 @@ clone() { # os
   write packaging/source.sh "$source"
   mkdir -p "$at/tests/scripts"
   write tests/scripts/engine-arch.sh :
-  write tests/scripts/vendor-tests.sh 'leak vendor-tests; echo vendor-tests >>"$CARGO_LOG"'
+  write tests/scripts/vendor-tests.sh 'leak vendor-tests; echo vendor-tests >>"$RAN_LOG"'
   write tests/scripts/linux-glibc.sh '[ -z "${GLIBC_FAILS:-}" ]'
   write scripts/mac-ready.sh '[ -z "${MAC_NOT_READY:-}" ]'
   # lo-series.sh tests the series check.
@@ -101,7 +103,7 @@ clone() { # os
   write packaging/sign.sh '[ "${ELY_UPDATE_KEY:-}" = unused ] || exit 9; for f; do echo signed >"$f.sig"; done; [ -z "${MOVE_CHECKOUT:-}" ] || git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m moved'
   write packaging/macos/release.sh "leak release.sh; mkdir -p dist; touch dist/App-$1.pkg; fake-manifest dist/app-$1.json; packaging/source.sh dist"
   # The container's Cargo may differ from the host's.
-  write packaging/linux/container.sh 'CARGO_IS=${INSIDE_IS:-${CARGO_IS:-}} exec "$@"'
+  write packaging/linux/container.sh 'FORK_IS=${INSIDE_IS:-${FORK_IS:-}} exec "$@"'
   write packaging/linux/package.sh 'leak package.sh'
   write packaging/linux/bundle.sh 'mkdir -p dist; echo "${BYTES:-a}" >dist/ely-office-'"$1"'.deb; touch dist/ElyOffice-'"$1"'.AppImage; fake-manifest dist/ely-office-'"$1"'.json; fake-manifest dist/ely-doc-'"$1"'.json'
 }
@@ -110,7 +112,7 @@ go() { # os
   rm -f "$STATE.moved"
   if [ "$1" = macos ]; then
     TAG_AT=${TAG_AT:-$(git -C "$work/$1" rev-parse HEAD)} V=$version \
-      CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused \
+      CI_OS=$1 PATH=$work/bin:$PATH ELY_SHARE=$work/share ELY_RELEASE_TOKEN=unused GH_TOKEN=unused GITHUB_TOKEN=unused \
       ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused \
       ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
       "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
@@ -119,7 +121,7 @@ go() { # os
   build "$1" && fetch "$1" && publish "$1"
 }
 build() { # os
-  env -u ELY_RELEASE_TOKEN -u ELY_UPDATE_KEY V="$version" CI_OS="$1" PATH="$work/bin:$PATH" ELY_SHARE="$work/share" \
+  env CARGO_BUILD_JOBS=8 V="$version" CI_OS="$1" PATH="$work/bin:$PATH" ELY_SHARE="$work/share" \
     ELY_MICROSOFT_CLIENT_ID=unused "$work/$1/scripts/ci.sh" "$1" "v$version" >"$work/$1.out" 2>&1
 }
 fetch() { # os; $TAMPER runs in the arrived folder
@@ -132,7 +134,7 @@ publish() { # os
   read -r sha sums < <(sed -n "s/^ci.sh: $1 built from \\([0-9a-f]*\\), SHA256SUMS \\([0-9a-f]*\\)$/\\1 \\2/p" "$work/$1.out")
   # $RESUM: whoever changed the list also names its new hash.
   [ -z "${RESUM:-}" ] || sums=$(sha256sum "$work/arrived/SHA256SUMS" | cut -d ' ' -f 1)
-  TAG_AT=${TAG_AT:-$sha} V=$version CI_OS=$1 PATH=$work/bin:$PATH ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused \
+  TAG_AT=${TAG_AT:-$sha} V=$version CI_OS=$1 PATH=$work/bin:$PATH ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused GH_TOKEN=unused GITHUB_TOKEN=unused \
     "$work/$1/scripts/upload.sh" "$1" "v$version" "$sha" "$work/arrived" "$sums" >>"$work/$1.out" 2>&1
 }
 run() { # os
@@ -144,25 +146,25 @@ uploads() { # name pattern, os
 }
 
 # sign.sh builds its program first, then gives it the seed.
-mkdir -p "$CARGO_BUILT/debug"
-printf '#!/usr/bin/env bash\n[ "$ELY_UPDATE_KEY" = seed ] && echo signed >"$1.sig"\n' >"$CARGO_BUILT/debug/sign-manifest"
-chmod +x "$CARGO_BUILT/debug/sign-manifest"
+mkdir -p "$BUILT_AT/debug"
+printf '#!/usr/bin/env bash\n[ "$ELY_UPDATE_KEY" = seed ] && echo signed >"$1.sig"\n' >"$BUILT_AT/debug/sign-manifest"
+chmod +x "$BUILT_AT/debug/sign-manifest"
 ELY_UPDATE_KEY=seed PATH=$work/bin:$PATH "$root/packaging/sign.sh" "$work/m.json" || fail "sign.sh failed"
 [ -s "$work/m.json.sig" ] || fail "sign.sh signed nothing"
 [ ! -s "$STATE.leaks" ] || fail "building sign-manifest could read the seed: $(cat "$STATE.leaks")"
-# A build machine holding a secret builds nothing.
-for name in ELY_RELEASE_TOKEN ELY_UPDATE_KEY; do
+# A cloud build given a secret or setting builds nothing.
+for name in ELY_RELEASE_TOKEN ELY_UPDATE_KEY GH_TOKEN GITHUB_TOKEN RUSTFLAGS RUSTUP_TOOLCHAIN CARGO_TARGET_DIR ELY_DIST; do
   clone linux
-  : >"$CARGO_LOG"
+  : >"$RAN_LOG"
   ! env "$name=unused" V="$version" CI_OS=linux PATH="$work/bin:$PATH" ELY_SHARE="$work/share" ELY_MICROSOFT_CLIENT_ID=unused \
     "$work/linux/scripts/ci.sh" linux "v$version" >"$work/linux.out" 2>&1 || fail "linux built with $name set"
   grep -q "$name is not for a linux build" "$work/linux.out" || fail "linux stopped elsewhere: $(cat "$work/linux.out")"
-  [ ! -s "$CARGO_LOG" ] || fail "linux built with $name set: $(cat "$CARGO_LOG")"
+  [ ! -s "$RAN_LOG" ] || fail "linux built with $name set: $(cat "$RAN_LOG")"
   rm -rf "${work:?}/linux"
 done
 
 # The gate: both workers, then every test with them named.
-workers=$CARGO_BUILT/debug/ely-lok-worker,$CARGO_BUILT/debug/ely-pdf-worker
+workers=$BUILT_AT/debug/ely-lok-worker,$BUILT_AT/debug/ely-pdf-worker
 gate="build -p ely-lok --bins -p ely-pdf-worker | engines=1 incremental=0 workers=,
 test --workspace | engines=1 incremental=0 workers=$workers
 vendor-tests"
@@ -170,10 +172,10 @@ vendor-tests"
 for os in macos linux; do
   for step in build test; do
     clone "$os"
-    : >"$CARGO_LOG"
-    ! CARGO_FAILS=$step go "$os" || fail "$os released past a failing $step"
+    : >"$RAN_LOG"
+    ! STEP_FAILS=$step go "$os" || fail "$os released past a failing $step"
     grep -q "cargo $step failed" "$work/$os.out" || fail "$os did not run cargo $step: $(cat "$work/$os.out")"
-    [ "$step" = test ] || ! grep -q "^test " "$CARGO_LOG" || fail "$os tested past a failed build"
+    [ "$step" = test ] || ! grep -q "^test " "$RAN_LOG" || fail "$os tested past a failed build"
     [ ! -s "$STATE" ] || fail "$os uploaded past a failing $step: $(cat "$STATE")"
     rm -rf "${work:?}/$os"
   done
@@ -182,17 +184,17 @@ done
 for os in macos linux; do
   for check in compatibility.py release-gate.py baseline.py; do
     clone "$os"
-    : >"$CARGO_LOG"
+    : >"$RAN_LOG"
     ! GATE_FAILS=$check go "$os" || fail "$os released past a failing $check"
-    [ ! -s "$CARGO_LOG" ] || fail "$os built past a failing $check: $(cat "$CARGO_LOG")"
+    [ ! -s "$RAN_LOG" ] || fail "$os built past a failing $check: $(cat "$RAN_LOG")"
     [ ! -s "$STATE" ] || fail "$os uploaded past a failing $check: $(cat "$STATE")"
     rm -rf "${work:?}/$os"
   done
 done
 clone macos
-: >"$CARGO_LOG"
+: >"$RAN_LOG"
 ! PR_PASSED=0 go macos || fail "macos released a commit pr.yml did not pass"
-[ ! -s "$CARGO_LOG" ] || fail "macos built a commit pr.yml did not pass: $(cat "$CARGO_LOG")"
+[ ! -s "$RAN_LOG" ] || fail "macos built a commit pr.yml did not pass: $(cat "$RAN_LOG")"
 # Linux builds without a token to ask; its upload asks.
 clone linux
 ! PR_PASSED=0 go linux || fail "linux uploaded a commit pr.yml did not pass"
@@ -202,10 +204,10 @@ rm -rf "${work:?}/macos" "${work:?}/linux"
 # Standard Cargo, on a host or inside, builds nothing.
 while read -r os host inside where; do
   clone "$os"
-  : >"$CARGO_LOG"
-  ! CARGO_IS=${host#-} INSIDE_IS=${inside#-} go "$os" || fail "$os released with standard Cargo in $where"
+  : >"$RAN_LOG"
+  ! FORK_IS=${host#-} INSIDE_IS=${inside#-} go "$os" || fail "$os released with standard Cargo in $where"
   grep -q "${where//-/ } has cargo .*, not huacnlee/cargo" "$work/$os.out" || fail "$os did not name $where: $(cat "$work/$os.out")"
-  [ ! -s "$CARGO_LOG" ] || fail "$os built with standard Cargo in $where: $(cat "$CARGO_LOG")"
+  [ ! -s "$RAN_LOG" ] || fail "$os built with standard Cargo in $where: $(cat "$RAN_LOG")"
   [ ! -s "$STATE" ] || fail "$os uploaded with standard Cargo in $where: $(cat "$STATE")"
   rm -rf "${work:?}/$os"
 done <<'EOF'
@@ -219,16 +221,16 @@ clone linux
 [ ! -s "$STATE" ] || fail "linux uploaded past the glibc check: $(cat "$STATE")"
 rm -rf "${work:?}/linux"
 # A Mac not ready (audio, keychain) builds and uploads nothing.
-: >"$CARGO_LOG"
+: >"$RAN_LOG"
 clone macos
 ! MAC_NOT_READY=1 go macos || fail "macOS released on a Mac not ready"
-[ ! -s "$CARGO_LOG" ] || fail "macOS built on a Mac not ready: $(cat "$CARGO_LOG")"
+[ ! -s "$RAN_LOG" ] || fail "macOS built on a Mac not ready: $(cat "$RAN_LOG")"
 [ ! -s "$STATE" ] || fail "macOS uploaded on a Mac not ready: $(cat "$STATE")"
 rm -rf "${work:?}/macos"
-: >"$CARGO_LOG"
+: >"$RAN_LOG"
 # macOS first: it builds the source and uploads none.
 run macos
-[ "$(cat "$CARGO_LOG")" = "$gate" ] || fail "macOS gate ran: $(cat "$CARGO_LOG")"
+[ "$(cat "$RAN_LOG")" = "$gate" ] || fail "macOS gate ran: $(cat "$RAN_LOG")"
 [ "$(uploads 'source' macos)" -eq 0 ] || fail "macOS uploaded source: $(cat "$STATE")"
 [ "$(uploads 'App-macos.pkg' macos)" -eq 1 ] || fail "macOS skipped its pkg"
 [ "$(uploads 'app-macos.json.sig' macos)" -eq 1 ] || fail "macOS left its manifest unsigned: $(cat "$STATE")"
@@ -238,9 +240,9 @@ python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["prerelease"] 
   fail "a public release from one platform: $(cat "$STATE.made")"
 python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["target_commitish"] == sys.argv[2]' "$STATE.made" "$(git -C "$work/macos" rev-parse HEAD)" ||
   fail "the release names no commit: $(cat "$STATE.made")"
-: >"$CARGO_LOG"
+: >"$RAN_LOG"
 run linux
-[ "$(cat "$CARGO_LOG")" = "$gate" ] || fail "Linux gate ran: $(cat "$CARGO_LOG")"
+[ "$(cat "$RAN_LOG")" = "$gate" ] || fail "Linux gate ran: $(cat "$RAN_LOG")"
 [ "$(uploads '-source.tar' linux)" -eq 3 ] || fail "Linux did not upload the source: $(cat "$STATE")"
 [ "$(uploads 'ely-doc-linux.json.sig' linux)" -eq 1 ] || fail "Linux left a manifest unsigned: $(cat "$STATE")"
 [ "$(uploads 'ely-office-linux.deb' linux)" -eq 1 ] || fail "Linux uploaded no suite package: $(cat "$STATE")"

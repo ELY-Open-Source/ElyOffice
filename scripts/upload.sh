@@ -6,6 +6,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 export PYTHONUTF8=1
 # Each script that needs a secret is given it.
 export -n ELY_RELEASE_TOKEN ELY_UPDATE_KEY
+# Nothing here uses gh; no child may see its token.
+unset GH_TOKEN GITHUB_TOKEN
 os=${1:?macos, windows or linux}
 tag=${2:?the release tag, such as v0.1.3}
 sha=${3:?the commit the packages were built from}

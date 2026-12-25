@@ -39,7 +39,12 @@ jobs:
         run: |
           [[ $OS =~ ^(windows|linux)$ && $TAG =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ && $COMMIT =~ ^[0-9a-f]{40}$ && $SUMS =~ ^[0-9a-f]{64}$ ]] || { echo "publish: malformed input"; exit 1; }
           export PATH=/Users/zacharyzhang/.cargo/bin:/opt/homebrew/bin:$PATH
-          dir=$HOME/ely-ci/ElyOffice
+          # Its own clone: uploading empties dist, where macOS keeps packages.
+          dir=$HOME/ely-ci-publish/ElyOffice
+          [ -d "$dir/.git" ] || git clone https://github.com/ELY-Open-Source/ElyOffice.git "$dir"
+          git -C "$dir" remote set-url origin https://github.com/ELY-Open-Source/ElyOffice.git
           git -C "$dir" fetch --force --tags origin
           git -C "$dir" checkout --force "refs/tags/$TAG"
+          # The source package is made from the shared engines.
+          for part in engines reference; do [ -e "$dir/$part" ] || ln -s "$HOME/ely-share/$part" "$dir/$part"; done
           /opt/homebrew/bin/bash "$dir/scripts/upload.sh" "$OS" "$TAG" "$COMMIT" "$HOME/ely-ci/incoming/$TAG/$OS" "$SUMS"

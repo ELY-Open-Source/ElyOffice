@@ -10,8 +10,6 @@ if [ "$(uname -s)" = Darwin ] && [ "${BASH_VERSINFO[0]}" -lt 5 ]; then
 fi
 # Python's UTF-8 mode: a service's console is cp1252 on Windows.
 export PYTHONUTF8=1
-# Each script that needs a secret is given it.
-export -n ELY_RELEASE_TOKEN ELY_UPDATE_KEY
 os=${1:?macos, windows or linux}
 tag=${2:?the release tag, such as v0.1.3}
 version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
@@ -19,6 +17,18 @@ version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
   echo "ci.sh: tag $tag is not v$version" >&2
   exit 1
 }
+# A cloud build takes no secret and no stray setting.
+if [ "$os" != macos ]; then
+  for name in $(compgen -e | grep -E '^(ELY_|CARGO_|RUSTFLAGS$|RUSTUP_TOOLCHAIN$|GH_TOKEN$|GITHUB_TOKEN$)' |
+    grep -vxE 'ELY_(SHARE|PATH|MICROSOFT_CLIENT_ID)|CARGO_(HOME|BUILD_JOBS)'); do
+    echo "ci.sh: $name is not for a $os build; unset it" >&2
+    exit 1
+  done
+fi
+# Each script that needs a secret is given it.
+export -n ELY_RELEASE_TOKEN ELY_UPDATE_KEY
+# Nothing here uses gh; no child may see its token.
+unset GH_TOKEN GITHUB_TOKEN
 # The compatibility list names this version and its patches.
 python3 "$root/scripts/compatibility.py" --check
 # The record counts unreviewed fixes, explains a short gap.
@@ -37,13 +47,6 @@ if [ "$os" = macos ]; then
   : "${ELY_INSTALLER_IDENTITY:?the Developer ID Installer certificate}"
   # A hung coreaudiod or locked keychain fails here, not late.
   "$BASH" "$root/scripts/mac-ready.sh" "$ELY_NOTARY_PROFILE"
-else
-  for name in ELY_RELEASE_TOKEN ELY_UPDATE_KEY; do
-    [ -z "${!name:-}" ] || {
-      echo "ci.sh: $name is not for a $os build; unset it" >&2
-      exit 1
-    }
-  done
 fi
 [ -z "${ELY_PATH:-}" ] || PATH=$ELY_PATH:$PATH
 # Its scripts run this bash, not Homebrew's arm64 one.

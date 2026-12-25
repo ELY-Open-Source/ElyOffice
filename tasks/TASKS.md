@@ -4408,6 +4408,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已测（2026-12-25，WSL）：`ci-upload.sh`、`ci-share.sh`、`source-rules.sh`、`workflows.py` 皆过，新加取回的包被改、缺件、换散列、名字带路径与 `pr.yml` 未过的反例
   - 2026-12-25 00:38（纽约）台式机非正常关机，`scripts/ci.sh`、`tests/scripts/workflows.py` 与两份 README 未提交的改动成了空字节；按原文重建，字节数与原来逐一相同，下面的测试在重建后重跑
   - 审 r1 打回 5 处（`tasks/reviews/R30-as-r1.md`），皆属实，已改：种子与令牌只交给要用的那一步，云机器带着即拒绝构建；`SHA256SUMS` 首行绑定端与提交，清单核平台；源码包以 Python 打，重跑字节相同；续做协议先看 Mac 上的原包。新反例在旧脚本上败、改后过；逐个去掉五处防护，测试都查得出
+  - 审 r2 打回两处（`tasks/reviews/R30-as-r2.md`），皆属实。因（advisor 核过）：删 release-here.sh 时只搬了主流程，没逐项核对它的防护；续做协议按运行状态分支，没对照 `upload.sh` 的每种拒绝
+  - 已改：云机器上设了四个机密变量或会改变产物的 `ELY_*`、`CARGO_*`、`RUSTFLAGS`、`RUSTUP_TOOLCHAIN` 即拒绝；`GH_TOKEN`、`GITHUB_TOKEN` 在两个脚本开头清掉；续做协议遇必然的拒绝、标签被移、该端已有资产即写待办停下；`publish.yml` 改用自己的检出（advisor 查出：原与 macOS arm64 共用，会清掉它待补传的包）；新克隆、到点停、查重、输入与退出码写进 `docs/standing.md` 第 8 行
+  - 覆盖减少：到点停与防重入原由 release-here.sh 的测试保证，现只是规程
   - 待办：`publish.yml` 未在真的运行器上跑过；`container.sh` 只认 Docker，ExoRig 的 Linux 机没有，见 R30.81；过审后 R30.73 随脚本删去一并勾选
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 

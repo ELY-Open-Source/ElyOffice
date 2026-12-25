@@ -7,6 +7,8 @@ fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
+# The caller's settings must not reach these builds.
+for name in $(compgen -e | grep -E '^(ELY_|CARGO_|RUSTFLAGS$|RUSTUP_TOOLCHAIN$|GH_TOKEN$|GITHUB_TOKEN$)'); do unset "$name"; done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 share=$work/share
@@ -48,10 +50,11 @@ attempt() { # name, setup; sets status, writes the output
   chmod +x "$clone/scripts/share-check.sh"
   (cd "$clone" && eval "$2")
   status=0
-  # Only macOS is given the secrets.
-  local secrets=(ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused)
-  [ "${os:-macos}" = macos ] || secrets=(-u ELY_RELEASE_TOKEN -u ELY_UPDATE_KEY)
-  env "${secrets[@]}" PATH="$work/bin:$PATH" ELY_SHARE="$share" ELY_MICROSOFT_CLIENT_ID=unused ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
+  # Only macOS is given the secrets and signing names.
+  local given=(ELY_SHARE="$share" ELY_MICROSOFT_CLIENT_ID=unused)
+  [ "${os:-macos}" != macos ] ||
+    given+=(ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused)
+  env "${given[@]}" PATH="$work/bin:$PATH" \
     "$clone/scripts/ci.sh" "${os:-macos}" "v$version" >"$work/$1.out" 2>&1 ||
     status=$?
 }
