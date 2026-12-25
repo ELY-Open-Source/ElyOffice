@@ -4599,6 +4599,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已改：`fetch.py` 与 `cygwin.py` 以 `SSL_CERT_FILE` 加用 Git for Windows 自带的证书包，照样核证书。已测：本机去掉系统证书库后，改前报同样的错、改后取回；同一台空机上根证书 27 变 134，`tools.tsv` 的 11 个下载全部取回，退出 0。整份仍没有跑过
   - 空机试跑第 2 次（同一台，0319bd68，2026-12-25T18:34Z 至 18:52:15Z）：Visual Studio、Cygwin、工具、Rust、`doctor.sh`、上游源码各段退出 0；`git` 退出 2。因：新克隆没有 `engines/`，Cygwin 的 `unzip` 不建上级目录。已改 `scripts/build-git.sh`，先建目录
   - 空机试跑第 3 次（同一台，db6b1d2f，2026-12-25T18:57Z 至 19:02Z）：前 11 段过，败在 `openssl`。因：预放的 7zr 叫 `7zr.exe`，vcpkg 对没有 `archive` 名的工具找的是“SHA-512 前 8 位-可执行名”（`dfdcf16e-7zr.exe`），找不到就自己下载，得 SSL 错误 35。已改清单里的名字，其余四个工具的名字与 vcpkg 的清单逐个对过
+  - 空机试跑第 4 次（同一台，1a0990ce，2026-12-25T19:07:38Z 至 21:19:56Z，2 小时 12 分）：退出码 0。内核编译 1 小时 27 分，`scripts/share-check.sh` 过，247 个补丁皆在，内核 48929285；`scripts/release-tests.sh` 25 分，4885 过、0 败、10 忽略；cargo 0.103.0-5，检出干净。接着前三次的环境跑：Visual Studio、Cygwin、Rust 三段是跳过，它们在第 2 次真跑过；故不算空机从头跑通。待办：末轮审过后，另开一台空机整份跑一遍
   - 完成标准：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时与退出码，跑完只删这一台；reviewer 过审
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
   - arm64 过（2026-12-25T03:00:45Z 至 03:23:40Z，796bf4c3，huacnlee/cargo 0.103.0-5，Rust 1.100.1，6 个并行任务）：`scripts/share-check.sh` 过，内核 ebd71f99；`scripts/release-tests.sh` 退出码 0，119 组 4863 过、0 败、10 忽略，无 SKIP
@@ -4710,6 +4711,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 上条实测（Mac arm64）：新测试 `a_refused_formula_leaves_the_modified_state_alone` 在旧补丁上变败（ODT 报 `true`），新补丁上过；`tests::formulas` 14 过，公式与 Word 相关 74 过，`ely-doc` 的 remote 26 过、formula 8 过，`doc-cli.sh` 与 clippy 过
   - 待办：内嵌对象报的“未修改”盖掉文档的未保存状态。原有问题，做上条时查出：用 `formula.insert` 连插约 19 个公式后，Writer 把旧公式移出对象缓存并存进文档存储，公式对象的 `ModifyChanged` 向所有视图发 `.uno:ModifiedStatus=false`，文档自己仍是已修改；Ely 随之把标签当成已保存（`Session::reverted`），此时关闭不问，直到下一次编辑。会丢未保存的内容，`formula list` 也会触发，故挡 0.1.23；内核反正要重编，修在 sfx2，另立补丁 0258，单独送审
   - 上条更正（2026-12-25T21:12Z）：实测的只有“连插到第 19 个时内核最后报的是 `false`，文档并未保存”，中间没有逐个量，“约 19 个”与“因移出缓存”是推断，未证实。0258 草稿的第一次对照不算数：`SfxObjectShell` 在 `libmergedlo` 里，只编 `sfx2.build` 不会重新链接它，且所写的测试在旧内核上也过。改为逐个插入、逐次读状态重量，编时加 `Library_merged`
+  - 逐个量过（Mac arm64，2026-12-25T21:26Z 至 21:41Z，内核 0257）：`formula.insert` 与 `text.formula` 都从文档里的第 2 个公式起就报 `false`；45 个公式存盘重开后，改一个报 `true`，再列一遍、旧的移出缓存时又报 `false`。补丁 0258 改为报最外层文档的状态，重新链接 `libmergedlo` 后两种都不再误报
   - 上条的测试（Mac arm64，只重编 starmath 与 Writer 模块，2026-12-25T20:39Z）：`tests::formulas` 13 过、`ely-doc` 名含 remote 的 26 过，0 败，clippy 过；三处修复逐处去掉，各有一条变败。在应用里键入太深的公式仍会让引擎退出（原有问题，另记在 R30.47）
   - 待办：R30.46、R30.47、R30.60、R30.61 做完后，更新日志加 #271 的条目、改 #273 的条目，发布记录的 #271 与 #273 一行改写、发布记录的补丁范围与天数随改、更新日志的日期改为推标签那天；R30.47 要新内核补丁，四棵共享引擎树须重建并重过 `scripts/share-check.sh`
   - 待办：三端 `bench.py` 全量基准与 `firsts.py`，记录入库、慢过三成的写原因，`baseline.py --check 0.1.23` 三端过，量的机器与能否同 0.1.22 比写进发布记录；其后的提交在四端跑 `release-tests.sh`，结果记在此，标签打在测过的提交上
