@@ -21,10 +21,10 @@ grep -q "$pack/appimagetool-\$arch.AppImage" "$script" || fail "the script downl
 grep -q "$deploy/linuxdeploy-\$arch.AppImage" "$script" || fail "the script downloads another linuxdeploy"
 grep -q "$runtime/runtime-\$arch" "$script" || fail "the script downloads another runtime"
 grep -q "$nfpm/nfpm_2.47.0_Linux_\$nfpm_arch.tar.gz" "$script" || fail "the script downloads another nfpm"
-grep -q -- '--runtime-file "\$runtime"' "$script" || fail "appimagetool fetches its own runtime"
-for url in "$pack/appimagetool-x86_64.AppImage" "$deploy/linuxdeploy-x86_64.AppImage" "$runtime/runtime-x86_64" \
-  "$nfpm/nfpm_2.47.0_Linux_x86_64.tar.gz"; do
+grep -q -- '--runtime-file "\$runtime"' "$root/packaging/linux/bundle.sh" || fail "appimagetool fetches its own runtime"
+for url in "$pack"/appimagetool-{x86_64,aarch64}.AppImage "$deploy"/linuxdeploy-{x86_64,aarch64}.AppImage \
+  "$runtime"/runtime-{x86_64,aarch64} "$nfpm"/nfpm_2.47.0_Linux_{x86_64,arm64}.tar.gz; do
   sha=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
   grep -q "$sha" "$script" || fail "$url has sha256 $sha, which the script does not pin"
 done
-echo "linux-pins: 4 downloads match their pins"
+echo "linux-pins: 8 downloads match their pins"

@@ -4565,6 +4565,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 又测（daadef83，2026-12-25T02:37Z 至 04:36Z）：内核从头建 38 分 31 秒，工作区编译 5 分 51 秒，四种包建成且 glibc 核过；全量测试 3597 过、1 败、13 忽略，败的一条因没有衬线中文字体；vendor 只败 `fdpass_systemd`，见 R30.95。环境须设 `XDG_RUNTIME_DIR`、`LANG=C.UTF-8`、“文档”目录并清掉 `GIT_*`；16 路并行链接时曾因内存用尽被杀
   - 990fbfe7 的内核重编成（2026-12-25T05:19Z，增量 111 秒）：`scripts/share-check.sh` 过，内核 d6f668dd，厂商名只一行且相符；已装 Noto CJK。
   - 全量测试通过（d233d58f 加恢复的六个文件，2026-12-25T05:32Z 至 05:49Z，约 17 分）：`scripts/release-tests.sh` 退出码 0，工作区 3598 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d6f668dd；`CARGO_BUILD_JOBS=8` 时内存最低余 9.9 GiB
+  - 构建分支已恢复入库（2026-12-25）：Dockerfile、`bundle.sh`、`package.sh`、`depends.tsv`、`build-openssl.sh`、`fetch-git-lfs.sh`；`tests/scripts/linux-pins.sh` 核两种架构的 8 个下载，它原在 `package.sh` 里找早已移到 `bundle.sh` 的 `--runtime-file`，一并改正。只恢复构建，发布与更新清单未加，“不出 arm64”的决定不动
+  - 装机脚本 `scripts/machine-arm.sh`（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
@@ -4617,6 +4619,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r2 通过（2d12ca7a，`tasks/reviews/R30-au-r2.md`）；真的 AlmaLinux 8 上的 `container-rules.sh` 与真的 Docker 分支改后都没跑过
   - 演练过（2026-12-25T06:41:01Z 至 07:25:48Z，44 分 47 秒，新克隆 901eff38 加 R30.81 的改动）：`scripts/ci.sh linux v0.1.22` 退出码 0，工作区 3597 过、vendor 1363 过，0 败；四种包与清单齐，338 个 ELF 皆不超 GLIBC 2.28；`SHA256SUMS` 的散列 720099c7；内存最高 6.43 GiB；没有上传，没有放密钥
   - 停机恢复没有在搬进 `/workspace/ely` 之后试过，移到 R30.90 的待办
+  - 装机脚本入库（用户 2026-12-25 要）：`scripts/machine-linux.sh`，取自该机重建时用的脚本，包名单移到 `packaging/linux/machine/`，huacnlee/cargo 的版本改从 `packaging/linux/Dockerfile` 读（两处统一为 0.103.0-5）。只作备用：现有机器不停、不删，到时限后环境没保住才用。待办：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时，跑完只删这一台
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
@@ -4677,3 +4680,5 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 沙箱（gVisor）没有 `/proc/vmstat`、`schedstat`、`RssAnon`，性能单测三条败；没有 `/sys/fs/cgroup`，AppRun 的 systemd 核对败；这几条在该机上补不出
   - Windows 所查：`pr.yml` 有一步要开 ElyPDF 的窗口，该机没有登录着的桌面
   - 已测：任务 08:32Z 结束后只留每分钟记一次时间的进程，到 10:20Z 机器仍为 running，没有因空闲 60 分钟停机；没有该进程时会不会停，未测
+  - 用户 2026-12-25 又要“配置好 GitHub”。假设：先做装机脚本，再处理运行器；`pr.yml` 在两台机器跑绿之前不改，否则机器一离线或缺项，main 就不绿并挡发布；外部 PR 留在托管机器
+  - 阻塞：登记运行器要把登记令牌交给云机器，与“令牌不发给别的会话”相抵，须用户定
