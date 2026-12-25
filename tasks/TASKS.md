@@ -4310,6 +4310,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 因：R30.73 去掉了 `firsts.py` 的 `install`、`reboot` 参数，这条测试还在传 `install`
   - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
   - 审 r1 打回三处，都在记录里，已改：漏记 Windows 的 verify；把假设 A、D 写成用户所定；R30.85 排在发布前却要发布后才做。测试的改动无缺陷
+  - 审 r2 通过（62171cce，reviewer 会话）。待办：推送后 main 的 CI 为绿即勾选
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
 - [ ] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
