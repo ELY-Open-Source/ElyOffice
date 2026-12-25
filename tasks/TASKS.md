@@ -4678,6 +4678,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Linux 机从空的树重建成（baafb7f8，2026-12-25T10:31Z 至 11:38Z，1 小时 7 分 14 秒，内核编译占 39 分 29 秒）：`scripts/share-check.sh` 过，内核 f3a096f1，厂商名相符；`scripts/release-tests.sh` 退出码 0，工作区 3603 过、vendor 1363 过，0 败、16 忽略；内存最高 11.45 GiB
   - `bootstrap.sh`（SHA-256 aa66c357）存在 `.work/r3090/boot/`（本机，未入库）与 Mac 的 `~/ely-ci/cloud-engines/linux-baafb7f8`（该机，未入库），引擎块同在后者。未核：脚本中途补过一行，改后的整份没有在另一台空机器上从头跑过；引擎块不含内核的源码与配置，过不了 `share-check.sh`，不能单靠它发版
   - 定（用户 2026-12-25 改）：现有机器继续用，不主动停、不删；到 24 小时上限后环境没保住，才新开一台 Linux 机，照 `scripts/machine-linux.sh` 从头建（上次 1 小时 7 分），再跑 `ci.sh linux`（演练 45 分钟）。原定发版那晚必新开一台，作废
+  - 待办（2026-12-25 晚）：两台 ExoRig 到限（Windows 约 01:30Z，Linux 约 02:35Z）后由本项目恢复并核代理、C 盘与编译环境；核完告诉 Lody 会话 b30e7dde（Ely-GPUI-Components，等着登记运行器、查 Windows 桌面）与 78dfcafc（ELY-NSH-Components，克隆在两台上）。Windows 上由 b30e7dde 在 01:00Z 前新建普通账户并设自动登录，随恢复生效；临时机 `wrk-603e2823` 是它的，不删
   - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
   - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
