@@ -4,6 +4,8 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 export PYTHONUTF8=1
+# Each script that needs a secret is given it.
+export -n ELY_RELEASE_TOKEN ELY_UPDATE_KEY
 os=${1:?macos, windows or linux}
 tag=${2:?the release tag, such as v0.1.3}
 sha=${3:?the commit the packages were built from}
@@ -16,14 +18,14 @@ head=$(git rev-parse HEAD)
   echo "upload.sh: this checkout is v$version at $head, not $tag at $sha" >&2
   exit 1
 }
-scripts/pr-passed.sh "$sha"
-export -n ELY_RELEASE_TOKEN
+ELY_RELEASE_TOKEN=$ELY_RELEASE_TOKEN scripts/pr-passed.sh "$sha"
 repo=ELY-Open-Source/ElyOffice
 api=https://api.github.com/repos/$repo
 auth=(-H "Authorization: Bearer $ELY_RELEASE_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
 dist=$root/dist
+platform=$os-x86_64
 case $os in
-  macos) ;;
+  macos) platform=macos-$(uname -m | sed s/arm64/aarch64/) ;;
   windows | linux)
     # Built elsewhere: the hash comes from that build's own log.
     from=$(cd "${4:?the folder with the packages}" && pwd)
@@ -33,6 +35,13 @@ case $os in
       echo "upload.sh: $from/SHA256SUMS has sha256 $got, not $wanted" >&2
       exit 1
     }
+    # Its first line names the platform and the commit.
+    read -r _ built at <"$from/SHA256SUMS"
+    [ "$built" = "$os" ] && [ "$at" = "$sha" ] || {
+      echo "upload.sh: $from holds $built from $at, not $os from $sha" >&2
+      exit 1
+    }
+    sums=$(tail -n +2 "$from/SHA256SUMS")
     rm -rf "$dist"
     mkdir "$dist"
     while IFS= read -r line; do
@@ -43,8 +52,8 @@ case $os in
         exit 1
       }
       cp "$from/$name" "$dist/"
-    done <"$from/SHA256SUMS"
-    (cd "$dist" && shasum -a 256 -c "$from/SHA256SUMS")
+    done <<<"$sums"
+    (cd "$dist" && shasum -a 256 -c <(echo "$sums"))
     # The pinned source is the same on every machine.
     if [ "$os" = linux ]; then packaging/source.sh "$dist"; fi
     ;;
@@ -54,22 +63,24 @@ case $os in
     ;;
 esac
 
-# Each manifest names this version and this tag's files.
+# Each manifest names this version, platform and tag's files.
 for manifest in "$dist"/*.json; do
   [ -e "$manifest" ] || continue
   python3 -c 'import json, sys
 m = json.load(open(sys.argv[1], encoding="utf-8"))
 base = "https://github.com/ELY-Open-Source/ElyOffice/releases/download/%s/" % sys.argv[3]
+if list(m["assets"]) != [sys.argv[4]]:
+    sys.exit("upload.sh: %s is for %s, not %s" % (sys.argv[1], ", ".join(m["assets"]), sys.argv[4]))
 bad = [a["url"] for a in m["assets"].values() if not a["url"].startswith(base)]
 if m["version"] != sys.argv[2] or bad:
-    sys.exit("upload.sh: %s says %s at %s, not %s under %s" % (sys.argv[1], m["version"], bad, sys.argv[2], base))' "$manifest" "$version" "$tag"
+    sys.exit("upload.sh: %s says %s at %s, not %s under %s" % (sys.argv[1], m["version"], bad, sys.argv[2], base))' "$manifest" "$version" "$tag" "$platform"
 done
 # The apps take no manifest without its signature.
 manifests=()
 for manifest in "$dist"/*.json; do
   if [ -e "$manifest" ]; then manifests+=("$manifest"); fi
 done
-[ ${#manifests[@]} = 0 ] || packaging/sign.sh "${manifests[@]}"
+[ ${#manifests[@]} = 0 ] || ELY_UPDATE_KEY=$ELY_UPDATE_KEY packaging/sign.sh "${manifests[@]}"
 
 # Before each write: tag and checkout still on this commit.
 on_tag() {

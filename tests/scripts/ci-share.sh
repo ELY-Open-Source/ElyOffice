@@ -48,7 +48,10 @@ attempt() { # name, setup; sets status, writes the output
   chmod +x "$clone/scripts/share-check.sh"
   (cd "$clone" && eval "$2")
   status=0
-  PATH=$work/bin:$PATH ELY_SHARE=$share ELY_RELEASE_TOKEN=unused ELY_MICROSOFT_CLIENT_ID=unused ELY_UPDATE_KEY=unused ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
+  # Only macOS is given the secrets.
+  local secrets=(ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused)
+  [ "${os:-macos}" = macos ] || secrets=(-u ELY_RELEASE_TOKEN -u ELY_UPDATE_KEY)
+  env "${secrets[@]}" PATH="$work/bin:$PATH" ELY_SHARE="$share" ELY_MICROSOFT_CLIENT_ID=unused ELY_SIGN_IDENTITY=unused ELY_NOTARY_PROFILE=unused ELY_INSTALLER_IDENTITY=unused \
     "$clone/scripts/ci.sh" "${os:-macos}" "v$version" >"$work/$1.out" 2>&1 ||
     status=$?
 }

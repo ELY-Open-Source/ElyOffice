@@ -14,6 +14,18 @@ changed=$(git -C "$root" status --porcelain --untracked-files=all)
 }
 commit=$(git -C "$root" rev-parse --short=12 HEAD)
 mkdir -p "$dist"
+# Sorted names, fixed times, no owners: reruns write equal bytes.
+bare_tar() { # follow or keep links, then the folders
+  python3 -c 'import os, sys, tarfile
+def bare(entry):
+    if os.path.basename(entry.name) in (".git", ".DS_Store"):
+        return None
+    entry.mtime, entry.uid, entry.gid, entry.uname, entry.gname = 1577836800, 0, 0, "", ""
+    return entry
+with tarfile.open(fileobj=sys.stdout.buffer, mode="w|", dereference=sys.argv[1] == "follow") as out:
+    for folder in sys.argv[2:]:
+        out.add(folder, os.path.basename(folder), filter=bare)' "$@"
+}
 # Our source as published: the committed tree.
 ours=$dist/ElyOffice-$version-$commit-source.tar.gz
 git -C "$root" archive --format=tar.gz --prefix="ElyOffice-$version/" -o "$ours" HEAD
@@ -28,9 +40,8 @@ upstream=$dist/ElyOffice-$version-$commit-upstream-source.tar.gz
   echo "source.sh: no reference/git; run scripts/fetch-references.sh" >&2
   exit 1
 }
-# No macOS metadata files, no time in the gzip header.
-export COPYFILE_DISABLE=1
-tar -cf - --exclude .git --exclude .DS_Store -C "$root/engines" mupdf-src -C "$root/reference" git | gzip -n >"$upstream"
+# -n: no time in the gzip header.
+bare_tar keep "$root/engines/mupdf-src" "$root/reference/git" | gzip -n >"$upstream"
 echo "$upstream"
 # Libraries LibreOffice's builds fetch, every platform's; hashes checked.
 external=$dist/ElyOffice-$version-$commit-libreoffice-external-source.tar
@@ -80,7 +91,5 @@ while IFS=$'\t' read -r _ _ url _ hash; do
     exit 1
   }
 done < <(tail -n +2 "$root/packaging/libreoffice/fonts/SOURCES.tsv")
-# Fixed times: a rerun writes the same bytes.
-find "$pack" \( -type d -o -type f \) -exec touch -t 202001010000 {} +
-tar -chf "$external" -C "$pack" libreoffice-external
+bare_tar follow "$pack/libreoffice-external" >"$external"
 echo "$external"

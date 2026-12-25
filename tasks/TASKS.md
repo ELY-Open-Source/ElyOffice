@@ -4407,6 +4407,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去
   - 已测（2026-12-25，WSL）：`ci-upload.sh`、`ci-share.sh`、`source-rules.sh`、`workflows.py` 皆过，新加取回的包被改、缺件、换散列、名字带路径与 `pr.yml` 未过的反例
   - 2026-12-25 00:38（纽约）台式机非正常关机，`scripts/ci.sh`、`tests/scripts/workflows.py` 与两份 README 未提交的改动成了空字节；按原文重建，字节数与原来逐一相同，下面的测试在重建后重跑
+  - 审 r1 打回 5 处（`tasks/reviews/R30-as-r1.md`），皆属实，已改：种子与令牌只交给要用的那一步，云机器带着即拒绝构建；`SHA256SUMS` 首行绑定端与提交，清单核平台；源码包以 Python 打，重跑字节相同；续做协议先看 Mac 上的原包。新反例在旧脚本上败、改后过；逐个去掉五处防护，测试都查得出
   - 待办：`publish.yml` 未在真的运行器上跑过；`container.sh` 只认 Docker，ExoRig 的 Linux 机没有，见 R30.81；过审后 R30.73 随脚本删去一并勾选
   - 完成标准：reviewer 过审；用一个不发布的版本走完“云上建、取回、Mac 签名”而不上传
 
@@ -4418,7 +4419,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进行中：Lody 会话 294f6aea，02:36Z 起从头建内核、全量编译、出包、全量测试，提交 daadef83 加恢复的六个文件
   - 已测（2026-12-24T21:52Z，6aa05aba 加该改动）：引擎、七个应用与四种包建成，1 小时 18 分，最高 GLIBC_2.28，`scripts/share-check.sh` 过；带引擎的全量测试未跑
   - 又测（daadef83，2026-12-25T02:37Z 至 04:36Z）：内核从头建 38 分 31 秒，工作区编译 5 分 51 秒，四种包建成且 glibc 核过；全量测试 3597 过、1 败、13 忽略，败的一条因没有衬线中文字体；vendor 只败 `fdpass_systemd`，见 R30.95。环境须设 `XDG_RUNTIME_DIR`、`LANG=C.UTF-8`、“文档”目录并清掉 `GIT_*`；16 路并行链接时曾因内存用尽被杀
-  - 990fbfe7 的内核重编成（2026-12-25T05:19Z，增量 111 秒）：`scripts/share-check.sh` 过，内核 d6f668dd，厂商名只一行且相符；已装 Noto CJK。待办：以修好 R30.95 的提交、`CARGO_BUILD_JOBS=8`（按内存推算，未实测）重跑全量测试
+  - 990fbfe7 的内核重编成（2026-12-25T05:19Z，增量 111 秒）：`scripts/share-check.sh` 过，内核 d6f668dd，厂商名只一行且相符；已装 Noto CJK。
+  - 全量测试通过（d233d58f 加恢复的六个文件，2026-12-25T05:32Z 至 05:49Z，约 17 分）：`scripts/release-tests.sh` 退出码 0，工作区 3598 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d6f668dd；`CARGO_BUILD_JOBS=8` 时内存最低余 9.9 GiB
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
@@ -4442,6 +4444,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 全量测试第二遍 3589 过、8 败、13 忽略，第三遍在跑（补了中文字体与“文档”目录）。gVisor 没有 `/proc/thread-self/schedstat` 与 autogroup：前者使 ely-ui `stalls` 的三条测试必败，后者见 R30.89
   - 第三遍（daadef83，补齐字体与“文档”目录）：工作区 3593 过、4 败、13 忽略，vendor 1363 过、1 败、3 忽略；五条皆因 gVisor 缺 `/proc` 文件或没有 systemd：autogroup 一条见 R30.89，其余四条见 R30.95
   - 990fbfe7 的内核重编成（2026-12-25T05:23Z 前，增量 1 分 34 秒）：`scripts/share-check.sh` 过，内核 d65ff6ec，厂商名只一行且相符；引擎存档已换
+  - 环境已搬进 `/workspace/ely`（2026-12-25T06:12Z，`$HOME/ely` 改为指向它的链接，散列核过，工作区编译过）；停机恢复后能否照用，未试
   - 全量测试通过（d233d58f，`wrk-02acaa3d`，2026-12-25T05:32Z 至 05:49Z，17 分 7 秒）：`scripts/release-tests.sh` 退出码 0，工作区 3597 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d65ff6ec。沙箱没有 schedstat、autogroup、systemd，相应的断言未跑
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 待办（挡 0.1.23）：`packaging/linux/container.sh` 没有 Docker 时改以 `unshare` 加 `chroot` 进 AlmaLinux 8，否则 `ci.sh linux` 在该机上停在核 cargo 那步

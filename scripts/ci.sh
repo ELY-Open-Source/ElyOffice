@@ -10,6 +10,8 @@ if [ "$(uname -s)" = Darwin ] && [ "${BASH_VERSINFO[0]}" -lt 5 ]; then
 fi
 # Python's UTF-8 mode: a service's console is cp1252 on Windows.
 export PYTHONUTF8=1
+# Each script that needs a secret is given it.
+export -n ELY_RELEASE_TOKEN ELY_UPDATE_KEY
 os=${1:?macos, windows or linux}
 tag=${2:?the release tag, such as v0.1.3}
 version=$(awk -F'"' '/^version = / { print $2; exit }' "$root/Cargo.toml")
@@ -29,14 +31,19 @@ sha=$(git -C "$root" rev-parse HEAD)
 if [ "$os" = macos ]; then
   : "${ELY_RELEASE_TOKEN:?the GitHub token that uploads}"
   : "${ELY_UPDATE_KEY:?the release key that signs update manifests}"
-  "$root/scripts/pr-passed.sh" "$sha"
-  # Only upload.sh uploads: builds and tests never see it.
-  export -n ELY_RELEASE_TOKEN
+  ELY_RELEASE_TOKEN=$ELY_RELEASE_TOKEN "$root/scripts/pr-passed.sh" "$sha"
   : "${ELY_SIGN_IDENTITY:?the Developer ID Application certificate}"
   : "${ELY_NOTARY_PROFILE:?the notarytool keychain profile}"
   : "${ELY_INSTALLER_IDENTITY:?the Developer ID Installer certificate}"
   # A hung coreaudiod or locked keychain fails here, not late.
   "$BASH" "$root/scripts/mac-ready.sh" "$ELY_NOTARY_PROFILE"
+else
+  for name in ELY_RELEASE_TOKEN ELY_UPDATE_KEY; do
+    [ -z "${!name:-}" ] || {
+      echo "ci.sh: $name is not for a $os build; unset it" >&2
+      exit 1
+    }
+  done
 fi
 [ -z "${ELY_PATH:-}" ] || PATH=$ELY_PATH:$PATH
 # Its scripts run this bash, not Homebrew's arm64 one.
@@ -161,7 +168,7 @@ head=$(git rev-parse HEAD)
   exit 1
 }
 if [ "$os" = macos ]; then
-  ELY_RELEASE_TOKEN=$ELY_RELEASE_TOKEN scripts/upload.sh macos "$tag" "$sha"
+  ELY_RELEASE_TOKEN=$ELY_RELEASE_TOKEN ELY_UPDATE_KEY=$ELY_UPDATE_KEY scripts/upload.sh macos "$tag" "$sha"
   exit
 fi
 # The Mac compares what arrives with these.
@@ -170,5 +177,8 @@ files=()
 for file in *; do
   if [ -f "$file" ]; then files+=("$file"); fi
 done
-sha256sum "${files[@]}" >SHA256SUMS
+{
+  echo "# $os $sha"
+  sha256sum "${files[@]}"
+} >SHA256SUMS
 echo "ci.sh: $os built from $sha, SHA256SUMS $(sha256sum SHA256SUMS | cut -d ' ' -f 1)"

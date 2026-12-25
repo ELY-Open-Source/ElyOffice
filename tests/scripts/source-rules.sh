@@ -7,7 +7,7 @@ fail() {
   echo "FAIL: $*" >&2
   exit 1
 }
-for tool in git shasum tar; do
+for tool in git shasum tar python3; do
   command -v "$tool" >/dev/null || {
     echo "SKIP: no $tool"
     exit 0
@@ -41,6 +41,10 @@ printf 'built.tar.gz\t%s\t%s/built.tar.gz\nmirror.tar.xz\t%s\t%s/mirror.tar.xz\n
   "$(hash built)" "$url" "$(hash mirror)" "$url" >"$repo/packaging/lo-tarballs.tsv"
 : >"$repo/engines/mupdf-src/COPYING"
 : >"$repo/reference/git/COPYING"
+# Neither belongs in a source package.
+: >"$repo/engines/mupdf-src/.DS_Store"
+mkdir "$repo/reference/git/.git"
+: >"$repo/reference/git/.git/HEAD"
 printf built >"$repo/engines/lo-src/external/tarballs/built.tar.gz"
 printf mirror >"$work/served/mirror.tar.xz"
 # Fonts: one zip twice, fetched; one file already fetched here.
@@ -76,6 +80,14 @@ grep -qx "source.sh: fetching $url/mirror.tar.xz" "$work/good.out" || fail "no f
 [ "$(tar -xOf "$work/good/$external" libreoffice-external/fonts/z.zip)" = zip ] || fail "the font zip not packed"
 [ "$(grep -c "fetching $fonts/z.zip" "$work/good.out")" = 1 ] || fail "the font zip not fetched once: $(cat "$work/good.out")"
 ! grep -q "fetching $fonts/F.ttf" "$work/good.out" || fail "fetched a font already here"
+upstream=ElyOffice-9.9.9-$commit-upstream-source.tar.gz
+listed=$(tar -tzf "$work/good/$upstream" | sort)
+[ "$listed" = "$(printf 'git/\ngit/COPYING\nmupdf-src/\nmupdf-src/COPYING')" ] || fail "upstream holds: $listed"
+# The same content fetched at another time: the same bytes.
+touch -t 200102030405 "$repo/engines/mupdf-src/COPYING" "$repo/engines/mupdf-src" "$repo/reference/git" \
+  "$repo/engines/lo-src/external/tarballs/built.tar.gz" "$repo/engines/fonts/.upstream/$(hash font)"
+pack again || fail "source.sh failed again: $(cat "$work/again.out")"
+for file in "$work/good"/*; do cmp "$file" "$work/again/${file##*/}" || fail "a rerun changed ${file##*/}"; done
 printf zap >"$work/served/z.zip"
 ! pack fonts || fail "a font upstream with a wrong hash passed"
 grep -q "z.zip has sha256 $(hash zap), not $(hash zip)" "$work/fonts.out" || fail "fonts: $(cat "$work/fonts.out")"
@@ -96,4 +108,4 @@ printf bilt >"$repo/engines/lo-src/external/tarballs/built.tar.gz"
 ! pack local || fail "a built tarball with a wrong hash passed"
 grep -q "built.tar.gz has sha256 $(hash bilt), not $(hash built)" "$work/local.out" || fail "local: $(cat "$work/local.out")"
 [ ! -e "$work/local/$external" ] || fail "an archive despite a wrong local hash"
-echo "source-rules: tarballs and font upstreams packed; wrong or missing ones stop it"
+echo "source-rules: tarballs and font upstreams packed, a rerun byte for byte; wrong or missing ones stop it"

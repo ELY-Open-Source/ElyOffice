@@ -49,20 +49,27 @@ case $method:$url in
 esac
 EOF
 chmod +x "$work/bin/curl"
+# Notes a caller that can read either secret.
+: >"$STATE.leaks"
+printf '#!/usr/bin/env bash\n[ -z "${ELY_UPDATE_KEY:-}${ELY_RELEASE_TOKEN:-}" ] || echo "$*" >>"$STATE.leaks"\n' >"$work/bin/leak"
+chmod +x "$work/bin/leak"
 # Fake cargo: logs each call; $CARGO_FAILS names the failing one.
 export CARGO_LOG=$work/cargo.log CARGO_BUILT=$work/built
 cat >"$work/bin/cargo" <<'EOF'
 #!/usr/bin/env bash
+leak "cargo $1"
 [ "$1" != metadata ] || { echo "{\"target_directory\": \"$CARGO_BUILT\"}"; exit 0; }
 [ "$1" != --version ] || { echo "cargo 1.101.0 (${CARGO_IS:-huacnlee/cargo 0.102.0-9})"; exit 0; }
 echo "$* | engines=${ELY_REQUIRE_ENGINES:-} incremental=${CARGO_INCREMENTAL:-} workers=${ELY_LOK_WORKER:-},${ELY_PDF_WORKER:-}" >>"$CARGO_LOG"
 [ "$1" != "${CARGO_FAILS:-}" ] || { echo "cargo $1 failed"; exit 101; }
 EOF
 chmod +x "$work/bin/cargo"
-# A manifest: $MANIFEST_VERSION, $MANIFEST_TAG override version, URL tag.
+# A manifest; $MANIFEST_VERSION, _TAG and _PLATFORM override its parts.
 cat >"$work/bin/fake-manifest" <<'EOF'
 #!/usr/bin/env bash
-echo "{\"version\": \"${MANIFEST_VERSION:-$V}\", \"assets\": {\"p\": {\"url\": \"https://github.com/ELY-Open-Source/ElyOffice/releases/download/${MANIFEST_TAG:-v$V}/x\", \"sha256\": \"0\"}}}" >"$1"
+platform=$CI_OS-x86_64
+[ "$CI_OS" != macos ] || platform=macos-$(uname -m | sed s/arm64/aarch64/)
+echo "{\"version\": \"${MANIFEST_VERSION:-$V}\", \"assets\": {\"${MANIFEST_PLATFORM:-$platform}\": {\"url\": \"https://github.com/ELY-Open-Source/ElyOffice/releases/download/${MANIFEST_TAG:-v$V}/x\", \"sha256\": \"0\"}}}" >"$1"
 EOF
 chmod +x "$work/bin/fake-manifest"
 # The runner may have no session bus tool.
@@ -71,7 +78,7 @@ chmod +x "$work/bin/dbus-run-session"
 
 # A clone writing one package and the three source files.
 clone() { # os
-  local at=$work/$1 source='d=$1; touch "$d/ElyOffice-V-c0ffee-source.tar.gz" "$d/ElyOffice-V-c0ffee-upstream-source.tar.gz" "$d/ElyOffice-V-c0ffee-libreoffice-external-source.tar"'
+  local at=$work/$1 source='leak source.sh; d=$1; touch "$d/ElyOffice-V-c0ffee-source.tar.gz" "$d/ElyOffice-V-c0ffee-upstream-source.tar.gz" "$d/ElyOffice-V-c0ffee-libreoffice-external-source.tar"'
   mkdir -p "$at/scripts" "$at/packaging/macos" "$at/packaging/linux"
   cp "$root/scripts/ci.sh" "$root/scripts/upload.sh" "$root/scripts/pr-passed.sh" "$root/scripts/release-tests.sh" "$at/scripts/"
   # The gates' own rules are release-gate.sh's to test.
@@ -85,17 +92,17 @@ clone() { # os
   write packaging/source.sh "$source"
   mkdir -p "$at/tests/scripts"
   write tests/scripts/engine-arch.sh :
-  write tests/scripts/vendor-tests.sh 'echo vendor-tests >>"$CARGO_LOG"'
+  write tests/scripts/vendor-tests.sh 'leak vendor-tests; echo vendor-tests >>"$CARGO_LOG"'
   write tests/scripts/linux-glibc.sh '[ -z "${GLIBC_FAILS:-}" ]'
   write scripts/mac-ready.sh '[ -z "${MAC_NOT_READY:-}" ]'
   # lo-series.sh tests the series check.
   write scripts/share-check.sh :
   # $MOVE_CHECKOUT moves the checkout mid-release, as 0.1.21's did.
-  write packaging/sign.sh 'for f; do echo signed >"$f.sig"; done; [ -z "${MOVE_CHECKOUT:-}" ] || git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m moved'
-  write packaging/macos/release.sh "mkdir -p dist; touch dist/App-$1.pkg; fake-manifest dist/app-$1.json; packaging/source.sh dist"
+  write packaging/sign.sh '[ "${ELY_UPDATE_KEY:-}" = unused ] || exit 9; for f; do echo signed >"$f.sig"; done; [ -z "${MOVE_CHECKOUT:-}" ] || git -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -q --allow-empty -m moved'
+  write packaging/macos/release.sh "leak release.sh; mkdir -p dist; touch dist/App-$1.pkg; fake-manifest dist/app-$1.json; packaging/source.sh dist"
   # The container's Cargo may differ from the host's.
   write packaging/linux/container.sh 'CARGO_IS=${INSIDE_IS:-${CARGO_IS:-}} exec "$@"'
-  write packaging/linux/package.sh :
+  write packaging/linux/package.sh 'leak package.sh'
   write packaging/linux/bundle.sh 'mkdir -p dist; echo "${BYTES:-a}" >dist/ely-office-'"$1"'.deb; touch dist/ElyOffice-'"$1"'.AppImage; fake-manifest dist/ely-office-'"$1"'.json; fake-manifest dist/ely-doc-'"$1"'.json'
 }
 # macOS in one run; Linux builds, then uploads.
@@ -123,8 +130,10 @@ fetch() { # os; $TAMPER runs in the arrived folder
 publish() { # os
   local sha sums
   read -r sha sums < <(sed -n "s/^ci.sh: $1 built from \\([0-9a-f]*\\), SHA256SUMS \\([0-9a-f]*\\)$/\\1 \\2/p" "$work/$1.out")
+  # $RESUM: whoever changed the list also names its new hash.
+  [ -z "${RESUM:-}" ] || sums=$(sha256sum "$work/arrived/SHA256SUMS" | cut -d ' ' -f 1)
   TAG_AT=${TAG_AT:-$sha} V=$version CI_OS=$1 PATH=$work/bin:$PATH ELY_RELEASE_TOKEN=unused ELY_UPDATE_KEY=unused \
-    "$work/$1/scripts/upload.sh" "$1" "v$version" "$sha" "$work/arrived" "${SUMS:-$sums}" >>"$work/$1.out" 2>&1
+    "$work/$1/scripts/upload.sh" "$1" "v$version" "$sha" "$work/arrived" "$sums" >>"$work/$1.out" 2>&1
 }
 run() { # os
   clone "$1"
@@ -133,6 +142,24 @@ run() { # os
 uploads() { # name pattern, os
   awk -v n="$1" -v o="$2" '$2 ~ n && $3 == o' "$STATE" | wc -l
 }
+
+# sign.sh builds its program first, then gives it the seed.
+mkdir -p "$CARGO_BUILT/debug"
+printf '#!/usr/bin/env bash\n[ "$ELY_UPDATE_KEY" = seed ] && echo signed >"$1.sig"\n' >"$CARGO_BUILT/debug/sign-manifest"
+chmod +x "$CARGO_BUILT/debug/sign-manifest"
+ELY_UPDATE_KEY=seed PATH=$work/bin:$PATH "$root/packaging/sign.sh" "$work/m.json" || fail "sign.sh failed"
+[ -s "$work/m.json.sig" ] || fail "sign.sh signed nothing"
+[ ! -s "$STATE.leaks" ] || fail "building sign-manifest could read the seed: $(cat "$STATE.leaks")"
+# A build machine holding a secret builds nothing.
+for name in ELY_RELEASE_TOKEN ELY_UPDATE_KEY; do
+  clone linux
+  : >"$CARGO_LOG"
+  ! env "$name=unused" V="$version" CI_OS=linux PATH="$work/bin:$PATH" ELY_SHARE="$work/share" ELY_MICROSOFT_CLIENT_ID=unused \
+    "$work/linux/scripts/ci.sh" linux "v$version" >"$work/linux.out" 2>&1 || fail "linux built with $name set"
+  grep -q "$name is not for a linux build" "$work/linux.out" || fail "linux stopped elsewhere: $(cat "$work/linux.out")"
+  [ ! -s "$CARGO_LOG" ] || fail "linux built with $name set: $(cat "$CARGO_LOG")"
+  rm -rf "${work:?}/linux"
+done
 
 # The gate: both workers, then every test with them named.
 workers=$CARGO_BUILT/debug/ely-lok-worker,$CARGO_BUILT/debug/ely-pdf-worker
@@ -281,12 +308,21 @@ made_none "with a missing package"
 refused "with new sums over a changed package" 'TAMPER=echo b >ely-office-linux.deb; sha256sum ely* Ely* >SHA256SUMS'
 grep -q "SHA256SUMS has sha256" "$work/linux.out" || fail "changed sums: $(cat "$work/linux.out")"
 made_none "with new sums over a changed package"
-outside=$(printf '%064d  ../outside\n' 0 | tee "$work/outside" | sha256sum | cut -d ' ' -f 1)
-export SUMS=$outside
-refused "with a file outside its folder" "TAMPER=cp $work/outside SHA256SUMS"
-unset SUMS
+export RESUM=1
+refused "with a file outside its folder" 'TAMPER=sed -i.bak "2s|  .*|  ../outside|" SHA256SUMS'
 grep -q "names '../outside', not a plain file" "$work/linux.out" || fail "file outside: $(cat "$work/linux.out")"
 made_none "with a file outside its folder"
+# Another build's packages, with that build's own hash.
+refused "built from another commit" 'TAMPER=sed -i.bak "1s/ [0-9a-f]*$/ 0123abc/" SHA256SUMS'
+grep -q "holds linux from 0123abc, not linux from" "$work/linux.out" || fail "other commit: $(cat "$work/linux.out")"
+made_none "from another commit"
+refused "built for another platform" 'TAMPER=sed -i.bak "1s/linux/windows/" SHA256SUMS'
+grep -q "holds windows from" "$work/linux.out" || fail "other platform: $(cat "$work/linux.out")"
+made_none "for another platform"
+unset RESUM
+refused "with another platform's manifest" MANIFEST_PLATFORM=windows-x86_64
+grep -q "is for windows-x86_64, not linux-x86_64" "$work/linux.out" || fail "manifest platform: $(cat "$work/linux.out")"
+made_none "with another platform's manifest"
 refused "from a checkout moved mid-release" MOVE_CHECKOUT=1
 grep -q "nothing more is written" "$work/linux.out" || fail "checkout moved: $(cat "$work/linux.out")"
 made_none "from a moved checkout"
@@ -296,4 +332,5 @@ made_none "with a stale manifest version"
 refused "with manifest URLs under another tag" MANIFEST_TAG=v0.0.1
 grep -q "download/v0.0.1/x" "$work/linux.out" || fail "stale URL tag: $(cat "$work/linux.out")"
 made_none "with manifest URLs under another tag"
-echo "ci-upload: strict gate first; Linux builds without secrets and uploads only the bytes its log names; x86_64 Linux alone uploads source; a published file is never replaced; each write checks the tag and the checkout"
+[ ! -s "$STATE.leaks" ] || fail "these could read the seed or the token: $(sort -u "$STATE.leaks")"
+echo "ci-upload: strict gate first; no build or test reads the seed or the token; Linux uploads only the bytes its log names, built for it from this commit; x86_64 Linux alone uploads source; a published file is never replaced; each write checks the tag and the checkout"
