@@ -18,6 +18,8 @@ const TEXT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 const EXTEND: i32 = 4096 | 1027;
 const END: i32 = 1029;
 const DELETE: i32 = 1286;
+/// Long enough for a state already sent to arrive.
+const SETTLE: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn listed(worker: &mut Worker, doc: &Doc) -> Vec<String> {
     let json = worker.values(doc, review::FORMULAS).expect("the formulas");
@@ -454,6 +456,58 @@ fn a_formula_too_deep_changes_nothing() {
             .expect("saves");
         let again = worker.load(&crate::file_url(&out)).expect("loads");
         assert_eq!(listed(&mut worker, &again), ["c"], "{kind}: saved");
+    }
+}
+
+/// The modified states reported since `from`, in order.
+fn marks(worker: &mut Worker, doc: &Doc, from: &Events) -> (Events, Vec<String>) {
+    let seen = poll_until(worker, doc, from, SETTLE, |_| false);
+    let all = seen.states.iter();
+    let marks = all.filter(|(name, _)| name == ".uno:ModifiedStatus");
+    let marks = marks.map(|(_, state)| state.clone()).collect();
+    (seen, marks)
+}
+
+#[test]
+fn a_refused_formula_leaves_the_modified_state_alone() {
+    let Some(install) = install() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let (dir, mut worker, doc) = open(TEXT);
+    put(&mut worker, &doc, "a over b", "", "").expect("one");
+    // Word's own format gives the text braces.
+    for (kind, text) in [("odt", "a over b"), ("docx", "{a} over {b}")] {
+        let url = crate::file_url(&dir.path().join(format!("out.{kind}")));
+        doc.save_as(&mut worker, &url, kind).expect("saves");
+        // Its own process, so no other document's state comes in.
+        let profile = dir.path().join(format!("profile-{kind}"));
+        let mut worker = Worker::spawn(&install, &profile).expect("the worker");
+        let doc = worker.load(&url).expect("loads");
+        let deep = [
+            format!("{}a{}", "{".repeat(800), "}".repeat(800)),
+            vec!["a"; 1200].join("+"),
+        ];
+        let refuse = |worker: &mut Worker| {
+            for (formula, index) in [(&deep[0], "1"), (&deep[1], "1"), (&deep[0], "")] {
+                let refused = put(worker, &doc, formula, "", index).expect_err("too deep");
+                assert!(crate::is_nothing(&refused), "{kind}: {refused}");
+            }
+            assert_eq!(listed(worker, &doc)[0], text, "{kind}");
+        };
+        let (seen, loaded) = marks(&mut worker, &doc, &Events::default());
+        assert!(
+            !loaded.contains(&"true".into()),
+            "{kind}: the load marked it"
+        );
+        refuse(&mut worker);
+        let (seen, clean) = marks(&mut worker, &doc, &seen);
+        assert!(clean.is_empty(), "{kind}: a saved one, {clean:?}");
+        put(&mut worker, &doc, "d", "", "").expect("another");
+        let (seen, edited) = marks(&mut worker, &doc, &seen);
+        assert_eq!(edited.last().map(String::as_str), Some("true"), "{kind}");
+        refuse(&mut worker);
+        let (_, kept) = marks(&mut worker, &doc, &seen);
+        assert!(kept.is_empty(), "{kind}: an edited one, {kept:?}");
     }
 }
 

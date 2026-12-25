@@ -96,7 +96,7 @@ changes leave no mark on it. A match is looked for in the text
                                    const SwRect *pFlyPrtRect = nullptr,
 --- a/sw/source/uibase/shells/basesh.cxx
 +++ b/sw/source/uibase/shells/basesh.cxx
-@@ -131,11 +131,34 @@
+@@ -131,11 +131,35 @@
  #include <frmatr.hxx>
  #include <editeng/lrspitem.hxx>
  #include <vcl/graphicfilter.hxx>
@@ -104,6 +104,7 @@ changes leave no mark on it. A match is looked for in the text
 +#include <comphelper/embeddedobjectcontainer.hxx>
 +#include <comphelper/storagehelper.hxx>
 +#include <com/sun/star/container/XChild.hpp>
++#include <com/sun/star/util/XModifiable2.hpp>
 +#include <com/sun/star/text/VertOrientation.hpp>
 +#include <editeng/ulspitem.hxx>
 +#include <fmtcntnt.hxx>
@@ -131,7 +132,7 @@ changes leave no mark on it. A match is looked for in the text
  #include <fmtrfmrk.hxx>
  #include <txtrfmrk.hxx>
  #include <translatehelper.hxx>
-@@ -1133,16 +1156,21 @@ SwNode* lcl_ElyAfterMatch(SwDoc& rDoc, const OUString& rFind)
+@@ -1133,16 +1157,21 @@ SwNode* lcl_ElyAfterMatch(SwDoc& rDoc, const OUString& rFind)
  {
      SwNodes& rNodes = rDoc.GetNodes();
      const SwNode* pBody = rNodes.GetEndOfContent().StartOfSectionNode();
@@ -161,7 +162,7 @@ changes leave no mark on it. A match is looked for in the text
          const SwNodeOffset nLast = pTop->IsStartNode() ? pTop->EndOfSectionIndex() : pTop->GetIndex();
          return rNodes[nLast + 1];
      }
-@@ -1205,6 +1233,199 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
+@@ -1205,6 +1234,203 @@ tools::Long lcl_ElyTextWidth(const SwDoc& rDoc)
      return rPage.GetFrameSize().GetWidth() - rLR.ResolveLeft({}) - rLR.ResolveRight({});
  }
  
@@ -335,22 +336,26 @@ changes leave no mark on it. A match is looked for in the text
 +    // In place: its frame, order, fonts and the selection stay.
 +    const ElyFormula aOld = lcl_ElyFormulaNow(rFormat, *oText);
 +    svt::EmbeddedObjectRef& rObject = lcl_ElyFormulaNode(rFormat).GetOLEObj().GetObject();
-+    bool bDone;
-+    bool bWhole = true;
 +    {
 +        // Laid out here, the view's own resize adds no step.
 +        ::sw::UndoGuard const aNoUndo(rDoc.GetIDocumentUndoRedo());
 +        const Size aSize = lcl_ElyWriteFormula(rObject, rFormula);
-+        bDone = !aSize.IsEmpty();
-+        if (!bDone)
-+            bWhole = !lcl_ElyWriteFormula(rObject, *oText).IsEmpty() || oText->isEmpty();
-+        const ElyFormula aFit = bDone ? lcl_ElyFitFormula(rFormat, aOld, aSize) : aOld;
++        if (aSize.IsEmpty())
++        {
++            // Its old text again is no change to the document.
++            const uno::Reference<util::XModifiable2> xModify(rObject.GetObject()->getComponent(), uno::UNO_QUERY);
++            if (!xModify)
++                return false;
++            xModify->disableSetModified();
++            const bool bWhole = !lcl_ElyWriteFormula(rObject, *oText).IsEmpty() || oText->isEmpty();
++            xModify->enableSetModified();
++            return bWhole;
++        }
++        const ElyFormula aFit = lcl_ElyFitFormula(rFormat, aOld, aSize);
 +        rSh.StartAllAction();
 +        lcl_ElyFrameFormula(rFormat, aFit);
 +        rSh.EndAllAction();
 +    }
-+    if (!bDone)
-+        return bWhole;
 +    if (rDoc.GetIDocumentUndoRedo().DoesUndo())
 +        rDoc.GetIDocumentUndoRedo().AppendUndo(
 +            std::make_unique<ElyUndoFormula>(rFormat, aOld, lcl_ElyFormulaNow(rFormat, rFormula)));
@@ -361,7 +366,7 @@ changes leave no mark on it. A match is looked for in the text
  /// Ely: `rUrl`'s picture in a new paragraph, as a character.
  bool lcl_ElyInsertImage(SwDoc& rDoc, const OUString& rUrl, const OUString& rAfter, tools::Long nWidth)
  {
-@@ -1247,6 +1468,24 @@ void SwBaseShell::Execute(SfxRequest &rReq)
+@@ -1247,6 +1473,24 @@ void SwBaseShell::Execute(SfxRequest &rReq)
      sal_uInt16 nSlot = rReq.GetSlot();
      switch(nSlot)
      {
