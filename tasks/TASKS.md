@@ -4302,13 +4302,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
 - 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
 - 假设 D：`ELY_UPDATE_KEY` 不放到租来的机器；云机器只编译、测试、出包，清单在台式机上签名与上传
-- 0.1.23 照 6c56bfa3 的安排发（Mac 两个任务，台式机的 Windows 与 WSL Ubuntu，只出 x86_64），R30.80 至 R30.85 不挡它；冻结时没有 `release-tests.sh` 通过记录的云机器，本版不用（advisor）
+- 0.1.23 照 6c56bfa3 的安排发（Mac 两个任务，台式机的 Windows 与 WSL Ubuntu；Linux 只出 x86_64）。R30.80 至 R30.83 不挡它：冻结后先做挡发布的余项，轮到 90 时这四条没做完的即跳过，在建下一节的那次提交里搬进下一节续做；冻结时没有 `release-tests.sh` 通过记录的云机器，本版不用（advisor）
 - 已知限制：ExoRig 机器最长开 24 小时、空闲 60 分钟即停，没有 SSH，只能经它的 Codex 代理下命令
 
-- [ ] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks、ubuntu 与 macOS 的 verify）
+- [ ] R30.76 main 的 CI 未绿：6c56bfa3 的 pr 败在 `tests/perf` 单测（checks 与 ubuntu、Windows、macOS 的 verify，四个任务同一条测试，运行 51703014047）
   - 查：本机重跑同一套单测，163 条里 1 条 error，`argparse` 以退出码 2 结束；起自 365d8235（R30.73）对 `tests/perf/firsts.py`、`tests/perf/baseline.py` 的改动，败的是 `test_firsts.py` 的 `test_a_failed_office_open_keeps_elys_record`
   - 因：R30.73 去掉了 `firsts.py` 的 `install`、`reboot` 参数，这条测试还在传 `install`
   - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
+  - 审 r1 打回三处，都在记录里，已改：漏记 Windows 的 verify；把假设 A、D 写成用户所定；R30.85 排在发布前却要发布后才做。测试的改动无缺陷
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
 - [ ] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
@@ -4333,9 +4334,6 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已测（2026-12-25T02:02Z）：`unshare` 加 `chroot` 可进 AlmaLinux 8.10（glibc 2.28），装上 gcc-toolset-15 与 Rust 1.100.1，C++ 与 Rust 小程序能编能跑；`gcc-toolset-15-runtime` 须跳过 `var/spool/mail`（改属组需 root）
   - 建引擎前先探两件事：停机恢复后工具链还在不在；带窗口的测试起不起得来
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
-
-- [ ] R30.85 0.1.23 发出后做：GitHub 工作流迁到上述机器（假设 C、D），由主会话派活，照 `scripts/release-here.sh` 的做法；`ci.sh` 拆成云上建到 `dist`、台式机签名上传；`tests/scripts/workflows.py` 随改
-  - 未定：产物怎样从 ExoRig 机器回到台式机并核对
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；该标签的 release 运行两个 macOS 任务皆 success，台式机 Windows、Linux 两端的日志按 `docs/standing.md` 的续做协议为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
@@ -4367,3 +4365,6 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
+
+- [ ] R30.85 （下一节做，不挡 0.1.23，在建下一节的那次提交里搬过去）GitHub 工作流迁到上述机器（假设 C、D），由主会话派活，照 `scripts/release-here.sh` 的做法；`ci.sh` 拆成云上建到 `dist`、台式机签名上传；`tests/scripts/workflows.py` 随改
+  - 未定：产物怎样从 ExoRig 机器回到台式机并核对
