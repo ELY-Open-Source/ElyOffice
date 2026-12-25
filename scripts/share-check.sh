@@ -19,8 +19,8 @@ esac
 [ -s "$id" ] || fail "has no built kernel ($id)"
 # Unset, configure ships the builder's account name.
 vendor=$(sed -n 's/^  --with-vendor=//p' "$root/scripts/build-libreoffice.sh")
-[ -n "$vendor" ] && tr -d '\r' <"$(dirname "$id")/$version" | grep -qxF "Vendor=$vendor" ||
-  fail "does not name $vendor as its vendor"
+named=$(tr -d '\r' <"$(dirname "$id")/$version" | grep '^Vendor=') || fail "names no vendor"
+[ -n "$vendor" ] && [ "$named" = "Vendor=$vendor" ] || fail "does not name only $vendor as its vendor"
 "$root/scripts/lo-configured.sh" "$src"
 "$root/scripts/apply-lo-patches.sh" --check "$src"
 echo "share-check.sh: $src is whole, kernel $(cat "$id")"

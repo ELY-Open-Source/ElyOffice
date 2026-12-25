@@ -83,6 +83,16 @@ attempt lagging ':'
 ! grep -q 'packaging reached' "$work/lagging.out" || fail "a lagging engine reached the release step"
 grep -q 'series check engines/lo-src' "$work/lagging.out" || fail "the lagging engine was not stopped by the series check"
 rm "$work/series-lags"
+# Packaging must take the kernel the check read.
+for name in ELY_LO_APP ELY_LO_DIR; do
+  (
+    export "$name=$work/elsewhere"
+    attempt "other-$name" ':'
+    [ "$status" -ne 0 ] || fail "$name exited 0"
+    ! grep -q 'packaging reached' "$work/other-$name.out" || fail "$name reached the release step"
+    grep -q "unset $name" "$work/other-$name.out" || fail "$name was not named: $(cat "$work/other-$name.out")"
+  )
+done
 # Linux: OpenSSL built against the container's glibc only.
 for row in "2.28 passes" "2.42 refused" "none refused"; do
   set -- $row
@@ -105,4 +115,4 @@ mv "$work/libcrypto.pc" "$share/engines/openssl/lib/pkgconfig/"
 [ "$status" -ne 0 ] || fail "a missing OpenSSL exited 0"
 grep -q 'no pinned OpenSSL in engines/openssl; run packaging/linux/container.sh scripts/build-openssl.sh' "$work/linux-missing.out" || fail "a missing OpenSSL was let through: $(cat "$work/linux-missing.out")"
 ! grep -q 'release tests ran' "$work/linux-missing.out" || fail "a missing OpenSSL ran the release tests"
-echo "ci-share: links pass; own builds, other and newline targets refused; a lagging series stops it; Linux's OpenSSL must match the container's glibc"
+echo "ci-share: links pass; own builds, other and newline targets refused; a lagging series or a kernel named elsewhere stops it; Linux's OpenSSL must match the container's glibc"

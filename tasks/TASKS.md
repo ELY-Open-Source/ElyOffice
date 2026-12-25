@@ -4360,6 +4360,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测（Mac Intel，内核 622a3cf7）：单独 2 次、8 个同时跑 16 次、16 个同时跑（负载约 50）16 次皆过，其中 4 次头一遍已排完、第二遍按住；`paged`、`stalled` 五条同跑过
   - 审 r1 打回两处（`tasks/reviews/R30-aq-r1.md`），已改：`noted` 从最后一次载入起收集，重开前那份文档的日志不算；`released` 只有页数超过已见最大值才重新计时
   - 改后同样再测（Mac Intel）：单独 2 次、8 个同时跑 16 次、16 个同时跑 16 次皆过，1 次用到重开；`paged`、`stalled` 五条同跑过
+  - 审 r2 通过（f0b17296，`tasks/reviews/R30-aq-r2.md`）
   - 完成标准：reviewer 过审；`python3 scripts/verify.py` 通过
 
 - [ ] R30.89 发布的 Linux 端在 WSL 上过不了测试门：`an_app_takes_the_checked_idle_engine_once` 读引擎的 autogroup，WSL 的内核没有这个文件（挡 0.1.23 的 Linux 端）
@@ -4376,6 +4377,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 因：`scripts/build-libreoffice.sh` 没给 `--with-vendor`，LibreOffice 的 configure 便取 `USERNAME` 或 `USER`
   - 改：配置项加 `--with-vendor=ZacharyZhang`（安装程序、winget、deb 已用的发行者名）；`scripts/share-check.sh` 核版本文件里的厂商名，不符即拒，故没重建的共享引擎过不了发布的门
   - 测：`tests/scripts/share-check-rules.sh` 改前败、改后在 Windows、WSL、Mac 皆过；`tests/scripts/ci-share.sh`、`tests/scripts/lo-configured.sh` 在 WSL 过；本机与 Mac arm64 的旧内核如预期被拒。`ci-share.sh` 在本机的 Git Bash 败于建不了符号链接
+  - 审 r1 打回两处（`tasks/reviews/R30-aq-r2.md`），已改：`scripts/ci.sh` 见到 `ELY_LO_APP` 或 `ELY_LO_DIR`（后者是 Windows、Linux 打包的同类变量）即拒绝，打包用的就是核过的内核；`scripts/share-check.sh` 要求厂商名只有一行且相符
+  - 改后再测：两处的用例改前皆败；改后 `tests/scripts/share-check-rules.sh` 在 Windows 与 WSL 过，`tests/scripts/ci-share.sh`、`tests/scripts/ci-upload.sh`、`tests/scripts/lo-configured.sh` 在 WSL 过；Mac 上没有再跑
   - 待办（12-25 01:00 起）：台式机、Mac 两棵树重建，WSL 新建；重建后核 Windows 内核文件的“公司”一栏已换（增量构建未必重编资源文件，没换就清掉资源再编）。各云机器上 daadef83 建的内核同样要重建，才能过新的检查
   - 完成标准：reviewer 过审；四棵发布用的树 `scripts/share-check.sh` 皆过；0.1.23 的安装包里查不到构建机账户名作厂商名
 

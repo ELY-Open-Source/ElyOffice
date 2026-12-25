@@ -47,10 +47,15 @@ echo 'Vendor=builder' >"$work/src/$(dirname "$id")/$version"
 ! check || fail "a kernel naming its builder's account passed"
 grep -q 'run scripts/build-libreoffice.sh' "$work/out" || fail "no way out named for the vendor: $(cat "$work/out")"
 ! grep -q builder "$work/out" || fail "the account name was printed"
+for other in 'Vendor=builder' 'Vendor='; do
+  whole
+  echo "$other" >>"$work/src/$(dirname "$id")/$version"
+  ! check || fail "a kernel with a second vendor line, $other, passed"
+done
 whole
 : >"$work/elsewhere"
 ! check || fail "a tree configured elsewhere passed"
 whole
 : >"$work/series-lags"
 ! check || fail "a tree behind the series passed"
-echo "PASS: share-check.sh passes a whole tree and refuses one without .git, configuration, workdir, kernel id, version file, with another vendor, configured elsewhere, or behind the series"
+echo "PASS: share-check.sh passes a whole tree and refuses one without .git, configuration, workdir, kernel id, version file, with another or a second vendor, configured elsewhere, or behind the series"

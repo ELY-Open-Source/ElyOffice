@@ -114,6 +114,13 @@ else
   ${inside[@]+"${inside[@]}"} scripts/fetch-tessdata.sh
   ${inside[@]+"${inside[@]}"} scripts/build-libreoffice.sh
 fi
+# Packaging must take the kernel checked here.
+for name in ELY_LO_APP ELY_LO_DIR; do
+  [ -z "${!name:-}" ] || {
+    echo "ci.sh: $name names another kernel; unset $name" >&2
+    exit 1
+  }
+done
 # Shared engines may lag the series or lose their tree.
 scripts/share-check.sh engines/lo-src
 
