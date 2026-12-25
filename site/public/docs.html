@@ -46,7 +46,10 @@ ely-doc text replace FILE FIND WITH
 ely-doc text append FILE TEXT [--style STYLE]
 ely-doc format FILE FIND PROPERTY=VALUE ...
 ely-doc table insert FILE DATA [--after FIND] [--header]
-ely-doc image insert FILE IMAGE [--after FIND] [--width SIZE]</code></pre>
+ely-doc image insert FILE IMAGE [--after FIND] [--width SIZE]
+ely-doc formula insert FILE FORMULA [--after FIND]
+ely-doc formula list FILE [--json]
+ely-doc formula set FILE N FORMULA</code></pre>
         <ul>
           <li><code>text get</code> prints the body text, one paragraph per line; <code>--json</code> prints a JSON array of <code>{"style", "text"}</code> objects. Footnotes, comments, text frames and deleted tracked changes are left out.</li>
           <li><code>text replace</code> changes every exact, case-matched <code>FIND</code> (non-empty, within one paragraph) to <code>WITH</code>; newlines in <code>WITH</code> start new paragraphs in the same style. Fails when there is no match.</li>
@@ -194,7 +197,10 @@ ely-doc text replace FILE FIND WITH
 ely-doc text append FILE TEXT [--style STYLE]
 ely-doc format FILE FIND PROPERTY=VALUE ...
 ely-doc table insert FILE DATA [--after FIND] [--header]
-ely-doc image insert FILE IMAGE [--after FIND] [--width SIZE]</code></pre>
+ely-doc image insert FILE IMAGE [--after FIND] [--width SIZE]
+ely-doc formula insert FILE FORMULA [--after FIND]
+ely-doc formula list FILE [--json]
+ely-doc formula set FILE N FORMULA</code></pre>
         <ul>
           <li><code>text get</code> 输出正文，一段一行；加 <code>--json</code> 输出每段含 <code>style</code> 与 <code>text</code> 的 JSON 数组。脚注、批注、文本框与已删除的修订不在其中。</li>
           <li><code>text replace</code> 把正文里每处 <code>FIND</code>（不为空、区分大小写、不跨段）换成 <code>WITH</code>；<code>WITH</code> 可带换行，每处换行起新段并沿用原段样式；一处也没有即报错。</li>
