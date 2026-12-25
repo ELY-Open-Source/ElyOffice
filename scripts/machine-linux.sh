@@ -1,14 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 # A Linux x86_64 sandbox without root, made ready to release.
-rev=${1:?usage: machine-linux.sh commit [--reuse | --unpack new-directory]}
-mode=${2:-build}
-[[ $rev =~ ^[0-9a-f]{40}$ ]] || { echo "machine-linux.sh: $rev is not a full commit" >&2; exit 1; }
+mode=${1:-build}
+[[ $mode == build || $mode == --reuse || $mode == --unpack ]] || {
+  echo "usage: machine-linux.sh [--reuse | --unpack new-directory]" >&2
+  exit 1
+}
 [[ $EUID == 1000 && $HOME == /home/exorig && $(uname -m) == x86_64 ]] || {
   echo "machine-linux.sh: only for the x86_64 sandbox whose user is exorig, 1000" >&2
   exit 1
 }
 here=$(cd "$(dirname "$0")/.." && pwd)
+# Source, package lists and cargo all come from this commit.
+rev=$(git -C "$here" rev-parse HEAD)
+dirty=$(git -C "$here" status --porcelain)
+[[ -z $dirty ]] || { printf 'machine-linux.sh: %s is not clean:\n%s\n' "$here" "$dirty" >&2; exit 1; }
 pins=$here/packaging/linux/machine
 fork_rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' "$here/packaging/linux/Dockerfile")
 [[ $fork_rev =~ ^[0-9a-f]{40}$ ]] || { echo "machine-linux.sh: no cargo revision in the Dockerfile" >&2; exit 1; }
@@ -16,7 +22,7 @@ B=/workspace/boot
 D=/workspace/ely-logs
 A=$B/engines
 W=/workspace/ely2
-mkdir -p "$D"
+mkdir -p "$D" "$B"
 export LC_ALL=C
 stamp(){ date -u +%FT%TZ; }
 stage() (
@@ -50,8 +56,7 @@ unpack(){
   zstd -dc headers.zst | tar -xpf - -C "$dest"
   grep -Fx "# kernel $(cat "$dest/engines/lo-src/instdir/program/ely-kernel-id")" SHA256SUMS
 }
-if [[ $mode == --unpack ]]; then stage unpack unpack "${3:?new absolute destination}"; exit 0; fi
-[[ $mode == build || $mode == --reuse ]]
+if [[ $mode == --unpack ]]; then stage unpack unpack "${2:?new absolute destination}"; exit 0; fi
 ok_setup(){ [[ -L ~/ely && $(readlink -f ~/ely) == "$W" && -x $W/enter && -x $W/testenv && -x $W/withmedia && -x $W/skcmd ]] && grep -Fx "$rev" "$W/revision"; }
 setup(){
   if [[ ! -d $W ]]; then mkdir "$W"; echo "$rev" >"$W/revision"; fi
@@ -102,9 +107,19 @@ cd -L ~/ely
 R=$PWD/ElyOffice
 E=$R/engines
 K=$E/lo-src/instdir/program/ely-kernel-id
-ok_clone(){ [[ -d $R/.git && $(git -C "$R" rev-parse HEAD) == "$rev" && $(git -C "$R" rev-parse --is-shallow-repository) == false ]]; }
+ok_clone(){
+  local dirty
+  [[ -d $R/.git && $(git -C "$R" rev-parse HEAD) == "$rev" && $(git -C "$R" rev-parse --is-shallow-repository) == false ]] || return 1
+  dirty=$(git -C "$R" status --porcelain) || return 1
+  echo "$dirty"
+  [[ -z $dirty ]]
+}
 clone(){
-  git clone --no-checkout https://github.com/ELY-Open-Source/ElyOffice.git "$R"
+  # Not git clone: enter may have made target/ here.
+  git init -q "$R"
+  git -C "$R" config remote.origin.url https://github.com/ELY-Open-Source/ElyOffice.git
+  git -C "$R" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  git -C "$R" fetch --tags origin
   git -C "$R" checkout --detach "$rev"
   ok_clone
 }
@@ -198,17 +213,17 @@ chmod -R a+rX /opt/rustup /opt/cargo
 touch /.rust
 ROOT
 }
-ok_fork(){ [[ -f alma/.fork ]] && ./enter cargo --version | grep -F huacnlee/cargo; }
+ok_fork(){ ./enter cargo --version | grep -F huacnlee/cargo | grep -F "(${fork_rev:0:7}"; }
 fork(){
   ./enter env CARGO_BUILD_JOBS=8 FORK_REV="$fork_rev" bash -euo pipefail <<'FORK'
 cd /tmp
-CARGO_HOME=/tmp/fork-home cargo +1.100.0 install --locked --features all-static --root /tmp/fork --git https://github.com/huacnlee/cargo --rev "$FORK_REV" cargo
+# rustup run: cargo may already be the fork.
+CARGO_HOME=/tmp/fork-home rustup run 1.100.0 cargo install --force --locked --features all-static --root /tmp/fork --git https://github.com/huacnlee/cargo --rev "$FORK_REV" cargo
 /tmp/fork/bin/cargo --version | grep -F huacnlee/cargo
-mv /opt/cargo/bin/cargo /opt/cargo/bin/cargo.rustup
+[[ -e /opt/cargo/bin/cargo.rustup ]] || mv /opt/cargo/bin/cargo /opt/cargo/bin/cargo.rustup
 mv /tmp/fork/bin/cargo /opt/cargo/bin/cargo
-cargo --version | grep -F huacnlee/cargo
-touch /.fork
 FORK
+  ok_fork
 }
 ok_refs(){
   local cmd name url sha rest
@@ -267,29 +282,25 @@ stream(){
 header_stream(){
   tar --format=pax --sort=name --pax-option=delete=atime,delete=ctime,exthdr.name=%d/PaxHeaders/%f -cf - engines/mupdf-src/include
 }
-# The PDF worker builds C against these patched headers.
-headers(){
-  (cd "$R"; header_stream | zstd -5 >"$A/headers.zst")
-  cd "$A"
-  [[ $(stat -c%s headers.zst) -le 47185920 ]]
-  sha256sum headers.zst >>SHA256SUMS
-}
 pack(){
   cd "$R"
   local out
   out=$(mktemp -d "$W/pack.XXXXXXXX")
   stream | zstd -T6 -5 | split -b 45M -d -a 4 - "$out/piece-"
+  # The PDF worker builds C against these patched headers.
+  header_stream | zstd -5 >"$out/headers.zst"
   cd "$out"
-  { echo "# commit $rev"; echo "# kernel $(cat "$K")"; sha256sum piece-*; } >SHA256SUMS
-  [[ ! -e $A ]]
+  [[ $(stat -c%s headers.zst) -le 47185920 ]]
+  { echo "# commit $rev"; echo "# kernel $(cat "$K")"; sha256sum piece-* headers.zst; } >SHA256SUMS
+  # One that failed ok_pack makes way.
+  [[ ! -e $A ]] || mv -T "$A" "$(mktemp -d "$W/replaced.XXXXXXXX")"
   mv -T "$out" "$A"
-  stage headers headers
 }
 ok_pack(){ [[ -s $A/SHA256SUMS ]] && (parts && grep -Fx "# kernel $(cat "$K")" SHA256SUMS); }
 compare(){
   local scratch
   scratch=$(mktemp -d "$W/verify.XXXXXXXX")
-  bash "$here/scripts/machine-linux.sh" "$rev" --unpack "$scratch/tree"
+  bash "$here/scripts/machine-linux.sh" --unpack "$scratch/tree"
   (cd "$R"; stream | sha256sum) >"$scratch/original"
   (cd "$scratch/tree"; stream | sha256sum) >"$scratch/restored"
   cat "$scratch/original" "$scratch/restored"

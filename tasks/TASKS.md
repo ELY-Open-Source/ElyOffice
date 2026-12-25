@@ -4567,6 +4567,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 全量测试通过（d233d58f 加恢复的六个文件，2026-12-25T05:32Z 至 05:49Z，约 17 分）：`scripts/release-tests.sh` 退出码 0，工作区 3598 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d6f668dd；`CARGO_BUILD_JOBS=8` 时内存最低余 9.9 GiB
   - 构建分支已恢复入库（2026-12-25）：Dockerfile、`bundle.sh`、`package.sh`、`depends.tsv`、`build-openssl.sh`、`fetch-git-lfs.sh`；`tests/scripts/linux-pins.sh` 核两种架构的 8 个下载，它原在 `package.sh` 里找早已移到 `bundle.sh` 的 `--runtime-file`，一并改正。只恢复构建，发布与更新清单未加，“不出 arm64”的决定不动
   - 装机脚本 `scripts/machine-arm.sh`（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
+  - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
@@ -4620,6 +4621,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 演练过（2026-12-25T06:41:01Z 至 07:25:48Z，44 分 47 秒，新克隆 901eff38 加 R30.81 的改动）：`scripts/ci.sh linux v0.1.22` 退出码 0，工作区 3597 过、vendor 1363 过，0 败；四种包与清单齐，338 个 ELF 皆不超 GLIBC 2.28；`SHA256SUMS` 的散列 720099c7；内存最高 6.43 GiB；没有上传，没有放密钥
   - 停机恢复没有在搬进 `/workspace/ely` 之后试过，移到 R30.90 的待办
   - 装机脚本入库（用户 2026-12-25 要）：`scripts/machine-linux.sh`，取自该机重建时用的脚本，包名单移到 `packaging/linux/machine/`，huacnlee/cargo 的版本改从 `packaging/linux/Dockerfile` 读（两处统一为 0.103.0-5）。只作备用：现有机器不停、不删，到时限后环境没保住才用。待办：在另开的一台空机上从头跑到 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时，跑完只删这一台
+  - 审 r1 打回九处（`tasks/reviews/R30-bg-r1.md`，与 R30.82 合审），已改。本脚本：提交取自脚本自己的检出，不再作参数，检出不干净即拒；先建 `/workspace/boot`；克隆改为就地 `git init` 加 `fetch`，可重跑；引擎块与头文件归档一起写好才移到位，核不过的旧块移开；源码树有改动即拒；huacnlee/cargo 核到提交号。在 WSL Ubuntu 上抽出克隆与打包的函数对照：旧版在“目录已有 target/”“树有改动”“打包断在头文件”三种情形出错，新版九项都对。整份脚本仍没有跑过
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
@@ -4653,11 +4655,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 停机再恢复（ExoRig Linux，2026-12-25T10:20Z 至 10:22Z）：停机快照存成（第 25 份），46 秒恢复为 running；但 `./enter` 退出 32：`mount: alma/proc: mount point does not exist`，恢复后少了这个挂载点
   - 查明（该机，2026-12-25T10:27Z）：停机恢复保不住编译环境，不止空目录。`/workspace/ely` 停机前 521052 个文件、56500 个目录，恢复后整个 `/workspace` 只剩 34440 个文件、3573 个目录；符号链接、硬链接、`.git`、引擎、内核源码与构建树、`target` 全无，抽核的 201 个散列缺 193 个。所见的规则：约 50 MiB 以上的文件、符号链接、硬链接、空目录、`node_modules`、`__pycache__` 不存，时间戳不留；ExoRig 的实现未知
   - 我的错：停机前只核过 `/workspace` 读得全、快照报成功，没有先把引擎取到别处；该机的引擎与环境因此全失，须重建。0.1.22 演练的安装包早已取到 Mac，不受影响
-  - 改：不再靠停机保留。10:29Z 起该机写 `/workspace/boot/bootstrap.sh`（空机器一次建到能跑 `ci.sh linux`）并从头真跑，引擎切成不超 45 MiB 的块存 `/workspace/boot/engines`，再跑全量测试；发版那晚在新开或恢复的机器上照它重建
+  - 改：不再靠停机保留。10:29Z 起该机写 `/workspace/boot/bootstrap.sh`（空机器一次建到能跑 `ci.sh linux`）并从头真跑，引擎切成不超 45 MiB 的块存 `/workspace/boot/engines`，再跑全量测试；只在环境没保住时才照它重建（用户 2026-12-25 定）
   - Windows 机的引擎（f401c9ca，内核 77e770f0）已打包并取到 Mac 的 `~/ely-ci/cloud-engines/windows-f401c9ca`（该机，未入库；17 块，3055423824 字节，整包 SHA-256 d6acf023）：云上解开后 198639 个文件与原件散列皆同；须还原到 `C:\ely\ElyOffice`，`config_host.mk` 记着这个绝对路径。没有从还原的那份跑过测试或打包；Visual Studio、Rust、Cygwin 不在包里
   - Linux 机从空的树重建成（baafb7f8，2026-12-25T10:31Z 至 11:38Z，1 小时 7 分 14 秒，内核编译占 39 分 29 秒）：`scripts/share-check.sh` 过，内核 f3a096f1，厂商名相符；`scripts/release-tests.sh` 退出码 0，工作区 3603 过、vendor 1363 过，0 败、16 忽略；内存最高 11.45 GiB
   - `bootstrap.sh`（SHA-256 aa66c357）存在 `.work/r3090/boot/`（本机，未入库）与 Mac 的 `~/ely-ci/cloud-engines/linux-baafb7f8`（该机，未入库），引擎块同在后者。未核：脚本中途补过一行，改后的整份没有在另一台空机器上从头跑过；引擎块不含内核的源码与配置，过不了 `share-check.sh`，不能单靠它发版
-  - 定：发版那晚新开一台 Linux 机，照 `bootstrap.sh` 从头建，再跑 `ci.sh linux`（演练 45 分钟），合计约两小时
+  - 定（用户 2026-12-25 改）：现有机器继续用，不主动停、不删；到 24 小时上限后环境没保住，才新开一台 Linux 机，照 `scripts/machine-linux.sh` 从头建（上次 1 小时 7 分），再跑 `ci.sh linux`（演练 45 分钟）。原定发版那晚必新开一台，作废
   - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
   - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销

@@ -16,6 +16,7 @@ export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
 inside=packaging/linux/container.sh
 mkdir -p target
 times=$root/target/machine-arm.tsv
+pidfile=$root/target/dockerd.pid
 step='' started='' daemon=''
 now() { date -u +%FT%TZ; }
 record() { [ -z "$step" ] || printf '%s\t%s\t%s\t%s\n' "$step" "$started" "$(now)" "$1" | tee -a "$times"; }
@@ -27,17 +28,18 @@ at() {
 finish() {
   local code=$?
   record "$code"
-  [ -z "$daemon" ] || sudo kill "$(cat /var/run/docker.pid)"
+  [ -z "$daemon" ] || [ ! -s "$pidfile" ] || sudo kill "$(cat "$pidfile")"
 }
 trap finish EXIT
 
 at packages
 sudo apt-get update -q
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
-  build-essential pkg-config git curl python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev \
+  build-essential pkg-config git curl procps python3 docker.io libdbus-1-dev libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev \
   perl dbus-daemon libglib2.0-bin desktop-file-utils xdg-user-dirs xvfb mesa-vulkan-drivers fonts-noto-cjk \
   libgstreamer-plugins-base1.0-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
-if ! command -v node >/dev/null; then
+least=$(awk '$1 == "least" && $2 == "node" { print "v" $3 }' scripts/doctor.sh)
+if ! command -v npm >/dev/null || ! printf '%s\n' "$least" "$(node --version)" | sort -VC; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
   sudo apt-get install -y -q nodejs
 fi
@@ -57,21 +59,28 @@ if ! command -v rustup >/dev/null; then
 fi
 channel=$(awk -F'"' '$1 ~ /^channel/ { print $2 }' rust-toolchain.toml)
 rustup toolchain install "$channel" --profile minimal -c rustfmt,clippy --no-self-update
-if [[ $(cargo --version) != *huacnlee/cargo* ]]; then
-  rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' "$dockerfile")
+rev=$(sed -nE 's/.*--rev ([0-9a-f]{40}) cargo.*/\1/p' "$dockerfile")
+forked() { [[ $(cargo --version) == *"(${rev:0:7}"*huacnlee/cargo* ]]; }
+if ! forked; then
   rustup toolchain install 1.100.0 --profile minimal --no-self-update
-  cargo +1.100.0 install --locked --features all-static --root "$root/target/fork" \
+  # rustup run: cargo may already be the fork.
+  rustup run 1.100.0 cargo install --force --locked --features all-static --root "$root/target/fork" \
     --git https://github.com/huacnlee/cargo --rev "$rev" cargo
   mv "$root/target/fork/bin/cargo" "$HOME/.cargo/bin/cargo"
 fi
-[[ $(cargo --version) == *huacnlee/cargo* ]] || { echo "machine-arm.sh: $(cargo --version) is not huacnlee/cargo" >&2; exit 1; }
+forked || { echo "machine-arm.sh: $(cargo --version) is not huacnlee/cargo $rev" >&2; exit 1; }
 
 at docker
 if ! docker info >/dev/null 2>&1; then
+  if pgrep -x dockerd >/dev/null; then
+    echo "machine-arm.sh: dockerd runs but $(id -un) cannot reach it; join the docker group, sign in again" >&2
+    exit 1
+  fi
   # The root disk's overlay cannot hold Docker's own.
   data=/var/lib/docker
   [ ! -d /scratch ] || data=/scratch/docker
-  sudo dockerd --data-root "$data" -G "$(id -gn)" >target/dockerd.log 2>&1 &
+  sudo rm -f "$pidfile"
+  sudo dockerd --pidfile "$pidfile" --data-root "$data" -G "$(id -gn)" >target/dockerd.log 2>&1 &
   daemon=1
   for _ in $(seq 60); do
     docker info >/dev/null 2>&1 && break
