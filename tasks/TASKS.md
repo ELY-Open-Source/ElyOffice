@@ -4445,6 +4445,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测（`crates/ely-office/src/panel.rs`）：真的字体框里，当前字体的名字含着要搜的名字、又排在前面（即“新宋体”与“宋体”的情形；样本字体只有 alias.ttf，故以“新别名黑体”与“别名黑体”代），键入后回车，字体框发出的 `format.font` 命令带的是所搜字体列出的名字；命令由测试替身记下，没有经过真内核，那一步在 R30.101 的待办
   - 已测（Mac arm64，6307d532 加本改动）：新用例在 pin 8756fcc6 上败（送出当前字体），b9ea75c1 上过；`ely-office` panel 10 过、`ely-ui` settings 45 过，全工作区 clippy -D warnings 过
   - 审 r1 打回一处（`tasks/reviews/R30-az-r1.md`），属实，已改：上面“测”一行原写成内核收到
+  - 审 r2 通过（325dd939，`tasks/reviews/R30-az-r2.md`）；已推送，待两边的 CI
   - 完成标准：reviewer 过审，推送后 main 的 CI 与组件库的 CI 为绿
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
