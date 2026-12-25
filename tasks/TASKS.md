@@ -4302,6 +4302,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00（用户 2026-12-24 21:28 纽约再定：三台先完整开始编译，再改其他的）；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
 - 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
 - 用户 2026-12-25 00:15 纽约定（取代原假设 D）：0.1.23 起 Windows x64、Linux x86_64 就在云机器上编译与全量测试，不用台式机与 WSL；签名密钥不放上云，签名只在 Mac 的 worker 上做
+- 本节没写在哪台机器跑的 verify 与全量测试，照 `docs/standing.md`“在哪里跑”
 - 0.1.23 由 Mac 与云机器发（上一行），故 R30.80、R30.81 与 R30.96 挡 0.1.23；先前依 advisor 定的“0.1.23 照 6c56bfa3 的安排、云机器不挡它”作废
 - 已知限制：ExoRig 机器最长开 24 小时、空闲 60 分钟即停，没有 SSH，只能经它的 Codex 代理下命令
 
@@ -4344,7 +4345,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.79 组件库 main 在 8756fcc6（pin 为 0cc3a837，其间只改它自己的扫描记录）：换 pin。crates.io 的 gpui 0.3.0 与 `Cargo.toml` 相同
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin，皆为 8756fcc6；两提交之间只有组件库的扫描记录多一行，无代码。`cargo metadata --locked` 过，31 个包都在新提交
   - 审 r1 通过（93beaf32，`tasks/reviews/R30-ao-r1.md`，与 R30.86 合审）；已推送，待 verify
-  - 完成标准：reviewer 过审，`python3 scripts/verify.py` 通过（编译只在纽约 01:00 起跑，本机届时跑）
+  - 完成标准：reviewer 过审，`python3 scripts/verify.py` 通过
 
 - [x] R30.86 Dependabot 警报 24（medium，2026-12-23T05:19Z，GHSA-67xj-gfww-g738）：`site/video/update-0.1.5/package-lock.json` 的 postcss-selector-parser 7.1.6 落在 >=7.0.0 <7.1.8（选择器解析可被拖慢），修于 7.1.8。只是旧版视频工程的依赖，不进安装包、官网
   - 改：锁文件换 7.1.8；它不再依赖 cssesc，该条随删。拷到 `.work` 以 `npm ci --ignore-scripts` 装过、`npm audit` 0 个漏洞、`npm ls` 只有 7.1.8、`npm install --package-lock-only` 不再改锁文件，用完即删
@@ -4389,6 +4390,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测（Mac arm64，990fbfe7 加本条改动）：`stalls` 两条与 `cpu` 一条过，两个 crate 的 clippy 过；macOS 走的就是没有等待时间的分支。Linux 上未编译、未跑，随云机器的全量测试跑
   - 审 r1 打回两处（`tasks/reviews/R30-ar-r1.md`），已改：测试原以被测的 `thread_waited` 判断系统能力，它若一律回 None 也会过，改为直接看文件；R30.73、R30.89、R30.93、R30.90、R30.85 里仍指向台式机与 WSL 的待办与完成标准已改
   - 改后再测（Mac arm64）：同样三条过，两个 crate 的 clippy 过；Linux 上仍未编译、未跑
+  - 审 r2 打回一处（`tasks/reviews/R30-ar-r2.md`），代码无缺陷：R30.79 的完成标准仍写在本机跑 verify，已改
+  - 因（advisor 核过）：上轮以“台式机、WSL”等词查一个意思上的矛盾，写“本机”的那行便漏；且在哪里跑散写在各条里。这次把本节未完条目写到机器、verify、时段的行逐条看过，规定只写在 `docs/standing.md`，其中审查与批两行原写的“本机、Mac、WSL Ubuntu”同改；讲发布脚本的行归 R30.96
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
 - [ ] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
