@@ -4302,7 +4302,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 迁移（用户 2026-12-24 21:08 纽约定：协作与定时任务回到 Lody；Windows x64 在 ExoRig `wrk-95b18882`，Linux x86_64 在 ExoRig Linux，Linux arm64 在 Lody 云机器雷电芽衣，macOS 仍在 Mac；GitHub 工作流迁到这些机器；环境配好后先跑一次全量编译与测试）。顺序自上而下。假设，查不到确认处，取推荐项：
 - 假设 A：用户点名 Linux arm64，即恢复该端，取代 2026-11-16“Linux 不出 arm64”；从 0.1.24 起发（advisor：带引擎的全量测试没跑过，更新清单一旦发出就得一直供）；Windows arm64 仍不出
-- 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00（用户 2026-12-24 21:28 纽约再定：三台先完整开始编译，再改其他的）；发版的编译、推标签与发布仍只在纽约 01:00 至 09:00
+- 假设 B：环境配好后的这次全量编译与测试是用户直接要求的，不等 01:00（用户 2026-12-24 21:28 纽约再定：三台先完整开始编译，再改其他的）；发版的编译、推标签与发布的时段限制由用户 2026-12-25 取消，24 小时都可以
 - 假设 C：外部 PR 的代码不可信，仍在 GitHub 托管机器上跑，不进带登录凭据的机器（常设决定“PR 从不上自托管机器”不变）。advisor 建议 main 推送的 `pr.yml` 与 `star-history.yml` 也留在托管机器：运行器离线时任务排队，main 就不绿；这比用户说的“全部迁”窄，在 R30.85 定
 - 用户 2026-12-25 00:15 纽约定（取代原假设 D）：0.1.23 起 Windows x64、Linux x86_64 就在云机器上编译与全量测试，不用台式机与 WSL；签名密钥不放上云，签名只在 Mac 的 worker 上做
 - 本节没写在哪台机器跑的 verify 与全量测试，照 `docs/standing.md`“在哪里跑”
@@ -4560,6 +4560,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 进行中（07:30Z 起）：6307d532 上增量重编内核（厂商名），重跑缺 `python3` 的几条，SYSTEM 账户
   - 待用户定：以普通用户跑全量测试，须在该机新建本地用户、给它批处理登录权与 `C:\ely` 的修改权；自动模式的权限检查拦下了，没有做。不建则 `scripts/release-tests.sh` 在该机过不了，挡 0.1.23
   - 内核已重编（见 R30.105）。全量测试仍等以普通用户跑；ElyDoc 四条字体测试在 SYSTEM 账户下 3 过 1 败（f401c9ca），败的一条多出 `MS Shell Dlg`
+  - 改（2026-12-25 上午，纽约）：不建用户，改从根因修，全量仍在该机现有的 SYSTEM 账户下跑，取代上面“待用户定”。① `crates/ely-lok/src/worker/teardown.rs` 收尾时用 `std::env::temp_dir()` 取临时目录，Windows 对 SYSTEM 不看 `TMP`，回 `C:\Windows\SystemTemp`，与应用给的目录不符即拒；改为读应用设的 `TMPDIR`，“须在本 profile 的 `tmp` 下”的检查不变。② ElyDoc 的 `the_free_fonts_are_not_missing_but_an_unknown_font_is` 不计 `MS Shell Dlg`（SYSTEM 的界面字体，不是文档的）。③ `ely-platform` 的账户名测试比的是 `USERNAME`，该机它是以 `$` 结尾的机器账户名，只在测试进程里设 `USERNAME=SYSTEM`
+  - 自动模式的权限检查两次拦下新建用户，没有做；进行中：在 2840a1a6 加上述改动上跑 clippy 与 `scripts/release-tests.sh`
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
