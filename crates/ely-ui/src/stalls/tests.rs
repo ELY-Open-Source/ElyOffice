@@ -1,9 +1,14 @@
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-use ely_platform::cpu::{thread_time, thread_waited};
+use ely_platform::cpu::thread_time;
 
 use super::{Beat, Late};
+
+/// Whether this kernel counts run delay, read apart from `thread_waited`.
+fn counts_run_delay() -> bool {
+    cfg!(target_os = "linux") && std::path::Path::new("/proc/thread-self/schedstat").exists()
+}
 
 /// Runs `span` of this thread's CPU; other tests share it.
 fn busy(span: Duration) {
@@ -61,9 +66,9 @@ fn a_thread_blocked_on_a_lock_stalls() {
         !matches!(late, Late::Starved { .. }),
         "a block is a stall: {late}"
     );
-    let (told, says) = match thread_waited().expect("a run delay") {
-        Some(_) => (matches!(late, Late::Blocked { .. }), "blocked"),
-        None => (matches!(late, Late::Held { .. }), "held"),
+    let (told, says) = match counts_run_delay() {
+        true => (matches!(late, Late::Blocked { .. }), "blocked"),
+        false => (matches!(late, Late::Held { .. }), "held"),
     };
     assert!(
         told && late
@@ -78,7 +83,7 @@ fn a_thread_blocked_on_a_lock_stalls() {
 fn a_thread_kept_off_its_cpu_is_starved_not_a_stall() {
     use std::sync::atomic::{AtomicBool, Ordering};
 
-    if thread_waited().expect("a run delay").is_none() {
+    if !counts_run_delay() {
         eprintln!("SKIP: this kernel keeps no run delay");
         return;
     }
