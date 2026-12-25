@@ -16,7 +16,7 @@ scripts/review.sh ID 轮次 路径  已停用，现行审查见 `docs/standing.m
 scripts/apply-lo-patches.sh [--check] engines/lo-src  源码已到补丁序列第几个，补上其余（构建脚本调用）；--check 只核不打：须在钉住的提交上且带全序列，否则说缺哪几个并失败（ci.sh 核共享引擎）；两种都拒绝序列之外的已跟踪文件与钉住提交不同的树，并点名这些文件
 scripts/lo-extras.sh 内核目录  列出构建会裁掉、却在内核里的扩展（dict-en 以外的词典，dict-en 里的 Lightproof 等）；build-libreoffice.sh 照它裁，kernel-id.sh 见有即拒
 scripts/lo-configured.sh engines/lo-src  该树是否在此处配置的：`config_host.mk` 记的 SRCDIR 不是它的实际路径（树搬过、配置时的目录已删）即失败并点名两处（构建脚本调用；手动 make 前也可先跑）
-scripts/lo-resources.sh engines/lo-src  Windows 的资源（文件属性里的厂商名）比 `config_host.mk` 旧时，更新 `include/default.rc` 的时间，使 make 重编它们；make 只看 .rc，不看传给它的厂商名（build-libreoffice.sh 在 make 前调用）
+scripts/lo-resources.sh engines/lo-src  `include/default.rc` 不比 `config_host.mk` 新，即重新配置过，就更新它的时间，使 make 重编 Windows 的资源（文件属性里的厂商名），每次配置只一回；缺该文件即失败；make 只看 .rc，不看传给它的厂商名（build-libreoffice.sh 在 make 前调用）
 packaging/linux/container.sh 命令  在 AlmaLinux 8 里运行：本身已是 AlmaLinux 8（没有 Docker 的云机器）即就地以只含所需变量的环境跑，否则进 Docker 镜像（glibc 2.28，gcc-toolset-15 把新的 libstdc++ 符号静态链入；cargo 是镜像里从源码建的 huacnlee/cargo，其发布版要 glibc 2.34；产物与本机同在 target/release，镜像里再建即换回）
 packaging/linux/package.sh 应用  出该应用的 AppDir 与包的依赖（在容器里运行）；依赖带 glibc 的版本下限（包内文件所需的最高版本）；libdbus 与它载入的库用系统的；`bundle.sh` 再出装全部应用的 `ely-office` 包（deb、rpm、Arch）与一个 `ElyOffice-版本-linux-架构.AppImage`，三个文档应用共用一份内核
 packaging/sign.sh 清单...       先建签名程序，再只把 ELY_UPDATE_KEY 交给它，写出每份更新清单的 .sig（upload.sh 上传前调）

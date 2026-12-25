@@ -4452,8 +4452,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.103 Windows 云机器测试与内核查出的两处（挡 0.1.23）：ElyDoc 选替代字体的测试点错行；厂商名变了，内核文件的“公司”一栏不变
   - 因一：对话框里每个缺失字体一行，各行共用一个测试标记，缺两种以上时点到的是最后一行；断言又写死只缺一种。该机多缺一种界面字体，故必败，与账户无关
   - 因二：LibreOffice 的 `.res` 只依赖 `.rc`，厂商名由命令行传入，变了 make 不知道；重新配置后 306 个 `.res` 照旧
-  - 改：行的标记带上字体名（`apps/ely-doc/src/stand_ins.rs`），测试文档缺两种字体；`scripts/lo-resources.sh` 在 make 前见到比配置旧的资源即更新 `include/default.rc` 的时间，不删任何文件，由 `scripts/build-libreoffice.sh` 调用
+  - 改：行的标记带上字体名（`apps/ely-doc/src/stand_ins.rs`），测试文档缺两种字体；`scripts/lo-resources.sh` 在 make 前见到 `include/default.rc` 不比配置新，即更新它的时间，每次配置只一回，不删任何文件，由 `scripts/build-libreoffice.sh` 调用
   - 测：`tests/scripts/lo-resources.sh` 在 Windows、WSL、Mac 过，已接进 `pr.yml`；`a_picked_stand_in_is_saved_and_named_until_automatic_again` 用两种缺失字体的文档，在 Mac arm64 带内核跑：旧标记败（等不到所选字体存下），改后字体四条全过，`ely-doc` clippy 过
+  - 审 r1 打回一处（`tasks/reviews/R30-ba-r1.md`），属实，已改：原以资源文件与配置比新旧，停建目标遗留的旧资源会使每次构建都重编；改为只比 `default.rc` 与配置。新用例在上一版脚本上败，改后在 Windows、WSL、Mac 过
   - 待办：Windows 云机器上增量重编内核，核 `soffice.bin`、`sal3.dll`、`mergedlo.dll` 的“公司”为厂商名，`scripts/share-check.sh` 过；该测试在那里过
   - 完成标准：reviewer 过审，上面待办做完
 

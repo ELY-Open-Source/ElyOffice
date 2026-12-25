@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Resources older than the kernel's configuration are rebuilt.
+# A new kernel configuration rebuilds the Windows resources once.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+script=${1:-$root/scripts/lo-resources.sh}
 fail() {
   echo "FAIL: $*" >&2
   exit 1
@@ -9,18 +10,20 @@ fail() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 src=$work/lo-src res=$work/lo-src/workdir/WinResTarget
-mkdir -p "$src/include"
-touch -t 202601010000 "$src/include/default.rc"
+rc=$src/include/default.rc
+mkdir -p "$src/include" "$res/sal3" "$res/updchk"
+touch -t 202601010000 "$rc"
+touch -t 202601020000 "$res/sal3/default.res" "$res/updchk/default.res"
 touch -t 202601030000 "$src/config_host.mk"
-newer() { [ "$src/include/default.rc" -nt "$1" ]; }
-"$root/scripts/lo-resources.sh" "$src" || fail "a tree not built yet was refused"
-mkdir -p "$res/sal3" "$res/soffice"
-touch -t 202601040000 "$res/sal3/default.res"
-touch -t 202601020000 "$res/soffice/launcher.res"
-"$root/scripts/lo-resources.sh" "$src" || fail "a current tree was refused"
-! newer "$res/sal3/default.res" || fail "current resources are rebuilt"
-touch -t 202601020000 "$res/soffice/default.res"
-"$root/scripts/lo-resources.sh" "$src" >"$work/out" || fail "a stale tree was refused"
-newer "$res/soffice/default.res" || fail "a stale resource stays"
-grep -q '1 resources predate' "$work/out" || fail "the rebuild is not named: $(cat "$work/out")"
-echo "PASS: resources older than the configuration are rebuilt"
+"$script" "$src" >"$work/out" || fail "a reconfigured tree was refused"
+[ "$rc" -nt "$res/sal3/default.res" ] || fail "a resource older than the configuration stays"
+grep -q 'make rebuilds' "$work/out" || fail "the rebuild is not named: $(cat "$work/out")"
+# Rebuilt since; updchk is a target no longer built.
+touch -t 202601040000 "$rc"
+touch -t 202601050000 "$res/sal3/default.res"
+"$script" "$src" >"$work/out" || fail "a current tree was refused"
+[ "$res/sal3/default.res" -nt "$rc" ] || fail "a dropped target's old resource rebuilds the rest"
+[ ! -s "$work/out" ] || fail "a rebuild is named for a current tree: $(cat "$work/out")"
+rm "$rc"
+! "$script" "$src" 2>/dev/null || fail "a tree without default.rc passed"
+echo "PASS: a new configuration rebuilds the resources once"

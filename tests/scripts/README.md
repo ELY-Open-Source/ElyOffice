@@ -8,7 +8,7 @@ tests/scripts/engine-arch.sh 架构  macOS 引擎里每个 Mach-O 都是该架�
 tests/scripts/review-rules.sh   review.sh 对替身 herdr：审查者以 Pi（K3.1 Pro，思考 high）起，窗格带自己的数据根（提示里点名，别的机器照设），有 `.work/bin/cargo` 时它在 PATH 最前，pi 起不来、2 分钟未开工、阻塞、状态读不出、空结论、窗格关不掉皆败，起不来与开工前读不出状态报出 herdr 的错误码，Pi 经 argv 取提示（替身里打进去的提示一律卡住）、herdr 晚认出 Pi 照等、状态按窗格号读，每步带时刻记进 `.work/<ID>-r<轮次>/start.log`（状态只记变化，失败与阻塞连屏上文字一并记下），审查者空闲而结论晚到照等，CRLF 的 jq 照常，首个窗格在调用者右侧、其后分在该列最高的窗格下面，两半的终端都留 10 行才分（框占 2 行，24 行分得、23 行不分），列满即另开标签页、读完结论关掉、开不出即报，两个调用者同时放也不压到 10 行以下、锁 30 秒不放即报，阻塞 10 次即报出屏上文字并关窗格、短暂阻塞照等，提示要求一切留在 `.work/<ID>-r<轮次>/`，读完结论即关，失败的留到本条下一轮、别条不关（三端可跑）
 tests/scripts/lo-patches.sh    补丁序列从中途接着打、再打一次为空操作
 tests/scripts/lo-configured.sh 未配置的树、就地配置的树、经链接到达的树都过；配置在别处（SRCDIR 为已删的 C:/ely）的树被拒并点名两处
-tests/scripts/lo-resources.sh 没建过的树照过；资源比配置新的不重编；有一个比配置旧即重编并报个数；只看 default.res
+tests/scripts/lo-resources.sh 重新配置过的树重编资源并说明；已重编的树不再重编，停建目标遗留的旧资源也不引起重编；缺 `default.rc` 即败
 tests/scripts/vendor-tests.sh  `vendor/` 下各 crate 跑自己的测试（`vendor/Cargo.toml` 是另一个工作区，开发依赖不进应用的锁；先抄应用的 `Cargo.lock`，共有的依赖同版本）：三端都跑 accesskit_atspi_common、mail-parser、pulldown-cmark，Linux 另跑 zbus（不含要 zbus_xml 的 e2e；没有 systemd 的机器上跳过问它的 `fdpass_systemd` 并报 SKIP；要会话总线，`pr.yml` 以 `dbus-run-session` 起）；gpui 五个 crate 不在 `vendor/`，其测试归 ely-gpui-pre；arboard 自己的测试都要真的桌面剪贴板，CI 与发布机没有，不跑，由 ely-platform 的 `each_kind_round_trips`（`ELY_CLIPBOARD_TEST=1`）与 `wayland-clipboard.sh` 代为核对
 tests/scripts/media-targets.sh 媒体播放接口在本机以外各平台的目标（Linux、Windows msvc、macOS aarch64）可编译：依赖由 `crates/ely-platform/Cargo.toml` 生成，缺的目标报 SKIP 并点名，一个也没有即败；`pr.yml` 在 Ubuntu 上加 msvc、darwin 目标跑它
 cargo test -p ely-platform --test media  系统播放器真放 1 秒片段：可播、出帧、播完、循环、暂停守住、坏文件说原因（macOS、Windows 与 Linux）
