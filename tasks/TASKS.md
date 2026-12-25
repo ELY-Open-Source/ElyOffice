@@ -4563,6 +4563,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改（2026-12-25 上午，纽约）：不建用户，改从根因修，全量仍在该机现有的 SYSTEM 账户下跑，取代上面“待用户定”。① `crates/ely-lok/src/worker/teardown.rs` 收尾时用 `std::env::temp_dir()` 取临时目录，Windows 对 SYSTEM 不看 `TMP`，回 `C:\Windows\SystemTemp`，与应用给的目录不符即拒；改为读应用设的 `TMPDIR`，“须在本 profile 的 `tmp` 下”的检查不变。② ElyDoc 的 `the_free_fonts_are_not_missing_but_an_unknown_font_is` 不计 `MS Shell Dlg`（SYSTEM 的界面字体，不是文档的）。③ `ely-platform` 的账户名测试比的是 `USERNAME`，该机它是以 `$` 结尾的机器账户名，只在测试进程里设 `USERNAME=SYSTEM`
   - 自动模式的权限检查两次拦下新建用户，没有做；进行中：在 2840a1a6 加上述改动上跑 clippy 与 `scripts/release-tests.sh`
   - 审 r1 打回两处（`tasks/reviews/R30-bc-r1.md`），都在记录里，已改：R30.90 仍写着旧时段；三小时的时限是 lead 取的，却记成用户定。代码未查出问题
+  - 审 r2 通过（`tasks/reviews/R30-bc-r2.md`）；待办：Windows 全量测试的结果
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过
