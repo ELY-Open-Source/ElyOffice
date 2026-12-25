@@ -4442,8 +4442,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 - [ ] R30.102 组件库 pin b9ea75c1，字体框的端到端用例（#276，挡 0.1.23）
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；8756fcc6 至 b9ea75c1 是 R30.97 至 R30.101 审过的 9 个提交，只动 `Combobox`、选项行的测试标记与更新日志。`cargo metadata --locked` 过，31 个包都在新提交
-  - 测（`crates/ely-office/src/panel.rs`）：真的字体框里，当前字体的名字含着要搜的名字、又排在前面（即“新宋体”与“宋体”的情形；样本字体只有 alias.ttf，故以“新别名黑体”与“别名黑体”代），键入后回车，内核收到的是所搜字体列出的名字
+  - 测（`crates/ely-office/src/panel.rs`）：真的字体框里，当前字体的名字含着要搜的名字、又排在前面（即“新宋体”与“宋体”的情形；样本字体只有 alias.ttf，故以“新别名黑体”与“别名黑体”代），键入后回车，字体框发出的 `format.font` 命令带的是所搜字体列出的名字；命令由测试替身记下，没有经过真内核，那一步在 R30.101 的待办
   - 已测（Mac arm64，6307d532 加本改动）：新用例在 pin 8756fcc6 上败（送出当前字体），b9ea75c1 上过；`ely-office` panel 10 过、`ely-ui` settings 45 过，全工作区 clippy -D warnings 过
+  - 审 r1 打回一处（`tasks/reviews/R30-az-r1.md`），属实，已改：上面“测”一行原写成内核收到
   - 完成标准：reviewer 过审，推送后 main 的 CI 与组件库的 CI 为绿
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
