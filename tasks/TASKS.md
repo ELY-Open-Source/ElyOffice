@@ -4609,7 +4609,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 我的错：停机前只核过 `/workspace` 读得全、快照报成功，没有先把引擎取到别处；该机的引擎与环境因此全失，须重建。0.1.22 演练的安装包早已取到 Mac，不受影响
   - 改：不再靠停机保留。10:29Z 起该机写 `/workspace/boot/bootstrap.sh`（空机器一次建到能跑 `ci.sh linux`）并从头真跑，引擎切成不超 45 MiB 的块存 `/workspace/boot/engines`，再跑全量测试；发版那晚在新开或恢复的机器上照它重建
   - Windows 机的引擎（f401c9ca，内核 77e770f0）已打包并取到 Mac 的 `~/ely-ci/cloud-engines/windows-f401c9ca`（该机，未入库；17 块，3055423824 字节，整包 SHA-256 d6acf023）：云上解开后 198639 个文件与原件散列皆同；须还原到 `C:\ely\ElyOffice`，`config_host.mk` 记着这个绝对路径。没有从还原的那份跑过测试或打包；Visual Studio、Rust、Cygwin 不在包里
-  - 待办：`bootstrap.sh` 跑通后取回本机存一份（引擎块取到 Mac），再决定发版那晚用恢复的机器还是新开的；Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
+  - Linux 机从空的树重建成（baafb7f8，2026-12-25T10:31Z 至 11:38Z，1 小时 7 分 14 秒，内核编译占 39 分 29 秒）：`scripts/share-check.sh` 过，内核 f3a096f1，厂商名相符；`scripts/release-tests.sh` 退出码 0，工作区 3603 过、vendor 1363 过，0 败、16 忽略；内存最高 11.45 GiB
+  - `bootstrap.sh`（SHA-256 aa66c357）存在 `.work/r3090/boot/`（本机，未入库）与 Mac 的 `~/ely-ci/cloud-engines/linux-baafb7f8`（该机，未入库），引擎块同在后者。未核：脚本中途补过一行，改后的整份没有在另一台空机器上从头跑过；引擎块不含内核的源码与配置，过不了 `share-check.sh`，不能单靠它发版
+  - 定：发版那晚新开一台 Linux 机，照 `bootstrap.sh` 从头建，再跑 `ci.sh linux`（演练 45 分钟），合计约两小时
+  - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
