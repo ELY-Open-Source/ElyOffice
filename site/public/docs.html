@@ -57,6 +57,9 @@ ely-doc formula set FILE N FORMULA</code></pre>
           <li><code>format</code> styles every exact, case-matched <code>FIND</code>: <code>bold</code>, <code>italic</code>, <code>underline</code> (<code>on|off</code>), <code>font</code>, <code>size</code> (<code>1</code>–<code>999</code> pt), <code>color</code> (<code>#RRGGBB|none</code>) and <code>style</code> (English paragraph style for each matching paragraph).</li>
           <li><code>table insert</code> adds a JSON 2-D string array or TSV (equal-length rows, up to 1,000,000 cells) at the end or after the first matching paragraph (<code>--after FIND</code>); <code>--header</code> repeats row 1 across pages.</li>
           <li><code>image insert</code> embeds <code>IMAGE</code> (PNG, JPEG, GIF, SVG, BMP, TIFF, WebP and more) in its own paragraph at the end or <code>--after FIND</code>, shrunk to fit the text width; <code>--width SIZE</code> sets the width (<code>cm</code>, <code>mm</code>, <code>in</code> or <code>pt</code>, <code>1pt</code>–<code>100cm</code>, ratio kept).</li>
+          <li><code>formula insert</code> adds a non-empty StarMath formula (not LaTeX) in its own paragraph at the end or <code>--after FIND</code>; saves as a native Word equation in <code>.docx</code>.</li>
+          <li><code>formula list</code> prints body and table formulas in document order as <code>N&lt;TAB&gt;FORMULA</code>; <code>--json</code> prints a JSON array of <code>{"n", "formula"}</code> objects. Headers, footers, footnotes, text frames, page-anchored formulas and deleted tracked changes are left out.</li>
+          <li><code>formula set</code> edits formula <code>N</code> from <code>list</code> (1-based) in place, keeping its position and alignment while resizing to the new formula; leaves no tracked-change marks when Track Changes is on.</li>
           <li>Each write is one undo step and keeps your cursor and selection.</li>
         </ul>
         <pre><code>$ ely-doc text replace report.docx March April
@@ -208,6 +211,9 @@ ely-doc formula set FILE N FORMULA</code></pre>
           <li><code>format</code> 把每处匹配设为指定格式：<code>bold</code>、<code>italic</code>、<code>underline</code>（<code>on|off</code>）、<code>font</code>、<code>size</code>（<code>1</code>–<code>999</code> 磅）、<code>color</code>（<code>#RRGGBB|none</code>）与 <code>style</code>（所在段英文段落样式）。</li>
           <li><code>table insert</code> 在文末或首处匹配段后（<code>--after FIND</code>）插入二维 JSON 字符串数组或 TSV 表格（每行等长，上限 100 万格）；<code>--header</code> 设首行为跨页标题行。</li>
           <li><code>image insert</code> 在文末或 <code>--after FIND</code> 后以独立新段嵌入图片（PNG、JPEG、GIF、SVG、BMP、TIFF、WebP 等），超宽自动缩入版心；<code>--width SIZE</code> 支持 <code>cm</code>、<code>mm</code>、<code>in</code>、<code>pt</code>（<code>1pt</code>–<code>100cm</code>，等比）。</li>
+          <li><code>formula insert</code> 在文末或 <code>--after FIND</code> 后以独立新段插入非空 StarMath 公式（不收 LaTeX），存为 <code>.docx</code> 时为 Word 原生公式。</li>
+          <li><code>formula list</code> 按正文次序列出正文与表格中的公式，每行以制表符分隔序号与公式；加 <code>--json</code> 输出含 <code>n</code> 与 <code>formula</code> 的 JSON 数组。页眉、页脚、脚注、文本框、按页面定位及已删除的修订不在其中。</li>
+          <li><code>formula set</code> 按 <code>list</code> 序号（从 1 起）就地改公式文字，位置与对齐不变，大小随新公式；开启修订时不留修订标记。</li>
           <li>每次修改是一步撤销，不动光标与选区。</li>
         </ul>
         <pre><code>$ ely-doc text replace report.docx 三月 四月
