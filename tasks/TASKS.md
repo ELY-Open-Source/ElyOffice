@@ -3984,7 +3984,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 
 扫描 2026-12-25T06:01Z（T 为 2026-12-24T06:00Z）：新开 #276（ElyDoc/Linux 字体列表只有英文名），立 R30.97；#275 已在 R30.78 办完；无新 PR、报告者回复与 review；等报告者的照等；PR #182 头仍 e38da84d；组件库 #38、#44 仍开、无新回复。gpui 0.3.0、ely-gpui-pre `gpui-0.3.0` 头 ade769f、组件库 main 8756fcc6 皆同钉版。main 上 5127077f、796bf4c3 的 pr 与 CodeQL 皆绿；其间 6c56bfa3 见 R30.76，daadef83、93beaf32 败于下载 503（b4daf129 已加重试），ed129de9、bf480aca、05e7417e 只有 macOS 任务没分到机器、一步未跑；990fbfe7、d233d58f 的 pr 还在跑，后者的 macOS 任务没分到机器，跑完后重跑。CodeQL 无新告警。
 
-扫描 2026-12-25T17:00Z（冻结补扫，T 为 06:01Z，截止纽约 12:00 即 17:00Z）：无新议题、PR、报告者回复与 review；#276 已在 R30.101 办完；等报告者的照等；PR #182 头仍 e38da84d。gpui 0.3.0、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 0201e1c8，立 R30.109。main 上 baafb7f8、2c0ffc32、2840a1a6、c610fd08 的 pr 皆绿；0a2e1568、600a66fd、f401c9ca 的失败见 R30.102，已修；4c6c032f、c420df46 只有 macOS 任务没分到机器，后者已重跑，未完；CodeQL 皆绿，无新告警，Dependabot 无未结告警。
+扫描 2026-12-25T17:00Z（冻结补扫，T 为 06:01Z，截止纽约 12:00 即 17:00Z）：无新议题、PR、报告者回复与 review；#276 已在 R30.101 办完；等报告者的照等；PR #182 头仍 e38da84d。gpui 0.3.0、ely-gpui-pre `gpui-0.3.0` 头 ade769f 皆同钉版；组件库 main 前进到 0201e1c8，立 R30.109。main 上 baafb7f8、2c0ffc32、2840a1a6、c610fd08 的 pr 皆绿；0a2e1568、600a66fd、f401c9ca 的失败见 R30.102，已修；4c6c032f、c420df46 只有 macOS 任务没分到机器，后者已重跑，未完，前者见 R30.90 的待办；CodeQL 只有 93beaf32 的一次（运行 51713338141）被取消，冻结后重跑被 GitHub 拒绝（“This workflow run cannot be retried”），含它的下一个提交 796bf4c3 的 CodeQL 为 success（运行 51713397880），不立条，其余皆绿，无新告警，Dependabot 无未结告警。
 
 - [x] R30.29 新议题 #262（yaoyao368345，2026-12-21T03:49Z，Ubuntu 22.04，0.1.22 deb）：Linux 上 `packaging/libreoffice/ely-fonts.conf` 的别名压过用户自己的 fontconfig 规则（DOC-02，FILE-10）。查：内核以 `FcConfigParseAndLoad` 在用户配置之后载入 `fc_local.conf`（`vcl/unx/generic/fontmanager/fontconfig.cxx`），`<accept>` 是紧跟原名的 append，后载入的插在前面，与报告一致。要：原字体 > 用户规则 > Ely 的 > 系统通用；另要中文字体先试本机已装的同字形开源字体，再到随带的 Noto
   - advisor (a) 2026-12-21：四条的拆分可行，先复现 #263；用户的弱绑定规则仍输给系统的强绑定规则，写进帮助即可
@@ -4515,7 +4515,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.109 组件库 main 在 0201e1c8（pin 为 b9ea75c1）：换 pin（冻结补扫）
   - 其间三个提交是 R30.107、R30.108 审过的：`Combobox` 的测试移到单独的文件，另加记录；产品代码无变化。组件库该提交的 CI 绿（运行 51769420687，第 3 次）
   - 改：`Cargo.toml` 的 rev、`Cargo.lock` 的 31 条源行、AGENTS.md 的 pin；`cargo metadata --locked` 过，31 个包都在新提交
-  - 完成标准：reviewer 过审，推送后 main 的 CI 为绿；全量测试随发布的提交在四端跑
+  - 审 r1 打回三处（`tasks/reviews/R30-be-r1.md`），皆属实，已改：补扫记录漏了被取消的 CodeQL 与 4c6c032f 的失败，本条的完成标准漏了 verify
+  - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，有内核的机器上 `python3 scripts/verify.py` 通过；四端的全量测试随发布的提交跑
 
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
@@ -4639,6 +4640,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 定：发版那晚新开一台 Linux 机，照 `bootstrap.sh` 从头建，再跑 `ci.sh linux`（演练 45 分钟），合计约两小时
   - 待办：Windows 机的大目录停机后是否都在也未核（只核过两个标记文件），核前不停它；两台 ExoRig 机器的 24 小时上限在 2026-12-25 晚（纽约）
   - 待办：`publish.yml` 头一次在 Mac 的运行器上真跑，先发 Linux 端，看过签名与上传的日志再发 Windows 端
+  - 待办：4c6c032f 的 pr（运行 51809511135）只败在 macOS 任务没分到机器，一步未跑；等 main 之后的提交上 pr 为 success，按 standing 第 3 步的例外核销
+  - 冻结后核四棵共享引擎树（2026-12-25T17:04Z 至 17:06Z，247 个补丁皆在），`scripts/share-check.sh` 退出码皆 0：Mac arm64 内核 d500aafe，Mac Intel d02f2f4c，ExoRig Windows 77e770f0，ExoRig Linux f3a096f1
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
