@@ -1,25 +1,32 @@
-sfx2: an embedded object's modified state is its document's
+sfx2: a modified state is the document's, told to its own views
 
-SfxObjectShell::ModifyChanged tells every view .uno:ModifiedStatus, for
-an embedded object's shell too. Storing a formula clears the object's
-own flag, so from a document's second formula on, and whenever Writer
-puts one out of its object cache, the views heard false while the
-document was still unsaved, and Ely took it for saved. The state sent is
-now that of the outermost document.
+SfxObjectShell::ModifyChanged told every view of the current document
+.uno:ModifiedStatus, for an embedded object's shell too. Storing a
+formula clears the object's own flag, so from a document's second
+formula on, and whenever Writer put one out of its object cache, the
+views heard false while the document was still unsaved, and Ely took it
+for saved. The state is now the outermost document's and goes to that
+document's views, whichever document is current: Writer's object cache
+is shared by them all. An object moved out of its document, as by
+Delete, has no view and tells nobody.
 
 --- a/sfx2/source/doc/objmisc.cxx
 +++ b/sfx2/source/doc/objmisc.cxx
-@@ -346,8 +346,12 @@ void SfxObjectShell::ModifyChanged()
+@@ -346,9 +346,15 @@ void SfxObjectShell::ModifyChanged()
      // Don't wait to get this important state via binding notification timeout.
      if ( comphelper::LibreOfficeKit::isActive() )
      {
-+        // Ely: an embedded object's saving does not save its document.
++        // Ely: the outermost document's state, to its own views.
 +        SfxObjectShell* pDocument = this;
 +        while (SfxObjectShell* pParent = GetParentShell(pDocument->GetModel()))
 +            pDocument = pParent;
          OString aStatus = ".uno:ModifiedStatus="_ostr;
 -        aStatus += IsModified() ? "true" : "false";
+-        SfxLokHelper::notifyAllViews(LOK_CALLBACK_STATE_CHANGED, aStatus);
 +        aStatus += pDocument->IsModified() ? "true" : "false";
-         SfxLokHelper::notifyAllViews(LOK_CALLBACK_STATE_CHANGED, aStatus);
++        for (SfxViewShell* pView = SfxViewShell::GetFirst(); pView; pView = SfxViewShell::GetNext(*pView))
++            if (pView->GetObjectShell() == pDocument)
++                pView->libreOfficeKitViewCallback(LOK_CALLBACK_STATE_CHANGED, aStatus);
      }
  }
+ 

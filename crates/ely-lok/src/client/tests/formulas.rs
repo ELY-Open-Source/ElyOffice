@@ -615,20 +615,23 @@ fn a_document_with_formulas_is_unsaved_until_it_is_saved() {
     let (dir, mut worker, doc) = open(TEXT);
     let (mut seen, _) = marks(&mut worker, &doc, &Events::default());
     let last = |marks: &[String]| marks.last().cloned();
+    let mut known = None;
     // The first dirties the document, the second does not again.
     for nth in ["first", "second"] {
         worker
             .run(&doc, "formula.insert", &["a over b"])
             .expect("a typed one");
         let (next, now) = marks(&mut worker, &doc, &seen);
-        assert_eq!(last(&now).as_deref(), Some("true"), "{nth}: {now:?}");
+        known = last(&now).or(known);
+        assert_eq!(known.as_deref(), Some("true"), "{nth}: {now:?}");
         seen = next;
     }
     // Past some twenty, Writer stores and unloads the oldest.
     for n in 0..45 {
         put(&mut worker, &doc, &format!("x_{n}"), "", "").expect("one more");
     }
-    let (seen, _) = marks(&mut worker, &doc, &seen);
+    let (seen, grown) = marks(&mut worker, &doc, &seen);
+    assert!(!grown.contains(&"false".into()), "grown: {grown:?}");
     listed(&mut worker, &doc);
     let (seen, read) = marks(&mut worker, &doc, &seen);
     assert!(!read.contains(&"false".into()), "listed: {read:?}");
@@ -636,4 +639,71 @@ fn a_document_with_formulas_is_unsaved_until_it_is_saved() {
     doc.save_owned(&mut worker, &url, "odt").expect("saves");
     let (_, stored) = marks(&mut worker, &doc, &seen);
     assert_eq!(last(&stored).as_deref(), Some("false"), "{stored:?}");
+}
+
+/// A saved document with more formulas than Writer keeps running.
+fn many(dir: &tempfile::TempDir, worker: &mut Worker, name: &str) -> Doc {
+    let path = dir.path().join("many.fodt");
+    std::fs::write(&path, TEXT).expect("the text");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    for n in 0..45 {
+        put(worker, &doc, &format!("x_{n}"), "", "").expect("one more");
+    }
+    let url = crate::file_url(&dir.path().join(name));
+    doc.save_as(worker, &url, "odt").expect("saves");
+    worker.close_doc(doc).expect("closes");
+    worker.load(&url).expect("loads again")
+}
+
+#[test]
+fn a_changed_formula_put_out_of_the_cache_is_still_unsaved() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (dir, mut worker, _first) = open(TEXT);
+    let doc = many(&dir, &mut worker, "own.odt");
+    let (seen, _) = marks(&mut worker, &doc, &Events::default());
+    put(&mut worker, &doc, "c", "", "1").expect("set");
+    let (seen, changed) = marks(&mut worker, &doc, &seen);
+    assert_eq!(changed.last().map(String::as_str), Some("true"));
+    // Reading them all stores the changed one and unloads it.
+    assert_eq!(listed(&mut worker, &doc)[0], "c");
+    let (_, read) = marks(&mut worker, &doc, &seen);
+    assert!(!read.contains(&"false".into()), "{read:?}");
+}
+
+#[test]
+fn a_deleted_formula_does_not_report_the_document_saved() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    put(&mut worker, &doc, "a over b", "first", "").expect("one");
+    // On the second line.
+    select(&mut worker, &doc, 150, 276 + 250);
+    put(&mut worker, &doc, "c over d", "", "1").expect("set");
+    let (seen, _) = marks(&mut worker, &doc, &Events::default());
+    worker.post_key(&doc, 0, DELETE).expect("a key");
+    let (_, deleted) = marks(&mut worker, &doc, &seen);
+    assert!(listed(&mut worker, &doc).is_empty(), "Delete takes it");
+    assert!(!deleted.contains(&"false".into()), "{deleted:?}");
+}
+
+#[test]
+fn one_document_s_formulas_leave_another_s_state_alone() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (dir, mut worker, edited) = open(TEXT);
+    let clean = many(&dir, &mut worker, "other.odt");
+    put(&mut worker, &edited, "a", "", "").expect("one");
+    put(&mut worker, &edited, "b", "", "1").expect("set");
+    let (seen, _) = marks(&mut worker, &clean, &Events::default());
+    let (kept, _) = marks(&mut worker, &edited, &Events::default());
+    // All share one cache: these push the other out.
+    assert_eq!(listed(&mut worker, &clean).len(), 45);
+    let (_, told) = marks(&mut worker, &clean, &seen);
+    assert!(told.is_empty(), "the clean one: {told:?}");
+    let (_, told) = marks(&mut worker, &edited, &kept);
+    assert!(!told.contains(&"false".into()), "the edited one: {told:?}");
 }
