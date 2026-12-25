@@ -17,6 +17,8 @@ dirty=$(git status --porcelain)
 [ -z "$dirty" ] || fail "$root is not clean: $dirty"
 python -c 'import sys; sys.exit(sys.version_info < (3, 12))' || fail "needs Python 3.12 on PATH"
 npm --version >/dev/null || fail "needs Node with npm on PATH"
+roots=/usr/ssl/certs/ca-bundle.crt
+[ -f "$roots" ] || fail "Git for Windows has no $roots"
 
 T=/c/ely
 W='C:\ely'
@@ -70,12 +72,15 @@ cyg() {
   MSYS2_ARG_CONV_EXCL='*' env -u HOME PATH="$plain" /c/cygwin64/bin/bash.exe -lc "$1"
 }
 
+# A new Windows holds few roots, all that Python reads.
+online() { SSL_CERT_FILE=$(cygpath -w "$roots") python -I "$@"; }
+
 settings() {
   # The references hold paths over 260 characters.
   powershell -NoProfile -Command '$ErrorActionPreference = "Stop"; Set-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem LongPathsEnabled 1'
   git config --system core.longpaths true
 }
-inputs() { python -I "$pins/fetch.py" "$pins/tools.tsv" "$W\\inputs"; }
+inputs() { online "$pins/fetch.py" "$pins/tools.tsv" "$W\\inputs"; }
 
 vs_id=Microsoft.VisualStudio.Component
 parts=Microsoft.VisualStudio.Workload.NativeDesktop,$vs_id.VC.Tools.x86.x64,$vs_id.VC.14.44.17.14.x86.x64,$vs_id.VC.ATL,$vs_id.VC.ATLMFC,$vs_id.VC.CMake.Project,$vs_id.VC.Llvm.Clang,$vs_id.Windows11SDK.26100
@@ -96,7 +101,7 @@ cygwin_tools() { cyg 'set -e; for tool in autoconf automake bison flex gperf per
 ok_cygwin() { [ -f "$T/.cygwin" ] && [ "$(cat "$T/.cygwin")" = "$packages" ] && cygwin_tools; }
 cygwin() {
   # Its own downloads gave up there; setup checks this mirror.
-  python -I "$pins/cygwin.py" "$W\\cygwin-mirror" "$packages"
+  online "$pins/cygwin.py" "$W\\cygwin-mirror" "$packages"
   "$T/inputs/setup-x86_64.exe" -q -n -N -d -L -R 'C:\cygwin64' -l "$W\\cygwin-mirror" -P "$packages"
   cygwin_tools
   echo "$packages" >"$T/.cygwin"
@@ -146,7 +151,7 @@ openssl() {
     git clone --depth 1 --branch 2026.07.29 https://github.com/microsoft/vcpkg.git engines/vcpkg
   engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics
   # vcpkg's own downloads failed there; it checks these again.
-  python -I "$pins/fetch.py" "$pins/vcpkg.tsv" "$(cygpath -w engines/vcpkg/downloads)"
+  online "$pins/fetch.py" "$pins/vcpkg.tsv" "$(cygpath -w engines/vcpkg/downloads)"
   engines/vcpkg/vcpkg.exe install openssl:x64-windows-static
 }
 ok_kernel() { scripts/share-check.sh engines/lo-src; }
