@@ -11,7 +11,7 @@ const AFTER: Duration = Duration::from_secs(10);
 /// The worker skips a document edited this recently.
 const IDLE: Duration = Duration::from_secs(1);
 
-/// What this worker said about pending layouts since last loading `name`.
+/// The pending layouts this worker noted since last loading `name`.
 fn noted(mut worker: Worker, name: &str) -> Vec<String> {
     worker.shutdown().expect("the worker stops");
     let said = worker.stderr.said().lines;
