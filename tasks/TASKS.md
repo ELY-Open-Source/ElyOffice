@@ -4641,6 +4641,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回九处（`tasks/reviews/R30-bg-r1.md`，与 R30.82 合审），已改。本脚本：提交取自脚本自己的检出，不再作参数，检出不干净即拒；先建 `/workspace/boot`；克隆改为就地 `git init` 加 `fetch`，可重跑；引擎块与头文件归档一起写好才移到位，核不过的旧块移开；源码树有改动即拒；huacnlee/cargo 核到提交号。在 WSL Ubuntu 上抽出克隆与打包的函数对照：旧版在“目录已有 target/”“树有改动”“打包断在头文件”三种情形出错，新版九项都对。整份脚本仍没有跑过
   - 审 r2 打回五处（`tasks/reviews/R30-bg-r2.md`，与 R30.82 合审），问过 advisor 后改。本脚本：删去引擎打包、核对、`--reuse` 与 `--unpack`（取代上一行关于引擎块的改法；`--reuse` 建出的环境没有内核源码，不能发布，备用只从头建）；工作区编译与全量测试不再有跳过条件，每次都跑；加锁，同机只许一份
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
+  - 装机脚本在空机上整份跑通（临时机 `wrk-462fb80e`，ExoRig 的 Modal 沙箱，20 核，c7c27243，2026-12-25T18:23:04Z 至 19:30:28Z，1 小时 7 分 24 秒）：18 段都是真跑，退出码 0；内核编译 40 分，`scripts/share-check.sh` 过，内核 f2feac5a；`scripts/release-tests.sh` 工作区 3604 过、vendor 1363 过，0 败、16 忽略。这台没有删：删除被自动检查拦下，待用户定
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；Windows、Linux 两端由云机器编译并过全量测试、由 Mac 的 worker 签名上传；四端的状态都按 `docs/standing.md` 的续做协议判为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
