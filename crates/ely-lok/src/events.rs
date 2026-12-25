@@ -10,7 +10,6 @@ use std::{
 use crate::ffi::{Document, Raw};
 
 mod cell;
-mod interface;
 mod kinds;
 mod painted;
 mod parse;
@@ -290,7 +289,7 @@ fn record(slot: &mut Slot, kind: i32, text: &str) -> Option<u32> {
         }
         HEADER | GEOMETRY => batch.cell.headers += 1,
         FONTS => match fonts_of(text) {
-            Some(fonts) => batch.fonts = interface::asked(fonts),
+            Some(fonts) => batch.fonts = fonts,
             None => batch
                 .faults
                 .push(format!("an unreadable font list: {text}")),

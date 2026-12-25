@@ -203,6 +203,7 @@ pub(crate) fn poll_until(
             states,
             blocked,
             links,
+            fonts: crate::document_fonts(&batch.fonts),
             ..batch
         };
         if done(&seen) || std::time::Instant::now() >= deadline {

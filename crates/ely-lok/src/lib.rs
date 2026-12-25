@@ -8,6 +8,8 @@ mod ffi;
 mod handshake;
 pub use handshake::Probe;
 pub mod history;
+#[cfg(any(test, feature = "test-support"))]
+mod interface;
 mod ipc;
 mod priority;
 mod reply;
@@ -27,6 +29,8 @@ pub use client::{
     Sheet, Sheets, Tile, Waiter, Worker, install_dir, is_nothing, is_stale, no_idle_engine,
     templates,
 };
+#[cfg(any(test, feature = "test-support"))]
+pub use interface::document_fonts;
 pub use ipc::nothing;
 #[cfg(feature = "view")]
 pub use view::{

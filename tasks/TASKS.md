@@ -4564,11 +4564,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 自动模式的权限检查两次拦下新建用户，没有做；进行中：在 2840a1a6 加上述改动上跑 clippy 与 `scripts/release-tests.sh`
   - 审 r1 打回两处（`tasks/reviews/R30-bc-r1.md`），都在记录里，已改：R30.90 仍写着旧时段；三小时的时限是 lead 取的，却记成用户定。代码未查出问题
   - 审 r2 通过（`tasks/reviews/R30-bc-r2.md`）
-  - Windows 全量第二遍（2840a1a6 加上面三处，2026-12-25T13:35Z 至 14:06Z，SYSTEM 账户）：clippy 退出 0；工作区 3552 过、6 败、10 忽略，vendor 1321 过、0 败。30 败降到 6，临时目录、`python3`、账户名三类都过了；6 条都是缺字体清单里多出 `MS Shell Dlg`（ElyDoc 2 条、`ely-lok` 4 条）
+  - Windows 全量第二遍（2840a1a6 加上面三处，2026-12-25T13:35Z 至 14:06Z，SYSTEM 账户）：clippy 退出 0；工作区 3557 过、6 败、10 忽略，vendor 1321 过、0 败。30 败降到 6，临时目录、`python3`、账户名三类都过了；6 条都是缺字体清单里多出 `MS Shell Dlg`（ElyDoc 2 条、`ely-lok` 4 条）。与第一遍同一口径：把日志里每条 `test result` 相加，含测试自己再起的子进程的小结（该机报告另给出扣去 5 条子进程小结的 3552）。合计 3573 比第一遍的 3567 多 6：daadef83 以后新增的 5 条测试，加账户名测试的子进程这次也过了、多打一条小结（后一项由两次日志推得）
   - 因：内核在装载文档期间读系统设置（`vcl/win/window/salframe.cxx` 的 `lfMenuFont`、`lfMessageFont` 等），界面字体也记进了这份文档的字体替换。平常账户的界面字体装着，不显；SYSTEM 的是别名 `MS Shell Dlg`，内核当它缺。界面字体没装的用户会在 ElyDoc 看到一条文档里没有的缺字体
-  - 改：`crates/ely-lok/src/events/interface.rs` 收到清单时去掉系统当前的界面字体（`SPI_GETNONCLIENTMETRICS` 的五种），只在 Windows；文档点名 `MS Shell Dlg` 而它不是界面字体时照旧报。上面 ② 的单条过滤撤掉
-  - 假设：文档点名的字体恰好就是没装的界面字体时，不报它缺；不改内核，免得四端为此重编
-  - 进行中：c610fd08 加这处改动，在该机重跑 clippy 与 `scripts/release-tests.sh`；Mac 上跑缺字体的测试与两个包的 clippy
+  - 改（660b7b55，已由下一行取代）：`ely-lok` 收到清单时去掉系统当前的界面字体
+  - 审 r1 打回两处（`tasks/reviews/R30-bd-r1.md`），皆属实：① 内核只按名字报，应用分不清是界面还是文档要的，文档真点名界面字体时会漏报，违反 PRD 的 SHOW-14 与缺失字体可见；② 两遍总数口径不同，见上。改：产品照旧全报，撤掉过滤；`crates/ely-lok/src/interface.rs` 只随测试编译（`test`、`test-support`），`ely-lok` 的 `poll_until` 与 ElyDoc 三条测试经它不计本机 Windows 当前的界面字体，取代上面 ② 的单条过滤
+  - 假设：界面字体没装的 Windows 账户会多看到一条文档里没有的缺字体，照旧不改；要分清须改内核的记录处并四端重编，不为 0.1.23 做
+  - 进行中：该机先跑完 660b7b55 的一遍（15:30Z 起），再以本次改动重跑 clippy 与 `scripts/release-tests.sh`；Mac 上跑缺字体的测试与两个包的 clippy
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [x] R30.81 Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 `ci.sh linux` 在该机的 `enter` 进入的 AlmaLinux 8 环境里跑，`packaging/linux/container.sh` 在 AlmaLinux 8 里就地执行；建引擎，`scripts/share-check.sh` 与 `tests/scripts/linux-glibc.sh` 过

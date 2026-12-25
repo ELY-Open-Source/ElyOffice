@@ -57,9 +57,7 @@ fn the_free_fonts_are_not_missing_but_an_unknown_font_is() {
     settled(&cx, &docs);
     let missing: Vec<String> = cx.update(|app| {
         let tab = docs.read(app).active_tab().expect("a tab");
-        tab.view
-            .read(app)
-            .missing_fonts()
+        ely_lok::document_fonts(tab.view.read(app).missing_fonts())
             .iter()
             .map(|(name, _)| name.clone())
             .collect()

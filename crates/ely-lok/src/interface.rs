@@ -1,10 +1,10 @@
-//! The system's interface fonts, which no document asked for.
+//! Tests leave out a missing font only Windows' interface uses.
 
 type Missing = Vec<(String, Vec<String>)>;
 
 /// The missing fonts, without the system's own.
-pub(super) fn asked(missing: Missing) -> Missing {
-    without(missing, &families())
+pub fn document_fonts(missing: &[(String, Vec<String>)]) -> Missing {
+    without(missing.to_vec(), &families())
 }
 
 fn without(mut missing: Missing, own: &[String]) -> Missing {
@@ -28,8 +28,7 @@ fn families() -> Vec<String> {
     };
     if read == 0 {
         let error = std::io::Error::last_os_error();
-        log::warn!("lok-worker: the interface fonts are unread: {error}");
-        return Vec::new();
+        panic!("the interface fonts are unread: {error}");
     }
     [
         metrics.lfMenuFont,
