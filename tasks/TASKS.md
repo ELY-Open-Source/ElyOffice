@@ -4473,6 +4473,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 待办：Windows 云机器上增量重编内核，核 `soffice.bin`、`sal3.dll`、`mergedlo.dll` 的“公司”为厂商名，`scripts/share-check.sh` 过；该测试在那里过
   - 完成标准：reviewer 过审，上面待办做完
 
+- [ ] R30.106 main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.23：CI 不绿即不发）
+  - 所见：c628abe1 的 pr（运行 51758957709）windows 的 verify 首次败在 `scripts/fetch-tessdata.sh`，`--retry 3` 约 7 秒内用完仍是 503；同一原因此前败过两次（R30.76、93beaf32）
+  - 改：`pr.yml` 的 verify 以 `actions/cache`（v6.1.0，钉提交）缓存 `engines/tessdata`，键含系统与该脚本的散列；取回后脚本照旧逐个核散列，不符即重取。各系统头一次成功的运行才存下，在那之前仍会遇到 503
+  - 假设：仓库缓存已 10.8 GB（多为 CodeQL 的数据库），过了默认的 10 GB 上限，按最久未用的先清；本条 8.6 MB、每次运行都用，不会先被清
+  - 完成标准：reviewer 过审，推送后 main 的 CI 为绿，其后一次运行的日志里三个系统都从缓存取回
+
 - [!] R30.96 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（用户 2026-12-25 定；挡 0.1.23）
   - 所知：`scripts/ci.sh` 把过门、编译、测试、签名、上传放在一次运行里，要拆开；ExoRig 的 `worker pull-artifact` 可取回 `/workspace` 里的文件，单个至多 209715200 字节，安装包须切块、取回后核散列；云机器最长 24 小时，两台今晚约 20:30、21:35 到时
   - 拆法（advisor 审过）：`scripts/ci.sh` 在 Windows、Linux 上只建、测、打包并写 `SHA256SUMS`，不要令牌与签名种子；上传与签名移到 `scripts/upload.sh`，由 `publish.yml`（手动触发）在 Mac 的签名运行器上跑，散列取自云机器的构建日志；`pr.yml` 的核对移到 `scripts/pr-passed.sh`；`scripts/release-here.sh`（已移除） 删去

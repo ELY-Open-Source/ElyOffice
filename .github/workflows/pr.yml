@@ -118,6 +118,11 @@ jobs:
           # As on Git for Windows' default: MuPDF's symlinks check out as files, which tar copies.
           [ "$RUNNER_OS" != Windows ] || git config --global core.symlinks false
           scripts/fetch-references.sh mupdf && scripts/build-mupdf.sh
+      # Its host answers 503 at times; the script still checks hashes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: engines/tessdata
+          key: tessdata-${{ runner.os }}-${{ hashFiles('scripts/fetch-tessdata.sh') }}
       - name: OCR data, release tags for the changelog test
         run: |
           # Git Bash keeps shasum in core_perl, on PATH only in a login shell.
