@@ -4309,12 +4309,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 查：本机重跑同一套单测，163 条里 1 条 error，`argparse` 以退出码 2 结束；起自 365d8235（R30.73）对 `tests/perf/firsts.py`、`tests/perf/baseline.py` 的改动，败的是 `test_firsts.py` 的 `test_a_failed_office_open_keeps_elys_record`
   - 因：R30.73 去掉了 `firsts.py` 的 `install`、`reboot` 参数，这条测试还在传 `install`
   - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
-  - 审 r1 打回三处，都在记录里，已改：漏记 Windows 的 verify；把假设 A、D 写成用户所定；R30.85 排在发布前却要发布后才做。测试的改动无缺陷
-  - 审 r2 通过（62171cce，reviewer 会话）。待办：推送后 main 的 CI 为绿即勾选
+  - 审 r1 打回三处（`tasks/reviews/R30-al-r1.md`），都在记录里，已改：漏记 Windows 的 verify；把假设 A、D 写成用户所定；R30.85 排在发布前却要发布后才做。测试的改动无缺陷
+  - 审 r2 通过（62171cce，`tasks/reviews/R30-al-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
 - [ ] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
-  - 完成标准：用户按下创建后 `lody_catalog` 列出两条；standing 写明 Cindy 的 `e1ac3b8f`、`ddf3fab9` 不再是执行者（本会话停不了 Cindy 的自动化，靠执行者规则使其退出，须用户在 Cindy 里停用）
+  - 已办：用户 2026-12-25 约 02:12Z 按下创建，`lody_catalog` 列出 `ely-daily-scan-20261225` 与 `ely-friday-freeze-20261225`，皆启用，时区 America/New_York，绑定主会话
+  - 改：AGENTS.md 的审查行；`docs/standing.md` 的审查行、定时任务行与执行者行
+  - 限：Cindy 的两条自动化本会话停不了，是否已停未知；它读到执行者行即应退出，这是指令，不是控制
+  - 完成标准：`lody_catalog` 列出两条；standing 写明 Cindy 的 `e1ac3b8f`、`ddf3fab9` 不再是执行者（本会话停不了 Cindy 的自动化，靠执行者规则使其退出，须用户在 Cindy 里停用）
 
 - [ ] R30.78 新议题 #275（Raiden-MeixElysia，2026-12-24T16:37Z，缺陷，Linux）：所有应用的右键菜单缺图标
 
