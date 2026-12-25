@@ -4347,7 +4347,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
-  - 进行中：2026-12-25T03:00Z 起在 `~/ely-ci/ElyOffice` 跑 `scripts/share-check.sh` 与 `scripts/release-tests.sh`（796bf4c3，内核 ebd71f99，6 个并行任务，盘余低于 15 GB 即停），日志在该检出的 `.work/full.log`、`.work/full.status`
+  - 进行中：2026-12-25T03:00Z 起在 `~/ely-ci/ElyOffice` 跑 `scripts/share-check.sh` 与 `scripts/release-tests.sh`（796bf4c3，内核 ebd71f99，6 个并行任务，盘余低于 15 GB 即停），日志在该检出的 `.work/full.log`（本机，未入库）、`.work/full.status`（本机，未入库）
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过
