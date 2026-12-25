@@ -62,6 +62,8 @@ fn the_free_fonts_are_not_missing_but_an_unknown_font_is() {
             .missing_fonts()
             .iter()
             .map(|(name, _)| name.clone())
+            // Windows' SYSTEM account draws its own dialogs with this alias.
+            .filter(|name| name != "MS Shell Dlg")
             .collect()
     });
     assert_eq!(

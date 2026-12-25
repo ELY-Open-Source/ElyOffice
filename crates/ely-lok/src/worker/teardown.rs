@@ -29,8 +29,11 @@ pub(super) fn teardown_work() -> io::Result<()> {
             ));
         }
     }
-    // Each engine's own folder, set by the app.
-    let temp = match dunce::canonicalize(std::env::temp_dir()) {
+    // The app's own; for SYSTEM, Windows' temp_dir ignores it.
+    let Some(own) = std::env::var_os("TMPDIR") else {
+        return Err(io::Error::other("no temp folder from the app"));
+    };
+    let temp = match dunce::canonicalize(own) {
         Ok(temp) => temp,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => {
