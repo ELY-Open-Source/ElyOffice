@@ -19,7 +19,7 @@ esac
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-curl -fsSL -o "$work/openssl.tar.gz" "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+curl -fsSL --retry 3 -o "$work/openssl.tar.gz" "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
 got=$(shasum -a 256 "$work/openssl.tar.gz" | cut -d' ' -f1)
 [ "$got" = "$sum" ] || {
   echo "build-openssl.sh: openssl-$version.tar.gz hash $got, want $sum" >&2

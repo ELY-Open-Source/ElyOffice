@@ -4311,6 +4311,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：测试不再传它。测：`tests/perf` 163 条在本机过（8 条 SKIP），改前同样跑法 1 条 error
   - 审 r1 打回三处（`tasks/reviews/R30-al-r1.md`），都在记录里，已改：漏记 Windows 的 verify；把假设 A、D 写成用户所定；R30.85 排在发布前却要发布后才做。测试的改动无缺陷
   - 审 r2 通过（62171cce，`tasks/reviews/R30-al-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
+  - 推送后 daadef83 的 pr（运行 51708534228）：checks 过；ubuntu 的 verify 败在取 OCR 数据（raw.githubusercontent.com 回 503，curl 退出码 22，无重试）；macOS 的 verify 等 15 分钟没分到托管机器，被取消（GitHub 注明该类机器容量不足）。两处都在测试开始之前
+  - 改：CI 每次都跑的 `scripts/fetch-tessdata.sh`、`scripts/build-openssl.sh` 取文件加 `--retry 3`，散列照旧核对。测（本机，替身服务器）：回两次 503，改前退出码 22，改后取到；一直 503，仍以 22 退出
   - 完成标准：该提交之后 main 的 pr 与 CodeQL 皆 success
 
 - [x] R30.77 协作与定时任务改回 Lody：顶部协作行、`docs/standing.md` 的执行者与审查行、AGENTS.md；两条 Lody 定时任务（每天 01:00 扫描、编译与发布；周五 12:00 冻结，皆 America/New_York），绑定本会话
@@ -4345,6 +4347,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.83 Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-24 21:10 纽约）：负载约 75，来自别的项目；盘余 81 GB
+  - 进行中：2026-12-25T03:00Z 起在 `~/ely-ci/ElyOffice` 跑 `scripts/share-check.sh` 与 `scripts/release-tests.sh`（796bf4c3，内核 ebd71f99，6 个并行任务，盘余低于 15 GB 即停），日志在该检出的 `.work/full.log`、`.work/full.status`
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 
 - [ ] R30.80 Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 GB，300 GB）：装 README“Platform build notes”所列工具与 huacnlee/cargo，`scripts/doctor.sh` 过，建引擎，`scripts/share-check.sh` 过

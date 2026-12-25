@@ -12,7 +12,7 @@ while read -r lang sum; do
     echo "ok    $lang"
     continue
   fi
-  curl -fsSL -o "$file.part" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$rev/${file##*/}"
+  curl -fsSL --retry 3 -o "$file.part" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$rev/${file##*/}"
   got=$(shasum -a 256 "$file.part" | cut -d' ' -f1)
   if [ "$got" != "$sum" ]; then
     rm -f "$file.part"
