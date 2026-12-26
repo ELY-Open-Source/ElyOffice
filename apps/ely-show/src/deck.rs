@@ -26,6 +26,7 @@ pub struct Deck {
     pub dialog: Option<crate::dialog::Dialog>,
     pub strip: Entity<Strip>,
     pub panel: Entity<Panel>,
+    pub bar: Entity<crate::bar::Bar>,
     /// The kernel's own blank deck, written once.
     pub blank: Option<PathBuf>,
     /// Bundled presentation templates for the start panel.
@@ -152,6 +153,7 @@ impl Host for Deck {
             self.repaint_all(id, cx);
         }
         self.offer_menu(id, view, cx);
+        self.found(id, view, cx);
         self.reread(id, view, cx);
         self.stay_unsaved(id, cx);
         // Undo's state can change with no new read.
@@ -172,6 +174,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     let deck = crate::window::deck(|cx| Core::new(worker, stop, work, cx), cx);
     crate::slideshow::bind_keys(cx);
     crate::insert::bind_keys(cx);
+    crate::format::bind_keys(cx);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
     let root = crate::window::root(&deck, window, cx);
@@ -212,11 +215,14 @@ impl Deck {
         })
         .detach();
         Deck::find_templates(cx);
+        let panel = cx.new(|cx| Panel::new(deck.clone(), cx));
+        let bar = cx.new(|cx| crate::bar::Bar::new(deck.clone(), panel.clone(), cx));
         Deck {
             core,
             dialog: None,
             strip: cx.new(|cx| Strip::new(deck.clone(), cx)),
-            panel: cx.new(|cx| Panel::new(deck.clone(), cx)),
+            panel,
+            bar,
             remarks_pane: cx.new(|_| crate::remarks::Pane { deck }),
             blank: None,
             bundled_templates: Vec::new(),
@@ -479,6 +485,7 @@ impl Deck {
             .size_full()
             .flex()
             .flex_col()
+            .child(self.bar.clone())
             .child(
                 div()
                     .flex_1()
@@ -489,7 +496,8 @@ impl Deck {
                     .children(marks)
                     .children(playing)
                     .children(scores)
-                    .children(preview),
+                    .children(preview)
+                    .children(self.find_box(cx)),
             )
             .children(notes)
             .into_any_element()
@@ -546,8 +554,10 @@ impl Render for Deck {
             .children(self.dialog_element(cx))
             .children(self.context_menu(cx))
             .children(self.tab_menu(cx));
-        let root =
-            crate::slideshow::bind(crate::insert::bind(crate::slides::bind(root, cx), cx), cx);
+        let root = crate::slideshow::bind(
+            crate::format::bind(crate::insert::bind(crate::slides::bind(root, cx), cx), cx),
+            cx,
+        );
         Self::bind_undo(Self::bind_zoom(root, cx), cx)
     }
 }

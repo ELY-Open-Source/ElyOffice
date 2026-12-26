@@ -194,4 +194,9 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Text("Hyperlink.Text"), Arg::Text("Hyperlink.URL")],
         Check::Finished,
     ),
+    // Impress answers false; SetDefault clears direct text attributes.
+    command("show.clear_format", ".uno:SetDefault", &[], Check::Finished),
+    // Impress returns false at the top or bottom outline level.
+    command("show.demote", ".uno:OutlineRight", &[], Check::Finished),
+    command("show.promote", ".uno:OutlineLeft", &[], Check::Finished),
 ];

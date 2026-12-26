@@ -5,6 +5,7 @@ use gpui::{AppContext as _, Entity, TestAppContext};
 
 use crate::deck::Deck;
 
+mod bar;
 mod carry;
 mod focus;
 mod follow;
