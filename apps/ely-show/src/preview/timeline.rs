@@ -59,23 +59,23 @@ pub fn centre((x, y, w, h): Place) -> (f32, f32) {
     (x + w / 2.0, y + h / 2.0)
 }
 
-/// One effect placed on the clock, in seconds.
+/// One effect placed on the clock, in ticks.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
     pub hash: String,
     pub preset: String,
     pub class: String,
     pub direction: String,
-    pub begin: f64,
+    pub begin: i64,
     /// When what follows may start.
-    pub end: f64,
+    pub end: i64,
     /// Plays on past `end`.
     pub endless: bool,
     /// One unit's time, and the wait between units.
-    duration: f64,
-    interval: f64,
+    duration: i64,
+    interval: i64,
     /// All units once.
-    round: f64,
+    round: i64,
     /// 0 paragraphs, 1 words, 2 letters.
     by: u8,
     pub cells: Arc<[Cell]>,
@@ -85,9 +85,10 @@ pub struct Run {
 
 impl Run {
     pub fn later(self, by: f64) -> Run {
+        let by = ticks(by);
         Run {
-            begin: self.begin + by,
-            end: self.end + by,
+            begin: self.begin.saturating_add(by),
+            end: self.end.saturating_add(by),
             ..self
         }
     }
@@ -97,59 +98,66 @@ impl Run {
     }
 
     pub fn under_way(&self, t: f64) -> bool {
+        let t = ticks(t);
         self.begin <= t && (self.endless || t < self.end)
     }
 
+    /// The last round, from 0.
+    fn last(&self) -> i64 {
+        if self.endless {
+            return i64::MAX;
+        }
+        let all = self.end.saturating_sub(self.begin);
+        // A round without time is the only one.
+        ((all - 1).checked_div_euclid(self.round)).map_or(0, |last| last.max(0))
+    }
+
+    /// The round at `t`, and when it began.
+    fn round_at(&self, t: i64) -> (i64, i64) {
+        let into = t.saturating_sub(self.begin);
+        let now = (into.checked_div_euclid(self.round)).map_or(0, |now| now.clamp(0, self.last()));
+        let from = self.begin.saturating_add(now.saturating_mul(self.round));
+        (now, from)
+    }
+
     /// Progress at `t` of what starts `lag` into each round.
-    fn progress(&self, t: f64, lag: f64) -> f64 {
-        let own = micro((t - self.begin) % self.round - lag);
-        match self.duration > 0.0 {
-            true => own / self.duration,
-            false if own < 0.0 => -1.0,
+    fn progress(&self, t: i64, lag: i64) -> f64 {
+        let own = t.saturating_sub(self.round_at(t).1).saturating_sub(lag);
+        match self.duration > 0 {
+            true => own as f64 / self.duration as f64,
+            false if own < 0 => -1.0,
             false => 1.0,
         }
     }
 
     /// When unit `at` starts, as the kernel counts.
-    fn lag(&self, at: usize) -> f64 {
-        self.interval * (at + 1) as f64
+    fn lag(&self, at: usize) -> i64 {
+        self.interval.saturating_mul(at as i64 + 1)
     }
 
     /// When what is not cut starts: with its first unit.
-    fn first(&self) -> f64 {
+    fn first(&self) -> i64 {
         // No units, no wait.
         self.lag(0).min(self.round - self.duration)
     }
 
     /// When it last brought or took what starts `lag` in.
-    fn turn(&self, t: f64, lag: f64) -> Option<(f64, bool)> {
+    fn turn(&self, t: i64, lag: i64) -> Option<(i64, bool)> {
         let (there, act) = match self.class.as_str() {
             "entrance" => (true, lag),
-            "exit" => (false, lag + self.duration),
+            "exit" => (false, lag.saturating_add(self.duration)),
             _ => return None,
         };
-        let last = match self.endless {
-            true => f64::INFINITY,
-            false => (micro((self.end - self.begin) / self.round).ceil() - 1.0).max(0.0),
+        let (now, from) = self.round_at(t);
+        let acts = match from.saturating_add(act) {
+            acts if now < self.last() => acts,
+            acts => acts.min(self.end),
         };
-        let now = ((t - self.begin) / self.round).floor().max(0.0).min(last);
+        if acts <= t {
+            return Some((acts, there));
+        }
         // Each round but the last ends as it began.
-        ([now - 1.0, now, now + 1.0].into_iter())
-            .filter(|round| (0.0..=last).contains(round))
-            .flat_map(|round| {
-                let from = self.begin + round * self.round;
-                let acts = micro(from + act);
-                let acts = if round < last {
-                    acts
-                } else {
-                    acts.min(self.end)
-                };
-                let over = (round < last).then_some((micro(from + self.round), !there));
-                [Some((acts, there)), over]
-            })
-            .flatten()
-            .filter(|(when, _)| *when <= t)
-            .max_by(|a, b| a.0.total_cmp(&b.0))
+        (now > 0).then_some((from, !there))
     }
 }
 
@@ -193,16 +201,20 @@ pub fn starts_shown(effects: &[Effect], hash: &str, visible: bool) -> bool {
 
 /// Places the effects as the kernel nests them.
 pub fn schedule(effects: &[Effect]) -> Vec<Run> {
-    let (mut runs, mut from, mut end_of_all) = (Vec::new(), 0.0f64, 0.0f64);
+    let (mut runs, mut from, mut end_of_all) = (Vec::new(), 0i64, 0i64);
     for effect in effects {
         // Joined ones count from one start.
         if effect.start != "with" {
             from = end_of_all;
         }
-        let begin = micro(from + effect.delay);
-        let duration = effect.duration.max(0.0);
-        let round = duration + effect.interval * f64::from(effect.units);
-        let end = micro(begin + round * effect.repeat.unwrap_or(1.0));
+        let begin = from.saturating_add(ticks(effect.delay));
+        let duration = ticks(effect.duration.max(0.0));
+        let interval = ticks(effect.interval.max(0.0));
+        let units = interval.saturating_mul(i64::from(effect.units));
+        let round = duration.saturating_add(units);
+        let times = effect.repeat.unwrap_or(1.0).max(0.0);
+        // A cast stops at the greatest number.
+        let end = begin.saturating_add((round as f64 * times).round() as i64);
         runs.push(Run {
             hash: effect.hash.clone(),
             preset: effect.preset.clone(),
@@ -210,9 +222,9 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             direction: effect.direction.clone(),
             begin,
             end,
-            endless: effect.repeat.is_none() && round > 0.0,
+            endless: effect.repeat.is_none() && round > 0,
             duration,
-            interval: effect.interval,
+            interval,
             round,
             by: effect.by,
             cells: effect.cells.clone(),
@@ -234,8 +246,12 @@ pub fn previewed(effects: &[Effect]) -> Vec<Run> {
 }
 
 /// Whole microseconds: sums meant as one moment are one.
-fn micro(seconds: f64) -> f64 {
-    (seconds * 1e6).round() / 1e6
+fn ticks(seconds: f64) -> i64 {
+    (seconds * 1e6).round() as i64
+}
+
+pub fn seconds(ticks: i64) -> f64 {
+    ticks as f64 / 1e6
 }
 
 /// The ease the kernel's presets mostly use.
@@ -391,7 +407,7 @@ pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
         .filter(|run| run.acts(hash) && !run.cells.is_empty())
         .collect();
     // The first to start cuts, of several the finest.
-    all.sort_by(|a, b| a.begin.total_cmp(&b.begin).then(b.by.cmp(&a.by)));
+    all.sort_by(|a, b| a.begin.cmp(&b.begin).then(b.by.cmp(&a.by)));
     let mut cuts: Vec<&Run> = Vec::new();
     for run in all {
         // Under another it goes whole, all its time.
@@ -399,6 +415,7 @@ pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
             cuts.push(run);
         }
     }
+    let t = ticks(t);
     cuts.into_iter().rfind(|run| run.begin <= t)
 }
 
@@ -436,13 +453,13 @@ fn looks(
     target: &Target,
     t: f64,
     about: Place,
-    of: impl Fn(&Run) -> (f64, (Place, u8)),
+    of: impl Fn(&Run) -> (i64, (Place, u8)),
 ) -> Look {
-    let t = micro(t);
+    let now = ticks(t);
     let own = || runs.iter().filter(|run| run.acts(target.hash));
     // The latest in time, then in the list.
-    let there = (own().filter_map(|run| run.turn(t, of(run).0)))
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+    let there = (own().filter_map(|run| run.turn(now, of(run).0)))
+        .max_by_key(|(when, _)| *when)
         .map_or(target.visible, |(_, there)| there);
     let still = Look {
         visible: there,
@@ -451,7 +468,7 @@ fn looks(
     let mut parts: Vec<(u8, Place, Look)> = (own().filter(|run| run.under_way(t)))
         .map(|run| {
             let (lag, (at, level)) = of(run);
-            (level, at, look(run, run.progress(t, lag), at))
+            (level, at, look(run, run.progress(now, lag), at))
         })
         .collect();
     // Letters first, then what carries them, out to the shape.
@@ -478,7 +495,7 @@ pub fn wait(seconds: f64) -> Option<Duration> {
 
 /// When the last effect ends.
 pub fn length(runs: &[Run]) -> f64 {
-    runs.iter().map(|run| run.end).fold(0.0, f64::max)
+    seconds(runs.iter().map(|run| run.end).fold(0, i64::max))
 }
 
 #[cfg(test)]
@@ -524,7 +541,8 @@ pub(super) mod tests {
             effect("ooo-entrance-wipe", "after", 1.0, 0.0),
             effect("ooo-entrance-zoom", "click", 1.0, 0.0),
         ]);
-        let times: Vec<(f64, f64)> = runs.iter().map(|r| (r.begin, r.end)).collect();
+        let times: Vec<(f64, f64)> =
+            (runs.iter().map(|r| (seconds(r.begin), seconds(r.end)))).collect();
         assert_eq!(times, [(0.0, 2.0), (0.5, 1.5), (2.0, 3.0), (3.0, 4.0)]);
         assert_eq!(length(&runs), 4.0);
         // Each delay counts from the same start.
@@ -533,7 +551,7 @@ pub(super) mod tests {
             effect("ooo-entrance-zoom", "with", 1.0, 0.4),
             effect("ooo-entrance-zoom", "with", 1.0, 0.1),
         ]);
-        let begins: Vec<f64> = runs.iter().map(|run| run.begin).collect();
+        let begins: Vec<f64> = runs.iter().map(|run| seconds(run.begin)).collect();
         assert_eq!(begins, [0.2, 0.4, 0.1]);
     }
 
@@ -618,6 +636,41 @@ pub(super) mod tests {
         assert_eq!(wait(length(&schedule(&[many]))), None);
         assert_eq!(wait(1e15), None, "past what a timer adds up");
         assert_eq!(wait(2.5), Some(Duration::from_millis(2500)));
+    }
+
+    /// Neither no time nor too much stops a show.
+    #[test]
+    fn a_round_without_time_and_one_without_end_are_told() {
+        for (preset, there) in [("ooo-entrance-appear", true), ("ooo-exit-disappear", false)] {
+            for repeat in [Some(0.0), Some(1.0), Some(3.0), Some(-1e20), None] {
+                let none = Effect {
+                    repeat,
+                    ..effect(preset, "after", 0.0, 1.0)
+                };
+                let runs = schedule(&[none]);
+                let seen = |t| object_look(&runs, &target(preset, !there), t).visible;
+                assert_eq!(
+                    [0.5, 1.0, 9.0].map(seen),
+                    [!there, there, there],
+                    "{repeat:?}"
+                );
+                assert_eq!(length(&runs), 1.0);
+            }
+            let many = |repeat| Effect {
+                repeat: Some(repeat),
+                ..effect(preset, "after", 1.0, 0.0)
+            };
+            for (by, repeat) in [0.0, 5.0, -1e13, 1e13]
+                .into_iter()
+                .flat_map(|by| [(by, 1e20), (by, -1e20)])
+            {
+                let runs = schedule(&[many(repeat), many(repeat)]);
+                let runs: Vec<Run> = runs.into_iter().map(|run| run.later(by)).collect();
+                for t in [0.0, 0.5, 1e6, 1e13, 1e20] {
+                    object_look(&runs, &target(preset, !there), t);
+                }
+            }
+        }
     }
 
     fn at(preset: &str, direction: &str, t: f64) -> Look {

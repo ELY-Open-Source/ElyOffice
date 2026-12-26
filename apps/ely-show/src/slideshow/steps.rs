@@ -197,9 +197,40 @@ mod tests {
         let effects = [effect("with"), effect("click"), effect("after")];
         let times: Vec<(f64, f64)> = runs(&effects, &[0.0, 5.0])
             .iter()
-            .map(|r| (r.begin, r.end))
+            .map(|r| (timeline::seconds(r.begin), timeline::seconds(r.end)))
             .collect();
         assert_eq!(times, [(0.0, 1.0), (5.0, 6.0), (6.0, 7.0)]);
+    }
+
+    /// The later in the list counts, whenever the click came.
+    #[test]
+    fn what_comes_and_goes_at_one_moment_is_gone() {
+        let come = Effect {
+            hash: "one".into(),
+            duration: 0.25,
+            interval: 0.5,
+            units: 2,
+            by: 2,
+            ..effect("click")
+        };
+        let away = Effect {
+            hash: "one".into(),
+            preset: "ooo-exit-fade-out".into(),
+            class: "exit".into(),
+            ..effect("with")
+        };
+        let all = (0.0, 0.0, 1.0, 1.0);
+        let target = timeline::Target {
+            hash: "one",
+            visible: false,
+            own: all,
+            shape: all,
+        };
+        for click in [0.1, 0.1000008] {
+            let runs = runs(&[come.clone(), away.clone()], &[0.0, click]);
+            let second = timeline::unit_look(&runs, &target, 9.0, (&runs[0], 1, all));
+            assert!(!second.visible, "clicked at {click}");
+        }
     }
 
     #[test]

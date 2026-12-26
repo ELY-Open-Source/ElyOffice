@@ -115,7 +115,9 @@ pub fn pieces(runs: &[Run], target: &Target, slide: (f32, f32), t: f64) -> Optio
 
 #[cfg(test)]
 mod tests {
-    use super::super::timeline::{centre, length, previewed, schedule, starts_shown, tests::near};
+    use super::super::timeline::{
+        centre, length, previewed, schedule, seconds, starts_shown, tests::near,
+    };
     use super::*;
     use std::sync::Arc;
 
@@ -587,6 +589,96 @@ mod tests {
         }
     }
 
+    /// Nor does either as a later round starts.
+    #[test]
+    fn each_round_starts_as_the_first_did() {
+        for (preset, there, want) in [
+            ("ooo-entrance-fade-in", false, 0.0),
+            ("ooo-exit-fade-out", true, 1.0),
+        ] {
+            for (duration, times) in [0.1, 0.3, 0.7]
+                .into_iter()
+                .flat_map(|duration| (2..=5).map(move |times| (duration, times)))
+            {
+                for cells in [Arc::default(), cells()] {
+                    let units = cells.len() as u32;
+                    let one = Effect {
+                        duration,
+                        units,
+                        cells: Arc::clone(&cells),
+                        ..effect(preset, Some(f64::from(times)))
+                    };
+                    let (list, wait) = ([one], if units > 0 { 0.5 } else { 0.0 });
+                    for round in 0..times {
+                        let t = f64::from(round) * (duration + 0.5 * f64::from(units)) + wait;
+                        let looks: Vec<Look> = match at(&list, there, t) {
+                            Some(seen) => seen.iter().map(|piece| piece.look).collect(),
+                            None => vec![object_look(&schedule(&list), &target(there), t)],
+                        };
+                        assert!(!looks.is_empty(), "{preset} {duration}: none at {t}");
+                        for look in looks {
+                            assert!(look.visible, "{preset} {duration} at {t}");
+                            let off = (look.opacity - want).abs();
+                            assert!(off < 0.01, "{preset} {duration} at {t}: {look:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A click comes at no whole microsecond.
+    #[test]
+    fn a_show_plays_as_its_preview_does() {
+        let come = Effect {
+            start: "with".into(),
+            duration: 0.25,
+            units: 2,
+            cells: cells().iter().copied().take(2).collect(),
+            ..effect("ooo-entrance-fade-in", Some(1.0))
+        };
+        let away = |duration| Effect {
+            start: "with".into(),
+            duration,
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-exit-fade-out", Some(1.0))
+        };
+        let shown = |runs: &[Run], t| {
+            let whole = object_look(runs, &target(false), t).visible;
+            [0.15, 0.25].map(|x| {
+                (pieces(runs, &target(false), SLIDE, t)).map_or(whole, |seen| {
+                    seen.iter().any(|p| (p.area.0..p.area.2).contains(&x))
+                })
+            })
+        };
+        // An exit ends as the first or second letter comes.
+        for duration in [0.5, 1.0] {
+            for list in [
+                [come.clone(), away(duration)],
+                [away(duration), come.clone()],
+            ] {
+                let preview = schedule(&list);
+                for by in [
+                    0.1000008,
+                    1.0 / 3.0,
+                    0.7,
+                    2.0 / 7.0,
+                    5.0 / 3.0,
+                    1234.5678906,
+                ] {
+                    let show: Vec<Run> =
+                        (preview.iter().cloned().map(|run| run.later(by))).collect();
+                    for t in (0..30).map(|step| f64::from(step) * 0.1 + 0.03) {
+                        let (a, b) = (shown(&preview, t), shown(&show, by + t));
+                        assert_eq!(a, b, "{duration} clicked at {by}: {t}");
+                    }
+                }
+            }
+        }
+    }
+
     /// The letters are done long before the words are.
     #[test]
     fn what_went_does_not_come_back_by_itself() {
@@ -613,7 +705,8 @@ mod tests {
             ("leaving letters first", vec![letters, come(0.3)]),
         ] {
             let runs = schedule(&list);
-            let begins = |run: &Run, from: f64, to: f64| from < run.begin && run.begin <= to;
+            let begins =
+                |run: &Run, from, to| from < seconds(run.begin) && seconds(run.begin) <= to;
             let (mut before, mut gone, mut ends) = (-1.0, false, false);
             for step in 0..400 {
                 let t = f64::from(step) / 100.0;
@@ -773,7 +866,7 @@ mod tests {
         for (repeat, starts) in [(Some(1.0), 3.0), (Some(2.0), 6.0), (None, 3.0)] {
             let list = [effect("ooo-entrance-fade-in", repeat), next.clone()];
             let runs = schedule(&list);
-            assert_eq!(runs[1].begin, starts, "{repeat:?}");
+            assert_eq!(seconds(runs[1].begin), starts, "{repeat:?}");
             assert_eq!(length(&runs), starts + 1.0, "{repeat:?}");
         }
         // Not cut, it still takes as long.
@@ -781,7 +874,7 @@ mod tests {
             cells: Arc::default(),
             ..effect("ooo-entrance-fade-in", Some(1.0))
         };
-        assert_eq!(schedule(&[one, next])[1].begin, 3.0);
+        assert_eq!(seconds(schedule(&[one, next])[1].begin), 3.0);
     }
 
     #[test]
