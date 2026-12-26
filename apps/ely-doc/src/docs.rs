@@ -54,6 +54,8 @@ pub struct Docs {
     dialog_seen: Seen,
     /// Undo, Redo and page items, as the menus show.
     menu_state: MenuState,
+    /// Recently inserted symbols for the Insert Symbol dialog.
+    pub recent_symbols: Vec<char>,
 }
 
 /// Undo and Redo, then whether a shown view has pages.
@@ -283,6 +285,7 @@ impl Docs {
             dialog_asked: 0,
             dialog_seen: (None, None, None),
             menu_state: ((false, false), false, false),
+            recent_symbols: Vec::new(),
         }
     }
 
