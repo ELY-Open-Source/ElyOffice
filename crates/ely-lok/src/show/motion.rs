@@ -74,6 +74,8 @@ pub struct Effect {
     pub repeat: Option<f64>,
     /// Seconds between text units; 0 for none.
     pub interval: f64,
+    /// Its shape's background, not the text.
+    pub background: bool,
     /// What starts in turn: 0 paragraphs, 1 words, 2 letters.
     pub by: u8,
     /// How many of them.
@@ -154,6 +156,8 @@ pub(super) fn effects_of(value: &Value) -> io::Result<Vec<Effect>> {
                 direction: text(item, "direction")?,
                 repeat: Some(number(item, "repeat")?).filter(|times| *times >= 0.0),
                 interval: number(item, "interval")?,
+                background: (item["background"].as_bool())
+                    .ok_or_else(|| error("background", item))?,
                 by: serde_json::from_value(item["by"].clone()).map_err(|_| error("by", item))?,
                 units: serde_json::from_value(item["units"].clone())
                     .map_err(|_| error("units", item))?,

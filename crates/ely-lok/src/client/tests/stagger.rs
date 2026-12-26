@@ -267,6 +267,45 @@ fn a_line_with_its_own_effect_is_a_layer_apart() {
     worker.close_doc(doc).expect("closes");
 }
 
+/// An effect tells whether it moves the background alone.
+#[test]
+fn a_background_effect_says_so() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let whole = staggered(&frame(PLACE, TEXT), "box", "");
+    let back = whole.replacen(r#"sub-item="whole""#, r#"sub-item="background""#, 1);
+    assert_ne!(whole, back);
+    for (deck, want) in [(whole, false), (back, true)] {
+        let (effect, _) = read(&mut worker, &deck);
+        assert_eq!(effect.background, want, "{effect:?}");
+    }
+}
+
+/// Lines closer than their letters are tall tell so.
+#[test]
+fn units_are_as_tall_as_their_ink() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let more = r#"anim:iterate-type="by-letter" anim:iterate-interval="0.1s""#;
+    for (height, apart) in [("100%", true), ("50%", false)] {
+        let tight = format!(
+            r#"<style:style style:name="tight" style:family="paragraph"><style:paragraph-properties fo:line-height="{height}"/></style:style></office:automatic-styles>"#
+        );
+        let text = r#"<text:p text:style-name="tight">Egg</text:p><text:p text:style-name="tight">Egg</text:p>"#;
+        let deck = staggered(&frame(PLACE, text), "box", more);
+        let deck = deck.replacen("</office:automatic-styles>", &tight, 1);
+        let (effect, ink) = read(&mut worker, &deck);
+        let (first, second) = (effect.cells[0], effect.cells[3]);
+        let said = format!("{height}: {effect:?}, ink {ink:?}");
+        assert_eq!(second.1 >= first.1 + first.3, apart, "{said}");
+        assert!((first.1 as f32 - ink.1).abs() < 60.0, "{said}");
+        let low = (second.1 + second.3) as f32;
+        assert!((low - ink.3).abs() < 60.0, "{said}");
+    }
+}
+
 #[test]
 fn an_effect_says_how_often_it_plays() {
     let Some((_dir, mut worker)) = worker() else {

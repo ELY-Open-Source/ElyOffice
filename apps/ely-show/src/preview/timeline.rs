@@ -79,6 +79,8 @@ pub struct Run {
     /// 0 paragraphs, 1 words, 2 letters.
     by: u8,
     pub cells: Arc<[Cell]>,
+    /// Leaves the shape's paragraphs alone.
+    background: bool,
 }
 
 impl Run {
@@ -88,6 +90,10 @@ impl Run {
             end: self.end + by,
             ..self
         }
+    }
+
+    fn acts(&self, layer: &str) -> bool {
+        acts((&self.hash, self.background), layer)
     }
 
     pub fn under_way(&self, t: f64) -> bool {
@@ -108,21 +114,6 @@ impl Run {
     fn lag(&self, at: usize) -> f64 {
         self.interval * (at + 1) as f64
     }
-
-    /// The unit that holds `cell`, and its place.
-    fn unit(&self, cell: &Cell, slide: (f32, f32)) -> Option<(usize, Place)> {
-        // A middle may fall between two; doubled, all stay whole.
-        let middle = cell.0 * 2 + cell.2;
-        let past = |one: &Cell| {
-            let (left, right) = (one.0 * 2, (one.0 + one.2) * 2);
-            (left - middle).max(middle - right).max(0)
-        };
-        (self.cells.iter().enumerate())
-            .filter(|(_, one)| shows(one) && one.4 == cell.4)
-            .filter(|(_, one)| self.by == 0 || one.5 == cell.5)
-            .min_by_key(|(_, one)| past(one))
-            .map(|(unit, one)| (unit, share(*one, slide)))
-    }
 }
 
 /// One layer of a slide that effects move.
@@ -140,23 +131,24 @@ impl Target<'_> {
     /// What `run` moves uncut, and how far out it is.
     fn uncut(&self, run: &Run) -> (Place, u8) {
         match run.hash == self.hash {
-            true => (self.own, 3),
-            false => (self.shape, 4),
+            true => (self.own, 1),
+            false => (self.shape, 2),
         }
     }
 }
 
-/// Whether what moves `effect` moves `layer`: itself or its paragraph.
-fn acts(effect: &str, layer: &str) -> bool {
-    layer.strip_prefix(effect).is_some_and(|rest| {
-        rest.is_empty() || (rest.strip_prefix('_')).is_some_and(|line| line.parse::<u32>().is_ok())
-    })
+/// Whether an effect moves `layer`: itself or its paragraph.
+fn acts((effect, background): (&str, bool), layer: &str) -> bool {
+    let paragraph =
+        |rest: &str| (rest.strip_prefix('_')).is_some_and(|line| line.parse::<u32>().is_ok());
+    (layer.strip_prefix(effect))
+        .is_some_and(|rest| rest.is_empty() || (!background && paragraph(rest)))
 }
 
 /// Whether a layer shows at first: its shape's effects count.
 pub fn starts_shown(effects: &[Effect], hash: &str, visible: bool) -> bool {
     (effects.iter())
-        .filter(|effect| acts(&effect.hash, hash))
+        .filter(|effect| acts((&effect.hash, effect.background), hash))
         .find(|effect| matches!(effect.class.as_str(), "entrance" | "exit"))
         .filter(|effect| effect.hash != hash)
         .map_or(visible, |effect| effect.class == "exit")
@@ -187,6 +179,7 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             round,
             by: effect.by,
             cells: effect.cells.clone(),
+            background: effect.background,
         });
         end_of_all = end_of_all.max(end);
     }
@@ -353,27 +346,24 @@ pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
     })
 }
 
-/// Like `object_look` for the unit in `cell`.
+/// Like `object_look` for one unit of `cut`, which lies `at`.
 pub fn unit_look(
     runs: &[Run],
     target: &Target,
     t: f64,
-    (cell, slide): (&Cell, (f32, f32)),
+    (cut, unit, at): (&Run, usize, Place),
 ) -> Look {
-    looks(runs, target, t, share(*cell, slide), |run| {
-        match run.unit(cell, slide) {
-            Some((unit, at)) => (run.progress(t, run.lag(unit)), (at, 2 - run.by)),
-            None => (run.progress(t, 0.0), target.uncut(run)),
-        }
+    looks(runs, target, t, at, |run| match std::ptr::eq(run, cut) {
+        true => (run.progress(t, run.lag(unit)), (at, 0)),
+        false => (run.progress(t, 0.0), target.uncut(run)),
     })
 }
 
-/// The finest units under way at `t`.
-pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Arc<[Cell]>> {
+/// What cuts the layer at `t`: the finest.
+pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
     (runs.iter())
-        .filter(|run| acts(&run.hash, hash) && !run.cells.is_empty() && run.under_way(t))
+        .filter(|run| run.acts(hash) && !run.cells.is_empty() && run.under_way(t))
         .max_by_key(|run| run.by)
-        .map(|run| &run.cells)
 }
 
 /// Whether a unit has a place; empty paragraphs have none.
@@ -391,6 +381,20 @@ pub fn share((x, y, w, h, ..): Cell, slide: (f32, f32)) -> Place {
     )
 }
 
+/// `clip` on the picture before `from` went `to`.
+fn carried_back(clip: Place, scale: f32, (from, to): ((f32, f32), (f32, f32))) -> Place {
+    let back = |cut: f32, from: f32, to: f32| from + (cut - to) / scale.max(0.001);
+    // An uncut side stays uncut.
+    let low = |cut: f32, from, to| if cut > 0.0 { back(cut, from, to) } else { 0.0 };
+    let high = |cut: f32, from, to| if cut < 1.0 { back(cut, from, to) } else { 1.0 };
+    (
+        low(clip.0, from.0, to.0),
+        low(clip.1, from.1, to.1),
+        high(clip.2, from.0, to.0),
+        high(clip.3, from.1, to.1),
+    )
+}
+
 fn looks(
     runs: &[Run],
     target: &Target,
@@ -398,7 +402,7 @@ fn looks(
     about: Place,
     of: impl Fn(&Run) -> (f64, (Place, u8)),
 ) -> Look {
-    let own = || runs.iter().filter(|run| acts(&run.hash, target.hash));
+    let own = || runs.iter().filter(|run| run.acts(target.hash));
     // The latest in time, then in the list.
     let there = (own().filter_map(turn))
         .filter(|(when, _)| *when <= t)
@@ -419,7 +423,8 @@ fn looks(
     let (from, mut middle) = (centre(about), centre(about));
     let mut all = still;
     for level in parts.chunk_by(|a, b| a.0 == b.0) {
-        let one = (level.iter()).fold(Look::SHOWN, |so_far, (.., look)| so_far.with(*look));
+        let mut one = (level.iter()).fold(Look::SHOWN, |so_far, (.., look)| so_far.with(*look));
+        one.clip = carried_back(one.clip, all.scale, (from, middle));
         middle = one.carry(level[0].1, middle);
         all = all.with(one);
     }
@@ -468,6 +473,7 @@ pub(super) mod tests {
             direction: String::new(),
             repeat: Some(1.0),
             interval: 0.0,
+            background: false,
             by: 0,
             units: 0,
             cells: Arc::default(),
@@ -525,28 +531,6 @@ pub(super) mod tests {
             .all(|off| off.abs() < 1e-5)
     }
 
-    /// A middle may fall between two units.
-    #[test]
-    fn a_middle_no_unit_holds_goes_with_the_nearest() {
-        let one = Effect {
-            by: 2,
-            units: 4,
-            cells: Arc::new([
-                (0, 0, 0, 0, 0, 0),
-                (100, 100, 100, 100, 1, 0),
-                (700, 100, 100, 100, 1, 0),
-                (100, 160, 700, 100, 1, 1),
-            ]),
-            ..effect("ooo-entrance-appear", "after", 1.0, 0.0)
-        };
-        let run = &schedule(&[one])[0];
-        let unit = |cell| run.unit(&cell, (1000.0, 1000.0)).map(|(unit, _)| unit);
-        assert_eq!(unit((250, 100, 100, 100, 1, 0)), Some(1));
-        assert_eq!(unit((550, 100, 100, 100, 1, 0)), Some(2));
-        assert_eq!(unit((100, 100, 100, 100, 1, 1)), Some(3), "its own row");
-        assert_eq!(unit((100, 100, 100, 100, 0, 0)), None, "nothing there");
-    }
-
     /// A paragraph with own effects is its own layer.
     #[test]
     fn what_moves_a_shape_moves_its_paragraphs() {
@@ -559,7 +543,9 @@ pub(super) mod tests {
             ("7_1", "7", false),
             ("7_1", "7_12", false),
         ] {
-            assert_eq!(acts(effect, layer), moves, "{effect} on {layer}");
+            assert_eq!(acts((effect, false), layer), moves, "{effect} on {layer}");
+            let own = effect == layer;
+            assert_eq!(acts((effect, true), layer), own, "{effect}'s background");
         }
         let one = |preset: &str, hash: &str| Effect {
             hash: hash.into(),

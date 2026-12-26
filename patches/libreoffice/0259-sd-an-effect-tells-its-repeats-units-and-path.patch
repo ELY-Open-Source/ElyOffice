@@ -6,7 +6,7 @@ by letter, or an effect that repeats, was over too early and the next
 effect started on top of it. Each effect now also tells how often it
 repeats, whether it goes by letters, words or paragraphs, the time
 between them, how many there are, where on the page and in which line each
-stands, and its motion path.
+stands, whether it moves the background alone, and its motion path.
 
 The units come from the text primitives, split as the slideshow engine
 splits them. getAbsoluteDuration is not used: it counts letters wrongly.
@@ -74,7 +74,7 @@ object, so their hashes did not match. Both now ask for XInterface first.
  #include <animations/animationnodehelper.hxx>
  #include <tools/json_writer.hxx>
  #include <boost/json.hpp>
-@@ -97,6 +119,214 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
+@@ -97,6 +119,218 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
      const sd::MainSequencePtr& pSequence = rPage.getMainSequence();
      return std::vector<sd::CustomAnimationEffectPtr>(pSequence->getBegin(), pSequence->getEnd());
  }
@@ -186,6 +186,8 @@ object, so their hashes did not match. Both now ask for XInterface first.
 +        const sal_Int32 nStart = rPortion.getTextPosition();
 +        const sal_Int32 nEnd = nStart + rPortion.getTextLength();
 +        const std::vector<double>& rEnds = rPortion.getDXArray();
++        // The ink, not the font's height: rows may touch.
++        const basegfx::B2DRange aInk = rPortion.getB2DRange(maView);
 +        basegfx::B2DVector aScale, aAt;
 +        double fRotate, fShear;
 +        rPortion.getTextTransform().decompose(aScale, aAt, fRotate, fShear);
@@ -217,12 +219,12 @@ object, so their hashes did not match. Both now ask for XInterface first.
 +                maUnits.push_back({ basegfx::B2DRange(), mnParagraph, mnLine });
 +            }
 +            const sal_Int32 nTo = std::min(mnNext, nEnd);
-+            if (mbCut)
++            if (mbCut && !aInk.isEmpty())
 +            {
 +                const double fLeft = nAt == nStart ? 0.0 : rEnds[nAt - nStart - 1];
 +                maUnits.back().maAt.expand(basegfx::B2DRange(
-+                    aAt.getX() + fLeft, aAt.getY() - aScale.getY(),
-+                    aAt.getX() + rEnds[nTo - nStart - 1], aAt.getY() + aScale.getY() / 4));
++                    aAt.getX() + fLeft, aInk.getMinY(), aAt.getX() + rEnds[nTo - nStart - 1],
++                    aInk.getMaxY()));
 +            }
 +            nAt = nTo;
 +        }
@@ -267,9 +269,11 @@ object, so their hashes did not match. Both now ask for XInterface first.
 +    presentation::ParagraphTarget aParagraph;
 +    const bool bParagraph = rEffect.getTarget() >>= aParagraph;
 +    // Where the slideshow does not stagger, the interval is 0.
++    const bool bBackground
++        = rEffect.getTargetSubItem() == presentation::ShapeAnimationSubType::ONLY_BACKGROUND;
++    rJson.put("background", bBackground);
 +    double fInterval = rEffect.getIterateInterval();
-+    if (!pTarget || fInterval <= 0 || fInterval > 1000
-+        || rEffect.getTargetSubItem() == presentation::ShapeAnimationSubType::ONLY_BACKGROUND
++    if (!pTarget || fInterval <= 0 || fInterval > 1000 || bBackground
 +        || (bParagraph && rEffect.getIterateType() == presentation::TextAnimationType::BY_PARAGRAPH))
 +        fInterval = 0;
 +    rJson.put("interval", fInterval);
@@ -289,7 +293,7 @@ object, so their hashes did not match. Both now ask for XInterface first.
  }
  
  namespace sd
-@@ -301,6 +531,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
+@@ -301,6 +535,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
          rJson.put("delay", pEffect->getBegin());
          // from-left, to-top and such; a number where no name fits.
          rJson.put("direction", pEffect->getPresetSubType());

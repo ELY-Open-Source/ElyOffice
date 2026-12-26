@@ -322,6 +322,7 @@ mod tests {
             direction: String::new(),
             repeat: Some(1.0),
             interval: 0.0,
+            background: false,
             by: 0,
             units: 0,
             cells: Arc::default(),
