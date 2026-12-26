@@ -491,3 +491,61 @@ fn a_line_of_two_sizes_reads_mixed_either_way() {
         settle(&cx, |app| size(app).as_deref() == Some(ely_lok::MIXED));
     }
 }
+
+#[test]
+fn table_borders_vertical_alignment_and_selection_reach_docx() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    let props = panel(&mut cx, &docs);
+    with_window(&mut cx, &docs, |docs, _, cx| {
+        let over =
+            crate::status::asked::open_over(docs, cx, |over| crate::actions::Dialog::Table {
+                columns: 2.0,
+                rows: 2.0,
+                over,
+            });
+        docs.insert_table(2.0, 2.0, &over, cx)
+    });
+    settle(&cx, |app| {
+        props.read(app).state(".uno:DeleteTable", app).as_deref() == Some("enabled")
+    });
+    type_into(&mut cx, &docs, "Cell");
+    run(&mut cx, &props, "table.select_row", &[]);
+    run(&mut cx, &props, "table.select_column", &[]);
+    run(&mut cx, &props, "table.select", &[]);
+    run(&mut cx, &props, "table.vert_center", &[]);
+    run(
+        &mut cx,
+        &props,
+        "table.borders",
+        &["none", "none", "0:18:0", "0:18:0", "0:18:0", "none"],
+    );
+    run(&mut cx, &props, "table.line_style", &["2", "0", "30"]);
+    run(&mut cx, &props, "table.line_color", &["16711680"]);
+    run(&mut cx, &props, "table.shading", &["16776960"]);
+    run(&mut cx, &props, "table.shading", &["-1"]);
+    settled(&cx, &docs);
+    let path = dir.path().join("table-advanced.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    assert!(
+        text.contains("style:vertical-align=\"middle\""),
+        "vertical middle lands in DOCX"
+    );
+    assert!(
+        text.contains("fo:border-top=\"1.5pt dashed #ff0000\""),
+        "dashed red border lands in DOCX"
+    );
+    assert!(
+        text.contains("fo:border-left=\"none\""),
+        "cleared side border lands in DOCX"
+    );
+}

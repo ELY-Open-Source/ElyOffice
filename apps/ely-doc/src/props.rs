@@ -21,6 +21,7 @@ mod paragraph;
 mod sheet;
 mod styles;
 mod table;
+mod table_borders;
 #[cfg(test)]
 mod tests;
 
@@ -63,6 +64,8 @@ pub struct Props {
     reload: bool,
     /// The family a new style goes to: "1" or "2".
     naming: Option<&'static str>,
+    /// The line the table border controls apply.
+    table_line: table_borders::Line,
     tab_at: f64,
     /// Two-value edits awaiting the kernel's echo.
     pending: HashMap<&'static str, pairs::Sent>,
@@ -81,6 +84,7 @@ impl Props {
             unlisted: None,
             reload: false,
             naming: None,
+            table_line: table_borders::Line::default(),
             tab_at: 1.0,
             pending: HashMap::new(),
             sheet_sent: None,
