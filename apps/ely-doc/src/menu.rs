@@ -10,12 +10,51 @@ use ely_lok::{
 };
 use ely_office::menu::{self, Entry};
 use ely_ui::menu::Offer;
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Div, Entity, InteractiveElement as _, Window, actions};
 
 use crate::docs::Docs;
 use crate::numbering::Numbered;
 use crate::refs::{InsertCaption, InsertComment, InsertLink};
 use ely_office::prelude::*;
+
+actions!(
+    doc,
+    [EditCut, EditCopy, EditPaste, EditPasteText, EditSelectAll]
+);
+
+/// ElyDoc's Edit menu: undo, clipboard, select all, and find.
+pub(crate) fn edit_menu(undo: (bool, bool), pages: bool, cx: &App) -> gpui::Menu {
+    let label = |key: &str| Docs::text(cx, key, &[]);
+    let [undo_item, redo_item] = ely_office::undo_items(undo, cx);
+    gpui::Menu::new(label("menu.edit")).items([
+        undo_item,
+        redo_item,
+        gpui::MenuItem::separator(),
+        gpui::MenuItem::action(label("office.menu.cut"), EditCut).disabled(!pages),
+        gpui::MenuItem::action(label("office.menu.copy"), EditCopy).disabled(!pages),
+        gpui::MenuItem::action(label("office.menu.paste"), EditPaste).disabled(!pages),
+        gpui::MenuItem::action(label("office.menu.paste_text"), EditPasteText).disabled(!pages),
+        gpui::MenuItem::separator(),
+        gpui::MenuItem::action(label("office.menu.select_all"), EditSelectAll).disabled(!pages),
+        gpui::MenuItem::separator(),
+        gpui::MenuItem::action(label("office.find.open"), ely_office::FindReplace).disabled(!pages),
+    ])
+}
+
+/// Binds the Edit menu's clipboard and selection actions.
+pub(crate) fn bind_edit(root: Div, cx: &mut Context<Docs>) -> Div {
+    root.on_action(cx.listener(|docs, _: &EditCut, _, cx| docs.clipboard(Pick::Cut, cx)))
+        .on_action(cx.listener(|docs, _: &EditCopy, _, cx| docs.clipboard(Pick::Copy, cx)))
+        .on_action(cx.listener(|docs, _: &EditPaste, _, cx| docs.clipboard(Pick::Paste, cx)))
+        .on_action(
+            cx.listener(|docs, _: &EditPasteText, _, cx| docs.clipboard(Pick::PasteText, cx)),
+        )
+        .on_action(
+            cx.listener(|docs, _: &EditSelectAll, _, cx| {
+                docs.run_active("edit.select_all", &[], cx)
+            }),
+        )
+}
 
 /// One thing the menu does.
 #[derive(Clone, Copy, Debug, PartialEq)]

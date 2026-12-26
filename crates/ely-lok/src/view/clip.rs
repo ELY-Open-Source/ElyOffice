@@ -8,7 +8,7 @@ use std::{
 use ely_platform::clipboard::{self, Clip};
 use gpui::{Action, Keystroke};
 
-use super::input::{Copy, Cut, Paste};
+use super::input::{Copy, Cut, Paste, PasteText};
 use crate::{Doc, Worker};
 
 /// A clipboard chord's action; the kernel would copy privately.
@@ -27,6 +27,7 @@ pub(super) fn chord(keystroke: &Keystroke) -> Option<Box<dyn Action>> {
         ("c", false) if secondary => Box::new(Copy),
         ("x", false) if secondary => Box::new(Cut),
         ("v", false) if secondary => Box::new(Paste),
+        ("v", true) if secondary => Box::new(PasteText),
         ("insert", false) if keys.control && !keys.platform => Box::new(Copy),
         ("delete", true) if bare => Box::new(Cut),
         ("insert", true) if bare => Box::new(Paste),

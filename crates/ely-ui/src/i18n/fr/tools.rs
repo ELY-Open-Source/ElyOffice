@@ -20,6 +20,7 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("office.menu.copy", "Copier"),
     ("office.menu.paste", "Coller"),
     ("office.menu.paste_text", "Coller sans format"),
+    ("office.menu.select_all", "Tout sélectionner"),
     ("doc.menu.link", "Lien…"),
     ("doc.menu.comment", "Nouveau commentaire"),
     ("doc.menu.insert", "Insérer"),

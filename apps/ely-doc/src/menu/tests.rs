@@ -261,3 +261,41 @@ fn a_misspelled_word_offers_suggestions() {
         "the suggestion lands"
     );
 }
+
+#[test]
+fn edit_menu_offers_clipboard_select_all_and_find_when_pages_show() {
+    let cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    cx.update(|cx| {
+        ely_ui::settings::install_defaults(cx);
+        ely_ui::i18n::install_as("en-US", cx);
+        let enabled = |pages: bool| {
+            super::edit_menu((true, false), pages, cx)
+                .items
+                .into_iter()
+                .filter_map(|item| match item {
+                    gpui::MenuItem::Action { name, disabled, .. } => Some((name, !disabled)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let active = enabled(true);
+        assert_eq!(active.len(), 8, "undo, redo, 4 clipboard, select all, find");
+        assert!(
+            active
+                .iter()
+                .any(|(name, on)| name == "Paste Plain Text" && *on)
+        );
+        assert!(active.iter().any(|(name, on)| name == "Select All" && *on));
+        assert!(
+            active
+                .iter()
+                .any(|(name, on)| name == "Find and Replace" && *on)
+        );
+        let empty = enabled(false);
+        assert!(
+            empty.iter().skip(2).all(|(_, on)| !*on),
+            "document actions disable without pages"
+        );
+    });
+}

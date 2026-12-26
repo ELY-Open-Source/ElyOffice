@@ -6,7 +6,7 @@ use gpui::{App, Context, Div, InteractiveElement as _, KeyContext, Keystroke, Mo
 
 use super::{
     LokView,
-    input::{CONTEXT, Copy, Cut, NextField, Paste, PreviousField},
+    input::{CONTEXT, Copy, Cut, NextField, Paste, PasteText, PreviousField},
 };
 
 /// Makes `hold` keep the keys the view binds, for `replay`.
@@ -26,6 +26,13 @@ pub fn bound_keys(hold: Div, keep: impl Fn(Keystroke, &mut App) + 'static) -> Di
         }
     };
     let paste = stroke(Modifiers::secondary_key, "v");
+    let paste_text = stroke(
+        |cx| Modifiers {
+            shift: true,
+            ..Modifiers::secondary_key(cx)
+        },
+        "v",
+    );
     let (next, previous) = (
         stroke(|_| Modifiers::none(), "tab"),
         stroke(|_| Modifiers::shift(), "tab"),
@@ -35,6 +42,7 @@ pub fn bound_keys(hold: Div, keep: impl Fn(Keystroke, &mut App) + 'static) -> Di
         .on_action(|_: &Copy, _, _| log::info!("lok: copy while the document loads copies nothing"))
         .on_action(|_: &Cut, _, _| log::info!("lok: cut while the document loads cuts nothing"))
         .on_action(move |_: &Paste, _, cx| paste(cx))
+        .on_action(move |_: &PasteText, _, cx| paste_text(cx))
         .on_action(move |_: &NextField, _, cx| next(cx))
         .on_action(move |_: &PreviousField, _, cx| previous(cx))
 }
@@ -60,6 +68,7 @@ impl LokView {
             let action = bound.first().map(|binding| binding.action().boxed_clone());
             match action.as_ref().map(|action| action.as_any()) {
                 Some(any) if any.is::<Paste>() => self.on_paste(&Paste, window, cx),
+                Some(any) if any.is::<PasteText>() => self.on_paste_text(&PasteText, window, cx),
                 Some(any) if any.is::<NextField>() => self.on_next_field(&NextField, window, cx),
                 Some(any) if any.is::<PreviousField>() => {
                     self.on_previous_field(&PreviousField, window, cx)

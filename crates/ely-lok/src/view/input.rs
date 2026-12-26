@@ -12,7 +12,10 @@ use gpui::{
 use super::{LokView, clip, clock::Picture, handles};
 use crate::{Doc, Mouse, Rect, Worker};
 
-actions!(lok_view, [Copy, Cut, Paste, NextField, PreviousField]);
+actions!(
+    lok_view,
+    [Copy, Cut, Paste, PasteText, NextField, PreviousField]
+);
 
 /// The key context of every LokView.
 pub const CONTEXT: &str = "LokView";
@@ -23,6 +26,7 @@ pub fn init(cx: &mut App) {
         KeyBinding::new(secondary!("c"), Copy, Some(CONTEXT)),
         KeyBinding::new(secondary!("x"), Cut, Some(CONTEXT)),
         KeyBinding::new(secondary!("v"), Paste, Some(CONTEXT)),
+        KeyBinding::new(secondary!("shift-v"), PasteText, Some(CONTEXT)),
         // The document owns Tab, as office apps do.
         KeyBinding::new("tab", NextField, Some(CONTEXT)),
         KeyBinding::new("shift-tab", PreviousField, Some(CONTEXT)),
@@ -588,6 +592,10 @@ impl LokView {
 
     pub(super) fn on_paste(&mut self, _: &Paste, _: &mut Window, _: &mut Context<Self>) {
         self.paste();
+    }
+
+    pub(super) fn on_paste_text(&mut self, _: &PasteText, _: &mut Window, _: &mut Context<Self>) {
+        self.paste_text();
     }
 
     /// Pastes values or formulas alone (TABLE-08).

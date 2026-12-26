@@ -150,8 +150,7 @@ impl Host for Docs {
 /// ElyDoc's menus after File; `undo` greys Undo and Redo.
 pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu> {
     vec![
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[]))
-            .items(ely_office::undo_items(undo, cx)),
+        crate::menu::edit_menu(undo, pages, cx),
         gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
             ely_office::zoom_items(false, cx).into_iter().chain([
                 gpui::MenuItem::action(
@@ -387,7 +386,10 @@ impl Render for Docs {
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
         Self::bind_undo(
-            Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+            Self::bind_zoom(
+                crate::menu::bind_edit(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+                cx,
+            ),
             cx,
         )
     }

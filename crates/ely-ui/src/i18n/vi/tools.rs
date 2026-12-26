@@ -17,6 +17,7 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("office.menu.copy", "Sao chép"),
     ("office.menu.paste", "Dán"),
     ("office.menu.paste_text", "Dán văn bản thuần"),
+    ("office.menu.select_all", "Chọn tất cả"),
     ("doc.menu.link", "Liên kết…"),
     ("doc.menu.comment", "Bình luận mới"),
     ("doc.menu.insert", "Chèn"),
