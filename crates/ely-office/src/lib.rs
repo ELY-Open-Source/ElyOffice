@@ -54,7 +54,7 @@ pub use chrome::{Chrome, ShowRisk};
 pub use close::{After, Closing};
 pub use dialogs::{Dialog, Dialogs, cancel};
 pub use engine::{Engine, Load, Stop};
-pub use find::{FindReplace, Finder, Finding};
+pub use find::{FindReplace, Finder, Finding, OpenReplace};
 pub use follow::Following;
 pub use links::{Linked, Linking, Links, UpdateLinks};
 pub use lok::{Commands, Lok, start, take_engine};

@@ -191,10 +191,19 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         Err(error) => ely_platform::startup::fail(app, &format!("{error}")),
     };
     let docs = crate::window::docs(|cx| Core::new(worker, stop, work, cx), cx);
+    #[cfg(target_os = "macos")]
+    let replace_chord = "cmd-alt-f";
+    #[cfg(not(target_os = "macos"))]
+    let replace_chord = "ctrl-h";
     cx.bind_keys([
         gpui::KeyBinding::new(
             secondary!("f"),
             ely_office::FindReplace,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            replace_chord,
+            ely_office::OpenReplace,
             Some(commands::CONTEXT),
         ),
         gpui::KeyBinding::new(
@@ -205,6 +214,16 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         gpui::KeyBinding::new(
             secondary!("g"),
             crate::status::GoToPage,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("k"),
+            crate::refs::InsertLink,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("enter"),
+            crate::insert::InsertPageBreak,
             Some(commands::CONTEXT),
         ),
     ]);

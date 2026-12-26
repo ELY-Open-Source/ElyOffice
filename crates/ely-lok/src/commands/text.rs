@@ -69,6 +69,7 @@ pub(super) const ROWS: &[Command] = &[
     ),
     command("format.superscript", ".uno:SuperScript", &[], Check::Result),
     command("format.subscript", ".uno:SubScript", &[], Check::Result),
+    command("format.small_caps", ".uno:SmallCaps", &[], Check::Result),
     command("format.clear", ".uno:ResetAttributes", &[], Check::Result),
     command(
         "format.paint",

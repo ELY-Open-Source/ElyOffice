@@ -11,6 +11,7 @@ use gpui::{AnyElement, Context, IntoElement, ParentElement as _, SharedString, S
 
 use super::Props;
 use super::builtin::{self, PAGE};
+use super::pairs::mm100_of_twips;
 use super::sheet::Sheet;
 #[cfg(test)]
 use super::sheet::{page_of, size_of};
@@ -24,6 +25,23 @@ const PAPERS: [(&str, i32, i32); 6] = [
     ("B5", 17_600, 25_000),
     ("Letter", 21_590, 27_940),
     ("Legal", 21_590, 35_560),
+];
+
+/// Page number formats: SvxNumType value and sample.
+const NUM_FORMATS: [(i32, &str); 5] = [
+    (4, "1, 2, 3"),
+    (2, "I, II, III"),
+    (3, "i, ii, iii"),
+    (0, "A, B, C"),
+    (1, "a, b, c"),
+];
+
+/// Margin presets: id, label key, LR twips, UL twips.
+const MARGIN_PRESETS: [(&str, &str, i32, i32); 4] = [
+    ("normal", "doc.margin.normal", 1440, 1440),
+    ("narrow", "doc.margin.narrow", 720, 720),
+    ("moderate", "doc.margin.moderate", 1080, 1440),
+    ("wide", "doc.margin.wide", 2880, 1440),
 ];
 
 const LEFT_RIGHT: (&str, &str) = (".uno:PageLRMargin", "page.margins_lr");
@@ -73,6 +91,7 @@ impl Props {
         PropertyGroup::new(tip("doc.props.page"))
             .row(tip("doc.props.paper"), self.paper(cx))
             .row(tip("doc.props.orientation"), self.orientation(cx))
+            .row(tip("doc.props.margin_presets"), self.margin_presets(cx))
             .row(tip("doc.props.top"), self.margin(TOP_BOTTOM, false, cx))
             .row(tip("doc.props.bottom"), self.margin(TOP_BOTTOM, true, cx))
             .row(
@@ -85,6 +104,10 @@ impl Props {
             )
             .row(tip("doc.props.columns"), self.columns(cx))
             .row(tip("doc.props.section"), self.section(cx))
+            .row(
+                tip("doc.props.page_number_format"),
+                self.page_number_format(cx),
+            )
             .row(tip("doc.props.header"), self.part(HEADER, cx))
             .row(tip("doc.props.footer"), self.part(FOOTER, cx))
     }
@@ -166,6 +189,76 @@ impl Props {
             },
             cx,
         );
+    }
+
+    /// Sets the section's page numbering format.
+    pub(super) fn set_numtype(&mut self, numtype: i32, cx: &mut Context<Self>) {
+        let Some(sheet) = self.sheet(cx) else {
+            return;
+        };
+        self.send_sheet(Sheet { numtype, ..sheet }, cx);
+    }
+
+    /// Applies one margin preset to all four sides.
+    pub(super) fn set_margin_preset(
+        &mut self,
+        lr_twips: i32,
+        ul_twips: i32,
+        cx: &mut Context<Self>,
+    ) {
+        let lr = mm100_of_twips(lr_twips).to_string();
+        let ul = mm100_of_twips(ul_twips).to_string();
+        self.pending.remove(LEFT_RIGHT.0);
+        self.pending.remove(TOP_BOTTOM.0);
+        self.run(LEFT_RIGHT.1, &[&lr, &lr], cx);
+        self.run(TOP_BOTTOM.1, &[&ul, &ul], cx);
+    }
+
+    fn margin_presets(&self, cx: &Context<Self>) -> AnyElement {
+        let lr = self.pair(LEFT_RIGHT.0, cx);
+        let ul = self.pair(TOP_BOTTOM.0, cx);
+        let near = |a: i32, b: i32| (a - b).abs() <= 4;
+        row(MARGIN_PRESETS.iter().map(|&(id, key, lr_twips, ul_twips)| {
+            let this = cx.entity();
+            let (want_lr, want_ul) = (mm100_of_twips(lr_twips), mm100_of_twips(ul_twips));
+            let active = lr.is_some_and(|(l, r)| near(l, want_lr) && near(r, want_lr))
+                && ul.is_some_and(|(t, b)| near(t, want_ul) && near(b, want_ul));
+            let item = ToggleItem::new(id).label(Docs::text(cx, key, &[]));
+            ToggleButton::new(
+                SharedString::from(format!("doc-props-margin-{id}")),
+                item,
+                active,
+            )
+            .size(ControlSize::Sm)
+            .on_toggle(move |_, _, cx| {
+                this.update(cx, |props, cx| {
+                    props.set_margin_preset(lr_twips, ul_twips, cx)
+                })
+            })
+            .into_any_element()
+        }))
+    }
+
+    fn page_number_format(&self, cx: &Context<Self>) -> AnyElement {
+        let Some(Sheet { numtype, .. }) = self.sheet(cx) else {
+            return muted("—".into(), cx);
+        };
+        let this = cx.entity();
+        let choices = NUM_FORMATS
+            .iter()
+            .map(|(value, sample)| Choice::new(value.to_string(), *sample));
+        let mut menu = Select::new("doc-props-numtype", choices)
+            .label(Docs::text(cx, "doc.props.page_number_format", &[]))
+            .size(ControlSize::Sm)
+            .on_change(move |value, _, cx| {
+                if let Ok(numtype) = value.parse() {
+                    this.update(cx, |props, cx| props.set_numtype(numtype, cx));
+                }
+            });
+        if NUM_FORMATS.iter().any(|(value, _)| *value == numtype) {
+            menu = menu.selected(numtype.to_string());
+        }
+        menu.into_any_element()
     }
 
     /// One page margin in cm.
