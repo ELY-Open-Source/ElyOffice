@@ -22,26 +22,49 @@ actions!(
         InsertTable,
         InsertImage,
         InsertPageBreak,
+        InsertColumnBreak,
         InsertSectionBreak,
         InsertPageNumber,
         InsertPageCount,
-        InsertPageOfCount
+        InsertPageOfCount,
+        InsertDate,
+        InsertDateFixed,
+        InsertTime,
+        InsertTimeFixed,
+        InsertTitleField,
+        InsertAuthorField,
+        InsertSubjectField,
+        UpdateFields
     ]
 );
 
 /// ElyDoc's Insert menu, after File.
 pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
+    let fields = Menu::new(label("doc.insert.fields")).items([
+        MenuItem::action(label("doc.insert.date"), InsertDate),
+        MenuItem::action(label("doc.insert.date_fixed"), InsertDateFixed),
+        MenuItem::action(label("doc.insert.time"), InsertTime),
+        MenuItem::action(label("doc.insert.time_fixed"), InsertTimeFixed),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.insert.title_field"), InsertTitleField),
+        MenuItem::action(label("doc.insert.author_field"), InsertAuthorField),
+        MenuItem::action(label("doc.insert.subject_field"), InsertSubjectField),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.insert.update_fields"), UpdateFields),
+    ]);
     let mut items = vec![
         MenuItem::action(label("doc.insert.table"), InsertTable),
         MenuItem::action(label("doc.insert.image"), InsertImage),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.page_break"), InsertPageBreak),
+        MenuItem::action(label("doc.insert.column_break"), InsertColumnBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
         MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
         MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
+        MenuItem::submenu(fields),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.symbol"), crate::symbols::InsertSymbol),
         MenuItem::separator(),
@@ -57,10 +80,19 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_insert_table))
         .on_action(cx.listener(Docs::on_insert_image))
         .on_action(cx.listener(Docs::on_page_break))
+        .on_action(cx.listener(Docs::on_column_break))
         .on_action(cx.listener(Docs::on_section_break))
         .on_action(cx.listener(Docs::on_page_number))
         .on_action(cx.listener(Docs::on_page_count))
         .on_action(cx.listener(Docs::on_page_of_count))
+        .on_action(cx.listener(Docs::on_date))
+        .on_action(cx.listener(Docs::on_date_fixed))
+        .on_action(cx.listener(Docs::on_time))
+        .on_action(cx.listener(Docs::on_time_fixed))
+        .on_action(cx.listener(Docs::on_title_field))
+        .on_action(cx.listener(Docs::on_author_field))
+        .on_action(cx.listener(Docs::on_subject_field))
+        .on_action(cx.listener(Docs::on_update_fields))
         .on_action(cx.listener(Docs::on_symbol))
         .on_action(cx.listener(Docs::on_contents))
         .on_action(cx.listener(Docs::on_update))
@@ -136,6 +168,15 @@ impl Docs {
         self.run_active("page.break", &[], cx);
     }
 
+    pub fn on_column_break(
+        &mut self,
+        _: &InsertColumnBreak,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("page.column_break", &[], cx);
+    }
+
     /// Asks first: a new section clears the undo history.
     pub fn on_section_break(
         &mut self,
@@ -187,6 +228,48 @@ impl Docs {
 
     pub fn on_page_count(&mut self, _: &InsertPageCount, _: &mut Window, cx: &mut Context<Self>) {
         self.run_active("field.pages", &[], cx);
+    }
+
+    pub fn on_date(&mut self, _: &InsertDate, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.date_var", &[], cx);
+    }
+
+    pub fn on_date_fixed(&mut self, _: &InsertDateFixed, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.date", &[], cx);
+    }
+
+    pub fn on_time(&mut self, _: &InsertTime, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.time_var", &[], cx);
+    }
+
+    pub fn on_time_fixed(&mut self, _: &InsertTimeFixed, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.time", &[], cx);
+    }
+
+    pub fn on_title_field(&mut self, _: &InsertTitleField, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.title", &[], cx);
+    }
+
+    pub fn on_author_field(
+        &mut self,
+        _: &InsertAuthorField,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("field.author", &[], cx);
+    }
+
+    pub fn on_subject_field(
+        &mut self,
+        _: &InsertSubjectField,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("field.subject", &[], cx);
+    }
+
+    pub fn on_update_fields(&mut self, _: &UpdateFields, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.update_all", &[], cx);
     }
 
     /// "3 / 12" in this page's footer (#194).
@@ -303,4 +386,35 @@ pub fn table_dialog(
                 this.update(cx, |docs, cx| docs.insert_table(columns, rows, &over, cx))
             })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn insert_menu_lists_column_break_and_fields_submenu() {
+        let cx = gpui::TestAppContext::single();
+        cx.update(ely_gpui_component::init_for_tests);
+        cx.update(|cx| {
+            ely_ui::settings::install_defaults(cx);
+            ely_ui::i18n::install_as("en-US", cx);
+            let menu = super::menu(cx);
+            let col_break = crate::docs::Docs::text(cx, "doc.insert.column_break", &[]);
+            let fields_name = crate::docs::Docs::text(cx, "doc.insert.fields", &[]);
+            let has_break = menu.items.iter().any(|item| match item {
+                gpui::MenuItem::Action { name, .. } => *name == col_break,
+                _ => false,
+            });
+            assert!(has_break, "column break is in Insert");
+            let actions = menu.items.iter().find_map(|item| match item {
+                gpui::MenuItem::Submenu(sub) if sub.name == fields_name => Some(
+                    sub.items
+                        .iter()
+                        .filter(|entry| matches!(entry, gpui::MenuItem::Action { .. }))
+                        .count(),
+                ),
+                _ => None,
+            });
+            assert_eq!(actions, Some(8), "date, time, metadata, and update fields");
+        });
+    }
 }

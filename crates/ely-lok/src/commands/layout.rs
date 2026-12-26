@@ -69,6 +69,12 @@ pub(super) const ROWS: &[Command] = &[
     ),
     command("page.break", ".uno:InsertPagebreak", &[], Check::Undoable),
     command(
+        "page.column_break",
+        ".uno:InsertColumnBreak",
+        &[],
+        Check::Undoable,
+    ),
+    command(
         "page.section",
         ".uno:InsertBreak",
         &[Arg::Int("Kind", "short", 3, 3), Arg::Text("TemplateName")],
@@ -116,6 +122,39 @@ pub(super) const ROWS: &[Command] = &[
         ".uno:InsertPageCountField",
         &[],
         Check::Undoable,
+    ),
+    command("field.date", ".uno:InsertDateField", &[], Check::Undoable),
+    command(
+        "field.date_var",
+        ".uno:InsertDateFieldVar",
+        &[],
+        Check::Undoable,
+    ),
+    command("field.time", ".uno:InsertTimeField", &[], Check::Undoable),
+    command(
+        "field.time_var",
+        ".uno:InsertTimeFieldVar",
+        &[],
+        Check::Undoable,
+    ),
+    command("field.title", ".uno:InsertTitleField", &[], Check::Undoable),
+    command(
+        "field.author",
+        ".uno:InsertAuthorField",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "field.subject",
+        ".uno:InsertTopicField",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "field.update_all",
+        ".uno:UpdateFields",
+        &[],
+        Check::Finished,
     ),
     command(
         "table.insert",

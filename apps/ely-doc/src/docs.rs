@@ -207,6 +207,12 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
             crate::status::GoToPage,
             Some(commands::CONTEXT),
         ),
+        gpui::KeyBinding::new(
+            secondary!("shift-enter"),
+            crate::insert::InsertColumnBreak,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new("f9", crate::insert::UpdateFields, Some(commands::CONTEXT)),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);

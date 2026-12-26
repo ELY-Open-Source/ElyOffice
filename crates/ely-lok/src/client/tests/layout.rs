@@ -459,3 +459,50 @@ fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
         "3 / 12 form: {footer}"
     );
 }
+
+#[test]
+fn document_fields_and_column_break_work_and_survive_docx() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "field.date", &[]);
+    run(&mut worker, &doc, "field.date_var", &[]);
+    run(&mut worker, &doc, "field.time", &[]);
+    run(&mut worker, &doc, "field.time_var", &[]);
+    run(&mut worker, &doc, "field.title", &[]);
+    run(&mut worker, &doc, "field.author", &[]);
+    run(&mut worker, &doc, "field.subject", &[]);
+    run(&mut worker, &doc, "field.update_all", &[]);
+    run(&mut worker, &doc, "page.columns", &["2"]);
+    run(&mut worker, &doc, "page.column_break", &[]);
+    let text = saved(&dir, &mut worker, &doc, "fields.fodt");
+    assert!(text.contains("<text:date"), "date field: {text}");
+    assert!(text.contains("<text:time"), "time field: {text}");
+    assert!(text.contains("<text:title"), "title field: {text}");
+    assert!(text.contains("<text:subject"), "subject field: {text}");
+    assert!(
+        text.contains("<text:author-name") || text.contains("<text:initial-creator"),
+        "author field: {text}"
+    );
+    assert!(
+        text.contains("fo:break-before=\"column\""),
+        "column break: {text}"
+    );
+    let docx = dir.path().join("fields.docx");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx")
+        .expect("saves docx");
+    let again = worker
+        .load(&crate::file_url(&docx))
+        .expect("the docx loads");
+    let round = saved(&dir, &mut worker, &again, "round.fodt");
+    assert!(round.contains("<text:date"), "date survives docx");
+    assert!(round.contains("<text:time"), "time survives docx");
+    assert!(
+        round.contains("fo:break-before=\"column\""),
+        "column break survives docx"
+    );
+}
