@@ -37,6 +37,8 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("doc.menu.split_rows", "Dos filas"),
     ("doc.menu.even_rows", "Distribuir filas uniformemente"),
     ("doc.menu.even_columns", "Distribuir columnas uniformemente"),
+    ("doc.menu.fit_rows", "Autoajustar altura de fila"),
+    ("doc.menu.fit_columns", "Autoajustar ancho de columna"),
     ("doc.menu.wrap", "Ajustar texto"),
     ("doc.menu.inline", "En línea con el texto"),
     ("doc.menu.square", "Cuadrado"),

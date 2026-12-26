@@ -37,6 +37,8 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("doc.menu.split_rows", "2 行"),
     ("doc.menu.even_rows", "行の高さを揃える"),
     ("doc.menu.even_columns", "列の幅を揃える"),
+    ("doc.menu.fit_rows", "行の高さを自動調整"),
+    ("doc.menu.fit_columns", "列の幅を自動調整"),
     ("doc.menu.wrap", "文字列の折り返し"),
     ("doc.menu.inline", "行内"),
     ("doc.menu.square", "四角形"),

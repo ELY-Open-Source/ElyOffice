@@ -459,3 +459,53 @@ fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
         "3 / 12 form: {footer}"
     );
 }
+
+#[test]
+fn table_split_autofit_convert_and_header_jump_work() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    // Convert comma-separated text into a table.
+    for ch in "A,B".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("key");
+    }
+    worker.post_key(&doc, 13, 1280).expect("enter");
+    for ch in "1,2".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("key");
+    }
+    run(&mut worker, &doc, "edit.select_all", &[]);
+    run(&mut worker, &doc, "table.from_text", &[",", "true"]);
+    let built = saved(&dir, &mut worker, &doc, "from_text.fodt");
+    assert_eq!(built.matches("<table:table ").count(), 1, "one table");
+    assert_eq!(built.matches("<table:table-row").count(), 2, "two rows");
+    // Convert the table back to tab-delimited text.
+    run(&mut worker, &doc, "table.to_text", &["\t"]);
+    let back = saved(&dir, &mut worker, &doc, "to_text.fodt");
+    assert_eq!(back.matches("<table:table ").count(), 0, "no table left");
+    assert!(back.contains("<text:tab/>"), "tab delimiter lands");
+    // Insert a 2x3 table, move to row 2, AutoFit and split it.
+    run(&mut worker, &doc, "table.insert", &["2", "3"]);
+    pause(&mut worker, &doc);
+    worker.post_key(&doc, 0, 1024).expect("down to row 2");
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "table.optimal_width", &[]);
+    run(&mut worker, &doc, "table.split_table", &["3"]);
+    let split = saved(&dir, &mut worker, &doc, "split.fodt");
+    assert_eq!(split.matches("<table:table ").count(), 2, "two tables");
+    // Enable header and jump into it to type.
+    run(&mut worker, &doc, "header.on", &["true"]);
+    run(&mut worker, &doc, "header.go", &[]);
+    for ch in "TopTitle".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("key");
+    }
+    let headed = saved(&dir, &mut worker, &doc, "header.fodt");
+    let header = &headed[headed.find("<style:header>").expect("a header")..];
+    let header = &header[..header.find("</style:header>").expect("header closes")];
+    assert!(
+        header.contains("TopTitle"),
+        "cursor landed in header: {header}"
+    );
+}
