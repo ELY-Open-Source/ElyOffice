@@ -178,6 +178,7 @@ pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu>
             ]),
         ),
         crate::insert::menu(cx),
+        crate::format::menu(cx),
         crate::review::menu(cx),
         crate::merge::menu(back, cx),
     ]
@@ -210,6 +211,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
+    crate::format::bind_keys(cx);
     let root = crate::window::root(&docs, window, cx);
     let launched = ely_ui::launch_files(cx);
     docs.update(cx, |docs, cx| match launched.is_empty() {
@@ -387,7 +389,10 @@ impl Render for Docs {
             .children(self.dialog_element(window, cx))
             .children(self.tab_menu(cx));
         Self::bind_undo(
-            Self::bind_zoom(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+            Self::bind_zoom(
+                crate::format::bind(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+                cx,
+            ),
             cx,
         )
     }
