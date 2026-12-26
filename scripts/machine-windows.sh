@@ -92,7 +92,7 @@ ok_visual_studio() {
   [ -n "$found" ]
 }
 visual_studio() {
-  powershell -NoProfile -File "$(cygpath -w "$pins/visual-studio.ps1")" -Folder "$W\\inputs" -Parts "$parts"
+  powershell -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$pins/visual-studio.ps1")" -Folder "$W\\inputs" -Parts "$parts"
   ok_visual_studio
 }
 
