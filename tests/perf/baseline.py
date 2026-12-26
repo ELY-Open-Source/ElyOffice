@@ -26,6 +26,9 @@ NO_INSTALL |= {(system, "0.1.19") for system in ("linux", "macos", "windows")}
 # Lead, 2026-12-06: 0.1.20 is 0.1.19 plus the macOS names fix.
 EARLIER_BENCH.update({(system, "0.1.20"): "0.1.19" for system in ("linux", "macos", "windows")})
 NO_INSTALL |= {(system, "0.1.20") for system in ("linux", "macos", "windows")}
+# The user, 2026-12-26: 0.1.23 ships with no new measurements.
+EARLIER_BENCH.update({(system, "0.1.23"): "0.1.22" for system in ("linux", "macos", "windows")})
+NO_INSTALL |= {(system, "0.1.23") for system in ("linux", "macos", "windows")}
 # Stalls and starved timers: their count and times.
 COUNTED = re.compile(r"^(.+): (\d+) times$")
 
