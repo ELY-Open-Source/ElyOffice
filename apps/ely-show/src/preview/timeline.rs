@@ -201,12 +201,15 @@ pub fn starts_shown(effects: &[Effect], hash: &str, visible: bool) -> bool {
 
 /// Places the effects as the kernel nests them.
 pub fn schedule(effects: &[Effect]) -> Vec<Run> {
-    let (mut runs, mut from, mut end_of_all) = (Vec::new(), 0i64, 0i64);
+    let (mut runs, mut from) = (Vec::new(), 0i64);
+    let (mut end_of_all, mut all_over) = (0i64, 0i64);
     for effect in effects {
-        // Joined ones count from one start.
-        if effect.start != "with" {
-            from = end_of_all;
-        }
+        // Joined ones share a start; clicks wait for every round.
+        from = match effect.start.as_str() {
+            "with" => from,
+            "click" => end_of_all.max(all_over),
+            _ => end_of_all,
+        };
         let begin = from.saturating_add(ticks(effect.delay));
         let duration = ticks(effect.duration.max(0.0));
         let interval = ticks(effect.interval.max(0.0));
@@ -234,6 +237,7 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             background: effect.background,
         });
         end_of_all = end_of_all.max(end);
+        all_over = all_over.max(over);
     }
     runs
 }

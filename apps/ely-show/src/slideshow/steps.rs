@@ -130,6 +130,59 @@ mod tests {
         }
     }
 
+    /// Clicked as early as possible, a show is its preview.
+    #[test]
+    fn a_click_waits_for_whole_rounds_in_the_preview_too() {
+        let of = |start: &str, class: &str, repeat, duration| Effect {
+            preset: format!(
+                "ooo-{class}-fade-{}",
+                if class == "exit" { "out" } else { "in" }
+            ),
+            class: class.into(),
+            hash: "one".into(),
+            repeat,
+            duration,
+            ..effect(start)
+        };
+        let counts = [Some(0.0), Some(0.5), Some(1.0), Some(1.5), None];
+        for (first, second) in counts.iter().flat_map(|a| counts.map(|b| (*a, b))) {
+            let list = [
+                of("click", "exit", first, 1.0),
+                of("click", "entrance", second, 0.25),
+                of("with", "exit", first, 0.4),
+                of("after", "entrance", second, 0.3),
+                of("click", "exit", Some(1.0), 0.5),
+            ];
+            let mut clicks = vec![0.0];
+            while clicks.len() < groups(&list).len() {
+                clicks.push(click_at(&list, &clicks, 0.0));
+            }
+            let times = |runs: Vec<Run>| -> Vec<_> {
+                (runs.iter()).map(|run| (run.begin, run.end)).collect()
+            };
+            assert_eq!(
+                times(schedule(&list)),
+                times(runs(&list, &clicks)),
+                "{first:?} and {second:?}"
+            );
+        }
+        // Half a round goes out whole, then the next comes.
+        let list = [
+            of("click", "exit", Some(0.5), 1.0),
+            of("click", "entrance", Some(1.0), 0.25),
+        ];
+        let target = timeline::Target {
+            hash: "one",
+            visible: true,
+            own: (0.0, 0.0, 1.0, 1.0),
+            shape: (0.0, 0.0, 1.0, 1.0),
+        };
+        let show = runs(&list, &[0.0, 0.0, click_at(&list, &[0.0, 0.0], 0.2)]);
+        for runs in [timeline::previewed(&list), show] {
+            assert!(timeline::object_look(&runs, &target, 9.0).visible);
+        }
+    }
+
     #[test]
     fn with_and_after_join_the_click_before() {
         let sizes = |effects: &[Effect]| groups(effects).iter().map(Vec::len).collect::<Vec<_>>();
