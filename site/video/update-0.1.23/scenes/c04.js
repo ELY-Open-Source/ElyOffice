@@ -31,7 +31,7 @@ const OFFS = (() => {
 const offset = (t) => OFFS[Math.min(OFFS.length - 1, Math.max(0, Math.round((t - 18) * FPS)))];
 
 // A long page of headed paragraphs.
-const HEADS = ['Before you start', 'Packing', 'The road north', 'Where to sleep', 'Going home'];
+const HEADS = ['Before you start', 'Packing', 'The road north', 'Where to sleep', 'Going home', 'What to keep', 'Next time'];
 const STEP = 420;
 const LONG = HEADS.length * STEP + 60;
 function page(off) {
@@ -41,7 +41,11 @@ function page(off) {
     return [...k.text(head, { x: 320, y, size: 54, w: 1.0 }), ...lines];
   });
 }
-const thumb = (off) => k.rect(X + 1574, VIEW.y0 + 10 + (off / LONG) * 710, 12, 230, { w: 0.8, r: 6 });
+// The thumb is the view's share of the page.
+const SEEN = VIEW.y1 - VIEW.y0;
+const TRACK = SEEN - 20;
+const THUMB = (TRACK * SEEN) / LONG;
+const thumb = (off) => k.rect(X + 1574, VIEW.y0 + 10 + (off / (LONG - SEEN)) * (TRACK - THUMB), 12, THUMB, { w: 0.8, r: 6 });
 
 // The mark: a ring, a chevron each way.
 const mark = [

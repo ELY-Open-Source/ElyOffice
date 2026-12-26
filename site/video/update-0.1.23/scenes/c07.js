@@ -42,7 +42,7 @@ const before = [...missing('Arial'), ...letter('sans')];
 const after = [...missing('Georgia'), ...letter('serif')];
 
 // The dialog: its hint, the font's row, Close.
-const D = { x: 420, y: 530, w: 1080, h: 440 };
+const D = { x: 420, y: 490, w: 1080, h: 480 };
 const BOX = { x: D.x + 600, y: D.y + 230, w: 430, h: 64 };
 const card = [
   k.rect(D.x, D.y, D.w, D.h, { w: 1.0, r: 14 }), ...k.text('Substitute fonts', { x: D.x + 50, y: D.y + 72, size: 46, w: 1.0 }),
@@ -52,7 +52,7 @@ const card = [
 ];
 const auto = small('Automatic', BOX.x + 20, BOX.y + 45);
 const georgia = small('Georgia', BOX.x + 20, BOX.y + 45, { w: 0.9 });
-const CLOSE = { x: D.x + D.w - 210, y: D.y + 350, w: 160, h: 60 };
+const CLOSE = { x: D.x + D.w - 210, y: D.y + 390, w: 160, h: 60 };
 const close = [k.rect(CLOSE.x, CLOSE.y, CLOSE.w, CLOSE.h, { ...ui, r: 10 }), ...small('Close', CLOSE.x + CLOSE.w / 2, CLOSE.y + 42, { align: 'center' })];
 const L = { x: BOX.x, y: BOX.y + 70, row: 52 };
 const list = [k.rect(L.x, L.y, BOX.w, L.row * 3 + 14, { w: 1.0, r: 10 }), ...['Automatic', 'Arial', 'Georgia'].flatMap((s, i) => small(s, L.x + 20, L.y + 43 + i * L.row))];
