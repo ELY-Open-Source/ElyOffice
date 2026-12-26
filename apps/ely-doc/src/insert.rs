@@ -25,7 +25,12 @@ actions!(
         InsertSectionBreak,
         InsertPageNumber,
         InsertPageCount,
-        InsertPageOfCount
+        InsertPageOfCount,
+        StyleNormal,
+        StyleHeading1,
+        StyleHeading2,
+        StyleHeading3,
+        ToggleFormattingMarks
     ]
 );
 
@@ -91,6 +96,11 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_fit_width))
         .on_action(cx.listener(Docs::on_fit_page))
         .on_action(cx.listener(Docs::on_print))
+        .on_action(cx.listener(Docs::on_style_normal))
+        .on_action(cx.listener(Docs::on_style_heading_1))
+        .on_action(cx.listener(Docs::on_style_heading_2))
+        .on_action(cx.listener(Docs::on_style_heading_3))
+        .on_action(cx.listener(Docs::on_formatting_marks))
 }
 
 impl Docs {
@@ -134,6 +144,51 @@ impl Docs {
 
     pub fn on_page_break(&mut self, _: &InsertPageBreak, _: &mut Window, cx: &mut Context<Self>) {
         self.run_active("page.break", &[], cx);
+    }
+
+    pub fn on_style_normal(&mut self, _: &StyleNormal, _: &mut Window, cx: &mut Context<Self>) {
+        self.apply_paragraph_style("Standard", cx);
+    }
+
+    pub fn on_style_heading_1(
+        &mut self,
+        _: &StyleHeading1,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.apply_paragraph_style("Heading 1", cx);
+    }
+
+    pub fn on_style_heading_2(
+        &mut self,
+        _: &StyleHeading2,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.apply_paragraph_style("Heading 2", cx);
+    }
+
+    pub fn on_style_heading_3(
+        &mut self,
+        _: &StyleHeading3,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.apply_paragraph_style("Heading 3", cx);
+    }
+
+    pub fn on_formatting_marks(
+        &mut self,
+        _: &ToggleFormattingMarks,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("view.formatting_marks", &[], cx);
+    }
+
+    fn apply_paragraph_style(&mut self, style: &str, cx: &mut Context<Self>) {
+        self.run_active("format.style", &[style, "ParagraphStyles"], cx);
+        self.props.update(cx, |props, _| props.refresh_lists());
     }
 
     /// Asks first: a new section clears the undo history.

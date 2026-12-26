@@ -123,7 +123,7 @@ impl LokView {
     }
 
     /// The paragraph's tab stops in 1/100 mm, and their document.
-    pub fn tabs(&self) -> (&[i32], crate::Doc) {
+    pub fn tabs(&self) -> (&[crate::TabStop], crate::Doc) {
         let mut doc = self.doc.clone();
         doc.rev = self.tabs.1;
         (&self.tabs.0, doc)

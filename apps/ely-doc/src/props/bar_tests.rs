@@ -127,4 +127,15 @@ fn the_toolbar_bolds_centers_and_undoes() {
     settle(&cx, |app| {
         state(app, &docs, ".uno:CenterPara").as_deref() == Some("true")
     });
+    assert!(
+        shown.debug_bounds("doc-bar-style").is_some(),
+        "the toolbar shows the paragraph style box"
+    );
+    settle(&cx, |app| state(app, &docs, ".uno:ControlCodes").is_some());
+    let was = cx.update(|app| state(app, &docs, ".uno:ControlCodes").as_deref() == Some("true"));
+    let want = if was { "false" } else { "true" };
+    click(&mut shown, "doc-bar view.formatting_marks");
+    settle(&cx, |app| {
+        state(app, &docs, ".uno:ControlCodes").as_deref() == Some(want)
+    });
 }

@@ -156,8 +156,47 @@ pub fn formula_text(text: &str) -> Option<String> {
     line.then(|| data["text"].as_str().map(str::to_string))?
 }
 
+/// How text aligns at a paragraph tab stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabAlign {
+    Left,
+    Right,
+    Center,
+    Decimal,
+}
+
+impl TabAlign {
+    /// From LOK's ruler style code; 4 is default.
+    pub(crate) fn from_code(code: i32) -> Option<Self> {
+        match code {
+            0 => Some(Self::Left),
+            1 => Some(Self::Right),
+            2 => Some(Self::Center),
+            3 => Some(Self::Decimal),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn code(self) -> u64 {
+        match self {
+            Self::Left => 0,
+            Self::Right => 1,
+            Self::Center => 2,
+            Self::Decimal => 3,
+        }
+    }
+}
+
+/// One custom paragraph tab stop on the ruler.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TabStop {
+    /// Position in signed 1/100 mm.
+    pub position: i32,
+    pub align: TabAlign,
+}
+
 /// A ruler's custom tab stops; style 4 is default.
-pub fn tabs_of(text: &str) -> Vec<i32> {
+pub fn tabs_of(text: &str) -> Vec<TabStop> {
     let Some(tabs) = text.split("\"tabs\"").nth(1) else {
         return Vec::new();
     };
@@ -173,9 +212,11 @@ pub fn tabs_of(text: &str) -> Vec<i32> {
     };
     tabs.split('{')
         .skip(2)
-        .filter_map(|entry| Some((number("\"position\"", entry)?, number("\"style\"", entry)?)))
-        .filter(|(_, style)| *style != 4)
-        .map(|(position, _)| position)
+        .filter_map(|entry| {
+            let position = number("\"position\"", entry)?;
+            let align = TabAlign::from_code(number("\"style\"", entry)?)?;
+            Some(TabStop { position, align })
+        })
         .collect()
 }
 
@@ -416,8 +457,20 @@ mod tests {
     #[test]
     fn ruler_tabs_keep_the_custom_stops() {
         let ruler = r#"{ "margin1": 0, "tabs": { "": { "position": 1251, "style": 4}, "": { "position": 2000, "style": 0}, "": { "position": 3500, "style": 3} }, "unit": "\""}"#;
-        assert_eq!(tabs_of(ruler), [2000, 3500]);
-        assert_eq!(tabs_of(r#"{"tabs": { }}"#), Vec::<i32>::new());
+        assert_eq!(
+            tabs_of(ruler),
+            [
+                TabStop {
+                    position: 2000,
+                    align: TabAlign::Left,
+                },
+                TabStop {
+                    position: 3500,
+                    align: TabAlign::Decimal,
+                },
+            ]
+        );
+        assert_eq!(tabs_of(r#"{"tabs": { }}"#), Vec::<TabStop>::new());
     }
 
     #[test]

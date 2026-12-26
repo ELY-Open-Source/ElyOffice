@@ -3,6 +3,7 @@
 mod bar;
 #[cfg(test)]
 mod bar_tests;
+mod borders;
 mod builtin;
 #[cfg(test)]
 mod chinese;
@@ -47,6 +48,7 @@ struct Shown {
     view: Entity<LokView>,
     doc: Doc,
     paragraph: Vec<SharedString>,
+    used_styles: Vec<SharedString>,
     character: Vec<SharedString>,
     pages: Vec<SharedString>,
     _observe: Subscription,
@@ -63,6 +65,13 @@ pub struct Props {
     reload: bool,
     /// The family a new style goes to: "1" or "2".
     naming: Option<&'static str>,
+    /// Which paragraph styles the style pickers show.
+    style_filter: styles::StyleFilter,
+    /// Custom line spacing unit and draft value.
+    line_mode: paragraph::LineMode,
+    line_value: f64,
+    /// The line the paragraph border buttons draw.
+    border_line: borders::Line,
     tab_at: f64,
     /// Two-value edits awaiting the kernel's echo.
     pending: HashMap<&'static str, pairs::Sent>,
@@ -81,6 +90,10 @@ impl Props {
             unlisted: None,
             reload: false,
             naming: None,
+            style_filter: styles::StyleFilter::Common,
+            line_mode: paragraph::LineMode::Multiple,
+            line_value: 1.15,
+            border_line: borders::Line::default(),
             tab_at: 1.0,
             pending: HashMap::new(),
             sheet_sent: None,
@@ -118,6 +131,7 @@ impl Props {
             view: view.clone(),
             doc: doc.clone(),
             paragraph: Vec::new(),
+            used_styles: Vec::new(),
             character: Vec::new(),
             pages: Vec::new(),
             _observe: observe,
@@ -189,7 +203,12 @@ impl Props {
                     let names = ely_lok::commands::styles(&json, family)?;
                     Ok(names.into_iter().map(Into::into).collect())
                 };
-                Ok((list("2")?, list("1")?, list("8")?))
+                let used = worker
+                    .values(doc, ely_lok::review::BODY)
+                    .and_then(|json| ely_lok::review::body(&json))
+                    .map(|paragraphs| styles::used_from_body(&paragraphs))
+                    .unwrap_or_default();
+                Ok((list("2")?, used, list("1")?, list("8")?))
             },
             move |props: &mut Props, read, cx| {
                 // Another tab shown since: its own read follows.
@@ -201,9 +220,11 @@ impl Props {
                     return;
                 };
                 match read {
-                    Ok((paragraph, character, pages)) => {
-                        (shown.paragraph, shown.character, shown.pages) =
-                            (paragraph, character, pages);
+                    Ok((paragraph, used_styles, character, pages)) => {
+                        shown.paragraph = paragraph;
+                        shown.used_styles = used_styles;
+                        shown.character = character;
+                        shown.pages = pages;
                         cx.notify();
                     }
                     Err(error) => {
@@ -234,6 +255,9 @@ impl Props {
         let Some(shown) = &self.shown else {
             return;
         };
+        if id == "format.style" && values.get(1) == Some(&"ParagraphStyles") {
+            self.reload = true;
+        }
         log::info!("doc: panel runs {id}");
         let sent = shown.view.update(cx, |view, _| view.run_at(at, id, values));
         if let Err(error) = sent {
@@ -316,7 +340,7 @@ impl Render for Props {
             };
             grid.group(self.text_group(window, cx))
                 .group(self.paragraph_group(cx))
-                .group(self.style_group(cx))
+                .group(self.style_group(window, cx))
                 .group(self.page_group(cx))
         };
         div()

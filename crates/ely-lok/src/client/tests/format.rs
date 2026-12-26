@@ -61,17 +61,18 @@ fn tab_stops_add_and_remove_through_the_ruler() {
     let added = poll_until(&mut worker, &doc, &base, HANG, |seen| seen.tabs.len() == 1);
     assert_eq!(added.tabs.len(), 1, "the ruler shows one stop");
     assert!(
-        (added.tabs[0] - 2000).abs() < 10,
+        (added.tabs[0].position - 2000).abs() < 10,
         "2 cm in 1/100 mm: {:?}",
         added.tabs
     );
+    assert_eq!(added.tabs[0].align, crate::TabAlign::Left);
     let state = worker.now(&doc).expect("the state");
     // The removal names where the ruler showed it.
     worker
         .run(
             &state,
             "paragraph.untab",
-            &["0", &added.tabs[0].to_string()],
+            &["0", &added.tabs[0].position.to_string()],
         )
         .expect("remove it");
     let removed = poll_until(&mut worker, &doc, &added, HANG, |seen| seen.tabs.is_empty());
@@ -581,4 +582,85 @@ fn a_watermark_is_added_and_removed() {
         .expect("removes it");
     let clean = saved(&dir, &mut worker, &doc, "clean.fodt");
     assert!(!clean.contains("PowerPlusWaterMarkObject"), "the mark goes");
+}
+
+#[test]
+fn line_spacing_borders_flow_and_formatting_marks_land_in_writer() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    worker
+        .run(&doc, "paragraph.spacing_115", &[])
+        .expect("1.15 spacing");
+    let xml = saved(&dir, &mut worker, &doc, "s115.fodt");
+    assert!(xml.contains("fo:line-height=\"115%\""), "1.15 lands");
+
+    worker
+        .run(&doc, "paragraph.line_spacing", &["0", "130"])
+        .expect("custom multiple");
+    let xml = saved(&dir, &mut worker, &doc, "s130.fodt");
+    assert!(xml.contains("fo:line-height=\"130%\""), "130% lands");
+
+    worker
+        .run(&doc, "paragraph.line_spacing", &["1", "494"])
+        .expect("at least 14pt");
+    let xml = saved(&dir, &mut worker, &doc, "atleast.fodt");
+    assert!(
+        xml.contains("style:line-height-at-least="),
+        "at least lands"
+    );
+
+    worker
+        .run(&doc, "paragraph.line_spacing", &["3", "494"])
+        .expect("exact 14pt");
+    let xml = saved(&dir, &mut worker, &doc, "exact.fodt");
+    assert!(xml.contains("fo:line-height=\"0.19"), "exact lands");
+
+    worker
+        .run(
+            &doc,
+            "paragraph.border",
+            &["keep", "keep", "keep", "0:35:16711680"],
+        )
+        .expect("bottom border");
+    let xml = saved(&dir, &mut worker, &doc, "border.fodt");
+    assert!(
+        xml.contains("fo:border-bottom=\"0.99pt solid #ff0000\""),
+        "paragraph border lands"
+    );
+
+    worker
+        .run(&doc, "paragraph.keep_next", &["true"])
+        .expect("keep with next");
+    worker
+        .run(&doc, "paragraph.split", &["false"])
+        .expect("keep lines together");
+    let xml = saved(&dir, &mut worker, &doc, "flow.fodt");
+    assert!(
+        xml.contains("fo:keep-with-next=\"always\""),
+        "keep with next lands"
+    );
+    assert!(
+        xml.contains("fo:keep-together=\"always\""),
+        "keep together lands"
+    );
+
+    let before = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:ControlCodes").is_some()
+    });
+    let was = state(&before, ".uno:ControlCodes") == Some("true");
+    let want = if was { "false" } else { "true" };
+    worker
+        .run(&doc, "view.formatting_marks", &[])
+        .expect("toggle formatting marks");
+    let after = poll_until(&mut worker, &doc, &before, HANG, |seen| {
+        state(seen, ".uno:ControlCodes") == Some(want)
+    });
+    assert_eq!(state(&after, ".uno:ControlCodes"), Some(want));
 }

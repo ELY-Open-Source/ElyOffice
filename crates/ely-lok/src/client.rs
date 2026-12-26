@@ -9,7 +9,9 @@ use crate::endpoint::{self, Half};
 use crate::handshake::Check;
 use crate::ipc::{self, Pack, Unpack, tag};
 
-pub use crate::events::{A11y, Cell, Events, Function, MIXED, Mark, Rect, Request};
+pub use crate::events::{
+    A11y, Cell, Events, Function, MIXED, Mark, Rect, Request, TabAlign, TabStop,
+};
 
 /// The pinned LibreOffice build the worker must report (LOK-01).
 pub const BUILD_ID: &str = "8221e31b3ac356a1623c672912a3d2b492f7e3d1";

@@ -25,7 +25,7 @@ fn a_stop_shown_for_the_last_paragraph_removes_none_in_the_next() {
     let (dir, mut worker, doc) = open(TABS);
     worker.post_key(&doc, 0, 1027).expect("Right posts");
     let shown = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
-        seen.tabs == [1270, 2540]
+        seen.tabs.iter().map(|stop| stop.position).eq([1270, 2540])
     });
     let top = shown.cursor.expect("a cursor").1;
     worker.post_key(&doc, 0, 1024).expect("Down posts");
@@ -40,7 +40,7 @@ fn a_stop_shown_for_the_last_paragraph_removes_none_in_the_next() {
         "the kernel kept P2's stop"
     );
     poll_until(&mut worker, &doc, &moved, HANG, |seen| {
-        seen.tabs == [3810, 5080]
+        seen.tabs.iter().map(|stop| stop.position).eq([3810, 5080])
     });
     assert_eq!(
         stops(&saved(&dir, &mut worker, &doc, "kept.fodt")),
@@ -72,9 +72,9 @@ fn a_stop_left_of_the_page_edge_is_removed_too() {
     let (dir, mut worker, doc) = open(&body);
     worker.post_key(&doc, 0, 1027).expect("Right posts");
     let shown = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
-        seen.tabs.first().is_some_and(|at| *at < 0)
+        seen.tabs.first().is_some_and(|stop| stop.position < 0)
     });
-    let at = shown.tabs[0].to_string();
+    let at = shown.tabs[0].position.to_string();
     let read = worker.now(&doc).expect("the revision");
     worker
         .run(&read, "paragraph.untab", &["0", &at])

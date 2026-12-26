@@ -3,7 +3,7 @@
 use std::{io, sync::mpsc};
 
 use super::Feed;
-use crate::events::{A11y, Events, Rect};
+use crate::events::{A11y, Events, Rect, TabAlign, TabStop};
 use crate::ipc::{self, Unpack, tag};
 
 /// One pushed event batch: its document and events.
@@ -50,7 +50,13 @@ fn unpack_pushed(body: &[u8]) -> io::Result<(u64, Events)> {
         .map(|_| unpack.str())
         .collect::<io::Result<_>>()?;
     let tabs = (0..unpack.u64()?)
-        .map(|_| Ok(unpack.i64()? as i32))
+        .map(|_| {
+            let position = unpack.i64()? as i32;
+            let code = unpack.u64()? as i32;
+            let align = TabAlign::from_code(code)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "bad tab alignment"))?;
+            Ok(TabStop { position, align })
+        })
         .collect::<io::Result<Vec<_>>>()?;
     let text = unpack.str()?;
     let mut at = || -> io::Result<Option<usize>> { Ok(usize::try_from(unpack.i64()?).ok()) };

@@ -40,8 +40,11 @@ impl Props {
         twips: i32,
         cx: &mut Context<Self>,
     ) {
-        let Some((first, other)) = self.pair(uno, cx) else {
-            return;
+        let mixed = self.state(uno, cx).as_deref() == Some(ely_lok::MIXED);
+        let (first, other, from_mixed) = match self.pair(uno, cx) {
+            Some((first, other)) => (first, other, false),
+            None if mixed => (0, 0, true),
+            None => return,
         };
         let value = mm100_of_twips(twips);
         let next = if second {
@@ -49,7 +52,7 @@ impl Props {
         } else {
             (value, other)
         };
-        if next == (first, other) {
+        if !from_mixed && next == (first, other) {
             return;
         }
         let before = self.state(uno, cx).map(|state| state.to_string());
