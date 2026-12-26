@@ -193,18 +193,24 @@ mod tests {
 
     #[test]
     fn letters_come_one_after_another() {
-        let list = [effect("ooo-entrance-fade-in", Some(1.0))];
-        assert_eq!(at(&list, false, 0.4), Some(Vec::new()), "none yet");
-        let seen = at(&list, false, 1.25).expect("under way");
-        let fades: Vec<f32> = seen.iter().map(|piece| piece.look.opacity).collect();
-        assert_eq!(fades.len(), 2, "the third starts at 1.5");
-        assert!(fades[0] > fades[1] && fades[1] > 0.0, "{fades:?}");
-        // The first two rest: one picture, up to the third.
-        let seen = at(&list, false, 2.1).expect("under way");
-        assert_eq!(seen[0].look, Look::SHOWN);
-        assert!(near(seen[0].area, (0.0, 0.0, 0.31, 0.21)), "{seen:?}");
-        assert_eq!(seen.len(), 3);
-        assert_eq!(at(&list, false, 3.0), None, "whole again");
+        // Letters, words, paragraphs.
+        for by in [2, 1, 0] {
+            let list = [Effect {
+                by,
+                ..effect("ooo-entrance-fade-in", Some(1.0))
+            }];
+            assert_eq!(at(&list, false, 0.4), Some(Vec::new()), "none yet");
+            let seen = at(&list, false, 1.25).expect("under way");
+            let fades: Vec<f32> = seen.iter().map(|piece| piece.look.opacity).collect();
+            assert_eq!(fades.len(), 2, "the third starts at 1.5");
+            assert!(fades[0] > fades[1] && fades[1] > 0.0, "{fades:?}");
+            // The first two rest: one picture, up to the third.
+            let seen = at(&list, false, 2.1).expect("under way");
+            assert_eq!(seen[0].look, Look::SHOWN);
+            assert!(near(seen[0].area, (0.0, 0.0, 0.31, 0.21)), "{seen:?}");
+            assert_eq!(seen.len(), 3);
+            assert_eq!(at(&list, false, 3.0), None, "whole again");
+        }
     }
 
     /// Of two that stagger, the finer one cuts.
