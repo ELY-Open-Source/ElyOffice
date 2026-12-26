@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
-# A Debian or Ubuntu arm64 machine, made ready to release.
+# A Debian or Ubuntu machine, x86_64 or arm64, made ready to release.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-if [ "$(uname -s)-$(uname -m)" != Linux-aarch64 ] || ! command -v apt-get >/dev/null || ! sudo -n true; then
-  echo "machine-arm.sh: only for arm64 Debian or Ubuntu with passwordless sudo" >&2
+case $(uname -s)-$(uname -m) in
+  Linux-x86_64) arch=x86_64 node_arch=x64 node_sum=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;;
+  Linux-aarch64) arch=aarch64 node_arch=arm64 node_sum=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;;
+  *) arch='' ;;
+esac
+if [ -z "$arch" ] || ! command -v apt-get >/dev/null || ! sudo -n true; then
+  echo "machine-debian.sh: only for x86_64 or arm64 Debian or Ubuntu with passwordless sudo" >&2
   exit 1
 fi
 # A shell's Git settings would answer for ElyTree's tests.
 for name in $(compgen -e | grep '^GIT_' || true); do unset "$name"; done
 export LANG=C.UTF-8 CARGO_FORK_AUTO_UPDATE=0
-# Sixteen links at once ran 31 GB out of memory.
-export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-8}
+# A link can take 3 GB: one job for each 4 GB.
+memory=$(awk '$1 == "MemTotal:" { print int($2 / 4000000) }' /proc/meminfo)
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-$((memory > 0 ? memory : 1))}
 inside=packaging/linux/container.sh
 # One per machine: two would share, then stop, one dockerd.
-exec 9>/tmp/ely-machine-arm.lock
-flock -n 9 || { echo "machine-arm.sh: another run holds /tmp/ely-machine-arm.lock" >&2; exit 1; }
+exec 9>/tmp/ely-machine-debian.lock
+flock -n 9 || { echo "machine-debian.sh: another run holds /tmp/ely-machine-debian.lock" >&2; exit 1; }
 mkdir -p target
-times=$root/target/machine-arm.tsv
+times=$root/target/machine-debian.tsv
 pidfile=$root/target/dockerd.pid
 step='' started='' daemon=''
 now() { date -u +%FT%TZ; }
@@ -44,13 +50,13 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
 least=$(awk '$1 == "least" && $2 == "node" { print "v" $3 }' scripts/doctor.sh)
 recent() { command -v npm >/dev/null && printf '%s\n' "$least" "$(node --version)" | sort -VC; }
 if ! recent; then
-  node=node-v22.24.0-linux-arm64
+  node=node-v22.24.0-linux-$node_arch
   curl -fsSL --retry 3 -o target/node.tar.xz "https://nodejs.org/dist/v22.24.0/$node.tar.xz"
-  echo "2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152  target/node.tar.xz" | sha256sum -c -
+  echo "$node_sum  target/node.tar.xz" | sha256sum -c -
   sudo tar -xJf target/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner "$node"/{bin,include,lib,share}
   hash -r
   recent || {
-    echo "machine-arm.sh: want node $least; PATH finds $(command -v node) $(node --version), npm $(command -v npm)" >&2
+    echo "machine-debian.sh: want node $least; PATH finds $(command -v node) $(node --version), npm $(command -v npm)" >&2
     exit 1
   }
 fi
@@ -62,9 +68,9 @@ export PATH=$HOME/.cargo/bin:$PATH
 dockerfile=packaging/linux/Dockerfile
 # The fork replaces this cargo, never a system one.
 if [ ! -x "$HOME/.cargo/bin/rustup" ]; then
-  sum=$(sed -nE 's/^ *aarch64\) sum=([0-9a-f]{64}) .*/\1/p' "$dockerfile")
+  sum=$(sed -nE "s/^ *$arch\) sum=([0-9a-f]{64}) .*/\1/p" "$dockerfile")
   url=$(grep -oE 'https://static\.rust-lang\.org/rustup/archive/[0-9.]+' "$dockerfile")
-  curl -fsSL --retry 3 -o target/rustup-init "$url/aarch64-unknown-linux-gnu/rustup-init"
+  curl -fsSL --retry 3 -o target/rustup-init "$url/$arch-unknown-linux-gnu/rustup-init"
   echo "$sum  target/rustup-init" | sha256sum -c -
   chmod +x target/rustup-init
   target/rustup-init -y --profile minimal --default-toolchain none
@@ -80,12 +86,12 @@ if ! forked; then
     --git https://github.com/huacnlee/cargo --rev "$rev" cargo
   mv "$root/target/fork/bin/cargo" "$HOME/.cargo/bin/cargo"
 fi
-forked || { echo "machine-arm.sh: $(cargo --version) is not huacnlee/cargo $rev" >&2; exit 1; }
+forked || { echo "machine-debian.sh: $(cargo --version) is not huacnlee/cargo $rev" >&2; exit 1; }
 
 at docker
 if ! docker info >/dev/null 2>&1; then
   if pgrep -x dockerd >/dev/null; then
-    echo "machine-arm.sh: dockerd runs but $(id -un) cannot reach it; join the docker group, sign in again" >&2
+    echo "machine-debian.sh: dockerd runs but $(id -un) cannot reach it; join the docker group, sign in again" >&2
     exit 1
   fi
   # The root disk's overlay cannot hold Docker's own.
