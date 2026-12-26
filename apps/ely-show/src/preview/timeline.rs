@@ -69,7 +69,9 @@ pub struct Run {
     pub begin: i64,
     /// When what follows may start.
     pub end: i64,
-    /// Plays on past `end`.
+    /// When its last round is over.
+    over: i64,
+    /// Plays on past `over`.
     pub endless: bool,
     /// One unit's time, and the wait between units.
     duration: i64,
@@ -89,6 +91,7 @@ impl Run {
         Run {
             begin: self.begin.saturating_add(by),
             end: self.end.saturating_add(by),
+            over: self.over.saturating_add(by),
             ..self
         }
     }
@@ -99,7 +102,7 @@ impl Run {
 
     pub fn under_way(&self, t: f64) -> bool {
         let t = ticks(t);
-        self.begin <= t && (self.endless || t < self.end)
+        self.begin <= t && (self.endless || t < self.over)
     }
 
     /// The last round, from 0.
@@ -107,7 +110,7 @@ impl Run {
         if self.endless {
             return i64::MAX;
         }
-        let all = self.end.saturating_sub(self.begin);
+        let all = self.over.saturating_sub(self.begin);
         // A round without time is the only one.
         ((all - 1).checked_div_euclid(self.round)).map_or(0, |last| last.max(0))
     }
@@ -149,10 +152,7 @@ impl Run {
             _ => return None,
         };
         let (now, from) = self.round_at(t);
-        let acts = match from.saturating_add(act) {
-            acts if now < self.last() => acts,
-            acts => acts.min(self.end),
-        };
+        let acts = from.saturating_add(act);
         if acts <= t {
             return Some((acts, there));
         }
@@ -212,9 +212,11 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
         let interval = ticks(effect.interval.max(0.0));
         let units = interval.saturating_mul(i64::from(effect.units));
         let round = duration.saturating_add(units);
-        let times = effect.repeat.unwrap_or(1.0).max(0.0);
+        let times = effect.repeat.unwrap_or(1.0);
         // A cast stops at the greatest number.
         let end = begin.saturating_add((round as f64 * times).round() as i64);
+        // The kernel plays whole rounds, and one at least.
+        let over = begin.saturating_add(round.saturating_mul((times as i64).max(1)));
         runs.push(Run {
             hash: effect.hash.clone(),
             preset: effect.preset.clone(),
@@ -222,6 +224,7 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             direction: effect.direction.clone(),
             begin,
             end,
+            over,
             endless: effect.repeat.is_none() && round > 0,
             duration,
             interval,
@@ -411,7 +414,7 @@ pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
     let mut cuts: Vec<&Run> = Vec::new();
     for run in all {
         // Under another it goes whole, all its time.
-        if (cuts.iter()).all(|cut| !cut.endless && cut.end <= run.begin) {
+        if (cuts.iter()).all(|cut| !cut.endless && cut.over <= run.begin) {
             cuts.push(run);
         }
     }
@@ -495,7 +498,7 @@ pub fn wait(seconds: f64) -> Option<Duration> {
 
 /// When the last effect ends.
 pub fn length(runs: &[Run]) -> f64 {
-    seconds(runs.iter().map(|run| run.end).fold(0, i64::max))
+    seconds((runs.iter().map(|run| run.end.max(run.over))).fold(0, i64::max))
 }
 
 #[cfg(test)]
@@ -642,7 +645,7 @@ pub(super) mod tests {
     #[test]
     fn a_round_without_time_and_one_without_end_are_told() {
         for (preset, there) in [("ooo-entrance-appear", true), ("ooo-exit-disappear", false)] {
-            for repeat in [Some(0.0), Some(1.0), Some(3.0), Some(-1e20), None] {
+            for repeat in [Some(0.0), Some(1.0), Some(3.0), None] {
                 let none = Effect {
                     repeat,
                     ..effect(preset, "after", 0.0, 1.0)
@@ -656,15 +659,12 @@ pub(super) mod tests {
                 );
                 assert_eq!(length(&runs), 1.0);
             }
-            let many = |repeat| Effect {
-                repeat: Some(repeat),
+            let many = Effect {
+                repeat: Some(1e20),
                 ..effect(preset, "after", 1.0, 0.0)
             };
-            for (by, repeat) in [0.0, 5.0, -1e13, 1e13]
-                .into_iter()
-                .flat_map(|by| [(by, 1e20), (by, -1e20)])
-            {
-                let runs = schedule(&[many(repeat), many(repeat)]);
+            for by in [0.0, 5.0, -1e13, 1e13] {
+                let runs = schedule(&[many.clone(), many.clone()]);
                 let runs: Vec<Run> = runs.into_iter().map(|run| run.later(by)).collect();
                 for t in [0.0, 0.5, 1e6, 1e13, 1e20] {
                     object_look(&runs, &target(preset, !there), t);

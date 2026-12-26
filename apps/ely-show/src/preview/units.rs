@@ -627,7 +627,46 @@ mod tests {
         }
     }
 
-    /// A click comes at no whole microsecond.
+    /// Only whole rounds play; what follows waits for the count.
+    #[test]
+    fn a_part_of_a_round_does_not_play() {
+        for (times, half, rest, next) in [
+            (0.0, 0.5, 1.0, 0.0),
+            (0.5, 0.5, 1.0, 0.5),
+            (1.5, 0.5, 1.0, 1.5),
+            (2.5, 1.5, 2.0, 2.5),
+        ] {
+            for (preset, there) in [("ooo-entrance-fade-in", false), ("ooo-exit-fade-out", true)] {
+                let one = Effect {
+                    interval: 0.0,
+                    units: 0,
+                    cells: Arc::default(),
+                    ..effect(preset, Some(times))
+                };
+                let runs = schedule(&[one.clone(), one]);
+                assert_eq!(seconds(runs[1].begin), next, "{times} times");
+                assert_eq!(length(&runs[..1]), next.max(rest), "{times} times");
+                let look = |t| object_look(&runs[..1], &target(there), t);
+                assert!((look(half).opacity - 0.5).abs() < 0.01, "{times} times");
+                for late in [0.0, 0.25, 0.5, 9.0] {
+                    let look = look(rest + late);
+                    assert_eq!((look.visible, look.opacity), (!there, 1.0), "{times} times");
+                }
+            }
+        }
+        // Its rounds over, it leaves the cutting to the next.
+        let words = Effect {
+            start: "with".into(),
+            delay: 3.5,
+            by: 1,
+            ..effect("ooo-exit-fade-out", Some(1.0))
+        };
+        let runs = schedule(&[effect("ooo-entrance-fade-in", Some(1.5)), words]);
+        let cuts = |t| staggered(&runs, "one", t).map(|run| run.class.as_str());
+        assert_eq!([3.2, 3.6].map(cuts), [Some("entrance"), Some("exit")]);
+    }
+
+    /// The very same shows, whenever the click came.
     #[test]
     fn a_show_plays_as_its_preview_does() {
         let come = Effect {
