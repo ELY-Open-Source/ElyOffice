@@ -1,0 +1,118 @@
+From: Ely Office
+Subject: LOK: report live paragraph spacing, flow and outer border states
+
+SpacePara115, LineSpacing, ParaKeepTogether, ParaSplit and BorderOuter
+had no state entries in GetKitUnoCommandList, so a kit client could not
+show active 1.15 spacing, custom line spacing, keep-with-next, keep-lines
+or outer border edges as the cursor moved. They now report live states
+and inherit don't-care on mixed selections.
+
+diff --git a/include/sfx2/lokunocmdlist.hxx b/include/sfx2/lokunocmdlist.hxx
+index 214efe9..753fe76 100644
+--- a/include/sfx2/lokunocmdlist.hxx
++++ b/include/sfx2/lokunocmdlist.hxx
+@@ -37,6 +37,8 @@ enum class PayloadType
+     ULSpacingPayload,
+     MarginsPayload,
+     PageItemPayload,
++    LineSpacingPayload,
++    BorderOuterPayload,
+ };
+ 
+ struct KitUnoCommand
+diff --git a/sfx2/source/control/unoctitm.cxx b/sfx2/source/control/unoctitm.cxx
+index 03496f4..522c768 100644
+--- a/sfx2/source/control/unoctitm.cxx
++++ b/sfx2/source/control/unoctitm.cxx
+@@ -39,6 +39,9 @@
+ #include <com/sun/star/frame/status/LeftRightMargin.hpp>
+ #include <com/sun/star/frame/status/UpperLowerMargin.hpp>
+ #include <com/sun/star/style/PageStyleLayout.hpp>
++#include <com/sun/star/style/LineSpacing.hpp>
++#include <com/sun/star/table/BorderLine2.hpp>
++#include <com/sun/star/table/BorderLineStyle.hpp>
+ #include <com/sun/star/frame/status/FontHeight.hpp>
+ #include <com/sun/star/frame/status/ItemStatus.hpp>
+ #include <com/sun/star/frame/status/ItemState.hpp>
+@@ -1021,6 +1024,53 @@ OString PageItemPayload(sal_uInt16, SfxViewFrame*, const css::frame::FeatureStat
+            + "," + OString::number(nNumType);
+ }
+ 
++// Line spacing: "mode,height" (0=prop %, 1=min, 2=leading, 3=fix in 1/100 mm).
++OString LineSpacingPayload(sal_uInt16, SfxViewFrame*, const css::frame::FeatureStateEvent& aEvent,
++                           const SfxPoolItem*)
++{
++    css::style::LineSpacing aSpacing;
++    if (!(aEvent.State >>= aSpacing))
++        return aEvent.FeatureURL.Complete.toUtf8() + "=";
++    return aEvent.FeatureURL.Complete.toUtf8() + "=" + OString::number(aSpacing.Mode) + ","
++           + OString::number(aSpacing.Height);
++}
++
++// Outer borders as "L;R;T;B", each "none" or "style:width:color".
++OString BorderOuterPayload(sal_uInt16, SfxViewFrame*, const css::frame::FeatureStateEvent& aEvent,
++                           const SfxPoolItem*)
++{
++    OString aCommand = aEvent.FeatureURL.Complete.toUtf8() + "=";
++    css::uno::Sequence<css::uno::Any> aSeq;
++    if (!(aEvent.State >>= aSeq) || aSeq.getLength() < 4)
++        return aCommand;
++    // SvxBoxItem::QueryValue puts Left, Right, Bottom, Top in 0..3.
++    static constexpr sal_Int32 aOrder[4] = { 0, 1, 3, 2 };
++    OStringBuffer aBuffer(aCommand);
++    for (sal_Int32 i = 0; i < 4; ++i)
++    {
++        if (i > 0)
++            aBuffer.append(';');
++        css::table::BorderLine2 aLine;
++        if (!(aSeq[aOrder[i]] >>= aLine)
++            || aLine.LineStyle == css::table::BorderLineStyle::NONE)
++        {
++            aBuffer.append("none");
++            continue;
++        }
++        sal_uInt32 nWidth = aLine.LineWidth;
++        if (nWidth == 0)
++            nWidth = sal_uInt32(aLine.OuterLineWidth) + aLine.InnerLineWidth + aLine.LineDistance;
++        if (nWidth == 0)
++        {
++            aBuffer.append("none");
++            continue;
++        }
++        aBuffer.append(OString::number(aLine.LineStyle) + ":" + OString::number(nWidth) + ":"
++                       + OString::number(aLine.Color & 0xFFFFFF));
++    }
++    return aBuffer.makeStringAndClear();
++}
++
+ OString ColorPayload(sal_uInt16, SfxViewFrame*, const css::frame::FeatureStateEvent& aEvent,
+                      const SfxPoolItem*)
+ {
+@@ -1206,6 +1256,8 @@ constexpr auto enumToPayload = frozen::make_unordered_map<PayloadType, PayloadGe
+     { PayloadType::ULSpacingPayload, ULSpacingPayload },
+     { PayloadType::MarginsPayload, MarginsPayload },
+     { PayloadType::PageItemPayload, PageItemPayload },
++    { PayloadType::LineSpacingPayload, LineSpacingPayload },
++    { PayloadType::BorderOuterPayload, BorderOuterPayload },
+     { PayloadType::ColorPayload, ColorPayload },
+     { PayloadType::UndoRedoPayload, UndoRedoPayload },
+     { PayloadType::EnabledPayload, EnabledPayload },
+@@ -1272,6 +1324,7 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         { u"FreezePanes", { PayloadType::IsActivePayload, true } },
+         { u"Sidebar", { PayloadType::IsActivePayload, true } },
+         { u"SpacePara1", { PayloadType::IsActivePayload, true } },
++        { u"SpacePara115", { PayloadType::IsActivePayload, true } },
+         { u"SpacePara15", { PayloadType::IsActivePayload, true } },
+         { u"SpacePara2", { PayloadType::IsActivePayload, true } },
+         { u"DataFilterAutoFilter", { PayloadType::IsActivePayload, true } },
+@@ -1287,6 +1340,10 @@ const std::map<std::u16string_view, KitUnoCommand>& GetKitUnoCommandList()
+         { u"StyleApply", { PayloadType::StyleApplyPayload, true } },
+         { u"CharStyle", { PayloadType::StyleApplyPayload, true } },
+         { u"ULSpacing", { PayloadType::ULSpacingPayload, true } },
++        { u"LineSpacing", { PayloadType::LineSpacingPayload, true } },
++        { u"ParaKeepTogether", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"ParaSplit", { PayloadType::BooleanOrDisabledPayload, true } },
++        { u"BorderOuter", { PayloadType::BorderOuterPayload, true } },
+         { u"ElyFirstLineChars", { PayloadType::StringPayload, true } },
+         { u"ElyListLevels", { PayloadType::StringPayload, true } },
+         { u"ElyNumberFrom", { PayloadType::StringPayload, true } },

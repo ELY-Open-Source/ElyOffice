@@ -132,6 +132,15 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Int("Chars", "long", -2_000, 2_000)],
         Check::Undoable,
     ),
+    command(
+        "paragraph.indent_set",
+        ".uno:ElyParaIndent",
+        &[
+            Arg::Text("Side"),
+            Arg::Int("Value", "long", -31_680, 31_680),
+        ],
+        Check::Undoable,
+    ),
     command("paragraph.spacing_1", ".uno:SpacePara1", &[], Check::Result),
     command(
         "paragraph.spacing_115",
