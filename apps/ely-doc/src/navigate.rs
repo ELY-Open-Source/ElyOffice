@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use ely_gpui_component::{
-    buttons::{Button, ButtonVariant, SegmentedControl},
+    buttons::{Button, ButtonVariant, IconButton, SegmentedControl},
     layout::ScrollArea,
     lists::{List, ListItem, Outline},
     primitives::{IconName, Severity},
@@ -356,7 +356,25 @@ impl Render for Navigator {
                 let rows = self.marks.iter().enumerate().map(|(at, mark)| {
                     let docs = docs.clone();
                     let to = mark.rect.expect("listed marks are placed");
+                    let delete = {
+                        let (docs, name) = (docs.clone(), mark.name.clone());
+                        IconButton::new(("doc-nav-mark-delete", at), IconName::Trash2)
+                            .size(ControlSize::Sm)
+                            .variant(ButtonVariant::Ghost)
+                            .tooltip(text("doc.nav.delete_bookmark"))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                if let Err(error) = docs.update(cx, |docs, cx| {
+                                    docs.run_active("bookmark.delete", &[&name], cx)
+                                }) {
+                                    log::warn!(
+                                        "doc: a bookmark deleted without its window: {error}"
+                                    );
+                                }
+                            })
+                    };
                     ListItem::new(("doc-nav-mark", at), mark.name.clone())
+                        .trailing(delete)
                         .on_click(move |_, _, cx| Navigator::jump(&docs, to, cx))
                 });
                 List::new().children(rows).into_any_element()

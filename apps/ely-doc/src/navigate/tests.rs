@@ -431,4 +431,37 @@ fn a_font_found_by_its_search_name_is_not_missing() {
     assert_eq!(missing, ["Nowhere Sans"], "the lookup found DejaVu Sans");
 }
 
+#[test]
+fn deleting_a_bookmark_refreshes_the_navigator_list() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    crate::tests::blank(&mut cx, &docs);
+    let navigator = cx.update(|app| docs.read(app).navigator.clone());
+    cx.update(|app| {
+        let (view, doc) = {
+            let tab = docs.read(app).active_tab().expect("a tab");
+            (tab.view.clone(), tab.doc.clone())
+        };
+        navigator.update(app, |navigator, cx| navigator.show(Some((&view, &doc)), cx));
+        docs.update(app, |docs, cx| {
+            docs.run_active("bookmark.insert", &["Alpha"], cx);
+            docs.run_active("bookmark.insert", &["Beta"], cx);
+        });
+    });
+    settle(&cx, |app| navigator.read(app).marks.len() == 2);
+    cx.update(|app| {
+        docs.update(app, |docs, cx| {
+            docs.run_active("bookmark.delete", &["Alpha"], cx)
+        })
+    });
+    settle(&cx, |app| {
+        let marks = &navigator.read(app).marks;
+        marks.len() == 1 && marks[0].name == "Beta"
+    });
+}
+
 mod pages;

@@ -419,3 +419,44 @@ fn leaving_the_kernel_s_in_place_edit_keeps_the_formula_selected() {
     assert_eq!(text.matches("<draw:object").count(), 1, "it is replaced");
     assert!(text.contains("c over d"));
 }
+
+#[test]
+fn bookmark_delete_and_link_remove_work_and_undo() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "bookmark.insert", &["First"]);
+    run(&mut worker, &doc, "bookmark.insert", &["Second"]);
+    let names = |worker: &mut Worker| -> Vec<String> {
+        review::bookmarks(&values(worker, &doc, ".uno:Bookmarks"))
+            .expect("the bookmarks parse")
+            .into_iter()
+            .map(|mark| mark.name)
+            .collect()
+    };
+    assert_eq!(names(&mut worker).len(), 2);
+    run(&mut worker, &doc, "bookmark.delete", &["First"]);
+    assert_eq!(names(&mut worker), ["Second"]);
+    run(&mut worker, &doc, "edit.undo", &[]);
+    assert_eq!(names(&mut worker).len(), 2, "undo restores the bookmark");
+    run(&mut worker, &doc, "bookmark.delete", &["First"]);
+    assert_eq!(names(&mut worker), ["Second"]);
+    run(
+        &mut worker,
+        &doc,
+        "link.insert",
+        &["Ely", "https://example.org/"],
+    );
+    worker.post_key(&doc, 0, 1026).expect("left into the link");
+    run(&mut worker, &doc, "link.remove", &[]);
+    let text = saved(&dir, &mut worker, &doc, "cleaned.fodt");
+    assert!(text.contains("Ely"), "the linked words stay");
+    assert!(!text.contains("https://example.org/"), "the link goes");
+    assert!(
+        !text.contains("text:name=\"First\"") && text.contains("text:name=\"Second\""),
+        "only the deleted bookmark goes"
+    );
+}

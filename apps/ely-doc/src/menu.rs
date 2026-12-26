@@ -25,6 +25,7 @@ pub enum Pick {
     Paste,
     PasteText,
     Link,
+    RemoveLink,
     Comment,
     ColumnLeft,
     ColumnRight,
@@ -69,9 +70,6 @@ const TABLE: &[Entry<Pick>] = &[
     Entry::Sub("doc.menu.split", &[Pick::SplitColumns, Pick::SplitRows]),
     Entry::Row(Pick::EvenRows),
     Entry::Row(Pick::EvenColumns),
-    Entry::Line,
-    Entry::Row(Pick::Link),
-    Entry::Row(Pick::Comment),
 ];
 
 const FRAME: &[Entry<Pick>] = &[
@@ -88,12 +86,6 @@ const FRAME: &[Entry<Pick>] = &[
     Entry::Row(Pick::Comment),
 ];
 
-const TEXT: &[Entry<Pick>] = &[
-    Entry::Line,
-    Entry::Row(Pick::Link),
-    Entry::Row(Pick::Comment),
-];
-
 impl menu::Pick for Pick {
     fn row(self) -> (&'static str, &'static str) {
         match self {
@@ -102,6 +94,7 @@ impl menu::Pick for Pick {
             Pick::Paste => ("office.menu.paste", ".uno:Paste"),
             Pick::PasteText => ("office.menu.paste_text", ".uno:Paste"),
             Pick::Link => ("doc.menu.link", ".uno:InsertHyperlink"),
+            Pick::RemoveLink => ("doc.menu.remove_link", ".uno:RemoveHyperlink"),
             Pick::Comment => ("doc.menu.comment", ".uno:InsertAnnotation"),
             Pick::ColumnLeft => ("doc.menu.column_left", ".uno:InsertColumnsBefore"),
             Pick::ColumnRight => ("doc.menu.column_right", ".uno:InsertColumnsAfter"),
@@ -182,6 +175,7 @@ impl Docs {
                 return self.clipboard(pick, cx);
             }
             Pick::Link => return self.on_link(&InsertLink, window, cx),
+            Pick::RemoveLink => ("link.remove", &[]),
             Pick::Comment => return self.on_comment(&InsertComment, window, cx),
             Pick::Caption => return self.on_caption(&InsertCaption, window, cx),
             Pick::ColumnLeft => ("table.column_left", &[]),
@@ -264,15 +258,23 @@ pub(crate) fn menu_of(
             .separator()
             .item(crate::numbering::submenu(this, numbered, cx));
     }
-    let rows = match offered.target {
-        Target::Table => TABLE,
-        Target::Frame => FRAME,
-        Target::Text => TEXT,
+    match offered.target {
+        Target::Frame => menu::entries(menu, FRAME, cx, |pick| pick.on(offered), item),
+        Target::Table | Target::Text => {
+            let mut menu = match offered.target {
+                Target::Table => menu::entries(menu, TABLE, cx, |pick| pick.on(offered), item),
+                _ => menu,
+            };
+            menu = menu.separator().item(item(Pick::Link));
+            if Pick::RemoveLink.on(offered) {
+                menu = menu.item(item(Pick::RemoveLink));
+            }
+            menu.item(item(Pick::Comment))
+        }
         Target::Cell | Target::Object | Target::Picture | Target::Slide => {
             unreachable!("offer_menu refuses them")
         }
-    };
-    menu::entries(menu, rows, cx, |pick| pick.on(offered), item)
+    }
 }
 
 #[cfg(test)]

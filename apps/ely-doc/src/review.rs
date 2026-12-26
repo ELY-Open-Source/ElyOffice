@@ -24,6 +24,7 @@ use gpui::{
 };
 
 use crate::docs::{Docs, Side};
+use ely_office::Tabs as _;
 
 actions!(
     doc,
@@ -32,7 +33,11 @@ actions!(
         AcceptAll,
         RejectAll,
         ShowReview,
-        DeleteComments
+        DeleteComments,
+        NextChange,
+        PrevChange,
+        NextComment,
+        PrevComment
     ]
 );
 
@@ -47,6 +52,11 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.review.accept_all"), AcceptAll),
         MenuItem::action(label("doc.review.reject_all"), RejectAll),
         MenuItem::action(label("doc.review.delete_comments"), DeleteComments),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.review.next_change"), NextChange),
+        MenuItem::action(label("doc.review.prev_change"), PrevChange),
+        MenuItem::action(label("doc.review.next_comment"), NextComment),
+        MenuItem::action(label("doc.review.prev_comment"), PrevComment),
         MenuItem::separator(),
         MenuItem::action(label("doc.compare.open"), crate::compare::CompareWith),
     ])
@@ -71,6 +81,41 @@ impl Docs {
             _ => Side::Review,
         };
         self.show_side(side, cx);
+    }
+
+    pub fn on_next_change(&mut self, _: &NextChange, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_change(true, cx);
+    }
+
+    pub fn on_prev_change(&mut self, _: &PrevChange, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_change(false, cx);
+    }
+
+    pub fn on_next_comment(&mut self, _: &NextComment, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_comment(true, cx);
+    }
+
+    pub fn on_prev_comment(&mut self, _: &PrevComment, _: &mut Window, cx: &mut Context<Self>) {
+        self.step_comment(false, cx);
+    }
+
+    fn step_change(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if self.active_tab().is_none() {
+            return self.no_document(cx);
+        }
+        self.review
+            .update(cx, |review, cx| review.step_change(forward, cx));
+    }
+
+    fn step_comment(&mut self, forward: bool, cx: &mut Context<Self>) {
+        if self.active_tab().is_none() {
+            return self.no_document(cx);
+        }
+        self.show_side(Side::Review, cx);
+        self.review.update(cx, |review, cx| {
+            review.pane = Pane::Comments;
+            review.step_comment(forward, cx);
+        });
     }
 }
 
