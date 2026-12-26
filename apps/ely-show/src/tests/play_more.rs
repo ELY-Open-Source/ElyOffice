@@ -7,7 +7,7 @@ use super::objects::{act, blank};
 use super::play::{place, three_slides, typed};
 use super::{settle, update};
 use crate::deck::Deck;
-use crate::preview::timeline::{Look, object_look};
+use crate::preview::timeline::{Look, Target, object_look};
 use crate::slideshow::{Show, start::show_window, steps::Place};
 
 pub(super) fn started(cx: &mut TestAppContext, deck: &Entity<Deck>, here: bool) -> Entity<Show> {
@@ -206,7 +206,16 @@ fn a_finished_exit_stays_gone_as_the_slide_leaves() {
         let hash = show.slides[0].effects[0].hash.clone();
         let leaving = show.leaving.as_ref().expect("covered");
         (
-            object_look(&leaving.runs, &hash, true, leaving.at, (0.0, 0.5, 1.0, 0.1)),
+            object_look(
+                &leaving.runs,
+                &Target {
+                    hash: &hash,
+                    visible: true,
+                    own: (0.0, 0.5, 1.0, 0.1),
+                    shape: (0.0, 0.5, 1.0, 0.1),
+                },
+                leaving.at,
+            ),
             hash,
         )
     });

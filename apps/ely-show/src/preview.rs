@@ -4,7 +4,7 @@ use std::{sync::Arc, time::Instant};
 
 use ely_lok::{
     LokView,
-    show::{Layers, Part},
+    show::{Effect, Layers, Part},
 };
 use ely_office::prelude::*;
 use gpui::{
@@ -56,11 +56,16 @@ pub(crate) fn picture((width, height): (u32, u32), pixels: Vec<u8>) -> Arc<Rende
     Arc::new(RenderImage::new([Frame::new(image)]))
 }
 
-/// The layers as pictures.
-pub(crate) fn pictures(layers: Layers) -> Vec<(Part, Arc<RenderImage>)> {
+/// The layers as pictures, shown at first as `effects` ask.
+pub(crate) fn pictures(layers: Layers, effects: &[Effect]) -> Vec<(Part, Arc<RenderImage>)> {
     let size = layers.size;
     (layers.list.into_iter())
-        .map(|layer| (layer.part, picture(size, layer.pixels)))
+        .map(|mut layer| {
+            if let Part::Moving { hash, visible, .. } = &mut layer.part {
+                *visible = timeline::starts_shown(effects, hash, *visible);
+            }
+            (layer.part, picture(size, layer.pixels))
+        })
         .collect()
 }
 
@@ -117,7 +122,7 @@ impl Deck {
             move |worker, doc| doc.slide_layers(worker, part, asked),
             move |deck: &mut Self, read: std::io::Result<Layers>, cx| match read {
                 Ok(layers) if deck.may_play(request, &stamp, cx) => {
-                    let layers = pictures(layers);
+                    let layers = pictures(layers, &effects);
                     let runs = timeline::previewed(&effects);
                     let length = timeline::length(&runs);
                     let slide = (slide.0 as f32, slide.1 as f32);
@@ -144,7 +149,7 @@ impl Deck {
         let Some(tab) = self.active_tab() else {
             return;
         };
-        let Some((transition, _)) = tab.extra.motion.clone() else {
+        let Some((transition, effects)) = tab.extra.motion.clone() else {
             return;
         };
         let (id, doc, part) = (tab.id, tab.doc.clone(), tab.extra.slides.current);
@@ -165,8 +170,8 @@ impl Deck {
             move |deck: &mut Self, read: std::io::Result<(Option<Layers>, Layers)>, cx| match read {
                 Ok((from, to)) if deck.may_play(request, &stamp, cx) => {
                     let playing = Playing::Transition {
-                        from: from.map(pictures),
-                        to: pictures(to),
+                        from: from.map(|from| pictures(from, &[])),
+                        to: pictures(to, &effects),
                         preset: transition.preset.clone(),
                     };
                     deck.play(stamp, playing, transition.duration, cx);
@@ -295,5 +300,50 @@ impl Deck {
                 .child(content)
                 .into_any_element(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The kernel shows a line before its box comes.
+    #[test]
+    fn a_line_waits_for_its_box_to_come() {
+        let come = Effect {
+            preset: "ooo-entrance-appear".into(),
+            label: String::new(),
+            class: "entrance".into(),
+            target: Some(0),
+            hash: "7".into(),
+            start: "click".into(),
+            duration: 0.5,
+            delay: 0.0,
+            direction: String::new(),
+            repeat: Some(1.0),
+            interval: 0.0,
+            by: 0,
+            units: 0,
+            cells: Arc::default(),
+        };
+        let line = || Layers {
+            size: (1, 1),
+            list: vec![ely_lok::show::Layer {
+                part: Part::Moving {
+                    hash: "7_1".into(),
+                    visible: true,
+                    bounds: (0, 0, 1, 1),
+                    ink: None,
+                },
+                pixels: vec![0; 4],
+            }],
+        };
+        for (effects, want) in [(vec![come], false), (Vec::new(), true)] {
+            let made = pictures(line(), &effects);
+            let Part::Moving { visible, .. } = &made[0].0 else {
+                panic!("a moving layer");
+            };
+            assert_eq!(*visible, want);
+        }
     }
 }

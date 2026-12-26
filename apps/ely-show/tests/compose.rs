@@ -147,7 +147,7 @@ fn main() {
         interval: 0.8,
         by: 2,
         units: 2,
-        cells: Arc::new([(0, 0, 300, 800), (300, 0, 300, 800)]),
+        cells: Arc::new([(0, 0, 300, 800, 0, 0), (300, 0, 300, 800, 0, 0)]),
         ..effect("ooo-entrance-appear", "entrance", 0.1)
     };
     let shot = shoot(Shot {

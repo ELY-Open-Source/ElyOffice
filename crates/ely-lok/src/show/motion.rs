@@ -82,8 +82,8 @@ pub struct Effect {
     pub cells: Arc<[Cell]>,
 }
 
-/// x, y, width, height on the slide, 1/100 mm.
-pub type Cell = (i64, i64, i64, i64);
+/// x, y, width, height in 1/100 mm; paragraph, line.
+pub type Cell = (i64, i64, i64, i64, i64, i64);
 
 fn error(what: &str, value: &Value) -> io::Error {
     io::Error::other(format!("bad {what} in {value}"))

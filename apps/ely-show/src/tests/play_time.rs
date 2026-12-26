@@ -9,7 +9,7 @@ use super::objects::{act, blank};
 use super::play::{place, three_slides, typed};
 use super::{settle, update};
 use crate::deck::Deck;
-use crate::preview::timeline::{Look, object_look};
+use crate::preview::timeline::{Look, Target, object_look};
 use crate::slideshow::{Show, steps};
 
 fn started(cx: &mut TestAppContext, deck: &Entity<Deck>) -> Entity<Show> {
@@ -86,7 +86,16 @@ fn back_shows_a_slide_fully_built_even_without_clicks() {
         let runs = steps::runs(&show.slides[0].effects, &show.clicks);
         let t = show.entered.elapsed().as_secs_f64();
         (
-            object_look(&runs, &effect.hash, false, t, (0.0, 0.5, 1.0, 0.1)),
+            object_look(
+                &runs,
+                &Target {
+                    hash: &effect.hash,
+                    visible: false,
+                    own: (0.0, 0.5, 1.0, 0.1),
+                    shape: (0.0, 0.5, 1.0, 0.1),
+                },
+                t,
+            ),
             show.moving(),
         )
     });

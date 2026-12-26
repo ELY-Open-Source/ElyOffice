@@ -96,22 +96,27 @@ pub fn effects(
                 bounds,
                 ink,
             } => {
-                let at = ink.unwrap_or((
+                let shape = (
                     bounds.0 as f32 / slide.0,
                     bounds.1 as f32 / slide.1,
                     bounds.2 as f32 / slide.0,
                     bounds.3 as f32 / slide.1,
-                ));
-                let seen =
-                    units::pieces((runs, hash, *visible), slide, t, at).unwrap_or_else(|| {
-                        let look = timeline::object_look(runs, hash, *visible, t, at);
-                        let whole = units::Piece {
-                            look,
-                            own: at,
-                            area: units::ALL,
-                        };
-                        Vec::from_iter(look.visible.then_some(whole))
-                    });
+                );
+                let target = timeline::Target {
+                    hash,
+                    visible: *visible,
+                    own: ink.unwrap_or(shape),
+                    shape,
+                };
+                let seen = units::pieces(runs, &target, slide, t).unwrap_or_else(|| {
+                    let look = timeline::object_look(runs, &target, t);
+                    let whole = units::Piece {
+                        look,
+                        own: target.own,
+                        area: units::ALL,
+                    };
+                    Vec::from_iter(look.visible.then_some(whole))
+                });
                 (seen.into_iter())
                     .map(|piece| moved(image, piece, (w, h)))
                     .collect()

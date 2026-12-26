@@ -49,8 +49,8 @@ impl Show {
                     show.asking.remove(&part);
                     match read {
                         Ok(layers) if show.wanted().contains(&part) => {
-                            if let Some(old) = show.layers.insert(part, Arc::new(pictures(layers)))
-                            {
+                            let stack = pictures(layers, &show.slides[part].effects);
+                            if let Some(old) = show.layers.insert(part, Arc::new(stack)) {
                                 show.gone.push(old);
                             }
                             if show.part() == Some(part) {

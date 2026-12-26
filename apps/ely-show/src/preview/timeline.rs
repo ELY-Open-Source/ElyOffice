@@ -1,6 +1,6 @@
 //! When each effect runs, and how its object looks meanwhile.
 
-use std::{cmp::Ordering, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use ely_lok::show::{Cell, Effect};
 
@@ -109,26 +109,57 @@ impl Run {
         self.interval * (at + 1) as f64
     }
 
-    /// The unit nearest `point`, its row first, and its place.
-    fn unit(&self, point: (f32, f32), slide: (f32, f32)) -> Option<(usize, Place)> {
-        let past = |start: f32, size: f32, at: f32| (start - at).max(at - start - size).max(0.0);
-        // Tight rows overlap: the nearer middle counts.
-        let far = |(x, y, w, h): Place| {
-            [
-                past(y, h, point.1),
-                past(x, w, point.0),
-                (y + h / 2.0 - point.1).abs(),
-            ]
+    /// The unit that holds `cell`, and its place.
+    fn unit(&self, cell: &Cell, slide: (f32, f32)) -> Option<(usize, Place)> {
+        // A middle may fall between two; doubled, all stay whole.
+        let middle = cell.0 * 2 + cell.2;
+        let past = |one: &Cell| {
+            let (left, right) = (one.0 * 2, (one.0 + one.2) * 2);
+            (left - middle).max(middle - right).max(0)
         };
         (self.cells.iter().enumerate())
-            .filter(|(_, cell)| shows(cell))
-            .map(|(unit, cell)| (unit, share(*cell, slide)))
-            .min_by(|a, b| {
-                (far(a.1).iter().zip(far(b.1)))
-                    .map(|(a, b)| a.total_cmp(&b))
-                    .fold(Ordering::Equal, Ordering::then)
-            })
+            .filter(|(_, one)| shows(one) && one.4 == cell.4)
+            .filter(|(_, one)| self.by == 0 || one.5 == cell.5)
+            .min_by_key(|(_, one)| past(one))
+            .map(|(unit, one)| (unit, share(*one, slide)))
     }
+}
+
+/// One layer of a slide that effects move.
+#[derive(Clone, Copy, Debug)]
+pub struct Target<'a> {
+    pub hash: &'a str,
+    /// Whether it shows before any effect.
+    pub visible: bool,
+    /// Where it lies, and its whole shape.
+    pub own: Place,
+    pub shape: Place,
+}
+
+impl Target<'_> {
+    /// What `run` moves uncut, and how far out it is.
+    fn uncut(&self, run: &Run) -> (Place, u8) {
+        match run.hash == self.hash {
+            true => (self.own, 3),
+            false => (self.shape, 4),
+        }
+    }
+}
+
+/// Whether what moves `effect` moves `layer`: itself or its paragraph.
+fn acts(effect: &str, layer: &str) -> bool {
+    layer.strip_prefix(effect).is_some_and(|rest| {
+        rest.is_empty() || (rest.strip_prefix('_')).is_some_and(|line| line.parse::<u32>().is_ok())
+    })
+}
+
+/// Whether a layer shows at first: its shape's effects count.
+pub fn starts_shown(effects: &[Effect], hash: &str, visible: bool) -> bool {
+    (effects.iter())
+        .filter(|effect| acts(&effect.hash, hash))
+        .find(|effect| matches!(effect.class.as_str(), "entrance" | "exit"))
+        .filter(|effect| effect.hash != hash)
+        .map_or(visible, |effect| effect.class == "exit")
 }
 
 /// Places the effects as the kernel nests them.
@@ -315,22 +346,24 @@ fn turn(run: &Run) -> Option<(f64, bool)> {
     }
 }
 
-/// The object's look at `t`, all under way together.
-pub fn object_look(runs: &[Run], hash: &str, visible: bool, t: f64, at: Place) -> Look {
-    looks(runs, hash, visible, t, at, |run| (run.progress(t, 0.0), at))
+/// The layer's look at `t`, all under way together.
+pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
+    looks(runs, target, t, target.own, |run| {
+        (run.progress(t, 0.0), target.uncut(run))
+    })
 }
 
-/// Like `object_look` for the unit that lies `own`.
+/// Like `object_look` for the unit in `cell`.
 pub fn unit_look(
-    (runs, hash, visible): (&[Run], &str, bool),
-    slide: (f32, f32),
+    runs: &[Run],
+    target: &Target,
     t: f64,
-    (whole, own): (Place, Place),
+    (cell, slide): (&Cell, (f32, f32)),
 ) -> Look {
-    looks(runs, hash, visible, t, own, |run| {
-        match run.unit(centre(own), slide) {
-            Some((unit, at)) => (run.progress(t, run.lag(unit)), at),
-            None => (run.progress(t, 0.0), whole),
+    looks(runs, target, t, share(*cell, slide), |run| {
+        match run.unit(cell, slide) {
+            Some((unit, at)) => (run.progress(t, run.lag(unit)), (at, 2 - run.by)),
+            None => (run.progress(t, 0.0), target.uncut(run)),
         }
     })
 }
@@ -338,18 +371,18 @@ pub fn unit_look(
 /// The finest units under way at `t`.
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Arc<[Cell]>> {
     (runs.iter())
-        .filter(|run| run.hash == hash && !run.cells.is_empty() && run.under_way(t))
+        .filter(|run| acts(&run.hash, hash) && !run.cells.is_empty() && run.under_way(t))
         .max_by_key(|run| run.by)
         .map(|run| &run.cells)
 }
 
 /// Whether a unit has a place; empty paragraphs have none.
-pub fn shows((_, _, w, h): &Cell) -> bool {
+pub fn shows((_, _, w, h, ..): &Cell) -> bool {
     *w > 0 && *h > 0
 }
 
 /// Where `cell` lies, as shares of the slide.
-pub fn share((x, y, w, h): Cell, slide: (f32, f32)) -> Place {
+pub fn share((x, y, w, h, ..): Cell, slide: (f32, f32)) -> Place {
     (
         x as f32 / slide.0,
         y as f32 / slide.1,
@@ -360,39 +393,35 @@ pub fn share((x, y, w, h): Cell, slide: (f32, f32)) -> Place {
 
 fn looks(
     runs: &[Run],
-    hash: &str,
-    visible: bool,
+    target: &Target,
     t: f64,
     about: Place,
-    of: impl Fn(&Run) -> (f64, Place),
+    of: impl Fn(&Run) -> (f64, (Place, u8)),
 ) -> Look {
-    let own = || runs.iter().filter(|run| run.hash == hash);
+    let own = || runs.iter().filter(|run| acts(&run.hash, target.hash));
     // The latest in time, then in the list.
     let there = (own().filter_map(turn))
         .filter(|(when, _)| *when <= t)
         .max_by(|a, b| a.0.total_cmp(&b.0))
-        .map_or(visible, |(_, there)| there);
+        .map_or(target.visible, |(_, there)| there);
     let still = Look {
         visible: there,
         ..Look::SHOWN
     };
-    // What moves together is one; words carry their letters.
-    let mut parts: Vec<(Place, Look)> = Vec::new();
-    for run in own().filter(|run| run.under_way(t)) {
-        let (p, at) = of(run);
-        let one = look(run, p, at);
-        match parts.iter_mut().find(|(part, _)| *part == at) {
-            Some((_, so_far)) => *so_far = so_far.with(one),
-            None => parts.push((at, one)),
-        }
-    }
-    let size = |(_, _, w, h): Place| w * h;
-    parts.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)));
+    let mut parts: Vec<(u8, Place, Look)> = (own().filter(|run| run.under_way(t)))
+        .map(|run| {
+            let (p, (at, level)) = of(run);
+            (level, at, look(run, p, at))
+        })
+        .collect();
+    // Letters first, then what carries them, out to the shape.
+    parts.sort_by_key(|(level, ..)| *level);
     let (from, mut middle) = (centre(about), centre(about));
     let mut all = still;
-    for (at, part) in parts {
-        middle = part.carry(at, middle);
-        all = all.with(part);
+    for level in parts.chunk_by(|a, b| a.0 == b.0) {
+        let one = (level.iter()).fold(Look::SHOWN, |so_far, (.., look)| so_far.with(*look));
+        middle = one.carry(level[0].1, middle);
+        all = all.with(one);
     }
     Look {
         shift: (middle.0 - from.0, middle.1 - from.1),
@@ -416,6 +445,15 @@ pub(super) mod tests {
     use super::*;
 
     const AT: Place = (0.2, 0.3, 0.4, 0.1);
+
+    fn target(hash: &str, visible: bool) -> Target<'_> {
+        Target {
+            hash,
+            visible,
+            own: AT,
+            shape: AT,
+        }
+    }
 
     fn effect(preset: &str, start: &str, duration: f64, delay: f64) -> Effect {
         Effect {
@@ -460,7 +498,7 @@ pub(super) mod tests {
     #[test]
     fn entrances_hide_before_and_rest_in_place_after() {
         let run = &schedule(&[effect("ooo-entrance-fade-in", "click", 2.0, 1.0)])[0];
-        let at = |t| object_look(std::slice::from_ref(run), &run.hash, false, t, AT);
+        let at = |t| object_look(std::slice::from_ref(run), &target(&run.hash, false), t);
         assert_eq!(at(0.5), Look::HIDDEN);
         assert!((at(2.0).opacity - 0.5).abs() < 0.01);
         assert_eq!(at(4.0), Look::SHOWN);
@@ -472,11 +510,11 @@ pub(super) mod tests {
             effect("ooo-exit-fly-out", "click", 1.0, 0.0),
             effect("ooo-emphasis-grow-and-shrink", "click", 2.0, 0.0),
         ]);
-        let out = |t| object_look(&runs[..1], &runs[0].hash, true, t, AT);
+        let out = |t| object_look(&runs[..1], &target(&runs[0].hash, true), t);
         assert_eq!(out(0.0), Look::SHOWN);
         assert!(out(0.5).shift.1 > 0.0, "on its way down");
         assert_eq!(out(1.0), Look::HIDDEN);
-        let grow = |t| object_look(&runs[1..], &runs[1].hash, true, t, AT).scale;
+        let grow = |t| object_look(&runs[1..], &target(&runs[1].hash, true), t).scale;
         assert!((grow(2.0) - 1.5).abs() < 0.01, "biggest halfway");
         assert!((grow(3.0) - 1.0).abs() < 0.01, "back after");
     }
@@ -494,18 +532,59 @@ pub(super) mod tests {
             by: 2,
             units: 4,
             cells: Arc::new([
-                (0, 0, 0, 0),
-                (100, 100, 100, 100),
-                (700, 100, 100, 100),
-                (100, 300, 700, 100),
+                (0, 0, 0, 0, 0, 0),
+                (100, 100, 100, 100, 1, 0),
+                (700, 100, 100, 100, 1, 0),
+                (100, 160, 700, 100, 1, 1),
             ]),
             ..effect("ooo-entrance-appear", "after", 1.0, 0.0)
         };
         let run = &schedule(&[one])[0];
-        let unit = |x, y| run.unit((x, y), (1000.0, 1000.0)).map(|(unit, _)| unit);
-        assert_eq!(unit(0.3, 0.15), Some(1));
-        assert_eq!(unit(0.6, 0.15), Some(2));
-        assert_eq!(unit(0.9, 0.35), Some(3));
+        let unit = |cell| run.unit(&cell, (1000.0, 1000.0)).map(|(unit, _)| unit);
+        assert_eq!(unit((250, 100, 100, 100, 1, 0)), Some(1));
+        assert_eq!(unit((550, 100, 100, 100, 1, 0)), Some(2));
+        assert_eq!(unit((100, 100, 100, 100, 1, 1)), Some(3), "its own row");
+        assert_eq!(unit((100, 100, 100, 100, 0, 0)), None, "nothing there");
+    }
+
+    /// A paragraph with own effects is its own layer.
+    #[test]
+    fn what_moves_a_shape_moves_its_paragraphs() {
+        for (effect, layer, moves) in [
+            ("7", "7", true),
+            ("7", "7_1", true),
+            ("7_1", "7_1", true),
+            ("7", "71", false),
+            ("7", "7_", false),
+            ("7_1", "7", false),
+            ("7_1", "7_12", false),
+        ] {
+            assert_eq!(acts(effect, layer), moves, "{effect} on {layer}");
+        }
+        let one = |preset: &str, hash: &str| Effect {
+            hash: hash.into(),
+            ..effect(preset, "click", 2.0, 0.0)
+        };
+        let (come, go) = ("ooo-entrance-fade-in", "ooo-exit-fade-out");
+        let grow = "ooo-emphasis-grow-and-shrink";
+        for (list, kernel, shown) in [
+            (vec![one(come, "7"), one(go, "7_1")], true, false),
+            (vec![one(go, "7"), one(come, "7_1")], false, true),
+            (vec![one(go, "7_1"), one(come, "7")], true, true),
+            (vec![one(grow, "7"), one(come, "7_1")], false, false),
+            (vec![one(come, "8"), one(go, "7_1")], true, true),
+        ] {
+            assert_eq!(starts_shown(&list, "7_1", kernel), shown, "{list:?}");
+        }
+        // The shape grows about its own middle, not the line's.
+        let line = Target {
+            shape: (0.2, 0.3, 0.4, 0.5),
+            ..target("7_1", true)
+        };
+        let grown = |hash| object_look(&schedule(&[one(grow, hash)]), &line, 1.0);
+        assert!((grown("7").shift.1 + 0.1).abs() < 1e-5, "{:?}", grown("7"));
+        assert_eq!((grown("7").scale, grown("7_1").scale), (1.5, 1.5));
+        assert_eq!(grown("7_1").shift, (0.0, 0.0));
     }
 
     #[test]
@@ -526,7 +605,7 @@ pub(super) mod tests {
         };
         let runs = schedule(&[one]);
         let there = preset.starts_with("ooo-exit");
-        object_look(&runs, preset, there, t, AT)
+        object_look(&runs, &target(preset, there), t)
     }
 
     #[test]
@@ -581,7 +660,7 @@ pub(super) mod tests {
         assert_eq!(at("ooo-entrance-appear", "", 0.01), Look::SHOWN);
         assert_eq!(at("ooo-exit-disappear", "", 0.5), Look::SHOWN);
         let runs = schedule(&[effect("ooo-emphasis-flash-bulb", "click", 1.0, 0.0)]);
-        let still = object_look(&runs, &runs[0].hash, true, 0.5, AT);
+        let still = object_look(&runs, &target(&runs[0].hash, true), 0.5);
         assert_eq!(still, Look::SHOWN, "emphasis stays as it is");
         // Up on the way in and out.
         assert!(at("ooo-entrance-ascend", "", 0.5).shift.1 > 0.0);
@@ -602,14 +681,20 @@ pub(super) mod tests {
         ] {
             let runs = schedule(&[one("ooo-exit-fade-out"), one(later)]);
             for t in [1.0, 1.7, 5.0] {
-                assert!(!object_look(&runs, "one", true, t, AT).visible, "{later}");
+                assert!(
+                    !object_look(&runs, &target("one", true), t).visible,
+                    "{later}"
+                );
             }
             let runs = schedule(&[one("ooo-entrance-fade-in"), one(later)]);
-            assert!(object_look(&runs, "one", false, 5.0, AT).visible, "{later}");
+            assert!(
+                object_look(&runs, &target("one", false), 5.0).visible,
+                "{later}"
+            );
             // Its entrance yet to come, the object stays hidden.
             let runs = schedule(&[one(later)]);
             assert!(
-                !object_look(&runs, "one", false, 0.7, AT).visible,
+                !object_look(&runs, &target("one", false), 0.7).visible,
                 "{later}"
             );
         }
@@ -622,7 +707,7 @@ pub(super) mod tests {
             direction: "from-left".into(),
             ..effect(preset, start, duration, delay)
         };
-        let seen = |list: &[Effect], t| object_look(&schedule(list), "one", true, t, AT);
+        let seen = |list: &[Effect], t| object_look(&schedule(list), &target("one", true), t);
         let grow = "ooo-emphasis-grow-and-shrink";
         for (preset, kept) in [
             ("ooo-exit-fade-out", "opacity"),
@@ -666,7 +751,7 @@ pub(super) mod tests {
     }
 
     fn seen(list: &[Effect], visible: bool, t: f64) -> Look {
-        object_look(&schedule(list), "one", visible, t, AT)
+        object_look(&schedule(list), &target("one", visible), t)
     }
 
     #[test]

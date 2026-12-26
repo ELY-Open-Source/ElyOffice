@@ -1,5 +1,7 @@
 //! Effects that stagger or repeat (#273).
 
+use std::collections::BTreeSet;
+
 use super::motion::{deck, effects};
 use super::*;
 use crate::show::{Cell, Effect, Part};
@@ -84,6 +86,9 @@ fn a_staggered_effect_lists_its_units_where_they_lie() {
         assert_eq!((effect.by, effect.units), (by, units), "{said}");
         assert_eq!(effect.cells.len(), units as usize, "{said}");
         assert_eq!((effect.interval, effect.repeat), (0.1, Some(1.0)), "{said}");
+        let rows: BTreeSet<_> = effect.cells.iter().map(|cell| (cell.4, cell.5)).collect();
+        let want = if target == "line" { 1..2 } else { 0..2 };
+        assert!(rows.into_iter().eq(want.map(|line| (line, 0))), "{said}");
         // Together they cover the ink, and hardly more sideways.
         let right = |cell: &Cell| cell.0 + cell.2;
         let left = effect.cells.iter().map(|cell| cell.0).min().expect("some") as f32;
@@ -123,8 +128,10 @@ fn a_wrapped_text_has_rows_of_units() {
     let text = format!("<text:p>{}</text:p>", ["word"; 60].join(" "));
     let more = r#"anim:iterate-type="by-word" anim:iterate-interval="0.1s""#;
     let (effect, _) = read(&mut worker, &staggered(&frame(PLACE, &text), "box", more));
-    let rows: std::collections::BTreeSet<i64> = effect.cells.iter().map(|cell| cell.1).collect();
+    let rows: BTreeSet<_> = effect.cells.iter().map(|cell| (cell.1, cell.5)).collect();
+    let lines = 0..rows.len() as i64;
     assert!(rows.len() > 1, "{effect:?}");
+    assert!(rows.iter().map(|row| row.1).eq(lines), "{effect:?}");
     let letters = more.replace("word", "letter");
     let (effect, _) = read(
         &mut worker,
@@ -134,7 +141,7 @@ fn a_wrapped_text_has_rows_of_units() {
     // An overlong word has one unit per row.
     let long = format!("<text:p>{}</text:p>", "word".repeat(60));
     let (effect, _) = read(&mut worker, &staggered(&frame(PLACE, &long), "box", more));
-    let rows: std::collections::BTreeSet<i64> = effect.cells.iter().map(|cell| cell.1).collect();
+    let rows: BTreeSet<_> = effect.cells.iter().map(|cell| cell.1).collect();
     assert!(rows.len() > 1, "{effect:?}");
     assert_eq!(rows.len(), effect.cells.len(), "{effect:?}");
 }
@@ -154,7 +161,7 @@ fn empty_paragraphs_and_like_fields_each_count() {
         "<text:p>One</text:p><text:p/><text:p>Two</text:p>",
     );
     assert_eq!((gap.units, gap.cells.len()), (3, 3), "{gap:?}");
-    assert_eq!(gap.cells[1], (0, 0, 0, 0), "{gap:?}");
+    assert_eq!(gap.cells[1], (0, 0, 0, 0, 1, 0), "{gap:?}");
     assert!(gap.cells[2].1 > gap.cells[0].1, "{gap:?}");
     let number = "<text:page-number>1</text:page-number>";
     let twice = format!("<text:p>{number}{number}</text:p>");
@@ -199,7 +206,7 @@ fn a_paragraph_takes_its_bullet_along() {
     let more = r#"anim:iterate-type="by-paragraph" anim:iterate-interval="0.1s""#;
     let (effect, ink) = read(&mut worker, &staggered(&frame(PLACE, &list), "box", more));
     assert_eq!(effect.cells.len(), 2, "{effect:?}");
-    for (x, _, w, h) in effect.cells.iter() {
+    for (x, _, w, h, ..) in effect.cells.iter() {
         assert!(*w > 0 && *h > 0, "{effect:?}");
         assert!((*x as f32 - ink.0).abs() < 150.0, "{effect:?}, ink {ink:?}");
     }
@@ -225,6 +232,39 @@ fn a_turned_or_filled_box_moves_as_one() {
         assert_eq!(effect.units, units, "{shape}: {effect:?}");
         assert!(effect.cells.is_empty(), "{shape}: {effect:?}");
     }
+}
+
+/// A line with own effects leaves its box's layer.
+#[test]
+fn a_line_with_its_own_effect_is_a_layer_apart() {
+    let Some((dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let more = r#"anim:iterate-type="by-letter" anim:iterate-interval="0.1s""#;
+    let away = r#"<anim:par smil:begin="next"><anim:par smil:begin="0s"><anim:par smil:begin="0s" smil:fill="hold" presentation:node-type="on-click" presentation:preset-class="exit" presentation:preset-id="ooo-exit-disappear"><anim:set smil:begin="0s" smil:dur="0.5s" smil:fill="hold" smil:targetElement="line" anim:sub-item="text" smil:attributeName="visibility" smil:to="hidden"/></anim:par></anim:par></anim:par></anim:seq>"#;
+    let deck = staggered(&frame(PLACE, TEXT), "box", more).replacen("</anim:seq>", away, 1);
+    let path = dir.path().join("apart.fodp");
+    std::fs::write(&path, deck).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let list = effects(&mut worker, &doc);
+    let [whole, line] = &list[..] else {
+        panic!("two effects: {list:?}");
+    };
+    assert_eq!(line.hash, format!("{}_1", whole.hash), "{list:?}");
+    assert_eq!(whole.units, 17, "the line's letters too: {whole:?}");
+    let layers = (doc.slide_layers(&mut worker, 0, (1280, 720))).expect("layers");
+    let moving: Vec<_> = (layers.list.iter())
+        .filter_map(|layer| match &layer.part {
+            Part::Moving { hash, visible, .. } => Some((hash.clone(), *visible)),
+            _ => None,
+        })
+        .collect();
+    // The kernel looks at the line's own effects alone.
+    assert_eq!(
+        moving,
+        [(whole.hash.clone(), false), (line.hash.clone(), true)]
+    );
+    worker.close_doc(doc).expect("closes");
 }
 
 #[test]

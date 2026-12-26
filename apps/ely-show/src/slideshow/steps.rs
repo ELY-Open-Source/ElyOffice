@@ -92,6 +92,7 @@ pub fn click_at(effects: &[Effect], clicks: &[f64], now: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::preview::timeline;
     use ely_lok::show::Transition;
 
     fn effect(start: &str) -> Effect {
@@ -211,7 +212,14 @@ mod tests {
         };
         let after = |list: &[Effect], visible| {
             let runs = runs(list, &built(list, 1));
-            crate::preview::timeline::object_look(&runs, "one", visible, 0.0, (0.0, 0.0, 1.0, 1.0))
+            let all = (0.0, 0.0, 1.0, 1.0);
+            let target = timeline::Target {
+                hash: "one",
+                visible,
+                own: all,
+                shape: all,
+            };
+            timeline::object_look(&runs, &target, 0.0)
         };
         // The first group ends late; the click still counts.
         let (come, go) = ("entrance-fade-in", "exit-fade-out");

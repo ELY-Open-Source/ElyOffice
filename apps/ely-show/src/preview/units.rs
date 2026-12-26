@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use ely_lok::show::Cell;
 
-use super::timeline::{Look, Place, Run, share, shows, staggered, unit_look};
+use super::timeline::{Look, Place, Run, Target, share, shows, staggered, unit_look};
 
 /// One unit: where its letters lie, and what it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Unit {
+    cell: Cell,
     /// x, y, width, height, as shares of the slide.
     own: Place,
     /// left, top, right, bottom, as shares of the slide.
@@ -27,24 +28,19 @@ pub struct Piece {
 /// The whole slide, as an area.
 pub const ALL: Place = (0.0, 0.0, 1.0, 1.0);
 
-/// Whether `a`'s middle lies beside `b`.
-fn level(a: &Unit, b: &Unit) -> bool {
-    let middle = a.own.1 + a.own.3 / 2.0;
-    (b.own.1..b.own.1 + b.own.3).contains(&middle)
-}
-
 /// Cuts halfway between neighbours, outward to the slide's edges.
 fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
     // An empty paragraph takes its turn, but shows nothing.
     let mut units: Vec<Unit> = (cells.iter())
         .filter(|cell| shows(cell))
         .map(|cell| Unit {
+            cell: *cell,
             own: share(*cell, slide),
             area: ALL,
         })
         .collect();
     let mut rows: Vec<&mut [Unit]> = units
-        .chunk_by_mut(|a, b| b.own.0 > a.own.0 && (level(a, b) || level(b, a)))
+        .chunk_by_mut(|a, b| (a.cell.4, a.cell.5) == (b.cell.4, b.cell.5))
         .collect();
     let mut top = 0.0;
     for at in 0..rows.len() {
@@ -63,7 +59,11 @@ fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
         let mut left = 0.0;
         for i in 0..row.len() {
             let own = row[i].own;
-            let right = (row.get(i + 1)).map_or(1.0, |next| (own.0 + own.2 + next.own.0) / 2.0);
+            let right = match row.get(i + 1) {
+                Some(next) if next.own.0 <= own.0 => return None,
+                Some(next) => (own.0 + own.2 + next.own.0) / 2.0,
+                None => 1.0,
+            };
             row[i].area = (left, top, right, bottom);
             left = right;
         }
@@ -73,16 +73,11 @@ fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
 }
 
 /// How a staggered object looks at `t`, if any.
-pub fn pieces(
-    (runs, hash, visible): (&[Run], &str, bool),
-    slide: (f32, f32),
-    t: f64,
-    whole: Place,
-) -> Option<Vec<Piece>> {
-    let cells: &Arc<[Cell]> = staggered(runs, hash, t)?;
+pub fn pieces(runs: &[Run], target: &Target, slide: (f32, f32), t: f64) -> Option<Vec<Piece>> {
+    let cells: &Arc<[Cell]> = staggered(runs, target.hash, t)?;
     let mut pieces: Vec<Piece> = Vec::new();
     for unit in cut(cells, slide)? {
-        let look = unit_look((runs, hash, visible), slide, t, (whole, unit.own));
+        let look = unit_look(runs, target, t, (&unit.cell, slide));
         if !look.visible {
             continue;
         }
@@ -106,7 +101,7 @@ pub fn pieces(
 
 #[cfg(test)]
 mod tests {
-    use super::super::timeline::{centre, length, previewed, schedule, tests::near};
+    use super::super::timeline::{centre, length, object_look, previewed, schedule, tests::near};
     use super::*;
     use ely_lok::show::Effect;
 
@@ -115,10 +110,10 @@ mod tests {
     /// Two rows: three letters, then one.
     fn cells() -> Arc<[Cell]> {
         Arc::new([
-            (100, 100, 100, 100),
-            (200, 100, 100, 100),
-            (320, 100, 80, 100),
-            (100, 220, 100, 100),
+            (100, 100, 100, 100, 0, 0),
+            (200, 100, 100, 100, 0, 0),
+            (320, 100, 80, 100, 0, 0),
+            (100, 220, 100, 100, 0, 1),
         ])
     }
 
@@ -142,12 +137,17 @@ mod tests {
     }
 
     fn at(list: &[Effect], visible: bool, t: f64) -> Option<Vec<Piece>> {
-        pieces(
-            (&schedule(list), "one", visible),
-            SLIDE,
-            t,
-            (0.1, 0.1, 0.3, 0.22),
-        )
+        pieces(&schedule(list), &target(visible), SLIDE, t)
+    }
+
+    fn target(visible: bool) -> Target<'static> {
+        let at = (0.1, 0.1, 0.3, 0.22);
+        Target {
+            hash: "one",
+            visible,
+            own: at,
+            shape: at,
+        }
     }
 
     #[test]
@@ -165,8 +165,10 @@ mod tests {
         for (area, want) in areas.into_iter().zip(want) {
             assert!(near(area, want), "{area:?} is not {want:?}");
         }
-        let columns = [(100, 500, 100, 100), (600, 100, 100, 100)];
+        let columns = [(100, 500, 100, 100, 0, 0), (600, 100, 100, 100, 0, 1)];
         assert_eq!(cut(&columns, SLIDE), None, "a second column");
+        let back = [(600, 100, 100, 100, 0, 0), (100, 100, 100, 100, 0, 0)];
+        assert_eq!(cut(&back, SLIDE), None, "right to left");
     }
 
     #[test]
@@ -193,7 +195,7 @@ mod tests {
             interval: 1.0,
             by: 1,
             units: 2,
-            cells: Arc::new([(100, 100, 300, 100), (100, 220, 100, 100)]),
+            cells: Arc::new([(100, 100, 300, 100, 0, 0), (100, 220, 100, 100, 0, 1)]),
             ..effect("ooo-exit-fade-out", Some(1.0))
         };
         let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
@@ -260,7 +262,7 @@ mod tests {
         };
         let words = Effect {
             by: 1,
-            cells: Arc::new([(100, 100, 300, 100), (100, 220, 100, 100)]),
+            cells: Arc::new([(100, 100, 300, 100, 0, 0), (100, 220, 100, 100, 0, 1)]),
             ..grow.clone()
         };
         let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
@@ -294,7 +296,11 @@ mod tests {
         let paragraphs = Effect {
             by: 0,
             units: 3,
-            cells: Arc::new([(0, 0, 0, 0), (0, 0, 0, 0), (100, 340, 800, 100)]),
+            cells: Arc::new([
+                (0, 0, 0, 0, 0, 0),
+                (0, 0, 0, 0, 1, 0),
+                (100, 340, 800, 100, 2, 0),
+            ]),
             ..effect("ooo-emphasis-flash-bulb", Some(1.0))
         };
         let letters = Effect {
@@ -302,7 +308,7 @@ mod tests {
             duration: 0.4,
             interval: 1.0,
             units: 2,
-            cells: Arc::new([(100, 340, 100, 100), (800, 340, 100, 100)]),
+            cells: Arc::new([(100, 340, 100, 100, 2, 0), (800, 340, 100, 100, 2, 0)]),
             ..effect("ooo-exit-fade-out", Some(1.0))
         };
         let left = |list: &[Effect], t| at(list, true, t).expect("under way").len();
@@ -338,11 +344,117 @@ mod tests {
     fn overlapping_rows_keep_their_own_turns() {
         let list = [Effect {
             units: 2,
-            cells: Arc::new([(100, 100, 100, 125), (100, 160, 100, 125)]),
+            // The second is indented, beside the first's middle.
+            cells: Arc::new([(100, 100, 100, 125, 0, 0), (120, 160, 100, 125, 1, 0)]),
             ..effect("ooo-entrance-appear", Some(1.0))
         }];
         let count = |t| at(&list, false, t).expect("under way").len();
         assert_eq!([0.25, 0.75, 1.25].map(count), [0, 1, 2]);
+        let first = at(&list, false, 0.75).expect("under way")[0].area;
+        assert!(near(first, (0.0, 0.0, 1.0, 0.1925)), "{first:?}");
+    }
+
+    /// A line apart plays the box's letters, then leaves.
+    #[test]
+    fn a_line_apart_comes_letter_by_letter_with_its_box() {
+        let letters = effect("ooo-entrance-appear", Some(1.0));
+        let away = Effect {
+            hash: "one_0".into(),
+            start: "click".into(),
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-exit-fade-out", Some(1.0))
+        };
+        let line = Target {
+            hash: "one_0",
+            ..target(false)
+        };
+        let count = |list: &[Effect], t| pieces(&schedule(list), &line, SLIDE, t).map(|p| p.len());
+        let list = [letters, away];
+        assert_eq!(
+            [0.25, 0.75, 2.25].map(|t| count(&list, t)),
+            [Some(0), Some(1), Some(2)]
+        );
+        let left = |t| object_look(&schedule(&list), &line, t);
+        assert_eq!(count(&list, 3.5), None, "whole by then");
+        assert!((left(3.5).opacity - 0.5).abs() < 0.01);
+        assert!(!left(4.5).visible);
+    }
+
+    /// A word taller than its line still moves inside.
+    #[test]
+    fn a_paragraph_that_grows_carries_words_that_fly() {
+        let words = Effect {
+            direction: "from-left".into(),
+            by: 1,
+            units: 1,
+            cells: Arc::new([(340, 400, 220, 100, 0, 0)]),
+            ..effect("ooo-entrance-fly-in", Some(1.0))
+        };
+        let grow = Effect {
+            start: "with".into(),
+            duration: 2.0,
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-emphasis-grow-and-shrink", Some(1.0))
+        };
+        let ink = (0.34, 0.47, 0.32, 0.05);
+        let line = Target {
+            own: ink,
+            shape: ink,
+            ..target(false)
+        };
+        let seen = pieces(&schedule(&[words, grow]), &line, SLIDE, 1.0).expect("under way");
+        let x = centre(seen[0].own).0 + seen[0].look.shift.0;
+        assert!((x - 0.005).abs() < 1e-4, "{x}: {seen:?}");
+    }
+
+    /// Units that take no time, as the help tells it.
+    #[test]
+    fn the_last_unit_without_time_waits_for_the_last_round() {
+        let list = |preset: &str, repeat| {
+            [Effect {
+                duration: 0.0,
+                interval: 1.0,
+                units: 2,
+                cells: Arc::new([(100, 100, 100, 100, 0, 0), (200, 100, 100, 100, 0, 0)]),
+                ..effect(preset, repeat)
+            }]
+        };
+        let shown = |runs: &[Run], there, t| {
+            let target = target(there);
+            let Some(seen) = pieces(runs, &target, SLIDE, t) else {
+                return [object_look(runs, &target, t).visible; 2];
+            };
+            [0.15, 0.25].map(|x| seen.iter().any(|p| (p.area.0..p.area.2).contains(&x)))
+        };
+        let (none, first, second, both) =
+            ([false, false], [true, false], [false, true], [true, true]);
+        for (preset, there, before, half, after) in [
+            ("ooo-entrance-appear", false, none, first, both),
+            ("ooo-exit-disappear", true, both, second, none),
+        ] {
+            let twice = schedule(&list(preset, Some(2.0)));
+            assert_eq!(
+                [0.5, 1.5, 2.5, 3.5, 4.5].map(|t| shown(&twice, there, t)),
+                [before, half, before, half, after],
+                "{preset} twice"
+            );
+            let endless = schedule(&list(preset, None));
+            assert_eq!(
+                [1.5, 2.5, 300.5, 301.5].map(|t| shown(&endless, there, t)),
+                [half, before, before, half],
+                "{preset} without end"
+            );
+            let once = previewed(&list(preset, None));
+            assert_eq!(
+                [0.5, 1.5, 2.5].map(|t| shown(&once, there, t)),
+                [before, half, after],
+                "{preset} in a preview"
+            );
+        }
     }
 
     #[test]
@@ -350,7 +462,11 @@ mod tests {
         let list = [Effect {
             interval: 1.0,
             units: 3,
-            cells: Arc::new([(100, 100, 100, 100), (0, 0, 0, 0), (100, 340, 100, 100)]),
+            cells: Arc::new([
+                (100, 100, 100, 100, 0, 0),
+                (0, 0, 0, 0, 1, 0),
+                (100, 340, 100, 100, 2, 0),
+            ]),
             ..effect("ooo-entrance-appear", Some(1.0))
         }];
         let count = |t| at(&list, false, t).expect("under way").len();
