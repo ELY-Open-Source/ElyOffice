@@ -47,7 +47,8 @@ fn ink(worker: &mut Worker, doc: &Doc) -> (usize, usize) {
     let tile = doc.paint_tile(worker, TOP.0, TOP.1).expect("a tile");
     let pixels = tile.pixels.as_chunks::<4>().0;
     let dark = |px: &&[u8; 4]| px[..3].iter().all(|part| *part < 100);
-    let red = |px: &&[u8; 4]| px[2] > 120 && px[0] < 64 && px[1] < 64;
+    // Windows tints black edges, with green 39 or more.
+    let red = |px: &&[u8; 4]| px[2] > 120 && px[0] < 24 && px[1] < 24;
     (
         pixels.iter().filter(dark).count(),
         pixels.iter().filter(red).count(),
