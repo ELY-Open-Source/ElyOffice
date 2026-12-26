@@ -4,7 +4,7 @@
 
 <!-- 下两行由 scripts/compatibility.py 写出，勿手改 -->
 版本：Ely Office 0.1.23（首批应用：ElyDoc、ElyTable、ElyShow、ElyPDF、ElyMail、ElyTree、ElyMark）。
-内核：LibreOffice 26.2.6.3（8221e31，加 `patches/libreoffice` 0001–0258，250 个）；MuPDF 1.28.5（8ad45e9，加 `patches/mupdf` 0001–0011，11 个）；Git 2.56.0（a018953）与 git-lfs 3.8.0；gpui 0.3.0（ely-gpui-pre ade769f）。
+内核：LibreOffice 26.2.6.3（8221e31，加 `patches/libreoffice` 0001–0259，251 个）；MuPDF 1.28.5（8ad45e9，加 `patches/mupdf` 0001–0011，11 个）；Git 2.56.0（a018953）与 git-lfs 3.8.0；gpui 0.3.0（ely-gpui-pre ade769f）。
 各节内容最近一次逐项核对是在 0.1.11（2026-10-23）；其后各版本的改动只在所涉的条目里更新，未整体重验。
 验证机：macOS 27.0 arm64、Windows 11 x64、Linux（WSL 里的 Ubuntu 26.04 x64）。Linux 的 deb、rpm、Arch 包另在 Debian 11、Ubuntu 26.04、Fedora 44、Arch 容器里装上并核对每个 ELF 的库；发布的二进制要求的 glibc 不高于 2.28（AlmaLinux 8 的构建容器），包的依赖写明这一下限。各应用节的“已验证”在 macOS 上以真窗口核对，其单测在三端都跑。与 Microsoft Office 的交叉核对见下节（网页版，三十份样本，另十八份大、怪、极限的文件）。
 
@@ -117,7 +117,7 @@ Aptos 与 Aptos Display 缺失时依次以随内核附带的 Source Sans 3、Car
 
 中文与西文、数字之间：PPTX、PPT 照 PowerPoint 不加空隙，后加的文本框也一样（补丁 0125）；ODP 照 LibreOffice 加四分之一字宽。
 
-限制：Ely 提供一组基础切换与动画，文件自带的其他效果照原样保留并显示内核名称。放映与预览时，未单独绘制的页面切换及进入、退出效果在原时长内以淡入淡出代替，逐字、逐词动画按整块播放，动作路径与多数强调效果保持静止；文件里的设置不变。批注不做回复（Impress 无回复结构）；媒体由系统播放：macOS 以 AVFoundation，Windows 以 Media Foundation，Linux 以系统的 GStreamer 1.x（不随包；要 gst-plugins-base，MP4 要 gst-plugins-good，H.264、AAC 要 gst-libav），缺了时媒体对象报出 GStreamer 给的原因。
+限制：Ely 提供一组基础切换与动画，文件自带的其他效果照原样保留并显示内核名称。放映与预览时，未单独绘制的页面切换及进入、退出效果在原时长内以淡入淡出代替，动作路径与多数强调效果保持静止。逐字、逐词、逐段动画按文件间隔依次播放；文字框有填充或描边、文字旋转或竖排或分栏、阿拉伯文等连写文字、组合对象与其他非文字形状仍按整块播放，后续动画仍等整段错峰时间过完才开始。重复播放按文件次数执行；无限重复的播到换页为止，其后的“上一动画之后”在第一轮播完时开始。从 PPTX 读入时有两处与 PowerPoint 不同：按时长百分比设的间隔当作秒数（10% 当作 0.1 秒），“从后往前”次序不保留、按从前往后播。以上情形文件里的设置均不变。批注不做回复（Impress 无回复结构）；媒体由系统播放：macOS 以 AVFoundation，Windows 以 Media Foundation，Linux 以系统的 GStreamer 1.x（不随包；要 gst-plugins-base，MP4 要 gst-plugins-good，H.264、AAC 要 gst-libav），缺了时媒体对象报出 GStreamer 给的原因。
 
 ## ElyPDF
 

@@ -18,6 +18,7 @@ use crate::deck::Deck;
 pub(crate) mod compose;
 pub(crate) mod timeline;
 pub(crate) mod transition;
+pub(crate) mod units;
 
 /// About this wide; the height keeps the slide's shape.
 const WIDTH: u32 = 1280;

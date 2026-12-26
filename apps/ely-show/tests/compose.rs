@@ -11,6 +11,11 @@ mod transition;
 mod timeline;
 
 #[cfg(target_os = "macos")]
+#[path = "../src/preview/units.rs"]
+#[allow(dead_code, unused_imports)]
+mod units;
+
+#[cfg(target_os = "macos")]
 #[path = "../src/preview/compose.rs"]
 mod compose;
 
@@ -18,7 +23,7 @@ mod compose;
 fn main() {
     use std::sync::Arc;
 
-    use ely_lok::show::Part;
+    use ely_lok::show::{Effect, Part};
     use gpui::{
         AppContext as _, Context, IntoElement, ParentElement as _, Render, RenderImage,
         Styled as _, VisualTestAppContext, Window, div, px, size,
@@ -94,29 +99,37 @@ fn main() {
         );
     }
     // A red object, its exit done, covered from the right.
-    let object = || {
+    let object = |visible| {
         let moving = Part::Moving {
             hash: "gone".into(),
-            visible: true,
+            visible,
             bounds: (0, 0, 400, 800),
             ink: None,
         };
         vec![
             (Part::Still, picture([0, 0, 0, 0], |_| true)),
-            (moving, picture([0, 0, 255, 255], |x| x < 4)),
+            (moving, picture([0, 0, 255, 255], |x| x < 6)),
         ]
     };
-    let exit = timeline::Run {
+    let effect = |preset: &str, class: &str, duration| Effect {
+        preset: preset.into(),
+        label: String::new(),
+        class: class.into(),
+        target: Some(0),
         hash: "gone".into(),
-        preset: "ooo-exit-disappear".into(),
-        class: "exit".into(),
+        start: "after".into(),
+        duration,
+        delay: 0.0,
         direction: String::new(),
-        begin: 0.0,
-        end: 0.5,
+        repeat: Some(1.0),
+        interval: 0.0,
+        units: 0,
+        cells: Arc::default(),
     };
-    for (runs, red) in [(vec![exit], false), (Vec::new(), true)] {
+    let exit = timeline::schedule(&[effect("ooo-exit-disappear", "exit", 0.5)]);
+    for (runs, red) in [(exit, false), (Vec::new(), true)] {
         let shot = shoot(Shot {
-            old: object(),
+            old: object(true),
             new: plain([255, 0, 0, 255]),
             preset: "cover-left",
             runs: Some(runs),
@@ -128,6 +141,22 @@ fn main() {
             "the object is {pixel:?}"
         );
     }
+    // Two letters appear one after the other.
+    let letters = Effect {
+        interval: 0.8,
+        units: 2,
+        cells: Arc::new([(0, 0, 300, 800), (300, 0, 300, 800)]),
+        ..effect("ooo-entrance-appear", "entrance", 0.1)
+    };
+    let shot = shoot(Shot {
+        old: object(false),
+        new: plain([255, 0, 0, 255]),
+        preset: "cover-left",
+        runs: Some(timeline::schedule(&[letters])),
+    });
+    let (first, second) = (at(&shot, 0.1), at(&shot, 0.28));
+    assert!(first[0] > 200 && first[1] < 50, "the first is {first:?}");
+    assert!(second[0] < 50, "the second is {second:?}");
     println!("compose: halfway frames show both slides in order; exits stay gone");
 }
 

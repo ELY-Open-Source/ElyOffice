@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ely_lok::show::Part;
 use gpui::{AnyElement, IntoElement, ParentElement as _, RenderImage, Styled as _, div, img, px};
 
-use super::{timeline, transition};
+use super::{timeline, transition, units};
 
 type Px = gpui::Pixels;
 /// A slide's layers, bottom first.
@@ -83,13 +83,13 @@ pub fn effects(
     t: f64,
     (w, h): (Px, Px),
 ) -> AnyElement {
-    let pieces = layers.iter().filter_map(|(part, image)| {
+    let pieces = layers.iter().flat_map(|(part, image)| {
         let full = div().absolute().left(px(0.0)).top(px(0.0)).w(w).h(h);
         match part {
-            Part::Still => Some(
+            Part::Still => vec![
                 full.child(img(image.clone()).size_full())
                     .into_any_element(),
-            ),
+            ],
             Part::Moving {
                 hash,
                 visible,
@@ -102,48 +102,53 @@ pub fn effects(
                     bounds.2 as f32 / slide.0,
                     bounds.3 as f32 / slide.1,
                 ));
-                let look = timeline::object_look(runs, hash, *visible, t, at);
-                look.visible.then(|| moved(image, look, at, (w, h)))
+                let seen =
+                    units::pieces((runs, hash, *visible), slide, t, at).unwrap_or_else(|| {
+                        let look = timeline::object_look(runs, hash, *visible, t, at);
+                        let whole = units::Piece {
+                            look,
+                            own: at,
+                            area: units::ALL,
+                        };
+                        Vec::from_iter(look.visible.then_some(whole))
+                    });
+                (seen.into_iter())
+                    .map(|piece| moved(image, piece, (w, h)))
+                    .collect()
             }
         }
     });
     div().size_full().children(pieces).into_any_element()
 }
 
-/// One object's layer, shifted, scaled about its centre and wiped.
-fn moved(
-    image: &Arc<RenderImage>,
-    look: timeline::Look,
-    (x, y, bw, bh): (f32, f32, f32, f32),
-    (w, h): (Px, Px),
-) -> AnyElement {
+/// A piece of a layer, moved, scaled and wiped.
+fn moved(image: &Arc<RenderImage>, piece: units::Piece, (w, h): (Px, Px)) -> AnyElement {
+    let (look, (x, y, bw, bh)) = (piece.look, piece.own);
     let (cx, cy) = (x + bw / 2.0, y + bh / 2.0);
     let s = look.scale.max(0.001);
-    // Scaling the whole layer about the object's centre.
-    let left = w * ((cx - cx * s) + look.shift.0);
-    let top = h * ((cy - cy * s) + look.shift.1);
     // An uncut side shows a shadow past it too.
-    let from = |cut: f32, start: f32, size: f32| match cut > 0.0 {
+    let from = |cut: f32, start: f32, size: f32, edge: f32| match cut > 0.0 {
         true => start + size * cut,
-        false => 0.0,
+        false => edge,
     };
-    let to = |cut: f32, start: f32, size: f32| match cut < 1.0 {
+    let to = |cut: f32, start: f32, size: f32, edge: f32| match cut < 1.0 {
         true => start + size * cut,
-        false => 1.0,
+        false => edge,
     };
     let (l, t, r, b) = look.clip;
-    let (x0, y0) = (from(l, x, bw), from(t, y, bh));
-    let (x1, y1) = (to(r, x, bw), to(b, y, bh));
+    let area = piece.area;
+    let (x0, y0) = (from(l, x, bw, area.0), from(t, y, bh, area.1));
+    let (x1, y1) = (to(r, x, bw, area.2), to(b, y, bh, area.3));
     let picture = img(image.clone()).absolute().w(w * s).h(h * s);
     div()
         .absolute()
-        .left(w * x0)
-        .top(h * y0)
-        .w(w * (x1 - x0).max(0.0))
-        .h(h * (y1 - y0).max(0.0))
+        .left(w * (cx + (x0 - cx) * s + look.shift.0))
+        .top(h * (cy + (y0 - cy) * s + look.shift.1))
+        .w(w * ((x1 - x0).max(0.0) * s))
+        .h(h * ((y1 - y0).max(0.0) * s))
         .overflow_hidden()
         .opacity(look.opacity)
-        .child(picture.left(left - w * x0).top(top - h * y0))
+        .child(picture.left(-(w * (x0 * s))).top(-(h * (y0 * s))))
         .into_any_element()
 }
 

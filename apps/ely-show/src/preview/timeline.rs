@@ -1,6 +1,8 @@
 //! When each effect runs, and how its object looks meanwhile.
 
-use ely_lok::show::Effect;
+use std::sync::Arc;
+
+use ely_lok::show::{Cell, Effect};
 
 /// Four shares of the slide, or of an object.
 pub type Place = (f32, f32, f32, f32);
@@ -52,7 +54,45 @@ pub struct Run {
     pub class: String,
     pub direction: String,
     pub begin: f64,
+    /// When what follows may start.
     pub end: f64,
+    /// Plays on past `end`.
+    pub endless: bool,
+    /// One unit's time, and the wait between units.
+    duration: f64,
+    interval: f64,
+    /// All units once.
+    round: f64,
+    pub cells: Arc<[Cell]>,
+}
+
+impl Run {
+    pub fn later(self, by: f64) -> Run {
+        Run {
+            begin: self.begin + by,
+            end: self.end + by,
+            ..self
+        }
+    }
+
+    pub fn under_way(&self, t: f64) -> bool {
+        self.begin <= t && (self.endless || t < self.end)
+    }
+
+    /// Progress at `t` of what starts `lag` into each round.
+    fn progress(&self, t: f64, lag: f64) -> f64 {
+        let own = (t - self.begin) % self.round - lag;
+        match self.duration > 0.0 {
+            true => own / self.duration,
+            false if own < 0.0 => -1.0,
+            false => 1.0,
+        }
+    }
+
+    /// When unit `at` starts, as the kernel counts.
+    fn lag(&self, at: usize) -> f64 {
+        self.interval * (at + 1) as f64
+    }
 }
 
 /// Places the effects as the kernel nests them.
@@ -64,7 +104,9 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             from = end_of_all;
         }
         let begin = micro(from + effect.delay);
-        let end = micro(begin + effect.duration.max(0.0));
+        let duration = effect.duration.max(0.0);
+        let round = duration + effect.interval * f64::from(effect.units);
+        let end = micro(begin + round * effect.repeat.unwrap_or(1.0));
         runs.push(Run {
             hash: effect.hash.clone(),
             preset: effect.preset.clone(),
@@ -72,6 +114,11 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             direction: effect.direction.clone(),
             begin,
             end,
+            endless: effect.repeat.is_none() && round > 0.0,
+            duration,
+            interval: effect.interval,
+            round,
+            cells: effect.cells.clone(),
         });
         end_of_all = end_of_all.max(end);
     }
@@ -183,9 +230,15 @@ fn exit(kind: &str, direction: &str, p: f32, at: Place) -> Look {
     entrance(&entered, direction, 1.0 - p, at)
 }
 
-/// What `run`, under way at `t`, makes of its object.
-fn look(run: &Run, t: f64, at: Place) -> Look {
-    let p = ((t - run.begin) / (run.end - run.begin)) as f32;
+/// What `run` at progress `p` makes of what lies `at`.
+fn look(run: &Run, p: f64, at: Place) -> Look {
+    match run.class.as_str() {
+        "entrance" if p < 0.0 => return Look::HIDDEN,
+        "exit" if p >= 1.0 => return Look::HIDDEN,
+        _ if !(0.0..1.0).contains(&p) => return Look::SHOWN,
+        _ => {}
+    }
+    let p = p as f32;
     let kind = (run.preset.strip_prefix("ooo-"))
         .and_then(|rest| rest.split_once('-'))
         .map_or("", |(_, kind)| kind);
@@ -206,13 +259,43 @@ fn look(run: &Run, t: f64, at: Place) -> Look {
 fn turn(run: &Run) -> Option<(f64, bool)> {
     match run.class.as_str() {
         "entrance" => Some((run.begin, true)),
-        "exit" => Some((run.end, false)),
+        "exit" if !run.endless => Some((run.end, false)),
         _ => None,
     }
 }
 
 /// The object's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], hash: &str, visible: bool, t: f64, at: Place) -> Look {
+    looks(runs, hash, visible, t, |run| (run.progress(t, 0.0), at))
+}
+
+/// Like `object_look` for one of the units `cells` lists.
+pub fn unit_look(
+    (runs, hash, visible): (&[Run], &str, bool),
+    (cells, unit): (&Arc<[Cell]>, usize),
+    t: f64,
+    (whole, own): (Place, Place),
+) -> Look {
+    looks(runs, hash, visible, t, |run| match run.cells == *cells {
+        true => (run.progress(t, run.lag(unit)), own),
+        false => (run.progress(t, 0.0), whole),
+    })
+}
+
+/// The units under way at `t`.
+pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Arc<[Cell]>> {
+    (runs.iter())
+        .find(|run| run.hash == hash && !run.cells.is_empty() && run.under_way(t))
+        .map(|run| &run.cells)
+}
+
+fn looks(
+    runs: &[Run],
+    hash: &str,
+    visible: bool,
+    t: f64,
+    of: impl Fn(&Run) -> (f64, Place),
+) -> Look {
     let own = || runs.iter().filter(|run| run.hash == hash);
     // The latest in time, then in the list.
     let there = (own().filter_map(turn))
@@ -224,8 +307,11 @@ pub fn object_look(runs: &[Run], hash: &str, visible: bool, t: f64, at: Place) -
         ..Look::SHOWN
     };
     own()
-        .filter(|run| run.begin <= t && t < run.end)
-        .fold(still, |so_far, run| so_far.with(look(run, t, at)))
+        .filter(|run| run.under_way(t))
+        .fold(still, |so_far, run| {
+            let (p, at) = of(run);
+            so_far.with(look(run, p, at))
+        })
 }
 
 /// When the last effect ends.
@@ -250,6 +336,10 @@ mod tests {
             duration,
             delay,
             direction: String::new(),
+            repeat: Some(1.0),
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
         }
     }
 

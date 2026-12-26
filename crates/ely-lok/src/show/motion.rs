@@ -1,6 +1,6 @@
 //! Transitions and animations of a slide (SHOW-09).
 
-use std::io;
+use std::{io, sync::Arc};
 
 use serde_json::{Value, json};
 
@@ -70,7 +70,18 @@ pub struct Effect {
     pub delay: f64,
     /// from-left, to-top and such; else the kernel's own word.
     pub direction: String,
+    /// How often it plays; `None` never stops.
+    pub repeat: Option<f64>,
+    /// Seconds between text units; 0 for none.
+    pub interval: f64,
+    /// How many letters, words or paragraphs start in turn.
+    pub units: u32,
+    /// Each unit's place; empty when it moves whole.
+    pub cells: Arc<[Cell]>,
 }
+
+/// x, y, width, height on the slide, 1/100 mm.
+pub type Cell = (i64, i64, i64, i64);
 
 fn error(what: &str, value: &Value) -> io::Error {
     io::Error::other(format!("bad {what} in {value}"))
@@ -139,6 +150,13 @@ pub(super) fn effects_of(value: &Value) -> io::Result<Vec<Effect>> {
                 duration: number(item, "duration")?,
                 delay: number(item, "delay")?,
                 direction: text(item, "direction")?,
+                repeat: Some(number(item, "repeat")?).filter(|times| *times >= 0.0),
+                interval: number(item, "interval")?,
+                units: serde_json::from_value(item["units"].clone())
+                    .map_err(|_| error("units", item))?,
+                cells: serde_json::from_value::<Vec<Cell>>(item["cells"].clone())
+                    .map_err(|_| error("cells", item))?
+                    .into(),
             })
         })
         .collect()

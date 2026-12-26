@@ -63,13 +63,7 @@ pub fn previous(slides: &[ShowSlide], place: Place) -> Place {
 /// Runs from entry: group `n` starts at `started[n]` seconds.
 pub fn runs(effects: &[Effect], started: &[f64]) -> Vec<Run> {
     (groups(effects).iter().zip(started))
-        .flat_map(|(group, at)| {
-            schedule(group).into_iter().map(move |run| Run {
-                begin: run.begin + at,
-                end: run.end + at,
-                ..run
-            })
-        })
+        .flat_map(|(group, at)| schedule(group).into_iter().map(move |run| run.later(*at)))
         .collect()
 }
 
@@ -111,6 +105,10 @@ mod tests {
             duration: 1.0,
             delay: 0.0,
             direction: String::new(),
+            repeat: Some(1.0),
+            interval: 0.0,
+            units: 0,
+            cells: Default::default(),
         }
     }
 

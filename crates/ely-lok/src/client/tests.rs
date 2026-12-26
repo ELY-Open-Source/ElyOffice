@@ -68,6 +68,7 @@ mod pivot;
 mod shown_notes;
 mod shown_part;
 mod spill;
+mod stagger;
 mod tabs;
 // LC_ALL reliably sets the locale only here.
 #[cfg(target_os = "linux")]

@@ -308,18 +308,22 @@ impl Show {
         }
     }
 
+    fn runs(&self) -> Vec<Run> {
+        (self.part()).map_or_else(Vec::new, |part| {
+            steps::runs(&self.slides[part].effects, &self.clicks)
+        })
+    }
+
     /// When the slide's effects have all run.
     fn settled_at(&self) -> f64 {
-        let Some(part) = self.part() else {
-            return 0.0;
-        };
-        let runs = steps::runs(&self.slides[part].effects, &self.clicks);
-        timeline::length(&runs).max(self.clicks.iter().copied().fold(0.0, f64::max))
+        timeline::length(&self.runs()).max(self.clicks.iter().copied().fold(0.0, f64::max))
     }
 
     /// Whether frames still change.
     pub fn moving(&self) -> bool {
-        !self.waiting && self.entered.elapsed().as_secs_f64() < self.settled_at()
+        !self.waiting
+            && (self.entered.elapsed().as_secs_f64() < self.settled_at()
+                || self.runs().iter().any(|run| run.endless))
     }
 
     /// Advances by itself after the slide's time.

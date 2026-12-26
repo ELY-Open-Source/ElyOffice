@@ -1,0 +1,239 @@
+sd: an effect tells its repeats, units and path
+
+Ely plays a slide show's effects itself, from the list this shell
+writes. The list had one run's length only, so text that comes in letter
+by letter, or an effect that repeats, was over too early and the next
+effect started on top of it. Each effect now also tells how often it
+repeats, the time between its letters, words or paragraphs, how many of
+those there are, where each stands on the page, and its motion path.
+
+The units come from the text primitives, split as the slideshow engine
+splits them. getAbsoluteDuration is not used: it counts letters wrongly.
+Turned, vertical, joined or boxed text gives its count and no places, for
+cutting it would show.
+
+--- a/sd/source/ui/view/drviewskit.cxx
++++ b/sd/source/ui/view/drviewskit.cxx
+@@ -25,9 +25,30 @@
+ #include <strings.hrc>
+ #include <undoanim.hxx>
+ 
++#include <com/sun/star/animations/Timing.hpp>
++#include <com/sun/star/i18n/BreakIterator.hpp>
++#include <com/sun/star/i18n/CharacterIteratorMode.hpp>
++#include <com/sun/star/i18n/ScriptType.hpp>
++#include <com/sun/star/i18n/WordType.hpp>
+ #include <com/sun/star/presentation/EffectNodeType.hpp>
+ #include <com/sun/star/presentation/EffectPresetClass.hpp>
++#include <com/sun/star/presentation/ParagraphTarget.hpp>
++#include <com/sun/star/presentation/ShapeAnimationSubType.hpp>
++#include <com/sun/star/presentation/TextAnimationType.hpp>
++#include <basegfx/matrix/b2dhommatrix.hxx>
++#include <basegfx/numeric/ftools.hxx>
++#include <basegfx/range/b2drange.hxx>
++#include <comphelper/processfactory.hxx>
++#include <drawinglayer/geometry/viewinformation2d.hxx>
++#include <drawinglayer/primitive2d/drawinglayer_primitivetypes2d.hxx>
++#include <drawinglayer/primitive2d/groupprimitive2d.hxx>
++#include <drawinglayer/primitive2d/textprimitive2d.hxx>
++#include <drawinglayer/primitive2d/transformprimitive2d.hxx>
++#include <svx/sdr/contact/viewcontact.hxx>
++#include <svx/svdotext.hxx>
+ #include <svx/svdundo.hxx>
++#include <svx/xfillit0.hxx>
++#include <svx/xlineit0.hxx>
+ #include <animations/animationnodehelper.hxx>
+ #include <tools/json_writer.hxx>
+ #include <boost/json.hpp>
+@@ -97,6 +118,183 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
+     const sd::MainSequencePtr& pSequence = rPage.getMainSequence();
+     return std::vector<sd::CustomAnimationEffectPtr>(pSequence->getBegin(), pSequence->getEnd());
+ }
++
++/// The units an effect moves one by one.
++class TextUnits
++{
++public:
++    TextUnits(sal_Int16 nType, sal_Int32 nOnlyParagraph, bool bPlain)
++        : mxBreak(i18n::BreakIterator::create(comphelper::getProcessComponentContext()))
++        , mnType(nType)
++        , mnOnly(nOnlyParagraph)
++        , mbCut(bPlain)
++    {
++    }
++
++    void walk(const drawinglayer::primitive2d::Primitive2DContainer& rContainer)
++    {
++        for (const drawinglayer::primitive2d::Primitive2DReference& rOne : rContainer)
++        {
++            if (!rOne.is())
++                continue;
++            const auto* pGroup
++                = dynamic_cast<const drawinglayer::primitive2d::GroupPrimitive2D*>(rOne.get());
++            switch (rOne->getPrimitive2DID())
++            {
++                // Bullets are no units; shadows repeat text.
++                case PRIMITIVE2D_ID_TEXTHIERARCHYBULLETPRIMITIVE2D:
++                case PRIMITIVE2D_ID_SHADOWPRIMITIVE2D:
++                case PRIMITIVE2D_ID_GLOWPRIMITIVE2D:
++                    continue;
++                case PRIMITIVE2D_ID_TEXTSIMPLEPORTIONPRIMITIVE2D:
++                case PRIMITIVE2D_ID_TEXTDECORATEDPORTIONPRIMITIVE2D:
++                    portion(static_cast<const drawinglayer::primitive2d::TextSimplePortionPrimitive2D&>(
++                        *rOne));
++                    continue;
++                case PRIMITIVE2D_ID_TEXTHIERARCHYPARAGRAPHPRIMITIVE2D:
++                    mnNext = 0;
++                    if (mnOnly >= 0 && mnOnly != mnParagraph++)
++                        continue;
++                    break;
++                case PRIMITIVE2D_ID_TEXTHIERARCHYLINEPRIMITIVE2D:
++                    if (mnType != presentation::TextAnimationType::BY_PARAGRAPH)
++                        mnNext = 0;
++                    break;
++                case PRIMITIVE2D_ID_TRANSFORMPRIMITIVE2D:
++                    mbCut = false;
++                    walk(static_cast<const drawinglayer::primitive2d::TransformPrimitive2D&>(*rOne)
++                             .getChildren());
++                    continue;
++                default:
++                    break;
++            }
++            if (pGroup)
++            {
++                walk(pGroup->getChildren());
++                continue;
++            }
++            drawinglayer::primitive2d::Primitive2DContainer aParts;
++            rOne->get2DDecomposition(aParts, drawinglayer::geometry::ViewInformation2D());
++            walk(aParts);
++        }
++    }
++
++    size_t count() const { return maUnits.size(); }
++
++    /// Each unit's place; none where cutting would show.
++    OString cells() const
++    {
++        OStringBuffer aCells("[");
++        if (mbCut)
++            for (const basegfx::B2DRange& rUnit : maUnits)
++                aCells.append((aCells.getLength() > 1 ? ",[" : "[")
++                              + OString::number(basegfx::fround(rUnit.getMinX())) + ","
++                              + OString::number(basegfx::fround(rUnit.getMinY())) + ","
++                              + OString::number(basegfx::fround(rUnit.getWidth())) + ","
++                              + OString::number(basegfx::fround(rUnit.getHeight())) + "]");
++        return aCells.append("]").makeStringAndClear();
++    }
++
++private:
++    void portion(const drawinglayer::primitive2d::TextSimplePortionPrimitive2D& rPortion)
++    {
++        const OUString& rText = rPortion.getText();
++        const sal_Int32 nStart = rPortion.getTextPosition();
++        const sal_Int32 nEnd = nStart + rPortion.getTextLength();
++        const std::vector<double>& rEnds = rPortion.getDXArray();
++        basegfx::B2DVector aScale, aAt;
++        double fRotate, fShear;
++        rPortion.getTextTransform().decompose(aScale, aAt, fRotate, fShear);
++        // Turned, mirrored or joined letters have no upright cells.
++        if (sal_Int32(rEnds.size()) < nEnd - nStart || aScale.getX() <= 0 || aScale.getY() <= 0
++            || !basegfx::fTools::equalZero(fRotate) || !basegfx::fTools::equalZero(fShear)
++            || (nStart < nEnd
++                && mxBreak->getScriptType(rText, nStart) == i18n::ScriptType::COMPLEX))
++            mbCut = false;
++        for (sal_Int32 nAt = nStart; nAt < nEnd;)
++        {
++            const bool bParagraph = mnType == presentation::TextAnimationType::BY_PARAGRAPH;
++            if (nAt >= mnNext || (!bParagraph && rText != maText))
++            {
++                sal_Int32 nDone = 0;
++                if (bParagraph)
++                    mnNext = SAL_MAX_INT32;
++                else if (mnType == presentation::TextAnimationType::BY_WORD)
++                    mnNext = mxBreak->getWordBoundary(rText, nAt, rPortion.getLocale(),
++                                                      i18n::WordType::ANY_WORD, true).endPos;
++                else
++                    mnNext = mxBreak->nextCharacters(rText, nAt, rPortion.getLocale(),
++                                                     i18n::CharacterIteratorMode::SKIPCELL, 1, nDone);
++                mnNext = std::max(mnNext, nAt + 1);
++                maText = rText;
++                maUnits.emplace_back();
++            }
++            const sal_Int32 nTo = std::min(mnNext, nEnd);
++            if (mbCut)
++            {
++                const double fLeft = nAt == nStart ? 0.0 : rEnds[nAt - nStart - 1];
++                maUnits.back().expand(basegfx::B2DRange(
++                    aAt.getX() + fLeft, aAt.getY() - aScale.getY(),
++                    aAt.getX() + rEnds[nTo - nStart - 1], aAt.getY() + aScale.getY() / 4));
++            }
++            nAt = nTo;
++        }
++    }
++
++    uno::Reference<i18n::XBreakIterator> mxBreak;
++    sal_Int16 mnType;
++    sal_Int32 mnOnly;
++    sal_Int32 mnParagraph = 0;
++    bool mbCut;
++    /// Where the unit under way ends in `maText`.
++    sal_Int32 mnNext = 0;
++    OUString maText;
++    std::vector<basegfx::B2DRange> maUnits;
++};
++
++/// Whether the shape shows nothing but its text.
++bool lcl_OnlyText(const SdrObject& rObject)
++{
++    const SdrObjKind eKind = rObject.GetObjIdentifier();
++    return (eKind == SdrObjKind::Text || eKind == SdrObjKind::TitleText
++            || eKind == SdrObjKind::OutlineText || eKind == SdrObjKind::CustomShape
++            || eKind == SdrObjKind::Rectangle)
++           && rObject.GetMergedItem(XATTR_FILLSTYLE).GetValue() == drawing::FillStyle_NONE
++           && rObject.GetMergedItem(XATTR_LINESTYLE).GetValue() == drawing::LineStyle_NONE;
++}
++
++/// How an effect repeats, and staggers over its target's text.
++void lcl_WriteTiming(::tools::JsonWriter& rJson, const sd::CustomAnimationEffect& rEffect,
++                     const SdrObject* pTarget)
++{
++    // -1 repeats without end.
++    double fRepeat = 1.0;
++    animations::Timing eTiming;
++    if (!(rEffect.getRepeatCount() >>= fRepeat) && (rEffect.getRepeatCount() >>= eTiming)
++        && eTiming == animations::Timing_INDEFINITE)
++        fRepeat = -1.0;
++    rJson.put("repeat", fRepeat);
++    presentation::ParagraphTarget aParagraph;
++    const bool bParagraph = rEffect.getTarget() >>= aParagraph;
++    // Where the slideshow does not stagger, the interval is 0.
++    double fInterval = rEffect.getIterateInterval();
++    if (!pTarget || fInterval <= 0 || fInterval > 1000
++        || rEffect.getTargetSubItem() == presentation::ShapeAnimationSubType::ONLY_BACKGROUND
++        || (bParagraph && rEffect.getIterateType() == presentation::TextAnimationType::BY_PARAGRAPH))
++        fInterval = 0;
++    rJson.put("interval", fInterval);
++    TextUnits aUnits(rEffect.getIterateType(), bParagraph ? aParagraph.Paragraph : -1,
++                     bParagraph || (pTarget && lcl_OnlyText(*pTarget)));
++    if (fInterval > 0)
++    {
++        drawinglayer::primitive2d::Primitive2DContainer aPrimitives;
++        pTarget->GetViewContact().getViewIndependentPrimitive2DContainer(aPrimitives);
++        aUnits.walk(aPrimitives);
++    }
++    rJson.put("units", sal_Int64(aUnits.count()));
++    rJson.putRaw(OString("\"cells\": " + aUnits.cells()));
++    rJson.put("path", rEffect.getPath());
++}
+ }
+ 
+ namespace sd
+@@ -301,6 +499,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
+         rJson.put("delay", pEffect->getBegin());
+         // from-left, to-top and such; a number where no name fits.
+         rJson.put("direction", pEffect->getPresetSubType());
++        lcl_WriteTiming(rJson, *pEffect, pTarget);
+     }
+ }
+ }

@@ -8,7 +8,7 @@ fn transition(worker: &mut Worker, doc: &Doc) -> Transition {
     show::transition(&read).expect("parses")
 }
 
-fn effects(worker: &mut Worker, doc: &Doc) -> Vec<show::Effect> {
+pub(super) fn effects(worker: &mut Worker, doc: &Doc) -> Vec<show::Effect> {
     let read = worker.values(doc, show::ANIMATIONS).expect("reads");
     show::effects(&read).expect("parses")
 }
@@ -443,6 +443,11 @@ fn lines() -> String {
  <anim:par presentation:node-type="timing-root"><anim:seq presentation:node-type="main-sequence">{}</anim:seq></anim:par>"#,
         effects.concat()
     );
+    deck(&page)
+}
+
+/// One slide, 28 by 15.75 cm, that holds `page`.
+pub(super) fn deck(page: &str) -> String {
     let spaces = r#"<office:document xmlns:anim="urn:oasis:names:tc:opendocument:xmlns:animation:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" "#;
     let start = GLASS.find(" <draw:rect").expect("the shape");
     let end = GLASS.find(" </draw:page>").expect("the page");

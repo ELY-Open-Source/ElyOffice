@@ -1,0 +1,167 @@
+//! Effects that stagger or repeat (#273).
+
+use super::motion::{deck, effects};
+use super::*;
+use crate::show::{Cell, Effect, Part};
+
+const TEXT: &str =
+    r#"<text:p>One two</text:p><text:p text:id="line" xml:id="line">Three four</text:p>"#;
+
+/// A box of two lines, and one effect on `target`.
+fn staggered(shape: &str, target: &str, more: &str) -> String {
+    let sub = if target == "line" { "text" } else { "whole" };
+    deck(&format!(
+        r#"{shape}
+ <anim:par presentation:node-type="timing-root"><anim:seq presentation:node-type="main-sequence"><anim:par smil:begin="next"><anim:par smil:begin="0s"><anim:iterate smil:begin="0s" smil:fill="hold" smil:targetElement="{target}" anim:sub-item="{sub}" {more} presentation:node-type="on-click" presentation:preset-class="entrance" presentation:preset-id="ooo-entrance-appear"><anim:set smil:begin="0s" smil:dur="0.5s" smil:fill="hold" smil:attributeName="visibility" smil:to="visible"/></anim:iterate></anim:par></anim:par></anim:seq></anim:par>"#
+    ))
+}
+
+fn frame(extra: &str, text: &str) -> String {
+    format!(
+        r#"<draw:frame draw:style-name="t" draw:id="box" xml:id="box" {extra} svg:width="20cm" svg:height="6cm"><draw:text-box>{text}</draw:text-box></draw:frame>"#
+    )
+}
+
+/// A deck's one effect and its layer's ink.
+fn read(worker: &mut Worker, deck: &str) -> (Effect, (f32, f32, f32, f32)) {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let path = dir.path().join("stagger.fodp");
+    std::fs::write(&path, deck).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let effect = effects(worker, &doc).pop().expect("one effect");
+    let layers = doc.slide_layers(worker, 0, (1280, 720)).expect("layers");
+    let (w, h) = layers.size;
+    let moving = (layers.list.iter())
+        .find(|layer| matches!(&layer.part, Part::Moving { hash, .. } if *hash == effect.hash))
+        .expect("its own layer");
+    let shown: Vec<(usize, usize)> = (moving.pixels.as_chunks::<4>().0.iter().enumerate())
+        .filter(|(_, pixel)| pixel[3] != 0)
+        .map(|(at, _)| (at % w as usize, at / w as usize))
+        .collect();
+    let ends = |of: fn(&(usize, usize)) -> usize, size: u32, whole: f32| {
+        let (low, high) = (shown.iter().map(of).min(), shown.iter().map(of).max());
+        let share = |at: Option<usize>| at.expect("ink") as f32 / size as f32 * whole;
+        (share(low), share(high))
+    };
+    let (x, y) = (ends(|p| p.0, w, 28000.0), ends(|p| p.1, h, 15750.0));
+    worker.close_doc(doc).expect("closes");
+    (effect, (x.0, y.0, x.1, y.1))
+}
+
+fn worker() -> Option<(tempfile::TempDir, Worker)> {
+    let install = install()?;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let worker = Worker::spawn(&install, &dir.path().join("p")).expect("up");
+    Some((dir, worker))
+}
+
+const PLACE: &str = r#"svg:x="2cm" svg:y="2cm""#;
+
+/// Letters, words and paragraphs, each where the picture shows it.
+#[test]
+fn a_staggered_effect_lists_its_units_where_they_lie() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    for (kind, target, units) in [
+        ("by-letter", "box", 7 + 10),
+        ("by-letter", "line", 10),
+        ("by-word", "box", 3 + 3),
+        ("by-word", "line", 3),
+        ("by-paragraph", "box", 2),
+    ] {
+        let more = format!(r#"anim:iterate-type="{kind}" anim:iterate-interval="0.1s""#);
+        let deck = staggered(&frame(PLACE, TEXT), target, &more);
+        let (effect, ink) = read(&mut worker, &deck);
+        let said = format!("{kind} on {target}: {effect:?}, ink {ink:?}");
+        assert_eq!(effect.units, units, "{said}");
+        assert_eq!(effect.cells.len(), units as usize, "{said}");
+        assert_eq!((effect.interval, effect.repeat), (0.1, Some(1.0)), "{said}");
+        // Together they cover the ink, and hardly more sideways.
+        let right = |cell: &Cell| cell.0 + cell.2;
+        let left = effect.cells.iter().map(|cell| cell.0).min().expect("some") as f32;
+        let end = effect.cells.iter().map(right).max().expect("some") as f32;
+        assert!(
+            (left - ink.0).abs() < 150.0 && (end - ink.2).abs() < 150.0,
+            "{said}"
+        );
+        let top = effect.cells.iter().map(|cell| cell.1).min().expect("some") as f32;
+        let low = effect
+            .cells
+            .iter()
+            .map(|cell| cell.1 + cell.3)
+            .max()
+            .expect("some") as f32;
+        assert!(top <= ink.1 + 30.0 && low >= ink.3 - 30.0, "{said}");
+        // On one line each starts where the one before ends.
+        for pair in effect
+            .cells
+            .windows(2)
+            .filter(|pair| pair[0].1 == pair[1].1)
+        {
+            assert!(
+                (right(&pair[0]) - pair[1].0).abs() <= 2,
+                "{pair:?} in {said}"
+            );
+        }
+    }
+}
+
+/// A line that wraps goes on in the next row.
+#[test]
+fn a_wrapped_text_has_rows_of_units() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let text = format!("<text:p>{}</text:p>", ["word"; 60].join(" "));
+    let more = r#"anim:iterate-type="by-word" anim:iterate-interval="0.1s""#;
+    let (effect, _) = read(&mut worker, &staggered(&frame(PLACE, &text), "box", more));
+    let rows: std::collections::BTreeSet<i64> = effect.cells.iter().map(|cell| cell.1).collect();
+    assert!(rows.len() > 1, "{effect:?}");
+    let letters = more.replace("word", "letter");
+    let (effect, _) = read(
+        &mut worker,
+        &staggered(&frame(PLACE, &text), "box", &letters),
+    );
+    assert_eq!(effect.units, 60 * 4 + 59, "each letter and space once");
+    // An overlong word has one unit per row.
+    let long = format!("<text:p>{}</text:p>", "word".repeat(60));
+    let (effect, _) = read(&mut worker, &staggered(&frame(PLACE, &long), "box", more));
+    let rows: std::collections::BTreeSet<i64> = effect.cells.iter().map(|cell| cell.1).collect();
+    assert!(rows.len() > 1, "{effect:?}");
+    assert_eq!(rows.len(), effect.cells.len(), "{effect:?}");
+}
+
+/// Text that cannot be cut still tells its count.
+#[test]
+fn a_turned_or_filled_box_moves_as_one() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let more = r#"anim:iterate-type="by-letter" anim:iterate-interval="0.1s""#;
+    let turned = r#"draw:transform="rotate (0.5) translate (4cm 10cm)""#;
+    let arabic = "<text:p>\u{645}\u{631}\u{62d}\u{628}\u{627}</text:p>";
+    let filled = r#"<draw:custom-shape draw:style-name="g" draw:id="box" xml:id="box" svg:x="2cm" svg:y="2cm" svg:width="20cm" svg:height="6cm"><text:p>One two</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape>"#;
+    for (shape, units) in [
+        (frame(turned, TEXT), 17),
+        (frame(PLACE, arabic), 5),
+        (filled.to_string(), 7),
+    ] {
+        let (effect, _) = read(&mut worker, &staggered(&shape, "box", more));
+        assert_eq!(effect.units, units, "{shape}: {effect:?}");
+        assert!(effect.cells.is_empty(), "{shape}: {effect:?}");
+    }
+}
+
+#[test]
+fn an_effect_says_how_often_it_plays() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    for (count, want) in [("3", Some(3.0)), ("indefinite", None)] {
+        let more = format!(r#"smil:repeatCount="{count}""#);
+        let (effect, _) = read(&mut worker, &staggered(&frame(PLACE, TEXT), "box", &more));
+        assert_eq!(effect.repeat, want, "{effect:?}");
+        assert_eq!((effect.interval, effect.units), (0.0, 0), "no stagger");
+    }
+}
