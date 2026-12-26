@@ -8,7 +8,12 @@ use super::input::Input;
 /// The user opened the selected formula.
 pub struct FormulaOpened;
 
+/// The user double-clicked the selected object.
+pub struct ChartOpened;
+
 impl EventEmitter<FormulaOpened> for LokView {}
+
+impl EventEmitter<ChartOpened> for LokView {}
 
 const ESCAPE: i32 = 1281;
 
@@ -63,6 +68,14 @@ impl LokView {
         if asked || began && self.shows_formula() {
             cx.emit(FormulaOpened);
         }
+    }
+
+    /// Whether a sheet double click may open a chart.
+    pub(super) fn on_chart(&self, event: &MouseDownEvent) -> bool {
+        self.doc.is_sheet()
+            && event.button == MouseButton::Left
+            && event.click_count > 1
+            && event.modifiers == Modifiers::none()
     }
 
     /// Whether a text document has a formula selected.

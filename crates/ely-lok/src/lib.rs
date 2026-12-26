@@ -34,9 +34,9 @@ pub use interface::document_fonts;
 pub use ipc::nothing;
 #[cfg(feature = "view")]
 pub use view::{
-    CONTEXT, Closed, Copy, Cut, Drawn, Dropped, FormulaOpened, Geom, Layout, Linked, LokError,
-    LokView, Paste, Reported, SCHEME, Slide, ViewPlace, ZOOM_STEPS, Zoomed, behind, bound_keys,
-    init, layout, notch, paper, read_off,
+    CONTEXT, ChartOpened, Closed, Copy, Cut, Drawn, Dropped, FormulaOpened, Geom, Layout, Linked,
+    LokError, LokView, Paste, Reported, SCHEME, Slide, ViewPlace, ZOOM_STEPS, Zoomed, behind,
+    bound_keys, init, layout, notch, paper, read_off,
 };
 #[cfg(feature = "view")]
 mod view;

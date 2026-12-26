@@ -9,10 +9,10 @@ use ely_gpui_component::{
     primitives::IconName,
     theme::{ActiveTheme as _, ControlSize},
 };
-use ely_lok::sheet::{Chart, Layout, Look, PIVOT_FUNCTIONS};
+use ely_lok::sheet::{Chart, Layout, Look, PIVOT_FUNCTIONS, SPARK_KINDS};
 use gpui::{App, Entity, ParentElement as _, Styled as _, Window, div};
 
-use super::ChartFields;
+use super::{ChartFields, SparkFields};
 use crate::book::Book;
 use crate::dialog::{Dialog, edit};
 
@@ -397,6 +397,58 @@ pub fn chart_dialog(
             Button::new("table-chart-go", go)
                 .variant(ButtonVariant::Primary)
                 .on_click(move |_, _, cx| this.update(cx, |book, cx| book.chart_asked(cx)))
+        })
+}
+
+pub fn spark_dialog(
+    this: Entity<Book>,
+    (kind, editing, fields): (&String, bool, &SparkFields),
+    dismiss: impl Fn(&mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Card {
+    let label = |key: &str| Book::text(cx, key, &[]);
+    let picking = this.clone();
+    let kinds = Select::new(
+        "table-spark-kind",
+        SPARK_KINDS
+            .into_iter()
+            .map(|value| Choice::new(value, label(&format!("table.spark.{value}")))),
+    )
+    .label(label("office.chart.kind"))
+    .selected(kind.clone())
+    .on_change(move |value, _, cx| {
+        edit(&picking, cx, |dialog, _, _| {
+            if let Dialog::Spark { kind, .. } = dialog {
+                *kind = value.to_string();
+            }
+        })
+    });
+    let rows = DescriptionList::new()
+        .item(
+            label("table.spark.data"),
+            div().w_full().max_w_48().child(Input::new(&fields.data)),
+        )
+        .item(
+            label("table.spark.place"),
+            div().w_full().max_w_48().child(Input::new(&fields.place)),
+        )
+        .item(
+            label("office.chart.kind"),
+            div().w_full().max_w_48().child(kinds),
+        );
+    let (title, go) = if editing {
+        ("table.spark.edit", "office.chart.apply")
+    } else {
+        ("table.spark.title", "office.chart.go")
+    };
+    let go = label(go);
+    Card::new("table-spark", label(title), dismiss)
+        .child(rows)
+        .action(ely_office::cancel(cx))
+        .action(move |_| {
+            Button::new("table-spark-go", go)
+                .variant(ButtonVariant::Primary)
+                .on_click(move |_, _, cx| this.update(cx, |book, cx| book.spark_asked(cx)))
         })
 }
 

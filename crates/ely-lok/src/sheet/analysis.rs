@@ -8,9 +8,26 @@ use serde_json::{Value, json};
 pub const CHART: &str = ".uno:Chart";
 /// The pivot table at the cursor.
 pub const PIVOT: &str = ".uno:PivotTable";
+/// The sparkline at the cursor.
+pub const SPARKLINE: &str = ".uno:Sparkline";
 
 /// Chart kinds the kernel takes; it reads others as "other".
-pub const CHART_KINDS: [&str; 5] = ["column", "bar", "line", "scatter", "pie"];
+pub const CHART_KINDS: [&str; 12] = [
+    "column",
+    "bar",
+    "stackedcolumn",
+    "stackedbar",
+    "line",
+    "area",
+    "pie",
+    "doughnut",
+    "scatter",
+    "radar",
+    "bubble",
+    "stock",
+];
+/// Sparkline kinds the kernel takes.
+pub const SPARK_KINDS: [&str; 3] = ["line", "column", "stacked"];
 /// Pivot data functions.
 pub const PIVOT_FUNCTIONS: [&str; 5] = ["sum", "count", "average", "max", "min"];
 
@@ -145,6 +162,36 @@ pub struct Pivot {
     pub layout: Layout,
 }
 
+/// A sparkline at the cursor.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sparkline {
+    pub kind: String,
+    pub data: String,
+}
+
+/// Parses `.uno:Sparkline`; none when the cursor has none.
+pub fn sparkline(json: &str) -> io::Result<Option<Sparkline>> {
+    let value = parse(json, "sparkline")?;
+    if value.get("type").is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Sparkline {
+        kind: text(&value, "type")?,
+        data: text(&value, "data")?,
+    }))
+}
+
+/// The JSON `.uno:ElySparkline` takes.
+pub fn spark_json(verb: &str, data: &str, place: &str, kind: &str) -> String {
+    json!({
+        "verb": verb,
+        "data": data,
+        "place": place,
+        "type": kind,
+    })
+    .to_string()
+}
+
 /// Parses `.uno:PivotTable`; none off a pivot table.
 pub fn pivot(json: &str) -> io::Result<Option<Pivot>> {
     let value = parse(json, "pivot table")?;
@@ -195,5 +242,17 @@ mod tests {
             pivot(r#"{"commandName":".uno:PivotTable"}"#).expect("none"),
             None
         );
+        assert_eq!(
+            sparkline(r#"{"commandName":".uno:Sparkline"}"#).expect("none"),
+            None
+        );
+        let spark = sparkline(r#"{"type":"column","data":"$S.$A$1:$A$4"}"#)
+            .expect("a sparkline")
+            .expect("here");
+        assert_eq!(
+            (spark.kind.as_str(), spark.data.as_str()),
+            ("column", "$S.$A$1:$A$4")
+        );
+        assert!(sparkline(r#"{"type":"line"}"#).is_err(), "data missing");
     }
 }

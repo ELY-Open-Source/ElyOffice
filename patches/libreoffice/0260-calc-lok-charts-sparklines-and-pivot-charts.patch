@@ -1,0 +1,460 @@
+From: Ely Office
+Subject: Calc LOK: more chart kinds, sparklines and pivot charts
+
+ChartHelper accepts stacked column and bar, area, doughnut, radar,
+bubble and stock. A chart range may name a pivot table. Sparklines
+insert, change and delete through .uno:ElySparkline, and .uno:Sparkline
+reads the one at the cursor. No kernel dialog opens.
+
+diff --git a/svx/source/svdraw/chartlook.cxx b/svx/source/svdraw/chartlook.cxx
+--- a/svx/source/svdraw/chartlook.cxx
++++ b/svx/source/svdraw/chartlook.cxx
+@@ -57,9 +57,29 @@
+ constexpr std::pair<std::string_view, std::u16string_view> aChartTypes[]
+     = { { "column", u"com.sun.star.chart.BarDiagram" },
+         { "bar", u"com.sun.star.chart.BarDiagram" },
++        { "stackedcolumn", u"com.sun.star.chart.BarDiagram" },
++        { "stackedbar", u"com.sun.star.chart.BarDiagram" },
+         { "line", u"com.sun.star.chart.LineDiagram" },
++        { "area", u"com.sun.star.chart.AreaDiagram" },
+         { "scatter", u"com.sun.star.chart.XYDiagram" },
+-        { "pie", u"com.sun.star.chart.PieDiagram" } };
++        { "pie", u"com.sun.star.chart.PieDiagram" },
++        { "doughnut", u"com.sun.star.chart.DonutDiagram" },
++        { "radar", u"com.sun.star.chart.NetDiagram" },
++        { "bubble", u"com.sun.star.chart.BubbleDiagram" },
++        { "stock", u"com.sun.star.chart.StockDiagram" } };
++
++/// Pie, doughnut and radar have no cartesian axes.
++bool lcl_HasAxes(std::u16string_view rService)
++{
++    return rService != u"com.sun.star.chart.PieDiagram"
++        && rService != u"com.sun.star.chart.DonutDiagram"
++        && rService != u"com.sun.star.chart.NetDiagram";
++}
++
++bool lcl_Stacked(std::string_view rType)
++{
++    return rType == "stackedcolumn" || rType == "stackedbar";
++}
+ 
+ /// A parsed look; "other" keeps the diagram.
+ struct ChartLook
+@@ -144,7 +164,12 @@
+         }
+         uno::Reference<beans::XPropertySet> xProps(xDiagram, uno::UNO_QUERY_THROW);
+         if (pType->second == u"com.sun.star.chart.BarDiagram")
+-            xProps->setPropertyValue(u"Vertical"_ustr, uno::Any(oLook->aType == "bar"));
++            xProps->setPropertyValue(u"Vertical"_ustr, uno::Any(oLook->aType == "bar" || oLook->aType == "stackedbar"));
++        if (pType->second == u"com.sun.star.chart.BarDiagram" || pType->second == u"com.sun.star.chart.AreaDiagram")
++        {
++            xProps->setPropertyValue(u"Stacked"_ustr, uno::Any(lcl_Stacked(oLook->aType)));
++            xProps->setPropertyValue(u"Percent"_ustr, uno::Any(false));
++        }
+         // A new scatter starts as points; kept ones keep lines.
+         if (bNewType && oLook->aType == "scatter")
+             xProps->setPropertyValue(u"Lines"_ustr, uno::Any(false));
+@@ -153,8 +178,7 @@
+     lcl_SetTitle(xDocProps, u"HasMainTitle"_ustr, [&xDoc] { return xDoc->getTitle(); },
+                  oLook->aTitle);
+     xDocProps->setPropertyValue(u"HasLegend"_ustr, uno::Any(oLook->bLegend));
+-    // A pie has no axes.
+-    if (xDiagram->getDiagramType() == u"com.sun.star.chart.PieDiagram")
++    if (!lcl_HasAxes(xDiagram->getDiagramType()))
+         return true;
+     uno::Reference<chart::XAxisXSupplier> xX(xDiagram, uno::UNO_QUERY_THROW);
+     uno::Reference<chart::XAxisYSupplier> xY(xDiagram, uno::UNO_QUERY_THROW);
+@@ -174,20 +198,31 @@
+     uno::Reference<beans::XPropertySet> xProps(xDiagram, uno::UNO_QUERY_THROW);
+     const OUString aService = xDiagram->getDiagramType();
+     std::string_view aType = "other";
+-    for (const auto& [rName, rService] : aChartTypes)
+-        if (rService == aService && aType == "other")
+-            aType = rName;
+-    if (aType == "column" && xProps->getPropertyValue(u"Vertical"_ustr).get<bool>())
+-        aType = "bar";
++    if (aService == u"com.sun.star.chart.BarDiagram")
++    {
++        const bool bVertical = xProps->getPropertyValue(u"Vertical"_ustr).get<bool>();
++        const bool bStacked = xProps->getPropertyValue(u"Stacked"_ustr).get<bool>();
++        aType = bStacked ? (bVertical ? "stackedbar" : "stackedcolumn") : (bVertical ? "bar" : "column");
++    }
++    else
++        for (const auto& [rName, rService] : aChartTypes)
++            if (rService == aService && aType == "other")
++                aType = rName;
+     rJson.put("type", aType);
+     uno::Reference<beans::XPropertySet> xDocProps(xDoc, uno::UNO_QUERY_THROW);
+     rJson.put("title", lcl_Title(xDocProps, u"HasMainTitle"_ustr, [&xDoc] { return xDoc->getTitle(); }));
+     rJson.put("legend", xDocProps->getPropertyValue(u"HasLegend"_ustr).get<bool>());
+-    uno::Reference<chart::XAxisXSupplier> xX(xDiagram, uno::UNO_QUERY_THROW);
+-    uno::Reference<chart::XAxisYSupplier> xY(xDiagram, uno::UNO_QUERY_THROW);
+-    const bool bAxes = aType != "pie";
+-    rJson.put("xtitle", bAxes ? lcl_Title(xProps, u"HasXAxisTitle"_ustr, [&xX] { return xX->getXAxisTitle(); }) : OUString());
+-    rJson.put("ytitle", bAxes ? lcl_Title(xProps, u"HasYAxisTitle"_ustr, [&xY] { return xY->getYAxisTitle(); }) : OUString());
++    const bool bAxes = lcl_HasAxes(aService);
++    OUString aXTitle, aYTitle;
++    if (bAxes)
++    {
++        uno::Reference<chart::XAxisXSupplier> xX(xDiagram, uno::UNO_QUERY_THROW);
++        uno::Reference<chart::XAxisYSupplier> xY(xDiagram, uno::UNO_QUERY_THROW);
++        aXTitle = lcl_Title(xProps, u"HasXAxisTitle"_ustr, [&xX] { return xX->getXAxisTitle(); });
++        aYTitle = lcl_Title(xProps, u"HasYAxisTitle"_ustr, [&xY] { return xY->getYAxisTitle(); });
++    }
++    rJson.put("xtitle", aXTitle);
++    rJson.put("ytitle", aYTitle);
+ }
+ 
+ /* vim:set shiftwidth=4 softtabstop=4 expandtab: */
+diff --git a/sc/inc/sc.hrc b/sc/inc/sc.hrc
+--- a/sc/inc/sc.hrc
++++ b/sc/inc/sc.hrc
+@@ -528,6 +528,8 @@
+ #define SID_ELY_STRUCTURE       (SID_KEYFUNC_START + 45)
+ // Ely: Format as Table in one undo step
+ #define SID_ELY_TABLE_STYLE     (SID_KEYFUNC_START + 46)
++// Ely: sparklines without a dialog
++#define SID_ELY_SPARKLINE       (SID_KEYFUNC_START + 47)
+ 
+ #define SID_KEYFUNC_END         (SID_KEYFUNC_START + 50)
+ 
+diff --git a/sc/sdi/cellsh.sdi b/sc/sdi/cellsh.sdi
+--- a/sc/sdi/cellsh.sdi
++++ b/sc/sdi/cellsh.sdi
+@@ -84,6 +84,7 @@
+     SID_ENTER_STRING        [ ExecMethod = Execute; StateMethod = GetState; ]
+     SID_ELY_STRUCTURE       [ ExecMethod = Execute; ]
+     SID_ELY_TABLE_STYLE     [ ExecMethod = Execute; ]
++    SID_ELY_SPARKLINE       [ ExecMethod = Execute; ]
+     SID_INSERT_MATRIX       [ ExecMethod = Execute; StateMethod = GetState; ]
+     SID_MARKAREA            [ ExecMethod = Execute; ]
+     SID_SELECT_SCENARIO     [ ExecMethod = ExecuteEdit; StateMethod = GetState; ]
+diff --git a/sc/sdi/scalc.sdi b/sc/sdi/scalc.sdi
+--- a/sc/sdi/scalc.sdi
++++ b/sc/sdi/scalc.sdi
+@@ -6855,6 +6855,23 @@
+     GroupId = SfxGroupId::Intern;
+ ]
+ 
++SfxVoidItem ElySparkline SID_ELY_SPARKLINE
++(SfxStringItem Spark FN_PARAM_1)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = FALSE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::Intern;
++]
++
+ SfxVoidItem ElyFormatAsTable SID_ELY_TABLE_STYLE
+ (SfxStringItem Address FN_PARAM_1,SfxStringItem Style FN_PARAM_2,SfxStringItem Total FN_PARAM_3)
+ [
+diff --git a/sc/source/ui/view/cellsh3.cxx b/sc/source/ui/view/cellsh3.cxx
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -75,6 +75,11 @@
+ #include <o3tl/string_view.hxx>
+ #include <memory>
+ #include <vector>
++#include <Sparkline.hxx>
++#include <SparklineGroup.hxx>
++#include <SparklineAttributes.hxx>
++#include <docsh.hxx>
++#include <sstream>
+ 
+ using sc::TwipsToEvenHMM;
+ 
+@@ -446,6 +450,80 @@
+     return true;
+ }
+ 
++
++/// Range text the address parser accepts.
++bool lcl_ElyRange(const OUString& rText, ScDocument& rDoc, ScRange& rRange)
++{
++    const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
++    const ScRefFlags nFlags = rRange.ParseAny(rText, rDoc, aDetails);
++    return (nFlags & ScRefFlags::VALID) && rDoc.HasTable(rRange.aStart.Tab())
++        && rRange.aStart.Tab() == rRange.aEnd.Tab();
++}
++
++sc::SparklineType lcl_SparkType(const std::string& rType)
++{
++    if (rType == "column")
++        return sc::SparklineType::Column;
++    if (rType == "stacked")
++        return sc::SparklineType::Stacked;
++    return sc::SparklineType::Line;
++}
++
++/// Sparklines from a JSON verb.
++bool lcl_ElySparkline(ScTabViewShell& rView, const OUString& rJson)
++{
++    boost::property_tree::ptree aTree;
++    try
++    {
++        std::stringstream aStream(OUStringToOString(rJson, RTL_TEXTENCODING_UTF8).getStr());
++        boost::property_tree::read_json(aStream, aTree);
++    }
++    catch (const std::exception&)
++    {
++        return false;
++    }
++    const std::string aVerb = aTree.get<std::string>("verb", "");
++    ScDocument& rDoc = rView.GetViewData().GetDocument();
++    ScDocShell* pShell = rView.GetViewData().GetDocShell();
++    if (!pShell)
++        return false;
++    ScRange aPlace;
++    if (!lcl_ElyRange(OUString::fromUtf8(aTree.get<std::string>("place", "")), rDoc, aPlace))
++        return false;
++    if (aVerb == "delete")
++        return pShell->GetDocFunc().DeleteSparkline(aPlace.aStart);
++    ScRange aData;
++    if (!lcl_ElyRange(OUString::fromUtf8(aTree.get<std::string>("data", "")), rDoc, aData))
++        return false;
++    const std::string aType = aTree.get<std::string>("type", "line");
++    if (aType != "line" && aType != "column" && aType != "stacked")
++        return false;
++    if (aVerb == "insert")
++    {
++        sc::SparklineAttributes aAttributes;
++        aAttributes.setType(lcl_SparkType(aType));
++        auto pGroup = std::make_shared<sc::SparklineGroup>(aAttributes);
++        return pShell->GetDocFunc().InsertSparklines(aData, aPlace, pGroup);
++    }
++    if (aVerb != "change")
++        return false;
++    auto pSpark = rDoc.GetSparkline(aPlace.aStart);
++    if (!pSpark)
++        return false;
++    sc::SparklineAttributes aAttributes = pSpark->getSparklineGroup()->getAttributes();
++    aAttributes.setType(lcl_SparkType(aType));
++    SfxUndoManager* pUndo = pShell->GetUndoManager();
++    pUndo->EnterListAction(u"Sparkline"_ustr, u"Sparkline"_ustr, 0, rView.GetViewShellId());
++    const bool bTyped = pShell->GetDocFunc().ChangeSparklineGroupAttributes(
++        pSpark->getSparklineGroup(), aAttributes);
++    ScRangeList aRanges;
++    aRanges.push_back(aData);
++    const bool bData = bTyped
++        && pShell->GetDocFunc().ChangeSparkline(pSpark, aPlace.aStart.Tab(), aRanges);
++    pUndo->LeaveListAction();
++    return bData;
++}
++
+ void ScCellShell::Execute( SfxRequest& rReq )
+ {
+     ScTabViewShell* pTabViewShell   = GetViewData().GetViewShell();
+@@ -555,6 +636,17 @@
+             rBindings.Invalidate( SID_STATUS_SELMODE );
+             break;
+ 
++        case SID_ELY_SPARKLINE:
++            {
++                const SfxItemSet* pArgs = rReq.GetArgs();
++                const SfxStringItem* pSpark = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_1) : nullptr;
++                if (pSpark && lcl_ElySparkline(*pTabViewShell, pSpark->GetValue()))
++                    rReq.Done();
++                else
++                    rReq.Ignore();
++            }
++            break;
++
+         case SID_ELY_TABLE_STYLE:
+             {
+                 const SfxItemSet* pArgs = rReq.GetArgs();
+diff --git a/sc/source/ui/unoobj/docuno.cxx b/sc/source/ui/unoobj/docuno.cxx
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -163,6 +163,11 @@
+ #include <svx/charthelper.hxx>
+ #include <ChartTools.hxx>
+ #include <dpobject.hxx>
++#include <Sparkline.hxx>
++#include <SparklineGroup.hxx>
++#include <SparklineAttributes.hxx>
++#include <chart2/AbstractPivotTableDataProvider.hxx>
++#include <com/sun/star/chart2/XChartDocument.hpp>
+ #include <dpshttab.hxx>
+ #include <kitpivot.hxx>
+ #include <kitsheet.hxx>
+@@ -1168,7 +1173,19 @@
+     bool bColHeaders = false, bRowHeaders = false;
+     rDoc.GetOldChartParameters(aName, aRanges, bColHeaders, bRowHeaders);
+     OUString aRange;
+-    aRanges.Format(aRange, ScRefFlags::RANGE_ABS_3D, rDoc, rDoc.GetAddressConvention());
++    const uno::Reference<embed::XEmbeddedObject>& xObject = pObj->GetObjRef();
++    if (xObject.is())
++    {
++        uno::Reference<chart2::XChartDocument> xChartDoc(xObject->getComponent(), uno::UNO_QUERY);
++        if (xChartDoc.is())
++        {
++            if (auto* pPivot = dynamic_cast<chart2api::AbstractPivotTableDataProvider*>(
++                    xChartDoc->getDataProvider().get()))
++                aRange = pPivot->getPivotTableName();
++        }
++    }
++    if (aRange.isEmpty())
++        aRanges.Format(aRange, ScRefFlags::RANGE_ABS_3D, rDoc, rDoc.GetAddressConvention());
+     rJson.put("name", aName);
+     rJson.put("range", aRange);
+     rJson.put("colHeaders", bColHeaders);
+@@ -1175,6 +1192,22 @@
+     ChartHelper::WriteChartLook(rJson, rDoc.GetChartByName(aName));
+ }
+ 
++/// The sparkline at the cursor.
++void lcl_Sparkline(tools::JsonWriter& rJson, ScDocument& rDoc, const ScAddress& rCursor)
++{
++    rJson.put("commandName", ".uno:Sparkline");
++    auto pSpark = rDoc.GetSparkline(rCursor);
++    if (!pSpark)
++        return;
++    const sc::SparklineType eType = pSpark->getSparklineGroup()->getAttributes().getType();
++    const char* pType = eType == sc::SparklineType::Column ? "column"
++        : eType == sc::SparklineType::Stacked ? "stacked" : "line";
++    OUString aData;
++    pSpark->getInputRange().Format(aData, ScRefFlags::RANGE_ABS_3D, rDoc, rDoc.GetAddressConvention());
++    rJson.put("type", pType);
++    rJson.put("data", aData);
++}
++
+ /// A repeated row or column span, 1-based.
+ void lcl_PutSpan(tools::JsonWriter& rJson, std::string_view rName, const std::optional<ScRange>& oRange,
+                  bool bRows)
+@@ -1340,7 +1361,8 @@
+             u"ElyMacroSelection", u"ElyMacroRefusal",
+             u"ExternalLinks",    u"CellAt",             u"KeptResults",
+             u"ElyUpdateLinks",   u"RangeAt",            u"StructureAt",
+-            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt" };
++            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt",
++            u"Sparkline" };
+     return std::find(std::begin(aCommands), std::end(aCommands), rCommand) != std::end(aCommands);
+ }
+ 
+@@ -1412,6 +1434,8 @@
+             return lcl_ConditionalFormats(rJsonWriter, rDoc, nTab);
+         if (rCommand == ".uno:Chart")
+             return lcl_Chart(rJsonWriter, rDoc, *pCurrent);
++        if (rCommand == ".uno:Sparkline")
++            return lcl_Sparkline(rJsonWriter, rDoc, aCursor);
+         if (rCommand == ".uno:PivotTable")
+             return lcl_PivotTable(rJsonWriter, rDoc, aCursor);
+         if (rCommand == ".uno:PrintLayout")
+diff --git a/sc/source/ui/drawfunc/fuins2.cxx b/sc/source/ui/drawfunc/fuins2.cxx
+--- a/sc/source/ui/drawfunc/fuins2.cxx
++++ b/sc/source/ui/drawfunc/fuins2.cxx
+@@ -581,6 +581,18 @@
+         rReq.Ignore();
+ }
+ 
++/// The pivot table named by a chart range, if any.
++ScDPObject* lcl_PivotNamed(ScDocument& rDoc, std::u16string_view rName)
++{
++    ScDPCollection* pTables = rDoc.GetDPCollection();
++    if (!pTables)
++        return nullptr;
++    for (size_t i = 0; i < pTables->GetCount(); ++i)
++        if ((*pTables)[i].GetName() == rName)
++            return &(*pTables)[i];
++    return nullptr;
++}
++
+ FuInsertChart::FuInsertChart(ScTabViewShell& rViewSh, vcl::Window* pWin, ScDrawView* pViewP,
+                              SdrModel& rDoc, SfxRequest& rReq, const Link<css::ui::dialogs::DialogClosedEvent*, void>& rLink)
+     : FuPoor(rViewSh, pWin, pViewP, rDoc, rReq)
+@@ -602,7 +614,8 @@
+     }
+     // A bad range would chart sample data.
+     const SfxStringItem* pRange = rReq.GetArg<SfxStringItem>(FN_PARAM_5);
+-    if (pRange && !sctools::chartRanges(rViewSh.GetViewData().GetDocument(), pRange->GetValue()))
++    if (pRange && !sctools::chartRanges(rViewSh.GetViewData().GetDocument(), pRange->GetValue())
++        && !lcl_PivotNamed(rViewSh.GetViewData().GetDocument(), pRange->GetValue()))
+     {
+         ELY_WARN("sc.lok", "chart range does not parse");
+         return;
+@@ -625,10 +638,18 @@
+         // The chart goes beside its data, not over it.
+         if (pRange)
+         {
+-            const ScRangeList aData = *sctools::chartRanges(rViewSh.GetViewData().GetDocument(), pRange->GetValue());
+-            aPositionRange = aData[0];
+-            for (size_t i = 1; i < aData.size(); ++i)
+-                aPositionRange.ExtendTo(aData[i]);
++            ScDocument& rDoc = rViewSh.GetViewData().GetDocument();
++            if (const auto oData = sctools::chartRanges(rDoc, pRange->GetValue()))
++            {
++                aPositionRange = (*oData)[0];
++                for (size_t i = 1; i < oData->size(); ++i)
++                    aPositionRange.ExtendTo((*oData)[i]);
++            }
++            else if (ScDPObject* pPivot = lcl_PivotNamed(rDoc, pRange->GetValue()))
++            {
++                bRangeIsPivotTable = true;
++                aPositionRange = pPivot->GetOutRange();
++            }
+         }
+     }
+     else
+
+diff --git a/sc/source/ui/docshell/docsh4.cxx b/sc/source/ui/docshell/docsh4.cxx
+--- a/sc/source/ui/docshell/docsh4.cxx
++++ b/sc/source/ui/docshell/docsh4.cxx
+@@ -96,6 +96,7 @@
+ #include <chartlis.hxx>
+ #include <chartpos.hxx>
+ #include <svx/charthelper.hxx>
++#include <dpobject.hxx>
+ #include <ChartTools.hxx>
+ #include <com/sun/star/chart2/XChartDocument.hpp>
+ #include <com/sun/star/util/XCloneable.hpp>
+@@ -1856,12 +1857,41 @@ void ScDocShell::ExecuteChartSource(SfxRequest& rReq)
+     // A kit client's look; it must parse before anything changes.
+     const SfxStringItem* pLook = rReq.GetArg<SfxStringItem>(FN_PARAM_3);
++    bool bPivotChart = false;
++    if (pLook)
++    {
++        if (ScDPCollection* pTables = rDoc.GetDPCollection())
++            for (size_t i = 0; i < pTables->GetCount(); ++i)
++                if ((*pTables)[i].GetName() == aRangeName)
++                    bPivotChart = true;
++    }
+     if (pLook
+         && (!bColInit || !bRowInit || !ChartHelper::IsChartLook(pLook->GetValue())
+-            || !sctools::chartRanges(rDoc, aRangeName)))
++            || (!sctools::chartRanges(rDoc, aRangeName) && !bPivotChart)))
+     {
+         ELY_WARN("sc.lok", "chart look needs headers and must parse");
+         rReq.Ignore();
+         return;
+     }
++    // A pivot chart keeps its table; only the look changes.
++    if (bPivotChart)
++    {
++        auto xChart = m_pDocument->GetChartByName(aChartName);
++        if (!xChart.is() || aChartName.isEmpty())
++        {
++            rReq.Ignore();
++            return;
++        }
++        ChartState aOld = lcl_ChartState(xChart);
++        if (!ChartHelper::SetChartLook(xChart, pLook->GetValue()))
++        {
++            rReq.Ignore();
++            return;
++        }
++        if (bUndo)
++            GetUndoManager()->AddUndoAction(std::make_unique<ScUndoChartLook>(
++                *this, aChartName, std::move(aOld), lcl_ChartState(xChart)));
++        rReq.Done();
++        return;
++    }
+ 
+     ScTabViewShell* pViewSh = ScTabViewShell::GetActiveViewShell();

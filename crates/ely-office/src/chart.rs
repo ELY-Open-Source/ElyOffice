@@ -91,8 +91,8 @@ pub fn look_rows(
             div().w_full().max_w_48().child(kind),
         )
         .item(label("office.chart.heading"), input(&fields.title));
-    // A pie has no axes.
-    if look.kind != "pie" {
+    // These kinds have no axes.
+    if !matches!(look.kind.as_str(), "pie" | "doughnut" | "radar") {
         rows = rows
             .item(label("office.chart.x"), input(&fields.x_title))
             .item(label("office.chart.y"), input(&fields.y_title));

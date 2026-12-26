@@ -5,6 +5,17 @@ use std::io;
 /// The marked ranges, active cell and selected sheets (0197).
 pub const MARKED: &str = ".uno:ElyMarked";
 
+/// The active cell in `MARKED`.
+pub fn cursor(json: &str) -> io::Result<String> {
+    let value: serde_json::Value = serde_json::from_str(json)
+        .map_err(|error| io::Error::other(format!("bad marks: {error}")))?;
+    value["cursor"]
+        .as_str()
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| io::Error::other(format!("unreadable marks: {value}")))
+}
+
 /// Parses `MARKED` into one line; a missing part fails.
 pub fn marked(json: &str) -> io::Result<String> {
     let value: serde_json::Value = serde_json::from_str(json)
@@ -421,6 +432,7 @@ mod tests {
             marked(two).expect("marks"),
             "S!$A$1:$B$2,T!$C$3 at S!$B$1 on 0,1"
         );
+        assert_eq!(cursor(two).expect("cursor"), "S!$B$1");
         assert!(
             marked(r#"{"commandName":".uno:ElyMarked"}"#).is_err(),
             "no view"

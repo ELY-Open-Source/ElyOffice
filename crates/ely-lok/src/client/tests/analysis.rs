@@ -511,3 +511,158 @@ fn a_new_chart_lands_beside_its_data() {
         &[("T!A1", "T!P20")],
     );
 }
+
+#[test]
+fn new_chart_kinds_read_back_and_undo() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let all = written(&mut worker, &doc, "A1:C5");
+    let look = Look {
+        kind: "stackedcolumn".into(),
+        legend: true,
+        ..Look::default()
+    };
+    if worker
+        .run(&doc, "chart.insert", &[&all, "false", &look.to_json()])
+        .is_err()
+    {
+        eprintln!("SKIP: this kernel has no stacked charts");
+        return;
+    }
+    let chart = chart_here(&mut worker, &doc).expect("selected");
+    assert_eq!(chart.look.kind, "stackedcolumn");
+    for kind in sheet::CHART_KINDS {
+        let next = Look {
+            kind: kind.into(),
+            ..chart.look.clone()
+        };
+        let change = [
+            chart.name.as_str(),
+            all.as_str(),
+            "true",
+            "true",
+            &next.to_json(),
+        ];
+        worker.run(&doc, "chart.change", &change).expect("changes");
+        let read = chart_here(&mut worker, &doc).expect("still selected");
+        assert_eq!(read.look.kind, kind, "{kind}");
+    }
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    let back = chart_here(&mut worker, &doc).expect("still selected");
+    assert_eq!(back.look.kind, "bubble", "the kind before stock");
+}
+
+#[test]
+fn sparklines_insert_change_and_delete() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let data = written(&mut worker, &doc, "C2:C5");
+    // One column is one sparkline in one cell.
+    let place = written(&mut worker, &doc, "E2");
+    let insert = sheet::spark_json("insert", &data, &place, "line");
+    if worker.run(&doc, "sparkline", &[&insert]).is_err() {
+        eprintln!("SKIP: this kernel has no sparkline command");
+        return;
+    }
+    worker.run(&doc, "cell.goto", &["E2"]).expect("E2");
+    let spark = sheet::sparkline(&worker.values(&doc, sheet::SPARKLINE).expect("reads"))
+        .expect("parses")
+        .expect("a sparkline");
+    assert_eq!(
+        (spark.kind.as_str(), spark.data.as_str()),
+        ("line", data.as_str())
+    );
+    let change = sheet::spark_json("change", &data, &place, "column");
+    worker.run(&doc, "sparkline", &[&change]).expect("changes");
+    worker.run(&doc, "cell.goto", &["E2"]).expect("E2");
+    let spark = sheet::sparkline(&worker.values(&doc, sheet::SPARKLINE).expect("reads"))
+        .expect("parses")
+        .expect("a sparkline");
+    assert_eq!(spark.kind, "column");
+    let delete = sheet::spark_json("delete", "", &place, "line");
+    worker.run(&doc, "sparkline", &[&delete]).expect("deletes");
+    worker.run(&doc, "cell.goto", &["E2"]).expect("E2");
+    assert_eq!(
+        sheet::sparkline(&worker.values(&doc, sheet::SPARKLINE).expect("reads")).expect("parses"),
+        None
+    );
+    worker.run(&doc, "edit.undo", &[]).expect("undo delete");
+    worker.run(&doc, "cell.goto", &["E2"]).expect("E2");
+    assert!(
+        sheet::sparkline(&worker.values(&doc, sheet::SPARKLINE).expect("reads"))
+            .expect("parses")
+            .is_some(),
+        "undo brings the sparkline back"
+    );
+}
+
+#[test]
+fn a_pivot_chart_follows_its_table() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&data());
+    let (source, dest) = (
+        written(&mut worker, &doc, "A1:C5"),
+        written(&mut worker, &doc, "E1"),
+    );
+    let layout = Layout {
+        rows: vec!["Region".into()],
+        data: vec![("Sales".into(), "sum".into())],
+        ..Layout::default()
+    };
+    worker
+        .run(&doc, "pivot.make", &[&layout.to_json(&source, &dest)])
+        .expect("makes");
+    worker.run(&doc, "cell.goto", &["E2"]).expect("on it");
+    let pivot = pivot_here(&mut worker, &doc).expect("a pivot");
+    let look = Look {
+        kind: "column".into(),
+        legend: true,
+        ..Look::default()
+    };
+    if worker
+        .run(
+            &doc,
+            "chart.insert",
+            &[&pivot.name, "false", &look.to_json()],
+        )
+        .is_err()
+    {
+        eprintln!("SKIP: this kernel charts no pivot table");
+        return;
+    }
+    let chart = chart_here(&mut worker, &doc).expect("the pivot chart");
+    assert_eq!(chart.look.kind, "column");
+    assert_eq!(chart.range, pivot.name, "the range names the pivot table");
+    let line = Look {
+        kind: "line".into(),
+        ..chart.look.clone()
+    };
+    worker
+        .run(
+            &doc,
+            "chart.change",
+            &[
+                chart.name.as_str(),
+                pivot.name.as_str(),
+                "true",
+                "true",
+                &line.to_json(),
+            ],
+        )
+        .expect("look changes");
+    let changed = chart_here(&mut worker, &doc).expect("still selected");
+    assert_eq!(changed.look.kind, "line");
+    assert_eq!(changed.range, pivot.name);
+    worker.run(&doc, "edit.undo", &[]).expect("undo look");
+    let back = chart_here(&mut worker, &doc).expect("still selected");
+    assert_eq!(back.look.kind, "column");
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    worker.run(&doc, "cell.goto", &["A1"]).expect("A1");
+    assert_eq!(chart_here(&mut worker, &doc), None, "the chart is gone");
+}

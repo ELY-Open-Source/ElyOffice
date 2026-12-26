@@ -100,6 +100,10 @@ impl Host for Book {
         self.open_asked(path, cx);
     }
 
+    fn chart_opened(&mut self, view: &Entity<LokView>, cx: &mut Context<Self>) {
+        self.open_chart(view, cx);
+    }
+
     fn observed(&mut self, id: u64, view: &Entity<LokView>, cx: &mut Context<Self>) {
         self.reread(id, view, cx);
         self.freeze(id, view, cx);

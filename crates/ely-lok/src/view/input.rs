@@ -452,6 +452,7 @@ impl LokView {
         self.right_at = (event.button == MouseButton::Right).then_some(event.position);
         if event.button == MouseButton::Left
             && !self.on_formula(event)
+            && !self.on_chart(event)
             && (self.grab(event.position)
                 || self.hold_border(event.position)
                 || self.pick(event.position, event.click_count, &event.modifiers))
@@ -469,6 +470,9 @@ impl LokView {
         );
         if event.button == MouseButton::Left {
             self.pressed(event.click_count);
+        }
+        if self.on_chart(event) {
+            cx.emit(crate::view::ChartOpened);
         }
     }
 

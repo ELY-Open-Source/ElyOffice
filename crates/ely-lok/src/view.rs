@@ -31,7 +31,7 @@ mod ime;
 mod input;
 mod lane;
 mod math;
-pub use math::FormulaOpened;
+pub use math::{ChartOpened, FormulaOpened};
 mod mirror;
 mod notes;
 mod off;
