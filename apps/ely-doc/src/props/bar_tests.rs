@@ -128,3 +128,87 @@ fn the_toolbar_bolds_centers_and_undoes() {
         state(app, &docs, ".uno:CenterPara").as_deref() == Some("true")
     });
 }
+
+#[test]
+fn the_toolbar_marks_indent_styles_and_spellcheck_work() {
+    use crate::docs::{
+        ApplyHeading1, ApplyHeading2, ApplyHeading3, ApplyNormal, SelectAll, UpdateFields,
+    };
+    use crate::review::ToggleSpellcheck;
+    use crate::tests::with_window;
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        ely_lok::init(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+        ely_ui::set_document_menus(
+            ely_platform::AppId::Doc,
+            &ely_ui::commands::FILE,
+            Vec::new(),
+            cx,
+        );
+    });
+    let id = blank(&mut cx, &docs);
+    let window = cx.add_window(|_, _| Host(docs.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    frames(&mut shown);
+    type_into(&mut cx, &docs, "Title");
+    shown.update(|window, app| {
+        docs.update(app, |docs, cx| {
+            docs.own_window(window, cx);
+            let focus = docs
+                .tab(id)
+                .expect("open")
+                .view
+                .read(cx)
+                .focus_handle()
+                .clone();
+            window.focus(&focus, cx);
+        })
+    });
+    settle(&cx, |app| {
+        state(app, &docs, ".uno:ControlCodes").is_some()
+            && state(app, &docs, ".uno:SpellOnline").is_some()
+    });
+    let marks_was = cx.update(|app| docs.read(app).menu_now(app).3);
+    click(&mut shown, "doc-bar view.marks");
+    settle(&cx, |app| docs.read(app).menu_now(app).3 == !marks_was);
+    click(&mut shown, "doc-bar paragraph.indent");
+    click(&mut shown, "doc-bar format.grow");
+    click(&mut shown, "doc-bar format.clear");
+    let spell_was = cx.update(|app| docs.read(app).menu_now(app).4);
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_select_all(&SelectAll, window, cx);
+        docs.on_toggle_spellcheck(&ToggleSpellcheck, window, cx);
+        docs.on_update_fields(&UpdateFields, window, cx);
+        docs.on_style_h1(&ApplyHeading1, window, cx);
+    });
+    settle(&cx, |app| {
+        docs.read(app).menu_now(app).4 == !spell_was
+            && state(app, &docs, ".uno:StyleApply").as_deref() == Some("Heading 1")
+    });
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_style_h2(&ApplyHeading2, window, cx);
+    });
+    settle(&cx, |app| {
+        state(app, &docs, ".uno:StyleApply").as_deref() == Some("Heading 2")
+    });
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_style_h3(&ApplyHeading3, window, cx);
+    });
+    settle(&cx, |app| {
+        state(app, &docs, ".uno:StyleApply").as_deref() == Some("Heading 3")
+    });
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_style_normal(&ApplyNormal, window, cx);
+    });
+    settle(&cx, |app| {
+        state(app, &docs, ".uno:StyleApply").as_deref() == Some("Default Paragraph Style")
+    });
+}

@@ -9,13 +9,26 @@ use ely_platform::AppId;
 use ely_ui::{Root, Shell, commands};
 use gpui::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    ParentElement as _, Render, SharedString, Styled as _, Window, actions, div,
 };
 
 use crate::actions::Dialog;
 use crate::files::Template;
 use crate::props::Props;
 use crate::review::Review;
+
+actions!(
+    doc,
+    [
+        SelectAll,
+        ToggleMarks,
+        UpdateFields,
+        ApplyNormal,
+        ApplyHeading1,
+        ApplyHeading2,
+        ApplyHeading3
+    ]
+);
 
 /// What ElyDoc keeps per tab.
 #[derive(Default)]
@@ -56,8 +69,8 @@ pub struct Docs {
     menu_state: MenuState,
 }
 
-/// Undo and Redo, then whether a shown view has pages.
-pub(crate) type MenuState = ((bool, bool), bool, bool);
+/// Undo/Redo, pages, back, formatting marks, auto spellcheck.
+pub(crate) type MenuState = ((bool, bool), bool, bool, bool, bool);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
 type Seen = (
@@ -147,29 +160,34 @@ impl Host for Docs {
     }
 }
 
-/// ElyDoc's menus after File; `undo` greys Undo and Redo.
-pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu> {
+/// ElyDoc's menus after File; `state` sets enablement and checks.
+pub(crate) fn menus((undo, pages, back, marks, spell): MenuState, cx: &App) -> Vec<gpui::Menu> {
+    let text = |key: &str| ely_ui::i18n::text(cx, key, &[]);
     vec![
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[]))
-            .items(ely_office::undo_items(undo, cx)),
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
-            ely_office::zoom_items(false, cx).into_iter().chain([
-                gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]),
-                    crate::status::FitWidth,
-                )
-                .disabled(!pages),
-                gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]),
-                    crate::status::FitPage,
-                )
-                .disabled(!pages),
+        gpui::Menu::new(text("menu.edit")).items(
+            ely_office::undo_items(undo, cx).into_iter().chain([
                 gpui::MenuItem::separator(),
-                gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.goto.open", &[]),
-                    crate::status::GoToPage,
-                )
-                .disabled(!pages),
+                gpui::MenuItem::action(text("doc.edit.select_all"), SelectAll).disabled(!pages),
+                gpui::MenuItem::separator(),
+                gpui::MenuItem::action(text("doc.edit.find_replace"), ely_office::FindReplace)
+                    .disabled(!pages),
+            ]),
+        ),
+        gpui::Menu::new(text("menu.view")).items(
+            ely_office::zoom_items(false, cx).into_iter().chain([
+                gpui::MenuItem::action(text("doc.zoom.fit_width"), crate::status::FitWidth)
+                    .disabled(!pages),
+                gpui::MenuItem::action(text("doc.zoom.fit_page"), crate::status::FitPage)
+                    .disabled(!pages),
+                gpui::MenuItem::separator(),
+                gpui::MenuItem::action(text("doc.goto.open"), crate::status::GoToPage)
+                    .disabled(!pages),
+                gpui::MenuItem::separator(),
+                gpui::MenuItem::action(text("doc.view.marks"), ToggleMarks)
+                    .checked(marks)
+                    .disabled(!pages),
+                gpui::MenuItem::action(text("doc.view.update_fields"), UpdateFields)
+                    .disabled(!pages),
                 gpui::MenuItem::separator(),
                 crate::tint::menu(cx),
                 gpui::MenuItem::separator(),
@@ -178,7 +196,7 @@ pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu>
             ]),
         ),
         crate::insert::menu(cx),
-        crate::review::menu(cx),
+        crate::review::menu(pages, spell, cx),
         crate::merge::menu(back, cx),
     ]
 }
@@ -207,6 +225,12 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
             crate::status::GoToPage,
             Some(commands::CONTEXT),
         ),
+        gpui::KeyBinding::new(secondary!("shift-8"), ToggleMarks, Some(commands::CONTEXT)),
+        gpui::KeyBinding::new("f9", UpdateFields, Some(commands::CONTEXT)),
+        gpui::KeyBinding::new(secondary!("alt-0"), ApplyNormal, Some(commands::CONTEXT)),
+        gpui::KeyBinding::new(secondary!("alt-1"), ApplyHeading1, Some(commands::CONTEXT)),
+        gpui::KeyBinding::new(secondary!("alt-2"), ApplyHeading2, Some(commands::CONTEXT)),
+        gpui::KeyBinding::new(secondary!("alt-3"), ApplyHeading3, Some(commands::CONTEXT)),
     ]);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
@@ -282,7 +306,7 @@ impl Docs {
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),
-            menu_state: ((false, false), false, false),
+            menu_state: ((false, false), false, false, false, false),
         }
     }
 
@@ -319,15 +343,50 @@ impl Docs {
 }
 
 impl Docs {
-    /// Undo and Redo per the kernel; page items need pages.
+    pub fn on_select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("edit.select_all", &[], cx);
+    }
+
+    pub fn on_toggle_marks(&mut self, _: &ToggleMarks, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("view.marks", &[], cx);
+    }
+
+    pub fn on_update_fields(&mut self, _: &UpdateFields, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.update", &[], cx);
+    }
+
+    pub fn on_style_normal(&mut self, _: &ApplyNormal, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("format.style", &["Standard", "ParagraphStyles"], cx);
+    }
+
+    pub fn on_style_h1(&mut self, _: &ApplyHeading1, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("format.style", &["Heading 1", "ParagraphStyles"], cx);
+    }
+
+    pub fn on_style_h2(&mut self, _: &ApplyHeading2, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("format.style", &["Heading 2", "ParagraphStyles"], cx);
+    }
+
+    pub fn on_style_h3(&mut self, _: &ApplyHeading3, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("format.style", &["Heading 3", "ParagraphStyles"], cx);
+    }
+
+    /// Undo, Redo, page items, back, marks and spellcheck.
     pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
         let able = self.active_tab().map_or((false, false), |tab| {
             ely_office::undo_able(tab.view.read(cx))
         });
-        let pages = self
-            .displayed_view(cx)
+        let view = self.displayed_view(cx);
+        let pages = view
+            .as_ref()
             .is_some_and(|view| !view.read(cx).pages().is_empty());
-        (able, pages, self.can_back(cx))
+        let marks = view
+            .as_ref()
+            .is_some_and(|view| view.read(cx).state(".uno:ControlCodes") == Some("true"));
+        let spell = view
+            .as_ref()
+            .is_some_and(|view| view.read(cx).state(".uno:SpellOnline") == Some("true"));
+        (able, pages, self.can_back(cx), marks, spell)
     }
 
     /// Greys menu items the front document cannot take.

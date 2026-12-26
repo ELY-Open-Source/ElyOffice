@@ -338,3 +338,50 @@ fn a_tracked_paragraph_break_keeps_its_place() {
         "the break can be clicked: {split:?}"
     );
 }
+
+/// The latest value of `uno` in a batch.
+fn state<'a>(seen: &'a Events, uno: &str) -> Option<&'a str> {
+    seen.states
+        .iter()
+        .rev()
+        .find(|(name, _)| name == uno)
+        .map(|(_, value)| value.as_str())
+}
+
+#[test]
+fn marks_spell_online_and_field_update_work() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    click(&mut worker, &doc, 150, 150);
+    let initial = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:ControlCodes").is_some() && state(seen, ".uno:SpellOnline").is_some()
+    });
+    let marks_was = state(&initial, ".uno:ControlCodes") == Some("true");
+    let spell_was = state(&initial, ".uno:SpellOnline") == Some("true");
+    worker
+        .run(&doc, "view.marks", &[])
+        .expect("toggle formatting marks");
+    worker
+        .run(&doc, "spell.online", &[])
+        .expect("toggle auto spellcheck");
+    worker
+        .run(&doc, "field.update", &[])
+        .expect("update all fields");
+    let after = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:ControlCodes") == Some(if marks_was { "false" } else { "true" })
+            && state(seen, ".uno:SpellOnline") == Some(if spell_was { "false" } else { "true" })
+    });
+    assert_eq!(
+        state(&after, ".uno:ControlCodes"),
+        Some(if marks_was { "false" } else { "true" }),
+        "ControlCodes flips"
+    );
+    assert_eq!(
+        state(&after, ".uno:SpellOnline"),
+        Some(if spell_was { "false" } else { "true" }),
+        "SpellOnline flips"
+    );
+}

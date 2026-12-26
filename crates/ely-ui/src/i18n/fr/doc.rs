@@ -253,4 +253,17 @@ pub(super) const FR: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Affichez tous les réviseurs pour tout accepter ou rejeter",
     ),
+    ("doc.edit.select_all", "Tout sélectionner"),
+    ("doc.edit.find_replace", "Rechercher et remplacer…"),
+    ("doc.view.marks", "Marques de formatage"),
+    ("doc.view.update_fields", "Mettre à jour tous les champs"),
+    (
+        "doc.review.spell_online",
+        "Vérifier l'orthographe au cours de la frappe",
+    ),
+    ("doc.bar.grow", "Agrandir la police"),
+    ("doc.bar.shrink", "Réduire la police"),
+    ("doc.bar.outdent", "Diminuer le retrait"),
+    ("doc.bar.indent", "Augmenter le retrait"),
+    ("doc.bar.clear", "Effacer la mise en forme"),
 ];
