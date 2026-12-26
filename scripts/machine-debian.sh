@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A Debian or Ubuntu machine, x86_64 or arm64, made ready to release.
+# Debian or Ubuntu, x86_64 or arm64, readied to release.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +16,7 @@ fi
 # A shell's Git settings would answer for ElyTree's tests.
 for name in $(compgen -e | grep '^GIT_' || true); do unset "$name"; done
 export LANG=C.UTF-8 CARGO_FORK_AUTO_UPDATE=0
-# A link can take 3 GB: one job for each 4 GB.
+# One job per 4 GB; links take 3.
 memory=$(awk '$1 == "MemTotal:" { print int($2 / 4000000) }' /proc/meminfo)
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-$((memory > 0 ? memory : 1))}
 inside=packaging/linux/container.sh

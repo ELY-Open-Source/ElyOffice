@@ -4604,14 +4604,14 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 990fbfe7 的内核重编成（2026-12-25T05:19Z，增量 111 秒）：`scripts/share-check.sh` 过，内核 d6f668dd，厂商名只一行且相符；已装 Noto CJK。
   - 全量测试通过（d233d58f 加恢复的六个文件，2026-12-25T05:32Z 至 05:49Z，约 17 分）：`scripts/release-tests.sh` 退出码 0，工作区 3598 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；内核 d6f668dd；`CARGO_BUILD_JOBS=8` 时内存最低余 9.9 GiB
   - 构建分支已恢复入库（2026-12-25）：Dockerfile、`bundle.sh`、`package.sh`、`depends.tsv`、`build-openssl.sh`、`fetch-git-lfs.sh`；`tests/scripts/linux-pins.sh` 核两种架构的 8 个下载，它原在 `package.sh` 里找早已移到 `bundle.sh` 的 `--runtime-file`，一并改正。只恢复构建，发布与更新清单未加，“不出 arm64”的决定不动
-  - 装机脚本 `scripts/machine-arm.sh`（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
+  - 装机脚本 `scripts/machine-arm.sh`（已移除）（用户 2026-12-25 要）：待办：在该机上用另一份新克隆跑到底，记提交、用时、退出码。该机不是空机器，已装的工具不会重装，记录里写明
   - 审 r1（`tasks/reviews/R30-bg-r1.md`）里属本脚本的三处已改：已有 dockerd 而够不着即停下说明，自己起的用自己的 pid 文件，只停这一个；Node 低于 `scripts/doctor.sh` 的下限或没有 npm 即装；huacnlee/cargo 核到提交号，不符即换。Node 与 cargo 的判据在 WSL Ubuntu 上逐个版本试过；Docker 那段没有跑过
   - 审 r2（`tasks/reviews/R30-bg-r2.md`）里属本脚本的三处已改：同机只许一份在跑，两份不再共用 dockerd；rustup 只认 `~/.cargo/bin` 里的，不动系统包装的；PATH 上先找到的 Node 仍旧即停下并写出路径。WSL Ubuntu 上对照：旧版三种情形或放行或在 `mv` 失败，新版都对
   - `[!]` 装机脚本三轮审查未过（末轮 `tasks/reviews/R30-bg-r3.md`，2026-12-25T21:50Z）：属本脚本的两处属实，修复与重审见 R30.90 的待办，不送第 4 轮
   - 安装分支跑过了（雷电芽衣上不带特权的 `debian:12` arm64 容器，ff5fa086，2026-12-25T22:01Z 至 22:09Z）：原先没有 Node、npm、pnpm、cargo、rustup；`packages` 38 秒、`rust` 3 分 20 秒，皆退出 0，得 Node v22.24.0（散列核过）、pnpm 12.30.1、rustup 1.29.2、huacnlee/cargo 15a936ea；再跑一遍不重装、不重编。另一个容器先装发行版的 Node 18，脚本改用 `/usr/local/bin/node`。两遍都停在 `docker` 段，因为容器里起不了 dockerd，此后各段没有在空环境里跑过；b83081cd 没有再改本脚本
   - 装机脚本在新克隆上整份跑完（雷电芽衣，Debian 12 arm64，16 核，31 GB，`~/ely-fresh/ElyOffice`，c7c27243，2026-12-25T18:22:08Z 至 19:52:29Z，1 小时 30 分 21 秒）：14 段退出码皆 0；内核从头建 38 分，`scripts/share-check.sh` 过，内核 efb02fd6；`scripts/release-tests.sh` 工作区 3604 过、0 败、13 忽略，vendor 1363 过、0 败、3 忽略；四种包建成，最高 GLIBC_2.28；内存最低余 8.61 GiB。不是空机：系统包、Node、pnpm、rustup、huacnlee/cargo、Docker 与构建镜像原已装好，这几段的安装分支没有走到；工作区编译用了原有的共享缓存
   - 开窗的提醒（Ely-GPUI-Components 会话 2026-12-25 实测，本项目没有试过）：该机的软件 Vulkan（lavapipe，Mesa 22.3.6）画出全黑且不报错，根因未查到；装 `libegl1` 并设 `VK_ICD_FILENAMES=/nonexistent.json`，gpui 改走 OpenGL 的 llvmpipe 即能画。该机上开窗截图须看图的内容，退出码与文件非空都不算数。该会话原说会在该机装四个系统包，后来没有装
-  - 该机共用的 cargo 于 2026-12-25T20:21:52Z 由 0.103.0-5（15a936ea）变为 0.103.0-6（50f80389），据 Ely-GPUI-Components 会话，多半是跑 `cargo --version` 时没设 `CARGO_FORK_AUTO_UPDATE=0` 自动更新的。定：留着，不换回；上面的测试都是在 -5 上跑的。`scripts/machine-arm.sh` 按 Dockerfile 里钉的提交核对，再跑会装回 -5；换钉版留到 0.1.23 之后。两台 ExoRig 与临时机仍须是 -5，凡跑 cargo 先设该变量
+  - 该机共用的 cargo 于 2026-12-25T20:21:52Z 由 0.103.0-5（15a936ea）变为 0.103.0-6（50f80389），据 Ely-GPUI-Components 会话，多半是跑 `cargo --version` 时没设 `CARGO_FORK_AUTO_UPDATE=0` 自动更新的。定：留着，不换回；上面的测试都是在 -5 上跑的。`scripts/machine-arm.sh`（已移除） 按 Dockerfile 里钉的提交核对，再跑会装回 -5；换钉版留到 0.1.23 之后。两台 ExoRig 与临时机仍须是 -5，凡跑 cargo 先设该变量
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
@@ -4689,6 +4689,20 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - `[!]` 装机脚本三轮审查未过（末轮 `tasks/reviews/R30-bg-r3.md`，2026-12-25T21:50Z）：属本脚本的两处属实，修复与重审见 R30.90 的待办，不送第 4 轮
   - 完成标准另加：该机上整个工作区编译与 `scripts/release-tests.sh` 退出码 0，记机器、提交、用时
   - 装机脚本在空机上整份跑通（临时机 `wrk-462fb80e`，ExoRig 的 Modal 沙箱，20 核，c7c27243，2026-12-25T18:23:04Z 至 19:30:28Z，1 小时 7 分 24 秒）：18 段都是真跑，退出码 0；内核编译 40 分，`scripts/share-check.sh` 过，内核 f2feac5a；`scripts/release-tests.sh` 工作区 3604 过、vendor 1363 过，0 败、16 忽略。这台没有删：删除被自动检查拦下，待用户定
+
+- [ ] R30.111 Windows x64 与 Linux x86_64 的编译、全量测试（含开窗口的）与 GitHub 运行器迁到用户自己的服务器（用户 2026-12-26 要；取代 R30.85 里 ExoRig 的安排）
+  - 用户原话要点：两台可以 24 小时跑，都有图形界面；组织里各项目的 Windows 与 Linux x86 默认用它；用 huacnlee/cargo；通知 Ely-GPUI-Components 与 ELY-NSH-Components 同样改，自动化要改的也改
+  - 机器：Proxmox VE 9.3 一台（8 核 16 线程，32 GB），两台虚拟机各占一块 512 GB 盘，没有镜像盘（用户定）：`ely-linux` 为 Debian 12，`ely-windows` 为 Windows 11 Pro。地址与凭据不入库
+  - 已做：虚拟机连不到宿主的管理页与 SSH；Linux 装了 Xfce 并自动登录，画面是软件渲染；Windows 自动登录，密码存为 LSA 机密，时区改为 UTC；带密码的安装配置盘已删
+  - 2026-12-26T04:15Z 宿主内存不足，Windows 虚拟机被强杀。两台改为各 12 GB（Linux 下次重启才生效），宿主另加 10 GB 交换文件。假设：两台不同时编内核
+  - 脚本：`scripts/machine-arm.sh`（已移除） 改名 `scripts/machine-debian.sh`，x86_64 与 arm64 共用；`scripts/machine-windows.sh` 以 `-ExecutionPolicy Bypass` 起仓库里的 `visual-studio.ps1`，只对那一个进程（用户同意）。都没有送审
+  - Linux 装机：2026-12-26T03:53Z 起，04:02Z 败在 docker 一段（账户不在 `docker` 组），加组后重跑，06:02Z 在编内核。Windows 装机：05:01Z 起，06:02Z 在编 OpenSSL，此前各段退出码皆 0；这是 Windows 脚本头一次在空的 Windows 11 上整跑
+  - 运行器：`ely-linux-x64` 已登记并在线，用无 sudo 的单独账户，还没装 Rust，没跑过任务；Windows 的未登记，须跑在已登录的桌面会话里。标签 `ely-linux-x64`、`ely-windows-x64`
+  - 待办：两台装机跑到退出码 0，记测试数与内核编号；登记 Windows 运行器；给运行器账户装三个项目要的工具；ELY-NSH-Components 的 Linux 界面测试要 glibc 2.39 与 GTK 4.14，拟在无 root 的 Podman 里用 Debian 13，未装、未验证
+  - 待办：以只能手动触发的工作流在两台各跑一遍 `pr.yml` 的内容，都过才改 `pr.yml`；来自 fork 的 PR 仍在 GitHub 托管机上跑（公开仓库的外部代码不上自家机器）
+  - 待办：随后改 AGENTS.md、`docs/standing.md`、`docs/decisions.md`、`scripts/README.md` 与 `tests/scripts/workflows.py` 里写着租来的机器之处，送审；通知两个会话可以迁
+  - 用户 2026-12-26 要先停编译与修复、先做环境；R30.60、R30.61、R30.46 等环境做完再接着做
+  - 完成标准：两台各有一次 `scripts/release-tests.sh` 退出码 0；`pr.yml` 在两台上为 success；两个会话已通知；审查 PASS
 
 - [ ] R30.90 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条前置
   - 完成标准：`gh api repos/ELY-Open-Source/ElyOffice/releases/latest --jq .tag_name` 为 v0.1.23；Windows、Linux 两端由云机器编译并过全量测试、由 Mac 的 worker 签名上传；四端的状态都按 `docs/standing.md` 的续做协议判为已成；四端清单的签名、版本与资产摘要照 standing 核过，输出记在条下
