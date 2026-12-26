@@ -47,4 +47,18 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("table.style_preset.green", "초록"),
     ("table.style_preset.slate", "슬레이트"),
     ("table.style_preset.amber", "호박색"),
+    ("table.style_preset.name", "이름"),
+    ("table.tables.menu", "표…"),
+    ("table.tables.title", "표"),
+    ("table.tables.none", "이 통합 문서에 표가 없습니다."),
+    ("table.tables.name", "표"),
+    ("table.tables.column", "열"),
+    ("table.tables.goto", "표로 이동"),
+    ("table.tables.insert", "참조 삽입"),
+    ("table.tables.rename", "이름 바꾸기"),
+    ("table.tables.bad_name", "그 이름은 표에 쓸 수 없습니다."),
+    (
+        "table.tables.need_header",
+        "표 이름에는 머리글 행이 필요합니다.",
+    ),
 ];

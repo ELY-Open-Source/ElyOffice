@@ -155,6 +155,14 @@ pub enum Dialog {
         preset: usize,
         header: bool,
         total_row: bool,
+        name: Entity<TextInput>,
+    },
+    Tables {
+        tab: u64,
+        tables: Vec<ely_lok::sheet::Table>,
+        chosen: usize,
+        column: usize,
+        fields: Box<crate::tables::TableFields>,
     },
     Chart {
         tab: u64,
@@ -216,6 +224,7 @@ impl Dialog {
             | Dialog::Formats { tab, .. }
             | Dialog::Pivot { tab, .. }
             | Dialog::TableStyle { tab, .. }
+            | Dialog::Tables { tab, .. }
             | Dialog::Chart { tab, .. }
             | Dialog::Export { tab, .. }
             | Dialog::Page { tab, .. }
@@ -365,14 +374,25 @@ impl Book {
                 preset,
                 header,
                 total_row,
+                name,
                 ..
             } => crate::table_style::table_style_dialog(
                 this,
-                (picked, *preset, *header, *total_row),
+                (picked, *preset, *header, *total_row, name),
                 dismiss,
                 cx,
             )
             .into_any_element(),
+            Dialog::Tables {
+                tables,
+                chosen,
+                column,
+                fields,
+                ..
+            } => {
+                crate::tables::tables_dialog(this, (tables, *chosen, *column, fields), dismiss, cx)
+                    .into_any_element()
+            }
             Dialog::Chart {
                 chart,
                 look,

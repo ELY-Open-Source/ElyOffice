@@ -1,0 +1,217 @@
+From: Ely Office
+Subject: Calc LOK: named tables can be listed, named and renamed
+
+Format as Table (0224) always named the database range TableN, and
+DefinedNames does not list database ranges, so ElyTable could not show
+the table, give it a name, or offer Sales[Amount]. ElyFormatAsTable
+takes an optional Name; empty still picks TableN. .uno:ElyTables lists
+each named range with its sheet, area, headers and filter.
+.uno:ElyRenameTable (Name, NewName) renames one range in one undo step.
+A refused name changes nothing.
+
+--- a/sc/inc/sc.hrc
++++ b/sc/inc/sc.hrc
+@@ -527,7 +527,9 @@
+ // Ely: sheets, rows, columns by address
+ #define SID_ELY_STRUCTURE       (SID_KEYFUNC_START + 45)
+ // Ely: Format as Table in one undo step
+ #define SID_ELY_TABLE_STYLE     (SID_KEYFUNC_START + 46)
++// Ely: rename a named table
++#define SID_ELY_RENAME_TABLE    (SID_KEYFUNC_START + 47)
+ 
+ #define SID_KEYFUNC_END         (SID_KEYFUNC_START + 50)
+ 
+--- a/sc/sdi/cellsh.sdi
++++ b/sc/sdi/cellsh.sdi
+@@ -84,6 +84,7 @@
+     SID_ENTER_STRING        [ ExecMethod = Execute; StateMethod = GetState; ]
+     SID_ELY_STRUCTURE       [ ExecMethod = Execute; ]
+     SID_ELY_TABLE_STYLE     [ ExecMethod = Execute; ]
++    SID_ELY_RENAME_TABLE    [ ExecMethod = Execute; ]
+     SID_INSERT_MATRIX       [ ExecMethod = Execute; StateMethod = GetState; ]
+     SID_MARKAREA            [ ExecMethod = Execute; ]
+     SID_SELECT_SCENARIO     [ ExecMethod = ExecuteEdit; StateMethod = GetState; ]
+--- a/sc/sdi/scalc.sdi
++++ b/sc/sdi/scalc.sdi
+@@ -6856,7 +6856,7 @@
+ ]
+ 
+ SfxVoidItem ElyFormatAsTable SID_ELY_TABLE_STYLE
+-(SfxStringItem Address FN_PARAM_1,SfxStringItem Style FN_PARAM_2,SfxStringItem Total FN_PARAM_3)
++(SfxStringItem Address FN_PARAM_1,SfxStringItem Style FN_PARAM_2,SfxStringItem Total FN_PARAM_3,SfxStringItem Name FN_PARAM_4)
+ [
+     AutoUpdate = FALSE,
+     FastCall = FALSE,
+@@ -6873,6 +6873,23 @@
+     GroupId = SfxGroupId::Intern;
+ ]
+ 
++SfxVoidItem ElyRenameTable SID_ELY_RENAME_TABLE
++(SfxStringItem Name FN_PARAM_1,SfxStringItem NewName FN_PARAM_2)
++[
++    AutoUpdate = FALSE,
++    FastCall = FALSE,
++    ReadOnlyDoc = FALSE,
++    Toggle = FALSE,
++    Container = FALSE,
++    RecordAbsolute = FALSE,
++    RecordPerSet;
++
++    AccelConfig = FALSE,
++    MenuConfig = FALSE,
++    ToolBoxConfig = FALSE,
++    GroupId = SfxGroupId::Intern;
++]
++
+ SfxVoidItem ElyStructure SID_ELY_STRUCTURE
+ (SfxStringItem Verb FN_PARAM_1,SfxStringItem Address FN_PARAM_2,SfxStringItem Value FN_PARAM_3)
+ [
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -318,8 +318,41 @@
+ }
+ 
+ /// Ely: Format as Table as one undo step.
++static bool lcl_ElyTableName(const OUString& rName)
++{
++    if (rName.isEmpty() || rName.getLength() > 255)
++        return false;
++    const sal_Unicode cFirst = rName[0];
++    if (!((cFirst >= 'A' && cFirst <= 'Z') || (cFirst >= 'a' && cFirst <= 'z') || cFirst == '_'
++          || cFirst > 127))
++        return false;
++    for (sal_Int32 i = 0; i < rName.getLength(); ++i)
++    {
++        const sal_Unicode c = rName[i];
++        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'
++              || c == '.' || c > 127))
++            return false;
++    }
++    // A1-like names are cells, not tables.
++    sal_Int32 nLetters = 0;
++    while (nLetters < rName.getLength()
++           && ((rName[nLetters] >= 'A' && rName[nLetters] <= 'Z')
++               || (rName[nLetters] >= 'a' && rName[nLetters] <= 'z')))
++        ++nLetters;
++    if (nLetters > 0 && nLetters <= 3 && nLetters < rName.getLength())
++    {
++        bool bDigits = true;
++        for (sal_Int32 i = nLetters; i < rName.getLength(); ++i)
++            if (rName[i] < '0' || rName[i] > '9')
++                bDigits = false;
++        if (bDigits)
++            return false;
++    }
++    return true;
++}
++
+ static bool lcl_ElyFormatAsTable(ScTabViewShell& rView, const OUString& rAddress, std::u16string_view aStyle,
+-                                 const OUString& rTotal)
++                                 const OUString& rTotal, const OUString& rName)
+ {
+     ScViewData& rData = rView.GetViewData();
+     ScDocument& rDoc = rData.GetDocument();
+@@ -337,5 +370,7 @@
+     const bool bHeader = o3tl::getToken(aStyle, 0, ',', nAt) == u"1";
+     if (nAt != -1)
+         return false;
++    if (!rName.isEmpty() && (!bHeader || !lcl_ElyTableName(rName)))
++        return false;
+     const auto aMark = [&](SCCOL nC0, SCROW nR0, SCCOL nC1, SCROW nR1)
+     { rView.MarkRange(ScRange(nC0, nR0, nTab, nC1, nR1, nTab), false); };
+@@ -427,9 +459,18 @@
+     if (bFilter)
+     {
+         OUString aName;
+-        for (sal_Int32 n = 1; aName.isEmpty(); ++n)
+-            if (!rNamed.findByUpperName(ScGlobal::getCharClass().uppercase(u"Table" + OUString::number(n))))
+-                aName = u"Table" + OUString::number(n);
++        if (!rName.isEmpty())
++        {
++            if (rNamed.findByUpperName(ScGlobal::getCharClass().uppercase(rName)))
++            {
++                pUndo->LeaveListAction();
++                return false;
++            }
++            aName = rName;
++        }
++        for (sal_Int32 n = 1; aName.isEmpty(); ++n)
++            if (!rNamed.findByUpperName(ScGlobal::getCharClass().uppercase(u"Table" + OUString::number(n))))
++                aName = u"Table" + OUString::number(n);
+         if (!ScDBDocFunc(rShell).AddDBRange(aName, aTable))
+         {
+             SAL_WARN("sc.ui", "Ely: the table range was refused");
+@@ -605,8 +605,25 @@
+                 const SfxStringItem* pAddress = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_1) : nullptr;
+                 const SfxStringItem* pStyle = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_2) : nullptr;
+                 const SfxStringItem* pTotal = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_3) : nullptr;
++                const SfxStringItem* pName = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_4) : nullptr;
++                const OUString aName = pName ? pName->GetValue() : OUString();
+                 if (pAddress && pStyle && pTotal
+-                    && lcl_ElyFormatAsTable(*pTabViewShell, pAddress->GetValue(), pStyle->GetValue(), pTotal->GetValue()))
++                    && lcl_ElyFormatAsTable(*pTabViewShell, pAddress->GetValue(), pStyle->GetValue(),
++                                            pTotal->GetValue(), aName))
++                    rReq.Done();
++                else
++                    rReq.Ignore();
++            }
++            break;
++
++        case SID_ELY_RENAME_TABLE:
++            {
++                const SfxItemSet* pArgs = rReq.GetArgs();
++                const SfxStringItem* pName = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_1) : nullptr;
++                const SfxStringItem* pNew = pArgs ? pArgs->GetItem<SfxStringItem>(FN_PARAM_2) : nullptr;
++                ScDocShell* pShell = GetViewData().GetDocShell();
++                if (pName && pNew && pShell && lcl_ElyTableName(pNew->GetValue())
++                    && ScDBDocFunc(*pShell).RenameDBRange(pName->GetValue(), pNew->GetValue()))
+                     rReq.Done();
+                 else
+                     rReq.Ignore();
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -1315,7 +1315,7 @@
+             u"ElyMacroSelection", u"ElyMacroRefusal",
+             u"ExternalLinks",    u"CellAt",             u"KeptResults",
+             u"ElyUpdateLinks",   u"RangeAt",            u"StructureAt",
+-            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt" };
++            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt", u"ElyTables" };
+     return std::find(std::begin(aCommands), std::end(aCommands), rCommand) != std::end(aCommands);
+ }
+ 
+@@ -1394,6 +1394,35 @@
+         if (rCommand == ".uno:SheetProtection")
+             return lcl_SheetProtection(rJsonWriter, rDoc, nTab);
+     }
++    if (pDocShell && rCommand == ".uno:ElyTables")
++    {
++        // Named database ranges: name, sheet, area, headers, filter.
++        rJsonWriter.put("commandName", ".uno:ElyTables");
++        auto aTables = rJsonWriter.startArray("tables");
++        ScDocument& rDoc = pDocShell->GetDocument();
++        if (ScDBCollection* pDBs = rDoc.GetDBCollection())
++        {
++            for (const auto& pDB : pDBs->getNamedDBs())
++            {
++                ScRange aArea;
++                pDB->GetArea(aArea);
++                OUString aSheet;
++                rDoc.GetName(aArea.aStart.Tab(), aSheet);
++                auto aTable = rJsonWriter.startStruct();
++                rJsonWriter.put("name", pDB->GetName());
++                rJsonWriter.put("sheet", aSheet);
++                rJsonWriter.put("col", static_cast<sal_Int32>(aArea.aStart.Col()));
++                rJsonWriter.put("row", static_cast<sal_Int32>(aArea.aStart.Row()));
++                rJsonWriter.put("last_col", static_cast<sal_Int32>(aArea.aEnd.Col()));
++                rJsonWriter.put("last_row", static_cast<sal_Int32>(aArea.aEnd.Row()));
++                rJsonWriter.put("filter", pDB->HasAutoFilter());
++                auto aHeaders = rJsonWriter.startArray("headers");
++                for (SCCOL nCol = aArea.aStart.Col(); nCol <= aArea.aEnd.Col(); ++nCol)
++                    rJsonWriter.putSimpleValue(rDoc.GetString(nCol, aArea.aStart.Row(), aArea.aStart.Tab()));
++            }
++        }
++        return;
++    }
+     if (pDocShell && o3tl::starts_with(rCommand, ".uno:ElyPivotAt"))
+     {
+         // Whether a sheet-qualified cell lies in a pivot table.

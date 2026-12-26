@@ -3,13 +3,14 @@
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant},
     data_display::DescriptionList,
-    forms::{Choice, Select, Switch},
+    forms::{Choice, Input, Select, Switch, TextInput},
     overlays::Dialog as Card,
 };
-use ely_lok::sheet::{Selection, address};
+use ely_lok::sheet::{self, Selection, address};
 use ely_office::prelude::*;
 use gpui::{
-    App, Context, Div, Entity, InteractiveElement as _, ParentElement as _, Window, actions,
+    App, AppContext as _, Context, Div, Entity, InteractiveElement as _, ParentElement as _,
+    Styled as _, Window, actions, div,
 };
 
 use crate::book::Book;
@@ -48,13 +49,38 @@ impl Book {
         self.data_of(
             id,
             true,
-            move |book, picked, _, _, cx| {
+            move |book, picked, _, window, cx| {
+                book.name_table_style(id, picked, window, cx);
+            },
+            cx,
+        );
+    }
+
+    /// Opens Format as Table with the next free name.
+    fn name_table_style(
+        &mut self,
+        id: u64,
+        picked: ely_lok::sheet::Selection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = cx.new(|cx| TextInput::new(window, cx));
+        self.ask_in(
+            id,
+            |worker, doc| worker.tables(doc),
+            move |book, read, _, cx| {
+                let next = match &read {
+                    Ok(tables) => sheet::next_name(tables),
+                    Err(_) => "Table1".into(),
+                };
+                name.update(cx, |name, cx| name.set_text(next, cx));
                 book.open_dialog(Dialog::TableStyle {
                     tab: id,
                     picked,
                     preset: 0,
                     header: true,
                     total_row: false,
+                    name,
                 });
                 cx.notify();
             },
@@ -64,12 +90,24 @@ impl Book {
 
     /// Applies the preset as one kernel command, one undo step.
     pub(crate) fn table_style_asked(&mut self, cx: &mut Context<Self>) {
+        let Some(Dialog::TableStyle { header, name, .. }) = &self.dialog else {
+            return;
+        };
+        let header = *header;
+        let wanted = name.read(cx).text().trim().to_string();
+        if !wanted.is_empty() && !sheet::valid_name(&wanted) {
+            return self.warn_key("table.tables.bad_name", cx);
+        }
+        if !wanted.is_empty() && !header {
+            return self.warn_key("table.tables.need_header", cx);
+        }
         let Some(Dialog::TableStyle {
             tab,
             picked,
             preset,
             header,
             total_row,
+            name: _,
         }) = self.dialog.take()
         else {
             return;
@@ -93,7 +131,7 @@ impl Book {
         self.run_in(
             Some(tab),
             "table.style",
-            &[&span_ref(c0, r0, c1, r1), &style, &total],
+            &[&span_ref(c0, r0, c1, r1), &style, &total, &wanted],
             cx,
         );
     }
@@ -101,7 +139,7 @@ impl Book {
 
 pub fn table_style_dialog(
     this: Entity<Book>,
-    (picked, preset, header, total_row): (&Selection, usize, bool, bool),
+    (picked, preset, header, total_row, name): (&Selection, usize, bool, bool, &Entity<TextInput>),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
@@ -145,6 +183,10 @@ pub fn table_style_dialog(
             })
         });
     let rows = DescriptionList::new()
+        .item(
+            label("table.style_preset.name"),
+            div().w_full().max_w_64().child(Input::new(name)),
+        )
         .item(label("table.style_preset.theme"), style)
         .item(label("table.data.header"), header_switch)
         .item(label("table.style_preset.total_row"), total_switch);

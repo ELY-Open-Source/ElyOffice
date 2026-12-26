@@ -159,7 +159,14 @@ pub(super) const ROWS: &[Command] = &[
             Arg::Text("Address"),
             Arg::Text("Style"),
             Arg::Loose("Total"),
+            Arg::Loose("Name"),
         ],
+        Check::Undoable,
+    ),
+    command(
+        "table.rename",
+        ".uno:ElyRenameTable",
+        &[Arg::Text("Name"), Arg::Text("NewName")],
         Check::Undoable,
     ),
     command(

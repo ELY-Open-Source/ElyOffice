@@ -28,6 +28,7 @@ pub(crate) use process::Process;
 mod run;
 mod stack;
 mod stop;
+mod tables;
 mod wait;
 pub use doc::{Doc, Pdf, Sheet, Sheets};
 pub use feed::Feed;

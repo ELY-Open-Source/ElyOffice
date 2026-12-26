@@ -47,6 +47,7 @@ pub fn menu(cx: &App) -> Menu {
     Menu::new(label("menu.data")).items([
         MenuItem::action(label("table.data.sort"), Sort),
         MenuItem::separator(),
+        MenuItem::action(label("table.tables.menu"), crate::tables::ListTables),
         MenuItem::action(label("table.data.autofilter"), AutoFilter),
         MenuItem::action(label("table.data.filter"), StandardFilter),
         MenuItem::action(label("table.data.unfilter"), ClearFilter),

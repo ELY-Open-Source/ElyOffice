@@ -53,4 +53,24 @@ pub(super) const DE: &[(&str, &str)] = &[
     ("table.style_preset.green", "Grün"),
     ("table.style_preset.slate", "Schiefer"),
     ("table.style_preset.amber", "Bernstein"),
+    ("table.style_preset.name", "Name"),
+    ("table.tables.menu", "Tabellen…"),
+    ("table.tables.title", "Tabellen"),
+    (
+        "table.tables.none",
+        "Diese Arbeitsmappe hat keine Tabellen.",
+    ),
+    ("table.tables.name", "Tabelle"),
+    ("table.tables.column", "Spalte"),
+    ("table.tables.goto", "Zur Tabelle"),
+    ("table.tables.insert", "Bezug einfügen"),
+    ("table.tables.rename", "Umbenennen"),
+    (
+        "table.tables.bad_name",
+        "Dieser Name kann keine Tabelle bezeichnen.",
+    ),
+    (
+        "table.tables.need_header",
+        "Ein Tabellenname braucht eine Kopfzeile.",
+    ),
 ];

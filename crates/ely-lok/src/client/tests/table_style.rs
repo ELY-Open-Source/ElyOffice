@@ -67,7 +67,7 @@ fn format_as_table_is_one_undo_step_and_moves_the_cells_below() {
     let (dir, mut worker, doc) = open_book(&book());
     let before = steps(&mut worker, &doc);
     worker
-        .run(&doc, "table.style", &["A1:B3", STYLE, "Total"])
+        .run(&doc, "table.style", &["A1:B3", STYLE, "Total", ""])
         .expect("formats");
     assert_eq!(steps(&mut worker, &doc), before + 1, "one undo step");
     assert_eq!(
@@ -113,7 +113,7 @@ fn format_as_table_keeps_an_autofilter_already_there() {
     worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks");
     worker.run(&doc, "data.autofilter", &[]).expect("filters");
     worker
-        .run(&doc, "table.style", &["A1:B3", STYLE, ""])
+        .run(&doc, "table.style", &["A1:B3", STYLE, "", ""])
         .expect("formats");
     let filter = worker
         .values(&doc, &sheet::cell_query(sheet::FILTER, 0, 0))
@@ -142,7 +142,7 @@ fn format_as_table_refuses_a_total_row_with_no_room_below() {
     let before = steps(&mut worker, &doc);
     assert!(
         worker
-            .run(&doc, "table.style", &["A1:B3", STYLE, "Total"])
+            .run(&doc, "table.style", &["A1:B3", STYLE, "Total", ""])
             .is_err(),
         "no room is an error"
     );
@@ -170,7 +170,7 @@ fn format_as_table_leaves_another_filter_on_the_sheet() {
     worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks");
     worker.run(&doc, "data.autofilter", &[]).expect("filters");
     worker
-        .run(&doc, "table.style", &["D1:E3", STYLE, ""])
+        .run(&doc, "table.style", &["D1:E3", STYLE, "", ""])
         .expect("formats");
     for column in [0, 3] {
         let filter = worker
@@ -210,13 +210,17 @@ fn format_as_table_refuses_before_any_change_and_keeps_redo() {
     let (before, waiting) = (steps(&mut worker, &doc), redos(&mut worker, &doc));
     assert!(
         worker
-            .run(&doc, "table.style", &["A1:B3", STYLE, "Total"])
+            .run(&doc, "table.style", &["A1:B3", STYLE, "Total", ""])
             .is_err(),
         "half an array cannot move"
     );
     assert!(
         worker
-            .run(&doc, "table.style", &["A1048574:B1048576", STYLE, "Total"])
+            .run(
+                &doc,
+                "table.style",
+                &["A1048574:B1048576", STYLE, "Total", ""]
+            )
             .is_err(),
         "no row for the total"
     );
@@ -224,6 +228,87 @@ fn format_as_table_refuses_before_any_change_and_keeps_redo() {
         (steps(&mut worker, &doc), redos(&mut worker, &doc)),
         (before, waiting),
         "both histories stay"
+    );
+}
+
+/// The shown text of `address`.
+fn shown(worker: &mut Worker, doc: &Doc, address: &str) -> String {
+    sheet::cell_at(
+        &worker
+            .values(doc, &sheet::cell_at_query(address))
+            .expect("the cell"),
+    )
+    .expect("parses")
+    .text
+}
+
+#[test]
+fn named_tables_keep_filter_and_structured_refs_through_xlsx() {
+    if skip() {
+        return;
+    }
+    let (dir, mut worker, doc) = open_book(&book());
+    worker
+        .run(&doc, "table.style", &["A1:B3", STYLE, "", ""])
+        .expect("formats");
+    let before = steps(&mut worker, &doc);
+    let tables = worker.tables(&doc).expect("the tables");
+    assert_eq!(steps(&mut worker, &doc), before, "listing leaves undo");
+    assert_eq!(tables.len(), 1, "one table");
+    assert_eq!(tables[0].name, "Table1");
+    assert_eq!(tables[0].headers, ["Item", "Amount"]);
+    assert_eq!(tables[0].span(), "S!A1:B3");
+    assert!(tables[0].filter, "the table filters");
+    worker
+        .run(&doc, "cell.set", &["S!D2", "=SUM(Table1[Amount])"])
+        .expect("the sum");
+    assert_eq!(shown(&mut worker, &doc, "S!D2"), "35");
+    let xlsx = dir.path().join("named.xlsx");
+    doc.save_as(&mut worker, &crate::file_url(&xlsx), "xlsx")
+        .expect("saves xlsx");
+    let again = worker
+        .load(&crate::file_url(&xlsx))
+        .expect("the xlsx loads");
+    let tables = worker.tables(&again).expect("the tables");
+    assert_eq!(tables[0].name, "Table1", "the name survives xlsx");
+    assert!(tables[0].filter, "the filter survives xlsx");
+    worker
+        .run(&again, "cell.set", &["S!D2", "=SUM(Table1[Amount])"])
+        .expect("the sum");
+    assert_eq!(shown(&mut worker, &again, "S!D2"), "35", "the ref survives");
+}
+
+#[test]
+fn a_table_takes_a_name_and_can_be_renamed() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&book());
+    let listed = worker.values(&doc, sheet::TABLES).unwrap_or_default();
+    if !listed.contains("\"tables\"") {
+        eprintln!("SKIP: the kernel does not list tables");
+        return;
+    }
+    worker
+        .run(&doc, "table.style", &["A1:B3", STYLE, "", "Sales"])
+        .expect("formats");
+    let tables = worker.tables(&doc).expect("the tables");
+    assert_eq!(tables[0].name, "Sales");
+    worker
+        .run(&doc, "cell.set", &["S!D2", "=SUM(Sales[Amount])"])
+        .expect("the sum");
+    assert_eq!(shown(&mut worker, &doc, "S!D2"), "35");
+    worker
+        .run(&doc, "table.rename", &["Sales", "Costs"])
+        .expect("renames");
+    assert_eq!(worker.tables(&doc).expect("the tables")[0].name, "Costs");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    assert_eq!(worker.tables(&doc).expect("the tables")[0].name, "Sales");
+    assert!(
+        worker
+            .run(&doc, "table.style", &["A1:B3", STYLE, "", "A1"])
+            .is_err(),
+        "a cell name is refused"
     );
 }
 
@@ -243,7 +328,7 @@ fn format_as_table_leaves_a_filter_when_an_edge_column_is_empty() {
     worker.run(&doc, "cell.goto", &["A1:B3"]).expect("marks");
     worker.run(&doc, "data.autofilter", &[]).expect("filters");
     worker
-        .run(&doc, "table.style", &["D1:F3", STYLE, ""])
+        .run(&doc, "table.style", &["D1:F3", STYLE, "", ""])
         .expect("formats");
     for column in [0, 3] {
         let filter = worker

@@ -50,4 +50,21 @@ pub(super) const ES: &[(&str, &str)] = &[
     ("table.style_preset.green", "Verde"),
     ("table.style_preset.slate", "Pizarra"),
     ("table.style_preset.amber", "Ámbar"),
+    ("table.style_preset.name", "Nombre"),
+    ("table.tables.menu", "Tablas…"),
+    ("table.tables.title", "Tablas"),
+    ("table.tables.none", "Este libro no tiene tablas."),
+    ("table.tables.name", "Tabla"),
+    ("table.tables.column", "Columna"),
+    ("table.tables.goto", "Ir a la tabla"),
+    ("table.tables.insert", "Insertar referencia"),
+    ("table.tables.rename", "Cambiar nombre"),
+    (
+        "table.tables.bad_name",
+        "Ese nombre no puede usarse en una tabla.",
+    ),
+    (
+        "table.tables.need_header",
+        "El nombre de una tabla necesita una fila de encabezado.",
+    ),
 ];

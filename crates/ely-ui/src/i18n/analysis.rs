@@ -47,6 +47,23 @@ pub(super) const EN: &[(&str, &str)] = &[
     ("table.style_preset.green", "Green"),
     ("table.style_preset.slate", "Slate"),
     ("table.style_preset.amber", "Amber"),
+    ("table.style_preset.name", "Name"),
+    ("table.tables.menu", "Tables…"),
+    ("table.tables.title", "Tables"),
+    ("table.tables.none", "This workbook has no tables."),
+    ("table.tables.name", "Table"),
+    ("table.tables.column", "Column"),
+    ("table.tables.goto", "Go to Table"),
+    ("table.tables.insert", "Insert Reference"),
+    ("table.tables.rename", "Rename"),
+    (
+        "table.tables.bad_name",
+        "That name cannot be used for a table.",
+    ),
+    (
+        "table.tables.need_header",
+        "A table name needs a header row.",
+    ),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -96,4 +113,15 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.style_preset.green", "绿色"),
     ("table.style_preset.slate", "石板灰"),
     ("table.style_preset.amber", "琥珀黄"),
+    ("table.style_preset.name", "名称"),
+    ("table.tables.menu", "表格…"),
+    ("table.tables.title", "表格"),
+    ("table.tables.none", "此工作簿没有表格。"),
+    ("table.tables.name", "表格"),
+    ("table.tables.column", "列"),
+    ("table.tables.goto", "转到表格"),
+    ("table.tables.insert", "插入引用"),
+    ("table.tables.rename", "重命名"),
+    ("table.tables.bad_name", "该名称不能用于表格。"),
+    ("table.tables.need_header", "表格名称需要标题行。"),
 ];
