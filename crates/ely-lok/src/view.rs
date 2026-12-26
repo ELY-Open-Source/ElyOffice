@@ -186,7 +186,7 @@ pub struct LokView {
     /// What readers call the view.
     name: gpui::SharedString,
     /// The paragraph's tab stops and the revision that read them.
-    tabs: (Vec<i32>, u64),
+    tabs: (Vec<crate::TabStop>, u64),
 }
 
 /// A document's size and page frames, in twips.

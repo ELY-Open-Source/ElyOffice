@@ -161,6 +161,11 @@ pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu>
                     crate::status::GoToPage,
                 )
                 .disabled(!pages),
+                gpui::MenuItem::action(
+                    ely_ui::i18n::text(cx, "doc.view.formatting_marks", &[]),
+                    crate::insert::ToggleFormattingMarks,
+                )
+                .disabled(!pages),
                 gpui::MenuItem::separator(),
                 crate::tint::menu(cx),
                 gpui::MenuItem::separator(),
@@ -196,6 +201,26 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         gpui::KeyBinding::new(
             secondary!("g"),
             crate::status::GoToPage,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("alt-0"),
+            crate::insert::StyleNormal,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("alt-1"),
+            crate::insert::StyleHeading1,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("alt-2"),
+            crate::insert::StyleHeading2,
+            Some(commands::CONTEXT),
+        ),
+        gpui::KeyBinding::new(
+            secondary!("alt-3"),
+            crate::insert::StyleHeading3,
             Some(commands::CONTEXT),
         ),
     ]);

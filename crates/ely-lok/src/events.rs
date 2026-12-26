@@ -19,7 +19,7 @@ mod text;
 pub use cell::{Cell, Function, Mark, Request, offered};
 use cell::{functions_of, marks_of, request_of, usage_of};
 pub use painted::{blind, painted, shown};
-pub use parse::A11y;
+pub use parse::{A11y, TabAlign, TabStop};
 use parse::{
     Dialog, Unreadable, a11y_update, dialog_of, fonts_of, formula_text, found_of, link_of, rect_of,
     replaced_of, result_of, state_of, tabs_of,
@@ -82,7 +82,7 @@ pub struct Events {
     pub links: Vec<String>,
     pub a11y: A11y,
     /// The paragraph's own tab stops, in 1/100 mm.
-    pub tabs: Vec<i32>,
+    pub tabs: Vec<TabStop>,
     pub cell: Cell,
     pub table: Option<crate::table::Table>,
 }

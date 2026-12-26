@@ -86,7 +86,7 @@ fn pack_events(batch: Events) -> Vec<u8> {
         .tabs
         .iter()
         .fold(pack.u64(batch.tabs.len() as u64), |pack, tab| {
-            pack.i64(*tab as i64)
+            pack.i64(tab.position as i64).u64(tab.align.code())
         });
     let a11y = &batch.a11y;
     let signed = |at: Option<usize>| at.map_or(-1, |at| at as i64);
