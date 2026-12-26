@@ -7,7 +7,7 @@
 
 上次扫描：2026-12-25T17:00:00Z
 
-Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/07fad421-27fb-40e8-bc47-30e47676ee9a?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/fb1b6d17-faa3-4e85-abcd-34a1c65bc58d?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
+Lody 协作（2026-12-25T02:12Z 起，用户定，取代 Cindy）：主会话 `lody://session/2c1e1b98-b94e-4d9a-99a2-4c72a4a89a31?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`（2026-12-26T23:00Z 起；前为 07fad421-27fb-40e8-bc47-30e47676ee9a，历史读取太慢，用户要求换新会话），机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor `lody://session/2ab467f9-abce-48c5-9523-fda3f9118853?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer `lody://session/fb1b6d17-faa3-4e85-abcd-34a1c65bc58d?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer `lody://session/29451e03-ec79-426d-81c2-5c136d10139c?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在项目原目录、只读，结果自动回到主会话。
 
 Lody 协作（2026-12-04 18:24Z 起，取代 Amp；会话已归档）：主会话 `lody://session/37812569-f5bb-4578-8a41-a2d89943f213?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`，机器 Windows（1664be20-0d99-5a35-8e98-aae7fc289067，主机名 RaidenMei）；advisor-Windows `lody://session/7098f816-177c-4a66-8acf-35379b542425?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；reviewer-Windows `lody://session/251405d1-c457-45ad-b4b3-c89ec158c116?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`；writer-Windows `lody://session/132aab28-2d36-434a-aa80-16c4c13e121e?workspace=jh71be4pk121wbs3k3kjczzbdd8k53jp`。三者在本项目原目录（非 worktree），只读。Lody 定时任务“ElyOffice 4-hour scan”（`ely-4h-scan-20261204`，纽约时间每 4 小时整点）与“ElyOffice Friday freeze and release”（`ely-friday-freeze-20261204`，纽约周五 12:00）已启用，结果投到主会话。
 - Amp 的定时任务（e32c0c44、46275ac9）：本机无 Amp 命令行、Lody 内无 Amp 工具，停用不了，须用户在 Amp 里暂停；其执行时读的 `docs/standing.md`“定时扫描与每周发布”首行已写“执行者”规则：非本主会话读到即停、不写不推（第 1 轮审查要求的停写条件；这是给代理的指令，不是控制，旧线程是否照做未验证）。观察（2026-12-04 19:28Z，顾问）：本机无名称或命令行含 Amp 的进程，`~/.config/amp` 为空；旧扫描下一次应在纽约 16:17（21:17Z）
@@ -4872,8 +4872,18 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - [!] 审 bu r3（末轮）打回两处（`tasks/reviews/R30-bu-r3.md`，2026-12-26T20:27Z），皆属实，都是验收记录写错，三轮已满；改后换编号 bv 从第 1 轮审：逐词依次出现引错了测试，改为让 `letters_come_one_after_another` 对字、词、段都跑；R30.61 的标准漏写未画的强调与曲线路径保持静止
   - 审 bv r1 打回一处（`tasks/reviews/R30-bv-r1.md`，2026-12-26T20:33Z），属实，已改：未画的强调效果静止时仍占住它的时长，记录误写成“不空等”
   - `ely-linux` 上演练 `ci.sh linux` 查出：该机的克隆没有标签，`scripts/release-gate.py` 的间隔检查因此不起作用；已从 GitHub 取齐。发布时照 standing 用新克隆，标签自带
-  - 待办：留言 #271（带 `<!-- ely:R30.46:done -->`，writer 撰）并关闭 #271；留言 #273（带 `<!-- ely:R30.61:done -->`，writer 撰），该议题已关闭，不重开
+  - 已办（2026-12-26T23:05Z，用户在新主会话里批准）：#271 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/271#issuecomment-8105791016）并关闭；#273 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/273#issuecomment-8105791542），未重开
   - 待办：推标签 v0.1.23：先在四端跑过 `release-tests.sh`、`pr.yml` 与 CodeQL 为 success，把将打标签的提交与各端结果写在此，再推
+  - 用户 2026-12-26 更正：“我们不用ExoRig了啊，我们全部都用我买的那台远端服务器了啊。”Windows 的内核、全量测试与发布构建都改到 `ely-windows`，取代上文与 `docs/decisions.md` 里“Windows 端本版仍在 ExoRig”；20:38Z 误派到 ExoRig 的那轮不作发布证据
+  - 四端全量第 1 次（d7c0e3d3）：Mac 两端各败一条，都不是产品的改动（与 b9c070ee 只差一条测试）。arm64：`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言（尾块 65 毫秒，限 50），当时本机负载约 17，有别的程序在跑（推断）。Intel：引擎起时读到激活策略 -1 而退出；系统日志写明 launchservicesd 里该进程号 18987 已有一条旧的 `Cindy` 记录，“leaving existing entry”，故设不了策略，等也没用。两端 20:58Z 起整轮重跑
+  - Linux 的门与发布演练过（`ely-linux`，d7c0e3d3，2026-12-26T20:37:12Z 至 21:29:28Z，`scripts/ci.sh linux v0.1.23` 退出码 0）：5091 过、0 败、16 忽略；四种包与八份清单齐，338 个 ELF 至多要 GLIBC_2.28；`SHA256SUMS` 的散列 b58a515c。没有上传；这份包是打标签前建的，不发布，标签后以新克隆重建。包取回 Mac 一段还没演练
+  - CI 过（d7c0e3d3）：`pr.yml` 运行 52005174329 四项皆 success，CodeQL 为 success
+  - Mac 两端整轮重跑过（d7c0e3d3，退出码皆 0，2026-12-26T21:14:32Z 与 21:35:17Z）：各 4992 过、0 败、10 忽略；首轮败的两条这次都过
+  - 误派到 ExoRig 的 Windows 那轮也过（d7c0e3d3，20:38Z 至 21:01Z，5008 过、0 败、10 忽略，内核 b149cf81），只作参考；发布的 Windows 门在 `ely-windows` 上另跑
+  - Windows 内核改为迁移（lead 定）：给 Defender 加排除被自动检查拦下（它只认用户在本会话里的话），故不在 `ely-windows` 上重编，把 ExoRig 上编好的 b149cf81 整树搬过去，Defender 照常开着；以后在该机重编内核仍要那条排除
+  - Defender 排除 `C:\ely\ElyOffice\engines\lo-src` 已加（2026-12-26，用户在新主会话里批准），实时保护照常开着；0.1.23 仍用搬来的内核，不重编
+  - 待办：ExoRig 的两台 Windows 机器，等引擎包在 `ely-windows` 上解开、核过并跑通，只存在那里的日志等也取回并核过散列后，停机并删除（用户 2026-12-26 批准，只限这两台）
+  - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
