@@ -17,11 +17,20 @@ impl gpui::Render for Shown {
 }
 
 /// Waits for every report, the formula `selected` or not.
+#[track_caller]
 fn still(cx: &mut VisualTestContext, view: &Entity<LokView>, selected: bool) {
-    assert!(settle(cx, |app| {
+    let done = settle(cx, |app| {
         let view = view.read(app);
         view.reported(view.sent) && view.math_selected() == selected
-    }));
+    });
+    let (sent, reported, now) = cx.update(|_, app| {
+        let view = view.read(app);
+        (view.sent, view.reported(view.sent), view.math_selected())
+    });
+    assert!(
+        done,
+        "sent {sent}, reported {reported}, formula selected {now}, not {selected}"
+    );
 }
 
 /// A shown view, its `formula` selected, and its openings.
