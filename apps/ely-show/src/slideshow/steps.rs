@@ -130,56 +130,87 @@ mod tests {
         }
     }
 
-    /// Clicked as early as possible, a show is its preview.
-    #[test]
-    fn a_click_waits_for_whole_rounds_in_the_preview_too() {
-        let of = |start: &str, class: &str, repeat, duration| Effect {
+    fn one(start: &str, class: &str, hash: &str, times: (f64, f64, Option<f64>)) -> Effect {
+        let (delay, duration, repeat) = times;
+        Effect {
             preset: format!(
                 "ooo-{class}-fade-{}",
                 if class == "exit" { "out" } else { "in" }
             ),
             class: class.into(),
-            hash: "one".into(),
-            repeat,
+            hash: hash.into(),
+            delay,
             duration,
+            repeat,
             ..effect(start)
-        };
-        let counts = [Some(0.0), Some(0.5), Some(1.0), Some(1.5), None];
-        for (first, second) in counts.iter().flat_map(|a| counts.map(|b| (*a, b))) {
-            let list = [
-                of("click", "exit", first, 1.0),
-                of("click", "entrance", second, 0.25),
-                of("with", "exit", first, 0.4),
-                of("after", "entrance", second, 0.3),
-                of("click", "exit", Some(1.0), 0.5),
-            ];
-            let mut clicks = vec![0.0];
-            while clicks.len() < groups(&list).len() {
-                clicks.push(click_at(&list, &clicks, 0.0));
-            }
-            let times = |runs: Vec<Run>| -> Vec<_> {
-                (runs.iter()).map(|run| (run.begin, run.end)).collect()
-            };
-            assert_eq!(
-                times(schedule(&list)),
-                times(runs(&list, &clicks)),
-                "{first:?} and {second:?}"
-            );
         }
-        // Half a round goes out whole, then the next comes.
-        let list = [
-            of("click", "exit", Some(0.5), 1.0),
-            of("click", "entrance", Some(1.0), 0.25),
-        ];
+    }
+
+    /// A show clicked as early as can be.
+    fn hurried(list: &[Effect]) -> Vec<Run> {
+        let mut clicks = vec![0.0];
+        while clicks.len() < groups(list).len() {
+            clicks.push(click_at(list, &clicks, 0.0));
+        }
+        runs(list, &clicks)
+    }
+
+    #[test]
+    fn a_hurried_show_is_its_preview() {
+        let counts = [Some(0.0), Some(0.5), Some(1.0), Some(1.5), None];
+        let delays = [-0.25, 0.0, 0.3];
+        let mut tried = 0;
+        for (first, second) in counts.iter().flat_map(|a| counts.map(|b| (*a, b))) {
+            for at in 0..27 {
+                let late = [delays[at % 3], delays[at / 3 % 3], delays[at / 9]];
+                let [click, with, after] = late;
+                let letters = Effect {
+                    interval: 0.2,
+                    by: 2,
+                    units: 3,
+                    ..one("with", "entrance", "other", (with, 0.1, second))
+                };
+                let list = [
+                    one("click", "exit", "one", (0.0, 1.0, first)),
+                    one("click", "entrance", "one", (click, 0.25, second)),
+                    letters,
+                    one("after", "exit", "one", (after, 0.4, first)),
+                    one("after", "entrance", "one", (0.0, 0.3, second)),
+                    one("click", "exit", "one", (click, 0.5, Some(1.0))),
+                ];
+                assert_eq!(
+                    schedule(&list),
+                    hurried(&list),
+                    "{first:?} and {second:?}, late by {late:?}"
+                );
+                tried += 1;
+            }
+        }
+        assert_eq!(tried, 675);
+    }
+
+    /// The second click comes once the half round is whole.
+    #[test]
+    fn what_a_click_brings_back_stays_in_both() {
         let target = timeline::Target {
             hash: "one",
             visible: true,
             own: (0.0, 0.0, 1.0, 1.0),
             shape: (0.0, 0.0, 1.0, 1.0),
         };
-        let show = runs(&list, &[0.0, 0.0, click_at(&list, &[0.0, 0.0], 0.2)]);
-        for runs in [timeline::previewed(&list), show] {
-            assert!(timeline::object_look(&runs, &target, 9.0).visible);
+        let gone = one("click", "exit", "one", (0.0, 1.0, Some(0.5)));
+        let early = one("click", "entrance", "other", (-0.25, 0.1, Some(1.0)));
+        for rest in [
+            vec![one("click", "entrance", "one", (0.0, 0.25, Some(1.0)))],
+            vec![
+                early,
+                one("after", "entrance", "one", (0.0, 0.25, Some(1.0))),
+            ],
+        ] {
+            let list: Vec<Effect> = [gone.clone()].into_iter().chain(rest).collect();
+            for runs in [timeline::previewed(&list), hurried(&list)] {
+                assert!(timeline::object_look(&runs, &target, 9.0).visible);
+            }
         }
     }
 
