@@ -5,12 +5,14 @@ use std::io;
 mod analysis;
 pub mod csv;
 mod data;
+mod formula;
 mod page;
 pub mod range;
 pub mod structure;
 mod text;
 pub use analysis::*;
 pub use data::*;
+pub use formula::*;
 pub use page::*;
 
 /// The query for sizes and hidden flags of both axes.
@@ -401,7 +403,7 @@ pub fn cell_at(json: &str) -> io::Result<CellAt> {
 }
 
 /// `text` percent-encoded for a query value.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     text.bytes()
         .map(|byte| match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {

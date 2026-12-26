@@ -454,6 +454,7 @@ mod data;
 mod edges;
 mod editing;
 mod fonts;
+mod formula;
 mod kept;
 mod launch;
 mod links;

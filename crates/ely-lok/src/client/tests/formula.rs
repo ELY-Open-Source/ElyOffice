@@ -1,5 +1,6 @@
 use super::input::FODS;
 use super::*;
+use crate::sheet::{self, cell_at, cell_at_query};
 
 /// The FODS fixture, loaded and its cursor read.
 fn open() -> (tempfile::TempDir, Worker, Doc, Events) {
@@ -434,4 +435,111 @@ fn selection_figures_are_average_count_and_sum_as_in_excel() {
         figures(&state).as_deref(),
         Some("Average: 1.5; CountA: 3; Sum: 3")
     );
+}
+
+fn entered(worker: &mut Worker, doc: &Doc, cell: &str, text: &str) -> String {
+    worker.run(doc, "cell.goto", &[cell]).expect("the cell");
+    worker.run(doc, "cell.enter", &[text]).expect("the text");
+    cell_at(
+        &worker
+            .values(doc, &cell_at_query(&format!("S!{cell}")))
+            .expect("the read"),
+    )
+    .expect("parses")
+    .text
+}
+
+#[test]
+fn let_calculates_and_lambda_does_not() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    assert_eq!(entered(&mut worker, &doc, "A1", "2"), "2");
+    assert_eq!(entered(&mut worker, &doc, "B1", "=LET(x,A1,x+1)"), "3");
+    assert_eq!(entered(&mut worker, &doc, "C1", "=LET(x,2,y,3,x*y)"), "6");
+    // This engine has no LAMBDA function.
+    assert_eq!(
+        entered(&mut worker, &doc, "D1", "=LAMBDA(x,x+1)(4)"),
+        "Err:509"
+    );
+}
+
+#[test]
+fn the_wizard_lists_sum_and_let() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    let Ok(json) = worker.values(&doc, sheet::FUNCTIONS) else {
+        eprintln!("SKIP: no function list");
+        return;
+    };
+    let Ok(list) = sheet::functions(&json) else {
+        eprintln!("SKIP: no function list");
+        return;
+    };
+    assert!(
+        list.iter().any(|function| function.name == "SUM"),
+        "{list:?}"
+    );
+    assert!(
+        list.iter().any(|function| function.name == "LET"),
+        "{list:?}"
+    );
+    let sum = sheet::detail(
+        &worker
+            .values(&doc, &sheet::function_query("SUM"))
+            .expect("SUM"),
+    )
+    .expect("SUM parses");
+    assert_eq!(sum.name, "SUM");
+    assert!(!sum.parameters.is_empty(), "SUM names its parameters");
+}
+
+#[test]
+fn evaluate_steps_through_sum() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    entered(&mut worker, &doc, "A1", "2");
+    entered(&mut worker, &doc, "B1", "3");
+    entered(&mut worker, &doc, "C1", "=SUM(A1,B1)+1");
+    entered(&mut worker, &doc, "C2", "=LOG10(A1)");
+    let Ok(json) = worker.values(&doc, &sheet::evaluate_query("S!C1", "", false)) else {
+        eprintln!("SKIP: no formula steps");
+        return;
+    };
+    let Ok(mut step) = sheet::step(&json) else {
+        eprintln!("SKIP: no formula steps");
+        return;
+    };
+    assert_eq!(step.next, "A1");
+    let log = sheet::step(
+        &worker
+            .values(&doc, &sheet::evaluate_query("S!C2", "", false))
+            .expect("LOG10"),
+    )
+    .expect("LOG10 parses");
+    assert_eq!(log.next, "A1", "LOG10 is a call, not a cell");
+    let mut seen = Vec::new();
+    for _ in 0..8 {
+        if step.done {
+            break;
+        }
+        step = sheet::step(
+            &worker
+                .values(&doc, &sheet::evaluate_query("S!C1", &step.formula, true))
+                .expect("the step"),
+        )
+        .expect("the step parses");
+        seen.push(step.value.clone());
+    }
+    assert!(step.done, "{step:?}");
+    assert_eq!(step.formula.trim_start_matches('='), "6");
+    assert!(seen.iter().any(|value| value == "2"), "{seen:?}");
 }

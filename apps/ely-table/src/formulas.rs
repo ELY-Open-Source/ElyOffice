@@ -9,7 +9,11 @@ use crate::book::Book;
 use crate::dialog::Dialog;
 
 mod dialogs;
+mod steps;
+mod wizard;
 pub use dialogs::{define_dialog, names_dialog};
+pub use steps::evaluate_dialog;
+pub use wizard::wizard_dialog;
 
 actions!(
     table,
@@ -19,6 +23,8 @@ actions!(
         RecalculateAll,
         DefineName,
         ManageNames,
+        FunctionWizard,
+        EvaluateFormula,
         TraceError,
         TracePrecedents,
         TraceDependents,
@@ -35,6 +41,9 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::separator(),
         MenuItem::action(label("table.names.define"), DefineName),
         MenuItem::action(label("table.names.manage"), ManageNames),
+        MenuItem::separator(),
+        MenuItem::action(label("table.formula.wizard"), FunctionWizard),
+        MenuItem::action(label("table.formula.evaluate"), EvaluateFormula),
         MenuItem::separator(),
         MenuItem::action(label("table.trace.error"), TraceError),
         MenuItem::action(label("table.trace.precedents"), TracePrecedents),
@@ -60,6 +69,8 @@ pub fn bind(root: Div, cx: &mut Context<Book>) -> Div {
     root.on_action(cx.listener(|book, _: &AutoCalculate, _, cx| book.toggle_calculation(cx)))
         .on_action(cx.listener(|book, _: &DefineName, _, cx| book.ask_define(cx)))
         .on_action(cx.listener(|book, _: &ManageNames, _, cx| book.ask_names(cx)))
+        .on_action(cx.listener(|book, _: &FunctionWizard, _, cx| book.ask_wizard(cx)))
+        .on_action(cx.listener(|book, _: &EvaluateFormula, _, cx| book.ask_evaluate(cx)))
 }
 
 impl Book {
@@ -297,6 +308,198 @@ impl Book {
             }
         }
         cx.notify();
+    }
+
+    /// Opens the function wizard on the kernel's list.
+    pub(crate) fn ask_wizard(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.core.active() else {
+            let text = Book::text(cx, "command.blocked.no_document", &[]);
+            return self.toast(text, Severity::Warning, cx);
+        };
+        if !self.settled(id, cx) {
+            return self.when_settled(id, move |book, _, cx| book.ask_wizard(cx));
+        }
+        self.ask_in(
+            id,
+            |worker, doc| {
+                Ok((
+                    crate::cells::seen(worker, doc)?,
+                    sheet::functions(&worker.values(doc, sheet::FUNCTIONS)?)?,
+                ))
+            },
+            move |book, read, window, cx| {
+                let (seen, functions) = match read {
+                    Ok(read) => read,
+                    Err(_) => {
+                        let text = Book::text(cx, "table.formula.needs_kernel", &[]);
+                        return book.toast(text, Severity::Warning, cx);
+                    }
+                };
+                let search = cx.new(|cx| TextInput::new(window, cx));
+                cx.observe(&search, |_, _, cx| cx.notify()).detach();
+                book.open_dialog(Dialog::Wizard {
+                    tab: id,
+                    read: seen,
+                    functions,
+                    search,
+                    chosen: String::new(),
+                    detail: None,
+                    args: Vec::new(),
+                });
+                cx.notify();
+            },
+            cx,
+        );
+    }
+
+    /// Loads one function into the open wizard.
+    pub(crate) fn choose_function(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(Dialog::Wizard { tab, .. }) = &self.dialog else {
+            return;
+        };
+        let tab = *tab;
+        let name = name.to_string();
+        self.ask_in(
+            tab,
+            {
+                let name = name.clone();
+                move |worker, doc| {
+                    sheet::detail(&worker.values(doc, &sheet::function_query(&name))?)
+                }
+            },
+            move |book, read, window, cx| {
+                let detail = match read {
+                    Ok(detail) => detail,
+                    Err(error) => return book.engine_failed(&error.to_string(), cx),
+                };
+                let args = detail
+                    .parameters
+                    .iter()
+                    .map(|_| cx.new(|cx| TextInput::new(window, cx)))
+                    .collect();
+                if let Some(Dialog::Wizard {
+                    chosen,
+                    detail: slot,
+                    args: fields,
+                    ..
+                }) = &mut book.dialog
+                {
+                    *chosen = detail.name.clone();
+                    *slot = Some(detail);
+                    *fields = args;
+                }
+                cx.notify();
+            },
+            cx,
+        );
+    }
+
+    /// Writes the wizard's formula into the cursor cell.
+    pub(crate) fn insert_function(&mut self, cx: &mut Context<Self>) {
+        let Some(Dialog::Wizard {
+            tab,
+            read,
+            detail: Some(detail),
+            args,
+            ..
+        }) = &self.dialog
+        else {
+            return;
+        };
+        let tab = *tab;
+        let read = read.clone();
+        let formula = wizard::built(detail, args, cx);
+        self.dialog = None;
+        self.run_read(tab, read, vec![("cell.enter", vec![formula])], cx);
+    }
+
+    /// Opens step evaluation of the cursor formula.
+    pub(crate) fn ask_evaluate(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.core.active() else {
+            let text = Book::text(cx, "command.blocked.no_document", &[]);
+            return self.toast(text, Severity::Warning, cx);
+        };
+        if !self.settled(id, cx) {
+            return self.when_settled(id, move |book, _, cx| book.ask_evaluate(cx));
+        }
+        self.ask_in(
+            id,
+            |worker, doc| {
+                let seen = crate::cells::seen(worker, doc)?;
+                let marked: serde_json::Value =
+                    serde_json::from_str(&worker.values(doc, sheet::MARKED)?)
+                        .map_err(|error| std::io::Error::other(error.to_string()))?;
+                let address = marked["cursor"]
+                    .as_str()
+                    .ok_or_else(|| std::io::Error::other("no cursor"))?
+                    .to_string();
+                let step =
+                    sheet::step(&worker.values(doc, &sheet::evaluate_query(&address, "", false))?)?;
+                Ok((seen, address, step))
+            },
+            move |book, read, _, cx| {
+                let (seen, address, step) = match read {
+                    Ok(read) => read,
+                    Err(_) => {
+                        let text = Book::text(cx, "table.formula.needs_kernel", &[]);
+                        return book.toast(text, Severity::Warning, cx);
+                    }
+                };
+                book.open_dialog(Dialog::Evaluate {
+                    tab: id,
+                    read: seen,
+                    address,
+                    step,
+                });
+                cx.notify();
+            },
+            cx,
+        );
+    }
+
+    /// Evaluates the marked part and shows the rewritten formula.
+    pub(crate) fn step_formula(&mut self, cx: &mut Context<Self>) {
+        let Some(Dialog::Evaluate {
+            tab,
+            read,
+            address,
+            step,
+        }) = &self.dialog
+        else {
+            return;
+        };
+        let tab = *tab;
+        let read = read.clone();
+        let address = address.clone();
+        let formula = step.formula.clone();
+        self.ask_in(
+            tab,
+            move |worker, doc| {
+                if crate::cells::seen(worker, doc)? != read {
+                    return Ok(None);
+                }
+                Ok(Some(sheet::step(&worker.values(
+                    doc,
+                    &sheet::evaluate_query(&address, &formula, true),
+                )?)?))
+            },
+            move |book, read, _, cx| {
+                let step = match read {
+                    Ok(Some(step)) => step,
+                    Ok(None) => {
+                        book.dialog = None;
+                        let text = Book::text(cx, "office.error.changed", &[]);
+                        return book.toast(text, Severity::Warning, cx);
+                    }
+                    Err(error) => return book.engine_failed(&error.to_string(), cx),
+                };
+                if let Some(Dialog::Evaluate { step: slot, .. }) = &mut book.dialog {
+                    *slot = step;
+                }
+                cx.notify();
+            },
+            cx,
+        );
     }
 }
 

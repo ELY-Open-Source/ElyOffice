@@ -1,0 +1,538 @@
+From: Ely Office
+Subject: Calc LOK: function list, one function, formula steps
+
+The function wizard and step evaluation cannot open kernel dialogs.
+getCommandValues gains .uno:ElyFunctions, .uno:ElyFunction?name= and
+.uno:ElyEvaluate?address=&formula=&advance=. A step replaces the next
+reference or innermost call with the value Calc calculates there.
+LET calculates on this engine. LAMBDA does not.
+
+diff --git a/sc/Library_sc.mk b/sc/Library_sc.mk
+index 5960a50..c71b1a1 100644
+--- a/sc/Library_sc.mk
++++ b/sc/Library_sc.mk
+@@ -606,6 +606,7 @@ $(eval $(call gb_Library_add_exception_objects,sc,\
+     sc/source/ui/unoobj/defltuno \
+     sc/source/ui/unoobj/dispuno \
+     sc/source/ui/unoobj/docuno \
++    sc/source/ui/unoobj/elyformula \
+     sc/source/ui/unoobj/drdefuno \
+     sc/source/ui/unoobj/editsrc \
+     sc/source/ui/unoobj/eventuno \
+diff --git a/sc/source/ui/unoobj/docuno.cxx b/sc/source/ui/unoobj/docuno.cxx
+index 7347492..50d35ce 100644
+--- a/sc/source/ui/unoobj/docuno.cxx
++++ b/sc/source/ui/unoobj/docuno.cxx
+@@ -1340,10 +1340,15 @@ bool ScModelObj::supportsCommand(std::u16string_view rCommand)
+             u"ElyMacroSelection", u"ElyMacroRefusal",
+             u"ExternalLinks",    u"CellAt",             u"KeptResults",
+             u"ElyUpdateLinks",   u"RangeAt",            u"StructureAt",
+-            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt" };
++            u"SheetsAt",         u"ElyMarked",        u"ElyPivotAt",
++            u"ElyFunctions",     u"ElyFunction",      u"ElyEvaluate" };
+     return std::find(std::begin(aCommands), std::end(aCommands), rCommand) != std::end(aCommands);
+ }
+ 
++void ElyFunctions(tools::JsonWriter& rJson);
++void ElyFunction(tools::JsonWriter& rJson, std::string_view rCommand);
++void ElyEvaluate(tools::JsonWriter& rJson, ScDocument& rDoc, std::string_view rCommand);
++
+ void ScModelObj::getCommandValues(tools::JsonWriter& rJsonWriter, std::string_view rCommand)
+ {
+     if (pDocShell && rCommand == ".uno:DefinedNames")
+@@ -1419,6 +1424,12 @@ void ScModelObj::getCommandValues(tools::JsonWriter& rJsonWriter, std::string_vi
+         if (rCommand == ".uno:SheetProtection")
+             return lcl_SheetProtection(rJsonWriter, rDoc, nTab);
+     }
++    if (rCommand == ".uno:ElyFunctions")
++        return ElyFunctions(rJsonWriter);
++    if (o3tl::starts_with(rCommand, ".uno:ElyFunction?"))
++        return ElyFunction(rJsonWriter, rCommand);
++    if (pDocShell && o3tl::starts_with(rCommand, ".uno:ElyEvaluate"))
++        return ElyEvaluate(rJsonWriter, pDocShell->GetDocument(), rCommand);
+     if (pDocShell && o3tl::starts_with(rCommand, ".uno:ElyPivotAt"))
+     {
+         // Whether a sheet-qualified cell lies in a pivot table.
+diff --git a/sc/source/ui/unoobj/elyformula.cxx b/sc/source/ui/unoobj/elyformula.cxx
+new file mode 100644
+index 0000000..0e5625d
+--- /dev/null
++++ b/sc/source/ui/unoobj/elyformula.cxx
+@@ -0,0 +1,477 @@
++/* -*- Mode: C++; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- */
++/*
++ * LOK Calc reads for the function wizard and formula steps.
++ */
++
++#include <address.hxx>
++#include <compiler.hxx>
++#include <document.hxx>
++#include <formulacell.hxx>
++#include <funcdesc.hxx>
++#include <global.hxx>
++
++#include <formula/errorcodes.hxx>
++#include <formula/funcvarargs.h>
++#include <rtl/math.hxx>
++#include <sfx2/lokhelper.hxx>
++#include <tools/json_writer.hxx>
++
++#include <algorithm>
++#include <map>
++#include <string_view>
++
++namespace
++{
++bool lcl_Space(sal_Unicode c) { return c == ' ' || c == '\t'; }
++
++bool lcl_IdentStart(sal_Unicode c)
++{
++    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '$';
++}
++
++bool lcl_Ident(sal_Unicode c)
++{
++    return lcl_IdentStart(c) || (c >= '0' && c <= '9') || c == '.';
++}
++
++sal_Int32 lcl_Skip(const OUString& rText, sal_Int32 nAt, sal_Int32 nEnd)
++{
++    while (nAt < nEnd && lcl_Space(rText[nAt]))
++        ++nAt;
++    return nAt;
++}
++
++/// End of a quoted string, or nAt.
++sal_Int32 lcl_StringEnd(const OUString& rText, sal_Int32 nAt, sal_Int32 nEnd)
++{
++    if (nAt >= nEnd || rText[nAt] != '"')
++        return nAt;
++    ++nAt;
++    while (nAt < nEnd)
++    {
++        if (rText[nAt] == '"')
++        {
++            if (nAt + 1 < nEnd && rText[nAt + 1] == '"')
++                nAt += 2;
++            else
++                return nAt + 1;
++        }
++        else
++            ++nAt;
++    }
++    return nEnd;
++}
++
++sal_Int32 lcl_Match(const OUString& rText, sal_Int32 nOpen, sal_Int32 nEnd)
++{
++    sal_Int32 nDepth = 0;
++    for (sal_Int32 nAt = nOpen; nAt < nEnd; ++nAt)
++    {
++        if (rText[nAt] == '"')
++        {
++            nAt = lcl_StringEnd(rText, nAt, nEnd) - 1;
++            continue;
++        }
++        if (rText[nAt] == '(')
++            ++nDepth;
++        else if (rText[nAt] == ')')
++        {
++            --nDepth;
++            if (nDepth == 0)
++                return nAt;
++        }
++    }
++    return -1;
++}
++
++bool lcl_Literal(const OUString& rText)
++{
++    OUString aText = rText.trim();
++    if (aText.isEmpty())
++        return true;
++    if (aText[0] == '"')
++        return lcl_StringEnd(aText, 0, aText.getLength()) == aText.getLength();
++    if (aText.startsWith("Err:") || aText.startsWith("#") || aText.startsWith("{"))
++        return true;
++    if (aText.equalsIgnoreAsciiCase("TRUE") || aText.equalsIgnoreAsciiCase("FALSE"))
++        return true;
++    rtl_math_ConversionStatus eStatus = rtl_math_ConversionStatus_Ok;
++    sal_Int32 nParsed = 0;
++    rtl::math::stringToDouble(aText, '.', ',', &eStatus, &nParsed);
++    return eStatus == rtl_math_ConversionStatus_Ok && nParsed == aText.getLength();
++}
++
++bool lcl_Bound(const OUString& rText, sal_Int32 nAt, sal_Int32 nFrom)
++{
++    if (nAt <= nFrom)
++        return true;
++    const sal_Unicode cPrev = rText[nAt - 1];
++    return !lcl_Ident(cPrev);
++}
++
++/// A cell or range at nAt.
++bool lcl_RefAt(const OUString& rText, sal_Int32 nAt, sal_Int32 nEnd, ScDocument& rDoc,
++               sal_Int32& rStop)
++{
++    sal_Int32 nScan = nAt;
++    if (nScan < nEnd && rText[nScan] == '\'')
++    {
++        ++nScan;
++        while (nScan < nEnd && rText[nScan] != '\'')
++            ++nScan;
++        if (nScan >= nEnd)
++            return false;
++        ++nScan;
++    }
++    else
++    {
++        while (nScan < nEnd && lcl_Ident(rText[nScan]) && rText[nScan] != '$')
++            ++nScan;
++    }
++    if (nScan < nEnd && rText[nScan] == '!')
++        nScan = lcl_Skip(rText, nScan + 1, nEnd);
++    if (nScan < nEnd && rText[nScan] == '$')
++        ++nScan;
++    const sal_Int32 nLetters = nScan;
++    while (nScan < nEnd && ((rText[nScan] >= 'A' && rText[nScan] <= 'Z')
++                            || (rText[nScan] >= 'a' && rText[nScan] <= 'z')))
++        ++nScan;
++    if (nScan == nLetters)
++        return false;
++    if (nScan < nEnd && rText[nScan] == '$')
++        ++nScan;
++    const sal_Int32 nDigits = nScan;
++    while (nScan < nEnd && rText[nScan] >= '0' && rText[nScan] <= '9')
++        ++nScan;
++    if (nScan == nDigits)
++        return false;
++    if (nScan < nEnd && rText[nScan] == ':')
++    {
++        sal_Int32 nRange = 0;
++        if (!lcl_RefAt(rText, nScan + 1, nEnd, rDoc, nRange))
++            return false;
++        nScan = nRange;
++    }
++    // LOG10( is a call, not a cell.
++    const sal_Int32 nAfter = lcl_Skip(rText, nScan, nEnd);
++    if (nAfter < nEnd && (rText[nAfter] == '(' || lcl_Ident(rText[nAfter])))
++        return false;
++    const OUString aPiece = rText.copy(nAt, nScan - nAt);
++    const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
++    ScRange aRange;
++    ScAddress aPos;
++    const bool bRange = aPiece.indexOf(':') >= 0;
++    const ScRefFlags nFlags = bRange ? aRange.Parse(aPiece, rDoc, aDetails)
++                                     : aPos.Parse(aPiece, rDoc, aDetails);
++    if (!(nFlags & ScRefFlags::VALID))
++        return false;
++    rStop = nScan;
++    return true;
++}
++
++/// Next reference or innermost call.
++bool lcl_Next(const OUString& rText, sal_Int32 nFrom, sal_Int32 nTo, ScDocument& rDoc,
++              sal_Int32& rStart, sal_Int32& rStop)
++{
++    sal_Int32 nCallStart = -1;
++    sal_Int32 nCallStop = -1;
++    for (sal_Int32 nAt = nFrom; nAt < nTo; ++nAt)
++    {
++        if (rText[nAt] == '"')
++        {
++            nAt = lcl_StringEnd(rText, nAt, nTo) - 1;
++            continue;
++        }
++        if (!lcl_Bound(rText, nAt, nFrom))
++            continue;
++        sal_Int32 nRefStop = 0;
++        if (lcl_RefAt(rText, nAt, nTo, rDoc, nRefStop))
++        {
++            rStart = nAt;
++            rStop = nRefStop;
++            return true;
++        }
++        if (!lcl_IdentStart(rText[nAt]) || rText[nAt] == '$')
++            continue;
++        sal_Int32 nName = nAt + 1;
++        while (nName < nTo && lcl_Ident(rText[nName]))
++            ++nName;
++        const sal_Int32 nOpen = lcl_Skip(rText, nName, nTo);
++        if (nOpen >= nTo || rText[nOpen] != '(')
++        {
++            nAt = nName - 1;
++            continue;
++        }
++        const sal_Int32 nClose = lcl_Match(rText, nOpen, nTo);
++        if (nClose < 0)
++            return false;
++        bool bNested = false;
++        for (sal_Int32 nIn = nOpen + 1; nIn < nClose; ++nIn)
++        {
++            if (rText[nIn] == '"')
++            {
++                nIn = lcl_StringEnd(rText, nIn, nClose) - 1;
++                continue;
++            }
++            if (rText[nIn] == '(')
++                bNested = true;
++        }
++        // The first call with no call inside it.
++        if (!bNested && nCallStart < 0)
++        {
++            nCallStart = nAt;
++            nCallStop = nClose + 1;
++        }
++        nAt = nName - 1;
++    }
++    if (nCallStart >= 0)
++    {
++        rStart = nCallStart;
++        rStop = nCallStop;
++        return true;
++    }
++    return false;
++}
++
++OUString lcl_Number(double fValue)
++{
++    return rtl::math::doubleToUString(fValue, rtl_math_StringFormat_G, 15, '.', true);
++}
++
++OUString lcl_Quoted(OUString aText)
++{
++    aText = aText.replaceAll("\"", "\"\"");
++    return "\"" + aText + "\"";
++}
++
++OUString lcl_Cell(ScDocument& rDoc, const ScAddress& rPos)
++{
++    const FormulaError nErr = rDoc.GetErrCode(rPos);
++    if (nErr != FormulaError::NONE)
++        return ScGlobal::GetErrorString(nErr);
++    if (rDoc.HasValueData(rPos))
++        return lcl_Number(rDoc.GetValue(rPos));
++    if (rDoc.HasStringData(rPos.Col(), rPos.Row(), rPos.Tab()))
++        return lcl_Quoted(rDoc.GetString(rPos));
++    return u"0"_ustr;
++}
++
++OUString lcl_Call(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula)
++{
++    OUString aFormula = rFormula;
++    if (!aFormula.startsWith("="))
++        aFormula = "=" + aFormula;
++    ScFormulaCell aCell(rDoc, rPos, aFormula, rDoc.GetGrammar());
++    const FormulaError nErr = aCell.GetErrCode();
++    if (nErr != FormulaError::NONE)
++        return aCell.GetResultString().getString();
++    if (aCell.IsValue())
++        return lcl_Number(aCell.GetValue());
++    return lcl_Quoted(aCell.GetResultString().getString());
++}
++
++/// A reference value, or the calculated call.
++OUString lcl_Value(ScDocument& rDoc, const ScAddress& rPos, const OUString& rPiece)
++{
++    const ScAddress::Details aDetails(rDoc.GetAddressConvention(), rPos);
++    if (rPiece.indexOf('(') < 0)
++    {
++        if (rPiece.indexOf(':') >= 0)
++        {
++            ScRange aRange;
++            if (aRange.Parse(rPiece, rDoc, aDetails) & ScRefFlags::VALID
++                && aRange.aStart.Tab() == aRange.aEnd.Tab())
++            {
++                const SCCOL nCols = aRange.aEnd.Col() - aRange.aStart.Col() + 1;
++                const SCROW nRows = aRange.aEnd.Row() - aRange.aStart.Row() + 1;
++                if (nCols > 0 && nRows > 0 && sal_Int64(nCols) * nRows <= 256)
++                {
++                    const sal_Unicode cCol = ScCompiler::GetNativeSymbolChar(ocArrayColSep);
++                    const sal_Unicode cRow = ScCompiler::GetNativeSymbolChar(ocArrayRowSep);
++                    OUString aOut("{");
++                    for (SCROW nRow = aRange.aStart.Row(); nRow <= aRange.aEnd.Row(); ++nRow)
++                    {
++                        if (nRow != aRange.aStart.Row())
++                            aOut += OUStringChar(cRow);
++                        for (SCCOL nCol = aRange.aStart.Col(); nCol <= aRange.aEnd.Col(); ++nCol)
++                        {
++                            if (nCol != aRange.aStart.Col())
++                                aOut += OUStringChar(cCol);
++                            aOut += lcl_Cell(rDoc, ScAddress(nCol, nRow, aRange.aStart.Tab()));
++                        }
++                    }
++                    return aOut + "}";
++                }
++            }
++        }
++        else
++        {
++            ScAddress aAt;
++            if (aAt.Parse(rPiece, rDoc, aDetails) & ScRefFlags::VALID)
++                return lcl_Cell(rDoc, aAt);
++        }
++    }
++    return lcl_Call(rDoc, rPos, rPiece);
++}
++
++OUString lcl_Follow(const OUString& rFormula, ScDocument& rDoc)
++{
++    OUString aBody = rFormula;
++    if (aBody.startsWith("="))
++        aBody = aBody.copy(1);
++    if (lcl_Literal(aBody) || aBody.trim().isEmpty())
++        return OUString();
++    sal_Int32 nStart = 0;
++    sal_Int32 nStop = 0;
++    const sal_Int32 nFrom = rFormula.startsWith("=") ? 1 : 0;
++    if (lcl_Next(rFormula, nFrom, rFormula.getLength(), rDoc, nStart, nStop))
++        return rFormula.copy(nStart, nStop - nStart);
++    return rFormula.copy(nFrom, rFormula.getLength() - nFrom);
++}
++
++const ScFuncDesc* lcl_Find(std::u16string_view rName)
++{
++    const ScFunctionList* pList = ScGlobal::GetStarCalcFunctionList();
++    if (!pList)
++        return nullptr;
++    const OUString aWant(rName);
++    for (sal_uInt32 i = 0; i < pList->GetCount(); ++i)
++    {
++        const ScFuncDesc* pDesc = pList->GetFunction(i);
++        if (pDesc && pDesc->getFunctionName().equalsIgnoreAsciiCase(aWant))
++            return pDesc;
++    }
++    return nullptr;
++}
++
++/// Named parameters. VAR_ARGS counts are not a length.
++sal_uInt32 lcl_Named(const ScFuncDesc& rDesc)
++{
++    const sal_uInt32 nCount = rDesc.getParameterCount();
++    if (nCount >= PAIRED_VAR_ARGS)
++        return nCount - PAIRED_VAR_ARGS + 2;
++    if (nCount >= VAR_ARGS)
++        return nCount - VAR_ARGS + 1;
++    return nCount;
++}
++}
++
++void ElyFunctions(tools::JsonWriter& rJson)
++{
++    rJson.put("commandName", ".uno:ElyFunctions");
++    const ScFunctionList* pList = ScGlobal::GetStarCalcFunctionList();
++    auto aFunctions = rJson.startArray("functions");
++    if (!pList)
++        return;
++    for (sal_uInt32 i = 0; i < pList->GetCount(); ++i)
++    {
++        const ScFuncDesc* pDesc = pList->GetFunction(i);
++        if (!pDesc)
++            continue;
++        const OUString aName = pDesc->getFunctionName();
++        if (aName.isEmpty())
++            continue;
++        // LET stays listed: the engine calculates it.
++        if (pDesc->isHidden() && !aName.equalsIgnoreAsciiCase("LET"))
++            continue;
++        auto aOne = rJson.startStruct();
++        rJson.put("name", aName);
++        rJson.put("category", pDesc->getCategory() ? pDesc->getCategory()->getName() : OUString());
++        rJson.put("signature", pDesc->getSignature());
++    }
++}
++
++void ElyFunction(tools::JsonWriter& rJson, std::string_view rCommand)
++{
++    rJson.put("commandName", ".uno:ElyFunction");
++    const std::map<OUString, OUString> aMap
++        = SfxLokHelper::parseCommandParameters(OUString::fromUtf8(rCommand));
++    const auto it = aMap.find(u"name"_ustr);
++    if (it == aMap.end())
++        return;
++    const ScFuncDesc* pDesc = lcl_Find(it->second);
++    if (!pDesc)
++    {
++        rJson.put("error", "name");
++        return;
++    }
++    pDesc->initArgumentInfo();
++    rJson.put("name", pDesc->getFunctionName());
++    rJson.put("description", pDesc->getDescription());
++    rJson.put("signature", pDesc->getSignature());
++    auto aParams = rJson.startArray("parameters");
++    const sal_uInt32 nShow = std::min<sal_uInt32>(lcl_Named(*pDesc), 8);
++    for (sal_uInt32 i = 0; i < nShow; ++i)
++    {
++        auto aOne = rJson.startStruct();
++        rJson.put("name", pDesc->getParameterName(i));
++        rJson.put("description", pDesc->getParameterDescription(i));
++        rJson.put("optional", pDesc->isParameterOptional(i));
++    }
++}
++
++void ElyEvaluate(tools::JsonWriter& rJson, ScDocument& rDoc, std::string_view rCommand)
++{
++    rJson.put("commandName", ".uno:ElyEvaluate");
++    const std::map<OUString, OUString> aMap
++        = SfxLokHelper::parseCommandParameters(OUString::fromUtf8(rCommand));
++    const auto aAddress = aMap.find(u"address"_ustr);
++    if (aAddress == aMap.end())
++    {
++        rJson.put("error", "address");
++        return;
++    }
++    const ScAddress::Details aDetails(rDoc.GetAddressConvention(), 0, 0);
++    ScAddress aPos;
++    const ScRefFlags nFlags = aPos.Parse(aAddress->second, rDoc, aDetails);
++    if (!(nFlags & ScRefFlags::VALID) || !(nFlags & ScRefFlags::TAB_3D) || !rDoc.HasTable(aPos.Tab()))
++    {
++        rJson.put("error", "address");
++        return;
++    }
++    OUString aFormula;
++    const auto aGiven = aMap.find(u"formula"_ustr);
++    if (aGiven != aMap.end() && !aGiven->second.isEmpty())
++        aFormula = aGiven->second;
++    else if (rDoc.GetCellType(aPos) == CELLTYPE_FORMULA)
++        aFormula = rDoc.GetFormula(aPos.Col(), aPos.Row(), aPos.Tab());
++    else
++        aFormula = rDoc.GetInputString(aPos.Col(), aPos.Row(), aPos.Tab());
++    const auto aAdvance = aMap.find(u"advance"_ustr);
++    const bool bAdvance = aAdvance != aMap.end() && aAdvance->second == "1";
++    OUString aBody = aFormula;
++    if (aBody.startsWith("="))
++        aBody = aBody.copy(1);
++    if (lcl_Literal(aBody) || aBody.trim().isEmpty())
++    {
++        rJson.put("formula", aFormula);
++        rJson.put("next", "");
++        rJson.put("value", aBody.trim());
++        rJson.put("done", true);
++        return;
++    }
++    const OUString aNext = lcl_Follow(aFormula, rDoc);
++    if (!bAdvance)
++    {
++        rJson.put("formula", aFormula);
++        rJson.put("next", aNext);
++        rJson.put("value", "");
++        rJson.put("done", false);
++        return;
++    }
++    sal_Int32 nStart = 0;
++    sal_Int32 nStop = 0;
++    const sal_Int32 nFrom = aFormula.startsWith("=") ? 1 : 0;
++    if (!lcl_Next(aFormula, nFrom, aFormula.getLength(), rDoc, nStart, nStop))
++    {
++        nStart = nFrom;
++        nStop = aFormula.getLength();
++    }
++    const OUString aValue = lcl_Value(rDoc, aPos, aFormula.copy(nStart, nStop - nStart));
++    const OUString aShown = aFormula.replaceAt(nStart, nStop - nStart, aValue);
++    const bool bDone = lcl_Literal(aShown.startsWith("=") ? aShown.copy(1) : aShown);
++    rJson.put("formula", aShown);
++    rJson.put("next", bDone ? OUString() : lcl_Follow(aShown, rDoc));
++    rJson.put("value", aValue);
++    rJson.put("done", bDone);
++}
