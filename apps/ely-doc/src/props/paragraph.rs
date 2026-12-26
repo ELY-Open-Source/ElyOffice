@@ -1,7 +1,7 @@
 //! The paragraph group: alignment, spacing, borders, flow, tabs (DOC-03).
 
 use ely_gpui_component::{
-    buttons::Button,
+    buttons::{Button, ToggleButton, ToggleItem},
     data_display::PropertyGroup,
     forms::{Choice, NumberInput, Select},
     primitives::IconName,
@@ -21,11 +21,48 @@ pub(super) const SPACING: &str = ".uno:ULSpacing";
 
 /// The kernel's first-line state: "hundredths,unit".
 pub(super) const FIRST_LINE: &str = ".uno:ElyFirstLineChars";
+/// Direct paragraph indents: "left,right,first" in twips.
+pub(super) const PARA_INDENT: &str = ".uno:ElyParaIndent";
 /// Characters the field takes, as the command does.
 const FIRST_LINE_RANGE: std::ops::RangeInclusive<f64> = -20.0..=20.0;
 
 /// Twips in one centimeter.
 const TWIPS_PER_CM: f64 = 567.0;
+/// Standard hanging indent (0.5 in) in twips.
+const HANGING_TWIPS: &str = "720";
+
+/// Reads "left,right,first" in twips; "?" is mixed.
+pub(super) fn parse_para_indent(state: &str) -> Option<[Option<i32>; 3]> {
+    let mut parts = state.split(',');
+    let side = |raw: &str| -> Option<Option<i32>> {
+        if raw == "?" {
+            Some(None)
+        } else {
+            Some(Some(raw.parse::<i32>().ok()?))
+        }
+    };
+    let values = [
+        side(parts.next()?)?,
+        side(parts.next()?)?,
+        side(parts.next()?)?,
+    ];
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(values)
+}
+
+/// Reads `.uno:LineSpacing` ("mode,height") into mode and value.
+pub(super) fn parse_line_spacing(state: &str) -> Option<(LineMode, f64)> {
+    let (mode, height) = state.split_once(',')?;
+    let height: i32 = height.parse().ok()?;
+    match mode {
+        "0" => Some((LineMode::Multiple, f64::from(height) / 100.0)),
+        "1" => Some((LineMode::AtLeast, f64::from(height) * 72.0 / 2540.0)),
+        "3" => Some((LineMode::Exact, f64::from(height) * 72.0 / 2540.0)),
+        _ => None,
+    }
+}
 
 /// Custom line spacing mode for `.uno:LineSpacing`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -126,15 +163,25 @@ impl Props {
                 cx,
             ),
         ]);
-        let spacing_off = self.state(".uno:SpacePara1", cx).as_deref() == Some("disabled");
-        let this = cx.entity();
-        let line_115 = guarded(
-            Button::new("paragraph.spacing_115", "1.15")
-                .size(ControlSize::Sm)
-                .on_click(move |_, _, cx| send(&this, "paragraph.spacing_115", &[], cx)),
-            "paragraph.spacing_115",
-            spacing_off.then(|| tip("doc.why.selection")),
-        );
+        let line_115 = if self.state(".uno:SpacePara115", cx).is_some() {
+            toggle(
+                self,
+                "paragraph.spacing_115",
+                (None, "1.15"),
+                ("", "doc.why.selection"),
+                cx,
+            )
+        } else {
+            let spacing_off = self.state(".uno:SpacePara1", cx).as_deref() == Some("disabled");
+            let this = cx.entity();
+            guarded(
+                Button::new("paragraph.spacing_115", "1.15")
+                    .size(ControlSize::Sm)
+                    .on_click(move |_, _, cx| send(&this, "paragraph.spacing_115", &[], cx)),
+                "paragraph.spacing_115",
+                spacing_off.then(|| tip("doc.why.selection")),
+            )
+        };
         let line = row([
             toggle(
                 self,
@@ -189,7 +236,7 @@ impl Props {
                 cx,
             ),
         ]);
-        PropertyGroup::new(tip("doc.props.paragraph"))
+        let mut group = PropertyGroup::new(tip("doc.props.paragraph"))
             .row(tip("doc.props.align"), align)
             .row(
                 tip("doc.props.indent"),
@@ -209,7 +256,30 @@ impl Props {
                         cx,
                     ),
                 ]),
-            )
+            );
+        if let Some(indents) = self
+            .state(PARA_INDENT, cx)
+            .as_deref()
+            .and_then(parse_para_indent)
+        {
+            group = group
+                .row(
+                    tip("doc.props.indent_left"),
+                    self.direct_indent_field("left", "doc.props.indent_left", indents[0], cx),
+                )
+                .row(
+                    tip("doc.props.indent_right"),
+                    self.direct_indent_field("right", "doc.props.indent_right", indents[1], cx),
+                )
+                .row(
+                    tip("doc.props.indent_first"),
+                    row([
+                        self.direct_indent_field("first", "doc.props.indent_first", indents[2], cx),
+                        self.hanging_button(indents[2], cx),
+                    ]),
+                );
+        }
+        group
             .row(tip("doc.props.first_line"), self.first_line_field(cx))
             .row(tip("doc.props.line"), line)
             .row(tip("doc.props.line_custom"), self.custom_line_spacing(cx))
@@ -235,17 +305,37 @@ impl Props {
             )
             .row(
                 tip("doc.props.keep_next"),
-                self.flow_buttons("keep-next", "paragraph.keep_next", ("true", "false"), cx),
+                self.flow_control(
+                    "keep-next",
+                    ".uno:ParaKeepTogether",
+                    "paragraph.keep_next",
+                    ("true", "false"),
+                    false,
+                    cx,
+                ),
             )
             .row(
                 tip("doc.props.keep_lines"),
-                self.flow_buttons("keep-lines", "paragraph.split", ("false", "true"), cx),
+                self.flow_control(
+                    "keep-lines",
+                    ".uno:ParaSplit",
+                    "paragraph.split",
+                    ("false", "true"),
+                    true,
+                    cx,
+                ),
             )
     }
 
     /// Custom line spacing: multiple, at least or exact.
     fn custom_line_spacing(&self, cx: &Context<Self>) -> AnyElement {
         let this = cx.entity();
+        let live = self
+            .state(".uno:LineSpacing", cx)
+            .as_deref()
+            .and_then(parse_line_spacing);
+        let active_mode = live.map_or(self.line_mode, |(mode, _)| mode);
+        let active_value = live.map_or(self.line_value, |(_, value)| value);
         let mode = Select::new(
             "doc-props-line-mode",
             [
@@ -255,7 +345,7 @@ impl Props {
             ],
         )
         .label(Docs::text(cx, "doc.props.line_custom", &[]))
-        .selected(self.line_mode.key())
+        .selected(active_mode.key())
         .size(ControlSize::Sm)
         .on_change({
             let this = this.clone();
@@ -273,12 +363,11 @@ impl Props {
                 })
             }
         });
-        let (min, max, step, precision) = match self.line_mode {
+        let (min, max, step, precision) = match active_mode {
             LineMode::Multiple => (0.5, 10.0, 0.05, 2),
             LineMode::AtLeast | LineMode::Exact => (1.0, 200.0, 1.0, 1),
         };
-        let line_mode = self.line_mode;
-        let value = NumberInput::new("doc-props-line-value", self.line_value)
+        let value = NumberInput::new("doc-props-line-value", active_value)
             .label(Docs::text(cx, "doc.props.line_custom", &[]))
             .range(min, max)
             .step(step)
@@ -291,8 +380,9 @@ impl Props {
             .on_commit({
                 let this = this.clone();
                 move |value, _, cx| {
-                    let (mode, height) = line_spacing_args(line_mode, value);
+                    let (mode, height) = line_spacing_args(active_mode, value);
                     this.update(cx, |props, cx| {
+                        props.line_mode = active_mode;
                         props.line_value = value;
                         props.run("paragraph.line_spacing", &[mode, &height], cx)
                     })
@@ -317,14 +407,100 @@ impl Props {
         ])
     }
 
-    /// On and Off buttons for one paragraph flow flag.
-    fn flow_buttons(
+    /// Direct left, right or first-line indent in centimeters.
+    fn direct_indent_field(
         &self,
-        id: &'static str,
-        command: &'static str,
-        (on, off): (&'static str, &'static str),
+        side: &'static str,
+        label_key: &str,
+        twips: Option<i32>,
         cx: &Context<Self>,
     ) -> AnyElement {
+        let cm = twips.map_or(0.0, |v| f64::from(v) / TWIPS_PER_CM);
+        let this = cx.entity();
+        let field = NumberInput::new(SharedString::from(format!("doc-props-indent-{side}")), cm)
+            .label(Docs::text(cx, label_key, &[]))
+            .range(-20.0, 20.0)
+            .step(0.25)
+            .precision(2)
+            .size(ControlSize::Sm)
+            .on_commit(move |wanted, _, cx| {
+                let next = (wanted * TWIPS_PER_CM).round() as i32;
+                if twips == Some(next) {
+                    return;
+                }
+                let value = next.to_string();
+                this.update(cx, |props, cx| {
+                    props.run("paragraph.indent_set", &[side, &value], cx)
+                })
+            });
+        let field = match twips {
+            Some(_) => field,
+            None => field.blank(Docs::text(cx, "office.props.mixed", &[])),
+        };
+        div().w_full().max_w_32().child(field).into_any_element()
+    }
+
+    /// Toggles a standard hanging indent in one undo step.
+    fn hanging_button(&self, first_twips: Option<i32>, cx: &Context<Self>) -> AnyElement {
+        let active = first_twips.is_some_and(|v| v < 0);
+        let this = cx.entity();
+        let label = Docs::text(cx, "doc.props.indent_hanging", &[]);
+        let item = ToggleItem::new("doc-props-indent-hanging")
+            .label(label.clone())
+            .name(label);
+        ToggleButton::new("doc-props-indent-hanging", item, active)
+            .mixed(first_twips.is_none())
+            .size(ControlSize::Sm)
+            .on_toggle(move |_, _, cx| {
+                let target = if active { "0" } else { HANGING_TWIPS };
+                send(&this, "paragraph.indent_set", &["hanging", target], cx)
+            })
+            .into_any_element()
+    }
+
+    /// Live toggle when kernel reports state, else On/Off buttons.
+    fn flow_control(
+        &self,
+        id: &'static str,
+        uno: &'static str,
+        command: &'static str,
+        (on, off): (&'static str, &'static str),
+        invert: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        if let Some(state) = self.state(uno, cx) {
+            let mixed = state.as_ref() == ely_lok::MIXED;
+            let disabled = state.as_ref() == "disabled";
+            let raw_true = state.as_ref() == "true";
+            let active = if invert {
+                state.as_ref() == "false"
+            } else {
+                raw_true
+            };
+            let this = cx.entity();
+            let label = Docs::text(
+                cx,
+                if active {
+                    "doc.props.on"
+                } else {
+                    "doc.props.off"
+                },
+                &[],
+            );
+            let key = SharedString::from(format!("doc-props-{id}"));
+            let item = ToggleItem::new(key.clone())
+                .label(label.clone())
+                .name(label);
+            return ToggleButton::new(key, item, active)
+                .mixed(mixed)
+                .disabled(disabled)
+                .size(ControlSize::Sm)
+                .on_toggle(move |_, _, cx| {
+                    let target = if active { off } else { on };
+                    send(&this, command, &[target], cx)
+                })
+                .into_any_element();
+        }
         let this = cx.entity();
         let make = |suffix: &'static str, key: &str, value: &'static str| {
             let this = this.clone();
@@ -526,7 +702,9 @@ impl Props {
 
 #[cfg(test)]
 mod tests {
-    use super::{LineMode, line_spacing_args};
+    use super::{
+        HANGING_TWIPS, LineMode, line_spacing_args, parse_line_spacing, parse_para_indent,
+    };
 
     #[test]
     fn custom_line_spacing_maps_units_to_kernel_args() {
@@ -542,5 +720,23 @@ mod tests {
             line_spacing_args(LineMode::Exact, 14.0),
             ("3", "494".into())
         );
+    }
+
+    #[test]
+    fn live_indent_and_line_spacing_states_parse() {
+        assert_eq!(
+            parse_para_indent("567,0,-567"),
+            Some([Some(567), Some(0), Some(-567)])
+        );
+        assert_eq!(
+            parse_para_indent("567,?,0"),
+            Some([Some(567), None, Some(0)])
+        );
+        assert_eq!(parse_para_indent("567,0"), None);
+        assert_eq!(HANGING_TWIPS, "720");
+        assert_eq!(parse_line_spacing("0,130"), Some((LineMode::Multiple, 1.3)));
+        let (mode, pt) = parse_line_spacing("3,494").expect("exact");
+        assert_eq!(mode, LineMode::Exact);
+        assert!((pt - 14.0).abs() < 0.05);
     }
 }

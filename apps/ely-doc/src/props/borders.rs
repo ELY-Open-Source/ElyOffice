@@ -1,12 +1,12 @@
 //! Paragraph borders: line style, width, color and edges.
 
 use ely_gpui_component::{
-    buttons::Button,
+    buttons::{Button, ToggleButton, ToggleItem},
     forms::{Choice, ColorPalette, ColorSwatch, Select},
     overlays::Popover,
     theme::ControlSize,
 };
-use ely_office::panel::row;
+use ely_office::panel::{Panel as _, row};
 use gpui::{AnyElement, Context, Hsla, IntoElement as _, SharedString, rgb};
 
 use super::Props;
@@ -51,6 +51,34 @@ const PRESETS: [(&str, &str); 6] = [
     ("xxxx", "doc.props.borders_none"),
 ];
 
+/// Parses `.uno:BorderOuter` ("L;R;T;B") into active edge flags.
+pub(super) fn parse_border_edges(state: &str) -> Option<[bool; 4]> {
+    let mut parts = state.split(';');
+    let edges = [
+        parts.next()? != "none",
+        parts.next()? != "none",
+        parts.next()? != "none",
+        parts.next()? != "none",
+    ];
+    if parts.next().is_some() {
+        return None;
+    }
+    Some(edges)
+}
+
+/// Whether `marks` matches the live outer edges.
+fn preset_active(marks: &str, edges: [bool; 4]) -> bool {
+    match marks {
+        "1111" => edges.iter().all(|&on| on),
+        "xxxx" => edges.iter().all(|&on| !on),
+        "1000" => edges[0],
+        "0100" => edges[1],
+        "0010" => edges[2],
+        "0001" => edges[3],
+        _ => false,
+    }
+}
+
 /// The line the paragraph border buttons draw.
 #[derive(Clone, Copy)]
 pub(super) struct Line {
@@ -90,9 +118,12 @@ impl Line {
 impl Props {
     /// The paragraph border preset buttons.
     pub(super) fn border_edges(&self, cx: &Context<Self>) -> AnyElement {
+        let state = self.state(".uno:BorderOuter", cx);
+        let mixed = state.as_deref() == Some(ely_lok::MIXED);
+        let live = state.as_deref().and_then(parse_border_edges);
         row(PRESETS
             .iter()
-            .map(|(marks, key)| self.border_edge_button(marks, key, cx)))
+            .map(|(marks, key)| self.border_edge_button(marks, key, live, mixed, cx)))
     }
 
     /// Style, width and color controls for paragraph borders.
@@ -104,18 +135,36 @@ impl Props {
         ])
     }
 
-    fn border_edge_button(&self, marks: &'static str, key: &str, cx: &Context<Self>) -> AnyElement {
+    fn border_edge_button(
+        &self,
+        marks: &'static str,
+        key: &str,
+        live: Option<[bool; 4]>,
+        mixed: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let this = cx.entity().downgrade();
-        Button::new(
-            SharedString::from(format!("doc-para-border-{marks}")),
-            Docs::text(cx, key, &[]),
-        )
-        .size(ControlSize::Sm)
-        .on_click(move |_, _, cx| {
-            this.update(cx, |props, cx| props.draw_border(marks, cx))
-                .ok();
-        })
-        .into_any_element()
+        let label = Docs::text(cx, key, &[]);
+        let id = SharedString::from(format!("doc-para-border-{marks}"));
+        if live.is_some() || mixed {
+            let active = live.is_some_and(|edges| preset_active(marks, edges));
+            let item = ToggleItem::new(id.clone()).label(label.clone()).name(label);
+            return ToggleButton::new(id, item, active)
+                .mixed(mixed)
+                .size(ControlSize::Sm)
+                .on_toggle(move |_, _, cx| {
+                    this.update(cx, |props, cx| props.draw_border(marks, cx))
+                        .ok();
+                })
+                .into_any_element();
+        }
+        Button::new(id, label)
+            .size(ControlSize::Sm)
+            .on_click(move |_, _, cx| {
+                this.update(cx, |props, cx| props.draw_border(marks, cx))
+                    .ok();
+            })
+            .into_any_element()
     }
 
     fn draw_border(&mut self, marks: &str, cx: &mut Context<Self>) {
@@ -208,7 +257,7 @@ impl Props {
 
 #[cfg(test)]
 mod tests {
-    use super::Line;
+    use super::{Line, parse_border_edges, preset_active};
 
     #[test]
     fn paragraph_border_edges_follow_the_marks() {
@@ -226,5 +275,19 @@ mod tests {
             color: 0,
         };
         assert_eq!(double.edge('1'), "3:35:0");
+    }
+
+    #[test]
+    fn border_outer_state_parses_live_edges() {
+        let bottom = parse_border_edges("none;none;none;0:35:16711680").expect("bottom");
+        assert_eq!(bottom, [false, false, false, true]);
+        assert!(preset_active("0001", bottom));
+        assert!(!preset_active("1111", bottom));
+        assert!(!preset_active("xxxx", bottom));
+        let all = parse_border_edges("0:18:0;0:18:0;0:18:0;0:18:0").expect("all");
+        assert!(preset_active("1111", all));
+        let none = parse_border_edges("none;none;none;none").expect("none");
+        assert!(preset_active("xxxx", none));
+        assert_eq!(parse_border_edges("none;none"), None);
     }
 }
