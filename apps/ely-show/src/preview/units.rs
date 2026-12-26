@@ -2,7 +2,7 @@
 
 use ely_lok::show::Cell;
 
-use super::timeline::{Look, Place, Run, Target, share, shows, staggered, unit_look};
+use super::timeline::{Look, Place, Run, Target, object_look, share, shows, staggered, unit_look};
 
 /// One unit: where its letters lie, and what it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -77,9 +77,21 @@ fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
 /// How a staggered object looks at `t`, if any.
 pub fn pieces(runs: &[Run], target: &Target, slide: (f32, f32), t: f64) -> Option<Vec<Piece>> {
     let run = staggered(runs, target.hash, t)?;
+    let units: Vec<(Unit, Look)> = (cut(&run.cells, slide)?.into_iter())
+        .map(|unit| {
+            let look = unit_look(runs, target, t, (run, unit.turn, unit.own));
+            (unit, look)
+        })
+        .collect();
+    // Played out it cuts on only where units differ.
+    if !run.under_way(t) {
+        let whole = object_look(runs, target, t).visible;
+        if units.iter().all(|(_, look)| look.visible == whole) {
+            return None;
+        }
+    }
     let mut pieces: Vec<Piece> = Vec::new();
-    for unit in cut(&run.cells, slide)? {
-        let look = unit_look(runs, target, t, (run, unit.turn, unit.own));
+    for (unit, look) in units {
         if !look.visible {
             continue;
         }
@@ -103,9 +115,7 @@ pub fn pieces(runs: &[Run], target: &Target, slide: (f32, f32), t: f64) -> Optio
 
 #[cfg(test)]
 mod tests {
-    use super::super::timeline::{
-        centre, length, object_look, previewed, schedule, starts_shown, tests::near,
-    };
+    use super::super::timeline::{centre, length, previewed, schedule, starts_shown, tests::near};
     use super::*;
     use std::sync::Arc;
 
@@ -199,6 +209,7 @@ mod tests {
     fn words_go_whole_while_letters_have_their_turns() {
         let words = Effect {
             start: "with".into(),
+            duration: 1.25,
             interval: 1.0,
             by: 1,
             units: 2,
@@ -224,8 +235,8 @@ mod tests {
                 "one letter is there, no word goes yet"
             );
             assert_eq!(fades(1.75), [true; 3], "all words go at once");
-            assert_eq!(fades(2.25), [false; 0], "and are gone");
-            assert_eq!(length(&schedule(&list)), 3.0, "still the words' full time");
+            assert_eq!(fades(2.5), [false; 0], "and are gone");
+            assert_eq!(length(&schedule(&list)), 3.25, "still the words' full time");
         }
     }
 
@@ -443,6 +454,137 @@ mod tests {
             ..come[0].clone()
         };
         assert!((seen(&[empty], false, 0.125).opacity - 0.5).abs() < 0.01);
+    }
+
+    /// Of two effects, each unit's own last turn counts.
+    #[test]
+    fn a_unit_is_there_from_its_own_moment_on() {
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        enum Plays {
+            Plain,
+            Whole,
+            Cut,
+        }
+        let make = |class: &str, plays, delay| Effect {
+            start: "with".into(),
+            duration: 0.25,
+            delay,
+            interval: if plays == Plays::Plain { 0.0 } else { 1.0 },
+            units: if plays == Plays::Plain { 0 } else { 4 },
+            cells: if plays == Plays::Cut {
+                cells()
+            } else {
+                Arc::default()
+            },
+            ..effect(class, Some(1.0))
+        };
+        let (come, go) = ("ooo-entrance-fade-in", "ooo-exit-fade-out");
+        let ways = [Plays::Plain, Plays::Whole, Plays::Cut];
+        let spots = [(0.15, 0.15), (0.25, 0.15), (0.36, 0.15), (0.15, 0.27)];
+        let mut looked = 0;
+        for classes in [[come, go], [go, come], [come, come], [go, go]] {
+            for (a, b) in ways.iter().flat_map(|a| ways.map(|b| (*a, b))) {
+                for delays in (0..12).flat_map(|n| {
+                    let late = 0.1 + 0.45 * f64::from(n);
+                    [[0.0, late], [late, 0.0]]
+                }) {
+                    let plays = [a, b];
+                    let list = [0, 1].map(|i| make(classes[i], plays[i], delays[i]));
+                    let (runs, there) = (schedule(&list), classes[0] == go);
+                    let cuts = |i: usize| {
+                        let other = 1 - i;
+                        plays[i] == Plays::Cut
+                            && (plays[other] != Plays::Cut
+                                || runs[i].begin < runs[other].begin
+                                || runs[other].end <= runs[i].begin)
+                    };
+                    let moment = |i: usize, unit: usize| {
+                        let lag = match plays[i] {
+                            Plays::Plain => 0.0,
+                            _ if cuts(i) => 1.0 + unit as f64,
+                            _ => 1.0,
+                        };
+                        delays[i] + lag + if classes[i] == go { 0.25 } else { 0.0 }
+                    };
+                    for t in (0..105).map(|step| f64::from(step) * 0.1 + 0.03) {
+                        let seen = pieces(&runs, &target(there), SLIDE, t);
+                        let whole = object_look(&runs, &target(there), t).visible;
+                        for (unit, (x, y)) in spots.into_iter().enumerate() {
+                            let shown = (seen.as_ref()).map_or(whole, |seen| {
+                                seen.iter().any(|p| {
+                                    (p.area.0..p.area.2).contains(&x)
+                                        && (p.area.1..p.area.3).contains(&y)
+                                })
+                            });
+                            let want = ([0, 1].into_iter())
+                                .filter(|i| moment(*i, unit) <= t)
+                                .max_by(|a, b| moment(*a, unit).total_cmp(&moment(*b, unit)))
+                                .map_or(there, |i| classes[i] == come);
+                            assert_eq!(
+                                shown, want,
+                                "{classes:?} {plays:?} {delays:?}: unit {unit} at {t}"
+                            );
+                            looked += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(looked, 4 * 9 * 24 * 105 * 4);
+    }
+
+    /// Before its first unit's turn an entrance hides nothing.
+    #[test]
+    fn what_fades_out_fades_on_while_an_entrance_waits() {
+        let away = Effect {
+            start: "with".into(),
+            duration: 0.5,
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-exit-fade-out", Some(1.0))
+        };
+        for cells in [Arc::default(), cells()] {
+            let come = Effect {
+                start: "with".into(),
+                duration: 0.25,
+                delay: 0.25,
+                interval: 1.0,
+                cells,
+                ..effect("ooo-entrance-fade-in", Some(1.0))
+            };
+            let list = [away.clone(), come];
+            let first = |t| match at(&list, true, t) {
+                Some(seen) => seen.first().map_or(Look::HIDDEN, |piece| piece.look),
+                None => object_look(&schedule(&list), &target(true), t),
+            };
+            assert!((first(0.375).opacity - 0.156).abs() < 0.01, "still fading");
+            assert!(!first(1.0).visible, "between the two");
+            assert!((first(1.375).opacity - 0.5).abs() < 0.01, "and back");
+            assert!(first(9.0).visible);
+        }
+    }
+
+    /// The very moment it starts nothing shows in full.
+    #[test]
+    fn an_entrance_does_not_flash_as_it_starts() {
+        for cells in [Arc::default(), cells()] {
+            for late in (0..60).map(|n| f64::from(n) * 0.05) {
+                let come = Effect {
+                    start: "with".into(),
+                    delay: late,
+                    interval: 1.0,
+                    cells: Arc::clone(&cells),
+                    ..effect("ooo-entrance-fade-in", Some(1.0))
+                };
+                let list = [come];
+                let looks = match at(&list, false, late + 1.0) {
+                    Some(seen) => seen.iter().map(|piece| piece.look).collect(),
+                    None => vec![object_look(&schedule(&list), &target(false), late + 1.0)],
+                };
+                assert!(looks.iter().all(|look| look.opacity < 0.01), "at {late}");
+            }
+        }
     }
 
     /// The letters are done long before the words are.

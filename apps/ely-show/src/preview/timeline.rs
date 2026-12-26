@@ -102,7 +102,7 @@ impl Run {
 
     /// Progress at `t` of what starts `lag` into each round.
     fn progress(&self, t: f64, lag: f64) -> f64 {
-        let own = (t - self.begin) % self.round - lag;
+        let own = micro((t - self.begin) % self.round - lag);
         match self.duration > 0.0 {
             true => own / self.duration,
             false if own < 0.0 => -1.0,
@@ -115,10 +115,41 @@ impl Run {
         self.interval * (at + 1) as f64
     }
 
-    /// Progress of what is not cut: with its first unit.
-    fn whole(&self, t: f64) -> f64 {
+    /// When what is not cut starts: with its first unit.
+    fn first(&self) -> f64 {
         // No units, no wait.
-        self.progress(t, self.lag(0).min(self.round - self.duration))
+        self.lag(0).min(self.round - self.duration)
+    }
+
+    /// When it last brought or took what starts `lag` in.
+    fn turn(&self, t: f64, lag: f64) -> Option<(f64, bool)> {
+        let (there, act) = match self.class.as_str() {
+            "entrance" => (true, lag),
+            "exit" => (false, lag + self.duration),
+            _ => return None,
+        };
+        let last = match self.endless {
+            true => f64::INFINITY,
+            false => (micro((self.end - self.begin) / self.round).ceil() - 1.0).max(0.0),
+        };
+        let now = ((t - self.begin) / self.round).floor().max(0.0).min(last);
+        // Each round but the last ends as it began.
+        ([now - 1.0, now, now + 1.0].into_iter())
+            .filter(|round| (0.0..=last).contains(round))
+            .flat_map(|round| {
+                let from = self.begin + round * self.round;
+                let acts = micro(from + act);
+                let acts = if round < last {
+                    acts
+                } else {
+                    acts.min(self.end)
+                };
+                let over = (round < last).then_some((micro(from + self.round), !there));
+                [Some((acts, there)), over]
+            })
+            .flatten()
+            .filter(|(when, _)| *when <= t)
+            .max_by(|a, b| a.0.total_cmp(&b.0))
     }
 }
 
@@ -313,11 +344,9 @@ fn exit(kind: &str, direction: &str, p: f32, at: Place) -> Look {
 
 /// What `run` at progress `p` makes of what lies `at`.
 fn look(run: &Run, p: f64, at: Place) -> Look {
-    match run.class.as_str() {
-        "entrance" if p < 0.0 => return Look::HIDDEN,
-        "exit" if p >= 1.0 => return Look::HIDDEN,
-        _ if !(0.0..1.0).contains(&p) => return Look::SHOWN,
-        _ => {}
+    // Before and after, `turn` alone tells.
+    if !(0.0..1.0).contains(&p) {
+        return Look::SHOWN;
     }
     let p = p as f32;
     let kind = (run.preset.strip_prefix("ooo-"))
@@ -336,19 +365,10 @@ fn look(run: &Run, p: f64, at: Place) -> Look {
     }
 }
 
-/// When `run` brings its object, or takes it away.
-fn turn(run: &Run) -> Option<(f64, bool)> {
-    match run.class.as_str() {
-        "entrance" => Some((run.begin, true)),
-        "exit" if !run.endless => Some((run.end, false)),
-        _ => None,
-    }
-}
-
 /// The layer's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
     looks(runs, target, t, target.own, |run| {
-        (run.whole(t), target.uncut(run))
+        (run.first(), target.uncut(run))
     })
 }
 
@@ -360,12 +380,12 @@ pub fn unit_look(
     (cut, unit, at): (&Run, usize, Place),
 ) -> Look {
     looks(runs, target, t, at, |run| match std::ptr::eq(run, cut) {
-        true => (run.progress(t, run.lag(unit)), (at, 0)),
-        false => (run.whole(t), target.uncut(run)),
+        true => (run.lag(unit), (at, 0)),
+        false => (run.first(), target.uncut(run)),
     })
 }
 
-/// What cuts the layer at `t`.
+/// What cuts the layer at `t`, or did last.
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
     let mut all: Vec<&Run> = (runs.iter())
         .filter(|run| run.acts(hash) && !run.cells.is_empty())
@@ -379,7 +399,7 @@ pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
             cuts.push(run);
         }
     }
-    cuts.into_iter().find(|run| run.under_way(t))
+    cuts.into_iter().rfind(|run| run.begin <= t)
 }
 
 /// Whether a unit has a place; empty paragraphs have none.
@@ -418,10 +438,10 @@ fn looks(
     about: Place,
     of: impl Fn(&Run) -> (f64, (Place, u8)),
 ) -> Look {
+    let t = micro(t);
     let own = || runs.iter().filter(|run| run.acts(target.hash));
     // The latest in time, then in the list.
-    let there = (own().filter_map(turn))
-        .filter(|(when, _)| *when <= t)
+    let there = (own().filter_map(|run| run.turn(t, of(run).0)))
         .max_by(|a, b| a.0.total_cmp(&b.0))
         .map_or(target.visible, |(_, there)| there);
     let still = Look {
@@ -430,8 +450,8 @@ fn looks(
     };
     let mut parts: Vec<(u8, Place, Look)> = (own().filter(|run| run.under_way(t)))
         .map(|run| {
-            let (p, (at, level)) = of(run);
-            (level, at, look(run, p, at))
+            let (lag, (at, level)) = of(run);
+            (level, at, look(run, run.progress(t, lag), at))
         })
         .collect();
     // Letters first, then what carries them, out to the shape.

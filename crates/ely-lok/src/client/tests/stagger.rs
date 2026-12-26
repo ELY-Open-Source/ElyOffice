@@ -213,6 +213,27 @@ fn a_paragraph_takes_its_bullet_along() {
     assert!(effect.cells[1].1 > effect.cells[0].1, "{effect:?}");
 }
 
+/// Without letters it is the paragraphs that count.
+#[test]
+fn a_shape_without_letters_counts_its_paragraphs() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    for (text, kind, units) in [
+        ("", "by-letter", 0),
+        ("<text:p/><text:p/><text:p/>", "by-letter", 0),
+        ("<text:p/><text:p/><text:p/>", "by-paragraph", 3),
+    ] {
+        let shape = format!(
+            r#"<draw:custom-shape draw:style-name="g" draw:id="box" xml:id="box" svg:x="2cm" svg:y="2cm" svg:width="20cm" svg:height="6cm">{text}<draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="rectangle" draw:enhanced-path="M 0 0 L 21600 0 21600 21600 0 21600 0 0 Z N"/></draw:custom-shape>"#
+        );
+        let more = format!(r#"anim:iterate-type="{kind}" anim:iterate-interval="0.1s""#);
+        let (effect, _) = read(&mut worker, &staggered(&shape, "box", &more));
+        assert_eq!(effect.units, units, "{kind} in {text:?}: {effect:?}");
+        assert!(effect.cells.is_empty(), "{kind} in {text:?}: {effect:?}");
+    }
+}
+
 /// Text that cannot be cut still tells its count.
 #[test]
 fn a_turned_or_filled_box_moves_as_one() {
