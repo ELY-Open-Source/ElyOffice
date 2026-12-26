@@ -7,13 +7,20 @@ use crate::show::{Cell, Effect, Part};
 const TEXT: &str =
     r#"<text:p>One two</text:p><text:p text:id="line" xml:id="line">Three four</text:p>"#;
 
+const STYLES: &str = r#"<style:style style:name="caps" style:family="text"><style:text-properties fo:text-transform="uppercase"/></style:style>
+  <style:style style:name="small" style:family="text"><style:text-properties fo:font-variant="small-caps"/></style:style>
+  <text:list-style style:name="dots"><text:list-level-style-bullet text:level="1" text:bullet-char="●"><style:list-level-properties text:space-before="0cm" text:min-label-width="1cm"/></text:list-level-style-bullet></text:list-style>
+ </office:automatic-styles>"#;
+
 /// A box of two lines, and one effect on `target`.
 fn staggered(shape: &str, target: &str, more: &str) -> String {
     let sub = if target == "line" { "text" } else { "whole" };
-    deck(&format!(
+    let deck = deck(&format!(
         r#"{shape}
  <anim:par presentation:node-type="timing-root"><anim:seq presentation:node-type="main-sequence"><anim:par smil:begin="next"><anim:par smil:begin="0s"><anim:iterate smil:begin="0s" smil:fill="hold" smil:targetElement="{target}" anim:sub-item="{sub}" {more} presentation:node-type="on-click" presentation:preset-class="entrance" presentation:preset-id="ooo-entrance-appear"><anim:set smil:begin="0s" smil:dur="0.5s" smil:fill="hold" smil:attributeName="visibility" smil:to="visible"/></anim:iterate></anim:par></anim:par></anim:seq></anim:par>"#
-    ))
+    ));
+    assert!(deck.contains("</office:automatic-styles>"));
+    deck.replacen("</office:automatic-styles>", STYLES, 1)
 }
 
 fn frame(extra: &str, text: &str) -> String {
@@ -63,18 +70,18 @@ fn a_staggered_effect_lists_its_units_where_they_lie() {
     let Some((_dir, mut worker)) = worker() else {
         return eprintln!("SKIP: no pinned LOK build");
     };
-    for (kind, target, units) in [
-        ("by-letter", "box", 7 + 10),
-        ("by-letter", "line", 10),
-        ("by-word", "box", 3 + 3),
-        ("by-word", "line", 3),
-        ("by-paragraph", "box", 2),
+    for (kind, by, target, units) in [
+        ("by-letter", 2, "box", 7 + 10),
+        ("by-letter", 2, "line", 10),
+        ("by-word", 1, "box", 3 + 3),
+        ("by-word", 1, "line", 3),
+        ("by-paragraph", 0, "box", 2),
     ] {
         let more = format!(r#"anim:iterate-type="{kind}" anim:iterate-interval="0.1s""#);
         let deck = staggered(&frame(PLACE, TEXT), target, &more);
         let (effect, ink) = read(&mut worker, &deck);
         let said = format!("{kind} on {target}: {effect:?}, ink {ink:?}");
-        assert_eq!(effect.units, units, "{said}");
+        assert_eq!((effect.by, effect.units), (by, units), "{said}");
         assert_eq!(effect.cells.len(), units as usize, "{said}");
         assert_eq!((effect.interval, effect.repeat), (0.1, Some(1.0)), "{said}");
         // Together they cover the ink, and hardly more sideways.
@@ -156,6 +163,47 @@ fn empty_paragraphs_and_like_fields_each_count() {
         assert_eq!((fields.units, fields.cells.len()), (2, 2), "{fields:?}");
         assert!(fields.cells[1].0 > fields.cells[0].0, "{fields:?}");
     }
+}
+
+/// Capitals from a format do not end a word.
+#[test]
+fn a_word_with_changing_capitals_is_one_unit() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    for text in [
+        r#"<text:p>ab<text:span text:style-name="caps">cd</text:span> ef</text:p>"#,
+        r#"<text:p><text:span text:style-name="small">aBcd</text:span> ef</text:p>"#,
+    ] {
+        for (kind, units) in [("by-word", 3), ("by-letter", 7)] {
+            let more = format!(r#"anim:iterate-type="{kind}" anim:iterate-interval="0.1s""#);
+            let (effect, _) = read(&mut worker, &staggered(&frame(PLACE, text), "box", &more));
+            assert_eq!(effect.units, units, "{kind} in {text}: {effect:?}");
+            assert_eq!(effect.cells.len(), units as usize, "{text}: {effect:?}");
+        }
+    }
+}
+
+/// A bullet comes with its own paragraph, though alone there.
+#[test]
+fn a_paragraph_takes_its_bullet_along() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let item = |text: &str| format!("<text:list-item><text:p>{text}</text:p></text:list-item>");
+    let list = format!(
+        r#"<text:list text:style-name="dots">{}{}</text:list>"#,
+        item("<text:tab/>"),
+        item("Two")
+    );
+    let more = r#"anim:iterate-type="by-paragraph" anim:iterate-interval="0.1s""#;
+    let (effect, ink) = read(&mut worker, &staggered(&frame(PLACE, &list), "box", more));
+    assert_eq!(effect.cells.len(), 2, "{effect:?}");
+    for (x, _, w, h) in effect.cells.iter() {
+        assert!(*w > 0 && *h > 0, "{effect:?}");
+        assert!((*x as f32 - ink.0).abs() < 150.0, "{effect:?}, ink {ink:?}");
+    }
+    assert!(effect.cells[1].1 > effect.cells[0].1, "{effect:?}");
 }
 
 /// Text that cannot be cut still tells its count.

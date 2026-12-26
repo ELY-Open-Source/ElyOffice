@@ -118,7 +118,7 @@ impl Deck {
             move |deck: &mut Self, read: std::io::Result<Layers>, cx| match read {
                 Ok(layers) if deck.may_play(request, &stamp, cx) => {
                     let layers = pictures(layers);
-                    let runs = timeline::schedule(&effects);
+                    let runs = timeline::previewed(&effects);
                     let length = timeline::length(&runs);
                     let slide = (slide.0 as f32, slide.1 as f32);
                     deck.play(

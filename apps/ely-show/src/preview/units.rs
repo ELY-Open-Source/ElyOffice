@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ely_lok::show::Cell;
 
-use super::timeline::{Look, Place, Run, share, staggered, unit_look};
+use super::timeline::{Look, Place, Run, share, shows, staggered, unit_look};
 
 /// One unit: where its letters lie, and what it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,7 +37,7 @@ fn level(a: &Unit, b: &Unit) -> bool {
 fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
     // An empty paragraph takes its turn, but shows nothing.
     let mut units: Vec<Unit> = (cells.iter())
-        .filter(|(_, _, w, h)| *w > 0 && *h > 0)
+        .filter(|cell| shows(cell))
         .map(|cell| Unit {
             own: share(*cell, slide),
             area: ALL,
@@ -106,7 +106,7 @@ pub fn pieces(
 
 #[cfg(test)]
 mod tests {
-    use super::super::timeline::{centre, length, schedule, tests::near};
+    use super::super::timeline::{centre, length, previewed, schedule, tests::near};
     use super::*;
     use ely_lok::show::Effect;
 
@@ -135,6 +135,7 @@ mod tests {
             direction: String::new(),
             repeat,
             interval: 0.5,
+            by: 2,
             units: 4,
             cells: cells(),
         }
@@ -190,6 +191,7 @@ mod tests {
         let words = Effect {
             start: "with".into(),
             interval: 1.0,
+            by: 1,
             units: 2,
             cells: Arc::new([(100, 100, 300, 100), (100, 220, 100, 100)]),
             ..effect("ooo-exit-fade-out", Some(1.0))
@@ -242,6 +244,94 @@ mod tests {
         for piece in at(&wiped, true, 1.0).expect("under way") {
             assert!(near(piece.look.clip, (0.25, 0.0, 1.0, 1.0)), "{piece:?}");
         }
+    }
+
+    /// Twice the whole, or each word and the whole.
+    #[test]
+    fn letters_keep_their_distance_under_two_that_grow() {
+        let grow = Effect {
+            start: "with".into(),
+            duration: 2.0,
+            interval: 0.0,
+            by: 0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-emphasis-grow-and-shrink", Some(1.0))
+        };
+        let words = Effect {
+            by: 1,
+            cells: Arc::new([(100, 100, 300, 100), (100, 220, 100, 100)]),
+            ..grow.clone()
+        };
+        let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
+        let middle = (0.25, 0.21);
+        for (other, middles) in [
+            (grow.clone(), [middle; 4]),
+            (
+                words,
+                [(0.25, 0.15), (0.25, 0.15), (0.25, 0.15), (0.15, 0.27)],
+            ),
+        ] {
+            let seen = at(&[letters.clone(), grow.clone(), other], true, 1.0).expect("under way");
+            assert_eq!(seen.len(), 4, "{seen:?}");
+            let grown = |at: f32, about: f32| about + (at - about) * 1.5;
+            for (piece, inner) in seen.into_iter().zip(middles) {
+                let ((x, y), shift) = (centre(piece.own), piece.look.shift);
+                let want = (
+                    grown(grown(x, inner.0), middle.0) - x,
+                    grown(grown(y, inner.1), middle.1) - y,
+                );
+                assert!((piece.look.scale - 2.25).abs() < 1e-5, "{piece:?}");
+                assert!((shift.0 - want.0).abs() < 1e-5, "{piece:?}, not {want:?}");
+                assert!((shift.1 - want.1).abs() < 1e-5, "{piece:?}, not {want:?}");
+            }
+        }
+    }
+
+    /// Two empty paragraphs, then two letters a wide tab apart.
+    #[test]
+    fn letters_are_finer_than_more_paragraphs() {
+        let paragraphs = Effect {
+            by: 0,
+            units: 3,
+            cells: Arc::new([(0, 0, 0, 0), (0, 0, 0, 0), (100, 340, 800, 100)]),
+            ..effect("ooo-emphasis-flash-bulb", Some(1.0))
+        };
+        let letters = Effect {
+            start: "with".into(),
+            duration: 0.4,
+            interval: 1.0,
+            units: 2,
+            cells: Arc::new([(100, 340, 100, 100), (800, 340, 100, 100)]),
+            ..effect("ooo-exit-fade-out", Some(1.0))
+        };
+        let left = |list: &[Effect], t| at(list, true, t).expect("under way").len();
+        let both = [paragraphs, letters];
+        assert_eq!([0.9, 1.5, 2.3].map(|t| left(&both, t)), [1, 1, 1]);
+        let seen = at(&both, true, 0.9).expect("under way");
+        assert_eq!(seen[0].look, Look::SHOWN, "neither goes yet");
+        assert!(at(&both, true, 1.5).expect("under way")[0].own.0 > 0.7);
+    }
+
+    #[test]
+    fn a_preview_plays_one_round_of_what_never_stops() {
+        let blink = Effect {
+            interval: 0.0,
+            by: 0,
+            units: 0,
+            cells: Arc::default(),
+            ..effect("ooo-emphasis-blink", None)
+        };
+        let next = Effect {
+            hash: "two".into(),
+            duration: 5.0,
+            ..blink.clone()
+        };
+        let list = [blink, next];
+        assert!(schedule(&list)[0].under_way(3.2), "a show goes on");
+        let runs = previewed(&list);
+        assert!(runs[0].under_way(0.2) && !runs[0].under_way(3.2));
+        assert_eq!(length(&runs), 6.0);
     }
 
     #[test]

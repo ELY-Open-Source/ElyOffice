@@ -1,6 +1,6 @@
 //! When each effect runs, and how its object looks meanwhile.
 
-use std::{sync::Arc, time::Duration};
+use std::{cmp::Ordering, sync::Arc, time::Duration};
 
 use ely_lok::show::{Cell, Effect};
 
@@ -45,17 +45,13 @@ impl Look {
         }
     }
 
-    /// The same look, scaled about `to`, not `from`.
-    fn about(self, from: Place, to: Place) -> Look {
-        let ((x, y), (to_x, to_y)) = (centre(from), centre(to));
-        let off = 1.0 - self.scale;
-        Look {
-            shift: (
-                self.shift.0 + (x - to_x) * off,
-                self.shift.1 + (y - to_y) * off,
-            ),
-            ..self
-        }
+    /// Where it takes `point` of what lies `at`.
+    fn carry(&self, at: Place, point: (f32, f32)) -> (f32, f32) {
+        let (x, y) = centre(at);
+        (
+            point.0 + (point.0 - x) * (self.scale - 1.0) + self.shift.0,
+            point.1 + (point.1 - y) * (self.scale - 1.0) + self.shift.1,
+        )
     }
 }
 
@@ -80,6 +76,8 @@ pub struct Run {
     interval: f64,
     /// All units once.
     round: f64,
+    /// 0 paragraphs, 1 words, 2 letters.
+    by: u8,
     pub cells: Arc<[Cell]>,
 }
 
@@ -111,19 +109,25 @@ impl Run {
         self.interval * (at + 1) as f64
     }
 
-    /// The unit around `point`, and where it lies.
+    /// The unit nearest `point`, its row first, and its place.
     fn unit(&self, point: (f32, f32), slide: (f32, f32)) -> Option<(usize, Place)> {
-        // Tight rows overlap: the nearer one counts.
-        let off = |at: Place| (centre(at).1 - point.1).abs();
-        (self
-            .cells
-            .iter()
-            .map(|cell| share(*cell, slide))
-            .enumerate())
-        .filter(|(_, (x, y, w, h))| {
-            (*x..x + w).contains(&point.0) && (*y..y + h).contains(&point.1)
-        })
-        .min_by(|a, b| off(a.1).total_cmp(&off(b.1)))
+        let past = |start: f32, size: f32, at: f32| (start - at).max(at - start - size).max(0.0);
+        // Tight rows overlap: the nearer middle counts.
+        let far = |(x, y, w, h): Place| {
+            [
+                past(y, h, point.1),
+                past(x, w, point.0),
+                (y + h / 2.0 - point.1).abs(),
+            ]
+        };
+        (self.cells.iter().enumerate())
+            .filter(|(_, cell)| shows(cell))
+            .map(|(unit, cell)| (unit, share(*cell, slide)))
+            .min_by(|a, b| {
+                (far(a.1).iter().zip(far(b.1)))
+                    .map(|(a, b)| a.total_cmp(&b))
+                    .fold(Ordering::Equal, Ordering::then)
+            })
     }
 }
 
@@ -150,11 +154,22 @@ pub fn schedule(effects: &[Effect]) -> Vec<Run> {
             duration,
             interval: effect.interval,
             round,
+            by: effect.by,
             cells: effect.cells.clone(),
         });
         end_of_all = end_of_all.max(end);
     }
     runs
+}
+
+/// Like `schedule`, but what never stops plays one round.
+pub fn previewed(effects: &[Effect]) -> Vec<Run> {
+    (schedule(effects).into_iter())
+        .map(|run| Run {
+            endless: false,
+            ..run
+        })
+        .collect()
 }
 
 /// Whole microseconds: sums meant as one moment are one.
@@ -324,8 +339,13 @@ pub fn unit_look(
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Arc<[Cell]>> {
     (runs.iter())
         .filter(|run| run.hash == hash && !run.cells.is_empty() && run.under_way(t))
-        .max_by_key(|run| run.cells.len())
+        .max_by_key(|run| run.by)
         .map(|run| &run.cells)
+}
+
+/// Whether a unit has a place; empty paragraphs have none.
+pub fn shows((_, _, w, h): &Cell) -> bool {
+    *w > 0 && *h > 0
 }
 
 /// Where `cell` lies, as shares of the slide.
@@ -356,12 +376,28 @@ fn looks(
         visible: there,
         ..Look::SHOWN
     };
-    own()
-        .filter(|run| run.under_way(t))
-        .fold(still, |so_far, run| {
-            let (p, at) = of(run);
-            so_far.with(look(run, p, at).about(at, about))
-        })
+    // What moves together is one; words carry their letters.
+    let mut parts: Vec<(Place, Look)> = Vec::new();
+    for run in own().filter(|run| run.under_way(t)) {
+        let (p, at) = of(run);
+        let one = look(run, p, at);
+        match parts.iter_mut().find(|(part, _)| *part == at) {
+            Some((_, so_far)) => *so_far = so_far.with(one),
+            None => parts.push((at, one)),
+        }
+    }
+    let size = |(_, _, w, h): Place| w * h;
+    parts.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)));
+    let (from, mut middle) = (centre(about), centre(about));
+    let mut all = still;
+    for (at, part) in parts {
+        middle = part.carry(at, middle);
+        all = all.with(part);
+    }
+    Look {
+        shift: (middle.0 - from.0, middle.1 - from.1),
+        ..all
+    }
 }
 
 /// A wait a clock can keep; files may ask more.
@@ -394,6 +430,7 @@ pub(super) mod tests {
             direction: String::new(),
             repeat: Some(1.0),
             interval: 0.0,
+            by: 0,
             units: 0,
             cells: Arc::default(),
         }
@@ -448,6 +485,27 @@ pub(super) mod tests {
         [a.0 - b.0, a.1 - b.1, a.2 - b.2, a.3 - b.3]
             .iter()
             .all(|off| off.abs() < 1e-5)
+    }
+
+    /// A middle may fall between two units.
+    #[test]
+    fn a_middle_no_unit_holds_goes_with_the_nearest() {
+        let one = Effect {
+            by: 2,
+            units: 4,
+            cells: Arc::new([
+                (0, 0, 0, 0),
+                (100, 100, 100, 100),
+                (700, 100, 100, 100),
+                (100, 300, 700, 100),
+            ]),
+            ..effect("ooo-entrance-appear", "after", 1.0, 0.0)
+        };
+        let run = &schedule(&[one])[0];
+        let unit = |x, y| run.unit((x, y), (1000.0, 1000.0)).map(|(unit, _)| unit);
+        assert_eq!(unit(0.3, 0.15), Some(1));
+        assert_eq!(unit(0.6, 0.15), Some(2));
+        assert_eq!(unit(0.9, 0.35), Some(3));
     }
 
     #[test]

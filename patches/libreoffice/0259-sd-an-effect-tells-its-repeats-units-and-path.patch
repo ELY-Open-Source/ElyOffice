@@ -4,8 +4,9 @@ Ely plays a slide show's effects itself, from the list this shell
 writes. The list had one run's length only, so text that comes in letter
 by letter, or an effect that repeats, was over too early and the next
 effect started on top of it. Each effect now also tells how often it
-repeats, the time between its letters, words or paragraphs, how many of
-those there are, where each stands on the page, and its motion path.
+repeats, whether it goes by letters, words or paragraphs, the time
+between them, how many there are, where each stands on the page, and its
+motion path.
 
 The units come from the text primitives, split as the slideshow engine
 splits them. getAbsoluteDuration is not used: it counts letters wrongly.
@@ -46,7 +47,7 @@ cutting it would show.
  #include <animations/animationnodehelper.hxx>
  #include <tools/json_writer.hxx>
  #include <boost/json.hpp>
-@@ -97,6 +119,201 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
+@@ -97,6 +119,200 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
      const sd::MainSequencePtr& pSequence = rPage.getMainSequence();
      return std::vector<sd::CustomAnimationEffectPtr>(pSequence->getBegin(), pSequence->getEnd());
  }
@@ -89,10 +90,10 @@ cutting it would show.
 +                    mnNext = 0;
 +                    if (mnOnly >= 0 && mnOnly != mnParagraph++)
 +                        continue;
-+                    // The slideshow counts empty paragraphs too.
++                    // Empty ones count too; a bullet goes with its own.
 +                    if (mnType == presentation::TextAnimationType::BY_PARAGRAPH)
 +                    {
-+                        maUnits.emplace_back();
++                        maUnits.emplace_back(rOne->getB2DRange(maView));
 +                        mnNext = SAL_MAX_INT32;
 +                    }
 +                    break;
@@ -156,9 +157,8 @@ cutting it would show.
 +            mbCut = false;
 +        const bool bParagraph = mnType == presentation::TextAnimationType::BY_PARAGRAPH;
 +        // Each field counts from 0.
-+        if (!bParagraph && (rText != maText || nStart < mnEnd))
++        if (!bParagraph && nStart < mnEnd)
 +            mnNext = 0;
-+        maText = rText;
 +        mnEnd = nEnd;
 +        for (sal_Int32 nAt = nStart; nAt < nEnd;)
 +        {
@@ -194,11 +194,10 @@ cutting it would show.
 +    sal_Int32 mnOnly;
 +    sal_Int32 mnParagraph = 0;
 +    bool mbCut;
-+    /// Where the unit under way ends in `maText`.
++    /// Where the unit under way ends in the text.
 +    sal_Int32 mnNext = 0;
 +    /// Where the last portion ended in it.
 +    sal_Int32 mnEnd = 0;
-+    OUString maText;
 +    std::vector<basegfx::B2DRange> maUnits;
 +};
 +
@@ -241,6 +240,7 @@ cutting it would show.
 +        pTarget->GetViewContact().getViewIndependentPrimitive2DContainer(aPrimitives);
 +        aUnits.walk(aPrimitives);
 +    }
++    rJson.put("by", sal_Int32(rEffect.getIterateType()));
 +    rJson.put("units", sal_Int64(aUnits.count()));
 +    rJson.putRaw(OString("\"cells\": " + aUnits.cells()));
 +    rJson.put("path", rEffect.getPath());
@@ -248,7 +248,7 @@ cutting it would show.
  }
  
  namespace sd
-@@ -301,6 +518,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
+@@ -301,6 +517,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
          rJson.put("delay", pEffect->getBegin());
          // from-left, to-top and such; a number where no name fits.
          rJson.put("direction", pEffect->getPresetSubType());

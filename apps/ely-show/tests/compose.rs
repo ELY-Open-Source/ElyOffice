@@ -123,6 +123,7 @@ fn main() {
         direction: String::new(),
         repeat: Some(1.0),
         interval: 0.0,
+        by: 0,
         units: 0,
         cells: Arc::default(),
     };
@@ -144,6 +145,7 @@ fn main() {
     // Two letters appear one after the other.
     let letters = Effect {
         interval: 0.8,
+        by: 2,
         units: 2,
         cells: Arc::new([(0, 0, 300, 800), (300, 0, 300, 800)]),
         ..effect("ooo-entrance-appear", "entrance", 0.1)

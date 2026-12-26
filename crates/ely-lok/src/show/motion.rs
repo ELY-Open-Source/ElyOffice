@@ -74,7 +74,9 @@ pub struct Effect {
     pub repeat: Option<f64>,
     /// Seconds between text units; 0 for none.
     pub interval: f64,
-    /// How many letters, words or paragraphs start in turn.
+    /// What starts in turn: 0 paragraphs, 1 words, 2 letters.
+    pub by: u8,
+    /// How many of them.
     pub units: u32,
     /// Each unit's place; empty when it moves whole.
     pub cells: Arc<[Cell]>,
@@ -152,6 +154,7 @@ pub(super) fn effects_of(value: &Value) -> io::Result<Vec<Effect>> {
                 direction: text(item, "direction")?,
                 repeat: Some(number(item, "repeat")?).filter(|times| *times >= 0.0),
                 interval: number(item, "interval")?,
+                by: serde_json::from_value(item["by"].clone()).map_err(|_| error("by", item))?,
                 units: serde_json::from_value(item["units"].clone())
                     .map_err(|_| error("units", item))?,
                 cells: serde_json::from_value::<Vec<Cell>>(item["cells"].clone())
