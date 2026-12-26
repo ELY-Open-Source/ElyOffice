@@ -105,13 +105,17 @@ case $(uname) in
     exit 1
     ;;
 esac
+# A checkout that cannot write a file still sets HEAD.
+whole() {
+  local gone
+  gone=$(cd "$src" && git --git-dir=.git --work-tree=. ls-files --deleted -- . ':!dictionaries') && [ -z "$gone" ]
+}
 # Not -C: around a broken .git it finds Ely's own.
-if [ ! -d "$src/.git" ] || ! git --git-dir="$src/.git" rev-parse -q --verify HEAD >/dev/null; then
+if [ ! -d "$src/.git" ] || ! git --git-dir="$src/.git" rev-parse -q --verify HEAD >/dev/null || ! whole; then
   [ ! -f "$src/config_host.mk" ] || {
-    echo "build-libreoffice.sh: $src was built but its .git has no commit; repair it, or delete the tree to build anew" >&2
+    echo "build-libreoffice.sh: $src was built but lacks its commit or some of its files; repair it, or delete the tree to build anew" >&2
     exit 1
   }
-  # Checkout writes HEAD last: the fetch was cut short.
   rm -rf "$src/.git"
   git init -q "$src"
   # Cygwin's git sets modes and links Git for Windows flags.
@@ -130,6 +134,11 @@ git -C "$src" config submodule.dictionaries.url https://github.com/LibreOffice/d
 # Not configured: a run cut short may leave half.
 [ -f "$src/config_host.mk" ] || rm -rf "$src/dictionaries" "$src/.git/modules/dictionaries"
 git -C "$src" submodule update -q --init --depth 1 dictionaries
+gone=$(git -C "$src/dictionaries" ls-files --deleted)
+[ -z "$gone" ] || {
+  echo "build-libreoffice.sh: files are missing; delete $src/dictionaries and $src/.git/modules/dictionaries, then run again" >&2
+  exit 1
+}
 [ "$(git -C "$src" rev-parse HEAD)" = "$pin" ] || {
   echo "build-libreoffice.sh: $src is not at $pin" >&2
   exit 1

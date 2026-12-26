@@ -98,20 +98,20 @@ visual_studio() {
 
 packages=autoconf,automake,bison,bsdtar,cabextract,doxygen,flex,gawk,gettext-devel,git,gnupg,gperf,libxml2-devel,libpng-devel,make,mintty,nano,nasm,openssh,openssl,patch,perl,pkg-config,rsync,unzip,wget,zip,perl-Archive-Zip,perl-Font-TTF,perl-IO-String,python3,curl,which,diffutils,file,findutils,tar,xz,util-linux
 cygwin_tools() { cyg 'for tool in autoconf automake bison curl flex gawk git gperf make patch perl pkg-config python3 rsync shasum unzip zip; do [ -x "/usr/bin/$tool" ] || { echo "no /usr/bin/$tool"; exit 1; }; done'; }
-ok_cygwin() { [ -f "$T/.cygwin" ] && [ "$(cat "$T/.cygwin")" = "$packages" ] && cygwin_tools; }
+# Inside, so another's Cygwin never carries it.
+mine=/c/cygwin64/.ely-packages
+ok_cygwin() { [ -f "$mine" ] && [ "$(cat "$mine")" = "$packages" ] && cygwin_tools; }
 cygwin() {
-  # Setup never restores a lost file; start anew.
-  if [ -e "$T/.cygwin" ]; then
-    rm -rf /c/cygwin64
-  elif [ -e /c/cygwin64 ]; then
-    fail "C:\\cygwin64 is not from this script; remove it first"
-  fi
-  : >"$T/.cygwin"
+  [ ! -e /c/cygwin64 ] || [ -f "$mine" ] || fail "C:\\cygwin64 is not from this script; remove it first"
   # Its own downloads gave up there; setup checks this mirror.
   online "$pins/cygwin.py" "$W\\cygwin-mirror" "$packages"
+  # Setup never restores a lost file; start anew.
+  rm -rf /c/cygwin64
+  mkdir /c/cygwin64
+  : >"$mine"
   "$T/inputs/setup-x86_64.exe" -q -n -N -d -L -R 'C:\cygwin64' -l "$W\\cygwin-mirror" -P "$packages"
   cygwin_tools
-  echo "$packages" >"$T/.cygwin"
+  echo "$packages" >"$mine"
 }
 
 tools() {
@@ -161,7 +161,7 @@ openssl() {
     rm -rf engines/vcpkg
     git init -q engines/vcpkg
     git -C engines/vcpkg fetch -q --depth 1 https://github.com/microsoft/vcpkg.git "$at"
-    git -C engines/vcpkg checkout -q --detach "$at"
+    git -C engines/vcpkg checkout -q -f --detach "$at"
   fi
   engines/vcpkg/bootstrap-vcpkg.bat -disableMetrics
   # vcpkg's own downloads failed there; it checks these again.

@@ -93,7 +93,6 @@ clone(){
   local force=()
   # Not git clone: enter may have made target/ here.
   if ! git --git-dir="$R/.git" rev-parse -q --verify HEAD; then
-    # Checkout writes HEAD last; without one, start again.
     rm -rf "$R/.git"
     git init -q "$R"
     force=(-f)
@@ -102,7 +101,7 @@ clone(){
   git -C "$R" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
   git -C "$R" fetch --tags origin
   git -C "$R" checkout "${force[@]}" --detach "$rev"
-  ok_clone
+  ok_clone || { echo "machine-linux.sh: $R is not a clean $rev; put back the files listed above, or delete $R/.git to check all out anew"; return 1; }
 }
 download(){
   curl -qfsSL --retry 3 -o "$3" "$2"
@@ -206,14 +205,6 @@ mv /tmp/fork/bin/cargo /opt/cargo/bin/cargo
 FORK
   ok_fork
 }
-ok_refs(){
-  local cmd name url sha rest
-  [[ -f .refs ]] || return 1
-  while read -r cmd name url sha rest; do
-    if [[ $cmd == fetch ]]; then [[ $(git --git-dir="$R/reference/$name/.git" rev-parse HEAD) == "$sha" ]] || return 1; fi
-  done <"$R/scripts/fetch-references.sh"
-}
-refs(){ "$R/scripts/fetch-references.sh"; touch .refs; }
 runtime_check(){
   mkdir -p alma/opt/media
   cp -a media/. alma/opt/media/
@@ -244,7 +235,7 @@ parallel(){
   if ((a)); then return "$a"; fi
   return "$b"
 }
-source_job(){ stage clone clone; stage refs refs; }
+source_job(){ stage clone clone; stage refs "$R/scripts/fetch-references.sh"; }
 base_job(){ stage image image; stage packages packages; stage rust rust; }
 media_job(){ stage media media; }
 inputs(){ parallel source_job media_job; }

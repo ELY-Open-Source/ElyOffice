@@ -20,12 +20,18 @@ sparse_ok() { # dir [sparse paths...]
   [ "$(git -C "$dir" sparse-checkout list 2>/dev/null | sort)" = "$(printf '%s\n' "$@" | sort)" ]
 }
 
+# A checkout that cannot write a file still sets HEAD.
+whole() { # dir
+  local odd
+  odd=$(git --git-dir="$1/.git" --work-tree="$1" status --porcelain --untracked-files=no) && [ -z "$odd" ]
+}
+
 fetch() { # name url rev [sparse paths...]
   local name=$1 url=$2 rev=$3
   shift 3
   wanted "$name" || return 0
   local dir="$ref/$name"
-  if [ -d "$dir/.git" ] && [ "$(git --git-dir="$dir/.git" rev-parse HEAD)" = "$rev" ] && sparse_ok "$dir" "$@"; then
+  if [ -d "$dir/.git" ] && [ "$(git --git-dir="$dir/.git" rev-parse HEAD)" = "$rev" ] && sparse_ok "$dir" "$@" && whole "$dir"; then
     echo "ok    $name $rev"
     return
   fi
@@ -42,7 +48,7 @@ fetch() { # name url rev [sparse paths...]
   else
     git -C "$dir" fetch -q --depth 1 origin "$rev"
   fi
-  git -C "$dir" checkout -q FETCH_HEAD
+  git -C "$dir" checkout -q -f FETCH_HEAD
   echo "fetch $name $rev"
 }
 
@@ -52,7 +58,7 @@ fetch libreoffice-core https://github.com/LibreOffice/core.git 8221e31b3ac356a16
   include/LibreOfficeKit libreofficekit desktop/source/lib desktop/inc \
   officecfg/registry/data/org/openoffice/Office/UI
 fetch mupdf https://github.com/ArtifexSoftware/mupdf.git 8ad45e92f0935d3d87f1db3f873086472a5e1b24
-! wanted mupdf || git -C "$ref/mupdf" submodule update --init --depth 1 --recursive || {
+! wanted mupdf || { git -C "$ref/mupdf" submodule update --init --depth 1 --recursive && whole "$ref/mupdf"; } || {
   echo "fetch-references.sh: MuPDF's submodules did not come; if this repeats, delete $ref/mupdf" >&2
   exit 1
 }
