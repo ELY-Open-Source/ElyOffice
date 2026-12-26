@@ -387,3 +387,68 @@ fn page_of_count_keeps_the_footer_already_there() {
         "the fields join them: {footer}"
     );
 }
+
+#[test]
+fn page_numtype_margin_presets_fields_breaks_and_open_replace_work() {
+    use crate::insert::{InsertAuthor, InsertColumnBreak, InsertDate, InsertTime, InsertTitle};
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Intro");
+    let props = panel(&mut cx, &docs);
+    settle(&cx, |app| props.read(app).sheet(app).is_some());
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.set_numtype(3, cx);
+            props.set_margin_preset(720, 720, cx);
+            props.run("page.columns", &["2"], cx);
+            props.run("edit.select_all", &[], cx);
+            props.run("format.small_caps", &[], cx);
+        })
+    });
+    settle(&cx, |app| {
+        props
+            .read(app)
+            .sheet(app)
+            .is_some_and(|sheet| sheet.numtype == 3)
+            && props.read(app).state(".uno:PageLRMargin", app).as_deref() == Some("1270,1270")
+            && props.read(app).state(".uno:PageColumnType", app).as_deref() == Some("2")
+    });
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_date(&InsertDate, window, cx);
+        docs.on_time(&InsertTime, window, cx);
+        docs.on_title(&InsertTitle, window, cx);
+        docs.on_author(&InsertAuthor, window, cx);
+        docs.on_column_break(&InsertColumnBreak, window, cx);
+        docs.on_replace_open(&ely_office::OpenReplace, window, cx);
+        assert!(
+            docs.core
+                .finder
+                .as_ref()
+                .is_some_and(|finder| finder.replace.is_some()),
+            "OpenReplace opens with replace input visible"
+        );
+    });
+    type_into(&mut cx, &docs, "Second");
+    settled(&cx, &docs);
+    let path = dir.path().join("page-extras.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    for mark in [
+        "style:num-format=\"i\"",
+        "fo:margin-left=\"0.5in\"",
+        "fo:font-variant=\"small-caps\"",
+        "<text:date",
+        "<text:time",
+        "fo:break-before=\"column\"",
+    ] {
+        assert!(text.contains(mark), "{mark} lands in DOCX");
+    }
+}

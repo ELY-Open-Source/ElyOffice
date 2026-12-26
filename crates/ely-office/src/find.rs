@@ -16,7 +16,7 @@ use gpui::{
 use crate::{Commands as _, Host, Tabs as _, text};
 use ely_ui::i18n::counted;
 
-actions!(office, [FindReplace]);
+actions!(office, [FindReplace, OpenReplace]);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Asked {
@@ -103,6 +103,29 @@ pub trait Finding: Host<Engine = crate::Lok> {
             _query: subscription,
         });
         self.check_history(id, edited, false, cx);
+        cx.notify();
+    }
+
+    /// Opens the find box with the replace field expanded.
+    fn on_replace_open(&mut self, _: &OpenReplace, window: &mut Window, cx: &mut Context<Self>) {
+        self.on_find(&FindReplace, window, cx);
+        let focus = if let Some(finder) = self.core_mut().finder.as_mut() {
+            let field = finder
+                .replace
+                .get_or_insert_with(|| cx.new(|cx| TextInput::new(window, cx)))
+                .clone();
+            let has_query = !finder.query.read(cx).text().is_empty();
+            Some(if has_query {
+                field.focus_handle(cx)
+            } else {
+                finder.query.focus_handle(cx)
+            })
+        } else {
+            None
+        };
+        if let Some(handle) = focus {
+            window.focus(&handle, cx);
+        }
         cx.notify();
     }
 

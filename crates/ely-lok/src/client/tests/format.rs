@@ -582,3 +582,46 @@ fn a_watermark_is_added_and_removed() {
     let clean = saved(&dir, &mut worker, &doc, "clean.fodt");
     assert!(!clean.contains("PowerPlusWaterMarkObject"), "the mark goes");
 }
+
+#[test]
+fn column_break_fields_small_caps_and_page_numtype_land() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    worker
+        .run(&doc, "edit.select_all", &[])
+        .expect("select all");
+    worker
+        .run(&doc, "format.small_caps", &[])
+        .expect("small caps");
+    worker.post_key(&doc, 0, 1029).expect("end");
+    worker.run(&doc, "field.date", &[]).expect("date field");
+    worker.run(&doc, "field.time", &[]).expect("time field");
+    worker.run(&doc, "field.title", &[]).expect("title field");
+    worker.run(&doc, "field.author", &[]).expect("author field");
+    worker
+        .run(&doc, "page.column_break", &[])
+        .expect("column break");
+    worker
+        .run(
+            &doc,
+            "page.orientation",
+            &["21000", "29700", "false", "0", "3"],
+        )
+        .expect("lower roman page numbers");
+    let xml = saved(&dir, &mut worker, &doc, "extras.fodt");
+    for needle in [
+        "fo:font-variant=\"small-caps\"",
+        "<text:date",
+        "<text:time",
+        "<text:title",
+        "<text:initial-creator",
+        "fo:break-before=\"column\"",
+        "style:num-format=\"i\"",
+    ] {
+        assert!(xml.contains(needle), "{needle} lands in Writer");
+    }
+}

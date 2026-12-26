@@ -22,10 +22,15 @@ actions!(
         InsertTable,
         InsertImage,
         InsertPageBreak,
+        InsertColumnBreak,
         InsertSectionBreak,
         InsertPageNumber,
         InsertPageCount,
-        InsertPageOfCount
+        InsertPageOfCount,
+        InsertDate,
+        InsertTime,
+        InsertTitle,
+        InsertAuthor
     ]
 );
 
@@ -37,11 +42,16 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.insert.image"), InsertImage),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.page_break"), InsertPageBreak),
+        MenuItem::action(label("doc.insert.column_break"), InsertColumnBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
         MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
         MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
+        MenuItem::action(label("doc.insert.date"), InsertDate),
+        MenuItem::action(label("doc.insert.time"), InsertTime),
+        MenuItem::action(label("doc.insert.title"), InsertTitle),
+        MenuItem::action(label("doc.insert.author"), InsertAuthor),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.symbol"), crate::symbols::InsertSymbol),
         MenuItem::separator(),
@@ -57,10 +67,15 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_insert_table))
         .on_action(cx.listener(Docs::on_insert_image))
         .on_action(cx.listener(Docs::on_page_break))
+        .on_action(cx.listener(Docs::on_column_break))
         .on_action(cx.listener(Docs::on_section_break))
         .on_action(cx.listener(Docs::on_page_number))
         .on_action(cx.listener(Docs::on_page_count))
         .on_action(cx.listener(Docs::on_page_of_count))
+        .on_action(cx.listener(Docs::on_date))
+        .on_action(cx.listener(Docs::on_time))
+        .on_action(cx.listener(Docs::on_title))
+        .on_action(cx.listener(Docs::on_author))
         .on_action(cx.listener(Docs::on_symbol))
         .on_action(cx.listener(Docs::on_contents))
         .on_action(cx.listener(Docs::on_update))
@@ -80,6 +95,7 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_delete_comments))
         .on_action(cx.listener(Docs::on_show_review))
         .on_action(cx.listener(Docs::on_find))
+        .on_action(cx.listener(Docs::on_replace_open))
         .on_action(cx.listener(Docs::on_update_links))
         .on_action(cx.listener(Docs::on_show_risk))
         .on_action(cx.listener(Docs::on_compare))
@@ -134,6 +150,31 @@ impl Docs {
 
     pub fn on_page_break(&mut self, _: &InsertPageBreak, _: &mut Window, cx: &mut Context<Self>) {
         self.run_active("page.break", &[], cx);
+    }
+
+    pub fn on_column_break(
+        &mut self,
+        _: &InsertColumnBreak,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("page.column_break", &[], cx);
+    }
+
+    pub fn on_date(&mut self, _: &InsertDate, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.date", &[], cx);
+    }
+
+    pub fn on_time(&mut self, _: &InsertTime, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.time", &[], cx);
+    }
+
+    pub fn on_title(&mut self, _: &InsertTitle, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.title", &[], cx);
+    }
+
+    pub fn on_author(&mut self, _: &InsertAuthor, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.author", &[], cx);
     }
 
     /// Asks first: a new section clears the undo history.

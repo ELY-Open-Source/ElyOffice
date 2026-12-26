@@ -138,6 +138,7 @@ impl Props {
                         why,
                         cx,
                     ),
+                    button(self, "format.small_caps", "doc.props.small_caps", why, cx),
                 ]),
             )
     }
