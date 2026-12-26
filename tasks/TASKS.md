@@ -4316,7 +4316,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 测（2026-12-26T12:05Z，Linux x86 新服务器）：`ely-show` 306 过、0 败，工作区 clippy 过；两处改法逐一去掉，各有测试变败；内核没改，`ely-lok` 没有重跑。像素对照的测试只在 macOS 上跑，最终代码没有在 Mac、Windows 上跑过
   - 审 bq r2 通过（`tasks/reviews/R30-bq-r2.md`，2026-12-26T12:08Z）。照 R30.60 的先例，三轮未过的 `[!]` 保留，修复已另行过审；余下没有测的（Mac、Windows 上的最终代码）由发布前的四端全量测试补，与 Impress 的录屏对照与低配电脑的帧时间仍没有做
   - 完成标准：上列各种全部“照画”或“近似”（近似指起止状态、时长、方向与次序同内核，只有中间的形状不同），样本逐页对照 Impress 的录屏；其余预设在表里标“不画”并写原因，照旧以淡入淡出代替，不空等；一条测试遍历全部预设 id，不在表里的即败
-  - 改完成标准（2026-12-26，lead 照 advisor 定，用户未确认，见 `docs/decisions.md`）：去掉“样本逐页对照 Impress 的录屏”，画法以内核源码与自动测试为准，取代上文“这一项没有达到”；“其余预设照旧以淡入淡出代替”只指进入与退出，未画的强调效果与含曲线的路径保持静止，同 `docs/compatibility.md`。其余各句的证据：`every_preset_is_drawn_as_the_table_says`、`the_preset_table_is_the_kernels`（遍历预设）、`what_is_not_drawn_fades_and_never_waits`（进入、退出淡入淡出，强调静止，都不空等）。余项，发布后在下一节立条：录屏对照、低配电脑的帧时间
+  - 改完成标准（2026-12-26，lead 照 advisor 定，用户未确认，见 `docs/decisions.md`）：去掉“样本逐页对照 Impress 的录屏”，画法以内核源码与自动测试为准，取代上文“这一项没有达到”；“其余预设照旧以淡入淡出代替”与“不空等”都只指进入与退出；未画的强调效果与含曲线的路径保持静止，并照文件的时长占住时间，后面的“上一动画之后”等它过完，同 `docs/compatibility.md`。其余各句的证据：`every_preset_is_drawn_as_the_table_says`、`the_preset_table_is_the_kernels`（遍历预设）、`what_is_not_drawn_fades_and_never_waits`（进入、退出在原时长内淡入淡出，强调静止）。余项，发布后在下一节立条：录屏对照、低配电脑的帧时间
 
 - [ ] R30.58 ElyMark 可视模式：正在编辑的块滚出去（滚轮 60 像素即可）再滚回来，键入不再进正文，焦点仍在（做 R30.57 时在测试里查出，原有问题，未在真窗口里核过；下一节做，不挡 0.1.23）
 
@@ -4870,6 +4870,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 bu r1 打回四处（`tasks/reviews/R30-bu-r1.md`，2026-12-26T20:19Z），皆属实，已改：R30.47、R30.60、R30.61 的修复已另行过审（bi r2、bo r3、bq r2），照 `docs/standing.md` 的发布条前置勾为 `[x]`，取代“`[!]` 保留”的写法；更新日志补 0258 的一条，文案取自 writer；Linux 改在 `ely-linux` 上测与建，待办与 standing 随改；发布记录写明基准起跑后停掉，首开不量是 lead 的理解
   - 审 bu r2 打回一处（`tasks/reviews/R30-bu-r2.md`，2026-12-26T20:23Z），属实，第二次打回，问过 advisor 后改：R30.61 勾了而完成标准里的录屏对照没做。那是验证缺口，不是已知缺陷；修订标准并写明依据，同类的 R30.60 一起改，R30.46、R30.47 逐句核过，不用改
   - [!] 审 bu r3（末轮）打回两处（`tasks/reviews/R30-bu-r3.md`，2026-12-26T20:27Z），皆属实，都是验收记录写错，三轮已满；改后换编号 bv 从第 1 轮审：逐词依次出现引错了测试，改为让 `letters_come_one_after_another` 对字、词、段都跑；R30.61 的标准漏写未画的强调与曲线路径保持静止
+  - 审 bv r1 打回一处（`tasks/reviews/R30-bv-r1.md`，2026-12-26T20:33Z），属实，已改：未画的强调效果静止时仍占住它的时长，记录误写成“不空等”
   - `ely-linux` 上演练 `ci.sh linux` 查出：该机的克隆没有标签，`scripts/release-gate.py` 的间隔检查因此不起作用；已从 GitHub 取齐。发布时照 standing 用新克隆，标签自带
   - 待办：留言 #271（带 `<!-- ely:R30.46:done -->`，writer 撰）并关闭 #271；留言 #273（带 `<!-- ely:R30.61:done -->`，writer 撰），该议题已关闭，不重开
   - 待办：推标签 v0.1.23：先在四端跑过 `release-tests.sh`、`pr.yml` 与 CodeQL 为 success，把将打标签的提交与各端结果写在此，再推
