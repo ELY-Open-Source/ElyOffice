@@ -387,3 +387,108 @@ fn page_of_count_keeps_the_footer_already_there() {
         "the fields join them: {footer}"
     );
 }
+
+#[test]
+fn unlocked_ratio_transforms_wrap_behind_and_shape_styles_work() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Media");
+    let props = panel(&mut cx, &docs);
+    let mut png = Vec::new();
+    image::RgbaImage::from_pixel(300, 200, image::Rgba([0, 0, 255, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .expect("the png encodes");
+    let image = dir.path().join("pic.png");
+    std::fs::write(&image, png).expect("the png writes");
+    let url = ely_lok::file_url(&image);
+    cx.update(|app| props.update(app, |props, cx| props.run("image.insert", &[&url], cx)));
+    settle(&cx, |app| {
+        props
+            .read(app)
+            .state(".uno:Size", app)
+            .is_some_and(|s| s.contains(" x "))
+    });
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.set_extent(false, 2.0, cx);
+        })
+    });
+    settle(&cx, |app| {
+        props
+            .read(app)
+            .state(".uno:Size", app)
+            .as_deref()
+            .and_then(super::sheet::size_of)
+            .is_some_and(|(w, _)| (w - 2000).abs() <= 4)
+    });
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.lock_ratio = false;
+            props.set_extent(true, 4.0, cx);
+        })
+    });
+    settle(&cx, |app| {
+        props
+            .read(app)
+            .state(".uno:Size", app)
+            .as_deref()
+            .and_then(super::sheet::size_of)
+            .is_some_and(|(w, h)| (w - 2000).abs() <= 4 && (h - 4000).abs() <= 4)
+    });
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.run("image.anchor_paragraph", &[], cx);
+            props.run("image.wrap_behind", &[], cx);
+            props.run("image.flip_h", &[], cx);
+            props.run("image.rotate_right", &[], cx);
+            props.run("object.align_left", &[], cx);
+        })
+    });
+    settled(&cx, &docs);
+    let path = dir.path().join("objects.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    for mark in [
+        "style:run-through=\"background\"",
+        "style:mirror=\"horizontal\"",
+        "style:horizontal-pos=\"left\"",
+    ] {
+        assert!(text.contains(mark), "{mark} survives DOCX");
+    }
+
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.run("draw.shape", &["rectangle", "true"], cx);
+        })
+    });
+    settle(&cx, |app| {
+        props.read(app).state(".uno:XLineColor", app).is_some()
+            && props.read(app).state(".uno:LineWidth", app).is_some()
+            && props
+                .read(app)
+                .state(".uno:FillTransparence", app)
+                .is_some()
+    });
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            props.run("object.line_width", &["176"], cx);
+            props.run("object.transparency", &["40"], cx);
+        })
+    });
+    settle(&cx, |app| {
+        props.read(app).state(".uno:LineWidth", app).as_deref() == Some("176")
+            && props
+                .read(app)
+                .state(".uno:FillTransparence", app)
+                .as_deref()
+                == Some("40")
+    });
+}

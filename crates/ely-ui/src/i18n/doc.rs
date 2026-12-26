@@ -241,6 +241,17 @@ pub(super) const EN: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Show all reviewers to accept or reject all",
     ),
+    ("doc.props.lock_ratio", "Lock Aspect Ratio"),
+    ("doc.props.transparency", "Transparency"),
+    ("doc.props.outline_width", "Outline Width"),
+    ("doc.props.transform", "Transform"),
+    ("doc.props.rotate_left", "Rotate Left 90°"),
+    ("doc.props.rotate_right", "Rotate Right 90°"),
+    ("doc.props.rotate_reset", "Reset Rotation"),
+    ("doc.props.flip_h", "Flip Horizontal"),
+    ("doc.props.flip_v", "Flip Vertical"),
+    ("doc.props.wrap_behind", "Behind"),
+    ("doc.menu.behind", "Behind Text"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -475,4 +486,15 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.review.time_unknown", "时间未知"),
     ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "选择“全部修订人”后再全部接受或拒绝"),
+    ("doc.props.lock_ratio", "锁定纵横比"),
+    ("doc.props.transparency", "透明度"),
+    ("doc.props.outline_width", "轮廓宽度"),
+    ("doc.props.transform", "变换"),
+    ("doc.props.rotate_left", "向左旋转 90°"),
+    ("doc.props.rotate_right", "向右旋转 90°"),
+    ("doc.props.rotate_reset", "重置旋转"),
+    ("doc.props.flip_h", "水平翻转"),
+    ("doc.props.flip_v", "垂直翻转"),
+    ("doc.props.wrap_behind", "衬于文字下方"),
+    ("doc.menu.behind", "衬于文字下方"),
 ];

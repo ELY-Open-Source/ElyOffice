@@ -68,6 +68,8 @@ pub struct Props {
     pending: HashMap<&'static str, pairs::Sent>,
     /// Page edits awaiting the kernel's echo.
     sheet_sent: Option<sheet::Sent>,
+    /// Whether resizing keeps the object's aspect ratio.
+    pub(super) lock_ratio: bool,
 }
 
 impl EventEmitter<LokError> for Props {}
@@ -84,6 +86,7 @@ impl Props {
             tab_at: 1.0,
             pending: HashMap::new(),
             sheet_sent: None,
+            lock_ratio: true,
         }
     }
 

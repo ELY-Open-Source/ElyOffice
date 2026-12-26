@@ -459,3 +459,60 @@ fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
         "3 / 12 form: {footer}"
     );
 }
+
+#[test]
+fn image_transforms_wrap_behind_and_shape_styles_land() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    let blue = png(dir.path(), "blue.png", [0, 0, 255, 255]);
+    click(&mut worker, &doc, 150, 150);
+    run(&mut worker, &doc, "image.insert", &[&blue]);
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "image.anchor_paragraph", &[]);
+    run(&mut worker, &doc, "image.wrap_behind", &[]);
+    run(&mut worker, &doc, "image.flip_h", &[]);
+    run(&mut worker, &doc, "image.flip_v", &[]);
+    run(&mut worker, &doc, "image.rotate_right", &[]);
+    run(&mut worker, &doc, "image.rotate_left", &[]);
+    run(&mut worker, &doc, "image.rotate_right", &[]);
+    run(&mut worker, &doc, "object.align_right", &[]);
+    run(&mut worker, &doc, "object.align_center", &[]);
+    run(&mut worker, &doc, "object.align_left", &[]);
+    let img_xml = saved(&dir, &mut worker, &doc, "img-transform.fodt");
+    for mark in [
+        "style:run-through=\"background\"",
+        "style:mirror=\"horizontal vertical\"",
+        "rotate (",
+        "style:horizontal-pos=\"left\"",
+    ] {
+        assert!(img_xml.contains(mark), "{mark} lands on image");
+    }
+    run(&mut worker, &doc, "image.rotate_reset", &[]);
+    let reset_xml = saved(&dir, &mut worker, &doc, "img-reset.fodt");
+    assert!(!reset_xml.contains("rotate ("), "rotation resets");
+
+    worker.post_key(&doc, 0, 1281).expect("escape");
+    pause(&mut worker, &doc);
+    run(&mut worker, &doc, "draw.shape", &["rectangle", "true"]);
+    let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:XLineColor").is_some()
+            && state(seen, ".uno:LineWidth").is_some()
+            && state(seen, ".uno:FillTransparence").is_some()
+    });
+    assert!(state(&seen, ".uno:LineWidth").is_some());
+    assert!(state(&seen, ".uno:FillTransparence").is_some());
+    run(&mut worker, &doc, "object.line_width", &["176"]);
+    run(&mut worker, &doc, "object.transparency", &["40"]);
+    let shape_xml = saved(&dir, &mut worker, &doc, "shape-style.fodt");
+    assert!(
+        shape_xml.contains("svg:stroke-width="),
+        "outline width lands"
+    );
+    assert!(
+        shape_xml.contains("draw:opacity=\"60%\""),
+        "transparency lands"
+    );
+}

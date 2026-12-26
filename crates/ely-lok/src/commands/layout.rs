@@ -284,6 +284,27 @@ pub(super) const ROWS: &[Command] = &[
         &[],
         Check::Undoable,
     ),
+    command(
+        "image.wrap_behind",
+        ".uno:WrapThroughTransparent",
+        &[],
+        Check::Undoable,
+    ),
+    command("image.flip_h", ".uno:FlipHorizontal", &[], Check::Undoable),
+    command("image.flip_v", ".uno:FlipVertical", &[], Check::Undoable),
+    command("image.rotate_left", ".uno:RotateLeft", &[], Check::Undoable),
+    command(
+        "image.rotate_right",
+        ".uno:RotateRight",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "image.rotate_reset",
+        ".uno:RotateReset",
+        &[],
+        Check::Undoable,
+    ),
     command("image.front", ".uno:BringToFront", &[], Check::Undoable),
     command("image.back", ".uno:SendToBack", &[], Check::Undoable),
     command(
