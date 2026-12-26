@@ -359,11 +359,21 @@ pub fn unit_look(
     })
 }
 
-/// What cuts the layer at `t`: the finest.
+/// What cuts the layer at `t`.
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Run> {
-    (runs.iter())
-        .filter(|run| run.acts(hash) && !run.cells.is_empty() && run.under_way(t))
-        .max_by_key(|run| run.by)
+    let mut all: Vec<&Run> = (runs.iter())
+        .filter(|run| run.acts(hash) && !run.cells.is_empty())
+        .collect();
+    // The first to start cuts, of several the finest.
+    all.sort_by(|a, b| a.begin.total_cmp(&b.begin).then(b.by.cmp(&a.by)));
+    let mut cuts: Vec<&Run> = Vec::new();
+    for run in all {
+        // Under another it goes whole, all its time.
+        if (cuts.iter()).all(|cut| !cut.endless && cut.end <= run.begin) {
+            cuts.push(run);
+        }
+    }
+    cuts.into_iter().find(|run| run.under_way(t))
 }
 
 /// Whether a unit has a place; empty paragraphs have none.

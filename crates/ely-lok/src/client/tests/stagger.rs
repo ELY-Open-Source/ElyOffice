@@ -232,6 +232,11 @@ fn a_turned_or_filled_box_moves_as_one() {
         assert_eq!(effect.units, units, "{shape}: {effect:?}");
         assert!(effect.cells.is_empty(), "{shape}: {effect:?}");
     }
+    // One line of it is a picture of letters alone.
+    let line = r#"<text:p text:id="line" xml:id="line">One two</text:p>"#;
+    let shape = filled.replacen("<text:p>One two</text:p>", line, 1);
+    let (effect, _) = read(&mut worker, &staggered(&shape, "line", more));
+    assert_eq!((effect.units, effect.cells.len()), (7, 7), "{effect:?}");
 }
 
 /// A line with own effects leaves its box's layer.

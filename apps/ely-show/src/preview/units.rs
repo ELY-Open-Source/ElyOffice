@@ -9,8 +9,7 @@ use super::timeline::{Look, Place, Run, Target, share, shows, staggered, unit_lo
 struct Unit {
     /// Its place in the list.
     turn: usize,
-    /// Paragraph and line.
-    row: (i64, i64),
+    cell: Cell,
     /// x, y, width, height, as shares of the slide.
     own: Place,
     /// left, top, right, bottom, as shares of the slide.
@@ -36,20 +35,26 @@ fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
         .filter(|(_, cell)| shows(cell))
         .map(|(turn, cell)| Unit {
             turn,
-            row: (cell.4, cell.5),
+            cell: *cell,
             own: share(*cell, slide),
             area: ALL,
         })
         .collect();
-    let mut rows: Vec<&mut [Unit]> = units.chunk_by_mut(|a, b| a.row == b.row).collect();
+    let mut rows: Vec<&mut [Unit]> = units
+        .chunk_by_mut(|a, b| (a.cell.4, a.cell.5) == (b.cell.4, b.cell.5))
+        .collect();
     let mut top = 0.0;
     for at in 0..rows.len() {
-        let end = |row: &[Unit]| row.iter().map(|u| u.own.1 + u.own.3).fold(0.0, f32::max);
-        let start = |row: &[Unit]| row.iter().map(|u| u.own.1).fold(1.0, f32::min);
+        // Whole numbers: shares of the slide would round.
+        let end = |row: &[Unit]| row.iter().map(|u| u.cell.1 + u.cell.3).max();
+        let start = |row: &[Unit]| row.iter().map(|u| u.cell.1).min();
         let bottom = match rows.get(at + 1) {
             // Touching rows and columns have no cut between them.
-            Some(next) if start(next) < end(rows[at]) => return None,
-            Some(next) => (end(rows[at]) + start(next)) / 2.0,
+            Some(next) if start(next) <= end(rows[at]) => return None,
+            Some(next) => {
+                let (end, start) = (end(rows[at])?, start(next)?);
+                (end + start) as f32 / 2.0 / slide.1
+            }
             None => 1.0,
         };
         let row = &mut *rows[at];
@@ -57,7 +62,7 @@ fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
         for i in 0..row.len() {
             let own = row[i].own;
             let right = match row.get(i + 1) {
-                Some(next) if next.own.0 <= own.0 => return None,
+                Some(next) if next.cell.0 <= row[i].cell.0 => return None,
                 Some(next) => (own.0 + own.2 + next.own.0) / 2.0,
                 None => 1.0,
             };
@@ -392,7 +397,61 @@ mod tests {
         assert_eq!([0.25, 0.75, 1.25].map(count), [0, 1, 2]);
         let first = at(&near_by, false, 0.75).expect("under way")[0].area;
         assert!(near(first, (0.0, 0.0, 1.0, 0.165)), "{first:?}");
-        assert_eq!(at(&rows(150), false, 0.75), None, "they touch: whole");
+        assert_eq!(at(&rows(150), false, 0.75), None, "they overlap: whole");
+        for (first, height) in [(1000, 1000), (4001, 1003), (7333, 1111)] {
+            let cuts = |gap: i64| {
+                let below = first + height + gap;
+                let cells = [
+                    (100, first, 100, height, 0, 0),
+                    (100, below, 100, 900, 1, 0),
+                ];
+                cut(&cells, (28000.0, 15750.0)).is_some()
+            };
+            assert_eq!([-1, 0, 1].map(cuts), [false, false, true], "{first}");
+        }
+    }
+
+    /// The letters are done long before the words are.
+    #[test]
+    fn what_went_does_not_come_back_by_itself() {
+        let timed = |preset, by, units, (interval, duration, delay): (f64, f64, f64)| Effect {
+            start: "with".into(),
+            interval,
+            duration,
+            delay,
+            by,
+            units,
+            cells: cells().iter().copied().take(units as usize).collect(),
+            ..effect(preset, Some(1.0))
+        };
+        let come = |delay| timed("ooo-entrance-appear", 2, 4, (0.1, 0.2, delay));
+        let words = timed("ooo-exit-fade-out", 1, 2, (1.0, 0.25, 0.0));
+        let letters = timed("ooo-exit-fade-out", 2, 4, (0.5, 0.25, 0.0));
+        let lines = timed("ooo-exit-fade-out", 0, 1, (3.0, 0.25, 0.0));
+        for (name, list) in [
+            ("the words leave", vec![come(0.0), words.clone()]),
+            ("listed the other way", vec![words.clone(), come(0.0)]),
+            ("both by letter", vec![come(0.0), letters.clone()]),
+            ("three at once", vec![lines, words.clone(), come(0.0)]),
+            ("the letters come later", vec![words, come(0.3)]),
+            ("leaving letters first", vec![letters, come(0.3)]),
+        ] {
+            let runs = schedule(&list);
+            let begins = |run: &Run, from: f64, to: f64| from < run.begin && run.begin <= to;
+            let (mut before, mut gone, mut ends) = (-1.0, false, false);
+            for step in 0..400 {
+                let t = f64::from(step) / 100.0;
+                let shown = match pieces(&runs, &target(false), SLIDE, t) {
+                    Some(seen) => !seen.is_empty(),
+                    None => object_look(&runs, &target(false), t).visible,
+                };
+                gone &= !(runs.iter()).any(|run| run.class == "entrance" && begins(run, before, t));
+                assert!(!(gone && shown), "{name}: back at {t}");
+                gone |= ends && !shown;
+                (before, ends) = (t, shown);
+            }
+            assert!(gone, "{name}: it went");
+        }
     }
 
     /// A line apart plays the box's letters, then leaves.
