@@ -256,4 +256,17 @@ pub(super) const DE: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Alle Bearbeiter anzeigen, um alle anzunehmen oder zu verwerfen",
     ),
+    ("doc.edit.select_all", "Alles auswählen"),
+    ("doc.edit.find_replace", "Suchen und Ersetzen…"),
+    ("doc.view.marks", "Formatierungszeichen"),
+    ("doc.view.update_fields", "Alle Felder aktualisieren"),
+    (
+        "doc.review.spell_online",
+        "Rechtschreibung während der Eingabe prüfen",
+    ),
+    ("doc.bar.grow", "Schriftgrad vergrößern"),
+    ("doc.bar.shrink", "Schriftgrad verkleinern"),
+    ("doc.bar.outdent", "Einzug verkleinern"),
+    ("doc.bar.indent", "Einzug vergrößern"),
+    ("doc.bar.clear", "Formatierung löschen"),
 ];

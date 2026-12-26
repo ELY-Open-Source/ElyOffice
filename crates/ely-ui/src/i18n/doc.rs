@@ -241,6 +241,16 @@ pub(super) const EN: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Show all reviewers to accept or reject all",
     ),
+    ("doc.edit.select_all", "Select All"),
+    ("doc.edit.find_replace", "Find & Replace…"),
+    ("doc.view.marks", "Formatting Marks"),
+    ("doc.view.update_fields", "Update All Fields"),
+    ("doc.review.spell_online", "Check Spelling as You Type"),
+    ("doc.bar.grow", "Increase Font Size"),
+    ("doc.bar.shrink", "Decrease Font Size"),
+    ("doc.bar.outdent", "Decrease Indent"),
+    ("doc.bar.indent", "Increase Indent"),
+    ("doc.bar.clear", "Clear Formatting"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -475,4 +485,14 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.review.time_unknown", "时间未知"),
     ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "选择“全部修订人”后再全部接受或拒绝"),
+    ("doc.edit.select_all", "全选"),
+    ("doc.edit.find_replace", "查找与替换…"),
+    ("doc.view.marks", "格式标记"),
+    ("doc.view.update_fields", "更新所有域"),
+    ("doc.review.spell_online", "键入时检查拼写"),
+    ("doc.bar.grow", "增大字号"),
+    ("doc.bar.shrink", "减小字号"),
+    ("doc.bar.outdent", "减少缩进"),
+    ("doc.bar.indent", "增加缩进"),
+    ("doc.bar.clear", "清除格式"),
 ];

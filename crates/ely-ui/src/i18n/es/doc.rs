@@ -262,4 +262,17 @@ pub(super) const ES: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Muestre todos los revisores para aceptar o rechazar todos",
     ),
+    ("doc.edit.select_all", "Seleccionar todo"),
+    ("doc.edit.find_replace", "Buscar y reemplazar…"),
+    ("doc.view.marks", "Marcas de formato"),
+    ("doc.view.update_fields", "Actualizar todos los campos"),
+    (
+        "doc.review.spell_online",
+        "Revisar ortografía mientras escribe",
+    ),
+    ("doc.bar.grow", "Aumentar tamaño de fuente"),
+    ("doc.bar.shrink", "Reducir tamaño de fuente"),
+    ("doc.bar.outdent", "Reducir sangría"),
+    ("doc.bar.indent", "Aumentar sangría"),
+    ("doc.bar.clear", "Borrar formato"),
 ];

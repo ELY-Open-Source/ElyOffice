@@ -32,12 +32,13 @@ actions!(
         AcceptAll,
         RejectAll,
         ShowReview,
-        DeleteComments
+        DeleteComments,
+        ToggleSpellcheck
     ]
 );
 
 /// ElyDoc's Review menu.
-pub fn menu(cx: &App) -> Menu {
+pub fn menu(pages: bool, spell: bool, cx: &App) -> Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     Menu::new(label("menu.review")).items([
         MenuItem::action(label("doc.insert.comment"), crate::refs::InsertComment),
@@ -48,11 +49,23 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.review.reject_all"), RejectAll),
         MenuItem::action(label("doc.review.delete_comments"), DeleteComments),
         MenuItem::separator(),
+        MenuItem::action(label("doc.review.spell_online"), ToggleSpellcheck)
+            .checked(spell)
+            .disabled(!pages),
+        MenuItem::separator(),
         MenuItem::action(label("doc.compare.open"), crate::compare::CompareWith),
     ])
 }
 
 impl Docs {
+    pub fn on_toggle_spellcheck(
+        &mut self,
+        _: &ToggleSpellcheck,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("spell.online", &[], cx);
+    }
     pub fn on_track(&mut self, _: &TrackChanges, _: &mut Window, cx: &mut Context<Self>) {
         self.run_active("track.toggle", &[], cx);
     }

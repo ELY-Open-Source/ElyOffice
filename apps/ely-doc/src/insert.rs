@@ -90,6 +90,14 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_go_to_page))
         .on_action(cx.listener(Docs::on_fit_width))
         .on_action(cx.listener(Docs::on_fit_page))
+        .on_action(cx.listener(Docs::on_select_all))
+        .on_action(cx.listener(Docs::on_toggle_marks))
+        .on_action(cx.listener(Docs::on_update_fields))
+        .on_action(cx.listener(Docs::on_toggle_spellcheck))
+        .on_action(cx.listener(Docs::on_style_normal))
+        .on_action(cx.listener(Docs::on_style_h1))
+        .on_action(cx.listener(Docs::on_style_h2))
+        .on_action(cx.listener(Docs::on_style_h3))
         .on_action(cx.listener(Docs::on_print))
 }
 
