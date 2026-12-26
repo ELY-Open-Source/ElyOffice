@@ -486,7 +486,7 @@ fn table_split_autofit_convert_and_header_jump_work() {
     let back = saved(&dir, &mut worker, &doc, "to_text.fodt");
     assert_eq!(back.matches("<table:table ").count(), 0, "no table left");
     assert!(back.contains("<text:tab/>"), "tab delimiter lands");
-    // Insert a 2x3 table, move to row 2, AutoFit and split it.
+    // Insert a 2x3 table, AutoFit, and split row 2.
     run(&mut worker, &doc, "table.insert", &["2", "3"]);
     pause(&mut worker, &doc);
     worker.post_key(&doc, 0, 1024).expect("down to row 2");
