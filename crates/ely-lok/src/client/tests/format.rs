@@ -582,3 +582,74 @@ fn a_watermark_is_added_and_removed() {
     let clean = saved(&dir, &mut worker, &doc, "clean.fodt");
     assert!(!clean.contains("PowerPlusWaterMarkObject"), "the mark goes");
 }
+
+#[test]
+fn writer_table_borders_vertical_align_and_selection_land() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    worker
+        .run(&doc, "table.insert", &["2", "2"])
+        .expect("insert 2x2 table");
+    worker.post_text(&doc, true, "A1").expect("type");
+    worker
+        .run(&doc, "table.select_row", &[])
+        .expect("select row");
+    worker
+        .run(&doc, "table.select_column", &[])
+        .expect("select column");
+    worker.run(&doc, "table.select", &[]).expect("select table");
+    worker
+        .run(&doc, "table.vert_center", &[])
+        .expect("vert center");
+    let xml = saved(&dir, &mut worker, &doc, "vert_center.fodt");
+    assert!(
+        xml.contains("style:vertical-align=\"middle\""),
+        "vert center lands"
+    );
+    worker
+        .run(&doc, "table.vert_bottom", &[])
+        .expect("vert bottom");
+    let xml = saved(&dir, &mut worker, &doc, "vert_bottom.fodt");
+    assert!(
+        xml.contains("style:vertical-align=\"bottom\""),
+        "vert bottom lands"
+    );
+    worker.run(&doc, "table.vert_top", &[]).expect("vert top");
+    let xml = saved(&dir, &mut worker, &doc, "vert_top.fodt");
+    assert!(
+        !xml.contains("style:vertical-align=\"bottom\""),
+        "vert top clears bottom"
+    );
+    worker
+        .run(
+            &doc,
+            "table.borders",
+            &["none", "none", "0:18:0", "0:18:0", "0:18:0", "none"],
+        )
+        .expect("horizontal borders");
+    worker
+        .run(&doc, "table.line_style", &["2", "0", "30"])
+        .expect("dashed 1.5pt line");
+    worker
+        .run(&doc, "table.line_color", &["16711680"])
+        .expect("red border color");
+    let xml = saved(&dir, &mut worker, &doc, "table_styled.fodt");
+    assert!(
+        xml.contains("fo:border-left=\"none\"") && xml.contains("fo:border-right=\"none\""),
+        "side borders cleared"
+    );
+    assert!(
+        xml.contains("fo:border-top=\"1.5pt dashed #ff0000\""),
+        "dashed red top border lands"
+    );
+    worker
+        .run(&doc, "table.shading", &["16776960"])
+        .expect("cell shading");
+    worker
+        .run(&doc, "table.shading", &["-1"])
+        .expect("clear cell shading");
+}

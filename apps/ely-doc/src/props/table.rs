@@ -15,14 +15,28 @@ impl Props {
         let why = "doc.why.selection";
         PropertyGroup::new(tip("doc.props.table"))
             .row(
-                tip("doc.props.rows"),
+                tip("doc.props.select"),
                 div()
                     .debug_selector(|| "doc-props-table".into())
                     .child(row([
-                        button(self, "table.row_above", "doc.props.above_row", why, cx),
-                        button(self, "table.row_below", "doc.props.below_row", why, cx),
-                        button(self, "table.delete_rows", "doc.props.delete", why, cx),
+                        button(self, "table.select_row", "doc.props.select_row", why, cx),
+                        button(
+                            self,
+                            "table.select_column",
+                            "doc.props.select_column",
+                            why,
+                            cx,
+                        ),
+                        button(self, "table.select", "doc.props.select_table", why, cx),
                     ])),
+            )
+            .row(
+                tip("doc.props.rows"),
+                row([
+                    button(self, "table.row_above", "doc.props.above_row", why, cx),
+                    button(self, "table.row_below", "doc.props.below_row", why, cx),
+                    button(self, "table.delete_rows", "doc.props.delete", why, cx),
+                ]),
             )
             .row(
                 tip("doc.props.columns"),
@@ -80,18 +94,15 @@ impl Props {
                 ]),
             )
             .row(
-                tip("doc.props.borders"),
+                tip("doc.props.cell_align"),
                 row([
-                    button(self, "table.borders_all", "doc.props.borders_all", why, cx),
-                    button(
-                        self,
-                        "table.borders_none",
-                        "doc.props.borders_none",
-                        why,
-                        cx,
-                    ),
+                    button(self, "table.vert_top", "doc.props.align_top", why, cx),
+                    button(self, "table.vert_center", "doc.props.align_middle", why, cx),
+                    button(self, "table.vert_bottom", "doc.props.align_bottom", why, cx),
                 ]),
             )
+            .row(tip("doc.props.borders"), self.table_border_edges(cx))
+            .row(tip("doc.props.border_line"), self.table_border_line(cx))
             .row(
                 tip("doc.props.shading"),
                 palette(
@@ -101,7 +112,7 @@ impl Props {
                         color_state(self, ".uno:TableCellBackgroundColor", cx),
                         "office.props.automatic",
                     ),
-                    None,
+                    Some(("doc.props.no_highlight", "table.shading", "-1")),
                     cx,
                 ),
             )

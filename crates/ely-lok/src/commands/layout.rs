@@ -160,6 +160,26 @@ pub(super) const ROWS: &[Command] = &[
     command("table.delete", ".uno:DeleteTable", &[], Check::Undoable),
     command("table.merge", ".uno:MergeCells", &[], Check::Undoable),
     command("table.select", ".uno:SelectTable", &[], Check::Result),
+    command("table.select_row", ".uno:EntireRow", &[], Check::Result),
+    command(
+        "table.select_column",
+        ".uno:EntireColumn",
+        &[],
+        Check::Result,
+    ),
+    command("table.vert_top", ".uno:CellVertTop", &[], Check::Undoable),
+    command(
+        "table.vert_center",
+        ".uno:CellVertCenter",
+        &[],
+        Check::Undoable,
+    ),
+    command(
+        "table.vert_bottom",
+        ".uno:CellVertBottom",
+        &[],
+        Check::Undoable,
+    ),
     command(
         "table.split",
         ".uno:SplitCell",
@@ -192,6 +212,36 @@ pub(super) const ROWS: &[Command] = &[
             Arg::Int("Index", "unsigned short", 0, 999),
             Arg::Int("Offset", "long", -600_000, 600_000),
         ],
+        Check::Undoable,
+    ),
+    // Each edge: keep, none, or style:width:color; bits from boxitem.hxx.
+    command(
+        "table.borders",
+        ".uno:SetBorderStyle",
+        &[
+            Arg::Edge("OuterBorder.LeftBorder", 0x04),
+            Arg::Edge("OuterBorder.RightBorder", 0x08),
+            Arg::Edge("OuterBorder.TopBorder", 0x01),
+            Arg::Edge("OuterBorder.BottomBorder", 0x02),
+            Arg::Edge("InnerBorder.Horizontal", 0x10),
+            Arg::Edge("InnerBorder.Vertical", 0x20),
+        ],
+        Check::Undoable,
+    ),
+    command(
+        "table.line_style",
+        ".uno:LineStyle",
+        &[
+            Arg::Int("InnerLineWidth", "short", 0, 17),
+            Arg::Int("OuterLineWidth", "short", 0, 200),
+            Arg::Int("LineDistance", "short", 1, 200),
+        ],
+        Check::Undoable,
+    ),
+    command(
+        "table.line_color",
+        ".uno:FrameLineColor",
+        &[Arg::Int("FrameLineColor.Color", "long", 0, 0xFF_FFFF)],
         Check::Undoable,
     ),
     command(

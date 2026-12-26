@@ -74,6 +74,8 @@ pub fn edits(id: &str) -> bool {
         "track.hide",
         "track.shown",
         "track.colours",
+        "table.select_row",
+        "table.select_column",
     ]
     .contains(&id)
 }
