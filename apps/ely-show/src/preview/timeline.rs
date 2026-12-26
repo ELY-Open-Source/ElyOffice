@@ -1,6 +1,6 @@
 //! When each effect runs, and how its object looks meanwhile.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use ely_lok::show::{Cell, Effect};
 
@@ -16,7 +16,7 @@ pub struct Look {
     pub shift: (f32, f32),
     /// Scale about the object's centre.
     pub scale: f32,
-    /// The part shown: left, top, right, bottom of the object.
+    /// The part shown: left, top, right, bottom of the slide.
     pub clip: Place,
 }
 
@@ -44,6 +44,23 @@ impl Look {
             clip: (a.0.max(b.0), a.1.max(b.1), a.2.min(b.2), a.3.min(b.3)),
         }
     }
+
+    /// The same look, scaled about `to`, not `from`.
+    fn about(self, from: Place, to: Place) -> Look {
+        let ((x, y), (to_x, to_y)) = (centre(from), centre(to));
+        let off = 1.0 - self.scale;
+        Look {
+            shift: (
+                self.shift.0 + (x - to_x) * off,
+                self.shift.1 + (y - to_y) * off,
+            ),
+            ..self
+        }
+    }
+}
+
+pub fn centre((x, y, w, h): Place) -> (f32, f32) {
+    (x + w / 2.0, y + h / 2.0)
 }
 
 /// One effect placed on the clock, in seconds.
@@ -92,6 +109,21 @@ impl Run {
     /// When unit `at` starts, as the kernel counts.
     fn lag(&self, at: usize) -> f64 {
         self.interval * (at + 1) as f64
+    }
+
+    /// The unit around `point`, and where it lies.
+    fn unit(&self, point: (f32, f32), slide: (f32, f32)) -> Option<(usize, Place)> {
+        // Tight rows overlap: the nearer one counts.
+        let off = |at: Place| (centre(at).1 - point.1).abs();
+        (self
+            .cells
+            .iter()
+            .map(|cell| share(*cell, slide))
+            .enumerate())
+        .filter(|(_, (x, y, w, h))| {
+            (*x..x + w).contains(&point.0) && (*y..y + h).contains(&point.1)
+        })
+        .min_by(|a, b| off(a.1).total_cmp(&off(b.1)))
     }
 }
 
@@ -158,10 +190,10 @@ fn away(direction: &str, (x, y, w, h): Place) -> (f32, f32) {
 }
 
 /// What a wipe shows; `out` takes that side first.
-fn wiped(direction: &str, p: f32, out: bool) -> Place {
+fn wiped(direction: &str, p: f32, out: bool, (x, y, w, h): Place) -> Place {
     let (from, to) = if out { (p, 1.0) } else { (0.0, p) };
     let toward = |side| names(direction, side);
-    if toward("left") {
+    let (l, t, r, b) = if toward("left") {
         (from, 0.0, to, 1.0)
     } else if toward("right") {
         (1.0 - to, 0.0, 1.0 - from, 1.0)
@@ -169,7 +201,11 @@ fn wiped(direction: &str, p: f32, out: bool) -> Place {
         (0.0, from, 1.0, to)
     } else {
         (0.0, 1.0 - to, 1.0, 1.0 - from)
-    }
+    };
+    // An uncut side shows a shadow past it too.
+    let low = |cut: f32, start: f32, size: f32| if cut > 0.0 { start + size * cut } else { 0.0 };
+    let high = |cut: f32, start: f32, size: f32| if cut < 1.0 { start + size * cut } else { 1.0 };
+    (low(l, x, w), low(t, y, h), high(r, x, w), high(b, y, h))
 }
 
 /// An entrance at progress `p`: 0 hidden, 1 in place.
@@ -190,7 +226,7 @@ fn entrance(kind: &str, direction: &str, p: f32, at: Place) -> Look {
             }
         }
         "wipe" => Look {
-            clip: wiped(direction, p, false),
+            clip: wiped(direction, p, false, at),
             ..Look::SHOWN
         },
         "zoom" => Look {
@@ -217,7 +253,7 @@ fn exit(kind: &str, direction: &str, p: f32, at: Place) -> Look {
         // The named side goes first, not last.
         "wipe" => {
             return Look {
-                clip: wiped(direction, ease(p), true),
+                clip: wiped(direction, ease(p), true, at),
                 ..Look::SHOWN
             };
         }
@@ -266,27 +302,40 @@ fn turn(run: &Run) -> Option<(f64, bool)> {
 
 /// The object's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], hash: &str, visible: bool, t: f64, at: Place) -> Look {
-    looks(runs, hash, visible, t, |run| (run.progress(t, 0.0), at))
+    looks(runs, hash, visible, t, at, |run| (run.progress(t, 0.0), at))
 }
 
-/// Like `object_look` for one of the units `cells` lists.
+/// Like `object_look` for the unit that lies `own`.
 pub fn unit_look(
     (runs, hash, visible): (&[Run], &str, bool),
-    (cells, unit): (&Arc<[Cell]>, usize),
+    slide: (f32, f32),
     t: f64,
     (whole, own): (Place, Place),
 ) -> Look {
-    looks(runs, hash, visible, t, |run| match run.cells == *cells {
-        true => (run.progress(t, run.lag(unit)), own),
-        false => (run.progress(t, 0.0), whole),
+    looks(runs, hash, visible, t, own, |run| {
+        match run.unit(centre(own), slide) {
+            Some((unit, at)) => (run.progress(t, run.lag(unit)), at),
+            None => (run.progress(t, 0.0), whole),
+        }
     })
 }
 
-/// The units under way at `t`.
+/// The finest units under way at `t`.
 pub fn staggered<'a>(runs: &'a [Run], hash: &str, t: f64) -> Option<&'a Arc<[Cell]>> {
     (runs.iter())
-        .find(|run| run.hash == hash && !run.cells.is_empty() && run.under_way(t))
+        .filter(|run| run.hash == hash && !run.cells.is_empty() && run.under_way(t))
+        .max_by_key(|run| run.cells.len())
         .map(|run| &run.cells)
+}
+
+/// Where `cell` lies, as shares of the slide.
+pub fn share((x, y, w, h): Cell, slide: (f32, f32)) -> Place {
+    (
+        x as f32 / slide.0,
+        y as f32 / slide.1,
+        w as f32 / slide.0,
+        h as f32 / slide.1,
+    )
 }
 
 fn looks(
@@ -294,6 +343,7 @@ fn looks(
     hash: &str,
     visible: bool,
     t: f64,
+    about: Place,
     of: impl Fn(&Run) -> (f64, Place),
 ) -> Look {
     let own = || runs.iter().filter(|run| run.hash == hash);
@@ -310,8 +360,14 @@ fn looks(
         .filter(|run| run.under_way(t))
         .fold(still, |so_far, run| {
             let (p, at) = of(run);
-            so_far.with(look(run, p, at))
+            so_far.with(look(run, p, at).about(at, about))
         })
+}
+
+/// A wait a clock can keep; files may ask more.
+pub fn wait(seconds: f64) -> Option<Duration> {
+    const YEAR: Duration = Duration::from_secs(365 * 86_400);
+    (Duration::try_from_secs_f64(seconds).ok()).filter(|wait| *wait < YEAR)
 }
 
 /// When the last effect ends.
@@ -320,7 +376,7 @@ pub fn length(runs: &[Run]) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     const AT: Place = (0.2, 0.3, 0.4, 0.1);
@@ -388,6 +444,23 @@ mod tests {
         assert!((grow(3.0) - 1.0).abs() < 0.01, "back after");
     }
 
+    pub(crate) fn near(a: Place, b: Place) -> bool {
+        [a.0 - b.0, a.1 - b.1, a.2 - b.2, a.3 - b.3]
+            .iter()
+            .all(|off| off.abs() < 1e-5)
+    }
+
+    #[test]
+    fn a_wait_no_clock_can_keep_is_none() {
+        let many = Effect {
+            repeat: Some(1e20),
+            ..effect("ooo-entrance-appear", "after", 1.0, 0.0)
+        };
+        assert_eq!(wait(length(&schedule(&[many]))), None);
+        assert_eq!(wait(1e15), None, "past what a timer adds up");
+        assert_eq!(wait(2.5), Some(Duration::from_millis(2500)));
+    }
+
     fn at(preset: &str, direction: &str, t: f64) -> Look {
         let one = Effect {
             direction: direction.into(),
@@ -425,14 +498,16 @@ mod tests {
     #[test]
     fn a_wipe_starts_at_the_side_it_names() {
         for (side, come, go) in [
-            ("from-left", (0.0, 0.0, 0.5, 1.0), (0.5, 0.0, 1.0, 1.0)),
-            ("from-right", (0.5, 0.0, 1.0, 1.0), (0.0, 0.0, 0.5, 1.0)),
-            ("from-top", (0.0, 0.0, 1.0, 0.5), (0.0, 0.5, 1.0, 1.0)),
-            ("from-bottom", (0.0, 0.5, 1.0, 1.0), (0.0, 0.0, 1.0, 0.5)),
-            ("", (0.0, 0.5, 1.0, 1.0), (0.0, 0.0, 1.0, 0.5)),
+            ("from-left", (0.0, 0.0, 0.4, 1.0), (0.4, 0.0, 1.0, 1.0)),
+            ("from-right", (0.4, 0.0, 1.0, 1.0), (0.0, 0.0, 0.4, 1.0)),
+            ("from-top", (0.0, 0.0, 1.0, 0.35), (0.0, 0.35, 1.0, 1.0)),
+            ("from-bottom", (0.0, 0.35, 1.0, 1.0), (0.0, 0.0, 1.0, 0.35)),
+            ("", (0.0, 0.35, 1.0, 1.0), (0.0, 0.0, 1.0, 0.35)),
         ] {
-            assert_eq!(at("ooo-entrance-wipe", side, 0.5).clip, come, "{side} in");
-            assert_eq!(at("ooo-exit-wipe", side, 0.5).clip, go, "{side} out");
+            let come_in = at("ooo-entrance-wipe", side, 0.5).clip;
+            assert!(near(come_in, come), "{side} in: {come_in:?}");
+            let go_out = at("ooo-exit-wipe", side, 0.5).clip;
+            assert!(near(go_out, go), "{side} out: {go_out:?}");
         }
     }
 

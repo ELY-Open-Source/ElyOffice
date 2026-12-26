@@ -132,6 +132,32 @@ fn a_wrapped_text_has_rows_of_units() {
     assert_eq!(rows.len(), effect.cells.len(), "{effect:?}");
 }
 
+/// What the slideshow counts though it shows little.
+#[test]
+fn empty_paragraphs_and_like_fields_each_count() {
+    let Some((_dir, mut worker)) = worker() else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    let mut units = |kind: &str, text: &str| {
+        let more = format!(r#"anim:iterate-type="{kind}" anim:iterate-interval="0.1s""#);
+        read(&mut worker, &staggered(&frame(PLACE, text), "box", &more)).0
+    };
+    let gap = units(
+        "by-paragraph",
+        "<text:p>One</text:p><text:p/><text:p>Two</text:p>",
+    );
+    assert_eq!((gap.units, gap.cells.len()), (3, 3), "{gap:?}");
+    assert_eq!(gap.cells[1], (0, 0, 0, 0), "{gap:?}");
+    assert!(gap.cells[2].1 > gap.cells[0].1, "{gap:?}");
+    let number = "<text:page-number>1</text:page-number>";
+    let twice = format!("<text:p>{number}{number}</text:p>");
+    for kind in ["by-letter", "by-word"] {
+        let fields = units(kind, &twice);
+        assert_eq!((fields.units, fields.cells.len()), (2, 2), "{fields:?}");
+        assert!(fields.cells[1].0 > fields.cells[0].0, "{fields:?}");
+    }
+}
+
 /// Text that cannot be cut still tells its count.
 #[test]
 fn a_turned_or_filled_box_moves_as_one() {

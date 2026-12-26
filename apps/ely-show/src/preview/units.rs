@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ely_lok::show::Cell;
 
-use super::timeline::{Look, Place, Run, staggered, unit_look};
+use super::timeline::{Look, Place, Run, share, staggered, unit_look};
 
 /// One unit: where its letters lie, and what it shows.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,7 +19,7 @@ struct Unit {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
     pub look: Look,
-    /// What it scales about and flies by.
+    /// What it scales about.
     pub own: Place,
     pub area: Place,
 }
@@ -35,14 +35,11 @@ fn level(a: &Unit, b: &Unit) -> bool {
 
 /// Cuts halfway between neighbours, outward to the slide's edges.
 fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
+    // An empty paragraph takes its turn, but shows nothing.
     let mut units: Vec<Unit> = (cells.iter())
-        .map(|(x, y, w, h)| Unit {
-            own: (
-                *x as f32 / slide.0,
-                *y as f32 / slide.1,
-                *w as f32 / slide.0,
-                *h as f32 / slide.1,
-            ),
+        .filter(|(_, _, w, h)| *w > 0 && *h > 0)
+        .map(|cell| Unit {
+            own: share(*cell, slide),
             area: ALL,
         })
         .collect();
@@ -84,8 +81,8 @@ pub fn pieces(
 ) -> Option<Vec<Piece>> {
     let cells: &Arc<[Cell]> = staggered(runs, hash, t)?;
     let mut pieces: Vec<Piece> = Vec::new();
-    for (at, unit) in cut(cells, slide)?.into_iter().enumerate() {
-        let look = unit_look((runs, hash, visible), (cells, at), t, (whole, unit.own));
+    for unit in cut(cells, slide)? {
+        let look = unit_look((runs, hash, visible), slide, t, (whole, unit.own));
         if !look.visible {
             continue;
         }
@@ -109,7 +106,7 @@ pub fn pieces(
 
 #[cfg(test)]
 mod tests {
-    use super::super::timeline::{length, schedule};
+    use super::super::timeline::{centre, length, schedule, tests::near};
     use super::*;
     use ely_lok::show::Effect;
 
@@ -152,12 +149,6 @@ mod tests {
         )
     }
 
-    fn near(a: Place, b: Place) -> bool {
-        [a.0 - b.0, a.1 - b.1, a.2 - b.2, a.3 - b.3]
-            .iter()
-            .all(|off| off.abs() < 1e-5)
-    }
-
     #[test]
     fn units_share_the_whole_picture_between_them() {
         let areas: Vec<Place> = (cut(&cells(), SLIDE).expect("two rows").iter())
@@ -191,6 +182,89 @@ mod tests {
         assert!(near(seen[0].area, (0.0, 0.0, 0.31, 0.21)), "{seen:?}");
         assert_eq!(seen.len(), 3);
         assert_eq!(at(&list, false, 3.0), None, "whole again");
+    }
+
+    /// Letters blink while the words they make fade out.
+    #[test]
+    fn letters_and_words_each_keep_their_own_time() {
+        let words = Effect {
+            start: "with".into(),
+            interval: 1.0,
+            units: 2,
+            cells: Arc::new([(100, 100, 300, 100), (100, 220, 100, 100)]),
+            ..effect("ooo-exit-fade-out", Some(1.0))
+        };
+        let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
+        let with = |one: Effect| Effect {
+            start: "with".into(),
+            ..one
+        };
+        for list in [
+            [letters.clone(), words.clone()],
+            [with(words), with(letters)],
+        ] {
+            let faded = |t| -> Vec<bool> {
+                (at(&list, true, t).expect("under way").iter())
+                    .map(|piece| piece.look.opacity < 1.0)
+                    .collect()
+            };
+            assert_eq!(faded(0.9), [false, false], "no word goes yet");
+            assert_eq!(faded(1.5), [true, true, true, false], "the first word");
+            assert_eq!(faded(2.5), [true], "it is gone, the second goes");
+        }
+    }
+
+    /// The whole grows about its own middle, letters with it.
+    #[test]
+    fn a_whole_that_grows_or_wipes_takes_its_letters_along() {
+        let whole = |preset: &str| Effect {
+            start: "with".into(),
+            duration: 2.0,
+            interval: 0.0,
+            units: 0,
+            cells: Arc::default(),
+            direction: "from-left".into(),
+            ..effect(preset, Some(1.0))
+        };
+        let letters = effect("ooo-emphasis-flash-bulb", Some(1.0));
+        let grown = [letters.clone(), whole("ooo-emphasis-grow-and-shrink")];
+        let seen = at(&grown, true, 1.0).expect("under way");
+        assert_eq!(seen.len(), 4, "{seen:?}");
+        for piece in seen {
+            let ((x, y), shift) = (centre(piece.own), piece.look.shift);
+            // The box's middle is 0.25, 0.21; half as far again.
+            let want = ((x - 0.25) * 0.5, (y - 0.21) * 0.5);
+            assert!((piece.look.scale - 1.5).abs() < 1e-5, "{piece:?}");
+            assert!((shift.0 - want.0).abs() < 1e-5, "{piece:?}");
+            assert!((shift.1 - want.1).abs() < 1e-5, "{piece:?}");
+        }
+        let wiped = [letters, whole("ooo-exit-wipe")];
+        for piece in at(&wiped, true, 1.0).expect("under way") {
+            assert!(near(piece.look.clip, (0.25, 0.0, 1.0, 1.0)), "{piece:?}");
+        }
+    }
+
+    #[test]
+    fn overlapping_rows_keep_their_own_turns() {
+        let list = [Effect {
+            units: 2,
+            cells: Arc::new([(100, 100, 100, 125), (100, 160, 100, 125)]),
+            ..effect("ooo-entrance-appear", Some(1.0))
+        }];
+        let count = |t| at(&list, false, t).expect("under way").len();
+        assert_eq!([0.25, 0.75, 1.25].map(count), [0, 1, 2]);
+    }
+
+    #[test]
+    fn an_empty_paragraph_takes_its_turn() {
+        let list = [Effect {
+            interval: 1.0,
+            units: 3,
+            cells: Arc::new([(100, 100, 100, 100), (0, 0, 0, 0), (100, 340, 100, 100)]),
+            ..effect("ooo-entrance-appear", Some(1.0))
+        }];
+        let count = |t| at(&list, false, t).expect("under way").len();
+        assert_eq!([0.5, 1.5, 2.5, 3.5].map(count), [0, 1, 1, 2]);
     }
 
     #[test]

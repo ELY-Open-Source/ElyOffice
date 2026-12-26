@@ -14,7 +14,7 @@ cutting it would show.
 
 --- a/sd/source/ui/view/drviewskit.cxx
 +++ b/sd/source/ui/view/drviewskit.cxx
-@@ -25,9 +25,30 @@
+@@ -25,9 +25,31 @@
  #include <strings.hrc>
  #include <undoanim.hxx>
  
@@ -40,12 +40,13 @@ cutting it would show.
 +#include <svx/sdr/contact/viewcontact.hxx>
 +#include <svx/svdotext.hxx>
  #include <svx/svdundo.hxx>
++#include <svx/unoapi.hxx>
 +#include <svx/xfillit0.hxx>
 +#include <svx/xlineit0.hxx>
  #include <animations/animationnodehelper.hxx>
  #include <tools/json_writer.hxx>
  #include <boost/json.hpp>
-@@ -97,6 +118,183 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
+@@ -97,6 +119,201 @@ std::vector<sd::CustomAnimationEffectPtr> lcl_Effects(SdPage& rPage)
      const sd::MainSequencePtr& pSequence = rPage.getMainSequence();
      return std::vector<sd::CustomAnimationEffectPtr>(pSequence->getBegin(), pSequence->getEnd());
  }
@@ -54,12 +55,14 @@ cutting it would show.
 +class TextUnits
 +{
 +public:
-+    TextUnits(sal_Int16 nType, sal_Int32 nOnlyParagraph, bool bPlain)
++    TextUnits(sal_Int16 nType, sal_Int32 nOnlyParagraph, bool bPlain, SdPage& rPage)
 +        : mxBreak(i18n::BreakIterator::create(comphelper::getProcessComponentContext()))
 +        , mnType(nType)
 +        , mnOnly(nOnlyParagraph)
 +        , mbCut(bPlain)
 +    {
++        // Without its page a page number reads <number>.
++        maView.setVisualizedPage(GetXDrawPageForSdrPage(&rPage));
 +    }
 +
 +    void walk(const drawinglayer::primitive2d::Primitive2DContainer& rContainer)
@@ -86,6 +89,12 @@ cutting it would show.
 +                    mnNext = 0;
 +                    if (mnOnly >= 0 && mnOnly != mnParagraph++)
 +                        continue;
++                    // The slideshow counts empty paragraphs too.
++                    if (mnType == presentation::TextAnimationType::BY_PARAGRAPH)
++                    {
++                        maUnits.emplace_back();
++                        mnNext = SAL_MAX_INT32;
++                    }
 +                    break;
 +                case PRIMITIVE2D_ID_TEXTHIERARCHYLINEPRIMITIVE2D:
 +                    if (mnType != presentation::TextAnimationType::BY_PARAGRAPH)
@@ -105,24 +114,27 @@ cutting it would show.
 +                continue;
 +            }
 +            drawinglayer::primitive2d::Primitive2DContainer aParts;
-+            rOne->get2DDecomposition(aParts, drawinglayer::geometry::ViewInformation2D());
++            rOne->get2DDecomposition(aParts, maView);
 +            walk(aParts);
 +        }
 +    }
 +
 +    size_t count() const { return maUnits.size(); }
 +
-+    /// Each unit's place; none where cutting would show.
++    /// Each unit's place, 0 without text; none if uncut.
 +    OString cells() const
 +    {
 +        OStringBuffer aCells("[");
 +        if (mbCut)
 +            for (const basegfx::B2DRange& rUnit : maUnits)
++            {
++                const basegfx::B2DRange aAt = rUnit.isEmpty() ? basegfx::B2DRange(0, 0, 0, 0) : rUnit;
 +                aCells.append((aCells.getLength() > 1 ? ",[" : "[")
-+                              + OString::number(basegfx::fround(rUnit.getMinX())) + ","
-+                              + OString::number(basegfx::fround(rUnit.getMinY())) + ","
-+                              + OString::number(basegfx::fround(rUnit.getWidth())) + ","
-+                              + OString::number(basegfx::fround(rUnit.getHeight())) + "]");
++                              + OString::number(basegfx::fround(aAt.getMinX())) + ","
++                              + OString::number(basegfx::fround(aAt.getMinY())) + ","
++                              + OString::number(basegfx::fround(aAt.getWidth())) + ","
++                              + OString::number(basegfx::fround(aAt.getHeight())) + "]");
++            }
 +        return aCells.append("]").makeStringAndClear();
 +    }
 +
@@ -142,10 +154,15 @@ cutting it would show.
 +            || (nStart < nEnd
 +                && mxBreak->getScriptType(rText, nStart) == i18n::ScriptType::COMPLEX))
 +            mbCut = false;
++        const bool bParagraph = mnType == presentation::TextAnimationType::BY_PARAGRAPH;
++        // Each field counts from 0.
++        if (!bParagraph && (rText != maText || nStart < mnEnd))
++            mnNext = 0;
++        maText = rText;
++        mnEnd = nEnd;
 +        for (sal_Int32 nAt = nStart; nAt < nEnd;)
 +        {
-+            const bool bParagraph = mnType == presentation::TextAnimationType::BY_PARAGRAPH;
-+            if (nAt >= mnNext || (!bParagraph && rText != maText))
++            if (nAt >= mnNext)
 +            {
 +                sal_Int32 nDone = 0;
 +                if (bParagraph)
@@ -157,7 +174,6 @@ cutting it would show.
 +                    mnNext = mxBreak->nextCharacters(rText, nAt, rPortion.getLocale(),
 +                                                     i18n::CharacterIteratorMode::SKIPCELL, 1, nDone);
 +                mnNext = std::max(mnNext, nAt + 1);
-+                maText = rText;
 +                maUnits.emplace_back();
 +            }
 +            const sal_Int32 nTo = std::min(mnNext, nEnd);
@@ -173,12 +189,15 @@ cutting it would show.
 +    }
 +
 +    uno::Reference<i18n::XBreakIterator> mxBreak;
++    drawinglayer::geometry::ViewInformation2D maView;
 +    sal_Int16 mnType;
 +    sal_Int32 mnOnly;
 +    sal_Int32 mnParagraph = 0;
 +    bool mbCut;
 +    /// Where the unit under way ends in `maText`.
 +    sal_Int32 mnNext = 0;
++    /// Where the last portion ended in it.
++    sal_Int32 mnEnd = 0;
 +    OUString maText;
 +    std::vector<basegfx::B2DRange> maUnits;
 +};
@@ -196,7 +215,7 @@ cutting it would show.
 +
 +/// How an effect repeats, and staggers over its target's text.
 +void lcl_WriteTiming(::tools::JsonWriter& rJson, const sd::CustomAnimationEffect& rEffect,
-+                     const SdrObject* pTarget)
++                     const SdrObject* pTarget, SdPage& rPage)
 +{
 +    // -1 repeats without end.
 +    double fRepeat = 1.0;
@@ -215,7 +234,7 @@ cutting it would show.
 +        fInterval = 0;
 +    rJson.put("interval", fInterval);
 +    TextUnits aUnits(rEffect.getIterateType(), bParagraph ? aParagraph.Paragraph : -1,
-+                     bParagraph || (pTarget && lcl_OnlyText(*pTarget)));
++                     bParagraph || (pTarget && lcl_OnlyText(*pTarget)), rPage);
 +    if (fInterval > 0)
 +    {
 +        drawinglayer::primitive2d::Primitive2DContainer aPrimitives;
@@ -229,11 +248,11 @@ cutting it would show.
  }
  
  namespace sd
-@@ -301,6 +499,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
+@@ -301,6 +518,7 @@ void DrawViewShell::WriteKitAnimations(::tools::JsonWriter& rJson, SdPage& rPage
          rJson.put("delay", pEffect->getBegin());
          // from-left, to-top and such; a number where no name fits.
          rJson.put("direction", pEffect->getPresetSubType());
-+        lcl_WriteTiming(rJson, *pEffect, pTarget);
++        lcl_WriteTiming(rJson, *pEffect, pTarget, rPage);
      }
  }
  }

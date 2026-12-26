@@ -123,22 +123,11 @@ pub fn effects(
 
 /// A piece of a layer, moved, scaled and wiped.
 fn moved(image: &Arc<RenderImage>, piece: units::Piece, (w, h): (Px, Px)) -> AnyElement {
-    let (look, (x, y, bw, bh)) = (piece.look, piece.own);
-    let (cx, cy) = (x + bw / 2.0, y + bh / 2.0);
+    let (look, (cx, cy)) = (piece.look, timeline::centre(piece.own));
     let s = look.scale.max(0.001);
-    // An uncut side shows a shadow past it too.
-    let from = |cut: f32, start: f32, size: f32, edge: f32| match cut > 0.0 {
-        true => start + size * cut,
-        false => edge,
-    };
-    let to = |cut: f32, start: f32, size: f32, edge: f32| match cut < 1.0 {
-        true => start + size * cut,
-        false => edge,
-    };
-    let (l, t, r, b) = look.clip;
-    let area = piece.area;
-    let (x0, y0) = (from(l, x, bw, area.0), from(t, y, bh, area.1));
-    let (x1, y1) = (to(r, x, bw, area.2), to(b, y, bh, area.3));
+    let ((l, t, r, b), area) = (look.clip, piece.area);
+    let (x0, y0) = (l.max(area.0), t.max(area.1));
+    let (x1, y1) = (r.min(area.2), b.min(area.3));
     let picture = img(image.clone()).absolute().w(w * s).h(h * s);
     div()
         .absolute()

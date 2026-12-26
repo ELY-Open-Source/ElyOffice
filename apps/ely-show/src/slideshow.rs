@@ -338,10 +338,11 @@ impl Show {
         }
         let wait =
             (self.settled_at() - self.entered.elapsed().as_secs_f64()).max(0.0) + transition.time;
+        let Some(wait) = timeline::wait(wait) else {
+            return log::warn!("show: slide {part} advances in {wait} s, so not by itself");
+        };
         self.advance = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_secs_f64(wait))
-                .await;
+            cx.background_executor().timer(wait).await;
             if this.update(cx, |show, cx| show.next(cx)).is_err() {
                 log::info!("show: ended before it advanced");
             }
