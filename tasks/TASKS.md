@@ -4703,7 +4703,10 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Windows 装机于 2026-12-26T06:10Z 被 Windows 更新的自动重启打断（KB5143579，OpenSSL 一段已毕），06:19Z 续跑。改策略：更新只自动下载，装与重启由人来做（`AUOptions` 3），故安全更新要定期手动装。Linux 内核已建成（06:03Z），`share-check` 过，06:14Z 在跑全量测试
   - Linux 第一次整跑败在全量测试（73b91c74，2026-12-26T06:09:54Z 至 06:24:48Z，退出码 101）：`view::tests::math::a_formula_opened_late_leaves_the_next_drag_alone` 等内核报完状态，60 秒没等到；同一程序另 821 条过，其后的测试程序与打包没跑。重现不了：单独 13 次、整组 1 次、两核上 12 份并行 228 次皆过。原断言不说败在哪次等待、当时什么状态，原因未定；已让它写出（只改测试），06:35Z 起整份重跑
   - 运行器：`ely-linux-x64` 已登记并在线，用无 sudo 的单独账户，已装 Rust 1.100.1（含 wasm32）与 huacnlee/cargo 0.103.0-5，没跑过任务；Windows 的未登记，须跑在已登录的桌面会话里。标签 `ely-linux-x64`、`ely-windows-x64`
-  - 待办：两台装机跑到退出码 0，记测试数与内核编号；登记 Windows 运行器；给运行器账户装三个项目要的工具；ELY-NSH-Components 的 Linux 界面测试要 glibc 2.39 与 GTK 4.14，拟在无 root 的 Podman 里用 Debian 13，未装、未验证
+  - Linux 整跑通过（8f6efd74，2026-12-26T06:35:31Z 至 07:56:47Z，`scripts/machine-debian.sh` 退出码 0）：11 段皆 0；124 个测试程序，5019 过、0 败、16 忽略；AppImage、deb、rpm、Arch 包四种，338 个 ELF 至多要 GLIBC_2.28；内核 5c657761。内核一段是续前次已建成的树（首次建内核 1 小时 47 分），全量测试 22 分，打包 54 分。首次败的公式测试这次没有再败，原因仍未定
+  - 2026-12-26T08:02Z Linux 重启，12 GB 上限生效，运行器随桌面登录自己上线。运行器账户已有 Rust 1.100.1、huacnlee/cargo 0.103.0-5、cargo-deny 0.20.2、`jq`、`gh`、Pillow；无 root 的 Podman 以 overlay 存储跑通 Debian 13（glibc 2.41，GTK 4.18.6 可装），ELY-NSH-Components 的界面测试本身没试
+  - Windows 装机停在内核一段（2026-12-26T06:48Z）：LibreOffice 的配置查出 Defender 扫描源码目录即拒绝编译；把 `engines/lo-src` 加进排除要用户点名同意，等答复
+  - 待办：Windows 装机跑到退出码 0，记测试数与内核编号；登记 Windows 运行器，给它的账户装三个项目要的工具
   - 待办：以只能手动触发的工作流在两台各跑一遍 `pr.yml` 的内容，都过才改 `pr.yml`；来自 fork 的 PR 仍在 GitHub 托管机上跑（公开仓库的外部代码不上自家机器）
   - 待办：随后改 AGENTS.md、`docs/standing.md`、`docs/decisions.md`、`scripts/README.md` 与 `tests/scripts/workflows.py` 里写着租来的机器之处，送审；通知两个会话可以迁
   - 用户 2026-12-26 要先停编译与修复、先做环境；R30.60、R30.61、R30.46 等环境做完再接着做
