@@ -4710,6 +4710,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Linux 整跑通过（8f6efd74，2026-12-26T06:35:31Z 至 07:56:47Z，`scripts/machine-debian.sh` 退出码 0）：11 段皆 0；124 个测试程序，5019 过、0 败、16 忽略；AppImage、deb、rpm、Arch 包四种，338 个 ELF 至多要 GLIBC_2.28；内核 5c657761。内核一段是续前次已建成的树（首次建内核 1 小时 47 分），全量测试 22 分，打包 54 分。首次败的公式测试这次没有再败，原因仍未定
   - 2026-12-26T08:02Z Linux 重启，12 GB 上限生效，运行器随桌面登录自己上线。运行器账户已有 Rust 1.100.1、huacnlee/cargo 0.103.0-5、cargo-deny 0.20.2、`jq`、`gh`、Pillow；无 root 的 Podman 以 overlay 存储跑通 Debian 13（glibc 2.41，GTK 4.18.6 可装），ELY-NSH-Components 的界面测试本身没试
   - Windows 装机停在内核一段（2026-12-26T06:48Z）：LibreOffice 的配置查出 Defender 扫描源码目录即拒绝编译；把 `engines/lo-src` 加进排除要用户点名同意，等答复
+  - Windows 的目录权限（2026-12-26T08:16Z）：`C:\ely`、`C:\cygwin64`、`C:\ely-setup` 原先任何登录账户都能写，已关掉继承、去掉 Authenticated Users、给装机账户完全控制；原权限只备份了这三个目录本身，在那台的 `C:\ely-setup\acl`，以 `icacls C:\ /restore` 还原。改后装机账户仍能写检出、起 Cygwin 与 cargo
+  - 没收紧的：`engines/lo-src` 里的目录自带人人可写的条目，不随上层（只查了四层，157 处），Cygwin 的 `home`、`tmp`、`var`、`dev`、`etc` 下另有 9 处；登记运行器之前须逐个拒绝运行器账户写，并以该账户实测
+  - 停在用户同意（2026-12-26T08:18Z）：建无管理员权限的 `runner` 账户、改由它自动登录、重启一次，被自动检查拦下，什么都没建。次序：先加 Defender 排除，装机在现账户的桌面里跑到退出码 0，再换账户；换后发布的 Windows 全量测试由运行器的任务在 `runner` 的桌面里跑，用它自己的检出（假设）
   - 待办：Windows 装机跑到退出码 0，记测试数与内核编号；登记 Windows 运行器，给它的账户装三个项目要的工具
   - 待办：以只能手动触发的工作流在两台各跑一遍 `pr.yml` 的内容，都过才改 `pr.yml`；来自 fork 的 PR 仍在 GitHub 托管机上跑（公开仓库的外部代码不上自家机器）
   - 待办：随后改 AGENTS.md、`docs/standing.md`、`docs/decisions.md`、`scripts/README.md` 与 `tests/scripts/workflows.py` 里写着租来的机器之处，送审；通知两个会话可以迁
