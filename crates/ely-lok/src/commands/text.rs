@@ -142,7 +142,22 @@ pub(super) const ROWS: &[Command] = &[
         &[Arg::Int("Chars", "long", -2_000, 2_000)],
         Check::Undoable,
     ),
+    command(
+        "paragraph.indent_set",
+        ".uno:ElyParaIndent",
+        &[
+            Arg::Text("Side"),
+            Arg::Int("Value", "long", -31_680, 31_680),
+        ],
+        Check::Undoable,
+    ),
     command("paragraph.spacing_1", ".uno:SpacePara1", &[], Check::Result),
+    command(
+        "paragraph.spacing_115",
+        ".uno:SpacePara115",
+        &[],
+        Check::Result,
+    ),
     command(
         "paragraph.spacing_15",
         ".uno:SpacePara15",
@@ -158,6 +173,45 @@ pub(super) const ROWS: &[Command] = &[
             Arg::Int("ULSpacing.BottomMargin", "long", 0, 10_000),
         ],
         Check::Undoable,
+    ),
+    command(
+        "paragraph.line_spacing",
+        ".uno:LineSpacing",
+        &[
+            Arg::Int("LineSpacing.Mode", "short", 0, 3),
+            Arg::Int("LineSpacing.Height", "short", 1, 10_000),
+        ],
+        Check::Undoable,
+    ),
+    // Each edge: keep, none, or style:width:color; bits from boxitem.hxx.
+    command(
+        "paragraph.border",
+        ".uno:BorderOuter",
+        &[
+            Arg::Edge("BorderOuter.LeftBorder", 0x04),
+            Arg::Edge("BorderOuter.RightBorder", 0x08),
+            Arg::Edge("BorderOuter.TopBorder", 0x01),
+            Arg::Edge("BorderOuter.BottomBorder", 0x02),
+        ],
+        Check::Undoable,
+    ),
+    command(
+        "paragraph.keep_next",
+        ".uno:ParaKeepTogether",
+        &[Arg::Bool("ParaKeepTogether")],
+        Check::Undoable,
+    ),
+    command(
+        "paragraph.split",
+        ".uno:ParaSplit",
+        &[Arg::Bool("ParaSplit")],
+        Check::Undoable,
+    ),
+    command(
+        "view.formatting_marks",
+        ".uno:ControlCodes",
+        &[],
+        Check::Result,
     ),
     // A new stop, in twips from the indent.
     command(

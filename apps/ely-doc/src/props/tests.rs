@@ -94,7 +94,7 @@ fn the_panel_formats_text_paragraphs_and_styles() {
             .view
             .read(app)
             .tabs();
-        let at = stops[0].to_string();
+        let at = stops[0].position.to_string();
         props.update(app, |props, cx| {
             props.run_at(&read, "paragraph.untab", &["0", &at], cx)
         })
@@ -490,4 +490,104 @@ fn a_line_of_two_sizes_reads_mixed_either_way() {
         keys(&mut cx, &docs, &[select]);
         settle(&cx, |app| size(app).as_deref() == Some(ely_lok::MIXED));
     }
+}
+
+#[test]
+fn mixed_spacing_edits_unify_and_preserve_both_sides() {
+    const ENTER: i32 = 1280;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "First");
+    let props = panel(&mut cx, &docs);
+    let spacing = |app: &gpui::App| props.read(app).state(super::paragraph::SPACING, app);
+    settle(&cx, |app| spacing(app).is_some());
+    let set = |cx: &mut TestAppContext, below: bool, points: f64| {
+        let twips = (points * 20.0).round() as i32;
+        let pair = (super::paragraph::SPACING, "paragraph.spacing");
+        cx.update(|app| props.update(app, |props, cx| props.set_pair(pair, below, twips, cx)))
+    };
+    set(&mut cx, false, 12.0);
+    settle(&cx, |app| {
+        spacing(app).is_some_and(|s| s.starts_with("423,"))
+    });
+    keys(&mut cx, &docs, &[ENTER]);
+    type_into(&mut cx, &docs, "Second");
+    set(&mut cx, false, 0.0);
+    settle(&cx, |app| spacing(app).is_some_and(|s| s.starts_with("0,")));
+    run(&mut cx, &props, "edit.select_all", &[]);
+    settle(&cx, |app| spacing(app).as_deref() == Some(ely_lok::MIXED));
+    set(&mut cx, false, 6.0);
+    set(&mut cx, true, 10.0);
+    settle(&cx, |app| spacing(app).as_deref() == Some("212,353"));
+    settled(&cx, &docs);
+    let path = dir.path().join("mixed-spacing.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    assert!(
+        text.contains("fo:margin-top=\"0.0835in\" fo:margin-bottom=\"0.139in\""),
+        "mixed spacing unified on save"
+    );
+}
+
+#[test]
+fn style_shortcuts_115_borders_flow_and_used_styles_work() {
+    use crate::insert::{StyleHeading1, StyleNormal};
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let id = blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Heading text");
+    let props = panel(&mut cx, &docs);
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_style_heading_1(&StyleHeading1, window, cx);
+    });
+    settle(&cx, |app| {
+        props.read(app).state(".uno:StyleApply", app).as_deref() == Some("Heading 1")
+            && props
+                .read(app)
+                .shown
+                .as_ref()
+                .is_some_and(|shown| shown.used_styles.iter().any(|s| s == "Heading 1"))
+    });
+    run(&mut cx, &props, "paragraph.spacing_115", &[]);
+    run(
+        &mut cx,
+        &props,
+        "paragraph.border",
+        &["keep", "keep", "keep", "0:35:16711680"],
+    );
+    run(&mut cx, &props, "paragraph.keep_next", &["true"]);
+    run(&mut cx, &props, "paragraph.split", &["false"]);
+    settled(&cx, &docs);
+    let path = dir.path().join("para-extras.docx");
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.write_as(id, path.clone(), None, window, cx)
+    });
+    written(&cx, &path, None);
+    let text = text_of(&mut cx, &docs, &path);
+    for mark in [
+        "fo:line-height=\"115%\"",
+        "fo:border-bottom=\"0.99pt solid #ff0000\"",
+        "fo:keep-with-next=\"always\"",
+        "fo:keep-together=\"always\"",
+    ] {
+        assert!(text.contains(mark), "{mark} lands in DOCX");
+    }
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        docs.on_style_normal(&StyleNormal, window, cx);
+    });
+    settle(&cx, |app| {
+        props.read(app).state(".uno:StyleApply", app).as_deref() == Some("Default Paragraph Style")
+    });
 }
