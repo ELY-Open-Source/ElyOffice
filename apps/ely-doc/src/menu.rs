@@ -171,7 +171,11 @@ impl Docs {
             .as_ref()
             .filter(|offer| Some(offer.tab) == self.core.active())?;
         let numbered = self.numbered(cx);
-        Some(offer.host("doc-menu", menu_of(&cx.entity(), &offer.what, numbered, cx)))
+        let styles = self.props.read(cx).table_styles().to_vec();
+        Some(offer.host(
+            "doc-menu",
+            menu_of(&cx.entity(), &offer.what, numbered, &styles, cx),
+        ))
     }
 
     /// Runs one menu row.
@@ -227,6 +231,7 @@ pub(crate) fn menu_of(
     this: &Entity<Docs>,
     offered: &Offered,
     numbered: Option<Numbered>,
+    table_styles: &[gpui::SharedString],
     cx: &App,
 ) -> Menu {
     let item = |pick: Pick| {
@@ -272,7 +277,31 @@ pub(crate) fn menu_of(
             unreachable!("offer_menu refuses them")
         }
     };
-    menu::entries(menu, rows, cx, |pick| pick.on(offered), item)
+    let mut menu = menu::entries(menu, rows, cx, |pick| pick.on(offered), item);
+    if offered.target == Target::Table {
+        let names: Vec<String> = if table_styles.is_empty() {
+            crate::props::table::DEFAULT_TABLE_STYLES
+                .iter()
+                .map(|name| (*name).to_string())
+                .collect()
+        } else {
+            table_styles.iter().map(ToString::to_string).collect()
+        };
+        let sub = names.into_iter().fold(Menu::new(), |sub, name| {
+            let this = this.clone();
+            let label = crate::props::table::table_style_label(&name, cx);
+            sub.item(MenuItem::new(label).on_click(move |_, cx| {
+                this.update(cx, |docs, cx| {
+                    docs.run_active("format.style", &[&name, "TableStyles"], cx)
+                })
+            }))
+        });
+        menu = menu.item(
+            MenuItem::submenu(Docs::text(cx, "doc.props.table_style", &[]), sub)
+                .disabled(!Pick::DeleteTable.on(offered)),
+        );
+    }
+    menu
 }
 
 #[cfg(test)]

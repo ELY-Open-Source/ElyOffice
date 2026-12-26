@@ -459,3 +459,38 @@ fn page_of_count_in_the_footer_survives_a_docx_round_trip() {
         "3 / 12 form: {footer}"
     );
 }
+
+#[test]
+fn table_styles_list_apply_and_survive_docx() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    let json = worker.values(&doc, ".uno:StyleApply").expect("styles");
+    let listed = crate::commands::styles(&json, "32").expect("table styles");
+    assert!(listed.iter().any(|s| s == "Academic"), "Academic listed");
+    assert!(listed.iter().any(|s| s == "Box List Blue"), "Blue listed");
+    run(&mut worker, &doc, "table.insert", &["3", "3"]);
+    run(
+        &mut worker,
+        &doc,
+        "format.style",
+        &["Box List Blue", "TableStyles"],
+    );
+    let odt = saved(&dir, &mut worker, &doc, "styled_table.fodt");
+    assert!(
+        odt.contains("table:template-name=\"Box List Blue\""),
+        "style lands in ODF"
+    );
+    let docx = dir.path().join("styled_table.docx");
+    doc.save_as(&mut worker, &crate::file_url(&docx), "docx")
+        .expect("saves docx");
+    let again = worker.load(&crate::file_url(&docx)).expect("loads docx");
+    let back = saved(&dir, &mut worker, &again, "styled_back.fodt");
+    assert!(
+        back.contains("fo:background-color="),
+        "table styling survives DOCX"
+    );
+}

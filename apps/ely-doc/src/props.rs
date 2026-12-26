@@ -20,7 +20,7 @@ mod pairs;
 mod paragraph;
 mod sheet;
 mod styles;
-mod table;
+pub(crate) mod table;
 #[cfg(test)]
 mod tests;
 
@@ -49,6 +49,7 @@ struct Shown {
     paragraph: Vec<SharedString>,
     character: Vec<SharedString>,
     pages: Vec<SharedString>,
+    tables: Vec<SharedString>,
     _observe: Subscription,
     _errors: Subscription,
 }
@@ -120,6 +121,7 @@ impl Props {
             paragraph: Vec::new(),
             character: Vec::new(),
             pages: Vec::new(),
+            tables: Vec::new(),
             _observe: observe,
             _errors: errors,
         });
@@ -152,6 +154,13 @@ impl Props {
     /// The kernel's fonts, once read.
     pub(crate) fn fonts(&self) -> &[SharedString] {
         &self.fonts
+    }
+
+    /// The document's table styles, once read.
+    pub(crate) fn table_styles(&self) -> &[SharedString] {
+        self.shown
+            .as_ref()
+            .map_or(&[], |shown| shown.tables.as_slice())
     }
 
     /// The installed fonts, read off the window thread.
@@ -189,7 +198,7 @@ impl Props {
                     let names = ely_lok::commands::styles(&json, family)?;
                     Ok(names.into_iter().map(Into::into).collect())
                 };
-                Ok((list("2")?, list("1")?, list("8")?))
+                Ok((list("2")?, list("1")?, list("8")?, list("32")?))
             },
             move |props: &mut Props, read, cx| {
                 // Another tab shown since: its own read follows.
@@ -201,9 +210,9 @@ impl Props {
                     return;
                 };
                 match read {
-                    Ok((paragraph, character, pages)) => {
-                        (shown.paragraph, shown.character, shown.pages) =
-                            (paragraph, character, pages);
+                    Ok((paragraph, character, pages, tables)) => {
+                        (shown.paragraph, shown.character, shown.pages, shown.tables) =
+                            (paragraph, character, pages, tables);
                         cx.notify();
                     }
                     Err(error) => {
