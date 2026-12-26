@@ -4697,7 +4697,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 2026-12-26T04:15Z 宿主内存不足，Windows 虚拟机被强杀。两台改为各 12 GB（Linux 下次重启才生效），宿主另加 10 GB 交换文件。假设：两台不同时编内核
   - 脚本：`scripts/machine-arm.sh`（已移除） 改名 `scripts/machine-debian.sh`，x86_64 与 arm64 共用；`scripts/machine-windows.sh` 以 `-ExecutionPolicy Bypass` 起仓库里的 `visual-studio.ps1`，只对那一个进程（用户同意）。都没有送审
   - Linux 装机：2026-12-26T03:53Z 起，04:02Z 败在 docker 一段（账户不在 `docker` 组），加组后重跑，06:02Z 在编内核。Windows 装机：05:01Z 起，06:02Z 在编 OpenSSL，此前各段退出码皆 0；这是 Windows 脚本头一次在空的 Windows 11 上整跑
-  - 运行器：`ely-linux-x64` 已登记并在线，用无 sudo 的单独账户，还没装 Rust，没跑过任务；Windows 的未登记，须跑在已登录的桌面会话里。标签 `ely-linux-x64`、`ely-windows-x64`
+  - Windows 装机于 2026-12-26T06:10Z 被 Windows 更新的自动重启打断（KB5143579，OpenSSL 一段已毕），06:19Z 续跑。改策略：更新只自动下载，装与重启由人来做（`AUOptions` 3），故安全更新要定期手动装。Linux 内核已建成（06:03Z），`share-check` 过，06:14Z 在跑全量测试
+  - 运行器：`ely-linux-x64` 已登记并在线，用无 sudo 的单独账户，已装 Rust 1.100.1（含 wasm32）与 huacnlee/cargo 0.103.0-5，没跑过任务；Windows 的未登记，须跑在已登录的桌面会话里。标签 `ely-linux-x64`、`ely-windows-x64`
   - 待办：两台装机跑到退出码 0，记测试数与内核编号；登记 Windows 运行器；给运行器账户装三个项目要的工具；ELY-NSH-Components 的 Linux 界面测试要 glibc 2.39 与 GTK 4.14，拟在无 root 的 Podman 里用 Debian 13，未装、未验证
   - 待办：以只能手动触发的工作流在两台各跑一遍 `pr.yml` 的内容，都过才改 `pr.yml`；来自 fork 的 PR 仍在 GitHub 托管机上跑（公开仓库的外部代码不上自家机器）
   - 待办：随后改 AGENTS.md、`docs/standing.md`、`docs/decisions.md`、`scripts/README.md` 与 `tests/scripts/workflows.py` 里写着租来的机器之处，送审；通知两个会话可以迁
