@@ -48,6 +48,7 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.review.reject_all"), RejectAll),
         MenuItem::action(label("doc.review.delete_comments"), DeleteComments),
         MenuItem::separator(),
+        MenuItem::action(label("doc.count.open"), crate::status::WordCount),
         MenuItem::action(label("doc.compare.open"), crate::compare::CompareWith),
     ])
 }

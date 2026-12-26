@@ -241,4 +241,11 @@ pub(super) const JA: &[(&str, &str)] = &[
         "doc.why.filtered",
         "すべて受け入れ・却下するには「すべての校閲者」を選択してください",
     ),
+    ("doc.count.title", "文字カウント"),
+    ("doc.count.open", "文字カウント…"),
+    ("doc.count.pages", "ページ数"),
+    ("doc.count.words", "単語数"),
+    ("doc.count.characters", "文字数"),
+    ("doc.count.selected_words", "選択中の単語数"),
+    ("doc.count.selected_characters", "選択中の文字数"),
 ];

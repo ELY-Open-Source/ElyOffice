@@ -241,6 +241,13 @@ pub(super) const EN: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Show all reviewers to accept or reject all",
     ),
+    ("doc.count.title", "Word Count"),
+    ("doc.count.open", "Word Count…"),
+    ("doc.count.pages", "Pages"),
+    ("doc.count.words", "Words"),
+    ("doc.count.characters", "Characters"),
+    ("doc.count.selected_words", "Selected Words"),
+    ("doc.count.selected_characters", "Selected Characters"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -475,4 +482,11 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("doc.review.time_unknown", "时间未知"),
     ("doc.review.change_meta", "{author} · {time}"),
     ("doc.why.filtered", "选择“全部修订人”后再全部接受或拒绝"),
+    ("doc.count.title", "字数统计"),
+    ("doc.count.open", "字数统计…"),
+    ("doc.count.pages", "页数"),
+    ("doc.count.words", "字数"),
+    ("doc.count.characters", "字符数"),
+    ("doc.count.selected_words", "所选字数"),
+    ("doc.count.selected_characters", "所选字符数"),
 ];

@@ -3,19 +3,21 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ely_gpui_component::{
+    buttons::Button,
+    data_display::DescriptionList,
     forms::TextInput,
-    overlays::PromptDialog,
+    overlays::{Dialog as Card, PromptDialog},
     primitives::{IconName, Severity},
     shell::StatusBarItem,
 };
-use ely_lok::LokView;
+use ely_lok::{LokView, review::Counts};
 use ely_office::prelude::*;
-use gpui::{App, AppContext as _, Context, Entity, Window, actions};
+use gpui::{App, AppContext as _, Context, Entity, ParentElement as _, Window, actions};
 
 use crate::actions::{Dialog, Over};
 use crate::docs::Docs;
 
-actions!(doc, [GoToPage, FitWidth, FitPage]);
+actions!(doc, [GoToPage, FitWidth, FitPage, WordCount]);
 
 impl Docs {
     /// The editable view in front; the review original offers none.
@@ -79,6 +81,15 @@ impl Docs {
                 let _ = this.update(cx, |docs, cx| docs.fit_page(cx));
             });
         Some([fit_width, fit_page])
+    }
+
+    /// Opens the Word Count statistics dialog.
+    pub fn on_word_count(&mut self, _: &WordCount, _: &mut Window, cx: &mut Context<Self>) {
+        let (Some(tab), Some(view)) = (self.core.active(), self.displayed_view(cx)) else {
+            return self.no_document(cx);
+        };
+        self.dialog = Some(Dialog::WordCount { tab, view });
+        cx.notify();
     }
 
     /// Opens the Go to Page prompt.
@@ -241,6 +252,46 @@ pub fn goto_dialog(
     })
 }
 
+/// Dialog listing document and selection counts.
+pub fn word_count_dialog(
+    pages: usize,
+    counts: Counts,
+    dismiss: impl Fn(&mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Card {
+    let mut rows = DescriptionList::new()
+        .item(Docs::text(cx, "doc.count.pages", &[]), pages.to_string())
+        .item(
+            Docs::text(cx, "doc.count.words", &[]),
+            counts.words.to_string(),
+        )
+        .item(
+            Docs::text(cx, "doc.count.characters", &[]),
+            counts.characters.to_string(),
+        );
+    if counts.selected_words > 0 || counts.selected_characters > 0 {
+        rows = rows
+            .item(
+                Docs::text(cx, "doc.count.selected_words", &[]),
+                counts.selected_words.to_string(),
+            )
+            .item(
+                Docs::text(cx, "doc.count.selected_characters", &[]),
+                counts.selected_characters.to_string(),
+            );
+    }
+    let done = Docs::text(cx, "pdf.sign.close", &[]);
+    Card::new(
+        "doc-word-count",
+        Docs::text(cx, "doc.count.title", &[]),
+        dismiss,
+    )
+    .child(rows)
+    .action(move |close| {
+        Button::new("doc-word-count-close", done).on_click(move |_, window, cx| close(window, cx))
+    })
+}
+
 /// Parses a 1-based page number within `1..=total`.
 pub(crate) fn parse_page(raw: &str, total: usize) -> Result<usize, ()> {
     let page = raw.trim().parse::<usize>().map_err(|_| ())?;
@@ -253,7 +304,11 @@ pub(crate) fn parse_page(raw: &str, total: usize) -> Result<usize, ()> {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_page;
+    use super::{WordCount, parse_page};
+    use crate::actions::Dialog;
+    use crate::tests::{blank, docs, settle, type_into, with_window};
+    use ely_office::prelude::*;
+    use gpui::TestAppContext;
 
     #[test]
     fn parse_page_accepts_only_in_range_positive_numbers() {
@@ -265,6 +320,35 @@ mod tests {
         assert_eq!(parse_page("abc", 5), Err(()));
         assert_eq!(parse_page("", 5), Err(()));
         assert_eq!(parse_page("1", 0), Err(()));
+    }
+
+    #[test]
+    fn word_count_dialog_opens_with_live_counts() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some(docs) = docs(&mut cx, dir.path()) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let id = blank(&mut cx, &docs);
+        type_into(&mut cx, &docs, "One two three");
+        settle(&cx, |app| {
+            docs.read(app)
+                .tab(id)
+                .and_then(|tab| tab.extra.counts)
+                .is_some_and(|counts| counts.words == 3)
+        });
+        with_window(&mut cx, &docs, |docs, window, cx| {
+            docs.on_word_count(&WordCount, window, cx);
+            assert!(matches!(docs.dialog, Some(Dialog::WordCount { tab, .. }) if tab == id));
+            let counts = docs
+                .tab(id)
+                .and_then(|tab| tab.extra.counts)
+                .expect("counts");
+            assert_eq!(counts.words, 3);
+            let _card = super::word_count_dialog(1, counts, |_, _| {}, cx);
+            docs.dialog = None;
+        });
     }
 }
 

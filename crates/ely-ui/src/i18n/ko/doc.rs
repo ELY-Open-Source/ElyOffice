@@ -247,4 +247,11 @@ pub(super) const KO: &[(&str, &str)] = &[
         "doc.why.filtered",
         "모두 수락하거나 거부하려면 모든 검토자를 표시하십시오",
     ),
+    ("doc.count.title", "단어 개수"),
+    ("doc.count.open", "단어 개수…"),
+    ("doc.count.pages", "페이지"),
+    ("doc.count.words", "단어"),
+    ("doc.count.characters", "문자"),
+    ("doc.count.selected_words", "선택한 단어"),
+    ("doc.count.selected_characters", "선택한 문자"),
 ];

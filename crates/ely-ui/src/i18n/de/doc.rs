@@ -256,4 +256,11 @@ pub(super) const DE: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Alle Bearbeiter anzeigen, um alle anzunehmen oder zu verwerfen",
     ),
+    ("doc.count.title", "Wörter zählen"),
+    ("doc.count.open", "Wörter zählen…"),
+    ("doc.count.pages", "Seiten"),
+    ("doc.count.words", "Wörter"),
+    ("doc.count.characters", "Zeichen"),
+    ("doc.count.selected_words", "Ausgewählte Wörter"),
+    ("doc.count.selected_characters", "Ausgewählte Zeichen"),
 ];

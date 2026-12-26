@@ -253,4 +253,11 @@ pub(super) const FR: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Affichez tous les réviseurs pour tout accepter ou rejeter",
     ),
+    ("doc.count.title", "Statistiques"),
+    ("doc.count.open", "Statistiques…"),
+    ("doc.count.pages", "Pages"),
+    ("doc.count.words", "Mots"),
+    ("doc.count.characters", "Caractères"),
+    ("doc.count.selected_words", "Mots sélectionnés"),
+    ("doc.count.selected_characters", "Caractères sélectionnés"),
 ];

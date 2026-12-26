@@ -244,4 +244,11 @@ pub(super) const VI: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Hiện tất cả người duyệt để chấp nhận hoặc từ chối tất cả",
     ),
+    ("doc.count.title", "Đếm từ"),
+    ("doc.count.open", "Đếm từ…"),
+    ("doc.count.pages", "Trang"),
+    ("doc.count.words", "Từ"),
+    ("doc.count.characters", "Ký tự"),
+    ("doc.count.selected_words", "Từ đã chọn"),
+    ("doc.count.selected_characters", "Ký tự đã chọn"),
 ];
