@@ -49,7 +49,7 @@ fn cut(cells: &[Cell], slide: (f32, f32)) -> Option<Vec<Unit>> {
         let end = |row: &[Unit]| row.iter().map(|u| u.cell.1 + u.cell.3).max();
         let start = |row: &[Unit]| row.iter().map(|u| u.cell.1).min();
         let bottom = match rows.get(at + 1) {
-            // Touching rows and columns have no cut between them.
+            // Touching rows have no cut between them.
             Some(next) if start(next) <= end(rows[at]) => return None,
             Some(next) => {
                 let (end, start) = (end(rows[at])?, start(next)?);
@@ -218,8 +218,13 @@ mod tests {
                     .map(|piece| piece.look.opacity < 1.0)
                     .collect()
             };
-            assert_eq!(fades(0.75), [true], "one letter is there, and fades");
-            assert_eq!(fades(1.75), [false; 0], "all words went at once");
+            assert_eq!(
+                fades(0.75),
+                [false],
+                "one letter is there, no word goes yet"
+            );
+            assert_eq!(fades(1.75), [true; 3], "all words go at once");
+            assert_eq!(fades(2.25), [false; 0], "and are gone");
             assert_eq!(length(&schedule(&list)), 3.0, "still the words' full time");
         }
     }
@@ -409,6 +414,35 @@ mod tests {
             };
             assert_eq!([-1, 0, 1].map(cuts), [false, false, true], "{first}");
         }
+    }
+
+    /// Played whole, a stagger goes when its first unit would.
+    #[test]
+    fn what_plays_whole_starts_with_its_first_unit() {
+        let whole = |preset, repeat| Effect {
+            interval: 1.0,
+            duration: 0.25,
+            units: 2,
+            cells: Arc::default(),
+            ..effect(preset, repeat)
+        };
+        let seen = |list: &[Effect], there, t| object_look(&schedule(list), &target(there), t);
+        let out = [whole("ooo-exit-fade-out", Some(2.0))];
+        assert_eq!(seen(&out, true, 0.75), Look::SHOWN, "not yet");
+        assert!((seen(&out, true, 1.125).opacity - 0.5).abs() < 0.01);
+        assert!(!seen(&out, true, 1.5).visible, "gone in a quarter second");
+        assert_eq!(seen(&out, true, 3.0), Look::SHOWN, "the second round");
+        assert_eq!(length(&schedule(&out)), 4.5);
+        let come = [whole("ooo-entrance-fade-in", Some(1.0))];
+        assert!(!seen(&come, false, 0.75).visible);
+        assert!((seen(&come, false, 1.125).opacity - 0.5).abs() < 0.01);
+        assert_eq!(seen(&come, false, 1.5), Look::SHOWN);
+        // Text without a unit does not wait.
+        let empty = Effect {
+            units: 0,
+            ..come[0].clone()
+        };
+        assert!((seen(&[empty], false, 0.125).opacity - 0.5).abs() < 0.01);
     }
 
     /// The letters are done long before the words are.

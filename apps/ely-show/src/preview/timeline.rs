@@ -114,6 +114,12 @@ impl Run {
     fn lag(&self, at: usize) -> f64 {
         self.interval * (at + 1) as f64
     }
+
+    /// Progress of what is not cut: with its first unit.
+    fn whole(&self, t: f64) -> f64 {
+        // No units, no wait.
+        self.progress(t, self.lag(0).min(self.round - self.duration))
+    }
 }
 
 /// One layer of a slide that effects move.
@@ -342,7 +348,7 @@ fn turn(run: &Run) -> Option<(f64, bool)> {
 /// The layer's look at `t`, all under way together.
 pub fn object_look(runs: &[Run], target: &Target, t: f64) -> Look {
     looks(runs, target, t, target.own, |run| {
-        (run.progress(t, 0.0), target.uncut(run))
+        (run.whole(t), target.uncut(run))
     })
 }
 
@@ -355,7 +361,7 @@ pub fn unit_look(
 ) -> Look {
     looks(runs, target, t, at, |run| match std::ptr::eq(run, cut) {
         true => (run.progress(t, run.lag(unit)), (at, 0)),
-        false => (run.progress(t, 0.0), target.uncut(run)),
+        false => (run.whole(t), target.uncut(run)),
     })
 }
 
