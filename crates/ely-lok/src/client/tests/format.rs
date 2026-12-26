@@ -582,3 +582,81 @@ fn a_watermark_is_added_and_removed() {
     let clean = saved(&dir, &mut worker, &doc, "clean.fodt");
     assert!(!clean.contains("PowerPlusWaterMarkObject"), "the mark goes");
 }
+
+#[test]
+fn extra_shapes_lines_and_special_breaks_land_in_writer() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open(FODT);
+    click(&mut worker, &doc, 150, 150);
+    for kind in [
+        "round-rectangle",
+        "diamond",
+        "right-triangle",
+        "parallelogram",
+        "hexagon",
+        "cross",
+    ] {
+        worker
+            .run(&doc, "draw.shape", &[kind, "true"])
+            .unwrap_or_else(|e| panic!("{kind}: {e}"));
+    }
+    worker.run(&doc, "draw.line", &[]).expect("a line");
+    worker.run(&doc, "draw.arrow", &[]).expect("an arrow");
+    let text = saved(&dir, &mut worker, &doc, "more_shapes.fodt");
+    for kind in [
+        "round-rectangle",
+        "diamond",
+        "right-triangle",
+        "parallelogram",
+        "hexagon",
+        "cross",
+    ] {
+        assert!(
+            text.contains(&format!("draw:type=\"{kind}\"")),
+            "{kind} lands"
+        );
+    }
+    assert_eq!(
+        text.matches("<draw:line ").count(),
+        2,
+        "line and arrow both land"
+    );
+    assert!(text.contains("draw:marker-end="), "arrow keeps its tip");
+    let (dir2, mut worker2, doc2) = open(FODT);
+    click(&mut worker2, &doc2, 150, 150);
+    for ch in "Hello".chars() {
+        worker2.post_key(&doc2, ch as u32, 0).expect("key");
+    }
+    worker2
+        .run(&doc2, "text.nbsp", &[])
+        .expect("non-breaking space");
+    for ch in "world".chars() {
+        worker2.post_key(&doc2, ch as u32, 0).expect("key");
+    }
+    worker2
+        .run(&doc2, "text.nbhyphen", &[])
+        .expect("non-breaking hyphen");
+    for ch in "wide".chars() {
+        worker2.post_key(&doc2, ch as u32, 0).expect("key");
+    }
+    worker2
+        .run(&doc2, "text.soft_hyphen", &[])
+        .expect("soft hyphen");
+    for ch in "test".chars() {
+        worker2.post_key(&doc2, ch as u32, 0).expect("key");
+    }
+    worker2
+        .run(&doc2, "text.line_break", &[])
+        .expect("line break");
+    for ch in "Next".chars() {
+        worker2.post_key(&doc2, ch as u32, 0).expect("key");
+    }
+    let special = saved(&dir2, &mut worker2, &doc2, "special.fodt");
+    assert!(special.contains("<text:line-break/>"), "line break lands");
+    assert!(special.contains('\u{00a0}'), "nbsp lands");
+    assert!(special.contains('\u{2011}'), "nbhyphen lands");
+    assert!(special.contains('\u{00ad}'), "soft hyphen lands");
+}
