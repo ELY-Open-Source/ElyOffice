@@ -57,7 +57,7 @@ no undo step is added, which Ely reports as a refusal.
 -    pCursor->GetMark()->SetContent(nStart);
 -    SvGlobalName aName(SO3_SM_CLASSID);
 -    InsertObject(svt::EmbeddedObjectRef(), &aName);
-+    InsertObject(xObject, nullptr);
++    InsertObject(xObject, nullptr, 0);
      if (oPlace)
      {
          const SwFormatAnchor& rOld = oPlace->Get(RES_ANCHOR);
