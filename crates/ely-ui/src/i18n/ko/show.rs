@@ -224,7 +224,6 @@ pub(super) const KO: &[(&str, &str)] = &[
     ("show.insert.chart", "차트…"),
     ("show.insert.remark", "메모…"),
     ("show.view.remarks", "메모"),
-    ("show.edit.select_all", "모두 선택"),
     ("show.format.clear", "서식 지우기"),
     ("show.format.grow", "글꼴 크게"),
     ("show.format.shrink", "글꼴 작게"),

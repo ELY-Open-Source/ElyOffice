@@ -227,7 +227,6 @@ pub(super) const VI: &[(&str, &str)] = &[
     ("show.insert.chart", "Biểu đồ…"),
     ("show.insert.remark", "Bình luận…"),
     ("show.view.remarks", "Bình luận"),
-    ("show.edit.select_all", "Chọn tất cả"),
     ("show.format.clear", "Xóa định dạng"),
     ("show.format.grow", "Tăng cỡ chữ"),
     ("show.format.shrink", "Giảm cỡ chữ"),

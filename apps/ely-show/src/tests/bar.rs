@@ -172,6 +172,14 @@ fn chords_in_the_find_box_leave_the_slides_alone() {
         gpui::Focusable::focus_handle(&finder.query, app).is_focused(window)
     });
     assert!(focused, "the find box has the keyboard");
+    shown.write_to_clipboard(gpui::ClipboardItem::new_string("word".into()));
+    shown.dispatch_action(crate::format::EditPaste);
+    frames(&mut shown);
+    let asked = shown.update(|_, app| {
+        let finder = deck.read(app).core.finder.as_ref().expect("finder opens");
+        finder.query.read(app).text().to_string()
+    });
+    assert_eq!(asked, "word", "the Edit menu pastes in the find box");
     let bound = shown.update(|window, app| {
         let stack = window.context_stack();
         let keymap = app.key_bindings();

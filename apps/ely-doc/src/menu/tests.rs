@@ -261,3 +261,100 @@ fn a_misspelled_word_offers_suggestions() {
         "the suggestion lands"
     );
 }
+
+#[test]
+fn edit_menu_offers_clipboard_select_all_and_find_when_pages_show() {
+    let cx = TestAppContext::single();
+    cx.update(ely_gpui_component::init_for_tests);
+    cx.update(|cx| {
+        ely_ui::settings::install_defaults(cx);
+        ely_ui::i18n::install_as("en-US", cx);
+        let enabled = |pages: bool| {
+            super::edit_menu((true, false), pages, cx)
+                .items
+                .into_iter()
+                .filter_map(|item| match item {
+                    gpui::MenuItem::Action { name, disabled, .. } => Some((name, !disabled)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let active = enabled(true);
+        assert_eq!(active.len(), 8, "undo, redo, 4 clipboard, select all, find");
+        assert!(
+            active
+                .iter()
+                .any(|(name, on)| name == "Paste Plain Text" && *on)
+        );
+        assert!(active.iter().any(|(name, on)| name == "Select All" && *on));
+        assert!(
+            active
+                .iter()
+                .any(|(name, on)| name == "Find and Replace" && *on)
+        );
+        let empty = enabled(false);
+        assert!(
+            empty.iter().skip(2).all(|(_, on)| !*on),
+            "document actions disable without pages"
+        );
+    });
+}
+
+#[test]
+fn the_edit_menu_acts_where_the_keyboard_is() {
+    use crate::props::bar_tests::{Host, frames, typed};
+    use ely_gpui_component::secondary;
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "Title") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let host = shown.update(|window, _| window.root::<Host>().flatten().expect("the host"));
+    let pick = |shown: &mut gpui::VisualTestContext, key: &'static str| {
+        host.update(shown, |host, cx| {
+            host.1 = Some(key);
+            cx.notify();
+        });
+        frames(shown);
+        shown.simulate_click(
+            gpui::point(gpui::px(12.), gpui::px(12.)),
+            Default::default(),
+        );
+        frames(shown);
+        shown.simulate_keystrokes("down enter");
+        // A menu runs its row as Enter comes up.
+        shown.simulate_event(gpui::KeyUpEvent {
+            keystroke: gpui::Keystroke::parse("enter").expect("a key"),
+        });
+        frames(shown);
+    };
+    let view = cx.update(|app| docs.read(app).active_tab().expect("open").view.clone());
+    let selected = |app: &gpui::App| !view.read(app).selection().is_empty();
+    shown.simulate_keystrokes(secondary!("f"));
+    frames(&mut shown);
+    let query = cx.update(|app| {
+        let finder = docs.read(app).core.finder.as_ref();
+        finder.expect("the finder opens").query.clone()
+    });
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("word".into()));
+    let asked = |app: &gpui::App| query.read(app).text().to_string();
+    pick(&mut shown, "office.menu.paste");
+    assert_eq!(cx.update(|app| asked(app)), "word", "the find box pastes");
+    pick(&mut shown, "office.menu.select_all");
+    pick(&mut shown, "office.menu.cut");
+    assert_eq!(cx.update(|app| asked(app)), "", "and cuts its own text");
+    pick(&mut shown, "office.menu.paste_text");
+    assert_eq!(cx.update(|app| asked(app)), "word", "plain text too");
+    crate::tests::settled(&cx, &docs);
+    assert!(!cx.update(|app| selected(app)), "the page is as it was");
+
+    shown.update(|window, app| {
+        let focus = view.read(app).focus_handle().clone();
+        window.focus(&focus, app);
+    });
+    pick(&mut shown, "office.menu.select_all");
+    settle(&cx, selected);
+    assert_eq!(cx.update(|app| asked(app)), "word", "the box is left alone");
+}

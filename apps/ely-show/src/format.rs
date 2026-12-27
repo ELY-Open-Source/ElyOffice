@@ -1,6 +1,6 @@
 //! Edit and Format menus and presentation shortcuts.
 
-use ely_gpui_component::secondary;
+use ely_gpui_component::{forms, secondary};
 use ely_office::prelude::*;
 use ely_ui::commands;
 use gpui::{App, Context, Div, InteractiveElement as _, KeyBinding, Menu, MenuItem, actions};
@@ -58,7 +58,7 @@ pub fn edit_menu(undo: (bool, bool), cx: &App) -> Menu {
         MenuItem::action(label("office.menu.cut"), EditCut),
         MenuItem::action(label("office.menu.copy"), EditCopy),
         MenuItem::action(label("office.menu.paste"), EditPaste),
-        MenuItem::action(label("show.edit.select_all"), EditSelectAll),
+        MenuItem::action(label("office.menu.select_all"), EditSelectAll),
         MenuItem::separator(),
         MenuItem::action(label("office.find.open"), ely_office::FindReplace),
     ]))
@@ -159,14 +159,31 @@ macro_rules! run {
 
 /// Binds Edit, Find, Format, and Arrange actions on root.
 pub fn bind(root: Div, cx: &mut Context<Deck>) -> Div {
-    let root = root
-        .on_action(cx.listener(Deck::on_find))
-        .on_action(cx.listener(|deck, _: &EditCut, _, cx| deck.clipboard(Pick::Cut, cx)))
-        .on_action(cx.listener(|deck, _: &EditCopy, _, cx| deck.clipboard(Pick::Copy, cx)))
-        .on_action(cx.listener(|deck, _: &EditPaste, _, cx| deck.clipboard(Pick::Paste, cx)))
-        .on_action(cx.listener(|deck, _: &EditSelectAll, _, cx| {
-            deck.run_active("edit.select_all", &[], cx)
-        }));
+    let root = root.on_action(cx.listener(Deck::on_find));
+    let root = ely_office::menu::on_edit::<EditCut, _, _>(
+        root,
+        forms::Cut,
+        |deck: &mut Deck, cx| deck.clipboard(Pick::Cut, cx),
+        cx,
+    );
+    let root = ely_office::menu::on_edit::<EditCopy, _, _>(
+        root,
+        forms::Copy,
+        |deck: &mut Deck, cx| deck.clipboard(Pick::Copy, cx),
+        cx,
+    );
+    let root = ely_office::menu::on_edit::<EditPaste, _, _>(
+        root,
+        forms::Paste,
+        |deck: &mut Deck, cx| deck.clipboard(Pick::Paste, cx),
+        cx,
+    );
+    let root = ely_office::menu::on_edit::<EditSelectAll, _, _>(
+        root,
+        forms::SelectAll,
+        |deck: &mut Deck, cx| deck.run_active("edit.select_all", &[], cx),
+        cx,
+    );
     let root = run!(root, cx, FormatBold, "format.bold");
     let root = run!(root, cx, FormatItalic, "format.italic");
     let root = run!(root, cx, FormatUnderline, "format.underline");

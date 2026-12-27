@@ -233,7 +233,6 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("show.insert.chart", "グラフ…"),
     ("show.insert.remark", "コメント…"),
     ("show.view.remarks", "コメント"),
-    ("show.edit.select_all", "すべて選択"),
     ("show.format.clear", "書式をクリア"),
     ("show.format.grow", "フォントサイズを大きく"),
     ("show.format.shrink", "フォントサイズを小さく"),

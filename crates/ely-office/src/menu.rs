@@ -7,7 +7,7 @@ use ely_gpui_component::{
     primitives::IconName,
 };
 use ely_lok::{LokView, menu::Offered};
-use gpui::{App, Entity, Pixels, Point};
+use gpui::{Action, App, Context, Div, Entity, InteractiveElement as _, Pixels, Point};
 
 /// The view's last kernel menu and where it opens.
 pub fn take(view: &Entity<LokView>, cx: &mut App) -> Option<io::Result<(Offered, Point<Pixels>)>> {
@@ -28,6 +28,22 @@ pub fn take(view: &Entity<LokView>, cx: &mut App) -> Option<io::Result<(Offered,
     };
     log::info!("office: a {:?} menu", offered.target);
     Some(Ok((offered, at)))
+}
+
+/// Answers `A` with `run`, or a focused field with `field`.
+pub fn on_edit<A: Action, F: Action + Clone, H: 'static>(
+    root: Div,
+    field: F,
+    run: impl Fn(&mut H, &mut Context<H>) + 'static,
+    cx: &mut Context<H>,
+) -> Div {
+    root.on_action(cx.listener(move |host, _: &A, window, cx| {
+        if window.is_action_available(&field, cx) {
+            window.dispatch_action(Box::new(field.clone()), cx);
+        } else {
+            run(host, cx);
+        }
+    }))
 }
 
 /// A menu row: its label key and its gating command.

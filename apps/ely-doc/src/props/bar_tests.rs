@@ -7,17 +7,30 @@ use crate::docs::Docs;
 use crate::tests::{blank, docs, settle, type_into};
 use ely_office::prelude::*;
 
-/// The app's window.
-struct Host(Entity<Docs>);
+/// The docs, under one Edit item when named.
+pub(crate) struct Host(Entity<Docs>, pub(crate) Option<&'static str>);
 
 impl gpui::Render for Host {
     fn render(
         &mut self,
         _: &mut gpui::Window,
-        _: &mut gpui::Context<Self>,
+        cx: &mut gpui::Context<Self>,
     ) -> impl gpui::IntoElement {
         use gpui::{ParentElement as _, Styled as _};
-        gpui::div().size_full().child(self.0.clone())
+        let bar = self.1.map(|key| {
+            let name = Docs::text(cx, key, &[]);
+            let mut menu = crate::menu::edit_menu((false, false), true, cx);
+            menu.items.retain(
+                |item| matches!(item, gpui::MenuItem::Action { name: of, .. } if *of == name),
+            );
+            ely_gpui_component::menus::MenuBar::new("menu-bar", vec![menu.owned()])
+        });
+        gpui::div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .children(bar)
+            .child(gpui::div().flex_1().min_h_0().child(self.0.clone()))
     }
 }
 
@@ -77,7 +90,7 @@ fn the_toolbar_bolds_centers_and_undoes() {
         );
     });
     let id = blank(&mut cx, &docs);
-    let window = cx.add_window(|_, _| Host(docs.clone()));
+    let window = cx.add_window(|_, _| Host(docs.clone(), None));
     let mut shown = VisualTestContext::from_window(window.into(), &cx);
     frames(&mut shown);
     assert!(
@@ -161,7 +174,7 @@ fn the_watermark_dialog_draws_over_the_page() {
         );
     });
     blank(&mut cx, &docs);
-    let window = cx.add_window(|_, _| Host(docs.clone()));
+    let window = cx.add_window(|_, _| Host(docs.clone(), None));
     let mut shown = VisualTestContext::from_window(window.into(), &cx);
     shown.update(|window, app| docs.update(app, |docs, cx| docs.ask_watermark(window, cx)));
     let angle = |app: &gpui::App| match &docs.read(app).dialog {
@@ -193,7 +206,7 @@ pub(crate) fn typed(
         );
     });
     blank(cx, &docs);
-    let window = cx.add_window(|_, _| Host(docs.clone()));
+    let window = cx.add_window(|_, _| Host(docs.clone(), None));
     let mut shown = VisualTestContext::from_window(window.into(), cx);
     frames(&mut shown);
     type_into(cx, &docs, text);

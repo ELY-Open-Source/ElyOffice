@@ -122,6 +122,7 @@ impl Render for LokView {
             .on_action(cx.listener(Self::on_next_field))
             .on_action(cx.listener(Self::on_previous_field))
             .on_action(cx.listener(Self::on_paste))
+            .on_action(cx.listener(Self::on_paste_text))
             .on_key_down(cx.listener(Self::on_key_down))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::on_mouse_down))

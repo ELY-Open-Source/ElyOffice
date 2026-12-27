@@ -12,7 +12,10 @@ use gpui::{
 use super::{LokView, clip, clock::Picture, handles};
 use crate::{Doc, Mouse, Rect, Worker};
 
-actions!(lok_view, [Copy, Cut, Paste, NextField, PreviousField]);
+actions!(
+    lok_view,
+    [Copy, Cut, Paste, PasteText, NextField, PreviousField]
+);
 
 /// The key context of every LokView.
 pub const CONTEXT: &str = "LokView";
@@ -606,6 +609,10 @@ impl LokView {
 
     pub(super) fn on_paste(&mut self, _: &Paste, _: &mut Window, _: &mut Context<Self>) {
         self.paste();
+    }
+
+    pub(super) fn on_paste_text(&mut self, _: &PasteText, _: &mut Window, _: &mut Context<Self>) {
+        self.paste_text();
     }
 
     /// Pastes values or formulas alone (TABLE-08).

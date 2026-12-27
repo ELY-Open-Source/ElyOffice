@@ -273,7 +273,9 @@ fn keys_typed_while_a_picked_tab_loads_reach_it() {
     // Picked, then typed into before its load runs.
     shown.update(|window, app| docs.update(app, |docs, cx| docs.show_tab(p, window, cx)));
     shown.update(|window, app| {
-        for key in ["q", "z", "backspace", "tab"] {
+        crate::docs::bind_keys(app);
+        let paste = ely_gpui_component::secondary!("shift-v");
+        for key in ["q", "z", "backspace", "tab", paste] {
             window.dispatch_keystroke(gpui::Keystroke::parse(key).expect("a key"), app);
         }
     });
@@ -294,7 +296,7 @@ fn keys_typed_while_a_picked_tab_loads_reach_it() {
         .collect();
     assert_eq!(
         grew,
-        vec![(p, 4)],
-        "q, z, backspace and Tab land in p alone"
+        vec![(p, 5)],
+        "q, z, backspace, Tab and the paste land in p alone"
     );
 }

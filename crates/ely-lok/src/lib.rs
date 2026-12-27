@@ -35,8 +35,8 @@ pub use ipc::nothing;
 #[cfg(feature = "view")]
 pub use view::{
     CONTEXT, ChartOpened, Closed, Copy, Cut, Drawn, Dropped, FormulaOpened, Geom, Layout, Linked,
-    LokError, LokView, Paste, Reported, SCHEME, Slide, ViewPlace, ZOOM_STEPS, Zoomed, behind,
-    bound_keys, init, layout, notch, paper, read_off,
+    LokError, LokView, Paste, PasteText, Reported, SCHEME, Slide, ViewPlace, ZOOM_STEPS, Zoomed,
+    behind, bound_keys, init, layout, notch, paper, read_off,
 };
 #[cfg(feature = "view")]
 mod view;

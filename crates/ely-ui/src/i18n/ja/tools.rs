@@ -20,6 +20,7 @@ pub(super) const JA: &[(&str, &str)] = &[
     ("office.menu.copy", "コピー"),
     ("office.menu.paste", "貼り付け"),
     ("office.menu.paste_text", "テキストのみ貼付"),
+    ("office.menu.select_all", "すべて選択"),
     ("doc.menu.link", "リンク…"),
     ("doc.menu.comment", "新しいコメント"),
     ("doc.menu.insert", "挿入"),

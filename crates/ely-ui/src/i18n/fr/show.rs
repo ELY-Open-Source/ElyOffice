@@ -233,7 +233,6 @@ pub(super) const FR: &[(&str, &str)] = &[
     ("show.insert.chart", "Diagramme…"),
     ("show.insert.remark", "Commentaire…"),
     ("show.view.remarks", "Commentaires"),
-    ("show.edit.select_all", "Tout sélectionner"),
     ("show.format.clear", "Effacer la mise en forme"),
     ("show.format.grow", "Agrandir la police"),
     ("show.format.shrink", "Réduire la police"),

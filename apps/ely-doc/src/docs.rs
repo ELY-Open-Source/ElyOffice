@@ -155,7 +155,7 @@ impl Host for Docs {
 pub(crate) fn menus((undo, pages, back, marks, spell): MenuState, cx: &App) -> Vec<gpui::Menu> {
     let text = |key: &str| ely_ui::i18n::text(cx, key, &[]);
     vec![
-        gpui::Menu::new(text("menu.edit")).items(ely_office::undo_items(undo, cx)),
+        crate::menu::edit_menu(undo, pages, cx),
         gpui::Menu::new(text("menu.view")).items(
             ely_office::zoom_items(false, cx).into_iter().chain([
                 gpui::MenuItem::action(text("doc.zoom.fit_width"), crate::status::FitWidth)
@@ -199,6 +199,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new(secondary!("g"), crate::status::GoToPage, at),
         // Shift+8, as every platform reports it.
         gpui::KeyBinding::new(secondary!("*"), ToggleFormattingMarks, at),
+        // ElyTable pastes values with this chord.
+        gpui::KeyBinding::new(secondary!("shift-v"), ely_lok::PasteText, page),
         gpui::KeyBinding::new(secondary!("alt-0"), StyleNormal, page),
         gpui::KeyBinding::new(secondary!("alt-1"), StyleHeading1, page),
         gpui::KeyBinding::new(secondary!("alt-2"), StyleHeading2, page),
@@ -403,7 +405,13 @@ impl Render for Docs {
             .children(self.tab_menu(cx));
         Self::bind_undo(
             Self::bind_zoom(
-                crate::format::bind(crate::tint::bind(crate::insert::bind(root, cx), cx), cx),
+                crate::format::bind(
+                    crate::menu::bind_edit(
+                        crate::tint::bind(crate::insert::bind(root, cx), cx),
+                        cx,
+                    ),
+                    cx,
+                ),
                 cx,
             ),
             cx,

@@ -1,6 +1,7 @@
 //! The right-click menu, laid out as Word's (DOC-02, DOC-07, DOC-12).
 
 use ely_gpui_component::{
+    forms,
     menus::{ContextMenu, Menu, MenuItem},
     primitives::Severity,
 };
@@ -10,12 +11,70 @@ use ely_lok::{
 };
 use ely_office::menu::{self, Entry};
 use ely_ui::menu::Offer;
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, Context, Div, Entity, Window, actions};
 
 use crate::docs::Docs;
 use crate::numbering::Numbered;
 use crate::refs::{InsertCaption, InsertComment, InsertLink};
 use ely_office::prelude::*;
+
+actions!(
+    doc,
+    [EditCut, EditCopy, EditPaste, EditPasteText, EditSelectAll]
+);
+
+/// ElyDoc's Edit menu: undo, clipboard, select all, and find.
+pub(crate) fn edit_menu(undo: (bool, bool), pages: bool, cx: &App) -> gpui::Menu {
+    let label = |key: &str| Docs::text(cx, key, &[]);
+    let [undo_item, redo_item] = ely_office::undo_items(undo, cx);
+    gpui::Menu::new(label("menu.edit")).items([
+        undo_item,
+        redo_item,
+        gpui::MenuItem::separator(),
+        gpui::MenuItem::action(label("office.menu.cut"), EditCut).disabled(!pages),
+        gpui::MenuItem::action(label("office.menu.copy"), EditCopy).disabled(!pages),
+        gpui::MenuItem::action(label("office.menu.paste"), EditPaste).disabled(!pages),
+        gpui::MenuItem::action(label("office.menu.paste_text"), EditPasteText).disabled(!pages),
+        gpui::MenuItem::separator(),
+        gpui::MenuItem::action(label("office.menu.select_all"), EditSelectAll).disabled(!pages),
+        gpui::MenuItem::separator(),
+        gpui::MenuItem::action(label("office.find.open"), ely_office::FindReplace).disabled(!pages),
+    ])
+}
+
+/// Binds the Edit menu, for the page or a field.
+pub(crate) fn bind_edit(root: Div, cx: &mut Context<Docs>) -> Div {
+    let root = menu::on_edit::<EditCut, _, _>(
+        root,
+        forms::Cut,
+        |docs: &mut Docs, cx| docs.clipboard(Pick::Cut, cx),
+        cx,
+    );
+    let root = menu::on_edit::<EditCopy, _, _>(
+        root,
+        forms::Copy,
+        |docs: &mut Docs, cx| docs.clipboard(Pick::Copy, cx),
+        cx,
+    );
+    let root = menu::on_edit::<EditPaste, _, _>(
+        root,
+        forms::Paste,
+        |docs: &mut Docs, cx| docs.clipboard(Pick::Paste, cx),
+        cx,
+    );
+    let root = menu::on_edit::<EditPasteText, _, _>(
+        root,
+        forms::Paste,
+        |docs: &mut Docs, cx| docs.clipboard(Pick::PasteText, cx),
+        cx,
+    );
+    menu::on_edit::<EditSelectAll, _, _>(
+        root,
+        forms::SelectAll,
+        |docs: &mut Docs, cx| docs.run_active("edit.select_all", &[], cx),
+        cx,
+    )
+}
 
 /// One thing the menu does.
 #[derive(Clone, Copy, Debug, PartialEq)]
