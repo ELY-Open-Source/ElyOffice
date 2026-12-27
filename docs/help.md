@@ -147,6 +147,12 @@ ElyDoc 开着、文件已打开时，别的程序可经命令行读取、替换�
 - `format`、`table insert --after`、`image insert --after` 与 `formula insert --after` 同样按去掉删除修订后的正文匹配原文，且不改变当前修订的显示状态。
 - `table/image/formula insert` 的 `--after`：表内落在最外层整表后，普通分节留在段后，目录、索引、链接或受保护分节落在整节后。
 
+## ElyShow 的工具栏与快捷键
+
+- 幻灯片上方工具栏包含撤销与重做、新建幻灯片、插入（文本框、矩形、图片、表格、图表）、字体与字号、粗体／斜体／下划线、文字颜色、清除格式、对齐、列表、查找替换与批注；母版视图下不可新建幻灯片，按钮变灰并说明原因。
+- 快捷键（Windows 与 Linux 为 Ctrl，macOS 为 Cmd，另注明的除外）：Ctrl+M 新建幻灯片（macOS 同为 Ctrl+M），Ctrl+Shift+D 复制幻灯片；Ctrl+B、I、U 粗体、斜体、下划线；Ctrl+Shift+句号、逗号增减字号（菜单里写作 Ctrl+>、Ctrl+<）；Ctrl+空格清除格式（macOS 无此键）；Ctrl+L、R、J 左对齐、右对齐、两端对齐；Ctrl+1、5、2 单倍、1.5 倍、双倍行距；Ctrl+Shift+L 项目符号；Ctrl+G、Ctrl+Shift+G 组合与取消组合；Ctrl+F 查找替换（Windows 与 Linux 另有 Ctrl+H）。
+- 新建与复制幻灯片在幻灯片和左侧缩略图条里均有效；其余编辑快捷键只在幻灯片上有效，在输入框或对话框内打字时不会改到幻灯片；查找替换在整个窗口有效。
+
 ## ElyShow 的母版
 
 - 视图菜单或右侧设计面板（未选中对象时）的“幻灯片母版”进入母版视图；再点菜单该项或面板的“关闭母版”退出。
