@@ -473,3 +473,39 @@ fn page_numbers_margin_presets_and_small_caps_land_in_docx() {
         assert!(text.contains(mark), "{mark} lands in DOCX");
     }
 }
+
+#[test]
+fn character_spacing_shows_what_the_selection_has() {
+    use super::groups::spacing_shown;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Wide");
+    let props = panel(&mut cx, &docs);
+    let shown = |app: &gpui::App| {
+        let state = props.read(app).state(".uno:Spacing", app);
+        spacing_shown(state.as_deref())
+    };
+    let run = |cx: &mut TestAppContext, id: &'static str, values: &[&str]| {
+        cx.update(|app| props.update(app, |props, cx| props.run(id, values, cx)))
+    };
+    settle(&cx, |app| shown(app).0 == Some("0"));
+    run(&mut cx, "edit.select_all", &[]);
+    for value in ["106", "-53"] {
+        run(&mut cx, "format.spacing", &[value]);
+        settle(&cx, |app| shown(app).0 == Some(value));
+    }
+    run(&mut cx, "format.spacing", &["35"]);
+    settle(&cx, |app| {
+        shown(app) == (None, "doc.props.list_levels.custom")
+    });
+    assert_eq!(
+        spacing_shown(Some(ely_lok::MIXED)),
+        (None, "office.props.mixed")
+    );
+    assert_eq!(spacing_shown(None), (None, "doc.props.choose"));
+}

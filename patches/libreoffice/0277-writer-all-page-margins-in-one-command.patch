@@ -5,7 +5,8 @@ Subject: Writer: all four page margins in one command
 choice of margins is one change of the page style and one undo step.
 
 .uno:SmallCaps and .uno:Spacing report their states under LOK, and a
-selection partly in small caps reports don't-care.
+selection partly in small caps reports don't-care. .uno:Spacing also
+reports again once it is set.
 
 diff --git a/sfx2/source/control/unoctitm.cxx b/sfx2/source/control/unoctitm.cxx
 index a4b1b0b..2ee777c 100644
@@ -21,7 +22,7 @@ index a4b1b0b..2ee777c 100644
          { u"OnlineAutoFormat", { PayloadType::IsActivePayload, true } },
          { u"SubScript", { PayloadType::IsActivePayload, true } },
 diff --git a/svx/sdi/svx.sdi b/svx/sdi/svx.sdi
-index fdd5fda..9993eae 100644
+index fdd5fda..f940d2d 100644
 --- a/svx/sdi/svx.sdi
 +++ b/svx/sdi/svx.sdi
 @@ -6564,7 +6564,8 @@ SvxLongULSpaceItem PageULMargin SID_ATTR_PAGE_ULSPACE
@@ -34,6 +35,15 @@ index fdd5fda..9993eae 100644
  )
  [
      AutoUpdate = FALSE,
+@@ -8334,7 +8335,7 @@ SfxBoolItem SpacePara2 SID_ATTR_PARA_LINESPACE_20
+ SvxKerningItem Spacing SID_ATTR_CHAR_KERNING
+ 
+ [
+-    AutoUpdate = FALSE,
++    AutoUpdate = TRUE,
+     FastCall = FALSE,
+     ReadOnlyDoc = FALSE,
+     Toggle = FALSE,
 diff --git a/sw/source/uibase/shells/txtattr.cxx b/sw/source/uibase/shells/txtattr.cxx
 index d6b3eb5..7b031ae 100644
 --- a/sw/source/uibase/shells/txtattr.cxx

@@ -115,7 +115,7 @@ fn the_page_and_style_groups_speak_chinese() {
         .filter(|word| word.len() > 1)
         .collect();
     // The case buttons show the case they make.
-    allowed.extend(["ABC", "abc", "Ab", "Cd", "cd"]);
+    allowed.extend(["ABC", "abc", "Ab", "Cd", "cd", "aB"]);
     assert!(laid.saw(&font), "the panel drew the font");
     assert_eq!(laid.english(&allowed), Default::default());
     cx.update(|app| props.update(app, |props, cx| props.set_paper("Letter", cx)));
