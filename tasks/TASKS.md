@@ -5127,6 +5127,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 去掉重复的：`view.marks` 与样式快捷键用 #278 的；`field.update`、F9 归 #292；编辑菜单的全选归 #296，查找替换归 #298
     - 先核：`spell.online` 改的是本文档还是整个引擎的设置，会不会带到别的文档；工具栏变长后窄窗口里能否滚到末尾的按钮
     - 测试直接调处理函数，快捷键没有真按键；留下的菜单项与按钮各走一次真点击
+  - 已合入（本机，未审）：留下的与去掉的照上；样式键绑在文档画布上，查找框里按不会改样式；格式标记键绑 `Ctrl+*`（即 Shift+8 实际报的键）
+    - `spell.online` 核过内核：只改当前文档，以及同一引擎此后打开的文档；已打开的别的文档不变，不算改动正文
+    - 合并时又查出旧毛病：窗口窄时工具栏滚不动，末尾的按钮够不着（帮助里写着可横向滚动）；滚动区改为 flex 后可滚到底
+    - 测试：`the_toolbar_sizes_clears_and_indents`、`a_narrow_window_scrolls_to_the_last_tool`（改前败）、`chords_and_menus_switch_marks_and_spelling`、`style_chords_stay_on_the_page`（改绑整个窗口即败）、`spelling_as_you_type_switches_off_and_on`
+    - 测：ElyDoc 整套 313 过，`ely-lok` 的工具与命令 23 过，`ely-ui` 182 过，皆 0 败；整个工作区 clippy 零告警
+    - 待办：帮助里的工具栏一条补上新按钮、拼写开关与快捷键，文案同第 3 批其余各条一起请 writer 写
 - [ ] R31.37 外部 PR #288（OmarGonD，2026-12-26T20:11Z，head e1f76201，+298 −1）：格式菜单与 Word 格式快捷键
   - 读过 diff（e1f76201），不带内核补丁。合并时要改，前两处与 R31.31 打回过的同类：
     - 快捷键绑在整个窗口上，在查找框或对话框里按 Ctrl+B、Ctrl+L 会改到正文；改绑到文档画布

@@ -286,4 +286,13 @@ pub(super) const ES: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Muestre todos los revisores para aceptar o rechazar todos",
     ),
+    (
+        "doc.review.spell_online",
+        "Revisar ortografía mientras escribe",
+    ),
+    ("doc.bar.grow", "Aumentar tamaño de fuente"),
+    ("doc.bar.shrink", "Reducir tamaño de fuente"),
+    ("doc.bar.outdent", "Reducir sangría"),
+    ("doc.bar.indent", "Aumentar sangría"),
+    ("doc.bar.clear", "Borrar formato"),
 ];

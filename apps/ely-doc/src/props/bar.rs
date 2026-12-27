@@ -1,14 +1,15 @@
 //! The toolbar above the page (GitHub #67).
 
 use ely_gpui_component::{
+    buttons::IconButton,
     primitives::IconName,
     shell::{Toolbar, ToolbarGroup, ToolbarSeparator},
-    theme::ActiveTheme as _,
+    theme::{ActiveTheme as _, ControlSize},
 };
-use ely_office::panel::{font_box, size_box, toggle};
+use ely_office::panel::{Panel as _, font_box, send, size_box, toggle};
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, rems,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, rems,
 };
 
 use super::Props;
@@ -45,6 +46,20 @@ impl Props {
         let why = "doc.why.selection";
         let mark = |props: &Self, command: &'static str, icon, tip, cx: &Context<Self>| {
             let button = toggle(props, command, (Some(icon), ""), (tip, why), cx);
+            div()
+                .debug_selector(move || format!("doc-bar {command}"))
+                .child(button)
+        };
+        let action = |props: &Self, command: &'static str, icon, tip, cx: &Context<Self>| {
+            let this = cx.entity();
+            let off = ely_lok::commands::find(command)
+                .is_ok_and(|row| props.state(row.uno, cx).as_deref() == Some("disabled"));
+            let said = Docs::text(cx, if off { why } else { tip }, &[]);
+            let button = IconButton::new(SharedString::from(format!("doc-bar-{command}")), icon)
+                .size(ControlSize::Sm)
+                .tooltip(said)
+                .disabled(off)
+                .on_click(move |_, _, cx| send(&this, command, &[], cx));
             div()
                 .debug_selector(move || format!("doc-bar {command}"))
                 .child(button)
@@ -87,7 +102,21 @@ impl Props {
         );
         let text = ToolbarGroup::new()
             .child(div().w(rems(10.)).child(font))
-            .child(div().w(rems(4.5)).child(size));
+            .child(div().w(rems(4.5)).child(size))
+            .child(action(
+                self,
+                "format.grow",
+                IconName::AArrowUp,
+                "doc.bar.grow",
+                cx,
+            ))
+            .child(action(
+                self,
+                "format.shrink",
+                IconName::AArrowDown,
+                "doc.bar.shrink",
+                cx,
+            ));
         let marks = ToolbarGroup::new()
             .child(mark(
                 self,
@@ -160,18 +189,48 @@ impl Props {
                 IconName::ListOrdered,
                 "doc.props.numbering",
                 cx,
+            ))
+            .child(action(
+                self,
+                "paragraph.outdent",
+                IconName::ArrowLeft,
+                "doc.bar.outdent",
+                cx,
+            ))
+            .child(action(
+                self,
+                "paragraph.indent",
+                IconName::ArrowRight,
+                "doc.bar.indent",
+                cx,
             ));
-        let view = ToolbarGroup::new().child(
-            div()
-                .debug_selector(|| "doc-bar view.formatting_marks".into())
-                .child(toggle(
-                    self,
-                    "view.formatting_marks",
-                    (None, "¶"),
-                    ("doc.props.formatting_marks", why),
-                    cx,
-                )),
+        let pilcrow = toggle(
+            self,
+            "view.formatting_marks",
+            (None, "¶"),
+            ("doc.props.formatting_marks", why),
+            cx,
         );
+        let tools = ToolbarGroup::new()
+            .child(mark(
+                self,
+                "format.paint",
+                IconName::Brush,
+                "doc.props.paint",
+                cx,
+            ))
+            .child(action(
+                self,
+                "format.clear",
+                IconName::Eraser,
+                "doc.bar.clear",
+                cx,
+            ))
+            .child(
+                div()
+                    .debug_selector(|| "doc-bar view.formatting_marks".into())
+                    .child(pilcrow),
+            );
         let bar = Toolbar::new()
             .child(history)
             .child(ToolbarSeparator)
@@ -185,11 +244,12 @@ impl Props {
             .child(ToolbarSeparator)
             .child(lists)
             .child(ToolbarSeparator)
-            .child(view);
+            .child(tools);
         // Narrow windows scroll it sideways.
         div()
             .id("doc-bar")
             .debug_selector(|| "doc-bar".into())
+            .flex()
             .overflow_x_scroll()
             .border_b_1()
             .border_color(cx.theme().colors.border)

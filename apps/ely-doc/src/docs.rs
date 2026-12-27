@@ -56,8 +56,8 @@ pub struct Docs {
     menu_state: MenuState,
 }
 
-/// Undo and Redo, then whether a shown view has pages.
-pub(crate) type MenuState = ((bool, bool), bool, bool);
+/// Undo/Redo, pages, back, formatting marks, auto spellcheck.
+pub(crate) type MenuState = ((bool, bool), bool, bool, bool, bool);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
 type Seen = (
@@ -151,33 +151,25 @@ impl Host for Docs {
     }
 }
 
-/// ElyDoc's menus after File; `undo` greys Undo and Redo.
-pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu> {
+/// ElyDoc's menus after File; `state` sets enablement and checks.
+pub(crate) fn menus((undo, pages, back, marks, spell): MenuState, cx: &App) -> Vec<gpui::Menu> {
+    let text = |key: &str| ely_ui::i18n::text(cx, key, &[]);
     vec![
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[]))
-            .items(ely_office::undo_items(undo, cx)),
-        gpui::Menu::new(ely_ui::i18n::text(cx, "menu.view", &[])).items(
+        gpui::Menu::new(text("menu.edit")).items(ely_office::undo_items(undo, cx)),
+        gpui::Menu::new(text("menu.view")).items(
             ely_office::zoom_items(false, cx).into_iter().chain([
-                gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.zoom.fit_width", &[]),
-                    crate::status::FitWidth,
-                )
-                .disabled(!pages),
-                gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.zoom.fit_page", &[]),
-                    crate::status::FitPage,
-                )
-                .disabled(!pages),
+                gpui::MenuItem::action(text("doc.zoom.fit_width"), crate::status::FitWidth)
+                    .disabled(!pages),
+                gpui::MenuItem::action(text("doc.zoom.fit_page"), crate::status::FitPage)
+                    .disabled(!pages),
                 gpui::MenuItem::separator(),
+                gpui::MenuItem::action(text("doc.goto.open"), crate::status::GoToPage)
+                    .disabled(!pages),
                 gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.goto.open", &[]),
-                    crate::status::GoToPage,
-                )
-                .disabled(!pages),
-                gpui::MenuItem::action(
-                    ely_ui::i18n::text(cx, "doc.view.formatting_marks", &[]),
+                    text("doc.view.formatting_marks"),
                     crate::insert::ToggleFormattingMarks,
                 )
+                .checked(marks)
                 .disabled(!pages),
                 gpui::MenuItem::separator(),
                 crate::tint::menu(cx),
@@ -187,9 +179,30 @@ pub(crate) fn menus((undo, pages, back): MenuState, cx: &App) -> Vec<gpui::Menu>
             ]),
         ),
         crate::insert::menu(cx),
-        crate::review::menu(cx),
+        crate::review::menu(pages, spell, cx),
         crate::merge::menu(back, cx),
     ]
+}
+
+/// Binds ElyDoc's own chords; the page's stay on the page.
+pub(crate) fn bind_keys(cx: &mut App) {
+    use crate::insert::{
+        StyleHeading1, StyleHeading2, StyleHeading3, StyleNormal, ToggleFormattingMarks,
+    };
+    let at = Some(commands::CONTEXT);
+    // A field, box or dialog keeps these chords to itself.
+    let page = Some(ely_lok::CONTEXT);
+    cx.bind_keys([
+        gpui::KeyBinding::new(secondary!("f"), ely_office::FindReplace, at),
+        gpui::KeyBinding::new(secondary!("["), crate::navigate::GoBack, at),
+        gpui::KeyBinding::new(secondary!("g"), crate::status::GoToPage, at),
+        // Shift+8, as every platform reports it.
+        gpui::KeyBinding::new(secondary!("*"), ToggleFormattingMarks, at),
+        gpui::KeyBinding::new(secondary!("alt-0"), StyleNormal, page),
+        gpui::KeyBinding::new(secondary!("alt-1"), StyleHeading1, page),
+        gpui::KeyBinding::new(secondary!("alt-2"), StyleHeading2, page),
+        gpui::KeyBinding::new(secondary!("alt-3"), StyleHeading3, page),
+    ]);
 }
 
 /// The window root with a blank document.
@@ -200,43 +213,7 @@ pub fn open(app: AppId, window: &mut Window, cx: &mut App) -> Entity<Root> {
         Err(error) => ely_platform::startup::fail(app, &format!("{error}")),
     };
     let docs = crate::window::docs(|cx| Core::new(worker, stop, work, cx), cx);
-    cx.bind_keys([
-        gpui::KeyBinding::new(
-            secondary!("f"),
-            ely_office::FindReplace,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
-            secondary!("["),
-            crate::navigate::GoBack,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
-            secondary!("g"),
-            crate::status::GoToPage,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
-            secondary!("alt-0"),
-            crate::insert::StyleNormal,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
-            secondary!("alt-1"),
-            crate::insert::StyleHeading1,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
-            secondary!("alt-2"),
-            crate::insert::StyleHeading2,
-            Some(commands::CONTEXT),
-        ),
-        gpui::KeyBinding::new(
-            secondary!("alt-3"),
-            crate::insert::StyleHeading3,
-            Some(commands::CONTEXT),
-        ),
-    ]);
+    bind_keys(cx);
     ely_office::bind_zoom_keys(cx);
     ely_office::bind_undo_keys(cx);
     let root = crate::window::root(&docs, window, cx);
@@ -311,7 +288,7 @@ impl Docs {
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),
-            menu_state: ((false, false), false, false),
+            menu_state: ((false, false), false, false, false, false),
         }
     }
 
@@ -348,15 +325,22 @@ impl Docs {
 }
 
 impl Docs {
-    /// Undo and Redo per the kernel; page items need pages.
+    /// Undo, Redo, page items, back, marks and spellcheck.
     pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
         let able = self.active_tab().map_or((false, false), |tab| {
             ely_office::undo_able(tab.view.read(cx))
         });
-        let pages = self
-            .displayed_view(cx)
+        let view = self.displayed_view(cx);
+        let pages = view
+            .as_ref()
             .is_some_and(|view| !view.read(cx).pages().is_empty());
-        (able, pages, self.can_back(cx))
+        let marks = view
+            .as_ref()
+            .is_some_and(|view| view.read(cx).state(".uno:ControlCodes") == Some("true"));
+        let spell = view
+            .as_ref()
+            .is_some_and(|view| view.read(cx).state(".uno:SpellOnline") == Some("true"));
+        (able, pages, self.can_back(cx), marks, spell)
     }
 
     /// Greys menu items the front document cannot take.

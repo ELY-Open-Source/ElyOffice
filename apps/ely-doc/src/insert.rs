@@ -95,6 +95,7 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_go_to_page))
         .on_action(cx.listener(Docs::on_fit_width))
         .on_action(cx.listener(Docs::on_fit_page))
+        .on_action(cx.listener(Docs::on_toggle_spellcheck))
         .on_action(cx.listener(Docs::on_print))
         .on_action(cx.listener(Docs::on_style_normal))
         .on_action(cx.listener(Docs::on_style_heading_1))

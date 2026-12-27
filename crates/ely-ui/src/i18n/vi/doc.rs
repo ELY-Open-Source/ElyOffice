@@ -268,4 +268,10 @@ pub(super) const VI: &[(&str, &str)] = &[
         "doc.why.filtered",
         "Hiện tất cả người duyệt để chấp nhận hoặc từ chối tất cả",
     ),
+    ("doc.review.spell_online", "Kiểm tra chính tả khi nhập"),
+    ("doc.bar.grow", "Tăng cỡ chữ"),
+    ("doc.bar.shrink", "Giảm cỡ chữ"),
+    ("doc.bar.outdent", "Giảm thụt lề"),
+    ("doc.bar.indent", "Tăng thụt lề"),
+    ("doc.bar.clear", "Xóa định dạng"),
 ];

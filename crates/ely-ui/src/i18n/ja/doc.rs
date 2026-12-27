@@ -265,4 +265,10 @@ pub(super) const JA: &[(&str, &str)] = &[
         "doc.why.filtered",
         "すべて受け入れ・却下するには「すべての校閲者」を選択してください",
     ),
+    ("doc.review.spell_online", "入力時にスペルをチェック"),
+    ("doc.bar.grow", "フォントサイズを拡大"),
+    ("doc.bar.shrink", "フォントサイズを縮小"),
+    ("doc.bar.outdent", "インデントを減らす"),
+    ("doc.bar.indent", "インデントを増やす"),
+    ("doc.bar.clear", "書式をクリア"),
 ];

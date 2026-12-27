@@ -338,3 +338,35 @@ fn a_tracked_paragraph_break_keeps_its_place() {
         "the break can be clicked: {split:?}"
     );
 }
+
+/// The latest value of `uno` in a batch.
+fn state<'a>(seen: &'a Events, uno: &str) -> Option<&'a str> {
+    seen.states
+        .iter()
+        .rev()
+        .find(|(name, _)| name == uno)
+        .map(|(_, value)| value.as_str())
+}
+
+#[test]
+fn spelling_as_you_type_switches_off_and_on() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    click(&mut worker, &doc, 150, 150);
+    let first = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+        state(seen, ".uno:SpellOnline").is_some()
+    });
+    let was = state(&first, ".uno:SpellOnline") == Some("true");
+    for want in [!was, was] {
+        let want = if want { "true" } else { "false" };
+        worker.run(&doc, "spell.online", &[]).expect("toggles");
+        let seen = poll_until(&mut worker, &doc, &Events::default(), HANG, |seen| {
+            state(seen, ".uno:SpellOnline") == Some(want)
+        });
+        assert_eq!(state(&seen, ".uno:SpellOnline"), Some(want));
+    }
+    assert!(!crate::commands::edits("spell.online"), "it edits no text");
+}

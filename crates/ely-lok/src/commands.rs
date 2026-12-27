@@ -75,6 +75,7 @@ pub fn edits(id: &str) -> bool {
         "track.shown",
         "track.colours",
         "view.formatting_marks",
+        "spell.online",
     ]
     .contains(&id)
 }

@@ -271,4 +271,10 @@ pub(super) const KO: &[(&str, &str)] = &[
         "doc.why.filtered",
         "모두 수락하거나 거부하려면 모든 검토자를 표시하십시오",
     ),
+    ("doc.review.spell_online", "입력할 때 맞춤법 검사"),
+    ("doc.bar.grow", "글꼴 크게"),
+    ("doc.bar.shrink", "글꼴 작게"),
+    ("doc.bar.outdent", "내어쓰기"),
+    ("doc.bar.indent", "들여쓰기"),
+    ("doc.bar.clear", "서식 지우기"),
 ];

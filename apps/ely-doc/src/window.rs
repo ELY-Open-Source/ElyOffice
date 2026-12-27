@@ -29,7 +29,7 @@ pub(crate) fn root(docs: &Entity<Docs>, window: &mut Window, cx: &mut App) -> En
         AppId::Doc,
         docs.clone().into(),
         &ely_ui::commands::FILE,
-        menus(((false, false), false, false), cx),
+        menus(((false, false), false, false, false, false), cx),
         window,
         cx,
     );
