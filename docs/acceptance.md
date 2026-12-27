@@ -1036,9 +1036,9 @@ CI 与 verify：
 
 ## R30 定时扫描与每周发布（0.1.23）
 
-2026-12-27 据 `tasks/TASKS.md` 生成（提交 02f189a3）。表由脚本从 TASKS 的 R30 节逐条取出，“事”取各条前 60 字，“TASKS <行号>”是提交 02f189a3 的行号。“已勾”是 TASKS 里该条为 `[x]`；“[!]”是轮数用尽或在等外部，未解决的问题写在该条之下；证据以 TASKS 为准。
+2026-12-27 据 `tasks/TASKS.md` 生成（提交 11d0163f）。表由脚本从 TASKS 的 R30 节逐条取出，“事”取各条前 60 字，“TASKS <行号>”是提交 11d0163f 的行号。“已勾”是 TASKS 里该条为 `[x]`；“[!]”是轮数用尽或在等外部，未解决的问题写在该条之下；证据以 TASKS 为准。
 
-R30 条目 112 条：`[x]` 81，[!] 12，未做 19（R30.91 即本条）。`tasks/reviews/` 下以 R30 开头的审查文件 183 份，分属 78 个审查编号（多数以批次命名，如 R30-bw），末轮通过的 50 个，末轮未过的 28 个。末轮未过的，除 R30-bv 外都用满三轮或换编号再审，去向写在各条之下，下面“整体审查”另列发布前的几个。
+R30 条目 112 条：`[x]` 84，[!] 9，未做 19（R30.91 即本条）。`tasks/reviews/` 下以 R30 开头的审查文件 184 份（不含本条自己的 bx），分属 78 个审查编号（多数以批次命名，如 R30-bw），入库的末份通过的 51 个，未过的 27 个。未过的里，R30-u 的第 2 轮通过只记在 TASKS，没有另存文件；其余都用满三轮或换编号再审，去向写在各条之下，下面“整体审查”另列发布前的几个。
 
 | 编号 | 状态 | 事 | 位置 |
 | --- | --- | --- | --- |
@@ -1129,41 +1129,41 @@ R30 条目 112 条：`[x]` 81，[!] 12，未做 19（R30.91 即本条）。`task
 | R30.89 | 已勾 | 发布的 Linux 端在 WSL 上过不了测试门：an_app_takes_the_checked_idle_engi… | TASKS 4482 |
 | R30.93 | 已勾 | 发布包里的 LibreOffice 内核带着构建机的账户名（R30.80 建内核时查出） | TASKS 4492 |
 | R30.95 | 已勾 | 云机器上的测试环境：没有 /proc/thread-self/schedstat（gVisor）时 ely-ui … | TASKS 4506 |
-| R30.97 | [!] | 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文… | TASKS 4518 |
-| R30.99 | [!] | R30.97 第 3 轮的修复：同一家族的名字合成一份；点选别的行后不再跟随原行（#276，挡 0.1.23） | TASKS 4530 |
-| R30.100 | [!] | R30.99 第 3 轮的修复：以英文家族名认字体；搜索后回车选中最相符的一行（#276，挡 0.1.23） | TASKS 4539 |
-| R30.101 | 已勾 | R30.100 第 3 轮的修复：下拉框的测试只认这一次回车送出的值（#276，挡 0.1.23） | TASKS 4552 |
-| R30.102 | 已勾 | 组件库 pin b9ea75c1，字体框的端到端用例（#276，挡 0.1.23） | TASKS 4562 |
-| R30.103 | [!] | Windows 云机器测试与内核查出的两处（挡 0.1.23）：ElyDoc 选替代字体的测试点错行；厂商名变了，内核文… | TASKS 4574 |
-| R30.104 | 未做 | （下一节做，不挡 0.1.23）`tests/scripts/records.py` 对以批次命名的审查记录（如 R30… | TASKS 4583 |
-| R30.105 | 已勾 | R30.103 第 3 轮的修复：R30.104 的描述只及以批次命名的记录；R30.103 在 Windows 云机器… | TASKS 4586 |
-| R30.106 | 已勾 | main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.… | TASKS 4593 |
-| R30.107 | [!] | 组件库 main 的 CI 红（b9ea75c1，运行 51754228831），两处，都不影响产品 | TASKS 4602 |
-| R30.108 | 已勾 | R30.107 第 3 轮的修复：两处记录；推送组件库并看 CI（挡 R30.102） | TASKS 4615 |
-| R30.109 | 已勾 | 组件库 main 在 0201e1c8（pin 为 b9ea75c1）：换 pin（冻结补扫） | TASKS 4623 |
-| R30.96 | [!] | 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（… | TASKS 4631 |
-| R30.98 | 已勾 | R30.96 第 3 轮的修复：人工补齐的端算已成；`publish.yml` 不作 main 的 CI（挡 0.1.2… | TASKS 4642 |
-| R30.94 | 未做 | （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含… | TASKS 4651 |
-| R30.92 | 未做 | （下一节做，不挡 0.1.23）Linux 没设“文档”目录（没有 `~/.config/user-dirs.dirs`… | TASKS 4653 |
-| R30.82 | 已勾 | Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六… | TASKS 4655 |
-| R30.110 | [!] | Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只… | TASKS 4681 |
-| R30.83 | 已勾 | Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-2… | TASKS 4701 |
-| R30.80 | 已勾 | Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 G… | TASKS 4707 |
-| R30.81 | 已勾 | Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 ci.sh … | TASKS 4736 |
-| R30.111 | 未做 | Windows x64 与 Linux x86_64 的编译、全量测试（含开窗口的）与 GitHub 运行器迁到用户自己… | TASKS 4758 |
-| R30.90 | 已勾 | 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条… | TASKS 4792 |
-| R30.91 | 未做 | 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查… | TASKS 4917 |
-| R30.85 | 未做 | （下一节做，不挡 0.1.23，在建下一节的那次提交里搬过去）其余 GitHub 工作流迁到上述机器（假设 C）；发布的… | TASKS 4921 |
+| R30.97 | 已勾 | 新议题 #276（ywenhao，2026-12-25T04:03Z，缺陷，0.1.22，Fedora 45）：简体中文… | TASKS 4518 |
+| R30.99 | 已勾 | R30.97 第 3 轮的修复：同一家族的名字合成一份；点选别的行后不再跟随原行（#276，挡 0.1.23） | TASKS 4531 |
+| R30.100 | 已勾 | R30.99 第 3 轮的修复：以英文家族名认字体；搜索后回车选中最相符的一行（#276，挡 0.1.23） | TASKS 4541 |
+| R30.101 | 已勾 | R30.100 第 3 轮的修复：下拉框的测试只认这一次回车送出的值（#276，挡 0.1.23） | TASKS 4555 |
+| R30.102 | 已勾 | 组件库 pin b9ea75c1，字体框的端到端用例（#276，挡 0.1.23） | TASKS 4565 |
+| R30.103 | [!] | Windows 云机器测试与内核查出的两处（挡 0.1.23）：ElyDoc 选替代字体的测试点错行；厂商名变了，内核文… | TASKS 4577 |
+| R30.104 | 未做 | （下一节做，不挡 0.1.23）`tests/scripts/records.py` 对以批次命名的审查记录（如 R30… | TASKS 4586 |
+| R30.105 | 已勾 | R30.103 第 3 轮的修复：R30.104 的描述只及以批次命名的记录；R30.103 在 Windows 云机器… | TASKS 4589 |
+| R30.106 | 已勾 | main 的 CI 又败在取 OCR 数据：raw.githubusercontent.com 答 503（挡 0.1.… | TASKS 4596 |
+| R30.107 | [!] | 组件库 main 的 CI 红（b9ea75c1，运行 51754228831），两处，都不影响产品 | TASKS 4605 |
+| R30.108 | 已勾 | R30.107 第 3 轮的修复：两处记录；推送组件库并看 CI（挡 R30.102） | TASKS 4618 |
+| R30.109 | 已勾 | 组件库 main 在 0201e1c8（pin 为 b9ea75c1）：换 pin（冻结补扫） | TASKS 4626 |
+| R30.96 | [!] | 0.1.23 的 Windows、Linux x86_64 改由云机器编译与测试，Mac 的 worker 签名并上传（… | TASKS 4634 |
+| R30.98 | 已勾 | R30.96 第 3 轮的修复：人工补齐的端算已成；`publish.yml` 不作 main 的 CI（挡 0.1.2… | TASKS 4645 |
+| R30.94 | 未做 | （下一节做，不挡 0.1.23）发布的程序里有构建机用户文件夹的路径：本机装着的 Windows 版有 398 个文件含… | TASKS 4654 |
+| R30.92 | 未做 | （下一节做，不挡 0.1.23）Linux 没设“文档”目录（没有 `~/.config/user-dirs.dirs`… | TASKS 4656 |
+| R30.82 | 已勾 | Linux arm64 的机器雷电芽衣（16 核，31 GB）：恢复 f0090111 删去的 aarch64 分支（六… | TASKS 4658 |
+| R30.110 | [!] | Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只… | TASKS 4684 |
+| R30.83 | 已勾 | Mac（登录可用，10 核 24 GB）：核对 huacnlee/cargo 与两棵共享引擎树。所见（2026-12-2… | TASKS 4704 |
+| R30.80 | 已勾 | Windows x64 的机器 `wrk-95b18882`（Windows Server 2022，8 线程，16 G… | TASKS 4710 |
+| R30.81 | 已勾 | Linux x86_64 的机器（ExoRig，Modal 沙箱，无 Docker、无 root）：整个 ci.sh … | TASKS 4739 |
+| R30.111 | 未做 | Windows x64 与 Linux x86_64 的编译、全量测试（含开窗口的）与 GitHub 运行器迁到用户自己… | TASKS 4761 |
+| R30.90 | 已勾 | 冻结后修完即发 0.1.23（最新发布 v0.1.22 加 1）：前置照 `docs/standing.md` 的发布条… | TASKS 4795 |
+| R30.91 | 未做 | 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查… | TASKS 4921 |
+| R30.85 | 未做 | （下一节做，不挡 0.1.23，在建下一节的那次提交里搬过去）其余 GitHub 工作流迁到上述机器（假设 C）；发布的… | TASKS 4926 |
 
 整体审查：
-- 更新日志与发布记录：`tasks/reviews/R30-bf-r1.md`、`tasks/reviews/R30-bf-r2.md`、`tasks/reviews/R30-bf-r3.md` 三轮皆打回，改后并入 `tasks/reviews/R30-bu-r1.md` 至 r3，仍打回，换编号 `tasks/reviews/R30-bv-r1.md` 打回一处（未画的强调效果仍占时长，记录误写成“不空等”）。最后这一处改在 d7c0e3d3，只改记录，改后没有再审；随本条一起审。
-- 冻结后的修复各自送审：#271 的公式（R30.46、R30.47，`tasks/reviews/R30-bi-r2.md` PASS）、补丁 0258（`tasks/reviews/R30-bk-r2.md` PASS）、#273 的动画（R30.60、R30.61，`tasks/reviews/R30-bo-r3.md`、`tasks/reviews/R30-bq-r2.md` PASS）、公式刚插入时的占位位置（R30.111 下，`tasks/reviews/R30-bs-r3.md` PASS）、更新短片（`tasks/reviews/R30-bt-r2.md` PASS）、Linux arm64 的签名与上传（R30.82，`tasks/reviews/R30-bw-r3.md` PASS）。
+- 更新日志与发布记录：`tasks/reviews/R30-bf-r1.md`、`tasks/reviews/R30-bf-r2.md`、`tasks/reviews/R30-bf-r3.md` 三轮皆打回，改后并入 `tasks/reviews/R30-bu-r1.md` 至 r3，仍打回，换编号后 `tasks/reviews/R30-bv-r1.md` 打回一处，改在 d7c0e3d3，`tasks/reviews/R30-bv-r2.md` PASS。
+- 冻结后的修复各自送审：#271 的公式（R30.46 `tasks/reviews/R30-br-r3.md`、R30.47 `tasks/reviews/R30-bi-r2.md`，皆 PASS）、#276 的字体名（R30.97、R30.99、R30.100 各三轮未过，修复由 R30.101、R30.102 过审，`tasks/reviews/R30-ay-r2.md`、`tasks/reviews/R30-az-r3.md` PASS）、补丁 0258（`tasks/reviews/R30-bk-r2.md` PASS）、#273 的动画（R30.60、R30.61，`tasks/reviews/R30-bo-r3.md`、`tasks/reviews/R30-bq-r2.md` PASS）、公式刚插入时的占位位置（R30.111 下，`tasks/reviews/R30-bs-r3.md` PASS）、更新短片（`tasks/reviews/R30-bt-r2.md` PASS）、Linux arm64 的签名与上传（R30.82，`tasks/reviews/R30-bw-r3.md` PASS）。
 - 三份装机脚本末轮未过（`tasks/reviews/R30-bj-r3.md`、`tasks/reviews/R30-bg-r3.md`），它们不进安装包，照 `docs/decisions.md` 2026-12-25 不挡发布，余项搬进下一节。
 
 发布经过：
 - 门：标签所指的 d7c0e3d3 上，五端 `scripts/release-tests.sh` 皆退出码 0：macOS arm64 与 Rosetta 下的 Intel 各 4992 过，Windows（`ely-windows`）5008 过，Linux x86_64（`ely-linux`）5091 过，Linux arm64（雷电芽衣）5090 过，皆 0 败。Mac 两端首轮各败一条，查过原因后整轮重跑才过（R30.90 条下）。五棵引擎树都有 251 个内核补丁（到 0259）。
 - Linux arm64 是打标签之后加的（用户 2026-12-26 要），用同一个标签构建；标签里的发布记录因此仍写着不出 arm64，main 上的已改。
-- 基准与装后首开没有量：基准是用户 2026-12-26 定不跑，首开是 lead 对这句话的理解；门沿用 0.1.22 的记录。所以没有证据说 0.1.23 比 0.1.22 快或慢。
+- 没有完成的基准：用户 2026-12-26 定不跑，Linux 那轮量过前三项后停掉，数字没有采用；装后首开也没有量，是 lead 对这句话的理解。门沿用 0.1.22 的记录。所以没有证据说 0.1.23 比 0.1.22 快或慢。
 - 标签：v0.1.23 是签名的附注标签（142de65c），指 d7c0e3d3；2026-12-27 `git tag -v` 报 Good signature，远端与本机相同。
 - 签名与上传：macOS 两端为 `release.yml` 运行 52030781896。arm64 成功；Intel 的测试、打包、签名、公证都过，只在新建发布时得 403，由维护者账号建预发布并补传原包，摘要相同。Linux x86_64、Windows、Linux arm64 为 `publish.yml` 运行 52038065729、52045225364、52058676957，皆 success。
 - 核对（2026-12-27）：66 件资产皆 uploaded；26 份清单都以 `crates/ely-platform/src/update/signature.rs` 的 `KEY` 验签通过，版本、平台、下载路径与 GitHub 的摘要相符；`releases/latest` 为 v0.1.23。
@@ -1179,13 +1179,16 @@ GitHub 核对（2026-12-27T06:00Z，`gh`）：冻结时刻为 2026-12-25T17:00Z�
 
 CI 与 verify：
 - 标签所指 d7c0e3d3：`pr` 运行 52005174329 与 CodeQL 运行 52005173401 皆 success；三端 verify 末行皆为“verify: every check passed”：Ubuntu 2001 过，macOS 1954 过，Windows 1958 过，皆 0 败 6 忽略。
+- main 头 d4d45223：`pr` 运行 52066903443 与 CodeQL 运行 52066902439 皆 success；三端 verify（无内核）末行皆为“verify: every check passed”：Ubuntu 2001 过，macOS 1954 过，Windows 1958 过，皆 0 败 6 忽略。
+- 带内核的整份 verify：Mac arm64 上 `python3 scripts/verify.py`（d4d45223，内核 17764bde，2026-12-27T06:15:45Z 至 06:37:14Z）退出码 0，3671 过、0 败、10 忽略，末行“verify: every check passed”。
 - main 上 6dd69dc2：`pr` 运行 52061219028 与 CodeQL 运行 52061218080 皆 success，三端 verify 的数目与上同。它与标签的差别只在官网、发布脚本、发布脚本的测试与文档。
 - f030f575 的 `pr`（52045424425）没过，只因 macos-15 任务没分到托管机器而被取消，一步未跑；其后的提交已过。
-- 6dd69dc2 之后到本条，只改 `nix/release.json`、`tasks/TASKS.md` 与本文件。
-- 本机未重跑全量 `scripts/verify.py`；规则检查（`scripts/check.sh`）末行为“verify: every rule holds”，`tests/scripts/records.py` 退出码 0。
+- 6dd69dc2 之后到 d4d45223，只改 `nix/release.json`、`tasks/TASKS.md` 与本文件；其后的提交只改记录（TASKS、本文件、审查记录），CI 以 d4d45223 为证。
+- 本机规则检查（`scripts/check.sh`）末行为“verify: every rule holds”，`tests/scripts/records.py` 退出码 0。
 
 搬进下一节：
 - 等报告者的：R30.1、R30.4、R30.5、R30.7、R30.43 与 R30.51（#236）；PR #182（R30.2）；#218（R30.3）；组件库 #44（R30.6）。
 - 未做的：R30.27e、R30.27f（不排期）、R30.52、R30.58、R30.69、R30.85、R30.92、R30.94、R30.104、R30.111。
+- #273 的放映动画没有做的验证：与 Impress、PowerPoint 逐帧对照（录屏），低配电脑的帧时间（R30.60、R30.61，`docs/decisions.md` 2026-12-26）。
 - 各条下记着“下一节立条”的余项：macOS 上引擎分到残留的进程号时起不来；在应用里键入嵌套太深的公式时引擎退出，以及 `table insert --after` 的报错不准；三份装机脚本的末轮余项（R30.110、R30.90）；统一三个项目的 huacnlee/cargo，装机脚本不再把较新的换旧。
 - ElyTable 打印测试 `a_windows_print_shows_its_pages_then_prints` 败过一次，原因未定（R30.110）；之后的发布门没有再败。
