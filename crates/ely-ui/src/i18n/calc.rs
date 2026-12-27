@@ -72,6 +72,17 @@ pub(super) const EN: &[(&str, &str)] = &[
         "Error: unsupported array content",
     ),
     ("table.error.external", "Error: external content disabled"),
+    ("table.formula.wizard", "Function…"),
+    ("table.formula.wizard_title", "Function"),
+    ("table.formula.evaluate", "Evaluate Formula…"),
+    ("table.formula.evaluate_title", "Evaluate Formula"),
+    ("table.formula.about", "Description"),
+    ("table.formula.optional", "optional"),
+    ("table.formula.insert", "Insert"),
+    ("table.formula.shown", "Formula"),
+    ("table.formula.next", "Next"),
+    ("table.formula.value", "Value"),
+    ("table.formula.step", "Evaluate"),
 ];
 
 pub(super) const ZH_CN: &[(&str, &str)] = &[
@@ -137,4 +148,15 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ("table.error.nested_array", "错误：嵌套数组"),
     ("table.error.array_content", "错误：不支持的数组内容"),
     ("table.error.external", "错误：外部内容已停用"),
+    ("table.formula.wizard", "函数…"),
+    ("table.formula.wizard_title", "函数"),
+    ("table.formula.evaluate", "公式求值…"),
+    ("table.formula.evaluate_title", "公式求值"),
+    ("table.formula.about", "说明"),
+    ("table.formula.optional", "可选"),
+    ("table.formula.insert", "插入"),
+    ("table.formula.shown", "公式"),
+    ("table.formula.next", "下一步"),
+    ("table.formula.value", "值"),
+    ("table.formula.step", "求值"),
 ];

@@ -1,5 +1,6 @@
 use super::input::FODS;
 use super::*;
+use crate::sheet::{self, cell_at, cell_at_query};
 
 /// The FODS fixture, loaded and its cursor read.
 fn open() -> (tempfile::TempDir, Worker, Doc, Events) {
@@ -434,4 +435,143 @@ fn selection_figures_are_average_count_and_sum_as_in_excel() {
         figures(&state).as_deref(),
         Some("Average: 1.5; CountA: 3; Sum: 3")
     );
+}
+
+fn entered(worker: &mut Worker, doc: &Doc, cell: &str, text: &str) -> String {
+    worker.run(doc, "cell.goto", &[cell]).expect("the cell");
+    worker.run(doc, "cell.enter", &[text]).expect("the text");
+    cell_at(
+        &worker
+            .values(doc, &cell_at_query(&format!("S!{cell}")))
+            .expect("the read"),
+    )
+    .expect("parses")
+    .text
+}
+
+#[test]
+fn let_calculates_and_lambda_does_not() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    assert_eq!(entered(&mut worker, &doc, "A1", "2"), "2");
+    assert_eq!(entered(&mut worker, &doc, "B1", "=LET(x,A1,x+1)"), "3");
+    assert_eq!(entered(&mut worker, &doc, "C1", "=LET(x,2,y,3,x*y)"), "6");
+    // This engine has no LAMBDA function.
+    assert_eq!(
+        entered(&mut worker, &doc, "D1", "=LAMBDA(x,x+1)(4)"),
+        "Err:509"
+    );
+}
+
+#[test]
+fn the_wizard_lists_sum_and_let() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    let list = sheet::functions(&worker.values(&doc, sheet::FUNCTIONS).expect("the list"))
+        .expect("the list parses");
+    assert!(
+        list.iter().any(|function| function.name == "SUM"),
+        "{list:?}"
+    );
+    assert!(
+        list.iter().any(|function| function.name == "LET"),
+        "{list:?}"
+    );
+    let sum = sheet::detail(
+        &worker
+            .values(&doc, &sheet::function_query("SUM"))
+            .expect("SUM"),
+    )
+    .expect("SUM parses");
+    assert_eq!(sum.name, "SUM");
+    assert!(!sum.parameters.is_empty(), "SUM names its parameters");
+}
+
+/// The formula after each step of `cell`, to the last.
+fn steps(worker: &mut Worker, doc: &Doc, cell: &str) -> Vec<String> {
+    let at = format!("S!{cell}");
+    let mut formula = String::new();
+    let mut left = Vec::new();
+    loop {
+        let query = sheet::evaluate_query(&at, &formula, true);
+        let step = sheet::step(&worker.values(doc, &query).expect("a step")).expect("parses");
+        left.push(step.formula.clone());
+        if step.done {
+            return left;
+        }
+        assert_ne!(step.formula, formula, "each step changes the formula");
+        formula = step.formula;
+    }
+}
+
+#[test]
+fn each_step_of_a_formula_keeps_its_result() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    worker
+        .run(
+            &doc,
+            "range.set",
+            &["S!A1:B3", "[[\"2\",\"3\"],[\"\",\"\"],[\"4\",\"\"]]"],
+        )
+        .expect("the cells");
+    for (formula, want) in [
+        (
+            "=SUM(A1,B1)+1",
+            &["=SUM(2,B1)+1", "=SUM(2,3)+1", "=5+1", "=6"][..],
+        ),
+        ("=LOG10(A1*50)", &["=LOG10(2*50)", "=2"]),
+        // A reference the function needs stays.
+        ("=ROW(A1)+A1", &["=1+A1", "=1+2", "=3"]),
+        ("=COUNTIF(A1:A3,\">1\")*2", &["=2*2", "=4"]),
+        ("=SUM(OFFSET(A1,0,0,3,1))", &["=6"]),
+        // A blank cell is no zero.
+        ("=AVERAGE(A1:A3)", &["=3"]),
+        ("=A2&\"x\"", &["=\"x\""]),
+        // A name LET binds means nothing outside it.
+        ("=LET(x,A1,SUM(x,1))", &["=LET(x,2,SUM(x,1))", "=3"]),
+        // Text is no reference.
+        ("=A1&\"A3\"", &["=2&\"A3\"", "=\"2A3\""]),
+        ("=A1/0", &["=2/0", "=#DIV/0!"]),
+    ] {
+        entered(&mut worker, &doc, "D1", formula);
+        assert_eq!(steps(&mut worker, &doc, "D1"), want, "{formula}");
+    }
+    // Another number each time: one step to the cell's own.
+    let shown = entered(&mut worker, &doc, "D1", "=RAND()+A1");
+    let last = steps(&mut worker, &doc, "D1");
+    assert_eq!(last.len(), 1, "{last:?}");
+    let near = |text: &str| text.parse::<f64>().expect("a number");
+    let own = near(last[0].trim_start_matches('='));
+    assert!((own - near(&shown)).abs() < 1e-6, "{own} {shown}");
+}
+
+#[test]
+fn the_part_to_evaluate_is_named_before_it_is() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_dir, mut worker, doc, _) = open();
+    entered(&mut worker, &doc, "A1", "2");
+    entered(&mut worker, &doc, "D1", "=LOG10(A1)");
+    let mut read = |cell: &str| {
+        let query = sheet::evaluate_query(&format!("S!{cell}"), "", false);
+        sheet::step(&worker.values(&doc, &query).expect("the read")).expect("parses")
+    };
+    let step = read("D1");
+    assert_eq!((step.next.as_str(), step.done), ("A1", false));
+    assert_eq!(step.formula, "=LOG10(A1)");
+    // No formula, no steps.
+    let plain = read("A1");
+    assert_eq!((plain.value.as_str(), plain.done), ("2", true));
 }

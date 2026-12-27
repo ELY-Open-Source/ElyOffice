@@ -75,6 +75,21 @@ pub enum Dialog {
         chosen: usize,
         range: Entity<TextInput>,
     },
+    Wizard {
+        tab: u64,
+        read: crate::cells::Seen,
+        functions: Vec<ely_lok::sheet::Function>,
+        search: Entity<TextInput>,
+        chosen: String,
+        detail: Option<ely_lok::sheet::Detail>,
+        args: Vec<Entity<TextInput>>,
+    },
+    Evaluate {
+        tab: u64,
+        read: crate::cells::Seen,
+        address: String,
+        step: ely_lok::sheet::Step,
+    },
     Sort {
         tab: u64,
         read: crate::cells::Seen,
@@ -214,6 +229,8 @@ impl Dialog {
             | Dialog::Merge { tab, .. }
             | Dialog::Define { tab, .. }
             | Dialog::Names { tab, .. }
+            | Dialog::Wizard { tab, .. }
+            | Dialog::Evaluate { tab, .. }
             | Dialog::Sort { tab, .. }
             | Dialog::Filter { tab, .. }
             | Dialog::Dedupe { tab, .. }
@@ -285,6 +302,23 @@ impl Book {
             }
             Dialog::Merge { tab, read } => {
                 crate::cells::merge_dialog(this, (*tab, read), dismiss, cx).into_any_element()
+            }
+            Dialog::Wizard {
+                functions,
+                search,
+                chosen,
+                detail,
+                args,
+                ..
+            } => crate::formulas::wizard_dialog(
+                this,
+                (functions, search, chosen, detail.as_ref(), args),
+                dismiss,
+                cx,
+            )
+            .into_any_element(),
+            Dialog::Evaluate { step, .. } => {
+                crate::formulas::evaluate_dialog(this, step, dismiss, cx).into_any_element()
             }
             Dialog::Define {
                 name, range, scope, ..
