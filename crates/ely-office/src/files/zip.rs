@@ -266,7 +266,7 @@ fn read_within(bytes: &[u8], name: &str, most: usize) -> io::Result<Option<Vec<u
     }
 }
 
-/// The bytes `entry` tells; reads one past its size, at most.
+/// The bytes `entry` tells; reads at most one more.
 fn unpack(stream: impl Read, entry: &Entry) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
     stream
