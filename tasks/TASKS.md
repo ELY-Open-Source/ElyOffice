@@ -4671,6 +4671,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 r1 打回四处（`tasks/reviews/R30-bw-r1.md`，b143daba），皆属实，已改：换入新 `upload.sh` 会弄脏检出，x86_64 的源码包因此出不来，改为只对 `linux-arm64` 换；续做协议、完成标准与冻结检查按五端；Windows 的测试机改写为 `ely-windows`
   - 审 r2 打回一处（`tasks/reviews/R30-bw-r2.md`，affc5f92），属实，第二次打回，已改并问 advisor：续做协议只列 windows、linux 两端，补上 linux-arm64、它的日志写作 linux、五份清单的平台名
   - advisor（2026-12-27T00:53Z）：做法成立，走一遍没有会失败的代码；末轮前改三处记录，已改：按文件名里的架构认两种 Linux 的资产，日志末行写明机器，全量测试的待办不再写四端
+  - 审 r3 PASS（`tasks/reviews/R30-bw-r3.md`，f746c4f6，2026-12-27T00:54Z）
   - 待办：门过后以标签的新克隆跑 `ci.sh linux v0.1.23`，包送到 Mac 的 `~/ely-ci/incoming/v0.1.23/linux-arm64/`，触发 `publish.yml -f os=linux-arm64`；官网在发布设为最新后部署
 - [!] R30.110 Windows 的装机脚本 `scripts/machine-windows.sh`（用户 2026-12-25 要；只作备用：现有机器不停、不删，到时限后环境没保住才用）
   - 依据：R30.80 那台机器导出的步骤与散列，见 `.work/r3085/win-export/`（本机，未入库）。文件：该脚本、`packaging/windows/machine/`、`scripts/README.md`
