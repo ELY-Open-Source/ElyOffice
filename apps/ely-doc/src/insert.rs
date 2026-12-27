@@ -23,6 +23,7 @@ actions!(
         InsertImage,
         InsertLineBreak,
         InsertPageBreak,
+        InsertColumnBreak,
         InsertSectionBreak,
         InsertPageNumber,
         InsertPageCount,
@@ -34,24 +35,46 @@ actions!(
         ToggleFormattingMarks,
         InsertNonBreakingSpace,
         InsertNonBreakingHyphen,
-        InsertSoftHyphen
+        InsertSoftHyphen,
+        InsertDate,
+        InsertDateFixed,
+        InsertTime,
+        InsertTimeFixed,
+        InsertTitleField,
+        InsertAuthorField,
+        InsertSubjectField,
+        UpdateFields
     ]
 );
 
 /// ElyDoc's Insert menu, after File.
 pub fn menu(cx: &App) -> Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
+    let fields = Menu::new(label("doc.insert.fields")).items([
+        MenuItem::action(label("doc.insert.date"), InsertDate),
+        MenuItem::action(label("doc.insert.date_fixed"), InsertDateFixed),
+        MenuItem::action(label("doc.insert.time"), InsertTime),
+        MenuItem::action(label("doc.insert.time_fixed"), InsertTimeFixed),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.insert.title_field"), InsertTitleField),
+        MenuItem::action(label("doc.insert.author_field"), InsertAuthorField),
+        MenuItem::action(label("doc.insert.subject_field"), InsertSubjectField),
+        MenuItem::separator(),
+        MenuItem::action(label("doc.insert.update_fields"), UpdateFields),
+    ]);
     let mut items = vec![
         MenuItem::action(label("doc.insert.table"), InsertTable),
         MenuItem::action(label("doc.insert.image"), InsertImage),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.line_break"), InsertLineBreak),
         MenuItem::action(label("doc.insert.page_break"), InsertPageBreak),
+        MenuItem::action(label("doc.insert.column_break"), InsertColumnBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.page_number"), InsertPageNumber),
         MenuItem::action(label("doc.insert.page_count"), InsertPageCount),
         MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
+        MenuItem::submenu(fields),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.symbol"), crate::symbols::InsertSymbol),
         MenuItem::submenu(Menu::new(label("doc.insert.formatting_mark")).items([
@@ -73,10 +96,19 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
         .on_action(cx.listener(Docs::on_insert_image))
         .on_action(cx.listener(Docs::on_line_break))
         .on_action(cx.listener(Docs::on_page_break))
+        .on_action(cx.listener(Docs::on_column_break))
         .on_action(cx.listener(Docs::on_section_break))
         .on_action(cx.listener(Docs::on_page_number))
         .on_action(cx.listener(Docs::on_page_count))
         .on_action(cx.listener(Docs::on_page_of_count))
+        .on_action(cx.listener(Docs::on_date))
+        .on_action(cx.listener(Docs::on_date_fixed))
+        .on_action(cx.listener(Docs::on_time))
+        .on_action(cx.listener(Docs::on_time_fixed))
+        .on_action(cx.listener(Docs::on_title_field))
+        .on_action(cx.listener(Docs::on_author_field))
+        .on_action(cx.listener(Docs::on_subject_field))
+        .on_action(cx.listener(Docs::on_update_fields))
         .on_action(cx.listener(Docs::on_symbol))
         .on_action(cx.listener(Docs::on_nbsp))
         .on_action(cx.listener(Docs::on_nbhyphen))
@@ -243,6 +275,15 @@ impl Docs {
         self.props.update(cx, |props, _| props.style_applied());
     }
 
+    pub fn on_column_break(
+        &mut self,
+        _: &InsertColumnBreak,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("break.column", &[], cx);
+    }
+
     /// Asks first: a new section clears the undo history.
     pub fn on_section_break(
         &mut self,
@@ -294,6 +335,48 @@ impl Docs {
 
     pub fn on_page_count(&mut self, _: &InsertPageCount, _: &mut Window, cx: &mut Context<Self>) {
         self.run_active("field.pages", &[], cx);
+    }
+
+    pub fn on_date(&mut self, _: &InsertDate, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.date_var", &[], cx);
+    }
+
+    pub fn on_date_fixed(&mut self, _: &InsertDateFixed, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.date", &[], cx);
+    }
+
+    pub fn on_time(&mut self, _: &InsertTime, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.time_var", &[], cx);
+    }
+
+    pub fn on_time_fixed(&mut self, _: &InsertTimeFixed, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.time", &[], cx);
+    }
+
+    pub fn on_title_field(&mut self, _: &InsertTitleField, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.title", &[], cx);
+    }
+
+    pub fn on_author_field(
+        &mut self,
+        _: &InsertAuthorField,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("field.author", &[], cx);
+    }
+
+    pub fn on_subject_field(
+        &mut self,
+        _: &InsertSubjectField,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("field.subject", &[], cx);
+    }
+
+    pub fn on_update_fields(&mut self, _: &UpdateFields, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("field.update_all", &[], cx);
     }
 
     /// "3 / 12" in this page's footer (#194).
@@ -407,4 +490,80 @@ pub fn table_dialog(
                 this.update(cx, |docs, cx| docs.insert_table(columns, rows, &over, cx))
             })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    /// The Fields submenu's own actions, top to bottom.
+    fn field_actions(cx: &gpui::App) -> Vec<Box<dyn gpui::Action>> {
+        let name = crate::docs::Docs::text(cx, "doc.insert.fields", &[]);
+        let fields = super::menu(cx)
+            .items
+            .into_iter()
+            .find_map(|item| match item {
+                gpui::MenuItem::Submenu(sub) if sub.name == name => Some(sub.items),
+                _ => None,
+            });
+        let actions = fields.into_iter().flatten().filter_map(|item| match item {
+            gpui::MenuItem::Action { action, .. } => Some(action),
+            _ => None,
+        });
+        actions.collect()
+    }
+
+    #[test]
+    fn a_column_break_and_every_field_land_in_docx() {
+        use ely_gpui_component::secondary;
+        use ely_office::prelude::*;
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = gpui::TestAppContext::single();
+        let Some((docs, mut shown)) = crate::props::bar_tests::typed(&mut cx, dir.path(), "One")
+        else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let id = cx.update(|app| docs.read(app).active_tab().expect("open").id);
+        let sent = |app: &gpui::App| {
+            let docs = docs.read(app);
+            docs.active_tab().expect("open").view.read(app).sent()
+        };
+        cx.update(|app| docs.update(app, |docs, cx| docs.run_active("page.columns", &["2"], cx)));
+        shown.simulate_keystrokes(secondary!("shift-enter"));
+        crate::tests::type_into(&mut cx, &docs, "Two");
+        crate::tests::settled(&cx, &docs);
+        let actions = cx.update(|app| field_actions(app));
+        assert_eq!(actions.len(), 8, "four times, three facts and the update");
+        for action in actions {
+            let (name, before) = (action.name(), cx.update(|app| sent(app)));
+            shown.update(|window, app| window.dispatch_action(action, app));
+            shown.run_until_parked();
+            assert!(cx.update(|app| sent(app)) > before, "{name} is sent");
+        }
+        crate::tests::settled(&cx, &docs);
+        let before = cx.update(|app| sent(app));
+        shown.simulate_keystrokes("f9");
+        assert!(cx.update(|app| sent(app)) > before, "F9 is sent");
+        crate::tests::settled(&cx, &docs);
+        let path = dir.path().join("fields.docx");
+        crate::tests::with_window(&mut cx, &docs, |docs, window, cx| {
+            docs.write_as(id, path.clone(), None, window, cx);
+        });
+        crate::tests::written(&cx, &path, None);
+        let flat = crate::tests::text_of(&mut cx, &docs, &path);
+        assert!(flat.contains("fo:break-before=\"column\""), "{flat}");
+        for (mark, count) in [
+            ("<text:date ", 2),
+            ("<text:time ", 2),
+            ("<text:title", 1),
+            ("<text:subject", 1),
+        ] {
+            assert_eq!(flat.matches(mark).count(), count, "{mark}: {flat}");
+        }
+        let author = [
+            "<text:author-name",
+            "<text:initial-creator",
+            "<text:creator",
+        ];
+        assert!(author.iter().any(|mark| flat.contains(mark)), "{flat}");
+    }
 }

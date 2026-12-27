@@ -199,8 +199,8 @@ pub(crate) fn menus(
 /// Binds ElyDoc's own chords; the page's stay on the page.
 pub(crate) fn bind_keys(cx: &mut App) {
     use crate::insert::{
-        InsertNonBreakingSpace, InsertPageBreak, StyleHeading1, StyleHeading2, StyleHeading3,
-        StyleNormal, ToggleFormattingMarks,
+        InsertColumnBreak, InsertNonBreakingSpace, InsertPageBreak, StyleHeading1, StyleHeading2,
+        StyleHeading3, StyleNormal, ToggleFormattingMarks, UpdateFields,
     };
     let at = Some(commands::CONTEXT);
     // A field, box or dialog keeps these chords to itself.
@@ -222,6 +222,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
     let chords = vec![
         gpui::KeyBinding::new(secondary!("shift-space"), InsertNonBreakingSpace, page),
         gpui::KeyBinding::new(secondary!("enter"), InsertPageBreak, page),
+        gpui::KeyBinding::new(secondary!("shift-enter"), InsertColumnBreak, page),
+        gpui::KeyBinding::new("f9", UpdateFields, page),
         gpui::KeyBinding::new(secondary!("k"), crate::refs::InsertLink, page),
     ];
     ely_office::bind_page_keys(chords, cx);

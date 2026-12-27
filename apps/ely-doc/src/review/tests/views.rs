@@ -408,17 +408,21 @@ fn nothing_edits_the_document_under_its_original() {
         secondary!("shift-space"),
         secondary!("shift-v"),
         secondary!("enter"),
+        secondary!("shift-enter"),
+        "f9",
         secondary!("k"),
         secondary!("z"),
     ] {
         shown.simulate_keystrokes(keys);
     }
-    let actions: [Box<dyn Action>; 17] = [
+    let actions: [Box<dyn Action>; 19] = [
         Box::new(crate::review::DeleteComments),
         Box::new(format::FormatBold),
         Box::new(format::CaseUpper),
         Box::new(insert::StyleHeading1),
         Box::new(insert::InsertLineBreak),
+        Box::new(insert::InsertDate),
+        Box::new(insert::UpdateFields),
         Box::new(insert::InsertPageOfCount),
         Box::new(insert::InsertPageNumber),
         Box::new(insert::InsertTable),

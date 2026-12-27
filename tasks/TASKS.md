@@ -5314,6 +5314,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - F9、Ctrl+Shift+Enter 绑在整个窗口；改绑到文档画布
     - 去掉新加的 `page.column_break`，改用现有的 `break.column`
     - 菜单测试只数条目；补真按键与派发菜单动作的
+  - 合入时改了（2026-12-27，本机）：Ctrl+Shift+Enter、F9 改绑到文档画布；分栏符用现有的 `break.column`
+  - 测试：`a_column_break_and_every_field_land_in_docx`（真按两个快捷键，照“域”子菜单自己的动作逐项派发，存 DOCX 再读回）、`document_fields_and_column_break_work_and_survive_docx`；两个快捷键与两个动作另加进查找框与“原稿”下的两条
+  - 本机实测（内核 b6a9da22）：ElyDoc 相关 14 过、引擎相关 26 过，0 败；clippy 零告警。待办：第 4 批合完跑整套，随批送审
 - [ ] R31.43 外部 PR #284（OmarGonD，2026-12-26T18:34Z，head 9395e24f，+319 −17）：移除链接、删除书签、审阅跳转与快捷键
   - 读过 diff（9395e24f），不带内核补丁，命令内核都有。合并时要改：
     - Ctrl+Shift+E、Ctrl+Alt+M、Ctrl+Alt+D、Ctrl+Alt+F 绑在整个窗口；改绑到文档画布
