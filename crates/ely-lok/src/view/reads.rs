@@ -102,6 +102,11 @@ impl LokView {
         self.found.1 && self.selection == self.found.0
     }
 
+    /// The slide or sheet shown.
+    pub fn part(&self) -> usize {
+        self.part
+    }
+
     /// The selection's rectangles in twips.
     pub fn selection(&self) -> &[Rect] {
         &self.selection

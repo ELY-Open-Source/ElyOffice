@@ -340,6 +340,7 @@ impl Deck {
                 };
                 tab.extra.reading = false;
                 let view = tab.view.clone();
+                let mut missed = false;
                 match read {
                     Ok((
                         ((slides, ids), at),
@@ -350,10 +351,12 @@ impl Deck {
                         tab.extra.read_at = Some(at.clone());
                         log::info!("show: tab {id} has {} parts", slides.list.len());
                         // A queued turn or part outranks an earlier read.
-                        view.update(cx, |view, _| {
-                            if view.settled() {
+                        missed = view.update(cx, |view, _| {
+                            let settled = view.settled();
+                            if settled {
                                 view.set_part(slides.current)
                             }
+                            !settled && view.part() != slides.current
                         });
                         let names: HashSet<&String> =
                             slides.list.iter().map(|slide| &slide.name).collect();
@@ -418,6 +421,10 @@ impl Deck {
                     Err(error) => deck.engine_failed(&error.to_string(), cx),
                 }
                 cx.notify();
+                if missed {
+                    deck.force_reread(id, cx);
+                }
+                deck.place_match(id, &view, cx);
                 // The kernel may have moved again meanwhile.
                 deck.reread(id, &view, cx);
             },

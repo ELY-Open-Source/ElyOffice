@@ -287,39 +287,79 @@ fn shortcuts_create_slides_format_text_and_group_shapes() {
     );
 }
 
-#[test]
-fn like_matches_on_two_slides_are_told_apart_and_replaced_everywhere() {
-    let dir = tempfile::tempdir().expect("a temp dir");
-    let mut cx = TestAppContext::single();
-    let Some(deck) = deck(&mut cx, dir.path()) else {
-        eprintln!("SKIP: no LOK build");
-        return;
-    };
-    let path = dir.path().join("like.fodp");
+/// The matches, the chosen one and the slide shown.
+fn found_at(app: &gpui::App, deck: &Entity<Deck>) -> (usize, Option<usize>, usize) {
+    let deck = deck.read(app);
+    let finder = deck.core.finder.as_ref().expect("finder opens");
+    let slide = deck.active_tab().expect("a tab").extra.slides.current;
+    (finder.all.len(), finder.current, slide)
+}
+
+/// Two like slides, stepped through to the second one's match.
+fn stepped(
+    cx: &mut TestAppContext,
+    dir: &std::path::Path,
+) -> Option<(Entity<Deck>, VisualTestContext)> {
+    let deck = deck(cx, dir)?;
+    let path = dir.join("like.fodp");
     let like = TWO_SLIDES
         .replace("Alpha slide", "Same words")
         .replace("Beta target", "Same words");
     std::fs::write(&path, like).expect("writes fixture");
-    update(&mut cx, &deck, |deck, cx| deck.open_file(path, cx));
-    settle(&cx, |app| super::counts(app, &deck) == (2, 2));
-    let mut shown = drawn(&mut cx, &deck);
+    update(cx, &deck, |deck, cx| deck.open_file(path, cx));
+    settle(cx, |app| super::counts(app, &deck) == (2, 2));
+    let mut shown = drawn(cx, &deck);
     click(&mut shown, "show-bar-find Find and Replace");
     let query = cx
         .update(|app| deck.read(app).core.finder.as_ref().map(|f| f.query.clone()))
         .expect("finder opens");
     cx.update(|app| query.update(app, |input, cx| input.set_text("Same", cx)));
-    let at = |app: &gpui::App| {
-        let deck = deck.read(app);
-        let finder = deck.core.finder.as_ref().expect("finder opens");
-        let slide = deck.active_tab().expect("a tab").extra.slides.current;
-        (finder.all.len(), finder.current, slide)
-    };
-    settle(&cx, |app| at(app).0 == 2);
+    settle(cx, |app| found_at(app, &deck).0 == 2);
     for slide in [0, 1] {
-        update(&mut cx, &deck, |deck, cx| deck.step(true, cx));
-        settle(&cx, |app| at(app) == (2, Some(slide), slide));
+        update(cx, &deck, |deck, cx| deck.step(true, cx));
+        settle(cx, |app| found_at(app, &deck) == (2, Some(slide), slide));
     }
+    super::quiet(cx, &deck);
+    Some((deck, shown))
+}
+
+#[test]
+fn like_words_selected_by_hand_on_another_slide_are_no_match_reached() {
+    const HOME: i32 = 1028;
+    const SHIFT_RIGHT: i32 = 1027 | 4096;
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, _shown)) = stepped(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let view = cx.update(|app| deck.read(app).active_tab().expect("a tab").view.clone());
+    cx.update(|app| view.update(app, |view, _| view.show_part(0)));
+    settle(&cx, |app| found_at(app, &deck) == (2, None, 0));
     super::quiet(&cx, &deck);
+    super::history::type_at_end(&mut cx, &deck, "");
+    super::link::kernel(&mut cx, &deck, |worker, doc| {
+        for key in [HOME, SHIFT_RIGHT, SHIFT_RIGHT, SHIFT_RIGHT, SHIFT_RIGHT] {
+            worker.post_key(doc, 0, key).expect("selects");
+        }
+    });
+    settle(&cx, |app| {
+        let match_at = deck.read(app).core.finder.as_ref().expect("a finder").all[1].1;
+        view.read(app).selection() == [match_at]
+    });
+    super::quiet(&cx, &deck);
+    let at = cx.update(|app| found_at(app, &deck));
+    assert_eq!(at, (2, None, 0), "the number is the other slide's");
+}
+
+#[test]
+fn like_matches_on_two_slides_are_told_apart_and_replaced_everywhere() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((deck, mut shown)) = stepped(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
     let pictures = |app: &gpui::App| {
         let extra = &deck.read(app).active_tab().expect("a tab").extra;
         ["One", "Two"].map(|slide| extra.thumbs.get(slide).map(|picture| picture.id))

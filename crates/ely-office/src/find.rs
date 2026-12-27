@@ -9,7 +9,7 @@ use ely_gpui_component::{
 };
 use ely_lok::{Found, LokView, Rect};
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
+    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Styled as _, Subscription, Window, actions, div,
 };
 
@@ -330,9 +330,10 @@ pub trait Finding: Host<Engine = crate::Lok> {
         let replaced = view.read(cx).replaced();
         let finder = self.core_mut().finder.as_mut().expect("the finder is open");
         let report = replace_report(finder, replaced);
-        let selected = view.read(cx).selection().first();
-        finder.current = (finder.reached).filter(|at| selected == Some(&finder.all[*at].1));
-        if !counting(finder) {
+        let counting = counting(finder);
+        self.place_match(id, view, cx);
+        if !counting {
+            let finder = self.core_mut().finder.as_mut().expect("the finder is open");
             for forward in std::mem::take(&mut finder.queued) {
                 self.step(forward, cx);
             }
@@ -340,6 +341,17 @@ pub trait Finding: Host<Engine = crate::Lok> {
         if let Some(count) = report {
             self.report_replaced(count, cx);
         }
+    }
+
+    /// Numbers the reached match while the selection is on it.
+    fn place_match(&mut self, id: u64, view: &Entity<LokView>, cx: &App) {
+        let Some(finder) = (self.core_mut().finder.as_mut()).filter(|finder| finder.tab == id)
+        else {
+            return;
+        };
+        let read = view.read(cx);
+        let selected = (read.selection().first()).map(|rect| (read.part(), *rect));
+        finder.current = (finder.reached).filter(|at| selected == Some(finder.all[*at]));
     }
 
     /// Says what Replace All replaced.

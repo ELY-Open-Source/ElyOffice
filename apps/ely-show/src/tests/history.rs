@@ -70,7 +70,7 @@ const PLAN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </office:document>"#;
 
 /// Clicks into the box, then types `typed` at its end.
-fn type_at_end(cx: &mut TestAppContext, deck: &Entity<Deck>, typed: &str) {
+pub(super) fn type_at_end(cx: &mut TestAppContext, deck: &Entity<Deck>, typed: &str) {
     const END: i32 = 1029;
     kernel(cx, deck, |worker, doc| {
         for kind in [0, 1] {

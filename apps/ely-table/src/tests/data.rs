@@ -324,6 +324,10 @@ fn the_panel_reads_number_formats_and_find_counts_cells() {
             .as_ref()
             .is_some_and(|finder| finder.all.len() == 3)
     });
+    cx.update(|app| book.update(app, |book, cx| book.step(true, cx)));
+    settle(&cx, |app| {
+        (book.read(app).core.finder.as_ref()).is_some_and(|finder| finder.current.is_some())
+    });
     cx.update_window(window.into(), |_, window, app| {
         book.update(app, |book, cx| {
             let finder = book.core.finder.as_mut().expect("the finder");
