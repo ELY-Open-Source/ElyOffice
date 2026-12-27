@@ -100,6 +100,13 @@ pub(super) const ROWS: &[Command] = &[
         &[],
         Check::Finished,
     ),
+    // Never arms it: the kernel knows whether it is held.
+    command(
+        "format.brush_down",
+        ".uno:ElyBrushDown",
+        &[],
+        Check::Finished,
+    ),
     command("format.grow", ".uno:Grow", &[], Check::Result),
     command("format.shrink", ".uno:Shrink", &[], Check::Result),
     command(

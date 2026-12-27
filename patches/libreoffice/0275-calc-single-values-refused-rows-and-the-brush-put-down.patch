@@ -1,0 +1,209 @@
+From: Ely Office
+Subject: Calc: single values, refused rows, and the brush put down
+
+A formula's steps take a call's value alone only for functions known to
+give one value; any other, which may give a range or an array, stays
+whole. Naming those that give ranges missed one each time.
+
+Rows and columns that are refused leave the redo history, and cells
+merged across the place stay merged: they are recorded as parted only
+once the rows are in, and putting them back names their sheet and is no
+step of its own.
+
+.uno:ElyBrushDown puts the format brush down and never takes it up.
+.uno:FormatPaintbrush switches it, so a view with an old state could
+arm it again, and Escape also cancels a cell being typed.
+
+diff --git a/desktop/source/lib/init.cxx b/desktop/source/lib/init.cxx
+index 773883d..61205fb 100644
+--- a/desktop/source/lib/init.cxx
++++ b/desktop/source/lib/init.cxx
+@@ -5576,6 +5576,27 @@ static void doc_postUnoCommand(LibreOfficeKitDocument* pThis, const char* pComma
+         return;
+     }
+ 
++    if (gImpl && aCommand == ".uno:ElyBrushDown")
++    {
++        // FormatPaintbrush switches: only one now armed is sent it.
++        SfxDispatcher* pDispatcher = pViewShell->GetViewFrame().GetDispatcher();
++        SfxPoolItemHolder aHeld;
++        if (pDispatcher)
++            pDispatcher->Flush();
++        if (pDispatcher
++            && pDispatcher->QueryState(SID_FORMATPAINTBRUSH, aHeld) >= SfxItemState::DEFAULT)
++        {
++            const auto* pArmed = dynamic_cast<const SfxBoolItem*>(aHeld.getItem());
++            if (pArmed && pArmed->GetValue())
++                pDispatcher->Execute(SID_FORMATPAINTBRUSH, SfxCallMode::SYNCHRON);
++        }
++        tools::JsonWriter aJson;
++        aJson.put("commandName", pCommand);
++        aJson.put("success", true);
++        pDocument->mpCallbackFlushHandlers[nView]->queue(LOK_CALLBACK_UNO_COMMAND_RESULT, aJson.finishAndGetAsOString());
++        return;
++    }
++
+     // handle potential interaction
+     if (gImpl && aCommand == ".uno:Save")
+     {
+diff --git a/sc/source/ui/docshell/docfunc.cxx b/sc/source/ui/docshell/docfunc.cxx
+index 4d16691..b8d9268 100644
+--- a/sc/source/ui/docshell/docfunc.cxx
++++ b/sc/source/ui/docshell/docfunc.cxx
+@@ -2154,11 +2154,6 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+         }
+     }
+ 
+-    if (bRecord && pUndoRemoveMerge)
+-    {
+-        rDocShell.GetUndoManager()->AddUndoAction( std::move(pUndoRemoveMerge));
+-    }
+-
+     switch (eCmd)
+     {
+         case INS_CELLSDOWN:
+@@ -2197,6 +2192,10 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+ 
+         if ( bRecord )
+         {
++            // Only now: one refused leaves redo as it was.
++            if (pUndoRemoveMerge)
++                rDocShell.GetUndoManager()->AddUndoAction( std::move(pUndoRemoveMerge));
++
+             std::unique_ptr<SCTAB[]> pTabs(new SCTAB[nSelCount]);
+             std::unique_ptr<SCTAB[]> pScenarios(new SCTAB[nSelCount]);
+             nUndoPos    = 0;
+@@ -2304,7 +2303,9 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+                 ScCellMergeOption aMergeOption(
+                     aRange.aStart.Col(), aRange.aStart.Row(),
+                     aRange.aEnd.Col(), aRange.aEnd.Row() );
+-                MergeCells(aMergeOption, false, true, true);
++                aMergeOption.maTabs.insert(aRange.aStart.Tab());
++                // Put back as it was: no step to record.
++                MergeCells(aMergeOption, false, false, true);
+                 qIncreaseRange.pop_back();
+             }
+ 
+@@ -2315,9 +2316,9 @@ bool ScDocFunc::InsertCells( const ScRange& rRange, const ScMarkData* pTabMark,
+             }
+         }
+ 
+-        // An empty list is gone already; keep the user's step.
+-        if (rDocShell.GetUndoManager()->LeaveListAction() > 0)
+-            rDocShell.GetUndoManager()->RemoveLastUndoAction();
++        // The list is empty, so it just goes.
++        if (bRecord)
++            rDocShell.GetUndoManager()->LeaveListAction();
+ 
+         pRefUndoDoc.reset();
+         if (!bApi)
+diff --git a/sc/source/ui/unoobj/elyformula.cxx b/sc/source/ui/unoobj/elyformula.cxx
+index 8ceb69d..0dfdbd1 100644
+--- a/sc/source/ui/unoobj/elyformula.cxx
++++ b/sc/source/ui/unoobj/elyformula.cxx
+@@ -135,40 +135,40 @@ bool lcl_Holds(const Open& rOpen)
+            || eClass == formula::Bounds;
+ }
+ 
+-/// Whether a call may give a reference, not a value.
+-bool lcl_GivesReference(OpCode eOp)
++/// Whether a call gives one value, none of its arguments.
++bool lcl_GivesValue(OpCode eOp)
+ {
++    // Only what is known to: any other is taken whole.
+     switch (eOp)
+     {
+-        case ocNone:
+-        case ocLet:
+-        case ocIf:
+-        case ocIfError:
+-        case ocIfNA:
+-        case ocIfs_MS:
+-        case ocSwitch_MS:
+-        case ocChoose:
+-        case ocIndex:
++        case ocPi: case ocTrue: case ocFalse: case ocNot: case ocAnd: case ocOr: case ocXor:
++        case ocAbs: case ocInt: case ocSqrt: case ocExp: case ocLn: case ocLog: case ocLog10:
++        case ocPower: case ocMod: case ocFact: case ocCombin: case ocGCD: case ocLCM:
++        case ocPlusMinus: case ocEven: case ocOdd: case ocDeg: case ocRad: case ocSin: case ocCos:
++        case ocTan: case ocCot: case ocArcSin: case ocArcCos: case ocArcTan: case ocArcTan2:
++        case ocSinHyp: case ocCosHyp: case ocTanHyp: case ocRound: case ocRoundUp: case ocRoundDown:
++        case ocTrunc: case ocCeil: case ocCeil_MS: case ocCeil_Math: case ocFloor: case ocFloor_MS:
++        case ocFloor_Math: case ocSum: case ocSumSQ: case ocSumProduct: case ocSumIf: case ocSumIfs:
++        case ocProduct: case ocCount: case ocCount2: case ocCountEmptyCells: case ocCountIf:
++        case ocCountIfs: case ocAverage: case ocAverageA: case ocAverageIf: case ocAverageIfs:
++        case ocMin: case ocMinA: case ocMinIfs_MS: case ocMax: case ocMaxA: case ocMaxIfs_MS:
++        case ocMedian: case ocStDev: case ocStDevP: case ocStDevS: case ocStDevP_MS: case ocVar:
++        case ocVarP: case ocVarS: case ocVarP_MS: case ocLarge: case ocSmall: case ocSubTotal:
++        case ocAggregate: case ocRank: case ocRank_Eq: case ocRank_Avg: case ocPercentile:
++        case ocPercentile_Inc: case ocPercentile_Exc: case ocQuartile: case ocQuartile_Inc:
++        case ocQuartile_Exc: case ocLen: case ocLeft: case ocRight: case ocMid: case ocTrim:
++        case ocClean: case ocUpper: case ocLower: case ocProper: case ocFind: case ocSearch:
++        case ocReplace: case ocSubstitute: case ocRept: case ocConcat: case ocConcat_MS:
++        case ocTextJoin_MS: case ocText: case ocValue: case ocNumberValue: case ocFixed:
++        case ocExact: case ocChar: case ocCode: case ocUnichar: case ocUnicode: case ocN: case ocT:
++        case ocGetDate: case ocGetTime: case ocGetYear: case ocGetMonth: case ocGetDay:
++        case ocGetHour: case ocGetMin: case ocGetSec: case ocGetDayOfWeek: case ocGetDateValue:
++        case ocGetTimeValue: case ocIsEmpty: case ocIsString: case ocIsNonString: case ocIsLogical:
++        case ocIsRef: case ocIsValue: case ocIsFormula: case ocIsNA: case ocIsErr: case ocIsError:
++        case ocIsEven: case ocIsOdd: case ocRow: case ocRows: case ocColumn: case ocColumns:
++        case ocMatch: case ocXMatch: case ocVLookup: case ocHLookup: case ocPV: case ocFV:
++        case ocPMT: case ocNPV: case ocNper: case ocRate: case ocIRR:
+             return true;
+-        default:
+-            return lcl_Class(eOp, SAL_MAX_UINT16) == formula::Reference;
+-    }
+-}
+-
+-/// Whether a call may pass this argument on whole.
+-bool lcl_GivesOn(OpCode eOp, sal_uInt16 nParam)
+-{
+-    switch (eOp)
+-    {
+-        case ocIfError:
+-        case ocIfNA:
+-            return nParam == 0;
+-        case ocIfs_MS:
+-            return nParam % 2 == 1;
+-        case ocSwitch_MS:
+-            return nParam > 0;
+-        case ocXLookup:
+-            return nParam == 3;
+         default:
+             return false;
+     }
+@@ -176,7 +176,7 @@ bool lcl_GivesOn(OpCode eOp, sal_uInt16 nParam)
+ 
+ /// Whether a value may stand for the text there.
+ bool lcl_Free(const OUString& rText, const std::vector<Open>& rOpen, sal_Int32 nStart, sal_Int32 nStop,
+-              bool bReference)
++              bool bCell)
+ {
+     if (!rOpen.empty() && lcl_Holds(rOpen.back()))
+         return false;
+@@ -196,12 +196,12 @@ bool lcl_Free(const OUString& rText, const std::vector<Open>& rOpen, sal_Int32 n
+     // An end of a range is a reference.
+     if (cRight == ':' || cRight == '!' || cRight == '~')
+         return false;
+-    if (!bReference || nPlain == rOpen.size())
++    if (!bCell || nPlain == rOpen.size())
+         return true;
+     const Open& rCall = rOpen[rOpen.size() - 1 - nPlain];
+     const formula::ParamClass eClass = lcl_Class(rCall.eOp, rCall.nParam);
+     if ((eClass == formula::Value || eClass == formula::Array)
+-        && !lcl_GivesOn(rCall.eOp, rCall.nParam))
++        && lcl_GivesValue(rCall.eOp))
+         return true;
+     // An operator takes the value: SUM(A1+1), not SUM(A1).
+     constexpr std::u16string_view aOperators = u"+-*/^&=<>";
+@@ -300,8 +300,8 @@ std::vector<Part> lcl_Parts(const OUString& rText, ScDocument& rDoc, const ScAdd
+                 aOpen.pop_back();
+                 if (aCall.nStart >= 0)
+                     aParts.push_back({ aCall.nStart, nAt, true,
+-                                       lcl_Free(rText, aOpen, aCall.nStart, nAt,
+-                                                lcl_GivesReference(aCall.eOp)),
++                                       lcl_GivesValue(aCall.eOp)
++                                           && lcl_Free(rText, aOpen, aCall.nStart, nAt, false),
+                                        ScAddress() });
+             }
+             continue;

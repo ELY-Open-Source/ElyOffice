@@ -30,16 +30,16 @@ fn dropped_on(
     at: (i32, i32),
     paths: &[PathBuf],
 ) -> Option<(String, Vec<PathBuf>)> {
-    dropped_with(name, body, at, paths, false)
+    dropped_with(name, body, at, paths, None)
 }
 
-/// The same, with the format brush armed or not.
+/// The same with the brush armed, `brush` then typed.
 fn dropped_with(
     name: &str,
     body: &str,
     at: (i32, i32),
     paths: &[PathBuf],
-    brush: bool,
+    brush: Option<&str>,
 ) -> Option<(String, Vec<PathBuf>)> {
     let install = install()?;
     let mut cx = TestAppContext::single();
@@ -54,7 +54,7 @@ fn dropped_with(
         })
         .detach()
     });
-    if brush {
+    if brush.is_some() {
         cx.update(|app| {
             view.update(app, |view, _| {
                 view.run("format.paint", &[]).expect("the brush")
@@ -70,6 +70,17 @@ fn dropped_with(
     vcx.simulate_event(FileDropEvent::Entered {
         position,
         paths: ExternalPaths(paths.to_vec().into()),
+    });
+    // The brush's state is old at the drop.
+    vcx.update(|_, app| {
+        view.update(app, |view, _| {
+            for letter in brush.unwrap_or_default().chars() {
+                view.send(crate::view::input::Input::Key {
+                    char_code: u32::from(letter),
+                    key_code: 0,
+                });
+            }
+        })
     });
     vcx.simulate_event(FileDropEvent::Submit { position });
     vcx.run_until_parked();
@@ -165,7 +176,8 @@ fn a_dropped_picture_never_paints_with_the_brush() {
         "<text:p>one</text:p>",
         r#"<text:h text:outline-level="1">one</text:h>"#,
     );
-    let Some((flat, _)) = dropped_with("brush.fodt", &body, (1500, 6000), &picture, true) else {
+    let Some((flat, _)) = dropped_with("brush.fodt", &body, (1500, 6000), &picture, Some(""))
+    else {
         return eprintln!("SKIP: no pinned LOK build");
     };
     assert_eq!(flat.matches("<draw:image").count(), 1);
@@ -174,4 +186,22 @@ fn a_dropped_picture_never_paints_with_the_brush() {
         1,
         "what it fell by is no heading"
     );
+}
+
+/// Typing puts the brush down; its report comes later.
+#[test]
+fn a_picture_dropped_while_a_cell_is_typed_keeps_the_text() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let picture = [path_of(png(dir.path(), "blue.png", [0, 0, 255, 255]))];
+    let Some((flat, _)) = dropped_with(
+        "typed.fods",
+        crate::client::tests::input::FODS,
+        (3000, 3000),
+        &picture,
+        Some("kept"),
+    ) else {
+        return eprintln!("SKIP: no pinned LOK build");
+    };
+    assert_eq!(flat.matches("<draw:image").count(), 1);
+    assert!(flat.contains("<text:p>kept</text:p>"), "the cell has it");
 }

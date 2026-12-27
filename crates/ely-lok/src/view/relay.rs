@@ -56,12 +56,9 @@ impl LokView {
 
     /// Before our own click, which an armed brush paints.
     pub(super) fn put_brush_down(&mut self) {
-        // Escape drops it; its own command would switch it.
-        if self.state(".uno:FormatPaintbrush") == Some("true") {
-            self.send(Input::Key {
-                char_code: 0,
-                key_code: ESCAPE,
-            });
+        // The state here may be old; the kernel's is not.
+        if let Err(error) = self.run("format.brush_down", &[]) {
+            log::error!("lok: the brush stays up: {error}");
         }
     }
 

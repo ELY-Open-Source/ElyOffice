@@ -346,3 +346,37 @@ fn a_sparkline_at_the_sheet_s_edge_is_not_pushed_out() {
         assert_eq!(spark_in(&mut worker, &doc, edge), None, "{command}");
     }
 }
+
+#[test]
+fn a_refused_row_leaves_merged_cells_and_redo() {
+    if skip() {
+        return;
+    }
+    let (dir, mut worker, doc) = open_book(&book());
+    worker.run(&doc, "cell.goto", &["A1:A2"]).expect("A1:A2");
+    worker.run(&doc, "cells.merge", &["false"]).expect("merges");
+    worker
+        .run(&doc, "sparkline", &["insert", "E1048576", "A3:B3", "line"])
+        .expect("inserts");
+    worker.run(&doc, "cell.goto", &["C1"]).expect("C1");
+    worker.run(&doc, "cell.enter", &["again"]).expect("types");
+    worker.run(&doc, "edit.undo", &[]).expect("undoes");
+    let before = steps(&mut worker, &doc);
+    // The new row would part A1 from A2.
+    worker.run(&doc, "cell.goto", &["B2"]).expect("B2");
+    let refused = worker
+        .run(&doc, "rows.insert_above", &[])
+        .expect_err("the sheet is full");
+    assert!(crate::is_refused(&refused), "{refused}");
+    assert_eq!(steps(&mut worker, &doc), before, "undo as it was");
+    worker.run(&doc, "edit.redo", &[]).expect("redo is left");
+    let path = dir.path().join("kept.fods");
+    doc.save_as(&mut worker, &crate::file_url(&path), "fods")
+        .expect("saves");
+    let saved = std::fs::read_to_string(path).expect("reads");
+    assert!(saved.contains(">again<"), "C1 is typed again");
+    assert!(
+        saved.contains("number-rows-spanned=\"2\""),
+        "A1:A2 is one cell"
+    );
+}

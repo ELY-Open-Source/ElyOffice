@@ -198,6 +198,38 @@ fn drag(worker: &mut Worker, doc: &Doc, line: Rect) {
 }
 
 #[test]
+fn putting_the_brush_down_never_takes_it_up() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (_text, mut writer, text) = open(&format!("{HEAD}<text:p>one</text:p>{TAIL}"));
+    let (_book, mut calc, book) = crate::client::tests::sheet::open_sheet();
+    for (worker, doc) in [(&mut writer, &text), (&mut calc, &book)] {
+        let mut seen = Events::default();
+        // Only a change is reported, so each is waited for.
+        let mut wait = |worker: &mut Worker, want: &str| {
+            let held = |now: &Events| state(now, ".uno:FormatPaintbrush").map(str::to_string);
+            seen = poll_until(worker, doc, &seen, HANG, |now| {
+                held(now).as_deref() == Some(want)
+            });
+            assert_eq!(held(&seen).as_deref(), Some(want));
+        };
+        for downs in 1..4 {
+            for _ in 0..downs {
+                worker
+                    .run(doc, "format.brush_down", &[])
+                    .expect("goes down");
+            }
+            wait(worker, "false");
+            // Were it up, this would put it down.
+            worker.run(doc, "format.paint", &[]).expect("the brush");
+            wait(worker, "true");
+        }
+    }
+}
+
+#[test]
 fn the_brush_copies_bold_to_the_dragged_words_once() {
     if install().is_none() {
         eprintln!("SKIP: no pinned LOK build");

@@ -551,7 +551,7 @@ fn each_step_of_a_formula_keeps_its_result() {
         ("=A2&\"x\"", &["=\"x\""]),
         // A name LET binds means nothing outside it.
         ("=LET(x,A1,SUM(x,1))", &["=3"]),
-        ("=LET(x,5,IFERROR(SUM(x,1),6))+1", &["=6+1", "=7"]),
+        ("=LET(x,5,IFERROR(SUM(x,1),6))+1", &["=7"]),
         // The inner IF gives a reference, not its value.
         ("=IF(ISREF(IF(1,A1,0)),7,7)", &["=IF(1,7,7)", "=7"]),
         // These give their argument on: MAX gets the range.
@@ -560,7 +560,13 @@ fn each_step_of_a_formula_keeps_its_result() {
         ("=MAX(IFS(1,INDEX(B1:B2,0)))", &["=3"]),
         ("=MAX(SWITCH(1,1,INDEX(B1:B2,0)))", &["=3"]),
         ("=MAX(XLOOKUP(9,A1:A3,A1:A3,INDEX(B1:B2,0)))", &["=3"]),
-        ("=IFERROR(A1,0)+1", &["=2+1", "=3"]),
+        ("=MAX(FILTER(B1:B2,B1:B2<0,INDEX(B1:B2,0)))", &["=3"]),
+        ("=MAX(SORT(A1:B1))", &["=3"]),
+        ("=MAX(SORTBY(A1:B1,C1))", &["=3"]),
+        ("=SUM(LET(x,B1:B2,x))", &["=3"]),
+        // A function not known to give one value stays whole.
+        ("=IFERROR(A1,0)+1", &["=3"]),
+        ("=A1+PERMUT(3,A1)", &["=2+PERMUT(3,A1)", "=8"]),
         (
             "=IFERROR(A1/B1,0)",
             &["=IFERROR(2/B1,0)", "=IFERROR(2/3,0)", "=0.666666666666667"],
