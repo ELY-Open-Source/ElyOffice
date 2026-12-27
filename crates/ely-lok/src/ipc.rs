@@ -137,7 +137,7 @@ pub const NOT_COPIED: &str = "not copied: ";
 /// How a refusal for an empty undo or redo begins.
 pub const NOTHING: &str = "nothing: ";
 
-/// Ends a reply when a command that must add a step added none.
+/// How a reply ends when no undo step came.
 pub const UNMOVED: &str = "the undo history did not move";
 
 /// An error saying nothing changed, for `why`.

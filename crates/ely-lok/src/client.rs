@@ -103,7 +103,7 @@ pub fn is_nothing(error: &io::Error) -> bool {
     error.to_string().starts_with(ipc::NOTHING)
 }
 
-/// Whether the kernel ran the command and left the document as it was.
+/// Whether the kernel ran the command but changed nothing.
 pub fn is_refused(error: &io::Error) -> bool {
     is_nothing(error) || error.to_string().ends_with(ipc::UNMOVED)
 }
