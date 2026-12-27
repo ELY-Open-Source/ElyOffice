@@ -21,6 +21,7 @@ actions!(
     [
         InsertTable,
         InsertImage,
+        InsertLineBreak,
         InsertPageBreak,
         InsertSectionBreak,
         InsertPageNumber,
@@ -30,7 +31,10 @@ actions!(
         StyleHeading1,
         StyleHeading2,
         StyleHeading3,
-        ToggleFormattingMarks
+        ToggleFormattingMarks,
+        InsertNonBreakingSpace,
+        InsertNonBreakingHyphen,
+        InsertSoftHyphen
     ]
 );
 
@@ -41,6 +45,7 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.insert.table"), InsertTable),
         MenuItem::action(label("doc.insert.image"), InsertImage),
         MenuItem::separator(),
+        MenuItem::action(label("doc.insert.line_break"), InsertLineBreak),
         MenuItem::action(label("doc.insert.page_break"), InsertPageBreak),
         MenuItem::action(label("doc.insert.section_break"), InsertSectionBreak),
         MenuItem::separator(),
@@ -49,6 +54,11 @@ pub fn menu(cx: &App) -> Menu {
         MenuItem::action(label("doc.insert.page_of_count"), InsertPageOfCount),
         MenuItem::separator(),
         MenuItem::action(label("doc.insert.symbol"), crate::symbols::InsertSymbol),
+        MenuItem::submenu(Menu::new(label("doc.insert.formatting_mark")).items([
+            MenuItem::action(label("doc.insert.nbsp"), InsertNonBreakingSpace),
+            MenuItem::action(label("doc.insert.nbhyphen"), InsertNonBreakingHyphen),
+            MenuItem::action(label("doc.insert.soft_hyphen"), InsertSoftHyphen),
+        ])),
         MenuItem::separator(),
     ];
     items.extend(crate::objects::items(cx));
@@ -61,12 +71,16 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
     crate::objects::bind(root, cx)
         .on_action(cx.listener(Docs::on_insert_table))
         .on_action(cx.listener(Docs::on_insert_image))
+        .on_action(cx.listener(Docs::on_line_break))
         .on_action(cx.listener(Docs::on_page_break))
         .on_action(cx.listener(Docs::on_section_break))
         .on_action(cx.listener(Docs::on_page_number))
         .on_action(cx.listener(Docs::on_page_count))
         .on_action(cx.listener(Docs::on_page_of_count))
         .on_action(cx.listener(Docs::on_symbol))
+        .on_action(cx.listener(Docs::on_nbsp))
+        .on_action(cx.listener(Docs::on_nbhyphen))
+        .on_action(cx.listener(Docs::on_soft_hyphen))
         .on_action(cx.listener(Docs::on_contents))
         .on_action(cx.listener(Docs::on_update))
         .on_action(cx.listener(Docs::on_footnote))
@@ -142,6 +156,27 @@ impl Docs {
             let url = ely_lok::file_url(&path);
             docs.run_active("image.insert", &[&url], cx)
         });
+    }
+
+    pub fn on_line_break(&mut self, _: &InsertLineBreak, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("text.line_break", &[], cx);
+    }
+
+    pub fn on_nbsp(&mut self, _: &InsertNonBreakingSpace, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("text.nbsp", &[], cx);
+    }
+
+    pub fn on_nbhyphen(
+        &mut self,
+        _: &InsertNonBreakingHyphen,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_active("text.nbhyphen", &[], cx);
+    }
+
+    pub fn on_soft_hyphen(&mut self, _: &InsertSoftHyphen, _: &mut Window, cx: &mut Context<Self>) {
+        self.run_active("text.soft_hyphen", &[], cx);
     }
 
     pub fn on_page_break(&mut self, _: &InsertPageBreak, _: &mut Window, cx: &mut Context<Self>) {

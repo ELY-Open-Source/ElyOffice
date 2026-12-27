@@ -5160,6 +5160,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 已合入（本机，未审）：字数没读回来时显示“…”；已有对话框开着时，字数统计与“转到页”都不再换掉它（“转到页”原来也会）；没有文档时菜单项变灰；“关闭”改用共用键 `office.close`
     - 测试：`the_word_count_chord_draws_live_counts`（真按键并画出）、`counts_not_read_yet_are_no_zero`
 - [ ] R31.40 外部 PR #286（OmarGonD，2026-12-26T19:41Z，head 06f7af98，+392 −4）：形状库、换行符与特殊字符（不换行空格、不换行连字符、可选连字符）。不与 #278、#281 重复，见 R31.28
+  - 读过 diff（06f7af98），不带内核补丁，形状与四个字符命令都是内核现成的。合并时改：快捷键绑在整个窗口上，改绑到文档画布；子菜单与“显示格式标记”开关同名，改名（文案请 writer 定）；测试直接调处理函数，改为真按键与派发菜单动作
+  - 已合入（本机，未审）：测试 `shapes_and_special_characters_round_trip_through_docx`（查找框里按同一快捷键，正文里仍只有一个不间断空格）、`extra_shapes_lines_and_special_breaks_land_in_writer`
+    - 待办：子菜单新名与帮助，等 writer（write-r31-d-help-replies-20261227）
 
 第 4 批：ElyDoc 的域、快捷键与审阅：
 - [ ] R31.41 外部 PR #280（OmarGonD，2026-12-26T15:29Z，head 17437177，+400 −3）：页码格式、页边距预设、插入域、小型大写。域与 #292 重复

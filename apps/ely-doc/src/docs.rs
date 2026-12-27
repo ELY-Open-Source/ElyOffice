@@ -188,7 +188,8 @@ pub(crate) fn menus((undo, pages, back, marks, spell): MenuState, cx: &App) -> V
 /// Binds ElyDoc's own chords; the page's stay on the page.
 pub(crate) fn bind_keys(cx: &mut App) {
     use crate::insert::{
-        StyleHeading1, StyleHeading2, StyleHeading3, StyleNormal, ToggleFormattingMarks,
+        InsertNonBreakingSpace, StyleHeading1, StyleHeading2, StyleHeading3, StyleNormal,
+        ToggleFormattingMarks,
     };
     let at = Some(commands::CONTEXT);
     // A field, box or dialog keeps these chords to itself.
@@ -202,6 +203,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new(secondary!("*"), ToggleFormattingMarks, at),
         // ElyTable pastes values with this chord.
         gpui::KeyBinding::new(secondary!("shift-v"), ely_lok::PasteText, page),
+        gpui::KeyBinding::new(secondary!("shift-space"), InsertNonBreakingSpace, page),
         gpui::KeyBinding::new(secondary!("alt-0"), StyleNormal, page),
         gpui::KeyBinding::new(secondary!("alt-1"), StyleHeading1, page),
         gpui::KeyBinding::new(secondary!("alt-2"), StyleHeading2, page),
