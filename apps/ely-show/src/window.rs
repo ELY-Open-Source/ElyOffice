@@ -68,12 +68,11 @@ pub(crate) fn front(window: Option<gpui::AnyWindowHandle>, cx: &App) -> Option<E
 /// ElyShow's menus after File.
 pub fn menus(on: (bool, bool, bool), undo: (bool, bool), cx: &App) -> Vec<gpui::Menu> {
     let [insert, view] = crate::insert::menus(on, cx);
-    let edit = gpui::Menu::new(ely_ui::i18n::text(cx, "menu.edit", &[]))
-        .items(ely_office::undo_items(undo, cx));
     vec![
-        edit,
+        crate::format::edit_menu(undo, cx),
         crate::slides::menu(cx),
         insert,
+        crate::format::menu(cx),
         view,
         crate::slideshow::menu(cx),
     ]

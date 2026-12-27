@@ -541,3 +541,97 @@ fn a_slide_number_on_a_master_is_one_step_and_survives_pptx() {
         "undone"
     );
 }
+
+#[test]
+fn find_and_replace_works_across_slides() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut worker = Worker::spawn(&install().expect("LOK"), &dir.path().join("p")).expect("up");
+    let two = DECK
+        .replace("First", "Hello one")
+        .replace("Second", "Hello two");
+    let path = dir.path().join("two.fodp");
+    std::fs::write(&path, two).expect("writes");
+    let doc = worker.load(&crate::file_url(&path)).expect("loads");
+    let mut seen = Events::default();
+    worker
+        .run(&doc, "find.run", &["Hello", "false", "1", "256", "0", "1"])
+        .expect("find all");
+    seen = poll_until(&mut worker, &doc, &seen, HANG, |s| s.searched > 0);
+    assert_eq!(seen.found.len(), 2, "matches on both slides");
+    let before = seen.searched;
+    worker
+        .run(&doc, "find.run", &["Hello", "false", "0", "256", "0", "1"])
+        .expect("first match");
+    seen = poll_until(&mut worker, &doc, &seen, HANG, |s| s.searched > before);
+    assert_eq!(doc.sheets(&mut worker).expect("slides").current, 0);
+    let before = seen.searched;
+    worker
+        .run(&doc, "find.run", &["Hello", "false", "0", "256", "0", "1"])
+        .expect("second match");
+    let _ = poll_until(&mut worker, &doc, &seen, HANG, |s| s.searched > before);
+    assert_eq!(doc.sheets(&mut worker).expect("slides").current, 1);
+    worker
+        .run(
+            &doc,
+            "find.replace",
+            &["Hello", "false", "3", "256", "0", "1", "Hi"],
+        )
+        .expect("replace all");
+    let out = dir.path().join("out.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&out), "fodp")
+        .expect("saves");
+    let xml = std::fs::read_to_string(&out).expect("reads");
+    assert!(xml.contains("Hi one") && xml.contains("Hi two"));
+}
+
+#[test]
+fn impress_clear_format_and_outline_levels_work() {
+    if install().is_none() {
+        eprintln!("SKIP: no pinned LOK build");
+        return;
+    }
+    let (dir, mut worker, doc) = open_deck();
+    worker.run(&doc, "draw.text", &["true"]).expect("text");
+    for ch in "Sample".chars() {
+        worker.post_key(&doc, ch as u32, 0).expect("type");
+    }
+    worker.run(&doc, "edit.select_all", &[]).expect("selects");
+    for id in [
+        "format.bold",
+        "format.italic",
+        "format.superscript",
+        "format.subscript",
+        "format.grow",
+        "format.shrink",
+        "format.case_upper",
+        "format.case_lower",
+        "format.case_title",
+        "format.case_sentence",
+        "paragraph.spacing_1",
+        "paragraph.spacing_15",
+        "paragraph.spacing_2",
+        "paragraph.indent",
+        "paragraph.outdent",
+        "show.demote",
+        "show.promote",
+    ] {
+        worker.run(&doc, id, &[]).expect(id);
+    }
+    let before_path = dir.path().join("italic.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&before_path), "fodp")
+        .expect("saves before");
+    let before = std::fs::read_to_string(&before_path).expect("reads before");
+    assert!(before.contains(r#"fo:font-style="italic""#));
+    worker
+        .run(&doc, "show.clear_format", &[])
+        .expect("clears direct formatting");
+    let after_path = dir.path().join("cleared.fodp");
+    doc.save_as(&mut worker, &crate::file_url(&after_path), "fodp")
+        .expect("saves after");
+    let after = std::fs::read_to_string(&after_path).expect("reads after");
+    assert!(!after.contains(r#"fo:font-style="italic""#));
+}

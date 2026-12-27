@@ -32,6 +32,11 @@ actions!(
     ]
 );
 
+/// The strip's key context.
+const STRIP: &str = "SlideStrip";
+/// Where slide chords work: the slide and the strip.
+pub const SLIDES: &str = "LokView || SlideStrip";
+
 /// Thumbnail pixels: twice the shown size.
 const PICTURE: (u32, u32) = (320, 180);
 /// The shown width in pixels.
@@ -297,6 +302,7 @@ impl Render for Strip {
             });
         let list = div()
             .id("show-strip")
+            .key_context(STRIP)
             .role(Role::List)
             .aria_label(Deck::text(
                 cx,

@@ -314,7 +314,7 @@ impl Deck {
         self.object_command(id, &[], cx);
     }
 
-    fn clipboard(&mut self, pick: Pick, cx: &mut Context<Self>) {
+    pub(crate) fn clipboard(&mut self, pick: Pick, cx: &mut Context<Self>) {
         let Some(view) = self.active_tab().map(|tab| tab.view.clone()) else {
             log::warn!("show: {pick:?} with no deck");
             return;

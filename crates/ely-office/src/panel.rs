@@ -138,6 +138,18 @@ pub fn palette<P: Panel>(
     clear: Option<Clear>,
     cx: &App,
 ) -> AnyElement {
+    palette_with(panel, "", command, (current, empty), clear, cx)
+}
+
+/// A color swatch with `prefix` scoping its widget ids.
+pub fn palette_with<P: Panel>(
+    panel: &Entity<P>,
+    prefix: &'static str,
+    command: &'static str,
+    (current, empty): (Paint, &str),
+    clear: Option<Clear>,
+    cx: &App,
+) -> AnyElement {
     let (shown, tip) = match current {
         Paint::Color(color) => (Hsla::from(rgb(color)), format!("#{color:06X}").into()),
         Paint::Mixed => (gpui::transparent_black(), text(cx, "office.props.mixed")),
@@ -147,11 +159,14 @@ pub fn palette<P: Panel>(
     let clear = clear.map(|(key, run, value)| (text(cx, key), run, value));
     let this = panel.clone();
     let popover = Popover::with_opener(
-        SharedString::from(format!("{command}-popover")),
+        SharedString::from(format!("{prefix}{command}-popover")),
         move |toggle| {
-            ColorSwatch::new(SharedString::from(format!("{command}-swatch")), shown)
-                .tooltip(tip)
-                .on_click(move |window, cx| toggle(window, cx))
+            ColorSwatch::new(
+                SharedString::from(format!("{prefix}{command}-swatch")),
+                shown,
+            )
+            .tooltip(tip)
+            .on_click(move |window, cx| toggle(window, cx))
         },
         move |close, window, cx| {
             let start = match current {
@@ -159,24 +174,27 @@ pub fn palette<P: Panel>(
                 _ => gpui::black(),
             };
             let custom = window.use_keyed_state(
-                SharedString::from(format!("{command}-custom")),
+                SharedString::from(format!("{prefix}{command}-custom")),
                 cx,
                 |_, _| start,
             );
             let shown = *custom.read(cx);
-            let picker = ColorPicker::new(SharedString::from(format!("{command}-picker")), shown)
-                .opaque()
-                .on_change({
-                    let custom = custom.clone();
-                    move |color, _, cx| {
-                        custom.update(cx, |custom, cx| {
-                            *custom = color;
-                            cx.notify();
-                        })
-                    }
-                });
+            let picker = ColorPicker::new(
+                SharedString::from(format!("{prefix}{command}-picker")),
+                shown,
+            )
+            .opaque()
+            .on_change({
+                let custom = custom.clone();
+                move |color, _, cx| {
+                    custom.update(cx, |custom, cx| {
+                        *custom = color;
+                        cx.notify();
+                    })
+                }
+            });
             let apply = Button::new(
-                SharedString::from(format!("{command}-apply")),
+                SharedString::from(format!("{prefix}{command}-apply")),
                 text(cx, "office.props.apply"),
             )
             .size(ControlSize::Sm)
@@ -191,19 +209,22 @@ pub fn palette<P: Panel>(
             });
             let swatches = COLORS.map(|color| (format!("#{color:06X}"), Hsla::from(rgb(color))));
             let picked = this.clone();
-            let mut palette = ColorPalette::new(SharedString::from(command), swatches.clone())
-                .columns(5)
-                .on_change({
-                    let close = close.clone();
-                    move |color, window, cx| {
-                        let at = swatches
-                            .iter()
-                            .position(|(_, swatch)| *swatch == color)
-                            .expect("the palette hands back its own colors");
-                        close(window, cx);
-                        send(&picked, command, &[&COLORS[at].to_string()], cx)
-                    }
-                });
+            let mut palette = ColorPalette::new(
+                SharedString::from(format!("{prefix}{command}")),
+                swatches.clone(),
+            )
+            .columns(5)
+            .on_change({
+                let close = close.clone();
+                move |color, window, cx| {
+                    let at = swatches
+                        .iter()
+                        .position(|(_, swatch)| *swatch == color)
+                        .expect("the palette hands back its own colors");
+                    close(window, cx);
+                    send(&picked, command, &[&COLORS[at].to_string()], cx)
+                }
+            });
             if let Paint::Color(color) = current
                 && COLORS.contains(&color)
             {
@@ -211,12 +232,15 @@ pub fn palette<P: Panel>(
             }
             let this = this.clone();
             let clear = clear.clone().map(|(label, run, value)| {
-                Button::new(SharedString::from(format!("{command}-clear")), label)
-                    .size(ControlSize::Sm)
-                    .on_click(move |_, window, cx| {
-                        close(window, cx);
-                        send(&this, run, &[value], cx)
-                    })
+                Button::new(
+                    SharedString::from(format!("{prefix}{command}-clear")),
+                    label,
+                )
+                .size(ControlSize::Sm)
+                .on_click(move |_, window, cx| {
+                    close(window, cx);
+                    send(&this, run, &[value], cx)
+                })
             });
             div()
                 .flex()
