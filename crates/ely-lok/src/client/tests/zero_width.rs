@@ -2,7 +2,6 @@
 
 use super::analysis::skip;
 use super::sheet::open_book;
-use super::*;
 
 /// A cell of two looks: the text editor paints it.
 fn book(end: &str) -> String {
