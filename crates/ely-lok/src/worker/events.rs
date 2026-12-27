@@ -57,7 +57,12 @@ fn pack_events(batch: Events) -> Vec<u8> {
         .u64(batch.dismissed)
         .u64(batch.replaced.0)
         .u64(batch.replaced.1);
-    let pack = rects(pack, &batch.found);
+    let pack = batch
+        .found
+        .iter()
+        .fold(pack.u64(batch.found.len() as u64), |pack, (part, rect)| {
+            rects(pack.u64(*part as u64), &[*rect])
+        });
     let pack = pack.str(batch.menu.as_deref().unwrap_or_default());
     let pack = batch
         .faults

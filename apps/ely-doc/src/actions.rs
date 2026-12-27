@@ -252,6 +252,7 @@ impl Docs {
                     transparency: *transparency,
                     color: *color,
                     over,
+                    fonts: self.props.read(cx).fonts(),
                 },
                 dismiss,
                 cx,

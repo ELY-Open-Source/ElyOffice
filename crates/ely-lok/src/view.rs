@@ -91,6 +91,9 @@ pub struct LokView {
     heard: (u64, Vec<(u64, u64)>),
     /// Parts edits landed on, until the app takes them.
     edited_parts: HashSet<usize>,
+    /// The last Replace All sent; landing, it edits any part.
+    replacing_all: u64,
+    edited_all: bool,
     failed: HashSet<((i32, i32), u64)>,
     /// The area last told to the kernel.
     shown: Option<(Rect, (u32, i32))>,
@@ -185,7 +188,7 @@ pub struct LokView {
     /// Rects whose hover tells who changed them.
     tips: Vec<(Rect, gpui::SharedString)>,
     /// The last search outcome: its count and matches.
-    search: (u64, Vec<Rect>),
+    search: (u64, Vec<crate::Found>),
     /// Replace All's last report: its bump and count.
     replaced: (u64, u64),
     menu: Option<String>,
@@ -269,6 +272,8 @@ impl LokView {
             awaited: 0,
             heard: (0, Vec::new()),
             edited_parts: HashSet::new(),
+            replacing_all: 0,
+            edited_all: false,
             failed: HashSet::new(),
             shown: None,
             viewport: (0.0, 0.0),

@@ -2,7 +2,7 @@
 
 use serde_json::Value;
 
-use super::Rect;
+use super::{Found, Rect};
 
 /// The focused paragraph or cell for assistive tech (§7 tail).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -95,13 +95,17 @@ fn point_of(text: &str) -> Result<(i32, i32), Unreadable> {
     Ok(point)
 }
 
-/// A search's matches, each by its first rectangle.
-pub fn found_of(text: &str) -> Option<Vec<Rect>> {
+/// A search's matches: each one's part and first rectangle.
+pub fn found_of(text: &str) -> Option<Vec<Found>> {
     let json: Value = serde_json::from_str(text).ok()?;
     json["searchResultSelection"]
         .as_array()?
         .iter()
-        .map(|found| rect_of(found["rectangles"].as_str()?.split(';').next()?).ok()?)
+        .map(|found| {
+            let part = usize::try_from(number(&found["part"])?).ok()?;
+            let rect = rect_of(found["rectangles"].as_str()?.split(';').next()?).ok()??;
+            Some((part, rect))
+        })
         .collect()
 }
 

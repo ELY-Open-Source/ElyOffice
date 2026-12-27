@@ -182,10 +182,18 @@ fn slide_text_reads_replaces_and_saves_leaving_notes_and_the_slide() {
         deck.select_objects(&["0".into()], cx)
     });
     settle(&cx, |app| marked(app, &deck) == vec![0]);
+    settle(&cx, |app| super::counts(app, &deck) == (2, 2));
+    let picture = |app: &gpui::App| {
+        let extra = &deck.read(app).active_tab().expect("a tab").extra;
+        let first = &extra.slides.list[0].name;
+        extra.thumbs.get(first).map(|picture| picture.id)
+    };
+    let before = cx.update(|app| picture(app));
     assert_eq!(
         ask(&mut cx, &deck, &["replace", &file, "cat", "dog"]),
         Ok(String::new())
     );
+    settle(&cx, |app| picture(app) != before);
     let after = "dog Cat 世界 😀 dog\x0cdog cell\ngrouped dog";
     assert_eq!(ask(&mut cx, &deck, &["get", &file]), Ok(after.into()));
     quiet(&cx, &deck);
@@ -208,14 +216,14 @@ fn slide_text_reads_replaces_and_saves_leaving_notes_and_the_slide() {
             "a read keeps the file"
         );
     });
-    // Impress: each changed text box is one undo step.
+    // One undo takes back every changed box (patch 0262).
     update(&mut cx, &deck, |deck, cx| {
         deck.run_active("edit.undo", &[], cx)
     });
     quiet(&cx, &deck);
     assert_eq!(
         ask(&mut cx, &deck, &["get", &file]),
-        Ok(after.replace("grouped dog", "grouped cat"))
+        Ok("cat Cat 世界 😀 cat\x0ccat cell\ngrouped cat".into())
     );
     update(&mut cx, &deck, |deck, cx| {
         deck.run_active("edit.redo", &[], cx)

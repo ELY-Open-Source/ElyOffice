@@ -214,7 +214,7 @@ fn a_misspelled_word_offers_suggestions() {
     let query = finder(&cx, &docs, |finder| finder.query.clone());
     cx.update(|app| query.update(app, |query, cx| query.set_text("Teh", cx)));
     settle(&cx, |app| total(app, &docs) == Some(1));
-    let (x, y, _, h) = finder(&cx, &docs, |finder| finder.all[0]);
+    let (x, y, _, h) = finder(&cx, &docs, |finder| finder.all[0].1);
     let view = cx.update(|app| docs.read(app).active_tab().expect("a tab").view.clone());
     let window = cx.add_window(|_, _| Host(docs.clone(), view.clone()));
     let mut shown = VisualTestContext::from_window(window.into(), &cx);

@@ -121,7 +121,7 @@ fn spelling_suggests_and_ignores() {
         "find.run",
         &["Teh", "false", "0", "0", "0", "1"],
     );
-    let (x, y, _, h) = seen.found[0];
+    let (x, y, _, h) = seen.found[0].1;
     // Writer's idle spell check marks the word later.
     let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
     let spelling = loop {
@@ -147,7 +147,7 @@ fn spelling_suggests_and_ignores() {
         "find.run",
         &["wiht", "false", "0", "0", "0", "1"],
     );
-    let (x, y, _, h) = seen.found[0];
+    let (x, y, _, h) = seen.found[0].1;
     let json = menu(&mut worker, &doc, &mut seen, (x + 60, y + h / 2)).expect("a menu");
     assert!(menu::read(&json).expect("parses").spelling.is_some());
     worker

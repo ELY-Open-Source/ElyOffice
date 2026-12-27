@@ -33,6 +33,8 @@ pub const MIXED: &str = "\u{0}mixed";
 
 /// A rectangle in twips: x, y, width, height.
 pub type Rect = (i32, i32, i32, i32);
+/// A search match: its slide or sheet, and first rectangle.
+pub type Found = (usize, Rect);
 
 /// One drained batch of document events.
 #[derive(Clone, Debug, Default)]
@@ -77,7 +79,7 @@ pub struct Events {
     /// Bumps when a dialog Ely closed has ended.
     pub dismissed: u64,
     /// The last search's matches; empty when none.
-    pub found: Vec<Rect>,
+    pub found: Vec<Found>,
     /// A context menu the kernel offered, as JSON.
     pub menu: Option<String>,
     /// Kernel messages Ely could not read.

@@ -92,6 +92,10 @@ impl Host for Book {
         &mut self.core
     }
 
+    fn asking(&self) -> bool {
+        self.dialog.is_some() || self.core.dialog.is_some()
+    }
+
     fn read_at(&self, tab: u64, _: &gpui::App) -> Option<ely_lok::Doc> {
         self.tab(tab).and_then(|tab| tab.extra.read_at.clone())
     }

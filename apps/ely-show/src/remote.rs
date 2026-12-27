@@ -119,7 +119,11 @@ impl Deck {
                     id,
                     move |worker, doc| replace_all(worker, doc, &find, &with, caret),
                     ely_office::wrote_checked,
-                    move |_, done, _, _| {
+                    move |deck, done, _, cx| {
+                        // Any slide's words may have changed.
+                        if matches!(done, Ok(Ok(()))) {
+                            deck.repaint_all(id, cx);
+                        }
                         ask.answer(
                             done.map_err(|error| error.to_string())
                                 .and_then(|done| done.map(|()| String::new())),
@@ -137,20 +141,15 @@ impl Deck {
                         let slides =
                             ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?;
                         let at = match text::writable(&slides, &slide, &box_name) {
-                            Ok(at) => at.to_string(),
+                            Ok(at) => at,
                             Err(why) => return Ok(Err(why)),
                         };
                         worker
-                            .run(doc, "slide.text", &[&at, &box_name, &words])
-                            .map(Ok)
+                            .run(doc, "slide.text", &[&at.to_string(), &box_name, &words])
+                            .map(|()| Ok(at))
                     },
                     ely_office::wrote_checked,
-                    move |_, done, _, _| {
-                        ask.answer(
-                            done.map_err(|error| error.to_string())
-                                .and_then(|done| done.map(|()| String::new())),
-                        )
-                    },
+                    move |deck, done, _, cx| deck.answer_slide(id, done, ask, cx),
                     cx,
                 );
             }
@@ -252,11 +251,12 @@ impl Deck {
                         let slides =
                             ely_lok::show::slides(&worker.values(doc, ely_lok::show::SLIDES)?)?;
                         let at = match text::slide_at(&slides, &slide) {
-                            Ok((at, _)) => at.to_string(),
+                            Ok((at, _)) => at,
                             Err(why) => return Ok(Err(why)),
                         };
                         Ok(worker
-                            .run(doc, "slide.image", &[&at, &url, &width])
+                            .run(doc, "slide.image", &[&at.to_string(), &url, &width])
+                            .map(|()| at)
                             .map_err(|error| {
                                 log::info!(
                                     "show: another program's picture was not read: {}",
@@ -266,12 +266,7 @@ impl Deck {
                             }))
                     },
                     ely_office::wrote_checked,
-                    move |_, done, _, _| {
-                        ask.answer(
-                            done.map_err(|error| error.to_string())
-                                .and_then(|done| done.map(|()| String::new())),
-                        )
-                    },
+                    move |deck, done, _, cx| deck.answer_slide(id, done, ask, cx),
                     cx,
                 );
             }
@@ -280,6 +275,23 @@ impl Deck {
             }
             _ => ask.answer(Err("unknown command".into())),
         }
+    }
+
+    /// Answers a write to one slide, and repaints its picture.
+    fn answer_slide(
+        &mut self,
+        id: u64,
+        done: std::io::Result<Result<usize, String>>,
+        ask: Ask,
+        cx: &mut Context<Self>,
+    ) {
+        if let Ok(Ok(at)) = done {
+            self.repaint_slide(id, at, cx);
+        }
+        ask.answer(
+            done.map_err(|error| error.to_string())
+                .and_then(|done| done.map(|_| String::new())),
+        )
     }
 
     /// A copy at `target` by its extension; the tab stays.

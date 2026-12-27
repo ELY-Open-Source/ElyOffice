@@ -1,0 +1,28 @@
+From: Ely Office
+Subject: sd: replace all is one undo step across objects and slides
+
+Replace All ends the text edit of every object it changes, and each end
+added its own undo step, so one undo gave back one object. The steps now
+go into one list. It opens after the search first moved on, so an edit
+the user had under way keeps a step of its own.
+
+--- a/sd/source/ui/view/Outliner.cxx
++++ b/sd/source/ui/view/Outliner.cxx
+@@ -649,6 +649,17 @@
+         // Reset the iterator back to the beginning
+         maObjectIterator = sd::outliner::OutlinerContainer(this).begin();
+ 
++        // One undo takes back every object's text together.
++        const bool bOneStep = mpSearchItem->GetCommand() == SvxSearchCmd::REPLACE_ALL
++                              && mrDrawDocument.IsUndoEnabled();
++        if (bOneStep)
++            mrDrawDocument.BegUndo();
++        comphelper::ScopeGuard aStep([this, bOneStep]()
++        {
++            if (bOneStep)
++                mrDrawDocument.EndUndo();
++        });
++
+         // Search/replace until the end of the document is reached.
+         bool bFoundMatch;
+         do

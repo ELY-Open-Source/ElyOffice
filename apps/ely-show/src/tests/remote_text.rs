@@ -46,10 +46,18 @@ fn titles_bodies_and_notes_are_set_by_number_while_the_view_stays() {
     });
     settle(&cx, |app| marked(app, &deck) == vec![0]);
 
+    settle(&cx, |app| super::counts(app, &deck) == (3, 3));
+    let third = |app: &gpui::App| {
+        let extra = &deck.read(app).active_tab().expect("a tab").extra;
+        let name = &extra.slides.list[2].name;
+        extra.thumbs.get(name).map(|picture| picture.id)
+    };
+    let before = cx.update(|app| third(app));
     assert_eq!(
         ask(&mut cx, &deck, &["set", &file, "3", "title", "Plan"]),
         Ok(String::new())
     );
+    settle(&cx, |app| third(app) != before);
     assert_eq!(
         ask(&mut cx, &deck, &["set", &file, "3", "body", "One\r\nTwo"]),
         Ok(String::new())

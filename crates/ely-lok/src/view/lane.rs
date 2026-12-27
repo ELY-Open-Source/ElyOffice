@@ -234,6 +234,11 @@ impl LokView {
         std::mem::take(&mut self.edited_parts)
     }
 
+    /// Whether an edit since then could reach every part.
+    pub fn take_edited_all(&mut self) -> bool {
+        std::mem::take(&mut self.edited_all)
+    }
+
     /// Now, on gpui's clock.
     pub(super) fn now(&self) -> Instant {
         self.lane.clock.now()
@@ -403,6 +408,7 @@ impl LokView {
                     if edits && !kept {
                         // Turns before it in this batch already moved `part`.
                         self.edited_parts.insert(self.part);
+                        self.edited_all |= seq <= self.replacing_all;
                         self.states.edited(now, self.doc.rev);
                     }
                     self.seen_revision(now.unwrap_or(0));
@@ -456,6 +462,9 @@ impl LokView {
         if input.edits() {
             self.last_edit = self.sent;
             self.clock.sent(self.sent, input.kind());
+        }
+        if input.replaces_all() {
+            self.replacing_all = self.sent;
         }
         self.lane.queue(self.sent, input);
     }

@@ -84,6 +84,10 @@ impl Host for Deck {
         &mut self.core
     }
 
+    fn asking(&self) -> bool {
+        self.dialog.is_some() || self.core.dialog.is_some()
+    }
+
     fn tab_closed(
         &mut self,
         tab: &ely_office::Tab<Extra, ely_office::Lok>,
@@ -279,7 +283,12 @@ impl Deck {
             return;
         }
         // Edits dirty their slides; leaving text edit, the read one.
-        let mut edited = view.update(cx, |view, _| view.take_edited_parts());
+        let (mut edited, all) = view.update(cx, |view, _| {
+            (view.take_edited_parts(), view.take_edited_all())
+        });
+        if all {
+            tab.extra.stale = tab.extra.thumbs.keys().cloned().collect();
+        }
         if tab
             .extra
             .read
@@ -456,6 +465,17 @@ impl Deck {
                 cx,
             );
         }
+    }
+
+    /// Marks slide `at`'s picture stale.
+    pub(crate) fn repaint_slide(&mut self, id: u64, at: usize, cx: &mut Context<Self>) {
+        let Some(tab) = self.tab_mut(id) else {
+            return;
+        };
+        if let Some(slide) = tab.extra.slides.list.get(at) {
+            tab.extra.stale.insert(slide.name.clone());
+        }
+        self.paint_next(id, cx);
     }
 
     /// Marks every slide's picture stale.

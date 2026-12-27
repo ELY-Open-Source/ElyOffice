@@ -92,6 +92,10 @@ impl Host for Docs {
         &mut self.core
     }
 
+    fn asking(&self) -> bool {
+        self.dialog.is_some() || self.core.dialog.is_some()
+    }
+
     /// Tab stops come with the events: the view's state.
     fn read_at(&self, tab: u64, cx: &gpui::App) -> Option<ely_lok::Doc> {
         self.tab(tab).map(|tab| tab.view.read(cx).read_at())

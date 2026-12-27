@@ -25,7 +25,13 @@ fn unpack_pushed(body: &[u8]) -> io::Result<(u64, Events)> {
     let resized = unpack.u64()?;
     let dismissed = unpack.u64()?;
     let replaced = (unpack.u64()?, unpack.u64()?);
-    let found = rects_of(&mut unpack)?;
+    let found = (0..unpack.u64()?)
+        .map(|_| {
+            let part = unpack.u64()? as usize;
+            let rect = rects_of(&mut unpack)?.first().copied();
+            Ok((part, rect.ok_or(io::ErrorKind::InvalidData)?))
+        })
+        .collect::<io::Result<_>>()?;
     let menu = Some(unpack.str()?).filter(|menu| !menu.is_empty());
     let faults = (0..unpack.u64()?)
         .map(|_| unpack.str())

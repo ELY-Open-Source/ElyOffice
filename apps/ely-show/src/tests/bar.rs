@@ -3,8 +3,8 @@
 use ely_gpui_component::{secondary, theme::Theme};
 use ely_office::prelude::*;
 use gpui::{
-    Entity, IntoElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext,
-    VisualTestContext, div, px, size,
+    AppContext as _, Entity, IntoElement, Modifiers, ParentElement as _, Render, Styled as _,
+    TestAppContext, VisualTestContext, div, px, size,
 };
 
 use super::objects::{blank, objects};
@@ -285,4 +285,82 @@ fn shortcuts_create_slides_format_text_and_group_shapes() {
         cx.update(|app| deck.read(app).remarks_open),
         "comments pane opens"
     );
+}
+
+#[test]
+fn like_matches_on_two_slides_are_told_apart_and_replaced_everywhere() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = deck(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let path = dir.path().join("like.fodp");
+    let like = TWO_SLIDES
+        .replace("Alpha slide", "Same words")
+        .replace("Beta target", "Same words");
+    std::fs::write(&path, like).expect("writes fixture");
+    update(&mut cx, &deck, |deck, cx| deck.open_file(path, cx));
+    settle(&cx, |app| super::counts(app, &deck) == (2, 2));
+    let mut shown = drawn(&mut cx, &deck);
+    click(&mut shown, "show-bar-find Find and Replace");
+    let query = cx
+        .update(|app| deck.read(app).core.finder.as_ref().map(|f| f.query.clone()))
+        .expect("finder opens");
+    cx.update(|app| query.update(app, |input, cx| input.set_text("Same", cx)));
+    let at = |app: &gpui::App| {
+        let deck = deck.read(app);
+        let finder = deck.core.finder.as_ref().expect("finder opens");
+        let slide = deck.active_tab().expect("a tab").extra.slides.current;
+        (finder.all.len(), finder.current, slide)
+    };
+    settle(&cx, |app| at(app).0 == 2);
+    for slide in [0, 1] {
+        update(&mut cx, &deck, |deck, cx| deck.step(true, cx));
+        settle(&cx, |app| at(app) == (2, Some(slide), slide));
+    }
+    super::quiet(&cx, &deck);
+    let pictures = |app: &gpui::App| {
+        let extra = &deck.read(app).active_tab().expect("a tab").extra;
+        ["One", "Two"].map(|slide| extra.thumbs.get(slide).map(|picture| picture.id))
+    };
+    let before = cx.update(|app| pictures(app));
+    assert!(before.iter().all(Option::is_some), "both are painted");
+    let with = shown.update(|window, app| {
+        app.new(|cx| {
+            let mut field = ely_gpui_component::forms::TextInput::new(window, cx);
+            field.set_text("Other", cx);
+            field
+        })
+    });
+    update(&mut cx, &deck, |deck, cx| {
+        deck.core.finder.as_mut().expect("finder opens").replace = Some(with);
+        deck.replace(true, cx);
+    });
+    settle(&cx, |app| {
+        let now = pictures(app);
+        super::counts(app, &deck) == (2, 2) && (0..2).all(|slide| now[slide] != before[slide])
+    });
+}
+
+#[test]
+fn find_stays_shut_under_a_dialog() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(deck) = blank(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(crate::format::bind_keys);
+    let mut shown = drawn(&mut cx, &deck);
+    update(&mut cx, &deck, |deck, cx| deck.ask_link(cx));
+    settle(&cx, |app| deck.read(app).dialog.is_some());
+    frames(&mut shown);
+    shown.simulate_keystrokes(secondary!("f"));
+    frames(&mut shown);
+    let (asking, finding) = cx.update(|app| {
+        let deck = deck.read(app);
+        (deck.dialog.is_some(), deck.core.finder.is_some())
+    });
+    assert!(asking && !finding, "the keys stay with the dialog");
 }

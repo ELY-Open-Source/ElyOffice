@@ -136,6 +136,10 @@ pub trait Host: Sized + 'static {
     fn tab_shown(&mut self, _id: u64, _: &mut Context<Self>) {}
     /// Tab `id` is leaving: keep its window state in it.
     fn tab_leaving(&mut self, _id: u64, _: &mut Context<Self>) {}
+    /// A dialog is open; the app adds its own.
+    fn asking(&self) -> bool {
+        self.core().dialog.is_some()
+    }
     /// The app's own question about tab `id` is open.
     fn asks_about(&self, _id: u64) -> bool {
         false

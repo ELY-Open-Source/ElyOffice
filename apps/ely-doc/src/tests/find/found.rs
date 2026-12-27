@@ -87,10 +87,9 @@ fn a_step_match_takes_the_accent_until_the_selection_moves() {
         let docs = docs.read(app);
         let doc = docs.active_tab().expect("a tab").doc.clone();
         let mut worker = docs.core.worker.lock().expect("the worker lock");
-        for _ in 0..3 {
-            worker
-                .post_key(&doc, 0, 1026 | 4096)
-                .expect("shift-left posts");
+        // Left to the word's end, then back over it.
+        for key in [1026, 1026 | 4096, 1026 | 4096, 1026 | 4096] {
+            worker.post_key(&doc, 0, key).expect("left posts");
         }
     });
     settle(&cx, |app| {
@@ -107,6 +106,10 @@ fn a_step_match_takes_the_accent_until_the_selection_moves() {
         !marked(&cx, &docs),
         "a hand selection of the old match stays plain"
     );
+    // Back on the match, its number is told again.
+    settle(&cx, |app| {
+        (docs.read(app).core.finder.as_ref()).is_some_and(|finder| finder.current == Some(0))
+    });
     step(&mut cx, &docs);
     with_window(&mut cx, &docs, |docs, window, cx| {
         docs.close_find(window, cx)

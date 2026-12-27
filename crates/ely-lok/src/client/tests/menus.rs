@@ -42,7 +42,7 @@ pub(super) fn find(worker: &mut Worker, doc: &Doc, seen: &mut Events, word: &str
         .run(doc, "find.run", &[word, "false", "0", "0", "0", "1"])
         .expect("the search runs");
     *seen = poll_until(worker, doc, seen, HANG, |seen| seen.searched > before);
-    let (x, y, _, h) = seen.found[0];
+    let (x, y, _, h) = seen.found[0].1;
     (x + 60, y + h / 2)
 }
 

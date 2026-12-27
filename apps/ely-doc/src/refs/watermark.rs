@@ -42,6 +42,8 @@ pub struct WatermarkFields<'a> {
     pub transparency: i32,
     pub color: u32,
     pub over: &'a Over,
+    /// Handed in: Docs is being drawn and cannot be read.
+    pub fonts: &'a [SharedString],
 }
 
 impl Docs {
@@ -133,7 +135,7 @@ pub fn watermark_dialog(
     let opened = shown.over.opened;
     let empty = shown.field.read(cx).text().trim().is_empty();
     let presets = preset_row(shown.field, cx);
-    let font_select = font_picker(&this, opened, shown.font, cx);
+    let font_select = font_picker(&this, opened, (shown.font, shown.fonts), cx);
     let angle_row = angle_controls(&this, opened, shown.angle, cx);
     let opacity_input = transparency_input(&this, opened, shown.transparency, cx);
     let colors = color_row(&this, opened, shown.color);
@@ -189,8 +191,12 @@ fn preset_row(field: &Entity<TextInput>, cx: &App) -> gpui::Div {
     row
 }
 
-fn font_picker(this: &Entity<Docs>, opened: u64, current: &SharedString, cx: &App) -> Select {
-    let listed = this.read(cx).props.read(cx).fonts();
+fn font_picker(
+    this: &Entity<Docs>,
+    opened: u64,
+    (current, listed): (&SharedString, &[SharedString]),
+    cx: &App,
+) -> Select {
     let mut names: Vec<SharedString> = listed.to_vec();
     if !names.iter().any(|name| name == current) {
         names.insert(0, current.clone());

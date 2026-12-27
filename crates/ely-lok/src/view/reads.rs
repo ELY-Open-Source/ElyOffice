@@ -113,7 +113,7 @@ impl LokView {
     }
 
     /// The last search's count and matches.
-    pub fn search(&self) -> (u64, &[Rect]) {
+    pub fn search(&self) -> (u64, &[crate::Found]) {
         (self.search.0, &self.search.1)
     }
 

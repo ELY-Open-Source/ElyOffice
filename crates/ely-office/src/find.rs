@@ -7,7 +7,7 @@ use ely_gpui_component::{
     forms::{InputEvent, TextInput},
     primitives::{Severity, raise},
 };
-use ely_lok::{LokView, Rect};
+use ely_lok::{Found, LokView, Rect};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Styled as _, Subscription, Window, actions, div,
@@ -32,8 +32,11 @@ pub struct Finder {
     pub replace: Option<Entity<TextInput>>,
     pub options: FindOptions,
     /// Every match from the last count, in order.
-    pub all: Vec<Rect>,
+    pub all: Vec<Found>,
+    /// The reached match, while the selection is on it.
     pub current: Option<usize>,
+    /// The match the last step reached.
+    reached: Option<usize>,
     /// The view's search count already taken.
     seen: u64,
     /// Requests still to answer; a newer query voids older ones.
@@ -56,6 +59,10 @@ pub struct Finder {
 
 pub trait Finding: Host<Engine = crate::Lok> {
     fn on_find(&mut self, _: &FindReplace, window: &mut Window, cx: &mut Context<Self>) {
+        // It would open under the dialog and take its keys.
+        if self.asking() {
+            return log::info!("{}: no find under a dialog", Self::KIND.app.slug());
+        }
         let Some(tab) = self.active_tab() else {
             let text = text(cx, "command.blocked.no_document", &[]);
             return self.toast(text, Severity::Warning, cx);
@@ -91,6 +98,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
             options: FindOptions::default(),
             all: Vec::new(),
             current: None,
+            reached: None,
             seen,
             pending: (0..dead).map(|_| (Asked::Step, false)).collect(),
             queued: VecDeque::new(),
@@ -191,7 +199,7 @@ pub trait Finding: Host<Engine = crate::Lok> {
         let Some(values) = self.search_values(cx, "1", false) else {
             if let Some(finder) = self.core_mut().finder.as_mut() {
                 finder.all.clear();
-                finder.current = None;
+                (finder.reached, finder.current) = (None, None);
             }
             return cx.notify();
         };
@@ -291,18 +299,19 @@ pub trait Finding: Host<Engine = crate::Lok> {
             match (asked, found.first()) {
                 (Some(Asked::All), _) => {
                     finder.all = found.clone();
-                    finder.current = None;
+                    finder.reached = None;
                 }
                 (Some(Asked::Step), None) => {
                     finder.all = found.clone();
-                    finder.current = None;
+                    finder.reached = None;
                     view.update(cx, |view, cx| view.mark_found(Vec::new(), cx));
                 }
                 (Some(Asked::Step), Some(first)) => {
-                    finder.current = finder.all.iter().position(|rect| rect == first);
-                    let first = *first;
+                    finder.reached = finder.all.iter().position(|at| at == first);
+                    let first = first.1;
+                    let rects = found.iter().map(|(_, rect)| *rect).collect();
                     view.update(cx, |view, cx| {
-                        view.mark_found(found.clone(), cx);
+                        view.mark_found(rects, cx);
                         view.show_found(first, cx);
                     });
                 }
@@ -315,16 +324,14 @@ pub trait Finding: Host<Engine = crate::Lok> {
                 "{}: {} matches, at {:?}",
                 Self::KIND.app.slug(),
                 finder.all.len(),
-                finder.current
+                finder.reached
             );
         }
         let replaced = view.read(cx).replaced();
         let finder = self.core_mut().finder.as_mut().expect("the finder is open");
         let report = replace_report(finder, replaced);
-        let chosen = finder.current.map(|at| finder.all[at]);
-        if chosen.is_some() && view.read(cx).selection().first() != chosen.as_ref() {
-            finder.current = None;
-        }
+        let selected = view.read(cx).selection().first();
+        finder.current = (finder.reached).filter(|at| selected == Some(&finder.all[*at].1));
         if !counting(finder) {
             for forward in std::mem::take(&mut finder.queued) {
                 self.step(forward, cx);

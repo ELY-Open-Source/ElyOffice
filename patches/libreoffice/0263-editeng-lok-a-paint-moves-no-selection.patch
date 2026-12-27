@@ -1,0 +1,24 @@
+From: Ely Office
+Subject: editeng: painting a tile or a preview moves no selection
+
+Under LibreOfficeKit a paint of an edit view reports the text selection
+again, snapped to the pixels of the device it paints. Impress paints its
+slide sorter's small previews too, whose pixels are coarse, so after a
+find step the reported selection could end up beside the match, and Ely
+drew it there. Nothing is drawn on that device under LibreOfficeKit, so
+the selection is measured on the view's own window, as it is when it
+changes.
+
+--- a/editeng/source/editeng/impedit.cxx
++++ b/editeng/source/editeng/impedit.cxx
+@@ -480,7 +480,9 @@
+ 
+     // pRegion: When not NULL, then only calculate Region.
+ 
+-    OutputDevice& rTarget = pTargetDevice ? *pTargetDevice : GetOutputDevice();
++    // Ely: a paint moves no selection; measure on the view.
++    const bool bOnTarget = pTargetDevice && !comphelper::LibreOfficeKit::isActive();
++    OutputDevice& rTarget = bOnTarget ? *pTargetDevice : GetOutputDevice();
+     bool bClipRegion = rTarget.IsClipRegion();
+     vcl::Region aOldRegion = rTarget.GetClipRegion();
+ 

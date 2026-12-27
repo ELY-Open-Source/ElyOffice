@@ -561,7 +561,9 @@ fn find_and_replace_works_across_slides() {
         .run(&doc, "find.run", &["Hello", "false", "1", "256", "0", "1"])
         .expect("find all");
     seen = poll_until(&mut worker, &doc, &seen, HANG, |s| s.searched > 0);
-    assert_eq!(seen.found.len(), 2, "matches on both slides");
+    let parts: Vec<usize> = seen.found.iter().map(|(part, _)| *part).collect();
+    assert_eq!(parts, [0, 1], "a match on each slide");
+    assert_eq!(seen.found[0].1, seen.found[1].1, "at the same place");
     let before = seen.searched;
     worker
         .run(&doc, "find.run", &["Hello", "false", "0", "256", "0", "1"])
@@ -572,8 +574,18 @@ fn find_and_replace_works_across_slides() {
     worker
         .run(&doc, "find.run", &["Hello", "false", "0", "256", "0", "1"])
         .expect("second match");
-    let _ = poll_until(&mut worker, &doc, &seen, HANG, |s| s.searched > before);
+    seen = poll_until(&mut worker, &doc, &seen, HANG, |s| s.searched > before);
     assert_eq!(doc.sheets(&mut worker).expect("slides").current, 1);
+    let found = seen.found[0].1;
+    // A coarse paint leaves the selection on the match.
+    doc.paint_tile(&mut worker, (0, 0, 15_000, 10_000), (96, 64))
+        .expect("paints");
+    for _ in 0..4 {
+        seen = worker
+            .poll_events(&doc, seen.seq, 250)
+            .expect("the poll returns");
+    }
+    assert_eq!(seen.selection, [found], "the match stays selected");
     worker
         .run(
             &doc,
@@ -581,10 +593,21 @@ fn find_and_replace_works_across_slides() {
             &["Hello", "false", "3", "256", "0", "1", "Hi"],
         )
         .expect("replace all");
-    let out = dir.path().join("out.fodp");
-    doc.save_as(&mut worker, &crate::file_url(&out), "fodp")
-        .expect("saves");
-    let xml = std::fs::read_to_string(&out).expect("reads");
+    let saved = |worker: &mut Worker, name: &str| {
+        let out = dir.path().join(name);
+        doc.save_as(worker, &crate::file_url(&out), "fodp")
+            .expect("saves");
+        std::fs::read_to_string(&out).expect("reads")
+    };
+    let xml = saved(&mut worker, "out.fodp");
+    assert!(xml.contains("Hi one") && xml.contains("Hi two"));
+    // One step takes back both slides, and one repeats them.
+    assert_eq!(super::analysis::steps(&mut worker, &doc), 1, "one step");
+    worker.run(&doc, "edit.undo", &[]).expect("one undo");
+    let xml = saved(&mut worker, "undone.fodp");
+    assert!(xml.contains("Hello one") && xml.contains("Hello two"));
+    worker.run(&doc, "edit.redo", &[]).expect("one redo");
+    let xml = saved(&mut worker, "redone.fodp");
     assert!(xml.contains("Hi one") && xml.contains("Hi two"));
 }
 

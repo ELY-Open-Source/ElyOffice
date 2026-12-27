@@ -28,7 +28,10 @@ fn link(source: &Path, target: &Path) -> std::io::Result<()> {
         Err(error)
             if matches!(
                 error.kind(),
-                std::io::ErrorKind::CrossesDevices | std::io::ErrorKind::Unsupported
+                std::io::ErrorKind::CrossesDevices
+                    | std::io::ErrorKind::Unsupported
+                    // A shared kernel this user may only read.
+                    | std::io::ErrorKind::PermissionDenied
             ) =>
         {
             std::fs::copy(source, target).map(drop)

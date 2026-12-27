@@ -210,6 +210,21 @@ fn a_search_is_no_edit_but_a_replace_is() {
     assert!(run("text.replace"));
 }
 
+#[test]
+fn only_replace_all_reaches_every_part() {
+    let all = |id: &'static str, command: &str| {
+        let values = ["old", "false", command].map(str::to_string).to_vec();
+        super::Input::Run {
+            commands: vec![(id, values)],
+            at: None,
+        }
+        .replaces_all()
+    };
+    assert!(all("find.replace", "3") && all("text.replace", "3"));
+    assert!(!all("find.replace", "2"), "one match is on one part");
+    assert!(!all("find.run", "3"), "finding replaces nothing");
+}
+
 /// A click's caret is in the counted batches.
 #[test]
 fn a_click_s_caret_is_heard_by_the_time_its_state_is_read() {

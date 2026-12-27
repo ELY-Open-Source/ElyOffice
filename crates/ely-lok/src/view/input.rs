@@ -144,6 +144,17 @@ impl Input {
             | Input::Write(_) => true,
         }
     }
+
+    /// Whether it is a Replace All, which changes any part.
+    pub(super) fn replaces_all(&self) -> bool {
+        let Input::Run { commands, .. } = self else {
+            return false;
+        };
+        commands.iter().any(|(id, values)| {
+            matches!(*id, "find.replace" | "text.replace" | "text.replace_breaks")
+                && values.get(2).is_some_and(|command| command == "3")
+        })
+    }
 }
 
 /// vcl modifier bits.

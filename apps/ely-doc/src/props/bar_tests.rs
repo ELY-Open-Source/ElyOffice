@@ -128,3 +128,36 @@ fn the_toolbar_bolds_centers_and_undoes() {
         state(app, &docs, ".uno:CenterPara").as_deref() == Some("true")
     });
 }
+
+/// Its font list is Docs' own, read while Docs draws.
+#[test]
+fn the_watermark_dialog_draws_over_the_page() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(|cx| {
+        ely_gpui_component::init_for_tests(cx);
+        ely_lok::init(cx);
+        Theme::update(cx, |theme| theme.reduced_motion = true);
+        ely_ui::set_document_menus(
+            ely_platform::AppId::Doc,
+            &ely_ui::commands::FILE,
+            Vec::new(),
+            cx,
+        );
+    });
+    blank(&mut cx, &docs);
+    let window = cx.add_window(|_, _| Host(docs.clone()));
+    let mut shown = VisualTestContext::from_window(window.into(), &cx);
+    shown.update(|window, app| docs.update(app, |docs, cx| docs.ask_watermark(window, cx)));
+    let angle = |app: &gpui::App| match &docs.read(app).dialog {
+        Some(crate::actions::Dialog::Watermark { angle, .. }) => *angle,
+        _ => panic!("the watermark dialog is open"),
+    };
+    assert_eq!(cx.update(|app| angle(app)), 45, "diagonal at first");
+    click(&mut shown, "segment horizontal");
+    assert_eq!(cx.update(|app| angle(app)), 0, "the drawn choice works");
+}

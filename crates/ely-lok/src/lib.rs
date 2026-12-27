@@ -25,8 +25,8 @@ mod worker;
 #[cfg(any(test, feature = "test-support"))]
 pub use client::test_install;
 pub use client::{
-    A11y, Cell, Damaged, Doc, Events, Feed, Function, MIXED, Mark, Mouse, Pdf, Rect, Request,
-    Sheet, Sheets, Tile, Waiter, Worker, install_dir, is_nothing, is_refused, is_stale,
+    A11y, Cell, Damaged, Doc, Events, Feed, Found, Function, MIXED, Mark, Mouse, Pdf, Rect,
+    Request, Sheet, Sheets, Tile, Waiter, Worker, install_dir, is_nothing, is_refused, is_stale,
     no_idle_engine, templates,
 };
 #[cfg(any(test, feature = "test-support"))]
