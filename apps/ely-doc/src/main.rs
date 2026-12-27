@@ -8,6 +8,7 @@ mod compare;
 mod deletions;
 mod docs;
 mod files;
+mod format;
 mod insert;
 mod latex;
 mod markdown;

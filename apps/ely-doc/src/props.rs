@@ -2,7 +2,7 @@
 
 mod bar;
 #[cfg(test)]
-mod bar_tests;
+pub(crate) mod bar_tests;
 mod borders;
 mod builtin;
 #[cfg(test)]

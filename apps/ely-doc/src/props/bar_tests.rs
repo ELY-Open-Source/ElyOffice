@@ -21,7 +21,7 @@ impl gpui::Render for Host {
     }
 }
 
-fn frames(shown: &mut VisualTestContext) {
+pub(crate) fn frames(shown: &mut VisualTestContext) {
     // Frames past reduced motion's 1 ms folds.
     for _ in 0..3 {
         std::thread::sleep(std::time::Duration::from_millis(2));
@@ -48,7 +48,7 @@ fn click(shown: &mut VisualTestContext, selector: &'static str) {
     shown.run_until_parked();
 }
 
-fn state(app: &gpui::App, docs: &Entity<Docs>, uno: &str) -> Option<String> {
+pub(crate) fn state(app: &gpui::App, docs: &Entity<Docs>, uno: &str) -> Option<String> {
     docs.read(app)
         .active_tab()?
         .view
@@ -174,7 +174,7 @@ fn the_watermark_dialog_draws_over_the_page() {
 }
 
 /// A drawn window on `text`, its page focused.
-fn typed(
+pub(crate) fn typed(
     cx: &mut TestAppContext,
     dir: &std::path::Path,
     text: &str,
