@@ -553,7 +553,7 @@ fn a_typed_formula_too_deep_changes_nothing() {
         let refused = worker
             .run(&doc, "formula.insert", &[formula])
             .expect_err("too deep");
-        assert!(crate::is_nothing(&refused), "{refused}");
+        assert!(crate::is_refused(&refused), "{refused}");
         assert_eq!(lines(&mut worker, &doc), body);
         assert_eq!(steps(&mut worker, &doc), before, "no step");
         let kept = doc.selection_text(&mut worker).expect("the selection");
@@ -564,9 +564,10 @@ fn a_typed_formula_too_deep_changes_nothing() {
         .run(&doc, "formula.insert", &["a over b"])
         .expect("one that fits");
     assert_eq!(listed(&mut worker, &doc), ["a over b"]);
-    worker
+    let refused = worker
         .run(&doc, "formula.insert", &[&deep])
         .expect_err("over a formula");
+    assert!(crate::is_refused(&refused), "{refused}");
     assert_eq!(listed(&mut worker, &doc), ["a over b"], "it stays");
     assert_eq!(steps(&mut worker, &doc), before + 1);
 }

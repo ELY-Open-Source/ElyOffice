@@ -74,11 +74,14 @@ impl Docs {
         let tab = over.tab;
         self.write_in(
             tab,
-            move |worker, doc| worker.run(doc, "formula.insert", &[&formula]),
-            ely_office::wrote,
+            move |worker, doc| match worker.run(doc, "formula.insert", &[&formula]) {
+                Err(error) if ely_lok::is_refused(&error) => Ok(false),
+                done => done.map(|()| true),
+            },
+            ely_office::wrote_if,
             move |docs, done, window, cx| match done {
-                Ok(()) => log::info!("doc: formula written"),
-                Err(error) if ely_lok::is_nothing(&error) => {
+                Ok(true) => log::info!("doc: formula written"),
+                Ok(false) => {
                     log::warn!("doc: the formula was refused");
                     docs.formula_refused((edits, latex, &field, &over), window, cx);
                 }

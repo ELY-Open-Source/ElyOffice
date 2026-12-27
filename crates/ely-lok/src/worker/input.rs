@@ -285,7 +285,7 @@ fn run_checked(
             after => refuse(format!("{history} went {before} to {after}")),
         },
         Check::Undoable | Check::Offered => match new_steps(&undo_before, &undo_entries(doc)?) {
-            0 => refuse("the undo history did not move".into()),
+            0 => refuse(ipc::UNMOVED.into()),
             _ => Ok(()),
         },
         Check::Changed => match new_steps(&undo_before, &undo_entries(doc)?) {
@@ -330,7 +330,7 @@ fn run_checked(
             },
             // Too long to read: the history must move.
             Some(None) => match new_steps(&undo_before, &undo_entries(doc)?) {
-                0 => refuse("the undo history did not move".into()),
+                0 => refuse(ipc::UNMOVED.into()),
                 _ => {
                     log::info!("lok-worker: {} past the font lookup limit", command.id);
                     Ok(())

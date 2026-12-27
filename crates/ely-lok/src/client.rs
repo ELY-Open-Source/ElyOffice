@@ -103,6 +103,11 @@ pub fn is_nothing(error: &io::Error) -> bool {
     error.to_string().starts_with(ipc::NOTHING)
 }
 
+/// Whether the kernel ran the command and left the document as it was.
+pub fn is_refused(error: &io::Error) -> bool {
+    is_nothing(error) || error.to_string().ends_with(ipc::UNMOVED)
+}
+
 /// A start's channels: the request side and the replies.
 struct Wires {
     wiring: mpsc::Receiver<io::Result<Half>>,

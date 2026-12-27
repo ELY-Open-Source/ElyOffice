@@ -95,7 +95,7 @@ pub(super) fn answered(
     refused: &str,
 ) -> std::io::Result<Result<(), String>> {
     match done {
-        Err(error) if ely_lok::is_nothing(&error) => Ok(Err(refused.into())),
+        Err(error) if ely_lok::is_refused(&error) => Ok(Err(refused.into())),
         done => done.map(Ok),
     }
 }
@@ -234,6 +234,12 @@ mod tests {
     fn only_the_kernels_refusal_says_nothing_went_in() {
         let refused = answered(Err(std::io::Error::other("nothing: no change")), REFUSED);
         assert_eq!(refused.expect("an answer"), Err(REFUSED.into()));
+        let still = std::io::Error::other("text.table: the undo history did not move");
+        let still = answered(Err(still), REFUSED).expect("an answer");
+        assert_eq!(still, Err(REFUSED.into()));
+        // One the kernel left broken is no plain refusal.
+        let broken = "text.formula: the undo history did not move; the kernel reported None";
+        answered(Err(std::io::Error::other(broken)), REFUSED).expect_err("told as it is");
         let lost = std::io::Error::from(std::io::ErrorKind::UnexpectedEof);
         let lost = answered(Err(lost), REFUSED).expect_err("the worker is gone");
         assert_eq!(lost.kind(), std::io::ErrorKind::UnexpectedEof);

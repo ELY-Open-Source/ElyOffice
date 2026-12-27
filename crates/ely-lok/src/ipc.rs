@@ -137,6 +137,9 @@ pub const NOT_COPIED: &str = "not copied: ";
 /// How a refusal for an empty undo or redo begins.
 pub const NOTHING: &str = "nothing: ";
 
+/// Ends a reply when a command that must add a step added none.
+pub const UNMOVED: &str = "the undo history did not move";
+
 /// An error saying nothing changed, for `why`.
 pub fn nothing(why: &str) -> std::io::Error {
     std::io::Error::other(format!("{NOTHING}{why}"))
