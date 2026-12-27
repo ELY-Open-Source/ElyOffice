@@ -4433,7 +4433,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改：`scripts/README.md` 的 fetch-tessdata.sh、build-openssl.sh 两行。只有这两个：`pr.yml` 跑到的构建脚本里，只有它们用 curl 下载；MuPDF 由 `scripts/fetch-references.sh` 以 `git fetch` 与子模块更新取，这次没有失败，不动
   - 测（本机，curl 8.23.0，替身服务器）：`--retry 3` 对 408、429、500、502、503、504 各请求 4 次，对 404、501、505 只请求 1 次
   - 审 r1 打回三处（`tasks/reviews/R30-ap-r1.md`），都在说明与记录里，已改：重试的状态码写宽了；MuPDF 的取法写错；R30.76 还留着旧待办
-  - 审 r2 通过（f509a3ff，`tasks/reviews/R30-ap-r2.md`）。待办：推送后 main 的 CI 为绿即勾选
+  - 审 r2 通过（f509a3ff，`tasks/reviews/R30-ap-r2.md`）。已办（2026-12-27 核销：其后的 d7c0e3d3 上 `pr` 运行 52005174329 success）：推送后 main 的 CI 为绿即勾选
   - 又见（加重试之前的提交）：93beaf32 的 Windows verify 同样败在取 OCR 数据的 503；bf480aca 的 macOS verify 没分到机器
   - macOS 的 verify 分不到托管机器时不改代码，重跑该次失败的任务
   - main 的 CI 绿（6307d532，含本条改动）：`pr` 运行 51742144988 与 CodeQL 运行 51742144156 皆 success
@@ -4511,7 +4511,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 改后再测（Mac arm64）：同样三条过，两个 crate 的 clippy 过；Linux 上仍未编译、未跑
   - 审 r2 打回一处（`tasks/reviews/R30-ar-r2.md`），代码无缺陷：R30.79 的完成标准仍写在本机跑 verify，已改
   - 因（advisor 核过）：上轮以“台式机、WSL”等词查一个意思上的矛盾，写“本机”的那行便漏；且在哪里跑散写在各条里。这次把本节未完条目写到机器、verify、时段的行逐条看过，规定只写在 `docs/standing.md`，其中审查与批两行原写的“本机、Mac、WSL Ubuntu”同改；讲发布脚本的行归 R30.96
-  - 审 r3 通过（20a350c5，`tasks/reviews/R30-ar-r3.md`）。待办：两台 Linux 的全量测试过后勾选
+  - 审 r3 通过（20a350c5，`tasks/reviews/R30-ar-r3.md`）。已办（2026-12-27 核销：见下行）：两台 Linux 的全量测试过后勾选
   - 两台 Linux 的全量测试皆过（d233d58f，2026-12-25T05:32Z 至 05:49Z）：`scripts/release-tests.sh` 退出码 0，见 R30.81、R30.82
   - 完成标准：reviewer 过审；ExoRig Linux 与雷电芽衣上 `scripts/release-tests.sh` 退出码 0
 
@@ -4921,6 +4921,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 审 bx r1 打回八处（`tasks/reviews/R30-bx-r1.md`，2026-12-27T06:14Z），皆属实，已改：R30.109 补跑带内核的整份 verify；#276 的三条照先例勾选；补记 `tasks/reviews/R30-bv-r2.md`；验收表的审查统计、公式的依据、基准的说法、CI 与 verify 的证据、动画的余项，和旧机器的核销都已改正
   - 审 bx r2 打回一处（`tasks/reviews/R30-bx-r2.md`，2026-12-27T07:06Z），属实，已改：#276 的修复在冻结前过审，不是冻结后；同一句里其余各项的入库时刻逐个核过
+  - advisor 终审（2026-12-27T07:11Z）：发布成立，不用重发；记录有四处要改。三处属实，已改：arm64 的门在推标签之后才跑、6dd69dc2 与标签的差别、Windows 内核在哪里编的。第四处不成立：`scripts/check.sh` 就是调用 `verify.py --rules`，末行相符，只补了说明。另补五棵引擎树的出处、九条 [!] 的去向，核销两条旧待办，“推标签后不推工作流改动”写进 `docs/standing.md`
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
 

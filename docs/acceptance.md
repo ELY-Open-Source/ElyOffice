@@ -1162,7 +1162,7 @@ R30 条目 112 条：`[x]` 84，[!] 9，未做 19（R30.91 即本条）。`tasks
 - 三份装机脚本末轮未过（`tasks/reviews/R30-bj-r3.md`、`tasks/reviews/R30-bg-r3.md`），它们不进安装包，照 `docs/decisions.md` 2026-12-25 不挡发布，余项搬进下一节。
 
 发布经过：
-- 门：标签所指的 d7c0e3d3 上，五端 `scripts/release-tests.sh` 皆退出码 0：macOS arm64 与 Rosetta 下的 Intel 各 4992 过，Windows（`ely-windows`）5008 过，Linux x86_64（`ely-linux`）5091 过，Linux arm64（雷电芽衣）5090 过，皆 0 败。Mac 两端首轮各败一条，查过原因后整轮重跑才过（R30.90 条下）。五棵引擎树都有 251 个内核补丁（到 0259）。
+- 门：都在标签所指的 d7c0e3d3 上，`scripts/release-tests.sh` 退出码 0、0 败。推标签（2026-12-27T00:21Z）之前过的四端：macOS arm64 与 Rosetta 下的 Intel 各 4992 过，Windows（`ely-windows`）5008 过，Linux x86_64（`ely-linux`）5091 过。Linux arm64（雷电芽衣）是推标签之后才跑的（00:39Z 至 01:38Z，经 `scripts/machine-debian.sh`），5090 过；细则要求先过门再推标签，这一端是例外，因为用户在推标签后才要它。Mac 两端首轮各败一条，查过原因后整轮重跑才过（R30.90 条下）。五棵引擎树都有 251 个内核补丁（到 0259），`scripts/share-check.sh` 退出码 0：`ely-linux`（内核 a09dba82）与 Mac 两棵（17764bde、d4242087）于 2026-12-27T07:11Z 重核，`ely-windows`（b149cf81）与雷电芽衣（ce9fcd6d）见 R30.90、R30.82 条下。Windows 的内核是在已删除的 ExoRig 机器上编的，整树搬到 `ely-windows` 后核过散列；`ely-windows` 自己还没有编成过内核。
 - Linux arm64 是打标签之后加的（用户 2026-12-26 要），用同一个标签构建；标签里的发布记录因此仍写着不出 arm64，main 上的已改。
 - 没有完成的基准：用户 2026-12-26 定不跑，Linux 那轮量过前三项后停掉，数字没有采用；装后首开也没有量，是 lead 对这句话的理解。门沿用 0.1.22 的记录。所以没有证据说 0.1.23 比 0.1.22 快或慢。
 - 标签：v0.1.23 是签名的附注标签（142de65c），指 d7c0e3d3；2026-12-27 `git tag -v` 报 Good signature，远端与本机相同。
@@ -1182,10 +1182,12 @@ CI 与 verify：
 - 标签所指 d7c0e3d3：`pr` 运行 52005174329 与 CodeQL 运行 52005173401 皆 success；三端 verify 末行皆为“verify: every check passed”：Ubuntu 2001 过，macOS 1954 过，Windows 1958 过，皆 0 败 6 忽略。
 - main 头 d4d45223：`pr` 运行 52066903443 与 CodeQL 运行 52066902439 皆 success；三端 verify（无内核）末行皆为“verify: every check passed”：Ubuntu 2001 过，macOS 1954 过，Windows 1958 过，皆 0 败 6 忽略。
 - 带内核的整份 verify：Mac arm64 上 `python3 scripts/verify.py`（d4d45223，内核 17764bde，2026-12-27T06:15:45Z 至 06:37:14Z）退出码 0，3671 过、0 败、10 忽略，末行“verify: every check passed”。
-- main 上 6dd69dc2：`pr` 运行 52061219028 与 CodeQL 运行 52061218080 皆 success，三端 verify 的数目与上同。它与标签的差别只在官网、发布脚本、发布脚本的测试与文档。
+- main 上 6dd69dc2：`pr` 运行 52061219028 与 CodeQL 运行 52061218080 皆 success，三端 verify 的数目与上同。它与标签差 25 个文件：`.github/workflows/publish.yml`、`scripts/` 与 `tests/scripts/` 的发布部分、`site/`、`AGENTS.md`、两份 README、`docs/`、`tasks/`；`apps/`、`crates/`、`patches/`、`packaging/`、`vendor/` 没有改动。
 - f030f575 的 `pr`（52045424425）没过，只因 macos-15 任务没分到托管机器而被取消，一步未跑；其后的提交已过。
-- 6dd69dc2 之后到 d4d45223，只改 `nix/release.json`、`tasks/TASKS.md` 与本文件；其后的提交只改记录（TASKS、本文件、审查记录），CI 以 d4d45223 为证。
-- 本机规则检查（`scripts/check.sh`）末行为“verify: every rule holds”，`tests/scripts/records.py` 退出码 0。
+- 6dd69dc2 之后到 d4d45223，只改 `nix/release.json`、`tasks/TASKS.md` 与本文件；其后的提交只改 `docs/` 与 `tasks/`，CI 以 d4d45223 为证。
+- 本机规则检查（`scripts/check.sh`，即 `scripts/verify.py --rules`）在写入本表最后一次改动的工作区上跑，末行“verify: every rule holds”；`tests/scripts/records.py` 退出码 0。
+
+上表的 9 条 [!]：R30.70、R30.72、R30.74、R30.76、R30.96、R30.103、R30.107 三轮未过，依次由已勾的 R30.71、R30.73、R30.75、R30.87、R30.98、R30.105、R30.108 修完；R30.43、R30.110 搬进下一节。
 
 搬进下一节：
 - 等报告者的：R30.1、R30.4、R30.5、R30.7、R30.43 与 R30.51（#236）；PR #182（R30.2）；#218（R30.3）；组件库 #44（R30.6）。
@@ -1193,3 +1195,5 @@ CI 与 verify：
 - #273 的放映动画没有做的验证：与 Impress、PowerPoint 逐帧对照（录屏），低配电脑的帧时间（R30.60、R30.61，`docs/decisions.md` 2026-12-26）。
 - 各条下记着“下一节立条”的余项：macOS 上引擎分到残留的进程号时起不来；在应用里键入嵌套太深的公式时引擎退出，以及 `table insert --after` 的报错不准；三份装机脚本的末轮余项（R30.110、R30.90）；统一三个项目的 huacnlee/cargo，装机脚本不再把较新的换旧。
 - ElyTable 打印测试 `a_windows_print_shows_its_pages_then_prints` 败过一次，原因未定（R30.110）；之后的发布门没有再败。
+- 在 `ely-windows` 上从头编成一次内核；定下 0.1.24 的基准在哪台机器上量（这一版的门沿用 0.1.22 的记录，机器已换，arm64 从没量过）；在装好的 0.1.23 上逐个应用走一遍。
+- R30.111 搬走的是机器迁移的余项；记在它条下的“公式刚插入时的占位”已随 0.1.23 发出（更新日志“插入公式后页面不再偶发跳到文档末尾”）。
