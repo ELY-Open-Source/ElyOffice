@@ -4920,6 +4920,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - CI（2026-12-27T06:00Z 查）：f030f575 的 pr（运行 52045424425）未过，只因 macos-15 任务没分到托管机器被取消，一步未跑，其余三个任务 success；其后 6dd69dc2 的 pr（运行 52061219028）与 CodeQL 皆 success，照 standing 第 3 步的例外核销
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出
   - 审 bx r1 打回八处（`tasks/reviews/R30-bx-r1.md`，2026-12-27T06:14Z），皆属实，已改：R30.109 补跑带内核的整份 verify；#276 的三条照先例勾选；补记 `tasks/reviews/R30-bv-r2.md`；验收表的审查统计、公式的依据、基准的说法、CI 与 verify 的证据、动画的余项，和旧机器的核销都已改正
+  - 审 bx r2 打回一处（`tasks/reviews/R30-bx-r2.md`，2026-12-27T07:06Z），属实，已改：#276 的修复在冻结前过审，不是冻结后；同一句里其余各项的入库时刻逐个核过
   - 完成标准：`docs/acceptance.md` 有本节的表且每行有证据；`python3 tests/scripts/records.py` 退出码 0
   - 依赖：R30.90。文件：`docs/acceptance.md`
 

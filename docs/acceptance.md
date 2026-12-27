@@ -1157,7 +1157,8 @@ R30 条目 112 条：`[x]` 84，[!] 9，未做 19（R30.91 即本条）。`tasks
 
 整体审查：
 - 更新日志与发布记录：`tasks/reviews/R30-bf-r1.md`、`tasks/reviews/R30-bf-r2.md`、`tasks/reviews/R30-bf-r3.md` 三轮皆打回，改后并入 `tasks/reviews/R30-bu-r1.md` 至 r3，仍打回，换编号后 `tasks/reviews/R30-bv-r1.md` 打回一处，改在 d7c0e3d3，`tasks/reviews/R30-bv-r2.md` PASS。
-- 冻结后的修复各自送审：#271 的公式（R30.46 `tasks/reviews/R30-br-r3.md`、R30.47 `tasks/reviews/R30-bi-r2.md`，皆 PASS）、#276 的字体名（R30.97、R30.99、R30.100 各三轮未过，修复由 R30.101、R30.102 过审，`tasks/reviews/R30-ay-r2.md`、`tasks/reviews/R30-az-r3.md` PASS）、补丁 0258（`tasks/reviews/R30-bk-r2.md` PASS）、#273 的动画（R30.60、R30.61，`tasks/reviews/R30-bo-r3.md`、`tasks/reviews/R30-bq-r2.md` PASS）、公式刚插入时的占位位置（R30.111 下，`tasks/reviews/R30-bs-r3.md` PASS）、更新短片（`tasks/reviews/R30-bt-r2.md` PASS）、Linux arm64 的签名与上传（R30.82，`tasks/reviews/R30-bw-r3.md` PASS）。
+- 冻结后的修复各自送审：#271 的公式（R30.46 `tasks/reviews/R30-br-r3.md`、R30.47 `tasks/reviews/R30-bi-r2.md`，皆 PASS）、补丁 0258（`tasks/reviews/R30-bk-r2.md` PASS）、#273 的动画（R30.60、R30.61，`tasks/reviews/R30-bo-r3.md`、`tasks/reviews/R30-bq-r2.md` PASS）、公式刚插入时的占位位置（R30.111 下，`tasks/reviews/R30-bs-r3.md` PASS）、更新短片（`tasks/reviews/R30-bt-r2.md` PASS）、Linux arm64 的签名与上传（R30.82，`tasks/reviews/R30-bw-r3.md` PASS）。
+- 冻结前已过审、冻结后才补勾的：#276 的字体名。R30.97、R30.99、R30.100 各三轮未过，修复由 R30.101、R30.102 过审（`tasks/reviews/R30-ay-r2.md`、`tasks/reviews/R30-az-r3.md`，2026-12-25T08:26Z、08:56Z 入库）；三条的勾选是 2026-12-27 补的。
 - 三份装机脚本末轮未过（`tasks/reviews/R30-bj-r3.md`、`tasks/reviews/R30-bg-r3.md`），它们不进安装包，照 `docs/decisions.md` 2026-12-25 不挡发布，余项搬进下一节。
 
 发布经过：
