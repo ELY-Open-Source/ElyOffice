@@ -85,7 +85,7 @@ impl Docs {
 
     /// Opens the Word Count statistics dialog.
     pub fn on_word_count(&mut self, _: &WordCount, _: &mut Window, cx: &mut Context<Self>) {
-        if self.asking() {
+        if self.asking(cx) {
             return log::info!("doc: no word count under a dialog");
         }
         let (Some(tab), Some(view)) = (self.core.active(), self.displayed_view(cx)) else {
@@ -97,7 +97,7 @@ impl Docs {
 
     /// Opens the Go to Page prompt.
     pub fn on_go_to_page(&mut self, _: &GoToPage, window: &mut Window, cx: &mut Context<Self>) {
-        if self.asking() {
+        if self.asking(cx) {
             return log::info!("doc: no page prompt under a dialog");
         }
         let shown = (
@@ -377,6 +377,38 @@ mod tests {
             prompt,
             "nor does it replace one"
         );
+    }
+
+    #[test]
+    fn words_added_past_a_selection_are_counted() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some((docs, _shown)) = typed(&mut cx, dir.path(), "One two three") else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let counts = |app: &gpui::App| docs.read(app).active_tab()?.extra.counts;
+        cx.update(|app| docs.update(app, |docs, cx| docs.run_active("edit.select_all", &[], cx)));
+        settle(&cx, |app| {
+            counts(app).is_some_and(|counts| counts.selected_words == 3)
+        });
+        crate::tests::settled(&cx, &docs);
+        // As `ely-doc text append` writes: the selection stays.
+        cx.update(|app| {
+            docs.update(app, |docs, cx| {
+                let id = docs.core.active().expect("open");
+                docs.write_in(
+                    id,
+                    |worker, doc| worker.run(doc, "text.append", &["four five", ""]),
+                    ely_office::wrote,
+                    |_, done, _, _| done.expect("appends"),
+                    cx,
+                )
+            })
+        });
+        settle(&cx, |app| {
+            counts(app).is_some_and(|counts| counts.words == 5 && counts.selected_words == 3)
+        });
     }
 
     #[test]

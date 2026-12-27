@@ -498,6 +498,16 @@ pub trait Commands: Host<Engine = Lok> {
         self.run_in(self.core().active(), id, values, cx);
     }
 
+    /// Whether the front document takes no edits; says why.
+    fn refuses(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(why) = self.locked(cx) else {
+            return false;
+        };
+        let text = text(cx, why, &[]);
+        self.toast(text, Severity::Warning, cx);
+        true
+    }
+
     /// Runs a mapped command on tab `tab`.
     fn run_in(&mut self, tab: Option<u64>, id: &str, values: &[&str], cx: &mut Context<Self>) {
         let Some(tab) = tab.and_then(|tab| self.tab(tab)) else {

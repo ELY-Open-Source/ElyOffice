@@ -17,13 +17,16 @@ use crate::files::Template;
 use crate::props::Props;
 use crate::review::Review;
 
+/// A word count state, and the edits under a selection.
+type Counted = (Option<String>, Option<(u64, u64)>);
+
 /// What ElyDoc keeps per tab.
 #[derive(Default)]
 pub struct Extra {
     /// The kernel's counts, read when its word count moves.
     pub counts: Option<Counts>,
     /// The word count state last asked about.
-    pub counted: Option<Option<String>>,
+    pub counted: Option<Counted>,
     /// A count is on its way.
     pub counting: bool,
     /// Missing fonts picked for since it loaded (#264).
@@ -56,8 +59,8 @@ pub struct Docs {
     menu_state: MenuState,
 }
 
-/// Undo/Redo, pages, back, formatting marks, auto spellcheck.
-pub(crate) type MenuState = ((bool, bool), bool, bool, bool, bool);
+/// Undo/Redo, pages, back, marks, auto spellcheck, Edit items.
+pub(crate) type MenuState = ((bool, bool), bool, bool, bool, bool, bool);
 
 /// Open dialog kinds, Ely's and the shell's, and the tab.
 type Seen = (
@@ -92,8 +95,13 @@ impl Host for Docs {
         &mut self.core
     }
 
-    fn asking(&self) -> bool {
-        self.dialog.is_some() || self.core.dialog.is_some()
+    fn asking(&self, cx: &App) -> bool {
+        self.dialog.is_some() || self.core.dialog.is_some() || self.props.read(cx).naming()
+    }
+
+    fn locked(&self, cx: &App) -> Option<&'static str> {
+        self.behind_original(cx)
+            .then_some("doc.review.view.read_only")
     }
 
     /// Tab stops come with the events: the view's state.
@@ -152,10 +160,13 @@ impl Host for Docs {
 }
 
 /// ElyDoc's menus after File; `state` sets enablement and checks.
-pub(crate) fn menus((undo, pages, back, marks, spell): MenuState, cx: &App) -> Vec<gpui::Menu> {
+pub(crate) fn menus(
+    (undo, pages, back, marks, spell, shown): MenuState,
+    cx: &App,
+) -> Vec<gpui::Menu> {
     let text = |key: &str| ely_ui::i18n::text(cx, key, &[]);
     vec![
-        crate::menu::edit_menu(undo, pages, cx),
+        crate::menu::edit_menu(undo, shown, cx),
         gpui::Menu::new(text("menu.view")).items(
             ely_office::zoom_items(false, cx).into_iter().chain([
                 gpui::MenuItem::action(text("doc.zoom.fit_width"), crate::status::FitWidth)
@@ -203,12 +214,13 @@ pub(crate) fn bind_keys(cx: &mut App) {
         gpui::KeyBinding::new(secondary!("*"), ToggleFormattingMarks, at),
         // ElyTable pastes values with this chord.
         gpui::KeyBinding::new(secondary!("shift-v"), ely_lok::PasteText, page),
-        gpui::KeyBinding::new(secondary!("shift-space"), InsertNonBreakingSpace, page),
         gpui::KeyBinding::new(secondary!("alt-0"), StyleNormal, page),
         gpui::KeyBinding::new(secondary!("alt-1"), StyleHeading1, page),
         gpui::KeyBinding::new(secondary!("alt-2"), StyleHeading2, page),
         gpui::KeyBinding::new(secondary!("alt-3"), StyleHeading3, page),
     ]);
+    let nbsp = gpui::KeyBinding::new(secondary!("shift-space"), InsertNonBreakingSpace, page);
+    ely_office::bind_page_keys(vec![nbsp], cx);
 }
 
 /// The window root with a blank document.
@@ -260,6 +272,10 @@ impl Docs {
         };
         cx.subscribe(&props, move |docs, _, error, cx| failed(docs, error, cx))
             .detach();
+        cx.subscribe(&props, |docs, _, _: &crate::props::Held, cx| {
+            docs.no_document(cx)
+        })
+        .detach();
         cx.subscribe(&review, move |docs, _, error, cx| failed(docs, error, cx))
             .detach();
         cx.subscribe(&navigator, move |docs, _, error, cx| {
@@ -295,7 +311,7 @@ impl Docs {
             going: None,
             dialog_asked: 0,
             dialog_seen: (None, None, None),
-            menu_state: ((false, false), false, false, false, false),
+            menu_state: ((false, false), false, false, false, false, false),
         }
     }
 
@@ -332,11 +348,14 @@ impl Docs {
 }
 
 impl Docs {
-    /// Undo, Redo, page items, back, marks and spellcheck.
+    /// Undo, Redo, page items, back, marks, spellcheck, Edit items.
     pub(crate) fn menu_now(&self, cx: &App) -> MenuState {
-        let able = self.active_tab().map_or((false, false), |tab| {
-            ely_office::undo_able(tab.view.read(cx))
-        });
+        let able = self
+            .active_tab()
+            .filter(|_| !self.behind_original(cx))
+            .map_or((false, false), |tab| {
+                ely_office::undo_able(tab.view.read(cx))
+            });
         let view = self.displayed_view(cx);
         let pages = view
             .as_ref()
@@ -347,7 +366,11 @@ impl Docs {
         let spell = view
             .as_ref()
             .is_some_and(|view| view.read(cx).state(".uno:SpellOnline") == Some("true"));
-        (able, pages, self.can_back(cx), marks, spell)
+        // The original takes no edits, but copies and finds.
+        let shown = self
+            .zoom_view(cx)
+            .is_some_and(|view| !view.read(cx).pages().is_empty());
+        (able, pages, self.can_back(cx), marks, spell, shown)
     }
 
     /// Greys menu items the front document cannot take.

@@ -84,7 +84,7 @@ impl Host for Deck {
         &mut self.core
     }
 
-    fn asking(&self) -> bool {
+    fn asking(&self, _: &gpui::App) -> bool {
         self.dialog.is_some() || self.core.dialog.is_some()
     }
 

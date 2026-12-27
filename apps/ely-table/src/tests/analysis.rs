@@ -176,37 +176,41 @@ fn a_double_click_opens_the_selected_chart() {
     });
     update(&mut cx, &book, |book, _| book.dialog = None);
     frames(&mut shown);
-    let at = shown.update(|_, app| {
-        let view = view_of(app, &book);
-        let (x, y, w, h) = view.graphic().expect("the chart is selected");
-        view.origin() + view.place((x + w / 2, y + h / 2))
-    });
-    let press = |count| MouseDownEvent {
+    let press = |at, count| MouseDownEvent {
         button: MouseButton::Left,
         position: at,
         modifiers: Modifiers::none(),
         click_count: count,
         first_mouse: false,
     };
-    let release = |count| MouseUpEvent {
+    let release = |at, count| MouseUpEvent {
         button: MouseButton::Left,
         position: at,
         modifiers: Modifiers::none(),
         click_count: count,
     };
-    shown.simulate_mouse_move(at, None, Modifiers::none());
-    for count in [1, 2] {
-        shown.simulate_event(press(count));
-        shown.simulate_event(release(count));
+    // Near two corners: a frame in other units misses one.
+    for tenths in [1, 9] {
+        let at = shown.update(|_, app| {
+            let view = view_of(app, &book);
+            let (x, y, w, h) = view.graphic().expect("the chart is selected");
+            view.origin() + view.place((x + w * tenths / 10, y + h * tenths / 10))
+        });
+        shown.simulate_mouse_move(at, None, Modifiers::none());
+        for count in [1, 2] {
+            shown.simulate_event(press(at, count));
+            shown.simulate_event(release(at, count));
+        }
+        settle(&cx, |app| {
+            matches!(
+                book.read(app).dialog,
+                Some(Dialog::Chart { chart: Some(_), .. })
+            )
+        });
+        update(&mut cx, &book, |book, _| book.dialog = None);
+        frames(&mut shown);
     }
-    settle(&cx, |app| {
-        matches!(
-            book.read(app).dialog,
-            Some(Dialog::Chart { chart: Some(_), .. })
-        )
-    });
     // With the chart gone it is the shape's own.
-    update(&mut cx, &book, |book, _| book.dialog = None);
     run(&mut cx, &book, "edit.undo", &[]);
     settle(&cx, |app| view_of(app, &book).graphic().is_none());
     run(&mut cx, &book, "draw.shape", &["rectangle", "true"]);
@@ -223,10 +227,8 @@ fn a_double_click_opens_the_selected_chart() {
     cx.update(|app| app.subscribe(&view, move |_, _: &ely_lok::ChartOpened, _| saw.set(true)))
         .detach();
     for count in [1, 2] {
-        let (mut down, mut up) = (press(count), release(count));
-        (down.position, up.position) = (at, at);
-        shown.simulate_event(down);
-        shown.simulate_event(up);
+        shown.simulate_event(press(at, count));
+        shown.simulate_event(release(at, count));
     }
     // Its text is edited: the frame goes.
     settle(&cx, |app| view_of(app, &book).graphic().is_none());

@@ -67,8 +67,8 @@ pub use save::{Saving, folder};
 pub use start::{StartAction, Starting};
 pub use stopped::{Stopped, Stopping};
 pub use undo::{
-    Redo, Undo, Undoing, bind_undo_keys, history_button, undo_able, undo_items, wrote,
-    wrote_checked, wrote_if,
+    Kept, Redo, Undo, Undoing, bind_page_keys, bind_undo_keys, history_button, undo_able,
+    undo_items, wrote, wrote_checked, wrote_if,
 };
 pub use zoom::{ActualSize, ZoomIn, ZoomOut, Zooming, bind_zoom_keys, bind_zooms, zoom_items};
 
@@ -139,8 +139,12 @@ pub trait Host: Sized + 'static {
     /// Tab `id` is leaving: keep its window state in it.
     fn tab_leaving(&mut self, _id: u64, _: &mut Context<Self>) {}
     /// A dialog is open; the app adds its own.
-    fn asking(&self) -> bool {
+    fn asking(&self, _: &App) -> bool {
         self.core().dialog.is_some()
+    }
+    /// The key saying why the front document takes no edits.
+    fn locked(&self, _: &App) -> Option<&'static str> {
+        None
     }
     /// The app's own question about tab `id` is open.
     fn asks_about(&self, _id: u64) -> bool {

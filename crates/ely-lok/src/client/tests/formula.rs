@@ -538,7 +538,12 @@ fn each_step_of_a_formula_keeps_its_result() {
         ("=AVERAGE(A1:A3)", &["=3"]),
         ("=A2&\"x\"", &["=\"x\""]),
         // A name LET binds means nothing outside it.
-        ("=LET(x,A1,SUM(x,1))", &["=LET(x,2,SUM(x,1))", "=3"]),
+        ("=LET(x,A1,SUM(x,1))", &["=3"]),
+        ("=LET(x,5,IFERROR(SUM(x,1),6))+1", &["=6+1", "=7"]),
+        // The inner IF gives a reference, not its value.
+        ("=IF(ISREF(IF(1,A1,0)),7,7)", &["=IF(1,7,7)", "=7"]),
+        // One length alone, three inside SUMPRODUCT.
+        ("=SUMPRODUCT(LEN(B1:B3))", &["=1"]),
         // Text is no reference.
         ("=A1&\"A3\"", &["=2&\"A3\"", "=\"2A3\""]),
         ("=A1/0", &["=2/0", "=#DIV/0!"]),

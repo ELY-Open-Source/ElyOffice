@@ -23,7 +23,7 @@ actions!(
     [EditCut, EditCopy, EditPaste, EditPasteText, EditSelectAll]
 );
 
-/// ElyDoc's Edit menu: undo, clipboard, select all, and find.
+/// ElyDoc's Edit menu; `pages` of any kind are on screen.
 pub(crate) fn edit_menu(undo: (bool, bool), pages: bool, cx: &App) -> gpui::Menu {
     let label = |key: &str| Docs::text(cx, key, &[]);
     let [undo_item, redo_item] = ely_office::undo_items(undo, cx);
@@ -68,12 +68,7 @@ pub(crate) fn bind_edit(root: Div, cx: &mut Context<Docs>) -> Div {
         |docs: &mut Docs, cx| docs.clipboard(Pick::PasteText, cx),
         cx,
     );
-    menu::on_edit::<EditSelectAll, _, _>(
-        root,
-        forms::SelectAll,
-        |docs: &mut Docs, cx| docs.run_active("edit.select_all", &[], cx),
-        cx,
-    )
+    menu::on_edit::<EditSelectAll, _, _>(root, forms::SelectAll, Docs::select_all, cx)
 }
 
 /// One thing the menu does.
@@ -268,7 +263,24 @@ impl Docs {
         self.run_active(id, values, cx);
     }
 
+    /// Selects all on screen, the original included.
+    fn select_all(&mut self, cx: &mut Context<Self>) {
+        let Some(original) = self.review.read(cx).original_view() else {
+            return self.run_active("edit.select_all", &[], cx);
+        };
+        let sent = original.update(cx, |view, _| view.run("edit.select_all", &[]));
+        if let Err(error) = sent {
+            self.engine_failed(&error.to_string(), cx);
+        }
+    }
+
     fn clipboard(&mut self, pick: Pick, cx: &mut Context<Self>) {
+        if let Some(original) = self.review.read(cx).original_view() {
+            return match pick {
+                Pick::Copy => original.update(cx, |view, _| view.copy(false)),
+                _ => self.no_document(cx),
+            };
+        }
         let Some(view) = self.active_tab().map(|tab| tab.view.clone()) else {
             log::warn!("doc: {pick:?} with no document");
             return;

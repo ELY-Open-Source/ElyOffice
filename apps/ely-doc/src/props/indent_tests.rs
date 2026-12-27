@@ -221,6 +221,7 @@ fn leaving_a_field_keeps_a_value_past_its_limits() {
             && state(app, ".uno:LineSpacing").as_deref() == Some("0,1200")
             && state(app, super::paragraph::SPACING).is_some_and(|s| s.starts_with("12000"))
     });
+    let refused = refusals(&mut cx, &props);
     let (_, shown) = cx.add_window_view(|_, _| Sides(props.clone()));
     shown.update(|window, _| window.activate_window());
     shown.update(|window, cx| window.draw(cx).clear(cx));
@@ -234,6 +235,86 @@ fn leaving_a_field_keeps_a_value_past_its_limits() {
         tab.view.read(app).edited()
     });
     assert_eq!(clean, 0, "no field wrote anything");
+    assert_eq!(refused.get(), 0, "no field tried to");
+    assert!(cx.update(|app| props.read(app).pending.is_empty()));
+}
+
+/// Counts the errors the panel reports.
+fn refusals(cx: &mut TestAppContext, props: &Entity<Props>) -> std::rc::Rc<std::cell::Cell<u32>> {
+    let count = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = count.clone();
+    cx.update(|app| {
+        app.subscribe(props, move |_, _: &ely_lok::LokError, _| {
+            seen.set(seen.get() + 1)
+        })
+    })
+    .detach();
+    count
+}
+
+/// A pair the command refuses leaves no value behind.
+#[test]
+fn a_refused_spacing_is_not_shown_as_set() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((_docs, props)) = opened(&mut cx, dir.path(), r#"fo:margin-top="1cm""#) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let spacing = |app: &gpui::App| props.read(app).pair(super::paragraph::SPACING, app);
+    settle(&cx, |app| spacing(app).is_some_and(|pair| pair.0 == 1000));
+    let refused = refusals(&mut cx, &props);
+    let set = |cx: &mut TestAppContext, twips: i32| {
+        cx.update(|app| props.update(app, |props, cx| props.set_spacing(false, twips, cx)))
+    };
+    set(&mut cx, 70_000);
+    assert_eq!(refused.get(), 1);
+    assert_eq!(cx.update(|app| spacing(app)).map(|pair| pair.0), Some(1000));
+    // More than the field offers, within what the kernel holds.
+    set(&mut cx, 6_804);
+    settle(&cx, |app| {
+        props.read(app).pending.is_empty() && spacing(app).is_some_and(|pair| pair.0 > 11_990)
+    });
+    assert_eq!(refused.get(), 1);
+}
+
+/// A new value past the usual limits is taken too.
+#[test]
+fn a_line_spacing_past_the_limits_takes_a_new_value() {
+    for (held, state, keys, after) in [
+        (r#"fo:line-height="1200%""#, "0,1200", "1 0", "0,1000"),
+        (
+            r#"style:line-height-at-least="400pt""#,
+            "1,1411",
+            "3 0 0",
+            "1,1058",
+        ),
+        (r#"fo:line-height="400pt""#, "3,1411", "3 0 0", "3,1058"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some((_docs, props)) = opened(&mut cx, dir.path(), held) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let spacing = |app: &gpui::App| props.read(app).state(".uno:LineSpacing", app);
+        settle(&cx, |app| {
+            spacing(app).is_some_and(|now| now.starts_with(state))
+        });
+        let (_, shown) = cx.add_window_view(|_, _| Spacing(props.clone()));
+        shown.update(|window, _| window.activate_window());
+        shown.update(|window, cx| window.draw(cx).clear(cx));
+        visit_next(shown);
+        visit_next(shown);
+        shown.simulate_keystrokes(ely_gpui_component::secondary!("a"));
+        shown.simulate_keystrokes(keys);
+        shown.update(|window, cx| window.blur(cx));
+        shown.update(|window, cx| window.draw(cx).clear(cx));
+        shown.run_until_parked();
+        settle(&cx, |app| {
+            spacing(app).is_some_and(|now| now.starts_with(after))
+        });
+    }
 }
 
 /// Moves on to the next stop and paints it.

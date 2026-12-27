@@ -193,8 +193,9 @@ pub(super) const ROWS: &[Command] = &[
         "paragraph.spacing",
         ".uno:ULSpacing",
         &[
-            Arg::Int("ULSpacing.TopMargin", "long", 0, 10_000),
-            Arg::Int("ULSpacing.BottomMargin", "long", 0, 10_000),
+            // The kernel holds 65535 twips a side.
+            Arg::Int("ULSpacing.TopMargin", "long", 0, 115_596),
+            Arg::Int("ULSpacing.BottomMargin", "long", 0, 115_596),
         ],
         Check::Undoable,
     ),
@@ -203,7 +204,7 @@ pub(super) const ROWS: &[Command] = &[
         ".uno:LineSpacing",
         &[
             Arg::Int("LineSpacing.Mode", "short", 0, 3),
-            Arg::Int("LineSpacing.Height", "short", 1, 10_000),
+            Arg::Int("LineSpacing.Height", "short", 1, 32_767),
         ],
         Check::Undoable,
     ),

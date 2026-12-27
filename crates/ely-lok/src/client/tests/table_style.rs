@@ -316,6 +316,36 @@ fn a_table_takes_a_name_and_can_be_renamed() {
     assert_eq!(formula(&mut worker), "=SUM(Sales[Amount])");
 }
 
+/// The set folds U+212A to k; upper case does not.
+#[test]
+fn a_name_the_set_holds_folded_is_taken() {
+    if skip() {
+        return;
+    }
+    let (_dir, mut worker, doc) = open_book(&book());
+    for (area, name) in [("A1:B3", "Costs"), ("F1:G3", "SalesK")] {
+        worker
+            .run(&doc, "table.style", &[area, STYLE, "", name])
+            .expect("formats");
+    }
+    worker
+        .run(&doc, "cell.set", &["S!D2", "=SUM(Costs[Amount])"])
+        .expect("the sum");
+    let before = both(&mut worker, &doc, "S!D2");
+    let refused = worker
+        .run(&doc, "table.rename", &["Costs", "Sales\u{212A}"])
+        .expect_err("the name is taken");
+    assert!(crate::is_refused(&refused), "{refused}");
+    let mut names: Vec<String> = sheet::read_tables(&mut worker, &doc)
+        .expect("the tables")
+        .into_iter()
+        .map(|table| table.name)
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Costs", "SalesK"]);
+    assert_eq!(both(&mut worker, &doc, "S!D2"), before);
+}
+
 /// The shown text and the formula of `address`.
 fn both(worker: &mut Worker, doc: &Doc, address: &str) -> (String, String) {
     let read = worker

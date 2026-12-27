@@ -348,3 +348,97 @@ fn the_markup_switch_strikes_deletions_in_place_or_takes_them_out() {
         "the words are deleted, tracked"
     );
 }
+
+#[test]
+fn nothing_edits_the_document_under_its_original() {
+    use crate::props::bar_tests::{frames, typed};
+    use crate::{format, insert, menu, objects, refs};
+    use ely_gpui_component::secondary;
+    use gpui::{Action, AppContext as _};
+
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "Plain words") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    cx.update(format::bind_keys);
+    let review = panel(&mut cx, &docs);
+    cx.update(|app| review.update(app, |review, cx| review.show_as("original", cx)));
+    settle(&cx, |app| review.read(app).original.is_some());
+    frames(&mut shown);
+    let (view, doc) = cx.update(|app| {
+        let tab = docs.read(app).active_tab().expect("a tab");
+        (tab.view.clone(), tab.doc.clone())
+    });
+    let original = cx
+        .update(|app| review.read(app).original_view())
+        .expect("the original shows");
+    settle(&cx, |app| !original.read(app).pages().is_empty());
+    let (undo, pages, .., shows) = cx.update(|app| docs.read(app).menu_now(app));
+    assert_eq!((undo, pages, shows), ((false, false), false, true));
+
+    shown.update(|window, app| {
+        let focus = original.read(app).focus_handle().clone();
+        window.focus(&focus, app);
+    });
+    frames(&mut shown);
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("pasted".into()));
+    settled(&cx, &docs);
+    let before = cx.update(|app| view.read(app).edited());
+    for keys in [
+        secondary!("b"),
+        secondary!("l"),
+        secondary!("alt-1"),
+        secondary!("shift-space"),
+        secondary!("shift-v"),
+        secondary!("z"),
+    ] {
+        shown.simulate_keystrokes(keys);
+    }
+    let actions: [Box<dyn Action>; 16] = [
+        Box::new(format::FormatBold),
+        Box::new(format::CaseUpper),
+        Box::new(insert::StyleHeading1),
+        Box::new(insert::InsertLineBreak),
+        Box::new(insert::InsertPageOfCount),
+        Box::new(insert::InsertPageNumber),
+        Box::new(insert::InsertTable),
+        Box::new(insert::InsertSectionBreak),
+        Box::new(objects::InsertEllipse),
+        Box::new(refs::InsertFootnote),
+        Box::new(refs::InsertBookmark),
+        Box::new(refs::InsertCaption),
+        Box::new(refs::InsertComment),
+        Box::new(menu::EditCut),
+        Box::new(menu::EditPaste),
+        Box::new(ely_office::Undo),
+    ];
+    for action in actions {
+        let name = action.name();
+        shown.update(|window, app| window.dispatch_action(action, app));
+        shown.run_until_parked();
+        assert!(cx.update(|app| docs.read(app).dialog.is_none()), "{name}");
+    }
+    let props = cx.update(|app| docs.read(app).props.clone());
+    cx.update(|app| {
+        props.update(app, |props, cx| {
+            ely_office::panel::Panel::run(props, "format.grow", &[], cx)
+        })
+    });
+    // Its find box types and copies, yet replaces nothing.
+    shown.dispatch_action(ely_office::FindReplace);
+    frames(&mut shown);
+    with_window(&mut cx, &docs, |docs, window, cx| {
+        let finder = docs.core.finder.as_mut().expect("the finder opens");
+        finder
+            .query
+            .update(cx, |query, cx| query.set_text("Plain", cx));
+        let field = cx.new(|cx| ely_gpui_component::forms::TextInput::new(window, cx));
+        docs.core.finder.as_mut().expect("open").replace = Some(field);
+        docs.replace(true, cx);
+    });
+    settled(&cx, &docs);
+    assert_eq!(cx.update(|app| view.read(app).edited()), before);
+    assert_eq!(body(&mut cx, &docs, &doc), ["Plain words"]);
+}

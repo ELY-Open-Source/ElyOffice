@@ -304,7 +304,7 @@ fn chords_and_menus_switch_marks_and_spelling() {
             && state(app, &docs, ".uno:SpellOnline").is_some()
     });
     let shows = |app: &gpui::App| {
-        let (_, _, _, marks, spell) = docs.read(app).menu_now(app);
+        let (_, _, _, marks, spell, _) = docs.read(app).menu_now(app);
         (marks, spell)
     };
     let (marks, spell) = cx.update(|app| shows(app));
@@ -359,4 +359,28 @@ fn style_chords_stay_on_the_page() {
         bindings.len()
     });
     assert_eq!(bound, 0, "the find box restyles nothing");
+}
+
+#[test]
+fn no_second_dialog_opens_over_the_new_style_prompt() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some((docs, mut shown)) = typed(&mut cx, dir.path(), "Title") else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    let props = cx.update(|app| docs.read(app).props.clone());
+    cx.update(|app| props.update(app, |props, _| props.naming = Some("ParagraphStyles")));
+    let opened = |app: &gpui::App| docs.read(app).dialog.is_some();
+    shown.dispatch_action(crate::status::WordCount);
+    shown.dispatch_action(crate::status::GoToPage);
+    assert!(!cx.update(|app| opened(app)), "the prompt stays alone");
+    shown.dispatch_action(ely_office::FindReplace);
+    assert!(cx.update(|app| docs.read(app).core.finder.is_none()));
+    cx.update(|app| props.update(app, |props, _| props.naming = None));
+    shown.dispatch_action(crate::status::WordCount);
+    assert!(
+        cx.update(|app| opened(app)),
+        "it opens once the prompt goes"
+    );
 }

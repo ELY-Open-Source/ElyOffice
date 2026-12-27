@@ -88,6 +88,22 @@ fn a_group_with_a_protected_cell_keeps_its_kind() {
         let kept = spark_in(&mut worker, &doc, cell).expect("still there");
         assert_eq!(kept.0, "line", "{cell}");
     }
+    // A copied sheet shares the group.
+    let at = worker.now(&doc).expect("the revision");
+    worker
+        .run(&at, "sheet.move", &["3", "true", "true"])
+        .expect("copies S");
+    let sheets = doc.sheets(&mut worker).expect("the sheets").list;
+    let copy = format!("{}!E2", sheets.last().expect("the copy").name);
+    assert_eq!(copy, "S_2!E2");
+    worker.run(&doc, "cell.goto", &[&copy]).expect("the copy");
+    let refused = worker
+        .run(&doc, "sparkline", &["change", &copy, "A2:B2", "column"])
+        .expect_err("S is protected");
+    assert!(crate::is_refused(&refused), "{refused}");
+    let kept = spark_in(&mut worker, &doc, "S!E2").expect("still there");
+    assert_eq!(kept.0, "line");
+    worker.run(&doc, "cell.goto", &["S!E2"]).expect("S again");
     // Its own data is its own.
     worker
         .run(&doc, "sparkline", &["change", "E2", "A3:B3", "line"])

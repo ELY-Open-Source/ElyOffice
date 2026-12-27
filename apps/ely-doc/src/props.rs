@@ -72,6 +72,8 @@ pub struct Props {
     counting: Option<gpui::Task<()>>,
     /// The family a new style goes to: "1" or "2".
     naming: Option<&'static str>,
+    /// The read-only original covers the document.
+    locked: bool,
     /// Which paragraph styles the style pickers show.
     style_filter: styles::StyleFilter,
     /// The line the paragraph border buttons draw.
@@ -85,6 +87,11 @@ pub struct Props {
 
 impl EventEmitter<LokError> for Props {}
 
+/// A command was asked for under the original.
+pub struct Held;
+
+impl EventEmitter<Held> for Props {}
+
 impl Props {
     pub fn new(worker: Arc<Mutex<Worker>>) -> Self {
         Props {
@@ -96,11 +103,27 @@ impl Props {
             edited: 0,
             counting: None,
             naming: None,
+            locked: false,
             style_filter: styles::StyleFilter::Common,
             border_line: borders::Line::default(),
             tab_at: 1.0,
             pending: HashMap::new(),
             sheet_sent: None,
+        }
+    }
+
+    /// Whether the new-style prompt is open.
+    pub(crate) fn naming(&self) -> bool {
+        self.naming.is_some()
+    }
+
+    /// Greys every command while the original covers the document.
+    pub fn lock(&mut self, locked: bool, cx: &mut Context<Self>) {
+        if self.locked != locked {
+            self.locked = locked;
+            // Its prompt would name a style of the hidden document.
+            self.naming = None;
+            cx.notify();
         }
     }
 
@@ -284,26 +307,43 @@ impl Props {
 
     /// Sends one table command to the shown document.
     pub(crate) fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
+        self.sends(id, values, cx);
+    }
+
+    /// Runs `id`; false when it was refused unsent.
+    pub(super) fn sends(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) -> bool {
         let Some(shown) = &self.shown else {
-            return;
+            return false;
         };
         let at = shown.view.read(cx).read_at();
-        self.run_at(&at, id, values, cx);
+        self.run_at(&at, id, values, cx)
     }
 
     /// Runs `id` at `at`, the document its numbers came from.
-    pub(super) fn run_at(&mut self, at: &Doc, id: &str, values: &[&str], cx: &mut Context<Self>) {
+    pub(super) fn run_at(
+        &mut self,
+        at: &Doc,
+        id: &str,
+        values: &[&str],
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.locked {
+            log::info!("doc: {id} waits while the original shows");
+            cx.emit(Held);
+            return false;
+        }
         if id == "format.style" && values.get(1) == Some(&"ParagraphStyles") {
             self.style_applied();
         }
         let Some(shown) = &self.shown else {
-            return;
+            return false;
         };
         log::info!("doc: panel runs {id}");
         let sent = shown.view.update(cx, |view, _| view.run_at(at, id, values));
-        if let Err(error) = sent {
+        if let Err(error) = &sent {
             cx.emit(LokError(format!("{id}: {error}")));
         }
+        sent.is_ok()
     }
 
     /// A style from the selection; lists reload after.
@@ -373,6 +413,10 @@ impl Props {
 
 impl Render for Props {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.locked {
+            let said = Docs::text(cx, "doc.review.view.read_only", &[]);
+            return div().p_3().child(ely_office::panel::muted(said, cx));
+        }
         let grid = PropertyGrid::new("doc-props");
         let grid = if self.on_object(cx) {
             grid.group(self.object_group(cx))

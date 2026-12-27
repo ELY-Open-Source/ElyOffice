@@ -10,8 +10,15 @@ use crate::docs::Docs;
 /// The swatch's label without a color.
 const AUTOMATIC: &str = "office.props.automatic";
 
+/// States the toolbar shows as a value.
+const SHOWN: [&str; 3] = [".uno:CharFontName", ".uno:FontHeight", ".uno:StyleApply"];
+
 impl Panel for Props {
     fn state(&self, uno: &str, cx: &App) -> Option<SharedString> {
+        // Commands grey; the boxes keep naming what they show.
+        if self.locked && !SHOWN.contains(&uno) {
+            return Some("disabled".into());
+        }
         let view = self.shown.as_ref()?.view.read(cx);
         view.state(uno)
             .map(|state| SharedString::from(state.to_string()))
@@ -19,6 +26,13 @@ impl Panel for Props {
 
     fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
         Props::run(self, id, values, cx);
+    }
+
+    fn why<'a>(&self, why: &'a str) -> &'a str {
+        match self.locked {
+            true => "doc.review.view.read_only",
+            false => why,
+        }
     }
 
     fn refresh_fonts(&mut self, cx: &mut Context<Self>) {

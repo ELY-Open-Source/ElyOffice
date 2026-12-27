@@ -16,7 +16,36 @@ use crate::{
     text,
 };
 
-actions!(office, [Undo, Redo]);
+actions!(office, [Undo, Redo, Kept]);
+
+/// Binds the page's chords, kept from macOS's menu bar elsewhere.
+pub fn bind_page_keys(chords: Vec<KeyBinding>, cx: &mut App) {
+    let kept: Vec<KeyBinding> = chords
+        .iter()
+        .filter_map(|chord| match kept(chord, cx) {
+            Ok(binding) => Some(binding),
+            Err(error) => {
+                log::error!("office: a page chord has no counterpart: {error}");
+                None
+            }
+        })
+        .collect();
+    cx.bind_keys(kept);
+    cx.bind_keys(chords);
+}
+
+/// `chord` as the window's own, doing nothing.
+fn kept(chord: &KeyBinding, cx: &App) -> anyhow::Result<KeyBinding> {
+    let keys: Vec<String> = chord
+        .keystrokes()
+        .iter()
+        .map(|key| key.inner().unparse(cx.platform_info().os))
+        .collect();
+    let window = gpui::KeyBindingContextPredicate::parse(commands::CONTEXT)?;
+    let window = Some(std::rc::Rc::new(window));
+    let binding = KeyBinding::load(&keys.join(" "), Box::new(Kept), window, false, None, cx)?;
+    Ok(binding)
+}
 
 /// Command-Z, Shift-Command-Z; Ctrl+Y off the Mac.
 pub fn bind_undo_keys(cx: &mut App) {
@@ -64,11 +93,19 @@ pub trait Undoing: Host<Engine = Lok> {
     /// The window root, answering Undo and Redo.
     fn bind_undo(root: Div, cx: &mut Context<Self>) -> Div {
         root.on_action(
-            cx.listener(|host: &mut Self, _: &Undo, _, cx| host.run_active("edit.undo", &[], cx)),
+            cx.listener(|host: &mut Self, _: &Undo, _, cx| host.step_history("edit.undo", cx)),
         )
         .on_action(
-            cx.listener(|host: &mut Self, _: &Redo, _, cx| host.run_active("edit.redo", &[], cx)),
+            cx.listener(|host: &mut Self, _: &Redo, _, cx| host.step_history("edit.redo", cx)),
         )
+        .on_action(|_: &Kept, _, _| log::info!("office: the page's chord, off the page"))
+    }
+
+    /// Runs `id`, Undo or Redo, where edits are taken.
+    fn step_history(&mut self, id: &str, cx: &mut Context<Self>) {
+        if !self.refuses(cx) {
+            self.run_active(id, &[], cx);
+        }
     }
 }
 

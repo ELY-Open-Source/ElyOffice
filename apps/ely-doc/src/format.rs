@@ -81,7 +81,7 @@ pub fn menu(pages: bool, cx: &App) -> Menu {
 pub fn bind_keys(cx: &mut App) {
     // A field, box or dialog keeps these chords to itself.
     let page = Some(ely_lok::CONTEXT);
-    cx.bind_keys([
+    let chords = vec![
         KeyBinding::new(secondary!("b"), FormatBold, page),
         KeyBinding::new(secondary!("i"), FormatItalic, page),
         KeyBinding::new(secondary!("u"), FormatUnderline, page),
@@ -97,7 +97,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("5"), Spacing15, page),
         KeyBinding::new(secondary!("2"), Spacing2, page),
         KeyBinding::new(secondary!("shift-l"), ToggleBullets, page),
-    ]);
+    ];
+    ely_office::bind_page_keys(chords, cx);
 }
 
 macro_rules! run {
@@ -172,6 +173,24 @@ mod tests {
         });
     }
 
+    /// Every chord that acts on the page alone.
+    const OFF_PAGE: [&str; 14] = [
+        secondary!("b"),
+        secondary!("i"),
+        secondary!("u"),
+        secondary!(">"),
+        secondary!("<"),
+        "ctrl-space",
+        secondary!("l"),
+        secondary!("r"),
+        secondary!("j"),
+        secondary!("1"),
+        secondary!("5"),
+        secondary!("2"),
+        secondary!("shift-l"),
+        secondary!("shift-space"),
+    ];
+
     #[test]
     fn format_chords_change_the_page_alone() {
         let dir = tempfile::tempdir().expect("a temp dir");
@@ -230,18 +249,32 @@ mod tests {
                     .iter()
                     .any(|binding| binding.action().name().starts_with("doc::"))
             };
-            [
-                secondary!("b"),
-                secondary!("l"),
-                secondary!("1"),
-                secondary!(">"),
-                "ctrl-space",
-            ]
-            .map(|keys| (keys, taken(keys)))
+            OFF_PAGE.map(|keys| (keys, taken(keys)))
         });
         for (keys, taken) in bound {
             assert!(!taken, "{keys} would change the page behind the box");
         }
+        let edits = |app: &gpui::App| {
+            let docs = docs.read(app);
+            docs.active_tab().expect("open").view.read(app).edited()
+        };
+        crate::tests::settled(&cx, &docs);
+        let before = cx.update(|app| edits(app));
+        for keys in OFF_PAGE {
+            shown.simulate_keystrokes(keys);
+            // macOS runs a menu's chord nobody took.
+            let left = shown.update(|window, app| {
+                let key = gpui::Keystroke::parse(keys).expect("a chord");
+                let (bindings, _) = app
+                    .key_bindings()
+                    .borrow()
+                    .bindings_for_input(&[key], &window.context_stack());
+                bindings.is_empty()
+            });
+            assert!(!left, "{keys} is left to the menu bar");
+        }
+        crate::tests::settled(&cx, &docs);
+        assert_eq!(cx.update(|app| edits(app)), before, "the page is as it was");
     }
 
     #[test]

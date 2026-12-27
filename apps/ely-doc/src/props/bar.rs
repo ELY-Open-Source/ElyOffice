@@ -43,7 +43,7 @@ impl Props {
             return div().into_any_element();
         };
         let (undo, redo) = ely_office::undo_able(shown.view.read(cx));
-        let why = "doc.why.selection";
+        let why = self.why("doc.why.selection");
         let mark = |props: &Self, command: &'static str, icon, tip, cx: &Context<Self>| {
             let button = toggle(props, command, (Some(icon), ""), (tip, why), cx);
             div()

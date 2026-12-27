@@ -1,0 +1,216 @@
+From: Ely Office
+Subject: Calc: table names, formula steps and sparkline groups as the kernel reads them
+
+A table's new name is free only when the set that holds the tables says
+so: it folds U+212A to k, upper case does not. The old table goes once
+the new one is in.
+
+A formula step holds its value in every call around the part, not the
+nearest alone: IF(1,A1,0) gives ISREF a reference. LET and LAMBDA are
+taken whole, their names mean nothing outside them. A call that gives
+an array where one is wanted is not taken alone. A formula calculated
+always takes no steps.
+
+A sparkline group reaches the sheets copied from its own.
+
+diff --git a/sc/source/ui/unoobj/elyformula.cxx b/sc/source/ui/unoobj/elyformula.cxx
+index 08d947c..dd760ac 100644
+--- a/sc/source/ui/unoobj/elyformula.cxx
++++ b/sc/source/ui/unoobj/elyformula.cxx
+@@ -11,8 +11,11 @@
+ 
+ #include <formula/errorcodes.hxx>
+ #include <formula/funcvarargs.h>
++#include <formulacell.hxx>
++#include <o3tl/string_view.hxx>
+ #include <rtl/math.hxx>
+ #include <sfx2/lokhelper.hxx>
++#include <tokenarray.hxx>
+ #include <tools/json_writer.hxx>
+ 
+ #include <algorithm>
+@@ -217,27 +220,74 @@ struct Step
+ /// How many parts one step may try.
+ constexpr size_t STEP_TRIES = 16;
+ 
+-/// The innermost call around rPart; null without one.
+-const Part* lcl_Around(const std::vector<Part>& rParts, const Part& rPart)
++/// Whether rCall binds names that mean nothing outside it.
++bool lcl_Binds(const OUString& rFormula, const Part& rCall)
+ {
+-    // Inner calls come first.
+-    for (const Part& rCall : rParts)
+-        if (rCall.bCall && rCall.nStart < rPart.nStart && rCall.nStop > rPart.nStop)
+-            return &rCall;
+-    return nullptr;
++    const std::u16string_view aCall = rFormula.subView(rCall.nStart, rCall.nStop - rCall.nStart);
++    const std::u16string_view aName = o3tl::trim(aCall.substr(0, aCall.find(u'(')));
++    return o3tl::equalsIgnoreAsciiCase(aName, u"LET") || o3tl::equalsIgnoreAsciiCase(aName, u"LAMBDA");
+ }
+ 
++/// What the calls of one step give before it.
++class Calls
++{
++public:
++    Calls(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula, bool bMatrix)
++        : mrDoc(rDoc)
++        , mrPos(rPos)
++        , mrFormula(rFormula)
++        , mbMatrix(bMatrix)
++    {
++    }
++
++    /// Whether calls around rPart give the same with aValue there.
++    bool keep(const std::vector<Part>& rParts, const Part& rPart, const OUString& aValue)
++    {
++        // Inner calls come first.
++        for (const Part& rCall : rParts)
++        {
++            if (!rCall.bCall || rCall.nStart >= rPart.nStart || rCall.nStop <= rPart.nStop)
++                continue;
++            const OUString aCall = "=" + mrFormula.copy(rCall.nStart, rCall.nStop - rCall.nStart);
++            auto it = maBefore.find(rCall.nStart);
++            if (it == maBefore.end())
++                it = maBefore.emplace(rCall.nStart, lcl_OfFormula(mrDoc, mrPos, aCall, mbMatrix)).first;
++            const OUString aAfter = aCall.replaceAt(rPart.nStart - rCall.nStart + 1,
++                                                    rPart.nStop - rPart.nStart, aValue);
++            if (!(lcl_OfFormula(mrDoc, mrPos, aAfter, mbMatrix) == it->second))
++                return false;
++        }
++        return true;
++    }
++
++private:
++    ScDocument& mrDoc;
++    const ScAddress& mrPos;
++    const OUString& mrFormula;
++    bool mbMatrix;
++    std::map<sal_Int32, Result> maBefore;
++};
++
+ /// The next part whose value leaves the result the same.
+ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula, bool bMatrix,
+               const Result& rWant, const Result& rCell)
+ {
+     // RAND() and NOW() differ at each calculation: no steps.
+-    if (bMatrix || rWant == rCell)
++    ScFormulaCell* pCell = rDoc.GetFormulaCell(rPos);
++    const bool bAlways = pCell && pCell->GetCode()->IsRecalcModeAlways();
++    if (!bAlways && (bMatrix || rWant == rCell))
+     {
+         const std::vector<Part> aParts = lcl_Parts(rFormula, rDoc, rPos);
++        Calls aCalls(rDoc, rPos, rFormula, bMatrix);
+         size_t nTries = 0;
+         for (const Part& rPart : aParts)
+         {
++            // A name LET binds has no value outside it.
++            if (std::any_of(aParts.begin(), aParts.end(), [&](const Part& rCall) {
++                    return rCall.bCall && rCall.nStart < rPart.nStart && rCall.nStop > rPart.nStop
++                           && lcl_Binds(rFormula, rCall);
++                }))
++                continue;
+             // No text stands for an empty cell.
+             if (!rPart.bCall && rDoc.GetCellType(rPart.aCell) == CELLTYPE_NONE)
+                 continue;
+@@ -250,17 +300,14 @@ Step lcl_Step(ScDocument& rDoc, const ScAddress& rPos, const OUString& rFormula,
+                 = rPart.bCall ? lcl_OfFormula(rDoc, rPos, "=" + rFormula.copy(rPart.nStart, nLength),
+                                               bMatrix)
+                               : lcl_OfCell(rDoc, rPart.aCell);
++            // LEN(A1:A3) is one length alone, three inside SUMPRODUCT.
++            if (rPart.bCall && !bMatrix
++                && !(aPart == lcl_OfFormula(rDoc, rPos, "=" + rFormula.copy(rPart.nStart, nLength), true)))
++                continue;
+             const OUString aValue = aPart.literal();
+             // ISREF(A1) is not ISREF(2), whatever the whole gives.
+-            if (const Part* pCall = lcl_Around(aParts, rPart))
+-            {
+-                const OUString aCall = "=" + rFormula.copy(pCall->nStart, pCall->nStop - pCall->nStart);
+-                if (!(lcl_OfFormula(rDoc, rPos, aCall, bMatrix)
+-                      == lcl_OfFormula(rDoc, rPos,
+-                                       aCall.replaceAt(rPart.nStart - pCall->nStart + 1, nLength, aValue),
+-                                       bMatrix)))
+-                    continue;
+-            }
++            if (!aCalls.keep(aParts, rPart, aValue))
++                continue;
+             if (lcl_OfFormula(rDoc, rPos, rFormula.replaceAt(rPart.nStart, nLength, aValue), bMatrix)
+                 == rWant)
+                 return { rPart.nStart, rPart.nStop, aValue, false };
+diff --git a/sc/source/ui/view/cellsh3.cxx b/sc/source/ui/view/cellsh3.cxx
+index 586278e..73acf89 100644
+--- a/sc/source/ui/view/cellsh3.cxx
++++ b/sc/source/ui/view/cellsh3.cxx
+@@ -334,25 +334,33 @@ static bool lcl_ElyFreeTableName(ScDocument& rDoc, const OUString& rName)
+     // Tables and defined names share one set of names.
+     const OUString aUpper = ScGlobal::getCharClass().uppercase(rName);
+     const ScRangeName* pNames = rDoc.GetRangeName();
+-    return !rDoc.GetDBCollection()->getNamedDBs().findByUpperName(aUpper)
+-           && !(pNames && pNames->findByUpperName(aUpper));
++    if (pNames && pNames->findByUpperName(aUpper))
++        return false;
++    // As the tables' own set compares them.
++    for (const auto& pTable : rDoc.GetDBCollection()->getNamedDBs())
++        if (ScGlobal::GetTransliteration().compareString(pTable->GetUpperName(), aUpper) == 0)
++            return false;
++    return true;
+ }
+ 
+ /// Ely: a table's new name; references name it by index.
+-static void lcl_ElyNameTable(ScDocShell& rShell, const OUString& rOld, const OUString& rNew)
++static bool lcl_ElyNameTable(ScDocShell& rShell, const OUString& rOld, const OUString& rNew)
+ {
+     ScDBCollection::NamedDBs& rNamed = rShell.GetDocument().GetDBCollection()->getNamedDBs();
+     const auto it = rNamed.findByUpperName2(ScGlobal::getCharClass().uppercase(rOld));
+     if (it == rNamed.end())
+-        return;
++        return false;
+     // A copy keeps the index, so no formula compiles again.
+     auto pTable = std::make_unique<ScDBData>(rNew, **it);
+     // XML columns stay mapped: the old table ends here.
+     for (const TableColumnModel& rModel : (*it)->GetTableColumnModel())
+         pTable->SetTableColumnModel(const_cast<TableColumnModel&>(rModel));
++    // The old table goes once the new one is in.
++    if (!rNamed.insert(std::move(pTable)))
++        return false;
+     rNamed.erase(it);
+-    rNamed.insert(std::move(pTable));
+     SfxGetpApp()->Broadcast(SfxHint(SfxHintId::ScDbAreasChanged));
++    return true;
+ }
+ 
+ namespace
+@@ -402,7 +410,8 @@ static bool lcl_ElyRenameTable(ScDocShell& rShell, const OUString& rOld, const O
+         return false;
+     ScDocShellModificator aModificator(rShell);
+     const OUString aOld = pTable->GetName();
+-    lcl_ElyNameTable(rShell, aOld, rNew);
++    if (!lcl_ElyNameTable(rShell, aOld, rNew))
++        return false;
+     if (rDoc.IsUndoEnabled())
+         rShell.GetUndoManager()->AddUndoAction(
+             std::make_unique<ScUndoElyTableName>(rShell, aOld, rNew));
+@@ -472,15 +481,19 @@ static bool lcl_ElySparkline(ScTabViewShell& rView, std::u16string_view aVerb, c
+         || (oData->aStart.Col() != oData->aEnd.Col() && oData->aStart.Row() != oData->aEnd.Row()))
+         return false;
+     sc::SparklineAttributes aAttributes = pSpark->getSparklineGroup()->getAttributes();
+-    // The kind is the whole group's, protected cells included.
+-    if (aAttributes.getType() != eType)
+-        for (const auto& pOther :
+-             rDoc.GetSparklineList(oPlace->aStart.Tab())->getSparklinesFor(pSpark->getSparklineGroup()))
++    // The kind is the whole group's, copied sheets' cells included.
++    for (SCTAB nTab = 0; aAttributes.getType() != eType && nTab < rDoc.GetTableCount(); ++nTab)
++    {
++        sc::SparklineList* pList = rDoc.GetSparklineList(nTab);
++        if (!pList)
++            continue;
++        for (const auto& pOther : pList->getSparklinesFor(pSpark->getSparklineGroup()))
+         {
+-            const ScRange aAt(pOther->getColumn(), pOther->getRow(), oPlace->aStart.Tab());
++            const ScRange aAt(pOther->getColumn(), pOther->getRow(), nTab);
+             if (!ScEditableTester::CreateAndTestRange(rDoc, aAt, sc::EditAction::Unknown).IsEditable())
+                 return false;
+         }
++    }
+     SfxUndoManager* pUndo = rShell.GetUndoManager();
+     pUndo->EnterListAction(ScResId(STR_UNDO_EDIT_SPARKLINE), OUString(), 0, rView.GetViewShellId());
+     bool bDone = rShell.GetDocFunc().ChangeSparkline(pSpark, oPlace->aStart.Tab(), ScRangeList(*oData));

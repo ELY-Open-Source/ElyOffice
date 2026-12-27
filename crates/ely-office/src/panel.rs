@@ -37,6 +37,10 @@ pub trait Panel: Sized + 'static {
     fn state(&self, uno: &str, cx: &App) -> Option<SharedString>;
     /// Runs table command `id` on the document.
     fn run(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>);
+    /// Why a command is off; `why` unless overruled.
+    fn why<'a>(&self, why: &'a str) -> &'a str {
+        why
+    }
     /// Reads the kernel's font list again (#183).
     fn refresh_fonts(&mut self, cx: &mut Context<Self>);
 }
@@ -65,6 +69,7 @@ pub fn toggle<P: Panel>(
     cx: &Context<P>,
 ) -> AnyElement {
     let this = cx.entity();
+    let why = panel.why(why);
     let state = panel.state(uno_of(command), cx);
     let mut item = ToggleItem::new(command);
     if let Some(icon) = icon {

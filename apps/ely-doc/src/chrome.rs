@@ -35,8 +35,10 @@ impl Docs {
         let status = status.when_some(locked, |status, said| {
             status.left(StatusBarItem::new("doc-read-only").label(said))
         });
+        // The original's words are not the document's.
         let count = self
             .active_tab()
+            .filter(|_| !self.behind_original(cx))
             .and_then(|tab| tab.extra.counts)
             .map(|counts| {
                 // The kernel counts selected words only; none reads as none.
@@ -129,7 +131,11 @@ impl Docs {
             .active_tab()
             .map(|tab| (tab.view.clone(), tab.doc.clone(), tab.work.clone()));
         let tab = shown.as_ref().map(|(view, doc, _)| (view, doc));
-        self.props.update(cx, |props, cx| props.show(tab, cx));
+        let locked = self.behind_original(cx);
+        self.props.update(cx, |props, cx| {
+            props.show(tab, cx);
+            props.lock(locked, cx);
+        });
         let tab = shown
             .as_ref()
             .map(|(view, doc, work)| (view, doc, work.as_path()));
@@ -147,6 +153,13 @@ impl Docs {
         let Some(tab) = self.tab(id) else {
             return;
         };
+        // With a selection the status holds the selection's count alone.
+        let selected = tab
+            .extra
+            .counts
+            .is_some_and(|counts| counts.selected_words > 0);
+        let edits = selected.then(|| view.read(cx).changes());
+        let state = (state, edits);
         // The kernel reports its count only once the status moves.
         let asked = tab.extra.counted.as_ref() == Some(&state);
         if tab.extra.counting || asked {

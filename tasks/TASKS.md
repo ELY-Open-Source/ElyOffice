@@ -5038,6 +5038,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - `cargo deny` 不核 path 副本，它一直是绿的，不能当作修好的证据
   - 完成标准：Linux 上 `tests/scripts/vendor-tests.sh` 过，审查通过
   - 已改（b0c7340e，本机，未审）；待办：随下一批送审
+- [ ] R31.53 审阅的“原稿”在前时，查找框搜的是后面的可编辑文档：数到的是它的匹配，跳转也只移动它，屏幕上看不出变化。先前就有，R31.36 审查时查出；替换已拦住（R31.36）
+  - 完成标准：原稿在前时，查找数的与跳到的都是原稿里的文字，回到修订标记后重新数；一条测试以两份文字不同的文档证明；去掉修复即败
+  - 依赖：R31.36。文件：`crates/ely-office/src/find.rs`、`apps/ely-doc/src/review/views.rs`
 - [x] R31.28 合 23 个 PR 之前：一张表列出各 PR 加的快捷键、菜单项与命令，查互相之间和与现有绑定的冲突；重复的功能（格式标记 #278、#281，域 #280、#292，编辑菜单 #281、#296）各定由哪个 PR 承载；内核补丁重新编号
   - 查（2026-12-27）：#278、#289、#293、#294 都带内核补丁且都从 0260 编起，合的时候接着 0259 依次重编号；23 个都许维护者改分支，冲突、重复与编号由 lead 改，不等作者
   - 查：23 个的 checks、Ubuntu 与 Windows 都过；未过的只有 macOS，都是没分到托管机器被取消。PR 的 CI 没有内核，验不到新加的内核命令，故每批合完在有内核的机器上跑一次全量
@@ -5149,7 +5152,11 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 覆盖已有迷你图先删后插，撤销即恢复原图；`undoing_one_put_over_others_brings_them_back`
     - 同组有受保护的单元格时不许改类型；`a_group_with_a_protected_cell_keeps_its_kind`
     - 双击：内核回报所选对象是不是图表，不是即不拦截；命中改用打印 twips，与选框同一单位；双击测试加形状一例
-  - 第 2 批第 2 轮审查打回 6 处（`tasks/reviews/R31-c-r2.md`）：R31.32 三处、R31.33、R31.34、R31.35 各一处，对过代码皆属实；第二次打回，已问 advisor，答复后改，再送末轮
+  - 第 2 批第 2 轮审查打回 6 处（`tasks/reviews/R31-c-r2.md`）：R31.32 三处、R31.33、R31.34、R31.35 各一处，对过代码皆属实；第二次打回，照规则问过 advisor，它另指出三处同类漏项，一并改。根因：预检用的判据不是执行者自己的。内核的改动在补丁 0271
+    - R31.32：命令没被接受就不记“已设”；离开没改过的段距框不写；三种行距都不再各自限值；帮助改“默认段落样式”。`leaving_a_field_keeps_a_value_past_its_limits`（另断言没有报错、没有留下未答复的值）、`a_refused_spacing_is_not_shown_as_set`、`a_line_spacing_past_the_limits_takes_a_new_value`
+    - R31.33：表名用表格集合自己的比较来查重；先放新表再删旧表，放不进就不改也不记撤销。只改大小写的改名仍算占用而拒绝（lead 定）
+    - R31.34：每换一步，外面每一层调用的值都要不变；`LET`、`LAMBDA` 整个当一步；当数组算与单独算不同的调用不单取；总是重算的公式（`RAND`、`NOW`，内核把 `OFFSET`、`INDIRECT` 也算在内的话同此）不分步
+    - R31.35：改类型前查所有工作表里的同组迷你图；`a_group_with_a_protected_cell_keeps_its_kind` 加复制工作表一段。图表双击的测试改点两个角，单位算错即败
 
 第 3 批：ElyDoc 的菜单与工具栏：
 - [ ] R31.36 外部 PR #281（OmarGonD，2026-12-26T15:46Z，head 616942c3，+406 −37）：格式标记、开始工具栏、编辑、视图与审阅操作、Word 样式快捷键。格式标记与样式键同 #278 重复，编辑菜单与 #296 重复；去向见 R31.28
@@ -5164,6 +5171,12 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 测试：`the_toolbar_sizes_clears_and_indents`、`a_narrow_window_scrolls_to_the_last_tool`（改前败）、`chords_and_menus_switch_marks_and_spelling`、`style_chords_stay_on_the_page`（改绑整个窗口即败）、`spelling_as_you_type_switches_off_and_on`
     - 测：ElyDoc 整套 313 过，`ely-lok` 的工具与命令 23 过，`ely-ui` 182 过，皆 0 败；整个工作区 clippy 零告警
     - 待办：帮助里的工具栏一条补上新按钮、拼写开关与快捷键，文案同第 3 批其余各条一起请 writer 写
+  - 第 3 批第 1 轮审查打回 R31.36 至 R31.40 各条（`tasks/reviews/R31-d-r1.md`），多数同一根因：审阅的“原稿”盖在上面时，命令仍发给后面的可编辑文档。改法：
+    - 外壳加一问 `Host::locked`（此刻不收改动的原因）；ElyDoc 的命令出口、格式面板与工具栏、撤销与重做、查找框的替换、引用与题注的对话框都先问它，原稿在前即提示只读；复制、全选作用于原稿
+    - 审查没点到、顺着同一根因查出的：撤销与重做、全部替换、“第 X 页共 Y 页”、题注、书签与公式的读取
+    - `nothing_edits_the_document_under_its_original`：原稿在前时按六个快捷键、派发十六个动作、跑一次面板命令、点一次全部替换，后面的文档一次编辑都没有
+    - 余下的（先前就有，不在本条）：原稿在前时查找搜的仍是后面的文档，另立 R31.53
+    - 变异检查（2026-12-27，本机，连同第 2 批末轮的三处）：命令出口、撤销与替换、面板、键的接住、新建样式提示、选区下的字数、被拒的段距、没改过的段距框、行距限值，九处各去掉一处，对应的测试都败
 - [ ] R31.37 外部 PR #288（OmarGonD，2026-12-26T20:11Z，head e1f76201，+298 −1）：格式菜单与 Word 格式快捷键
   - 读过 diff（e1f76201），不带内核补丁。合并时要改，前两处与 R31.31 打回过的同类：
     - 快捷键绑在整个窗口上，在查找框或对话框里按 Ctrl+B、Ctrl+L 会改到正文；改绑到文档画布
@@ -5172,7 +5185,8 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 测试直接跑命令，没有走菜单和快捷键；换成真按键
   - 已合入（本机，未审）：快捷键绑在文档画布上，字号键用 `>`、`<`；增减字号、缩进与清除格式同工具栏合用 `doc.bar.*` 五个键，去掉重复的
     - 没有文档时菜单项变灰；不做勾选：菜单状态一变就要重装整套菜单并重画窗口，光标每过一处格式都会触发，当前状态看工具栏（lead 定）
-    - 测试：`format_chords_change_the_page_alone`（每个快捷键真按，查找框里都不生效）、`the_format_menu_greys_without_pages`、`format_actions_apply_and_round_trip_through_docx` 改为派发菜单动作
+    - 测试：`format_chords_change_the_page_alone`（文档里真按九个；查找框里只查了五组绑定，第 1 轮审查指出后改为十四个逐个真按）、`the_format_menu_greys_without_pages`、`format_actions_apply_and_round_trip_through_docx` 改为派发菜单动作
+  - 第 1 轮审查：原稿下的快捷键同 R31.36。macOS 会把没人接的组合键交给菜单栏，查找框里按 Cmd+B 因此改到正文；`ely_office::bind_page_keys` 让这些键在文档以外由窗口接住而什么都不做，ElyShow 的同类键一并改；测试断言十四个键都不会留给菜单栏。没在 Mac 上真按过
 - [ ] R31.38 外部 PR #296（OmarGonD，2026-12-26T22:05Z，head e5531799，+118 −18）：粘贴纯文本快捷键与完整的编辑菜单。编辑菜单与 #281 重复
   - 读过 diff（e5531799），不带内核补丁。合并时要改：
     - `ctrl-shift-v` 绑在三个应用共用的 `LokView` 上，会盖掉 ElyTable 的“粘贴数值”；只在 ElyDoc 里绑（见 R31.28）
@@ -5182,6 +5196,7 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 编辑菜单的剪切、复制、粘贴、全选：焦点在输入框时归输入框，否则归文档；共用 `ely_office::menu::on_edit`。第 1 批合入的 ElyShow 编辑菜单（#297）有同样的毛病，一并改了
     - 测试：`the_edit_menu_acts_where_the_keyboard_is`（画出真的菜单栏来点）、`keys_typed_while_a_picked_tab_loads_reach_it` 加粘贴纯文本、ElyShow 的工具栏测试加一句；去掉分辨焦点的判断即败
     - 撤销与重做仍归文档：两项的灰色状态说的就是文档能否撤销
+  - 第 1 轮审查：原稿在前时编辑菜单整个变灰，查找框里也用不了；改为屏幕上有页面即可用，原稿上只能复制与全选；`nothing_edits_the_document_under_its_original` 断言三种菜单状态
 - [ ] R31.39 外部 PR #283（OmarGonD，2026-12-26T17:32Z，head 81eeef38，+177 −6）：字数对话框、审阅菜单项与快捷键
   - 读过 diff（81eeef38），不带内核补丁。合并时要改：
     - 字数还没读回来时对话框写 0；改为等读回来再写数，期间不显示假的数
@@ -5190,10 +5205,15 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
     - 测试只构造卡片、没有画；改为真按键打开并画出来
   - 已合入（本机，未审）：字数没读回来时显示“…”；已有对话框开着时，字数统计与“转到页”都不再换掉它（“转到页”原来也会）；没有文档时菜单项变灰；“关闭”改用共用键 `office.close`
     - 测试：`the_word_count_chord_draws_live_counts`（真按键并画出）、`counts_not_read_yet_are_no_zero`
+  - 第 1 轮审查打回 3 处：
+    - 有选区时内核只报选区的字数，别处加了字不会重读；有选区时改为随每次改动重读，`words_added_past_a_selection_are_counted`
+    - “新建样式”的提示开着时又开出第二个对话框；`no_second_dialog_opens_over_the_new_style_prompt`
+    - 原稿在前时状态栏仍显示后面文档的字数；改为不显示
 - [ ] R31.40 外部 PR #286（OmarGonD，2026-12-26T19:41Z，head 06f7af98，+392 −4）：形状库、换行符与特殊字符（不换行空格、不换行连字符、可选连字符）。不与 #278、#281 重复，见 R31.28
   - 读过 diff（06f7af98），不带内核补丁，形状与四个字符命令都是内核现成的。合并时改：快捷键绑在整个窗口上，改绑到文档画布；子菜单与“显示格式标记”开关同名，改名（文案请 writer 定）；测试直接调处理函数，改为真按键与派发菜单动作
   - 已合入（本机，未审）：测试 `shapes_and_special_characters_round_trip_through_docx`（查找框里按同一快捷键，正文里仍只有一个不间断空格）、`extra_shapes_lines_and_special_breaks_land_in_writer`
-    - 待办：子菜单新名与帮助，等 writer（write-r31-d-help-replies-20261227）
+    - 子菜单新名与帮助取自 writer（write-r31-d-help-replies-20261227），已放进八种语言与 `docs/help.md`
+  - 第 1 轮审查：原稿下的快捷键与菜单同 R31.36
 
 第 4 批：ElyDoc 的域、快捷键与审阅：
 - [ ] R31.41 外部 PR #280（OmarGonD，2026-12-26T15:29Z，head 17437177，+400 −3）：页码格式、页边距预设、插入域、小型大写。域与 #292 重复

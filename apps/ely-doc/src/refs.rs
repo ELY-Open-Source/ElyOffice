@@ -96,9 +96,12 @@ impl Docs {
         then: impl FnOnce(&mut Self, T, &mut Window, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) {
+        // What a dialog reads is the document's, not the original's.
+        if self.refuses(cx) {
+            return;
+        }
         let Some(tab) = self.active_tab() else {
-            let text = Docs::text(cx, "command.blocked.no_document", &[]);
-            return self.toast(text, Severity::Warning, cx);
+            return self.no_document(cx);
         };
         let id = tab.id;
         self.dialog_asked += 1;
@@ -237,11 +240,10 @@ impl Docs {
     }
 
     pub fn on_caption(&mut self, _: &InsertCaption, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(tab) = self.active_tab() else {
-            let text = Docs::text(cx, "command.blocked.no_document", &[]);
-            return self.toast(text, Severity::Warning, cx);
+        let Some(view) = self.displayed_view(cx) else {
+            return self.no_document(cx);
         };
-        let view = tab.view.read(cx);
+        let view = view.read(cx);
         let category = if view.object() {
             "Figure"
         } else if view.state(".uno:DeleteTable") == Some("enabled") {

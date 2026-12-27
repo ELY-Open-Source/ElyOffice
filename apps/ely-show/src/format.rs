@@ -129,6 +129,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("f"), ely_office::FindReplace, at),
         #[cfg(not(target_os = "macos"))]
         KeyBinding::new("ctrl-h", ely_office::FindReplace, at),
+    ]);
+    let chords = vec![
         KeyBinding::new("ctrl-m", crate::slides::NewSlide, strip),
         KeyBinding::new(secondary!("shift-d"), crate::slides::DuplicateSlide, strip),
         KeyBinding::new(secondary!("b"), FormatBold, slide),
@@ -148,7 +150,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("shift-l"), ToggleBullets, slide),
         KeyBinding::new(secondary!("g"), GroupObjects, slide),
         KeyBinding::new(secondary!("shift-g"), UngroupObjects, slide),
-    ]);
+    ];
+    ely_office::bind_page_keys(chords, cx);
 }
 
 macro_rules! run {

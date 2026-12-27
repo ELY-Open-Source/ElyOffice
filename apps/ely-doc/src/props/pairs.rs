@@ -53,6 +53,11 @@ impl Props {
             return;
         }
         let before = self.state(uno, cx).map(|state| state.to_string());
+        let values = [next.0.to_string(), next.1.to_string()];
+        // A refused pair gets no echo to clear it.
+        if !self.sends(command, &[&values[0], &values[1]], cx) {
+            return;
+        }
         self.pending
             .entry(uno)
             .or_insert(Sent {
@@ -61,8 +66,6 @@ impl Props {
             })
             .pairs
             .push(next);
-        let values = [next.0.to_string(), next.1.to_string()];
-        self.run(command, &[&values[0], &values[1]], cx);
     }
 
     /// Drops sent pairs the kernel has answered.

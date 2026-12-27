@@ -60,7 +60,7 @@ pub struct Finder {
 pub trait Finding: Host<Engine = crate::Lok> {
     fn on_find(&mut self, _: &FindReplace, window: &mut Window, cx: &mut Context<Self>) {
         // It would open under the dialog and take its keys.
-        if self.asking() {
+        if self.asking(cx) {
             return log::info!("{}: no find under a dialog", Self::KIND.app.slug());
         }
         let Some(tab) = self.active_tab() else {
@@ -231,6 +231,9 @@ pub trait Finding: Host<Engine = crate::Lok> {
 
     /// Replaces the chosen match, or every one; then counts again.
     fn replace(&mut self, every: bool, cx: &mut Context<Self>) {
+        if self.refuses(cx) {
+            return;
+        }
         let Some(finder) = self.here() else {
             return;
         };

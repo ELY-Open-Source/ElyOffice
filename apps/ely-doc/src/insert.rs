@@ -120,8 +120,12 @@ pub fn bind(root: Div, cx: &mut Context<Docs>) -> Div {
 }
 
 impl Docs {
-    /// Runs a command on the active document.
+    /// Runs a command on the active document, its original aside.
     pub(crate) fn run_active(&mut self, id: &str, values: &[&str], cx: &mut Context<Self>) {
+        // The review panel beside the original offers these too.
+        if self.behind_original(cx) && !id.starts_with("track.") {
+            return self.no_document(cx);
+        }
         let Some(tab) = self.active_tab() else {
             return self.no_document(cx);
         };
@@ -133,8 +137,16 @@ impl Docs {
         }
     }
 
-    /// Says a command needs an open document.
+    /// Whether the read-only original covers the document.
+    pub(crate) fn behind_original(&self, cx: &App) -> bool {
+        self.review.read(cx).original_view().is_some()
+    }
+
+    /// Says a command needs an open document, one to edit.
     pub(crate) fn no_document(&mut self, cx: &mut Context<Self>) {
+        if self.refuses(cx) {
+            return;
+        }
         let text = Docs::text(cx, "command.blocked.no_document", &[]);
         self.toast(text, Severity::Warning, cx);
     }
@@ -152,6 +164,9 @@ impl Docs {
     }
 
     pub fn on_insert_image(&mut self, _: &InsertImage, _: &mut Window, cx: &mut Context<Self>) {
+        if self.behind_original(cx) {
+            return self.no_document(cx);
+        }
         self.pick(false, cx, |docs, path, cx| {
             let url = ely_lok::file_url(&path);
             docs.run_active("image.insert", &[&url], cx)
@@ -288,15 +303,12 @@ impl Docs {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(tab) = self.active_tab() else {
+        let Some(view) = self.displayed_view(cx) else {
             return self.no_document(cx);
         };
         log::info!("doc: inserts page of count in the footer");
         // One kernel step: refused unless the cursor enters the footer.
-        let sent = tab
-            .view
-            .clone()
-            .update(cx, |view, _| view.run("footer.page_of_count", &[]));
+        let sent = view.update(cx, |view, _| view.run("footer.page_of_count", &[]));
         if let Err(error) = sent {
             let text = Docs::text(cx, "office.error.engine", &[("error", &error.to_string())]);
             self.toast(text, Severity::Danger, cx);

@@ -114,19 +114,19 @@ fn twips_of_cm(cm: f64) -> i32 {
     (cm * TWIPS_PER_CM).round() as i32
 }
 
-/// Converts custom line spacing to kernel arguments.
+/// Converts custom line spacing to kernel arguments; the field limits.
 pub(super) fn line_spacing_args(mode: LineMode, value: f64) -> (&'static str, String) {
     match mode {
         LineMode::Multiple => {
-            let percent = (value * 100.0).round().clamp(50.0, 1000.0) as i32;
+            let percent = (value * 100.0).round() as i32;
             ("0", percent.to_string())
         }
         LineMode::AtLeast => {
-            let mm100 = mm100_of_twips((value * 20.0).round() as i32).clamp(1, 10_000);
+            let mm100 = mm100_of_twips((value * 20.0).round() as i32);
             ("1", mm100.to_string())
         }
         LineMode::Exact => {
-            let mm100 = mm100_of_twips((value * 20.0).round() as i32).clamp(1, 10_000);
+            let mm100 = mm100_of_twips((value * 20.0).round() as i32);
             ("3", mm100.to_string())
         }
     }
@@ -551,6 +551,7 @@ impl Props {
             false => ("doc-props-above", "doc.props.above", upper),
         };
         let points = f64::from(mine) * 72.0 / 2540.0;
+        let shown = (!mixed).then(|| rounded(points, 1));
         let (min, max) = holding((0.0, 283.0), rounded(points, 1));
         let field = NumberInput::new(id, points)
             .label(Docs::text(cx, label, &[]))
@@ -559,6 +560,10 @@ impl Props {
             .precision(1)
             .size(ControlSize::Sm)
             .on_commit(move |points, _, cx| {
+                // Leaving the field untyped commits what it shows.
+                if shown == Some(rounded(points, 1)) {
+                    return;
+                }
                 let twips = (points * 20.0).round() as i32;
                 this.update(cx, |props, cx| props.set_spacing(below, twips, cx))
             });
@@ -619,7 +624,7 @@ impl Props {
                         // The kernel removes it only if still there.
                         let (at, mm100) = (at.to_string(), stop.position.to_string());
                         this.update(cx, |props, cx| {
-                            props.run_at(&read, "paragraph.untab", &[&at, &mm100], cx)
+                            props.run_at(&read, "paragraph.untab", &[&at, &mm100], cx);
                         })
                     })
                     .into_any_element()

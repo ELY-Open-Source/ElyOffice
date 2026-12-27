@@ -96,7 +96,7 @@ fn the_panel_formats_text_paragraphs_and_styles() {
             .tabs();
         let at = stops[0].position.to_string();
         props.update(app, |props, cx| {
-            props.run_at(&read, "paragraph.untab", &["0", &at], cx)
+            props.run_at(&read, "paragraph.untab", &["0", &at], cx);
         })
     });
     settle(&cx, |app| {
