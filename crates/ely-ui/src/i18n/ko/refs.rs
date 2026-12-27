@@ -77,6 +77,10 @@ pub(super) const KO: &[(&str, &str)] = &[
         "doc.formula.latex_other",
         "이 LaTeX 수식을 변환할 수 없습니다.",
     ),
+    (
+        "doc.formula.refused",
+        "이 수식을 적용할 수 없었습니다. 문서는 변경되지 않았습니다. 중첩이 너무 깊거나 이 위치에 수식을 넣을 수 없을 수 있습니다.",
+    ),
     ("doc.comment.title", "새 메모"),
     ("doc.comment.text", "메모"),
     ("doc.comment.empty", "메모를 쓰십시오."),

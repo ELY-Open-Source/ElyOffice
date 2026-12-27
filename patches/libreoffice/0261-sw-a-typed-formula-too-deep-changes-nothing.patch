@@ -1,0 +1,63 @@
+From: Ely Office
+Subject: sw: a typed formula too deep to lay out changes nothing
+
+InsertFormula typed the formula into the text, selected it, and had
+InsertOleObject hand it to a new object. Math throws std::range_error
+for a formula nested too deep, InsertOleObject catches only UNO
+exceptions, and the process ended. The object now takes the formula
+before the document is touched: if Math gives it up, nothing changes and
+no undo step is added, which Ely reports as a refusal.
+
+--- a/sw/source/uibase/wrtsh/wrtsh1.cxx
++++ b/sw/source/uibase/wrtsh/wrtsh1.cxx
+@@ -30,6 +30,7 @@
+ 
+ #include <hintids.hxx>
+ #include <optional>
++#include <stdexcept>
+ #include <sot/exchange.hxx>
+ #include <comphelper/classids.hxx>
+ #include <svx/xfillit0.hxx>
+@@ -741,6 +742,27 @@
+ 
+ void SwWrtShell::InsertFormula(const OUString& rFormula)
+ {
++    // Written first: one too deep to lay out changes nothing.
++    comphelper::EmbeddedObjectContainer aStore(comphelper::OStorageHelper::GetTemporaryStorage());
++    OUString aName;
++    const svt::EmbeddedObjectRef xObject(
++        aStore.CreateEmbeddedObject(SvGlobalName(SO3_SM_CLASSID).GetByteSequence(), aName),
++        embed::Aspects::MSOLE_CONTENT);
++    if (!svt::EmbeddedObjectRef::TryRunningState(xObject.GetObject()))
++        return;
++    // Its size comes from the document's printer.
++    if (uno::Reference<container::XChild> xChild{ xObject.GetObject(), uno::UNO_QUERY })
++        xChild->setParent(mxDoc->GetDocShell()->GetModel());
++    try
++    {
++        const uno::Reference<beans::XPropertySet> xSet(xObject->getComponent(), uno::UNO_QUERY_THROW);
++        xSet->setPropertyValue(u"Formula"_ustr, uno::Any(rFormula));
++    }
++    catch (const std::range_error& rError)
++    {
++        SAL_WARN("sw.ui", "a formula nested too deep: " << rError.what());
++        return;
++    }
+     StartUndo(SwUndoId::INSERT);
+     // A replaced formula's place: anchor, spacing, alignment.
+     std::optional<SfxItemSetFixed<RES_LR_SPACE, RES_UL_SPACE, RES_OPAQUE, RES_ANCHOR>> oPlace;
+@@ -761,13 +783,7 @@
+         GetCursor()->DeleteMark();
+         *GetCursor()->GetPoint() = *oPlace->Get(RES_ANCHOR).GetContentAnchor();
+     }
+-    const sal_Int32 nStart = GetCursor()->GetPoint()->GetContentIndex();
+-    Insert(rFormula);
+-    SwPaM* pCursor = GetCursor();
+-    pCursor->SetMark();
+-    pCursor->GetMark()->SetContent(nStart);
+-    SvGlobalName aName(SO3_SM_CLASSID);
+-    InsertObject(svt::EmbeddedObjectRef(), &aName);
++    InsertObject(xObject, nullptr);
+     if (oPlace)
+     {
+         const SwFormatAnchor& rOld = oPlace->Get(RES_ANCHOR);

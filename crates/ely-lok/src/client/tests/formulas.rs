@@ -534,6 +534,44 @@ fn a_formula_set_after_a_refusal_outlives_the_cache() {
 }
 
 #[test]
+fn a_typed_formula_too_deep_changes_nothing() {
+    if install().is_none() {
+        return eprintln!("SKIP: no pinned LOK build");
+    }
+    let (_dir, mut worker, doc) = open(TEXT);
+    for _ in 0..5 {
+        worker.post_key(&doc, 0, EXTEND).expect("a key");
+    }
+    let start = std::time::Instant::now();
+    while doc.selection_text(&mut worker).expect("the selection") != "first" {
+        assert!(start.elapsed() < HANG, "five letters get selected");
+    }
+    let (body, before) = (lines(&mut worker, &doc), steps(&mut worker, &doc));
+    let long = vec!["a"; 20_000].join(" + ");
+    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+    for formula in [&deep, &long] {
+        let refused = worker
+            .run(&doc, "formula.insert", &[formula])
+            .expect_err("too deep");
+        assert!(crate::is_nothing(&refused), "{refused}");
+        assert_eq!(lines(&mut worker, &doc), body);
+        assert_eq!(steps(&mut worker, &doc), before, "no step");
+        let kept = doc.selection_text(&mut worker).expect("the selection");
+        assert_eq!(kept, "first", "the selection stays");
+    }
+    // The next goes over the selection, and is selected itself.
+    worker
+        .run(&doc, "formula.insert", &["a over b"])
+        .expect("one that fits");
+    assert_eq!(listed(&mut worker, &doc), ["a over b"]);
+    worker
+        .run(&doc, "formula.insert", &[&deep])
+        .expect_err("over a formula");
+    assert_eq!(listed(&mut worker, &doc), ["a over b"], "it stays");
+    assert_eq!(steps(&mut worker, &doc), before + 1);
+}
+
+#[test]
 fn what_goes_after_a_match_stays_in_its_section() {
     if install().is_none() {
         return eprintln!("SKIP: no pinned LOK build");

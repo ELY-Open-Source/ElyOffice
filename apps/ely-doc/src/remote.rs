@@ -190,15 +190,8 @@ impl Docs {
                             return Ok(Err(why));
                         }
                         // The style exists, so a refusal means no match.
-                        Ok(worker
-                            .run(doc, "text.format", &[&find, &fields])
-                            .map_err(|error| {
-                                log::info!(
-                                    "doc: another program's format took nothing: {}",
-                                    ely_lok::logged(&error)
-                                );
-                                nothing
-                            }))
+                        let done = worker.run(doc, "text.format", &[&find, &fields]);
+                        formula::answered(done, &nothing)
                     },
                     ely_office::wrote_checked,
                     move |_, done, _, _| {
@@ -217,20 +210,13 @@ impl Docs {
                 let (cells, after, header) = (cells.clone(), after.clone(), header.clone());
                 self.write_in(
                     id,
-                    move |worker, doc| match worker.run(
-                        doc,
-                        "text.table",
-                        &[&cells, &after, &header],
-                    ) {
+                    move |worker, doc| {
+                        let done = worker.run(doc, "text.table", &[&cells, &after, &header]);
                         // DATA was checked; a refusal after FIND means no match.
-                        Err(error) if !after.is_empty() => {
-                            log::info!(
-                                "doc: another program's table found no place: {}",
-                                ely_lok::logged(&error)
-                            );
-                            Ok(Err(nothing))
+                        if after.is_empty() {
+                            return done.map(Ok);
                         }
-                        done => done.map(Ok),
+                        formula::answered(done, &nothing)
                     },
                     ely_office::wrote_checked,
                     move |_, done, _, _| {
@@ -258,15 +244,8 @@ impl Docs {
                         if !after.is_empty() && !joined(&body(worker, doc)?).contains(&after) {
                             return Ok(Err(nothing));
                         }
-                        Ok(worker
-                            .run(doc, "text.image", &[&url, &after, &width])
-                            .map_err(|error| {
-                                log::info!(
-                                    "doc: another program's picture was not read: {}",
-                                    ely_lok::logged(&error)
-                                );
-                                unread
-                            }))
+                        let done = worker.run(doc, "text.image", &[&url, &after, &width]);
+                        formula::answered(done, &unread)
                     },
                     ely_office::wrote_checked,
                     move |_, done, _, _| {

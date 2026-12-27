@@ -89,6 +89,10 @@ pub(super) const ES: &[(&str, &str)] = &[
         "doc.formula.latex_other",
         "No se puede convertir esta fórmula LaTeX.",
     ),
+    (
+        "doc.formula.refused",
+        "No se pudo aplicar esta fórmula; el documento no cambió. Puede estar anidada con demasiada profundidad o este lugar puede no admitir fórmulas.",
+    ),
     ("doc.comment.title", "Nuevo comentario"),
     ("doc.comment.text", "Comentario"),
     ("doc.comment.empty", "Escriba el comentario."),

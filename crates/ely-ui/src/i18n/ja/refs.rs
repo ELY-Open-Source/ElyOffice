@@ -86,6 +86,10 @@ pub(super) const JA: &[(&str, &str)] = &[
         "doc.formula.latex_other",
         "この LaTeX 数式を変換できません。",
     ),
+    (
+        "doc.formula.refused",
+        "この数式を適用できませんでした。文書は変更されていません。入れ子が深すぎるか、この位置に数式を入れられない可能性があります。",
+    ),
     ("doc.comment.title", "新しいコメント"),
     ("doc.comment.text", "コメント"),
     ("doc.comment.empty", "コメントを入力してください。"),

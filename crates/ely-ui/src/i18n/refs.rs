@@ -77,6 +77,10 @@ pub(super) const EN: &[(&str, &str)] = &[
         "doc.formula.latex_other",
         "Cannot convert this LaTeX formula.",
     ),
+    (
+        "doc.formula.refused",
+        "Could not apply this formula; the document is unchanged. It may be nested too deeply, or this place may not allow formulas.",
+    ),
     ("doc.comment.title", "New Comment"),
     ("doc.comment.text", "Comment"),
     ("doc.comment.empty", "Write the comment."),
@@ -158,6 +162,10 @@ pub(super) const ZH_CN: &[(&str, &str)] = &[
     ),
     ("doc.formula.latex_unread", "无法解析此 LaTeX 公式。"),
     ("doc.formula.latex_other", "无法转换此 LaTeX 公式。"),
+    (
+        "doc.formula.refused",
+        "未能应用此公式，文档未改动。可能是嵌套过深，或当前位置不能放公式。",
+    ),
     ("doc.comment.title", "新批注"),
     ("doc.comment.text", "批注"),
     ("doc.comment.empty", "请写批注内容。"),

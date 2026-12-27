@@ -595,6 +595,40 @@ fn a_picture_lands_at_the_end_or_after_a_match_sized_in_one_step() {
 }
 
 #[test]
+fn a_stopped_engine_is_not_told_as_no_match() {
+    for words in [
+        &["table.insert", "a", "first", "false"][..],
+        &["format", "first", "on\t\t\t\t\t\t"],
+        &["image.insert", "file:///a.png", "", "", "a.png"],
+    ] {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let mut cx = TestAppContext::single();
+        let Some(docs) = docs(&mut cx, dir.path()) else {
+            eprintln!("SKIP: no LOK build");
+            return;
+        };
+        let id = blank(&mut cx, &docs);
+        type_into(&mut cx, &docs, "first");
+        let path = dir.path().join("doc.odt");
+        with_window(&mut cx, &docs, |docs, window, cx| {
+            docs.write_as(id, path.clone(), None, window, cx)
+        });
+        settle(&cx, |app| docs.read(app).core.tabs[0].name == "doc.odt");
+        let stop = cx
+            .update(|app| docs.read(app).core.shared.get().stop.clone())
+            .expect("the engine can be stopped");
+        stop().expect("the engine stops");
+        let file = path.display().to_string();
+        let sent = [&words[..1], &[&*file], &words[1..]].concat();
+        let why = ask(&mut cx, &docs, &sent).expect_err("no engine");
+        assert!(
+            !why.contains("no match") && !why.contains("cannot read as an image"),
+            "{words:?}: {why}"
+        );
+    }
+}
+
+#[test]
 fn a_read_never_gives_way_to_waiting_input() {
     let dir = tempfile::tempdir().expect("a temp dir");
     let mut cx = TestAppContext::single();

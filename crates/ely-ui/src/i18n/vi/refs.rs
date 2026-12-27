@@ -80,6 +80,10 @@ pub(super) const VI: &[(&str, &str)] = &[
         "doc.formula.latex_other",
         "Không thể chuyển đổi công thức LaTeX này.",
     ),
+    (
+        "doc.formula.refused",
+        "Không thể áp dụng công thức này; tài liệu không thay đổi. Có thể công thức lồng quá sâu hoặc vị trí này không cho phép chèn công thức.",
+    ),
     ("doc.comment.title", "Bình luận mới"),
     ("doc.comment.text", "Bình luận"),
     ("doc.comment.empty", "Hãy viết bình luận."),

@@ -4,8 +4,10 @@ use ely_gpui_component::{
     buttons::{Button, ButtonVariant, SegmentedControl},
     forms::{FormField, Input, InputEvent, TextInput},
     overlays::Dialog as Card,
+    primitives::Severity,
     theme::ControlSize,
 };
+use ely_office::{Commands as _, Tabs as _};
 use gpui::{
     App, AppContext as _, Context, Entity, Focusable as _, ParentElement as _, SharedString,
     Styled as _, Window, div,
@@ -42,6 +44,7 @@ impl Docs {
         self.dialog = Some(Dialog::Formula {
             edits,
             latex: false,
+            refused: None,
             field,
             over,
         });
@@ -51,12 +54,16 @@ impl Docs {
     /// Sends box `opened`, unless its text cannot go.
     pub(crate) fn send_formula(&mut self, opened: u64, cx: &mut Context<Self>) {
         let Some(Dialog::Formula {
-            latex, field, over, ..
+            edits,
+            latex,
+            field,
+            over,
+            ..
         }) = self.dialog_opened(opened)
         else {
             return log::info!("doc: formula box {opened} is gone");
         };
-        let (latex, field, over) = (*latex, field.clone(), over.clone());
+        let (edits, latex, field, over) = (*edits, *latex, field.clone(), over.clone());
         let formula = match written(latex, field.read(cx).text()) {
             Ok(formula) => formula,
             Err((key, _)) => return log::info!("doc: the formula box held back: {key}"),
@@ -64,8 +71,47 @@ impl Docs {
         if !self.asked_in_front(&over, cx) {
             return;
         }
-        self.run_active("formula.insert", &[&formula], cx);
+        let tab = over.tab;
+        self.write_in(
+            tab,
+            move |worker, doc| worker.run(doc, "formula.insert", &[&formula]),
+            ely_office::wrote,
+            move |docs, done, window, cx| match done {
+                Ok(()) => log::info!("doc: formula written"),
+                Err(error) if ely_lok::is_nothing(&error) => {
+                    log::warn!("doc: the formula was refused");
+                    docs.formula_refused((edits, latex, &field, &over), window, cx);
+                }
+                Err(error) => docs.engine_failed(&error.to_string(), cx),
+            },
+            cx,
+        );
         cx.notify();
+    }
+
+    /// Opens the refused box again, unless the user moved on.
+    fn formula_refused(
+        &mut self,
+        (edits, latex, field, was): (bool, bool, &Entity<TextInput>, &Over),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = field.read(cx).text().to_string();
+        let front = (self.front(cx))
+            .filter(|now| self.dialog.is_none() && now.tab == was.tab && now.view == was.view);
+        if front.is_none() {
+            let text = Docs::text(cx, "doc.formula.refused", &[]);
+            return self.toast(text, Severity::Warning, cx);
+        }
+        self.ask_formula(edits, &text, window, cx);
+        if let Some(Dialog::Formula {
+            latex: syntax,
+            refused,
+            ..
+        }) = &mut self.dialog
+        {
+            (*syntax, *refused) = (latex, Some((latex, text)));
+        }
     }
 }
 
@@ -94,7 +140,8 @@ pub(super) fn written(latex: bool, text: &str) -> Result<String, Why> {
 /// The formula box: the syntax, then the formula.
 pub fn formula_dialog(
     this: Entity<Docs>,
-    (edits, latex, field, over): (bool, bool, &Entity<TextInput>, &Over),
+    (edits, latex, refused): (bool, bool, bool),
+    (field, over): (&Entity<TextInput>, &Over),
     dismiss: impl Fn(&mut Window, &mut App) + 'static,
     cx: &App,
 ) -> Card {
@@ -133,6 +180,7 @@ pub fn formula_dialog(
             .collect::<Vec<_>>();
         Docs::text(cx, key, &argument)
     });
+    let said = said.or_else(|| refused.then(|| text("doc.formula.refused")));
     let mut formula = FormField::new("doc-formula-field", text("doc.formula.text"))
         .child(Input::new(field).invalid(said.is_some()));
     if let Some(said) = said {

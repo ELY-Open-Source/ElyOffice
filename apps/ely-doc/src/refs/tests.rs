@@ -366,6 +366,51 @@ fn latex_goes_in_as_a_formula() {
 }
 
 #[test]
+fn a_formula_too_deep_to_lay_out_comes_back_in_its_box() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let mut cx = TestAppContext::single();
+    let Some(docs) = docs(&mut cx, dir.path()) else {
+        eprintln!("SKIP: no LOK build");
+        return;
+    };
+    blank(&mut cx, &docs);
+    type_into(&mut cx, &docs, "Deep");
+    let open = |cx: &mut TestAppContext| {
+        with_window(cx, &docs, |docs, window, cx| {
+            docs.on_formula(&InsertFormula, window, cx)
+        });
+        boxed(cx, &docs)
+    };
+    let refused = |cx: &mut TestAppContext| {
+        settle(cx, |app| docs.read(app).dialog.is_some());
+        cx.update(|app| match &docs.read(app).dialog {
+            Some(Dialog::Formula { refused, field, .. }) => {
+                (refused.clone(), field.read(app).text().to_string())
+            }
+            _ => panic!("the formula box is open"),
+        })
+    };
+    let deep = format!("{}a{}", "{".repeat(800), "}".repeat(800));
+    open(&mut cx);
+    write_formula(&mut cx, &docs, false, &deep);
+    let (said, text) = refused(&mut cx);
+    assert_eq!(said, Some((false, deep.clone())), "the box says so");
+    assert_eq!(text, deep, "nothing typed is lost");
+    // The same box takes one that fits.
+    write_formula(&mut cx, &docs, false, "a over b");
+    settle(&cx, |app| graphic(app, &docs));
+    // Refused over a selected formula, that formula stays.
+    assert!(open(&mut cx).0, "the formula edits");
+    write_formula(&mut cx, &docs, false, &deep);
+    assert_eq!(refused(&mut cx).1, deep);
+    with_window(&mut cx, &docs, |docs, _, _| docs.dialog = None);
+    let (edits, field) = open(&mut cx);
+    assert!(edits, "still selected");
+    let kept = cx.update(|app| field.read(app).text().to_string());
+    assert_eq!(kept, "a over b", "and unchanged");
+}
+
+#[test]
 fn a_formula_box_says_what_it_cannot_take() {
     let key = |latex, text| formula_of(latex, text).map_err(|(key, _)| key);
     assert_eq!(key(false, " a over b "), Ok("a over b".into()));

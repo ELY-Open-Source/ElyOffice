@@ -90,7 +90,10 @@ fn unset(formulas: &[Option<String>], n: &str) -> Option<String> {
 }
 
 /// Only the kernel's own refusal is told as `refused`.
-fn answered(done: std::io::Result<()>, refused: &str) -> std::io::Result<Result<(), String>> {
+pub(super) fn answered(
+    done: std::io::Result<()>,
+    refused: &str,
+) -> std::io::Result<Result<(), String>> {
     match done {
         Err(error) if ely_lok::is_nothing(&error) => Ok(Err(refused.into())),
         done => done.map(Ok),

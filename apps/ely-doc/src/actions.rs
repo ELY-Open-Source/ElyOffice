@@ -54,6 +54,8 @@ pub enum Dialog {
         edits: bool,
         /// Its text is LaTeX, not StarMath.
         latex: bool,
+        /// The syntax and text the kernel did not take.
+        refused: Option<(bool, String)>,
         field: Entity<TextInput>,
         over: Over,
     },
@@ -209,9 +211,21 @@ impl Docs {
             Dialog::Formula {
                 edits,
                 latex,
+                refused,
                 field,
                 over,
-            } => crate::refs::formula_dialog(this, (*edits, *latex, field, over), dismiss, cx),
+            } => {
+                // Gone once the text or its syntax changes.
+                let refused = (refused.as_ref())
+                    .is_some_and(|(was, text)| was == latex && text == field.read(cx).text());
+                crate::refs::formula_dialog(
+                    this,
+                    (*edits, *latex, refused),
+                    (field, over),
+                    dismiss,
+                    cx,
+                )
+            }
             Dialog::Link { text, url, .. } => {
                 crate::refs::link_dialog(this, (text, url), dismiss, cx)
             }

@@ -92,6 +92,10 @@ pub(super) const DE: &[(&str, &str)] = &[
         "doc.formula.latex_other",
         "Diese LaTeX-Formel kann nicht umgewandelt werden.",
     ),
+    (
+        "doc.formula.refused",
+        "Diese Formel konnte nicht übernommen werden; das Dokument blieb unverändert. Sie ist möglicherweise zu tief verschachtelt, oder an dieser Stelle sind keine Formeln zulässig.",
+    ),
     ("doc.comment.title", "Neuer Kommentar"),
     ("doc.comment.text", "Kommentar"),
     ("doc.comment.empty", "Schreiben Sie den Kommentar."),
