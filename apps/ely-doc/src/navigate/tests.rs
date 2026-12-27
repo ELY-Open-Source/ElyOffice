@@ -151,7 +151,7 @@ fn headings_and_pages_jump_and_back_returns() {
     );
 }
 
-/// A jump clicks, and a click paints with an armed brush.
+/// A jump is a click, which an armed brush paints.
 #[test]
 fn a_jump_never_paints_with_the_brush() {
     let dir = tempfile::tempdir().expect("a temp dir");
