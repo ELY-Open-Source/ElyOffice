@@ -178,7 +178,7 @@ fn macros_are_found_by_structure_never_by_text() {
     std::fs::remove_dir_all(&dir).expect("cleans");
 }
 
-/// A zip of one stored entry, CRC unchecked.
+/// A zip of one stored entry.
 fn stored(name: &str, data: &[u8]) -> Vec<u8> {
     let (size, len) = (
         (data.len() as u32).to_le_bytes(),
@@ -191,6 +191,11 @@ fn stored(name: &str, data: &[u8]) -> Vec<u8> {
     zip.extend(b"PK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0\0\0\0\0");
     zip.extend(size.into_iter().chain(size).chain(len).chain([0; 16]));
     zip.extend(name.as_bytes());
+    let mut crc = flate2::Crc::new();
+    crc.update(data);
+    for at in [14, dir as usize + 16] {
+        zip[at..at + 4].copy_from_slice(&crc.sum().to_le_bytes());
+    }
     let dir_size = zip.len() as u32 - dir;
     zip.extend(b"PK\x05\x06\0\0\0\0\x01\0\x01\0");
     zip.extend(

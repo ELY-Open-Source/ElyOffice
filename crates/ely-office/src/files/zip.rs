@@ -256,8 +256,8 @@ fn read_within(bytes: &[u8], name: &str, most: usize) -> io::Result<Option<Vec<u
         return Err(bad());
     }
     match entry.method {
-        0 => unpack(data, entry.plain).map(Some),
-        8 => unpack(flate2::read::DeflateDecoder::new(data), entry.plain).map(Some),
+        0 => unpack(data, &entry).map(Some),
+        8 => unpack(flate2::read::DeflateDecoder::new(data), &entry).map(Some),
         method => Err(ely_ipc::Worded::error(
             io::ErrorKind::InvalidData,
             "office.error.zip_method",
@@ -266,14 +266,16 @@ fn read_within(bytes: &[u8], name: &str, most: usize) -> io::Result<Option<Vec<u
     }
 }
 
-/// Exactly `plain` bytes; reads one past it, at most.
-fn unpack(stream: impl Read, plain: usize) -> io::Result<Vec<u8>> {
+/// The bytes `entry` tells; reads one past its size, at most.
+fn unpack(stream: impl Read, entry: &Entry) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
     stream
-        .take(plain as u64 + 1)
+        .take(entry.plain as u64 + 1)
         .read_to_end(&mut out)
         .map_err(|_| bad())?;
-    match out.len() == plain {
+    let mut crc = flate2::Crc::new();
+    crc.update(&out);
+    match out.len() == entry.plain && crc.sum() as usize == entry.crc {
         true => Ok(out),
         false => Err(bad()),
     }

@@ -20,6 +20,13 @@ struct Shape {
     plain: Option<u64>,
 }
 
+/// The checksum a zip states for `data`.
+fn crc(data: &[u8]) -> usize {
+    let mut crc = flate2::Crc::new();
+    crc.update(data);
+    crc.sum() as usize
+}
+
 fn le16(out: &mut Vec<u8>, value: usize) {
     out.extend((value as u16).to_le_bytes());
 }
@@ -43,7 +50,8 @@ fn zip(data: &[u8], shape: Shape) -> Vec<u8> {
     let method = if shape.deflate { 8 } else { 0 };
     let mut out = b"PK\x03\x04\x14\0\0\0".to_vec();
     le16(&mut out, method);
-    out.extend([0; 8]);
+    out.extend([0; 4]);
+    le32(&mut out, crc(data));
     le32(&mut out, packed.len());
     le32(&mut out, plain as usize);
     le16(&mut out, NAME.len());
@@ -72,7 +80,8 @@ fn zip(data: &[u8], shape: Shape) -> Vec<u8> {
     };
     out.extend(b"PK\x01\x02\x14\0\x14\0\0\0");
     le16(&mut out, method);
-    out.extend([0; 8]);
+    out.extend([0; 4]);
+    le32(&mut out, crc(data));
     let field = |wide: bool, value: u64| if wide { WIDE } else { value as usize };
     le32(&mut out, field(shape.wide[1], packed.len() as u64));
     le32(&mut out, field(shape.wide[0], plain));
@@ -183,6 +192,36 @@ fn a_stated_size_that_lies_is_damage() {
 }
 
 #[test]
+fn a_part_of_the_right_length_with_other_bytes_is_damage() {
+    let xml = b"<p:presentation/>".repeat(64);
+    let other = b"<p:presentation>?".repeat(64);
+    for deflate in [false, true] {
+        let shape = Shape {
+            deflate,
+            ..Shape::default()
+        };
+        let bytes = zip(&xml, shape);
+        assert_eq!(
+            read(&bytes, NAME).expect("whole").as_deref(),
+            Some(&xml[..])
+        );
+        // Other bytes that unpack whole, under this part's checksum.
+        let mut swapped = zip(&other, shape);
+        for (sign, at) in [(b"PK\x03\x04", 14), (b"PK\x01\x02", 16)] {
+            let record = (swapped.windows(4).position(|w| w == sign)).expect("a record");
+            swapped[record + at..record + at + 4]
+                .copy_from_slice(&(crc(&xml) as u32).to_le_bytes());
+        }
+        assert_eq!(key(read(&swapped, NAME)), DAMAGED, "{deflate}: the bytes");
+        // The directory's checksum alone is wrong.
+        let mut stated = bytes.clone();
+        let record = (bytes.windows(4).position(|w| w == b"PK\x01\x02")).expect("a record");
+        stated[record + 16] ^= 1;
+        assert_eq!(key(read(&stated, NAME)), DAMAGED, "{deflate}: the checksum");
+    }
+}
+
+#[test]
 fn a_part_over_the_limit_is_not_unpacked() {
     let xml = b"<p:presentation/>".repeat(64);
     for deflate in [false, true] {
@@ -214,7 +253,16 @@ impl<R: Read> Read for Counted<'_, R> {
 fn unpacking_stops_one_byte_past_the_stated_size() {
     let seen = Cell::new(0);
     let endless = io::repeat(b'a').take(1 << 20);
-    assert!(unpack(Counted(endless, &seen), 10).is_err());
+    let entry = Entry {
+        name: NAME.into(),
+        flags: 0,
+        method: 0,
+        crc: crc(&[b'a'; 10]),
+        size: 10,
+        plain: 10,
+        local: 0,
+    };
+    assert!(unpack(Counted(endless, &seen), &entry).is_err());
     assert_eq!(seen.get(), 11);
 }
 
