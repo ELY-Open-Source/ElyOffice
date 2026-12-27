@@ -4906,7 +4906,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - Windows 建成（`ely-windows`，2026-12-27T02:30:41Z，退出码 0，5008 过、0 败、10 忽略）：`ci.sh: windows built from d7c0e3d386acd5d6e67de276f945e932625544c5, SHA256SUMS b8d34f7c0614b4a5b316c4d953d95198d41cf3afdd82a124535e17016c8b6c35`；已办（02:36Z）：`publish.yml` 运行 52045225364 签名上传，success。四端已传的都核过，缺的只有 Linux arm64 的 20 件
   - Linux arm64 的包（tar 1,636,157,440 字节，SHA-256 46dac768c23295715fbd4b8f47321030cd67e4c184683faf260e63db273c4440，17 块在雷电芽衣会话工作区的 `arm64-xfer/`）还没到 Mac：该机的 Lody 看不到 Macmini；经自有服务器以一次性密钥中转被自动检查拦下，须用户点名同意
   - Linux arm64 的包已到 Mac（2026-12-27T04:46Z，各件散列核过），`publish.yml` 运行 52058676957 签名上传中；其间有两件传得很慢，deb 十六分钟后自己传完
-  - 待办：发布 v0.1.23。Mac 两端为 `release.yml` 运行 52030781896；Linux 在 `ely-linux` 的 `~/ely/release/v0.1.23`、Windows 在 `ely-windows` 的 `C:\ely\release\v0.1.23`，都是标签的新克隆，2026-12-27T00:22Z 起跑，日志 `ci.log`、退出码 `ci.exit`；建成后把日志末行记在此，每行写明机器（`ely-linux` 与雷电芽衣的末行都写 linux，只差散列），包取到 Mac 的 `~/ely-ci/incoming/v0.1.23/<端>/`，先触发 Linux 的 `publish.yml`，看过日志再发 Windows 与 Linux arm64；五端核对后设为最新
+  - 已办（2026-12-27T05:23Z 查）：Linux arm64 由 `publish.yml` 运行 52058676957 签名上传，五端 66 件资产皆 uploaded，26 份清单验签通过，版本、平台、摘要皆符；发布说明（中英）已贴，v0.1.23 已设为最新，`releases/latest` 为 v0.1.23
+  - 已办：`nix/release.json` 指 0.1.23 的 x86_64 AppImage，散列与 GitHub 的摘要相同
+  - 待办：部署官网（`site/` 下 `pnpm run deploy`，更新日志列到 0.1.23，下载区加 Linux ARM64）：2026-12-27 被自动检查拦下，等用户点名同意；`/release.json` 不靠部署，已是 0.1.23
   - 余项，发布后在下一节立条：macOS 上引擎分到登记表里残留的进程号时起不来，应换一个进程重起一次（`crates/ely-lok/src/ffi/accessory.rs`）；原有问题，罕见，首次见到
   - 假设（2026-12-26，advisor 荐，用户未确认）：Mac 上的 huacnlee/cargo 是 0.103.0-6，Windows 与 Linux 钉的是 0.103.0-5；0.1.23 照现状发，冻结期不动三个项目共用的工具链，下一节再统一
 - [ ] R30.91 0.1.23 验收：核对表写进 `docs/acceptance.md`，逐条列冻结清单里议题的关闭或等待状态、整体审查的范围与结论、main 头 SHA 的 CI 运行 ID 与 verify 输出

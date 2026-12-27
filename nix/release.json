@@ -1,7 +1,7 @@
 {
-  "version": "0.1.22",
-  "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v0.1.22/ElyOffice-0.1.22-linux-x86_64.AppImage",
-  "sha256": "7f1fc6719166260776d54acd8ea82bf374c1da1d600044fad93797fdb659ad45",
+  "version": "0.1.23",
+  "url": "https://github.com/ELY-Open-Source/ElyOffice/releases/download/v0.1.23/ElyOffice-0.1.23-linux-x86_64.AppImage",
+  "sha256": "6644474d2dbfabaf3676ed0bc60623c3ed4947c20c2f11a8bb4c4cab5b8acb3b",
   "apps": {
     "ely-doc": {
       "name": "ElyDoc",
