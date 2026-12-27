@@ -350,6 +350,10 @@ fn like_words_selected_by_hand_on_another_slide_are_no_match_reached() {
     super::quiet(&cx, &deck);
     let at = cx.update(|app| found_at(app, &deck));
     assert_eq!(at, (2, None, 0), "the number is the other slide's");
+    assert!(
+        !cx.update(|app| view.read(app).selects_found()),
+        "a hand selection stays plain"
+    );
 }
 
 #[test]
