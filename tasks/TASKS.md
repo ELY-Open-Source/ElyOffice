@@ -4873,7 +4873,9 @@ Lead 开工时直接改的（2026-12-07，提交 0ee27a2c）：
   - 审 bv r1 打回一处（`tasks/reviews/R30-bv-r1.md`，2026-12-26T20:33Z），属实，已改：未画的强调效果静止时仍占住它的时长，记录误写成“不空等”
   - `ely-linux` 上演练 `ci.sh linux` 查出：该机的克隆没有标签，`scripts/release-gate.py` 的间隔检查因此不起作用；已从 GitHub 取齐。发布时照 standing 用新克隆，标签自带
   - 已办（2026-12-26T23:05Z，用户在新主会话里批准）：#271 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/271#issuecomment-8105791016）并关闭；#273 留言（https://github.com/ELY-Open-Source/ElyOffice/issues/273#issuecomment-8105791542），未重开
-  - 待办：推标签 v0.1.23：先在四端跑过 `release-tests.sh`、`pr.yml` 与 CodeQL 为 success，把将打标签的提交与各端结果写在此，再推
+  - Windows 内核已迁到 `ely-windows`（2026-12-26T23:20Z）：引擎包整包散列 f06f83cf 在该机核过，`lo-src` 341030 个文件连 `fonts`、97 个链接与源机相符，内核 b149cf81，251 个补丁皆在，`scripts/share-check.sh` 过；原来没建成的树改名 `engines/lo-src.failed`，未删
+  - Windows 的门过（`ely-windows`，已登录的桌面会话，d7c0e3d3，2026-12-26T23:23:12Z 至 2026-12-27T00:19:14Z，`scripts/release-tests.sh` 退出码 0，`CARGO_BUILD_JOBS=3`）：5008 过、0 败、10 忽略，内核 b149cf81。两处 SKIP：ElyShow 的像素核对只在 macOS 跑；该机没有声音输出，一条声音解码没验
+  - 待办：推标签 v0.1.23，指向 d7c0e3d386acd5d6e67de276f945e932625544c5（四端的门、`pr.yml` 运行 52005174329 与 CodeQL 皆过；其后 main 上只有记录与文档）
   - 用户 2026-12-26 更正：“我们不用ExoRig了啊，我们全部都用我买的那台远端服务器了啊。”Windows 的内核、全量测试与发布构建都改到 `ely-windows`，取代上文与 `docs/decisions.md` 里“Windows 端本版仍在 ExoRig”；20:38Z 误派到 ExoRig 的那轮不作发布证据
   - 四端全量第 1 次（d7c0e3d3）：Mac 两端各败一条，都不是产品的改动（与 b9c070ee 只差一条测试）。arm64：`tiled_image_page_matches_whole_render_and_reuses_decoded_image` 的计时断言（尾块 65 毫秒，限 50），当时本机负载约 17，有别的程序在跑（推断）。Intel：引擎起时读到激活策略 -1 而退出；系统日志写明 launchservicesd 里该进程号 18987 已有一条旧的 `Cindy` 记录，“leaving existing entry”，故设不了策略，等也没用。两端 20:58Z 起整轮重跑
   - Linux 的门与发布演练过（`ely-linux`，d7c0e3d3，2026-12-26T20:37:12Z 至 21:29:28Z，`scripts/ci.sh linux v0.1.23` 退出码 0）：5091 过、0 败、16 忽略；四种包与八份清单齐，338 个 ELF 至多要 GLIBC_2.28；`SHA256SUMS` 的散列 b58a515c。没有上传；这份包是打标签前建的，不发布，标签后以新克隆重建。包取回 Mac 一段还没演练
